@@ -396,7 +396,7 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   // (the ground underfoot: made only on the level that draws it)
   // (and on the medium level, a phone's, one layer of it with no stones, when GRIT.medium says so: PLANETS 3 ruling 3,
   // only if it costs a phone's frame no more than 0.2 ms)
-  const gritLite = !!(Q.fine && quality === 'medium' && GRIT.medium && !lookOff('grit') && !lookOff('gritMedium'));
+  const gritLite = !!(Q.fine && quality === 'medium' && (GRIT.medium || globalThis.PLANET_GRIT_MEDIUM) && !lookOff('grit') && !lookOff('gritMedium'));
   const gritOn = !!(Q.fine && (quality === 'high' || gritLite) && !lookOff('grit')), grit = gritOn ? byteTexture(gritPicture(), GRIT.size, aniso) : null;
   const sunDir = new THREE.Vector3(...look.sun).normalize();
   // (the world's own ground underfoot and grain: src/planet/kinds.js groundOf)
