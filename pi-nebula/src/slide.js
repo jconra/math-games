@@ -35,6 +35,26 @@ export function bodyPoints(r, vs) {
   P = Float64Array.from(out); POINTS.set(key, P);
   return P;
 }
+// THE BODY AMONG THE PARTS ADDED LATER (walls.js free; review of WALLS 1, F2: this was tried only by matching walls.js's
+// text). A person's feet at (x, y, z), half width r, among the parts (walls.add: a ship's cabin, its ways in) each with
+// its box (in its own frame), its frame where it stands (fr: { c, s, x, y, z }, or null), its rise (dy: a lift moved),
+// its voxels (V, their size vs: a cabin's are finer than the station's) and the slimmer body felt inside it (r, or
+// null); live(L): whether the part is in play now. Near a part means in its box, from 2 m under it to its top: there
+// its voxels may be met, so the finest of them are the ones her body's points are spaced for (slide.js bodyPoints); IN
+// it means from the box's own floor up: there she is its slimmer body. -> out { r, vs } (out given: no garbage on the
+// walls' every step), from the station's own r and voxels vs
+export function bodyAmong(parts, x, y, z, r, vs, live = null, out = { r: 0, vs: 0 }) {
+  for (let i = 0; i < parts.length; i++) {
+    const L = parts[i], fr = L.fr; let lx = x, lz = z, u = y - (L.dy || 0);
+    if (fr) { const dx = x - fr.x, dz = z - fr.z; lx = fr.c * dx - fr.s * dz; lz = fr.s * dx + fr.c * dz; u -= fr.y; }
+    const B = L.box;
+    if (lx < B.min.x || lx > B.max.x || lz < B.min.z || lz > B.max.z || u < B.min.y - 2 || u > B.max.y || (live && !live(L))) continue;
+    if (L.V && L.vs < vs) vs = L.vs;
+    if (L.r && L.r < r && u >= B.min.y) r = L.r;
+  }
+  out.r = r; out.vs = vs;
+  return out;
+}
 // (the corner rule's look along the face for an opening, before the small steps are walked: points this far along it,
 // no further apart than the narrowest opening's band for her middle it must not miss (a gap 4 cm wider than her))
 const LOOK = [0.04, 0.08, 0.12, 0.16, 0.2, 0.24];

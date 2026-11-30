@@ -53,7 +53,7 @@
 import * as THREE from 'three';
 import { makeVoxels, makeVoxelsSoon } from '../kit/bake.js';
 import { frameOf } from './standing.js';
-import { makeSlide, NUDGE, bodyPoints } from './slide.js';
+import { makeSlide, NUDGE, bodyPoints, bodyAmong } from './slide.js';
 
 export const BODY = {
   r: 0.28,                       // a person's half width (m)
@@ -174,18 +174,9 @@ export function makeWalls(built, { voxel = 0.1, portals = null, apart = [], grou
     return r;
   }
   // (radiusAt, and the finest voxels of the parts a person is in or beside, kept in _vs: a ship's cabin's are finer
-  // than the station's)
-  function bodyAt(x, y, z, r) {
-    for (const L of extra) {
-      const fr = L.fr; let lx = x, lz = z, u = y - L.dy;
-      if (fr) { const dx = x - fr.x, dz = z - fr.z; lx = fr.c * dx - fr.s * dz; lz = fr.s * dx + fr.c * dz; u -= fr.y; }
-      if (lx >= L.box.min.x && lx <= L.box.max.x && lz >= L.box.min.z && lz <= L.box.max.z && u >= L.box.min.y - 2 && u <= L.box.max.y && live(L)) {
-        if (L.V && L.vs < _vs) _vs = L.vs;
-        if (L.r && L.r < r && u >= L.box.min.y) r = L.r;
-      }
-    }
-    return r;
-  }
+  // than the station's: src/slide.js bodyAmong, tried in tests/slide.test.mjs)
+  const _bo = { r: 0, vs: 0 };
+  function bodyAt(x, y, z, r) { bodyAmong(extra, x, y, z, r, _vs, live, _bo); _vs = _bo.vs; return _bo.r; }
   // (in or beside a part stood somewhere else, a ship set down crooked, the ring of points a person is felt at is turned
   // with that part: so every question asked of its walls is the very one asked when it stands as it was made, and a
   // person fits its doors and slides along its walls exactly as they did)

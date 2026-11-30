@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeSlide, NUDGE, bodyPoints } from '../src/slide.js';
+import { makeSlide, NUDGE, bodyPoints, bodyAmong } from '../src/slide.js';
 
 const R = 0.28, STRIDE = 0.05, TURN = 10, ACCEL = 9, D = Math.PI / 180;
 
@@ -118,7 +118,7 @@ test('walls.js walks everyone through the slide, the frame and whether its walls
   // (the one place a step that meets a wall is decided: if move() stopped calling it, the catch at the Medic's door
   // would come back with every other test here passing)
   const src = readFileSync(new URL('../src/walls.js', import.meta.url), 'utf8');
-  assert.match(src, /import \{ makeSlide, NUDGE, bodyPoints \} from '\.\/slide\.js';/);
+  assert.match(src, /import \{ makeSlide, NUDGE, bodyPoints, bodyAmong \} from '\.\/slide\.js';/);
   assert.match(src, /const blocked = makeSlide\(tryStep, BODY\.stride\), ownWalls = solid\.length > 0;/);
   const move = src.slice(src.indexOf('function move('), src.indexOf('return Math.hypot(pos.x - x0, pos.z - z0);'));
   assert.match(move, /if \(tryStep\(pos, sx, sz, r, doorsOpen\)\) continue;/);
@@ -127,6 +127,8 @@ test('walls.js walks everyone through the slide, the frame and whether its walls
   const free = src.slice(src.indexOf('function free('), src.indexOf('function tryStep('));
   assert.match(free, /_P = bodyPoints\(r, _vs\)/);
   assert.match(free, /for \(let i = 0; i < P\.length; i \+= 2\) if \(full\(/);
+  // (and the body near the parts added later is slide.js bodyAmong's, tried below by numbers)
+  assert.match(src, /bodyAmong\(extra, x, y, z, r, _vs, live, _bo\)/);
 });
 
 test('flat walls, inside corners and corridors: main\'s own walk, frame for frame', () => {
@@ -310,4 +312,33 @@ test('the review\'s case: through a doorway in a wall one voxel thick, the thumb
   assert.ok(oldMost < 0.05, `with the ring alone the wall came within ${oldMost.toFixed(3)} m of her middle`);
   assert.ok(newMost >= 0.09, `the wall never nearer her middle than 0.09 m (${newMost.toFixed(3)})`);
   assert.ok(through > n / 4, `and she still walks through the doorway (${through} of ${n})`);
+});
+
+// THE BODY AMONG THE PARTS ADDED LATER (slide.js bodyAmong, as walls.js free asks it; review of WALLS 1, F2): a cabin
+// part with fine voxels (0.05) and a slim body (0.15), its box from the hangar's floor 1.2 m up to 4 m; the station's
+// voxels 0.1 and body 0.28
+test('the finest voxels and the slimmest body near a fine-voxelled cabin part: inside, beside, under and outside', () => {
+  const box = (x0, y0, z0, x1, y1, z1) => ({ min: { x: x0, y: y0, z: z0 }, max: { x: x1, y: y1, z: z1 } });
+  const cabin = { box: box(0, 1.2, 0, 4, 4, 6), V: {}, vs: 0.05, r: 0.15, dy: 0, fr: null };
+  const at = (x, y, z, parts = [cabin], live = null) => { const o = bodyAmong(parts, x, y, z, 0.28, 0.1, live); return [o.r, o.vs]; };
+  assert.deepEqual(at(2, 1.74, 3), [0.15, 0.05], 'inside: the cabin\'s body and voxels');
+  assert.deepEqual(at(2, 0.0, 3), [0.28, 0.05], 'under it on the hangar floor (within 2 m under its box): her own body, its finer voxels');
+  assert.deepEqual(at(4.0, 1.74, 3), [0.15, 0.05], 'on its box\'s edge: in');
+  assert.deepEqual(at(4.3, 1.74, 3), [0.28, 0.1], 'beside it, out of its box: the station\'s');
+  assert.deepEqual(at(2, -1.0, 3), [0.28, 0.1], 'more than 2 m under it: the station\'s');
+  assert.deepEqual(at(2, 4.5, 3), [0.28, 0.1], 'over it: the station\'s');
+  assert.deepEqual(at(2, 1.74, 3, [cabin], () => false), [0.28, 0.1], 'a part not in play: the station\'s');
+  // (a part with no walls of its own, a ramp's treads: no voxels to space her points for; a part with no body of its own)
+  assert.deepEqual(at(2, 1.74, 3, [{ ...cabin, V: null }]), [0.15, 0.1]);
+  assert.deepEqual(at(2, 1.74, 3, [{ ...cabin, r: null }]), [0.28, 0.05]);
+  // (stood somewhere else: turned a quarter about straight up and moved 10 m along x, a point brought into its frame)
+  const c = Math.cos(Math.PI / 2), s = Math.sin(Math.PI / 2), moved = { ...cabin, fr: { c, s, x: 10, y: 0, z: 0 } };
+  const w = (lx, lz) => [c * lx + s * lz + 10, -s * lx + c * lz];
+  assert.deepEqual(at(...((p) => [p[0], 1.74, p[1]])(w(2, 3)), [moved]), [0.15, 0.05], 'stood somewhere else: inside where it stands');
+  assert.deepEqual(at(2, 1.74, 3, [moved]), [0.28, 0.1], 'stood somewhere else: not where it was made');
+  // (a lift moved up 2 m: asked where it now is)
+  assert.deepEqual(at(2, 3.74, 3, [{ ...cabin, dy: 2 }]), [0.15, 0.05]);
+  // (two parts: the finest voxels of either, the slimmest body of the one she is in)
+  const stair = { box: box(3.5, -0.6, 2, 6, 2.4, 4), V: {}, vs: 0.1, r: null, dy: 0, fr: null };
+  assert.deepEqual(at(3.9, 0.5, 3, [stair, cabin]), [0.28, 0.05], 'on a stair beside the cabin (within 2 m under its box\'s floor): its fine voxels, her own body');
 });
