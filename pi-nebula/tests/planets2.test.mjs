@@ -13,6 +13,9 @@ const wrap = (d) => d - WIDTH * Math.round(d / WIDTH);
 const away = (L, f) => Math.hypot(wrap(f.x - L.landing.x), wrap(f.z - L.landing.z));
 const LANDS = [];
 for (const kind of ['meadow', 'canyon']) for (const seed of [7, 4, 2, 3, 33, 1, 90210]) LANDS.push(makeLand(seed, { kind, n: 512 }));
+// (at half size, n 512, the mesas and spires fall in other places than in the game: the second reader of PLANETS 2; so the
+// keep, the wreck and the walk are checked on the game's own size too, a meadow (his C) and a canyon (his F))
+const GAME = [makeLand(7, { kind: 'meadow' }), makeLand(4, { kind: 'canyon' })];
 
 test('the meadows have mesas, the canyons mesas and spires, the moon neither; the same seed the same ones', () => {
   for (const L of LANDS) {
@@ -25,12 +28,16 @@ test('the meadows have mesas, the canyons mesas and spires, the moon neither; th
 });
 
 test('none on the landing place nor on the ground the wreck and the pods use; one of each in sight of it', () => {
-  for (const L of LANDS) {
+  for (const L of [...LANDS, ...GAME]) {
     const K = kindById(L.kindId).raised, site = wreckSite(L);
     for (const f of L.raised) {
       // (a spire of a group may stand a little nearer than the group's middle, but its own foot never inside `keep`)
       assert.ok(away(L, f) >= K.keep + f.reach - 1, `${L.kindId} ${L.seed}: a ${f.type} reaches ${(away(L, f) - f.reach).toFixed(0)} m from the landing place`);
       assert.ok(Math.hypot(wrap(f.x - site.x), wrap(f.z - site.z)) > f.reach + WRECK.along + 20, `${L.kindId} ${L.seed}: a ${f.type} by the wreck`);
+      // (the walks run from the ramp's foot, in the landing place, out past the wreck to the pods: within 16 m past it)
+      const ax = L.landing.x, az = L.landing.z, vx = wrap(site.x - ax), vz = wrap(site.z - az), l = Math.hypot(vx, vz), ux = vx / l, uz = vz / l;
+      const fx = wrap(f.x - ax), fz = wrap(f.z - az), t = Math.max(0, Math.min(l + 16, fx * ux + fz * uz));
+      assert.ok(Math.hypot(fx - t * ux, fz - t * uz) > f.reach + 12, `${L.kindId} ${L.seed}: a ${f.type} on the walk to the pods`);
     }
     // (the nearest mesa's foot, and on a canyon the nearest spire's, within a walk of the landing place)
     for (const type of L.kindId === 'canyon' ? ['mesa', 'spire'] : ['mesa']) {

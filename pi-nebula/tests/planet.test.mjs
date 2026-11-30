@@ -81,14 +81,38 @@ test('the ground repeats past its edges, with no seam', () => {
     assert.ok(Math.abs(L.heightAt(x, z) - L.heightAt(x + WIDTH, z)) < 1e-3);
     assert.ok(Math.abs(L.heightAt(x, z) - L.heightAt(x, z - WIDTH)) < 1e-3);
   }
-  // across the edge the ground runs on as smoothly as anywhere else: each step over the edge no bigger than the steps
-  // either side of it (a mesa's cliff may cross the edge: steep there, but no steeper than just beside it)
-  const step = (x0, x1, z) => Math.abs(L.heightAt(x0, z) - L.heightAt(x1, z));
-  for (let z = -1000; z < 1000; z += 7) {
-    const edge = step(1023.9, 1024.1, z), beside = Math.max(step(1023.7, 1023.9, z), step(1024.1, 1024.3, z));
-    assert.ok(edge < beside * 2 + 0.05, `a step at the edge at z ${z}: ${edge.toFixed(2)} m (beside it ${beside.toFixed(2)})`);
-  }
+  // across the edge the ground runs on as smoothly as anywhere else: in every row and every column of samples, the jump
+  // from the last sample to the first (over the edge) no bigger than the biggest jump between two neighbours anywhere
+  // else along that row or column (a mesa's cliff may cross the edge: steep there, but no steeper than a cliff
+  // elsewhere). (Compared with the steps just beside it, as it was, it could never fail: the heights are read in
+  // straight lines between samples, so the steps beside the edge are slices of the same jump: the second reader of
+  // PLANETS 2.)
+  for (const M of [L, LANDS.canyon[0]]) assert.equal(seamRows(M), 0, `${M.kindId} ${M.seed}: a seam at the land's edge`);
+  // and a seam put in on purpose is caught: the land tilted up 20 m from one edge to the other (each step 2 cm more, so
+  // only the step over the edge, 20 m, is a seam)
+  const d = L.data(), H = Float32Array.from(d.H), N = d.N;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] += 20 * i / (N - 1);
+  assert.ok(seamRows(finishLand({ ...d, H })) > N / 2, 'a 20 m seam put in on purpose is not caught');
 });
+// how many rows and columns jump more across the land's edge than between any two neighbours elsewhere along them (by
+// half again: the step over the edge is one more of a row's thousand steps, so now and then it is the biggest of them by
+// a few centimetres), but
+// for where a mesa or a spire stands across the edge (its own steep side may be the steepest step of its row: canyon 3's
+// tallest spire stands astride the edge, its face a 38 m step between two samples there)
+function seamRows(L) {
+  const { N, H } = L, T = L.width / N, P = L.width, wrap = (d) => d - P * Math.round(d / P);
+  const across = (along, at) => L.raised.some((f) => Math.abs(wrap(along === 'x' ? f.x - P / 2 : f.z - P / 2)) < f.reach + T && Math.abs(wrap((along === 'x' ? f.z : f.x) - at)) < f.reach + T);
+  let bad = 0;
+  for (let j = 0; j < N; j++) {
+    let most = 0; for (let i = 0; i < N - 1; i++) most = Math.max(most, Math.abs(H[j * N + i + 1] - H[j * N + i]));
+    if (Math.abs(H[j * N] - H[j * N + N - 1]) > most * 1.5 + 0.05 && !across('x', -P / 2 + j * T)) bad++;
+  }
+  for (let i = 0; i < N; i++) {
+    let most = 0; for (let j = 0; j < N - 1; j++) most = Math.max(most, Math.abs(H[(j + 1) * N + i] - H[j * N + i]));
+    if (Math.abs(H[i] - H[(N - 1) * N + i]) > most * 1.5 + 0.05 && !across('z', -P / 2 + i * T)) bad++;
+  }
+  return bad;
+}
 
 test('a land handed over as numbers (from the worker) reads the same', () => {
   const L = LANDS.canyon[0], M = finishLand(L.data());
