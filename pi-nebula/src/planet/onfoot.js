@@ -25,7 +25,8 @@ import { peopleLight } from './inside.js';
 // THE ROCKS felt: those whose top stands more than `step` metres over the ground under them (a pebble is walked over, a
 // boulder walked round), within `near` metres of the player, felt again once they have gone `again` metres on; the
 // camera kept `cam` metres over the ground; the near plane while on foot (the chase camera comes in close in the cabin)
-export const ONFOOT = { step: 0.25, near: 36, again: 12, cam: 0.35, nearPlane: 0.08 };
+// (most: the nearest this many rocks and mounds are felt, PLANETS 3: a boulder field or a mound colony is many more)
+export const ONFOOT = { step: 0.25, near: 36, again: 12, cam: 0.35, nearPlane: 0.08, most: 80 };
 
 const _m = new THREE.Matrix4(), _b = new THREE.Box3(), _v = new THREE.Vector3();
 export async function makeOnFoot({ planet, scene, camera, lib, recipe, wreck = null, pods = null, medic = null, env = null }) {
@@ -58,21 +59,23 @@ export async function makeOnFoot({ planet, scene, camera, lib, recipe, wreck = n
   let rocksAt = null; const stats = { rocks: 0, wallsMs: 0 };
   function rocksIn(at) {
     rocksAt = at.clone();
-    const geos = [];
+    const near = [];
     for (const L of planet.cover.layers || []) {
       if (/plant/.test(L.name)) continue;
       for (const im of L.meshes) {
         if (!im.geometry.boundingBox) im.geometry.computeBoundingBox();
         for (let i = 0; i < im.count; i++) {
           im.getMatrixAt(i, _m); _v.setFromMatrixPosition(_m);
-          if (Math.hypot(_v.x - at.x, _v.z - at.z) > ONFOOT.near) continue;
+          const d = Math.hypot(_v.x - at.x, _v.z - at.z); if (d > ONFOOT.near) continue;
           _b.copy(im.geometry.boundingBox).applyMatrix4(_m);
           if (_b.max.y - ground(_v.x, _v.z) < ONFOOT.step) continue;
-          const g = new THREE.BufferGeometry(); g.setAttribute('position', im.geometry.attributes.position.clone()); if (im.geometry.index) g.setIndex(im.geometry.index);
-          g.applyMatrix4(_m); geos.push(g);
+          near.push({ d, im, m: _m.clone() });
         }
       }
     }
+    // (the nearest ONFOOT.most of them: a boulder field or a mound colony is many more, and bigger: PLANETS 3)
+    near.sort((a, b) => a.d - b.d);
+    const geos = near.slice(0, ONFOOT.most).map(({ im, m }) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', im.geometry.attributes.position.clone()); if (im.geometry.index) g.setIndex(im.geometry.index); g.applyMatrix4(m); return g; });
     stats.rocks = geos.length;
     if (geos.length) walls.add('rocks', { solid: geos, up: geos }); else walls.drop('rocks');
   }

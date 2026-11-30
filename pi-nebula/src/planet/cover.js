@@ -23,6 +23,7 @@ import { SKY_GLSL } from './cloudSky.js';
 import { HAZE_GLSL } from './ground.js';
 import { PLANTS, PLANT_SINK } from './kinds.js';
 import { hash2 } from './noise.js';
+import { boulderField, BOULDERS } from './features.js';
 import { wrapD, CLEARING, kneeCap } from './land.js';
 export { CLEARING };
 import { lookOff } from './kinds.js';
@@ -228,7 +229,7 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
   const boulderMat = onGround(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground, sky, reach: boulderReach, stone: quality === 'high' && !lookOff('rocks') });
   // small stones: everywhere a few, more where it is rocky
   const stones = layer({ name: 'stones', shapes: rockShapesG, material: rockMat, reach: stoneReach, most: Math.round(2200 * Q.many), lay: (L, cx, cz, ci, cj, wi, wj) => {
-    const rock = land.rockAt(cx, cz), n = Math.floor((0.7 + rock * 4.5) * C.rocks.many * Q.many * 1.6 + hash2(wi, wj, 77));
+    const rock = land.rockAt(cx, cz), n = Math.floor((0.7 + rock * 4.5) * C.rocks.many * (land.feature && land.feature.stones || 1) * Q.many * 1.6 + hash2(wi, wj, 77));
     for (let q = 0; q < n; q++) {
       const x = cx + (hash2(wi, wj, 100 + q) - 0.5) * CELL, z = cz + (hash2(wi, wj, 200 + q) - 0.5) * CELL;
       if (keptClear(x, z) || land.slopeAt(x, z) > steepest[0]) continue;
@@ -251,11 +252,22 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
       boulderAt.get(key).push([x + P / 2 - ii * CELL, z + P / 2 - jj * CELL, Math.min(size, 3.2), q]);
     }
   }
+  // THE BOULDER FIELDS (PLANETS 3, a boulder world: src/planet/features.js): in each patch a chance more by how much of a
+  // field it is, bigger ones (to F.most metres), and now and then a big lone rock out in the open; never by the ramp, the
+  // walks or the pad. (The layer's most is NOT raised: with more in each patch the furthest go first, so it draws no more
+  // triangles than it may on any world.)
+  const BF = land.feature && land.feature.id === 'boulders' ? land.feature : null, bField = BF ? boulderField(land.seed) : null;
   const boulders = layer({ name: 'boulders', shapes: boulderShapesG, material: boulderMat, reach: boulderReach, most: Math.round(1400 * Q.many), lay: (L, cx, cz, ci, cj, wi, wj) => {
     const x0 = cx - CELL / 2, z0 = cz - CELL / 2, list = (boulderAt.get(wi + ',' + wj) || []).slice();
     const rock = land.rockAt(cx, cz);
     // (the rocky ground's own, now and then)
     if (hash2(wi, wj, 901) < (0.015 + rock * (C.rocks.near === 'craters' ? 0.08 : 0.35)) * C.rocks.many) list.push([hash2(wi, wj, 902) * CELL, hash2(wi, wj, 903) * CELL, 0.5 + 2.2 * Math.pow(hash2(wi, wj, 904), 2), 7]);
+    if (BF && land.landingAt(cx, cz) < BOULDERS.clear) {
+      const f = bField(cx, cz), h = hash2(wi, wj, 905);
+      if (hash2(wi, wj, 906) < f * BF.chance || hash2(wi, wj, 907) < BOULDERS.lone) list.push([hash2(wi, wj, 908) * CELL, hash2(wi, wj, 909) * CELL, f > 0.05 ? 1.0 + (BF.most - 1.0) * h : 2.5 + (BF.most - 2.5) * h, 5]);
+      // (and in a field's heart a second, smaller, beside the first: they lie in heaps)
+      if (f > 0.4 && hash2(wi, wj, 910) < (f - 0.4) * BF.chance * 1.6) list.push([hash2(wi, wj, 911) * CELL, hash2(wi, wj, 912) * CELL, 0.6 + 2.0 * hash2(wi, wj, 913) ** 2, 6]);
+    }
     for (const [ox, oz, s, q] of list) {
       const x = x0 + ox, z = z0 + oz;
       if (land.landingAt(x, z) > CLEAR || land.slopeAt(x, z) > steepest[1]) continue;

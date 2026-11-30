@@ -192,7 +192,7 @@ const MEADOW_WORLDS = [
       { k: 13, size: 2.2, leaf: 2, share: 0.1, how: 'loner', far: true },
     ],
     trees: [{ tree: 'oak', size: 0.8, leaf: 1, share: [1, 1] }, { tree: 'pine', size: 1.0, leaf: 2, share: [0, 0] }] },
-  { name: 'Boulder meadow', feature: { id: 'boulders', chance: 0.12, most: 4.5, stones: 1.6 },
+  { name: 'Boulder meadow', feature: { id: 'boulders', chance: 0.9, most: 4.5, stones: 1.6 },
     ground: { grit: [0.8, 0.1, 0.8, 0.0], size: 0.8, grain: [15, 3.2, 1, 0, 1.2] },
     // (spikes and yuccas: small yuccas and paintbrush close by, big yuccas, saplings and shrubs; pines)
     plants: [
@@ -382,7 +382,7 @@ const CANYON_WORLDS = [
       { k: 4, size: 3.0, leaf: 1, share: 0.3, how: 'clump' },
     ],
     trees: [{ tree: 'pine', size: 0.8, leaf: 1, share: [1, 1] }] },
-  { name: 'Boulder canyon', feature: { id: 'boulders', chance: 0.12, most: 4.5, stones: 1.6 },
+  { name: 'Boulder canyon', feature: { id: 'boulders', chance: 0.9, most: 4.5, stones: 1.6 },
     // (desert pavement: stones, no ripples)
     ground: { grit: [1.0, 0.2, 0.2, 0.0], size: 0.8, grain: [12, 2.8, 1, 0, 1.2] },
     // (desert scrub: shrubs, yuccas and tussocks of broad-blade grass; small oaks)

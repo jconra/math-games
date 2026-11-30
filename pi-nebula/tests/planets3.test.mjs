@@ -127,3 +127,16 @@ test('each world grows its own plants and trees, as many as before (ruling 12)',
   assert.equal(makeLand(43, { kind: 'meadow', n: 256 }).cover.plants, kindById('meadow').worlds[4].plants);
   assert.equal(makeLand(11, { kind: 'moon', n: 256 }).cover, kindById('moon').cover);
 });
+
+test('the boulder fields: on the boulder worlds only, in fields with open ground between, painted rocky, the trees where they were', async () => {
+  const { boulderField, BOULDERS } = await import('../src/planet/features.js');
+  for (const [kind, seed] of [['meadow', 7], ['canyon', 37]]) {
+    const L = makeLand(seed, { kind, n: 512 }), f = boulderField(seed); let n = 0, t = 0, rocky = 0;
+    for (let x = -1000; x < 1000; x += 25) for (let z = -1000; z < 1000; z += 25) { t++; const v = f(x, z); if (v > 0.5) { n++; if (L.rockAt(x, z) >= BOULDERS.paint * v - 0.02) rocky++; } }
+    assert.ok(n / t > 0.15 && n / t < 0.6, `${kind} ${seed}: ${(100 * n / t).toFixed(0)}% of the land in a field`);
+    assert.ok(rocky / n > 0.9, `${kind} ${seed}: the fields painted rocky (${rocky} of ${n})`);
+    assert.equal(L.feature.id, 'boulders'); assert.ok(L.feature.most <= 4.5);
+  }
+  // (the trees: the same number as main made, the rocky paint laid after the woods)
+  for (const [kind, seed] of [['meadow', 7], ['canyon', 37]]) assert.equal(makeLand(seed, { kind }).trees.length / 6, MAIN.lands[kind][seed].treesAll);
+});

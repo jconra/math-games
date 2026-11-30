@@ -28,7 +28,8 @@
 // fall off: the Miner's top speed (40 m/s) crosses it in 51 seconds and then carries on over it again.
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
-import { blur, steepness, raisedList, raise } from './shapes.js';
+import { blur, steepness, raisedList, raise, field } from './shapes.js';
+import { boulderField, BOULDERS } from './features.js';
 import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf, coverOf } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
@@ -82,6 +83,12 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   ctx.low = blur(H, N, Math.round(15 / T));
   ctx.rock = new Float32Array(N * N); ctx.tone = new Float32Array(N * N); ctx.growth = new Float32Array(N * N); ctx.woods = new Float32Array(N * N);
   K.paint(ctx);
+  // THE BOULDER FIELDS' ROCKY GROUND (PLANETS 3, src/planet/features.js): painted after the woods are, so every tree
+  // stands where it did; the boulders themselves are the cover's (src/planet/cover.js)
+  if (ctx.feature && ctx.feature.id === 'boulders') {
+    const bf = boulderField(seed), F = field(ctx, (u, v) => bf(-P / 2 + u * P, -P / 2 + v * P), 4);
+    for (let k = 0; k < N * N; k++) ctx.rock[k] = Math.max(ctx.rock[k], BOULDERS.paint * F[k]);
+  }
   // (its own plants and trees: PLANETS 3, src/planet/kinds.js coverOf; the trees stand where they did, only their kind and size its own)
   const cover = coverOf(seed, K), crown = cover.trees ? cover.trees.crown : 0;
 
@@ -120,10 +127,25 @@ export function finishLand({ seed, kindId, N, H, NM, EX, trees = new Float32Arra
     // what grows at a point (0..1), and how rocky it is (0..1): the cover's own reading of the ground
     growthAt: (x, z) => sampleB(EX, N, P, x, z, 0), rockAt: (x, z) => sampleB(NM, N, P, x, z, 2), landingAt: (x, z) => sampleB(EX, N, P, x, z, 1),
     toneAt: (x, z) => sampleB(NM, N, P, x, z, 3) * 2 - 1,
+    // WHERE THE WORLD'S OWN THING IS (PLANETS 3: the Planet Lab's views and the checks): [{ x, z, r, h }] within 700 m of
+    // the landing place, nearest first
+    featureSpots: () => featureSpots(land),
     // the numbers alone, to hand from a worker (their buffers can be moved, not copied)
     data: () => ({ seed, kindId: K.id, N, H, NM, EX, trees, landing, minH, maxH, craters, raised, counts, ms: land.ms }),
   };
   return land;
+}
+
+function featureSpots(land) {
+  const F = land.feature, L = land.landing, P = WIDTH, out = [];
+  if (!F) return out;
+  if (F.id === 'boulders') {
+    const bf = boulderField(land.seed);
+    for (let z = -700; z <= 700; z += 24) for (let x = -700; x <= 700; x += 24) { const d = Math.hypot(x, z); if (d > 80 && d < 700 && bf(L.x + x, L.z + z) > 0.8) out.push({ x: L.x + x, z: L.z + z, r: 8, h: 3, d }); }
+  }
+  for (const f of land.raised) if (f.type === 'stack') out.push({ x: f.x, z: f.z, r: f.r, h: f.h, d: Math.hypot(wrapD(f.x - L.x, P), wrapD(f.z - L.z, P)) });
+  for (const b of land.basins || []) out.push({ x: b.x, z: b.z, r: b.r, h: 0, d: Math.hypot(wrapD(b.x - L.x, P), wrapD(b.z - L.z, P)) });
+  return out.sort((a, b) => a.d - b.d);
 }
 
 // THE TREES, laid over the whole ground once: it is cut into squares of the kind's `cell` metres (a whole number of
