@@ -20,7 +20,10 @@
 //   walls.add(key, part) / drop(key)  more to walk in, made after the station: a parked ship's rooms while they are
 //                                     loaded (boarding.js). part: { solid: [geometry], up: [geometry] (world space),
 //                                     doors: [{ D, box }], when(pathing) (only while it says so: a stair that is a door,
-//                                     while it is down), voxel (its voxels' size), r (a person's half width in it) }
+//                                     while it is down), voxel (its voxels' size), r (a person's half width in it),
+//                                     stair (A STEEP STAIR WALKED AS IT LOOKS, src/stair.js: its `up` its treads laid for
+//                                     walking (stairGeometry), and { up (the most a step onto them may rise, m), treads,
+//                                     down } (stairGeometry's userData): a body meets it as stairBlocks says) }
 //   walls.lift(key, dy, feet)         A MOVING FLOOR (a ship's lift: its platform and railings): a part added with
 //                                     walls.add, moved up or down to `dy` metres from where it was made, carrying with
 //                                     it anyone whose feet (Vector3s, changed) stand on its floors; returns how many it
@@ -54,6 +57,7 @@ import * as THREE from 'three';
 import { makeVoxels, makeVoxelsSoon } from '../kit/bake.js';
 import { frameOf } from './standing.js';
 import { makeSlide, NUDGE, bodyPoints, bodyAmong } from './slide.js';
+import { STAIR, stairPlates, stairMeets, stairEase } from './stair.js';
 
 export const BODY = {
   r: 0.28,                       // a person's half width (m)
@@ -105,22 +109,27 @@ export function makeWalls(built, { voxel = 0.1, portals = null, apart = [], grou
   // (a part stood somewhere else, walls.place, is asked in its own frame: `fr` is its turn about straight up (c, s) and
   // its move (x, y, z); a point of the station comes into it as (c dx - s dz, s dx + c dz), and goes back out of it as
   // (c lx + s lz + x, -s lx + c lz + z))
-  function floorAt(x, z, top = Infinity, drop = Infinity) {
+  // (A STEEP STAIR, src/stair.js: `lift` (m), how much higher a step may rise onto its treads than anywhere else (a
+  // step's own: tryStep); -1: its treads not counted at all (what is low in the way, a bed's top: free))
+  function floorAt(x, z, top = Infinity, drop = Infinity, lift = 0) {
     let best = F0.at(x, z, top, drop);
     if (ground) { const g = ground(x, z); if (g <= top && g >= top - drop && (best === null || g > best)) best = g; }
     for (const L of extra) {
       const fr = L.fr; let lx = x, lz = z, dy = L.dy;
       if (fr) { const dx = x - fr.x, dz = z - fr.z; lx = fr.c * dx - fr.s * dz; lz = fr.s * dx + fr.c * dz; dy += fr.y; }
       if (lx < L.box.min.x || lx > L.box.max.x || lz < L.box.min.z || lz > L.box.max.z || !live(L)) continue;
-      let f = L.F.at(lx, lz, top - dy, drop); if (f !== null) f += dy;
+      const k = L.stair ? (lift < 0 ? -1 : Math.max(0, L.stair.up - BODY.stepUp) * (lift > 0 ? 1 : 0)) : 0; if (k < 0) continue;
+      let f = L.F.at(lx, lz, top + k - dy, drop + k); if (f !== null) f += dy;
       if (f !== null && (best === null || f > best)) best = f;
     }
     return best;
   }
+  // (stairs: a body meets a steep stair as src/stair.js stairBlocks says, not its voxels: free)
+  let bodyIn = false;
   function full(x, y, z) {
     if (V.full(x, y, z)) return true;
     for (const L of extra) {
-      if (!L.V) continue;
+      if (!L.V || (bodyIn && L.stair)) continue;
       const fr = L.fr; let lx = x, lz = z, u = y - L.dy;
       if (fr) { const dx = x - fr.x, dz = z - fr.z; lx = fr.c * dx - fr.s * dz; lz = fr.s * dx + fr.c * dz; u -= fr.y; }
       if (lx >= L.box.min.x && lx <= L.box.max.x && lz >= L.box.min.z && lz <= L.box.max.z && u >= L.box.min.y && u <= L.box.max.y && live(L) && L.V.full(lx, u, lz)) return true;
@@ -185,21 +194,55 @@ export function makeWalls(built, { voxel = 0.1, portals = null, apart = [], grou
   let _pr = -1, _pv = -1, _P = null, _vs = voxel;
   function free(x, y, z, r = BODY.r, doorsOpen = false) {
     _vs = voxel;
-    if (extra.length) r = bodyAt(x, y, z, r);
+    if (extra.length) { r = bodyAt(x, y, z, r); const m = onStairs(x, y, z, r); if (m < 0) return false; if (m > 0) r = Math.min(r, m); }
     if (r !== _pr || _vs !== _pv) { _P = bodyPoints(r, _vs); _pr = r; _pv = _vs; }
     const P = _P, fr = turned ? frameAtXZ(x, z) : null, c = fr ? fr.c : 1, s = fr ? fr.s : 0;
+    bodyIn = true;
     for (const h of BODY.heights) {
-      if (full(x, y + h, z)) return false;
-      for (let i = 0; i < P.length; i += 2) if (full(x + c * P[i] + s * P[i + 1], y + h, z + c * P[i + 1] - s * P[i])) return false;
+      if (full(x, y + h, z)) { bodyIn = false; return false; }
+      for (let i = 0; i < P.length; i += 2) if (full(x + c * P[i] + s * P[i + 1], y + h, z + c * P[i + 1] - s * P[i])) { bodyIn = false; return false; }
     }
+    bodyIn = false;
     if (doorAt(x, y, z, r, doorsOpen)) return false;
-    // something low in the way (a bed, a chair's seat, a table's top): too tall to step onto
+    // something low in the way (a bed, a chair's seat, a table's top): too tall to step onto (a steep stair's treads
+    // are none of these)
     const lr = Math.min(r, BODY.lowR);
-    for (let i = 0; i < 8; i += 2) { const f = floorAt(x + (c * RX[i] + s * RZ[i]) * lr, z + (c * RZ[i] - s * RX[i]) * lr, y + BODY.low, BODY.low); if (f !== null && f > y + BODY.stepUp) return false; }
+    for (let i = 0; i < 8; i += 2) { const f = floorAt(x + (c * RX[i] + s * RZ[i]) * lr, z + (c * RZ[i] - s * RX[i]) * lr, y + BODY.low, BODY.low, -1); if (f !== null && f > y + BODY.stepUp) return false; }
     return true;
   }
+  // (at a steep stair's foot: moved across toward its middle a stride's worth (no further than the stride), then the
+  // step tried again; src/stair.js stairEase, asked in its own frame)
+  let stairs = false;
+  function easeOnto(pos, sx, sz, r, doorsOpen, cos) {
+    for (const L of extra) {
+      if (!L.stair || !live(L)) continue;
+      const fr = L.fr; let lx = pos.x, lz = pos.z, u = pos.y - L.dy, lsx = sx, lsz = sz;
+      if (fr) { const dx = pos.x - fr.x, dz = pos.z - fr.z; lx = fr.c * dx - fr.s * dz; lz = fr.s * dx + fr.c * dz; u -= fr.y; lsx = fr.c * sx - fr.s * sz; lsz = fr.s * sx + fr.c * sz; }
+      if (lx < L.box.min.x || lx > L.box.max.x || lz < L.box.min.z || lz > L.box.max.z) continue;
+      const e = stairEase(L.stair, lx, u, lz, lsx, lsz, cos); if (!e) continue;
+      // (back out of its frame; the stride's worth split, a little across and the rest up it, never more than a stride)
+      const ux = fr ? fr.c * e[0] + fr.s * e[1] : e[0], uz = fr ? -fr.s * e[0] + fr.c * e[1] : e[1];
+      const x0 = pos.x, y0 = pos.y, z0 = pos.z;
+      if (!tryStep(pos, ux * Math.hypot(sx, sz) * 0.6, uz * Math.hypot(sx, sz) * 0.6, r, doorsOpen)) return false;
+      tryStep(pos, sx * 0.8, sz * 0.8, r, doorsOpen);
+      return pos.x !== x0 || pos.z !== z0 || pos.y !== y0;
+    }
+    return false;
+  }
+  // (a steep stair, src/stair.js stairMeets, asked in its own frame: -1 in its way; a body's half width on it; 0 neither)
+  function onStairs(x, y, z, r) {
+    let on = 0;
+    for (const L of extra) {
+      if (!L.stair) continue;
+      const fr = L.fr; let lx = x, lz = z, u = y - L.dy;
+      if (fr) { const dx = x - fr.x, dz = z - fr.z; lx = fr.c * dx - fr.s * dz; lz = fr.s * dx + fr.c * dz; u -= fr.y; }
+      if (lx < L.box.min.x || lx > L.box.max.x || lz < L.box.min.z || lz > L.box.max.z || !live(L)) continue;
+      const m = stairMeets(L.stair, lx, u, lz, r); if (m === 1) return -1; if (m === 2) on = L.stair.r || STAIR.r;
+    }
+    return on;
+  }
   function tryStep(pos, sx, sz, r, doorsOpen) {
-    const x = pos.x + sx, z = pos.z + sz, f = floorAt(x, z, pos.y + BODY.stepUp, BODY.stepUp + BODY.stepDown);
+    const x = pos.x + sx, z = pos.z + sz, f = floorAt(x, z, pos.y + BODY.stepUp, BODY.stepUp + BODY.stepDown, 1);
     if (f === null || !free(x, f, z, r, doorsOpen)) return false;
     pos.x = x; pos.z = z; pos.y = f; return true;
   }
@@ -219,7 +262,10 @@ export function makeWalls(built, { voxel = 0.1, portals = null, apart = [], grou
     if (!free(pos.x, pos.y, pos.z, r, doorsOpen)) { const s = snap(pos.x, pos.y + BODY.stepUp, pos.z, 1.2, r); if (s) pos.copy(s); }
     const n = Math.max(1, Math.ceil(dist / BODY.stride)), sx = dx / n, sz = dz / n, x0 = pos.x, z0 = pos.z;
     for (let i = 0; i < n; i++) {
+      // (at a steep stair's foot, walking up it a little off its middle: eased across onto it, src/stair.js)
+      if (stairs && easeOnto(pos, sx, sz, r, doorsOpen, STAIR.ease.aim)) continue;
       if (tryStep(pos, sx, sz, r, doorsOpen)) continue;
+      if (stairs && easeOnto(pos, sx, sz, r, doorsOpen, STAIR.ease.up)) continue;
       // a wall: slid along it, or eased sideways into a door's opening (src/slide.js); else no way on. (Square: the
       // walls there run along the frame: a part stood somewhere else, or the station's own, its walls along x and z.
       // Out on a planet away from a ship set down, only the rocks, the wreck and the pods, with no frame of their own)
@@ -578,21 +624,21 @@ export function makeWalls(built, { voxel = 0.1, portals = null, apart = [], grou
   // (at: where it stands, if not where it is made: walls.place)
   // (box: its voxels' box, if more than its own (a camera's line is felt by a part only from inside that box: the
   // bridge to the Hauler gives one from the airlock to the Hauler's rooms, src/dockwalk.js)
-  function add(key, { solid: S = [], up: U = [], doors: D = [], when = null, voxel: vs = voxel, r = null, at = null, box: vbox = null, voxels = null, floors = null } = {}) {
+  function add(key, { solid: S = [], up: U = [], doors: D = [], when = null, voxel: vs = voxel, r = null, at = null, box: vbox = null, voxels = null, floors = null, stair = null } = {}) {
     drop(key);
-    const t = performance.now(), L = { key, when, r, vs, V: S.length ? voxels || makeVoxels(S, vs, vbox) : null, F: floors || makeFloors(U), box: new THREE.Box3(), doors: [], dy: 0, fr: null };
+    const t = performance.now(), L = { key, when, r, vs, stair, V: S.length ? voxels || makeVoxels(S, vs, vbox) : null, F: floors || makeFloors(U), box: new THREE.Box3(), doors: [], dy: 0, fr: null };
     for (const g of [...S, ...U]) { if (!g.boundingBox) g.computeBoundingBox(); L.box.union(g.boundingBox); }
     L.box.expandByScalar(0.6); L.wbox = L.box;
     for (const d of D) { const e = { D: d.D, box: d.box, locked: false, part: key, when }; L.doors.push(e); doors.push(e); }
     L.ms = Math.round(performance.now() - t);
-    parts.set(key, L); extra = [...parts.values()];
+    parts.set(key, L); extra = [...parts.values()]; stairs = extra.some((X) => X.stair);
     if (at) place(key, at);
     return L;
   }
   function drop(key) {
     const L = parts.get(key); if (!L) return false;
     for (const e of L.doors) { const i = doors.indexOf(e); if (i >= 0) doors.splice(i, 1); }
-    parts.delete(key); extra = [...parts.values()]; turned = extra.some((X) => X.fr);
+    parts.delete(key); extra = [...parts.values()]; turned = extra.some((X) => X.fr); stairs = extra.some((X) => X.stair);
     return true;
   }
   // A PART STOOD SOMEWHERE ELSE: M turns it about straight up and moves it (a Matrix4; null, or no move at all: where it
@@ -634,6 +680,20 @@ export function makeWalls(built, { voxel = 0.1, portals = null, apart = [], grou
   // (radius(x, y, z): a person's half width against the walls there, BODY.r, or a ship's cabin's own where they are in one)
   return { V, floorAt, free, move, snap, path, plan, reach, doors, stats, add, drop, lift, place, parts, solidAt: (x, y, z) => full(x, y, z), steps: () => STEPS.size,
     radius: (x, y, z, r = BODY.r) => (extra.length ? radiusAt(x, y, z, r) : r) };
+}
+
+// A STEEP STAIR'S TREADS LAID FOR WALKING (src/stair.js stairPlates), from its own geometries where it stands down (the
+// world's frame): one geometry of level plates, to give walls.add as its `up` with `stair`; null where no stair is found
+export function stairGeometry(geos) {
+  const T = [];
+  for (const g of geos) {
+    const p = g.attributes.position.array, ix = g.index ? g.index.array : null, n = ix ? ix.length : p.length / 3;
+    for (let t = 0; t < n; t++) { const a = (ix ? ix[t] : t) * 3; T.push(p[a], p[a + 1], p[a + 2]); }
+  }
+  const S = stairPlates(T); if (!S) return null;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(S.plates, 3));
+  g.userData.treads = S.treads; g.userData.down = S.down;
+  return g;
 }
 
 // THE FLOORS of a set of geometries: every triangle that faces up, sorted into half-metre squares; at(x, z, top, drop)

@@ -65,6 +65,8 @@ import * as MB from '../kit/ships/miner-built.js';
 import * as HB from '../kit/ships/hauler-built.js';
 import { POD as MB_POD } from '../kit/ships/miner-built.hull.js';
 import { shine } from './player.js';
+import { stairGeometry } from './walls.js';
+import { STAIR } from './stair.js';
 import { frameOf } from './standing.js';
 import { coreIn, surveyIn } from './missions.js';
 import { placesOf, BED } from './aboardplan.js';
@@ -94,7 +96,7 @@ export const flight = (kit, pods = null, gear = null) => ({ nozzles: kit.jetNozz
 export const DOCKED_SHIP = { id: 'hauler', dock: true, near: ['airlock'], lab: HB.LAB, cockpit: HB.COCKPIT, bp: 'hauler-his-plan', flight: flight(HB), ways: [] };
 export const SHIPS = [
   { id: 'explorer', zone: 'ship-explorer', lab: EB.LAB, cockpit: EB.COCKPIT, bp: 'explorer-c-row', flight: flight(EB, null, ['ebGear', 'ebGearDoors']), ways: ['ebAirstair'] },
-  { id: 'medic', zone: 'ship-medic', lab: MD.LAB, cockpit: MD.COCKPIT, bp: 'medic-open-bench', flight: flight(MD, null, ['mdGear']), ways: ['mdRamp', 'mdCrewDoor'], step: (doors) => MD.rampFoot({ doors }) },
+  { id: 'medic', zone: 'ship-medic', lab: MD.LAB, cockpit: MD.COCKPIT, bp: 'medic-open-bench', flight: flight(MD, null, ['mdGear']), ways: ['mdRamp', 'mdCrewDoor'], stairs: ['mdCrewDoor'], step: (doors) => MD.rampFoot({ doors }) },
   { id: 'miner', zone: 'ship-miner', lab: MB.LAB, cockpit: MB.COCKPIT, bp: 'miner-ore-cockpit', flight: flight(MB, { piece: 'mbPod', half: MB_POD.size[2] / 2, jet: MB.POD_JET }, ['mbGear', 'mbGearDoors']), ways: [], lifts: [{ piece: 'mbLift', foot: [2.6, -0.15], drop: MB.CLIFT.drop }] },
   DOCKED_SHIP,
 ];
@@ -303,7 +305,10 @@ export function makeBoarding({ W, walls, quality = 'high', dock = null }) {
     }
     // (only while it is down; a way worked out ahead counts it down, as it comes down for whoever walks up to it)
     // (made where the ship is parked, as its leaves are kept, and stood where the ship stands)
-    walls.add(key, { solid: geos, up: geos, when: (pathing) => (pathing ? s.state === 'in' : D.t > 0.97), at: s.moved ? s.D : null });
+    // (A STEEP STAIR, the Medic's crew door's: its treads laid for walking, and walked as it looks: src/stair.js)
+    const stair = (s.stairs || []).includes(D.piece) ? stairGeometry(geos) : null;
+    if (s.stairs?.includes(D.piece) && !stair) console.error('boarding: the ' + s.id + '\'s ' + D.piece + ' has no treads to walk on');
+    walls.add(key, { solid: geos, up: stair ? [stair] : geos, stair: stair ? { up: STAIR.up, ...stair.userData } : null, when: (pathing) => (pathing ? s.state === 'in' : D.t > 0.97), at: s.moved ? s.D : null });
     s.wayParts.set(key, D);
   }
 
