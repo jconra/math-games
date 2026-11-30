@@ -229,7 +229,7 @@ export function makePlace(ctx, opts = {}) {
     late(dt = 1 / 60) {
       if (!ship.fl || st.closed) return;
       const c = W.camera; if (c.far !== PLACE.far) { c.far = PLACE.far; c.updateProjectionMatrix(); }
-      if (planet) planet.update(c, dt, { shadows: false }); if (pods) pods.update(c, dt);
+      if (planet) planet.update(c, dt, { shadows: false, ship: at.p }); if (pods) pods.update(c, dt);
       if (guide) guide.update(c, dt, {});
       if (art) art.update(dt); if (field) field.update(dt);
       // (the shadows' pictures last, after everything that casts has moved: src/planet/groundshadow.js)

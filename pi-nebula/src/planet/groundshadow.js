@@ -59,8 +59,8 @@ import { lookOff } from './kinds.js';
 export const SHADOW_PIC = {
   near: { low: { size: 256, half: 10, soft: false, cover: false, trees: false }, medium: { size: 512, half: 16, soft: true, cover: true, trees: false }, high: { size: 1024, half: 24, soft: true, cover: true, trees: true } },
   site: { low: 512, medium: 1024, high: 1024 }, siteMargin: 60, siteMost: 150, people: { low: 256, medium: 512, high: 512 }, foot: 8,
-  edge: [0.12, 0.62], contact: { big: 0.45, person: 0.3 }, contactDark: 0.6,
-  soft: 0.05, sky: 0.5, shade: 0.75, dark: { big: 1, person: 1, rock: 0.5, plant: 0.45, tree: 0.6 },
+  edge: [0.12, 0.62], contact: { big: 0.45, person: 0.3, animal: 0.3 }, contactDark: 0.6,
+  soft: 0.05, sky: 0.5, shade: 0.75, dark: { big: 1, person: 1, rock: 0.5, plant: 0.45, tree: 0.6, animal: 1 },
 };
 // (kept for the station's own marks: the stencil the ground and what casts once used, src/planet/ground.js)
 export const GROUND_SHADOW = { lift: 0.06, people: 0.03, air: 0.5, bare: 0.7 };
@@ -198,7 +198,8 @@ export function makeShadowPicture({ renderer, ground, sunDir, quality = 'medium'
   const none = { count: 0, show() {}, dispose() {} };
   // kind: 'big' (the site picture), 'person' (the near one and the people's), 'rock', 'plant', 'tree' (the near one;
   // rocks, plants and trees only on a level that draws them)
-  const wants = (kind) => (kind === 'rock' || kind === 'plant' ? NQ.cover : kind === 'tree' ? NQ.trees : true);
+  // (an animal: the herds' deer, src/planet/herds.js, only near and only where the rocks and plants cast: never on low)
+  const wants = (kind) => (kind === 'rock' || kind === 'plant' || kind === 'animal' ? NQ.cover : kind === 'tree' ? NQ.trees : true);
   function add(root, { kind = 'big', curved = false, map = null, reach = 0, test = null } = {}) {
     if (!wants(kind)) return none;
     const dark = SHADOW_PIC.dark[kind] ?? 1, contact = SHADOW_PIC.contact[kind] || 0;

@@ -131,6 +131,19 @@ const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 const wreckSay = () => (wreck ? ` A crashed ${SHIP_NAMES[wreck.ship]} lies beside the ring, broken in ${wreck.stats.pieces === 2 ? 'two' : 'three'}, in ${PAINTS[wreck.paintId].name.toLowerCase()}${podPlan ? `, ${NUMBERS[podPlan.pods.length] || podPlan.pods.length} stasis pods beside it in the same colours, someone of its crew asleep in each` : ''}.` : '');
 function repaint(id) { wreck.paint(id); if (pods) pods.paint(wreck.paintId); const s = document.getElementById('wreckSay'); if (s) s.textContent = wreckSay(); history.replaceState(null, '', wreckAddress(new URL(location.href)).href); }
 // the pods' lids on their way open (1) or shut (0)
+// THE HERDS (src/planet/herds.js): on or off (kept in the address: ?herds=off), and the nearest startled: away from the
+// player on foot, else from the camera. What they see: the player on foot, and the Medic while it is flown
+let herdsOn = new URLSearchParams(location.search).get('herds') !== 'off';
+function setHerds(on) { herdsOn = !!on; if (planet && planet.herds) planet.herds.on(herdsOn); const u = new URL(location.href); if (herdsOn) u.searchParams.delete('herds'); else u.searchParams.set('herds', 'off'); history.replaceState(null, '', u.href); paintChips(); }
+function startle(x, z) {
+  if (!planet || !planet.herds) return null;
+  const F = LAB.foot && LAB.foot.on ? LAB.foot.F : null, p = F ? F.player.pos : camera.position;
+  return planet.herds.startle(x ?? p.x, z ?? p.z);
+}
+function herdsSee() {
+  const F = LAB.foot && LAB.foot.on ? LAB.foot.F : null;
+  return { walker: F ? F.player : null, ship: flown && flown.F && flown.F.S ? flown.F.S.p : null };
+}
 function setPods(k) { podsWant = k ? 1 : 0; if (pods) pods.open(podsWant); history.replaceState(null, '', wreckAddress(new URL(location.href)).href); paintChips(); }
 
 // ── the camera ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -295,6 +308,7 @@ async function build(seed, { keepView = false } = {}) {
     renderer.info.reset();
     planet = LAB.planet = await makePlanet({ renderer, scene, land, quality });
     LAB.land = land;
+    if (planet.herds && !herdsOn) planet.herds.on(false);
     if (W) wreck = LAB.wreck = W.draw({ scene, ground: planet.ground, sky: planet.dome, sunDir: planet.sunDir, paint: pick.paint });
     // the pods drawn (shut or open as the Pods row says); someone asleep in each once the planet is up (below)
     // (in the wreck's crew's colours: his answer STAS1-3 C)
@@ -355,6 +369,11 @@ function paintChips() {
   // the pods' lids: shut or open, all together, swinging (only with a wreck: the pods are its crew's)
   $('pods').replaceChildren(...[[0, 'Shut'], [1, 'Open']].map(([k, t]) => chip(t, podsWant === k, () => { if (podsWant === k) return; setPods(k); }, true)));
   $('podsRow').style.display = podPlan ? '' : 'none';
+  // the herds of deer (only on a world that has them): shown or not, and the nearest one startled (for looking)
+  const H = planet && planet.herds;
+  $('herdsRow').style.display = H ? '' : 'none';
+  if (H) $('herds').replaceChildren(...[[true, 'On'], [false, 'Off']].map(([k, t]) => chip(t, herdsOn === k, () => { if (herdsOn === k) return; setHerds(k); }, true)),
+    chip('Startle the nearest', false, () => startle(), true));
   // the wreck: which ship (or none, or a different one each rescue), its colours, in how many pieces (with each rescue
   // on, the colour and pieces chips show what the seed picked)
   const reWreck = () => { keep({ wreck: wreckWant, paint, pieces: breaks }); paintChips(); if (planet) build(planet.land.seed, { keepView: true }).then(() => { if (wreck && viewName !== 'wreck') setView('wreck'); else paintChips(); }); };
@@ -381,7 +400,7 @@ function frame(dt) {
   if (!planet) return;
   // (on foot, the camera is the walk's: ./walk.js; the Medic set down and the rescued go on whichever)
   if (flown) { flown.update(dt); flown.aim(camera, dt); walk.frame(dt); } else if (!walk.frame(dt)) fly(dt);
-  planet.update(camera, dt, { shadows: false });
+  planet.update(camera, dt, { shadows: false, ...herdsSee() });
   if (pods) pods.update(camera, dt);
   planet.drawShadows(camera);
   if (reach) reach.update();
@@ -411,7 +430,7 @@ LAB.bench = (frames = 90) => {
   const gl = renderer.getContext(), px = new Uint8Array(4), times = [];
   for (let k = 0; k < frames + 10; k++) {
     const t = performance.now();
-    planet.update(camera, 1 / 60, { shadows: false }); if (pods) pods.update(camera, 1 / 60); planet.drawShadows(camera); renderer.info.reset(); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    planet.update(camera, 1 / 60, { shadows: false, ...herdsSee() }); if (pods) pods.update(camera, 1 / 60); planet.drawShadows(camera); renderer.info.reset(); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     if (k >= 10) times.push(performance.now() - t);
   }
   times.sort((a, b) => a - b);
@@ -421,6 +440,8 @@ LAB.curve = CURVE;
 // (for the rigs: the pods' lids, as the Pods row sets them; whether everyone is asleep in them yet; the pods drawn and
 // their sleepers (their numbers))
 LAB.setPods = (k) => setPods(k);
+LAB.setHerds = (on) => setHerds(on);
+LAB.startle = (x, z) => startle(x, z);
 LAB.podsFilled = () => !!(pods && pods.filled);
 LAB.podsStats = () => (pods ? pods.stats() : null);
 LAB.ring = (on) => { ringOn = !!on; if (ring) ring.visible = ringOn; paintChips(); };

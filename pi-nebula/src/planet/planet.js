@@ -6,7 +6,8 @@
 //   const land = await makeLandAsync(seed, kind)            the ground's numbers, made away from the page
 //   const planet = await makePlanet({ renderer, scene, land, quality })
 //   planet.update(camera, dt, { shadows }) each frame (shadows false: planet.drawShadows(camera) after the rest has moved); planet.relayNow(camera) after the camera jumps;  planet.dispose()
-//   planet.land, planet.ground, planet.cover, planet.trees, planet.sky, planet.exposure (for the renderer), planet.stats
+//   planet.update(camera, dt, { walker, ship }): the player on foot and the ship, for the herds (src/planet/herds.js)
+//   planet.land, planet.ground, planet.cover, planet.trees, planet.herds (null on most worlds), planet.sky, planet.exposure (for the renderer), planet.stats
 //
 // THE SKY: no air (the moon), the game's own sky (world/sky.js: the ringed planet, the nebulae, the stars) and its
 // sun; with air, the Terrain Lab's cloud sky in the planet's own colours (src/planet/cloudSky.js), its sun where the
@@ -18,6 +19,7 @@ import { makeWater } from './water.js';
 import { makeCloudSky } from './cloudSky.js';
 import { makeCover, preloadPlants } from './cover.js';
 import { makeTrees, preloadTrees } from './trees.js';
+import { makeHerds, preloadHerds } from './herds.js';
 import { kindById, kindOf, coverOf } from './kinds.js';
 import { createSky } from '../../world/sky.js';
 
@@ -26,7 +28,7 @@ let worker = null, asks = 0;
 const waiting = new Map();
 export function makeLandAsync(seed, kind = null) {
   // (the plants' sheet and the trees' models start loading now, while the ground is made, not after it)
-  try { const K = (kind && kindById(kind)) || kindOf(seed); const C = coverOf(seed, K); preloadPlants(C); preloadTrees(C); } catch (e) { /* loaded when needed instead */ }
+  try { const K = (kind && kindById(kind)) || kindOf(seed); const C = coverOf(seed, K); preloadPlants(C); preloadTrees(C); preloadHerds(seed, K); } catch (e) { /* loaded when needed instead */ }
   try {
     if (!worker) {
       worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -77,19 +79,25 @@ export async function makePlanet({ renderer, scene, land, quality = 'medium' }) 
   // the trees (only a world that has them: their models are loaded only then)
   const trees = await makeTrees({ renderer, land, look, ground, quality, sky: dome });
   if (trees) { scene.add(trees.group); parts.push(trees.group); }
+  // the herds of deer (only a world that has them: src/planet/herds.js; Mathwood's animals are fetched only then)
+  let herds = null;
+  try { herds = await makeHerds({ land, look, ground, quality, sky: dome }); } catch (e) { console.warn('planet: the herds did not come', e); }
+  if (herds) { scene.add(herds.group); parts.push(herds.group); }
 
-  const stats = { landMs: land.ms, waterMs: water ? water.stats.buildMs : 0, groundMs: ground.stats.buildMs, lightMs: ground.stats.lightMs, coverMs: cover.stats.buildMs, treesMs: trees ? trees.stats.buildMs : 0, ms: 0 };
+  const stats = { landMs: land.ms, waterMs: water ? water.stats.buildMs : 0, groundMs: ground.stats.buildMs, lightMs: ground.stats.lightMs, coverMs: cover.stats.buildMs, treesMs: trees ? trees.stats.buildMs : 0, herdsMs: herds ? herds.stats.buildMs : 0, ms: 0 };
   stats.ms = Math.round(performance.now() - t0);
   let clock = 0;
   return {
-    land, ground, water, cover, trees, sky, dome, stats, sunDir, exposure: P.exposure,
+    land, ground, water, cover, trees, herds, sky, dome, stats, sunDir, exposure: P.exposure,
     // (shadows: false when the caller moves more things after this and draws the shadows itself, last: drawShadows)
-    update(camera, dt, { shadows = true } = {}) {
+    // (walker: the player on foot ({ pos, speed }) and ship: where the ship is ({ x, y, z }), for the herds)
+    update(camera, dt, { shadows = true, walker = null, ship = null } = {}) {
       clock += dt;
       ground.update(camera);
       if (water) water.update(camera, dt);
       cover.update(camera, dt);
       if (trees) trees.update(camera);
+      if (herds) herds.update(camera, dt, { walker, ship });
       if (sky) sky.update(dt);
       if (dome) dome.update(camera, dt);
       if (shadows) ground.shadows.update(camera);
@@ -98,6 +106,6 @@ export async function makePlanet({ renderer, scene, land, quality = 'medium' }) 
     drawShadows(camera) { ground.shadows.update(camera); },
     // (lays out the rocks, plants and near trees round the camera now, after a jump)
     relayNow(camera) { cover.relayNow(camera); if (trees) trees.relayNow(camera); },
-    dispose() { for (const p of parts) scene.remove(p); ground.dispose(); if (water) water.dispose(); cover.dispose(); if (trees) trees.dispose(); if (sky) sky.dispose(); if (dome) { dome.mesh.geometry.dispose(); dome.mesh.material.dispose(); } },
+    dispose() { for (const p of parts) scene.remove(p); ground.dispose(); if (water) water.dispose(); cover.dispose(); if (trees) trees.dispose(); if (herds) herds.dispose(); if (sky) sky.dispose(); if (dome) { dome.mesh.geometry.dispose(); dome.mesh.material.dispose(); } },
   };
 }

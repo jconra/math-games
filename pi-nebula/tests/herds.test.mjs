@@ -1,0 +1,235 @@
+// HERDS OF DEER ON SOME OF THE WORLDS (CRITTERS 1; the game's maker, 2026-11-30: "Some could even have some deer or
+// something too", and "Yeah the deer idea sounds good"): the plain rules, src/planet/herdsplan.js. Which worlds, where
+// they live (from the seed; never on what a deer must not stand on), one herd in sight of the ramp's foot, a bolt from
+// any side ends on ground fit to stand on, the ship coming down clears them off, the ground's repeat, and a world without
+// herds makes none and fetches nothing. Mathwood Valley's deer read the very numbers they read before.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { makeLand, WIDTH, LANDING } from '../src/planet/land.js';
+import { KINDS, kindOf, worldOf, kindById } from '../src/planet/kinds.js';
+import { rng } from '../src/planet/noise.js';
+import { HERDS, HERD_WORLDS, HERD_QUALITY, herdWorld, herdHomes, makeHerdsPlan, standTest, inSight, waterDepth } from '../src/planet/herdsplan.js';
+import { DEER_WAYS, DEER_TASKS, DOE_TINTS, DEER_VEER } from '../../mathwood-valley/src/deerways.js';
+
+const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const wrap = (d) => d - WIDTH * Math.round(d / WIDTH);
+const dist = (a, b) => Math.hypot(wrap(a.x - b.x), wrap(a.z - b.z));
+const MEADOW = kindById('meadow');
+// the first `n` seeds of a world: 'meadow:0', 'meadow:3' or 'meadow:earth'
+function seedsOf(key, n) {
+  const out = [];
+  for (let s = 1; out.length < n && s < 100000; s++) {
+    const K = kindOf(s); if (K.id !== 'meadow') continue;
+    const W = worldOf(s, K); if (`meadow:${W.familiar ? 'earth' : W.look}` === key) out.push(s);
+  }
+  return out;
+}
+// a calm run of the plan: `secs` seconds at 30 a second
+const run = (P, secs, o = {}) => { for (let i = 0; i < secs * 30; i++) P.step(1 / 30, { quality: 'high', ...o }); };
+const settled = (P) => P.herds.every((H) => H.state === 'calm' || H.state === 'alert');
+
+test('the herds are on the Pond meadow, the Lake meadow and the Earth-coloured meadow only, never the moon', () => {
+  assert.deepEqual(Object.keys(HERD_WORLDS).sort(), ['meadow:0', 'meadow:3', 'meadow:earth']);
+  // the brief's own seeds: 23 the Pond meadow, 5 the Lake meadow, 50 the Earth-coloured meadow
+  for (const [s, name] of [[23, 'Pond meadow'], [5, 'Lake meadow'], [50, 'Earth meadow']]) {
+    assert.equal(worldOf(s, kindOf(s)).world.name, name); assert.ok(herdWorld(s), `${name} has herds`);
+  }
+  let withHerds = 0;
+  for (let s = 1; s <= 3000; s++) {
+    const K = kindOf(s), W = worldOf(s, K), has = !!herdWorld(s, K);
+    const should = K.id === 'meadow' && (W.familiar || W.look === 0 || W.look === 3);
+    assert.equal(has, should, `seed ${s}: ${K.id} ${W.world ? W.world.name : ''}`);
+    if (has) withHerds++;
+  }
+  assert.ok(withHerds > 100, 'some worlds have herds: ' + withHerds);
+  // the Earth-coloured meadow's deer in their own colours; the strange worlds' turned to a leaf colour of theirs
+  assert.equal(HERD_WORLDS['meadow:earth'].coat, null);
+  assert.ok(Number.isInteger(HERD_WORLDS['meadow:0'].coat) && Number.isInteger(HERD_WORLDS['meadow:3'].coat));
+  // (the table is this module's, keyed by kind and colour set; kinds.js knows nothing of the herds)
+  assert.doesNotMatch(read('src/planet/kinds.js'), /herd|deer/i);
+});
+
+test('the same seed makes the same herds; 4 to 7 of them, a stag and 2 to 4 does each', () => {
+  for (const s of [23, 5, 50]) {
+    const a = herdHomes(makeLand(s)), b = herdHomes(makeLand(s));
+    assert.deepEqual(a, b, 'seed ' + s);
+    assert.ok(a.length >= HERDS.count[0] && a.length <= HERDS.count[1], `seed ${s}: ${a.length} herds`);
+    for (const h of a) assert.ok(h.does >= 2 && h.does <= 4);
+    const P = makeHerdsPlan(makeLand(s), { rand: rng(1) });
+    for (const H of P.herds) { assert.equal(H.deer[0].kind, 'stag'); assert.ok(H.deer.slice(1).every((d) => d.kind === 'deer')); }
+  }
+  assert.notDeepEqual(herdHomes(makeLand(23)), herdHomes(makeLand(5)));
+});
+
+// what a home must never be on (the same readers the rules use, checked again here plainly)
+function homeFaults(land, h) {
+  const out = [], P = land.width, S = land.landing, T = land.trees;
+  if (land.slopeAt(h.x, h.z) > HERDS.home.slope) out.push('steep');
+  if (land.rockAt(h.x, h.z) > HERDS.home.rock) out.push('rock');
+  if (land.growthAt(h.x, h.z) < HERDS.home.growth) out.push('bare');
+  if (land.landingAt(h.x, h.z) >= 0.999 || dist(h, S) < LANDING.flat + 30) out.push('on the landing place');
+  for (const f of land.raised) if (dist(h, f) < (f.reach || f.r)) out.push('on a ' + f.type);
+  for (let k = 0; k < T.length; k += 6) if (Math.hypot(wrap(T[k] - h.x), wrap(T[k + 2] - h.z)) < HERDS.home.trees - 0.01) { out.push('by a tree'); break; }
+  if (waterDepth(land, h.x, h.z) > 0) out.push('in water');
+  return out;
+}
+test('homes never on what they must not stand on: seeds 1 to 300 of each herd world (lands of 256 samples)', () => {
+  let herds = 0, ramp = 0, seen = 0, worlds = 0;
+  for (const key of Object.keys(HERD_WORLDS)) {
+    for (const s of seedsOf(key, 300)) {
+      const land = makeLand(s, { n: 256 }), homes = herdHomes(land);
+      worlds++; herds += homes.length;
+      for (const h of homes) assert.deepEqual(homeFaults(land, h), [], `seed ${s} ${h.id} at ${h.x.toFixed(0)}, ${h.z.toFixed(0)}`);
+      for (let i = 0; i < homes.length; i++) for (let j = i + 1; j < homes.length; j++) assert.ok(dist(homes[i], homes[j]) >= HERDS.apart - 0.01, `seed ${s}: two homes too near`);
+      if (homes.length && dist(homes[0], land.landing) <= HERDS.ramp[1] + 0.01) { ramp++; if (inSight(land, land.landing.x, land.landing.z, homes[0].x, homes[0].z)) seen++; }
+    }
+  }
+  console.log(`  ${worlds} worlds, ${herds} herds (${(herds / worlds).toFixed(1)} a world), a herd by the ramp's foot on ${ramp} (in sight of it on ${seen})`);
+  assert.ok(herds / worlds >= 4, 'about 4 to 7 herds a world');
+  assert.ok(ramp / worlds >= 0.95, `a herd by the ramp's foot on nearly every world (${ramp} of ${worlds})`);
+});
+
+test('one herd grazes within sight of the ramp\'s foot, 60 to 140 m off (the game\'s own lands)', () => {
+  for (const s of [23, 5, 50, ...seedsOf('meadow:0', 4).slice(1), ...seedsOf('meadow:3', 4).slice(1), ...seedsOf('meadow:earth', 4).slice(1)]) {
+    const land = makeLand(s), homes = herdHomes(land), L = land.landing;
+    assert.ok(homes.length, 'seed ' + s);
+    const d = dist(homes[0], L);
+    assert.ok(d >= 60 && d <= 140, `seed ${s}: the first herd ${d.toFixed(0)} m from the landing place`);
+    assert.ok(inSight(land, L.x, L.z, homes[0].x, homes[0].z), `seed ${s}: in sight`);
+  }
+});
+
+test('a bolt from any side ends on ground fit to stand on (and the ground under each deer all the way)', () => {
+  for (const s of [23, 5, 50]) {
+    const land = makeLand(s), stand = standTest(land);
+    for (let side = 0; side < 12; side++) {
+      const P = makeHerdsPlan(land, { rand: rng(side + 1) }), a = side * Math.PI / 6;
+      for (const H of P.herds) {
+        const at = { x: H.mid.x + Math.sin(a) * 20, z: H.mid.z + Math.cos(a) * 20 };
+        P.scare(H, at.x, at.z);
+      }
+      let bad = 0;
+      for (let i = 0; i < 30 * 20; i++) {
+        P.step(1 / 30, { quality: 'high', eye: { x: 1e5, z: 1e5 } });   // (every herd hidden: a running one steps anyway)
+        if (i % 10 === 0) for (const H of P.herds) for (const d of H.deer) if (!stand(d.x, d.z)) bad++;
+      }
+      assert.equal(bad, 0, `seed ${s}, side ${side}: a deer on ground it must not stand on`);
+      assert.ok(settled(P), `seed ${s}, side ${side}: they settle again`);
+      for (const H of P.herds) {
+        assert.ok(H.flight >= 1);
+        for (const d of H.deer) {
+          assert.ok(land.slopeAt(d.x, d.z) <= HERDS.steep, 'not on a cliff');
+          assert.ok(waterDepth(land, d.x, d.z) <= HERDS.hoof, 'not in deep water');
+          assert.ok(dist(d, land.landing) >= HERDS.pad, 'not on the landing place');
+        }
+      }
+    }
+  }
+});
+
+test('the player coming on foot: heads up, then they bound away, settle further off and graze again; chased far, they drift home', () => {
+  const land = makeLand(23), P = makeHerdsPlan(land, { rand: rng(7) }), H = P.herds[0];
+  const home = { ...H.home };
+  // standing 35 m off: heads up
+  const dir = { x: 0.6, z: 0.8 };
+  let at = { x: H.mid.x - dir.x * 35, z: H.mid.z - dir.z * 35 };
+  run(P, 0.5, { at, speed: 0, eye: at });
+  assert.equal(H.state, 'alert');
+  for (const d of H.deer) assert.equal(d.task, 'Idle');
+  // walking on at them: off they go, bounding
+  for (let i = 0; i < 90 && H.state !== 'flee'; i++) { at = { x: at.x + dir.x * 0.08, z: at.z + dir.z * 0.08 }; P.step(1 / 30, { at, speed: 2.4, eye: at, quality: 'high' }); }
+  assert.equal(H.state, 'flee');
+  run(P, 1.5, { at, speed: 0, eye: at });
+  assert.ok(Math.max(...H.deer.map((d) => d.v)) > 5, 'bounding');
+  run(P, 20, { at: null, eye: at });
+  assert.equal(H.state, 'calm');
+  assert.ok(dist(H.mid, at) > 40, 'settled further off');
+  // chased far from home (left where a long chase would leave it, 250 m off on open ground), then left alone: it
+  // drifts back toward home
+  let spot = null;
+  for (let a = 0; a < 64 && !spot; a++) { const x = home.x + Math.cos(a * 0.7) * 250, z = home.z + Math.sin(a * 0.7) * 250; if (P.canStand(x, z)) spot = { x, z }; }
+  H.mid = { ...spot }; for (const d of H.deer) { d.x = spot.x; d.z = spot.z; d.goal = null; } H.moveT = 0;
+  const far = dist(H.mid, home);
+  run(P, 120, { eye: { x: spot.x, z: spot.z } });
+  assert.ok(dist(H.mid, home) < far - 40, `drifts home: ${far.toFixed(0)} m -> ${dist(H.mid, home).toFixed(0)} m`);
+});
+
+test('the ship coming down near them sends them off: none under it, its ramp or where it stands', () => {
+  for (const s of [23, 5, 50]) {
+    const land = makeLand(s), P = makeHerdsPlan(land, { rand: rng(3) }), H = P.herds[0];
+    // the ship coming down right over the herd by the ramp's foot (a pilot setting down by hand), low over it
+    const ship = { x: H.mid.x + 5, z: H.mid.z - 3 };
+    for (let y = 120; y > 2; y -= 1) P.step(1 / 30, { quality: 'high', eye: ship, ship: { x: ship.x, y: land.heightAt(ship.x, ship.z) + y, z: ship.z } });
+    assert.equal(H.state, 'flee', 'seed ' + s);
+    // down: it stands there; where it really came down is land.start
+    land.start = { x: ship.x, z: ship.z };
+    for (let i = 0; i < 30 * 25; i++) P.step(1 / 30, { quality: 'high', eye: ship, ship: { x: ship.x, y: land.heightAt(ship.x, ship.z) + 1, z: ship.z } });
+    for (const d of H.deer) {
+      assert.ok(dist(d, ship) >= HERDS.ship.under, `seed ${s}: a deer ${dist(d, ship).toFixed(1)} m from the ship`);
+      assert.ok(dist(d, land.start) >= HERDS.pad, `seed ${s}: not by its ramp`);
+    }
+    assert.ok(dist(H.mid, ship) >= HERDS.ship.near - 1, `seed ${s}: settled ${dist(H.mid, ship).toFixed(0)} m off`);
+    // and never a herd's spot on the landing place, whatever the ship does
+    for (const H2 of P.herds) for (const d of H2.deer) assert.ok(dist(d, land.landing) >= HERDS.pad);
+    delete land.start;
+  }
+});
+
+test('the land repeats: a herd sees the player at a copy of the ground, and is drawn at the nearest copy', () => {
+  const land = makeLand(5), P = makeHerdsPlan(land, { rand: rng(2) }), H = P.herds[0];
+  const at = { x: H.mid.x + 30 + WIDTH, z: H.mid.z - WIDTH * 2 };    // (30 m off, two copies over)
+  run(P, 0.3, { at, speed: 0, eye: at });
+  assert.equal(H.state, 'alert');
+  assert.ok(H.dist < 40 && H.show, 'near and shown at the copy: ' + H.dist);
+  // the herd's homes in the land's own square
+  for (const h of herdHomes(land)) assert.ok(Math.abs(h.x) <= WIDTH / 2 && Math.abs(h.z) <= WIDTH / 2);
+  // a fright near the land's edge carries them over it, and the readers follow (the same ground on the other side)
+  const stand = standTest(land);
+  assert.equal(stand(H.mid.x, H.mid.z), stand(H.mid.x + WIDTH, H.mid.z - WIDTH));
+});
+
+test('cheap, Mathwood\'s way, thinned by the quality level: far herds hidden, middling ones every third frame, shadows near', () => {
+  const land = makeLand(23), P = makeHerdsPlan(land, { rand: rng(4) }), H = P.herds[0];
+  const eyeAt = (d) => ({ x: H.mid.x + d, z: H.mid.z });
+  P.step(1 / 30, { quality: 'high', eye: eyeAt(20) });
+  assert.ok(H.show && H.shadows && H.every === 1);
+  P.step(1 / 30, { quality: 'high', eye: eyeAt(120) });
+  assert.ok(H.show && !H.shadows && H.every === DEER_WAYS.midEvery);
+  P.step(1 / 30, { quality: 'high', eye: eyeAt(DEER_WAYS.far + 20) });
+  assert.ok(!H.show);
+  P.step(1 / 30, { quality: 'low', eye: eyeAt(20) });
+  assert.ok(H.show && !H.shadows, 'low: no shadows');
+  assert.equal(P.herds.filter((h) => h.show).length, 1, 'low: the nearest herd only');
+  assert.equal(HERD_QUALITY.low.herds, 1); assert.equal(HERD_QUALITY.low.shadows, false);
+  // (the drawing: shadows the planet's own kind for an animal, which the low level never draws)
+  assert.match(read('src/planet/groundshadow.js'), /kind === 'animal' \? NQ\.cover/);
+});
+
+test('a world without herds makes none and fetches nothing; nobody ever has to walk round a deer', () => {
+  for (const s of [1, 2, 3, 4, 7]) { const land = makeLand(s, { n: 256 }); if (herdWorld(s)) continue; assert.deepEqual(herdHomes(land), []); assert.equal(makeHerdsPlan(land).herds.length, 0); }
+  const moon = KINDS.find((k) => k.id === 'moon');
+  for (let s = 1; s < 400; s++) if (kindOf(s) === moon) assert.equal(herdWorld(s), null);
+  const herds = read('src/planet/herds.js');
+  // Mathwood's animals' code and models are asked for only on a world with herds: imported when needed, never at the top
+  assert.doesNotMatch(herds, /^import .*animals\.js/m);
+  assert.match(herds, /import\('\.\.\/\.\.\/\.\.\/mathwood-valley\/src\/actors\/animals\.js'\)/);
+  assert.match(herds, /const entry = herdWorld\(land\.seed, land\.kind\); if \(!entry\) return null;\n  const t0/);
+  assert.match(herds, /if \(herdWorld\(seed, kind\)\) loadDeer\(\)/);
+  // not solid: the walking out there never hears of them
+  for (const f of ['src/planet/onfoot.js', 'src/walls.js', 'src/rescued.js']) assert.doesNotMatch(read(f), /herd|deer/i, f);
+  // no sounds
+  assert.doesNotMatch(herds + read('src/planet/herdsplan.js'), /sounds\.js|AudioContext|engines\.js|\.play\(['"][a-z]+\.(mp3|ogg|wav)/i);
+});
+
+test('Mathwood Valley\'s deer read the very numbers they read before', () => {
+  // (as src/deer.js had them, frozen before they moved to src/deerways.js)
+  assert.deepEqual(DEER_WAYS, { spread: 6, roam: 20, leash: 120, alert: 40, flee: 26, horse: 1.35, gallop: 9, look: 1.2, bolt: [7, 8.5], run: [55, 80], keepFrom: 150,
+    calmAfter: [4, 7], walk: [0.45, 0.85], stroll: 1.5, task: [4, 11], giveUp: 12, posePace: 2.4, poseGiveUp: 7, far: 260, mid: 80, midEvery: 3, shadow: 45 });
+  assert.deepEqual(DEER_TASKS, [['Eating', 4], ['Idle_Headlow', 2], ['Idle', 2], ['Idle_2', 1.5], ['walk', 2]]);
+  assert.deepEqual(DOE_TINTS, [null, '#f0e2d0', '#d8c6b2', '#fff2e2', '#e4d2bc']);
+  assert.deepEqual(DEER_VEER, [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0]);
+  const deer = fs.readFileSync(new URL('../../mathwood-valley/src/deer.js', import.meta.url), 'utf8');
+  assert.match(deer, /\.\.\.DEER_WAYS,\n\};/);
+  assert.match(deer, /const TASKS = DEER_TASKS, VEER = DEER_VEER;/);
+});

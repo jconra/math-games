@@ -497,7 +497,8 @@ export function makeSite(ctx, opts = {}) {
     late(dt = 1 / 60) {
       if (!fl || st.closed) return;
       const c = W.camera; if (c.far !== SITE.far) { c.far = SITE.far; c.updateProjectionMatrix(); }
-      planet.update(c, dt, { shadows: false }); if (pods) pods.update(c, dt);
+      // (the herds, src/planet/herds.js: they see her on foot out here, and the Medic coming down)
+      planet.update(c, dt, { shadows: false, walker: opts.walking && opts.walking() && F ? F.player : null, ship: at.p }); if (pods) pods.update(c, dt);
       if (search) { _v.set(1, 0, 0).applyQuaternion(_q.fromArray(fl.S.q)); search.update(c, dt, { ahead: [_v.x, _v.z] }); }
       if (medic && (st.swapped || st.drawn)) {
         // (its cabin's doors open for whoever is nearest each: on foot out here, the rescued, and anyone on foot in the
