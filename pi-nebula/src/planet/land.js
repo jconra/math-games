@@ -29,7 +29,7 @@
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
 import { blur, steepness, raisedList, raise, field, stackList } from './shapes.js';
-import { boulderField, BOULDERS } from './features.js';
+import { boulderField, BOULDERS, moundList, MOUND_STRIDE } from './features.js';
 import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf, coverOf } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
@@ -135,6 +135,8 @@ export function finishLand({ seed, kindId, N, H, NM, EX, trees = new Float32Arra
     slopeAt: (x, z) => Math.acos(Math.min(1, land.normalAt(x, z)[1])) * 180 / Math.PI,
     // what grows at a point (0..1), and how rocky it is (0..1): the cover's own reading of the ground
     growthAt: (x, z) => sampleB(EX, N, P, x, z, 0), rockAt: (x, z) => sampleB(NM, N, P, x, z, 2), landingAt: (x, z) => sampleB(EX, N, P, x, z, 1),
+    // (how much of the ground the trees' crowns cover there: PLANETS 3, nothing stands in a wood)
+    crownAt: (x, z) => sampleB(EX, N, P, x, z, 2),
     toneAt: (x, z) => sampleB(NM, N, P, x, z, 3) * 2 - 1,
     // WHERE THE WORLD'S OWN THING IS (PLANETS 3: the Planet Lab's views and the checks): [{ x, z, r, h }] within 700 m of
     // the landing place, nearest first
@@ -151,6 +153,10 @@ function featureSpots(land) {
   if (F.id === 'boulders') {
     const bf = boulderField(land.seed);
     for (let z = -700; z <= 700; z += 24) for (let x = -700; x <= 700; x += 24) { const d = Math.hypot(x, z); if (d > 80 && d < 700 && bf(L.x + x, L.z + z) > 0.8) out.push({ x: L.x + x, z: L.z + z, r: 8, h: 3, d }); }
+  }
+  if (F.id === 'domes' || F.id === 'mounds') {
+    const M = land.mounds || (land.mounds = moundList(land));
+    for (let i = 0; i < M.length; i += MOUND_STRIDE) { const d = Math.hypot(wrapD(M[i] - L.x, P), wrapD(M[i + 2] - L.z, P)); if (d < 700) out.push({ x: M[i], z: M[i + 2], r: M[i + 3] * 0.5, h: M[i + 3], d }); }
   }
   for (const f of land.raised) if (f.type === 'stack') out.push({ x: f.x, z: f.z, r: f.r, h: f.h, d: Math.hypot(wrapD(f.x - L.x, P), wrapD(f.z - L.z, P)) });
   for (const b of land.basins || []) out.push({ x: b.x, z: b.z, r: b.r, h: 0, d: Math.hypot(wrapD(b.x - L.x, P), wrapD(b.z - L.z, P)) });

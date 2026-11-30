@@ -169,3 +169,25 @@ test('the short rock spires: on the Stack canyon only, away from the landing pla
   for (const [kind, seed] of TWELVE) if (seed !== 4) assert.equal(makeLand(seed, { kind, n: 256 }).raised.filter((f) => f.type === 'stack').length, 0, `${kind} ${seed} has stacks`);
   assert.ok(stackHeight({ r: 4, h: 20, flute: 0, flutes: 5, turn: 0, turn2: 0 }, 0, 0) >= 20, 'its cap flat at its height');
 });
+
+test('the termite mounds: domes on the Mound meadow, tall mounds on the Mound canyon, in colonies, some in sight of the ramp, none on it', async () => {
+  const { moundList, MOUND_STRIDE, MOUNDS } = await import('../src/planet/features.js');
+  for (const [kind, seed] of [['meadow', 2], ['meadow', 8], ['canyon', 1], ['canyon', 12]]) {
+    const L = makeLand(seed, { kind }), M = moundList(L), S = L.landing, F = L.feature, n = M.length / MOUND_STRIDE, q = new Set(); let near = 0;
+    assert.ok(n > 200, `${kind} ${seed}: ${n} mounds`);
+    assert.deepEqual(moundList(L), M, 'the same seed, the same mounds');
+    for (let i = 0; i < M.length; i += MOUND_STRIDE) {
+      const x = M[i], z = M[i + 2], h = M[i + 3], dx = wrap(x - S.x), dz = wrap(z - S.z), d = Math.hypot(dx, dz);
+      assert.ok(d >= MOUNDS.keep, `${kind} ${seed}: a mound ${d.toFixed(0)} m from the landing place`);
+      assert.ok(h >= F.h[0] * 0.35 - 1e-6 && h <= F.h[1] + 1e-6, `${kind} ${seed}: a mound ${h.toFixed(1)} m tall`);
+      assert.ok(L.slopeAt(x, z) <= MOUNDS.steep + 1e-6 && L.rockAt(x, z) <= MOUNDS.rock + 1e-6 && L.landingAt(x, z) <= 0.02, `${kind} ${seed}: a mound where none may stand`);
+      assert.ok(M[i + 4] >= 0 && M[i + 4] <= 3 && M[i + 1] <= L.heightAt(x, z) + 1e-3, 'one of four shapes, its foot in the ground');
+      if (d <= MOUNDS.show) { near++; q.add((dx > 0 ? 1 : 0) + (dz > 0 ? 2 : 0)); }
+    }
+    assert.ok(near >= MOUNDS.near - 4 && q.size >= 3, `${kind} ${seed}: ${near} within ${MOUNDS.show} m, in ${q.size} quarters`);
+  }
+  for (const [kind, seed] of TWELVE) if (seed !== 2 && seed !== 1) assert.equal(moundList(makeLand(seed, { kind, n: 256 })).length, 0, `${kind} ${seed} has mounds`);
+  // the meshes' triangles within their budget on each level
+  const { MOUND_LOOK, MOUND_SHAPES } = await import('../src/planet/features.js');
+  for (const [lv, most] of Object.entries(MOUND_LOOK.most)) { const [S, R] = lv === 'high' ? MOUND_SHAPES.high : MOUND_SHAPES.other; assert.ok(most * (S * R * 2 + S) <= { high: 60000, medium: 25000, low: 8000 }[lv], `${lv}: mounds' triangles`); }
+});

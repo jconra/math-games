@@ -338,7 +338,7 @@ async function fillPods(P) {
 const FEATURE_SAYS = { ponds: 'Many small ponds', lakes: 'Lakes and ponds', oasis: 'Oasis pools ringed with plants', domes: 'Termite domes in loose fields', mounds: 'Tall termite mounds in clusters', boulders: 'Boulder fields and big lone rocks', stacks: 'Short rock spires among the tall ones', pans: 'A bunch of dry pond beds, flat and cracked', playas: 'Dry lake beds, flat and cracked' };
 const FEATURE_COUNT = { ponds: 'lakes', lakes: 'lakes', oasis: 'lakes', pans: 'beds', playas: 'beds', stacks: 'stacks', domes: 'mounds', mounds: 'mounds' };
 function worldSays(land) {
-  const f = land.feature, n = land.counts && land.counts[FEATURE_COUNT[f.id]];
+  const f = land.feature, n = f.id === 'domes' || f.id === 'mounds' ? (land.mounds ? land.mounds.length / 10 : 0) : land.counts && land.counts[FEATURE_COUNT[f.id]];
   return `${FEATURE_SAYS[f.id] || f.id}${n ? ` (${n.toLocaleString()} here)` : ''}.`;
 }
 function chip(label, on, click, sub = false) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (sub ? ' sub' : '') + (on ? ' on' : ''); b.textContent = label; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', (e) => { click(); e.currentTarget.blur(); }); return b; }

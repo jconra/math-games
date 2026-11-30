@@ -23,7 +23,7 @@ import { SKY_GLSL } from './cloudSky.js';
 import { HAZE_GLSL } from './ground.js';
 import { PLANTS, PLANT_SINK } from './kinds.js';
 import { hash2 } from './noise.js';
-import { boulderField, BOULDERS } from './features.js';
+import { boulderField, BOULDERS, moundList, MOUND_STRIDE, MOUND_LOOK, MOUND_SHAPES } from './features.js';
 import { wrapD, CLEARING, kneeCap } from './land.js';
 export { CLEARING };
 import { lookOff } from './kinds.js';
@@ -54,6 +54,40 @@ function rockShapes(detail) {
     const c = new Float32Array(p.count * 3); for (let k = 0; k < p.count; k++) { const y = p.getY(k), s = 0.45 + 0.55 * Math.min(1, Math.max(0, (y + 0.25) / 0.6)); c[k * 3] = c[k * 3 + 1] = c[k * 3 + 2] = s; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     out.push(g);
+  }
+  return out;
+}
+
+// ── TERMITE MOUNDS, made in code (PLANETS 3: src/planet/features.js moundList): each a turned outline, one metre tall,
+// its corners pushed out by a slow lump so no two of the four match, darker at its foot. Domes (the Mound meadow):
+// squat and rounded, one with a small turret, one double, one low and wide. Tall mounds (the Mound canyon): fluted
+// spires, one with two points, one with buttresses, one short and stout. sides x rings: about 160 triangles on high,
+// 70 on the other levels
+export function moundShapes(tall, high) {
+  const [S, Rn] = high ? MOUND_SHAPES.high : MOUND_SHAPES.other, out = [];
+  for (let v = 0; v < 4; v++) {
+    // the outline: radius at height t (0 foot .. 1 top), and at angle a
+    // (tall: fluted up its sides, the ribs wandering as they rise, a blunt rounded top; buttresses splaying at the foot)
+    const ribs = v === 2 ? 5 : 6 + v;
+    const prof = tall
+      ? (t, a) => { const aa = a + 0.6 * t * (v % 2 ? 1 : -1), flute = 1 + (v === 2 ? 0.38 : 0.26) * Math.cos(ribs * aa + v) + 0.08 * Math.cos((ribs * 2 + 1) * aa); const w = v === 3 ? 0.42 : 0.28; const twin = v === 1 ? 1 + 0.4 * Math.cos(2 * a) * Math.min(1, t * 1.5) : 1; return w * Math.pow(Math.max(0, 1 - Math.pow(t, 1.6)), v === 3 ? 0.55 : 0.75) * flute * twin * (1 + 0.45 * (1 - t) ** 6); }
+      : (t, a) => { const w = v === 3 ? 0.85 : 0.65; const turret = v === 1 ? Math.max(0, 0.22 * (1 - Math.abs(t - 0.85) / 0.15)) : 0; const twin = v === 2 ? 1 + 0.25 * Math.cos(2 * a) : 1; return Math.max(turret, w * Math.pow(Math.max(0, 1 - Math.pow(t / (v === 1 ? 0.75 : 1), 2)), 0.6) * twin); };
+    const pos = [], col = [], idx = [];
+    for (let r = 0; r <= Rn; r++) {
+      const t = r / Rn;
+      for (let q = 0; q < S; q++) {
+        const a = q / S * Math.PI * 2, lump = 1 + 0.12 * Math.sin(a * 3 + v * 1.7 + t * 5) + 0.08 * Math.sin(a * 5 - t * 9 + v) + 0.05 * Math.sin(t * 13 + a * 2 + v), rr = prof(t, a) * lump;
+        pos.push(Math.cos(a) * rr, t, Math.sin(a) * rr);
+        // (darker at its foot and in its flutes' hollows)
+        const hollow = tall ? 0.85 + 0.15 * Math.cos(ribs * (a + 0.6 * t * (v % 2 ? 1 : -1)) + v) : 1, c = (0.62 + 0.38 * Math.min(1, t * 1.6)) * hollow; col.push(c, c, c);
+      }
+    }
+    pos.push(0, 1, 0); col.push(1, 1, 1);
+    const top = (Rn + 1) * S;
+    for (let r = 0; r < Rn; r++) for (let q = 0; q < S; q++) { const a = r * S + q, b = r * S + (q + 1) % S, c = a + S, d = b + S; idx.push(a, c, b, b, c, d); }
+    for (let q = 0; q < S; q++) idx.push(Rn * S + q, top, Rn * S + (q + 1) % S);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    g.computeVertexNormals(); out.push(g);
   }
   return out;
 }
@@ -130,6 +164,7 @@ vec3 hazeSky(vec3 p) { vec3 d = normalize(p - cameraPosition); return skyAt(came
 // (the landing place's plants' own share, over a layer's most)
 const PAD_SHARE = 0.35;
 export const ROCK_LOOK = { dark: 0.2, shade: [0.75, 0.35] };
+// (THE TERMITE MOUNDS' LAYER: src/planet/features.js MOUND_LOOK, MOUND_SHAPES)
 // no stone or boulder on ground steeper than this (degrees: stones, boulders): on a mesa's cliff or up a spire one stood
 // out of the face into the air; they lie on the fallen rock at the cliffs' feet instead
 export const ROCK_STEEP = [50, 42];
@@ -277,6 +312,29 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
     }
   } });
 
+  // ── THE TERMITE MOUNDS (a mound world: src/planet/features.js moundList): laid out round the camera from the list,
+  // their colour the world's soil a little darker, each its own shade; felt on foot and casting shadows as the rocks do
+  // (a layer of the cover that is not a plant: src/planet/onfoot.js rocksIn, src/planet/groundshadow.js)
+  let mounds = null, moundShapesG = [], moundMat = null;
+  const MF = land.feature && (land.feature.id === 'domes' || land.feature.id === 'mounds') ? land.feature : null;
+  if (MF) {
+    const tall = MF.id === 'mounds', M = land.mounds || (land.mounds = moundList(land)), at = new Map();
+    for (let i = 0; i < M.length; i += MOUND_STRIDE) { const ii = ((Math.floor((M[i] + P / 2) / CELL) % wrapN) + wrapN) % wrapN, jj = ((Math.floor((M[i + 2] + P / 2) / CELL) % wrapN) + wrapN) % wrapN, key = ii + ',' + jj; if (!at.has(key)) at.set(key, []); at.get(key).push(i); }
+    moundShapesG = moundShapes(tall, quality === 'high');
+    moundMat = onGround(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground, sky, reach: MOUND_LOOK.reach * Q.reach, stone: quality === 'high' && !lookOff('rocks') });
+    const soil = srgb(look.dust).lerp(darkCol, tall ? 0.12 : 0.2).lerp(rockCol, tall ? 0.2 : 0.1), mc = new THREE.Color();
+    mounds = layer({ name: 'mounds', shapes: moundShapesG, material: moundMat, reach: MOUND_LOOK.reach * Q.reach, most: MOUND_LOOK.most[quality] || MOUND_LOOK.most.medium, lay: (L, cx, cz, ci, cj, wi, wj) => {
+      const list = at.get(wi + ',' + wj); if (!list) return;
+      for (const i of list) {
+        // (where it lies in its patch, the patch being the copy of the ground nearest the camera)
+        const x = cx - CELL / 2 + (((M[i] + P / 2) % CELL) + CELL) % CELL, z = cz - CELL / 2 + (((M[i + 2] + P / 2) % CELL) + CELL) % CELL, h = M[i + 3];
+        dummy.position.set(x, M[i + 1], z); dummy.rotation.set(M[i + 7] * Math.cos(M[i + 8]), M[i + 6], M[i + 7] * Math.sin(M[i + 8])); dummy.scale.set(h * M[i + 5], h, h / M[i + 5]); dummy.updateMatrix();
+        if (L.placed >= L.most) return; L.placed++;
+        const m = L.meshes[M[i + 4]]; m.setMatrixAt(m.count, dummy.matrix); m.setColorAt(m.count, mc.copy(soil).multiplyScalar(M[i + 9])); m.count++;
+      }
+    } });
+  }
+
   // ── the plants ─────────────────────────────────────────────────────────────────────────────────────────────────
   let sheet = null;
   const clock = { value: 0 }, plantMats = [];
@@ -390,6 +448,6 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
       else if (shadowCopies.length && Math.hypot(x - listX, z - listZ) > SHORT_STEP) shortList(x, z);
     },
     relayNow(camera) { lastX = camera.position.x; lastZ = camera.position.z; relay(lastX, lastZ); },
-    dispose() { for (const s of shades) s.dispose(); for (const L of layers) for (const m of L.meshes) { m.dispose(); } for (const g of new Set([...rockShapesG, ...boulderShapesG])) g.dispose(); rockMat.dispose(); boulderMat.dispose(); for (const m of plantMats) m.dispose(); },
+    dispose() { for (const s of shades) s.dispose(); for (const L of layers) for (const m of L.meshes) { m.dispose(); } for (const g of new Set([...rockShapesG, ...boulderShapesG, ...moundShapesG])) g.dispose(); rockMat.dispose(); boulderMat.dispose(); if (moundMat) moundMat.dispose(); for (const m of plantMats) m.dispose(); },
   };
 }
