@@ -71,7 +71,7 @@ export function moundShapes(tall, high) {
     const ribs = v === 2 ? 5 : 6 + v;
     const prof = tall
       ? (t, a) => { const aa = a + 0.6 * t * (v % 2 ? 1 : -1), flute = 1 + (v === 2 ? 0.38 : 0.26) * Math.cos(ribs * aa + v) + 0.08 * Math.cos((ribs * 2 + 1) * aa); const w = v === 3 ? 0.42 : 0.28; const twin = v === 1 ? 1 + 0.4 * Math.cos(2 * a) * Math.min(1, t * 1.5) : 1; return w * Math.pow(Math.max(0, 1 - Math.pow(t, 1.6)), v === 3 ? 0.55 : 0.75) * flute * twin * (1 + 0.45 * (1 - t) ** 6); }
-      : (t, a) => { const w = v === 3 ? 0.85 : 0.65; const turret = v === 1 ? Math.max(0, 0.22 * (1 - Math.abs(t - 0.85) / 0.15)) : 0; const twin = v === 2 ? 1 + 0.25 * Math.cos(2 * a) : 1; return Math.max(turret, w * Math.pow(Math.max(0, 1 - Math.pow(t / (v === 1 ? 0.75 : 1), 2)), 0.6) * twin); };
+      : (t, a) => { const w = v === 3 ? 0.85 : 0.65; const turret = v === 1 && t > 0.5 ? 0.14 * (1 - Math.pow((t - 0.5) / 0.5, 3)) : 0; /* (a chimney rising out of its top, tapering) */ const twin = v === 2 ? 1 + 0.25 * Math.cos(2 * a) : 1; return Math.max(turret, w * Math.pow(Math.max(0, 1 - Math.pow(t / (v === 1 ? 0.75 : 1), 2)), 0.6) * twin); };
     const pos = [], col = [], idx = [];
     for (let r = 0; r <= Rn; r++) {
       const t = r / Rn;
