@@ -74,7 +74,7 @@ import { PIECES } from '../kit/catalog.js';
 import { placeMatrix, WALL_FACE } from '../kit/grid.js';
 import { NEAR, SPOTS, TALKS, APART, SEATS, SEAT_APART, CLIPS, ROSTER, ROOM_CREW, SCAN_BED, lookRecipe } from './life.js';
 import { seatSteps, leanOf, roundAt, SIT, riseStep, wayClear as seatWayClear } from './seatsteps.js';
-import { fineFor, turnStep, deskSeat, DESK_SIT, reachShort } from './finemoves.js';
+import { fineFor, turnStep, deskSeat, DESK_SIT, reachShort, stepInMove } from './finemoves.js';
 import { surfaceAhead, handsAt, WORK_OF, WORK_AT, SCAN_HOLD, WORK } from './atwork.js';
 import { placeOf, STOPS } from './liftrules.js';
 import { TOWER, STORE } from '../kit/places-plan.js';
@@ -1183,8 +1183,12 @@ export async function makePeople({ W, walls, lib, jobs = null, boarding = null, 
     let lean = seated ? a.seatLean || 0 : 0, bow = 0;
     // (a step in to the work, drawn: eased, as the last of their steps to it)
     // (just come into view: at once, never eased in where the player sees it)
-    const sIn = w && w.stepIn ? w.stepIn : 0;
+    const sIn = w && w.stepIn ? w.stepIn : 0, sWas = P.stepIn || 0;
     P.stepIn = M.snap ? sIn : damp(P.stepIn || 0, sIn, 4, P.animDt || 0); if (P.stepIn < 1e-3 && !sIn) P.stepIn = 0;
+    // (the body drawn where the step in now puts it, this very frame: it was placed before this, by the step in as it
+    // was. Just come back into view, that was none at all (out of view it is let go), and the cook's hands, laid on his
+    // counter from 25 cm too far back for that one frame, fell 5 to 8 cm short of it: POSES 2)
+    if (!P.pose && P.stepIn !== sWas) { const m = stepInMove(P.heading, sWas, P.stepIn); P.c.root.position.x += m[0]; P.c.root.position.z += m[1]; }
     if (w) {
       const H = handsAt(w.kind, w, a.t, w.seed, P.handsRec || (P.handsRec = {}));
       setHold(M, H);

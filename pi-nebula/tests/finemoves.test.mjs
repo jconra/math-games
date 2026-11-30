@@ -103,3 +103,15 @@ test('a desk\'s sitter is never drawn forward of the chair\'s cushion (its front
   assert.match(src, /Math\.min\(DESK_CUSHION - DESK_SIT, f\.d - DESK_REACH\)/);
   for (const d of [0.4, 0.46, 0.5, 0.7, 1]) assert.ok(DESK_SIT + Math.max(0, Math.min(cushion - DESK_SIT, d - 0.45)) <= cushion + 1e-9, String(d));
 });
+
+test('the step in is drawn the frame it is worked out: the body moved on by its change, along the way they face', async () => {
+  const { stepInMove } = await import('../src/finemoves.js');
+  // (the cook at his counter, facing -x: placed by the step in as it was (0: just come back into view), then 0.25)
+  const h = -Math.PI / 2, pos = [9.85, 30], was = 0, now = 0.25;
+  const root = [pos[0] + Math.sin(h) * was, pos[1] + Math.cos(h) * was], m = stepInMove(h, was, now);
+  assert.ok(Math.abs(root[0] + m[0] - (pos[0] + Math.sin(h) * now)) < 1e-9 && Math.abs(root[1] + m[1] - (pos[1] + Math.cos(h) * now)) < 1e-9);
+  assert.deepEqual(stepInMove(1, 0.2, 0.2).map((v) => Math.abs(v)), [0, 0]);
+  const src = (await import('node:fs')).readFileSync(new URL('../src/people.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('function bodyMoves('), src.indexOf('if (w) {', src.indexOf('function bodyMoves(')));
+  assert.match(body, /stepInMove\(P\.heading, sWas, P\.stepIn\)/, 'bodyMoves moves the drawn body by the change');
+});

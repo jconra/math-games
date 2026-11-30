@@ -41,5 +41,11 @@ export function turnStep(diff, stepping) {
 export const OUT_OF_REACH = { short: 0.02, settle: 1.2 };
 export const reachShort = (on, short) => (on > OUT_OF_REACH.settle && short > OUT_OF_REACH.short ? short : 0);
 
+// THE STEP IN, DRAWN THIS FRAME (people.js bodyMoves): the body is placed each frame by the step in as it was, before
+// the step in is worked out afresh; moved on by the change, along the way they face ([x, z], m), so the hands laid on
+// the work this frame reach from where the body is drawn (just come back into view the step in had been let go, and the
+// cook's hands fell 5 to 8 cm short of his counter for that frame: POSES 2)
+export const stepInMove = (heading, was, now) => [Math.sin(heading) * (now - was), Math.cos(heading) * (now - was)];
+
 export const DESK_SIT = 0.14;
 export const deskSeat = (chair, ahead) => [chair[0] + ahead[0] * DESK_SIT, chair[1], chair[2] + ahead[2] * DESK_SIT];
