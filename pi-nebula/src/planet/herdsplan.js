@@ -52,7 +52,8 @@ export function herdWorld(seed, K = kindOf(seed)) {
 
 // THE PLANET'S OWN NUMBERS (metres, degrees, seconds)
 //   count, does     how many herds a world has, how many does a stag has
-//   ramp            the one herd within sight of the ramp's foot: this far from the landing place's middle
+//   ramp            the one herd within sight of the ramp's foot: this far from the landing place's middle; sight: how
+//                   far over the ground the line of sight to it keeps, asked in turn (the first the ground allows)
 //   apart           herds' homes at least this far apart
 //   home            a home: no steeper than `slope`, plants growing (`growth`), no tree within `trees`, clear of a mesa
 //                   or spire by `raised` past its own reach, no rock past `rock`
@@ -64,7 +65,7 @@ export function herdWorld(seed, K = kindOf(seed)) {
 //   ship            low: the ship this low over the ground, near: within this, sends them off; under: and nothing
 //                   comes within this of it
 export const HERDS = {
-  count: [4, 7], does: [2, 4], ramp: [70, 130], apart: 170,
+  count: [4, 7], does: [2, 4], ramp: [60, 110], sight: [1.6, 1.2, 0.8, 0.3], apart: 170,
   home: { slope: 13, growth: 0.2, trees: 9, raised: 25, rock: 0.35 },
   steep: 27, rock: 0.6, trunk: 1.3, hoof: 0.12, pad: LANDING.flat + 6, padKeep: 60,
   ship: { low: 45, near: 95, under: 28 },
@@ -140,10 +141,22 @@ export function herdHomes(land, { nearTree = treeGrid(land) } = {}) {
   const far = (x, z) => homes.every((h) => Math.hypot(wrapD(x - h.x, P), wrapD(z - h.z, P)) >= HERDS.apart);
   const add = (x, z) => homes.push({ id: 'herd' + (homes.length + 1), x: wrapD(x, P), z: wrapD(z, P), does: HERDS.does[0] + Math.floor(R() * (HERDS.does[1] - HERDS.does[0] + 1)) });
   // the one by the ramp's foot first: within its band of the landing place's middle, any way round, and in sight from
-  // there (no rise of the ground between a person's eyes there and the deer's backs)
-  for (let t = 0; t < 600; t++) {
-    const a = R() * Math.PI * 2, r = HERDS.ramp[0] + R() * (HERDS.ramp[1] - HERDS.ramp[0]), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r;
-    if (homeOk(x, z) && inSight(land, L.x, L.z, x, z)) { add(x, z); break; }
+  // there: no rise of the ground between a person's eyes there and the deer's backs, and out past the knee-high plants
+  // round her feet (land.js CLEARING) the line of sight well over the ground, so the plants out there do not hide them
+  // (the first pictures: a herd 120 m off on open ground, hidden behind the reeds 50 m out). Asked of the ground as
+  // much as it can give: `sight` metres over it, then less; of the spots found, the one with the fewest plants growing
+  // between her and them (the land's growth along the line), the nearer winning a tie
+  for (const over of HERDS.sight) {
+    let best = null;
+    for (let t = 0, found = 0; t < 400 && found < 24; t++) {
+      const a = R() * Math.PI * 2, r = HERDS.ramp[0] + R() * (HERDS.ramp[1] - HERDS.ramp[0]), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r;
+      if (!homeOk(x, z) || !inSight(land, L.x, L.z, x, z, { over })) continue;
+      found++;
+      let g = 0, k = 0; for (let s = 28; s < r - 4; s += 4, k++) g += land.growthAt(L.x + Math.cos(a) * s, L.z + Math.sin(a) * s);
+      const score = (k ? g / k : 0) + r * 0.002;
+      if (!best || score < best.score) best = { x, z, score };
+    }
+    if (best) { add(best.x, best.z); break; }
   }
   // (none in sight: the first fit home in that band, over a rise)
   if (!homes.length) for (let t = 0; t < 600; t++) {
@@ -160,9 +173,13 @@ export function herdHomes(land, { nearTree = treeGrid(land) } = {}) {
 
 // whether a deer's back at (x1, z1) can be seen by someone standing at (x0, z0): the ground between stays `clear` metres
 // under the line from a person's eyes (1.7 m) to the deer's back (`back` m over its ground)
-export function inSight(land, x0, z0, x1, z1, { eye = 1.7, back = 0.9, clear = 0.3 } = {}) {
-  const y0 = land.heightAt(x0, z0) + eye, y1 = land.heightAt(x1, z1) + back, n = Math.max(4, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 3));
-  for (let i = 1; i < n; i++) { const t = i / n; if (land.heightAt(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) > y0 + (y1 - y0) * t - clear) return false; }
+// (over: how far the line stays over the ground between `near` metres from the eyes and a few metres short of the deer)
+export function inSight(land, x0, z0, x1, z1, { eye = 1.7, back = 1.1, clear = 0.3, over = clear, near = 28 } = {}) {
+  const d = Math.hypot(x1 - x0, z1 - z0), y0 = land.heightAt(x0, z0) + eye, y1 = land.heightAt(x1, z1) + back, n = Math.max(4, Math.ceil(d / 3));
+  for (let i = 1; i < n; i++) {
+    const t = i / n, s = t * d, need = s > near && s < d - 6 ? over : clear;
+    if (land.heightAt(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) > y0 + (y1 - y0) * t - need) return false;
+  }
   return true;
 }
 

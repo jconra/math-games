@@ -68,7 +68,7 @@ function homeFaults(land, h) {
   if (land.slopeAt(h.x, h.z) > HERDS.home.slope) out.push('steep');
   if (land.rockAt(h.x, h.z) > HERDS.home.rock) out.push('rock');
   if (land.growthAt(h.x, h.z) < HERDS.home.growth) out.push('bare');
-  if (land.landingAt(h.x, h.z) >= 0.999 || dist(h, S) < LANDING.flat + 30) out.push('on the landing place');
+  if (land.landingAt(h.x, h.z) >= 0.999 || dist(h, S) < LANDING.flat + 20) out.push('on the landing place');
   for (const f of land.raised) if (dist(h, f) < (f.reach || f.r)) out.push('on a ' + f.type);
   for (let k = 0; k < T.length; k += 6) if (Math.hypot(wrap(T[k] - h.x), wrap(T[k + 2] - h.z)) < HERDS.home.trees - 0.01) { out.push('by a tree'); break; }
   if (waterDepth(land, h.x, h.z) > 0) out.push('in water');
