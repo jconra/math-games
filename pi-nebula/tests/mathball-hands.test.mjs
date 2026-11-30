@@ -158,7 +158,7 @@ test('inside two overlapping discs, the nearer ball (drawn on top) is the one ta
 // exactly; beside a wall it rises above her, never turns by itself, keeps her on the screen and stays in the court;
 // through a quick swipe (the game's easing, follow) her figure stays on the screen; walking to a wall it moves smoothly
 test('the camera: main\'s away from walls; beside one it rises above her; a quick swipe never loses her; it moves smoothly', async () => {
-  const { target, follow, stand, onScreen } = await import('../src/mathball/camera.js');
+  const { target, follow, stand, onScreen, GENTLE } = await import('../src/mathball/camera.js');
   const { MBCAM } = await readCam();
   const { COURT, WALLS, CORNERS, GOALS, clampIn, inside } = await import('../src/mathball/court.js');
   const mainPose = (C, x, z, yaw, lift, holding) => {   // (main's own lines, 65bc920 index.js aim())
@@ -181,7 +181,14 @@ test('the camera: main\'s away from walls; beside one it rises above her; a quic
       const dir = Math.atan2(P.look[0] - P.eye[0], P.look[2] - P.eye[2]);
       assert.ok(Math.abs(Math.atan2(Math.sin(dir - yaw), Math.cos(dir - yaw))) < 1e-9, 'it looks along the hand\'s turn exactly');
       assert.ok(inside(P.eye[0], P.eye[2]) >= 0.4 - 1e-6 && P.eye[1] <= COURT.height - 0.7 + 1e-9, 'inside the court, under the ceiling');
-      if (M.pushed < 1e-9) { for (let i = 0; i < 3; i++) { assert.ok(Math.abs(P.eye[i] - M.eye[i]) < 1e-9); assert.ok(Math.abs(P.look[i] - M.look[i]) < 1e-9); } continue; }
+      // (main's own where nothing pushes main's: exactly, 2 m or more from every wall; nearer a wall it may come in
+      // gently (camera.js GENTLE) along the view's own line, looking at the very point main's does)
+      if (M.pushed < 1e-9) {
+        if (inside(x, z) >= 2.05) { for (let i = 0; i < 3; i++) { assert.ok(Math.abs(P.eye[i] - M.eye[i]) < 1e-9); assert.ok(Math.abs(P.look[i] - M.look[i]) < 1e-9); } continue; }
+        assert.ok(Math.abs(P.slide) < 1e-9 && P.back <= C.dist + 1e-9, 'come in along the view\'s own line');
+        for (let i = 0; i < 3; i += 2) assert.ok(Math.abs(P.look[i] - M.look[i]) < 1e-9, 'looking where main\'s looks');
+        if (P.back >= C.dist - 1e-9) continue;
+      }
       beside++;
       for (const h of [0, 0.9, 1.75]) { const q = onScreen([x, h, z], P, C.fov, Wd, Ht); assert.ok(q && q[0] >= 0 && q[0] <= Wd && q[1] >= 0 && q[1] <= Ht, `${name} at ${x.toFixed(2)},${z.toFixed(2)} turned ${yd}: her figure (${h} m) on the screen`); }
       if (held) for (const g of GOALS) {
@@ -208,21 +215,39 @@ test('the camera: main\'s away from walls; beside one it rises above her; a quic
       for (const h of [0, 0.9, 1.75]) { const q = onScreen([x, h, z], P, C.fov, Wd, Ht); assert.ok(q && q[0] >= 0 && q[0] <= Wd && q[1] >= 0 && q[1] <= Ht, `${name} at ${x},${z} from ${y0 * 45} turning ${dir}: her figure (${h} m) on the screen ${t.toFixed(2)} s in (${q && q.map(Math.round)})`); }
     }
   }
-  // walking toward a wall a millimetre at a time, facing every 5 degrees: where it stands is solved directly, so it
-  // comes in steadily, never back and forth (the old 2 cm search's wobble). (Looking nearly along the wall it comes in
-  // steeply, up to about 36 cm for each cm she walks a few degrees off the wall: the cliff left as it is, eased on the
-  // screen)
-  let steep = 0;
-  for (const C of [MBCAM.tall, MBCAM.wide]) for (let yd = 0; yd < 360; yd += 5) {
+  // walking toward a wall a millimetre at a time, facing every 2 degrees: where it stands is solved directly, so it
+  // comes in steadily, never back and forth (the old 2 cm search's wobble); and gently (WALLS 1, the fifth review's
+  // X2: looking nearly along a wall main's came in up to 56 cm for each cm she walked): no more than GENTLE.walk cm a
+  // cm (main: 56), but where there is no room for it 15 cm behind her (its last step in, as main's)
+  let steep = 0, steepAt = null;
+  for (const C of [MBCAM.tall, MBCAM.wide]) for (let yd = 0; yd < 360; yd += 2) for (const z0 of [-3, 0.3]) {
     const yaw = yd * Math.PI / 180; let prev = null, dir = 0, turns = 0;
     for (let x = 2.0; x <= 4.35; x += 0.001) {
-      const s = stand(C, x, 0.3, yaw);
-      if (prev) { const d = s.back - prev.back; steep = Math.max(steep, Math.abs(d) / 0.001); if (Math.abs(d) > 1e-7) { const sg = Math.sign(d); if (dir && sg !== dir) turns++; dir = sg; } }
+      const s = stand(C, x, z0, yaw);
+      if (prev) {
+        const d = s.back - prev.back;
+        if (s.back >= 0.15 - 1e-9 && prev.back >= 0.15 - 1e-9 && Math.abs(d) / 0.001 > steep) { steep = Math.abs(d) / 0.001; steepAt = [yd, x.toFixed(3), z0]; }
+        if (Math.abs(d) > 1e-7) { const sg = Math.sign(d); if (dir && sg !== dir) turns++; dir = sg; }
+      }
       prev = s;
     }
     assert.ok(turns <= 1, `turned ${yd}: it went back and forth ${turns} times`);
   }
-  console.log(`# beside a wall, at its steepest it comes in ${steep.toFixed(1)} cm for each cm she walks`);
+  assert.ok(steep <= 3.05, `at its steepest it comes in ${steep.toFixed(2)} cm for each cm she walks (${steepAt})`);
+  // turning a tenth of a degree at a time, 0.45 m in from every wall every half metre: no more than about 0.3 m a
+  // degree (main's: up to 6.7 m a degree, 5.0 to 1.4 m turning 192 to 194 degrees beside the east wall)
+  let most = 0;
+  for (const C of [MBCAM.tall, MBCAM.wide]) for (const W of WALLS) for (let s = 0.5; s <= W.len - 0.5 + 1e-9; s += 0.5) {
+    const x = W.A[0] + W.u[0] * s + W.n[0] * 0.45, z = W.A[1] + W.u[1] * s + W.n[1] * 0.45;
+    let prev = stand(C, x, z, 0).back;
+    for (let yd = 0.1; yd <= 360 + 1e-9; yd += 0.1) { const b = stand(C, x, z, yd * Math.PI / 180).back; most = Math.max(most, Math.abs(b - prev) / 0.1); prev = b; }
+  }
+  assert.ok(most <= 0.36, `turning, at its steepest ${most.toFixed(3)} m a degree`);
+  // (the review's own case: 0.45 m from the east wall on the phone held upright, turning 192 to 194 degrees)
+  const c192 = stand(MBCAM.tall, 4.35, 0, 192 * Math.PI / 180).back, c194 = stand(MBCAM.tall, 4.35, 0, 194 * Math.PI / 180).back;
+  assert.ok(c192 - c194 < 0.7, `192 to 194 degrees: ${c192.toFixed(2)} m to ${c194.toFixed(2)} m`);
+  // (and looking exactly along a wall, hugging it, it stands all the way back, as main's)
+  for (const [C, x, yd] of [[MBCAM.tall, 4.35, 180], [MBCAM.tall, 4.35, 0], [MBCAM.wide, 4.35, 180], [MBCAM.wide, -4.35, 0]]) assert.ok(Math.abs(stand(C, x, 0, yd * Math.PI / 180).back - C.dist) < 1e-9, `along the wall at ${x}, ${yd} degrees: all the way back`);
 });
 // (index.js imports three, which node has not: its MBCAM is read from the file's text)
 async function readCam() {
