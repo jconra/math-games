@@ -7,6 +7,7 @@
 //                              between), on the boulder worlds
 //   moundList(land)            THE TERMITE MOUNDS of a mound world, every one on the ground (MOUND_STRIDE numbers each)
 import { fbm, smooth, subSeed, rng, hash2 } from './noise.js';
+import { blur } from './shapes.js';
 
 // (the land's width, src/planet/land.js WIDTH: not imported, as land.js imports this)
 const WIDTH = 2048;
@@ -83,4 +84,126 @@ export function moundList(land) {
     if (tall) cluster(x, z, i * 1000 + j + 20000, false); else add(x, z, size(hash2(i, j, sd + 104)), i, j);
   }
   return Float32Array.from(out);
+}
+
+// ── DRY BEDS (and the second builder's lakes: the same stamp with a bowl) ──────────────────────────────────────────
+// The game's maker: "Others should have a bunch of dry lake/pond beds ... The dry lake areas should be completely flat,
+// with hills and varied terrain around them." Each bed sits in a hollow of the land (its place slid downhill on the land
+// blurred over 20 m), its outline ragged; its level the LOWEST height round its outline less a little, so the land
+// round it is never under it; inside the outline the height IS the level (completely flat: nothing is added after);
+// over a band outside it the land eases back to itself but never below the level, so a bed is always a flat hollow
+// with the land rising round it. Placed after the mesas, spires and short spires, from its own random numbers, clear of
+// them, of the landing place (`keep` and its reach) and of each other; the first in sight of the landing place, lower
+// than it where the land allows.
+//   F = { basin: 'bed' | 'lake', count: [least, most], r: [radius, m], depth (a lake's bowl, m) }
+//   returns [{ type, x, z, r, edge, reach, level, depth, turn }]
+export const BASIN = { hills: 3, warp: 0.22, bite: 0.1, edge: [14, 0.5], uneven: { meadow: 18, canyon: 14 }, under: 0.3, slide: 6, tries: 700, show: [220, 450], mark: 3, rim: 8 };
+const sampleAt = (H, N, P, x, z) => { const T = P / N, fx = (x + P / 2) / T, fz = (z + P / 2) / T, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, m = N - 1; const a = H[(iz & m) * N + (ix & m)], b = H[(iz & m) * N + ((ix + 1) & m)], c = H[((iz + 1) & m) * N + (ix & m)], d = H[((iz + 1) & m) * N + ((ix + 1) & m)]; return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz; };
+export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', name = 'basins', others = []) {
+  const { N, P, T, H, seed } = ctx, R = rng(subSeed(seed, name)), wrap = (d) => d - P * Math.round(d / P), list = [];
+  const low = blur(H, N, Math.round(10 / T), 2);
+  const want = F.count[0] + Math.floor(R() * (F.count[1] - F.count[0] + 1)), uneven = BASIN.uneven[kind] || 18;
+  const free = (x, z, reach) => {
+    if (Math.hypot(wrap(x - landing.x), wrap(z - landing.z)) < keep + reach) return false;
+    for (const f of raised) if (Math.hypot(wrap(x - f.x), wrap(z - f.z)) < reach + f.reach * 0.62 + 10) return false;
+    for (const b of list.concat(others)) if (Math.hypot(wrap(x - b.x), wrap(z - b.z)) < reach + b.reach) return false;
+    return true;
+  };
+  let fallback = null; const spare = [];
+  for (let t = 0; t < BASIN.tries && list.length < want; t++) {
+    const near = list.length === 0 && t < 300, a = R() * Math.PI * 2, dd = BASIN.show[0] + (BASIN.show[1] - BASIN.show[0]) * R();
+    let x = near ? landing.x + Math.cos(a) * dd : (R() - 0.5) * P, z = near ? landing.z + Math.sin(a) * dd : (R() - 0.5) * P;
+    const r = F.r[0] + (F.r[1] - F.r[0]) * Math.pow(R(), 1.5), edge = Math.max(BASIN.edge[0], r * BASIN.edge[1]), reach = r * (1 + BASIN.warp * 1.6 + BASIN.bite) + edge, turn = R() * Math.PI * 2;
+    // (slid downhill a few steps, so it settles in a hollow)
+    for (let s = 0; s < BASIN.slide; s++) { let best = sampleAt(low, N, P, x, z), bx = x, bz = z; for (let q = 0; q < 8; q++) { const xx = x + Math.cos(q * 0.785) * r * 0.5, zz = z + Math.sin(q * 0.785) * r * 0.5, h = sampleAt(low, N, P, xx, zz); if (h < best) { best = h; bx = xx; bz = zz; } } x = bx; z = bz; }
+    if (near && Math.hypot(wrap(x - landing.x), wrap(z - landing.z)) > BASIN.show[1] + 100) continue;
+    if (!free(x, z, reach)) continue;
+    // its level: the lowest of the land just outside its ragged outline, a little under that; not across a hillside
+    let rim = Infinity, top = -Infinity;
+    for (let q = 0; q < 32; q++) { const c = Math.cos(q * 0.19635), s = Math.sin(q * 0.19635); for (const f of [1.0, 1.25, 1.5]) { const h = sampleAt(H, N, P, x + c * r * f, z + s * r * f); rim = Math.min(rim, h); if (f === 1.0) top = Math.max(top, h); } }
+    if (top - rim > uneven) continue;
+    // ("with hills and varied terrain around them": the land 30 m past its bank on average at least `hills` metres over it;
+    // short of enough such places, the best of the rest)
+    let ring = 0; for (let q = 0; q < 24; q++) ring += sampleAt(H, N, P, x + Math.cos(q * 0.2618) * (reach + 30), z + Math.sin(q * 0.2618) * (reach + 30)); ring = ring / 24 - (rim - BASIN.under);
+    const b0 = { type: F.basin, x: wrap(x), z: wrap(z), r, edge, reach, level: rim - BASIN.under, depth: F.depth || 0, turn, ring };
+    if (ring < BASIN.hills && !near) { if (!spare.length || spare[0].ring < ring) spare.unshift(b0); continue; }
+    const b = { type: F.basin, x: wrap(x), z: wrap(z), r, edge, reach, level: rim - BASIN.under, depth: F.depth || 0, turn };
+    // (the one in sight of the landing place: lower than it where the land allows)
+    if (near && b.level > landing.y - 2) { if (!fallback) fallback = b; continue; }
+    list.push(b);
+  }
+  for (const b of spare) if (list.length < Math.max(F.count[0], 1) && free(b.x, b.z, b.reach)) list.push(b);
+  if (!list.length && fallback) list.push(fallback);
+  else if (fallback && list.length < want && free(fallback.x, fallback.z, fallback.reach)) list.push(fallback);
+  return list;
+}
+// a bed's outline: how far a point is outside it (metres; under 0 inside), its ragged edge from slow noise turned by
+// the bed's own number
+export function basinShape(seed) {
+  const wu = fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wu') }), wv = fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wv') }), bite = fbm({ cells: 70, n: 2, seed: subSeed(seed, 'bed bite') });
+  return (b, x, z, u, v) => { const A = b.r * BASIN.warp * 1.6 * (b.warp ?? 1); return Math.hypot(x + wu(u, v) * A, z + wv(u, v) * A) - b.r * (1 + BASIN.bite * bite(u, v)); };
+}
+// stamp them into the heights; ctx.bedE: how far outside the nearest outline each sample is (metres, under 0 inside;
+// 1e9 far from any); a lake's bowl under its level (at most `depth`, shallow by its shore)
+export function stampBasins(ctx, list) {
+  const { N, P, T, H, seed } = ctx, m = N - 1, out = basinShape(seed);
+  ctx.bedE = ctx.bedE || new Float32Array(N * N).fill(1e9);
+  for (const b of list) {
+    const n = Math.ceil(b.reach / T), ci = Math.round((b.x + P / 2) / T), cj = Math.round((b.z + P / 2) / T);
+    for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+      const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii, x = (ci + di) * T - P / 2 - b.x, z = (cj + dj) * T - P / 2 - b.z;
+      if (Math.hypot(x, z) > b.reach) continue;
+      const e = out(b, x, z, ii / N, jj / N);
+      if (e > b.edge) continue;
+      if (e <= 0) H[k] = b.level - (b.depth ? b.depth * smooth(0, Math.min(12, b.r * 0.4), -e) : 0);
+      else { const t = e / b.edge, w = 1 - t * t * (3 - 2 * t); H[k] = Math.max(b.level, b.level + (H[k] - b.level) * (1 - w)); }
+      if (e < ctx.bedE[k]) ctx.bedE[k] = e;
+    }
+  }
+}
+// the mask (one byte a sample): 0 nothing; 0..0.75 the soft edge, the last BASIN.mark metres outside the outline; 0.75 at
+// the outline rising to 1 by BASIN.rim metres inside (the pale rim, then the bed's middle)
+export const basinMark = (e) => (e > BASIN.mark ? 0 : e > 0 ? 0.75 * (1 - e / BASIN.mark) : 0.75 + 0.25 * Math.min(1, -e / BASIN.rim));
+
+// THE BED UNDER THE LANDING PLACE (the game's maker, 2026-11-30, asked whether the ship should land on a dry lake bed on
+// the dry-bed worlds: "Its fine if the ship lands in a dry lake bed, seems like a good spot."): a bed round the landing
+// place at its own level (its middle where it was), big enough for the ship, the wreck and the pods (`r` metres, its
+// outline wandering less than the others'), made smaller where it would have to cut a cliff or a hill more than `cut`
+// metres or fill a hollow more than `fill` (never moving a mesa or a spire: they stand beyond `keep`); on a meadow, low
+// hills raised round it where the land is lower, with gaps, so the land rises round it in view all round.
+export const LANDING_BED = { r: { meadow: 72, canyon: 68 }, least: 36, step: 4, warp: 0.35, cut: { meadow: 9, canyon: 5 }, fill: 1.5, hills: { meadow: [5, 11], canyon: [4, 9] }, hillsFrom: 6, hillsTo: 60 };
+export function landingBed(ctx, landing, kind = 'meadow') {
+  const { N, P, T, H, seed } = ctx, out = basinShape(seed), m = N - 1, R = rng(subSeed(seed, 'landing bed'));
+  const turn = R() * Math.PI * 2, cut = LANDING_BED.cut[kind] ?? 6, ci = Math.round((landing.x + P / 2) / T), cj = Math.round((landing.z + P / 2) / T);
+  let r = LANDING_BED.r[kind] || 70, shrunk = false;
+  for (; r >= LANDING_BED.least; r -= LANDING_BED.step) {
+    const b = { r, warp: LANDING_BED.warp }, n = Math.ceil(r * 1.6 / T); let ok = true;
+    for (let dj = -n; dj <= n && ok; dj++) for (let di = -n; di <= n; di++) {
+      const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii;
+      if (out(b, di * T, dj * T, ii / N, jj / N) > 0) continue;
+      if (H[k] > landing.y + cut || H[k] < landing.y - LANDING_BED.fill) { ok = false; break; }
+    }
+    if (ok) break;
+    shrunk = true;
+  }
+  r = Math.max(r, LANDING_BED.least);
+  const edge = Math.max(BASIN.edge[0], r * BASIN.edge[1]);
+  const [h0, h1] = LANDING_BED.hills[kind] || [0, 0];
+  return { type: 'bed', x: landing.x, z: landing.z, r, edge, reach: r * (1 + BASIN.warp * 1.6 * LANDING_BED.warp + BASIN.bite) + edge, level: landing.y, depth: 0, turn, warp: LANDING_BED.warp, landing: true, shrunk, hills: h1 > 0 ? h0 + (h1 - h0) * R() : 0 };
+}
+// the low hills round the bed under the landing place: raised only where the land is lower than they are, in two to four
+// humps round it (a slow wave round the circle), from the bank outward
+export function raiseHills(ctx, b) {
+  if (!b.hills) return;
+  const { N, P, T, H, seed } = ctx, m = N - 1, out = basinShape(seed), R = rng(subSeed(seed, 'bed hills')), a1 = R() * 6.283, a2 = R() * 6.283, k2 = 2 + Math.floor(R() * 2);
+  const from = b.edge + LANDING_BED.hillsFrom, to = b.edge + LANDING_BED.hillsTo, n = Math.ceil((b.reach + to) / T), ci = Math.round((b.x + P / 2) / T), cj = Math.round((b.z + P / 2) / T);
+  for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+    const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii, x = di * T, z = dj * T, e = out(b, x, z, ii / N, jj / N);
+    if (e < from || e > to) continue;
+    const t = (e - from) / (to - from), bump = Math.sin(Math.PI * Math.min(1, t * 1.25)) ** 2 * (1 - smooth(0.8, 1, t)), a = Math.atan2(z, x);
+    const gaps = smooth(-0.3, 0.6, 0.6 * Math.cos(k2 * a + a1) + 0.4 * Math.cos((k2 + 1) * a + a2));
+    const top = b.level + b.hills * bump * gaps;
+    // (never filling a drop: only on land within a little of the bed's level, so a step's cliff stays a cliff)
+    if (top > H[k] && H[k] > b.level - 2) H[k] = H[k] + (top - H[k]) * smooth(b.level - 2, b.level, H[k]);
+  }
 }

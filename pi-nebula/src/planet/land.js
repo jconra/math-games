@@ -29,10 +29,13 @@
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
 import { blur, steepness, raisedList, raise, field, stackList } from './shapes.js';
-import { boulderField, BOULDERS, moundList, MOUND_STRIDE } from './features.js';
+import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, stampBasins, basinMark, BASIN, landingBed, raiseHills } from './features.js';
 import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf, coverOf } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
+// THE SHIP SETS DOWN ON A DRY LAKE BED on the dry-bed worlds (the game's maker, 2026-11-30: "Its fine if the ship lands in
+// a dry lake bed, seems like a good spot"): src/planet/features.js landingBed
+export const BED_UNDER_LANDING = true;
 export const LANDING = { flat: 32, edge: 52, within: 170 };   // metres: level out to `flat`, eased in over `edge` more; its middle no further than `within` from the ground's middle
 // the trees: numbers per tree in land.trees; how far past the landing place's level ground the nearest trunk stands
 // (about a big tree's crown, so none hangs over it); the steepest ground one stands on (degrees)
@@ -83,6 +86,18 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
     const stacks = stackList(ctx, landing, K.raised, ctx.feature, ctx.raisedList); raise(ctx, stacks);
     ctx.counts.stacks = stacks.length; ctx.raisedList = ctx.raisedList.concat(stacks);
   }
+  // THE BEDS (PLANETS 3, a dry-bed world; and the second builder's lakes, the same stamp with a bowl): after all the
+  // raised land, from their own random numbers, clear of it and of the landing place (src/planet/features.js)
+  if (K.raised && ctx.feature && ctx.feature.basin) {
+    const F = ctx.feature, under = F.basin === 'bed' && BED_UNDER_LANDING ? landingBed(ctx, landing, K.id) : null;
+    const list = basinList(ctx, landing, F, K.raised.keep, ctx.raisedList, K.id);
+    // (THE BED UNDER THE LANDING PLACE, on a dry-bed world: src/planet/features.js landingBed; the other beds keep clear of
+    // it already, being beyond the landing place's keep)
+    if (under) { raiseHills(ctx, under); list.unshift(under); ctx.counts.landingBed = under.shrunk ? 'smaller' : 'full'; }
+    if (F.ponds) list.push(...basinList(ctx, landing, { ...F, count: F.ponds, r: F.pondR }, K.raised.keep, ctx.raisedList, K.id, 'ponds', list));
+    stampBasins(ctx, list); ctx.basins = list;
+    ctx.counts[F.basin === 'bed' ? 'beds' : 'lakes'] = list.length;
+  }
 
   // what the ground is: steepness, its hollows (the land's height smoothed over 30 m), then the kind's own paint
   ctx.slope = steepness(ctx);
@@ -92,6 +107,14 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   // THE SHORT ROCK SPIRES' ROCK: their columns bare rock (the world's own and its bands, not the lava's dark), their flat
   // cap stones a shade lighter (weathered, catching the sky)
   if (ctx.stack) for (let k = 0; k < N * N; k++) { const s = ctx.stack[k]; if (s > 0) { const c = smoothT(0.12, 0.45, s); ctx.rock[k] = Math.max(ctx.rock[k], c); ctx.growth[k] *= 1 - c; ctx.woods[k] *= 1 - c; ctx.tone[k] += 0.12 * smoothT(0.92, 1.0, s); } }
+  // ON THE BEDS nothing grows or stands, nor on their first metres; bare of rock; on a meadow a ring of taller plants
+  // round each, on its bank
+  if (ctx.bedE) for (let k = 0; k < N * N; k++) {
+    const e = ctx.bedE[k]; if (e > 20) continue;
+    const bare = 1 - smoothT(0.5, 1.5, e);
+    ctx.growth[k] *= 1 - bare; ctx.woods[k] *= smoothT(4, 8, e);    // (no tree's crown over a bed) ctx.rock[k] *= 1 - bare;
+    if (K.id === 'meadow') ctx.growth[k] = Math.max(ctx.growth[k], smoothT(1.5, 3, e) * (1 - smoothT(10, 14, e)) * (1 - ctx.rock[k]));
+  }
   // THE BOULDER FIELDS' ROCKY GROUND (PLANETS 3, src/planet/features.js): painted after the woods are, so every tree
   // stands where it did; the boulders themselves are the cover's (src/planet/cover.js)
   if (ctx.feature && ctx.feature.id === 'boulders') {
@@ -104,6 +127,9 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   // the two pictures of it: NM (which way it faces, x and z, and how rocky and bright), EX (what grows, and where
   // the landing place is, so nothing stands on it)
   const NM = new Uint8Array(N * N * 4), EX = new Uint8Array(N * N * 4), m = N - 1, b = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  // (the beds' mark, one byte a sample: src/planet/features.js basinMark; only on a world with beds or lakes)
+  const MK = ctx.bedE ? new Uint8Array(N * N) : null;
+  if (MK) for (let k = 0; k < N * N; k++) MK[k] = b(basinMark(ctx.bedE[k]));
   let minH = Infinity, maxH = -Infinity;
   for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
     const dx = (H[j * N + ((i + 1) & m)] - H[j * N + ((i - 1) & m)]) / (2 * T), dz = (H[((j + 1) & m) * N + i] - H[((j - 1) & m) * N + i]) / (2 * T);
@@ -121,14 +147,17 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   if (trees.length) (ctx.counts || (ctx.counts = {})).trees = trees.length / TREE_STRIDE;
 
   const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
-  return finishLand({ seed, kindId: K.id, N, H, NM, EX, trees, landing, minH, maxH, craters: ctx.craters || [], raised: (ctx.raisedList || []).map(({ type, x, z, r, h, reach }) => ({ type, x, z, r, h, reach })), counts: ctx.counts || {}, ms });
+  return finishLand({ seed, kindId: K.id, N, H, NM, EX, MK, basins: (ctx.basins || []).map(({ type, x, z, r, edge, reach, level, depth, turn, warp = 1, landing: under = false }) => ({ type, x, z, r, edge, reach, level, depth, turn, warp, landing: under })), trees, landing, minH, maxH, craters: ctx.craters || [], raised: (ctx.raisedList || []).map(({ type, x, z, r, h, reach }) => ({ type, x, z, r, h, reach })), counts: ctx.counts || {}, ms });
 }
 // the land from its numbers alone (as a worker hands them back: src/planet/worker.js), with its ways of reading itself
-export function finishLand({ seed, kindId, N, H, NM, EX, trees = new Float32Array(0), landing, minH, maxH, craters = [], raised = [], counts = {}, ms = 0 }) {
+export function finishLand({ seed, kindId, N, H, NM, EX, MK = null, basins = [], trees = new Float32Array(0), landing, minH, maxH, craters = [], raised = [], counts = {}, ms = 0 }) {
   const K = kindById(kindId), P = WIDTH, T = P / N, R = rng(subSeed(seed, 'palette')), familiar = familiarOf(seed, K), W = worldOf(seed, K);
   const land = {
     seed, kind: K, kindId: K.id, N, width: P, gap: T, H, NM, EX, trees, landing, minH, maxH, ms, familiar, raised,
-    world: W.world, feature: W.feature, look: W.look, cover: coverOf(seed, K),
+    world: W.world, feature: W.feature, look: W.look, cover: coverOf(seed, K), MK, basins,
+    // how much of a dry bed (or the second builder's lake) a point is: 0 none, 1 well inside it (src/planet/features.js
+    // basinMark: the flat begins at 0.75 of the mark)
+    basinAt: (x, z) => (MK ? Math.min(1, MK[sampleK(N, P, x, z)] / 191) : 0),
     palette: K.palette(R, { familiar }), craters, counts,
     heightAt: (x, z) => sampleH(H, N, P, x, z),
     normalAt: (x, z) => { const e = T, dx = (sampleH(H, N, P, x + e, z) - sampleH(H, N, P, x - e, z)) / (2 * e), dz = (sampleH(H, N, P, x, z + e) - sampleH(H, N, P, x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); return [-dx / l, 1 / l, -dz / l]; },
@@ -142,7 +171,7 @@ export function finishLand({ seed, kindId, N, H, NM, EX, trees = new Float32Arra
     // the landing place, nearest first
     featureSpots: () => featureSpots(land),
     // the numbers alone, to hand from a worker (their buffers can be moved, not copied)
-    data: () => ({ seed, kindId: K.id, N, H, NM, EX, trees, landing, minH, maxH, craters, raised, counts, ms: land.ms }),
+    data: () => ({ seed, kindId: K.id, N, H, NM, EX, MK, basins, trees, landing, minH, maxH, craters, raised, counts, ms: land.ms }),
   };
   return land;
 }
@@ -159,7 +188,7 @@ function featureSpots(land) {
     for (let i = 0; i < M.length; i += MOUND_STRIDE) { const d = Math.hypot(wrapD(M[i] - L.x, P), wrapD(M[i + 2] - L.z, P)); if (d < 700) out.push({ x: M[i], z: M[i + 2], r: M[i + 3] * 0.5, h: M[i + 3], d }); }
   }
   for (const f of land.raised) if (f.type === 'stack') out.push({ x: f.x, z: f.z, r: f.r, h: f.h, d: Math.hypot(wrapD(f.x - L.x, P), wrapD(f.z - L.z, P)) });
-  for (const b of land.basins || []) out.push({ x: b.x, z: b.z, r: b.r, h: 0, d: Math.hypot(wrapD(b.x - L.x, P), wrapD(b.z - L.z, P)) });
+  for (const b of land.basins || []) if (!b.landing) out.push({ x: b.x, z: b.z, r: b.r, h: 0, d: Math.hypot(wrapD(b.x - L.x, P), wrapD(b.z - L.z, P)) });
   return out.sort((a, b) => a.d - b.d);
 }
 
@@ -201,6 +230,7 @@ export function sampleH(H, N, P, x, z) {
   const a = H[j0 + i0], c = H[j0 + i1], d = H[j1 + i0], e = H[j1 + i1];
   return (a + (c - a) * tx) * (1 - tz) + (d + (e - d) * tx) * tz;
 }
+function sampleK(N, P, x, z) { const T = P / N; return (Math.round((z + P / 2) / T) & (N - 1)) * N + (Math.round((x + P / 2) / T) & (N - 1)); }
 function sampleB(A, N, P, x, z, ch) {
   const T = P / N, i = Math.round((x + P / 2) / T) & (N - 1), j = Math.round((z + P / 2) / T) & (N - 1);
   return A[(j * N + i) * 4 + ch] / 255;

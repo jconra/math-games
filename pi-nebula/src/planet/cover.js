@@ -267,7 +267,7 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
     const rock = land.rockAt(cx, cz), n = Math.floor((0.7 + rock * 4.5) * C.rocks.many * (land.feature && land.feature.stones || 1) * Q.many * 1.6 + hash2(wi, wj, 77));
     for (let q = 0; q < n; q++) {
       const x = cx + (hash2(wi, wj, 100 + q) - 0.5) * CELL, z = cz + (hash2(wi, wj, 200 + q) - 0.5) * CELL;
-      if (keptClear(x, z) || land.slopeAt(x, z) > steepest[0]) continue;
+      if (keptClear(x, z) || land.slopeAt(x, z) > steepest[0] || land.basinAt(x, z) > 0.5) continue;   // (none on a dry bed: PLANETS 3)
       const s = 0.08 + 0.45 * Math.pow(hash2(wi, wj, 300 + q), 3), y = land.heightAt(x, z) - s * 0.18;
       col.copy(rockCol).lerp(darkCol, ROCK_LOOK.dark).lerp(dustCol, hash2(wi, wj, 400 + q) * 0.3).multiplyScalar(ROCK_LOOK.shade[0] + ROCK_LOOK.shade[1] * hash2(wi, wj, 500 + q));
       if (!put(L, q & 3, x, y, z, s, hash2(wi, wj, 600 + q) * 6.28, 0.3, col)) return;
@@ -305,7 +305,7 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
     }
     for (const [ox, oz, s, q] of list) {
       const x = x0 + ox, z = z0 + oz;
-      if (land.landingAt(x, z) > CLEAR || land.slopeAt(x, z) > steepest[1]) continue;
+      if (land.landingAt(x, z) > CLEAR || land.slopeAt(x, z) > steepest[1] || land.basinAt(x, z) > 0.3) continue;
       const y = land.heightAt(x, z) - s * 0.22;
       col.copy(rockCol).lerp(darkCol, ROCK_LOOK.dark).multiplyScalar(ROCK_LOOK.shade[0] + ROCK_LOOK.shade[1] * hash2(wi + q, wj, 31));
       if (!put(L, (q + wi) & 3, x, y, z, s, hash2(wi, wj + q, 32) * 6.28, 0.25, col)) return;
@@ -375,7 +375,7 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
           for (let e = 0; e < k; e++) {
             const a = hash2(wi + e, wj, 90 + q) * 6.283, d = clumpR * Math.sqrt(hash2(wi, wj + e, 95 + q));
             const x = bx + Math.cos(a) * d, z = bz + Math.sin(a) * d;
-            if ((!pad && land.growthAt(x, z) < 0.05) || keptClear(x, z)) continue;
+            if ((!pad && land.growthAt(x, z) < 0.05) || keptClear(x, z) || land.basinAt(x, z) > 0.4) continue;   // (none on a dry bed, the landing place's too: PLANETS 3)
             if (pad && PLANTS[p.k].flower && land.landingAt(x, z) > CLEAR) continue;
             let hgt = PLANTS[p.k].height * p.size * (0.7 + 0.6 * hash2(wi + e, wj + q, 7));
             // (where the camera needs its space, by the ship and along the walks, a plant too tall there grows shorter, to

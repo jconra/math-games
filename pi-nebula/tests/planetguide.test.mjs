@@ -175,10 +175,11 @@ test('coming out over the planet: the ship is put clear of the ground under it, 
   const far = { heightAt: (x, z) => (Math.hypot(x - 80, z) <= 8 ? 100 : 10) };
   assert.equal(arriveTop(far, 0, 0, 0, -500), 10);
   assert.ok(ARRIVE_ROUND.length >= 2 && Math.max(...ARRIVE_ROUND) >= 20, 'it looks round out to a ship\'s own length at least');
-  // on a real canyon as the game makes it (seed 3: with only the line ahead looked at, some arrivals there came out
-  // against a spire): wherever a card can put the ship, no ground within 15 m of it stands within 3 m of the ship's
-  // own height, or over it
-  const land = makeLand(3, { kind: 'canyon' }), w = wreckSite(land, 3);
+  // on a real canyon as the game makes it (seed 3 was: with only the line ahead looked at, some arrivals there came out
+  // against a spire; since PLANETS 3 its ship sets down on a dry lake bed and its wreck lies elsewhere, so seed 37, whose
+  // land by the landing place is as it was and has such spots): wherever a card can put the ship, no ground within 15 m
+  // of it stands within 3 m of the ship's own height, or over it
+  const land = makeLand(37, { kind: 'canyon' }), w = wreckSite(land, 37);
   let n = 0, hit = 0, before = 0;
   for (let h = 0; h < 8; h++) for (let cx = -9; cx <= 9; cx += 3) for (let cy = -9; cy <= 9; cy += 3) {
     if (!cx && !cy) continue;

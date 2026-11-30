@@ -74,7 +74,7 @@ export const lookOff = (k) => !!(globalThis.PLANET_LOOK_OFF && globalThis.PLANET
 export const CANYON_PATCH = 0.35, CANYON_SOFT = 1;
 // A DRY BED'S COLOUR (PLANETS 3): the world's soil or sand, this much of its saturation, and this much lighter (the
 // meadows' soil is dark: its clay much paler)
-export const BED_COLOUR = { sat: 0.6, meadow: 0.2, canyon: 0.1 };
+export const BED_COLOUR = { sat: 0.6, meadow: 0.2, canyonSat: 0.8, canyon: 0.03 };
 // THE MOON'S SHADE: how much light its shadows get, off the ringed planet (see the moon's palette)
 export const MOON_SHADE = 0.38;
 // THE MEADOWS' BARE EARTH: how ragged its edge is (see the meadow's paint)
@@ -483,7 +483,7 @@ const CANYON = {
       air: { zenith: hsl(...L.zenith), horizon: hsl(...L.horizon), toward: hsl(...L.toward), glow: hsl(L.toward[0], 0.6, 0.35), cloud: hsl(L.horizon[0], 0.15, 0.93), clouds: 0.12 + 0.2 * R(), haze: 0.00026 + 0.00016 * R(), thin: 420 },
       exposure: 0.92,
       // (PLANETS 3, added after every draw and drawing none: a dry lake bed's clay, the sand paler and greyer)
-      bed: hsl(L.sand[0] + hj, L.sand[1] * BED_COLOUR.sat, L.sand[2] - 0.1 + BED_COLOUR.canyon),
+      bed: hsl(L.sand[0] + hj, L.sand[1] * BED_COLOUR.canyonSat, L.sand[2] - 0.1 + BED_COLOUR.canyon),
     };
   },
   cover: {

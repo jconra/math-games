@@ -87,3 +87,72 @@ export function gritData(S = GRIT.size) {
   }
   return out;
 }
+
+// ── DRIED MUD, CRACKED INTO PLATES (PLANETS 3, the dry beds; the game's maker, 2026-11-30: "Can we use a cracked desert
+// texture for dry lake areas?", with his picture, and "if you can create something similar with code that is even
+// better"). Made like his picture: plates of uneven sizes, five to seven sided with curved sides (a weighted Voronoi,
+// some plates split again), cracks that wander in width, fork and now and then end short inside a plate, a lighter lip
+// along each plate's edge where it curls up, a shade of its own for each plate, fine grit on the plates. It carries no
+// colour (each world's bed colour is laid over it) and no light from a side (the planet's sun lights it), and repeats
+// exactly at its edges.
+//   crackData(size)   Uint8Array size x size x 2: R the plate's shade (0 deep in a crack .. lip lighter), G each plate's
+//                     own tone (128 the middle); CRACKS.plates plates across, about
+export const CRACKS = { size: 512, plates: 9, mean: 0.66 };
+export function crackData(S = CRACKS.size) {
+  const out = new Uint8Array(S * S * 2), R = rand(9127);
+  // the plates' middles: one in each cell of a grid, jittered, each with a weight (bigger and smaller plates), and here and
+  // there a second in the same cell (a plate split in two)
+  const C = CRACKS.plates, pts = [];
+  for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) {
+    const p = [(i + 0.15 + 0.7 * R()) / C, (j + 0.15 + 0.7 * R()) / C, (R() - 0.5) * 0.006, R()]; pts.push(p);
+    // (a split: its second middle well apart from the first, so the crack between them is a whole crack)
+    if (R() < 0.3) { const a = R() * Math.PI * 2, d = (0.3 + 0.12 * R()) / C; pts.push([p[0] + Math.cos(a) * d, p[1] + Math.sin(a) * d, 0, R()]); }
+  }
+  // the finer cracks (forks and ones that end short): a second, finer net, only where a slow wave lets it through
+  const C2 = C * 3, fine = []; for (let j = 0; j < C2; j++) for (let i = 0; i < C2; i++) fine.push([(i + 0.15 + 0.7 * R()) / C2, (j + 0.15 + 0.7 * R()) / C2]);
+  // (a grid of the plate middles by cell, wrapped, to find the nearest two quickly)
+  const G = C, cells = Array.from({ length: G * G }, () => []);
+  pts.forEach((p, k) => cells[Math.min(G - 1, Math.floor(p[1] * G)) * G + Math.min(G - 1, Math.floor(p[0] * G))].push(k));
+  const wave = (u, v, a, b, c) => Math.sin(2 * Math.PI * (a * u + b * v) + c);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    // (the place looked up wanders a few pixels, so the cracks wander rather than run straight)
+    const wx = 4.5 * (valueNoise(x / 16, y / 16, S / 16) - 0.5) + 2 * (valueNoise(x / 8 + 3, y / 8, S / 8) - 0.5), wy = 4.5 * (valueNoise(x / 16 + 11, y / 16 + 5, S / 16) - 0.5) + 2 * (valueNoise(x / 8, y / 8 + 7, S / 8) - 0.5);
+    const u = (x + wx) / S, v = (y + wy) / S, ci = Math.floor(u * G), cj = Math.floor(v * G);
+    let d1 = 9, d2 = 9, n1 = 0, q1x = 0, q1y = 0, q2x = 0, q2y = 0;
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+      const ii = ((ci + di) % G + G) % G, jj = ((cj + dj) % G + G) % G, ox = Math.floor((ci + di) / G), oy = Math.floor((cj + dj) / G);
+      for (const k of cells[jj * G + ii]) {
+        const p = pts[k], dx = p[0] + ox - u, dy = p[1] + oy - v, d = Math.sqrt(dx * dx + dy * dy) - p[2];
+        if (d < d1) { d2 = d1; q2x = q1x; q2y = q1y; d1 = d; n1 = k; q1x = dx; q1y = dy; } else if (d < d2) { d2 = d; q2x = dx; q2y = dy; }
+      }
+    }
+    // (pixels from the crack between the two nearest plates: the distance to the line half way between their middles)
+    const e = ((q2x * q2x + q2y * q2y) - (q1x * q1x + q1y * q1y)) / (2 * Math.hypot(q2x - q1x, q2y - q1y) + 1e-9) * S;
+    // the crack's width wanders along it (1 to 4 pixels: a fortieth to a tenth of a plate)
+    const w = 0.7 + 1.1 * (0.5 + 0.3 * wave(u, v, 3, 1, 0.4) + 0.2 * wave(u, v, -2, 5, 1.9)) + 0.5 * (0.5 + 0.5 * wave(u, v, 9, -7, 2.7));
+    let crack = 1 - smooth01((e - w * 0.5) / (w * 0.7));
+    // the finer cracks, only in places, thinner
+    { const fi = Math.floor(u * C2), fj = Math.floor(v * C2); let f1 = 9, f2 = 9;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = ((fi + di) % C2 + C2) % C2, jj = ((fj + dj) % C2 + C2) % C2, p = fine[jj * C2 + ii], dx = p[0] + Math.floor((fi + di) / C2) - u, dy = p[1] + Math.floor((fj + dj) / C2) - v, d = Math.sqrt(dx * dx + dy * dy); if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d; }
+      // (forks: they leave a crack and end a little way into the plate)
+      const ef = (f2 - f1) * 0.5 * S, let_ = smooth01((0.5 * wave(u, v, 4, 3, 0.7) + 0.5 * wave(u, v, -5, 2, 2.2) - 0.45) / 0.3) * (1 - smooth01((e - 4) / 8)), wf = 0.5 + 0.5 * (0.5 + 0.5 * wave(u, v, 7, 6, 1.1));
+      crack = Math.max(crack, 0.85 * let_ * (1 - smooth01((ef - wf * 0.5) / (wf * 0.6)))); }
+    // the lip: lighter where the plate's edge curls up, just past the crack; the plate a touch darker toward its middle
+    const lip = smooth01((e - w) / 1.5) * (1 - smooth01((e - w - 2.5) / 5));
+    const dish = smooth01((e - 6) / 18) * 0.06;
+    // fine grit on the plates: specks a pixel or two across
+    const h = hashPx(x, y), h2 = hashPx(x >> 1, y >> 1), h3 = hashPx((x + 1) >> 2, (y + 3) >> 2);
+    const grit = (h2 > 0.9 ? -0.1 : h2 < 0.07 ? 0.1 : 0) + (h3 > 0.94 ? 0.08 : h3 < 0.04 ? -0.08 : 0) + (h - 0.5) * 0.08;
+    // (and a rough, pitted surface: a mottle a few pixels across)
+    const rough = 0.05 * (valueNoise(x / 7, y / 7, S / 7) - 0.5) + 0.04 * (valueNoise(x / 3, y / 3, S / 3) - 0.5);
+    const shade = 0.7 + 0.16 * lip - dish + grit + rough;
+    out[(y * S + x) * 2] = Math.round(255 * Math.max(0, Math.min(1, shade * (1 - crack) + 0.1 * crack)));
+    out[(y * S + x) * 2 + 1] = Math.round(255 * (0.5 + 0.22 * (pts[n1][3] - 0.5)));
+  }
+  return out;
+}
+// (a smooth value noise that repeats every `per` units)
+const valueNoise = (x, y, per) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, w = (a) => ((a % per) + per) % per, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), h = (a, b) => hashPx(w(a) + 7919, w(b) + 104729);
+  return (h(i, j) * (1 - sx) + h(i + 1, j) * sx) * (1 - sy) + (h(i, j + 1) * (1 - sx) + h(i + 1, j + 1) * sx) * sy; };
+const smooth01 = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const hashPx = (x, y) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

@@ -88,7 +88,10 @@ test('what he chose stays where it was: the landing place, mesas and spires, wre
   // (the game's own size; seeds 1 to 300 of each kind are swept by rigs/planets-3/sweep.mjs)
   for (const kind of ['meadow', 'canyon', 'moon']) for (const seed of [1, 2, 3, 4, 7, 9, 18, 23, 37, 43]) {
     const L = makeLand(seed, { kind }), R = record(L, { pods: seed <= 4 }), M = MAIN.lands[kind][seed];
-    for (const k of Object.keys(R)) assert.deepEqual(R[k], M[k], `${kind} ${seed}: its ${k} changed`);
+    // (on a dry-bed world the ship sets down on a bed: the game's maker, "Its fine if the ship lands in a dry lake bed";
+    // there only the land round the landing place, and so where the wreck and pods lie and the trees by it, change)
+    const onBed = L.basins.some((b) => b.landing), keys = onBed ? ['landing', 'raised'] : Object.keys(R);
+    for (const k of keys) assert.deepEqual(R[k], M[k], `${kind} ${seed}: its ${k} changed`);
     if (kind === 'moon' && MAIN.moon[seed]) assert.deepEqual({ H: h(L.H), NM: h(L.NM), EX: h(L.EX) }, MAIN.moon[seed], `the moon ${seed} changed`);
   }
 });
@@ -190,4 +193,52 @@ test('the termite mounds: domes on the Mound meadow, tall mounds on the Mound ca
   // the meshes' triangles within their budget on each level
   const { MOUND_LOOK, MOUND_SHAPES } = await import('../src/planet/features.js');
   for (const [lv, most] of Object.entries(MOUND_LOOK.most)) { const [S, R] = lv === 'high' ? MOUND_SHAPES.high : MOUND_SHAPES.other; assert.ok(most * (S * R * 2 + S) <= { high: 60000, medium: 25000, low: 8000 }[lv], `${lv}: mounds' triangles`); }
+});
+
+test('the dry beds: on the dry-bed worlds only, completely flat, in hollows with the land rising round them, one in sight, one under the landing place', async () => {
+  const { BASIN, LANDING_BED, stampBasins, basinShape } = await import('../src/planet/features.js');
+  const M = (L, x, z) => L.MK[(Math.round((z + WIDTH / 2) / L.gap) & (L.N - 1)) * L.N + (Math.round((x + WIDTH / 2) / L.gap) & (L.N - 1))] / 255;
+  let hills = 0, beds = 0;
+  for (const [kind, seed] of [['meadow', 43], ['meadow', 54], ['canyon', 3], ['canyon', 36], ['canyon', 9]]) {
+    const L = makeLand(seed, { kind }), F = L.feature, S = L.landing, under = L.basins.filter((b) => b.landing), others = L.basins.filter((b) => !b.landing);
+    assert.equal(under.length, 1, `${kind} ${seed}: the bed under the landing place`);
+    assert.ok(others.length >= F.count[0] && others.length <= F.count[1], `${kind} ${seed}: ${others.length} beds`);
+    assert.equal(under[0].x, S.x); assert.equal(under[0].z, S.z); assert.equal(under[0].level, S.y);
+    assert.ok(under[0].r >= LANDING_BED.least && M(L, S.x, S.z) === 1, `${kind} ${seed}: the landing place on its bed`);
+    for (const b of L.basins) {
+      // completely flat: within 3 cm over the whole flat
+      let lo = Infinity, hi = -Infinity;
+      for (let x = -b.reach; x <= b.reach; x += 2) for (let z = -b.reach; z <= b.reach; z += 2) if (M(L, b.x + x, b.z + z) >= 0.84) { const h = L.heightAt(b.x + x, b.z + z); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      assert.ok(hi - lo < 0.03, `${kind} ${seed}: a bed ${(hi - lo).toFixed(3)} m from flat`);
+      assert.ok(Math.abs(lo - b.level) < 0.03, 'at its level');
+      // a hollow: the land round it never under it
+      // a hollow: over its bank (the band just outside its ragged outline) the land is never under its level
+      { const out = basinShape(seed), N = L.N, T = L.gap, n = Math.ceil(b.reach / T), ci = Math.round((b.x + WIDTH / 2) / T), cj = Math.round((b.z + WIDTH / 2) / T);
+        for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+          const ii = (ci + di) & (N - 1), jj = (cj + dj) & (N - 1), x = (ci + di) * T - WIDTH / 2, z = (cj + dj) * T - WIDTH / 2, e = out(b, x - b.x, z - b.z, ii / N, jj / N);
+          if (e <= 0 || e > b.edge || L.basins.some((c) => c !== b && Math.hypot(wrap(x - c.x), wrap(z - c.z)) < c.reach)) continue;
+          assert.ok(L.H[jj * N + ii] >= b.level - 1e-4, `${kind} ${seed}: land ${(b.level - L.H[jj * N + ii]).toFixed(2)} m under a bed's level on its bank`);
+        } }
+      if (!b.landing) {
+        assert.ok(Math.hypot(wrap(b.x - S.x), wrap(b.z - S.z)) >= kindById(kind).raised.keep + b.reach - 1, `${kind} ${seed}: a bed within the landing place's keep`);
+        let ring = 0; for (let a = 0; a < 24; a++) ring += L.heightAt(b.x + Math.cos(a * 0.2618) * (b.reach + 30), b.z + Math.sin(a * 0.2618) * (b.reach + 30)) - b.level;
+        beds++; if (ring / 24 >= BASIN.hills) hills++;
+      }
+    }
+    // nothing grows or stands on a bed: no tree, no growth
+    for (let k = 0; k < L.trees.length; k += 6) assert.ok(L.basinAt(L.trees[k], L.trees[k + 2]) < 0.5, `${kind} ${seed}: a tree on a bed`);
+    for (const b of L.basins) assert.ok(L.growthAt(b.x, b.z) < 0.02, 'something grows on a bed');
+    // one in sight of the landing place
+    assert.ok(Math.min(...others.map((b) => Math.hypot(wrap(b.x - S.x), wrap(b.z - S.z)) - b.r)) < BASIN.show[1] + 100, `${kind} ${seed}: no bed in sight`);
+    // the worker's way reads the same
+    const W = finishLand(L.data()); for (const b of L.basins) assert.equal(W.basinAt(b.x, b.z), L.basinAt(b.x, b.z));
+  }
+  assert.ok(hills >= beds * 0.8, `hills round ${hills} of ${beds} beds`);
+  // none on the other worlds (the water worlds' are the second builder's)
+  for (const [kind, seed] of [['meadow', 2], ['meadow', 7], ['canyon', 4], ['canyon', 1], ['canyon', 37]]) assert.equal(makeLand(seed, { kind, n: 256 }).basins.length, 0);
+  // the 2 km edge: a bed stamped across it is flat on both sides
+  const L = makeLand(43, { kind: 'meadow', n: 512 }), ctx = { N: L.N, P: WIDTH, T: L.gap, H: Float32Array.from(L.H), seed: 43 };
+  stampBasins(ctx, [{ type: 'bed', x: 1020, z: 0, r: 30, edge: 15, reach: 60, level: 3, depth: 0, turn: 0 }]);
+  const at = (x, z) => { const T = L.gap, i = Math.round((x + WIDTH / 2) / T) & (L.N - 1), j = Math.round((z + WIDTH / 2) / T) & (L.N - 1); return ctx.H[j * L.N + i]; };
+  for (const x of [1000, 1010, 1022, 1024, 1030, 1040]) for (const z of [-10, 0, 10]) assert.equal(at(x, z), 3, `across the edge at x ${x}`);
 });

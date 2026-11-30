@@ -22,7 +22,7 @@
 //   g.U (the shader's settings, shared with the cover's), g.stats { patches, tris, lightMs, bytes }
 import * as THREE from 'three';
 import { SKY_GLSL } from './cloudSky.js';
-import { GRIT, gritData } from './grit.js';
+import { GRIT, gritData, CRACKS, crackData } from './grit.js';
 import { lookOff, groundOf, GRAIN0 } from './kinds.js';
 import { takesShadows, makeShadowPicture, SHADOW_PIC, SHADOW_READ_GLSL } from './groundshadow.js';
 
@@ -88,6 +88,24 @@ let gritKept = null;
 // (times the world's own size: PLANETS 3)
 const gritTurn = (seed, size = 1) => { const a = ((seed * 2654435761) >>> 0) / 4294967296 * Math.PI * 2, b = ((seed * 40503 + 17) % 1000) / 1000; return new THREE.Vector4(Math.cos(a), Math.sin(a), (0.75 + 0.6 * b) * size, (0.8 + 0.5 * ((seed * 7919) % 1000) / 1000) * size); };
 const gritPicture = () => gritKept || (gritKept = gritData(GRIT.size));
+// THE DRY BEDS' CRACKED MUD (PLANETS 3, src/planet/grit.js crackData): made once, kept; laid at three sizes: the big net
+// seen from the ship (polygons 8 to 18 m) on every level, the plates at her feet (20 to 40 cm) and a second size of
+// them turned against the first (on high only), so it never repeats in a pattern you can see
+let cracksKept = null;
+export const BED_LOOK = { near: [3.4, 5.1], net: 120, nearFar: [12, 45], netK: 0.35, netFrom: [35, 110], flat: 0.85, rim: 0.12 };
+const crackPicture = () => cracksKept || (cracksKept = crackData(CRACKS.size));
+function crackTexture(aniso) {
+  const t = new THREE.DataTexture(crackPicture(), CRACKS.size, CRACKS.size, THREE.RGFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true;
+  return t;
+}
+function maskTexture(MK, N) {
+  const t = new THREE.DataTexture(MK, N, N, THREE.RedFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
 
 // ── THE HAZE, shared with what stands on the ground (src/planet/cover.js) ───────────────────────────────────────
 // thick near the ground and thinning with height (halving every uHazeH * 0.69 metres up), so far hills fade into the
@@ -210,6 +228,9 @@ void main() {
 const GROUND_FRAG = /* glsl */`
 uniform sampler2D uNM, uL, uDetail, uEX, uShadow, uShadowSite, uShadowPeople, uGrit;
 uniform vec4 uGritK, uGritTurn, uGrain; uniform float uGrainStretch, uGrainMottle;
+#ifdef BASINS
+uniform sampler2D uMK, uCracks; uniform vec3 uBed;
+#endif
 const float SHADOW_SKY = ${SHADOW_PIC.sky.toFixed(2)};
 const float SHADOW_SHADE = ${SHADOW_PIC.shade.toFixed(2)};
 uniform vec4 uShadowBox, uShadowSiteBox, uShadowPeopleBox;
@@ -234,6 +255,13 @@ void main() {
   vec4 d1 = texture2D(uDetail, gq / uGrain.x), d2 = texture2D(uDetail, gq / uGrain.y);
   // (laid on from above, so on steep faces it would smear downward: there it fades out)
   float flatK = smoothstep(0.45, 0.8, n.y);
+  // THE DRY BEDS (PLANETS 3, src/planet/features.js basinMark): how much of a bed this is, its flakes ragged over the bank
+  float mk = 0.0, bedK = 0.0;
+  #ifdef BASINS
+  mk = texture2D(uMK, uv).r;
+  bedK = smoothstep(0.5, 0.78, mk + (d2.b - 0.5) * 0.3);
+  flatK *= 1.0 - ${BED_LOOK.flat.toFixed(2)} * bedK;      // (dead flat: none of the land's grain bumps on it)
+  #endif
   float nearA = (1.0 - smoothstep(40.0, 420.0, vDist)) * flatK, nearB = (1.0 - smoothstep(6.0, 70.0, vDist)) * uFine * flatK;
   float rock = smoothstep(0.15, 0.85, nm.b), tone = nm.a * 2.0 - 1.0, grow = L.b, wood = L.a;
   // THE CLIFFS' BANDS (a kind with bands: the canyons): layers of rock by this point's own height, about 25 m from one
@@ -257,10 +285,33 @@ void main() {
   // (bare earth and rock mottled at every distance, in patches a few tens of metres across: plain, the meadows' bare
   // earth lay in the land seen from the ship as flat pools of one colour, D's lilac pools, two critics: "spilled paint")
   base *= mix(1.0, (0.7 + 0.55 * d1.b) * (0.85 + 0.3 * d1.a), max(rock, uBare * (1.0 - grow)) * ${ROCK_MOTTLE.toFixed(2)} * uGrainMottle * (0.2 + 0.8 * flatK));   // (little on steep faces: laid on from above, it combed into streaks down the slopes)
+  #ifdef BASINS
+  if (bedK > 0.001) {
+    // the cracked mud: the big net everywhere, the plates close by (two sizes turned against each other on high), the
+    // world's own bed colour with the picture's light and dark, a pale rim just inside its edge
+    vec2 r2 = vec2(uGritTurn.x * -0.3518 - uGritTurn.y * 0.9361, uGritTurn.y * -0.3518 + uGritTurn.x * 0.9361);
+    mat2 t1 = mat2(uGritTurn.x, uGritTurn.y, -uGritTurn.y, uGritTurn.x), t2 = mat2(r2.x, r2.y, -r2.y, r2.x);
+    vec4 cn = texture2D(uCracks, t2 * vXZ / ${BED_LOOK.net.toFixed(1)} + 0.21);
+    float nearC = 1.0 - smoothstep(${BED_LOOK.nearFar[0].toFixed(1)}, ${BED_LOOK.nearFar[1].toFixed(1)}, vDist);
+    vec4 c1 = texture2D(uCracks, t1 * vXZ / ${BED_LOOK.near[0].toFixed(2)});
+    float sh = c1.r, tn = c1.g;
+    #ifdef CRACKS_FINE
+    vec4 c2 = texture2D(uCracks, t2 * vXZ / ${BED_LOOK.near[1].toFixed(2)} + 0.37);
+    float pick = smoothstep(0.35, 0.65, d1.a);
+    sh = mix(sh, c2.r, pick); tn = mix(tn, c2.g, pick);
+    #endif
+    sh = mix(${CRACKS.mean.toFixed(3)}, sh, nearC) / ${CRACKS.mean.toFixed(3)};
+    // (the big net only from a little way off: close by, under the plates, its soft lines read as wheel tracks)
+    sh *= mix(1.0, cn.r / ${CRACKS.mean.toFixed(3)}, ${BED_LOOK.netK.toFixed(2)} * smoothstep(${BED_LOOK.netFrom[0].toFixed(1)}, ${BED_LOOK.netFrom[1].toFixed(1)}, vDist));
+    float rim = 1.0 - smoothstep(0.8, 0.97, mk);
+    vec3 bed = uBed * sh * (0.9 + 0.4 * (mix(0.5, tn, nearC) - 0.5) + 0.2 * (cn.g - 0.5)) * (1.0 + ${BED_LOOK.rim.toFixed(2)} * rim);
+    base = mix(base, bed, bedK);
+  }
+  #endif
   #ifdef GRIT
   // THE GROUND UNDERFOOT (src/planet/grit.js): small stones, cracks, tufts and ripples, each kind its own, near the eye
   // only; two sizes of it turned against each other, and how much of each comes and goes over the ground (d1, d2)
-  float nearG = (1.0 - smoothstep(${(GRIT.far * 0.45).toFixed(1)}, ${GRIT.far.toFixed(1)}, vDist)) * flatK;
+  float nearG = (1.0 - smoothstep(${(GRIT.far * 0.45).toFixed(1)}, ${GRIT.far.toFixed(1)}, vDist)) * flatK * (1.0 - bedK);
   #ifndef AIR
   nearG *= 0.1 + 0.9 * L.r;      // (the moon's shade stays nearly black: no grain picked out in it)
   #endif
@@ -351,6 +402,9 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   // (the world's own ground underfoot and grain: src/planet/kinds.js groundOf)
   const own = land.kind.air ? groundOf(land.seed, land.kind) : null, grain = (own && own.grain) || GRAIN0;
   const light = lightPass(renderer, land, hTex, sunDir, Math.min(Q.light, land.N));
+  // (the beds' mark and the cracked mud: only on a world with beds; the second builder's lakes share the mark)
+  const basins = !!(land.MK && land.basins && land.basins.some((b) => b.type === 'bed'));
+  const mkTex = land.MK ? maskTexture(land.MK, land.N) : null, crTex = basins ? crackTexture(aniso) : null;
   const col = (c) => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
   const U = {
     uH: { value: hTex }, uN: { value: land.N }, uT: { value: land.gap }, uP: { value: land.width },
@@ -368,6 +422,7 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
     // (the ground underfoot, src/planet/grit.js: the kind's own stones, cracks, tufts and ripples)
     // (each world its own, PLANETS 3: src/planet/kinds.js MEADOW_WORLDS' ground; Earth's and the moon's the kind's)
     uGrit: { value: grit }, uGritK: { value: new THREE.Vector4(...((own && own.grit) || GRIT.kinds[land.kind.id] || GRIT.kinds.moon)) }, uGritTurn: { value: gritTurn(land.seed, own ? own.size : 1) },
+    uMK: { value: mkTex }, uCracks: { value: crTex }, uBed: { value: col(look.bed || look.dust) },
     uGrain: { value: new THREE.Vector4(grain[0], grain[1], Math.cos(grain[3] * Math.PI / 180), Math.sin(grain[3] * Math.PI / 180)) }, uGrainStretch: { value: grain[2] }, uGrainMottle: { value: grain[4] },
     // (the haze as thick as the air says at the landing place's height, thinning above it)
     uHaze: { value: look.air ? look.air.haze : 0 }, uHazeH: { value: look.air ? look.air.thin || 450 : 450 }, uHazeBase: { value: land.landing.y },
@@ -383,7 +438,7 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   // (with air, the sky's own settings are shared, so the haze is the sky's colour exactly)
   if (look.air && sky && sky.uniforms) Object.assign(U, sky.uniforms);
   // (its spots of the picture marked as ground: the shadows are drawn there and only there, src/planet/groundshadow.js)
-  const material = takesShadows(new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: U, defines: { ...(look.air ? { AIR: 1 } : {}), ...(gritOn ? { GRIT: 1 } : {}), ...(gritLite ? { GRIT_LITE: 1 } : {}), ...(bandsRaised ? { BANDS_RAISED: 1 } : {}) } }));
+  const material = takesShadows(new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: U, defines: { ...(look.air ? { AIR: 1 } : {}), ...(gritOn ? { GRIT: 1 } : {}), ...(gritLite ? { GRIT_LITE: 1 } : {}), ...(basins ? { BASINS: 1, ...(quality === 'high' ? { CRACKS_FINE: 1 } : {}) } : {}), ...(bandsRaised ? { BANDS_RAISED: 1 } : {}) } }));
 
   // the grid: (G + 1)^2 corners, x and z in grid steps
   const pos = new Float32Array((G + 1) * (G + 1) * 3), idx = [];
@@ -445,6 +500,6 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   stats.buildMs = Math.round(performance.now() - t0);
   return {
     mesh, U, stats, update, light, shadows, sunAt,
-    dispose() { shadows.dispose(); if (grit) grit.dispose(); geo.dispose(); material.dispose(); hTex.dispose(); nmTex.dispose(); detail.dispose(); if (exTex) exTex.dispose(); light.rt.dispose(); },
+    dispose() { shadows.dispose(); if (grit) grit.dispose(); geo.dispose(); material.dispose(); hTex.dispose(); nmTex.dispose(); detail.dispose(); if (exTex) exTex.dispose(); if (mkTex) mkTex.dispose(); if (crTex) crTex.dispose(); light.rt.dispose(); },
   };
 }
