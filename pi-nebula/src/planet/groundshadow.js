@@ -59,7 +59,7 @@ import { lookOff } from './kinds.js';
 export const SHADOW_PIC = {
   near: { low: { size: 256, half: 10, soft: false, cover: false, trees: false }, medium: { size: 512, half: 16, soft: true, cover: true, trees: false }, high: { size: 1024, half: 24, soft: true, cover: true, trees: true } },
   site: { low: 512, medium: 1024, high: 1024 }, siteMargin: 60, siteMost: 150, people: { low: 256, medium: 512, high: 512 }, foot: 8,
-  edge: [0.12, 0.62], contact: { big: 0.45, person: 0.3, animal: 0.3 }, contactDark: 0.6,
+  edge: [0.12, 0.62], contact: { big: 0.45, person: 0.3 }, contactDark: 0.6,
   soft: 0.05, sky: 0.5, shade: 0.75, dark: { big: 1, person: 1, rock: 0.5, plant: 0.45, tree: 0.6, animal: 1 },
 };
 // (kept for the station's own marks: the stencil the ground and what casts once used, src/planet/ground.js)

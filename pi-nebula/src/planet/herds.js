@@ -33,7 +33,7 @@ import { TURN_GLSL, HAZE_SKY_GLSL } from './cover.js';
 import { SKY_GLSL } from './cloudSky.js';
 import { HAZE_GLSL } from './ground.js';
 import { wrapD } from './land.js';
-import { kindOf } from './kinds.js';
+import { kindOf, lookOff } from './kinds.js';
 import { DOE_TINTS } from '../../../mathwood-valley/src/deerways.js';
 
 const MATHWOOD = new URL('../../../mathwood-valley/', import.meta.url).href;
@@ -53,7 +53,7 @@ export function preloadHerds(seed, kind = kindOf(seed)) {
 }
 
 // THE COAT ON THE PLANET: a skinned body lit and placed as the cover is (src/planet/cover.js onGround, which is for
-// instanced things: here the body's own place is where it stands)
+// instanced things: here each corner reads the ground's light where it is, under the deer it belongs to)
 function onPlanet(material, { ground, sky, turn }) {
   const U = ground.U;
   material.onBeforeCompile = (sh) => {
@@ -61,10 +61,9 @@ function onPlanet(material, { ground, sky, turn }) {
     if (sky) Object.assign(sh.uniforms, sky.uniforms);
     if (turn) Object.assign(sh.uniforms, { uHue: { value: turn.hue }, uSat: { value: turn.sat }, uLight: { value: turn.light } });
     sh.vertexShader = 'uniform sampler2D uL; uniform float uP, uN, uCurve; uniform vec3 uCam;\nvarying float vSun, vSky; varying vec3 vPlace;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        { vec2 at = modelMatrix[3].xz; vec4 ls = texture2D(uL, (at + 0.5 * uP) / uP + 0.5 / uN); vSun = ls.r; vSky = ls.g; }`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 wp = modelMatrix * vec4(transformed, 1.0); vec2 d = wp.xz - uCam.xz; vPlace = wp.xyz;
+          vec4 ls = texture2D(uL, (wp.xz + 0.5 * uP) / uP + 0.5 / uN); vSun = ls.r; vSky = ls.g;
           mvPosition.xyz -= (viewMatrix * vec4(0.0, dot(d, d) * uCurve, 0.0, 0.0)).xyz; gl_Position = projectionMatrix * mvPosition; }`);
     let f = 'varying float vSun, vSky; varying vec3 vPlace;\n' + (turn ? 'uniform float uHue, uSat, uLight;\n' + TURN_GLSL + '\n' : '') + (sky ? SKY_GLSL + HAZE_GLSL : '') + sh.fragmentShader;
     f = f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin
@@ -77,8 +76,48 @@ function onPlanet(material, { ground, sky, turn }) {
     }
     sh.fragmentShader = f;
   };
-  material.customProgramCacheKey = () => 'planet-herd-1' + (turn ? '-turn' : '') + (sky ? '-air' : '');
+  material.customProgramCacheKey = () => 'planet-herd-2' + (turn ? '-turn' : '') + (sky ? '-air' : '');
   return material;
+}
+
+// A HERD DRAWN IN ONE GO (measured: each skinned body a draw of its own, and its shadow another, cost a phone's frame
+// about a fifth of a millisecond apiece with the processor slowed): the herd's bodies (the files' own, each animal's
+// own bones, moved by its own clips: Mathwood's makeAnimal) put together into one skinned body over all their bones.
+// Each animal's own body is kept, unseen (its bones are what its clips move). Its colours: the corners' own, times the
+// doe's tint (as makeAnimal's tint is laid over the coat).
+const _c = new THREE.Color();
+function herdBody(animals, tints, material) {
+  const parts = animals.map((a) => { a.root.updateMatrixWorld(true); return a.mesh; });
+  let nv = 0, ni = 0;
+  for (const m of parts) { nv += m.geometry.attributes.position.count; ni += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4);
+  const index = new Uint32Array(ni), bones = [], inverses = [];
+  let v0 = 0, i0 = 0;
+  parts.forEach((m, k) => {
+    const G = m.geometry, P = G.attributes.position, N = G.attributes.normal, C = G.attributes.color, SI = G.attributes.skinIndex, SW = G.attributes.skinWeight, n = P.count, b0 = bones.length;
+    const t = tints[k] ? _c.set(tints[k]) : _c.setRGB(1, 1, 1);
+    for (let v = 0; v < n; v++) {
+      const o = (v0 + v) * 3, q = (v0 + v) * 4;
+      pos[o] = P.getX(v); pos[o + 1] = P.getY(v); pos[o + 2] = P.getZ(v);
+      if (N) { nor[o] = N.getX(v); nor[o + 1] = N.getY(v); nor[o + 2] = N.getZ(v); }
+      if (C) { col[o] = C.getX(v) * t.r; col[o + 1] = C.getY(v) * t.g; col[o + 2] = C.getZ(v) * t.b; } else { col[o] = t.r; col[o + 1] = t.g; col[o + 2] = t.b; }
+      for (let c = 0; c < 4; c++) { si[q + c] = SI.getComponent(v, c) + b0; sw[q + c] = SW.getComponent(v, c); }
+    }
+    if (G.index) for (let i = 0; i < G.index.count; i++) index[i0 + i] = G.index.getX(i) + v0; else for (let i = 0; i < n; i++) index[i0 + i] = v0 + i;
+    i0 += G.index ? G.index.count : n; v0 += n;
+    // (each bone's own inverse, with the body's bind laid in: the one body is bound where the world is)
+    m.skeleton.bones.forEach((b, j) => { bones.push(b); inverses.push(m.skeleton.boneInverses[j].clone().multiply(m.bindMatrix)); });
+    m.visible = false;
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  const body = new THREE.SkinnedMesh(geo, material); body.name = 'herd:body';
+  body.bindMode = 'detached'; body.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
+  // (where it is drawn is its bones': it stays at the world's middle; the herd is hidden by its distance instead)
+  body.frustumCulled = false; body.matrixAutoUpdate = false; body.castShadow = false; body.receiveShadow = false;
+  return body;
 }
 
 export async function makeHerds({ land, look, ground, quality = 'medium', sky = null }) {
@@ -93,25 +132,28 @@ export async function makeHerds({ land, look, ground, quality = 'medium', sky = 
   // (Earth's: the coat's own hue and how vivid, only the same shade lighter, so they look alike on every world)
   const turn = leaf ? { hue: (leaf.hue - COAT.hue) * Math.PI / 180, sat: COAT.sat, light: COAT.light } : { hue: 0, sat: 1, light: COAT.light };
   // one material for each kind and tint (all the herds share them)
-  const mats = new Map();
-  const matFor = (kind, tint, base) => {
-    const key = kind + ':' + (tint || '');
-    if (!mats.has(key)) { const m = onPlanet(base.clone(), { ground, sky, turn }); if (tint) m.color.set(tint); mats.set(key, m); }
-    return mats.get(key);
-  };
+  // ONE MATERIAL for every herd of the world, lit as the ground's plants and rocks are, Lambert's way (cheaper on a phone
+  // than the file's own standard material; these bodies have no shine to lose)
+  const m0 = new THREE.MeshLambertMaterial({ vertexColors: true, name: 'planet:herd' });
+  const mat = lookOff('herdLook') ? m0 : onPlanet(m0, { ground, sky, turn });
   const S = ground.shadows || null;
   const drawn = plan.herds.map((H) => {
     const g = new THREE.Group(); g.name = 'herd:' + H.id; g.visible = false; group.add(g);
+    const T = { n: 0 };   // (counts the herd's steps: a skeleton is worked out again only after one)
     const animals = H.deer.map((d) => {
       const a = A.makeAnimal(lib, d.kind, { shadows: false });
-      const tint = d.kind === 'deer' ? DOE_TINTS[d.i % DOE_TINTS.length] : null;
-      a.model.traverse((o) => { if (o.isSkinnedMesh) { o.material = matFor(d.kind, tint, o.material); o.castShadow = false; o.receiveShadow = false; } });
       a.root.rotation.order = 'YXZ';
       a.play('Eating', { fade: 0 }); a.mixer.update(Math.random() * 5);
       g.add(a.root);
       return a;
     });
-    return { H, g, animals, acc: 0, shade: null };
+    const body = herdBody(animals, H.deer.map((d) => (d.kind === 'deer' ? DOE_TINTS[d.i % DOE_TINTS.length] : null)), mat);
+    // (its bones' picture worked out and sent once for each step of the herd's clips, not again for every picture drawn
+    // that frame (its shadow's), nor on the frames a middling herd's clips rest)
+    const sk = body.skeleton, own = sk.update.bind(sk); let done = -1;
+    sk.update = () => { if (done !== T.n) { done = T.n; own(); } };
+    g.add(body);
+    return { H, g, animals, body, acc: 0, shade: null, T };
   });
   let on = true;
   const stats = { herds: plan.herds.length, deer: plan.herds.reduce((s, H) => s + H.deer.length, 0), shown: 0, planMs: Math.round(tPlan), buildMs: 0 };
@@ -126,10 +168,15 @@ export async function makeHerds({ land, look, ground, quality = 'medium', sky = 
     let shown = 0;
     for (const R of drawn) {
       const { H, g } = R;
-      if (g.visible !== H.show) { g.visible = H.show; g.matrixWorldAutoUpdate = H.show; R.acc = 0; }
+      let step = H.animate && !lookOff('herdClips');
+      if (g.visible !== H.show) { g.visible = H.show; R.acc = 0; step = H.show; }
       R.acc += dt;
+      // (its bones' places worked out only on the frames it steps: Mathwood's every third frame further off)
+      g.matrixWorldAutoUpdate = step;
       if (!H.show) continue;
       shown++;
+      if (!step) { if (R.shade) R.shade.show(H.shadows); continue; }
+      R.T.n++;
       // (the copy of the repeating ground nearest the camera)
       const ox = eye.x + wrapD(H.mid.x - eye.x, P) - H.mid.x, oz = eye.z + wrapD(H.mid.z - eye.z, P) - H.mid.z;
       H.deer.forEach((d, k) => {
@@ -138,11 +185,12 @@ export async function makeHerds({ land, look, ground, quality = 'medium', sky = 
         const y = land.heightAt(d.x, d.z), pitch = Math.atan2(land.heightAt(d.x + sx, d.z + sz) - land.heightAt(d.x - sx, d.z - sz), 2 * half);
         a.root.position.set(d.x + ox, y, d.z + oz);
         a.root.rotation.set(-pitch, d.h, 0);
-        if (H.animate) a.pace(d.v, d.task === 'walk' ? 'Idle' : d.task);
+        a.pace(d.v, d.task === 'walk' ? 'Idle' : d.task);
       });
-      if (H.animate) { for (const a of R.animals) a.update(R.acc); R.acc = 0; }
+      for (const a of R.animals) a.update(R.acc);
+      R.acc = 0;
       // (its shadow only near, on the levels that draw the cover's: groundshadow.js 'animal')
-      if (S && H.shadows && !R.shade) R.shade = S.add(g, { kind: 'animal' });
+      if (S && H.shadows && !R.shade && !lookOff('herdShadows')) R.shade = S.add(g, { kind: 'animal', test: (o) => o === R.body });
       if (R.shade) R.shade.show(H.shadows);
     }
     stats.shown = shown;
@@ -156,8 +204,8 @@ export async function makeHerds({ land, look, ground, quality = 'medium', sky = 
     startle(x, z) { const H = plan.nearest({ x, z }); if (H) plan.scare(H, x, z); return H ? H.id : null; },
     state: () => plan.state(),
     dispose() {
-      for (const R of drawn) { if (R.shade) R.shade.dispose(); for (const a of R.animals) a.dispose(); }
-      for (const m of mats.values()) m.dispose();
+      for (const R of drawn) { if (R.shade) R.shade.dispose(); for (const a of R.animals) a.dispose(); R.body.geometry.dispose(); R.body.skeleton.dispose(); }
+      mat.dispose();
       group.removeFromParent();
     },
   };
