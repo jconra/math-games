@@ -71,8 +71,10 @@ function loadTree(file) {
 }
 
 // the models a kind of world has, fetched now (while its ground is being made: src/planet/planet.js makeLandAsync)
+// (kind: a kind, or a world's own cover: src/planet/kinds.js coverOf; only the kinds it has)
 export function preloadTrees(kind) {
-  if (kind && kind.cover.trees) for (const k of kind.cover.trees.kinds) loadTree(TREES[k.tree].file).catch(() => {});
+  const C = kind && (kind.cover || kind);
+  if (C && C.trees) for (const k of C.trees.kinds) if (k.share[1] > 0) loadTree(TREES[k.tree].file).catch(() => {});
 }
 
 // a change to the imposter's shader text, which must find what it changes exactly once (or it says so, loudly)
@@ -123,7 +125,7 @@ function planetImposter(mat, { ground, sky, turn, reach }) {
 const switchHash = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };   // (a tree's own 0..1 from where it stands: the Terrain Lab's)
 
 export async function makeTrees({ renderer, land, look, ground, quality = 'medium', sky = null }) {
-  const T0 = land.kind.cover.trees, count = land.trees.length / TREE_STRIDE;
+  const T0 = (land.cover || land.kind.cover).trees, count = land.trees.length / TREE_STRIDE;
   if (!T0 || !count) return null;
   const t0 = performance.now(), Q = TREE_QUALITY[quality] || TREE_QUALITY.medium, P = land.width, A = land.trees;
   const group = new THREE.Group(); group.name = 'planet:trees';

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { makeLand, finishLand, WIDTH } from '../src/planet/land.js';
-import { KINDS, kindById, familiarOf, worldOf, lookOf, coverOf, hsl } from '../src/planet/kinds.js';
+import { KINDS, kindById, familiarOf, worldOf, lookOf, coverOf, hsl, PLANT_TRIS } from '../src/planet/kinds.js';
 import { rng, subSeed } from '../src/planet/noise.js';
 import { wreckPlan, breakApart, wreckSite, settle, wreckFor, apply } from '../src/planet/wreck.js';
 import { podsPlan } from '../src/planet/pods.js';
@@ -98,4 +98,32 @@ test('the same seed makes the same world, and the worker\'s way answers the same
     const a = makeLand(seed, { kind, n: 512 }), b = makeLand(seed, { kind, n: 512 }), c = finishLand(a.data());
     assert.equal(h(a.H), h(b.H)); assert.deepEqual(a.feature, b.feature); assert.deepEqual(c.feature, a.feature); assert.equal(c.world, a.world);
   }
+});
+
+test('each world grows its own plants and trees, as many as before (ruling 12)', () => {
+  for (const kind of ['meadow', 'canyon']) {
+    const K = kindById(kind), sets = new Set();
+    for (const W of [...K.worlds, K.earthWorld]) {
+      const C = W.plants ? W : K.cover, plants = W.plants || K.cover.plants, trees = W.trees || K.cover.trees.kinds;
+      // (the same number close by and further off as the kind had, so as many grow: only which ones are its own)
+      for (const far of [false, true]) assert.equal(plants.filter((p) => !!p.far === far).length, K.cover.plants.filter((p) => !!p.far === far).length, `${W.name}: ${far ? 'far' : 'near'} plants`);
+      for (const p of plants) { assert.ok(p.k >= 0 && p.k < 16, `${W.name}: one of the sheet's sixteen`); assert.ok(p.leaf < (kind === 'meadow' ? 3 : 2), `${W.name}: a leaf colour it has`); }
+      // (the same number of tree entries, so the trees' places come out as they were)
+      assert.equal(trees.length, K.cover.trees.kinds.length, `${W.name}: its trees`);
+      sets.add(JSON.stringify(plants.map((p) => [p.k, p.how, p.far || false]).sort()));
+      // (as many grow as the kind's, a clump being four or five plants where it is picked, and they cost about what the
+      // kind's did: within 15% of its plants for a pick, and of its triangles)
+      const per = (list, far, w) => { const l = list.filter((p) => !!p.far === far), t = l.reduce((a, p) => a + p.share, 0); return l.reduce((a, p) => a + p.share * w(p) * (p.how === 'clump' ? 4.5 : 1), 0) / t; };
+      for (const far of [false, true]) {
+        const n = per(plants, far, () => 1), n0 = per(K.cover.plants, far, () => 1), t = per(plants, far, (p) => PLANT_TRIS[p.k]), t0 = per(K.cover.plants, far, (p) => PLANT_TRIS[p.k]);
+        assert.ok(n >= n0 * 0.85, `${W.name}: ${far ? 'far' : 'near'}, ${n.toFixed(2)} plants a pick, the kind's ${n0.toFixed(2)}`);
+        assert.ok(t <= t0 * 1.15, `${W.name}: ${far ? 'far' : 'near'}, ${t.toFixed(0)} triangles a pick, the kind's ${t0.toFixed(0)}`);
+      }
+      assert.ok(C);
+    }
+    assert.equal(sets.size, 6, `${kind}: two worlds grow the same things`);
+  }
+  // the land of a world: its own cover; the moon's as it was
+  assert.equal(makeLand(43, { kind: 'meadow', n: 256 }).cover.plants, kindById('meadow').worlds[4].plants);
+  assert.equal(makeLand(11, { kind: 'moon', n: 256 }).cover, kindById('moon').cover);
 });

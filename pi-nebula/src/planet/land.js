@@ -19,6 +19,7 @@
 //                            x, y (where its trunk stands), z, its height (metres), which way it is turned, and which of
 //                            its kind's trees it is (kind.cover.trees.kinds); a Float32Array, empty on the moon
 //   land.familiar            Earth's colours this time (src/planet/kinds.js familiarOf)
+//   land.cover               what stands on it: its kind's cover with the world's own plants and trees (kinds.js coverOf)
 //   land.world, land.feature, land.look   WHICH WORLD it is (PLANETS 3, src/planet/kinds.js worldOf): its own name,
 //                            ground, plants and trees, and what it gains (feature: { id, ...numbers }; null on the moon)
 //   land.palette, land.kind, land.seed, land.ms (how long it took)
@@ -28,7 +29,7 @@
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
 import { blur, steepness, raisedList, raise } from './shapes.js';
-import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf } from './kinds.js';
+import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf, coverOf } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
 export const LANDING = { flat: 32, edge: 52, within: 170 };   // metres: level out to `flat`, eased in over `edge` more; its middle no further than `within` from the ground's middle
@@ -81,7 +82,8 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   ctx.low = blur(H, N, Math.round(15 / T));
   ctx.rock = new Float32Array(N * N); ctx.tone = new Float32Array(N * N); ctx.growth = new Float32Array(N * N); ctx.woods = new Float32Array(N * N);
   K.paint(ctx);
-  const crown = K.cover.trees ? K.cover.trees.crown : 0;
+  // (its own plants and trees: PLANETS 3, src/planet/kinds.js coverOf; the trees stand where they did, only their kind and size its own)
+  const cover = coverOf(seed, K), crown = cover.trees ? cover.trees.crown : 0;
 
   // the two pictures of it: NM (which way it faces, x and z, and how rocky and bright), EX (what grows, and where
   // the landing place is, so nothing stands on it)
@@ -99,7 +101,7 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
     EX[k * 4] = b(ctx.growth[k]); EX[k * 4 + 1] = Math.min(254, b(near)); EX[k * 4 + 2] = b(Math.min(1, ctx.woods[k] * crown)); EX[k * 4 + 3] = b(ctx.raised[k]);
     if (H[k] < minH) minH = H[k]; if (H[k] > maxH) maxH = H[k];
   }
-  const trees = layTrees(ctx, K, landing);
+  const trees = layTrees(ctx, cover, landing);
   if (trees.length) (ctx.counts || (ctx.counts = {})).trees = trees.length / TREE_STRIDE;
 
   const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
@@ -110,7 +112,7 @@ export function finishLand({ seed, kindId, N, H, NM, EX, trees = new Float32Arra
   const K = kindById(kindId), P = WIDTH, T = P / N, R = rng(subSeed(seed, 'palette')), familiar = familiarOf(seed, K), W = worldOf(seed, K);
   const land = {
     seed, kind: K, kindId: K.id, N, width: P, gap: T, H, NM, EX, trees, landing, minH, maxH, ms, familiar, raised,
-    world: W.world, feature: W.feature, look: W.look,
+    world: W.world, feature: W.feature, look: W.look, cover: coverOf(seed, K),
     palette: K.palette(R, { familiar }), craters, counts,
     heightAt: (x, z) => sampleH(H, N, P, x, z),
     normalAt: (x, z) => { const e = T, dx = (sampleH(H, N, P, x + e, z) - sampleH(H, N, P, x - e, z)) / (2 * e), dz = (sampleH(H, N, P, x, z + e) - sampleH(H, N, P, x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); return [-dx / l, 1 / l, -dz / l]; },
@@ -130,8 +132,8 @@ export function finishLand({ seed, kindId, N, H, NM, EX, trees = new Float32Arra
 // of its level ground. Which of the kind's trees each is goes by the shares the seed picked for this world (from..to),
 // its size a little different each (three quarters to one and a quarter of its kind's), turned any way. It stands on
 // the lowest ground round its trunk, so on a slope it doesn't float. The same seed, the same trees.
-function layTrees(ctx, K, landing) {
-  const T0 = K.cover.trees; if (!T0 || !T0.kinds.length) return new Float32Array(0);
+function layTrees(ctx, cover, landing) {
+  const T0 = cover.trees; if (!T0 || !T0.kinds.length) return new Float32Array(0);
   const { N, P, H, woods, seed } = ctx, n = Math.round(P / T0.cell), C = P / n, R = rng(subSeed(seed, 'trees')), sd = subSeed(seed, 'tree') | 0;
   const shares = T0.kinds.map((t) => t.share[0] + (t.share[1] - t.share[0]) * R()), total = shares.reduce((s, v) => s + v, 0);
   const hAt = (x, z) => sampleH(H, N, P, x, z), clear = landing.flat + TREE_CLEAR, out = [];

@@ -34,6 +34,9 @@ export const PLANTS = [
   ['paintbrush', 0.58], ['snowdrops', 0.33], ['columbine', 0.88], ['violets', 0.28],
   ['cattails', 1.4, true], ['sprig shrub', 1.32, true], ['spruce sapling', 1.16, true], ['marsh marigold', 0.62],
 ].map(([name, height, lit = false], k) => ({ k, name, height, lit, flower: [5, 6, 8, 9, 10, 11, 15].includes(k) }));
+// each plant's triangles on the sheet (measured: rigs/planets-3/sheettris.cjs), so a world's own handful costs about
+// what the kind's did (PLANETS 3: tests/planets3.test.mjs)
+export const PLANT_TRIS = [300, 598, 300, 300, 299, 585, 590, 300, 594, 298, 596, 599, 599, 898, 600, 565];
 // each model's root clump sinks this share of its height into the ground (the Terrain Lab's numbers)
 export const PLANT_SINK = [0.06, 0.06, 0.06, 0.03, 0.04, 0.03, 0.03, 0.04, 0.03, 0.06, 0.03, 0.03, 0.04, 0.03, 0.03, 0.04];
 // THE TREES: two of the Terrain Lab's (its Tree Lab's trees, the lighter "sparse" ones its phones get:
@@ -163,72 +166,72 @@ const GRAIN0 = [23, 4.3, 1, 0, 1];      // (the grain as it was, every world: th
 const MEADOW_WORLDS = [
   { name: 'Pond meadow', feature: { id: 'ponds', basin: 'lake', count: [12, 20], r: [4, 15] },
     ground: { grit: [0.15, 0.0, 1.0, 0.0], size: 0.9, grain: [18, 3.6, 1, 0, 0.8] },
-    // (giant broad leaves, violets and marsh marigolds; cattails by the water)
+    // (giant broad leaves, snowdrops and a few marsh marigolds; cattails)
     plants: [
-      { k: 3, size: 1.3, leaf: 0, share: 0.45, how: 'grass' },
-      { k: 11, size: 2.6, leaf: 2, share: 0.3, how: 'clump' },
-      { k: 15, size: 1.5, leaf: 1, share: 0.25, how: 'clump' },
-      { k: 4, size: 1.4, leaf: 1, share: 0.3, how: 'clump' },
+      { k: 3, size: 1.3, leaf: 0, share: 0.6, how: 'grass' },
+      { k: 4, size: 1.4, leaf: 1, share: 0.25, how: 'clump' },
+      { k: 9, size: 2.2, leaf: 2, share: 0.2, how: 'clump' },
+      { k: 15, size: 1.5, leaf: 1, share: 0.05, how: 'clump' },
       { k: 4, size: 6.0, leaf: 1, share: 0.45, how: 'clump', far: true },
-      { k: 12, size: 2.4, leaf: 2, share: 0.35, how: 'clump', far: true },
-      { k: 4, size: 3.5, leaf: 2, share: 0.2, how: 'clump', far: true },
+      { k: 12, size: 2.4, leaf: 2, share: 0.2, how: 'clump', far: true },
+      { k: 4, size: 3.5, leaf: 2, share: 0.15, how: 'loner', far: true },
       { k: 13, size: 1.8, leaf: 0, share: 0.1, how: 'loner', far: true },
     ],
     trees: [{ tree: 'oak', size: 1.0, leaf: 1, share: [1, 1] }, { tree: 'pine', size: 1.0, leaf: 2, share: [0, 0] }] },
   { name: 'Mound meadow', feature: { id: 'domes', h: [1.2, 3.5] },
     ground: { grit: [0.3, 0.4, 0.8, 0.0], size: 1.3, grain: [30, 5.5, 1.2, 35, 1.1] },
-    // (a savanna: tall seed grass and feather grass, dandelions; spreading oaks)
+    // (a savanna: tall seed grass, broad-blade grass and feather grass, a few dandelions; spreading oaks)
     plants: [
-      { k: 1, size: 0.9, leaf: 0, share: 0.5, how: 'grass' },
-      { k: 0, size: 0.75, leaf: 0, share: 0.4, how: 'grass' },
-      { k: 6, size: 1.4, leaf: 2, share: 0.2, how: 'clump' },
-      { k: 3, size: 1.4, leaf: 1, share: 0.2, how: 'clump' },
+      { k: 0, size: 0.75, leaf: 0, share: 0.5, how: 'grass' },
+      { k: 2, size: 0.8, leaf: 0, share: 0.35, how: 'grass' },
+      { k: 3, size: 1.4, leaf: 1, share: 0.35, how: 'clump' },
+      { k: 6, size: 1.4, leaf: 2, share: 0.15, how: 'clump' },
       { k: 0, size: 2.2, leaf: 0, share: 0.4, how: 'clump', far: true },
-      { k: 1, size: 2.4, leaf: 1, share: 0.35, how: 'clump', far: true },
-      { k: 13, size: 2.2, leaf: 2, share: 0.15, how: 'loner', far: true },
-      { k: 7, size: 1.8, leaf: 1, share: 0.1, how: 'loner', far: true },
+      { k: 1, size: 2.4, leaf: 1, share: 0.25, how: 'clump', far: true },
+      { k: 7, size: 1.8, leaf: 1, share: 0.2, how: 'loner', far: true },
+      { k: 13, size: 2.2, leaf: 2, share: 0.1, how: 'loner', far: true },
     ],
     trees: [{ tree: 'oak', size: 0.8, leaf: 1, share: [1, 1] }, { tree: 'pine', size: 1.0, leaf: 2, share: [0, 0] }] },
   { name: 'Boulder meadow', feature: { id: 'boulders', chance: 0.12, most: 4.5, stones: 1.6 },
     ground: { grit: [0.8, 0.1, 0.8, 0.0], size: 0.8, grain: [15, 3.2, 1, 0, 1.2] },
-    // (spikes and yuccas: paintbrush and columbine close by, yuccas, saplings and shrubs; pines)
+    // (spikes and yuccas: small yuccas and paintbrush close by, big yuccas, saplings and shrubs; pines)
     plants: [
       { k: 3, size: 1.5, leaf: 0, share: 0.5, how: 'grass' },
-      { k: 8, size: 2.0, leaf: 2, share: 0.3, how: 'clump' },
-      { k: 10, size: 1.5, leaf: 1, share: 0.25, how: 'clump' },
-      { k: 14, size: 0.9, leaf: 1, share: 0.25, how: 'clump' },
-      { k: 7, size: 2.6, leaf: 1, share: 0.4, how: 'loner', far: true },
-      { k: 14, size: 2.6, leaf: 2, share: 0.3, how: 'clump', far: true },
-      { k: 13, size: 2.0, leaf: 0, share: 0.2, how: 'loner', far: true },
-      { k: 10, size: 2.4, leaf: 1, share: 0.1, how: 'clump', far: true },
+      { k: 7, size: 0.9, leaf: 1, share: 0.35, how: 'clump' },
+      { k: 2, size: 1.0, leaf: 0, share: 0.3, how: 'grass' },
+      { k: 8, size: 2.0, leaf: 2, share: 0.1, how: 'clump' },
+      { k: 7, size: 2.6, leaf: 1, share: 0.45, how: 'loner', far: true },
+      { k: 14, size: 2.6, leaf: 2, share: 0.25, how: 'clump', far: true },
+      { k: 2, size: 2.4, leaf: 0, share: 0.2, how: 'clump', far: true },
+      { k: 13, size: 2.0, leaf: 0, share: 0.1, how: 'loner', far: true },
     ],
     trees: [{ tree: 'oak', size: 1.0, leaf: 1, share: [0, 0] }, { tree: 'pine', size: 1.0, leaf: 2, share: [1, 1] }] },
   { name: 'Lake meadow', feature: { id: 'lakes', basin: 'lake', count: [2, 4], r: [40, 125] },
     ground: { grit: [0.2, 0.0, 1.0, 0.0], size: 1.0, grain: [20, 3.9, 1, 0, 0.9] },
-    // (reeds: broad-blade grass and cattails, marigolds by the water; oaks and pines)
+    // (reeds: broad-blade grass and cattails, snowdrops and marigolds; oaks and pines)
     plants: [
       { k: 3, size: 1.4, leaf: 0, share: 0.45, how: 'grass' },
-      { k: 2, size: 0.9, leaf: 0, share: 0.35, how: 'grass' },
-      { k: 15, size: 1.6, leaf: 2, share: 0.25, how: 'clump' },
-      { k: 9, size: 2.2, leaf: 1, share: 0.2, how: 'clump' },
+      { k: 2, size: 0.9, leaf: 0, share: 0.4, how: 'grass' },
+      { k: 9, size: 2.2, leaf: 1, share: 0.3, how: 'clump' },
+      { k: 15, size: 1.6, leaf: 2, share: 0.15, how: 'clump' },
       { k: 2, size: 2.2, leaf: 1, share: 0.4, how: 'clump', far: true },
-      { k: 12, size: 2.4, leaf: 2, share: 0.35, how: 'clump', far: true },
-      { k: 4, size: 4.5, leaf: 1, share: 0.15, how: 'clump', far: true },
+      { k: 12, size: 2.4, leaf: 2, share: 0.15, how: 'clump', far: true },
+      { k: 4, size: 4.5, leaf: 1, share: 0.15, how: 'loner', far: true },
       { k: 13, size: 2.0, leaf: 0, share: 0.1, how: 'loner', far: true },
     ],
     trees: [{ tree: 'oak', size: 1.0, leaf: 1, share: [0.2, 1] }, { tree: 'pine', size: 1.0, leaf: 2, share: [0.2, 1] }] },
   { name: 'Pan meadow', feature: { id: 'pans', basin: 'bed', count: [8, 16], r: [7.5, 30] },
     ground: { grit: [0.2, 0.55, 0.6, 0.0], size: 1.1, grain: [26, 5.0, 1, 0, 1.1] },
-    // (low and flowery: strawberries, violets, snowdrops and dandelions in dry bunchgrass; small trees)
+    // (low and flowery: snowdrops, strawberries and low grass in dry bunchgrass, columbines; small trees)
     plants: [
       { k: 3, size: 1.4, leaf: 0, share: 0.5, how: 'grass' },
-      { k: 5, size: 2.0, leaf: 1, share: 0.25, how: 'clump' },
-      { k: 11, size: 2.6, leaf: 2, share: 0.2, how: 'clump' },
-      { k: 6, size: 1.6, leaf: 1, share: 0.2, how: 'clump' },
+      { k: 9, size: 2.2, leaf: 2, share: 0.3, how: 'clump' },
+      { k: 0, size: 0.6, leaf: 0, share: 0.3, how: 'grass' },
+      { k: 5, size: 2.0, leaf: 1, share: 0.1, how: 'clump' },
       { k: 3, size: 2.8, leaf: 0, share: 0.45, how: 'clump', far: true },
-      { k: 10, size: 2.4, leaf: 2, share: 0.3, how: 'clump', far: true },
-      { k: 13, size: 1.8, leaf: 1, share: 0.15, how: 'loner', far: true },
-      { k: 7, size: 1.6, leaf: 1, share: 0.1, how: 'loner', far: true },
+      { k: 10, size: 2.4, leaf: 2, share: 0.25, how: 'clump', far: true },
+      { k: 7, size: 1.6, leaf: 1, share: 0.2, how: 'loner', far: true },
+      { k: 13, size: 1.8, leaf: 1, share: 0.1, how: 'loner', far: true },
     ],
     trees: [{ tree: 'oak', size: 0.7, leaf: 1, share: [0.2, 1] }, { tree: 'pine', size: 0.7, leaf: 2, share: [0.2, 1] }] },
 ];
@@ -347,13 +350,13 @@ const CANYON_WORLDS = [
   { name: 'Playa canyon', feature: { id: 'playas', basin: 'bed', count: [4, 8], r: [25, 75] },
     // (his picture's colours: the rippled sand as it was, the one world that keeps it)
     ground: { grit: [0.4, 0.45, 0.35, 1.0], size: 1.0, grain: GRAIN0 },
-    // (yuccas and dry bunchgrass, feather grass; a few small pines)
+    // (yuccas and dry bunchgrass in big tussocks, tall seed grass; a few small pines)
     plants: [
       { k: 7, size: 3.0, leaf: 0, share: 0.4, how: 'loner', far: true },
-      { k: 3, size: 2.6, leaf: 1, share: 0.3, how: 'clump', far: true },
-      { k: 13, size: 1.6, leaf: 1, share: 0.15, how: 'loner', far: true },
+      { k: 3, size: 2.6, leaf: 1, share: 0.45, how: 'clump', far: true },
+      { k: 13, size: 1.6, leaf: 1, share: 0.1, how: 'loner', far: true },
       { k: 3, size: 1.2, leaf: 0, share: 1.0, how: 'grass' },
-      { k: 1, size: 0.9, leaf: 0, share: 0.3, how: 'grass' },
+      { k: 0, size: 0.8, leaf: 0, share: 0.3, how: 'clump' },
     ],
     trees: [{ tree: 'pine', size: 0.5, leaf: 1, share: [1, 1] }] },
   { name: 'Stack canyon', feature: { id: 'stacks', groups: [25, 45], r: [2.5, 4.5], h: [10, 24] },
@@ -361,46 +364,46 @@ const CANYON_WORLDS = [
     ground: { grit: [0.2, 0.3, 0.3, 1.0], size: 1.8, grain: [23, 4.3, 2, 60, 1] },
     // (bunchgrass and saplings, tall seed grass; pines)
     plants: [
-      { k: 14, size: 3.2, leaf: 1, share: 0.4, how: 'clump', far: true },
-      { k: 0, size: 2.0, leaf: 0, share: 0.25, how: 'clump', far: true },
-      { k: 7, size: 2.4, leaf: 0, share: 0.2, how: 'loner', far: true },
+      { k: 14, size: 3.2, leaf: 1, share: 0.3, how: 'clump', far: true },
+      { k: 0, size: 2.0, leaf: 0, share: 0.2, how: 'clump', far: true },
+      { k: 7, size: 2.4, leaf: 0, share: 0.25, how: 'loner', far: true },
       { k: 3, size: 1.2, leaf: 0, share: 1.0, how: 'grass' },
-      { k: 14, size: 0.9, leaf: 1, share: 0.3, how: 'clump' },
+      { k: 2, size: 0.9, leaf: 1, share: 0.3, how: 'clump' },
     ],
     trees: [{ tree: 'pine', size: 0.7, leaf: 1, share: [1, 1] }] },
   { name: 'Oasis canyon', feature: { id: 'oasis', basin: 'lake', count: [4, 7], r: [7.5, 25] },
     ground: { grit: [0.15, 0.0, 0.35, 1.0], size: 0.6, grain: [30, 5.5, 2.5, 120, 0.8] },
-    // (giant broad leaves, cattails and marigolds by the pools; pines)
+    // (giant broad leaves and cattails, saplings; pines)
     plants: [
       { k: 12, size: 2.2, leaf: 1, share: 0.3, how: 'clump', far: true },
-      { k: 4, size: 5.5, leaf: 1, share: 0.3, how: 'clump', far: true },
-      { k: 14, size: 3.0, leaf: 0, share: 0.25, how: 'clump', far: true },
+      { k: 4, size: 5.5, leaf: 1, share: 0.3, how: 'loner', far: true },
+      { k: 14, size: 3.0, leaf: 0, share: 0.15, how: 'clump', far: true },
       { k: 3, size: 1.0, leaf: 0, share: 0.9, how: 'grass' },
-      { k: 15, size: 1.6, leaf: 1, share: 0.3, how: 'clump' },
+      { k: 4, size: 3.0, leaf: 1, share: 0.3, how: 'clump' },
     ],
     trees: [{ tree: 'pine', size: 0.8, leaf: 1, share: [1, 1] }] },
   { name: 'Boulder canyon', feature: { id: 'boulders', chance: 0.12, most: 4.5, stones: 1.6 },
     // (desert pavement: stones, no ripples)
     ground: { grit: [1.0, 0.2, 0.2, 0.0], size: 0.8, grain: [12, 2.8, 1, 0, 1.2] },
-    // (desert scrub: shrubs, paintbrush and columbine, yuccas; small oaks)
+    // (desert scrub: shrubs, yuccas and tussocks of broad-blade grass; small oaks)
     plants: [
-      { k: 13, size: 2.4, leaf: 0, share: 0.45, how: 'loner', far: true },
-      { k: 7, size: 2.6, leaf: 1, share: 0.25, how: 'loner', far: true },
-      { k: 10, size: 2.0, leaf: 1, share: 0.2, how: 'clump', far: true },
+      { k: 13, size: 2.4, leaf: 0, share: 0.2, how: 'loner', far: true },
+      { k: 7, size: 2.6, leaf: 1, share: 0.3, how: 'loner', far: true },
+      { k: 2, size: 2.2, leaf: 1, share: 0.35, how: 'clump', far: true },
       { k: 3, size: 1.1, leaf: 0, share: 0.9, how: 'grass' },
-      { k: 8, size: 1.8, leaf: 1, share: 0.35, how: 'clump' },
+      { k: 2, size: 1.0, leaf: 1, share: 0.3, how: 'clump' },
     ],
     trees: [{ tree: 'oak', size: 0.5, leaf: 0, share: [1, 1] }] },
   { name: 'Mound canyon', feature: { id: 'mounds', h: [2.5, 7], group: [3, 9] },
     // (gravel: stones, a little sand)
     ground: { grit: [0.75, 0.15, 0.3, 0.15], size: 1.2, grain: [15, 3.2, 1, 0, 1.1] },
-    // (spinifex: feather grass in big tussocks, bunchgrass; yuccas and saplings; pines)
+    // (spinifex: feather grass in big tussocks, tall seed grass, yuccas; pines)
     plants: [
-      { k: 1, size: 2.4, leaf: 0, share: 0.4, how: 'clump', far: true },
-      { k: 7, size: 2.6, leaf: 1, share: 0.25, how: 'loner', far: true },
-      { k: 14, size: 2.6, leaf: 1, share: 0.2, how: 'clump', far: true },
-      { k: 1, size: 0.9, leaf: 0, share: 0.6, how: 'grass' },
+      { k: 1, size: 2.4, leaf: 0, share: 0.3, how: 'clump', far: true },
+      { k: 7, size: 2.6, leaf: 1, share: 0.3, how: 'loner', far: true },
+      { k: 0, size: 2.6, leaf: 0, share: 0.15, how: 'clump', far: true },
       { k: 3, size: 1.2, leaf: 0, share: 0.6, how: 'grass' },
+      { k: 0, size: 0.8, leaf: 0, share: 0.25, how: 'clump' },
     ],
     trees: [{ tree: 'pine', size: 0.6, leaf: 1, share: [1, 1] }] },
 ];

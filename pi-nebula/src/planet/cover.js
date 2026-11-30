@@ -60,7 +60,8 @@ function rockShapes(detail) {
 // ── the Terrain Lab's plant sheet, cut into its sixteen plants ───────────────────────────────────────────────────
 let sheetPromise = null;
 // the sheet, fetched now if a kind of world has plants (while its ground is being made: src/planet/planet.js)
-export function preloadPlants(kind) { if (kind && kind.cover.plants.length) loadSheet().catch(() => { sheetPromise = null; }); }
+// (kind: a kind, or a world's own cover: src/planet/kinds.js coverOf)
+export function preloadPlants(kind) { const C = kind && (kind.cover || kind); if (C && C.plants && C.plants.length) loadSheet().catch(() => { sheetPromise = null; }); }
 function loadSheet() {
   if (sheetPromise) return sheetPromise;
   sheetPromise = new Promise((ok, bad) => new GLTFLoader().load(new URL('../../assets/planet/groundPlants.glb', import.meta.url).href, ok, undefined, bad)).then((g) => {
@@ -193,7 +194,7 @@ function ringOrder(r) {
 }
 
 export async function makeCover({ land, look, ground, quality = 'medium', sky = null }) {
-  const t0 = performance.now(), Q = COVER_QUALITY[quality] || COVER_QUALITY.medium, K = land.kind, C = K.cover, P = land.width, wrapN = P / CELL;
+  const t0 = performance.now(), Q = COVER_QUALITY[quality] || COVER_QUALITY.medium, K = land.kind, C = land.cover || K.cover, P = land.width, wrapN = P / CELL;
   const group = new THREE.Group(); group.name = 'planet:cover';
   const layers = [], dummy = new THREE.Object3D(), col = new THREE.Color();
   const L0 = land.landing, keptClear = lookOff('clearing') ? (x, z) => land.landingAt(x, z) > CLEAR : (x, z) => land.landingAt(x, z) > CLEARING.kept || Math.hypot(wrapD(x - L0.x, P), wrapD(z - L0.z, P)) < CLEARING.pad;

@@ -17,7 +17,7 @@ import { makeGround } from './ground.js';
 import { makeCloudSky } from './cloudSky.js';
 import { makeCover, preloadPlants } from './cover.js';
 import { makeTrees, preloadTrees } from './trees.js';
-import { kindById, kindOf } from './kinds.js';
+import { kindById, kindOf, coverOf } from './kinds.js';
 import { createSky } from '../../world/sky.js';
 
 // the ground's numbers for a seed, made in a worker (the page keeps drawing); here on the page if workers can't
@@ -25,7 +25,7 @@ let worker = null, asks = 0;
 const waiting = new Map();
 export function makeLandAsync(seed, kind = null) {
   // (the plants' sheet and the trees' models start loading now, while the ground is made, not after it)
-  try { const K = (kind && kindById(kind)) || kindOf(seed); preloadPlants(K); preloadTrees(K); } catch (e) { /* loaded when needed instead */ }
+  try { const K = (kind && kindById(kind)) || kindOf(seed); const C = coverOf(seed, K); preloadPlants(C); preloadTrees(C); } catch (e) { /* loaded when needed instead */ }
   try {
     if (!worker) {
       worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });

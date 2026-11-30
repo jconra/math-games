@@ -48,7 +48,7 @@ test('every kind builds: real heights, its pictures, its colours, its plants', (
     for (const c of ['dust', 'rock', 'bright', 'dark', 'sunColor']) assert.ok(P[c].length === 3 && P[c].every((v) => v >= 0 && v <= 1), `${id}: colour ${c}`);
     assert.equal(!!P.air, !!K.air, `${id}: air in its colours as its kind says`);
     if (K.air) { assert.equal(P.sun.length, 3); assert.ok(P.sun[1] > 0.2, `${id}: the sun is up`); }
-    for (const p of K.cover.plants) { assert.ok(PLANTS[p.k], `${id}: plant ${p.k} is one of the sixteen`); assert.ok(P.leaves[p.leaf], `${id}: plant ${p.k}'s colour`); }
+    for (const p of L.cover.plants) { assert.ok(PLANTS[p.k], `${id}: plant ${p.k} is one of the sixteen`); assert.ok(P.leaves[p.leaf], `${id}: plant ${p.k}'s colour`); }
     // the worlds with plants have somewhere for them to grow; the moon has none
     let grows = 0; for (let k = 0; k < L.N * L.N; k += 13) grows += L.EX[k * 4] > 40 ? 1 : 0;
     if (K.cover.plants.length) assert.ok(grows > 200, `${id} seed ${L.seed}: hardly anywhere to grow (${grows})`); else assert.equal(grows, 0);
@@ -132,15 +132,15 @@ test('the same seed lays the same trees, a different seed different ones', () =>
 
 test('the worlds with plants have trees, where they can stand; the moon none', () => {
   for (const id of KIND_IDS) for (const L of LANDS[id]) {
-    const K = kindById(id), n = L.trees.length / TREE_STRIDE;
-    if (!K.cover.trees) { assert.equal(n, 0, `${id} has no trees`); continue; }
-    assert.ok(K.cover.plants.length, `${id}: trees only where there are plants`);
+    const K = kindById(id), n = L.trees.length / TREE_STRIDE, C = L.cover;
+    if (!C.trees) { assert.equal(n, 0, `${id} has no trees`); continue; }
+    assert.ok(C.plants.length, `${id}: trees only where there are plants`);
     // the meadows' woods are thousands of trees, the canyons' a few hundred
     assert.ok(id === 'meadow' ? n > 1500 && n < 20000 : n > 100 && n < 3000, `${id} seed ${L.seed}: ${n} trees`);
     const { x: lx, z: lz, flat } = L.landing;
     for (let k = 0; k < n; k++) {
       const [x, y, z, h, yaw, which] = L.trees.slice(k * TREE_STRIDE, k * TREE_STRIDE + TREE_STRIDE);
-      const kind = K.cover.trees.kinds[which];
+      const kind = C.trees.kinds[which];
       assert.ok(kind && TREES[kind.tree], `${id}: tree ${k} is one of its kind's`);
       assert.ok(Math.abs(x) <= WIDTH / 2 && Math.abs(z) <= WIDTH / 2, `${id}: tree ${k} is on the ground (${x}, ${z})`);
       const full = TREES[kind.tree].height * kind.size;
@@ -154,8 +154,9 @@ test('the worlds with plants have trees, where they can stand; the moon none', (
       assert.ok(y <= g + 1e-3 && y > g - 1.5, `${id}: tree ${k}'s foot is ${(y - g).toFixed(2)} m from the ground`);
       if (k % 7 === 0) assert.ok(L.slopeAt(x, z) < TREE_STEEP + 6, `${id}: tree ${k} stands on ground ${L.slopeAt(x, z).toFixed(0)} degrees steep`);
     }
-    // the meadows' woods have both kinds of tree in them
-    if (K.cover.trees.kinds.length > 1) { const kinds = new Set(); for (let k = 0; k < n; k++) kinds.add(L.trees[k * TREE_STRIDE + 5]); assert.equal(kinds.size, K.cover.trees.kinds.length, `${id} seed ${L.seed}: only ${kinds.size} kind of tree`); }
+    // the woods have every kind of tree the world has in them (PLANETS 3: some worlds all pines, some all oaks)
+    const has = C.trees.kinds.filter((t) => t.share[1] > 0).length;
+    { const kinds = new Set(); for (let k = 0; k < n; k++) kinds.add(L.trees[k * TREE_STRIDE + 5]); assert.equal(kinds.size, has, `${id} seed ${L.seed}: only ${kinds.size} kind of tree`); }
   }
 });
 
