@@ -16,7 +16,7 @@
 //   - wanted both ways at once, the open one shuts once it has stood fully open AIRLOCK.hold seconds, so nobody waits
 //     on the other side for good;
 //   - a door never shuts on anyone: while someone stands in its way (busy: on the airstair or the patch it comes down
-//     on, in the inner doorway) it stays open;
+//     on, in its doorway out past its room's wall, in the inner doorway) it stays open;
 //   - a door that cannot open (locked: the Medic's crew door on a world with air, src/planet/medicdown.js) is never
 //     opened; anyone in the airlock then wants the inner one.
 // NOBODY TRAPPED: someone standing in the airlock always wants one of its doors and comes before everyone outside it;
@@ -71,6 +71,8 @@ export function airlockCount(A, people) {
     else if (p.aboard) { if (dI < AIRLOCK.reach && p.y > AIRLOCK.y[0] && p.y < AIRLOCK.y[1]) s.in++; }
     else if (p.near) s.out++;
     if (p.patch && h !== 'inner') s.busyOuter = true;
+    // (in its doorway out past its room's wall, at the outer door: the airstair swings up to there)
+    if (h === 'outer' && (p.x - A.outer[0]) * A.normal[0] + (p.z - A.outer[1]) * A.normal[1] > 0) s.busyOuter = true;
     if (dI < AIRLOCK.doorway && p.y > AIRLOCK.y[0] && p.y < AIRLOCK.y[1]) s.busyInner = true;
   }
   return s;

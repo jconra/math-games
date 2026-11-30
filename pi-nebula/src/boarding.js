@@ -356,7 +356,10 @@ export function makeBoarding({ W, walls, quality = 'high', dock = null }) {
     ONE[0] = D; setDoors(ONE, t0);
     if (box.isEmpty()) return;
     const y0 = box.min.y - 0.1;
-    D.foot = new THREE.Box3(new THREE.Vector3(box.min.x - CLEAR, y0, box.min.z - CLEAR), new THREE.Vector3(box.max.x + CLEAR, y0 + 2.2, box.max.z + CLEAR));
+    // (an airlock's outer door: up to a little under the cabin's deck, so whoever stands in the airlock's doorway is not
+    // on it: the airlock's own count has them, src/airlock.js)
+    const top = s.lock && D === s.lock.outer ? Math.min(y0 + 2.2, new THREE.Vector3(0, s.space.deck - 0.2, 0).applyMatrix4(s.M0).y) : y0 + 2.2;
+    D.foot = new THREE.Box3(new THREE.Vector3(box.min.x - CLEAR, y0, box.min.z - CLEAR), new THREE.Vector3(box.max.x + CLEAR, top, box.max.z + CLEAR));
     const size = D.foot.getSize(new THREE.Vector3()), c = D.foot.getCenter(new THREE.Vector3());
     const g = new THREE.BoxGeometry(size.x, size.y, size.z); g.translate(c.x, c.y, c.z);
     walls.add(key, { solid: [g], when: (pathing) => !pathing && !!D.coming, at: s.moved ? s.D : null });

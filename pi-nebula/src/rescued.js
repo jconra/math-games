@@ -70,6 +70,8 @@ import { peopleLight } from './planet/inside.js';
 // her paramedic at a pod: how long at its lock (s), and where they stand to work it, in the pod's own frame (m: toward
 // its foot end from its middle, and out from its middle line past its front, clear of where its sleeper climbs out)
 export const RESCUED = { far: 7, planMs: 3, retry: 1.2, tries: 4, blend: 0.9, stall: 8, lock: 2.4, at: [-0.85, 1.2] };
+// (how far ahead along their way (m) a door shut across it is waited at: walkOn's shutAhead)
+export const SHUT_AHEAD = [0.2, 0.35];
 const ease = (t) => t * t * (3 - 2 * t);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
@@ -232,7 +234,12 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
       }
     } else if (!R.plan && !R.way) { R.retry -= dt; play(R, STAND); if (R.retry <= 0) planNext(R); }
     if (!R.way) { stand(R); return null; }
-    const free = (x, z) => { const f = walls.floorAt(x, z, R.pos.y + BODY.stepUp, BODY.stepUp + BODY.stepDown); return f !== null && walls.free(x, f, z, undefined, true); };
+    // (A DOOR SHUT JUST AHEAD: the Medic's airlock opens its two doors one at a time, src/airlock.js; walking along a way
+    // the walls are not asked (src/aboardplan.js walkStep), so they wait at it, as a person would, and it opens for them)
+    if (shutAhead(R)) { R.wait += dt; R.stall = 0; play(R, STAND); R.drawnY = damp(R.drawnY, R.pos.y, 18, dt); stand(R); return null; }
+    // (a step as walls.js steps one: onto a steep stair's treads as high as its first, src/stair.js: the Medic's crew
+    // door's stair, its way out where there is no air)
+    const free = (x, z) => { const f = walls.floorAt(x, z, R.pos.y + BODY.stepUp, BODY.stepUp + BODY.stepDown, 1); return f !== null && walls.free(x, f, z, undefined, true); };
     const wall = walls.radius ? walls.radius(R.pos.x, R.pos.y, R.pos.z) : 0.15;
     const x0 = R.pos.x, z0 = R.pos.z, r = walkStep(R, dt, pl, { others: othersFor(R, crewNow), free, wall });
     // (held up on the spot this long, walking (not waiting for the player): a loud alarm, and put in their place)
@@ -245,12 +252,27 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
       else play(R, CLIP.walk, 0.3, Math.max(0.6, Math.min(1.4, WALK.speed / (R.c.stride && R.c.stride.Walk ? R.c.stride.Walk : 1))));
     }
     // (on the ground, the ramp's treads, the deck: the floor under them as the walls have it)
-    const f = walls.floorAt(R.pos.x, R.pos.z, R.pos.y + BODY.stepUp, BODY.stepUp + BODY.stepDown); if (f !== null) R.pos.y = f;
+    const f = walls.floorAt(R.pos.x, R.pos.z, R.pos.y + BODY.stepUp, BODY.stepUp + BODY.stepDown, 1); if (f !== null) R.pos.y = f;
     R.drawnY = Math.abs(R.pos.y - R.drawnY) > 0.6 ? R.pos.y : damp(R.drawnY, R.pos.y, 18, dt);
     stand(R);
     return r === 'there' ? (R.short ? 'put' : 'there') : null;
   }
   const stopWay = (R) => { R.way = null; R.plan = null; R.walking = false; };
+  // (a door shut across their way just ahead: where they would be a few steps on, a body may stand with every door that
+  // can open counted open, and not with the doors as they are)
+  const _ah = new THREE.Vector3();
+  function shutAhead(R) {
+    let to = R.way[R.leg] || null; if (!to) return false;
+    for (let k = R.leg; k < R.way.length - 1 && Math.hypot(to.x - R.pos.x, to.z - R.pos.z) < 0.06; k++) to = R.way[k + 1];
+    const dx = to.x - R.pos.x, dz = to.z - R.pos.z, L = Math.hypot(dx, dz); if (L < 1e-3) return false;
+    for (const d of SHUT_AHEAD) {
+      if (d > L + 0.3) break;
+      _ah.set(R.pos.x + dx / L * d, 0, R.pos.z + dz / L * d);
+      const f = walls.floorAt(_ah.x, _ah.z, R.pos.y + BODY.stepUp, BODY.stepUp + BODY.stepDown, 1) ?? R.pos.y;
+      if (walls.free(_ah.x, f, _ah.z, undefined, true) && !walls.free(_ah.x, f, _ah.z, undefined, false)) return true;
+    }
+    return false;
+  }
 
   // ── HER PARAMEDIC (the top of this file): one of the crew aboard, their own figure ─────────────────────────────
   // (where they stand to work a pod's lock: at its front, toward its foot end, on the ground a person can stand on)

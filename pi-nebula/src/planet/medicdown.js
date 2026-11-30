@@ -5,9 +5,10 @@
 // the Ship Lab and the station swap them, its LAB.cabin.swap), and its cabin the game's own (kit/ships/cabin-room.js,
 // from the blueprint the game's maker picked, as src/boarding.js builds it). Nothing of either is copied or changed.
 //
-//   const M = await makeMedicDown({ scene, renderer, camera, ground, sky, stand, quality })
+//   const M = await makeMedicDown({ scene, renderer, camera, ground, sky, stand, quality, air })
 //       stand: { x, y, z, yaw, side } (src/rescueplan.js medicStand: its middle on the ground, its nose's turn, which
-//       ramp comes down: 'port' or 'starboard'); ground, sky: the planet's (src/planet/planet.js: its ground's shared
+//       ramp comes down: 'port' or 'starboard'); air: whether the world has air (its kind's: src/planet/kinds.js; below,
+//       ON A WORLD WITH NO AIR); ground, sky: the planet's (src/planet/planet.js: its ground's shared
 //       settings, its cloud sky if it has air), so its hull is lit as the planet's own things are; sunDir: toward the
 //       planet's sun: its hull's shadow on the ground (src/planet/groundshadow.js; none given, none drawn)
 //   M.group, M.M (its own frame in the world: x to port, y up from its ground line, z to the nose), M.inv, M.stand
@@ -17,8 +18,13 @@
 //                           its ramp's treads once it is down; each made in its own frame and stood where it is (walls.place)
 //   M.update(dt, camera, eyes)   each frame: the planet's curve where it stands, the ramp, the cabin's sliding doors for
 //                           whoever is nearest each (eyes: feet in the world), its screens' clock
-//   M.ramp(k)               its ramp on its way down (1) or up (0); M.rampT (0 up .. 1 down)
-//   M.foot                  a Vector3: on the ground just past its ramp's foot, in the middle of the ramp (the way in)
+//   M.ramp(k)               its way out open (1) or shut (0): its ramp on its way down or up; with no air, its airlock
+//                           working (1) or its crew door kept shut (0). M.rampT (its ramp: 0 up .. 1 down); M.wayT (its
+//                           way out: the ramp's t; with no air, 1 while its airlock works, else its crew door's t)
+//   M.foot                  a Vector3: on the ground just past its way out's foot, in its middle (the way in): its ramp's,
+//                           or with no air its crew door's stair's
+//   M.air, M.lock           whether the world has air; its airlock (src/airlock.js: { A, outer, inner (its doors), rule,
+//                           goal, count })
 //   M.place(stand, { down })  put somewhere else (the game builds it ahead, unseen, and puts it where the Medic came down)
 //   M.bp, M.space, M.places (src/aboard.js's: every seat and bed of its rooms), M.beds (src/rescueplan.js patientBeds),
 //   M.order (src/rescueplan.js restOrder: the places the rescued take, in turn),
@@ -37,6 +43,9 @@ import { placesOf } from '../aboardplan.js';
 import { MEDIC, patientBeds, restOrder, rampFelt } from '../rescueplan.js';
 import { INSIDE_FILL, FILL_UNIFORMS, insideLight } from './inside.js';
 import { castsShadow } from './groundshadow.js';
+import { stairGeometry } from '../walls.js';
+import { STAIR } from '../stair.js';
+import { airlockPlan, airlockCount, makeAirlock } from '../airlock.js';
 
 const KIT = new URL('../../kit/', import.meta.url).href;
 // the hull's corners' darkness baked coarser than the Ship Lab's (it is made each time a planet is landed on: as the
@@ -51,8 +60,18 @@ const breath = () => new Promise((done) => requestAnimationFrame(() => setTimeou
 
 const eachMaterial = (mats, fn) => { const seen = new Set(); for (const m of Object.values(mats)) if (m && m.isMaterial && !seen.has(m)) { seen.add(m); fn(m); } };
 
-export async function makeMedicDown({ scene, renderer = null, camera = null, ground, sky = null, sunDir = null, stand, quality = 'medium' }) {
+// ON A WORLD WITH NO AIR (the game's maker, 2026-11-30: "do the ramps on the medic open on the moon? I feel like in that
+// situation (in vacuum) the airlock would need to be used to keep it realistic"; and "I was actually thinking that the
+// airlock would just be for use in space. Otherwise you can always use the ramps"): its ramps stay shut and its airlock
+// is the way out and in: the crew door's stair comes down for whoever comes to it, as its airlock lets it (src/
+// airlock.js: one door shut at all times), and is walked as it looks (src/stair.js); its foot is the way in (M.foot).
+// It sets down with its crew door's side (port) toward the pods. On a world with air nothing changes: its ramp on the
+// pods' side comes down, its crew door stays shut and locked (its airlock still keeps one door shut: its inner door
+// opens for whoever is in it or near it aboard).
+export async function makeMedicDown({ scene, renderer = null, camera = null, ground, sky = null, sunDir = null, stand, quality = 'medium', air = true }) {
   const t0 = performance.now();
+  air = air !== false;
+  if (!air) stand = { ...stand, side: 'port' };
   let side = stand.side === 'starboard' ? 'starboard' : 'port', sideSign = side === 'port' ? 1 : -1;
   const M = new THREE.Matrix4().makeRotationY(stand.yaw).setPosition(stand.x, stand.y, stand.z), inv = M.clone().invert();
   const group = new THREE.Group(); group.name = 'planet:medic'; group.matrixAutoUpdate = false; group.matrix.copy(M);
@@ -77,7 +96,7 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
   const rampOf = (s) => B.doors.find((D) => D.piece === 'mdRamp' && Math.sign(D.sense.x) === s);
   let ramp = rampOf(sideSign);
   MD.equipStep(B, false);
-  if (ramp) { ONE[0] = ramp; setDoors(ONE, 1); }
+  if (ramp && air) { ONE[0] = ramp; setDoors(ONE, 1); }
   MD.rampFoot(B);
   // ITS SHADOW on the ground, as the wreck's and the pods' (src/planet/groundshadow.js): its hull, its legs and its
   // ramps once more, down the sun's rays (its place carries the planet's curve: update, below)
@@ -149,15 +168,44 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
     treads.set(D, out);
     return out;
   };
+  // THE CREW DOOR'S STAIR (with no air, the way out): its leaves as they lie all the way down, taken once, as a ramp's
+  // are; its treads laid for walking (src/stair.js); its patch on the ground (its box down, CLEAR wider, from the ground
+  // to over a head: nobody under it as it comes down, and it never goes up with anyone on it: src/boarding.js keepClear)
+  const crew = B.doors.find((D) => D.piece === 'mdCrewDoor') || null;
+  let crewStair = null;
+  if (crew) {
+    const geos = rampGeos(crew), laid = stairGeometry(geos), box = new THREE.Box3();
+    for (const g of geos) { g.computeBoundingBox(); box.union(g.boundingBox); }
+    // (up to a little under the deck: whoever stands in the airlock's doorway is not on it, the airlock's own count has
+    // them: src/airlock.js)
+    const C2 = MEDIC.clear, foot = new THREE.Box3(new THREE.Vector3(box.min.x - C2, box.min.y - 0.1, box.min.z - C2), new THREE.Vector3(box.max.x + C2, Math.min(box.min.y + 2.1, MD.DECK - 0.2), box.max.z + C2));
+    crewStair = { geos, laid, foot };
+    if (!laid) console.error('the Medic set down: its crew door\'s stair has no treads to walk on');
+  }
+  // ITS AIRLOCK (src/airlock.js): its plan in the blueprint, its outer door (the crew door) and its inner one (the cabin's
+  // door nearest the blueprint's)
+  const lockA = airlockPlan(bp, MEDIC.airlock.room);
+  let inner = null; { let bd = 0.6; if (lockA) for (const D of C.built.doors) { const d = Math.hypot(D.sense.x - lockA.inner[0], D.sense.z - lockA.inner[1]); if (d < bd) { bd = d; inner = D; } } }
+  const lock = lockA && crew && inner ? { A: lockA, outer: crew, inner, rule: makeAirlock(), goal: { outer: 0, inner: 0 }, count: null, people: [] } : null;
+  if (!lock) console.error('the Medic set down: its airlock was not found');
   let walls = null;
   function addTo(W) {
     walls = W;
     W.add('medic:hull', { solid: hull.solid, up: hull.up, doors: hull.doors, at: M });
-    // (its doors: the ramps passed through only once fully down, as boarding.js has it (WAY_OPEN); the crew door and
-    // the legs never)
-    for (const d of W.doors) if (d.part === 'medic:hull') { if (d.D.piece === 'mdRamp') d.open = MEDIC.wayOpen; else d.locked = true; }
+    // (its doors: the ramps passed through only once fully down, as boarding.js has it (WAY_OPEN); the crew door the
+    // same with no air, else never; the legs never)
+    for (const d of W.doors) if (d.part === 'medic:hull') { if (d.D.piece === 'mdRamp' || (d.D.piece === 'mdCrewDoor' && !air)) d.open = MEDIC.wayOpen; else d.locked = true; }
     W.add('medic:cabin', { solid: cabin.solid, up: cabin.up, doors: cabin.doors, voxel: MEDIC.cabin.voxel, r: MEDIC.cabin.r, at: M });
-    rampWalls();
+    stairWalls(); rampWalls();
+  }
+  // (with no air: the crew door's stair, felt once it is down; a way worked out ahead counts it down while its airlock
+  // works, as it comes down for whoever walks up to it; and its patch, shut to walkers while it comes down)
+  function stairWalls() {
+    if (air || !crewStair) return;
+    const L = crewStair.laid;
+    walls.add('medic:stair', { solid: crewStair.geos, up: L ? [L] : crewStair.geos, stair: L ? { up: STAIR.up, ...L.userData } : null, at: M, when: (pathing) => (pathing ? wayOpen : crew.t >= MEDIC.wayOpen) });
+    const size = crewStair.foot.getSize(new THREE.Vector3()), c = crewStair.foot.getCenter(new THREE.Vector3()), g = new THREE.BoxGeometry(size.x, size.y, size.z); g.translate(c.x, c.y, c.z);
+    walls.add('medic:stairpatch', { solid: [g], at: M, when: (pathing) => !pathing && coming });
   }
   // (the ramp's treads, laid once for the ramp on its side and felt as rescueplan.js rampFelt says: walking, once it is
   // down; a way worked out ahead, from the moment it starts down)
@@ -170,16 +218,40 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
   }
 
   // ── each frame ────────────────────────────────────────────────────────────────────────────────────────────────
-  let rampWant = ramp ? ramp.t : 0, clock = 0;
+  // (rampWant: its ramp down (1) or up; wayOpen: with no air, its airlock working; coming: the crew door's stair on its
+  // way down)
+  let rampWant = ramp ? ramp.t : 0, clock = 0, wayOpen = false, coming = false;
   const _p = new THREE.Vector3();
+  // (its airlock: who is where about it (in its own frame), the rule asked where each door is to go)
+  function lockStep(dt, eyes) {
+    lock.people.length = 0;
+    for (const e of eyes) {
+      _p.copy(e).applyMatrix4(inv);
+      const aboard = inside(e), near = !aboard && Math.hypot(_p.x - crew.sense.x, _p.z - crew.sense.z) < (crew.near || 7) && Math.abs(_p.y - crew.sense.y) < 3;
+      const F = crewStair ? crewStair.foot : null, patch = !!F && _p.x > F.min.x && _p.x < F.max.x && _p.z > F.min.z && _p.z < F.max.z && _p.y < F.max.y;
+      lock.people.push({ x: _p.x, y: _p.y - space.deck, z: _p.z, aboard, near, patch });
+    }
+    lock.count = airlockCount(lock.A, lock.people);
+    lock.goal = lock.rule.step(dt, { outerT: crew.t, innerT: inner.t, ...lock.count, outerLocked: air || !wayOpen });
+  }
   function update(dt, cam = camera, eyes = []) {
     clock += dt; KIT_U.time.value = clock; liveTick(clock);
     // the planet's curve where it stands, seen from the camera (the ground's own rule: src/planet/ground.js CURVE)
     if (cam) { const dx = stand.x - cam.position.x, dz = stand.z - cam.position.z; group.matrix.copy(M); group.matrix.elements[13] -= (dx * dx + dz * dz) * ground.U.uCurve.value; group.matrixWorldNeedsUpdate = true; }
     // the ramp, slowly (the kit's heavy door: five seconds, gently at both ends), its foot unfolding as it goes
     if (ramp && ramp.t !== rampWant) { ONE[0] = ramp; updateDoors(ONE, FAR, dt, rampWant ? 'open' : 'shut'); MD.rampFoot(B); }
-    // the cabin's sliding doors, for whoever is nearest each (in its own frame)
+    // its airlock: one door shut at all times (the crew door, locked with air, never opens); the crew door's stair with
+    // no air waits while anyone stands where it comes down
+    if (lock) {
+      lockStep(dt, eyes);
+      const want = !air && lock.goal.outer === 1;
+      coming = want && crew.t < 1;
+      const waits = coming && lock.people.some((p) => p.patch);
+      if (!waits && (crew.t !== (want ? 1 : 0))) { ONE[0] = crew; updateDoors(ONE, FAR, dt, want ? 'open' : 'shut'); }
+    }
+    // the cabin's sliding doors, for whoever is nearest each (in its own frame; its airlock's inner door, as its rule says)
     for (const D of C.built.doors) {
+      if (lock && D === inner) { ONE[0] = D; updateDoors(ONE, FAR, dt, lock.goal.inner ? 'open' : 'shut'); continue; }
       let best = FAR, bd = Infinity;
       for (const e of eyes) { _p.copy(e).applyMatrix4(inv); const d = _p.distanceToSquared(D.sense); if (d < bd) { bd = d; best = _p.clone(); } }
       ONE[0] = D; updateDoors(ONE, best, dt, 'auto');
@@ -192,32 +264,36 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
     if (_p.y < space.deck - 0.3 || _p.y > space.deck + 3) return false;
     return (bp.rooms || []).some((r) => _p.x >= r.rect[0] && _p.x <= r.rect[2] && _p.z >= r.rect[1] && _p.z <= r.rect[3]);
   }
-  // (just past the ramp's foot: its hinge on the sill, its two sections down to the ground at its slope, and a step on)
-  const R0 = MD.RAMP, foot = new THREE.Vector3(), footAt = () => foot.set(sideSign * (R0.face + (R0.A + R0.B) * Math.cos(R0.slope) + 0.7), 0, (R0.z[0] + R0.z[1]) / 2).applyMatrix4(M);
+  // (just past the ramp's foot: its hinge on the sill, its two sections down to the ground at its slope, and a step on;
+  // with no air, just past the crew door's stair's foot: its lowest tread's nosing, on its middle, and a step on)
+  const R0 = MD.RAMP, foot = new THREE.Vector3();
+  const stairFoot = (() => { const L = crewStair && crewStair.laid && crewStair.laid.userData; if (!L) return null; const t = L.treads[L.treads.length - 1], a = t.to + 0.7, c = (t.c0 + t.c1) / 2, [dx, dz] = L.down; return [a * dx - c * dz, a * dz + c * dx]; })();
+  const footAt = () => (!air && stairFoot ? foot.set(stairFoot[0], 0, stairFoot[1]) : foot.set(sideSign * (R0.face + (R0.A + R0.B) * Math.cos(R0.slope) + 0.7), 0, (R0.z[0] + R0.z[1]) / 2)).applyMatrix4(M);
   footAt();
   const places = placesOf(bp, { deck: space.deck, cockpitFloor: MD.COCKPIT.floor, jobs: ['pilot', 'medic'] });
   // SET DOWN SOMEWHERE ELSE (the game: made ahead, unseen, while the jump is worked out, and put where the Medic really
   // came down, whichever way round: src/rescue.js): stand as makeMedicDown's; down: its ramp on that side down at once
   // (else it is up, and comes down with M.ramp(1)); the other ramp up. Before or after its walls are added
   function place(st, { down = true } = {}) {
-    stand = st; side = st.side === 'starboard' ? 'starboard' : 'port'; sideSign = side === 'port' ? 1 : -1;
+    stand = air ? st : { ...st, side: 'port' }; side = stand.side === 'starboard' ? 'starboard' : 'port'; sideSign = side === 'port' ? 1 : -1;
     M.makeRotationY(st.yaw).setPosition(st.x, st.y, st.z); inv.copy(M).invert(); group.matrix.copy(M); group.matrixWorldNeedsUpdate = true;
     const was = ramp; ramp = rampOf(sideSign);
     if (was && was !== ramp) { ONE[0] = was; setDoors(ONE, 0); }
-    if (ramp) { ONE[0] = ramp; setDoors(ONE, down ? 1 : 0); }
-    MD.rampFoot(B); rampWant = down ? 1 : 0; footAt();
-    if (walls) { walls.place('medic:hull', M); walls.place('medic:cabin', M); if (rampIn === ramp) walls.place('medic:ramp', M); else rampWalls(); }
+    if (ramp) { ONE[0] = ramp; setDoors(ONE, down && air ? 1 : 0); }
+    MD.rampFoot(B); rampWant = down && air ? 1 : 0; wayOpen = down && !air; footAt();
+    if (walls) { walls.place('medic:hull', M); walls.place('medic:cabin', M); if (rampIn === ramp) walls.place('medic:ramp', M); else rampWalls(); if (!air) { walls.place('medic:stair', M); walls.place('medic:stairpatch', M); } }
   }
   const stats = { ms: Math.round(performance.now() - t0), hullMs, cabinMs, bake: Math.round(B.stats.bake?.ms || 0), tris: Math.round(B.stats.tris + C.built.stats.tris), draws: B.stats.draws + C.built.stats.draws + (beams ? 2 : 0) + (shade ? shade.count : 0), shadows: shade ? shade.count : 0 };
   return {
-    group, M, inv, env, get stand() { return stand; }, get side() { return side; }, foot, bp, space, places, beds: patientBeds(bp, space.deck), order: restOrder(bp, space.deck, places), built: B, cabin: C, stats, addTo, update, inside, place,
+    group, M, inv, env, get stand() { return stand; }, get side() { return side; }, foot, air, lock, bp, space, places, beds: patientBeds(bp, space.deck), order: restOrder(bp, space.deck, places), built: B, cabin: C, stats, addTo, update, inside, place,
     get rampT() { return ramp ? ramp.t : 0; },
-    ramp(k) { rampWant = k ? 1 : 0; },
+    get wayT() { return air ? (ramp ? ramp.t : 0) : wayOpen ? 1 : crew ? crew.t : 0; },
+    ramp(k) { if (air) rampWant = k ? 1 : 0; else wayOpen = !!k; },
     dispose() {
-      if (walls) { walls.drop('medic:hull'); walls.drop('medic:cabin'); walls.drop('medic:ramp'); }
+      if (walls) { walls.drop('medic:hull'); walls.drop('medic:cabin'); walls.drop('medic:ramp'); walls.drop('medic:stair'); walls.drop('medic:stairpatch'); }
       if (shade) shade.dispose();
       group.removeFromParent(); B.dispose(); C.built.dispose(); if (beams) beams.dispose();
-      for (const g of [...hull.solid, ...cabin.solid, ...[...treads.values()].flat()]) g.dispose(); if (env) env.dispose();
+      for (const g of [...hull.solid, ...cabin.solid, ...[...treads.values()].flat()]) g.dispose(); if (crewStair && crewStair.laid) crewStair.laid.dispose(); if (env) env.dispose();
       eachMaterial(hullMats, (m) => m.dispose()); eachMaterial(cabinMats, (m) => m.dispose());
     },
   };

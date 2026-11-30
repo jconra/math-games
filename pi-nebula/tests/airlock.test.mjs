@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AIRLOCK, airlockPlan, lockHalf, makeAirlock } from '../src/airlock.js';
+import { AIRLOCK, airlockPlan, airlockCount, lockHalf, makeAirlock } from '../src/airlock.js';
 
 const BP = JSON.parse(readFileSync(new URL('../kit/ships/medic-open-bench.blueprint.json', import.meta.url), 'utf8'));
 const KIT = readFileSync(new URL('../kit/ships/medic-built.js', import.meta.url), 'utf8');
@@ -120,4 +120,17 @@ test('two in it standing still, one in each half: each gets their door in turn, 
   }
   assert.ok(seen.o >= 4 && seen.i >= 4, 'turns in a minute: outer ' + seen.o + ', inner ' + seen.i);
   assert.equal(D.both, 0);
+});
+
+test('who wants which door, counted: the airlock first, outside near the stair, aboard near the inner door; who is in a door\'s way', () => {
+  const A = airlockPlan(BP, 'airlock'), P = (x, z, o = {}) => ({ x, y: 0, z, aboard: false, near: false, patch: false, ...o });
+  assert.deepEqual(airlockCount(A, [P(2.2, 3.3), P(1.5, 3.3), P(1.5, 3.0)]), { lockOuter: 1, lockInner: 2, out: 0, in: 0, busyOuter: false, busyInner: false });
+  // (outside near it, on its stair: wants the outer door and is in its way; far off: nothing)
+  assert.deepEqual(airlockCount(A, [P(4, 3.3, { near: true, patch: true, y: -1.0 }), P(20, 3.3)]), { lockOuter: 0, lockInner: 0, out: 1, in: 0, busyOuter: true, busyInner: false });
+  // (aboard near the inner door, and in its doorway; aboard far from it: nothing)
+  assert.deepEqual(airlockCount(A, [P(0.4, 3.3, { aboard: true }), P(-2, 0, { aboard: true })]), { lockOuter: 0, lockInner: 0, out: 0, in: 1, busyOuter: false, busyInner: false });
+  assert.equal(airlockCount(A, [P(0.9, 3.25, { aboard: true })]).busyInner, true);
+  // (in its doorway out past its room's wall: in the outer door's way; just inside the wall: not)
+  assert.equal(airlockCount(A, [P(2.7, 3.35)]).busyOuter, true);
+  assert.equal(airlockCount(A, [P(2.4, 3.35)]).busyOuter, false);
 });

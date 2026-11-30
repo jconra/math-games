@@ -26,7 +26,9 @@ import { MOVES_ON, MOVES_OFF } from './onbed.js';
 
 // the Medic's blueprint (src/boarding.js SHIPS: 'medic-open-bench', his pick; a test holds the two together) and how a
 // person is felt in its cabin (boarding.js CABIN_WALLS), and when a person may walk through a way in (WAY_OPEN)
-export const MEDIC = { bp: 'medic-open-bench', cabin: { voxel: 0.05, r: 0.15 }, wayOpen: 0.97 };
+// (and its airlock's room in that blueprint, src/airlock.js; how much wider than its crew door's stair, each way, the
+// patch it comes down on is kept clear: boarding.js CLEAR)
+export const MEDIC = { bp: 'medic-open-bench', cabin: { voxel: 0.05, r: 0.15 }, wayOpen: 0.97, airlock: { room: 'airlock' }, clear: 0.35 };
 // WHEN THE RAMP'S TREADS ARE FELT (src/planet/medicdown.js: the walls' part of them, `when`), t: how far down the ramp is
 // (0 up .. 1 down), want: 1 while it is coming down or down, 0 while it goes up. Someone walking feels them once it is
 // down (wayOpen, as its door lets them through). A way worked out ahead counts them down as soon as the ramp is on its

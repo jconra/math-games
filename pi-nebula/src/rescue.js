@@ -182,7 +182,8 @@ export function makeSite(ctx, opts = {}) {
   async function makeGround() {
     const t0 = performance.now();
     try {
-      medic = await makeMedicDown({ scene: group, renderer: W.renderer, camera: W.camera, ground: planet.ground, sky: planet.dome, sunDir: planet.sunDir, stand: medicStand(L, podPlan.pods), quality: W.quality });
+      // (a world with no air: its ramps stay shut, its airlock the way out and in: src/planet/medicdown.js)
+      medic = await makeMedicDown({ scene: group, renderer: W.renderer, camera: W.camera, ground: planet.ground, sky: planet.dome, sunDir: planet.sunDir, stand: medicStand(L, podPlan.pods), quality: W.quality, air: land.kind.air !== false });
       if (st.closed) { medic.dispose(); medic = null; return; }
       medic.group.visible = false;
       const near0 = W.camera.near;
@@ -270,11 +271,13 @@ export function makeSite(ctx, opts = {}) {
     find: () => 'Find the wreck with the sensors',
     fly: (w) => (iPilot ? (fl && fl.auto ? 'The autopilot sets the Medic down beside the wreck' : 'Set the Medic down beside the wreck, on the blue ship') : `${w.flier} flies to the wreck`),
     hover: (w) => `${w.flier} sets the Medic down`, down: (w) => `${w.flier} sets the Medic down`,
-    pods: (w) => (st.all ? 'Everyone is aboard' : st.opened >= st.of ? 'Every pod open: the rescued come aboard' : iMedic ? (st.opened ? `${st.opened} of ${st.of} pods open: open each lock` : 'Down the ramp to the stasis pods: open each lock') : `${w.medic} opens the stasis pods`),
-    wait: () => 'Everyone is aboard: back up the ramp', board: () => 'The ramp comes up',
+    pods: (w) => (st.all ? 'Everyone is aboard' : st.opened >= st.of ? 'Every pod open: the rescued come aboard' : iMedic ? (st.opened ? `${st.opened} of ${st.of} pods open: open each lock` : (airless() ? 'Out through the airlock to the stasis pods: open each lock' : 'Down the ramp to the stasis pods: open each lock')) : `${w.medic} opens the stasis pods`),
+    wait: () => (airless() ? 'Everyone is aboard: back in through the airlock' : 'Everyone is aboard: back up the ramp'), board: () => (airless() ? 'The crew door shuts' : 'The ramp comes up'),
     lift: (w) => `${iPilot ? 'The autopilot' : w.flier} takes us up`, up: () => '',
   };
   function setPhase(p) { st.phase = p; st.t = 0; }
+  // (a world with no air: the Medic's way out is its airlock, its ramps stay shut: src/planet/medicdown.js)
+  const airless = () => !!(land && land.kind.air === false);
   // (each pod as her paramedic opens it: its lid on its way open; the sleeper wakes as it opens: src/rescued.js)
   function openPod(i) { if (pods && pods.pods[i] && (pods.pods[i].want ?? pods.want) !== 1) { pods.openOne(i, 1); st.opened++; } }
 
@@ -285,9 +288,10 @@ export function makeSite(ctx, opts = {}) {
     const M = fl ? fl.matrix : null;
     if (M) { at.ground.setFromMatrixPosition(M); _n.setFromMatrixColumn(M, 2); _n.y = 0; if (_n.lengthSq() > 1e-6) at.dir.copy(_n.normalize()); }
     at.p.copy(at.ground); at.up.copy(at.ground); at.up.y += SITE.up;
-    // (its ramp's side: the one toward the pods' middle; port is the kit's +x)
+    // (its ramp's side: the one toward the pods' middle; port is the kit's +x. With no air, its crew door's side, port:
+    // its airlock is the way out)
     _x.set(at.dir.z, 0, -at.dir.x);
-    const side = podsMid && (podsMid[0] - at.ground.x) * _x.x + (podsMid[1] - at.ground.z) * _x.z < 0 ? 'starboard' : 'port';
+    const side = !airless() && podsMid && (podsMid[0] - at.ground.x) * _x.x + (podsMid[1] - at.ground.z) * _x.z < 0 ? 'starboard' : 'port';
     st.stand = { x: at.ground.x, y: at.ground.y, z: at.ground.z, yaw: Math.atan2(at.dir.x, at.dir.z), side };
     if (search) search.dispose(), search = null;
     // (down: the flying put away until it lifts off again (it holds where it came down); the seat's prompt is the trip's)
@@ -434,7 +438,8 @@ export function makeSite(ctx, opts = {}) {
         if (!st.swapped && st.groundReady && P !== 'board') swap();
         if (st.groundFailed && !st.swapped) { if (!st.fallback) { st.fallback = true; console.error('rescue: no ground to walk on: her crew brings everyone aboard'); } for (let i = 0; i < st.of; i++) openPod(i); st.all = true; }
         if (st.swapped && rescued && st.skipAll) rescued.settle();
-        const rampDown = medic && medic.rampT >= SITE.ramp;
+        // (its way out ready: its ramp down; with no air, its airlock working)
+        const rampDown = medic && medic.wayT >= SITE.ramp;
         // (HER PARAMEDIC, the pods not the crew member's: one of the crew aboard walks down the ramp to them and opens each
         // in turn, then back aboard: src/rescued.js paramedic, the figure lent by the trip. Nobody to walk (no crew aboard
         // made): the pods open one after another by themselves, SITE.pod apart, as before)
@@ -449,7 +454,7 @@ export function makeSite(ctx, opts = {}) {
           // (on foot out here no longer: the trip has them in the rooms where the ship is parked, as in the air)
           st.ground = false;
           if (medic && st.swapped) medic.ramp(0);
-          if (!st.swapped || !medic || medic.rampT <= 0.001) {
+          if (!st.swapped || !medic || medic.wayT <= 0.001) {
             if (st.swapped) unswap();
             setPhase('lift');
           }
@@ -526,7 +531,8 @@ export function makeSite(ctx, opts = {}) {
     ride(scene) { if (!rescued || st.rode || !rescued.list.length) return null; st.rode = true; const R = rescued.ride({ scene, order: st.came }); rescued = null; return R; },
     state: () => ({ phase: st.phase, t: +st.t.toFixed(2), ready: st.ready, failed: st.failed, seed, herds: planet && planet.herds ? planet.herds.state() : null, calls: planet && planet.calls ? planet.calls.state() : null, kind: land ? land.kind.id : null, wreck: wreck ? wreck.ship : null, pods: st.of, opened: st.opened, aboard: api.count.aboard,
       p: at.p.toArray().map((v) => +v.toFixed(2)), up: land ? +(at.p.y - ground(at.p.x, at.p.z)).toFixed(2) : null, landing: L ? [L.x, L.y, L.z].map((v) => +v.toFixed(1)) : null, view: fl ? fl.view : null, times: st.times, words: st.words,
-      groundReady: st.groundReady, swapped: st.swapped, ground: api.ground, ramp: medic ? +medic.rampT.toFixed(2) : null, stand: st.stand ? { ...st.stand, x: +st.stand.x.toFixed(2), z: +st.stand.z.toFixed(2), yaw: +st.stand.yaw.toFixed(3) } : null,
+      groundReady: st.groundReady, swapped: st.swapped, ground: api.ground, ramp: medic ? +medic.rampT.toFixed(2) : null, air: land ? land.kind.air !== false : null,
+      way: medic ? +medic.wayT.toFixed(2) : null, lock: medic && medic.lock ? { goal: medic.lock.goal, count: medic.lock.count, crew: +(medic.built.doors.find((D) => D.piece === 'mdCrewDoor') || { t: 0 }).t.toFixed(2) } : null, stand: st.stand ? { ...st.stand, x: +st.stand.x.toFixed(2), z: +st.stand.z.toFixed(2), yaw: +st.stand.yaw.toFixed(3) } : null,
       sensors: search ? search.state() : null, lock: !!lock, offered: reach && reach.now ? reach.now.name : null, rescued: rescued ? rescued.state() : null, skip: api.skipWords }),
     close() {
       if (st.closed) return; st.closed = true;
