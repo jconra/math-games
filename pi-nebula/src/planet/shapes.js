@@ -238,6 +238,50 @@ export function spireHeight(f, d, a) {
   const t = f.h * RAISED.spireTalus, e = d - rr * 0.85, cone = e < 0 ? RAISED.cone * f.h : e < t ? RAISED.cone * f.h * (1 - e / t) ** 2 : 0;
   return Math.max(column, cone);
 }
+// ── SHORT ROCK SPIRES (PLANETS 3, the Stack canyon; the game's maker: "It would be cool if some had some rocks or shorter
+// spire type things"): pillars of the world's own rock, 10 to 24 m, a flat cap stone on top, one to three together,
+// placed AFTER the mesas and spires from their own random numbers (so those stand where they stood), never within
+// `keep` of the landing place nor on a mesa's or a spire's ground, one group in sight of the landing place (`show`).
+//   F = { groups: [least, most], r: [foot radius, m], h: [height, m] }; list: the mesas and spires already placed
+export const STACK = { show: [150, 320], flute: 0.05, flutes: 5, side: 0.12, cone: 0.1, talus: 0.35, cap: 0.06 };
+export function stackList(ctx, landing, cfg, F, placed = []) {
+  const R = rng(subSeed(ctx.seed, 'stacks')), P = ctx.P, list = [], span = (a) => a[0] + (a[1] - a[0]) * R(), wrap = (d) => d - P * Math.round(d / P);
+  const others = placed.map((f) => ({ x: f.x, z: f.z, reach: f.reach }));
+  const free = (x, z, reach) => {
+    if (Math.hypot(wrap(x - landing.x), wrap(z - landing.z)) < cfg.keep + reach) return false;
+    for (const f of others) if (Math.hypot(wrap(x - f.x), wrap(z - f.z)) < reach + f.reach) return false;
+    return true;
+  };
+  const n = F.groups[0] + Math.floor(R() * (F.groups[1] - F.groups[0] + 1));
+  for (let g = 0; g < n; g++) for (let t = 0; t < 200; t++) {
+    let x, z;
+    if (g === 0) { const a = R() * Math.PI * 2, d = STACK.show[0] + (STACK.show[1] - STACK.show[0]) * R(); x = landing.x + Math.cos(a) * d; z = landing.z + Math.sin(a) * d; }
+    else { x = (R() - 0.5) * P; z = (R() - 0.5) * P; }
+    const r = span(F.r), h = span(F.h), reach = stackReach(r, h) * 2.4;
+    if (!free(x, z, reach)) continue;
+    const k = 1 + Math.floor(R() * 3), group = [];
+    for (let q = 0; q < k; q++) {
+      const s = q ? 0.55 + 0.35 * R() : 1, a = R() * Math.PI * 2, d = q ? r * (2.2 + 1.4 * R()) : 0;
+      group.push({ type: 'stack', x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, r: r * (q ? 0.7 + 0.3 * R() : 1), h: h * s, flutes: STACK.flutes + Math.floor(R() * 3), flute: STACK.flute * (0.6 + 0.8 * R()), turn: R() * 6.283, turn2: R() * 6.283, seed: Math.floor(R() * 1e9) });
+    }
+    for (const q of group) { q.reach = stackReach(q.r, q.h); list.push(q); }
+    others.push({ x, z, reach });
+    break;
+  }
+  return list;
+}
+const stackReach = (r, h) => r * 1.2 + h * STACK.talus;
+// a short spire's height (metres, over the land) at `d` metres from its middle, at angle `a`: a column with steep sides
+// a little fluted, a flat top with a cap stone's lip, a low skirt of fallen rock round its foot
+export function stackHeight(f, d, a) {
+  const rr = f.r * (1 + f.flute * Math.cos(f.flutes * a + f.turn) + 0.04 * Math.cos(3 * a + f.turn2)), dn = d / rr;
+  const top = f.h * (1 + STACK.cap * smooth(0.55, 0.85, dn) * (1 - smooth(0.85, 1.0, dn)));
+  const side = f.h * (1 - dn) / STACK.side;
+  const column = Math.max(0, Math.min(top, side));
+  const t = f.h * STACK.talus, e = d - rr * 0.9, cone = e < 0 ? STACK.cone * f.h : e < t ? STACK.cone * f.h * (1 - e / t) ** 2 : 0;
+  return Math.max(column, cone);
+}
+
 // stamp the list into the heights; ctx.raised and ctx.lava say where
 export function raise(ctx, list) {
   const { N, P, T, H } = ctx, m = N - 1;
@@ -259,6 +303,12 @@ export function raise(ctx, list) {
         const top = f.top + rough(u, v) * 0.6;
         if (top > H[k]) H[k] += (top - H[k]) * p;
         ctx.raised[k] = Math.max(ctx.raised[k], Math.min(1, p * 1.6));
+      } else if (f.type === 'stack') {
+        // (a short spire: the world's own rock, not the lava's dark; ctx.stack: its height there over its own, 0..1)
+        const g = stackHeight(f, d0, Math.atan2(z, x)); if (g <= 0) continue;
+        H[k] += g;
+        ctx.raised[k] = Math.max(ctx.raised[k], Math.min(1, g / (STACK.cone * f.h)));
+        if (ctx.stack) ctx.stack[k] = Math.max(ctx.stack[k], Math.min(1, g / f.h));
       } else {
         const g = spireHeight(f, d0, Math.atan2(z, x)); if (g <= 0) continue;
         H[k] += g;

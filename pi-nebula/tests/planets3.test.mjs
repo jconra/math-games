@@ -140,3 +140,32 @@ test('the boulder fields: on the boulder worlds only, in fields with open ground
   // (the trees: the same number as main made, the rocky paint laid after the woods)
   for (const [kind, seed] of [['meadow', 7], ['canyon', 37]]) assert.equal(makeLand(seed, { kind }).trees.length / 6, MAIN.lands[kind][seed].treesAll);
 });
+
+test('the short rock spires: on the Stack canyon only, away from the landing place, the mesas and the spires; one group in sight; the autopilot clears them', async () => {
+  const { STACK, stackHeight } = await import('../src/planet/shapes.js');
+  const { SETDOWN } = await import('../src/planet/landing.js');
+  const { WRECK } = await import('../src/planet/wreck.js');
+  const F = kindById('canyon').worlds[1].feature;
+  assert.ok(F.h[1] + 10 < SETDOWN.over, 'the autopilot flies over the tallest by 10 m');
+  for (const seed of [4, 15, 25]) {
+    const L = makeLand(seed, { kind: 'canyon' }), st = L.raised.filter((f) => f.type === 'stack'), big = L.raised.filter((f) => f.type !== 'stack'), S = L.landing, site = wreckSite(L);
+    assert.ok(st.length >= F.groups[0] && st.length <= F.groups[1] * 3, `canyon ${seed}: ${st.length} stacks`);
+    let near = Infinity;
+    for (const f of st) {
+      const d = Math.hypot(wrap(f.x - S.x), wrap(f.z - S.z));
+      assert.ok(d - f.reach >= kindById('canyon').raised.keep - 1, `canyon ${seed}: a stack reaches ${(d - f.reach).toFixed(0)} m from the landing place`);
+      assert.ok(Math.hypot(wrap(f.x - site.x), wrap(f.z - site.z)) > f.reach + WRECK.along + 20, `canyon ${seed}: a stack by the wreck`);
+      for (const g of big) assert.ok(Math.hypot(wrap(f.x - g.x), wrap(f.z - g.z)) > f.reach * 0.5 + g.reach * 0.5, `canyon ${seed}: a stack on a ${g.type}`);
+      assert.ok(f.h >= F.h[0] * 0.5 && f.h <= F.h[1] + 1e-6);
+      near = Math.min(near, d - f.reach);
+      // it stands up from the land as tall as it is, its top flat
+      const top = L.heightAt(f.x, f.z), foot = Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((a) => L.heightAt(f.x + Math.cos(a * 0.785) * (f.r * 1.3 + 3), f.z + Math.sin(a * 0.785) * (f.r * 1.3 + 3))));
+      assert.ok(top - foot > f.h * 0.75, `canyon ${seed}: a stack ${f.h.toFixed(0)} m tall stands ${(top - foot).toFixed(1)} m`);
+    }
+    assert.ok(near < STACK.show[1] + 5, `canyon ${seed}: the nearest stack's foot ${near.toFixed(0)} m away`);
+    assert.equal(L.counts.stacks, st.length);
+  }
+  // only there
+  for (const [kind, seed] of TWELVE) if (seed !== 4) assert.equal(makeLand(seed, { kind, n: 256 }).raised.filter((f) => f.type === 'stack').length, 0, `${kind} ${seed} has stacks`);
+  assert.ok(stackHeight({ r: 4, h: 20, flute: 0, flutes: 5, turn: 0, turn2: 0 }, 0, 0) >= 20, 'its cap flat at its height');
+});

@@ -28,7 +28,7 @@
 // fall off: the Miner's top speed (40 m/s) crosses it in 51 seconds and then carries on over it again.
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
-import { blur, steepness, raisedList, raise, field } from './shapes.js';
+import { blur, steepness, raisedList, raise, field, stackList } from './shapes.js';
 import { boulderField, BOULDERS } from './features.js';
 import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf, coverOf } from './kinds.js';
 
@@ -77,12 +77,21 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   // ground the wreck, the pods and the walk to them use (src/planet/shapes.js raise)
   ctx.raised = new Float32Array(N * N); ctx.lava = new Float32Array(N * N);
   if (K.raised) { const list = raisedList(ctx, landing, K.raised); raise(ctx, list); (ctx.counts || (ctx.counts = {})).mesas = list.filter((f) => f.type === 'mesa').length; ctx.counts.spires = list.filter((f) => f.type === 'spire').length; ctx.raisedList = list; }
+  // THE SHORT ROCK SPIRES (PLANETS 3, a world with stacks): after the mesas and spires, from their own random numbers
+  if (K.raised && ctx.feature && ctx.feature.id === 'stacks') {
+    ctx.stack = new Float32Array(N * N);
+    const stacks = stackList(ctx, landing, K.raised, ctx.feature, ctx.raisedList); raise(ctx, stacks);
+    ctx.counts.stacks = stacks.length; ctx.raisedList = ctx.raisedList.concat(stacks);
+  }
 
   // what the ground is: steepness, its hollows (the land's height smoothed over 30 m), then the kind's own paint
   ctx.slope = steepness(ctx);
   ctx.low = blur(H, N, Math.round(15 / T));
   ctx.rock = new Float32Array(N * N); ctx.tone = new Float32Array(N * N); ctx.growth = new Float32Array(N * N); ctx.woods = new Float32Array(N * N);
   K.paint(ctx);
+  // THE SHORT ROCK SPIRES' ROCK: their columns bare rock (the world's own and its bands, not the lava's dark), their flat
+  // cap stones a shade lighter (weathered, catching the sky)
+  if (ctx.stack) for (let k = 0; k < N * N; k++) { const s = ctx.stack[k]; if (s > 0) { const c = smoothT(0.12, 0.45, s); ctx.rock[k] = Math.max(ctx.rock[k], c); ctx.growth[k] *= 1 - c; ctx.woods[k] *= 1 - c; ctx.tone[k] += 0.12 * smoothT(0.92, 1.0, s); } }
   // THE BOULDER FIELDS' ROCKY GROUND (PLANETS 3, src/planet/features.js): painted after the woods are, so every tree
   // stands where it did; the boulders themselves are the cover's (src/planet/cover.js)
   if (ctx.feature && ctx.feature.id === 'boulders') {
@@ -176,6 +185,7 @@ function layTrees(ctx, cover, landing) {
 }
 export { KINDS };
 
+const smoothT = (a, b, t) => { t = Math.max(0, Math.min(1, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
 // the shortest way round from one point to another across the repeating ground (metres)
 export const wrapD = (d, P = WIDTH) => d - P * Math.round(d / P);
 // the height at any point, between the four samples round it (the ground's picture reads them the same way)

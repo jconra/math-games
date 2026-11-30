@@ -359,7 +359,7 @@ const CANYON_WORLDS = [
       { k: 0, size: 0.8, leaf: 0, share: 0.3, how: 'clump' },
     ],
     trees: [{ tree: 'pine', size: 0.5, leaf: 1, share: [1, 1] }] },
-  { name: 'Stack canyon', feature: { id: 'stacks', groups: [25, 45], r: [2.5, 4.5], h: [10, 24] },
+  { name: 'Stack canyon', feature: { id: 'stacks', groups: [25, 45], r: [3.5, 5.5], h: [10, 24] },
     // (coarse wind ripples, few stones: its sand not the Playa canyon's, which he saw as the same)
     ground: { grit: [0.2, 0.3, 0.3, 1.0], size: 1.8, grain: [23, 4.3, 2, 60, 1] },
     // (bunchgrass and saplings, tall seed grass; pines)

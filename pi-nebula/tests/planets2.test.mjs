@@ -59,7 +59,8 @@ test('a mesa stands up out of the land with a flat top and a cliff; a spire is a
   assert.ok(spireHeight(f, 0, 0) > 0.8 * f.h, 'its crown');
   assert.ok(spireHeight(f, f.r * 1.3, 0) < 0.2 * f.h, 'its foot');
   // on the ground: each mesa's middle well above the land round its foot, each spire's top far above its foot
-  for (const L of LANDS) for (const g of L.raised) {
+  // (the mesas and spires: PLANETS 3's short rock spires are checked at the game's own size in planets3.test.mjs)
+  for (const L of LANDS) for (const g of L.raised.filter((f) => f.type !== 'stack')) {
     const top = L.heightAt(g.x, g.z); let foot = Infinity;
     for (let a = 0; a < 6.28; a += 0.4) foot = Math.min(foot, L.heightAt(g.x + Math.cos(a) * g.reach, g.z + Math.sin(a) * g.reach));
     assert.ok(top - foot > g.h * 0.5, `${L.kindId} ${L.seed}: a ${g.type} ${g.h.toFixed(0)} m tall stands ${(top - foot).toFixed(0)} m over its foot`);
