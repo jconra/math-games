@@ -36,6 +36,9 @@ export const WIDTH = 2048, SAMPLES = 1024;
 // THE SHIP SETS DOWN ON A DRY LAKE BED on the dry-bed worlds (the game's maker, 2026-11-30: "Its fine if the ship lands in
 // a dry lake bed, seems like a good spot"): src/planet/features.js landingBed
 export const BED_UNDER_LANDING = true;
+// what is new in the land this round (the short spires, the beds) stands no nearer the landing place than this (its
+// outermost foot, metres): the land within 140 m of it is as it was (but for the bed under it on a dry-bed world)
+export const KEEP_NEW = 142;
 export const LANDING = { flat: 32, edge: 52, within: 170 };   // metres: level out to `flat`, eased in over `edge` more; its middle no further than `within` from the ground's middle
 // the trees: numbers per tree in land.trees; how far past the landing place's level ground the nearest trunk stands
 // (about a big tree's crown, so none hangs over it); the steepest ground one stands on (degrees)
@@ -83,18 +86,20 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   // THE SHORT ROCK SPIRES (PLANETS 3, a world with stacks): after the mesas and spires, from their own random numbers
   if (K.raised && ctx.feature && ctx.feature.id === 'stacks') {
     ctx.stack = new Float32Array(N * N);
-    const stacks = stackList(ctx, landing, K.raised, ctx.feature, ctx.raisedList); raise(ctx, stacks);
+    const stacks = stackList(ctx, landing, { ...K.raised, keep: Math.max(K.raised.keep, KEEP_NEW) }, ctx.feature, ctx.raisedList); raise(ctx, stacks);
     ctx.counts.stacks = stacks.length; ctx.raisedList = ctx.raisedList.concat(stacks);
   }
   // THE BEDS (PLANETS 3, a dry-bed world; and the second builder's lakes, the same stamp with a bowl): after all the
   // raised land, from their own random numbers, clear of it and of the landing place (src/planet/features.js)
-  if (K.raised && ctx.feature && ctx.feature.basin) {
-    const F = ctx.feature, under = F.basin === 'bed' && BED_UNDER_LANDING ? landingBed(ctx, landing, K.id) : null;
-    const list = basinList(ctx, landing, F, K.raised.keep, ctx.raisedList, K.id);
+  // (only the dry beds for now: the lakes and ponds of the water worlds are the second builder's, the same stamp with a
+  // bowl and the water drawn over it; their worlds carry their feature already)
+  if (K.raised && ctx.feature && ctx.feature.basin === 'bed') {
+    const F = ctx.feature, under = BED_UNDER_LANDING ? landingBed(ctx, landing, K.id) : null;
+    const list = basinList(ctx, landing, F, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id);
     // (THE BED UNDER THE LANDING PLACE, on a dry-bed world: src/planet/features.js landingBed; the other beds keep clear of
     // it already, being beyond the landing place's keep)
     if (under) { raiseHills(ctx, under); list.unshift(under); ctx.counts.landingBed = under.shrunk ? 'smaller' : 'full'; }
-    if (F.ponds) list.push(...basinList(ctx, landing, { ...F, count: F.ponds, r: F.pondR }, K.raised.keep, ctx.raisedList, K.id, 'ponds', list));
+    if (F.ponds) list.push(...basinList(ctx, landing, { ...F, count: F.ponds, r: F.pondR }, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id, 'ponds', list));
     stampBasins(ctx, list); ctx.basins = list;
     ctx.counts[F.basin === 'bed' ? 'beds' : 'lakes'] = list.length;
   }

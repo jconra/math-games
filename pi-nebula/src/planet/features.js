@@ -28,7 +28,7 @@ export function boulderField(seed) {
 // its four quarters at least, so some are in sight of the ramp.
 //   domes: one in a cell of `cell` metres, by the colony's chance; tall mounds: clusters of F.group[0..1] round a middle,
 //   one cluster in a cell of `clusterCell` metres
-export const MOUNDS = { keep: 85, show: 200, near: 12, steep: 25, rock: 0.3, crown: 0.25, cell: 14, clusterCell: 56, colony: [0.0, 0.35], spread: 0.45, sink: 0.08 };
+export const MOUNDS = { keep: 85, show: 200, near: 12, steep: 25, rock: 0.3, crown: 0.25, crownNear: 0.75, cell: 14, clusterCell: 56, colony: [0.0, 0.35], spread: 0.45, sink: 0.08 };
 // numbers each: x, y (the lowest ground under its foot), z, height, which shape (0..3), squash across, its turn, its lean
 // (radians), which way it leans, its shade (0.85 .. 1.15)
 export const MOUND_STRIDE = 10;
@@ -42,14 +42,15 @@ export function moundList(land) {
   const P = land.width, L = land.landing, seed = land.seed, sd = subSeed(seed, 'mound') | 0, tall = F.id === 'mounds', out = [];
   const colony = fbm({ cells: 5, n: 3, seed: subSeed(seed, 'mound colony') }), wrap = (d) => d - P * Math.round(d / P);
   const col = (x, z) => smooth(MOUNDS.colony[0], MOUNDS.colony[1], colony((x + P / 2) / P, (z + P / 2) / P));
-  const ok = (x, z, h) => {
+  const ok = (x, z, h, near = false) => {
     if (Math.hypot(wrap(x - L.x), wrap(z - L.z)) < MOUNDS.keep) return false;
-    if (land.rockAt(x, z) > MOUNDS.rock || land.slopeAt(x, z) > MOUNDS.steep || land.crownAt(x, z) > MOUNDS.crown || land.landingAt(x, z) > 0.02) return false;
+    // (out of the woods, as a rule; the near ones may stand at a wood's edge, so some are in sight of the ramp)
+    if (land.rockAt(x, z) > MOUNDS.rock || land.slopeAt(x, z) > MOUNDS.steep || land.crownAt(x, z) > (near ? MOUNDS.crownNear : MOUNDS.crown) || land.landingAt(x, z) > 0.02) return false;
     if (land.basinAt && land.basinAt(x, z) > 0) return false;
     return true;
   };
-  const add = (x, z, h, k1, k2) => {
-    if (!ok(x, z, h)) return false;
+  const add = (x, z, h, k1, k2, near = false) => {
+    if (!ok(x, z, h, near)) return false;
     const r = h * (tall ? 0.3 : 0.6); let y = land.heightAt(x, z);
     for (let a = 0; a < 6; a++) y = Math.min(y, land.heightAt(x + Math.cos(a * 1.047) * r, z + Math.sin(a * 1.047) * r));
     const u = (q) => hash2(k1, k2, sd + q);
@@ -61,15 +62,16 @@ export function moundList(land) {
   const R = rng(subSeed(seed, 'mounds near')), a0 = R() * Math.PI * 2;
   for (let q = 0; q < MOUNDS.near + 2; q++) {
     const a = a0 + q * Math.PI * 2 / (MOUNDS.near + 2) + (R() - 0.5) * 0.4;
-    for (let t = 0; t < 12; t++) {
-      const d = MOUNDS.keep + 5 + (MOUNDS.show - MOUNDS.keep - 10) * ((R() + t / 12) % 1), x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d;
-      if (tall ? cluster(x, z, 9000 + q, true) : add(x, z, size(R()), 9000 + q, t)) break;
+    for (let t = 0; t < 24; t++) {
+      // (along its bearing, and if nothing will stand there, a little either side of it)
+      const d = MOUNDS.keep + 5 + (MOUNDS.show - MOUNDS.keep - 10) * ((R() + t / 12) % 1), aa = a + (t >= 12 ? (R() - 0.5) * 0.5 : 0), x = L.x + Math.cos(aa) * d, z = L.z + Math.sin(aa) * d;
+      if (tall ? cluster(x, z, 9000 + q, true) : add(x, z, size(R()), 9000 + q, t, true)) break;
     }
   }
   function cluster(cx, cz, k, sure) {
-    if (!ok(cx, cz, 0)) return false;
+    if (!ok(cx, cz, 0, sure)) return false;
     const n = F.group[0] + Math.floor(hash2(k, 7, sd) * (F.group[1] - F.group[0] + 1)), big = size(0.6 + 0.4 * hash2(k, 8, sd));
-    let placed = add(cx, cz, big, k, 0) ? 1 : 0;
+    let placed = add(cx, cz, big, k, 0, sure) ? 1 : 0;
     for (let m = 1; m < n; m++) {
       const a = hash2(k, 10 + m, sd) * Math.PI * 2, d = 3 + 9 * hash2(k, 30 + m, sd);
       if (add(cx + Math.cos(a) * d, cz + Math.sin(a) * d, big * (0.35 + 0.5 * hash2(k, 50 + m, sd)), k, m)) placed++;
