@@ -19,6 +19,8 @@
 //                            x, y (where its trunk stands), z, its height (metres), which way it is turned, and which of
 //                            its kind's trees it is (kind.cover.trees.kinds); a Float32Array, empty on the moon
 //   land.familiar            Earth's colours this time (src/planet/kinds.js familiarOf)
+//   land.world, land.feature, land.look   WHICH WORLD it is (PLANETS 3, src/planet/kinds.js worldOf): its own name,
+//                            ground, plants and trees, and what it gains (feature: { id, ...numbers }; null on the moon)
 //   land.palette, land.kind, land.seed, land.ms (how long it took)
 //
 // THE SIZE: 2048 metres across, 1024 samples (one every 2 m), and it repeats past its edges, so it has no edge to
@@ -26,7 +28,7 @@
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
 import { blur, steepness, raisedList, raise } from './shapes.js';
-import { KINDS, kindById, kindOf, familiarOf, TREES } from './kinds.js';
+import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
 export const LANDING = { flat: 32, edge: 52, within: 170 };   // metres: level out to `flat`, eased in over `edge` more; its middle no further than `within` from the ground's middle
@@ -62,7 +64,9 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   seed = Math.max(1, Math.floor(Math.abs(+seed) || 1));
   const K = (kind && kindById(kind)) || kindOf(seed);
   const N = n, P = WIDTH, T = P / N, H = new Float32Array(N * N);
-  const ctx = { N, P, T, H, seed, sun: K.air ? null : MOON_SUN };
+  // (which world of its kind: known from the seed before the land is made, drawing nothing: src/planet/kinds.js worldOf)
+  const W = worldOf(seed, K);
+  const ctx = { N, P, T, H, seed, sun: K.air ? null : MOON_SUN, feature: W.feature, look: W.look };
   K.shape(ctx);
 
   // THE LANDING PLACE: of the spots near the middle, the one where the land is already most nearly level, made level
@@ -103,9 +107,10 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
 }
 // the land from its numbers alone (as a worker hands them back: src/planet/worker.js), with its ways of reading itself
 export function finishLand({ seed, kindId, N, H, NM, EX, trees = new Float32Array(0), landing, minH, maxH, craters = [], raised = [], counts = {}, ms = 0 }) {
-  const K = kindById(kindId), P = WIDTH, T = P / N, R = rng(subSeed(seed, 'palette')), familiar = familiarOf(seed, K);
+  const K = kindById(kindId), P = WIDTH, T = P / N, R = rng(subSeed(seed, 'palette')), familiar = familiarOf(seed, K), W = worldOf(seed, K);
   const land = {
     seed, kind: K, kindId: K.id, N, width: P, gap: T, H, NM, EX, trees, landing, minH, maxH, ms, familiar, raised,
+    world: W.world, feature: W.feature, look: W.look,
     palette: K.palette(R, { familiar }), craters, counts,
     heightAt: (x, z) => sampleH(H, N, P, x, z),
     normalAt: (x, z) => { const e = T, dx = (sampleH(H, N, P, x + e, z) - sampleH(H, N, P, x - e, z)) / (2 * e), dz = (sampleH(H, N, P, x, z + e) - sampleH(H, N, P, x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); return [-dx / l, 1 / l, -dz / l]; },

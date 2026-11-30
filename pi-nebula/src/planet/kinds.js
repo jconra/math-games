@@ -69,6 +69,9 @@ export const lookOff = (k) => !!(globalThis.PLANET_LOOK_OFF && globalThis.PLANET
 // tried for the rims' teeth seen from the ship, the land itself changed: the landing places moved, and G's came down on
 // a bare stretch away from its plants; so one, as before)
 export const CANYON_PATCH = 0.35, CANYON_SOFT = 1;
+// A DRY BED'S COLOUR (PLANETS 3): the world's soil or sand, this much of its saturation, and this much lighter (the
+// meadows' soil is dark: its clay much paler)
+export const BED_COLOUR = { sat: 0.6, meadow: 0.2, canyon: 0.1 };
 // THE MOON'S SHADE: how much light its shadows get, off the ringed planet (see the moon's palette)
 export const MOON_SHADE = 0.38;
 // THE MEADOWS' BARE EARTH: how ragged its edge is (see the meadow's paint)
@@ -144,8 +147,95 @@ const MEADOW_LOOKS = [
 // and warm toward the sun), the leaves as green as the plants are drawn, not made more vivid
 // (the grass on the ground a softer green than the strange worlds' colours are, as a field is from the air)
 const MEADOW_EARTH = { leaves: [100, 112, 104], soil: [30, 0.25, 0.27], zenith: [212, 0.55, 0.45], horizon: [205, 0.35, 0.82], toward: [40, 0.5, 0.85], vivid: [1.0, 1.05, 1.05], jitter: 5, grass: [-6, 0.32, 0.28, 0.36, 0.33] };
+// EACH COLOUR SET ITS OWN WORLD (PLANETS 3; the game's maker, 2026-11-30: "I am hoping that each of the alien planets can
+// have more unique features, aside from different colors", and a little later, "I imagine each world being like that,
+// different colors, different features, different plants"). One entry for each of MEADOW_LOOKS (the same order) and one
+// for Earth's colours:
+//   name      what the Planet Lab calls it
+//   feature   what it gains (src/planet/features.js and the cover): { id, ...its numbers }
+//   ground    its own ground underfoot: grit [stones, cracks, tufts, ripples] (src/planet/grit.js) and its size, and the
+//             grain on the ground's wide picture at every distance and every quality (src/planet/ground.js uGrain):
+//             [size of the bigger blotches (m), of the finer, a stretch (dunes, streaks), its turn (degrees), mottle]
+//   plants    its own handful of the sheet's sixteen (as kind.cover.plants: the same number close by and further off, so as
+//             many grow as before; only which ones, how big and how they grow are its own)
+//   trees     its own trees (as kind.cover.trees.kinds, the same number of entries: where they stand does not move)
+const GRAIN0 = [23, 4.3, 1, 0, 1];      // (the grain as it was, every world: the moon's and Earth's)
+const MEADOW_WORLDS = [
+  { name: 'Pond meadow', feature: { id: 'ponds', basin: 'lake', count: [12, 20], r: [4, 15] },
+    ground: { grit: [0.15, 0.0, 1.0, 0.0], size: 0.9, grain: [18, 3.6, 1, 0, 0.8] },
+    // (giant broad leaves, violets and marsh marigolds; cattails by the water)
+    plants: [
+      { k: 3, size: 1.3, leaf: 0, share: 0.45, how: 'grass' },
+      { k: 11, size: 2.6, leaf: 2, share: 0.3, how: 'clump' },
+      { k: 15, size: 1.5, leaf: 1, share: 0.25, how: 'clump' },
+      { k: 4, size: 1.4, leaf: 1, share: 0.3, how: 'clump' },
+      { k: 4, size: 6.0, leaf: 1, share: 0.45, how: 'clump', far: true },
+      { k: 12, size: 2.4, leaf: 2, share: 0.35, how: 'clump', far: true },
+      { k: 4, size: 3.5, leaf: 2, share: 0.2, how: 'clump', far: true },
+      { k: 13, size: 1.8, leaf: 0, share: 0.1, how: 'loner', far: true },
+    ],
+    trees: [{ tree: 'oak', size: 1.0, leaf: 1, share: [1, 1] }, { tree: 'pine', size: 1.0, leaf: 2, share: [0, 0] }] },
+  { name: 'Mound meadow', feature: { id: 'domes', h: [1.2, 3.5] },
+    ground: { grit: [0.3, 0.4, 0.8, 0.0], size: 1.3, grain: [30, 5.5, 1.2, 35, 1.1] },
+    // (a savanna: tall seed grass and feather grass, dandelions; spreading oaks)
+    plants: [
+      { k: 1, size: 0.9, leaf: 0, share: 0.5, how: 'grass' },
+      { k: 0, size: 0.75, leaf: 0, share: 0.4, how: 'grass' },
+      { k: 6, size: 1.4, leaf: 2, share: 0.2, how: 'clump' },
+      { k: 3, size: 1.4, leaf: 1, share: 0.2, how: 'clump' },
+      { k: 0, size: 2.2, leaf: 0, share: 0.4, how: 'clump', far: true },
+      { k: 1, size: 2.4, leaf: 1, share: 0.35, how: 'clump', far: true },
+      { k: 13, size: 2.2, leaf: 2, share: 0.15, how: 'loner', far: true },
+      { k: 7, size: 1.8, leaf: 1, share: 0.1, how: 'loner', far: true },
+    ],
+    trees: [{ tree: 'oak', size: 0.8, leaf: 1, share: [1, 1] }, { tree: 'pine', size: 1.0, leaf: 2, share: [0, 0] }] },
+  { name: 'Boulder meadow', feature: { id: 'boulders', chance: 0.12, most: 4.5, stones: 1.6 },
+    ground: { grit: [0.8, 0.1, 0.8, 0.0], size: 0.8, grain: [15, 3.2, 1, 0, 1.2] },
+    // (spikes and yuccas: paintbrush and columbine close by, yuccas, saplings and shrubs; pines)
+    plants: [
+      { k: 3, size: 1.5, leaf: 0, share: 0.5, how: 'grass' },
+      { k: 8, size: 2.0, leaf: 2, share: 0.3, how: 'clump' },
+      { k: 10, size: 1.5, leaf: 1, share: 0.25, how: 'clump' },
+      { k: 14, size: 0.9, leaf: 1, share: 0.25, how: 'clump' },
+      { k: 7, size: 2.6, leaf: 1, share: 0.4, how: 'loner', far: true },
+      { k: 14, size: 2.6, leaf: 2, share: 0.3, how: 'clump', far: true },
+      { k: 13, size: 2.0, leaf: 0, share: 0.2, how: 'loner', far: true },
+      { k: 10, size: 2.4, leaf: 1, share: 0.1, how: 'clump', far: true },
+    ],
+    trees: [{ tree: 'oak', size: 1.0, leaf: 1, share: [0, 0] }, { tree: 'pine', size: 1.0, leaf: 2, share: [1, 1] }] },
+  { name: 'Lake meadow', feature: { id: 'lakes', basin: 'lake', count: [2, 4], r: [40, 125] },
+    ground: { grit: [0.2, 0.0, 1.0, 0.0], size: 1.0, grain: [20, 3.9, 1, 0, 0.9] },
+    // (reeds: broad-blade grass and cattails, marigolds by the water; oaks and pines)
+    plants: [
+      { k: 3, size: 1.4, leaf: 0, share: 0.45, how: 'grass' },
+      { k: 2, size: 0.9, leaf: 0, share: 0.35, how: 'grass' },
+      { k: 15, size: 1.6, leaf: 2, share: 0.25, how: 'clump' },
+      { k: 9, size: 2.2, leaf: 1, share: 0.2, how: 'clump' },
+      { k: 2, size: 2.2, leaf: 1, share: 0.4, how: 'clump', far: true },
+      { k: 12, size: 2.4, leaf: 2, share: 0.35, how: 'clump', far: true },
+      { k: 4, size: 4.5, leaf: 1, share: 0.15, how: 'clump', far: true },
+      { k: 13, size: 2.0, leaf: 0, share: 0.1, how: 'loner', far: true },
+    ],
+    trees: [{ tree: 'oak', size: 1.0, leaf: 1, share: [0.2, 1] }, { tree: 'pine', size: 1.0, leaf: 2, share: [0.2, 1] }] },
+  { name: 'Pan meadow', feature: { id: 'pans', basin: 'bed', count: [8, 16], r: [7.5, 30] },
+    ground: { grit: [0.2, 0.55, 0.6, 0.0], size: 1.1, grain: [26, 5.0, 1, 0, 1.1] },
+    // (low and flowery: strawberries, violets, snowdrops and dandelions in dry bunchgrass; small trees)
+    plants: [
+      { k: 3, size: 1.4, leaf: 0, share: 0.5, how: 'grass' },
+      { k: 5, size: 2.0, leaf: 1, share: 0.25, how: 'clump' },
+      { k: 11, size: 2.6, leaf: 2, share: 0.2, how: 'clump' },
+      { k: 6, size: 1.6, leaf: 1, share: 0.2, how: 'clump' },
+      { k: 3, size: 2.8, leaf: 0, share: 0.45, how: 'clump', far: true },
+      { k: 10, size: 2.4, leaf: 2, share: 0.3, how: 'clump', far: true },
+      { k: 13, size: 1.8, leaf: 1, share: 0.15, how: 'loner', far: true },
+      { k: 7, size: 1.6, leaf: 1, share: 0.1, how: 'loner', far: true },
+    ],
+    trees: [{ tree: 'oak', size: 0.7, leaf: 1, share: [0.2, 1] }, { tree: 'pine', size: 0.7, leaf: 2, share: [0.2, 1] }] },
+];
+// (Earth's meadow: lakes and ponds, and its plants and trees as they were)
+const MEADOW_EARTH_WORLD = { name: 'Earth meadow', feature: { id: 'lakes', basin: 'lake', count: [1, 3], r: [40, 100], ponds: [4, 8], pondR: [4, 15] }, ground: null, plants: null, trees: null };
 const MEADOW = {
-  id: 'meadow', name: 'Meadow world', air: true, weight: 1,
+  id: 'meadow', name: 'Meadow world', air: true, weight: 1, looks: MEADOW_LOOKS, worlds: MEADOW_WORLDS, earthWorld: MEADOW_EARTH_WORLD,
   about: 'Air: a coloured sky and haze, rolling hills, grassy mesas with rock cliffs, woods, the Terrain Lab\'s plants and trees in strange colours, some plants grown big.',
   aboutEarth: 'Air: a blue sky and haze, rolling hills, grassy mesas with rock cliffs, woods, the Terrain Lab\'s plants and trees, green, some plants grown big.',
   shape(ctx) {
@@ -205,6 +295,9 @@ const MEADOW = {
       ambient: { sky: hsl(L.zenith[0], L.zenith[1] * 0.8, 0.62), ground: hsl(L.soil[0], 0.2, 0.25), power: 0.75 },
       air: { zenith: hsl(...L.zenith), horizon: hsl(...L.horizon), toward: hsl(...L.toward), glow: hsl(L.toward[0], 0.6, 0.35), cloud: hsl(L.horizon[0], 0.15, 0.92), clouds: 0.25 + 0.3 * R(), haze: 0.0003 + 0.00018 * R(), thin: 380 },
       exposure: 0.95,
+      // (PLANETS 3, added after every draw and drawing none, so every colour above is as it was: a dry bed's clay, the
+      // soil paler and greyer)
+      bed: hsl(L.soil[0], L.soil[1] * BED_COLOUR.sat, L.soil[2] + BED_COLOUR.meadow),
     };
   },
   cover: {
@@ -249,8 +342,71 @@ const CANYON_LOOKS = [
 ];
 // the familiar one: Earth's desert canyons (red rock, tan sand, sage and dark green plants under a blue sky)
 const CANYON_EARTH = { rock: [14, 0.48, 0.42], sand: [28, 0.45, 0.62], leaves: [92, 110], zenith: [210, 0.5, 0.48], horizon: [200, 0.3, 0.82], toward: [35, 0.55, 0.85], vivid: 1.0, jitter: 5 };
+// (each colour set its own world, as MEADOW_WORLDS)
+const CANYON_WORLDS = [
+  { name: 'Playa canyon', feature: { id: 'playas', basin: 'bed', count: [4, 8], r: [25, 75] },
+    // (his picture's colours: the rippled sand as it was, the one world that keeps it)
+    ground: { grit: [0.4, 0.45, 0.35, 1.0], size: 1.0, grain: GRAIN0 },
+    // (yuccas and dry bunchgrass, feather grass; a few small pines)
+    plants: [
+      { k: 7, size: 3.0, leaf: 0, share: 0.4, how: 'loner', far: true },
+      { k: 3, size: 2.6, leaf: 1, share: 0.3, how: 'clump', far: true },
+      { k: 13, size: 1.6, leaf: 1, share: 0.15, how: 'loner', far: true },
+      { k: 3, size: 1.2, leaf: 0, share: 1.0, how: 'grass' },
+      { k: 1, size: 0.9, leaf: 0, share: 0.3, how: 'grass' },
+    ],
+    trees: [{ tree: 'pine', size: 0.5, leaf: 1, share: [1, 1] }] },
+  { name: 'Stack canyon', feature: { id: 'stacks', groups: [25, 45], r: [2.5, 4.5], h: [10, 24] },
+    ground: { grit: [0.55, 0.25, 0.3, 0.6], size: 1.5, grain: [23, 4.3, 2, 60, 1] },
+    // (bunchgrass and saplings, tall seed grass; pines)
+    plants: [
+      { k: 14, size: 3.2, leaf: 1, share: 0.4, how: 'clump', far: true },
+      { k: 0, size: 2.0, leaf: 0, share: 0.25, how: 'clump', far: true },
+      { k: 7, size: 2.4, leaf: 0, share: 0.2, how: 'loner', far: true },
+      { k: 3, size: 1.2, leaf: 0, share: 1.0, how: 'grass' },
+      { k: 14, size: 0.9, leaf: 1, share: 0.3, how: 'clump' },
+    ],
+    trees: [{ tree: 'pine', size: 0.7, leaf: 1, share: [1, 1] }] },
+  { name: 'Oasis canyon', feature: { id: 'oasis', basin: 'lake', count: [4, 7], r: [7.5, 25] },
+    ground: { grit: [0.15, 0.0, 0.35, 1.0], size: 0.6, grain: [30, 5.5, 2.5, 120, 0.8] },
+    // (giant broad leaves, cattails and marigolds by the pools; pines)
+    plants: [
+      { k: 12, size: 2.2, leaf: 1, share: 0.3, how: 'clump', far: true },
+      { k: 4, size: 5.5, leaf: 1, share: 0.3, how: 'clump', far: true },
+      { k: 14, size: 3.0, leaf: 0, share: 0.25, how: 'clump', far: true },
+      { k: 3, size: 1.0, leaf: 0, share: 0.9, how: 'grass' },
+      { k: 15, size: 1.6, leaf: 1, share: 0.3, how: 'clump' },
+    ],
+    trees: [{ tree: 'pine', size: 0.8, leaf: 1, share: [1, 1] }] },
+  { name: 'Boulder canyon', feature: { id: 'boulders', chance: 0.12, most: 4.5, stones: 1.6 },
+    // (desert pavement: stones, no ripples)
+    ground: { grit: [1.0, 0.2, 0.2, 0.0], size: 0.8, grain: [12, 2.8, 1, 0, 1.2] },
+    // (desert scrub: shrubs, paintbrush and columbine, yuccas; small oaks)
+    plants: [
+      { k: 13, size: 2.4, leaf: 0, share: 0.45, how: 'loner', far: true },
+      { k: 7, size: 2.6, leaf: 1, share: 0.25, how: 'loner', far: true },
+      { k: 10, size: 2.0, leaf: 1, share: 0.2, how: 'clump', far: true },
+      { k: 3, size: 1.1, leaf: 0, share: 0.9, how: 'grass' },
+      { k: 8, size: 1.8, leaf: 1, share: 0.35, how: 'clump' },
+    ],
+    trees: [{ tree: 'oak', size: 0.5, leaf: 0, share: [1, 1] }] },
+  { name: 'Mound canyon', feature: { id: 'mounds', h: [2.5, 7], group: [3, 9] },
+    // (gravel: stones, a little sand)
+    ground: { grit: [0.75, 0.15, 0.3, 0.15], size: 1.2, grain: [15, 3.2, 1, 0, 1.1] },
+    // (spinifex: feather grass in big tussocks, bunchgrass; yuccas and saplings; pines)
+    plants: [
+      { k: 1, size: 2.4, leaf: 0, share: 0.4, how: 'clump', far: true },
+      { k: 7, size: 2.6, leaf: 1, share: 0.25, how: 'loner', far: true },
+      { k: 14, size: 2.6, leaf: 1, share: 0.2, how: 'clump', far: true },
+      { k: 1, size: 0.9, leaf: 0, share: 0.6, how: 'grass' },
+      { k: 3, size: 1.2, leaf: 0, share: 0.6, how: 'grass' },
+    ],
+    trees: [{ tree: 'pine', size: 0.6, leaf: 1, share: [1, 1] }] },
+];
+// (Earth's canyon: dry lake beds, and its plants and trees as they were)
+const CANYON_EARTH_WORLD = { name: 'Earth canyon', feature: { id: 'playas', basin: 'bed', count: [4, 8], r: [15, 50] }, ground: null, plants: null, trees: null };
 const CANYON = {
-  id: 'canyon', name: 'Canyon world', air: true, weight: 1,
+  id: 'canyon', name: 'Canyon world', air: true, weight: 1, looks: CANYON_LOOKS, worlds: CANYON_WORLDS, earthWorld: CANYON_EARTH_WORLD,
   about: 'Air: a dusty sky, flat-topped mesas with banded cliffs, dark spires of old lava, sand, grass and dunes between them, a few trees and tall strange plants.',
   aboutEarth: 'Air: a blue sky, red mesas with banded cliffs, dark spires of old lava, sand, grass and dunes between them, a few trees and tall plants, green.',
   shape(ctx) {
@@ -322,6 +478,8 @@ const CANYON = {
       ambient: { sky: hsl(L.zenith[0], L.zenith[1] * 0.7, 0.62), ground: hsl(L.sand[0], 0.3, 0.35), power: 0.7 },
       air: { zenith: hsl(...L.zenith), horizon: hsl(...L.horizon), toward: hsl(...L.toward), glow: hsl(L.toward[0], 0.6, 0.35), cloud: hsl(L.horizon[0], 0.15, 0.93), clouds: 0.12 + 0.2 * R(), haze: 0.00026 + 0.00016 * R(), thin: 420 },
       exposure: 0.92,
+      // (PLANETS 3, added after every draw and drawing none: a dry lake bed's clay, the sand paler and greyer)
+      bed: hsl(L.sand[0] + hj, L.sand[1] * BED_COLOUR.sat, L.sand[2] - 0.1 + BED_COLOUR.canyon),
     };
   },
   cover: {
@@ -344,6 +502,32 @@ const CANYON = {
 };
 
 export const KINDS = [MOON, MEADOW, CANYON];
+
+// WHICH WORLD A SEED MAKES, of a kind (PLANETS 3): the colour set its palette wears is the palette's own first draw
+// (palette above: LOOKS[Math.floor(R() * 5)]), so it is known before the land is made, without drawing a colour; its
+// Earth colours are its own draw (familiarOf). { look (0..4, the colour set drawn), familiar, world (MEADOW_WORLDS' entry,
+// or Earth's), feature ({ id, ...numbers }, or null: the moon) }
+export function lookOf(seed, K = kindOf(seed)) {
+  if (!K.looks) return 0;
+  return Math.floor(rng(subSeed(seed, 'palette'))() * K.looks.length);
+}
+export function worldOf(seed, K = kindOf(seed)) {
+  if (!K.worlds) return { look: 0, familiar: false, world: null, feature: null };
+  const look = lookOf(seed, K), familiar = familiarOf(seed, K), world = familiar ? K.earthWorld : K.worlds[look];
+  return { look, familiar, world, feature: world.feature };
+}
+// what stands on a world's ground: its kind's cover, with its own plants and trees (PLANETS 3: "different plants")
+export function coverOf(seed, K = kindOf(seed)) {
+  const { world } = worldOf(seed, K);
+  if (!world || (!world.plants && !world.trees)) return K.cover;
+  return { ...K.cover, plants: world.plants || K.cover.plants, trees: K.cover.trees && { ...K.cover.trees, kinds: world.trees || K.cover.trees.kinds } };
+}
+// the world's own ground underfoot and its grain (src/planet/ground.js): Earth's and the moon's as they were
+export function groundOf(seed, K = kindOf(seed)) {
+  const { world } = worldOf(seed, K);
+  return (world && world.ground) || null;
+}
+export { GRAIN0 };
 export const KIND_IDS = KINDS.map((k) => k.id);
 export const kindById = (id) => KINDS.find((k) => k.id === id) || null;
 // the kind a seed makes (the same seed, the same kind)
