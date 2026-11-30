@@ -23,7 +23,7 @@
 import * as THREE from 'three';
 import { SKY_GLSL } from './cloudSky.js';
 import { GRIT, gritData } from './grit.js';
-import { lookOff } from './kinds.js';
+import { lookOff, groundOf, GRAIN0 } from './kinds.js';
 import { takesShadows, makeShadowPicture, SHADOW_PIC, SHADOW_READ_GLSL } from './groundshadow.js';
 
 // the patches: the smallest is SIZE0 metres across; a patch of level L is SIZE0 * 2^L and is drawn while the camera is
@@ -85,7 +85,8 @@ function detailTexture(aniso) {
 // the ground underfoot's picture: made once, kept for every planet after
 let gritKept = null;
 // each world's turn and size of the grain: [cos, sin, size of the bigger layer, size of the finer], from its seed
-const gritTurn = (seed) => { const a = ((seed * 2654435761) >>> 0) / 4294967296 * Math.PI * 2, b = ((seed * 40503 + 17) % 1000) / 1000; return new THREE.Vector4(Math.cos(a), Math.sin(a), 0.75 + 0.6 * b, 0.8 + 0.5 * ((seed * 7919) % 1000) / 1000); };
+// (times the world's own size: PLANETS 3)
+const gritTurn = (seed, size = 1) => { const a = ((seed * 2654435761) >>> 0) / 4294967296 * Math.PI * 2, b = ((seed * 40503 + 17) % 1000) / 1000; return new THREE.Vector4(Math.cos(a), Math.sin(a), (0.75 + 0.6 * b) * size, (0.8 + 0.5 * ((seed * 7919) % 1000) / 1000) * size); };
 const gritPicture = () => gritKept || (gritKept = gritData(GRIT.size));
 
 // ── THE HAZE, shared with what stands on the ground (src/planet/cover.js) ───────────────────────────────────────
@@ -208,7 +209,7 @@ void main() {
 }`;
 const GROUND_FRAG = /* glsl */`
 uniform sampler2D uNM, uL, uDetail, uEX, uShadow, uShadowSite, uShadowPeople, uGrit;
-uniform vec4 uGritK, uGritTurn;
+uniform vec4 uGritK, uGritTurn, uGrain; uniform float uGrainStretch, uGrainMottle;
 const float SHADOW_SKY = ${SHADOW_PIC.sky.toFixed(2)};
 const float SHADOW_SHADE = ${SHADOW_PIC.shade.toFixed(2)};
 uniform vec4 uShadowBox, uShadowSiteBox, uShadowPeopleBox;
@@ -226,7 +227,11 @@ void main() {
   vec4 nm = texture2D(uNM, uv), L = texture2D(uL, uv);
   vec3 n = vec3(nm.r * 2.0 - 1.0, 0.0, nm.g * 2.0 - 1.0); n.y = sqrt(max(0.02, 1.0 - n.x * n.x - n.z * n.z));
   // the fine grain: bumps a few metres across fading out with distance, and finer ones close by
-  vec4 d1 = texture2D(uDetail, vXZ / 23.0), d2 = texture2D(uDetail, vXZ / 4.3);
+  // (EACH WORLD ITS OWN, PLANETS 3: the game's maker, "a couple of them have the same sand texture (different colors)":
+  // its sizes, a stretch along a turn (long wind streaks, dunes from the air) and how strong its mottle is; the moon's
+  // and Earth's as they were, uGrain (23, 4.3, cos 0, sin 0) and a stretch of 1)
+  vec2 gq = vec2(uGrain.z * vXZ.x + uGrain.w * vXZ.y, uGrain.z * vXZ.y - uGrain.w * vXZ.x) / vec2(uGrainStretch, 1.0);
+  vec4 d1 = texture2D(uDetail, gq / uGrain.x), d2 = texture2D(uDetail, gq / uGrain.y);
   // (laid on from above, so on steep faces it would smear downward: there it fades out)
   float flatK = smoothstep(0.45, 0.8, n.y);
   float nearA = (1.0 - smoothstep(40.0, 420.0, vDist)) * flatK, nearB = (1.0 - smoothstep(6.0, 70.0, vDist)) * uFine * flatK;
@@ -251,7 +256,7 @@ void main() {
   base *= 0.9 + 0.2 * mix(0.5, d2.a, nearA) * (0.6 + 0.4 * rock);
   // (bare earth and rock mottled at every distance, in patches a few tens of metres across: plain, the meadows' bare
   // earth lay in the land seen from the ship as flat pools of one colour, D's lilac pools, two critics: "spilled paint")
-  base *= mix(1.0, (0.7 + 0.55 * d1.b) * (0.85 + 0.3 * d1.a), max(rock, uBare * (1.0 - grow)) * ${ROCK_MOTTLE.toFixed(2)} * (0.2 + 0.8 * flatK));   // (little on steep faces: laid on from above, it combed into streaks down the slopes)
+  base *= mix(1.0, (0.7 + 0.55 * d1.b) * (0.85 + 0.3 * d1.a), max(rock, uBare * (1.0 - grow)) * ${ROCK_MOTTLE.toFixed(2)} * uGrainMottle * (0.2 + 0.8 * flatK));   // (little on steep faces: laid on from above, it combed into streaks down the slopes)
   #ifdef GRIT
   // THE GROUND UNDERFOOT (src/planet/grit.js): small stones, cracks, tufts and ripples, each kind its own, near the eye
   // only; two sizes of it turned against each other, and how much of each comes and goes over the ground (d1, d2)
@@ -265,10 +270,17 @@ void main() {
     vec2 r2 = vec2(uGritTurn.x * -0.3518 - uGritTurn.y * 0.9361, uGritTurn.y * -0.3518 + uGritTurn.x * 0.9361);
     mat2 t1 = mat2(uGritTurn.x, uGritTurn.y, -uGritTurn.y, uGritTurn.x), t2 = mat2(r2.x, r2.y, -r2.y, r2.x);
     vec4 g1 = texture2D(uGrit, t1 * vXZ / (${GRIT.scales[0].toFixed(2)} * uGritTurn.z));
+    #ifdef GRIT_LITE
+    vec4 g2 = vec4(0.0, 0.0, 0.0, 0.5);       // (one layer, no stones: on a phone's screen they read as polka dots)
+    #else
     vec4 g2 = texture2D(uGrit, t2 * vXZ / (${GRIT.scales[1].toFixed(2)} * uGritTurn.w) + 0.37);
+    #endif
     float loose = (1.0 - rock) * (1.0 - grow), patchA = smoothstep(0.3, 0.7, d2.b), patchB = smoothstep(0.35, 0.65, d1.a);
     // the stones: a shade apart from the ground, lit from one side, more on the rocky ground
     float st = max(g1.r * (0.35 + 0.65 * patchA), g2.r * (0.5 + 0.5 * patchB)), stK = uGritK.x * min(1.0, 0.45 + rock + 0.4 * patchB) * nearG;
+    #ifdef GRIT_LITE
+    stK = 0.0;
+    #endif
     vec3 stone = mix(uRock, uDust, 0.35) * (0.6 + 0.8 * st);
     base = mix(base, stone, stK * smoothstep(0.0, 0.08, st));
     // the cracks: on the hard ground, thin and dark
@@ -331,8 +343,13 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   // (the mesas' own bands, on a kind whose bands are only its mesas': the raised land's mark in land.EX)
   const bandsRaised = land.kind.bands === 'raised', exTex = bandsRaised ? byteTexture(land.EX, land.N, aniso) : null;
   // (the ground underfoot: made only on the level that draws it)
-  const gritOn = !!(Q.fine && quality === 'high' && !lookOff('grit')), grit = gritOn ? byteTexture(gritPicture(), GRIT.size, aniso) : null;
+  // (and on the medium level, a phone's, one layer of it with no stones, when GRIT.medium says so: PLANETS 3 ruling 3,
+  // only if it costs a phone's frame no more than 0.2 ms)
+  const gritLite = !!(Q.fine && quality === 'medium' && GRIT.medium && !lookOff('grit') && !lookOff('gritMedium'));
+  const gritOn = !!(Q.fine && (quality === 'high' || gritLite) && !lookOff('grit')), grit = gritOn ? byteTexture(gritPicture(), GRIT.size, aniso) : null;
   const sunDir = new THREE.Vector3(...look.sun).normalize();
+  // (the world's own ground underfoot and grain: src/planet/kinds.js groundOf)
+  const own = land.kind.air ? groundOf(land.seed, land.kind) : null, grain = (own && own.grain) || GRAIN0;
   const light = lightPass(renderer, land, hTex, sunDir, Math.min(Q.light, land.N));
   const col = (c) => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
   const U = {
@@ -349,7 +366,9 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
     // (the woods' colour from afar and how far the trees themselves are drawn: set by src/planet/trees.js)
     uCanopy: { value: new THREE.Color(0, 0, 0) }, uTreeFar: { value: 1e9 },
     // (the ground underfoot, src/planet/grit.js: the kind's own stones, cracks, tufts and ripples)
-    uGrit: { value: grit }, uGritK: { value: new THREE.Vector4(...(GRIT.kinds[land.kind.id] || GRIT.kinds.moon)) }, uGritTurn: { value: gritTurn(land.seed) },
+    // (each world its own, PLANETS 3: src/planet/kinds.js MEADOW_WORLDS' ground; Earth's and the moon's the kind's)
+    uGrit: { value: grit }, uGritK: { value: new THREE.Vector4(...((own && own.grit) || GRIT.kinds[land.kind.id] || GRIT.kinds.moon)) }, uGritTurn: { value: gritTurn(land.seed, own ? own.size : 1) },
+    uGrain: { value: new THREE.Vector4(grain[0], grain[1], Math.cos(grain[3] * Math.PI / 180), Math.sin(grain[3] * Math.PI / 180)) }, uGrainStretch: { value: grain[2] }, uGrainMottle: { value: grain[4] },
     // (the haze as thick as the air says at the landing place's height, thinning above it)
     uHaze: { value: look.air ? look.air.haze : 0 }, uHazeH: { value: look.air ? look.air.thin || 450 : 450 }, uHazeBase: { value: land.landing.y },
   };
@@ -364,7 +383,7 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   // (with air, the sky's own settings are shared, so the haze is the sky's colour exactly)
   if (look.air && sky && sky.uniforms) Object.assign(U, sky.uniforms);
   // (its spots of the picture marked as ground: the shadows are drawn there and only there, src/planet/groundshadow.js)
-  const material = takesShadows(new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: U, defines: { ...(look.air ? { AIR: 1 } : {}), ...(gritOn ? { GRIT: 1 } : {}), ...(bandsRaised ? { BANDS_RAISED: 1 } : {}) } }));
+  const material = takesShadows(new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: U, defines: { ...(look.air ? { AIR: 1 } : {}), ...(gritOn ? { GRIT: 1 } : {}), ...(gritLite ? { GRIT_LITE: 1 } : {}), ...(bandsRaised ? { BANDS_RAISED: 1 } : {}) } }));
 
   // the grid: (G + 1)^2 corners, x and z in grid steps
   const pos = new Float32Array((G + 1) * (G + 1) * 3), idx = [];

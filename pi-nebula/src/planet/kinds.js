@@ -357,7 +357,8 @@ const CANYON_WORLDS = [
     ],
     trees: [{ tree: 'pine', size: 0.5, leaf: 1, share: [1, 1] }] },
   { name: 'Stack canyon', feature: { id: 'stacks', groups: [25, 45], r: [2.5, 4.5], h: [10, 24] },
-    ground: { grit: [0.55, 0.25, 0.3, 0.6], size: 1.5, grain: [23, 4.3, 2, 60, 1] },
+    // (coarse wind ripples, few stones: its sand not the Playa canyon's, which he saw as the same)
+    ground: { grit: [0.2, 0.3, 0.3, 1.0], size: 1.8, grain: [23, 4.3, 2, 60, 1] },
     // (bunchgrass and saplings, tall seed grass; pines)
     plants: [
       { k: 14, size: 3.2, leaf: 1, share: 0.4, how: 'clump', far: true },
@@ -542,6 +543,18 @@ export function kindOf(seed) {
 // kept the strange colours he saw.)
 export function familiarOf(seed, kind = kindOf(seed)) {
   return !!kind.air && rng(subSeed(seed, 'earthlike'))() < FAMILIAR;
+}
+// a seed of one world of a kind (PLANETS 3, the Planet Lab: every world looked at without hunting for seeds): which is a
+// colour set's place (0..4) or 'earth'; the first from `from` on, or at random
+export function worldSeed(kindId, which, random = null) {
+  const K = kindById(kindId); if (!K || !K.worlds) return newSeed(kindId, random || Math.random);
+  for (let n = 0; n < 20000; n++) {
+    const s = random ? 1 + Math.floor(random() * 999999) : n + 1;
+    if (kindOf(s).id !== kindId) continue;
+    const W = worldOf(s, K);
+    if (which === 'earth' ? W.familiar : !W.familiar && W.look === +which) return s;
+  }
+  return newSeed(kindId);
 }
 // a new seed, at random, that makes the kind asked for (or any kind)
 export function newSeed(kindId = null, random = Math.random) {

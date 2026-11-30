@@ -15,6 +15,7 @@
 export const GRIT = {
   size: 512,
   far: 26,                // metres: gone by here (only on the best quality: on a phone's it read as polka dots)
+  medium: false,          // one layer of it, no stones, on the medium level too (a phone's): PLANETS 3, if measured cheap
   scales: [1.9, 0.62],    // metres across one repeat of the picture, the two layers
   kinds: {
     moon: [0.6, 0.2, 0.0, 0.0],

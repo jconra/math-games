@@ -51,7 +51,7 @@
 //   bench(frames), step(dt), setWreck({ ship, paint, pieces }), setPods(open 0|1), podsFilled() }
 import * as THREE from 'three';
 import { makePlanet, makeLandAsync } from '../../src/planet/planet.js';
-import { KINDS, kindOf, newSeed, kindById } from '../../src/planet/kinds.js';
+import { KINDS, kindOf, newSeed, kindById, worldSeed } from '../../src/planet/kinds.js';
 import { WIDTH } from '../../src/planet/land.js';
 import { CURVE } from '../../src/planet/ground.js';
 import { WRECK_SHIPS, PAINTS, wreckFor, clearUnder, clearWay } from '../../src/planet/wreck.js';
@@ -96,6 +96,11 @@ addEventListener('resize', fit); fit();
 const LAB = window.LAB = { ready: false, planet: null, land: null, quality, timings: {} };
 let planet = null, building = null, want = kept.kind && (kept.kind === 'any' || kindById(kept.kind)) ? kept.kind : 'any', ringOn = kept.ring !== false;
 if (q.get('kind') && kindById(q.get('kind'))) want = q.get('kind');
+// WHICH WORLD of the kind (PLANETS 3: each colour set its own world; 'any', a colour set's place 0..4, or 'earth'): asked
+// for by ?world=meadow-2 or ?world=canyon-earth, or picked in the menu
+let wantWorld = 'any';
+{ const w = /^(meadow|canyon)-(\d|earth)$/.exec(q.get('world') || ''); if (w) { want = w[1]; wantWorld = w[2]; } }
+const pickSeed = () => (want !== 'any' && wantWorld !== 'any' && kindById(want).worlds ? worldSeed(want, wantWorld, Math.random) : newSeed(want === 'any' ? null : want));
 // the wreck: which ship ('none', 'any' each rescue's: the seed picks the ship, its colours and its pieces; or one of
 // the four), and the colours and pieces picked by hand (for a ship picked by hand)
 const SHIP_NAMES = { miner: 'Miner', explorer: 'Explorer', medic: 'Medic', hauler: 'Hauler' };
@@ -309,7 +314,7 @@ async function build(seed, { keepView = false } = {}) {
     history.replaceState(null, '', wreckAddress(u).href);
     keep({ seed });
     // (on a narrow screen only the first sentence, so the menu leaves room for the planet)
-    note.innerHTML = `<b>${land.kind.name}</b>, seed ${seed}${land.familiar ? ', in Earth\'s colours' : ''}.<span id="wreckSay">${wreckSay()}</span> <span class="pl-long">${land.familiar ? land.kind.aboutEarth : land.kind.about}${T ? ` ${T.trees.toLocaleString()} trees.` : ''} The ground is 2 km across (2,048 m) and repeats past its edges: flying straight across it at the Miner's top speed takes 51 seconds. The landing place is the level ground in the ring, ${2 * land.landing.flat} m across. </span>Made in ${(LAB.timings.total / 1000).toFixed(1)} s.`;
+    note.innerHTML = `<b>${land.world ? land.world.name : land.kind.name}</b> (${land.kind.name.toLowerCase()}), seed ${seed}${land.familiar ? ', in Earth\'s colours' : ''}.${land.world ? ' ' + worldSays(land) : ''}<span id="wreckSay">${wreckSay()}</span> <span class="pl-long">${land.familiar ? land.kind.aboutEarth : land.kind.about}${T ? ` ${T.trees.toLocaleString()} trees.` : ''} The ground is 2 km across (2,048 m) and repeats past its edges: flying straight across it at the Miner's top speed takes 51 seconds. The landing place is the level ground in the ring, ${2 * land.landing.flat} m across. </span>Made in ${(LAB.timings.total / 1000).toFixed(1)} s.`;
     searchFor();
     loading.hidden = true; LAB.ready = true; paintChips();
     if (pods) fillPods(pods);
@@ -329,10 +334,23 @@ async function fillPods(P) {
 }
 
 // ── the menu ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// what a world gains, in plain words, with how many of it this one has (land.counts)
+const FEATURE_SAYS = { ponds: 'Many small ponds', lakes: 'Lakes and ponds', oasis: 'Oasis pools ringed with plants', domes: 'Termite domes in loose fields', mounds: 'Tall termite mounds in clusters', boulders: 'Boulder fields and big lone rocks', stacks: 'Short rock spires among the tall ones', pans: 'A bunch of dry pond beds, flat and cracked', playas: 'Dry lake beds, flat and cracked' };
+const FEATURE_COUNT = { ponds: 'lakes', lakes: 'lakes', oasis: 'lakes', pans: 'beds', playas: 'beds', stacks: 'stacks', domes: 'mounds', mounds: 'mounds' };
+function worldSays(land) {
+  const f = land.feature, n = land.counts && land.counts[FEATURE_COUNT[f.id]];
+  return `${FEATURE_SAYS[f.id] || f.id}${n ? ` (${n.toLocaleString()} here)` : ''}.`;
+}
 function chip(label, on, click, sub = false) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (sub ? ' sub' : '') + (on ? ' on' : ''); b.textContent = label; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', (e) => { click(); e.currentTarget.blur(); }); return b; }
 function paintChips() {
   $('kinds').replaceChildren(chip('Any kind', want === 'any', () => { want = 'any'; keep({ kind: want }); paintChips(); }, true),
-    ...KINDS.map((k) => chip(k.name, want === k.id, () => { want = k.id; keep({ kind: want }); paintChips(); }, true)));
+    ...KINDS.map((k) => chip(k.name, want === k.id, () => { want = k.id; wantWorld = 'any'; keep({ kind: want }); paintChips(); }, true)));
+  // (the worlds of the kind picked: a new planet is that one, at random among its seeds)
+  const K = want !== 'any' && kindById(want);
+  $('worldRow').hidden = !(K && K.worlds);
+  if (K && K.worlds) $('worlds').replaceChildren(chip('Any', wantWorld === 'any', () => { wantWorld = 'any'; paintChips(); }, true),
+    ...K.worlds.map((w, i) => chip(w.name, wantWorld === String(i), () => { wantWorld = String(i); paintChips(); build(pickSeed()); }, true)),
+    chip(K.earthWorld.name, wantWorld === 'earth', () => { wantWorld = 'earth'; paintChips(); build(pickSeed()); }, true));
   $('views').replaceChildren(...Object.entries(VIEWS).filter(([id]) => (id !== 'wreck' || wreck) && (id !== 'pods' || podPlan)).map(([id, v]) => chip(v.name, viewName === id, () => setView(id), true)));
   // the pods' lids: shut or open, all together, swinging (only with a wreck: the pods are its crew's)
   $('pods').replaceChildren(...[[0, 'Shut'], [1, 'Open']].map(([k, t]) => chip(t, podsWant === k, () => { if (podsWant === k) return; setPods(k); }, true)));
@@ -351,7 +369,7 @@ function paintChips() {
   const r = $('ring'); r.classList.toggle('on', ringOn); r.setAttribute('aria-pressed', ringOn ? 'true' : 'false');
   fit();
 }
-$('new').addEventListener('click', (e) => { e.currentTarget.blur(); build(newSeed(want === 'any' ? null : want)); });
+$('new').addEventListener('click', (e) => { e.currentTarget.blur(); build(pickSeed()); });
 const typed = () => { const s = Math.floor(Math.abs(+String($('seed').value).replace(/[^\d]/g, ''))); if (s > 0) build(s); };
 $('make').addEventListener('click', (e) => { e.currentTarget.blur(); typed(); });
 $('seed').addEventListener('keydown', (e) => { if (e.key === 'Enter') { typed(); e.target.blur(); } });
@@ -499,6 +517,6 @@ const walk = makeWalkLab({ LAB, scene, camera, canvas, renderer, quality,
   lab: () => ({ planet, wreck, pods, podPlan, crewLib: () => (crewLib || (crewLib = import('../../kit/crew.js').then((m) => m.loadCrew()))) }) });
 
 touchControls(); paintChips();
-const first = +q.get('seed') > 0 ? Math.floor(+q.get('seed')) : (q.get('kind') ? newSeed(want) : (kept.seed > 0 ? kept.seed : newSeed(want === 'any' ? null : want)));
+const first = +q.get('seed') > 0 ? Math.floor(+q.get('seed')) : (q.get('world') && wantWorld !== 'any' ? worldSeed(want, wantWorld) : q.get('kind') ? newSeed(want) : (kept.seed > 0 ? kept.seed : newSeed(want === 'any' ? null : want)));
 await build(first);
 requestAnimationFrame(loop);
