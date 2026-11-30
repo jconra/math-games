@@ -146,8 +146,8 @@ const MEADOW_LOOKS = [
 const MEADOW_EARTH = { leaves: [100, 112, 104], soil: [30, 0.25, 0.27], zenith: [212, 0.55, 0.45], horizon: [205, 0.35, 0.82], toward: [40, 0.5, 0.85], vivid: [1.0, 1.05, 1.05], jitter: 5, grass: [-6, 0.32, 0.28, 0.36, 0.33] };
 const MEADOW = {
   id: 'meadow', name: 'Meadow world', air: true, weight: 1,
-  about: 'Air: a coloured sky and haze, rolling hills, woods, the Terrain Lab\'s plants and trees in strange colours, some plants grown big.',
-  aboutEarth: 'Air: a blue sky and haze, rolling hills, woods, the Terrain Lab\'s plants and trees, green, some plants grown big.',
+  about: 'Air: a coloured sky and haze, rolling hills, grassy mesas with rock cliffs, woods, the Terrain Lab\'s plants and trees in strange colours, some plants grown big.',
+  aboutEarth: 'Air: a blue sky and haze, rolling hills, grassy mesas with rock cliffs, woods, the Terrain Lab\'s plants and trees, green, some plants grown big.',
   shape(ctx) {
     const s = ctx.seed, R = rng(subSeed(s, 'meadow'));
     const wa = fbm({ cells: 2, n: 3, seed: subSeed(s, 'wa') }), wb = fbm({ cells: 2, n: 3, seed: subSeed(s, 'wb') });
@@ -163,12 +163,22 @@ const MEADOW = {
     for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) H[k] += hi(i / N + 0.1 * A[k], j / N + 0.1 * B[k]) * tall;
     addField(ctx, fbm({ cells: 64, n: 3, seed: subSeed(s, 'fine') }), 0.7);
   },
+  // THE MESAS (the game's maker of a meadow, 2026-11-27: "some more elevation features, like some mesas or something. It
+  // looks so flat"): flat-topped, grass on top, rock cliffs, one in sight of the landing place (src/planet/shapes.js raise)
+  raised: { mesas: [4, 8], mesaR: [35, 150], mesaH: [25, 55], ledge: 0.3, keep: 130, show: [220, 450] },
+  // (its mesas' cliffs in layers of rock, as the canyons' are, stronger (its grey rock is near its soil's light and dark) and closer together (its mesas are lower); the rest of its rock as it was)
+  bands: 'raised', bandsK: 3, bandScale: 2.2,
   paint(ctx) {
-    const { slope, crest, H, low } = ctx, patch = field(ctx, fbm({ cells: 10, n: 3, seed: subSeed(ctx.seed, 'patch') }), 4), bare = field(ctx, fbm({ cells: 6, n: 3, seed: subSeed(ctx.seed, 'bare') }), 4), ragged = field(ctx, fbm({ cells: 48, n: 3, seed: subSeed(ctx.seed, 'ragged') }), 2);
+    const { slope, crest, H, low, raised, lava } = ctx, patch = field(ctx, fbm({ cells: 10, n: 3, seed: subSeed(ctx.seed, 'patch') }), 4), bare = field(ctx, fbm({ cells: 6, n: 3, seed: subSeed(ctx.seed, 'bare') }), 4), ragged = field(ctx, fbm({ cells: 48, n: 3, seed: subSeed(ctx.seed, 'ragged') }), 2);
     for (let k = 0; k < H.length; k++) {
-      const rk = Math.min(1, smooth(0.55, 1.0, slope[k]) + smooth(0.55, 0.8, crest[k]) * 0.9);
+      // (a mesa's cliffs and the top of its slope of fallen rock bare rock; its top grass, as the land round it, its rim
+      // no brighter than a hill's crest)
+      const rk = Math.min(1, smooth(0.55, 1.0, slope[k]) + smooth(0.55, 0.8, crest[k]) * 0.9 + raised[k] * smooth(0.35, 0.7, slope[k]) + lava[k]);
       ctx.rock[k] = rk;
-      ctx.tone[k] = Math.max(-1, Math.min(1, patch[k] * 1.4 + 0.03 * (H[k] - low[k])));
+      const up = H[k] - low[k];
+      // (on a mesa's rock the patches' light and dark fade out, so its bands show: src/planet/ground.js)
+      const onMesa = raised[k] * rk;
+      ctx.tone[k] = Math.max(-1, Math.min(1, patch[k] * 1.4 * (1 - 0.8 * onMesa) + 0.03 * (raised[k] > 0 ? Math.min(up, 6) : up) - 1.9 * lava[k]));
       // (the bare earth's edge ragged, in tongues and islands: smooth, the big bare patches lay like spilled paint in the
       // land seen from the ship, two critics: D's lilac pools)
       ctx.growth[k] = (1 - rk) * (1 - smooth(0.3, 0.65, slope[k])) * smooth(-0.45, 0.1, bare[k] + MEADOW_RAGGED * ragged[k]);
@@ -199,6 +209,9 @@ const MEADOW = {
   },
   cover: {
     rocks: { many: 0.35, near: 'rock', colour: 'rock' },
+    // MORE PLANTS (the game's maker, 2026-11-27: "it could use more plants"): this many times as many, close by and
+    // further off (src/planet/cover.js)
+    thick: { near: 1.6, far: 1.6 },
     // which plants (by their place in PLANTS), how big (times the Terrain Lab's size), their colour (which of the
     // palette's leaves), how many (share), where (grass: anywhere it grows; clumps: in bunches; loner: one here and there);
     // far: the big ones, seen further off. (The close ones are the sheet's lightest, 300 triangles each.)
@@ -206,6 +219,8 @@ const MEADOW = {
       { k: 3, size: 1.5, leaf: 0, share: 0.5, how: 'grass' },
       { k: 0, size: 0.9, leaf: 0, share: 0.25, how: 'grass' },
       { k: 9, size: 2.2, leaf: 2, share: 0.25, how: 'clump' },
+      // (more plants: low broad leaves in clumps, knee high, the giant hosta's colour, so the ground by the ship is not bare)
+      { k: 4, size: 1.3, leaf: 1, share: 0.3, how: 'clump' },
       { k: 4, size: 5.5, leaf: 1, share: 0.3, how: 'clump', far: true },
       { k: 12, size: 2.3, leaf: 2, share: 0.25, how: 'clump', far: true },
       { k: 7, size: 2.2, leaf: 1, share: 0.3, how: 'loner', far: true },
@@ -236,8 +251,8 @@ const CANYON_LOOKS = [
 const CANYON_EARTH = { rock: [14, 0.48, 0.42], sand: [28, 0.45, 0.62], leaves: [92, 110], zenith: [210, 0.5, 0.48], horizon: [200, 0.3, 0.82], toward: [35, 0.55, 0.85], vivid: 1.0, jitter: 5 };
 const CANYON = {
   id: 'canyon', name: 'Canyon world', air: true, weight: 1,
-  about: 'Air: a dusty sky, flat-topped mesas with banded cliffs, sand and dunes between them, a few trees and tall strange plants.',
-  aboutEarth: 'Air: a blue sky, red mesas with banded cliffs, sand and dunes between them, a few trees and tall plants, green.',
+  about: 'Air: a dusty sky, flat-topped mesas with banded cliffs, dark spires of old lava, sand, grass and dunes between them, a few trees and tall strange plants.',
+  aboutEarth: 'Air: a blue sky, red mesas with banded cliffs, dark spires of old lava, sand, grass and dunes between them, a few trees and tall plants, green.',
   shape(ctx) {
     const s = ctx.seed, R = rng(subSeed(s, 'canyon'));
     const wa = fbm({ cells: 3, n: 3, seed: subSeed(s, 'wa') }), wb = fbm({ cells: 3, n: 3, seed: subSeed(s, 'wb') });
@@ -275,16 +290,23 @@ const CANYON = {
   // the faint vertical streaks down the cliffs: on a cliff two samples side by side stand metres apart in height, so
   // their bands differed, and each was drawn stretched up the whole face.)
   bands: true,
+  // THE MESAS AND THE LAVA CORE SPIRES (the game's maker of a canyon, 2026-11-27: "some mesa or other geological features,
+  // like lava core spires or something would be cool"): tall flat-topped mesas and buttes standing on their own, and
+  // spires, alone or two or three together, one of each in sight of the landing place (src/planet/shapes.js raise)
+  raised: { mesas: [5, 9], mesaR: [30, 160], mesaH: [35, 75], ledge: 0.5, spires: [7, 13], spireR: [9, 20], spireH: [35, 95], keep: 125, show: [220, 480] },
   paint(ctx) {
-    const { slope, H, floor } = ctx;
+    const { slope, H, raised, lava } = ctx, floor = Float32Array.from(ctx.floor, (f, k) => f * (1 - raised[k]));
     const patch = field(ctx, fbm({ cells: 12, n: 3, seed: subSeed(ctx.seed, 'patch') }), 4), patch2 = field(ctx, fbm({ cells: 24, n: 3, seed: subSeed(ctx.seed, 'patch2') }), 4);
     for (let k = 0; k < H.length; k++) {
-      const rk = smooth(0.45, 0.95, slope[k]);
+      // (a spire's lava core bare dark rock, darkest up its column)
+      const rk = Math.min(1, smooth(0.45, 0.95, slope[k]) + lava[k]);
       ctx.rock[k] = rk;
-      ctx.tone[k] = Math.max(-1, Math.min(1, (1 - rk) * patch[k] * CANYON_PATCH - floor[k] * 0.15));
-      ctx.growth[k] = (1 - rk) * smooth(-0.1, 0.45, patch2[k]) * (0.35 + 0.4 * floor[k]);
-      // the trees: a few, one here and there where plants grow, more on the canyons' floors
-      ctx.woods[k] = ctx.growth[k] * 0.3;
+      ctx.tone[k] = Math.max(-1, Math.min(1, (1 - rk) * patch[k] * CANYON_PATCH - floor[k] * 0.15 - 1.9 * lava[k]));
+      // MORE GRASS (the game's maker, 2026-11-27: "Also probably some more grass"): it grows wider in the patches where
+      // it grows, and thicker
+      ctx.growth[k] = (1 - rk) * smooth(-0.35, 0.3, patch2[k]) * (0.5 + 0.4 * floor[k]);
+      // the trees: a few, one here and there where plants grew before there was more grass, more on the canyons' floors
+      ctx.woods[k] = (1 - rk) * smooth(-0.1, 0.45, patch2[k]) * (0.35 + 0.4 * floor[k]) * 0.3;
     }
   },
   palette(R, { familiar = false } = {}) {
@@ -304,10 +326,13 @@ const CANYON = {
   },
   cover: {
     rocks: { many: 0.6, near: 'cliffs', colour: 'rock' },
+    // MORE GRASS (the game's maker: "Also probably some more grass"): the close ones (the bunchgrass most of all) this many
+    // times as many, the big ones a little more (src/planet/cover.js)
+    thick: { near: 1.8, far: 1.2 },
     plants: [
       { k: 7, size: 3.0, leaf: 0, share: 0.35, how: 'loner', far: true },
       { k: 14, size: 3.2, leaf: 1, share: 0.25, how: 'clump', far: true },
-      { k: 3, size: 1.2, leaf: 0, share: 0.7, how: 'grass' },
+      { k: 3, size: 1.2, leaf: 0, share: 1.0, how: 'grass' },
       { k: 4, size: 3.5, leaf: 1, share: 0.3, how: 'clump' },
       { k: 12, size: 2.0, leaf: 1, share: 0.15, how: 'clump', far: true },
     ],

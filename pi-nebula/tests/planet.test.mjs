@@ -81,10 +81,13 @@ test('the ground repeats past its edges, with no seam', () => {
     assert.ok(Math.abs(L.heightAt(x, z) - L.heightAt(x + WIDTH, z)) < 1e-3);
     assert.ok(Math.abs(L.heightAt(x, z) - L.heightAt(x, z - WIDTH)) < 1e-3);
   }
-  // across the edge the ground runs on as smoothly as anywhere else
-  let edge = 0, mid = 0;
-  for (let z = -1000; z < 1000; z += 7) { edge = Math.max(edge, Math.abs(L.heightAt(1023.9, z) - L.heightAt(1024.1, z))); mid = Math.max(mid, Math.abs(L.heightAt(99.9, z) - L.heightAt(100.1, z))); }
-  assert.ok(edge < mid * 3 + 0.05, `a step at the edge: ${edge.toFixed(2)} m`);
+  // across the edge the ground runs on as smoothly as anywhere else: each step over the edge no bigger than the steps
+  // either side of it (a mesa's cliff may cross the edge: steep there, but no steeper than just beside it)
+  const step = (x0, x1, z) => Math.abs(L.heightAt(x0, z) - L.heightAt(x1, z));
+  for (let z = -1000; z < 1000; z += 7) {
+    const edge = step(1023.9, 1024.1, z), beside = Math.max(step(1023.7, 1023.9, z), step(1024.1, 1024.3, z));
+    assert.ok(edge < beside * 2 + 0.05, `a step at the edge at z ${z}: ${edge.toFixed(2)} m (beside it ${beside.toFixed(2)})`);
+  }
 });
 
 test('a land handed over as numbers (from the worker) reads the same', () => {

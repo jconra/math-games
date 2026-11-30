@@ -128,6 +128,9 @@ vec3 hazeSky(vec3 p) { vec3 d = normalize(p - cameraPosition); return skyAt(came
 // (the landing place's plants' own share, over a layer's most)
 const PAD_SHARE = 0.35;
 export const ROCK_LOOK = { dark: 0.2, shade: [0.75, 0.35] };
+// no stone or boulder on ground steeper than this (degrees: stones, boulders): on a mesa's cliff or up a spire one stood
+// out of the face into the air; they lie on the fallen rock at the cliffs' feet instead
+export const ROCK_STEEP = [50, 42];
 const STONE_GLSL = `{
   vec3 q = vPlace * 2.7; vec3 i = floor(q), t = fract(q); t = t * t * (3.0 - 2.0 * t);
   #define H3(o) fract(sin(dot(i + o, vec3(12.99, 78.23, 37.71))) * 43758.55)
@@ -218,6 +221,8 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
   // (the boulders rounder on the best quality: four times the triangles, a few hundred of them near the camera)
   const rockShapesG = rockShapes(Q.detail), boulderShapesG = Q.detail && quality === 'high' && !lookOff('rocks') ? rockShapes(2) : rockShapesG, rockCol = srgb(look.rock), dustCol = srgb(look.dust), darkCol = srgb(look.dark || look.rock);
   const stoneReach = 70 * Q.reach, boulderReach = 260 * Q.reach;
+  // (off the cliffs on a kind with raised land; the moon's as they were)
+  const steepest = K.raised ? ROCK_STEEP : [90, 90];
   const rockMat = onGround(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground, sky, reach: stoneReach, stone: quality === 'high' && !lookOff('rocks') });
   const boulderMat = onGround(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground, sky, reach: boulderReach, stone: quality === 'high' && !lookOff('rocks') });
   // small stones: everywhere a few, more where it is rocky
@@ -225,7 +230,7 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
     const rock = land.rockAt(cx, cz), n = Math.floor((0.7 + rock * 4.5) * C.rocks.many * Q.many * 1.6 + hash2(wi, wj, 77));
     for (let q = 0; q < n; q++) {
       const x = cx + (hash2(wi, wj, 100 + q) - 0.5) * CELL, z = cz + (hash2(wi, wj, 200 + q) - 0.5) * CELL;
-      if (keptClear(x, z)) continue;
+      if (keptClear(x, z) || land.slopeAt(x, z) > steepest[0]) continue;
       const s = 0.08 + 0.45 * Math.pow(hash2(wi, wj, 300 + q), 3), y = land.heightAt(x, z) - s * 0.18;
       col.copy(rockCol).lerp(darkCol, ROCK_LOOK.dark).lerp(dustCol, hash2(wi, wj, 400 + q) * 0.3).multiplyScalar(ROCK_LOOK.shade[0] + ROCK_LOOK.shade[1] * hash2(wi, wj, 500 + q));
       if (!put(L, q & 3, x, y, z, s, hash2(wi, wj, 600 + q) * 6.28, 0.3, col)) return;
@@ -252,7 +257,7 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
     if (hash2(wi, wj, 901) < (0.015 + rock * (C.rocks.near === 'craters' ? 0.08 : 0.35)) * C.rocks.many) list.push([hash2(wi, wj, 902) * CELL, hash2(wi, wj, 903) * CELL, 0.5 + 2.2 * Math.pow(hash2(wi, wj, 904), 2), 7]);
     for (const [ox, oz, s, q] of list) {
       const x = x0 + ox, z = z0 + oz;
-      if (land.landingAt(x, z) > CLEAR) continue;
+      if (land.landingAt(x, z) > CLEAR || land.slopeAt(x, z) > steepest[1]) continue;
       const y = land.heightAt(x, z) - s * 0.22;
       col.copy(rockCol).lerp(darkCol, ROCK_LOOK.dark).multiplyScalar(ROCK_LOOK.shade[0] + ROCK_LOOK.shade[1] * hash2(wi + q, wj, 31));
       if (!put(L, (q + wi) & 3, x, y, z, s, hash2(wi, wj + q, 32) * 6.28, 0.25, col)) return;
@@ -270,7 +275,10 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
       const list = C.plants.filter((p) => !!p.far === far); if (!list.length) continue;
       // (each plant is 300 to 900 triangles: a phone affords about a thousand near the camera, so the close ones are
       // kept to the nearest 40 m and the ground's own colour carries the meadow on beyond them)
-      const reach = (far ? 240 : 40) * Q.reach, most = Math.round((far ? 600 : 900) * Q.many);
+      // (MORE PLANTS where the kind asks for them, kind.cover.thick: as many more in each patch and as many more in all,
+      // so they reach as far as before; each quality level thins them as it thins the rest)
+      const thick = (C.thick && C.thick[far ? 'far' : 'near']) || 1;
+      const reach = (far ? 240 : 40) * Q.reach, most = Math.round((far ? 600 : 900) * Q.many * thick);
       // (each plant its own material: its own colour turned to, sharing one shader)
       const ms = list.map((p) => { const t = turnOf(leaves[p.leaf] || leaves[0]);
         return onGround(new THREE.MeshLambertMaterial({ map: sheet.map, side: THREE.DoubleSide }), { ground, sky, reach, plant: { hue: { value: t.hue }, sat: { value: t.sat }, light: { value: t.light }, sway: { value: sky ? 0.035 : 0 }, clock } }); });
@@ -286,7 +294,7 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
         if (pad && hash2(wi, wj, 77) < CLEARING.gaps) return;
         const g = pad ? Math.max(land.growthAt(cx, cz), CLEARING.least) * CLEARING.thin : land.growthAt(cx, cz); if (g < 0.04) return;
         // how many in this patch: the close ones thick where it grows; the big ones few
-        const many = far ? g * 0.4 : g * 3.5, n = Math.floor(many * Q.many + hash2(wi, wj, 11));
+        const many = (far ? g * 0.4 : g * 3.5) * thick, n = Math.floor(many * Q.many + hash2(wi, wj, 11));
         for (let q = 0; q < n; q++) {
           // which plant: by their shares
           let t = hash2(wi, wj, 20 + q) * total, s = 0; for (; s < list.length - 1; s++) { if ((t -= list[s].share) < 0) break; }
@@ -298,10 +306,13 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
             const x = bx + Math.cos(a) * d, z = bz + Math.sin(a) * d;
             if ((!pad && land.growthAt(x, z) < 0.05) || keptClear(x, z)) continue;
             if (pad && PLANTS[p.k].flower && land.landingAt(x, z) > CLEAR) continue;
-            const hgt = PLANTS[p.k].height * p.size * (0.7 + 0.6 * hash2(wi + e, wj + q, 7)), y = land.heightAt(x, z) - PLANT_SINK[p.k] * hgt;
-            // (the tall ones keep off the landing place, as before: a person walking there would have the camera in them)
-            if (hgt > CLEARING.tall && land.landingAt(x, z) > CLEAR) continue;
-            if (hgt > kneeCap(land, x, z)) continue;
+            let hgt = PLANTS[p.k].height * p.size * (0.7 + 0.6 * hash2(wi + e, wj + q, 7));
+            // (where the camera needs its space, by the ship and along the walks, a plant too tall there grows shorter, to
+            // her knee, rather than none at all: the ground round the landing place was bare; one that would be less than
+            // a third of its own size there is left out, as before)
+            const cap = Math.min(kneeCap(land, x, z), land.landingAt(x, z) > CLEAR ? CLEARING.tall : Infinity);
+            if (hgt > cap) { if (cap < hgt * CLEARING.shrink) continue; hgt = cap * (0.75 + 0.25 * hash2(wi + e, wj + q, 8)); }
+            const y = land.heightAt(x, z) - PLANT_SINK[p.k] * hgt;
             col.setRGB(1, 1, 1).multiplyScalar(0.85 + 0.3 * hash2(wi, wj + e, 13 + q));
             if (!put(L2, s, x, y, z, hgt, hash2(wi + e, wj, 17 + q) * 6.283, 0.06, col, pad && land.landingAt(x, z) > CLEAR)) break;
           }

@@ -5,7 +5,7 @@
 // here wraps round: a crater near one edge carries on at the other). A sample (i, j) stands at x = -P/2 + i * T,
 // z = -P/2 + j * T, where T = P / N is the gap between samples. u = i / N and v = j / N run from 0 to 1 across it.
 //   ctx = { N, P, T, H (Float32Array N*N, metres), seed, R (random numbers) }
-import { rng, hash2, smooth } from './noise.js';
+import { rng, hash2, smooth, fbm, subSeed } from './noise.js';
 
 // H += f(u, v) * amp everywhere (f from noise.js: fbm, ridged, ...), times mask(k) when given
 export function addField(ctx, f, amp, mask = null) {
@@ -133,6 +133,137 @@ export function stampCraters(ctx, list, fresh = null) {
           }
           if (f > fresh[kk]) fresh[kk] = f;
         }
+      }
+    }
+  }
+}
+
+// ── RAISED LAND: mesas and spires ────────────────────────────────────────────────────────────────────────────────
+// The game's maker (2026-11-27, of a meadow): "It's better, but I think it could use more plants. It could also use some
+// more elevation features, like some mesas or something. It looks so flat." And of a canyon: "I think the colors are
+// fine. But I think some mesa or other geological features, like lava core spires or something would be cool."
+// THE MESA: a flat top (its outline ragged, bitten into by side gullies), a sheer cliff down (on some a ledge part way),
+// then a slope of fallen rock easing out into the land. THE SPIRE: an old volcano's hard lava core left standing when
+// the softer land round it wore away: a steep column, fluted up its sides, a jagged crown, a cone of fallen rock round
+// its foot; standing alone or two or three together. Both stamped into the heights AFTER the landing place is chosen,
+// never within `keep` metres of it (the ship, the wreck, the pods and the walk between them stay on the land as it was),
+// and one of each within sight of it (`show`), so the land round the landing place is not flat.
+//   cfg = { mesas: [least, most], mesaR: [top radius, m], mesaH: [height, m], ledge (share with a ledge),
+//           spires: [least, most groups], spireR: [foot radius, m], spireH: [height, m],
+//           keep (metres from the landing place's middle to a feature's outermost foot), show: [nearest, furthest] }
+// Returns the list ({ type: 'mesa' | 'spire', x, z, r, h, reach, ... }); raise() stamps it and marks ctx.raised (0..1:
+// how much of a mesa's or spire's rock a sample is) and ctx.lava (0..1: a spire's dark core)
+export const RAISED = {
+  cliff: 0.2,     // a mesa's cliff: its width over its height (about 70 degrees)
+  drop: 0.55,     // how far down the cliff falls before the slope of fallen rock begins (share of the height)
+  talus: 0.9,     // the slope of fallen rock: its width over the height
+  warp: 0.3,      // a mesa's outline: how far it wanders from a circle (share of its radius)
+  taper: 0.35,    // a spire's sides: how much narrower its crown is than its foot
+  cone: 0.18,     // the cone of fallen rock round its foot: its height over the spire's
+  spireTalus: 0.45, // the cone of fallen rock round a spire: its width over the spire's height
+};
+const mesaReach = (r, h) => r * (1 + RAISED.warp + 0.12) + h * (RAISED.cliff + RAISED.talus) + 4;
+const spireReach = (r, h) => r * 1.25 + h * RAISED.spireTalus;
+export function raisedList(ctx, landing, cfg) {
+  const R = rng(subSeed(ctx.seed, 'raised')), P = ctx.P, list = [];
+  const span = (a) => a[0] + (a[1] - a[0]) * R();
+  const wrap = (d) => d - P * Math.round(d / P);
+  const free = (x, z, reach) => {
+    if (Math.hypot(wrap(x - landing.x), wrap(z - landing.z)) < cfg.keep + reach) return false;
+    for (const f of list) if (Math.hypot(wrap(x - f.x), wrap(z - f.z)) < (reach + f.reach) * 0.62) return false;
+    return true;
+  };
+  // the land under a feature: how even it is (a mesa wants its top level on fairly even land, not across a hill's side)
+  const under = (x, z, r) => { let s = 0, lo = Infinity, hi = -Infinity, n = 0; for (let a = 0; a < 12; a++) for (const f of [0, 0.5, 1]) { const h = sampleAt(ctx, x + Math.cos(a * 0.5236) * r * f, z + Math.sin(a * 0.5236) * r * f); s += h; lo = Math.min(lo, h); hi = Math.max(hi, h); n++; } return { mean: s / n, lo, hi }; };
+  const tryPlace = (type, near) => {
+    for (let t = 0; t < 300; t++) {
+      let x, z;
+      if (near) { const a = R() * Math.PI * 2, d = cfg.show[0] + (cfg.show[1] - cfg.show[0]) * R(); x = landing.x + Math.cos(a) * d; z = landing.z + Math.sin(a) * d; }
+      else { x = (R() - 0.5) * P; z = (R() - 0.5) * P; }
+      if (type === 'mesa') {
+        const r = span(cfg.mesaR) * (near ? 0.6 : 1), h = span(cfg.mesaH), reach = mesaReach(r, h);
+        if (near && Math.hypot(wrap(x - landing.x), wrap(z - landing.z)) < cfg.keep + reach) { const a = Math.atan2(wrap(z - landing.z), wrap(x - landing.x)), d = cfg.keep + reach + 5; x = landing.x + Math.cos(a) * d; z = landing.z + Math.sin(a) * d; }
+        if (!free(x, z, reach)) continue;
+        const u = under(x, z, r); if (u.hi - u.lo > h * 0.7) continue;
+        // (its top: as high over the land under it as it is tall, and over the highest of it by a third of that)
+        list.push({ type, x, z, r, h, reach, top: Math.max(u.mean + h, u.hi + h * 0.35), ledge: R() < cfg.ledge ? 0.3 + 0.35 * R() : 0, seed: Math.floor(R() * 1e9) });
+        return true;
+      }
+      // a group of spires: one big, and up to two smaller beside it
+      const r = span(cfg.spireR), h = span(cfg.spireH), reach = spireReach(r, h) * 1.8;
+      if (near && Math.hypot(wrap(x - landing.x), wrap(z - landing.z)) < cfg.keep + reach) { const a = Math.atan2(wrap(z - landing.z), wrap(x - landing.x)), d = cfg.keep + reach + 5; x = landing.x + Math.cos(a) * d; z = landing.z + Math.sin(a) * d; }
+      if (!free(x, z, reach)) continue;
+      const n = 1 + Math.floor(R() * 3), group = [];
+      for (let k = 0; k < n; k++) {
+        const s = k ? 0.45 + 0.35 * R() : 1, a = R() * Math.PI * 2, d = k ? r * (1.3 + 1.2 * R()) : 0;
+        group.push({ type, x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, r: r * (k ? 0.6 + 0.3 * R() : 1), h: h * s, flutes: 7 + Math.floor(R() * 6), flute: 0.06 + 0.06 * R(), turn: R() * 6.283, turn2: R() * 6.283, seed: Math.floor(R() * 1e9) });
+      }
+      for (const g of group) g.reach = spireReach(g.r, g.h);
+      list.push({ type: 'group', x, z, reach, group });
+      return true;
+    }
+    return false;
+  };
+  if (cfg.mesas) { tryPlace('mesa', true); const n = cfg.mesas[0] + Math.floor(R() * (cfg.mesas[1] - cfg.mesas[0] + 1)); for (let k = 1; k < n; k++) tryPlace('mesa', false); }
+  if (cfg.spires) { tryPlace('spire', true); const n = cfg.spires[0] + Math.floor(R() * (cfg.spires[1] - cfg.spires[0] + 1)); for (let k = 1; k < n; k++) tryPlace('spire', false); }
+  const out = [];
+  for (const f of list) if (f.type === 'group') out.push(...f.group); else out.push(f);
+  return out;
+}
+// (a height between the samples, wrapping round)
+function sampleAt(ctx, x, z) {
+  const { N, P, T, H } = ctx, fx = (x + P / 2) / T, fz = (z + P / 2) / T, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, m = N - 1;
+  const a = H[(iz & m) * N + (ix & m)], b = H[(iz & m) * N + ((ix + 1) & m)], c = H[((iz + 1) & m) * N + (ix & m)], d = H[((iz + 1) & m) * N + ((ix + 1) & m)];
+  return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+}
+
+// a mesa's height over the land at `e` metres outside its top's edge (0 .. 1 of the way up to its top)
+export function mesaProfile(e, h, ledge = 0) {
+  if (e <= 0) return 1;
+  const w = Math.max(4, h * RAISED.cliff), talus = h * RAISED.talus, drop = RAISED.drop;
+  if (e <= w) {
+    // the cliff (with a ledge part way down on some: a step a few metres wide at `ledge` of the way down the cliff)
+    if (ledge) { const bench = Math.max(3, h * 0.08), at = w * ledge; if (e <= at) return 1 - drop * ledge * (e / at); if (e <= at + bench) return 1 - drop * ledge - 0.02 * (e - at) / bench; const t = (e - at - bench) / Math.max(1, w - at); return Math.max(1 - drop, 1 - drop * ledge - 0.02 - drop * (1 - ledge) * Math.min(1, t)); }
+    return 1 - drop * (e / w);
+  }
+  const s = Math.min(1, (e - w) / talus);
+  return (1 - drop) * (1 - s) * (1 - s);
+}
+// a spire's height (metres, over the land) at a point `d` metres from its middle, at angle `a`
+export function spireHeight(f, d, a) {
+  const rr = f.r * (1 + f.flute * (0.65 * Math.cos(f.flutes * a + f.turn) + 0.35 * Math.cos((f.flutes * 2 + 3) * a + f.turn2))), dn = d / rr;
+  const crown = f.h * (1 - 0.1 * (dn / (1 - RAISED.taper)) ** 2 - 0.07 * (1 + Math.sin(3 * a + f.turn2)) * Math.min(1, dn * 2.5));
+  const side = f.h * (1 - dn) / RAISED.taper;
+  const column = Math.max(0, Math.min(crown, side));
+  const t = f.h * RAISED.spireTalus, e = d - rr * 0.85, cone = e < 0 ? RAISED.cone * f.h : e < t ? RAISED.cone * f.h * (1 - e / t) ** 2 : 0;
+  return Math.max(column, cone);
+}
+// stamp the list into the heights; ctx.raised and ctx.lava say where
+export function raise(ctx, list) {
+  const { N, P, T, H } = ctx, m = N - 1;
+  ctx.raised = ctx.raised || new Float32Array(N * N); ctx.lava = ctx.lava || new Float32Array(N * N);
+  if (!list.length) return;
+  // the outlines' wander: slow (a few bays and points round a mesa) and quick (gullies bitten into its edge)
+  const wu = fbm({ cells: 22, n: 3, seed: subSeed(ctx.seed, 'mesa wu') }), wv = fbm({ cells: 22, n: 3, seed: subSeed(ctx.seed, 'mesa wv') });
+  const bite = fbm({ cells: 90, n: 2, seed: subSeed(ctx.seed, 'mesa bite') }), rough = fbm({ cells: 160, n: 2, seed: subSeed(ctx.seed, 'mesa top') });
+  for (const f of list) {
+    const n = Math.ceil(f.reach / T), ci = Math.round((f.x + P / 2) / T), cj = Math.round((f.z + P / 2) / T);
+    for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+      const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii;
+      const x = (ci + di) * T - P / 2 - f.x, z = (cj + dj) * T - P / 2 - f.z, d0 = Math.hypot(x, z);
+      if (d0 > f.reach) continue;
+      const u = ii / N, v = jj / N;
+      if (f.type === 'mesa') {
+        const A = f.r * RAISED.warp, d = Math.hypot(x + wu(u, v) * A * 1.6, z + wv(u, v) * A * 1.6), e = d - f.r * (1 + 0.12 * bite(u, v));
+        const p = mesaProfile(e, f.h, f.ledge); if (p <= 0) continue;
+        const top = f.top + rough(u, v) * 0.6;
+        if (top > H[k]) H[k] += (top - H[k]) * p;
+        ctx.raised[k] = Math.max(ctx.raised[k], Math.min(1, p * 1.6));
+      } else {
+        const g = spireHeight(f, d0, Math.atan2(z, x)); if (g <= 0) continue;
+        H[k] += g;
+        ctx.raised[k] = Math.max(ctx.raised[k], Math.min(1, g / (RAISED.cone * f.h)));
+        ctx.lava[k] = Math.max(ctx.lava[k], smooth(0.2, 0.32, g / f.h));
       }
     }
   }

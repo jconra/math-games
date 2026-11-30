@@ -12,8 +12,10 @@
 //   land.H                   the heights, N x N samples across WIDTH metres (Float32Array)
 //   land.NM, land.EX         what the ground is, for its picture (Uint8Array N x N x 4): NM which way it faces (x, z)
 //                            and how rocky and how bright; EX how much grows there, the landing place, and how much
-//                            of the ground the trees' crowns cover there (as it looks from afar)
-//   land.trees               THE TREES, every one on the ground (it repeats, so they do too): TREE_STRIDE numbers each,
+//                            of the ground the trees' crowns cover there (as it looks from afar), and how much of a
+//                            mesa's or spire's rock it is (src/planet/shapes.js raise)
+//   land.raised              THE RAISED LAND: [{ type: 'mesa' | 'spire', x, z, r, h, reach }], each mesa and spire
+//   land.trees              THE TREES, every one on the ground (it repeats, so they do too): TREE_STRIDE numbers each,
 //                            x, y (where its trunk stands), z, its height (metres), which way it is turned, and which of
 //                            its kind's trees it is (kind.cover.trees.kinds); a Float32Array, empty on the moon
 //   land.familiar            Earth's colours this time (src/planet/kinds.js familiarOf)
@@ -23,7 +25,7 @@
 // fall off: the Miner's top speed (40 m/s) crosses it in 51 seconds and then carries on over it again.
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
-import { blur, steepness } from './shapes.js';
+import { blur, steepness, raisedList, raise } from './shapes.js';
 import { KINDS, kindById, kindOf, familiarOf, TREES } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
@@ -34,11 +36,12 @@ export const TREE_STRIDE = 6, TREE_CLEAR = 10, TREE_STEEP = 32;
 // THE LANDING PLACE NOT A BARE CLEARING (two critics: plants and rocks began 15 to 30 m away, a cleared stage): the
 // small stones and the plants up to `tall` metres grow on it as anywhere, but for where the ship sets down (within `pad` metres of its
 // middle) and what is kept clear under the wreck, the pods and the way to them (the full mark: src/planet/wreck.js); the cover reads it: src/planet/cover.js
-export const CLEARING = { pad: 11, kept: 0.999, tall: 1.35, gaps: 0.3, least: 0.5, thin: 1.0, knee: 0.5, kneeIn: 22, kneeOut: 28, kneeWalk: 6, kneeWalkOut: 10 };
+export const CLEARING = { pad: 11, kept: 0.999, tall: 1.35, gaps: 0.15, least: 0.5, thin: 1.0, knee: 0.5, kneeIn: 22, kneeOut: 28, kneeWalk: 6, kneeWalkOut: 10, shrink: 0.34 };
 // THE CAMERA'S OWN SPACE (round 3's critics: giant leaves filling a third of the screen where she first stands): within
 // `kneeIn` metres of where the ship really set down (land.start; the planned spot until then) no plant taller than her
 // knee (`knee` metres), easing back to the plants' own heights by `kneeOut`: the ramp's foot, her first steps and the
 // camera swung behind and beside her there (src/chase.js: 2.6 m, 4.4 at its widest)
+// (a plant too tall for where it stands grows shorter, down to `shrink` of its own height; less than that, none: cover.js)
 // AND ALONG THE WALKS (land.walks: [ax, az, bx, bz] from the ramp's foot to each pod; round 4's own pictures: a tall
 // plant filling the camera beside the walk to the pods): within `kneeWalk` metres of one, easing back by `kneeWalkOut`
 export function kneeCap(land, x, z) {
@@ -64,6 +67,10 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
 
   // THE LANDING PLACE: of the spots near the middle, the one where the land is already most nearly level, made level
   const landing = flatten(ctx, findLanding(ctx));
+  // THE RAISED LAND (the kinds that have it: mesas, spires), stamped round the landing place, never on it or on the
+  // ground the wreck, the pods and the walk to them use (src/planet/shapes.js raise)
+  ctx.raised = new Float32Array(N * N); ctx.lava = new Float32Array(N * N);
+  if (K.raised) { const list = raisedList(ctx, landing, K.raised); raise(ctx, list); (ctx.counts || (ctx.counts = {})).mesas = list.filter((f) => f.type === 'mesa').length; ctx.counts.spires = list.filter((f) => f.type === 'spire').length; ctx.raisedList = list; }
 
   // what the ground is: steepness, its hollows (the land's height smoothed over 30 m), then the kind's own paint
   ctx.slope = steepness(ctx);
@@ -85,20 +92,20 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
     NM[k * 4] = b(-dx / l * 0.5 + 0.5); NM[k * 4 + 1] = b(-dz / l * 0.5 + 0.5); NM[k * 4 + 2] = b(ctx.rock[k] * (1 - near)); NM[k * 4 + 3] = b(ctx.tone[k] * (1 - 0.6 * near) * 0.5 + 0.5);
     // (the landing place's mark tops out a step short of full: full is kept for what is cleared under the wreck, the pods
     // and the way to them, src/planet/wreck.js clearUnder, where nothing at all stands)
-    EX[k * 4] = b(ctx.growth[k]); EX[k * 4 + 1] = Math.min(254, b(near)); EX[k * 4 + 2] = b(Math.min(1, ctx.woods[k] * crown));
+    EX[k * 4] = b(ctx.growth[k]); EX[k * 4 + 1] = Math.min(254, b(near)); EX[k * 4 + 2] = b(Math.min(1, ctx.woods[k] * crown)); EX[k * 4 + 3] = b(ctx.raised[k]);
     if (H[k] < minH) minH = H[k]; if (H[k] > maxH) maxH = H[k];
   }
   const trees = layTrees(ctx, K, landing);
   if (trees.length) (ctx.counts || (ctx.counts = {})).trees = trees.length / TREE_STRIDE;
 
   const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
-  return finishLand({ seed, kindId: K.id, N, H, NM, EX, trees, landing, minH, maxH, craters: ctx.craters || [], counts: ctx.counts || {}, ms });
+  return finishLand({ seed, kindId: K.id, N, H, NM, EX, trees, landing, minH, maxH, craters: ctx.craters || [], raised: (ctx.raisedList || []).map(({ type, x, z, r, h, reach }) => ({ type, x, z, r, h, reach })), counts: ctx.counts || {}, ms });
 }
 // the land from its numbers alone (as a worker hands them back: src/planet/worker.js), with its ways of reading itself
-export function finishLand({ seed, kindId, N, H, NM, EX, trees = new Float32Array(0), landing, minH, maxH, craters = [], counts = {}, ms = 0 }) {
+export function finishLand({ seed, kindId, N, H, NM, EX, trees = new Float32Array(0), landing, minH, maxH, craters = [], raised = [], counts = {}, ms = 0 }) {
   const K = kindById(kindId), P = WIDTH, T = P / N, R = rng(subSeed(seed, 'palette')), familiar = familiarOf(seed, K);
   const land = {
-    seed, kind: K, kindId: K.id, N, width: P, gap: T, H, NM, EX, trees, landing, minH, maxH, ms, familiar,
+    seed, kind: K, kindId: K.id, N, width: P, gap: T, H, NM, EX, trees, landing, minH, maxH, ms, familiar, raised,
     palette: K.palette(R, { familiar }), craters, counts,
     heightAt: (x, z) => sampleH(H, N, P, x, z),
     normalAt: (x, z) => { const e = T, dx = (sampleH(H, N, P, x + e, z) - sampleH(H, N, P, x - e, z)) / (2 * e), dz = (sampleH(H, N, P, x, z + e) - sampleH(H, N, P, x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); return [-dx / l, 1 / l, -dz / l]; },
@@ -107,7 +114,7 @@ export function finishLand({ seed, kindId, N, H, NM, EX, trees = new Float32Arra
     growthAt: (x, z) => sampleB(EX, N, P, x, z, 0), rockAt: (x, z) => sampleB(NM, N, P, x, z, 2), landingAt: (x, z) => sampleB(EX, N, P, x, z, 1),
     toneAt: (x, z) => sampleB(NM, N, P, x, z, 3) * 2 - 1,
     // the numbers alone, to hand from a worker (their buffers can be moved, not copied)
-    data: () => ({ seed, kindId: K.id, N, H, NM, EX, trees, landing, minH, maxH, craters, counts, ms: land.ms }),
+    data: () => ({ seed, kindId: K.id, N, H, NM, EX, trees, landing, minH, maxH, craters, raised, counts, ms: land.ms }),
   };
   return land;
 }

@@ -203,7 +203,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(w.x, h - d2 * uCurve, w.y, 1.0);
 }`;
 const GROUND_FRAG = /* glsl */`
-uniform sampler2D uNM, uL, uDetail, uShadow, uShadowSite, uShadowPeople, uGrit;
+uniform sampler2D uNM, uL, uDetail, uEX, uShadow, uShadowSite, uShadowPeople, uGrit;
 uniform vec4 uGritK, uGritTurn;
 const float SHADOW_SKY = ${SHADOW_PIC.sky.toFixed(2)};
 const float SHADOW_SHADE = ${SHADOW_PIC.shade.toFixed(2)};
@@ -211,7 +211,7 @@ uniform vec4 uShadowBox, uShadowSiteBox, uShadowPeopleBox;
 ${SHADOW_READ_GLSL}
 uniform float uN, uP;
 uniform vec3 uSunDir, uSunCol, uAmbSky, uAmbGround, uDust, uRock, uBright, uDark, uGrass, uGrass2, uCanopy;
-uniform float uAmbPow, uAir, uFine, uBands, uTreeFar, uBare;
+uniform float uAmbPow, uAir, uFine, uBands, uBandScale, uTreeFar, uBare;
 varying vec2 vXZ; varying vec3 vWorld; varying float vDist;
 #ifdef AIR
 ${SKY_GLSL}
@@ -230,9 +230,15 @@ void main() {
   // THE CLIFFS' BANDS (a kind with bands: the canyons): layers of rock by this point's own height, about 25 m from one
   // to the next, a little wavy (a slow wave from the grain's picture, read once across the whole ground), the finer
   // ones fading with distance
-  if (uBands > 0.0) {
+  // (a kind whose bands are only its mesas' (the meadows): how much of a mesa's rock this is, land.EX's last channel)
+  #ifdef BANDS_RAISED
+  float bandK = texture2D(uEX, uv).a;
+  #else
+  float bandK = 1.0;
+  #endif
+  if (uBands > 0.0 && bandK > 0.0) {
     float wave = (texture2D(uDetail, vXZ / uP).b - 0.5) * 5.1;
-    tone = clamp(tone + uBands * rock * (sin(vWorld.y * 0.25 + wave) * 0.45 + sin(vWorld.y * 0.9) * 0.15 * (1.0 - smoothstep(250.0, 700.0, vDist))), -1.0, 1.0);
+    tone = clamp(tone + uBands * bandK * rock * (sin(vWorld.y * 0.25 * uBandScale + wave) * 0.45 + sin(vWorld.y * 0.9) * 0.15 * (1.0 - smoothstep(250.0, 700.0, vDist))), -1.0, 1.0);
   }
   n = normalize(n + vec3(d1.r - 0.5, 0.0, d1.g - 0.5) * (0.22 + 0.5 * rock) * nearA + vec3(d2.r - 0.5, 0.0, d2.g - 0.5) * (0.18 + 0.4 * rock) * nearB);
   vec3 base = mix(uDust, uRock, rock);
@@ -318,6 +324,8 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   const Q = GROUND_QUALITY[quality] || GROUND_QUALITY.medium, G = Q.grid, t0 = performance.now();
   const aniso = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy());
   const hTex = heightTexture(land), nmTex = byteTexture(land.NM, land.N, aniso), detail = detailTexture(aniso);
+  // (the mesas' own bands, on a kind whose bands are only its mesas': the raised land's mark in land.EX)
+  const bandsRaised = land.kind.bands === 'raised', exTex = bandsRaised ? byteTexture(land.EX, land.N, aniso) : null;
   // (the ground underfoot: made only on the level that draws it)
   const gritOn = !!(Q.fine && quality === 'high' && !lookOff('grit')), grit = gritOn ? byteTexture(gritPicture(), GRIT.size, aniso) : null;
   const sunDir = new THREE.Vector3(...look.sun).normalize();
@@ -333,7 +341,7 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
     uAmbSky: { value: col(look.ambient.sky) }, uAmbGround: { value: col(look.ambient.ground) }, uAmbPow: { value: look.ambient.power },
     uDust: { value: col(look.dust) }, uRock: { value: col(look.rock) }, uBright: { value: col(look.bright) }, uDark: { value: col(look.dark) },
     uGrass: { value: col(look.grass || look.dust) }, uGrass2: { value: col(look.grass2 || look.dust) },
-    uAir: { value: look.air ? 1 : 0 }, uBare: { value: land.kind.id === 'meadow' ? 1 : 0 }, uFine: { value: Q.fine }, uBands: { value: land.kind.bands ? 1 : 0 },
+    uAir: { value: look.air ? 1 : 0 }, uBare: { value: land.kind.id === 'meadow' ? 1 : 0 }, uFine: { value: Q.fine }, uBands: { value: land.kind.bands ? land.kind.bandsK || 1 : 0 }, uBandScale: { value: land.kind.bandScale || 1 }, uEX: { value: exTex },
     // (the woods' colour from afar and how far the trees themselves are drawn: set by src/planet/trees.js)
     uCanopy: { value: new THREE.Color(0, 0, 0) }, uTreeFar: { value: 1e9 },
     // (the ground underfoot, src/planet/grit.js: the kind's own stones, cracks, tufts and ripples)
@@ -352,7 +360,7 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   // (with air, the sky's own settings are shared, so the haze is the sky's colour exactly)
   if (look.air && sky && sky.uniforms) Object.assign(U, sky.uniforms);
   // (its spots of the picture marked as ground: the shadows are drawn there and only there, src/planet/groundshadow.js)
-  const material = takesShadows(new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: U, defines: { ...(look.air ? { AIR: 1 } : {}), ...(gritOn ? { GRIT: 1 } : {}) } }));
+  const material = takesShadows(new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: U, defines: { ...(look.air ? { AIR: 1 } : {}), ...(gritOn ? { GRIT: 1 } : {}), ...(bandsRaised ? { BANDS_RAISED: 1 } : {}) } }));
 
   // the grid: (G + 1)^2 corners, x and z in grid steps
   const pos = new Float32Array((G + 1) * (G + 1) * 3), idx = [];
@@ -414,6 +422,6 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   stats.buildMs = Math.round(performance.now() - t0);
   return {
     mesh, U, stats, update, light, shadows, sunAt,
-    dispose() { shadows.dispose(); if (grit) grit.dispose(); geo.dispose(); material.dispose(); hTex.dispose(); nmTex.dispose(); detail.dispose(); light.rt.dispose(); },
+    dispose() { shadows.dispose(); if (grit) grit.dispose(); geo.dispose(); material.dispose(); hTex.dispose(); nmTex.dispose(); detail.dispose(); if (exTex) exTex.dispose(); light.rt.dispose(); },
   };
 }

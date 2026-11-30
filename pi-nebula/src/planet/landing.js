@@ -22,8 +22,8 @@ import { SKIN } from '../flysolid.js';
 
 // the floor round the pad: a square this share of the level circle's radius each way (inside the circle, its corners
 // too, so all of it is level); the autopilot's height over the highest ground on its way (m), its speeds (m/s), and
-// how often along the way the ground is looked at (m)
-export const SETDOWN = { floor: 0.7, over: 40, speed: 28, near: 6, step: 25, lowOver: 1.0 };
+// how often along the way the ground is looked at (m: 8, so a spire, src/planet/shapes.js, is never stepped over)
+export const SETDOWN = { floor: 0.7, over: 40, speed: 28, near: 6, step: 8, lowOver: 1.0 };
 
 // the ship's nose for a pad: side on to the pods, its port side (its left: the Medic's ramps are on its sides) toward
 // them; with no pods, along +x
