@@ -27,7 +27,7 @@
 //   flightPath(from, to, T, { free })  the way a throw will go, worked out with the same steps as the flight itself (the
 //                                aiming arc: what the player sees is the throw they get)
 //   facing(ball, eye) -> { angle, tilt }   degrees between the side facing the eye and the eye; how far off upright
-import { COURT, WALLS } from './court.js';
+import { COURT, WALLS, housingAt } from './court.js';
 
 export const PHYS = {
   g: 9.81, r: COURT.ball.r,
@@ -44,6 +44,8 @@ export const PHYS = {
   outTurn: 4.0,        // rad/s: how fast a ball out of view turns back to face the camera
   outOf: 12,           // degrees: a resting ball out of view turns once it is this far off
   person: 0.3,         // a player's half width at the legs (m)
+  lip: 2.6,            // m/s/s: a loose ball on the floor inside a goal's housing is tipped back out at (more than
+                       // `slide`, so it rolls out however slowly it came in: WALLS 1)
   hz: 120,             // steps a second
 };
 const R = PHYS.r;
@@ -163,6 +165,8 @@ export function makeBalls({ rand = Math.random } = {}) {
         spin(b, dt);
         continue;
       }
+      // (no ball rests inside a goal's housing, where the player cannot reach it: it rolls back out, below)
+      if ((b.mode === 'rest' || b.mode === 'turn') && housingAt(b.p[0], b.p[2])) { b.mode = 'roll'; b.settleT = 0; b.still = 0; }
       if (b.mode === 'rest') {
         // at rest: out of view, turned back to face the camera (quietly); in view, never moved by itself
         if (!sees(b) && facing(b, eye).angle > PHYS.outOf) b.mode = 'turn';
@@ -195,6 +199,11 @@ export function makeBalls({ rand = Math.random } = {}) {
           const s2 = sp - PHYS.roll * dt; b.v[0] *= s2 / sp; b.v[2] *= s2 / sp;
           b.w = rolling(b, b.w[1] * Math.exp(-2 * dt)); b.settleT = 0;
         } else righting(b, dt, eye);
+        // A GOAL'S HOUSING TIPS A BALL OUT (WALLS 1): on the floor between a goal's cheeks, nearer the wall than its
+        // front, a loose ball is out of the player's reach; it never comes to rest there, but rolls back out onto the
+        // court, straight out of the goal's mouth, as if the housing's floor sloped out
+        const hg = housingAt(b.p[0], b.p[2]);
+        if (hg) { b.v[0] += hg.n[0] * PHYS.lip * dt; b.v[2] += hg.n[1] * PHYS.lip * dt; b.still = 0; }
         b.p[0] += b.v[0] * dt; b.p[2] += b.v[2] * dt;
         spin(b, dt);
         if (b.mode === 'roll' && b.settleT > 0) {

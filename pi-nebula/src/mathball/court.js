@@ -91,6 +91,18 @@ export function clampIn(x, z, d) {
   return [x, z];
 }
 
+// THE GOALS' HOUSINGS: the goal whose housing a point is in (between its cheeks, nearer the wall than its front, COURT.goal
+// out from the wall), or null. A loose ball there is out of the player's reach (she stops at the cheeks, about 0.9 m
+// from it), so its floor tips it back out onto the court (physics.js), and a tap there is a tap on the goal (hands.js)
+export function housingAt(x, z) {
+  const G = COURT.goal;
+  for (const g of GOALS) {
+    const dx = x - g.mid[0], dz = z - g.mid[1], front = dx * g.n[0] + dz * g.n[1], side = dx * g.u[0] + dz * g.u[1];
+    if (front < G.out && Math.abs(side) < G.w / 2 + G.cheek) return g;
+  }
+  return null;
+}
+
 // ── the light bar's track: round the court above the goals, from over the door going west first ────────────────────
 // (the south wall's west half, the SW goal's wall, the west wall, the NW goal's, the north wall, the NE goal's, the east
 // wall, the SE goal's, the south wall's east half: back over the door)

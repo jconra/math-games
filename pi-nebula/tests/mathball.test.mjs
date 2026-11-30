@@ -9,7 +9,8 @@ import { ruleOf, fits, goalsFor, checkSet, dealable, pickChange, crowded, wholeN
 import { makeBalls, facing, PHYS, qrand, flightPath, lobTime } from '../src/mathball/physics.js';
 import { makeRound, OTHER, ROUND, holdPoint, throwFrom } from '../src/mathball/game.js';
 import { simPlayer, playRound } from '../src/mathball/sim.js';
-import { COURT, GOALS, PORTS, STATIONS, TRACK, barAt, inside, WALLS, clampIn } from '../src/mathball/court.js';
+import { COURT, GOALS, PORTS, STATIONS, TRACK, barAt, inside, WALLS, clampIn, housingAt } from '../src/mathball/court.js';
+import { housed } from '../src/mathball/hands.js';
 import { seeded } from '../../mathwood-valley/src/levels/kit.js';
 import { SKILLS as SKILL_OF, skillOf } from '../src/mathball/skill.js';
 import { ROSTER, ROOM_CREW } from '../src/life.js';
@@ -454,4 +455,49 @@ test('a held ball is up in front of the player, and every throw leaves along its
     }
   }
   assert.ok(checked >= 5 && tossed >= 1, `${checked} throws checked, ${tossed} at the floor`);
+});
+
+// ── WALLS 1: no ball rests inside a goal's housing (between its cheeks, nearer the wall than its front) ───────────────
+test('a loose ball inside a goal\'s housing rolls back out onto the court and comes to rest where she can reach it', () => {
+  const G = COURT.goal;
+  // (the one rule: court.js housingAt is hands.js housed, the tap's rule)
+  for (let x = -4.8; x <= 4.8; x += 0.05) for (let z = -8.76; z <= 8.76; z += 0.05) assert.equal(!!housingAt(x, z), housed([x, 0, z], GOALS, G));
+  let n = 0;
+  for (const g of GOALS) for (const front of [0.25, 0.3, 0.4]) for (const side of [0, 0.6, -0.6, 1.2, -1.2, 1.45, -1.45]) for (const [eye, how] of [[[0, 2.6, 0], 'in view'], [[0, 2.6, 0], 'out of view']]) for (const v0 of [0, 0.4]) {
+    const W = makeBalls({ rand: seeded(3 + n) });
+    const p = [g.mid[0] + g.n[0] * front + g.u[0] * side, PHYS.r, g.mid[1] + g.n[1] * front + g.u[1] * side];
+    // (at rest there, or rolling slowly in toward the wall)
+    const b = W.add({ id: 1, num: 3, p, v: [-g.n[0] * v0, 0, -g.n[1] * v0], mode: v0 ? 'roll' : 'rest' });
+    n++;
+    let t = 0;
+    for (; t < 6 && !(b.mode === 'rest' && !housingAt(b.p[0], b.p[2])); t += 1 / 60) W.step(1 / 60, { eye, sees: () => how === 'in view' });
+    const at = `${g.key} ${front} out, ${side} across, ${how}, ${v0} m/s in`;
+    assert.equal(b.mode, 'rest', `${at}: at rest in ${t.toFixed(2)} s`);
+    assert.ok(!housingAt(b.p[0], b.p[2]), `${at}: out of the housing (${b.p.map((v) => v.toFixed(2))})`);
+    const fr = (b.p[0] - g.mid[0]) * g.n[0] + (b.p[2] - g.mid[1]) * g.n[1];
+    assert.ok(fr < 1.6, `${at}: just out of it (${fr.toFixed(2)} m from the wall), not across the court`);
+    assert.ok(t < 3, `${at}: out within 3 s (${t.toFixed(2)})`);
+    // (and where she stands in front of the mouth, held 0.42 + 0.3 m from the wall by its cheeks, it is in her reach)
+    if (Math.abs(side) <= G.w / 2) assert.ok(Math.hypot(fr - (G.out + 0.3), 0) < ROUND.reach, `${at}: in her reach from the mouth (${fr.toFixed(2)})`);
+  }
+  assert.equal(n, 4 * 3 * 7 * 2 * 2);
+});
+
+test('in 100 whole rounds no ball comes to rest inside a goal\'s housing', () => {
+  // (sim.js's stand-in player and its camera behind them, as playRound; before WALLS 1 these very rounds left 23 balls
+  // lying in a housing, in 21 of them, 281 s in all; MATHBALL_3.md counted 22 in 21)
+  const rand = seeded(5), dt = 1 / 30;
+  let restIn = 0, secs = 0, rounds = 0;
+  for (let r = 0; r < 100; r++) {
+    const G = makeRound({ set: LADDER[r % LADDER.length], rand, other: { level: 1 + (r % 3) } }), P = simPlayer({ rand });
+    const seen = new Set();
+    for (let t = 0; t < 200 && G.phase !== 'end'; t += dt) {
+      const S = P.S, eye = [S.x - Math.sin(S.heading) * 3, 2.6, S.z - Math.cos(S.heading) * 3];
+      const sees = (b) => { const dx = b.p[0] - eye[0], dz = b.p[2] - eye[2]; return (dx * Math.sin(S.heading) + dz * Math.cos(S.heading)) / (Math.hypot(dx, dz) || 1) > 0.55; };
+      const you = P.step(G, dt); G.step(dt, { eye, sees, you }); G.take();
+      for (const b of G.balls) if ((b.mode === 'rest' || b.mode === 'turn') && housingAt(b.p[0], b.p[2])) { seen.add(b); secs += dt; }
+    }
+    restIn += seen.size; if (seen.size) rounds++;
+  }
+  assert.equal(restIn, 0, `${restIn} balls in ${rounds} rounds rested in a housing, ${secs.toFixed(0)} s in all`);
 });
