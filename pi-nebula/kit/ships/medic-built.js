@@ -522,7 +522,9 @@ export function rampFoot(built) {
 // a ceiling light, the inner door into the cabin, shut), and the door: an airstair hinged at the sill, white outside
 // with a graphite edge, a round window and a lit keypad; open, it rests on the ground and its inside is a steep stair
 // (treads level, yellow nosings, side rails).
-export const CREWDOOR = { face: 2.74, inner: 1.35, top: 2.06, speed: 0.2, near: 7 };   // (five seconds down, and it starts sooner)
+// (speed: quick, as the airlock is to be (the game's maker, 2026-11-30: "it can open and close them quickly"; src/
+// airlock.js): two and a half seconds down, gently at both ends, and it starts sooner (near); it was five)
+export const CREWDOOR = { face: 2.74, inner: 1.35, top: 2.06, speed: 0.4, near: 7 };
 export const CREWSTAIR = (() => { const L = CREW.y[1] - CREW.y[0]; return { L, angle: PI / 2 + Math.asin(DECK / L) }; })();
 function crewPanel(acc, s, steps) {
   const [z0, z1] = CREW.z, e = 0.03, za = z0 + e, zb = z1 - e, L = CREWSTAIR.L - 0.008, T = 0.06, B = 0.05, xo = s * CREWDOOR.face;

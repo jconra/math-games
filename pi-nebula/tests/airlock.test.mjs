@@ -1,0 +1,123 @@
+// A SHIP'S AIRLOCK, ONE DOOR SHUT AT ALL TIMES (src/airlock.js; the game's maker, 2026-11-30: "I think the airlock should
+// keep one door closed at all times, but it can open and close them quickly"), tried by numbers: the Medic's airlock as
+// its blueprint has it, and its two doors moved as the kit moves a door (kit/layout.js updateDoors: opening at its
+// speed, shutting at 0.8 of it): the outer one the crew door's airstair (kit/ships/medic-built.js CREWDOOR.speed), the
+// inner one a cabin door (kit/shipparts/cabin/door.js: 1.6).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { AIRLOCK, airlockPlan, lockHalf, makeAirlock } from '../src/airlock.js';
+
+const BP = JSON.parse(readFileSync(new URL('../kit/ships/medic-open-bench.blueprint.json', import.meta.url), 'utf8'));
+const KIT = readFileSync(new URL('../kit/ships/medic-built.js', import.meta.url), 'utf8');
+const OUTER = +KIT.match(/export const CREWDOOR = \{[^}]*speed: ([\d.]+)/)[1], INNER = 1.6;
+const move = (t, goal, speed, dt) => (t < goal ? Math.min(goal, t + dt * speed) : Math.max(goal, t - dt * speed * 0.8));
+// (a little world of doors: step the rule, then the doors, as the game does each frame)
+function lock() {
+  const A = makeAirlock(), D = { o: 0, i: 0, both: 0 };
+  D.step = (dt, s) => { const g = A.step(dt, { outerT: D.o, innerT: D.i, lockOuter: 0, lockInner: 0, out: 0, in: 0, busyOuter: false, busyInner: false, outerLocked: false, ...s }); D.o = move(D.o, g.outer, OUTER, dt); D.i = move(D.i, g.inner, INNER, dt); if (D.o > 0 && D.i > 0) D.both++; return g; };
+  return D;
+}
+// (a small random number, the same every run)
+const rng = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+
+test('the Medic\'s airlock in its blueprint: its room, its door out and its door in', () => {
+  const A = airlockPlan(BP, 'airlock');
+  assert.deepEqual(A.rect, [1.0, 2.5, 2.5, 4.0]);
+  assert.deepEqual(A.outer, [2.5, 3.35], 'its door to the outside: the crew door (port)');
+  assert.deepEqual(A.inner, [1.0, 3.25], 'its door into the cabin');
+  assert.deepEqual(A.normal, [1, 0], 'out through it: to port');
+  assert.equal(airlockPlan(BP, 'nowhere'), null);
+  // (quick: the airstair a few seconds down, not the ramps' five; a cabin door's own speed)
+  assert.ok(OUTER >= 0.35 && 1 / OUTER <= 3, 'the crew door down in ' + (1 / OUTER).toFixed(1) + ' s');
+});
+
+test('where in it: the half nearer each door, its doorway out to the stair, and nowhere else', () => {
+  const A = airlockPlan(BP, 'airlock');
+  assert.equal(lockHalf(A, 2.3, 3.3), 'outer');
+  assert.equal(lockHalf(A, 1.2, 3.3), 'inner');
+  assert.equal(lockHalf(A, 2.8, 3.35), 'outer', 'in its doorway, at the outer door');
+  assert.equal(lockHalf(A, 2.8, 2.6), null, 'past its wall beside the doorway: outside it');
+  assert.equal(lockHalf(A, 3.1, 3.35), null, 'out on the stair');
+  assert.equal(lockHalf(A, 0.8, 3.3), null, 'in the cabin past the inner door');
+  assert.equal(lockHalf(A, 2.0, 3.3, -1.7), null, 'under it, on the ground');
+});
+
+test('walked through: in from the stair, the outer door shuts behind and the inner opens; out the same the other way', () => {
+  const D = lock(), dt = 1 / 60;
+  // (someone outside comes near: the outer door comes down; nobody aboard wants the inner)
+  for (let k = 0; k < 60 * 4; k++) D.step(dt, { out: 1 });
+  assert.equal(D.o, 1); assert.equal(D.i, 0);
+  // (up the stair, into the airlock's outer half: still open; on into its inner half: it shuts, then the inner opens)
+  for (let k = 0; k < 60; k++) D.step(dt, { lockOuter: 1, busyOuter: k < 30 });
+  assert.equal(D.o, 1);
+  let tShut = null, tIn = null;
+  for (let k = 0; k < 60 * 8; k++) { D.step(dt, { lockInner: 1 }); if (tShut === null && D.o === 0) tShut = k * dt; if (tIn === null && D.i >= 1) tIn = k * dt; }
+  assert.ok(tShut !== null && tIn !== null && tIn > tShut, 'shut, then the inner open');
+  assert.ok(tIn < 4.5, 'quick: the inner open ' + tIn.toFixed(2) + ' s after she crossed its middle');
+  // (and out: from the cabin to the inner door, into the airlock's outer half: the inner shuts, the outer comes down)
+  for (let k = 0; k < 60 * 2; k++) D.step(dt, { in: 1 });
+  assert.equal(D.i, 1);
+  for (let k = 0; k < 60 * 6; k++) D.step(dt, { lockOuter: 1 });
+  assert.equal(D.i, 0); assert.equal(D.o, 1);
+  assert.equal(D.both, 0, 'never both open');
+});
+
+test('a door never shuts on anyone: someone on the stair (or in the inner doorway) holds it open', () => {
+  const D = lock(), dt = 1 / 60;
+  for (let k = 0; k < 60 * 4; k++) D.step(dt, { out: 1 });
+  for (let k = 0; k < 60 * 10; k++) { D.step(dt, { lockInner: 1, busyOuter: true }); assert.equal(D.o, 1); }
+  assert.equal(D.i, 0, 'the inner waits');
+  for (let k = 0; k < 60 * 6; k++) D.step(dt, { lockInner: 1 });
+  assert.equal(D.i, 1);
+  for (let k = 0; k < 60 * 10; k++) { D.step(dt, { lockOuter: 1, busyInner: true }); assert.equal(D.i, 1); }
+  assert.equal(D.both, 0);
+});
+
+test('a door that cannot open (the crew door on a world with air): never opened; whoever is in the airlock gets the inner', () => {
+  const D = lock(), dt = 1 / 60;
+  for (let k = 0; k < 60 * 6; k++) D.step(dt, { out: 2, lockOuter: 1, outerLocked: true });
+  assert.equal(D.o, 0); assert.equal(D.i, 1);
+});
+
+test('never both open, and nobody in it waits for good: 20,000 random comings and goings', () => {
+  const R = rng(7), dt = 1 / 30;
+  let worst = 0;
+  for (let run = 0; run < 40; run++) {
+    const D = lock();
+    // (each person: where they are and how long they stay there; the busy flags now and then, never for long)
+    const P = Array.from({ length: 1 + Math.floor(R() * 4) }, () => ({ at: 'away', left: 0, waited: 0 }));
+    const places = ['away', 'out', 'lockOuter', 'lockInner', 'in'];
+    for (let k = 0; k < 500; k++) {
+      const s = { out: 0, in: 0, lockOuter: 0, lockInner: 0, busyOuter: R() < 0.05, busyInner: R() < 0.05 };
+      for (const p of P) {
+        if ((p.left -= dt) <= 0) { p.at = places[Math.floor(R() * places.length)]; p.left = R() * 8; p.waited = 0; }
+        if (p.at !== 'away') s[p.at]++;
+      }
+      D.step(dt, s);
+      // (someone in the airlock: how long until the door they want stands open)
+      for (const p of P) {
+        if (p.at !== 'lockOuter' && p.at !== 'lockInner') continue;
+        if ((p.at === 'lockOuter' ? D.o : D.i) >= 1) p.waited = 0; else p.waited += dt;
+        worst = Math.max(worst, p.waited);
+      }
+    }
+    assert.equal(D.both, 0, 'run ' + run + ': both open in ' + D.both + ' frames');
+  }
+  // (the longest wait in the airlock: the other door's hold, then both doors' way shut and open, and its busy moments)
+  const bound = AIRLOCK.hold + 1 / (OUTER * 0.8) + 1 / OUTER + 1 / (INNER * 0.8) + 1 / INNER + 2;
+  assert.ok(worst < bound, 'the longest wait in the airlock ' + worst.toFixed(2) + ' s, under ' + bound.toFixed(2));
+});
+
+test('two in it standing still, one in each half: each gets their door in turn, again and again', () => {
+  const D = lock(), dt = 1 / 30, seen = { o: 0, i: 0 };
+  let was = '';
+  for (let k = 0; k < 30 * 60; k++) {
+    D.step(dt, { lockOuter: 1, lockInner: 1, out: 3, in: 2 });
+    const now = D.o >= 1 ? 'o' : D.i >= 1 ? 'i' : '';
+    if (now && now !== was) seen[now]++;
+    if (now) was = now;
+  }
+  assert.ok(seen.o >= 4 && seen.i >= 4, 'turns in a minute: outer ' + seen.o + ', inner ' + seen.i);
+  assert.equal(D.both, 0);
+});
