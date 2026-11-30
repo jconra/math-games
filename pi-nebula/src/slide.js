@@ -12,6 +12,29 @@
 //     (false where only a part with no frame of its own may be met: a planet's rocks, the wreck, the pods)
 // a person walking head on into a door's frame is eased sideways into the opening, up to `most` (m), in steps of `step`
 export const NUDGE = { most: 0.24, step: 0.02 };
+
+// A BODY AS THE WALLS FEEL IT (walls.js free, at each of its heights): its middle, a ring of 8 points r out, and, since
+// a wall one voxel thick fitted between her middle and the ring's corner points (0.1 m voxels, r 0.28: the points
+// fall 0.198 m apart across a wall along x or z, so she could stand with such a wall through her and slide along it
+// through a door's jamb: RAMP 2's review, Y5; WALLS 1), more points between: on the four corner lines out to the
+// ring's corner points, and on the four straight lines out from those to the ring, as many as keep every gap across
+// a wall along the walls' two ways under one voxel. bodyPoints(r, vs) -> [u0, v0, u1, v1, ...]: the offsets from her
+// middle in the walls' own frame (the ring first, as it always was), for a body r in half width among voxels vs
+// across (the station's 0.1, a ship's cabin's 0.05). Made once for each pair.
+const POINTS = new Map();
+export function bodyPoints(r, vs) {
+  const key = Math.round(r * 1e4) * 1e5 + Math.round(vs * 1e4);
+  let P = POINTS.get(key); if (P) return P;
+  const out = [], h = Math.SQRT1_2, gap = vs * 0.99;
+  for (let i = 0; i < 8; i++) out.push(Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r);
+  // (across a wall along x or z the ring's points fall at 0, r h (its corner points) and r: between 0 and r h, points
+  // on the corner lines; between r h and r, points on the straight lines)
+  const n1 = Math.max(0, Math.ceil(r * h / gap) - 1), n2 = Math.max(0, Math.ceil(r * (1 - h) / gap) - 1);
+  for (let j = 1; j <= n1; j++) { const d = r * j / (n1 + 1); for (let i = 1; i < 8; i += 2) out.push(Math.cos(i * Math.PI / 4) * d, Math.sin(i * Math.PI / 4) * d); }
+  for (let j = 1; j <= n2; j++) { const d = r * h + r * (1 - h) * j / (n2 + 1); for (let i = 0; i < 8; i += 2) out.push(Math.cos(i * Math.PI / 4) * d, Math.sin(i * Math.PI / 4) * d); }
+  P = Float64Array.from(out); POINTS.set(key, P);
+  return P;
+}
 // (the corner rule's look along the face for an opening, before the small steps are walked: points this far along it,
 // no further apart than the narrowest opening's band for her middle it must not miss (a gap 4 cm wider than her))
 const LOOK = [0.04, 0.08, 0.12, 0.16, 0.2, 0.24];

@@ -1,7 +1,7 @@
 // A STEP THAT MEETS A WALL (src/slide.js, walls.js move's slide for everyone who walks), tried by numbers on made-up
 // floor plans (lifted from RAMP 2's review, rigs/ramp-2/review-scripts/pure-rule/plans.mjs), against main's own slide
-// (9f85c86 walls.js, lifted below as the measure). A body is felt as walls.js feels one: its middle and a ring of 8
-// points 0.28 m out; a wall a solid shape, or 0.1 m voxels of one (a slanted or round wall is then a staircase). The
+// (9f85c86 walls.js, lifted below as the measure). A body is felt as walls.js feels one: its middle, a ring of 8
+// points 0.28 m out and the points between (slide.js bodyPoints, for 0.1 m voxels: WALLS 1); a wall a solid shape, or 0.1 m voxels of one (a slanted or round wall is then a staircase). The
 // walker is the player's own (src/player.js: up to pace at 9 m/s/s, turned at 10 rad/s, and held up: ready to set off
 // again at no more than it got and 0.3 m/s), its frame's move taken in walls.js move()'s strides of 0.05 m, the stick
 // held or wandering (a thumb: the aim flicked by up to 0.5 rad every few frames), at 60, 30 and 15 frames a second.
@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeSlide, NUDGE } from '../src/slide.js';
+import { makeSlide, NUDGE, bodyPoints } from '../src/slide.js';
 
 const R = 0.28, STRIDE = 0.05, TURN = 10, ACCEL = 9, D = Math.PI / 180;
 
@@ -66,11 +66,11 @@ const PLAN = {
 };
 // the plan turned by yaw. square: the walls' frame is known (a part stood somewhere else, or the station's walls along x
 // and z); not: walls turned off the frame with none to say so (a rock), the ring the world's
-function world(plan, yaw = 0, square = true) {
+function world(plan, yaw = 0, square = true, P = bodyPoints(R, 0.1)) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const toPlan = (x, z) => [c * x - s * z, s * x + c * z], toWorld = (lx, lz) => [c * lx + s * lz, -s * lx + c * lz];
   const ring = [];
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, wx = Math.cos(a) * R, wz = Math.sin(a) * R; ring.push(square ? [wx, wz] : toPlan(wx, wz)); }
+  for (let i = 0; i < P.length; i += 2) { const wx = P[i], wz = P[i + 1]; ring.push(square ? [wx, wz] : toPlan(wx, wz)); }
   const free = (x, z) => { const [lx, lz] = toPlan(x, z); if (plan.solid(lx, lz) || !plan.floor(lx, lz)) return false; for (const [u, v] of ring) if (plan.solid(lx + u, lz + v)) return false; return true; };
   const W = { toPlan, toWorld, free, calls: 0, fr: yaw && square ? { c, s } : null, square };
   W.tryStep = (p, sx, sz) => { W.calls++; const x = p.x + sx, z = p.z + sz; if (!free(x, z)) return false; p.x = x; p.z = z; return true; };
@@ -85,8 +85,8 @@ function wander(base, amp, seed) {
 // one walk: aim(frame) the heading in the plan (rad from -x toward +z); goal(lx, lz). The frames' places, how far beyond
 // her step any frame moved her (beyond), every frame free, reversals (a frame's move against the last), the most ground
 // covered over 15 frames against the walking given (win), stuck for good (the last second under 1 cm, no goal)
-function walk(rule, plan, { yaw = 0, square = true, start, aim, speed = 1.5, fps = 60, secs = 6, goal = null }) {
-  const W = world(plan, yaw, square), seen = [], blocked = rule === 'main' ? mainSlide(W.tryStep, STRIDE) : makeSlide(W.tryStep, STRIDE, (kind, k) => seen.push(kind));
+function walk(rule, plan, { yaw = 0, square = true, start, aim, speed = 1.5, fps = 60, secs = 6, goal = null, pts = undefined }) {
+  const W = world(plan, yaw, square, pts), seen = [], blocked = rule === 'main' ? mainSlide(W.tryStep, STRIDE) : makeSlide(W.tryStep, STRIDE, (kind, k) => seen.push(kind));
   const dt = 1 / fps, [wx, wz] = W.toWorld(...start), pos = { x: wx, y: 0, z: wz }, tr = [], given = [];
   let heading = aim(0), want = 0, beyond = 0, beyondNoNudge = 0, inWall = 0, rev = 0, revMost = 0, pdx = 0, pdz = 0, ok = false, frame = -1;
   const N = Math.round(secs / dt);
@@ -118,11 +118,15 @@ test('walls.js walks everyone through the slide, the frame and whether its walls
   // (the one place a step that meets a wall is decided: if move() stopped calling it, the catch at the Medic's door
   // would come back with every other test here passing)
   const src = readFileSync(new URL('../src/walls.js', import.meta.url), 'utf8');
-  assert.match(src, /import \{ makeSlide, NUDGE \} from '\.\/slide\.js';/);
+  assert.match(src, /import \{ makeSlide, NUDGE, bodyPoints \} from '\.\/slide\.js';/);
   assert.match(src, /const blocked = makeSlide\(tryStep, BODY\.stride\), ownWalls = solid\.length > 0;/);
   const move = src.slice(src.indexOf('function move('), src.indexOf('return Math.hypot(pos.x - x0, pos.z - z0);'));
   assert.match(move, /if \(tryStep\(pos, sx, sz, r, doorsOpen\)\) continue;/);
   assert.match(move, /if \(!blocked\(pos, sx, sz, fr, r, doorsOpen, fr !== null \|\| ownWalls\)\) break;/);
+  // (and free() feels a body at slide.js's points, for her half width and the voxels near her: WALLS 1)
+  const free = src.slice(src.indexOf('function free('), src.indexOf('function tryStep('));
+  assert.match(free, /_P = bodyPoints\(r, _vs\)/);
+  assert.match(free, /for \(let i = 0; i < P\.length; i \+= 2\) if \(full\(/);
 });
 
 test('flat walls, inside corners and corridors: main\'s own walk, frame for frame', () => {
@@ -263,4 +267,47 @@ test('pressed into a flat wall: head on, main\'s tries step for step; off square
   const p3 = { x: 2.97 + R + 0.001, y: 0, z: 0 };
   assert.equal(blocked(p3, -L * Math.sin(0.2), L * Math.cos(0.2), null, R, false, true), true);
   assert.equal(calls.length, 1 + 2, 'the greater part, then main\'s two parts');
+});
+
+// ── WALLS 1: a wall one voxel thick (RAMP 2's review, Y5) ──────────────────────────────────────────────────────────
+// (the ring alone, as walls.js felt a body before: its middle and 8 points r out)
+const ringOnly = (r) => { const o = []; for (let i = 0; i < 8; i++) o.push(Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r); return Float64Array.from(o); };
+
+test('a body\'s points: no wall one voxel thick along x or z fits between them, for every half width and voxel the game uses', () => {
+  // (a voxel's wall is a slab [a, a + vs) across one of the walls' ways; anywhere it crosses her body (a < r, a + vs >
+  // -r), one of her points falls in it. The body's halves: 0.15 (a ship's cabin), 0.18 to 0.26 (the station's people),
+  // 0.2 (the Hauler's bridge), 0.28 (a person), 0.32 (a way worked out); voxels 0.05 (a cabin, the bridge, a ship's
+  // lift) and 0.1 (the station))
+  for (const r of [0.15, 0.18, 0.2, 0.22, 0.26, 0.28, 0.32]) for (const vs of [0.05, 0.06, 0.1]) {
+    const P = bodyPoints(r, vs), xs = [0];
+    for (let i = 0; i < P.length; i += 2) { assert.ok(Math.hypot(P[i], P[i + 1]) <= r + 1e-12, 'no point outside her'); xs.push(P[i], P[i + 1]); }
+    for (let i = 0; i < 16; i++) assert.equal(P[i], ringOnly(r)[i], 'the ring first, as it was');
+    for (let a = -r - vs + 1e-4; a < r; a += 0.0007) assert.ok(xs.some((x) => x >= a && x < a + vs), `r ${r}, voxels ${vs}: a wall [${a.toFixed(4)}, ${(a + vs).toFixed(4)}) is felt`);
+    // (and the ring alone misses one wherever its gaps are wider than a voxel: the test can fail)
+    if (r * Math.SQRT1_2 > vs) { const o = ringOnly(r), q = [0]; for (const v of o) q.push(v); assert.ok(!q.some((x) => x >= 1e-4 && x < 1e-4 + vs), `r ${r}, voxels ${vs}: the ring alone misses a wall`); }
+  }
+  // (how many: a person among the station's voxels 12 points (the ring and four), a ship's cabin's body 16)
+  assert.equal(bodyPoints(0.28, 0.1).length / 2, 12);
+  assert.equal(bodyPoints(0.15, 0.05).length / 2, 16);
+});
+
+test('the review\'s case: through a doorway in a wall one voxel thick, the thumb swinging: never stood with the wall through her', () => {
+  // (Y5: a 0.7 m doorway in a 0.1 m wall of voxels, 5 m/s at 30 frames a second, the stick swinging up to 1 rad: with
+  // the ring alone she ended up with the wall between her middle and her ring's corner points and slid along it through
+  // the jamb. The nearest the wall comes to her middle in any frame)
+  const plan = { solid: vox((x, z) => x <= 0 && x >= -0.1 && Math.abs(z) > 0.35), floor: all };
+  const near = (x, z) => { let d = Infinity; const i0 = Math.floor(x / 0.1), j0 = Math.floor(z / 0.1); for (let i = i0 - 4; i <= i0 + 4; i++) for (let j = j0 - 4; j <= j0 + 4; j++) { if (!plan.solid((i + 0.5) * 0.1, (j + 0.5) * 0.1)) continue; const dx = Math.max(i * 0.1 - x, 0, x - (i + 1) * 0.1), dz = Math.max(j * 0.1 - z, 0, z - (j + 1) * 0.1); d = Math.min(d, Math.hypot(dx, dz)); } return d; };
+  let oldMost = Infinity, newMost = Infinity, through = 0, n = 0;
+  for (const z of [-0.2, 0, 0.2]) for (const phi of angles(-40, 40, 10)) for (const amp of [0.5, 1]) for (const fps of [30, 60]) for (const seed of [1, 2, 3]) {
+    const o = { start: [1.2, z], aim: wander(phi, amp, seed * 97 + n), fps, speed: 5, secs: 4 };
+    const old = walk('mend', plan, { ...o, pts: ringOnly(R) }), now = walk('mend', plan, o);
+    n++;
+    for (const [x, zz] of old.tr) oldMost = Math.min(oldMost, near(x, zz));
+    for (const [x, zz] of now.tr) newMost = Math.min(newMost, near(x, zz));
+    if (now.tr.some(([x]) => x < -0.3)) through++;
+    assert.equal(now.inWall, 0);
+  }
+  assert.ok(oldMost < 0.05, `with the ring alone the wall came within ${oldMost.toFixed(3)} m of her middle`);
+  assert.ok(newMost >= 0.09, `the wall never nearer her middle than 0.09 m (${newMost.toFixed(3)})`);
+  assert.ok(through > n / 4, `and she still walks through the doorway (${through} of ${n})`);
 });

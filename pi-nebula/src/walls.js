@@ -53,7 +53,7 @@
 import * as THREE from 'three';
 import { makeVoxels, makeVoxelsSoon } from '../kit/bake.js';
 import { frameOf } from './standing.js';
-import { makeSlide, NUDGE } from './slide.js';
+import { makeSlide, NUDGE, bodyPoints } from './slide.js';
 
 export const BODY = {
   r: 0.28,                       // a person's half width (m)
@@ -173,15 +173,33 @@ export function makeWalls(built, { voxel = 0.1, portals = null, apart = [], grou
     }
     return r;
   }
+  // (radiusAt, and the finest voxels of the parts a person is in or beside, kept in _vs: a ship's cabin's are finer
+  // than the station's)
+  function bodyAt(x, y, z, r) {
+    for (const L of extra) {
+      const fr = L.fr; let lx = x, lz = z, u = y - L.dy;
+      if (fr) { const dx = x - fr.x, dz = z - fr.z; lx = fr.c * dx - fr.s * dz; lz = fr.s * dx + fr.c * dz; u -= fr.y; }
+      if (lx >= L.box.min.x && lx <= L.box.max.x && lz >= L.box.min.z && lz <= L.box.max.z && u >= L.box.min.y - 2 && u <= L.box.max.y && live(L)) {
+        if (L.V && L.vs < _vs) _vs = L.vs;
+        if (L.r && L.r < r && u >= L.box.min.y) r = L.r;
+      }
+    }
+    return r;
+  }
   // (in or beside a part stood somewhere else, a ship set down crooked, the ring of points a person is felt at is turned
   // with that part: so every question asked of its walls is the very one asked when it stands as it was made, and a
   // person fits its doors and slides along its walls exactly as they did)
+  // (the points a body is felt at: src/slide.js bodyPoints, for her half width there and the finest voxels near her: a
+  // wall one voxel thick never fits between them. WALLS 1)
+  let _pr = -1, _pv = -1, _P = null, _vs = voxel;
   function free(x, y, z, r = BODY.r, doorsOpen = false) {
-    if (extra.length) r = radiusAt(x, y, z, r);
-    const fr = turned ? frameAtXZ(x, z) : null, c = fr ? fr.c : 1, s = fr ? fr.s : 0;
+    _vs = voxel;
+    if (extra.length) r = bodyAt(x, y, z, r);
+    if (r !== _pr || _vs !== _pv) { _P = bodyPoints(r, _vs); _pr = r; _pv = _vs; }
+    const P = _P, fr = turned ? frameAtXZ(x, z) : null, c = fr ? fr.c : 1, s = fr ? fr.s : 0;
     for (const h of BODY.heights) {
       if (full(x, y + h, z)) return false;
-      for (let i = 0; i < 8; i++) if (full(x + (c * RX[i] + s * RZ[i]) * r, y + h, z + (c * RZ[i] - s * RX[i]) * r)) return false;
+      for (let i = 0; i < P.length; i += 2) if (full(x + c * P[i] + s * P[i + 1], y + h, z + c * P[i + 1] - s * P[i])) return false;
     }
     if (doorAt(x, y, z, r, doorsOpen)) return false;
     // something low in the way (a bed, a chair's seat, a table's top): too tall to step onto
@@ -571,7 +589,7 @@ export function makeWalls(built, { voxel = 0.1, portals = null, apart = [], grou
   // bridge to the Hauler gives one from the airlock to the Hauler's rooms, src/dockwalk.js)
   function add(key, { solid: S = [], up: U = [], doors: D = [], when = null, voxel: vs = voxel, r = null, at = null, box: vbox = null, voxels = null, floors = null } = {}) {
     drop(key);
-    const t = performance.now(), L = { key, when, r, V: S.length ? voxels || makeVoxels(S, vs, vbox) : null, F: floors || makeFloors(U), box: new THREE.Box3(), doors: [], dy: 0, fr: null };
+    const t = performance.now(), L = { key, when, r, vs, V: S.length ? voxels || makeVoxels(S, vs, vbox) : null, F: floors || makeFloors(U), box: new THREE.Box3(), doors: [], dy: 0, fr: null };
     for (const g of [...S, ...U]) { if (!g.boundingBox) g.computeBoundingBox(); L.box.union(g.boundingBox); }
     L.box.expandByScalar(0.6); L.wbox = L.box;
     for (const d of D) { const e = { D: d.D, box: d.box, locked: false, part: key, when }; L.doors.push(e); doors.push(e); }
