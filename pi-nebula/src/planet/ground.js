@@ -112,7 +112,10 @@ float hazeAmt(vec3 eye, vec3 p) {
 // ship the land is as it was, and the trees in the middle distance never fade to pale ghosts)
 float horizonAmt(vec3 eye, vec3 p) {
   float h0 = max(eye.y - uHazeBase, 0.0), edge = sqrt(2.0 * ${CURVE.toFixed(1)} * (h0 + 1.5));
-  return ${HORIZON_HAZE.toFixed(2)} * smoothstep(${HORIZON_FROM.toFixed(2)}, 1.0, distance(eye, p) / edge) * (1.0 - smoothstep(4.0, 12.0, h0));
+  // (only where the land meets the sky: what stands up well above the horizon as she sees it, over the planet's curve,
+  // a mesa or a spire a few hundred metres off, is not washed out by it: they stood up as pale ghosts)
+  float dd = max(distance(eye.xz, p.xz), 1.0), rise = (p.y - dd * dd * ${(0.5 / CURVE).toExponential(6)} - eye.y) / dd;
+  return ${HORIZON_HAZE.toFixed(2)} * smoothstep(${HORIZON_FROM.toFixed(2)}, 1.0, distance(eye, p) / edge) * (1.0 - smoothstep(4.0, 12.0, h0)) * (1.0 - smoothstep(0.015, 0.05, rise));
 }
 `;
 
