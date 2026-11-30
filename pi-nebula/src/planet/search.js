@@ -22,7 +22,7 @@
 import { openPanel } from '../jobs/panel.js';
 import * as E from '../jobs/engine.js';
 import { JOB as SENSORS, sensorsHead, labPilot } from '../jobs/sensors.js';
-import { guideColour } from './guideplan.js';
+import { guideColour, arriveTop } from './guideplan.js';
 import { makeWreckGuide } from './guide.js';
 
 // the ship as it comes out over the planet: how high over the ground under it and the ground on the way ahead (m), how
@@ -41,9 +41,9 @@ export function makeSearch({ scene, ground, land, wreck, pods = null, cfg = null
     facts = { ...f };
     const l = Math.hypot(ahead[0], ahead[1]) || 1, fx = ahead[0] / l, fz = ahead[1] / l, rx = -fz, rz = fx;
     const x = wreck.x - (rx * f.x + fx * f.y) * f.unit, z = wreck.z - (rz * f.x + fz * f.y) * f.unit;
-    // (over the highest ground under it and on the way ahead to the wreck: nothing in the way of the first look)
-    let top = land.heightAt(x, z);
-    for (let k = 1; k <= 8; k++) top = Math.max(top, land.heightAt(x + (wreck.x - x) * k / 10, z + (wreck.z - z) * k / 10));
+    // (over the highest ground under it, on the way ahead to the wreck and round its own spot: nothing in the way of the
+    // first look, and no spire's crown beside it: src/planet/guideplan.js arriveTop)
+    const top = arriveTop(land, x, z, wreck.x, wreck.z);
     const y = top + ARRIVE.up, d = 200;
     place([x, y, z], [x + fx * d, y - Math.tan(ARRIVE.down) * d, z + fz * d]);
   }

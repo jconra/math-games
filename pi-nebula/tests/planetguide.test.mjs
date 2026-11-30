@@ -5,8 +5,9 @@
 //   node --test pi-nebula/tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guideColour, groundColours, oklab, offsetTo, shipFrame, aheadOfYaw, radarDot, distWords, edgeSpot, inBox, WAY_COLOURS, STAND } from '../src/planet/guideplan.js';
+import { guideColour, groundColours, oklab, offsetTo, shipFrame, aheadOfYaw, radarDot, distWords, edgeSpot, inBox, WAY_COLOURS, STAND, arriveTop, ARRIVE_ROUND } from '../src/planet/guideplan.js';
 import { makeLand } from '../src/planet/land.js';
+import { wreckSite } from '../src/planet/wreck.js';
 import * as E from '../src/jobs/engine.js';
 import { JOB as sensors, sensorsMap, SQUARE } from '../src/jobs/sensors.js';
 import { seeded } from '../../mathwood-valley/src/levels/kit.js';
@@ -159,4 +160,34 @@ test('setting down: the autopilot\'s way down, from out of the jump half a kilom
     assert.ok(low > -0.3, `seed ${seed}: through the ground by ${low.toFixed(2)} m on the way`);
     assert.ok(t < 120, `seed ${seed}: ${t.toFixed(0)} s`);
   }
+});
+
+test('coming out over the planet: the ship is put clear of the ground under it, ahead of it and beside it (a spire standing by its spot)', () => {
+  // a stand-in land: level at 10 m, one column 90 m tall and 8 m in radius standing 15 m to the side of the spot,
+  // off the line to the wreck (which lies 500 m ahead)
+  const column = { heightAt: (x, z) => (Math.hypot(x - 15, z) <= 8 ? 100 : 10) };
+  assert.equal(arriveTop(column, 0, 0, 0, -500), 100, 'the column beside the spot is seen');
+  const level = { heightAt: () => 10 };
+  assert.equal(arriveTop(level, 0, 0, 0, -500), 10, 'level ground: its own height');
+  // a rise on the line ahead is still seen (as before), and one far off to the side is not the ship's concern
+  const ahead = { heightAt: (x, z) => (Math.hypot(x, z + 200) <= 20 ? 60 : 10) };
+  assert.equal(arriveTop(ahead, 0, 0, 0, -500), 60);
+  const far = { heightAt: (x, z) => (Math.hypot(x - 80, z) <= 8 ? 100 : 10) };
+  assert.equal(arriveTop(far, 0, 0, 0, -500), 10);
+  assert.ok(ARRIVE_ROUND.length >= 2 && Math.max(...ARRIVE_ROUND) >= 20, 'it looks round out to a ship\'s own length at least');
+  // on a real canyon as the game makes it (seed 3: with only the line ahead looked at, some arrivals there came out
+  // against a spire): wherever a card can put the ship, no ground within 15 m of it stands within 3 m of the ship's
+  // own height, or over it
+  const land = makeLand(3, { kind: 'canyon' }), w = wreckSite(land, 3);
+  let n = 0, hit = 0, before = 0;
+  for (let h = 0; h < 8; h++) for (let cx = -9; cx <= 9; cx += 3) for (let cy = -9; cy <= 9; cy += 3) {
+    if (!cx && !cy) continue;
+    const a = h * Math.PI / 4, fx = Math.cos(a), fz = Math.sin(a);
+    const x = w.x - (-fz * cx + fx * cy) * 100, z = w.z - (fx * cx + fz * cy) * 100, y = arriveTop(land, x, z, w.x, w.z) + 45;
+    let line = land.heightAt(x, z); for (let k = 1; k <= 8; k++) line = Math.max(line, land.heightAt(x + (w.x - x) * k / 10, z + (w.z - z) * k / 10));
+    let hi = -Infinity; for (let r = 2; r <= 15; r++) for (let q = 0; q < 24; q++) hi = Math.max(hi, land.heightAt(x + Math.cos(q * 0.2618) * r, z + Math.sin(q * 0.2618) * r));
+    n++; if (hi > y - 3) hit++; if (hi > line + 45 - 3) before++;
+  }
+  assert.ok(before > 0, 'this canyon has spots where the line ahead alone is not enough (else the check below proves nothing)');
+  assert.equal(hit, 0, `${hit} of ${n} arrivals came out against the ground beside them`);
 });

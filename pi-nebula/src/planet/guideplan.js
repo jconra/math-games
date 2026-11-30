@@ -120,3 +120,15 @@ export function edgeSpot(sx, sy, box, behind = false) {
 }
 // is a place on the screen inside the box (with room for the marker over it)?
 export const inBox = (sx, sy, box) => sx >= box.left && sx <= box.right && sy >= box.top && sy <= box.bottom;
+
+// WHERE THE SHIP COMES OUT OVER THE PLANET (src/planet/search.js put): the highest ground it must be clear of: under it,
+// on the way ahead to the wreck, and round its own spot (twelve ways round at each of ARRIVE_ROUND metres). A lava core
+// spire's crown is 12 to 40 m across and up to 95 m tall: with only the line ahead looked at, about 3 arrivals in
+// 1,000 on a canyon came out level with a crown standing 10 to 20 m beside the ship (a second reader's sweep, 2026-11-30).
+export const ARRIVE_ROUND = [10, 20];
+export function arriveTop(land, x, z, wx, wz) {
+  let top = land.heightAt(x, z);
+  for (let k = 1; k <= 8; k++) top = Math.max(top, land.heightAt(x + (wx - x) * k / 10, z + (wz - z) * k / 10));
+  for (const r of ARRIVE_ROUND) for (let a = 0; a < 12; a++) top = Math.max(top, land.heightAt(x + Math.cos(a * Math.PI / 6) * r, z + Math.sin(a * Math.PI / 6) * r));
+  return top;
+}
