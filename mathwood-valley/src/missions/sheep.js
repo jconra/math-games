@@ -52,6 +52,7 @@ import { sheepSum } from '../math/jobsums.js';
 import { readAloud } from '../math/skill.js';
 import { speakLine } from '../ui/storeslip.js';
 import { nudgeHelp } from '../ui/askhelp.js';
+import { SHEEP_FLOCK, FLEECE } from '../pastureways.js';   // (the flock's numbers and fleeces: plain, shared with Pi Nebula's planets)
 
 export const SHEEP = {
   near: 44,              // the job's card shows within this many metres of the sheep pasture's middle
@@ -78,11 +79,10 @@ export const SHEEP = {
   tapGuard: 0.35,        // seconds after the bottles come up during which a click on them is ignored (on a touch screen
                          // the tap that opened them sends a click of its own, which would land on a bottle)
   helpAfter: 12000,      // ms near the flock without a dose before help is offered (reading sums takes longer than a number)
-  rest: [3, 10],         // seconds a sheep stands before it ambles a few steps
+  rest: SHEEP_FLOCK.rest,   // seconds a sheep stands before it ambles a few steps (src/pastureways.js)
 };
 
-// each sheep's fleece: a colour laid over the file's own (a little over 1 brightens it)
-const FLEECE = [[1.2, 1.18, 1.12], [1.14, 1.1, 1.0], [1.22, 1.2, 1.16], [1.1, 1.06, 0.98], [1.18, 1.15, 1.06], [1.16, 1.14, 1.1]];
+// each sheep's fleece: a colour laid over the file's own (a little over 1 brightens it): src/pastureways.js FLEECE
 
 // ── THE SUM CARD OVER A SHEEP ────────────────────────────────────────────────────────────────────────────────────
 // a cream card with dark ink (the cattle's look), one line, or two for a step of solving for x (the line before it small
@@ -159,13 +159,13 @@ export function makeSheepJob({ W, animals, farm, P, I, camera, canvas, rider, hu
   // ── THE SHEEP ──────────────────────────────────────────────────────────────────────────────────────────────────
   SH.ready = animals.need('sheep').then(() => {
     if (disposed) return;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < SHEEP_FLOCK.size; i++) {
       // (fleece from cream to white, a touch brighter than the file's grey wool, so the flock reads as sheep from the saddle;
       // never dark: a sick sheep must look like the rest, and a dark one would stand out)
       const a = makeAnimal(animals, 'sheep', { tint: '#ffffff' });
       a.mesh.material.color.setRGB(...FLEECE[i % FLEECE.length]);
       let p = area.random();
-      for (let k = 0; k < 30 && (W.blocked(p.x, p.z) || flock.some((o) => Math.hypot(o.root.position.x - p.x, o.root.position.z - p.z) < 3.2)); k++) p = area.random();
+      for (let k = 0; k < 30 && (W.blocked(p.x, p.z) || flock.some((o) => Math.hypot(o.root.position.x - p.x, o.root.position.z - p.z) < SHEEP_FLOCK.apart)); k++) p = area.random();
       a.root.position.set(p.x, W.heightAt(p.x, p.z), p.z); a.root.rotation.y = Math.random() * Math.PI * 2;
       scene.add(a.root);
       const s = { id: i + 1, a, root: a.root, label: makeCard(), item: null, state: 'graze', alpha: 0, lift: 0, healed: false, tried: false,

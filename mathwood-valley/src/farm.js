@@ -32,6 +32,7 @@
 import * as THREE from 'three';
 import { makeAnimal, COATS } from './actors/animals.js';
 import { FARM, farmLayout, fenceLines } from './farmplan.js';
+import { WANDER, PADDOCK } from './pastureways.js';   // (the wanderer's numbers and the paddock's: plain, shared with Pi Nebula's planets)
 export { FARM, farmLayout, farmItems } from './farmplan.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -157,7 +158,7 @@ export function makeFarm({ W, animals = null, scene = W.scene }) {
         for (let t = 0; t < 20 && (herd.some((o) => Math.hypot(o.a.root.position.x - p.x, o.a.root.position.z - p.z) < 4) || !clear(a, p.x, p.z, rot)); t++) { p = pad.random(); rot = Math.random() * Math.PI * 2; }
         a.root.position.set(p.x, W.heightAt(p.x, p.z), p.z); a.root.rotation.y = rot;
         scene.add(a.root);
-        herd.push(wanderer(a, pad, { rest: [5, 14], walk: 0.6, others: herd, room: 3 }));
+        herd.push(wanderer(a, pad, { rest: PADDOCK.rest, walk: 0.6, others: herd, room: PADDOCK.room }));
       });
     })
     .catch((e) => console.warn('farm: the paddock animals could not load', e));
@@ -192,24 +193,24 @@ export function makeFarm({ W, animals = null, scene = W.scene }) {
     const a = w.a, r = a.root;
     if (!w.goal) {
       if ((w.t -= dt) <= 0) {
-        for (let k = 0; k < 8; k++) {
-          const ang = Math.random() * Math.PI * 2, d = 2 + Math.random() * 5, x = r.position.x + Math.sin(ang) * d, z = r.position.z + Math.cos(ang) * d;
+        for (let k = 0; k < WANDER.tries; k++) {
+          const ang = Math.random() * Math.PI * 2, d = WANDER.step[0] + Math.random() * (WANDER.step[1] - WANDER.step[0]), x = r.position.x + Math.sin(ang) * d, z = r.position.z + Math.cos(ang) * d;
           if (w.area.contains(x, z) && clear(a, x, z, ang) && roomy(w, x, z)) { w.goal = { x, z }; break; }
         }
-        if (!w.goal) w.t = 2;
+        if (!w.goal) w.t = WANDER.retry;
       }
     } else {
       const dx = w.goal.x - r.position.x, dz = w.goal.z - r.position.z, d = Math.hypot(dx, dz);
       const want = Math.atan2(dx, dz), turn = wrap(want - r.rotation.y);
-      r.rotation.y += turn * Math.min(1, 2.5 * dt);
-      const v = a.stride.WalkSlow * (Math.abs(turn) > 1.2 ? 0.4 : 1), step = Math.min(d, v * dt);
+      r.rotation.y += turn * Math.min(1, WANDER.turn * dt);
+      const v = a.stride.WalkSlow * (Math.abs(turn) > WANDER.wide ? WANDER.slow : 1), step = Math.min(d, v * dt);
       const nx = r.position.x + Math.sin(r.rotation.y) * step, nz = r.position.z + Math.cos(r.rotation.y) * step;
       // (the nose is tested the way it is heading, toward the goal, so an animal still turning round isn't held up)
       const nose = (a.length || 1) * 0.5, hx = nx + Math.sin(want) * nose, hz = nz + Math.cos(want) * nose;
       // (and it stops short rather than walk into another animal of its area)
-      const bump = !!w.others && w.others.some((o) => { if (o === w) return false; const q = o.a.root.position, dn = Math.hypot(q.x - nx, q.z - nz); return dn < w.room * 0.6 && dn < Math.hypot(q.x - r.position.x, q.z - r.position.z); });
-      if (d < 0.3 || bump || !w.area.contains(nx, nz) || W.blocked(nx, nz) || W.blocked(hx, hz)) { w.goal = null; w.t = w.rest[0] + Math.random() * (w.rest[1] - w.rest[0]); a.play('Idle', { fade: 0.35 }); }
-      else { r.position.set(nx, W.heightAt(nx, nz), nz); a.play('WalkSlow', { fade: 0.35, speed: v / a.stride.WalkSlow }); }
+      const bump = !!w.others && w.others.some((o) => { if (o === w) return false; const q = o.a.root.position, dn = Math.hypot(q.x - nx, q.z - nz); return dn < w.room * WANDER.bump && dn < Math.hypot(q.x - r.position.x, q.z - r.position.z); });
+      if (d < WANDER.there || bump || !w.area.contains(nx, nz) || W.blocked(nx, nz) || W.blocked(hx, hz)) { w.goal = null; w.t = w.rest[0] + Math.random() * (w.rest[1] - w.rest[0]); a.play('Idle', { fade: WANDER.fade }); }
+      else { r.position.set(nx, W.heightAt(nx, nz), nz); a.play('WalkSlow', { fade: WANDER.fade, speed: v / a.stride.WalkSlow }); }
     }
     a.update(dt);
   }

@@ -16,45 +16,18 @@
 //   loadChickens(base) -> Promise<lib>;  makeChicken(lib, kind) -> { root, play(name, fade, speed), update(dt), clip }
 //   CHICKEN                 the numbers: how many, how big, how fast, how near something scares one
 // Cheap: nothing is made new each frame, and the far ones are moved a few times a second (or not at all out of sight).
+// (CHICKEN is src/chickenways.js's, and loadChickens and makeChicken src/actors/chickens.js's, re-exported here: Pi
+// Nebula's planets read the same numbers and load the same hens without the town)
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { CHICKEN } from './chickenways.js';
+import { loadChickens, makeChicken } from './actors/chickens.js';
 import { WAGONS_OUT, inWagons, pushFromWagons } from './wagon.js';
 import { howdyCam } from './ui/howdy.js';
 import { makeSight } from './sight.js';
 import { makeBlobs } from './blobshadow.js';
 
-export const CHICKEN = {
-  count: 12,
-  most: 16,                    // with the governor (world/governor.js) the flock is made this big, and its dial says how many are about
-  kinds: ['white', 'white', 'gold', 'gold', 'gold', 'black'],   // picked at random: more white and gold than black
-  size: [0.88, 1.08],          // each one this much smaller or bigger than the file's hen (0.42 m to the top of the comb)
-  stride: { Walk: 0.235, Run: 0.906 },   // m/s the Walk and Run clips carry it at speed 1 (measured: a foot that is down stays put)
-  walk: [0.2, 0.34],           // m/s a pottering chicken goes
-  run: [1.7, 2.4],             // m/s a scattering one
-  runFrom: 0.75,               // m/s: faster than this it runs (the Walk clip would have to go faster than about 3x)
-  roam: 6,                     // it wanders this far from its spot (m)
-  // how close a mover scares it (m): a person on foot, a horse, the dog; half as far if the mover is standing still. A
-  // wagon on the move scares the ones within `wagon` metres of either side of it, and in its way up to `wagon` metres
-  // and a second and a half of its going ahead of the team (it runs out to the side, away from the wheels); a wagon
-  // standing still, only those right up against it
-  scare: { foot: 3, horse: 5.5, dog: 3.6, wagon: 2.5 },
-  panic: 2.2,                  // a chicken that bolts sets off the others this close to it (m)
-  calm: [1.0, 1.8],            // seconds it runs before it settles (it keeps running while the mover is still close)
-  ruffleAt: 1.8,               // seconds into its Idle clip just before it ruffles its wings (2.0 to 2.5 s)
-  settle: [1.2, 2.6],          // seconds it stands (and shakes its feathers) after a scare, counted from when it stops
-  blob: 0.27,                  // m: the soft dark blob under each one, middle to edge (src/blobshadow.js; one draw for the flock, every tier)
-  blobFar: 60,                 // not drawn past this far from the camera's target (m): a few pixels by then
-  shadowNear: 15,              // only the chickens this close to the camera's target cast a shadow (m): a 0.4 m bird's
-                               // shadow can't be seen further off, and each one is another thing to draw
-  turn: { walk: 5, run: 10 },  // radians a second it turns
-  // from the camera's target (the player): every frame within near, a few times a second out to far, rarely beyond, and
-  // not drawn past gone
-  near: 35, far: 80, gone: 150,
-};
+export { CHICKEN, loadChickens, makeChicken };
 const GAME = new URL('../', import.meta.url).href;      // (src/ -> the game's own folder)
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -63,40 +36,6 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 let preload = null;
 export function preloadChickens() {
   return preload || (preload = loadChickens(GAME).catch((e) => { preload = null; throw e; }));
-}
-export function loadChickens(base = GAME, kinds = ['white', 'gold', 'black']) {
-  let b = String(base); if (!b.endsWith('/')) b += '/';
-  const dir = /animals\/$/.test(b) ? b : b + 'models/animals/';
-  const lib = { kinds: {} };
-  return Promise.all(kinds.map((k) => loader.loadAsync(dir + 'chicken_' + k + '.glb').then((g) => { lib.kinds[k] = { scene: g.scene, clips: g.animations }; })))
-    .then(() => lib);
-}
-
-export function makeChicken(lib, kind, { shadows = true } = {}) {
-  const k = lib.kinds[kind] || Object.values(lib.kinds)[0];
-  const root = new THREE.Group(); root.name = 'chicken-' + kind;
-  const model = cloneSkinned(k.scene); root.add(model);
-  const meshes = [];
-  model.traverse((o) => { if (o.isMesh) { o.castShadow = shadows; o.receiveShadow = false; meshes.push(o); } });
-  const mixer = new THREE.AnimationMixer(model), actions = {};
-  for (const c of k.clips) actions[c.name] = mixer.clipAction(c);
-  let cur = null, curName = '';
-  const ch = {
-    root, model, mixer, actions, kind, shadow: shadows,
-    get clip() { return curName; },
-    // its shadow on or off (only changed when it changes)
-    setShadow(on) { if (on === ch.shadow) return; ch.shadow = on; for (const m of meshes) m.castShadow = on; },
-    play(name, fade = 0.2, speed = 1) {
-      const act = actions[name]; if (!act) return false;
-      if (cur === act) { act.setEffectiveTimeScale(speed); return true; }
-      act.reset(); act.setEffectiveTimeScale(speed).setEffectiveWeight(1); if (fade > 0) act.fadeIn(fade); act.play();
-      if (cur) { if (fade > 0) cur.fadeOut(fade); else cur.stop(); }
-      cur = act; curName = name; return true;
-    },
-    update(dt) { mixer.update(dt); },
-  };
-  ch.play('Idle', 0); mixer.update(Math.random() * 3);     // (a flock shouldn't move in step)
-  return ch;
 }
 
 // where the chickens live: in the square, beside the buildings' doors (out of the doorway, a few metres to the side),
