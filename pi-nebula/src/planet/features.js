@@ -142,9 +142,11 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
 // a bed's outline: how far a point is outside it (metres; under 0 inside), its ragged edge from slow noise turned by
 // the bed's own number
 export function basinShape(seed) {
-  const wu = fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wu') }), wv = fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wv') }), bite = fbm({ cells: 70, n: 2, seed: subSeed(seed, 'bed bite') });
-  return (b, x, z, u, v) => { const A = b.r * BASIN.warp * 1.6 * (b.warp ?? 1); return Math.hypot(x + wu(u, v) * A, z + wv(u, v) * A) - b.r * (1 + BASIN.bite * bite(u, v)); };
+  const { wu, wv, bite } = basinNoise(seed);
+  return (b, x, z, u, v) => outside(b, x, z, wu(u, v), wv(u, v), bite(u, v));
 }
+const basinNoise = (seed) => ({ wu: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wu') }), wv: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wv') }), bite: fbm({ cells: 70, n: 2, seed: subSeed(seed, 'bed bite') }) });
+const outside = (b, x, z, nu, nv, nb) => { const A = b.r * BASIN.warp * 1.6 * (b.warp ?? 1); return Math.hypot(x + nu * A, z + nv * A) - b.r * (1 + BASIN.bite * nb); };
 // stamp them into the heights; ctx.bedE: how far outside the nearest outline each sample is (metres, under 0 inside;
 // 1e9 far from any); a lake's bowl under its level (at most `depth`, shallow by its shore)
 export function stampBasins(ctx, list) {
@@ -175,17 +177,18 @@ export const basinMark = (e) => (e > BASIN.mark ? 0 : e > 0 ? 0.75 * (1 - e / BA
 // hills raised round it where the land is lower, with gaps, so the land rises round it in view all round.
 export const LANDING_BED = { r: { meadow: 72, canyon: 68 }, least: 36, step: 4, warp: 0.35, cut: { meadow: 9, canyon: 5 }, fill: 1.5, hills: { meadow: [5, 11], canyon: [4, 9] }, hillsFrom: 6, hillsTo: 60 };
 export function landingBed(ctx, landing, kind = 'meadow') {
-  const { N, P, T, H, seed } = ctx, out = basinShape(seed), m = N - 1, R = rng(subSeed(seed, 'landing bed'));
+  const { N, P, T, H, seed } = ctx, m = N - 1, R = rng(subSeed(seed, 'landing bed')), { wu, wv, bite } = basinNoise(seed);
   const turn = R() * Math.PI * 2, cut = LANDING_BED.cut[kind] ?? 6, ci = Math.round((landing.x + P / 2) / T), cj = Math.round((landing.z + P / 2) / T);
   let r = LANDING_BED.r[kind] || 70, shrunk = false;
+  // (the samples that would cut or fill too much, with their outline's wander, worked out once)
+  const bad = [], n = Math.ceil(r * 1.6 / T);
+  for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+    const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii;
+    if (H[k] > landing.y + cut || H[k] < landing.y - LANDING_BED.fill) { const u = ii / N, v = jj / N; bad.push([di * T, dj * T, wu(u, v), wv(u, v), bite(u, v)]); }
+  }
   for (; r >= LANDING_BED.least; r -= LANDING_BED.step) {
-    const b = { r, warp: LANDING_BED.warp }, n = Math.ceil(r * 1.6 / T); let ok = true;
-    for (let dj = -n; dj <= n && ok; dj++) for (let di = -n; di <= n; di++) {
-      const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii;
-      if (out(b, di * T, dj * T, ii / N, jj / N) > 0) continue;
-      if (H[k] > landing.y + cut || H[k] < landing.y - LANDING_BED.fill) { ok = false; break; }
-    }
-    if (ok) break;
+    const b = { r, warp: LANDING_BED.warp };
+    if (!bad.some(([x, z, a, c, d]) => outside(b, x, z, a, c, d) <= 0)) break;
     shrunk = true;
   }
   r = Math.max(r, LANDING_BED.least);
