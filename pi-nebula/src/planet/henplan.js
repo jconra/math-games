@@ -31,10 +31,13 @@ import { wrapD } from './land.js';
 //   flock      how many hens a flock has (the town keeps two or three by each door and the square; a coop's run six)
 //   pad        metres from where the ship stands (its middle) that no hen walks within (the Medic's hull and its ramp)
 //   spot       a flock's spot within pad + this of where the ship stands, or of it low over the ground: a new spot
-//   ship       metres from the ship coming down within which a hen runs from it
+//   ship       metres from the ship coming down within which a hen runs from it (its middle; straight, its height counted):
+//              a few metres off its hull, as a wagon scares those along its sides. (At 24, the Medic setting down by the
+//              ramp's flock sent all of it off, and as she stepped out it was 20 m from her and more: dots in the game's
+//              picture; at 18 only the hens nearest the hull run, and the flock is still by the ramp's foot)
 //   most       per quality level, the most hens a flock draws (the same homes on every level)
 //   back       a hen's back over the ground (m), for the line of sight to it (herdsplan.js inSight)
-export const HENS = { flock: [5, 8], pad: 14, spot: 2, ship: 24, most: { low: 5, medium: 6, high: 8 }, back: 0.35 };
+export const HENS = { flock: [5, 8], pad: 14, spot: 2, ship: 18, most: { low: 5, medium: 6, high: 8 }, back: 0.35 };
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function makeFlock(def, { rand, free, most = Infinity, P }) {

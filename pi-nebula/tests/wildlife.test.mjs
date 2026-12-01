@@ -101,12 +101,12 @@ function flyDown(land, { dt = 1 / 15, after = 4 } = {}) {
   if (!H || !H.ramp) return { ok: false, why: 'no ramp herd' };
   const from = { x: L.x - dx * 420, z: L.z - dz * 420 }; from.y = Math.max(L.y + 140, g(from.x, from.z) + 90);
   const hover = { x: L.x, y: L.y + 26, z: L.z }, flyT = Math.hypot(from.x - hover.x, from.y - hover.y, from.z - hover.z) / 34 * 1.5 + 2;
-  const step = (p) => P.step(dt, { quality: 'high', eye: p, ship: p });
+  const ran = new Set(), step = (p) => { P.step(dt, { quality: 'high', eye: p, ship: p }); for (const c of H.deer) if (c.state === 'run') ran.add(c); };
   for (let t = 0; t <= flyT; t += dt) { const k = smoother(t / flyT); const p = { x: from.x + (hover.x - from.x) * k, y: from.y + (hover.y - from.y) * k, z: from.z + (hover.z - from.z) * k }; p.y = Math.max(p.y, g(p.x, p.z) + 24 * (1 - easeK((k - 0.85) / 0.15))); step(p); }
   for (let t = 0; t < 2.4; t += dt) step({ x: hover.x, y: hover.y + Math.sin(t * 2.2) * 0.08, z: hover.z });
   for (let t = 0; t <= 7; t += dt) { const k = easeK(t / 7); step({ x: L.x, y: hover.y + (g(L.x, L.z) - hover.y) * k, z: L.z }); }
   const gy = g(L.x, L.z); for (let t = 0; t < after; t += dt) step({ x: L.x, y: gy, z: L.z });
-  return { P, H, F: { x: L.x + dx * HERDS.foot, z: L.z + dz * HERDS.foot } };
+  return { P, H, F: { x: L.x + dx * HERDS.foot, z: L.z + dz * HERDS.foot }, ran: ran.size };
 }
 
 // what a hen must never stand on (the readers the rules use, asked again plainly)
@@ -126,7 +126,8 @@ test('the hens\' homes: open, gentle ground where little grows, never on what a 
     worlds++; flocks += homes.length;
     assert.ok(homes.length >= HERDS.count[0] - 1, `seed ${s}: ${homes.length} flocks`);
     for (const h of homes) {
-      assert.ok(land.growthAt(h.x, h.z) <= A.home.growth[1] + 1e-9 && land.slopeAt(h.x, h.z) <= A.home.slope, `seed ${s} ${h.id}: open, gentle, little growing`);
+      // (little growing: under half the land's thickest; gentle: under 15 degrees)
+      assert.ok(land.growthAt(h.x, h.z) <= 0.5 && land.slopeAt(h.x, h.z) <= 15, `seed ${s} ${h.id}: open, gentle, little growing`);
       assert.deepEqual(henFaults(land, h), [], `seed ${s} ${h.id}`);
       assert.ok(h.does + 1 >= HENS.flock[0] && h.does + 1 <= HENS.flock[1]);
     }
@@ -137,24 +138,27 @@ test('the hens\' homes: open, gentle ground where little grows, never on what a 
   assert.ok(near / worlds >= 0.9, `the ramp's flock near the ramp's foot on nearly every world (${near} of ${worlds})`);
 });
 
-test('the Medic coming down by the ramp\'s flock of hens: they scatter from it as it comes down (a short run), none under it, and are back by the ramp\'s foot as she steps out (seeds 1 to 12 of each hen world)', () => {
-  let worlds = 0, ran = 0, back = 0; const lost = [];
+test('the Medic coming down by the ramp\'s flock of hens: only those nearest it run (a short run), none under it, and the flock is by the ramp\'s foot as she steps out (seeds 1 to 12 of each hen world)', () => {
+  let worlds = 0, ran = 0, back = 0, hens = 0, runners = 0; const lost = [];
   for (const key of HEN_KEYS) for (const s of seedsOf(key, 12)) {
     const land = makeLand(s);
     worlds++;
     const t = flyDown(land, { after: 15 });
     assert.ok(t.H && t.H.ramp, `seed ${s}: a ramp flock`);
     if (t.H.flight > 0) ran++;
+    hens += t.H.deer.length; runners += t.ran;
     // (nobody under the ship, nor its ramp)
-    for (const H of t.P.herds) for (const c of H.deer) assert.ok(dist(c, land.landing) >= HENS.pad - 0.5, `seed ${s}: a hen ${dist(c, land.landing).toFixed(1)} m from the ship`);
+    // (the Medic's hull and ramp: within about 13.5 m of its middle)
+    for (const H of t.P.herds) for (const c of H.deer) assert.ok(dist(c, land.landing) >= 13.5, `seed ${s}: a hen ${dist(c, land.landing).toFixed(1)} m from the ship`);
     // (15 s after touchdown: most of the flock within 32 m of the ramp's foot and in sight of it)
     const seen = t.H.deer.filter((c) => dist(c, t.F) <= 32 && inSight(land, t.F.x, t.F.z, c.x, c.z, { back: HENS.back })).length;
     if (seen >= t.H.deer.length / 2) back++; else lost.push(`${s}: ${seen} of ${t.H.deer.length}`);
     // (a short run: none of them further than the town's scare reach and the ship's past their spot)
     for (const c of t.H.deer) assert.ok(dist(c, t.H.mid) < HENS.ship * 1.3 + CHICKEN.roam + 8, `seed ${s}: a hen ${dist(c, t.H.mid).toFixed(0)} m from its spot`);
   }
-  console.log(`  ${worlds} hen worlds flown down: the ramp's flock ran from the ship on ${ran}; most of it in sight within 32 m of the ramp's foot 15 s after touchdown on ${back} (not: ${lost.join(', ') || 'none'})`);
+  console.log(`  ${worlds} hen worlds flown down: some of the ramp's flock ran from the ship on ${ran} (${runners} of its ${hens} hens in all); most of it in sight within 32 m of the ramp's foot 15 s after touchdown on ${back} (not: ${lost.join(', ') || 'none'})`);
   assert.ok(back / worlds >= 0.9, `${back} of ${worlds}`);
+  assert.ok(runners / hens < 0.5, `only those nearest the Medic run: ${runners} of ${hens}`);
 });
 
 test('the hens\' own ways (Mathwood\'s town chickens\'): pecking and wandering round their spot; her on foot within reach: a short run with the Run clip, its neighbours with it, then a feather shake and back; never a deer\'s long bolt', () => {
@@ -179,7 +183,7 @@ test('the hens\' own ways (Mathwood\'s town chickens\'): pecking and wandering r
     P.step(1 / 30, { quality: 'high', at, speed: 0, eye: at });
     top = Math.max(top, c0.v); if (c0.state === 'run') runT += 1 / 30;
     if (c0.v > CHICKEN.runFrom) assert.equal(c0.clip, 'Run');
-    if (c0.ruffle || (c0.state === 'settle' && c0.clip === 'Idle')) ruffled = true;
+    if (c0.ruffle && c0.state === 'settle' && c0.clip === 'Idle') ruffled = true;   // (Idle from just before its wings' ruffle)
   }
   assert.ok(top >= CHICKEN.run[0] * 0.9 && top <= CHICKEN.run[1] + 1e-6, `the town's running pace: ${top.toFixed(2)}`);
   assert.ok(runT <= CHICKEN.calm[1] + 1.5, `a short run: ${runT.toFixed(1)} s`);
@@ -200,13 +204,14 @@ test('the ship coming down onto a flock: the hens run from it, its spot moves ou
   for (const key of ['canyon:3', 'meadow:4']) {
     const land = makeLand(seedsOf(key, 1)[0]), P = makeHerdsPlan(land, { rand: rng(5) }), H = P.herds[1], spot = { ...H.mid };
     const ship = { x: spot.x + 3, z: spot.z - 2 };
+    // (coming down at the Medic's pace, 26 m in 7 s: they run while it is still in the air, well over them)
     let ran = false;
-    for (let y = 60; y > 0.5; y -= 0.6) { P.step(1 / 30, { quality: 'high', eye: ship, ship: { x: ship.x, y: land.heightAt(ship.x, ship.z) + y, z: ship.z } }); if (H.deer.some((c) => c.state === 'run')) ran = true; }
-    assert.ok(ran, key + ': they ran from it');
+    for (let y = 60; y > 0.5; y -= 0.12) { P.step(1 / 30, { quality: 'high', eye: ship, ship: { x: ship.x, y: land.heightAt(ship.x, ship.z) + y, z: ship.z } }); if (y > 6 && H.deer.some((c) => c.state === 'run')) ran = true; }
+    assert.ok(ran, key + ': they ran from it as it came down'); assert.ok(H.flight >= 1);
     land.start = { x: ship.x, z: ship.z };
     run(P, 40, { eye: ship, ship: { x: ship.x, y: land.heightAt(ship.x, ship.z), z: ship.z } });
     assert.ok(dist(H.mid, ship) >= HENS.pad + HENS.spot, `${key}: the spot out of its way (${dist(H.mid, ship).toFixed(0)} m)`);
-    for (const c of H.deer) assert.ok(dist(c, ship) >= HENS.pad - 0.3, `${key}: a hen ${dist(c, ship).toFixed(1)} m from where it stands`);
+    for (const c of H.deer) assert.ok(dist(c, ship) >= 13.5, `${key}: a hen ${dist(c, ship).toFixed(1)} m from where it stands (its hull and ramp)`);
     delete land.start;
   }
 });
