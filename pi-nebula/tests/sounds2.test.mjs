@@ -173,7 +173,10 @@ test('footsteps: one as each foot lands, at the clip\'s own moments, by what is 
   for (let i = 0; i < 160; i++) { w.a.time = (i * DT * 1.1) % 1.333; F.update(DT, { walkers: [{ c: w.c, own: true, surface: 'metal' }], ears: EARS, quality: 'high' }); if (S.asked.length > at.length) at.push(w.a.time / 1.333); }
   // 160 frames at 1.1x: about 2.2 rounds of the clip, two steps a round
   assert.ok(S.asked.length >= 4 && S.asked.length <= 5, S.asked.length + ' steps');
-  for (const p of at) assert.ok(LANDS.Walk.some((l) => { const d = Math.abs(p - l); return Math.min(d, 1 - d) < 0.02; }), 'a step at ' + p.toFixed(3));
+  // (where the feet land, as measured on the clips themselves: rigs/sounds-2/footphase.cjs, both skeletons, six outfits)
+  const MEASURED = { Walk: [0.035, 0.535], Run: [0.395, 0.935], Run_Left: [0.395, 0.935], Run_Right: [0.395, 0.935], Run_Back: [0.29, 0.79] };
+  assert.deepEqual(LANDS, MEASURED);
+  for (const p of at) assert.ok(MEASURED.Walk.some((l) => { const d = Math.abs(p - l); return Math.min(d, 1 - d) < 0.02; }), 'a step at ' + p.toFixed(3));
   assert.equal(S.asked[0].name, SOUNDS.steps.metal); assert.ok(S.asked[0].o.at && S.asked[0].o.values && 'tone' in S.asked[0].o.values);
   // by surface: a function of where the feet are
   const S2 = standIn(), F2 = makeFootsteps({ sound: S2 }), w2 = walker(1, 1, 'Run', 0.8);
@@ -203,9 +206,10 @@ test('footsteps: hers first, then the nearest few by quality; nobody far off; no
   assert.equal(S3.asked.length, 0);
   // a walker not followed for a while (out of reach), whose clip went on meanwhile: no step for what it skipped
   const S4 = standIn(), F4 = makeFootsteps({ sound: S4 }), w4 = walker(0, 1), wl = [{ c: w4.c, surface: 'metal' }];
-  w4.a.time = 0.1; F4.update(DT, { walkers: wl, ears: EARS }); w4.a.time = 0.2; F4.update(DT, { walkers: wl, ears: EARS });
+  const D4 = 1.333;
+  w4.a.time = 0.1 * D4; F4.update(DT, { walkers: wl, ears: EARS }); w4.a.time = 0.2 * D4; F4.update(DT, { walkers: wl, ears: EARS });
   F4.update(DT, { walkers: wl, ears: { x: 100, y: 0, z: 0 } });
-  w4.a.time = 0.65; F4.update(DT, { walkers: wl, ears: EARS }); w4.a.time = 0.66; F4.update(DT, { walkers: wl, ears: EARS });
+  w4.a.time = 0.65 * D4; F4.update(DT, { walkers: wl, ears: EARS }); w4.a.time = 0.66 * D4; F4.update(DT, { walkers: wl, ears: EARS });
   assert.equal(S4.asked.length, 0, 'the land at 0.535 was skipped while not followed');
 });
 
