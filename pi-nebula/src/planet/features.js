@@ -113,15 +113,26 @@ const NEAR_TRIES = 300;
 export const basinLow = (ctx) => blur(ctx.H, ctx.N, Math.round(10 / ctx.T), 2);
 export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', name = 'basins', others = [], low = basinLow(ctx)) {
   const { N, P, T, H, seed } = ctx, R = rng(subSeed(seed, name)), wrap = (d) => d - P * Math.round(d / P), list = [], out = basinShape(seed);
-  const want = F.count[0] + Math.floor(R() * (F.count[1] - F.count[0] + 1)), uneven = BASIN.uneven[kind] || 18;
+  const want = F.count[0] + Math.floor(R() * (F.count[1] - F.count[0] + 1)), uneven = BASIN.uneven[kind] || 18, bed = F.basin === 'bed';
+  // (a dry bed keeps the land round it, out to CUP.past past its bank, clear of the others, so none cuts into another's)
   const free = (x, z, reach) => {
     if (Math.hypot(wrap(x - landing.x), wrap(z - landing.z)) < keep + reach) return false;
     for (const f of raised) if (Math.hypot(wrap(x - f.x), wrap(z - f.z)) < reach + f.reach * 0.62 + 10) return false;
-    for (const b of list.concat(others)) if (Math.hypot(wrap(x - b.x), wrap(z - b.z)) < reach + b.reach) return false;
+    for (const b of list.concat(others)) if (Math.hypot(wrap(x - b.x), wrap(z - b.z)) < reach + b.reach + (bed ? CUP.past : 0)) return false;
     return true;
   };
+  // (A DRY BED ONLY IN LOW GROUND, the land rising round it on all sides (CUP): at the level the stamp will give it, its
+  // whole bank's lowest less `under`; if not so there, sunk a little at a time as far as CUP.sink and the hillside it would
+  // cut (`uneven`) allow; if still not, not made there)
+  const lowGround = (b, top) => {
+    const low = bankLow(ctx, b, out); if (top - low > uneven) return false;
+    const lev = Math.min(b.level, low - BASIN.under);
+    for (let sk = 0; sk <= CUP.sink + 1e-6 && top - (lev - sk) <= uneven + BASIN.under; sk += CUP.sinkStep) if (inLowGround(ctx, { ...b, level: lev - sk }, out)) { b.level = lev - sk; if (sk > 0) b.sunk = sk; return true; }
+    return false;
+  };
   let fallback = null, nearBest = null; const spare = [];
-  for (let t = 0; t < BASIN.tries && list.length < want; t++) {
+  // (a dry-bed world short of its least number of beds in low ground looks on a while longer)
+  for (let t = 0; (t < BASIN.tries || (bed && list.length < F.count[0] && t < BASIN.tries * 2)) && list.length < want; t++) {
     // (the water in sight, the best of the first tries, goes in first: the rest keep clear of it)
     if (t === NEAR_TRIES && nearBest) { nearBest.b.view = true; list.push(nearBest.b); }
     const near = list.length === 0 && t < NEAR_TRIES, a = R() * Math.PI * 2, dd = BASIN.show[0] + (BASIN.show[1] - BASIN.show[0]) * R();
@@ -144,7 +155,7 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
     // ("with hills and varied terrain around them": the land 30 m past its bank on average at least `hills` metres over it;
     // short of enough such places, the best of the rest)
     let ring = 0; for (let q = 0; q < 24; q++) ring += sampleAt(H, N, P, x + Math.cos(q * 0.2618) * (reach + 30), z + Math.sin(q * 0.2618) * (reach + 30)); ring = ring / 24 - (rim - BASIN.under);
-    const b0 = { type: F.basin, x: wrap(x), z: wrap(z), r, edge, reach, level: rim - BASIN.under, depth: F.depth || 0, turn, ring };
+    const b0 = { type: F.basin, x: wrap(x), z: wrap(z), r, edge, reach, level: rim - BASIN.under, depth: F.depth || 0, turn, ring, top };
     if (ring < BASIN.hills && !near) { if ((!spare.length || spare[0].ring < ring) && !steep()) spare.unshift(b0); continue; }
     const b = { type: F.basin, x: wrap(x), z: wrap(z), r, edge, reach, level: rim - BASIN.under, depth: F.depth || 0, turn };
     // (the one in sight of the landing place: lower than it where the land allows)
@@ -163,6 +174,7 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
       }
       continue;
     }
+    if (bed && !lowGround(b, top)) continue;
     if (near && b.level > landing.y - 2) { if (!fallback && !steep()) fallback = b; continue; }
     if (steep()) continue;
     list.push(b);
@@ -170,7 +182,7 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
   if (nearBest && !list.includes(nearBest.b)) { nearBest.b.view = true; list.unshift(nearBest.b); }
   // (no place near enough would take one: the nearest is the one in sight)
   if (F.basin === 'lake' && !nearBest && list.length) list.reduce((a, b) => (Math.hypot(wrap(b.x - landing.x), wrap(b.z - landing.z)) < Math.hypot(wrap(a.x - landing.x), wrap(a.z - landing.z)) ? b : a)).view = true;
-  for (const b of spare) if (list.length < Math.max(F.count[0], 1) && free(b.x, b.z, b.reach)) list.push(b);
+  for (const b of spare) if (list.length < Math.max(F.count[0], 1) && free(b.x, b.z, b.reach) && (!bed || lowGround(b, b.top))) list.push(b);
   if (!list.length && fallback) list.push(fallback);
   else if (fallback && list.length < want && free(fallback.x, fallback.z, fallback.reach)) list.push(fallback);
   return list;
@@ -246,18 +258,73 @@ export function stampBasins(ctx, list) {
     if (!b.landing && low - BASIN.under < b.level) b.level = low - BASIN.under;
     for (let q = 0; q < c; q++) {
       const k = ks[q], e = es[q];
-      if (e <= 0) H[k] = b.level - (b.depth ? Math.min(b.depth, LAKE.deepest) * smooth(0, LAKE.bowl, -e) : 0);
-      else {
-        const t = e / b.edge, w = 1 - t * t * (3 - 2 * t), eased = b.level + (H[k] - b.level) * (1 - w);
-        // (the bed under the landing place: its level is the landing place's, not the land's lowest round it, so its bank
-        // eases toward the land both ways; where the land falls away it is lifted no more than the bed may fill
-        // (LANDING_BED.fill), less and less out to the bank's edge: held up to the level, the bank was a flat shelf
-        // ending in a new cliff, up to 74 m)
-        H[k] = !b.landing ? Math.max(b.level, eased) : H[k] < b.level ? H[k] + w * Math.min(b.level - H[k], LANDING_BED.fill) : eased;
-      }
+      H[k] = stampedHeight(b, H[k], e);
       if (e < ctx.bedE[k]) ctx.bedE[k] = e;
     }
   }
+}
+// a sample's height once a basin is stamped over it: h the land there, e how far outside its outline the sample is
+// (inside: its level, or a lake's bowl under it; over its bank the land eased back to itself, never under the level)
+export function stampedHeight(b, h, e) {
+  if (e <= 0) return b.level - (b.depth ? Math.min(b.depth, LAKE.deepest) * smooth(0, LAKE.bowl, -e) : 0);
+  const t = e / b.edge, w = 1 - t * t * (3 - 2 * t), eased = b.level + (h - b.level) * (1 - w);
+  // (the bed under the landing place: its level is the landing place's, not the land's lowest round it, so its bank
+  // eases toward the land both ways; where the land falls away it is lifted no more than the bed may fill
+  // (LANDING_BED.fill), less and less out to the bank's edge: held up to the level, the bank was a flat shelf
+  // ending in a new cliff, up to 74 m)
+  return !b.landing ? Math.max(b.level, eased) : h < b.level ? h + w * Math.min(b.level - h, LANDING_BED.fill) : eased;
+}
+
+// ── THE DRY BEDS ONLY IN LOW GROUND (the game's maker, 2026-12-01, of the bed under the landing place on high ground: "I
+// think it's fine if the rescue site sits on the top of a cliff sometimes. But, I think it only makes sense to have a
+// "dry lake bed" in the low areas where water would have accumulated and then dried out"): a bed lies where the land
+// rises round it on all sides. Along `bearings` ways out from its middle, from its ragged outline over its bank and
+// `past` metres beyond, the land must rise `rise` metres over its level before it ever falls `tol` under it (else water
+// would have run out that way). A bed that is not so where it would lie is sunk deeper (`sinkStep` at a time, at most
+// `sink` metres), else not made there; the bed under the landing place (its level the landing place's) is made only where
+// the landing place is low ground so, and elsewhere the ship sets down on the plain level ground
+export const CUP = { bearings: 24, step: 2, past: 40, rise: 1, tol: 0.3, sink: 3, sinkStep: 0.5 };
+// the least the land rises over a bed's level on its bearings before it falls `tol` under it (metres; `rise` or more: the
+// bed is in low ground). at(x, z): the land's height; eAt(x, z): how far outside its outline a point is. all: every
+// bearing walked to its end (to measure; otherwise it stops at the first bearing that fails)
+export function cupOf(at, eAt, b, all = false) {
+  let worst = Infinity;
+  for (let q = 0; q < CUP.bearings; q++) {
+    const a = q * 2 * Math.PI / CUP.bearings, c = Math.cos(a), s = Math.sin(a); let top = -CUP.tol;
+    for (let d = b.r * 0.5; d <= b.reach + CUP.past + 20; d += CUP.step) {
+      const x = b.x + c * d, z = b.z + s * d, e = eAt(x, z);
+      if (e <= 0) continue;
+      if (e > b.edge + CUP.past) break;
+      const h = at(x, z) - b.level;
+      if (h < -CUP.tol) break;
+      if (h > top) top = h;
+      if (top >= CUP.rise && !all) break;
+    }
+    if (top < worst) worst = top;
+    if (worst < CUP.rise && !all) return worst;
+  }
+  return worst;
+}
+// how far outside a bed's outline a point is, read as the stamp reads it
+export function outlineAt(seed, b, P = WIDTH) {
+  const out = basinShape(seed), wrap = (d) => d - P * Math.round(d / P), uv = (q) => (((q + P / 2) / P) % 1 + 1) % 1;
+  return (x, z) => out(b, wrap(x - b.x), wrap(z - b.z), uv(x), uv(z));
+}
+// the land's height as it will be once a bed is stamped (its samples as stampBasins will leave them, read between them
+// as heightAt reads the finished land), before it is
+function stampedAt(ctx, b, out) {
+  const { N, P, T, H } = ctx, m = N - 1, kept = new Map();
+  const one = (i, j) => {
+    const k = (j & m) * N + (i & m); let v = kept.get(k); if (v !== undefined) return v;
+    const x = i * T - P / 2 - b.x, z = j * T - P / 2 - b.z;
+    if (x * x + z * z > b.reach * b.reach) v = H[k]; else { const e = out(b, x, z, (i & m) / N, (j & m) / N); v = e > b.edge ? H[k] : Math.fround(stampedHeight(b, H[k], e)); }
+    kept.set(k, v); return v;
+  };
+  return (x, z) => { const fx = (x + P / 2) / T, fz = (z + P / 2) / T, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, a = one(i, j), c = one(i + 1, j), d = one(i, j + 1), e = one(i + 1, j + 1); return (a + (c - a) * tx) * (1 - tz) + (d + (e - d) * tx) * tz; };
+}
+// is a bed (at its level as it would be stamped) in low ground on the land as it is now?
+export function inLowGround(ctx, b, out = basinShape(ctx.seed)) {
+  return cupOf(stampedAt(ctx, b, out), outlineAt(ctx.seed, b, ctx.P), b) >= CUP.rise;
 }
 // the mask (one byte a sample): 0 nothing; 0..0.75 the soft edge, the last BASIN.mark metres outside the outline; 0.75 at
 // the outline rising to 1 by BASIN.rim metres inside (the pale rim, then the bed's middle)

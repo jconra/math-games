@@ -29,12 +29,13 @@
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
 import { blur, steepness, raisedList, raise, field, stackList } from './shapes.js';
-import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, basinLow, stampBasins, basinMark, markEdge, BASIN, landingBed, raiseHills, WATER_SEEN } from './features.js';
+import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, basinLow, stampBasins, basinMark, markEdge, BASIN, landingBed, raiseHills, inLowGround, WATER_SEEN } from './features.js';
 import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf, coverOf } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
 // THE SHIP SETS DOWN ON A DRY LAKE BED on the dry-bed worlds (the game's maker, 2026-11-30: "Its fine if the ship lands in
-// a dry lake bed, seems like a good spot"): src/planet/features.js landingBed
+// a dry lake bed, seems like a good spot"): src/planet/features.js landingBed; only where the landing place is low ground
+// (2026-12-01: "it only makes sense to have a "dry lake bed" in the low areas where water would have accumulated")
 export const BED_UNDER_LANDING = true;
 // what is new in the land this round (the short spires, the beds) stands no nearer the landing place than this (its
 // outermost foot, metres): the land within 140 m of it is as it was (but for the bed under it on a dry-bed world)
@@ -105,10 +106,14 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   // shallow bowl under its level and the water drawn over it, src/planet/water.js): after all the raised land, from
   // their own random numbers, clear of it and of the landing place (src/planet/features.js)
   if (K.raised && ctx.feature && ctx.feature.basin) {
-    const F = ctx.feature, under = BED_UNDER_LANDING && F.basin === 'bed' ? landingBed(ctx, landing, K.id) : null;
-    const low = basinLow(ctx), list = basinList(ctx, landing, F, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id, 'basins', [], low);
-    // (THE BED UNDER THE LANDING PLACE, on a dry-bed world: src/planet/features.js landingBed; the other beds keep clear of
-    // it already, being beyond the landing place's keep)
+    const F = ctx.feature;
+    // (THE BED UNDER THE LANDING PLACE, on a dry-bed world: src/planet/features.js landingBed; only where the landing place
+    // is low ground, the land rising round it on all sides (the game's maker, 2026-12-01: "it only makes sense to have a
+    // "dry lake bed" in the low areas where water would have accumulated"; inLowGround); on high ground the ship sets down
+    // on the plain level ground, the land as it was. The other beds keep clear of it and of the land round it)
+    let under = BED_UNDER_LANDING && F.basin === 'bed' ? landingBed(ctx, landing, K.id) : null;
+    if (under && !inLowGround(ctx, under)) under = null;
+    const low = basinLow(ctx), list = basinList(ctx, landing, F, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id, 'basins', under ? [under] : [], low);
     if (under) { raiseHills(ctx, under); list.unshift(under); ctx.counts.landingBed = under.shrunk ? 'smaller' : 'full'; }
     if (F.ponds) list.push(...basinList(ctx, landing, { ...F, count: F.ponds, r: F.pondR }, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id, 'ponds', list, low));
     stampBasins(ctx, list); ctx.basins = list;

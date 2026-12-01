@@ -182,16 +182,22 @@ test('the termite mounds: domes on the Mound meadow, tall mounds on the Mound ca
   for (const [lv, most] of Object.entries(MOUND_LOOK.most)) { const [S, R] = lv === 'high' ? MOUND_SHAPES.high : MOUND_SHAPES.other; assert.ok(most * (S * R * 2 + S) <= { high: 60000, medium: 25000, low: 8000 }[lv], `${lv}: mounds' triangles`); }
 });
 
-test('the dry beds: on the dry-bed worlds only, completely flat, in hollows with the land rising round them, one in sight, one under the landing place', async () => {
+// (the bed under the landing place only where the landing place is low ground, the land rising round it on all sides (the
+// game's maker, 2026-12-01: "it only makes sense to have a "dry lake bed" in the low areas where water would have
+// accumulated"): meadow 124 is; meadow 43 and the three canyons are high ground, where the ship sets down on the plain
+// level ground, the land within 140 m as main's)
+test('the dry beds: on the dry-bed worlds only, completely flat, in hollows with the land rising round them, one in sight, one under the landing place where it is low ground', async () => {
   const { BASIN, LANDING_BED, stampBasins, basinShape } = await import('../src/planet/features.js');
   const M = (L, x, z) => L.MK[(Math.round((z + WIDTH / 2) / L.gap) & (L.N - 1)) * L.N + (Math.round((x + WIDTH / 2) / L.gap) & (L.N - 1))] / 255;
   let hills = 0, beds = 0;
-  for (const [kind, seed] of [['meadow', 43], ['meadow', 54], ['canyon', 3], ['canyon', 36], ['canyon', 9]]) {
+  for (const [kind, seed, low] of [['meadow', 43, false], ['meadow', 124, true], ['canyon', 3, false], ['canyon', 36, false], ['canyon', 9, false]]) {
     const L = makeLand(seed, { kind }), F = L.feature, S = L.landing, under = L.basins.filter((b) => b.landing), others = L.basins.filter((b) => !b.landing);
-    assert.equal(under.length, 1, `${kind} ${seed}: the bed under the landing place`);
+    assert.equal(under.length, low ? 1 : 0, `${kind} ${seed}: the bed under the landing place only in low ground`);
     assert.ok(others.length >= F.count[0] && others.length <= F.count[1], `${kind} ${seed}: ${others.length} beds`);
-    assert.equal(under[0].x, S.x); assert.equal(under[0].z, S.z); assert.equal(under[0].level, S.y);
-    assert.ok(under[0].r >= LANDING_BED.least && M(L, S.x, S.z) === 1, `${kind} ${seed}: the landing place on its bed`);
+    if (low) {
+      assert.equal(under[0].x, S.x); assert.equal(under[0].z, S.z); assert.equal(under[0].level, S.y);
+      assert.ok(under[0].r >= LANDING_BED.least && M(L, S.x, S.z) === 1, `${kind} ${seed}: the landing place on its bed`);
+    } else assert.equal(record(L, { pods: false }).near, MAIN.lands[kind][seed].near, `${kind} ${seed}: on high ground the land round the landing place as main's`);
     for (const b of L.basins) {
       // completely flat: within 3 cm over the whole flat
       let lo = Infinity, hi = -Infinity;
