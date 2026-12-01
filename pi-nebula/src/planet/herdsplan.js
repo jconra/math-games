@@ -189,7 +189,9 @@ export const ANIMALS = {
   // over the ground; the plants counted from 14 m out, past her own knee-high ones, and at its spot)
   sheep: { animal: 'sheep', name: 'Sheep', models: ['sheep'], lead: 'sheep', member: 'sheep', members: [SHEEP_FLOCK.size - 3, SHEEP_FLOCK.size - 1], ways: SHEEP_WAYS, home: { ...HERDS.home, growth: [HERDS.home.growth, Infinity] }, ...GRAZE_HOME,
     pad: LANDING.flat, rampTiers: [[35, 105, 34, 60], [25, 125, 34, 80], [25, 125, 34, 110], [12, 150, 34, 150]], ramp: [34, 110], fromFoot: 30, back: 0.75, lineFrom: 14, spotGrowth: 1,
-    room: 1.3, most: { low: 4, medium: 5, high: 6 }, far: DEER_WAYS.far, shadowNear: Infinity, every: DEER_EVERY },
+    // (drawn at most as many as the deer on each level: with one more, a flock cost the phone's frame 0.05 to 0.15 ms more
+    // than the deer's herd from the ramp's foot, three sets)
+    room: 1.3, most: { low: 3, medium: 4, high: 5 }, far: DEER_WAYS.far, shadowNear: Infinity, every: DEER_EVERY },
   cow: { animal: 'cow', name: 'Cows', models: ['farmCow'], lead: 'farmCow', member: 'farmCow', members: [2, 4], ways: COW_WAYS, home: { ...HERDS.home, growth: [HERDS.home.growth, Infinity] }, ...GRAZE_HOME,
     room: PADDOCK.room, most: { low: 3, medium: 4, high: 5 }, far: DEER_WAYS.far, shadowNear: Infinity, every: DEER_EVERY },
   // (hens: the ramp's flock 18 to 24 m from the landing place's middle, about 14 to 22 m from the ramp's foot (phone
