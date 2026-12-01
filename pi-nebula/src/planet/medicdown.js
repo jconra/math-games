@@ -29,8 +29,9 @@
 //                           on the patch it comes down on; where one coming to it while it is not down waits for it
 //                           (just off that patch on its middle line: src/rescued.js)
 //   M.inLock(p), M.tread    a point of the world in its airlock (its room or its doorway out: src/airlock.js lockHalf);
-//                           with no air, its stair's lowest tread: { at (its nosing's middle, the world's) } (who goes
-//                           up first: src/rescued.js), or null
+//                           with no air, its stair's lowest tread: { first (its height in the world), at (its nosing's
+//                           middle, the world's), over(x, z) (a point of the world over its treads) } (src/stair.js
+//                           treadReach; who goes up first, src/rescued.js), or null
 //   M.footprint             what of its hull and legs stands below a head's height, [x0, z0, x1, z1] in its own frame
 //                           (the walks to the pods go round it: src/rescue.js)
 //   M.place(stand, { down })  put somewhere else (the game builds it ahead, unseen, and puts it where the Medic came down)
@@ -52,7 +53,7 @@ import { MEDIC, patientBeds, restOrder, rampFelt } from '../rescueplan.js';
 import { INSIDE_FILL, FILL_UNIFORMS, insideLight } from './inside.js';
 import { castsShadow } from './groundshadow.js';
 import { stairGeometry } from '../walls.js';
-import { STAIR } from '../stair.js';
+import { STAIR, overTreads } from '../stair.js';
 import { airlockPlan, airlockCount, makeAirlock, lockHalf } from '../airlock.js';
 
 const KIT = new URL('../../kit/', import.meta.url).href;
@@ -277,10 +278,13 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
   // (a point of its own frame on its crew door's stair's patch: over it, below its top)
   function patchAt(q) { const F = crewStair ? crewStair.foot : null; return !!F && q.x > F.min.x && q.x < F.max.x && q.z > F.min.z && q.z < F.max.z && q.y < F.max.y; }
   const _q = new THREE.Vector3();
-  // (with no air, its stair's lowest tread: its nosing's middle in the world)
+  // (with no air, its stair's lowest tread: its height in the world, its nosing's middle there, and whether a point of the
+  // world is over its treads)
   const LT = crewStair && crewStair.laid ? crewStair.laid.userData : null, lowY = LT ? LT.treads[LT.treads.length - 1].y : 0, treadAt = new THREE.Vector3();
   const tread = LT ? {
+    get first() { return lowY + M.elements[13]; },
     get at() { const t = LT.treads[LT.treads.length - 1], c = (t.c0 + t.c1) / 2, [dx, dz] = LT.down; return treadAt.set(t.to * dx - c * dz, lowY, t.to * dz + c * dx).applyMatrix4(M); },
+    over(x, z) { _q.set(x, 0, z).applyMatrix4(inv); return overTreads(LT, _q.x, _q.z); },
   } : null;
   // inside its cabin's rooms (the blueprint's rooms, over the deck)
   function inside(p) {

@@ -38,6 +38,11 @@
 //       doorway's sill (m)
 //   stairMeets(S, x, y, z, r) -> 0: a body with its feet at (x, y, z) (the stair's own frame), half width r, is not on
 //       the stair nor in its way; 1: in its way; 2: on it (its feet on its treads) (S: stairPlates' result)
+//   treadReach({ first, over, floorAt, stepUp, stepDown }, from, ahead) -> false: someone on the ground at its foot,
+//       their feet at `from` ({ y }), would step from there onto its treads (a point `ahead` ([[x, z], ...], just ahead
+//       along their way) over them: over(x, z)) and a step from their height lands on none (floorAt, the walls', with
+//       the stair's lift): its lowest tread (its height `first`) out of a step's reach, the ground fallen away at its
+//       foot. True otherwise (on its treads already, or not about to step onto them)
 // THE NUMBERS: up, the most a step onto its treads may rise (its first tread is 0.40 off the floor; a little more for
 // a planet's ground); level, near, back: stairPlates' below; on: how near its top a body's feet are on it (m); side:
 // how far past its treads' ends its rails stand (m); r: a body's half width on it (src/boarding.js CABIN_WALLS.r);
@@ -111,6 +116,25 @@ export function stairMeets(S, x, y, z, r) {
     return c >= t.c0 && c <= t.c1 && y <= t.y + STAIR.on ? 2 : 0;
   }
   return 0;
+}
+
+// ITS FIRST TREAD OUT OF REACH (src/rescued.js: walking along a way the walls are not asked, so someone whose next step
+// is onto it would walk on at the ground's height in under it and into the ship's side): a step from their feet's
+// height onto the nearest point ahead that is over its treads (the next step onto it; `ahead` nearest first) finds none
+// (over: overTreads, a point of its own frame over a tread's plate, `inset` inside its ends: at an end's very edge the
+// walls' floor may already be the ground)
+export const overTreads = (S, x, z, inset = 0.02) => {
+  const [dx, dz] = S.down, a = x * dx + z * dz, c = -x * dz + z * dx;
+  return S.treads.some((t) => a >= t.from + inset && a <= t.to - inset && c >= t.c0 && c <= t.c1);
+};
+export function treadReach({ first, over, floorAt, stepUp, stepDown }, from, ahead) {
+  if (from.y >= first - STAIR.on) return true;
+  for (const [x, z] of ahead) {
+    if (!over(x, z)) continue;
+    const f = floorAt(x, z, from.y + stepUp, stepUp + stepDown, 1);
+    return f !== null && f >= first - STAIR.on;
+  }
+  return true;
 }
 
 // EASED ONTO IT: a body at (x, y, z) at its foot (on the floor there, within STAIR.ease.foot of its lowest tread's

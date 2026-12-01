@@ -38,10 +38,11 @@ function stairTris() {
 }
 // (the box that is no stair: its top as high as the stair's first tread, out at z 3 .. 4)
 const BOX = { x: [0.6, 1.6], z: [3, 4], y: 0.395 };
-async function scene() {
+// (ground: the ground's height (x, z))
+async function scene({ ground = () => 0 } = {}) {
   const THREE = await import('three'), { makeWalls, stairGeometry, BODY } = await import('../src/walls.js'), { STAIR } = await import('../src/stair.js');
   const box = (x0, y0, z0, x1, y1, z1) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return g; };
-  const W = makeWalls({ zones: [], doors: [] }, { ground: () => 0 });
+  const W = makeWalls({ zones: [], doors: [] }, { ground });
   const hull = [box(-4, 0.9, -4, 0.12, DECK, 4), box(-0.1, DECK, -4, 0.12, 4, -0.4), box(-0.1, DECK, 0.4, 0.12, 4, 4), box(-0.1, 3.8, -0.4, 0.12, 4, 0.4)];
   W.add('hull', { solid: hull, up: [box(-4, DECK - 0.01, -4, 0.12, DECK, 4)], voxel: 0.05, r: 0.15 });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(stairTris(), 3));
@@ -105,4 +106,19 @@ test('a stair not down (its part not in play) is no floor: from its foot a step 
   st.live = false;
   assert.equal(W.floorAt(0.92, 0, BODY.stepUp, BODY.stepUp + BODY.stepDown, 1), 0, 'the ground');
   st.live = true;
+});
+
+// (MEDIC 1 round three)
+test('its first tread a step from where they stand: in reach from level ground, out of reach with the ground 6 cm low at its foot (the walls\' own floor)', { skip: SKIP }, async () => {
+  const { treadReach, overTreads } = await import('../src/stair.js');
+  for (const [g, want] of [[0, true], [-0.04, true], [-0.05, true], [-0.06, false], [-0.1, false]]) {
+    // (the ground under its patch g lower than where it stands; the rest level: a ship set down on a slope)
+    const { W, BODY, laid } = await scene({ ground: (x, z) => (x > 0.2 && x < 3.5 && Math.abs(z) < 1.2 ? g : 0) }), S = laid.userData;
+    const from = { y: g }, foot = S.treads.at(-1).to;
+    const ahead = [0.05, 0.1, 0.15, 0.2].map((d) => [foot + 0.12 - d, 0]);
+    const ok = treadReach({ first: S.treads.at(-1).y, over: (x, z) => overTreads(S, x, z), floorAt: W.floorAt, stepUp: BODY.stepUp, stepDown: BODY.stepDown }, from, ahead);
+    assert.equal(ok, want, `ground ${g}: ${want ? 'in' : 'out of'} reach`);
+    // (what a walker would meet stepping on regardless: the ground, under its treads, where no body stands)
+    if (!want) { const x = foot - 0.05, f = W.floorAt(x, 0, g + BODY.stepUp, BODY.stepUp + BODY.stepDown, 1); assert.equal(f, g, 'the walls\' floor there: the ground'); assert.equal(W.free(x - 0.2, g, 0), false, 'in under it: no body stands'); }
+  }
 });

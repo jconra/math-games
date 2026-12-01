@@ -6,7 +6,7 @@
 // the floor at x 1.03.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STAIR, stairPlates, stairMeets, stairEase } from '../src/stair.js';
+import { STAIR, stairPlates, stairMeets, stairEase, treadReach, overTreads } from '../src/stair.js';
 
 const DECK = 1.74, L = 2.02, ang = Math.asin(DECK / L), rise = 0.25, ds = rise / Math.sin(ang), run = rise / Math.tan(ang), Z0 = -0.4, Z1 = 0.4;
 // (a point of the panel's inside face, u along it from the sill, w out of it, where it stands down)
@@ -109,4 +109,23 @@ test('walked up at a slant: eased onto it at its foot, only when walking up it a
   assert.equal(stairEase(S, foot, 0, Z1 + STAIR.ease.past + 0.05, ...up), null, 'too far beside it');
   assert.equal(stairEase(S, S.treads[5].to + STAIR.ease.foot + 0.05, 0, Z1 + 0.2, ...up), null, 'too far out from its foot');
   assert.equal(stairEase(S, (S.treads[3].from + S.treads[3].to) / 2, S.treads[3].y, Z1 + 0.05, ...up), null, 'up on it');
+});
+
+// (MEDIC 1 round three) THE FIRST TREAD IN REACH: a step from the ground at its foot onto it, as walls.js would take one
+// (a step's own 0.36, and the stair's lift up to STAIR.up onto its treads), the ground there `g` under where it stands
+test('its first tread a step from the ground at its foot: in reach on level ground, out of reach with the ground 6 cm low', () => {
+  const first = S.treads[5].y, ground = (g) => ({ first, over: (x, z) => overTreads(S, x, z), stepUp: 0.36, stepDown: 0.5,
+    floorAt: (x, z, top, drop, lift) => { const p = plateAt(x, z), k = lift > 0 ? STAIR.up - 0.36 : 0; return p !== null && p <= top + k && p >= top - drop ? p : g <= top && g >= top - drop ? g : null; } });
+  // (from the ground just past its foot, the next steps along its middle up it)
+  const ahead = [0.05, 0.1, 0.15, 0.2].map((d) => [S.treads[5].to + 0.1 - d, 0]);
+  for (const g of [0, -0.02, -0.04, -0.05]) assert.equal(treadReach(ground(g), { y: g }, ahead), true, `ground ${g}: in reach`);
+  for (const g of [-0.06, -0.08, -0.2]) assert.equal(treadReach(ground(g), { y: g }, ahead), false, `ground ${g}: out of reach`);
+  // (on its treads already; or walking by, not onto it: never held)
+  assert.equal(treadReach(ground(-0.2), { y: S.treads[3].y }, ahead), true, 'on its treads');
+  assert.equal(treadReach(ground(-0.2), { y: -0.2 }, [[S.treads[5].to + 0.5, 1.5], [S.treads[5].to + 0.5, 1.6]]), true, 'walking by beside it');
+  // (only the next step counts: the treads further up are never a step from the ground)
+  assert.equal(treadReach(ground(0), { y: 0 }, [[(S.treads[5].from + S.treads[5].to) / 2, 0], [(S.treads[3].from + S.treads[3].to) / 2, 0]]), true, 'the next step onto its first tread, then higher ones');
+  // (over a tread a little inside its ends; its very edge is the ground's)
+  assert.equal(overTreads(S, S.treads[5].to - 0.001, 0), false); assert.equal(overTreads(S, S.treads[5].to - 0.03, 0), true);
+  assert.equal(overTreads(S, (S.treads[5].from + S.treads[5].to) / 2, Z1 + 0.05), false, 'beside it');
 });

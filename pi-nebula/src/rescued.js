@@ -59,6 +59,7 @@ import { pose as onBed, SECS } from './onbed.js';
 import { bedPose } from './moves.js';
 import { walkStep, WALK, CLIP } from './aboardplan.js';
 import { BODY } from './walls.js';
+import { treadReach } from './stair.js';
 import { lockTurn } from './airlock.js';
 import { STAND } from './player.js';
 import { OUT, ON, WAKE, POD_OUT, choose, restOrder, bedToShip, leanOn, bedFor, nextShut, alongWay } from './rescueplan.js';
@@ -79,9 +80,10 @@ export const RESCUED = { far: 7, planMs: 3, retry: 1.2, tries: 4, blend: 0.9, st
 // (how far ahead along their way (m) a door shut across it is waited at: walkOn's shutAhead; the stair's patch:
 // walkOn's stairShut, a metre short of it, so whoever waits at its foot leaves the last of the way to it clear for the
 // one whose turn it is (at 0.15 to 0.45 m, several from all sides stood round its edge, and one let go found someone
-// still waiting in their way))
+// still waiting in their way); and their next step onto the stair's treads: its first tread in reach)
 export const SHUT_AHEAD = [0.2, 0.35];
 export const PATCH_AHEAD = [0.15, 0.3, 0.45, 0.6, 0.8, 1.0];
+export const STEP_AHEAD = [0.05, 0.1, 0.15, 0.2];
 const ease = (t) => t * t * (3 - 2 * t);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
@@ -253,7 +255,7 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
     // (THE STAIR'S FOOT, with no air: the Medic's crew door's stair, its way in, up or on its way, as its airlock lets
     // it: they wait at its foot, off the patch it comes down on (stepped off it, if they are on it), and it comes down
     // for them; nobody walks on under it into the ship's side. Down, they go up it in turn, as many at a time as its
-    // airlock takes (src/airlock.js lockTurn))
+    // airlock takes (src/airlock.js lockTurn), and only once its first tread is a step from where they stand)
     const sh = stairShut(R);
     if (sh === 'off') { offPatch(R, dt); return held(R, dt); }
     if (sh || shutAhead(R)) { R.wait += dt; R.stall = 0; play(R, STAND); R.drawnY = damp(R.drawnY, R.pos.y, 18, dt); stand(R); return held(R, dt); }
@@ -324,7 +326,8 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
     return others.every((o) => Math.hypot(o.x - R.pos.x, o.z - R.pos.z) >= d);
   }
   // (THE STAIR'S FOOT, only out on a world with no air, outside the cabin, on a way that goes aboard: -> 'wait' (the
-  // stair's patch just ahead along their way: the stair not down, or not their turn at the airlock), 'off' (on the patch: the stair not down, or not their turn), or null)
+  // stair's patch just ahead along their way: the stair not down; its first tread out of a step's reach from where they
+  // stand; or not their turn at the airlock), 'off' (on the patch: the stair not down, or not their turn), or null)
   const _sa = new THREE.Vector3();
   function stairShut(R) {
     if (riding || atHome || !medic || medic.air !== false || !medic.onPatch) return null;
@@ -337,6 +340,9 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
     // (waiting at its foot, for it or for their turn, just now: whoever is nearer its lowest tread goes up first)
     if (!R.lockGo) R.turnAt = clock;
     if (!medic.stairLive) return on ? 'off' : 'wait';
+    // (its first tread a step from where they stand: else, the ground fallen away at its foot (a ship set down on a
+    // slope), they would walk on at the ground's height in under it; they wait, and the long wait's alarm says so)
+    if (medic.tread && !treadReach({ first: medic.tread.first, over: medic.tread.over, floorAt: walls.floorAt, stepUp: BODY.stepUp, stepDown: BODY.stepDown }, R.pos, STEP_AHEAD.map((d) => alongWay(R.pos, R.way, R.leg, d)).filter(Boolean))) return 'wait';
     // (THEIR TURN: let go once, they go on up it)
     if (R.lockGo) return null;
     if (turn(R)) { R.lockGo = true; R.turnAt = null; turns++; return null; }
