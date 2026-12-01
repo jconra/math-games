@@ -383,8 +383,8 @@ const CANYON_WORLDS = [
     ],
     trees: [{ tree: 'pine', size: 0.8, leaf: 1, share: [1, 1] }] },
   { name: 'Boulder canyon', feature: { id: 'boulders', chance: 0.9, most: 4.5, stones: 1.6 },
-    // (desert pavement: stones, no ripples)
-    ground: { grit: [1.0, 0.2, 0.2, 0.0], size: 0.8, grain: [12, 2.8, 1, 0, 1.2] },
+    // (desert pavement: stones, no ripples; cracked between them, which a phone sees too: it draws no stones)
+    ground: { grit: [1.0, 0.55, 0.2, 0.0], size: 0.8, grain: [12, 2.8, 1, 0, 1.2] },
     // (desert scrub: shrubs, yuccas and tussocks of broad-blade grass; small oaks)
     plants: [
       { k: 13, size: 2.4, leaf: 0, share: 0.2, how: 'loner', far: true },
@@ -395,8 +395,8 @@ const CANYON_WORLDS = [
     ],
     trees: [{ tree: 'oak', size: 0.5, leaf: 0, share: [1, 1] }] },
   { name: 'Mound canyon', feature: { id: 'mounds', h: [2.5, 7], group: [3, 9] },
-    // (gravel: stones, a little sand)
-    ground: { grit: [0.75, 0.15, 0.3, 0.15], size: 1.2, grain: [15, 3.2, 1, 0, 1.1] },
+    // (gravel: stones, a little rippled sand and cracks, which a phone sees too)
+    ground: { grit: [0.75, 0.35, 0.3, 0.35], size: 1.2, grain: [15, 3.2, 1, 0, 1.1] },
     // (spinifex: feather grass in big tussocks, tall seed grass, yuccas; pines)
     plants: [
       { k: 1, size: 2.4, leaf: 0, share: 0.3, how: 'clump', far: true },
