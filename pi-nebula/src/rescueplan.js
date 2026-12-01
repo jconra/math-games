@@ -38,6 +38,33 @@ export const MEDIC = { bp: 'medic-open-bench', cabin: { voxel: 0.05, r: 0.15 }, 
 // short of its foot: the rescue's rigs ask theirs as soon as its state says the ramp is 0.97 down, which it says from
 // 0.965. RAMP_1.md)
 export const rampFelt = (pathing, want, t) => (pathing ? want === 1 || t >= MEDIC.wayOpen : t >= MEDIC.wayOpen);
+// THE WAY ROUND A SHIP (src/rescue.js: what is kept clear of plants and stones from the way in's foot to each pod):
+// from a to b on the ground ([x, z], the ship's own frame) round its footprint `rect` ([x0, z0, x1, z1]: what of it
+// stands below a head's height), by its corners `m` metres out, the shortest such way -> [[x, z], ...] from a to b. A
+// way that does not cross it is the straight line; an end inside it, the straight line too
+export function aroundShip(a, b, rect, m = 1.2) {
+  const [x0, z0, x1, z1] = rect, inR = (p) => p[0] > x0 && p[0] < x1 && p[1] > z0 && p[1] < z1;
+  if (inR(a) || inR(b)) return [a, b];
+  // (does the segment p-q pass through its inside: Liang-Barsky, a hair inside its edges)
+  const e = 1e-6, crosses = (p, q) => {
+    let t0 = 0, t1 = 1; const dx = q[0] - p[0], dz = q[1] - p[1];
+    for (const [P, Q] of [[-dx, p[0] - (x0 + e)], [dx, (x1 - e) - p[0]], [-dz, p[1] - (z0 + e)], [dz, (z1 - e) - p[1]]]) {
+      if (Math.abs(P) < 1e-12) { if (Q < 0) return false; continue; }
+      const r = Q / P; if (P < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
+    }
+    return t1 - t0 > 1e-9;
+  };
+  const N = [a, b, [x0 - m, z0 - m], [x1 + m, z0 - m], [x1 + m, z1 + m], [x0 - m, z1 + m]];
+  const d = N.map(() => Infinity), from = N.map(() => -1), done = N.map(() => false); d[0] = 0;
+  for (;;) {
+    let i = -1; for (let k = 0; k < N.length; k++) if (!done[k] && d[k] < Infinity && (i < 0 || d[k] < d[i])) i = k;
+    if (i < 0 || i === 1) break; done[i] = true;
+    for (let k = 0; k < N.length; k++) { if (done[k] || crosses(N[i], N[k])) continue; const w = d[i] + Math.hypot(N[k][0] - N[i][0], N[k][1] - N[i][1]); if (w < d[k]) { d[k] = w; from[k] = i; } }
+  }
+  if (d[1] === Infinity) return [a, b];
+  const out = []; for (let k = 1; k >= 0; k = from[k]) out.unshift(N[k]);
+  return out;
+}
 // A POINT ALONG A WAY (src/rescued.js: the stair's patch looked for just ahead): from `pos` on along way[leg], way[leg +
 // 1], ..., `d` metres along the ground -> [x, z], or null (the way ends before then). pos, way's points: { x, z }
 export function alongWay(pos, way, leg, d) {

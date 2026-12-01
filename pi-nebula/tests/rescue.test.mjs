@@ -173,3 +173,22 @@ test('a point along a way (the rescued look along theirs for the stair\'s patch 
   assert.equal(alongWay({ x: 0.5, z: 0 }, way, 1, 2.6), null, 'past its end');
   assert.equal(alongWay({ x: 1, z: 2 }, way, 3, 0.1), null, 'nothing left');
 });
+
+test('the way round a ship to a pod: the straight line when it does not cross the ship, else round its nearer end, never through it', async () => {
+  const { aroundShip } = await import('../src/rescueplan.js');
+  const R = [-3, -8, 3, 8];
+  // (the pod on the stair's own side: straight)
+  assert.deepEqual(aroundShip([4.4, 3.4], [12, 6], R), [[4.4, 3.4], [12, 6]]);
+  // (the pod off the other side, ahead: round the nose, its two corners)
+  const w = aroundShip([4.4, 3.4], [-12, 5], R, 1.2);
+  assert.deepEqual(w, [[4.4, 3.4], [4.2, 9.2], [-4.2, 9.2], [-12, 5]]);
+  // (off the other side, behind: round the tail)
+  const v = aroundShip([4.4, 3.4], [-12, -14], R, 1.2);
+  assert.deepEqual(v, [[4.4, 3.4], [4.2, -9.2], [-12, -14]], 'one corner is enough');
+  // (never through it: every leg clear of its inside)
+  for (const way of [w, v]) for (let i = 1; i < way.length; i++) for (let k = 0; k <= 20; k++) {
+    const x = way[i - 1][0] + (way[i][0] - way[i - 1][0]) * k / 20, z = way[i - 1][1] + (way[i][1] - way[i - 1][1]) * k / 20;
+    assert.ok(!(x > R[0] && x < R[2] && z > R[1] && z < R[3]), 'outside it at ' + x + ', ' + z);
+  }
+  assert.deepEqual(aroundShip([0, 0], [12, 6], R), [[0, 0], [12, 6]], 'an end inside it: straight');
+});

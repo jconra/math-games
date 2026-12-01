@@ -102,7 +102,7 @@ import { makeOnFoot, ONFOOT } from './planet/onfoot.js';
 import { hearAnimals } from './planet/animalsounds.js';
 import { makePeopleShadows } from './planet/groundshadow.js';
 import { makeRescued } from './rescued.js';
-import { medicStand } from './rescueplan.js';
+import { medicStand, aroundShip } from './rescueplan.js';
 import { makePodReach } from './podreach.js';
 
 // THE NUMBERS (m, s):
@@ -298,6 +298,12 @@ export function makeSite(ctx, opts = {}) {
     if (fl) fl.lock(true);
     setPhase('pods');
   }
+  // (a walk from a to b on the ground ([x, z], the world) round the Medic set down: its own frame and back)
+  const _w = new THREE.Vector3();
+  function walkRound(M, a, b) {
+    const loc = (q) => { _w.set(q[0], 0, q[1]).applyMatrix4(M.inv); return [_w.x, _w.z]; };
+    return aroundShip(loc(a), loc(b), M.footprint).map((q) => { _w.set(q[0], 0, q[1]).applyMatrix4(M.M); return [_w.x, _w.z]; });
+  }
   // THE SWAP: the Medic in the air (the station's, its hull a room of it, its cabin boarding's) put away; the Medic set
   // down drawn in its very place, its ramp up, then coming down; its rooms and the ground walkable (`ground`)
   function swap() {
@@ -305,8 +311,13 @@ export function makeSite(ctx, opts = {}) {
     // (nothing under it, on its ramp, at its foot or on the walks from there to each pod, wherever it came down)
     clearDisc(land, st.stand.x, st.stand.z, CLEARING.pad);
     land.start = { x: st.stand.x, z: st.stand.z };
-    for (const p of podPlan.pods) clearWay(land, [medic.foot.x, medic.foot.z], [p.x, p.z]);
-    land.walks = podPlan.pods.map((p) => [medic.foot.x, medic.foot.z, p.x, p.z]);
+    // (with no air, the way out is on its port side wherever it came down: to a pod off its other side the walk goes
+    // round its nose or its tail, and that is the way kept clear, not a line under it: rescueplan.js aroundShip)
+    land.walks = [];
+    for (const p of podPlan.pods) {
+      const way = airless() && medic.footprint ? walkRound(medic, [medic.foot.x, medic.foot.z], [p.x, p.z]) : [[medic.foot.x, medic.foot.z], [p.x, p.z]];
+      for (let i = 1; i < way.length; i++) { clearWay(land, way[i - 1], way[i]); land.walks.push([...way[i - 1], ...way[i]]); }
+    }
     planet.relayNow(W.camera);
     if (!st.skipAll) medic.ramp(1);
     kept.alone = W.alone; W.alone = []; boarding.hold(S.id, true);
