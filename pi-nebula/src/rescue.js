@@ -134,7 +134,8 @@ export function makeSite(ctx, opts = {}) {
   let planet = null, wreck = null, pods = null, land = null, fl = null, L = null, podPlan = null, podsMid = null;
   let medic = null, F = null, rescued = null, shades = null, search = null, reach = null, lock = null, lockMod = null, cfg = null;
   const at = { p: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), from: new THREE.Vector3(), hover: new THREE.Vector3(), ground: new THREE.Vector3(), up: new THREE.Vector3(), flyT: 1, dir0: new THREE.Vector3(), pad: new THREE.Vector3(1, 0, 0) };
-  const ground = (x, z) => (land ? land.heightAt(x, z) : 0);
+  // (the water's surface where there is water: PLANETS 3)
+  const ground = (x, z) => (land ? land.surfaceAt(x, z) : 0);
   const who = { flier: String(opts.flier || 'The pilot'), medic: String(opts.medicName || 'The paramedic') };
   const fail = (e) => { console.error(e); if (window.oops) window.oops(e); };
 

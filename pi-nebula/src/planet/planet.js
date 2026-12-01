@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { makeLand, finishLand } from './land.js';
 import { makeGround } from './ground.js';
+import { makeWater } from './water.js';
 import { makeCloudSky } from './cloudSky.js';
 import { makeCover, preloadPlants } from './cover.js';
 import { makeTrees, preloadTrees } from './trees.js';
@@ -67,6 +68,9 @@ export async function makePlanet({ renderer, scene, land, quality = 'medium' }) 
   // ── the ground ─────────────────────────────────────────────────────────────────────────────────────────────────
   const ground = makeGround({ renderer, land, look, quality, sky: dome });
   scene.add(ground.mesh); parts.push(ground.mesh);
+  // ── the water (PLANETS 3: the pond, lake and oasis worlds; src/planet/water.js), one draw ─────────────────────────
+  const water = makeWater({ land, look, ground, quality });
+  if (water) { scene.add(water.mesh); parts.push(water.mesh); }
   // ── what stands on it ──────────────────────────────────────────────────────────────────────────────────────────
   const cover = await makeCover({ land, look, ground, quality, sky: dome });
   scene.add(cover.group); parts.push(cover.group);
@@ -74,15 +78,16 @@ export async function makePlanet({ renderer, scene, land, quality = 'medium' }) 
   const trees = await makeTrees({ renderer, land, look, ground, quality, sky: dome });
   if (trees) { scene.add(trees.group); parts.push(trees.group); }
 
-  const stats = { landMs: land.ms, groundMs: ground.stats.buildMs, lightMs: ground.stats.lightMs, coverMs: cover.stats.buildMs, treesMs: trees ? trees.stats.buildMs : 0, ms: 0 };
+  const stats = { landMs: land.ms, waterMs: water ? water.stats.buildMs : 0, groundMs: ground.stats.buildMs, lightMs: ground.stats.lightMs, coverMs: cover.stats.buildMs, treesMs: trees ? trees.stats.buildMs : 0, ms: 0 };
   stats.ms = Math.round(performance.now() - t0);
   let clock = 0;
   return {
-    land, ground, cover, trees, sky, dome, stats, sunDir, exposure: P.exposure,
+    land, ground, water, cover, trees, sky, dome, stats, sunDir, exposure: P.exposure,
     // (shadows: false when the caller moves more things after this and draws the shadows itself, last: drawShadows)
     update(camera, dt, { shadows = true } = {}) {
       clock += dt;
       ground.update(camera);
+      if (water) water.update(camera, dt);
       cover.update(camera, dt);
       if (trees) trees.update(camera);
       if (sky) sky.update(dt);
@@ -93,6 +98,6 @@ export async function makePlanet({ renderer, scene, land, quality = 'medium' }) 
     drawShadows(camera) { ground.shadows.update(camera); },
     // (lays out the rocks, plants and near trees round the camera now, after a jump)
     relayNow(camera) { cover.relayNow(camera); if (trees) trees.relayNow(camera); },
-    dispose() { for (const p of parts) scene.remove(p); ground.dispose(); cover.dispose(); if (trees) trees.dispose(); if (sky) sky.dispose(); if (dome) { dome.mesh.geometry.dispose(); dome.mesh.material.dispose(); } },
+    dispose() { for (const p of parts) scene.remove(p); ground.dispose(); if (water) water.dispose(); cover.dispose(); if (trees) trees.dispose(); if (sky) sky.dispose(); if (dome) { dome.mesh.geometry.dispose(); dome.mesh.material.dispose(); } },
   };
 }

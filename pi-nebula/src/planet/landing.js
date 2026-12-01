@@ -50,11 +50,15 @@ export function groundSolid(land, cfg = null) {
   const onFloor = (x, z) => B && x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1;
   function dist(x, y, z) {
     if (onFloor(x, z)) return y - B.y0 + SKIN;
-    const h = land.heightAt(x, z), n = land.normalAt(x, z);
-    return (y - h) * n[1];
+    // (over water its surface: PLANETS 3, a ship never sets down on a lake's bed)
+    const g = land.heightAt(x, z), w = land.waterAt ? land.waterAt(x, z) : -Infinity;
+    if (w > g) return y - w;
+    const n = land.normalAt(x, z);
+    return (y - g) * n[1];
   }
   function away(x, y, z, out) {
     if (onFloor(x, z)) { out[0] = 0; out[1] = 1; out[2] = 0; return out; }
+    if (land.waterAt && land.waterAt(x, z) > land.heightAt(x, z)) { out[0] = 0; out[1] = 1; out[2] = 0; return out; }
     const n = land.normalAt(x, z); out[0] = n[0]; out[1] = n[1]; out[2] = n[2]; return out;
   }
   // how far along the straight line a -> b stays r clear of the ground (0..1): the eye that follows the ship
@@ -73,9 +77,10 @@ export function groundSolid(land, cfg = null) {
 // to over the pad, down to just over it turned as it stands, and down (it sets itself down: flymodel.js settle)
 export function planDown(S, land) {
   const P = S.cfg.pad, from = S.p;
-  let top = Math.max(land.heightAt(from[0], from[2]), P[1]);
+  const surf = land.surfaceAt || land.heightAt;      // (the water's surface where there is water: PLANETS 3)
+  let top = Math.max(surf(from[0], from[2]), P[1]);
   const D = Math.hypot(P[0] - from[0], P[2] - from[2]), n = Math.max(1, Math.ceil(D / SETDOWN.step));
-  for (let i = 0; i <= n; i++) top = Math.max(top, land.heightAt(from[0] + (P[0] - from[0]) * i / n, from[2] + (P[2] - from[2]) * i / n));
+  for (let i = 0; i <= n; i++) top = Math.max(top, surf(from[0] + (P[0] - from[0]) * i / n, from[2] + (P[2] - from[2]) * i / n));
   const y = Math.max(from[1], top + SETDOWN.over), f = turnX(S.cfg.q0 || [0, 0, 0, 1]);
   const legs = [];
   if (from[1] < top + SETDOWN.over - 2) legs.push({ to: [from[0], y, from[2]], speed: 10, near: 3, stop: true });

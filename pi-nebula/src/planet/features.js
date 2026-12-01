@@ -100,6 +100,10 @@ export function moundList(land) {
 //   F = { basin: 'bed' | 'lake', count: [least, most], r: [radius, m], depth (a lake's bowl, m) }
 //   returns [{ type, x, z, r, edge, reach, level, depth, turn }]
 export const BASIN = { hills: 3, warp: 0.22, bite: 0.1, edge: [14, 0.5], uneven: { meadow: 18, canyon: 14 }, under: 0.3, slide: 6, tries: 700, show: [220, 450], mark: 3, rim: 8 };
+// A LAKE'S BOWL (PLANETS 3 ruling 8: "a bowl at most 0.8 m deep, 0.35 m within 4 m of the shore, never steeper than 12
+// degrees"): the bed under the water falls from the shore to `depth` over `bowl` metres in from it (a smooth step: its
+// steepest 1.5 x depth / bowl, 7.6 degrees at 0.8 m; 0.32 m at 4 m in), so a small pond is shallower than a big lake
+export const LAKE = { bowl: 9, deepest: 0.8 };
 const sampleAt = (H, N, P, x, z) => { const T = P / N, fx = (x + P / 2) / T, fz = (z + P / 2) / T, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, m = N - 1; const a = H[(iz & m) * N + (ix & m)], b = H[(iz & m) * N + ((ix + 1) & m)], c = H[((iz + 1) & m) * N + (ix & m)], d = H[((iz + 1) & m) * N + ((ix + 1) & m)]; return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz; };
 export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', name = 'basins', others = []) {
   const { N, P, T, H, seed } = ctx, R = rng(subSeed(seed, name)), wrap = (d) => d - P * Math.round(d / P), list = [];
@@ -111,7 +115,7 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
     for (const b of list.concat(others)) if (Math.hypot(wrap(x - b.x), wrap(z - b.z)) < reach + b.reach) return false;
     return true;
   };
-  let fallback = null; const spare = [];
+  let fallback = null, nearBest = null; const spare = [];
   for (let t = 0; t < BASIN.tries && list.length < want; t++) {
     const near = list.length === 0 && t < 300, a = R() * Math.PI * 2, dd = BASIN.show[0] + (BASIN.show[1] - BASIN.show[0]) * R();
     let x = near ? landing.x + Math.cos(a) * dd : (R() - 0.5) * P, z = near ? landing.z + Math.sin(a) * dd : (R() - 0.5) * P;
@@ -131,13 +135,37 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
     if (ring < BASIN.hills && !near) { if (!spare.length || spare[0].ring < ring) spare.unshift(b0); continue; }
     const b = { type: F.basin, x: wrap(x), z: wrap(z), r, edge, reach, level: rim - BASIN.under, depth: F.depth || 0, turn };
     // (the one in sight of the landing place: lower than it where the land allows)
+    // (THE WATER's, PLANETS 3 ruling 8: of all the places tried, the one she looks down onto most steeply from beside the
+    // ship with no land between, so its water shows over the plants on its near shore)
+    if (near && F.basin === 'lake') {
+      const d = Math.hypot(wrap(b.x - landing.x), wrap(b.z - landing.z)), seen = seenFrom(H, N, P, landing, b), score = Math.min(0.15, (landing.y - b.level) / Math.max(1, d - b.r)) + (seen ? 1 : 0) - d / 4000;
+      if (!nearBest || score > nearBest.score) nearBest = { b, score };
+      continue;
+    }
     if (near && b.level > landing.y - 2) { if (!fallback) fallback = b; continue; }
     list.push(b);
   }
+  if (nearBest) { nearBest.b.view = true; list.unshift(nearBest.b); if (list.length > want) list.pop(); }
   for (const b of spare) if (list.length < Math.max(F.count[0], 1) && free(b.x, b.z, b.reach)) list.push(b);
   if (!list.length && fallback) list.push(fallback);
   else if (fallback && list.length < want && free(fallback.x, fallback.z, fallback.reach)) list.push(fallback);
   return list;
+}
+// (the water in sight of the landing place: the line from her eye to some of its water (its near half, its middle or
+// its far half) clears the land by `over` metres up to its bank; on its near shore, in a wedge `wedge` radians either side
+// of the line to the landing place and out to `bank` metres past its shore, no plant taller than `low` metres, so its
+// own ring of plants does not hide it: src/planet/land.js kneeCap)
+export const WATER_SEEN = { over: 0.3, wedge: 0.6, bank: 16, low: 0.7 };
+// (whether some of the water is in sight from her eye beside the ship: the land, before its plants and trees, not in the way)
+function seenFrom(H, N, P, L, b) {
+  const wrap = (d) => d - P * Math.round(d / P), dx = wrap(b.x - L.x), dz = wrap(b.z - L.z), d = Math.hypot(dx, dz), y0 = L.y + 1.7;
+  if (b.level > y0 - 0.5) return false;      // (water is seen from above it)
+  for (const f of [-0.5, 0, 0.5]) {
+    const D = d + b.r * f, bank = d - b.r - b.edge; let ok = true;
+    for (let i = 1; i < 64 && ok; i++) { const t = i / 64, y = y0 + (b.level - y0) * t; if (t * D > bank) break; if (sampleAt(H, N, P, L.x + dx / d * D * t, L.z + dz / d * D * t) > y - WATER_SEEN.over) ok = false; }
+    if (ok) return true;
+  }
+  return false;
 }
 // a bed's outline: how far a point is outside it (metres; under 0 inside), its ragged edge from slow noise turned by
 // the bed's own number
@@ -159,7 +187,7 @@ export function stampBasins(ctx, list) {
       if (Math.hypot(x, z) > b.reach) continue;
       const e = out(b, x, z, ii / N, jj / N);
       if (e > b.edge) continue;
-      if (e <= 0) H[k] = b.level - (b.depth ? b.depth * smooth(0, Math.min(12, b.r * 0.4), -e) : 0);
+      if (e <= 0) H[k] = b.level - (b.depth ? Math.min(b.depth, LAKE.deepest) * smooth(0, LAKE.bowl, -e) : 0);
       else { const t = e / b.edge, w = 1 - t * t * (3 - 2 * t); H[k] = Math.max(b.level, b.level + (H[k] - b.level) * (1 - w)); }
       if (e < ctx.bedE[k]) ctx.bedE[k] = e;
     }
@@ -168,6 +196,22 @@ export function stampBasins(ctx, list) {
 // the mask (one byte a sample): 0 nothing; 0..0.75 the soft edge, the last BASIN.mark metres outside the outline; 0.75 at
 // the outline rising to 1 by BASIN.rim metres inside (the pale rim, then the bed's middle)
 export const basinMark = (e) => (e > BASIN.mark ? 0 : e > 0 ? 0.75 * (1 - e / BASIN.mark) : 0.75 + 0.25 * Math.min(1, -e / BASIN.rim));
+// and back: how far outside the nearest outline a mark says a point is (metres, under 0 inside; BASIN.mark where the mark
+// is 0, -BASIN.rim or less where it is 1)
+export const markEdge = (m) => (m <= 0 ? BASIN.mark : m < 0.75 ? BASIN.mark * (1 - m / 0.75) : -BASIN.rim * Math.min(1, (m - 0.75) / 0.25));
+
+// WHERE A PLANT MAY STAND by the water (PLANETS 3 ruling 8: "No pod, wreck, walk, tree, plant or rock in water", and "The
+// plant sheet's own cattails and marsh marigolds ring the ponds"): 'no' on a dry bed or in the water and its first
+// `from` metres; 'shore' from there to `to` metres out, where the world's own shore plants (cattails, marsh marigolds:
+// `plants`, by their place in kinds.js PLANTS) stand most (`share` of them); elsewhere 'dry', as before
+export const SHORE = { from: 0.3, to: 2.8, share: 0.8, plants: [12, 15] };
+export function plantSpot(land, x, z) {
+  if (!land.MK) return 'dry';
+  if (!land.lakes || !land.lakes.length) return land.basinAt(x, z) > 0.4 ? 'no' : 'dry';
+  if (land.waterAt(x, z) > land.heightAt(x, z) - 0.02) return 'no';
+  const e = land.edgeAt(x, z);
+  return e < SHORE.from ? 'no' : e < SHORE.to ? 'shore' : 'dry';
+}
 
 // THE BED UNDER THE LANDING PLACE (the game's maker, 2026-11-30, asked whether the ship should land on a dry lake bed on
 // the dry-bed worlds: "Its fine if the ship lands in a dry lake bed, seems like a good spot."): a bed round the landing

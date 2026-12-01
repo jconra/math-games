@@ -100,7 +100,8 @@ export async function makeOnFoot({ planet, scene, camera, lib, recipe, wreck = n
     if (light) { light.to(medic.inside(player.pos) ? 1 : 0, dt); if (planet.ground.sunAt) light.sunlit(planet.ground.sunAt(player.pos.x, player.pos.z), dt, planet.ground.sunAt.airless); }
     chase.update(dt, { feet: player.pos, heading: player.heading, speed: player.speed, look: look || { dx: 0, dy: 0 }, zoom });
     // (never under the ground: lifted over it, still looking at the head)
-    const g = ground(camera.position.x, camera.position.z) + ONFOOT.cam;
+    // (nor under the water: she wades, the camera stays over its surface, PLANETS 3)
+    const g = (land.surfaceAt ? land.surfaceAt(camera.position.x, camera.position.z) : ground(camera.position.x, camera.position.z)) + ONFOOT.cam;
     if (camera.position.y < g) { camera.position.y = g; camera.lookAt(_head.set(player.pos.x, player.pos.y + chase.eye, player.pos.z)); }
     camera.updateMatrixWorld();
     // (closer than that, the camera would be inside the head)

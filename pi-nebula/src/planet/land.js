@@ -29,7 +29,7 @@
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
 import { blur, steepness, raisedList, raise, field, stackList } from './shapes.js';
-import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, stampBasins, basinMark, BASIN, landingBed, raiseHills } from './features.js';
+import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, stampBasins, basinMark, markEdge, BASIN, landingBed, raiseHills, WATER_SEEN } from './features.js';
 import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf, coverOf } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
@@ -39,6 +39,9 @@ export const BED_UNDER_LANDING = true;
 // what is new in the land this round (the short spires, the beds) stands no nearer the landing place than this (its
 // outermost foot, metres): the land within 140 m of it is as it was (but for the bed under it on a dry-bed world)
 export const KEEP_NEW = 142;
+// THE WATER (PLANETS 3 ruling 8): the oasis pools' ring of plants (to `grow` metres past the shore) and of pines (`woods`
+// metres out, as thick as `thick`)
+export const WATER = { oasis: { grow: 24, woods: [5, 26], thick: 0.85 } };
 export const LANDING = { flat: 32, edge: 52, within: 170 };   // metres: level out to `flat`, eased in over `edge` more; its middle no further than `within` from the ground's middle
 // the trees: numbers per tree in land.trees; how far past the landing place's level ground the nearest trunk stands
 // (about a big tree's crown, so none hangs over it); the steepest ground one stands on (degrees)
@@ -62,11 +65,20 @@ export function kneeCap(land, x, z) {
   }
   // (the walks' band scaled onto the circle's, so one easing serves both)
   d = Math.min(d, CLEARING.kneeIn + (dw - CLEARING.kneeWalk) * (CLEARING.kneeOut - CLEARING.kneeIn) / (CLEARING.kneeWalkOut - CLEARING.kneeWalk));
-  if (d >= CLEARING.kneeOut) return Infinity;
+  if (d >= CLEARING.kneeOut) return viewCap(land, x, z);
   const t = Math.max(0, (d - CLEARING.kneeIn) / (CLEARING.kneeOut - CLEARING.kneeIn));
   return CLEARING.knee + t * t * 6;
 }
 
+// (THE WATER IN SIGHT of the landing place, PLANETS 3 ruling 8: on its near bank, toward the landing place, the plants no
+// taller than WATER_SEEN.low, so its own ring of plants does not hide it from beside the ship)
+function viewCap(land, x, z) {
+  const b = land.view; if (!b) return Infinity;
+  const P = land.width, dx = wrapD(x - b.x, P), dz = wrapD(z - b.z, P), d = Math.hypot(dx, dz); if (d > b.reach + WATER_SEEN.bank) return Infinity;
+  const L = land.landing, lx = wrapD(L.x - b.x, P), lz = wrapD(L.z - b.z, P), c = (dx * lx + dz * lz) / (d * Math.hypot(lx, lz) || 1);
+  if (c < Math.cos(WATER_SEEN.wedge) || land.edgeAt(x, z) < -1) return Infinity;
+  return WATER_SEEN.low;
+}
 export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   seed = Math.max(1, Math.floor(Math.abs(+seed) || 1));
@@ -89,12 +101,11 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
     const stacks = stackList(ctx, landing, { ...K.raised, keep: Math.max(K.raised.keep, KEEP_NEW) }, ctx.feature, ctx.raisedList); raise(ctx, stacks);
     ctx.counts.stacks = stacks.length; ctx.raisedList = ctx.raisedList.concat(stacks);
   }
-  // THE BEDS (PLANETS 3, a dry-bed world; and the second builder's lakes, the same stamp with a bowl): after all the
-  // raised land, from their own random numbers, clear of it and of the landing place (src/planet/features.js)
-  // (only the dry beds for now: the lakes and ponds of the water worlds are the second builder's, the same stamp with a
-  // bowl and the water drawn over it; their worlds carry their feature already)
-  if (K.raised && ctx.feature && ctx.feature.basin === 'bed') {
-    const F = ctx.feature, under = BED_UNDER_LANDING ? landingBed(ctx, landing, K.id) : null;
+  // THE BEDS AND THE WATER (PLANETS 3, a dry-bed world; a pond, lake or oasis world: the same stamp, a lake's with a
+  // shallow bowl under its level and the water drawn over it, src/planet/water.js): after all the raised land, from
+  // their own random numbers, clear of it and of the landing place (src/planet/features.js)
+  if (K.raised && ctx.feature && ctx.feature.basin) {
+    const F = ctx.feature, under = BED_UNDER_LANDING && F.basin === 'bed' ? landingBed(ctx, landing, K.id) : null;
     const list = basinList(ctx, landing, F, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id);
     // (THE BED UNDER THE LANDING PLACE, on a dry-bed world: src/planet/features.js landingBed; the other beds keep clear of
     // it already, being beyond the landing place's keep)
@@ -114,11 +125,21 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   if (ctx.stack) for (let k = 0; k < N * N; k++) { const s = ctx.stack[k]; if (s > 0) { const c = smoothT(0.12, 0.45, s); ctx.rock[k] = Math.max(ctx.rock[k], c); ctx.growth[k] *= 1 - c; ctx.woods[k] *= 1 - c; ctx.tone[k] += 0.12 * smoothT(0.92, 1.0, s); } }
   // ON THE BEDS nothing grows or stands, nor on their first metres; bare of rock; on a meadow a ring of taller plants
   // round each, on its bank
+  // (IN THE WATER the same, its bed bare under it; the OASIS POOLS ringed thick with plants out to `oasis.grow` metres
+  // and with pines from `oasis.woods[0]` to `[1]` metres out: PLANETS 3 ruling 8)
+  const wet = ctx.feature && ctx.feature.basin === 'lake', oasis = ctx.feature && ctx.feature.id === 'oasis' ? WATER.oasis : null;
   if (ctx.bedE) for (let k = 0; k < N * N; k++) {
-    const e = ctx.bedE[k]; if (e > 20) continue;
-    const bare = 1 - smoothT(0.5, 1.5, e);
+    const e = ctx.bedE[k]; if (e > (oasis ? oasis.woods[1] + 4 : 20)) continue;
+    // (by the water the grass grows down to its edge)
+    const bare = wet ? 1 - smoothT(-1.0, 0.3, e) : 1 - smoothT(0.5, 1.5, e);
     ctx.growth[k] *= 1 - bare; ctx.woods[k] *= smoothT(4, 8, e);    // (no tree's crown over a bed) ctx.rock[k] *= 1 - bare;
     if (K.id === 'meadow') ctx.growth[k] = Math.max(ctx.growth[k], smoothT(1.5, 3, e) * (1 - smoothT(10, 14, e)) * (1 - ctx.rock[k]));
+    if (oasis) {
+      const steep = 1 - smoothT(0.36, 0.58, ctx.slope[k]);   // (off ground steeper than 20 to 30 degrees)
+      ctx.growth[k] = Math.max(ctx.growth[k], smoothT(1.0, 2.5, e) * (1 - smoothT(oasis.grow - 6, oasis.grow, e)) * steep);
+      ctx.woods[k] = Math.max(ctx.woods[k], oasis.thick * smoothT(oasis.woods[0], oasis.woods[0] + 4, e) * (1 - smoothT(oasis.woods[1] - 8, oasis.woods[1], e)) * steep);
+      ctx.rock[k] *= smoothT(2, 10, e) * 0.6 + 0.4;
+    }
   }
   // THE BOULDER FIELDS' ROCKY GROUND (PLANETS 3, src/planet/features.js): painted after the woods are, so every tree
   // stands where it did; the boulders themselves are the cover's (src/planet/cover.js)
@@ -152,7 +173,7 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   if (trees.length) (ctx.counts || (ctx.counts = {})).trees = trees.length / TREE_STRIDE;
 
   const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
-  return finishLand({ seed, kindId: K.id, N, H, NM, EX, MK, basins: (ctx.basins || []).map(({ type, x, z, r, edge, reach, level, depth, turn, warp = 1, landing: under = false }) => ({ type, x, z, r, edge, reach, level, depth, turn, warp, landing: under })), trees, landing, minH, maxH, craters: ctx.craters || [], raised: (ctx.raisedList || []).map(({ type, x, z, r, h, reach }) => ({ type, x, z, r, h, reach })), counts: ctx.counts || {}, ms });
+  return finishLand({ seed, kindId: K.id, N, H, NM, EX, MK, basins: (ctx.basins || []).map(({ type, x, z, r, edge, reach, level, depth, turn, warp = 1, landing: under = false, view = false }) => ({ type, x, z, r, edge, reach, level, depth, turn, warp, landing: under, view })), trees, landing, minH, maxH, craters: ctx.craters || [], raised: (ctx.raisedList || []).map(({ type, x, z, r, h, reach }) => ({ type, x, z, r, h, reach })), counts: ctx.counts || {}, ms });
 }
 // the land from its numbers alone (as a worker hands them back: src/planet/worker.js), with its ways of reading itself
 export function finishLand({ seed, kindId, N, H, NM, EX, MK = null, basins = [], trees = new Float32Array(0), landing, minH, maxH, craters = [], raised = [], counts = {}, ms = 0 }) {
@@ -163,6 +184,16 @@ export function finishLand({ seed, kindId, N, H, NM, EX, MK = null, basins = [],
     // how much of a dry bed (or the second builder's lake) a point is: 0 none, 1 well inside it (src/planet/features.js
     // basinMark: the flat begins at 0.75 of the mark)
     basinAt: (x, z) => (MK ? Math.min(1, MK[sampleK(N, P, x, z)] / 191) : 0),
+    // how far outside the nearest bed's or lake's outline a point is (metres, under 0 inside; BASIN.mark (3) or more away
+    // from any, -BASIN.rim (-8) or less well inside one), read smoothly between the mark's samples
+    edgeAt: (x, z) => (MK ? markEdge(sampleM(MK, N, P, x, z)) : BASIN.mark),
+    // THE WATER (PLANETS 3: the pond, lake and oasis worlds): its lakes and ponds, and the level of the water standing at
+    // a point (-Infinity where there is none; a lake's bowl is at most 0.8 m under it: src/planet/features.js LAKE);
+    // surfaceAt the ground or the water over it, whichever is higher: what the ship, the autopilot and the camera treat
+    // as the ground (she wades: her feet walk on the bed, heightAt)
+    lakes: basins.filter((b) => b.type === 'lake'), view: basins.find((b) => b.view) || null,
+    waterAt: (x, z) => waterAt(land, x, z),
+    surfaceAt: (x, z) => Math.max(sampleH(H, N, P, x, z), waterAt(land, x, z)),
     palette: K.palette(R, { familiar }), craters, counts,
     heightAt: (x, z) => sampleH(H, N, P, x, z),
     normalAt: (x, z) => { const e = T, dx = (sampleH(H, N, P, x + e, z) - sampleH(H, N, P, x - e, z)) / (2 * e), dz = (sampleH(H, N, P, x, z + e) - sampleH(H, N, P, x, z - e)) / (2 * e), l = Math.hypot(dx, 1, dz); return [-dx / l, 1 / l, -dz / l]; },
@@ -181,6 +212,19 @@ export function finishLand({ seed, kindId, N, H, NM, EX, MK = null, basins = [],
   return land;
 }
 
+function waterAt(land, x, z) {
+  const W = land.lakes; if (!W.length) return -Infinity;
+  const P = land.width;
+  for (const b of W) {
+    const dx = wrapD(x - b.x, P), dz = wrapD(z - b.z, P);
+    if (dx * dx + dz * dz > b.reach * b.reach) continue;
+    // (in its outline, or within its mark's few metres of it, where the bank is never under the level: never the land
+    // beyond, which may be lower)
+    if (land.MK[sampleK(land.N, P, x, z)] === 0 || sampleH(land.H, land.N, P, x, z) >= b.level) return -Infinity;
+    return b.level;
+  }
+  return -Infinity;
+}
 function featureSpots(land) {
   const F = land.feature, L = land.landing, P = WIDTH, out = [];
   if (!F) return out;
@@ -234,6 +278,11 @@ export function sampleH(H, N, P, x, z) {
   const i0 = ix & m, i1 = (ix + 1) & m, j0 = (iz & m) * N, j1 = ((iz + 1) & m) * N;
   const a = H[j0 + i0], c = H[j0 + i1], d = H[j1 + i0], e = H[j1 + i1];
   return (a + (c - a) * tx) * (1 - tz) + (d + (e - d) * tx) * tz;
+}
+function sampleM(M, N, P, x, z) {
+  const T = P / N, fx = (x + P / 2) / T, fz = (z + P / 2) / T, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, m = N - 1;
+  const a = M[(iz & m) * N + (ix & m)], c = M[(iz & m) * N + ((ix + 1) & m)], d = M[((iz + 1) & m) * N + (ix & m)], e = M[((iz + 1) & m) * N + ((ix + 1) & m)];
+  return ((a + (c - a) * tx) * (1 - tz) + (d + (e - d) * tx) * tz) / 255;
 }
 function sampleK(N, P, x, z) { const T = P / N; return (Math.round((z + P / 2) / T) & (N - 1)) * N + (Math.round((x + P / 2) / T) & (N - 1)); }
 function sampleB(A, N, P, x, z, ch) {

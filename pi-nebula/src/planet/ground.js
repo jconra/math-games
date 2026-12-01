@@ -92,6 +92,8 @@ const gritPicture = () => gritKept || (gritKept = gritData(GRIT.size));
 // seen from the ship (polygons 8 to 18 m) on every level, the plates at her feet (20 to 40 cm) and a second size of
 // them turned against the first (on high only), so it never repeats in a pattern you can see
 let cracksKept = null;
+// the water's wet bank: how much darker (PLANETS 3 ruling 8)
+export const WET_LOOK = { dark: 0.3 };
 export const BED_LOOK = { near: [3.4, 5.1], net: 120, nearFar: [12, 45], netK: 0.35, netFrom: [35, 110], flat: 0.85, rim: 0.12 };
 const crackPicture = () => cracksKept || (cracksKept = crackData(CRACKS.size));
 function crackTexture(aniso) {
@@ -140,7 +142,7 @@ float horizonAmt(vec3 eye, vec3 p) {
 `;
 
 // ── the heights, as both the mesh and the light pass read them ───────────────────────────────────────────────────
-const HEIGHT_GLSL = /* glsl */`
+export const HEIGHT_GLSL = /* glsl */`
 uniform highp sampler2D uH;
 uniform float uN, uT, uP;
 // the height at world (x, z), from the copy of the heights halved lod times, between its four nearest samples
@@ -231,6 +233,9 @@ uniform vec4 uGritK, uGritTurn, uGrain; uniform float uGrainStretch, uGrainMottl
 #ifdef BASINS
 uniform sampler2D uMK, uCracks; uniform vec3 uBed;
 #endif
+#ifdef WET
+uniform sampler2D uMK;
+#endif
 const float SHADOW_SKY = ${SHADOW_PIC.sky.toFixed(2)};
 const float SHADOW_SHADE = ${SHADOW_PIC.shade.toFixed(2)};
 uniform vec4 uShadowBox, uShadowSiteBox, uShadowPeopleBox;
@@ -307,6 +312,13 @@ void main() {
     vec3 bed = uBed * sh * (0.9 + 0.4 * (mix(0.5, tn, nearC) - 0.5) + 0.2 * (cn.g - 0.5)) * (1.0 + ${BED_LOOK.rim.toFixed(2)} * rim);
     base = mix(base, bed, bedK);
   }
+  #endif
+  #ifdef WET
+  // THE WATER'S WET BANK AND BED (PLANETS 3 ruling 8, src/planet/water.js): the ground darker over the last metres of
+  // the shore (the lakes' mark, src/planet/features.js basinMark: 0 three metres out, 0.75 at the water's edge) and under
+  // the water, ragged a little by the grain
+  float wetK = smoothstep(0.3, 0.75, texture2D(uMK, uv).r + (d2.b - 0.5) * 0.2);
+  base *= 1.0 - ${WET_LOOK.dark.toFixed(2)} * wetK;
   #endif
   #ifdef GRIT
   // THE GROUND UNDERFOOT (src/planet/grit.js): small stones, cracks, tufts and ripples, each kind its own, near the eye
@@ -403,7 +415,7 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   const own = land.kind.air ? groundOf(land.seed, land.kind) : null, grain = (own && own.grain) || GRAIN0;
   const light = lightPass(renderer, land, hTex, sunDir, Math.min(Q.light, land.N));
   // (the beds' mark and the cracked mud: only on a world with beds; the second builder's lakes share the mark)
-  const basins = !!(land.MK && land.basins && land.basins.some((b) => b.type === 'bed'));
+  const basins = !!(land.MK && land.basins && land.basins.some((b) => b.type === 'bed')), wet = !!(land.MK && land.lakes && land.lakes.length);
   const mkTex = land.MK ? maskTexture(land.MK, land.N) : null, crTex = basins ? crackTexture(aniso) : null;
   const col = (c) => new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
   const U = {
@@ -438,7 +450,7 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   // (with air, the sky's own settings are shared, so the haze is the sky's colour exactly)
   if (look.air && sky && sky.uniforms) Object.assign(U, sky.uniforms);
   // (its spots of the picture marked as ground: the shadows are drawn there and only there, src/planet/groundshadow.js)
-  const material = takesShadows(new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: U, defines: { ...(look.air ? { AIR: 1 } : {}), ...(gritOn ? { GRIT: 1 } : {}), ...(gritLite ? { GRIT_LITE: 1 } : {}), ...(basins ? { BASINS: 1, ...(quality === 'high' ? { CRACKS_FINE: 1 } : {}) } : {}), ...(bandsRaised ? { BANDS_RAISED: 1 } : {}) } }));
+  const material = takesShadows(new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: U, defines: { ...(look.air ? { AIR: 1 } : {}), ...(gritOn ? { GRIT: 1 } : {}), ...(gritLite ? { GRIT_LITE: 1 } : {}), ...(basins ? { BASINS: 1, ...(quality === 'high' ? { CRACKS_FINE: 1 } : {}) } : {}), ...(bandsRaised ? { BANDS_RAISED: 1 } : {}), ...(wet && !basins ? { WET: 1 } : {}) } }));
 
   // the grid: (G + 1)^2 corners, x and z in grid steps
   const pos = new Float32Array((G + 1) * (G + 1) * 3), idx = [];

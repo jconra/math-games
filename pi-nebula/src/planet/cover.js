@@ -23,7 +23,7 @@ import { SKY_GLSL } from './cloudSky.js';
 import { HAZE_GLSL } from './ground.js';
 import { PLANTS, PLANT_SINK } from './kinds.js';
 import { hash2 } from './noise.js';
-import { boulderField, BOULDERS, moundList, MOUND_STRIDE, MOUND_LOOK, MOUND_SHAPES } from './features.js';
+import { boulderField, BOULDERS, moundList, MOUND_STRIDE, MOUND_LOOK, MOUND_SHAPES, plantSpot, SHORE } from './features.js';
 import { wrapD, CLEARING, kneeCap } from './land.js';
 export { CLEARING };
 import { lookOff } from './kinds.js';
@@ -357,25 +357,33 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
       L.meshes.forEach((m, s) => { m.material = ms[s]; });
       plantMats.push(...ms);
       const total = list.reduce((s, p) => s + p.share, 0);
+      // (BY THE WATER, PLANETS 3 ruling 8: the world's own cattails and marsh marigolds ring it, on its first metres
+      // ashore; nothing in it: src/planet/features.js plantSpot)
+      const wet = !!(land.lakes && land.lakes.length), shoreList = wet ? list.map((p, s) => (SHORE.plants.includes(p.k) ? s : -1)).filter((s) => s >= 0) : [];
       L.lay = (L2, cx, cz, ci, cj, wi, wj) => {
+        // (a patch on a shore grows its ring even where its middle is in the water)
+        const shoreCell = shoreList.length > 0 && land.edgeAt(cx, cz) < SHORE.to + CELL * 0.6;
         // ON THE LANDING PLACE (round 1's critics: white flowers crowding the walk, laid out almost in a grid, and the
         // canyons as bare as before): loose clumps with gaps (a patch in CLEARING.gaps has nothing), fewer than in the
         // wild, but some even where little grows, and no flowers
         const pad = land.landingAt(cx, cz) > CLEAR;
         if (pad && hash2(wi, wj, 77) < CLEARING.gaps) return;
-        const g = pad ? Math.max(land.growthAt(cx, cz), CLEARING.least) * CLEARING.thin : land.growthAt(cx, cz); if (g < 0.04) return;
+        let g = pad ? Math.max(land.growthAt(cx, cz), CLEARING.least) * CLEARING.thin : land.growthAt(cx, cz);
+        if (shoreCell) g = Math.max(g, 0.5); else if (g < 0.04) return;
         // how many in this patch: the close ones thick where it grows; the big ones few
         const many = (far ? g * 0.4 : g * 3.5) * thick, n = Math.floor(many * Q.many + hash2(wi, wj, 11));
         for (let q = 0; q < n; q++) {
           // which plant: by their shares
           let t = hash2(wi, wj, 20 + q) * total, s = 0; for (; s < list.length - 1; s++) { if ((t -= list[s].share) < 0) break; }
+          if (shoreCell && hash2(wi, wj, 85 + q) < SHORE.share) s = shoreList[Math.floor(hash2(wi, wj, 86 + q) * shoreList.length)];
           const p = list[s], clumpR = p.how === 'clump' ? 2.5 : 0;
           const bx = cx + (hash2(wi, wj, 40 + q) - 0.5) * CELL, bz = cz + (hash2(wi, wj, 60 + q) - 0.5) * CELL;
           const k = p.how === 'clump' ? 3 + Math.floor(hash2(wi, wj, 80 + q) * 4) : 1;
           for (let e = 0; e < k; e++) {
             const a = hash2(wi + e, wj, 90 + q) * 6.283, d = clumpR * Math.sqrt(hash2(wi, wj + e, 95 + q));
             const x = bx + Math.cos(a) * d, z = bz + Math.sin(a) * d;
-            if ((!pad && land.growthAt(x, z) < 0.05) || keptClear(x, z) || land.basinAt(x, z) > 0.4) continue;   // (none on a dry bed, the landing place's too: PLANETS 3)
+            const spot = plantSpot(land, x, z);
+            if (spot === 'no' || (spot === 'shore' && !SHORE.plants.includes(p.k)) || (spot !== 'shore' && !pad && land.growthAt(x, z) < 0.05) || keptClear(x, z)) continue;   // (none on a dry bed, the landing place's too, nor in the water: PLANETS 3)
             if (pad && PLANTS[p.k].flower && land.landingAt(x, z) > CLEAR) continue;
             let hgt = PLANTS[p.k].height * p.size * (0.7 + 0.6 * hash2(wi + e, wj + q, 7));
             // (where the camera needs its space, by the ship and along the walks, a plant too tall there grows shorter, to

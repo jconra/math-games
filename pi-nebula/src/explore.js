@@ -63,7 +63,8 @@ export function makePlace(ctx, opts = {}) {
   const st = { phase: 'made', t: 0, ready: false, failed: false, closed: false, lit: false, words: '', times: {}, lap: 0 };
   let planet = null, land = null, wreck = null, pods = null, guide = null, art = null, field = null, station = null;
   const at = { p: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), from: new THREE.Vector3(), to: new THREE.Vector3(), target: new THREE.Vector3(), flyT: 1, a0: 0 };
-  const ground = (x, z) => (land ? land.heightAt(x, z) : -1e9);
+  // (the water's surface where there is water: PLANETS 3)
+  const ground = (x, z) => (land ? land.surfaceAt(x, z) : -1e9);
   const ship = makeFarShip(ctx, { pilot: opts.pilot, flier: opts.flier, settings: opts.settings, onSettings: opts.onSettings, dash: opts.dash, run: opts.run, ground: LAND ? ground : null });
   const R = rng(subSeed(seed, 'explore place'));
 

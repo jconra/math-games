@@ -74,6 +74,8 @@ export const lookOff = (k) => !!(globalThis.PLANET_LOOK_OFF && globalThis.PLANET
 export const CANYON_PATCH = 0.35, CANYON_SOFT = 1;
 // A DRY BED'S COLOUR (PLANETS 3): the world's soil or sand, this much of its saturation, and this much lighter (the
 // meadows' soil is dark: its clay much paler)
+// THE WATER'S OWN COLOUR (PLANETS 3 ruling 8), deep down: the sky's overhead hue, this saturated, this light
+export const WATER_COLOUR = { sat: 0.5, light: 0.24 };
 export const BED_COLOUR = { sat: 0.6, meadow: 0.2, canyonSat: 0.8, canyon: 0.03 };
 // THE MOON'S SHADE: how much light its shadows get, off the ringed planet (see the moon's palette)
 export const MOON_SHADE = 0.38;
@@ -164,7 +166,7 @@ const MEADOW_EARTH = { leaves: [100, 112, 104], soil: [30, 0.25, 0.27], zenith: 
 //   trees     its own trees (as kind.cover.trees.kinds, the same number of entries: where they stand does not move)
 const GRAIN0 = [23, 4.3, 1, 0, 1];      // (the grain as it was, every world: the moon's and Earth's)
 const MEADOW_WORLDS = [
-  { name: 'Pond meadow', feature: { id: 'ponds', basin: 'lake', count: [12, 20], r: [4, 15] },
+  { name: 'Pond meadow', feature: { id: 'ponds', basin: 'lake', count: [12, 20], r: [4, 15], depth: 0.8 },
     ground: { grit: [0.15, 0.0, 1.0, 0.0], size: 0.9, grain: [18, 3.6, 1, 0, 0.8] },
     // (giant broad leaves, snowdrops and a few marsh marigolds; cattails)
     plants: [
@@ -206,7 +208,7 @@ const MEADOW_WORLDS = [
       { k: 13, size: 2.0, leaf: 0, share: 0.1, how: 'loner', far: true },
     ],
     trees: [{ tree: 'oak', size: 1.0, leaf: 1, share: [0, 0] }, { tree: 'pine', size: 1.0, leaf: 2, share: [1, 1] }] },
-  { name: 'Lake meadow', feature: { id: 'lakes', basin: 'lake', count: [2, 4], r: [40, 125] },
+  { name: 'Lake meadow', feature: { id: 'lakes', basin: 'lake', count: [2, 4], r: [40, 125], depth: 0.8 },
     ground: { grit: [0.2, 0.0, 1.0, 0.0], size: 1.0, grain: [20, 3.9, 1, 0, 0.9] },
     // (reeds: broad-blade grass and cattails, snowdrops and marigolds; oaks and pines)
     plants: [
@@ -236,7 +238,7 @@ const MEADOW_WORLDS = [
     trees: [{ tree: 'oak', size: 0.7, leaf: 1, share: [0.2, 1] }, { tree: 'pine', size: 0.7, leaf: 2, share: [0.2, 1] }] },
 ];
 // (Earth's meadow: lakes and ponds, and its plants and trees as they were)
-const MEADOW_EARTH_WORLD = { name: 'Earth meadow', feature: { id: 'lakes', basin: 'lake', count: [1, 3], r: [40, 100], ponds: [4, 8], pondR: [4, 15] }, ground: null, plants: null, trees: null };
+const MEADOW_EARTH_WORLD = { name: 'Earth meadow', feature: { id: 'lakes', basin: 'lake', count: [1, 3], r: [40, 100], ponds: [4, 8], pondR: [4, 15], depth: 0.8 }, ground: null, plants: null, trees: null };
 const MEADOW = {
   id: 'meadow', name: 'Meadow world', air: true, weight: 1, looks: MEADOW_LOOKS, worlds: MEADOW_WORLDS, earthWorld: MEADOW_EARTH_WORLD,
   about: 'Air: a coloured sky and haze, rolling hills, grassy mesas with rock cliffs, woods, the Terrain Lab\'s plants and trees in strange colours, some plants grown big.',
@@ -301,6 +303,8 @@ const MEADOW = {
       // (PLANETS 3, added after every draw and drawing none, so every colour above is as it was: a dry bed's clay, the
       // soil paler and greyer)
       bed: hsl(L.soil[0], L.soil[1] * BED_COLOUR.sat, L.soil[2] + BED_COLOUR.meadow),
+      // (and the water's own colour where it is deep, from the sky's overhead hue, dark: src/planet/water.js)
+      water: hsl(L.zenith[0], WATER_COLOUR.sat, WATER_COLOUR.light),
     };
   },
   cover: {
@@ -371,7 +375,7 @@ const CANYON_WORLDS = [
       { k: 2, size: 0.9, leaf: 1, share: 0.3, how: 'clump' },
     ],
     trees: [{ tree: 'pine', size: 0.7, leaf: 1, share: [1, 1] }] },
-  { name: 'Oasis canyon', feature: { id: 'oasis', basin: 'lake', count: [4, 7], r: [7.5, 25] },
+  { name: 'Oasis canyon', feature: { id: 'oasis', basin: 'lake', count: [4, 7], r: [7.5, 25], depth: 0.8 },
     ground: { grit: [0.15, 0.0, 0.35, 1.0], size: 0.6, grain: [30, 5.5, 2.5, 120, 0.8] },
     // (giant broad leaves and cattails, saplings; pines)
     plants: [
@@ -484,6 +488,7 @@ const CANYON = {
       exposure: 0.92,
       // (PLANETS 3, added after every draw and drawing none: a dry lake bed's clay, the sand paler and greyer)
       bed: hsl(L.sand[0] + hj, L.sand[1] * BED_COLOUR.canyonSat, L.sand[2] - 0.1 + BED_COLOUR.canyon),
+      water: hsl(L.zenith[0], WATER_COLOUR.sat, WATER_COLOUR.light),
     };
   },
   cover: {
