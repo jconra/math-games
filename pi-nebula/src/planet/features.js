@@ -296,17 +296,32 @@ export function landingBed(ctx, landing, kind = 'meadow') {
 }
 // the low hills round the bed under the landing place: raised only where the land is lower than they are, in two to four
 // humps round it (a slow wave round the circle), from the bank outward
+// (a hill dies out before a drop rather than standing on its lip (the third reader, rigs/review-1130d/REVIEW.md 2: raised by
+// each sample's own height alone, a sample at a drop's lip took nearly a whole hill and its neighbour over the edge none, a
+// cliff made up to 10 m taller): how much hill a sample may take is the least of it within `fade` metres round, softened
+// over `fade` more, so it eases out over 8 to 16 m before the land falls away)
+export const HILLS_FADE = 8;
 export function raiseHills(ctx, b) {
   if (!b.hills) return;
   const { N, P, T, H, seed } = ctx, m = N - 1, out = basinShape(seed), R = rng(subSeed(seed, 'bed hills')), a1 = R() * 6.283, a2 = R() * 6.283, k2 = 2 + Math.floor(R() * 2);
   const from = b.edge + LANDING_BED.hillsFrom, to = b.edge + LANDING_BED.hillsTo, n = Math.ceil((b.reach + to) / T), ci = Math.round((b.x + P / 2) / T), cj = Math.round((b.z + P / 2) / T);
+  // (how much each sample of the window may take: 1 on land within a little of the bed's level, none under it; the least
+  // of that within `r` samples along the rows, then down the columns; then softened by a box `r` samples each way)
+  const W2 = 2 * n + 1, r = Math.round(HILLS_FADE / T), may = new Float32Array(W2 * W2), tmp = new Float32Array(W2 * W2), cl = (v) => Math.min(W2 - 1, Math.max(0, v));
+  for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) may[(dj + n) * W2 + di + n] = smooth(b.level - 2, b.level, H[((cj + dj) & m) * N + ((ci + di) & m)]);
+  for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) { let v = 1; for (let q = -r; q <= r; q++) v = Math.min(v, may[y * W2 + cl(x + q)]); tmp[y * W2 + x] = v; }
+  for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) { let v = 1; for (let q = -r; q <= r; q++) v = Math.min(v, tmp[cl(y + q) * W2 + x]); may[y * W2 + x] = v; }
+  for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) { let v = 0; for (let q = -r; q <= r; q++) v += may[y * W2 + cl(x + q)]; tmp[y * W2 + x] = v / (2 * r + 1); }
+  for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) { let v = 0; for (let q = -r; q <= r; q++) v += tmp[cl(y + q) * W2 + x]; may[y * W2 + x] = v / (2 * r + 1); }
   for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
     const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii, x = di * T, z = dj * T, e = out(b, x, z, ii / N, jj / N);
     if (e < from || e > to) continue;
     const t = (e - from) / (to - from), bump = Math.sin(Math.PI * Math.min(1, t * 1.25)) ** 2 * (1 - smooth(0.8, 1, t)), a = Math.atan2(z, x);
     const gaps = smooth(-0.3, 0.6, 0.6 * Math.cos(k2 * a + a1) + 0.4 * Math.cos((k2 + 1) * a + a2));
     const top = b.level + b.hills * bump * gaps;
-    // (never filling a drop: only on land within a little of the bed's level, so a step's cliff stays a cliff)
-    if (top > H[k] && H[k] > b.level - 2) H[k] = H[k] + (top - H[k]) * smooth(b.level - 2, b.level, H[k]);
+    // (never filling a drop: only on land within a little of the bed's level, so a step's cliff stays a cliff, and eased
+    // out before the drop's lip)
+    const w = Math.min(may[(dj + n) * W2 + di + n], smooth(b.level - 2, b.level, H[k]));
+    if (top > H[k] && w > 0) H[k] = H[k] + (top - H[k]) * w;
   }
 }
