@@ -108,6 +108,11 @@ export const BASIN = { hills: 3, warp: 0.22, bite: 0.1, edge: [14, 0.5], uneven:
 export const LAKE = { bowl: 11, deepest: 0.8 };
 const sampleAt = (H, N, P, x, z) => { const T = P / N, fx = (x + P / 2) / T, fz = (z + P / 2) / T, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, m = N - 1; const a = H[(iz & m) * N + (ix & m)], b = H[(iz & m) * N + ((ix + 1) & m)], c = H[((iz + 1) & m) * N + (ix & m)], d = H[((iz + 1) & m) * N + ((ix + 1) & m)]; return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz; };
 const NEAR_TRIES = 300;
+// (the ones round the landing place, in sight as the ship comes down: how many at most besides the one in sight, how far
+// past the keep, the tries for each, the height over the pad they are seen from (src/planet/landing.js SETDOWN.over), a
+// bed's least rise of the land round it on average (BASIN.hills), and their sizes in their world's range: the small ones
+// (no bigger than WATER_SEEN.small) from its upper part, so they show; the big ones its lower part, so they fit)
+export const AROUND = { most: 6, out: 250, tries: 120, over: 40, hills: 3, size: [0.3, 0.7], sizeBig: [0, 0.5] };
 // (the land smoothed over 10 m, which a basin slides down: made once for a world's lists, `low`, as nothing is stamped
 // between them; making it twice on Earth's meadow, lakes then ponds, was 15 ms of its land's time)
 export const basinLow = (ctx) => blur(ctx.H, ctx.N, Math.round(10 / ctx.T), 2);
@@ -127,14 +132,55 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
   const lowGround = (b, top) => {
     const low = bankLow(ctx, b, out); if (top - low > uneven) return false;
     const lev = Math.min(b.level, low - BASIN.under);
-    for (let sk = 0; sk <= CUP.sink + 1e-6 && top - (lev - sk) <= uneven + BASIN.under; sk += CUP.sinkStep) if (inLowGround(ctx, { ...b, level: lev - sk }, out)) { b.level = lev - sk; if (sk > 0) b.sunk = sk; return true; }
+    const test = lowGroundTest(ctx, b, out);
+    for (let sk = 0; sk <= CUP.sink + 1e-6 && top - (lev - sk) <= uneven + BASIN.under; sk += CUP.sinkStep) if (test(lev - sk)) { b.level = lev - sk; if (sk > 0) b.sunk = sk; return true; }
     return false;
   };
-  let fallback = null, nearBest = null; const spare = [];
+  // (SOME ROUND THE LANDING PLACE, in sight from over it (the game's maker, 2026-12-01: "I would hope that the worlds unique
+  // features would be scattered around and impossible to miss as you are flying to the landing zone and landing"): after
+  // the one in sight, up to AROUND.most more of the world's number (no more than it has), one in each of as many sectors
+  // round the landing place (not the one already holding one), from just past its keep out AROUND.out metres further, each
+  // seen from where the autopilot comes down over the pad (SETDOWN.over, 40 m over it); the rest anywhere, as before)
+  const seenOver = (b) => {
+    const ex = landing.x, ey = landing.y + AROUND.over, ez = landing.z, dx = wrap(b.x - ex), dz = wrap(b.z - ez), d = Math.hypot(dx, dz);
+    for (const f of [0, -0.6]) {
+      const D = d + b.r * f, n = Math.ceil(D / 4); let ok = true;
+      for (let i = 1; i < n && ok; i++) { const t = i / n; if (sampleAt(H, N, P, ex + dx / d * D * t, ez + dz / d * D * t) > ey + (b.level + 0.5 - ey) * t - 0.5) ok = false; }
+      if (ok) return true;
+    }
+    return false;
+  };
+  const around = () => {
+    const n = Math.min(AROUND.most, want - 1), R2 = rng(subSeed(seed, name + ' around')), a0 = R2() * Math.PI * 2, arc = Math.PI * 2 / n;
+    const sector = (x, z) => Math.floor((((Math.atan2(wrap(z - landing.z), wrap(x - landing.x)) - a0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / arc);
+    for (let q = 0; q < n && list.length < want; q++) {
+      if (list.some((b) => sector(b.x, b.z) === q)) continue;
+      for (let t = 0; t < AROUND.tries; t++) {
+        const sz = F.r[1] > WATER_SEEN.small ? AROUND.sizeBig : AROUND.size, r = F.r[0] + (F.r[1] - F.r[0]) * (sz[0] + sz[1] * R2()), edge = Math.max(BASIN.edge[0], r * BASIN.edge[1]), reach = r * (1 + BASIN.warp * 1.6 + BASIN.bite) + edge, turn = R2() * Math.PI * 2;
+        const a = a0 + (q + R2()) * arc, dd = keep + reach + 10 + AROUND.out * R2();
+        let x = landing.x + Math.cos(a) * dd, z = landing.z + Math.sin(a) * dd;
+        for (let s = 0; s < BASIN.slide; s++) { let best = sampleAt(low, N, P, x, z), bx = x, bz = z; for (let k = 0; k < 8; k++) { const xx = x + Math.cos(k * 0.785) * r * 0.5, zz = z + Math.sin(k * 0.785) * r * 0.5, h = sampleAt(low, N, P, xx, zz); if (h < best) { best = h; bx = xx; bz = zz; } } x = bx; z = bz; }
+        if (sector(x, z) !== q || !free(x, z, reach)) continue;
+        let rim = Infinity, top = -Infinity;
+        for (let k = 0; k < 32; k++) { const c = Math.cos(k * 0.19635), s = Math.sin(k * 0.19635); for (const f of [1.0, 1.25, 1.5]) { const h = sampleAt(H, N, P, x + c * r * f, z + s * r * f); rim = Math.min(rim, h); if (f === 1.0) top = Math.max(top, h); } }
+        if (top - rim > uneven) continue;
+        const b = { type: F.basin, x: wrap(x), z: wrap(z), r, edge, reach, level: rim - BASIN.under, depth: F.depth || 0, turn };
+        if (!seenOver(b)) continue;
+        // (a bed: "with hills and varied terrain around them", the land 30 m past its bank on average `hills` metres over it,
+        // as the others are first looked for, then in low ground)
+        if (bed) { let ring = 0; for (let k = 0; k < 24; k++) ring += sampleAt(H, N, P, x + Math.cos(k * 0.2618) * (reach + 30), z + Math.sin(k * 0.2618) * (reach + 30)); if (ring / 24 - b.level < AROUND.hills || !lowGround(b, top)) continue; }
+        else { const lo = bankLow(ctx, b, out); if (top - lo > uneven) continue; b.level = Math.min(b.level, lo - BASIN.under); }
+        if (!seenOver(b)) continue;
+        list.push(b); break;
+      }
+    }
+  };
+  let fallback = null, nearBest = null, aroundDone = false; const spare = [];
   // (a dry-bed world short of its least number of beds in low ground looks on a while longer)
   for (let t = 0; (t < BASIN.tries || (bed && list.length < F.count[0] && t < BASIN.tries * 2)) && list.length < want; t++) {
     // (the water in sight, the best of the first tries, goes in first: the rest keep clear of it)
     if (t === NEAR_TRIES && nearBest) { nearBest.b.view = true; list.push(nearBest.b); }
+    if (!aroundDone && (list.length > 0 || t >= NEAR_TRIES)) { aroundDone = true; around(); if (list.length >= want) break; }
     const near = list.length === 0 && t < NEAR_TRIES, a = R() * Math.PI * 2, dd = BASIN.show[0] + (BASIN.show[1] - BASIN.show[0]) * R();
     let x = near ? landing.x + Math.cos(a) * dd : (R() - 0.5) * P, z = near ? landing.z + Math.sin(a) * dd : (R() - 0.5) * P;
     // (a pond or pool in sight of the landing place among the biggest of its world's, so it shows from there: PLANETS 3
@@ -222,18 +268,23 @@ export function basinShape(seed) {
   return (b, x, z, u, v) => outside(b, x, z, wu(u, v), wv(u, v), bite(u, v));
 }
 // the lowest land over a basin's bank (its samples from its ragged outline out to its bank's outer edge)
+// (the samples within its reach looked at lowest first, its outline asked of each only until one is on its bank: the
+// same answer as asking it of every sample, for a few of the outline's sums instead of thousands)
 function bankLow(ctx, b, out) {
   const { N, P, T, H } = ctx, m = N - 1, n = Math.ceil(b.reach / T), ci = Math.round((b.x + P / 2) / T), cj = Math.round((b.z + P / 2) / T);
-  let low = Infinity;
+  const ks = [], hs = [], xs = [], zs = [], us = [], vs = [];
   for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
-    const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii;
-    if (H[k] >= low) continue;
     const x = (ci + di) * T - P / 2 - b.x, z = (cj + dj) * T - P / 2 - b.z;
     if (Math.hypot(x, z) > b.reach) continue;
-    const e = out(b, x, z, ii / N, jj / N);
-    if (e > 0 && e <= b.edge) low = H[k];
+    const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii;
+    ks.push(k); hs.push(H[k]); xs.push(x); zs.push(z); us.push(ii / N); vs.push(jj / N);
   }
-  return low;
+  for (;;) {
+    let lo = Infinity, at = -1; for (let i = 0; i < hs.length; i++) if (hs[i] < lo) { lo = hs[i]; at = i; }
+    if (at < 0) return Infinity;
+    const e = out(b, xs[at], zs[at], us[at], vs[at]); if (e > 0 && e <= b.edge) return lo;
+    hs[at] = Infinity;
+  }
 }
 const basinNoise = (seed) => ({ wu: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wu') }), wv: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wv') }), bite: fbm({ cells: 70, n: 2, seed: subSeed(seed, 'bed bite') }) });
 const outside = (b, x, z, nu, nv, nb) => { const A = b.r * BASIN.warp * 1.6 * (b.warp ?? 1); return Math.hypot(x + nu * A, z + nv * A) - b.r * (1 + BASIN.bite * nb); };
@@ -310,24 +361,42 @@ export function outlineAt(seed, b, P = WIDTH) {
   const out = basinShape(seed), wrap = (d) => d - P * Math.round(d / P), uv = (q) => (((q + P / 2) / P) % 1 + 1) % 1;
   return (x, z) => out(b, wrap(x - b.x), wrap(z - b.z), uv(x), uv(z));
 }
-// the land's height as it will be once a bed is stamped (its samples as stampBasins will leave them, read between them
-// as heightAt reads the finished land), before it is
-function stampedAt(ctx, b, out) {
-  const { N, P, T, H } = ctx, m = N - 1, kept = new Map();
-  const one = (i, j) => {
-    const k = (j & m) * N + (i & m); let v = kept.get(k); if (v !== undefined) return v;
-    const x = i * T - P / 2 - b.x, z = j * T - P / 2 - b.z;
-    if (x * x + z * z > b.reach * b.reach) v = H[k]; else { const e = out(b, x, z, (i & m) / N, (j & m) / N); v = e > b.edge ? H[k] : Math.fround(stampedHeight(b, H[k], e)); }
-    kept.set(k, v); return v;
+// THE LAND ROUND A BED AS IT WILL BE ONCE STAMPED, before it is, for any level it might be given (each sample as
+// stampBasins will leave it, read between the samples as heightAt reads the finished land): what it asks of the outline
+// worked out once and kept, so trying it a little deeper costs little. Returns level -> in low ground (CUP)?
+function lowGroundTest(ctx, b, out) {
+  const { N, P, T, H } = ctx, m = N - 1, eAt = outlineAt(ctx.seed, b, P), eK = new Map(), rays = [];
+  const sampleE = (i, j) => { const k = (j & m) * N + (i & m); let e = eK.get(k); if (e === undefined) { const x = i * T - P / 2 - b.x, z = j * T - P / 2 - b.z; e = x * x + z * z > b.reach * b.reach ? Infinity : out(b, x, z, (i & m) / N, (j & m) / N); eK.set(k, e); } return e; };
+  // (the points along each bearing, made as they are first walked: their four samples, how far outside the outline each is)
+  const point = (q, n) => {
+    const R = rays[q] || (rays[q] = { pts: [], d: b.r * 0.5, end: false });
+    while (R.pts.length <= n && !R.end) {
+      const a = q * 2 * Math.PI / CUP.bearings, x = b.x + Math.cos(a) * R.d, z = b.z + Math.sin(a) * R.d, e = eAt(x, z); R.d += CUP.step;
+      if (R.d > b.reach + CUP.past + 20 + CUP.step || e > b.edge + CUP.past) { R.end = true; break; }
+      if (e <= 0) continue;
+      const fx = (x + P / 2) / T, fz = (z + P / 2) / T, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
+      R.pts.push([[(j & m) * N + (i & m), sampleE(i, j), (1 - tx) * (1 - tz)], [(j & m) * N + ((i + 1) & m), sampleE(i + 1, j), tx * (1 - tz)], [((j + 1) & m) * N + (i & m), sampleE(i, j + 1), (1 - tx) * tz], [((j + 1) & m) * N + ((i + 1) & m), sampleE(i + 1, j + 1), tx * tz]]);
+    }
+    return R.pts[n];
   };
-  return (x, z) => { const fx = (x + P / 2) / T, fz = (z + P / 2) / T, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, a = one(i, j), c = one(i + 1, j), d = one(i, j + 1), e = one(i + 1, j + 1); return (a + (c - a) * tx) * (1 - tz) + (d + (e - d) * tx) * tz; };
+  // (the bearings walked lowest land first, where water would run out if anywhere: a bed not in low ground is found so soonest)
+  const ways = Array.from({ length: CUP.bearings }, (_, q) => [q, sampleAt(H, N, P, b.x + Math.cos(q * 2 * Math.PI / CUP.bearings) * b.reach, b.z + Math.sin(q * 2 * Math.PI / CUP.bearings) * b.reach)]).sort((p, q) => p[1] - q[1] || p[0] - q[0]).map((w) => w[0]);
+  return (level) => {
+    const bb = { ...b, level };
+    for (const q of ways) {
+      let top = -CUP.tol;
+      for (let n = 0; ; n++) {
+        const pt = point(q, n); if (!pt) break;
+        let h = 0; for (const [k, e, w] of pt) h += w * (e > b.edge ? H[k] : Math.fround(stampedHeight(bb, H[k], e)));
+        h -= level; if (h < -CUP.tol) break; if (h > top) top = h; if (top >= CUP.rise) break;
+      }
+      if (top < CUP.rise) return false;
+    }
+    return true;
+  };
 }
 // is a bed (at its level as it would be stamped) in low ground on the land as it is now?
-export function inLowGround(ctx, b, out = basinShape(ctx.seed)) {
-  return cupOf(stampedAt(ctx, b, out), outlineAt(ctx.seed, b, ctx.P), b) >= CUP.rise;
-}
-// the mask (one byte a sample): 0 nothing; 0..0.75 the soft edge, the last BASIN.mark metres outside the outline; 0.75 at
-// the outline rising to 1 by BASIN.rim metres inside (the pale rim, then the bed's middle)
+export function inLowGround(ctx, b, out = basinShape(ctx.seed)) { return lowGroundTest(ctx, b, out)(b.level); }
 export const basinMark = (e) => (e > BASIN.mark ? 0 : e > 0 ? 0.75 * (1 - e / BASIN.mark) : 0.75 + 0.25 * Math.min(1, -e / BASIN.rim));
 // and back: how far outside the nearest outline a mark says a point is (metres, under 0 inside; BASIN.mark where the mark
 // is 0, -BASIN.rim or less where it is 1)
