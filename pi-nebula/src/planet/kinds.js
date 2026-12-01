@@ -23,7 +23,7 @@
 // some might look like Earth." So about one world with air in five (FAMILIAR) has Earth's colours; which ones is the
 // seed's own, drawn apart from the rest of its colours, so a strange world's colours are the same as they always were.
 import { fbm, ridged, smooth, subSeed, rng } from './noise.js';
-import { addField, addArray, field, craterList, stampCraters, pick, blur } from './shapes.js';
+import { addField, addArray, field, craterList, stampCraters, pick, blur, blur3 } from './shapes.js';
 
 // the Terrain Lab's sixteen ground plants, in the order of their sheet (assets/planet/groundPlants.glb), each with its
 // height in metres as the Terrain Lab grows it (its KIND_INFO height times its own size: src/objects/growth.js in the
@@ -72,6 +72,10 @@ export const lookOff = (k) => !!(globalThis.PLANET_LOOK_OFF && globalThis.PLANET
 // tried for the rims' teeth seen from the ship, the land itself changed: the landing places moved, and G's came down on
 // a bare stretch away from its plants; so one, as before)
 export const CANYON_PATCH = 0.35, CANYON_SOFT = 1;
+// HARD ROCK (the game's maker, 2026-12-01: "I'd like to see more hard edges on the mesas and volcano cores. They look pretty
+// soft and I think they should look more like hard rock"): a canyon's step rises as (its share of the way up) to this
+// power, steepest at its top, a hard edge, the rock fallen at its foot (smoothstep, rounded over the top, was)
+export const CANYON_CAP = 2.4;
 // A DRY BED'S COLOUR (PLANETS 3): the world's soil or sand, this much of its saturation, and this much lighter (the
 // meadows' soil is dark: its clay much paler)
 // THE WATER'S OWN COLOUR (PLANETS 3 ruling 8), deep down: the sky's overhead hue, this saturated, this light
@@ -432,13 +436,16 @@ const CANYON = {
     // THE CANYONS: where a slow noise crosses zero, a winding line; cut down through the steps there, narrow at the
     // bottom and widening up the walls
     const canyon = field(ctx, (u, v) => 1 - smooth(0, width, Math.abs(cut(qu(u, v), qv(u, v)))), 2);
-    const { N, H } = ctx; ctx.floor = new Float32Array(H.length);
+    const { N, H } = ctx; ctx.floor = new Float32Array(H.length); const cap = new Float32Array(H.length);
     for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
       const u = i / N, v = j / N, b = base[k] + hi(u + 0.06 * A[k], v + 0.06 * B[k]);
       // the mesas: the land in steps, a flat top and then a cliff up to the next
       let t = (b + 0.55) / 1.1 * steps - canyon[k] * 2.6;
       t = Math.max(0, t);
-      const f = Math.floor(t), r = t - f, lift = f + smooth(0.5, 0.9, r + rough(u, v) * 0.06);
+      const f = Math.floor(t), r = t - f, rr = r + rough(u, v) * 0.06, lift = f + smooth(0.5, 0.9, rr);
+      // (HARD ROCK: each step's rise steepest at its top, a hard edge, instead of rounded over: what that changes, laid on
+      // past the landing place's keep by src/planet/land.js, so the land the landing place is found on is as it was)
+      const sc = Math.min(1, Math.max(0, (rr - 0.5) / 0.4)); cap[k] = (Math.pow(sc, CANYON_CAP) - smooth(0.5, 0.9, rr)) * stepH;
       const floor = 1 - smooth(0.0, 0.3, t);                              // the canyons' and the low plains' floors
       ctx.floor[k] = floor;
       const dune = (Math.sin((u * ka + v * kb) * Math.PI * 2 + wiggle[k] * 4) * 0.5 + 0.5) ** 2;
@@ -447,6 +454,7 @@ const CANYON = {
     // (the steps softened over a few metres, so a cliff is never narrower than the samples it is drawn from: no saw
     // teeth along the rims)
     ctx.H.set(blur(H, N, CANYON_SOFT, 2));
+    ctx.capSteps = blur3(cap, N);
     addField(ctx, fbm({ cells: 64, n: 2, seed: subSeed(s, 'fine') }), 0.5);
   },
   // the cliffs' bands: layers of rock by height (about 25 m from one to the next, a little wavy), drawn by the ground's

@@ -54,6 +54,16 @@ export function blur(src, N, r, passes = 2) {
   }
   return a;
 }
+// the same as blur(src, N, 1, 2), quicker: three samples each way, twice along the rows and down the columns (N a power of
+// two), wrapping round
+export function blur3(src, N) {
+  const m = N - 1, w = 1 / 3; let a = Float32Array.from(src), b = new Float32Array(N * N);
+  for (let p = 0; p < 2; p++) {
+    for (let j = 0; j < N; j++) { const r = j * N; for (let i = 0; i < N; i++) b[r + i] = (a[r + ((i - 1) & m)] + a[r + i] + a[r + ((i + 1) & m)]) * w; }
+    for (let j = 0; j < N; j++) { const r = j * N, u = ((j - 1) & m) * N, d = ((j + 1) & m) * N; for (let i = 0; i < N; i++) a[r + i] = (b[u + i] + b[r + i] + b[d + i]) * w; }
+  }
+  return a;
+}
 // how steep the ground is at each sample: rise over run (0 level, 1 is 45 degrees)
 export function steepness(ctx) {
   const { N, H, T } = ctx, out = new Float32Array(N * N), m = N - 1;
@@ -161,6 +171,16 @@ export const RAISED = {
   taper: 0.35,    // a spire's sides: how much narrower its crown is than its foot
   cone: 0.18,     // the cone of fallen rock round its foot: its height over the spire's
   spireTalus: 0.45, // the cone of fallen rock round a spire: its width over the spire's height
+  // HARD ROCK, NOT DOUGH (the game's maker, 2026-12-01: "I'd like to see more hard edges on the mesas and volcano cores.
+  // They look pretty soft and I think they should look more like hard rock"; and of a meadow's mesa: "the dirty wall could
+  // have a hard edge along the top so it doesn't look all soft and doughy everywhere"): a mesa's cliff steepest at its top,
+  // a hard cap rock's edge (its fall down the cliff goes as (e / w) to this power: 1 was an even slope); a spire's flutes
+  // sharp-crested ribs (round hollows between), not a soft wave
+  cap: 0.55,
+  steep: 0.65,    // HARD ROCK: how far down the cliff falls before its fallen rock (was `drop`, 0.55: a lower cliff on a high bell of scree)
+  scree: 2.6,     // the fallen rock steepest at the cliff's foot, flattening out (its fall goes as (1 - s) to this power: 2 was)
+  ribs: 1.6,      // a spire's flutes this much deeper
+  crown: 0.09,    // a spire's crown in sharp points round its top (share of its height between point and hollow), not a dome
 };
 const mesaReach = (r, h) => r * (1 + RAISED.warp + 0.12) + h * (RAISED.cliff + RAISED.talus) + 4;
 const spireReach = (r, h) => r * 1.25 + h * RAISED.spireTalus;
@@ -218,21 +238,28 @@ function sampleAt(ctx, x, z) {
 }
 
 // a mesa's height over the land at `e` metres outside its top's edge (0 .. 1 of the way up to its top)
-export function mesaProfile(e, h, ledge = 0) {
+// (hard: a canyon's, all hard rock, its cliff taller and its fallen rock steeper at the foot; a meadow's mesa keeps its
+// earth wall and slope as they were but for the hard edge along its top, RAISED.cap: the game's maker of the green world,
+// "the dirty wall could have a hard edge along the top")
+export function mesaProfile(e, h, ledge = 0, hard = false) {
   if (e <= 0) return 1;
-  const w = Math.max(4, h * RAISED.cliff), talus = h * RAISED.talus, drop = RAISED.drop;
+  const w = Math.max(4, h * RAISED.cliff), talus = h * RAISED.talus, drop = hard ? RAISED.steep : RAISED.drop;
   if (e <= w) {
-    // the cliff (with a ledge part way down on some: a step a few metres wide at `ledge` of the way down the cliff)
-    if (ledge) { const bench = Math.max(3, h * 0.08), at = w * ledge; if (e <= at) return 1 - drop * ledge * (e / at); if (e <= at + bench) return 1 - drop * ledge - 0.02 * (e - at) / bench; const t = (e - at - bench) / Math.max(1, w - at); return Math.max(1 - drop, 1 - drop * ledge - 0.02 - drop * (1 - ledge) * Math.min(1, t)); }
-    return 1 - drop * (e / w);
+    // the cliff (with a ledge part way down on some: a step a few metres wide at `ledge` of the way down the cliff), each
+    // fall steepest at its top (RAISED.cap)
+    const cap = (t) => Math.pow(Math.min(1, t), RAISED.cap);
+    if (ledge) { const bench = Math.max(3, h * 0.08), at = w * ledge; if (e <= at) return 1 - drop * ledge * cap(e / at); if (e <= at + bench) return 1 - drop * ledge - 0.02 * (e - at) / bench; const t = (e - at - bench) / Math.max(1, w - at); return Math.max(1 - drop, 1 - drop * ledge - 0.02 - drop * (1 - ledge) * cap(t)); }
+    return 1 - drop * cap(e / w);
   }
   const s = Math.min(1, (e - w) / talus);
-  return (1 - drop) * (1 - s) * (1 - s);
+  return (1 - drop) * Math.pow(1 - s, hard ? RAISED.scree : 2);
 }
 // a spire's height (metres, over the land) at a point `d` metres from its middle, at angle `a`
 export function spireHeight(f, d, a) {
-  const rr = f.r * (1 + f.flute * (0.65 * Math.cos(f.flutes * a + f.turn) + 0.35 * Math.cos((f.flutes * 2 + 3) * a + f.turn2))), dn = d / rr;
-  const crown = f.h * (1 - 0.1 * (dn / (1 - RAISED.taper)) ** 2 - 0.07 * (1 + Math.sin(3 * a + f.turn2)) * Math.min(1, dn * 2.5));
+  const rib = (x) => 1 - 2 * Math.abs(Math.sin(x / 2));     // (a sharp crest where sin is 0, a round hollow between)
+  const rr = f.r * (1 + f.flute * RAISED.ribs * (0.65 * rib(f.flutes * a + f.turn) + 0.35 * rib((f.flutes * 2 + 3) * a + f.turn2))), dn = d / rr;
+  // (its crown: a little lower out to its edge, in sharp points with round hollows between, not a dome)
+  const crown = f.h * (1 - 0.04 * (dn / (1 - RAISED.taper)) ** 2 - RAISED.crown * (1 - rib(3 * a + f.turn2)) * Math.min(1, dn * 2.5));
   const side = f.h * (1 - dn) / RAISED.taper;
   const column = Math.max(0, Math.min(crown, side));
   const t = f.h * RAISED.spireTalus, e = d - rr * 0.85, cone = e < 0 ? RAISED.cone * f.h : e < t ? RAISED.cone * f.h * (1 - e / t) ** 2 : 0;
@@ -299,7 +326,7 @@ export function raise(ctx, list) {
       const u = ii / N, v = jj / N;
       if (f.type === 'mesa') {
         const A = f.r * RAISED.warp, d = Math.hypot(x + wu(u, v) * A * 1.6, z + wv(u, v) * A * 1.6), e = d - f.r * (1 + 0.12 * bite(u, v));
-        const p = mesaProfile(e, f.h, f.ledge); if (p <= 0) continue;
+        const p = mesaProfile(e, f.h, f.ledge, !!ctx.hardRock); if (p <= 0) continue;
         const top = f.top + rough(u, v) * 0.6;
         if (top > H[k]) H[k] += (top - H[k]) * p;
         ctx.raised[k] = Math.max(ctx.raised[k], Math.min(1, p * 1.6));

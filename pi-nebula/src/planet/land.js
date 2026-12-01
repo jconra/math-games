@@ -39,7 +39,7 @@ export const WIDTH = 2048, SAMPLES = 1024;
 export const BED_UNDER_LANDING = true;
 // what is new in the land this round (the short spires, the beds) stands no nearer the landing place than this (its
 // outermost foot, metres): the land within 140 m of it is as it was (but for the bed under it on a dry-bed world)
-export const KEEP_NEW = 142;
+export const KEEP_NEW = 142, CAP_IN = 60;
 // THE WATER (PLANETS 3 ruling 8): the oasis pools' ring of plants (to `grow` metres past the shore) and of pines (`woods`
 // metres out, as thick as `thick`)
 export const WATER = { oasis: { grow: 24, woods: [5, 26], thick: 0.85 } };
@@ -94,13 +94,24 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   const landing = flatten(ctx, findLanding(ctx));
   // THE RAISED LAND (the kinds that have it: mesas, spires), stamped round the landing place, never on it or on the
   // ground the wreck, the pods and the walk to them use (src/planet/shapes.js raise)
-  ctx.raised = new Float32Array(N * N); ctx.lava = new Float32Array(N * N);
+  ctx.raised = new Float32Array(N * N); ctx.lava = new Float32Array(N * N); ctx.hardRock = K.id === 'canyon';
   if (K.raised) { const list = raisedList(ctx, landing, K.raised); raise(ctx, list); (ctx.counts || (ctx.counts = {})).mesas = list.filter((f) => f.type === 'mesa').length; ctx.counts.spires = list.filter((f) => f.type === 'spire').length; ctx.raisedList = list; }
   // THE SHORT ROCK SPIRES (PLANETS 3, a world with stacks): after the mesas and spires, from their own random numbers
   if (K.raised && ctx.feature && ctx.feature.id === 'stacks') {
     ctx.stack = new Float32Array(N * N);
     const stacks = stackList(ctx, landing, { ...K.raised, keep: Math.max(K.raised.keep, KEEP_NEW) }, ctx.feature, ctx.raisedList); raise(ctx, stacks);
     ctx.counts.stacks = stacks.length; ctx.raisedList = ctx.raisedList.concat(stacks);
+  }
+  // THE CANYON'S STEPS HARD-EDGED (src/planet/kinds.js CANYON_CAP): laid on past the landing place's keep, coming in over
+  // `CAP_IN` metres, not on the mesas and spires (they stand on the land as it was), so where all of them stand, the
+  // landing place and the land within 140 m of it are as they were
+  if (ctx.capSteps) {
+    const C = ctx.capSteps;
+    for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
+      const d = Math.hypot(wrapD(-P / 2 + i * T - landing.x, P), wrapD(-P / 2 + j * T - landing.z, P)); if (d <= KEEP_NEW) continue;
+      H[k] += C[k] * smoothT(KEEP_NEW, KEEP_NEW + CAP_IN, d) * (1 - ctx.raised[k]);
+    }
+    ctx.capSteps = null;
   }
   // THE BEDS AND THE WATER (PLANETS 3, a dry-bed world; a pond, lake or oasis world: the same stamp, a lake's with a
   // shallow bowl under its level and the water drawn over it, src/planet/water.js): after all the raised land, from
@@ -162,8 +173,16 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   const MK = ctx.bedE ? new Uint8Array(N * N) : null;
   if (MK) for (let k = 0; k < N * N; k++) MK[k] = b(basinMark(ctx.bedE[k]));
   let minH = Infinity, maxH = -Infinity;
+  // (HARD ROCK: on the mesas and spires, and on a canyon's rock, which way the ground faces is read keeping its creases: of
+  // the slope to each side the gentler, so a cliff's top edge is flat right to its lip and the cliff steep from the next
+  // sample, not rounded over the two (the game's maker, 2026-12-01: "more hard edges on the mesas and volcano cores";
+  // src/planet/shapes.js RAISED.cap); elsewhere, the rolling land, as it was)
+  const hardAt = K.raised ? (K.id === 'canyon' ? (k) => Math.max(ctx.raised[k], ctx.rock[k]) : (k) => ctx.raised[k]) : null;
+  const crease = (a, c, w) => { const g = Math.abs(a) < Math.abs(c) ? a : c; return (a + c) / 2 + (g - (a + c) / 2) * w; };
   for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
-    const dx = (H[j * N + ((i + 1) & m)] - H[j * N + ((i - 1) & m)]) / (2 * T), dz = (H[((j + 1) & m) * N + i] - H[((j - 1) & m) * N + i]) / (2 * T);
+    let dx = (H[j * N + ((i + 1) & m)] - H[j * N + ((i - 1) & m)]) / (2 * T), dz = (H[((j + 1) & m) * N + i] - H[((j - 1) & m) * N + i]) / (2 * T);
+    const hk = hardAt ? hardAt(k) : 0;
+    if (hk > 0) { dx = crease((H[j * N + ((i + 1) & m)] - H[k]) / T, (H[k] - H[j * N + ((i - 1) & m)]) / T, hk); dz = crease((H[((j + 1) & m) * N + i] - H[k]) / T, (H[k] - H[((j - 1) & m) * N + i]) / T, hk); }
     const l = Math.sqrt(dx * dx + 1 + dz * dz);
     const x = wrapD(-P / 2 + i * T - landing.x, P), z = wrapD(-P / 2 + j * T - landing.z, P), d = Math.sqrt(x * x + z * z);
     const near = 1 - Math.min(1, Math.max(0, (d - landing.flat) / landing.edge));   // (1 on the landing place, easing out)

@@ -97,6 +97,9 @@ const gritPicture = () => gritKept || (gritKept = gritData(GRIT.size));
 let cracksKept = null;
 // the water's wet bank: how much darker (PLANETS 3 ruling 8)
 export const WET_LOOK = { dark: 0.3 };
+// HARD ROCK on the canyons (src/planet/shapes.js RAISED.cap): how much the rock is lit by the land's own facets, and how
+// much less of the grain's bumps it takes
+export const HARD_LOOK = { facets: 0.85, bumps: 0.6 };
 export const BED_LOOK = { near: [3.4, 5.1], net: 24, nearFar: [12, 45], netK: 0.65, netFrom: [8, 40], netWander: 3, flat: 0.85, rim: 0.12 };
 const crackPicture = () => cracksKept || (cracksKept = crackData(CRACKS.size));
 function crackTexture(aniso) {
@@ -263,6 +266,15 @@ void main() {
   vec4 d1 = texture2D(uDetail, gq / uGrain.x), d2 = texture2D(uDetail, gq / uGrain.y);
   // (laid on from above, so on steep faces it would smear downward: there it fades out)
   float flatK = smoothstep(0.45, 0.8, n.y);
+  #ifdef HARD
+  // HARD ROCK (the canyons' mesas, spires and cliffs; the game's maker, 2026-12-01: "They look pretty soft and I think they
+  // should look more like hard rock"): the rock lit by the land's own facets, crisp at every edge, not smoothed over them
+  // (src/planet/shapes.js RAISED.cap), and less of the grain's soft bumps on it
+  float hardK = smoothstep(0.15, 0.85, nm.b) * ${HARD_LOOK.facets.toFixed(2)};
+  { vec3 fn = normalize(cross(dFdy(vWorld), dFdx(vWorld))); fn *= sign(fn.y); n = normalize(mix(n, fn, hardK)); }
+  #else
+  float hardK = 0.0;
+  #endif
   // THE DRY BEDS (PLANETS 3, src/planet/features.js basinMark): how much of a bed this is, its flakes ragged over the bank
   float mk = 0.0, bedK = 0.0;
   #ifdef BASINS
@@ -285,7 +297,7 @@ void main() {
     float wave = (texture2D(uDetail, vXZ / uP).b - 0.5) * 5.1;
     tone = clamp(tone + uBands * bandK * rock * (sin(vWorld.y * 0.25 * uBandScale + wave) * 0.45 + sin(vWorld.y * 0.9) * 0.15 * (1.0 - smoothstep(250.0, 700.0, vDist))), -1.0, 1.0);
   }
-  n = normalize(n + vec3(d1.r - 0.5, 0.0, d1.g - 0.5) * (0.22 + 0.5 * rock) * nearA + vec3(d2.r - 0.5, 0.0, d2.g - 0.5) * (0.18 + 0.4 * rock) * nearB);
+  n = normalize(n + (vec3(d1.r - 0.5, 0.0, d1.g - 0.5) * (0.22 + 0.5 * rock) * nearA + vec3(d2.r - 0.5, 0.0, d2.g - 0.5) * (0.18 + 0.4 * rock) * nearB) * (1.0 - ${HARD_LOOK.bumps.toFixed(2)} * hardK));
   vec3 base = mix(uDust, uRock, rock);
   base = tone > 0.0 ? mix(base, uBright, tone) : mix(base, uDark, -tone);
   base = mix(base, mix(uGrass, uGrass2, smoothstep(0.3, 0.7, d1.b)), grow * (1.0 - rock));
@@ -454,7 +466,7 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   // (with air, the sky's own settings are shared, so the haze is the sky's colour exactly)
   if (look.air && sky && sky.uniforms) Object.assign(U, sky.uniforms);
   // (its spots of the picture marked as ground: the shadows are drawn there and only there, src/planet/groundshadow.js)
-  const material = takesShadows(new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: U, defines: { ...(look.air ? { AIR: 1 } : {}), ...(gritOn ? { GRIT: 1 } : {}), ...(gritLite ? { GRIT_LITE: 1 } : {}), ...(basins ? { BASINS: 1, ...(quality === 'high' ? { CRACKS_FINE: 1 } : {}) } : {}), ...(bandsRaised ? { BANDS_RAISED: 1 } : {}), ...(wet && !basins ? { WET: 1 } : {}) } }));
+  const material = takesShadows(new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: U, defines: { ...(look.air ? { AIR: 1 } : {}), ...(gritOn ? { GRIT: 1 } : {}), ...(gritLite ? { GRIT_LITE: 1 } : {}), ...(basins ? { BASINS: 1, ...(quality === 'high' ? { CRACKS_FINE: 1 } : {}) } : {}), ...(bandsRaised ? { BANDS_RAISED: 1 } : {}), ...(wet && !basins ? { WET: 1 } : {}), ...(land.kind.id === 'canyon' ? { HARD: 1 } : {}) } }));
 
   // the grid: (G + 1)^2 corners, x and z in grid steps
   const pos = new Float32Array((G + 1) * (G + 1) * 3), idx = [];

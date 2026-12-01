@@ -127,8 +127,10 @@ test('the boulder fields: on the boulder worlds only, in fields with open ground
     assert.ok(rocky / n > 0.9, `${kind} ${seed}: the fields painted rocky (${rocky} of ${n})`);
     assert.equal(L.feature.id, 'boulders'); assert.ok(L.feature.most <= 4.5);
   }
-  // (the trees: the same number as main made, the rocky paint laid after the woods)
-  for (const [kind, seed] of [['meadow', 7], ['canyon', 37]]) assert.equal(makeLand(seed, { kind }).trees.length / 6, MAIN.lands[kind][seed].treesAll);
+  // (the trees: about as many as main made, the rocky paint laid after the woods; not exactly as many since the mesas'
+  // and the canyon's steps' hard edges (PLAN5) reshape the land past 140 m of the landing place, and so where a few grow
+  // there; within 140 m, every one where it was: 'what he chose stays')
+  for (const [kind, seed] of [['meadow', 7], ['canyon', 37]]) { const n = makeLand(seed, { kind }).trees.length / 6, n0 = MAIN.lands[kind][seed].treesAll; assert.ok(Math.abs(n - n0) <= n0 * 0.05, `${kind} ${seed}: ${n} trees, main ${n0}`); }
 });
 
 test('the short rock spires: on the Stack canyon only, away from the landing place, the mesas and the spires; one group in sight; the autopilot clears them', async () => {
