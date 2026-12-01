@@ -25,7 +25,7 @@ import { HAZE_GLSL, HEIGHT_GLSL } from './ground.js';
 // of the land's colour where the mirrored ray rises less than `shoreRise`); how clear the shallows are (`clear` at the
 // shore, `deepAt` metres down it is its own colour)
 export const WATER_LOOK = { sides: 36, ring: 28, ripple: 0.09, stretch: 2.5, sunIn: 0.3, mirror: 0.85, mirrorLeast: 0.12, skyDim: 0.62, sizes: [7.0, 2.3], slide: [0.05, 0.03], rippleFar: [40, 320], lift: 0.0015, liftFrom: 80,
-  shore: 0.75, shoreRise: 0.06, clear: 0.3, deep: 0.9, deepAt: 0.6, edge: 0.15, glint: 300 };
+  shore: 0.75, shoreRise: 0.06, clear: 0.55, deep: 0.92, deepAt: 0.35, edge: 0.15, glint: 300 };
 
 const VERT = /* glsl */`
 uniform vec3 uCam; uniform float uCurve;

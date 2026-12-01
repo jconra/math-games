@@ -75,7 +75,7 @@ export const CANYON_PATCH = 0.35, CANYON_SOFT = 1;
 // A DRY BED'S COLOUR (PLANETS 3): the world's soil or sand, this much of its saturation, and this much lighter (the
 // meadows' soil is dark: its clay much paler)
 // THE WATER'S OWN COLOUR (PLANETS 3 ruling 8), deep down: the sky's overhead hue, this saturated, this light
-export const WATER_COLOUR = { sat: 0.5, light: 0.24 };
+export const WATER_COLOUR = { sat: 0.42, light: 0.17 };
 export const BED_COLOUR = { sat: 0.6, meadow: 0.2, canyonSat: 0.8, canyon: 0.03 };
 // THE MOON'S SHADE: how much light its shadows get, off the ringed planet (see the moon's palette)
 export const MOON_SHADE = 0.38;

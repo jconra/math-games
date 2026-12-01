@@ -12,7 +12,7 @@ import { podsPlan } from '../src/planet/pods.js';
 import { wreckOn } from './planets3-help.mjs';
 
 const wrap = (d) => d - WIDTH * Math.round(d / WIDTH);
-const WATER = [['meadow', 23, 'ponds'], ['meadow', 13, 'ponds'], ['meadow', 5, 'lakes'], ['meadow', 28, 'lakes'], ['canyon', 18, 'oasis'], ['canyon', 11, 'oasis'], ['meadow', 50, 'lakes']];
+const WATER = [['meadow', 473, 'ponds'], ['meadow', 846, 'lakes'], ['meadow', 404, 'lakes'], ['meadow', 23, 'ponds'], ['meadow', 13, 'ponds'], ['meadow', 5, 'lakes'], ['meadow', 28, 'lakes'], ['canyon', 18, 'oasis'], ['canyon', 11, 'oasis'], ['meadow', 50, 'lakes']];
 const lands = new Map();
 const landOf = (kind, seed) => { const k = kind + seed; if (!lands.has(k)) lands.set(k, makeLand(seed, { kind })); return lands.get(k); };
 
@@ -34,6 +34,8 @@ test('the water worlds have water, and no other world does', () => {
 test('the water never spills, is never deeper than 0.8 m, shallow by its shore, never steep, and a straight walk leads out from every middle', () => {
   for (const [kind, seed] of WATER) {
     const L = landOf(kind, seed), S = L.landing, out = basinShape(seed), N = L.N, T = L.gap;
+    // (never one over another: each clear of the rest by both their reaches)
+    for (const b of L.lakes) for (const c of L.lakes) if (b !== c) assert.ok(Math.hypot(wrap(b.x - c.x), wrap(b.z - c.z)) >= b.reach + c.reach - 1e-6, `${kind} ${seed}: two waters overlap`);
     for (const b of L.lakes) {
       // never across the landing place's keep
       assert.ok(Math.hypot(wrap(b.x - S.x), wrap(b.z - S.z)) >= KEEP_NEW + b.reach - 1, `${kind} ${seed}: water within the keep`);

@@ -102,9 +102,11 @@ export function moundList(land) {
 export const BASIN = { hills: 3, warp: 0.22, bite: 0.1, edge: [14, 0.5], uneven: { meadow: 18, canyon: 14 }, under: 0.3, slide: 6, tries: 700, show: [220, 450], mark: 3, rim: 8 };
 // A LAKE'S BOWL (PLANETS 3 ruling 8: "a bowl at most 0.8 m deep, 0.35 m within 4 m of the shore, never steeper than 12
 // degrees"): the bed under the water falls from the shore to `depth` over `bowl` metres in from it (a smooth step: its
-// steepest 1.5 x depth / bowl, 7.6 degrees at 0.8 m; 0.32 m at 4 m in), so a small pond is shallower than a big lake
-export const LAKE = { bowl: 9, deepest: 0.8 };
+// steepest 1.5 x depth / bowl, 6.2 degrees at 0.8 m, a little more where its ragged outline crowds it; 0.23 m at 4 m in),
+// so a small pond is shallower than a big lake
+export const LAKE = { bowl: 11, deepest: 0.8 };
 const sampleAt = (H, N, P, x, z) => { const T = P / N, fx = (x + P / 2) / T, fz = (z + P / 2) / T, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, m = N - 1; const a = H[(iz & m) * N + (ix & m)], b = H[(iz & m) * N + ((ix + 1) & m)], c = H[((iz + 1) & m) * N + (ix & m)], d = H[((iz + 1) & m) * N + ((ix + 1) & m)]; return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz; };
+const NEAR_TRIES = 300;
 export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', name = 'basins', others = []) {
   const { N, P, T, H, seed } = ctx, R = rng(subSeed(seed, name)), wrap = (d) => d - P * Math.round(d / P), list = [];
   const low = blur(H, N, Math.round(10 / T), 2);
@@ -117,9 +119,12 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
   };
   let fallback = null, nearBest = null; const spare = [];
   for (let t = 0; t < BASIN.tries && list.length < want; t++) {
-    const near = list.length === 0 && t < 300, a = R() * Math.PI * 2, dd = BASIN.show[0] + (BASIN.show[1] - BASIN.show[0]) * R();
+    // (the water in sight, the best of the first tries, goes in first: the rest keep clear of it)
+    if (t === NEAR_TRIES && nearBest) { nearBest.b.view = true; list.push(nearBest.b); }
+    const near = list.length === 0 && t < NEAR_TRIES, a = R() * Math.PI * 2, dd = BASIN.show[0] + (BASIN.show[1] - BASIN.show[0]) * R();
     let x = near ? landing.x + Math.cos(a) * dd : (R() - 0.5) * P, z = near ? landing.z + Math.sin(a) * dd : (R() - 0.5) * P;
-    const r = F.r[0] + (F.r[1] - F.r[0]) * Math.pow(R(), 1.5), edge = Math.max(BASIN.edge[0], r * BASIN.edge[1]), reach = r * (1 + BASIN.warp * 1.6 + BASIN.bite) + edge, turn = R() * Math.PI * 2;
+    // (the water in sight of the landing place among the biggest of its world's: PLANETS 3 ruling 8, so it shows from there)
+    const r = F.r[0] + (F.r[1] - F.r[0]) * (near && F.basin === 'lake' ? 0.75 + 0.25 * R() : Math.pow(R(), 1.5)), edge = Math.max(BASIN.edge[0], r * BASIN.edge[1]), reach = r * (1 + BASIN.warp * 1.6 + BASIN.bite) + edge, turn = R() * Math.PI * 2;
     // (slid downhill a few steps, so it settles in a hollow)
     for (let s = 0; s < BASIN.slide; s++) { let best = sampleAt(low, N, P, x, z), bx = x, bz = z; for (let q = 0; q < 8; q++) { const xx = x + Math.cos(q * 0.785) * r * 0.5, zz = z + Math.sin(q * 0.785) * r * 0.5, h = sampleAt(low, N, P, xx, zz); if (h < best) { best = h; bx = xx; bz = zz; } } x = bx; z = bz; }
     if (near && Math.hypot(wrap(x - landing.x), wrap(z - landing.z)) > BASIN.show[1] + 100) continue;
@@ -138,14 +143,19 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
     // (THE WATER's, PLANETS 3 ruling 8: of all the places tried, the one she looks down onto most steeply from beside the
     // ship with no land between, so its water shows over the plants on its near shore)
     if (near && F.basin === 'lake') {
-      const d = Math.hypot(wrap(b.x - landing.x), wrap(b.z - landing.z)), seen = seenFrom(H, N, P, landing, b), score = Math.min(0.15, (landing.y - b.level) / Math.max(1, d - b.r)) + (seen ? 1 : 0) - d / 4000;
+      const d = Math.hypot(wrap(b.x - landing.x), wrap(b.z - landing.z)), seen = seenFrom(H, N, P, landing, b), drop = landing.y - b.level;
+      // (in sight: the most steeply looked down onto, the nearer the better; none in sight: the one nearest her own
+      // level a little below it, on her own step of the land, not down a canyon or behind a hill's shoulder)
+      const score = seen ? 2 + Math.min(0.15, drop / Math.max(1, d - b.r)) - d / 4000 : -Math.abs(drop - 3) / 20 - d / 4000;
       if (!nearBest || score > nearBest.score) nearBest = { b, score };
       continue;
     }
     if (near && b.level > landing.y - 2) { if (!fallback) fallback = b; continue; }
     list.push(b);
   }
-  if (nearBest) { nearBest.b.view = true; list.unshift(nearBest.b); if (list.length > want) list.pop(); }
+  if (nearBest && !list.includes(nearBest.b)) { nearBest.b.view = true; list.unshift(nearBest.b); }
+  // (no place near enough would take one: the nearest is the one in sight)
+  if (F.basin === 'lake' && !nearBest && list.length) list.reduce((a, b) => (Math.hypot(wrap(b.x - landing.x), wrap(b.z - landing.z)) < Math.hypot(wrap(a.x - landing.x), wrap(a.z - landing.z)) ? b : a)).view = true;
   for (const b of spare) if (list.length < Math.max(F.count[0], 1) && free(b.x, b.z, b.reach)) list.push(b);
   if (!list.length && fallback) list.push(fallback);
   else if (fallback && list.length < want && free(fallback.x, fallback.z, fallback.reach)) list.push(fallback);
