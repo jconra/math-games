@@ -85,7 +85,7 @@ function onPlanet(material, { ground, sky, turn }) {
 // own bones, moved by its own clips: Mathwood's makeAnimal) put together into one skinned body over all their bones.
 // Each animal's own body is kept, unseen (its bones are what its clips move). Its colours: the corners' own, times the
 // doe's tint (as makeAnimal's tint is laid over the coat).
-const _c = new THREE.Color();
+const _c = new THREE.Color(), _pv = new THREE.Matrix4(), _fr = new THREE.Frustum(), _s = new THREE.Sphere();
 function herdBody(animals, tints, material) {
   const parts = animals.map((a) => { a.root.updateMatrixWorld(true); return a.mesh; });
   let nv = 0, ni = 0;
@@ -166,14 +166,27 @@ export async function makeHerds({ land, look, ground, quality = 'medium', sky = 
     const at = walker && walker.pos ? { x: walker.pos.x, z: walker.pos.z } : null;
     plan.step(dt, { at, speed: walker ? walker.speed || 0 : 0, eye: { x: eye.x, z: eye.z }, ship: shipAt(ship), quality });
     let shown = 0;
+    camera.updateMatrixWorld(); _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv);
+    const curve = ground.U.uCurve ? ground.U.uCurve.value : 0;
     for (const R of drawn) {
       const { H, g } = R;
+      // IN VIEW (round two): a herd the camera cannot see is not skinned, stepped or drawn: a sphere round its deer (at
+      // the nearest copy of the ground, lowered by the planet's curve as it is drawn; wider by a shadow's reach while it
+      // casts one) tested against what the camera sees
+      let seen = H.show;
+      if (seen) {
+        let mx = 0, mz = 0; for (const d of H.deer) { mx += d.x; mz += d.z; } mx /= H.deer.length; mz /= H.deer.length;
+        let r = 0; for (const d of H.deer) r = Math.max(r, Math.hypot(d.x - mx, d.z - mz));
+        const cx = eye.x + wrapD(mx - eye.x, P), cz = eye.z + wrapD(mz - eye.z, P), dd = (cx - eye.x) ** 2 + (cz - eye.z) ** 2;
+        _s.center.set(cx, land.heightAt(mx, mz) + 1 - dd * curve, cz); _s.radius = r + 2.5 + (H.shadows ? 6 : 0);
+        seen = _fr.intersectsSphere(_s);
+      }
       let step = H.animate && !lookOff('herdClips');
-      if (g.visible !== H.show) { g.visible = H.show; R.acc = 0; step = H.show; }
+      if (g.visible !== seen) { g.visible = seen; R.acc = 0; step = seen; }
       R.acc += dt;
       // (its bones' places worked out only on the frames it steps: Mathwood's every third frame further off)
-      g.matrixWorldAutoUpdate = step;
-      if (!H.show) continue;
+      g.matrixWorldAutoUpdate = step && seen;
+      if (!seen) { if (R.shade) R.shade.show(false); continue; }
       shown++;
       if (!step) { if (R.shade) R.shade.show(H.shadows); continue; }
       R.T.n++;
