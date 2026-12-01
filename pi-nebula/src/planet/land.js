@@ -29,7 +29,7 @@
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
 import { blur, steepness, raisedList, raise, field, stackList } from './shapes.js';
-import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, stampBasins, basinMark, markEdge, BASIN, landingBed, raiseHills, WATER_SEEN } from './features.js';
+import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, basinLow, stampBasins, basinMark, markEdge, BASIN, landingBed, raiseHills, WATER_SEEN } from './features.js';
 import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf, coverOf } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
@@ -106,11 +106,11 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   // their own random numbers, clear of it and of the landing place (src/planet/features.js)
   if (K.raised && ctx.feature && ctx.feature.basin) {
     const F = ctx.feature, under = BED_UNDER_LANDING && F.basin === 'bed' ? landingBed(ctx, landing, K.id) : null;
-    const list = basinList(ctx, landing, F, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id);
+    const low = basinLow(ctx), list = basinList(ctx, landing, F, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id, 'basins', [], low);
     // (THE BED UNDER THE LANDING PLACE, on a dry-bed world: src/planet/features.js landingBed; the other beds keep clear of
     // it already, being beyond the landing place's keep)
     if (under) { raiseHills(ctx, under); list.unshift(under); ctx.counts.landingBed = under.shrunk ? 'smaller' : 'full'; }
-    if (F.ponds) list.push(...basinList(ctx, landing, { ...F, count: F.ponds, r: F.pondR }, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id, 'ponds', list));
+    if (F.ponds) list.push(...basinList(ctx, landing, { ...F, count: F.ponds, r: F.pondR }, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id, 'ponds', list, low));
     stampBasins(ctx, list); ctx.basins = list;
     ctx.counts[F.basin === 'bed' ? 'beds' : 'lakes'] = list.length;
   }

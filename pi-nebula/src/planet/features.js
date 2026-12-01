@@ -107,9 +107,11 @@ export const BASIN = { hills: 3, warp: 0.22, bite: 0.1, edge: [14, 0.5], uneven:
 export const LAKE = { bowl: 11, deepest: 0.8 };
 const sampleAt = (H, N, P, x, z) => { const T = P / N, fx = (x + P / 2) / T, fz = (z + P / 2) / T, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, m = N - 1; const a = H[(iz & m) * N + (ix & m)], b = H[(iz & m) * N + ((ix + 1) & m)], c = H[((iz + 1) & m) * N + (ix & m)], d = H[((iz + 1) & m) * N + ((ix + 1) & m)]; return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz; };
 const NEAR_TRIES = 300;
-export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', name = 'basins', others = []) {
+// (the land smoothed over 10 m, which a basin slides down: made once for a world's lists, `low`, as nothing is stamped
+// between them; making it twice on Earth's meadow, lakes then ponds, was 15 ms of its land's time)
+export const basinLow = (ctx) => blur(ctx.H, ctx.N, Math.round(10 / ctx.T), 2);
+export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', name = 'basins', others = [], low = basinLow(ctx)) {
   const { N, P, T, H, seed } = ctx, R = rng(subSeed(seed, name)), wrap = (d) => d - P * Math.round(d / P), list = [], out = basinShape(seed);
-  const low = blur(H, N, Math.round(10 / T), 2);
   const want = F.count[0] + Math.floor(R() * (F.count[1] - F.count[0] + 1)), uneven = BASIN.uneven[kind] || 18;
   const free = (x, z, reach) => {
     if (Math.hypot(wrap(x - landing.x), wrap(z - landing.z)) < keep + reach) return false;
