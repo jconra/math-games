@@ -199,7 +199,14 @@ export function stampBasins(ctx, list) {
       const e = out(b, x, z, ii / N, jj / N);
       if (e > b.edge) continue;
       if (e <= 0) H[k] = b.level - (b.depth ? Math.min(b.depth, LAKE.deepest) * smooth(0, LAKE.bowl, -e) : 0);
-      else { const t = e / b.edge, w = 1 - t * t * (3 - 2 * t); H[k] = Math.max(b.level, b.level + (H[k] - b.level) * (1 - w)); }
+      else {
+        const t = e / b.edge, w = 1 - t * t * (3 - 2 * t), eased = b.level + (H[k] - b.level) * (1 - w);
+        // (the bed under the landing place: its level is the landing place's, not the land's lowest round it, so its bank
+        // eases toward the land both ways; where the land falls away it is lifted no more than the bed may fill
+        // (LANDING_BED.fill), less and less out to the bank's edge: held up to the level, the bank was a flat shelf
+        // ending in a new cliff, up to 74 m)
+        H[k] = !b.landing ? Math.max(b.level, eased) : H[k] < b.level ? H[k] + w * Math.min(b.level - H[k], LANDING_BED.fill) : eased;
+      }
       if (e < ctx.bedE[k]) ctx.bedE[k] = e;
     }
   }

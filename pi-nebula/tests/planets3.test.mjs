@@ -198,9 +198,9 @@ test('the dry beds: on the dry-bed worlds only, completely flat, in hollows with
       for (let x = -b.reach; x <= b.reach; x += 2) for (let z = -b.reach; z <= b.reach; z += 2) if (M(L, b.x + x, b.z + z) >= 0.84) { const h = L.heightAt(b.x + x, b.z + z); lo = Math.min(lo, h); hi = Math.max(hi, h); }
       assert.ok(hi - lo < 0.03, `${kind} ${seed}: a bed ${(hi - lo).toFixed(3)} m from flat`);
       assert.ok(Math.abs(lo - b.level) < 0.03, 'at its level');
-      // a hollow: the land round it never under it
-      // a hollow: over its bank (the band just outside its ragged outline) the land is never under its level
-      { const out = basinShape(seed), N = L.N, T = L.gap, n = Math.ceil(b.reach / T), ci = Math.round((b.x + WIDTH / 2) / T), cj = Math.round((b.z + WIDTH / 2) / T);
+      // a hollow: over its bank (the band just outside its ragged outline) the land is never under its level (not the bed
+      // under the landing place, at the landing place's own level: its bank eases toward the land both ways, the next test)
+      if (!b.landing) { const out = basinShape(seed), N = L.N, T = L.gap, n = Math.ceil(b.reach / T), ci = Math.round((b.x + WIDTH / 2) / T), cj = Math.round((b.z + WIDTH / 2) / T);
         for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
           const ii = (ci + di) & (N - 1), jj = (cj + dj) & (N - 1), x = (ci + di) * T - WIDTH / 2, z = (cj + dj) * T - WIDTH / 2, e = out(b, x - b.x, z - b.z, ii / N, jj / N);
           if (e <= 0 || e > b.edge || L.basins.some((c) => c !== b && Math.hypot(wrap(x - c.x), wrap(z - c.z)) < c.reach)) continue;
@@ -228,4 +228,33 @@ test('the dry beds: on the dry-bed worlds only, completely flat, in hollows with
   stampBasins(ctx, [{ type: 'bed', x: 1020, z: 0, r: 30, edge: 15, reach: 60, level: 3, depth: 0, turn: 0 }]);
   const at = (x, z) => { const T = L.gap, i = Math.round((x + WIDTH / 2) / T) & (L.N - 1), j = Math.round((z + WIDTH / 2) / T) & (L.N - 1); return ctx.H[j * L.N + i]; };
   for (const x of [1000, 1010, 1022, 1024, 1030, 1040]) for (const z of [-10, 0, 10]) assert.equal(at(x, z), 3, `across the edge at x ${x}`);
+});
+
+// THE BED UNDER THE LANDING PLACE'S BANK (the second reader, rigs/review-1130c/REVIEW.md 1): held up to the landing
+// place's level where the land fell away, it was a flat shelf ending in a new cliff (up to 74 m on the canyons). Its bank
+// eases toward the land both ways now, lifting it no more than the bed itself may fill. Measured on the land round the
+// landing places of worlds with no bed (the same land, the same cliffs and steps), stamped with the bed as a bed world's.
+test('the bed under the landing place: its bank never lifts the land more than the bed may fill, so it leaves no shelf and no new cliff', async () => {
+  const { LANDING_BED, landingBed, stampBasins, basinShape } = await import('../src/planet/features.js');
+  let lifted = 0, fell = 0;
+  for (const [kind, seed] of [['canyon', 1], ['canyon', 4], ['canyon', 37], ['canyon', 12], ['canyon', 15], ['canyon', 25], ['meadow', 2], ['meadow', 7], ['meadow', 8], ['meadow', 16]]) {
+    const L = makeLand(seed, { kind }), N = L.N, T = L.gap, m = N - 1, before = L.H, ctx = { N, P: WIDTH, T, H: Float32Array.from(L.H), seed };
+    const b = landingBed(ctx, L.landing, kind); stampBasins(ctx, [b]);
+    const out = basinShape(seed), n = Math.ceil(b.reach / T), ci = Math.round((b.x + WIDTH / 2) / T), cj = Math.round((b.z + WIDTH / 2) / T);
+    const eAt = (di, dj) => out(b, (ci + di) * T - WIDTH / 2 - b.x, (cj + dj) * T - WIDTH / 2 - b.z, ((ci + di) & m) / N, ((cj + dj) & m) / N);
+    let most = 0, newStep = 0;
+    for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+      const k = ((cj + dj) & m) * N + ((ci + di) & m), e = eAt(di, dj);
+      if (e <= 0 || e > b.edge) continue;
+      most = Math.max(most, ctx.H[k] - before[k]);
+      if (before[k] < b.level - LANDING_BED.fill) fell++;
+      // (and no step between neighbours on it the land did not have, more than the fill)
+      for (const [a, c] of [[1, 0], [0, 1]]) { const k2 = ((cj + dj + c) & m) * N + ((ci + di + a) & m); newStep = Math.max(newStep, Math.abs(ctx.H[k] - ctx.H[k2]) - Math.abs(before[k] - before[k2])); }
+    }
+    assert.ok(most <= LANDING_BED.fill + 1e-4, `${kind} ${seed}: its bank lifts the land ${most.toFixed(2)} m (the bed may fill ${LANDING_BED.fill} m)`);
+    assert.ok(newStep <= LANDING_BED.fill + 0.05, `${kind} ${seed}: a new step of ${newStep.toFixed(2)} m on its bank`);
+    if (most > 0.5) lifted++;
+  }
+  // (the land does fall away past these beds' outlines, so the rule is put to the test)
+  assert.ok(fell > 1000 && lifted >= 5, `the land falls away by only ${fell} bank samples, lifted on ${lifted} of 10`);
 });
