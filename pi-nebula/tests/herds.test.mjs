@@ -230,9 +230,10 @@ test('the ship coming down on the landing place: the herd by the ramp\'s foot lo
 });
 
 test('water: deeper than a hoof is never stood in (land.waterAt is the water\'s height; its depth that less the ground\'s), on a land with a low lake', () => {
-  // (seed 50 on a land of 512 samples: its small lake's surface at 0.039 m, the reviewer's case)
-  const land = makeLand(50, { n: 512 }), stand = standTest(land);
-  assert.ok(land.lakes && land.lakes.length, 'seed 50 has its lakes');
+  // (an Earth meadow, seed 384, on a land of 512 samples: one of its lakes' surface at 0.089 m, the reviewer's case;
+  // seed 50's, at 0.039 m when the reviewer found it, is no longer low since a lake's level is taken from its whole bank)
+  const land = makeLand(384, { n: 512 }), stand = standTest(land);
+  assert.ok(land.lakes && land.lakes.length, 'seed 384 has its lakes');
   let wet = 0, deep = 0, low = null, lowDeep = 0;
   for (const b of land.lakes) {
     // (the one the first reading got wrong: its surface just over 0, so its height read as a depth said 'shallow')
@@ -245,7 +246,7 @@ test('water: deeper than a hoof is never stood in (land.waterAt is the water\'s 
       if (dep > HERDS.hoof) { deep++; if (isLow) lowDeep++; assert.equal(stand(x, z), false, `a deer in ${dep.toFixed(2)} m of water`); }
     }
   }
-  console.log(`  seed 50: ${land.lakes.length} lakes, the low one's surface at ${low ? low.level.toFixed(3) : '-'} m with ${lowDeep} spots in it deeper than a hoof; ${wet} spots wet, ${deep} deeper than a hoof, none stood in`);
+  console.log(`  seed 384: ${land.lakes.length} lakes, the low one's surface at ${low ? low.level.toFixed(3) : '-'} m with ${lowDeep} spots in it deeper than a hoof; ${wet} spots wet, ${deep} deeper than a hoof, none stood in`);
   assert.ok(low && lowDeep > 0, 'a low lake, with water deeper than a hoof in it');
   // (no water: none)
   assert.equal(waterDepth({ waterAt: () => -Infinity, heightAt: () => 3 }, 0, 0), 0);
