@@ -438,7 +438,7 @@ LAB.bench = (frames = 90) => {
     if (k >= 10) times.push(performance.now() - t);
   }
   times.sort((a, b) => a - b);
-  return { median: +times[Math.floor(times.length / 2)].toFixed(2), p90: +times[Math.floor(times.length * 0.9)].toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, patches: planet.ground.stats.patches, rocks: planet.cover.stats.rocks, plants: planet.cover.stats.plants, trees: planet.trees ? planet.trees.stats.trees : 0, treeModels: planet.trees ? planet.trees.stats.models : 0, w: renderer.domElement.width, h: renderer.domElement.height };
+  return { median: +times[Math.floor(times.length / 2)].toFixed(2), mean: +(times.reduce((s, v) => s + v, 0) / times.length).toFixed(3), p90: +times[Math.floor(times.length * 0.9)].toFixed(2), tris: renderer.info.render.triangles, calls: renderer.info.render.calls, patches: planet.ground.stats.patches, rocks: planet.cover.stats.rocks, plants: planet.cover.stats.plants, trees: planet.trees ? planet.trees.stats.trees : 0, treeModels: planet.trees ? planet.trees.stats.models : 0, w: renderer.domElement.width, h: renderer.domElement.height };
 };
 LAB.curve = CURVE;
 // (for the rigs: the pods' lids, as the Pods row sets them; whether everyone is asleep in them yet; the pods drawn and
