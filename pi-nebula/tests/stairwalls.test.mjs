@@ -38,13 +38,14 @@ function stairTris() {
 }
 // (the box that is no stair: its top as high as the stair's first tread, out at z 3 .. 4)
 const BOX = { x: [0.6, 1.6], z: [3, 4], y: 0.395 };
-// (ground: the ground's height (x, z))
-async function scene({ ground = () => 0 } = {}) {
+// (ground: the ground's height (x, z); station: the hull felt as a part of the station is, with no slimmer body of its
+// own, as the Medic set down adds its hull, src/planet/medicdown.js 'medic:hull' (its cabin, slim, is another part))
+async function scene({ ground = () => 0, station = false } = {}) {
   const THREE = await import('three'), { makeWalls, stairGeometry, BODY } = await import('../src/walls.js'), { STAIR } = await import('../src/stair.js');
   const box = (x0, y0, z0, x1, y1, z1) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return g; };
   const W = makeWalls({ zones: [], doors: [] }, { ground });
   const hull = [box(-4, 0.9, -4, 0.12, DECK, 4), box(-0.1, DECK, -4, 0.12, 4, -0.4), box(-0.1, DECK, 0.4, 0.12, 4, 4), box(-0.1, 3.8, -0.4, 0.12, 4, 0.4)];
-  W.add('hull', { solid: hull, up: [box(-4, DECK - 0.01, -4, 0.12, DECK, 4)], voxel: 0.05, r: 0.15 });
+  W.add('hull', { solid: hull, up: [box(-4, DECK - 0.01, -4, 0.12, DECK, 4)], ...(station ? {} : { voxel: 0.05, r: 0.15 }) });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(stairTris(), 3));
   const laid = stairGeometry([g]);
   const st = { live: true };
@@ -121,4 +122,33 @@ test('its first tread a step from where they stand: in reach from level ground, 
     // (what a walker would meet stepping on regardless: the ground, under its treads, where no body stands)
     if (!want) { const x = foot - 0.05, f = W.floorAt(x, 0, g + BODY.stepUp, BODY.stepUp + BODY.stepDown, 1); assert.equal(f, g, 'the walls\' floor there: the ground'); assert.equal(W.free(x - 0.2, g, 0), false, 'in under it: no body stands'); }
   }
+});
+
+test('walked straight up from in front of it, its middle 0.3 m past its treads\' end: eased onto it and up to the deck', { skip: SKIP }, async () => {
+  const { W, V } = await scene();
+  for (const z of [0.45, 0.7, -0.7]) {
+    const p = V(2.0, 0, z);
+    for (let i = 0; i < 200; i++) W.move(p, -0.03, 0);
+    assert.ok(Math.abs(p.y - DECK) < 0.01 && p.x < -1, `from z ${z}: up on the deck: ` + p.toArray().map((v) => v.toFixed(2)));
+  }
+});
+
+test('on it a body is as slim as in a cabin: with the hull felt as the Medic\'s own is (no slim body of its own), walked up it to the deck, and standing on its top tread beside the doorway\'s jamb', { skip: SKIP }, async () => {
+  const { W, V, laid } = await scene({ station: true }), T = laid.userData.treads;
+  for (const z of [0, 0.1]) {
+    const p = V(2.0, 0, z);
+    for (let i = 0; i < 200; i++) W.move(p, -0.03, 0);
+    assert.ok(Math.abs(p.y - DECK) < 0.01 && p.x < -1, `from z ${z}: up on the deck (a body 0.28 m round meets the hull a tread down): ` + p.toArray().map((v) => v.toFixed(2)));
+  }
+  for (const z of [0.15, 0.2]) assert.ok(W.free((T[0].from + T[0].to) / 2, T[0].y, z), `on its top tread ${z} m off its middle`);
+});
+
+test('a stair not down is not met at all: on the floor where it would lie a body stands, and walks in under its place', { skip: SKIP }, async () => {
+  const { W, st, V } = await scene();
+  st.live = false;
+  for (const x of [0.5, 0.7, 0.9]) assert.ok(W.free(x, 0, 0), `free under its place at x ${x}`);
+  const p = V(2.0, 0, 0);
+  for (let i = 0; i < 100; i++) W.move(p, -0.03, 0);
+  assert.ok(p.x < 0.6 && p.y < 0.01, 'walked in under its place: ' + p.toArray().map((v) => v.toFixed(2)));
+  st.live = true;
 });
