@@ -17,8 +17,10 @@
 //   - WHERE A HOOF MAY GO (canStand): not up a cliff or a mesa's or spire's side (too steep), not on rock, not in a
 //     tree's trunk, not in water deeper than a hoof (land.waterAt / land.surfaceAt, once the land has them), not on the
 //     landing place, the wreck, the pods or under the ship set down.
-//   - THE SHIP: coming down near a herd (lower than `ship.low` over the ground and within `ship.near` metres), it sends
-//     them off; nothing goes within `ship.under` metres of it while it is that low, nor near where it stands.
+//   - THE SHIP: coming down near a herd (in the air, lower than `ship.low` over the ground, and within `ship.near`
+//     metres) sends them off; further off, within `ship.look`, heads come up and follow it down (so the herd by the
+//     ramp's foot is still there when she steps out); nothing goes within `ship.under` metres of it while it is that
+//     low, nor near where it stands.
 //   - A HERD CHASED FAR DRIFTS HOME: once settled more than `leash` from home, its drifts are a stretch toward home.
 //   - NOT SOLID: nothing here is felt by anybody's walking (src/planet/onfoot.js never hears of them).
 //   - CHEAP, Mathwood's way (`far`, `mid`, `midEvery`, `shadow`), stepped every frame only within `near` (HERDS),
@@ -63,13 +65,14 @@ export function herdWorld(seed, K = kindOf(seed)) {
 //   hoof            water no deeper than this (once the land knows where its water is)
 //   pad             nothing within this of where the ship stands (the landing place's middle, or where it came down),
 //                   and a settling herd stays `padKeep` off it
-//   ship            low: the ship this low over the ground, near: within this, sends them off; under: and nothing
+//   ship            low: the ship this low over the ground (and `air` or more: coming down, not standing), near:
+//                   within this, sends them off; look: within this, heads come up and watch it; under: and nothing
 //                   comes within this of it
 export const HERDS = {
   count: [4, 7], does: [2, 4], ramp: [60, 110], sight: [1.6, 1.2, 0.8, 0.3], apart: 170,
   home: { slope: 13, growth: 0.2, trees: 9, raised: 25, rock: 0.35 },
   steep: 27, rock: 0.6, trunk: 1.3, hoof: 0.12, pad: LANDING.flat + 6, padKeep: 60,
-  ship: { low: 45, near: 95, under: 28 },
+  ship: { low: 45, air: 2, near: 50, look: 140, under: 28 },
   // (Mathwood steps a herd's clips every frame out to `mid` (80 m); on a phone's budget (a herd in view within +0.3 ms
   // of the view without, the processor slowed four times) every frame only within `near`, every `nearEvery` frames out
   // to `mid`, and Mathwood's every third past it)
@@ -292,7 +295,7 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
     const alertR = D0.alert, fleeR = D0.flee;
     let near = dist; if (at) for (const d of H.deer) near = Math.min(near, dxz(at.x, at.z, d.x, d.z));
     // (the ship coming down near them: lower than ship.low over the ground and within ship.near of the herd's middle)
-    const shipNear = ship && ship.low && dxz(ship.x, ship.z, H.mid.x, H.mid.z) < HERDS.ship.near;
+    const shipD = ship && ship.air ? dxz(ship.x, ship.z, H.mid.x, H.mid.z) : Infinity, shipNear = shipD < HERDS.ship.near, shipLook = shipD < HERDS.ship.look;
     H.t += dt;
     switch (H.state) {
       case 'calm':
@@ -316,12 +319,19 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
         if (shipNear) run(H, ship.x, ship.z, true, true);
         else if (at && (near < fleeR || (o.speed > D0.gallop && near < alertR))) run(H, at.x, at.z, true);
         else if (at && near < alertR) { H.state = 'alert'; H.t = 0; H.alertFrom = near; }
+        else if (shipLook) { H.state = 'alert'; H.t = 0; H.alertFrom = Infinity; }
         break;
       case 'alert':
-        for (const d of H.deer) { d.goal = null; d.task = 'Idle'; if (at) d.face = Math.atan2(wrapD(at.x - d.x, P), wrapD(at.z - d.z, P)); }
+        {
+          // (heads toward her, or toward the ship coming down when it is that and not her)
+          const src = at && near < alertR + 8 ? at : shipLook ? ship : at;
+          for (const d of H.deer) { d.goal = null; d.task = 'Idle'; if (src) d.face = Math.atan2(wrapD(src.x - d.x, P), wrapD(src.z - d.z, P)); }
+        }
+        // (looking up at the ship, then she comes near: she is watched from there)
+        if (at && near < alertR && H.alertFrom === Infinity) { H.alertFrom = near; H.t = 0; }
         if (shipNear) run(H, ship.x, ship.z, true, true);
         else if (at && (near < fleeR || o.speed > D0.gallop || (H.t > D0.look && near < H.alertFrom - 4))) run(H, at.x, at.z, true);
-        else if (!at || near > alertR + 8) { H.state = 'calm'; for (const d of H.deer) { d.face = null; d.taskT = rr(1, 4); } }
+        else if ((!at || near > alertR + 8) && !shipLook) { H.state = 'calm'; for (const d of H.deer) { d.face = null; d.taskT = rr(1, 4); } }
         break;
       case 'flee': case 'leave':
         if (H.deer.every((d) => !d.goal)) {
@@ -353,7 +363,7 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
     frame++;
     const Q = HERD_QUALITY[o.quality] || HERD_QUALITY.medium, eye = o.eye || o.at;
     ship = null;
-    if (o.ship) { const up = o.ship.y - land.heightAt(o.ship.x, o.ship.z); ship = { x: o.ship.x, y: o.ship.y, z: o.ship.z, low: up < HERDS.ship.low }; }
+    if (o.ship) { const up = o.ship.y - land.heightAt(o.ship.x, o.ship.z); ship = { x: o.ship.x, y: o.ship.y, z: o.ship.z, low: up < HERDS.ship.low, air: up >= HERDS.ship.air && up < HERDS.ship.low }; }
     for (const H of herds) H.dist = eye ? dxz(eye.x, eye.z, H.mid.x, H.mid.z) : 0;
     const order = herds.slice().sort((a, b) => a.dist - b.dist);
     order.forEach((H, k) => {
@@ -362,7 +372,7 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
       H.every = H.dist < HERDS.near ? 1 : H.dist < D0.mid ? HERDS.nearEvery : D0.midEvery;
       H.animate = H.show && (H.every === 1 || frame % H.every === 0);
       // (the ship coming down is felt by every herd, drawn or not: none is ever under it)
-      if (!H.show && H.state !== 'flee' && H.state !== 'leave' && !(ship && ship.low && dxz(ship.x, ship.z, H.mid.x, H.mid.z) < HERDS.ship.near)) return;
+      if (!H.show && H.state !== 'flee' && H.state !== 'leave' && !(ship && ship.air && dxz(ship.x, ship.z, H.mid.x, H.mid.z) < HERDS.ship.near)) return;
       stepHerd(H, dt, o);
     });
   }

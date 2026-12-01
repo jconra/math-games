@@ -176,6 +176,20 @@ test('the ship coming down near them sends them off: none under it, its ramp or 
   }
 });
 
+test('the ship coming down on the landing place: the herd by the ramp\'s foot looks up and stays, so she sees it as she steps out', () => {
+  for (const s of [23, 5, 50]) {
+    const land = makeLand(s), P = makeHerdsPlan(land, { rand: rng(5) }), H = P.herds[0], L = land.landing;
+    let looked = false;
+    for (let y = 150; y > 0; y -= 0.5) { P.step(1 / 30, { quality: 'high', eye: L, ship: { x: L.x, y: L.y + y, z: L.z } }); if (H.state === 'alert') looked = true; }
+    assert.ok(looked, `seed ${s}: heads came up`);
+    assert.notEqual(H.state, 'flee', `seed ${s}: it stays`);
+    for (let i = 0; i < 30 * 20; i++) P.step(1 / 30, { quality: 'high', eye: L, ship: { x: L.x, y: L.y, z: L.z } });
+    assert.equal(H.state, 'calm', `seed ${s}: grazing again once the ship is down`);
+    const d = dist(H.mid, L);
+    assert.ok(d >= 60 && d <= 140, `seed ${s}: still ${d.toFixed(0)} m from the ramp's foot`);
+  }
+});
+
 test('the land repeats: a herd sees the player at a copy of the ground, and is drawn at the nearest copy', () => {
   const land = makeLand(5), P = makeHerdsPlan(land, { rand: rng(2) }), H = P.herds[0];
   const at = { x: H.mid.x + 30 + WIDTH, z: H.mid.z - WIDTH * 2 };    // (30 m off, two copies over)
