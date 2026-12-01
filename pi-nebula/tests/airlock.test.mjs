@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AIRLOCK, airlockPlan, airlockCount, lockHalf, makeAirlock } from '../src/airlock.js';
+import { AIRLOCK, airlockPlan, airlockCount, lockHalf, makeAirlock, lockTurn } from '../src/airlock.js';
 
 const BP = JSON.parse(readFileSync(new URL('../kit/ships/medic-open-bench.blueprint.json', import.meta.url), 'utf8'));
 const KIT = readFileSync(new URL('../kit/ships/medic-built.js', import.meta.url), 'utf8');
@@ -155,4 +155,72 @@ test('people in the airlock come before those waiting outside it or in the cabin
   for (let k = 0; k < 60 * 6; k++) F.step(dt, { lockOuter: 1, in: 3 });
   assert.equal(F.o, 1); assert.equal(F.i, 0);
   assert.equal(D.both + E.both + F.both, 0, 'never both open');
+});
+
+// (MEDIC 1 round three) THE AIRLOCK'S TURN at its stair's foot, where there is no air (src/rescued.js asks it)
+test('its turn at the stair\'s foot: only as many go up as it takes, counting everyone in it, on its stair or on their way; nobody while someone comes out', () => {
+  const T = AIRLOCK.takes, P = (o) => ({ lock: false, stair: false, going: false, way: 'in', ...o });
+  assert.ok(T >= 1, 'it takes someone');
+  assert.equal(lockTurn([]), true, 'nobody about it: go');
+  assert.equal(lockTurn([P({}), P({ way: 'out' }), P({ way: null })]), true, 'nobody in it or on its stair (the rest waiting, or about elsewhere)');
+  // (as many in it, on its stair, or let go toward it, as it takes: wait)
+  for (const k of ['lock', 'stair', 'going']) {
+    assert.equal(lockTurn(Array.from({ length: T }, () => P({ [k]: true }))), false, T + ' ' + k + ': wait');
+    assert.equal(lockTurn(Array.from({ length: T - 1 }, () => P({ [k]: true }))), true, (T - 1) + ' ' + k + ': go');
+  }
+  // (anyone in it or on its stair coming out: wait, however many it takes; the player (not known which way) counts)
+  assert.equal(lockTurn([P({ lock: true, way: 'out' })], 9), false, 'someone coming out through it');
+  assert.equal(lockTurn([P({ stair: true, way: 'out' })], 9), false, 'someone coming down its stair');
+  assert.equal(lockTurn([P({ lock: true, way: null })], 1), false, 'the player in it, one at a time');
+  assert.equal(lockTurn([P({ lock: true, way: null })], 2), true, 'the player in it, two at a time');
+  // (of those waiting at its foot, the one nearer the stair first: one further back let go first would wait on them)
+  assert.equal(lockTurn([P({ first: true })], 9), false, 'someone waiting nearer the stair: they first');
+  assert.equal(lockTurn([P({ first: false })], 9), true, 'someone waiting further back: go');
+});
+
+// A QUEUE AT THE STAIR'S FOOT THROUGH THE MEDIC'S AIRLOCK (its blueprint's, this rule's doors): five come to the foot of
+// its stair and wait while it is up; then in single file, a body 0.5 m from the next, at a walk, each stopping 0.3 m
+// short of a door not open (the walls are not asked along a way: src/rescued.js shutAhead) and at the foot while the
+// stair is not down. Let go as lockTurn says, everyone is through; let go all at once (as round two had it), the last
+// in line stands in its doorway or on its stair, the outer door cannot shut on them and the inner cannot open: nobody moves
+function queue(turn, n = 5, secs = 150) {
+  const A = airlockPlan(BP, 'airlock'), D = lock(), dt = 1 / 30, z = 3.3, GAP = 0.5, V = 1.0;
+  const OUTER_AT = 2.86, INNER_AT = A.inner[0], PATCH = [2.95, 4.25], FOOT = 4.6;
+  const W = Array.from({ length: n }, (_, i) => ({ x: FOOT + i * GAP, go: false, done: false, waited: 0 }));
+  const yOf = (x) => (x <= 2.95 ? 0 : -1.0);
+  let most = 0, t = 0;
+  for (; t < secs && W.some((w) => !w.done); t += dt) {
+    const live = W.filter((w) => !w.done);
+    const people = live.map((w) => ({ x: w.x, y: yOf(w.x), z, aboard: w.x < A.rect[2], near: w.x >= A.rect[2], patch: w.x > PATCH[0] && w.x <= PATCH[1] && D.o >= 0.97 }));
+    D.step(dt, airlockCount(A, people));
+    most = Math.max(most, live.filter((w) => lockHalf(A, w.x, z, yOf(w.x)) !== null).length);
+    live.sort((a, b) => a.x - b.x);
+    live.forEach((w, k) => {
+      // (at the foot, the stair down: their turn?)
+      if (!w.go && w.x >= FOOT - 1e-9 && D.o >= 0.97 && k === live.findIndex((q) => !q.go)) {
+        const others = live.filter((q) => q !== w).map((q) => ({ lock: lockHalf(A, q.x, z, yOf(q.x)) !== null, stair: q.x > PATCH[0] && q.x <= PATCH[1], going: q.go && q.x > PATCH[1], way: 'in' }));
+        if (turn(others)) w.go = true;
+      }
+      let to = w.x - V * dt;
+      if (!w.go) to = Math.max(to, FOOT);
+      if (k > 0) to = Math.max(to, live[k - 1].x + GAP);
+      if (w.x > PATCH[1] && to <= PATCH[1] && D.o < 0.97) to = Math.max(w.x, PATCH[1] + 0.15);
+      if (w.x > OUTER_AT && to <= OUTER_AT + 0.3 && D.o < 0.97) to = Math.max(Math.min(w.x, to), OUTER_AT + 0.3);
+      if (w.x > INNER_AT && to <= INNER_AT + 0.3 && D.i < 0.97) to = Math.max(Math.min(w.x, to), INNER_AT + 0.3);
+      if (to >= w.x - 1e-9) w.waited += dt; else w.waited = 0;
+      w.x = Math.min(w.x, to);
+      if (w.x < INNER_AT - 0.6) w.done = true;
+    });
+  }
+  return { through: W.filter((w) => w.done).length, t, most, both: D.both, standing: Math.max(...W.map((w) => w.waited)) };
+}
+test('a queue of five at the stair\'s foot through it in turn, as many at a time as it takes; let go all at once, they stand in its way for good', () => {
+  const ok = queue((o) => lockTurn(o));
+  assert.equal(ok.through, 5, 'all five through: ' + JSON.stringify(ok));
+  assert.ok(ok.most <= AIRLOCK.takes, 'never more in it than it takes: ' + ok.most);
+  assert.equal(ok.both, 0, 'never both open');
+  assert.ok(ok.t < 15 * 5, 'through in ' + ok.t.toFixed(1) + ' s');
+  const all = queue(() => true);
+  assert.ok(all.through < 5 && all.standing > 60 && all.most >= 3, 'all at once: ' + JSON.stringify(all));
+  assert.equal(all.both, 0);
 });

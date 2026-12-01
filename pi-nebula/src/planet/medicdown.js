@@ -28,6 +28,9 @@
 //   M.stairLive, M.onPatch(p), M.waitAt   with no air: its crew door's stair down and walkable; a point of the world
 //                           on the patch it comes down on; where one coming to it while it is not down waits for it
 //                           (just off that patch on its middle line: src/rescued.js)
+//   M.inLock(p), M.tread    a point of the world in its airlock (its room or its doorway out: src/airlock.js lockHalf);
+//                           with no air, its stair's lowest tread: { at (its nosing's middle, the world's) } (who goes
+//                           up first: src/rescued.js), or null
 //   M.footprint             what of its hull and legs stands below a head's height, [x0, z0, x1, z1] in its own frame
 //                           (the walks to the pods go round it: src/rescue.js)
 //   M.place(stand, { down })  put somewhere else (the game builds it ahead, unseen, and puts it where the Medic came down)
@@ -50,7 +53,7 @@ import { INSIDE_FILL, FILL_UNIFORMS, insideLight } from './inside.js';
 import { castsShadow } from './groundshadow.js';
 import { stairGeometry } from '../walls.js';
 import { STAIR } from '../stair.js';
-import { airlockPlan, airlockCount, makeAirlock } from '../airlock.js';
+import { airlockPlan, airlockCount, makeAirlock, lockHalf } from '../airlock.js';
 
 const KIT = new URL('../../kit/', import.meta.url).href;
 // the hull's corners' darkness baked coarser than the Ship Lab's (it is made each time a planet is landed on: as the
@@ -274,6 +277,11 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
   // (a point of its own frame on its crew door's stair's patch: over it, below its top)
   function patchAt(q) { const F = crewStair ? crewStair.foot : null; return !!F && q.x > F.min.x && q.x < F.max.x && q.z > F.min.z && q.z < F.max.z && q.y < F.max.y; }
   const _q = new THREE.Vector3();
+  // (with no air, its stair's lowest tread: its nosing's middle in the world)
+  const LT = crewStair && crewStair.laid ? crewStair.laid.userData : null, lowY = LT ? LT.treads[LT.treads.length - 1].y : 0, treadAt = new THREE.Vector3();
+  const tread = LT ? {
+    get at() { const t = LT.treads[LT.treads.length - 1], c = (t.c0 + t.c1) / 2, [dx, dz] = LT.down; return treadAt.set(t.to * dx - c * dz, lowY, t.to * dz + c * dx).applyMatrix4(M); },
+  } : null;
   // inside its cabin's rooms (the blueprint's rooms, over the deck)
   function inside(p) {
     _p.copy(p).applyMatrix4(inv);
@@ -311,6 +319,8 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
     get rampT() { return ramp ? ramp.t : 0; },
     // (with no air: its crew door's stair down and walkable; a point of the world on its patch; where one waits for it)
     footprint, get stairLive() { return !air && !!crew && crew.t >= MEDIC.wayOpen; }, onPatch: (p) => patchAt(_q.copy(p).applyMatrix4(inv)), waitAt,
+    inLock: (p) => { if (!lock) return false; _q.copy(p).applyMatrix4(inv); return lockHalf(lock.A, _q.x, _q.z, _q.y - space.deck) !== null; },
+    tread: air ? null : tread,
     get wayT() { return air ? (ramp ? ramp.t : 0) : wayOpen ? 1 : crew ? crew.t : 0; },
     ramp(k) { if (air) rampWant = k ? 1 : 0; else wayOpen = !!k; },
     dispose() {

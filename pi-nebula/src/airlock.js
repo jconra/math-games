@@ -36,11 +36,33 @@
 //   makeAirlock() -> { step(dt, s) -> { outer: 0 | 1, inner: 0 | 1 } (where each door is to go), last, held }
 //       s: { outerT, innerT (each 0 shut .. 1 open), lockOuter, lockInner, out, in (how many want each: above),
 //            busyOuter, busyInner, outerLocked }
+//   lockTurn(others, takes) -> true: someone waiting at its outer door's stair's foot to come in may go up it now
+//       (THE AIRLOCK'S TURN, below); others: everyone else about it, [{ lock (in it: lockHalf), stair (on its outer
+//       door's stair or the patch it comes down on), going (let go from the stair's foot toward it, not there yet),
+//       way: 'in' | 'out' | null (not known: the player), first (waiting their turn too, nearer the stair) }]
 // THE NUMBERS: hold (s); reach (m), how near the inner door someone aboard wants it (the cabin's doors' own: kit/
 // shipparts/cabin/door.js); out (m), how far past its room's wall the airlock's doorway runs out (the Medic's: from its
 // blueprint wall at 2.5 to its outer door's frame at 2.86); y (m) over the deck, how high it is counted
-// doorway (m): how near the inner door's middle someone stands in its way
-export const AIRLOCK = { hold: 3, reach: 1.6, out: 0.45, y: [-0.3, 2.5], doorway: 0.35 };
+// doorway (m): how near the inner door's middle someone stands in its way; takes: how many go through it at once
+export const AIRLOCK = { hold: 3, reach: 1.6, out: 0.45, y: [-0.3, 2.5], doorway: 0.35, takes: 1 };
+
+// THE AIRLOCK'S TURN (where there is no air, people coming in from the ground wait at its stair's foot: src/rescued.js).
+// Only as many go up as it takes at once (AIRLOCK.takes), counting everyone in it, on the stair or let go toward it;
+// nobody goes up while anyone in it or on the stair is coming out the other way; and of those waiting at the foot, the
+// one nearest the stair goes first (one further back let go first would wait on them, standing in the way, for good).
+// So a few who waited together at the foot go up in turn, not all at once (MEDIC_1 round three: three to five went up
+// together into its 1.5 m room; one stood in its outer doorway, the outer door could not shut on them, the inner could
+// not open while it was open, and nobody moved)
+export function lockTurn(others, takes = AIRLOCK.takes) {
+  let n = 0;
+  for (const o of others) {
+    if (o.first) return false;
+    if (!o.lock && !o.stair && !o.going) continue;
+    if (o.way === 'out') return false;
+    n++;
+  }
+  return n < takes;
+}
 
 export function airlockPlan(bp, room) {
   const R = (bp.rooms || []).find((r) => r.id === room); if (!R) return null;

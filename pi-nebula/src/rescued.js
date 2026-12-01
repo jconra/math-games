@@ -59,6 +59,7 @@ import { pose as onBed, SECS } from './onbed.js';
 import { bedPose } from './moves.js';
 import { walkStep, WALK, CLIP } from './aboardplan.js';
 import { BODY } from './walls.js';
+import { lockTurn } from './airlock.js';
 import { STAND } from './player.js';
 import { OUT, ON, WAKE, POD_OUT, choose, restOrder, bedToShip, leanOn, bedFor, nextShut, alongWay } from './rescueplan.js';
 import { peopleLight } from './planet/inside.js';
@@ -69,13 +70,18 @@ import { peopleLight } from './planet/inside.js';
 // the pose they slept in (s); and how long held up on the spot, walking, before the same (s: a loud alarm, never quietly);
 // her paramedic at a pod: how long at its lock (s), and where they stand to work it, in the pod's own frame (m: toward
 // its foot end from its middle, and out from its middle line past its front, clear of where its sleeper climbs out)
-// held: how long waiting at a shut door or at the foot of a stair not down, before the same loud alarm (s: the airlock
-// lets one through at a time, and a few may be waiting their turn)
-export const RESCUED = { far: 7, planMs: 3, retry: 1.2, tries: 4, blend: 0.9, stall: 8, lock: 2.4, at: [-0.85, 1.2], held: 60 };
-// (how far ahead along their way (m) a door shut across it is waited at: walkOn's shutAhead; and the stair's patch:
-// walkOn's stairShut)
+// held: how long held up with no way made, waiting (at a shut door, at the foot of a stair not down or not theirs to go
+// up yet, or on someone else of those walking), before the same loud alarm (s: the airlock lets a few through at a
+// time, and others may be waiting their turn); on: how much nearer their way's end than ever is way made (m); queue:
+// how near someone waiting is, edged up against, to be waiting on them (m: two bodies' middles, src/passing.js PASS.apart,
+// and a little); near: how near the stair's foot (M.foot) someone waits their turn there (m)
+export const RESCUED = { far: 7, planMs: 3, retry: 1.2, tries: 4, blend: 0.9, stall: 8, lock: 2.4, at: [-0.85, 1.2], held: 60, on: 0.1, queue: 0.5, near: 4 };
+// (how far ahead along their way (m) a door shut across it is waited at: walkOn's shutAhead; the stair's patch:
+// walkOn's stairShut, a metre short of it, so whoever waits at its foot leaves the last of the way to it clear for the
+// one whose turn it is (at 0.15 to 0.45 m, several from all sides stood round its edge, and one let go found someone
+// still waiting in their way))
 export const SHUT_AHEAD = [0.2, 0.35];
-export const PATCH_AHEAD = [0.15, 0.3, 0.45];
+export const PATCH_AHEAD = [0.15, 0.3, 0.45, 0.6, 0.8, 1.0];
 const ease = (t) => t * t * (3 - 2 * t);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
@@ -197,7 +203,7 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
   // the cabin, or the other way round: a way from far off into the cabin's narrow rooms, worked out at once on the
   // cabin's fine grid, ran out of steps); `seat`: a last step onto a seat ──
   function setWay(R, goal, seat = null) {
-    Object.assign(R, { walking: true, leg: 0, wait: 0, side: 0, sideAim: 0, way: null, stopI: 0, wayAll: [], tries: 0, stall: 0, held: 0, wayIn: null, wayGoal: goal, waySeat: seat, retry: 0, short: false });
+    Object.assign(R, { walking: true, leg: 0, wait: 0, side: 0, sideAim: 0, way: null, stopI: 0, wayAll: [], tries: 0, stall: 0, held: 0, wayIn: null, lockGo: false, turnAt: null, wayGoal: goal, waySeat: seat, retry: 0, short: false });
     const f0 = ship.foot(), stops = [goal];
     if (f0 && ship.inside(R.pos) !== ship.inside(goal) && Math.hypot(f0.x - goal.x, f0.z - goal.z) > 0.5) { const foot = f0.clone(); foot.y = walls.floorAt(foot.x, foot.z, foot.y + 3, 6) ?? foot.y; stops.unshift(foot); }
     R.stops = stops;
@@ -238,25 +244,40 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
       }
     } else if (!R.plan && !R.way) { R.retry -= dt; play(R, STAND); if (R.retry <= 0) planNext(R); }
     if (!R.way) { stand(R); return null; }
+    // (way made: nearer their way's end than ever; or, waiting their turn about the stair's foot, the airlock has let
+    // someone else go up since: the queue moves. Then nothing held them up)
+    const made = onWay(R);
+    if (made || queueMoved(R)) R.held = 0;
     // (A DOOR SHUT JUST AHEAD: the Medic's airlock opens its two doors one at a time, src/airlock.js; walking along a way
     // the walls are not asked (src/aboardplan.js walkStep), so they wait at it, as a person would, and it opens for them)
-    // (THE STAIR NOT DOWN, with no air: the Medic's crew door's stair, its way in, up or on its way, as its airlock lets
+    // (THE STAIR'S FOOT, with no air: the Medic's crew door's stair, its way in, up or on its way, as its airlock lets
     // it: they wait at its foot, off the patch it comes down on (stepped off it, if they are on it), and it comes down
-    // for them; nobody walks on under it into the ship's side)
+    // for them; nobody walks on under it into the ship's side. Down, they go up it in turn, as many at a time as its
+    // airlock takes (src/airlock.js lockTurn))
     const sh = stairShut(R);
     if (sh === 'off') { offPatch(R, dt); return held(R, dt); }
     if (sh || shutAhead(R)) { R.wait += dt; R.stall = 0; play(R, STAND); R.drawnY = damp(R.drawnY, R.pos.y, 18, dt); stand(R); return held(R, dt); }
-    R.held = 0;
     // (a step as walls.js steps one: onto a steep stair's treads as high as its first, src/stair.js: the Medic's crew
     // door's stair, its way out where there is no air)
     const free = (x, z) => { const f = walls.floorAt(x, z, R.pos.y + BODY.stepUp, BODY.stepUp + BODY.stepDown, 1); return f !== null && walls.free(x, f, z, undefined, true); };
     const wall = walls.radius ? walls.radius(R.pos.x, R.pos.y, R.pos.z) : 0.15;
-    const x0 = R.pos.x, z0 = R.pos.z, r = walkStep(R, dt, pl, { others: othersFor(R, crewNow), free, wall });
-    // (held up on the spot this long, walking (not waiting for the player): a loud alarm, and put in their place)
-    R.stall = Math.hypot(R.pos.x - x0, R.pos.z - z0) > 0.004 || r === 'wait' || r === 'back' ? 0 : (R.stall || 0) + dt;
+    const others = othersFor(R, crewNow);
+    const x0 = R.pos.x, z0 = R.pos.z, r = walkStep(R, dt, pl, { others, free, wall });
+    // (pressed up against someone waiting just ahead (their turn at the stair's foot, a door), or the player standing
+    // in their way, edging round them a millimetre a step: waiting on them, as below, not held up on the spot)
+    const moved = Math.hypot(R.pos.x - x0, R.pos.z - z0), edging = moved <= 0.004 && r !== 'wait' && r !== 'back';
+    const queued = edging && behindWaiting(R, others), byHer = edging && !queued && waitsOnPlayer(R, pl, others, RESCUED.queue + 0.1);
+    // (held up on the spot this long, walking (not waiting for the player): a loud alarm, and put in their place; slowly
+    // edging on, way made all the same, is not held up)
+    R.stall = moved > 0.004 || made || r === 'wait' || r === 'back' || queued || byHer ? 0 : (R.stall || 0) + dt;
     if (R.stall > RESCUED.stall) { alarms.stalled++; console.warn('rescued: ' + R.name + ' held up on the way, put where they were going'); return 'put'; }
-    if (r === 'wait' || r === 'back') { R.wait += dt; play(R, STAND); }
-    else {
+    if (r === 'wait' || r === 'back' || queued || byHer) {
+      R.wait += dt; play(R, STAND);
+      // (WAITING ON SOMEONE ELSE WALKING (not the player: she may stand where she likes, and they wait for her as long
+      // as she does), with no way made: the same long wait's alarm as at a shut door. A few held up on each other in a
+      // narrow place, each waiting on the next, is never a quiet wait for good)
+      if (byHer || waitsOnPlayer(R, pl, others)) R.held = 0; else { const h = held(R, dt); if (h) return h; }
+    } else {
       if (r === 'aside') R.wait += dt; else R.wait = 0;
       if (Math.abs(R.side || 0) > 0.8) play(R, R.side > 0 ? CLIP.side[1] : CLIP.side[0], 0.2, CLIP.sideSpeed);
       else play(R, CLIP.walk, 0.3, Math.max(0.6, Math.min(1.4, WALK.speed / (R.c.stride && R.c.stride.Walk ? R.c.stride.Walk : 1))));
@@ -268,25 +289,75 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
     return r === 'there' ? (R.short ? 'put' : 'there') : null;
   }
   const stopWay = (R) => { R.way = null; R.plan = null; R.walking = false; };
-  // (waiting at a shut door or the stair's foot this long: the same loud alarm as held up on the spot, and put in their
-  // place; a door or stair that never comes is a fault, never a quiet wait for good)
+  // (held up this long with no way made (at a shut door, the stair's foot, or on someone else walking): the same loud
+  // alarm as held up on the spot, and put in their place; a door or stair that never comes, or a few held up on each
+  // other, is a fault, never a quiet wait for good)
   function held(R, dt) {
     R.held = (R.held || 0) + dt;
-    if (R.held > RESCUED.held) { alarms.stalled++; console.warn('rescued: ' + R.name + ' waited ' + Math.round(R.held) + ' s at a shut door or the stair\'s foot, put where they were going'); return 'put'; }
+    if (R.held > RESCUED.held) { alarms.stalled++; console.warn('rescued: ' + R.name + ' waited ' + Math.round(R.held) + ' s (at a shut door, the stair\'s foot or on someone walking) with no way made, put where they were going'); return 'put'; }
     return null;
   }
-  // (the stair not down across their way in: 'wait' (the patch just ahead along their way), 'off' (on it), or null.
-  // Only out on a world with no air, outside the cabin, on a way that goes aboard)
+  // (way made: how far they still have to go along their way (to its next point, then on to its end), RESCUED.on nearer
+  // than ever since it was set)
+  function onWay(R) {
+    const w = R.way, k = Math.min(R.leg, w.length - 1);
+    if (R.sufOf !== w) { R.sufOf = w; R.suf = new Float32Array(w.length); for (let i = w.length - 2; i >= 0; i--) R.suf[i] = R.suf[i + 1] + Math.hypot(w[i + 1].x - w[i].x, w[i + 1].z - w[i].z); R.best = Infinity; }
+    const left = Math.hypot(w[k].x - R.pos.x, w[k].z - R.pos.z) + R.suf[k];
+    if (left < R.best - RESCUED.on) { R.best = left; return true; }
+    return false;
+  }
+  // (THE QUEUE MOVES: someone let go up the stair since they last looked, and they are on their way in, outside, near its
+  // foot (RESCUED.near): their wait is their turn coming, not a standoff)
+  let turns = 0;
+  function queueMoved(R) {
+    if (R.turnSeen === turns) return false;
+    R.turnSeen = turns;
+    const f = ship.foot();
+    return !!f && !riding && !atHome && !ship.inside(R.pos) && ship.inside(R.way[R.way.length - 1]) && Math.hypot(R.pos.x - f.x, R.pos.z - f.z) < RESCUED.near;
+  }
+  // (someone waiting (held up a while) within a body's width or so of them)
+  const behindWaiting = (R, others) => others.some((o) => o.held && Math.hypot(o.x - R.pos.x, o.z - R.pos.z) < RESCUED.queue);
+  // (waiting on the player: she is the nearest of everyone walking about them, and near (within `far` m))
+  function waitsOnPlayer(R, pl, others, far = 1.5) {
+    if (!pl) return false;
+    const d = Math.hypot(pl.x - R.pos.x, pl.z - R.pos.z); if (d > far) return false;
+    return others.every((o) => Math.hypot(o.x - R.pos.x, o.z - R.pos.z) >= d);
+  }
+  // (THE STAIR'S FOOT, only out on a world with no air, outside the cabin, on a way that goes aboard: -> 'wait' (the
+  // stair's patch just ahead along their way: the stair not down, or not their turn at the airlock), 'off' (on the patch: the stair not down, or not their turn), or null)
   const _sa = new THREE.Vector3();
   function stairShut(R) {
-    if (riding || atHome || !medic || medic.air !== false || !medic.onPatch || medic.stairLive) return null;
+    if (riding || atHome || !medic || medic.air !== false || !medic.onPatch) return null;
     if (ship.inside(R.pos)) return null;
-    if (R.wayIn === null || R.wayOf !== R.way) { R.wayOf = R.way; R.wayIn = R.way.some((p) => ship.inside(p)); }
+    // (their way goes aboard: it ends in the cabin. Her paramedic on the way out to a pod, down the stair, is not held)
+    if (R.wayIn === null || R.wayOf !== R.way) { R.wayOf = R.way; R.wayIn = ship.inside(R.way[R.way.length - 1]); }
     if (!R.wayIn) return null;
-    if (medic.onPatch(R.pos)) return 'off';
-    // (along their way from where they stand, PATCH_AHEAD metres on)
-    for (const d of PATCH_AHEAD) { const q = alongWay(R.pos, R.way, R.leg, d); if (!q) return null; if (medic.onPatch(_sa.set(q[0], R.pos.y, q[1]))) return 'wait'; }
-    return null;
+    const on = medic.onPatch(R.pos);
+    if (!on && !patchAhead(R)) return null;
+    // (waiting at its foot, for it or for their turn, just now: whoever is nearer its lowest tread goes up first)
+    if (!R.lockGo) R.turnAt = clock;
+    if (!medic.stairLive) return on ? 'off' : 'wait';
+    // (THEIR TURN: let go once, they go on up it)
+    if (R.lockGo) return null;
+    if (turn(R)) { R.lockGo = true; R.turnAt = null; turns++; return null; }
+    return on ? 'off' : 'wait';
+  }
+  // (along their way from where they stand, PATCH_AHEAD metres on: the stair's patch)
+  function patchAhead(R) {
+    for (const d of PATCH_AHEAD) { const q = alongWay(R.pos, R.way, R.leg, d); if (!q) return false; if (medic.onPatch(_sa.set(q[0], R.pos.y, q[1]))) return true; }
+    return false;
+  }
+  // (THE AIRLOCK'S TURN, src/airlock.js lockTurn: everyone else in it, on its stair or let go toward it, and which way
+  // each is going (their way's end aboard or not; the player's not known))
+  function turn(R) {
+    const o = [], dir = (Q) => (Q.way && Q.way.length ? (ship.inside(Q.way[Q.way.length - 1]) ? 'in' : 'out') : null);
+    // (waiting their turn just now (asked last frame), nearer its lowest tread)
+    const at = medic.tread.at, near = (p) => Math.hypot(p.x - at.x, p.z - at.z), mine = near(R.pos);
+    const add = (Q, p, way) => o.push({ lock: medic.inLock(p), stair: medic.onPatch(p), going: !!Q && !!Q.lockGo && !ship.inside(p), way, first: !!Q && !Q.lockGo && Q.turnAt != null && clock - Q.turnAt < 0.1 && near(p) < mine });
+    if (T && T !== R && T.phase !== 'done') add(T, T.pos, dir(T));
+    for (const Q of list) if (Q !== R && afoot(Q)) add(Q, Q.pos, dir(Q));
+    if (plAt) add(null, plAt, null);
+    return lockTurn(o);
   }
   // (on the patch of a stair not down: walked off it to where one waits for it, M.waitAt)
   function offPatch(R, dt) {
@@ -371,7 +442,7 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
   }
 
   // ── each frame ──────────────────────────────────────────────────────────────────────────────────────────────────
-  let clock = 0, settling = false;
+  let clock = 0, settling = false, plAt = null;
   // ALL AT ONCE (the run's skip, K): every pod's sleeper out of it and in their place at once, lying or sitting
   // (a sleeper not in their pod yet is put in their place as soon as they are: settling); her paramedic aboard again
   function settle() {
@@ -400,6 +471,7 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
     if (pods && medic) pods.pods.forEach((p, i) => { if (p.sleeper && (p.want ?? pods.want) === 1 && p.k >= WAKE.lid && !list.some((R) => R.i === i)) wake(i, p); });
     if (settling && !riding && !atHome && list.some((R) => !SETTLED.includes(R.phase))) settle();
     // (and whoever else is about them: home, the station's people by the ramp's foot, api.around)
+    plAt = player ? player.pos : null;
     const pl = player ? { x: player.pos.x, z: player.pos.z } : null, crewNow = list.length || T ? [...(crew() || []), ...(api.around ? api.around() : [])] : [];
     if (T && T.phase !== 'done') stepParamedic(dt, pl, crewNow);
     // (near or far as the eye is from them; riding, the eye brought back into the frame they are posed in)
