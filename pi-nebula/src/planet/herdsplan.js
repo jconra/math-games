@@ -418,7 +418,7 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
     herds, step, run, canStand: (x, z) => free(x, z),
     scare(H, x, z) { if (H) run(H, x, z, true); },
     nearest(at) { let best = null, bd = Infinity; for (const H of herds) { const d = dxz(at.x, at.z, H.mid.x, H.mid.z); if (d < bd) { bd = d; best = H; } } return best; },
-    state: () => herds.map((H) => ({ id: H.id, state: H.state, mid: { x: +H.mid.x.toFixed(1), z: +H.mid.z.toFixed(1) }, home: H.home, dist: Math.round(H.dist), show: H.show, shadows: H.shadows, flight: H.flight,
+    state: () => herds.map((H) => ({ id: H.id, ramp: H.ramp, state: H.state, mid: { x: +H.mid.x.toFixed(1), z: +H.mid.z.toFixed(1) }, home: H.home, dist: Math.round(H.dist), show: H.show, shadows: H.shadows, flight: H.flight,
       deer: H.deer.map((d) => ({ kind: d.kind, x: +d.x.toFixed(2), z: +d.z.toFixed(2), v: +d.v.toFixed(2), task: d.task })) })),
   };
 }
