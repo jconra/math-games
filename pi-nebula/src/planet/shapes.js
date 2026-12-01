@@ -54,10 +54,10 @@ export function blur(src, N, r, passes = 2) {
   }
   return a;
 }
-// the same as blur(src, N, 1, 2), quicker: three samples each way, twice along the rows and down the columns (N a power of
-// two), wrapping round
+// the same as blur(src, N, 1, 2), quicker and in place: three samples each way, twice along the rows and down the columns
+// (N a power of two), wrapping round
 export function blur3(src, N) {
-  const m = N - 1, w = 1 / 3; let a = Float32Array.from(src), b = new Float32Array(N * N);
+  const m = N - 1, w = 1 / 3, a = src, b = new Float32Array(N * N);     // (in place: src is blurred and handed back)
   for (let p = 0; p < 2; p++) {
     for (let j = 0; j < N; j++) { const r = j * N; for (let i = 0; i < N; i++) b[r + i] = (a[r + ((i - 1) & m)] + a[r + i] + a[r + ((i + 1) & m)]) * w; }
     for (let j = 0; j < N; j++) { const r = j * N, u = ((j - 1) & m) * N, d = ((j + 1) & m) * N; for (let i = 0; i < N; i++) a[r + i] = (b[u + i] + b[r + i] + b[d + i]) * w; }
@@ -174,9 +174,8 @@ export const RAISED = {
   // HARD ROCK, NOT DOUGH (the game's maker, 2026-12-01: "I'd like to see more hard edges on the mesas and volcano cores.
   // They look pretty soft and I think they should look more like hard rock"; and of a meadow's mesa: "the dirty wall could
   // have a hard edge along the top so it doesn't look all soft and doughy everywhere"): a mesa's cliff steepest at its top,
-  // a hard cap rock's edge (its fall down the cliff goes as (e / w) to this power: 1 was an even slope); a spire's flutes
+  // a hard cap rock's edge (its fall down the cliff goes as the square root of (e / w): an even slope was); a spire's flutes
   // sharp-crested ribs (round hollows between), not a soft wave
-  cap: 0.55,
   steep: 0.65,    // HARD ROCK: how far down the cliff falls before its fallen rock (was `drop`, 0.55: a lower cliff on a high bell of scree)
   scree: 2.6,     // the fallen rock steepest at the cliff's foot, flattening out (its fall goes as (1 - s) to this power: 2 was)
   ribs: 1.6,      // a spire's flutes this much deeper
@@ -247,7 +246,7 @@ export function mesaProfile(e, h, ledge = 0, hard = false) {
   if (e <= w) {
     // the cliff (with a ledge part way down on some: a step a few metres wide at `ledge` of the way down the cliff), each
     // fall steepest at its top (RAISED.cap)
-    const cap = (t) => Math.pow(Math.min(1, t), RAISED.cap);
+    const cap = (t) => Math.sqrt(Math.min(1, t));
     if (ledge) { const bench = Math.max(3, h * 0.08), at = w * ledge; if (e <= at) return 1 - drop * ledge * cap(e / at); if (e <= at + bench) return 1 - drop * ledge - 0.02 * (e - at) / bench; const t = (e - at - bench) / Math.max(1, w - at); return Math.max(1 - drop, 1 - drop * ledge - 0.02 - drop * (1 - ledge) * cap(t)); }
     return 1 - drop * cap(e / w);
   }

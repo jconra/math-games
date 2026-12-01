@@ -29,7 +29,7 @@
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
 import { blur, steepness, raisedList, raise, field, stackList } from './shapes.js';
-import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, basinLow, stampBasins, basinMark, markEdge, BASIN, landingBed, raiseHills, inLowGround, WATER_SEEN } from './features.js';
+import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, basinLow, stampBasins, basinMark, markEdge, BASIN, landingBed, mayBeLow, raiseHills, inLowGround, WATER_SEEN } from './features.js';
 import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf, coverOf } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
@@ -106,10 +106,18 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   // `CAP_IN` metres, not on the mesas and spires (they stand on the land as it was), so where all of them stand, the
   // landing place and the land within 140 m of it are as they were
   if (ctx.capSteps) {
-    const C = ctx.capSteps;
-    for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
-      const d = Math.hypot(wrapD(-P / 2 + i * T - landing.x, P), wrapD(-P / 2 + j * T - landing.z, P)); if (d <= KEEP_NEW) continue;
-      H[k] += C[k] * smoothT(KEEP_NEW, KEEP_NEW + CAP_IN, d) * (1 - ctx.raised[k]);
+    // (all of it but in a square round the landing place; in that, eased in by the distance)
+    const C = ctx.capSteps, Rr = ctx.raised, far = KEEP_NEW + CAP_IN, m = N - 1, h = N >> 1;
+    const n = Math.ceil(far / T) + 1, ci = Math.round((landing.x + P / 2) / T) & m, cj = Math.round((landing.z + P / 2) / T) & m;
+    for (let j = 0, k = 0; j < N; j++) {
+      const inJ = Math.abs(((j - cj + h) & m) - h) <= n;
+      for (let i = 0; i < N; i++, k++) {
+        if (C[k] === 0) continue;
+        if (inJ && Math.abs(((i - ci + h) & m) - h) <= n) {
+          const d = Math.hypot(wrapD(-P / 2 + i * T - landing.x, P), wrapD(-P / 2 + j * T - landing.z, P)); if (d <= KEEP_NEW) continue;
+          H[k] += C[k] * smoothT(KEEP_NEW, far, d) * (1 - Rr[k]);
+        } else H[k] += C[k] * (1 - Rr[k]);
+      }
     }
     ctx.capSteps = null;
   }
@@ -122,7 +130,7 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
     // is low ground, the land rising round it on all sides (the game's maker, 2026-12-01: "it only makes sense to have a
     // "dry lake bed" in the low areas where water would have accumulated"; inLowGround); on high ground the ship sets down
     // on the plain level ground, the land as it was. The other beds keep clear of it and of the land round it)
-    let under = BED_UNDER_LANDING && F.basin === 'bed' ? landingBed(ctx, landing, K.id) : null;
+    let under = BED_UNDER_LANDING && F.basin === 'bed' && mayBeLow(ctx, landing, K.id) ? landingBed(ctx, landing, K.id) : null;
     if (under && !inLowGround(ctx, under)) under = null;
     const low = basinLow(ctx), list = basinList(ctx, landing, F, Math.max(K.raised.keep, KEEP_NEW), ctx.raisedList, K.id, 'basins', under ? [under] : [], low);
     if (under) { raiseHills(ctx, under); list.unshift(under); ctx.counts.landingBed = under.shrunk ? 'smaller' : 'full'; }
@@ -177,11 +185,11 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   // the slope to each side the gentler, so a cliff's top edge is flat right to its lip and the cliff steep from the next
   // sample, not rounded over the two (the game's maker, 2026-12-01: "more hard edges on the mesas and volcano cores";
   // src/planet/shapes.js RAISED.cap); elsewhere, the rolling land, as it was)
-  const hardAt = K.raised ? (K.id === 'canyon' ? (k) => Math.max(ctx.raised[k], ctx.rock[k]) : (k) => ctx.raised[k]) : null;
+  const hardR = K.raised ? ctx.raised : null, hardC = K.id === 'canyon' ? ctx.rock : null;
   const crease = (a, c, w) => { const g = Math.abs(a) < Math.abs(c) ? a : c; return (a + c) / 2 + (g - (a + c) / 2) * w; };
   for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
     let dx = (H[j * N + ((i + 1) & m)] - H[j * N + ((i - 1) & m)]) / (2 * T), dz = (H[((j + 1) & m) * N + i] - H[((j - 1) & m) * N + i]) / (2 * T);
-    const hk = hardAt ? hardAt(k) : 0;
+    const hk = hardR ? (hardC && hardC[k] > hardR[k] ? hardC[k] : hardR[k]) : 0;
     if (hk > 0) { dx = crease((H[j * N + ((i + 1) & m)] - H[k]) / T, (H[k] - H[j * N + ((i - 1) & m)]) / T, hk); dz = crease((H[((j + 1) & m) * N + i] - H[k]) / T, (H[k] - H[((j - 1) & m) * N + i]) / T, hk); }
     const l = Math.sqrt(dx * dx + 1 + dz * dz);
     const x = wrapD(-P / 2 + i * T - landing.x, P), z = wrapD(-P / 2 + j * T - landing.z, P), d = Math.sqrt(x * x + z * z);

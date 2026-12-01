@@ -73,9 +73,8 @@ export const lookOff = (k) => !!(globalThis.PLANET_LOOK_OFF && globalThis.PLANET
 // a bare stretch away from its plants; so one, as before)
 export const CANYON_PATCH = 0.35, CANYON_SOFT = 1;
 // HARD ROCK (the game's maker, 2026-12-01: "I'd like to see more hard edges on the mesas and volcano cores. They look pretty
-// soft and I think they should look more like hard rock"): a canyon's step rises as (its share of the way up) to this
-// power, steepest at its top, a hard edge, the rock fallen at its foot (smoothstep, rounded over the top, was)
-export const CANYON_CAP = 2.4;
+// soft and I think they should look more like hard rock"): a canyon's step rises as (its share of the way up) to the power
+// 2.5, steepest at its top, a hard edge, the rock fallen at its foot (smoothstep, rounded over the top, was)
 // A DRY BED'S COLOUR (PLANETS 3): the world's soil or sand, this much of its saturation, and this much lighter (the
 // meadows' soil is dark: its clay much paler)
 // THE WATER'S OWN COLOUR (PLANETS 3 ruling 8), deep down: the sky's overhead hue, this saturated, this light
@@ -445,7 +444,8 @@ const CANYON = {
       const f = Math.floor(t), r = t - f, rr = r + rough(u, v) * 0.06, lift = f + smooth(0.5, 0.9, rr);
       // (HARD ROCK: each step's rise steepest at its top, a hard edge, instead of rounded over: what that changes, laid on
       // past the landing place's keep by src/planet/land.js, so the land the landing place is found on is as it was)
-      const sc = Math.min(1, Math.max(0, (rr - 0.5) / 0.4)); cap[k] = (Math.pow(sc, CANYON_CAP) - smooth(0.5, 0.9, rr)) * stepH;
+      // (on a rise only: below and above it the two are the same, 0 and 1)
+      if (rr > 0.5 && rr < 0.9) { const sc = (rr - 0.5) / 0.4; cap[k] = (sc * sc * Math.sqrt(sc) - sc * sc * (3 - 2 * sc)) * stepH; }
       const floor = 1 - smooth(0.0, 0.3, t);                              // the canyons' and the low plains' floors
       ctx.floor[k] = floor;
       const dune = (Math.sin((u * ka + v * kb) * Math.PI * 2 + wiggle[k] * 4) * 0.5 + 0.5) ** 2;

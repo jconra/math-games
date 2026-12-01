@@ -112,7 +112,7 @@ const NEAR_TRIES = 300;
 // past the keep, the tries for each, the height over the pad they are seen from (src/planet/landing.js SETDOWN.over), a
 // bed's least rise of the land round it on average (BASIN.hills), and their sizes in their world's range: the small ones
 // (no bigger than WATER_SEEN.small) from its upper part, so they show; the big ones its lower part, so they fit)
-export const AROUND = { most: 6, out: 250, tries: 120, over: 40, hills: 3, size: [0.3, 0.7], sizeBig: [0, 0.5] };
+export const AROUND = { most: 6, out: 250, tries: 60, over: 40, hills: 3, size: [0.3, 0.7], sizeBig: [0, 0.5] };
 // (the land smoothed over 10 m, which a basin slides down: made once for a world's lists, `low`, as nothing is stamped
 // between them; making it twice on Earth's meadow, lakes then ponds, was 15 ms of its land's time)
 export const basinLow = (ctx) => blur(ctx.H, ctx.N, Math.round(10 / ctx.T), 2);
@@ -268,23 +268,18 @@ export function basinShape(seed) {
   return (b, x, z, u, v) => outside(b, x, z, wu(u, v), wv(u, v), bite(u, v));
 }
 // the lowest land over a basin's bank (its samples from its ragged outline out to its bank's outer edge)
-// (the samples within its reach looked at lowest first, its outline asked of each only until one is on its bank: the
-// same answer as asking it of every sample, for a few of the outline's sums instead of thousands)
 function bankLow(ctx, b, out) {
   const { N, P, T, H } = ctx, m = N - 1, n = Math.ceil(b.reach / T), ci = Math.round((b.x + P / 2) / T), cj = Math.round((b.z + P / 2) / T);
-  const ks = [], hs = [], xs = [], zs = [], us = [], vs = [];
+  let low = Infinity;
   for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+    const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii;
+    if (H[k] >= low) continue;
     const x = (ci + di) * T - P / 2 - b.x, z = (cj + dj) * T - P / 2 - b.z;
     if (Math.hypot(x, z) > b.reach) continue;
-    const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii;
-    ks.push(k); hs.push(H[k]); xs.push(x); zs.push(z); us.push(ii / N); vs.push(jj / N);
+    const e = out(b, x, z, ii / N, jj / N);
+    if (e > 0 && e <= b.edge) low = H[k];
   }
-  for (;;) {
-    let lo = Infinity, at = -1; for (let i = 0; i < hs.length; i++) if (hs[i] < lo) { lo = hs[i]; at = i; }
-    if (at < 0) return Infinity;
-    const e = out(b, xs[at], zs[at], us[at], vs[at]); if (e > 0 && e <= b.edge) return lo;
-    hs[at] = Infinity;
-  }
+  return low;
 }
 const basinNoise = (seed) => ({ wu: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wu') }), wv: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wv') }), bite: fbm({ cells: 70, n: 2, seed: subSeed(seed, 'bed bite') }) });
 const outside = (b, x, z, nu, nv, nb) => { const A = b.r * BASIN.warp * 1.6 * (b.warp ?? 1); return Math.hypot(x + nu * A, z + nv * A) - b.r * (1 + BASIN.bite * nb); };
@@ -342,10 +337,10 @@ export function cupOf(at, eAt, b, all = false) {
   let worst = Infinity;
   for (let q = 0; q < CUP.bearings; q++) {
     const a = q * 2 * Math.PI / CUP.bearings, c = Math.cos(a), s = Math.sin(a); let top = -CUP.tol;
-    for (let d = b.r * 0.5; d <= b.reach + CUP.past + 20; d += CUP.step) {
-      const x = b.x + c * d, z = b.z + s * d, e = eAt(x, z);
-      if (e <= 0) continue;
-      if (e > b.edge + CUP.past) break;
+    // (out to CUP.past past its reach, the furthest its bank can go; within its reach only the outline is asked where a point is)
+    for (let d = b.r * 0.5; d <= b.reach + CUP.past; d += CUP.step) {
+      const x = b.x + c * d, z = b.z + s * d;
+      if (d <= b.reach && eAt(x, z) <= 0) continue;
       const h = at(x, z) - b.level;
       if (h < -CUP.tol) break;
       if (h > top) top = h;
@@ -371,11 +366,14 @@ function lowGroundTest(ctx, b, out) {
   const point = (q, n) => {
     const R = rays[q] || (rays[q] = { pts: [], d: b.r * 0.5, end: false });
     while (R.pts.length <= n && !R.end) {
-      const a = q * 2 * Math.PI / CUP.bearings, x = b.x + Math.cos(a) * R.d, z = b.z + Math.sin(a) * R.d, e = eAt(x, z); R.d += CUP.step;
-      if (R.d > b.reach + CUP.past + 20 + CUP.step || e > b.edge + CUP.past) { R.end = true; break; }
-      if (e <= 0) continue;
+      const d = R.d, a = q * 2 * Math.PI / CUP.bearings, x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; R.d += CUP.step;
+      if (d > b.reach + CUP.past) { R.end = true; break; }
+      // (as cupOf walks: inside its outline, nothing; on its bank, its four samples as the stamp will leave them; past it,
+      // the land as it is)
+      const e = d <= b.reach ? eAt(x, z) : Infinity; if (e <= 0) continue;
       const fx = (x + P / 2) / T, fz = (z + P / 2) / T, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
-      R.pts.push([[(j & m) * N + (i & m), sampleE(i, j), (1 - tx) * (1 - tz)], [(j & m) * N + ((i + 1) & m), sampleE(i + 1, j), tx * (1 - tz)], [((j + 1) & m) * N + (i & m), sampleE(i, j + 1), (1 - tx) * tz], [((j + 1) & m) * N + ((i + 1) & m), sampleE(i + 1, j + 1), tx * tz]]);
+      const near = e <= b.edge + 3, E = (ii, jj) => (near ? sampleE(ii, jj) : Infinity);
+      R.pts.push([[(j & m) * N + (i & m), E(i, j), (1 - tx) * (1 - tz)], [(j & m) * N + ((i + 1) & m), E(i + 1, j), tx * (1 - tz)], [((j + 1) & m) * N + (i & m), E(i, j + 1), (1 - tx) * tz], [((j + 1) & m) * N + ((i + 1) & m), E(i + 1, j + 1), tx * tz]]);
     }
     return R.pts[n];
   };
@@ -422,6 +420,20 @@ export function plantSpot(land, x, z) {
 // metres or fill a hollow more than `fill` (never moving a mesa or a spire: they stand beyond `keep`); on a meadow, low
 // hills raised round it where the land is lower, with gaps, so the land rises round it in view all round.
 export const LANDING_BED = { r: { meadow: 72, canyon: 68 }, least: 36, step: 4, warp: 0.35, cut: { meadow: 9, canyon: 5 }, fill: 1.5, hills: { meadow: [5, 11], canyon: [4, 9] }, hillsFrom: 6, hillsTo: 60 };
+// (whether the landing place could be low ground for a bed of any size it may have: a quick look at the land as it is,
+// before the bed is sized. On some bearing, if nowhere from the smallest bed's middle half out to the end of its cup the
+// land stands CUP.rise over the level, and past the biggest bed's outline within that the land lies further under the
+// level than the bank could lift it (LANDING_BED.fill) and CUP.tol more, the cup fails for every size: not so, no bed)
+export function mayBeLow(ctx, landing, kind = 'meadow') {
+  const { N, P, H } = ctx, rBig = LANDING_BED.r[kind] || 70, rSmall = LANDING_BED.least, grow = 1 + BASIN.warp * 1.6 * LANDING_BED.warp + BASIN.bite;
+  const outBig = rBig * grow, end = rSmall * grow + Math.max(BASIN.edge[0], rSmall * BASIN.edge[1]) + CUP.past, lo = landing.y - CUP.tol - LANDING_BED.fill;
+  for (let q = 0; q < CUP.bearings; q++) {
+    const a = q * 2 * Math.PI / CUP.bearings, c = Math.cos(a), s = Math.sin(a); let rises = false, falls = false;
+    for (let d = rSmall * 0.5; d <= end; d += CUP.step) { const h = sampleAt(H, N, P, landing.x + c * d, landing.z + s * d); if (h >= landing.y + CUP.rise) { rises = true; break; } if (d > outBig && h < lo) falls = true; }
+    if (!rises && falls) return false;
+  }
+  return true;
+}
 export function landingBed(ctx, landing, kind = 'meadow') {
   const { N, P, T, H, seed } = ctx, m = N - 1, R = rng(subSeed(seed, 'landing bed')), { wu, wv, bite } = basinNoise(seed);
   const turn = R() * Math.PI * 2, cut = LANDING_BED.cut[kind] ?? 6, ci = Math.round((landing.x + P / 2) / T), cj = Math.round((landing.z + P / 2) / T);
