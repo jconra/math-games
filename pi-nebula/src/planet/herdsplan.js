@@ -78,7 +78,7 @@ export const HERDS = {
   // (Mathwood steps a herd's clips every frame out to `mid` (80 m); on a phone's budget (a herd in view within +0.3 ms
   // of the view without, the processor slowed four times) every frame only within `near`, every `nearEvery` frames out
   // to `mid`, and Mathwood's every third past it)
-  near: 30, nearEvery: 2,
+  near: 30, nearEvery: 2,   // (a herd on the move; grazing, one step less often: every second frame near, then every third)
   // the ramp's herd: off the ship's way in (within `clearOfWay` of its line out to `way` metres back from the landing
   // place) and not behind the wreck (`clearOfWreck` from the line of sight to the wreck's middle); it bolts from the
   // ship only within `rampBolt` (the ship's straight distance, its height in it; others: ship.near across the ground),
@@ -403,7 +403,10 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
       const turn = herds.indexOf(H);
       H.show = k < Q.herds && H.dist < Q.far;
       H.shadows = H.show && Q.shadows && H.dist < D0.shadow;
-      H.every = H.dist < HERDS.near ? 1 : H.dist < D0.mid ? HERDS.nearEvery : D0.midEvery;
+      // (a herd on the move (running, or a deer going faster than a walk) steps by its distance; a grazing one, whose
+      // moves are slow, a step less often: the eye does not see the difference)
+      const moving = H.state === 'flee' || H.state === 'leave' || H.deer.some((d) => d.v > 1);
+      H.every = moving ? (H.dist < HERDS.near ? 1 : H.dist < D0.mid ? HERDS.nearEvery : D0.midEvery) : (H.dist < HERDS.near ? HERDS.nearEvery : D0.midEvery);
       // (each herd on its own turn: no two middling ones step on the same frame)
       H.animate = H.show && (H.every === 1 || (frame + turn) % H.every === 0);
       // (the ship coming down is felt by every herd, drawn or not: none is ever under it)

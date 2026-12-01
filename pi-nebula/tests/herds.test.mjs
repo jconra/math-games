@@ -279,12 +279,18 @@ test('the land repeats: a herd sees the player at a copy of the ground, and is d
 test('cheap, Mathwood\'s way, thinned by the quality level: far herds hidden, middling ones every third frame, shadows near', () => {
   const land = makeLand(23), P = makeHerdsPlan(land, { rand: rng(4) }), H = P.herds[0];
   const eyeAt = (d) => ({ x: H.mid.x + d, z: H.mid.z });
+  // (grazing: every second frame near, every third further off)
   P.step(1 / 30, { quality: 'high', eye: eyeAt(20) });
-  assert.ok(H.show && H.shadows && H.every === 1);
+  assert.ok(H.show && H.shadows && H.every === HERDS.nearEvery, 'grazing near: every second frame');
   P.step(1 / 30, { quality: 'high', eye: eyeAt(50) });
-  assert.ok(H.show && !H.shadows && H.every === HERDS.nearEvery, 'between near and mid: every second frame');
+  assert.ok(H.show && !H.shadows && H.every === DEER_WAYS.midEvery, 'grazing further off: every third');
+  // (on the move: every frame near, every second to mid, every third past it: Mathwood's past mid)
+  P.scare(H, H.mid.x - 10, H.mid.z);
+  P.step(1 / 30, { quality: 'high', eye: eyeAt(20) }); assert.equal(H.every, 1);
+  P.step(1 / 30, { quality: 'high', eye: eyeAt(50) }); assert.equal(H.every, HERDS.nearEvery);
   P.step(1 / 30, { quality: 'high', eye: eyeAt(120) });
   assert.ok(H.show && !H.shadows && H.every === DEER_WAYS.midEvery);
+  for (const d of H.deer) { d.goal = null; d.v = 0; } H.state = 'calm';
   P.step(1 / 30, { quality: 'high', eye: eyeAt(DEER_WAYS.far + 20) });
   assert.ok(!H.show);
   P.step(1 / 30, { quality: 'low', eye: eyeAt(20) });
