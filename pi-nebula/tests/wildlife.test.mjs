@@ -213,6 +213,15 @@ test('the ship coming down onto a flock: the hens run from it, its spot moves ou
     assert.ok(dist(H.mid, ship) >= HENS.pad + HENS.spot, `${key}: the spot out of its way (${dist(H.mid, ship).toFixed(0)} m)`);
     for (const c of H.deer) assert.ok(dist(c, ship) >= 13.5, `${key}: a hen ${dist(c, ship).toFixed(1)} m from where it stands (its hull and ramp)`);
     delete land.start;
+    // (the ship already standing on them, set down while they were out of sight: those under it run out at once, as from
+    // a wagon standing against them, and are clear of its hull within 20 s)
+    const Q = makeHerdsPlan(land, { rand: rng(6) }), G = Q.herds[1], at = { x: G.mid.x + 1, z: G.mid.z };
+    land.start = { x: at.x, z: at.z };
+    run(Q, 0.5, { eye: at, ship: { x: at.x, y: land.heightAt(at.x, at.z), z: at.z } });
+    assert.ok(G.deer.some((c) => dist(c, at) < 13.5 && c.state === 'run'), `${key}: those under it run`);
+    run(Q, 20, { eye: at, ship: { x: at.x, y: land.heightAt(at.x, at.z), z: at.z } });
+    for (const c of G.deer) assert.ok(dist(c, at) >= 13.5, `${key}: a hen still ${dist(c, at).toFixed(1)} m from it after 20 s`);
+    delete land.start;
   }
 });
 
