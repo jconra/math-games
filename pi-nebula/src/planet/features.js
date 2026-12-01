@@ -115,7 +115,28 @@ const NEAR_TRIES = 300;
 export const AROUND = { most: 6, out: 250, tries: 60, over: 40, hills: 3, size: [0.3, 0.7], sizeBig: [0, 0.5] };
 // (the land smoothed over 10 m, which a basin slides down: made once for a world's lists, `low`, as nothing is stamped
 // between them; making it twice on Earth's meadow, lakes then ponds, was 15 ms of its land's time)
-export const basinLow = (ctx) => blur(ctx.H, ctx.N, Math.round(10 / ctx.T), 2);
+// (by blurDown: the same sums as shapes.js blur, in the same order, to the last bit, but down the columns a whole row at a
+// time, which a computer's memory serves far quicker than one column at a time: 30 ms of a basin world's land, now about 10)
+export const basinLow = (ctx) => blurDown(ctx.H, ctx.N, Math.round(10 / ctx.T), 2);
+function blurDown(src, N, r, passes) {
+  if ((N & (N - 1)) !== 0) return blur(src, N, r, passes);
+  const a = Float32Array.from(src), b = new Float32Array(N * N), acc = new Float64Array(N), m = N - 1;
+  const R = Math.max(1, Math.round(r)), w = 1 / (2 * R + 1);
+  for (let p = 0; p < passes; p++) {
+    for (let j = 0; j < N; j++) {                       // along the rows, as blur
+      const row = j * N; let s = 0;
+      for (let d = -R; d <= R; d++) s += a[row + (d & m)];
+      for (let i = 0; i < N; i++) { b[row + i] = s * w; s += a[row + ((i + R + 1) & m)] - a[row + ((i - R) & m)]; }
+    }
+    acc.fill(0);                                        // down the columns: each column's running sum kept, a row at a time
+    for (let d = -R; d <= R; d++) { const row = (d & m) * N; for (let i = 0; i < N; i++) acc[i] += b[row + i]; }
+    for (let j = 0; j < N; j++) {
+      const row = j * N, add = ((j + R + 1) & m) * N, sub = ((j - R) & m) * N;
+      for (let i = 0; i < N; i++) { a[row + i] = acc[i] * w; acc[i] += b[add + i] - b[sub + i]; }
+    }
+  }
+  return a;
+}
 export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', name = 'basins', others = [], low = basinLow(ctx)) {
   const { N, P, T, H, seed } = ctx, R = rng(subSeed(seed, name)), wrap = (d) => d - P * Math.round(d / P), list = [], out = basinShape(seed);
   const want = F.count[0] + Math.floor(R() * (F.count[1] - F.count[0] + 1)), uneven = BASIN.uneven[kind] || 18, bed = F.basin === 'bed';
@@ -281,7 +302,14 @@ function bankLow(ctx, b, out) {
   }
   return low;
 }
-const basinNoise = (seed) => ({ wu: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wu') }), wv: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wv') }), bite: fbm({ cells: 70, n: 2, seed: subSeed(seed, 'bed bite') }) });
+// (the outlines' slow noise, made once for a seed and kept: made again for every place a bed was tried in low ground, it was
+// a quarter of a dry-bed world's land time over main's)
+let noiseKept = null;
+const basinNoise = (seed) => {
+  if (noiseKept && noiseKept.seed === seed) return noiseKept.noise;
+  noiseKept = { seed, noise: { wu: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wu') }), wv: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wv') }), bite: fbm({ cells: 70, n: 2, seed: subSeed(seed, 'bed bite') }) } };
+  return noiseKept.noise;
+};
 const outside = (b, x, z, nu, nv, nb) => { const A = b.r * BASIN.warp * 1.6 * (b.warp ?? 1); return Math.hypot(x + nu * A, z + nv * A) - b.r * (1 + BASIN.bite * nb); };
 // stamp them into the heights; ctx.bedE: how far outside the nearest outline each sample is (metres, under 0 inside;
 // 1e9 far from any); a lake's bowl under its level (at most `depth`, shallow by its shore)
