@@ -151,11 +151,16 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
     // (THE WATER's, PLANETS 3 ruling 8: of all the places tried, the one she looks down onto most steeply from beside the
     // ship with no land between, so its water shows over the plants on its near shore)
     if (near && F.basin === 'lake') {
-      const d = Math.hypot(wrap(b.x - landing.x), wrap(b.z - landing.z)), seen = seenFrom(H, N, P, landing, b), drop = landing.y - b.level;
       // (in sight: the most steeply looked down onto, the nearer the better; none in sight: the one nearest her own
       // level a little below it, on her own step of the land, not down a canyon or behind a hill's shoulder)
-      const score = seen ? 2 + Math.min(0.15, drop / Math.max(1, d - b.r)) - d / 4000 : -Math.abs(drop - 3) / 20 - d / 4000;
-      if ((!nearBest || score > nearBest.score) && !steep()) nearBest = { b, score };
+      const d = Math.hypot(wrap(b.x - landing.x), wrap(b.z - landing.z));
+      const scoreAt = () => { const drop = landing.y - b.level; return seenFrom(H, N, P, landing, b) ? 2 + Math.min(0.15, drop / Math.max(1, d - b.r)) - d / 4000 : -Math.abs(drop - 3) / 20 - d / 4000; };
+      // (one that would be the best is scored again at the level the stamp will give it, its whole bank's lowest, so
+      // the one in sight is in sight at its own level)
+      if (!nearBest || scoreAt() > nearBest.score) {
+        const low = bankLow(ctx, { x, z, r, edge, reach }, out);
+        if (top - low <= uneven) { b.level = Math.min(b.level, low - BASIN.under); const score = scoreAt(); if (!nearBest || score > nearBest.score) nearBest = { b, score }; }
+      }
       continue;
     }
     if (near && b.level > landing.y - 2) { if (!fallback && !steep()) fallback = b; continue; }
