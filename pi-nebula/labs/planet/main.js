@@ -54,7 +54,11 @@
 // up and move off, the hens peck and wander and run a little way, flapping, from her close by; the Medic flown down near
 // any of them sends them off. The row named for the world's animals (Deer, Hens, Sheep or Cows; none on the moon): On /
 // Off, and Startle the nearest (away from her on foot, else from the camera). ?herds=off; LAB.setHerds(on),
-// LAB.startle(x, z).
+// LAB.startle(x, z). HEARD as the game hears them (src/planet/animalsounds.js: Mathwood's own clips and ways, through the
+// game's sound player, once the page has been touched; the deer silent): the hens' clucks, a squawk as one runs and now and
+// then the rooster; the sheep's baas; the cows' moos in bursts and, from far off, the herd lowing. From the lab's own camera
+// as it flies about, or from her on foot outside (on foot inside the Medic, or with the Medic flown, not heard: the game's
+// rule for now, hearAnimals); the row's Off silences them too.
 // ?rig keeps the picture readable for a screenshot; ?hold no clock of its own (LAB.step).
 // window.LAB: { ready, planet, land, wreck, pods, podsPlan, quality, timings, view(name), look(at, to), build(seed),
 //   bench(frames), step(dt), setWreck({ ship, paint, pieces }), setPods(open 0|1), podsFilled() }
@@ -74,6 +78,8 @@ import { makeSearch } from '../../src/planet/search.js';
 import { flyOver } from '../../src/planet/flyover.js';
 import { flightOf } from '../../src/fleet.js';
 import { makeWalkLab } from './walk.js';
+import { sound } from '../../src/sound.js';
+import { hearAnimals } from '../../src/planet/animalsounds.js';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search), RIG = q.has('rig'), HOLD = q.has('hold');
@@ -151,7 +157,11 @@ function startle(x, z) {
 }
 function herdsSee() {
   const F = LAB.foot && LAB.foot.on ? LAB.foot.F : null;
-  return { walker: F ? F.player : null, ship: flown && flown.F && flown.F.S ? flown.F.S.p : null };
+  // (heard from: her on foot outside (the game's rule, hearAnimals), the lab's camera while it flies about; the Medic flown,
+  // not at all)
+  const out = F ? hearAnimals({ onFoot: true, outside: !LAB.foot.medic.inside(F.player.pos) }) : false;
+  const hearAt = flown ? null : F ? (out ? F.player.pos : null) : camera.position;
+  return { walker: F ? F.player : null, ship: flown && flown.F && flown.F.S ? flown.F.S.p : null, hearAt };
 }
 function setPods(k) { podsWant = k ? 1 : 0; if (pods) pods.open(podsWant); history.replaceState(null, '', wreckAddress(new URL(location.href)).href); paintChips(); }
 
@@ -411,6 +421,7 @@ function frame(dt) {
   // (on foot, the camera is the walk's: ./walk.js; the Medic set down and the rescued go on whichever)
   if (flown) { flown.update(dt); flown.aim(camera, dt); walk.frame(dt); } else if (!walk.frame(dt)) fly(dt);
   planet.update(camera, dt, { shadows: false, ...herdsSee() });
+  sound.ears(camera);      // (the animals heard from the camera: src/sound.js)
   if (pods) pods.update(camera, dt);
   planet.drawShadows(camera);
   if (reach) reach.update();
