@@ -4,11 +4,14 @@
 //
 //   import { sound } from './sound.js'
 //   sound.load(name, url)            fetch a sound once (it is made ready to play once the player has touched the page)
-//   sound.play(name, { at, volume, rate, group, near, far, delay })   -> { stop(), volume(v) } | null (not loaded, muted,
-//               or not yet allowed); delay: seconds from now it starts (sounds joined end to end start on time);
-//               volume(v): its own volume changed while it plays (eased over a tenth of a second)
+//   sound.play(name, { at, volume, rate, group, near, far, delay, rolloff, top, topQ })   -> { stop(), volume(v) } | null
+//               (not loaded, muted, or not yet allowed); delay: seconds from now it starts (sounds joined end to end start
+//               on time); volume(v): its own volume changed while it plays (eased over a tenth of a second)
 //       at      a point in the world ({ x, y, z }): the sound comes from there, softer with distance (full within
-//               `near` metres, 1.5 unless given; quieter on out to `far`, 28); left out: plain, from everywhere
+//               `near` metres, 1.5 unless given; quieter on out to `far`, 28); left out: plain, from everywhere.
+//               rolloff: how fast it falls off past `near` (1.3 unless given; 1: as 1 / distance, Mathwood's animals)
+//       top     Hz: nothing above it (a low-pass, `topQ` broad, 0.5 unless given); left out, none. The planets' animals:
+//               the air dulling a far sound, Mathwood's way (src/planet/animalsounds.js)
 //       volume  0..1 (1 unless given); rate: played quicker and higher (over 1) or slower and lower (under 1)
 //       group   the sounds' own volume group ('voices' unless given; groups.<name>.gain sets one group's level)
 //   sound.alarm({ at, volume, near, far, group, notes, beat })   -> { stop() } | null (as play). A sound made here, with
@@ -41,6 +44,7 @@
 const KEY = 'calc-station.sound';
 const FAILED_WAIT = 5;   // (s: a patch that failed to play is not tried again for this long)
 const GROUPS = { voices: 0.9, effects: 1, music: 0.6, station: 0.9 };   // (station: the station's announcements, src/announce.js)
+const ROLLOFF = 1.3;     // (a sound from a point in the world: how fast it falls off past `near`, unless a sound says)
 
 function makeSound() {
   let ctx = null, master = null;
@@ -83,13 +87,15 @@ function makeSound() {
   S.has = (name) => !!bufs.get(name);
   S.playing = (group) => sounding[group] || 0;
   S.length = (name) => { const b = bufs.get(name); return b ? b.duration : 0; };
-  S.play = (name, { at = null, volume = 1, rate = 1, group = 'voices', near = 1.5, far = 28, delay = 0 } = {}) => {
+  S.play = (name, { at = null, volume = 1, rate = 1, group = 'voices', near = 1.5, far = 28, delay = 0, rolloff = ROLLOFF, top = 0, topQ = 0.5 } = {}) => {
     if (!ctx || ctx.state !== 'running' || !level()) return null;
     const buf = bufs.get(name); if (!buf) { decode(name); return null; }
     const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
     const g = ctx.createGain(); g.gain.value = Math.max(0, volume);
     src.connect(g);
-    placed(g, at, near, far).connect(groups[group] || groups.voices);
+    let last = placed(g, at, near, far, rolloff);
+    if (top > 0) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = top; lp.Q.value = topQ; last.connect(lp); last = lp; }
+    last.connect(groups[group] || groups.voices);
     src.start(delay > 0 ? ctx.currentTime + delay : 0);
     S.played++;
     const gr = groups[group] ? group : 'voices';
@@ -97,10 +103,10 @@ function makeSound() {
     return { stop() { try { src.stop(); } catch (e) { /* done already */ } }, volume(v) { g.gain.setTargetAtTime(Math.max(0, v), ctx.currentTime, 0.04); } };
   };
   // (a sound's last node, set at a point in the world if it has one: softer with distance)
-  function placed(node, at, near, far) {
+  function placed(node, at, near, far, rolloff = ROLLOFF) {
     if (!at) return node;
     const p = ctx.createPanner();
-    p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = near; p.maxDistance = far; p.rolloffFactor = 1.3;
+    p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = near; p.maxDistance = far; p.rolloffFactor = rolloff;
     put(p, at);
     node.connect(p); return p;
   }
