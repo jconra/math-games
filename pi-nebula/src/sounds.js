@@ -17,7 +17,8 @@
 //                 the ship flown first (d 0); `out` filled and returned, nothing made (it runs every frame)
 //   engineSpot(bp, deck)     where a ship's engine is heard from: its engineering room's drive, in its cabin's own frame
 //   DOOR, doorKind(D)        the doors' rules; which of the kit's doors a door is: 'air' (a sliding door: the air's
-//                 "chhhuuhhh"), 'motor' (a ramp, a stair, a lift: the motor while it moves), or null (not heard)
+//                 "chhhuuhhh"), 'motor' (a ramp, a lift: the motor while it moves), 'both' (an airlock's outer door
+//                 that is also its stair), or null (not heard)
 //   STEPS, LANDS, crossed(was, now, at), surfaceOf(land, x, z)   the footsteps' rules: who is heard, where in the
 //                 walking clips each foot lands, and what is underfoot on a planet
 import { FEEL } from './flymodel.js';
@@ -215,7 +216,8 @@ export function engineSpot(bp, deck = 0) {
 // door (the station's doors and hatches, the lift's doors, the docking airlock's, the cabins' doors and their airlocks'
 // inner doors) gives the air's "chhhuuhhh" as it starts to open and as it starts to shut; a ship's way in that comes
 // down (the Medic's ramps and its crew door's stair, the Explorer's airstair) and the Miner's belly lift give the motor
-// for as long as they move. Nothing else the kit calls a door is heard (the landing legs and their wells' doors, the
+// for as long as they move; an airlock's outer door that is also its stair (the Medic's crew door, the Explorer's
+// airstair: "the airlock's doors" and "the Explorer's airstair" both) gives both. Nothing else the kit calls a door is heard (the landing legs and their wells' doors, the
 // Miner's arms, canisters, trays and pods, the crane, the ore sockets: none is a door to the game's maker's ear, and
 // most move only in flight or at a job).
 //   near, far, rolloff    a door's air: full within `near` m, softer out to `far`, not played past it
@@ -229,10 +231,11 @@ export const DOOR = {
 };
 // the kit's door pieces, by kind (each door is a piece of a room: kit/catalog.js, kit/lift.js, kit/ships/*-built.js;
 // a cabin's doors are pieces of its walls, 'cabin1 walls' and so on, kit/ships/cabin-room.js)
-const AIR = new Set(['hatch', 'liftDoor', 'airlock']), MOTOR = new Set(['mdRamp', 'mdCrewDoor', 'ebAirstair', 'mbLift']);
+const AIR = new Set(['hatch', 'liftDoor', 'airlock']), MOTOR = new Set(['mdRamp', 'mbLift']), BOTH = new Set(['mdCrewDoor', 'ebAirstair']);
 export function doorKind(D) {
   if (!D || D.glide) return null;
   const p = D.piece || '';
+  if (BOTH.has(p)) return 'both';
   if (MOTOR.has(p)) return 'motor';
   if (AIR.has(p) || (p === 'wall' && D.variant === 'door') || /^cabin\d* walls$/.test(p)) return 'air';
   return null;

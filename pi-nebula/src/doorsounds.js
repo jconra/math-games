@@ -13,6 +13,8 @@
 //     the moment it stops, from where it is, as RMRF's lift plays its own (rmrf/js/SoundManager.js elevatorAt: started
 //     as it starts, moved with it, stopped as it arrives). The station's lift has no ramp to watch: src/lift.js plays
 //     the same motor itself while its box "goes".
+//   - AN AIRLOCK'S OUTER DOOR THAT IS ALSO ITS STAIR (the Medic's crew door, the Explorer's airstair): both, the air as it
+//     starts to open and to shut (an airlock's door), the motor while its stair moves.
 // ONLY THE NEAR ONES: a door's air within DOOR.far of the ears, at most DOOR.most[quality] at once (the nearest first);
 // the motors within DOOR.motor.far, at most DOOR.motor.most[quality]. A door far off costs a subtraction a frame.
 // Through the game's sound player in its 'effects' group (src/sound.js: muted by the HUD's button, nothing before the
@@ -70,14 +72,11 @@ export function makeDoorSounds({ sound = gameSound } = {}) {
           s.n = frameNo;
           const d = D.t - s.t, dir = d > DOOR.still ? 1 : d < -DOOR.still ? -1 : 0;
           s.t = D.t;
-          if (s.kind === 'air') {
-            // (it starts to move, or turns back: the air, if it is near enough)
-            if (dir && dir !== s.dir && clock - s.last >= DOOR.again && can) { placeOf(D, S.frame, s.at); const dd = dist(s.at, ears); if (dd <= DOOR.far) cand.push({ D, s, dir, d: dd }); }
-            s.dir = dir;
-          } else {
-            s.dir = dir;
-            if (dir) { placeOf(D, S.frame, s.at); s.d = dist(s.at, ears || s.at); moving.push({ D, s }); } else if (s.h || motors.has(D)) stopMotor(D, s);
-          }
+          // (it starts to move, or turns back: the air, if it is near enough)
+          if (s.kind !== 'motor' && dir && dir !== s.dir && clock - s.last >= DOOR.again && can) { placeOf(D, S.frame, s.at); const dd = dist(s.at, ears); if (dd <= DOOR.far) cand.push({ D, s, dir, d: dd }); }
+          // (while it moves: its motor)
+          if (s.kind !== 'air') { if (dir) { placeOf(D, S.frame, s.at); s.d = dist(s.at, ears || s.at); moving.push({ D, s }); } else if (s.h || motors.has(D)) stopMotor(D, s); }
+          s.dir = dir;
         }
       }
       if (!can) { for (const D of [...motors]) { const s = seen.get(D); if (s) stopMotor(D, s, 0.1); } return; }

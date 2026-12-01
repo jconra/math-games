@@ -94,7 +94,8 @@ test('the engine of the run is placed where the run says its drive is, and moved
 
 test('which of the kit\'s doors is heard, and how', () => {
   for (const [piece, variant] of [['hatch', 'wide'], ['liftDoor', 'two'], ['airlock', 'inner'], ['wall', 'door'], ['cabin2 walls', undefined]]) assert.equal(doorKind({ piece, variant }), 'air', piece);
-  for (const piece of ['mdRamp', 'mdCrewDoor', 'ebAirstair', 'mbLift']) assert.equal(doorKind({ piece }), 'motor', piece);
+  for (const piece of ['mdRamp', 'mbLift']) assert.equal(doorKind({ piece }), 'motor', piece);
+  for (const piece of ['mdCrewDoor', 'ebAirstair']) assert.equal(doorKind({ piece }), 'both', piece + ': an airlock\'s outer door and its stair');
   for (const piece of ['mdGear', 'ebGearDoors', 'mbArm', 'mbCanister', 'mbPod', 'oreSocket', 'crane']) assert.equal(doorKind({ piece }), null, piece);
   assert.equal(doorKind({ piece: 'wall', variant: 'locked' }), null);
   assert.equal(doorKind({ piece: 'hatch', glide: {} }), null, 'a part gliding by itself is no door');
@@ -145,9 +146,14 @@ test('a ramp, a stair or a lift: its motor from the moment it moves to the momen
   for (let i = 0; i < 400; i++) { move(ramp, 1); D.update(DT, EARS, 'high'); }
   assert.equal(ramp.t, 1); assert.equal(h.on, false, 'stopped as it arrives'); assert.equal(h.stopped, DOOR.motor.stop);
   // muted while one moves: stopped
-  const S2 = standIn(), D2 = makeDoorSounds({ sound: S2 }), r2 = door('ebAirstair', 2, 0, 0.2);
+  const S2 = standIn(), D2 = makeDoorSounds({ sound: S2 }), r2 = door('mbLift', 2, 0, 0.2);
   D2.watch('st', [r2]); D2.update(DT, EARS, 'high'); move(r2, 1); D2.update(DT, EARS, 'high');
   assert.equal(S2.asked.length, 1); S2.on = false; move(r2, 1); D2.update(DT, EARS, 'high'); assert.equal(S2.asked[0].on, false);
+  // an airlock's outer door that is its stair: the air as it starts, and its motor while it moves
+  const S4 = standIn(), D4 = makeDoorSounds({ sound: S4 }), cd = door('mdCrewDoor', 2, 0, 0.4);
+  D4.watch('st', [cd]); D4.update(DT, EARS, 'high');
+  for (let i = 0; i < 20; i++) { move(cd, 1); D4.update(DT, EARS, 'high'); }
+  assert.deepEqual(S4.asked.map((h) => h.name).sort(), [SOUNDS.door, SOUNDS.servo].sort());
   // a door in two lists is one door
   const S3 = standIn(), D3 = makeDoorSounds({ sound: S3 }), r3 = door('mdRamp', 2, 0, 0.2);
   D3.watch('a', [r3]); D3.watch('b', [r3]); D3.update(DT, EARS, 'high');
