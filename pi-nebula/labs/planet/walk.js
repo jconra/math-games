@@ -15,6 +15,9 @@
 //     lab() -> { planet, wreck, pods, podPlan, crewLib (a promise of the crew kit) }: the lab's own, as they are now
 //   walk.frame(dt) -> true while on foot (the camera is the walk's); walk.on
 //   LAB.walk(on) (a promise), LAB.foot -> { F, medic, rescued, input } (for the rigs)
+// HEARD AS THE GAME HEARS THEM (SOUNDS 2), once the Medic is set down and while the lab is not flying a ship: the Medic
+// idling, heard from its engineering room (src/engines.js, src/sounds.js engineSpot), so it fades as she walks off it;
+// its doors and its ramp (src/doorsounds.js); her steps and the rescued's, by what is underfoot (src/footsteps.js).
 // Address: ?walk starts on foot once the planet is made.
 import * as THREE from 'three';
 import { makeInput } from '../../../shared/input.js';
@@ -24,6 +27,10 @@ import { makeRescued } from '../../src/rescued.js';
 import { makePeopleShadows } from '../../src/planet/groundshadow.js';
 import { medicStand } from '../../src/rescueplan.js';
 import { LOOKS, recipeOf } from '../../src/looks.js';
+import { engines } from '../../src/engines.js';
+import { doorSounds } from '../../src/doorsounds.js';
+import { footsteps } from '../../src/footsteps.js';
+import { engineSpot, surfaceOf } from '../../src/sounds.js';
 
 export function makeWalkLab({ LAB, scene, camera, canvas, renderer, quality, lab }) {
   const $ = (id) => document.getElementById(id);
@@ -74,6 +81,7 @@ export function makeWalkLab({ LAB, scene, camera, canvas, renderer, quality, lab
   }
   function drop() {
     if (!site) return;
+    doorSounds.watch('lab:hull', null); doorSounds.watch('lab:cabin', null);
     site.shades.dispose(); site.rescued.dispose(); site.F.dispose(); site.medic.dispose(); site = null;
   }
   // the player put in the med bay at the ramp's head, facing down it
@@ -124,7 +132,30 @@ export function makeWalkLab({ LAB, scene, camera, canvas, renderer, quality, lab
     rescued.update(dt, { player: on ? P : null, camera });
     medic.update(dt, camera, [...(on ? [P.pos] : []), ...rescued.eyes()]);
     site.shades.sync([P.c, ...L.pods.pods.map((p) => p.sleeper && p.sleeper.c)], medic.inside);
+    if (LAB.flown) doorSounds.hush(); else heard(dt, site);
     return on;
+  }
+  // ── HEARD (the top of this file) ──
+  // (the Medic's flight as the engines read it: its power on, standing where it is set down, so it idles)
+  const IDLE = { power: true, landed: false, p: [0, 0, 0], v: [0, 0, 0] }, _e = new THREE.Vector3(), steppers = [];
+  function heard(dt, S) {
+    const { medic, F, rescued, planet } = S, land = planet.land;
+    if (S.engine === undefined) {
+      const e = engineSpot(medic.bp, medic.space.deck); S.engine = e ? new THREE.Vector3(...e) : null;
+      const frame = () => medic.M;
+      doorSounds.watch('lab:hull', medic.built.doors, frame); doorSounds.watch('lab:cabin', medic.cabin.built.doors, frame);
+      // (what is underfoot: the Medic's deck, its ramp's treads, or the planet's ground: as src/rescue.js has it)
+      S.surface = (p) => (medic.inside(p) ? 'metal' : p.y > land.heightAt(p.x, p.z) + 0.25 ? (land.kind.air === false ? 'moon' : 'metal') : surfaceOf(land, p.x, p.z));
+    }
+    IDLE.p[0] = medic.M.elements[12]; IDLE.p[1] = medic.M.elements[13]; IDLE.p[2] = medic.M.elements[14];
+    engines.own(IDLE, 0);
+    if (S.engine) engines.from(_e.copy(S.engine).applyMatrix4(medic.M));
+    engines.update(dt, camera.position, quality);
+    doorSounds.update(dt, camera.position, quality);
+    steppers.length = 0;
+    if (on) steppers.push({ c: F.player.c, own: true, surface: S.surface });
+    for (const R of rescued.list) steppers.push({ c: R.c, surface: S.surface });
+    footsteps.update(dt, { walkers: steppers, ears: camera.position, quality });
   }
   LAB.walk = (want = true) => setOn(want);
   Object.defineProperty(LAB, 'foot', { get: () => (site ? { ...site, input, on } : null) });
