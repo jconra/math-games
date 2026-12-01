@@ -301,6 +301,10 @@ test('cheap, Mathwood\'s way, thinned by the quality level: far herds hidden, mi
   assert.ok(H.show && !H.shadows, 'low: no shadows');
   assert.equal(P.herds.filter((h) => h.show).length, 1, 'low: the nearest herd only');
   assert.equal(HERD_QUALITY.low.herds, 1); assert.equal(HERD_QUALITY.low.shadows, false);
+  // (fewer animals on the lower levels: the same homes)
+  const lo = makeHerdsPlan(land, { rand: rng(4), most: HERD_QUALITY.low.most });
+  assert.deepEqual(lo.herds.map((h) => h.home), P.herds.map((h) => h.home));
+  assert.ok(lo.herds.every((h) => h.deer.length <= 3 && h.deer[0].kind === 'stag'));
   // (the drawing: shadows the planet's own kind for an animal, which the low level never draws)
   assert.match(read('src/planet/groundshadow.js'), /kind === 'animal' \? NQ\.cover/);
 });

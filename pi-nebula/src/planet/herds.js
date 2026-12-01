@@ -28,7 +28,7 @@
 //   herds.plan, herds.group, herds.stats, herds.state(), herds.dispose()
 //   preloadHerds(seed, kind)        a world with herds: its animals fetched now (while its ground is made)
 import * as THREE from 'three';
-import { makeHerdsPlan, herdWorld } from './herdsplan.js';
+import { makeHerdsPlan, herdWorld, HERD_QUALITY } from './herdsplan.js';
 import { TURN_GLSL, HAZE_SKY_GLSL } from './cover.js';
 import { SKY_GLSL } from './cloudSky.js';
 import { HAZE_GLSL } from './ground.js';
@@ -122,7 +122,7 @@ function herdBody(animals, tints, material) {
 
 export async function makeHerds({ land, look, ground, quality = 'medium', sky = null }) {
   const entry = herdWorld(land.seed, land.kind); if (!entry) return null;
-  const t0 = performance.now(), plan = makeHerdsPlan(land);
+  const t0 = performance.now(), plan = makeHerdsPlan(land, { most: (HERD_QUALITY[quality] || HERD_QUALITY.medium).most });
   if (!plan.herds.length) return null;
   const tPlan = performance.now() - t0;
   const { A, lib } = await loadDeer();

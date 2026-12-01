@@ -89,12 +89,13 @@ export const HERDS = {
   // else it looks up and watches it down
   foot: 8, fromFoot: 45, rampTiers: [[35, 105, 45, 80], [25, 125, 45, 110], [25, 125, 45, 140], [12, 150, 45, 150]], clearOfWreck: 24, rampBolt: 30,
 };
-// per quality level: how many of the nearest herds are drawn and stepped; whether any casts a shadow; how far off a herd
-// is still drawn (the low level: the nearest herd only, no shadows)
+// per quality level: how many of the nearest herds are drawn and stepped; whether any casts a shadow, and within how
+// many metres; the most animals a herd has (round two, for a phone's frame: the stag and at most 2 does on low, 3 on
+// medium; the herds' homes are the same on every level); how far off a herd is still drawn (low: the nearest herd only)
 export const HERD_QUALITY = {
-  low: { herds: 1, shadows: false, far: DEER_WAYS.far },
-  medium: { herds: 7, shadows: true, far: DEER_WAYS.far },
-  high: { herds: 7, shadows: true, far: DEER_WAYS.far },
+  low: { herds: 1, shadows: false, shadowAt: 0, most: 3, far: DEER_WAYS.far },
+  medium: { herds: 7, shadows: true, shadowAt: 25, most: 4, far: DEER_WAYS.far },
+  high: { herds: 7, shadows: true, shadowAt: 30, most: 5, far: DEER_WAYS.far },
 };
 const D0 = DEER_WAYS;
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -228,7 +229,7 @@ export function inSight(land, x0, z0, x1, z1, { eye = 1.7, back = 1.1, clear = 0
 }
 
 // ── THE HERDS AND THEIR STEPS (src/deer.js's own, on the planet) ─────────────────────────────────────────────────
-export function makeHerdsPlan(land, { rand = Math.random } = {}) {
+export function makeHerdsPlan(land, { rand = Math.random, most = Infinity } = {}) {
   const P = land.width, nearTree = treeGrid(land), stand = standTest(land, nearTree);
   const rr = (a, b) => a + rand() * (b - a);
   const dxz = (ax, az, bx, bz) => Math.hypot(wrapD(ax - bx, P), wrapD(az - bz, P));
@@ -247,7 +248,7 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
   const herds = herdHomes(land, { nearTree }).map((def) => {
     const H = { id: def.id, ramp: !!def.ramp, home: { x: def.x, z: def.z }, mid: { x: def.x, z: def.z }, state: 'calm', t: 0, deer: [], alertFrom: 0, moveT: rr(20, 40), fleeFrom: null, faceT: 0,
       dist: 1e9, show: false, every: 1, shadows: false, flight: 0 };
-    const kinds = ['stag', ...Array.from({ length: def.does }, () => 'deer')];
+    const kinds = ['stag', ...Array.from({ length: Math.max(0, Math.min(def.does, most - 1)) }, () => 'deer')];
     kinds.forEach((kind, i) => {
       const ang = (i / kinds.length) * Math.PI * 2 + rr(-0.4, 0.4), r = i === 0 ? rr(0, 2) : rr(2, D0.spread);
       const off = { x: Math.cos(ang) * r, z: Math.sin(ang) * r };
@@ -412,7 +413,7 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
     order.forEach((H, k) => {
       const turn = herds.indexOf(H);
       H.show = k < Q.herds && H.dist < Q.far;
-      H.shadows = H.show && Q.shadows && H.dist < D0.shadow;
+      H.shadows = H.show && Q.shadows && H.dist < Q.shadowAt;
       // (a herd on the move (running, or a deer going faster than a walk) steps by its distance; a grazing one, whose
       // moves are slow, a step less often: the eye does not see the difference)
       const moving = H.state === 'flee' || H.state === 'leave' || H.deer.some((d) => d.v > 1);
