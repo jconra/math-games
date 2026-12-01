@@ -102,6 +102,7 @@ test('a hen that starts to run squawks, if she is within 30 m and none squawked 
     // (hen 0 runs at 2 s; hen 1 at 3 s (within 4 s of the first: no squawk); hen 2 at 7 s; the far flock's hen 0 at 12 s)
     F.deer[0].state = t >= 2 ? 'run' : 'stand'; F.deer[1].state = t >= 3 ? 'run' : 'stand'; F.deer[2].state = t >= 7 ? 'run' : 'peck';
     far.deer[0].state = t >= 12 ? 'run' : 'stand';
+    F.deer[5].state = 'run';   // (running as she is first heard, 10 m off: never squawks)
     return { herds: [F, far], at: her };
   };
   run(A, S, 15, set);
