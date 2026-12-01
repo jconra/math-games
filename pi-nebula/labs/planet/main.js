@@ -46,6 +46,10 @@
 // Get up (E) gives the camera back. The menu is put away while it is flown.
 // ?view=landing|above|low|wreck|pods; ?wreck=none|any|miner|explorer|medic|hauler (any: each rescue, the first pick);
 // ?paint=rust|olive|slate and ?pieces=2|3 (with a ship by hand); ?pods=shut|open (their lids);
+// THE HERDS OF DEER (src/planet/herds.js, herdsplan.js; the game's maker: "Yeah the deer idea sounds good"): on the Pond
+// meadow, the Lake meadow and the Earth-coloured meadow, as the game has them; on foot they look up and bound away, and
+// the Medic flown down near them sends them off. The Deer row (only on those worlds): On / Off, and Startle the nearest
+// (away from her on foot, else from the camera). ?herds=off; LAB.setHerds(on), LAB.startle(x, z).
 // ?rig keeps the picture readable for a screenshot; ?hold no clock of its own (LAB.step).
 // window.LAB: { ready, planet, land, wreck, pods, podsPlan, quality, timings, view(name), look(at, to), build(seed),
 //   bench(frames), step(dt), setWreck({ ship, paint, pieces }), setPods(open 0|1), podsFilled() }
