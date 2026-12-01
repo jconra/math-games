@@ -17,6 +17,8 @@ const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 const wrap = (d) => d - WIDTH * Math.round(d / WIDTH);
 const dist = (a, b) => Math.hypot(wrap(a.x - b.x), wrap(a.z - b.z));
 const MEADOW = kindById('meadow');
+// (the deer's worlds: the rest have Mathwood's other animals, tests/wildlife.test.mjs)
+const DEER_KEYS = Object.keys(HERD_WORLDS).filter((k) => HERD_WORLDS[k].animal === 'deer');
 // the first `n` seeds of a world: 'meadow:0', 'meadow:3' or 'meadow:earth'
 function seedsOf(key, n) {
   const out = [];
@@ -30,15 +32,15 @@ function seedsOf(key, n) {
 const run = (P, secs, o = {}) => { for (let i = 0; i < secs * 30; i++) P.step(1 / 30, { quality: 'high', ...o }); };
 const settled = (P) => P.herds.every((H) => H.state === 'calm' || H.state === 'alert');
 
-test('the herds are on the Pond meadow, the Lake meadow and the Earth-coloured meadow only, never the moon', () => {
-  assert.deepEqual(Object.keys(HERD_WORLDS).sort(), ['meadow:0', 'meadow:3', 'meadow:earth']);
+test('the deer are on the Pond meadow, the Lake meadow and the Earth-coloured meadow only, never the moon', () => {
+  assert.deepEqual(DEER_KEYS.sort(), ['meadow:0', 'meadow:3', 'meadow:earth']);
   // the brief's own seeds: 23 the Pond meadow, 5 the Lake meadow, 50 the Earth-coloured meadow
   for (const [s, name] of [[23, 'Pond meadow'], [5, 'Lake meadow'], [50, 'Earth meadow']]) {
     assert.equal(worldOf(s, kindOf(s)).world.name, name); assert.ok(herdWorld(s), `${name} has herds`);
   }
   let withHerds = 0;
   for (let s = 1; s <= 3000; s++) {
-    const K = kindOf(s), W = worldOf(s, K), has = !!herdWorld(s, K);
+    const K = kindOf(s), W = worldOf(s, K), has = (herdWorld(s, K) || {}).animal === 'deer';
     const should = K.id === 'meadow' && (W.familiar || W.look === 0 || W.look === 3);
     assert.equal(has, should, `seed ${s}: ${K.id} ${W.world ? W.world.name : ''}`);
     if (has) withHerds++;
@@ -50,7 +52,7 @@ test('the herds are on the Pond meadow, the Lake meadow and the Earth-coloured m
   // (the game's maker: "I would probably make the deer not quite so blue": the Pond meadow's teal deer a soft teal-grey,
   // their coat's colour kept at under half the deer's own; the Lake meadow's orange ones as they were)
   assert.ok(HERD_WORLDS['meadow:0'].sat <= 0.5 && HERD_WORLDS['meadow:3'].sat === undefined);
-  assert.match(read('src/planet/herds.js'), /sat: entry\.sat \?\? COAT\.sat/);
+  assert.match(read('src/planet/herdsplan.js'), /sat: entry\.sat \?\? COAT\.sat/);
   // (the table is this module's, keyed by kind and colour set; kinds.js knows nothing of the herds)
   assert.doesNotMatch(read('src/planet/kinds.js'), /herd|deer/i);
 });
@@ -110,7 +112,7 @@ function homeFaults(land, h) {
 }
 test('homes never on what they must not stand on: seeds 1 to 300 of each herd world (lands of 256 samples)', () => {
   let herds = 0, ramp = 0, seen = 0, worlds = 0, bolted = 0, coarse = 0; const lost = [];
-  for (const key of Object.keys(HERD_WORLDS)) {
+  for (const key of DEER_KEYS) {
     for (const s of seedsOf(key, 300)) {
       const land = makeLand(s, { n: 256 }), homes = herdHomes(land);
       worlds++; herds += homes.length;
@@ -315,15 +317,16 @@ test('cheap, Mathwood\'s way, thinned by the quality level: far herds hidden, mi
 });
 
 test('a world without herds makes none and fetches nothing; nobody ever has to walk round a deer', () => {
-  for (const s of [1, 2, 3, 4, 7]) { const land = makeLand(s, { n: 256 }); if (herdWorld(s)) continue; assert.deepEqual(herdHomes(land), []); assert.equal(makeHerdsPlan(land).herds.length, 0); }
-  const moon = KINDS.find((k) => k.id === 'moon');
-  for (let s = 1; s < 400; s++) if (kindOf(s) === moon) assert.equal(herdWorld(s), null);
+  // (the moon: every other world now has one kind of animal or another)
+  const moon = KINDS.find((k) => k.id === 'moon'), moons = [];
+  for (let s = 1; s < 400; s++) if (kindOf(s) === moon) { assert.equal(herdWorld(s), null); moons.push(s); }
+  for (const s of moons.slice(0, 3)) { const land = makeLand(s, { n: 256 }); assert.deepEqual(herdHomes(land), []); assert.equal(makeHerdsPlan(land).herds.length, 0); }
   const herds = read('src/planet/herds.js');
   // Mathwood's animals' code and models are asked for only on a world with herds: imported when needed, never at the top
   assert.doesNotMatch(herds, /^import .*animals\.js/m);
   assert.match(herds, /import\('\.\.\/\.\.\/\.\.\/mathwood-valley\/src\/actors\/animals\.js'\)/);
   assert.match(herds, /const entry = herdWorld\(land\.seed, land\.kind\); if \(!entry\) return null;\n  const t0/);
-  assert.match(herds, /if \(herdWorld\(seed, kind\)\) loadDeer\(\)/);
+  assert.match(herds, /const e = herdWorld\(seed, kind\); if \(e\) loadKind\(e\.animal\)/);
   // not solid: the walking out there never hears of them
   for (const f of ['src/planet/onfoot.js', 'src/walls.js', 'src/rescued.js']) assert.doesNotMatch(read(f), /herd|deer/i, f);
   // no sounds
