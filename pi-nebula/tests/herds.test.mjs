@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { makeLand, WIDTH, LANDING } from '../src/planet/land.js';
 import { KINDS, kindOf, worldOf, kindById } from '../src/planet/kinds.js';
 import { rng } from '../src/planet/noise.js';
+import { wreckSite } from '../src/planet/wreck.js';
 import { HERDS, HERD_WORLDS, HERD_QUALITY, herdWorld, herdHomes, makeHerdsPlan, standTest, inSight, waterDepth } from '../src/planet/herdsplan.js';
 import { DEER_WAYS, DEER_TASKS, DOE_TINTS, DEER_VEER } from '../../mathwood-valley/src/deerways.js';
 
@@ -62,6 +63,32 @@ test('the same seed makes the same herds; 4 to 7 of them, a stag and 2 to 4 does
   assert.notDeepEqual(herdHomes(makeLand(23)), herdHomes(makeLand(5)));
 });
 
+// THE MEDIC'S WAY DOWN as src/rescue.js plots and flies it (SITE: from 420 m off on the side away from the wreck's site,
+// 140 m up (90 over the ground at least), cruising at 34 m/s eased in and out, kept 24 m over the ground but for the end;
+// held 2.4 s at 26 m over the landing place; down in 7 s; then standing), the herds stepped as the game steps them
+// (the camera with the ship). Then: is the ramp's herd in sight of the ramp's foot, 60 to 140 m off, not behind the wreck?
+const smoother = (k) => { const t = Math.max(0, Math.min(1, k)); return t * t * t * (t * (t * 6 - 15) + 10); };
+const easeK = (k) => { const t = Math.max(0, Math.min(1, k)); return t * t * (3 - 2 * t); };
+function flyDown(land, dt = 1 / 15) {
+  const L = land.landing, g = (x, z) => land.heightAt(x, z), site = wreckSite(land, land.seed);
+  const wx = site.x - L.x, wz = site.z - L.z, wl = Math.hypot(wx, wz) || 1, dx = wx / wl, dz = wz / wl;
+  const P = makeHerdsPlan(land, { rand: rng(land.seed) }), H = P.herds[0];
+  if (!H || !H.ramp) return { ok: false, why: 'no ramp herd' };
+  const from = { x: L.x - dx * 420, z: L.z - dz * 420 }; from.y = Math.max(L.y + 140, g(from.x, from.z) + 90);
+  const hover = { x: L.x, y: L.y + 26, z: L.z }, flyT = Math.hypot(from.x - hover.x, from.y - hover.y, from.z - hover.z) / 34 * 1.5 + 2;
+  const step = (p) => P.step(dt, { quality: 'high', eye: p, ship: p });
+  for (let t = 0; t <= flyT; t += dt) { const k = smoother(t / flyT); const p = { x: from.x + (hover.x - from.x) * k, y: from.y + (hover.y - from.y) * k, z: from.z + (hover.z - from.z) * k }; p.y = Math.max(p.y, g(p.x, p.z) + 24 * (1 - easeK((k - 0.85) / 0.15))); step(p); }
+  for (let t = 0; t < 2.4; t += dt) step({ x: hover.x, y: hover.y + Math.sin(t * 2.2) * 0.08, z: hover.z });
+  for (let t = 0; t <= 7; t += dt) { const k = easeK(t / 7); step({ x: L.x, y: hover.y + (g(L.x, L.z) - hover.y) * k, z: L.z }); }
+  const gy = g(L.x, L.z); for (let t = 0; t < 4; t += dt) step({ x: L.x, y: gy, z: L.z });
+  const d = dist(H.mid, L);
+  const sx = H.mid.x - L.x, sz = H.mid.z - L.z, u = Math.max(0, Math.min(1, (wx * sx + wz * sz) / (sx * sx + sz * sz || 1)));
+  const behind = Math.hypot(wx - u * sx, wz - u * sz) < 15;
+  const sightOk = inSight(land, L.x, L.z, H.mid.x, H.mid.z);
+  const ok = d >= 50 && d <= 140 && sightOk && !behind;
+  return { ok, bolted: H.flight > 0, why: `${d.toFixed(0)} m${sightOk ? '' : ', out of sight'}${behind ? ', behind the wreck' : ''}${H.flight ? ', bolted' : ''}` };
+}
+
 // what a home must never be on (the same readers the rules use, checked again here plainly)
 function homeFaults(land, h) {
   const out = [], P = land.width, S = land.landing, T = land.trees;
@@ -75,7 +102,7 @@ function homeFaults(land, h) {
   return out;
 }
 test('homes never on what they must not stand on: seeds 1 to 300 of each herd world (lands of 256 samples)', () => {
-  let herds = 0, ramp = 0, seen = 0, worlds = 0;
+  let herds = 0, ramp = 0, seen = 0, worlds = 0, bolted = 0, coarse = 0; const lost = [];
   for (const key of Object.keys(HERD_WORLDS)) {
     for (const s of seedsOf(key, 300)) {
       const land = makeLand(s, { n: 256 }), homes = herdHomes(land);
@@ -83,9 +110,17 @@ test('homes never on what they must not stand on: seeds 1 to 300 of each herd wo
       for (const h of homes) assert.deepEqual(homeFaults(land, h), [], `seed ${s} ${h.id} at ${h.x.toFixed(0)}, ${h.z.toFixed(0)}`);
       for (let i = 0; i < homes.length; i++) for (let j = i + 1; j < homes.length; j++) assert.ok(dist(homes[i], homes[j]) >= HERDS.apart - 0.01, `seed ${s}: two homes too near`);
       if (homes.length && dist(homes[0], land.landing) <= HERDS.ramp[1] + 0.01) { ramp++; if (inSight(land, land.landing.x, land.landing.z, homes[0].x, homes[0].z)) seen++; }
+      // THE MEDIC'S OWN WAY DOWN (round two), flown as src/rescue.js plots it: at touchdown the herd by the ramp's foot
+      // is still there, in sight of the ramp's foot and not behind the wreck
+      // (a land of 256 samples is coarser than the game's: where it says out of sight, the game's own land is asked)
+      let t = flyDown(land);
+      if (!t.ok) { coarse++; t = flyDown(makeLand(s)); }
+      if (t.bolted) bolted++;
+      if (!t.ok) lost.push(`${s}: ${t.why}`);
     }
   }
-  console.log(`  ${worlds} worlds, ${herds} herds (${(herds / worlds).toFixed(1)} a world), a herd by the ramp's foot on ${ramp} (in sight of it on ${seen})`);
+  console.log(`  ${worlds} worlds, ${herds} herds (${(herds / worlds).toFixed(1)} a world), a herd by the ramp's foot on ${ramp} (in sight of it on ${seen}); the Medic's way down: that herd bolted on ${bolted}, gone from sight at touchdown on ${lost.length} (${coarse} asked again on the game's own land)`);
+  assert.deepEqual(lost, [], 'the herd by the ramp\'s foot in sight at touchdown on every herd world');
   assert.ok(herds / worlds >= 4, 'about 4 to 7 herds a world');
   assert.ok(ramp / worlds >= 0.95, `a herd by the ramp's foot on nearly every world (${ramp} of ${worlds})`);
 });
@@ -187,6 +222,44 @@ test('the ship coming down on the landing place: the herd by the ramp\'s foot lo
     assert.equal(H.state, 'calm', `seed ${s}: grazing again once the ship is down`);
     const d = dist(H.mid, L);
     assert.ok(d >= 60 && d <= 140, `seed ${s}: still ${d.toFixed(0)} m from the ramp's foot`);
+  }
+});
+
+test('water: deeper than a hoof is never stood in (land.waterAt is the water\'s height; its depth that less the ground\'s), on a land with a low lake', () => {
+  // (seed 50 on a land of 512 samples: its small lake's surface at 0.039 m, the reviewer's case)
+  const land = makeLand(50, { n: 512 }), stand = standTest(land);
+  assert.ok(land.lakes && land.lakes.length, 'seed 50 has its lakes');
+  let wet = 0, deep = 0, low = null, lowDeep = 0;
+  for (const b of land.lakes) {
+    // (the one the first reading got wrong: its surface just over 0, so its height read as a depth said 'shallow')
+    const isLow = b.level > 0 && b.level <= HERDS.hoof; if (isLow) low = b;
+    for (let i = 0; i < 300; i++) {
+      const a = i * 2.39996, r = Math.sqrt(i / 300) * b.reach, x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r;
+      const w = land.waterAt(x, z), dep = Number.isFinite(w) ? Math.max(0, w - land.heightAt(x, z)) : 0;
+      assert.ok(Math.abs(waterDepth(land, x, z) - dep) < 1e-9, `depth at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+      if (dep > 0) wet++;
+      if (dep > HERDS.hoof) { deep++; if (isLow) lowDeep++; assert.equal(stand(x, z), false, `a deer in ${dep.toFixed(2)} m of water`); }
+    }
+  }
+  console.log(`  seed 50: ${land.lakes.length} lakes, the low one's surface at ${low ? low.level.toFixed(3) : '-'} m with ${lowDeep} spots in it deeper than a hoof; ${wet} spots wet, ${deep} deeper than a hoof, none stood in`);
+  assert.ok(low && lowDeep > 0, 'a low lake, with water deeper than a hoof in it');
+  // (no water: none)
+  assert.equal(waterDepth({ waterAt: () => -Infinity, heightAt: () => 3 }, 0, 0), 0);
+});
+
+test('a ship held up over the land is not coming down: under it the herds go back to grazing', () => {
+  for (const s of [23, 50]) {
+    const land = makeLand(s), P = makeHerdsPlan(land, { rand: rng(2) }), H = P.herds[0];
+    // (held 37 m over the ground 70 m from the herd, bobbing a little, as the exploring run's Explorer holds)
+    const sx = H.mid.x + 70, sz = H.mid.z, gy = land.heightAt(sx, sz) + 37;
+    let alert = 0;
+    for (let t = 0; t < 60; t += 1 / 30) { P.step(1 / 30, { quality: 'high', eye: { x: sx, z: sz }, ship: { x: sx, y: gy + Math.sin(t * 1.6) * 0.12, z: sz } }); if (H.state === 'alert') alert += 1 / 30; }
+    assert.equal(H.flight, 0, `seed ${s}: no bolt`);
+    assert.ok(alert < 3, `seed ${s}: heads up ${alert.toFixed(1)} s of 60`);
+    assert.equal(H.state, 'calm');
+    // (and coming down there after all: heads up)
+    for (let y = 37; y > 3; y -= 0.1) P.step(1 / 30, { quality: 'high', eye: { x: sx, z: sz }, ship: { x: sx, y: land.heightAt(sx, sz) + y, z: sz } });
+    assert.ok(H.state === 'alert' || H.state === 'flee', `seed ${s}: ${H.state} as it comes down`);
   }
 });
 

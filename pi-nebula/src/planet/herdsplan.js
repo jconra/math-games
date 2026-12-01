@@ -38,6 +38,7 @@ import { DEER_WAYS, DEER_TASKS, DEER_VEER } from '../../../mathwood-valley/src/d
 import { rng, subSeed } from './noise.js';
 import { wrapD, TREE_STRIDE, LANDING } from './land.js';
 import { kindOf, worldOf } from './kinds.js';
+import { wreckSite } from './wreck.js';
 
 // THE WORLDS WITH HERDS: '<kind>:<colour set>' or '<kind>:earth'; coat: which of the world's leaf colours the coat is
 // turned to (the one furthest round from the grass's, so they stand out from it as its plants do), or null for Earth's
@@ -65,18 +66,24 @@ export function herdWorld(seed, K = kindOf(seed)) {
 //   hoof            water no deeper than this (once the land knows where its water is)
 //   pad             nothing within this of where the ship stands (the landing place's middle, or where it came down),
 //                   and a settling herd stays `padKeep` off it
-//   ship            low: the ship this low over the ground (and `air` or more: coming down, not standing), near:
+//   ship            low: the ship this low over the ground (and `air` or more, and dropping at `drop` m/s, held
+//                   `hold` s: coming down, not standing nor held up over the land), near:
 //                   within this, sends them off; look: within this, heads come up and watch it; under: and nothing
 //                   comes within this of it
 export const HERDS = {
   count: [4, 7], does: [2, 4], ramp: [60, 110], sight: [1.6, 1.2, 0.8, 0.3], apart: 170,
   home: { slope: 13, growth: 0.2, trees: 9, raised: 25, rock: 0.35 },
   steep: 27, rock: 0.6, trunk: 1.3, hoof: 0.12, pad: LANDING.flat + 6, padKeep: 60,
-  ship: { low: 45, air: 2, near: 50, look: 140, under: 28 },
+  ship: { low: 45, air: 2, near: 50, look: 140, under: 28, drop: 0.6, hold: 3 },
   // (Mathwood steps a herd's clips every frame out to `mid` (80 m); on a phone's budget (a herd in view within +0.3 ms
   // of the view without, the processor slowed four times) every frame only within `near`, every `nearEvery` frames out
   // to `mid`, and Mathwood's every third past it)
   near: 30, nearEvery: 2,
+  // the ramp's herd: off the ship's way in (within `clearOfWay` of its line out to `way` metres back from the landing
+  // place) and not behind the wreck (`clearOfWreck` from the line of sight to the wreck's middle); it bolts from the
+  // ship only within `rampBolt` (the ship's straight distance, its height in it; others: ship.near across the ground),
+  // else it looks up and watches it down
+  way: 260, clearOfWay: [60], rampTiers: [[60, 110], [40, 110], [40, 140], [15, 140]], clearOfWreck: 24, rampBolt: 30,
 };
 // per quality level: how many of the nearest herds are drawn and stepped; whether any casts a shadow; how far off a herd
 // is still drawn (the low level: the nearest herd only, no shadows)
@@ -109,7 +116,8 @@ function treeGrid(land, cell = 16) {
 }
 // how deep the water is at a spot (0 where there is none, or the land cannot say yet)
 export function waterDepth(land, x, z) {
-  if (typeof land.waterAt === 'function') { const w = land.waterAt(x, z); if (typeof w === 'number' && w > 0) return w; }
+  // (land.waterAt: the water's HEIGHT there, -Infinity where there is none; its depth is that less the ground's)
+  if (typeof land.waterAt === 'function') { const w = land.waterAt(x, z); return typeof w === 'number' && Number.isFinite(w) ? Math.max(0, w - land.heightAt(x, z)) : 0; }
   if (typeof land.surfaceAt === 'function') { const s = land.surfaceAt(x, z); if (typeof s === 'number' && Number.isFinite(s)) return Math.max(0, s - land.heightAt(x, z)); }
   return 0;
 }
@@ -145,6 +153,19 @@ export function herdHomes(land, { nearTree = treeGrid(land) } = {}) {
     for (let a = 0; a < 8; a++) { const r = D0.spread + 2, px = x + Math.cos(a * Math.PI / 4) * r, pz = z + Math.sin(a * Math.PI / 4) * r; if (!stand(px, pz) || waterDepth(land, px, pz) > 0) return false; }
     return Math.hypot(wrapD(x - L.x, P), wrapD(z - L.z, P)) >= HERDS.ramp[0] - 1;
   };
+  // THE SHIP'S WAY DOWN AND THE WRECK (round two: on about one world in six the Medic's own way down, src/rescue.js
+  // plot, passed within 50 m of the ramp's herd and sent it off out of sight): the Medic comes in from the side away
+  // from the wreck's site, low over its last stretch; the ramp's herd lives off that way in (`clearOfWay` metres from it,
+  // out to `way` metres back) and not where the wreck stands between it and the ramp's foot (`clearOfWreck` metres from
+  // the line of sight). The wreck's site is the land's own (wreck.js wreckSite), whether a wreck is there or not
+  let site = null; try { site = wreckSite(land, land.seed); } catch (e) { site = null; }
+  const segD = (px, pz, ax, az, bx, bz) => { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1, u = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2)); return Math.hypot(px - ax - u * vx, pz - az - u * vz); };
+  const rampOk = (x, z, clearOfWay = HERDS.clearOfWay[0]) => {
+    if (!site) return true;
+    const wx = wrapD(site.x - L.x, P), wz = wrapD(site.z - L.z, P), wl = Math.hypot(wx, wz) || 1, dx = wx / wl, dz = wz / wl, hx = L.x + wrapD(x - L.x, P), hz = L.z + wrapD(z - L.z, P);
+    if (segD(hx, hz, L.x, L.z, L.x - dx * HERDS.way, L.z - dz * HERDS.way) < clearOfWay) return false;
+    return segD(L.x + wx, L.z + wz, L.x, L.z, hx, hz) >= HERDS.clearOfWreck;
+  };
   const homes = [];
   const far = (x, z) => homes.every((h) => Math.hypot(wrapD(x - h.x, P), wrapD(z - h.z, P)) >= HERDS.apart);
   const add = (x, z) => homes.push({ id: 'herd' + (homes.length + 1), x: wrapD(x, P), z: wrapD(z, P), does: HERDS.does[0] + Math.floor(R() * (HERDS.does[1] - HERDS.does[0] + 1)) });
@@ -154,22 +175,27 @@ export function herdHomes(land, { nearTree = treeGrid(land) } = {}) {
   // (the first pictures: a herd 120 m off on open ground, hidden behind the reeds 50 m out). Asked of the ground as
   // much as it can give: `sight` metres over it, then less; of the spots found, the one with the fewest plants growing
   // between her and them (the land's growth along the line), the nearer winning a tie
-  for (const over of HERDS.sight) {
+  // (asked in turn: well off the way in, then off it by more than the ship's bolting distance; at each, the line of
+  // sight as high over the ground as it can be)
+  // (and on the few worlds whose landing place sits in a hollow, out to `rampFar` metres and as near the way in as the
+  // ship's bolting distance allows)
+  for (const [cw, over, r1] of HERDS.rampTiers.flatMap(([c, r1]) => HERDS.sight.map((o) => [c, o, r1]))) {
+    if (homes.length) break;
     let best = null;
-    for (let t = 0, found = 0; t < 400 && found < 24; t++) {
-      const a = R() * Math.PI * 2, r = HERDS.ramp[0] + R() * (HERDS.ramp[1] - HERDS.ramp[0]), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r;
-      if (!homeOk(x, z) || !inSight(land, L.x, L.z, x, z, { over })) continue;
+    for (let t = 0, found = 0; t < 1500 && found < 24; t++) {
+      const a = R() * Math.PI * 2, r = HERDS.ramp[0] + R() * (r1 - HERDS.ramp[0]), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r;
+      if (!homeOk(x, z) || !rampOk(x, z, cw) || !inSight(land, L.x, L.z, x, z, { over })) continue;
       found++;
       let g = 0, k = 0; for (let s = 28; s < r - 4; s += 4, k++) g += land.growthAt(L.x + Math.cos(a) * s, L.z + Math.sin(a) * s);
       const score = (k ? g / k : 0) + r * 0.002;
       if (!best || score < best.score) best = { x, z, score };
     }
-    if (best) { add(best.x, best.z); break; }
+    if (best) add(best.x, best.z), homes[0].ramp = true;
   }
   // (none in sight: the first fit home in that band, over a rise)
   if (!homes.length) for (let t = 0; t < 600; t++) {
     const a = R() * Math.PI * 2, r = HERDS.ramp[0] + R() * (HERDS.ramp[1] - HERDS.ramp[0]), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r;
-    if (homeOk(x, z)) { add(x, z); break; }
+    if (homeOk(x, z) && rampOk(x, z)) { add(x, z); homes[0].ramp = true; break; }
   }
   // then the rest, anywhere over the ground
   for (let t = 0; t < 4000 && homes.length < n; t++) {
@@ -209,7 +235,7 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
   const pickTask = () => { let r = rand() * DEER_TASKS.reduce((s, t) => s + t[1], 0); for (const t of DEER_TASKS) if ((r -= t[1]) <= 0) return t[0]; return 'Idle'; };
 
   const herds = herdHomes(land, { nearTree }).map((def) => {
-    const H = { id: def.id, home: { x: def.x, z: def.z }, mid: { x: def.x, z: def.z }, state: 'calm', t: 0, deer: [], alertFrom: 0, moveT: rr(20, 40), fleeFrom: null, faceT: 0,
+    const H = { id: def.id, ramp: !!def.ramp, home: { x: def.x, z: def.z }, mid: { x: def.x, z: def.z }, state: 'calm', t: 0, deer: [], alertFrom: 0, moveT: rr(20, 40), fleeFrom: null, faceT: 0,
       dist: 1e9, show: false, every: 1, shadows: false, flight: 0 };
     const kinds = ['stag', ...Array.from({ length: def.does }, () => 'deer')];
     kinds.forEach((kind, i) => {
@@ -295,7 +321,7 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
     const alertR = D0.alert, fleeR = D0.flee;
     let near = dist; if (at) for (const d of H.deer) near = Math.min(near, dxz(at.x, at.z, d.x, d.z));
     // (the ship coming down near them: lower than ship.low over the ground and within ship.near of the herd's middle)
-    const shipD = ship && ship.air ? dxz(ship.x, ship.z, H.mid.x, H.mid.z) : Infinity, shipNear = shipD < HERDS.ship.near, shipLook = shipD < HERDS.ship.look;
+    const shipD = ship && ship.air ? dxz(ship.x, ship.z, H.mid.x, H.mid.z) : Infinity, shipNear = H.ramp ? shipD < Infinity && Math.hypot(shipD, ship.y - land.heightAt(H.mid.x, H.mid.z)) < HERDS.rampBolt : shipD < HERDS.ship.near, shipLook = shipD < HERDS.ship.look;
     H.t += dt;
     switch (H.state) {
       case 'calm':
@@ -355,7 +381,7 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
     for (const d of H.deer) stepDeer(d, dt);
   }
 
-  let frame = 0;
+  let frame = 0, lastY = null, dropT = 0;
   // EACH FRAME: which herds are drawn (the nearest, out to the level's reach), which step their clips this frame (near:
   // every frame; past `mid`: every `midEvery`), which cast shadows; and their steps (a hidden herd is left alone unless
   // it is running: it has somewhere to be)
@@ -363,14 +389,23 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
     frame++;
     const Q = HERD_QUALITY[o.quality] || HERD_QUALITY.medium, eye = o.eye || o.at;
     ship = null;
-    if (o.ship) { const up = o.ship.y - land.heightAt(o.ship.x, o.ship.z); ship = { x: o.ship.x, y: o.ship.y, z: o.ship.z, low: up < HERDS.ship.low, air: up >= HERDS.ship.air && up < HERDS.ship.low }; }
+    if (o.ship) {
+      // (coming down: in the air, low, and really dropping (`ship.drop` m/s or more, held `ship.hold` s after it stops
+      // dropping, over a hover's pause); a ship held up over the land, the exploring run's Explorer, is not)
+      const up = o.ship.y - land.heightAt(o.ship.x, o.ship.z), vy = lastY != null && dt > 0 ? (lastY - o.ship.y) / dt : 0;
+      lastY = o.ship.y;
+      dropT = vy >= HERDS.ship.drop ? HERDS.ship.hold : Math.max(0, dropT - dt);
+      ship = { x: o.ship.x, y: o.ship.y, z: o.ship.z, low: up < HERDS.ship.low, air: up >= HERDS.ship.air && up < HERDS.ship.low && dropT > 0 };
+    } else { lastY = null; dropT = 0; }
     for (const H of herds) H.dist = eye ? dxz(eye.x, eye.z, H.mid.x, H.mid.z) : 0;
     const order = herds.slice().sort((a, b) => a.dist - b.dist);
     order.forEach((H, k) => {
+      const turn = herds.indexOf(H);
       H.show = k < Q.herds && H.dist < Q.far;
       H.shadows = H.show && Q.shadows && H.dist < D0.shadow;
       H.every = H.dist < HERDS.near ? 1 : H.dist < D0.mid ? HERDS.nearEvery : D0.midEvery;
-      H.animate = H.show && (H.every === 1 || frame % H.every === 0);
+      // (each herd on its own turn: no two middling ones step on the same frame)
+      H.animate = H.show && (H.every === 1 || (frame + turn) % H.every === 0);
       // (the ship coming down is felt by every herd, drawn or not: none is ever under it)
       if (!H.show && H.state !== 'flee' && H.state !== 'leave' && !(ship && ship.air && dxz(ship.x, ship.z, H.mid.x, H.mid.z) < HERDS.ship.near)) return;
       stepHerd(H, dt, o);
