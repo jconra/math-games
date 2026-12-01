@@ -524,7 +524,7 @@ export function makeSite(ctx, opts = {}) {
     // THE FLIGHT HOME: the rescued kept as they are, where they settled (src/rescued.js ride: theirs from here on, drawn
     // where the ship is by whoever takes them: src/trip.js); the planet and the Medic set down are put away without them
     ride(scene) { if (!rescued || st.rode || !rescued.list.length) return null; st.rode = true; const R = rescued.ride({ scene, order: st.came }); rescued = null; return R; },
-    state: () => ({ phase: st.phase, t: +st.t.toFixed(2), ready: st.ready, failed: st.failed, seed, herds: planet && planet.herds ? planet.herds.state() : null, kind: land ? land.kind.id : null, wreck: wreck ? wreck.ship : null, pods: st.of, opened: st.opened, aboard: api.count.aboard,
+    state: () => ({ phase: st.phase, t: +st.t.toFixed(2), ready: st.ready, failed: st.failed, seed, herds: planet && planet.herds ? planet.herds.state() : null, calls: planet && planet.calls ? planet.calls.state() : null, kind: land ? land.kind.id : null, wreck: wreck ? wreck.ship : null, pods: st.of, opened: st.opened, aboard: api.count.aboard,
       p: at.p.toArray().map((v) => +v.toFixed(2)), up: land ? +(at.p.y - ground(at.p.x, at.p.z)).toFixed(2) : null, landing: L ? [L.x, L.y, L.z].map((v) => +v.toFixed(1)) : null, view: fl ? fl.view : null, times: st.times, words: st.words,
       groundReady: st.groundReady, swapped: st.swapped, ground: api.ground, ramp: medic ? +medic.rampT.toFixed(2) : null, stand: st.stand ? { ...st.stand, x: +st.stand.x.toFixed(2), z: +st.stand.z.toFixed(2), yaw: +st.stand.yaw.toFixed(3) } : null,
       sensors: search ? search.state() : null, lock: !!lock, offered: reach && reach.now ? reach.now.name : null, rescued: rescued ? rescued.state() : null, skip: api.skipWords }),

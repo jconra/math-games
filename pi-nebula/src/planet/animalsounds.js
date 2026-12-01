@@ -36,7 +36,8 @@
 //   S.update(dt, { herds, at, ears })   each frame: herds (the plan's herds, or null: hidden, the Planet Lab's row Off);
 //                       at: where she is ({ x, z }) when the animals may be heard (hearAnimals), else null; ears: the
 //                       camera's place ({ x, y, z }: the planet's curve drops a sound as it drops the ground it stands on)
-//   S.state()           for rigs: { played, log: [{ t, clip, caller, x, y, z, d, volume, rate, top, ref }], voices, next }
+//   S.state()           for rigs: { played, log: [{ t, clip, caller, x, y, z, d, volume, rate, top, ref }], voices, next,
+//                       clock, turns: [{ t, heard }] (each time they became heard, or stopped being heard) }
 //   CALLERS[animal], clipsOf(animal), hearAnimals({ onFoot, outside }), TIER, GROUP, UP
 import { ANIMAL_CLIPS, ANIMAL_SOURCES, COW_BURST, FIRST_COWS, CALLS, PANNER, pickFrom, burstPlan, airCut, clipExt } from '../../../mathwood-valley/src/audio/animalsounds.js';
 import { wrapD } from './land.js';
@@ -70,7 +71,8 @@ export function makeAnimalSounds({ sound, animal, quality = 'medium', width = 20
   for (const name of clipsOf(animal)) sound.load(KEY + name, b + 'sounds/' + name + kind);
 
   let clock = 0, lastAny = -99, here = null, eye = null, squawkAt = -99;
-  const last = {}, lastAt = {}, played = {}, ends = [], log = [];
+  const last = {}, lastAt = {}, played = {}, ends = [], log = [], turns = [];
+  let heard = false;
   const timers = {};
   for (const k of callers) { const e = ANIMAL_SOURCES[k].every; timers[k] = e ? rr(e[0] * 0.3, e[1] * 0.6) : 0; }
   let cowT = callers.includes('cows') ? rr(FIRST_COWS[0], FIRST_COWS[1]) : Infinity;
@@ -136,7 +138,9 @@ export function makeAnimalSounds({ sound, animal, quality = 'medium', width = 20
     animal,
     update(dt, { herds = null, at = null, ears = null } = {}) {
       clock += dt; dt0 = dt;
-      if (!at || !herds || !sound.audible()) return;
+      const can = !!(at && herds && sound.audible());
+      if (can !== heard) { heard = can; turns.push({ t: +clock.toFixed(3), heard }); }
+      if (!can) return;
       here = at; eye = ears;
       const all = []; for (const H of herds) for (const d of H.deer) all.push(d);
       if (animal === 'hen') {
@@ -164,6 +168,6 @@ export function makeAnimalSounds({ sound, animal, quality = 'medium', width = 20
         }
       }
     },
-    state: () => ({ animal, played: { ...played }, log: log.slice(), voices: ends.filter((e) => e > clock).length, next: { ...Object.fromEntries(Object.entries(timers).map(([k, v]) => [k, +v.toFixed(2)])), ...(Number.isFinite(cowT) ? { cows: +cowT.toFixed(2) } : {}) }, clock: +clock.toFixed(3) }),
+    state: () => ({ animal, played: { ...played }, log: log.slice(), voices: ends.filter((e) => e > clock).length, next: { ...Object.fromEntries(Object.entries(timers).map(([k, v]) => [k, +v.toFixed(2)])), ...(Number.isFinite(cowT) ? { cows: +cowT.toFixed(2) } : {}) }, clock: +clock.toFixed(3), turns: turns.slice() }),
   };
 }
