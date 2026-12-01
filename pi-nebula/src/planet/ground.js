@@ -97,9 +97,10 @@ const gritPicture = () => gritKept || (gritKept = gritData(GRIT.size));
 const ROCK_MOTTLE = 0.8;
 // how much of the sky's colour the farthest ground takes (with air: the moon has none)
 export const HORIZON_HAZE = 0.75;
-// (and from how far toward the horizon it begins: at 0.45 of the way, hills a short walk off were washed out to flat
-// pale cut-outs (round 3's critics); the haze is the far horizon's)
-export const HORIZON_FROM = 0.85;
+// (and over how far it comes in, in lengths of the way to the horizon: from HORIZON_FROM of it, a little at a time, the
+// whole of it by HORIZON_FULL times it; at 0.45 of the way, hills a short walk off were washed out to flat pale cut-outs
+// (round 3's critics); from 0.85 to 1.0 of it far slopes took the whole of it over 50 m, a pale band with a ruled edge)
+export const HORIZON_FROM = 0.6, HORIZON_FULL = 3.0;
 export const HAZE_GLSL = /* glsl */`
 uniform float uHaze, uHazeH, uHazeBase;
 float hazeAmt(vec3 eye, vec3 p) {
@@ -107,15 +108,15 @@ float hazeAmt(vec3 eye, vec3 p) {
   float od = abs(dh) < 1.0 ? exp(-k * h0) : (exp(-k * h0) - exp(-k * (h0 + dh))) / (k * dh);
   return 1.0 - exp(-uHaze * d * od);
 }
-// (the ground's own, not what stands on it: where the land meets the sky over the planet's curve, seen standing on it,
-// it melts into the sky rather than ending in a ruled line; gone by the time the eye is a few metres up, so from the
-// ship the land is as it was, and the trees in the middle distance never fade to pale ghosts)
+// (the ground's own, not what stands on it: seen standing on it, the far land melts into the sky with distance rather
+// than ending in a ruled line; gone by the time the eye is a few metres up, so from the ship the land is as it was, and
+// the trees in the middle distance never fade to pale ghosts)
+// (by distance alone, slowly: a mesa or a spire a few hundred metres off takes a little of it all over, the land past
+// it more. Not by how high a point stands as she sees it: cut off a couple of degrees over the horizon, it washed far
+// mesas, spires and slopes pale up to a ruler-straight line at one height across the whole screen)
 float horizonAmt(vec3 eye, vec3 p) {
   float h0 = max(eye.y - uHazeBase, 0.0), edge = sqrt(2.0 * ${CURVE.toFixed(1)} * (h0 + 1.5));
-  // (only where the land meets the sky: what stands up well above the horizon as she sees it, over the planet's curve,
-  // a mesa or a spire a few hundred metres off, is not washed out by it: they stood up as pale ghosts)
-  float dd = max(distance(eye.xz, p.xz), 1.0), rise = (p.y - dd * dd * ${(0.5 / CURVE).toExponential(6)} - eye.y) / dd;
-  return ${HORIZON_HAZE.toFixed(2)} * smoothstep(${HORIZON_FROM.toFixed(2)}, 1.0, distance(eye, p) / edge) * (1.0 - smoothstep(4.0, 12.0, h0)) * (1.0 - smoothstep(0.015, 0.05, rise));
+  return ${HORIZON_HAZE.toFixed(2)} * smoothstep(${HORIZON_FROM.toFixed(2)}, ${HORIZON_FULL.toFixed(2)}, distance(eye, p) / edge) * (1.0 - smoothstep(4.0, 12.0, h0));
 }
 `;
 
