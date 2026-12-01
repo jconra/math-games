@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs pi-nebula, from the Sound Lab at commit 1d4de83. Change the engine (engine.js) or a sound (sounds/pi-nebula.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs pi-nebula, from the Sound Lab at commit 0236726. Change the engine (engine.js) or a sound (sounds/pi-nebula.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -1208,6 +1208,224 @@ export const PATCH_PRESETS = {
     { from: 'a-osc', to: 'a-g' }, { from: 'a-e', to: 'a-g', port: 'gain' }, { from: 'a-g', to: 'out' },
     { from: 'b-osc', to: 'b-g' }, { from: 'b-e', to: 'b-g', port: 'gain' }, { from: 'b-g', to: 'out' },
     { from: 'c-osc', to: 'c-g' }, { from: 'c-e', to: 'c-g', port: 'gain' }, { from: 'c-g', to: 'out' },
+  ] },
+  // ════════════════════════════════════════════════════════════════════════════════
+  //  PI NEBULA — THE DOORS, THE RAMPS AND LIFTS (2026-12-01). The game's maker: "we should have door noises for the
+  //  station and ships. Like a "chhhuuhhh" like you hear in Star Wars (like it's air powered or something). Or there
+  //  could be a servo motor but with a low filter so it's not too annoying. I think we talked about using the elevator
+  //  sound from RMRF too." Three takes of a door, each its own patch, to compare by ear on the same door:
+  //    AIR       the game plays this one: a short air-powered "chhhuuhhh", filtered noise and nothing else: a quick
+  //              "ch" as the valve lets go, then a swell and a fall, its band sliding down from a hiss to a breath
+  //    SERVO     a servo motor, its whine rising as it starts, holding, falling as it stops, a little gear grind
+  //              under it, all through a low filter (nothing above about 650 Hz) so it is not too annoying
+  //    ELEVATOR  RMRF's own 'ELEVATOR — SERVO' (sounds/rmrf.js: its two detuned triangles and the one envelope that
+  //              swells their pitch), through the same low filter, its swell quickened to a door's time (0.6 s, from
+  //              the lift's 1.4) and ended with the door
+  //  And the ramps, the Explorer's airstair, the Miner's belly lift and the station's lift as they move (the game's
+  //  maker, earlier: "the FOB elevator's sound"): LIFT — SERVO, RMRF's 'ELEVATOR — SERVO' through the same low filter,
+  //  held for as long as the game keeps it (it plays while the thing moves and is stopped as it arrives, as RMRF's lift
+  //  stops it; `dur` 30 is only its last guard).
+  // ════════════════════════════════════════════════════════════════════════════════
+  'DOOR — AIR': { group: 'DOORS', project: 'pi-nebula', name: 'Door: air (chhhuuhhh)', kind: 'perc', dur: 0.8, nodes: [
+    { id: 'n', type: 'noise', name: 'air', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'ch-f', type: 'filter', name: 'ch', ftype: 'highpass', freq: 3500, Q: 0.7 },
+    { id: 'ch-g', type: 'gain', name: 'ch', gain: 0 },
+    { id: 'ch-e', type: 'env', name: 'ch', peak: 0.35, attack: 0.004, decay: 0.15, sustain: 0 },
+    { id: 'hiss-f', type: 'filter', name: 'hiss', ftype: 'bandpass', freq: 2600, freqEnd: 500, glide: 0.7, Q: 1.1 },
+    { id: 'hiss-g', type: 'gain', name: 'hiss', gain: 0 },
+    { id: 'hiss-e', type: 'env', name: 'swell', peak: 1, attack: 0.07, attackCurve: 'lin', decay: 0.65, sustain: 0 },
+    { id: 'puff-f', type: 'filter', name: 'breath', ftype: 'lowpass', freq: 900, Q: 0.6 },
+    { id: 'puff-g', type: 'gain', name: 'breath', gain: 0 },
+    { id: 'puff-e', type: 'env', name: 'breath', peak: 1, attack: 0.12, attackCurve: 'lin', decay: 0.6, sustain: 0 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.5 },
+  ], cables: [
+    { from: 'n', to: 'ch-f' }, { from: 'ch-f', to: 'ch-g' }, { from: 'ch-e', to: 'ch-g', port: 'gain' }, { from: 'ch-g', to: 'out' },
+    { from: 'n', to: 'hiss-f' }, { from: 'hiss-f', to: 'hiss-g' }, { from: 'hiss-e', to: 'hiss-g', port: 'gain' }, { from: 'hiss-g', to: 'out' },
+    { from: 'n', to: 'puff-f' }, { from: 'puff-f', to: 'puff-g' }, { from: 'puff-e', to: 'puff-g', port: 'gain' }, { from: 'puff-g', to: 'out' },
+  ] },
+  'DOOR — SERVO': { group: 'DOORS', project: 'pi-nebula', name: 'Door: servo motor (low filter)', kind: 'perc', dur: 0.8, nodes: [
+    { id: 'm-osc', type: 'osc', name: 'motor whine', wave: 'sawtooth', freq: 140, freqMod: 160, voices: 2, detune: 12 },
+    { id: 'spin', type: 'env', name: 'spin up', peak: 1, attack: 0.15, attackCurve: 'lin', decay: 0.002, sustain: 1, hold: 0.45, release: 0.15 },
+    { id: 'grind', type: 'noise', name: 'gear grind', freq: 70, steps: 6, loopLen: 1, rate: 1, level: 0.3 },
+    { id: 'm-g', type: 'gain', name: 'motor', gain: 0 },
+    { id: 'm-e', type: 'env', name: 'loudness', peak: 0.9, attack: 0.08, attackCurve: 'lin', decay: 0.002, sustain: 1, hold: 0.5, release: 0.12 },
+    { id: 'low', type: 'filter', name: 'low filter', ftype: 'lowpass', freq: 650, Q: 0.7 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.088 },
+  ], cables: [
+    { from: 'spin', to: 'm-osc', port: 'freq' }, { from: 'm-osc', to: 'm-g' }, { from: 'grind', to: 'm-g' }, { from: 'm-e', to: 'm-g', port: 'gain' },
+    { from: 'm-g', to: 'low' }, { from: 'low', to: 'out' },
+  ] },
+  'DOOR — ELEVATOR': { group: 'DOORS', project: 'pi-nebula', name: 'Door: RMRF elevator (low filter)', kind: 'mech', dur: 0.9, nodes: [
+    { id: 'whine', type: 'osc', name: 'servo whine', wave: 'triangle', freq: 100, freqMod: 1643.5, voices: 2, detune: 40 },
+    { id: 'whine-g', type: 'gain', name: 'whine', gain: 0.15 },
+    { id: 'env3', type: 'env', name: 'ride', peak: 0.01, attack: 0.6, decay: 0.002, sustain: 1, hold: 0.05, release: 0.15, attackCurve: 'exp' },
+    { id: 'low', type: 'filter', name: 'low filter', ftype: 'lowpass', freq: 650, Q: 0.7 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.425 },
+  ], cables: [
+    { from: 'env3', to: 'whine', port: 'freq' }, { from: 'env3', to: 'whine-g', port: 'gain' },
+    { from: 'whine', to: 'whine-g' }, { from: 'whine-g', to: 'low' }, { from: 'low', to: 'out' },
+  ] },
+  'LIFT — SERVO': { group: 'DOORS', project: 'pi-nebula', name: 'Ramps and lifts: RMRF elevator (low filter)', kind: 'mech', dur: 30, nodes: [
+    { id: 'whine', type: 'osc', name: 'servo whine', wave: 'triangle', freq: 100, freqMod: 1643.5, voices: 2, detune: 40 },
+    { id: 'whine-g', type: 'gain', name: 'whine', gain: 0.15 },
+    { id: 'env3', type: 'env', name: 'ride', peak: 0.01, attack: 1.4, decay: 0.002, sustain: 1, hold: 0, release: 0.464, attackCurve: 'exp' },
+    { id: 'low', type: 'filter', name: 'low filter', ftype: 'lowpass', freq: 650, Q: 0.7 },
+    { id: 'out', type: 'out', name: 'output', gain: 1.6 },
+  ], cables: [
+    { from: 'env3', to: 'whine', port: 'freq' }, { from: 'env3', to: 'whine-g', port: 'gain' },
+    { from: 'whine', to: 'whine-g' }, { from: 'whine-g', to: 'low' }, { from: 'low', to: 'out' },
+  ] },
+  // ════════════════════════════════════════════════════════════════════════════════
+  //  PI NEBULA — FOOTSTEPS (2026-12-01). The game's maker: "some footstep noises might be good too", and of the moon:
+  //  "Yeah a muffled thud for the moon." One step each, noise bursts filtered by what is underfoot (no tones: "impact
+  //  sounds: noise, not tones"), a heel and then the rest of the foot a few hundredths of a second after it. Each has
+  //  one knob, `tone` (-1 .. 1, 0 as written), that moves its filters' middles a little up or down: the game turns it a
+  //  touch for every step, so no two steps are quite the same.
+  //    METAL   the station's and the ships' decks, gratings and ramps: a dull knock and a short ring of the plate
+  //    SAND    soft and crunchy, a grainy hiss over a soft thump
+  //    DIRT    a dull thump, a short knock, a little grit
+  //    MUD     the dry beds' cracked mud: a dry, crisp crackle over a thump
+  //    GRASS   a swish of blades brushed aside over a soft thump
+  //    SPLASH  wading: a slap and a spray
+  //    MOON    a muffled thud, as if felt through the suit: nothing above a few hundred Hz
+  // ════════════════════════════════════════════════════════════════════════════════
+  'STEP — METAL': { group: 'STEPS', project: 'pi-nebula', name: 'Step: metal deck', kind: 'perc', dur: 0.3, nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'th-f', type: 'filter', name: 'thump', ftype: 'lowpass', freq: 220, Q: 0.9 },
+    { id: 'th-g', type: 'gain', name: 'thump', gain: 0 },
+    { id: 'th-e', type: 'env', name: 'heel', peak: 1, attack: 0.002, decay: 0.06, sustain: 0 },
+    { id: 'kn-f', type: 'filter', name: 'knock', ftype: 'bandpass', freq: 1300, Q: 1.4 },
+    { id: 'kn-g', type: 'gain', name: 'knock', gain: 0 },
+    { id: 'kn-e', type: 'env', name: 'heel knock', peak: 0.6, attack: 0.001, decay: 0.035, sustain: 0 },
+    { id: 'k2-e', type: 'env', name: 'toe knock', peak: 0.25, attack: 0.001, decay: 0.03, sustain: 0, delay: 0.055 },
+    { id: 'ri-f', type: 'filter', name: 'ring', ftype: 'bandpass', freq: 3100, Q: 9 },
+    { id: 'ri-g', type: 'gain', name: 'ring', gain: 0 },
+    { id: 'ri-e', type: 'env', name: 'ring', peak: 0.6, attack: 0.001, decay: 0.11, sustain: 0 },
+    { id: 't-kn', type: 'math', name: 'tone→knock', mul: 200 },
+    { id: 't-ri', type: 'math', name: 'tone→ring', mul: 400 },
+    { id: 'out', type: 'out', name: 'output', gain: 1.2 },
+  ], cables: [
+    { from: 'tone', to: 't-kn' }, { from: 't-kn', to: 'kn-f', port: 'freq' }, { from: 'tone', to: 't-ri' }, { from: 't-ri', to: 'ri-f', port: 'freq' },
+    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
+    { from: 'n', to: 'kn-f' }, { from: 'kn-f', to: 'kn-g' }, { from: 'kn-e', to: 'kn-g', port: 'gain' }, { from: 'k2-e', to: 'kn-g', port: 'gain' }, { from: 'kn-g', to: 'out' },
+    { from: 'n', to: 'ri-f' }, { from: 'ri-f', to: 'ri-g' }, { from: 'ri-e', to: 'ri-g', port: 'gain' }, { from: 'ri-g', to: 'out' },
+  ] },
+  'STEP — SAND': { group: 'STEPS', project: 'pi-nebula', name: 'Step: sand', kind: 'perc', dur: 0.3, nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'cr-f', type: 'filter', name: 'crunch', ftype: 'bandpass', freq: 1600, Q: 0.6 },
+    { id: 'cr-g', type: 'gain', name: 'crunch', gain: 0 },
+    { id: 'cr-e', type: 'env', name: 'crunch', peak: 0.7, attack: 0.012, decay: 0.13, sustain: 0 },
+    { id: 'gr', type: 'noise', name: 'grains', freq: 180, steps: 1, loopLen: 1, rate: 1, level: 0.3 },
+    { id: 'gr-g', type: 'gain', name: 'grains', gain: 0.7 },
+    { id: 'th-f', type: 'filter', name: 'thump', ftype: 'lowpass', freq: 180, Q: 0.7 },
+    { id: 'th-g', type: 'gain', name: 'thump', gain: 0 },
+    { id: 'th-e', type: 'env', name: 'thump', peak: 0.7, attack: 0.006, decay: 0.07, sustain: 0 },
+    { id: 't-cr', type: 'math', name: 'tone→crunch', mul: 300 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.93 },
+  ], cables: [
+    { from: 'tone', to: 't-cr' }, { from: 't-cr', to: 'cr-f', port: 'freq' },
+    { from: 'n', to: 'cr-f' }, { from: 'cr-f', to: 'cr-g' }, { from: 'cr-e', to: 'cr-g', port: 'gain' }, { from: 'cr-g', to: 'gr-g' }, { from: 'gr', to: 'gr-g', port: 'gain' }, { from: 'gr-g', to: 'out' },
+    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
+  ] },
+  'STEP — DIRT': { group: 'STEPS', project: 'pi-nebula', name: 'Step: dirt', kind: 'perc', dur: 0.25, nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'th-f', type: 'filter', name: 'thump', ftype: 'lowpass', freq: 240, Q: 0.8 },
+    { id: 'th-g', type: 'gain', name: 'thump', gain: 0 },
+    { id: 'th-e', type: 'env', name: 'heel', peak: 1, attack: 0.002, decay: 0.06, sustain: 0 },
+    { id: 't2-e', type: 'env', name: 'toe', peak: 0.45, attack: 0.002, decay: 0.05, sustain: 0, delay: 0.05 },
+    { id: 'kn-f', type: 'filter', name: 'knock', ftype: 'bandpass', freq: 1000, Q: 1.1 },
+    { id: 'kn-g', type: 'gain', name: 'knock', gain: 0 },
+    { id: 'kn-e', type: 'env', name: 'knock', peak: 0.35, attack: 0.001, decay: 0.03, sustain: 0 },
+    { id: 'gt-f', type: 'filter', name: 'grit', ftype: 'highpass', freq: 2800, Q: 0.7 },
+    { id: 'gt-g', type: 'gain', name: 'grit', gain: 0 },
+    { id: 'gt-e', type: 'env', name: 'grit', peak: 0.12, attack: 0.001, decay: 0.04, sustain: 0, delay: 0.004 },
+    { id: 't-kn', type: 'math', name: 'tone→knock', mul: 150 },
+    { id: 'out', type: 'out', name: 'output', gain: 1.35 },
+  ], cables: [
+    { from: 'tone', to: 't-kn' }, { from: 't-kn', to: 'kn-f', port: 'freq' },
+    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 't2-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
+    { from: 'n', to: 'kn-f' }, { from: 'kn-f', to: 'kn-g' }, { from: 'kn-e', to: 'kn-g', port: 'gain' }, { from: 'kn-g', to: 'out' },
+    { from: 'n', to: 'gt-f' }, { from: 'gt-f', to: 'gt-g' }, { from: 'gt-e', to: 'gt-g', port: 'gain' }, { from: 'gt-g', to: 'out' },
+  ] },
+  'STEP — MUD': { group: 'STEPS', project: 'pi-nebula', name: 'Step: cracked mud', kind: 'perc', dur: 0.25, nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'th-f', type: 'filter', name: 'thump', ftype: 'lowpass', freq: 260, Q: 0.8 },
+    { id: 'th-g', type: 'gain', name: 'thump', gain: 0 },
+    { id: 'th-e', type: 'env', name: 'thump', peak: 1, attack: 0.002, decay: 0.05, sustain: 0 },
+    { id: 'ck-f', type: 'filter', name: 'crackle', ftype: 'bandpass', freq: 1700, Q: 1.2 },
+    { id: 'ck-g', type: 'gain', name: 'crackle', gain: 0 },
+    { id: 'ck-e', type: 'env', name: 'crackle', peak: 0.7, attack: 0.002, decay: 0.07, sustain: 0 },
+    { id: 'cl', type: 'noise', name: 'cracks', freq: 300, steps: 1, loopLen: 1, rate: 1, level: 0.4 },
+    { id: 'cl-g', type: 'gain', name: 'cracks', gain: 0.6 },
+    { id: 'hi-f', type: 'filter', name: 'flakes', ftype: 'bandpass', freq: 3200, Q: 0.9 },
+    { id: 'hi-g', type: 'gain', name: 'flakes', gain: 0 },
+    { id: 'hi-e', type: 'env', name: 'flakes', peak: 0.12, attack: 0.001, decay: 0.05, sustain: 0, delay: 0.01 },
+    { id: 't-ck', type: 'math', name: 'tone→crackle', mul: 250 },
+    { id: 'out', type: 'out', name: 'output', gain: 1.03 },
+  ], cables: [
+    { from: 'tone', to: 't-ck' }, { from: 't-ck', to: 'ck-f', port: 'freq' },
+    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
+    { from: 'n', to: 'ck-f' }, { from: 'ck-f', to: 'ck-g' }, { from: 'ck-e', to: 'ck-g', port: 'gain' }, { from: 'ck-g', to: 'cl-g' }, { from: 'cl', to: 'cl-g', port: 'gain' }, { from: 'cl-g', to: 'out' },
+    { from: 'n', to: 'hi-f' }, { from: 'hi-f', to: 'hi-g' }, { from: 'hi-e', to: 'hi-g', port: 'gain' }, { from: 'hi-g', to: 'out' },
+  ] },
+  'STEP — GRASS': { group: 'STEPS', project: 'pi-nebula', name: 'Step: grass', kind: 'perc', dur: 0.3, nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'sw-f', type: 'filter', name: 'swish', ftype: 'bandpass', freq: 2400, Q: 0.5 },
+    { id: 'sw-g', type: 'gain', name: 'swish', gain: 0 },
+    { id: 'sw-e', type: 'env', name: 'swish', peak: 0.5, attack: 0.025, attackCurve: 'lin', decay: 0.16, sustain: 0 },
+    { id: 'ru', type: 'noise', name: 'rustle', freq: 90, steps: 1, loopLen: 1, rate: 1, level: 0.35 },
+    { id: 'ru-g', type: 'gain', name: 'rustle', gain: 0.65 },
+    { id: 'th-f', type: 'filter', name: 'thump', ftype: 'lowpass', freq: 160, Q: 0.7 },
+    { id: 'th-g', type: 'gain', name: 'thump', gain: 0 },
+    { id: 'th-e', type: 'env', name: 'thump', peak: 0.8, attack: 0.004, decay: 0.06, sustain: 0 },
+    { id: 't-sw', type: 'math', name: 'tone→swish', mul: 400 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.6 },
+  ], cables: [
+    { from: 'tone', to: 't-sw' }, { from: 't-sw', to: 'sw-f', port: 'freq' },
+    { from: 'n', to: 'sw-f' }, { from: 'sw-f', to: 'sw-g' }, { from: 'sw-e', to: 'sw-g', port: 'gain' }, { from: 'sw-g', to: 'ru-g' }, { from: 'ru', to: 'ru-g', port: 'gain' }, { from: 'ru-g', to: 'out' },
+    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
+  ] },
+  'STEP — SPLASH': { group: 'STEPS', project: 'pi-nebula', name: 'Step: wading (splash)', kind: 'perc', dur: 0.4, nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'sl-f', type: 'filter', name: 'slap', ftype: 'bandpass', freq: 650, Q: 0.8 },
+    { id: 'sl-g', type: 'gain', name: 'slap', gain: 0 },
+    { id: 'sl-e', type: 'env', name: 'slap', peak: 0.8, attack: 0.004, decay: 0.08, sustain: 0 },
+    { id: 'sp-f', type: 'filter', name: 'spray', ftype: 'bandpass', freq: 2500, Q: 0.6 },
+    { id: 'sp-g', type: 'gain', name: 'spray', gain: 0 },
+    { id: 'sp-e', type: 'env', name: 'spray', peak: 0.4, attack: 0.015, decay: 0.22, sustain: 0, delay: 0.01 },
+    { id: 'pl-f', type: 'filter', name: 'plop', ftype: 'lowpass', freq: 300, Q: 0.9 },
+    { id: 'pl-g', type: 'gain', name: 'plop', gain: 0 },
+    { id: 'pl-e', type: 'env', name: 'plop', peak: 0.5, attack: 0.003, decay: 0.07, sustain: 0 },
+    { id: 't-sl', type: 'math', name: 'tone→slap', mul: 120 },
+    { id: 't-sp', type: 'math', name: 'tone→spray', mul: 500 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.68 },
+  ], cables: [
+    { from: 'tone', to: 't-sl' }, { from: 't-sl', to: 'sl-f', port: 'freq' }, { from: 'tone', to: 't-sp' }, { from: 't-sp', to: 'sp-f', port: 'freq' },
+    { from: 'n', to: 'sl-f' }, { from: 'sl-f', to: 'sl-g' }, { from: 'sl-e', to: 'sl-g', port: 'gain' }, { from: 'sl-g', to: 'out' },
+    { from: 'n', to: 'sp-f' }, { from: 'sp-f', to: 'sp-g' }, { from: 'sp-e', to: 'sp-g', port: 'gain' }, { from: 'sp-g', to: 'out' },
+    { from: 'n', to: 'pl-f' }, { from: 'pl-f', to: 'pl-g' }, { from: 'pl-e', to: 'pl-g', port: 'gain' }, { from: 'pl-g', to: 'out' },
+  ] },
+  'STEP — MOON': { group: 'STEPS', project: 'pi-nebula', name: 'Step: the moon (a muffled thud)', kind: 'perc', dur: 0.3, nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'th-f', type: 'filter', name: 'thud', ftype: 'lowpass', freq: 220, Q: 1.4 },
+    { id: 'th-g', type: 'gain', name: 'thud', gain: 0 },
+    { id: 'th-e', type: 'env', name: 'thud', peak: 1.2, attack: 0.004, decay: 0.11, sustain: 0 },
+    { id: 'bo-f', type: 'filter', name: 'body', ftype: 'bandpass', freq: 400, Q: 0.8 },
+    { id: 'bo-g', type: 'gain', name: 'body', gain: 0 },
+    { id: 'bo-e', type: 'env', name: 'body', peak: 0.7, attack: 0.003, decay: 0.06, sustain: 0 },
+    { id: 't-th', type: 'math', name: 'tone→thud', mul: 30 },
+    { id: 'out', type: 'out', name: 'output', gain: 1.2 },
+  ], cables: [
+    { from: 'tone', to: 't-th' }, { from: 't-th', to: 'th-f', port: 'freq' },
+    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
+    { from: 'n', to: 'bo-f' }, { from: 'bo-f', to: 'bo-g' }, { from: 'bo-e', to: 'bo-g', port: 'gain' }, { from: 'bo-g', to: 'out' },
   ] },
   // ── end of PI NEBULA ──
 };

@@ -17,11 +17,11 @@
 //   sound.alarm({ at, volume, near, far, group, notes, beat })   -> { stop() } | null (as play). A sound made here, with
 //       no file: an alarm of two notes, turn and turn about (`notes` in Hz, `beat` seconds each), until it is stopped.
 //       The game's maker (2026-11-18, of the Miner flown into another ship's hangar): "you would hear an alarm".
-//   sound.patch(name, { at, volume, group, near, far, fade, values, most })   -> { stop(fade), set(id, v), volume(v),
+//   sound.patch(name, { at, volume, group, near, far, rolloff, fade, values, most })   -> { stop(fade), set(id, v), volume(v),
 //       move(at) } | null (as play). A SOUND LAB PATCH, by its name, played with the Sound Lab's engine (the game's copy,
 //       src/audio/patch.js, made by the lab's sync script; the names: src/sounds.js). Into a volume group ('effects'
-//       unless given), from a point in the world when `at` is given (softer with distance as a clip is; move(at) as it
-//       goes), under the HUD's volume and mute, nothing before the first touch. fade: seconds it takes to come in;
+//       unless given), from a point in the world when `at` is given (softer with distance as a clip is, rolloff as play's;
+//       move(at) as it goes), under the HUD's volume and mute, nothing before the first touch. fade: seconds it takes to come in;
 //       values: { id: v } its value nodes (an engine's 'rpm') as it starts; set(id, v) moves one while it plays (eased by
 //       the engine over 50 ms); most: seconds after which it is stopped whatever happens (a drone that must not run on).
 //       A patch with an envelope ends by itself; one without (an engine) plays until stop(fade). A name not in the copy
@@ -127,7 +127,7 @@ function makeSound() {
   // (a patch with some of its value nodes set as it starts: a copy, made once a start)
   const withValues = (P, values) => ({ ...P, nodes: P.nodes.map((n) => (n.type === 'value' && n.id in values ? { ...n, value: values[n.id] } : n)) });
   S.audible = () => !!ctx && ctx.state === 'running' && level() > 0;
-  S.patch = (name, { at = null, volume = 1, group = 'effects', near = 1.5, far = 28, fade = 0, values = null, most = 0 } = {}) => {
+  S.patch = (name, { at = null, volume = 1, group = 'effects', near = 1.5, far = 28, rolloff = ROLLOFF, fade = 0, values = null, most = 0 } = {}) => {
     if (!ctx || ctx.state !== 'running' || !level()) return null;
     const lib = engineNow(); if (!lib) return null;
     const P = lib.PATCH_PRESETS[name];
@@ -146,7 +146,7 @@ function makeSound() {
       const t = ctx.currentTime, vol = Math.max(0, volume);
       g = ctx.createGain();
       if (fade > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + fade); } else g.gain.value = vol;
-      pan = at ? placed(g, at, near, far) : null;
+      pan = at ? placed(g, at, near, far, rolloff) : null;
       (pan || g).connect(groups[gr]);
       v = E.playPatch(ctx, null, g, null, values ? withValues(P, values) : P, () => done(0.2));
     } catch (e) {
