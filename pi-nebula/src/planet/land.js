@@ -39,7 +39,7 @@ export const WIDTH = 2048, SAMPLES = 1024;
 export const BED_UNDER_LANDING = true;
 // what is new in the land this round (the short spires, the beds) stands no nearer the landing place than this (its
 // outermost foot, metres): the land within 140 m of it is as it was (but for the bed under it on a dry-bed world)
-export const KEEP_NEW = 142, CAP_IN = 60;
+export const KEEP_NEW = 142;
 // THE WATER (PLANETS 3 ruling 8): the oasis pools' ring of plants (to `grow` metres past the shore) and of pines (`woods`
 // metres out, as thick as `thick`)
 export const WATER = { oasis: { grow: 24, woods: [5, 26], thick: 0.85 } };
@@ -101,25 +101,6 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
     ctx.stack = new Float32Array(N * N);
     const stacks = stackList(ctx, landing, { ...K.raised, keep: Math.max(K.raised.keep, KEEP_NEW) }, ctx.feature, ctx.raisedList); raise(ctx, stacks);
     ctx.counts.stacks = stacks.length; ctx.raisedList = ctx.raisedList.concat(stacks);
-  }
-  // THE CANYON'S STEPS HARD-EDGED (src/planet/kinds.js CANYON_CAP): laid on past the landing place's keep, coming in over
-  // `CAP_IN` metres, not on the mesas and spires (they stand on the land as it was), so where all of them stand, the
-  // landing place and the land within 140 m of it are as they were
-  if (ctx.capSteps) {
-    // (all of it but in a square round the landing place; in that, eased in by the distance)
-    const C = ctx.capSteps, Rr = ctx.raised, far = KEEP_NEW + CAP_IN, m = N - 1, h = N >> 1;
-    const n = Math.ceil(far / T) + 1, ci = Math.round((landing.x + P / 2) / T) & m, cj = Math.round((landing.z + P / 2) / T) & m;
-    for (let j = 0, k = 0; j < N; j++) {
-      const inJ = Math.abs(((j - cj + h) & m) - h) <= n;
-      for (let i = 0; i < N; i++, k++) {
-        if (C[k] === 0) continue;
-        if (inJ && Math.abs(((i - ci + h) & m) - h) <= n) {
-          const d = Math.hypot(wrapD(-P / 2 + i * T - landing.x, P), wrapD(-P / 2 + j * T - landing.z, P)); if (d <= KEEP_NEW) continue;
-          H[k] += C[k] * smoothT(KEEP_NEW, far, d) * (1 - Rr[k]);
-        } else H[k] += C[k] * (1 - Rr[k]);
-      }
-    }
-    ctx.capSteps = null;
   }
   // THE BEDS AND THE WATER (PLANETS 3, a dry-bed world; a pond, lake or oasis world: the same stamp, a lake's with a
   // shallow bowl under its level and the water drawn over it, src/planet/water.js): after all the raised land, from

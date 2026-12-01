@@ -54,16 +54,6 @@ export function blur(src, N, r, passes = 2) {
   }
   return a;
 }
-// the same as blur(src, N, 1, 2), quicker and in place: three samples each way, twice along the rows and down the columns
-// (N a power of two), wrapping round
-export function blur3(src, N) {
-  const m = N - 1, w = 1 / 3, a = src, b = new Float32Array(N * N);     // (in place: src is blurred and handed back)
-  for (let p = 0; p < 2; p++) {
-    for (let j = 0; j < N; j++) { const r = j * N; for (let i = 0; i < N; i++) b[r + i] = (a[r + ((i - 1) & m)] + a[r + i] + a[r + ((i + 1) & m)]) * w; }
-    for (let j = 0; j < N; j++) { const r = j * N, u = ((j - 1) & m) * N, d = ((j + 1) & m) * N; for (let i = 0; i < N; i++) a[r + i] = (b[u + i] + b[r + i] + b[d + i]) * w; }
-  }
-  return a;
-}
 // how steep the ground is at each sample: rise over run (0 level, 1 is 45 degrees)
 export function steepness(ctx) {
   const { N, H, T } = ctx, out = new Float32Array(N * N), m = N - 1;
