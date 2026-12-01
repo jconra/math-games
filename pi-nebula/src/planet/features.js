@@ -108,7 +108,7 @@ export const LAKE = { bowl: 11, deepest: 0.8 };
 const sampleAt = (H, N, P, x, z) => { const T = P / N, fx = (x + P / 2) / T, fz = (z + P / 2) / T, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, m = N - 1; const a = H[(iz & m) * N + (ix & m)], b = H[(iz & m) * N + ((ix + 1) & m)], c = H[((iz + 1) & m) * N + (ix & m)], d = H[((iz + 1) & m) * N + ((ix + 1) & m)]; return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz; };
 const NEAR_TRIES = 300;
 export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', name = 'basins', others = []) {
-  const { N, P, T, H, seed } = ctx, R = rng(subSeed(seed, name)), wrap = (d) => d - P * Math.round(d / P), list = [];
+  const { N, P, T, H, seed } = ctx, R = rng(subSeed(seed, name)), wrap = (d) => d - P * Math.round(d / P), list = [], out = basinShape(seed);
   const low = blur(H, N, Math.round(10 / T), 2);
   const want = F.count[0] + Math.floor(R() * (F.count[1] - F.count[0] + 1)), uneven = BASIN.uneven[kind] || 18;
   const free = (x, z, reach) => {
@@ -134,11 +134,15 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
     let rim = Infinity, top = -Infinity;
     for (let q = 0; q < 32; q++) { const c = Math.cos(q * 0.19635), s = Math.sin(q * 0.19635); for (const f of [1.0, 1.25, 1.5]) { const h = sampleAt(H, N, P, x + c * r * f, z + s * r * f); rim = Math.min(rim, h); if (f === 1.0) top = Math.max(top, h); } }
     if (top - rim > uneven) continue;
+    // (its whole bank reaches further, out to its outer edge, a small pond's 2.5 to 4.5 times its middle's size: the stamp
+    // takes its level down to the lowest land on it (stampBasins); one whose bank reaches down a drop, so far that would
+    // cut it deeper into the land than a hillside may, is not made there: read only where it would be taken)
+    const steep = () => top - bankLow(ctx, { x, z, r, edge, reach }, out) > uneven;
     // ("with hills and varied terrain around them": the land 30 m past its bank on average at least `hills` metres over it;
     // short of enough such places, the best of the rest)
     let ring = 0; for (let q = 0; q < 24; q++) ring += sampleAt(H, N, P, x + Math.cos(q * 0.2618) * (reach + 30), z + Math.sin(q * 0.2618) * (reach + 30)); ring = ring / 24 - (rim - BASIN.under);
     const b0 = { type: F.basin, x: wrap(x), z: wrap(z), r, edge, reach, level: rim - BASIN.under, depth: F.depth || 0, turn, ring };
-    if (ring < BASIN.hills && !near) { if (!spare.length || spare[0].ring < ring) spare.unshift(b0); continue; }
+    if (ring < BASIN.hills && !near) { if ((!spare.length || spare[0].ring < ring) && !steep()) spare.unshift(b0); continue; }
     const b = { type: F.basin, x: wrap(x), z: wrap(z), r, edge, reach, level: rim - BASIN.under, depth: F.depth || 0, turn };
     // (the one in sight of the landing place: lower than it where the land allows)
     // (THE WATER's, PLANETS 3 ruling 8: of all the places tried, the one she looks down onto most steeply from beside the
@@ -148,10 +152,11 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
       // (in sight: the most steeply looked down onto, the nearer the better; none in sight: the one nearest her own
       // level a little below it, on her own step of the land, not down a canyon or behind a hill's shoulder)
       const score = seen ? 2 + Math.min(0.15, drop / Math.max(1, d - b.r)) - d / 4000 : -Math.abs(drop - 3) / 20 - d / 4000;
-      if (!nearBest || score > nearBest.score) nearBest = { b, score };
+      if ((!nearBest || score > nearBest.score) && !steep()) nearBest = { b, score };
       continue;
     }
-    if (near && b.level > landing.y - 2) { if (!fallback) fallback = b; continue; }
+    if (near && b.level > landing.y - 2) { if (!fallback && !steep()) fallback = b; continue; }
+    if (steep()) continue;
     list.push(b);
   }
   if (nearBest && !list.includes(nearBest.b)) { nearBest.b.view = true; list.unshift(nearBest.b); }
@@ -184,20 +189,43 @@ export function basinShape(seed) {
   const { wu, wv, bite } = basinNoise(seed);
   return (b, x, z, u, v) => outside(b, x, z, wu(u, v), wv(u, v), bite(u, v));
 }
+// the lowest land over a basin's bank (its samples from its ragged outline out to its bank's outer edge)
+function bankLow(ctx, b, out) {
+  const { N, P, T, H } = ctx, m = N - 1, n = Math.ceil(b.reach / T), ci = Math.round((b.x + P / 2) / T), cj = Math.round((b.z + P / 2) / T);
+  let low = Infinity;
+  for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+    const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii;
+    if (H[k] >= low) continue;
+    const x = (ci + di) * T - P / 2 - b.x, z = (cj + dj) * T - P / 2 - b.z;
+    if (Math.hypot(x, z) > b.reach) continue;
+    const e = out(b, x, z, ii / N, jj / N);
+    if (e > 0 && e <= b.edge) low = H[k];
+  }
+  return low;
+}
 const basinNoise = (seed) => ({ wu: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wu') }), wv: fbm({ cells: 22, n: 3, seed: subSeed(seed, 'bed wv') }), bite: fbm({ cells: 70, n: 2, seed: subSeed(seed, 'bed bite') }) });
 const outside = (b, x, z, nu, nv, nb) => { const A = b.r * BASIN.warp * 1.6 * (b.warp ?? 1); return Math.hypot(x + nu * A, z + nv * A) - b.r * (1 + BASIN.bite * nb); };
 // stamp them into the heights; ctx.bedE: how far outside the nearest outline each sample is (metres, under 0 inside;
 // 1e9 far from any); a lake's bowl under its level (at most `depth`, shallow by its shore)
+// (each one's level first taken down to the lowest land over its whole bank, out to the bank's outer edge, less `under`:
+// the circles basinList reads reach 1.5 times its middle's size, a small pond's bank 2.5 to 4.5, and where the land fell
+// away past them the bank was held up to the level, a small dam; not the bed under the landing place, at its own level)
 export function stampBasins(ctx, list) {
   const { N, P, T, H, seed } = ctx, m = N - 1, out = basinShape(seed);
   ctx.bedE = ctx.bedE || new Float32Array(N * N).fill(1e9);
   for (const b of list) {
-    const n = Math.ceil(b.reach / T), ci = Math.round((b.x + P / 2) / T), cj = Math.round((b.z + P / 2) / T);
+    const n = Math.ceil(b.reach / T), ci = Math.round((b.x + P / 2) / T), cj = Math.round((b.z + P / 2) / T), ks = new Int32Array((2 * n + 1) ** 2), es = new Float32Array(ks.length);
+    let low = Infinity, c = 0;
     for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
       const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii, x = (ci + di) * T - P / 2 - b.x, z = (cj + dj) * T - P / 2 - b.z;
       if (Math.hypot(x, z) > b.reach) continue;
       const e = out(b, x, z, ii / N, jj / N);
       if (e > b.edge) continue;
+      ks[c] = k; es[c++] = e; if (e > 0 && H[k] < low) low = H[k];
+    }
+    if (!b.landing && low - BASIN.under < b.level) b.level = low - BASIN.under;
+    for (let q = 0; q < c; q++) {
+      const k = ks[q], e = es[q];
       if (e <= 0) H[k] = b.level - (b.depth ? Math.min(b.depth, LAKE.deepest) * smooth(0, LAKE.bowl, -e) : 0);
       else {
         const t = e / b.edge, w = 1 - t * t * (3 - 2 * t), eased = b.level + (H[k] - b.level) * (1 - w);

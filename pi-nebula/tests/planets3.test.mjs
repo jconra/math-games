@@ -225,9 +225,12 @@ test('the dry beds: on the dry-bed worlds only, completely flat, in hollows with
   for (const [kind, seed] of [['meadow', 2], ['meadow', 7], ['canyon', 4], ['canyon', 1], ['canyon', 37]]) assert.equal(makeLand(seed, { kind, n: 256 }).basins.length, 0);
   // the 2 km edge: a bed stamped across it is flat on both sides
   const L = makeLand(43, { kind: 'meadow', n: 512 }), ctx = { N: L.N, P: WIDTH, T: L.gap, H: Float32Array.from(L.H), seed: 43 };
-  stampBasins(ctx, [{ type: 'bed', x: 1020, z: 0, r: 30, edge: 15, reach: 60, level: 3, depth: 0, turn: 0 }]);
+  const across = { type: 'bed', x: 1020, z: 0, r: 30, edge: 15, reach: 60, level: 3, depth: 0, turn: 0 };
+  stampBasins(ctx, [across]);
   const at = (x, z) => { const T = L.gap, i = Math.round((x + WIDTH / 2) / T) & (L.N - 1), j = Math.round((z + WIDTH / 2) / T) & (L.N - 1); return ctx.H[j * L.N + i]; };
-  for (const x of [1000, 1010, 1022, 1024, 1030, 1040]) for (const z of [-10, 0, 10]) assert.equal(at(x, z), 3, `across the edge at x ${x}`);
+  // (its level no higher than asked: taken down to its bank's lowest land, if lower)
+  assert.ok(across.level <= 3);
+  for (const x of [1000, 1010, 1022, 1024, 1030, 1040]) for (const z of [-10, 0, 10]) assert.equal(at(x, z), across.level, `across the edge at x ${x}`);
 });
 
 // THE BED UNDER THE LANDING PLACE'S BANK (the second reader, rigs/review-1130c/REVIEW.md 1): held up to the landing

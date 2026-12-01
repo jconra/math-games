@@ -108,5 +108,7 @@ test('water stamped across the land\'s 2 km edge is the same on both sides', () 
   const b = { type: 'lake', x: 1015, z: 0, r: 20, edge: 14, reach: 50, level: 3, depth: 0.8, turn: 0 };
   stampBasins(ctx, [b]);
   const at = (x, z) => { const T = L.gap, i = Math.round((x + WIDTH / 2) / T) & (L.N - 1), j = Math.round((z + WIDTH / 2) / T) & (L.N - 1); return ctx.H[j * L.N + i]; };
-  for (const x of [1010, 1020, 1024, 1026, 1028]) for (const z of [-4, 0, 4]) { assert.ok(at(x, z) < 3 && at(x, z) >= 3 - LAKE.deepest - 1e-4, `across the edge at x ${x}`); assert.equal(at(x, z), at(x - WIDTH, z)); }
+  // (its level no higher than asked: taken down to its bank's lowest land, if lower)
+  assert.ok(b.level <= 3);
+  for (const x of [1010, 1020, 1024, 1026, 1028]) for (const z of [-4, 0, 4]) { assert.ok(at(x, z) < b.level && at(x, z) >= b.level - LAKE.deepest - 1e-4, `across the edge at x ${x}`); assert.equal(at(x, z), at(x - WIDTH, z)); }
 });

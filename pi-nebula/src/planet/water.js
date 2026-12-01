@@ -43,7 +43,7 @@ void main() {
 
 const FRAG = /* glsl */`
 ${HEIGHT_GLSL}
-uniform sampler2D uL, uDetail;
+uniform sampler2D uL, uDetail, uMK;
 uniform vec3 uWater, uShore, uSunDir, uSunCol, uAmbSky, uAmbGround; uniform float uAmbPow, uTime;
 varying vec3 vWorld; varying float vDist;
 ${SKY_GLSL}
@@ -56,6 +56,9 @@ void main() {
   // how deep it is here: its level over the ground (the heights as the ground has them); dry, nothing
   float depth = vWorld.y - heightAt(vWorld.xz, 0.0);
   if (depth <= 0.0) discard;
+  // (and only where the beds' and lakes' mark says water may be, its nearest sample as land.waterAt reads it: past a
+  // bank the land may lie under the level, and there it is dry land)
+  if (texelFetch(uMK, ivec2(floor((vWorld.xz + 0.5 * uP) / uT + 0.5)) & ivec2(int(uN) - 1), 0).r == 0.0) discard;
   vec2 uv = (vWorld.xz + 0.5 * uP) / uP + 0.5 / uN;
   vec4 L = texture2D(uL, uv);
   // the ripples: the grain picture read at two sizes, sliding slowly two ways, fading with distance
@@ -120,7 +123,7 @@ export function makeWater({ land, look, ground, quality = 'medium' }) {
   const shore = new THREE.Color().copy(col(look.grass || look.dust)).lerp(col(look.rock), 0.35).multiplyScalar(0.5);
   // (the ground's own uniforms, shared, so the heights, the light, the sky and the haze are the ground's exactly)
   const U = {};
-  for (const k of ['uH', 'uN', 'uT', 'uP', 'uL', 'uDetail', 'uCam', 'uCurve', 'uHaze', 'uHazeH', 'uHazeBase', 'uSunDir', 'uSunCol', 'uAmbSky', 'uAmbGround', 'uAmbPow',
+  for (const k of ['uH', 'uN', 'uT', 'uP', 'uL', 'uDetail', 'uMK', 'uCam', 'uCurve', 'uHaze', 'uHazeH', 'uHazeBase', 'uSunDir', 'uSunCol', 'uAmbSky', 'uAmbGround', 'uAmbPow',
     'skyHorizon', 'skyZenith', 'cloudOn', 'cloudCover', 'cloudSoft', 'cloudScale', 'cloudHeight', 'cloudSpeed', 'skyTime', 'sunDirSky', 'skyToward', 'glowCol', 'sunDisc', 'cloudLit', 'cloudLitAway', 'moonDir', 'starAmt', 'moonAmt']) if (G[k]) U[k] = G[k];
   Object.assign(U, { uWater: { value: col(look.water || look.dark) }, uShore: { value: shore }, uTime: { value: 0 } });
   const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: U, transparent: true, depthWrite: false,
