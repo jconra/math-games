@@ -60,13 +60,15 @@
 import { playPatch } from './patch.js';
 import { brookSamples } from './nature.js';
 import { bakedBand, openNote, bakedSecs } from './bake.js';
+// (the farm animals' clips, who calls and how, the cows' bursts and the numbers every clip is played by: plain, in
+// src/audio/animalsounds.js, which Pi Nebula's planets read too; CLIPS, SOURCES, BURST and AMB below are made from them)
+import { ANIMAL_CLIPS, ANIMAL_SOURCES, COW_BURST, FIRST_COWS, CALLS, PANNER, pickFrom, clipExt, airCut, burstPlan } from './animalsounds.js';
+export { clipExt, airCut, burstPlan };
 
 // ── THE CLIPS (sounds/<name>.ogg|.m4a): each one's level (they are all made about as loud: -18 LUFS; the two marked
 // quieter were left a few dB softer rather than squashed) and, for a rare one, the seconds before it may play again
 export const CLIPS = {
-  chicken_hen_clucks: { level: 1 }, chicken_hen_squawk: { level: 1.35 }, chicken_rooster: { level: 0.8, rare: 100 },
-  cow_moo_1: { level: 1 }, cow_herd_distant: { level: 1, rare: 70 },
-  sheep_baa_1: { level: 0.9 }, sheep_baa_2: { level: 0.9 }, sheep_baa_3: { level: 0.9 },
+  ...ANIMAL_CLIPS,   // (the hens', the cows' and the sheep's: animalsounds.js)
   horse_snort: { level: 0.9 }, horse_whinny_1: { level: 0.85, rare: 40 }, horse_whinny_2: { level: 0.85, rare: 40 },
   // (ones that couldn't reach the others' loudness without their peaks clipping in the file have the rest as their level)
   horse_snort_2: { level: 0.9, lazy: true }, horse_snort_3: { level: 0.9, lazy: true }, horse_snort_4: { level: 0.9, lazy: true },
@@ -83,16 +85,17 @@ export const CLIPS = {
   dog_woof: { level: 0.85 },                                                // (a small dog's: the pug's)
 };
 
+// (level, voices, slower, gap, rate, loud and air: animalsounds.js CALLS, the numbers every clip is played by)
 export const AMB = {
-  level: 0.55,              // the whole bus into the game's master volume
+  level: CALLS.level,       // the whole bus into the game's master volume
   duck: { music: 0.5, voice: 0.35 },   // how far the bus dips (share) under the action music at full, and under Hob
   indoor: { level: 0.45, cut: 650 },   // inside the cabin: this much quieter, and nothing above `cut` Hz (through the walls)
-  voices: { gaming: 7, normal: 6, potato: 3 },   // clips sounding at once at most
-  slower: { gaming: 1, normal: 1, potato: 1.6 }, // the gaps between sounds are this much longer
-  gap: 0.9,                 // seconds at least between one call starting and the next one's (bursts excepted)
-  rate: [0.94, 1.06],       // each clip a touch faster or slower (its pitch with it)
-  loud: [0.8, 1.1],         // ... and a touch louder or softer
-  air: { from: 25, top: 16000, low: 1800 },   // past `from` m the air dulls a sound: its top falls toward `low` Hz
+  voices: CALLS.voices,     // clips sounding at once at most
+  slower: CALLS.slower,     // the gaps between sounds are this much longer
+  gap: CALLS.gap,           // seconds at least between one call starting and the next one's (bursts excepted)
+  rate: CALLS.rate,         // each clip a touch faster or slower (its pitch with it)
+  loud: CALLS.loud,         // ... and a touch louder or softer
+  air: CALLS.air,           // past `from` m the air dulls a sound: its top falls toward `low` Hz
   panner: 'equalpower',
 };
 
@@ -103,12 +106,7 @@ const WHINNIES = [['horse_whinny_1', 1], ['horse_whinny_2', 1], ['horse_whinny_3
 // Who calls, how often (seconds between, at random), the clips [name, weight], how far off it can be heard at all (far,
 // metres from the player) and how near it is at full loudness (ref: softer as 1 / distance past it)
 export const SOURCES = {
-  hens:      { every: [5, 12],   far: 34,  ref: 3,  level: 0.8, clips: [['chicken_hen_clucks', 1]] },
-  rooster:   { every: [60, 140], far: 120, ref: 6,  level: 1,   clips: [['chicken_rooster', 1]] },
-  squawk:    { far: 30, ref: 3, level: 0.75, clips: [['chicken_hen_squawk', 1]], again: 4 },
-  sheep:     { every: [9, 22],   far: 75,  ref: 5,  level: 0.85, clips: [['sheep_baa_1', 1], ['sheep_baa_2', 1], ['sheep_baa_3', 1]] },
-  cows:      { far: 130, ref: 8, level: 0.95, clips: [['cow_moo_1', 1]] },               // (in bursts: BURST.cows)
-  herd:      { every: [70, 160], far: 420, near: 110, ref: 70, level: 0.7, clips: [['cow_herd_distant', 1]] },
+  ...ANIMAL_SOURCES,   // (hens, rooster, squawk, sheep, cows (in bursts: BURST.cows), herd: animalsounds.js)
   horses:    { every: [14, 34],  far: 60,  ref: 4,  level: 0.8, clips: IDLE_HORSE },
   myHorse:   { every: [20, 50],  far: 40,  ref: 3,  level: 0.75, clips: IDLE_HORSE },
   whistled:  { far: 999, ref: 16, level: 0.85, clips: WHINNIES },     // (the player's horse answering the whistle: after: seconds before it does)
@@ -129,9 +127,9 @@ export const SOURCES = {
 // The bursts: how long the quiet lasts after one (seconds, at random), how many answer (at most), and how soon after
 // the one before each answer starts (seconds: the cows overlap, a dog waits for its last bark to end)
 export const BURST = {
-  cows: { quiet: [35, 120], answers: [0, 3], after: [0.5, 3.2], rate: [0.8, 1.15], calf: [1.1, 1.15], loud: [0.55, 1.05] },
+  cows: COW_BURST,   // (animalsounds.js)
   dogs: { quiet: [50, 150], answers: [1, 3], after: [0.15, 0.9] },   // (a dog's "after" counts from the end of its last bark)
-  first: { cows: [8, 25], dogs: [20, 45] },   // seconds into the ride before the first burst may come
+  first: { cows: FIRST_COWS, dogs: [20, 45] },   // seconds into the ride before the first burst may come
 };
 
 // where in each horse's Walk and Gallop clip a hoof lands (share of the clip; measured on the lower legs and feet:
@@ -248,28 +246,13 @@ export function hoofShots() {
 }
 
 // ── PURE HELPERS ─────────────────────────────────────────────────────────────────────────────────────────────────
-// the file kind this browser can play: Ogg Vorbis where it can (Chrome, Firefox, Edge), else AAC in .m4a (Safari)
-export function clipExt(canPlayType) {
-  try { if (canPlayType && /^(probably|maybe)$/.test(canPlayType('audio/ogg; codecs="vorbis"'))) return '.ogg'; } catch (e) { /* no audio element */ }
-  return '.m4a';
-}
+// (clipExt: the file kind this browser can play; airCut(d): the top the air leaves a sound d metres off; burstPlan(most,
+// rand): a burst's calls: animalsounds.js, exported from here as before)
 // a clip from a list of [name, weight]: never one that played last (unless it is the only one, or repeat is true), and
 // never a rare one still inside its wait (lastAt: { name: when it last played, seconds }); null if none may play now
+// (animalsounds.js pickFrom, over the town's CLIPS)
 export function pickClip(list, last, now = 0, lastAt = {}, rand = Math.random, repeat = false) {
-  const ok = list.filter(([n, w]) => {
-    const c = CLIPS[n]; if (!c || !(w > 0)) return false;
-    return !(c.rare && lastAt[n] != null && now - lastAt[n] < c.rare);
-  });
-  // (no clip twice running, but only when another clip of the same weight can stand in for it: a heavy common clip
-  // after itself is fine, else every snort would force a whinny and the rare ones would play far more than weighted)
-  const lw = (ok.find(([n]) => n === last) || [])[1];
-  const twin = lw != null && ok.some(([n, w]) => n !== last && w === lw);
-  const fresh = twin && !repeat ? ok.filter(([n]) => n !== last) : ok;
-  if (!fresh.length) return null;
-  const total = fresh.reduce((a, [, w]) => a + w, 0);
-  let r = rand() * total;
-  for (const [n, w] of fresh) { r -= w; if (r < 0) return n; }
-  return fresh[fresh.length - 1][0];
+  return pickFrom(CLIPS, list, last, now, lastAt, rand, repeat);
 }
 // whether a clip's play head went past `at` (a share of the clip) between two looks, wrapping round the loop's end
 export function crossed(last, now, at) {
@@ -281,24 +264,9 @@ export function duckOf({ music = 0, voice = false, indoor = false } = {}) {
   const m = Math.max(0, Math.min(1, music));
   return (1 - AMB.duck.music * m) * (voice ? 1 - AMB.duck.voice : 1) * (indoor ? AMB.indoor.level : 1);
 }
-// the top (Hz) the air leaves a sound d metres off: all of it up close, duller and duller further away
-export function airCut(d) {
-  const A = AMB.air;
-  if (!(d > A.from)) return A.top;
-  return Math.max(A.low, A.top * Math.pow(A.from / d, 1.1));
-}
-// a burst's calls: [{ who: 0 for the one that starts, 1.. for the ones that answer }], n answers at most (the first
-// always comes; fewer answer more often than many)
 // the creek's sound, made sample by sample into a loop (src/audio/nature.js: BROOK holds its settings, tuned by ear on
 // the Sound Lab's creek page): thousands of tiny bubbles, a few bigger gurgles, a faint fizz of spray, the top softened
 export { brookSamples, BROOK } from './nature.js';
-
-export function burstPlan(most, rand = Math.random) {
-  const out = [{ who: 0 }];
-  let n = 0; while (n < most && rand() < 0.62) n++;
-  for (let i = 1; i <= n; i++) out.push({ who: i });
-  return out;
-}
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const GAME = new URL('../../', import.meta.url).href;     // (src/audio/ -> the game's folder)
@@ -345,11 +313,11 @@ export function makeAmbience({ audio, W, tier = W && W.tier, base = GAME }) {
   const dist = (p) => (here ? Math.hypot(p.x - here.x, p.z - here.z) : 0);
   // a place in the world to play from: panner (softer with distance) and, far off, the air's dulling, into the bus
   const panner = (ref, at) => {
-    const p = ctx.createPanner(); p.panningModel = AMB.panner; p.distanceModel = 'inverse';
-    p.refDistance = ref; p.rolloffFactor = 1; p.maxDistance = 10000;
+    const p = ctx.createPanner(); p.panningModel = AMB.panner; p.distanceModel = PANNER.model;
+    p.refDistance = ref; p.rolloffFactor = PANNER.rolloff; p.maxDistance = PANNER.max;
     if (p.positionX) { p.positionX.value = at.x; p.positionY.value = at.y; p.positionZ.value = at.z; } else p.setPosition(at.x, at.y, at.z);
     const f = airCut(dist(at));
-    if (f < AMB.air.top) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f; lp.Q.value = 0.5; p.connect(lp).connect(bus); p.air = lp; }
+    if (f < AMB.air.top) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f; lp.Q.value = PANNER.airQ; p.connect(lp).connect(bus); p.air = lp; }
     else p.connect(bus);
     return p;
   };
