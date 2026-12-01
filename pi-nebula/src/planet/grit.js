@@ -15,8 +15,9 @@
 export const GRIT = {
   size: 512,
   far: 26,                // metres: gone by here (only on the best quality: on a phone's it read as polka dots)
-  // one layer of it, no stones, on the medium level too (a phone's: a touch screen gets medium, src/station.js): PLANETS 3,
-  // measured within +0.2 ms on the phone view slowed 4x (rigs/planets-3/cost: on foot -0.1 to +0.1 over seven worlds)
+  // one layer of it, no stones, on the medium level too (a phone's: a touch screen gets medium, src/station.js) on the
+  // alien worlds (not the moon or the Earth worlds: src/planet/ground.js): PLANETS 3, measured within +0.2 ms on the
+  // phone view slowed 4x (rigs/planets-3/cost: on foot -0.1 to +0.1 over seven worlds)
   medium: true,
   scales: [1.9, 0.62],    // metres across one repeat of the picture, the two layers
   kinds: {

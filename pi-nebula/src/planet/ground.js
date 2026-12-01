@@ -405,14 +405,15 @@ export function makeGround({ renderer, land, look, quality = 'medium', sky = nul
   const hTex = heightTexture(land), nmTex = byteTexture(land.NM, land.N, aniso), detail = detailTexture(aniso);
   // (the mesas' own bands, on a kind whose bands are only its mesas': the raised land's mark in land.EX)
   const bandsRaised = land.kind.bands === 'raised', exTex = bandsRaised ? byteTexture(land.EX, land.N, aniso) : null;
+  // (the world's own ground underfoot and grain: src/planet/kinds.js groundOf; none on the moon and the two Earth worlds)
+  const own = land.kind.air ? groundOf(land.seed, land.kind) : null, grain = (own && own.grain) || GRAIN0;
   // (the ground underfoot: made only on the level that draws it)
   // (and on the medium level, a phone's, one layer of it with no stones, when GRIT.medium says so: PLANETS 3 ruling 3,
-  // only if it costs a phone's frame no more than 0.2 ms)
-  const gritLite = !!(Q.fine && quality === 'medium' && (GRIT.medium || globalThis.PLANET_GRIT_MEDIUM) && !lookOff('grit') && !lookOff('gritMedium'));
+  // only if it costs a phone's frame no more than 0.2 ms; only on the alien worlds, with a ground of their own: the moon
+  // and the Earth worlds stay as they were on a phone)
+  const gritLite = !!(own && Q.fine && quality === 'medium' && (GRIT.medium || globalThis.PLANET_GRIT_MEDIUM) && !lookOff('grit') && !lookOff('gritMedium'));
   const gritOn = !!(Q.fine && (quality === 'high' || gritLite) && !lookOff('grit')), grit = gritOn ? byteTexture(gritPicture(), GRIT.size, aniso) : null;
   const sunDir = new THREE.Vector3(...look.sun).normalize();
-  // (the world's own ground underfoot and grain: src/planet/kinds.js groundOf)
-  const own = land.kind.air ? groundOf(land.seed, land.kind) : null, grain = (own && own.grain) || GRAIN0;
   const light = lightPass(renderer, land, hTex, sunDir, Math.min(Q.light, land.N));
   // (the beds' mark and the cracked mud: only on a world with beds; the second builder's lakes share the mark)
   const basins = !!(land.MK && land.basins && land.basins.some((b) => b.type === 'bed')), wet = !!(land.MK && land.lakes && land.lakes.length);
