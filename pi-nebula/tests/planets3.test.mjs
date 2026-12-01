@@ -245,6 +245,7 @@ test('the dry beds: on the dry-bed worlds only, completely flat, in hollows with
 // place's level where the land fell away, it was a flat shelf ending in a new cliff (up to 74 m on the canyons). Its bank
 // eases toward the land both ways now, lifting it no more than the bed itself may fill. Measured on the land round the
 // landing places of worlds with no bed (the same land, the same cliffs and steps), stamped with the bed as a bed world's.
+const LIFT_STEP = 0.5;
 test('the bed under the landing place: its bank never lifts the land more than the bed may fill, so it leaves no shelf and no new cliff', async () => {
   const { LANDING_BED, landingBed, stampBasins, basinShape } = await import('../src/planet/features.js');
   let lifted = 0, fell = 0;
@@ -253,19 +254,78 @@ test('the bed under the landing place: its bank never lifts the land more than t
     const b = landingBed(ctx, L.landing, kind); stampBasins(ctx, [b]);
     const out = basinShape(seed), n = Math.ceil(b.reach / T), ci = Math.round((b.x + WIDTH / 2) / T), cj = Math.round((b.z + WIDTH / 2) / T);
     const eAt = (di, dj) => out(b, (ci + di) * T - WIDTH / 2 - b.x, (cj + dj) * T - WIDTH / 2 - b.z, ((ci + di) & m) / N, ((cj + dj) & m) / N);
-    let most = 0, newStep = 0;
+    let most = 0, newStep = 0, liftStep = 0;
     for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
       const k = ((cj + dj) & m) * N + ((ci + di) & m), e = eAt(di, dj);
       if (e <= 0 || e > b.edge) continue;
       most = Math.max(most, ctx.H[k] - before[k]);
       if (before[k] < b.level - LANDING_BED.fill) fell++;
-      // (and no step between neighbours on it the land did not have, more than the fill)
-      for (const [a, c] of [[1, 0], [0, 1]]) { const k2 = ((cj + dj + c) & m) * N + ((ci + di + a) & m); newStep = Math.max(newStep, Math.abs(ctx.H[k] - ctx.H[k2]) - Math.abs(before[k] - before[k2])); }
+      // (and no step between neighbours on it the land did not have, more than the fill; and where it lifts the land
+      // (both neighbours under the bed's level before), no new step over LIFT_STEP: its lift tapers out to the bank's edge
+      // (the third reader, rigs/review-1130d/REVIEW.md 4: lifted 1.5 m with no taper made a 1.50 m step all round, and passed)
+      for (const [a, c] of [[1, 0], [0, 1]]) {
+        const k2 = ((cj + dj + c) & m) * N + ((ci + di + a) & m), d = Math.abs(ctx.H[k] - ctx.H[k2]) - Math.abs(before[k] - before[k2]);
+        newStep = Math.max(newStep, d); if (before[k] < b.level && before[k2] < b.level) liftStep = Math.max(liftStep, d);
+      }
     }
     assert.ok(most <= LANDING_BED.fill + 1e-4, `${kind} ${seed}: its bank lifts the land ${most.toFixed(2)} m (the bed may fill ${LANDING_BED.fill} m)`);
     assert.ok(newStep <= LANDING_BED.fill + 0.05, `${kind} ${seed}: a new step of ${newStep.toFixed(2)} m on its bank`);
+    assert.ok(liftStep <= LIFT_STEP, `${kind} ${seed}: a new step of ${liftStep.toFixed(2)} m where its bank lifts the land (at most ${LIFT_STEP})`);
     if (most > 0.5) lifted++;
   }
   // (the land does fall away past these beds' outlines, so the rule is put to the test)
   assert.ok(fell > 1000 && lifted >= 5, `the land falls away by only ${fell} bank samples, lifted on ${lifted} of 10`);
+});
+
+// THE THIRD READER'S FINDINGS (rigs/review-1130d/REVIEW.md 4): the two rules of the second fix round with no test that
+// failed when they were broken. On worlds with no basins (the same land, its mesas and spires), the basins of a basin
+// world laid and stamped as src/planet/land.js lays them, the land before and after compared:
+//   - no basin but the bed under the landing place lifts its bank (each level taken down to its whole bank's lowest land,
+//     less a little: held up to a level from the circles round it, 1,203 of 2,807 banks were small dams);
+//   - none is cut deeper into a hillside than BASIN.uneven (one whose bank reaches down a drop is not made there: else
+//     its level was taken down the drop, pits up to 30 m on the canyons).
+test('no basin but the one under the landing place lifts its bank, and none is cut into a hillside deeper than it may be', async () => {
+  const { basinList, stampBasins, basinShape, BASIN } = await import('../src/planet/features.js');
+  const { KEEP_NEW } = await import('../src/planet/land.js');
+  const sample = (H, N, x, z) => { const T = WIDTH / N, fx = (x + WIDTH / 2) / T, fz = (z + WIDTH / 2) / T, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, m = N - 1; const a = H[(j & m) * N + (i & m)], b = H[(j & m) * N + ((i + 1) & m)], c = H[((j + 1) & m) * N + (i & m)], d = H[((j + 1) & m) * N + ((i + 1) & m)]; return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz; };
+  let banks = 0;
+  // (meadow 4 and 11 with the Lake meadow's lakes: where, without the rule, a lake is cut 18.4 and 18.8 m into the land)
+  for (const [kind, seed, w] of [['meadow', 2, 0], ['meadow', 7, 4], ['meadow', 8, 3], ['meadow', 4, 3], ['meadow', 11, 3], ['canyon', 1, 2], ['canyon', 4, 0], ['canyon', 37, 2]]) {
+    const L = makeLand(seed, { kind }), K = kindById(kind), F = K.worlds[w].feature, N = L.N, T = L.gap, m = N - 1, before = L.H;
+    const ctx = { N, P: WIDTH, T, H: Float32Array.from(L.H), seed }, list = basinList(ctx, L.landing, F, Math.max(K.raised.keep, KEEP_NEW), L.raised, kind);
+    assert.ok(list.length >= F.count[0], `${kind} ${seed}: ${list.length} of ${F.id}`);
+    // (the hillside each is cut into, read before, as basinList reads it: the highest of the land round its outline)
+    const tops = list.map((b) => { let top = -Infinity; for (let q = 0; q < 32; q++) top = Math.max(top, sample(before, N, b.x + Math.cos(q * 0.19635) * b.r, b.z + Math.sin(q * 0.19635) * b.r)); return top; });
+    stampBasins(ctx, list);
+    const out = basinShape(seed), uneven = BASIN.uneven[kind];
+    list.forEach((b, q) => {
+      assert.ok(tops[q] - b.level <= uneven + BASIN.under + 1e-3, `${kind} ${seed}: a ${b.type} cut ${(tops[q] - b.level).toFixed(1)} m into the land (at most ${uneven + BASIN.under})`);
+      const n = Math.ceil(b.reach / T), ci = Math.round((b.x + WIDTH / 2) / T), cj = Math.round((b.z + WIDTH / 2) / T);
+      for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+        const x = (ci + di) * T - WIDTH / 2 - b.x, z = (cj + dj) * T - WIDTH / 2 - b.z; if (Math.hypot(x, z) > b.reach) continue;
+        const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii, e = out(b, x, z, ii / N, jj / N);
+        if (e <= 0 || e > b.edge) continue;
+        banks++; assert.ok(ctx.H[k] - before[k] <= 1e-4, `${kind} ${seed}: a ${b.type}'s bank lifts the land ${(ctx.H[k] - before[k]).toFixed(2)} m (a dam)`);
+      }
+    });
+  }
+  assert.ok(banks > 20000, `only ${banks} bank samples looked at`);
+});
+
+// THE DRY BEDS ONLY IN LOW GROUND (PLAN5; the game's maker, 2026-12-01: "it only makes sense to have a "dry lake bed" in
+// the low areas where water would have accumulated and then dried out"): every bed, the one under the landing place where
+// there is one and all the others, on the finished land: along every bearing out from its outline, over its bank and
+// CUP.past beyond, the land rises CUP.rise over its level before it ever falls CUP.tol under it
+test('every dry bed lies in low ground, the land rising round it on all sides', async () => {
+  const { CUP, cupOf, outlineAt } = await import('../src/planet/features.js');
+  let beds = 0, under = 0;
+  for (const [kind, seed] of [['meadow', 43], ['meadow', 124], ['meadow', 54], ['meadow', 12], ['canyon', 3], ['canyon', 9], ['canyon', 36], ['canyon', 78]]) {
+    const L = makeLand(seed, { kind });
+    assert.equal(L.feature.basin, 'bed', `${kind} ${seed} is a dry-bed world`);
+    for (const b of L.basins) {
+      const c = cupOf(L.heightAt, outlineAt(seed, b), b, true); beds++; if (b.landing) under++;
+      assert.ok(c >= CUP.rise, `${kind} ${seed}: a bed${b.landing ? ' under the landing place' : ''} the land round it rising only ${c.toFixed(2)} m on its lowest side`);
+    }
+  }
+  assert.ok(beds > 50 && under >= 1, `${beds} beds, ${under} under the landing place`);
 });

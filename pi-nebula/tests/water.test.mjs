@@ -122,3 +122,25 @@ test('water stamped across the land\'s 2 km edge is the same on both sides', () 
   let differ = 0; for (let k = 0; k < ctx.H.length; k++) if (ctx.H[k] !== ctx2.H[k]) differ++;
   assert.equal(differ, 0, `${differ} heights differ with the lake stamped a land's width over`);
 });
+
+// THE WATER CHOSEN AS IN SIGHT IS IN SIGHT (the third reader, rigs/review-1130d/REVIEW.md 3 and 4): where the water in sight
+// of the landing place was chosen as seen from her eye beside the ship, the line to some of it (its near half, middle or
+// far half) clears the finished land by WATER_SEEN.over all the way to its near shore (src/planet/features.js seenFrom,
+// read as it reads the land: SEEN_STEPS steps along the line); it failed on 11 of 26 Pond meadow ponds chosen so
+test('the water chosen as in sight of the landing place is in sight on the finished land', async () => {
+  const { WATER_SEEN, SEEN_STEPS } = await import('../src/planet/features.js');
+  const { worldOf } = await import('../src/planet/kinds.js');
+  const seenOn = (L, b) => { const S = L.landing, dx = wrap(b.x - S.x), dz = wrap(b.z - S.z), d = Math.hypot(dx, dz), y0 = S.y + 1.7;
+    for (const f of [-0.5, 0, 0.5]) { const D = d + b.r * f; let ok = true;
+      for (let i = 1; i < SEEN_STEPS && ok; i++) { const t = i / SEEN_STEPS, x = S.x + dx / d * D * t, z = S.z + dz / d * D * t; if (L.waterAt(x, z) > L.heightAt(x, z)) break; if (L.heightAt(x, z) > y0 + (b.level - y0) * t - WATER_SEEN.over) ok = false; }
+      if (ok) return true; }
+    return false; };
+  let chosen = 0, looked = 0;
+  for (let s = 1; looked < 24; s++) {
+    if (worldOf(s, kindById('meadow')).feature.id !== 'ponds') continue; looked++;
+    const L = makeLand(s, { kind: 'meadow' }), b = L.view;
+    if (!b || !b.seen) continue; chosen++;
+    assert.ok(seenOn(L, b), `Pond meadow ${s}: its water in sight was chosen as seen and is not, on the finished land`);
+  }
+  assert.ok(chosen >= 3, `only ${chosen} of 24 Pond meadow seeds chose their water as seen`);
+});

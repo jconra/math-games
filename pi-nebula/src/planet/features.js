@@ -179,7 +179,7 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
   // (a dry-bed world short of its least number of beds in low ground looks on a while longer)
   for (let t = 0; (t < BASIN.tries || (bed && list.length < F.count[0] && t < BASIN.tries * 2)) && list.length < want; t++) {
     // (the water in sight, the best of the first tries, goes in first: the rest keep clear of it)
-    if (t === NEAR_TRIES && nearBest) { nearBest.b.view = true; list.push(nearBest.b); }
+    if (t === NEAR_TRIES && nearBest) { nearBest.b.view = true; nearBest.b.seen = nearBest.score > 1; list.push(nearBest.b); }
     if (!aroundDone && (list.length > 0 || t >= NEAR_TRIES)) { aroundDone = true; around(); if (list.length >= want) break; }
     const near = list.length === 0 && t < NEAR_TRIES, a = R() * Math.PI * 2, dd = BASIN.show[0] + (BASIN.show[1] - BASIN.show[0]) * R();
     let x = near ? landing.x + Math.cos(a) * dd : (R() - 0.5) * P, z = near ? landing.z + Math.sin(a) * dd : (R() - 0.5) * P;
@@ -225,7 +225,7 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
     if (steep()) continue;
     list.push(b);
   }
-  if (nearBest && !list.includes(nearBest.b)) { nearBest.b.view = true; list.unshift(nearBest.b); }
+  if (nearBest && !list.includes(nearBest.b)) { nearBest.b.view = true; nearBest.b.seen = nearBest.score > 1; list.unshift(nearBest.b); }
   // (no place near enough would take one: the nearest is the one in sight)
   if (F.basin === 'lake' && !nearBest && list.length) list.reduce((a, b) => (Math.hypot(wrap(b.x - landing.x), wrap(b.z - landing.z)) < Math.hypot(wrap(a.x - landing.x), wrap(a.z - landing.z)) ? b : a)).view = true;
   for (const b of spare) if (list.length < Math.max(F.count[0], 1) && free(b.x, b.z, b.reach) && (!bed || lowGround(b, b.top))) list.push(b);

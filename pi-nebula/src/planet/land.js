@@ -197,7 +197,7 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   if (trees.length) (ctx.counts || (ctx.counts = {})).trees = trees.length / TREE_STRIDE;
 
   const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
-  return finishLand({ seed, kindId: K.id, N, H, NM, EX, MK, basins: (ctx.basins || []).map(({ type, x, z, r, edge, reach, level, depth, turn, warp = 1, landing: under = false, view = false }) => ({ type, x, z, r, edge, reach, level, depth, turn, warp, landing: under, view })), trees, landing, minH, maxH, craters: ctx.craters || [], raised: (ctx.raisedList || []).map(({ type, x, z, r, h, reach }) => ({ type, x, z, r, h, reach })), counts: ctx.counts || {}, ms });
+  return finishLand({ seed, kindId: K.id, N, H, NM, EX, MK, basins: (ctx.basins || []).map(({ type, x, z, r, edge, reach, level, depth, turn, warp = 1, landing: under = false, view = false, seen = false }) => ({ type, x, z, r, edge, reach, level, depth, turn, warp, landing: under, view, seen })), trees, landing, minH, maxH, craters: ctx.craters || [], raised: (ctx.raisedList || []).map(({ type, x, z, r, h, reach }) => ({ type, x, z, r, h, reach })), counts: ctx.counts || {}, ms });
 }
 // the land from its numbers alone (as a worker hands them back: src/planet/worker.js), with its ways of reading itself
 export function finishLand({ seed, kindId, N, H, NM, EX, MK = null, basins = [], trees = new Float32Array(0), landing, minH, maxH, craters = [], raised = [], counts = {}, ms = 0 }) {
