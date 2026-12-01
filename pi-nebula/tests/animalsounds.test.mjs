@@ -173,8 +173,10 @@ test('heard only while allowed: not before the game may make sound, not while mu
   const flock = herdAt(5, 5, 6, 2);
   for (const [why, o, audible] of [['not allowed sound yet, or muted', () => ({ herds: [flock], at: { x: 0, z: 0 } }), false], ['the row Off', () => ({ herds: null, at: { x: 0, z: 0 } }), true], ['inside, or in the air', () => ({ herds: [flock], at: null }), true]]) {
     const S = fakeSound({ audible }), A = makeAnimalSounds({ sound: S, animal: 'hen', ext: '.ogg', rand: rng(10) });
+    const was = A.state().next;
     run(A, S, 300, o);
     assert.equal(S.plays.length, 0, why);
+    assert.deepEqual(A.state().next, was, `${why}: the clocks waited`);
     // (then out: the next cluck no sooner than its wait left, not one at once for all the time indoors)
     const next = A.state().next.hens; S.on = true;
     run(A, S, 20, () => ({ herds: [flock], at: { x: 0, z: 0 } }));
