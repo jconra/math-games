@@ -15,6 +15,11 @@
 //   easeRpm(now, want, dt)   the RPMs moved toward what is wanted, never faster than ENGINE.rise / ENGINE.fall a second
 //   nearest(list, n, out)    of engines that could sound ({ d: metres from the ears }), the n nearest within ENGINE.far,
 //                 the ship flown first (d 0); `out` filled and returned, nothing made (it runs every frame)
+//   engineSpot(bp, deck)     where a ship's engine is heard from: its engineering room's drive, in its cabin's own frame
+//   DOOR, doorKind(D)        the doors' rules; which of the kit's doors a door is: 'air' (a sliding door: the air's
+//                 "chhhuuhhh"), 'motor' (a ramp, a stair, a lift: the motor while it moves), or null (not heard)
+//   STEPS, LANDS, crossed(was, now, at), surfaceOf(land, x, z)   the footsteps' rules: who is heard, where in the
+//                 walking clips each foot lands, and what is underfoot on a planet
 import { FEEL } from './flymodel.js';
 import { JUMP } from './wormplan.js';
 
@@ -33,6 +38,18 @@ export const SOUNDS = {
   jump: { tear: 'JUMP — TEAR', tunnel: 'JUMP — TUNNEL', open: 'JUMP — OPEN' },
   // a right answer, wherever a maths answer is checked (src/jobs/panel.js; a pod's lock opened, src/podlock.js)
   chime: 'CHIME — RIGHT A',
+  // THE DOORS (SOUNDS 2; the game's maker, 2026-12-01: "we should have door noises for the station and ships. Like a
+  // "chhhuuhhh" like you hear in Star Wars (like it's air powered or something). Or there could be a servo motor but with
+  // a low filter so it's not too annoying. I think we talked about using the elevator sound from RMRF too."): the air
+  // one plays; his other two are kept in the lab as takes to compare (doorTakes: the film of the three plays them on
+  // the same door, src/doorsounds.js take)
+  door: 'DOOR — AIR', doorTakes: ['DOOR — AIR', 'DOOR — SERVO', 'DOOR — ELEVATOR'],
+  // THE RAMPS, THE EXPLORER'S AIRSTAIR, THE MEDIC'S CREW STAIR, THE MINER'S BELLY LIFT AND THE STATION'S LIFT, while they
+  // move: RMRF's elevator servo through a low filter (his, 2026-11-12: "the FOB elevator's sound")
+  servo: 'LIFT — SERVO',
+  // THE FOOTSTEPS, by what is underfoot (his: "some footstep noises might be good too"; of the moon, "Yeah a muffled thud
+  // for the moon")
+  steps: { metal: 'STEP — METAL', sand: 'STEP — SAND', dirt: 'STEP — DIRT', mud: 'STEP — MUD', grass: 'STEP — GRASS', splash: 'STEP — SPLASH', moon: 'STEP — MOON' },
 };
 
 // HOW LOUD (measured from renders, ~/pw/space-math/SOUNDS_1_PI_NEBULA.md): with the HUD's volume as it starts (0.8), a
@@ -40,7 +57,17 @@ export const SOUNDS = {
 // about -38 dB idling to -32 dB at full RPMs, 9 to 15 dB under a voice and 3 to 9 dB under the music, so a person
 // speaking stays clear over it with nothing turned down. The jump at about -30 dB in all (its loudest stretch, the colours all round, -28 dB); a chime at about -29 dB
 // (A) and -26 dB (B) over its first 0.3 s.
-export const LEVEL = { engine: 0.27, jump: 1, chime: 0.8 };
+export const LEVEL = { engine: 0.27, jump: 1, chime: 0.8,
+  // (SOUNDS 2) the engine of the ship of the run heard from its engineering room (ENGINE.here), louder than the engine
+  // heard from everywhere (`engine`, which the labs' flying still has) so that from the cockpit, 9 to 12 m forward of its
+  // drive, it is about as loud as it was (within 3 dB; a sound from a place loses 3 dB to the panner's left and right),
+  // and about 7 dB louder in the engine room (the levels: ~/pw/space-math/SOUNDS_2.md)
+  engineHere: 0.86,
+  // a door's air at 2 m about -30 dB, 12 dB under a voice; the motor of a ramp or a lift at 4 m about -34 dB; a step
+  // about -35 dB from the camera behind her (each patch's own loudness is set in the lab: the steps all within a few dB)
+  // (the other two door takes are made as loud as the air one in the lab, so `door` plays any of them)
+  door: 0.7, servo: 0.15, step: 1,
+};
 
 export const ENGINE = {
   near: 8, far: 120,             // another ship's engine: full within 8 m, quieter on out to 120 m, not heard past it
@@ -57,6 +84,12 @@ export const ENGINE = {
   fast: 25,                      // m/s: a ship that moves by itself at this speed or more is at full RPMs
   // how many engines may sound at once, the nearest, at each quality level (the flown ship's always among them)
   most: { low: 2, medium: 3, high: 4 },
+  // THE SHIP OF THE RUN HEARD FROM ITS ENGINEERING ROOM (SOUNDS 2; the game's maker, 2026-12-01: "they should be proximity
+  // based. So you hear the engine the loudest from the engineering area"): full within `near` m of its drive, softer
+  // further off at `rolloff` (the panner's inverse rule: near / (near + rolloff (d - near))), so the cockpit hears it a
+  // few dB under the engine room and she hears it fade as she walks off from the ship on the ground; past `far` no
+  // softer
+  here: { near: 3, rolloff: 0.7, far: 200 },
 };
 
 const clamp01 = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x);
@@ -161,4 +194,78 @@ export function makeLockChime(sound) {
   let chimed = false;
   const ring = () => { if (chimed) return; chimed = true; sound.patch(SOUNDS.chime, CHIME); };
   return { solved: ring, opened: ring, get chimed() { return chimed; } };
+}
+
+// ── SOUNDS 2: THE ENGINE WHERE IT IS, THE DOORS, THE RAMPS AND LIFTS, THE FOOTSTEPS ─────────────────────────────────────
+
+// WHERE A SHIP'S ENGINE IS HEARD FROM: in its engineering room (its blueprint's room of kind 'engineering'), the machine
+// that drives it (named a drive: "Reactor and drive", "Drive and pumps"), else its reactor, else its first machine, else
+// the room's middle; at half its height (as drawn: the blueprint's h, 1.8 m unless given) over the room's floor.
+// -> [x, y, z] in the ship's cabin's own frame (x, z the blueprint's; y over the cabin's frame, `deck` its deck's height,
+// as src/boarding.js core has it), or null: a ship with no engineering room.
+export function engineSpot(bp, deck = 0) {
+  const room = bp && (bp.rooms || []).find((r) => r.kind === 'engineering'); if (!room) return null;
+  const items = (bp.items || []).filter((it) => it.room === room.id && it.rect), machines = items.filter((it) => it.kind === 'machine');
+  const it = machines.find((m) => /drive/i.test(m.name || '')) || machines.find((m) => /reactor/i.test(m.name || '')) || machines[0] || null;
+  const r = it ? it.rect : room.rect, h = it ? Math.min(+it.h || 1.8, 2.2) : 1.8;
+  return [(r[0] + r[2]) / 2, deck + (room.floor || 0) + h / 2, (r[1] + r[3]) / 2];
+}
+
+// THE DOORS (src/doorsounds.js): each of the kit's doors that moves near the ears is heard from where it is. A sliding
+// door (the station's doors and hatches, the lift's doors, the docking airlock's, the cabins' doors and their airlocks'
+// inner doors) gives the air's "chhhuuhhh" as it starts to open and as it starts to shut; a ship's way in that comes
+// down (the Medic's ramps and its crew door's stair, the Explorer's airstair) and the Miner's belly lift give the motor
+// for as long as they move. Nothing else the kit calls a door is heard (the landing legs and their wells' doors, the
+// Miner's arms, canisters, trays and pods, the crane, the ore sockets: none is a door to the game's maker's ear, and
+// most move only in flight or at a job).
+//   near, far, rolloff    a door's air: full within `near` m, softer out to `far`, not played past it
+//   most                  at most this many doors' air at once (the nearest), by the game's quality level
+//   again                 s: one door's air not again sooner (a door turned back at once)
+//   still                 a door's t moving less than this in a frame is standing still
+//   motor                 the same for the motors, and fade (s: in), stop (s: out as it arrives)
+export const DOOR = {
+  near: 2, far: 20, rolloff: 1.3, most: { low: 2, medium: 3, high: 4 }, again: 0.3, still: 1e-4,
+  motor: { near: 3, far: 40, rolloff: 1, most: { low: 1, medium: 2, high: 3 }, fade: 0.12, stop: 0.3 },
+};
+// the kit's door pieces, by kind (each door is a piece of a room: kit/catalog.js, kit/lift.js, kit/ships/*-built.js;
+// a cabin's doors are pieces of its walls, 'cabin1 walls' and so on, kit/ships/cabin-room.js)
+const AIR = new Set(['hatch', 'liftDoor', 'airlock']), MOTOR = new Set(['mdRamp', 'mdCrewDoor', 'ebAirstair', 'mbLift']);
+export function doorKind(D) {
+  if (!D || D.glide) return null;
+  const p = D.piece || '';
+  if (MOTOR.has(p)) return 'motor';
+  if (AIR.has(p) || (p === 'wall' && D.variant === 'door') || /^cabin\d* walls$/.test(p)) return 'air';
+  return null;
+}
+
+// THE FOOTSTEPS (src/footsteps.js): hers and the crew's walking near her, each step as a foot lands, from where it lands.
+//   most      how many walkers are heard at once, hers first and then the nearest, by the quality level
+//   far       m from the ears: nobody further off is heard
+//   near, rolloff   full within `near` m (the camera behind her is about 3 m from her feet), softer further off
+//   tone      how far each step's tone knob is turned at random (the patch's `tone`, -1..1: its filters a little up or
+//             down), so no two steps are the same; loud: each step a touch louder or softer; run: running a little louder
+export const STEPS = { most: { low: 2, medium: 3, high: 5 }, far: 14, near: 3, rolloff: 1, tone: 0.6, loud: [0.8, 1.05], run: 1.25 };
+// WHERE IN THE CLIPS A FOOT LANDS (share of the clip): measured on the crew's own walking and running clips, both
+// skeletons and six outfits alike (~/pw/space-math/rigs/sounds-2/footphase.cjs: a foot lands as its height comes down
+// through 15 % of its swing; men's and women's the same, the outfits the same to a thousandth)
+export const LANDS = { Walk: [0.035, 0.535], Run: [0.395, 0.935], Run_Left: [0.395, 0.935], Run_Right: [0.395, 0.935], Run_Back: [0.29, 0.79] };
+// did a clip's play go past a point (share of the clip) between two frames? (once round at most: was -> now, wrapping)
+export function crossed(was, now, at) {
+  if (was < 0) return false;
+  return was <= now ? at > was && at <= now : at > was || at <= now;
+}
+// WHAT IS UNDERFOOT ON A PLANET (src/planet/land.js), as the ground is drawn there (src/planet/ground.js): no air, the moon
+// (felt through the suit); in water deeper than a few centimetres, a splash; on a dry bed's cracked mud, mud (its mark
+// well in, as the ground draws its plates); where the meadows' grass is drawn (what grows there, less its rock), grass;
+// the canyons' sand; elsewhere (the meadows' bare earth and rock) dirt.
+export const UNDERFOOT = { wade: 0.04, bed: 0.64, grass: 0.45 };
+export function surfaceOf(land, x, z) {
+  if (!land || !land.kind) return 'dirt';
+  if (land.kind.air === false) return 'moon';
+  if (land.waterAt && land.waterAt(x, z) - land.heightAt(x, z) > UNDERFOOT.wade) return 'splash';
+  if (land.basins && land.basins.some((b) => b.type === 'bed') && land.basinAt && land.basinAt(x, z) >= UNDERFOOT.bed) return 'mud';
+  if (land.kind.id === 'canyon') return 'sand';
+  const rock = land.rockAt ? Math.min(1, Math.max(0, (land.rockAt(x, z) - 0.15) / 0.7)) : 0;
+  if (land.growthAt && land.growthAt(x, z) * (1 - rock) >= UNDERFOOT.grass) return 'grass';
+  return 'dirt';
 }

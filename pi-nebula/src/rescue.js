@@ -94,7 +94,8 @@ import { SLEEPERS } from './sleeper.js';
 import { loadPod } from '../kit/stasispod.js';
 import { facing, gearOverGround } from './flymodel.js';
 import { engines } from './engines.js';
-import { rescueFloor } from './sounds.js';
+import { rescueFloor, surfaceOf } from './sounds.js';
+import { doorSounds } from './doorsounds.js';
 import { planetPad, groundSolid, planDown, padNose } from './planet/landing.js';
 import { makeSearch } from './planet/search.js';
 import { makeMedicDown } from './planet/medicdown.js';
@@ -322,13 +323,14 @@ export function makeSite(ctx, opts = {}) {
     if (!st.skipAll) medic.ramp(1);
     kept.alone = W.alone; W.alone = []; boarding.hold(S.id, true);
     st.swapped = true; st.ground = true;
+    doorsHeard(true);
     if (!reach && iMedic) makeReach();
   }
   // AND UP, the ramp up: no longer to be walked out from (`ground`, the walls); still the Medic drawn, carried with the
   // ship as it lifts, its ramp shut, until the jump home (the station's Medic drawn out here has nothing in its ramps'
   // openings), and the rescued carried with it
   function unswap() {
-    st.swapped = false; st.drawn = true;
+    st.swapped = false; st.drawn = true; doorsHeard(false);
     if (reach) { reach.dispose(); reach = null; }
   }
 
@@ -368,6 +370,18 @@ export function makeSite(ctx, opts = {}) {
   const frameNow = () => (st.swapped && medic ? medic.M : fl ? fl.matrix : S.M);
   const toPlanet = (v) => v.applyMatrix4(_X.multiplyMatrices(frameNow(), _i.copy(S.M).invert()));
   const toStation = (v) => v.applyMatrix4(_X.multiplyMatrices(S.M, _i.copy(frameNow()).invert()));
+  // WHAT IS UNDERFOOT OUT HERE (SOUNDS 2, src/footsteps.js): a point of the world. The Medic set down: in its rooms, its
+  // deck (metal); over the ground by more than a step (its ramp's or its crew door's stair's treads) metal, or with no air
+  // the thud through the suit; on the ground, the planet's own (src/sounds.js surfaceOf). In the air, the ship's deck.
+  const surface = (p) => {
+    if (!land || !medic || !st.swapped) return 'metal';
+    if (medic.inside(p)) return 'metal';
+    if (p.y > land.heightAt(p.x, p.z) + 0.25) return land.kind.air === false ? 'moon' : 'metal';
+    return surfaceOf(land, p.x, p.z);
+  };
+  // (its doors heard, the Medic set down: its hull's (its ramps, its crew door's stair) and its cabin's, in its own frame)
+  const medicFrame = () => medic.M;
+  const doorsHeard = (on) => { doorSounds.watch('medicdown:hull', on && medic ? medic.built.doors : null, medicFrame); doorSounds.watch('medicdown:cabin', on && medic && medic.cabin ? medic.cabin.built.doors : null, medicFrame); };
 
   const api = {
     get ready() { return st.ready; }, get failed() { return st.failed; }, get phase() { return st.phase; }, get words() { return st.words; },
@@ -392,7 +406,7 @@ export function makeSite(ctx, opts = {}) {
       return flying && !iMedic ? 'Skip the rescue' : flying ? 'Skip the flying' : podsTheirs ? 'Skip the rescue' : null;
     },
     get canSkip() { return !!api.skipWords; },
-    open, toPlanet, toStation,
+    open, toPlanet, toStation, surface, get rescuedList() { return rescued ? rescued.list : null; },
     go() {
       if (st.phase !== 'above') return;
       if (iPilot && search) { setPhase('find'); search.start({ ahead: [at.dir.x, at.dir.z] }); }
@@ -553,6 +567,7 @@ export function makeSite(ctx, opts = {}) {
       if (search) { search.dispose(); search = null; }
       if (rider) rider.remove();
       if (st.swapped || st.drawn) { W.alone = kept.alone; boarding.hold(S.id, false); st.swapped = st.drawn = false; }
+      doorsHeard(false);
       if (fl) { fl.close(); fl = null; }
       keeper.fly(null); boarding.fly(S.id, null);
       if (kept.sky != null && W.sky && W.sky.object) W.sky.object.visible = kept.sky;

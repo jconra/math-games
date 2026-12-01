@@ -20,6 +20,10 @@
 //   lift.state()              { here, place, ride, doors, prompt, flyby, outsideOff } for the rigs
 //   lift.crewAt               whose people are about now: the place the player is in, or on a ride the one it goes to
 //                             once its doors are shut (src/people.js: the control room's and Cargo's people)
+// HEARD (SOUNDS 2; the game's maker, 2026-11-12: "the FOB elevator's sound"): while it goes, its motor (src/sounds.js
+// SOUNDS.servo, RMRF's elevator servo through a low filter) from the box, as RMRF's lift plays its own while it rises
+// (rmrf/js/SoundManager.js elevatorAt): started as its doors have shut and it goes, stopped as it gets there; its doors
+// are heard as every door is (src/doorsounds.js).
 import * as THREE from 'three';
 import { updateDoors } from '../kit/layout.js';
 import { STOPS, RIDE, stopIn, carry, choices, placeOf, words, boxPoint, outOf } from './liftrules.js';
@@ -27,6 +31,8 @@ import { TOWER, SLOT, STORE } from '../kit/places-plan.js';
 
 import { ensureCss } from './jobs/panel.js';
 import { engines } from './engines.js';
+import { sound } from './sound.js';
+import { SOUNDS, LEVEL, DOOR } from './sounds.js';
 
 const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./lift.css', import.meta.url).href; document.head.appendChild(css);
 // THE FLY-PAST: how long the control room waits before the first one and between them (s), how near the tower a jet
@@ -77,7 +83,10 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
 
   // (hold: just come out of a ride, the ride's view kept on the box while the player stands in its middle or steps
   // toward its doors, so the view does not jump to the back of their head against the box's back wall)
-  let here = null, ride = null, hold = null, playing = false, place = 'deck';
+  let here = null, ride = null, hold = null, playing = false, place = 'deck', hum = null;
+  const MOTOR = { volume: LEVEL.servo, near: DOOR.motor.near, far: DOOR.motor.far, rolloff: DOOR.motor.rolloff, fade: DOOR.motor.fade, at: null };
+  const boxAt = (id) => { const b = boxPoint(id, [0, 1.2, 0]); return { x: b[0], y: b[1], z: b[2] }; };
+  const humOff = (fade = DOOR.motor.stop) => { if (hum) { hum.stop(fade); hum = null; } };
   function go(to) {
     const P = body();
     if (!playing || ride || !P || !here || to === here || !STOPS.some((s) => s.id === to)) return false;
@@ -85,7 +94,7 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
     prompt.classList.add('is-going'); small.textContent = words(here, to) + '…'; goes.hidden = true;
     return true;
   }
-  function finish(keep = true) { if (!ride) return; hold = keep ? { id: ride.to, t: 0 } : null; ride = null; prompt.classList.remove('is-going'); small.textContent = 'Pick where to go'; goes.hidden = false; shownFor = null; }
+  function finish(keep = true) { humOff(0.1); if (!ride) return; hold = keep ? { id: ride.to, t: 0 } : null; ride = null; prompt.classList.remove('is-going'); small.textContent = 'Pick where to go'; goes.hidden = false; shownFor = null; }
 
   // a door, as the lift wants it: open while the player is near it and no ride is on (and at the end of one, in the
   // box it came to); shut while a ride is on
@@ -171,12 +180,13 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
           const c = boxPoint(ride.from, [0, 0, 0]), k = 1 - Math.exp(-6 * dt);
           P.pos.x += (c[0] - P.pos.x) * k; P.pos.z += (c[2] - P.pos.z) * k; P.heading += wrap(outOf(ride.from) - P.heading) * k;
         }
-        if (ride.phase === 'shut' && (ride.t > RIDE.shut || (D && D.t <= 0.001 && ride.t > 0.35))) { ride.phase = 'go'; ride.t = 0; }
+        if (ride.phase === 'shut' && (ride.t > RIDE.shut || (D && D.t <= 0.001 && ride.t > 0.35))) { ride.phase = 'go'; ride.t = 0; MOTOR.at = boxAt(ride.from); humOff(0.05); hum = sound.patch(SOUNDS.servo, MOTOR); }
         else if (ride.phase === 'go' && ride.t > RIDE.go) {
           // the moment of the change: the player taken to the same spot in the other box, its doors still shut
           const c = P ? carry(P.pos, P.heading, ride.from, ride.to) : null;
           if (c) { const s = walls.snap(c.at[0], c.at[1] + 0.2, c.at[2], 0.6); put(s || new THREE.Vector3(...c.at), c.heading); if (P) snap(P.pos, P.heading); }
           ride.phase = 'open'; ride.t = 0;
+          if (hum) { hum.move(boxAt(ride.to)); humOff(); }
           if (P) { place = placeOf(P.pos); here = stopIn(P.pos); }
         } else if (ride.phase === 'open' && (ride.t > RIDE.open || (T && T.t >= 0.6))) finish();
       }

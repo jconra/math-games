@@ -51,6 +51,8 @@ import { cargoLink } from './jobs/cargolink.js';
 import { credits } from './jobs/engine.js';
 import { sound } from './sound.js';
 import { engines } from './engines.js';
+import { doorSounds } from './doorsounds.js';
+import { footsteps } from './footsteps.js';
 import { soundButton } from './ui/soundbutton.js';
 import { makeGuide } from './guide.js';
 import { makeJobsBoard } from './jobsboard.js';
@@ -292,6 +294,30 @@ async function boot() {
   // ── the clock ─────────────────────────────────────────────────────────────────────────────────────────────────
   let now = 0;
   const eyes = [], shipEyes = [], _head = new THREE.Vector3();
+  // THE DOORS HEARD (src/doorsounds.js): the station's own (its frame is the world's), and each ship's cabin's while it is
+  // in, where the cabin is drawn (parked, or flown: boarding.fly)
+  // (away from the station on a run, only the run's own ship's cabin, drawn where it flies: the station's doors are far
+  // off then, wherever their numbers are)
+  const cabinFrames = new Map();
+  function cabinDoors() {
+    const away = !!(mission.trip && mission.trip.away);
+    doorSounds.watch('station', away ? null : W.built.doors, null);
+    for (const s of boarding.ships) {
+      let f = cabinFrames.get(s); if (!f) cabinFrames.set(s, (f = () => (s.flown ? s.flown.M : s.M)));
+      doorSounds.watch('cabin:' + s.id, s.state === 'in' && s.cabin && s.M && (!away || s.flown) ? s.cabin.C.built.doors : null, f);
+    }
+  }
+  // THE WALKERS HEARD (src/footsteps.js): her (in the station, or on her feet aboard on a run), the station's people while
+  // she is in the station, and a run's own (on foot on a planet, the rescued, the crew aboard: src/trip.js walkers)
+  const steppers = [], ME = { c: null, own: true, surface: 'metal' }, stepOf = new WeakMap();
+  function walkersNow(P) {
+    steppers.length = 0;
+    const trip = mission.trip, out = !!(trip && trip.away);
+    if (GAME.mode === 'play' && P && !(trip && trip.ground)) { ME.c = P.c; steppers.push(ME); }
+    if (trip && trip.walkers) trip.walkers(steppers);
+    if (people && !out) for (const O of people.list) { if (!O.inScene || O.away || O.hidden) continue; let w = stepOf.get(O); if (!w) stepOf.set(O, (w = { c: O.c, surface: 'metal' })); steppers.push(w); }
+    return steppers;
+  }
   function tick(dt) {
     now += dt;
     const P = player && player.P;
@@ -368,6 +394,11 @@ async function boot() {
     mission.late();      // (out on a run: no haze between the cockpit and the rocks)
     visit.update(dt, W.camera);      // (a ship flown into another hangar: the alarm there, the parked ship where it has been shoved)
     engines.update(dt, W.camera.position, W.quality);      // (the ships' engines, heard: every ship has moved by now, src/engines.js)
+    // (SOUNDS 2: the doors, the ramps and the lifts heard as they move, every door having moved by now; the footsteps of
+    // her and the crew near her, everyone walked and drawn where they are: src/doorsounds.js, src/footsteps.js)
+    cabinDoors();
+    doorSounds.update(dt, W.camera.position, W.quality);
+    footsteps.update(dt, { walkers: walkersNow(P), ears: W.camera.position, quality: W.quality });
     announce.update(dt, GAME.mode === 'play' && !!P);
     // (the music: heard as the room the crew member is in, aboard a ship, or not at all off it out there; on the title,
     // as the camera's room)

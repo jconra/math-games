@@ -206,6 +206,8 @@ import { recipeOf } from './looks.js';
 import { shine } from './player.js';
 import { peopleLight } from './planet/inside.js';
 import { keepFind, findNews } from './exploreplan.js';
+import { engines } from './engines.js';
+import { engineSpot } from './sounds.js';
 
 // the pilot's eyes and where they look, in the ship's own frame (x to port, y up from its ground line, z to the nose:
 // ~/pw/space-math/SHIP_miner_arms.md), wide and on a phone, with the job panel up (it covers the right of a wide
@@ -933,6 +935,13 @@ export function startTrip(ctx, { mission: M, roles, tune = null, onEnd = () => {
   // WHERE THE SHIP IS NOW, its kit frame in the world: out in the field, flying about the station, or where it stands
   // (out in the field it is where the drill's view has it: the flying is told only when it is flown)
   const _sw = new THREE.Matrix4();
+  // THE SHIP'S ENGINE HEARD FROM ITS ENGINEERING ROOM (SOUNDS 2; src/engines.js from): its drive in the ship's own frame
+  // (its blueprint: src/sounds.js engineSpot), once; each frame where the ship is drawn now (shipNow)
+  let engLocal = null; const _eng = new THREE.Vector3();
+  function engineFrom() {
+    if (engLocal === null && S && S.bpData && S.space) { const e = engineSpot(S.bpData, S.space.deck); engLocal = e ? new THREE.Vector3(...e) : false; }
+    if (engLocal) engines.from(_eng.copy(engLocal).applyMatrix4(shipNow()));
+  }
   const shipNow = () => (ff && drill ? _sw.multiplyMatrices(drill.at, drill.ship.M) : ff ? ff.matrix : site && site.fl ? site.matrix : fl && fl.on ? fl.matrix : S.M);
   const OUT = { secs: 0.7, swap: 0.4 };      // (the glide out and back, s; how far out the drill's own ship is drawn in place of the rooms)
   // ABOARD, each frame after the game's own walking and camera have had their say (the top of this part)
@@ -1347,6 +1356,19 @@ export function startTrip(ctx, { mission: M, roles, tune = null, onEnd = () => {
     get holds() { return !T.done && (!T.afoot || !!(tn && tn.busy) || !!T.rest || !!T.ground); },
     // (sitting on a seat or a bench aboard: the sitting clip for their own figure; lying: standing, laid along the bed)
     get clip() { return !T.done && T.rest ? (T.rest.kind === 'sit' ? 'Sit_Listen' : 'Stand_Listen') : null; },
+    // (SOUNDS 2: away from the station, out in space, at the far place or on foot there: the station's people are not about
+    // the ears; and this run's own walkers, for the footsteps (src/footsteps.js): on foot on a planet her own figure there
+    // and the rescued, the planet's ground under them (src/rescue.js surface); the crew aboard, on its deck, or out on
+    // the ground with the ship down. Her body aboard is the game's own: src/main.js)
+    get away() { return !T.done && !!(T.space || T.inField || T.ground); },
+    walkers(out) {
+      if (T.done) return out;
+      const ground = site && site.surface ? site.surface : null;
+      if (T.ground && site && site.foot && site.foot.c) out.push({ c: site.foot.c, own: true, surface: ground || 'metal' });
+      if (site && site.rescuedList && ground) for (const R of site.rescuedList) out.push({ c: R.c, surface: ground });
+      if (crewA) for (const W of crewA.list) out.push({ c: W.c, surface: ground || 'metal' });
+      return out;
+    },
     crew: null,    // (the crew aboard, while they are: src/aboard.js)
     fly: null,      // (the flying, while there is one: src/flying.js)
     field: null,    // (the flying at the rocks, while there is one: src/fieldfly.js)
@@ -1419,6 +1441,7 @@ export function startTrip(ctx, { mission: M, roles, tune = null, onEnd = () => {
     late() {
       // (on their feet aboard: the eye and their figure drawn where the ship is now; first, so the haze is that eye's)
       if (T.afoot && !T.ground && !T.done) drawAboard(T.dt || 1 / 60);
+      if (!T.done) engineFrom();
       else if (T.afield) fromField();
       if (!ff) T.afield = false;
       // (a rescue's planet: laid out round the eye, wherever it is drawn from; seen as far as its sky)
