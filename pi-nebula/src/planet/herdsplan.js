@@ -71,7 +71,7 @@ export function herdWorld(seed, K = kindOf(seed)) {
 //                   within this, sends them off; look: within this, heads come up and watch it; under: and nothing
 //                   comes within this of it
 export const HERDS = {
-  count: [4, 7], does: [2, 4], ramp: [60, 110], sight: [1.6, 1.2, 0.8, 0.3], apart: 170,
+  count: [4, 7], does: [2, 4], ramp: [45, 110], sight: [1.6, 1.2, 0.8, 0.3], apart: 170,
   home: { slope: 13, growth: 0.2, trees: 9, raised: 25, rock: 0.35 },
   steep: 27, rock: 0.6, trunk: 1.3, hoof: 0.12, pad: LANDING.flat + 6, padKeep: 60,
   ship: { low: 45, air: 2, near: 50, look: 140, under: 28, drop: 0.6, hold: 3 },
@@ -80,12 +80,14 @@ export const HERDS = {
   // to `mid`, and Mathwood's every third past it)
   near: 30, nearEvery: 2,   // (a herd on the move; grazing, one step less often: every second frame near, then every third)
   // the ramp's herd: `rampTiers` [least, most degrees off the way to the wreck, nearest, farthest metres from the
-  // landing place's middle (45 only for a landing place in a deep hollow)], asked in turn; at least `fromFoot` metres
+  // landing place's middle], asked in turn; at least `fromFoot` metres (round two, in the game: on these lush worlds
+  // the plants past the landing place's own short ones, 1.5 to 6 m tall, hid a herd 55 to 80 m off from her eyes: so
+  // it grazes just past them, 45 m on)
   // from the ramp's foot; seen
   // from `foot` metres toward the wreck; not behind the wreck (`clearOfWreck` from the line of sight); it bolts from the
   // ship only within `rampBolt` (the ship's straight distance, its height in it; others: ship.near across the ground),
   // else it looks up and watches it down
-  foot: 8, fromFoot: 45, rampTiers: [[35, 105, 60, 110], [25, 125, 60, 110], [25, 125, 60, 140], [12, 150, 45, 150]], clearOfWreck: 24, rampBolt: 30,
+  foot: 8, fromFoot: 45, rampTiers: [[35, 105, 45, 80], [25, 125, 45, 110], [25, 125, 45, 140], [12, 150, 45, 150]], clearOfWreck: 24, rampBolt: 30,
 };
 // per quality level: how many of the nearest herds are drawn and stepped; whether any casts a shadow; how far off a herd
 // is still drawn (the low level: the nearest herd only, no shadows)

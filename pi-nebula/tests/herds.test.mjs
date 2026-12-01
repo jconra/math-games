@@ -66,7 +66,7 @@ test('the same seed makes the same herds; 4 to 7 of them, a stag and 2 to 4 does
 // THE MEDIC'S WAY DOWN as src/rescue.js plots and flies it (SITE: from 420 m off on the side away from the wreck's site,
 // 140 m up (90 over the ground at least), cruising at 34 m/s eased in and out, kept 24 m over the ground but for the end;
 // held 2.4 s at 26 m over the landing place; down in 7 s; then standing), the herds stepped as the game steps them
-// (the camera with the ship). Then: is the ramp's herd in sight of the ramp's foot, 60 to 140 m off, not behind the wreck?
+// (the camera with the ship). Then: is the ramp's herd in sight of the ramp's foot, 45 to 150 m off, not behind the wreck?
 const smoother = (k) => { const t = Math.max(0, Math.min(1, k)); return t * t * t * (t * (t * 6 - 15) + 10); };
 const easeK = (k) => { const t = Math.max(0, Math.min(1, k)); return t * t * (3 - 2 * t); };
 function flyDown(land, dt = 1 / 15) {
@@ -128,13 +128,14 @@ test('homes never on what they must not stand on: seeds 1 to 300 of each herd wo
   assert.ok(ramp / worlds >= 0.95, `a herd by the ramp's foot on nearly every world (${ramp} of ${worlds})`);
 });
 
-test('one herd grazes within sight of the ramp\'s foot, 60 to 140 m off (the game\'s own lands)', () => {
+test('one herd grazes within sight of the ramp\'s foot, 45 to 150 m off (the game\'s own lands)', () => {
   for (const s of [23, 5, 50, ...seedsOf('meadow:0', 4).slice(1), ...seedsOf('meadow:3', 4).slice(1), ...seedsOf('meadow:earth', 4).slice(1)]) {
     const land = makeLand(s), homes = herdHomes(land), L = land.landing;
     assert.ok(homes.length, 'seed ' + s);
     const d = dist(homes[0], L);
-    assert.ok(d >= 60 && d <= 140, `seed ${s}: the first herd ${d.toFixed(0)} m from the landing place`);
-    assert.ok(inSight(land, L.x, L.z, homes[0].x, homes[0].z), `seed ${s}: in sight`);
+    assert.ok(d >= 44 && d <= 150, `seed ${s}: the first herd ${d.toFixed(0)} m from the landing place`);
+    const site = wreckSite(land, s), wl = Math.hypot(site.x - L.x, site.z - L.z), F = { x: L.x + (site.x - L.x) / wl * HERDS.foot, z: L.z + (site.z - L.z) / wl * HERDS.foot };
+    assert.ok(inSight(land, F.x, F.z, homes[0].x, homes[0].z), `seed ${s}: in sight of the ramp's foot`);
   }
 });
 
@@ -224,7 +225,7 @@ test('the ship coming down on the landing place: the herd by the ramp\'s foot lo
     for (let i = 0; i < 30 * 20; i++) P.step(1 / 30, { quality: 'high', eye: L, ship: { x: L.x, y: L.y, z: L.z } });
     assert.equal(H.state, 'calm', `seed ${s}: grazing again once the ship is down`);
     const d = dist(H.mid, L);
-    assert.ok(d >= 60 && d <= 140, `seed ${s}: still ${d.toFixed(0)} m from the ramp's foot`);
+    assert.ok(d >= 44 && d <= 150, `seed ${s}: still ${d.toFixed(0)} m from the ramp's foot`);
   }
 });
 
