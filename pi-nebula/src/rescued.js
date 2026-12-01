@@ -60,7 +60,7 @@ import { bedPose } from './moves.js';
 import { walkStep, WALK, CLIP } from './aboardplan.js';
 import { BODY } from './walls.js';
 import { STAND } from './player.js';
-import { OUT, ON, WAKE, POD_OUT, choose, restOrder, bedToShip, leanOn, bedFor, nextShut } from './rescueplan.js';
+import { OUT, ON, WAKE, POD_OUT, choose, restOrder, bedToShip, leanOn, bedFor, nextShut, alongWay } from './rescueplan.js';
 import { peopleLight } from './planet/inside.js';
 
 // how far from the camera someone is drawn with the crew kit's far copy (m: src/planet/podsdraw.js PODS_DRAW.far); how
@@ -69,9 +69,13 @@ import { peopleLight } from './planet/inside.js';
 // the pose they slept in (s); and how long held up on the spot, walking, before the same (s: a loud alarm, never quietly);
 // her paramedic at a pod: how long at its lock (s), and where they stand to work it, in the pod's own frame (m: toward
 // its foot end from its middle, and out from its middle line past its front, clear of where its sleeper climbs out)
-export const RESCUED = { far: 7, planMs: 3, retry: 1.2, tries: 4, blend: 0.9, stall: 8, lock: 2.4, at: [-0.85, 1.2] };
-// (how far ahead along their way (m) a door shut across it is waited at: walkOn's shutAhead)
+// held: how long waiting at a shut door or at the foot of a stair not down, before the same loud alarm (s: the airlock
+// lets one through at a time, and a few may be waiting their turn)
+export const RESCUED = { far: 7, planMs: 3, retry: 1.2, tries: 4, blend: 0.9, stall: 8, lock: 2.4, at: [-0.85, 1.2], held: 60 };
+// (how far ahead along their way (m) a door shut across it is waited at: walkOn's shutAhead; and the stair's patch:
+// walkOn's stairShut)
 export const SHUT_AHEAD = [0.2, 0.35];
+export const PATCH_AHEAD = [0.15, 0.3, 0.45];
 const ease = (t) => t * t * (3 - 2 * t);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
@@ -193,7 +197,7 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
   // the cabin, or the other way round: a way from far off into the cabin's narrow rooms, worked out at once on the
   // cabin's fine grid, ran out of steps); `seat`: a last step onto a seat ──
   function setWay(R, goal, seat = null) {
-    Object.assign(R, { walking: true, leg: 0, wait: 0, side: 0, sideAim: 0, way: null, stopI: 0, wayAll: [], tries: 0, stall: 0, wayGoal: goal, waySeat: seat, retry: 0, short: false });
+    Object.assign(R, { walking: true, leg: 0, wait: 0, side: 0, sideAim: 0, way: null, stopI: 0, wayAll: [], tries: 0, stall: 0, held: 0, wayIn: null, wayGoal: goal, waySeat: seat, retry: 0, short: false });
     const f0 = ship.foot(), stops = [goal];
     if (f0 && ship.inside(R.pos) !== ship.inside(goal) && Math.hypot(f0.x - goal.x, f0.z - goal.z) > 0.5) { const foot = f0.clone(); foot.y = walls.floorAt(foot.x, foot.z, foot.y + 3, 6) ?? foot.y; stops.unshift(foot); }
     R.stops = stops;
@@ -236,7 +240,13 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
     if (!R.way) { stand(R); return null; }
     // (A DOOR SHUT JUST AHEAD: the Medic's airlock opens its two doors one at a time, src/airlock.js; walking along a way
     // the walls are not asked (src/aboardplan.js walkStep), so they wait at it, as a person would, and it opens for them)
-    if (shutAhead(R)) { R.wait += dt; R.stall = 0; play(R, STAND); R.drawnY = damp(R.drawnY, R.pos.y, 18, dt); stand(R); return null; }
+    // (THE STAIR NOT DOWN, with no air: the Medic's crew door's stair, its way in, up or on its way, as its airlock lets
+    // it: they wait at its foot, off the patch it comes down on (stepped off it, if they are on it), and it comes down
+    // for them; nobody walks on under it into the ship's side)
+    const sh = stairShut(R);
+    if (sh === 'off') { offPatch(R, dt); return held(R, dt); }
+    if (sh || shutAhead(R)) { R.wait += dt; R.stall = 0; play(R, STAND); R.drawnY = damp(R.drawnY, R.pos.y, 18, dt); stand(R); return held(R, dt); }
+    R.held = 0;
     // (a step as walls.js steps one: onto a steep stair's treads as high as its first, src/stair.js: the Medic's crew
     // door's stair, its way out where there is no air)
     const free = (x, z) => { const f = walls.floorAt(x, z, R.pos.y + BODY.stepUp, BODY.stepUp + BODY.stepDown, 1); return f !== null && walls.free(x, f, z, undefined, true); };
@@ -258,6 +268,34 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
     return r === 'there' ? (R.short ? 'put' : 'there') : null;
   }
   const stopWay = (R) => { R.way = null; R.plan = null; R.walking = false; };
+  // (waiting at a shut door or the stair's foot this long: the same loud alarm as held up on the spot, and put in their
+  // place; a door or stair that never comes is a fault, never a quiet wait for good)
+  function held(R, dt) {
+    R.held = (R.held || 0) + dt;
+    if (R.held > RESCUED.held) { alarms.stalled++; console.warn('rescued: ' + R.name + ' waited ' + Math.round(R.held) + ' s at a shut door or the stair\'s foot, put where they were going'); return 'put'; }
+    return null;
+  }
+  // (the stair not down across their way in: 'wait' (the patch just ahead along their way), 'off' (on it), or null.
+  // Only out on a world with no air, outside the cabin, on a way that goes aboard)
+  const _sa = new THREE.Vector3();
+  function stairShut(R) {
+    if (riding || atHome || !medic || medic.air !== false || !medic.onPatch || medic.stairLive) return null;
+    if (ship.inside(R.pos)) return null;
+    if (R.wayIn === null || R.wayOf !== R.way) { R.wayOf = R.way; R.wayIn = R.way.some((p) => ship.inside(p)); }
+    if (!R.wayIn) return null;
+    if (medic.onPatch(R.pos)) return 'off';
+    // (along their way from where they stand, PATCH_AHEAD metres on)
+    for (const d of PATCH_AHEAD) { const q = alongWay(R.pos, R.way, R.leg, d); if (!q) return null; if (medic.onPatch(_sa.set(q[0], R.pos.y, q[1]))) return 'wait'; }
+    return null;
+  }
+  // (on the patch of a stair not down: walked off it to where one waits for it, M.waitAt)
+  function offPatch(R, dt) {
+    const w = medic.waitAt, dx = w.x - R.pos.x, dz = w.z - R.pos.z, L = Math.hypot(dx, dz), k = Math.min(L, WALK.speed * dt);
+    if (L > 1e-3) { R.pos.x += dx / L * k; R.pos.z += dz / L * k; R.heading = Math.atan2(dx, dz); }
+    const f = walls.floorAt(R.pos.x, R.pos.z, R.pos.y + BODY.stepUp, BODY.stepUp + BODY.stepDown, 1); if (f !== null) R.pos.y = f;
+    R.drawnY = damp(R.drawnY, R.pos.y, 18, dt); R.stall = 0;
+    play(R, CLIP.walk, 0.3); stand(R);
+  }
   // (a door shut across their way just ahead: where they would be a few steps on, a body may stand with every door that
   // can open counted open, and not with the doors as they are)
   const _ah = new THREE.Vector3();

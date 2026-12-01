@@ -38,6 +38,17 @@ export const MEDIC = { bp: 'medic-open-bench', cabin: { voxel: 0.05, r: 0.15 }, 
 // short of its foot: the rescue's rigs ask theirs as soon as its state says the ramp is 0.97 down, which it says from
 // 0.965. RAMP_1.md)
 export const rampFelt = (pathing, want, t) => (pathing ? want === 1 || t >= MEDIC.wayOpen : t >= MEDIC.wayOpen);
+// A POINT ALONG A WAY (src/rescued.js: the stair's patch looked for just ahead): from `pos` on along way[leg], way[leg +
+// 1], ..., `d` metres along the ground -> [x, z], or null (the way ends before then). pos, way's points: { x, z }
+export function alongWay(pos, way, leg, d) {
+  let px = pos.x, pz = pos.z, gone = 0;
+  for (let k = leg; k < way.length; k++) {
+    const q = way[k], l = Math.hypot(q.x - px, q.z - pz);
+    if (gone + l >= d && l > 0) { const u = (d - gone) / l; return [px + (q.x - px) * u, pz + (q.z - pz) * u]; }
+    gone += l; px = q.x; pz = q.z;
+  }
+  return null;
+}
 // THE PATIENT BED (kit/shipparts/cabin/medbay.js patientBed, as kit/ships/medic-furnish.js puts it in: its head at the
 // hull's wall, running in along the bed's item; the stretcher on its base, its pads' top the item's height): for onbed,
 // its pads' half width (the stretcher's 0.72 m), where the hips lie along it from the wall (at the back section's hinge,

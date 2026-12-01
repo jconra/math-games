@@ -163,3 +163,13 @@ test('the jump computer on her run: the Medic, the crashed ship and her crew in 
   const a = E.deal(c, pilot, { live: { lamp: 'distance', to: 'field', ship: 'Miner', far: 'field' }, rand: r1 }).order, b = E.deal(c, pilot, { live: { lamp: 'distance', to: 'field' }, rand: r2 }).order;
   assert.equal(a.story, b.story); assert.equal(a.ask, b.ask);
 });
+
+test('a point along a way (the rescued look along theirs for the stair\'s patch just ahead)', async () => {
+  const { alongWay } = await import('../src/rescueplan.js');
+  const way = [{ x: 0, z: 0 }, { x: 1, z: 0 }, { x: 1, z: 2 }];
+  assert.deepEqual(alongWay({ x: -0.5, z: 0 }, way, 0, 0.25), [-0.25, 0]);
+  assert.deepEqual(alongWay({ x: 0.5, z: 0 }, way, 1, 0.75), [1, 0.25], 'round the corner');
+  assert.deepEqual(alongWay({ x: 0.5, z: 0 }, way, 1, 2.5), [1, 2]);
+  assert.equal(alongWay({ x: 0.5, z: 0 }, way, 1, 2.6), null, 'past its end');
+  assert.equal(alongWay({ x: 1, z: 2 }, way, 3, 0.1), null, 'nothing left');
+});
