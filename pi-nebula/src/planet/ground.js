@@ -88,13 +88,16 @@ let gritKept = null;
 // (times the world's own size: PLANETS 3)
 const gritTurn = (seed, size = 1) => { const a = ((seed * 2654435761) >>> 0) / 4294967296 * Math.PI * 2, b = ((seed * 40503 + 17) % 1000) / 1000; return new THREE.Vector4(Math.cos(a), Math.sin(a), (0.75 + 0.6 * b) * size, (0.8 + 0.5 * ((seed * 7919) % 1000) / 1000) * size); };
 const gritPicture = () => gritKept || (gritKept = gritData(GRIT.size));
-// THE DRY BEDS' CRACKED MUD (PLANETS 3, src/planet/grit.js crackData): made once, kept; laid at three sizes: the big net
-// seen from the ship (polygons 8 to 18 m) on every level, the plates at her feet (20 to 40 cm) and a second size of
+// THE DRY BEDS' CRACKED MUD (PLANETS 3, src/planet/grit.js crackData): made once, kept; laid at three sizes: the net
+// seen from a little way off and from the air on every level, the plates at her feet (20 to 40 cm) and a second size of
 // them turned against the first (on high only), so it never repeats in a pattern you can see
+// (the net's plates about 2 m across, coming in from 8 m off, its look-up wandered a few metres by a slow wave so its
+// repeat every `net` metres does not show: the game's maker of the bed seen from 60 m up, 2026-12-01, "the cracked mud
+// texture needs to be repeated more. The cracks are much to big in that screenshot"; they were 8 to 18 m)
 let cracksKept = null;
 // the water's wet bank: how much darker (PLANETS 3 ruling 8)
 export const WET_LOOK = { dark: 0.3 };
-export const BED_LOOK = { near: [3.4, 5.1], net: 120, nearFar: [12, 45], netK: 0.35, netFrom: [35, 110], flat: 0.85, rim: 0.12 };
+export const BED_LOOK = { near: [3.4, 5.1], net: 24, nearFar: [12, 45], netK: 0.65, netFrom: [8, 40], netWander: 3, flat: 0.85, rim: 0.12 };
 const crackPicture = () => cracksKept || (cracksKept = crackData(CRACKS.size));
 function crackTexture(aniso) {
   const t = new THREE.DataTexture(crackPicture(), CRACKS.size, CRACKS.size, THREE.RGFormat, THREE.UnsignedByteType);
@@ -292,11 +295,11 @@ void main() {
   base *= mix(1.0, (0.7 + 0.55 * d1.b) * (0.85 + 0.3 * d1.a), max(rock, uBare * (1.0 - grow)) * ${ROCK_MOTTLE.toFixed(2)} * uGrainMottle * (0.2 + 0.8 * flatK));   // (little on steep faces: laid on from above, it combed into streaks down the slopes)
   #ifdef BASINS
   if (bedK > 0.001) {
-    // the cracked mud: the big net everywhere, the plates close by (two sizes turned against each other on high), the
+    // the cracked mud: the net everywhere, the plates close by (two sizes turned against each other on high), the
     // world's own bed colour with the picture's light and dark, a pale rim just inside its edge
     vec2 r2 = vec2(uGritTurn.x * -0.3518 - uGritTurn.y * 0.9361, uGritTurn.y * -0.3518 + uGritTurn.x * 0.9361);
     mat2 t1 = mat2(uGritTurn.x, uGritTurn.y, -uGritTurn.y, uGritTurn.x), t2 = mat2(r2.x, r2.y, -r2.y, r2.x);
-    vec4 cn = texture2D(uCracks, t2 * vXZ / ${BED_LOOK.net.toFixed(1)} + 0.21);
+    vec4 cn = texture2D(uCracks, t2 * (vXZ + ${BED_LOOK.netWander.toFixed(1)} * sin(vXZ.yx * 0.043 + vec2(1.7, 0.4))) / ${BED_LOOK.net.toFixed(1)} + 0.21);
     float nearC = 1.0 - smoothstep(${BED_LOOK.nearFar[0].toFixed(1)}, ${BED_LOOK.nearFar[1].toFixed(1)}, vDist);
     vec4 c1 = texture2D(uCracks, t1 * vXZ / ${BED_LOOK.near[0].toFixed(2)});
     float sh = c1.r, tn = c1.g;
@@ -306,7 +309,7 @@ void main() {
     sh = mix(sh, c2.r, pick); tn = mix(tn, c2.g, pick);
     #endif
     sh = mix(${CRACKS.mean.toFixed(3)}, sh, nearC) / ${CRACKS.mean.toFixed(3)};
-    // (the big net only from a little way off: close by, under the plates, its soft lines read as wheel tracks)
+    // (the net only from a little way off: close by, under the plates, its soft lines read as wheel tracks)
     sh *= mix(1.0, cn.r / ${CRACKS.mean.toFixed(3)}, ${BED_LOOK.netK.toFixed(2)} * smoothstep(${BED_LOOK.netFrom[0].toFixed(1)}, ${BED_LOOK.netFrom[1].toFixed(1)}, vDist));
     float rim = 1.0 - smoothstep(0.8, 0.97, mk);
     vec3 bed = uBed * sh * (0.9 + 0.4 * (mix(0.5, tn, nearC) - 0.5) + 0.2 * (cn.g - 0.5)) * (1.0 + ${BED_LOOK.rim.toFixed(2)} * rim);
