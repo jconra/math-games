@@ -97,9 +97,10 @@ const gritPicture = () => gritKept || (gritKept = gritData(GRIT.size));
 let cracksKept = null;
 // the water's wet bank: how much darker (PLANETS 3 ruling 8)
 export const WET_LOOK = { dark: 0.3 };
-// HARD ROCK on the canyons (src/planet/shapes.js RAISED.cap): how much the rock is lit by the land's own facets, and how
-// much less of the grain's bumps it takes
-export const HARD_LOOK = { facets: 0.85, bumps: 0.6 };
+// HARD ROCK on the canyons (src/planet/shapes.js RAISED.cap): how much the rock is lit by the land's own facets, how
+// much less of the grain's bumps it takes, and how steep it must be (its facing's up, from 0.8 at 37 degrees to 0.6 at 53
+// degrees: all of it from there on)
+export const HARD_LOOK = { facets: 0.85, bumps: 0.6, steep: [0.6, 0.8] };
 export const BED_LOOK = { near: [3.4, 5.1], net: 24, nearFar: [12, 45], netK: 0.65, netFrom: [8, 40], netWander: 3, flat: 0.85, rim: 0.12 };
 const crackPicture = () => cracksKept || (cracksKept = crackData(CRACKS.size));
 function crackTexture(aniso) {
@@ -269,8 +270,9 @@ void main() {
   #ifdef HARD
   // HARD ROCK (the canyons' mesas, spires and cliffs; the game's maker, 2026-12-01: "They look pretty soft and I think they
   // should look more like hard rock"): the rock lit by the land's own facets, crisp at every edge, not smoothed over them
-  // (src/planet/shapes.js RAISED.cap), and less of the grain's soft bumps on it
-  float hardK = smoothstep(0.15, 0.85, nm.b) * ${HARD_LOOK.facets.toFixed(2)};
+  // (src/planet/shapes.js RAISED.cap), and less of the grain's soft bumps on it; on its steep faces only (a gentle rocky
+  // top lit by its facets showed the ground's triangles)
+  float hardK = smoothstep(0.15, 0.85, nm.b) * (1.0 - smoothstep(${HARD_LOOK.steep[0].toFixed(2)}, ${HARD_LOOK.steep[1].toFixed(2)}, n.y)) * ${HARD_LOOK.facets.toFixed(2)};
   { vec3 fn = normalize(cross(dFdy(vWorld), dFdx(vWorld))); fn *= sign(fn.y); n = normalize(mix(n, fn, hardK)); }
   #else
   float hardK = 0.0;
