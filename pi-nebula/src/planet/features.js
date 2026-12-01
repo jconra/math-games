@@ -51,7 +51,8 @@ export function moundList(land) {
   };
   const add = (x, z, h, k1, k2, near = false) => {
     if (!ok(x, z, h, near)) return false;
-    const r = h * (tall ? 0.3 : 0.6); let y = land.heightAt(x, z);
+    // (the lowest ground under its foot: a tall one's spread foot and fins reach about 0.45 of its height out)
+    const r = h * (tall ? 0.42 : 0.6); let y = land.heightAt(x, z);
     for (let a = 0; a < 6; a++) y = Math.min(y, land.heightAt(x + Math.cos(a * 1.047) * r, z + Math.sin(a * 1.047) * r));
     const u = (q) => hash2(k1, k2, sd + q);
     out.push(wrap(x), y - h * MOUNDS.sink, wrap(z), h, Math.floor(u(1) * 4), 0.85 + 0.3 * u(2), u(3) * Math.PI * 2, u(4) * (tall ? 0.1 : 0.05), u(5) * Math.PI * 2, 0.85 + 0.3 * u(6));

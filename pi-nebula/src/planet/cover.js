@@ -59,27 +59,60 @@ function rockShapes(detail) {
 }
 
 // ── TERMITE MOUNDS, made in code (PLANETS 3: src/planet/features.js moundList): each a turned outline, one metre tall,
-// its corners pushed out by a slow lump so no two of the four match, darker at its foot. Domes (the Mound meadow):
-// squat and rounded, one with a small turret, one double, one low and wide. Tall mounds (the Mound canyon): fluted
-// spires, one with two points, one with buttresses, one short and stout. sides x rings: about 160 triangles on high,
-// 70 on the other levels
+// built of the world's own earth: lumpy and knobbly all over (every corner pushed in or out a little by its own random
+// number, the rings' heights too), wider at the foot, a rounded top. Domes (the Mound meadow): squat and rounded, one
+// with a small rounded chimney, one double, one low and wide. Tall mounds (the Mound canyon): a column with fins and
+// buttresses running up from a spread foot (a corner or two of each ring pushed far out, less and less higher up), one
+// with a long two-humped top, one stout. Seen at 20 to 60 m they were smooth dark pointed wedges that read as rock teeth
+// (the coordinator, 2026-11-30); real ones are mud. sides x rings: about 160 triangles on high, 70 on the other levels.
+// The rings closer together at the foot and the top (its flare, its round cap)
+// their earth: the world's sand or soil, its lightness times `dark` but no darker than `least` (dried mud is paler than a
+// meadow's dark topsoil), its hue turned `redder` degrees toward red and `sat` times as strong; its normals bent `soften`
+// toward up, and a `fill` of its own colour (the light the sunny ground round it throws back), so the side away from
+// the sun is mud in shade, not black as a rock's shadow
+export const MOUND_EARTH = { dark: 0.84, least: 0.4, redder: 4, sat: 0.9, soften: 0.3, fill: 0.15 };
+// (a colour [r, g, b] 0..1 to hue (degrees), saturation and lightness, and back)
+const toHsl = ([r, g, b]) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; if (!d) return [0, 0, l]; const s = d / (1 - Math.abs(2 * l - 1)); const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, s, l]; };
+export function moundEarth(dust) {
+  const [h, s, l] = toHsl(dust), hh = h > 180 ? h + MOUND_EARTH.redder : Math.max(0, h - MOUND_EARTH.redder);
+  return [hh % 360, Math.min(1, s * MOUND_EARTH.sat), Math.max(MOUND_EARTH.least, l * MOUND_EARTH.dark)];
+}
+export const MOUND_RINGS = { high: [0, 0.05, 0.14, 0.28, 0.45, 0.62, 0.77, 0.89, 0.965], other: [0, 0.1, 0.32, 0.58, 0.8, 0.94] };
+// (tall: each shape's fins, by corner of the high and the other levels' rings, and how far each reaches out at the foot)
+const MOUND_FINS = [{ high: [0, 3, 6], other: [0, 2, 4], out: [0.7, 0.45, 0.6] }, { high: [1, 5], other: [1, 4], out: [0.65, 0.65] },
+  { high: [0, 2, 5, 7], other: [0, 2, 4, 5], out: [0.4, 0.7, 0.45, 0.6] }, { high: [2, 4, 8], other: [1, 3, 6], out: [0.6, 0.4, 0.55] }];
 export function moundShapes(tall, high) {
-  const [S, Rn] = high ? MOUND_SHAPES.high : MOUND_SHAPES.other, out = [];
+  const [S, Rn] = high ? MOUND_SHAPES.high : MOUND_SHAPES.other, rings = MOUND_RINGS[high ? 'high' : 'other'], out = [];
+  const rnd = (v, r, q, k) => hash2(v * 97 + r * 13 + k, q, tall ? 811 : 377);
   for (let v = 0; v < 4; v++) {
-    // the outline: radius at height t (0 foot .. 1 top), and at angle a
-    // (tall: fluted up its sides, the ribs wandering as they rise, a blunt rounded top; buttresses splaying at the foot)
-    const ribs = v === 2 ? 5 : 6 + v;
+    // the outline's radius at height t (0 foot .. 1 top) and corner q
+    const fins = MOUND_FINS[v], finAt = new Map((high ? fins.high : fins.other).map((q, i) => [q % S, fins.out[i]]));
+    // (a round cap from `cap` up: the radius falls to nothing at the top as a ball's does)
+    const capK = (t, cap) => (t <= cap ? 1 : Math.sqrt(Math.max(0, 1 - ((t - cap) / (1 - cap)) ** 2)));
     const prof = tall
-      ? (t, a) => { const aa = a + 0.6 * t * (v % 2 ? 1 : -1), flute = 1 + (v === 2 ? 0.38 : 0.26) * Math.cos(ribs * aa + v) + 0.08 * Math.cos((ribs * 2 + 1) * aa); const w = v === 3 ? 0.42 : 0.28; const twin = v === 1 ? 1 + 0.4 * Math.cos(2 * a) * Math.min(1, t * 1.5) : 1; return w * Math.pow(Math.max(0, 1 - Math.pow(t, 1.6)), v === 3 ? 0.55 : 0.75) * flute * twin * (1 + 0.45 * (1 - t) ** 6); }
-      : (t, a) => { const w = v === 3 ? 0.85 : 0.65; const turret = v === 1 && t > 0.5 ? 0.14 * (1 - Math.pow((t - 0.5) / 0.5, 3)) : 0; /* (a chimney rising out of its top, tapering) */ const twin = v === 2 ? 1 + 0.25 * Math.cos(2 * a) : 1; return Math.max(turret, w * Math.pow(Math.max(0, 1 - Math.pow(t / (v === 1 ? 0.75 : 1), 2)), 0.6) * twin); };
+      ? (t, q, a) => {
+        // a column narrowing a little as it rises, its foot spread (stout: wider), fins out from it, the top rounded
+        const w = v === 3 ? 0.34 : 0.26, twin = v === 1 ? 1 + 0.35 * Math.cos(2 * a) * Math.min(1, t * 1.4) : 1;
+        const fin = finAt.has(q) ? finAt.get(q) * (1 - t) : 0;
+        return w * (1 - 0.4 * t + 0.35 * (1 - t) ** 4 + fin) * twin * capK(t, v === 1 ? 0.8 : 0.72);
+      }
+      : (t, q, a) => {
+        const w = v === 3 ? 0.85 : 0.65, twin = v === 2 ? 1 + 0.25 * Math.cos(2 * a) : 1;
+        // (the chimney: a narrow rounded stack out of the top)
+        const turret = v === 1 && t > 0.5 ? 0.15 * (1 - 0.3 * (t - 0.5) / 0.5) * capK(t, 0.88) : 0;
+        return Math.max(turret, w * Math.pow(Math.max(0, 1 - Math.pow(t / (v === 1 ? 0.75 : 1), 2)), 0.6) * (1 + 0.12 * (1 - t) ** 3) * twin);
+      };
     const pos = [], col = [], idx = [];
     for (let r = 0; r <= Rn; r++) {
-      const t = r / Rn;
+      // (each ring a little up or down, the foot's not: the mound's knobbly layers of mud)
+      const t = Math.min(0.99, rings[r] + (r > 0 && r < Rn ? (rnd(v, r, 0, 5) - 0.5) * 0.05 : 0));
       for (let q = 0; q < S; q++) {
-        const a = q / S * Math.PI * 2, lump = 1 + 0.12 * Math.sin(a * 3 + v * 1.7 + t * 5) + 0.08 * Math.sin(a * 5 - t * 9 + v) + 0.05 * Math.sin(t * 13 + a * 2 + v), rr = prof(t, a) * lump;
+        // (knobbly: every corner its own bump in or out, a slow lump round it too)
+        const a = q / S * Math.PI * 2, knob = 1 + (rnd(v, r, q, 1) - 0.5) * (tall ? 0.36 : 0.28) + 0.07 * Math.sin(a * 3 + v * 1.7 + t * 5);
+        const rr = prof(t, q, a) * (r === 0 ? 1 + (knob - 1) * 0.5 : knob);
         pos.push(Math.cos(a) * rr, t, Math.sin(a) * rr);
-        // (darker at its foot and in its flutes' hollows)
-        const hollow = tall ? 0.85 + 0.15 * Math.cos(ribs * (a + 0.6 * t * (v % 2 ? 1 : -1)) + v) : 1, c = (0.62 + 0.38 * Math.min(1, t * 1.6)) * hollow; col.push(c, c, c);
+        // (the mud's own shade: a little darker at the foot and in the hollows between the fins, every knob its own)
+        const c = (0.84 + 0.16 * Math.min(1, t * 1.8)) * (tall && !finAt.has(q) && t < 0.6 ? 0.93 : 1) * (0.97 + 0.06 * rnd(v, r, q, 2)) * (1 + 0.6 * (knob - 1)); col.push(c, c, c);
       }
     }
     pos.push(0, 1, 0); col.push(1, 1, 1);
@@ -178,11 +211,29 @@ const STONE_GLSL = `{
   #undef H3
 }`;
 
+// A TERMITE MOUND'S MUD (PLANETS 3, the fix round): lumps a hand to a forearm across, raised and sunk, so its light turns
+// over them (its normal bent by the lumps' slope), and a soft mottle in its colour; by where on it each point is. A
+// mound is a few dozen corners: this is its knobbly skin. (MUD_GLSL's mud() in the colour, MUD_BUMP_GLSL on the normal)
+export const MUD_LOOK = { sizes: [2.2, 5.5], mottle: 0.22, bump: 0.55 };
+const MUD_FN = `
+float mudN(vec3 p) { vec3 i = floor(p), t = fract(p); t = t * t * (3.0 - 2.0 * t);
+  #define M3(o) fract(sin(dot(i + o, vec3(12.99, 78.23, 37.71))) * 43758.55)
+  float a = mix(mix(mix(M3(vec3(0, 0, 0)), M3(vec3(1, 0, 0)), t.x), mix(M3(vec3(0, 1, 0)), M3(vec3(1, 1, 0)), t.x), t.y),
+                mix(mix(M3(vec3(0, 0, 1)), M3(vec3(1, 0, 1)), t.x), mix(M3(vec3(0, 1, 1)), M3(vec3(1, 1, 1)), t.x), t.y), t.z);
+  #undef M3
+  return a; }
+float mud(vec3 p) { return mudN(p * ${MUD_LOOK.sizes[0].toFixed(2)}) * 0.65 + mudN(p * ${MUD_LOOK.sizes[1].toFixed(2)} + 7.1) * 0.35; }`;
+const MUD_GLSL = `{ diffuseColor.rgb *= ${(1 - MUD_LOOK.mottle / 2).toFixed(3)} + ${MUD_LOOK.mottle.toFixed(3)} * mud(vPlace); }`;
+const MUD_BUMP_GLSL = `{
+  float m0 = mud(vPlace); vec3 g = vec3(mud(vPlace + vec3(0.06, 0.0, 0.0)) - m0, mud(vPlace + vec3(0.0, 0.06, 0.0)) - m0, mud(vPlace + vec3(0.0, 0.0, 0.06)) - m0) / 0.06;
+  vec3 gv = (viewMatrix * vec4(g, 0.0)).xyz * ${(MUD_LOOK.bump / 6).toFixed(4)};
+  normal = normalize(normal - (gv - dot(gv, normal) * normal)); }`;
+
 // ── the shared shader changes: where it stands on the light picture, the curve, the fade at its edge, the haze ───
 // plant: recoloured ({ hue, sat, light, sway, clock } as uniforms); fade: a dithered fade by its own iFade (0..1), for
 // the trees' crossfade with their far pictures; soften (0..1): its normals bent this far toward up (the Terrain Lab's
 // trees' leaves, so the half of them facing away from the sun don't read as black)
-export function onGround(material, { ground, sky, reach, plant = null, fade = false, soften = 0, stone = false }) {
+export function onGround(material, { ground, sky, reach, plant = null, fade = false, soften = 0, stone = false, mud = false }) {
   const U = ground.U;
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uL: U.uL, uP: U.uP, uN: U.uN, uCam: U.uCam, uCurve: U.uCurve, uHaze: U.uHaze, uHazeH: U.uHazeH, uHazeBase: U.uHazeBase, uReach: { value: reach }, uClock: plant ? plant.clock : { value: 0 } });
@@ -211,6 +262,8 @@ export function onGround(material, { ground, sky, reach, plant = null, fade = fa
     if (plant) f = f.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = planetTurn(diffuseColor.rgb, uHue, uSat, uLight);');
     // (a stone's own surface: mottled and pitted at two sizes, by where on it each point is)
     if (stone) f = f.replace('#include <color_fragment>', '#include <color_fragment>\n' + STONE_GLSL);
+    // (a termite mound's mud: its mottle, and its lumps turning the light)
+    if (mud) f = f.replace('void main() {', MUD_FN + '\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n' + MUD_GLSL).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + MUD_BUMP_GLSL);
     // (the far one's complement: where this one is drawn the far picture isn't, so in the crossfade every pixel is one or the other)
     if (fade) f = f.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n{ float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (vFade < dither) discard; }');
     // the haze, mixed in as the ground and the sky mix theirs: before the colours are turned into the screen's
@@ -218,7 +271,7 @@ export function onGround(material, { ground, sky, reach, plant = null, fade = fa
     if (sky) f = f.replace('void main() {', HAZE_SKY_GLSL + '\nvoid main() {');
     sh.fragmentShader = f;
   };
-  material.customProgramCacheKey = () => 'planet-cover-2' + (plant ? '-plant' : '') + (sky ? '-air' : '') + (fade ? '-fade' : '') + (soften ? '-s' + soften : '') + (stone ? '-stone' : '');
+  material.customProgramCacheKey = () => 'planet-cover-2' + (plant ? '-plant' : '') + (sky ? '-air' : '') + (fade ? '-fade' : '') + (soften ? '-s' + soften : '') + (stone ? '-stone' : '') + (mud ? '-mud' : '');
   return material;
 }
 
@@ -313,16 +366,18 @@ export async function makeCover({ land, look, ground, quality = 'medium', sky = 
   } });
 
   // ── THE TERMITE MOUNDS (a mound world: src/planet/features.js moundList): laid out round the camera from the list,
-  // their colour the world's soil a little darker, each its own shade; felt on foot and casting shadows as the rocks do
-  // (a layer of the cover that is not a plant: src/planet/onfoot.js rocksIn, src/planet/groundshadow.js)
+  // built of the world's own earth: its sand or soil a little darker and redder (MOUND_EARTH), never its rock nor near
+  // black, each its own shade, lit softly round the side away from the sun as mud is; felt on foot and casting shadows
+  // as the rocks do (a layer of the cover that is not a plant: src/planet/onfoot.js rocksIn, src/planet/groundshadow.js)
   let mounds = null, moundShapesG = [], moundMat = null;
   const MF = land.feature && (land.feature.id === 'domes' || land.feature.id === 'mounds') ? land.feature : null;
   if (MF) {
     const tall = MF.id === 'mounds', M = land.mounds || (land.mounds = moundList(land)), at = new Map();
     for (let i = 0; i < M.length; i += MOUND_STRIDE) { const ii = ((Math.floor((M[i] + P / 2) / CELL) % wrapN) + wrapN) % wrapN, jj = ((Math.floor((M[i + 2] + P / 2) / CELL) % wrapN) + wrapN) % wrapN, key = ii + ',' + jj; if (!at.has(key)) at.set(key, []); at.get(key).push(i); }
     moundShapesG = moundShapes(tall, quality === 'high');
-    moundMat = onGround(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground, sky, reach: MOUND_LOOK.reach * Q.reach, stone: quality === 'high' && !lookOff('rocks') });
-    const soil = srgb(look.dust).lerp(darkCol, tall ? 0.12 : 0.2).lerp(rockCol, tall ? 0.2 : 0.1), mc = new THREE.Color();
+    moundMat = onGround(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground, sky, reach: MOUND_LOOK.reach * Q.reach, soften: MOUND_EARTH.soften, mud: quality !== 'low' && !lookOff('rocks') });
+    const [eh, es, el] = moundEarth(look.dust), soil = new THREE.Color().setHSL(eh / 360, es, el, THREE.SRGBColorSpace), mc = new THREE.Color();
+    moundMat.emissive.copy(soil).multiplyScalar(MOUND_EARTH.fill);
     mounds = layer({ name: 'mounds', shapes: moundShapesG, material: moundMat, reach: MOUND_LOOK.reach * Q.reach, most: MOUND_LOOK.most[quality] || MOUND_LOOK.most.medium, lay: (L, cx, cz, ci, cj, wi, wj) => {
       const list = at.get(wi + ',' + wj); if (!list) return;
       for (const i of list) {
