@@ -79,11 +79,13 @@ export const HERDS = {
   // of the view without, the processor slowed four times) every frame only within `near`, every `nearEvery` frames out
   // to `mid`, and Mathwood's every third past it)
   near: 30, nearEvery: 2,   // (a herd on the move; grazing, one step less often: every second frame near, then every third)
-  // the ramp's herd: off the ship's way in (within `clearOfWay` of its line out to `way` metres back from the landing
-  // place) and not behind the wreck (`clearOfWreck` from the line of sight to the wreck's middle); it bolts from the
+  // the ramp's herd: `rampTiers` [least, most degrees off the way to the wreck, nearest, farthest metres from the
+  // landing place's middle (45 only for a landing place in a deep hollow)], asked in turn; at least `fromFoot` metres
+  // from the ramp's foot; seen
+  // from `foot` metres toward the wreck; not behind the wreck (`clearOfWreck` from the line of sight); it bolts from the
   // ship only within `rampBolt` (the ship's straight distance, its height in it; others: ship.near across the ground),
   // else it looks up and watches it down
-  way: 260, clearOfWay: [60], rampTiers: [[60, 110], [40, 110], [40, 140], [15, 140]], clearOfWreck: 24, rampBolt: 30,
+  foot: 8, fromFoot: 45, rampTiers: [[35, 105, 60, 110], [25, 125, 60, 110], [25, 125, 60, 140], [12, 150, 45, 150]], clearOfWreck: 24, rampBolt: 30,
 };
 // per quality level: how many of the nearest herds are drawn and stepped; whether any casts a shadow; how far off a herd
 // is still drawn (the low level: the nearest herd only, no shadows)
@@ -144,27 +146,33 @@ export function herdHomes(land, { nearTree = treeGrid(land) } = {}) {
   const R = rng(subSeed(land.seed, 'herds')), P = land.width, L = land.landing, stand = standTest(land, nearTree), H0 = HERDS.home;
   const n = HERDS.count[0] + Math.floor(R() * (HERDS.count[1] - HERDS.count[0] + 1));
   const raised = land.raised || [];
-  const homeOk = (x, z) => {
+  const homeOk = (x, z, near = HERDS.ramp[0]) => {
     if (land.slopeAt(x, z) > H0.slope || land.growthAt(x, z) < H0.growth || land.rockAt(x, z) > H0.rock) return false;
     if (nearTree(x, z) < H0.trees) return false;
     for (const f of raised) if (Math.hypot(wrapD(x - f.x, P), wrapD(z - f.z, P)) < (f.reach || f.r) + H0.raised) return false;
     // (the ground the herd grazes over: its middle and a ring round it a deer's spread out, all fit to stand on)
     if (!stand(x, z) || waterDepth(land, x, z) > 0) return false;
     for (let a = 0; a < 8; a++) { const r = D0.spread + 2, px = x + Math.cos(a * Math.PI / 4) * r, pz = z + Math.sin(a * Math.PI / 4) * r; if (!stand(px, pz) || waterDepth(land, px, pz) > 0) return false; }
-    return Math.hypot(wrapD(x - L.x, P), wrapD(z - L.z, P)) >= HERDS.ramp[0] - 1;
+    return Math.hypot(wrapD(x - L.x, P), wrapD(z - L.z, P)) >= near - 1;
   };
-  // THE SHIP'S WAY DOWN AND THE WRECK (round two: on about one world in six the Medic's own way down, src/rescue.js
-  // plot, passed within 50 m of the ramp's herd and sent it off out of sight): the Medic comes in from the side away
-  // from the wreck's site, low over its last stretch; the ramp's herd lives off that way in (`clearOfWay` metres from it,
-  // out to `way` metres back) and not where the wreck stands between it and the ramp's foot (`clearOfWreck` metres from
-  // the line of sight). The wreck's site is the land's own (wreck.js wreckSite), whether a wreck is there or not
+  // THE SHIP'S WAY DOWN, THE MEDIC AND THE WRECK (round two: on about one world in six the Medic's own way down,
+  // src/rescue.js plot, passed within 50 m of the ramp's herd and sent it off out of sight; and from the ramp's foot,
+  // on the wreck's side of the Medic, a herd on the far side stood behind the Medic's own hull). The Medic comes in from
+  // the side away from the wreck's site and sets down side on, its ramp toward the pods beside the wreck: so the ramp's
+  // herd lives to one side of the way to the wreck, `window` degrees off it (never on the way in behind, which is also
+  // behind the Medic), not where the wreck stands between it and the ramp's foot (`clearOfWreck` metres from the line of
+  // sight), and is seen from the ramp's foot (`foot` metres from the landing place's middle toward the wreck). The
+  // wreck's site is the land's own (wreck.js wreckSite), whether a wreck is there or not
   let site = null; try { site = wreckSite(land, land.seed); } catch (e) { site = null; }
+  const toW = site ? (() => { const wx = wrapD(site.x - L.x, P), wz = wrapD(site.z - L.z, P), wl = Math.hypot(wx, wz) || 1; return { x: wx / wl, z: wz / wl, d: wl }; })() : null;
+  const foot = toW ? { x: L.x + toW.x * HERDS.foot, z: L.z + toW.z * HERDS.foot } : { x: L.x, z: L.z };
   const segD = (px, pz, ax, az, bx, bz) => { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1, u = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2)); return Math.hypot(px - ax - u * vx, pz - az - u * vz); };
-  const rampOk = (x, z, clearOfWay = HERDS.clearOfWay[0]) => {
-    if (!site) return true;
-    const wx = wrapD(site.x - L.x, P), wz = wrapD(site.z - L.z, P), wl = Math.hypot(wx, wz) || 1, dx = wx / wl, dz = wz / wl, hx = L.x + wrapD(x - L.x, P), hz = L.z + wrapD(z - L.z, P);
-    if (segD(hx, hz, L.x, L.z, L.x - dx * HERDS.way, L.z - dz * HERDS.way) < clearOfWay) return false;
-    return segD(L.x + wx, L.z + wz, L.x, L.z, hx, hz) >= HERDS.clearOfWreck;
+  const rampOk = (x, z, win) => {
+    if (!toW) return true;
+    const hx = L.x + wrapD(x - L.x, P), hz = L.z + wrapD(z - L.z, P), ax = hx - L.x, az = hz - L.z, al = Math.hypot(ax, az) || 1;
+    const off = Math.acos(Math.max(-1, Math.min(1, (ax * toW.x + az * toW.z) / al))) * 180 / Math.PI;
+    if (off < win[0] || off > win[1] || Math.hypot(hx - foot.x, hz - foot.z) < HERDS.fromFoot) return false;
+    return segD(L.x + toW.x * toW.d, L.z + toW.z * toW.d, foot.x, foot.z, hx, hz) >= HERDS.clearOfWreck;
   };
   const homes = [];
   const far = (x, z) => homes.every((h) => Math.hypot(wrapD(x - h.x, P), wrapD(z - h.z, P)) >= HERDS.apart);
@@ -175,16 +183,14 @@ export function herdHomes(land, { nearTree = treeGrid(land) } = {}) {
   // (the first pictures: a herd 120 m off on open ground, hidden behind the reeds 50 m out). Asked of the ground as
   // much as it can give: `sight` metres over it, then less; of the spots found, the one with the fewest plants growing
   // between her and them (the land's growth along the line), the nearer winning a tie
-  // (asked in turn: well off the way in, then off it by more than the ship's bolting distance; at each, the line of
-  // sight as high over the ground as it can be)
-  // (and on the few worlds whose landing place sits in a hollow, out to `rampFar` metres and as near the way in as the
-  // ship's bolting distance allows)
-  for (const [cw, over, r1] of HERDS.rampTiers.flatMap(([c, r1]) => HERDS.sight.map((o) => [c, o, r1]))) {
+  // (asked in turn: the window to one side, then wider; at each, the line of sight as high over the ground as it can be)
+  // (and on the few worlds whose landing place sits in a hollow, wider round and further out)
+  for (const [win, over, r0, r1] of HERDS.rampTiers.flatMap(([w0, w1, r0, r1]) => HERDS.sight.map((o) => [[w0, w1], o, r0, r1]))) {
     if (homes.length) break;
     let best = null;
     for (let t = 0, found = 0; t < 1500 && found < 24; t++) {
-      const a = R() * Math.PI * 2, r = HERDS.ramp[0] + R() * (r1 - HERDS.ramp[0]), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r;
-      if (!homeOk(x, z) || !rampOk(x, z, cw) || !inSight(land, L.x, L.z, x, z, { over })) continue;
+      const a = R() * Math.PI * 2, r = r0 + R() * (r1 - r0), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r;
+      if (!homeOk(x, z, r0) || !rampOk(x, z, win) || !inSight(land, foot.x, foot.z, x, z, { over })) continue;
       found++;
       let g = 0, k = 0; for (let s = 28; s < r - 4; s += 4, k++) g += land.growthAt(L.x + Math.cos(a) * s, L.z + Math.sin(a) * s);
       const score = (k ? g / k : 0) + r * 0.002;
@@ -195,7 +201,7 @@ export function herdHomes(land, { nearTree = treeGrid(land) } = {}) {
   // (none in sight: the first fit home in that band, over a rise)
   if (!homes.length) for (let t = 0; t < 600; t++) {
     const a = R() * Math.PI * 2, r = HERDS.ramp[0] + R() * (HERDS.ramp[1] - HERDS.ramp[0]), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r;
-    if (homeOk(x, z) && rampOk(x, z)) { add(x, z); homes[0].ramp = true; break; }
+    if (homeOk(x, z) && rampOk(x, z, HERDS.rampTiers[HERDS.rampTiers.length - 1])) { add(x, z); homes[0].ramp = true; break; }
   }
   // then the rest, anywhere over the ground
   for (let t = 0; t < 4000 && homes.length < n; t++) {

@@ -81,12 +81,15 @@ function flyDown(land, dt = 1 / 15) {
   for (let t = 0; t < 2.4; t += dt) step({ x: hover.x, y: hover.y + Math.sin(t * 2.2) * 0.08, z: hover.z });
   for (let t = 0; t <= 7; t += dt) { const k = easeK(t / 7); step({ x: L.x, y: hover.y + (g(L.x, L.z) - hover.y) * k, z: L.z }); }
   const gy = g(L.x, L.z); for (let t = 0; t < 4; t += dt) step({ x: L.x, y: gy, z: L.z });
-  const d = dist(H.mid, L);
-  const sx = H.mid.x - L.x, sz = H.mid.z - L.z, u = Math.max(0, Math.min(1, (wx * sx + wz * sz) / (sx * sx + sz * sz || 1)));
-  const behind = Math.hypot(wx - u * sx, wz - u * sz) < 15;
-  const sightOk = inSight(land, L.x, L.z, H.mid.x, H.mid.z);
-  const ok = d >= 50 && d <= 140 && sightOk && !behind;
-  return { ok, bolted: H.flight > 0, why: `${d.toFixed(0)} m${sightOk ? '' : ', out of sight'}${behind ? ', behind the wreck' : ''}${H.flight ? ', bolted' : ''}` };
+  // (from the ramp's foot: on the wreck's side of the Medic, HERDS.foot metres toward it; the Medic's hull behind her,
+  // about the way in; the wreck ahead)
+  const F = { x: L.x + dx * HERDS.foot, z: L.z + dz * HERDS.foot }, d = dist(H.mid, F);
+  const sx = H.mid.x - F.x, sz = H.mid.z - F.z, cx = site.x - F.x, cz = site.z - F.z, u = Math.max(0, Math.min(1, (cx * sx + cz * sz) / (sx * sx + sz * sz || 1)));
+  const behind = Math.hypot(cx - u * sx, cz - u * sz) < 15;
+  const off = Math.acos(Math.max(-1, Math.min(1, ((H.mid.x - L.x) * dx + (H.mid.z - L.z) * dz) / (dist(H.mid, L) || 1)))) * 180 / Math.PI, medic = off > 155;
+  const sightOk = inSight(land, F.x, F.z, H.mid.x, H.mid.z);
+  const ok = d >= HERDS.fromFoot - 1 && d <= 150 && sightOk && !behind && !medic;
+  return { ok, bolted: H.flight > 0, why: `${d.toFixed(0)} m${sightOk ? '' : ', out of sight'}${behind ? ', behind the wreck' : ''}${medic ? ', behind the Medic' : ''}${H.flight ? ', bolted' : ''}` };
 }
 
 // what a home must never be on (the same readers the rules use, checked again here plainly)
@@ -95,7 +98,7 @@ function homeFaults(land, h) {
   if (land.slopeAt(h.x, h.z) > HERDS.home.slope) out.push('steep');
   if (land.rockAt(h.x, h.z) > HERDS.home.rock) out.push('rock');
   if (land.growthAt(h.x, h.z) < HERDS.home.growth) out.push('bare');
-  if (land.landingAt(h.x, h.z) >= 0.999 || dist(h, S) < LANDING.flat + 20) out.push('on the landing place');
+  if (land.landingAt(h.x, h.z) >= 0.999 || dist(h, S) < LANDING.flat + 10) out.push('on the landing place');
   for (const f of land.raised) if (dist(h, f) < (f.reach || f.r)) out.push('on a ' + f.type);
   for (let k = 0; k < T.length; k += 6) if (Math.hypot(wrap(T[k] - h.x), wrap(T[k + 2] - h.z)) < HERDS.home.trees - 0.01) { out.push('by a tree'); break; }
   if (waterDepth(land, h.x, h.z) > 0) out.push('in water');
