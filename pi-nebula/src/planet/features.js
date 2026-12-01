@@ -154,7 +154,7 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
       // (in sight: the most steeply looked down onto, the nearer the better; none in sight: the one nearest her own
       // level a little below it, on her own step of the land, not down a canyon or behind a hill's shoulder)
       const d = Math.hypot(wrap(b.x - landing.x), wrap(b.z - landing.z));
-      const scoreAt = () => { const drop = landing.y - b.level; return seenFrom(H, N, P, landing, b) ? 2 + Math.min(0.15, drop / Math.max(1, d - b.r)) - d / 4000 : -Math.abs(drop - 3) / 20 - d / 4000; };
+      const scoreAt = () => { const drop = landing.y - b.level; return seenFrom(H, N, P, landing, b, out) ? 2 + Math.min(0.15, drop / Math.max(1, d - b.r)) - d / 4000 : -Math.abs(drop - 3) / 20 - d / 4000; };
       // (one that would be the best is scored again at the level the stamp will give it, its whole bank's lowest, so
       // the one in sight is in sight at its own level)
       if (!nearBest || scoreAt() > nearBest.score) {
@@ -176,17 +176,29 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
   return list;
 }
 // (the water in sight of the landing place: the line from her eye to some of its water (its near half, its middle or
-// its far half) clears the land by `over` metres up to its bank; on its near shore, in a wedge `wedge` radians either side
+// its far half) clears the land by `over` metres up to its near shore (its bank as the stamp leaves it); on its near shore, in a wedge `wedge` radians either side
 // of the line to the landing place and out to `bank` metres past its shore, no plant taller than `low` metres, so its
 // own ring of plants does not hide it: src/planet/land.js kneeCap)
 export const WATER_SEEN = { over: 0.3, wedge: 0.6, bank: 16, low: 0.7, small: 30 };
 // (whether some of the water is in sight from her eye beside the ship: the land, before its plants and trees, not in the way)
-function seenFrom(H, N, P, L, b) {
+// (the line carried on over the water's own bank to its near shore, the bank read as the stamp will leave it, eased down
+// toward the level (stampBasins): stopped at the bank's outer edge, the third reader found 11 of 26 Pond meadow ponds
+// chosen as in sight showing no water, their near bank in the way, rigs/review-1130d/REVIEW.md 3)
+export const SEEN_STEPS = 96;
+function seenFrom(H, N, P, L, b, out) {
   const wrap = (d) => d - P * Math.round(d / P), dx = wrap(b.x - L.x), dz = wrap(b.z - L.z), d = Math.hypot(dx, dz), y0 = L.y + 1.7;
   if (b.level > y0 - 0.5) return false;      // (water is seen from above it)
+  const uv = (q) => (((q + P / 2) / P) % 1 + 1) % 1;
   for (const f of [-0.5, 0, 0.5]) {
-    const D = d + b.r * f, bank = d - b.r - b.edge; let ok = true;
-    for (let i = 1; i < 64 && ok; i++) { const t = i / 64, y = y0 + (b.level - y0) * t; if (t * D > bank) break; if (sampleAt(H, N, P, L.x + dx / d * D * t, L.z + dz / d * D * t) > y - WATER_SEEN.over) ok = false; }
+    const D = d + b.r * f; let ok = true;
+    for (let i = 1; i < SEEN_STEPS && ok; i++) {
+      const t = i / SEEN_STEPS, y = y0 + (b.level - y0) * t, px = L.x + dx / d * D * t, pz = L.z + dz / d * D * t, ex = wrap(px - b.x), ez = wrap(pz - b.z);
+      const e = ex * ex + ez * ez > b.reach * b.reach ? Infinity : out(b, ex, ez, uv(px), uv(pz));
+      if (e <= 0) break;                     // (at its near shore: the water is in sight from here on)
+      let g = sampleAt(H, N, P, px, pz);
+      if (e <= b.edge) { const s = e / b.edge, w = 1 - s * s * (3 - 2 * s); g = Math.max(b.level, b.level + (g - b.level) * (1 - w)); }
+      if (g > y - WATER_SEEN.over) ok = false;
+    }
     if (ok) return true;
   }
   return false;
