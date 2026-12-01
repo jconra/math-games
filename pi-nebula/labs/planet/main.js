@@ -58,7 +58,9 @@
 // game's sound player, once the page has been touched; the deer silent): the hens' clucks, a squawk as one runs and now and
 // then the rooster; the sheep's baas; the cows' moos in bursts and, from far off, the herd lowing. From the lab's own camera
 // as it flies about, or from her on foot outside (on foot inside the Medic, or with the Medic flown, not heard: the game's
-// rule for now, hearAnimals); the row's Off silences them too.
+// rule for now, hearAnimals); the row's Off silences them too. ON FOOT (./walk.js), the Medic set down idles, heard from
+// its engineering room, its doors and its ramp are heard as they move, and her steps and the rescued's by what is
+// underfoot, as the game hears them (src/engines.js, src/doorsounds.js, src/footsteps.js); not while a ship is flown.
 // ?rig keeps the picture readable for a screenshot; ?hold no clock of its own (LAB.step).
 // window.LAB: { ready, planet, land, wreck, pods, podsPlan, quality, timings, view(name), look(at, to), build(seed),
 //   bench(frames), step(dt), setWreck({ ship, paint, pieces }), setPods(open 0|1), podsFilled() }
