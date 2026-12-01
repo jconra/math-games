@@ -99,6 +99,7 @@ import { planetPad, groundSolid, planDown, padNose } from './planet/landing.js';
 import { makeSearch } from './planet/search.js';
 import { makeMedicDown } from './planet/medicdown.js';
 import { makeOnFoot, ONFOOT } from './planet/onfoot.js';
+import { hearAnimals } from './planet/animalsounds.js';
 import { makePeopleShadows } from './planet/groundshadow.js';
 import { makeRescued } from './rescued.js';
 import { medicStand } from './rescueplan.js';
@@ -497,8 +498,10 @@ export function makeSite(ctx, opts = {}) {
     late(dt = 1 / 60) {
       if (!fl || st.closed) return;
       const c = W.camera; if (c.far !== SITE.far) { c.far = SITE.far; c.updateProjectionMatrix(); }
-      // (the herds, src/planet/herds.js: they see her on foot out here, and the Medic coming down)
-      planet.update(c, dt, { shadows: false, walker: opts.walking && opts.walking() && F ? F.player : null, ship: at.p }); if (pods) pods.update(c, dt);
+      // (the herds, src/planet/herds.js: they see her on foot out here, and the Medic coming down; and the hens, sheep or
+      // cows heard while she is outside on foot: src/planet/animalsounds.js hearAnimals, the rule until the game's maker says)
+      const onFoot = !!(opts.walking && opts.walking() && F), heard = hearAnimals({ onFoot, outside: !!(opts.outside && opts.outside()) });
+      planet.update(c, dt, { shadows: false, walker: onFoot ? F.player : null, ship: at.p, hearAt: heard ? F.player.pos : null }); if (pods) pods.update(c, dt);
       if (search) { _v.set(1, 0, 0).applyQuaternion(_q.fromArray(fl.S.q)); search.update(c, dt, { ahead: [_v.x, _v.z] }); }
       if (medic && (st.swapped || st.drawn)) {
         // (its cabin's doors open for whoever is nearest each: on foot out here, the rescued, and anyone on foot in the

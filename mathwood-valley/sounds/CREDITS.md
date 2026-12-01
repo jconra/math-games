@@ -3,7 +3,8 @@
 The recorded animal and bird clips in this folder. Every one is CC0 or public domain (attribution is not required; it is
 given here as a courtesy), but for the horse sounds marked ElevenLabs below: the game maker's picks of sound effects made with
 ElevenLabs (cut tight, faded and evened to the other horse clips' loudness, about -19 LUFS; the munch low-passed twice at 1800 Hz). Each comes as `.ogg` (Ogg Vorbis) and `.m4a` (AAC, for Safari, which can't play Ogg); the game
-loads whichever the browser can play (src/audio/ambience.js). Each was trimmed, faded at both ends and evened in loudness
+loads whichever the browser can play (src/audio/ambience.js). Pi Nebula's planets play the hens', sheep's and cows' clips
+from here too, as the town does (pi-nebula/src/planet/animalsounds.js). Each was trimmed, faded at both ends and evened in loudness
 (about -18 LUFS) from the source recording; a few loud-cracking ones went through a gentle limiter, and the far herd
 through a low-pass so it sounds far off. Everything else the game sounds like (hooves,
 hammering, sawing, the creek, a pig's grunt, the music) is made in the browser, no recordings. The voice clips in voice/ (the player's hyah, whoa, yeehaw,
