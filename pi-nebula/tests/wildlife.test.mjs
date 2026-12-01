@@ -271,14 +271,16 @@ test('cheap, Mathwood\'s way, for hens: past the town\'s `gone` hidden, stepped 
   assert.equal(ANIMALS.hen.far, CHICKEN.gone); assert.equal(ANIMALS.hen.shadowNear, CHICKEN.shadowNear); assert.equal(ANIMALS.hen.every.near, CHICKEN.near); assert.equal(ANIMALS.hen.every.mid, CHICKEN.far);
 });
 
-test('drawn: each herd or flock one body; the hens\' three pictures in one; Mathwood\'s models fetched only on a world that has them', () => {
-  const herds = read('src/planet/herds.js');
+test('drawn: each herd or flock one body; the hens\' three pictures in one; Mathwood\'s models fetched only on a world that has them; the Planet Lab\'s row named for them', () => {
+  const herds = read('src/planet/herds.js'), lab = read('labs/planet/main.js'), page = read('labs/planet/index.html');
   assert.match(herds, /import\('\.\.\/\.\.\/\.\.\/mathwood-valley\/src\/actors\/chickens\.js'\)/);
   assert.match(herds, /import\('\.\.\/\.\.\/\.\.\/mathwood-valley\/src\/actors\/animals\.js'\)\.then\(\(A\) => A\.loadAnimals\(MATHWOOD, \{ kinds: ANIMALS\[animal\]\.models \}\)/);
   assert.doesNotMatch(herds, /^import .*(animals|chickens)\.js/m);
   assert.match(herds, /const body = herdBody\(animals, H\.deer\.map\(tintOf\), mat, atlas\);/);
   // (the sheep's fleeces as the sheep pasture's, the cows' coats as the paddock's)
   assert.match(herds, /entry\.animal === 'sheep' \? FLEECE\[d\.i % FLEECE\.length\] : entry\.animal === 'cow' \? \(d\.i \? A\.COATS\[\(d\.i \* 3\) % A\.COATS\.length\] : null\)/);
+  assert.match(page, /<span class="kl-label pl-keep" id="herdsName">Deer<\/span>/);
+  assert.match(lab, /\$\('herdsName'\)\.textContent = H\.name/);
   // (Mathwood's chickens' loader, moved out of the town's flock so the planet loads the hens alone)
   assert.doesNotMatch(read('../mathwood-valley/src/actors/chickens.js'), /^import .*(wagon|townlife|howdy)/m);
 });

@@ -46,10 +46,15 @@
 // Get up (E) gives the camera back. The menu is put away while it is flown.
 // ?view=landing|above|low|wreck|pods; ?wreck=none|any|miner|explorer|medic|hauler (any: each rescue, the first pick);
 // ?paint=rust|olive|slate and ?pieces=2|3 (with a ship by hand); ?pods=shut|open (their lids);
-// THE HERDS OF DEER (src/planet/herds.js, herdsplan.js; the game's maker: "Yeah the deer idea sounds good"): on the Pond
-// meadow, the Lake meadow and the Earth-coloured meadow, as the game has them; on foot they look up and bound away, and
-// the Medic flown down near them sends them off. The Deer row (only on those worlds): On / Off, and Startle the nearest
-// (away from her on foot, else from the camera). ?herds=off; LAB.setHerds(on), LAB.startle(x, z).
+// THE WILDLIFE (src/planet/herds.js, herdsplan.js, henplan.js; the game's maker: "Yeah the deer idea sounds good", then
+// "Some wildlife on all the planets with an atmosphere would be nice"): one kind of Mathwood's animals on every world with
+// air, as the game has them: deer on the Pond meadow (a soft teal-grey), the Lake meadow and the Earth meadow; hens on the
+// dry worlds (the Pan meadow, the five strange canyons, the Earth canyon in their own colours); sheep on the Mound meadow,
+// cows on the Boulder meadow; on the strange worlds in soft colours, never vibrant. On foot the deer, sheep and cows look
+// up and move off, the hens peck and wander and run a little way, flapping, from her close by; the Medic flown down near
+// any of them sends them off. The row named for the world's animals (Deer, Hens, Sheep or Cows; none on the moon): On /
+// Off, and Startle the nearest (away from her on foot, else from the camera). ?herds=off; LAB.setHerds(on),
+// LAB.startle(x, z).
 // ?rig keeps the picture readable for a screenshot; ?hold no clock of its own (LAB.step).
 // window.LAB: { ready, planet, land, wreck, pods, podsPlan, quality, timings, view(name), look(at, to), build(seed),
 //   bench(frames), step(dt), setWreck({ ship, paint, pieces }), setPods(open 0|1), podsFilled() }
@@ -376,6 +381,7 @@ function paintChips() {
   // the herds of deer (only on a world that has them): shown or not, and the nearest one startled (for looking)
   const H = planet && planet.herds;
   $('herdsRow').style.display = H ? '' : 'none';
+  if (H) $('herdsName').textContent = H.name || 'Deer';   // (named for the world's animals: Deer, Hens, Sheep or Cows)
   if (H) $('herds').replaceChildren(...[[true, 'On'], [false, 'Off']].map(([k, t]) => chip(t, herdsOn === k, () => { if (herdsOn === k) return; setHerds(k); }, true)),
     chip('Startle the nearest', false, () => startle(), true));
   // the wreck: which ship (or none, or a different one each rescue), its colours, in how many pieces (with each rescue
