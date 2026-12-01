@@ -134,3 +134,25 @@ test('who wants which door, counted: the airlock first, outside near the stair, 
   assert.equal(airlockCount(A, [P(2.7, 3.35)]).busyOuter, true);
   assert.equal(airlockCount(A, [P(2.4, 3.35)]).busyOuter, false);
 });
+
+test('people in the airlock come before those waiting outside it or in the cabin: the door they want, for as long as they are in it', () => {
+  const A = airlockPlan(BP, 'airlock'), dt = 1 / 60;
+  // (counted: one in its inner half, two outside at the stair, one aboard by the inner door)
+  const s = airlockCount(A, [{ x: 1.3, y: 0, z: 3.3 }, { x: 4.4, y: -1.74, z: 3.35, near: true }, { x: 4.6, y: -1.74, z: 3.0, near: true }, { x: 0.4, y: 0, z: 3.25, aboard: true }]);
+  assert.equal(s.lockInner, 1); assert.equal(s.out, 2); assert.equal(s.in, 1);
+  // (both shut: the inner opens for the one in the airlock; the outer stays shut however many wait outside, however long)
+  const D = lock();
+  for (let k = 0; k < 60 * 20; k++) D.step(dt, { lockInner: 1, out: 3 });
+  assert.equal(D.i, 1, 'the inner open for the one in the airlock'); assert.equal(D.o, 0, 'the outer shut, three waiting outside for 20 s');
+  // (the outer open, someone outside still by it, one crossed into the inner half: the outer shuts, the inner opens)
+  const E = lock();
+  for (let k = 0; k < 60 * 4; k++) E.step(dt, { out: 1 });
+  assert.equal(E.o, 1);
+  for (let k = 0; k < 60 * 8; k++) E.step(dt, { lockInner: 1, out: 2 });
+  assert.equal(E.o, 0, 'shut behind her, two outside'); assert.equal(E.i, 1, 'and the inner open');
+  // (the same for one in its outer half with people aboard by the inner door: the outer comes down for her)
+  const F = lock();
+  for (let k = 0; k < 60 * 6; k++) F.step(dt, { lockOuter: 1, in: 3 });
+  assert.equal(F.o, 1); assert.equal(F.i, 0);
+  assert.equal(D.both + E.both + F.both, 0, 'never both open');
+});
