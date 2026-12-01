@@ -94,6 +94,9 @@ const gritPicture = () => gritKept || (gritKept = gritData(GRIT.size));
 // (the net's plates about 2 m across, coming in from 8 m off, its look-up wandered a few metres by a slow wave so its
 // repeat every `net` metres does not show: the game's maker of the bed seen from 60 m up, 2026-12-01, "the cracked mud
 // texture needs to be repeated more. The cracks are much to big in that screenshot"; they were 8 to 18 m)
+// (and close by, the way the mud faces (the picture's B and A: src/planet/grit.js crackData) bends the bed's facing by
+// `bend`, so the plates' lips catch the planet's own sun and the cracks read as sunk in: the game's maker, 2026-12-01, of a
+// normal map for the cracked mud only, "Yes please"; no extra look-up, the picture 1.4 MB with its mips, was 0.7)
 let cracksKept = null;
 // the water's wet bank: how much darker (PLANETS 3 ruling 8)
 export const WET_LOOK = { dark: 0.3 };
@@ -101,10 +104,10 @@ export const WET_LOOK = { dark: 0.3 };
 // much less of the grain's bumps it takes, and how steep it must be (its facing's up, from 0.8 at 37 degrees to 0.6 at 53
 // degrees: all of it from there on)
 export const HARD_LOOK = { facets: 0.85, bumps: 0.6, steep: [0.6, 0.8] };
-export const BED_LOOK = { near: [3.4, 5.1], net: 24, nearFar: [12, 45], netK: 0.65, netFrom: [8, 40], netWander: 3, flat: 0.85, rim: 0.12 };
+export const BED_LOOK = { near: [3.4, 5.1], net: 24, nearFar: [12, 45], netK: 0.65, netFrom: [8, 40], netWander: 3, flat: 0.85, rim: 0.12, bend: 1.6 };
 const crackPicture = () => cracksKept || (cracksKept = crackData(CRACKS.size));
 function crackTexture(aniso) {
-  const t = new THREE.DataTexture(crackPicture(), CRACKS.size, CRACKS.size, THREE.RGFormat, THREE.UnsignedByteType);
+  const t = new THREE.DataTexture(crackPicture(), CRACKS.size, CRACKS.size, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true;
   return t;
@@ -317,11 +320,17 @@ void main() {
     float nearC = 1.0 - smoothstep(${BED_LOOK.nearFar[0].toFixed(1)}, ${BED_LOOK.nearFar[1].toFixed(1)}, vDist);
     vec4 c1 = texture2D(uCracks, t1 * vXZ / ${BED_LOOK.near[0].toFixed(2)});
     float sh = c1.r, tn = c1.g;
+    // (which way the mud faces, the picture's B and A, turned back from the picture's way into the ground's own x and z)
+    vec2 cs = (c1.ba - 0.5) * t1;
     #ifdef CRACKS_FINE
     vec4 c2 = texture2D(uCracks, t2 * vXZ / ${BED_LOOK.near[1].toFixed(2)} + 0.37);
     float pick = smoothstep(0.35, 0.65, d1.a);
-    sh = mix(sh, c2.r, pick); tn = mix(tn, c2.g, pick);
+    sh = mix(sh, c2.r, pick); tn = mix(tn, c2.g, pick); cs = mix(cs, (c2.ba - 0.5) * t2, pick);
     #endif
+    // THE PLATES' FACING (the game's maker, 2026-12-01, of a normal for the cracked mud: "Yes please"): the land's own facing
+    // there (dead flat) bent by the mud's, close by as the plates' look is (nearC), so a plate's curled lip catches a low sun
+    // and a crack reads as sunk in; lit by the planet's own sun below, as all the ground is
+    n = normalize(n - vec3(cs.x, 0.0, cs.y) * ${BED_LOOK.bend.toFixed(2)} * nearC * bedK);
     sh = mix(${CRACKS.mean.toFixed(3)}, sh, nearC) / ${CRACKS.mean.toFixed(3)};
     // (the net only from a little way off: close by, under the plates, its soft lines read as wheel tracks)
     sh *= mix(1.0, cn.r / ${CRACKS.mean.toFixed(3)}, ${BED_LOOK.netK.toFixed(2)} * smoothstep(${BED_LOOK.netFrom[0].toFixed(1)}, ${BED_LOOK.netFrom[1].toFixed(1)}, vDist));

@@ -98,11 +98,13 @@ export function gritData(S = GRIT.size) {
 // along each plate's edge where it curls up, a shade of its own for each plate, fine grit on the plates. It carries no
 // colour (each world's bed colour is laid over it) and no light from a side (the planet's sun lights it), and repeats
 // exactly at its edges.
-//   crackData(size)   Uint8Array size x size x 2: R the plate's shade (0 deep in a crack .. lip lighter), G each plate's
-//                     own tone (128 the middle); CRACKS.plates plates across, about
-export const CRACKS = { size: 512, plates: 9, mean: 0.66 };
+//   crackData(size)   Uint8Array size x size x 4: R the plate's shade (0 deep in a crack .. lip lighter), G each plate's
+//                     own tone (128 the middle), B and A which way the mud faces (the slope of its height across and
+//                     down the picture, 128 level: plates up, cracks sunk, the lip curled up; CRACKS.slope its gain);
+//                     CRACKS.plates plates across, about
+export const CRACKS = { size: 512, plates: 9, mean: 0.66, slope: 3 };
 export function crackData(S = CRACKS.size) {
-  const out = new Uint8Array(S * S * 2), R = rand(9127);
+  const out = new Uint8Array(S * S * 4), R = rand(9127), height = new Float32Array(S * S);
   // the plates' middles: one in each cell of a grid, jittered, each with a weight (bigger and smaller plates), and here and
   // there a second in the same cell (a plate split in two)
   const C = CRACKS.plates, pts = [];
@@ -149,8 +151,22 @@ export function crackData(S = CRACKS.size) {
     // (and a rough, pitted surface: a mottle a few pixels across)
     const rough = 0.05 * (valueNoise(x / 7, y / 7, S / 7) - 0.5) + 0.04 * (valueNoise(x / 3, y / 3, S / 3) - 0.5);
     const shade = 0.7 + 0.16 * lip - dish + grit + rough;
-    out[(y * S + x) * 2] = Math.round(255 * Math.max(0, Math.min(1, shade * (1 - crack) + 0.1 * crack)));
-    out[(y * S + x) * 2 + 1] = Math.round(255 * (0.5 + 0.22 * (pts[n1][3] - 0.5)));
+    out[(y * S + x) * 4] = Math.round(255 * Math.max(0, Math.min(1, shade * (1 - crack) + 0.1 * crack)));
+    out[(y * S + x) * 4 + 1] = Math.round(255 * (0.5 + 0.22 * (pts[n1][3] - 0.5)));
+    // (the mud's height, for which way it faces: a plate up, a crack sunk, its lip curled up, its middle a little dished,
+    // its surface a little rough; no grit: specks a pixel across would read as noise in the light)
+    height[y * S + x] = (1 - crack) * (1 + 0.35 * lip - dish + 0.6 * rough);
+  }
+  // WHICH WAY THE MUD FACES (the game's maker, 2026-12-01, asked whether the planets' textures get normal maps, and offered
+  // one for the cracked mud only: "Yes please"): its height's slope across (B) and down (A) the picture, a pixel each way,
+  // wrapping, times CRACKS.slope, 128 level; worked out here once so the ground reads it with the shade, no extra look-up
+  // (the height softened first over the pixels round each, so a crack's edge a pixel or two wide does not step like a comb)
+  const soft = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let t = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) t += height[((y + j + S) % S) * S + ((x + i + S) % S)]; soft[y * S + x] = t / 9; }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const sx = (soft[y * S + ((x + 1) % S)] - soft[y * S + ((x + S - 1) % S)]) / 2, sy = (soft[((y + 1) % S) * S + x] - soft[((y + S - 1) % S) * S + x]) / 2;
+    out[(y * S + x) * 4 + 2] = Math.round(128 + 127 * Math.max(-1, Math.min(1, sx * CRACKS.slope)));
+    out[(y * S + x) * 4 + 3] = Math.round(128 + 127 * Math.max(-1, Math.min(1, sy * CRACKS.slope)));
   }
   return out;
 }
