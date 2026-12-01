@@ -16,8 +16,9 @@
 //   M.addTo(walls)          what a person meets of it, added to where a person can walk (src/walls.js): its hull (its
 //                           legs, its shut doors), its cabin (finer, a person slimmer in it, as boarding.js has it), and
 //                           its ramp's treads once it is down; each made in its own frame and stood where it is (walls.place)
-//   M.update(dt, camera, eyes)   each frame: the planet's curve where it stands, the ramp, the cabin's sliding doors for
-//                           whoever is nearest each (eyes: feet in the world), its screens' clock
+//   M.update(dt, camera, eyes, player)   each frame: the planet's curve where it stands, the ramp, the cabin's sliding
+//                           doors for whoever is nearest each (eyes: feet in the world), its screens' clock; player: her
+//                           feet (one of the eyes, or null: not on foot), walked off its stair's patch with no air (below)
 //   M.ramp(k)               its way out open (1) or shut (0): its ramp on its way down or up; with no air, its airlock
 //                           working (1) or its crew door kept shut (0). M.rampT (its ramp: 0 up .. 1 down); M.wayT (its
 //                           way out: the ramp's t; with no air, 1 while its airlock works, else its crew door's t)
@@ -53,7 +54,7 @@ import { MEDIC, patientBeds, restOrder, rampFelt } from '../rescueplan.js';
 import { INSIDE_FILL, FILL_UNIFORMS, insideLight } from './inside.js';
 import { castsShadow } from './groundshadow.js';
 import { stairGeometry } from '../walls.js';
-import { STAIR, overTreads } from '../stair.js';
+import { STAIR, stepOff, overTreads } from '../stair.js';
 import { airlockPlan, airlockCount, makeAirlock, lockHalf } from '../airlock.js';
 
 const KIT = new URL('../../kit/', import.meta.url).href;
@@ -238,7 +239,7 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
   let rampWant = ramp ? ramp.t : 0, clock = 0, wayOpen = false, coming = false;
   const _p = new THREE.Vector3();
   // (its airlock: who is where about it (in its own frame), the rule asked where each door is to go)
-  function lockStep(dt, eyes) {
+  function lockStep(dt, eyes, player) {
     lock.people.length = 0;
     for (const e of eyes) {
       _p.copy(e).applyMatrix4(inv);
@@ -246,12 +247,12 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
       // (on the stair's patch: in the stair's way only while it is walkable, so holding it open; a stair not yet
       // walkable, on its way up, goes on up past whoever is under it, and comes down again once its patch is clear)
       const patch = patchAt(_p);
-      lock.people.push({ x: _p.x, y: _p.y - space.deck, z: _p.z, aboard, near, patch: patch && crew.t >= MEDIC.wayOpen, under: patch });
+      lock.people.push({ x: _p.x, y: _p.y - space.deck, z: _p.z, aboard, near, patch: patch && crew.t >= MEDIC.wayOpen, under: patch, me: e === player });
     }
     lock.count = airlockCount(lock.A, lock.people);
     lock.goal = lock.rule.step(dt, { outerT: crew.t, innerT: inner.t, ...lock.count, outerLocked: air || !wayOpen });
   }
-  function update(dt, cam = camera, eyes = []) {
+  function update(dt, cam = camera, eyes = [], player = null) {
     clock += dt; KIT_U.time.value = clock; liveTick(clock);
     // the planet's curve where it stands, seen from the camera (the ground's own rule: src/planet/ground.js CURVE)
     if (cam) { const dx = stand.x - cam.position.x, dz = stand.z - cam.position.z; group.matrix.copy(M); group.matrix.elements[13] -= (dx * dx + dz * dz) * ground.U.uCurve.value; group.matrixWorldNeedsUpdate = true; }
@@ -260,9 +261,10 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
     // its airlock: one door shut at all times (the crew door, locked with air, never opens); the crew door's stair with
     // no air waits while anyone stands where it comes down
     if (lock) {
-      lockStep(dt, eyes);
+      lockStep(dt, eyes, player);
       const want = !air && lock.goal.outer === 1;
       coming = want && crew.t < 1;
+      clearPlayer(dt, player);
       const waits = coming && lock.people.some((p) => p.under);
       if (!waits && (crew.t !== (want ? 1 : 0))) { ONE[0] = crew; updateDoors(ONE, FAR, dt, want ? 'open' : 'shut'); }
     }
@@ -286,6 +288,27 @@ export async function makeMedicDown({ scene, renderer = null, camera = null, gro
     get at() { const t = LT.treads[LT.treads.length - 1], c = (t.c0 + t.c1) / 2, [dx, dz] = LT.down; return treadAt.set(t.to * dx - c * dz, lowY, t.to * dz + c * dx).applyMatrix4(M); },
     over(x, z) { _q.set(x, 0, z).applyMatrix4(inv); return overTreads(LT, _q.x, _q.z); },
   } : null;
+  // THE PLAYER ON THE STAIR'S PATCH, with no air (on the ground there, not on its treads): walked off it at an easy pace,
+  // as the hangar walks her off a ship's way in (src/boarding.js standClear; src/stair.js stepOff): while the stair
+  // comes down (else it waits for her part way, for as long as she stands there), and while it is down once she has
+  // stood there a moment (PATCH.still) with anyone else waiting for its airlock, either side (else, counted in its
+  // way, she holds its outer door open, and whoever waits at its inner door never gets it)
+  // (still: s; v: m/s, under which she is standing (src/boarding.js RIDE.still); off: how far under its lowest tread her
+  // feet are on the ground, not on its treads (m))
+  const PATCH = { still: 1, v: 0.15, off: 0.1 };
+  const patchRect = crewStair ? [crewStair.foot.min.x, crewStair.foot.min.z, crewStair.foot.max.x, crewStair.foot.max.z] : null;
+  const _pl = new THREE.Vector3(), _was = new THREE.Vector3(Infinity, 0, 0);
+  let stood = 0, clearing = false;
+  function clearPlayer(dt, P) {
+    if (!P || air || !LT || !patchRect) { clearing = false; stood = 0; return; }
+    _pl.copy(P).applyMatrix4(inv);
+    stood = Math.hypot(_pl.x - _was.x, _pl.z - _was.z) < PATCH.v * dt ? stood + dt : 0;
+    if (!patchAt(_pl) || _pl.y > lowY - PATCH.off) { clearing = false; _was.copy(_pl); return; }
+    if (!clearing && coming) clearing = true;
+    if (!clearing && crew.t >= MEDIC.wayOpen && stood >= PATCH.still) { const o = airlockCount(lock.A, lock.people.filter((p) => !p.me)); clearing = o.lockOuter + o.lockInner + o.in + o.out > 0; }
+    if (clearing) { stepOff(patchRect, LT.down, _pl, dt); _q.copy(_pl).applyMatrix4(M); P.x = _q.x; P.z = _q.z; }
+    _was.copy(_pl);
+  }
   // inside its cabin's rooms (the blueprint's rooms, over the deck)
   function inside(p) {
     _p.copy(p).applyMatrix4(inv);

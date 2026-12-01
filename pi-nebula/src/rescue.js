@@ -523,8 +523,9 @@ export function makeSite(ctx, opts = {}) {
         // (its cabin's doors open for whoever is nearest each: on foot out here, the rescued, and anyone on foot in the
         // rooms as the ship is parked (where the Medic set down has them))
         _X.multiplyMatrices(medic.M, _i.copy(S.M).invert());
-        const eyes = [...(opts.walking && opts.walking() && F ? [F.player.pos] : []), ...(rescued ? rescued.eyes() : []), ...(opts.eyes ? opts.eyes().map((v) => v.clone().applyMatrix4(_X)) : [])];
-        medic.update(dt, c, eyes);
+        const me = opts.walking && opts.walking() && F ? F.player.pos : null;
+        const eyes = [...(me ? [me] : []), ...(rescued ? rescued.eyes() : []), ...(opts.eyes ? opts.eyes().map((v) => v.clone().applyMatrix4(_X)) : [])];
+        medic.update(dt, c, eyes, me);
         // (lifted: drawn where the ship is now)
         if (st.drawn) { medic.group.matrix.copy(frameNow()); medic.group.matrixWorldNeedsUpdate = true; }
       }

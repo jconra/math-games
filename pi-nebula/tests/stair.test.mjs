@@ -6,7 +6,7 @@
 // the floor at x 1.03.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STAIR, stairPlates, stairMeets, stairEase, treadReach, overTreads } from '../src/stair.js';
+import { STAIR, stairPlates, stairMeets, stairEase, treadReach, overTreads, stepOff } from '../src/stair.js';
 
 const DECK = 1.74, L = 2.02, ang = Math.asin(DECK / L), rise = 0.25, ds = rise / Math.sin(ang), run = rise / Math.tan(ang), Z0 = -0.4, Z1 = 0.4;
 // (a point of the panel's inside face, u along it from the sill, w out of it, where it stands down)
@@ -128,4 +128,23 @@ test('its first tread a step from the ground at its foot: in reach on level grou
   // (over a tread a little inside its ends; its very edge is the ground's)
   assert.equal(overTreads(S, S.treads[5].to - 0.001, 0), false); assert.equal(overTreads(S, S.treads[5].to - 0.03, 0), true);
   assert.equal(overTreads(S, (S.treads[5].from + S.treads[5].to) / 2, Z1 + 0.05), false, 'beside it');
+});
+
+test('off its patch at an easy pace (the hangar\'s way): out past its nearer side, or past its far end if nearer; never toward the ship', () => {
+  // (a patch 0.35 m round the stair: along +x from the hull at x -0.3 to its foot's end at 1.35; z -0.75 .. 0.75)
+  const F = [-0.3, -0.75, 1.35, 0.75], out = [1, 0], on = (p) => p.x > F[0] && p.x < F[2] && p.z > F[1] && p.z < F[3];
+  const walk = (x, z) => { const p = { x, z }, path = [[x, z]]; for (let i = 0; i < 600 && on(p); i++) { stepOff(F, out, p, 1 / 60); path.push([p.x, p.z]); } return { p, path }; };
+  // (under its middle near the hull: out past the nearer side; near its foot: out past its far end)
+  let r = walk(0.3, 0.2); assert.ok(!on(r.p) && r.p.z >= 0.75 && Math.abs(r.p.x - 0.3) < 1e-9, 'past its nearer side: ' + JSON.stringify(r.p));
+  r = walk(0.3, -0.2); assert.ok(!on(r.p) && r.p.z <= -0.75, 'past its other side');
+  r = walk(1.2, 0.05); assert.ok(!on(r.p) && r.p.x >= 1.35 && Math.abs(r.p.z - 0.05) < 1e-9, 'past its far end: ' + JSON.stringify(r.p));
+  // (never toward the ship, never faster than the pace)
+  for (const [x, z] of [[-0.2, 0], [0.1, 0.7], [1.0, -0.1], [0.6, 0]]) {
+    const w = walk(x, z);
+    for (let i = 1; i < w.path.length; i++) {
+      assert.ok(w.path[i][0] >= w.path[i - 1][0] - 1e-9, `from ${x},${z}: never toward the ship`);
+      assert.ok(Math.hypot(w.path[i][0] - w.path[i - 1][0], w.path[i][1] - w.path[i - 1][1]) <= 1.4 / 60 + 1e-9, 'at an easy pace');
+    }
+    assert.ok(!on(w.p), `from ${x},${z}: off it in ${w.path.length - 1} steps`);
+  }
 });

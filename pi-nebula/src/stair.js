@@ -43,6 +43,10 @@
 //       along their way) over them: over(x, z)) and a step from their height lands on none (floorAt, the walls', with
 //       the stair's lift): its lowest tread (its height `first`) out of a step's reach, the ground fallen away at its
 //       foot. True otherwise (on its treads already, or not about to step onto them)
+//   stepOff(F, out, p, dt) -> p moved off a stair's patch ([x0, z0, x1, z1], the stair's own frame; out: [ox, oz], the
+//       way down the stair along the floor, away from the ship) at an easy pace: out past its nearer side, or past its
+//       far end if that is nearer, never toward the ship (the hangar's own way off a ship's way in: src/boarding.js
+//       standClear)
 // THE NUMBERS: up, the most a step onto its treads may rise (its first tread is 0.40 off the floor; a little more for
 // a planet's ground); level, near, back: stairPlates' below; on: how near its top a body's feet are on it (m); side:
 // how far past its treads' ends its rails stand (m); r: a body's half width on it (src/boarding.js CABIN_WALLS.r);
@@ -135,6 +139,19 @@ export function treadReach({ first, over, floorAt, stepUp, stepDown }, from, ahe
     return f !== null && f >= first - STAIR.on;
   }
   return true;
+}
+// OFF ITS PATCH (where it comes down, kept clear: someone standing there as it comes down, or beside it once it is down
+// while others wait for the airlock it serves: src/planet/medicdown.js), as the hangar walks the player off a way in
+// (src/boarding.js standClear): out past the patch's nearer side, or past its far end if that is nearer; never toward
+// the ship. pace: m/s (standClear's)
+export function stepOff(F, out, p, dt, pace = 1.4) {
+  const [x0, z0, x1, z1] = F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2;
+  const [ox, oz] = out, sx = -oz, sz = ox;
+  const a = (p.x - cx) * sx + (p.z - cz) * sz, b = (p.x - cx) * ox + (p.z - cz) * oz;
+  const side = Math.abs(sx) * hx + Math.abs(sz) * hz - Math.abs(a), end = Math.abs(ox) * hx + Math.abs(oz) * hz - b;
+  const k = Math.min(pace * dt, Math.min(side, end) + 0.3), sg = a < 0 ? -1 : 1;
+  if (side <= end) { p.x += sx * sg * k; p.z += sz * sg * k; } else { p.x += ox * k; p.z += oz * k; }
+  return p;
 }
 
 // EASED ONTO IT: a body at (x, y, z) at its foot (on the floor there, within STAIR.ease.foot of its lowest tread's
