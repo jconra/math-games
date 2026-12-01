@@ -161,6 +161,10 @@ export const RUN_TALK = {
     site: ['We\'re down. {medic}, see to the pods.', 'Down safe. Off you go, {medic}. Open the pods.'],
     sitePod: ['We\'re down. The pods are yours, {player}. Down the ramp you go.', 'Down safe. Down the ramp to the pods, {player}, and open each lock.'],
     backAboard: ['Everyone is aboard, {player}. Back up the ramp.', 'That\'s everyone. Come back aboard, {player}.'],
+    // (the same two on a world with no air, where the Medic's ramps stay shut and its airlock is the way out and in:
+    // src/planet/medicdown.js; the strip says the same, src/rescue.js)
+    sitePodLock: ['We\'re down. The pods are yours, {player}. Out through the airlock you go.', 'Down safe. Out through the airlock to the pods, {player}, and open each lock.'],
+    backAboardLock: ['Everyone is aboard, {player}. Back in through the airlock.', 'That\'s everyone. Come back aboard, {player}.'],
     aboard: ['Everyone is aboard and resting. Take us home, {player}.'],
     aboardCrew: ['Everyone is aboard and resting. Take us home, {pilot}.'],
     home: ['There\'s the station. Take us in, {player}.', 'Home. In through the bay door, {player}, and down in our hangar.'],

@@ -672,8 +672,10 @@ export function startTrip(ctx, { mission: M, roles, tune = null, onEnd = () => {
       if (iPilot && sens.found && !T.saidFound) { T.saidFound = true; say('found'); }
       el.classList.toggle('has-radar', iPilot && sens.found && !site.down);
       // (down, and the ground walkable: the pods are theirs, or her paramedic's; the places the rescued take kept for them)
-      if (site.ground && !T.saidSite) { T.saidSite = true; say(iMedic ? 'sitePod' : 'site'); }
-      if (site.phase === 'wait' && !T.saidBack) { T.saidBack = true; say('backAboard'); }
+      // (on a world with no air the Medic's airlock is the way out and in, not its ramp: the captain says so)
+      const lockWay = site.medic ? site.medic.air === false : false;
+      if (site.ground && !T.saidSite) { T.saidSite = true; say(iMedic ? (lockWay ? 'sitePodLock' : 'sitePod') : 'site'); }
+      if (site.phase === 'wait' && !T.saidBack) { T.saidBack = true; say(lockWay ? 'backAboardLock' : 'backAboard'); }
       el.classList.toggle('has-pod', !!(T.ground && site.lockOffered));
       if (site.phase === 'up') {
         // (who came aboard, and from what kind of planet: for the ward and the news at home)

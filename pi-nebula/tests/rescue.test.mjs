@@ -140,6 +140,9 @@ test('her words and her crew\'s along the run: a line for every moment the trip 
   const all = Object.values(T).flat().join(' ');
   assert.ok(!/rocks|smelter|canister|Juno|drill/i.test(all), 'nothing of the mining run');
   assert.match(T.landed.join(' '), /triage desk/);
+  // (on a world with no air the Medic's ramps stay shut: her lines there say its airlock, never its ramp)
+  for (const k of ['sitePodLock', 'backAboardLock']) { assert.ok(Array.isArray(T[k]) && T[k].length, k); assert.ok(!/ramp/i.test(T[k].join(' ')), k + ' says no ramp'); }
+  assert.match(T.sitePodLock.join(' '), /airlock/); assert.match(T.backAboardLock.join(' '), /airlock/);
 });
 
 test('the jump computer on her run: the Medic, the crashed ship and her crew in every card at every level; the mining run\'s cards as they were', () => {
