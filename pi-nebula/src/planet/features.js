@@ -123,8 +123,9 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
     if (t === NEAR_TRIES && nearBest) { nearBest.b.view = true; list.push(nearBest.b); }
     const near = list.length === 0 && t < NEAR_TRIES, a = R() * Math.PI * 2, dd = BASIN.show[0] + (BASIN.show[1] - BASIN.show[0]) * R();
     let x = near ? landing.x + Math.cos(a) * dd : (R() - 0.5) * P, z = near ? landing.z + Math.sin(a) * dd : (R() - 0.5) * P;
-    // (the water in sight of the landing place among the biggest of its world's: PLANETS 3 ruling 8, so it shows from there)
-    const r = F.r[0] + (F.r[1] - F.r[0]) * (near && F.basin === 'lake' ? 0.75 + 0.25 * R() : Math.pow(R(), 1.5)), edge = Math.max(BASIN.edge[0], r * BASIN.edge[1]), reach = r * (1 + BASIN.warp * 1.6 + BASIN.bite) + edge, turn = R() * Math.PI * 2;
+    // (a pond or pool in sight of the landing place among the biggest of its world's, so it shows from there: PLANETS 3
+    // ruling 8; not a lake, already big, which would then find no room near the landing place)
+    const r = F.r[0] + (F.r[1] - F.r[0]) * (near && F.basin === 'lake' && F.r[1] <= WATER_SEEN.small ? 0.75 + 0.25 * R() : Math.pow(R(), 1.5)), edge = Math.max(BASIN.edge[0], r * BASIN.edge[1]), reach = r * (1 + BASIN.warp * 1.6 + BASIN.bite) + edge, turn = R() * Math.PI * 2;
     // (slid downhill a few steps, so it settles in a hollow)
     for (let s = 0; s < BASIN.slide; s++) { let best = sampleAt(low, N, P, x, z), bx = x, bz = z; for (let q = 0; q < 8; q++) { const xx = x + Math.cos(q * 0.785) * r * 0.5, zz = z + Math.sin(q * 0.785) * r * 0.5, h = sampleAt(low, N, P, xx, zz); if (h < best) { best = h; bx = xx; bz = zz; } } x = bx; z = bz; }
     if (near && Math.hypot(wrap(x - landing.x), wrap(z - landing.z)) > BASIN.show[1] + 100) continue;
@@ -165,7 +166,7 @@ export function basinList(ctx, landing, F, keep, raised = [], kind = 'meadow', n
 // its far half) clears the land by `over` metres up to its bank; on its near shore, in a wedge `wedge` radians either side
 // of the line to the landing place and out to `bank` metres past its shore, no plant taller than `low` metres, so its
 // own ring of plants does not hide it: src/planet/land.js kneeCap)
-export const WATER_SEEN = { over: 0.3, wedge: 0.6, bank: 16, low: 0.7 };
+export const WATER_SEEN = { over: 0.3, wedge: 0.6, bank: 16, low: 0.7, small: 30 };
 // (whether some of the water is in sight from her eye beside the ship: the land, before its plants and trees, not in the way)
 function seenFrom(H, N, P, L, b) {
   const wrap = (d) => d - P * Math.round(d / P), dx = wrap(b.x - L.x), dz = wrap(b.z - L.z), d = Math.hypot(dx, dz), y0 = L.y + 1.7;
