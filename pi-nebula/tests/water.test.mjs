@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { makeLand, finishLand, WIDTH, KEEP_NEW } from '../src/planet/land.js';
 import { kindById } from '../src/planet/kinds.js';
 import { stampBasins, basinShape, plantSpot, LAKE, SHORE } from '../src/planet/features.js';
-import { groundSolid, planDown } from '../src/planet/landing.js';
+import { groundSolid, planDown, SETDOWN } from '../src/planet/landing.js';
 import { podsPlan } from '../src/planet/pods.js';
 import { wreckOn } from './planets3-help.mjs';
 
@@ -94,9 +94,12 @@ test('the ship and the autopilot treat the water\'s surface as ground', () => {
   assert.ok(Math.abs(G.dist(b.x, b.level + 1, b.z) - 1) < 1e-6, 'a metre over the water is a metre over the ground');
   assert.deepEqual(G.away(b.x, b.level + 1, b.z, [0, 0, 0]), [0, 1, 0]);
   assert.ok(G.clear([b.x - 5, b.level + 0.5, b.z], [b.x + 5, b.level + 0.5, b.z], 1) < 1, 'the eye kept over the surface');
-  // the autopilot's way across a lake to a pad beyond it stays over the surface
-  const legs = planDown({ p: [b.x, b.level + 2, b.z], cfg: { pad: [L.landing.x, L.landing.y, L.landing.z], q0: [0, 0, 0, 1] } }, L);
-  assert.ok(legs[0].to[1] >= b.level, 'the way up');
+  // the autopilot's way up over the lake, to a pad (put on purpose) below its surface just across it: its safe height is
+  // over the water's surface, not over the bed under it (the second reader: with the pad beyond the lake, read from the
+  // bed or the surface the way up was the same, so the check could not fail)
+  const legs = planDown({ p: [b.x, b.level + 2, b.z], cfg: { pad: [b.x + 2, b.level - 5, b.z], q0: [0, 0, 0, 1] } }, L);
+  assert.ok(L.waterAt(b.x + 1, b.z) === b.level && L.heightAt(b.x + 1, b.z) < b.level - 0.3, 'the way across over the water');
+  assert.ok(Math.abs(legs[0].to[1] - (b.level + SETDOWN.over)) < 1e-6, `the way up to ${(legs[0].to[1] - b.level).toFixed(2)} m over the water, not ${SETDOWN.over}`);
   // and on a world with no water, as before
   const D = makeLand(7, { kind: 'meadow', n: 512 }), G2 = groundSolid(D), x = D.landing.x + 200, z = D.landing.z;
   assert.ok(Math.abs(G2.dist(x, D.heightAt(x, z) + 3, z) - 3 * D.normalAt(x, z)[1]) < 1e-9);
@@ -110,5 +113,12 @@ test('water stamped across the land\'s 2 km edge is the same on both sides', () 
   const at = (x, z) => { const T = L.gap, i = Math.round((x + WIDTH / 2) / T) & (L.N - 1), j = Math.round((z + WIDTH / 2) / T) & (L.N - 1); return ctx.H[j * L.N + i]; };
   // (its level no higher than asked: taken down to its bank's lowest land, if lower)
   assert.ok(b.level <= 3);
-  for (const x of [1010, 1020, 1024, 1026, 1028]) for (const z of [-4, 0, 4]) { assert.ok(at(x, z) < b.level && at(x, z) >= b.level - LAKE.deepest - 1e-4, `across the edge at x ${x}`); assert.equal(at(x, z), at(x - WIDTH, z)); }
+  for (const x of [1010, 1020, 1024, 1026, 1028]) for (const z of [-4, 0, 4]) assert.ok(at(x, z) < b.level && at(x, z) >= b.level - LAKE.deepest - 1e-4, `across the edge at x ${x}`);
+  // the same lake stamped one land's width the other way: the same heights everywhere, so its two sides of the edge are
+  // one lake (the second reader: at(x) against at(x - WIDTH) read the same sample twice, and could not fail)
+  const ctx2 = { N: L.N, P: WIDTH, T: L.gap, H: Float32Array.from(L.H), seed: 23 }, b2 = { ...b, x: b.x - WIDTH, level: 3 };
+  stampBasins(ctx2, [b2]);
+  assert.equal(b2.level, b.level);
+  let differ = 0; for (let k = 0; k < ctx.H.length; k++) if (ctx.H[k] !== ctx2.H[k]) differ++;
+  assert.equal(differ, 0, `${differ} heights differ with the lake stamped a land's width over`);
 });

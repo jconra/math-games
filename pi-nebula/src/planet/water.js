@@ -142,5 +142,5 @@ export function makeWater({ land, look, ground, quality = 'medium' }) {
     mesh.instanceMatrix.needsUpdate = true;
   }
   stats.buildMs = Math.round(performance.now() - t0);
-  return { mesh, U, stats, update, dispose() { geo.dispose(); material.dispose(); } };
+  return { mesh, U, stats, update, dispose() { geo.dispose(); material.dispose(); mesh.dispose(); } };
 }
