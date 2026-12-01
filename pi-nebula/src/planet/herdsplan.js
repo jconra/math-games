@@ -188,12 +188,14 @@ export function herdHomes(land, { nearTree = treeGrid(land) } = {}) {
   for (const [win, over, r0, r1] of HERDS.rampTiers.flatMap(([w0, w1, r0, r1]) => HERDS.sight.map((o) => [[w0, w1], o, r0, r1]))) {
     if (homes.length) break;
     let best = null;
-    for (let t = 0, found = 0; t < 1500 && found < 24; t++) {
+    for (let t = 0, found = 0; t < 1500 && found < 40; t++) {
       const a = R() * Math.PI * 2, r = r0 + R() * (r1 - r0), x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r;
       if (!homeOk(x, z, r0) || !rampOk(x, z, win) || !inSight(land, foot.x, foot.z, x, z, { over })) continue;
       found++;
-      let g = 0, k = 0; for (let s = 28; s < r - 4; s += 4, k++) g += land.growthAt(L.x + Math.cos(a) * s, L.z + Math.sin(a) * s);
-      const score = (k ? g / k : 0) + r * 0.002;
+      // (from the ramp's foot; the nearer the better too: the plants between hide less of a herd 60 m off than 110)
+      const fx = L.x + wrapD(x - L.x, P) - foot.x, fz = L.z + wrapD(z - L.z, P) - foot.z, fl = Math.hypot(fx, fz) || 1;
+      let g = 0, k = 0; for (let s = 22; s < fl - 4; s += 4, k++) g += land.growthAt(foot.x + fx / fl * s, foot.z + fz / fl * s);
+      const score = (k ? g / k : 0) + fl * 0.006;
       if (!best || score < best.score) best = { x, z, score };
     }
     if (best) add(best.x, best.z), homes[0].ramp = true;
