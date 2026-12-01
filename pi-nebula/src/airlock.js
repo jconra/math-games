@@ -22,8 +22,20 @@
 // NOBODY TRAPPED: someone standing in the airlock always wants one of its doors and comes before everyone outside it;
 // the other side is served in turn (hold), and a door stays open only for someone in its way, who can walk through it.
 //
-// ANOTHER SHIP'S AIRLOCK takes this with one line: its entry in src/boarding.js SHIPS, `airlock: { room, outer }` (its
-// blueprint's airlock room, and its own door to the outside, by piece). Only the Medic's has it (QUESTIONS.md).
+// ANOTHER SHIP'S AIRLOCK takes this with one line: its entry in src/boarding.js SHIPS, `airlock: { room, outer, where }`
+// (its blueprint's airlock room, its own door to the outside, by piece; and where it keeps one door shut: lockRuns).
+// THE OTHER SHIPS' AIRLOCKS, ONLY WHERE THERE IS NO AIR (the game's maker, 2026-12-01, asked whether the Explorer's
+// airstair, the Miner's belly lift and the Hauler's airlock at the dock should keep one door shut at all times too: "C:
+// Only in space or on a world with no air: anywhere else their doors open as they do now"). Where each is used today
+// (MEDIC_1.md round four): in its hangar (air: the bay door's shield "holds the air in", kit/hangar.js), and out on a
+// run (space; the Explorer never sets down anywhere on its run, the seat lets the pilot out only in its own hangar).
+// THE EXPLORER'S: `where: 'no air'`, the rule from the moment its run begins (the seat: boarding.ride off) until it is
+// over (up out of the seat at home), its way out held shut meanwhile (outerLocked); in its hangar otherwise, its doors
+// as they were. From the run's beginning, not only once it is out through the shield: its airstair takes six seconds
+// to fold up and the autopilot has it through the bay door in four (measured: 0.375 still down there), so anyone at its
+// inner door then would have had both open out in space. THE MINER'S belly lift never opens out of its hangar (it comes
+// down only for someone on the hangar floor while nobody is aboard; on a run someone always is), so it has no line;
+// the Hauler's airlock at the dock is the station's, and whether the bridge there holds air is his to say (question 3).
 //
 //   airlockPlan(bp, room) -> { rect, outer: [x, z], inner: [x, z], normal: [x, z] } | null   the airlock in the ship's
 //       blueprint (its frame: x, z on the deck): its room's rectangle, its door to the outside, its door into the
@@ -36,6 +48,8 @@
 //   makeAirlock() -> { step(dt, s) -> { outer: 0 | 1, inner: 0 | 1 } (where each door is to go), last, held }
 //       s: { outerT, innerT (each 0 shut .. 1 open), lockOuter, lockInner, out, in (how many want each: above),
 //            busyOuter, busyInner, outerLocked }
+//   lockRuns(where, away) -> true: the rule has its doors now. where: none (the Medic's: always) or 'no air' (only
+//       away on a run: away, boarding's ride off, from the seat until up out of it again at home)
 //   lockTurn(others, takes) -> true: someone waiting at its outer door's stair's foot to come in may go up it now
 //       (THE AIRLOCK'S TURN, below); others: everyone else about it, [{ lock (in it: lockHalf), stair (on its outer
 //       door's stair or the patch it comes down on), going (let go from the stair's foot toward it, not there yet),
@@ -45,6 +59,9 @@
 // blueprint wall at 2.5 to its outer door's frame at 2.86); y (m) over the deck, how high it is counted
 // doorway (m): how near the inner door's middle someone stands in its way; takes: how many go through it at once
 export const AIRLOCK = { hold: 3, reach: 1.6, out: 0.45, y: [-0.3, 2.5], doorway: 0.35, takes: 1 };
+
+// WHERE AN AIRLOCK KEEPS ONE DOOR SHUT (SHIPS `airlock.where`, above): always (none given), or only away on a run
+export const lockRuns = (where, away) => !where || (where === 'no air' && !!away);
 
 // THE AIRLOCK'S TURN (where there is no air, people coming in from the ground wait at its stair's foot: src/rescued.js).
 // Only as many go up as it takes at once (AIRLOCK.takes), counting everyone in it, on the stair or let go toward it;

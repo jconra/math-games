@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AIRLOCK, airlockPlan, airlockCount, lockHalf, makeAirlock, lockTurn } from '../src/airlock.js';
+import { AIRLOCK, airlockPlan, airlockCount, lockHalf, makeAirlock, lockTurn, lockRuns } from '../src/airlock.js';
 
 const BP = JSON.parse(readFileSync(new URL('../kit/ships/medic-open-bench.blueprint.json', import.meta.url), 'utf8'));
 const KIT = readFileSync(new URL('../kit/ships/medic-built.js', import.meta.url), 'utf8');
@@ -223,4 +223,68 @@ test('a queue of five at the stair\'s foot through it in turn, as many at a time
   const all = queue(() => true);
   assert.ok(all.through < 5 && all.standing > 60 && all.most >= 3, 'all at once: ' + JSON.stringify(all));
   assert.equal(all.both, 0);
+});
+
+// THE OTHER SHIPS' AIRLOCKS, ONLY WHERE THERE IS NO AIR (the game's maker, 2026-12-01: "C: Only in space or on a world
+// with no air: anywhere else their doors open as they do now"; MEDIC_1.md round four). The Explorer's: its airstair the
+// outer door (kit/ships/explorer-built.js STAIR_TIME), its door into the mess the inner (a cabin door); the rule has its
+// doors only away on a run (lockRuns), from the seat until up out of it again at home.
+const EBP = JSON.parse(readFileSync(new URL('../kit/ships/explorer-c-row.blueprint.json', import.meta.url), 'utf8'));
+const EKIT = readFileSync(new URL('../kit/ships/explorer-built.js', import.meta.url), 'utf8');
+const STAIR = 1 / +EKIT.match(/export const STAIR_TIME = ([\d.]+)/)[1];
+const SHIPS_SRC = readFileSync(new URL('../src/boarding.js', import.meta.url), 'utf8');
+const shipLine = (id) => SHIPS_SRC.split('\n').find((l) => l.includes(`{ id: '${id}', zone: `)) || '';
+// (the Explorer's airlock, a few seconds: someone standing in it by its inner door (`at`, in its blueprint), its airstair
+// at `o` and going where the game sends it (`stair`: 0 up, held up away on a run; 1 down, for someone near it in its
+// hangar); its inner door by the rule if lockRuns says so, else as any cabin door, open for whoever stands within its
+// reach (1.6 m) -> frames with both open, when the inner door first opened, when the airstair was all the way up)
+function explorerLock({ away, o = 1, stair = 0, at = [0.95, 1.75], secs = 12 }) {
+  const A = airlockPlan(EBP, 'airlock'), R = makeAirlock(), dt = 1 / 30, D = { o, i: 0, both: 0, innerAt: null, upAt: null };
+  for (let k = 0; k < secs / dt; k++) {
+    const ruled = lockRuns('no air', away);
+    if (ruled) {
+      const c = airlockCount(A, [{ x: at[0], y: 0, z: at[1], aboard: false, near: false, patch: false }]);
+      const g = R.step(dt, { outerT: D.o, innerT: D.i, ...c, outerLocked: away });
+      D.i = move(D.i, g.inner, INNER, dt);
+    } else D.i = move(D.i, Math.hypot(at[0] - A.inner[0], at[1] - A.inner[1]) < 1.6 ? 1 : 0, INNER, dt);
+    D.o = move(D.o, stair, STAIR, dt);
+    if (D.o > 0 && D.i > 0) D.both++;
+    if (D.i > 0 && D.innerAt == null) D.innerAt = +(k * dt).toFixed(2);
+    if (D.o === 0 && D.upAt == null) D.upAt = +(k * dt).toFixed(2);
+  }
+  return D;
+}
+
+test('where each ship\'s airlock keeps one door shut: the Medic\'s always; the Explorer\'s away on a run, not in its hangar; the Miner and the Hauler none of their own', () => {
+  assert.equal(lockRuns(undefined, false), true, 'the Medic in its hangar');
+  assert.equal(lockRuns(undefined, true), true, 'the Medic away on a run (and on a planet: src/planet/medicdown.js)');
+  assert.equal(lockRuns('no air', false), false, 'the Explorer in its hangar: air (the bay door\'s shield holds it in)');
+  assert.equal(lockRuns('no air', true), true, 'the Explorer away on a run: out in space');
+  assert.match(shipLine('explorer'), /airlock: \{ room: 'airlock', outer: 'ebAirstair', where: 'no air' \}/);
+  assert.match(shipLine('medic'), /airlock: \{ room: 'airlock', outer: 'mdCrewDoor' \}/);
+  assert.doesNotMatch(shipLine('miner'), /airlock:/, 'the Miner\'s belly lift never opens out of its hangar');
+  assert.doesNotMatch(SHIPS_SRC.split('\n').find((l) => l.includes('export const DOCKED_SHIP')) || '', /airlock:/, 'the Hauler: the station\'s airlock at the dock (question 3)');
+  // (the Explorer's airlock in its blueprint: its room, its door out (the airstair, to port), its door into the mess)
+  const A = airlockPlan(EBP, 'airlock');
+  assert.deepEqual([A.rect, A.outer, A.inner, A.normal], [[0.5, 1, 2, 2.5], [2, 1.625], [0.5, 1.75], [1, 0]]);
+});
+
+test('the Explorer leaving for space: its airstair still folding as it goes out through the shield; someone by its inner door waits until it is up, never both open', () => {
+  // (its airstair: six seconds to fold up (shutting at 0.8 of its speed), all the way down as the run begins: she came up it)
+  assert.ok(1 / (STAIR * 0.8) > 6 && 1 / (STAIR * 0.8) < 6.5);
+  const D = explorerLock({ away: true, o: 1, stair: 0 });
+  assert.equal(D.both, 0, 'never both open');
+  assert.ok(D.upAt > 6 && D.innerAt >= D.upAt && D.innerAt < D.upAt + 0.5, 'the inner door opens once the airstair is up: ' + JSON.stringify(D));
+  // (as it was: the inner door open for her the whole time it folds, out through the shield (four seconds) and beyond)
+  const before = explorerLock({ away: false, o: 1, stair: 0 });
+  assert.ok(before.both > 6 * 30, 'before: both open ' + (before.both / 30).toFixed(1) + ' s');
+  // (on the run, its airstair up and held up: she goes through as through any door)
+  const up = explorerLock({ away: true, o: 0, stair: 0 });
+  assert.ok(up.both === 0 && up.innerAt < 0.1, JSON.stringify(up));
+});
+
+test('the Explorer in its hangar: its doors as they always were (the airstair down for her, the inner door open as she comes to it, both at once)', () => {
+  const D = explorerLock({ away: false, o: 0, stair: 1 });
+  assert.ok(D.innerAt < 0.1, 'the inner door opens for her at once: ' + D.innerAt);
+  assert.ok(D.both > 10 * 30, 'both open while she stands there: ' + (D.both / 30).toFixed(1) + ' s');
 });

@@ -67,7 +67,7 @@ import { POD as MB_POD } from '../kit/ships/miner-built.hull.js';
 import { shine } from './player.js';
 import { stairGeometry } from './walls.js';
 import { STAIR } from './stair.js';
-import { airlockPlan, airlockCount, makeAirlock } from './airlock.js';
+import { airlockPlan, airlockCount, makeAirlock, lockRuns } from './airlock.js';
 import { frameOf } from './standing.js';
 import { coreIn, surveyIn } from './missions.js';
 import { placesOf, BED } from './aboardplan.js';
@@ -96,7 +96,7 @@ export const flight = (kit, pods = null, gear = null) => ({ nozzles: kit.jetNozz
 // dock (src/haulerdock.js), so none is given
 export const DOCKED_SHIP = { id: 'hauler', dock: true, near: ['airlock'], lab: HB.LAB, cockpit: HB.COCKPIT, bp: 'hauler-his-plan', flight: flight(HB), ways: [] };
 export const SHIPS = [
-  { id: 'explorer', zone: 'ship-explorer', lab: EB.LAB, cockpit: EB.COCKPIT, bp: 'explorer-c-row', flight: flight(EB, null, ['ebGear', 'ebGearDoors']), ways: ['ebAirstair'] },
+  { id: 'explorer', zone: 'ship-explorer', lab: EB.LAB, cockpit: EB.COCKPIT, bp: 'explorer-c-row', flight: flight(EB, null, ['ebGear', 'ebGearDoors']), ways: ['ebAirstair'], airlock: { room: 'airlock', outer: 'ebAirstair', where: 'no air' } },
   { id: 'medic', zone: 'ship-medic', lab: MD.LAB, cockpit: MD.COCKPIT, bp: 'medic-open-bench', flight: flight(MD, null, ['mdGear']), ways: ['mdRamp', 'mdCrewDoor'], stairs: ['mdCrewDoor'], airlock: { room: 'airlock', outer: 'mdCrewDoor' }, step: (doors) => MD.rampFoot({ doors }) },
   { id: 'miner', zone: 'ship-miner', lab: MB.LAB, cockpit: MB.COCKPIT, bp: 'miner-ore-cockpit', flight: flight(MB, { piece: 'mbPod', half: MB_POD.size[2] / 2, jet: MB.POD_JET }, ['mbGear', 'mbGearDoors']), ways: [], lifts: [{ piece: 'mbLift', foot: [2.6, -0.15], drop: MB.CLIFT.drop }] },
   DOCKED_SHIP,
@@ -295,7 +295,9 @@ export function makeBoarding({ W, walls, quality = 'high', dock = null }) {
   }
 
   // ── A SHIP'S AIRLOCK, ONE DOOR SHUT AT ALL TIMES (src/airlock.js; SHIPS `airlock`): its plan in the blueprint, its
-  // outer door (the ship's way in by that piece) and its inner one (the cabin's door nearest its blueprint door)
+  // outer door (the ship's way in by that piece) and its inner one (the cabin's door nearest its blueprint door). The
+  // Medic's always; the Explorer's (`where: 'no air'`) only away on a run (lockRuns): in its hangar its airstair and its
+  // inner door open as they always did
   function lockOf(s, bp, cabinDoors) {
     if (!s.airlock) return null;
     const A = airlockPlan(bp, s.airlock.room), outer = s.ways.find((D) => D.piece === s.airlock.outer);
@@ -357,8 +359,9 @@ export function makeBoarding({ W, walls, quality = 'high', dock = null }) {
     if (box.isEmpty()) return;
     const y0 = box.min.y - 0.1;
     // (an airlock's outer door: up to a little under the cabin's deck, so whoever stands in the airlock's doorway is not
-    // on it: the airlock's own count has them, src/airlock.js)
-    const top = s.lock && D === s.lock.outer ? Math.min(y0 + 2.2, new THREE.Vector3(0, s.space.deck - 0.2, 0).applyMatrix4(s.M0).y) : y0 + 2.2;
+    // on it: the airlock's own count has them, src/airlock.js; only an airlock that always keeps a door shut, the
+    // Medic's: the Explorer's airstair comes down in its hangar as it always did)
+    const top = s.lock && !s.airlock.where && D === s.lock.outer ? Math.min(y0 + 2.2, new THREE.Vector3(0, s.space.deck - 0.2, 0).applyMatrix4(s.M0).y) : y0 + 2.2;
     D.foot = new THREE.Box3(new THREE.Vector3(box.min.x - CLEAR, y0, box.min.z - CLEAR), new THREE.Vector3(box.max.x + CLEAR, top, box.max.z + CLEAR));
     const size = D.foot.getSize(new THREE.Vector3()), c = D.foot.getCenter(new THREE.Vector3());
     const g = new THREE.BoxGeometry(size.x, size.y, size.z); g.translate(c.x, c.y, c.z);
@@ -496,8 +499,9 @@ export function makeBoarding({ W, walls, quality = 'high', dock = null }) {
       s.away = near ? 0 : s.away + dt;
       if (near && s.state === 'out' && !s.held) load(s);
       else if (!near && s.away > LINGER && (s.state === 'in' || s.state === 'loading')) drop(s);
-      // (its airlock, one door shut at all times: src/airlock.js)
-      if (s.lock && s.state === 'in') lockStep(s, dt, eyes);
+      // (its airlock, one door shut at all times: src/airlock.js; the Explorer's only away on a run, lockRuns)
+      const ruled = !!s.lock && s.state === 'in' && lockRuns(s.airlock.where, s.noRide);
+      if (ruled) lockStep(s, dt, eyes);
       // the ways in: down for anyone near them while the cabin is in, up otherwise (an airlock's outer door: as its
       // rule says)
       s.ways.forEach((D, i) => {
@@ -507,7 +511,7 @@ export function makeBoarding({ W, walls, quality = 'high', dock = null }) {
         if (s.state === 'in') {
           const reach = Math.max(D.near || NEAR, WAY_REACH);
           // (a ship flown, B.ride off: its ways stay up, as its lift carries nobody)
-          if (s.lock && D === s.lock.outer) open = !s.noRide && s.lock.goal.outer === 1;
+          if (ruled && D === s.lock.outer) open = !s.noRide && s.lock.goal.outer === 1;
           else if (!s.noRide) for (const e0 of eyes) { const e = at(s, e0); if (Math.hypot(e.x - D.sense.x, e.z - D.sense.z) < reach && Math.abs(e.y - D.sense.y) < 3) { open = true; break; } }
           keepClear(s, D, i);
         }
@@ -526,7 +530,7 @@ export function makeBoarding({ W, walls, quality = 'high', dock = null }) {
       const c = s.cabin;
       // the cabin's sliding doors, for whoever is nearest each
       for (const D of c.C.built.doors) {
-        if (s.lock && D === s.lock.inner) { ONE[0] = D; updateDoors(ONE, FAR, dt, s.lock.goal.inner ? 'open' : 'shut'); continue; }
+        if (ruled && D === s.lock.inner) { ONE[0] = D; updateDoors(ONE, FAR, dt, s.lock.goal.inner ? 'open' : 'shut'); continue; }
         let best = FAR, bd = Infinity;
         for (const e of eyes) { _p.copy(e).applyMatrix4(s.inv); const d = _p.distanceToSquared(D.sense); if (d < bd) { bd = d; best = _p.clone(); } }
         ONE[0] = D; updateDoors(ONE, best, dt, 'auto');
