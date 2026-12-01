@@ -130,7 +130,9 @@ export async function makeHerds({ land, look, ground, quality = 'medium', sky = 
   // the coat's turn: to the world's leaf colour the table names
   const leaf = entry.coat != null && look.leaves ? look.leaves[entry.coat] || look.leaves[0] : null;
   // (Earth's: the coat's own hue and how vivid, only the same shade lighter, so they look alike on every world)
-  const turn = leaf ? { hue: (leaf.hue - COAT.hue) * Math.PI / 180, sat: COAT.sat, light: COAT.light } : { hue: 0, sat: 1, light: COAT.light };
+  // (the game's maker, of the Pond meadow's teal deer: "I would probably make the deer not quite so blue": the world's own
+  // `sat` where HERD_WORLDS gives one, the coat nearer grey)
+  const turn = leaf ? { hue: (leaf.hue - COAT.hue) * Math.PI / 180, sat: entry.sat ?? COAT.sat, light: COAT.light } : { hue: 0, sat: 1, light: COAT.light };
   // one material for each kind and tint (all the herds share them)
   // ONE MATERIAL for every herd of the world, lit as the ground's plants and rocks are, Lambert's way (cheaper on a phone
   // than the file's own standard material; these bodies have no shine to lose)

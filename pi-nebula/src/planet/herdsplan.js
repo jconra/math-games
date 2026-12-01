@@ -42,9 +42,9 @@ import { wreckSite } from './wreck.js';
 
 // THE WORLDS WITH HERDS: '<kind>:<colour set>' or '<kind>:earth'; coat: which of the world's leaf colours the coat is
 // turned to (the one furthest round from the grass's, so they stand out from it as its plants do), or null for Earth's
-// colours (the deer as they are)
+// colours (the deer as they are); sat: how much of the coat's colour is kept, where not COAT.sat (src/planet/herds.js)
 export const HERD_WORLDS = {
-  'meadow:0': { coat: 2 },        // the Pond meadow (purple grass, teal sky)
+  'meadow:0': { coat: 2, sat: 0.45 },   // the Pond meadow (purple grass, teal sky): a soft teal-grey ("not quite so blue")
   'meadow:3': { coat: 2 },        // the Lake meadow (blue grass, golden sky)
   'meadow:earth': { coat: null }, // the Earth-coloured meadow
 };

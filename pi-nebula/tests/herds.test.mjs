@@ -47,6 +47,10 @@ test('the herds are on the Pond meadow, the Lake meadow and the Earth-coloured m
   // the Earth-coloured meadow's deer in their own colours; the strange worlds' turned to a leaf colour of theirs
   assert.equal(HERD_WORLDS['meadow:earth'].coat, null);
   assert.ok(Number.isInteger(HERD_WORLDS['meadow:0'].coat) && Number.isInteger(HERD_WORLDS['meadow:3'].coat));
+  // (the game's maker: "I would probably make the deer not quite so blue": the Pond meadow's teal deer a soft teal-grey,
+  // their coat's colour kept at under half the deer's own; the Lake meadow's orange ones as they were)
+  assert.ok(HERD_WORLDS['meadow:0'].sat <= 0.5 && HERD_WORLDS['meadow:3'].sat === undefined);
+  assert.match(read('src/planet/herds.js'), /sat: entry\.sat \?\? COAT\.sat/);
   // (the table is this module's, keyed by kind and colour set; kinds.js knows nothing of the herds)
   assert.doesNotMatch(read('src/planet/kinds.js'), /herd|deer/i);
 });
