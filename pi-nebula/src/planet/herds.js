@@ -107,7 +107,7 @@ function herdBody(animals, tints, material) {
     i0 += G.index ? G.index.count : n; v0 += n;
     // (each bone's own inverse, with the body's bind laid in: the one body is bound where the world is)
     m.skeleton.bones.forEach((b, j) => { bones.push(b); inverses.push(m.skeleton.boneInverses[j].clone().multiply(m.bindMatrix)); });
-    m.visible = false;
+    m.visible = false; m.removeFromParent();   // (not drawn, and not worked out with the bones each frame either)
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));

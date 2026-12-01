@@ -194,6 +194,8 @@ test('cheap, Mathwood\'s way, thinned by the quality level: far herds hidden, mi
   const eyeAt = (d) => ({ x: H.mid.x + d, z: H.mid.z });
   P.step(1 / 30, { quality: 'high', eye: eyeAt(20) });
   assert.ok(H.show && H.shadows && H.every === 1);
+  P.step(1 / 30, { quality: 'high', eye: eyeAt(50) });
+  assert.ok(H.show && !H.shadows && H.every === HERDS.nearEvery, 'between near and mid: every second frame');
   P.step(1 / 30, { quality: 'high', eye: eyeAt(120) });
   assert.ok(H.show && !H.shadows && H.every === DEER_WAYS.midEvery);
   P.step(1 / 30, { quality: 'high', eye: eyeAt(DEER_WAYS.far + 20) });

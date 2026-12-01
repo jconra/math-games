@@ -21,7 +21,8 @@
 //     them off; nothing goes within `ship.under` metres of it while it is that low, nor near where it stands.
 //   - A HERD CHASED FAR DRIFTS HOME: once settled more than `leash` from home, its drifts are a stretch toward home.
 //   - NOT SOLID: nothing here is felt by anybody's walking (src/planet/onfoot.js never hears of them).
-//   - CHEAP, Mathwood's way (`far`, `mid`, `midEvery`, `shadow`), thinned by the quality level (HERD_QUALITY).
+//   - CHEAP, Mathwood's way (`far`, `mid`, `midEvery`, `shadow`), stepped every frame only within `near` (HERDS),
+//     thinned by the quality level (HERD_QUALITY).
 //
 //   herdWorld(seed, kind)               the world's entry in HERD_WORLDS ({ coat }), or null: no herds there
 //   herdHomes(land)                     [{ id, x, z, does }] the herds' homes, from the seed
@@ -69,6 +70,10 @@ export const HERDS = {
   home: { slope: 13, growth: 0.2, trees: 9, raised: 25, rock: 0.35 },
   steep: 27, rock: 0.6, trunk: 1.3, hoof: 0.12, pad: LANDING.flat + 6, padKeep: 60,
   ship: { low: 45, near: 95, under: 28 },
+  // (Mathwood steps a herd's clips every frame out to `mid` (80 m); on a phone's budget (a herd in view within +0.3 ms
+  // of the view without, the processor slowed four times) every frame only within `near`, every `nearEvery` frames out
+  // to `mid`, and Mathwood's every third past it)
+  near: 30, nearEvery: 2,
 };
 // per quality level: how many of the nearest herds are drawn and stepped; whether any casts a shadow; how far off a herd
 // is still drawn (the low level: the nearest herd only, no shadows)
@@ -354,8 +359,8 @@ export function makeHerdsPlan(land, { rand = Math.random } = {}) {
     order.forEach((H, k) => {
       H.show = k < Q.herds && H.dist < Q.far;
       H.shadows = H.show && Q.shadows && H.dist < D0.shadow;
-      H.every = H.dist < D0.mid ? 1 : D0.midEvery;
-      H.animate = H.show && (H.every === 1 || frame % D0.midEvery === 0);
+      H.every = H.dist < HERDS.near ? 1 : H.dist < D0.mid ? HERDS.nearEvery : D0.midEvery;
+      H.animate = H.show && (H.every === 1 || frame % H.every === 0);
       // (the ship coming down is felt by every herd, drawn or not: none is ever under it)
       if (!H.show && H.state !== 'flee' && H.state !== 'leave' && !(ship && ship.low && dxz(ship.x, ship.z, H.mid.x, H.mid.z) < HERDS.ship.near)) return;
       stepHerd(H, dt, o);
