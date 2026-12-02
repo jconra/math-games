@@ -94,7 +94,7 @@ import { SLEEPERS } from './sleeper.js';
 import { loadPod } from '../kit/stasispod.js';
 import { facing, gearOverGround } from './flymodel.js';
 import { engines } from './engines.js';
-import { rescueFloor, surfaceOf } from './sounds.js';
+import { rescueFloor, surfaceOf, shipHeard } from './sounds.js';
 import { doorSounds } from './doorsounds.js';
 import { planetPad, groundSolid, planDown, padNose } from './planet/landing.js';
 import { makeSearch } from './planet/search.js';
@@ -381,6 +381,10 @@ export function makeSite(ctx, opts = {}) {
   };
   // (its doors heard, the Medic set down: its hull's (its ramps, its crew door's stair) and its cabin's, in its own frame)
   const medicFrame = () => medic.M;
+  // ON THE MOON, OUTSIDE (src/sounds.js shipHeard; the game's maker: "Not heard outside on the moon (no air to carry
+  // them); heard again once she is back in the airlock"): she on foot out here and neither in its rooms nor in its
+  // airlock (its doorway out included): the Medic's engine and its doors not heard
+  const outsideNow = () => !!(F && st.ground && medic && (opts.walking ? opts.walking() : true) && !medic.inside(F.player.pos) && !(medic.inLock && medic.inLock(F.player.pos)));
   const doorsHeard = (on) => { doorSounds.watch('medicdown:hull', on && medic ? medic.built.doors : null, medicFrame); doorSounds.watch('medicdown:cabin', on && medic && medic.cabin ? medic.cabin.built.doors : null, medicFrame); };
 
   const api = {
@@ -500,6 +504,8 @@ export function makeSite(ctx, opts = {}) {
       // it); otherwise the run moves it and the flight model rests, so its RPMs are from how the run moves it: idling
       // while it stands on the ground, held up over the planet otherwise: src/engines.js)
       if (!(P === 'fly' && iPilot)) engines.own(fl.S, rescueFloor(P));
+      // (on the moon with her outside the ship: neither its engine nor its doors heard; back in its airlock, both again)
+      { const heard = shipHeard({ air: land ? land.kind.air !== false : true, outside: outsideNow() }); if (!heard) engines.quiet(); if (st.swapped) doorsHeard(heard); }
       st.words = WORDS[st.phase] ? WORDS[st.phase](who) : '';
       // (the order they take their places in: the ward's at home)
       if (rescued && rescued.placed > st.came.length) for (const R of rescued.list) if (['lying', 'perched', 'sit', 'standing'].includes(R.phase) && !st.came.includes(R.i)) st.came.push(R.i);

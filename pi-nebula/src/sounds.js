@@ -19,6 +19,7 @@
 //   DOOR, doorKind(D)        the doors' rules; which of the kit's doors a door is: 'air' (a sliding door: the air's
 //                 "chhhuuhhh"), 'motor' (a ramp, a lift: the motor while it moves), 'both' (an airlock's outer door
 //                 that is also its stair), or null (not heard)
+//   shipHeard({ air, outside })   on a world with no air, the ship's own sounds are not heard while she is outside it
 //   STEPS, LANDS, crossed(was, now, at), surfaceOf(land, x, z)   the footsteps' rules: who is heard, where in the
 //                 walking clips each foot lands, and what is underfoot on a planet
 import { FEEL } from './flymodel.js';
@@ -249,6 +250,13 @@ export function doorKind(D) {
   if (AIR.has(p) || (p === 'wall' && D.variant === 'door') || /^cabin\d* walls$/.test(p)) return 'air';
   return null;
 }
+
+// ON THE MOON, OUTSIDE (round two; the game's maker, 2026-12-02, to the question of round one: "Not heard outside on the
+// moon (no air to carry them); heard again once she is back in the airlock"): on a world with no air, while she is out
+// of the ship (on foot on the ground, not in its rooms nor its airlock), the ship's own sounds (its engine idling, its
+// doors, its ramps' and its stair's motor) are not heard; back in the airlock or the cabin, they are. Her own steps out
+// there are the suit's muffled thud as before (STEPS, surfaceOf).
+export const shipHeard = ({ air = true, outside = false } = {}) => air !== false || !outside;
 
 // THE FOOTSTEPS (src/footsteps.js): hers and the crew's walking near her, each step as a foot lands, from where it lands.
 //   most      how many walkers are heard at once, hers first and then the nearest, by the quality level

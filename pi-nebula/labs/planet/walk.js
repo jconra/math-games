@@ -30,7 +30,7 @@ import { LOOKS, recipeOf } from '../../src/looks.js';
 import { engines } from '../../src/engines.js';
 import { doorSounds } from '../../src/doorsounds.js';
 import { footsteps } from '../../src/footsteps.js';
-import { engineSpot, surfaceOf } from '../../src/sounds.js';
+import { engineSpot, surfaceOf, shipHeard } from '../../src/sounds.js';
 
 export function makeWalkLab({ LAB, scene, camera, canvas, renderer, quality, lab }) {
   const $ = (id) => document.getElementById(id);
@@ -149,6 +149,10 @@ export function makeWalkLab({ LAB, scene, camera, canvas, renderer, quality, lab
     }
     IDLE.p[0] = medic.M.elements[12]; IDLE.p[1] = medic.M.elements[13]; IDLE.p[2] = medic.M.elements[14];
     engines.own(IDLE, 0);
+    // (on a world with no air, she on foot outside the Medic: neither its engine nor its doors heard, as in the game)
+    const heard = shipHeard({ air: land.kind.air !== false, outside: on && !medic.inside(F.player.pos) && !(medic.inLock && medic.inLock(F.player.pos)) });
+    if (!heard) engines.quiet();
+    if (S.heardDoors !== heard) { S.heardDoors = heard; const frame = () => medic.M; doorSounds.watch('lab:hull', heard ? medic.built.doors : null, frame); doorSounds.watch('lab:cabin', heard ? medic.cabin.built.doors : null, frame); }
     if (S.engine) engines.from(_e.copy(S.engine).applyMatrix4(medic.M));
     engines.update(dt, camera.position, quality);
     doorSounds.update(dt, camera.position, quality);

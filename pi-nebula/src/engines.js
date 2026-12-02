@@ -37,6 +37,8 @@
 //                               rocks, src/fieldfly.js), when the resting flight model is not moved with it
 //   E.from(p)                   each frame, where the ship of the run's engine is heard from ({ x, y, z }: its drive, in
 //                               the world as it is drawn now); not called in a frame, it is heard from everywhere
+//   E.quiet()                   each frame the ship of the run's engine is not to be heard (on the moon, she outside
+//                               the ship: src/sounds.js shipHeard): it fades out, and in again the first frame without
 //   E.other(key, x, y, z)       each frame, a ship moving by itself, where it is (its speed is worked out here)
 //   E.update(dt, ears, quality) each frame, after everything has moved: ears, the camera's place ({ x, y, z });
 //                               quality: the game's quality level ('low', 'medium', 'high')
@@ -80,6 +82,7 @@ export function makeEngines({ sound = gameSound } = {}) {
     },
     other(key, x, y, z) { seen(slotOf(key), x, y, z); },
     from(p) { if (!p) return; const s = slotOf('own'); s.from.x = p.x; s.from.y = p.y; s.from.z = p.z; s.fromAsked = true; },
+    quiet() { slotOf('own').hushAsked = true; },
     update(dt, ears, quality) {
       const step = dt > 0 ? dt : 0;
       watch.beat();
@@ -97,12 +100,12 @@ export function makeEngines({ sound = gameSound } = {}) {
         // (one stopped by the sound player itself, the page hidden: started again below)
         if (s.h && !s.h.on) { s.h = null; s.sent = -1; }
         // (the ship of the run heard from its engineering room this frame, or from everywhere: a change starts it again)
-        if (s.own) { const here = s.fromAsked; s.fromAsked = false; if (here !== s.here) { stop(s); s.here = here; } }
+        if (s.own) { const here = s.fromAsked; s.fromAsked = false; if (here !== s.here) { stop(s); s.here = here; } s.hushed = !!s.hushAsked; s.hushAsked = false; }
       }
       if (!sound.audible()) { stopAll(); watch.disarm(); return; }
       nearest(list, mostFor(quality), chosen);
       for (const s of list) {
-        if (chosen.indexOf(s) < 0) { stop(s); continue; }
+        if (chosen.indexOf(s) < 0 || (s.own && s.hushed)) { stop(s); continue; }
         if (!s.h) {
           s.rpm = s.want; s.opts.values.rpm = s.rpm;
           s.h = sound.patch(SOUNDS.engine, s.here ? s.optsHere : s.opts);
@@ -115,7 +118,7 @@ export function makeEngines({ sound = gameSound } = {}) {
         if (!s.own) s.h.move(s.at); else if (s.here) s.h.move(s.from);
       }
     },
-    state: () => ({ sounding: list.filter((s) => !!s.h).length, engines: list.map((s) => ({ key: s.key, rpm: +s.rpm.toFixed(3), want: +s.want.toFixed(3), d: Number.isFinite(s.d) ? +s.d.toFixed(1) : null, on: !!s.h, ...(s.own ? { here: s.here, from: [+s.from.x.toFixed(2), +s.from.y.toFixed(2), +s.from.z.toFixed(2)] } : {}) })) }),
+    state: () => ({ sounding: list.filter((s) => !!s.h).length, engines: list.map((s) => ({ key: s.key, rpm: +s.rpm.toFixed(3), want: +s.want.toFixed(3), d: Number.isFinite(s.d) ? +s.d.toFixed(1) : null, on: !!s.h, ...(s.own ? { here: s.here, hushed: !!s.hushed, from: [+s.from.x.toFixed(2), +s.from.y.toFixed(2), +s.from.z.toFixed(2)] } : {}) })) }),
   };
   return E;
 }
