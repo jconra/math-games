@@ -88,6 +88,7 @@ test('a door that twitches (starts to shut and opens again at once, as the lift\
   step(0, 3); step(1, 30); assert.equal(S.asked.length, 1, 'shut for three frames, then open again: nothing');
   step(0, 60); assert.equal(S.asked.length, 2, 'it shuts: heard');
   // (half way open, a twitch toward shut, then on open: heard once, for the opening; as the lift's did in the film)
-  step(1, 12); step(0, 3); step(1, 60); assert.equal(S.asked.length, 3, 'the twitch mid-way: neither a shutting nor a second opening heard');
+  // (half way and a third of a second on, so DOOR.again would let a second opening through: it is not one)
+  step(1, 22); step(0, 3); step(1, 60); assert.equal(S.asked.length, 3, 'the twitch mid-way: neither a shutting nor a second opening heard');
   assert.ok(DOOR.settle > 0.05 && DOOR.settle <= 0.15, 'heard within a moment of starting');
 });
