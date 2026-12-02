@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs pi-nebula, from the Sound Lab at commit b1b32e3. Change the engine (engine.js) or a sound (sounds/pi-nebula.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs pi-nebula, from the Sound Lab at commit 7ca03a2. Change the engine (engine.js) or a sound (sounds/pi-nebula.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -1303,6 +1303,10 @@ export const PATCH_PRESETS = {
   //            was, softer still to the ear with its sound lower)
   //    SAND    soft and crunchy, a grainy hiss over a soft thump
   //    DIRT    a dull thump, a short knock, a little grit
+  //            (both, polish 1, the game's maker: "Now the ones on dirt seem too loud. A Low filter might help them a bit
+  //            too": through a muffling low filter, 1.7 kHz, the grit and the hiss mostly gone (the middle of the dirt's
+  //            sound about 210 Hz, was 1.6 kHz; the sand's 1.5 kHz, was 3.6 kHz), and about 5.5 dB softer than they were
+  //            (dirt -36.6 dB at its loudest, was -31.0; sand -34.9, was -29.5; the metal step about -32.3, as it is)
   //    MUD     the dry beds' cracked mud: a dry, crisp crackle over a thump
   //    GRASS   a swish of blades brushed aside over a soft thump
   //    SPLASH  wading: a slap and a spray
@@ -1344,11 +1348,13 @@ export const PATCH_PRESETS = {
     { id: 'th-g', type: 'gain', name: 'thump', gain: 0 },
     { id: 'th-e', type: 'env', name: 'thump', peak: 0.7, attack: 0.006, decay: 0.07, sustain: 0 },
     { id: 't-cr', type: 'math', name: 'tone→crunch', mul: 300 },
-    { id: 'out', type: 'out', name: 'output', gain: 0.93 },
+    { id: 'muffle', type: 'filter', name: 'muffle', ftype: 'lowpass', freq: 1700, Q: 0.6 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.66 },
   ], cables: [
     { from: 'tone', to: 't-cr' }, { from: 't-cr', to: 'cr-f', port: 'freq' },
-    { from: 'n', to: 'cr-f' }, { from: 'cr-f', to: 'cr-g' }, { from: 'cr-e', to: 'cr-g', port: 'gain' }, { from: 'cr-g', to: 'gr-g' }, { from: 'gr', to: 'gr-g', port: 'gain' }, { from: 'gr-g', to: 'out' },
-    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
+    { from: 'n', to: 'cr-f' }, { from: 'cr-f', to: 'cr-g' }, { from: 'cr-e', to: 'cr-g', port: 'gain' }, { from: 'cr-g', to: 'gr-g' }, { from: 'gr', to: 'gr-g', port: 'gain' }, { from: 'gr-g', to: 'muffle' },
+    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'muffle' },
+    { from: 'muffle', to: 'out' },
   ] },
   'STEP — DIRT': { group: 'STEPS', project: 'pi-nebula', name: 'Step: dirt', kind: 'perc', dur: 0.25, nodes: [
     { id: 'tone', type: 'value', name: 'tone', value: 0 },
@@ -1364,12 +1370,14 @@ export const PATCH_PRESETS = {
     { id: 'gt-g', type: 'gain', name: 'grit', gain: 0 },
     { id: 'gt-e', type: 'env', name: 'grit', peak: 0.12, attack: 0.001, decay: 0.04, sustain: 0, delay: 0.004 },
     { id: 't-kn', type: 'math', name: 'tone→knock', mul: 150 },
-    { id: 'out', type: 'out', name: 'output', gain: 1.35 },
+    { id: 'muffle', type: 'filter', name: 'muffle', ftype: 'lowpass', freq: 1700, Q: 0.6 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.87 },
   ], cables: [
     { from: 'tone', to: 't-kn' }, { from: 't-kn', to: 'kn-f', port: 'freq' },
-    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 't2-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
-    { from: 'n', to: 'kn-f' }, { from: 'kn-f', to: 'kn-g' }, { from: 'kn-e', to: 'kn-g', port: 'gain' }, { from: 'kn-g', to: 'out' },
-    { from: 'n', to: 'gt-f' }, { from: 'gt-f', to: 'gt-g' }, { from: 'gt-e', to: 'gt-g', port: 'gain' }, { from: 'gt-g', to: 'out' },
+    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 't2-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'muffle' },
+    { from: 'n', to: 'kn-f' }, { from: 'kn-f', to: 'kn-g' }, { from: 'kn-e', to: 'kn-g', port: 'gain' }, { from: 'kn-g', to: 'muffle' },
+    { from: 'n', to: 'gt-f' }, { from: 'gt-f', to: 'gt-g' }, { from: 'gt-e', to: 'gt-g', port: 'gain' }, { from: 'gt-g', to: 'muffle' },
+    { from: 'muffle', to: 'out' },
   ] },
   'STEP — MUD': { group: 'STEPS', project: 'pi-nebula', name: 'Step: cracked mud', kind: 'perc', dur: 0.25, nodes: [
     { id: 'tone', type: 'value', name: 'tone', value: 0 },
