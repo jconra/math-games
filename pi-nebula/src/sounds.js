@@ -46,7 +46,10 @@ export const SOUNDS = {
   // the same door, src/doorsounds.js take)
   door: 'DOOR — AIR', doorTakes: ['DOOR — AIR', 'DOOR — SERVO', 'DOOR — ELEVATOR'],
   // THE RAMPS, THE EXPLORER'S AIRSTAIR, THE MEDIC'S CREW STAIR, THE MINER'S BELLY LIFT AND THE STATION'S LIFT, while they
-  // move: RMRF's elevator servo through a low filter (his, 2026-11-12: "the FOB elevator's sound")
+  // move: the servo motor through a low filter, the door take B held for as long as they move (round two; the game's
+  // maker, 2026-12-02: "I like the 2nd door sound of the servo motor also. I think it makes sense for the ramps to make
+  // the servo motor sound, and the doors to make the "chhuuhh" sound", and of RMRF's elevator, which round one played
+  // here, "I can't even hear it it all": it stays in the lab, as LIFT — ELEVATOR, and nothing here plays it)
   servo: 'LIFT — SERVO',
   // THE FOOTSTEPS, by what is underfoot (his: "some footstep noises might be good too"; of the moon, "Yeah a muffled thud
   // for the moon")
@@ -64,10 +67,13 @@ export const LEVEL = { engine: 0.27, jump: 1, chime: 0.8,
   // drive, it is about as loud as it was (within 3 dB; a sound from a place loses 3 dB to the panner's left and right),
   // and about 7 dB louder in the engine room (the levels: ~/pw/space-math/SOUNDS_2.md)
   engineHere: 0.86,
-  // a door's air at 2 m about -30 dB, 12 dB under a voice; the motor of a ramp or a lift at 4 m about -34 dB; a step
-  // about -35 dB from the camera behind her (each patch's own loudness is set in the lab: the steps all within a few dB)
-  // (the other two door takes are made as loud as the air one in the lab, so `door` plays any of them)
-  door: 0.7, servo: 0.15, step: 1,
+  // the loudest tenth of a second at the ears with the HUD's volume as it starts (a voice about -18.5 dB): a door's air
+  // at 2 m about -33 dB; the motor of a ramp or a lift within 3 m about -33 dB too (round two: the servo, as loud as a
+  // door; round one's elevator was -35 dB and mostly under what a phone plays); a step from the camera behind her about
+  // -44 dB, the metal one about -47 (round two, his "they all might need to be more quiet": 5 dB down for every step,
+  // and the metal one 3 dB more in the lab, muffled; round one: -39 dB) (each patch's own loudness is set in the lab;
+  // the other two door takes are made as loud as the air one there, so `door` plays any of them)
+  door: 0.7, servo: 0.7, step: 0.56,
 };
 
 export const ENGINE = {
@@ -223,10 +229,13 @@ export function engineSpot(bp, deck = 0) {
 //   near, far, rolloff    a door's air: full within `near` m, softer out to `far`, not played past it
 //   most                  at most this many doors' air at once (the nearest), by the game's quality level
 //   again                 s: one door's air not again sooner (a door turned back at once)
+//   settle                s: a door's air only once it has gone on the same way this long (round two: the lift's doors,
+//                         with her walking along the edge of their reach, twitched shut and open again in 0.06 s and
+//                         were heard shutting; the film from the terminal to the lift)
 //   still                 a door's t moving less than this in a frame is standing still
 //   motor                 the same for the motors, and fade (s: in), stop (s: out as it arrives)
 export const DOOR = {
-  near: 2, far: 20, rolloff: 1.3, most: { low: 2, medium: 3, high: 4 }, again: 0.3, still: 1e-4,
+  near: 2, far: 20, rolloff: 1.3, most: { low: 2, medium: 3, high: 4 }, again: 0.3, settle: 0.1, still: 1e-4,
   motor: { near: 3, far: 40, rolloff: 1, most: { low: 1, medium: 2, high: 3 }, fade: 0.12, stop: 0.3 },
 };
 // the kit's door pieces, by kind (each door is a piece of a room: kit/catalog.js, kit/lift.js, kit/ships/*-built.js;

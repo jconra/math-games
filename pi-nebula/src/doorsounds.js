@@ -7,7 +7,8 @@
 // has moved since the frame before says what it is doing; src/sounds.js doorKind says what it is:
 //   - A SLIDING DOOR (the station's doors and hatches, the lift's doors, the docking airlock's, the cabins' doors and
 //     their airlocks' inner doors): the air's "chhhuuhhh" (src/sounds.js SOUNDS.door) as it starts to open and as it
-//     starts to shut, from the door, once (not again within DOOR.again s: a door turned back at once);
+//     starts to shut, from the door, once (not again within DOOR.again s: a door turned back at once), and only once it
+//     has gone on that way for DOOR.settle s (round two: a door that twitches and turns straight back is not heard);
 //   - A RAMP, A STAIR OR A LIFT (the Medic's ramps and its crew door's stair, the Explorer's airstair, the Miner's belly
 //     lift): the motor (SOUNDS.servo, RMRF's elevator servo through a low filter) from the moment it starts to move to
 //     the moment it stops, from where it is, as RMRF's lift plays its own (rmrf/js/SoundManager.js elevatorAt: started
@@ -27,7 +28,8 @@
 //                                and frame does nothing; another list replaces it; D.watch(key, null) forgets it
 //   D.update(dt, ears, quality)  each frame, after every door has moved; ears: the camera's place ({ x, y, z })
 //   D.take                       which door patch the air plays (one of SOUNDS.doorTakes; the rigs' film of the three)
-//   D.state()                    for the rigs: { sets, playing, motors, log: [{ t, kind, piece, dir, d, take }] }
+//   D.state()                    for the rigs: { sets, playing, motors, log: [{ t, kind, piece, zone, at, dir, d, take }] }
+//                                (zone: the door's room in its file; at: where it is heard from, [x, z])
 //   D.hush()                     every motor stopped (a run's place put away)
 import { sound as gameSound } from './sound.js';
 import { SOUNDS, LEVEL, DOOR, doorKind } from './sounds.js';
@@ -72,8 +74,17 @@ export function makeDoorSounds({ sound = gameSound } = {}) {
           s.n = frameNo;
           const d = D.t - s.t, dir = d > DOOR.still ? 1 : d < -DOOR.still ? -1 : 0;
           s.t = D.t;
-          // (it starts to move, or turns back: the air, if it is near enough)
-          if (s.kind !== 'motor' && dir && dir !== s.dir && clock - s.last >= DOOR.again && can) { placeOf(D, S.frame, s.at); const dd = dist(s.at, ears); if (dd <= DOOR.far) cand.push({ D, s, dir, d: dd }); }
+          // (it starts to move, or turns back: the air, once it has gone on that way for DOOR.settle s (a door that
+          // twitches, turning back at once, as the lift's do with her at the edge of their reach, is not heard), if it is
+          // near enough)
+          if (s.kind !== 'motor') {
+            if (dir && dir !== s.dir) s.wait = { dir, from: clock };
+            else if (dir !== (s.wait && s.wait.dir)) s.wait = null;
+            if (s.wait && clock - s.wait.from >= DOOR.settle - 1e-9) {
+              const w = s.wait; s.wait = null;
+              if (clock - s.last >= DOOR.again && can) { placeOf(D, S.frame, s.at); const dd = dist(s.at, ears); if (dd <= DOOR.far) cand.push({ D, s, dir: w.dir, d: dd }); }
+            }
+          }
           // (while it moves: its motor)
           if (s.kind !== 'air') { if (dir) { placeOf(D, S.frame, s.at); s.d = dist(s.at, ears || s.at); moving.push({ D, s }); } else if (s.h || motors.has(D)) stopMotor(D, s); }
           s.dir = dir;
@@ -90,7 +101,7 @@ export function makeDoorSounds({ sound = gameSound } = {}) {
           const h = sound.patch(take, { at: c.s.at, volume: LEVEL.door, near: DOOR.near, far: DOOR.far, rolloff: DOOR.rolloff });
           if (!h) continue;
           c.s.last = clock; ends.push(clock + 0.9);
-          log.push({ t: +clock.toFixed(3), kind: 'air', piece: c.D.piece, dir: c.dir, d: +c.d.toFixed(1), take });
+          log.push({ t: +clock.toFixed(3), kind: 'air', piece: c.D.piece, zone: c.D.zone || null, at: [+c.s.at.x.toFixed(1), +c.s.at.z.toFixed(1)], dir: c.dir, d: +c.d.toFixed(1), take });
         }
       }
       // THE MOTORS: the nearest few of those moving, within reach; the rest stopped
@@ -103,7 +114,7 @@ export function makeDoorSounds({ sound = gameSound } = {}) {
         if (s.h && !s.h.on) { s.h = null; motors.delete(D); }
         if (!s.h) {
           s.h = sound.patch(SOUNDS.servo, { at: s.at, volume: LEVEL.servo, near: M.near, far: M.far, rolloff: M.rolloff, fade: M.fade });
-          if (s.h) { motors.add(D); log.push({ t: +clock.toFixed(3), kind: 'motor', piece: D.piece, dir: s.dir, d: +s.d.toFixed(1) }); }
+          if (s.h) { motors.add(D); log.push({ t: +clock.toFixed(3), kind: 'motor', piece: D.piece, zone: D.zone || null, at: [+s.at.x.toFixed(1), +s.at.z.toFixed(1)], dir: s.dir, d: +s.d.toFixed(1) }); }
         } else s.h.move(s.at);
       }
       if (log.length > 200) log.splice(0, log.length - 200);
