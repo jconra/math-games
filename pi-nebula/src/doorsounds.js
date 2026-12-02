@@ -81,8 +81,9 @@ export function makeDoorSounds({ sound = gameSound } = {}) {
             if (dir && dir !== s.dir) s.wait = { dir, from: clock };
             else if (dir !== (s.wait && s.wait.dir)) s.wait = null;
             if (s.wait && clock - s.wait.from >= DOOR.settle - 1e-9) {
+              // (and only a new way: a door that twitched and went on the way it was going is not heard again)
               const w = s.wait; s.wait = null;
-              if (clock - s.last >= DOOR.again && can) { placeOf(D, S.frame, s.at); const dd = dist(s.at, ears); if (dd <= DOOR.far) cand.push({ D, s, dir: w.dir, d: dd }); }
+              if (w.dir !== s.went) { s.went = w.dir; if (clock - s.last >= DOOR.again && can) { placeOf(D, S.frame, s.at); const dd = dist(s.at, ears); if (dd <= DOOR.far) cand.push({ D, s, dir: w.dir, d: dd }); } }
             }
           }
           // (while it moves: its motor)
