@@ -11,6 +11,8 @@
 //                                   speed while overlapping, turned side-on to someone walking); clip: one to play
 //                                   this frame whatever the legs are doing (a throw in the arena's game), at clipSpeed
 //   P.pos, P.heading, P.speed (the ground really covered, m/s), P.c (the crew kit's character)
+//   P.wear(c)                       another body of the crew kit put on them as they are (a space suit out on a world with
+//                                   no air: src/planet/suitup.js hands the body over; their own small moves on it)
 import * as THREE from 'three';
 import { makeCrew } from '../kit/crew.js';
 import { PASS, roomAt, roomFor, sideOn } from './passing.js';
@@ -41,7 +43,7 @@ export function shine(c, env) {
 }
 
 export async function makePlayer({ lib, recipe, walls, scene, low = false }) {
-  const c = await makeCrew(lib, recipe);
+  let c = await makeCrew(lib, recipe);
   scene.add(c.root);
   // (the station people's own small moves, moves.js: standing at rest, THE STANCE, the weight on one leg and over to
   // the other now and then; a hold of the hands, on Cargo's forklift its wheel: src/cargodrive.js)
@@ -129,6 +131,9 @@ export async function makePlayer({ lib, recipe, walls, scene, low = false }) {
     P.moves.stand = !low && !clip && P.clip === STAND ? 1 : 0;      // (not on the low picture quality: people.js bodyMoves)
     c.update(dt);
   };
-  P.dispose = () => { scene.remove(c.root); c.dispose(); };
+  // (each body's own small moves, made once: addMoves wraps the body's own update)
+  const movesOf = new WeakMap([[c, P.moves]]);
+  P.wear = (c2) => { if (c2 === c) return; c = c2; P.c = c2; if (!movesOf.has(c2)) movesOf.set(c2, addMoves(c2)); P.moves = movesOf.get(c2); P.clip = c2.person.curName || P.clip; };
+  P.dispose = () => { if (c.root.parent) c.root.parent.remove(c.root); c.dispose(); };
   return P;
 }

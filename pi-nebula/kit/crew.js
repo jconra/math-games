@@ -142,7 +142,8 @@
 //                                               lib.buzzOf(hair id) -> the buzz makeCrew gives that hair; lib.buzzes
 //                                               { hair id: buzz | null } (empty: a layer over crew.json's; the Crew Lab's
 //                                               while it's edited); lib.earsOf(head id) -> that head's ears
-//   const c = await makeCrew(lib, recipe, { far })   recipe { suit, head, hair, hand, colours: { job, uniform, skin, hair, eyes }, size }
+//   const c = await makeCrew(lib, recipe, { far })   recipe { suit, head, hair, hand, colours: { job, uniform, skin, hair, eyes }, size,
+//     helmet ('pilot' | 'made': a space suit's helmet, kit/helmet.js; c.helmet { kind, mesh, stats, faceSeen }) }
 //     (size: the whole person scaled about the feet, SIZES; left out 1; c.size; c.stride scaled with it)
 //     (far: the far copies made ready (THE FAR COPY): c.setFar(on), c.far (whether it is drawn), c.tris() (the
 //     triangles drawn, eyes and all); lib.farReady(kind, id) gets one part's ready)
@@ -197,6 +198,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Person, STRIDE } from '../../mathwood-valley/world/objects/people.js';
 import { makeLids, eyesOf, lidLines, lidTurns, LIDS } from './lids.js';
 import { armsFor, armBonePlaces } from './armlength.js';
+import { loadHelmet, wearHelmet, HELMETS } from './helmet.js';
 
 export const CREW_DIR = new URL('../assets/crew/', import.meta.url).href;
 export const PEOPLE_DIR = new URL('../../mathwood-valley/models/people/', import.meta.url).href;
@@ -501,6 +503,10 @@ export async function loadCrew({ dir = CREW_DIR, people = PEOPLE_DIR, smoothHair
     })());
     return farFiles.get(file);
   };
+  // A SPACE SUIT'S HELMET (kit/helmet.js): loaded the first time a person wears one (a recipe's `helmet`), its inside
+  // worked out then, once
+  const helmets = new Map();
+  lib.helmet = (kind) => { if (!helmets.has(kind)) helmets.set(kind, loadHelmet(kind, { loader, dir })); return helmets.get(kind); };
   return lib;
 }
 
@@ -4027,5 +4033,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
   showLids();
   if (faceR.sliders.length) c.setFace(recipe.face || {});
   await c.setFit(lib.fitOf(R.hair, R.head));
+  // (a space suit's helmet, when the recipe gives one (kit/helmet.js): on the collar ring, the hair inside it)
+  if (recipe.helmet && HELMETS[recipe.helmet] && c.bones.Head) wearHelmet(c, await lib.helmet(recipe.helmet));
   return c;
 }

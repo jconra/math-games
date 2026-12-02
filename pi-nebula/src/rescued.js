@@ -33,7 +33,7 @@
 // beside it), walk through the cabin and down the ramp to its foot on the hangar's floor,
 // and there are the station's (R.take: the very figure handed over; src/people.js THE WARD walks them on to the ward).
 //
-//   const R = makeRescued({ pods, medic, walls, scene, busy, crew })   pods: src/planet/podsdraw.js's; medic:
+//   const R = makeRescued({ pods, medic, walls, scene, busy, crew, wardrobe })   pods: src/planet/podsdraw.js's; medic:
 //                                    src/planet/medicdown.js; walls: src/planet/onfoot.js's (the planet's own); busy(id):
 //                                    a place the crew aboard are in; crew(): where they stand, [{ x, y, z, walking }];
 //                                    env: the cabin's own picture of itself, for their shine inside it (or none)
@@ -53,10 +53,12 @@
 //                                    null: nobody walks out), inside(p), open(): a way out is down
 //   R.leave(i), R.take(i) -> { c, moves, pos, heading, setFar } | null, R.riders -> [{ i, look, position, state: 'in' |
 //                                    'leaving' | 'out', pos }], R.leaving() -> the feet of those on their way out
+//   wardrobe: src/planet/suitup.js on a world with no air (the rescued found asleep in the space suit and in their own
+//   clothes again in the airlock on the way in; her paramedic into the suit there on the way out, and back), or none
 //   R.state() (for the rigs)   R.dispose()
 import * as THREE from 'three';
 import { pose as onBed, SECS } from './onbed.js';
-import { bedPose } from './moves.js';
+import { bedPose, addMoves } from './moves.js';
 import { walkStep, WALK, CLIP } from './aboardplan.js';
 import { BODY } from './walls.js';
 import { treadReach } from './stair.js';
@@ -101,7 +103,7 @@ function blend(a, b, k) {
   return out;
 }
 
-export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = () => false, crew: crew0 = () => [], env = null, sunAt = null }) {
+export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = () => false, crew: crew0 = () => [], env = null, sunAt = null, wardrobe = null }) {
   // (the places, in the game's maker's order: the patient beds, the crew room's bunk and bed, the lab's bench, the stools;
   // busy(id): a place someone else aboard is in (the crew aboard, src/aboard.js), passed over; crew(): where the crew
   // aboard stand just now, in the world, walked round as the rescued walk round each other)
@@ -153,7 +155,23 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
     const bed = { ...F.bed, stand: [F.bed.edge + POD_OUT.stand, F.bed.z], rim: POD_OUT.rim };
     const R = { i, name: `Sleeper ${i + 1}`, S, c, M, light: lightOf(S), frame, bed, rest, phase: 'wake', t: 0, D: null, pos: new THREE.Vector3(), heading: 0, drawnY: 0, walking: false, clip: '', want: null, plan: null, tries: 0, wait: 0 };
     list.push(R);
+    // (asleep in the space suit on a world with no air: their own clothes made ready now, put on in the airlock on the way
+    // in: src/planet/suitup.js)
+    if (wardrobe && S.suited) wardrobe.add('rescued ' + i, { recipe: S.own, c, worn: 'suit', far: true, pos: () => R.pos, wear: (c2) => wear(R, c2) });
     lay(R, rest, R.frame);
+  }
+  // ANOTHER BODY PUT ON (the space suit or their own clothes, src/planet/suitup.js: handed over as it is): their moves,
+  // their light (each body's own, made once) and the numbers of their place for that body
+  const movesOf = new WeakMap(), lightsOf = new WeakMap();
+  function wear(R, c2) {
+    const k = R.light ? R.light.k : 0;
+    if (!movesOf.has(R.c)) movesOf.set(R.c, R.M);
+    if (R.light && !lightsOf.has(R.c)) lightsOf.set(R.c, R.light);
+    R.c = c2; if (R.S) { R.S.c = c2; R.S.root = c2.root; }
+    if (R.M) { if (!movesOf.has(c2)) movesOf.set(c2, addMoves(c2)); R.M = movesOf.get(c2); R.M.bed = null; }
+    if (!lightsOf.has(c2)) lightsOf.set(c2, peopleLight(c2, env || medic.env || null));
+    R.light = lightsOf.get(c2); R.light.set(k);
+    if (R.place && !R.para) frames(R);
   }
   const play = (R, n, fade = 0.35, speed = 1) => { if (R.clip !== n) { R.c.play(n, { fade, speed }); R.clip = n; } else R.c.play(n, { speed }); };
   // a bed pose laid on (onbed's frame, stood in the world by `frame`), the root placed by it
@@ -412,13 +430,17 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
   }
   function aboardAgain() {
     if (!T || T.phase === 'done') return;
-    stopWay(T); T.phase = 'done'; T.c.lookAt(null); if (T.fig.light) T.fig.light.set(1);
+    // (back aboard in their own clothes, the figure as it was lent: the wardrobe's suit put away)
+    if (wardrobe && wardrobe.has('paramedic')) { wardrobe.own('paramedic'); wardrobe.drop('paramedic'); }
+    stopWay(T); T.phase = 'done'; T.c.lookAt(null); if (T.light) T.light.set(1);
     if (T.fig.back) T.fig.back();
   }
   function paramedic(fig, { open = () => {} } = {}) {
     if (T) return T.handle;
     if (!fig || !fig.c || !pods) return null;
-    T = { para: true, name: fig.name || 'The paramedic', c: fig.c, M: null, fig, open, pos: fig.pos.clone(), heading: fig.heading || 0, drawnY: fig.pos.y, clip: '', phase: 'walk', t: 0, pod: null, walking: false, tries: 0, wait: 0 };
+    T = { para: true, name: fig.name || 'The paramedic', c: fig.c, M: null, fig, light: fig.light || null, open, pos: fig.pos.clone(), heading: fig.heading || 0, drawnY: fig.pos.y, clip: '', phase: 'walk', t: 0, pod: null, walking: false, tries: 0, wait: 0 };
+    // (out on a world with no air: the space suit made ready now, put on in the airlock on the way out)
+    if (wardrobe) wardrobe.add('paramedic', { recipe: fig.c.recipe, c: fig.c, worn: 'own', far: false, pos: () => T.pos, wear: (c2) => wear(T, c2) });
     T.handle = { get done() { return T.phase === 'done'; }, get phase() { return T.phase; }, get pod() { return T.pod; }, get pos() { return T.pos; } };
     stand(T); play(T, STAND, 0.3);
     nextPod();
@@ -443,7 +465,7 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
       const r = walkOn(T, dt, pl, crewNow);
       if (r) aboardAgain();
     }
-    if (T.fig.light) { T.fig.light.to(T.phase === 'done' || ship.inside(T.pos) ? 1 : 0, dt); if (sunAt && T.fig.light.sunlit) T.fig.light.sunlit(sunAt(T.pos.x, T.pos.z), dt, sunAt.airless); }
+    if (T.light) { T.light.to(T.phase === 'done' || ship.inside(T.pos) ? 1 : 0, dt); if (sunAt && T.light.sunlit) T.light.sunlit(sunAt(T.pos.x, T.pos.z), dt, sunAt.airless); }
     if (T.phase !== 'done') T.c.update(dt);
   }
 
@@ -618,6 +640,8 @@ export function makeRescued({ pods: pods0, medic, walls: walls0, scene, busy = (
     get out() { return list.filter((R) => !ship.inside(R.pos)).length; },
     update, settle, paramedic, ride, late, home, leave, take,
     get riding() { return riding; }, get atHome() { return atHome; }, around: null,
+    // (her paramedic's body now, out here: their own, or the space suit's)
+    get paraC() { return T && T.phase !== 'done' ? T.c : null; },
     get riders() { return list.map((R) => ({ i: R.i, look: R.S.look, position: R.S.position, state: stateOf(R), phase: R.phase, pos: R.pos })); },
     leaving: () => list.filter((R) => R.leaving).map((R) => R.pos),
     alarms,

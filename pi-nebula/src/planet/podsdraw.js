@@ -12,7 +12,7 @@
 //                                                    its sun: each pod's shadow); paint: the wreck's colours (a PAINTS
 //                                                    id; none: his own); the pods are shown at once, shut, empty
 //   pods.paint(id)                                   the pods in another of the colours (the wreck repainted)
-//   await pods.fill(lib)                             someone asleep in each (lib: the crew kit's, loadCrew), in their
+//   await pods.fill(lib, { suited })                 someone asleep in each (lib: the crew kit's, loadCrew), in their
 //                                                    position's colour, the far copies made ready; pods.filled
 //   pods.open(k)                                     every lid on its way to open (1) or shut (0)
 //   pods.openOne(i, k)                               one pod's lid on its way (its lock solved: src/podlock.js); the
@@ -83,11 +83,12 @@ export async function makePods({ plan, scene, ground, sky = null, sunDir = null,
     openOne(i, k) { if (pods[i]) pods[i].want = k ? 1 : 0; },
     paint(id) { api.paintId = PAINTS[id] ? id : null; podPaint(mats, PAINTS[id] || null); },
     // someone asleep in each pod, one after another (each pod's own look and position from the plan)
-    async fill(lib) {
+    // (suited: on a world with no air they sleep in the space suit, src/suits.js)
+    async fill(lib, { suited = false } = {}) {
       const t = performance.now(), { makeSleeper, SLEEPERS } = await import('../sleeper.js');
       for (const p of pods) {
         if (disposed) return;
-        p.sleeper = await makeSleeper(lib, SLEEPERS[p.plan.look % SLEEPERS.length], p, { far: true, position: p.plan.position });
+        p.sleeper = await makeSleeper(lib, SLEEPERS[p.plan.look % SLEEPERS.length], p, { far: true, position: p.plan.position, suited });
         // (the crew kit's people are lit by the scene's lights as they are; the planet's sun and sky are among them)
         p.sleeper.root.visible = false;
       }

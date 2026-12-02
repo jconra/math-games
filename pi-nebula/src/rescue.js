@@ -103,6 +103,8 @@ import { makeOnFoot, ONFOOT } from './planet/onfoot.js';
 import { hearAnimals } from './planet/animalsounds.js';
 import { makePeopleShadows } from './planet/groundshadow.js';
 import { makeRescued } from './rescued.js';
+import { makeWardrobe } from './planet/suitup.js';
+import { makeCrew } from '../kit/crew.js';
 import { medicStand, aroundShip } from './rescueplan.js';
 import { makePodReach } from './podreach.js';
 
@@ -134,7 +136,7 @@ export function makeSite(ctx, opts = {}) {
   const carrier = new THREE.Group(); carrier.name = 'rescue:the rescued'; carrier.matrixAutoUpdate = false; group.add(carrier);
   const st = { phase: 'made', t: 0, ready: false, failed: false, closed: false, of: 0, opened: 0, words: '', times: {}, groundReady: false, groundFailed: false, swapped: false, ground: false, all: false, skipAll: false, podT: 0, said: {}, came: [] };
   let planet = null, wreck = null, pods = null, land = null, fl = null, L = null, podPlan = null, podsMid = null;
-  let medic = null, F = null, rescued = null, shades = null, search = null, reach = null, lock = null, lockMod = null, cfg = null;
+  let medic = null, F = null, rescued = null, shades = null, search = null, reach = null, lock = null, lockMod = null, cfg = null, wardrobe = null;
   const at = { p: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), from: new THREE.Vector3(), hover: new THREE.Vector3(), ground: new THREE.Vector3(), up: new THREE.Vector3(), flyT: 1, dir0: new THREE.Vector3(), pad: new THREE.Vector3(1, 0, 0) };
   // (the water's surface where there is water: PLANETS 3)
   const ground = (x, z) => (land ? land.surfaceAt(x, z) : 0);
@@ -170,7 +172,8 @@ export function makeSite(ctx, opts = {}) {
     st.times.made = Math.round(performance.now() - t0);
     st.ready = true;
     // (someone asleep in each pod, one after another: the crew kit is the game's own; then the ground to walk on)
-    const filled = pods && lib ? pods.fill(lib).catch((e) => console.error('rescue: the sleepers did not come', e)) : Promise.resolve();
+    // (on a world with no air they sleep in the space suit: src/suits.js)
+    const filled = pods && lib ? pods.fill(lib, { suited: land.kind.air === false }).catch((e) => console.error('rescue: the sleepers did not come', e)) : Promise.resolve();
     await filled;
     if (!st.closed && pods) await makeGround();
   })().catch((e) => { fail(e); st.failed = true; });
@@ -194,7 +197,13 @@ export function makeSite(ctx, opts = {}) {
       F.player.c.root.visible = false;
       // (the people's shadows on the ground out here, as the wreck's and the pods': src/planet/groundshadow.js)
       shades = makePeopleShadows({ ground: planet.ground });
-      rescued = makeRescued({ pods, medic, walls: F.walls, scene: carrier, sunAt: planet.ground.sunAt, busy: (id) => !!(opts.busy && opts.busy(id)), crew: () => (opts.crewAt ? opts.crewAt() : []) });
+      // (SPACE SUITS on a world with no air, src/suits.js: everyone who goes out but the androids, changed in the airlock
+      // as its doors cycle; her own figure's suit made ready now: src/planet/suitup.js)
+      if (land.kind.air === false && lib) {
+        wardrobe = makeWardrobe({ lib, medic, air: false, makeCrew });
+        wardrobe.add('player', { recipe: opts.recipe, c: F.player.c, worn: 'own', pos: () => F.player.pos, wear: (c2) => F.wear(c2), active: () => !!(opts.walking && opts.walking()) && st.footPut });
+      }
+      rescued = makeRescued({ pods, medic, walls: F.walls, scene: carrier, sunAt: planet.ground.sunAt, busy: (id) => !!(opts.busy && opts.busy(id)), crew: () => (opts.crewAt ? opts.crewAt() : []), wardrobe });
       st.times.ground = Math.round(performance.now() - t0);
       st.groundReady = true;
     } catch (e) { console.error('rescue: the ground to walk on could not be made', e); st.groundFailed = true; }
@@ -522,8 +531,8 @@ export function makeSite(ctx, opts = {}) {
       F.update(dt, { move: lock ? null : move, run, look, zoom, others: rescued ? rescued.others.concat(others) : others });
       const c = W.camera; if (c.near !== ONFOOT.nearPlane || c.far !== SITE.far) { c.near = ONFOOT.nearPlane; c.far = SITE.far; c.updateProjectionMatrix(); }
     },
-    putFoot(pos, heading = 0) { if (!F) return false; F.put(pos, heading); F.player.c.root.visible = true; return true; },
-    hideFoot() { if (F) F.player.c.root.visible = false; },
+    putFoot(pos, heading = 0) { if (!F) return false; F.put(pos, heading); F.player.c.root.visible = true; st.footPut = true; return true; },
+    hideFoot() { if (F) F.player.c.root.visible = false; st.footPut = false; },
     aim(camera, dt) {
       if (!fl || st.closed) return;
       fl.aim(camera, dt);
@@ -533,6 +542,8 @@ export function makeSite(ctx, opts = {}) {
     // Medic set down and its doors, the rescued drawn where the ship is
     late(dt = 1 / 60) {
       if (!fl || st.closed) return;
+      // (each person dressed for where they are, before anything is drawn: the swap in the airlock while its doors are shut)
+      if (wardrobe && st.swapped) wardrobe.update();
       const c = W.camera; if (c.far !== SITE.far) { c.far = SITE.far; c.updateProjectionMatrix(); }
       // (the herds, src/planet/herds.js: they see her on foot out here, and the Medic coming down; and the hens, sheep or
       // cows heard while she is outside on foot: src/planet/animalsounds.js hearAnimals, the rule until the game's maker says)
@@ -554,7 +565,7 @@ export function makeSite(ctx, opts = {}) {
       carrier.matrixWorldNeedsUpdate = true;
       // (whoever is out on the ground casts a shadow there: the crew member, the rescued, her paramedic; inside the
       // Medic its hull's shadow is theirs)
-      if (shades) shades.sync(st.swapped ? [F ? F.player.c : null, ...(pods ? pods.pods.map((p) => p.sleeper && p.sleeper.c) : []), st.para && !st.para.done ? st.paraC : null] : [], medic ? medic.inside : null);
+      if (shades) shades.sync(st.swapped ? [F ? F.player.c : null, ...(pods ? pods.pods.map((p) => p.sleeper && p.sleeper.c) : []), st.para && !st.para.done ? ((rescued && rescued.paraC) || st.paraC) : null] : [], medic ? medic.inside : null);
       // (the shadows last, after everything that casts them has moved this frame)
       planet.drawShadows(c);
     },
@@ -565,7 +576,12 @@ export function makeSite(ctx, opts = {}) {
       p: at.p.toArray().map((v) => +v.toFixed(2)), up: land ? +(at.p.y - ground(at.p.x, at.p.z)).toFixed(2) : null, landing: L ? [L.x, L.y, L.z].map((v) => +v.toFixed(1)) : null, view: fl ? fl.view : null, times: st.times, words: st.words,
       groundReady: st.groundReady, swapped: st.swapped, ground: api.ground, ramp: medic ? +medic.rampT.toFixed(2) : null, air: land ? land.kind.air !== false : null,
       way: medic ? +medic.wayT.toFixed(2) : null, airlock: medic && medic.lock ? { goal: medic.lock.goal, count: medic.lock.count, crew: +(medic.built.doors.find((D) => D.piece === 'mdCrewDoor') || { t: 0 }).t.toFixed(2) } : null, stand: st.stand ? { ...st.stand, x: +st.stand.x.toFixed(2), z: +st.stand.z.toFixed(2), yaw: +st.stand.yaw.toFixed(3) } : null,
-      sensors: search ? search.state() : null, lock: !!lock, offered: reach && reach.now ? reach.now.name : null, rescued: rescued ? rescued.state() : null, skip: api.skipWords }),
+      sensors: search ? search.state() : null, lock: !!lock, offered: reach && reach.now ? reach.now.name : null, rescued: rescued ? rescued.state() : null, skip: api.skipWords,
+      suits: wardrobe ? { lock: wardrobe.stats.lock, place: wardrobe.stats.place, late: wardrobe.stats.late, built: wardrobe.stats.built, buildMs: wardrobe.stats.buildMs.slice(), swaps: wardrobe.stats.swaps.slice(-12) } : null }),
+    // (for the rigs: the wardrobe out here, src/planet/suitup.js)
+    get wardrobe() { return wardrobe; },
+    // (her paramedic's body now, out here: src/rescued.js)
+    get paraC() { return rescued ? rescued.paraC : null; },
     close() {
       if (st.closed) return; st.closed = true;
       if (lock && lock.close) { try { lock.close(); } catch (e) { /* gone */ } } lock = null;
@@ -580,7 +596,7 @@ export function makeSite(ctx, opts = {}) {
       if (kept.fill != null && W.fill) W.fill.visible = kept.fill;
       if (kept.exposure != null) W.renderer.toneMappingExposure = kept.exposure;
       if (shades) { shades.dispose(); shades = null; }
-      if (rescued) rescued.dispose(); if (F) F.dispose(); if (medic) medic.dispose();
+      if (rescued) rescued.dispose(); if (wardrobe) { wardrobe.dispose(); wardrobe = null; } if (F) F.dispose(); if (medic) medic.dispose();
       if (pods) pods.dispose(); if (wreck) wreck.dispose(); if (planet) planet.dispose();
       group.removeFromParent(); pods = wreck = planet = medic = F = rescued = null;
     },

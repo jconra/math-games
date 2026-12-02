@@ -15,6 +15,8 @@
 //   F.update(dt, { move, run, look, zoom, others })   each frame: the player walks (move, run: the shared input's), the
 //                              camera follows (look, zoom: the input's drag and wheel); others: more people to walk round
 //   F.pods()                   the pods felt again as they now stand (a lid opened or shut)
+//   F.wear(c)                  another body put on the player as they are (a space suit: src/planet/suitup.js), lit as
+//                              the one before was (its own light, made once a body)
 //   F.stats { rocks, wallsMs }, F.dispose()
 import * as THREE from 'three';
 import { makeWalls } from '../walls.js';
@@ -81,7 +83,16 @@ export async function makeOnFoot({ planet, scene, camera, lib, recipe, wreck = n
   }
   const player = await makePlayer({ lib, recipe, walls, scene });
   // (inside the Medic they are lit as its cabin is, not by the planet's sun through its hull: src/planet/inside.js)
-  const light = medic ? peopleLight(player.c, env || medic.env || null) : null;
+  let light = medic ? peopleLight(player.c, env || medic.env || null) : null;
+  const lights = new WeakMap(light ? [[player.c, light]] : []);
+  function wear(c2) {
+    player.wear(c2);
+    if (!medic) return;
+    const k = light ? light.k : 0;
+    if (!lights.has(c2)) lights.set(c2, peopleLight(c2, env || medic.env || null));
+    light = lights.get(c2); light.set(k);
+    if (planet.ground.sunAt) light.sunlit(planet.ground.sunAt(player.pos.x, player.pos.z), 1, planet.ground.sunAt.airless);
+  }
   const chase = makeChase(camera, walls);
   const near0 = camera.near; camera.near = ONFOOT.nearPlane; camera.updateProjectionMatrix();
   stats.wallsMs = Math.round(performance.now() - t0);
@@ -108,7 +119,7 @@ export async function makeOnFoot({ planet, scene, camera, lib, recipe, wreck = n
     player.c.root.visible = chase.near > 0.4;
   }
   return {
-    walls, player, chase, stats, put, update, pods: podsIn,
+    walls, player, chase, stats, put, update, pods: podsIn, wear,
     dispose() { player.dispose(); camera.near = near0; camera.updateProjectionMatrix(); for (const k of ['wreck', 'pods', 'rocks']) walls.drop(k); },
   };
 }

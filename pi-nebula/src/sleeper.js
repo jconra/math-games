@@ -15,10 +15,11 @@
 // (CREW_UNIFORM), so every one of a crashed crew wears their position's colour.
 //
 //   SLEEPERS                                    the looks a sleeper may be (src/looks.js ids)
-//   const S = await makeSleeper(lib, look, pod, { far, position })   lib: the crew kit's (loadCrew); look: a looks.js
+//   const S = await makeSleeper(lib, look, pod, { far, position, suited })   lib: the crew kit's (loadCrew); look: a looks.js
 //                                               id; pod: a kit/stasispod.js pod (its bed); S.root is added to pod.body,
 //                                               where it lies; far: the crew kit's far copies made ready; position: a
-//                                               POSITIONS id (none: the look's own clothes)
+//                                               POSITIONS id (none: the look's own clothes); suited: in the space suit (a
+//                                               world with no air: src/suits.js), S.own the recipe of their own clothes
 //   S.c (the crew kit's person), S.look, S.position, S.box (its extent lying, in the pod: { min, max } [x, y, z]),
 //   S.moves (its src/moves.js, the bed pose laid on: S.moves.bed, in the pod's frame), S.lean (the root's lean),
 //   S.setFar(on), S.count() -> { draws, tris } (its meshes shown), S.dispose()
@@ -30,6 +31,7 @@ import { pose } from './onbed.js';
 import { LOOKS, recipeOf } from './looks.js';
 import { STAND } from './player.js';     // (the clip under the scanner's patient lying: the standing one, people.js)
 import { POSITIONS, CREW_UNIFORM, wearPosition } from '../kit/positions.js';
+import { suitRecipe } from './suits.js';
 
 export const SLEEPERS = LOOKS.filter((l) => !/^android/.test(l.id)).map((l) => l.id);
 // the crew uniforms (the outfits with bands), by the build of the body (the suit's skeleton: 'm', 'f'): kit/positions.js
@@ -49,8 +51,9 @@ const _e = new THREE.Euler();
 // bed (src/onbed.js's frame) -> the pod's: a point, a way
 const pt = (F, v) => new THREE.Vector3(...F.toPod(v[0], v[1], v[2]));
 const way = (v) => new THREE.Vector3(-v[2], v[1], v[0]);
-export async function makeSleeper(lib, look, pod, { far = false, position = null } = {}) {
-  const c = await makeCrew(lib, sleeperRecipe(lib, look, position), { far });
+export async function makeSleeper(lib, look, pod, { far = false, position = null, suited = false } = {}) {
+  const own = sleeperRecipe(lib, look, position), dressed = suited ? suitRecipe(own, (s) => (lib.entry('suit', s) || {}).skeleton || 'm') : null;
+  const c = await makeCrew(lib, dressed || own, { far });
   const M = addMoves(c), who = M.body, F = pod.bed;
   // the legs, the hips and the head as the scanner's patient lies (its 'lying'); the arms as they are before the hands
   // go to the belly (its 'stretch' at its start: the hands flat on the bed beside the hips)
@@ -91,15 +94,17 @@ export async function makeSleeper(lib, look, pod, { far = false, position = null
   let b = extent();
   c.root.position.x += F.mid - (b.min.x + b.max.x) / 2; c.root.position.y -= SLEEP.sink; b = extent();
   pod.body.add(c.root);
-  return {
-    c, root: c.root, look, position: POSITIONS[position] ? position : null, box: { min: b.min.toArray(), max: b.max.toArray() }, moves: M, lean: p.lean,
-    setFar(on) { if (c.setFar && !!c.far !== !!on) c.setFar(!!on); },
+  // (S.c is the body they wear: a space suit's sleeper changes it in the airlock, src/planet/suitup.js)
+  const S = {
+    c, root: c.root, look, position: POSITIONS[position] ? position : null, box: { min: b.min.toArray(), max: b.max.toArray() }, moves: M, lean: p.lean, own, suited: !!dressed,
+    setFar(on) { const c = S.c; if (c.setFar && !!c.far !== !!on) c.setFar(!!on); },
     // (what it draws: its meshes shown, and their triangles)
     count() {
       let draws = 0, tris = 0;
-      c.root.traverse((o) => { if (o.isMesh && o.visible) { let v = true; for (let q = o; q; q = q.parent) if (!q.visible) { v = false; break; } if (!v) return; draws++; const g = o.geometry; tris += (g.index ? (g.drawRange.count !== Infinity ? Math.min(g.drawRange.count, g.index.count) : g.index.count) : g.attributes.position.count) / 3; } });
+      S.c.root.traverse((o) => { if (o.isMesh && o.visible) { let v = true; for (let q = o; q; q = q.parent) if (!q.visible) { v = false; break; } if (!v) return; draws++; const g = o.geometry; tris += (g.index ? (g.drawRange.count !== Infinity ? Math.min(g.drawRange.count, g.index.count) : g.index.count) : g.attributes.position.count) / 3; } });
       return { draws, tris: Math.round(tris) };
     },
-    dispose() { c.root.removeFromParent(); c.dispose(); },
+    dispose() { S.c.root.removeFromParent(); S.c.dispose(); },
   };
+  return S;
 }
