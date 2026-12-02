@@ -126,12 +126,12 @@ test('doors: nothing with no sound to be had; only the nearest few at once; a do
   assert.equal(off.asked.length, 0, 'muted, or before the page is touched: nothing');
   const S = standIn(), D = makeDoorSounds({ sound: S }), many = Array.from({ length: 8 }, (_, i) => door('hatch', 1 + i, 0));
   D.watch('st', many); D.update(DT, EARS, 'low');
-  for (const x of many) move(x, 1); D.update(DT, EARS, 'low');
+  for (let i = 0; i < 12; i++) { for (const x of many) move(x, 1); D.update(DT, EARS, 'low'); }
   assert.equal(S.asked.length, DOOR.most.low, 'at most ' + DOOR.most.low + ' at once on low');
   assert.deepEqual(S.asked.map((h) => h.o.at.x), [1, 2], 'the nearest');
   // a cabin's door: its sense in the cabin's frame, heard where the cabin is drawn (a turn and a move)
   const S2 = standIn(), D2 = makeDoorSounds({ sound: S2 }), c = door('cabin1 walls', 1, 0), M = { elements: [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 10, 0, 5, 1] };
-  D2.watch('cabin', [c], () => M); D2.update(DT, { x: 10, y: 1.6, z: 5 }, 'high'); move(c, 1); D2.update(DT, { x: 10, y: 1.6, z: 5 }, 'high');
+  D2.watch('cabin', [c], () => M); D2.update(DT, { x: 10, y: 1.6, z: 5 }, 'high'); for (let i = 0; i < 12; i++) { move(c, 1); D2.update(DT, { x: 10, y: 1.6, z: 5 }, 'high'); }
   assert.equal(S2.asked.length, 1); const at = S2.asked[0].o.at;
   assert.ok(Math.abs(at.x - 10) < 1e-9 && Math.abs(at.z - 4) < 1e-9, JSON.stringify(at));
 });
