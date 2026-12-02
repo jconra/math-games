@@ -94,7 +94,7 @@ import { SLEEPERS } from './sleeper.js';
 import { loadPod } from '../kit/stasispod.js';
 import { facing, gearOverGround } from './flymodel.js';
 import { engines } from './engines.js';
-import { rescueFloor, surfaceOf, shipHeard } from './sounds.js';
+import { rescueFloor, surfaceOf, shipHeard, stepHeard } from './sounds.js';
 import { doorSounds } from './doorsounds.js';
 import { planetPad, groundSolid, planDown, padNose } from './planet/landing.js';
 import { makeSearch } from './planet/search.js';
@@ -582,6 +582,9 @@ export function makeSite(ctx, opts = {}) {
     get wardrobe() { return wardrobe; },
     // (her paramedic's body now, out here: src/rescued.js)
     get paraC() { return rescued ? rescued.paraC : null; },
+    // (someone else's step at p (where their feet are drawn, the world's): heard? On a world with no air, not outside the
+    // ship, nor while she is: src/sounds.js stepHeard)
+    heardStep: (p) => stepHeard({ air: land ? land.kind.air !== false : true, own: false, walkerOut: !!(medic && st.swapped && !medic.inside(p) && !(medic.inLock && medic.inLock(p))), earsOut: outsideNow() }),
     close() {
       if (st.closed) return; st.closed = true;
       if (lock && lock.close) { try { lock.close(); } catch (e) { /* gone */ } } lock = null;

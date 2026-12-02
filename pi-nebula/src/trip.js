@@ -208,6 +208,9 @@ import { peopleLight } from './planet/inside.js';
 import { keepFind, findNews } from './exploreplan.js';
 import { engines } from './engines.js';
 import { engineSpot } from './sounds.js';
+// (a point, for the steps heard out on a planet: walkers below)
+const _hp = new THREE.Vector3();
+
 
 // the pilot's eyes and where they look, in the ship's own frame (x to port, y up from its ground line, z to the nose:
 // ~/pw/space-math/SHIP_miner_arms.md), wide and on a phone, with the job panel up (it covers the right of a wide
@@ -1365,8 +1368,10 @@ export function startTrip(ctx, { mission: M, roles, tune = null, onEnd = () => {
       if (T.done) return out;
       const ground = site && site.surface ? site.surface : null;
       if (T.ground && site && site.foot && site.foot.c) out.push({ c: site.foot.c, own: true, surface: ground || 'metal' });
-      if (site && site.rescuedList && ground) for (const R of site.rescuedList) out.push({ c: R.c, surface: ground });
-      if (crewA) for (const W of crewA.list) out.push({ c: W.c, surface: ground || 'metal' });
+      // (on a world with no air, nobody's steps but hers outside the ship: src/rescue.js heardStep, src/sounds.js stepHeard)
+      const heard = (c) => { if (!site || !site.heardStep) return true; const r = c.root; r.updateWorldMatrix(true, false); const e = r.matrixWorld.elements; _hp.set(e[12], e[13], e[14]); return site.heardStep(_hp); };
+      if (site && site.rescuedList && ground) for (const R of site.rescuedList) if (heard(R.c)) out.push({ c: R.c, surface: ground });
+      if (crewA) for (const W of crewA.list) { const c = W.out && site && site.paraC ? site.paraC : W.c; if (heard(c)) out.push({ c, surface: ground || 'metal' }); }
       return out;
     },
     crew: null,    // (the crew aboard, while they are: src/aboard.js)
