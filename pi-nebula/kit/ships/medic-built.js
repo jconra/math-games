@@ -40,6 +40,7 @@ import { part } from '../shipparts/place.js';
 import { SURF } from '../materials.js';
 import * as C from './built-common.js';
 import { HULL, ENGINE_AT, LEG, LEGS, WELLS, WELL_TOP, DECK as DECK0, BAY, CREW, PARTS, Q } from './medic-built.hull.js';
+import { footTurns } from './rampfold.js';
 // (the Medic's own furnishing for its rooms, for the cabin built inside it from a blueprint: kit/ships/cabin-built.js)
 import './medic-furnish.js';
 export { WELL_TOP };
@@ -506,13 +507,14 @@ function mdRamp(p, side) {
   p.door('ramp', [s * 4.5, -DECK + 1, 0], 0, R.speed, true);   // (heavy: five seconds down, gently at both ends)
   return p;
 }
-// (B's hinge timed: the main section turns as the kit turns it, eased; the foot unfolds over the rest of the way, once
-// the main section is RAMP.unfold out)
-const easeT = (t) => t * t * (3 - 2 * t);
+// (B's hinges timed: carried by the main section's turn exactly as the kit's door code turns A (smoothed, then eased:
+// kit/ships/rampfold.js mainTurn; it was eased once only, and B's joint left A's end mid-way, up to 0.42 m, the foot
+// section swinging through the main section), and unfolding over the rest of the way once A has turned RAMP.unfold of
+// its swing; called after the kit's door code, every place that moves a Medic's ramp)
 export function rampFoot(built) {
   for (const D of doorsOf(built, 'mdRamp')) for (const L of D.leaves) {
     if (!L.meshes?.[0]?.name.includes('ramp B')) continue;
-    C.poseLeaf(L, [easeT(D.t), easeT(Math.max(0, Math.min(1, (D.t - RAMP.unfold) / (1 - RAMP.unfold))))]);
+    C.poseLeaf(L, footTurns(D.t, { heavy: !!D.heavy, unfold: RAMP.unfold }));
   }
 }
 
