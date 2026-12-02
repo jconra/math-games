@@ -501,8 +501,14 @@ export function raiseHills(ctx, b) {
   for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) { let v = 1; for (let q = -r; q <= r; q++) v = Math.min(v, tmp[cl(y + q) * W2 + x]); may[y * W2 + x] = v; }
   for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) { let v = 0; for (let q = -r; q <= r; q++) v += may[y * W2 + cl(x + q)]; tmp[y * W2 + x] = v / (2 * r + 1); }
   for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) { let v = 0; for (let q = -r; q <= r; q++) v += tmp[cl(y + q) * W2 + x]; may[y * W2 + x] = v / (2 * r + 1); }
+  // (the samples whose outline distance cannot be between `from` and `to` passed by before the outline is worked out: the
+  // outline's noise is never more than 1 each way (src/planet/noise.js gradNoise), so `e` is within the warp's and the bite's
+  // reach of the distance from the middle less the bed's size; the same samples raised as when every one was worked out)
+  const A = b.r * BASIN.warp * 1.6 * (b.warp ?? 1) * Math.SQRT2 + 0.01, dIn = from + b.r * (1 - BASIN.bite) - A, dOut = to + b.r * (1 + BASIN.bite) + A;
   for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
-    const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii, x = di * T, z = dj * T, e = out(b, x, z, ii / N, jj / N);
+    const x = di * T, z = dj * T, d = Math.hypot(x, z);
+    if (d < dIn || d > dOut) continue;
+    const ii = (ci + di) & m, jj = (cj + dj) & m, k = jj * N + ii, e = out(b, x, z, ii / N, jj / N);
     if (e < from || e > to) continue;
     const t = (e - from) / (to - from), bump = Math.sin(Math.PI * Math.min(1, t * 1.25)) ** 2 * (1 - smooth(0.8, 1, t)), a = Math.atan2(z, x);
     const gaps = smooth(-0.3, 0.6, 0.6 * Math.cos(k2 * a + a1) + 0.4 * Math.cos((k2 + 1) * a + a2));

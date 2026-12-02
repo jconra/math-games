@@ -135,12 +135,14 @@ test('the water chosen as in sight of the landing place is in sight on the finis
       for (let i = 1; i < SEEN_STEPS && ok; i++) { const t = i / SEEN_STEPS, x = S.x + dx / d * D * t, z = S.z + dz / d * D * t; if (L.waterAt(x, z) > L.heightAt(x, z)) break; if (L.heightAt(x, z) > y0 + (b.level - y0) * t - WATER_SEEN.over) ok = false; }
       if (ok) return true; }
     return false; };
+  // (Pond meadow seeds looked at until three chose their water as seen: where the landing place is a hollow's floor
+  // (2026-12-02, the landing place varied) the water is seldom below it)
   let chosen = 0, looked = 0;
-  for (let s = 1; looked < 24; s++) {
+  for (let s = 1; looked < 80 && chosen < 3; s++) {
     if (worldOf(s, kindById('meadow')).feature.id !== 'ponds') continue; looked++;
     const L = makeLand(s, { kind: 'meadow' }), b = L.view;
     if (!b || !b.seen) continue; chosen++;
     assert.ok(seenOn(L, b), `Pond meadow ${s}: its water in sight was chosen as seen and is not, on the finished land`);
   }
-  assert.ok(chosen >= 3, `only ${chosen} of 24 Pond meadow seeds chose their water as seen`);
+  assert.ok(chosen >= 3, `only ${chosen} of ${looked} Pond meadow seeds chose their water as seen`);
 });

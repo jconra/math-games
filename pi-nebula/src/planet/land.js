@@ -28,8 +28,8 @@
 // fall off: the Miner's top speed (40 m/s) crosses it in 51 seconds and then carries on over it again.
 // x and z run from -1024 to 1024 with the middle of the ground at 0, 0; y is up.
 import { rng, subSeed, hash2 } from './noise.js';
-import { blur, steepness, raisedList, raise, field, stackList } from './shapes.js';
-import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, basinLow, stampBasins, basinMark, markEdge, BASIN, landingBed, mayBeLow, raiseHills, inLowGround, WATER_SEEN } from './features.js';
+import { blur, steepness, raisedList, raise, field, stackList, pick } from './shapes.js';
+import { boulderField, BOULDERS, moundList, MOUND_STRIDE, basinList, basinLow, stampBasins, basinMark, markEdge, BASIN, landingBed, mayBeLow, raiseHills, inLowGround, CUP, WATER_SEEN } from './features.js';
 import { KINDS, kindById, kindOf, familiarOf, TREES, worldOf, coverOf } from './kinds.js';
 
 export const WIDTH = 2048, SAMPLES = 1024;
@@ -43,7 +43,42 @@ export const KEEP_NEW = 142;
 // THE WATER (PLANETS 3 ruling 8): the oasis pools' ring of plants (to `grow` metres past the shore) and of pines (`woods`
 // metres out, as thick as `thick`)
 export const WATER = { oasis: { grow: 24, woods: [5, 26], thick: 0.85 } };
-export const LANDING = { flat: 32, edge: 52, within: 170 };   // metres: level out to `flat`, eased in over `edge` more; its middle no further than `within` from the ground's middle
+export const LANDING = { flat: 32, edge: 52, within: 170 };   // metres: level out to `flat`, eased in over `edge` more; its middle no further than `within` from the ground's middle (plain ground; the other kinds: LANDING_FIND.wide)
+// THE LANDING PLACE, ANYWHERE FLAT AND VARIED (the game's maker, 2026-12-02, asked where the ship should set down on the
+// dry-bed worlds: "Anywhere that is flat. I'd prefer it if it wasn't always the same exact experience so I'd like to vary
+// the landing zone"; and 2026-12-01: "I think it's fine if the rescue site sits on the top of a cliff sometimes"): the seed
+// picks which kind of flat place, from those its world has, by LANDING_KINDS ([share, kind]), then the best of that kind:
+//   plain  the most nearly level spot near the middle, as before (and the fallback where a world has none of the kind)
+//   high   level ground standing over the land round it (LANDING_FIND.high metres over it on average, 110 to 160 m out):
+//          a rise's top, a step's or a plateau's top, now and then at a cliff
+//   low    level ground the land rises round (LANDING_FIND.low metres at least, 60 to 180 m out, before it ever falls a
+//          metre under it) on all of 16 ways out but `open` of them (a valley's way out): a valley's or a hollow's floor
+//   bed    (the dry-bed worlds only) a hollow's floor with the dry bed laid under the ship, the bed in low ground
+//          (src/planet/features.js inLowGround): the LANDING_FIND.tries hollows rising most on their lowest side tried,
+//          looked for every `bedStep` metres over the whole ground (`bedWide`), a hollow being rarer
+//   level  (the moon) another level place in the sun: the land's spread under the ship no more than `levelFlat` metres and
+//          round it `levelRoom`, at least `lit` of it in the sun, one of the `pickOf` sunniest picked by the seed. The
+//          moon's low places, its craters' floors, lie in the shade of their rims under its low sun, and its high ones are
+//          few, so its landing places are mostly its level plains, varied where
+// The places looked at: every `step` metres out to `wide` from the ground's middle, level enough under the ship (the
+// land's spread there no more than `level` metres; first nine samples, passed by where they differ by more than `quick`
+// times that) and with room round it for the wreck and the pods (its spread 48 to 72 m out no more than `room` metres); on
+// the moon only a sunny one (SUNNY), the best `sunny` looked at
+// (the canyons have no low kind: their low ground is the canyons' narrow floors between the steps, too narrow to set down
+// on with the wreck beside)
+export const LANDING_KINDS = {
+  meadowBed: [[0.3, 'plain'], [0.45, 'bed'], [0.25, 'high']],
+  meadow: [[0.4, 'plain'], [0.3, 'low'], [0.3, 'high']],
+  canyonBed: [[0.3, 'plain'], [0.4, 'bed'], [0.3, 'high']],
+  canyon: [[0.5, 'plain'], [0.5, 'high']],
+  moon: [[0.4, 'plain'], [0.35, 'level'], [0.25, 'high']],
+};
+export const LANDING_FIND = { wide: 420, step: 20, level: 1.6, room: 3, high: 2, low: 1.5, open: 2, tries: 5, sunny: 400, bedWide: 1000, bedStep: 40, pickOf: 8, levelFlat: 2.5, levelRoom: 4, lit: 0.75, quick: 5 };
+// which kind of flat place a seed's landing place is asked to be (its own random numbers: nothing else drawn moves)
+export function landingKind(seed, K, W = worldOf(seed, K)) {
+  const bed = W.feature && W.feature.basin === 'bed', list = !K.air ? LANDING_KINDS.moon : K.id === 'canyon' ? (bed ? LANDING_KINDS.canyonBed : LANDING_KINDS.canyon) : (bed ? LANDING_KINDS.meadowBed : LANDING_KINDS.meadow);
+  return pick(rng(subSeed(seed, 'landing kind')), list);
+}
 // the trees: numbers per tree in land.trees; how far past the landing place's level ground the nearest trunk stands
 // (about a big tree's crown, so none hangs over it); the steepest ground one stands on (degrees)
 export const TREE_STRIDE = 6, TREE_CLEAR = 10, TREE_STEEP = 32;
@@ -90,8 +125,8 @@ export function makeLand(seed, { kind = null, n = SAMPLES } = {}) {
   const ctx = { N, P, T, H, seed, sun: K.air ? null : MOON_SUN, feature: W.feature, look: W.look };
   K.shape(ctx);
 
-  // THE LANDING PLACE: of the spots near the middle, the one where the land is already most nearly level, made level
-  const landing = flatten(ctx, findLanding(ctx));
+  // THE LANDING PLACE: a flat place of the kind the seed picks from those its world has (chooseLanding), made level
+  const landing = chooseLanding(ctx, K, W);
   // THE RAISED LAND (the kinds that have it: mesas, spires), stamped round the landing place, never on it or on the
   // ground the wreck, the pods and the walk to them use (src/planet/shapes.js raise)
   ctx.raised = new Float32Array(N * N); ctx.lava = new Float32Array(N * N); ctx.hardRock = K.id === 'canyon';
@@ -341,6 +376,69 @@ function findLanding(ctx) {
   let sunniest = null;
   for (const c of all) { c.lit = sunnyAt(ctx, c.x, c.z, c.mean); if (c.lit >= SUNNY.least) return c; if (!sunniest || c.lit > sunniest.lit) sunniest = c; }
   return sunniest;
+}
+// the landing place of the kind asked, made level; its `how` the kind it came out (plain where none of the kind was found)
+function chooseLanding(ctx, K, W) {
+  const want = landingKind(ctx.seed, K, W);
+  // (the moon's high ground, where it has none in the sun, is another of its level places)
+  for (const how of want === 'high' && !K.air ? ['high', 'level'] : want === 'plain' ? [] : [want]) {
+    const cands = flatPlaces(ctx, how);
+    if (how === 'bed') {
+      // (the best hollows tried in turn: made level, the bed under it sized, and kept only if that bed is in low ground;
+      // each try put back as it was: the land within the flattening's reach saved first)
+      const { N, P, T, H } = ctx, m = N - 1, n = Math.ceil((LANDING.flat + LANDING.edge) / T) + 1;
+      for (const c of cands.slice(0, LANDING_FIND.tries)) {
+        const ci = Math.round((c.x + P / 2) / T), cj = Math.round((c.z + P / 2) / T), keep = new Float32Array((2 * n + 1) ** 2);
+        for (let dj = -n, q = 0; dj <= n; dj++) for (let di = -n; di <= n; di++, q++) keep[q] = H[((cj + dj) & m) * N + ((ci + di) & m)];
+        const L = flatten(ctx, c);
+        const ok = mayBeLow(ctx, L, K.id) && inLowGround(ctx, landingBed(ctx, L, K.id));
+        if (ok) { L.how = 'bed'; return L; }
+        for (let dj = -n, q = 0; dj <= n; dj++) for (let di = -n; di <= n; di++, q++) H[((cj + dj) & m) * N + ((ci + di) & m)] = keep[q];
+      }
+      continue;
+    }
+    // (on the moon a sunny one, as plain ground must be; a level place: one of the sunniest of its level places, at least
+    // LANDING_FIND.lit of it in the sun (the moon's sun is low: on some moons none is in the sun all round), picked by the seed)
+    let ok = ctx.sun ? [] : cands;
+    if (ctx.sun && how === 'level') ok = cands.slice(0, LANDING_FIND.sunny).map((c) => ({ ...c, lit: sunnyAt(ctx, c.x, c.z, c.mean) })).filter((c) => c.lit >= LANDING_FIND.lit).sort((a, b) => b.lit - a.lit || a.spread - b.spread);
+    else if (ctx.sun) for (const c of cands.slice(0, LANDING_FIND.sunny)) if (sunnyAt(ctx, c.x, c.z, c.mean) >= SUNNY.least) { ok.push(c); break; }
+    const spot = how === 'level' ? ok[Math.floor(rng(subSeed(ctx.seed, 'landing level'))() * Math.min(ok.length, LANDING_FIND.pickOf))] : ok[0];
+    if (spot) { const L = flatten(ctx, spot); L.how = how; return L; }
+  }
+  const L = flatten(ctx, findLanding(ctx)); L.how = 'plain';
+  return L;
+}
+// the flat places of a kind ('high', 'low', 'bed' or 'level'), best first: { x, z, mean, spread, score }
+function flatPlaces(ctx, kind) {
+  const { N, P, H } = ctx, F = LANDING_FIND, r = LANDING.flat + 12, at = (x, z) => sampleH(H, N, P, x, z), out = [];
+  const wide = kind === 'bed' ? F.bedWide : F.wide, step = kind === 'bed' ? F.bedStep : F.step;
+  const ways = Array.from({ length: 16 }, (_, a) => [Math.cos(a * Math.PI / 8), Math.sin(a * Math.PI / 8)]);
+  for (let z = -wide; z <= wide; z += step) for (let x = -wide; x <= wide; x += step) {
+    if (Math.hypot(x, z) > wide) continue;
+    // (a first look, nine samples: the middle and eight round it at the edge of the flat; where they differ by more than
+    // `quick` times the spread allowed, no closer look)
+    const lim = kind === 'level' ? F.levelFlat : F.level, c0 = at(x, z); let lo = c0, hi = c0;
+    for (let a = 0; a < 16; a += 2) { const g = at(x + ways[a][0] * r, z + ways[a][1] * r); if (g < lo) lo = g; if (g > hi) hi = g; }
+    if (hi - lo > lim * F.quick) continue;
+    let s = 0, s2 = 0, n = 0;
+    for (let dz = -r; dz <= r; dz += 11) for (let dx = -r; dx <= r; dx += 11) { if (dx * dx + dz * dz > r * r) continue; const h = at(x + dx, z + dz); s += h; s2 += h * h; n++; }
+    const mean = s / n, spread = Math.sqrt(Math.max(0, s2 / n - mean * mean)); if (spread > lim) continue;   // (the moon's land is rougher: its level places looser)
+    let q = 0, q2 = 0, k = 0;
+    for (const [c, sn] of ways) for (const d of [48, 60, 72]) { const h = at(x + c * d, z + sn * d); q += h; q2 += h * h; k++; }
+    if (Math.sqrt(Math.max(0, q2 / k - (q / k) ** 2)) > (kind === 'level' ? F.levelRoom : F.room)) continue;
+    let score;
+    if (kind === 'level') score = 0;
+    else if (kind === 'high') { let ring = 0; for (const [c, sn] of ways) ring += at(x + c * 110, z + sn * 110) + at(x + c * 160, z + sn * 160); score = mean - ring / 32; if (score < F.high) continue; }
+    else {
+      // (how much the land rises on each way out before it falls a metre under; a hollow for a bed on its lowest way, a
+      // valley's floor on all but `open` of them)
+      const tops = ways.map(([c, sn]) => { let top = -Infinity; for (let d = 60; d <= 180; d += 20) { const h = at(x + c * d, z + sn * d) - mean; if (h < -1) break; if (h > top) top = h; } return top; }).sort((p, q) => p - q);
+      // (a bed's hollow rising a metre on its lowest way already, as its bed must: src/planet/features.js CUP)
+      score = kind === 'bed' ? tops[0] : tops[F.open]; if (score < (kind === 'bed' ? CUP.rise : F.low)) continue;
+    }
+    out.push({ x, z, mean, spread, score: score - spread });
+  }
+  return out.sort((a, b) => b.score - a.score || a.spread - b.spread);
 }
 // make it level: the land round the spot eased to its mean height, all the way within `flat` metres (a trace of the
 // old shape left, a few centimetres, so it is not a polished floor), back to the land as it was by `flat + edge`

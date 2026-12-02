@@ -71,16 +71,24 @@ test('each of the twelve worlds gains its own thing, and the moon nothing', () =
   for (const s of [1, 11, 17]) assert.equal(makeLand(s, { kind: 'moon', n: 256 }).feature, null);
 });
 
-test('what he chose stays where it was: the landing place, mesas and spires, wreck site, pods, trees and land by the landing place', () => {
+// (THE LANDING PLACE VARIED, the game's maker 2026-12-02: "Anywhere that is flat ... I'd like to vary the landing zone":
+// where the seed asks for plain ground, the landing place is main's and all that follows it stays where it was; where it
+// asks for high ground, a hollow, a bed's floor or another level place, the landing place moves and the mesas and spires
+// (placed round it), the wreck, the pods, the trees by it and the land round it move with it: those seeds are checked by
+// the landing tests below, not against main)
+test('what he chose stays where it was, where the landing place is plain ground: the landing place, mesas and spires, wreck site, pods, trees and land by the landing place', () => {
   // (the game's own size; seeds 1 to 300 of each kind are swept by rigs/planets-3/sweep.mjs)
+  let plain = 0;
   for (const kind of ['meadow', 'canyon', 'moon']) for (const seed of [1, 2, 3, 4, 7, 9, 18, 23, 37, 43]) {
-    const L = makeLand(seed, { kind }), R = record(L, { pods: seed <= 4 }), M = MAIN.lands[kind][seed];
+    const L = makeLand(seed, { kind }); if (L.landing.how !== 'plain') continue; plain++;
+    const R = record(L, { pods: seed <= 4 }), M = MAIN.lands[kind][seed];
     // (on a dry-bed world the ship sets down on a bed: the game's maker, "Its fine if the ship lands in a dry lake bed";
     // there only the land round the landing place, and so where the wreck and pods lie and the trees by it, change)
     const onBed = L.basins.some((b) => b.landing), keys = onBed ? ['landing', 'raised'] : Object.keys(R);
     for (const k of keys) assert.deepEqual(R[k], M[k], `${kind} ${seed}: its ${k} changed`);
     if (kind === 'moon' && MAIN.moon[seed]) assert.deepEqual({ H: h(L.H), NM: h(L.NM), EX: h(L.EX) }, MAIN.moon[seed], `the moon ${seed} changed`);
   }
+  assert.ok(plain >= 8, `only ${plain} of 30 on plain ground`);
 });
 
 test('the same seed makes the same world, and the worker\'s way answers the same', () => {
@@ -186,20 +194,23 @@ test('the termite mounds: domes on the Mound meadow, tall mounds on the Mound ca
 
 // (the bed under the landing place only where the landing place is low ground, the land rising round it on all sides (the
 // game's maker, 2026-12-01: "it only makes sense to have a "dry lake bed" in the low areas where water would have
-// accumulated"): meadow 124 is; meadow 43 and the three canyons are high ground, where the ship sets down on the plain
-// level ground, the land within 140 m as main's)
+// accumulated"); where the seed asks for a bed's floor (2026-12-02, "vary the landing zone") it is looked for in a hollow;
+// where the landing place is plain ground and no hollow, the land within 140 m as main's)
 test('the dry beds: on the dry-bed worlds only, completely flat, in hollows with the land rising round them, one in sight, one under the landing place where it is low ground', async () => {
   const { BASIN, LANDING_BED, stampBasins, basinShape } = await import('../src/planet/features.js');
   const M = (L, x, z) => L.MK[(Math.round((z + WIDTH / 2) / L.gap) & (L.N - 1)) * L.N + (Math.round((x + WIDTH / 2) / L.gap) & (L.N - 1))] / 255;
   let hills = 0, beds = 0;
-  for (const [kind, seed, low] of [['meadow', 43, false], ['meadow', 124, true], ['canyon', 3, false], ['canyon', 36, false], ['canyon', 9, false]]) {
+  let underN = 0;
+  for (const [kind, seed] of [['meadow', 43], ['meadow', 124], ['meadow', 54], ['canyon', 3], ['canyon', 36], ['canyon', 9]]) {
     const L = makeLand(seed, { kind }), F = L.feature, S = L.landing, under = L.basins.filter((b) => b.landing), others = L.basins.filter((b) => !b.landing);
-    assert.equal(under.length, low ? 1 : 0, `${kind} ${seed}: the bed under the landing place only in low ground`);
+    const low = under.length === 1; underN += low ? 1 : 0;
+    if (S.how === 'bed') assert.ok(low, `${kind} ${seed}: landing on a bed's floor with no bed under it`);
+    if (S.how === 'high') assert.ok(!low, `${kind} ${seed}: a bed on high ground`);
     assert.ok(others.length >= F.count[0] && others.length <= F.count[1], `${kind} ${seed}: ${others.length} beds`);
     if (low) {
       assert.equal(under[0].x, S.x); assert.equal(under[0].z, S.z); assert.equal(under[0].level, S.y);
       assert.ok(under[0].r >= LANDING_BED.least && M(L, S.x, S.z) === 1, `${kind} ${seed}: the landing place on its bed`);
-    } else assert.equal(record(L, { pods: false }).near, MAIN.lands[kind][seed].near, `${kind} ${seed}: on high ground the land round the landing place as main's`);
+    } else if (S.how === 'plain') assert.equal(record(L, { pods: false }).near, MAIN.lands[kind][seed].near, `${kind} ${seed}: on plain ground with no bed, the land round the landing place as main's`);
     for (const b of L.basins) {
       // completely flat: within 3 cm over the whole flat
       let lo = Infinity, hi = -Infinity;
@@ -229,6 +240,7 @@ test('the dry beds: on the dry-bed worlds only, completely flat, in hollows with
     const W = finishLand(L.data()); for (const b of L.basins) assert.equal(W.basinAt(b.x, b.z), L.basinAt(b.x, b.z));
   }
   assert.ok(hills >= beds * 0.8, `hills round ${hills} of ${beds} beds`);
+  assert.ok(underN >= 1, 'no seed here sets down on a bed');
   // none on the other worlds (the water worlds' are the second builder's)
   for (const [kind, seed] of [['meadow', 2], ['meadow', 7], ['canyon', 4], ['canyon', 1], ['canyon', 37]]) assert.equal(makeLand(seed, { kind, n: 256 }).basins.length, 0);
   // the 2 km edge: a bed stamped across it is flat on both sides
@@ -328,4 +340,36 @@ test('every dry bed lies in low ground, the land rising round it on all sides', 
     }
   }
   assert.ok(beds > 50 && under >= 1, `${beds} beds, ${under} under the landing place`);
+});
+
+// THE LANDING PLACE ANYWHERE FLAT, AND VARIED (the game's maker, 2026-12-02: "Anywhere that is flat. I'd prefer it if it
+// wasn't always the same exact experience so I'd like to vary the landing zone"): the seed picks a kind of flat place from
+// those its world has (src/planet/land.js LANDING_KINDS), and the landing place is one of that kind, or plain ground
+// where the world has none of it
+test('the landing place is a flat place of the kind its seed picks, and the kinds vary from world to world', async () => {
+  const { landingKind, LANDING_KINDS } = await import('../src/planet/land.js');
+  const { CUP, cupOf, outlineAt } = await import('../src/planet/features.js');
+  // (every kind each world group offers is asked for over seeds 1-300, and no other)
+  for (const [kind, group] of [['meadow', 'meadow'], ['meadow', 'meadowBed'], ['canyon', 'canyon'], ['canyon', 'canyonBed'], ['moon', 'moon']]) {
+    const K = kindById(kind), asked = new Set();
+    for (let s = 1; s <= 300; s++) { const W = worldOf(s, K), bed = !!(W.feature && W.feature.basin === 'bed'); if (kind !== 'moon' && bed !== group.endsWith('Bed')) continue; asked.add(landingKind(s, K, W)); }
+    assert.deepEqual([...asked].sort(), LANDING_KINDS[group].map(([, k]) => k).sort(), `${group}: the kinds asked for`);
+  }
+  // (seeds of each kind as they come out: each is what it says)
+  const ways = Array.from({ length: 16 }, (_, a) => [Math.cos(a * Math.PI / 8), Math.sin(a * Math.PI / 8)]);
+  const hows = new Set();
+  for (const [kind, seed, how] of [['meadow', 12, 'plain'], ['meadow', 43, 'bed'], ['meadow', 1, 'high'], ['meadow', 2, 'low'], ['meadow', 23, 'low'], ['meadow', 6, 'low'], ['meadow', 39, 'low'], ['canyon', 4, 'plain'], ['canyon', 1, 'high'], ['canyon', 13, 'high'], ['canyon', 3, 'bed'], ['moon', 3, 'plain'], ['moon', 1, 'level'], ['moon', 13, 'high']]) {
+    const L = makeLand(seed, { kind }), S = L.landing, at = (x, z) => L.heightAt(x, z); hows.add(kind + ' ' + S.how);
+    assert.equal(S.how, how, `${kind} ${seed}: its landing place came out ${S.how}`);
+    if (how === 'plain') assert.deepEqual([S.x, S.z], MAIN.lands[kind][seed].landing.slice(0, 2), `${kind} ${seed}: plain ground where it always was`);
+    // high ground: the land 110 to 160 m out lower than it on average (the stamped mesas and spires round it may stand there)
+    if (how === 'high') { let ring = 0; for (const [c, s] of ways) ring += at(S.x + c * 110, S.z + s * 110) + at(S.x + c * 160, S.z + s * 160); assert.ok(S.y - ring / 32 >= 1, `${kind} ${seed}: high ground only ${(S.y - ring / 32).toFixed(1)} m over the land round it`); }
+    // a hollow's floor: the land rising at least a metre on at least 13 of 16 ways out before it falls a metre under
+    if (how === 'low') { let up = 0; for (const [c, s] of ways) { let top = -Infinity; for (let d = 60; d <= 180; d += 20) { const h = at(S.x + c * d, S.z + s * d) - S.y; if (h < -1) break; top = Math.max(top, h); } if (top >= 1) up++; } assert.ok(up >= 13, `${kind} ${seed}: the land rises round its floor on only ${up} of 16 ways`); }
+    // a bed's floor: the bed under the ship, in low ground
+    if (how === 'bed') { const b = L.basins.find((q) => q.landing); assert.ok(b, `${kind} ${seed}: no bed under the ship`); assert.ok(cupOf(L.heightAt, outlineAt(seed, b), b, true) >= CUP.rise, `${kind} ${seed}: the bed under the ship not in low ground`); }
+    // the moon's other level place: not where plain ground would have been
+    if (how === 'level') assert.notDeepEqual([S.x, S.z], MAIN.lands[kind][seed].landing.slice(0, 2), `${kind} ${seed}: another level place, not plain ground's`);
+  }
+  assert.equal(hows.size, 10, 'the kinds come out (meadow 4, canyon 3, moon 3)');
 });

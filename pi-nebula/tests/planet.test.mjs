@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { makeLand, finishLand, WIDTH, LANDING, TREE_STRIDE, TREE_CLEAR, TREE_STEEP } from '../src/planet/land.js';
+import { makeLand, finishLand, WIDTH, LANDING, LANDING_FIND, TREE_STRIDE, TREE_CLEAR, TREE_STEEP } from '../src/planet/land.js';
 import { KINDS, KIND_IDS, kindOf, newSeed, kindById, PLANTS, TREES, FAMILIAR, familiarOf } from '../src/planet/kinds.js';
 import { rng } from '../src/planet/noise.js';
 
@@ -58,8 +58,10 @@ test('every kind builds: real heights, its pictures, its colours, its plants', (
 
 test('the landing place is level, near the middle, and kept clear', () => {
   for (const id of KIND_IDS) for (const L of LANDS[id]) {
-    const { x, z, y, flat } = L.landing;
-    assert.ok(Math.hypot(x, z) <= LANDING.within + 1, `${id} seed ${L.seed}: the landing place is ${Math.hypot(x, z).toFixed(0)} m from the middle`);
+    const { x, z, y, flat, how } = L.landing;
+    // (plain ground near the middle, as always; the other kinds of flat place (src/planet/land.js LANDING_KINDS) further out)
+    const far = how === 'plain' ? LANDING.within : how === 'bed' ? LANDING_FIND.bedWide : LANDING_FIND.wide;
+    assert.ok(Math.hypot(x, z) <= far + 1, `${id} seed ${L.seed}: the landing place (${how}) is ${Math.hypot(x, z).toFixed(0)} m from the middle`);
     assert.ok(flat >= 30, 'room for a ship and its people');
     let steepest = 0, lo = Infinity, hi = -Infinity;
     for (let r = 0; r <= flat; r += 2) for (let a = 0; a < 6.283; a += 0.2) {
