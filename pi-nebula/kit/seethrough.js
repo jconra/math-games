@@ -62,10 +62,13 @@ export function holeRects(box, pm, eye, margin = ZONE_MARGIN) {
   const [lo, hi] = box, d = [0, 1, 2].map((i) => hi[i] - lo[i]), k = d[0] < d[2] ? 0 : d[2] < d[0] ? 2 : -1;
   const e = k < 0 ? 0 : k === 0 ? eye.x : eye.z;
   if (k < 0 || (e >= lo[k] && e <= hi[k])) { const r = screenRect(box, pm, margin); return { near: r, hole: r }; }
+  // (the faces' own rectangles, and the margin given to what they show: given to each face before they were cut by each
+  // other, two faces far down a hallway, seen edge on, overlapped by their margins alone, and the hangar past a doorway
+  // in the hallway's far end was drawn from the hallway's other end)
   const face = (v) => { const a = lo.slice(), b = hi.slice(); a[k] = b[k] = v; return [a, b]; };
-  const rLo = screenRect(face(lo[k]), pm, margin), rHi = screenRect(face(hi[k]), pm, margin);
+  const rLo = screenRect(face(lo[k]), pm, 0), rHi = screenRect(face(hi[k]), pm, 0), grow = (r) => r && [r[0] - margin, r[1] - margin, r[2] + margin, r[3] + margin];
   const near = e < lo[k] ? rLo : rHi;
-  return { near: near || rLo || rHi, hole: rLo && rHi ? cut(rLo, rHi) : rLo || rHi };
+  return { near: grow(near || rLo || rHi), hole: grow(rLo && rHi ? cut(rLo, rHi) : rLo || rHi) };
 }
 // (two rectangles' overlap, or null; whether one lies within another; a box's distance from a point)
 export const cut = (a, b) => { const r = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]; return r[0] < r[2] && r[1] < r[3] ? r : null; };

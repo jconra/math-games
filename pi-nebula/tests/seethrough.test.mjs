@@ -127,3 +127,15 @@ test('the room just past an opening is drawn when the opening\'s near side shows
   const s = seenFrom(eye, at, { fov: 50, portals: [{ a: 'hall', b: 'side', box: door }, { a: 'side', b: 'beyond', box: box(4, 4.4, 0, 2) }] });
   assert.ok(s.has('side') && !s.has('beyond'), [...s].join());
 });
+
+test('a doorway in the far end of a long hallway\'s side wall, seen edge on: its room drawn, but nothing past it (the margin is given to what both its sides show, not to each side)', async () => {
+  const { holeRects } = await import('../kit/seethrough.js');
+  // (as the Medic's way in at the far end of the south spine, seen from the junction 28 m up it)
+  const eye = { x: 0, y: 1.6, z: 0 }, at = { x: 0, y: 1.4, z: 30 }, pm = camera(eye, at, 60, 1.6);
+  const side = box(1, 1.8, 28, 29.8), R = holeRects(side, pm, eye), R0 = holeRects(side, pm, eye, 0);
+  assert.ok(R.near && cut(R.near, SCREEN), 'its near side on the screen');
+  assert.equal(R0.hole, null, 'its two sides, exactly, do not overlap');
+  assert.equal(R.hole, null, 'nor with the margin');
+  const s = seenFrom(eye, at, { fov: 60, portals: [{ a: 'hall', b: 'stub', box: side }, { a: 'stub', b: 'hangar', box: box(3, 3.8, 27, 31) }] });
+  assert.ok(s.has('stub') && !s.has('hangar'), [...s].join());
+});
