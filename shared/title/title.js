@@ -64,6 +64,8 @@
 //   grownLine(p)              -> html after the name in a Grown-ups row
 //   grownFacts(p, ctx)        -> html of <dt>/<dd> pairs in a Grown-ups row
 //   grownButtons(p, ctx)      -> html of buttons in a Grown-ups row, before Delete
+//   foot(ctx)                 -> html of buttons in the foot, after Grown-ups (Pi Nebula's "Tell us"; its data-act is
+//                                the theme's own action)
 //   actions       { name(ctx, data) } what the theme's own controls do (data-act="name")
 //   begin(ctx)                called once after the first draw
 // ctx = { el, P, S, players, opts, current(), changed(p), keepFocus(fn), focusKey(k, scroll), draw: { players, panel,
@@ -451,6 +453,7 @@ export function showTitle(root, theme, opts = {}) {
   function renderFoot() {
     footEl.innerHTML = `
       <button class="${P}-grown" data-act="grown" data-k="grown" aria-expanded="${S.sheet === 'grown'}">${ICON.people}${W.grown}</button>
+      ${theme.foot ? theme.foot(ctx) : ''}
       ${build ? `<span class="${P}-build">${esc(W.build(build))}</span>` : ''}
       ${S.saveOk ? '' : `<span class="${P}-warn">${W.blocked}</span>`}`;
   }

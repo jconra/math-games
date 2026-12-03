@@ -22,6 +22,14 @@
 //   menuRows({ report })          the pause menu's "Tell us" (or "Maker's note" with ?maker) and the share switch:
 //                                 -> [tellButton, tellBox, shareButton] to put among the menu's buttons
 //   NO_NAMES, hush(el), ensureCss()   for the help menu's form (the same words, the same taps kept off the game)
+//   questionOf(el, info)          what a question card's report says (the fields questionNow gathers), for a game whose
+//                                 own help panel knows which card it is about (Pi Nebula's question card)
+//   useLook(look), rateWords(job) ANOTHER GAME'S OWN WORDS AND LOOK (Pi Nebula imports these pieces as they are:
+//                                 pi-nebula/src/feedback.js): useLook({ cls, jobs, thanks }) once, as it starts: a class
+//                                 on the thumbs chip for that game's own stylesheet, the words for each of its jobs
+//                                 ('the galley kitchen'), the line after a thumb is pressed. Mathwood calls nothing:
+//                                 its own (no class, JOB_WORDS, "Thanks, partner!") stay. rateWords(job) -> the chip's
+//                                 words for a job: { ask, label, thanks }
 //
 // Nothing here ever blocks play, and the keys typed into a note never reach the game (they are stopped before any of
 // the game's own key listeners: anything marked data-bmfb-type, the help menu's box too).
@@ -36,6 +44,17 @@ export const JOB_WORDS = { roundup: 'the round-up', sheep: 'doctoring the sheep'
   delivery: 'the delivery', wagon: 'guarding the wagon', deer: 'the deer photographs', range: 'the bottle range', loot: "the gang's loot",
   boxes: 'the lock boxes', windmill: 'building the windmill', bridge: 'building the bridge', fishing: 'fishing' };
 export const FLAG = { rateMs: 9000, rateAgainMs: 10 * 60000 };
+// the words and look of the game these pieces are in: Mathwood's, unless another game hands its own (useLook)
+const MATHWOOD_LOOK = Object.freeze({ cls: '', jobs: JOB_WORDS, thanks: 'Thanks, partner!' });
+let LOOK = MATHWOOD_LOOK;
+export function useLook(look = null) {
+  LOOK = look && typeof look === 'object' ? { cls: String(look.cls || ''), jobs: { ...(look.jobs || {}) }, thanks: String(look.thanks || 'Thanks!') } : MATHWOOD_LOOK;
+  return LOOK;
+}
+export function rateWords(job) {
+  const w = (job && LOOK.jobs[job]) || 'that job';
+  return { ask: `Did you like ${w}?`, label: `Rate ${w}`, thanks: LOOK.thanks };
+}
 
 // ── STYLE ───────────────────────────────────────────────────────────────────────────────────────────────────────
 export function ensureCss() {
@@ -146,6 +165,8 @@ export function questionNow(job = null) {
   up.sort((a, b) => (Number(b.q.job === job) - Number(a.q.job === job)) || b.F.at - a.F.at);
   return up[0].q;
 }
+// what one card's report says, for a game's own help panel that knows the card (info as flagCard's)
+export const questionOf = (el, info = null) => gather(el, typeof info === 'function' ? info() : info);
 // a question's report, sent as the old chip's mark was (src/feedback.js: kind 'question')
 export const sendQuestion = (data) => FB.send('question', data);
 
@@ -189,18 +210,19 @@ export function rateJob(job, { force = false } = {}) {
     rated[job] = t;
     ensureCss();
     if (!rateEl) {
-      rateEl = document.createElement('div'); rateEl.className = 'bmfb-rate'; rateEl.setAttribute('role', 'group');
+      rateEl = document.createElement('div'); rateEl.className = 'bmfb-rate' + (LOOK.cls ? ' ' + LOOK.cls : ''); rateEl.setAttribute('role', 'group');
       hush(rateEl); document.body.appendChild(rateEl);
       rateEl.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-up]'); if (!b) return;
         FB.send('rate', { job: rateEl.dataset.job, up: b.dataset.up === '1' });
-        rateEl.innerHTML = '<span>Thanks, partner!</span>';
+        rateEl.innerHTML = `<span>${esc(rateWords(rateEl.dataset.job).thanks)}</span>`;
         clearTimeout(rateT); rateT = setTimeout(() => rateEl.classList.remove('is-on'), 1400);
       });
     }
     rateEl.dataset.job = job;
-    rateEl.innerHTML = `<span>Did you like ${esc(JOB_WORDS[job] || 'that job')}?</span><button type="button" data-up="1" aria-label="Thumbs up" title="I liked it">${THUMB(false)}</button><button type="button" data-up="0" aria-label="Thumbs down" title="Not much">${THUMB(true)}</button>`;
-    rateEl.setAttribute('aria-label', `Rate ${JOB_WORDS[job] || 'that job'}`);
+    const W = rateWords(job);
+    rateEl.innerHTML = `<span>${esc(W.ask)}</span><button type="button" data-up="1" aria-label="Thumbs up" title="I liked it">${THUMB(false)}</button><button type="button" data-up="0" aria-label="Thumbs down" title="Not much">${THUMB(true)}</button>`;
+    rateEl.setAttribute('aria-label', W.label);
     void rateEl.offsetWidth;
     rateEl.classList.add('is-on');
     clearTimeout(rateT); rateT = setTimeout(() => rateEl.classList.remove('is-on'), FLAG.rateMs);

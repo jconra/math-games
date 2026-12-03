@@ -12,12 +12,15 @@
 //
 //   const F = makeFeedback({ fetch, storage, host, now, every, webdriver, force, onPageHide })   (the parts a test swaps)
 //   F.device                 the random id                F.ver   the version tag sent with every post
+//   F.game                   which game sends ('mathwood', 'pi-nebula'; null when none was given)
 //   F.sharing() / F.setSharing(on)   the switch           F.maker() / F.setMaker(on)   maker notes on this device
 //   F.send(kind, data)       one post now (rate, question, tell, note); -> true when it went off
 //   F.event(type, fields)    a play event, queued while sharing; sent in batches every 30 s and when the page is hidden
 //   F.flush()                send the queued events now
 //   F.answered(a)            one recorded answer ({ strand, at, right, ms, level, before, placed, justPlaced }; also:
 //                            true for another strand the same answer counts in: only its level is looked at)
+//   F.recorded(list, out, opts)   every strand of one answer as the skill model hands it over (src/math/skill.js
+//                            onRecord: SKILLS.onRecord(F.recorded) hears every answer a game records)
 //   F.recent(ms)             the answers recorded in the last ms milliseconds (for a flagged question's "picked")
 //   F.jobStart(id) / F.jobEnd(id)   a job in focus started or finished (an answer in a new job starts it by itself)
 //   F.context                a function the game sets: () => ({ job, rider, tier, fps, state }) for the events
@@ -25,6 +28,16 @@
 //
 // The default instance (FB, below) is made with the browser's own parts. A browser run by a test rig
 // (navigator.webdriver) posts nothing unless the address has ?fbsend, so headless runs never fill the table.
+//
+// BOTH GAMES (2026-12-02; the game's maker, asked whether Pi Nebula should send feedback as Mathwood does: "Yeah lets
+// do it"): Pi Nebula imports this module as it is, as it imports Mathwood's math. Every post says which game sent it:
+// `game` in its data ('mathwood' or 'pi-nebula'), and its version tag is that game's own build with the game's name
+// in front ('mathwood-v81', 'pi-nebula-v111'): both read from the page by shared/gametag.js. makeFeedback({ game })
+// leaves them out with no game given (as before: the tests below). The device id, the share switch and the maker's
+// notes are kept under the same names for both games, so a device is one device and the switch, turned off in either
+// game, is off in both.
+
+import { pageGame, tagOf } from '../../shared/gametag.js';
 
 export const ENDPOINT = 'https://rbyyyb4mf4ac26ndwre7fohx3e0xtzlj.lambda-url.us-west-2.on.aws/';
 // Share play data starts on for the family's own copy of the game; a public build (itch.io, say) sets this false and
@@ -56,7 +69,7 @@ function randomId(n = 20) {
 const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
 
 export function makeFeedback({ fetch: fetchFn = null, storage = null, host = '', now = () => Date.now(), every = null,
-  webdriver = false, force = false, version = '', endpoint = ENDPOINT, online = () => true } = {}) {
+  webdriver = false, force = false, version = '', game = '', endpoint = ENDPOINT, online = () => true } = {}) {
   const get = (k) => { try { return storage ? storage.getItem(k) : null; } catch (e) { return null; } };
   const set = (k, v) => { try { if (!storage) return; if (v == null) storage.removeItem(k); else storage.setItem(k, v); } catch (e) { /* (storage blocked) */ } };
 
@@ -69,8 +82,10 @@ export function makeFeedback({ fetch: fetchFn = null, storage = null, host = '',
   const recent = [];
   let job = null, jobAt = 0, jobN = 0, jobRight = 0;
 
+  // (which game sends: on every post, in its data and its version tag; none given, neither)
+  const gameId = game ? String(game).slice(0, 40) : '';
   const F = {
-    device, session, ver: String(version || 'dev').slice(0, 40), context: () => ({}),
+    device, session, game: gameId || null, ver: gameId ? tagOf(gameId, version || 'dev') : String(version || 'dev').slice(0, 40), context: () => ({}),
     sharing() { const v = get(KEY.share); return v === '1' ? true : v === '0' ? false : shareDefault; },
     setSharing(on) { set(KEY.share, on ? '1' : '0'); if (!on) queue = []; },
     maker() { return get(KEY.maker) === '1'; },
@@ -82,7 +97,7 @@ export function makeFeedback({ fetch: fetchFn = null, storage = null, host = '',
   function post(kind, data) {
     try {
       if (quiet || !fetchFn || now() < holdUntil || !online()) { dropped++; return false; }
-      const body = JSON.stringify({ kind, device, ver: F.ver, data });
+      const body = JSON.stringify({ kind, device, ver: F.ver, data: gameId ? { game: gameId, ...data } : data });
       if (body.length > 15500) { dropped++; return false; }
       posts++;
       // (no-cors: the server's answer can't be read, so a blocked read never shows as an error on the page; the post
@@ -166,10 +181,20 @@ export function makeFeedback({ fetch: fetchFn = null, storage = null, host = '',
       F.event('level', { strand: a.strand, from: r1(a.before), to: r1(a.level), placed: !!a.placed, found: !!a.justPlaced });
     }
   }
+  // one answer as the skill model records it (src/math/skill.js onRecord: the one place every job's answers land, in
+  // both games): list = [{ strand, at, weight }] (the answer's own strand first, then any other it counts in), out =
+  // record's result by strand, opts = what the job told it ({ right, ms, sitDown }). Only the first strand's time is
+  // the answer's own (a sit-down question's); the others are heard for their level alone (also)
+  F.recorded = (list, out, opts = {}) => {
+    try {
+      (list || []).forEach((x, i) => { const r = (out && out[x.strand]) || {}; F.answered({ strand: x.strand, at: x.at ?? r.before, right: !!opts.right, ms: i === 0 && opts.sitDown ? opts.ms : null,
+        level: r.level, before: r.before, placed: r.placed, justPlaced: r.justPlaced, also: i > 0 }); });
+    } catch (e) { /* (a measurement never gets in the way) */ }
+  };
   F.recent = (ms = FEEDBACK.recentMs) => { const t = now(); return recent.filter((x) => t - x.at <= ms).map(({ at, ...x }) => x); };
   F.last = () => (recent.length ? recent[recent.length - 1] : null);
 
-  F.state = () => ({ device, session, sharing: F.sharing(), queued: queue.length, sent, posts, dropped, maker: F.maker(), quiet, job });
+  F.state = () => ({ device, session, game: gameId || null, ver: F.ver, sharing: F.sharing(), queued: queue.length, sent, posts, dropped, maker: F.maker(), quiet, job });
   F.queued = () => queue.slice();
 
   if (typeof every === 'function') { try { every(() => F.flush(), FEEDBACK.batchMs); } catch (e) { /* (no timers) */ } }
@@ -181,13 +206,9 @@ function browserFeedback() {
   const g = globalThis;
   let storage = null; try { storage = g.localStorage || null; } catch (e) { storage = null; }
   let q = null; try { q = new URLSearchParams(g.location ? g.location.search : ''); } catch (e) { q = null; }
-  // the version: the build number in the page's main.js?v=N (index.html bumps it with every release)
-  let version = 'dev';
-  try {
-    const s = g.document && g.document.querySelector('script[src*="main.js"]');
-    const m = s && /[?&]v=([\w.-]+)/.exec(s.getAttribute('src'));
-    if (m) version = 'v' + m[1];
-  } catch (e) { /* (no page) */ }
+  // which game this page is, and its build: the number in the page's main.js?v=N (index.html bumps it with every
+  // release), shared/gametag.js
+  const { game, build: version } = pageGame(g.document || null);
   const F = makeFeedback({
     fetch: typeof g.fetch === 'function' ? g.fetch.bind(g) : null,
     storage,
@@ -195,7 +216,7 @@ function browserFeedback() {
     webdriver: !!(g.navigator && g.navigator.webdriver),
     force: !!(q && q.has('fbsend')),
     online: () => !(g.navigator && g.navigator.onLine === false),
-    version,
+    version, game,
     every: (fn, ms) => { if (typeof g.setInterval === 'function') g.setInterval(fn, ms); },
   });
   // ?maker remembers maker notes on this device; ?maker=0 forgets
@@ -212,6 +233,6 @@ const noop = () => null;
 let made = null;
 try { made = typeof globalThis.window !== 'undefined' ? browserFeedback() : null; } catch (e) { made = null; }
 // (outside a browser, or if anything above failed: a stand-in that does nothing)
-export const FB = made || { device: '', session: '', ver: '', context: noop, sharing: () => false, setSharing: noop, maker: () => false,
-  setMaker: noop, send: () => false, event: () => false, flush: () => 0, jobStart: noop, jobEnd: noop, job: noop, answered: noop,
+export const FB = made || { device: '', session: '', game: null, ver: '', context: noop, sharing: () => false, setSharing: noop, maker: () => false,
+  setMaker: noop, send: () => false, event: () => false, flush: () => 0, jobStart: noop, jobEnd: noop, job: noop, answered: noop, recorded: noop,
   recent: () => [], last: noop, state: () => ({}), queued: () => [] };

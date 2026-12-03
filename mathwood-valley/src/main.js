@@ -1109,8 +1109,7 @@ FB.context = () => ({ job: jobNow(), rider: riderNo(), tier: W ? W.tier : qualit
 // every answer as the skill model records it (src/math/skill.js onRecord: the one place all the jobs' answers land)
 SKILLS.onRecord((list, out, opts) => {
   if (list[0]) STUCKW.answered(list[0].strand, !!opts.right);   // (the help button's "seems stuck": wrong answers in a row on one kind)
-  list.forEach((x, i) => { const r = out[x.strand] || {}; FB.answered({ strand: x.strand, at: x.at ?? r.before, right: !!opts.right, ms: i === 0 && opts.sitDown ? opts.ms : null,
-    level: r.level, before: r.before, placed: r.placed, justPlaced: r.justPlaced, also: i > 0 }); });
+  FB.recorded(list, out, opts);   // (each strand of it to the play events: src/feedback.js, as Pi Nebula's answers go too)
 });
 FB.event('session', { device: deviceType(), tier: quality.tier, w: innerWidth, h: innerHeight, maker: FB.maker() });
 // the frame rate once a minute while riding (the paused menu's frames say nothing about the game)
