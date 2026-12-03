@@ -1,0 +1,237 @@
+{
+ "about": "The pilot helmet's size and place on each head, worked out ahead (~/pw/space-math/rigs/suits-2: fitpts.cjs, fitsnug2.mjs). The game's maker: \"The helmet should be just big enough for the head (Like the one on the far right)\": every head given the room the far-right one had (head t9 in the women's suit, 0.4308 as made): ROOM round the head's own shape, SWAY_ROOM round its points bound partly to the neck in every pose worn outside (the clips, looking round, up and down, a nod). base: the helmet's origin in the Head bone's frame (m).",
+ "room": 0.02801,
+ "swayRoom": 0.008,
+ "ref": {
+  "head": "t9",
+  "suit": "spaceWoman",
+  "scale": 0.4308
+ },
+ "files": {
+  "head_t1.glb": "ed8faa5ec577e098c98d32195a722889",
+  "head_t2.glb": "e95c422b1fe42c2fa96d9ac1d28dd3d2",
+  "head_t3.glb": "9b1ad3878c53bc7e3c36a0f361ff92ee",
+  "head_t4.glb": "4fdc099735ce2665188f8e369bac1a18",
+  "head_t5.glb": "a9b4f2e75f46eeb67c45d3dfa0099518",
+  "head_t6.glb": "5008f52062435a79683f8fadb7ae47a1",
+  "head_t7.glb": "37068c8650a4a09c7d92cc7ef4050cdc",
+  "head_t8.glb": "7c4350b41d0ebd72c136a19385021664",
+  "head_t9.glb": "79bd9fb322ae1bdb5667fc2c989603fb",
+  "head_t10.glb": "6854619592544d63f317ba6a79b79fe1",
+  "head_t11.glb": "7da2cbaaafe0a70b7c017d4cb1409f70",
+  "head_crew1.glb": "66e71d8a6c489e0f363efb9fc61ad329",
+  "head_captain.glb": "e0911226ecf3358ef65a49b8a8ddec74",
+  "suit_spaceMan.glb": "dcbce7ced90bfbac64ba6de141a9739f",
+  "suit_spaceWoman.glb": "b2e7da19dd2042827268cfb880288a75"
+ },
+ "fits": {
+  "captain|spaceMan": {
+   "scale": 0.4398,
+   "base": [
+    0.00148,
+    -0.12235,
+    -0.01081
+   ]
+  },
+  "captain|spaceWoman": {
+   "scale": 0.4398,
+   "base": [
+    0.00148,
+    -0.12235,
+    -0.01081
+   ]
+  },
+  "crew1|spaceMan": {
+   "scale": 0.5059,
+   "base": [
+    0.00073,
+    -0.16567,
+    -0.02854
+   ]
+  },
+  "crew1|spaceWoman": {
+   "scale": 0.4384,
+   "base": [
+    -0.00022,
+    -0.14198,
+    -0.01702
+   ]
+  },
+  "t1|spaceMan": {
+   "scale": 0.4732,
+   "base": [
+    0.00089,
+    -0.12324,
+    -0.01941
+   ]
+  },
+  "t1|spaceWoman": {
+   "scale": 0.4572,
+   "base": [
+    0.00089,
+    -0.13526,
+    -0.01692
+   ]
+  },
+  "t10|spaceMan": {
+   "scale": 0.4357,
+   "base": [
+    -0.00018,
+    -0.13846,
+    -0.01252
+   ]
+  },
+  "t10|spaceWoman": {
+   "scale": 0.4357,
+   "base": [
+    -0.00018,
+    -0.13846,
+    -0.01253
+   ]
+  },
+  "t11|spaceMan": {
+   "scale": 0.4273,
+   "base": [
+    -0.00171,
+    -0.12686,
+    -0.01094
+   ]
+  },
+  "t11|spaceWoman": {
+   "scale": 0.4273,
+   "base": [
+    -0.00171,
+    -0.12686,
+    -0.01094
+   ]
+  },
+  "t2|spaceMan": {
+   "scale": 0.4689,
+   "base": [
+    0.00044,
+    -0.14864,
+    -0.02218
+   ]
+  },
+  "t2|spaceWoman": {
+   "scale": 0.4543,
+   "base": [
+    0.00044,
+    -0.1413,
+    -0.01718
+   ]
+  },
+  "t3|spaceMan": {
+   "scale": 0.4422,
+   "base": [
+    0.00027,
+    -0.14191,
+    -0.00663
+   ]
+  },
+  "t3|spaceWoman": {
+   "scale": 0.4421,
+   "base": [
+    0.00027,
+    -0.1419,
+    -0.00663
+   ]
+  },
+  "t4|spaceMan": {
+   "scale": 0.4432,
+   "base": [
+    -0.00134,
+    -0.13294,
+    -0.0163
+   ]
+  },
+  "t4|spaceWoman": {
+   "scale": 0.4432,
+   "base": [
+    -0.00134,
+    -0.13294,
+    -0.0163
+   ]
+  },
+  "t5|spaceMan": {
+   "scale": 0.4501,
+   "base": [
+    0.00025,
+    -0.14157,
+    -0.01462
+   ]
+  },
+  "t5|spaceWoman": {
+   "scale": 0.4394,
+   "base": [
+    0.00025,
+    -0.13621,
+    -0.00962
+   ]
+  },
+  "t6|spaceMan": {
+   "scale": 0.5127,
+   "base": [
+    0.00118,
+    -0.17612,
+    -0.02562
+   ]
+  },
+  "t6|spaceWoman": {
+   "scale": 0.4399,
+   "base": [
+    0.00025,
+    -0.18147,
+    -0.01859
+   ]
+  },
+  "t7|spaceMan": {
+   "scale": 0.4433,
+   "base": [
+    0.00028,
+    -0.14382,
+    -0.01271
+   ]
+  },
+  "t7|spaceWoman": {
+   "scale": 0.4381,
+   "base": [
+    0.00028,
+    -0.13373,
+    -0.00772
+   ]
+  },
+  "t8|spaceMan": {
+   "scale": 0.5641,
+   "base": [
+    0.00153,
+    -0.21656,
+    -0.03297
+   ]
+  },
+  "t8|spaceWoman": {
+   "scale": 0.5123,
+   "base": [
+    0.00062,
+    -0.23532,
+    -0.01879
+   ]
+  },
+  "t9|spaceMan": {
+   "scale": 0.4308,
+   "base": [
+    -0.0002,
+    -0.12891,
+    -0.00691
+   ]
+  },
+  "t9|spaceWoman": {
+   "scale": 0.4308,
+   "base": [
+    -0.0002,
+    -0.12891,
+    -0.00691
+   ]
+  }
+ }
+}

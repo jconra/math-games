@@ -257,3 +257,38 @@ test('the hair inside the helmet: what is outside it left out as it goes on, aga
   worn.uncut(); assert.equal(hair.geometry, own);
   assert.ok(own.attributes.position, 'its own points still there');
 });
+
+// JUST BIG ENOUGH (round two): the pilot helmet's size on each head, worked out ahead (assets/crew/helmet_pilot.fits.json)
+test('the pilot helmet\'s file of fits: every head a person may wear, in each space suit; the far-right one as the game\'s maker saw it; worked out from the heads and suits as they are', async () => {
+  const { createHash } = await import('node:crypto');
+  const FITS = JSON.parse(readFileSync(new URL('../assets/crew/helmet_pilot.fits.json', import.meta.url), 'utf8'));
+  const heads = CREW.parts.head.filter((h) => !h.with), suits = Object.values(SPACESUIT);
+  for (const h of heads) for (const s of suits) {
+    const T = FITS.fits[h.id + '|' + s];
+    assert.ok(T, `no size for head ${h.id} in ${s}: work it out again (~/pw/space-math/rigs/suits-2)`);
+    assert.ok(T.scale >= 0.3 && T.scale <= 0.6 && T.base.length === 3, h.id + ' ' + s + ' ' + JSON.stringify(T));
+  }
+  assert.equal(Object.keys(FITS.fits).length, heads.length * suits.length, 'nothing else in it');
+  assert.equal(FITS.fits['t9|spaceWoman'].scale, 0.4308, 'the far-right one, as he saw it');
+  // (a head or a suit changed since: the sizes are for the old one; work them out again)
+  for (const [f, md5] of Object.entries(FITS.files)) {
+    assert.equal(createHash('md5').update(readFileSync(new URL('../assets/crew/' + f, import.meta.url))).digest('hex'), md5, f + ' has changed since the helmet\'s sizes were worked out');
+  }
+  for (const h of heads) assert.ok(FITS.files[h.file], 'its file noted: ' + h.file);
+});
+
+test('the pilot helmet on a head the file has: its size and place from it; a head it has not: fitted there and then', { skip: SKIP }, async () => {
+  const THREE = await import('three');
+  const { wearHelmet } = await import('../kit/helmet.js');
+  const H = await standInHelmet(THREE);
+  H.fits = { 'tX|spaceWoman': { scale: 0.9, base: [0, 0.012, -0.004] } };
+  const a = standIn(THREE); a.c.recipe = { head: 'tX', suit: 'spaceWoman' };
+  const worn = wearHelmet(a.c, H);
+  assert.deepEqual([worn.stats.scale, worn.stats.base, worn.stats.table], [0.9, [0, 0.012, -0.004], true]);
+  assert.deepEqual(worn.mesh.position.toArray(), [0, 0.012, -0.004]); assert.equal(worn.mesh.scale.x, 0.9);
+  assert.deepEqual(Array.from(a.hair.geometry.index.array), [0, 1, 2], 'the hair cut for the size it wears');
+  const b = standIn(THREE); b.c.recipe = { head: 'tX', suit: 'spaceMan' };
+  const worn2 = wearHelmet(b.c, H);
+  assert.equal(worn2.stats.table, false); assert.notEqual(worn2.stats.scale, 0.9);
+  assert.equal(worn2.stats.headOut, 0, 'fitted: the head inside it');
+});

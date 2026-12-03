@@ -12,6 +12,13 @@
 // never moves inside it; a head point bound partly to the neck (the back of the skull, low) sways a little as the head
 // nods on the neck, so it is given room for that too: its share on the neck times HELMET_FIT.sway (the sweep, standing:
 // 12 mm at a third on the neck, 3 mm through the shell with the room to spare alone).
+// JUST BIG ENOUGH (round two; the game's maker: "The helmet should be just big enough for the head (Like the one on the far
+// right). The helmet in the video looks too big"): his pilot helmet's size and place on each head the game has, in each
+// space suit, worked out ahead into a file beside it (fitsFile, assets/crew/helmet_pilot.fits.json; ~/pw/space-math/
+// rigs/suits-2): every head given the room the far-right one on his sheet had (head t9, the women's suit, 0.4308 as made),
+// 2.8 cm round the head's own shape at its nearest, and 8 mm round its points bound partly to the neck wherever every
+// pose worn outside puts them (the clips; looking round, up and down; a nod), its middle moved about the head to where it
+// can be smallest. A head or suit not in the file is fitted as above (a head added later: the test of the file says so).
 // HAIR STAYS INSIDE (the brief: "never poking out"): the hair is bound to the Head bone alone, so where each of its points
 // lies in the helmet never changes: every hair triangle with a point outside THE INSIDE (or below the helmet, out of its
 // opening) is left out of that person's hair, as the helmet goes on, and again each time the hair's fit is made again
@@ -26,7 +33,8 @@
 //
 //   const H = await loadHelmet(kind, { loader, dir })     the helmet's template (H.scene), its inside (H.cavity), its numbers
 //   const worn = wearHelmet(c, H)                         on a person of the crew kit (kit/crew.js makeCrew): worn.mesh,
-//                                                         worn.stats { scale, hairKept, hairCut, headOut, headPoints, base };
+//                                                         worn.stats { scale, hairKept, hairCut, headOut, headPoints, base,
+//                                                         table (its size from the file of fits) };
 //                                                         worn.uncut() each hair its own geometry back, worn.cut() cut again
 //   insideOf(H, p, scale, clear)                          a point in the helmet's own frame (unscaled): inside it?
 //   cavity(positions, index, centre, { lat, lon })        the table (Float32Array lat x lon: the distance each way, 0 open)
@@ -35,7 +43,7 @@ import * as THREE from 'three';
 export const HELMETS = {
   // (centre: a point in its hollow; sits: 'head' (worn on the head, its hollow's middle at the head's: the pilot helmet, made
   // so) or 'ring' (its bottom on the collar ring); sizes: the least and the most it is ever made, times as made)
-  pilot: { name: 'Pilot helmet (the game\'s maker\'s, from his portfolio)', file: 'helmet_pilot.glb', cavityFile: 'helmet_pilot.cavity.json', centre: [0, 0.5, 0], sits: 'head', sizes: [0.25, 0.6], faceSeen: false },
+  pilot: { name: 'Pilot helmet (the game\'s maker\'s, from his portfolio)', file: 'helmet_pilot.glb', cavityFile: 'helmet_pilot.cavity.json', fitsFile: 'helmet_pilot.fits.json', centre: [0, 0.5, 0], sits: 'head', sizes: [0.25, 0.6], faceSeen: false },
   made: { name: 'Space helmet (made here: faceted, dark, a visor to see the face through)', centre: [0, 0.16, 0.01], sits: 'ring', sizes: [0.85, 1.3], faceSeen: true, ring: 0.158 },
 };
 // THE FIT (m): the room to spare round the head inside it; how far over the collar's rim (and over the cloth round its
@@ -139,7 +147,10 @@ export async function loadHelmet(kind, { loader = null, dir = '' } = {}) {
   let C = null;
   if (E.cavityFile) { try { const r = await fetch(dir + E.cavityFile); if (r.ok) C = await r.json(); } catch (e) { C = null; } }
   if (!C || C.lat !== HELMET_FIT.lat || C.lon !== HELMET_FIT.lon || String(C.centre) !== String(E.centre)) C = cavity(trianglesOf(scene), E.centre);
-  const H = { kind, entry: E, scene, box, cavity: C, made: !E.file };
+  // (JUST BIG ENOUGH: its size and place on each head, worked out ahead into a file beside it (fitsFile; THE FIT))
+  let fits = null;
+  if (E.fitsFile) { try { const r = await fetch(dir + E.fitsFile); if (r.ok) fits = (await r.json()).fits || null; } catch (e) { fits = null; } }
+  const H = { kind, entry: E, scene, box, cavity: C, fits, made: !E.file };
   H.ms = Math.round(performance.now() - t0);
   return H;
 }
@@ -236,6 +247,11 @@ export function fitOf(c, H) {
     const rims = Array.from(C.rim).filter((v) => v > -Infinity);
     if (rims.length) { const top = Math.max(...rims), k = Math.max(0, Math.min(C.ny - 1, Math.round((top - C.y0) / C.step))); ring = [C.cx[k], top, C.cz[k]]; }
   }
+  // JUST BIG ENOUGH (the game's maker: "The helmet should be just big enough for the head (Like the one on the far
+  // right)"): a head and suit the helmet's file of fits has (H.fits, worked out ahead from the head in every pose worn
+  // outside: assets/crew/helmet_pilot.fits.json) wears it as that says; any other is fitted here, below
+  const R = c.recipe || {}, T = H.fits && H.fits[R.head + '|' + R.suit];
+  if (T) return { scale: T.scale, base: [...T.base], ring, mid: null, points: 0, table: true };
   // (the head's points (bound to the Head bone more than not), in its frame, and their box's middle)
   const head = c.meshes.head, v = new THREE.Vector3(), pts = [], ws = [], box = new THREE.Box3();
   if (head && head.isSkinnedMesh) {
@@ -284,7 +300,7 @@ export function fitOf(c, H) {
     }
     best = sure(best, bestO);
   }
-  return { ...best, ring, mid, points: pts.length / 3 };
+  return { ...best, ring, mid, points: pts.length / 3, table: false };
 }
 
 export function wearHelmet(c, H) {
@@ -298,7 +314,7 @@ export function wearHelmet(c, H) {
   c.bones.Head.add(mesh);
   // HAIR STAYS INSIDE: each hair mesh's triangles with a point outside the helmet's inside left out of this person's hair;
   // again whenever the hair's fit is made again (its points moved: kit/crew.js fitHair uncuts, fits, cuts)
-  const v = new THREE.Vector3(), stats = { scale: +s.toFixed(4), base: fit.base.map((x) => +x.toFixed(4)), ring: fit.ring.map((x) => +x.toFixed(4)), headPoints: fit.points, headOut: 0, hairKept: 0, hairCut: 0 };
+  const v = new THREE.Vector3(), stats = { scale: +s.toFixed(4), base: fit.base.map((x) => +x.toFixed(4)), ring: fit.ring.map((x) => +x.toFixed(4)), table: !!fit.table, headPoints: fit.points, headOut: 0, hairKept: 0, hairCut: 0 };
   const local = (p) => [(p.x - fit.base[0]) / s, (p.y - fit.base[1]) / s, (p.z - fit.base[2]) / s];
   const hairs = []; c.root.traverse((o) => { if (o.isSkinnedMesh && o.userData.part === 'hair') hairs.push(o); });
   const cutOf = new Map();   // (a hair mesh -> { from: the geometry it was cut from, own: the cut one it wears })
