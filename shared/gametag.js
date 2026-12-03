@@ -10,8 +10,9 @@
 //   buildOf(address)    -> the build in a script's address, 'v111' from 'src/main.js?v=111' (index.html bumps it with
 //                          every release); 'dev' with none
 //   tagOf(game, build)  -> the version tag a post carries: 'pi-nebula-v111', 'mathwood-v81'
-//   pageGame(doc)       -> { game, build } of a page, from its main.js script; { game: Mathwood's, build: 'dev' } with
-//                          no page or no such script
+//   pageGame(doc)       -> { game, build } of a page, from its main.js script; a page with none (a lab that loads its
+//                          main.js from a line of script) by its own address, build 'dev'; with no page at all,
+//                          { game: Mathwood's, build: 'dev' }
 
 export const GAMES = [
   { id: 'mathwood', folder: 'mathwood-valley' },
@@ -35,7 +36,7 @@ export const tagOf = (game, build) => `${game || HOME_GAME}-${build || 'dev'}`.s
 export function pageGame(doc = typeof document !== 'undefined' ? document : null) {
   try {
     const s = doc && doc.querySelector('script[src*="main.js"]');
-    if (!s) return { game: HOME_GAME, build: 'dev' };
+    if (!s) return { game: gameOf(doc && (doc.URL || (doc.location && doc.location.href))), build: 'dev' };
     // (the address as written in the page, for the build; as the browser resolved it, for the folder it is in)
     return { game: gameOf(s.src || s.getAttribute('src')), build: buildOf(s.getAttribute('src')) };
   } catch (e) { return { game: HOME_GAME, build: 'dev' }; }

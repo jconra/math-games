@@ -37,6 +37,9 @@ test("the build: read from the page's main.js?v=N as Mathwood always read it", (
   assert.deepEqual(pageGame(page('src/main.js?v=111', 'https://math-games.jconra.com/pi-nebula/src/main.js?v=111')), { game: 'pi-nebula', build: 'v111' });
   assert.deepEqual(pageGame(null), { game: 'mathwood', build: 'dev' });
   assert.deepEqual(pageGame({ querySelector: () => null }), { game: 'mathwood', build: 'dev' });
+  // (a lab that loads its main.js from a line of script: its own address says which game)
+  assert.deepEqual(pageGame({ querySelector: () => null, URL: 'https://math-games.jconra.com/pi-nebula/labs/engineering/' }), { game: 'pi-nebula', build: 'dev' });
+  assert.deepEqual(pageGame({ querySelector: () => null, URL: 'https://math-games.jconra.com/mathwood-valley/labs/practice/' }), { game: 'mathwood', build: 'dev' });
   assert.equal(tagOf('pi-nebula', 'v111'), 'pi-nebula-v111');
   assert.equal(tagOf('mathwood', 'v81'), 'mathwood-v81');
   assert.ok(tagOf('pi-nebula', 'v' + '9'.repeat(60)).length <= 40, 'the server keeps 40 characters of it');
