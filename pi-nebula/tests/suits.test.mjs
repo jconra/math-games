@@ -182,3 +182,76 @@ test('the wardrobe\'s bodies made ahead (unseen, while the jump is worked out) a
   assert.equal(W.of('rescued 0').other.recipe.suit, 'atlantis1'); assert.equal(W.of('player').other.recipe.suit, 'spaceWoman');
   assert.equal(W.of('player').other.recipe.helmet, HELMET.worn);
 });
+
+// (a stand-in person for the helmet's fit: a Neck bone and a Head bone on it, a round head (0.1 m across... in radius)
+// over the Head bone, its lower back bound a third to the neck as a real head's is; a hair of two triangles, one on the
+// crown and one hanging below the head; the stand-in box helmet, worn on the head)
+function standIn(THREE, { neckShare = 0.35 } = {}) {
+  const neck = new THREE.Bone(); neck.name = 'Neck'; const head = new THREE.Bone(); head.name = 'Head'; head.position.y = 0.08; neck.add(head);
+  const root = new THREE.Object3D(); root.add(neck); root.updateMatrixWorld(true);
+  const sk = () => new THREE.Skeleton([neck, head]);
+  const P = [], SI = [], SW = [];
+  for (let i = 0; i < 24; i++) for (let j = 0; j < 48; j++) {
+    const a = -Math.PI / 2 + (i + 0.5) / 24 * Math.PI, b = j / 48 * 2 * Math.PI, x = 0.1 * Math.cos(a) * Math.sin(b), y = 0.08 + 0.1 + 0.1 * Math.sin(a), z = 0.1 * Math.cos(a) * Math.cos(b);
+    P.push(x, y, z); const low = z < -0.04 && y < 0.08 + 0.13; SI.push(1, 0, 0, 0); SW.push(low ? 1 - neckShare : 1, low ? neckShare : 0, 0, 0);
+  }
+  const skinned = (pos, si, sw, index) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); if (index) g.setIndex(index);
+    const m = new THREE.SkinnedMesh(g, new THREE.MeshBasicMaterial()); root.add(m); m.bind(sk()); return m;
+  };
+  const headMesh = skinned(P, SI, SW);
+  // (the hair: a triangle on the crown, inside; one hanging 0.12 under the head's middle, out of the helmet's opening)
+  const hairPos = [0, 0.27, 0.02, 0.02, 0.27, -0.02, -0.02, 0.27, -0.02, 0, 0.06, -0.12, 0.03, 0.02, -0.12, -0.03, 0.02, -0.12];
+  const hair = skinned(hairPos, new Array(24).fill(0).map((_, k) => (k % 4 === 0 ? 1 : 0)), new Array(24).fill(0).map((_, k) => (k % 4 === 0 ? 1 : 0)), [0, 1, 2, 3, 4, 5]);
+  hair.userData.part = 'hair';
+  const c = { root, bones: { Head: head, Neck: neck }, meshes: { head: headMesh }, collar: null, far: false, setFar(on) { c.far = on; }, dispose() { c.disposed = true; } };
+  return { c, hair, headMesh, head, neck };
+}
+async function standInHelmet(THREE) {
+  const { cavity } = await import('../kit/helmet.js');
+  const P = [], q = (a, b, c, d) => P.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const x0 = -0.15, x1 = 0.15, z0 = -0.15, z1 = 0.15, y0 = 0, y1 = 0.32;
+  q([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]); q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
+  q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]); q([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]);
+  q([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]);
+  return { kind: 'box', entry: { sits: 'head', sizes: [0.3, 3], centre: [0, 0.16, 0], faceSeen: false }, scene: new THREE.Object3D(), cavity: cavity(new Float32Array(P), [0, 0.16, 0]) };
+}
+
+test('the helmet on the head: every head point inside it as the head nods on the neck (a point bound partly to the neck sways, and is given room for it)', { skip: SKIP }, async () => {
+  const THREE = await import('three');
+  const { wearHelmet, insideOf, rimAt, HELMET_FIT } = await import('../kit/helmet.js');
+  const H = await standInHelmet(THREE), { c, headMesh, head } = standIn(THREE);
+  const worn = wearHelmet(c, H), s = worn.stats.scale, v = new THREE.Vector3();
+  assert.equal(worn.stats.headOut, 0, 'at rest');
+  for (const nod of [-0.4, -0.2, 0.2, 0.4]) {
+    head.rotation.x = nod; c.root.updateMatrixWorld(true);
+    const inv = worn.mesh.matrixWorld.clone().invert(); let out = 0, asked = 0;
+    for (let i = 0; i < headMesh.geometry.attributes.position.count; i++) {
+      headMesh.getVertexPosition(i, v); v.applyMatrix4(headMesh.matrixWorld).applyMatrix4(inv); const p = [v.x, v.y, v.z];
+      if (p[1] < rimAt(H, p) + HELMET_FIT.below / s) continue;
+      asked++; if (!insideOf(H, p, s, 0)) out++;
+    }
+    assert.ok(asked > 500, 'the head asked: ' + asked);
+    assert.equal(out, 0, `head points through the helmet, the head nodded ${nod}`);
+  }
+});
+
+test('the hair inside the helmet: what is outside it left out as it goes on, again after the hair\'s fit is made again, and the hair as it was once it is off', { skip: SKIP }, async () => {
+  const THREE = await import('three');
+  const { wearHelmet } = await import('../kit/helmet.js');
+  const H = await standInHelmet(THREE), { c, hair } = standIn(THREE), own = hair.geometry;
+  const worn = wearHelmet(c, H);
+  assert.deepEqual(Array.from(hair.geometry.index.array), [0, 1, 2], 'the crown kept, the hanging triangle left out');
+  assert.deepEqual([worn.stats.hairKept, worn.stats.hairCut], [1, 1]);
+  assert.equal(hair.geometry.attributes.position, own.attributes.position, 'its points shared, not copied');
+  // (the fit made again, kit/crew.js fitHair: the cut taken off, the hair's points moved (the crown's now hangs too), cut again)
+  worn.uncut(); assert.equal(hair.geometry, own, 'its own geometry back');
+  worn.cut(); assert.deepEqual(Array.from(hair.geometry.index.array), [0, 1, 2], 'cut again as before');
+  own.attributes.position.setY(0, 0.0); own.attributes.position.setZ(0, -0.13);
+  worn.cut();   // (straight from as worn: the cut it wears taken off first)
+  assert.equal(hair.geometry.index ? hair.geometry.index.count : 0, 0, 'cut again where its points are now: both out');
+  assert.equal(hair.geometry.drawRange.count, 0);
+  worn.uncut(); assert.equal(hair.geometry, own);
+  assert.ok(own.attributes.position, 'its own points still there');
+});

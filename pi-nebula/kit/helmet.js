@@ -9,10 +9,13 @@
 // WORN ON THE SUIT'S COLLAR RING: the helmet's bottom middle over the suit's collar ring (the crew kit's own measure of
 // the collar: c.collar, the head bone's frame at rest), just over the cloth there, and as big as it must be for this
 // person's head to be inside it with HELMET_FIT.clear to spare (THE INSIDE, below). It rides the Head bone, so the head
-// never moves inside it.
+// never moves inside it; a head point bound partly to the neck (the back of the skull, low) sways a little as the head
+// nods on the neck, so it is given room for that too: its share on the neck times HELMET_FIT.sway (the sweep, standing:
+// 12 mm at a third on the neck, 3 mm through the shell with the room to spare alone).
 // HAIR STAYS INSIDE (the brief: "never poking out"): the hair is bound to the Head bone alone, so where each of its points
 // lies in the helmet never changes: every hair triangle with a point outside THE INSIDE (or below the helmet, out of its
-// opening) is left out of that person's hair, once, as the helmet goes on. Far off (the crew kit's far copy), the hair
+// opening) is left out of that person's hair, as the helmet goes on, and again each time the hair's fit is made again
+// (kit/crew.js fitHair: worn.uncut() before, worn.cut() after; the Crew Lab makes a fit again). Far off (the crew kit's far copy), the hair
 // inside a helmet is not drawn. The paint hair (a buzz cut's stubble) is on the head itself, inside.
 // THE INSIDE: from a point in the helmet's hollow (`centre`), how far the helmet's own surface is each way, worked out
 // once a helmet by casting rays at its triangles (cavity(): HELMET_FIT.lat x lon of them); a way down out of its open
@@ -23,7 +26,8 @@
 //
 //   const H = await loadHelmet(kind, { loader, dir })     the helmet's template (H.scene), its inside (H.cavity), its numbers
 //   const worn = wearHelmet(c, H)                         on a person of the crew kit (kit/crew.js makeCrew): worn.mesh,
-//                                                         worn.stats { scale, hairKept, hairCut, headOut, headPoints, base }
+//                                                         worn.stats { scale, hairKept, hairCut, headOut, headPoints, base };
+//                                                         worn.uncut() each hair its own geometry back, worn.cut() cut again
 //   insideOf(H, p, scale, clear)                          a point in the helmet's own frame (unscaled): inside it?
 //   cavity(positions, index, centre, { lat, lon })        the table (Float32Array lat x lon: the distance each way, 0 open)
 import * as THREE from 'three';
@@ -35,8 +39,9 @@ export const HELMETS = {
   made: { name: 'Space helmet (made here: faceted, dark, a visor to see the face through)', centre: [0, 0.16, 0.01], sits: 'ring', sizes: [0.85, 1.3], faceSeen: true, ring: 0.158 },
 };
 // THE FIT (m): the room to spare round the head inside it; how far over the collar's rim (and over the cloth round its
-// ring) its bottom stands; the sizes tried (the pilot helmet's, unscaled 0.86 m across), and the table's rays
-export const HELMET_FIT = { clear: 0.008, over: 0.004, lat: 25, lon: 48, below: 0.03 };
+// ring) its bottom stands; the sizes tried (the pilot helmet's, unscaled 0.86 m across), and the table's rays; sway: the
+// room more for a head point's share on the neck (times it)
+export const HELMET_FIT = { clear: 0.008, over: 0.004, lat: 25, lon: 48, below: 0.03, sway: 0.045 };
 // (the fit's search asks every this many head points; the size it finds is then checked on every point: on a phone the
 // whole search took a third of a second a person, CPU slowed 4 times)
 const FIT_EVERY = 5;
@@ -232,10 +237,10 @@ export function fitOf(c, H) {
     if (rims.length) { const top = Math.max(...rims), k = Math.max(0, Math.min(C.ny - 1, Math.round((top - C.y0) / C.step))); ring = [C.cx[k], top, C.cz[k]]; }
   }
   // (the head's points (bound to the Head bone more than not), in its frame, and their box's middle)
-  const head = c.meshes.head, v = new THREE.Vector3(), pts = [], box = new THREE.Box3();
+  const head = c.meshes.head, v = new THREE.Vector3(), pts = [], ws = [], box = new THREE.Box3();
   if (head && head.isSkinnedMesh) {
-    const hi = head.skeleton.bones.indexOf(c.bones.Head);
-    for (let i = 0; i < head.geometry.attributes.position.count; i++) if (ownOf(head, hi, i) >= 0.6) { inHead(head, hi, i, v); pts.push(v.x, v.y, v.z); if (v.y > ring[1]) box.expandByPoint(v); }
+    const hi = head.skeleton.bones.indexOf(c.bones.Head); let w;
+    for (let i = 0; i < head.geometry.attributes.position.count; i++) if ((w = ownOf(head, hi, i)) >= 0.6) { inHead(head, hi, i, v); pts.push(v.x, v.y, v.z); ws.push(w); if (v.y > ring[1]) box.expandByPoint(v); }
   }
   const mid = box.isEmpty() ? [0, 0.11, -0.015] : box.getCenter(new THREE.Vector3()).toArray();
   // (does it fit at this size, its own origin (its bottom's middle) at `o` in the head's frame: every head point above the
@@ -246,7 +251,7 @@ export function fitOf(c, H) {
     for (let i = 0; i < pts.length; i += 3 * every) {
       const p = [(pts[i] - o[0]) / s, (pts[i + 1] - o[1]) / s, (pts[i + 2] - o[2]) / s];
       if (p[1] < rimAt(H, p) + F.below / s) continue;
-      if (!insideOf(H, p, s)) return false;
+      if (!insideOf(H, p, s, F.clear + (1 - ws[i / 3]) * F.sway)) return false;
     }
     return true;
   };
@@ -291,28 +296,45 @@ export function wearHelmet(c, H) {
   const mats = [];
   mesh.traverse((o) => { o.userData.helmet = true; if (o.isMesh) { o.material = o.material.clone(); mats.push(o.material); } });
   c.bones.Head.add(mesh);
-  // HAIR STAYS INSIDE: each hair mesh's triangles with a point outside the helmet's inside left out of this person's hair
+  // HAIR STAYS INSIDE: each hair mesh's triangles with a point outside the helmet's inside left out of this person's hair;
+  // again whenever the hair's fit is made again (its points moved: kit/crew.js fitHair uncuts, fits, cuts)
   const v = new THREE.Vector3(), stats = { scale: +s.toFixed(4), base: fit.base.map((x) => +x.toFixed(4)), ring: fit.ring.map((x) => +x.toFixed(4)), headPoints: fit.points, headOut: 0, hairKept: 0, hairCut: 0 };
   const local = (p) => [(p.x - fit.base[0]) / s, (p.y - fit.base[1]) / s, (p.z - fit.base[2]) / s];
   const hairs = []; c.root.traverse((o) => { if (o.isSkinnedMesh && o.userData.part === 'hair') hairs.push(o); });
-  for (const m of hairs) {
-    const hi = m.skeleton.bones.indexOf(c.bones.Head), g = m.geometry, n = g.attributes.position.count, ok = new Uint8Array(n);
-    for (let i = 0; i < n; i++) ok[i] = insideOf(H, local(inHead(m, hi, i, v)), s, 0.003) ? 1 : 0;
-    const I = g.index, cnt = I ? I.count : n, keep = [];
-    for (let t = 0; t + 2 < cnt; t += 3) {
-      const a = I ? I.getX(t) : t, b = I ? I.getX(t + 1) : t + 1, d = I ? I.getX(t + 2) : t + 2;
-      if (ok[a] && ok[b] && ok[d]) keep.push(a, b, d);
+  const cutOf = new Map();   // (a hair mesh -> { from: the geometry it was cut from, own: the cut one it wears })
+  function uncut() {
+    for (const [m, { from, own }] of cutOf) {
+      if (m.geometry !== own) continue;
+      m.geometry = from;
+      // (its attributes are the hair's own (shared): taken off it first, so only its own index goes with it)
+      for (const k of own.userData.fitShared) own.deleteAttribute(k);
+      own.dispose();
     }
-    stats.hairKept += keep.length / 3; stats.hairCut += (cnt - keep.length) / 3;
-    // (the person's own geometry: the part's attributes shared, an index of its own)
-    const g2 = new THREE.BufferGeometry();
-    for (const k of Object.keys(g.attributes)) g2.setAttribute(k, g.getAttribute(k));
-    g2.userData.fitShared = Object.keys(g.attributes);
-    g2.setIndex(keep.length ? new THREE.BufferAttribute(n > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1) : null);
-    if (!keep.length) g2.setDrawRange(0, 0);
-    g2.boundingSphere = g.boundingSphere; g2.boundingBox = g.boundingBox;
-    m.geometry = g2;
+    cutOf.clear();
   }
+  function cut() {
+    uncut();
+    stats.hairKept = 0; stats.hairCut = 0;
+    for (const m of hairs) {
+      const hi = m.skeleton.bones.indexOf(c.bones.Head), g = m.geometry, n = g.attributes.position.count, ok = new Uint8Array(n);
+      for (let i = 0; i < n; i++) ok[i] = insideOf(H, local(inHead(m, hi, i, v)), s, 0.003) ? 1 : 0;
+      const I = g.index, cnt = I ? I.count : n, keep = [];
+      for (let t = 0; t + 2 < cnt; t += 3) {
+        const a = I ? I.getX(t) : t, b = I ? I.getX(t + 1) : t + 1, d = I ? I.getX(t + 2) : t + 2;
+        if (ok[a] && ok[b] && ok[d]) keep.push(a, b, d);
+      }
+      stats.hairKept += keep.length / 3; stats.hairCut += (cnt - keep.length) / 3;
+      // (the person's own geometry: the part's attributes shared, an index of its own)
+      const g2 = new THREE.BufferGeometry();
+      for (const k of Object.keys(g.attributes)) g2.setAttribute(k, g.getAttribute(k));
+      g2.userData.fitShared = Object.keys(g.attributes);
+      g2.setIndex(keep.length ? new THREE.BufferAttribute(n > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), 1) : null);
+      if (!keep.length) g2.setDrawRange(0, 0);
+      g2.boundingSphere = g.boundingSphere; g2.boundingBox = g.boundingBox;
+      m.geometry = g2; cutOf.set(m, { from: g, own: g2 });
+    }
+  }
+  cut();
   // (the head's own points, for the rigs: how many above the opening are outside the helmet (none, by its size))
   if (c.meshes.head && c.meshes.head.isSkinnedMesh) {
     const head = c.meshes.head, hi = head.skeleton.bones.indexOf(c.bones.Head);
@@ -327,6 +349,6 @@ export function wearHelmet(c, H) {
   c.setFar = (on) => { setFar0(on); for (const m of hairs) m.visible = !on; };
   c.dispose = () => { mesh.removeFromParent(); for (const m of mats) m.dispose(); dispose0(); };
   stats.ms = Math.round(performance.now() - t0);
-  c.helmet = { kind: H.kind, mesh, stats, faceSeen: !!H.entry.faceSeen };
+  c.helmet = { kind: H.kind, mesh, stats, faceSeen: !!H.entry.faceSeen, cut, uncut };
   return c.helmet;
 }

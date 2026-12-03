@@ -3978,6 +3978,8 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
     dispose() {
       // (the far copy's wrappers first, the person as made again: THE FAR COPY)
       farWanted = false; applyFar(false); for (const F of farMeshes) { disposeFar(F.geo); F.geo = null; }
+      // (a helmet's cut of the hair taken off: each hair's own geometry back, to go as its own: kit/helmet.js)
+      if (c.helmet) c.helmet.uncut();
       for (const m of mats) m.dispose(); if (visor) visor.dispose();
       if (painted) painted.field.dispose();
       for (const [m, g0] of hairFit) if (m.geometry !== g0) { disposeOwn(m.geometry); m.geometry = g0; }
@@ -4011,6 +4013,9 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
     // (the head's reach: for the tuck and the hug, and for the shade's line as worn (a placement by hand too))
     const field = !plain && R.head ? await lib.headField(R.head) : null, tris = field ? await lib.headTris(R.head) : null;
     const stats = { tucked: 0, held: 0, hugged: 0, under: 0, cleared: 0, hugHeld: 0, hugMostMm: 0, relaxed: 0, relaxMostMm: 0 }, skirts = [];
+    // (a helmet worn: its cut of the hair taken off while the fit is made, and made again after on the hair as fitted:
+    // kit/helmet.js)
+    if (c.helmet) c.helmet.uncut();
     for (const [m, g0, M] of hairFit) {
       if (plain) { if (m.geometry !== g0) { disposeOwn(m.geometry); m.geometry = g0; } continue; }
       if (m.geometry === g0) m.geometry = ownGeometry(g0);
@@ -4024,6 +4029,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
     const sc = HE.scalp && HE.scalp.line ? HE.scalp : null;
     c.paintScalp = sc && field ? wornScalp(sc, hairFit, field) : sc;
     if (painted && sc) { paintField(c.paintScalp === sc ? HE : { ...HE, scalp: c.paintScalp }, c.buzz, lib.earsOf(R.head), painted.field.image.data); painted.field.needsUpdate = true; }
+    if (c.helmet) c.helmet.cut();
     return stats;
   }
   // (each hair mesh, the part's own geometry it shares, and its bind space -> the head's frame)
