@@ -6,7 +6,8 @@
 //
 // The room the eye is in is seen, with the whole screen to see through. Through each of its openings that shows on what
 // it may be seen through, the room beyond is seen, and what may be seen of the rooms past that is the part of the screen
-// that opening covers (its rectangle, ZONE_MARGIN wider), cut by the part it was seen through. So a room is seen only
+// seen through that opening (where its two faces' rectangles overlap, ZONE_MARGIN wider), cut by the part it was seen
+// through. So a room is seen only
 // once its opening really shows through the openings before it, and the rooms behind the eye are not. A shut door in an
 // opening: nothing seen past it. An opening within `near` metres of the eye: the room beyond seen, and seen through as
 // the room the eye is in (the opening is round the eye).
@@ -15,7 +16,8 @@
 //     pm: the camera's projection times its view, 16 numbers by columns (three.js's Matrix4 elements); shut(P): whether
 //     a shut door is in that opening
 //   screenRect(box, pm, margin) -> [x0, y0, x1, y1] in the screen's -1..1 both ways (of the part of the box in front of
-//     the eye), null wholly behind the eye
+//     the eye), null wholly behind the eye; holeRect(box, pm, margin): the part seen through an opening's box, both its
+//     faces (below)
 // ZONE_MARGIN: how much wider than its opening's own rectangle the part seen through it is (the station file's openings
 // lie a little inside the doorways' frames; and a room coming into view is drawn a moment before it shows, never after).
 // ZONE_DEPTH: the most openings looked through one past another; ZONE_PASSES: the most times one room is looked out of
@@ -48,6 +50,21 @@ export function screenRect(box, pm, margin = ZONE_MARGIN) {
   if (!any) return null;
   return [x0 - margin, y0 - margin, x1 + margin, y1 + margin];
 }
+// THE PART OF THE SCREEN SEEN THROUGH AN OPENING: an opening is a hole through a wall, its box as deep as the wall is
+// thick; whatever is seen through it is seen through both its faces (the side nearer the eye and the far side), so the
+// part of the screen it covers is where the two faces' rectangles overlap (not the rectangle of the whole box, which
+// seen slantwise takes in the wall's thickness too). The wall's thickness is the box's narrower way across the floor (x
+// or z: the station's openings are all in upright walls); a box as deep as it is wide could be either, and is taken
+// whole. A face wholly behind the eye (the eye in the opening or past it): the other face alone. -> [x0, y0, x1, y1] or
+// null
+export function holeRect(box, pm, margin = ZONE_MARGIN) {
+  const [lo, hi] = box, d = [0, 1, 2].map((i) => hi[i] - lo[i]), k = d[0] < d[2] ? 0 : d[2] < d[0] ? 2 : -1;
+  if (k < 0) return screenRect(box, pm, margin);
+  const face = (v) => { const a = lo.slice(), b = hi.slice(); a[k] = b[k] = v; return [a, b]; };
+  const r1 = screenRect(face(lo[k]), pm, margin), r2 = screenRect(face(hi[k]), pm, margin);
+  if (!r1 || !r2) return r1 || r2;
+  return cut(r1, r2);
+}
 // (two rectangles' overlap, or null; whether one lies within another; a box's distance from a point)
 export const cut = (a, b) => { const r = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]; return r[0] < r[2] && r[1] < r[3] ? r : null; };
 const within = (a, b) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
@@ -61,7 +78,7 @@ export function roomsSeen({ start, portals, eye, pm, shut = () => false, margin 
       if (shut(P)) continue;
       let next;
       if (boxDist(P.box, eye) < near) next = through;
-      else { const r = screenRect(P.box, pm, margin); next = r && cut(r, through); }
+      else { const r = holeRect(P.box, pm, margin); next = r && cut(r, through); }
       if (!next) continue;
       seen.add(other);
       const was = looked.get(other) || [];
