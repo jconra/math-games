@@ -94,13 +94,13 @@ test('the station chooses its rooms after its doors have moved each frame (the f
 });
 
 test('seen slantwise through a thick doorway: only what shows through both its faces, not the whole box\'s rectangle', async () => {
-  const { holeRect } = await import('../kit/seethrough.js');
+  const { holeRects } = await import('../kit/seethrough.js');
   // (a doorway through a wall 2 m thick, seen from off to one side; past it a hangar, and in the hangar's far wall an
   // opening that the slant of the doorway's sides hides, though it lies within the rectangle of the doorway's whole box)
   const door = box(-1.2, 1.2, 19, 21), far = box(16, 17.2, 39.8, 40.2);
   const P = [{ a: 'hall', b: 'hangar', box: door }, { a: 'hangar', b: 'hidden', box: far }];
   const eye = { x: -5, y: 1.6, z: 10 }, at = { x: 0, y: 1.6, z: 20 }, pm = camera(eye, at);
-  const whole = screenRect(door, pm), hole = holeRect(door, pm), target = screenRect(far, pm);
+  const whole = screenRect(door, pm), hole = holeRects(door, pm, eye).hole, target = screenRect(far, pm);
   assert.ok(whole && hole && target && cut(target, SCREEN), 'all on the screen');
   assert.ok(cut(whole, target), 'the far opening lies within the rectangle of the doorway\'s whole box');
   assert.ok(!cut(hole, target), 'but not within what shows through both its faces');
@@ -108,8 +108,22 @@ test('seen slantwise through a thick doorway: only what shows through both its f
   assert.ok(s.has('hangar') && !s.has('hidden'), [...s].join());
 });
 
-test('an opening as deep as it is wide is taken whole (its wall could run either way)', async () => {
-  const { holeRect } = await import('../kit/seethrough.js');
-  const pm = camera({ x: -5, y: 1.6, z: 10 }, { x: 0, y: 1.6, z: 20 }), sq = box(-1, 1, 19, 21);
-  assert.deepEqual(holeRect(sq, pm), screenRect(sq, pm));
+test('an opening as deep as it is wide is taken whole (its wall could run either way), as is one whose wall she stands in line with', async () => {
+  const { holeRects } = await import('../kit/seethrough.js');
+  const eye = { x: -5, y: 1.6, z: 10 }, pm = camera(eye, { x: 0, y: 1.6, z: 20 }), sq = box(-1, 1, 19, 21);
+  assert.deepEqual(holeRects(sq, pm, eye), { near: screenRect(sq, pm), hole: screenRect(sq, pm) });
+  const inLine = box(4, 6, 9.6, 10.4);
+  assert.deepEqual(holeRects(inLine, pm, eye), { near: screenRect(inLine, pm), hole: screenRect(inLine, pm) });
+});
+
+test('the room just past an opening is drawn when the opening\'s near side shows, though its far side is off the screen (its floor and frame may lie in the opening)', async () => {
+  const { holeRects } = await import('../kit/seethrough.js');
+  // (a doorway in the hallway's right-hand wall, a metre thick, near the edge of the screen: its near side on the
+  // screen, its far side off it, so nothing shows through both; but the side room's own threshold, in the doorway, does)
+  const eye = { x: 0, y: 1.6, z: 0 }, at = { x: 0, y: 1.6, z: 10 }, pm = camera(eye, at, 50);
+  const door = box(1, 1.5, 0.9, 1.6), R = holeRects(door, pm, eye);
+  assert.ok(R.near && cut(R.near, SCREEN), 'its near side on the screen');
+  assert.ok(!R.hole || !cut(R.hole, SCREEN), 'nothing through both sides on the screen');
+  const s = seenFrom(eye, at, { fov: 50, portals: [{ a: 'hall', b: 'side', box: door }, { a: 'side', b: 'beyond', box: box(4, 4.4, 0, 2) }] });
+  assert.ok(s.has('side') && !s.has('beyond'), [...s].join());
 });
