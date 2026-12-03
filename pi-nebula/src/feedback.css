@@ -1,0 +1,50 @@
+/* PI NEBULA'S LOOK FOR MATHWOOD'S FEEDBACK PIECES (src/feedback.js): the thumbs chip when a job is put away or a run
+   comes home, and the crew screen's Tell us sheet (its note box and the share switch). The station's look, as the job
+   panel's (src/jobs/jobs.css) and the crew screen's (src/ui/title.css): dark glass, off-white words, ONE orange accent,
+   every frame eight-sided. Mathwood's own stylesheet for these (mathwood-valley/src/ui/flag.js ensureCss) is still
+   on the page: each rule here is one step more particular than the one it replaces. */
+
+/* ── the thumbs chip: "Did you like the galley kitchen?" and a thumb each way ── */
+.bmfb-rate.pnfb {
+  --cut: 12px; --oct: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+  gap: 10px; padding: 7px 8px 7px 18px; border: 0; border-radius: 0; clip-path: var(--oct);
+  background: rgba(15, 19, 25, 0.92); box-shadow: inset 0 0 0 1.5px rgba(196, 220, 240, 0.36);
+  color: #eef1f4; font: 600 15px/1.2 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif; letter-spacing: 0.01em;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+.bmfb-rate.pnfb button { --cut: 8px; width: 44px; height: 36px; border: 0; border-radius: 0; clip-path: var(--oct); color: #eef1f4;
+  background: rgba(40, 47, 56, 0.95); box-shadow: inset 0 0 0 1.5px rgba(196, 220, 240, 0.36); }
+.bmfb-rate.pnfb button:hover, .bmfb-rate.pnfb button:focus-visible { background: #ff8f2e; color: #1c1205; outline: none; }
+.bmfb-rate.pnfb svg { width: 19px; height: 19px; }
+/* (a phone: the chip never wider than the screen; a long job's words wrap onto two lines beside the thumbs) */
+@media (max-width: 760px), (max-height: 480px) {
+  .bmfb-rate.pnfb { font-size: 14px; white-space: normal; width: max-content; max-width: calc(100vw - 24px); padding-left: 14px; }
+  .bmfb-rate.pnfb span { flex: 1 1 auto; min-width: 0; }
+  .bmfb-rate.pnfb button { flex: none; width: 48px; height: 42px; }
+}
+
+/* ── Tell us, on the crew screen: the sheet is the Grown-ups corner's (title.css .cst-sheet, .cst-card); in it
+   Mathwood's note box, open, and its share switch ── */
+.pnfb-card { width: min(560px, 100%); }
+.pnfb-card > p { margin-bottom: 14px; }
+.pnfb-card .bmfb-tell { gap: 8px; padding: 0; border: 0; border-radius: 0; background: none; }
+.pnfb-card .bmfb-tell textarea { min-height: 120px; padding: 10px 12px; font: 400 16px/1.4 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+  color: var(--ink); background: #0c0f13; border: 1px solid var(--line); border-radius: 0; }
+.pnfb-card .bmfb-tell textarea::placeholder { color: var(--faint); }
+.pnfb-card .bmfb-tell textarea:focus { outline: 2px solid var(--focus); outline-offset: 0; }
+.pnfb-card .bmfb-tell small.bmfb-nonames { margin-top: 0; font-size: 13px; color: var(--dim); }
+.pnfb-card .bmfb-tell .bmfb-row { gap: 14px; flex-wrap: wrap; }
+.pnfb-card .bmfb-tell button { --cut: 9px; height: 42px; padding: 0 24px; font: 800 14px/1 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 0; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); cursor: pointer; }
+.pnfb-card .bmfb-tell button:hover { background: #ffa24f; }
+.pnfb-card .bmfb-tell .bmfb-what { font-size: 13px; color: var(--faint); }
+.pnfb-card .bmfb-tell .bmfb-sent { color: #59d68b; font-weight: 700; }
+/* the share switch: a row with its state in words, the orange bar while it is on */
+.pnfb-card .pnfb-share { --cut: 10px; display: block; width: 100%; margin-top: 18px; padding: 12px 16px; text-align: left; cursor: pointer;
+  font: 600 15px/1.35 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink);
+  background: rgba(40, 47, 56, 0.6); border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px var(--line);
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }
+.pnfb-card .pnfb-share[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--accent), inset 0 0 0 1px var(--line); }
+.pnfb-card .pnfb-share:hover { box-shadow: inset 4px 0 0 var(--accent), inset 0 0 0 1px var(--line-hi); }
+.pnfb-card .pnfb-share[aria-pressed="false"]:hover { box-shadow: inset 0 0 0 1px var(--line-hi); }
+.pnfb-card .pnfb-share small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--dim); }

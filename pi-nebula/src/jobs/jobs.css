@@ -275,3 +275,25 @@
 @media (max-width: 640px) { .pnj[data-key^="payout"] .pnj-chart.is-slip { font-size: 14.5px; gap: 3px 10px; } }
 /* a card with its map and four answers under it, on a short screen: the map smaller, so the answers are in view */
 @media (max-height: 780px) and (min-width: 641px) { .pnj[data-job="pilot"] .pnj-pic.is-lead:not(.is-tap) svg { max-height: 170px; } }
+/* ── "Is this question confusing?", folded at the foot of Help (src/jobs/panel.js; what it sends: src/feedback.js):
+   a line that opens a short note box, the no-names line, and Send ── */
+.pnj-flag { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; padding-top: 8px; border-top: 1px solid rgba(196, 220, 240, 0.16); }
+.pnj .pnj-flagbtn { display: flex; align-items: center; gap: 10px; padding: 4px 2px; text-align: left; font-size: 14px; font-weight: 600; color: var(--dim); }
+.pnj .pnj-flagbtn::before { content: ''; flex: none; width: 7px; height: 7px; margin: 0 2px 0 3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 0.2s; }
+.pnj .pnj-flagbtn[aria-expanded="true"]::before { transform: rotate(45deg); }
+.pnj .pnj-flagbtn small { margin-left: auto; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.pnj .pnj-flagbtn:hover, .pnj .pnj-flagbtn[aria-expanded="true"] { color: var(--ink); }
+.pnj-flagbox { display: flex; flex-direction: column; gap: 6px; }
+.pnj-flagbox[hidden] { display: none; }
+.pnj-flagbox textarea { width: 100%; min-height: 64px; resize: vertical; padding: 8px 10px; font: 400 15px/1.35 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+  color: var(--ink); background: #0c0f13; border: 1px solid var(--line); border-radius: 0; user-select: text; -webkit-user-select: text; }
+.pnj-flagbox textarea::placeholder { color: var(--faint); }
+.pnj-flagbox textarea:focus { outline: 2px solid var(--focus); outline-offset: 0; }
+.pnj-flagsmall { font-size: 12.5px; color: var(--dim); }
+.pnj-flagrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.pnj .pnj-flagsend { height: 36px; padding: 0 18px; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent); clip-path: var(--oct); --cut: 8px; }
+.pnj .pnj-flagsend:hover { background: #ffa24f; }
+.pnj-flagwhat { font-size: 12.5px; color: var(--faint); }
+.pnj-flagwhat.is-sent { color: var(--good); font-weight: 700; }
+/* (a phone: 16px in the box, so the page is not zoomed in as it is typed in) */
+@media (max-width: 640px), (pointer: coarse) { .pnj-flagbox textarea { font-size: 16px; } }

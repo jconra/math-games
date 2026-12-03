@@ -20,6 +20,14 @@
 //                    itself, has an X, and Esc closes it. Using it never costs credits.
 //   Levels           left of Help: the job's levels to ask and keep to these levels (ui/levels.js), over the panel,
 //                    which keeps no keys while it is up; the card is dealt again when it closes, if the level moved
+//   "Is this question confusing?"   at the foot of Help, folded (the game's maker, 2026-12-02, on sending feedback
+//                    home as Mathwood Valley does: "Yeah lets do it"): a short note box ("Please don't put names in
+//                    here.") and Send, which sends the card on screen as Mathwood's help menu sends its question (the
+//                    job, what was asked, the choices, what was picked, the right answer, the kind of math and the
+//                    level: Mathwood's src/ui/flag.js questionOf, src/helpplan.js reportOf; src/feedback.js here). An
+//                    empty box still sends the mark. Once something is typed, the card it is about is held, so a new
+//                    card sliding in meanwhile is not the one sent. Keys typed in the box never reach the game or
+//                    the card (flag.js stops them first: no 1 to 4, no H, no Esc but to let go of the box)
 //
 //   const J = openPanel(root, { job, crew, live, onClose, onSave, onCredits })    J.close(), J.state() (for rigs),
 //   J.pick(i), J.help(), J.step(dir). live: a function giving what the job's props are doing right now (the smelter's
@@ -47,6 +55,7 @@ import { openLongWork } from '../../../mathwood-valley/src/ui/longwork.js';
 import { workOf, sumWords } from '../../../mathwood-valley/src/math/longwork.js';
 import { openJobLevels } from '../ui/levels.js';
 import { priceChart, metalDot } from '../pricechart.js';
+import { NO_NAMES, flagReport, cardInfo } from '../feedback.js';
 
 const CSS = new URL('./jobs.css', import.meta.url).href;
 export function ensureCss() {
@@ -82,6 +91,14 @@ export function openPanel(root, { job, crew, live = null, pay = true, onClose = 
         <header><b class="pnj-htitle">Help</b><button type="button" class="pnj-hx" aria-label="Close the help (Esc)">&#10005;</button></header>
         <div class="pnj-pic"></div><p class="pnj-hline"></p><ol class="pnj-steps"></ol>
         <button type="button" class="pnj-paper">Work it out on paper</button>
+        <div class="pnj-flag" data-bmfb-form="1">
+          <button type="button" class="pnj-flagbtn" aria-expanded="false"><span>Is this question confusing?</span><small>Tell us</small></button>
+          <div class="pnj-flagbox" hidden>
+            <textarea maxlength="300" data-bmfb-type="1" placeholder="What was confusing? (or leave it empty and just press Send)" aria-label="What was confusing"></textarea>
+            <small class="pnj-flagsmall">${esc(NO_NAMES)}</small>
+            <div class="pnj-flagrow"><button type="button" class="pnj-flagsend" data-bmfb-send="1">Send</button><span class="pnj-flagwhat">The question is sent with it.</span></div>
+          </div>
+        </div>
       </aside>
     </section>`;
   root.appendChild(el);
@@ -410,11 +427,33 @@ export function openPanel(root, { job, crew, live = null, pay = true, onClose = 
     helpBtn.setAttribute('aria-pressed', String(helpOn));
     // (help opens under the answers: on a tall card, the dock's with its picture, below the panel's fold, so it is
     // brought into view)
-    if (helpOn) { helped = true; helpBtn.classList.remove('is-nudge'); fillHelp(); requestAnimationFrame(() => { if (helpOn) helpEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); } else closeSheet();
+    if (helpOn) { helped = true; helpBtn.classList.remove('is-nudge'); if (!flagArea.value.trim()) flagFold(false); fillHelp(); requestAnimationFrame(() => { if (helpOn) helpEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); } else closeSheet();
     return helpOn;
   }
   helpBtn.addEventListener('click', () => help());
   $('.pnj-hx').addEventListener('click', () => help(false));
+  // ── "Is this question confusing?", folded at Help's foot (its words and what it sends: src/feedback.js) ──
+  const flagBtn = $('.pnj-flagbtn'), flagBox = $('.pnj-flagbox'), flagArea = flagBox.querySelector('textarea'), flagWhat = $('.pnj-flagwhat');
+  let flagHeld = null;      // (the card the note is about, held once something is typed in the box)
+  const flagNow = () => (q ? cardInfo(q, job, q.level && q.level.id === 'payout' ? null : E.level(crew, job)) : null);
+  // (the box takes the keys by itself only where there is a mouse: on a phone the keyboard comes up when it is tapped)
+  const touchOnly = () => { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch (e) { return false; } };
+  function flagFold(open) {
+    flagBox.hidden = !open; flagBtn.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    flagWhat.textContent = 'The question is sent with it.'; flagWhat.classList.remove('is-sent');
+    // (the whole form brought into view at once, Send too: a smooth scroll is cut short by the box taking the keys)
+    flagBox.scrollIntoView({ block: 'nearest' });
+    if (!touchOnly()) setTimeout(() => { if (!flagBox.hidden) { flagArea.focus({ preventScroll: true }); flagBox.scrollIntoView({ block: 'nearest' }); } }, 30);
+  }
+  flagBtn.addEventListener('click', () => flagFold(flagBox.hidden));
+  flagArea.addEventListener('input', () => { const typed = !!flagArea.value.trim(); if (typed && !flagHeld) flagHeld = flagNow(); else if (!typed) flagHeld = null; });
+  $('.pnj-flagsend').addEventListener('click', () => {
+    const info = flagHeld || flagNow(); if (!info) return;
+    flagReport(card, info, flagArea.value);
+    flagArea.value = ''; flagHeld = null;
+    flagWhat.textContent = 'Sent, thank you!'; flagWhat.classList.add('is-sent');
+  });
   // Mathwood's worked sheet, on the question's own sums (it stays as a small note once worked)
   function closeSheet() { if (sheet) { try { sheet.close(); } catch (e) { /* gone */ } sheet = null; } }
   $('.pnj-paper').addEventListener('click', () => {
@@ -461,6 +500,8 @@ export function openPanel(root, { job, crew, live = null, pay = true, onClose = 
       key: q && q.order.key, facts: q && q.order.facts, tap: q && q.order.tap ? { map: q.order.tap.map, at: q.order.tap.at } : null,
       right: q ? q.order.coins.findIndex((c) => c.good) : -1, busy, waiting: answers.classList.contains('is-waiting'), help: helpOn, done: q && q.done, credits: E.credits(crew), sheet: !!sheet,
       // (the rigs: the worked sheet's own state, its step and its answers; the card's tip)
-      paper: sheet && sheet.state ? sheet.state() : null, tip: q ? q.order.tip || null : null }),
+      paper: sheet && sheet.state ? sheet.state() : null, tip: q ? q.order.tip || null : null,
+      // (the rigs: the confusing-question form at Help's foot, open or not, and a card held for its note)
+      flag: { open: !flagBox.hidden, held: flagHeld ? flagHeld.text : null } }),
   };
 }

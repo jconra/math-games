@@ -22,6 +22,7 @@ import { pictureFor, picKey, coming, onPicture, wantPicture, keepPictures, kit, 
 import { bindTurn } from './turn.js';
 import { ROWS, step, withPart, withColour, withLook, isMade, skinInRange, brings, ownFor } from '../maker.js';
 import { SIZES, BAND_COLOURS } from '../../kit/crew.js';
+import { tellFoot, openTell, SHARE_INTRO } from '../feedback.js';
 
 const P = 'cst';
 const SHEET = new URL('./title.css?v=8', import.meta.url).href;
@@ -238,6 +239,8 @@ const theme = {
     </div>`;
   },
   actions: {
+    // Tell us (or the maker's note): its sheet over the screen, the keyboard put back on the button when it closes
+    tellus(ctx) { openTell(ctx.el, { onClose: () => ctx.focusKey('tellus', false) }); },
     // the job levels (ui/levels.js), for the chosen crew member: every job with questions, a tab each
     joblevels(ctx) {
       const p = ctx.current();
@@ -320,6 +323,8 @@ const theme = {
     keepPictures(ctx.players.map((x) => x.look));
     onKit(() => { if (ctx.S.view !== 'new' && ctx.current()) ctx.keepFocus(() => ctx.draw.panel()); });
   },
+  // TELL US (2026-12-02, src/feedback.js): at the foot beside Grown-ups, a sheet with a note box and the share switch
+  foot: () => tellFoot(P),
   grownLine: (p) => esc(aboard(p.last)),
   grownFacts: (p, ctx) => `<dt>Joined</dt><dd>${esc(day(p.made))}</dd>${ctx.difficultyFacts(p)}`,
   icons: {
@@ -353,7 +358,8 @@ const theme = {
     makeFirst: 'Make a crew member first',
     loading: 'Powering up',
     ready: 'Station ready',
-    grownIntro: 'Who is on the crew. Everything stays on this device; nothing is sent anywhere.',
+    // (what is sent home, since 2026-12-02: src/feedback.js)
+    grownIntro: SHARE_INTRO,
     noPlayers: 'No crew yet.',
     saved: 'The crew is saved in this browser.',
     blocked: 'This browser is blocking saves, so the crew lasts only until this tab closes.',

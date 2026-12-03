@@ -23,6 +23,8 @@
 //   ?music=1|0           the station's music on or off, remembered in this browser (off at first: src/music/switch.js;
 //                        on, src/music/game.js is loaded); ?notes=live with it: every note made live, not pre-rendered
 import * as THREE from 'three';
+// (first: Mathwood's feedback pieces, whose key guard for the note boxes goes on before any of the game's key listeners)
+import { startFeedback } from './feedback.js';
 import { GAME_NAME } from './name.js';
 import * as save from './save.js';
 import { showTitle } from './ui/title.js';
@@ -68,6 +70,7 @@ import { pointGap } from '../kit/forkliftround.js';
 import { STORE } from '../kit/places-plan.js';
 import { musicWanted } from './music/switch.js';
 import { makeUsable } from './usable.js';
+import { MISSIONS, contractOf } from './missions.js';
 
 const LOAD_BYTES = 'calc-station.load.bytes';   // (the bytes the last whole load came to, for the loading strip)
 // (THE MAKER FIRST, in boot: the longest the station waits for the character maker's own files)
@@ -262,6 +265,17 @@ async function boot() {
   // (each crew member's best official lap kept with them; the best on this device on the board by the forklift's bay)
   lap = GAME.lap = makeCargoLap({ W, forklift, cargo, run: supply, people: () => people, crew: () => GAME.player, save: (p) => save.save(p), crews: () => save.load() });
 
+  // ── what is sent home (src/feedback.js: Mathwood's feedback module): the play events while the share switch is on,
+  // a thumbs chip when a job is put away or a run comes home; crew members go by their number on the crew screen ──
+  let crewNoOf = null, crewNoIs = null;
+  const crewNow = () => GAME.player || (GAME.T && GAME.T.player ? GAME.T.player() : null);   // (on the crew screen: the one chosen)
+  const crewNo = () => {
+    const p = crewNow(); if (!p) return null;
+    if (crewNoOf !== p.id) { crewNoOf = p.id; try { const i = save.load().findIndex((x) => x.id === p.id); crewNoIs = i >= 0 ? i + 1 : null; } catch (e) { crewNoIs = null; } }
+    return crewNoIs;
+  };
+  const fb = GAME.fb = startFeedback({ GAME, W, jobs, mission, crew: crewNow, crewNo, runs: MISSIONS, runOf: () => contractOf(GAME.player) });
+
   // ── the menu button while walking (a phone has no Escape key) ─────────────────────────────────────────────────
   const menu = document.createElement('button');
   menu.className = 'hud-menu'; menu.type = 'button'; menu.textContent = 'Crew'; menu.hidden = true;
@@ -342,6 +356,7 @@ async function boot() {
       if (busy && !shift) shift = { id: jobs.near, credits: credits(GAME.player) };
       else if (!busy && shift) { if (credits(GAME.player) > shift.credits) news.add({ kind: 'player', player: GAME.player.name, job: JOB_WORDS[shift.id] || 'galley' }); shift = null; }
     }
+    fb.update();      // (a job put away or a run home: its play event and its thumbs chip; the frame rate)
     eyes.length = 0; shipEyes.length = 0;
     if (GAME.mode === 'play' && P) { eyes.push(P.pos); shipEyes.push(P.pos); }
     if (people) { eyes.push(...people.eyes()); people.onWays(shipEyes); }

@@ -17,6 +17,7 @@
 //                                 stands still at the job and jobs.aim(camera) frames the job's props)
 //   jobs.aim(camera, dt)          the camera while a job is up: through the player's eyes, at the counter or desk
 //   jobs.close()                  (the crew screen: the panel goes)
+//   jobs.active()                 the id of the job being worked just now, or null (src/feedback.js: a job put away)
 //   jobs.start(id) / jobs.panel / jobs.spots / jobs.near   for the rigs (GAME.jobs); jobs.antenna: the antenna on the roof
 //                                 as it stands (src/jobs/antennalink.js standingAntenna)
 //
@@ -352,7 +353,9 @@ export function startJobs({ W, walls, input = null, usable = null, crew = () => 
   const control = (dt, P) => (panel && at && at.job.game && panel.control ? panel.control(dt, P) : null);
   // (the rings and signs put away while a ship is out on a trip, where the station is not: src/trip.js)
   const show = (on) => { group.visible = !!on; };
-  const api = { show, update, aim, close, start, control, spots, missing, antenna: standing, near: null, nearJobs: [], panel: null, crane: null, busy: () => !!panel, inEyes, faceOf: () => (at ? at.heading : null), get link() { return link; },
+  const api = { show, update, aim, close, start, control, spots, missing, antenna: standing, near: null, nearJobs: [], panel: null, crane: null, busy: () => !!panel, inEyes,
+    // (the job being worked just now, by its id: its panel, Mathball, the crane's seat; null with none: src/feedback.js)
+    active: () => (panel && at ? at.job.id : null), faceOf: () => (at ? at.heading : null), get link() { return link; },
     // (the wallet shown again: credits spent on a ship, src/mission.js; a job's second button, for the rigs)
     wallet: showWallet, get more() { return moreNow ? { words: moreNow.words, small: moreNow.small || '', on: moreNow.on } : null; }, swap: (how) => (at && at.job.id === 'crane' && panel ? (swapCrane(at, crew(), craneDone, how), true) : false) };
   return api;
