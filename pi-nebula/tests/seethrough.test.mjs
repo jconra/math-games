@@ -83,3 +83,12 @@ test('a doorway beside her, mostly behind her, its far edge a hand in front of h
   const through = screenRect(box(-1, 1, 9.5, 10.5), camera(eye, { x: 0, y: 1.6, z: 30 }));
   assert.ok(through && cut(through, SCREEN));
 });
+
+test('the station chooses its rooms after its doors have moved each frame (the frame a shut door begins to open, what is behind it drawn)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/station.js', import.meta.url), 'utf8'), f = src.slice(src.indexOf('function frame('));
+  const doors = f.indexOf('updateDoors(ONE, best'), zones = f.indexOf('updateZones(built, W0.seenFrom');
+  assert.ok(doors > 0 && zones > 0, 'both in the frame');
+  assert.ok(zones > doors, 'the rooms chosen after the doors move');
+  assert.ok(f.indexOf('if (W0.rooms)') > zones && f.indexOf('draw(dt)') > f.indexOf('if (W0.rooms)'), 'the last word on the rooms after, and the drawing after that');
+});

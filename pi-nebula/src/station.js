@@ -314,9 +314,6 @@ export async function loadStation({ canvas, quality = null, rig = false, room = 
   function frame(dt, now, eyes = null) {
     U.time.value = now;
     resize();
-    if (built.zones.length > 1) updateZones(built, W0.seenFrom || camera.position, RANGE, camera, R.portals);
-    if (W0.alone) for (const z of built.zones) z.group.visible = W0.alone.has(z.id);
-    if (W0.rooms) for (const z of built.zones) z.group.visible = !!W0.rooms(z, z.group.visible);
     if (dust.visible) dust.userData.update(dt, camera.position);
     sky.update(dt);
     // each door opens for whoever is nearest it (the kit's doors sense one point at a time); a door in keepShut (one
@@ -327,6 +324,11 @@ export async function loadStation({ canvas, quality = null, rig = false, room = 
       if (eyes) for (const e of eyes) { const d = e.distanceToSquared(D.sense); if (d < bd) { bd = d; best = e; } }
       ONE[0] = D; updateDoors(ONE, best, dt, keepShut.has(D) ? 'shut' : 'auto');
     }
+    // the rooms drawn: chosen after the doors have moved this frame (polish 1: chosen before, the frame a shut door
+    // began to open showed its first crack with nothing drawn behind it)
+    if (built.zones.length > 1) updateZones(built, W0.seenFrom || camera.position, RANGE, camera, R.portals);
+    if (W0.alone) for (const z of built.zones) z.group.visible = W0.alone.has(z.id);
+    if (W0.rooms) for (const z of built.zones) z.group.visible = !!W0.rooms(z, z.group.visible);
     // (what glides by itself, the big scanner's ring: by the clock, and only in a room that is being drawn)
     updateGlides(built, now);
     draw(dt);
