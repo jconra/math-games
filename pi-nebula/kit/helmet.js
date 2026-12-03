@@ -15,10 +15,11 @@
 // JUST BIG ENOUGH (round two; the game's maker: "The helmet should be just big enough for the head (Like the one on the far
 // right). The helmet in the video looks too big"): his pilot helmet's size and place on each head the game has, in each
 // space suit, worked out ahead into a file beside it (fitsFile, assets/crew/helmet_pilot.fits.json; ~/pw/space-math/
-// rigs/suits-2): every head given the room the far-right one on his sheet had (head t9, the women's suit, 0.4308 as made),
-// 2.8 cm round the head's own shape at its nearest, and 8 mm round its points bound partly to the neck wherever every
-// pose worn outside puts them (the clips; looking round, up and down; a nod), its middle moved about the head to where it
-// can be smallest. A head or suit not in the file is fitted as above (a head added later: the test of the file says so).
+// rigs/suits-2): each the size for its head that the far-right one on his sheet is for hers (head t9, the women's suit,
+// 0.4308 as made), unless that leaves a point of the head (those partly on the neck wherever every pose worn outside puts
+// them: the clips; looking round, up and down; a nod) less than 8 mm inside it: then the least that gives them that (the
+// file's `cannot`). Its middle is set where the head's nearest point is farthest from it. A head or suit not in the file
+// is fitted as above (a head added later: the test of the file says so).
 // HAIR STAYS INSIDE (the brief: "never poking out"): the hair is bound to the Head bone alone, so where each of its points
 // lies in the helmet never changes: every hair triangle with a point outside THE INSIDE (or below the helmet, out of its
 // opening) is left out of that person's hair, as the helmet goes on, and again each time the hair's fit is made again
