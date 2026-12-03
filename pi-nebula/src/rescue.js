@@ -63,7 +63,8 @@
 //       recipe (the crew member's own look, src/looks.js recipeOf), settings, onSettings, dash, run, onLock(up) (a pod's
 //       lock up or put away), busy(id) (a place the crew aboard are in), crewAt() (the crew aboard: where they stand, in
 //       the world, [{ x, y, z, walking }]), walking() (the crew member is on foot out here), outside() (and outside the
-//       cabin), eyes() (people on foot in the rooms as the ship is parked, where they are there: the cabin's doors open
+//       cabin), medicRecipe() (her paramedic's look, when the paramedic's job is the crew's: their space suit made ahead on a
+//       world with no air), eyes() (people on foot in the rooms as the ship is parked, where they are there: the cabin's doors open
 //       for them) }
 //   site.ready / site.failed          made (unseen), or it could not be
 //   site.open(view)                   as the wormhole's colours are all round: the planet shown, the ship above it
@@ -172,9 +173,17 @@ export function makeSite(ctx, opts = {}) {
     st.times.made = Math.round(performance.now() - t0);
     st.ready = true;
     // (someone asleep in each pod, one after another: the crew kit is the game's own; then the ground to walk on)
-    // (on a world with no air they sleep in the space suit: src/suits.js)
+    // (on a world with no air they sleep in the space suit: src/suits.js; the wardrobe made now, src/planet/suitup.js)
+    if (land.kind.air === false && lib) wardrobe = makeWardrobe({ lib, medic: null, air: false, makeCrew });
     const filled = pods && lib ? pods.fill(lib, { suited: land.kind.air === false }).catch((e) => console.error('rescue: the sleepers did not come', e)) : Promise.resolve();
     await filled;
+    // (the bodies the wardrobe will want made ahead, unseen, as the sleepers are: their own clothes, her suit, her
+    // paramedic's suit; making one holds a phone's page up to half a second)
+    if (wardrobe && !st.closed) {
+      if (pods) for (const p of pods.pods) if (p.sleeper && p.sleeper.suited) wardrobe.prepare(p.sleeper.own, { far: true });
+      if (opts.recipe) wardrobe.prepare(opts.recipe, { suited: true });
+      const mr = !iMedic && opts.medicRecipe ? opts.medicRecipe() : null; if (mr) wardrobe.prepare(mr, { suited: true });
+    }
     if (!st.closed && pods) await makeGround();
   })().catch((e) => { fail(e); st.failed = true; });
   // (for a rider the arrow and the radar are drawn nowhere: her pilot's own sight)
@@ -199,8 +208,8 @@ export function makeSite(ctx, opts = {}) {
       shades = makePeopleShadows({ ground: planet.ground });
       // (SPACE SUITS on a world with no air, src/suits.js: everyone who goes out but the androids, changed in the airlock
       // as its doors cycle; her own figure's suit made ready now: src/planet/suitup.js)
-      if (land.kind.air === false && lib) {
-        wardrobe = makeWardrobe({ lib, medic, air: false, makeCrew });
+      if (wardrobe) {
+        wardrobe.medic = medic;
         wardrobe.add('player', { recipe: opts.recipe, c: F.player.c, worn: 'own', pos: () => F.player.pos, wear: (c2) => F.wear(c2), active: () => !!(opts.walking && opts.walking()) && st.footPut });
       }
       rescued = makeRescued({ pods, medic, walls: F.walls, scene: carrier, sunAt: planet.ground.sunAt, busy: (id) => !!(opts.busy && opts.busy(id)), crew: () => (opts.crewAt ? opts.crewAt() : []), wardrobe });

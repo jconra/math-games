@@ -163,3 +163,22 @@ test('the pilot helmet\'s inside, worked out ahead into a file beside it, is the
   assert.ok(C.rim.every((y) => y >= 0 && y < E.centre[1]), 'its opening\'s edge under its middle all round');
   assert.ok(existsSync(new URL('../assets/crew/' + E.file, import.meta.url)));
 });
+
+test('the wardrobe\'s bodies made ahead (unseen, while the jump is worked out) are the ones taken, not made again', { skip: SKIP }, async () => {
+  const THREE = await import('three');
+  const { makeWardrobe } = await import('../src/planet/suitup.js');
+  const lib = { entry: (k, id) => CREW.parts[k].find((s) => s.id === id) }, make = bodyMaker(THREE), made = [];
+  const counting = async (l, r, o) => { const b = await make(l, r, o); made.push(r.suit); return b; };
+  const W = makeWardrobe({ lib, medic: null, air: false, makeCrew: counting });
+  const own = { suit: 'atlantis1', head: 't5', hair: 'crop' }, her = { suit: 'atlantis2', head: 't3', hair: 'ponytail' };
+  assert.equal(W.prepare({ suit: 'androidDock', head: 'androidDock' }, { suited: true }), null, 'an android: none');
+  await W.prepare(own, { far: true }); await W.prepare(her, { suited: true });
+  assert.deepEqual(made, ['atlantis1', 'spaceWoman']);
+  const sleeper = await make(null, suitRecipe(own, skeletonOf), { far: true }), first = await make(null, her);
+  W.add('rescued 0', { recipe: own, c: sleeper, worn: 'suit', far: true, pos: () => null, wear() {} });
+  W.add('player', { recipe: her, c: first, worn: 'own', pos: () => null, wear() {} });
+  await W.ready('rescued 0'); await W.ready('player');
+  assert.equal(W.stats.ahead, 2); assert.equal(made.length, 2, 'nothing made again');
+  assert.equal(W.of('rescued 0').other.recipe.suit, 'atlantis1'); assert.equal(W.of('player').other.recipe.suit, 'spaceWoman');
+  assert.equal(W.of('player').other.recipe.helmet, HELMET.worn);
+});

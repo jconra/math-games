@@ -37,6 +37,9 @@ export const HELMETS = {
 // THE FIT (m): the room to spare round the head inside it; how far over the collar's rim (and over the cloth round its
 // ring) its bottom stands; the sizes tried (the pilot helmet's, unscaled 0.86 m across), and the table's rays
 export const HELMET_FIT = { clear: 0.008, over: 0.004, lat: 25, lon: 48, below: 0.03 };
+// (the fit's search asks every this many head points; the size it finds is then checked on every point: on a phone the
+// whole search took a third of a second a person, CPU slowed 4 times)
+const FIT_EVERY = 5;
 
 // ── THE INSIDE ────────────────────────────────────────────────────────────────────────────────────────────────────
 const dirOf = (i, j, lat, lon) => { const a = -Math.PI / 2 + (i / (lat - 1)) * Math.PI, b = (j / lon) * 2 * Math.PI; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
@@ -237,15 +240,18 @@ export function fitOf(c, H) {
   const mid = box.isEmpty() ? [0, 0.11, -0.015] : box.getCenter(new THREE.Vector3()).toArray();
   // (does it fit at this size, its own origin (its bottom's middle) at `o` in the head's frame: every head point above the
   // opening's edge on its side (and F.below over it: the neck under the opening is not asked to be) inside, room to spare)
-  const fits = (s, o) => {
-    for (let i = 0; i < pts.length; i += 3) {
+  // (the search asks every `every`-th point only (a phone's time: FIT_EVERY), the size found then checked on them all and
+  // grown a little at a time until they all are inside)
+  const fits = (s, o, every = 1) => {
+    for (let i = 0; i < pts.length; i += 3 * every) {
       const p = [(pts[i] - o[0]) / s, (pts[i + 1] - o[1]) / s, (pts[i + 2] - o[2]) / s];
       if (p[1] < rimAt(H, p) + F.below / s) continue;
       if (!insideOf(H, p, s)) return false;
     }
     return true;
   };
-  const least = (o) => { let lo = E.sizes[0], hi = E.sizes[1]; if (fits(lo, o(lo))) return lo; if (!fits(hi, o(hi))) return hi; for (let it = 0; it < 16; it++) { const m = (lo + hi) / 2; if (fits(m, o(m))) hi = m; else lo = m; } return hi; };
+  const least = (o, every = FIT_EVERY) => { let lo = E.sizes[0], hi = E.sizes[1]; if (fits(lo, o(lo), every)) return lo; if (!fits(hi, o(hi), every)) return hi; for (let it = 0; it < 12; it++) { const m = (lo + hi) / 2; if (fits(m, o(m), every)) hi = m; else lo = m; } return hi; };
+  const sure = (b, o) => { let s = b.scale; for (let k = 0; k < 40 && !fits(s, o(s)); k++) s = Math.min(E.sizes[1], s * 1.005); return { scale: s, base: o(s) }; };
   let best = null;
   if (E.sits === 'ring') {
     // ON THE RING: its bottom's middle over the collar's ring, or forward of it toward the face as far as the collar's ring
@@ -253,21 +259,25 @@ export function fitOf(c, H) {
     const rimPts = [];
     if (C && C.wall) { const k = Math.max(0, Math.min(C.ny - 1, Math.round((ring[1] - C.y0) / C.step))); C.wall[k].forEach((r, j) => { if (r < Infinity) { const th = -Math.PI + (j + 0.5) * 2 * Math.PI / C.nt; rimPts.push([C.cx[k] + r * Math.sin(th), C.cz[k] + r * Math.cos(th)]); } }); }
     const holds = (s, o) => rimPts.every(([x, z]) => Math.hypot((x - o[0]) / (s * MADE.narrow), (z - o[2]) / s) <= E.ring - 0.005 / s);
+    let bestO = null;
     for (const dz of [0, 0.01, 0.02, 0.03, 0.04]) {
       const o = () => [ring[0], ring[1] + F.over, ring[2] + dz], s = least(o);
       if (!holds(s, o())) continue;
-      if (!best || s < best.scale - 1e-3) best = { scale: s, base: o() };
+      if (!best || s < best.scale - 1e-3) { best = { scale: s, base: o() }; bestO = o; }
     }
-    if (!best) { const o = () => [ring[0], ring[1] + F.over, ring[2]]; best = { scale: least(o), base: o() }; }
+    if (!best) { bestO = () => [ring[0], ring[1] + F.over, ring[2]]; best = { scale: least(bestO), base: bestO() }; }
+    best = sure(best, bestO);
   } else {
     // ON THE HEAD (a helmet made to be worn on a head, his pilot helmet): its hollow's middle at the head's, moved a little
     // up or down and back or forth to the place it fits smallest; then, of those near the least, the lowest-reaching (its
     // bottom nearest the ring)
-    for (const dy of [-0.04, -0.02, 0, 0.02, 0.04]) for (const dz of [-0.03, -0.015, 0, 0.015, 0.03]) {
+    let bestO = null;
+    for (const dy of [-0.04, -0.02, 0, 0.02]) for (const dz of [-0.02, 0, 0.02]) {
       const o = (s) => [mid[0] - E.centre[0] * s, mid[1] + dy - E.centre[1] * s, mid[2] + dz - E.centre[2] * s];
       const s = least(o), b = o(s);
-      if (!best || s < best.scale - 1e-3 || (Math.abs(s - best.scale) <= 1e-3 && Math.abs(b[1] - ring[1]) < Math.abs(best.base[1] - ring[1]))) best = { scale: s, base: b };
+      if (!best || s < best.scale - 1e-3 || (Math.abs(s - best.scale) <= 1e-3 && Math.abs(b[1] - ring[1]) < Math.abs(best.base[1] - ring[1]))) { best = { scale: s, base: b }; bestO = o; }
     }
+    best = sure(best, bestO);
   }
   return { ...best, ring, mid, points: pts.length / 3 };
 }

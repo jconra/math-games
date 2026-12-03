@@ -1074,7 +1074,7 @@ export function startTrip(ctx, { mission: M, roles, tune = null, onEnd = () => {
         // (the crew aboard on their feet, for the rescued and her paramedic to walk round: one sitting or lying is in
         // their seat or bed, beside the way, and is walked up to (the crew room's stools are 0.5 m apart: her paramedic,
         // sent back to the stool beside the captain's, stood off it for good, the Medic never lifting)
-        busy: crewBusy, crewAt: () => (crewA && site ? crewA.list.filter((w) => !w.out && (w.doing === 'walk' || w.doing === 'stand')).map((w) => { const v = site.toPlanet(w.posW.clone()); return { x: v.x, y: v.y, z: v.z, walking: w.doing === 'walk' }; }) : []), paramedic: lendMedic,
+        busy: crewBusy, crewAt: () => (crewA && site ? crewA.list.filter((w) => !w.out && (w.doing === 'walk' || w.doing === 'stand')).map((w) => { const v = site.toPlanet(w.posW.clone()); return { x: v.x, y: v.y, z: v.z, walking: w.doing === 'walk' }; }) : []), paramedic: lendMedic, medicRecipe: () => { const w = crewA ? crewA.list.find((x) => x.jobs.includes('medic')) : null; return w && w.c ? w.c.recipe : null; },
         walking: () => !!T.ground, outside: () => !!T.ground && !!site && !site.footIn,
         // (anyone on foot in the rooms as the ship is parked, where they are there: the crew aboard walking, the crew member
         // not out on the planet)
