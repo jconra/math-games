@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Math Games Labs</title>
+<meta name="description" content="Every lab from both math games in one place: the prototypes, tools and experiments each part was tried out in before it went in.">
+<link rel="icon" href="../favicon.ico">
+<style>
+  /* (the front page's colours; each game's labs keep their own accent: Pi Nebula's blue, Mathwood's brass) */
+  :root { --bg: #0d1117; --card: #161b22; --line: #2a313c; --text: #e8eaed; --soft: #a9b1bb; --pi: #9fdcff; --pi-edge: rgba(79, 182, 255, 0.35); --mw: #f3c56b; --mw-edge: rgba(226, 173, 76, 0.35); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 16px 56px; }
+  h1 { margin: 0 0 6px; font-size: 2rem; letter-spacing: 0.02em; }
+  .lead { margin: 0 0 12px; color: var(--soft); }
+  .lead a { color: var(--text); }
+  nav.jump { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 32px; }
+  nav.jump a { color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-size: 0.95rem; }
+  nav.jump a:hover, nav.jump a:focus-visible { border-color: var(--soft); outline: none; }
+  section { margin: 0 0 44px; }
+  section h2 { margin: 0 0 4px; font-size: 1.5rem; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+  section h2 .count { font-size: 0.9rem; font-weight: 400; color: var(--soft); }
+  section .sub { margin: 0 0 18px; color: var(--soft); }
+  section .sub a { color: inherit; }
+  #pi h2 { color: var(--pi); }  #mw h2 { color: var(--mw); }
+  .labs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+  a.lab { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; color: inherit; text-decoration: none; transition: transform .15s ease, border-color .15s ease; }
+  #pi a.lab { border-color: var(--pi-edge); }  #mw a.lab { border-color: var(--mw-edge); }
+  a.lab:hover, a.lab:focus-visible { transform: translateY(-3px); outline: none; }
+  #pi a.lab:hover, #pi a.lab:focus-visible { border-color: var(--pi); }
+  #mw a.lab:hover, #mw a.lab:focus-visible { border-color: var(--mw); }
+  a.lab img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 40%; display: block; background: #000; }
+  a.lab .txt { padding: 12px 14px 16px; }
+  a.lab h3 { margin: 0 0 6px; font-size: 1.15rem; }
+  #pi a.lab h3 { color: var(--pi); }  #mw a.lab h3 { color: var(--mw); }
+  a.lab p { margin: 0; color: var(--soft); font-size: 0.92rem; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .note { color: var(--soft); }
+  @media (prefers-reduced-motion: reduce) { a.lab { transition: none; } a.lab:hover, a.lab:focus-visible { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Labs</h1>
+  <p class="lead">Every lab from both games in one place: the prototypes, tools and experiments each part was tried out in before it went into the game. Back to <a href="../">Math Games</a>.</p>
+  <nav class="jump" aria-label="The games' labs">
+    <a href="#pi">Pi Nebula</a>
+    <a href="#mw">Mathwood Valley</a>
+  </nav>
+  <!-- Each game's own labs page is the list (pi-nebula/labs/, mathwood-valley/labs/): this page reads their cards when
+       it opens, so a lab added there shows here too, with nothing to keep in step by hand. -->
+  <section id="pi" data-labs="../pi-nebula/labs/">
+    <h2>Pi Nebula <span class="count"></span></h2>
+    <p class="sub">The space station game. <a href="../pi-nebula/labs/">Its own labs page</a> &middot; <a href="../pi-nebula/">Play</a></p>
+    <div class="labs"><p class="note">Loading Pi Nebula's labs&hellip; (or open <a href="../pi-nebula/labs/">its labs page</a>)</p></div>
+  </section>
+  <section id="mw" data-labs="../mathwood-valley/labs/">
+    <h2>Mathwood Valley <span class="count"></span></h2>
+    <p class="sub">The western valley game. <a href="../mathwood-valley/labs/">Its own labs page</a> &middot; <a href="../mathwood-valley/">Play</a></p>
+    <div class="labs"><p class="note">Loading Mathwood Valley's labs&hellip; (or open <a href="../mathwood-valley/labs/">its labs page</a>)</p></div>
+  </section>
+</main>
+<script>
+(() => {
+  for (const sec of document.querySelectorAll('section[data-labs]')) {
+    const base = new URL(sec.dataset.labs, location.href), grid = sec.querySelector('.labs'), count = sec.querySelector('.count');
+    fetch(new URL('index.html', base), { cache: 'no-cache' })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then((html) => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const cards = [...doc.querySelectorAll('a.lab[href]')].map((a) => {
+          const img = a.querySelector('img'), h = a.querySelector('h2, h3'), p = a.querySelector('p');
+          const card = document.createElement('a');
+          card.className = 'lab'; card.href = new URL(a.getAttribute('href'), base).href;
+          if (img && img.getAttribute('src')) {
+            const im = document.createElement('img');
+            im.src = new URL(img.getAttribute('src'), base).href; im.alt = img.getAttribute('alt') || ''; im.loading = 'lazy'; im.decoding = 'async';
+            card.append(im);
+          }
+          const txt = document.createElement('div'); txt.className = 'txt';
+          const t = document.createElement('h3'); t.textContent = h ? h.textContent.trim() : a.getAttribute('href');
+          txt.append(t);
+          if (p) { const d = document.createElement('p'); d.textContent = p.textContent.trim(); d.title = d.textContent; txt.append(d); }
+          card.append(txt);
+          return card;
+        });
+        if (!cards.length) throw new Error('no labs found');
+        grid.replaceChildren(...cards);
+        count.textContent = cards.length + (cards.length === 1 ? ' lab' : ' labs');
+      })
+      .catch(() => {
+        // (the list could not be read: say so, and keep the way to the game's own labs page)
+        const note = document.createElement('p'), a = document.createElement('a');
+        note.className = 'note'; a.href = base.href; a.textContent = 'Open its labs page';
+        note.append('The list could not be loaded here. ', a, '.');
+        grid.replaceChildren(note);
+      });
+  }
+})();
+</script>
+</body>
+</html>
