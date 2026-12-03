@@ -44,7 +44,7 @@ export function handOver(a, b) {
 }
 
 export function makeWardrobe({ lib, medic, air, makeCrew }) {
-  const people = new Map(), made = new Map(), stats = { lock: 0, place: 0, late: 0, built: 0, buildMs: [], swaps: [], ahead: 0 };
+  const people = new Map(), made = new Map(), done = new Map(), stats = { lock: 0, place: 0, late: 0, built: 0, buildMs: [], swaps: [], ahead: 0 };
   const skeletonOf = (s) => (lib.entry('suit', s) || {}).skeleton || 'm', keyOf = (r, far) => JSON.stringify([r, !!far]);
   // (a body made: counted and timed)
   const make = (r, far) => { const t0 = performance.now(); return makeCrew(lib, r, { far }).then((c) => { stats.built++; stats.buildMs.push(Math.round(performance.now() - t0)); return c; }); };
@@ -53,9 +53,12 @@ export function makeWardrobe({ lib, medic, air, makeCrew }) {
   const otherRecipe = (P) => (P.worn === 'own' ? P.suit : P.recipe);
   function build(P) {
     if (P.building) return P.building;
-    // (made ahead for this very recipe: taken, not made again)
+    // (made ahead for this very recipe: taken, not made again; made already, it is theirs at once, this very frame: the
+    // skip puts everyone in their place at once, and the next frame may be too late to dress them there)
     const k = keyOf(otherRecipe(P), P.far), ahead = made.get(k);
     if (ahead) { made.delete(k); stats.ahead++; }
+    if (ahead && done.has(k)) { P.other = done.get(k); done.delete(k); P.building = ahead; return ahead; }
+    done.delete(k);
     P.building = (ahead || make(otherRecipe(P), P.far)).then((c) => {
       if (P.gone) { c.dispose(); return null; }
       P.other = c; return c;
@@ -77,7 +80,7 @@ export function makeWardrobe({ lib, medic, air, makeCrew }) {
     prepare(recipe, { far = false, suited = false } = {}) {
       if (air || !recipe || isAndroid(recipe)) return null;
       const r = suited ? suitRecipe(recipe, skeletonOf) : recipe, k = keyOf(r, far);
-      if (!made.has(k)) made.set(k, make(r, far));
+      if (!made.has(k)) { const pr = make(r, far).then((c) => { if (made.get(k) === pr) done.set(k, c); return c; }); made.set(k, pr); }
       return made.get(k);
     },
     add(id, { recipe, c, worn = 'own', far = false, pos, wear, active = () => true }) {
@@ -110,7 +113,7 @@ export function makeWardrobe({ lib, medic, air, makeCrew }) {
     },
     dispose() {
       for (const P of people.values()) { P.gone = true; if (P.other) P.other.dispose(); P.other = null; } people.clear();
-      for (const pr of made.values()) pr.then((c) => c && c.dispose()); made.clear();
+      for (const pr of made.values()) pr.then((c) => c && c.dispose()); made.clear(); done.clear();
     },
   };
   function swap(P, how, at = null) {

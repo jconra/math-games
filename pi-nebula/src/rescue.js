@@ -552,7 +552,8 @@ export function makeSite(ctx, opts = {}) {
     late(dt = 1 / 60) {
       if (!fl || st.closed) return;
       // (each person dressed for where they are, before anything is drawn: the swap in the airlock while its doors are shut)
-      if (wardrobe && st.swapped) wardrobe.update();
+      // (and on as the Medic lifts, till the rescued ride home: anyone whose other body came a moment late, dressed)
+      if (wardrobe && (st.swapped || (st.drawn && !st.rode))) wardrobe.update();
       const c = W.camera; if (c.far !== SITE.far) { c.far = SITE.far; c.updateProjectionMatrix(); }
       // (the herds, src/planet/herds.js: they see her on foot out here, and the Medic coming down; and the hens, sheep or
       // cows heard while she is outside on foot: src/planet/animalsounds.js hearAnimals, the rule until the game's maker says)

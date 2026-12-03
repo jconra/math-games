@@ -177,6 +177,8 @@ test('the wardrobe\'s bodies made ahead (unseen, while the jump is worked out) a
   const sleeper = await make(null, suitRecipe(own, skeletonOf), { far: true }), first = await make(null, her);
   W.add('rescued 0', { recipe: own, c: sleeper, worn: 'suit', far: true, pos: () => null, wear() {} });
   W.add('player', { recipe: her, c: first, worn: 'own', pos: () => null, wear() {} });
+  // (made already: theirs at once, the frame they are added in (the skip puts everyone in their place at once))
+  assert.ok(W.of('rescued 0').other && W.of('player').other, 'ready the moment they are added, not a frame later');
   await W.ready('rescued 0'); await W.ready('player');
   assert.equal(W.stats.ahead, 2); assert.equal(made.length, 2, 'nothing made again');
   assert.equal(W.of('rescued 0').other.recipe.suit, 'atlantis1'); assert.equal(W.of('player').other.recipe.suit, 'spaceWoman');
