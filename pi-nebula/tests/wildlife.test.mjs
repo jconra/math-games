@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { makeLand, WIDTH } from '../src/planet/land.js';
+import { makeLand, WIDTH, CLEARING, kneeCap } from '../src/planet/land.js';
 import { KINDS, kindOf, worldOf, kindById } from '../src/planet/kinds.js';
 import { rng } from '../src/planet/noise.js';
 import { wreckSite } from '../src/planet/wreck.js';
@@ -120,29 +120,33 @@ function henFaults(land, c) {
   return out;
 }
 test('the hens\' homes: open, gentle ground where little grows, never on what a hen must not stand on; one flock in sight of the ramp\'s foot, 12 to 30 m from it, where a hen reads as a hen (seeds 1 to 40 of each hen world)', () => {
-  let worlds = 0, flocks = 0, near = 0; const far = [];
+  let worlds = 0, flocks = 0, near = 0; const far = [], kinds = {};
   for (const key of HEN_KEYS) for (const s of seedsOf(key, 40)) {
     const land = makeLand(s, { n: 256 }), homes = herdHomes(land), F = foot(land), A = ANIMALS.hen;
+    kinds[land.landing.how] = (kinds[land.landing.how] || 0) + 1;
     worlds++; flocks += homes.length;
     assert.ok(homes.length >= HERDS.count[0] - 1, `seed ${s}: ${homes.length} flocks`);
     for (const h of homes) {
-      // (little growing: under half the land's thickest; gentle: under 15 degrees)
-      assert.ok(land.growthAt(h.x, h.z) <= 0.5 && land.slopeAt(h.x, h.z) <= 15, `seed ${s} ${h.id}: open, gentle, little growing`);
+      // (little growing: under half the land's thickest, or where no plant may grow taller than her knee (the cover's own
+      // rule round where the ship sets down, land.js kneeCap); gentle: under 15 degrees)
+      assert.ok((land.growthAt(h.x, h.z) <= 0.5 || kneeCap(land, h.x, h.z) <= CLEARING.knee) && land.slopeAt(h.x, h.z) <= 15, `seed ${s} ${h.id}: open, gentle, little growing`);
       assert.deepEqual(henFaults(land, h), [], `seed ${s} ${h.id}`);
       assert.ok(h.does + 1 >= HENS.flock[0] && h.does + 1 <= HENS.flock[1]);
     }
     const r = homes[0], d = dist(r, F);
     if (r.ramp && d >= 12 && d <= 30 && inSight(land, F.x, F.z, r.x, r.z, { back: HENS.back })) near++; else far.push(`${s}: ${d.toFixed(0)} m`);
   }
-  console.log(`  ${worlds} hen worlds, ${flocks} flocks; the ramp's flock 12 to 30 m from the ramp's foot and in sight on ${near} (not: ${far.join(', ') || 'none'})`);
-  assert.ok(near / worlds >= 0.9, `the ramp's flock near the ramp's foot on nearly every world (${near} of ${worlds})`);
+  console.log(`  ${worlds} hen worlds, ${flocks} flocks; the ramp's flock 12 to 30 m from the ramp's foot and in sight on ${near} (not: ${far.join(', ') || 'none'}); landing places ${JSON.stringify(kinds)}`);
+  // (on every world, whatever kind of place it lands on: plain ground, a rise's or a cliff's top, a dry bed's floor)
+  assert.deepEqual(far, [], `the ramp's flock near the ramp's foot on every world (${near} of ${worlds})`);
+  for (const k of ['plain', 'high', 'bed']) assert.ok(kinds[k] >= 3, `landing on ${k}: ${kinds[k] || 0} worlds`);
 });
 
-test('the Medic coming down by the ramp\'s flock of hens: only those nearest it run (a short run), none under it, and the flock is by the ramp\'s foot as she steps out (seeds 1 to 12 of each hen world)', () => {
-  let worlds = 0, ran = 0, back = 0, hens = 0, runners = 0; const lost = [];
+test('the Medic coming down by the ramp\'s flock of hens: only those nearest it run (a short run), none under it, and the flock is by the ramp\'s foot as she steps out (seeds 1 to 12 of each hen world, every kind of landing place they have)', () => {
+  let worlds = 0, ran = 0, back = 0, hens = 0, runners = 0; const lost = [], kinds = {}, lostBy = {};
   for (const key of HEN_KEYS) for (const s of seedsOf(key, 12)) {
-    const land = makeLand(s);
-    worlds++;
+    const land = makeLand(s), how = land.landing.how;
+    worlds++; kinds[how] = (kinds[how] || 0) + 1;
     const t = flyDown(land, { after: 15 });
     assert.ok(t.H && t.H.ramp, `seed ${s}: a ramp flock`);
     if (t.H.flight > 0) ran++;
@@ -152,12 +156,15 @@ test('the Medic coming down by the ramp\'s flock of hens: only those nearest it 
     for (const H of t.P.herds) for (const c of H.deer) assert.ok(dist(c, land.landing) >= 13.5, `seed ${s}: a hen ${dist(c, land.landing).toFixed(1)} m from the ship`);
     // (15 s after touchdown: most of the flock within 32 m of the ramp's foot and in sight of it)
     const seen = t.H.deer.filter((c) => dist(c, t.F) <= 32 && inSight(land, t.F.x, t.F.z, c.x, c.z, { back: HENS.back })).length;
-    if (seen >= t.H.deer.length / 2) back++; else lost.push(`${s}: ${seen} of ${t.H.deer.length}`);
+    if (seen >= t.H.deer.length / 2) back++; else { lost.push(`${s} (${how}): ${seen} of ${t.H.deer.length}`); lostBy[how] = (lostBy[how] || 0) + 1; }
     // (a short run: none of them further than the town's scare reach and the ship's past their spot)
     for (const c of t.H.deer) assert.ok(dist(c, t.H.mid) < HENS.ship * 1.3 + CHICKEN.roam + 8, `seed ${s}: a hen ${dist(c, t.H.mid).toFixed(0)} m from its spot`);
   }
-  console.log(`  ${worlds} hen worlds flown down: some of the ramp's flock ran from the ship on ${ran} (${runners} of its ${hens} hens in all); most of it in sight within 32 m of the ramp's foot 15 s after touchdown on ${back} (not: ${lost.join(', ') || 'none'})`);
+  console.log(`  ${worlds} hen worlds flown down (landing places ${JSON.stringify(kinds)}): some of the ramp's flock ran from the ship on ${ran} (${runners} of its ${hens} hens in all); most of it in sight within 32 m of the ramp's foot 15 s after touchdown on ${back} (not: ${lost.join(', ') || 'none'})`);
   assert.ok(back / worlds >= 0.9, `${back} of ${worlds}`);
+  // (and on each kind of landing place: plain ground, a rise's or a cliff's top, a dry bed's floor, each flown at least
+  // twice, none of a kind lost more than one in ten)
+  for (const k of ['plain', 'high', 'bed']) { assert.ok(kinds[k] >= 2, `flown onto ${k}: ${kinds[k] || 0}`); assert.ok((lostBy[k] || 0) <= kinds[k] / 10, `${k}: ${lostBy[k]} of ${kinds[k]} lost`); }
   assert.ok(runners / hens < 0.5, `only those nearest the Medic run: ${runners} of ${hens}`);
 });
 

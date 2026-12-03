@@ -60,7 +60,7 @@ import { WANDER, SHEEP_FLOCK, PADDOCK } from '../../../mathwood-valley/src/pastu
 import { CHICKEN } from '../../../mathwood-valley/src/chickenways.js';
 import { HENS, makeFlock, stepFlock, startle, makeMovers, setMover } from './henplan.js';
 import { rng, subSeed } from './noise.js';
-import { wrapD, TREE_STRIDE, LANDING } from './land.js';
+import { wrapD, TREE_STRIDE, LANDING, CLEARING } from './land.js';
 import { kindOf, worldOf, hsl } from './kinds.js';
 import { wreckSite } from './wreck.js';
 
@@ -200,8 +200,14 @@ export const ANIMALS = {
   // down side on, so further round its own hull can stand between); its spot out of the ship's way as it comes down
   // (henplan.js); a flock is drawn out to the town's `gone`, casts shadows within its `shadowNear`, and steps its clips as
   // the town's do)
+  // (WHERE LITTLE GROWS, OR WHERE THE PLANTS ARE KEPT TO HER KNEE: the landing places vary now (land.js chooseLanding: a
+  // rise's top, a hollow's floor, a dry bed's floor, plain ground), and on the Pan meadow's lush ground round a rise's top
+  // or plain ground there was no ground with growth under 0.45 within 55 m of the landing place, so no flock by the ramp's
+  // foot at all (seed 278) or one 35 to 60 m off. Round where the ship sets down, out to CLEARING.kneeIn, no plant grows
+  // taller than her knee whatever the land's growth (land.js kneeCap; the Planet Lab's pictures: hens 15 to 20 m from the
+  // ramp's foot there read plainly): that ground is a hen's too (`knee`))
   hen: { animal: 'hen', name: 'Hens', models: ['white', 'gold', 'black'], hen: true, members: [HENS.flock[0] - 1, HENS.flock[1] - 1], ways: { ...DEER_WAYS, spread: CHICKEN.roam },
-    home: { slope: 13, growth: [0, 0.45], trees: 6, raised: 15, rock: 0.35 }, ring: CHICKEN.roam * 0.5, pad: HENS.pad,
+    home: { slope: 13, growth: [0, 0.45], knee: CLEARING.kneeIn, trees: 6, raised: 15, rock: 0.35 }, ring: CHICKEN.roam * 0.5, pad: HENS.pad,
     rampTiers: [[30, 70, 18, 24], [20, 105, 18, 28], [12, 150, 18, 40], [0, 180, 18, 55]], ramp: [18, 55], fromFoot: 12, sight: [0.3], back: HENS.back, lineFrom: 3, nearer: 0.004, spotGrowth: 1,
     room: 0, most: HENS.most, far: CHICKEN.gone, shadowNear: CHICKEN.shadowNear,
     every: { near: CHICKEN.near, mid: CHICKEN.far, moving: [1, 2, 3], still: [2, 3, 6] } },
@@ -260,7 +266,8 @@ export function herdHomes(land, { nearTree = treeGrid(land) } = {}) {
   const n = HERDS.count[0] + Math.floor(R() * (HERDS.count[1] - HERDS.count[0] + 1));
   const raised = land.raised || [];
   const homeOk = (x, z, near = A.ramp[0]) => {
-    const g = land.growthAt(x, z);
+    // (growth: the land's own, or none to speak of where the plants are kept to her knee round the landing place: `knee`)
+    const g = H0.knee && Math.hypot(wrapD(x - L.x, P), wrapD(z - L.z, P)) <= H0.knee ? 0 : land.growthAt(x, z);
     if (land.slopeAt(x, z) > H0.slope || g < H0.growth[0] || g > H0.growth[1] || land.rockAt(x, z) > H0.rock) return false;
     if (nearTree(x, z) < H0.trees) return false;
     for (const f of raised) if (Math.hypot(wrapD(x - f.x, P), wrapD(z - f.z, P)) < (f.reach || f.r) + H0.raised) return false;
