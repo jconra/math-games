@@ -54,7 +54,7 @@ function coloured([r, g, b], co) {
   return [r, g, b].map((v, i) => Math.min(1, srgb(Math.max(0, (Y + (v - Y) * co.sat) * co.light * co.tint[i]))));
 }
 const chroma = (c) => Math.max(...c) - Math.min(...c);
-test('the colours: on the strange worlds soft, never vibrant (grey with a tint of the world\'s colour); on the Earth worlds their own; the Pond meadow\'s deer a soft teal-grey', () => {
+test('the colours: on the strange worlds soft pastel, never bright (his answer, WILD1-1 B: "a little more colour: soft pastel ... still not bright"); on the Earth worlds their own; the Pond meadow\'s deer a soft teal-grey', () => {
   // the animals' own colours (linear): a white hen, a sheep's fleece or a cow's white, a gold hen, a hen's red comb, a black
   // hen or a sheep's face or a cow's black, a cow's pink nose
   const C = { white: [0.8, 0.8, 0.78], gold: [0.6, 0.3, 0.05], comb: [0.7, 0.02, 0.02], black: [0.03, 0.03, 0.035], nose: [0.8, 0.18, 0.22] };
@@ -68,20 +68,22 @@ test('the colours: on the strange worlds soft, never vibrant (grey with a tint o
       worlds++;
       for (const k of OWN[e.animal]) {
         const out = coloured(C[k], co);
-        // (soft: a body's colours no more than a quarter as vivid as a colour can be; the small bright reds, a hen's comb
-        // and a cow's nose, at most half as vivid as their own)
-        const limit = k === 'comb' || k === 'nose' ? chroma(C[k].map(srgb)) / 2 : 0.25;
+        // (never bright: a body's colours under two fifths as vivid as a colour can be; the small bright reds, a hen's comb
+        // and a cow's nose, never more vivid than their own, and under half as vivid as a colour can be)
+        const limit = k === 'comb' || k === 'nose' ? Math.min(chroma(C[k].map(srgb)), 0.5) : 0.4;
         assert.ok(chroma(out) <= limit, `${key} seed ${s}: ${k} ${out.map((v) => v.toFixed(2))} too vivid (${chroma(out).toFixed(2)} > ${limit.toFixed(2)})`);
       }
-      // (a tint of the world's colour: a white hen is not plain white, and it is the world's leaf colour that shows)
+      // (soft pastel: a white hen or fleece pale (its brightest at 0.85 and over) and plainly tinted, a little more than
+      // the faint tint he was first shown (0.08: grey with a tint), not a full colour; and it is the world's leaf colour that shows)
       const w = coloured(C.white, co), leaf = look.leaves[e.coat];
-      assert.ok(chroma(w) > 0.03, `${key} seed ${s}: the white has a tint`);
+      assert.ok(Math.max(...w) >= 0.85 && chroma(w) >= 0.15 && chroma(w) <= 0.35, `${key} seed ${s}: the white a soft pastel (${w.map((v) => v.toFixed(2))}, ${chroma(w).toFixed(2)})`);
       const [r, g, b] = w, hue = (Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / Math.PI + 360) % 360, off = Math.abs(((hue - leaf.hue) % 360 + 540) % 360 - 180);
       assert.ok(off < 40, `${key} seed ${s}: the tint's hue ${hue.toFixed(0)} is the leaf's ${leaf.hue.toFixed(0)}`);
     }
   }
   assert.ok(worlds >= 8 * 8);
-  assert.ok(PASTEL.sat <= 0.4 && PASTEL.tint <= 0.3, 'pastel, near grey');
+  // (his answer as he saw it in its picture: B, its own colours kept at 0.45, drawn 0.55 of the way toward the world's)
+  assert.deepEqual(PASTEL, { sat: 0.45, tint: 0.55, light: 1.1 });
   // THE DEER: the Pond meadow's kept nearer grey than the deer's own coat (its teal), the Lake meadow's and Earth's as they were
   const pond = coatOf(HERD_WORLDS['meadow:0'], { leaves: [{ hue: 280 }, { hue: 315 }, { hue: 195 }] });
   assert.ok(pond.sat <= 0.5 && pond.sat < COAT.sat, 'the Pond meadow\'s deer: a soft teal-grey, not a bright teal');

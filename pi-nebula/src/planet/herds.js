@@ -21,8 +21,8 @@
 // COLOURS: the deer's coat turned to one of the world's leaf colours, the way the plants and trees are (cover.js
 // planetTurn), keeping its light and dark (a pale belly and tail stay pale, the dark nose and hooves dark); the Pond
 // meadow's deer kept nearer grey (a soft teal-grey: HERD_WORLDS sat). The other animals on the strange worlds soft,
-// never vibrant: their own colours mostly greyed (PASTEL.sat) and then drawn a little toward one of the world's leaf
-// colours (PASTEL.tint): pastel, or grey with a tint of the world's colour. On the Earth worlds every animal in its own
+// never vibrant: their own colours greyed (PASTEL.sat) and then drawn toward one of the world's leaf colours (PASTEL.tint):
+// soft pastel, never bright (his answer, WILD1-1 B: "a little more colour"). On the Earth worlds every animal in its own
 // colours. Each herd is drawn at the copy of the repeating ground nearest the camera; each deer, sheep or cow stands on
 // the ground under its middle, tipped along a slope so the front and back hooves keep to it (a hen, as the town's, stands
 // level).

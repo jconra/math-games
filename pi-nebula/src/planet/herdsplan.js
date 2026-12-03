@@ -97,9 +97,11 @@ export function herdWorld(seed, K = kindOf(seed)) {
 //   PASTEL   THE OTHER ANIMALS ON THE STRANGE WORLDS ("not ... super vibrant ... pastel colors or closer to grey with a
 //            tint of blue or purple"): how much of their own colours is kept (the gold of a hen, the pink of a cow's
 //            nose), how far they are drawn toward the world's colour (its full colour, laid over them this share of the
-//            way), and how light
+//            way), and how light. His answer (WILD1-1, 2026-12-02), shown them close to grey with a faint tint (0.3, 0.25)
+//            beside a little more colour (0.45, 0.55): "B: A little more colour: soft pastel (lilac hens here), still not
+//            bright." So B
 export const COAT = { hue: 30, sat: 1.2, light: 1.3 };
-export const PASTEL = { sat: 0.3, tint: 0.25, light: 1.1 };
+export const PASTEL = { sat: 0.45, tint: 0.55, light: 1.1 };
 const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 // a world's colours for its animals: { hue (radians), sat, light, tint: [r, g, b] }, or null (as made). The deer: COAT,
 // turned to the leaf colour HERD_WORLDS names (its own `sat` where it gives one); on Earth as they are, a shade lighter.
