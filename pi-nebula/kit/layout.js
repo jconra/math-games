@@ -8,6 +8,7 @@
 // A part that glides by itself (a piece's p.glide: a scanner's ring along its rails) is a door nobody opens: its
 // leaves are moved by updateGlides from the kit's clock, and only while its room is drawn.
 import * as THREE from 'three';
+import { roomsSeen } from './seethrough.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PIECES } from './catalog.js';
 import { placeMatrix, onGrid, WALL_FACE } from './grid.js';
@@ -275,23 +276,33 @@ function* roomSteps(room, mats, opts) {
 }
 
 // Which of a station's rooms are drawn. (A door between two rooms is a little zone of its own, "with" both: it is
-// drawn when either is, so a shut door always shows its frame from whichever side the eye is on.) With a camera and the room file's portals (the openings between rooms, each a
-// box [[x0, y0, z0], [x1, y1, z1]] joining rooms a and b): the room the eye is in, and any room reached through
-// portals that are on screen (up to four rooms away). Without: every room within `range` metres of the eye (for the
-// light probes, which look all round). three.js also leaves out each mesh that is off screen.
+// drawn when either is, so a shut door always shows its frame from whichever side the eye is on.) With a camera and the
+// room file's portals (the openings between rooms, each a box [[x0, y0, z0], [x1, y1, z1]] joining rooms a and b): the
+// rooms SEEN THROUGH THE OPENINGS AS A PERSON SEES (kit/seethrough.js roomsSeen: the room the eye is in; past each
+// opening that shows on what it is seen through, the room beyond, seen through only the part of the screen that opening
+// covers; never past a shut door; an opening within 0.8 m of the eye always). When the rooms are chosen from a point that
+// is not the camera (W.seenFrom: the dock's bridge seen from outside), each opening is tested against the whole view, up
+// to four rooms away, as before. Without a camera: every room within `range` metres of the eye (for the light probes,
+// which look all round). three.js also leaves out each mesh that is off screen.
 const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _pb = new THREE.Box3();
 export function updateZones(built, eye, range = 34, cam = null, portals = null) {
   if (!built?.zones || built.zones.length < 2) return;
   if (cam && portals?.length) {
-    cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
-    const start = zoneAt(built, eye), seen = new Set([start.id]), queue = [[start.id, 0]];
-    while (queue.length) {
-      const [id, d] = queue.shift(); if (d >= 4) continue;
-      for (const P of portals) {
-        const other = P.a === id ? P.b : P.b === id ? P.a : null; if (!other || seen.has(other)) continue;
-        _pb.min.fromArray(P.box[0]); _pb.max.fromArray(P.box[1]);
-        if (P.door && doorShut(built, P.door)) continue;   // (a shut door in the opening: nothing seen past it)
-        if (_pb.distanceToPoint(eye) < 0.8 || _fr.intersectsBox(_pb)) { seen.add(other); queue.push([other, d + 1]); }
+    cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    const start = zoneAt(built, eye);
+    let seen;
+    if (eye.distanceToSquared(cam.position) < 1e-6) seen = roomsSeen({ start: start.id, portals, eye, pm: _pm.elements, shut: (P) => !!P.door && doorShut(built, P.door) });
+    else {
+      _fr.setFromProjectionMatrix(_pm); seen = new Set([start.id]);
+      const queue = [[start.id, 0]];
+      while (queue.length) {
+        const [id, d] = queue.shift(); if (d >= 4) continue;
+        for (const P of portals) {
+          const other = P.a === id ? P.b : P.b === id ? P.a : null; if (!other || seen.has(other)) continue;
+          _pb.min.fromArray(P.box[0]); _pb.max.fromArray(P.box[1]);
+          if (P.door && doorShut(built, P.door)) continue;   // (a shut door in the opening: nothing seen past it)
+          if (_pb.distanceToPoint(eye) < 0.8 || _fr.intersectsBox(_pb)) { seen.add(other); queue.push([other, d + 1]); }
+        }
       }
     }
     for (const z of built.zones) z.group.visible = z.with ? z.with.some((w) => seen.has(w)) : seen.has(z.id);
