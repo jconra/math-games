@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs pi-nebula, from the Sound Lab at commit 7ca03a2. Change the engine (engine.js) or a sound (sounds/pi-nebula.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs pi-nebula, from the Sound Lab at commit 2cf046c. Change the engine (engine.js) or a sound (sounds/pi-nebula.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -1309,6 +1309,10 @@ export const PATCH_PRESETS = {
   //            (dirt -36.6 dB at its loudest, was -31.0; sand -34.9, was -29.5; the metal step about -32.3, as it is)
   //    MUD     the dry beds' cracked mud: a dry, crisp crackle over a thump
   //    GRASS   a swish of blades brushed aside over a soft thump
+  //            (both, polish 2, the game's maker: "B: Cracked mud and grass the same way: softer and muffled", as dirt
+  //            and sand were in polish 1: through the same muffling low filter, 1.7 kHz, and about 5.5 dB softer than
+  //            they were (mud -38 dB at its loudest, was -32.5; grass -37, was -31.4); the middle of the mud's sound
+  //            about 1.45 kHz, was 3.9 kHz; the grass's 1.7 kHz, was 5.0 kHz)
   //    SPLASH  wading: a slap and a spray
   //    MOON    a muffled thud, as if felt through the suit: nothing above a few hundred Hz
   // ════════════════════════════════════════════════════════════════════════════════
@@ -1394,12 +1398,14 @@ export const PATCH_PRESETS = {
     { id: 'hi-g', type: 'gain', name: 'flakes', gain: 0 },
     { id: 'hi-e', type: 'env', name: 'flakes', peak: 0.12, attack: 0.001, decay: 0.05, sustain: 0, delay: 0.01 },
     { id: 't-ck', type: 'math', name: 'tone→crackle', mul: 250 },
-    { id: 'out', type: 'out', name: 'output', gain: 1.03 },
+    { id: 'muffle', type: 'filter', name: 'muffle', ftype: 'lowpass', freq: 1700, Q: 0.6 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.65 },
   ], cables: [
     { from: 'tone', to: 't-ck' }, { from: 't-ck', to: 'ck-f', port: 'freq' },
-    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
-    { from: 'n', to: 'ck-f' }, { from: 'ck-f', to: 'ck-g' }, { from: 'ck-e', to: 'ck-g', port: 'gain' }, { from: 'ck-g', to: 'cl-g' }, { from: 'cl', to: 'cl-g', port: 'gain' }, { from: 'cl-g', to: 'out' },
-    { from: 'n', to: 'hi-f' }, { from: 'hi-f', to: 'hi-g' }, { from: 'hi-e', to: 'hi-g', port: 'gain' }, { from: 'hi-g', to: 'out' },
+    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'muffle' },
+    { from: 'n', to: 'ck-f' }, { from: 'ck-f', to: 'ck-g' }, { from: 'ck-e', to: 'ck-g', port: 'gain' }, { from: 'ck-g', to: 'cl-g' }, { from: 'cl', to: 'cl-g', port: 'gain' }, { from: 'cl-g', to: 'muffle' },
+    { from: 'n', to: 'hi-f' }, { from: 'hi-f', to: 'hi-g' }, { from: 'hi-e', to: 'hi-g', port: 'gain' }, { from: 'hi-g', to: 'muffle' },
+    { from: 'muffle', to: 'out' },
   ] },
   'STEP — GRASS': { group: 'STEPS', project: 'pi-nebula', name: 'Step: grass', kind: 'perc', dur: 0.3, nodes: [
     { id: 'tone', type: 'value', name: 'tone', value: 0 },
@@ -1413,11 +1419,13 @@ export const PATCH_PRESETS = {
     { id: 'th-g', type: 'gain', name: 'thump', gain: 0 },
     { id: 'th-e', type: 'env', name: 'thump', peak: 0.8, attack: 0.004, decay: 0.06, sustain: 0 },
     { id: 't-sw', type: 'math', name: 'tone→swish', mul: 400 },
-    { id: 'out', type: 'out', name: 'output', gain: 0.6 },
+    { id: 'muffle', type: 'filter', name: 'muffle', ftype: 'lowpass', freq: 1700, Q: 0.6 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.57 },
   ], cables: [
     { from: 'tone', to: 't-sw' }, { from: 't-sw', to: 'sw-f', port: 'freq' },
-    { from: 'n', to: 'sw-f' }, { from: 'sw-f', to: 'sw-g' }, { from: 'sw-e', to: 'sw-g', port: 'gain' }, { from: 'sw-g', to: 'ru-g' }, { from: 'ru', to: 'ru-g', port: 'gain' }, { from: 'ru-g', to: 'out' },
-    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
+    { from: 'n', to: 'sw-f' }, { from: 'sw-f', to: 'sw-g' }, { from: 'sw-e', to: 'sw-g', port: 'gain' }, { from: 'sw-g', to: 'ru-g' }, { from: 'ru', to: 'ru-g', port: 'gain' }, { from: 'ru-g', to: 'muffle' },
+    { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'muffle' },
+    { from: 'muffle', to: 'out' },
   ] },
   'STEP — SPLASH': { group: 'STEPS', project: 'pi-nebula', name: 'Step: wading (splash)', kind: 'perc', dur: 0.4, nodes: [
     { id: 'tone', type: 'value', name: 'tone', value: 0 },
