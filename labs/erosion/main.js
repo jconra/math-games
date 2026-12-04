@@ -1,6 +1,7 @@
-// THE EROSION LAB (a shared tool, not part of either game): land made in eight stages, each with its own sliders and
+// THE EROSION LAB (a shared tool, not part of either game): land made in nine stages, each with its own sliders and
 // its own on/off, run in order on the graphics card with the land drawn as it changes.
-//   1 Big shapes   2 Rock layers   3 Rivers (coarse to fine)   4 Raindrops   5 Crumble   6 Lakes   7 Colour   8 Light
+//   1 Big shapes   2 Rock layers   3 Rivers (coarse to fine)   4 Raindrops   5 Weathering (thin rock wears, frost,
+//   cauliflower billows)   6 Crumble (talus fans, boulders)   7 Lakes   8 Colour   9 Light
 // A slider re-runs from its own stage on (what came before is kept). Views as in the reference pictures' toolbar:
 // Shaded, Albedo, Height, Slope, Rivers, Light; "Before" shows the land as stage 1 made it.
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
@@ -21,7 +22,7 @@ const G = makeGPU(gl), PL = makePipeline(G), VW = makeView(G);
 // ---- settings: a start (?start=), the size for a phone smaller ----
 let startId = Q.get('start') || 'red-canyons';
 let S = settingsFor(startId);
-if (phone) S.res = 512;
+if (phone) { S.res = 512; S.crumble.most = 15000; }
 if (Q.get('res')) S.res = +Q.get('res');
 const get = (k) => k.split('.').reduce((o, p) => o[p], S);
 const set = (k, v) => { const ps = k.split('.'), last = ps.pop(); ps.reduce((o, p) => o[p], S)[last] = v; };
@@ -64,10 +65,10 @@ const WIN = {
     ['rock.capHard', 'Cap hardness', 1, 40, 0.5, 2, 'How much harder the cap is than ordinary rock.', x1],
     ['rock.joints', 'Cracks', 0, 1, 0.01, 2, 'Upright cracks that split the rock into columns; the water and the crumbling open them.', pct],
     ['rock.jointSize', 'Crack spacing', 8, 200, 1, 2, 'How far apart the cracks are.', m],
-    ['rock.hardColour', 'Hard bands', 'colour', null, null, 7, 'The colour of the hard bands.'],
-    ['rock.softColour', 'Soft bands', 'colour', null, null, 7, 'The colour of the soft bands.'],
-    ['rock.stripeColour', 'Stripes', 'colour', null, null, 7, 'Mixed into the soft bands, more in some than others.'],
-    ['rock.capColour', 'Cap', 'colour', null, null, 7, 'The colour of the cap rock.'],
+    ['rock.hardColour', 'Hard bands', 'colour', null, null, 8, 'The colour of the hard bands.'],
+    ['rock.softColour', 'Soft bands', 'colour', null, null, 8, 'The colour of the soft bands.'],
+    ['rock.stripeColour', 'Stripes', 'colour', null, null, 8, 'Mixed into the soft bands, more in some than others.'],
+    ['rock.capColour', 'Cap', 'colour', null, null, 8, 'The colour of the cap rock.'],
   ] },
   rivers: { label: 'Rivers', stage: 3, on: 'rivers.on', items: [
     ['rivers.start', 'Start size', [32, 64, 128, 256], null, null, 3, 'The rivers are worked out first on a coarse grid this many cells across (big cuts, fast), then on each size up, twice as fine, to the full size.'],
@@ -89,32 +90,50 @@ const WIN = {
     ['rain.evap', 'Drying', 0.001, 0.05, 0.001, 4, 'How much of a drop dries each step.', (v) => (v * 100).toFixed(1) + '%'],
     ['rain.brush', 'Brush', [1, 2, 3], null, null, 4, 'How many cells round a drop it wears (1: the sharpest grooves).'],
   ] },
-  crumble: { label: 'Crumble', stage: 5, on: 'crumble.on', items: [
-    ['crumble.iters', 'Rounds', 0, 400, 5, 5, 'How many rounds of crumbling.'],
-    ['crumble.hard', 'Hard rock stands', 45, 89, 1, 5, 'The steepest a face of hard rock stays.', deg],
-    ['crumble.soft', 'Soft rock stands', 20, 70, 1, 5, 'The steepest soft rock stays; steeper, it slumps into scree.', deg],
-    ['crumble.scree', 'Scree stands', 20, 45, 1, 5, 'The steepest a heap of fallen rock stays.', deg],
+  weather: { label: 'Weathering', stage: 5, on: 'weather.on', items: [
+    ['weather.rounds', 'Rounds', 1, 30, 1, 5, 'How many rounds of weathering, each followed by a little crumbling that carries the loosened rock down.'],
+    ['weather.wearOn', 'Thin rock wears', 'toggle', null, null, 5, 'Rock open to the air on many sides (crests, spurs, pinnacles) wears faster; a fin open on both sides wears fastest and comes down.'],
+    ['weather.wear', 'Wear', 0, 2, 0.01, 5, 'How fast exposed rock wears.', x2],
+    ['weather.fin', 'Fin width', 4, 200, 1, 5, 'Fins and spurs thinner than this are worn from both sides and come down.', m],
+    ['weather.frostOn', 'Frost', 'toggle', null, null, 5, 'Water freezing in cracks breaks rock off: most in the cracks, on steep open faces and in soft rock.'],
+    ['weather.frost', 'Frost strength', 0, 3, 0.01, 5, 'How much rock the frost breaks off each round.', x2],
+    ['weather.frostHigh', 'Colder up high', 0, 1, 0.01, 5, 'How much more the frost works toward the top of the land than at the bottom.', pct],
+    ['weather.billowOn', 'Cauliflower', 'toggle', null, null, 5, 'Rounded billows on the rock, as weathered rock wears into (bigger on hard rock).'],
+    ['weather.billow', 'Billow height', 0, 12, 0.1, 5, 'How tall the billows are.', x1],
+    ['weather.billowSize', 'Billow size', 3, 200, 1, 5, 'How wide the billows are.', m],
   ] },
-  lakes: { label: 'Lakes', stage: 6, on: 'lakes.on', items: [
-    ['lakes.depth', 'Shallowest', 0, 5, 0.1, 6, 'Hollows shallower than this stay dry.', x1],
-    ['lakes.smallest', 'Smallest lake', 0, 0.005, 0.0001, 6, 'Hollows covering less than this share of the land stay dry.', (v) => (v * 100).toFixed(2) + '%'],
-    ['lakes.sea', 'Sea level', -100, 200, 1, 6, 'An island\'s sea (metres).', m],
+  crumble: { label: 'Crumble', stage: 6, on: 'crumble.on', items: [
+    ['crumble.iters', 'Rounds', 0, 400, 5, 6, 'How many rounds of crumbling.'],
+    ['crumble.hard', 'Hard rock stands', 45, 89, 1, 6, 'The steepest a face of hard rock stays.', deg],
+    ['crumble.soft', 'Soft rock stands', 20, 70, 1, 6, 'The steepest soft rock stays; steeper, it slumps.', deg],
+    ['crumble.scree', 'Scree stands', 20, 45, 1, 6, 'The steepest a heap of fallen rock stays (its fans and cones at the cliffs\' feet).', deg],
+    ['crumble.boulders', 'Boulders', 'toggle', null, null, 'b', 'Boulders on the fallen rock, bigger nearer the cliff and from harder rock, the colour of the band they broke off.'],
+    ['crumble.density', 'Boulder density', 0, 1, 0.01, 'b', 'How many boulders.', pct],
+    ['crumble.size', 'Boulder size', 0.5, 40, 0.5, 'b', 'How big the biggest boulders are.', m],
   ] },
-  colour: { label: 'Colour', stage: 7, on: 'colour.on', items: [
-    ['colour.green', 'Green', 0, 1, 0.01, 7, 'How green the ground goes where water gathers.', pct],
-    ['colour.wetLo', 'Green from', 1, 12, 0.1, 7, 'How much water a place needs before it greens (higher: only the valley floors).', x1],
-    ['colour.screeAmt', 'Scree', 0, 1, 0.01, 7, 'How strongly loose fallen rock shows.', pct],
-    ['colour.flatPale', 'Pale tops', 0, 1, 0.01, 7, 'How weathered and pale flat ground looks.', pct],
-    ['colour.noise', 'Speckle', 0, 1.5, 0.01, 7, 'Small changes of colour so no face is flat paint.', x2],
-    ['colour.scree', 'Scree', 'colour', null, null, 7, 'Loose fallen rock.'],
-    ['colour.soil', 'Soil', 'colour', null, null, 7, 'Loose ground on the flat.'],
-    ['colour.grass', 'Grass', 'colour', null, null, 7, 'Where water gathers.'],
-    ['colour.plain', 'Plain', 'colour', null, null, 7, 'The one colour when this stage is off.'],
+  lakes: { label: 'Lakes', stage: 7, on: 'lakes.on', items: [
+    ['lakes.depth', 'Shallowest', 0, 5, 0.1, 7, 'Hollows shallower than this stay dry.', x1],
+    ['lakes.smallest', 'Smallest lake', 0, 0.005, 0.0001, 7, 'Hollows covering less than this share of the land stay dry.', (v) => (v * 100).toFixed(2) + '%'],
+    ['lakes.sea', 'Sea level', -100, 200, 1, 7, 'An island\'s sea (metres).', m],
   ] },
-  light: { label: 'Light', stage: 8, items: [
-    ['view.sunAz', 'Sun direction', 0, 360, 1, 8, 'Where the sun is round the land.', deg],
-    ['view.sunEl', 'Sun height', 5, 85, 1, 8, 'How high the sun is.', deg],
-    ['view.exag', 'Height x', 0.5, 3, 0.05, 8, 'Draws the land taller than it is (the erosion is worked out at true height).', x2],
+  colour: { label: 'Colour', stage: 8, on: 'colour.on', items: [
+    ['colour.green', 'Green', 0, 1, 0.01, 8, 'How green the ground goes where water gathers.', pct],
+    ['colour.wetLo', 'Green from', 1, 12, 0.1, 8, 'How much water a place needs before it greens (higher: only the valley floors).', x1],
+    ['colour.siltGreen', 'Green on mud', 0, 1, 0.01, 8, 'How much the mud the water laid down greens the floors too.', pct],
+    ['colour.floorDark', 'Floor mottle', 0, 1, 0.01, 8, 'Darker, patchy valley floors.', pct],
+    ['colour.screeAmt', 'Scree', 0, 1, 0.01, 8, 'How strongly loose fallen rock shows.', pct],
+    ['colour.flatPale', 'Pale tops', 0, 1, 0.01, 8, 'How weathered and pale flat ground looks.', pct],
+    ['colour.noise', 'Speckle', 0, 1.5, 0.01, 8, 'Small changes of colour so no face is flat paint.', x2],
+    ['colour.faceBands', 'Face stripes', 0, 1, 0.01, 0, 'How strongly the rock bands show as stripes and ledges on cliff faces.', pct],
+    ['colour.scree', 'Scree', 'colour', null, null, 8, 'Loose fallen rock.'],
+    ['colour.soil', 'Soil', 'colour', null, null, 8, 'Loose ground on the flat.'],
+    ['colour.grass', 'Grass', 'colour', null, null, 8, 'Where water gathers.'],
+    ['colour.plain', 'Plain', 'colour', null, null, 8, 'The one colour when this stage is off.'],
+  ] },
+  light: { label: 'Light', stage: 9, items: [
+    ['view.sunAz', 'Sun direction', 0, 360, 1, 9, 'Where the sun is round the land.', deg],
+    ['view.sunEl', 'Sun height', 5, 85, 1, 9, 'How high the sun is.', deg],
+    ['view.exag', 'Height x', 0.5, 3, 0.05, 9, 'Draws the land taller than it is (the erosion is worked out at true height).', x2],
     ['view.strata', 'Striped sides', 'toggle', null, null, 0, 'The block\'s sides cut through the rock bands.'],
   ] },
 };
@@ -122,8 +141,9 @@ const MENU = [
   { id: 'starts', label: 'Starts', title: 'Ready-made starts' }, { id: 'size', label: 'Size' },
   { id: 'shapes', label: '1 Shapes', title: 'Stage 1: big shapes' }, { id: 'rock', label: '2 Rock', title: 'Stage 2: rock layers' },
   { id: 'rivers', label: '3 Rivers', title: 'Stage 3: rivers, coarse to fine' }, { id: 'rain', label: '4 Rain', title: 'Stage 4: raindrops' },
-  { id: 'crumble', label: '5 Crumble', title: 'Stage 5: crumble' }, { id: 'lakes', label: '6 Lakes', title: 'Stage 6: lakes' },
-  { id: 'colour', label: '7 Colour', title: 'Stage 7: colour from the land' }, { id: 'light', label: '8 Light', title: 'Stage 8: the light, and how it is drawn' },
+  { id: 'weather', label: '5 Weather', title: 'Stage 5: weathering (thin rock wears, frost, cauliflower)' }, { id: 'crumble', label: '6 Crumble', title: 'Stage 6: crumble, talus and boulders' },
+  { id: 'lakes', label: '7 Lakes', title: 'Stage 7: lakes' }, { id: 'colour', label: '8 Colour', title: 'Stage 8: colour from the land' },
+  { id: 'light', label: '9 Light', title: 'Stage 9: the light, and how it is drawn' },
   { id: 'times', label: 'Times', title: 'How long each stage took' },
 ];
 const menus = makeMenus({ items: MENU, title: 'Erosion Lab', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.querySelector('.el-top').getBoundingClientRect().bottom });
@@ -223,7 +243,7 @@ function showTimes() {
   for (const e of document.querySelectorAll('[data-time]')) { const s = +e.dataset.time; e.textContent = T[s] != null ? 'took ' + ms(T[s]) : PL.stage === s ? 'running…' : ''; }
   const t = document.getElementById('times'); if (!t) return;
   let html = '', tot = 0;
-  for (let s = 1; s <= 8; s++) { tot += T[s] || 0; html += '<div>' + s + ' ' + STAGES[s] + ': <b>' + ms(T[s]) + '</b></div>'; }
+  for (let s = 1; s <= 9; s++) { tot += T[s] || 0; html += '<div>' + s + ' ' + STAGES[s] + ': <b>' + ms(T[s]) + '</b></div>'; }
   html += '<div>All: <b>' + ms(tot) + '</b> at ' + S.res + ' x ' + S.res + (lastBench ? ' (timed straight through)' : '') + '</div>';
   t.innerHTML = html;
 }
@@ -231,6 +251,8 @@ function showTimes() {
 // ---- running: a change re-runs from its stage (after a short pause, so a dragged slider doesn't restart every move) ----
 let pendingFrom = 9, pendTimer = 0, lastBench = false;
 function changed(stage) {
+  // (the boulders' sliders: picked again from the fallen rock, no new run)
+  if (stage === 'b') { if (!PL.running) PL.boulders(S); return; }
   if (!stage) return;
   pendingFrom = Math.min(pendingFrom, stage);
   clearTimeout(pendTimer);
@@ -312,7 +334,7 @@ function draw() {
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;
   const isl = S.shapes.island && S.shapes.on;
   VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
-    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
+    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
     floor: (isl ? -0.25 : -0.12) * S.height, strata: S.view.strata });
 }
 function frame(now) {
@@ -337,10 +359,10 @@ function frame(now) {
 }
 function runText() {
   const o = PL.out(), s = PL.stage, lv = o.live || {};
-  let t = 'Stage ' + s + ' of 8: ' + STAGES[s];
+  let t = 'Stage ' + s + ' of 9: ' + STAGES[s];
   if (s === 3 && lv.levels) t += ' (size ' + lv.n + ', ' + lv.level + ' of ' + lv.levels + (lv.steps ? ', step ' + (lv.step + 1) + ' of ' + lv.steps : '') + ')';
   if (s === 4 && lv.batches) t += ' (rain ' + lv.batch + ' of ' + lv.batches + ', step ' + (lv.step + 1) + ' of ' + lv.steps + ')';
-  if (s === 5 && lv.steps) t += ' (round ' + (lv.step + 1) + ' of ' + lv.steps + ')';
+  if ((s === 5 || s === 6) && lv.steps) t += ' (round ' + (lv.step + 1) + ' of ' + lv.steps + ')';
   return t + '…';
 }
 const whenDone = [];

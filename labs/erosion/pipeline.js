@@ -1,16 +1,17 @@
-// THE EROSION LAB'S PIPELINE: the eight stages in order, each a generator that does a slice of its passes and then
+// THE EROSION LAB'S PIPELINE: the nine stages in order, each a generator that does a slice of its passes and then
 // yields (how much it did), so the page can draw the land as it changes and stay responsive. Each stage's result is
 // kept, so changing a slider runs again only from the stage it belongs to.
 //   const PL = makePipeline(G)
-//   PL.start(S, from)      begin a run from stage `from` (1..8) with settings S
+//   PL.start(S, from)      begin a run from stage `from` (1..9) with settings S
 //   PL.pump(budget)        do about `budget` cell-passes of work; returns true while there is more
-//   PL.out()               what to draw: { land, n, lake, area, wet, alb, nrm, lgt, baked, level }
+//   PL.out()               what to draw: { land, n, lake, area, wet, alb, nrm, lgt, fall, boulders, baked, live }
+//   PL.boulders(S)         the boulders picked again from the fallen-rock map (their sliders need no new run)
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
 import * as SH from './shaders.js';
 import { rockBands, fillAndDrain, LUT_N } from './cpu.js';
 
-export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Crumble', 'Lakes', 'Colour', 'Light'];
+export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
 
 const hex3 = (h) => { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]; };
 
@@ -20,10 +21,12 @@ export function makePipeline(G) {
     base: G.prog(SH.BASE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), up: G.prog(SH.UP),
     dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
+    clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
   };
   const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
   // the kept results (full size)
-  const K = { n: 0, base: null, rockf: null, s3: null, s4: null, s5: null, wet: null, area: null, lake: null, alb: null, nrm: null, lgt: null, under: null, bands: null,
+  const K = { n: 0, base: null, rockf: null, s3: null, s4: null, s5: null, s6: null, wet: null, area: null, lake: null, alb: null, nrm: null, lgt: null, under: null, fall: null, bands: null,
+    fallPx: null, boulders: new Float32Array(0),
     lutH: G.tex(LUT_N, 1, 'rgba16f', { linear: true }), lutC: G.tex(LUT_N, 1, 'rgba8', { linear: true }), lutZ: [0, 1],
     zero: G.tex(1, 1, 'rgba32f', { data: new Float32Array([0, 0, 0, 0]) }), low: G.tex(1, 1, 'rgba32f', { data: new Float32Array([-1e6, 0, 0, 0]) }),
     before: null };
@@ -32,10 +35,10 @@ export function makePipeline(G) {
 
   function alloc(n) {
     if (K.n === n) return;
-    for (const k of ['base', 'rockf', 's3', 's4', 's5', 'wet', 'area', 'lake', 'alb', 'nrm', 'lgt', 'under']) { if (K[k]) G.free(K[k]); K[k] = null; }
+    for (const k of ['base', 'rockf', 's3', 's4', 's5', 's6', 'wet', 'area', 'lake', 'alb', 'nrm', 'lgt', 'under', 'fall']) { if (K[k]) G.free(K[k]); K[k] = null; }
     freeBefore();
     K.n = n;
-    for (const k of ['base', 'rockf', 's3', 's4', 's5', 'wet', 'under']) K[k] = G.tex(n, n, 'rgba32f');
+    for (const k of ['base', 'rockf', 's3', 's4', 's5', 's6', 'wet', 'under', 'fall']) K[k] = G.tex(n, n, 'rgba32f');
     K.area = G.tex(n, n, 'r32f'); K.lake = G.tex(n, n, 'r32f');
     K.alb = G.tex(n, n, 'rgba8', { linear: true }); K.nrm = G.tex(n, n, 'rgba8', { linear: true }); K.lgt = G.tex(n, n, 'rgba8', { linear: true });
   }
@@ -124,7 +127,7 @@ export function makePipeline(G) {
   function* stage4() {
     const R = S.rain, N = K.n;
     G.clear(K.wet);
-    if (!R.on) { G.copy(K.s3, K.s4); yield N * N; return; }
+    if (!R.on) { G.run(P.clean, [K.s4], { uLand: K.s3 }); yield N * N; return; }
     const Pn = N, own = [], mk = (n, f = 'rgba32f') => { const t = G.tex(n, n, f); own.push(t); return t; };
     let A = mk(N), B = mk(N), WA = mk(N), WB = mk(N), D0a = mk(Pn), D1a = mk(Pn), D0b = mk(Pn), D1b = mk(Pn);
     const E = mk(Pn), delta = mk(N, deltaFmt);
@@ -136,7 +139,7 @@ export function makePipeline(G) {
       G.run(P.dinit, [D0a, D1a], { ...U, uSeed: (S.shapes.seed * 977 + b * 7919 + 1) >>> 0, uP: Pn });
       for (let s = 0; s < R.life; s++) {
         G.run(P.dstep, [D0b, D1b, E], { ...U, ...SU, uD0: D0a, uD1: D1a, uLand: A, uRock: K.rockf }); [D0a, D0b] = [D0b, D0a]; [D1a, D1b] = [D1b, D1a];
-        G.run(P.splat, [delta], { uE: E, uP: Pn, uN: N, uBrush: r }, { blend: true, points: true, count: Pn * Pn, clear: true });
+        G.run(P.splat, [delta], { uE: E, uLand: A, uP: Pn, uN: N, uBrush: r }, { blend: true, points: true, count: Pn * Pn, clear: true });
         G.run(P.apply, [B, WB], { ...U, uLand: A, uDelta: delta, uWet: WA }); [A, B] = [B, A]; [WA, WB] = [WB, WA];
         live = { land: A, n: N, batch: b + 1, batches, step: s, steps: R.life };
         yield N * N * 4;
@@ -147,29 +150,75 @@ export function makePipeline(G) {
     for (const t of own) G.free(t);
     yield N * N;
   }
-  // ---- STAGE 5: crumble ----
+  // ---- STAGE 5: weathering (each round: rock loosened where it is open to the weather, then a few rounds of the
+  // crumbling to carry it down; then the cauliflower billows) ----
+  const tan = (deg) => Math.tan(Math.min(89.5, deg) * Math.PI / 180);
+  const crumbleU = (N) => { const C = S.crumble; return { ...common(N), uRock: K.rockf, uTanHard: tan(C.hard), uTanSoft: tan(C.soft), uTanScree: tan(C.scree), uRate: 0.1, uScreeDepth: 0.5 }; };
   function* stage5() {
-    const R = S.crumble, N = K.n;
-    const t = (deg) => Math.tan(Math.min(89.5, deg) * Math.PI / 180);
-    const under = () => G.run(P.under, [K.under], { ...common(N), uLand: K.s5, uRock: K.rockf, uTanSoft: t(R.soft), uOn: S.rock.on ? 1 : 0 });
-    if (!R.on || R.iters <= 0) { G.copy(K.s4, K.s5); under(); yield N * N; return; }
+    const R = S.weather, N = K.n;
+    if (!R.on) { G.copy(K.s4, K.s5); yield N * N; return; }
     let A = G.tex(N, N), B = G.tex(N, N);
     G.copy(K.s4, A);
-    const CU = { ...common(N), uRock: K.rockf, uTanHard: t(R.hard), uTanSoft: t(R.soft), uTanScree: t(R.scree), uRate: 0.1, uScreeDepth: 0.5 };
-    for (let i = 0; i < R.iters; i++) {
-      G.run(P.crumble, [B], { ...CU, uLand: A }); [A, B] = [B, A];
-      live = { land: A, n: N, step: i, steps: R.iters };
-      if (i % 4 === 3) yield N * N * 4;
+    const WU = { ...common(N), uRock: K.rockf, uWear: R.wearOn ? R.wear : 0, uFin: R.fin, uFrost: R.frostOn ? R.frost : 0, uFrostHigh: R.frostHigh,
+      uHmin: 0, uHmax: S.height }, CU = crumbleU(N);
+    if ((R.wearOn && R.wear > 0) || (R.frostOn && R.frost > 0)) for (let r = 0; r < R.rounds; r++) {
+      G.run(P.weather, [B], { ...WU, uLand: A }); [A, B] = [B, A];
+      for (let k = 0; k < R.settle; k++) { G.run(P.crumble, [B], { ...CU, uLand: A }); [A, B] = [B, A]; }
+      live = { land: A, n: N, step: r, steps: R.rounds };
+      yield N * N * (2 + R.settle);
     }
+    if (R.billowOn && R.billow > 0) { G.run(P.billow, [B], { ...common(N), uRock: K.rockf, uLand: A, uAmp: R.billow, uSize: R.billowSize, uSeed: S.shapes.seed >>> 0 }); [A, B] = [B, A]; }
     G.copy(A, K.s5); G.free(A); G.free(B);
-    under();
     live = null;
     yield N * N;
   }
-  // ---- STAGE 6: lakes (and the water counted, for the green and the Rivers view) ----
+  // ---- STAGE 6: crumble (and the fallen-rock map, the boulders picked from it, and the cliffs' undercut) ----
   function* stage6() {
+    const R = S.crumble, N = K.n;
+    if (!R.on || R.iters <= 0) G.copy(K.s5, K.s6);
+    else {
+      let A = G.tex(N, N), B = G.tex(N, N);
+      G.copy(K.s5, A);
+      const CU = crumbleU(N);
+      for (let i = 0; i < R.iters; i++) {
+        G.run(P.crumble, [B], { ...CU, uLand: A }); [A, B] = [B, A];
+        live = { land: A, n: N, step: i, steps: R.iters };
+        if (i % 4 === 3) yield N * N * 4;
+      }
+      G.copy(A, K.s6); G.free(A); G.free(B);
+    }
+    G.run(P.fall, [K.fall], { ...common(N), uLand: K.s6, uRock: K.rockf });
+    G.run(P.under, [K.under], { ...common(N), uLand: K.s6, uRock: K.rockf, uTanSoft: tan(R.soft), uOn: S.rock.on ? 1 : 0 });
+    K.fallPx = G.read(K.fall);
+    pickBoulders();
+    live = null;
+    yield N * N * 8;
+  }
+  // THE BOULDERS (where they stand; view.js draws them from a few rock shapes): on a grid of candidate spots (spacing from
+// the size and density), each jittered; one stands where fallen rock
+  // lies deep enough (more likely the deeper), bigger nearer the cliff above it and when it broke off harder rock, a
+  // little random. Each is (x m, z m, size m, the height it fell from m, a random number for its shape).
+  const hash = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 2147483647) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  function pickBoulders() {
+    const B = S.crumble, N = K.n, cell = S.world / N, F = K.fallPx;
+    if (!F || !B.boulders || B.density <= 0) { K.boulders = new Float32Array(0); return; }
+    const sp = Math.max(1, Math.round(Math.max(B.size, cell) / cell / Math.max(0.05, B.density))), most = B.most || 60000, out = [];
+    for (let j = 0; j < N; j += sp) for (let i = 0; i < N; i += sp) {
+      const x = Math.min(N - 1, i + Math.floor(hash(i, j, 1) * sp)), y = Math.min(N - 1, j + Math.floor(hash(i, j, 2) * sp)), k = (y * N + x) * 4;
+      const tal = F[k]; if (tal < 0.4) continue;
+      const hard = Math.min(1, Math.max(0, (F[k + 2] - 0.8) / 1.7)), near = Math.min(1, Math.max(0, (F[k + 3] - 3) / 40));
+      // (more of them, and bigger, nearer the cliff they fell from)
+      if (hash(i, j, 3) > Math.min(1, tal / 1.5) * (0.35 + 0.65 * near)) continue;
+      const size = B.size * (0.5 + 0.9 * hard) * (0.45 + 0.75 * near) * (0.6 + 0.7 * hash(i, j, 4));
+      out.push((x + hash(i, j, 5)) * cell - S.world / 2, (y + hash(i, j, 6)) * cell - S.world / 2, size, F[k + 1], hash(i, j, 7) * 1000);
+      if (out.length >= most * 5) break;
+    }
+    K.boulders = new Float32Array(out);
+  }
+  // ---- STAGE 7: lakes (and the water counted, for the green and the Rivers view) ----
+  function* stage7() {
     const R = S.lakes, N = K.n, cell = S.world / N;
-    const px = G.read(K.s5), hgt = new Float32Array(N * N);
+    const px = G.read(K.s6), hgt = new Float32Array(N * N);
     for (let i = 0; i < N * N; i++) hgt[i] = px[i * 4] + px[i * 4 + 1];
     const sea = S.shapes.island && S.shapes.on ? (R.on ? R.sea : 0) : null;
     const fd = fillAndDrain(hgt, N, { eps: 1e-5, p: S.rivers.spread, cellArea: cell * cell, sea });
@@ -199,30 +248,30 @@ export function makePipeline(G) {
     K.lakeShare = wetCells / (N * N);
     yield N * N * 30;
   }
-  // ---- STAGE 7: colour ----
+  // ---- STAGE 8: colour ----
   function colourU(land, before) {
     const C = S.colour, N = K.n;
     return { ...common(N), uLand: land, uRock: K.rockf, uLutC: K.lutC, uArea: before ? K.zero : K.area, uWet: before ? K.zero : K.wet, uLake: before ? K.low : K.lake,
-      uOn: C.on ? 1 : 0, uGreen: C.green, uScreeAmt: C.screeAmt, uFlatPale: C.flatPale, uNoise: C.noise, uWetLo: C.wetLo, uCellArea: (S.world / N) ** 2, uAreaOn: before ? 0 : 1, uDrops: S.rain.on ? S.rain.drops : 1,
+      uOn: C.on ? 1 : 0, uGreen: C.green, uScreeAmt: C.screeAmt, uFlatPale: C.flatPale, uNoise: C.noise, uWetLo: C.wetLo, uCellArea: (S.world / N) ** 2, uAreaOn: before ? 0 : 1, uDrops: S.rain.on ? S.rain.drops : 1, uFloorDark: C.floorDark, uSiltGreen: C.siltGreen,
       cScree: hex3(C.scree), cSoil: hex3(C.soil), cCap: hex3(S.rock.capColour), cGrass: hex3(C.grass), cPlain: hex3(C.plain), uSeed: S.shapes.seed >>> 0 };
   }
-  function* stage7() {
-    G.run(P.colour, [K.alb], colourU(K.s5, false));
+  function* stage8() {
+    G.run(P.colour, [K.alb], colourU(K.s6, false));
     yield K.n * K.n * 12;
   }
-  // ---- STAGE 8: light ----
+  // ---- STAGE 9: light ----
   function lightU(land, before) {
     const V = S.view, az = V.sunAz * Math.PI / 180, el = V.sunEl * Math.PI / 180;
     return { ...common(K.n), uLand: land, uLake: before ? K.low : K.lake, uSun: [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)], uExag: V.exag, uAoRadius: S.world * 0.03 };
   }
-  function* stage8() {
-    G.run(P.light, [K.nrm, K.lgt], lightU(K.s5, false));
+  function* stage9() {
+    G.run(P.light, [K.nrm, K.lgt], lightU(K.s6, false));
     yield K.n * K.n * 40;
   }
-  const RUN = [null, stage1, stage2, stage3, stage4, stage5, stage6, stage7, stage8];
+  const RUN = [null, stage1, stage2, stage3, stage4, stage5, stage6, stage7, stage8, stage9];
 
   function* all(from) {
-    for (let s = from; s <= 8; s++) {
+    for (let s = from; s <= 9; s++) {
       stage = s; t0 = performance.now();
       yield* RUN[s]();
       // (the card works behind the page's back: wait for it at each stage's end, so each stage's time is its own)
@@ -240,7 +289,7 @@ export function makePipeline(G) {
       if (K.n !== S.res) { alloc(S.res); from = 1; }
       // (the land before the erosion stages: its own colour and light, worked out again when wanted)
       freeBefore();
-      for (let s = from; s <= 8; s++) delete times[s];
+      for (let s = from; s <= 9; s++) delete times[s];
       it = all(from); live = null;
     },
     pump(budget) {
@@ -256,7 +305,7 @@ export function makePipeline(G) {
     stop() { it = null; live = null; },
     out() {
       if (live) return { land: live.land, n: live.n, baked: false, live };
-      return { land: K.s5, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, baked: true };
+      return { land: K.s6, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, baked: true };
     },
     // the land as stage 1 left it, with its own colour and light (the before of the before/after)
     before() {
@@ -270,15 +319,19 @@ export function makePipeline(G) {
       return { land: K.base, n: K.n, lake: K.low, area: K.zero, wet: K.zero, ...K.before, baked: true };
     },
     read(name) { return G.read(K[name]); },
+    boulders(settings) { if (settings) S = settings; pickBoulders(); return K.boulders; },
     // WHAT LATER PASSES CAN READ (kept after a run; the round-two arches, caves and lips are to start from these):
     //   bands      the rock layers: { zLo, zHi, hard[LUT_N] (hardness by height), colour[LUT_N*4], bands: [{ z0, z1, hd, col }] }
-    //   textures   land (rock m, loose sediment m, -, -), rockf (band wobble m added to a height before the table is
-    //              read, crack factor 0..1 times the hardness, -, -), area (drainage m², the flow), wet (raindrop water
-    //              that passed), lake (water level m, or -1e6), under (see UNDERCUT in shaders.js)
+    //   textures   land (rock m, loose ground m, of which fallen rock m, the height the fallen rock broke off at m),
+    //              rockf (band wobble m added to a height before the table is read, crack factor 0..1 times the
+    //              hardness, -, -), area (drainage m², the flow), wet (raindrop water that passed), lake (water level m,
+    //              or -1e6), under (see UNDERCUT in shaders.js), fall (THE FALLEN-ROCK MAP: fallen rock m, the height it
+    //              broke off at m, that rock's hardness, how far the ground rises within ~6 cells m)
+    //   boulders   Float32Array, 5 numbers a boulder: x m, z m, size m, the height it broke off at m, a random number
     //   hardness at a cell (i, j) and height z: bands.hard[floor((z + rockf.r - zLo) / (zHi - zLo) * LUT_N)] * rockf.g
     data() {
       return { n: K.n, world: S && S.world, height: S && S.height, bands: K.bands,
-        textures: { land: K.s5, rockf: K.rockf, area: K.area, wet: K.wet, lake: K.lake, under: K.under } };
+        textures: { land: K.s6, rockf: K.rockf, area: K.area, wet: K.wet, lake: K.lake, under: K.under, fall: K.fall }, boulders: K.boulders };
     },
   };
 }

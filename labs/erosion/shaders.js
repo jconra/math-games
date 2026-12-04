@@ -267,15 +267,22 @@ void main() {
   }
   float hN = hgrad(np).z, dh = hN - g.z;                       // metres, this step
   float slope = -dh / uCell;
-  float cap = max(slope, uMinSlope) * speed * water * uCap * 0.04;   // metres of soil it can carry (the same at every size)
+  // (metres of soil it can carry, the same at every size; steeper than 45° counts as 45°, or a drop over a cliff tears
+  // the face out a cell at a time)
+  float cap = max(min(slope, 1.0), uMinSlope) * speed * water * uCap * 0.04;
   float amt;
   if (sed > cap || dh > 0.0) {
     amt = dh > 0.0 ? min(dh, sed) : (sed - cap) * uDeposit;    // lay down (uphill: fill the pit it's in)
+    // (no higher than about the ground round it: the rest it carries on)
+    ivec2 cc = ivec2(floor(pos)); float avg = 0.0; for (int k = 0; k < 8; k++) avg += hAt(cc + OFF[k]) / 8.0;
+    amt = min(amt, max(0.0, avg - hAt(cc)) + 0.02);
     sed -= amt;
   } else {
     vec4 l = at(uLand, ivec2(floor(pos)));
     float soft = l.g > 0.2 ? 1.0 : 1.0 / hardAt(l.r, at(uRock, ivec2(floor(pos))));
-    amt = -min((cap - sed) * uErode * min(soft, 2.0), -dh);   // pick up (never deeper than the drop it just ran down)
+    // (over a face steeper than about 60° the water falls free instead of scouring it: the crumble works cliffs)
+    float onFace = 1.0 - smoothstep(1.2, 3.0, slope);
+    amt = -min((cap - sed) * uErode * min(soft, 2.0) * onFace, -dh);   // pick up (never deeper than the drop it just ran down)
     sed -= amt;
   }
   speed = sqrt(max(0.0, speed * speed + slope * uGravity)) * 0.98;   // faster downhill, slower up
@@ -289,13 +296,17 @@ void main() {
 // brush is all the smoothing there is), and the water that passed.
 export const SPLAT_VS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D uE; uniform float uP, uN, uBrush;
-flat out float vAmt; flat out float vWater; flat out vec2 vPos; flat out float vNorm;
+uniform sampler2D uE, uLand; uniform float uP, uN, uBrush;
+flat out float vAmt; flat out float vWater; flat out vec2 vPos; flat out float vNorm; flat out float vH;
 void main() {
   int P = int(uP);
   vec4 e = texelFetch(uE, ivec2(gl_VertexID % P, gl_VertexID / P), 0);
   vPos = e.xy; vAmt = e.z; vWater = e.w;
-  if (e.z == 0.0 && e.w == 0.0) { gl_Position = vec4(-9.0, -9.0, 0.0, 1.0); gl_PointSize = 1.0; vNorm = 1.0; return; }
+  if (e.z == 0.0 && e.w == 0.0) { gl_Position = vec4(-9.0, -9.0, 0.0, 1.0); gl_PointSize = 1.0; vNorm = 1.0; vH = 0.0; return; }
+  { int n = int(uN); vec2 q = e.xy - 0.5; ivec2 i = ivec2(floor(q)); vec2 f = q - floor(q); ivec2 hi = ivec2(n - 1);
+    vec4 a = texelFetch(uLand, clamp(i, ivec2(0), hi), 0), b = texelFetch(uLand, clamp(i + ivec2(1, 0), ivec2(0), hi), 0);
+    vec4 c = texelFetch(uLand, clamp(i + ivec2(0, 1), ivec2(0), hi), 0), d = texelFetch(uLand, clamp(i + ivec2(1, 1), ivec2(0), hi), 0);
+    vH = mix(mix(a.r + a.g, b.r + b.g, f.x), mix(c.r + c.g, d.r + d.g, f.x), f.y); }
   // (the brush's weights summed over exactly the cells this point covers where it sits, so every drop's soil is put
   // down whole wherever in its cell the drop is: a fixed sum left a pattern of dots on even slopes)
   float r = uBrush + 0.5, sum = 0.0;
@@ -308,38 +319,47 @@ void main() {
   gl_Position = vec4(e.xy / uN * 2.0 - 1.0, 0.0, 1.0);
 }`;
 export const SPLAT_FS = `#version 300 es
-precision highp float;
-uniform float uBrush;
-flat in float vAmt; flat in float vWater; flat in vec2 vPos; flat in float vNorm;
+precision highp float; precision highp sampler2D;
+uniform float uBrush; uniform sampler2D uLand;
+flat in float vAmt; flat in float vWater; flat in vec2 vPos; flat in float vNorm; flat in float vH;
 out vec4 o;
 void main() {
   float d = length(gl_FragCoord.xy - vPos), w = max(0.0, 1.0 - d / (uBrush + 0.5));
+  // (the brush never reaches a cell standing above the drop: a drop at a cliff's foot does not wear the cliff from
+  // below, nor heap soil on top of it)
+  vec4 l = texelFetch(uLand, ivec2(gl_FragCoord.xy), 0);
+  w *= 1.0 - smoothstep(0.3, 1.5, l.r + l.g - vH);
   if (w <= 0.0) discard;
   o = vec4(vAmt * w / vNorm, vWater * w / vNorm, 0.0, 0.0);
 }`;
 // APPLY: the changes onto the land. Taking comes off the loose sediment first, then the rock, never below the lowest
-// neighbour (so the many drops of one step don't dig a pit); laying down adds sediment, never above the highest
-// neighbour. The water that passed is kept (where water ran: the green, and the Rivers view).
+// neighbour (so the many drops of one step don't dig a pit); laying down adds sediment, no higher than about its
+// neighbours' average. The water that passed is kept (where water ran: the green, and the Rivers view).
 export const APPLY = COMMON + `
 uniform sampler2D uLand, uDelta, uWet;
 layout(location = 0) out vec4 o; layout(location = 1) out vec4 oW;
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy);
   vec4 l = texelFetch(uLand, c, 0); vec4 d = texelFetch(uDelta, c, 0);
-  float rock = l.r, sed = l.g, h = rock + sed, lo = 1e30, hi = -1e30;
-  for (int k = 0; k < 8; k++) { vec4 lj = at(uLand, c + OFF[k]); lo = min(lo, lj.r + lj.g); hi = max(hi, lj.r + lj.g); }
+  float rock = l.r, sed = l.g, h = rock + sed, lo = 1e30, avg = 0.0;
+  for (int k = 0; k < 8; k++) { vec4 lj = at(uLand, c + OFF[k]); lo = min(lo, lj.r + lj.g); avg += (lj.r + lj.g) / 8.0; }
   float ch = d.r;
   if (ch < 0.0) { float e = min(-ch, max(0.0, h - lo)); float es = min(sed, e); sed -= es; rock -= e - es; }
-  else if (ch > 0.0) sed += min(ch, max(0.0, hi - h));
-  o = vec4(rock, sed, rock + sed, 0.0);
+  // (laid down: filling up to about its neighbours' average, no higher: piling up to the highest neighbour, as this
+  // first did, built spikes at every cliff's foot, a checkerboard of pits and heaps)
+  else if (ch > 0.0) sed += min(ch, max(0.0, avg - h) + 0.02);
+  // (from here on the land's third and fourth numbers are the fallen rock: how deep, and the height it fell from)
+  o = vec4(rock, sed, 0.0, 0.0);
   oW = texelFetch(uWet, c, 0) + vec4(d.g, 0.0, 0.0, 0.0);
 }`;
 
-// STAGE 5, CRUMBLE (thermal erosion): wherever the ground between two cells is steeper than the higher cell's material
-// will stand, some of the higher one slides down onto the lower one as scree (loose sediment). Hard rock stands nearly
-// upright, soft rock at a gentler angle, scree gentler still, so the hard bands stay as steps and the soft ones lean
-// back into ledges, and the fallen rock heaps at the cliffs' feet. Each pair is worked out the same way from both sides,
-// so nothing is made or lost.
+// STAGE 6, CRUMBLE (thermal erosion): wherever the ground between two cells is steeper than the higher cell's material
+// will stand, some of the higher one slides down onto the lower one as loose rock. Hard rock stands nearly upright, soft
+// rock at a gentler angle, loose rock gentler still, so the hard bands stay as steps and the soft ones lean back into
+// ledges, and the fallen rock heaps at the cliffs' feet in fans and cones. Each pair is worked out the same way from both
+// sides, so nothing is made or lost. THE FALLEN ROCK is followed as it goes: the land's third number is how deep the
+// fallen rock lies (part of the loose ground), its fourth the height it broke off at (the band it came from; mixed as
+// heaps from different heights mix), so the colour and the boulders can be the layer's.
 export const CRUMBLE = COMMON + `
 uniform sampler2D uLand, uRock; uniform float uTanHard, uTanSoft, uTanScree, uRate, uScreeDepth;
 out vec4 o;
@@ -351,24 +371,117 @@ float holds(vec4 l, vec4 rf) {
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy);
   vec4 lc = texelFetch(uLand, c, 0); vec4 rc = texelFetch(uRock, c, 0);
-  float h = lc.r + lc.g, tc = holds(lc, rc), out_ = 0.0, in_ = 0.0;
+  float h = lc.r + lc.g, tc = holds(lc, rc), out_ = 0.0, in_ = 0.0, talIn = 0.0, orgIn = 0.0;
   for (int k = 0; k < 8; k++) {
     ivec2 j = c + OFF[k]; if (!inside(j)) continue;
     vec4 lj = texelFetch(uLand, j, 0); float hj = lj.r + lj.g, d = DIST[k] * uCell, dh = h - hj;
     if (dh > 0.0) out_ += uRate * max(0.0, dh - tc * d);
-    else in_ += uRate * max(0.0, -dh - holds(lj, texelFetch(uRock, j, 0)) * d);
+    else {
+      float f = uRate * max(0.0, -dh - holds(lj, texelFetch(uRock, j, 0)) * d);
+      in_ += f;
+      // (what comes down: from loose ground its share of fallen rock, from bare rock all of it, broken off its top)
+      if (lj.g > uScreeDepth) { float sh = clamp(lj.b / max(lj.g, 1e-4), 0.0, 1.0); talIn += f * sh; orgIn += f * sh * lj.a; }
+      else { talIn += f; orgIn += f * lj.r; }
+    }
   }
-  float sed = lc.g, rock = lc.r, es = min(sed, out_);
+  float sed = lc.g, rock = lc.r, es = min(sed, out_), tal = lc.b;
+  tal -= es * clamp(tal / max(sed, 1e-4), 0.0, 1.0);
   sed -= es; rock -= out_ - es; sed += in_;
-  o = vec4(rock, sed, rock + sed, 0.0);
+  float talN = min(tal + talIn, sed), org = talN > 1e-4 ? (max(tal, 0.0) * lc.a + orgIn) / max(tal + talIn, 1e-4) : 0.0;
+  o = vec4(rock, sed, max(talN, 0.0), org);
 }`;
 
-// STAGE 7, COLOUR FROM THE LAND: the band table's colour for the rock showing (its height plus the wobble), on steep
+// (the fallen-rock numbers cleared: a land that skipped the raindrops still has the rivers' filled surface there)
+export const CLEAN = HEADER + `uniform sampler2D uLand; out vec4 o; void main() { vec4 l = texelFetch(uLand, ivec2(gl_FragCoord.xy), 0); o = vec4(l.r, l.g, 0.0, 0.0); }`;
+
+// STAGE 5, WEATHERING. Each round loosens rock where it is open to the weather (the loosened rock stays where it is,
+// counted as fallen rock, for the crumbling after each round to carry down):
+//   THIN ROCK WEARS FASTER: in 16 directions, how far the ground drops away within half the fin width; rock open on
+//     many sides (a crest, a spur's end, a pinnacle) wears, and rock open on two opposite sides (a fin thinner than the
+//     fin width) wears much faster, a share of its whole height above its foot each round, so it comes down.
+//   FROST: water freezing in cracks breaks rock off: more in the stage-2 cracks, on steep open faces, in soft rock, and
+//     (by how much colder it is up high) toward the top of the land.
+// Harder rock wears more slowly in both.
+export const WEATHER = COMMON + `
+uniform sampler2D uLand, uRock; uniform float uWear, uFin, uFrost, uFrostHigh, uHmin, uHmax;
+out vec4 o;
+float hAt(ivec2 c) { vec4 l = at(uLand, c); return l.r + l.g; }
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec4 l = texelFetch(uLand, c, 0); vec4 rf = texelFetch(uRock, c, 0);
+  // (hard rock wears far more slowly: a column of hard rock stands while a fin of soft rock comes down)
+  float h = l.r + l.g, hd = hardAt(l.r, rf), soft = clamp(pow(1.2 / hd, 1.5), 0.05, 2.0);
+  float loose = 0.0;
+  if (uWear > 0.0) {
+    float R = max(1.0, uFin * 0.5 / uCell), open[16], lowest = h;
+    for (int k = 0; k < 16; k++) {
+      float a = float(k) * 0.3926991; vec2 d = vec2(cos(a), sin(a));
+      float hr = min(hAt(c + ivec2(round(d * R))), hAt(c + ivec2(round(d * R * 0.5))));
+      open[k] = smoothstep(0.6, 1.4, (h - hr) / (R * uCell)); lowest = min(lowest, hr);
+    }
+    float frac = 0.0, thin = 0.0;
+    for (int k = 0; k < 16; k++) frac += open[k] / 16.0;
+    for (int k = 0; k < 8; k++) thin = max(thin, min(open[k], open[k + 8]));
+    // (a share of its height above the ground round it: much for a thin fin, a little for an open crest)
+    float share = uWear * (0.05 * frac * frac + 0.22 * thin) * soft;
+    loose += clamp(share, 0.0, 0.6) * (h - lowest);
+  }
+  if (uFrost > 0.0) {
+    float gx = hAt(c + ivec2(1, 0)) - hAt(c - ivec2(1, 0)), gz = hAt(c + ivec2(0, 1)) - hAt(c - ivec2(0, 1));
+    float slope = length(vec2(gx, gz)) / (2.0 * uCell);
+    // (mostly in the cracks, a little elsewhere and that unevenly, so faces break up rather than being planed down)
+    float crack = 0.1 + clamp((1.0 - rf.y) * 1.8, 0.0, 1.0) * (0.6 + 0.8 * gnoise(worldOf(gl_FragCoord.xy) / max(uCell * 3.0, 6.0), 1500u));
+    float up = clamp((h - uHmin) / max(uHmax - uHmin, 1.0), 0.0, 1.0);
+    float cold = mix(1.0, 1.7 * smoothstep(0.1, 0.9, up), uFrostHigh);
+    loose += uFrost * 1.2 * crack * smoothstep(0.6, 1.8, slope) * clamp(1.4 / hd, 0.3, 2.0) * cold;
+  }
+  loose = clamp(loose, 0.0, max(l.r - (uHmin - 50.0), 0.0));
+  // the loosened rock: off the rock, onto the loose ground, as fallen rock from about the middle of the slab
+  float tal = l.b + loose, org = tal > 1e-4 ? (l.b * l.a + loose * (l.r - 0.5 * loose)) / tal : 0.0;
+  o = vec4(l.r - loose, l.g + loose, tal, org);
+}`;
+
+// CAULIFLOWER: rounded billows on the rock (the weathered, bumpy relief of his pictures), bigger on hard rock, fading
+// under deep loose ground and on faces steeper than about 60° (where a height map can only shift a cliff's edge about).
+export const BILLOW = COMMON + `
+uniform sampler2D uLand, uRock; uniform float uAmp, uSize; uniform uint uSeed;
+out vec4 o;
+float hAt(ivec2 c) { vec4 l = at(uLand, c); return l.r + l.g; }
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec4 l = texelFetch(uLand, c, 0); vec4 rf = texelFetch(uRock, c, 0);
+  vec2 w = worldOf(gl_FragCoord.xy), q = w / uSize; float b = 0.0, a = 1.0, nrm = 0.0;
+  for (int i = 0; i < 4; i++) { b += a * (1.0 - abs(gnoise(q, uSeed + 1200u + uint(i) * 53u))); nrm += a; q = ROT * q * 2.17 + 3.1; a *= 0.5; }
+  float gx = hAt(c + ivec2(1, 0)) - hAt(c - ivec2(1, 0)), gz = hAt(c + ivec2(0, 1)) - hAt(c - ivec2(0, 1));
+  float slope = length(vec2(gx, gz)) / (2.0 * uCell);
+  float hardF = mix(0.5, 1.2, smoothstep(0.8, 2.5, hardAt(l.r, rf)));
+  float add = uAmp * (b / nrm - 0.62) * hardF * (1.0 - smoothstep(0.5, 3.0, l.g)) * (1.0 - smoothstep(1.2, 2.5, slope));
+  o = vec4(l.r + add, l.g, l.b, l.a);
+}`;
+
+// THE FALLEN-ROCK MAP (kept for later passes, and what the boulders are placed from): how deep the fallen rock lies (m),
+// the height it broke off at (m), how hard that rock was, and how far the ground rises within ~6 cells (the cliff above).
+export const FALL = COMMON + `
+uniform sampler2D uLand, uRock;
+out vec4 o;
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec4 l = texelFetch(uLand, c, 0); vec4 rf = texelFetch(uRock, c, 0);
+  float h = l.r + l.g, up = 0.0;
+  for (int k = 0; k < 8; k++) for (int r = 2; r <= 6; r += 2) { vec4 lj = at(uLand, c + OFF[k] * r); up = max(up, lj.r + lj.g - h); }
+  // (fallen rock only counts where it can lie: not on a face steeper than about 40°)
+  vec4 a = at(uLand, c + ivec2(1, 0)), b = at(uLand, c - ivec2(1, 0)), d = at(uLand, c + ivec2(0, 1)), e = at(uLand, c - ivec2(0, 1));
+  float slope = length(vec2(a.r + a.g - b.r - b.g, d.r + d.g - e.r - e.g)) / (2.0 * uCell);
+  float lies = 1.0 - smoothstep(0.7, 0.95, slope);
+  o = vec4(l.b * lies, l.a, l.b > 0.05 ? hardAt(l.a, rf) : 0.0, up);
+}`;
+
+// STAGE 8, COLOUR FROM THE LAND: the band table's colour for the rock showing (its height plus the wobble), on steep
 // ground; flat tops paler (the cap, weathered); scree where loose rock lies on a slope; where much water gathers on
 // flatter ground, green; lake beds darker. Off: one plain colour (so the Shaded view shows the land's shape alone).
 export const COLOUR = COMMON + `
 uniform sampler2D uLand, uRock, uLutC, uArea, uWet, uLake;
-uniform float uOn, uGreen, uScreeAmt, uFlatPale, uNoise, uWetLo, uCellArea, uAreaOn, uDrops;
+uniform float uOn, uGreen, uScreeAmt, uFlatPale, uNoise, uWetLo, uCellArea, uAreaOn, uDrops, uFloorDark, uSiltGreen;
 uniform vec3 cScree, cSoil, cGrass, cPlain, cCap;
 uniform uint uSeed;
 out vec4 o;
@@ -395,11 +508,15 @@ void main() {
   vec3 bare = mix(rockC, cCap, uFlatPale) * (1.0 + uNoise * (0.16 * blot + 0.1 * bumps));
   vec3 flatC = mix(cSoil * (1.0 + uNoise * 0.2 * nz), bare, hardness);
   vec3 col = mix(flatC, rockC, steep);
-  // loose ground: scree on slopes, soil on the flat
+  // loose ground: the fallen rock (talus) the colour of the band it broke off, mixed with the scree colour; the rest
+  // (mud the water laid down) soil, darker and mottled on the floors
+  float tal = clamp(l.b, 0.0, l.g), silt = max(0.0, l.g - tal);
   float loose = smoothstep(0.4, 3.0, l.g) * uScreeAmt;
-  vec3 screeC = mix(cScree, rockC, 0.3) * (1.0 + uNoise * 0.25 * nz);
-  vec3 soilC = cSoil * (1.0 + uNoise * 0.2 * nz);
-  col = mix(col, mix(soilC, screeC, smoothstep(0.12, 0.45, slope)), loose);
+  vec3 fromC = texture(uLutC, vec2(clamp((l.a + rf.x - uLutZ.x) * uLutZ.y, 0.0, 1.0), 0.5)).rgb;
+  vec3 screeC = mix(mix(cScree, rockC, 0.3), fromC, 0.5 * smoothstep(0.3, 2.0, tal)) * (1.0 + uNoise * 0.25 * nz);
+  float mottle = smoothstep(-0.35, 0.35, fbm(w / 90.0, uSeed + 900u, 4, 0.55)) * 0.65 + smoothstep(-0.3, 0.3, fbm(w / 24.0, uSeed + 950u, 3, 0.55)) * 0.35;
+  vec3 soilC = cSoil * (1.0 + uNoise * 0.2 * nz) * mix(1.0, mix(0.62, 1.0, mottle), uFloorDark * smoothstep(0.3, 2.5, silt));
+  col = mix(col, mix(soilC, screeC, max(smoothstep(0.12, 0.45, slope), smoothstep(0.5, 2.0, tal - silt))), loose);
   // green: where water gathers (drainage area, and the raindrops' trails) on gentle ground
   // (the most water gathered near here, not only in the channel itself: valley floors green across, not in lines)
   float A = uCellArea;
@@ -409,15 +526,18 @@ void main() {
   }
   float wet = smoothstep(uWetLo, uWetLo + 3.0, log(max(A, uCellArea) / uCellArea));
   wet = max(wet, smoothstep(20.0, 120.0, own(uWet, c).r / max(uDrops, 1.0)) * 0.5);
+  // (and where the water's mud lies deep: the floors green across, patchy)
+  wet = max(wet, uSiltGreen * smoothstep(0.5, 4.0, silt) * mix(0.35, 1.0, mottle));
   float green = uGreen * wet * (1.0 - smoothstep(0.1, 0.32, slope)) * (0.6 + 0.4 * smoothstep(-0.2, 0.3, blot));
-  col = mix(col, cGrass * (1.0 + uNoise * 0.25 * nz), clamp(green, 0.0, 1.0));
+  vec3 grassC = cGrass * (1.0 + uNoise * 0.25 * nz) * mix(1.0, mix(0.7, 1.08, mottle), uFloorDark);
+  col = mix(col, grassC, clamp(green, 0.0, 1.0));
   // lake beds
   float depth = own(uLake, c).r - h;
   if (depth > 0.0) col = mix(col, col * vec3(0.55, 0.6, 0.55), smoothstep(0.0, 3.0, depth));
   o = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
-// STAGE 8, THE LIGHT (worked out once, not each frame): the ground's normal, the sun's shadow (each cell looks toward
+// STAGE 9, THE LIGHT (worked out once, not each frame): the ground's normal, the sun's shadow (each cell looks toward
 // the sun across the land) and how much of the sky each cell sees (ambient occlusion: the highest horizon in a ring of
 // directions). Heights times the view's exaggeration, so the light matches what is drawn.
 export const LIGHT = COMMON + `

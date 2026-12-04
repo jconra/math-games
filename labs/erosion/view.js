@@ -32,7 +32,7 @@ void main() {
 // up on the top of a hard band and down under it, so the bands read as ledges)
 const LAND_FS = HEADER + NOISE + `
 uniform sampler2D uLand, uAlb, uNrm, uLgt, uArea, uWet, uLutC, uLutH, uRockf; uniform vec2 uLutZ;
-uniform int uMode, uBaked, uFaces; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky;
+uniform int uMode, uBaked, uFaces; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky;
 in vec2 vUv; in float vH; in float vWater; in vec3 vPos;
 out vec4 o;
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -79,10 +79,10 @@ void main() {
         band *= 1.0 - uJoints * 0.5 * crack;
         sky *= 1.0 - uJoints * 0.35 * crack;
       }
-      alb = mix(alb, band, face * 0.85);
+      alb = mix(alb, band, face * 0.85 * uFaceBands);
       // a hard band's top a ledge (lit from above), its underside in shade
-      nrm = normalize(nrm + vec3(0.0, clamp(ledge, -2.0, 2.0) * 0.45 * face, 0.0));
-      sky *= 1.0 - 0.25 * face * smoothstep(0.0, -1.5, ledge);
+      nrm = normalize(nrm + vec3(0.0, clamp(ledge, -2.0, 2.0) * 0.45 * face * uFaceBands, 0.0));
+      sky *= 1.0 - 0.25 * face * uFaceBands * smoothstep(0.0, -1.5, ledge);
     }
   }
   float slope = sqrt(max(0.0, 1.0 - nrm.y * nrm.y)) / max(nrm.y, 0.05) / uExag;   // as built (not exaggerated)
@@ -157,9 +157,112 @@ const SKY_FS = HEADER + `
 uniform vec3 uTop, uLow; uniform float uH; out vec4 o;
 void main() { float t = gl_FragCoord.y / uH; o = vec4(mix(uLow, uTop, smoothstep(0.0, 1.0, t)), 1.0); }`;
 
+// THE BOULDERS: a small set of rock shapes made in code (ROCK_SHAPES of them: rounded, blocky, slabby and faceted), each
+// drawn once for all its boulders (instanced: one draw a shape), every copy scaled, turned, tipped and tinted on its own,
+// sat a little sunk into the ground, the colour of the band it broke off, lit by the baked sun and sky where it lies.
+export const ROCK_SHAPES = 8;
+const ROCK_VS = HEADER + `
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec4 iA;     // x m, z m, size m, the height it broke off at m
+layout(location = 2) in float iB;    // its random number
+uniform sampler2D uLand, uRockf, uLutC, uLgt; uniform vec2 uLutZ; uniform float uL, uExag; uniform mat4 uVP;
+out vec3 vW; out vec3 vCol; out vec2 vSky;
+void main() {
+  float sd = iB, size = iA.z;
+  // (this copy's own proportions, turn about the up axis and a little tip)
+  vec3 p = aPos * vec3(0.85 + 0.3 * fract(sd * 0.37), 0.85 + 0.3 * fract(sd * 0.53), 0.85 + 0.3 * fract(sd * 0.71));
+  float a = sd * 6.2831, ca = cos(a), sa = sin(a);
+  p = vec3(ca * p.x - sa * p.z, p.y, sa * p.x + ca * p.z);
+  float t = (fract(sd * 2.31) - 0.5) * 0.5, ct = cos(t), st = sin(t);
+  p = vec3(p.x, ct * p.y - st * p.z, st * p.y + ct * p.z) * size * 0.5;
+  vec2 uv = iA.xy / uL + 0.5;
+  int n = textureSize(uLand, 0).x; vec2 q = uv * float(n) - 0.5; ivec2 b = ivec2(floor(q)); vec2 f = q - floor(q); ivec2 hi = ivec2(n - 1);
+  vec4 l00 = texelFetch(uLand, clamp(b, ivec2(0), hi), 0), l10 = texelFetch(uLand, clamp(b + ivec2(1, 0), ivec2(0), hi), 0);
+  vec4 l01 = texelFetch(uLand, clamp(b + ivec2(0, 1), ivec2(0), hi), 0), l11 = texelFetch(uLand, clamp(b + ivec2(1, 1), ivec2(0), hi), 0);
+  float h = mix(mix(l00.r + l00.g, l10.r + l10.g, f.x), mix(l01.r + l01.g, l11.r + l11.g, f.x), f.y);
+  float off = texelFetch(uRockf, clamp(b, ivec2(0), hi), 0).r;
+  // (tinted on its own: lighter or darker, a little warmer or cooler)
+  vec3 tint = vec3(1.0 + 0.08 * (fract(sd * 3.7) - 0.5), 1.0, 1.0 - 0.1 * (fract(sd * 3.7) - 0.5)) * (0.76 + 0.32 * fract(sd * 1.93));
+  vCol = texture(uLutC, vec2(clamp((iA.w + off - uLutZ.x) * uLutZ.y, 0.0, 1.0), 0.5)).rgb * tint;
+  vSky = texture(uLgt, uv).rg;
+  vW = vec3(iA.x + p.x, h * uExag + p.y - size * 0.12, iA.y + p.z);
+  gl_Position = uVP * vec4(vW, 1.0);
+}`;
+const ROCK_FS = HEADER + `
+uniform vec3 uSun, uEye, uSky; uniform float uL;
+in vec3 vW; in vec3 vCol; in vec2 vSky;
+out vec4 o;
+vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
+void main() {
+  vec3 nrm = normalize(cross(dFdx(vW), dFdy(vW)));
+  if (dot(nrm, uEye - vW) < 0.0) nrm = -nrm;
+  float diff = max(dot(nrm, normalize(uSun)), 0.0);
+  vec3 base = pow(vCol, vec3(2.2));
+  vec3 col = tone(base * (vec3(1.0, 0.95, 0.86) * diff * vSky.r * 1.55 + vec3(0.52, 0.60, 0.74) * (0.55 + 0.45 * nrm.y) * vSky.g * 0.5));
+  float dist = length(uEye - vW);
+  col = mix(col, uSky, clamp((dist - uL * 0.6) / (uL * 6.0), 0.0, 0.5));
+  o = vec4(col, 1.0);
+}`;
+// THE ROCK SHAPES: a ball of 42 corners (an icosahedron split once), stretched, then cut by flat planes (a corner past a
+// plane pushed back onto it), so each comes out a chunky stone with flat faces: rounded (a few shallow cuts, a little
+// lumpy), blocky (cut near the six faces of a box), slabby (flattened, cut top and bottom), faceted (many cuts all
+// round). Made once, the same every time.
+export function rockShapes(count = ROCK_SHAPES) {
+  const t = (1 + Math.sqrt(5)) / 2;
+  let v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map((p) => { const l = Math.hypot(...p); return p.map((x) => x / l); });
+  let f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  const mid = new Map(), m = (a, b) => { const k = a < b ? a + ',' + b : b + ',' + a; if (!mid.has(k)) { const p = v[a].map((x, i) => (x + v[b][i]) / 2), l = Math.hypot(...p); v.push(p.map((x) => x / l)); mid.set(k, v.length - 1); } return mid.get(k); };
+  f = f.flatMap(([a, b, c]) => { const ab = m(a, b), bc = m(b, c), ca = m(c, a); return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]; });
+  const idx = new Uint16Array(f.flat());
+  let seed = 7;
+  const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const unit = () => { const z = R() * 2 - 1, a = R() * Math.PI * 2, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), z, r * Math.sin(a)]; };
+  const shapes = [];
+  for (let s = 0; s < count; s++) {
+    const kind = ['rounded', 'blocky', 'slabby', 'faceted'][s % 4];
+    const stretch = kind === 'slabby' ? [1.25 + 0.2 * R(), 0.42 + 0.12 * R(), 1.0 + 0.2 * R()] : kind === 'blocky' ? [1.0 + 0.2 * R(), 0.8 + 0.15 * R(), 0.9 + 0.25 * R()] : [1.0, 0.75 + 0.2 * R(), 0.9 + 0.2 * R()];
+    const cuts = [];
+    if (kind === 'blocky') for (const n of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const j = n.map((x) => x + (R() - 0.5) * 0.35), l = Math.hypot(...j); cuts.push([j.map((x) => x / l), 0.55 + 0.15 * R()]); }
+    if (kind === 'slabby') { cuts.push([[0, 1, 0], 0.32 + 0.06 * R()], [[0, -1, 0], 0.3 + 0.06 * R()]); }
+    const extra = kind === 'rounded' ? 3 : kind === 'faceted' ? 9 : 3;
+    for (let k = 0; k < extra; k++) cuts.push([unit(), kind === 'rounded' ? 0.8 + 0.1 * R() : 0.62 + 0.18 * R()]);
+    const pos = v.map((p) => {
+      let q = p.map((x, i) => x * stretch[i] * (kind === 'rounded' ? 0.93 + 0.14 * R() : 1));
+      for (const [n, d] of cuts) { const over = q[0] * n[0] + q[1] * n[1] + q[2] * n[2] - d; if (over > 0) q = q.map((x, i) => x - n[i] * over); }
+      return q;
+    });
+    const big = Math.max(...pos.map((q) => Math.hypot(...q)));
+    shapes.push({ kind, pos: new Float32Array(pos.flatMap((q) => q.map((x) => x / big))), idx });
+  }
+  return shapes;
+}
+
 export function makeView(G) {
   const gl = G.gl;
-  const land = G.prog(LAND_FS, LAND_VS), side = G.prog(SIDE_FS, SIDE_VS), sky = G.prog(SKY_FS);
+  const land = G.prog(LAND_FS, LAND_VS), side = G.prog(SIDE_FS, SIDE_VS), sky = G.prog(SKY_FS), rock = G.prog(ROCK_FS, ROCK_VS);
+  // (the boulders' buffers: each shape's corners and faces, and its own list of copies, filled again when the list changes)
+  const shapes = rockShapes().map((sh) => {
+    const vao = gl.createVertexArray(), pos = gl.createBuffer(), idx = gl.createBuffer(), inst = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pos); gl.bufferData(gl.ARRAY_BUFFER, sh.pos, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 20, 0); gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16); gl.vertexAttribDivisor(2, 1);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sh.idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    return { vao, inst, faces: sh.idx.length, count: 0 };
+  });
+  let rocksOf = null, rockCount = 0;
+  function boulders(list) {
+    if (list === rocksOf) return;
+    rocksOf = list; rockCount = list ? list.length / 5 : 0;
+    // (each boulder to the shape its random number picks)
+    const per = shapes.map(() => []);
+    for (let i = 0; i < rockCount; i++) { const r = list[i * 5 + 4]; per[Math.floor(r) % shapes.length].push(list[i * 5], list[i * 5 + 1], list[i * 5 + 2], list[i * 5 + 3], r); }
+    shapes.forEach((sh, k) => { sh.count = per[k].length / 5; gl.bindBuffer(gl.ARRAY_BUFFER, sh.inst); gl.bufferData(gl.ARRAY_BUFFER, sh.count ? new Float32Array(per[k]) : new Float32Array(5), gl.DYNAMIC_DRAW); });
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
   let M = 0, ibo = null, count = 0;
   function grid(m) {
     if (m === M) return;
@@ -207,7 +310,7 @@ export function makeView(G) {
     gl.useProgram(land.p);
     const baked = d.baked ? 1 : 0, dummy = d.land;
     setU(land, { uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
-      uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0,
+      uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
       uLutZ: o.lutZ, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
       uCellArea: (o.L / n) ** 2, uSun: sun, uEye: o.cam.eye, uSky: skyC });
     gl.bindVertexArray(G.vao);
@@ -219,9 +322,17 @@ export function makeView(G) {
     for (let s = 0; s < 4; s++) { gl.uniform1i(side.u.uSide.loc, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m * 2); }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     gl.bindVertexArray(null);
+    // the boulders (with the baked land only: the shaded and albedo views)
+    boulders(d.baked && d.boulders && o.showBoulders ? d.boulders : null);
+    if (rockCount && (o.mode === 0 || o.mode === 1)) {
+      gl.useProgram(rock.p);
+      setU(rock, { uLand: d.land, uRockf: o.rockf || d.land, uLutC: o.lutC, uLgt: d.lgt, uLutZ: o.lutZ, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC });
+      for (const sh of shapes) if (sh.count) { gl.bindVertexArray(sh.vao); gl.drawElementsInstanced(gl.TRIANGLES, sh.faces, gl.UNSIGNED_SHORT, 0, sh.count); }
+      gl.bindVertexArray(null);
+    }
     gl.disable(gl.DEPTH_TEST);
   }
-  return { render };
+  return { render, boulders };
 }
 
 // ---- small matrix helpers (column-major, as WebGL wants) ----
