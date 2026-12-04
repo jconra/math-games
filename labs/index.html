@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Math Games Labs</title>
-<meta name="description" content="Every lab from both math games in one place: the prototypes, tools and experiments each part was tried out in before it went in.">
+<meta name="description" content="Every lab from both math games in one place: the prototypes, tools and experiments each part was tried out in before it went in, and the tools shared by both.">
 <link rel="icon" href="../favicon.ico">
 <style>
-  /* (the front page's colours; each game's labs keep their own accent: Pi Nebula's blue, Mathwood's brass) */
-  :root { --bg: #0d1117; --card: #161b22; --line: #2a313c; --text: #e8eaed; --soft: #a9b1bb; --pi: #9fdcff; --pi-edge: rgba(79, 182, 255, 0.35); --mw: #f3c56b; --mw-edge: rgba(226, 173, 76, 0.35); }
+  /* (the front page's colours; each game's labs keep their own accent: Pi Nebula's blue, Mathwood's brass; the shared tools sandstone) */
+  :root { --bg: #0d1117; --card: #161b22; --line: #2a313c; --text: #e8eaed; --soft: #a9b1bb; --pi: #9fdcff; --pi-edge: rgba(79, 182, 255, 0.35); --mw: #f3c56b; --mw-edge: rgba(226, 173, 76, 0.35); --sh: #f5b48a; --sh-edge: rgba(224, 144, 94, 0.38); }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 1040px; margin: 0 auto; padding: 40px 16px 56px; }
@@ -23,17 +23,18 @@
   section h2 .count { font-size: 0.9rem; font-weight: 400; color: var(--soft); }
   section .sub { margin: 0 0 18px; color: var(--soft); }
   section .sub a { color: inherit; }
-  #pi h2 { color: var(--pi); }  #mw h2 { color: var(--mw); }
+  #pi h2 { color: var(--pi); }  #mw h2 { color: var(--mw); }  #shared h2 { color: var(--sh); }
   .labs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
   a.lab { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; color: inherit; text-decoration: none; transition: transform .15s ease, border-color .15s ease; }
-  #pi a.lab { border-color: var(--pi-edge); }  #mw a.lab { border-color: var(--mw-edge); }
+  #pi a.lab { border-color: var(--pi-edge); }  #mw a.lab { border-color: var(--mw-edge); }  #shared a.lab { border-color: var(--sh-edge); }
   a.lab:hover, a.lab:focus-visible { transform: translateY(-3px); outline: none; }
   #pi a.lab:hover, #pi a.lab:focus-visible { border-color: var(--pi); }
   #mw a.lab:hover, #mw a.lab:focus-visible { border-color: var(--mw); }
+  #shared a.lab:hover, #shared a.lab:focus-visible { border-color: var(--sh); }
   a.lab img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 40%; display: block; background: #000; }
   a.lab .txt { padding: 12px 14px 16px; }
   a.lab h3 { margin: 0 0 6px; font-size: 1.15rem; }
-  #pi a.lab h3 { color: var(--pi); }  #mw a.lab h3 { color: var(--mw); }
+  #pi a.lab h3 { color: var(--pi); }  #mw a.lab h3 { color: var(--mw); }  #shared a.lab h3 { color: var(--sh); }
   a.lab p { margin: 0; color: var(--soft); font-size: 0.92rem; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .note { color: var(--soft); }
   @media (prefers-reduced-motion: reduce) { a.lab { transition: none; } a.lab:hover, a.lab:focus-visible { transform: none; } }
@@ -42,10 +43,11 @@
 <body>
 <main>
   <h1>Labs</h1>
-  <p class="lead">Every lab from both games in one place: the prototypes, tools and experiments each part was tried out in before it went into the game. Back to <a href="../">Math Games</a>.</p>
+  <p class="lead">Every lab from both games in one place: the prototypes, tools and experiments each part was tried out in before it went into the game, and the tools shared by both. Back to <a href="../">Math Games</a>.</p>
   <nav class="jump" aria-label="The games' labs">
     <a href="#pi">Pi Nebula</a>
     <a href="#mw">Mathwood Valley</a>
+    <a href="#shared">Shared tools</a>
   </nav>
   <!-- Each game's own labs page is the list (pi-nebula/labs/, mathwood-valley/labs/): this page reads their cards when
        it opens, so a lab added there shows here too, with nothing to keep in step by hand. -->
@@ -58,6 +60,17 @@
     <h2>Mathwood Valley <span class="count"></span></h2>
     <p class="sub">The western valley game. <a href="../mathwood-valley/labs/">Its own labs page</a> &middot; <a href="../mathwood-valley/">Play</a></p>
     <div class="labs"><p class="note">Loading Mathwood Valley's labs&hellip; (or open <a href="../mathwood-valley/labs/">its labs page</a>)</p></div>
+  </section>
+  <!-- Tools that belong to neither game (each in its own folder here, using nothing from either game): listed here by hand -->
+  <section id="shared">
+    <h2>Shared tools <span class="count">1 lab</span></h2>
+    <p class="sub">Not part of either game: tools for making things either could use.</p>
+    <div class="labs">
+      <a class="lab" href="erosion/">
+        <img src="erosion/thumb.jpg" alt="Red canyons cut into a pale-capped plateau, made in the Erosion Lab" loading="lazy" decoding="async">
+        <div class="txt"><h3>Erosion Lab</h3><p>Land made in stages on the graphics card: big shapes, rock in hard and soft layers, rivers cut coarse to fine, raindrops wearing gullies, cliffs crumbling into scree, lakes, colour from the land. Every stage has its own sliders and its own on/off.</p></div>
+      </a>
+    </div>
   </section>
 </main>
 <script>
