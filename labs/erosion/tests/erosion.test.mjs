@@ -71,15 +71,18 @@ test('every ready-made start is whole: every setting the defaults have', () => {
   assert.ok(PRESETS.some((p) => p.name === 'Red canyons') && PRESETS.some((p) => p.name === 'Layered wall'));
 });
 
-test('the boulders\' rock shapes: a small set (4 to 15), each a whole stone inside a ball of one', async () => {
+test('the boulders\' rock shapes: a small set (4 to 15) of slabs and lumps, each inside a ball of one, shaded smooth', async () => {
   const { rockShapes, ROCK_SHAPES } = await import('../view.js');
   const shapes = rockShapes();
   assert.equal(shapes.length, ROCK_SHAPES);
   assert.ok(ROCK_SHAPES >= 4 && ROCK_SHAPES <= 15);
-  assert.ok(new Set(shapes.map((s) => s.kind)).size >= 3, 'rounded, blocky, slabby (and faceted)');
+  assert.deepEqual([...new Set(shapes.map((s) => s.kind))].sort(), ['lump', 'slab'], 'slabs broken along the bedding and weathered lumps');
   for (const s of shapes) {
     for (const x of s.pos) assert.ok(Number.isFinite(x) && Math.abs(x) <= 1 + 1e-6);
     assert.ok(Math.max(...s.idx) < s.pos.length / 3);
+    // (shaded smooth: a unit normal for every corner)
+    assert.equal(s.nrm.length, s.pos.length);
+    for (let i = 0; i < s.nrm.length; i += 3) assert.ok(Math.abs(Math.hypot(s.nrm[i], s.nrm[i + 1], s.nrm[i + 2]) - 1) < 1e-4);
   }
   // made the same every time
   assert.deepEqual([...rockShapes()[1].pos], [...shapes[1].pos]);

@@ -6,7 +6,7 @@
 //                                    runs across that filled surface added up downstream (drainage area, m²), with the
 //                                    sediment each cell sends on; what the rivers stage starts each size from, and
 //                                    what the lakes are
-export const LUT_N = 2048;
+export const LUT_N = 4096;
 
 // (mulberry32: small and repeatable)
 export function rng(seed) {
@@ -28,7 +28,7 @@ export function rockBands({ seed = 1, zLo = -200, zHi = 1200, band = 20, contras
   const bands = [];
   let z = zLo;
   while (z < zHi) {
-    const t = band * (0.3 + 1.4 * Math.pow(R(), 1.6));
+    const t = band * (0.25 + 2.1 * R() * R());   // (uneven: many thin units and a few thick ones)
     const isHard = R() < hardShare, k = R(), lit = 0.9 + 0.2 * R();
     const hd = isHard ? 1 + contrast * (2.5 + 2.5 * k) : 1 / (1 + contrast * (1 + k));
     const col = isHard ? cH.map((c, i) => mix(c, cT[i], 0.15 * R()) * lit) : cS.map((c, i) => mix(c, cT[i], Math.pow(R(), 1.5)) * lit);

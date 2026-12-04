@@ -22,6 +22,7 @@ export function makePipeline(G) {
     dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
+    chutes: G.prog(SH.CHUTES), slots: G.prog(SH.SLOTS), despike: G.prog(SH.DESPIKE),
   };
   const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
   // the kept results (full size)
@@ -49,9 +50,9 @@ export function makePipeline(G) {
   const baseU = (n) => {
     const s = S.shapes;
     return { ...common(n), uSeed: s.seed >>> 0, uHeight: S.height, uScale: s.scale, uRough: s.rough, uRidge: s.ridge, uWarp: s.on ? s.warp : 0,
-      uPlateau: s.on ? s.plateau : 0, uLevels: s.levels, uHigh: s.high, uSteep: s.steep, uBumps: s.on ? s.bumps : 0, uBumpSize: s.bumpSize, uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
+      uPlateau: s.on ? s.plateau : 0, uLevels: s.levels, uHigh: s.high, uSteep: s.steep, uBumps: s.on ? s.bumps : 0, uBumpSize: s.bumpSize, uOutlets: s.on ? (s.outlets || 0) : 0, uFloor: s.floor ?? 0.05, uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
   };
-  const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: r.dip, uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize }; };
+  const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180), uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize }; };
 
   // ---- STAGE 1: big shapes ----
   function* stage1() {
@@ -60,7 +61,9 @@ export function makePipeline(G) {
   }
   // ---- STAGE 2: rock layers (the band table on the processor, the wobble and cracks on the card) ----
   function bands() {
-    const r = S.rock, H = S.height, zLo = -0.4 * H - 3 * r.wobble, zHi = 1.4 * H + 3 * r.wobble;
+    // (the table reaches as far as the lean carries the bands across the land)
+    const r = S.rock, H = S.height, lean = Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180) * S.world * 0.72;
+    const zLo = -0.4 * H - 3 * r.wobble - lean, zHi = 1.4 * H + 3 * r.wobble + lean;
     return rockBands({ seed: (r.seed ?? S.shapes.seed) + 17, zLo, zHi, band: r.band, contrast: r.contrast, hardShare: r.hardShare, capZ: r.cap * H, capHard: r.capHard, capOn: r.on && r.capOn !== false,
       layersOn: r.on, hardColour: r.hardColour, softColour: r.softColour, stripeColour: r.stripeColour, capColour: r.capColour });
   }
@@ -145,6 +148,8 @@ export function makePipeline(G) {
         yield N * N * 4;
       }
     }
+    // the chutes: the steep faces combed into ribs, straight down from the cap edges
+    if (R.chutesOn && R.chuteDepth > 0) { G.run(P.chutes, [B], { ...U, uLand: A, uSpacing: R.chuteSpacing, uDepth: R.chuteDepth, uSeed: (S.shapes.seed * 31 + 5) >>> 0 }); [A, B] = [B, A]; }
     G.copy(A, K.s4); G.copy(WA, K.wet);
     live = null;
     for (const t of own) G.free(t);
@@ -153,12 +158,14 @@ export function makePipeline(G) {
   // ---- STAGE 5: weathering (each round: rock loosened where it is open to the weather, then a few rounds of the
   // crumbling to carry it down; then the cauliflower billows) ----
   const tan = (deg) => Math.tan(Math.min(89.5, deg) * Math.PI / 180);
-  const crumbleU = (N) => { const C = S.crumble; return { ...common(N), uRock: K.rockf, uTanHard: tan(C.hard), uTanSoft: tan(C.soft), uTanScree: tan(C.scree), uRate: 0.1, uScreeDepth: 0.5 }; };
+  const crumbleU = (N) => { const C = S.crumble; return { ...common(N), uRock: K.rockf, uTanHard: tan(C.hard), uTanSoft: tan(C.soft), uTanScree: tan(C.scree), uRate: 0.1, uScreeDepth: 0.5, uCreep: C.creep ?? 0.02 }; };
   function* stage5() {
     const R = S.weather, N = K.n;
     if (!R.on) { G.copy(K.s4, K.s5); yield N * N; return; }
     let A = G.tex(N, N), B = G.tex(N, N);
     G.copy(K.s4, A);
+    // the slots along the cracks under the cap rims (or everywhere: a stone forest), before the rounds widen them
+    if (R.slotsOn && R.slots > 0) { G.run(P.slots, [B], { ...common(N), uRock: K.rockf, uLand: A, uDepth: R.slots, uReach: R.slotReach, uEverywhere: R.slotsEverywhere ? 1 : 0, uFloorH: S.height * 0.08, uGone: R.slotsGone ?? 0, uJointSize: S.rock.jointSize, uRockSeed: ((S.rock.seed ?? S.shapes.seed) >>> 0) }); [A, B] = [B, A]; }
     const WU = { ...common(N), uRock: K.rockf, uWear: R.wearOn ? R.wear : 0, uFin: R.fin, uFrost: R.frostOn ? R.frost : 0, uFrostHigh: R.frostHigh,
       uHmin: 0, uHmax: S.height }, CU = crumbleU(N);
     if ((R.wearOn && R.wear > 0) || (R.frostOn && R.frost > 0)) for (let r = 0; r < R.rounds; r++) {
@@ -185,6 +192,8 @@ export function makePipeline(G) {
         live = { land: A, n: N, step: i, steps: R.iters };
         if (i % 4 === 3) yield N * N * 4;
       }
+      // (lone spikes off: two passes)
+      for (let k = 0; k < 2; k++) { G.run(P.despike, [B], { ...common(N), uLand: A }); [A, B] = [B, A]; }
       G.copy(A, K.s6); G.free(A); G.free(B);
     }
     G.run(P.fall, [K.fall], { ...common(N), uLand: K.s6, uRock: K.rockf });
@@ -201,19 +210,39 @@ export function makePipeline(G) {
   const hash = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 2147483647) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   function pickBoulders() {
     const B = S.crumble, N = K.n, cell = S.world / N, F = K.fallPx;
-    if (!F || !B.boulders || B.density <= 0) { K.boulders = new Float32Array(0); return; }
-    const sp = Math.max(1, Math.round(Math.max(B.size, cell) / cell / Math.max(0.05, B.density))), most = B.most || 60000, out = [];
+    K.contact = K.contact && K.contact.length === N * N ? K.contact.fill(0) : new Float32Array(N * N);
+    if (!F || !B.boulders || B.density <= 0) { K.boulders = new Float32Array(0); uploadContact(); return; }
+    const sp = Math.max(1, Math.round(Math.max(B.size * 0.8, cell) / cell / Math.max(0.05, B.density))), most = B.most || 60000, out = [];
     for (let j = 0; j < N; j += sp) for (let i = 0; i < N; i += sp) {
       const x = Math.min(N - 1, i + Math.floor(hash(i, j, 1) * sp)), y = Math.min(N - 1, j + Math.floor(hash(i, j, 2) * sp)), k = (y * N + x) * 4;
-      const tal = F[k]; if (tal < 0.4) continue;
-      const hard = Math.min(1, Math.max(0, (F[k + 2] - 0.8) / 1.7)), near = Math.min(1, Math.max(0, (F[k + 3] - 3) / 40));
-      // (more of them, and bigger, nearer the cliff they fell from)
-      if (hash(i, j, 3) > Math.min(1, tal / 1.5) * (0.35 + 0.65 * near)) continue;
-      const size = B.size * (0.5 + 0.9 * hard) * (0.45 + 0.75 * near) * (0.6 + 0.7 * hash(i, j, 4));
-      out.push((x + hash(i, j, 5)) * cell - S.world / 2, (y + hash(i, j, 6)) * cell - S.world / 2, size, F[k + 1], hash(i, j, 7) * 1000);
+      const tal = F[k]; if (tal < 0.3) continue;
+      // (only at a cliff's foot: a cliff above within ~40 m; the more fallen rock, the more likely)
+      const above = F[k + 3]; if (above < 8) continue;
+      const near = Math.min(1, Math.max(0, (above - 8) / 60)), hard = Math.min(1, Math.max(0, (F[k + 2] - 0.8) / 1.7));
+      if (hash(i, j, 3) > Math.min(1, tal / 1.2) * (0.3 + 0.7 * near)) continue;
+      // (size-sorted down the apron: small against the wall, the biggest furthest out; harder rock breaks bigger)
+      const out1 = Math.min(1, Math.max(0, 1.4 - near * 1.4));
+      const size = B.size * (0.25 + 0.9 * out1) * (0.6 + 0.6 * hard) * (0.6 + 0.7 * hash(i, j, 4));
+      const bx = (x + hash(i, j, 5)) * cell - S.world / 2, bz = (y + hash(i, j, 6)) * cell - S.world / 2;
+      out.push(bx, bz, size, F[k + 1], hash(i, j, 7) * 1000);
+      // (its contact shade on the ground round it)
+      const rc = Math.max(0.8, 0.75 * size / cell), cx = (bx + S.world / 2) / cell - 0.5, cz = (bz + S.world / 2) / cell - 0.5;
+      for (let jj = Math.floor(cz - rc); jj <= Math.ceil(cz + rc); jj++) for (let ii = Math.floor(cx - rc); ii <= Math.ceil(cx + rc); ii++) {
+        if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue;
+        const dd = Math.hypot(ii - cx, jj - cz) / rc; if (dd >= 1) continue;
+        const q = jj * N + ii; K.contact[q] = Math.min(1, K.contact[q] + (1 - dd) * 0.7 * Math.min(1, size / cell));
+      }
       if (out.length >= most * 5) break;
     }
     K.boulders = new Float32Array(out);
+    uploadContact();
+  }
+  // (as 8-bit, so it is drawn smoothed between cells on every device, not as squares)
+  function uploadContact() {
+    const N = K.n;
+    if (!K.contactTex || K.contactTex.w !== N) { if (K.contactTex) G.free(K.contactTex); K.contactTex = G.tex(N, N, 'rgba8', { linear: true }); }
+    const b = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) b[i * 4] = Math.round(Math.min(1, K.contact[i]) * 255);
+    G.upload(K.contactTex, b);
   }
   // ---- STAGE 7: lakes (and the water counted, for the green and the Rivers view) ----
   function* stage7() {
@@ -252,7 +281,7 @@ export function makePipeline(G) {
   function colourU(land, before) {
     const C = S.colour, N = K.n;
     return { ...common(N), uLand: land, uRock: K.rockf, uLutC: K.lutC, uArea: before ? K.zero : K.area, uWet: before ? K.zero : K.wet, uLake: before ? K.low : K.lake,
-      uOn: C.on ? 1 : 0, uGreen: C.green, uScreeAmt: C.screeAmt, uFlatPale: C.flatPale, uNoise: C.noise, uWetLo: C.wetLo, uCellArea: (S.world / N) ** 2, uAreaOn: before ? 0 : 1, uDrops: S.rain.on ? S.rain.drops : 1, uFloorDark: C.floorDark, uSiltGreen: C.siltGreen,
+      uOn: C.on ? 1 : 0, uGreen: C.green, uScreeAmt: C.screeAmt, uFlatPale: C.flatPale, uNoise: C.noise, uWetLo: C.wetLo, uCellArea: (S.world / N) ** 2, uAreaOn: before ? 0 : 1, uDrops: S.rain.on ? S.rain.drops : 1, uFloorDark: C.floorDark, uSiltGreen: C.siltGreen, uClump: C.clump, uTopGreen: C.topGreen, uHlo: 0, uHhi: S.height,
       cScree: hex3(C.scree), cSoil: hex3(C.soil), cCap: hex3(S.rock.capColour), cGrass: hex3(C.grass), cPlain: hex3(C.plain), uSeed: S.shapes.seed >>> 0 };
   }
   function* stage8() {
@@ -305,7 +334,7 @@ export function makePipeline(G) {
     stop() { it = null; live = null; },
     out() {
       if (live) return { land: live.land, n: live.n, baked: false, live };
-      return { land: K.s6, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, baked: true };
+      return { land: K.s6, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, contact: K.contactTex, baked: true };
     },
     // the land as stage 1 left it, with its own colour and light (the before of the before/after)
     before() {
