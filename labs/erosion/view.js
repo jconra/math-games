@@ -32,9 +32,11 @@ void main() {
 // up on the top of a hard band and down under it, so the bands read as ledges)
 const LAND_FS = HEADER + NOISE + `
 uniform sampler2D uLand, uAlb, uNrm, uLgt, uArea, uWet, uLutC, uLutH, uRockf, uContact; uniform vec2 uLutZ;
-uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands, uBlocks, uExposure, uCapZ, uMist, uMistTop; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky, uHaze, uSunCol;
+uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands, uBlocks, uExposure, uCapZ, uMist, uMistTop, uWarm, uSoftLines, uSideTex; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky, uHaze, uSunCol;
 in vec2 vUv; in float vH; in float vWater; in vec3 vPos;
 out vec4 o;
+// (a pattern laid on from the three sides, blended by which way the surface faces: w the three weights, summing to 1)
+float tri(vec3 p, vec3 w, float f, uint s) { return w.x * gnoise(p.zy * f, uRockSeed + s) + w.y * gnoise(p.xz * f, uRockSeed + s + 7u) + w.z * gnoise(p.xy * f, uRockSeed + s + 13u); }
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
 vec3 ramp(float t) {   // height: low green, tan, brown, pale top
@@ -61,34 +63,65 @@ void main() {
   }
   // (the land's world position, for detail finer than a cell)
   vec2 wxz = vPos.xz; float hz = vPos.y / uExag, camD = length(uEye - vPos);
+  vec3 P3 = vec3(wxz.x, hz, wxz.y);
+  float fp = length(fwidth(P3));   // (how many metres one pixel spans here)
+  // SIDE TEXTURE (uSideTex): how steep this pixel's own triangle is. Where the triangles are bigger than a pixel, a steep
+  // triangle is a face even where the smoothed normal says it is gentler, so no cell's colour (a pale cap, a green
+  // floor) is stretched down a cliff; and the rock's patterns are laid on from the side by which way the rock faces
+  // (pn), never a pattern seen from above pulled down a face.
+  float ny = nrm.y; vec3 pn = nrm;
+  if (uSideTex > 0.5) {
+    vec3 gN = cross(dFdx(vPos), dFdy(vPos)); float gL = length(gN);
+    if (gL > 1e-12) {
+      gN /= gL; if (gN.y < 0.0) gN = -gN;
+      float trust = 1.0 - smoothstep(0.35, 1.2, length(fwidth(wxz)) * float(n) / uL);
+      ny = min(ny, mix(ny, gN.y, trust));
+      pn = normalize(mix(nrm, gN, trust * smoothstep(0.0, 0.15, nrm.y - gN.y)));
+    }
+  }
   if (uFaces == 1 && uBaked == 1) {
     // FACES (steeper than ~45°): the colour is always the band at this pixel's own height (a cliff never takes the colour
     // of the cell at its top: no pale drips over cap rims); Face stripes sets how strongly the bands differ from their
     // neighbours (0: one even face colour)
-    float face = smoothstep(0.72, 0.5, nrm.y);
+    float face = smoothstep(0.72, 0.5, ny);
     vec2 q = vUv * float(n) - 0.5; ivec2 b = ivec2(floor(q)); vec2 f = q - floor(q); ivec2 hi = ivec2(n - 1);
     float off = mix(mix(texelFetch(uRockf, clamp(b, ivec2(0), hi), 0).r, texelFetch(uRockf, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).r, f.x),
                     mix(texelFetch(uRockf, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).r, texelFetch(uRockf, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).r, f.x), f.y);
     float z = hz + off, t = (z - uLutZ.x) * uLutZ.y, m1 = uLutZ.y;
     if (face > 0.0) {
-      vec3 band = texture(uLutC, vec2(clamp(t, 0.0, 1.0), 0.5)).rgb, even = vec3(0.0);
+      vec3 band = vec3(0.0), even = vec3(0.0);
+      // (with the side texture: the band averaged over the height one pixel spans, so thin beds don't flicker, ring or
+      // make moire at a distance)
+      if (uSideTex > 0.5) { float dt = fwidth(t); for (int k = -2; k <= 2; k++) band += texture(uLutC, vec2(clamp(t + float(k) * 0.25 * dt, 0.0, 1.0), 0.5)).rgb / 5.0; }
+      else band = texture(uLutC, vec2(clamp(t, 0.0, 1.0), 0.5)).rgb;
       for (int k = -3; k <= 3; k++) even += texture(uLutC, vec2(clamp(t + float(k) * 4.0 * m1, 0.0, 1.0), 0.5)).rgb / 7.0;
       vec3 faceC = mix(even, band, uFaceBands);
-      // grain and fluting: fine streaks down the face (vertical grooves), finer speckle
-      float flute = gnoise(vec2((wxz.x + wxz.y) * 0.45, z * 0.06), uRockSeed + 41u), speck = gnoise(vec2(wxz.x - wxz.y, z) * 0.9, uRockSeed + 43u);
-      faceC *= 1.0 + 0.05 * flute + 0.07 * speck;
+      // grain and fluting: fine streaks down the face (vertical grooves), finer speckle; from the side, each faded out
+      // where a pixel is too big to show it
+      float flute, speck;
+      if (uSideTex > 0.5) {
+        vec3 tw = pow(abs(pn), vec3(4.0)); float sxz = max(tw.x + tw.z, 1e-5);
+        flute = (tw.x * gnoise(vec2(P3.z * 0.45, hz * 0.06), uRockSeed + 41u) + tw.z * gnoise(vec2(P3.x * 0.45, hz * 0.06), uRockSeed + 42u)) / sxz;
+        speck = (tw.x * gnoise(P3.zy * 0.9, uRockSeed + 43u) + tw.z * gnoise(P3.xy * 0.9, uRockSeed + 44u)) / sxz;
+        flute *= 1.0 - smoothstep(0.8, 2.0, fp); speck *= 1.0 - smoothstep(0.4, 1.0, fp);
+      } else {
+        flute = gnoise(vec2((wxz.x + wxz.y) * 0.45, z * 0.06), uRockSeed + 41u); speck = gnoise(vec2(wxz.x - wxz.y, z) * 0.9, uRockSeed + 43u);
+      }
+      // (uSoftLines, round 2: lighter fluting, and the lips only at real steps in hardness)
+      faceC *= 1.0 + (uSoftLines > 0.5 ? 0.05 : 0.10) * flute + (uSoftLines > 0.5 ? 0.07 : 0.06) * speck;
       float hd = texture(uLutH, vec2(t, 0.5)).r, above = texture(uLutH, vec2(t + 1.2 * m1, 0.5)).r, below = texture(uLutH, vec2(t - 1.2 * m1, 0.5)).r;
       // a hard band's top a ledge (lit from above); right under a hard band a dark lip (the shade under its edge)
-      float lip = smoothstep(0.8, 2.5, above - hd), ledge = smoothstep(0.8, 2.5, hd - below);
+      float l0 = uSoftLines > 0.5 ? 0.8 : 0.4, l1 = uSoftLines > 0.5 ? 2.5 : 1.8;
+      float lip = smoothstep(l0, l1, above - hd), ledge = smoothstep(l0, l1, hd - below);
       nrm = normalize(nrm + vec3(0.0, (ledge - lip) * 0.5 * face * uFaceBands, 0.0));
-      sky *= 1.0 - 0.35 * face * lip * max(uFaceBands, 0.3); sun *= 1.0 - 0.25 * face * lip * max(uFaceBands, 0.3);
+      sky *= 1.0 - (uSoftLines > 0.5 ? 0.35 : 0.55) * face * lip * max(uFaceBands, 0.3); sun *= 1.0 - (uSoftLines > 0.5 ? 0.25 : 0.35) * face * lip * max(uFaceBands, 0.3);
       // (under the cap rock: a band in its shade, as if the cap hung out over it; the overhang itself is round two's)
       float underCap = uCapZ > 0.0 ? smoothstep(uCapZ - 9.0, uCapZ - 5.0, hz) * (1.0 - smoothstep(uCapZ - 1.0, uCapZ + 0.5, hz)) : 0.0;
       sky *= 1.0 - 0.6 * face * underCap; sun *= 1.0 - 0.6 * face * underCap;
       if (uJoints > 0.0) {
         float d = crackDist(wxz / uJointSize, uRockSeed + 300u) * uJointSize;
         // (on the steepest faces of hard bands: the slots between upright columns)
-        float crack = (1.0 - smoothstep(0.0, uJointSize * 0.1, d)) * smoothstep(0.45, 0.25, nrm.y) * smoothstep(0.8, 2.0, hd);
+        float crack = (1.0 - smoothstep(0.0, uJointSize * 0.1, d)) * smoothstep(0.45, 0.25, ny) * smoothstep(0.8, 2.0, hd);
         faceC *= 1.0 - uJoints * 0.55 * crack;
         sky *= 1.0 - uJoints * 0.6 * crack;
       }
@@ -100,26 +133,50 @@ void main() {
     if (near > 0.0 && uBlocks > 0.0) {
       vec4 lc = texelFetch(uLand, clamp(ivec2(floor(q + 0.5)), ivec2(0), hi), 0);
       float bare = 1.0 - smoothstep(0.3, 1.5, lc.g);
-      // (seen from above on the flat; on a face, laid along the face and up it, so the blocks stand upright there)
-      vec2 tng = normalize(vec2(-nrm.z, nrm.x) + 1e-5);
-      float steepK = smoothstep(0.75, 0.45, nrm.y);
-      // (the pattern's lines wander a little, so the blocks are irregular, not tiles)
-      vec2 pf = wxz / uBlocks, pv = vec2(dot(wxz, tng), hz * 1.6) / uBlocks;
-      pf += 0.22 * vec2(gnoise(pf * 1.7, uRockSeed + 71u), gnoise(pf * 1.7, uRockSeed + 72u)); pv += 0.22 * vec2(gnoise(pv * 1.7, uRockSeed + 73u), gnoise(pv * 1.7, uRockSeed + 74u));
-      float d = mix(crackDist(pf, uRockSeed + 333u), crackDist(pv, uRockSeed + 335u), steepK);
+      float d;
+      if (uSideTex > 0.5) {
+        // (from above on the flat, from the side on a face, upright there; the lines wander a little, so the blocks are
+        // irregular, not tiles)
+        vec3 bw = pow(abs(pn), vec3(8.0)); bw /= bw.x + bw.y + bw.z;
+        vec2 pa = vec2(P3.z, hz * 1.6) / uBlocks, pb = P3.xz / uBlocks, pc = vec2(P3.x, hz * 1.6) / uBlocks;
+        d = 0.0; float ws = 1e-5;
+        if (bw.x > 0.02) { pa += 0.22 * vec2(gnoise(pa * 1.7, uRockSeed + 73u), gnoise(pa * 1.7, uRockSeed + 74u)); d += bw.x * crackDist(pa, uRockSeed + 335u); ws += bw.x; }
+        if (bw.y > 0.02) { pb += 0.22 * vec2(gnoise(pb * 1.7, uRockSeed + 71u), gnoise(pb * 1.7, uRockSeed + 72u)); d += bw.y * crackDist(pb, uRockSeed + 333u); ws += bw.y; }
+        if (bw.z > 0.02) { pc += 0.22 * vec2(gnoise(pc * 1.7, uRockSeed + 75u), gnoise(pc * 1.7, uRockSeed + 76u)); d += bw.z * crackDist(pc, uRockSeed + 336u); ws += bw.z; }
+        d /= ws;
+      } else {
+        // (seen from above on the flat; on a face, laid along the face and up it, so the blocks stand upright there)
+        vec2 tng = normalize(vec2(-nrm.z, nrm.x) + 1e-5);
+        float steepK = smoothstep(0.75, 0.45, nrm.y);
+        vec2 pf = wxz / uBlocks, pv = vec2(dot(wxz, tng), hz * 1.6) / uBlocks;
+        pf += 0.22 * vec2(gnoise(pf * 1.7, uRockSeed + 71u), gnoise(pf * 1.7, uRockSeed + 72u)); pv += 0.22 * vec2(gnoise(pv * 1.7, uRockSeed + 73u), gnoise(pv * 1.7, uRockSeed + 74u));
+        d = mix(crackDist(pf, uRockSeed + 333u), crackDist(pv, uRockSeed + 335u), steepK);
+      }
       float edge = smoothstep(0.0, 0.25, d), crack = 1.0 - smoothstep(0.0, 0.03, d);
       // (on rock that stands up: outcrops and faces, not flat ground, where it read as dried mud)
-      float k = near * bare * smoothstep(0.93, 0.8, nrm.y);
+      float k = near * bare * smoothstep(0.93, 0.8, ny);
       sky *= mix(1.0, mix(0.6, 1.0, edge), k); alb *= mix(1.0, 1.0 - 0.3 * crack, k);
-      float g1 = gnoise(wxz * 0.7, uRockSeed + 51u), g2 = gnoise(wxz * 2.3, uRockSeed + 52u), g3 = gnoise(vec2(wxz.x + hz, wxz.y - hz) * 6.0, uRockSeed + 53u);
-      nrm = normalize(nrm + near * vec3(g1 * 0.12 + g2 * 0.07 + g3 * 0.05, 0.0, g2 * 0.12 - g1 * 0.05 - g3 * 0.04));
-      alb *= 1.0 + near * (0.07 * g1 + 0.06 * g2 + 0.06 * g3);
+      if (uSideTex > 0.5) {
+        // (grain at three sizes from the side, and sand finer still close up, each faded where a pixel can't show it;
+        // the normal tipped across the surface, whichever way it faces)
+        vec3 tw = pow(abs(pn), vec3(4.0)); tw /= tw.x + tw.y + tw.z;
+        float g1 = tri(P3, tw, 0.7, 51u), g2 = tri(P3, tw, 2.3, 52u), g3 = tri(P3, tw, 6.0, 53u) * (1.0 - smoothstep(0.08, 0.25, fp));
+        float g4 = fp < 0.1 ? tri(P3, tw, 15.0, 54u) * (1.0 - smoothstep(0.03, 0.1, fp)) : 0.0;
+        vec3 T1 = normalize(cross(pn, abs(pn.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), T2 = cross(pn, T1);
+        nrm = normalize(nrm + near * (T1 * (g1 * 0.12 + g2 * 0.07 + g3 * 0.05) + T2 * (g2 * 0.12 - g1 * 0.05 - g3 * 0.04 + g4 * 0.05)));
+        alb *= 1.0 + near * (0.07 * g1 + 0.06 * g2 + 0.06 * g3 + 0.08 * g4);
+      } else {
+        float sl = uSoftLines > 0.5 ? 1.0 : 0.0;
+        float g1 = gnoise(wxz * 0.7, uRockSeed + 51u), g2 = gnoise(wxz * 2.3, uRockSeed + 52u), g3 = sl * gnoise(vec2(wxz.x + hz, wxz.y - hz) * 6.0, uRockSeed + 53u);
+        nrm = normalize(nrm + near * vec3(g1 * 0.12 + g2 * mix(0.05, 0.07, sl) + g3 * 0.05, 0.0, g2 * 0.12 - g1 * 0.05 - g3 * 0.04));
+        alb *= 1.0 + near * (0.07 * g1 + mix(0.05, 0.06, sl) * g2 + 0.06 * g3);
+      }
     }
   }
   // (the boulders' contact shade on the ground under and round them)
   if (uContactOn == 1 && uBaked == 1) { float cs = texture(uContact, vUv).r; sky *= 1.0 - 0.9 * cs; sun *= 1.0 - 0.5 * cs; }
-  // (the sky's light deepened: narrow gullies and slots go dark, but brown, not black)
-  sky = pow(clamp(sky, 0.0, 1.0), 1.4);
+  // (the sky's light deepened: narrow gullies and slots go dark; with the warm light (round 2) brown, not black)
+  sky = pow(clamp(sky, 0.0, 1.0), uWarm > 0.5 ? 1.4 : 1.7);
   float slope = sqrt(max(0.0, 1.0 - nrm.y * nrm.y)) / max(nrm.y, 0.05) / uExag;   // as built (not exaggerated)
   float diff = max(dot(nrm, normalize(uSun)), 0.0);
   vec3 col;
@@ -142,8 +199,10 @@ void main() {
       base = mix(vec3(0.05, 0.055, 0.06), vec3(0.15, 0.55, 1.0), r);
       base = mix(base, vec3(0.5, 0.85, 1.0), w * (1.0 - r) * 0.8);
     }
-    // (warm sun, blue sky fill, and a little warm light thrown back from the ground into the shade)
-    vec3 lit = base * (uSunCol * diff * sun * 1.3 + vec3(0.46, 0.56, 0.80) * sky * 0.40 + vec3(0.22, 0.14, 0.08) * (0.35 + 0.65 * sky) * 0.35) * uExposure;
+    // (warm sun, blue sky fill, and a little warm light thrown back from the ground into the shade (uWarm, round 2); or
+    // round 1's whiter sun and greyer sky)
+    vec3 lit = uWarm > 0.5 ? base * (uSunCol * diff * sun * 1.3 + vec3(0.46, 0.56, 0.80) * sky * 0.40 + vec3(0.22, 0.14, 0.08) * (0.35 + 0.65 * sky) * 0.35) * uExposure
+                           : base * (uSunCol * diff * sun * 1.25 + vec3(0.50, 0.58, 0.74) * sky * 0.36) * uExposure;
     if (uMode == 4) lit = base * (0.35 + 0.65 * (diff * sun * 0.7 + sky * 0.5)) + base * step(0.5, base.b) * 0.3;
     col = tone(lit);
   }
@@ -159,9 +218,10 @@ void main() {
     col = mix(col, w, smoothstep(0.0, 1.2, d));
   }
   // haze with distance: far ground paler and bluer, its colour washed out
-  float dist = length(uEye - vPos), hzF = 1.0 - exp(-max(0.0, dist - uL * 0.4) / (uL * 2.0));
+  // (with the warm light the haze starts nearer and is lavender; round 1's starts further out)
+  float dist = length(uEye - vPos), hzF = 1.0 - exp(-max(0.0, dist - uL * (uWarm > 0.5 ? 0.4 : 0.9)) / (uL * (uWarm > 0.5 ? 2.0 : 2.5)));
   col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.35 * hzF);
-  col = mix(col, uHaze, 0.7 * hzF);
+  col = mix(col, uHaze, (uWarm > 0.5 ? 0.7 : 0.75) * hzF);
   // mist lying in the low ground (between pillars, in the valleys), thicker the more of it the eye looks through
   if (uMist > 0.0) {
     float m = uMist * (1.0 - smoothstep(uHmin + (uMistTop - uHmin) * 0.3, uMistTop, hz)) * (0.6 + 0.4 * gnoise(wxz / (uL * 0.05), 7u));
@@ -234,7 +294,7 @@ void main() {
   gl_Position = uVP * vec4(vW, 1.0);
 }`;
 const ROCK_FS = HEADER + `
-uniform vec3 uSun, uEye, uSky; uniform float uL, uExposure, uFacet;
+uniform vec3 uSun, uEye, uSky; uniform float uL, uExposure, uFacet, uWarm;
 in vec3 vW; in vec3 vCol; in vec2 vSky; in vec3 vN; in float vUp;
 out vec4 o;
 vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
@@ -245,9 +305,11 @@ void main() {
   float diff = max(dot(nrm, normalize(uSun)), 0.0);
   // (darker toward the ground: the stone's own shade where it meets the rubble)
   vec3 base = pow(vCol * 0.82, vec3(2.2)) * mix(0.3, 1.0, smoothstep(-0.6, 0.4, vUp));
-  vec3 col = tone(base * (vec3(1.0, 0.9, 0.78) * diff * vSky.r * 1.3 + vec3(0.46, 0.56, 0.80) * (0.55 + 0.45 * nrm.y) * pow(vSky.g, 1.4) * 0.40) * uExposure);
-  float dist = length(uEye - vW), hzF = 1.0 - exp(-max(0.0, dist - uL * 0.4) / (uL * 2.0));
-  col = mix(col, vec3(0.68, 0.70, 0.86), 0.7 * hzF);
+  // (the warm light of round 2, or round 1's)
+  vec3 col = uWarm > 0.5 ? tone(base * (vec3(1.0, 0.9, 0.78) * diff * vSky.r * 1.3 + vec3(0.46, 0.56, 0.80) * (0.55 + 0.45 * nrm.y) * pow(vSky.g, 1.4) * 0.40) * uExposure)
+                         : tone(base * (vec3(1.0, 0.94, 0.84) * diff * vSky.r * 1.25 + vec3(0.50, 0.58, 0.74) * (0.55 + 0.45 * nrm.y) * pow(vSky.g, 1.7) * 0.36) * uExposure);
+  float dist = length(uEye - vW), hzF = 1.0 - exp(-max(0.0, dist - uL * (uWarm > 0.5 ? 0.4 : 0.9)) / (uL * (uWarm > 0.5 ? 2.0 : 2.5)));
+  col = uWarm > 0.5 ? mix(col, vec3(0.68, 0.70, 0.86), 0.7 * hzF) : mix(col, vec3(0.70, 0.77, 0.86), 0.75 * hzF);
   o = vec4(col, 1.0);
 }`;
 // THE ROCK SHAPES: a ball of 162 corners (an icosahedron split twice), then made into stones of two kinds, as fallen rock
@@ -452,7 +514,7 @@ export function makeView(G) {
     const baked = d.baked ? 1 : 0, dummy = d.land;
     setU(land, { uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
       uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
-      uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0,
+      uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0,
       uLutZ: o.lutZ, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
       uCellArea: (o.L / n) ** 2, uSun: sun, uEye: o.cam.eye, uSky: skyC });
     gl.bindVertexArray(G.vao);
@@ -468,8 +530,9 @@ export function makeView(G) {
     boulders(d.baked && d.boulders && o.showBoulders ? d.boulders : null);
     if (rockCount && (o.mode === 0 || o.mode === 1)) {
       gl.useProgram(rock.p);
-      setU(rock, { uLand: d.land, uRockf: o.rockf || d.land, uLutC: o.lutC, uLgt: d.lgt, uLutZ: o.lutZ, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uExposure: o.exposure ?? 1 });
-      shapes.forEach((sh, k) => { if (!sh.count) return; gl.uniform1f(rock.u.uFacet.loc, k % 2 === 0 ? 0.85 : 0.15); gl.bindVertexArray(sh.vao); gl.drawElementsInstanced(gl.TRIANGLES, sh.faces, gl.UNSIGNED_SHORT, 0, sh.count); });
+      setU(rock, { uLand: d.land, uRockf: o.rockf || d.land, uLutC: o.lutC, uLgt: d.lgt, uLutZ: o.lutZ, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1 });
+      // (slabs shaded by their facets, lumps nearly smooth (round 2); or all smooth, as round 1)
+      shapes.forEach((sh, k) => { if (!sh.count) return; gl.uniform1f(rock.u.uFacet.loc, o.facets === false ? 0 : k % 2 === 0 ? 0.85 : 0.15); gl.bindVertexArray(sh.vao); gl.drawElementsInstanced(gl.TRIANGLES, sh.faces, gl.UNSIGNED_SHORT, 0, sh.count); });
       gl.bindVertexArray(null);
     }
     // the trees (shaded and albedo views, the baked land only)

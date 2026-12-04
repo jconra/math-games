@@ -131,6 +131,8 @@ const WIN = {
     ['crumble.boulders', 'Boulders', 'toggle', null, null, 'b', 'Boulders on the fallen rock, bigger nearer the cliff and from harder rock, the colour of the band they broke off.'],
     ['crumble.density', 'Boulder density', 0, 1, 0.01, 'b', 'How many boulders.', pct],
     ['crumble.size', 'Boulder size', 0.5, 40, 0.5, 'b', 'How big the biggest boulders are.', m],
+    ['crumble.bigAtWall', 'Biggest at the wall', 'toggle', null, null, 'b', 'On: the biggest boulders lie against the wall, smaller out on the apron. Off: small against the wall, the biggest furthest out.'],
+    ['crumble.facets', 'Broken faces', 'toggle', null, null, 0, 'Slab boulders shaded by their flat broken faces (a lit top, dark sides); off, every boulder shaded smooth.'],
   ] },
   lakes: { label: 'Lakes', stage: 7, on: 'lakes.on', items: [
     ['lakes.depth', 'Shallowest', 0, 5, 0.1, 7, 'Hollows shallower than this stay dry.', x1],
@@ -150,6 +152,8 @@ const WIN = {
     ['colour.bench', 'Bands on benches', 0, 1, 0.01, 8, 'How sharply the rock bands show on gentle ground too, as rings and benches (0: only on faces).', pct],
     ['colour.topGreen', 'Green on tops', 0, 1, 0.01, 8, 'Moss, lichen and trees on flat high tops of hard rock (pillars, mesas).', pct],
     ['colour.blocks', 'Rock blocks', 0, 30, 0.5, 0, 'Up close, bare rock split by cracks into rounded blocks this big (0: none).', m],
+    ['colour.capOnly', 'Pale only on the cap', 'toggle', null, null, 8, 'On: only the cap rock on top is pale. Off: every bare hard flat is paled toward the cap colour.'],
+    ['colour.paleAt', 'Pale above', 0, 1, 0.01, 8, 'With "Pale only on the cap": the height above which bare flat rock is pale (a share of the highest ground); 0: the cap rock\'s own height.', pct],
     ['colour.trees', 'Trees', 'toggle', null, null, 't', 'Trees where things grow: pines, junipers and bushes on the floors, at the rocks\' feet and on green tops.'],
     ['colour.treeDensity', 'Tree density', 0, 1, 0.01, 't', 'How many trees.', pct],
     ['colour.treeSize', 'Tree height', 2, 30, 0.5, 't', 'How tall the tallest trees are.', m],
@@ -165,6 +169,10 @@ const WIN = {
     ['view.exposure', 'Brightness', 0.4, 2, 0.01, 0, 'How bright the light is.', x2],
     ['view.mist', 'Mist', 0, 1, 0.01, 0, 'Mist lying in the low ground: between pillars, in the valleys.', pct],
     ['view.mistTop', 'Mist reaches', 0.05, 1, 0.01, 0, 'How high up the land the mist reaches.', pct],
+    ['view.sideTex', 'Texture from the side', 'toggle', null, null, 0, 'The rock\'s texture laid on steep faces from the side, and a cliff coloured by its own bands wherever it is steep, so nothing is pulled into streaks down a face.'],
+    ['view.warm', 'Warm light', 'toggle', null, null, 0, 'A warm sun (warmer low down), blue sky in the shade, light thrown back from the ground, a lavender haze starting nearer. Off: the whiter light of the first rounds.'],
+    ['view.underCap', 'Shade under the cap', 'toggle', null, null, 0, 'A shaded band on the faces just under the cap rock, as if the cap hung out over it.'],
+    ['view.softLines', 'Fewer face lines', 'toggle', null, null, 0, 'Dark lines under ledges only where the rock really steps from hard to soft, and lighter fluting. Off: more and darker lines.'],
     ['view.strata', 'Striped sides', 'toggle', null, null, 0, 'The block\'s sides cut through the rock bands.'],
   ] },
 };
@@ -368,8 +376,10 @@ function draw() {
   VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
     lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.colour.blocks, exposure: S.view.exposure,
     // (a warm sun low down, whiter high up; lavender-blue haze; mist in the low ground; the cap's base for its shaded band)
-    sunCol: [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)], haze: [0.68, 0.70, 0.86],
-    mist: S.view.mist || 0, mistTop: (S.view.mistTop ?? 0.4) * S.height, capZ: S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
+    // (round 1's light where the warm light is off: a whiter sun, bluer-grey haze further out)
+    sunCol: S.view.warm === false ? [1, 0.94, 0.84] : [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)],
+    haze: S.view.warm === false ? [0.70, 0.77, 0.86] : [0.68, 0.70, 0.86], warm: S.view.warm !== false, softLines: S.view.softLines !== false, sideTex: S.view.sideTex !== false, facets: S.crumble.facets !== false,
+    mist: S.view.mist || 0, mistTop: (S.view.mistTop ?? 0.4) * S.height, capZ: S.view.underCap !== false && S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
     floor: (isl ? -0.25 : -0.12) * S.height, strata: S.view.strata });
 }
 function frame(now) {

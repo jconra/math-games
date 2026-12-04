@@ -221,8 +221,10 @@ export function makePipeline(G) {
       const above = F[k + 3]; if (above < 8) continue;
       const near = Math.min(1, Math.max(0, (above - 8) / 60)), hard = Math.min(1, Math.max(0, (F[k + 2] - 0.8) / 1.7));
       if (hash(i, j, 3) > Math.min(1, tal / 1.2) * (0.3 + 0.7 * near)) continue;
-      // (size-sorted: the coarsest against the wall, finer out on the apron; harder rock breaks bigger)
-      const size = B.size * (0.3 + 0.9 * near) * (0.6 + 0.6 * hard) * (0.6 + 0.7 * hash(i, j, 4));
+      // (size-sorted: the coarsest against the wall, finer out on the apron (bigAtWall, round 2); or as round 1 had them,
+      // small against the wall and the biggest furthest out; harder rock breaks bigger)
+      const out1 = Math.min(1, Math.max(0, 1.4 - near * 1.4));
+      const size = B.size * (B.bigAtWall !== false ? 0.3 + 0.9 * near : 0.25 + 0.9 * out1) * (0.6 + 0.6 * hard) * (0.6 + 0.7 * hash(i, j, 4));
       const bx = (x + hash(i, j, 5)) * cell - S.world / 2, bz = (y + hash(i, j, 6)) * cell - S.world / 2;
       out.push(bx, bz, size, F[k + 1], hash(i, j, 7) * 1000);
       // (its contact shade on the ground round it)
@@ -281,7 +283,7 @@ export function makePipeline(G) {
   function colourU(land, before) {
     const C = S.colour, N = K.n;
     return { ...common(N), uLand: land, uRock: K.rockf, uLutC: K.lutC, uArea: before ? K.zero : K.area, uWet: before ? K.zero : K.wet, uLake: before ? K.low : K.lake,
-      uOn: C.on ? 1 : 0, uGreen: C.green, uScreeAmt: C.screeAmt, uFlatPale: C.flatPale, uNoise: C.noise, uWetLo: C.wetLo, uCellArea: (S.world / N) ** 2, uAreaOn: before ? 0 : 1, uDrops: S.rain.on ? S.rain.drops : 1, uFloorDark: C.floorDark, uSiltGreen: C.siltGreen, uClump: C.clump, uTopGreen: C.topGreen, uHlo: 0, uHhi: S.height, uBench: C.bench || 0, uCapZ: S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0,
+      uOn: C.on ? 1 : 0, uGreen: C.green, uScreeAmt: C.screeAmt, uFlatPale: C.flatPale, uNoise: C.noise, uWetLo: C.wetLo, uCellArea: (S.world / N) ** 2, uAreaOn: before ? 0 : 1, uDrops: S.rain.on ? S.rain.drops : 1, uFloorDark: C.floorDark, uSiltGreen: C.siltGreen, uClump: C.clump, uTopGreen: C.topGreen, uHlo: 0, uHhi: S.height, uBench: C.bench || 0, uCapOnly: C.capOnly !== false ? 1 : 0, uCapZ: C.paleAt > 0 ? C.paleAt * S.height : S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0,
       cScree: hex3(C.scree), cSoil: hex3(C.soil), cCap: hex3(S.rock.capColour), cGrass: hex3(C.grass), cPlain: hex3(C.plain), uSeed: S.shapes.seed >>> 0 };
   }
   function* stage8() {

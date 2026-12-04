@@ -530,7 +530,7 @@ void main() {
 // flatter ground, green; lake beds darker. Off: one plain colour (so the Shaded view shows the land's shape alone).
 export const COLOUR = COMMON + `
 uniform sampler2D uLand, uRock, uLutC, uArea, uWet, uLake;
-uniform float uOn, uGreen, uScreeAmt, uFlatPale, uNoise, uWetLo, uCellArea, uAreaOn, uDrops, uFloorDark, uSiltGreen, uClump, uTopGreen, uHlo, uHhi, uBench, uCapZ;
+uniform float uOn, uGreen, uScreeAmt, uFlatPale, uNoise, uWetLo, uCellArea, uAreaOn, uDrops, uFloorDark, uSiltGreen, uClump, uTopGreen, uHlo, uHhi, uBench, uCapZ, uCapOnly;
 uniform vec3 cScree, cSoil, cGrass, cPlain, cCap;
 uniform uint uSeed;
 out vec4 o;
@@ -561,10 +561,11 @@ void main() {
   // into soil
   float blot = fbm(w / 55.0, uSeed + 700u, 4, 0.55), bumps = fbm(w / 14.0, uSeed + 800u, 3, 0.5);
   float hardness = smoothstep(0.9, 2.2, hardAt(l.r, rf));
-  // (pale only on the cap rock itself: other hard beds on the flat keep their own colour, so no pale blotches all over)
+  // (pale only on the cap rock itself (uCapOnly, round 2): other hard beds on the flat keep their own colour, so no
+  // pale blotches all over; off, as round 1: every bare hard flat paled)
   float onCap = uCapZ > 0.0 ? smoothstep(uCapZ - 3.0, uCapZ + 1.0, l.r + rf.x) : 0.0;
-  vec3 bare = mix(rockC, cCap, uFlatPale * onCap) * (1.0 + uNoise * (0.16 * blot + 0.1 * bumps));
-  vec3 flatC = mix(cSoil * (1.0 + uNoise * 0.2 * nz), bare, max(hardness, onCap));
+  vec3 bare = mix(rockC, cCap, uFlatPale * (uCapOnly > 0.5 ? onCap : 1.0)) * (1.0 + uNoise * (0.16 * blot + 0.1 * bumps));
+  vec3 flatC = mix(cSoil * (1.0 + uNoise * 0.2 * nz), bare, uCapOnly > 0.5 ? max(hardness, onCap) : hardness);
   vec3 col = mix(flatC, rockC, steep);
   // loose ground: the fallen rock (talus) the colour of the band it broke off, mixed with the scree colour; the rest
   // (mud the water laid down) soil, darker and mottled on the floors
