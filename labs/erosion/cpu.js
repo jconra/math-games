@@ -1,0 +1,124 @@
+// THE EROSION LAB'S WORK ON THE PROCESSOR (plain JavaScript, no graphics card; tested under node in tests/):
+//   rng(seed)                        a repeatable random number source
+//   rockBands(o)                     the rock layers by height: how hard each band is and its colour (a table the
+//                                    graphics card reads, LUT_N rows from zLo to zHi)
+//   fillAndDrain(h, n, o)            the hollows filled to their spill level (a priority flood), and the water that
+//                                    runs across that filled surface added up downstream (drainage area, m²), with the
+//                                    sediment each cell sends on; what the rivers stage starts each size from, and
+//                                    what the lakes are
+export const LUT_N = 2048;
+
+// (mulberry32: small and repeatable)
+export function rng(seed) {
+  let a = (seed >>> 0) || 1;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const hexRGB = (hex) => { const v = parseInt(hex.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c) => c / 255); };
+const mix = (a, b, t) => a + (b - a) * t;
+
+// THE ROCK LAYERS: from the bottom of the table up, bands of random thickness (about `band` metres), each hard or soft
+// (`contrast` how far apart: 0 every band alike), each a colour: hard bands the pale "hard" colour, soft ones between
+// the "soft" and "stripe" colours; above `capZ` (metres) one hard cap rock (`capHard`) the cap colour. A band's edges
+// are sharp (a fraction of a metre), so a hard band stands as a step.
+//   returns { zLo, zHi, hard: Float32Array(LUT_N), colour: Uint8Array(LUT_N * 4) }
+export function rockBands({ seed = 1, zLo = -200, zHi = 1200, band = 20, contrast = 0.7, hardShare = 0.45, capZ = 500, capHard = 5, capOn = true,
+  hardColour = '#e6d2b5', softColour = '#b4553a', stripeColour = '#d89a8a', capColour = '#d8c8a8', layersOn = true } = {}) {
+  const R = rng(seed * 7919 + 13), hard = new Float32Array(LUT_N), colour = new Uint8Array(LUT_N * 4);
+  const cH = hexRGB(hardColour), cS = hexRGB(softColour), cT = hexRGB(stripeColour), cC = hexRGB(capColour);
+  const bands = [];
+  let z = zLo;
+  while (z < zHi) {
+    const t = band * (0.3 + 1.4 * Math.pow(R(), 1.6));
+    const isHard = R() < hardShare, k = R(), lit = 0.9 + 0.2 * R();
+    const hd = isHard ? 1 + contrast * (2.5 + 2.5 * k) : 1 / (1 + contrast * (1 + k));
+    const col = isHard ? cH.map((c, i) => mix(c, cT[i], 0.15 * R()) * lit) : cS.map((c, i) => mix(c, cT[i], Math.pow(R(), 1.5)) * lit);
+    bands.push({ z0: z, z1: z + t, hd, col });
+    z += t;
+  }
+  let b = 0;
+  for (let i = 0; i < LUT_N; i++) {
+    const zz = zLo + (i + 0.5) / LUT_N * (zHi - zLo);
+    while (b < bands.length - 1 && bands[b].z1 <= zz) b++;
+    let hd = layersOn ? bands[b].hd : 1, col = layersOn ? bands[b].col : cS.map((c, j) => mix(c, cH[j], 0.35));
+    if (capOn && zz >= capZ) { hd = layersOn ? capHard : 1; col = cC; }
+    hard[i] = hd;
+    for (let c = 0; c < 3; c++) colour[i * 4 + c] = Math.max(0, Math.min(255, Math.round(col[c] * 255)));
+    colour[i * 4 + 3] = 255;
+  }
+  return { zLo, zHi, hard, colour, bands };
+}
+
+// A small binary heap of cell indices by level (typed arrays, written out by hand: it is the slow part)
+function makeHeap(cap) {
+  const key = new Float64Array(cap), val = new Int32Array(cap);
+  let n = 0;
+  return {
+    get size() { return n; },
+    push(k, v) {
+      let i = n++;
+      while (i > 0) { const p = (i - 1) >> 1; if (key[p] <= k) break; key[i] = key[p]; val[i] = val[p]; i = p; }
+      key[i] = k; val[i] = v;
+    },
+    pop() {
+      const v = val[0]; n--;
+      if (n > 0) {
+        const k = key[n], x = val[n]; let i = 0;
+        for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && key[c + 1] < key[c]) c++; if (key[c] >= k) break; key[i] = key[c]; val[i] = val[c]; i = c; }
+        key[i] = k; val[i] = x;
+      }
+      return v;
+    },
+  };
+}
+const DX = [1, -1, 0, 0, 1, -1, 1, -1], DY = [0, 0, 1, -1, 1, 1, -1, -1], DD = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
+
+// THE HOLLOWS FILLED, AND THE WATER COUNTED. h: heights (n x n, row by row), the map's edge (and, for an island, the
+// sea: every cell below `sea` reached from the edge) where water leaves. Returns
+//   W      the filled surface: each hollow filled to the level it spills at, rising `eps` metres a cell across the
+//          filled part so water on it still runs one way (the lakes are W - h where that is deeper than a little)
+//   A      drainage area (m²): the rain on each cell (cellArea) added up downstream across W, shared between the lower
+//          neighbours by slope to the power `p` (high p: each cell sends all its water to its steepest neighbour)
+//   sumW, smax   each cell's own sharing (as the graphics card's flow pass works it out, so its first pass agrees)
+//   Qs     the sediment each cell carries down (when `rate`, the net amount each cell sends on, is given)
+//   order  the cells from the outlets up
+export function fillAndDrain(h, n, { eps = 1e-4, p = 4, cellArea = 1, rate = null, sea = null } = {}) {
+  const N = n * n, W = new Float32Array(N), done = new Uint8Array(N), order = new Int32Array(N), heap = makeHeap(N + 8);
+  let k = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    if (i && j && i < n - 1 && j < n - 1) continue;
+    const c = j * n + i; W[c] = sea != null ? Math.max(h[c], sea) : h[c]; done[c] = 1; heap.push(W[c], c);
+  }
+  while (heap.size) {
+    const c = heap.pop(); order[k++] = c;
+    const x = c % n, y = (c / n) | 0;
+    for (let d = 0; d < 8; d++) {
+      const xx = x + DX[d], yy = y + DY[d]; if (xx < 0 || yy < 0 || xx >= n || yy >= n) continue;
+      const q = yy * n + xx; if (done[q]) continue;
+      done[q] = 1;
+      // (the rise across a filled part at least a step of a 32-bit float at this height, so no two cells tie)
+      const lvl = sea != null && h[q] < sea && W[c] <= sea ? sea : W[c] + Math.max(eps * DD[d], Math.abs(W[c]) * 3e-7);
+      W[q] = Math.max(h[q], lvl);
+      heap.push(W[q], q);
+    }
+  }
+  // drainage: from the highest cell down, each cell's water shared among its lower neighbours on W
+  const A = new Float32Array(N).fill(cellArea), Qs = new Float32Array(N), sumW = new Float32Array(N), smax = new Float32Array(N);
+  const s = new Float64Array(8);
+  for (let t = N - 1; t >= 0; t--) {
+    const c = order[t], x = c % n, y = (c / n) | 0, w = W[c];
+    let mx = 0;
+    for (let d = 0; d < 8; d++) {
+      const xx = x + DX[d], yy = y + DY[d]; s[d] = 0;
+      if (xx < 0 || yy < 0 || xx >= n || yy >= n) continue;
+      const dz = w - W[yy * n + xx]; if (dz > 0) { s[d] = dz / DD[d]; if (s[d] > mx) mx = s[d]; }
+    }
+    smax[c] = mx;
+    if (mx <= 0) continue;
+    let sw = 0;
+    for (let d = 0; d < 8; d++) if (s[d] > 0) { const r = s[d] / mx; s[d] = p === 4 ? r * r * r * r : p === 2 ? r * r : p === 1 ? r : Math.pow(r, p); sw += s[d]; }
+    sumW[c] = sw;
+    const out = A[c], sOut = rate ? Math.max(0, Qs[c] + rate[c]) : 0;
+    for (let d = 0; d < 8; d++) if (s[d] > 0) { const q = (y + DY[d]) * n + x + DX[d], f = s[d] / sw; A[q] += out * f; if (rate) Qs[q] += sOut * f; }
+  }
+  return { W, A, Qs, sumW, smax, order };
+}

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Erosion Lab</title>
+<meta name="description" content="A shared tool: land made in stages on the graphics card. Big shapes, rock in hard and soft layers, rivers cut coarse to fine, raindrops wearing gullies, cliffs crumbling into scree, lakes filling the hollows, colour from the land.">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="erosion.css?v=1">
+<script>
+// the on-screen error box comes first, so a crash shows on screen instead of a blank page (a phone has no console)
+(() => {
+  const show = (msg) => { let b = document.getElementById('oops'); if (!b) { b = document.createElement('pre'); b.id = 'oops'; (document.body || document.documentElement).append(b); } b.textContent += msg + '\n'; };
+  addEventListener('error', (e) => show('Error: ' + (e.message || e.error) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
+  addEventListener('unhandledrejection', (e) => show('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+})();
+</script>
+</head>
+<body>
+<canvas id="c" aria-label="The land, in 3D"></canvas>
+<div class="el-top">
+  <h1>Erosion Lab</h1><a href="../">All labs</a>
+  <div class="el-views" id="views" role="toolbar" aria-label="Views"></div>
+</div>
+<div class="el-status" id="status" aria-live="polite"></div>
+<div class="el-hint">WASD fly · Space up · C down · Shift faster · drag to look</div>
+<div class="el-loading" id="loading">Raising the land…</div>
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>

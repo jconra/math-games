@@ -1,0 +1,295 @@
+// THE EROSION LAB'S PIPELINE: the eight stages in order, each a generator that does a slice of its passes and then
+// yields (how much it did), so the page can draw the land as it changes and stay responsive. Each stage's result is
+// kept, so changing a slider runs again only from the stage it belongs to.
+//   const PL = makePipeline(G)
+//   PL.start(S, from)      begin a run from stage `from` (1..8) with settings S
+//   PL.pump(budget)        do about `budget` cell-passes of work; returns true while there is more
+//   PL.out()               what to draw: { land, n, lake, area, wet, alb, nrm, lgt, baked, level }
+//   PL.times               ms each stage took this run (wall clock, including the preview frames between)
+//   PL.read(name)          a kept result read back (tests)
+import * as SH from './shaders.js';
+import { rockBands, fillAndDrain, LUT_N } from './cpu.js';
+
+export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Crumble', 'Lakes', 'Colour', 'Light'];
+
+const hex3 = (h) => { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]; };
+
+export function makePipeline(G) {
+  const gl = G.gl;
+  const P = {
+    base: G.prog(SH.BASE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), up: G.prog(SH.UP),
+    dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
+    crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
+  };
+  const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
+  // the kept results (full size)
+  const K = { n: 0, base: null, rockf: null, s3: null, s4: null, s5: null, wet: null, area: null, lake: null, alb: null, nrm: null, lgt: null, under: null, bands: null,
+    lutH: G.tex(LUT_N, 1, 'rgba16f', { linear: true }), lutC: G.tex(LUT_N, 1, 'rgba8', { linear: true }), lutZ: [0, 1],
+    zero: G.tex(1, 1, 'rgba32f', { data: new Float32Array([0, 0, 0, 0]) }), low: G.tex(1, 1, 'rgba32f', { data: new Float32Array([-1e6, 0, 0, 0]) }),
+    before: null };
+  const times = {};
+  let it = null, S = null, live = null, stage = 0, t0 = 0;
+
+  function alloc(n) {
+    if (K.n === n) return;
+    for (const k of ['base', 'rockf', 's3', 's4', 's5', 'wet', 'area', 'lake', 'alb', 'nrm', 'lgt', 'under']) { if (K[k]) G.free(K[k]); K[k] = null; }
+    freeBefore();
+    K.n = n;
+    for (const k of ['base', 'rockf', 's3', 's4', 's5', 'wet', 'under']) K[k] = G.tex(n, n, 'rgba32f');
+    K.area = G.tex(n, n, 'r32f'); K.lake = G.tex(n, n, 'r32f');
+    K.alb = G.tex(n, n, 'rgba8', { linear: true }); K.nrm = G.tex(n, n, 'rgba8', { linear: true }); K.lgt = G.tex(n, n, 'rgba8', { linear: true });
+  }
+  function freeBefore() { if (K.before) { for (const k of ['alb', 'nrm', 'lgt']) G.free(K.before[k]); K.before = null; } }
+
+  // ---- uniforms shared by many passes ----
+  const common = (n) => ({ uN: n, uCell: S.world / n, uL: S.world, uLutH: K.lutH, uLutZ: K.lutZ });
+  const baseU = (n) => {
+    const s = S.shapes;
+    return { ...common(n), uSeed: s.seed >>> 0, uHeight: S.height, uScale: s.scale, uRough: s.rough, uRidge: s.ridge, uWarp: s.on ? s.warp : 0,
+      uPlateau: s.on ? s.plateau : 0, uLevels: s.levels, uHigh: s.high, uSteep: s.steep, uBumps: s.on ? s.bumps : 0, uBumpSize: s.bumpSize, uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
+  };
+  const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: r.dip, uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize }; };
+
+  // ---- STAGE 1: big shapes ----
+  function* stage1() {
+    G.run(P.base, [K.base], baseU(K.n));
+    yield K.n * K.n * 8;
+  }
+  // ---- STAGE 2: rock layers (the band table on the processor, the wobble and cracks on the card) ----
+  function bands() {
+    const r = S.rock, H = S.height, zLo = -0.4 * H - 3 * r.wobble, zHi = 1.4 * H + 3 * r.wobble;
+    return rockBands({ seed: (r.seed ?? S.shapes.seed) + 17, zLo, zHi, band: r.band, contrast: r.contrast, hardShare: r.hardShare, capZ: r.cap * H, capHard: r.capHard, capOn: r.on && r.capOn !== false,
+      layersOn: r.on, hardColour: r.hardColour, softColour: r.softColour, stripeColour: r.stripeColour, capColour: r.capColour });
+  }
+  function lutUpload(b) {
+    const h = new Float32Array(LUT_N * 4); for (let i = 0; i < LUT_N; i++) h[i * 4] = b.hard[i];
+    // (half floats: the table goes up as 16-bit floats)
+    G.upload(K.lutH, toHalf(h)); G.upload(K.lutC, b.colour);
+    K.lutZ = [b.zLo, 1 / (b.zHi - b.zLo)];
+  }
+  function* stage2() {
+    K.bands = bands(); lutUpload(K.bands);
+    G.run(P.rockf, [K.rockf], rockU(K.n));
+    yield K.n * K.n * 6;
+  }
+  // ---- STAGE 3: rivers, coarse to fine ----
+  function* stage3() {
+    const R = S.rivers, N = K.n;
+    if (!R.on) { G.copy(K.base, K.s3); yield N * N; return; }
+    const sizes = []; for (let s = Math.min(R.start, N); s < N; s *= 2) sizes.push(s); sizes.push(N);
+    const wts = sizes.map((_, i) => Math.pow(R.ramp, i)), wsum = wts.reduce((a, b) => a + b, 0);
+    let land = null, prevBase = null, prevN = 0;
+    const own = [];      // textures made for this stage, freed at its end
+    const mk = (n) => { const t = G.tex(n, n, 'rgba32f'); own.push(t); return t; };
+    for (let l = 0; l < sizes.length; l++) {
+      const n = sizes[l], cell = S.world / n, U = common(n);
+      const base = n === N ? K.base : mk(n), rockf = n === N ? K.rockf : mk(n);
+      if (n !== N) { G.run(P.base, [base], baseU(n)); G.run(P.rockf, [rockf], rockU(n)); }
+      let A = mk(n), B = mk(n), FA = mk(n), FB = mk(n);
+      if (l === 0) G.copy(base, A); else G.run(P.up, [A], { ...U, uLand: land, uBaseF: base, uBaseC: prevBase, uNc: prevN });
+      // the hollows filled and the water counted exactly, on the processor, as this size starts (and every so often)
+      const refill = () => {
+        const px = G.read(A), hgt = new Float32Array(n * n), rate = new Float32Array(n * n);
+        for (let i = 0; i < n * n; i++) { hgt[i] = px[i * 4] + px[i * 4 + 1]; rate[i] = px[i * 4 + 3]; }
+        const fd = fillAndDrain(hgt, n, { eps: 1e-4, p: R.spread, cellArea: cell * cell, rate, sea: S.shapes.island && S.shapes.on ? 0 : null });
+        for (let i = 0; i < n * n; i++) px[i * 4 + 2] = fd.W[i];
+        G.upload(A, px);
+        const fl = new Float32Array(n * n * 4); for (let i = 0; i < n * n; i++) { fl[i * 4] = fd.A[i]; fl[i * 4 + 1] = fd.Qs[i]; fl[i * 4 + 2] = fd.sumW[i]; fl[i * 4 + 3] = fd.smax[i]; }
+        G.upload(FA, fl);
+      };
+      refill();
+      live = { land: A, n, level: l + 1, levels: sizes.length };
+      yield n * n * 40;
+      // this size's share of the time, in steps short enough that the biggest river's cut moves about a cell a step
+      const tau = R.time * wts[l] / wsum, Amax = Math.pow(0.25, R.m);
+      const steps = Math.max(8, Math.min(3000, Math.ceil(tau * n * Amax / R.cfl))), dt = tau / steps;
+      const EU = { ...U, uRock: rockf, uDt: dt, uK: 1, uM: R.m, uNexp: R.n, uG: R.deposit, uGlake: 4, uKsed: R.sedSoft, uL2: S.world * S.world, uSea: 0, uIsland: S.shapes.island && S.shapes.on ? 1 : 0 };
+      const FU = { ...U, uP: R.spread, uCellArea: cell * cell };
+      for (let s = 0; s < steps; s++) {
+        // (again every so often on the coarse sizes, where lakes still drain and move; the fine sizes only start with it)
+        if (s > 0 && n <= 256 && s % R.refill === 0) { refill(); yield n * n * 40; }
+        G.run(P.flow, [FB], { ...FU, uLand: A, uFlow: FA }); [FA, FB] = [FB, FA];
+        G.run(P.erode, [B], { ...EU, uLand: A, uFlow: FA }); [A, B] = [B, A];
+        live = { land: A, n, level: l + 1, levels: sizes.length, step: s, steps };
+        yield n * n * 3;
+      }
+      land = A; prevBase = base; prevN = n;
+    }
+    G.copy(land, K.s3);
+    live = null;
+    for (const t of own) G.free(t);
+    yield N * N;
+  }
+  // ---- STAGE 4: raindrops ----
+  function* stage4() {
+    const R = S.rain, N = K.n;
+    G.clear(K.wet);
+    if (!R.on) { G.copy(K.s3, K.s4); yield N * N; return; }
+    const Pn = N, own = [], mk = (n, f = 'rgba32f') => { const t = G.tex(n, n, f); own.push(t); return t; };
+    let A = mk(N), B = mk(N), WA = mk(N), WB = mk(N), D0a = mk(Pn), D1a = mk(Pn), D0b = mk(Pn), D1b = mk(Pn);
+    const E = mk(Pn), delta = mk(N, deltaFmt);
+    G.copy(K.s3, A); G.clear(WA);
+    const U = common(N), r = R.brush;
+    const SU = { uInertia: R.inertia, uCap: R.capacity, uErode: R.erode, uDeposit: R.deposit, uEvap: R.evap, uLife: R.life, uMinSlope: 0.01, uGravity: 4 };
+    const batches = Math.max(1, Math.round(R.drops));
+    for (let b = 0; b < batches; b++) {
+      G.run(P.dinit, [D0a, D1a], { ...U, uSeed: (S.shapes.seed * 977 + b * 7919 + 1) >>> 0, uP: Pn });
+      for (let s = 0; s < R.life; s++) {
+        G.run(P.dstep, [D0b, D1b, E], { ...U, ...SU, uD0: D0a, uD1: D1a, uLand: A, uRock: K.rockf }); [D0a, D0b] = [D0b, D0a]; [D1a, D1b] = [D1b, D1a];
+        G.run(P.splat, [delta], { uE: E, uP: Pn, uN: N, uBrush: r }, { blend: true, points: true, count: Pn * Pn, clear: true });
+        G.run(P.apply, [B, WB], { ...U, uLand: A, uDelta: delta, uWet: WA }); [A, B] = [B, A]; [WA, WB] = [WB, WA];
+        live = { land: A, n: N, batch: b + 1, batches, step: s, steps: R.life };
+        yield N * N * 4;
+      }
+    }
+    G.copy(A, K.s4); G.copy(WA, K.wet);
+    live = null;
+    for (const t of own) G.free(t);
+    yield N * N;
+  }
+  // ---- STAGE 5: crumble ----
+  function* stage5() {
+    const R = S.crumble, N = K.n;
+    const t = (deg) => Math.tan(Math.min(89.5, deg) * Math.PI / 180);
+    const under = () => G.run(P.under, [K.under], { ...common(N), uLand: K.s5, uRock: K.rockf, uTanSoft: t(R.soft), uOn: S.rock.on ? 1 : 0 });
+    if (!R.on || R.iters <= 0) { G.copy(K.s4, K.s5); under(); yield N * N; return; }
+    let A = G.tex(N, N), B = G.tex(N, N);
+    G.copy(K.s4, A);
+    const CU = { ...common(N), uRock: K.rockf, uTanHard: t(R.hard), uTanSoft: t(R.soft), uTanScree: t(R.scree), uRate: 0.1, uScreeDepth: 0.5 };
+    for (let i = 0; i < R.iters; i++) {
+      G.run(P.crumble, [B], { ...CU, uLand: A }); [A, B] = [B, A];
+      live = { land: A, n: N, step: i, steps: R.iters };
+      if (i % 4 === 3) yield N * N * 4;
+    }
+    G.copy(A, K.s5); G.free(A); G.free(B);
+    under();
+    live = null;
+    yield N * N;
+  }
+  // ---- STAGE 6: lakes (and the water counted, for the green and the Rivers view) ----
+  function* stage6() {
+    const R = S.lakes, N = K.n, cell = S.world / N;
+    const px = G.read(K.s5), hgt = new Float32Array(N * N);
+    for (let i = 0; i < N * N; i++) hgt[i] = px[i * 4] + px[i * 4 + 1];
+    const sea = S.shapes.island && S.shapes.on ? (R.on ? R.sea : 0) : null;
+    const fd = fillAndDrain(hgt, N, { eps: 1e-5, p: S.rivers.spread, cellArea: cell * cell, sea });
+    G.upload(K.area, fd.A);
+    const lake = new Float32Array(N * N).fill(-1e6);
+    let wetCells = 0;
+    if (R.on) {
+      // each filled hollow (the cells under its level, joined) kept if it is deep enough somewhere and big enough
+      const minCells = Math.max(4, Math.round(R.smallest * N * N)), seen = new Uint8Array(N * N), stack = new Int32Array(N * N), part = [];
+      for (let s0 = 0; s0 < N * N; s0++) {
+        if (seen[s0] || fd.W[s0] <= hgt[s0] + 1e-3) continue;
+        let sp = 0, deepest = 0; part.length = 0; stack[sp++] = s0; seen[s0] = 1;
+        while (sp) {
+          const c = stack[--sp]; part.push(c); deepest = Math.max(deepest, fd.W[c] - hgt[c]);
+          const x = c % N, y = (c / N) | 0;
+          for (let d = 0; d < 4; d++) {
+            const xx = x + (d === 0 ? 1 : d === 1 ? -1 : 0), yy = y + (d === 2 ? 1 : d === 3 ? -1 : 0);
+            if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+            const q = yy * N + xx; if (seen[q] || fd.W[q] <= hgt[q] + 1e-3) continue;
+            seen[q] = 1; stack[sp++] = q;
+          }
+        }
+        if (deepest > R.depth && part.length >= minCells) for (const c of part) { lake[c] = fd.W[c]; wetCells++; }
+      }
+    }
+    G.upload(K.lake, lake);
+    K.lakeShare = wetCells / (N * N);
+    yield N * N * 30;
+  }
+  // ---- STAGE 7: colour ----
+  function colourU(land, before) {
+    const C = S.colour, N = K.n;
+    return { ...common(N), uLand: land, uRock: K.rockf, uLutC: K.lutC, uArea: before ? K.zero : K.area, uWet: before ? K.zero : K.wet, uLake: before ? K.low : K.lake,
+      uOn: C.on ? 1 : 0, uGreen: C.green, uScreeAmt: C.screeAmt, uFlatPale: C.flatPale, uNoise: C.noise, uWetLo: C.wetLo, uCellArea: (S.world / N) ** 2, uAreaOn: before ? 0 : 1, uDrops: S.rain.on ? S.rain.drops : 1,
+      cScree: hex3(C.scree), cSoil: hex3(C.soil), cCap: hex3(S.rock.capColour), cGrass: hex3(C.grass), cPlain: hex3(C.plain), uSeed: S.shapes.seed >>> 0 };
+  }
+  function* stage7() {
+    G.run(P.colour, [K.alb], colourU(K.s5, false));
+    yield K.n * K.n * 12;
+  }
+  // ---- STAGE 8: light ----
+  function lightU(land, before) {
+    const V = S.view, az = V.sunAz * Math.PI / 180, el = V.sunEl * Math.PI / 180;
+    return { ...common(K.n), uLand: land, uLake: before ? K.low : K.lake, uSun: [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)], uExag: V.exag, uAoRadius: S.world * 0.03 };
+  }
+  function* stage8() {
+    G.run(P.light, [K.nrm, K.lgt], lightU(K.s5, false));
+    yield K.n * K.n * 40;
+  }
+  const RUN = [null, stage1, stage2, stage3, stage4, stage5, stage6, stage7, stage8];
+
+  function* all(from) {
+    for (let s = from; s <= 8; s++) {
+      stage = s; t0 = performance.now();
+      yield* RUN[s]();
+      // (the card works behind the page's back: wait for it at each stage's end, so each stage's time is its own)
+      G.finish();
+      times[s] = performance.now() - t0;
+    }
+    stage = 0;
+  }
+  return {
+    P, K, times,
+    get stage() { return stage; },
+    get running() { return !!it; },
+    start(settings, from = 1, { bench = false } = {}) {
+      S = settings;
+      if (K.n !== S.res) { alloc(S.res); from = 1; }
+      // (the land before the erosion stages: its own colour and light, worked out again when wanted)
+      freeBefore();
+      for (let s = from; s <= 8; s++) delete times[s];
+      it = all(from); live = null;
+    },
+    pump(budget) {
+      if (!it) return false;
+      let used = 0;
+      while (used < budget) {
+        const r = it.next();
+        if (r.done) { it = null; live = null; return false; }
+        used += r.value || 0;
+      }
+      return true;
+    },
+    stop() { it = null; live = null; },
+    out() {
+      if (live) return { land: live.land, n: live.n, baked: false, live };
+      return { land: K.s5, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, baked: true };
+    },
+    // the land as stage 1 left it, with its own colour and light (the before of the before/after)
+    before() {
+      if (!K.base || !S) return null;
+      if (!K.before) {
+        const n = K.n;
+        K.before = { alb: G.tex(n, n, 'rgba8', { linear: true }), nrm: G.tex(n, n, 'rgba8', { linear: true }), lgt: G.tex(n, n, 'rgba8', { linear: true }) };
+        G.run(P.colour, [K.before.alb], colourU(K.base, true));
+        G.run(P.light, [K.before.nrm, K.before.lgt], lightU(K.base, true));
+      }
+      return { land: K.base, n: K.n, lake: K.low, area: K.zero, wet: K.zero, ...K.before, baked: true };
+    },
+    read(name) { return G.read(K[name]); },
+    // WHAT LATER PASSES CAN READ (kept after a run; the round-two arches, caves and lips are to start from these):
+    //   bands      the rock layers: { zLo, zHi, hard[LUT_N] (hardness by height), colour[LUT_N*4], bands: [{ z0, z1, hd, col }] }
+    //   textures   land (rock m, loose sediment m, -, -), rockf (band wobble m added to a height before the table is
+    //              read, crack factor 0..1 times the hardness, -, -), area (drainage m², the flow), wet (raindrop water
+    //              that passed), lake (water level m, or -1e6), under (see UNDERCUT in shaders.js)
+    //   hardness at a cell (i, j) and height z: bands.hard[floor((z + rockf.r - zLo) / (zHi - zLo) * LUT_N)] * rockf.g
+    data() {
+      return { n: K.n, world: S && S.world, height: S && S.height, bands: K.bands,
+        textures: { land: K.s5, rockf: K.rockf, area: K.area, wet: K.wet, lake: K.lake, under: K.under } };
+    },
+  };
+}
+
+// 32-bit floats to 16-bit (for the half-float band table)
+const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
+export function toHalf(a) {
+  const out = new Uint16Array(a.length);
+  for (let i = 0; i < a.length; i++) {
+    f32[0] = a[i]; const x = u32[0], s = (x >>> 16) & 0x8000; let e = ((x >>> 23) & 0xff) - 127 + 15, m = x & 0x7fffff;
+    if (e <= 0) out[i] = s; else if (e >= 31) out[i] = s | 0x7c00; else out[i] = s | (e << 10) | (m >>> 13);
+  }
+  return out;
+}

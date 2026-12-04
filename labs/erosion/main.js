@@ -1,0 +1,371 @@
+// THE EROSION LAB (a shared tool, not part of either game): land made in eight stages, each with its own sliders and
+// its own on/off, run in order on the graphics card with the land drawn as it changes.
+//   1 Big shapes   2 Rock layers   3 Rivers (coarse to fine)   4 Raindrops   5 Crumble   6 Lakes   7 Colour   8 Light
+// A slider re-runs from its own stage on (what came before is kept). Views as in the reference pictures' toolbar:
+// Shaded, Albedo, Height, Slope, Rivers, Light; "Before" shows the land as stage 1 made it.
+// Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
+// pinch and slide.
+import { makeGPU } from './gpu.js';
+import { makePipeline, STAGES } from './pipeline.js';
+import { makeView, VIEWS, perspective, lookDir, mul } from './view.js';
+import { makeMenus } from './windows.js';
+import { DEFAULTS, PRESETS, settingsFor, merge } from './presets.js';
+
+const Q = new URLSearchParams(location.search);
+const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: !!navigator.webdriver, powerPreference: 'high-performance' });
+if (!gl) throw new Error('This browser has no WebGL2, which the Erosion Lab needs.');
+const G = makeGPU(gl), PL = makePipeline(G), VW = makeView(G);
+
+// ---- settings: a start (?start=), the size for a phone smaller ----
+let startId = Q.get('start') || 'red-canyons';
+let S = settingsFor(startId);
+if (phone) S.res = 512;
+if (Q.get('res')) S.res = +Q.get('res');
+const get = (k) => k.split('.').reduce((o, p) => o[p], S);
+const set = (k, v) => { const ps = k.split('.'), last = ps.pop(); ps.reduce((o, p) => o[p], S)[last] = v; };
+
+// ---- the windows' controls: [key, label, min, max, step, stage, explanation, format] ----
+const pct = (v) => Math.round(v * 100) + '%', m = (v) => Math.round(v) + ' m', deg = (v) => Math.round(v) + '°', x2 = (v) => (+v).toFixed(2), x1 = (v) => (+v).toFixed(1);
+const km = (v) => (v / 1000).toFixed(1) + ' km';
+const WIN = {
+  size: { label: 'Size', items: [
+    ['res', 'Cells across', [256, 512, 1024, 2048], null, null, 1, 'How many cells the land is made of, each way. More: finer detail, slower.'],
+    ['world', 'Land across', 2000, 20000, 500, 1, 'How wide the land is.', km],
+    ['height', 'Highest ground', 100, 2000, 25, 1, 'How tall the big shapes reach.', m],
+  ] },
+  shapes: { label: 'Big shapes', stage: 1, on: 'shapes.on', items: [
+    ['shapes.seed', 'Seed', 'seed', null, null, 1, 'A different seed: different land, the same kind.'],
+    ['shapes.scale', 'Feature size', 300, 12000, 100, 1, 'How far apart the big hills and hollows are.', km],
+    ['shapes.rough', 'Roughness', 0.25, 0.75, 0.01, 1, 'How much the smaller bumps count against the big ones.', x2],
+    ['shapes.detail', 'Fine detail', 0.3, 1, 0.05, 1, 'How fine the noise goes (all the way: down to two cells).', pct],
+    ['shapes.ridge', 'Ridges', 0, 1, 0.01, 1, 'Rounded hills (none) to sharp ridged mountains (all).', pct],
+    ['shapes.warp', 'Swirl', 0, 2, 0.05, 1, 'Pushes the shapes sideways so they twist and wander.', x2],
+    ['shapes.plateau', 'Plateau', 0, 1, 0.01, 1, 'Pulls the land onto flat levels with steep steps between (mesas).', pct],
+    ['shapes.levels', 'Levels', [1, 2, 3, 4, 6], null, null, 1, 'How many flat levels.'],
+    ['shapes.high', 'High ground', -0.5, 0.5, 0.01, 1, 'Moves where the steps fall: more or less of the land up on the plateau.', x2],
+    ['shapes.steep', 'Step steepness', 0, 1, 0.01, 1, 'How sharp the steps between levels are.', pct],
+    ['shapes.bumps', 'Cap bumps', 0, 30, 0.5, 1, 'Rounded bumps on the flat levels, like weathered cap rock.', m],
+    ['shapes.bumpSize', 'Bump size', 10, 400, 5, 1, 'How wide the bumps are.', m],
+    ['shapes.island', 'Island', 'toggle', null, null, 1, 'Sinks the edges under the sea.'],
+    ['shapes.coast', 'Island size', 0.4, 1.2, 0.01, 1, 'How far the island reaches toward the edges.', pct],
+  ] },
+  rock: { label: 'Rock layers', stage: 2, on: 'rock.on', items: [
+    ['rock.band', 'Band thickness', 3, 80, 1, 2, 'About how thick each band of rock is.', m],
+    ['rock.contrast', 'Hard vs soft', 0, 1.5, 0.01, 2, 'How much harder the hard bands are than the soft ones. Hard bands stand as steps and cliffs; soft ones wear back into slopes.', x2],
+    ['rock.hardShare', 'Share hard', 0.1, 0.9, 0.01, 2, 'How many of the bands are hard.', pct],
+    ['rock.wobble', 'Band wobble', 0, 60, 1, 2, 'How far the bands rise and fall across the land.', m],
+    ['rock.wobbleSize', 'Wobble size', 100, 4000, 50, 2, 'How far apart the rises and falls are.', m],
+    ['rock.dip', 'Lean', -0.1, 0.1, 0.002, 2, 'Tilts every band (metres up per metre along).', (v) => (v * 100).toFixed(1) + '%'],
+    ['rock.dipDir', 'Lean direction', 0, 360, 5, 2, 'Which way the bands lean.', deg],
+    ['rock.capOn', 'Cap rock', 'toggle', null, null, 2, 'A hard layer over the top that keeps the high ground flat.'],
+    ['rock.cap', 'Cap starts at', 0.2, 1, 0.01, 2, 'How high up the cap rock begins (a share of the highest ground).', pct],
+    ['rock.capHard', 'Cap hardness', 1, 40, 0.5, 2, 'How much harder the cap is than ordinary rock.', x1],
+    ['rock.joints', 'Cracks', 0, 1, 0.01, 2, 'Upright cracks that split the rock into columns; the water and the crumbling open them.', pct],
+    ['rock.jointSize', 'Crack spacing', 8, 200, 1, 2, 'How far apart the cracks are.', m],
+    ['rock.hardColour', 'Hard bands', 'colour', null, null, 7, 'The colour of the hard bands.'],
+    ['rock.softColour', 'Soft bands', 'colour', null, null, 7, 'The colour of the soft bands.'],
+    ['rock.stripeColour', 'Stripes', 'colour', null, null, 7, 'Mixed into the soft bands, more in some than others.'],
+    ['rock.capColour', 'Cap', 'colour', null, null, 7, 'The colour of the cap rock.'],
+  ] },
+  rivers: { label: 'Rivers', stage: 3, on: 'rivers.on', items: [
+    ['rivers.start', 'Start size', [32, 64, 128, 256], null, null, 3, 'The rivers are worked out first on a coarse grid this many cells across (big cuts, fast), then on each size up, twice as fine, to the full size.'],
+    ['rivers.time', 'How long', 0, 20, 0.1, 3, 'How much cutting in all: how far the canyons eat back into the high ground.', x1],
+    ['rivers.ramp', 'Fine sizes get', 0.1, 1.5, 0.01, 3, 'Each finer size gets this share of the one before\'s time (below 1: big values first, then finer).', pct],
+    ['rivers.m', 'Big rivers vs small', 0.2, 0.8, 0.01, 3, 'How much more a big river cuts than a small stream (higher: only the big ones cut).', x2],
+    ['rivers.n', 'Steep cuts faster', 0.6, 2.5, 0.05, 3, 'How much faster water cuts on steep ground.', x2],
+    ['rivers.spread', 'Water gathers', 1, 12, 0.5, 3, 'Low: water spreads over every lower neighbour. High: it all goes the steepest way, in single channels.', x1],
+    ['rivers.deposit', 'Silt settles', 0, 3, 0.05, 3, 'How readily the carried mud settles where the water slows (filling the valley floors).', x2],
+    ['rivers.sedSoft', 'Silt softness', 1, 10, 0.1, 3, 'How much easier settled mud is to cut than rock.', x1],
+  ] },
+  rain: { label: 'Raindrops', stage: 4, on: 'rain.on', items: [
+    ['rain.drops', 'Drops per cell', 1, 12, 1, 4, 'How many raindrops fall on each cell (each runs downhill wearing a groove).'],
+    ['rain.life', 'Drop life', 20, 800, 10, 4, 'How many cells a drop runs before it dries (long life: long gullies).'],
+    ['rain.inertia', 'Momentum', 0, 0.9, 0.01, 4, 'How much a drop keeps going its own way instead of straight downhill.', x2],
+    ['rain.capacity', 'Carrying', 0.5, 30, 0.5, 4, 'How much soil a fast drop on a steep slope can carry.', x1],
+    ['rain.erode', 'Pick-up', 0.01, 1, 0.01, 4, 'How quickly a drop picks up soil it has room for.', x2],
+    ['rain.deposit', 'Drop-off', 0.01, 1, 0.01, 4, 'How quickly a drop lays down soil it can\'t carry.', x2],
+    ['rain.evap', 'Drying', 0.001, 0.05, 0.001, 4, 'How much of a drop dries each step.', (v) => (v * 100).toFixed(1) + '%'],
+    ['rain.brush', 'Brush', [1, 2, 3], null, null, 4, 'How many cells round a drop it wears (1: the sharpest grooves).'],
+  ] },
+  crumble: { label: 'Crumble', stage: 5, on: 'crumble.on', items: [
+    ['crumble.iters', 'Rounds', 0, 400, 5, 5, 'How many rounds of crumbling.'],
+    ['crumble.hard', 'Hard rock stands', 45, 89, 1, 5, 'The steepest a face of hard rock stays.', deg],
+    ['crumble.soft', 'Soft rock stands', 20, 70, 1, 5, 'The steepest soft rock stays; steeper, it slumps into scree.', deg],
+    ['crumble.scree', 'Scree stands', 20, 45, 1, 5, 'The steepest a heap of fallen rock stays.', deg],
+  ] },
+  lakes: { label: 'Lakes', stage: 6, on: 'lakes.on', items: [
+    ['lakes.depth', 'Shallowest', 0, 5, 0.1, 6, 'Hollows shallower than this stay dry.', x1],
+    ['lakes.smallest', 'Smallest lake', 0, 0.005, 0.0001, 6, 'Hollows covering less than this share of the land stay dry.', (v) => (v * 100).toFixed(2) + '%'],
+    ['lakes.sea', 'Sea level', -100, 200, 1, 6, 'An island\'s sea (metres).', m],
+  ] },
+  colour: { label: 'Colour', stage: 7, on: 'colour.on', items: [
+    ['colour.green', 'Green', 0, 1, 0.01, 7, 'How green the ground goes where water gathers.', pct],
+    ['colour.wetLo', 'Green from', 1, 12, 0.1, 7, 'How much water a place needs before it greens (higher: only the valley floors).', x1],
+    ['colour.screeAmt', 'Scree', 0, 1, 0.01, 7, 'How strongly loose fallen rock shows.', pct],
+    ['colour.flatPale', 'Pale tops', 0, 1, 0.01, 7, 'How weathered and pale flat ground looks.', pct],
+    ['colour.noise', 'Speckle', 0, 1.5, 0.01, 7, 'Small changes of colour so no face is flat paint.', x2],
+    ['colour.scree', 'Scree', 'colour', null, null, 7, 'Loose fallen rock.'],
+    ['colour.soil', 'Soil', 'colour', null, null, 7, 'Loose ground on the flat.'],
+    ['colour.grass', 'Grass', 'colour', null, null, 7, 'Where water gathers.'],
+    ['colour.plain', 'Plain', 'colour', null, null, 7, 'The one colour when this stage is off.'],
+  ] },
+  light: { label: 'Light', stage: 8, items: [
+    ['view.sunAz', 'Sun direction', 0, 360, 1, 8, 'Where the sun is round the land.', deg],
+    ['view.sunEl', 'Sun height', 5, 85, 1, 8, 'How high the sun is.', deg],
+    ['view.exag', 'Height x', 0.5, 3, 0.05, 8, 'Draws the land taller than it is (the erosion is worked out at true height).', x2],
+    ['view.strata', 'Striped sides', 'toggle', null, null, 0, 'The block\'s sides cut through the rock bands.'],
+  ] },
+};
+const MENU = [
+  { id: 'starts', label: 'Starts', title: 'Ready-made starts' }, { id: 'size', label: 'Size' },
+  { id: 'shapes', label: '1 Shapes', title: 'Stage 1: big shapes' }, { id: 'rock', label: '2 Rock', title: 'Stage 2: rock layers' },
+  { id: 'rivers', label: '3 Rivers', title: 'Stage 3: rivers, coarse to fine' }, { id: 'rain', label: '4 Rain', title: 'Stage 4: raindrops' },
+  { id: 'crumble', label: '5 Crumble', title: 'Stage 5: crumble' }, { id: 'lakes', label: '6 Lakes', title: 'Stage 6: lakes' },
+  { id: 'colour', label: '7 Colour', title: 'Stage 7: colour from the land' }, { id: 'light', label: '8 Light', title: 'Stage 8: the light, and how it is drawn' },
+  { id: 'times', label: 'Times', title: 'How long each stage took' },
+];
+const menus = makeMenus({ items: MENU, title: 'Erosion Lab', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.querySelector('.el-top').getBoundingClientRect().bottom });
+
+// ---- building a window's controls ----
+const refreshers = {};
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function control(it) {
+  const [k, label, a, b, step, stage, tip, fmt] = it;
+  const row = el('div', 'cw-slider'); row.title = tip || '';
+  const lab = el('span', 'kl-label', label); row.append(lab);
+  if (Array.isArray(a)) {
+    const box = el('div', 'cw-row');
+    const chips = a.map((v) => { const c = el('button', 'chip', String(v)); c.onclick = () => { set(k, v); changed(stage); sync(); }; box.append(c); return [v, c]; });
+    const sync = () => chips.forEach(([v, c]) => c.classList.toggle('on', get(k) === v));
+    sync(); row.append(box); return [row, sync];
+  }
+  if (a === 'toggle') {
+    const c = el('button', 'chip'); const sync = () => { c.textContent = get(k) ? 'On' : 'Off'; c.classList.toggle('on', !!get(k)); };
+    c.onclick = () => { set(k, !get(k)); changed(stage); sync(); }; sync(); row.append(c); return [row, sync];
+  }
+  if (a === 'colour') {
+    const c = el('input', 'kl-colour'); c.type = 'color'; c.value = get(k); c.oninput = () => { set(k, c.value); changed(stage); };
+    row.append(c); return [row, () => { c.value = get(k); }];
+  }
+  if (a === 'seed') {
+    const v = el('span', 'kl-val'); const dice = el('button', 'chip', 'New seed');
+    const sync = () => { v.textContent = String(get(k)); };
+    dice.onclick = () => { set(k, 1 + Math.floor(Math.random() * 99999)); changed(stage); sync(); };
+    const prev = el('button', 'chip', '−'), next = el('button', 'chip', '+');
+    prev.onclick = () => { set(k, Math.max(1, get(k) - 1)); changed(stage); sync(); }; next.onclick = () => { set(k, get(k) + 1); changed(stage); sync(); };
+    sync(); row.append(prev, v, next, dice); return [row, sync];
+  }
+  const r = el('input'); r.type = 'range'; r.min = a; r.max = b; r.step = step;
+  const v = el('span', 'kl-val');
+  const show = () => { v.textContent = fmt ? fmt(get(k)) : String(get(k)); };
+  r.oninput = () => { set(k, +r.value); show(); changed(stage); };
+  const sync = () => { r.value = get(k); show(); };
+  sync(); row.append(r, v); return [row, sync];
+}
+function stageHead(w) {
+  const row = el('div', 'cw-row');
+  const sync = [];
+  if (w.on) {
+    const c = el('button', 'chip'); const s = () => { c.textContent = get(w.on) ? 'Stage on' : 'Stage off'; c.classList.toggle('on', !!get(w.on)); };
+    c.onclick = () => { set(w.on, !get(w.on)); changed(w.stage); s(); }; s(); row.append(c); sync.push(s);
+  }
+  if (w.stage) { const t = el('span', 'cw-note'); t.dataset.time = w.stage; row.append(t); }
+  return [row, () => sync.forEach((f) => f())];
+}
+function build(id) {
+  const body = menus.body(id); if (body.dataset.built) return; body.dataset.built = '1';
+  if (id === 'starts') return buildStarts(body);
+  if (id === 'times') return buildTimes(body);
+  const w = WIN[id], fns = [];
+  const sec = el('div', 'cw-sec');
+  const [head, hs] = stageHead(w); sec.append(head); fns.push(hs);
+  for (const it of w.items) { const [row, s] = control(it); sec.append(row); fns.push(s); }
+  body.append(sec);
+  refreshers[id] = () => fns.forEach((f) => f());
+}
+function refresh(id) { build(id); if (refreshers[id]) refreshers[id](); showTimes(); }
+function refreshAll() { for (const id in refreshers) refreshers[id](); }
+function buildStarts(body) {
+  const sec = el('div', 'cw-sec'); sec.append(el('div', 'cw-h', 'Ready-made starts'));
+  const row = el('div', 'cw-row');
+  const chips = PRESETS.map((p) => { const c = el('button', 'chip', p.name); c.title = p.note; c.onclick = () => useStart(p.id); row.append(c); return [p.id, c]; });
+  sec.append(row);
+  const note = el('div', 'cw-note'); sec.append(note);
+  const sync = () => { chips.forEach(([id, c]) => c.classList.toggle('on', id === startId)); const p = PRESETS.find((q) => q.id === startId); note.textContent = p ? p.note : 'Your own settings.'; };
+  const sec2 = el('div', 'cw-sec'); sec2.append(el('div', 'cw-h', 'These settings (copy to keep; paste and press Use)'));
+  const ta = el('textarea'); ta.spellcheck = false; ta.rows = 6;
+  const use = el('button', 'chip', 'Use'), cp = el('button', 'chip', 'Copy');
+  use.onclick = () => { try { const v = JSON.parse(ta.value); S = merge(JSON.parse(JSON.stringify(DEFAULTS)), v); startId = ''; refreshAll(); changed(1); sync(); } catch (e) { ta.value = 'Could not read that: ' + e.message; } };
+  cp.onclick = () => { ta.value = JSON.stringify(S); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (_) { /* selected for a manual copy */ } };
+  const r2 = el('div', 'cw-row'); r2.append(cp, use); sec2.append(ta, r2);
+  body.append(sec, sec2);
+  refreshers.starts = () => { sync(); ta.value = JSON.stringify(S); };
+}
+function useStart(id) {
+  const keep = { res: S.res, view: { ...S.view } };
+  S = settingsFor(id); startId = id; S.res = keep.res; S.view.mode = keep.view.mode;
+  refreshAll(); changed(1);
+}
+function buildTimes(body) {
+  const sec = el('div', 'cw-sec');
+  const tbl = el('div', 'cw-sum'); tbl.id = 'times';
+  const again = el('button', 'chip', 'Run again'), bench = el('button', 'chip', 'Time it (no drawing between)');
+  again.onclick = () => changed(1);
+  bench.onclick = () => { bench.textContent = 'Timing…'; setTimeout(() => { benchRun(); bench.textContent = 'Time it (no drawing between)'; }, 30); };
+  const r = el('div', 'cw-row'); r.append(again, bench);
+  sec.append(tbl, r, el('div', 'cw-note', 'Each stage\'s time is from its start to its end. A normal run draws the land between slices of work; "Time it" runs straight through, so its times are the work alone.'));
+  body.append(sec);
+}
+function showTimes() {
+  const T = PL.times, ms = (v) => v == null ? '…' : v < 1000 ? Math.round(v) + ' ms' : (v / 1000).toFixed(1) + ' s';
+  for (const e of document.querySelectorAll('[data-time]')) { const s = +e.dataset.time; e.textContent = T[s] != null ? 'took ' + ms(T[s]) : PL.stage === s ? 'running…' : ''; }
+  const t = document.getElementById('times'); if (!t) return;
+  let html = '', tot = 0;
+  for (let s = 1; s <= 8; s++) { tot += T[s] || 0; html += '<div>' + s + ' ' + STAGES[s] + ': <b>' + ms(T[s]) + '</b></div>'; }
+  html += '<div>All: <b>' + ms(tot) + '</b> at ' + S.res + ' x ' + S.res + (lastBench ? ' (timed straight through)' : '') + '</div>';
+  t.innerHTML = html;
+}
+
+// ---- running: a change re-runs from its stage (after a short pause, so a dragged slider doesn't restart every move) ----
+let pendingFrom = 9, pendTimer = 0, lastBench = false;
+function changed(stage) {
+  if (!stage) return;
+  pendingFrom = Math.min(pendingFrom, stage);
+  clearTimeout(pendTimer);
+  pendTimer = setTimeout(() => {
+    const from = pendingFrom; pendingFrom = 9; lastBench = false;
+    // (a run still before that stage will reach it with the new settings; otherwise start again from it)
+    if (!(PL.running && PL.stage && PL.stage < from)) PL.start(S, from);
+    if (menus.isOpen('starts')) refresh('starts');
+  }, 120);
+}
+function benchRun() { PL.start(S, 1, { bench: true }); PL.pump(Infinity); lastBench = true; showTimes(); return { ...PL.times }; }
+
+// ---- the camera: fly ----
+const cam = { pos: [0, 0, 0], yaw: 0, pitch: 0 };
+function homeCam() {
+  const L = S.world, H = S.height * S.view.exag;
+  // (from over one corner, the whole block in view, as his reference pictures are taken)
+  const a = L * 0.74, h = L * 0.6 + H * 0.3;
+  cam.pos = [-a, h, a];
+  const f = [a, -(h - H * 0.25), -a], fl = Math.hypot(f[0], f[2]);
+  cam.yaw = Math.atan2(f[0], -f[2]); cam.pitch = Math.atan2(f[1], fl);
+}
+homeCam();
+const keys = new Set();
+const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
+addEventListener('keydown', (e) => { if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC', 'ShiftLeft', 'ShiftRight'].includes(k)) { keys.add(k); if (k === 'Space') e.preventDefault(); } });
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+const ptrs = new Map(); let pinch = null;
+canvas.addEventListener('pointerdown', (e) => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); pinch = null; });
+canvas.addEventListener('pointermove', (e) => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) { cam.yaw += dx * 0.004; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch - dy * 0.004)); return; }
+  // two fingers: pinch moves forward and back, sliding moves sideways and up
+  const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  if (pinch != null) move3((d - pinch) * S.world * 0.0012, -dx * S.world * 0.0004, dy * S.world * 0.0004);
+  pinch = d;
+});
+const up = (e) => { ptrs.delete(e.pointerId); pinch = null; };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); move3(-e.deltaY * S.world * 0.0006, 0, 0); }, { passive: false });
+function move3(fw, rt, upw) {
+  const f = [Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch)], r = [Math.cos(cam.yaw), 0, Math.sin(cam.yaw)];
+  for (let i = 0; i < 3; i++) cam.pos[i] += f[i] * fw + r[i] * rt;
+  cam.pos[1] += upw;
+}
+function fly(dt) {
+  if (!keys.size) return;
+  const sp = S.world * 0.12 * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 4 : 1) * dt;
+  const f = [Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)], r = [Math.cos(cam.yaw), 0, Math.sin(cam.yaw)];
+  const fw = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), rt = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), u = (keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0);
+  for (let i = 0; i < 3; i++) cam.pos[i] += (f[i] * fw + r[i] * rt) * sp;
+  cam.pos[1] += u * sp;
+}
+
+// ---- the top strip: views, before/after ----
+let mode = S.view.mode | 0, before = false;
+const top = document.getElementById('views');
+const viewChips = VIEWS.map((v, i) => { const c = el('button', 'chip', v); c.onclick = () => { mode = i; S.view.mode = i; syncTop(); }; top.append(c); return c; });
+const ba = el('button', 'chip', 'Before'); ba.title = 'The land as stage 1 made it (before rivers, raindrops and crumbling)';
+ba.onclick = () => { before = !before; syncTop(); }; top.append(ba);
+const home = el('button', 'chip sub', 'Home view'); home.onclick = homeCam; top.append(home);
+function syncTop() { viewChips.forEach((c, i) => c.classList.toggle('on', i === mode)); ba.classList.toggle('on', before); }
+syncTop();
+
+// ---- each frame: fly, a slice of the run, draw ----
+const status = document.getElementById('status');
+let budget = 2e6, last = performance.now(), wasRunning = false;
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+}
+function draw() {
+  resize();
+  const out = before ? PL.before() || PL.out() : PL.out();
+  const L = S.world, aspect = canvas.width / canvas.height;
+  const proj = perspective(50 * Math.PI / 180, aspect, L * 0.0008, L * 20), view = lookDir(cam.pos, cam.yaw, cam.pitch);
+  const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;
+  const isl = S.shapes.island && S.shapes.on;
+  VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
+    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
+    floor: (isl ? -0.25 : -0.12) * S.height, strata: S.view.strata });
+}
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  fly(dt);
+  if (PL.running) {
+    const N2 = S.res * S.res;
+    if (dt > 0.075) budget *= 0.8; else if (dt < 0.05) budget *= 1.15;
+    budget = Math.max(N2 * 0.5, Math.min(N2 * 300, budget));
+    PL.pump(budget);
+    wasRunning = true;
+    status.textContent = runText();
+    showTimes();
+  } else if (wasRunning) {
+    wasRunning = false; showTimes();
+    const tot = Object.values(PL.times).reduce((a, b) => a + b, 0);
+    status.textContent = 'Done: ' + S.res + ' x ' + S.res + ' in ' + (tot / 1000).toFixed(1) + ' s';
+    for (const f of whenDone.splice(0)) f();
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+function runText() {
+  const o = PL.out(), s = PL.stage, lv = o.live || {};
+  let t = 'Stage ' + s + ' of 8: ' + STAGES[s];
+  if (s === 3 && lv.levels) t += ' (size ' + lv.n + ', ' + lv.level + ' of ' + lv.levels + (lv.steps ? ', step ' + (lv.step + 1) + ' of ' + lv.steps : '') + ')';
+  if (s === 4 && lv.batches) t += ' (rain ' + lv.batch + ' of ' + lv.batches + ', step ' + (lv.step + 1) + ' of ' + lv.steps + ')';
+  if (s === 5 && lv.steps) t += ' (round ' + (lv.step + 1) + ' of ' + lv.steps + ')';
+  return t + '…';
+}
+const whenDone = [];
+document.getElementById('loading').remove();
+PL.start(S, 1);
+requestAnimationFrame(frame);
+
+// ---- for the rigs (tests and pictures): the lab driven from outside ----
+window.ERO = {
+  get S() { return S; }, PL, G, cam, homeCam, STAGES, PRESETS, DEFAULTS,
+  // settings changed (a patch laid over, or a start's id), run from `from`, resolved when done
+  run(patch, from = 1) {
+    if (typeof patch === 'string') { S = settingsFor(patch); startId = patch; } else if (patch) merge(S, patch);
+    refreshAll(); lastBench = false; PL.start(S, from);
+    return new Promise((res) => whenDone.push(() => res({ ...PL.times })));
+  },
+  // a start with a patch laid over, at the size now set, in one run
+  runWith(id, patch, from = 1) {
+    const res = S.res; S = settingsFor(id); startId = id; S.res = res; if (patch) merge(S, patch);
+    refreshAll(); lastBench = false; PL.start(S, from);
+    return new Promise((r) => whenDone.push(() => r({ ...PL.times })));
+  },
+  bench(patch) { if (patch) merge(S, patch); return benchRun(); },
+  view(i, b = false) { mode = i; S.view.mode = i; before = b; syncTop(); },
+  open(id, on = true) { menus.open(id, on); },
+  read: (name) => PL.read(name),
+  drawNow: draw,
+};
