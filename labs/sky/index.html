@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Sky Lab</title>
+<meta name="description" content="A shared tool: skies worked out from the sun, clouds in layers lit by it, sun rays, the light for the land to match, and the sky baked to a skybox.">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="sky.css?v=1">
+<script>
+// the on-screen error box comes first, so a crash shows on screen instead of a blank page (a phone has no console)
+(() => {
+  const show = (msg) => { let b = document.getElementById('oops'); if (!b) { b = document.createElement('pre'); b.id = 'oops'; (document.body || document.documentElement).append(b); } b.textContent += msg + '\n'; };
+  addEventListener('error', (e) => show('Error: ' + (e.message || e.error) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
+  addEventListener('unhandledrejection', (e) => show('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+})();
+</script>
+</head>
+<body>
+<canvas id="c" aria-label="The sky and a small piece of land, in 3D"></canvas>
+<div class="sl-top">
+  <h1>Sky Lab</h1><a href="../">All labs</a>
+  <label class="sl-time" title="Moves the sun through the day"><span class="kl-label">Time of day</span><input id="time" type="range" min="4.5" max="21.5" step="0.01" aria-label="Time of day"><span class="kl-val" id="timev"></span></label>
+  <div class="sl-views" id="views" role="toolbar" aria-label="Views"></div>
+</div>
+<div class="sl-status" id="status" aria-live="polite"></div>
+<div class="sl-hint">WASD fly · Space up · C down · Shift faster · drag to look</div>
+<div class="sl-loading" id="loading">Making the sky…</div>
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>
