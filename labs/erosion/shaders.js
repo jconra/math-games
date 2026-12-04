@@ -76,7 +76,8 @@ float hardAt(float z, vec4 rf) {
 // steep risers between; an island option that sinks the edges under the sea. The noise is in metres, so the same land
 // comes out at every size (finer sizes only add finer octaves).
 export const BASE = COMMON + `
-uniform uint uSeed; uniform float uHeight, uScale, uRough, uRidge, uWarp, uPlateau, uLevels, uHigh, uSteep, uIsland, uCoast, uDetail, uBumps, uBumpSize, uOutlets, uFloor;
+uniform uint uSeed; uniform float uHeight, uScale, uRough, uRidge, uWarp, uPlateau, uLevels, uHigh, uSteep, uIsland, uCoast, uDetail, uBumps, uBumpSize, uOutlets, uFloor,
+  uForms, uFormSize, uFormCount, uFormSpread, uFormSpires, uFormFloor;
 out vec4 o;
 float flatPart = 0.0;   // (how much this cell is on a flat level rather than a riser)
 float shape(vec2 w) {
@@ -96,9 +97,37 @@ float shape(vec2 w) {
   } else flatPart = 1.0;
   return h;
 }
+// SCATTERED FORMS: separate standing forms of unequal size on an open floor (buttes, mesas at one height, clusters of
+// pillars, a few fins): on a grid of cells (2.4 x the biggest form's radius) each cell may hold one form, its radius
+// from a steep power law (a few big, many small), stretched and turned on its own, its outline wobbled; a finer grid
+// adds small spires. Their tops all at one height (the cap), the floor between them low and gently rolling.
+float forms(vec2 w) {
+  float m = 0.0;
+  for (int lv = 0; lv < 2; lv++) {
+    float S = lv == 0 ? uFormSize * 2.4 : uFormSize * 0.55, keep = lv == 0 ? uFormCount : uFormSpires;
+    if (keep <= 0.0) continue;
+    vec2 g = floor(w / S);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 cell = g + vec2(float(i), float(j)); ivec2 ci = ivec2(cell) + ivec2(lv * 1013, lv * 733);
+      if (hash1(ci, uSeed + 501u) > keep) continue;
+      vec2 c = (cell + 0.15 + 0.7 * vec2(hash1(ci, uSeed + 502u), hash1(ci, uSeed + 503u))) * S;
+      float r = (lv == 0 ? uFormSize : uFormSize * 0.12) * mix(1.0, pow(hash1(ci, uSeed + 504u), 1.0 + 3.0 * uFormSpread), 0.88);
+      float a = hash1(ci, uSeed + 505u) * 6.2831853, ca = cos(a), sa = sin(a);
+      vec2 d = w - c; d = vec2(ca * d.x + sa * d.y, -sa * d.x + ca * d.y);
+      d.x /= 1.0 + 1.6 * hash1(ci, uSeed + 506u);
+      float dist = length(d) / max(r, uCell) + 0.22 * fbm(w / max(r * 0.7, 4.0 * uCell), uSeed + 507u + uint(lv), 3, 0.5);
+      m = max(m, 1.0 - smoothstep(0.92, 1.0, dist));
+    }
+  }
+  return m;
+}
 void main() {
   vec2 w = worldOf(gl_FragCoord.xy);
   float h = shape(w) * uHeight;
+  if (uForms > 0.5) {
+    float m = forms(w), floorH = uFormFloor + 0.04 * fbm(w / (uFormSize * 1.5), uSeed + 520u, 4, 0.5);
+    h = mix(floorH, 1.0 + 0.01 * fbm(w / 60.0, uSeed + 521u, 3, 0.5), m) * uHeight;
+  }
   // CAP BUMPS: rounded billows on the flat levels (the cauliflower look of weathered cap rock), not on the risers
   if (uBumps > 0.0) {
     vec2 q = w / uBumpSize; float b = 0.0, a = 1.0, nrm = 0.0;
@@ -125,7 +154,7 @@ void main() {
 // STAGE 2, ROCK LAYERS (the part that varies over the land): the bands' wobble (they rise and fall a little, and may
 // lean), and the cracks (joints) that split rock into columns; at a size too coarse to draw a crack, its average.
 export const ROCKF = COMMON + `
-uniform uint uSeed; uniform float uOn, uWobble, uWobbleSize, uDip, uDipDir, uJoints, uJointSize;
+uniform uint uSeed; uniform float uOn, uWobble, uWobbleSize, uDip, uDipDir, uJoints, uJointSize, uPatch, uPatchSize;
 out vec4 o;
 void main() {
   if (uOn < 0.5) { o = vec4(0.0, 1.0, 0.0, 0.0); return; }
@@ -138,6 +167,8 @@ void main() {
     float seen = smoothstep(1.5, 4.0, uJointSize / uCell);            // a crack narrower than a cell: its average
     j = 1.0 - uJoints * 0.8 * mix(0.25, crack, seen);
   }
+  // (patchy hardness: the hard beds hard only in patches, soft between: tilted beds stand as a few separate fins)
+  if (uPatch > 0.0) j *= mix(1.0, 0.1 + 0.9 * smoothstep(0.05, 0.3, fbm(w / uPatchSize, uSeed + 410u, 4, 0.5)), uPatch);
   o = vec4(off, j, fbm(w / 37.0, uSeed + 400u, 3, 0.5), 0.0);
 }`;
 
@@ -414,14 +445,15 @@ export const CLEAN = HEADER + `uniform sampler2D uLand; out vec4 o; void main() 
 //     (by how much colder it is up high) toward the top of the land.
 // Harder rock wears more slowly in both.
 export const WEATHER = COMMON + `
-uniform sampler2D uLand, uRock; uniform float uWear, uFin, uFrost, uFrostHigh, uHmin, uHmax;
+uniform sampler2D uLand, uRock; uniform float uWear, uFin, uFrost, uFrostHigh, uHmin, uHmax, uLower;
 out vec4 o;
 float hAt(ivec2 c) { vec4 l = at(uLand, c); return l.r + l.g; }
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy);
   vec4 l = texelFetch(uLand, c, 0); vec4 rf = texelFetch(uRock, c, 0);
   // (hard rock wears far more slowly: a column of hard rock stands while a fin of soft rock comes down)
-  float h = l.r + l.g, hd = hardAt(l.r, rf), soft = clamp(pow(1.2 / hd, 1.5), 0.05, 2.0);
+  // (written without pow of a quotient: on one graphics path pow(1.2 / hd, 1.5) came out as if it were hd to the 1.5)
+  float h = l.r + l.g, hd = hardAt(l.r, rf), q = 1.2 / max(hd, 0.05), soft = clamp(q * sqrt(q), 0.05, 2.0);
   float loose = 0.0;
   if (uWear > 0.0) {
     float R = max(1.0, uFin * 0.5 / uCell), open[16], lowest = h;
@@ -447,6 +479,10 @@ void main() {
     loose += uFrost * 1.2 * crack * smoothstep(0.6, 1.8, slope) * clamp(1.4 / hd, 0.3, 2.0) * cold;
   }
   loose = clamp(loose, 0.0, max(l.r - (uHmin - 50.0), 0.0));
+  // (soft rock worn down and washed away: the whole surface lowered where the rock is soft, hardly where hard, so hard
+  // beds turned on end stand up as fins)
+  float inv = 1.0 / max(hd, 0.05), gone = uLower * min(1.0, inv * inv) * (l.g < 0.5 ? 1.0 : 0.3);   // (no pow: see above)
+  l.r -= gone;
   // the loosened rock: off the rock, onto the loose ground, as fallen rock from about the middle of the slab
   float tal = l.b + loose, org = tal > 1e-4 ? (l.b * l.a + loose * (l.r - 0.5 * loose)) / tal : 0.0;
   o = vec4(l.r - loose, l.g + loose, tal, org);
@@ -494,7 +530,7 @@ void main() {
 // flatter ground, green; lake beds darker. Off: one plain colour (so the Shaded view shows the land's shape alone).
 export const COLOUR = COMMON + `
 uniform sampler2D uLand, uRock, uLutC, uArea, uWet, uLake;
-uniform float uOn, uGreen, uScreeAmt, uFlatPale, uNoise, uWetLo, uCellArea, uAreaOn, uDrops, uFloorDark, uSiltGreen, uClump, uTopGreen, uHlo, uHhi;
+uniform float uOn, uGreen, uScreeAmt, uFlatPale, uNoise, uWetLo, uCellArea, uAreaOn, uDrops, uFloorDark, uSiltGreen, uClump, uTopGreen, uHlo, uHhi, uBench, uCapZ;
 uniform vec3 cScree, cSoil, cGrass, cPlain, cCap;
 uniform uint uSeed;
 out vec4 o;
@@ -507,14 +543,16 @@ void main() {
   float h = l.r + l.g;
   vec2 g = vec2(hOf(c + ivec2(1, 0)) - hOf(c - ivec2(1, 0)), hOf(c + ivec2(0, 1)) - hOf(c - ivec2(0, 1))) / (2.0 * uCell);
   float slope = length(g);
-  if (uOn < 0.5) { o = vec4(cPlain, 1.0); return; }
+  if (uOn < 0.5) { o = vec4(cPlain, 0.0); return; }
   vec2 w = worldOf(gl_FragCoord.xy);
+  float veg = 0.0;
   float t = (l.r + rf.x - uLutZ.x) * uLutZ.y;
   // (the band's own colour on faces; on gentler slopes the bands' colour evened out over ±12 m, so a rounded hill is not
   // ringed with stripes)
   vec3 sharpC = texture(uLutC, vec2(clamp(t, 0.0, 1.0), 0.5)).rgb, evenC = vec3(0.0);
   for (int k = -3; k <= 3; k++) evenC += texture(uLutC, vec2(clamp(t + float(k) * 4.0 * uLutZ.y, 0.0, 1.0), 0.5)).rgb / 7.0;
-  vec3 rockC = mix(evenC, sharpC, smoothstep(0.9, 1.5, slope0()));
+  // (bands carried across gentle ground too, as rings and benches, where uBench is up: a layered wall's lower benches)
+  vec3 rockC = mix(evenC, sharpC, max(smoothstep(0.9, 1.5, slope0()), uBench));
   // (a little noise, finer than the bands, so a face isn't flat paint)
   float nz = fbm(w / 9.0, uSeed + 500u, 3, 0.55), big = fbm(w / 160.0, uSeed + 600u, 4, 0.5);
   rockC *= 1.0 + uNoise * (0.22 * nz + 0.12 * big);
@@ -523,8 +561,10 @@ void main() {
   // into soil
   float blot = fbm(w / 55.0, uSeed + 700u, 4, 0.55), bumps = fbm(w / 14.0, uSeed + 800u, 3, 0.5);
   float hardness = smoothstep(0.9, 2.2, hardAt(l.r, rf));
-  vec3 bare = mix(rockC, cCap, uFlatPale) * (1.0 + uNoise * (0.16 * blot + 0.1 * bumps));
-  vec3 flatC = mix(cSoil * (1.0 + uNoise * 0.2 * nz), bare, hardness);
+  // (pale only on the cap rock itself: other hard beds on the flat keep their own colour, so no pale blotches all over)
+  float onCap = uCapZ > 0.0 ? smoothstep(uCapZ - 3.0, uCapZ + 1.0, l.r + rf.x) : 0.0;
+  vec3 bare = mix(rockC, cCap, uFlatPale * onCap) * (1.0 + uNoise * (0.16 * blot + 0.1 * bumps));
+  vec3 flatC = mix(cSoil * (1.0 + uNoise * 0.2 * nz), bare, max(hardness, onCap));
   vec3 col = mix(flatC, rockC, steep);
   // loose ground: the fallen rock (talus) the colour of the band it broke off, mixed with the scree colour; the rest
   // (mud the water laid down) soil, darker and mottled on the floors
@@ -560,10 +600,12 @@ void main() {
   // GREEN ON TOPS (moss, lichen, trees on pillar and mesa tops): flat high hard rock
   float topHard = smoothstep(0.9, 2.2, hardAt(l.r, rf)) * (1.0 - smoothstep(0.15, 0.45, slope)) * smoothstep(0.55, 0.85, (h - lo) / max(hi - lo, 5.0));
   col = mix(col, cGrass * mix(1.1, 0.75, smoothstep(0.1, 0.35, cl)), clamp(uTopGreen * topHard * mix(0.5, 1.0, clump), 0.0, 1.0));
+  // (how much grows here, kept in the colour's fourth number for the trees: the floors' clumps and the green tops)
+  veg = clamp(green * mix(0.3, 1.0, clump) + uTopGreen * topHard * clump, 0.0, 1.0);
   // lake beds
   float depth = own(uLake, c).r - h;
-  if (depth > 0.0) col = mix(col, col * vec3(0.55, 0.6, 0.55), smoothstep(0.0, 3.0, depth));
-  o = vec4(clamp(col, 0.0, 1.0), 1.0);
+  if (depth > 0.0) { col = mix(col, col * vec3(0.55, 0.6, 0.55), smoothstep(0.0, 3.0, depth)); veg = 0.0; }
+  o = vec4(clamp(col, 0.0, 1.0), veg);
 }`;
 
 // STAGE 9, THE LIGHT (worked out once, not each frame): the ground's normal, the sun's shadow (each cell looks toward
@@ -687,7 +729,7 @@ void main() {
 // the ground drops away; or everywhere, for a stone forest), the rock is cut down into slots, so the band under the
 // cap breaks into separate columns with dark gaps between them, or a plateau into free-standing pillars.
 export const SLOTS = COMMON + `
-uniform sampler2D uLand, uRock; uniform float uDepth, uReach, uEverywhere, uFloorH, uGone, uJointSize; uniform uint uRockSeed;
+uniform sampler2D uLand, uRock; uniform float uDepth, uReach, uEverywhere, uFloorH, uGone, uJointSize, uBelowH; uniform uint uRockSeed;
 out vec4 o;
 float hAt(ivec2 c) { vec4 l = at(uLand, c); return l.r + l.g; }
 void main() {
@@ -714,6 +756,8 @@ void main() {
   // (a rim: this cell on gentle ground at the top, with the ground falling away steeply within the reach; not every slope)
   float here = length(vec2(hAt(c + ivec2(1, 0)) - hAt(c - ivec2(1, 0)), hAt(c + ivec2(0, 1)) - hAt(c - ivec2(0, 1)))) / (2.0 * uCell);
   float rim = max(uEverywhere, smoothstep(1.0, 1.8, drop) * (1.0 - smoothstep(0.35, 0.7, here)));
+  // (everywhere only below uBelowH: a field of hoodoos under an unbroken rim)
+  if (uEverywhere > 0.5 && h > uBelowH) { o = l; return; }
   // (near a rim no deeper than the ground below the rim; everywhere, down to the floor of the land)
   float d = uEverywhere > 0.5 ? min(uDepth * crack, max(0.0, l.r - uFloorH)) : min(uDepth * crack * rim, max(0.0, h - lowest) * 0.9);
   float es = min(l.g, d);

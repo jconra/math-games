@@ -27,7 +27,7 @@ export function makePipeline(G) {
   const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
   // the kept results (full size)
   const K = { n: 0, base: null, rockf: null, s3: null, s4: null, s5: null, s6: null, wet: null, area: null, lake: null, alb: null, nrm: null, lgt: null, under: null, fall: null, bands: null,
-    fallPx: null, boulders: new Float32Array(0),
+    fallPx: null, boulders: new Float32Array(0), vegPx: null, trees: new Float32Array(0),
     lutH: G.tex(LUT_N, 1, 'rgba16f', { linear: true }), lutC: G.tex(LUT_N, 1, 'rgba8', { linear: true }), lutZ: [0, 1],
     zero: G.tex(1, 1, 'rgba32f', { data: new Float32Array([0, 0, 0, 0]) }), low: G.tex(1, 1, 'rgba32f', { data: new Float32Array([-1e6, 0, 0, 0]) }),
     before: null };
@@ -50,9 +50,10 @@ export function makePipeline(G) {
   const baseU = (n) => {
     const s = S.shapes;
     return { ...common(n), uSeed: s.seed >>> 0, uHeight: S.height, uScale: s.scale, uRough: s.rough, uRidge: s.ridge, uWarp: s.on ? s.warp : 0,
-      uPlateau: s.on ? s.plateau : 0, uLevels: s.levels, uHigh: s.high, uSteep: s.steep, uBumps: s.on ? s.bumps : 0, uBumpSize: s.bumpSize, uOutlets: s.on ? (s.outlets || 0) : 0, uFloor: s.floor ?? 0.05, uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
+      uPlateau: s.on ? s.plateau : 0, uLevels: s.levels, uHigh: s.high, uSteep: s.steep, uBumps: s.on ? s.bumps : 0, uBumpSize: s.bumpSize, uOutlets: s.on ? (s.outlets || 0) : 0, uFloor: s.floor ?? 0.05,
+      uForms: s.on && s.forms ? 1 : 0, uFormSize: s.formSize || 400, uFormCount: s.formCount ?? 0.5, uFormSpread: s.formSpread ?? 0.6, uFormSpires: s.formSpires ?? 0.3, uFormFloor: s.formFloor ?? 0.08, uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
   };
-  const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180), uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize }; };
+  const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180), uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize, uPatch: r.patch || 0, uPatchSize: r.patchSize || 300 }; };
 
   // ---- STAGE 1: big shapes ----
   function* stage1() {
@@ -165,10 +166,10 @@ export function makePipeline(G) {
     let A = G.tex(N, N), B = G.tex(N, N);
     G.copy(K.s4, A);
     // the slots along the cracks under the cap rims (or everywhere: a stone forest), before the rounds widen them
-    if (R.slotsOn && R.slots > 0) { G.run(P.slots, [B], { ...common(N), uRock: K.rockf, uLand: A, uDepth: R.slots, uReach: R.slotReach, uEverywhere: R.slotsEverywhere ? 1 : 0, uFloorH: S.height * 0.08, uGone: R.slotsGone ?? 0, uJointSize: S.rock.jointSize, uRockSeed: ((S.rock.seed ?? S.shapes.seed) >>> 0) }); [A, B] = [B, A]; }
+    if (R.slotsOn && R.slots > 0) { G.run(P.slots, [B], { ...common(N), uRock: K.rockf, uLand: A, uDepth: R.slots, uReach: R.slotReach, uEverywhere: R.slotsEverywhere ? 1 : 0, uFloorH: S.height * 0.08, uGone: R.slotsGone ?? 0, uJointSize: S.rock.jointSize, uBelowH: (R.slotsBelow ?? 1) * S.height, uRockSeed: ((S.rock.seed ?? S.shapes.seed) >>> 0) }); [A, B] = [B, A]; }
     const WU = { ...common(N), uRock: K.rockf, uWear: R.wearOn ? R.wear : 0, uFin: R.fin, uFrost: R.frostOn ? R.frost : 0, uFrostHigh: R.frostHigh,
-      uHmin: 0, uHmax: S.height }, CU = crumbleU(N);
-    if ((R.wearOn && R.wear > 0) || (R.frostOn && R.frost > 0)) for (let r = 0; r < R.rounds; r++) {
+      uHmin: 0, uHmax: S.height, uLower: (R.lowerOn !== false ? R.lower || 0 : 0) / Math.max(1, R.rounds) }, CU = crumbleU(N);
+    if ((R.wearOn && R.wear > 0) || (R.frostOn && R.frost > 0) || R.lower > 0) for (let r = 0; r < R.rounds; r++) {
       G.run(P.weather, [B], { ...WU, uLand: A }); [A, B] = [B, A];
       for (let k = 0; k < R.settle; k++) { G.run(P.crumble, [B], { ...CU, uLand: A }); [A, B] = [B, A]; }
       live = { land: A, n: N, step: r, steps: R.rounds };
@@ -220,9 +221,8 @@ export function makePipeline(G) {
       const above = F[k + 3]; if (above < 8) continue;
       const near = Math.min(1, Math.max(0, (above - 8) / 60)), hard = Math.min(1, Math.max(0, (F[k + 2] - 0.8) / 1.7));
       if (hash(i, j, 3) > Math.min(1, tal / 1.2) * (0.3 + 0.7 * near)) continue;
-      // (size-sorted down the apron: small against the wall, the biggest furthest out; harder rock breaks bigger)
-      const out1 = Math.min(1, Math.max(0, 1.4 - near * 1.4));
-      const size = B.size * (0.25 + 0.9 * out1) * (0.6 + 0.6 * hard) * (0.6 + 0.7 * hash(i, j, 4));
+      // (size-sorted: the coarsest against the wall, finer out on the apron; harder rock breaks bigger)
+      const size = B.size * (0.3 + 0.9 * near) * (0.6 + 0.6 * hard) * (0.6 + 0.7 * hash(i, j, 4));
       const bx = (x + hash(i, j, 5)) * cell - S.world / 2, bz = (y + hash(i, j, 6)) * cell - S.world / 2;
       out.push(bx, bz, size, F[k + 1], hash(i, j, 7) * 1000);
       // (its contact shade on the ground round it)
@@ -281,12 +281,30 @@ export function makePipeline(G) {
   function colourU(land, before) {
     const C = S.colour, N = K.n;
     return { ...common(N), uLand: land, uRock: K.rockf, uLutC: K.lutC, uArea: before ? K.zero : K.area, uWet: before ? K.zero : K.wet, uLake: before ? K.low : K.lake,
-      uOn: C.on ? 1 : 0, uGreen: C.green, uScreeAmt: C.screeAmt, uFlatPale: C.flatPale, uNoise: C.noise, uWetLo: C.wetLo, uCellArea: (S.world / N) ** 2, uAreaOn: before ? 0 : 1, uDrops: S.rain.on ? S.rain.drops : 1, uFloorDark: C.floorDark, uSiltGreen: C.siltGreen, uClump: C.clump, uTopGreen: C.topGreen, uHlo: 0, uHhi: S.height,
+      uOn: C.on ? 1 : 0, uGreen: C.green, uScreeAmt: C.screeAmt, uFlatPale: C.flatPale, uNoise: C.noise, uWetLo: C.wetLo, uCellArea: (S.world / N) ** 2, uAreaOn: before ? 0 : 1, uDrops: S.rain.on ? S.rain.drops : 1, uFloorDark: C.floorDark, uSiltGreen: C.siltGreen, uClump: C.clump, uTopGreen: C.topGreen, uHlo: 0, uHhi: S.height, uBench: C.bench || 0, uCapZ: S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0,
       cScree: hex3(C.scree), cSoil: hex3(C.soil), cCap: hex3(S.rock.capColour), cGrass: hex3(C.grass), cPlain: hex3(C.plain), uSeed: S.shapes.seed >>> 0 };
   }
   function* stage8() {
     G.run(P.colour, [K.alb], colourU(K.s6, false));
+    K.vegPx = G.read(K.alb);
+    pickTrees();
     yield K.n * K.n * 12;
+  }
+  // THE TREES: where things grow (the colour's fourth number), on a grid of candidate spots (spacing from the size and
+  // density), each jittered; one stands the more likely the more grows there. Each is (x m, z m, height m, a random
+  // number: its kind and its looks).
+  function pickTrees() {
+    const T = S.colour, N = K.n, cell = S.world / N, V = K.vegPx;
+    if (!V || !T.trees || T.treeDensity <= 0) { K.trees = new Float32Array(0); return; }
+    const sp = Math.max(1, Math.round(Math.max(T.treeSize * 0.45, cell) / cell / Math.max(0.05, T.treeDensity))), most = T.treesMost || 90000, out = [];
+    for (let j = 0; j < N; j += sp) for (let i = 0; i < N; i += sp) {
+      const x = Math.min(N - 1, i + Math.floor(hash(i, j, 11) * sp)), y = Math.min(N - 1, j + Math.floor(hash(i, j, 12) * sp));
+      const v = V[(y * N + x) * 4 + 3] / 255; if (v < 0.08) continue;
+      if (hash(i, j, 13) > v * 1.6) continue;
+      out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, T.treeSize * (0.45 + 0.8 * hash(i, j, 16)), hash(i, j, 17) * 1000);
+      if (out.length >= most * 4) break;
+    }
+    K.trees = new Float32Array(out);
   }
   // ---- STAGE 9: light ----
   function lightU(land, before) {
@@ -334,7 +352,7 @@ export function makePipeline(G) {
     stop() { it = null; live = null; },
     out() {
       if (live) return { land: live.land, n: live.n, baked: false, live };
-      return { land: K.s6, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, contact: K.contactTex, baked: true };
+      return { land: K.s6, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, contact: K.contactTex, baked: true };
     },
     // the land as stage 1 left it, with its own colour and light (the before of the before/after)
     before() {
@@ -349,6 +367,7 @@ export function makePipeline(G) {
     },
     read(name) { return G.read(K[name]); },
     boulders(settings) { if (settings) S = settings; pickBoulders(); return K.boulders; },
+    trees(settings) { if (settings) S = settings; pickTrees(); return K.trees; },
     // WHAT LATER PASSES CAN READ (kept after a run; the round-two arches, caves and lips are to start from these):
     //   bands      the rock layers: { zLo, zHi, hard[LUT_N] (hardness by height), colour[LUT_N*4], bands: [{ z0, z1, hd, col }] }
     //   textures   land (rock m, loose ground m, of which fallen rock m, the height the fallen rock broke off at m),

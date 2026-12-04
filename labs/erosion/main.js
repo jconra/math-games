@@ -51,6 +51,12 @@ const WIN = {
     ['shapes.bumpSize', 'Bump size', 10, 400, 5, 1, 'How wide the bumps are.', m],
     ['shapes.outlets', 'Outlets', [0, 1, 2, 3, 4, 6, 8], null, null, 1, 'Notches down to the floor at the map\'s edge where the water leaves: the rivers cut canyons back from them into the high ground.'],
     ['shapes.floor', 'Outlet floor', 0, 0.6, 0.01, 1, 'How low the outlets go (a share of the highest ground).', pct],
+    ['shapes.forms', 'Scattered forms', 'toggle', null, null, 1, 'Instead of the noise\'s hills: separate standing forms of unequal size on an open floor, their tops at one height (buttes, mesas, clusters of pillars).'],
+    ['shapes.formSize', 'Biggest form', 30, 3000, 10, 1, 'How wide the biggest forms are (most are much smaller).', m],
+    ['shapes.formCount', 'How many forms', 0, 1, 0.01, 1, 'How many of the places that could hold a form do.', pct],
+    ['shapes.formSpread', 'Sizes differ', 0, 1, 0.01, 1, 'How unequal the forms\' sizes are (more: a few big ones, many small).', pct],
+    ['shapes.formSpires', 'Spires', 0, 1, 0.01, 1, 'How many small spires stand among the forms.', pct],
+    ['shapes.formFloor', 'Floor height', 0, 0.6, 0.01, 1, 'How high the floor between the forms is (a share of the highest ground).', pct],
     ['shapes.island', 'Island', 'toggle', null, null, 1, 'Sinks the edges under the sea.'],
     ['shapes.coast', 'Island size', 0.4, 1.2, 0.01, 1, 'How far the island reaches toward the edges.', pct],
   ] },
@@ -65,6 +71,8 @@ const WIN = {
     ['rock.capOn', 'Cap rock', 'toggle', null, null, 2, 'A hard layer over the top that keeps the high ground flat.'],
     ['rock.cap', 'Cap starts at', 0.2, 1, 0.01, 2, 'How high up the cap rock begins (a share of the highest ground).', pct],
     ['rock.capHard', 'Cap hardness', 1, 40, 0.5, 2, 'How much harder the cap is than ordinary rock.', x1],
+    ['rock.patch', 'Patchy hardness', 0, 1, 0.01, 2, 'The hard beds hard only in patches, soft between (beds turned on end then stand as a few separate fins).', pct],
+    ['rock.patchSize', 'Patch size', 30, 3000, 10, 2, 'How big the patches are.', m],
     ['rock.joints', 'Cracks', 0, 1, 0.01, 2, 'Upright cracks that split the rock into columns; the water and the crumbling open them.', pct],
     ['rock.jointSize', 'Crack spacing', 8, 200, 1, 2, 'How far apart the cracks are.', m],
     ['rock.hardColour', 'Hard bands', 'colour', null, null, 8, 'The colour of the hard bands.'],
@@ -103,10 +111,12 @@ const WIN = {
     ['weather.frostOn', 'Frost', 'toggle', null, null, 5, 'Water freezing in cracks breaks rock off: most in the cracks, on steep open faces and in soft rock.'],
     ['weather.frost', 'Frost strength', 0, 3, 0.01, 5, 'How much rock the frost breaks off each round.', x2],
     ['weather.frostHigh', 'Colder up high', 0, 1, 0.01, 5, 'How much more the frost works toward the top of the land than at the bottom.', pct],
+    ['weather.lower', 'Lower soft rock', 0, 400, 1, 5, 'Soft rock worn down and washed away by this much in all, hard rock hardly at all: hard beds stand up.', m],
     ['weather.slotsOn', 'Slots', 'toggle', null, null, 5, 'The cracks under a cliff\'s rim cut down into slots, so the band under the cap breaks into separate columns with dark gaps.'],
     ['weather.slots', 'Slot depth', 0, 150, 1, 5, 'How deep the slots cut.', m],
     ['weather.slotReach', 'Slots reach', 2, 100, 1, 5, 'How far back from the rim the slots run.', m],
     ['weather.slotsEverywhere', 'Slots everywhere', 'toggle', null, null, 5, 'Every crack becomes a slot, not only near a rim: a plateau breaks into free-standing pillars (a stone forest).'],
+    ['weather.slotsBelow', 'Slots below', 0.05, 1, 0.01, 5, 'With slots everywhere: only below this share of the height (a field of hoodoos under an unbroken rim).', pct],
     ['weather.slotsGone', 'Blocks gone', 0, 1, 0.01, 5, 'With slots everywhere: how many whole blocks between the cracks are cut down to the floor, leaving the pillars standing apart.', pct],
     ['weather.billowOn', 'Cauliflower', 'toggle', null, null, 5, 'Rounded billows on the rock, as weathered rock wears into (bigger on hard rock).'],
     ['weather.billow', 'Billow height', 0, 12, 0.1, 5, 'How tall the billows are.', x1],
@@ -137,8 +147,12 @@ const WIN = {
     ['colour.noise', 'Speckle', 0, 1.5, 0.01, 8, 'Small changes of colour so no face is flat paint.', x2],
     ['colour.faceBands', 'Face stripes', 0, 1, 0.01, 0, 'How strongly the rock bands show as stripes and ledges on cliff faces.', pct],
     ['colour.clump', 'Clump size', 4, 120, 1, 8, 'How big the clumps of trees and bushes on the floors are.', m],
+    ['colour.bench', 'Bands on benches', 0, 1, 0.01, 8, 'How sharply the rock bands show on gentle ground too, as rings and benches (0: only on faces).', pct],
     ['colour.topGreen', 'Green on tops', 0, 1, 0.01, 8, 'Moss, lichen and trees on flat high tops of hard rock (pillars, mesas).', pct],
     ['colour.blocks', 'Rock blocks', 0, 30, 0.5, 0, 'Up close, bare rock split by cracks into rounded blocks this big (0: none).', m],
+    ['colour.trees', 'Trees', 'toggle', null, null, 't', 'Trees where things grow: pines, junipers and bushes on the floors, at the rocks\' feet and on green tops.'],
+    ['colour.treeDensity', 'Tree density', 0, 1, 0.01, 't', 'How many trees.', pct],
+    ['colour.treeSize', 'Tree height', 2, 30, 0.5, 't', 'How tall the tallest trees are.', m],
     ['colour.scree', 'Scree', 'colour', null, null, 8, 'Loose fallen rock.'],
     ['colour.soil', 'Soil', 'colour', null, null, 8, 'Loose ground on the flat.'],
     ['colour.grass', 'Grass', 'colour', null, null, 8, 'Where water gathers.'],
@@ -149,6 +163,8 @@ const WIN = {
     ['view.sunEl', 'Sun height', 5, 85, 1, 9, 'How high the sun is.', deg],
     ['view.exag', 'Height x', 0.5, 3, 0.05, 9, 'Draws the land taller than it is (the erosion is worked out at true height).', x2],
     ['view.exposure', 'Brightness', 0.4, 2, 0.01, 0, 'How bright the light is.', x2],
+    ['view.mist', 'Mist', 0, 1, 0.01, 0, 'Mist lying in the low ground: between pillars, in the valleys.', pct],
+    ['view.mistTop', 'Mist reaches', 0.05, 1, 0.01, 0, 'How high up the land the mist reaches.', pct],
     ['view.strata', 'Striped sides', 'toggle', null, null, 0, 'The block\'s sides cut through the rock bands.'],
   ] },
 };
@@ -268,6 +284,7 @@ let pendingFrom = 9, pendTimer = 0, lastBench = false;
 function changed(stage) {
   // (the boulders' sliders: picked again from the fallen rock, no new run)
   if (stage === 'b') { if (!PL.running) PL.boulders(S); return; }
+  if (stage === 't') { if (!PL.running) PL.trees(S); return; }
   if (!stage) return;
   pendingFrom = Math.min(pendingFrom, stage);
   clearTimeout(pendTimer);
@@ -349,7 +366,10 @@ function draw() {
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;
   const isl = S.shapes.island && S.shapes.on;
   VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
-    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, blocks: S.colour.blocks, exposure: S.view.exposure, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
+    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.colour.blocks, exposure: S.view.exposure,
+    // (a warm sun low down, whiter high up; lavender-blue haze; mist in the low ground; the cap's base for its shaded band)
+    sunCol: [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)], haze: [0.68, 0.70, 0.86],
+    mist: S.view.mist || 0, mistTop: (S.view.mistTop ?? 0.4) * S.height, capZ: S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
     floor: (isl ? -0.25 : -0.12) * S.height, strata: S.view.strata });
 }
 function frame(now) {
