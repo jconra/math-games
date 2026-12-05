@@ -10,7 +10,7 @@ import { makeGPU } from './gpu.js';
 import { makePipeline, STAGES } from './pipeline.js?v=5';
 import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=3';
 import { makeMenus } from './windows.js';
-import { DEFAULTS, PRESETS, settingsFor, merge } from './presets.js?v=4';
+import { DEFAULTS, PRESETS, settingsFor, merge } from './presets.js?v=5';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
