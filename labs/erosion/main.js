@@ -436,3 +436,36 @@ window.ERO = {
   read: (name) => PL.read(name),
   drawNow: draw,
 };
+
+// ---- hover tips: every control's description shows as soon as the pointer rests on it (the browser's own tooltip only
+// appears after holding still for a second or two, so it went unseen); on a touch screen, tapping a control's name shows it
+{
+  const tip = el('div', 'el-tip'); document.body.append(tip);
+  let shown = null, timer = 0;
+  const textOf = (t) => t.dataset.tip || '';
+  const place = (x, y) => {
+    const r = tip.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+    let left = x + 14, top = y + 16;
+    if (left + r.width > W - 8) left = Math.max(8, x - r.width - 10);
+    if (top + r.height > H - 8) top = Math.max(8, y - r.height - 12);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  };
+  const show = (t, x, y) => { const s = textOf(t); if (!s) return; tip.textContent = s; tip.classList.add('on'); shown = t; place(x, y); };
+  const hide = () => { clearTimeout(timer); tip.classList.remove('on'); shown = null; };
+  // move each title into data-tip once, so the slow browser tooltip does not appear on top of ours
+  const adopt = (root) => root.querySelectorAll('[title]').forEach((n) => { if (n.title) { n.dataset.tip = n.title; n.removeAttribute('title'); } });
+  adopt(document); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) { if (n.title) { n.dataset.tip = n.title; n.removeAttribute('title'); } adopt(n); } })))
+    .observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const t = e.target.closest && e.target.closest('[data-tip]'); if (t === shown) return;
+    clearTimeout(timer); if (!t) { hide(); return; }
+    timer = setTimeout(() => show(t, e.clientX, e.clientY), 250);
+  });
+  document.addEventListener('pointermove', (e) => { if (shown && e.pointerType !== 'touch') place(e.clientX, e.clientY); });
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') { hide(); return; }
+    const lab = e.target.closest && e.target.closest('.kl-label'); const t = lab && lab.closest('[data-tip]');
+    if (t && t !== shown) show(t, e.clientX, e.clientY); else hide();
+  });
+}
