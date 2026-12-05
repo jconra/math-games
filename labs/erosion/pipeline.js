@@ -213,8 +213,13 @@ export function makePipeline(G) {
     const B = S.crumble, N = K.n, cell = S.world / N, F = K.fallPx;
     K.contact = K.contact && K.contact.length === N * N ? K.contact.fill(0) : new Float32Array(N * N);
     if (!F || !B.boulders || B.density <= 0) { K.boulders = new Float32Array(0); uploadContact(); return; }
-    const sp = Math.max(1, Math.round(Math.max(B.size * 0.8, cell) / cell / Math.max(0.05, B.density))), most = B.most || 60000, out = [];
+    // (the candidate grid depends on the boulder size only, never on the density: each spot keeps its own random number and
+    // stands when that number is under the density's share, so more density only ever ADDS boulders, the same ones staying;
+    // the old grid spacing came from the density, and a whole-cell jump in it (66% to 67%) swapped every spot at once)
+    const sp = Math.max(1, Math.round(Math.max(B.size * 0.8, cell) / cell)), keep = Math.min(1, Math.max(0.05, B.density) ** 2);
+    const most = B.most || 60000, found = [];
     for (let j = 0; j < N; j += sp) for (let i = 0; i < N; i += sp) {
+      if (hash(i, j, 8) >= keep) continue;
       const x = Math.min(N - 1, i + Math.floor(hash(i, j, 1) * sp)), y = Math.min(N - 1, j + Math.floor(hash(i, j, 2) * sp)), k = (y * N + x) * 4;
       const tal = F[k]; if (tal < 0.3) continue;
       // (only at a cliff's foot: a cliff above within ~40 m; the more fallen rock, the more likely)
@@ -226,7 +231,14 @@ export function makePipeline(G) {
       const out1 = Math.min(1, Math.max(0, 1.4 - near * 1.4));
       const size = B.size * (B.bigAtWall !== false ? 0.3 + 0.9 * near : 0.25 + 0.9 * out1) * (0.6 + 0.6 * hard) * (0.6 + 0.7 * hash(i, j, 4));
       const bx = (x + hash(i, j, 5)) * cell - S.world / 2, bz = (y + hash(i, j, 6)) * cell - S.world / 2;
-      out.push(bx, bz, size, F[k + 1], hash(i, j, 7) * 1000);
+      found.push([bx, bz, size, F[k + 1], hash(i, j, 7) * 1000, hash(i, j, 9)]);
+    }
+    // (over the cap: thin evenly over the whole map by each boulder's own random number, never by stopping part way across)
+    const cut = found.length > most ? found.map((f) => f[5]).sort((a, b) => a - b)[most - 1] : 2;
+    const out = [];
+    for (const [bx, bz, size, fell, shape, r] of found) {
+      if (r > cut) continue;
+      out.push(bx, bz, size, fell, shape);
       // (its contact shade on the ground round it)
       const rc = Math.max(0.8, 0.75 * size / cell), cx = (bx + S.world / 2) / cell - 0.5, cz = (bz + S.world / 2) / cell - 0.5;
       for (let jj = Math.floor(cz - rc); jj <= Math.ceil(cz + rc); jj++) for (let ii = Math.floor(cx - rc); ii <= Math.ceil(cx + rc); ii++) {
@@ -234,7 +246,6 @@ export function makePipeline(G) {
         const dd = Math.hypot(ii - cx, jj - cz) / rc; if (dd >= 1) continue;
         const q = jj * N + ii; K.contact[q] = Math.min(1, K.contact[q] + (1 - dd) * 0.7 * Math.min(1, size / cell));
       }
-      if (out.length >= most * 5) break;
     }
     K.boulders = new Float32Array(out);
     uploadContact();

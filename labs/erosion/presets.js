@@ -23,8 +23,9 @@ const ROUND_ONE = { colour: { capOnly: false, trees: false }, crumble: { bigAtWa
 function roundOne(set) { return merge(JSON.parse(JSON.stringify(ROUND_ONE)), set); }
 export const PRESETS = [
   { id: 'red-canyons', name: 'Red canyons', note: 'A tableland under a tan cap, cut by red canyons that branch back into it from where the water leaves: walls combed into ribs and chutes, green pooled on the canyon floors.',
-    // (the land of critic round 1, the colouring of round 2: pale only on the cap rock, tan, rust walls)
-    set: { height: 1000, shapes: { seed: 42, high: 0.3, outlets: 6, floor: 0.05 }, rivers: { time: 12, m: 0.6 }, lakes: { on: false },
+    // (the land of critic round 1, the colouring of round 2: pale only on the cap rock, tan, rust walls; Feature size 0.3 km on
+    // the game's maker's word, 2026-12-05: at 3 km it looked like an even mathematical fractal, at 0.3 km more natural)
+    set: { height: 1000, shapes: { seed: 42, scale: 300, high: 0.3, outlets: 6, floor: 0.05 }, rivers: { time: 12, m: 0.6 }, lakes: { on: false },
       rock: { band: 35, contrast: 0.9, capHard: 8, hardColour: '#904e36', softColour: '#883f2a', stripeColour: '#6a2e1f', capColour: '#a39066' },
       rain: { chuteSpacing: 45, chuteDepth: 30 }, weather: { wear: 0.35, fin: 40, frost: 0.3, billow: 2, billowSize: 40 }, crumble: { density: 0.15, size: 8 },
       colour: { soil: '#7a6248', grass: '#3d5a2c', scree: '#9a6a4a', green: 1, wetLo: 6, noise: 0.8, floorDark: 0.6, siltGreen: 0.8, faceBands: 0.4, clump: 40, flatPale: 0.9, paleAt: 0.58, trees: false },
