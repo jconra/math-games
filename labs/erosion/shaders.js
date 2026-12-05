@@ -422,9 +422,12 @@ void main() {
     vec4 lj = texelFetch(uLand, j, 0); float hj = lj.r + lj.g, d = DIST[k] * uCell, dh = h - hj;
     // (loose ground on loose ground also creeps a little, smoothing small steps in a talus slope)
     float creep = (lc.g > uScreeDepth && lj.g > uScreeDepth) ? uCreep * abs(dh) : 0.0;
-    if (dh > 0.0) out_ += uRate * max(0.0, dh - tc * d) + creep;
+    // (each pair's share held under 11% of the drop between them, the same from both sides: with eight neighbours a cell
+    // can then never shed more than its drop, so nothing overshoots and rocks back and forth; a high Loose creep did,
+    // a little further each step, into towers to the sky)
+    if (dh > 0.0) out_ += min(uRate * max(0.0, dh - tc * d) + creep, 0.11 * dh);
     else {
-      float f = uRate * max(0.0, -dh - holds(lj, texelFetch(uRock, j, 0)) * d) + creep;
+      float f = min(uRate * max(0.0, -dh - holds(lj, texelFetch(uRock, j, 0)) * d) + creep, 0.11 * (-dh));
       in_ += f;
       // (what comes down: from loose ground its share of fallen rock, from bare rock all of it, broken off its top)
       if (lj.g > uScreeDepth) { float sh = clamp(lj.b / max(lj.g, 1e-4), 0.0, 1.0); talIn += f * sh; orgIn += f * sh * lj.a; }
