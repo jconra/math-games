@@ -7,8 +7,8 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=3';
-import { makeView, VIEWS, perspective, lookDir, mul } from './view.js';
+import { makePipeline, STAGES } from './pipeline.js?v=4';
+import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=2';
 import { makeMenus } from './windows.js';
 import { DEFAULTS, PRESETS, settingsFor, merge } from './presets.js?v=4';
 

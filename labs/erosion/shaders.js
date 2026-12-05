@@ -236,6 +236,11 @@ void main() {
     dep = clamp(dep, 0.0, room + (es + er));
   }
   float sedN = sed - es + dep, rockN = rock - er, hN = rockN + sedN;
+  // (a guard: silt laid down never builds a cell above its own old height or its highest neighbour (a filled level gone
+  // wrong could otherwise pile it without end: the "spikes to the sky"), and a step that went wrong keeps the old land)
+  float capH = max(h, maxH);
+  if (hN > capH) { sedN = max(0.0, sedN - (hN - capH)); hN = rockN + sedN; }
+  if (isnan(hN) || isinf(hN) || isnan(rockN) || isinf(rockN)) { rockN = rock; sedN = sed; hN = h; }
   // (a lake keeps its level until the next exact refill on the processor; running ground's surface is the ground)
   float WN = lake ? max(W, hN) : hN;
   if (sea) WN = max(hN, uSea);
