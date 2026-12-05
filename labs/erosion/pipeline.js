@@ -298,6 +298,9 @@ export function makePipeline(G) {
       cScree: hex3(C.scree), cSoil: hex3(C.soil), cCap: hex3(S.rock.capColour), cGrass: hex3(C.grass), cPlain: hex3(C.plain), uSeed: S.shapes.seed >>> 0 };
   }
   function* stage8() {
+    // (the rock colours are stage-8 controls, but their table is made in stage 2: made again here from the same settings,
+    // so a colour change shows at once instead of waiting for something to re-run stage 2)
+    K.bands = bands(); lutUpload(K.bands);
     G.run(P.colour, [K.alb], colourU(K.s6, false));
     K.vegPx = G.read(K.alb);
     pickTrees();

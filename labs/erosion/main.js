@@ -7,7 +7,7 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=2';
+import { makePipeline, STAGES } from './pipeline.js?v=3';
 import { makeView, VIEWS, perspective, lookDir, mul } from './view.js';
 import { makeMenus } from './windows.js';
 import { DEFAULTS, PRESETS, settingsFor, merge } from './presets.js?v=2';
@@ -356,6 +356,13 @@ const viewChips = VIEWS.map((v, i) => { const c = el('button', 'chip', v); c.onc
 const ba = el('button', 'chip', 'Before'); ba.title = 'The land as stage 1 made it (before rivers, raindrops and crumbling)';
 ba.onclick = () => { before = !before; syncTop(); }; top.append(ba);
 const home = el('button', 'chip sub', 'Home view'); home.onclick = homeCam; top.append(home);
+// (Watch it work: off, the land on screen stays as it was until a change has run all the way through, then switches
+// once, so the before and after are easy to judge; on, every stage shows as it runs)
+let watch = false, shownOnce = false;
+try { watch = localStorage.getItem('erosionlab.watch') === '1'; } catch (e) {}
+const wa = el('button', 'chip', 'Watch it work'); wa.title = 'On: see every stage as it runs. Off: the land on screen stays as it was until the change is finished, then switches once.';
+const syncWatch = () => wa.classList.toggle('on', watch); syncWatch();
+wa.onclick = () => { watch = !watch; syncWatch(); try { localStorage.setItem('erosionlab.watch', watch ? '1' : '0'); } catch (e) {} }; top.append(wa);
 function syncTop() { viewChips.forEach((c, i) => c.classList.toggle('on', i === mode)); ba.classList.toggle('on', before); }
 syncTop();
 
@@ -398,7 +405,11 @@ function frame(now) {
     const tot = Object.values(PL.times).reduce((a, b) => a + b, 0);
     status.textContent = 'Done: ' + S.res + ' x ' + S.res + ' in ' + (tot / 1000).toFixed(1) + ' s';
     for (const f of whenDone.splice(0)) f();
+    shownOnce = true;
   }
+  // (while a change runs and Watch it work is off, the last finished land stays on screen: nothing is drawn, so the
+  // canvas keeps its last picture; the very first run is always shown)
+  if (PL.running && !watch && shownOnce) { requestAnimationFrame(frame); return; }
   draw();
   requestAnimationFrame(frame);
 }
