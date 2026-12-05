@@ -93,3 +93,13 @@ export function merge(dst, src) {
   }
   return dst;
 }
+
+// Red canyons as the game's maker tuned it (2026-12-05, pasted from his "these settings" box): finer and more ridged
+// shapes, 8 outlets down to the floor, a lower cap, frost and slots, more and bigger boulders, browner cap and stripes
+merge(PRESETS.find((p) => p.id === 'red-canyons').set, {
+  shapes: { ridge: 0.45, plateau: 1, outlets: 8, floor: 0 },
+  rock: { cap: 0.72, stripeColour: '#652525', capColour: '#946742' },
+  rivers: { time: 11.5 },
+  weather: { frost: 3, frostHigh: 1, lower: 71, slotsOn: true, slotsEverywhere: true, slotsBelow: 0.27 },
+  crumble: { iters: 45, hard: 89.5, soft: 69, scree: 45, creep: 0.05, density: 0.57, size: 18 },
+});
