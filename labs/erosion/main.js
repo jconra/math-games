@@ -251,6 +251,12 @@ function buildStarts(body) {
   const row = el('div', 'cw-row');
   const chips = PRESETS.map((p) => { const c = el('button', 'chip', p.name); c.title = p.note; c.onclick = () => useStart(p.id); row.append(c); return [p.id, c]; });
   sec.append(row);
+  // (Random land: every control in every window set to a random value in its own range: sliders anywhere along them,
+  // choices and switches picked at random, colours earthy (greens for grass); the map size and the stages' on/off
+  // switches stay as they are)
+  const rnd = el('button', 'chip', 'Random land'); rnd.title = 'Every setting at random (the map size and which stages are on stay as they are). Press again for another.';
+  rnd.onclick = () => { randomAll(); };
+  const rr = el('div', 'cw-row'); rr.append(rnd); sec.append(rr);
   const note = el('div', 'cw-note'); sec.append(note);
   const sync = () => { chips.forEach(([id, c]) => c.classList.toggle('on', id === startId)); const p = PRESETS.find((q) => q.id === startId); note.textContent = p ? p.note : 'Your own settings.'; };
   const sec2 = el('div', 'cw-sec'); sec2.append(el('div', 'cw-h', 'These settings (copy to keep; paste and press Use)'));
@@ -261,6 +267,21 @@ function buildStarts(body) {
   const r2 = el('div', 'cw-row'); r2.append(cp, use); sec2.append(ta, r2);
   body.append(sec, sec2);
   refreshers.starts = () => { sync(); ta.value = JSON.stringify(S); };
+}
+function randomAll() {
+  const hsl = (h, sat, l) => { const f = (n) => { const k = (n + h / 30) % 12, a = sat * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+  const R = Math.random;
+  for (const [wid, w] of Object.entries(WIN)) for (const it of w.items) {
+    const [k, , a, b, step] = it;
+    if (k === 'res') continue;
+    if (Array.isArray(a)) set(k, a[Math.floor(R() * a.length)]);
+    else if (a === 'toggle') set(k, R() < 0.5);
+    else if (a === 'seed') set(k, 1 + Math.floor(R() * 99999));
+    else if (a === 'colour') set(k, /grass/i.test(k) ? hsl(70 + R() * 60, 0.2 + R() * 0.35, 0.2 + R() * 0.25) : hsl(R() * 45, 0.15 + R() * 0.45, 0.25 + R() * 0.45));
+    else if (typeof a === 'number' && typeof b === 'number') { const st = step || (b - a) / 100, v = a + Math.round(R() * (b - a) / st) * st; set(k, +v.toFixed(6)); }
+  }
+  startId = ''; refreshAll(); changed(1);
+  if (refreshers.starts) refreshers.starts();
 }
 function useStart(id) {
   const keep = { res: S.res, view: { ...S.view } };
