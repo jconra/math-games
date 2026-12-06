@@ -22,6 +22,8 @@ const G = makeGPU(gl), PL = makePipeline(G), VW = makeView(G);
 // ---- settings: a start (?start=), the size for a phone smaller ----
 let startId = Q.get('start') || 'red-canyons';
 let S = settingsFor(startId);
+// (Random land and its slide show: reframe the next finished land; a new one every slideSecs while the show is on)
+let reframeNext = false, slideshow = false, slideTimer = 0, slideSecs = 8;
 if (phone) { S.res = 512; S.crumble.most = 15000; }
 if (Q.get('res')) S.res = +Q.get('res');
 const get = (k) => k.split('.').reduce((o, p) => o[p], S);
@@ -256,7 +258,10 @@ function buildStarts(body) {
   // switches stay as they are)
   const rnd = el('button', 'chip', 'Random land'); rnd.title = 'Every setting at random (the map size and which stages are on stay as they are). Press again for another.';
   rnd.onclick = () => { randomAll(); };
-  const rr = el('div', 'cw-row'); rr.append(rnd); sec.append(rr);
+  const show = el('button', 'chip', 'Slide show'); show.title = 'A new random land every few seconds, each framed in view when it is ready. Press again to stop (Copy keeps one you like).';
+  const syncShow = () => { show.classList.toggle('on', slideshow); show.textContent = slideshow ? 'Stop slide show' : 'Slide show'; };
+  show.onclick = () => { slideshow = !slideshow; clearTimeout(slideTimer); syncShow(); if (slideshow && !PL.running) randomAll(); };
+  const rr = el('div', 'cw-row'); rr.append(rnd, show); sec.append(rr); syncShow();
   const note = el('div', 'cw-note'); sec.append(note);
   const sync = () => { chips.forEach(([id, c]) => c.classList.toggle('on', id === startId)); const p = PRESETS.find((q) => q.id === startId); note.textContent = p ? p.note : 'Your own settings.'; };
   const sec2 = el('div', 'cw-sec'); sec2.append(el('div', 'cw-h', 'These settings (copy to keep; paste and press Use)'));
@@ -273,14 +278,14 @@ function randomAll() {
   const R = Math.random;
   for (const [wid, w] of Object.entries(WIN)) for (const it of w.items) {
     const [k, , a, b, step] = it;
-    if (k === 'res') continue;
+    if (k === 'res' || k === 'rock.dip' || k === 'rock.dipDir') continue;   // (the lean stays: at random it split the land in two)
     if (Array.isArray(a)) set(k, a[Math.floor(R() * a.length)]);
     else if (a === 'toggle') set(k, R() < 0.5);
     else if (a === 'seed') set(k, 1 + Math.floor(R() * 99999));
     else if (a === 'colour') set(k, /grass/i.test(k) ? hsl(70 + R() * 60, 0.2 + R() * 0.35, 0.2 + R() * 0.25) : hsl(R() * 45, 0.15 + R() * 0.45, 0.25 + R() * 0.45));
     else if (typeof a === 'number' && typeof b === 'number') { const st = step || (b - a) / 100, v = a + Math.round(R() * (b - a) / st) * st; set(k, +v.toFixed(6)); }
   }
-  startId = ''; refreshAll(); changed(1);
+  startId = ''; reframeNext = true; refreshAll(); changed(1);
   if (refreshers.starts) refreshers.starts();
 }
 function useStart(id) {
@@ -309,15 +314,16 @@ function showTimes() {
 }
 
 // ---- running: a change re-runs from its stage (after a short pause, so a dragged slider doesn't restart every move) ----
-let pendingFrom = 9, pendTimer = 0, lastBench = false;
+let pendingFrom = 9, pendTimer = 0, lastBench = false, waiting = false;
 function changed(stage) {
   // (the boulders' sliders: picked again from the fallen rock, no new run)
   if (stage === 'b') { if (!PL.running) PL.boulders(S); return; }
   if (stage === 't') { if (!PL.running) PL.trees(S); return; }
   if (!stage) return;
   pendingFrom = Math.min(pendingFrom, stage);
-  clearTimeout(pendTimer);
+  clearTimeout(pendTimer); waiting = true;
   pendTimer = setTimeout(() => {
+    waiting = false;
     const from = pendingFrom; pendingFrom = 9; lastBench = false;
     // (a run still before that stage will reach it with the new settings; otherwise start again from it)
     if (!(PL.running && PL.stage && PL.stage < from)) PL.start(S, from);
@@ -427,10 +433,12 @@ function frame(now) {
     status.textContent = 'Done: ' + S.res + ' x ' + S.res + ' in ' + (tot / 1000).toFixed(1) + ' s';
     for (const f of whenDone.splice(0)) f();
     shownOnce = true;
+    if (reframeNext) { reframeNext = false; homeCam(); }
+    if (slideshow) { clearTimeout(slideTimer); slideTimer = setTimeout(() => { if (slideshow && !PL.running) randomAll(); }, slideSecs * 1000); }
   }
   // (while a change runs and Watch it work is off, the last finished land stays on screen: nothing is drawn, so the
   // canvas keeps its last picture; the very first run is always shown)
-  if (PL.running && !watch && shownOnce) { requestAnimationFrame(frame); return; }
+  if ((PL.running || waiting) && !watch && shownOnce) { requestAnimationFrame(frame); return; }
   draw();
   requestAnimationFrame(frame);
 }
