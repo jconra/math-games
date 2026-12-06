@@ -278,7 +278,8 @@ function randomAll() {
   const R = Math.random;
   for (const [wid, w] of Object.entries(WIN)) for (const it of w.items) {
     const [k, , a, b, step] = it;
-    if (k === 'res' || k === 'rock.dip' || k === 'rock.dipDir') continue;   // (the lean stays: at random it split the land in two)
+    // (the lean stays: at random it split the land in two; the size stays: every land the same width and height, framed alike)
+    if (k === 'res' || k === 'world' || k === 'height' || k === 'view.exag' || k === 'rock.dip' || k === 'rock.dipDir') continue;
     if (Array.isArray(a)) set(k, a[Math.floor(R() * a.length)]);
     else if (a === 'toggle') set(k, R() < 0.5);
     else if (a === 'seed') set(k, 1 + Math.floor(R() * 99999));
@@ -337,9 +338,14 @@ const cam = { pos: [0, 0, 0], yaw: 0, pitch: 0 };
 function homeCam() {
   const L = S.world, H = S.height * S.view.exag;
   // (from over one corner, the whole block in view, as his reference pictures are taken)
-  const a = L * 0.74, h = L * 0.6 + H * 0.3;
-  cam.pos = [-a, h, a];
-  const f = [a, -(h - H * 0.25), -a], fl = Math.hypot(f[0], f[2]);
+  // (aimed just below the middle of the block, from a distance that fits the whole block across the
+  // screen whatever the land's width and height, so every land fills most of the view)
+  const aspect = Math.max(0.5, innerWidth / Math.max(1, innerHeight)), fit = Math.max(1, 1.6 / aspect);
+  const D = (0.8 * L + 0.5 * H) * fit, el = 35 * Math.PI / 180, ty = -H * 0.1;
+  // (the aim a little toward the near corner: the near corner is closest, so it reaches lowest on screen)
+  const tx = -0.2 * L, tz = 0.2 * L, a = D * Math.cos(el) / Math.SQRT2, h = ty + D * Math.sin(el);
+  cam.pos = [tx - a, h, tz + a];
+  const f = [a, -(h - ty), -a], fl = Math.hypot(f[0], f[2]);
   cam.yaw = Math.atan2(f[0], -f[2]); cam.pitch = Math.atan2(f[1], fl);
 }
 homeCam();
