@@ -267,7 +267,7 @@ function buildStarts(body) {
   const sec2 = el('div', 'cw-sec'); sec2.append(el('div', 'cw-h', 'These settings (copy to keep; paste and press Use)'));
   const ta = el('textarea'); ta.spellcheck = false; ta.rows = 6;
   const use = el('button', 'chip', 'Use'), cp = el('button', 'chip', 'Copy');
-  use.onclick = () => { try { const v = JSON.parse(ta.value); S = merge(JSON.parse(JSON.stringify(DEFAULTS)), v); startId = ''; refreshAll(); changed(1); sync(); } catch (e) { ta.value = 'Could not read that: ' + e.message; } };
+  use.onclick = () => { try { const v = JSON.parse(ta.value); S = merge(JSON.parse(JSON.stringify(DEFAULTS)), v); startId = ''; reframeNext = true; refreshAll(); changed(1); sync(); } catch (e) { ta.value = 'Could not read that: ' + e.message; } };
   cp.onclick = () => { ta.value = JSON.stringify(S); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (_) { /* selected for a manual copy */ } };
   const r2 = el('div', 'cw-row'); r2.append(cp, use); sec2.append(ta, r2);
   body.append(sec, sec2);
@@ -292,6 +292,7 @@ function randomAll() {
 function useStart(id) {
   const keep = { res: S.res, view: { ...S.view } };
   S = settingsFor(id); startId = id; S.res = keep.res; S.view.mode = keep.view.mode;
+  reframeNext = true;   // (framed when the new land is ready: starts differ in size, 2 km to 8 km)
   refreshAll(); changed(1);
 }
 function buildTimes(body) {
