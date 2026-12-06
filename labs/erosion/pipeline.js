@@ -9,7 +9,7 @@
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
 import * as SH from './shaders.js?v=3';
-import { rockBands, fillAndDrain, LUT_N } from './cpu.js';
+import { rockBands, fillAndDrain, formTallShare, LUT_N } from './cpu.js';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
 
@@ -47,11 +47,14 @@ export function makePipeline(G) {
 
   // ---- uniforms shared by many passes ----
   const common = (n) => ({ uN: n, uCell: S.world / n, uL: S.world, uLutH: K.lutH, uLutZ: K.lutZ });
+  // (scattered forms standing by their width: the new way; off, as the lands tuned before it were made)
+  const byWidth = () => !!(S.shapes.on && S.shapes.forms && S.shapes.formStand);
   const baseU = (n) => {
     const s = S.shapes;
     return { ...common(n), uSeed: s.seed >>> 0, uHeight: S.height, uScale: s.scale, uRough: s.rough, uRidge: s.ridge, uWarp: s.on ? s.warp : 0,
       uPlateau: s.on ? s.plateau : 0, uLevels: s.levels, uHigh: s.high, uSteep: s.steep, uBumps: s.on ? s.bumps : 0, uBumpSize: s.bumpSize, uOutlets: s.on ? (s.outlets || 0) : 0, uFloor: s.floor ?? 0.05,
-      uForms: s.on && s.forms ? 1 : 0, uFormSize: s.formSize || 400, uFormCount: s.formCount ?? 0.5, uFormSpread: s.formSpread ?? 0.6, uFormSpires: s.formSpires ?? 0.3, uFormFloor: s.formFloor ?? 0.08, uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
+      uForms: s.on && s.forms ? 1 : 0, uFormSize: s.formSize || 400, uFormCount: s.formCount ?? 0.5, uFormSpread: s.formSpread ?? 0.6, uFormSpires: s.formSpires ?? 0.3, uFormFloor: s.formFloor ?? 0.08,
+      uFormStand: byWidth() ? 1 : 0, uFormTall: formTallShare(S), uCellFull: S.world / S.res, uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
   };
   const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180), uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize, uPatch: r.patch || 0, uPatchSize: r.patchSize || 300 }; };
 
@@ -93,7 +96,7 @@ export function makePipeline(G) {
       const base = n === N ? K.base : mk(n), rockf = n === N ? K.rockf : mk(n);
       if (n !== N) { G.run(P.base, [base], baseU(n)); G.run(P.rockf, [rockf], rockU(n)); }
       let A = mk(n), B = mk(n), FA = mk(n), FB = mk(n);
-      if (l === 0) G.copy(base, A); else G.run(P.up, [A], { ...U, uLand: land, uBaseF: base, uBaseC: prevBase, uNc: prevN });
+      if (l === 0) G.copy(base, A); else G.run(P.up, [A], { ...U, uLand: land, uBaseF: base, uBaseC: prevBase, uNc: prevN, uGuard: byWidth() ? 1 : 0 });
       // the hollows filled and the water counted exactly, on the processor, as this size starts (and every so often)
       const refill = () => {
         const px = G.read(A), hgt = new Float32Array(n * n), rate = new Float32Array(n * n);

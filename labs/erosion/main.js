@@ -10,7 +10,7 @@ import { makeGPU } from './gpu.js';
 import { makePipeline, STAGES } from './pipeline.js?v=5';
 import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=3';
 import { makeMenus } from './windows.js';
-import { DEFAULTS, PRESETS, settingsFor, merge } from './presets.js?v=5';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=5';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -59,6 +59,8 @@ const WIN = {
     ['shapes.formSpread', 'Sizes differ', 0, 1, 0.01, 1, 'How unequal the forms\' sizes are (more: a few big ones, many small).', pct],
     ['shapes.formSpires', 'Spires', 0, 1, 0.01, 1, 'How many small spires stand among the forms.', pct],
     ['shapes.formFloor', 'Floor height', 0, 0.6, 0.01, 1, 'How high the floor between the forms is (a share of the highest ground).', pct],
+    ['shapes.formStand', 'Forms by width', 'toggle', null, null, 1, 'On: a form stands no taller than its width allows (the next slider), none is thinner than four cells, and thin spires stand up instead of sinking into pits. Off: every form, however thin, rises to the full height, as before (Buttes was tuned that way).'],
+    ['shapes.formTall', 'Tall for its width', 1, 12, 0.5, 1, 'With "Forms by width": how many times its own width a form may stand. At 4, a form 30 m wide stands 120 m at most; wide ones reach the full height.', (v) => (+v).toFixed(1) + ' x'],
     ['shapes.island', 'Island', 'toggle', null, null, 1, 'Sinks the edges under the sea.'],
     ['shapes.coast', 'Island size', 0.4, 1.2, 0.01, 1, 'How far the island reaches toward the edges.', pct],
   ] },
@@ -267,7 +269,7 @@ function buildStarts(body) {
   const sec2 = el('div', 'cw-sec'); sec2.append(el('div', 'cw-h', 'These settings (copy to keep; paste and press Use)'));
   const ta = el('textarea'); ta.spellcheck = false; ta.rows = 6;
   const use = el('button', 'chip', 'Use'), cp = el('button', 'chip', 'Copy');
-  use.onclick = () => { try { const v = JSON.parse(ta.value); S = merge(JSON.parse(JSON.stringify(DEFAULTS)), v); startId = ''; reframeNext = true; refreshAll(); changed(1); sync(); } catch (e) { ta.value = 'Could not read that: ' + e.message; } };
+  use.onclick = () => { try { const v = JSON.parse(ta.value); S = asSaved(v); startId = ''; reframeNext = true; refreshAll(); changed(1); sync(); } catch (e) { ta.value = 'Could not read that: ' + e.message; } };
   cp.onclick = () => { ta.value = JSON.stringify(S); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (_) { /* selected for a manual copy */ } };
   const r2 = el('div', 'cw-row'); r2.append(cp, use); sec2.append(ta, r2);
   body.append(sec, sec2);

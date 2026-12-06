@@ -2,9 +2,9 @@
 // fails if any stage's on/off changes nothing).   nice -n 10 node --test labs/erosion/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillAndDrain, rockBands, LUT_N } from '../cpu.js';
+import { fillAndDrain, rockBands, formTallShare, formStands, LUT_N } from '../cpu.js';
 import { toHalf } from '../pipeline.js';
-import { PRESETS, settingsFor, DEFAULTS } from '../presets.js';
+import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, asSaved } from '../presets.js';
 
 // a bowl in a tilted plane: its rim's lowest point is where it spills
 function bowl(n) {
@@ -86,4 +86,39 @@ test('the boulders\' rock shapes: a small set (4 to 15) of slabs and lumps, each
   }
   // made the same every time
   assert.deepEqual([...rockShapes()[1].pos], [...shapes[1].pos]);
+});
+
+// ---- round 2 (2026-12-06): the fixes the game's maker asked for after a week with the lab ----
+const HIS = ['red-canyons', 'stone-forest', 'buttes'];
+
+test('forms stand no taller than their width allows: a 30 m form 100 to 150 m, a 400 m butte the full height', () => {
+  const S = settingsFor('buttes'); S.shapes.formTall = 4;
+  const full = (1 - S.shapes.formFloor) * S.height;
+  assert.ok(formStands(30, S) >= 100 && formStands(30, S) <= 150, `a 30 m form stands ${formStands(30, S)} m`);
+  assert.equal(formStands(400, S), full, 'a 400 m butte the full height');
+  assert.equal(formStands(4000, S), full, 'never more than the full height');
+  assert.ok(Math.abs(formStands(10, S) - 40) < 1e-9, 'four times its width');
+  assert.ok(Math.abs(formTallShare(S) * full - 4) < 1e-9, 'what the graphics card is given: the share of the full height a 1 m form stands');
+  S.shapes.formTall = 10; assert.ok(Math.abs(formStands(20, S) - 200) < 1e-9, 'the slider is the ratio');
+  // new lands stand by width; his Buttes keeps its forms as he tuned them
+  assert.equal(DEFAULTS.shapes.formStand, true);
+  assert.equal(settingsFor('buttes').shapes.formStand, false);
+});
+
+test('settings kept from before a control existed come back as they were', () => {
+  // (a paste without the new keys: each takes its AS_BEFORE value, never the new default)
+  const old = JSON.parse(JSON.stringify(settingsFor('buttes')));
+  const strip = (o, ref) => { for (const k in ref) { if (ref[k] && typeof ref[k] === 'object') strip(o[k], ref[k]); else delete o[k]; } };
+  strip(old, AS_BEFORE);
+  const back = asSaved(old);
+  const walk = (ref, got, p = '') => { for (const k in ref) { if (ref[k] && typeof ref[k] === 'object') walk(ref[k], got[k], p + k + '.'); else assert.equal(got[k], ref[k], p + k); } };
+  walk(AS_BEFORE, back);
+  // (a paste that has the new keys keeps its own values)
+  const now = JSON.parse(JSON.stringify(DEFAULTS));
+  assert.deepEqual(asSaved(now), DEFAULTS);
+  // (and every value of his own comes through)
+  const his = settingsFor('buttes'); assert.deepEqual(asSaved(JSON.parse(JSON.stringify(his))), his);
+  // (a kept land without scattered forms takes the new forms, so switching them on does not bring the pits back)
+  const sf = JSON.parse(JSON.stringify(settingsFor('stone-forest'))); delete sf.shapes.formStand;
+  assert.equal(asSaved(sf).shapes.formStand, true);
 });

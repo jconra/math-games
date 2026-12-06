@@ -77,7 +77,7 @@ float hardAt(float z, vec4 rf) {
 // comes out at every size (finer sizes only add finer octaves).
 export const BASE = COMMON + `
 uniform uint uSeed; uniform float uHeight, uScale, uRough, uRidge, uWarp, uPlateau, uLevels, uHigh, uSteep, uIsland, uCoast, uDetail, uBumps, uBumpSize, uOutlets, uFloor,
-  uForms, uFormSize, uFormCount, uFormSpread, uFormSpires, uFormFloor;
+  uForms, uFormSize, uFormCount, uFormSpread, uFormSpires, uFormFloor, uFormStand, uFormTall, uCellFull;
 out vec4 o;
 float flatPart = 0.0;   // (how much this cell is on a flat level rather than a riser)
 float shape(vec2 w) {
@@ -101,8 +101,15 @@ float shape(vec2 w) {
 // pillars, a few fins): on a grid of cells (2.4 x the biggest form's radius) each cell may hold one form, its radius
 // from a steep power law (a few big, many small), stretched and turned on its own, its outline wobbled; a finer grid
 // adds small spires. Their tops all at one height (the cap), the floor between them low and gently rolling.
+// BY WIDTH (uFormStand): a form stands no taller than its width allows (uFormTall: the share of the full height a form
+// one metre wide may stand), none is thinner than four of the finished land's cells, and its shape is the same at every
+// size the rivers work at. (Before, a form was never thinner than one cell of the size being worked: on the rivers'
+// coarse sizes a thin spire was a fat tower, and each finer size then held a ring of "detail" minus its whole height
+// round the thinner spire: once the rivers had worn the fat copy the ring was a pit, the spire's own cells level ground:
+// the spires that went DOWN into the ground. Kept, switched off, for the lands tuned with it.)
 float forms(vec2 w) {
   float m = 0.0;
+  float rmin = uFormStand > 0.5 ? 2.0 * uCellFull : uCell, wob = uFormStand > 0.5 ? 4.0 * uCellFull : 4.0 * uCell;
   for (int lv = 0; lv < 2; lv++) {
     float S = lv == 0 ? uFormSize * 2.4 : uFormSize * 0.55, keep = lv == 0 ? uFormCount : uFormSpires;
     if (keep <= 0.0) continue;
@@ -112,11 +119,17 @@ float forms(vec2 w) {
       if (hash1(ci, uSeed + 501u) > keep) continue;
       vec2 c = (cell + 0.15 + 0.7 * vec2(hash1(ci, uSeed + 502u), hash1(ci, uSeed + 503u))) * S;
       float r = (lv == 0 ? uFormSize : uFormSize * 0.12) * mix(1.0, pow(hash1(ci, uSeed + 504u), 1.0 + 3.0 * uFormSpread), 0.88);
+      float rr = max(r, rmin), tall = 1.0;
+      if (uFormStand > 0.5) {
+        // (a form this size of grid cannot draw, under two cells across, is left for a finer size)
+        if (rr < uCell) continue;
+        tall = min(1.0, 2.0 * rr * uFormTall);
+      }
       float a = hash1(ci, uSeed + 505u) * 6.2831853, ca = cos(a), sa = sin(a);
       vec2 d = w - c; d = vec2(ca * d.x + sa * d.y, -sa * d.x + ca * d.y);
       d.x /= 1.0 + 1.6 * hash1(ci, uSeed + 506u);
-      float dist = length(d) / max(r, uCell) + 0.22 * fbm(w / max(r * 0.7, 4.0 * uCell), uSeed + 507u + uint(lv), 3, 0.5);
-      m = max(m, 1.0 - smoothstep(0.92, 1.0, dist));
+      float dist = length(d) / rr + 0.22 * fbm(w / max(r * 0.7, wob), uSeed + 507u + uint(lv), 3, 0.5);
+      m = max(m, tall * (1.0 - smoothstep(0.92, 1.0, dist)));
     }
   }
   return m;
@@ -253,7 +266,7 @@ void main() {
 // edges), plus the finer detail of the big shapes that the coarser size could not hold (that size's own shapes less the
 // coarser one's), so the land keeps its small bumps where the rivers have not been.
 export const UP = COMMON + `
-uniform sampler2D uLand, uBaseF, uBaseC; uniform float uNc;
+uniform sampler2D uLand, uBaseF, uBaseC; uniform float uNc, uGuard;
 layout(location = 0) out vec4 o;
 vec4 tap(sampler2D s, ivec2 c) { return texelFetch(s, clamp(c, ivec2(0), ivec2(int(uNc) - 1)), 0); }
 vec4 cubic(float x) { float x2 = x * x, x3 = x2 * x; return vec4(-0.5 * x3 + x2 - 0.5 * x, 1.5 * x3 - 2.5 * x2 + 1.0, -1.5 * x3 + 2.0 * x2 + 0.5 * x, 0.5 * x3 - 0.5 * x2); }
@@ -265,8 +278,12 @@ vec4 bicubic(sampler2D s, vec2 p) {
 void main() {
   vec2 p = gl_FragCoord.xy * (uNc / uN);
   vec4 l = bicubic(uLand, p);
-  float detail = texelFetch(uBaseF, ivec2(gl_FragCoord.xy), 0).r - bicubic(uBaseC, p).r;
+  float fine = texelFetch(uBaseF, ivec2(gl_FragCoord.xy), 0).r, detail = fine - bicubic(uBaseC, p).r;
   float rock = l.r + detail, sed = max(0.0, l.g);
+  // (with forms by width: what the coarser size wore off is taken from a cell only down to the coarser land's own level.
+  // Ground already lower than that (the floor at a cliff's foot, beside a worn form) is left as it is, to within 2 m:
+  // no moat round a butte, no pit round a spire)
+  if (uGuard > 0.5) rock = max(rock, min(fine, l.r) - 2.0);
   o = vec4(rock, sed, rock + sed, l.a * 0.25);
 }`;
 

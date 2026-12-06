@@ -2,6 +2,7 @@
 //   rng(seed)                        a repeatable random number source
 //   rockBands(o)                     the rock layers by height: how hard each band is and its colour (a table the
 //                                    graphics card reads, LUT_N rows from zLo to zHi)
+//   formTallShare(S), formStands(w, S)   how tall a scattered form of a given width may stand
 //   fillAndDrain(h, n, o)            the hollows filled to their spill level (a priority flood), and the water that
 //                                    runs across that filled surface added up downstream (drainage area, m²), with the
 //                                    sediment each cell sends on; what the rivers stage starts each size from, and
@@ -46,6 +47,19 @@ export function rockBands({ seed = 1, zLo = -200, zHi = 1200, band = 20, contras
     colour[i * 4 + 3] = 255;
   }
   return { zLo, zHi, hard, colour, bands };
+}
+
+// FORMS NO TALLER THAN THEY CAN STAND (the scattered forms of stage 1, "Forms by width"): a form may stand `formTall`
+// times its own width, and no higher than the forms' full height (from the floor between them to the top of the land).
+//   formTallShare(S)          the share of the full height a form one metre wide may stand (what the graphics card is given)
+//   formStands(width, S)      how tall a form `width` metres wide stands, in metres
+export function formTallShare(S) {
+  const full = Math.max(1, (1 - (S.shapes.formFloor ?? 0.08)) * S.height);
+  return Math.max(0, S.shapes.formTall ?? 4) / full;
+}
+export function formStands(width, S) {
+  const full = Math.max(1, (1 - (S.shapes.formFloor ?? 0.08)) * S.height);
+  return full * Math.min(1, width * formTallShare(S));
 }
 
 // A small binary heap of cell indices by level (typed arrays, written out by hand: it is the slow part)
