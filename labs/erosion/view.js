@@ -1039,7 +1039,7 @@ export function makeView(G) {
     floraStats = { on: real, loading: real && !floraMod, trees: 0, triangles: 0, calls: 0 };
     if (real && floraMod && (o.mode === 0 || o.mode === 1)) { floraMod.draw(d.trees, o.floraKinds, d, o, sun, setU);
       // ("Scrub", "Buttes in colour": the ground cover round the camera, laid out by the graphics card)
-      if (c4 && c4.scrub > 0 && o.cover && o.cover.kinds.length) floraMod.cover(o.cover.kinds, o.cover.heights, d, o, sun, setU, { amount: c4.scrub });
+      if (c4 && c4.scrub > 0 && o.cover && o.cover.kinds.length) floraMod.cover(o.cover.kinds, o.cover.heights, d, o, sun, setU, { amount: c4.scrub, reach: o.phone ? 60 : 110 });
       floraStats = { on: true, loading: false, ...floraMod.stats() }; }
     trees(d.baked && d.trees && o.showTrees && !real ? d.trees : null);
     if (treesOf && treesOf.length && (o.mode === 0 || o.mode === 1)) {

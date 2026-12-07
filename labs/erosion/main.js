@@ -514,6 +514,10 @@ function benchRun() { PL.start(S, 1, { bench: true }); PL.pump(Infinity); lastBe
 // ---- the camera: fly ----
 const cam = { pos: [0, 0, 0], yaw: 0, pitch: 0 };
 function homeCam() {
+  // (a start can name its own home view: "Buttes in colour" is seen from the floor, as his photograph is taken; from
+  // over a corner, ten kilometres off, its haze would wash the whole land out)
+  const hp = PRESETS.find((q) => q.id === startId);
+  if (hp && hp.home && S.world === hp.home.world) { cam.pos = [...hp.home.pos]; cam.yaw = hp.home.yaw; cam.pitch = hp.home.pitch; return; }
   const L = S.world, H = S.height * S.view.exag;
   // (from over one corner, the whole block in view, as his reference pictures are taken)
   // (aimed just below the middle of the block, from a distance that fits the whole block across the
