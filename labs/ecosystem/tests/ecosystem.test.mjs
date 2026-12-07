@@ -808,7 +808,7 @@ function carcassOrHunt(costs, energy, pay = 1) {
 }
 test('hunger drives the hunt: a starving tyrant leaves a carcass that would only half fill it for prey it can take; a fed one takes the carcass; with the rule off the carcass always wins', () => {
   const hungry = carcassOrHunt({ hungerHunt: 1 }, 0.25), fed = carcassOrHunt({ hungerHunt: 1 }, 0.75), off = carcassOrHunt({}, 0.25);
-  assert.equal(hungry.did, 'hunt', 'starving, it hunts'); assert.equal(hungry.why, 44, 'and says why');
+  assert.equal(hungry.did, 'hunt', 'starving, it hunts'); assert.equal(hungry.why, 44, 'and says why (hunger)');
   assert.equal(fed.did, 'carcass', 'fed, it scavenges'); assert.equal(off.did, 'carcass', 'with the rule off it goes to the carcass');
   assert.ok(hungry.sim.tally[hungry.rex.k].huntsOver >= 1, 'the log counts a hunt chosen over a carcass');
 });

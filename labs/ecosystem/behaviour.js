@@ -39,7 +39,7 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'it remembers better feeding this way', 'it smells a nest to raid', 'it is out of breath', 'it lost its prey', 'it is hungry and looking for prey', 'it is following the scent of a herd', 'it is taking food back to its young', 'it is following a herd mate to new ground',
   'it stays with its family group', 'it keeps with its partner', 'it is sizing up a rival', 'it is fighting a rival', 'it is challenging the male a female is going to',
   'it heard a male calling', 'it heard a call and goes to see', 'it is calling to hold its ground and draw females', 'it is calling to draw females', 'it is challenging a male for his ground',
-  'a bigger hunter drove it off a carcass', 'it is helping its mother hunt', 'it is hungry and carcasses have not paid it lately, so it hunts instead'];
+  'a bigger hunter drove it off a carcass', 'it is helping its mother hunt', 'hunger drives it to hunt rather than go to a carcass that would not fill it', 'its trips to carcasses have paid badly lately, so it hunts rather than go to one'];
 
 export function makeGrid(sim) {
   const w = sim.world, gw = Math.ceil(w.width / BUCKET), gh = Math.ceil(w.height / BUCKET);
@@ -518,8 +518,9 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     return; }
   if (prey !== null && preyS > bar) {
     a.target = prey; a.thinkAt = tick + 3; a.overCarc = over;
-    if (sameHunt) { if (over) a.why = 44; return; }   // (still after the same one: carry on as it was, stalking or chasing)
-    a.state = STALK; a.why = over ? 44 : 10; a.until = tick + Math.round(70 * (1 + 0.5 * a.hungerK)); sim.lines[a.lin].hunts++; sim.tally[a.k].hunts++;
+    const whyOver = a.hungerK >= T.learnHunt * (1 - a.carcPay) ? 44 : 45;
+    if (sameHunt) { if (over) a.why = whyOver; return; }   // (still after the same one: carry on as it was, stalking or chasing)
+    a.state = STALK; a.why = over ? whyOver : 10; a.until = tick + Math.round(70 * (1 + 0.5 * a.hungerK)); sim.lines[a.lin].hunts++; sim.tally[a.k].hunts++;
     { const Y = sim.tally[a.k]; if (over) Y.huntsOver++; if (a.energy < 0.5 * a.eMax && a.grow >= 1) Y.huntsHungry++; }
     if (T.youngHunt < 1) callYoung(sim, a, prey);
     // (a pack: hungry pack mates in earshot join the hunt; cleverer packs call from farther)
