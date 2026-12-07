@@ -36,7 +36,7 @@ export class Animal {
     this.slow = 1; this.eatK = 1; this.windK = 1;
     this.scentK = 0; this.wary = 0;
     this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.wx = 0; this.wy = 0; this.way = 0;
-    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null;
+    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }

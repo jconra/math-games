@@ -441,6 +441,29 @@ export function fingerprint(sim) {
   mix(sim.rng.state);
   return h;
 }
+// ---------------------------------------------------------------- a wide berth ----
+// (a young hunter on its way to a carcass, and a three-horn calf more than twice its weight asleep right on its path)
+function pastTheCalf(costs, genes) {
+  const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9);
+  const calf = put(sim, 'horned', x + 60, y + 4, 0.5, { set: { tired: 1.25, state: 5 } }), young = put(sim, 'tyrant', x, y, 0.24, genes ? { genes } : undefined);
+  calf.energy = calf.eMax; calf.water = 1; young.energy = young.eMax * 0.35; young.water = 1;
+  sim.carcasses.push({ x: x + 120, y, bank: young.bank, meat: 900, kg0: 900, lin: 0, k: 0, born: sim.tick, sick: false, len: 5, by: young.lin, open: true });
+  let nearest = 1e9, struck = false;
+  for (let i = 0; i < 60 && young.alive; i++) { sim.step(); calf.energy = calf.eMax; calf.water = 1; if (calf.tired < 1) calf.tired = 1.2; const d = dist(young, calf); if (d < nearest) nearest = d; if (young.hitBy === calf) struck = true; }
+  return { nearest, struck, alive: young.alive, fed: young.energy / young.eMax, calfKg: calf.m, youngKg: young.m };
+}
+test('a young hunter walks round an armed calf that would get the better of it; with no berth it brushes past its horns', () => {
+  const wide = pastTheCalf(), none = pastTheCalf({ berth: 0 });
+  assert.ok(wide.calfKg > 2 * wide.youngKg, 'the calf is more than twice its weight');
+  assert.ok(none.nearest < 6, 'with no berth it passes within a body\'s length: ' + none.nearest.toFixed(0));
+  assert.ok(wide.nearest > none.nearest + 5, `with the berth it swings wide: ${wide.nearest.toFixed(0)} against ${none.nearest.toFixed(0)}`);
+  assert.ok(!wide.struck && wide.alive && wide.fed > 0.5, 'and still reaches the carcass: ' + wide.fed.toFixed(2));
+});
+test('how wide a berth is inherited: the cautious keep farther off than the bold', () => {
+  const timid = pastTheCalf(null, { caution: 0.9, boldness: 0.1 }), bold = pastTheCalf(null, { caution: 0.05, boldness: 0.95 });
+  assert.ok(timid.nearest > bold.nearest + 20, `nearest to the calf: the cautious one ${timid.nearest.toFixed(0)}, the bold one ${bold.nearest.toFixed(0)}`);
+});
+
 // ---------------------------------------------------------------- water from food ----
 test('water from food, the rule: lush plants cover all of a body\'s water, parched grass little, dry-season leaves more, meat about two thirds', () => {
   const T = tableWith({}), share = (wet) => C.waterFromFood(wet, T);

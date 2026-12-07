@@ -149,6 +149,7 @@ function think(sim, a) {
   const R2 = R * R, x = a.x, y = a.y, coverOn = Bal.refuges;
 
   // -- look around: who is near, who is dangerous, who is prey, who is a mate, where the herd is --
+  a.shun = null; let shunD = 1e9;
   let turned = false, threat = null, threatD = 1e9, threatU = 0, prey = null, preyS = -1e9, mate = null, mateS = -1e9, herdN = 0, hx = 0, hy = 0, runner = null, rival = null, rivalD = 1e9, defend = null, nearD = 1e9, nearX = 0, nearY = 0;
   const bx0 = Math.max(0, ((x - R) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((x + R) / BUCKET) | 0), by0 = Math.max(0, ((y - R) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((y + R) / BUCKET) | 0);
   // (nearest first, ring by ring; only when the map is packed far beyond what the land can feed does it stop early,
@@ -200,8 +201,14 @@ function think(sim, a) {
     // (unless it is the stronger of the two: then it stands its ground, and if the other strikes it, it strikes back.
     // That is what a fierce defence of young costs: a parent that turns on a hunter stronger than itself gets hurt)
     else if (b.state === FIGHT && b.target === a && itsHit > 0.03 && d < 70) { if (a.health * a.strike / b.tough <= 1.3 * b.health * b.strike / a.tough) { const u = 0.5 + 0.5 * (1 - d / 70) + (itsHit > myHit ? 0.3 : 0); if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; } } }
-    // (and it gives a wide berth to a bold, armed animal that would get the better of it, unless that is what it is hunting)
-    else if (d < 50 && b !== prevT && itsHit > 0.08 && itsHit > myHit * 1.3 && b.grow >= 1 && b.g[G.boldness] > 0.5) { const u = 0.25 + 0.4 * (1 - d / 50); if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; } }
+    // (and it gives a WIDE BERTH to any armed animal that would stand its ground and get the better of it, grown or
+    // not, unless that is what it is hunting. How wide is its own to inherit: its Caution widens it, its Boldness
+    // narrows it, by the same measure as the distance at which it runs from a hunter. The timid lose the carcass
+    // that lies beside a horned herd; the bold are gored. It walks round such an animal where it can: see goTo)
+    else if (b !== prevT && itsHit > 0.08 && itsHit > myHit * 1.3 && b.g[G.boldness] > 0.5 && (b.grow >= 1 || b.m > a.m * 2)) {
+      const berth = T.berth * (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]);
+      if (d < berth) { if (d < shunD) { shunD = d; a.shun = b; a.shunR = berth; } const u = (1 - d / berth) * (0.55 + 0.8 * g[G.caution]) + 0.2; if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; } }
+    }
     // prey for it: can it catch it, can it bring it down, will it get hurt, is it worth it
     if (canHunt && myHit * packK > 0.015 && b.m > a.m * 0.004) {
       const fights = (b.grow > 0.6 || b.m > a.m * 0.5) && b.g[G.boldness] > 0.45 && itsHit > 0.03;
@@ -506,7 +513,14 @@ const TURNS = [0.7, -0.7, 1.4, -1.4, 2.2, -2.2];
 function goTo(sim, a, tx, ty, pace) {
   const dx = tx - a.x, dy = ty - a.y, d = Math.sqrt(dx * dx + dy * dy);
   if (d < 1.5) { stop(a); return d; }
-  steer(sim, a, Math.atan2(dy, dx), pace, d);
+  let want = Math.atan2(dy, dx);
+  // (it walks round an animal it gives a wide berth to, when where it is going lies beyond that animal)
+  const s = a.shun;
+  if (s !== null && s.alive) {
+    const sx = s.x - a.x, sy = s.y - a.y, sd = Math.sqrt(sx * sx + sy * sy);
+    if (sd < a.shunR && sd < d) { const to = Math.atan2(sy, sx); let off = want - to; while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI; if (off < 1.6 && off > -1.6) want = to + (off >= 0 ? 1.6 : -1.6); }
+  }
+  steer(sim, a, want, pace, d);
   return d;
 }
 

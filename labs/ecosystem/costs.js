@@ -138,6 +138,7 @@ export const TABLE = [
     ['strikeEvery', 2, 1, 10, 1, 'Steps between blows', 'How long an animal takes to strike again.'],
     ['windSteps', 12, 3, 60, 1, 'Breath', 'How many steps a plain animal can run flat out before it must slow down (more stamina: up to nearly twice as long).'],
     ['huntBelow', 0.8, 0.1, 1, 0.05, 'Hungry enough to hunt', 'With "Full hunters rest" on, a hunter only hunts while its reserves are below this share of full.'],
+    ['berth', 0.5, 0, 1, 0.05, 'A wide berth', 'How far an animal keeps from an armed animal that would stand its ground and get the better of it, as a share of the distance at which it would run from a hunter. Its own Caution widens it and its Boldness narrows it.'],
     ['huntBar', 0.2, 0, 0.8, 0.01, 'Sure enough to hunt', 'How good a hunter\'s chances must look (can it catch it, can it bring it down, will it get hurt) before it tries.'],
     ['meatShare', 0.6, 0.2, 0.9, 0.05, 'Meat on a carcass', 'The share of a dead animal\'s weight that can be eaten.'],
     ['meatBite', 4, 1, 10, 0.5, 'Meat goes down faster', 'How many times faster an animal eats meat than plants.'],
