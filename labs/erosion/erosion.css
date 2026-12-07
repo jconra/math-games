@@ -68,3 +68,16 @@ button, input, textarea { font: inherit; color: inherit; }
   background: #241a15; color: var(--ink); border: 1px solid #6a4a38; box-shadow: 0 4px 14px rgba(0,0,0,.45);
   font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; opacity: 0; transition: opacity .12s; }
 .el-tip.on { opacity: 1; }
+/* the ratings: five stars on the land showing (Starts, and on screen during the slide show), and the list of rated lands */
+.el-stars { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.el-star { flex: none; width: 36px; height: 36px; border: 1px solid #4a3a30; border-radius: 9px; background: linear-gradient(var(--chip-2), var(--chip)); color: #6d5a4c; font-size: 21px; line-height: 1; cursor: pointer; padding: 0; }
+.el-star:hover { border-color: var(--acc); }
+.el-star.on { color: #ffc94d; border-color: #b98a2e; }
+.el-stars.busy .el-star { opacity: .4; cursor: default; }
+.el-rate-screen { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 16px); flex-wrap: nowrap; bottom: 30px; z-index: 40; padding: 8px 12px; border-radius: 14px; background: rgba(28, 20, 16, .82); border: 1px solid #4a3a30; }
+.el-rate-screen[hidden] { display: none; }
+.el-rated { display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow-y: auto; }
+.el-rated-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.el-rated-row img { flex: none; border-radius: 5px; border: 1px solid #4a3a30; background: #1a1411; object-fit: cover; }
+.el-rated-tx { flex: 1 1 90px; min-width: 0; }
+.el-rated-stars { color: #ffc94d; font-size: 16px; letter-spacing: 1px; }

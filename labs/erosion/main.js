@@ -7,10 +7,11 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=8';
-import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=6';
+import { makePipeline, STAGES } from './pipeline.js?v=9';
+import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=7';
 import { makeMenus } from './windows.js';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=8';
+import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=9';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -65,12 +66,15 @@ const WIN = {
     ['shapes.formLedge', 'Ledges', 0, 0.6, 0.01, 1, 'With "Forms by width": a step part-way up one side of each form, this share of the form\'s width (0%: none): a shoulder where plants can stand, and tops at mixed heights.', pct],
     ['shapes.formTiers', 'Tiers of cliff', [1, 2, 3, 4], null, null, 1, 'With "Forms by width": how many cliffs each form steps down in, one above another with a ledge between, the base broad and the top narrow. 1: one sheer wall. "Ledges" sets how wide each step is.'],
     ['shapes.formHeights', 'Heights differ', 0, 1, 0.01, 1, 'With "Forms by width": how unequal the forms\' heights are. 0%: every form reaches the height its width allows.', pct],
+    ['shapes.formBlock', 'Breaks into blocks', 0, 60, 1, 1, 'With "Forms by width": the forms break along straight joints into blocks this many metres across: an outline with flat sides and corners instead of a round drum, ledges stepped block by block, a broken top. 0: off. A block needs to be several cells across to show.', (v) => v > 0 ? Math.round(v) + ' m' : 'off'],
+    ['shapes.formBroken', 'Broken top', 0, 0.3, 0.01, 1, 'With blocks: how much lower one block may stand than the next, as a share of the height.', pct],
     ['shapes.formTall', 'Tall for its width', 1, 12, 0.5, 1, 'With "Forms by width": how many times its own width a form may stand. At 4, a form 30 m wide stands 120 m at most; wide ones reach the full height.', (v) => (+v).toFixed(1) + ' x'],
     ['shapes.spikeOn', 'Limit spikes', 'toggle', null, null, 1, 'On: nothing thin stands tall and alone. A needle, a lone thin blade or a tower shot to the sky is cut down to a low stub. It is done on the finished land, after every stage that can make one. Stout rocks, however pointed, rocks standing in a crowd, ribs on a cliff and mesas are left as they are.'],
     ['shapes.spikeWidth', 'Spike width', 0, 600, 10, 1, 'With "Limit spikes": what counts as thin. At 0, needles only: things up to about three cells across. Higher: anything narrower than this, and then the big shapes are limited too, before the rivers work on them.', (v) => (v > 0 ? Math.round(v) + ' m' : 'needles')],
     ['shapes.spike', 'Tallest spike', 0, 300, 5, 1, 'With "Limit spikes": how far a thin thing may stand above the ground round it. At 0: twice its own width.', (v) => (v > 0 ? Math.round(v) + ' m' : '2 x width')],
     ['shapes.island', 'Island', 'toggle', null, null, 1, 'Sinks the edges under the sea.'],
     ['shapes.coast', 'Island size', 0.4, 1.2, 0.01, 1, 'How far the island reaches toward the edges.', pct],
+    ['shapes.seaCliff', 'Sea cliffs', 0, 1, 0.01, 1, 'An island: at 0% the land slopes down into the sea all round. Higher, it keeps its height to the shore and drops there as a cliff, with coves, headlands and a few stacks off shore; where a valley comes down to the sea there is a low shore.', pct],
   ] },
   rock: { label: 'Rock layers', stage: 2, on: 'rock.on', items: [
     ['rock.band', 'Band thickness', 3, 80, 1, 2, 'About how thick each band of rock is.', m],
@@ -135,6 +139,8 @@ const WIN = {
     ['weather.slotsEverywhere', 'Slots everywhere', 'toggle', null, null, 5, 'Every crack becomes a slot, not only near a rim: a plateau breaks into free-standing pillars (a stone forest).'],
     ['weather.slotsBelow', 'Slots below', 0.05, 1, 0.01, 5, 'With slots everywhere: only below this share of the height (a field of hoodoos under an unbroken rim).', pct],
     ['weather.slotsGone', 'Blocks gone', 0, 1, 0.01, 5, 'With slots everywhere: how many whole blocks between the cracks are cut down to the floor, leaving the pillars standing apart.', pct],
+    ['weather.slotsTall', 'Tall and short stretches', 0, 1, 0.01, 5, 'With slots everywhere: the standing stones are tall over some stretches of the land, short stumps over others, and worn right down in places. 0%: every stretch alike.', pct],
+    ['weather.slotsTallSize', 'Stretch size', 100, 3000, 10, 5, 'How far across one stretch of tall or short stones is.', m],
     ['weather.billowOn', 'Cauliflower', 'toggle', null, null, 5, 'Rounded billows on the rock, as weathered rock wears into (bigger on hard rock).'],
     ['weather.billow', 'Billow height', 0, 12, 0.1, 5, 'How tall the billows are.', x1],
     ['weather.billowSize', 'Billow size', 3, 200, 1, 5, 'How wide the billows are.', m],
@@ -148,6 +154,7 @@ const WIN = {
     ['crumble.boulders', 'Boulders', 'toggle', null, null, 'b', 'Boulders on the fallen rock, bigger nearer the cliff and from harder rock, the colour of the band they broke off.'],
     ['crumble.density', 'Boulder density', 0, 1, 0.01, 'b', 'How many boulders.', pct],
     ['crumble.size', 'Boulder size', 0.5, 40, 0.5, 'b', 'How big the biggest boulders are.', m],
+    ['crumble.blocky', 'Broken blocks', 'toggle', null, null, 'b', 'On: the fallen rocks are angular blocks standing up out of the ground, a few big and many small. Off: flat slabs and round lumps, a third buried.'],
     ['crumble.bigAtWall', 'Biggest at the wall', 'toggle', null, null, 'b', 'On: the biggest boulders lie against the wall, smaller out on the apron. Off: small against the wall, the biggest furthest out.'],
     ['crumble.facets', 'Broken faces', 'toggle', null, null, 0, 'Slab boulders shaded by their flat broken faces (a lit top, dark sides); off, every boulder shaded smooth.'],
   ] },
@@ -193,6 +200,8 @@ const WIN = {
     ['view.warm', 'Warm light', 'toggle', null, null, 0, 'A warm sun (warmer low down), blue sky in the shade, light thrown back from the ground, a lavender haze starting nearer. Off: the whiter light of the first rounds.'],
     ['view.underCap', 'Shade under the cap', 'toggle', null, null, 0, 'On: a dark line is drawn round every cliff just under the cap rock, at the height the cap starts (Rock: "Cap starts at"), as if the cap hung out over the face. Off: no line.'],
     ['view.cracks', 'Draw crack lines', 'toggle', null, null, 0, 'On: the cracks (Rock: "Cracks") are drawn as dark lines on steep faces, and close up bare rock is drawn split into blocks ("Rock blocks"): useful for seeing how close the cracks are. Off: none of those lines are drawn. The cracks still shape the land in every stage either way.'],
+    ['view.hardEdges', 'Hard edges', 0, 1, 0.05, 0, 'On steep bare rock the smooth shading is traded for each face\'s own slope, so blocks, steps and corners show as flat faces meeting at edges instead of rounded folds. 0%: smooth, as before. No lines are drawn.', pct],
+    ['view.bedSteps', 'Bed steps', 0, 30, 0.5, 0, 'With hard edges: the rock\'s beds show on steep faces as steps this many metres thick, each with a lit lip and a shaded underside, broken at the joints like square-cut blocks. Shading only, no lines. 0: off.', (v) => v > 0 ? (+v).toFixed(1) + ' m' : 'off'],
     ['view.softLines', 'Fewer face lines', 'toggle', null, null, 0, 'Dark lines under ledges only where the rock really steps from hard to soft, and lighter fluting. Off: more and darker lines.'],
     ['view.strata', 'Striped sides', 'toggle', null, null, 0, 'The block\'s sides cut through the rock bands.'],
   ] },
@@ -205,6 +214,7 @@ const MENU = [
   { id: 'lakes', label: '7 Lakes', title: 'Stage 7: lakes' }, { id: 'colour', label: '8 Colour', title: 'Stage 8: colour from the land' },
   { id: 'light', label: '9 Light', title: 'Stage 9: the light, and how it is drawn' },
   { id: 'times', label: 'Times', title: 'How long each stage took' },
+  { id: 'ratings', label: 'Ratings', title: 'My ratings' },
 ];
 const menus = makeMenus({ items: MENU, title: 'Erosion Lab', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.querySelector('.el-top').getBoundingClientRect().bottom });
 
@@ -258,6 +268,7 @@ function build(id) {
   const body = menus.body(id); if (body.dataset.built) return; body.dataset.built = '1';
   if (id === 'starts') return buildStarts(body);
   if (id === 'times') return buildTimes(body);
+  if (id === 'ratings') return buildRatings(body);
   const w = WIN[id], fns = [];
   const sec = el('div', 'cw-sec');
   const [head, hs] = stageHead(w); sec.append(head); fns.push(hs);
@@ -282,6 +293,14 @@ function buildStarts(body) {
   show.onclick = () => { slideshow = !slideshow; clearTimeout(slideTimer); syncShow(); if (slideshow && !PL.running) randomAll(); };
   const rr = el('div', 'cw-row'); rr.append(rnd, show); sec.append(rr); syncShow();
   const note = el('div', 'cw-note'); sec.append(note);
+  // (rate the land on screen; the rated lands; Random land leaning on them)
+  const secR = el('div', 'cw-sec'); secR.append(el('div', 'cw-h', 'Rate this land'));
+  const stars = starRow(), mine = el('button', 'chip', 'My ratings'), learn = el('button', 'chip', 'Random land learns'), said = el('div', 'cw-note');
+  mine.title = 'The lands you rated, best first, each with a small picture and a button to bring it back.'; mine.onclick = () => menus.open('ratings', true);
+  learn.title = 'On: half the time Random land makes a variation of a land you gave four or five stars (every slider nudged a little, new seeds; a five-star land twice as likely as a four-star one). The other half is a fresh random land, drawn again if it comes out nearer to a land you gave one or two stars than to any you liked. It switches itself on once ' + HANDFUL + ' lands are rated.';
+  const syncLearn = () => { learn.classList.toggle('on', learnOn()); said.textContent = ratings.length + (ratings.length === 1 ? ' land rated.' : ' lands rated.') + (lastRandom && !startId ? ' This one: ' + (lastRandom === 'fresh' ? 'a fresh random land.' : lastRandom + '.') : ''); };
+  learn.onclick = () => { try { localStorage.setItem('erosionlab.learn', learnOn() ? '0' : '1'); } catch (e) {} syncLearn(); };
+  const rw = el('div', 'cw-row'); rw.append(mine, learn); secR.append(stars.el, rw, said);
   const sync = () => { chips.forEach(([id, c]) => c.classList.toggle('on', id === startId)); const p = PRESETS.find((q) => q.id === startId); note.textContent = p ? p.note : 'Your own settings.'; };
   const sec2 = el('div', 'cw-sec'); sec2.append(el('div', 'cw-h', 'These settings (copy to keep; paste and press Use)'));
   const ta = el('textarea'); ta.spellcheck = false; ta.rows = 6;
@@ -289,10 +308,10 @@ function buildStarts(body) {
   use.onclick = () => { try { const v = JSON.parse(ta.value); S = asSaved(v); startId = ''; reframeNext = true; refreshAll(); changed(1); sync(); } catch (e) { ta.value = 'Could not read that: ' + e.message; } };
   cp.onclick = () => { ta.value = JSON.stringify(S); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (_) { /* selected for a manual copy */ } };
   const r2 = el('div', 'cw-row'); r2.append(cp, use); sec2.append(ta, r2);
-  body.append(sec, sec2);
-  refreshers.starts = () => { sync(); ta.value = JSON.stringify(S); };
+  body.append(sec, secR, sec2);
+  refreshers.starts = () => { sync(); ta.value = JSON.stringify(S); stars.sync(); syncLearn(); };
 }
-function randomAll() {
+function randomFill() {
   const hsl = (h, sat, l) => { const f = (n) => { const k = (n + h / 30) % 12, a = sat * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
   const R = Math.random;
   for (const [wid, w] of Object.entries(WIN)) for (const it of w.items) {
@@ -306,10 +325,95 @@ function randomAll() {
     else if (a === 'toggle') set(k, R() < 0.5);
     else if (a === 'seed') set(k, 1 + Math.floor(R() * 99999));
     else if (a === 'colour') set(k, /grass/i.test(k) ? hsl(70 + R() * 60, 0.2 + R() * 0.35, 0.2 + R() * 0.25) : hsl(R() * 45, 0.15 + R() * 0.45, 0.25 + R() * 0.45));
+    // (no big crack patterns: a land split into great polygons never looks believable, so the cracks stay close-set:
+    // CRACKS_MOST metres apart at the widest, whatever the slider's own range)
+    else if (k === 'rock.jointSize') set(k, Math.round(a + R() * (CRACKS_MOST - a)));
+    // (forms break into blocks on half the lands, and then into blocks big enough to show: four to eight cells across)
+    else if (k === 'shapes.formBlock') set(k, R() < 0.5 ? 0 : Math.round((4 + 4 * R()) * S.world / S.res));
     else if (typeof a === 'number' && typeof b === 'number') { const st = step || (b - a) / 100, v = a + Math.round(R() * (b - a) / st) * st; set(k, +v.toFixed(6)); }
+  }
+  // (and every crack cut into a slot all over the land, a paving of polygons or a field of pits, only where the cracks
+  // are as close-set as a stone forest's, and then only half the time)
+  if (S.weather.slotsEverywhere && (S.rock.jointSize > SLOTS_ALL_MOST || R() < 0.5)) S.weather.slotsEverywhere = false;
+}
+// RANDOM LAND, and what it learns from the ratings. The rule: with "Random land learns" on (and at least a handful of
+// lands rated, one of them four stars or more), half the time the new land is a VARIATION of a land rated four or five
+// stars (a five-star land twice as likely as a four-star one): that land with every slider nudged by up to an eighth
+// of its range and new seeds. The other half is a fresh random land as before, but one that comes out nearer to a
+// land rated one or two stars than to any rated four or five is thrown away and drawn again (six tries at most).
+const CRACKS_MOST = 60, SLOTS_ALL_MOST = 35;
+function randomAll() {
+  const L = learnOn() ? learned(ratings) : null;
+  lastRandom = 'fresh';
+  if (L && L.ready && Math.random() < 0.5) {
+    const from = pickLiked(L.liked), keep = { res: S.res, mode: S.view.mode };
+    S = asSaved(vary(from.settings, RANGES)); S.res = keep.res; S.view.mode = keep.mode; S.shapes.spikeOn = true;
+    lastRandom = 'a variation of a ' + from.stars + '-star land';
+  } else {
+    randomFill();
+    if (L && L.ready) for (let t = 0; t < 6 && !keepFresh(S, L, RANGES); t++) randomFill();
   }
   startId = ''; reframeNext = true; refreshAll(); changed(1);
   if (refreshers.starts) refreshers.starts();
+}
+// ---- the ratings: stars on the land showing, kept in the browser with its settings and a small picture ----
+let ratings = []; try { ratings = loadRatings(localStorage); } catch (e) { ratings = []; }
+let lastRandom = '';
+// (every control Random land sets, with its range: what a variation nudges and what two lands are compared by)
+const RANGES = [];
+for (const w of Object.values(WIN)) for (const [k, , a, b, step] of w.items) {
+  if (k === 'res' || k === 'world' || k === 'height' || k === 'view.exag' || k === 'rock.dip' || k === 'rock.dipDir' || k.startsWith('shapes.spike')) continue;
+  RANGES.push(Array.isArray(a) ? { k, kind: 'choice' } : a === 'toggle' ? { k, kind: 'toggle' } : a === 'seed' ? { k, kind: 'seed' } : a === 'colour' ? { k, kind: 'colour' } : { k, kind: 'slider', a, b, step });
+}
+// ("Random land learns": on by itself once a handful of lands are rated, until switched by hand)
+function learnOn() { let p = null; try { p = localStorage.getItem('erosionlab.learn'); } catch (e) {} return p === '1' || (p == null && ratings.length >= HANDFUL); }
+function landName() { const p = PRESETS.find((q) => q.id === startId); return p ? p.name : 'Random land'; }
+// (a small picture of the land as it is on screen: drawn afresh and copied in the same breath, before the canvas clears)
+function thumb() {
+  try { draw(); const c = document.createElement('canvas'); c.width = 192; c.height = 108; c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.6); } catch (e) { return ''; }
+}
+const starRows = [];
+function rateLand(stars) {
+  if (PL.running) return;                       // (only a finished land: its picture and its settings belong together)
+  rate(ratings, { stars, name: landName(), settings: S, thumb: thumb() });
+  let ok = true; try { ok = saveRatings(localStorage, ratings); } catch (e) { ok = false; }
+  starRows.forEach((r) => r.sync(ok ? '' : 'Could not be saved in this browser.'));
+  if (refreshers.ratings) refreshers.ratings();
+  // (the slide show waits a moment longer on a land being rated)
+  if (slideshow) { clearTimeout(slideTimer); slideTimer = setTimeout(() => { if (slideshow && !PL.running) randomAll(); }, (slideSecs + 6) * 1000); }
+}
+function starRow() {
+  const row = el('div', 'el-stars'), stars = [], say = el('span', 'cw-note');
+  for (let i = 1; i <= 5; i++) { const b = el('button', 'el-star', '\u2605'); b.title = i + (i === 1 ? ' star' : ' stars') + ': rate the land on screen. It is kept in this browser with all its settings (My ratings), and Random land can learn from it.'; b.setAttribute('aria-label', i + ' of 5 stars'); b.onclick = () => rateLand(i); stars.push(b); row.append(b); }
+  row.append(say);
+  const r = { el: row, sync: (msg) => { const n = starsOf(ratings, S); stars.forEach((b, i) => b.classList.toggle('on', i < n)); say.textContent = msg || (n ? n + ' of 5' : ''); } };
+  starRows.push(r); r.sync(); return r;
+}
+function bringBack(row) {
+  const keep = { res: S.res, mode: S.view.mode };
+  S = asSaved(JSON.parse(JSON.stringify(row.settings))); S.res = keep.res; S.view.mode = keep.mode; startId = ''; reframeNext = true; refreshAll(); changed(1);
+  if (refreshers.starts) refreshers.starts();
+}
+function buildRatings(body) {
+  const sec = el('div', 'cw-sec'), head = el('div', 'cw-row'), list = el('div', 'el-rated'), note = el('div', 'cw-note');
+  const cp = el('button', 'chip', 'Copy ratings'), clr = el('button', 'chip', 'Clear');
+  cp.title = 'Every rated land, best first, as text on the clipboard: its stars, name, date and settings. Send it to have Random land tuned from it.';
+  clr.title = 'Forget every rating kept in this browser. Asks first.';
+  cp.onclick = () => { const t = ratingsText(ratings); try { navigator.clipboard.writeText(t); note.textContent = 'Copied ' + ratings.length + ' rated lands.'; } catch (_) { note.textContent = 'Could not copy here.'; } };
+  clr.onclick = () => { if (!ratings.length || !window.confirm('Forget all ' + ratings.length + ' rated lands? This cannot be undone.')) return; ratings = []; try { saveRatings(localStorage, ratings); } catch (e) {} refreshers.ratings(); starRows.forEach((r) => r.sync()); };
+  head.append(cp, clr); sec.append(head, note, list); body.append(sec);
+  refreshers.ratings = () => {
+    list.textContent = '';
+    if (!ratings.length) { list.append(el('div', 'cw-note', 'No land rated yet. Give the land on screen one to five stars (Starts, or on screen during the slide show).')); return; }
+    for (const r of sorted(ratings)) {
+      const it = el('div', 'el-rated-row'), im = el('img'), tx = el('div', 'el-rated-tx'), back = el('button', 'chip', 'Bring back');
+      im.src = r.thumb || ''; im.alt = ''; im.width = 96; im.height = 54;
+      tx.append(el('div', 'el-rated-stars', '\u2605'.repeat(r.stars) + '\u2606'.repeat(5 - r.stars)), el('div', 'cw-note', r.name + ', ' + new Date(r.when).toLocaleDateString()));
+      back.title = 'Make this land again from its kept settings.'; back.onclick = () => bringBack(r);
+      it.append(im, tx, back); list.append(it);
+    }
+  };
+  refreshers.ratings();
 }
 function useStart(id) {
   const keep = { res: S.res, view: { ...S.view } };
@@ -419,6 +523,8 @@ try { watch = localStorage.getItem('erosionlab.watch') === '1'; } catch (e) {}
 const wa = el('button', 'chip', 'Watch it work'); wa.title = 'On: see every stage as it runs. Off: the land on screen stays as it was until the change is finished, then switches once.';
 const syncWatch = () => wa.classList.toggle('on', watch); syncWatch();
 wa.onclick = () => { watch = !watch; syncWatch(); try { localStorage.setItem('erosionlab.watch', watch ? '1' : '0'); } catch (e) {} }; top.append(wa);
+// (the stars on screen while the slide show runs: rate the land without opening a window)
+const rateBar = starRow(); rateBar.el.classList.add('el-rate-screen'); rateBar.el.hidden = true; document.body.append(rateBar.el);
 function syncTop() { viewChips.forEach((c, i) => c.classList.toggle('on', i === mode)); ba.classList.toggle('on', before); }
 syncTop();
 
@@ -457,7 +563,7 @@ function draw() {
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;
   const isl = S.shapes.island && S.shapes.on;
   VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
-    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, exposure: S.view.exposure,
+    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, blocky: !!S.crumble.blocky, hard: S.view.hardEdges || 0, bed: S.view.bedSteps || 0, bedBlock: (S.shapes.formBlock || 0) > 0 ? S.shapes.formBlock : S.rock.jointSize, exposure: S.view.exposure,
     // (a warm sun low down, whiter high up; lavender-blue haze; mist in the low ground; the cap's base for its shaded band)
     // (round 1's light where the warm light is off: a whiter sun, bluer-grey haze further out)
     sunCol: S.view.warm === false ? [1, 0.94, 0.84] : [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)],
@@ -473,6 +579,7 @@ function frame(now) {
     if (dt > 0.075) budget *= 0.8; else if (dt < 0.05) budget *= 1.15;
     budget = Math.max(N2 * 0.5, Math.min(N2 * 300, budget));
     PL.pump(budget);
+    if (!wasRunning) starRows.forEach((r) => r.el.classList.add('busy'));   // (no stars until the land is finished)
     wasRunning = true;
     status.textContent = runText();
     showTimes();
@@ -482,11 +589,13 @@ function frame(now) {
     status.textContent = 'Done: ' + S.res + ' x ' + S.res + ' in ' + (tot / 1000).toFixed(1) + ' s';
     for (const f of whenDone.splice(0)) f();
     shownOnce = true;
+    starRows.forEach((r) => { r.el.classList.remove('busy'); r.sync(); });
     if (reframeNext) { reframeNext = false; homeCam(); }
     if (slideshow) { clearTimeout(slideTimer); slideTimer = setTimeout(() => { if (slideshow && !PL.running) randomAll(); }, slideSecs * 1000); }
   }
   // (while a change runs and Watch it work is off, the last finished land stays on screen: nothing is drawn, so the
   // canvas keeps its last picture; the very first run is always shown)
+  if (rateBar.el.hidden === slideshow) rateBar.el.hidden = !slideshow;
   if ((PL.running || waiting) && !watch && shownOnce) { requestAnimationFrame(frame); return; }
   const key = drawKey();
   if (redraw || key !== drawnKey) { redraw = false; drawnKey = key; draw(); draws++; }

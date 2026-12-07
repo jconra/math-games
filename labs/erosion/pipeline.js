@@ -8,7 +8,7 @@
 //   PL.boulders(S)         the boulders picked again from the fallen-rock map (their sliders need no new run)
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
-import * as SH from './shaders.js?v=6';
+import * as SH from './shaders.js?v=7';
 import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=4';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
@@ -18,11 +18,11 @@ const hex3 = (h) => { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 2
 export function makePipeline(G) {
   const gl = G.gl;
   const P = {
-    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), baseTiers: G.prog(SH.BASE_TIERS), height: G.prog(SH.HEIGHT), nospike: G.prog(SH.NOSPIKE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
+    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), baseTiers: G.prog(SH.BASE_TIERS), baseBlocks: G.prog(SH.BASE_BLOCKS), baseCoast: G.prog(SH.BASE_COAST), height: G.prog(SH.HEIGHT), nospike: G.prog(SH.NOSPIKE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
     dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
-    chutes: G.prog(SH.CHUTES), chutesUneven: G.prog(SH.CHUTES_UNEVEN), slots: G.prog(SH.SLOTS), despike: G.prog(SH.DESPIKE),
+    chutes: G.prog(SH.CHUTES), chutesUneven: G.prog(SH.CHUTES_UNEVEN), slots: G.prog(SH.SLOTS), slotsTall: G.prog(SH.SLOTS_TALL), despike: G.prog(SH.DESPIKE),
     reach: G.prog(SH.REACH), spike: G.prog(SH.SPIKE), halve: G.prog(SH.HALVE),
   };
   const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
@@ -57,7 +57,7 @@ export function makePipeline(G) {
       uPlateau: s.on ? s.plateau : 0, uLevels: s.levels, uHigh: s.high, uSteep: s.steep, uBumps: s.on ? s.bumps : 0, uBumpSize: s.bumpSize, uOutlets: s.on ? (s.outlets || 0) : 0, uFloor: s.floor ?? 0.05,
       uForms: s.on && s.forms ? 1 : 0, uFormSize: s.formSize || 400, uFormCount: s.formCount ?? 0.5, uFormSpread: s.formSpread ?? 0.6, uFormSpires: s.formSpires ?? 0.3, uFormFloor: s.formFloor ?? 0.08,
       uFormStand: byWidth() ? 1 : 0, uFormTall: formTallShare(S), uCellFull: S.world / S.res,
-      uFormInside: s.formInside ? 1 : 0, uFormLedge: s.formLedge || 0, uFormTiers: s.formTiers || 1, uFormHeights: s.formHeights || 0, uFormSkirt: s.formSkirt || 0, uSkirtTan: Math.tan(Math.min(60, Math.max(10, S.crumble.scree)) * Math.PI / 180) / Math.max(1, (1 - (s.formFloor ?? 0.08)) * S.height), uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
+      uFormInside: s.formInside ? 1 : 0, uSeaCliff: s.seaCliff || 0, uFormBlock: s.formBlock || 0, uFormBroken: s.formBroken ?? 0.05, uFormLedge: s.formLedge || 0, uFormTiers: s.formTiers || 1, uFormHeights: s.formHeights || 0, uFormSkirt: s.formSkirt || 0, uSkirtTan: Math.tan(Math.min(60, Math.max(10, S.crumble.scree)) * Math.PI / 180) / Math.max(1, (1 - (s.formFloor ?? 0.08)) * S.height), uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
   };
   const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180), uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize, uPatch: r.patch || 0, uPatchSize: r.patchSize || 300 }; };
 
@@ -107,7 +107,7 @@ export function makePipeline(G) {
   }
   // (the shapes' pass: the plain one, or the one for forms kept clear of the map's edge or standing on skirts)
   // (and the one for forms that step down in tiers or differ in height)
-  const baseP = () => (!byWidth() ? P.base : (S.shapes.formTiers || 1) >= 2 || (S.shapes.formHeights || 0) > 0 ? P.baseTiers
+  const baseP = () => (!byWidth() ? (S.shapes.island && (S.shapes.seaCliff || 0) > 0 ? P.baseCoast : P.base) : (S.shapes.formBlock || 0) > 0 ? P.baseBlocks : (S.shapes.formTiers || 1) >= 2 || (S.shapes.formHeights || 0) > 0 ? P.baseTiers
     : S.shapes.formInside || (S.shapes.formSkirt || 0) > 0 || (S.shapes.formLedge || 0) > 0 ? P.baseWide : P.base);
   function* stage1() {
     G.run(baseP(), [K.base], baseU(K.n));
@@ -230,7 +230,11 @@ export function makePipeline(G) {
     let A = G.tex(N, N), B = G.tex(N, N);
     G.copy(K.s4, A);
     // the slots along the cracks under the cap rims (or everywhere: a stone forest), before the rounds widen them
-    if (R.slotsOn && R.slots > 0) { G.run(P.slots, [B], { ...common(N), uRock: K.rockf, uLand: A, uDepth: R.slots, uReach: R.slotReach, uEverywhere: R.slotsEverywhere ? 1 : 0, uFloorH: S.height * 0.08, uGone: R.slotsGone ?? 0, uJointSize: S.rock.jointSize, uBelowH: (R.slotsBelow ?? 1) * S.height, uRockSeed: ((S.rock.seed ?? S.shapes.seed) >>> 0) }); [A, B] = [B, A]; }
+    if (R.slotsOn && R.slots > 0) {
+      // (tall and short stretches: its own program, only with slots everywhere and the control up)
+      const tall = R.slotsEverywhere && (R.slotsTall || 0) > 0;
+      G.run(tall ? P.slotsTall : P.slots, [B], { ...common(N), uRock: K.rockf, uLand: A, uDepth: R.slots, uReach: R.slotReach, uEverywhere: R.slotsEverywhere ? 1 : 0, uFloorH: S.height * 0.08, uGone: R.slotsGone ?? 0, uJointSize: S.rock.jointSize, uBelowH: (R.slotsBelow ?? 1) * S.height, uRockSeed: ((S.rock.seed ?? S.shapes.seed) >>> 0),
+        ...(tall ? { uTallVar: R.slotsTall, uTallSize: Math.max(S.rock.jointSize, R.slotsTallSize || 500) } : {}) }); [A, B] = [B, A]; }
     const WU = { ...common(N), uRock: K.rockf, uWear: R.wearOn ? R.wear : 0, uFin: R.fin, uFrost: R.frostOn ? R.frost : 0, uFrostHigh: R.frostHigh,
       uHmin: 0, uHmax: S.height, uLower: (R.lowerOn !== false ? R.lower || 0 : 0) / Math.max(1, R.rounds) }, CU = crumbleU(N);
     if ((R.wearOn && R.wear > 0) || (R.frostOn && R.frost > 0) || R.lower > 0) for (let r = 0; r < R.rounds; r++) {
@@ -295,7 +299,9 @@ export function makePipeline(G) {
       // (size-sorted: the coarsest against the wall, finer out on the apron (bigAtWall, round 2); or as round 1 had them,
       // small against the wall and the biggest furthest out; harder rock breaks bigger)
       const out1 = Math.min(1, Math.max(0, 1.4 - near * 1.4));
-      const size = B.size * (B.bigAtWall !== false ? 0.3 + 0.9 * near : 0.25 + 0.9 * out1) * (0.6 + 0.6 * hard) * (0.6 + 0.7 * hash(i, j, 4));
+      let size = B.size * (B.bigAtWall !== false ? 0.3 + 0.9 * near : 0.25 + 0.9 * out1) * (0.6 + 0.6 * hard) * (0.6 + 0.7 * hash(i, j, 4));
+      // ("Broken blocks": a few big, many small)
+      if (B.blocky) size *= 0.45 + 1.5 * hash(i, j, 10) ** 3;
       const bx = (x + hash(i, j, 5)) * cell - S.world / 2, bz = (y + hash(i, j, 6)) * cell - S.world / 2;
       found.push([bx, bz, size, F[k + 1], hash(i, j, 7) * 1000, hash(i, j, 9)]);
     }
@@ -306,7 +312,7 @@ export function makePipeline(G) {
       if (r > cut) continue;
       out.push(bx, bz, size, fell, shape);
       // (its contact shade on the ground round it)
-      const rc = Math.max(0.8, 0.75 * size / cell), cx = (bx + S.world / 2) / cell - 0.5, cz = (bz + S.world / 2) / cell - 0.5;
+      const rc = Math.max(0.8, (B.blocky ? 0.5 : 0.75) * size / cell), cx = (bx + S.world / 2) / cell - 0.5, cz = (bz + S.world / 2) / cell - 0.5;
       for (let jj = Math.floor(cz - rc); jj <= Math.ceil(cz + rc); jj++) for (let ii = Math.floor(cx - rc); ii <= Math.ceil(cx + rc); ii++) {
         if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue;
         const dd = Math.hypot(ii - cx, jj - cz) / rc; if (dd >= 1) continue;
