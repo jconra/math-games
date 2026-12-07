@@ -183,7 +183,9 @@ test('the "2" starts: each beside his own, his untouched, and the first seven ke
     // his own keep every later control at its as-before value
     assert.equal(his.rivers.uneven, 0); assert.equal(his.view.softEdges, false); assert.equal(his.shapes.formSkirt, 0); assert.equal(his.shapes.formLedge, 0); assert.equal(his.shapes.formInside, false);
     // the "2" starts use them
-    assert.ok(two.rivers.uneven > 0 && two.view.softEdges === true && two.rivers.edgeWear === true, id + '-2');
+    // (Red canyons 2 keeps the even wear: the blind critic preferred it so to the version with benches and uneven wear)
+    assert.ok(two.view.softEdges === true && two.rivers.edgeWear === true, id + '-2');
+    if (id !== 'red-canyons') assert.ok(two.rivers.uneven > 0, id + '-2');
     assert.equal(PRESETS.find((p) => p.id === id + '-2').name, PRESETS.find((p) => p.id === id).name + ' 2');
   }
   assert.equal(FIRST.length, 7);
@@ -211,5 +213,5 @@ test('true band colours: every band between the colours picked; off, the bands a
   assert.ok(odd > 3, 'as first written many bands were off the line between the colours (' + odd + ')');
   assert.equal(DEFAULTS.rock.trueBands, true);
   for (const p of FIRST) assert.equal(settingsFor(p.id).rock.trueBands, false, p.id);
-  for (const id of HIS_STARTS) assert.equal(settingsFor(id + '-2').rock.trueBands, true);
+  for (const id of HIS_STARTS) if (id !== 'red-canyons') assert.equal(settingsFor(id + '-2').rock.trueBands, true);
 });

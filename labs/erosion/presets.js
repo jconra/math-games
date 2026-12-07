@@ -146,15 +146,15 @@ for (const id of HIS_STARTS) {
 for (const id of ['layered-wall', 'badlands', 'hoodoos', 'upturned-fins']) merge(PRESETS.find((p) => p.id === id).set, { rivers: { uneven: 0 }, rock: { trueBands: false }, view: { softEdges: false } });
 
 // THE "2" STARTS (2026-12-06): each is the game's maker's own start of the same name with a set of changes laid over
-// it, toward its real place, worked over two rounds with a blind critic. His own stay first, untouched; each "2" sits
+// it, toward its real place, worked over two rounds with a blind critic (Red canyons 2 is the first round's: the critic preferred it). His own stay first, untouched; each "2" sits
 // beside his in the row. They use what his do not: forms by width (with skirts, ledges, clear of the edge), uneven
 // wear, the wearing border, soft colour edges.
 function second(id, name, note, changes) {
   const at = PRESETS.findIndex((p) => p.id === id);
   PRESETS.splice(at + 1, 0, { id: id + '-2', name, note, set: merge(JSON.parse(JSON.stringify(PRESETS[at].set)), changes) });
 }
-second('red-canyons', 'Red canyons 2', "Red canyons taken toward Canyonlands: hard beds standing as cliffs with flat benches between, a pale cap on the high ground only, gullies of mixed sizes, flat silted floors with brush along the washes, quieter reds.",
-  { rivers: { edgeWear: true, uneven: 0.6, deposit: 1.4 }, view: { sat: 0.8, softEdges: true }, colour: { faceBands: 0.5, wetLo: 6.2, siltGreen: 0.8, soil: '#6e5440', scree: '#86583f', clump: 12, trees: true, treeDensity: 0.4, treeSize: 5, blocks: 0, paleAt: 0.5, flatPale: 1 }, rock: { capColour: '#a88f66', band: 55, contrast: 1.3, hardShare: 0.5, trueBands: true }, weather: { billow: 4, billowSize: 60, frost: 0.8, lower: 90 }, crumble: { density: 0.25, size: 7, hard: 89.5, soft: 33, scree: 34, iters: 150 } });
+second('red-canyons', 'Red canyons 2', "Red canyons with a clearer pale cap on the tableland, quieter reds, a border that wears down, smaller fallen rocks and softer colour edges.",
+  { rock: { capColour: '#a88f66' }, rivers: { edgeWear: true }, weather: { billow: 4, billowSize: 60 }, colour: { wetLo: 5.2, siltGreen: 1, faceBands: 0.25, blocks: 0 }, crumble: { density: 0.25, size: 7 }, view: { sat: 0.85, softEdges: true } });
 second('stone-forest', 'Stone forest 2', "Stone forest taken toward Zhangjiajie: separate pale towers several times taller than wide, of mixed heights, each with a ledge part-way up where plants stand, green tops, forest on the floor between.",
   { shapes: { forms: true, formStand: true, formTall: 5.5, formSize: 60, formCount: 0.7, formSpread: 0.2, formSpires: 0, formFloor: 0.12, bumps: 6, bumpSize: 30, formLedge: 0.4, formSkirt: 0 }, weather: { wearOn: false, slotsOn: false }, colour: { topGreen: 1, blocks: 0, wetLo: 2, treeDensity: 1 }, rivers: { edgeWear: true, time: 1.0, uneven: 0.7, n: 1.0 }, rock: { capColour: '#a39c88', hardColour: '#b2aa95', softColour: '#9a927e', stripeColour: '#8a8474', trueBands: true }, rain: { drops: 2, life: 150 }, crumble: { iters: 60, boulders: false }, height: 440, view: { softEdges: true, sat: 0.9, underCap: false } });
 second('buttes', 'Buttes 2', "Buttes taken toward Monument Valley: sheer walls over about half of each butte, on wide sloping skirts of soft rock cut by gullies; a few stout flat-topped spires on their own cones; a plain red floor with a little scrub.",
