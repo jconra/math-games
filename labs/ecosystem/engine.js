@@ -6,19 +6,25 @@
 import { makeSim } from './sim.js';
 import { CELL } from './world.js';
 import { setPath } from './settings.js';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js';
+import { SPECIES, genesOf } from './species.js';
+import { addHerds, fitGenes } from './animals.js';
+import { die, REMOVED } from './behaviour.js';
+import { sicken } from './health.js';
+import { SPEED_SCALE } from './costs.js';
 
 export const BASE = 10;   // steps a second at 1x: a day in 4 seconds, a year in 80
 
 export function makeEngine(post, { budget = 14 } = {}) {
   let sim = null, speed = 2, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
-  let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0, traitSent = [];
+  let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0, traitSent = [], watch = null, lastCard = 0;
   const now = () => performance.now();
   const ch = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
   if (ch) ch.port1.onmessage = () => loop();
   const again = (soon) => { if (soon && ch) ch.port2.postMessage(0); else setTimeout(loop, 6); };
 
   function start(settings) {
-    sim = makeSim(settings); histSent = 0; newsSent = 0; traitSent = []; acc = 0; last = now();
+    sim = makeSim(settings); histSent = 0; newsSent = 0; traitSent = []; watch = null; acc = 0; last = now();
     const w = sim.world;
     post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T });
     sendLand(); sendHist(); sendFrame();
@@ -43,8 +49,26 @@ export function makeEngine(post, { budget = 14 } = {}) {
     for (let i = 0; i < C.length; i++) { dead[i * 4] = C[i].x; dead[i * 4 + 1] = C[i].y; dead[i * 4 + 2] = C[i].meat; dead[i * 4 + 3] = C[i].kg0; }
     for (let i = 0; i < N.length; i++) { nests[i * 4] = N[i].x; nests[i * 4 + 1] = N[i].y; nests[i * 4 + 2] = N[i].alive ? N[i].n : 0; nests[i * 4 + 3] = N[i].lin; }
     let news = null; if (sim.eventN > newsSent) { news = sim.events.slice(-Math.min(sim.events.length, sim.eventN - newsSent)); newsSent = sim.eventN; }
-    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length, buf, dead, nests, news, tps: speed * BASE }, [buf.buffer, dead.buffer, nests.buffer]);
+    // (the animal being watched: everything its card shows, a few times a second)
+    let card = null; if (watch && now() - lastCard > 120) { card = cardOf(watch); lastCard = now(); }
+    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length, buf, dead, nests, news, card, tps: speed * BASE }, [buf.buffer, dead.buffer, nests.buffer]);
     lastFrame = now();
+  }
+  function cardOf(a) {
+    const t = a.target, L = sim.lines;
+    return { id: a.id, lin: a.lin, k: a.k, name: L[a.lin].name, sex: a.sex, age: (sim.tick - a.born) / TPY, life: a.lifeSteps / TPY, grow: a.grow, kg: a.m, adultKg: a.adult, alive: a.alive, cause: a.cause,
+      energy: a.energy / a.eMax, water: a.water, tired: a.tired, wind: a.wind, health: a.health, state: a.state, why: a.why, u: [a.uFear, a.uThirst, a.uHunger, a.uRest, a.uMate],
+      kmh: a.vtop * a.slow / SPEED_SCALE, restDay: a.restStep * TPD, reserveDays: a.energy / (a.restStep * TPD),
+      hurt: { bleed: a.bleed > 0, leg: a.leg, jaw: a.jaw, ribs: a.ribs, limp: a.limp, lost: a.lostWeapon, wound: a.wound, sick: a.sick / TPD, immune: sim.tick < a.immuneUntil && a.sick === 0, worms: a.worms, scars: a.scars },
+      fam: { mom: a.mom, dad: a.dad, kids: a.kids, gen: a.gen, young: a.dependents, eggs: a.nest ? a.nest.n : 0, gravid: a.gravid > 0, kills: a.kills, withMom: !!a.momRef },
+      target: t && t.alive ? { id: t.id, name: L[t.lin].name, kg: t.m, young: t.grow < 1 } : null, genes: Array.from(a.g), x: a.x, y: a.y, herd: a.herdN };
+  }
+  // (a species brought in by hand: a herd of it at a place, or spread over the map; a species that had died out comes back as a new line)
+  function addSpecies(k, n, at) {
+    let lin = -1; for (const l of sim.lines) if (l.k === k && l.ended < 0 && l.parent < 0) lin = l.id;
+    if (lin < 0) { const again = sim.lines.some((l) => l.k === k); lin = sim.addLine(k, -1, SPECIES[k].name + (again ? ' (brought back)' : '')); }
+    const made = addHerds(sim, k, lin, sim.lines[lin].base, n, at); sim.lines[lin].n += made.length;
+    sim.note(made.length + ' ' + sim.lines[lin].name + (made.length === 1 ? '' : 's') + ' added by hand');
   }
   function loop() {
     if (!sim) { running = false; return; }
@@ -70,6 +94,24 @@ export function makeEngine(post, { budget = 14 } = {}) {
     else if (m.type === 'speed') { speed = m.v; acc = 0; }
     else if (m.type === 'pause') { paused = !!m.on; last = now(); sendFrame(); }
     else if (m.type === 'set') { setPath(sim.S, m.path, m.value); }
+    else if (m.type === 'watch') { watch = m.id ? sim.animals.find((a) => a.id === m.id) || null : null; lastCard = 0; sendFrame(); }
+    else if (m.type === 'add') { addSpecies(m.k, m.n, m.at); sendHist(true); sendFrame(); }
+    else if (m.type === 'remove') {
+      if (m.id) { const a = sim.animals.find((x) => x.id === m.id); if (a) die(sim, a, REMOVED); }
+      else { let n = 0; for (const a of sim.animals) if (a.k === m.k) { die(sim, a, REMOVED); n++; } for (const nest of sim.nests) if (nest.k === m.k) nest.n = 0; sim.note(n + ' ' + SPECIES[m.k].name + (n === 1 ? '' : 's') + ' removed by hand'); }
+      sim.animals = sim.animals.filter((a) => a.alive); sendFrame();
+    }
+    else if (m.type === 'feed') {
+      // (plants put back by hand: every layer filled within a few cells of the place)
+      const w = sim.world, cx = Math.floor(m.x / CELL), cy = Math.floor(m.y / CELL), R = 5;
+      for (let y = Math.max(0, cy - R); y <= Math.min(w.H - 1, cy + R); y++) for (let x = Math.max(0, cx - R); x <= Math.min(w.W - 1, cx + R); x++) {
+        if (Math.hypot(x - cx, y - cy) > R || w.type[y * w.W + x] !== LAND) continue;
+        for (const l of [LOW, SHRUB, HIGH]) w.amt[l][y * w.W + x] = w.cap[l][y * w.W + x] * sim.S.world.plants;
+      }
+      sendLand();
+    }
+    else if (m.type === 'move') { const a = sim.animals.find((x) => x.id === m.id); if (a && sim.world.type[sim.world.cellAt(m.x, m.y)] !== 1) { a.x = m.x; a.y = m.y; a.homeX = m.x; a.homeY = m.y; a.cell = sim.world.cellAt(m.x, m.y); a.bank = sim.world.bank[a.cell]; a.thinkAt = sim.tick; sendFrame(); } }
+    else if (m.type === 'sicken') { const a = sim.animals.find((x) => x.id === m.id); if (a) { a.immuneUntil = 0; sicken(sim, a); sim.note('A sickness was started by hand in a ' + sim.lines[a.lin].name); } }
     else if (m.type === 'rename') { if (sim.lines[m.id] && m.name) sim.lines[m.id].name = String(m.name).slice(0, 40); sendHist(true); }
     else if (m.type === 'cost') { sim.T[m.key] = m.value; sim.S.costs[m.key] = m.value; sim.refit(); }
   };
