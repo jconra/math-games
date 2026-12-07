@@ -1,0 +1,83 @@
+// THE LEAF PICTURES a style's atlas can hold, and where each one sits. Plain numbers, no drawing: the grower needs them to
+// place a card's corners on its picture, the painters (paint.js) to know where to paint. The atlas is packed from the
+// pictures a page actually uses, so a game with five plants carries a small atlas and the lab, with all of them, a big one.
+// Every cell starts on a multiple of 64 pixels, so the small copies (mipmaps) of neighbours stay apart until they are a
+// pixel or two across.
+//   anchor: where the picture's stalk is: 'c' the middle, 'b' the middle of the bottom edge, 'l' the middle of the left edge
+export const CELLS = {
+  // leaf clumps: a twig's worth of leaves, the sky showing between them
+  oak:       { w: 512, h: 512, anchor: 'c', what: 'Oak leaves: lobed, in a clump on its twigs' },
+  oak2:      { w: 512, h: 512, anchor: 'c', what: 'Oak leaves, a looser clump' },
+  beech:     { w: 512, h: 512, anchor: 'c', what: 'Beech: plain oval leaves' },
+  poplar:    { w: 512, h: 512, anchor: 'c', what: 'Poplar: small triangle leaves, close together' },
+  birch:     { w: 512, h: 512, anchor: 'c', what: 'Birch: leaves on thin hanging strands' },
+  round:     { w: 512, h: 512, anchor: 'c', what: 'Aspen: round leaves on long stalks' },
+  narrow:    { w: 512, h: 512, anchor: 'c', what: 'Narrow leaves (willow, olive, eucalyptus)' },
+  bush:      { w: 512, h: 512, anchor: 'c', what: 'Bush leaves: small ovals, thick' },
+  bush2:     { w: 512, h: 512, anchor: 'c', what: 'Bush leaves: small triangles' },
+  dense:     { w: 512, h: 512, anchor: 'c', what: 'A thick mass of leaves (the shaded inside of a crown)' },
+  // needles and scales
+  spruce:    { w: 512, h: 512, anchor: 'l', what: 'A flat spruce or fir branch from above' },
+  spruce2:   { w: 512, h: 512, anchor: 'l', what: 'A flat spruce branch, a second one' },
+  spruceTop: { w: 512, h: 512, anchor: 'b', what: 'The pointed top of a spruce, from the side' },
+  pine:      { w: 512, h: 512, anchor: 'b', what: 'Pine needles in brushes at the shoot ends' },
+  pine2:     { w: 512, h: 512, anchor: 'b', what: 'Pine needles, a fuller brush' },
+  ponderosa: { w: 512, h: 512, anchor: 'b', what: 'Long pine needles in big open brushes (ponderosa)' },
+  scale:     { w: 512, h: 512, anchor: 'b', what: 'Juniper: cord-like scale leaves in a dense spray, a few berries' },
+  bracken:   { w: 512, h: 512, anchor: 'b', what: 'Bracken: a fan of small fronds' },
+  // small single things
+  sage:      { w: 256, h: 256, anchor: 'b', what: 'Sagebrush: a sprig of small silver leaves' },
+  heart:     { w: 256, h: 256, anchor: 'b', what: 'One big heart-shaped leaf with its veins' },
+  whorl:     { w: 256, h: 256, anchor: 'c', what: 'A ring of thin green branchlets (horsetail), from above' },
+  bloom:     { w: 256, h: 256, anchor: 'c', what: 'A small open flower, from above' },
+  head:      { w: 320, h: 320, anchor: 'c', what: 'A sunflower head: the seed disc and its ring of petals' },
+  cone:      { w: 320, h: 320, anchor: 'b', what: 'A cone and a spore cone (small parts)' },
+  // fronds: the rib runs left to right through the middle
+  cycad:     { w: 1024, h: 256, anchor: 'l', what: 'A cycad frond: stiff narrow leaflets like a comb' },
+  palm:      { w: 1024, h: 256, anchor: 'l', what: 'A palm frond: long leaflets that sweep toward the tip' },
+  fern:      { w: 1024, h: 320, anchor: 'l', what: 'A fern frond: leaflets on leaflets' },
+  // grass tufts, for three crossed cards
+  tuftShort:  { w: 384, h: 256, anchor: 'b', what: 'Grass tuft: short and thick' },
+  tuftTall:   { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: tall, arching' },
+  tuftDry:    { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: dry, some blades bent over' },
+  tuftSeed:   { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: gone to seed' },
+  tuftFlower: { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: with wild flowers' },
+  clover:     { w: 384, h: 192, anchor: 'b', what: 'Low ground leaves (clover)' },
+};
+export const CELL_NAMES = Object.keys(CELLS);
+const SIZES = [[1024, 1024], [2048, 1024], [2048, 2048], [4096, 2048], [4096, 4096]];
+// Pack the named pictures (all of them if none are named) into the smallest atlas that holds them: tallest first, each
+// into the first shelf with room. `scale` 1 is full size; 0.5 halves every picture (a quarter of the memory).
+//   -> { width, height, scale, names, px: { name: { x, y, w, h } }, uv: { name: [u0, v0, u1, v1] } }   (v grows down the picture)
+export function packCells(names = CELL_NAMES, scale = 1) {
+  const list = [...new Set(names)].map((n) => { if (!CELLS[n]) throw new Error('Flora: no leaf picture called "' + n + '"'); return n; })
+    .sort((a, b) => CELLS[b].h - CELLS[a].h || CELLS[b].w - CELLS[a].w || (a < b ? -1 : 1));
+  for (const [W, H] of SIZES) {
+    const shelves = [], at = {}; let top = 0, ok = true;
+    for (const n of list) {
+      const c = CELLS[n];
+      let s = shelves.find((q) => q.h >= c.h && q.x + c.w <= W);
+      if (!s) { s = { y: top, h: c.h, x: 0 }; top += c.h; if (top > H || c.w > W) { ok = false; break; } shelves.push(s); }
+      at[n] = { x: s.x, y: s.y, w: c.w, h: c.h }; s.x += c.w;
+    }
+    if (!ok) continue;
+    const px = {}, uv = {}, w = Math.round(W * scale), h = Math.round(H * scale), inset = 1.5;
+    for (const n of list) {
+      const c = at[n], q = px[n] = { x: Math.round(c.x * scale), y: Math.round(c.y * scale), w: Math.round(c.w * scale), h: Math.round(c.h * scale) };
+      uv[n] = [(q.x + inset) / w, (q.y + inset) / h, (q.x + q.w - inset) / w, (q.y + q.h - inset) / h];
+    }
+    return { width: w, height: h, scale, names: list, px, uv };
+  }
+  throw new Error('Flora: too many leaf pictures for one atlas');
+}
+// THE BARK: its own picture, strips side by side, each 128 wide, repeating top to bottom and round the trunk.
+export const BARK = { w: 1024, h: 1024, strip: 128 };
+export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus'];
+export const BARK_WHAT = {
+  oak: 'Oak: long ridges and deep furrows', plates: 'Pine: big flat plates with dark cracks', birch: 'Birch and aspen: pale, with dark marks',
+  fibre: 'Stringy bark (juniper, cedar, tree fern)', rings: 'Palm: rings where old fronds fell', scales: 'Cycad: diamond-shaped leaf bases',
+  stem: 'A green jointed stem (horsetail, bamboo)', cactus: 'Cactus skin: one rib, with its spines',
+};
+// how much bark, in metres, one strip's width covers round a trunk (a thick trunk wraps the strip round more than once)
+export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9 };
+export function barkIndex(name) { const i = BARKS.indexOf(name); if (i < 0) throw new Error('Flora: no bark called "' + name + '"'); return i; }
