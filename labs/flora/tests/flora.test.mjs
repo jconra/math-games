@@ -238,11 +238,12 @@ test('head cards: a busy head is crossed cards at every tier; any head is a card
   assert.equal(tris('thistle', 1), 6, 'a thistle: three crossed cards'); assert.equal(tris('thistle', 0.3), 4); assert.equal(tris('thistle', 0.05), 2);
   assert.equal(tris('lupine', 1), 6, 'a whole lupine spike: three tall crossed cards'); assert.equal(tris('paintbrush', 1), 6); assert.equal(tris('yucca', 1), 6);
   assert.equal(tris('yarrow', 1), 10, 'yarrow: two crossed cards under a plate of six triangles');
-  for (const name of ['rose', 'marigold', 'magnolia', 'sunflower', 'daisy', 'wildRose', 'columbine', 'violet', 'snowdrop']) {
+  assert.equal(tris('marigold', 1), 8, 'a marigold is cards at every tier (its pompom reads better painted): a cone and two crossed cards');
+  for (const name of ['rose', 'magnolia', 'sunflower', 'daisy', 'wildRose', 'columbine', 'violet', 'snowdrop']) {
     const card = tris(name, 0.5), full = tris(name, 1); assert.ok(card <= 8 && card >= 2, `${name} below the top tier: ${card} triangles`); assert.ok(full >= 40, `${name} modelled: ${full}`);
   }
   // the tiers of a whole plant: Normal never models a head
-  for (const id of ['roseBush', 'balsamroot', 'marigold', 'columbine']) { const n = growPlant(RECIPE[id], { quality: 'normal', light: false }), g2 = growPlant(RECIPE[id], { quality: 'gaming', light: false }); assert.ok(n.detail <= 0.5 && n.triangles < g2.triangles * 0.5, `${id}: normal ${n.triangles}, gaming ${g2.triangles}`); }
+  for (const id of ['roseBush', 'balsamroot', 'columbine']) { const n = growPlant(RECIPE[id], { quality: 'normal', light: false }), g2 = growPlant(RECIPE[id], { quality: 'gaming', light: false }); assert.ok(n.detail <= 0.5 && n.triangles < g2.triangles * 0.5, `${id}: normal ${n.triangles}, gaming ${g2.triangles}`); }
 });
 
 test('blossom by the cardful: a tree in blossom is covered in blossom cards, few leaves; a socket on an oak shows; in leaf after', () => {

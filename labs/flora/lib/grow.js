@@ -753,7 +753,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
     // on an oak) it is drawn as the leaf masses are: lumps of cards, each card a painted bunch of many flowers, at the tip
     // of every chosen twig and back along it, standing out at the surface of any leaf mass it grows in. So a tree in
     // blossom is a cloud of it, seen from across a field, in the plant's own draw call, thinned by the detail like leaves.
-    if (sock.as ? sock.as === 'cloud' : f.size < H * 0.02) {
+    if (sock.as ? sock.as === 'cloud' : f.size < H * 0.03) {
       const C = f.colours, ring = f.shape === 'ring', puff = (sock.puff ?? 0.05) * H, open = stage < 0.4 ? 0.55 : clamp(2 - stage, 0, 1);
       const rule = { type: 'blossom', count: Math.max(2, Math.round((sock.count ?? 5) * open)), size: (sock.card ?? 0.075) * H, cells: [ring ? 'corymb' : 'blossom'], leaf: { a: stage < 0.4 ? mixH(C.base, C.back, 0.35) : C.base, b: C.tip, c: ring ? C.centre2 : C.centre2, mute: 0 }, flat: 0.9, turn: 0.4, cup: 0.12, twigs: false };
       for (const A of ends) {
@@ -901,7 +901,7 @@ export function growPlant(recipe, opts = {}) {
   const cv = (opts.vary ?? 1) * (recipe.colourVary ?? COLOUR_VARY);
   if (cv > 0) {
     const Rc = stream(hash(seed, 211)), draw = (m) => ({ k: 1 + cv * m * Rc.range(-1, 1), w: cv * 0.35 * Rc.range(-1, 1), g: cv * 0.8 * Rc() * Rc() }), leafS = draw(1), barkS = draw(1.3);          // (bark differs more from tree to tree than leaves do)
-    for (let i = 0; i < geo.n; i++) { const s = geo.w[i * 4 + 3] >= 200 ? barkS : leafS, o = i * 4; for (const arr of [geo.a, geo.b, geo.c]) { const ch = [arr[o] * (1 + s.w), arr[o + 1], arr[o + 2] * (1 - s.w)], lum = 0.3 * ch[0] + 0.59 * ch[1] + 0.11 * ch[2]; for (let q = 0; q < 3; q++) arr[o + q] = clamp(Math.round((ch[q] + (lum - ch[q]) * s.g) * s.k), 0, 255); } }
+    for (let i = 0; i < geo.n; i++) { const s = geo.w[i * 4 + 3] >= 200 ? barkS : leafS, o = i * 4; for (const arr of [geo.a, geo.b, geo.c]) { const pale = 1 - smooth(150, 225, Math.min(arr[o], arr[o + 1], arr[o + 2])), ch = [arr[o] * (1 + s.w * pale), arr[o + 1], arr[o + 2] * (1 - s.w * pale)], lum = 0.3 * ch[0] + 0.59 * ch[1] + 0.11 * ch[2]; for (let q = 0; q < 3; q++) arr[o + q] = clamp(Math.round((ch[q] + (lum - ch[q]) * s.g) * s.k), 0, 255); } }
   }
   // ---- bounds, and the bend-in-the-wind weight (it grows with height)
   const n = geo.n, pos = geo.pos; let H = 0.001, rad = 0.001, yMin = 0;
