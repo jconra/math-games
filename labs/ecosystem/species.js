@@ -1,7 +1,9 @@
 // THE SPECIES, AS DATA. A species is a record: a starting value for each of the 30 traits (every animal starts within
 // `spread` of it), what it eats, its weapon (which decides the injury it deals), and how it is drawn. Adding a species
 // is adding a record here; nothing else in the lab knows any species by name.
-// Four are switched on at the start (the design's four); the rest can be added from the lab.
+// Six are switched on at the start: the design's four (Runner, Three-horn, Raptor, Tyrant) and, since round two's
+// batches, the Duck-bill and the Dome-head, which give the tyrant prey of its size: with them it lasted 50 years in 72 to
+// 89% of runs against 22 to 39% without. The rest can be added from the lab.
 //   g: the 30 traits in traits.js's order:
 //     size armour attack speed stamina reach fat insulation | daySight nightSight smell hearing camouflage |
 //     intelligence memory boldness caution herding territory | immunity healing | dietRange digestion thrift |
@@ -65,12 +67,12 @@ export const SPECIES = [
     g: [kg(4000), .50, .65, .25, .30, .25, .40, .10, .45, .15, .45, .35, .15, .10, .25, .65, .30, .35, .10, .45, .45, .30, .65, .45, .35, .15, .50, .50, .65, .40],
     eats: { shrub: 1, low: 0.6 }, stretch: { high: 0.2 }, weapon: 'spikes',
     look: [.25, .35, .65, .15, .25, .45, .35], shape: { legs: 4, body: 0.44, plates: true, spikes: true } },
-  { id: 'duckbill', name: 'Duck-bill', like: 'a duck-billed herd animal, a hadrosaur', on: false, start: 120, meat: false,
+  { id: 'duckbill', name: 'Duck-bill', like: 'a duck-billed herd animal, a hadrosaur', on: true, start: 120, meat: false,
     way: 'Big herds and loud warning calls; eats most plants.',
     g: [kg(3000), .10, .20, .55, .55, .50, .40, .10, .60, .20, .50, .85, .15, .35, .45, .20, .65, .95, .05, .40, .45, .50, .70, .40, .60, .60, .45, .50, .60, .50],
     eats: { low: 0.8, shrub: 0.9, high: 0.5 }, stretch: {}, weapon: 'kick',
     look: [.45, .50, .65, .45, .09, .55, .50], shape: { legs: 4, body: 0.38, crest: true } },
-  { id: 'domehead', name: 'Dome-head', like: 'a dome-headed plant eater, a pachycephalosaur', on: false, start: 120, meat: false,
+  { id: 'domehead', name: 'Dome-head', like: 'a dome-headed plant eater, a pachycephalosaur', on: true, start: 120, meat: false,
     way: 'Low plants; butts heads over mates and ground.',
     g: [kg(400), .25, .45, .60, .50, .20, .30, .25, .65, .20, .45, .55, .30, .30, .35, .65, .45, .50, .45, .45, .50, .40, .50, .40, .40, .30, .40, .45, .60, .50],
     eats: { low: 1, shrub: 0.5 }, stretch: { insects: 0.5 }, weapon: 'headbutt',

@@ -35,7 +35,7 @@ if (Q.get('worker') === '0') {
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js?v=4', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=5', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -161,8 +161,9 @@ builders.run = (body) => {
   sec.append(seedRow, row(again), note); body.append(sec);
   // ready-made starts: a few whole sets of settings to begin an experiment from
   const startsG = group('Ready-made starts', true, 'Each starts a new run with its own settings.');
-  const STARTS = [['As it comes', 'The four starting species with every steadier on.', {}],
-    ['No hunters', 'Only the two plant eaters: what the plants alone can hold.', { species: { raptor: { on: false }, tyrant: { on: false } } }],
+  const STARTS = [['As it comes', 'The six starting species with every steadier on.', {}],
+    ['The first four', 'Only round one\'s four: Runner, Three-horn, Raptor, Tyrant. The tyrant seldom lasts on these alone.', { species: { duckbill: { on: false }, domehead: { on: false } } }],
+    ['No hunters', 'Only the plant eaters: what the plants alone can hold.', { species: { raptor: { on: false }, tyrant: { on: false } } }],
     ['Cut-off banks', 'No river crossings and bigger random changes: the two banks drift apart and new species come sooner.', { world: { fords: 0 }, genetics: { mutation: 0.045, splitDistance: 0.05 } }],
     ['No steadiers', 'Refuges, resting hunters, herds and seasons all off: watch the swings.', { balance: { refuges: false, fullRest: false, herds: false }, world: { seasons: 0, rainMove: 0 } }],
     ['Everything', 'All fifteen species at once.', { species: Object.fromEntries(SPECIES.map((sp) => [sp.id, { on: true, n: Math.round(sp.start * (sp.on ? 1 : 0.6)) }])) }]];

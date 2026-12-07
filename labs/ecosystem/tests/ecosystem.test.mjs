@@ -89,9 +89,9 @@ test('founders start within their species\' spread; gene distance is 0 for twins
   const a = new Float32Array(NG).fill(0.4), b = new Float32Array(NG).fill(0.5);
   assert.equal(distance(a, a), 0); assert.ok(Math.abs(distance(a, b) - 0.1) < 1e-6); assert.equal(distance(a, b), distance(b, a));
 });
-test('every species is a full record: 30 traits, a diet, a weapon, a look; four start switched on', () => {
+test('every species is a full record: 30 traits, a diet, a weapon, a look; six start switched on', () => {
   assert.equal(TRAITS.length, 30); assert.ok(SPECIES.length >= 12 && SPECIES.length <= 24);
-  assert.deepEqual(SPECIES.filter((s) => s.on).map((s) => s.id), ['runner', 'horned', 'raptor', 'tyrant']);
+  assert.deepEqual(SPECIES.filter((s) => s.on).map((s) => s.id), ['runner', 'horned', 'raptor', 'tyrant', 'duckbill', 'domehead']);
   for (const s of SPECIES) { assert.equal(s.g.length, 30); assert.equal(s.look.length, 7); assert.ok(Object.keys(s.eats).length > 0); for (const v of s.g) assert.ok(v >= 0 && v <= 1); }
 });
 
@@ -426,7 +426,7 @@ test('distance keeps groups apart, and so does one of them going over to the nig
 });
 test('the yearly look records every species\' average and spread for each gene', () => {
   const sim = makeSim({ seed: 4, world: { w: 96 } }), t = sim.hist.traits;
-  assert.equal(sim.hist.years, 1); assert.equal(t.length, 4); assert.equal(t[0].rows[0].length, NG * 2);
+  assert.equal(sim.hist.years, 1); assert.equal(t.length, 6); assert.equal(t[0].rows[0].length, NG * 2);
   assert.ok(Math.abs(t[0].rows[0][G.speed] - SPECIES[0].g[G.speed]) < 0.01, 'the runners\' average speed gene is their species\''); assert.ok(t[0].rows[0][NG + G.speed] > 0.005 && t[0].rows[0][NG + G.speed] < 0.03, 'with the starting spread');
 });
 
