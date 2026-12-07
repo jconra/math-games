@@ -11,7 +11,7 @@ import { makePipeline, STAGES } from './pipeline.js?v=15';
 import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=14';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=19';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=19';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -611,6 +611,8 @@ function blockFloor(out) {
 // edge, where the far plain lies)
 const colourOn = () => !!(S.view.sky || S.view.horizon || S.view.sunShadow > 0 || S.view.deepShade > 0 || S.view.bounce > 0 || S.colour.scrub > 0 || S.view.farHaze > 0);
 let floorOf = null, floorKey = null;
+// (the small kinds laid round the camera with "Scrub": dry grass tufts and sage)
+const COVER_KINDS = ['tuftDry', 'sagebrush'];
 function floorInfo() {
   const A = PL.K.vegPx, H = PL.K.hgt7, N = PL.K.n;
   if (!A || !H || H.length !== N * N) return null;
@@ -643,7 +645,7 @@ function draw() {
     sunCol: S.view.warm === false ? [1, 0.94, 0.84] : [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)],
     haze: S.view.warm === false ? [0.70, 0.77, 0.86] : [0.68, 0.70, 0.86], warm: S.view.warm !== false, softLines: S.view.softLines !== false, sideTex: S.view.sideTex !== false, softEdges: !!S.view.softEdges, facets: S.crumble.facets !== false,
     mist: S.view.mist || 0, sat: S.view.sat ?? 1, mistTop: (S.view.mistTop ?? 0.4) * S.height, capZ: S.view.underCap !== false && S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
-    floor: C4 && S.view.horizon && F ? F.y - 0.5 : blockFloor(out), strata: S.view.strata, colour, sunEl: S.view.sunEl, sunAz: S.view.sunAz, phone, floraFar: C4 ? S.view.plantReach || 0 : 0 });
+    floor: C4 && S.view.horizon && F ? F.y - 0.5 : blockFloor(out), strata: S.view.strata, colour, cover: C4 ? { kinds: COVER_KINDS, heights: COVER_KINDS.map((k) => FLORA_HEIGHT[k]) } : null, sunEl: S.view.sunEl, sunAz: S.view.sunAz, phone, floraFar: C4 ? S.view.plantReach || 0 : 0 });
 }
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;

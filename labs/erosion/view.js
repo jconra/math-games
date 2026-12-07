@@ -406,19 +406,24 @@ vec4 scrubAt(vec2 xz, float dens, float fpx) {
   const float SQ = 7.0; vec2 g = floor(xz / SQ); float best = 9.0, rr = 1.0, kind = 0.0; vec2 bp = vec2(0.0);
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 c = ivec2(g) + ivec2(i, j);
     if (hash1(c, 611u) > dens) continue;
-    float r = 0.6 + 1.9 * hash1(c, 614u) * hash1(c, 616u); vec2 pt = (vec2(c) + 0.15 + 0.7 * vec2(hash1(c, 612u), hash1(c, 613u))) * SQ;
+    float r = 0.6 + 2.4 * hash1(c, 614u) * hash1(c, 616u); vec2 pt = (vec2(c) + 0.15 + 0.7 * vec2(hash1(c, 612u), hash1(c, 613u))) * SQ;
     float d = length(xz - pt) / r; if (d < best) { best = d; rr = r; kind = hash1(c, 615u); bp = pt; } }
   vec2 sd = normalize(uSun.xz + 1e-5); float sl = clamp(0.5 / max(uSun.y, 0.2), 0.6, 1.6);
   float sh = 9.0; if (best < 9.0) { vec2 v = (xz - bp) / rr; float al = dot(v, sd); vec2 pr = v - sd * clamp(al, -sl, 0.0); sh = length(pr); }
   float bl = max(fpx / rr, 0.04);
   float dot1 = 1.0 - smoothstep(1.0 - 2.0 * bl - 0.25, 1.0 + bl, best), shd = (1.0 - smoothstep(0.5 - bl, 1.1 + bl, sh)) * (1.0 - dot1);
   // (far: the tint they add up to; a bush covers pi r^2 of a square's 49 m^2, r^2 about 1.6 on average)
-  float far = smoothstep(0.7, 2.6, fpx), cov = dens * 0.16;
+  float far = smoothstep(1.6, 5.0, fpx), cov = dens * 0.16;
   return vec4(mix(dot1, cov, far), mix(shd, cov * 0.8, far), kind, 0.0);
 }`;
 const C4_SCRUB = `
   if (uScrub > 0.0 && uBaked == 1) {
     float vg = texture(uAlb, vUv).a, gentle = smoothstep(0.78, 0.92, ny);
+    // (the ground close by: sand mottled at a few sizes and small dark stones, faded where a pixel is too big for them)
+    if (gentle > 0.0 && fp < 0.6) { float k = gentle * (1.0 - smoothstep(0.15, 0.6, fp));
+      float g1 = gnoise(P3.xz / 0.45, 631u), g2 = gnoise(P3.xz / 1.7, 632u), g3 = gnoise(P3.xz / 6.0, 633u), st = gnoise(P3.xz / 0.13, 634u) + 0.5 * gnoise(P3.xz / 0.05, 635u);
+      alb *= 1.0 + k * (0.07 * g1 + 0.08 * g2 + 0.07 * g3) - k * 0.22 * smoothstep(0.55, 0.75, st) * (1.0 - smoothstep(0.03, 0.12, fp));
+      nrm = normalize(nrm + k * vec3(g1 * 0.1 + g2 * 0.06, 0.0, g2 * 0.1 - g1 * 0.05)); }
     if (gentle > 0.0) { float dens = uScrub * (0.2 + 0.8 * smoothstep(0.02, 0.5, vg));
       vec4 sc = scrubAt(P3.xz, dens, fp) * smoothstep(uScrubNear * 0.45, uScrubNear * 0.85, camD);
       vec3 bush = sc.z < 0.45 ? vec3(0.17, 0.21, 0.12) * (0.85 + 0.3 * sc.z) : vec3(0.36, 0.39, 0.27) * (0.8 + 0.4 * sc.z);
@@ -1032,7 +1037,10 @@ export function makeView(G) {
     const real = !!(o.flora && o.floraKinds && o.floraKinds.length && d.baked && d.trees && o.showTrees);
     if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=7').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
     floraStats = { on: real, loading: real && !floraMod, trees: 0, triangles: 0, calls: 0 };
-    if (real && floraMod && (o.mode === 0 || o.mode === 1)) { floraMod.draw(d.trees, o.floraKinds, d, o, sun, setU); floraStats = { on: true, loading: false, ...floraMod.stats() }; }
+    if (real && floraMod && (o.mode === 0 || o.mode === 1)) { floraMod.draw(d.trees, o.floraKinds, d, o, sun, setU);
+      // ("Scrub", "Buttes in colour": the ground cover round the camera, laid out by the graphics card)
+      if (c4 && c4.scrub > 0 && o.cover && o.cover.kinds.length) floraMod.cover(o.cover.kinds, o.cover.heights, d, o, sun, setU, { amount: c4.scrub });
+      floraStats = { on: true, loading: false, ...floraMod.stats() }; }
     trees(d.baked && d.trees && o.showTrees && !real ? d.trees : null);
     if (treesOf && treesOf.length && (o.mode === 0 || o.mode === 1)) {
       gl.useProgram(tprog.p);

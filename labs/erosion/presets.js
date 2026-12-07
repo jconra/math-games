@@ -255,5 +255,5 @@ second('buttes-2', 'buttes-colour', 'Buttes in colour', "The Buttes' own land un
 merge(PRESETS.find((p) => p.id === 'buttes-colour').set, {
   rock: { hardColour: '#8c4a34', softColour: '#93533a', stripeColour: '#5e3226', capColour: '#8a4a33' },
   colour: { green: 1, wetLo: 3.6, siltGreen: 0.7, clump: 12, floorDark: 0.5, soil: '#a65c3c', scree: '#a0664a', grass: '#56603a',
-    flora: true, floraKinds: 'juniper,sagebrush', floraDark: 0.6, treeDensity: 1, treeSize: 2, treesMost: 250000, scrub: 0.7 },
-  view: { sky: true, skyCloud: 0.22, skyCloudSize: 1.3, horizon: true, farHaze: 0.85, sunShadow: 1, deepShade: 0.6, bounce: 0.7, plantReach: 800, sunEl: 16, contrast: 0.7 } });
+    flora: true, floraKinds: 'juniper,sagebrush', floraDark: 1, floraDeep: 1, treeDensity: 1, treeSize: 2, treesMost: 300000, scrub: 0.9 },
+  view: { sky: true, skyCloud: 0.26, skyCloudSize: 1.5, horizon: true, farHaze: 0.95, sunShadow: 1, deepShade: 0.6, bounce: 0.7, plantReach: 800, sunEl: 13, sunAz: 125, contrast: 0.7, sat: 1 } });
