@@ -14,7 +14,7 @@ export const LINK = 60, PART = 3, SPLIT_MOST = 6, EVERY = 2 * TPD;
 const BUCKET = 64;
 
 // (one look: for each kind, each animal's group, by union of neighbours within LINK)
-function groupsNow(sim) {
+export function groupsNow(sim) {
   const A = sim.animals, n = A.length, parent = new Int32Array(n);
   for (let i = 0; i < n; i++) parent[i] = i;
   const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
