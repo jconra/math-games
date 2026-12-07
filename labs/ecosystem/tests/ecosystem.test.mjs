@@ -11,7 +11,7 @@ import { founder, inherit, distance } from '../genetics.js?v=11';
 import { tableWith } from '../costs.js?v=11';
 import * as C from '../costs.js?v=11';
 import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=11';
-import { CAUSES, gapOf, makeCall, callReachOf, makeGrid } from '../behaviour.js?v=11';
+import { CAUSES, gapOf, makeCall, callReachOf, makeGrid, die } from '../behaviour.js?v=11';
 import { kindIndex } from '../species.js?v=11';
 import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=11';
 import { findSplit, yearly } from '../lineage.js?v=11';
@@ -792,4 +792,109 @@ test('family groups: a young one stays back while its mother hunts, and comes to
   assert.ok(dist(kid, { x: x + 10, y }) < 30, 'it stayed back while she chased: ' + dist(kid, { x: x + 10, y }).toFixed(0));
   mum.state = 0; mum.target = null; mum.thinkAt = sim.tick; kid.thinkAt = sim.tick; run(sim, 30, () => { mum.x = x + 200; mum.y = y; return false; });
   assert.ok(dist(kid, mum) < 80, 'and went to her when she was done: ' + dist(kid, mum).toFixed(0));
+});
+
+// ---------------------------------------------------------------- round five: hunger drives the hunt, a hunter that learns ----
+// (a tyrant, a half-grown three-horn it could take 80 units off, and a carcass that would fill half its hunger 60 units the other way)
+function carcassOrHunt(costs, energy, pay = 1) {
+  const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 6), T = sim.T;
+  const rex = put(sim, 'tyrant', x, y), half = put(sim, 'horned', x + 80, y + 40, 0.7); half.energy = half.eMax;
+  rex.energy = rex.eMax * 0.25; rex.water = 1; rex.tired = 0; rex.carcPay = pay;
+  const need = (rex.eMax - rex.energy) / (T.meatValue * 0.8);   // (the carcass is sized against the hungry tyrant's hunger)
+  rex.energy = rex.eMax * energy;
+  const c = { x: x - 60, y, bank: rex.bank, meat: need * 0.5, kg0: need * 0.5, lin: half.lin, k: half.k, born: sim.tick, sick: false, len: 4, by: -1, open: true }; sim.carcasses.push(c);
+  let did = null; run(sim, 30, () => { if (rex.state === STALK || rex.state === CHASE) did = 'hunt'; else if (rex.food === c) did = 'carcass'; return did !== null; });
+  return { did, why: rex.why, sim, rex };
+}
+test('hunger drives the hunt: a starving tyrant leaves a carcass that would only half fill it for prey it can take; a fed one takes the carcass; with the rule off the carcass always wins', () => {
+  const hungry = carcassOrHunt({ hungerHunt: 1 }, 0.25), fed = carcassOrHunt({ hungerHunt: 1 }, 0.75), off = carcassOrHunt({}, 0.25);
+  assert.equal(hungry.did, 'hunt', 'starving, it hunts'); assert.equal(hungry.why, 44, 'and says why');
+  assert.equal(fed.did, 'carcass', 'fed, it scavenges'); assert.equal(off.did, 'carcass', 'with the rule off it goes to the carcass');
+  assert.ok(hungry.sim.tally[hungry.rex.k].huntsOver >= 1, 'the log counts a hunt chosen over a carcass');
+});
+test('hunger drives the hunt: the hungrier, the more it risks (a riskier prey is worth it to a starving hunter, not to a fed one)', () => {
+  // (a grown three-horn, bold and armed: a tyrant at 70% leaves it alone; starving, with the rule, it tries)
+  const tries = (costs, energy) => { const sim = stage({ costs }), [x, y] = landSpot(sim, 6), rex = put(sim, 'tyrant', x, y), big = put(sim, 'horned', x + 70, y, 1);
+    big.energy = big.eMax; rex.energy = rex.eMax * energy; rex.water = 1; rex.tired = 0; rex.wind = 1;
+    let t = false; run(sim, 30, () => { t = rex.target === big && (rex.state === STALK || rex.state === CHASE); return t; }); return t; };
+  assert.equal(tries({ hungerHunt: 1 }, 0.7), false, 'fed, it does not try');
+  assert.equal(tries({ hungerHunt: 1 }, 0.1), true, 'starving, it does');
+  assert.equal(tries({}, 0.1), false, 'with the rule off, not even starving');
+});
+test('a hunter that learns: when its carcass trips have paid badly it hunts instead; when they have paid it goes; with the rule off its tally makes no difference', () => {
+  assert.equal(carcassOrHunt({ learnHunt: 1 }, 0.5, 0.1).did, 'hunt', 'trips have paid badly: it hunts');
+  assert.equal(carcassOrHunt({ learnHunt: 1 }, 0.5, 1).did, 'carcass', 'trips have paid: it goes to the carcass');
+  assert.equal(carcassOrHunt({}, 0.5, 0.1).did, 'carcass', 'with the rule off it goes whatever its tally');
+});
+test('a hunter\'s tally: a trip to a carcass that is gone when it gets there pays nothing, one that fills it pays in full', () => {
+  const trip = (gone) => { const sim = stage(), [x, y] = landSpot(sim, 6), rex = put(sim, 'tyrant', x, y); rex.energy = rex.eMax * 0.4; rex.water = 1; rex.tired = 0; rex.carcPay = 0.5;
+    const c = { x: x + (gone ? 200 : 20), y, bank: rex.bank, meat: 5000, kg0: 5000, lin: 0, k: 0, born: sim.tick, sick: false, len: 4, by: -1, open: true }; sim.carcasses.push(c);
+    run(sim, 20, () => rex.trip !== null); assert.ok(rex.trip !== null, 'it set out');
+    if (gone) { c.meat = 0; sim.carcasses.length = 0; }
+    run(sim, 400, () => rex.trip === null); return { pay: rex.carcPay, trips: sim.tally[rex.k].trips, fed: sim.tally[rex.k].tripsFed }; };
+  const lost = trip(true), good = trip(false);
+  assert.ok(lost.pay < 0.4 && lost.trips === 1 && lost.fed === 0, 'the wasted trip lowers its tally: ' + lost.pay.toFixed(2));
+  assert.ok(good.pay > 0.6 && good.fed === 1, 'the good one raises it: ' + good.pay.toFixed(2));
+});
+test('bigger hunters take a kill: a tyrant feeding drives a raptor off the carcass, which keeps away from it; with the rule off nothing drives it off', () => {
+  const scene = (costs) => { const sim = stage({ costs }), [x, y] = landSpot(sim, 6);
+    const c = { x, y, bank: 0, meat: 3000, kg0: 3000, lin: 0, k: 0, born: sim.tick, sick: false, len: 4, by: -1, open: true }; sim.carcasses.push(c);
+    const rap = put(sim, 'raptor', x + 3, y), rex = put(sim, 'tyrant', x - 4, y); c.bank = rex.bank;
+    rap.energy = rap.eMax * 0.3; rex.energy = rex.eMax * 0.3; rap.water = rex.water = 1; rap.food = rex.food = c; rap.state = rex.state = 10; rap.thinkAt = rex.thinkAt = 1e9;
+    let driven = false, back = false; run(sim, 8, () => { driven = rap.why === 42; return driven; });
+    rap.thinkAt = sim.tick; run(sim, TPD / 3, () => { if (rap.food === c) back = true; return false; });
+    return { driven, back, n: sim.tally[rex.k].droveOff }; };
+  const on = scene({ killRatio: 0.5 }), off = scene({});
+  assert.ok(on.driven && on.n >= 1, 'the tyrant drove it off'); assert.ok(!on.back, 'and it kept away from that carcass');
+  assert.ok(!off.driven && off.n === 0, 'with the rule off it was not driven off');
+});
+test('calls: only a male fed above "Fed well enough to call" calls', () => {
+  const calls = (callFed) => { const sim = stage({ costs: { callFed } }), [x, y] = landSpot(sim, 6), m = put(sim, 'runner', x, y, 1, { set: { sex: 0 } });
+    run(sim, 12); m.callsDue = 1; m.energy = m.eMax * 0.7; m.thinkAt = sim.tick; run(sim, 30, () => { m.energy = m.eMax * 0.7; m.water = 1; m.tired = 0; return false; }); return sim.tally[m.k].calls.reduce((s, v) => s + v, 0); };
+  assert.ok(calls(0.55) >= 1, 'at 70% fed he calls when the level is 55%'); assert.equal(calls(0.8), 0, 'not when it is 80%');
+});
+test('a breeding season: with it on the young all hatch as the wet season starts; with it off any time of year', () => {
+  const hatchDays = (breedSeason) => { const sim = stage({ costs: { breedSeason }, world: { seasons: 0.7 } }), [x, y] = landSpot(sim, 6), days = [];
+    const M = put(sim, 'runner', x, y, 1, { set: { sex: 0 } }), F = put(sim, 'runner', x + 20, y, 1, { set: { sex: 1 } }); F.lastBred = -1e9;
+    sim.tick = 3 * TPD;   // (a day the season is shut)
+    run(sim, TPY * 2, () => { for (const a of [M, F]) { a.energy = a.eMax; a.water = 1; a.health = 1; a.born = sim.tick; } for (const n of sim.nests) if (n.alive && !days.includes(n.hatchAt)) days.push(n.hatchAt); return false; });
+    return days.map((t) => (t / TPD) % DPY); };
+  const on = hatchDays(5), off = hatchDays(0);
+  assert.ok(on.length >= 1 && on.every((d) => d >= 15 && d < 20), 'with the season the young hatch within 5 days of day 15, the start of the wet season: ' + on.map((d) => d.toFixed(1)).join(', '));
+  assert.ok(off.length >= 1 && off.some((d) => d < 15), 'without it the first clutch comes when she is ready: ' + off.map((d) => d.toFixed(1)).join(', '));
+});
+// (a raptor family: a holder, a female of his group and her son nearly grown)
+function raptorFamily(costs) {
+  const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9);
+  const M = put(sim, 'raptor', x - 100, y, 1, { set: { sex: 0 } }), mum = put(sim, 'raptor', x, y, 1, { set: { sex: 1 } });
+  for (const a of [M, mum]) { a.energy = a.eMax; a.water = 1; a.tired = 0; }
+  day(sim); mum.grp = M.ground; assert.ok(M.ground, 'he holds a ground');
+  const son = put(sim, 'raptor', x + 10, y, 0.79, { set: { sex: 0 } }); son.famRef = mum; son.grp = M.ground; son.energy = son.eMax; son.water = 1;
+  return { sim, x, y, M, mum, son };
+}
+test('packs like wolves: a raptor son stays in the ground he was born in, its male lets him be, and when the male dies he takes it; with the switch off he leaves', () => {
+  const on = raptorFamily({ packStay: 1 }), off = raptorFamily({});
+  for (const f of [on, off]) { run(f.sim, 12); f.son.grow = 0.81; f.son.thinkAt = f.sim.tick; run(f.sim, 6); }
+  assert.equal(off.son.grp, null, 'switch off: he has left'); assert.equal(on.son.grp, on.M.ground, 'switch on: he stays');
+  const { sim, M, son } = on; son.grow = 0.999; for (let i = 0; i < 3; i++) { son.energy = son.eMax; son.water = 1; M.energy = M.eMax; M.water = 1; day(sim); }
+  assert.ok(son.grow >= 1 && son.grp === M.ground && son.ground === null && !son.landless, 'grown, he lives in the ground as a pack male');
+  son.x = M.x + 60; son.y = M.y; son.homeX = son.x; son.homeY = son.y; M.thinkAt = sim.tick; let chased = false;
+  run(sim, 60, () => { if (M.target === son && M.why === 19) chased = true; son.energy = son.eMax; M.energy = M.eMax; son.water = M.water = 1; return chased; });
+  assert.ok(!chased, 'the leading male lets him be');
+  const gd = M.ground; die(sim, M, 0); day(sim); assert.equal(son.ground, gd, 'when the male dies the pack male takes the ground');
+});
+test('the young may help hunt: past "Young help hunt from" a young tyrant goes with its mother on her hunt; younger, or with the number at 1, it stays back', () => {
+  const go = (costs) => { const { sim, x, y, mum, kid } = familyScene(costs, 0.6); run(sim, 12);
+    const prey = put(sim, 'horned', x + 90, y + 30, 0.7); prey.energy = prey.eMax; mum.energy = mum.eMax * 0.2; mum.wind = 1; mum.tired = 0; mum.thinkAt = sim.tick; kid.energy = kid.eMax * 0.6; kid.wind = 1; kid.tired = 0;
+    let joined = false; run(sim, 30, () => { kid.water = mum.water = 1; joined = joined || (kid.target === prey && (kid.state === STALK || kid.state === CHASE)); return joined; });
+    return { joined, mumHunts: mum.target === prey, n: sim.tally[kid.k].youngJoined }; };
+  const on = go({ youngHunt: 0.5 }), off = go({}), young = go({ youngHunt: 0.7 });
+  assert.ok(on.joined && on.n >= 1, 'at 60% grown with the number at 50% it joined her hunt');
+  assert.ok(!off.joined, 'with the number at 1 it stayed back'); assert.ok(!young.joined, 'with the number at 70% it was too young');
+});
+test('the run log: round five\'s columns are there and explained, and a run with every round-five rule on keeps its counts whole', () => {
+  const sim = makeSim({ seed: 5, costs: { hungerHunt: 1, learnHunt: 1, killRatio: 0.5, packStay: 1, youngHunt: 0.5, breedSeason: 5 } }); for (let i = 0; i < TPY * 2; i++) sim.step();
+  const cols = sim.log.cols.map((c) => c[0]);
+  for (const k of ['carcass_trips', 'carcass_trips_fed', 'carcass_trip_pay', 'carcass_pay_tally', 'hunts_over_carcass', 'hunts_begun_hungry', 'drove_off_kill', 'driven_off_kill', 'young_joined_hunts', 'pack_males', 'young_died_hunger_first_third', 'young_died_hunter_last_third']) assert.ok(cols.includes(k), k);
+  for (const r of sim.log.rows) { assert.equal(r.length, cols.length); const i = cols.indexOf('carcass_trips'); assert.ok(r[i + 1] <= r[i], 'trips with food are some of the trips'); }
 });

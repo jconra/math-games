@@ -39,6 +39,9 @@ export class Animal {
     this.ground = null; this.grp = null; this.partner = null; this.landless = false; this.contestAt = -1e9; this.calledAt = -1e9; this.famRef = null; this.left = false; this.cBy = 0; this.cWhy = 0;
     // (calls: how many it still has to make today; the last male's call it heard, and the last call of another kind a hunter heard)
     this.callsDue = 0; this.callX = 0; this.callY = 0; this.callT = -1e9; this.caller = null; this.callGo = -1; this.preyX = 0; this.preyY = 0; this.preyT = -1e9; this.preyGo = -1; this.rivalCaller = null; this.rivalT = -1e9;
+    // (round five: how its trips to carcasses have paid, 1 = in full; the trip it is on; how much hunger is driving it;
+    // a carcass it was driven off and keeps away from; the hunt its mother leads that it has joined)
+    this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
     this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.wx = 0; this.wy = 0; this.way = 0;
     this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
