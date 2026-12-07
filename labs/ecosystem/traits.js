@@ -35,7 +35,7 @@ export const TRAITS = [
   ['growTime', 'Time to grow up', 'Life', 'Bigger, stronger adults.', 'Longer as an easy target, fewer generations.'],
   ['lifespan', 'Lifespan', 'Life', 'More breeding seasons.', 'A slower body: slower to run, grow and heal.'],
   ['display', 'Display', 'Life', 'Wins mates.', 'Seen by hunters from farther off; food to grow it.'],
-  ['defence', 'Defence of young', 'Life', 'A parent with young at its side turns on whatever threatens them, from farther off the fiercer it is, even when it could have run; hunters think twice about young with such a parent near.', 'Wounded and dead parents: it takes the blows a meeker parent runs from.'],
+  ['defence', 'Defence of young', 'Life', 'A parent with young at its side turns on whatever threatens them, from farther off the fiercer it is, even when it could have run; hunters think twice about young with such a parent near.', 'Wounded and dead parents: it takes the blows a meeker parent runs from.'],  ['roaming', 'Roaming', 'Mind', 'Leaves thinning ground sooner, looks and strikes out farther for better, and settles farther from where it hatched; herd mates follow a roamer that sets off for new ground.', 'Food burned walking, time not feeding, and being far from water and from the herd\'s eyes.'],
 ];
 //   [key, name, what it shows]
 export const LOOKS = [

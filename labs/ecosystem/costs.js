@@ -12,8 +12,8 @@
 //   - sharp senses, caution and a keen nose all cost feeding time or brain food.
 // Each rule is a small function here, used by the simulation, by the lab's species sheet and by the tests (which show
 // each rule failing when its number in the table is switched off).
-import { G } from './traits.js';
-import { TPD } from './world.js';
+import { G } from './traits.js?v=10';
+import { TPD } from './world.js?v=10';
 
 // ---- THE TABLE: [key, value, lowest, highest, step, name, description] in groups ----
 export const TABLE = [
@@ -76,6 +76,7 @@ export const TABLE = [
     ['brainClutch', 0.4, 0, 0.9, 0.05, 'Clever parents lay less', 'How much smaller the clutch of the most intelligent animal is.'],
     ['eggFood', 3, 1, 10, 0.1, 'Food in a kg of egg', 'What the mother pays from her reserves for each kg of eggs.'],
     ['careFeed', 0.5, 0, 0.9, 0.01, 'Meals given to young', 'The share of each meal a parent at full parental care passes to its young.'],
+    ['carryBack', 0.1, 0.02, 100, 0.02, 'Food worth carrying back', 'A mother goes back to a young one out of her reach when she holds food for it worth this share of its full reserves. Set it very high and she never goes back: the young must keep up with her.'],
     ['careDays', 0.5, 0, 1, 0.05, 'How long young are cared for', 'At full parental care, the share of their growing up the young spend at the parent\'s side.'],
     ['breedReserve', 0.55, 0.2, 0.95, 0.05, 'Fed well enough to breed', 'A female only breeds while her reserves are above this share of full.'],
     ['breedGap', 1, 0.2, 4, 0.1, 'Years between clutches', 'The least time between one clutch and the next.'],
@@ -122,10 +123,16 @@ export const TABLE = [
     ['meatValue', 3, 1, 8, 0.1, 'Meat is richer', 'How much more food a kg of meat is than a kg of plants.'],
     ['waterUse', 0.2, 0.05, 2, 0.05, 'Water a day', 'The share of a full drink a plain animal uses up in a day.'],
     ['thriftSave', 0.6, 0, 0.9, 0.05, 'Water saving saves', 'How much less water the thriftiest animal uses.'],
+    ['waterPerFood', 3, 1, 8, 0.1, 'Water needed with food', 'The kg of water a body needs for each kg of dry food it eats (farm cattle: about 3 to 6). Food that carries this much or more means no need to drink.'],
+    ['wetLeaf', 0.8, 0.4, 0.92, 0.01, 'Water in lush plants', 'The share of a green plant that is water at the height of the rains (fresh pasture: about four fifths).'],
+    ['dryLeaf', 0.15, 0.05, 0.8, 0.01, 'Water in parched grass', 'The share of the low plants that is water in a full drought (standing dry grass is like hay: about a seventh).'],
+    ['dryBrowse', 0.5, 0.05, 0.8, 0.01, 'Water in dry-season leaves', 'Shrubs and trees are deep rooted and keep more of their water through the dry season: about half.'],
+    ['meatWater', 0.68, 0.3, 0.85, 0.01, 'Water in meat', 'Meat and blood are about two thirds water; so are insects, fish and eggs.'],
     ['smallFood', 10, 1, 200, 1, 'Insects feed small bodies', 'Animals up to this weight (kg) can live on insects and other small fry; heavier ones get less and less from them.'],
     ['starveDays', 3, 0.5, 10, 0.5, 'Days to starve', 'How long an animal lasts once its reserves are gone.'],
     ['thirstDays', 2, 0.5, 6, 0.5, 'Days without water', 'How long an animal lasts once it is completely dry.'],
     ['sleepShare', 0.3, 0.1, 0.6, 0.01, 'Sleep', 'The share of each day an animal needs to rest.'],
+    ['restedToRise', 0.1, 0, 1.3, 0.05, 'A hunter sleeps till rested', 'A hunter that has lain down stays down until its tiredness has fallen to this (0 is fully rested, 1 a full day awake), unless danger or thirst moves it. At 1.3 hunger gets it up half rested, too tired to hunt.'],
   ] },
   { id: 'hunt', label: 'Hunting and fighting', tip: 'How a blow lands, how long a chase lasts, what a kill is worth.', items: [
     ['wound', 0.2, 0.02, 1, 0.01, 'A blow\'s damage', 'The share of its health one blow takes from an animal exactly as tough as the attacker is strong. A blow\'s force and a body\'s toughness both grow with weight to the power two-thirds.'],
@@ -133,6 +140,8 @@ export const TABLE = [
     ['strikeEvery', 2, 1, 10, 1, 'Steps between blows', 'How long an animal takes to strike again.'],
     ['windSteps', 12, 3, 60, 1, 'Breath', 'How many steps a plain animal can run flat out before it must slow down (more stamina: up to nearly twice as long).'],
     ['huntBelow', 0.8, 0.1, 1, 0.05, 'Hungry enough to hunt', 'With "Full hunters rest" on, a hunter only hunts while its reserves are below this share of full.'],
+    ['berth', 3.5, 0, 8, 0.1, 'A wide berth', 'An armed animal that stands its ground turns on whatever comes within 14 map units. The most cautious animal keeps this many times that distance from one that would get the better of it; the least cautious keeps no margin at all, and Boldness narrows it further. (3.5 is the old flat 50 units.) At 0 nothing keeps clear of anything.'],
+    ['carcassRepay', 1, 0, 10, 0.5, 'A carcass must repay the walk', 'A hungry meat eater sets out for a carcass only if what will be left of it when it arrives is worth this many times the food that walking there and back burns. At 0 the old rule: any carcass holding a sixtieth of what it needs.'],
     ['huntBar', 0.2, 0, 0.8, 0.01, 'Sure enough to hunt', 'How good a hunter\'s chances must look (can it catch it, can it bring it down, will it get hurt) before it tries.'],
     ['meatShare', 0.6, 0.2, 0.9, 0.05, 'Meat on a carcass', 'The share of a dead animal\'s weight that can be eaten.'],
     ['meatBite', 4, 1, 10, 0.5, 'Meat goes down faster', 'How many times faster an animal eats meat than plants.'],
@@ -252,6 +261,12 @@ export const heightOf = (kg, g) => 0.25 * Math.pow(kg, 0.33) * (0.5 + 1.5 * g[G.
 export const shrubReach = (h) => smooth(0.3, 1.1, h);
 export const highReach = (h) => smooth(3.5, 7, h);
 export const careShare = (g, T) => T.careFeed * g[G.care];
+// (WATER FROM FOOD. A food that is `wet` water by weight carries wet / (1 - wet) kg of water with each dry kg; a body
+// needs `waterPerFood` kg of water for each dry kg it eats. The share of its water need that eating covers:)
+export const waterFromFood = (wet, T) => { const k = wet / (1 - wet) / T.waterPerFood; return k > 1 ? 1 : k; };
+// (how wet the plants are: lush in the rains, the low plants parched in the dry season, the leaves of shrubs and trees less so)
+export const leafWater = (wetNow, T) => T.dryLeaf + (T.wetLeaf - T.dryLeaf) * wetNow;
+export const browseWater = (wetNow, T) => T.dryBrowse + (T.wetLeaf - T.dryBrowse) * wetNow;
 
 // ---- everything about one body in one go (what the lab's species sheet shows; the simulation keeps the same numbers on each animal) ----
 export function bodyOf(g, T, kg) {

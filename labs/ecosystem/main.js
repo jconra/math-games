@@ -2,17 +2,18 @@
 // on their genes, and the experiment is whether plant eaters and meat eaters can stay in balance. It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js';
-import { makeView, drawBody, skin } from './draw.js';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js';
-import { el, control, group, row, chip, hoverTips } from './ui.js';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js';
-import { WHY, CAUSES } from './behaviour.js';
-import { TPD, DPY, TPY } from './world.js';
-import { TABLE, tableWith, bodyOf } from './costs.js';
-import { SPECIES, genesOf, WEAPONS } from './species.js';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js';
+import { makeMenus } from './windows.js?v=10';
+import { makeView, drawBody, skin } from './draw.js?v=10';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=10';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=10';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=10';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=10';
+import { WHY, CAUSES } from './behaviour.js?v=10';
+import { TPD, DPY, TPY } from './world.js?v=10';
+import { logCsv } from './runlog.js?v=10';
+import { TABLE, tableWith, bodyOf } from './costs.js?v=10';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=10';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=10';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -31,11 +32,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js');
+  const { makeEngine } = await import('./engine.js?v=10');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=10', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -48,7 +49,7 @@ let T = tableWith();   // the cost table as the engine has it
 function onMsg(m) {
   if (m.type === 'world') {
     view.setWorld(m); S = m.settings; T = m.table; card = null; following = false;
-    H = { n: 0, every: 20, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0 };
+    H = { n: 0, every: 20, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0, log: { cols: [], rows: [] } };
     refreshAll();
   } else if (m.type === 'land') {
     view.setLand(m.img);
@@ -60,7 +61,8 @@ function onMsg(m) {
     for (const p of m.pop) { const mine = H.pop[p.id] || (H.pop[p.id] = { from: p.from, data: [] }); for (const v of p.add) mine.data.push(v); }
     H.lines = m.lines; H.years = m.years;
     for (const t of m.traits) { const mine = H.traits[t.id] || (H.traits[t.id] = { from: t.from, rows: [] }); if (t.at === mine.rows.length) for (const r of t.add) mine.rows.push(r); }
-    showCharts(); showDeaths(); if (menus.isOpen('tree')) showTree(); if (menus.isOpen('traits')) showTraits();
+    if (m.log) { if (m.log.cols) H.log.cols = m.log.cols; if (m.log.at === H.log.rows.length) for (const r of m.log.add) H.log.rows.push(r); }
+    showCharts(); showDeaths(); if (menus.isOpen('tree')) showTree(); if (menus.isOpen('traits')) showTraits(); if (menus.isOpen('log')) showLog();
   } else if (m.type === 'bench') { if (benchDone) benchDone(m);
   } else if (m.type === 'frame') {
     if (st.paused !== m.paused || st.speed !== m.speed) { st.paused = m.paused; st.speed = m.speed; syncClock(); }
@@ -104,6 +106,7 @@ const MENU = [
   { id: 'balance', label: 'Balance', title: 'The known steadiers of a food web, each a switch or a slider' },
   { id: 'hand', label: 'Step in', title: 'Stepping in by hand: feed, add, move or remove animals, start a sickness. Never needed: the lab runs on its own' },
   { id: 'runs', label: 'Runs', title: 'Save this run\'s charts and compare two saved runs side by side', w: 520 },
+  { id: 'log', label: 'Run log', title: 'Everything the run writes down each year for each kind: chart any of it, or copy the lot', w: 480 },
 ];
 // (the first time: the numbers chart open, bottom left on a wide screen)
 try { if (!sessionStorage.getItem('ecosystemlab.windows.v1') && !phone) sessionStorage.setItem('ecosystemlab.windows.v1', JSON.stringify({ open: ['pop'], at: { pop: [8, Math.max(70, innerHeight - 470)] } })); } catch (_) { /* not kept */ }
@@ -351,6 +354,39 @@ function showTraits(fresh) {
     const data = tr.rows.map((r) => r[g] * 100), sd = tr.rows.map((r) => r[NG + g] * 100);
     series.push({ id: 't' + l.id, name: l.name, ...styleFor(l.id), data, lo: data.map((v, i) => Math.max(0, v - sd[i])), hi: data.map((v, i) => Math.min(100, v + sd[i])), from: tr.from, ended: l.ended >= 0 }); }
   traitChart.set(series, { every: TPY, perYear: TPY, n: Math.max(2, H.years), fresh: fresh === true });
+}
+
+// ---- the run log: one row a year for each kind; any column as a chart, and the whole log to copy ----
+let logChart = null, logSel = null, logNote = null, logCol = 'n';
+const LOG_GROUPS = [['Numbers', /^(n|young|grown|old|eggs|hatched)$/], ['Deaths, by cause and age', /^died_/], ['Hunting', /^(hunts|hungry_|killed_)/], ['Food, water and where they stand', /^(food_|meat_|going_|days_|plants_|water_|moved_|starving_)/], ['Finding a mate', /^(matings|wait_|ready_|nests_)/], ['Herds on the move', /^(herd_|set_offs|followed)/], ['Genes: the average', /^avg_/], ['Genes: the spread', /^spread_/]];
+const plainCol = (k) => k.replace(/^avg_|^spread_/, '').replace(/_/g, ' ');
+builders.log = (body) => {
+  const sec = el('div', 'cw-sec'), pickRow = el('div', 'cw-slider'); logSel = el('select'); logSel.setAttribute('aria-label', 'What to chart'); logSel.style.width = 'auto'; logSel.style.maxWidth = '100%';
+  pickRow.title = 'What to chart. Every year the run writes down, for each kind it started with: how many there are, what they died of and at what age, how the hunts went, what they ate against what they needed, where they stood, and the average and spread of every gene. One line for each kind.';
+  logSel.onchange = () => { logCol = logSel.value; showLog(true); };
+  pickRow.append(el('span', 'kl-label', 'Chart'), logSel); logNote = el('div', 'cw-note');
+  sec.append(pickRow, logNote);
+  logChart = makeChart(sec, { title: 'Year by year, each kind', height: phone ? 170 : 220, alwaysLegend: true });
+  const copy = chip('Copy the whole log', 'Copies every row of the log so far as text a spreadsheet can open: the lines at the top that begin with # say what each column means.', () => {
+    const text = logCsv(H.log.cols, H.log.rows, 'Seed ' + S.seed + '.'), done = () => { copy.textContent = 'Copied (' + H.log.rows.length + ' rows)'; setTimeout(() => { copy.textContent = 'Copy the whole log'; }, 1600); };
+    const old = () => { const t = el('textarea'); t.value = text; document.body.append(t); t.select(); try { document.execCommand('copy'); } catch (_) { /* nothing to do */ } t.remove(); done(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old();
+  });
+  const foot = row(copy); sec.append(foot);
+  body.append(sec); refreshers.log = showLog;
+};
+function showLog(fresh) {
+  if (!logChart || !H || !menus.isOpen('log')) return;
+  const cols = H.log.cols; if (!cols.length) return;
+  if (!logSel.options.length) {
+    for (const [name, re] of LOG_GROUPS) { const og = el('optgroup'); og.label = name; cols.forEach((c) => { if (re.test(c[0])) { const o = el('option', '', plainCol(c[0])); o.value = c[0]; og.append(o); } }); logSel.append(og); }
+    logSel.value = logCol;
+  }
+  const ci = cols.findIndex((c) => c[0] === logCol); if (ci < 0) return;
+  logNote.textContent = cols[ci][1];
+  const series = [], seen = [];
+  for (const r of H.log.rows) { let s = series[seen.indexOf(r[1])]; if (!s) { const ln = H.lines.find((l) => l.parent < 0 && SPECIES[l.k].id === r[1]); seen.push(r[1]); s = { id: 'log' + r[1], name: ln ? ln.name : r[1], ...styleFor(ln ? ln.id : seen.length - 1), data: [], from: 1 }; series.push(s); } s.data.push(r[ci]); }
+  logChart.set(series, { every: TPY, perYear: TPY, n: Math.max(2, H.years), fresh: fresh === true });
 }
 
 // ---- stepping in by hand (never needed: the lab runs on its own) ----

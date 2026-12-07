@@ -1,11 +1,11 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G } from './traits.js';
-import { SPECIES, WEAPONS } from './species.js';
-import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js';
-import * as C from './costs.js';
-import { founder } from './genetics.js';
+import { G } from './traits.js?v=10';
+import { SPECIES, WEAPONS } from './species.js?v=10';
+import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=10';
+import * as C from './costs.js?v=10';
+import { founder } from './genetics.js?v=10';
 
 export const STRIDE = 22;   // numbers sent to the page for each animal (see pack, below)
 // what an animal is doing (the page shows these words)
@@ -36,7 +36,7 @@ export class Animal {
     this.slow = 1; this.eatK = 1; this.windK = 1;
     this.scentK = 0; this.wary = 0;
     this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.wx = 0; this.wy = 0; this.way = 0;
-    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null;
+    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -93,7 +93,7 @@ export function makeAnimal(sim, k, lin, genes, x, y, grow) {
   a.x = x; a.y = y; a.h = rng.next() * 6.283; a.homeX = x; a.homeY = y; a.cell = sim.world.cellAt(x, y); a.bank = sim.world.bank[a.cell];
   a.grow = grow; a.energy = 1e9; a.flies = !!SPECIES[k].flies; a.lastBred = sim.tick - Math.round(rng.next() * TPY);
   fitGenes(sim, a);
-  a.born = sim.tick - Math.round(grow * a.growSteps);
+  a.born = sim.tick - Math.round(grow * a.growSteps); a.drankAt = sim.tick;
   a.energy = a.eMax * (grow > 0 ? 0.7 : 1); a.water = grow > 0 ? 0.6 + 0.4 * rng.next() : 1; a.thinkAt = sim.tick + rng.int(8); a.day = rng.int(TPD);
   return a;
 }

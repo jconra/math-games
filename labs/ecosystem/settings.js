@@ -1,7 +1,7 @@
 // EVERY SETTING OF A RUN, in one object, with the words the lab shows for each. A run is fully described by its seed
 // and these settings (and the cost table, costs.js): the batch runner changes them by path ("world.plants=1.2").
 //   CONTROLS: [path, label, min, max, step, description, format, needs a new run]
-import { SPECIES, SPREAD } from './species.js';
+import { SPECIES, SPREAD } from './species.js?v=10';
 
 export const DEFAULTS = {
   seed: 1,
@@ -10,7 +10,7 @@ export const DEFAULTS = {
   species: Object.fromEntries(SPECIES.map((s) => [s.id, { on: !!s.on, n: s.start }])),
   genetics: { spread: SPREAD, mutation: 0.03, lookMutation: 1.5, splitDistance: 0.06, minGroup: 12 },
   // the known steadiers, each a switch or a slider (the plants and the seasons are with the land, above)
-  balance: { refuges: true, fullRest: true, herds: true, scent: true, crossing: 0.02 },
+  balance: { refuges: true, fullRest: true, herds: true, scent: true, wetFood: true, crossing: 0.02 },
   // changes to the cost table (costs.js): { key: value }
   costs: {},
 };
@@ -21,6 +21,7 @@ export const CONTROLS = {
     ['balance.fullRest', 'Full hunters rest', 'toggle', null, null, 'A hunter that has eaten well stops hunting until it is hungry again. Off: it kills whenever it gets the chance.'],
     ['balance.herds', 'Herds and packs', 'toggle', null, null, 'Animals with the herd instinct keep together, run when a herd mate runs, and stand by one that is attacked; hunters with it hunt as a pack and share the kill. Off: every animal for itself.'],
     ['balance.scent', 'Scent trails', 'toggle', null, null, 'Every animal leaves a trail of scent that fades within a day. A hungry hunter with a good nose picks up a plant eater\'s trail and follows it to the fresher end; a plant eater with a good nose grows wary on a hunter\'s trail. Off: hunters only smell the fouled ground where herds have stayed for days. (Colours: scent in the top strip shows the trails.)'],
+    ['balance.wetFood', 'Water from food', 'toggle', null, null, 'Fresh leaves are mostly water and meat is two thirds water, so an animal on lush plants or a fresh kill drinks far less often. In the dry season the low plants are parched and the grazers are tied to the water again; leaf eaters and hunters less so. Off: all water comes from drinking, whatever the food.'],
     ['balance.crossing', 'Wanderers cross the river', 0, 1, 0.05, 'How many of the young animals that leave home to find their own ground cross the river at a ford. None: the two banks never mix.', pct],
   ] },
   genetics: { label: 'Genes', items: [

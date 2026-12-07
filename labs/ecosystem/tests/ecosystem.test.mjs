@@ -1,21 +1,22 @@
 // The Ecosystem Lab's rules, checked without a browser.   nice -n 10 node --test labs/ecosystem/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSim } from '../sim.js';
-import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js';
-import { settingsWith } from '../settings.js';
-import { makeRng } from '../rng.js';
-import { TRAITS, NT, NG, G } from '../traits.js';
-import { SPECIES, genesOf } from '../species.js';
-import { founder, inherit, distance } from '../genetics.js';
-import { tableWith } from '../costs.js';
-import * as C from '../costs.js';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js';
-import { CAUSES } from '../behaviour.js';
-import { kindIndex } from '../species.js';
-import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js';
-import { findSplit, yearly } from '../lineage.js';
-import { CELL } from '../world.js';
+import { makeSim } from '../sim.js?v=10';
+import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=10';
+import { settingsWith } from '../settings.js?v=10';
+import { makeRng } from '../rng.js?v=10';
+import { TRAITS, NT, NG, G } from '../traits.js?v=10';
+import { SPECIES, genesOf } from '../species.js?v=10';
+import { founder, inherit, distance } from '../genetics.js?v=10';
+import { tableWith } from '../costs.js?v=10';
+import * as C from '../costs.js?v=10';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=10';
+import { CAUSES } from '../behaviour.js?v=10';
+import { kindIndex } from '../species.js?v=10';
+import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=10';
+import { findSplit, yearly } from '../lineage.js?v=10';
+import { CELL } from '../world.js?v=10';
+import { logCsv, logColumns } from '../runlog.js?v=10';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -89,10 +90,10 @@ test('founders start within their species\' spread; gene distance is 0 for twins
   const a = new Float32Array(NG).fill(0.4), b = new Float32Array(NG).fill(0.5);
   assert.equal(distance(a, a), 0); assert.ok(Math.abs(distance(a, b) - 0.1) < 1e-6); assert.equal(distance(a, b), distance(b, a));
 });
-test('every species is a full record: 30 traits, a diet, a weapon, a look; six start switched on', () => {
-  assert.equal(TRAITS.length, 30); assert.ok(SPECIES.length >= 12 && SPECIES.length <= 24);
+test('every species is a full record: 31 traits, a diet, a weapon, a look; six start switched on', () => {
+  assert.equal(TRAITS.length, 31); assert.ok(SPECIES.length >= 12 && SPECIES.length <= 24);
   assert.deepEqual(SPECIES.filter((s) => s.on).map((s) => s.id), ['runner', 'horned', 'raptor', 'tyrant', 'duckbill', 'domehead']);
-  for (const s of SPECIES) { assert.equal(s.g.length, 30); assert.equal(s.look.length, 7); assert.ok(Object.keys(s.eats).length > 0); for (const v of s.g) assert.ok(v >= 0 && v <= 1); }
+  for (const s of SPECIES) { assert.equal(s.g.length, 31); assert.equal(s.look.length, 7); assert.ok(Object.keys(s.eats).length > 0); for (const v of s.g) assert.ok(v >= 0 && v <= 1); }
 });
 
 // ---------------------------------------------------------------- the cost rules ----
@@ -161,7 +162,7 @@ for (const [name, off, check, own] of RULES) {
 }
 test('every trait has at least one cost rule checked above (or one in behaviour, checked further down)', () => {
   const said = RULES.map((r) => r[2].toString()).join(' ');
-  const elsewhere = ['size', 'boldness', 'herding', 'growTime', 'defence'];   // defence: its cost is the blows a parent takes, checked under behaviour   // size: the first two rules; growTime: its own length; boldness and herding: behaviour and sickness
+  const elsewhere = ['size', 'boldness', 'herding', 'growTime', 'defence', 'roaming'];   // roaming: its cost is the walking, checked under behaviour   // defence: its cost is the blows a parent takes, checked under behaviour   // size: the first two rules; growTime: its own length; boldness and herding: behaviour and sickness
   for (const t of TRAITS) assert.ok(said.includes("'" + t[0] + "'") || elsewhere.includes(t[0]), 'no cost rule for ' + t[0]);
 });
 test('what a slow grower pays: longer growing up; what a real body does: fastest near 100 kg, giants slower', () => {
@@ -204,7 +205,8 @@ test('a hungry plant eater eats: its reserves rise and the plants around it go d
 test('with no food an animal starves; with no water it dies of thirst; at the end of its span it dies of old age', () => {
   let sim = stage({ world: { plants: 0 } }), [x, y] = landSpot(sim, 2), a = put(sim, 'runner', x, y);
   run(sim, 40 * 40, () => !a.alive); assert.equal(a.alive, false); assert.equal(CAUSES[a.cause], 'hunger');
-  sim = stage({ world: { lakes: 0 } }); a = put(sim, 'runner', 900, 600); run(sim, 40 * 40, () => !a.alive); assert.equal(CAUSES[a.cause], 'thirst');
+  // (no water to drink: on parched plants, or with water from food off, it dies of thirst; the lush-plants case is tested with the water-from-food rule)
+  sim = stage({ world: { lakes: 0 }, balance: { wetFood: false } }); a = put(sim, 'runner', 900, 600); run(sim, 40 * 40, () => !a.alive); assert.equal(CAUSES[a.cause], 'thirst');
   sim = stage(); [x, y] = landSpot(sim, 2); a = put(sim, 'runner', x, y); a.born = sim.tick - Math.round(a.lifeSteps * 1.4); run(sim, 40 * 30, () => !a.alive); assert.equal(CAUSES[a.cause], 'old age');
   assert.equal(sim.carcasses.length > 0 || sim.tick > 0, true);
 });
@@ -440,6 +442,176 @@ export function fingerprint(sim) {
   mix(sim.rng.state);
   return h;
 }
+// ---------------------------------------------------------------- a mother goes back to her young ----
+test('a mother with food to give goes back to a hatchling out of her reach, and it is fed; with nothing to give she does not', () => {
+  const scene = (milk) => { const sim = stage(), [x, y] = landSpot(sim, 9), mum = put(sim, 'tyrant', x, y, 1), kid = put(sim, 'tyrant', x + 170, y, 0.02);
+    mum.energy = mum.eMax * 0.95; mum.water = 1; mum.tired = 0; kid.momRef = mum; mum.dependents = 1; kid.energy = kid.eMax * 0.3; kid.water = 1; kid.tired = 1.25; kid.state = 5;   // (the hatchling asleep where she left it)
+    mum.milk = milk ? kid.eMax * 2 : 0; sim.tick = 12; const e0 = kid.energy, d0 = dist(mum, kid); let went = false;
+    for (let i = 0; i < 40; i++) { sim.step(); if (kid.tired < 1) kid.tired = 1.2; if (mum.why === 30) went = true; }
+    return { went, closer: d0 - dist(mum, kid), gained: (kid.energy - e0) / kid.eMax }; };
+  const fed = scene(true), empty = scene(false);
+  assert.ok(fed.went && fed.closer > 100, 'she went back to it: ' + fed.closer.toFixed(0) + ' units closer');
+  assert.ok(fed.gained > 0.2, 'and it was fed: ' + fed.gained.toFixed(2));
+  assert.ok(!empty.went, 'with nothing to give she had no reason to');
+  assert.ok(empty.gained <= 0, 'and the hatchling got nothing');
+});
+
+// ---------------------------------------------------------------- hunters lie up ----
+test('a hungry hunter that has lain down sleeps until it is rested, and so gets up fit to hunt; without the rule hunger gets it up too tired to hunt', () => {
+  const rise = (costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9), a = put(sim, 'tyrant', x, y, 1, { set: { tired: 1.0, state: 5 } }); a.energy = a.eMax * 0.2; a.water = 1;
+    sim.tick = 12;   // (broad day: it is not its dark hours that keep it down)
+    const n = run(sim, 40, () => a.state !== 5); return { steps: n, tired: a.tired }; };
+  const rested = rise(), early = rise({ restedToRise: 1.3 });
+  assert.ok(rested.tired <= 0.15, 'it got up rested: ' + rested.tired.toFixed(2));
+  assert.ok(early.tired > rested.tired + 0.3, 'without the rule hunger got it up still tired: ' + early.tired.toFixed(2));
+  assert.ok(rested.steps > early.steps + 3, 'the rest it needed took longer');
+});
+
+// ---------------------------------------------------------------- a carcass must repay the walk ----
+test('a hungry big hunter sets out for a big carcass a long way off but not for a scrap; under the old rule it walked to the scrap', () => {
+  const trip = (kg, costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9), a = put(sim, 'tyrant', x, y, 1); a.energy = a.eMax * 0.4; a.water = 1; a.tired = 0; sim.tick = 12;
+    sim.carcasses.push({ x: x + 260, y, bank: a.bank, meat: kg, kg0: kg, lin: 0, k: 0, born: sim.tick, sick: false, len: 3, by: -1, open: true });
+    let went = false; for (let i = 0; i < 12; i++) { sim.step(); if (a.food !== null && a.food.meat !== undefined) went = true; } return went; };
+  assert.ok(trip(900), 'a big carcass 260 units off is worth the walk');
+  assert.ok(!trip(25), 'a 25 kg scrap that far off is not');
+  assert.ok(trip(25, { carcassRepay: 0 }), 'under the old rule it set out for the scrap');
+});
+
+// ---------------------------------------------------------------- a wide berth ----
+// (a young hunter on its way to a carcass, and a three-horn calf more than twice its weight asleep right on its path)
+function pastTheCalf(costs, genes) {
+  const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9);
+  const calf = put(sim, 'horned', x + 60, y + 4, 0.5, { set: { tired: 1.25, state: 5 } }), young = put(sim, 'tyrant', x, y, 0.24, genes ? { genes } : undefined);
+  calf.energy = calf.eMax; calf.water = 1; young.energy = young.eMax * 0.35; young.water = 1;
+  sim.carcasses.push({ x: x + 120, y, bank: young.bank, meat: 900, kg0: 900, lin: 0, k: 0, born: sim.tick, sick: false, len: 5, by: young.lin, open: true });
+  let nearest = 1e9, struck = false;
+  for (let i = 0; i < 60 && young.alive; i++) { sim.step(); calf.energy = calf.eMax; calf.water = 1; if (calf.tired < 1) calf.tired = 1.2; const d = dist(young, calf); if (d < nearest) nearest = d; if (young.hitBy === calf) struck = true; }
+  return { nearest, struck, alive: young.alive, fed: young.energy / young.eMax, calfKg: calf.m, youngKg: young.m };
+}
+test('a young hunter walks round an armed calf that would get the better of it; with no berth it brushes past its horns', () => {
+  const wide = pastTheCalf(), none = pastTheCalf({ berth: 0 });
+  assert.ok(wide.calfKg > 2 * wide.youngKg, 'the calf is more than twice its weight');
+  assert.ok(none.nearest < 6, 'with no berth it passes within a body\'s length: ' + none.nearest.toFixed(0));
+  assert.ok(wide.nearest > none.nearest + 5, `with the berth it swings wide: ${wide.nearest.toFixed(0)} against ${none.nearest.toFixed(0)}`);
+  assert.ok(!wide.struck && wide.alive && wide.fed > 0.5, 'and still reaches the carcass: ' + wide.fed.toFixed(2));
+});
+test('how wide a berth is inherited: the cautious keep farther off than the bold', () => {
+  const timid = pastTheCalf(null, { caution: 0.9, boldness: 0.1 }), bold = pastTheCalf(null, { caution: 0.05, boldness: 0.95 });
+  assert.ok(timid.nearest > bold.nearest + 10, `nearest to the calf: the cautious one ${timid.nearest.toFixed(0)}, the bold one ${bold.nearest.toFixed(0)}`);
+  assert.ok(timid.nearest < 80, 'but no animal keeps farther than the old rule\'s 50 units or so: ' + timid.nearest.toFixed(0));
+});
+
+// ---------------------------------------------------------------- water from food ----
+test('water from food, the rule: lush plants cover all of a body\'s water, parched grass little, dry-season leaves more, meat about two thirds', () => {
+  const T = tableWith({}), share = (wet) => C.waterFromFood(wet, T);
+  assert.equal(share(C.leafWater(1, T)), 1, 'in the rains the plants carry all the water a body needs');
+  assert.ok(share(C.leafWater(0, T)) < 0.1, 'grass as dry as hay carries next to none: ' + share(C.leafWater(0, T)).toFixed(2));
+  assert.ok(share(C.browseWater(0, T)) > 3 * share(C.leafWater(0, T)), 'the leaves of shrubs and trees hold their water better');
+  const meat = share(T.meatWater); assert.ok(meat > 0.6 && meat < 0.8, 'meat: ' + meat.toFixed(2));
+  for (let w = 0; w < 1; w += 0.1) assert.ok(share(C.leafWater(w + 0.1, T)) >= share(C.leafWater(w, T)), 'wetter season, wetter plants');
+  // the numbers come from the cost table: a body that needs more water for its food gets a smaller share of it from the food
+  assert.ok(Math.abs(C.waterFromFood(T.meatWater, tableWith({ waterPerFood: 6 })) - meat / 2) < 1e-9);
+  assert.equal(C.waterFromFood(0.5, tableWith({ waterPerFood: 1 })), 1);
+});
+test('an animal grazing lush plants does not run dry, and lives where there is no water to drink; with the rule off it dries out', () => {
+  const graze = (on) => { const sim = stage({ world: { lakes: 0 }, balance: { wetFood: on } }), a = put(sim, 'runner', 900, 600, 1, { set: { water: 0.6 } }); a.energy = a.eMax * 0.3; run(sim, 40 * 12, () => !a.alive); return a; };
+  const on = graze(true), off = graze(false);
+  assert.ok(on.alive && on.water > 0.5, 'on lush plants it keeps its water: ' + on.water.toFixed(2));
+  assert.ok(!off.alive && CAUSES[off.cause] === 'thirst', 'with no water in its food it dies of thirst');
+});
+test('in a drought the low plants are parched: the grazer loses most of the water it would lose with none in its food, and must drink again', () => {
+  // (a year that is all dry season: the lab's seasons at full strength, held at the driest day)
+  const dry = (on, costs) => { const sim = stage({ world: { lakes: 0, seasons: 1 }, balance: { wetFood: on }, costs: costs || {} }); sim.tick = TPY / 2; const a = put(sim, 'runner', 900, 600, 1, { set: { water: 1 } }); a.energy = a.eMax * 0.85;   // (fed: it eats little more than it burns)
+    for (let i = 0; i < 80; i++) { sim.step(); sim.tick = TPY / 2 + (i % 8); } return 1 - a.water; };
+  const lostOn = dry(true), lostOff = dry(false);
+  assert.ok(lostOn > 0.6 * lostOff && lostOn < lostOff, `water lost in two dry days: ${lostOn.toFixed(3)} with the rule, ${lostOff.toFixed(3)} without`);
+  // wetter dry-season plants (the cost table's number) and it loses less
+  const wetter = dry(true, { dryLeaf: 0.7 }); assert.ok(wetter < lostOn * 0.9, `the number in the cost table is what decides it: ${wetter.toFixed(3)} against ${lostOn.toFixed(3)}`);
+});
+test('a hunter takes in water with its meat, and passes it on with the food it gives its young', () => {
+  const eat = (on) => { const sim = stage({ balance: { wetFood: on } }), [x, y] = landSpot(sim, 9), a = put(sim, 'tyrant', x, y, 1, { set: { water: 0.4 } }); a.energy = a.eMax * 0.2;
+    sim.carcasses.push({ x: x + 6, y, bank: a.bank, meat: 3000, kg0: 3000, lin: 0, k: 0, born: sim.tick, sick: false, len: 6, by: a.lin, open: true });
+    let peak = a.water; for (let i = 0; i < 30; i++) { sim.step(); if (a.water > peak) peak = a.water; } return { peak, fed: a.energy / a.eMax }; };
+  const on = eat(true), off = eat(false);
+  assert.ok(on.fed > 0.5 && off.fed > 0.5, 'it fed');
+  assert.ok(on.peak > 0.6, 'the meal watered it: ' + on.peak.toFixed(2)); assert.ok(off.peak <= 0.4 + 1e-9, 'with the rule off, no water from the meat');
+  // the young at her side
+  const young = (on) => { const sim = stage({ balance: { wetFood: on } }), [x, y] = landSpot(sim, 9), mum = put(sim, 'tyrant', x, y, 1), kid = put(sim, 'tyrant', x + 8, y, 0.02, { set: { water: 0.4 } });
+    kid.momRef = mum; mum.dependents = 1; kid.energy = kid.eMax * 0.2; mum.milk = kid.eMax; let peak = kid.water; for (let i = 0; i < 6; i++) { sim.step(); if (kid.water > peak) peak = kid.water; } return peak; };
+  assert.ok(young(true) > 0.45, 'water came with the food she passed on: ' + young(true).toFixed(2)); assert.ok(young(false) <= 0.4 + 1e-9);
+});
+// ---------------------------------------------------------------- roaming, and herds led by roamers ----
+// (thin ground all round, fuller ground beyond it; the animal remembers the fuller ground)
+function thinGround(sim, a, thin, full, at, r2 = 6.5) {
+  const w = sim.world, c0 = at == null ? a.cell : at, cx = c0 % w.W, cy = (c0 / w.W) | 0;
+  for (let dy = -30; dy <= 30; dy++) for (let dx = -30; dx <= 30; dx++) { const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue; const c = ny * w.W + nx; for (let l = 0; l < 3; l++) w.amt[l][c] = l === 0 ? (dx * dx + dy * dy <= r2 ? thin : full) : 0; }
+  return a.eff[0] * full / (full + sim.T.halfFood);   // (what the fuller ground is worth to it: the best feeding it remembers)
+}
+test('roaming: a roamer leaves thinning ground a stayer hangs on to, and pays for it in walking', () => {
+  const one = (roaming) => { const sim = stage({ world: { growth: 0 } }), [x, y] = landSpot(sim, 9), a = put(sim, 'runner', x, y, 1, { genes: { roaming } }); a.energy = a.eMax * 0.5; a.water = 1; a.tired = 0; sim.tick = 12;
+    const c0 = a.cell; a.memFv = thinGround(sim, a, 50, 120); a.memFt = sim.tick; a.memFx = x; a.memFy = y; let walked = 0;
+    let far = 0; for (let i = 0; i < 30; i++) { sim.step(); thinGround(sim, a, 50, 120, c0); walked += a.v; far = Math.max(far, dist(a, { x, y }) / CELL); } return { far, walked }; };   // (the ground is put back each step: only its own nature decides)
+  const roamer = one(1), stayer = one(0), middling = one(0.5);
+  assert.ok(roamer.far > 1.4, 'the roamer went for the fuller ground: ' + roamer.far.toFixed(1) + ' cells');
+  assert.ok(stayer.far < 1 && middling.far < 1, `the stayer and the middling one fed where they were: ${stayer.far.toFixed(1)}, ${middling.far.toFixed(1)}`);
+  assert.ok(roamer.walked > stayer.walked * 2 + 10, `and the roamer walked for it: ${roamer.walked.toFixed(0)} against ${stayer.walked.toFixed(0)}`);
+});
+test('a herd is led: when an old roamer sets off, herd mates on thinning ground follow it by their Herding, and the ones with none stay', () => {
+  const sim = stage({ world: { growth: 0 } }), [x, y] = landSpot(sim, 9);
+  const old = put(sim, 'runner', x, y, 1, { genes: { roaming: 1, memory: 1, daySight: 0.9, smell: 0.9 } }), c0 = old.cell; old.born = sim.tick - Math.round(old.lifeSteps * 0.6);
+  const herd = [], loners = [];
+  for (let i = 0; i < 6; i++) herd.push(put(sim, 'runner', x + 14 * Math.cos(i), y + 14 * Math.sin(i), 1, { genes: { roaming: 0, herding: 1 } }));
+  for (let i = 0; i < 6; i++) loners.push(put(sim, 'runner', x + 22 * Math.cos(i + 0.5), y + 22 * Math.sin(i + 0.5), 1, { genes: { roaming: 0, herding: 0 } }));
+  sim.tick = 12;
+  for (const a of [old, ...herd, ...loners]) { a.energy = a.eMax * 0.5; a.water = 1; a.tired = 0; a.memFv = thinGround(sim, old, 50, 120, c0, 12.5) / old.eff[0] * a.eff[0]; a.memFt = sim.tick; a.memFx = a.x; a.memFy = a.y; a.thinkAt = sim.tick + (a === old ? 0 : 3); }
+  const most = new Map(), from = new Map(), far = (a) => most.get(a) || 0, k = kindIndex('runner'); for (const a of [old, ...herd, ...loners]) from.set(a, { x: a.x, y: a.y });
+  for (let i = 0; i < 36; i++) { sim.step(); thinGround(sim, old, 50, 120, c0, 12.5); for (const a of [old, ...herd, ...loners]) most.set(a, Math.max(far(a), dist(a, from.get(a)) / CELL)); }   // (how far each got from where it began)
+  assert.ok(far(old) > 2.4, 'the old roamer set off for ground beyond the thin: ' + far(old).toFixed(1) + ' cells');
+  assert.ok(herd.filter((a) => far(a) > 1.2).length >= 4, 'most of the herd went with it: ' + herd.map((a) => far(a).toFixed(1)).join(' '));
+  assert.ok(loners.filter((a) => far(a) > 1.2).length <= 1, 'those with no herd instinct stayed: ' + loners.map((a) => far(a).toFixed(1)).join(' '));
+  assert.ok(sim.tally[k].follows >= 4 && sim.tally[k].setOffs >= 1, `the log counted it: ${sim.tally[k].setOffs} set off, ${sim.tally[k].follows} followed`);
+});
+
+// ---------------------------------------------------------------- the run log ----
+test('the run log has one row a year for each starting kind, every column explained, and its counts agree with the run', () => {
+  const sim = makeSim({ seed: 21, world: { w: 96 } }), kinds = sim.lines.length, years = 3;
+  for (let i = 0; i < years * TPY; i++) sim.step();
+  const { cols, rows } = sim.log, col = (name) => cols.findIndex((c) => c[0] === name);
+  assert.equal(rows.length, years * kinds, 'a row a year for each kind');
+  for (const r of rows) assert.equal(r.length, cols.length, 'a value for every column');
+  for (const c of cols) assert.ok(c[1] && c[1].length > 15, 'column ' + c[0] + ' says what it is in words');
+  assert.deepEqual(cols.map((c) => c[0]), logColumns(sim.log.kinds).map((c) => c[0]));
+  // the last year's head count is the animals alive now, kind by kind
+  for (const r of rows.slice(-kinds)) { const k = kindIndex(r[1]); assert.equal(r[col('n')], sim.animals.filter((a) => a.k === k).length, r[1] + ' counted'); assert.equal(r[col('young')] + r[col('grown')] + r[col('old')], r[col('n')]); }
+  // every death and every hatchling in the run is in the log once
+  const died = cols.map((c, i) => (c[0].startsWith('died_') ? i : -1)).filter((i) => i >= 0); assert.equal(died.length, 27);
+  for (const ln of sim.lines.filter((l) => l.parent < 0)) {
+    const mine = rows.filter((r) => r[1] === SPECIES[ln.k].id), all = sim.lines.filter((l) => l.k === ln.k);
+    assert.equal(mine.reduce((s, r) => s + died.reduce((t, i) => t + r[i], 0), 0), all.reduce((s, l) => s + l.deaths.reduce((t, v) => t + v, 0), 0), ln.name + ': deaths');
+    assert.equal(mine.reduce((s, r) => s + r[col('hatched')], 0), all.reduce((s, l) => s + l.hatched, 0), ln.name + ': hatched');
+  }
+  // the genes' averages are real averages
+  const k = kindIndex('raptor'), R = sim.animals.filter((a) => a.k === k), last = rows.slice(-kinds).find((r) => r[1] === 'raptor');
+  if (R.length) assert.ok(Math.abs(last[col('avg_boldness')] - R.reduce((s, a) => s + a.g[G.boldness], 0) / R.length) < 0.001);
+  // as text: the explanations first, each behind a #, then the header, then the rows
+  const text = logCsv(cols, rows, 'A test.').trim().split('\n'), body = text.filter((l) => !l.startsWith('#'));
+  assert.equal(body.length, rows.length + 1); assert.equal(body[0].split(',').length, cols.length); assert.ok(text.filter((l) => l.startsWith('# ')).length >= cols.length);
+});
+test('the run log\'s hunts add up: each hunt begun ends in one of five ways, and a hungry hunter\'s time is shared out whole', () => {
+  const sim = makeSim({ seed: 22, world: { w: 96 } });
+  for (let i = 0; i < 4 * TPY; i++) sim.step();
+  const { cols, rows } = sim.log, col = (name) => cols.findIndex((c) => c[0] === name);
+  for (const id of ['raptor', 'tyrant']) {
+    const mine = rows.filter((r) => r[1] === id), sum = (name) => mine.reduce((s, r) => s + r[col(name)], 0);
+    const hunts = sum('hunts'), ends = sum('hunts_kill') + sum('hunts_out_of_breath') + sum('hunts_prey_got_away') + sum('hunts_hurt_or_driven_off') + sum('hunts_broke_off');
+    assert.ok(hunts > 0, id + ' hunted');
+    const still = sim.animals.filter((a) => a.k === kindIndex(id) && (a.state === STALK || a.state === CHASE)).length;
+    assert.ok(Math.abs(hunts - ends - still) <= Math.max(3, hunts * 0.03), `${id}: ${hunts} hunts begun, ${ends} ended, ${still} still going`);
+    assert.ok(sum('hunts_kill') > 0, id + ' made kills');
+    for (const r of mine) { const t = ['too_tired', 'no_prey', 'not_worth_risk', 'to_carcass', 'hunting', 'other_need'].reduce((s, h) => s + r[col('hungry_' + h)], 0); assert.ok(t === 0 || Math.abs(t - 1) < 0.01, 'the shares of a hungry hunter\'s time add to one: ' + t); }
+  }
+});
+
 test('the same seed gives the same run, a different seed a different one', () => {
   const run = (seed) => { const s = makeSim({ seed, world: { w: 96 } }); for (let i = 0; i < 400; i++) s.step(); return fingerprint(s); };
   assert.equal(run(11), run(11));
