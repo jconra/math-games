@@ -1,0 +1,404 @@
+// THE FLORA LAB (a shared tool, not part of either game): every plant the Flora Library can grow, one at a time on a
+// plain ground, with its growth, its quality or triangle budget, its seed, each lighting lesson on and off, the wind,
+// and the painted leaf pictures themselves. The library is lib/ (nothing in it knows about this page).
+// Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
+// pinch and slide.
+//   ?plant=oak&growth=1&quality=normal|potato|gaming&tris=1200&seed=3&style=low    start with these
+//   ?page=atlas      the painted pictures as one sheet (for checking them)       ?studio=oak   the plant alone, two views, no menus
+import * as THREE from 'three';
+import { Flora } from './lib/flora.js';
+import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js';
+import { coverage } from './lib/mips.js';
+import { makeMenus } from './windows.js';
+
+const Q = new URLSearchParams(location.search);
+const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
+const canvas = document.getElementById('c');
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const groupIds = Q.get('group') ? Q.get('group').split(',') : null;
+const studio = Q.get('studio') || (groupIds ? groupIds[0] : null), sheetIds = studio && studio.includes(',') ? studio.split(',') : null;
+if (studio) document.body.classList.add('studio');
+
+// ---- the settings ----
+const S = {
+  plant: (sheetIds ? sheetIds[0] : studio) || Q.get('plant') || 'oak', growth: +(Q.get('growth') || 1), quality: Q.get('quality') || 'normal', budget: Q.get('tris') ? +Q.get('tris') : 0, seed: +(Q.get('seed') || 1),
+  style: Q.get('style') || 'real', season: +(Q.get('season') || 0),
+  painted: Q.get('ground') === 'plain' ? 0 : 1,
+  sunHeight: +(Q.get('sunh') || 46), sunTurn: +(Q.get('sunt') || 220), wind: Q.get('wind') != null ? +Q.get('wind') : 1, grid: Q.get('grid') !== '0',
+  crownNormals: 1, innerDark: 1, lightThrough: 1, tintPerCopy: 1, selfShade: 1, edgeFade: 1, groundShadow: 1,
+};
+for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'selfShade', 'edgeFade', 'groundShadow']) if (Q.get(k) != null) S[k] = +Q.get(k);
+
+// ---- three.js: the renderer, the sky, the ground ----
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!navigator.webdriver });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1.5 : 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const SKY_TOP = new THREE.Color(0x5f8fc9), SKY_LOW = new THREE.Color(0xc4d6e6), GROUND = new THREE.Color(0x6b6748);
+scene.fog = new THREE.Fog(SKY_LOW.clone(), 140, 900);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 2000);
+const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top: { value: SKY_TOP }, low: { value: SKY_LOW } },
+  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 top; uniform vec3 low; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y, 0.0, 1.0); gl_FragColor = vec4(mix(low, top, pow(h, 0.55)), 1.0);\n#include <colorspace_fragment>\n}' }));
+dome.renderOrder = -10; scene.add(dome);
+const groundMat = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), col: { value: GROUND }, grid: { value: 1 }, tex: { value: null }, painted: { value: 0 }, cA: { value: new THREE.Color('#5c602a') }, cB: { value: new THREE.Color('#bcae5e') }, lit: { value: new THREE.Color(1, 1, 1) } },
+  vertexShader: '#include <fog_pars_vertex>\nvarying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+  fragmentShader: '#include <fog_pars_fragment>\nuniform vec3 col; uniform float grid; uniform sampler2D tex; uniform float painted; uniform vec3 cA; uniform vec3 cB; uniform vec3 lit; varying vec3 vW; void main(){ vec2 g = abs(fract(vW.xz - 0.5) - 0.5) / fwidth(vW.xz); float line = 1.0 - min(min(g.x, g.y), 1.0); float far = exp(-length(vW.xz - cameraPosition.xz) * 0.035);'
+    + ' vec4 t = texture2D(tex, vW.xz / 3.6); vec4 t2 = texture2D(tex, vW.zx / 23.0 + 0.37); vec3 alb = mix(cA, cB, t.g) * (t.r * 1.55 + 0.14) * (0.8 + 0.4 * t2.r); vec3 c = mix(col, alb * lit, painted) * (1.0 - 0.12 * line * grid * far); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n#include <fog_fragment>\n}' });
+groundMat.extensions = { derivatives: true };
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), groundMat); ground.renderOrder = -5; scene.add(ground);
+
+// ---- the library ----
+let flora = null, plant = null, info = null;
+function makeFlora() {
+  if (flora) { if (plant) { scene.remove(plant); flora.dispose(plant); plant = null; } flora.atlas.dispose(); flora.bark.dispose(); flora.material.dispose(); }
+  flora = new Flora({ style: S.style, scale: phone ? 0.5 : 1, coverage: true });
+  applyLight();
+}
+function applyLight() {
+  const elv = S.sunHeight * Math.PI / 180, az = S.sunTurn * Math.PI / 180, dir = new THREE.Vector3(Math.cos(az) * Math.cos(elv), Math.sin(elv), Math.sin(az) * Math.cos(elv));
+  const low = 1 - Math.min(1, S.sunHeight / 30);          // a low sun is warmer and weaker
+  flora.setSun(dir, new THREE.Color(1.0, 0.95 - 0.2 * low, 0.86 - 0.42 * low).multiplyScalar(0.98 - 0.25 * low));
+  // the ground: plain, or (under a meadow) painted with the same blades and colours as the tufts; tuft roots take its colour
+  const U = groundMat.uniforms, paintedNow = S.painted && fill === 'meadow';
+  U.painted.value = paintedNow ? 1 : 0; if (paintedNow) { U.tex.value = flora.groundTexture(); U.lit.value.copy(flora.groundLight()); }
+  flora.setSky(new THREE.Color(0.36, 0.43, 0.55), new THREE.Color(0.2, 0.18, 0.13), paintedNow ? flora.groundColour(U.cA.value, U.cB.value) : new THREE.Color(GROUND));
+  for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'tintPerCopy', 'selfShade', 'edgeFade', 'groundShadow']) flora.lessons[k] = S[k];
+  flora.setWind(0.86, 0.51, S.wind, 1);
+}
+function growNow() {
+  if (plant) { scene.remove(plant); flora.dispose(plant); }
+  const t0 = performance.now(), opts = { seed: S.seed, growth: S.growth };
+  if (S.budget > 0) opts.triangles = S.budget; else opts.quality = S.quality;
+  let recipe = RECIPE[S.plant] || RECIPES[0];
+  if ((recipe.style || 'real') !== S.style && !Q.get('style')) { S.style = recipe.style || 'real'; makeFlora(); built.cells = null; }          // (a low-poly variety brings its own bold pictures)
+  if (S.season > 0 && recipe.leaf && recipe.leaf.autumn) recipe = { ...recipe, leaf: { ...recipe.leaf, a: mixHex(recipe.leaf.a, recipe.leaf.autumn.a, S.season), b: mixHex(recipe.leaf.b, recipe.leaf.autumn.b, S.season) } };
+  plant = flora.plant(recipe, opts); scene.add(plant);
+  info = { ...plant.userData.plant, ms: performance.now() - t0 };
+  refreshNumbers();
+}
+const toRGB = (c) => (Array.isArray(c) ? c : [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
+const mixHex = (a, b, t) => { const p = toRGB(a), q = toRGB(b); return p.map((v, i) => Math.round(v + (q[i] - v) * t)); };
+
+// ---- fill: a meadow of 5,000 tufts or a forest of 2,000 trees round the plant, every kind one draw call (and one for its shadows) ----
+const FILLS = {
+  meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, flowering weeds, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.34], ['tuftSeed', 0.2], ['tuftShort', 0.16], ['tuftFlower', 0.1], ['weedBroad', 0.1], ['tuftTall', 0.1]], count: 5000, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14] },
+  forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each kind one draw call. (No far-away stand-ins yet: every tree is drawn whole.)', kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
+};
+let fill = null, fillMeshes = [];
+function setFill(kind) {
+  for (const m of fillMeshes) { scene.remove(m); if (m.userData.shadow) scene.remove(m.userData.shadow); flora.dispose(m); m.dispose(); }
+  fillMeshes = []; fill = FILLS[kind] ? kind : null;
+  if (!fill) return;
+  const F = FILLS[fill]; let seed = 12345;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const put = (id, n, where) => { const m = flora.field(id, n, { quality: Q.get('fq') || F.quality, seed: 3 }); for (let i = 0; i < n; i++) { const [x, z, size] = where(i); m.place(i, x, 0, z, rand() * 6.2832, size, rand()); } m.placed(); scene.add(m); if (m.userData.shadow) scene.add(m.userData.shadow); fillMeshes.push(m); };
+  // (a meadow is sparse and clumped, its tufts in a few sizes; a forest is scattered evenly)
+  const spots = []; for (let i = 0; i < (F.clumps || 0); i++) { const a = rand() * 6.2832, d = F.reach * Math.sqrt(rand()); spots.push([Math.cos(a) * d, Math.sin(a) * d, 0.5 + rand() * 1.5]); }
+  const SIZES = [0.6, 0.6, 0.95, 0.95, 0.95, 1.4];
+  for (const k of F.kinds) {
+    const [id, share] = Array.isArray(k) ? k : [k, 1 / F.kinds.length];
+    put(id, Math.round(F.count * share), () => {
+      if (spots.length) { for (;;) { const s = spots[Math.floor(rand() * spots.length)], a = rand() * 6.2832, d = s[2] * Math.sqrt(-2 * Math.log(1 - rand() * 0.98)) * 0.7, x = s[0] + Math.cos(a) * d, z = s[1] + Math.sin(a) * d; if (Math.hypot(x, z) > F.clear) return [x, z, SIZES[Math.floor(rand() * SIZES.length)] * (0.88 + rand() * 0.24)]; } }
+      const a = rand() * 6.2832, d = F.clear + (F.reach - F.clear) * Math.sqrt(rand()); return [Math.cos(a) * d, Math.sin(a) * d, 0.75 + rand() * 0.5];
+    });
+  }
+  // the far edge of the meadow: a row of bushes, and tall dark grass standing against them as a wall
+  const edge = (i, n, back) => { const a = Math.PI * (1.12 + 0.76 * (i + rand()) / n), d = 13 + back + rand() * 1.6 + 2.5 * Math.sin(a * 5); return [Math.cos(a) * d, Math.sin(a) * d]; };
+  if (F.wall) put(F.wall[0], F.wall[1], (i) => [...edge(i, F.wall[1], 0), 0.8 + rand() * 0.45]);
+  if (F.bushes) put(F.bushes[0], F.bushes[1], (i) => [...edge(i, F.bushes[1], 2.6), 0.8 + rand() * 0.4]);
+  applyLight();
+}
+
+// ---- the camera: fly, and frame the plant ----
+const cam = { pos: new THREE.Vector3(0, 4, 20), yaw: 0, pitch: 0 }, keys = new Set();
+function frame(turn = 0.6, lift = 0.16, back = 1) {
+  const h = info ? info.height : 5, r = info ? info.radius : 3, size = Math.max(h, r * 1.7), d = size * 1.75 * back / Math.tan(camera.fov * Math.PI / 360) * 0.5 + r;
+  const target = new THREE.Vector3(0, h * 0.5, 0);
+  cam.pos.set(Math.sin(turn) * d, h * 0.5 + d * lift, Math.cos(turn) * d);
+  const to = target.clone().sub(cam.pos); cam.yaw = Math.atan2(-to.x, -to.z); cam.pitch = Math.atan2(to.y, Math.hypot(to.x, to.z));
+}
+function placeCamera(c = camera, p = cam) { c.position.copy(p.pos); c.rotation.set(p.pitch, p.yaw, 0, 'YXZ'); }
+addEventListener('keydown', (e) => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return; keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+{ const P = new Map(); let pinch = 0, mid = null;
+  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; hideTip(); });
+  canvas.addEventListener('pointermove', (e) => {
+    const p = P.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+    if (P.size === 1) { cam.yaw -= dx * 0.0042; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch - dy * 0.0042)); }
+    else if (P.size === 2) {          // two fingers: pinch moves forward and back, sliding moves sideways and up
+      const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], step = speed() * 0.012;
+      if (pinch) move((d - pinch) * step, 0, 0);
+      if (mid) move(0, -(m[0] - mid[0]) * step * 0.6, (m[1] - mid[1]) * step * 0.6);
+      pinch = d; mid = m;
+    }
+  });
+  const up = (e) => { P.delete(e.pointerId); pinch = 0; mid = null; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); move(-e.deltaY * speed() * 0.004, 0, 0); }, { passive: false });
+}
+const speed = () => Math.max(1.5, (info ? Math.max(info.height, info.radius) : 5) * 0.9);
+function move(fwd, right, up) {
+  const f = new THREE.Vector3(-Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch)), r = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
+  cam.pos.addScaledVector(f, fwd).addScaledVector(r, right); cam.pos.y = Math.max(0.05, cam.pos.y + up);
+}
+
+// ---- the menus ----
+const pct = (v) => Math.round(v * 100) + '%', deg = (v) => Math.round(v) + '°', x2 = (v) => (+v).toFixed(2);
+const WIN = {
+  grow: { label: 'Growth and detail', items: [
+    ['growth', 'Growth', 0.03, 1, 0.005, 'From a seed (left) to full grown (right). It is the same plant all the way: the same limbs in the same places, fewer and smaller when young.', pct],
+    ['seed', 'Seed', 'seed', null, null, 'Another plant of the same kind: a different seed, a different shape.'],
+    ['quality', 'Quality', 'pick', [['potato', 'Potato'], ['normal', 'Normal'], ['gaming', 'Gaming']], null, 'How much detail: Potato for weak phones, Gaming for the full plant. The outline is kept and the fine detail goes first.'],
+    ['budget', 'Triangle budget', 0, 8000, 10, 'Or ask for a number of triangles and the plant is built to it (0: use the quality above). Fewer, bigger leaf cards first; then fewer sides on the wood; then the thinnest twigs are left out.', (v) => (v > 0 ? Math.round(v) + ' triangles' : 'off')],
+    ['season', 'Autumn', 0, 1, 0.01, 'Turns the leaves toward their autumn colours (for plants that have them). The leaf pictures hold only light and shade: the colour comes from the plant.', pct],
+  ] },
+  light: { label: 'Light', items: [
+    ['crownNormals', 'Light from the crown\'s middle', 'toggle', null, null, 'On: every leaf card is lit as part of one round crown, so the tree has a sunny side and a shaded side. Off: each card is lit by its own facing, and the tree flickers like a pile of flat pictures.'],
+    ['innerDark', 'Darker inside and low down', 'toggle', null, null, 'On: leaves deep in the crown and under it are darker, as they are in the shade of the rest. Off: every leaf as bright as the outside ones.'],
+    ['selfShade', 'The crown shades itself', 'toggle', null, null, 'On: the side away from the sun falls into the crown\'s own shadow (worked out from its shape, no shadow map). Off: only each leaf\'s own facing counts.'],
+    ['groundShadow', 'Shadow on the ground', 'toggle', null, null, 'On: a soft shadow in the plant\'s own shape, laid where the sun would throw it (a small blurred picture, no shadow map). Off: none.'],
+    ['lightThrough', 'Light through the leaves', 'toggle', null, null, 'On: looking toward the sun, the outer leaves glow yellow-green with the light coming through them. Off: leaves are solid.'],
+    ['edgeFade', 'Fade cards seen edge-on', 'toggle', null, null, 'On: a leaf card turned edge-on to you fades away instead of showing as a thin line (what gives flat cards away). Off: you see the lines.'],
+    ['sunHeight', 'Sun height', 4, 88, 0.5, 'How high the sun stands. Low: long shadows, warm light.', deg],
+    ['sunTurn', 'Sun direction', 0, 360, 1, 'Where the sun stands round the compass. Put it behind the plant to see the light come through the leaves.', deg],
+    ['grid', 'Metre squares', 'toggle', null, null, 'Faint lines on the ground a metre apart, to judge a plant\'s size.'],
+    ['painted', 'Painted ground', 'toggle', null, null, 'Under the meadow: the ground painted with the same grass blades and the same colours as the tufts, so a tuft grows out of it with no visible foot. Off: plain ground.'],
+  ] },
+  wind: { label: 'Wind', items: [
+    ['wind', 'Wind', 0, 4, 0.01, 'How hard it blows: the whole plant leans, more the higher up, harder in the gusts, and each leaf shivers on its own.', x2],
+  ] },
+};
+const MENU = [
+  { id: 'plants', label: 'Plants', title: 'Pick a plant, by kind' }, { id: 'grow', label: 'Grow', title: 'Growth, seed, quality or a triangle budget' }, { id: 'light', label: 'Light', title: 'The lighting lessons, each on and off; the sun' },
+  { id: 'wind', label: 'Wind', title: 'The wind' }, { id: 'pictures', label: 'Pictures', title: 'The leaf and bark pictures, all painted in code' }, { id: 'numbers', label: 'Counts', title: 'Triangles, draw calls, frame time, memory' },
+];
+const menus = studio ? null : makeMenus({ items: MENU, title: 'Flora Lab', store: 'floralab.windows.v1', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.getElementById('top').getBoundingClientRect().bottom });
+const tipBox = document.getElementById('tip');
+let tipTimer = 0;
+// a control's plain description: on hover (its title) and, for a phone, on a tap of its name
+function showTip(text) { tipBox.textContent = text; tipBox.hidden = false; clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 9000); }
+function hideTip() { tipBox.hidden = true; }
+tipBox.onclick = hideTip;
+const built = {};
+function control(it) {
+  const [k, label, a, b, step, tip, fmt] = it, row = el('div', 'cw-slider'); row.title = tip || '';
+  const name = el('span', 'kl-label', label); name.onclick = () => showTip(label + ': ' + tip); name.style.cursor = 'help';
+  if (a === 'toggle') {
+    const c = el('button', 'chip', label); c.title = tip; const sync = () => { c.classList.toggle('on', !!S[k]); c.setAttribute('aria-pressed', String(!!S[k])); };
+    c.onclick = () => { S[k] = S[k] ? 0 : 1; sync(); changed(k); }; sync();
+    const q = el('button', 'chip sub', '?'); q.title = tip; q.setAttribute('aria-label', 'What ' + label + ' does'); q.onclick = () => showTip(label + ': ' + tip);
+    row.append(c, q); return { row, sync };
+  }
+  if (a === 'pick') {
+    const chips = b.map(([v, text]) => { const c = el('button', 'chip', text); c.title = tip; c.onclick = () => { S[k] = v; if (k === 'quality') S.budget = 0; sync(); changed(k); refresh('grow'); }; return [v, c]; });
+    const sync = () => { for (const [v, c] of chips) c.classList.toggle('on', S[k] === v && !(k === 'quality' && S.budget > 0)); };
+    sync(); row.append(name, ...chips.map((c) => c[1])); return { row, sync };
+  }
+  if (a === 'seed') {
+    const val = el('span', 'kl-val', String(S[k])), next = el('button', 'chip', 'Another'), prev = el('button', 'chip sub', 'Back'); next.title = prev.title = tip;
+    const sync = () => { val.textContent = String(S[k]); };
+    next.onclick = () => { S[k]++; sync(); changed(k); }; prev.onclick = () => { S[k] = Math.max(1, S[k] - 1); sync(); changed(k); };
+    row.append(name, prev, next, val); return { row, sync };
+  }
+  const input = el('input'); input.type = 'range'; input.min = a; input.max = b; input.step = step; input.setAttribute('aria-label', label);
+  const val = el('span', 'kl-val'), sync = () => { input.value = S[k]; val.textContent = fmt ? fmt(S[k]) : S[k]; };
+  input.oninput = () => { S[k] = +input.value; val.textContent = fmt ? fmt(S[k]) : S[k]; changed(k); };
+  sync(); row.append(name, input, val); return { row, sync };
+}
+function refresh(id) {
+  if (!menus) return;
+  const body = menus.body(id);
+  if (WIN[id]) {
+    if (!built[id]) { built[id] = WIN[id].items.map(control); const sec = el('div', 'cw-sec'); for (const c of built[id]) sec.append(c.row); body.append(sec);
+      if (id === 'grow') { built.growNote = el('div', 'cw-sum'); body.append(built.growNote); } }
+    for (const c of built[id]) c.sync();
+    if (id === 'grow') built.growNote.textContent = growText();
+  } else if (id === 'plants') {
+    if (!built.plants) {
+      built.plants = [];
+      for (const fam of FAMILIES) {
+        const sec = el('div', 'cw-sec'), row = el('div', 'cw-row'); sec.append(el('div', 'fl-fam', fam), row);
+        for (const r of RECIPES.filter((q) => q.family === fam)) { const c = el('button', 'chip', r.label); c.title = r.label + (r.from ? ' (after ' + r.from + ')' : ''); c.onclick = () => { S.plant = r.id; changed('plant'); frame(); refresh('plants'); }; row.append(c); built.plants.push([r.id, c]); }
+        body.append(sec);
+      }
+      const sec = el('div', 'cw-sec'), row = el('div', 'cw-row'); sec.append(el('div', 'fl-fam', 'Style'), row);
+      for (const [v, text, tip] of [['real', 'Realistic', 'Fine leaf pictures, many cards.'], ['low', 'Low-poly', 'Bold simple leaf pictures with a solid heart, for few big cards.']]) { const c = el('button', 'chip', text); c.title = tip; c.onclick = () => { S.style = v; makeFlora(); growNow(); refresh('plants'); built.cells = null; }; row.append(c); built.plants.push(['style:' + v, c]); }
+      body.append(sec);
+    }
+    for (const [id2, c] of built.plants) c.classList.toggle('on', id2 === S.plant || id2 === 'style:' + S.style);
+  } else if (id === 'pictures') picturesWindow(body);
+  else if (id === 'numbers') { if (!built.numbers) { built.numbers = el('div', 'cw-sum'); body.append(built.numbers); } refreshNumbers(); }
+}
+const growText = () => (info ? `${info.triangles.toLocaleString()} triangles now (full detail: ${info.stats.full.toLocaleString()}); wood ${info.stats.wood.toLocaleString()}, leaves ${info.stats.leaf.toLocaleString()}; ${info.height.toFixed(1)} m tall; built in ${info.ms.toFixed(0)} ms` : '');
+function changed(k) {
+  if (['plant', 'growth', 'seed', 'quality', 'budget', 'season'].includes(k)) { growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
+  else applyLight();
+  groundMat.uniforms.grid.value = S.grid ? 1 : 0;
+}
+// the growth slider along the top
+const gIn = document.getElementById('growth'), gVal = document.getElementById('growthv');
+function syncTop() { gIn.value = S.growth; gVal.textContent = pct(S.growth); }
+gIn.oninput = () => { S.growth = +gIn.value; changed('growth'); if (built.grow) for (const c of built.grow) c.sync(); };
+{ const top = document.getElementById('views');
+  const b = el('button', 'chip sub', 'Frame it'); b.title = 'Bring the whole plant back into view'; b.onclick = () => frame(); top.append(b);
+  for (const k of Object.keys(FILLS)) { const c = el('button', 'chip', FILLS[k].label); c.title = FILLS[k].tip; c.onclick = () => { setFill(fill === k ? null : k); applyLight(); for (const q of top.querySelectorAll('[data-fill]')) q.classList.toggle('on', q.dataset.fill === fill); if (fill) showTip(FILLS[k].label + ': ' + FILLS[k].tip); }; c.dataset.fill = k; top.append(c); }
+  const s = el('button', 'chip sub', 'Sheet'); s.title = 'All the painted leaf pictures as one sheet'; s.onclick = () => { location.search = '?page=atlas' + (S.style !== 'real' ? '&style=' + S.style : ''); }; top.append(s); }
+
+// ---- the leaf pictures, shown in colour (a picture holds light, yellowness and a third-colour mask: here given plain greens) ----
+const VIEW = { a: [0.07, 0.2, 0.05], b: [0.36, 0.5, 0.12], c: [0.5, 0.36, 0.2] };
+function tinted(level, x0, y0, w, h, out, bg) {          // one cell of one mip level -> RGBA bytes over a background colour (or clear)
+  const d = level.data, enc = (v) => Math.round(255 * Math.pow(Math.max(0, Math.min(1, v)), 1 / 2.2));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const o = ((y0 + y) * level.width + x0 + x) * 4, r = d[o] / 255, g = d[o + 1] / 255, b = d[o + 2] / 255, a = d[o + 3] / 255, lum = r * 1.55 + 0.14, p = (y * w + x) * 4;
+    const solid = a > 0.45 ? 1 : 0;
+    for (let c = 0; c < 3; c++) { const leaf = (VIEW.a[c] + (VIEW.b[c] - VIEW.a[c]) * g) * lum, v = leaf + (VIEW.c[c] * (r * 1.4 + 0.2) - leaf) * b; out[p + c] = bg ? (solid ? enc(v) : bg[c]) : enc(v); }
+    out[p + 3] = bg ? 255 : solid ? 255 : 0;
+  }
+}
+function cellCanvas(name, level = 0, bg = null, px = null) {
+  const c = flora.atlasCells.find((q) => q.name === name), lv = flora.atlasChain[level], x = c.x >> level, y = c.y >> level, w = Math.max(1, c.w >> level), h = Math.max(1, c.h >> level);
+  const cv = el('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), img = g.createImageData(w, h); tinted(lv, x, y, w, h, img.data, bg); g.putImageData(img, 0, 0);
+  if (!px) return cv;
+  const big = el('canvas'); big.width = px; big.height = Math.round(px * h / w); const bgx = big.getContext('2d'); bgx.imageSmoothingEnabled = false; bgx.drawImage(cv, 0, 0, big.width, big.height); return big;
+}
+function mipStrip(name) {          // the picture at full size and at 1/4, 1/16, 1/64 of it, against sky and against dark, with the share that stays solid
+  const c = flora.atlasCells.find((q) => q.name === name), S0 = 150, H0 = Math.round(S0 * c.h / c.w), cv = el('canvas'); cv.width = 4 * (S0 + 6) + 6; cv.height = 2 * (H0 + 6) + 28; cv.className = 'fl-mips';
+  const g = cv.getContext('2d'); g.fillStyle = '#111a12'; g.fillRect(0, 0, cv.width, cv.height); g.font = '11px system-ui, sans-serif'; g.imageSmoothingEnabled = false;
+  [0, 2, 4, 6].forEach((lv, i) => {
+    const L = Math.min(lv, flora.atlasChain.length - 1), cov = coverage(flora.atlasChain[L], c, 0.45, L);
+    [[183, 205, 228], [26, 34, 28]].forEach((bg, j) => g.drawImage(cellCanvas(name, L, bg), 6 + i * (S0 + 6), 6 + j * (H0 + 6), S0, H0));
+    g.fillStyle = '#cdeb9a'; g.fillText((lv ? '1/' + (1 << lv) + ' size: ' : 'full size: ') + Math.round(cov * 100) + '% solid', 8 + i * (S0 + 6), cv.height - 9);
+  });
+  return cv;
+}
+function picturesWindow(body) {
+  if (built.cells) return;
+  body.textContent = ''; built.cells = true;
+  const m = flora.memory(), note = el('div', 'cw-note', `Every picture is painted by code when the page loads (${Math.round(flora.times.paint + flora.times.mips + flora.times.bark)} ms). One atlas of ${m.size[0]} × ${m.size[1]} holds them all; it stores light and shade, and each plant brings its own colours. Tap one to see it shrink: the small copies keep the same share solid, so thin needles and blades do not vanish far away.`);
+  const grid = el('div', 'fl-cells'), strip = el('div', 'cw-sec'), what = el('div', 'cw-note');
+  const pick = (name, btn) => { for (const b of grid.children) b.classList.remove('on'); btn.classList.add('on'); strip.textContent = ''; what.textContent = CELLS[name].what; strip.append(what, mipStrip(name)); };
+  for (const c of flora.atlasCells) { const b = el('button', 'fl-cell'); b.title = CELLS[c.name].what; b.append(cellCanvas(c.name, 2, [183, 205, 228]), el('span', null, c.name)); b.onclick = () => pick(c.name, b); grid.append(b); }
+  const sec = el('div', 'cw-sec'); sec.append(note, grid);
+  body.append(sec, strip);
+  const bsec = el('div', 'cw-sec'); bsec.append(el('div', 'cw-h', 'Bark'), el('div', 'cw-note', BARKS.map((b) => BARK_WHAT[b]).join(' · ')), barkCanvas(512)); body.append(bsec);
+}
+function barkCanvas(px) {
+  const lv = flora.barkChain[1], cv = el('canvas'); cv.width = lv.width; cv.height = lv.height / 2; cv.className = 'fl-mips';
+  const g = cv.getContext('2d'), img = g.createImageData(cv.width, cv.height), d = lv.data, enc = (v) => Math.round(255 * Math.pow(Math.max(0, Math.min(1, v)), 1 / 2.2));
+  const A = [0.12, 0.08, 0.05], B = [0.55, 0.42, 0.28];
+  for (let i = 0; i < cv.width * cv.height; i++) { const r = d[i * 4] / 255, gr = d[i * 4 + 1] / 255; for (let c = 0; c < 3; c++) img.data[i * 4 + c] = enc((B[c] + (A[c] - B[c]) * gr) * (r * 1.25 + 0.22)); img.data[i * 4 + 3] = 255; }
+  g.putImageData(img, 0, 0); void px; return cv;
+}
+// the whole atlas as a page (?page=atlas): every cell on a checked ground, its name, then the bark
+function atlasPage() {
+  const cv = document.getElementById('sheet'); cv.hidden = false; canvas.hidden = true; document.body.classList.add('studio'); for (const e of [document.documentElement, document.body]) { e.style.overflow = 'auto'; e.style.height = 'auto'; }
+  const L = flora.layout, k = Math.min(1, (innerWidth - 16) / L.width), W = Math.round(L.width * k), H = Math.round(L.height * k), barkH = 260;
+  cv.style.position = 'static'; cv.style.width = W + 'px'; cv.style.height = (H + barkH + 150) + 'px'; cv.width = W; cv.height = H + barkH + 150;
+  const g = cv.getContext('2d'); g.fillStyle = '#20281f'; g.fillRect(0, 0, cv.width, cv.height);
+  for (let y = 0; y < H; y += 16) for (let x = 0; x < W; x += 16) { g.fillStyle = ((x + y) / 16) % 2 ? '#8fa9c2' : '#a9bfd4'; g.fillRect(x, y, 16, 16); }
+  const lv = k <= 0.5 ? 1 : 0;
+  g.font = '12px system-ui, sans-serif';
+  for (const c of flora.atlasCells) { g.drawImage(cellCanvas(c.name, lv), c.x * k, c.y * k, c.w * k, c.h * k); g.fillStyle = 'rgba(15,21,16,.75)'; g.fillRect(c.x * k + 2, c.y * k + 2, g.measureText(c.name).width + 8, 16); g.fillStyle = '#cdeb9a'; g.fillText(c.name, c.x * k + 6, c.y * k + 14); }
+  g.drawImage(barkCanvas(), 0, H + 8, W, barkH);
+  BARKS.forEach((b, i) => { g.fillStyle = 'rgba(15,21,16,.75)'; g.fillRect(i * W / 8 + 2, H + 10, g.measureText(b).width + 8, 16); g.fillStyle = '#cdeb9a'; g.fillText(b, i * W / 8 + 6, H + 22); });
+  const m = flora.memory();
+  g.fillStyle = '#cdeb9a'; g.font = '14px system-ui, sans-serif';
+  g.fillText(`Leaf atlas ${L.width} × ${L.height} (${(m.atlas / 1048576).toFixed(1)} MB with its small copies), bark ${BARK.w} × ${BARK.h} (${(m.bark / 1048576).toFixed(1)} MB). Painted in ${Math.round(flora.times.paint)} ms, small copies in ${Math.round(flora.times.mips)} ms, bark ${Math.round(flora.times.bark)} ms. Style: ${S.style}.`, 8, H + barkH + 34);
+  const names = (Q.get('cells') || 'cycad,fern,tuftTall,ponderosa').split(',').filter((n) => CELLS[n]);
+  g.fillText('Shrunk to 1/4, 1/16 and 1/64 size, against sky and dark: ' + names.join(', ') + ' (open Pictures in the lab for any other).', 8, H + barkH + 58);
+  window.__flora = { ready: true, layout: L, memory: m, times: flora.times, coverage: Object.fromEntries(flora.atlasCells.map((c) => [c.name, [0, 2, 4, 6].map((l) => +coverage(flora.atlasChain[l], c, 0.45, l).toFixed(3))])) };
+  const more = el('div'); more.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:#20281f'; for (const n of names) { const s = mipStrip(n); s.style.width = 'auto'; s.style.maxWidth = '100%'; more.append(s); } document.body.append(more);
+}
+
+// ---- numbers ----
+let frameMs = 0, calls = 0, tris = 0;
+function refreshNumbers() {
+  if (!built.numbers || !info) return;
+  const m = flora.memory();
+  built.numbers.innerHTML = `<b>${RECIPE[S.plant] ? RECIPE[S.plant].label : S.plant}</b><br>${info.triangles.toLocaleString()} triangles, ${info.vertices.toLocaleString()} corners<br>drawn: ${tris.toLocaleString()} triangles in ${calls} draw calls<br>frame: ${frameMs.toFixed(1)} ms<br>textures: ${(m.total / 1048576).toFixed(1)} MB (leaf atlas ${m.size[0]} × ${m.size[1]}, bark 1024 × 1024)`;
+}
+const status = document.getElementById('status');
+
+// ---- go ----
+makeFlora();
+if (Q.get('page') === 'atlas') { atlasPage(); document.getElementById('loading').remove(); }
+else {
+  growNow(); syncTop(); frame();
+  if (Q.get('fill')) { setFill(Q.get('fill')); if (Q.get('fill') === 'forest') { cam.pos.set(0, 42, 96); cam.pitch = -0.32; cam.yaw = 0; } else if (Q.get('cam') === 'low') { cam.pos.set(1.2, 0.62, 6.2); cam.pitch = -0.05; cam.yaw = 0.12; } else { cam.pos.set(0, 5.5, 17); cam.pitch = -0.26; cam.yaw = 0; } }
+  const sheet = [], group = [];
+  // ?compare=url : another model (a .glb) stood beside the plant at the same height, under the same sun, for a side-by-side
+  let other = null;
+  if (Q.get('compare')) {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), g = await new GLTFLoader().loadAsync(Q.get('compare')), o = g.scene, box = new THREE.Box3().setFromObject(o), sz = box.getSize(new THREE.Vector3()), k = info.height / sz.y;
+    o.scale.setScalar(k); o.position.set(-(box.min.x + box.max.x) / 2 * k + info.radius * 1.25, -box.min.y * k, -(box.min.z + box.max.z) / 2 * k); plant.position.x = -info.radius * 1.05;
+    const sun = new THREE.DirectionalLight(0xfff2dc, 2.6); sun.position.copy(flora.uniforms.uSunDir.value).multiplyScalar(10); scene.add(o, sun, new THREE.HemisphereLight(0x8ea4c4, 0x4a4430, 1.5)); other = o;
+  }
+  if (groupIds) {          // several plants standing in a row in one scene (for a family picture)
+    scene.remove(plant); let x = 0; const gap = +(Q.get('gap') || 0.35);
+    for (const item of groupIds) { const [id, gr] = item.split('@'), m = flora.plant(id, { seed: S.seed, growth: gr ? +gr : 1, quality: S.quality }), P = m.userData.plant; x += P.radius * (group.length ? 1 : 0); m.position.set(x, 0, (group.length % 2 ? -1 : 1) * P.radius * 0.25); x += P.radius + gap; scene.add(m); group.push(m); }
+    for (const m of group) m.position.x -= x / 2;
+    group.width = x; group.height = Math.max(...group.map((m) => m.userData.plant.height));
+  }
+  if (sheetIds) { scene.remove(plant); for (const item of sheetIds) { const [id, gr] = item.split('@'), o = { seed: S.seed, growth: gr ? +gr : S.growth }; if (S.budget > 0) o.triangles = S.budget; else o.quality = S.quality; const m = flora.plant(id, o); scene.add(m); sheet.push(m); } }
+  // (a first visit on a wide screen starts with the plant list and the growth window open; after the menus have placed themselves)
+  if (menus && innerWidth >= 900 && !sessionStorage.getItem('floralab.windows.v1')) requestAnimationFrame(() => requestAnimationFrame(() => { menus.open('plants', true); menus.open('grow', true); }));
+  const clock = new THREE.Clock(); let last = performance.now(), shown = 0;
+  const cam2 = new THREE.PerspectiveCamera(30, 1, 0.05, 2000);
+  function resize() { const w = innerWidth, h = innerHeight; if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false); }
+  function tick() {
+    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+    resize();
+    const v = speed() * dt * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 4 : 1);
+    move(((keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0)) * v, ((keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)) * v, ((keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0)) * v);
+    flora.update(Q.get('t') != null ? +Q.get('t') : clock.getElapsedTime());
+    const w = innerWidth, h = innerHeight, t0 = performance.now();
+    if (other) {
+      const fov = 30, d = info.radius * 4.3 / Math.tan(fov * Math.PI / 360) / (w / h) * +(Q.get('back') || 1), turn = +(Q.get('turn') || 0.5);
+      camera.fov = fov; camera.aspect = w / h; camera.updateProjectionMatrix(); camera.position.set(Math.sin(turn) * d, info.height * 0.5 + d * +(Q.get('lift') || 0.2), Math.cos(turn) * d); camera.lookAt(0, info.height * 0.45, 0);
+      renderer.setViewport(0, 0, w, h); renderer.render(scene, camera);
+    } else if (groupIds) {
+      const fov = 30, d = Math.max(group.width * 0.5 / Math.tan(fov * Math.PI / 360) / (w / h), group.height * 0.62 / Math.tan(fov * Math.PI / 360)) * +(Q.get('back') || 1.05), turn = +(Q.get('turn') || 0.25);
+      camera.fov = fov; camera.aspect = w / h; camera.updateProjectionMatrix(); camera.position.set(Math.sin(turn) * d, group.height * 0.42 + d * 0.13, Math.cos(turn) * d); camera.lookAt(0, group.height * 0.4, 0);
+      renderer.setViewport(0, 0, w, h); renderer.render(scene, camera);
+    } else if (sheetIds) {        // several plants, one to a square (for looking over a whole family at once)
+      renderer.setScissorTest(true);
+      const cols = +(Q.get('cols') || Math.ceil(Math.sqrt(sheetIds.length * w / h))), rows = Math.ceil(sheetIds.length / cols), cw = w / cols, ch = h / rows, near = Q.get('v') === 'b';
+      sheet.forEach((m, i) => {
+        for (const q of sheet) q.visible = q === m;
+        const P = m.userData.plant, H = P.height, R = P.radius, size = Math.max(H, R * 1.9), fov = 36, dist = near ? 0.62 : 1.2, look = near ? 0.66 : 0.47, turn = near ? -2.2 : 0.5, lift = near ? 0.42 : 0.2;
+        camera.fov = fov; camera.aspect = cw / ch; camera.updateProjectionMatrix();
+        const d = size * dist / Math.tan(fov * Math.PI / 360) * 0.5 * Math.max(1, ch / cw * 0.9) + R * 0.6; camera.position.set(Math.sin(turn) * d, H * look + d * lift, Math.cos(turn) * d); camera.lookAt(0, H * look, 0);
+        const x0 = (i % cols) * cw, y0 = h - (Math.floor(i / cols) + 1) * ch;
+        renderer.setViewport(x0, y0, cw, ch); renderer.setScissor(x0, y0, cw, ch); renderer.render(scene, camera);
+      });
+      renderer.setScissorTest(false);
+    } else if (studio) {   // the plant alone, from two cameras side by side: the whole of it, and nearer from another side and higher
+      renderer.setScissorTest(true); renderer.autoClear = true;
+      const H = info.height, R = info.radius, size = Math.max(H, R * 1.9);
+      const view = (c, x0, turn, lift, dist, look, fov) => {
+        c.fov = fov; c.aspect = (w / 2) / h; c.updateProjectionMatrix();
+        const d = size * dist / Math.tan(fov * Math.PI / 360) * 0.5 + R * 0.6; c.position.set(Math.sin(turn) * d, H * look + d * lift, Math.cos(turn) * d); c.lookAt(0, H * look, 0);
+        renderer.setViewport(x0, 0, w / 2, h); renderer.setScissor(x0, 0, w / 2, h); renderer.render(scene, c);
+      };
+      view(camera, 0, 0.5, 0.2, 1.25, 0.47, 36); view(cam2, w / 2, -2.2, 0.42, 0.62, 0.66, 36);
+      renderer.setScissorTest(false);
+    } else {
+      camera.aspect = w / h; camera.updateProjectionMatrix(); placeCamera();
+      renderer.setViewport(0, 0, w, h); renderer.render(scene, camera);
+    }
+    frameMs += (performance.now() - t0 - frameMs) * 0.1; calls = renderer.info.render.calls; tris = renderer.info.render.triangles;
+    if (now - shown > 500 && !studio) { shown = now; status.textContent = `${info.triangles.toLocaleString()} triangles · ${calls} draw calls · ${(1000 / Math.max(1, (now - tick.prev) || 16)).toFixed(0)} fps`; if (menus && menus.isOpen('numbers')) refreshNumbers(); }
+    if (tick.prev) tick.every = (tick.every || 16.7) + (now - tick.prev - (tick.every || 16.7)) * 0.1;
+    tick.prev = now; tick.frames = (tick.frames || 0) + 1;
+    if (tick.frames === 3) { const l = document.getElementById('loading'); if (l) l.remove(); window.__flora.ready = true; }
+    requestAnimationFrame(tick);
+  }
+  // for the rigs: set anything, read the numbers
+  window.__flora = { ready: false, S, setFill, fps: () => ({ ms: frameMs, every: tick.every || 0 }), set(k, v) { S[k] = v; changed(k); if (k === 'plant') frame(); }, info: () => ({ ...info, calls, tris, frameMs, memory: flora.memory(), times: flora.times }), frame, cam, flora, scene, renderer, camera, THREE };
+  requestAnimationFrame(tick);
+}

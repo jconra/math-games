@@ -1,0 +1,143 @@
+// The Flora Library's rules that need no screen (the pictures themselves are checked by the rigs in the notes: the
+// painted atlas, every plant alone from two cameras, the lab wide and phone-sized).
+//   nice -n 10 node --test labs/flora/tests/*.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { growPlant, checkRecipe, cellsOf, TIERS } from '../lib/grow.js';
+import { RECIPES, RECIPE, FAMILIES } from '../lib/recipes.js';
+import { CELLS, CELL_NAMES, packCells, BARKS } from '../lib/cells.js';
+import { mipChain, coverage } from '../lib/mips.js';
+import { skyField } from '../lib/light.js';
+import { hash, mulberry32 } from '../lib/rng.js';
+
+const quiet = { light: false };          // (the light costs time and changes no count)
+
+test('the recipe reader: every variety in the library reads clean', () => {
+  assert.ok(RECIPES.length >= 24, 'two dozen varieties, got ' + RECIPES.length);
+  for (const r of RECIPES) assert.deepEqual(checkRecipe(r), [], r.id);
+  assert.equal(new Set(RECIPES.map((r) => r.id)).size, RECIPES.length, 'no id twice');
+  assert.ok(FAMILIES.length >= 5);
+});
+
+test('the recipe reader: says in plain words what is wrong with a bad recipe, and the grower refuses a missing picture', () => {
+  assert.ok(checkRecipe(null).length === 1);
+  const bad = checkRecipe({ id: 'x', height: 2, axes: [{ tag: 'twig', on: 'trunk', wood: { bark: 'granite' } }], foliage: [{ type: 'clumps', on: [{ tag: 'limb' }], cells: ['oka'] }, { type: 'sprinkles' }, { type: 'heart', n: 3, cell: 'dense' }] });
+  const all = bad.join(' ');
+  for (const word of ['"trunk", which is not an earlier axis', 'no bark called "granite"', 'leaf picture "oka"', '"limb", which is not an axis', 'unknown type "sprinkles"', 'needs the recipe to give a crown']) assert.ok(all.includes(word), word + ' in: ' + all);
+  assert.ok(checkRecipe({ axes: [] }).some((m) => m.includes('no id')) && checkRecipe({ id: 'y', axes: [] }).some((m) => m.includes('no height')));
+  assert.throws(() => packCells(['oak', 'nothing']), /no leaf picture called "nothing"/);
+});
+
+test('every variety grows: whole numbers, corners inside the picture, a sensible size', () => {
+  const uv = packCells().uv;
+  for (const r of RECIPES) {
+    const p = growPlant(r, { quality: 'normal', uv });
+    assert.ok(p.triangles > 0 && p.index.length === p.triangles * 3, r.id);
+    for (const v of p.position) assert.ok(Number.isFinite(v), r.id + ' position');
+    for (let i = 0; i < p.index.length; i++) assert.ok(p.index[i] < p.vertices, r.id + ' index');
+    assert.ok(p.height > r.height * 0.6 && p.height < r.height * 1.5, `${r.id}: ${p.height.toFixed(2)} m for a ${r.height} m plant`);
+    assert.ok(p.floor > -0.2 * r.height, r.id + ' stands on the ground');
+    for (let i = 0; i < p.vertices; i++) if (p.wind[i * 4 + 3] < 200) assert.ok(p.uv[i * 2] >= 0 && p.uv[i * 2] <= 1 && p.uv[i * 2 + 1] >= 0 && p.uv[i * 2 + 1] <= 1, r.id + ' leaf corner on its picture');
+  }
+});
+
+test('the triangle budget: a plant asked for N triangles comes within 10% (or 8 triangles, one part, on plants of under 80)', () => {
+  let worst = 0, where = '';
+  for (const r of RECIPES) {
+    const full = growPlant(r, { detail: 1, ...quiet }).triangles, least = growPlant(r, { detail: 0, ...quiet }).triangles;
+    assert.ok(least < full, r.id + ' has less detail to give');
+    for (const share of [0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]) {
+      const target = Math.round(least + (full - least) * share), got = growPlant(r, { triangles: target, ...quiet }).triangles, off = Math.abs(got - target);
+      assert.ok(off <= Math.max(target * 0.1, 8), `${r.id}: asked ${target}, got ${got}`);
+      if (target >= 80 && off / target > worst) { worst = off / target; where = `${r.id} ${target} -> ${got}`; }
+    }
+    assert.equal(growPlant(r, { triangles: full * 3, ...quiet }).triangles, full, r.id + ': more than the full plant gives the full plant');
+    assert.equal(growPlant(r, { triangles: 1, ...quiet }).triangles, least, r.id + ': less than the least gives the least');
+  }
+  assert.ok(worst <= 0.1, 'worst miss ' + (worst * 100).toFixed(1) + '% at ' + where);
+});
+
+test('the quality tiers: potato under normal under gaming, and the outline kept', () => {
+  for (const r of RECIPES) {
+    const a = growPlant(r, { quality: 'potato', ...quiet }), b = growPlant(r, { quality: 'normal', ...quiet }), c = growPlant(r, { quality: 'gaming', ...quiet });
+    assert.ok(a.triangles <= b.triangles && b.triangles <= c.triangles, `${r.id}: ${a.triangles} / ${b.triangles} / ${c.triangles}`);
+    // the outline: the cheapest plant is still about as tall and as wide as the full one
+    assert.ok(Math.abs(a.height - c.height) < 0.22 * c.height, `${r.id} height ${a.height.toFixed(2)} vs ${c.height.toFixed(2)}`);
+    assert.ok(a.radius > 0.6 * c.radius && a.radius < 1.6 * c.radius, `${r.id} width ${a.radius.toFixed(2)} vs ${c.radius.toFixed(2)}`);
+  }
+  assert.ok(TIERS.potato < TIERS.normal && TIERS.normal < TIERS.gaming);
+});
+
+test('growth: a seedling is the same plant, smaller and simpler', () => {
+  for (const r of RECIPES) {
+    const young = growPlant(r, { growth: 0.12, detail: 1, ...quiet }), mid = growPlant(r, { growth: 0.5, detail: 1, ...quiet }), grown = growPlant(r, { growth: 1, detail: 1, ...quiet });
+    assert.ok(young.triangles > 0, r.id + ' is something at 12%');
+    assert.ok(young.height < mid.height && mid.height <= grown.height * 1.001, `${r.id} heights ${young.height.toFixed(2)} < ${mid.height.toFixed(2)} <= ${grown.height.toFixed(2)}`);
+    assert.ok(young.height < 0.6 * grown.height, r.id + ' seedling is small');
+    assert.ok(young.triangles <= grown.triangles, `${r.id} simpler: ${young.triangles} vs ${grown.triangles}`);
+  }
+  // the same plant: the trunk leans the same way at every age (its top stands over the same side of its foot)
+  for (const id of ['birch', 'palm', 'oak']) {
+    const lean = (g) => { const p = growPlant(RECIPE[id], { growth: g, seed: 5, detail: 0, ...quiet }); let top = 0; for (let i = 1; i < p.vertices; i++) if (p.position[i * 3 + 1] > p.position[top * 3 + 1]) top = i; return Math.atan2(p.position[top * 3 + 2], p.position[top * 3]); };
+    if (id !== 'oak') assert.ok(Math.abs(Math.sin(lean(0.3) - lean(1))) < 0.5, id + ' leans the same way young and grown');
+  }
+  // and growing never jumps: a small step in growth is a small step in height
+  for (const id of ['oak', 'cycad', 'ponderosa', 'tuftTall', 'saguaro']) { let last = 0; for (let g = 0.05; g <= 1.0001; g += 0.05) { const h = growPlant(RECIPE[id], { growth: g, detail: 0.3, ...quiet }).height; assert.ok(h >= last * 0.97 && h - last < 0.2 * RECIPE[id].height, `${id} at ${g.toFixed(2)}: ${last.toFixed(2)} -> ${h.toFixed(2)}`); last = h; } }
+});
+
+test('the seed: the same seed is the same plant to the last number, another seed another plant', () => {
+  for (const r of RECIPES) {
+    const a = growPlant(r, { seed: 11, quality: 'normal' }), b = growPlant(r, { seed: 11, quality: 'normal' }), c = growPlant(r, { seed: 12, quality: 'normal' });
+    assert.deepEqual(a.position, b.position, r.id); assert.deepEqual(a.normal, b.normal, r.id); assert.deepEqual(a.colA, b.colA, r.id); assert.deepEqual(a.index, b.index, r.id);
+    let differs = a.position.length !== c.position.length; for (let i = 0; !differs && i < a.position.length; i++) differs = a.position[i] !== c.position[i];
+    assert.ok(differs, r.id + ' with another seed');
+  }
+  assert.equal(hash(1, 2, 3), hash(1, 2, 3)); assert.notEqual(hash(1, 2, 3), hash(1, 2, 4));
+  const r1 = mulberry32(9), r2 = mulberry32(9); for (let i = 0; i < 5; i++) assert.equal(r1(), r2());
+});
+
+test('the atlas: packed from the pictures in use, every cell on a 64 line, none overlapping', () => {
+  const all = packCells();
+  assert.deepEqual([all.width, all.height], [4096, 2048]);
+  const boxes = all.names.map((n) => all.px[n]);
+  for (const b of boxes) { assert.equal(b.x % 64, 0); assert.equal(b.y % 64, 0); assert.ok(b.x + b.w <= all.width && b.y + b.h <= all.height); }
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const a = boxes[i], b = boxes[j]; assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, all.names[i] + ' over ' + all.names[j]); }
+  // a game with a few plants carries a small atlas; half scale is a quarter of the pixels
+  const few = packCells([...cellsOf(RECIPE.cycad), ...cellsOf(RECIPE.groundFern), ...cellsOf(RECIPE.tuftTall), ...cellsOf(RECIPE.horsetail)]);
+  assert.ok(few.width * few.height <= 2048 * 1024, `${few.width} x ${few.height}`);
+  const half = packCells(undefined, 0.5); assert.deepEqual([half.width, half.height], [2048, 1024]);
+  for (const r of RECIPES) for (const c of cellsOf(r)) assert.ok(CELLS[c], r.id + ' uses ' + c);
+  assert.equal(BARKS.length, 8); assert.ok(CELL_NAMES.length >= 30);
+});
+
+test('the small copies keep thin shapes: thin needles stay about as solid as they were, where the ordinary way loses them', () => {
+  const W = 256, rgba = new Uint8Array(W * W * 4), rand = mulberry32(7);
+  for (let n = 0; n < 420; n++) {          // thin needles, one pixel wide, every which way
+    const x0 = 10 + rand() * (W - 20), y0 = 10 + rand() * (W - 20), a = rand() * 6.283, len = 14 + rand() * 22;
+    for (let t = 0; t < len; t += 0.5) { const x = Math.round(x0 + Math.cos(a) * t), y = Math.round(y0 + Math.sin(a) * t); if (x < 4 || y < 4 || x >= W - 4 || y >= W - 4) continue; const o = (y * W + x) * 4; rgba[o] = 200; rgba[o + 1] = 120; rgba[o + 3] = 255; }
+  }
+  const cell = [{ x: 0, y: 0, w: W, h: W }], kept = mipChain(rgba.slice(), W, W, cell, { cutoff: 0.45 }), plain = mipChain(rgba.slice(), W, W, cell, { cutoff: 0.45, keep: false });
+  const full = coverage(kept[0], cell[0], 0.45, 0);
+  assert.ok(full > 0.1 && full < 0.3, 'thin needles at full size: ' + full.toFixed(3));
+  assert.equal(kept.length, 9); assert.equal(kept[8].width, 1);
+  const seen = [];
+  for (const l of [2, 3, 4]) {
+    const k = coverage(kept[l], cell[0], 0.45, l), p = coverage(plain[l], cell[0], 0.45, l); seen.push(`${l}: plain ${p.toFixed(3)} kept ${k.toFixed(3)}`);
+    assert.ok(p < full * 0.65, `shrunk the ordinary way the needles thin out at level ${l}: ${p.toFixed(3)} of ${full.toFixed(3)}`);
+    assert.ok(k > full * 0.7 && k < full * 1.6, `kept at level ${l}: ${k.toFixed(3)} of ${full.toFixed(3)}`);
+  }
+  assert.ok(coverage(plain[4], cell[0], 0.45, 4) < full * 0.25, 'and are nearly gone at a sixteenth of the size: ' + seen.join('; '));
+  // no fringe: a clear pixel carries the needles' colour, not black or white
+  let clear = -1; for (let i = 0; i < W * W && clear < 0; i++) if (kept[0].data[i * 4 + 3] === 0 && i > W * 20) clear = i;
+  assert.ok(kept[0].data[clear * 4] > 150 && kept[0].data[clear * 4 + 1] > 90, 'colour spread into the clear pixels');
+});
+
+test('the sky each part sees: open on top, shut in underneath and inside', () => {
+  const pts = [], rand = mulberry32(4);
+  for (let i = 0; i < 4000; i++) { const a = rand() * 6.283, z = rand() * 2 - 1, r = Math.sqrt(1 - z * z) * Math.cbrt(rand()) * 2; pts.push(Math.cos(a) * r, 5 + z * 2 * Math.cbrt(rand()), Math.sin(a) * r); }   // a ball of leaves 2 m across at 5 m up
+  const f = skyField(pts, 0.5), top = f.sample(0, 7.2, 0, []), mid = f.sample(0, 5, 0, []), under = f.sample(0, 2.9, 0, []), side = f.sample(2.2, 5, 0, []);
+  assert.ok(top[0] > 0.7, 'the top sees the sky: ' + top[0].toFixed(2));
+  assert.ok(mid[0] < top[0] * 0.5, 'the middle is shut in: ' + mid[0].toFixed(2));
+  assert.ok(under[0] < top[0] * 0.75, 'underneath is darker than on top: ' + under[0].toFixed(2));
+  assert.ok(top[2] > 0.8 && side[1] > 0.3, 'light comes from above on top, from outside at the side');
+});
