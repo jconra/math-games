@@ -151,9 +151,10 @@ function think(sim, a) {
         if (herds && tick - b.hitAt < 8 && b.hitBy !== null && b.hitBy.alive && b.hitBy.lin !== a.lin) defend = b.hitBy;
       }
       if (ready && b.sex === 0 && b.grow >= 1 && b.state !== FLEE && b.energy > 0.3 * b.eMax && d < see + nose) {
-        // (mates chosen partly by display; never one whose genes have drifted too far from hers)
-        const s = b.show + 0.5 * rng.next() + 0.3 * b.energy / b.eMax - d / 300;
-        if (s > mateS && distance(a.g, b.g) < sim.S.genetics.splitDistance) { mateS = s; mate = b; }
+        // (mates chosen partly by display, and she prefers one whose genes are near her own: groups that have begun to
+        // drift apart mix less and less, until the lab counts them as two species)
+        const s = b.show + 0.5 * rng.next() + 0.3 * b.energy / b.eMax - d / 300 - 0.5 * distance(a.g, b.g) / sim.S.genetics.splitDistance;
+        if (s > mateS) { mateS = s; mate = b; }
       }
       // (a rival: a grown animal of its own sex from another home range, on its ground)
       if (adult && g[G.territory] > 0.3 && b.grow >= 1 && b.sex === a.sex && d < rivalD && d < 30 + 150 * g[G.territory]) {

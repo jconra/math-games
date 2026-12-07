@@ -107,3 +107,13 @@ details.cw-fold > *:not(summary) { margin-bottom: 6px; }
 .tb-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(241, 235, 228, 0.10); overflow: hidden; }
 .tb-bar i { display: block; height: 100%; border-radius: 3px; background: var(--acc); }
 .tb-v { flex: 0 0 24px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+/* ── the family tree ── */
+.tree { display: flex; flex-direction: column; gap: 6px; }
+.tree-row { display: flex; flex-direction: column; gap: 2px; border-left: 2px solid rgba(224, 144, 94, 0.25); padding-left: 6px; }
+.tree-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.tree-pic { flex: none; width: 76px; height: 34px; border-radius: 6px; background: rgba(120, 150, 80, 0.35); }
+.tree-name { border: 1px solid transparent; border-radius: 7px; background: none; padding: 1px 4px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.tree-name:hover { border-color: var(--acc); }
+.tree-n { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tree-bar { height: 5px; border-radius: 3px; background: rgba(241, 235, 228, 0.08); overflow: hidden; }
+.tree-bar i { display: block; height: 100%; border-radius: 3px; }

@@ -3,14 +3,14 @@
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
 import { makeMenus } from './windows.js';
-import { makeView } from './draw.js';
+import { makeView, drawBody, skin } from './draw.js';
 import { makeChart, PLANT_INK, styleFor, plain } from './charts.js';
 import { el, control, group, row, chip, hoverTips } from './ui.js';
 import { CONTROLS, settingsWith, getPath, setPath } from './settings.js';
 import { TPD, DPY, TPY } from './world.js';
 import { TABLE, tableWith, bodyOf } from './costs.js';
 import { SPECIES, genesOf, WEAPONS } from './species.js';
-import { TRAITS, LOOKS, KINDS, NT } from './traits.js';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -46,7 +46,7 @@ let T = tableWith();   // the cost table as the engine has it
 function onMsg(m) {
   if (m.type === 'world') {
     view.setWorld(m); S = m.settings; T = m.table;
-    H = { n: 0, every: 20, perYear: TPY, plants: [[], [], []], pop: [], lines: [] };
+    H = { n: 0, every: 20, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0 };
     refreshAll();
   } else if (m.type === 'land') {
     view.setLand(m.img);
@@ -56,8 +56,9 @@ function onMsg(m) {
     H.every = m.every; H.perYear = m.perYear; H.n = m.n;
     for (let l = 0; l < 3; l++) for (const v of m.plants[l]) H.plants[l].push(v);
     for (const p of m.pop) { const mine = H.pop[p.id] || (H.pop[p.id] = { from: p.from, data: [] }); for (const v of p.add) mine.data.push(v); }
-    H.lines = m.lines;
-    showCharts(); showDeaths();
+    H.lines = m.lines; H.years = m.years;
+    for (const t of m.traits) { const mine = H.traits[t.id] || (H.traits[t.id] = { from: t.from, rows: [] }); if (t.at === mine.rows.length) for (const r of t.add) mine.rows.push(r); }
+    showCharts(); showDeaths(); if (menus.isOpen('tree')) showTree();
   } else if (m.type === 'frame') {
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.nests = m.nests; st.tps = m.tps; st.at = performance.now();
     if (m.news) for (const e of m.news) tell(e);
@@ -79,6 +80,7 @@ function syncClock() { pauseB.textContent = st.paused ? 'Play' : 'Pause'; pauseB
 const MENU = [
   { id: 'pop', label: 'Numbers', title: 'The chart of how many there are of everything, over the years', w: 460 },
   { id: 'run', label: 'Run', title: 'The seed, starting a new run, and how genes are passed on' },
+  { id: 'tree', label: 'Family', title: 'The family tree: every species there has been in this run, and which split from which', w: 420 },
   { id: 'species', label: 'Species', title: 'Each species: what it is, what it eats, what its body costs it' },
   { id: 'costs', label: 'Costs', title: 'The cost table: what every advantage costs' },
   { id: 'land', label: 'Land', title: 'The land: plants, water, seasons' },
@@ -208,6 +210,46 @@ builders.balance = (body) => {
   more.append(el('div', 'cw-note', 'Plants as the limit, and seasons with moving rains, are also in the Land window. Many species: add more in the Species window.'));
   body.append(sec, more); refreshers.balance = () => { a(); b(); };
 };
+
+// the family tree: every species of this run as a row (its average animal drawn from its average genes, its name, how
+// many are alive) with a bar for the years it has lived; a species that split off sits under its parent, set in
+let treeEl = null, treeKey = '';
+builders.tree = (body) => {
+  body.append(el('div', 'cw-note', 'Every species there has been in this run. A new one appears when two groups of a species, kept apart by the river, by distance or by day and night, have drifted further apart than the gene gap (Run window). Each picture is the species\' average animal, drawn from its average genes. Press a name to change it.'));
+  treeEl = el('div', 'tree'); body.append(treeEl); refreshers.tree = () => { treeKey = ''; showTree(); };
+};
+function portrait(cv, l) {
+  const t = H.traits[l.id], row = t && t.rows.length ? t.rows[t.rows.length - 1] : null, c = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = 76 * dpr; cv.height = 34 * dpr; c.setTransform(dpr, 0, 0, dpr, 38 * dpr, 17 * dpr); if (!row) return;
+  const sat = 0.3 + 0.6 * row[G.display] - 0.25 * row[G.camouflage];
+  drawBody(c, 66, SPECIES[l.k], Math.max(row[G.neck], row[G.reach] * 0.9), row[G.legs], row[G.tail], row[G.head], 0.5 * row[G.armour] + 0.25 * row[G.fat], row[G.pattern], skin(row[G.hue], row[G.light], sat), skin(row[G.hue], row[G.light], sat, -1), skin(row[G.hue] + 0.06, row[G.light], sat + 0.3, 1), 0, false);
+}
+function showTree() {
+  if (!treeEl || !H) return;
+  const yearNow = st.tick / TPY, order = [], walk = (id, depth) => { order.push([H.lines[id], depth]); for (const l of H.lines) if (l.parent === id) walk(l.id, depth + 1); };
+  for (const l of H.lines) if (l.parent < 0) walk(l.id, 0);
+  const key = order.map(([l]) => l.id + l.name + (l.ended >= 0)).join('|') + '|' + Math.floor(yearNow);
+  if (key !== treeKey) {
+    treeKey = key; treeEl.replaceChildren();
+    for (const [l, depth] of order) {
+      const r = el('div', 'tree-row'); r.style.marginLeft = depth * 14 + 'px'; r.dataset.id = l.id;
+      const cv = el('canvas', 'tree-pic'), nm = el('button', 'tree-name', l.name), info = el('span', 'tree-n'), bar = el('div', 'tree-bar'), fill = el('i');
+      nm.title = (l.parent >= 0 ? 'Split from the ' + H.lines[l.parent].name + ' in year ' + (Math.floor(l.born / TPY) + 1) + (l.why ? ', ' + l.why : '') + '. ' : 'One of the species this run started with. ') + 'Press to rename it.';
+      nm.onclick = () => { const v = prompt('A new name for the ' + l.name + ':', l.name); if (v && v.trim()) post({ type: 'rename', id: l.id, name: v.trim() }); };
+      const key2 = el('span', 'ch-key'), sty = styleFor(l.id); key2.style.borderTopColor = sty.colour; key2.style.borderTopStyle = sty.dash.length ? (sty.dash[0] < 4 ? 'dotted' : 'dashed') : 'solid';
+      bar.append(fill); bar.title = 'From year ' + (Math.floor(l.born / TPY) + 1) + (l.ended >= 0 ? ' to year ' + (Math.floor(l.ended / TPY) + 1) + ', when the last one died.' : ' to now.');
+      const top = el('div', 'tree-top'); top.append(cv, key2, nm, info); r.append(top, bar); treeEl.append(r);
+      portrait(cv, l);
+    }
+  }
+  // (the numbers and the bars move every time; the rows are rebuilt only when the list changes)
+  for (const r of treeEl.children) {
+    const l = H.lines[+r.dataset.id], info = r.querySelector('.tree-n'), fill = r.querySelector('.tree-bar i'), span = Math.max(1, yearNow);
+    info.textContent = l.ended >= 0 ? 'died out, year ' + (Math.floor(l.ended / TPY) + 1) : l.n.toLocaleString('en-US') + ' alive';
+    fill.style.marginLeft = (l.born / TPY / span * 100).toFixed(1) + '%'; fill.style.width = (((l.ended >= 0 ? l.ended : st.tick) - l.born) / TPY / span * 100).toFixed(1) + '%';
+    fill.style.background = styleFor(l.id).colour; fill.style.opacity = l.ended >= 0 ? 0.35 : 1;
+  }
+}
 
 // ---- the news: the last few things worth telling, bottom left, fading after a few seconds ----
 const newsEl = document.getElementById('news');

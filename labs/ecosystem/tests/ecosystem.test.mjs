@@ -14,6 +14,7 @@ import { makeAnimal, FLEE, FIGHT, STALK, CHASE } from '../animals.js';
 import { CAUSES } from '../behaviour.js';
 import { kindIndex } from '../species.js';
 import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js';
+import { findSplit, yearly } from '../lineage.js';
 import { CELL } from '../world.js';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
@@ -232,7 +233,7 @@ test('a kill leaves a carcass that feeds the hunter, and what is left rots away'
   run(sim, 80, () => !young.alive);
   assert.equal(young.alive, false); assert.equal(CAUSES[young.cause], 'a hunter'); assert.equal(sim.carcasses.length, 1);
   run(sim, 30); assert.ok(rap.energy > e0, 'the raptor fed');
-  run(sim, 40 * 14); assert.equal(sim.carcasses.length, 0, 'the carcass is gone');
+  run(sim, 40 * 14); assert.equal(sim.carcasses.filter((c) => c.lin === young.lin).length, 0, 'the carcass is gone');
 });
 test('a full hunter rests instead of hunting (and hunts when the switch is off)', () => {
   const tries = (fullRest) => {
@@ -324,6 +325,47 @@ test('parasites build up on crowded ground, take a share of every meal, and immu
   const fed = (worms) => { const s2 = stage(), [x2, y2] = landSpot(s2, 2), b = put(s2, 'runner', x2, y2, 1, { set: { water: 1, worms } }); b.energy = b.eMax * 0.3; const e0 = b.energy; run(s2, 12); return b.energy - e0; };
   assert.ok(fed(1) < fed(0) * 0.85, 'a full load takes its share of the meal');
   const sim = stage(), a = put(sim, 'runner', 500, 500); a.worms = 1; hold(sim, a); assert.ok(Math.abs(a.slow - (1 - sim.T.wormSlow)) < 1e-6, 'and slows its host');
+});
+
+// ---------------------------------------------------------------- new species ----
+// (a species in two groups: `n` animals around each of two gene sets, placed where the scene says)
+function twoHerds(sim, n, shift, placeA, placeB, tight = 0.012) {
+  const rng = makeRng(5), base = genesOf(SPECIES[0]), other = Float32Array.from(base, (v, i) => Math.max(0, Math.min(1, v + shift(i))));
+  for (let i = 0; i < n * 2; i++) { const b = i < n ? base : other, g = Float32Array.from(b, (v) => Math.max(0, Math.min(1, v + rng.gauss() * tight))), [x, y] = (i < n ? placeA : placeB)(rng); const a = put(sim, 'runner', x, y); a.g = g; }
+  return sim.animals;
+}
+const riverLand = () => stage({ world: { river: true, fords: 0, lakes: 0 } });
+const westAt = (rng) => [300 + rng.next() * 200, 500 + rng.next() * 200], eastAt = (rng) => [1500 + rng.next() * 200, 500 + rng.next() * 200];
+test('two groups kept apart by the river, past the gene gap, count as two species; the new one is named for what sets it apart', () => {
+  const sim = riverLand(), M = twoHerds(sim, 30, (i) => (i === G.light ? 0.5 : 0.07), westAt, eastAt);
+  assert.ok(M.every((a) => a.bank === (a.x < 900 ? 0 : 1)), 'the two herds are on the two banks');
+  const hit = findSplit(M, 0.06, 12); assert.ok(hit); assert.equal(hit.why, 'kept apart by the river'); assert.ok(hit.gap > 0.06);
+  yearly(sim);
+  assert.equal(sim.lines.length, 2); assert.equal(sim.lines[1].parent, 0); assert.equal(sim.lines[1].name, 'Pale runner');
+  assert.equal(sim.animals.filter((a) => a.lin === 1).length, 30); assert.ok(sim.animals.filter((a) => a.lin === 1).every((a) => a.bank === 1), 'the pale ones are the new species');
+  assert.ok(sim.events.some((e) => /new species/.test(e.text)));
+  yearly(sim); assert.equal(sim.lines.length, 2, 'and it is not split again');
+});
+test('no new species from one crowd, from groups too small, below the gene gap, or from a clump nothing keeps apart', () => {
+  let sim = riverLand(), M = twoHerds(sim, 30, () => 0, westAt, eastAt, 0.04);
+  assert.equal(findSplit(M, 0.06, 12), null, 'one spread-out crowd on both banks');
+  sim = riverLand(); M = twoHerds(sim, 8, () => 0.1, westAt, eastAt);
+  assert.equal(findSplit(M, 0.06, 12), null, 'groups of 8 are too small');
+  sim = riverLand(); M = twoHerds(sim, 30, () => 0.03, westAt, eastAt);
+  assert.equal(findSplit(M, 0.06, 12), null, 'a gap of 0.03 is under the set 0.06'); assert.ok(findSplit(M, 0.02, 12), 'but over a set 0.02');
+  sim = riverLand(); M = twoHerds(sim, 30, () => 0.1, westAt, westAt);
+  assert.equal(findSplit(M, 0.06, 12), null, 'two clumps in one herd: nothing keeps them apart');
+});
+test('distance keeps groups apart, and so does one of them going over to the night', () => {
+  let sim = riverLand(), M = twoHerds(sim, 30, () => 0.1, (r) => [200 + r.next() * 100, 150 + r.next() * 100], (r) => [200 + r.next() * 100, 1000 + r.next() * 100]);
+  assert.equal(findSplit(M, 0.06, 12).why, 'living far apart');
+  sim = riverLand(); M = twoHerds(sim, 30, (i) => (i === G.nightSight ? 0.5 : i === G.daySight ? -0.4 : 0.03), westAt, westAt);
+  assert.equal(findSplit(M, 0.06, 12).why, 'one by day, one by night');
+});
+test('the yearly look records every species\' average and spread for each gene', () => {
+  const sim = makeSim({ seed: 4, world: { w: 96 } }), t = sim.hist.traits;
+  assert.equal(sim.hist.years, 1); assert.equal(t.length, 4); assert.equal(t[0].rows[0].length, NG * 2);
+  assert.ok(Math.abs(t[0].rows[0][G.speed] - SPECIES[0].g[G.speed]) < 0.01, 'the runners\' average speed gene is their species\''); assert.ok(t[0].rows[0][NG + G.speed] > 0.005 && t[0].rows[0][NG + G.speed] < 0.03, 'with the starting spread');
 });
 
 // ---------------------------------------------------------------- the whole run ----

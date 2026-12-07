@@ -9,6 +9,7 @@ import { SPECIES, genesOf } from './species.js';
 import { populate, fitGenes, pack, STRIDE } from './animals.js';
 import { makeGrid, rates, stepAnimals } from './behaviour.js';
 import { healthDay } from './health.js';
+import { yearly } from './lineage.js';
 
 export const SAMPLE = 20;   // steps between the charts' samples: twice a day
 const GROW = 8;             // plants regrow every this many steps: five times a day
@@ -23,13 +24,14 @@ export function makeSim(over) {
     // every species there has been in this run: the ones it started with, and any that split off later
     lines: [],
     // what the charts draw: one sample every SAMPLE steps
-    hist: { every: SAMPLE, perYear: TPY, n: 0, plants: [[], [], []], pop: [] },
+    // (traits: for each species, one row a year: the average of each of the 36 genes, then the spread of each)
+    hist: { every: SAMPLE, perYear: TPY, n: 0, plants: [[], [], []], pop: [], years: 0, traits: [] },
   };
   sim.addLine = (k, parent, name, base) => {
     const id = sim.lines.length;
     // (deaths by cause, as behaviour.js's CAUSES; eggs laid, young hatched, young that died before growing up, eggs it has raided)
     sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || genesOf(SPECIES[k]), deaths: new Int32Array(9), deathsYoung: new Int32Array(9), sickNow: 0, sickEver: 0, sparks: 0, outbreaks: 0, outbreak: false, outbreakDead: 0, eggs: 0, hatched: 0, diedYoung: 0, raids: 0 });
-    sim.hist.pop.push({ from: sim.hist.n, data: [] });
+    sim.hist.pop.push({ from: sim.hist.n, data: [] }); sim.hist.traits.push({ from: sim.hist.years, rows: [] });
     return id;
   };
   // (the cost table changed: every body is worked out again)
@@ -54,10 +56,12 @@ export function makeSim(over) {
     if (t % GROW === 0) sim.world.grow(t, GROW / TPD);
     stepAnimals(sim);
     if (t % TPD === TPD - 1) healthDay(sim);
+    if (t % TPY === TPY - 1) yearly(sim);
     if (t % SAMPLE === 0) sim.sample();
     sim.tick = t + 1;
   };
   makeGrid(sim); rates(sim);
   populate(sim);
+  yearly(sim);   // (year 0: where every species starts)
   return sim;
 }
