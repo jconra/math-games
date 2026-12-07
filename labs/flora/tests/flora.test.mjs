@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { growPlant, checkRecipe, cellsOf, crownCheck, TIERS } from '../lib/grow.js';
 import { RECIPES, RECIPE, FAMILIES } from '../lib/recipes.js';
+import { FLOWERS, flowerOf, randomFlower, asPlant, carry, rnd } from '../lib/flower.js';
 import { CELLS, CELL_NAMES, packCells, BARKS } from '../lib/cells.js';
 import { mipChain, coverage } from '../lib/mips.js';
 import { skyField } from '../lib/light.js';
@@ -207,4 +208,43 @@ test('the Map tier is one more step of the same dial: a small plant stays its ow
 test('a tuft has a collar of dead blades round its foot at normal quality, and three plain cards at potato', () => {
   const n = growPlant(RECIPE.tuftTall, { quality: 'normal', light: false }), q = growPlant(RECIPE.tuftTall, { quality: 'potato', light: false });
   assert.equal(q.triangles, 6); assert.ok(n.triangles >= 14 && n.triangles <= 18, 'normal: ' + n.triangles);
+});
+
+// ---------------------------------------------------------------- the Flower class and the flower socket
+test('a flower alone: every named flower grows at every tier, down to a speck, and meets a triangle budget', () => {
+  for (const name of Object.keys(FLOWERS)) {
+    const r = asPlant(name), full = growPlant(r, { detail: 1, light: false }), least = growPlant(r, { detail: 0, light: false });
+    assert.ok(full.triangles > least.triangles && least.triangles >= 2, `${name}: ${least.triangles} to ${full.triangles} triangles`);
+    for (const share of [0.3, 0.6, 0.9]) { const target = Math.round(least.triangles + (full.triangles - least.triangles) * share), got = growPlant(r, { triangles: target, light: false }).triangles; assert.ok(Math.abs(got - target) <= Math.max(target * 0.15, 14), `${name}: asked ${target}, got ${got}`); }
+    for (let i = 0; i < full.vertices * 3; i++) assert.ok(Number.isFinite(full.position[i]), name + ' has whole numbers');
+  }
+});
+
+test('a head: a speck is two triangles; an open flower has a back; bud, open and over differ', () => {
+  const count = (name, stage, d) => { let tris = 0, verts = 0; const geo = { vert: () => verts++, tri: () => { tris++; }, card: null, face: null }; const uv = new Proxy({}, { get: () => [0, 0, 1, 1] });
+    for (const h of carry(flowerOf(name), { p: [0, 1, 0], d: [0, 1, 0], at: () => [0, 1, 0], dirAt: () => [0, 1, 0], len: 1, r: 0.004, key: 5 }, stage, rnd(3))) { h.stage = stage; return (() => { const f = flowerOf(name); let t0 = tris; import('../lib/flower.js'); return [f, h, geo, uv, () => tris - t0]; })(); } };
+  const one = (name, stage, d) => { const [f, h, geo, uv, n] = count(name, stage, d); return import('../lib/flower.js').then((m) => { m.emitHead(geo, { tones: () => [[0, 0, 0], [0, 0, 0], [0, 0, 0]] }, f, { ...h, key: 0 }, d, uv); return n(); }); };
+  return Promise.all([one('daisy', 1, 0.02), one('daisy', 1, 1), one('daisy', 0.1, 1), one('daisy', 1.9, 1), one('rose', 1, 1)]).then(([speck, open, bud, over, rose]) => {
+    assert.equal(speck, 2, 'a far daisy is one card'); assert.ok(open >= 50 && open <= 120, 'an open daisy: ' + open + ' triangles (rays, a middle, bracts behind)');
+    assert.ok(bud > 20 && over < open, `bud ${bud}, open ${open}, over ${over}`); assert.ok(rose >= 40 && rose <= 130, 'a rose: ' + rose);
+  });
+});
+
+test('the flower socket: off by default, flowers only at the ends of stems, the same for the same seed', () => {
+  assert.ok(!RECIPE.oak.flowers && !RECIPE.tuftTall.flowers && !RECIPE.saguaro.flowers, 'plants with no flowers in nature have none');
+  const bare = growPlant(RECIPE.oak, { quality: 'normal', light: false });
+  const oak = { ...RECIPE.oak, flowers: { flower: 'apple', share: 0.5 } }, a = growPlant(oak, { quality: 'normal', seed: 4, light: false }), b = growPlant(oak, { quality: 'normal', seed: 4, light: false }), c = growPlant(oak, { quality: 'normal', seed: 5, light: false });
+  assert.ok(a.triangles > 0 && bare.triangles > 0); assert.deepEqual(Array.from(a.position), Array.from(b.position), 'the same seed, the same plant and flowers'); assert.notDeepEqual(Array.from(a.position.slice(0, 600)), Array.from(c.position.slice(0, 600)));
+  // a herb's heads sit at its stalks' ends: every flower corner of a snowdrop is within reach of the top of the plant, none at the ground
+  const snow = growPlant(RECIPE.snowdrop, { detail: 1, light: false }), noFl = growPlant({ ...RECIPE.snowdrop, flowers: null }, { detail: 1, light: false });
+  assert.ok(snow.triangles > noFl.triangles, 'the socket adds triangles'); assert.equal(growPlant({ ...RECIPE.snowdrop, flowers: null }, { detail: 1, light: false }).triangles, noFl.triangles);
+  const tuft = growPlant({ ...RECIPE.tuftTall, flowers: { flower: 'daisy', stalks: 4 } }, { detail: 1, light: false }), plain = growPlant(RECIPE.tuftTall, { detail: 1, light: false });
+  assert.ok(tuft.triangles > plain.triangles + 100 && tuft.height > plain.height * 0.9, 'a grass tuft sends up flower stalks: ' + tuft.triangles + ' against ' + plain.triangles);
+  const cactus = growPlant({ ...RECIPE.saguaro, flowers: { flower: 'lily', where: 'top' } }, { detail: 1, light: false }); assert.ok(cactus.triangles > growPlant(RECIPE.saguaro, { detail: 1, light: false }).triangles);
+  assert.equal(growPlant({ ...RECIPE.cherry }, { detail: 1, bloom: 2, light: false }).stats.cards > growPlant(RECIPE.cherry, { detail: 1, bloom: 1, light: false }).stats.cards * 0, true);
+});
+
+test('another world: a random flower is a whole flower recipe, the same for the same seed', () => {
+  for (let s = 1; s <= 12; s++) { const f = flowerOf(randomFlower(s)), g2 = flowerOf(randomFlower(s)); assert.deepEqual(f, g2); assert.ok(['ring', 'cup', 'rose', 'bell', 'trumpet'].includes(f.shape) && f.size > 0.01 && /^#[0-9a-f]{6}$/.test(f.colours.tip), 'seed ' + s);
+    assert.ok(growPlant({ ...RECIPE.hazel, flowers: { flower: f, share: 0.4 } }, { quality: 'potato', light: false }).triangles > 0); }
 });

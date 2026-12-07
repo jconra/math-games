@@ -21,6 +21,7 @@
 import { hash, stream } from './rng.js?v=4';
 import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=4';
 import { skyField } from './light.js?v=4';
+import { flowerOf, carry, emitHead, FLOWER_CELLS } from './flower.js?v=4';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -684,7 +685,8 @@ function emitAll(geo, sk, d, uv) {
   }
   // cards: fewer and bigger as the detail drops, the outer ones kept longest; cupped only near full detail
   const keepCards = lerp(low ? 0.2 : 0.035, 1, Math.pow(d, 1.5)), grow = Math.min(1.9, Math.pow(keepCards, -0.36)) * sk.leafBoost, cupShare = smooth(0.55, 0.92, d);
-  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06) continue; emitCard(geo, c, crown, c.order <= 0.06 ? Math.min(1.12, grow) : grow, c.order < cupShare * 1.15 && (c.cup ?? 0) !== 0, uv, leaf); }
+  const inLeaf = recipe.flowers && !Array.isArray(recipe.flowers) && recipe.flowers.leaves != null ? lerp(recipe.flowers.leaves, 1, clamp((F.bloom ?? 1) - 1, 0, 1)) : 1;          // (a tree in blossom carries few leaves; they come as the flowers go)
+  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06) continue; if (inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; emitCard(geo, c, crown, c.order <= 0.06 ? Math.min(1.12, grow) : grow, c.order < cupShare * 1.15 && (c.cup ?? 0) !== 0, uv, leaf); }
   const keepSprays = lerp(low ? 0.85 : 0.3, 1, smooth(0, 0.55, d)), spraySegs = lerp(1, 3, smooth(0.3, 0.95, d));
   for (const s of F.sprays) { if (s.order >= keepSprays) continue; emitSpray(geo, s, crown, clamp(step(spraySegs, s.phase), 1, 3), lerp(1.45, 1, smooth(0.2, 0.8, d)), uv, leaf); }
   geo.noFade = true;
@@ -708,7 +710,11 @@ function emitAll(geo, sk, d, uv) {
   for (const f of F.faces) emitFace(geo, f, frac(f.phase * 3.1) < cupFaces, uv, leaf);
   for (const f of F.flowers) emitFlower(geo, f, d, uv, leaf, recipe);
   for (const s of F.stars) emitStars(geo, s, d, uv, leaf, recipe.height);
+  // the flowers in the sockets: fewer of them as the detail drops, and each one simpler the smaller it is on its plant
+  const keepBlooms = lerp(0.3, 1, smooth(0, 0.6, d)), T = { tones };
+  for (const b of F.blooms) { if (b.order >= keepBlooms && F.blooms.length > 3) continue; emitHead(geo, T, b.fl, b, d * clamp(b.size / (0.03 * recipe.height + 0.02), 0.25, 1), uv); }
   geo.noFade = false;
+  for (const s of F.stalks) emitTube(geo, s, 3, 1, recipe);
   for (const b of F.blobs) emitBlob(geo, b, leaf);
   for (const c of F.cones) emitCone(geo, c, leaf);
   const keepSh = smooth(0.15, 0.9, d);
@@ -718,7 +724,36 @@ function emitAll(geo, sk, d, uv) {
 
 // ------------------------------------------------------------------ the plant
 // The skeleton: everything the seed and the growth decide. The detail decides only how it is drawn.
-function skeleton(recipe, seed, growth) {
+// THE FLOWER SOCKET. Any recipe can carry flowers at the ends of its stems, branches or twigs:
+//   flowers: { flower: 'daisy' | { ...a flower recipe (lib/flower.js)... }, share: 0.5 (of the ends), where: 'all' |
+//              'outer' (the crown's outer shell) | 'top', on: ['twig', ...] (which axes' ends; by default every end that
+//              nothing grows from), size (a scale), from: 0.6 (the plant's growth at which it first flowers),
+//              stalks: 5 (a plant with no stems, as a grass tuft, sends up this many flower stalks) }
+// or a list of them. `bloom` (0 bud, 1 open, 2 over; growPlant's `bloom`) is the season of the flowers; each head is a
+// little ahead or behind, so a plant shows a few stages at once.
+function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
+  F.blooms = []; F.stalks = [];
+  const socks = recipe.flowers ? [].concat(recipe.flowers) : [], H = recipe.height || 1;
+  socks.forEach((sock, si) => {
+    const stage = bloom ?? sock.stage ?? 1; F.bloom = stage;
+    if (!sock || !sock.flower || g < (sock.from ?? 0.6) || stage >= 1.95) return;          // (flowering over: the plant in leaf only)
+    const fl = flowerOf(sock.flower), R = stream(hash(seed, 101, si)), k = (sock.size ?? 1), f = k === 1 ? fl : { ...fl, size: fl.size * k };
+    let ends = ax.all.filter((A) => A.tag !== '_twig' || !sock.on).filter((A) => (sock.on ? sock.on.includes(A.tag) : A.rule.tube !== false && !ax.all.some((B) => B.parent === A)));
+    if (!ax.all.some((A) => A.rule.tube !== false)) {          // no stems at all (a grass tuft): it sends up its own flower stalks
+      const n = sock.stalks ?? 5, wood = { bark: 'fibre', a: '#4f7a34', b: '#8fb058' }; ends = [];
+      for (let i = 0; i < n; i++) { const az = R.range(0, TAU), d0 = R.range(0.02, 0.1) * H, lean = R.range(0.05, 0.3), len = H * R.range(0.95, 1.4), L = limb(R, [Math.cos(az) * d0, 0, Math.sin(az) * d0], norm([Math.cos(az) * lean, 1, Math.sin(az) * lean]), len, 0.003 + len * 0.004, 0.002, { segs: 3, pull: UP, strength: 0.1, wander: 0.08, bulge: 0, sag: 0, elbow: 0 });
+        const A = { ...L, span: len, level: 1, tag: '_stalk', rule: { tag: '_stalk', flare: 1, roots: 0, wood }, id: hash(seed, 103, si, i) & 0x3fffffff, order: R(), cg: 1, phase: R(), R }; F.stalks.push(A); ends.push(A); }
+    }
+    for (const A of ends) {
+      const tip = A.pts[A.pts.length - 1], o = (hash(A.id, 107, si) >>> 0) / 4294967296;
+      if (o >= (sock.share ?? 1)) continue;
+      if (sock.where === 'top' && tip[1] < H * 0.62) continue;
+      if (sock.where === 'outer' && crown && len(inCrown(tip, crown)) < 0.7) continue;
+      for (const h of carry(f, { p: tip, d: dirOn(A, 0.999), at: (t) => pointOn(A, t), dirAt: (t) => dirOn(A, Math.min(0.999, t)), len: A.span, r: A.rad ? A.rad[A.rad.length - 1] : 0.004, key: A.id }, stage, stream(hash(seed, 109, A.id, si)))) F.blooms.push({ ...h, fl: f, order: (hash(h.key, 113) >>> 0) / 4294967296 });          // (its own place in the queue: as the detail drops, flowers go one by one, not a stem at a time)
+    }
+  });
+}
+function skeleton(recipe, seed, growth, bloom) {
   const g = clamp(growth, 0.02, 1), ax = growAxes(recipe, seed, g), F = growFoliage(recipe, seed, g, ax);
   finishCrown(recipe, seed, ax, F);
   let crown = recipe.crown ? { ...recipe.crown } : null;
@@ -731,6 +766,7 @@ function skeleton(recipe, seed, growth) {
   }
   // size: a seedling is small; no two grown plants quite the same height
   const R = stream(hash(seed, 3)), vary = 1 + R.range(-1, 1) * (recipe.vary ?? 0.12), size = vary * lerp(recipe.seedling ?? 0.06, 1, Math.pow(smooth(0, 1, g), 0.9));
+  growBlooms(recipe, seed, g, ax, F, crown, bloom);
   return { recipe, ax, F, crown, size, g, seed, leafBoost: Math.min(2.6, Math.pow(size / vary, -0.4)) };          // (a young plant's leaves are not as small as it is)
 }
 
@@ -780,6 +816,7 @@ function emitMap(geo, sk, want, uv) {
   const tSides = bare ? (want >= 80 ? 6 : 4) : trunks.length <= 2 ? 4 : 3, tSegs = stars ? 1 : trunks.length <= 2 && want >= 60 && (tall || bare) ? 2 : 1;
   trunks.forEach((A, i) => { if (i === 0 || geo.tris + 2 * tSides * tSegs <= woodMax) tube(A, tSides, Math.min(tSegs, A.pts.length - 1)); });
   for (const A of tubes.filter((q) => q.level > 0 && (bare || q.level === 1)).sort((a, b) => b.rad[0] * reach(b) - a.rad[0] * reach(a))) { const sides = bare && want >= 80 ? 4 : 3, segs = bare ? Math.min(3, A.pts.length - 1) : 1; if (geo.tris + 2 * sides * segs > woodMax) break; tube(A, sides, segs); }
+  if (F.blooms.length) { const n = Math.min(F.blooms.length, Math.max(2, Math.floor(want * 0.16 / 2))); geo.noFade = true; for (let i = 0; i < n; i++) { const b = F.blooms[Math.floor(i * F.blooms.length / n)]; emitHead(geo, { tones }, { ...b.fl, size: b.fl.size }, { ...b, size: Math.max(b.size, recipe.height * 0.05) }, 0, uv); } geo.noFade = false; }          // (its flowers as a few specks of their colour)
   if (stars) {          // folded star tiers, as wide as the plant's crown
     const H = recipe.height, n = left(), big = n >= 90;
     geo.noFade = true;
@@ -811,7 +848,7 @@ function emitMap(geo, sk, want, uv) {
 let FULL_UV = null;
 export function growPlant(recipe, opts = {}) {
   const seed = opts.seed ?? 1, growth = opts.growth ?? 1, uv = opts.uv || (FULL_UV = FULL_UV || packCells().uv);
-  const sk = skeleton(recipe, seed, growth), full = countTriangles(sk, 1);
+  const sk = skeleton(recipe, seed, growth, opts.bloom), full = countTriangles(sk, 1);
   let detail, asMap = null;          // (asMap: the triangles asked of the Map tier, when the plant is drawn that way)
   if (opts.detail != null) detail = clamp(opts.detail, 0, 1);
   else if (opts.quality === 'map' || (opts.triangles != null && opts.triangles < countTriangles(sk, 0) * 0.85)) {          // the Map tier, by name or because fewer triangles are asked than the plant's own least
@@ -890,6 +927,7 @@ export function checkRecipe(recipe, cells = packCells().uv) {
 export function cellsOf(recipe) {
   const out = new Set();
   for (const f of recipe.foliage || []) for (const c of [...(f.cells || []), f.cell, f.coreCell, f.back && f.back.cell, f.type === 'clumps' && f.backing !== false ? f.backCell || 'dense' : null, f.type === 'flower' ? f.petalCell || 'cone' : null, f.type === 'flower' ? f.discCell || 'head' : null]) if (c) out.add(c);
-  if ((recipe.foliage || []).some((f) => f.type === 'tiers') || (recipe.map && recipe.map.stars)) out.add('sprigs');          // (the Map tier of a conifer in tiers)
+  if ((recipe.foliage || []).some((f) => f.type === 'tiers') || (recipe.map && recipe.map.stars)) out.add('sprigs');
+  if (recipe.flowers) for (const c of FLOWER_CELLS) out.add(c);          // (the flower socket's pictures)          // (the Map tier of a conifer in tiers)
   return [...out];
 }
