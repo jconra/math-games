@@ -10,7 +10,7 @@ import { SPECIES, genesOf } from '../species.js';
 import { founder, inherit, distance } from '../genetics.js';
 import { tableWith } from '../costs.js';
 import * as C from '../costs.js';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE } from '../animals.js';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js';
 import { CAUSES } from '../behaviour.js';
 import { kindIndex } from '../species.js';
 import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js';
@@ -243,6 +243,21 @@ test('a full hunter rests instead of hunting (and hunts when the switch is off)'
     rap.energy = rap.eMax; rap.water = 1; let hunted = false; run(sim, 30, () => { hunted = hunted || rap.state === STALK || rap.state === CHASE; return hunted; }); return hunted;
   };
   assert.equal(tries(true), false); assert.equal(tries(false), true);
+});
+test('a hunter on a stalk does not lie down for a nap, and one too tired does not set out', () => {
+  const stalks = (tired, already) => {
+    const sim = stage(), [x, y] = landSpot(sim, 6), rap = put(sim, 'raptor', x, y), young = put(sim, 'runner', x + 60, y, 0.2);
+    rap.energy = rap.eMax * 0.3; rap.water = 1; rap.tired = tired; young.energy = young.eMax;
+    if (already) { rap.state = STALK; rap.target = young; rap.until = sim.tick + 70; }
+    sim.step(); sim.step(); return rap.state === STALK || rap.state === CHASE;
+  };
+  assert.equal(stalks(1.0, true), true, 'tired but already stalking: it carries on');
+  assert.equal(stalks(1.0, false), false, 'too tired to set out');
+  assert.equal(stalks(0.2, false), true, 'fresh: it sets out');
+});
+test('an animal far from water sets out for it sooner than one that has water close by', () => {
+  const goes = (cells) => { const sim = stage(), [x, y] = landSpot(sim, cells), a = put(sim, 'horned', x, y, 1, { set: { water: 0.5 } }); a.energy = a.eMax; a.tired = 0; run(sim, 6); return a.state === TO_WATER; };
+  assert.equal(goes(20), true, 'twenty cells off, half dry: it goes now'); assert.equal(goes(3), false, 'three cells off, half dry: no hurry');
 });
 test('two fed adults breed: a nest of eggs, then young whose genes lie between their parents\' (give or take the random change)', () => {
   const sim = stage({ genetics: { mutation: 0.01, lookMutation: 1 } }), [x, y] = landSpot(sim, 3);

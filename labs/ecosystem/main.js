@@ -35,7 +35,7 @@ if (Q.get('worker') === '0') {
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=2', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);

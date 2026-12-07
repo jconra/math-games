@@ -128,7 +128,8 @@ function think(sim, a) {
   if (a.sick > 0) { see *= 0.8; nose *= 0.8; }
   const e = a.energy / a.eMax, hunger = 1 - e;
   const st = a.state, hunting = st === STALK || st === CHASE, prevT = a.target;
-  const hunter = (a.eats & B_MEAT) !== 0, canHunt = hunter && tick >= a.cool && (!Bal.fullRest || e < T.huntBelow) && (a.wind > 0.5 || hunting);
+  // (it does not set out on a hunt too tired to finish it; once on one, it sees it through: see the weighing below)
+  const hunter = (a.eats & B_MEAT) !== 0, canHunt = hunter && tick >= a.cool && (!Bal.fullRest || e < T.huntBelow) && ((a.wind > 0.5 && a.tired < 0.85) || hunting);
   // (a mother with young beside her counts as dangerous whatever could hurt THEM)
   const myTough = a.dependents > 0 ? a.tough * 0.06 : a.tough;
   const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && a.dependents === 0 && tick - a.lastBred > T.breedGap * TPY && e > T.breedReserve;
@@ -256,7 +257,9 @@ function think(sim, a) {
     stand = g[G.boldness] > 0.4 && a.health * a.strike / threat.tough > 1.3 * threat.health * threat.strike / a.tough; whyFear = 8;
   } else if (runner !== null && rng.next() < g[G.herding]) { uFear = 0.5; whyFear = 7; }
   if (defend !== null && threat === null && adult && g[G.boldness] > 0.5 && T.wound * a.strike / defend.tough > 0.04) { threat = defend; threatD = Math.hypot(defend.x - x, defend.y - y); stand = true; whyFear = 21; uFear = 0.6 * g[G.boldness]; }
-  const dry = 1 - (a.water < 0 ? 0 : a.water), uThirst = dry * dry * 1.3;
+  const dry = 1 - (a.water < 0 ? 0 : a.water); let uThirst = dry * dry * 1.3;
+  // (it sets out for water in time: the farther off the water is, the sooner, so that it arrives before it is dry)
+  if (cellsToWater > 2 && wd.near[a.cell] >= 0 && cellsToWater * CELL / (a.walk + 0.3 * (a.vtop - a.walk)) * 1.5 + TPD * 0.5 > a.water / (a.wUse * 1.3) && uThirst < 0.9) uThirst = 0.9;
   const sightBest = a.seeD > a.seeN ? a.seeD : a.seeN, sightNow = a.seeD * light + a.seeN * (1 - light), sleepy = sightNow < 0.45 * sightBest;
   const hot = (sim.heat > 0 ? sim.heat : 0) * a.heat;
   let uRest = a.tired * a.tired * 0.9 + (sleepy ? (a.tired > 0.25 ? 0.3 : 0.1) : 0) + (hot > 0.45 ? hot - 0.45 : 0), whyRest = hot > 0.45 && hot - 0.45 > a.tired * 0.5 ? 5 : sleepy && a.tired < 0.75 ? 4 : 3;
@@ -290,7 +293,8 @@ function think(sim, a) {
   v = uFear + (st === FLEE || st === FIGHT ? keep : 0); if (v > u && v > 0.2) { u = v; ch = 1; }
   v = uThirst + (st === TO_WATER || st === DRINK ? keep * 2 : 0); if (v > u) { u = v; ch = 2; }
   v = uRest + (st === REST ? keep * 2 : 0); if (v > u) { u = v; ch = 3; }
-  v = uHunger + (st === CHASE ? 0.4 : st === GRAZE || st === TO_FOOD || st === FEED || st === STALK || st === FISHING ? keep : 0); if (v > u) { u = v; ch = 4; }
+  // (a hunter on a stalk or a chase does not lie down for a nap in the middle of it)
+  v = uHunger + (hunting && prey !== null ? 0.4 : st === GRAZE || st === TO_FOOD || st === FEED || st === FISHING ? keep : 0); if (v > u) { u = v; ch = 4; }
   v = uMate + (st === COURT ? keep : 0); if (v > u) { u = v; ch = 5; }
   v = uKin; if (v > u) { u = v; ch = 6; }
   v = uHerd; if (v > u) { u = v; ch = 7; }

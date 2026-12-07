@@ -1,7 +1,7 @@
 // THE BATCH RUNNER: many whole runs with no page, to say how often a setting keeps its species alive.
 // One seed set is not a result (the same setting swings a great deal between sets), so runs go in several DISJOINT
 // sets of seeds and the report gives each set's result and the spread between sets, not just the average.
-//   nice -n 10 node labs/ecosystem/tests/batch.mjs --years 200 --sets 3 --per 10 --jobs 8 --out DIR [--name LABEL] [path=value ...]
+//   nice -n 10 node labs/ecosystem/batch.mjs --years 200 --sets 3 --per 10 --jobs 8 --out DIR [--name LABEL] [path=value ...]
 //   path=value changes a setting or a cost: world.plants=1.2  balance.refuges=false  costs.wound=0.3  species.tyrant.n=20
 //   --marks 50,200   the years at which the surviving species are counted (default: 50 and the last year)
 // Set s (1, 2, 3 ...) uses seeds s*1000+1 .. s*1000+per: no seed is in two sets.
@@ -10,11 +10,11 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from '../sim.js';
-import { TPY } from '../world.js';
-import { setPath } from '../settings.js';
-import { SPECIES } from '../species.js';
-import { CAUSES } from '../behaviour.js';
+import { makeSim } from './sim.js';
+import { TPY } from './world.js';
+import { setPath } from './settings.js';
+import { SPECIES } from './species.js';
+import { CAUSES } from './behaviour.js';
 
 // ---- one run: what is alive at each mark, how wide each species swung, what they died of ----
 export function runOne(over, years, marks) {
@@ -40,7 +40,8 @@ export function runOne(over, years, marks) {
 
 if (!isMainThread) {
   parentPort.on('message', (job) => parentPort.postMessage({ job, result: runOne(job.over, job.years, job.marks) }));
-} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
+} else if (process.argv[1] === fileURLToPath(import.meta.url) && !process.env.NODE_TEST_CONTEXT) {
+  // (it lives beside the lab, not among the tests, and will not start under the test runner: a bare run is 30 runs of 200 years)
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
   const years = +arg('years', 200), sets = +arg('sets', 3), per = +arg('per', 10), jobs = +arg('jobs', 8), dir = arg('out', '.'), name = arg('name', 'batch');
   const marks = (arg('marks', '') || [Math.min(50, years), years].join(',')).split(',').map(Number).filter((v, i, a) => v <= years && a.indexOf(v) === i);
