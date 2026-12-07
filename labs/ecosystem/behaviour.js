@@ -748,7 +748,7 @@ function act(sim, a) {
     }
     case RIVAL: {
       const p = a.target; if (p === null || !p.alive) { a.thinkAt = tick; break; }
-      if (p.state === FLEE && p.threat === a) { a.thinkAt = tick; break; }   // (it is already giving way)
+      if (T.rivalBlows > 0 && p.state === FLEE && p.threat === a) { a.thinkAt = tick; break; }   // (it is already giving way)
       if (goTo(sim, a, p.x, p.y, a.pace) < a.reachD + p.reachD) contest(sim, a, p);
       break;
     }
