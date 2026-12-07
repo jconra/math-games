@@ -713,23 +713,30 @@ function raidNest(sim, a, nest) {
   if (a.energy >= a.eMax * 0.985) a.thinkAt = sim.tick;
 }
 
-// (the run log: a plant eater going hungry: is there ground within a day's walk, or within the distance it looks,
-// where it could have taken over half a full mouthful a step? A small animal's mouthful is small, so for it that is
-// any cell not grazed thin; a big one needs a cell that still holds real food. One starving animal in four is asked,
-// to keep the cost down)
+// (the run log: a plant eater going hungry: is there a patch within a day's walk, or within the distance it looks,
+// that would have fed it for a day? A patch is three cells by three, as it feeds from; "fed for a day" is the food
+// standing there that it can reach and digest against a day and a half of what its body burns at rest. One cell
+// holding a mouthful is not good ground to a big animal: this asks for a day's worth. One starving animal in four
+// is asked, to keep the cost down)
+const PATCH = new Float32Array(31 * 31);
 function richNear(sim, a, Y) {
-  const w = sim.world, T = sim.T, cx = a.cell % w.W, cy = (a.cell / w.W) | 0, bite = a.bite * a.attn;
+  const w = sim.world, cx = a.cell % w.W, cy = (a.cell / w.W) | 0;
   const V = [a.eff[0] * QUAL[0], a.eff[1] * QUAL[1] * a.hShrub, a.eff[2] * QUAL[2] * a.hHigh];
-  let full = 0; for (let l = 0; l < 3; l++) if (V[l] > full) full = V[l];
-  if (full <= 0) return;
+  if (V[0] < 0.05 && V[1] < 0.05 && V[2] < 0.05) return;
   Y.starving++;
-  const walk = Math.max(1, Math.min(14, Math.round(a.walk * TPD / CELL))), look = Math.max(3, Math.min(10, Math.round(Math.max(a.seeD, a.nose) / CELL * 0.6))), bar = 0.5 * bite * full;
+  const walk = Math.max(1, Math.min(14, Math.round(a.walk * TPD / CELL))), look = Math.max(3, Math.min(10, Math.round(Math.max(a.seeD, a.nose) / CELL * 0.6))), R = walk + 1, N = 2 * R + 1;
+  const need = a.restStep * TPD * 1.5 / a.digest;
+  // what each cell near it holds for this animal (nothing across the river or in the water)
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const nx = cx + dx, ny = cy + dy; let v = 0;
+    if (nx >= 0 && ny >= 0 && nx < w.W && ny < w.H) { const nc = ny * w.W + nx; if (w.type[nc] !== DEEP && w.type[nc] !== FORD && (w.bank[nc] === a.bank || a.bank === 2)) for (let l = 0; l < 3; l++) { if (V[l] < 0.05) continue; const x = w.amt[l][nc] * V[l]; if (x > v) v = x; } }
+    PATCH[(dy + R) * N + dx + R] = v;
+  }
   let best = 1e9;
   for (let dy = -walk; dy <= walk; dy++) for (let dx = -walk; dx <= walk; dx++) {
     const d2 = dx * dx + dy * dy; if (d2 > walk * walk || d2 >= best) continue;
-    const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue;
-    const nc = ny * w.W + nx; if (w.type[nc] === DEEP || w.type[nc] === FORD || (w.bank[nc] !== a.bank && a.bank !== 2)) continue;
-    for (let l = 0; l < 3; l++) { if (V[l] < 0.05) continue; const amt = w.amt[l][nc]; let kg = bite * amt / (amt + T.halfFood); if (kg > amt) kg = amt; if (kg * V[l] >= bar) { best = d2; break; } }
+    let sum = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) sum += PATCH[(dy + j + R) * N + dx + i + R];
+    if (sum >= need) best = d2;
   }
   if (best <= walk * walk) Y.richDay++;
   if (best <= look * look) Y.richLook++;
