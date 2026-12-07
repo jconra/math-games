@@ -461,8 +461,9 @@ test('a hungry hunter that has lain down sleeps until it is rested, and so gets 
   const rise = (costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9), a = put(sim, 'tyrant', x, y, 1, { set: { tired: 1.0, state: 5 } }); a.energy = a.eMax * 0.2; a.water = 1;
     sim.tick = 12;   // (broad day: it is not its dark hours that keep it down)
     const n = run(sim, 40, () => a.state !== 5); return { steps: n, tired: a.tired }; };
-  const rested = rise(), early = rise({ restedToRise: 1.3 });
+  const rested = rise({ hungerHunt: 0 }), early = rise({ restedToRise: 1.3, hungerHunt: 0 }), driven = rise();
   assert.ok(rested.tired <= 0.15, 'it got up rested: ' + rested.tired.toFixed(2));
+  assert.ok(driven.tired > rested.tired && driven.tired < 0.85, 'with hunger driving the hunt a starving one gets up sooner, still fit to hunt: ' + driven.tired.toFixed(2));
   assert.ok(early.tired > rested.tired + 0.3, 'without the rule hunger got it up still tired: ' + early.tired.toFixed(2));
   assert.ok(rested.steps > early.steps + 3, 'the rest it needed took longer');
 });
@@ -807,7 +808,7 @@ function carcassOrHunt(costs, energy, pay = 1) {
   return { did, why: rex.why, sim, rex };
 }
 test('hunger drives the hunt: a starving tyrant leaves a carcass that would only half fill it for prey it can take; a fed one takes the carcass; with the rule off the carcass always wins', () => {
-  const hungry = carcassOrHunt({ hungerHunt: 1 }, 0.25), fed = carcassOrHunt({ hungerHunt: 1 }, 0.75), off = carcassOrHunt({}, 0.25);
+  const hungry = carcassOrHunt({ hungerHunt: 1, learnHunt: 0 }, 0.25), fed = carcassOrHunt({ hungerHunt: 1, learnHunt: 0 }, 0.75), off = carcassOrHunt({ hungerHunt: 0, learnHunt: 0 }, 0.25);
   assert.equal(hungry.did, 'hunt', 'starving, it hunts'); assert.equal(hungry.why, 44, 'and says why (hunger)');
   assert.equal(fed.did, 'carcass', 'fed, it scavenges'); assert.equal(off.did, 'carcass', 'with the rule off it goes to the carcass');
   assert.ok(hungry.sim.tally[hungry.rex.k].huntsOver >= 1, 'the log counts a hunt chosen over a carcass');
@@ -819,12 +820,12 @@ test('hunger drives the hunt: the hungrier, the more it risks (a riskier prey is
     let t = false; run(sim, 30, () => { t = rex.target === big && (rex.state === STALK || rex.state === CHASE); return t; }); return t; };
   assert.equal(tries({ hungerHunt: 1 }, 0.7), false, 'fed, it does not try');
   assert.equal(tries({ hungerHunt: 1 }, 0.1), true, 'starving, it does');
-  assert.equal(tries({}, 0.1), false, 'with the rule off, not even starving');
+  assert.equal(tries({ hungerHunt: 0 }, 0.1), false, 'with the rule off, not even starving');
 });
 test('a hunter that learns: when its carcass trips have paid badly it hunts instead; when they have paid it goes; with the rule off its tally makes no difference', () => {
-  assert.equal(carcassOrHunt({ learnHunt: 1 }, 0.5, 0.1).did, 'hunt', 'trips have paid badly: it hunts');
-  assert.equal(carcassOrHunt({ learnHunt: 1 }, 0.5, 1).did, 'carcass', 'trips have paid: it goes to the carcass');
-  assert.equal(carcassOrHunt({}, 0.5, 0.1).did, 'carcass', 'with the rule off it goes whatever its tally');
+  assert.equal(carcassOrHunt({ learnHunt: 1, hungerHunt: 0 }, 0.5, 0.1).did, 'hunt', 'trips have paid badly: it hunts');
+  assert.equal(carcassOrHunt({ learnHunt: 1, hungerHunt: 0 }, 0.5, 1).did, 'carcass', 'trips have paid: it goes to the carcass');
+  assert.equal(carcassOrHunt({ learnHunt: 0, hungerHunt: 0 }, 0.5, 0.1).did, 'carcass', 'with the rule off it goes whatever its tally');
 });
 test('a hunter\'s tally: a trip to a carcass that is gone when it gets there pays nothing, one that fills it pays in full', () => {
   const trip = (gone) => { const sim = stage(), [x, y] = landSpot(sim, 6), rex = put(sim, 'tyrant', x, y); rex.energy = rex.eMax * 0.4; rex.water = 1; rex.tired = 0; rex.carcPay = 0.5;
