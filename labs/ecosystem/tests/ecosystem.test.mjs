@@ -441,6 +441,20 @@ export function fingerprint(sim) {
   mix(sim.rng.state);
   return h;
 }
+// ---------------------------------------------------------------- a mother goes back to her young ----
+test('a mother with food to give goes back to a hatchling out of her reach, and it is fed; with nothing to give she does not', () => {
+  const scene = (milk) => { const sim = stage(), [x, y] = landSpot(sim, 9), mum = put(sim, 'tyrant', x, y, 1), kid = put(sim, 'tyrant', x + 170, y, 0.02);
+    mum.energy = mum.eMax * 0.95; mum.water = 1; mum.tired = 0; kid.momRef = mum; mum.dependents = 1; kid.energy = kid.eMax * 0.3; kid.water = 1; kid.tired = 1.25; kid.state = 5;   // (the hatchling asleep where she left it)
+    mum.milk = milk ? kid.eMax * 2 : 0; sim.tick = 12; const e0 = kid.energy, d0 = dist(mum, kid); let went = false;
+    for (let i = 0; i < 40; i++) { sim.step(); if (kid.tired < 1) kid.tired = 1.2; if (mum.why === 30) went = true; }
+    return { went, closer: d0 - dist(mum, kid), gained: (kid.energy - e0) / kid.eMax }; };
+  const fed = scene(true), empty = scene(false);
+  assert.ok(fed.went && fed.closer > 100, 'she went back to it: ' + fed.closer.toFixed(0) + ' units closer');
+  assert.ok(fed.gained > 0.2, 'and it was fed: ' + fed.gained.toFixed(2));
+  assert.ok(!empty.went, 'with nothing to give she had no reason to');
+  assert.ok(empty.gained <= 0, 'and the hatchling got nothing');
+});
+
 // ---------------------------------------------------------------- hunters lie up ----
 test('a hungry hunter that has lain down sleeps until it is rested, and so gets up fit to hunt; without the rule hunger gets it up too tired to hunt', () => {
   const rise = (costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9), a = put(sim, 'tyrant', x, y, 1, { set: { tired: 1.0, state: 5 } }); a.energy = a.eMax * 0.2; a.water = 1;

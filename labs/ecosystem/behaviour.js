@@ -30,7 +30,7 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'a hunter is close', 'the herd is running', 'it is bold and armed, so it stands its ground', 'it is defending its young', 'it picked prey it can catch and overpower', 'its pack is hunting',
   'it smells a carcass', 'it is fed and ready to breed', 'it is young and stays by its mother', 'it has strayed from the herd', 'it has a nest to guard', 'the feeding here is thin',
   'it is setting out to find ground of its own', 'a rival is on its ground', 'it was driven off', 'it is standing by a herd mate under attack', 'it has eaten its fill', 'it remembers water this way',
-  'it remembers better feeding this way', 'it smells a nest to raid', 'it is out of breath', 'it lost its prey', 'it is hungry and looking for prey', 'it is following the scent of a herd'];
+  'it remembers better feeding this way', 'it smells a nest to raid', 'it is out of breath', 'it lost its prey', 'it is hungry and looking for prey', 'it is following the scent of a herd', 'it is taking food back to its young'];
 
 export function makeGrid(sim) {
   const w = sim.world, gw = Math.ceil(w.width / BUCKET), gh = Math.ceil(w.height / BUCKET);
@@ -302,8 +302,14 @@ function think(sim, a) {
   let uKin = 0, kin = 0;
   if (a.momRef !== null) {
     if (!a.momRef.alive || tick - a.born > a.momRef.careSteps) { a.momRef.dependents--; a.momRef = null; }
-    else { const dm = Math.hypot(a.momRef.x - x, a.momRef.y - y); if (dm > 28) { uKin = 0.35 + 0.5 * a.momRef.g[G.care] + Math.min(0.3, dm / 400); kin = 1; } }
+    else { const m = a.momRef, dm = Math.hypot(m.x - x, m.y - y); if (dm > 28) { uKin = 0.35 + 0.5 * m.g[G.care] + Math.min(0.3, dm / 400); kin = 1; }
+      // (out of her reach: she comes to know which of her young is farthest from her)
+      if (dm > 45 && (m.kid === null || !m.kid.alive || m.kid.momRef !== m || tick - m.kidAt > 12 || dm >= m.kidD)) { m.kid = a; m.kidD = dm; m.kidAt = tick; } }
   }
+  // (A MOTHER WITH FOOD TO GIVE GOES BACK TO HER YOUNG. She passes food only to young within a few steps of her, and
+  // she walks to her meals at more than twice a hatchling's pace: half the hatchlings that starved did so with a fed
+  // mother who was somewhere else. Real parents that feed their young carry the food back to them)
+  if (a.dependents > 0 && kin === 0 && a.kid !== null && a.kid.alive && a.kid.momRef === a && tick - a.kidAt < 12 && a.milk > a.kid.eMax * 0.1) { uKin = 0.35 + 0.5 * g[G.care]; kin = 3; }
   if (a.nest !== null && kin === 0) { const dn = Math.hypot(a.nest.x - x, a.nest.y - y); if (dn > 45) { uKin = 0.25 + 0.75 * g[G.care]; kin = 2; } }
   let uHerd = 0;
   if (herds && g[G.herding] > 0.2) {
@@ -356,6 +362,7 @@ function think(sim, a) {
       break;
     case 6:
       if (kin === 1) { a.state = FOLLOW; a.target = a.momRef; a.why = 14; a.pace = TROT; }
+      else if (kin === 3) { a.state = FOLLOW; a.target = a.kid; a.why = 30; a.pace = TROT; }
       else { a.state = GUARD; a.tx = a.nest.x; a.ty = a.nest.y; a.why = 16; a.pace = BRISK; }
       break;
     case 7: a.state = HERD; a.why = 15; if (herdN > 0) { a.tx = hx; a.ty = hy; } else { a.tx = a.homeX; a.ty = a.homeY; } a.pace = TROT; break;
