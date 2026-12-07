@@ -785,3 +785,11 @@ test('a male without ground that hears a holder call keeps away if plainly weake
   assert.ok(!weak.challenged && weak.away > 50, 'the weaker keeps away: his home moved ' + weak.away.toFixed(0) + ' farther off');
   assert.ok(strong.challenged, 'the stronger comes to challenge');
 });
+test('family groups: a young one stays back while its mother hunts, and comes to her after', () => {
+  const { sim, x, y, mum, kid } = familyScene(); run(sim, 12); assert.equal(kid.famRef, mum);
+  mum.x = x + 200; mum.y = y; mum.state = 8; mum.target = kid; mum.until = 1e9; mum.wind = 1; mum.thinkAt = 1e9; kid.thinkAt = sim.tick;   // (she is off chasing something)
+  run(sim, 10, () => { mum.state = 8; mum.v = 0; mum.x = x + 200; return false; });
+  assert.ok(dist(kid, { x: x + 10, y }) < 30, 'it stayed back while she chased: ' + dist(kid, { x: x + 10, y }).toFixed(0));
+  mum.state = 0; mum.target = null; mum.thinkAt = sim.tick; kid.thinkAt = sim.tick; run(sim, 30, () => { mum.x = x + 200; mum.y = y; return false; });
+  assert.ok(dist(kid, mum) < 80, 'and went to her when she was done: ' + dist(kid, mum).toFixed(0));
+});

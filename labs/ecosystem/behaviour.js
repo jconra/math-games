@@ -359,7 +359,9 @@ function think(sim, a) {
   // mother who was somewhere else. Real parents that feed their young carry the food back to them)
   if (kin === 0 && a.famRef !== null) {
     if (!a.famRef.alive || a.grow >= T.familyYoung) { a.famRef = null; if (a.grow >= T.familyYoung) { leaveFamily(sim, a); if (a.left && a.state === CROSS) return; } }
-    else { const m = a.famRef, dm = Math.hypot(m.x - x, m.y - y); if (dm > 45) { uKin = 0.3 + Math.min(0.3, dm / 400); kin = 4; } }
+    // (while she hunts or fights it stays back, as a lion's cubs do, and comes to the kill after: following her into a hunt
+    // is how the young were gored by the defenders of what she hunted)
+    else { const m = a.famRef, dm = Math.hypot(m.x - x, m.y - y); if (dm > 45 && !busyFighting(m)) { uKin = 0.3 + Math.min(0.3, dm / 400); kin = 4; } }
   }
   // (a male keeps with his partner)
   if (kin === 0 && a.partner !== null && a.partner.alive) { const dp = Math.hypot(a.partner.x - x, a.partner.y - y); if (dp > 60) { uKin = 0.25 + Math.min(0.2, dp / 600); kin = 5; } }
@@ -600,6 +602,7 @@ function callPack(sim, a, prey) {
   }
 }
 
+const busyFighting = (m) => m.state === STALK || m.state === CHASE || m.state === FIGHT || m.state === SHOW || m.state === BOUT;
 // (a male's partner in earshot, if it is not busy and not full, joins his hunt)
 function callPartner(sim, a, prey) {
   const b = a.partner, tick = sim.tick; if (!b.alive || Math.hypot(b.x - a.x, b.y - a.y) > 50 + 110 * a.g[G.intelligence]) return;
@@ -705,7 +708,7 @@ function act(sim, a) {
       if (d < 3) a.thinkAt = tick;
       break;
     }
-    case FOLLOW: { const m = a.target; if (m === null || !m.alive) { a.thinkAt = tick; break; } const d = Math.hypot(m.x - a.x, m.y - a.y); if (d > 16) goTo(sim, a, m.x, m.y, d > 60 ? 1.7 : 1.15); else { stop(a); a.thinkAt = tick; } break; }
+    case FOLLOW: { const m = a.target; if (m === null || !m.alive) { a.thinkAt = tick; break; } if (a.why === 32 && busyFighting(m)) { stop(a); a.thinkAt = tick; break; } const d = Math.hypot(m.x - a.x, m.y - a.y); if (d > 16) goTo(sim, a, m.x, m.y, d > 60 ? 1.7 : 1.15); else { stop(a); a.thinkAt = tick; } break; }
     case COURT: {
       const m = a.target; if (m === null || !m.alive) { a.thinkAt = tick; break; }
       if (m.state === SHOW || m.state === BOUT) { stop(a); break; }   // (she waits while he is in a contest)
