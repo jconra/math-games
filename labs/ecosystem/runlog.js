@@ -42,7 +42,7 @@ export function makeTally() {
     looks: 0, herdLooks: 0, herdSizeSum: 0, herdBiggest: 0, herdSplits: 0, herdSplitSize: 0, herdJoins: 0,
     // (round five: grown hunters' trips to carcasses and how they paid, hunts chosen over a carcass, hunts begun hungry,
     // kills taken by a bigger hunter, young that joined hunts, and the young's deaths by cause and how far grown they were)
-    trips: 0, tripsFed: 0, tripPay: 0, huntsOver: 0, huntsHungry: 0, droveOff: 0, drivenOff: 0, youngJoined: 0, yDeaths: new Int32Array(27) };
+    trips: 0, tripsFed: 0, tripsLeft: 0, tripPay: 0, huntsOver: 0, huntsHungry: 0, droveOff: 0, drivenOff: 0, youngJoined: 0, yDeaths: new Int32Array(27) };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -85,7 +85,7 @@ export function logColumns(kinds) {
     ['herd_splits', 'Groups of six or more that parted in two (each part three or more, and a quarter of the group or more) and stayed apart for two days or more.'],
     ['herd_split_size', 'How big those groups were before they parted, on average.'], ['herd_joins', 'Times two groups that had been apart came together into one.']);
   C.push(['carcass_trips', 'Trips grown hunters made to carcasses that ended in the year (a trip ends when it turns to anything else).'],
-    ['carcass_trips_fed', 'Of those trips, the ones on which it got any food at all.'],
+    ['carcass_trips_fed', 'Of those trips, the ones on which it got any food at all.'], ['carcass_trips_left', 'Trips to carcasses a grown hunter left for a hunt before it had eaten (not counted in its tally, nor in the trips above).'],
     ['carcass_trip_pay', 'How those trips paid, on average: 1 = each filled half its hunger or more after the walk, 0 = nothing (scraps, gone, or driven off).'],
     ['carcass_pay_tally', 'The average grown hunter\'s own tally of how its carcass trips have paid, at the end of the year (1 = in full; it starts at 1).'],
     ['hunts_over_carcass', 'Hunts begun by a hunter that had a carcass in reach and left it for the hunt (hunger driving it, or its carcass trips having paid badly).'],
@@ -123,7 +123,7 @@ export function logYear(sim) {
     row.push(Y.contests, Y.contestsShown, Y.contestsFought, Y.contestDeaths, st.grounds, st.inGround, st.landless, st.paired);
     for (let c = 0; c < CALL_KEYS.length; c++) row.push(Y.calls[c]);
     row.push(Y.wentToCall, Y.huntersToCall, Y.looks ? r3(Y.herdLooks / Y.looks) : 0, Y.herdLooks ? r3(Y.herdSizeSum / Y.herdLooks) : 0, Y.herdBiggest, Y.herdSplits, Y.herdSplits ? r3(Y.herdSplitSize / Y.herdSplits) : 0, Y.herdJoins);
-    row.push(Y.trips, Y.tripsFed, Y.trips ? r3(Y.tripPay / Y.trips) : 0, st.payN ? r3(st.pay / st.payN) : 0, Y.huntsOver, Y.huntsHungry, Y.droveOff, Y.drivenOff, Y.youngJoined, st.pack);
+    row.push(Y.trips, Y.tripsFed, Y.tripsLeft, Y.trips ? r3(Y.tripPay / Y.trips) : 0, st.payN ? r3(st.pay / st.payN) : 0, Y.huntsOver, Y.huntsHungry, Y.droveOff, Y.drivenOff, Y.youngJoined, st.pack);
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }

@@ -472,7 +472,7 @@ function think(sim, a) {
   }
   // (a trip to a carcass goes on through a rest, a drink or a scare on the way, and ends when it is fed, when it turns to
   // other food (a hunt, its nose, prowling), or when a day has passed without it going back to a carcass)
-  if (a.trip !== null) { if (a.food !== null && a.food.meat !== undefined) a.tripT = tick; else if (ch === 4 || ch === 9 || a.energy > 0.9 * a.eMax || tick - a.tripT > TPD) endTrip(sim, a); }
+  if (a.trip !== null) { if (a.food !== null && a.food.meat !== undefined) a.tripT = tick; else if (ch === 4 || ch === 9 || a.energy > 0.9 * a.eMax || tick - a.tripT > TPD) endTrip(sim, a, a.state === STALK || a.state === CHASE); }
   // (the run log: a hunt that think has ended without a kill; and what a hungry grown hunter did about being hungry)
   if (hunter) {
     const Y = sim.tally[a.k], ns = a.state, nowHunting = ns === STALK || ns === CHASE;
@@ -512,7 +512,8 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
   // leaves a carcass for it when its lean toward hunting (how hard hunger drives it, and how badly its carcass trips have
   // paid) is more than the share of its hunger the carcass would fill; with both numbers at 0 the carcass always wins)
   const over = carc !== null && prey !== null && preyS > bar && hunter && a.hungerK + T.learnHunt * (1 - a.carcPay) > carcFill;
-  if (carc !== null && !over && !(sameHunt && a.state === CHASE && preyS > bar)) { a.food = carc; a.state = carcD < a.reachD + 4 ? FEED : TO_FOOD; a.tx = carc.x; a.ty = carc.y; a.why = 12; a.pace = TROT;
+  if (carc !== null && !over && !(sameHunt && (a.state === CHASE || a.overCarc) && preyS > bar)) {   // (a hunt it chose over a carcass it sees through)
+    a.food = carc; a.state = carcD < a.reachD + 4 ? FEED : TO_FOOD; a.tx = carc.x; a.ty = carc.y; a.why = 12; a.pace = TROT;
     if (hunter) { if (a.trip === null) { a.tripNeed = a.eMax - a.energy; a.tripFood = 0; a.tripD = 0; } a.trip = carc; a.tripT = tick; }   // (one trip, if it turns from one carcass to a better one on the way)
     return; }
   if (prey !== null && preyS > bar) {
@@ -657,7 +658,9 @@ function callYoung(sim, a, prey) {
 }
 // (a trip to a carcass is over: what it got against the walk, and the hunter's tally of how its trips pay moves toward it.
 // A trip that filled half its hunger or more after the walk paid in full; scraps, nothing, or being driven off, nothing)
-function endTrip(sim, a) {
+function endTrip(sim, a, forHunt) {
+  // (a trip it left for a hunt before it ate anything it learns nothing from: it did not see it through)
+  if (forHunt && a.tripFood <= 0) { a.trip = null; if (a.grow >= 1) sim.tally[a.k].tripsLeft++; return; }
   const walk = a.moveK * a.tripD, pay = Math.max(0, Math.min(1, (a.tripFood - walk) / (0.5 * a.tripNeed + 1e-9)));
   a.carcPay += (pay - a.carcPay) * LEARN; a.trips++;
   if (a.grow >= 1) { const Y = sim.tally[a.k]; Y.trips++; Y.tripPay += pay; if (a.tripFood > 0) Y.tripsFed++; }
