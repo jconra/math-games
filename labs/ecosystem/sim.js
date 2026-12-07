@@ -61,7 +61,7 @@ export function makeSim(over) {
     if (t % 4 === 0) sim.world.fadeScent(Math.pow(0.5, 4 / (sim.T.scentHalf / 24 * TPD) * (1 + sim.T.scentRain * sim.world.wetNow)));
     stepAnimals(sim);
     if (t % TPD === TPD - 1) healthDay(sim);
-    if (t % TPD === 0) { sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; }
+    if (t % TPD === 0) { sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
     if (t % TPY === TPY - 1) { yearly(sim); logYear(sim); }
     if (t % SAMPLE === 0) sim.sample();
     sim.tick = t + 1;

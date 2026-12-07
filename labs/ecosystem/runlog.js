@@ -21,7 +21,8 @@ const HUNGRY_WORDS = ['it was too tired or out of breath to start a hunt', 'noth
 
 export function makeTally() {
   return { eggs: 0, hatched: 0, deaths: new Int32Array(27), hunts: 0, ends: new Int32Array(5), hungry: new Int32Array(6), killsBy: new Int32Array(SPECIES.length * 2), food: 0, need: 0, meatOwn: 0, meatCarrion: 0,
-    days: 0, hungryDays: 0, sinceDrink: 0, lowHere: 0, shrubHere: 0, waterD: 0, moved: 0, starving: 0, richDay: 0, richLook: 0 };
+    days: 0, hungryDays: 0, sinceDrink: 0, lowHere: 0, shrubHere: 0, waterD: 0, moved: 0, starving: 0, richDay: 0, richLook: 0,
+    ready: 0, readyNoMale: 0, readyBlocked: 0, matings: 0, waited: 0, nestDays: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -41,7 +42,11 @@ export function logColumns(kinds) {
     ['plants_here_low', 'Low plants left in the cells where these animals actually stood, out of 100.'], ['plants_here_shrub', 'Shrubs left in the cells where they stood, out of 100.'],
     ['water_distance', 'Average distance to the nearest water, in map units (the map is 3,200 by 2,000).'], ['moved_a_day', 'How far an average animal moved in a day, in map units.'],
     ['starving_near_rich_walk', 'Of the days a plant eater was going hungry, the share when ground where it could have taken over half a full mouthful a step lay within a day\'s walk.'],
-    ['starving_near_rich_look', 'The same, for ground within the distance it looks for better feeding.']);
+    ['starving_near_rich_look', 'The same, for ground within the distance it looks for better feeding.'],
+    ['matings', 'Matings in the year.'], ['wait_to_mate', 'For the females that mated in the year: how many days from first being fed and ready to mating.'],
+    ['ready_no_male', 'Of the times a grown female was fed and ready to breed, the share when no grown male was within reach of her senses.'],
+    ['ready_blocked', 'Of those same times, the share when another nest of her kind lay too near, so she would not start a clutch (the territory rule; hunters that hold ground only).'],
+    ['nests_at_once', 'How many nests of this kind lay on the map at once, averaged over the year.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
   return C;
@@ -62,7 +67,8 @@ export function logYear(sim) {
     for (const p of kinds) { row.push(Y.killsBy[p * 2], Y.killsBy[p * 2 + 1]); }
     const d = Y.days || 1, need = Y.need || 1;
     row.push(r3(Y.food / need), r3(Y.meatOwn / need), r3(Y.meatCarrion / need), r3(Y.hungryDays / d), r3(Y.sinceDrink / d), r3(mapLow), r3(mapShrub), r3(Y.lowHere / d * 100), r3(Y.shrubHere / d * 100), r3(Y.waterD / d), r3(Y.moved / d),
-      Y.starving ? r3(Y.richDay / Y.starving) : 0, Y.starving ? r3(Y.richLook / Y.starving) : 0);
+      Y.starving ? r3(Y.richDay / Y.starving) : 0, Y.starving ? r3(Y.richLook / Y.starving) : 0,
+      Y.matings, Y.matings ? r3(Y.waited / Y.matings) : 0, Y.ready ? r3(Y.readyNoMale / Y.ready) : 0, Y.ready ? r3(Y.readyBlocked / Y.ready) : 0, sim.mapDays ? r3(Y.nestDays / sim.mapDays) : 0);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }
     L.rows.push(row);

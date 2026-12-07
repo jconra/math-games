@@ -305,6 +305,8 @@ function think(sim, a) {
   let crowded = false;
   if (ready && hunter && g[G.territory] > 0.25) { const rr = 150 + 900 * g[G.territory], N = sim.nests; for (let i = 0; i < N.length && !crowded; i++) { const q = N[i]; if (q.alive && q.lin === a.lin && Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr) crowded = true; } }
   const uMate = ready && !crowded ? (mate !== null ? 0.42 : 0.2) : 0;
+  // (the run log: a female fed and ready to breed: was there a male in reach, and was she kept from it by a nest too near)
+  if (ready) { const Y = sim.tally[a.k]; Y.ready++; if (mate === null) Y.readyNoMale++; if (crowded) Y.readyBlocked++; if (a.readyAt < 0) a.readyAt = tick; }
   let uKin = 0, kin = 0;
   if (a.momRef !== null) {
     if (!a.momRef.alive || tick - a.born > a.momRef.careSteps) { a.momRef.dependents--; a.momRef = null; }
@@ -665,6 +667,7 @@ function contest(sim, a, b) {
 function mateWith(sim, a, m) {
   const T = sim.T, tick = sim.tick;
   a.gravid = tick + T.gravidDays * TPD; a.mate = m; a.lastBred = tick; a.state = IDLE; a.target = null; a.thinkAt = tick + 2;
+  { const Y = sim.tally[a.k]; Y.matings++; if (a.readyAt >= 0) Y.waited += (tick - a.readyAt) / TPD; a.readyAt = -1; }
   m.energy -= m.eMax * 0.02;
 }
 function layNest(sim, a) {

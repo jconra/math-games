@@ -16,6 +16,7 @@ import { kindIndex } from '../species.js?v=8';
 import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=8';
 import { findSplit, yearly } from '../lineage.js?v=8';
 import { CELL } from '../world.js?v=8';
+import { logCsv, logColumns } from '../runlog.js?v=8';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -530,8 +531,7 @@ test('a hunter takes in water with its meat, and passes it on with the food it g
   assert.ok(young(true) > 0.45, 'water came with the food she passed on: ' + young(true).toFixed(2)); assert.ok(young(false) <= 0.4 + 1e-9);
 });
 // ---------------------------------------------------------------- the run log ----
-test('the run log has one row a year for each starting kind, every column explained, and its counts agree with the run', async () => {
-  const { logCsv, logColumns } = await import('../runlog.js?v=7');
+test('the run log has one row a year for each starting kind, every column explained, and its counts agree with the run', () => {
   const sim = makeSim({ seed: 21, world: { w: 96 } }), kinds = sim.lines.length, years = 3;
   for (let i = 0; i < years * TPY; i++) sim.step();
   const { cols, rows } = sim.log, col = (name) => cols.findIndex((c) => c[0] === name);
