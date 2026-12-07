@@ -488,8 +488,29 @@ export function makePipeline(G) {
       const hh = FLORA_HEIGHT[kinds[k]] || [2, 5];
       return [(hh[0] + (hh[1] - hh[0]) * hash(i, j, 42) ** 1.5) * (patch ? patch : slope > 1.2 ? 0.7 : 1), k + 16 * Math.floor(hash(i, j, 17) * 60) + hash(i, j, 43)];
     };
+    // SCRUB ON THE FLATS ("Scrub", Colour, with real trees: "Buttes in colour"): a desert's plants, not a forest's. Every
+    // gentle place may hold one, a few everywhere and many where things grow (the colour's fourth number: the washes,
+    // the feet of the skirts, the low ground); fewer on the skirts, none on the walls. Junipers where it is wettest,
+    // sage everywhere, dry grass tufts on the bare ground between. 0: as before.
+    const SC = kinds.length && HH ? T.scrub || 0 : 0;
+    const desertAt = (i, j, x, y, v, slope) => {
+      const w = kinds.map((id) => id === 'juniper' ? 0.3 + 3.5 * v * v : id === 'sagebrush' ? 2.2 + slope : id === 'tuftDry' || id === 'tuftShort' ? 1.6 * (1 - v) + 0.3 : 1);
+      let r = hash(i, j, 41) * w.reduce((a, b) => a + b, 0), k = 0; for (; k < w.length - 1; k++) { r -= w[k]; if (r < 0) break; }
+      const hh = FLORA_HEIGHT[kinds[k]] || [2, 5];
+      return [(hh[0] + (hh[1] - hh[0]) * hash(i, j, 42) ** 1.5) * (kinds[k] === 'juniper' ? 0.55 + 0.45 * v : 1), k + 16 * Math.floor(hash(i, j, 17) * 60) + hash(i, j, 43)];
+    };
     for (let j = 0; j < N; j += sp) for (let i = 0; i < N; i += sp) {
       const x = Math.min(N - 1, i + Math.floor(hash(i, j, 11) * sp)), y = Math.min(N - 1, j + Math.floor(hash(i, j, 12) * sp));
+      if (SC > 0) {
+        const c = Math.max(1, Math.min(N - 2, y)) * N + Math.max(1, Math.min(N - 2, x)), slope = Math.hypot(HH[c + 1] - HH[c - 1], HH[c + N] - HH[c - N]) / (2 * cell);
+        if (slope > 0.75) continue;
+        const veg = V[(y * N + x) * 4 + 3] / 255, chance = SC * (0.1 + 0.9 * Math.min(1, veg * 1.8)) * (slope < 0.25 ? 1 : 1 - (slope - 0.25) / 0.5 * 0.85);
+        if (hash(i, j, 13) > chance) continue;
+        const [sz, kd] = desertAt(i, j, x, y, Math.min(1, veg * 1.8), slope);
+        out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, sz, kd);
+        if (out.length >= most * 4) break;
+        continue;
+      }
       const v = V[(y * N + x) * 4 + 3] / 255; if (v < 0.08) continue;
       if (hash(i, j, 13) > v * 1.6) continue;
       if (kinds.length && HH && HH[y * N + x] < seaL + 1.2) continue;          // (nothing stands in the sea)

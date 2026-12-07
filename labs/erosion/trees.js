@@ -82,6 +82,22 @@ void main() {
   o = vec4(col, 1.0);
 }`;
 
+// GROUND COVER NEAR THE CAMERA ("Scrub", "Buttes in colour"): the list of plants holds a few hundred thousand at most, too
+// few for the ground at a person's feet, where a dry country has a bush or a tuft every few metres. So round the camera
+// the small kinds are also laid out by the graphics card alone: a square grid of spots fixed to the land (so nothing
+// slides as the camera moves), each spot kept or not by how much grows there (the colour's fourth number) and by the
+// slope, jittered, its kind and size from its own random number. No list is made or sent.
+const COVER_VS = VS.replace('layout(location = 7) in vec4 iA;     // x m, z m, height m, its number',
+  'uniform sampler2D uAlb; uniform float uSp, uGrid, uCover, uKind, uKinds, uHlo, uHhi, uSeedK;\nfloat hh1(vec2 p, float s) { return fract(sin(dot(p, vec2(127.1, 311.7)) + s * 17.13) * 43758.5453); }')
+  .replace('void main() {\n', `void main() {
+  vec2 cell = floor(uEye.xz / uSp) + vec2(float(gl_InstanceID % int(uGrid)), float(gl_InstanceID / int(uGrid))) - floor(uGrid * 0.5);
+  vec2 wp = (cell + 0.15 + 0.7 * vec2(hh1(cell, 1.0), hh1(cell, 2.0))) * uSp, uvq = wp / uL + 0.5;
+  float veg = texture(uAlb, uvq).a, pick = hh1(cell, 3.0), kd = floor(hh1(cell, 4.0) * uKinds);
+  vec3 nq = normalize(texture(uNrm, uvq).xyz * 2.0 - 1.0);
+  float want = uCover * (0.18 + 0.42 * min(1.0, veg * 1.8)) * smoothstep(0.86, 0.95, nq.y);
+  if (pick > want || kd != uKind || uvq.x < 0.0 || uvq.y < 0.0 || uvq.x > 1.0 || uvq.y > 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec4 iA = vec4(wp, mix(uHlo, uHhi, pow(hh1(cell, 5.0), 1.5)), uSeedK + floor(hh1(cell, 6.0) * 60.0) * 16.0 + hh1(cell, 7.0));
+`);
 // (a kind's Map-tier mesh as the library grows it: plain arrays, about 100 triangles; no page needed, so the tests grow them too)
 export function mapMesh(id, uv, seed = 1, quality = 'map') { const r = RECIPE[id]; return r ? growPlant(r, { seed, quality, uv }) : null; }
 // (nearer than this, metres, a tree is drawn in the library's fuller Potato tier, not as the Map tier's few big cards)
@@ -135,15 +151,34 @@ export function makeFlora(G) {
     use.forEach((m, k) => { if (!m) return; m.count = per[k].length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, m.inst); gl.bufferData(gl.ARRAY_BUFFER, m.count ? new Float32Array(per[k]) : new Float32Array(4), gl.DYNAMIC_DRAW); });
     gl.bindBuffer(gl.ARRAY_BUFFER, null); counts.trees = n;
   }
+  let coverProg = null;
+  // (the ground cover round the camera: each of `kinds` in the Potato tier, a spot every `sp` metres out to `reach`)
+  function cover(kinds, heights, d, o, sun, setU, { sp = 2.6, reach = 110, amount = 0.6 } = {}) {
+    if (!kinds.length || !prog) return;
+    if (!coverProg) coverProg = G.prog(FS, COVER_VS);
+    gl.useProgram(coverProg.p);
+    const grid = Math.ceil(2 * reach / sp);
+    kinds.forEach((id, k) => {
+      const f = meshOf(id, 'potato'); if (!f) return; const hh = heights[k] || [0.4, 0.9];
+      setU(coverProg, { uLand: d.land, uLgt: d.lgt, uNrm: d.nrm || d.land, uAlb: d.alb || d.land, uAtlas: atlas, uBark: bark, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uHaze: o.haze || [0.68, 0.70, 0.86], uTint: o.floraTint || [1, 1, 1],
+        uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / f.height, uNear: reach * 0.7, uFar: reach, uBand: [0, 1e9], uDeep: o.floraDeep || 0, uSit: 0,
+        uSp: sp, uGrid: grid, uCover: amount, uKind: k, uKinds: kinds.length, uHlo: hh[0], uHhi: hh[1], uSeedK: k });
+      gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.n, f.type, 0, grid * grid);
+      counts.calls++; counts.cover = (counts.cover || 0) + grid * grid; counts.coverTriangles = (counts.coverTriangles || 0) + grid * grid * f.tris;
+    });
+    gl.bindVertexArray(null);
+  }
   function draw(list, kinds, d, o, sun, setU) {
-    counts.drawn = 0; counts.triangles = 0; counts.calls = 0;
+    counts.drawn = 0; counts.triangles = 0; counts.calls = 0; counts.cover = 0; counts.coverTriangles = 0;
     if (!list || !list.length || !kinds || !kinds.length) return;
     ready(); fill(list, kinds); counts.ready = true;
     // (the reach grows with the land, so a big land keeps its trees when seen whole from the home view: the far limit is
     // at least 0.6, 1.6 or 2.5 land-widths for near, normal and far; without this an island 4 km wide showed no tree
     // at all from the air)
     const Rb = FLORA_REACH[o.floraReach] || FLORA_REACH.normal, widths = { near: 0.6, normal: 1.6, far: 2.5 }[o.floraReach] || 1.6;
-    const far = Math.max(Rb.far, widths * (o.L || 0)), R = { near: far * Rb.near / Rb.far, far };
+    // ("Plants reach", "Buttes in colour": small desert plants drawn only to this many metres, all of them to half of it;
+    // beyond, the land's own shading carries them as dots and tint)
+    const far = o.floraFar > 0 ? o.floraFar : Math.max(Rb.far, widths * (o.L || 0)), R = o.floraFar > 0 ? { near: far * 0.5, far } : { near: far * Rb.near / Rb.far, far };
     gl.useProgram(prog.p);
     // (the few trees near the camera in the fuller tier: picked each frame from each kind's list by where the camera is)
     const eye = o.cam.eye, CL = FLORA_CLOSE; counts.close = 0; counts.arm = 0; counts.closeTriangles = 0;
@@ -173,5 +208,5 @@ export function makeFlora(G) {
     }
     gl.bindVertexArray(null);
   }
-  return { draw, stats: () => counts };
+  return { draw, cover, stats: () => counts };
 }

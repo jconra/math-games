@@ -8,7 +8,8 @@ import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, HIS_STARTS, asSaved, FLORA_H
 import { mapMesh } from '../trees.js';
 import { packCells } from '../../flora/lib/cells.js';
 import * as SH from '../shaders.js';
-import { cliffStrips, bedFoot } from '../view.js';
+import { cliffStrips, bedFoot, LAND_FS_COLOUR, invert, mul, perspective, lookDir } from '../view.js';
+import { skySettings } from '../skyview.js';
 import { rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, distance, keepFresh, landKey, loadRatings, saveRatings, MOST, HANDFUL } from '../ratings.js';
 
 // a bowl in a tilted plane: its rim's lowest point is where it spills
@@ -257,7 +258,7 @@ test('no spikes on the finished land: a needle, a lone blade and a tower come do
 });
 
 test('the second starts in their places: each beside the start it came from', () => {
-  assert.deepEqual(PRESETS.map((p) => p.id), ['red-canyons', 'red-canyons-2', 'layered-wall', 'badlands', 'buttes', 'buttes-2', 'buttes-cut', 'hoodoos', 'stone-forest', 'stone-forest-2', 'stone-pillars', 'upturned-fins', 'island-cliffs']);
+  assert.deepEqual(PRESETS.map((p) => p.id), ['red-canyons', 'red-canyons-2', 'layered-wall', 'badlands', 'buttes', 'buttes-2', 'buttes-cut', 'buttes-colour', 'hoodoos', 'stone-forest', 'stone-forest-2', 'stone-pillars', 'upturned-fins', 'island-cliffs']);
   assert.equal(FIRST.length, 7);
   const p = settingsFor('stone-pillars');
   assert.ok(p.shapes.formTiers >= 2 && p.shapes.formTiers <= 4, 'the pillars step down in two to four tiers of cliff');
@@ -274,15 +275,15 @@ test('the second starts in their places: each beside the start it came from', ()
 test('the fourth loop\'s controls: off in every start made before them, on only where a start asks', () => {
   const D = DEFAULTS;
   assert.equal(D.weather.slotsTall, 0); assert.equal(D.shapes.formBlock, 0); assert.equal(D.shapes.seaCliff, 0); assert.equal(D.view.hardEdges, 0); assert.equal(D.view.bedSteps, 0); assert.equal(D.crumble.blocky, false);
-  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs', 'buttes-2', 'buttes-cut'], blocky: ['stone-forest-2', 'island-cliffs', 'buttes-cut'] };
+  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs', 'buttes-2', 'buttes-cut', 'buttes-colour'], blocky: ['stone-forest-2', 'island-cliffs', 'buttes-cut'] };
   // the fifth loop's: rough rock and plants on the rock for the pillars and the island; water over the scree, a wet
   // foot and run-off streaks for the island; none of it anywhere else, nor in settings kept from before
   for (const p of PRESETS) { const S = settingsFor(p.id), two = ['stone-pillars', 'island-cliffs'].includes(p.id), isl = p.id === 'island-cliffs';
-    const bt = p.id === 'buttes-2' || p.id === 'buttes-cut'; assert.equal(S.view.rough > 0, two || bt, p.id); assert.equal(S.view.contrast > 0, two || bt, p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl || p.id === 'buttes-cut', p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl || bt, p.id); }
+    const bt = p.id === 'buttes-2' || p.id === 'buttes-cut' || p.id === 'buttes-colour'; assert.equal(S.view.rough > 0, two || bt, p.id); assert.equal(S.view.contrast > 0, two || bt, p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl || p.id === 'buttes-cut', p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl || bt, p.id); }
   { const o = asSaved({ rivers: { time: 3 } }); assert.equal(o.view.rough, 0); assert.equal(o.colour.rockPlants, 0); assert.equal(o.crumble.screeWear, 0); }
   assert.equal(settingsFor('island-cliffs').shapes.seed, 7); assert.equal(typeof SH.KEEP_FALL, 'string');
   // the sixth loop's real trees: the Flora Library's own Map-tier meshes, on the island and the pillars only
-  for (const p of PRESETS) assert.equal(!!settingsFor(p.id).colour.flora, ['stone-pillars', 'island-cliffs'].includes(p.id), p.id);
+  for (const p of PRESETS) assert.equal(!!settingsFor(p.id).colour.flora, ['stone-pillars', 'island-cliffs', 'buttes-colour'].includes(p.id), p.id);
   assert.equal(asSaved({ rivers: { time: 3 } }).colour.flora, false);
   for (const id of (settingsFor('island-cliffs').colour.floraKinds + ',' + settingsFor('stone-pillars').colour.floraKinds).split(',')) { assert.ok(FLORA_HEIGHT[id], id + ' has a height'); }
   for (const p of PRESETS) { const S = settingsFor(p.id);
@@ -359,7 +360,7 @@ test('the rough rock\'s strips: only steep triangles, cut at every bed joint, an
 
 test('the real trees: every kind a start asks for is grown by the Flora Library at its Map tier, about 100 triangles', () => {
   const uv = packCells().uv;
-  for (const id of new Set((settingsFor('island-cliffs').colour.floraKinds + ',' + settingsFor('stone-pillars').colour.floraKinds + ',' + DEFAULTS.colour.floraKinds).split(','))) {
+  for (const id of new Set((settingsFor('island-cliffs').colour.floraKinds + ',' + settingsFor('stone-pillars').colour.floraKinds + ',' + settingsFor('buttes-colour').colour.floraKinds + ',' + DEFAULTS.colour.floraKinds).split(','))) {
     const p = mapMesh(id, uv); assert.ok(p, id); assert.ok(p.triangles >= 12 && p.triangles <= 130, id + ': ' + p.triangles + ' triangles'); assert.ok(p.height > 0.2, id);
     assert.equal(p.position.length, p.vertices * 3); assert.equal(p.uv.length, p.vertices * 2); assert.equal(p.colA.length, p.vertices * 4); assert.equal(p.index.length, p.triangles * 3);
   }
@@ -374,7 +375,7 @@ test('erosion 3: the cap rock cut along joints, the island\'s closed forest: off
   assert.equal(D.view.bedUneven, 0); assert.equal(D.view.slopeBeds, 0); assert.equal(D.view.floraClose, 'potato');
   for (const p of PRESETS) { const S = settingsFor(p.id), b = p.id === 'buttes-cut', i = p.id === 'island-cliffs';
     assert.equal(S.crumble.joints > 0, b, p.id); assert.equal(S.crumble.skirtSteps > 0, b, p.id); assert.equal(S.crumble.rubble > 0, b, p.id); assert.equal(S.view.slopeBeds > 0, b, p.id);
-    assert.equal(S.colour.patchWide > 0, i, p.id); assert.equal(S.colour.mossUnder > 0, i, p.id); assert.equal(!!S.colour.clingers, i, p.id); assert.equal(S.colour.floraDeep > 0, i, p.id);
+    assert.equal(S.colour.patchWide > 0, i, p.id); assert.equal(S.colour.mossUnder > 0, i, p.id); assert.equal(!!S.colour.clingers, i, p.id); assert.equal(S.colour.floraDeep > 0, i || p.id === 'buttes-colour', p.id);
     assert.equal(S.lakes.waveStep > 0, i, p.id); assert.equal(S.view.floraClose === 'normal', i, p.id); assert.equal(S.view.bedUneven > 0, b || i, p.id); }
   // settings kept from before the controls existed come back without them
   { const o = asSaved({ rivers: { time: 3 }, crumble: { iters: 40 }, colour: { green: 0.5 }, view: { sunEl: 30 } });
@@ -423,4 +424,29 @@ test('uneven beds: the feet never cross, at 0 every bed is as thick as the next,
   const sq = cliffStrips(wall, n, n + 1, 90, 0, 0, n, 7, 0, [0.5], 0.74, -1e9, 1, 0); let run = new Set(); for (let k = 0; k < sq.length; k += 4) run.add(sq[k].toFixed(2));
   const soft = cliffStrips(wall, n, n + 1, 90, 0, 0, n, 7, 0, [0.5], 0.74, -1e9, 0, 0); let run0 = new Set(); for (let k = 0; k < soft.length; k += 4) run0.add(soft[k].toFixed(2));
   assert.ok(run.size < run0.size, 'the wall is narrower with square rims: ' + run.size + ' against ' + run0.size + ' places across');
+});
+
+test('erosion 4: Buttes in colour stands beside the Buttes on the very same land; its sky, light and scrub are off everywhere else', () => {
+  const D = DEFAULTS;
+  // every new control at the value that leaves a land as it was
+  assert.equal(D.view.sky, false); assert.equal(D.view.horizon, false); assert.equal(D.view.farHaze, 0); assert.equal(D.view.sunShadow, 0); assert.equal(D.view.deepShade, 0); assert.equal(D.view.bounce, 0); assert.equal(D.view.plantReach, 0); assert.equal(D.colour.scrub, 0);
+  const on = (S) => !!(S.view.sky || S.view.horizon || S.view.farHaze > 0 || S.view.sunShadow > 0 || S.view.deepShade > 0 || S.view.bounce > 0 || S.colour.scrub > 0 || S.view.plantReach > 0);
+  for (const p of PRESETS) assert.equal(on(settingsFor(p.id)), p.id === 'buttes-colour', p.id);
+  assert.equal(on(asSaved({ rivers: { time: 3 }, view: { sunEl: 30 }, colour: { green: 0.5 } })), false);
+  // the land is the Buttes' own: every setting of the stages that make it (1 to 7) the same, so the shapes are identical
+  const B = settingsFor('buttes-2'), C = settingsFor('buttes-colour');
+  for (const k of ['res', 'world', 'height', 'shapes', 'rivers', 'rain', 'weather', 'crumble', 'lakes']) assert.deepEqual(C[k], B[k], k);
+  for (const k of ['on', 'band', 'contrast', 'hardShare', 'wobble', 'wobbleSize', 'dip', 'dipDir', 'cap', 'capHard', 'capOn', 'patch', 'patchSize', 'joints', 'jointSize', 'trueBands']) assert.deepEqual(C.rock[k], B.rock[k], 'rock.' + k);
+  assert.ok(C.view.sky && C.view.horizon && C.colour.scrub > 0 && C.colour.flora, 'the colour start has its sky, far plain and scrub');
+  assert.equal(PRESETS.find((p) => p.id === 'buttes-colour').name, 'Buttes in colour'); assert.equal(PRESETS.find((p) => p.id === 'buttes-2').name, 'Buttes');
+  // the desert kinds have heights, and grow at the Map tier
+  for (const id of C.colour.floraKinds.split(',').concat(['tuftDry'])) assert.ok(FLORA_HEIGHT[id], id);
+  // its program is made from the facet program by replacing lines: the replacements are all there
+  for (const k of ['sunMarch', 'cavityAt', 'scrubAt', 'farColour', 'uFillCol', 'uFloorAlb', 'cloudShade']) assert.ok(LAND_FS_COLOUR.includes(k), k);
+  // the sky's settings: heaped clouds only, held still (no wind), no rays, a clear sky at 0 cover
+  const K = skySettings({ skyCloud: 0.2, skyCloudSize: 1.2, skyHaze: 0.7 }); assert.equal(K.cumulus.on, true); assert.equal(K.cumulus.wind, 0); assert.equal(K.rays.on, false); assert.equal(K.storm.on, false);
+  assert.equal(skySettings({ skyCloud: 0 }).cumulus.on, false);
+  // the matrix inverse the sky behind is looked up with
+  const M = mul(perspective(0.9, 1.7, 1, 10), lookDir([0, 0, 0], 0.7, -0.2)), I = mul(M, invert(M));
+  for (let i = 0; i < 16; i++) assert.ok(Math.abs(I[i] - (i % 5 === 0 ? 1 : 0)) < 1e-4, 'inverse ' + i);
 });

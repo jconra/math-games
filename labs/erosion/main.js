@@ -7,11 +7,11 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=14';
-import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=14';
+import { makePipeline, STAGES } from './pipeline.js?v=15';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=15';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=18';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=19';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -192,6 +192,8 @@ const WIN = {
     ['colour.mossUnder', 'Green under the patches', 0, 1, 0.05, 8, 'With real trees and hard edges (Light): under and round every patch of forest on steep ground the rock itself is green (moss, fern and bush as colour, a little roughness in the shading), fading at the patch\'s ragged edge, so no bare rock shows between the crowns.', pct],
     ['colour.clingers', 'Clinging plants', 'toggle', null, null, 8, 'With real trees. On: palms, horsetails, cycads and tree ferns stand upright and only on ground they could stand on; steep rock carries the kinds that cling (the hazel bush, the big trees small as bush, ferns), each with its foot set into the rock. Off: as before.'],
     ['colour.floraDeep', 'Deep greens', 0, 1, 0.05, 0, 'With real trees: deeper, less yellow greens; each crown darker low down; and a whole patch darker on the side of the land turned from the sun.', pct],
+    ['colour.scrub', 'Scrub', 0, 1, 0.05, 't', 'With real trees (a desert\'s kinds: junipers, sage, dry grass): plants all over the gentle ground, a few everywhere and many where the water gathers (the washes, the feet of the skirts, the low ground), fewer on the skirts, none on the walls; and, with hard edges, the land itself drawn with a bush and its shadow wherever one would stand, so the scrub carries on beyond the real plants. 0%: off.', pct],
+    ['view.plantReach', 'Plants reach', 0, 4000, 100, 0, 'With scrub: how far from the camera the real plants are drawn (all of them to half this, fewer beyond). Further costs more; beyond it the land\'s own dots carry the scrub. 0: as the trees, Tree reach.', (v) => v > 0 ? (v / 1000).toFixed(1) + ' km' : 'as trees'],
     ['colour.flora', 'Real trees', 'toggle', null, null, 8, 'On: the trees are the Flora Library\'s own Map-tier trees (about 100 triangles each, with their leaf and bark pictures), each kind where it would grow: palms low by the sea, ferns and bracken on the rock, the big trees on gentler ground. Off: the lab\'s plain cones and blobs.'],
     ['colour.capOnly', 'Pale only on the cap', 'toggle', null, null, 8, 'On: only the cap rock on top is pale. Off: every bare hard flat is paled toward the cap colour.'],
     ['colour.paleAt', 'Pale above', 0, 1, 0.01, 8, 'With "Pale only on the cap": the height above which bare flat rock is pale (a share of the highest ground); 0: the cap rock\'s own height.', pct],
@@ -221,6 +223,9 @@ const WIN = {
     ['view.bedUneven', 'Uneven beds', 0, 1, 0.05, 0, 'With the rough rock and bed steps: the beds of unequal thickness and strength, a few bold and most faint, so they read as rock layers and not as evenly ruled lines. 0%: every bed as thick as the next, as before.', pct],
     ['view.slopeBeds', 'Ledges on slopes', 0, 1, 0.05, 0, 'With hard edges and bed steps: a slope too gentle to be a cliff (a butte\'s skirt) is shaded as a stack of thin beds, each a level tread and a short riser, of uneven thickness, a few strong and most faint, broken along their length. Shading only; fainter on loose rock, and gone where they would be finer than a pixel.', pct],
     ['view.contrast', 'Contrast', 0, 1, 0.05, 0, 'With hard edges: rock that reads as rock and not as dough. Clefts, the foot of a wall and the underside of a ledge go dark (less fill light where little sky is seen), shadows have a harder edge, a face that catches the sun is brighter and one turned from it darker, with dark stains under the ledges. 0%: as before.', pct],
+    ['view.sunShadow', 'Sharp shadows', 0, 1, 0.05, 0, 'With hard edges: the sun\'s shadow worked out for every pixel, from the land\'s heights toward the sun, instead of the baked one (one number a cell, its edge blurred). Its edge is as soft as the real sun makes it: crisp near what casts it, a little softer far off, so a butte\'s shadow lies sharp across the floor and a lit face meets its shaded neighbour at a clean line. 0%: the baked shadow, as before.', pct],
+    ['view.deepShade', 'Deep shade', 0, 1, 0.05, 0, 'With hard edges: less light from the sky in the hollows, read from the ground round each point: clefts, gullies and the foot of a wall go darker, rims and ribs keep their light. No line is drawn. 0%: off.', pct],
+    ['view.bounce', 'Warm bounce', 0, 1, 0.05, 0, 'With hard edges: sunlight thrown back up from the floor into the faces turned away from the sky, in the floor\'s own colour, so a shaded red wall glows warm instead of going grey. 0%: as before.', pct],
     ['view.rough', 'Rough rock', 0, 4, 0.1, 0, 'With hard edges: steep bare rock near the camera is drawn with a finer mesh pushed out along the face by this many metres at most: the beds stand out as ledges with square lips over cut-back beds (small overhangs), blocks between the joints sit in and out with corners, clefts wander between them. 0: off, the land\'s own smooth sheet.', (v) => v > 0 ? (+v).toFixed(1) + ' m' : 'off'],
     ['view.roughFine', 'Roughness detail', ['coarse', 'normal', 'fine'], null, null, 0, 'How fine the rough rock\'s mesh is and how far from the camera it reaches: coarse (500 m, the lightest), normal (800 m), fine (900 m, four times the triangles). The count is shown under Times.'],
     ['view.wetFoot', 'Wet foot', 0, 30, 0.5, 0, 'An island, with hard edges: the rock is dark and wet up to this many metres above the sea, and moss grows lowest. 0: off.', (v) => v > 0 ? (+v).toFixed(1) + ' m' : 'off'],
@@ -232,6 +237,14 @@ const WIN = {
     ['view.strata', 'Striped sides', 'toggle', null, null, 0, 'The block\'s sides cut through the rock bands.'],
   ] },
 };
+  WIN.sky = { label: 'Sky', items: [
+    ['view.sky', 'Sky', 'toggle', null, null, 0, 'On: the Sky Lab\'s sky behind the land (worked out from the sun through the air, with white heaped clouds lit by it), and the land lit in its colours: the sun\'s, the sky\'s, the clouds\' shadows on the ground. It is made once, as a picture, and again only when the sun or these settings change. Off: the plain pale sky.'],
+    ['view.skyCloud', 'Clouds', 0, 0.6, 0.01, 0, 'With the sky: how much of the sky the heaped clouds cover, seen from below. 0%: a clear sky.', pct],
+    ['view.skyCloudSize', 'Cloud size', 0.3, 3, 0.05, 0, 'With the sky: how big the clouds are.', x2],
+    ['view.skyHaze', 'Air haze', 0.2, 3, 0.05, 0, 'With the sky: how hazy the air is. Low: a deep blue sky to the horizon. High: a paler, whiter sky.', x2],
+    ['view.farHaze', 'Far haze', 0, 1, 0.05, 0, 'With the sky: far land fades toward the sky\'s own colour just over the horizon behind it, a little bluer: far buttes and mesas lighter and bluer the further they are, as in a photograph of a big country. 0%: the haze as before.', pct],
+    ['view.horizon', 'Far plain', 'toggle', null, null, 0, 'With the sky: the ground runs on past the edge of the land as a flat plain to the horizon, with a line of far mesas in the haze where it meets the sky. Off: the land is a block standing in the sky.'],
+  ] };
 const MENU = [
   { id: 'starts', label: 'Starts', title: 'Ready-made starts' }, { id: 'size', label: 'Size' },
   { id: 'shapes', label: '1 Shapes', title: 'Stage 1: big shapes' }, { id: 'rock', label: '2 Rock', title: 'Stage 2: rock layers' },
@@ -239,6 +252,7 @@ const MENU = [
   { id: 'weather', label: '5 Weather', title: 'Stage 5: weathering (thin rock wears, frost, cauliflower)' }, { id: 'crumble', label: '6 Crumble', title: 'Stage 6: crumble, talus and boulders' },
   { id: 'lakes', label: '7 Lakes', title: 'Stage 7: lakes' }, { id: 'colour', label: '8 Colour', title: 'Stage 8: colour from the land' },
   { id: 'light', label: '9 Light', title: 'Stage 9: the light, and how it is drawn' },
+  { id: 'sky', label: 'Sky', title: 'The sky, the haze and the far plain (the Sky Lab\'s sky)' },
   { id: 'times', label: 'Times', title: 'How long each stage took' },
   { id: 'ratings', label: 'Ratings', title: 'My ratings' },
 ];
@@ -350,6 +364,8 @@ function randomFill() {
     if (k === 'shapes.spikeOn') { set(k, true); continue; }
     // (the dark line under the cap is a tool, not for a finished land: never on a random one)
     if (k === 'view.underCap') { set(k, false); continue; }
+    // (the sky, the far plain and the colour start's light and scrub stay as they are: off on every random land)
+    if (COLOUR_KEYS.includes(k)) continue;
     if (k === 'shapes.spike' || k === 'shapes.spikeWidth') { set(k, 0); continue; }
     if (Array.isArray(a)) set(k, a[Math.floor(R() * a.length)]);
     else if (a === 'toggle') set(k, R() < 0.5);
@@ -374,6 +390,7 @@ function randomFill() {
 // of its range and new seeds. The other half is a fresh random land as before, but one that comes out nearer to a
 // land rated one or two stars than to any rated four or five is thrown away and drawn again (six tries at most).
 const CRACKS_MOST = 60, SLOTS_ALL_MOST = 35;
+const COLOUR_KEYS = ['view.sky', 'view.skyCloud', 'view.skyCloudSize', 'view.skyHaze', 'view.farHaze', 'view.horizon', 'view.sunShadow', 'view.deepShade', 'view.bounce', 'view.plantReach', 'colour.scrub'];
 function randomAll() {
   const L = learnOn() ? learned(ratings) : null;
   lastRandom = 'fresh';
@@ -394,7 +411,7 @@ let lastRandom = '';
 // (every control Random land sets, with its range: what a variation nudges and what two lands are compared by)
 const RANGES = [];
 for (const w of Object.values(WIN)) for (const [k, , a, b, step] of w.items) {
-  if (k === 'res' || k === 'world' || k === 'height' || k === 'view.exag' || k === 'rock.dip' || k === 'rock.dipDir' || k.startsWith('shapes.spike')) continue;
+  if (k === 'res' || k === 'world' || k === 'height' || k === 'view.exag' || k === 'rock.dip' || k === 'rock.dipDir' || k.startsWith('shapes.spike') || COLOUR_KEYS.includes(k)) continue;
   RANGES.push(Array.isArray(a) ? { k, kind: 'choice' } : a === 'toggle' ? { k, kind: 'toggle' } : a === 'seed' ? { k, kind: 'seed' } : a === 'colour' ? { k, kind: 'colour' } : { k, kind: 'slider', a, b, step });
 }
 // ("Random land learns": on by itself once a handful of lands are rated, until switched by hand)
@@ -497,6 +514,10 @@ function benchRun() { PL.start(S, 1, { bench: true }); PL.pump(Infinity); lastBe
 // ---- the camera: fly ----
 const cam = { pos: [0, 0, 0], yaw: 0, pitch: 0 };
 function homeCam() {
+  // (a start can name its own home view: "Buttes in colour" is seen from the floor, as his photograph is taken; from
+  // over a corner, ten kilometres off, its haze would wash the whole land out)
+  const hp = PRESETS.find((q) => q.id === startId);
+  if (hp && hp.home && S.world === hp.home.world) { cam.pos = [...hp.home.pos]; cam.yaw = hp.home.yaw; cam.pitch = hp.home.pitch; return; }
   const L = S.world, H = S.height * S.view.exag;
   // (from over one corner, the whole block in view, as his reference pictures are taken)
   // (aimed just below the middle of the block, from a distance that fits the whole block across the
@@ -589,11 +610,35 @@ function blockFloor(out) {
   const isl = S.shapes.island && S.shapes.on, usual = (isl ? -0.25 : -0.12) * S.height;
   return out && out.edgeLow != null && out.edgeLow < usual ? out.edgeLow - 0.04 * S.height : usual;
 }
+// ("Buttes in colour": on when any of its controls is; then the floor's colour and height, read from the finished land
+// once: the mean colour of the low gentle ground, for the warm light thrown back from it and the far plain; the land's
+// edge, where the far plain lies)
+const colourOn = () => !!(S.view.sky || S.view.horizon || S.view.sunShadow > 0 || S.view.deepShade > 0 || S.view.bounce > 0 || S.colour.scrub > 0 || S.view.farHaze > 0);
+let floorOf = null, floorKey = null;
+// (the small kinds laid round the camera with "Scrub": dry grass tufts and sage)
+const COVER_KINDS = ['tuftDry', 'sagebrush', 'tuftDry'];
+function floorInfo() {
+  const A = PL.K.vegPx, H = PL.K.hgt7, N = PL.K.n;
+  if (!A || !H || H.length !== N * N) return null;
+  if (floorKey === A && floorOf && floorOf.v === PL.K.hgt7v) return floorOf;
+  let e = 0, ne = 0;
+  for (let i = 0; i < N; i += 4) { e += H[i] + H[(N - 1) * N + i] + H[i * N] + H[i * N + N - 1]; ne += 4; }
+  const edge = e / ne; let r = 0, g = 0, b = 0, c = 0;
+  for (let j = 2; j < N - 2; j += 7) for (let i = 2; i < N - 2; i += 7) { const k = j * N + i; if (H[k] > edge + 40 || Math.abs(H[k + 1] - H[k - 1]) > 0.5 * S.world / N) continue; r += (A[k * 4] / 255) ** 2.2; g += (A[k * 4 + 1] / 255) ** 2.2; b += (A[k * 4 + 2] / 255) ** 2.2; c++; }
+  floorKey = A; floorOf = { v: PL.K.hgt7v, y: edge, alb: c ? [r / c, g / c, b / c] : [0.2, 0.08, 0.04] };
+  return floorOf;
+}
 function draw() {
   resize();
   const out = before ? PL.before() || PL.out() : PL.out();
   const L = S.world, aspect = canvas.width / canvas.height;
-  const proj = perspective(50 * Math.PI / 180, aspect, L * 0.0008, L * 20), view = lookDir(cam.pos, cam.yaw, cam.pitch);
+  const C4 = colourOn() && !before, F = C4 ? floorInfo() : null;
+  // (with the colour start's far plain the eye can stand at a person's height, so things a few metres off are not cut away)
+  const proj = perspective(50 * Math.PI / 180, aspect, C4 ? 0.4 : L * 0.0008, C4 ? 160000 : L * 20), view = lookDir(cam.pos, cam.yaw, cam.pitch);
+  const colour = C4 ? { sky: !!S.view.sky, skyCloud: S.view.skyCloud, skyCloudSize: S.view.skyCloudSize, skyHaze: S.view.skyHaze, farHaze: S.view.farHaze || 0, horizon: !!S.view.horizon,
+    sunShadow: S.view.sunShadow || 0, deepShade: S.view.deepShade || 0, bounce: S.view.bounce || 0, scrub: S.colour.on && S.colour.flora ? S.colour.scrub || 0 : 0,
+    floorAlb: F ? F.alb : null, floorY: F ? F.y : 0, dip: F ? Math.atan2(Math.max(0, cam.pos[1] - F.y * S.view.exag), 60000) * 180 / Math.PI : 0,
+    invRot: invert(mul(perspective(50 * Math.PI / 180, aspect, 1, 10), lookDir([0, 0, 0], cam.yaw, cam.pitch))) } : null;
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;
   const isl = S.shapes.island && S.shapes.on;
   VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
@@ -604,7 +649,7 @@ function draw() {
     sunCol: S.view.warm === false ? [1, 0.94, 0.84] : [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)],
     haze: S.view.warm === false ? [0.70, 0.77, 0.86] : [0.68, 0.70, 0.86], warm: S.view.warm !== false, softLines: S.view.softLines !== false, sideTex: S.view.sideTex !== false, softEdges: !!S.view.softEdges, facets: S.crumble.facets !== false,
     mist: S.view.mist || 0, sat: S.view.sat ?? 1, mistTop: (S.view.mistTop ?? 0.4) * S.height, capZ: S.view.underCap !== false && S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
-    floor: blockFloor(out), strata: S.view.strata });
+    floor: C4 && S.view.horizon && F ? F.y - 0.5 : blockFloor(out), strata: S.view.strata, colour, cover: C4 ? { kinds: COVER_KINDS, heights: COVER_KINDS.map((k) => FLORA_HEIGHT[k]) } : null, sunEl: S.view.sunEl, sunAz: S.view.sunAz, phone, floraFar: C4 ? S.view.plantReach || 0 : 0 });
 }
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -633,7 +678,7 @@ function frame(now) {
   if (rateBar.el.hidden === slideshow) rateBar.el.hidden = !slideshow;
   if ((PL.running || waiting) && !watch && shownOnce) { requestAnimationFrame(frame); return; }
   const key = drawKey();
-  if (redraw || key !== drawnKey) { redraw = false; drawnKey = key; draw(); draws++; if (VW.rough().pending || VW.flora().loading) redraw = true; }   // (the rough rock's tiles still being cut: draw again)
+  if (redraw || key !== drawnKey) { redraw = false; drawnKey = key; draw(); draws++; if (VW.rough().pending || VW.flora().loading || VW.sky().pending) redraw = true; }   // (the rough rock's tiles still being cut: draw again)
   requestAnimationFrame(frame);
 }
 function runText() {
@@ -669,6 +714,7 @@ window.ERO = {
   open(id, on = true) { menus.open(id, on); },
   rough() { return VW.rough(); },
   flora() { return VW.flora(); },
+  sky() { return VW.sky(); },
   // (the cost of drawing one frame as it is now, in milliseconds: k frames drawn one after another, each finished)
   frameMs(k = 20) { const t0 = performance.now(); for (let i = 0; i < k; i++) { draw(); G.finish(); } return (performance.now() - t0) / k; },
   read: (name) => PL.read(name),
