@@ -268,6 +268,26 @@ test('the flower socket: off by default, flowers only at the ends of stems, the 
   assert.equal(growPlant({ ...RECIPE.cherry }, { detail: 1, bloom: 2, light: false }).stats.cards > growPlant(RECIPE.cherry, { detail: 1, bloom: 1, light: false }).stats.cards * 0, true);
 });
 
+test('nothing floats, and no leaf goes through a flower: every head and blossom card is joined to wood; heads stand clear of the leaves', async () => {
+  const { flowerCheck } = await import('../lib/grow.js'), ids = RECIPES.filter((r) => r.flowers).map((r) => r.id);
+  assert.ok(ids.length >= 18, 'the flowering plants: ' + ids.length);
+  const all = ids.map((id) => [id, RECIPE[id]]).concat([['oak', 'apple'], ['hazel', 'wildRose'], ['birch', 'cherry'], ['sagebrush', 'daisy'], ['saguaro', 'lily'], ['tuftTall', 'poppy']].map(([id, fl]) => [id + ' with ' + fl, { ...RECIPE[id], flowers: { flower: fl, share: 0.6 } }]), Object.keys(FLOWERS).map((n) => ['flower-' + n, asPlant(n)]));
+  for (const [id, r] of all) for (const seed of [1, 2]) {
+    const c = flowerCheck(r, seed);
+    assert.equal(c.floating, 0, `${id} seed ${seed}: ${c.floating} of ${c.heads} heads float`); assert.equal(c.blossomOff, 0, `${id} seed ${seed}: ${c.blossomOff} blossom cards do not reach their twig`); assert.equal(c.cardsThrough, 0, `${id} seed ${seed}: ${c.cardsThrough} heads sit in a leaf card`);
+    if (id !== 'thistle') assert.equal(c.leavesThrough, 0, `${id} seed ${seed}: ${c.leavesThrough} leaves pass through a head`);          // (the thistle is kept exactly as it is, below)
+  }
+  // a head that stands off its stem has its own stalk at every tier it is drawn at: an apple's bunch of five is five stalks
+  const apple = asPlant('apple'); for (const q of ['potato', 'normal', 'gaming']) { const withFl = growPlant(apple, { quality: q, light: false }), heads = flowerCheck(apple, 1); assert.ok(heads.stalks >= heads.heads && withFl.stats.wood >= 6, `apple blossom at ${q}: ${withFl.stats.wood} stalk triangles`); }
+  // the marigold: its leaves sit below its heads
+  const { growPlant: gp } = await import('../lib/grow.js'), m = gp(RECIPE.marigold, { detail: 1, light: false }); assert.ok(m.height > 0.2 && m.height < 0.5);
+});
+
+test('the thistle is kept exactly as it is (the game\'s maker: "Thistle looks great"): change it only on his word', async () => {
+  const { createHash } = await import('node:crypto'), p = growPlant(RECIPE.thistle, { quality: 'gaming', seed: 1 });
+  assert.equal(p.triangles, 1312); assert.equal(createHash('sha1').update(Buffer.from(p.position.buffer)).digest('hex'), '62166614edc6fdec7e602f5814d40fbc4d99c9f1');
+});
+
 test('another world: a random flower is a whole flower recipe, the same for the same seed', () => {
   for (let s = 1; s <= 12; s++) { const f = flowerOf(randomFlower(s)), g2 = flowerOf(randomFlower(s)); assert.deepEqual(f, g2); assert.ok(['ring', 'cup', 'rose', 'bell', 'trumpet', 'pompom', 'goblet'].includes(f.shape) && f.size > 0.01 && /^#[0-9a-f]{6}$/.test(f.colours.tip), 'seed ' + s);
     assert.ok(growPlant({ ...RECIPE.hazel, flowers: { flower: f, share: 0.4 } }, { quality: 'potato', light: false }).triangles > 0); }

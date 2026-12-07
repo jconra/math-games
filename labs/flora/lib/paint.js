@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=6';
-import { CELL_NAMES, BARK, BARKS, packCells } from './cells.js?v=6';
+import { mulberry32 } from './rng.js?v=7';
+import { CELL_NAMES, BARK, BARKS, packCells } from './cells.js?v=7';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
