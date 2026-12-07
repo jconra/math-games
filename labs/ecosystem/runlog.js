@@ -92,7 +92,7 @@ export function logYear(sim) {
   const L = sim.log, kinds = L.kinds, year = Math.round((sim.tick + 1) / TPY);
   const stats = new Map(); for (const k of kinds) stats.set(k, { n: 0, young: 0, grown: 0, old: 0, females: 0, inGround: 0, grounds: 0, landless: 0, paired: 0, m: new Float64Array(NT), s: new Float64Array(NT) });
   for (const a of sim.animals) { const st = stats.get(a.k); if (!st) continue; st.n++; if (a.grow < 1) st.young++; else if (sim.tick - a.born > 0.75 * a.lifeSteps) st.old++; else st.grown++; for (let i = 0; i < NT; i++) { st.m[i] += a.g[i]; st.s[i] += a.g[i] * a.g[i]; }
-    if (a.grow >= 1) { if (a.sex === 1) { st.females++; if (a.lord !== null && a.lord.alive) st.inGround++; } else { if (a.ground !== null) st.grounds++; else if (a.landless) st.landless++; if (a.partner !== null && a.partner.alive) st.paired++; } } }
+    if (a.grow >= 1) { if (a.sex === 1) { st.females++; if (a.grp !== null) st.inGround++; } else { if (a.ground !== null) st.grounds++; else if (a.landless) st.landless++; if (a.partner !== null && a.partner.alive) st.paired++; } } }
   const mapLow = sim.mapDays ? sim.mapLow / sim.mapDays * 100 : 0, mapShrub = sim.mapDays ? sim.mapShrub / sim.mapDays * 100 : 0;
   for (const k of kinds) {
     const Y = sim.tally[k], st = stats.get(k), row = [year, SPECIES[k].id, st.n, st.young, st.grown, st.old, Y.eggs, Y.hatched];

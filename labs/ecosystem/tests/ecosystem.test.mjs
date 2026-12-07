@@ -617,3 +617,42 @@ test('the same seed gives the same run, a different seed a different one', () =>
   assert.equal(run(11), run(11));
   assert.notEqual(run(11), run(12));
 });
+
+// ---------------------------------------------------------------- round four: the ground is held by males ----
+const day = (sim) => run(sim, TPD);
+test('a grown male with Territory holds a ground on free land; a male whose spot lies in another\'s ground holds none; females and low-Territory males hold none', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 9);
+  const A = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 } }), B = put(sim, 'tyrant', x + 200, y, 1, { set: { sex: 0 } }), F = put(sim, 'tyrant', x - 100, y, 1, { set: { sex: 1 } }), R = put(sim, 'runner', x, y + 60, 1, { set: { sex: 0 } });
+  for (const a of [A, B, F, R]) { a.energy = a.eMax; a.water = 1; }
+  B.thinkAt = 1e9; B.state = 5; A.day = 0; B.day = 5; day(sim);   // (A looks first; B stays put)
+  assert.ok(A.ground !== null && Math.abs(A.ground.r - 900 * A.g[G.territory]) < 1e-6, 'A holds a ground as wide as his Territory: ' + (A.ground && A.ground.r.toFixed(0)));
+  assert.equal(B.ground, null, 'B stands in A\'s ground and holds none'); assert.equal(B.landless, true);
+  assert.equal(F.ground, null, 'a female holds no ground'); assert.equal(R.ground, null, 'a runner (Territory 0.05) holds no ground');
+  const off = stage({ costs: { groundSize: 0 } }), C = put(off, 'tyrant', x, y, 1, { set: { sex: 0 } }); C.energy = C.eMax; C.water = 1; day(off);
+  assert.equal(C.ground, null, 'with the rule off nobody holds ground');
+});
+test('a holder drives a grown male of his kind off his ground; a female on it he leaves be', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 9);
+  const A = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 }, genes: { territory: 0.35 } }); A.energy = A.eMax; A.water = 1; A.tired = 0; day(sim); assert.ok(A.ground);   // (a ground small enough to be driven off it on this small map)
+  run(sim, 12); A.x = x; A.y = y; A.state = 0; A.tired = 0; A.thinkAt = sim.tick;   // (broad day, and he is awake)
+  const B = put(sim, 'tyrant', x + 70, y, 1, { set: { sex: 0 } }); B.energy = B.eMax; B.water = 1; B.tired = 0; B.homeX = x + 70; B.homeY = y;
+  let rival = false; run(sim, 60, () => { if (A.target === B && A.why === 19) rival = true; return B.state === 6 && B.why === 20; });
+  assert.ok(rival, 'A went for the intruder');
+  const holder = A.ground !== null ? A : B, loser = holder === A ? B : A;
+  assert.ok(Math.hypot(loser.homeX - holder.ground.x, loser.homeY - holder.ground.y) > holder.ground.r, 'the loser makes its home off the ground (and if the intruder won, the ground is his)');
+  // (a female stands in the same place: nobody drives her off)
+  const sim2 = stage(), M = put(sim2, 'tyrant', x, y, 1, { set: { sex: 0 } }); M.energy = M.eMax; M.water = 1; day(sim2);
+  run(sim2, 12); M.x = x; M.y = y; M.state = 0; M.tired = 0; M.thinkAt = sim2.tick;
+  const F = put(sim2, 'tyrant', x + 70, y, 1, { set: { sex: 1 } }); F.energy = F.eMax; F.water = 1; F.homeX = x + 600; let chased = false; run(sim2, 60, () => { if (M.target === F) chased = true; return false; });
+  assert.ok(!chased, 'a female on his ground is not driven off');
+});
+test('a female nests in the ground of the male she mated with, and is no longer kept from nesting by another nest of her kind nearby (with the rule off she is)', () => {
+  const scene = (costs) => { const sim = stage({ costs }), [x, y] = landSpot(sim, 9);
+    const M = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 } }), F = put(sim, 'tyrant', x + 60, y, 1, { set: { sex: 1 } }); M.energy = M.eMax; F.energy = F.eMax; M.water = F.water = 1; M.tired = F.tired = 0;
+    day(sim); F.lastBred = -1e9; M.energy = M.eMax; F.energy = F.eMax; M.water = F.water = 1; M.tired = F.tired = 0; M.x = x; M.y = y; F.x = x + 60; F.y = y;   // (a day for him to take his ground; then she is ready)
+    sim.nests.push({ x: x + 90, y, cell: F.cell, bank: F.bank, lin: F.lin, k: F.k, n: 3, each: 5, momG: F.g, dadG: M.g, mom: null, momId: 0, dadId: 0, laid: sim.tick, hatchAt: 1e9, gen: 1, alive: true });
+    run(sim, TPD * 2, () => F.gravid > 0); return { F, M }; };
+  const on = scene({}), off = scene({ groundSize: 0 });
+  assert.ok(on.F.gravid > 0, 'with the males holding ground she mated beside another nest'); assert.ok(on.F.grp !== null && on.F.grp === on.M.ground, 'and settled in his ground');
+  assert.equal(off.F.gravid, 0, 'under the old rule the nest nearby kept her from it');
+});

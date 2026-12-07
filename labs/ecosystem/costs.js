@@ -85,6 +85,9 @@ export const TABLE = [
     ['nestLoss', 0.04, 0, 0.3, 0.005, 'Eggs lost a day', 'The share of an unguarded nest\'s eggs lost each day to small egg eaters too small to draw.'],
     ['guardBlock', 0.9, 0, 1, 0.05, 'A guarded nest', 'How much of that loss a parent at full parental care prevents while she stays by the nest.'],
   ] },
+  { id: 'mates', label: 'Grounds, groups and mates', tip: 'Who holds ground, who lives with whom, how males win mates, and calls. (The game\'s maker: "males are usually more territorial and females not so much.")', items: [
+    ['groundSize', 900, 0, 2000, 50, 'A male\'s ground', 'A grown male whose Territory gene is above 0.3 holds a ground round his home: this many map units across from the middle to the edge for the highest Territory, less for less (a tyrant at 0.7 holds about 630). He keeps other grown males of his kind off it; the females that mate with him settle in it, several to one male. A male whose spot lies in another\'s ground holds none. At 0 the old rule: a hunting female will not nest while another nest of her kind lies within her own Territory\'s reach, and any grown animal drives others of its sex off its home range.'],
+  ] },
   { id: 'heat', label: 'Heat and cold', tip: 'Armour and a warm coat hold heat in.', items: [
     ['heatArmour', 0.6, 0, 2, 0.05, 'Armour holds heat', 'How much sooner a fully armoured animal overheats.'],
     ['heatInsul', 0.8, 0, 2, 0.05, 'A warm coat holds heat', 'How much sooner a fully insulated animal overheats.'],

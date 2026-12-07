@@ -8,7 +8,7 @@ import { tableWith } from './costs.js?v=10';
 import { makeTally, logColumns, logYear } from './runlog.js?v=10';
 import { SPECIES, genesOf } from './species.js?v=10';
 import { populate, fitGenes, pack, STRIDE } from './animals.js?v=10';
-import { makeGrid, rates, stepAnimals } from './behaviour.js?v=10';
+import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=10';
 import { healthDay } from './health.js?v=10';
 import { yearly } from './lineage.js?v=10';
 import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=10';
@@ -20,7 +20,7 @@ export function makeSim(over) {
   const S = settingsWith(over), seed = S.seed | 0;
   const sim = {
     S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, S.world), T: tableWith(S.costs),
-    light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [],
+    light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [], grounds: [],
     // the last few things worth telling (the page shows them as they happen)
     events: [], eventN: 0,
     // every species there has been in this run: the ones it started with, and any that split off later
@@ -62,7 +62,7 @@ export function makeSim(over) {
     if (t % 4 === 0) sim.world.fadeScent(Math.pow(0.5, 4 / (sim.T.scentHalf / 24 * TPD) * (1 + sim.T.scentRain * sim.world.wetNow)));
     stepAnimals(sim);
     if (t % TPD === TPD - 1) healthDay(sim);
-    if (t % TPD === 0) { sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
+    if (t % TPD === 0) { groundsDay(sim); sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
     if (t % HERD_EVERY === HERD_EVERY - 1) watchHerds(sim);
     if (t % TPY === TPY - 1) { yearly(sim); logYear(sim); }
     if (t % SAMPLE === 0) sim.sample();

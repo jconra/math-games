@@ -17,6 +17,7 @@ import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HU
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
+export const HOLD_AT = 0.3;                         // a grown male whose Territory gene is above this holds a ground (with the cost table's "A male's ground" above 0)
 // (the buckets around an animal, nearest first: [dx, dy, ring] for every bucket within five)
 const RING = (() => { const r = []; for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) r.push([dx, dy, Math.max(Math.abs(dx), Math.abs(dy)), dx * dx + dy * dy]); r.sort((p, q) => p[2] - q[2] || p[3] - q[3] || p[1] - q[1] || p[0] - q[0]); return Int8Array.from(r.flatMap((p) => [p[0], p[1], p[2]])); })();
 // how fast it goes, as `pace`: up to 1 is a share of its walk (0.7 a stroll, 1 a walk); from 1 to 2 it runs, 2 being
@@ -150,7 +151,7 @@ function think(sim, a) {
   const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && a.dependents === 0 && tick - a.lastBred > T.breedGap * TPY && e > T.breedReserve;
   const packK = herds ? 1 + Math.min(3, a.herdN) * 0.7 * g[G.herding] * (0.5 + g[G.intelligence]) : 1;
   let R = see * 1.8; if (hear > R) R = hear; if (nose > R) R = nose; if (R < 60) R = 60; if (R > MAXR) R = MAXR;
-  const R2 = R * R, x = a.x, y = a.y, coverOn = Bal.refuges;
+  const R2 = R * R, x = a.x, y = a.y, coverOn = Bal.refuges, groundsOn = T.groundSize > 0;
 
   // -- look around: who is near, who is dangerous, who is prey, who is a mate, where the herd is --
   a.shun = null; let shunD = 1e9;
@@ -187,8 +188,17 @@ function think(sim, a) {
         const s = b.show + 0.5 * rng.next() + 0.3 * b.energy / b.eMax - d / 300 - 0.5 * distance(a.g, b.g) / sim.S.genetics.splitDistance;
         if (s > mateS) { mateS = s; mate = b; }
       }
-      // (a rival: a grown animal of its own sex from another home range, on its ground)
-      if (adult && g[G.territory] > 0.3 && b.grow >= 1 && b.sex === a.sex && d < rivalD && d < 30 + 150 * g[G.territory]) {
+      // (THE GROUND IS HELD BY MALES: a male holding a ground drives off a grown male of his kind that is on it, unless
+      // it is his partner or is nearer the middle of its own ground than of his)
+      if (groundsOn) {
+        const gd = a.ground;
+        if (gd !== null && b.sex === 0 && b.grow >= 1 && b !== a.partner && d < rivalD) {
+          const dIn = Math.hypot(b.x - gd.x, b.y - gd.y);
+          if (dIn < gd.r && Math.hypot(x - gd.x, y - gd.y) < gd.r * 1.2 && (b.ground === null || Math.hypot(b.x - b.ground.x, b.y - b.ground.y) > dIn)) { rival = b; rivalD = d; }
+        }
+      }
+      // (the old rule: a rival is a grown animal of its own sex from another home range, on its ground)
+      else if (adult && g[G.territory] > 0.3 && b.grow >= 1 && b.sex === a.sex && d < rivalD && d < 30 + 150 * g[G.territory]) {
         const hd = Math.abs(b.homeX - a.homeX) + Math.abs(b.homeY - a.homeY), own = Math.abs(x - a.homeX) + Math.abs(y - a.homeY);
         if (hd > 160 && own < 60 + 260 * g[G.territory]) { rival = b; rivalD = d; }
       }
@@ -311,8 +321,9 @@ function think(sim, a) {
   if (hunter) uHunger = carc !== null ? hunger + 0.2 : prey !== null && preyS > T.huntBar ? 0.25 + 0.75 * hunger : a.eff[3] * a.smallK > 0.1 ? hunger * 0.8 : hunger > 0.35 ? hunger * 0.8 : 0;
   // (a hunter that holds ground will not start a clutch while another nest of its kind lies on that ground: the land
   // only has room for so many breeding territories, and that, not food alone, is what caps the hunters' numbers)
+  // (with the males holding the ground this rule is gone: a female nests in the ground of the male she mated with, beside the others)
   let crowded = false;
-  if (ready && hunter && g[G.territory] > 0.25) { const rr = 150 + 900 * g[G.territory], N = sim.nests; for (let i = 0; i < N.length && !crowded; i++) { const q = N[i]; if (q.alive && q.lin === a.lin && Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr) crowded = true; } }
+  if (ready && hunter && g[G.territory] > 0.25 && !groundsOn) { const rr = 150 + 900 * g[G.territory], N = sim.nests; for (let i = 0; i < N.length && !crowded; i++) { const q = N[i]; if (q.alive && q.lin === a.lin && Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr) crowded = true; } }
   const uMate = ready && !crowded ? (mate !== null ? 0.42 : 0.2) : 0;
   // (the run log: a female fed and ready to breed: was there a male in reach, and was she kept from it by a nest too near)
   if (ready) { const Y = sim.tally[a.k]; Y.ready++; if (mate === null) Y.readyNoMale++; if (crowded) Y.readyBlocked++; if (a.readyAt < 0) a.readyAt = tick; }
@@ -483,6 +494,8 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
   else if (hunter && (sim.S.balance.scent ? trail(sim, a, nose) : scent(sim, a, nose))) { a.why = 29; if (hunger > 0.4) a.pace = TROT; a.thinkAt = tick + (sim.S.balance.scent ? 4 : 8); return; }
   else if (hunter && near >= 0 && cellsToWater > 4 && rng.next() < 0.5) roam(sim, a, (near % w.W + 0.5) * CELL, (((near / w.W) | 0) + 0.5) * CELL, 80);
   // (a lone hunter ranges far, and farther the hungrier it is; a pack keeps to its own ground and stays together)
+  // (a hunter holding a ground, or living in one, hunts over that ground)
+  else if (hunter && (a.ground !== null || a.grp !== null)) { const gd = a.ground !== null ? a.ground : a.grp; roam(sim, a, gd.x, gd.y, gd.r); }
   else { roam(sim, a, a.x * 0.7 + a.homeX * 0.3, a.y * 0.7 + a.homeY * 0.3, hunter ? 260 + (1 - g[G.herding]) * (300 + 400 * hunger) : 260 * (0.5 + g[G.roaming])); if (!hunter) setOff(sim, a, herdN, myS); }
   if (hunter && hunger > 0.5 && g[G.herding] < 0.5) a.pace = TROT;
   a.thinkAt = tick + 8;
@@ -684,16 +697,26 @@ function contest(sim, a, b) {
   a.energy -= a.restStep * 8; b.energy -= b.restStep * 8;
   { const Y = sim.tally[a.k]; Y.contests++; Y.contestsFought++; } a.contestAt = b.contestAt = tick;
   onBlow(sim, win, lose, 0.03, true);
-  lose.state = FLEE; lose.threat = win; lose.target = null; lose.why = 20; lose.thinkAt = tick + 14;
-  const dx = lose.x - win.homeX, dy = lose.y - win.homeY, d = Math.hypot(dx, dy) || 1;
-  lose.homeX = Math.max(10, Math.min(w.width - 10, lose.x + dx / d * 260)); lose.homeY = Math.max(10, Math.min(w.height - 10, lose.y + dy / d * 260));
+  driveOff(sim, win, lose);
   win.state = IDLE; win.target = null; win.thinkAt = tick + 2;
+}
+// (the loser of a contest runs, and makes its home elsewhere: off the winner's ground if it holds one, else a good way
+// off; a holder that loses to a male with no ground of his own loses his ground to him, and his females with it)
+function driveOff(sim, win, lose) {
+  const w = sim.world, tick = sim.tick;
+  if (lose.ground !== null && win.ground === null && win.sex === 0 && win.grow >= 1) { const gd = lose.ground; lose.ground = null; lose.landless = true; gd.male = win; gd.since = tick; win.ground = gd; win.landless = false; win.homeX = gd.x; win.homeY = gd.y; }
+  lose.state = FLEE; lose.threat = win; lose.target = null; lose.why = 20; lose.thinkAt = tick + 14;
+  const gd = win.ground, cx = gd !== null ? gd.x : win.homeX, cy = gd !== null ? gd.y : win.homeY, far = gd !== null ? gd.r + 120 : 260;
+  const dx = lose.x - cx, dy = lose.y - cy, d = Math.hypot(dx, dy) || 1;
+  lose.homeX = Math.max(10, Math.min(w.width - 10, (gd !== null ? cx : lose.x) + dx / d * far)); lose.homeY = Math.max(10, Math.min(w.height - 10, (gd !== null ? cy : lose.y) + dy / d * far));
 }
 
 // ---------------------------------------------------------------- mating, nests, young ----
 function mateWith(sim, a, m) {
   const T = sim.T, tick = sim.tick;
   a.gravid = tick + T.gravidDays * TPD; a.mate = m; a.lastBred = tick; a.state = IDLE; a.target = null; a.thinkAt = tick + 2;
+  // (she settles in the ground of the male she mated with, if he holds one: her nest will be in it, beside his other females')
+  if (m.ground !== null) { a.grp = m.ground; a.homeX = m.ground.x; a.homeY = m.ground.y; }
   { const Y = sim.tally[a.k]; Y.matings++; if (a.readyAt >= 0) Y.waited += (tick - a.readyAt) / TPD; a.readyAt = -1; }
   m.energy -= m.eMax * 0.02;
 }
@@ -791,6 +814,7 @@ function daily(sim, a) {
   if (!a.alive) return;
   // its home range follows where it actually lives
   a.homeX += (a.x - a.homeX) * 0.04; a.homeY += (a.y - a.homeY) * 0.04;
+  if (T.groundSize > 0 && a.sex === 0 && a.grow >= 1 && g[G.territory] > HOLD_AT) claimGround(sim, a);
   fitMass(sim, a);
 }
 // (grown: a herd animal stays; a loner leaves to find ground of its own, and a few of those cross the river)
@@ -816,6 +840,28 @@ function grownUp(sim, a) {
   }
 }
 
+// (A MALE HOLDS A GROUND. Once a day a grown male of a kind that holds ground looks where he is: in a ground whose male
+// has died he takes it, and its females with it; in a ground another male holds he holds none, and is a male without a
+// ground; on land nobody holds he makes it his. A holder's ground goes with his home, and is as wide as his Territory)
+function claimGround(sim, a) {
+  const T = sim.T, r = T.groundSize * a.g[G.territory];
+  if (a.ground !== null) { const gd = a.ground; gd.x = a.homeX; gd.y = a.homeY; gd.r = r; a.landless = false; return; }
+  if (a.state === CROSS && sim.tick < a.until) return;   // (not while it is still on its way to new ground)
+  let open = null, held = false;
+  for (const gd of sim.grounds) { if (gd.lin !== a.lin) continue; if (Math.hypot(a.x - gd.x, a.y - gd.y) >= gd.r) continue; if (gd.male === null) { if (open === null) open = gd; } else if (gd.male !== a.partner) held = true; }
+  if (held) { a.landless = true; return; }
+  const gd = open !== null ? open : { male: null, x: a.x, y: a.y, r, lin: a.lin, k: a.k, since: sim.tick, females: 0, young: 0 };
+  if (open === null) sim.grounds.push(gd); else gd.since = sim.tick;
+  gd.male = a; a.ground = gd; a.landless = false; a.homeX = gd.x; a.homeY = gd.y; gd.r = r;
+}
+// (once a day: how many females and young each ground holds, and an open ground nobody lives in any more is forgotten)
+export function groundsDay(sim) {
+  const L = sim.grounds; if (!L.length) return;
+  for (const gd of L) { gd.females = 0; gd.young = 0; }
+  for (const a of sim.animals) { const gd = a.grp; if (gd === null) continue; if (a.grow >= 1 && a.sex === 1) gd.females++; else if (a.grow < 1) gd.young++; }
+  let k = 0; for (const gd of L) if (gd.male !== null || gd.females > 0 || gd.young > 0) L[k++] = gd; L.length = k;
+}
+
 // ---------------------------------------------------------------- dying, and what is left ----
 export function die(sim, a, cause) {
   if (!a.alive) return null;
@@ -827,6 +873,8 @@ export function die(sim, a, cause) {
   if (a.state === STALK || a.state === CHASE) sim.tally[a.k].ends[cause === FOUGHT || cause === CAUGHT || cause === BLED ? END_DRIVEN : END_BROKE]++;   // (it died on the hunt)
   if (a.momRef !== null) { a.momRef.dependents--; a.momRef = null; }
   if (a.nest !== null) { a.nest.mom = null; a.nest = null; }
+  if (a.ground !== null) { a.ground.male = null; a.ground = null; }   // (his ground is open: the next male to come to it takes it, and his females with it)
+  if (a.partner !== null) { a.partner.partner = null; a.partner = null; }
   if (cause === REMOVED) return null;
   const meat = a.m * sim.T.meatShare * (cause === HUNGER ? 0.6 : 1);
   const c = { x: a.x, y: a.y, bank: a.bank, meat, kg0: meat, lin: a.lin, k: a.k, born: sim.tick, sick: a.sick > 0, len: a.len, by: -1, open: false };
