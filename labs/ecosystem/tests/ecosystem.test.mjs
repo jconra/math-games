@@ -1,21 +1,21 @@
 // The Ecosystem Lab's rules, checked without a browser.   nice -n 10 node --test labs/ecosystem/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSim } from '../sim.js';
-import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js';
-import { settingsWith } from '../settings.js';
-import { makeRng } from '../rng.js';
-import { TRAITS, NT, NG, G } from '../traits.js';
-import { SPECIES, genesOf } from '../species.js';
-import { founder, inherit, distance } from '../genetics.js';
-import { tableWith } from '../costs.js';
-import * as C from '../costs.js';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js';
-import { CAUSES } from '../behaviour.js';
-import { kindIndex } from '../species.js';
-import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js';
-import { findSplit, yearly } from '../lineage.js';
-import { CELL } from '../world.js';
+import { makeSim } from '../sim.js?v=7';
+import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=7';
+import { settingsWith } from '../settings.js?v=7';
+import { makeRng } from '../rng.js?v=7';
+import { TRAITS, NT, NG, G } from '../traits.js?v=7';
+import { SPECIES, genesOf } from '../species.js?v=7';
+import { founder, inherit, distance } from '../genetics.js?v=7';
+import { tableWith } from '../costs.js?v=7';
+import * as C from '../costs.js?v=7';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=7';
+import { CAUSES } from '../behaviour.js?v=7';
+import { kindIndex } from '../species.js?v=7';
+import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=7';
+import { findSplit, yearly } from '../lineage.js?v=7';
+import { CELL } from '../world.js?v=7';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -204,7 +204,8 @@ test('a hungry plant eater eats: its reserves rise and the plants around it go d
 test('with no food an animal starves; with no water it dies of thirst; at the end of its span it dies of old age', () => {
   let sim = stage({ world: { plants: 0 } }), [x, y] = landSpot(sim, 2), a = put(sim, 'runner', x, y);
   run(sim, 40 * 40, () => !a.alive); assert.equal(a.alive, false); assert.equal(CAUSES[a.cause], 'hunger');
-  sim = stage({ world: { lakes: 0 } }); a = put(sim, 'runner', 900, 600); run(sim, 40 * 40, () => !a.alive); assert.equal(CAUSES[a.cause], 'thirst');
+  // (no water to drink: on parched plants, or with water from food off, it dies of thirst; the lush-plants case is tested with the water-from-food rule)
+  sim = stage({ world: { lakes: 0 }, balance: { wetFood: false } }); a = put(sim, 'runner', 900, 600); run(sim, 40 * 40, () => !a.alive); assert.equal(CAUSES[a.cause], 'thirst');
   sim = stage(); [x, y] = landSpot(sim, 2); a = put(sim, 'runner', x, y); a.born = sim.tick - Math.round(a.lifeSteps * 1.4); run(sim, 40 * 30, () => !a.alive); assert.equal(CAUSES[a.cause], 'old age');
   assert.equal(sim.carcasses.length > 0 || sim.tick > 0, true);
 });
@@ -440,6 +441,45 @@ export function fingerprint(sim) {
   mix(sim.rng.state);
   return h;
 }
+// ---------------------------------------------------------------- water from food ----
+test('water from food, the rule: lush plants cover all of a body\'s water, parched grass little, dry-season leaves more, meat about two thirds', () => {
+  const T = tableWith({}), share = (wet) => C.waterFromFood(wet, T);
+  assert.equal(share(C.leafWater(1, T)), 1, 'in the rains the plants carry all the water a body needs');
+  assert.ok(share(C.leafWater(0, T)) < 0.1, 'grass as dry as hay carries next to none: ' + share(C.leafWater(0, T)).toFixed(2));
+  assert.ok(share(C.browseWater(0, T)) > 3 * share(C.leafWater(0, T)), 'the leaves of shrubs and trees hold their water better');
+  const meat = share(T.meatWater); assert.ok(meat > 0.6 && meat < 0.8, 'meat: ' + meat.toFixed(2));
+  for (let w = 0; w < 1; w += 0.1) assert.ok(share(C.leafWater(w + 0.1, T)) >= share(C.leafWater(w, T)), 'wetter season, wetter plants');
+  // the numbers come from the cost table: a body that needs more water for its food gets a smaller share of it from the food
+  assert.ok(Math.abs(C.waterFromFood(T.meatWater, tableWith({ waterPerFood: 6 })) - meat / 2) < 1e-9);
+  assert.equal(C.waterFromFood(0.5, tableWith({ waterPerFood: 1 })), 1);
+});
+test('an animal grazing lush plants does not run dry, and lives where there is no water to drink; with the rule off it dries out', () => {
+  const graze = (on) => { const sim = stage({ world: { lakes: 0 }, balance: { wetFood: on } }), a = put(sim, 'runner', 900, 600, 1, { set: { water: 0.6 } }); a.energy = a.eMax * 0.3; run(sim, 40 * 12, () => !a.alive); return a; };
+  const on = graze(true), off = graze(false);
+  assert.ok(on.alive && on.water > 0.5, 'on lush plants it keeps its water: ' + on.water.toFixed(2));
+  assert.ok(!off.alive && CAUSES[off.cause] === 'thirst', 'with no water in its food it dies of thirst');
+});
+test('in a drought the low plants are parched: the grazer loses most of the water it would lose with none in its food, and must drink again', () => {
+  // (a year that is all dry season: the lab's seasons at full strength, held at the driest day)
+  const dry = (on, costs) => { const sim = stage({ world: { lakes: 0, seasons: 1 }, balance: { wetFood: on }, costs: costs || {} }); sim.tick = TPY / 2; const a = put(sim, 'runner', 900, 600, 1, { set: { water: 1 } }); a.energy = a.eMax * 0.85;   // (fed: it eats little more than it burns)
+    for (let i = 0; i < 80; i++) { sim.step(); sim.tick = TPY / 2 + (i % 8); } return 1 - a.water; };
+  const lostOn = dry(true), lostOff = dry(false);
+  assert.ok(lostOn > 0.6 * lostOff && lostOn < lostOff, `water lost in two dry days: ${lostOn.toFixed(3)} with the rule, ${lostOff.toFixed(3)} without`);
+  // wetter dry-season plants (the cost table's number) and it loses less
+  const wetter = dry(true, { dryLeaf: 0.7 }); assert.ok(wetter < lostOn * 0.9, `the number in the cost table is what decides it: ${wetter.toFixed(3)} against ${lostOn.toFixed(3)}`);
+});
+test('a hunter takes in water with its meat, and passes it on with the food it gives its young', () => {
+  const eat = (on) => { const sim = stage({ balance: { wetFood: on } }), [x, y] = landSpot(sim, 9), a = put(sim, 'tyrant', x, y, 1, { set: { water: 0.4 } }); a.energy = a.eMax * 0.2;
+    sim.carcasses.push({ x: x + 6, y, bank: a.bank, meat: 3000, kg0: 3000, lin: 0, k: 0, born: sim.tick, sick: false, len: 6, by: a.lin, open: true });
+    let peak = a.water; for (let i = 0; i < 30; i++) { sim.step(); if (a.water > peak) peak = a.water; } return { peak, fed: a.energy / a.eMax }; };
+  const on = eat(true), off = eat(false);
+  assert.ok(on.fed > 0.5 && off.fed > 0.5, 'it fed');
+  assert.ok(on.peak > 0.6, 'the meal watered it: ' + on.peak.toFixed(2)); assert.ok(off.peak <= 0.4 + 1e-9, 'with the rule off, no water from the meat');
+  // the young at her side
+  const young = (on) => { const sim = stage({ balance: { wetFood: on } }), [x, y] = landSpot(sim, 9), mum = put(sim, 'tyrant', x, y, 1), kid = put(sim, 'tyrant', x + 8, y, 0.02, { set: { water: 0.4 } });
+    kid.momRef = mum; mum.dependents = 1; kid.energy = kid.eMax * 0.2; mum.milk = kid.eMax; let peak = kid.water; for (let i = 0; i < 6; i++) { sim.step(); if (kid.water > peak) peak = kid.water; } return peak; };
+  assert.ok(young(true) > 0.45, 'water came with the food she passed on: ' + young(true).toFixed(2)); assert.ok(young(false) <= 0.4 + 1e-9);
+});
 test('the same seed gives the same run, a different seed a different one', () => {
   const run = (seed) => { const s = makeSim({ seed, world: { w: 96 } }); for (let i = 0; i < 400; i++) s.step(); return fingerprint(s); };
   assert.equal(run(11), run(11));

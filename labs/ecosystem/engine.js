@@ -3,15 +3,15 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js';
-import { CELL } from './world.js';
-import { setPath } from './settings.js';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js';
-import { SPECIES, genesOf } from './species.js';
-import { addHerds, fitGenes } from './animals.js';
-import { die, REMOVED } from './behaviour.js';
-import { sicken } from './health.js';
-import { SPEED_SCALE } from './costs.js';
+import { makeSim } from './sim.js?v=7';
+import { CELL } from './world.js?v=7';
+import { setPath } from './settings.js?v=7';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=7';
+import { SPECIES, genesOf } from './species.js?v=7';
+import { addHerds, fitGenes } from './animals.js?v=7';
+import { die, REMOVED } from './behaviour.js?v=7';
+import { sicken } from './health.js?v=7';
+import { SPEED_SCALE } from './costs.js?v=7';
 
 export const BASE = 10;   // steps a second at 1x: a day in 4 seconds, a year in 80
 

@@ -8,11 +8,11 @@
 //   guard it and the young as far as their parental care goes; the young grow by what they eat; everything dies of
 //   something (old age, hunger, thirst, a hunter, a fight), and the lab counts which.
 // Injuries, sickness and parasites are health.js; this file only asks it what a blow did.
-import { G } from './traits.js';
-import { TPD, TPY, CELL, DEEP, FORD, POND, LOW, FISH } from './world.js';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING } from './animals.js';
-import { inherit, distance } from './genetics.js';
-import { clutchOf, massAt } from './costs.js';
+import { G } from './traits.js?v=7';
+import { TPD, TPY, CELL, DEEP, FORD, POND, LOW, FISH } from './world.js?v=7';
+import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING } from './animals.js?v=7';
+import { inherit, distance } from './genetics.js?v=7';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=7';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 // (the buckets around an animal, nearest first: [dx, dy, ring] for every bucket within five)
@@ -57,6 +57,9 @@ export function rates(sim) {
 // ---------------------------------------------------------------- one step for everyone ----
 export function stepAnimals(sim) {
   rebuild(sim);
+  // (water from food: how much of an animal's water need each food covers today; the plants by the season)
+  if (sim.S.balance.wetFood) { const T = sim.T, wn = sim.world.wetNow; WET[0] = waterFromFood(leafWater(wn, T), T); WET[1] = WET[2] = waterFromFood(browseWater(wn, T), T); WET[3] = WET[4] = wetMeat = waterFromFood(T.meatWater, T); }
+  else { WET[0] = WET[1] = WET[2] = WET[3] = WET[4] = wetMeat = 0; }
   const A = sim.animals, n = A.length, tick = sim.tick;
   for (let i = 0; i < n; i++) {
     const a = A[i]; if (!a.alive) continue;
@@ -95,6 +98,9 @@ function live(sim, a) {
   if (a.bleed > 0) { a.health -= a.bleed * (a.v > a.walk * 1.2 ? 2 : 1); if (a.health <= 0) die(sim, a, BLED); }
 }
 
+// (the share of its water need each food covers: low plants, shrubs, high leaves, insects, fish; and meat and eggs)
+const WET = new Float32Array(5); let wetMeat = 0;
+
 // ---- what it gets from the food in a cell: the best of the plants and insects there that it can reach and digest ----
 let bestLayer = 0;
 function foodAt(sim, a, c) {
@@ -112,11 +118,13 @@ function eatHere(sim, a) {
   const amt = w.amt[l][c]; let kg = a.bite * a.attn * a.eatK * (sim.tick < a.wary ? 1 - T.waryTime : 1) * amt / (amt + (l === 3 ? T.halfFood * 0.15 : T.halfFood));
   if (kg > amt) kg = amt;
   w.amt[l][c] = amt - kg;
-  gain(sim, a, kg * QUAL[l] * a.eff[l] * (l === 1 ? a.hShrub : l === 2 ? a.hHigh : l === 3 ? a.smallK : 1) * (l < 3 ? a.digest : ANIMAL_FOOD));
+  gain(sim, a, kg * QUAL[l] * a.eff[l] * (l === 1 ? a.hShrub : l === 2 ? a.hHigh : l === 3 ? a.smallK : 1) * (l < 3 ? a.digest : ANIMAL_FOOD), WET[l]);
   return v;
 }
 // (food reaches its reserves, less the share a caring parent passes to its young, less what its parasites take)
-function gain(sim, a, food) {
+// (WATER FROM FOOD: the food that keeps a resting body going for a day carries `wet` of that day's water with it)
+function gain(sim, a, food, wet) {
+  if (wet > 0 && a.water < 1) { a.water += food / a.restStep * a.wUse * wet; if (a.water > 1) a.water = 1; }
   if (a.worms > 0) food *= 1 - sim.T.wormShare * a.worms;
   if (a.dependents > 0) { const give = food * a.careGive; a.milk += give; food -= give; }
   a.energy += food; if (a.energy > a.eMax) a.energy = a.eMax;
@@ -509,7 +517,7 @@ function act(sim, a) {
     case FISHING: {
       stop(a); const w = sim.world, c = w.water().near[a.cell]; if (c < 0) { a.thinkAt = tick; break; }
       const amt = w.amt[FISH][c]; let kg = a.bite * 1.5 * a.eatK * amt / (amt + 20); if (kg > amt) kg = amt;
-      w.amt[FISH][c] = amt - kg; gain(sim, a, kg * QUAL[4] * a.eff[4] * ANIMAL_FOOD);
+      w.amt[FISH][c] = amt - kg; gain(sim, a, kg * QUAL[4] * a.eff[4] * ANIMAL_FOOD, WET[4]);
       if (a.energy >= a.eMax * 0.985 || amt < 3) a.thinkAt = tick;
       break;
     }
@@ -560,7 +568,7 @@ function act(sim, a) {
       if (c === null || c.meat < 1 || a.energy >= a.eMax * 0.985) { a.thinkAt = tick; a.state = IDLE; break; }
       let kg = a.bite * T.meatBite * a.eatK; if (kg > c.meat) kg = c.meat; c.meat -= kg;
       const e = c.by === a.lin && a.eff[6] > a.eff[5] ? a.eff[6] : a.eff[5];
-      gain(sim, a, kg * T.meatValue * e * ANIMAL_FOOD); feedAt(sim, a, c); c.open = true;
+      gain(sim, a, kg * T.meatValue * e * ANIMAL_FOOD, wetMeat); feedAt(sim, a, c); c.open = true;
       break;
     }
     case RIVAL: {
@@ -570,7 +578,9 @@ function act(sim, a) {
     }
   }
   // (young at their mother's side are passed their share of what she has eaten)
-  if (a.momRef !== null && a.momRef.milk > 0 && a.energy < a.eMax) { const m = a.momRef; if (Math.abs(m.x - a.x) + Math.abs(m.y - a.y) < 60) { let t = m.milk * 0.25; if (t > a.eMax - a.energy) t = a.eMax - a.energy; a.energy += t; m.milk -= t; } }
+  if (a.momRef !== null && a.momRef.milk > 0 && a.energy < a.eMax) { const m = a.momRef; if (Math.abs(m.x - a.x) + Math.abs(m.y - a.y) < 60) { let t = m.milk * 0.25; if (t > a.eMax - a.energy) t = a.eMax - a.energy; a.energy += t; m.milk -= t;
+    // (and with the food comes its water: meat from a hunter, plants from a plant eater)
+    const wet = (m.eats & B_MEAT) !== 0 ? wetMeat : WET[0]; if (wet > 0 && a.water < 1) { a.water += t / a.restStep * a.wUse * wet; if (a.water > 1) a.water = 1; } } }
 }
 // (filled in by health.js: what sharing water and carcasses passes on)
 let drinkAt = () => {}, feedAt = () => {}, onBlow = () => {}, dailyHealth = () => {};
@@ -656,7 +666,7 @@ function stepNests(sim) {
 function raidNest(sim, a, nest) {
   if (!nest.alive || nest.n < 1) { a.thinkAt = sim.tick; return; }
   const T = sim.T; let eggs = Math.max(1, Math.floor(a.bite * T.meatBite / nest.each)); if (eggs > nest.n) eggs = nest.n;
-  nest.n -= eggs; gain(sim, a, eggs * nest.each * T.eggFood * a.eff[7] * ANIMAL_FOOD);
+  nest.n -= eggs; gain(sim, a, eggs * nest.each * T.eggFood * a.eff[7] * ANIMAL_FOOD, wetMeat);
   sim.lines[a.lin].raids += eggs;
   if (a.energy >= a.eMax * 0.985) a.thinkAt = sim.tick;
 }

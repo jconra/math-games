@@ -2,17 +2,17 @@
 // on their genes, and the experiment is whether plant eaters and meat eaters can stay in balance. It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js';
-import { makeView, drawBody, skin } from './draw.js';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js';
-import { el, control, group, row, chip, hoverTips } from './ui.js';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js';
-import { WHY, CAUSES } from './behaviour.js';
-import { TPD, DPY, TPY } from './world.js';
-import { TABLE, tableWith, bodyOf } from './costs.js';
-import { SPECIES, genesOf, WEAPONS } from './species.js';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js';
+import { makeMenus } from './windows.js?v=7';
+import { makeView, drawBody, skin } from './draw.js?v=7';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=7';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=7';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=7';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=7';
+import { WHY, CAUSES } from './behaviour.js?v=7';
+import { TPD, DPY, TPY } from './world.js?v=7';
+import { TABLE, tableWith, bodyOf } from './costs.js?v=7';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=7';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=7';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -31,11 +31,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js');
+  const { makeEngine } = await import('./engine.js?v=7');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=7', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);

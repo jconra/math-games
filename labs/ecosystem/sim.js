@@ -1,15 +1,15 @@
 // THE SIMULATION ITSELF: no page, no drawing, nothing but the rules, so the same file runs in the page's background
 // worker, in the tests and in the batch runner. One step moves the clock on by one fortieth of a day.
 // The same seed and settings always give the same run (the tests check it).
-import { makeRng } from './rng.js';
-import { makeWorld, TPD, TPY, lightAt, heatAt } from './world.js';
-import { settingsWith } from './settings.js';
-import { tableWith } from './costs.js';
-import { SPECIES, genesOf } from './species.js';
-import { populate, fitGenes, pack, STRIDE } from './animals.js';
-import { makeGrid, rates, stepAnimals } from './behaviour.js';
-import { healthDay } from './health.js';
-import { yearly } from './lineage.js';
+import { makeRng } from './rng.js?v=7';
+import { makeWorld, TPD, TPY, lightAt, heatAt } from './world.js?v=7';
+import { settingsWith } from './settings.js?v=7';
+import { tableWith } from './costs.js?v=7';
+import { SPECIES, genesOf } from './species.js?v=7';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=7';
+import { makeGrid, rates, stepAnimals } from './behaviour.js?v=7';
+import { healthDay } from './health.js?v=7';
+import { yearly } from './lineage.js?v=7';
 
 export const SAMPLE = 20;   // steps between the charts' samples: twice a day
 const GROW = 8;             // plants regrow every this many steps: five times a day

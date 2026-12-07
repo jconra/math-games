@@ -10,11 +10,11 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from './sim.js';
-import { TPY } from './world.js';
-import { setPath } from './settings.js';
-import { SPECIES } from './species.js';
-import { CAUSES } from './behaviour.js';
+import { makeSim } from './sim.js?v=7';
+import { TPY } from './world.js?v=7';
+import { setPath } from './settings.js?v=7';
+import { SPECIES } from './species.js?v=7';
+import { CAUSES } from './behaviour.js?v=7';
 
 // ---- one run: what is alive at each mark, how wide each species swung, what they died of ----
 export function runOne(over, years, marks) {

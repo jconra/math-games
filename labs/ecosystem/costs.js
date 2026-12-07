@@ -12,8 +12,8 @@
 //   - sharp senses, caution and a keen nose all cost feeding time or brain food.
 // Each rule is a small function here, used by the simulation, by the lab's species sheet and by the tests (which show
 // each rule failing when its number in the table is switched off).
-import { G } from './traits.js';
-import { TPD } from './world.js';
+import { G } from './traits.js?v=7';
+import { TPD } from './world.js?v=7';
 
 // ---- THE TABLE: [key, value, lowest, highest, step, name, description] in groups ----
 export const TABLE = [
@@ -122,6 +122,11 @@ export const TABLE = [
     ['meatValue', 3, 1, 8, 0.1, 'Meat is richer', 'How much more food a kg of meat is than a kg of plants.'],
     ['waterUse', 0.2, 0.05, 2, 0.05, 'Water a day', 'The share of a full drink a plain animal uses up in a day.'],
     ['thriftSave', 0.6, 0, 0.9, 0.05, 'Water saving saves', 'How much less water the thriftiest animal uses.'],
+    ['waterPerFood', 3, 1, 8, 0.1, 'Water needed with food', 'The kg of water a body needs for each kg of dry food it eats (farm cattle: about 3 to 6). Food that carries this much or more means no need to drink.'],
+    ['wetLeaf', 0.8, 0.4, 0.92, 0.01, 'Water in lush plants', 'The share of a green plant that is water at the height of the rains (fresh pasture: about four fifths).'],
+    ['dryLeaf', 0.15, 0.05, 0.8, 0.01, 'Water in parched grass', 'The share of the low plants that is water in a full drought (standing dry grass is like hay: about a seventh).'],
+    ['dryBrowse', 0.5, 0.05, 0.8, 0.01, 'Water in dry-season leaves', 'Shrubs and trees are deep rooted and keep more of their water through the dry season: about half.'],
+    ['meatWater', 0.68, 0.3, 0.85, 0.01, 'Water in meat', 'Meat and blood are about two thirds water; so are insects, fish and eggs.'],
     ['smallFood', 10, 1, 200, 1, 'Insects feed small bodies', 'Animals up to this weight (kg) can live on insects and other small fry; heavier ones get less and less from them.'],
     ['starveDays', 3, 0.5, 10, 0.5, 'Days to starve', 'How long an animal lasts once its reserves are gone.'],
     ['thirstDays', 2, 0.5, 6, 0.5, 'Days without water', 'How long an animal lasts once it is completely dry.'],
@@ -252,6 +257,12 @@ export const heightOf = (kg, g) => 0.25 * Math.pow(kg, 0.33) * (0.5 + 1.5 * g[G.
 export const shrubReach = (h) => smooth(0.3, 1.1, h);
 export const highReach = (h) => smooth(3.5, 7, h);
 export const careShare = (g, T) => T.careFeed * g[G.care];
+// (WATER FROM FOOD. A food that is `wet` water by weight carries wet / (1 - wet) kg of water with each dry kg; a body
+// needs `waterPerFood` kg of water for each dry kg it eats. The share of its water need that eating covers:)
+export const waterFromFood = (wet, T) => { const k = wet / (1 - wet) / T.waterPerFood; return k > 1 ? 1 : k; };
+// (how wet the plants are: lush in the rains, the low plants parched in the dry season, the leaves of shrubs and trees less so)
+export const leafWater = (wetNow, T) => T.dryLeaf + (T.wetLeaf - T.dryLeaf) * wetNow;
+export const browseWater = (wetNow, T) => T.dryBrowse + (T.wetLeaf - T.dryBrowse) * wetNow;
 
 // ---- everything about one body in one go (what the lab's species sheet shows; the simulation keeps the same numbers on each animal) ----
 export function bodyOf(g, T, kg) {
