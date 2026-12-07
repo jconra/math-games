@@ -198,3 +198,9 @@ for (const p of PRESETS) merge(p.set, { shapes: { spikeOn: true } });
 // not on the finished product." So it is off in every start, his own three too, and for new and random lands; the
 // switch stays under Light and beside the cap's settings. Settings pasted with it on keep it on.)
 for (const p of PRESETS) p.set.view = { ...(p.set.view || {}), underCap: false };
+
+// (The game's maker opened "Buttes" expecting the latest and met his own earlier one, with the pale round skirts he
+// no longer likes: so the plain name goes to the version he prefers, with the eroded skirts, and his earlier one
+// keeps its place beside it, named as earlier. The ids stay as they were.)
+PRESETS.find((p) => p.id === 'buttes-2').name = 'Buttes';
+PRESETS.find((p) => p.id === 'buttes').name = 'Buttes (earlier)';

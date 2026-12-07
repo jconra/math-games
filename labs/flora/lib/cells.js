@@ -35,6 +35,7 @@ export const CELLS = {
   // fronds: the rib runs left to right through the middle
   cycad:     { w: 1024, h: 256, anchor: 'l', what: 'A cycad frond: stiff narrow leaflets like a comb' },
   palm:      { w: 1024, h: 256, anchor: 'l', what: 'A palm frond: long leaflets that sweep toward the tip' },
+  sprigs:    { w: 256, h: 128, anchor: 'b', what: 'Pine sprigs in rows like roof tiles, the bottom edge cut into sprig points (a low-poly pine\'s star tiers)' },
   fern:      { w: 1024, h: 320, anchor: 'l', what: 'A fern frond: leaflets on leaflets' },
   // grass tufts, for three crossed cards
   tuftShort:  { w: 384, h: 256, anchor: 'b', what: 'Grass tuft: short and thick' },

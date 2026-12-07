@@ -189,7 +189,8 @@ test('the "2" starts: each beside his own, his untouched, and the first seven ke
     // (Red canyons 2 keeps the even wear: the blind critic preferred it so to the version with benches and uneven wear)
     assert.ok(two.view.softEdges === true && two.rivers.edgeWear === true, id + '-2');
     if (id === 'buttes') assert.ok(two.rivers.uneven > 0, id + '-2');
-    assert.equal(PRESETS.find((p) => p.id === id + '-2').name, PRESETS.find((p) => p.id === id).name + ' 2');
+    if (id !== 'buttes') assert.equal(PRESETS.find((p) => p.id === id + '-2').name, PRESETS.find((p) => p.id === id).name + ' 2');
+    else { assert.equal(PRESETS.find((p) => p.id === 'buttes-2').name, 'Buttes'); assert.equal(PRESETS.find((p) => p.id === 'buttes').name, 'Buttes (earlier)'); }
   }
   assert.equal(FIRST.length, 7);
   for (const p of FIRST) { const S = settingsFor(p.id); assert.equal(S.rivers.uneven, 0, p.id); assert.equal(S.view.softEdges, false, p.id); }

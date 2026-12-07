@@ -11,7 +11,7 @@ import { makePipeline, STAGES } from './pipeline.js?v=9';
 import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=7';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=11';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=12';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -247,8 +247,10 @@ function control(it) {
     row.append(c); return [row, () => { c.value = get(k); }];
   }
   if (a === 'seed') {
-    const v = el('span', 'kl-val'); const dice = el('button', 'chip', 'New seed');
-    const sync = () => { v.textContent = String(get(k)); };
+    // (the seed's number can be typed: tap it, type, press Enter; the keyboard only comes up when he taps the box)
+    const v = el('input', 'kl-val kl-seed'); v.type = 'number'; v.min = 1; v.step = 1; v.inputMode = 'numeric'; const dice = el('button', 'chip', 'New seed');
+    const sync = () => { v.value = String(get(k)); };
+    v.onchange = () => { set(k, Math.max(1, Math.floor(+v.value || 1))); changed(stage); sync(); v.blur(); };
     dice.onclick = () => { set(k, 1 + Math.floor(Math.random() * 99999)); changed(stage); sync(); };
     const prev = el('button', 'chip', '−'), next = el('button', 'chip', '+');
     prev.onclick = () => { set(k, Math.max(1, get(k) - 1)); changed(stage); sync(); }; next.onclick = () => { set(k, get(k) + 1); changed(stage); sync(); };
