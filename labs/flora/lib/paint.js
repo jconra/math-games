@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=5';
-import { CELL_NAMES, BARK, BARKS, packCells } from './cells.js?v=5';
+import { mulberry32 } from './rng.js?v=6';
+import { CELL_NAMES, BARK, BARKS, packCells } from './cells.js?v=6';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -59,11 +59,17 @@ function leafHalf(shape, s) {
     case 'delta': return Math.pow(s < 0.3 ? s / 0.3 : (1 - s) / 0.7, 0.72) * (1 + 0.06 * Math.sin(s * 34));
     case 'narrow': return Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.75))), 1.15);
     case 'heart': return Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.52))), 0.85) * (1 - 0.18 * s) * (1 + 0.035 * Math.sin(s * 64));
+    case 'oblance': return Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 1.55))), 0.85);          // widest beyond the middle (a lupine's finger)
+    case 'strap': return Math.pow(Math.min(1, s * 9), 0.5) * (1 - 0.85 * smooth(0.86, 1, s));          // parallel sides, a blunt tip
+    case 'lance': return Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.66))), 1.05);
+    case 'arrow': return Math.pow(s < 0.1 ? s / 0.1 : (1 - s) / 0.9, 0.8) * (1 + 0.02 * Math.sin(s * 50));          // broad at the foot, straight sides to the point
+    case 'tooth': return Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.8))), 0.8) * (0.86 + 0.14 * Math.abs(Math.sin(s * 22)));          // an oval with a saw edge (a rose leaflet)
+    case 'thistle': { const env = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.8))), 0.7), q = s * 6.5, f = q - Math.floor(q); return env * (0.24 + 0.76 * Math.pow(1 - Math.abs(2 * f - 1), 1.4)); }          // deep jagged lobes
     default: return Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.82))), 0.8);
   }
 }
 function leafPath(g, len, wid, shape) {
-  const N = shape === 'oak' ? 30 : shape === 'heart' || shape === 'round' ? 22 : 12;
+  const N = shape === 'oak' ? 30 : shape === 'thistle' || shape === 'tooth' ? 52 : shape === 'heart' || shape === 'round' || shape === 'arrow' ? 22 : 12;
   g.beginPath(); g.moveTo(0, 0);
   for (let i = 1; i <= N; i++) { const s = i / N; g.lineTo(s * len, leafHalf(shape, s) * wid * 0.5); }
   for (let i = N - 1; i >= 0; i--) { const s = i / N; g.lineTo(s * len, -leafHalf(shape, s) * wid * 0.5); }
@@ -607,10 +613,10 @@ function petalsPaint(g, rand, w, h) {
     const edge = (t) => { const b = Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.84)), tipKind === 'point' ? 0.9 : 0.55); return hw * (tipKind === 'ray' ? Math.min(1, 0.45 + t * 2.2) * (t > 0.9 ? 1 - (t - 0.9) * 4 : 1) : b); };
     const path = () => { g.beginPath(); g.moveTo(cx, foot); for (let k = 1; k <= 24; k++) { const t = k / 24; g.lineTo(cx - edge(t), foot - L * t); } if (tipKind === 'notch') g.lineTo(cx, foot - L * 0.86); for (let k = 24; k >= 1; k--) { const t = k / 24; g.lineTo(cx + edge(t), foot - L * t); } g.closePath(); };
     g.save(); path(); g.clip();
-    const grad = g.createLinearGradient(0, foot, 0, top); grad.addColorStop(0, enc(0.5, 0)); grad.addColorStop(0.35, enc(0.74, 0.45)); grad.addColorStop(1, enc(0.92, 1)); g.fillStyle = grad; g.fillRect(x0, y0, cw, ch);
+    const grad = g.createLinearGradient(0, foot, 0, top); grad.addColorStop(0, enc(0.33, 0)); grad.addColorStop(0.35, enc(0.5, 0.45)); grad.addColorStop(1, enc(0.59, 1)); g.fillStyle = grad; g.fillRect(x0, y0, cw, ch);          // (deeper at the foot; at the tip its own colour, never a glare)
     g.lineCap = 'round';
-    for (let k = 0; k < 15; k++) { const a = (k / 14 - 0.5) * (tipKind === 'ray' ? 0.25 : 1.1), len = L * (0.55 + rand() * 0.4); g.strokeStyle = enc(0.6 + rand() * 0.12, 0.5 + rand() * 0.3, 0, 0.5); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx, foot); g.quadraticCurveTo(cx + Math.sin(a) * len * 0.3, foot - len * 0.5, cx + Math.sin(a) * len * 0.9, foot - len); g.stroke(); }
-    if (streaks) for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 0.9, len = L * (0.3 + rand() * 0.2); g.strokeStyle = enc(0.6, 0.2, 1, 0.85); g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx + Math.sin(a) * len * 0.8, foot - len); g.stroke(); }
+    for (let k = 0; k < 15; k++) { const a = (k / 14 - 0.5) * (tipKind === 'ray' ? 0.25 : 1.1), len = L * (0.55 + rand() * 0.4); g.strokeStyle = enc(0.46 + rand() * 0.12, 0.5 + rand() * 0.3, 0, 0.5); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx, foot); g.quadraticCurveTo(cx + Math.sin(a) * len * 0.3, foot - len * 0.5, cx + Math.sin(a) * len * 0.9, foot - len); g.stroke(); }
+    if (streaks) for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 0.9, len = L * (0.3 + rand() * 0.2); g.strokeStyle = enc(0.5, 0.2, 1, 0.6); g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx + Math.sin(a) * len * 0.8, foot - len); g.stroke(); }
     g.restore();
   };
   shape(0, 0, 0.19, 'ray', false); shape(1, 0, 0.42, 'round', true); shape(2, 0, 0.44, 'notch', true); shape(0, 1, 0.3, 'point', true); shape(2, 1, 0.24, 'point', false);
@@ -619,7 +625,243 @@ function petalsPaint(g, rand, w, h) {
   for (let k = 0; k < 46; k++) { const a = rand() * TAU, r = cw * (0.12 + rand() * 0.3), ex = cx + Math.cos(a) * r, ey = cy + Math.sin(a) * r; g.strokeStyle = enc(0.5, 0.2); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke(); g.fillStyle = enc(0.85 + rand() * 0.15, 1); g.beginPath(); g.arc(ex, ey, cw * 0.035, 0, TAU); g.fill(); }
   g.fillStyle = enc(0.6, 0.5); g.beginPath(); g.arc(cx, cy, cw * 0.09, 0, TAU); g.fill();
 }
+// ------------------------------------------------------------------ flowers by the cardful, and the leaves of the flowering plants
+// one open flower from above: n broad petals (deeper at the foot, their own colour at the tip), a middle in the third colour
+function flowerTop(g, rand, x, y, r, o = {}) {
+  const n = o.n ?? 5, a0 = rand() * TAU, lum = o.lum ?? 0.58, sq = o.squash ?? 1, tilt = rand() * TAU;
+  g.save(); g.translate(x, y); g.rotate(tilt); g.scale(1, sq);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + i / n * TAU, hw = r * Math.sin(Math.PI / n) * (o.wide ?? 1.12), L = r;
+    g.save(); g.rotate(a);
+    const grad = g.createLinearGradient(0, 0, L, 0); grad.addColorStop(0, enc(lum * 0.6, 0.05)); grad.addColorStop(0.3, enc(lum * 0.86, 0.5)); grad.addColorStop(1, enc(lum * (0.96 + rand() * 0.1), 1)); g.fillStyle = grad;
+    g.beginPath(); g.moveTo(r * 0.06, 0); g.bezierCurveTo(L * 0.3, -hw * 1.25, L * 0.96, -hw * 1.1, L * (o.notch ? 0.98 : 1), -hw * 0.18);
+    if (o.notch) g.lineTo(L * 0.9, 0);
+    g.lineTo(L * (o.notch ? 0.98 : 1), hw * 0.18); g.bezierCurveTo(L * 0.96, hw * 1.1, L * 0.3, hw * 1.25, r * 0.06, 0); g.closePath(); g.fill();
+    g.strokeStyle = enc(lum * 0.7, 0.6, 0, 0.35); g.lineWidth = Math.max(0.7, r * 0.035); g.beginPath(); g.moveTo(r * 0.15, 0); g.lineTo(L * 0.8, 0); g.stroke();
+    g.restore();
+  }
+  if (o.middle !== false) {
+    g.fillStyle = enc(0.42, 0.3, 1); g.beginPath(); g.arc(0, 0, r * (o.mid ?? 0.2), 0, TAU); g.fill();
+    for (let k = 0; k < (o.dots ?? 9); k++) { const a = rand() * TAU, d = r * (o.mid ?? 0.2) * (0.5 + rand() * 1.0); g.fillStyle = enc(0.62 + rand() * 0.2, 1, 1); g.beginPath(); g.arc(Math.cos(a) * d, Math.sin(a) * d, Math.max(0.8, r * 0.05), 0, TAU); g.fill(); }
+  }
+  g.restore();
+}
+// a twig's worth of blossom: open flowers crowding each other, the back ones in shade, a few buds at the rim (the buds
+// are the petal's foot colour: deep pink on an apple), clear sky between. Nothing crosses the cell's edge.
+function blossomPaint(g, rand, w, h, low, o = {}) {
+  const S = Math.min(w, h), n = o.n ?? 17, r = S * (o.r ?? 0.105), list = [];
+  for (let i = 0, tries = 0; i < n && tries < 900; tries++) {
+    const a = rand() * TAU, d = Math.pow(rand(), 0.62) * S * (o.reach ?? 0.37), x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * (o.squash ?? 0.92);
+    if (list.some((q) => Math.hypot(q.x - x, q.y - y) < r * (o.apart ?? 1.05))) continue;
+    list.push({ x, y, depth: rand(), k: 0.86 + rand() * 0.26 }); i++;
+  }
+  list.sort((p, q) => p.depth - q.depth);
+  for (let k = 0; k < (o.buds ?? 5); k++) { const a = rand() * TAU, d = S * (o.reach ?? 0.37) * (0.8 + rand() * 0.3), x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.92, rb = r * (0.3 + rand() * 0.16);
+    g.strokeStyle = enc(0.4, 0.3, 1); g.lineWidth = Math.max(1, r * 0.07); g.beginPath(); g.moveTo(x, y); g.lineTo(w / 2 + (x - w / 2) * 0.55, h / 2 + (y - h / 2) * 0.55); g.stroke();
+    g.fillStyle = enc(0.5 + rand() * 0.1, 0.02); g.beginPath(); g.ellipse(x, y, rb, rb * 1.25, a + 1.57, 0, TAU); g.fill(); g.fillStyle = enc(0.62, 0.3, 0, 0.5); g.beginPath(); g.ellipse(x - rb * 0.2, y - rb * 0.25, rb * 0.4, rb * 0.55, a + 1.57, 0, TAU); g.fill(); }
+  for (const f of list) flowerTop(g, rand, f.x, f.y, r * f.k * (low ? 1.2 : 1), { n: 5, notch: o.notch !== false, lum: (0.33 + 0.22 * Math.pow(f.depth, 0.8)) * (o.lum ?? 1), squash: 0.72 + 0.28 * rand(), mid: 0.2, dots: low ? 0 : 8 });
+}
+// a flat head of many tiny flowers packed edge to edge: a shaded layer below, a lit layer on top, each floret five round
+// rays and a pale middle
+function corymbPaint(g, rand, w, h, low) {
+  const S = Math.min(w, h), lobes = [{ x: w / 2, y: h / 2, r: S * 0.27 }], a0 = rand() * TAU;
+  for (let i = 0; i < 7; i++) { const a = a0 + i / 7 * TAU + (rand() - 0.5) * 0.5, d = S * (0.24 + rand() * 0.07); lobes.push({ x: w / 2 + Math.cos(a) * d, y: h / 2 + Math.sin(a) * d, r: S * (0.13 + rand() * 0.05) }); }
+  const inside = (x, y, shrink) => lobes.some((l) => Math.hypot(x - l.x, y - l.y) < l.r - shrink);
+  for (const [layer, n, rr, lum] of [[0, 150, 0.036, 0.32], [1, 190, 0.04, 0.52]]) {
+    const pts = [];
+    for (let i = 0, tries = 0; i < n && tries < 6000; tries++) { const x = rand() * w, y = rand() * h, r = S * rr * (0.85 + rand() * 0.3); if (!inside(x, y, r * 1.1) || pts.some((q) => Math.hypot(q[0] - x, q[1] - y) < r * (layer ? 1.55 : 1.2))) continue; pts.push([x, y, r]); i++; }
+    for (const [x, y, r] of pts) flowerTop(g, rand, x, y, r * (low ? 1.3 : 1), { n: 5, wide: 1.25, lum: lum * (0.92 + rand() * 0.16), mid: 0.34, dots: 0, squash: 1 });
+  }
+}
+// a round leaf on its stalk, drawn round the point where the stalk joins: a heart (a cleft at the stalk, a point at the
+// far end) or a kidney (wider than long, no point); a scalloped edge, veins fanning from the stalk, lighter toward the rim
+function roundLeafPaint(g, rand, w, h, low, o = {}) {
+  const cx = w / 2, cy = h * (o.cy ?? 0.5), R = w * (o.R ?? 0.44), N = 64, lum = o.lum ?? 0.56, yel = o.yel ?? 0.45;
+  const rad = (th) => { const d = Math.abs(((th + Math.PI) % TAU + TAU) % TAU - Math.PI);          // (d: how far round from the stalk, 0..pi)
+    return R * (0.14 + 0.86 * Math.pow(Math.sin(Math.min(Math.PI / 2, d * (o.cleft ?? 0.9))), 0.7)) * (1 + (o.tip ?? 0) * Math.exp(-Math.pow((Math.PI - d) / 0.42, 2))) * (1 + (o.scallop ?? 0.03) * Math.cos(th * (o.teeth ?? 26))); };
+  g.strokeStyle = enc(lum * 0.9, 0.6); g.lineWidth = w * 0.026; g.lineCap = 'round'; g.beginPath(); g.moveTo(w / 2, h * 0.995); g.quadraticCurveTo(w * 0.47, (h + cy) / 2, cx, cy + R * 0.3); g.stroke();
+  const path = () => { g.beginPath(); for (let i = 0; i <= N; i++) { const th = i / N * TAU, r = rad(th), x = cx + Math.sin(th) * r * (o.wide ?? 1), y = cy + R * 0.3 - (Math.cos(th) * r - R * 0.0) * -1; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); };
+  // (th = 0 points down the stalk: the cleft; th = pi is the far tip, up the picture)
+  g.save(); path(); g.clip();
+  const grad = g.createRadialGradient(cx, cy + R * 0.3, R * 0.05, cx, cy - R * 0.1, R * 1.25); grad.addColorStop(0, enc(lum * 0.74, yel * 0.7)); grad.addColorStop(0.55, enc(lum, yel)); grad.addColorStop(1, enc(lum * 1.16, Math.min(1, yel + 0.2))); g.fillStyle = grad; g.fillRect(0, 0, w, h);
+  if (!low) {
+    for (let i = 0; i < 5; i++) { g.fillStyle = enc(lum * (rand() < 0.5 ? 1.18 : 0.82), clamp01(yel + (rand() - 0.5) * 0.4), 0, 0.28); g.beginPath(); g.ellipse(cx + (rand() - 0.5) * R * 1.4, cy + (rand() - 0.6) * R * 1.2, R * (0.16 + rand() * 0.2), R * 0.14, rand() * 3, 0, TAU); g.fill(); }
+    g.lineCap = 'round';
+    for (let i = 0; i < 9; i++) { const th = Math.PI + (i - 4) / 4 * 2.2, r = rad(th) * 0.92, ex = cx + Math.sin(th) * r * (o.wide ?? 1), ey = cy + R * 0.3 + Math.cos(th) * r; g.strokeStyle = enc(lum * 1.3, Math.min(1, yel + 0.25), 0, 0.7); g.lineWidth = Math.max(1, w * (i === 4 ? 0.012 : 0.008)); g.beginPath(); g.moveTo(cx, cy + R * 0.3); g.quadraticCurveTo((cx + ex) / 2 + (ex - cx) * 0.12, (cy + R * 0.3 + ey) / 2, ex, ey); g.stroke(); }
+    if (o.gloss) { const gl = g.createRadialGradient(cx - R * 0.25, cy - R * 0.25, 0, cx - R * 0.25, cy - R * 0.25, R * 0.55); gl.addColorStop(0, enc(Math.min(1, lum * 1.75), yel * 0.6, 0, o.gloss)); gl.addColorStop(1, enc(lum * 1.4, yel, 0, 0)); g.fillStyle = gl; g.fillRect(0, 0, w, h); }
+    g.strokeStyle = enc(lum * 0.78, yel, 0, 0.55); g.lineWidth = Math.max(1.5, w * 0.014); path(); g.stroke();
+  }
+  g.restore();
+}
+// a hand of fingers spread from the top of a stalk (lupine)
+function palmatePaint(g, rand, w, h, low) {
+  const hx = w / 2, hy = h * 0.56, n = 9;
+  g.strokeStyle = enc(0.5, 0.6); g.lineWidth = w * 0.022; g.lineCap = 'round'; g.beginPath(); g.moveTo(w / 2, h * 0.995); g.quadraticCurveTo(w * 0.53, h * 0.8, hx, hy); g.stroke();
+  const order = []; for (let i = 0; i < n; i++) order.push(i); order.sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
+  for (const i of order) { const a = -Math.PI / 2 + (i - (n - 1) / 2) / ((n - 1) / 2) * 2.35 + (rand() - 0.5) * 0.08, len = w * (0.4 + 0.07 * Math.cos((i - (n - 1) / 2) / ((n - 1) / 2) * 1.5)) * (0.92 + rand() * 0.12);
+    drawLeaf(g, rand, hx, hy, a, len, len * 0.27, 'oblance', 0.5 + rand() * 0.14, 0.35 + rand() * 0.3, low); }
+  g.fillStyle = enc(0.62, 0.7); g.beginPath(); g.arc(hx, hy, w * 0.022, 0, TAU); g.fill();
+}
+// three leaflets on a forked stalk, each of three rounded lobes (columbine)
+function trefoilPaint(g, rand, w, h, low) {
+  const fx = w / 2, fy = h * 0.6;
+  g.strokeStyle = enc(0.5, 0.5); g.lineWidth = w * 0.018; g.lineCap = 'round'; g.beginPath(); g.moveTo(w / 2, h * 0.995); g.lineTo(fx, fy); g.stroke();
+  for (const da of [-1.05, 1.05, 0]) { const a = -Math.PI / 2 + da, sl = w * (da ? 0.13 : 0.17), bx = fx + Math.cos(a) * sl, by = fy + Math.sin(a) * sl;
+    g.strokeStyle = enc(0.5, 0.5); g.lineWidth = w * 0.014; g.beginPath(); g.moveTo(fx, fy); g.lineTo(bx, by); g.stroke();
+    for (const db of [-0.75, 0.75, 0]) { const len = w * (db ? 0.2 : 0.235) * (0.94 + rand() * 0.12); drawLeaf(g, rand, bx, by, a + db, len, len * 0.92, 'round', 0.52 + rand() * 0.12, 0.3 + rand() * 0.25, low); } }
+}
+// a feather of narrow toothed leaflets in pairs up a rib (marigold)
+function pinnatePaint(g, rand, w, h, low) {
+  const x = w / 2, y0 = h * 0.99, y1 = h * 0.1, pairs = 8;
+  g.strokeStyle = enc(0.5, 0.55); g.lineWidth = w * 0.02; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1 + h * 0.1); g.stroke();
+  for (let i = 0; i < pairs; i++) { const t = (i + 0.9) / (pairs + 0.6), y = y0 + (y1 - y0) * t, len = w * 0.4 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.72)), 0.7);
+    for (const sd of [-1, 1]) drawLeaf(g, rand, x, y, -Math.PI / 2 + sd * (1.02 - 0.3 * t) + (rand() - 0.5) * 0.12, len * (0.92 + rand() * 0.14), len * 0.42, 'tooth', 0.5 + rand() * 0.14, 0.35 + rand() * 0.3, low); }
+  drawLeaf(g, rand, x, y1 + h * 0.18, -Math.PI / 2, h * 0.2, w * 0.22, 'tooth', 0.58, 0.5, low);
+}
+// rose leaves: a spray of compound leaves, each of five or seven toothed oval leaflets, dark and a little glossy
+function roseLeafPaint(g, rand, w, h, low) {
+  const cx = w / 2, cy = h / 2, sprays = 10, a0 = rand() * TAU;
+  twig(g, bez([cx - w * 0.3, cy + h * 0.32], [cx, cy], [cx + w * 0.28, cy - h * 0.3]), 4, 2, 0.4);
+  for (let k = 0; k < sprays; k++) { const a = a0 + k / sprays * TAU + (rand() - 0.5) * 0.6, d = w * (0.02 + rand() * 0.1), bx = cx + Math.cos(a) * d, by = cy + Math.sin(a) * d, L = w * (0.3 + rand() * 0.07), n = rand() < 0.5 ? 2 : 3, lum = 0.4 + rand() * 0.24, yel = 0.25 + rand() * 0.4;
+    const ex = bx + Math.cos(a) * L, ey = by + Math.sin(a) * L; if (ex < 8 || ex > w - 8 || ey < 8 || ey > h - 8) continue;
+    g.strokeStyle = enc(lum * 0.9, 0.5); g.lineWidth = 2; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a) * L * 0.7, by + Math.sin(a) * L * 0.7); g.stroke();
+    for (let i = 0; i < n; i++) { const t = 0.24 + 0.46 * (i + 0.5) / n, px = bx + Math.cos(a) * L * t, py = by + Math.sin(a) * L * t, ll = L * 0.46; for (const sd of [-1, 1]) drawLeaf(g, rand, px, py, a + sd * 1.0, ll, ll * 0.66, 'tooth', lum * (0.92 + rand() * 0.16), yel, low); }
+    drawLeaf(g, rand, bx + Math.cos(a) * L * 0.66, by + Math.sin(a) * L * 0.66, a, L * 0.5, L * 0.33, 'tooth', lum * 1.06, yel + 0.1, low);
+  }
+}
+// one narrow leaf filling its cell from the bottom edge up: a strap, a lance, a spiny thistle leaf
+function longLeafPaint(g, rand, w, h, low, o) {
+  const lum = o.lum ?? 0.55, yel = o.yel ?? 0.4, len = h * 0.975, wid = w * (o.wide ?? 0.84);
+  drawLeaf(g, rand, w / 2, h * 0.99, -Math.PI / 2, len, wid, o.shape, lum, yel, low);
+  if (low) return;
+  g.save(); g.translate(w / 2, h * 0.99); g.rotate(-Math.PI / 2);
+  if (o.line) { leafPath(g, len, wid, o.shape); g.save(); g.clip(); g.strokeStyle = enc(lum * 1.35, yel * 0.6, 0, 0.6); g.lineWidth = w * 0.09; g.beginPath(); g.moveTo(len * 0.02, 0); g.lineTo(len * 0.95, 0); g.stroke();
+    for (let i = 0; i < 6; i++) { const y = (i / 5 - 0.5) * wid * 0.8; g.strokeStyle = enc(lum * 0.86, yel, 0, 0.28); g.lineWidth = 1.2; g.beginPath(); g.moveTo(len * 0.04, y); g.lineTo(len * 0.9, y * 0.9); g.stroke(); } g.restore(); }
+  if (o.spines) { g.lineCap = 'round'; for (let k = 0; k < 7; k++) { const s = (k + 0.5) / 6.5; if (s > 0.99) break; for (const sd of [-1, 1]) { const hw = leafHalf('thistle', s) * wid * 0.5; g.strokeStyle = enc(0.85, 1, 0, 0.95); g.lineWidth = 1.6; g.beginPath(); g.moveTo(s * len, sd * hw * 0.86); g.lineTo(s * len + len * 0.012, sd * (hw + w * 0.07)); g.stroke(); } }
+    g.strokeStyle = enc(0.85, 1, 0, 0.95); g.lineWidth = 1.6; g.beginPath(); g.moveTo(len * 0.985, 0); g.lineTo(len * 1.02, 0); g.stroke(); }
+  g.restore();
+}
+// a leaf cut into fine threads: a rib, short side ribs in pairs, hairs off each (yarrow)
+function featherPaint(g, rand, w, h, low) {
+  const x = w / 2, y0 = h * 0.99, y1 = h * 0.03, n = low ? 12 : 22; g.lineCap = 'round';
+  g.strokeStyle = enc(0.5, 0.5); g.lineWidth = low ? 4 : 2.6; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
+  for (let i = 0; i < n; i++) { const t = (i + 1) / (n + 0.5), y = y0 + (y1 - y0) * t, len = w * 0.44 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)), 0.6);
+    for (const sd of [-1, 1]) { const a = -Math.PI / 2 + sd * (1.15 - 0.35 * t), ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len, lum = 0.46 + rand() * 0.2, yel = 0.3 + rand() * 0.4;
+      g.strokeStyle = enc(lum, yel); g.lineWidth = low ? 4 : 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
+      if (!low) for (let k = 1; k <= 4; k++) { const q = k / 4.6, px = x + (ex - x) * q, py = y + (ey - y) * q, hl = len * 0.3 * (1 - q * 0.5); for (const s2 of [-1, 1]) { g.lineWidth = 1.7; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a + s2 * 0.9) * hl, py + Math.sin(a + s2 * 0.9) * hl); g.stroke(); } } } }
+}
+// the Flower class's second sheet, eight to the cell (four across, two down): a ruffled petal, a spoon petal, a lip with
+// honey lines, a pea flower's banner; a three-fingered bract, a plain tepal, a green-marked inner petal, spiny scales
+function petals2Paint(g, rand, w, h) {
+  const cw = w / 4, ch = h / 2;
+  const cell = (i, j, o) => {
+    const x0 = i * cw, y0 = j * ch, cx = x0 + cw / 2, foot = y0 + ch * 0.95, top = y0 + ch * 0.06, L = foot - top, hw = cw * o.half;
+    const edge = (t) => hw * o.edge(t);
+    const path = () => { g.beginPath(); g.moveTo(cx, foot); for (let k = 1; k <= 30; k++) { const t = k / 30; g.lineTo(cx - edge(t), foot - L * t * (o.top ? o.top(-1, t) : 1)); } for (let k = 30; k >= 1; k--) { const t = k / 30; g.lineTo(cx + edge(t), foot - L * t * (o.top ? o.top(1, t) : 1)); } g.closePath(); };
+    g.save(); path(); g.clip();
+    const st = o.stops || [[0, 0.33, 0], [0.35, 0.5, 0.45], [1, 0.59, 1]], grad = g.createLinearGradient(0, foot, 0, top); for (const [at, lum, yel, third] of st) grad.addColorStop(at, enc(lum, yel, third || 0)); g.fillStyle = grad; g.fillRect(x0, y0, cw, ch);
+    g.lineCap = 'round';
+    for (let k = 0; k < 13; k++) { const a = (k / 12 - 0.5) * (o.fan ?? 1.0), len = L * (0.55 + rand() * 0.4); g.strokeStyle = enc(0.44 + rand() * 0.12, 0.5 + rand() * 0.3, 0, o.veins ?? 0.45); g.lineWidth = 1.1; g.beginPath(); g.moveTo(cx, foot); g.quadraticCurveTo(cx + Math.sin(a) * len * 0.3, foot - len * 0.5, cx + Math.sin(a) * len * 0.9, foot - len); g.stroke(); }
+    if (o.over) o.over(cx, foot, top, L, hw);
+    g.restore();
+  };
+  const round = (p) => (t) => Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.84)), p);
+  // a ruffled petal: broad, its outer edge in waves, a deep heart (marigold, carnation)
+  cell(0, 0, { half: 0.46, edge: (t) => Math.min(1, 0.2 + t * 1.5) * (t > 0.93 ? 1 - (t - 0.93) * 9 : 1), top: (sd, t) => 1 - 0.1 * (0.5 + 0.5 * Math.sin(t * 2.2 + sd * 1.3 + 0.4)) * smooth(0.55, 1, t),
+    stops: [[0, 0.3, 0], [0.4, 0.52, 0.4], [0.82, 0.62, 0.85], [1, 0.68, 1]], fan: 1.3,
+    over: (cx, foot, top, L, hw) => { for (let k = 0; k < 7; k++) { const x = cx + (k / 6 - 0.5) * hw * 1.8; g.fillStyle = enc(0.5, 0.6, 0, 0.5); g.beginPath(); g.ellipse(x, top + L * 0.07, hw * 0.1, L * 0.09, 0, 0, TAU); g.fill(); g.fillStyle = enc(0.74, 1, 0, 0.45); g.beginPath(); g.ellipse(x + hw * 0.14, top + L * 0.1, hw * 0.08, L * 0.08, 0, 0, TAU); g.fill(); } } });
+  // a spoon petal: broad and rounded, its foot colour running up the middle in a flush (magnolia)
+  cell(1, 0, { half: 0.44, edge: round(0.42), stops: [[0, 0.4, 0], [0.3, 0.52, 0.25], [0.7, 0.62, 0.8], [1, 0.66, 1]], fan: 0.8, veins: 0.3,
+    over: (cx, foot, top, L, hw) => { const gr = g.createLinearGradient(0, foot, 0, top); gr.addColorStop(0, enc(0.44, 0, 0, 0.95)); gr.addColorStop(0.75, enc(0.56, 0.3, 0, 0)); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, foot - L * 0.3, hw * 0.5, L * 0.5, 0, 0, TAU); g.fill(); } });
+  // a lip: a broad lower petal, a pale throat at its foot with dark honey lines fanning out (violet, pansy)
+  cell(2, 0, { half: 0.44, edge: round(0.5), stops: [[0, 0.6, 0.5, 1], [0.16, 0.6, 0.6, 1], [0.36, 0.48, 0.85, 0], [1, 0.56, 1, 0]], veins: 0.2,
+    over: (cx, foot, top, L, hw) => { for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 1.0, len = L * (0.42 + 0.16 * Math.cos(a * 2)); g.strokeStyle = enc(0.14, 1, 0, 0.9); g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.sin(a) * L * 0.12, foot - L * 0.14); g.lineTo(cx + Math.sin(a) * len, foot - len); g.stroke(); } } });
+  // a five-petal flower from above, a rose from above, a pompom from above: one card of these is a whole head when it is small on the screen
+  flowerTop(g, rand, cw * 3.5, ch * 0.5, cw * 0.46, { n: 5, notch: true, lum: 0.6, mid: 0.2, dots: 12, squash: 1 });
+  for (let ring = 0; ring < 5; ring++) flowerTop(g, rand, cw * 0.5, ch * 1.5, cw * 0.46 * (1 - 0.19 * ring), { n: 8 - ring, wide: 1.55, lum: 0.62 * (1 - 0.1 * ring), middle: false, squash: 1 });
+  g.fillStyle = enc(0.26, 0.05); g.beginPath(); g.arc(cw * 0.5, ch * 1.5, cw * 0.035, 0, TAU); g.fill();
+  for (let ring = 0; ring < 5; ring++) { const n = 15 - ring * 3, rr = cw * 0.45 * (1 - 0.2 * ring), a0 = rand() * TAU;          // the pompom: rings of ruffled petal ends, deeper between them
+    for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU, x = cw * 3.5 + Math.cos(a) * rr * 0.72, y = ch * 1.5 + Math.sin(a) * rr * 0.72, pr = rr * (ring === 4 ? 0.5 : 0.36);
+      g.fillStyle = enc(0.3 + 0.03 * ring, 0.1); g.beginPath(); g.ellipse(x, y, pr * 1.12, pr * 0.92, a, 0, TAU); g.fill();
+      const gr = g.createRadialGradient(x, y, 0, x, y, pr); gr.addColorStop(0, enc(0.46 + 0.03 * ring, 0.35)); gr.addColorStop(1, enc(0.6 + rand() * 0.08, 1)); g.fillStyle = gr; g.beginPath(); g.ellipse(x + Math.cos(a) * pr * 0.12, y + Math.sin(a) * pr * 0.12, pr, pr * 0.78, a, 0, TAU); g.fill(); } }
+  // a plain tepal: broad, pointed, softly shaded (yucca, snowdrop's outer petals)
+  cell(1, 1, { half: 0.4, edge: (t) => Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.9)), 0.62), stops: [[0, 0.46, 0], [0.5, 0.6, 0.6], [1, 0.66, 1]], veins: 0.22 });
+  // an inner petal: short, notched, with a green mark near its tip (snowdrop)
+  cell(2, 1, { half: 0.36, edge: (t) => Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.6)), 0.5), top: (sd, t) => 1 - 0.07 * smooth(0.8, 1, t) * (1 - Math.abs(sd) * 0), stops: [[0, 0.56, 0.8], [1, 0.64, 1]], veins: 0.15,
+    over: (cx, foot, top, L, hw) => { g.strokeStyle = enc(0.5, 0.2, 1); g.lineWidth = L * 0.11; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx - hw * 0.62, top + L * 0.3); g.quadraticCurveTo(cx, top + L * 0.02, cx + hw * 0.62, top + L * 0.3); g.stroke(); } });
+}
+// WHOLE HEADS FROM THE SIDE, for crossed cards: six to the cell, each 1/6 of its width and standing on the middle of its
+// bottom edge. Petals in the two petal colours (green: toward the tip colour), green parts in the third colour.
+function headsPaint(g, rand, w, h, low) {
+  const cw = w / 6, G = (lum, a = 1) => enc(lum, 0.3, 1, a); g.lineCap = 'round';
+  const inCell = (i, y0, y1, fn) => { g.save(); g.beginPath(); g.rect(i * cw + 1, y0 + 1, cw - 2, y1 - y0 - 2); g.clip(); g.translate(i * cw, y0); fn(cw, y1 - y0); g.restore(); };
+  // 0: a thistle: a round bulb of spiny green scales, and on it a brush of fine purple threads, wider than it is tall
+  inCell(0, 0, h, (W, H) => { const cx = W / 2, by = H * 0.7, rx = W * 0.27, ry = H * 0.17;
+    g.strokeStyle = G(0.4); g.lineWidth = W * 0.07; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, by); g.stroke();
+    { const gr = g.createLinearGradient(0, by - ry, 0, by - ry - H * 0.36); gr.addColorStop(0, enc(0.3, 0.1)); gr.addColorStop(1, enc(0.5, 0.7)); g.fillStyle = gr; g.beginPath(); g.moveTo(cx - rx * 0.7, by - ry * 0.6); g.bezierCurveTo(cx - W * 0.52, by - ry - H * 0.2, cx - W * 0.4, by - ry - H * 0.36, cx, by - ry - H * 0.36); g.bezierCurveTo(cx + W * 0.4, by - ry - H * 0.36, cx + W * 0.52, by - ry - H * 0.2, cx + rx * 0.7, by - ry * 0.6); g.closePath(); g.fill(); }
+    for (let k = 0; k < 260; k++) { const a = -Math.PI / 2 + (rand() - 0.5) * 2.5, len = H * (0.3 + rand() * 0.14) * (1 - 0.3 * Math.abs(a + Math.PI / 2) / 1.25), x0 = cx + (rand() - 0.5) * rx * 1.3, y0 = by - ry * 0.7, q = rand();
+      g.strokeStyle = enc(0.34 + 0.34 * q, 0.25 + 0.75 * q); g.lineWidth = 1.3 + rand() * 1.2; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + Math.cos(a) * len * 0.35, y0 - len * 0.5, x0 + Math.cos(a) * len * 0.95, y0 + Math.sin(a) * len); g.stroke(); }
+    for (let k = 0; k < 40; k++) { const a = -Math.PI / 2 + (rand() - 0.5) * 2.3, len = H * 0.4 * (1 - 0.25 * Math.abs(a + Math.PI / 2) / 1.2), x0 = cx + (rand() - 0.5) * rx, y0 = by - ry * 0.7; g.fillStyle = enc(0.7 + rand() * 0.1, 1); g.beginPath(); g.arc(x0 + Math.cos(a) * len * 0.95, y0 + Math.sin(a) * len, 1.3, 0, TAU); g.fill(); }
+    for (let row = 0; row < 7; row++) for (let k = 0; k < 9; k++) { const v = row / 6, u = (k + (row % 2) * 0.5) / 8.5 * 2 - 1, wid = Math.sqrt(Math.max(0, 1 - Math.pow(v * 2 - 1.05, 2) * 0.9)); if (Math.abs(u) > 1.02) continue;
+      const x = cx + u * rx * wid, y = by + ry * (1 - v * 2) * 0.95, s = W * 0.075, out = u * 0.9, lum = (0.34 + rand() * 0.2) * (1 - 0.35 * Math.abs(u));
+      g.fillStyle = G(lum); g.beginPath(); g.moveTo(x - s, y + s * 0.3); g.lineTo(x + out * s * 1.6, y - s * 1.5); g.lineTo(x + s, y + s * 0.3); g.closePath(); g.fill();
+      g.strokeStyle = enc(0.78, 1, 1); g.lineWidth = 1.2; g.beginPath(); g.moveTo(x + out * s * 1.2, y - s * 1.1); g.lineTo(x + out * s * 2.6, y - s * 2.3); g.stroke(); }
+    g.fillStyle = G(0.3, 0.5); g.beginPath(); g.ellipse(cx, by + ry * 0.2, rx * 0.9, ry * 0.75, 0, 0, TAU); g.fill();
+    for (let k = 0; k < 26; k++) { const u = rand() * 2 - 1, v = rand(), x = cx + u * rx * 0.8, y = by + ry * (0.8 - v * 1.5), s = W * 0.06; g.fillStyle = G(0.4 + rand() * 0.22); g.beginPath(); g.moveTo(x - s, y + s * 0.4); g.lineTo(x + u * s, y - s * 1.3); g.lineTo(x + s, y + s * 0.4); g.closePath(); g.fill(); } });
+  // 1: a lupine spike: pea flowers in rings up the stem, open and broad below, tight buds to a point above
+  inCell(1, 0, h, (W, H) => { const cx = W / 2;
+    g.strokeStyle = G(0.42); g.lineWidth = W * 0.05; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, H * 0.03); g.stroke();
+    const rows = 20; for (let r = 0; r < rows; r++) { const t = r / (rows - 1), y = H * (0.955 - 0.92 * t), half = W * 0.43 * Math.pow(1 - t, 0.62) + W * 0.03, per = Math.max(2, Math.round(7 * (1 - t * 0.7))), s = W * 0.1 * (1 - 0.55 * t), bud = t > 0.8;
+      for (let k = 0; k < per; k++) { const u = per > 1 ? (k + (r % 2) * 0.5) / per * 2 - 1 + (rand() - 0.5) * 0.15 : 0, x = cx + clamp01(Math.abs(u)) * Math.sign(u) * half * 0.85, yy = y + (rand() - 0.5) * s * 0.6 - Math.abs(u) * s * 0.3, edge = Math.abs(u), lum = (0.44 + rand() * 0.16) * (1 - 0.22 * (1 - edge));
+        if (bud) { g.fillStyle = G(0.46 + rand() * 0.14); g.beginPath(); g.ellipse(x, yy, s * 0.55, s * 0.8, u * 0.5, 0, TAU); g.fill(); g.fillStyle = enc(lum, 1, 0, 0.8); g.beginPath(); g.ellipse(x, yy - s * 0.3, s * 0.35, s * 0.4, u * 0.5, 0, TAU); g.fill(); continue; }
+        g.fillStyle = enc(lum * 0.72, 1); g.beginPath(); g.ellipse(x + u * s * 0.5, yy + s * 0.5, s * 0.95, s * 0.62, u * 0.7, 0, TAU); g.fill();          // the keel and wings, lower and deeper
+        g.fillStyle = enc(lum, 0.95); g.beginPath(); g.ellipse(x, yy - s * 0.25, s * 0.82, s * 0.86, 0, 0, TAU); g.fill();                      // the banner, standing up behind
+        g.fillStyle = enc(0.66, 0.0, 0, 0.9); g.beginPath(); g.ellipse(x + u * s * 0.15, yy - s * 0.2, s * 0.34, s * 0.42, 0, 0, TAU); g.fill(); } } });  // its pale patch
+  // 2: an Indian paintbrush: one tight brush of pointed bracts, green at the foot, the colour at the tips, all angled up
+  inCell(2, 0, h, (W, H) => { const cx = W / 2;
+    g.strokeStyle = G(0.4); g.lineWidth = W * 0.06; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, H * 0.3); g.stroke();
+    const n = 34, list = []; for (let k = 0; k < n; k++) list.push({ t: k / (n - 1), z: rand() }); list.sort((a, b) => a.z - b.z);
+    for (const b of list) { const y0 = H * (0.97 - 0.62 * b.t), a = (rand() - 0.5) * (1.5 - 0.7 * b.t), len = H * (0.26 + 0.14 * rand()) * (0.75 + 0.4 * b.t), ex = cx + Math.sin(a) * len * 0.75, ey = y0 - Math.cos(a) * len, mx = cx + Math.sin(a) * len * 0.5, my = y0 - len * 0.35, lum = 0.34 + 0.22 * b.z;
+      const pts = bez([cx, y0], [mx, my], [ex, ey], 9), green = Math.max(0, 0.75 - b.t * 0.9);
+      g.fillStyle = enc(lum * 0.7, 0.2); ribbon(g, pts, (t) => W * 0.085 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)), 0.6) + 1);
+      g.fillStyle = enc(lum, 0.55 + 0.45 * b.z); ribbon(g, pts, (t) => W * 0.07 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)), 0.6));
+      if (green > 0.05) { g.fillStyle = G(0.42 + 0.1 * b.z, 0.95); ribbon(g, pts.slice(0, 2 + Math.round(green * 5)), (t) => W * 0.07 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.4)), 0.6)); }
+      for (const sd of [-1, 1]) { g.fillStyle = enc(lum * 1.05, 1); ribbon(g, bez(pts[5], [pts[7][0] + sd * W * 0.06, pts[7][1]], [ex + sd * W * 0.1, ey + len * 0.08], 5), (t) => W * 0.03 * (1 - 0.7 * t)); } } });
+  // 3: a column of yucca bells: fat globes hanging close, each shaded round, buds at the top
+  inCell(3, 0, h, (W, H) => { const cx = W / 2;
+    g.strokeStyle = G(0.46); g.lineWidth = W * 0.07; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, H * 0.02); g.stroke();
+    const list = []; for (let r = 0; r < 12; r++) { const t = r / 11, per = t > 0.85 ? 2 : 3; for (let k = 0; k < per; k++) list.push({ t, u: (k + (r % 2) * 0.5 + rand() * 0.3) / per * 2 - 1.15, z: rand() }); } list.sort((a, b) => Math.abs(b.u) - Math.abs(a.u) + (a.z - b.z) * 0.3);
+    for (const b of list) { const s = W * 0.19 * (1 - 0.5 * Math.pow(b.t, 2.2)), x = cx + b.u * W * 0.3 * (1 - 0.35 * b.t), y = H * (0.9 - 0.84 * b.t) + (rand() - 0.5) * 4;
+      g.strokeStyle = G(0.44); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, y - s * 1.3); g.lineTo(x, y - s * 0.9); g.stroke();
+      g.fillStyle = enc(0.3, 0.1); g.beginPath(); g.ellipse(x, y + s * 0.08, s * 0.82, s * 1.12, 0, 0, TAU); g.fill();
+      const gr = g.createRadialGradient(x - s * 0.25, y - s * 0.3, s * 0.1, x, y, s * 1.1); gr.addColorStop(0, enc(0.6, 1)); gr.addColorStop(0.6, enc(0.48, 0.7)); gr.addColorStop(1, enc(0.3, 0.1)); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(x, y - s); g.bezierCurveTo(x + s * 1.0, y - s * 0.9, x + s * 0.95, y + s * 0.6, x, y + s * 1.12); g.bezierCurveTo(x - s * 0.95, y + s * 0.6, x - s * 1.0, y - s * 0.9, x, y - s); g.fill();
+      g.strokeStyle = enc(0.26, 0.2, 0, 0.75); g.lineWidth = 1.5; for (const q of [-0.4, 0.38]) { g.beginPath(); g.moveTo(x + q * s * 0.3, y - s * 0.9); g.quadraticCurveTo(x + q * s * 1.6, y, x + q * s * 0.2, y + s * 1.05); g.stroke(); } } });
+  // 4, top half: a flat-topped head from the side: packed florets over a fan of forked stalks
+  inCell(4, 0, h / 2, (W, H) => { const cx = W / 2;
+    for (let k = 0; k < 9; k++) { const u = k / 8 * 2 - 1, x = cx + u * W * 0.4, y = H * (0.3 + 0.07 * u * u); g.strokeStyle = G(0.42 + rand() * 0.1); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, H); g.quadraticCurveTo(cx + u * W * 0.1, H * 0.62, x, y); g.stroke(); }
+    for (const [n, lum, y0] of [[70, 0.36, 0.3], [90, 0.58, 0.22]]) for (let k = 0; k < n; k++) { const u = rand() * 2 - 1, x = cx + u * W * 0.44, y = H * (y0 + 0.1 * u * u + (rand() - 0.5) * 0.14), r = W * 0.05; flowerTop(g, rand, x, y, r, { n: 5, wide: 1.25, lum: lum * (0.9 + rand() * 0.2), mid: 0.34, dots: 0, squash: 0.62 }); } });
+  // 4, bottom half: a hanging bell from the side under its green cap, on the hooked end of its stalk
+  inCell(4, h / 2, h, (W, H) => { const cx = W / 2;
+    g.strokeStyle = G(0.46); g.lineWidth = 3; g.beginPath(); g.moveTo(cx - W * 0.34, H * 0.4); g.quadraticCurveTo(cx - W * 0.3, H * 0.02, cx, H * 0.1); g.stroke();
+    g.fillStyle = G(0.5); g.beginPath(); g.ellipse(cx, H * 0.16, W * 0.09, H * 0.085, 0, 0, TAU); g.fill();
+    for (const [dx, lum] of [[0, 0.5], [-0.24, 0.62], [0.24, 0.58]]) { const gr = g.createLinearGradient(0, H * 0.2, 0, H * 0.95); gr.addColorStop(0, enc(lum * 0.86, 0.5)); gr.addColorStop(1, enc(lum * 1.06, 1)); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(cx, H * 0.22); g.bezierCurveTo(cx + dx * W * 2.2 + W * 0.2, H * 0.4, cx + dx * W * 1.5 + W * 0.17, H * 0.8, cx + dx * W * 0.9, H * 0.95); g.bezierCurveTo(cx + dx * W * 1.5 - W * 0.17, H * 0.8, cx + dx * W * 2.2 - W * 0.2, H * 0.4, cx, H * 0.22); g.fill(); }
+    g.strokeStyle = G(0.5); g.lineWidth = 3; g.beginPath(); g.moveTo(cx - W * 0.06, H * 0.7); g.lineTo(cx, H * 0.66); g.lineTo(cx + W * 0.06, H * 0.7); g.stroke(); });
+  // 5, top half: a ball head: small flowers all over a globe
+  inCell(5, 0, h / 2, (W, H) => { const cx = W / 2, cy = H * 0.46, R = W * 0.4;
+    g.strokeStyle = G(0.44); g.lineWidth = 3; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, cy); g.stroke();
+    for (const [n, lum] of [[60, 0.36], [70, 0.58]]) for (let k = 0; k < n; k++) { const a = rand() * TAU, d = Math.sqrt(rand()) * R; flowerTop(g, rand, cx + Math.cos(a) * d, cy + Math.sin(a) * d, W * 0.06, { n: 5, wide: 1.2, lum: lum * (0.9 + rand() * 0.2) * (1 - 0.25 * d / R), mid: 0.3, dots: 0, squash: 1 - 0.5 * d / R }); } });
+}
 const PAINTERS = {
+  blossom: (g, r, w, h, low) => blossomPaint(g, r, w, h, low, {}),
+  corymb: corymbPaint, heads: headsPaint, petals2: petals2Paint, palmate: palmatePaint, trefoil: trefoilPaint, pinnate: pinnatePaint, roseLeaf: roseLeafPaint, feather: featherPaint,
+  cordate: (g, r, w, h, low) => roundLeafPaint(g, r, w, h, low, { cy: 0.46, R: 0.46, tip: 0.2, scallop: 0.028, teeth: 30, cleft: 0.85, lum: 0.52, yel: 0.4 }),
+  kidney: (g, r, w, h, low) => roundLeafPaint(g, r, w, h, low, { cy: 0.5, R: 0.4, wide: 1.16, tip: 0, scallop: 0.02, teeth: 34, cleft: 1.0, lum: 0.52, yel: 0.5, gloss: 0.55 }),
+  arrow: (g, r, w, h, low) => { g.strokeStyle = enc(0.5, 0.55); g.lineWidth = w * 0.026; g.lineCap = 'round'; g.beginPath(); g.moveTo(w / 2, h * 0.995); g.lineTo(w / 2, h * 0.7); g.stroke(); drawLeaf(g, r, w / 2, h * 0.74, -Math.PI / 2, h * 0.72, w * 0.86, 'arrow', 0.58, 0.4, low); },
+  strap: (g, r, w, h, low) => longLeafPaint(g, r, w, h, low, { shape: 'strap', line: true, lum: 0.54, yel: 0.4, wide: 0.7 }),
+  lance: (g, r, w, h, low) => longLeafPaint(g, r, w, h, low, { shape: 'lance', lum: 0.54, yel: 0.4, wide: 0.86 }),
+  spiny: (g, r, w, h, low) => longLeafPaint(g, r, w, h, low, { shape: 'thistle', spines: true, lum: 0.5, yel: 0.35, wide: 0.82 }),
   // (the leaf clumps' numbers are The Golden Line's: oak A and B, beech, poplar, the two bushes, the dense mass)
   oak: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oak', leaf: 0.118, aspect: 0.62, count: 235, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.32, low }),
   oak2: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oak', leaf: 0.112, aspect: 0.6, count: 175, blobs: 7, spread: 0.27, blobR: 0.12, yellowBias: 0.46, low }),
