@@ -33,6 +33,23 @@ export const CELLS = {
   petals:    { w: 384, h: 256, anchor: 'c', what: 'Petals, one of each kind (a ray, a round one, a notched one, a pointed one), a tuft of stamens and a sepal: the Flower class\'s pictures' },
   head:      { w: 320, h: 320, anchor: 'c', what: 'A sunflower head: the seed disc and its ring of petals' },
   cone:      { w: 320, h: 320, anchor: 'b', what: 'A cone and a spore cone (small parts)' },
+  // flowers by the cardful, and the Flower class's second sheet of parts
+  blossom:   { w: 256, h: 256, anchor: 'c', what: 'Blossom: a bunch of open five-petal flowers and a few buds, the sky showing between (a twig\'s worth, as a leaf clump is a twig\'s worth of leaves)' },
+  corymb:    { w: 256, h: 256, anchor: 'c', what: 'A flat head of many tiny flowers packed edge to edge (yarrow, elder); also a bunch of daisy-like heads far off' },
+  petals2:   { w: 512, h: 256, anchor: 'c', what: 'More parts for the Flower class: a ruffled petal, a spoon petal, a lip with honey lines, a five-petal flower from above; a rose from above, a plain tepal, a green-marked inner petal, a pompom from above' },
+  heads:     { w: 768, h: 256, anchor: 'b', what: 'Whole flower heads from the side, for crossed cards (as a grass tuft is crossed cards): a thistle on its spiny bulb, a lupine spike, a paintbrush, a column of yucca bells; a flat-topped head on its forked stalks and a hanging bell; a ball head' },
+  // single leaves of the flowering plants, each from its stalk at the bottom edge
+  palmate:   { w: 256, h: 256, anchor: 'b', what: 'A hand-shaped leaf: fingers spread from the top of its stalk (lupine)' },
+  cordate:   { w: 256, h: 256, anchor: 'b', what: 'A heart-shaped leaf with a scalloped edge (violet)' },
+  kidney:    { w: 256, h: 256, anchor: 'b', what: 'A round, shiny, kidney-shaped leaf (marsh marigold)' },
+  trefoil:   { w: 256, h: 256, anchor: 'b', what: 'A leaf of three leaflets, each with rounded lobes (columbine)' },
+  arrow:     { w: 128, h: 256, anchor: 'b', what: 'A big arrow-shaped leaf on a long stalk (balsamroot)' },
+  pinnate:   { w: 128, h: 256, anchor: 'b', what: 'A feather of narrow toothed leaflets (marigold)' },
+  roseLeaf:  { w: 256, h: 256, anchor: 'c', what: 'Rose leaves: toothed leaflets in fives and sevens, a spray of them' },
+  strap:     { w: 128, h: 256, anchor: 'b', what: 'A smooth strap leaf with a pale middle line (snowdrop, yucca)' },
+  lance:     { w: 128, h: 256, anchor: 'b', what: 'A plain lance-shaped leaf' },
+  spiny:     { w: 128, h: 256, anchor: 'b', what: 'A thistle leaf: jagged lobes, each ending in a spine' },
+  feather:   { w: 128, h: 256, anchor: 'b', what: 'A feathery leaf cut into fine threads (yarrow)' },
   // fronds: the rib runs left to right through the middle
   cycad:     { w: 1024, h: 256, anchor: 'l', what: 'A cycad frond: stiff narrow leaflets like a comb' },
   palm:      { w: 1024, h: 256, anchor: 'l', what: 'A palm frond: long leaflets that sweep toward the tip' },
