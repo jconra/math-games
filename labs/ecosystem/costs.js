@@ -76,6 +76,7 @@ export const TABLE = [
     ['brainClutch', 0.4, 0, 0.9, 0.05, 'Clever parents lay less', 'How much smaller the clutch of the most intelligent animal is.'],
     ['eggFood', 3, 1, 10, 0.1, 'Food in a kg of egg', 'What the mother pays from her reserves for each kg of eggs.'],
     ['careFeed', 0.5, 0, 0.9, 0.01, 'Meals given to young', 'The share of each meal a parent at full parental care passes to its young.'],
+    ['carryBack', 0.1, 0.02, 100, 0.02, 'Food worth carrying back', 'A mother goes back to a young one out of her reach when she holds food for it worth this share of its full reserves. Set it very high and she never goes back: the young must keep up with her.'],
     ['careDays', 0.5, 0, 1, 0.05, 'How long young are cared for', 'At full parental care, the share of their growing up the young spend at the parent\'s side.'],
     ['breedReserve', 0.55, 0.2, 0.95, 0.05, 'Fed well enough to breed', 'A female only breeds while her reserves are above this share of full.'],
     ['breedGap', 1, 0.2, 4, 0.1, 'Years between clutches', 'The least time between one clutch and the next.'],

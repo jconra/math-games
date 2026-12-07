@@ -320,7 +320,7 @@ function think(sim, a) {
   // (A MOTHER WITH FOOD TO GIVE GOES BACK TO HER YOUNG. She passes food only to young within a few steps of her, and
   // she walks to her meals at more than twice a hatchling's pace: half the hatchlings that starved did so with a fed
   // mother who was somewhere else. Real parents that feed their young carry the food back to them)
-  if (a.dependents > 0 && kin === 0 && a.kid !== null && a.kid.alive && a.kid.momRef === a && tick - a.kidAt < 12 && a.milk > a.kid.eMax * 0.1) { uKin = 0.35 + 0.5 * g[G.care]; kin = 3; }
+  if (a.dependents > 0 && kin === 0 && a.kid !== null && a.kid.alive && a.kid.momRef === a && tick - a.kidAt < 12 && a.milk > a.kid.eMax * T.carryBack) { uKin = 0.35 + 0.5 * g[G.care]; kin = 3; }
   if (a.nest !== null && kin === 0) { const dn = Math.hypot(a.nest.x - x, a.nest.y - y); if (dn > 45) { uKin = 0.25 + 0.75 * g[G.care]; kin = 2; } }
   let uHerd = 0;
   if (herds && g[G.herding] > 0.2) {
