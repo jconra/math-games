@@ -32,6 +32,8 @@ export function runOne(over, years, marks) {
   out.swing = out.yearly.map((ys) => { const v = ys.slice(10).filter((x) => x > 0); if (v.length < 5) return null; const m = v.reduce((s, x) => s + x, 0) / v.length; return Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / v.length) / m; });
   out.mean = out.yearly.map((ys) => { const v = ys.slice(10); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : 0; });
   out.gone = out.yearly.map((ys) => { const i = ys.findIndex((x) => x === 0); return i < 0 ? null : i + 1; });
+  // (each starter's average genes at the end, to see what the run bred for)
+  out.genes = starters.map((id) => { const M = sim.animals.filter((x) => rootOf(x.lin) === id); if (!M.length) return null; const m = new Array(M[0].g.length).fill(0); for (const x of M) for (let i = 0; i < m.length; i++) m[i] += x.g[i] / M.length; return m.map((v) => Math.round(v * 1000) / 1000); });
   out.newSpecies = sim.lines.length - n0;
   out.deaths = starters.map((id) => { const d = new Array(CAUSES.length).fill(0); for (const l of sim.lines) if (rootOf(l.id) === id) l.deaths.forEach((v, c) => { d[c] += v; }); return d; });
   out.secs = (Date.now() - t0) / 1000;
@@ -95,7 +97,7 @@ if (!isMainThread) {
   log('average numbers from year 10 on: ' + sp.map((id, i) => `${id} ${Math.round(report.meanPop[i])}`).join(', ') + ` | new species per run ${report.newSpecies.toFixed(2)}`);
   log('died of: ' + sp.map((id, i) => id + ': ' + deaths[i].map((v, c) => [v, CAUSES[c]]).filter((p) => p[0] >= 0.01).sort((a, b) => b[0] - a[0]).map((p) => p[1] + ' ' + pct(p[0])).join(', ')).join(' | '));
   log(`took ${((Date.now() - t0) / 60000).toFixed(1)} minutes`);
-  report.runs = results.map((r) => ({ set: r.set, seed: r.seed, marks: r.marks, gone: r.gone, mean: r.mean.map(Math.round), swing: r.swing, newSpecies: r.newSpecies, yearly: r.yearly }));
+  report.runs = results.map((r) => ({ set: r.set, seed: r.seed, marks: r.marks, gone: r.gone, mean: r.mean.map(Math.round), swing: r.swing, newSpecies: r.newSpecies, yearly: r.yearly, genes: r.genes }));
   fs.writeFileSync(jsonFile, JSON.stringify(report));
   fs.writeFileSync(path.join(dir, name + '.DONE.flag'), '');
 }

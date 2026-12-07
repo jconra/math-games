@@ -89,10 +89,10 @@ test('founders start within their species\' spread; gene distance is 0 for twins
   const a = new Float32Array(NG).fill(0.4), b = new Float32Array(NG).fill(0.5);
   assert.equal(distance(a, a), 0); assert.ok(Math.abs(distance(a, b) - 0.1) < 1e-6); assert.equal(distance(a, b), distance(b, a));
 });
-test('every species is a full record: 29 traits, a diet, a weapon, a look; four start switched on', () => {
-  assert.equal(TRAITS.length, 29); assert.ok(SPECIES.length >= 12 && SPECIES.length <= 24);
+test('every species is a full record: 30 traits, a diet, a weapon, a look; four start switched on', () => {
+  assert.equal(TRAITS.length, 30); assert.ok(SPECIES.length >= 12 && SPECIES.length <= 24);
   assert.deepEqual(SPECIES.filter((s) => s.on).map((s) => s.id), ['runner', 'horned', 'raptor', 'tyrant']);
-  for (const s of SPECIES) { assert.equal(s.g.length, 29); assert.equal(s.look.length, 7); assert.ok(Object.keys(s.eats).length > 0); for (const v of s.g) assert.ok(v >= 0 && v <= 1); }
+  for (const s of SPECIES) { assert.equal(s.g.length, 30); assert.equal(s.look.length, 7); assert.ok(Object.keys(s.eats).length > 0); for (const v of s.g) assert.ok(v >= 0 && v <= 1); }
 });
 
 // ---------------------------------------------------------------- the cost rules ----
@@ -161,7 +161,7 @@ for (const [name, off, check, own] of RULES) {
 }
 test('every trait has at least one cost rule checked above (or one in behaviour, checked further down)', () => {
   const said = RULES.map((r) => r[2].toString()).join(' ');
-  const elsewhere = ['size', 'boldness', 'herding', 'growTime'];   // size: the first two rules; growTime: its own length; boldness and herding: behaviour and sickness
+  const elsewhere = ['size', 'boldness', 'herding', 'growTime', 'defence'];   // defence: its cost is the blows a parent takes, checked under behaviour   // size: the first two rules; growTime: its own length; boldness and herding: behaviour and sickness
   for (const t of TRAITS) assert.ok(said.includes("'" + t[0] + "'") || elsewhere.includes(t[0]), 'no cost rule for ' + t[0]);
 });
 test('what a slow grower pays: longer growing up; what a real body does: fastest near 100 kg, giants slower', () => {
@@ -275,6 +275,17 @@ test('boldness costs injuries: a bold animal takes the blows a timid one runs fr
     let hits = 0, last = prey.hitAt; run(sim, 50, () => { if (prey.hitAt !== last) { hits++; last = prey.hitAt; } return !prey.alive; }); return hits + (prey.alive ? 0 : 5);
   };
   assert.ok(blows(0.95) > blows(0.05), `bold ${blows(0.95)} blows, timid ${blows(0.05)}`);
+});
+test('defence of young is a gene: a fierce parent turns on a hunter near its young and takes the blows; a meek one runs; a hunter thinks twice', () => {
+  const scene = (defence) => {
+    const sim = stage(), [x, y] = landSpot(sim, 6), mum = put(sim, 'domehead', x, y, 1, { genes: { defence, boldness: 0.2, attack: 0.8 }, set: { sex: 1 } }), calf = put(sim, 'domehead', x + 8, y, 0.08), hunter = put(sim, 'midhunter', x + 55, y);
+    calf.momRef = mum; mum.dependents = 1; calf.born = sim.tick; mum.careSteps = 1e9; hunter.energy = hunter.eMax * 0.2; hunter.water = 1; mum.energy = mum.eMax; calf.energy = calf.eMax;
+    let stood = false, hits = 0, last = mum.hitAt; run(sim, 45, () => { stood = stood || (mum.state === FIGHT && mum.why === 9); if (mum.hitAt !== last) { hits++; last = mum.hitAt; } return !mum.alive; });
+    return { stood, cost: hits + (mum.alive ? 0 : 5) + (1 - mum.health) };
+  };
+  const fierce = scene(0.95), meek = scene(0.05);
+  assert.equal(fierce.stood, true, 'the fierce parent stands for its young'); assert.equal(meek.stood, false, 'the meek one does not');
+  assert.ok(fierce.cost > meek.cost, `and pays for it: blows and health lost ${fierce.cost.toFixed(2)} against ${meek.cost.toFixed(2)}`);
 });
 test('young stay by a caring mother and take a share of her meals', () => {
   const sim = stage(), [x, y] = landSpot(sim, 3), mum = put(sim, 'horned', x, y, 1, { set: { sex: 1 } }), calf = put(sim, 'horned', x + 10, y, 0.05);

@@ -35,7 +35,7 @@ if (Q.get('worker') === '0') {
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=4', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -169,7 +169,7 @@ builders.run = (body) => {
   startsG.append(row(...STARTS.map(([label, tip, over2]) => chip(label, tip, () => { const keep = { seed: S.seed, world: { w: S.world.w, tall: S.world.tall } }; S = settingsWith(keep); S = settingsWith({ ...S, ...{} }); const o = clone(over2); S = settingsWith(mergeOver(keep, o)); T = tableWith(S.costs); newRun(); refreshAll(); }))));
   body.append(startsG);
   const gen = group('Genes', true, 'How the young take after their parents.');
-  gen.append(el('div', 'cw-note', 'A young animal takes each of its 36 genes as a mix of its two parents\' (anywhere between them) plus a small random change.'));
+  gen.append(el('div', 'cw-note', 'A young animal takes each of its ' + NG + ' genes as a mix of its two parents\' (anywhere between them) plus a small random change.'));
   const gsync = controls(gen, CONTROLS.genetics.items); body.append(gen);
   const keepG = group('These settings (copy to keep; paste and press Use)', false, 'Every setting of this run as text.'), ta = el('textarea'); ta.spellcheck = false; ta.rows = 5;
   keepG.append(ta, row(chip('Copy', 'Copy this run\'s settings as text.', () => { ta.value = JSON.stringify(S); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (_) { /* selected for a manual copy */ } }),
@@ -222,7 +222,7 @@ function traitBars(g) {
 }
 builders.species = (body) => {
   const sheets = [];
-  body.append(el('div', 'cw-note', 'A species is a starting value for each of the 29 traits, a diet, a weapon and a look. Every number below comes from those traits through the cost table.'));
+  body.append(el('div', 'cw-note', 'A species is a starting value for each of the ' + NT + ' traits, a diet, a weapon and a look. Every number below comes from those traits through the cost table.'));
   for (const sp of SPECIES) {
     const d = group(sp.name, false, sp.like + '. ' + sp.way); d.dataset.sp = sp.id;
     const sum = d.querySelector('summary'), count = el('span', 'sp-n'); sum.append(count);
@@ -322,7 +322,7 @@ function showCard() {
   const f = c.fam, fam = el('div', 'cw-note'); fam.textContent = 'Family: ' + (f.gen === 0 ? 'one of the first of this run' : 'generation ' + f.gen + ', mother #' + f.mom + ', father #' + f.dad) + (f.withMom ? '; still at its mother\'s side' : '')
     + (c.sex ? '; ' + f.kids + ' young hatched' + (f.young ? ', ' + f.young + ' still at her side' : '') + (f.eggs ? '; a nest of ' + f.eggs + ' eggs' : '') + (f.gravid ? '; carrying eggs' : '') : '') + (sp.meat ? '; ' + f.kills + ' kills' : '') + '.'; cardEl.append(fam);
   if (f.mom && f.gen > 0) cardEl.append(row(chip('Its mother', 'Watch its mother instead, if she is alive.', () => watchId(f.mom, following))));
-  const genes = group('Its genes', false, 'Its own 29 traits and 7 looks, each from 0 to 100. Hover a name for what the trait gives and costs.');
+  const genes = group('Its genes', false, 'Its own ' + NT + ' traits and 7 looks, each from 0 to 100. Hover a name for what the trait gives and costs.');
   genes.append(traitBars(c.genes)); const looks = el('div', 'tb'); looks.append(el('div', 'tb-kind', 'Looks'));
   LOOKS.forEach((t, i) => { const r = el('div', 'tb-row'); r.title = t[1] + ': ' + t[2]; const bar = el('span', 'tb-bar'), fl = el('i'); fl.style.width = pc(c.genes[NT + i]) + '%'; bar.append(fl); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(pc(c.genes[NT + i])))); looks.append(r); });
   genes.append(looks); genes.open = genesOpen; genes.addEventListener('toggle', () => { genesOpen = genes.open; }); cardEl.append(genes);

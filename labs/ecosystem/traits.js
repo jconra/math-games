@@ -1,4 +1,6 @@
-// THE 29 TRAITS every animal carries (the design's list), each a number from 0 to 1 passed on from both parents, and
+// THE 30 TRAITS every animal carries (the design's 29, and Defence of young, which the game's maker asked for as a gene
+// of its own: "Will the young be fiercely protected? Maybe that should be a gene"), each a number from 0 to 1 passed on
+// from both parents, and
 // the 7 looks that show a group drifting (proportions, skin colour, pattern). What each trait gives and what it costs
 // is written here in plain words for the lab's hover text; the costs themselves are worked out by costs.js from one
 // table of numbers, never by a special case here.
@@ -33,6 +35,7 @@ export const TRAITS = [
   ['growTime', 'Time to grow up', 'Life', 'Bigger, stronger adults.', 'Longer as an easy target, fewer generations.'],
   ['lifespan', 'Lifespan', 'Life', 'More breeding seasons.', 'A slower body: slower to run, grow and heal.'],
   ['display', 'Display', 'Life', 'Wins mates.', 'Seen by hunters from farther off; food to grow it.'],
+  ['defence', 'Defence of young', 'Life', 'A parent with young at its side turns on whatever threatens them, from farther off the fiercer it is, even when it could have run; hunters think twice about young with such a parent near.', 'Wounded and dead parents: it takes the blows a meeker parent runs from.'],
 ];
 //   [key, name, what it shows]
 export const LOOKS = [
