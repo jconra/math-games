@@ -1,5 +1,8 @@
 // THE EROSION LAB'S SETTINGS: every slider's starting value, and the ready-made starts (each only what it changes from
 // these). Sizes in metres, angles in degrees.
+// (the Flora Library's kinds as the lab stands them: how tall, metres, least and most; a kind not named: 2 to 5)
+export const FLORA_HEIGHT = { oak: [13, 24], beech: [14, 26], poplar: [14, 24], birch: [10, 18], aspen: [9, 16], hazel: [3, 6], spruce: [12, 24], scotsPine: [10, 20], ponderosa: [14, 26], juniper: [3, 7],
+  cycad: [1.8, 3.6], groundFern: [0.9, 1.8], treeFern: [4, 9], horsetail: [3, 7], palm: [9, 17], bracken: [1, 2.2], sagebrush: [0.8, 1.6] };
 export const DEFAULTS = {
   res: 1024, world: 8000, height: 700,
   shapes: { on: true, seed: 7, scale: 3000, rough: 0.5, detail: 1, ridge: 0.25, warp: 0.5, plateau: 0.95, levels: 1, high: 0.05, steep: 0.5, bumps: 10, bumpSize: 120, outlets: 0, floor: 0.05, forms: false, formSize: 400, formCount: 0.5, formSpread: 0.6, formSpires: 0.3, formFloor: 0.08, formStand: true, formTall: 4, formInside: false, formSkirt: 0, formLedge: 0, formTiers: 1, formHeights: 0, formBlock: 0, formBroken: 0.05, spikeOn: true, spike: 0, spikeWidth: 0, island: false, coast: 0.8, seaCliff: 0 },
@@ -11,8 +14,8 @@ export const DEFAULTS = {
     billowOn: true, billow: 3, billowSize: 60 },
   crumble: { on: true, iters: 60, hard: 82, soft: 42, scree: 34, creep: 0.02, boulders: true, density: 0.5, size: 10, bigAtWall: true, facets: true, blocky: false, screeWear: 0, most: 60000 },
   lakes: { on: true, depth: 1.5, smallest: 0.0003, sea: 0, fillDry: 0 },
-  colour: { on: true, green: 0.9, screeAmt: 0.8, flatPale: 0.8, noise: 0.6, wetLo: 7, siltGreen: 0.5, floorDark: 0.6, faceBands: 1, clump: 25, bench: 0, capOnly: true, paleAt: 0, topGreen: 0, rockPlants: 0, blocks: 6, trees: true, treeDensity: 0.5, treeSize: 12, treesMost: 90000, scree: '#c08050', soil: '#b89060', grass: '#5f7d3c', plain: '#a89880' },
-  view: { mode: 0, sunAz: 150, sunEl: 40, exag: 1, strata: true, exposure: 1, sat: 1, mist: 0, mistTop: 0.4, warm: true, underCap: false, softLines: true, sideTex: true, softEdges: true, cracks: true, hardEdges: 0, bedSteps: 0, rough: 0, roughFine: 'normal', wetFoot: 0, streaks: 0, screeRough: 0 },
+  colour: { on: true, green: 0.9, screeAmt: 0.8, flatPale: 0.8, noise: 0.6, wetLo: 7, siltGreen: 0.5, floorDark: 0.6, faceBands: 1, clump: 25, bench: 0, capOnly: true, paleAt: 0, topGreen: 0, rockPlants: 0, flora: false, floraDark: 0, floraKinds: 'oak,beech,scotsPine,birch,bracken', blocks: 6, trees: true, treeDensity: 0.5, treeSize: 12, treesMost: 90000, scree: '#c08050', soil: '#b89060', grass: '#5f7d3c', plain: '#a89880' },
+  view: { mode: 0, sunAz: 150, sunEl: 40, exag: 1, strata: true, exposure: 1, sat: 1, mist: 0, mistTop: 0.4, warm: true, underCap: false, softLines: true, sideTex: true, softEdges: true, cracks: true, hardEdges: 0, bedSteps: 0, rough: 0, roughFine: 'normal', wetFoot: 0, streaks: 0, screeRough: 0, floraReach: 'normal' },
 };
 
 // (found by looking at the lab's pictures beside the reference pictures, rigs/erosion-1 in the notes)
@@ -169,7 +172,7 @@ second('stone-forest', 'stone-forest-2', 'Stone forest 2', "The stone forest wit
   { rivers: { edgeWear: true }, weather: { slotsTall: 0.85, slotsTallSize: 400 }, rock: { trueBands: true }, crumble: { density: 0.8, size: 8, blocky: true },
     colour: { scree: '#6f8a38', soil: '#5a7030', grass: '#4f7a2c' }, view: { mist: 0, softEdges: true } });
 second('stone-forest', 'stone-pillars', 'Stone pillars', "Pale stone towers (as Zhangjiajie): several times taller than wide, of many heights, each broken along its joints into square-cut columns and stepping down in tiers of cliff with ledges where plants stand, green tops, forest on the floor between.",
-  { shapes: { forms: true, formStand: true, formTall: 6.5, formSize: 60, formCount: 0.7, formSpread: 0.2, formSpires: 0, formFloor: 0.12, bumps: 3, bumpSize: 18, formLedge: 0.4, formSkirt: 0, formTiers: 3, formHeights: 0.6, formInside: true, formBlock: 16, formBroken: 0.04 }, weather: { wearOn: false, slotsOn: false }, colour: { topGreen: 1, blocks: 0, wetLo: 2, treeDensity: 1, rockPlants: 0.5 }, rivers: { edgeWear: true, time: 1.0, uneven: 0.7, n: 1.0 }, rock: { cap: 0.2, capColour: '#a39c88', hardColour: '#b2aa95', softColour: '#9a927e', stripeColour: '#8a8474', trueBands: true }, rain: { drops: 2, life: 150 }, crumble: { iters: 60, boulders: false }, height: 440, view: { softEdges: true, sat: 0.9, underCap: false, cracks: false, hardEdges: 1, bedSteps: 7, rough: 1.5 } });
+  { shapes: { forms: true, formStand: true, formTall: 6.5, formSize: 60, formCount: 0.7, formSpread: 0.2, formSpires: 0, formFloor: 0.12, bumps: 3, bumpSize: 18, formLedge: 0.4, formSkirt: 0, formTiers: 3, formHeights: 0.6, formInside: true, formBlock: 16, formBroken: 0.04 }, weather: { wearOn: false, slotsOn: false }, colour: { topGreen: 1, blocks: 0, wetLo: 2, treeDensity: 1, rockPlants: 1, flora: true, floraKinds: 'scotsPine,ponderosa,oak,birch,bracken,groundFern' }, rivers: { edgeWear: true, time: 1.0, uneven: 0.7, n: 1.0 }, rock: { cap: 0.2, capColour: '#a39c88', hardColour: '#b2aa95', softColour: '#9a927e', stripeColour: '#8a8474', trueBands: true }, rain: { drops: 2, life: 150 }, crumble: { iters: 60, boulders: false }, height: 440, view: { softEdges: true, sat: 0.9, underCap: false, cracks: false, hardEdges: 1, bedSteps: 7, rough: 1.5 } });
 // (Bed steps stay ON for Stone pillars: the game's maker likes these fine lit-and-shaded lines, which break up the flat
 // faces like bumps; they are not the solid black crack lines he had turned off.)
 second('buttes', 'buttes-2', 'Buttes 2', "Buttes taken toward Monument Valley: sheer walls over about half of each butte, on wide sloping skirts of soft rock cut by gullies; a few stout flat-topped spires on their own cones; a plain red floor with a little scrub.",
@@ -180,12 +183,12 @@ second('buttes', 'buttes-2', 'Buttes 2', "Buttes taken toward Monument Valley: s
 PRESETS.push({ id: 'island-cliffs', name: 'Island cliffs', sketch: true, note: 'A jungle island for the dinosaur game: a table mountain on dark grey cliffs, green over every slope a bush can hold on to, grey rock only on the sheer faces, coves and stacks. Two other islands of the same kind: type 12 or 44 for the seed under Shapes.',
   set: { world: 4000, height: 420,
     shapes: { seed: 7, island: true, coast: 0.8, seaCliff: 0.9, scale: 1200, rough: 0.6, ridge: 0.3, warp: 0.9, plateau: 0.97, levels: 2, high: 0.42, steep: 0.92, bumps: 9, bumpSize: 90 },
-    rock: { band: 14, contrast: 0.6, hardShare: 0.6, cap: 0.45, capHard: 18, dip: 4, dipDir: 70, wobble: 14, wobbleSize: 700, joints: 0.8, jointSize: 34, trueBands: true, hardColour: '#5c5d5a', softColour: '#4c4e4c', stripeColour: '#3f4040', capColour: '#666862' },
+    rock: { band: 14, contrast: 0.6, hardShare: 0.6, cap: 0.45, capHard: 18, dip: 4, dipDir: 70, wobble: 14, wobbleSize: 700, joints: 0.8, jointSize: 34, trueBands: true, hardColour: '#484a48', softColour: '#3b3d3c', stripeColour: '#2f3131', capColour: '#50524e' },
     rivers: { time: 7, edgeWear: true, uneven: 0.9 }, rain: { drops: 3, chutesOn: false },
     weather: { wear: 0.3, fin: 40, frostOn: false, billow: 2, billowSize: 30 },
-    crumble: { hard: 86, soft: 55, scree: 35, density: 0.6, size: 9, blocky: true, bigAtWall: false, screeWear: 0.6 },
+    crumble: { hard: 76, soft: 52, scree: 35, density: 0.6, size: 9, blocky: true, bigAtWall: false, screeWear: 1 },
     lakes: { on: true, sea: 0, fillDry: 0.9, smallest: 0.002 },
-    colour: { green: 1, topGreen: 1, flatPale: 0.2, floorDark: 0.8, siltGreen: 0.8, faceBands: 0.6, blocks: 0, wetLo: 1.2, rockPlants: 1, scree: '#56743a', soil: '#476a2e', grass: '#3f7a2a', plain: '#8f9a6a', treeDensity: 1, treeSize: 15 },
+    colour: { green: 1, topGreen: 1, flatPale: 0.2, floorDark: 0.8, siltGreen: 0.8, faceBands: 0.6, blocks: 0, wetLo: 0.6, rockPlants: 1, flora: true, floraDark: 0.8, floraKinds: 'oak,beech,palm,treeFern,cycad,horsetail,groundFern,bracken', scree: '#3f5a2a', soil: '#34501f', grass: '#3a6a24', plain: '#6f7f52', treeDensity: 1, treeSize: 15, treesMost: 230000 },
     view: { sunEl: 38, exposure: 0.95, softEdges: true, cracks: false, hardEdges: 1, bedSteps: 5, underCap: false, mist: 0, rough: 2, wetFoot: 7, streaks: 0.6, screeRough: 0.8 } } });
 // ("Limit spikes" is on for every start, his own three too: nothing thin stands tall and alone on the finished land.
 // Measured on his three at 1024 cells (rigs/erosion-2/probe_needles.cjs): Buttes, nothing to remove; Red canyons, only

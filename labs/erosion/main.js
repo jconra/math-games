@@ -7,11 +7,11 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=10';
-import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=8';
+import { makePipeline, STAGES } from './pipeline.js?v=11';
+import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=9';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=13';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=14';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -179,6 +179,7 @@ const WIN = {
     ['colour.topGreen', 'Green on tops', 0, 1, 0.01, 8, 'Moss, lichen and trees on flat high tops of hard rock (pillars, mesas).', pct],
     ['colour.blocks', 'Rock blocks', 0, 30, 0.5, 0, 'Up close, bare rock split by cracks into rounded blocks this big (0: none).', m],
     ['colour.rockPlants', 'Plants on rock', 0, 1, 0.05, 8, 'Bushes and small trees rooted on cliffs; and, with hard edges on (Light), grass on every flat step of a cliff, moss on its damp shaded faces and green hanging under the bed joints.', pct],
+    ['colour.flora', 'Real trees', 'toggle', null, null, 8, 'On: the trees are the Flora Library\'s own Map-tier trees (about 100 triangles each, with their leaf and bark pictures), each kind where it would grow: palms low by the sea, ferns and bracken on the rock, the big trees on gentler ground. Off: the lab\'s plain cones and blobs.'],
     ['colour.capOnly', 'Pale only on the cap', 'toggle', null, null, 8, 'On: only the cap rock on top is pale. Off: every bare hard flat is paled toward the cap colour.'],
     ['colour.paleAt', 'Pale above', 0, 1, 0.01, 8, 'With "Pale only on the cap": the height above which bare flat rock is pale (a share of the highest ground); 0: the cap rock\'s own height.', pct],
     ['colour.trees', 'Trees', 'toggle', null, null, 't', 'Trees where things grow: pines, junipers and bushes on the floors, at the rocks\' feet and on green tops.'],
@@ -209,6 +210,7 @@ const WIN = {
     ['view.wetFoot', 'Wet foot', 0, 30, 0.5, 0, 'An island, with hard edges: the rock is dark and wet up to this many metres above the sea, and moss grows lowest. 0: off.', (v) => v > 0 ? (+v).toFixed(1) + ' m' : 'off'],
     ['view.streaks', 'Run-off streaks', 0, 1, 0.05, 0, 'With hard edges: pale streaks down a cliff where water runs off it, on some faces more than others.', pct],
     ['view.screeRough', 'Rough scree', 0, 1, 0.05, 0, 'With hard edges: slopes of loose rock are shaded as lumps and blocks of mixed sizes in the rock\'s own colours with dust between, not as a smooth sheet.', pct],
+    ['view.floraReach', 'Tree reach', ['near', 'normal', 'far'], null, null, 0, 'With real trees: how far from the camera they are drawn. All of them up close, then fewer and larger so the canopy stays closed, none beyond: near (to 1.4 km, the lightest), normal (2.6 km), far (5 km). The count is under Times.'],
     ['view.softLines', 'Fewer face lines', 'toggle', null, null, 0, 'Dark lines under ledges only where the rock really steps from hard to soft, and lighter fluting. Off: more and darker lines.'],
     ['view.strata', 'Striped sides', 'toggle', null, null, 0, 'The block\'s sides cut through the rock bands.'],
   ] },
@@ -449,6 +451,7 @@ function showTimes() {
   let html = '', tot = 0;
   for (let s = 1; s <= 9; s++) { tot += T[s] || 0; html += '<div>' + s + ' ' + STAGES[s] + ': <b>' + ms(T[s]) + '</b></div>'; }
   html += '<div>All: <b>' + ms(tot) + '</b> at ' + S.res + ' x ' + S.res + (lastBench ? ' (timed straight through)' : '') + '</div>';
+  { const f = VW.flora(); if (f.on && !f.loading) html += '<div>Real trees: <b>' + (f.trees || 0).toLocaleString() + '</b> on the land, ' + (f.triangles || 0).toLocaleString() + ' triangles if all were in reach, ' + f.calls + ' draw calls</div>'; }
   { const r = VW.rough(); if (r.on) html += '<div>Rough rock: <b>' + r.triangles.toLocaleString() + '</b> triangles in ' + r.tiles + ' tiles near the camera (the land itself: ' + (2 * Math.min(S.res, 1024) ** 2).toLocaleString() + ')</div>'; }
   t.innerHTML = html;
 }
@@ -575,7 +578,7 @@ function draw() {
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;
   const isl = S.shapes.island && S.shapes.on;
   VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
-    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, blocky: !!S.crumble.blocky, hard: S.view.hardEdges || 0, rough: S.view.rough || 0, roughFine: S.view.roughFine || 'normal', wetFoot: isl ? S.view.wetFoot || 0 : 0, sea: isl ? (S.lakes.on ? S.lakes.sea : 0) : null, streaks: S.view.streaks || 0, screeRough: S.view.screeRough || 0,
+    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, blocky: !!S.crumble.blocky, hard: S.view.hardEdges || 0, rough: S.view.rough || 0, roughFine: S.view.roughFine || 'normal', wetFoot: isl ? S.view.wetFoot || 0 : 0, sea: isl ? (S.lakes.on ? S.lakes.sea : 0) : null, streaks: S.view.streaks || 0, screeRough: S.view.screeRough || 0, flora: !!S.colour.flora, floraKinds: String(S.colour.floraKinds || '').split(',').filter(Boolean).slice(0, 16), floraReach: S.view.floraReach || 'normal', floraTint: [1 - 0.45 * (S.colour.floraDark || 0), 1 - 0.25 * (S.colour.floraDark || 0), 1 - 0.5 * (S.colour.floraDark || 0)],
     plants: S.colour.on ? S.colour.rockPlants || 0 : 0, green: [1, 3, 5].map((i) => parseInt(S.colour.grass.slice(i, i + 2), 16) / 255), bed: S.view.bedSteps || 0, bedBlock: (S.shapes.formBlock || 0) > 0 ? S.shapes.formBlock : S.rock.jointSize, exposure: S.view.exposure,
     // (a warm sun low down, whiter high up; lavender-blue haze; mist in the low ground; the cap's base for its shaded band)
     // (round 1's light where the warm light is off: a whiter sun, bluer-grey haze further out)
@@ -611,7 +614,7 @@ function frame(now) {
   if (rateBar.el.hidden === slideshow) rateBar.el.hidden = !slideshow;
   if ((PL.running || waiting) && !watch && shownOnce) { requestAnimationFrame(frame); return; }
   const key = drawKey();
-  if (redraw || key !== drawnKey) { redraw = false; drawnKey = key; draw(); draws++; if (VW.rough().pending) redraw = true; }   // (the rough rock's tiles still being cut: draw again)
+  if (redraw || key !== drawnKey) { redraw = false; drawnKey = key; draw(); draws++; if (VW.rough().pending || VW.flora().loading) redraw = true; }   // (the rough rock's tiles still being cut: draw again)
   requestAnimationFrame(frame);
 }
 function runText() {
@@ -646,6 +649,7 @@ window.ERO = {
   view(i, b = false) { mode = i; S.view.mode = i; before = b; syncTop(); },
   open(id, on = true) { menus.open(id, on); },
   rough() { return VW.rough(); },
+  flora() { return VW.flora(); },
   // (the cost of drawing one frame as it is now, in milliseconds: k frames drawn one after another, each finished)
   frameMs(k = 20) { const t0 = performance.now(); for (let i = 0; i < k; i++) { draw(); G.finish(); } return (performance.now() - t0) / k; },
   read: (name) => PL.read(name),

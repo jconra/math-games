@@ -1,0 +1,130 @@
+// THE EROSION LAB'S TREES: the Flora Library's own Map-tier plants (labs/flora/lib: about 100 triangles a tree, textured,
+// from the same recipes as every other tier), drawn here in plain WebGL2. There is no second plant system: each kind's
+// mesh is grown by the library's own growPlant(recipe, { quality: 'map' }) and its leaf and bark pictures are painted by
+// the library's own paintAtlas and paintBark (with the library's coverage-keeping mip chain). The library's Flora class
+// is NOT used: it wraps those same arrays in three.js geometry, textures and a three.js material, and this lab has no
+// three.js. What is written again here, and only this: the upload of the arrays, and a short shader that reads them the
+// way the library's does (leaf: the picture's red is light and dark, green mixes the two leaf colours, blue brings in the
+// third; bark: its strip of the bark picture; the corner's own shade) and lights them with the lab's sun, sky, baked
+// shadow and haze. Left out against the library's shader: wind, cards turning to face the viewer, light through leaves.
+//   const F = makeFlora(G);   F.draw(list, kinds, d, o, sun, sky)   list: 4 numbers a tree (x m, z m, height m, a number
+//   whose whole part mod 16 is its kind, an index into kinds); F.stats() -> { trees, drawn, triangles, calls, ready }
+import { growPlant } from '../flora/lib/grow.js?v=4';
+import { packCells, BARKS } from '../flora/lib/cells.js?v=4';
+import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=4';
+import { mipChain } from '../flora/lib/mips.js?v=4';
+import { RECIPE } from '../flora/lib/recipes.js?v=4';
+
+// (how far the trees reach: all of them to `near`, thinning to one in five by `far`, none beyond; the kept ones drawn larger)
+export const FLORA_REACH = { near: { near: 500, far: 1400 }, normal: { near: 900, far: 2600 }, far: { near: 1500, far: 5000 } };
+
+const VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec2 aUv;
+layout(location = 3) in vec4 aColA; layout(location = 4) in vec4 aColB; layout(location = 5) in vec4 aColC; layout(location = 6) in vec4 aWind;
+layout(location = 7) in vec4 iA;     // x m, z m, height m, its number
+uniform sampler2D uLand, uLgt; uniform float uL, uExag, uPerMetre, uNear, uFar; uniform mat4 uVP; uniform vec3 uEye;
+out vec3 vA; out vec3 vB; out vec3 vC; out vec4 vData; out vec2 vUv; out vec3 vN; out vec3 vW; out vec2 vSky; out float vSd;
+void main() {
+  float sd = fract(iA.w * 0.137) + fract(iA.w), a = sd * 6.2831, ca = cos(a), sa = sin(a);
+  vec2 uv = iA.xy / uL + 0.5;
+  int n = textureSize(uLand, 0).x; vec2 q = uv * float(n) - 0.5; ivec2 b = ivec2(floor(q)); vec2 f = q - floor(q); ivec2 hi = ivec2(n - 1);
+  vec4 l00 = texelFetch(uLand, clamp(b, ivec2(0), hi), 0), l10 = texelFetch(uLand, clamp(b + ivec2(1, 0), ivec2(0), hi), 0);
+  vec4 l01 = texelFetch(uLand, clamp(b + ivec2(0, 1), ivec2(0), hi), 0), l11 = texelFetch(uLand, clamp(b + ivec2(1, 1), ivec2(0), hi), 0);
+  float h = mix(mix(l00.r + l00.g, l10.r + l10.g, f.x), mix(l01.r + l01.g, l11.r + l11.g, f.x), f.y);
+  vec3 base = vec3(iA.x, h * uExag, iA.y);
+  // (by distance: every tree near, fewer and larger far, so the canopy stays closed; none beyond the reach)
+  float dist = distance(uEye, base), keep = mix(1.0, 0.2, smoothstep(uNear, uFar, dist)) * step(dist, uFar * 1.05), mine = fract(iA.w * 7.31 + 0.37);
+  if (mine > keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float s = iA.z * uPerMetre * inversesqrt(max(keep, 0.2));
+  vec3 p = vec3(ca * aPos.x - sa * aPos.z, aPos.y, sa * aPos.x + ca * aPos.z) * s;
+  vN = normalize(vec3(ca * aNrm.x - sa * aNrm.z, aNrm.y, sa * aNrm.x + ca * aNrm.z));
+  vA = pow(aColA.rgb, vec3(2.2)); vB = pow(aColB.rgb, vec3(2.2)); vC = pow(aColC.rgb, vec3(2.2)); vData = vec4(aColA.a, aColB.a, aColC.a, aWind.w);
+  vUv = aUv; vSky = texture(uLgt, uv).rg; vSd = sd; vW = base + p;
+  gl_Position = uVP * vec4(vW, 1.0);
+}`;
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D uAtlas, uBark; uniform vec3 uSun, uEye, uHaze, uTint; uniform float uL, uExposure, uSat;
+in vec3 vA; in vec3 vB; in vec3 vC; in vec4 vData; in vec2 vUv; in vec3 vN; in vec3 vW; in vec2 vSky; in float vSd;
+out vec4 o;
+vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
+void main() {
+  float bark = step(0.75, vData.w); vec4 t;
+  if (bark > 0.5) { float strip = floor(vUv.x / 16.0); vec2 q = vec2(vUv.x - strip * 16.0, vUv.y); t = texture(uBark, vec2((strip + 0.03 + 0.94 * fract(q.x)) / ${BARKS.length}.0, q.y)); }
+  else { t = texture(uAtlas, vUv); if (t.a < 0.42) discard; }
+  vec3 leaf = mix(vA, vB, clamp(t.g + 0.3 * (vSd - 0.5), 0.0, 1.0)) * (t.r * 1.55 + 0.14); leaf = mix(leaf, vC * (t.r * 1.4 + 0.2), smoothstep(0.3, 0.7, t.b));
+  vec3 base = mix(leaf * uTint, mix(vA, vB, t.g) * (t.r * 1.25 + 0.22), bark) * mix(0.55, 1.0, vData.x);
+  vec3 nrm = normalize(vN); float ndl = dot(nrm, normalize(uSun)), diff = clamp(ndl * 0.75 + 0.25, 0.0, 1.0);
+  // (canopy tops in the sun yellow-green, deep green in shade: the sun's warm light, the sky's cool)
+  vec3 col = tone(base * (vec3(1.0, 0.95, 0.8) * diff * vSky.r * 1.35 + vec3(0.42, 0.56, 0.74) * (0.55 + 0.45 * nrm.y) * pow(vSky.g, 1.3) * 0.65) * uExposure);
+  float dist = length(uEye - vW), hzF = 1.0 - exp(-max(0.0, dist - uL * 0.4) / (uL * 2.0));
+  col = mix(col, uHaze, 0.7 * hzF);
+  if (uSat != 1.0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
+  o = vec4(col, 1.0);
+}`;
+
+// (a kind's Map-tier mesh as the library grows it: plain arrays, about 100 triangles; no page needed, so the tests grow them too)
+export function mapMesh(id, uv, seed = 1) { const r = RECIPE[id]; return r ? growPlant(r, { seed, quality: 'map', uv }) : null; }
+
+export function makeFlora(G) {
+  const gl = G.gl; let prog = null, atlas = null, bark = null, layout = null; const meshes = new Map();
+  let listOf = null, kindsOf = '', counts = { trees: 0, drawn: 0, triangles: 0, calls: 0, ready: false, paint_ms: 0 };
+  function texFrom(chain, repeat) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    chain.forEach((m, k) => gl.texImage2D(gl.TEXTURE_2D, k, gl.RGBA, m.width, m.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, m.data));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, chain.length - 1);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    return { t };
+  }
+  // (the pictures painted and the shader made the first time a land asks for these trees, not when the page opens)
+  function ready() {
+    if (prog) return;
+    const t0 = performance.now();
+    prog = G.prog(FS, VS); layout = packCells();
+    const art = paintAtlas('real', layout); atlas = texFrom(mipChain(art.rgba, art.width, art.height, art.cells, { cutoff: 0.45 }), false);
+    const bk = paintBark('real'); bark = texFrom(mipChain(bk.rgba, bk.width, bk.height, [], { keep: false }), true);
+    counts.paint_ms = Math.round(performance.now() - t0);
+  }
+  function meshOf(id) {
+    if (meshes.has(id)) return meshes.get(id);
+    const p = mapMesh(id, layout.uv); let m = null;
+    if (p) {
+      m = { id, tris: p.triangles, n: p.index.length, type: p.index instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, height: Math.max(0.01, p.height), vao: gl.createVertexArray(), inst: gl.createBuffer(), count: 0 };
+      gl.bindVertexArray(m.vao);
+      const buf = (loc, data, size, type, norm) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, type, norm, 0, 0); };
+      buf(0, p.position, 3, gl.FLOAT, false); buf(1, p.normal, 3, p.normal instanceof Int8Array ? gl.BYTE : gl.FLOAT, p.normal instanceof Int8Array); buf(2, p.uv, 2, gl.FLOAT, false);
+      buf(3, p.colA, 4, gl.UNSIGNED_BYTE, true); buf(4, p.colB, 4, gl.UNSIGNED_BYTE, true); buf(5, p.colC, 4, gl.UNSIGNED_BYTE, true); buf(6, p.wind, 4, gl.UNSIGNED_BYTE, true);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(4), gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(7, 1);
+      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.index, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+    }
+    meshes.set(id, m); return m;
+  }
+  // (each tree to its kind's own list of copies, when the list or the kinds change)
+  function fill(list, kinds) {
+    const key = kinds.join(','); if (list === listOf && key === kindsOf) return;
+    listOf = list; kindsOf = key; const use = kinds.map(meshOf), per = use.map(() => []), n = list.length / 4;
+    for (let i = 0; i < n; i++) { const k = Math.floor(list[i * 4 + 3]) % 16 % kinds.length; if (use[k]) per[k].push(list[i * 4], list[i * 4 + 1], list[i * 4 + 2], list[i * 4 + 3]); }
+    for (const m of meshes.values()) if (m) m.count = 0;
+    use.forEach((m, k) => { if (!m) return; m.count = per[k].length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, m.inst); gl.bufferData(gl.ARRAY_BUFFER, m.count ? new Float32Array(per[k]) : new Float32Array(4), gl.DYNAMIC_DRAW); });
+    gl.bindBuffer(gl.ARRAY_BUFFER, null); counts.trees = n;
+  }
+  function draw(list, kinds, d, o, sun, setU) {
+    counts.drawn = 0; counts.triangles = 0; counts.calls = 0;
+    if (!list || !list.length || !kinds || !kinds.length) return;
+    ready(); fill(list, kinds); counts.ready = true;
+    const R = FLORA_REACH[o.floraReach] || FLORA_REACH.normal;
+    gl.useProgram(prog.p);
+    for (const id of kinds) {
+      const m = meshes.get(id); if (!m || !m.count) continue;
+      setU(prog, { uLand: d.land, uLgt: d.lgt, uAtlas: atlas, uBark: bark, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uHaze: o.haze || [0.68, 0.70, 0.86], uTint: o.floraTint || [1, 1, 1],
+        uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / m.height, uNear: R.near, uFar: R.far });
+      gl.bindVertexArray(m.vao); gl.drawElementsInstanced(gl.TRIANGLES, m.n, m.type, 0, m.count);
+      counts.calls++; counts.drawn += m.count; counts.triangles += m.count * m.tris;
+    }
+    gl.bindVertexArray(null);
+  }
+  return { draw, stats: () => counts };
+}
