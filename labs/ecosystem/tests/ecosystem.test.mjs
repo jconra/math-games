@@ -13,6 +13,7 @@ import * as C from '../costs.js';
 import { makeAnimal, FLEE, FIGHT, STALK, CHASE } from '../animals.js';
 import { CAUSES } from '../behaviour.js';
 import { kindIndex } from '../species.js';
+import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js';
 import { CELL } from '../world.js';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
@@ -262,6 +263,67 @@ test('young stay by a caring mother and take a share of her meals', () => {
   calf.momRef = mum; mum.dependents = 1; calf.born = sim.tick; mum.energy = mum.eMax * 0.5; calf.energy = calf.eMax * 0.2; let passed = 0;
   run(sim, 40, () => { if (mum.milk > 0) passed = 1; return false; });
   assert.ok(mum.careGive > 0.05); assert.ok(passed === 1 || calf.energy > calf.eMax * 0.2, 'she passed food on'); assert.ok(dist(mum, calf) < 80, 'it stayed near');
+});
+
+// ---------------------------------------------------------------- injuries, sickness, parasites ----
+test('a broken leg limps until it mends (and may mend into a limp for life); a broken jaw can hardly eat; broken ribs cut its breath', () => {
+  const sim = stage(), T = sim.T, [x, y] = landSpot(sim, 2), a = put(sim, 'runner', x, y);
+  injure(sim, a, 'leg'); assert.equal(a.slow, T.legSlow); assert.equal(a.scars, 1);
+  injure(sim, a, 'ribs'); assert.equal(a.windK, T.ribWind);
+  run(sim, 40 * 30, () => a.leg === 0 && a.ribs === 0);
+  const worms = 1 - T.wormSlow * a.worms;   // (whatever parasites it picked up meanwhile slow it too)
+  assert.equal(a.leg, 0); assert.equal(a.windK, 1); assert.ok(Math.abs(a.slow - worms) < 1e-6 || Math.abs(a.slow - T.limpSlow * worms) < 1e-6, 'healed, or left with a limp: ' + a.slow);
+  // the jaw: two hungry twins feed side by side for a while, one with a broken jaw
+  const fed = (jaw) => { const s2 = stage(), [x2, y2] = landSpot(s2, 2), b = put(s2, 'runner', x2, y2, 1, { set: { water: 1 } }); b.energy = b.eMax * 0.3; if (jaw) injure(s2, b, 'jaw'); const e0 = b.energy; run(s2, 12); return b.energy - e0; };
+  assert.ok(fed(true) < fed(false) * 0.5, `with a broken jaw ${fed(true).toFixed(1)}, without ${fed(false).toFixed(1)}`);
+  // a leg always mends crooked when the table says so, never when it says never
+  for (const [bad, want] of [[1, sim.T.limpSlow], [0, 1]]) { const s3 = stage({ costs: { badHeal: bad } }), [x3, y3] = landSpot(s3, 2), c = put(s3, 'runner', x3, y3, 1, { genes: { healing: 0 } }); injure(s3, c, 'leg'); run(s3, 40 * 30, () => c.leg === 0); assert.ok(Math.abs(c.slow - want * (1 - s3.T.wormSlow * c.worms)) < 1e-6); assert.equal(c.limp, bad); }
+});
+test('a bleeding wound drains health until it clots, faster on the run', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 2), a = put(sim, 'runner', x, y, 1, { set: { water: 1 } }); a.energy = a.eMax;
+  injure(sim, a, 'bleed', 0.2); assert.ok(a.bleed > 0);
+  run(sim, 20); const lost = 1 - a.health; assert.ok(lost > 0.02, 'it drains: ' + lost.toFixed(3));
+  run(sim, 40 * 12, () => a.bleed === 0); assert.equal(a.bleed, 0, 'it clots');
+  const h = a.health; run(sim, 40); assert.ok(a.health >= h - 1e-6, 'and then stops draining');
+});
+test('the weapon decides the injury: a tail club mostly breaks bones, horns mostly bleed; a horn can break off for good, teeth cannot', () => {
+  const sim = stage({ costs: { loseWeapon: 0 } }), count = (id) => {
+    const a = put(sim, id, 500, 500), n = { bleed: 0, bone: 0 };
+    for (let i = 0; i < 600; i++) { const b = put(sim, 'runner', 520, 500); sim.animals.pop(); blow(sim, a, b, 0.25); if (b.bleed > 0) n.bleed++; if (b.leg > 0 || b.jaw > 0 || b.ribs > 0) n.bone++; }
+    return n;
+  };
+  const club = count('clubtail'), horns = count('horned');
+  assert.ok(club.bone > club.bleed * 5 && club.bone > 400, JSON.stringify(club)); assert.ok(horns.bleed > horns.bone * 3, JSON.stringify(horns));
+  const s2 = stage({ costs: { loseWeapon: 1 } }), horn = put(s2, 'horned', 500, 500), rex = put(s2, 'tyrant', 600, 500), v = put(s2, 'runner', 520, 500), before = horn.strike, rexBefore = rex.strike;
+  blow(s2, horn, v, 0.1); blow(s2, rex, v, 0.1);
+  assert.equal(horn.lostWeapon, 1); assert.ok(Math.abs(horn.strike - before * s2.T.lostWeapon) < 1e-6); assert.equal(rex.lostWeapon, 0); assert.equal(rex.strike, rexBefore);
+});
+test('an infected wound is decided by immunity', () => {
+  const dead = (immunity) => { const sim = stage(); let n = 0; for (let i = 0; i < 300; i++) { const a = put(sim, 'runner', 500, 500, 1, { genes: { immunity } }); a.wound = 0.3; a.herdN = 0; for (let d = 0; d < 40 && a.alive && a.wound > 0; d++) healthOf(sim, a); if (!a.alive) n++; } return n; };
+  const weak = dead(0.05), strong = dead(0.9);
+  assert.ok(weak > strong * 3 && weak > 60, `died of infection: weak immunity ${weak}, strong ${strong} of 300`);
+});
+test('sickness runs through a crowd and fizzles among animals spread out; survivors are immune for a while', () => {
+  const ever = (gap) => {
+    const sim = stage({ balance: { herds: false }, costs: { spark: 0 } }), [x, y] = landSpot(sim, 12), all = [];
+    for (let i = 0; i < 49; i++) all.push(put(sim, 'runner', x + (i % 7 - 3) * gap, y + (Math.floor(i / 7) - 3) * gap, 1, { set: { water: 1 } }));
+    for (const a of all) a.energy = a.eMax;
+    sicken(sim, all[24]); run(sim, 40 * 4);
+    return sim.lines[0].sickEver;
+  };
+  const crowd = ever(6), spread = ever(70);
+  assert.ok(crowd > spread * 3 && crowd > 10, `caught it: crowded ${crowd}, spread out ${spread} of 49`);
+  const sim = stage(), a = put(sim, 'runner', 500, 500); sicken(sim, a); assert.ok(a.slow < 1 && a.eatK < 1, 'the sick are slow and eat badly');
+  for (let d = 0; d < 20 && a.sick > 0; d++) healthOf(sim, a);
+  assert.equal(a.sick, 0); assert.equal(sicken(sim, a), false, 'immune after'); sim.tick = a.immuneUntil + 1; assert.equal(sicken(sim, a), true, 'but not for ever');
+});
+test('parasites build up on crowded ground, take a share of every meal, and immunity keeps them down', () => {
+  const load = (crowd, immunity) => { const sim = stage(), a = put(sim, 'runner', 500, 500, 1, { genes: { immunity } }); for (let d = 0; d < 20; d++) { sim.world.dung[a.cell] += crowd; healthOf(sim, a); healthDay(sim); } return a.worms; };
+  assert.ok(load(20, 0.3) > load(0, 0.3) * 2 && load(20, 0.3) > 0.4, `crowded ${load(20, 0.3).toFixed(2)}, alone ${load(0, 0.3).toFixed(2)}`);
+  assert.ok(load(20, 0.9) < load(20, 0.1) * 0.5, 'immunity keeps them down');
+  const fed = (worms) => { const s2 = stage(), [x2, y2] = landSpot(s2, 2), b = put(s2, 'runner', x2, y2, 1, { set: { water: 1, worms } }); b.energy = b.eMax * 0.3; const e0 = b.energy; run(s2, 12); return b.energy - e0; };
+  assert.ok(fed(1) < fed(0) * 0.85, 'a full load takes its share of the meal');
+  const sim = stage(), a = put(sim, 'runner', 500, 500); a.worms = 1; hold(sim, a); assert.ok(Math.abs(a.slow - (1 - sim.T.wormSlow)) < 1e-6, 'and slows its host');
 });
 
 // ---------------------------------------------------------------- the whole run ----

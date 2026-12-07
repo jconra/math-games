@@ -57,7 +57,7 @@ function onMsg(m) {
     for (let l = 0; l < 3; l++) for (const v of m.plants[l]) H.plants[l].push(v);
     for (const p of m.pop) { const mine = H.pop[p.id] || (H.pop[p.id] = { from: p.from, data: [] }); for (const v of p.add) mine.data.push(v); }
     H.lines = m.lines;
-    showCharts();
+    showCharts(); showDeaths();
   } else if (m.type === 'frame') {
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.nests = m.nests; st.tps = m.tps; st.at = performance.now();
     if (m.news) for (const e of m.news) tell(e);
@@ -108,8 +108,20 @@ builders.pop = (body) => {
   const sec = el('div', 'cw-sec');
   plantChart = makeChart(sec, { title: 'Plants left (out of 100)', height: phone ? 120 : 150, fixedMax: 100, yFmt: (v) => String(Math.round(v)) });
   body.append(sec);
+  const why = group('What they died of', false, 'Every death in this run so far, by cause, for each species.'); deathsEl = el('div', 'cw-sum'); why.append(deathsEl); body.append(why);
   refreshers.pop = showCharts;
 };
+let deathsEl = null;
+const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'a hunter', 'a fight', 'sickness', 'infected wounds', 'bleeding', 'removed by hand'];
+function showDeaths() {
+  if (!deathsEl || !H || !deathsEl.parentNode.open) return;
+  deathsEl.replaceChildren();
+  for (const l of H.lines) {
+    const tot = l.deaths.reduce((s, v) => s + v, 0); if (!tot) continue;
+    const parts = l.deaths.map((v, i) => [v, CAUSE_WORDS[i]]).filter((p) => p[0] > 0).sort((a, b) => b[0] - a[0]).map((p) => p[1] + ' ' + Math.round(p[0] / tot * 100) + '%');
+    const d = el('div'); d.append(el('b', '', l.name + ' (' + tot.toLocaleString('en-US') + '): '), parts.join(', ') + (l.sick ? ' · ' + l.sick + ' sick now' : '')); deathsEl.append(d);
+  }
+}
 function showCharts() {
   if (!H || !menus.isOpen('pop') || !plantChart) return;
   const names = ['Low plants', 'Shrubs', 'High leaves'];

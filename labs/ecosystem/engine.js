@@ -29,7 +29,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     const h = sim.hist; if (h.n === histSent) return;
     // (each species' numbers since the last batch, and the list of species as it stands)
     const pop = h.pop.map((p, id) => ({ id, from: p.from, add: p.data.slice(Math.max(0, histSent - p.from)) }));
-    const lines = sim.lines.map((l) => ({ id: l.id, k: l.k, name: l.name, parent: l.parent, born: l.born, ended: l.ended, n: l.n }));
+    const lines = sim.lines.map((l) => ({ id: l.id, k: l.k, name: l.name, parent: l.parent, born: l.born, ended: l.ended, n: l.n, deaths: Array.from(l.deaths), sick: l.sickNow, outbreaks: l.outbreaks, hatched: l.hatched }));
     post({ type: 'hist', from: histSent, n: h.n, every: h.every, perYear: h.perYear, plants: h.plants.map((a) => a.slice(histSent)), pop, lines });
     histSent = h.n; lastHist = now();
   }

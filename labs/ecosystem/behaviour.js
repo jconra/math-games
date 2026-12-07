@@ -32,7 +32,7 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
 
 export function makeGrid(sim) {
   const w = sim.world, gw = Math.ceil(w.width / BUCKET), gh = Math.ceil(w.height / BUCKET);
-  sim.grid = { gw, gh, head: new Int32Array(gw * gh), next: new Int32Array(2048), cHead: new Int32Array(gw * gh), cNext: new Int32Array(512), nHead: new Int32Array(gw * gh), nNext: new Int32Array(512) };
+  sim.grid = { gw, gh, head: new Int32Array(gw * gh).fill(-1), next: new Int32Array(2048), cHead: new Int32Array(gw * gh).fill(-1), cNext: new Int32Array(512), nHead: new Int32Array(gw * gh).fill(-1), nNext: new Int32Array(512) };
 }
 function file(list, head, next, gw) {
   head.fill(-1);

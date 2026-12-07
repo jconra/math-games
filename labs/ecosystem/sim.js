@@ -8,6 +8,7 @@ import { tableWith } from './costs.js';
 import { SPECIES, genesOf } from './species.js';
 import { populate, fitGenes, pack, STRIDE } from './animals.js';
 import { makeGrid, rates, stepAnimals } from './behaviour.js';
+import { healthDay } from './health.js';
 
 export const SAMPLE = 20;   // steps between the charts' samples: twice a day
 const GROW = 8;             // plants regrow every this many steps: five times a day
@@ -16,7 +17,7 @@ export function makeSim(over) {
   const S = settingsWith(over), seed = S.seed | 0;
   const sim = {
     S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, S.world), T: tableWith(S.costs),
-    light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1,
+    light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [],
     // the last few things worth telling (the page shows them as they happen)
     events: [], eventN: 0,
     // every species there has been in this run: the ones it started with, and any that split off later
@@ -27,7 +28,7 @@ export function makeSim(over) {
   sim.addLine = (k, parent, name, base) => {
     const id = sim.lines.length;
     // (deaths by cause, as behaviour.js's CAUSES; eggs laid, young hatched, young that died before growing up, eggs it has raided)
-    sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || genesOf(SPECIES[k]), deaths: new Int32Array(9), deathsYoung: new Int32Array(9), eggs: 0, hatched: 0, diedYoung: 0, raids: 0 });
+    sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || genesOf(SPECIES[k]), deaths: new Int32Array(9), deathsYoung: new Int32Array(9), sickNow: 0, sickEver: 0, sparks: 0, outbreaks: 0, outbreak: false, outbreakDead: 0, eggs: 0, hatched: 0, diedYoung: 0, raids: 0 });
     sim.hist.pop.push({ from: sim.hist.n, data: [] });
     return id;
   };
@@ -52,6 +53,7 @@ export function makeSim(over) {
     sim.light = lightAt(t); sim.heat = heatAt(t, S.world.seasons);
     if (t % GROW === 0) sim.world.grow(t, GROW / TPD);
     stepAnimals(sim);
+    if (t % TPD === TPD - 1) healthDay(sim);
     if (t % SAMPLE === 0) sim.sample();
     sim.tick = t + 1;
   };
