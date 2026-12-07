@@ -6,6 +6,7 @@ import { fillAndDrain, rockBands, formTallShare, formStands, spikeReach, softSpi
 import { toHalf } from '../pipeline.js';
 import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, HIS_STARTS, asSaved } from '../presets.js';
 import * as SH from '../shaders.js';
+import { cliffStrips } from '../view.js';
 import { rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, distance, keepFresh, landKey, loadRatings, saveRatings, MOST, HANDFUL } from '../ratings.js';
 
 // a bowl in a tilted plane: its rim's lowest point is where it spills
@@ -272,6 +273,12 @@ test('the fourth loop\'s controls: off in every start made before them, on only 
   const D = DEFAULTS;
   assert.equal(D.weather.slotsTall, 0); assert.equal(D.shapes.formBlock, 0); assert.equal(D.shapes.seaCliff, 0); assert.equal(D.view.hardEdges, 0); assert.equal(D.view.bedSteps, 0); assert.equal(D.crumble.blocky, false);
   const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs'], blocky: ['stone-forest-2', 'island-cliffs'] };
+  // the fifth loop's: rough rock and plants on the rock for the pillars and the island; water over the scree, a wet
+  // foot and run-off streaks for the island; none of it anywhere else, nor in settings kept from before
+  for (const p of PRESETS) { const S = settingsFor(p.id), two = ['stone-pillars', 'island-cliffs'].includes(p.id), isl = p.id === 'island-cliffs';
+    assert.equal(S.view.rough > 0, two, p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl, p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl, p.id); }
+  { const o = asSaved({ rivers: { time: 3 } }); assert.equal(o.view.rough, 0); assert.equal(o.colour.rockPlants, 0); assert.equal(o.crumble.screeWear, 0); }
+  assert.equal(settingsFor('island-cliffs').shapes.seed, 7); assert.equal(typeof SH.KEEP_FALL, 'string');
   for (const p of PRESETS) { const S = settingsFor(p.id);
     assert.equal(S.weather.slotsTall > 0, on.slotsTall.includes(p.id), p.id); assert.equal(S.shapes.formBlock > 0, on.formBlock.includes(p.id), p.id);
     assert.equal(S.shapes.seaCliff > 0, on.seaCliff.includes(p.id), p.id); assert.equal(S.view.hardEdges > 0, on.hardEdges.includes(p.id), p.id); assert.equal(!!S.crumble.blocky, on.blocky.includes(p.id), p.id); }
@@ -321,4 +328,25 @@ test('ratings: kept with the land\'s settings, best first, as text, and what Ran
   assert.equal(keepFresh(near, { liked: [{ settings: far }], disliked: [{ settings: A }] }, R), false);
   assert.equal(keepFresh(near, { liked: [{ settings: A }], disliked: [{ settings: far }] }, R), true);
   assert.equal(keepFresh(near, { liked: [{ settings: far }], disliked: [] }, R), true);
+});
+
+test('the rough rock\'s strips: only steep triangles, cut at every bed joint, and no gap where two triangles meet', () => {
+  // a land of 9 x 9 heights: flat, then a cliff 60 m high across the middle, then flat
+  const n = 9, hgt = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) hgt[j * n + i] = i < 4 ? 0 : i === 4 ? 30 + j : 60 + 2 * j;
+  const s = cliffStrips(hgt, n, n + 1, 90, 0, 0, n, 7, 0, [0.5]);
+  assert.ok(s.length > 0 && s.length % 16 === 0);
+  const flat = cliffStrips(new Float32Array(n * n).fill(5), n, n + 1, 90, 0, 0, n, 7, 0, [0.5]); assert.equal(flat.length, 0);
+  // every point is a number; every strip's lower points are no higher than its upper; a point's bed is its height's bed
+  const pts = new Map(); let rows = 0;
+  for (let k = 0; k < s.length; k += 16) { rows++;
+    for (let p = 0; p < 4; p++) { const x = s[k + p * 4], y = s[k + p * 4 + 1], z = s[k + p * 4 + 2], w = s[k + p * 4 + 3]; assert.ok(Number.isFinite(x + y + z + w));
+      assert.ok(Math.abs(w - y / 7) <= 1.01, 'bed ' + w + ' at ' + y);
+      const key = x.toFixed(3) + ',' + y.toFixed(3) + ',' + z.toFixed(3); pts.set(key, (pts.get(key) || 0) + 1); }
+    assert.ok(Math.min(s[k + 1], s[k + 5]) <= Math.max(s[k + 9], s[k + 13]) + 1e-4); }
+  // no gap: nearly every point is shared by more than one strip (only the points on the outer border of the steep part stand alone)
+  const alone = [...pts.values()].filter((c) => c === 1).length; assert.ok(alone / pts.size < 0.35, alone + ' of ' + pts.size + ' points belong to one strip only');
+  // the levels just under and just over a joint are there: a ledge's lip is square
+  let atJoint = 0; for (let k = 0; k < s.length; k += 16) { const y = s[k + 1], d = Math.abs(y / 7 - Math.round(y / 7)) * 7; if (d > 0.01 && d < 0.09) atJoint++; } assert.ok(atJoint > rows * 0.1, atJoint + ' of ' + rows);
+  // finer: four times the triangles to cut, more strips
+  assert.ok(cliffStrips(hgt, n, n + 1, 90, 0, 0, n, 7, 1, [0.25, 0.5, 0.75]).length > s.length * 2);
 });

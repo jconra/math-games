@@ -4,7 +4,7 @@
 // gathers), Light (the baked sun and sky alone). While a run is going the land is drawn "live" from whatever the
 // current stage holds (its own quick colour and light), then with the baked colour and light when it is done.
 import { HEADER } from './gpu.js';
-import { NOISE } from './shaders.js?v=7';
+import { NOISE } from './shaders.js?v=8';
 
 export const VIEWS = ['Shaded', 'Albedo', 'Height', 'Slope', 'Rivers', 'Light'];
 
@@ -244,20 +244,137 @@ const LAND_FS_SOFT = landFS('    { vec2 q = vPos.xz * float(n) / (uL * 1.9); alb
 // face under the next turned down into shade; every column (a square of the joints' size) has its beds at its own
 // heights and thickness, so they break at the joints like square-cut blocks. Shading only: nothing is drawn as a line.
 const HARD = `
-    { vec3 gF = cross(dFdx(vPos), dFdy(vPos)); float gFl = length(gF);
-      if (gFl > 1e-12) { gF /= gFl; if (gF.y < 0.0) gF = -gF; float steep = smoothstep(0.25, 0.7, 1.0 - gF.y);
+    { vec3 nS = nrm, gF = cross(dFdx(vPos), dFdy(vPos)); float gFl = length(gF);
+      if (gFl > 1e-12) { gF /= gFl; if (dot(gF, uEye - vPos) < 0.0) gF = -gF; float steep = smoothstep(0.25, 0.7, 1.0 - gF.y);
         nrm = normalize(mix(nrm, gF, uHard * steep));
+        // (yy: the height in metres; face: on a cliff, by the land's own smooth slope there)
+        float yy = vPos.y / max(uExag, 1e-3), face = 1.0 - smoothstep(0.45, 0.62, nS.y);
         if (uBed > 0.0) {
-          ivec2 bq = ivec2(floor(vPos.xz / max(uBedBlock, 1.0))); float bt = uBed * (0.7 + 0.6 * hash1(bq, 734u));
-          float fy = vPos.y / max(uExag, 1e-3) / bt + hash1(bq, 733u), f = fract(fy);
+          // (each column's beds at its own heights; or, with the rough rock, the land's level beds, where its ledges are)
+          ivec2 bq = ivec2(floor(vPos.xz / max(uBedBlock, 1.0))); float bt = uRoughOn > 0.5 ? uBed : uBed * (0.7 + 0.6 * hash1(bq, 734u));
+          float fy = yy / bt + (uRoughOn > 0.5 ? 0.0 : hash1(bq, 733u)), f = fract(fy);
           // (each bed joint its own strength: some sharp ledges, many faint)
           float own = 0.2 + 0.8 * pow(hash1(bq + ivec2(int(floor(fy)) * 7, int(floor(fy)) * 13), 735u), 2.0);
           float up = smoothstep(0.0, 0.06, f) * (1.0 - smoothstep(0.06, 0.16, f)), dn = smoothstep(0.86, 0.94, f) * (1.0 - smoothstep(0.94, 1.0, f));
           nrm = normalize(nrm + vec3(0.0, (up - dn) * 0.55 * own * uHard * steep, 0.0));
-        } } }`;
-const HARD_U = ' uniform float uHard, uBed, uBedBlock;';
+        }
+        // ROUGH SCREE: a slope of loose rock shaded as lumps and blocks of mixed sizes, lighter and darker, dust between
+        if (uScree > 0.0) { float loose = texelFetch(uLand, clamp(ivec2(vUv * float(n)), ivec2(0), ivec2(n - 1)), 0).g;
+          float sc = uScree * smoothstep(0.3, 1.2, loose) * smoothstep(0.3, 0.45, 1.0 - nS.y) * (1.0 - smoothstep(0.62, 0.8, 1.0 - nS.y));
+          if (sc > 0.0) { vec2 p = vPos.xz;
+            vec2 lump = 0.55 * vec2(gnoise(p / 1.6, 931u), gnoise(p / 1.6 + 9.1, 932u)) + 0.8 * vec2(gnoise(p / 4.7, 933u), gnoise(p / 4.7 + 5.3, 934u)) + 0.5 * vec2(gnoise(p / 11.0, 935u), gnoise(p / 11.0 + 2.9, 936u));
+            nrm = normalize(nrm + vec3(lump.x, 0.0, lump.y) * 0.75 * sc);
+            alb *= 1.0 + sc * (0.22 * gnoise(p / 1.1, 937u) + 0.18 * gnoise(p / 5.0, 938u)); } }
+        // THE WET FOOT of a sea cliff: darker rock up to uWetFoot metres over the sea
+        if (uWetFoot > 0.0) alb *= mix(0.5, 1.0, smoothstep(uSea + 0.25 * uWetFoot, uSea + uWetFoot, yy));
+        // RUN-OFF STREAKS: pale stripes down a cliff where water runs, some faces more than others
+        if (uStreaks > 0.0) { vec2 tg = normalize(vec2(-nS.z, nS.x) + 1e-5); float al = dot(vPos.xz, tg);
+          float st = smoothstep(0.15, 0.5, gnoise(vec2(al / 2.6, 3.7), 911u)) * (0.4 + 0.6 * smoothstep(-0.2, 0.4, gnoise(vec2(al / 11.0, yy / 45.0), 912u)));
+          alb = mix(alb, alb * 1.3 + 0.06, 0.4 * uStreaks * st * face); }
+        // PLANTS ON THE ROCK: grass on every flat step of a cliff, moss on its damp shaded faces and low by the sea, green
+        // hanging under the bed joints
+        if (uPlants > 0.0) {
+          float pn = gnoise(vPos.xz / 3.1 + yy / 4.3, 921u);
+          float ledge = face * smoothstep(0.55, 0.85, gF.y);
+          float damp = face * smoothstep(0.45, 0.9, 0.55 * (1.0 - sun) + 0.75 * (1.0 - sky) + 0.3 * pn + (uWetFoot > 0.0 ? 0.35 * (1.0 - smoothstep(uSea, uSea + 6.0 * uWetFoot, yy)) : 0.0));
+          float hang = uBed > 0.0 ? face * smoothstep(0.62, 0.96, fract(yy / uBed)) * smoothstep(0.1, 0.45, gnoise(vec2(dot(vPos.xz, vec2(0.7, 0.71)) / 2.3, floor(yy / uBed)), 922u)) : 0.0;
+          // (and bush over every face a bush can hold on to: all of it up to about 60 degrees, in patches and down the
+          // gullies to about 78, none on the sheer rock; so a cliff is mostly green and grey only where it is steepest)
+          float cover = face * smoothstep(0.2, 0.5, nS.y + 0.12 * pn + 0.1 * gnoise(vPos.xz / 17.0, 923u));
+          alb = mix(alb, uGreen * (0.75 + 0.5 * pn), uPlants * max(max(ledge, cover), 0.6 * max(damp * 0.8, hang)));
+        }
+      } }`;
+const HARD_U = ' uniform float uHard, uBed, uBedBlock, uRoughOn, uWetFoot, uSea, uStreaks, uPlants, uScree; uniform vec3 uGreen;';
 const ALB_HARD = '    alb = texture(uAlb, vUv).rgb;', ALB_SOFT = '    { vec2 q = vPos.xz * float(n) / (uL * 1.9); alb = texture(uAlb, vUv + vec2(gnoise(q, 9101u), gnoise(q + 37.7, 9102u)) * (0.75 / float(n))).rgb; }';
 const LAND_FS_FACET = landFS(ALB_HARD + HARD, HARD_U), LAND_FS_SOFT_FACET = landFS(ALB_SOFT + HARD, HARD_U);
+// THE ROUGH ROCK ("Rough rock", Light): real relief on steep faces, which a height map drawn at its cells cannot hold.
+// Over every steep triangle of the land's mesh near the camera a finer mesh is drawn: the triangle cut into level strips
+// (cliffStrips below), and each of their points pushed OUT along the face's own direction by a rock shape made from what
+// the land knows there: its level beds (each bed of each column stands proud by its own amount, some one with the bed
+// under it, a fifth of them fallen away: ledges with square lips, the bed under cut back, so real small overhangs), its
+// columns between the joints (each set in or out: corners), and a cleft where two columns meet that wanders, widens and
+// pinches up the face. Nothing is pushed in, so the land's own mesh is always behind it: no holes. The push is by where
+// a point is in the world, so nothing swims; it fades to nothing at the far edge of its reach, where the bed shading
+// (the same beds) carries the look.
+const CLIFF_VS = HEADER + NOISE + `
+layout(location = 0) in vec4 iB0; layout(location = 1) in vec4 iB1; layout(location = 2) in vec4 iT0; layout(location = 3) in vec4 iT1;
+uniform sampler2D uNrm; uniform float uL, uExag, uRough, uBedBlock, uNear, uFineH; uniform vec3 uEye; uniform mat4 uVP;
+out vec2 vUv; out float vH; out float vWater; out vec3 vPos;
+float proud(ivec2 col, float k) {
+  int ki = int(floor(k + 0.5)); if (hash1(col + ivec2(ki * 7, ki * 13), 741u) < 0.35) ki -= 1;
+  return hash1(col + ivec2(ki * 7, ki * 13), 742u) < 0.22 ? 0.0 : 0.3 + 0.7 * hash1(col + ivec2(ki * 5, ki * 11), 743u);
+}
+void main() {
+  // (a strip's four points: x, y, z in metres, and the bed each belongs to; between two beds, how far across the joint)
+  vec4 P = gl_VertexID == 0 ? iB0 : gl_VertexID == 1 ? iB1 : gl_VertexID == 2 ? iT0 : iT1;
+  vec2 uv = P.xz / uL + 0.5; vec3 n = normalize(texture(uNrm, uv).xyz * 2.0 - 1.0);
+  float hl = length(n.xz), wS = 1.0 - smoothstep(0.45, 0.62, n.y), wD = 1.0 - smoothstep(0.7 * uNear, uNear, distance(uEye, vec3(P.x, P.y * uExag, P.z)));
+  vec2 o = hl > 1e-4 ? n.xz / hl : vec2(0.0); float d = 0.0;
+  if (wS * wD > 0.0 && hl > 1e-4) {
+    vec2 pw = P.xz + 0.9 * vec2(gnoise(vec2(P.y / 7.0, 3.1), 745u), gnoise(vec2(P.y / 7.0, 7.7), 746u));
+    vec2 q = pw / uBedBlock; ivec2 col = ivec2(floor(q)); vec2 fq = fract(q);
+    float e = min(min(fq.x, 1.0 - fq.x), min(fq.y, 1.0 - fq.y)) * uBedBlock;
+    float cw = 1.2 * max(0.0, 0.2 + 0.9 * gnoise(vec2(P.y / 12.0, float(col.x * 31 + col.y * 17)), 747u));
+    float cleft = cw > 0.02 ? smoothstep(0.0, max(cw, uFineH), e) : 1.0;
+    float k0 = floor(P.w), kf = P.w - k0;
+    d = uRough * cleft * (0.35 + 0.65 * hash1(col, 744u)) * mix(proud(col, k0), proud(col, k0 + 1.0), kf);
+  }
+  vec3 W = P.xyz + vec3(o.x, 0.0, o.y) * (d * wS * wD + 0.03 * wS);
+  vUv = uv; vH = P.y; vWater = -1.0;
+  vPos = vec3(W.x, W.y * uExag, W.z);
+  gl_Position = uVP * vec4(vPos, 1.0);
+}`;
+// THE STRIPS of one tile of the land's mesh (T cells a side from cell i0, j0): every steep triangle (cut first into 4^P
+// smaller ones) sliced by level planes: just under and just over every bed joint (so a ledge's lip is square), and rows
+// between. Every point of a strip lies on an edge of its triangle at a level, or is a corner: two triangles that share
+// an edge put the same points on it, so the strips meet without a gap. 16 numbers a strip: its two lower points and its
+// two upper, each x, y, z and its bed (a whole number inside a bed; in the 2*D metres of a joint, the way across it).
+export function cliffStrips(hgt, n, m, L, i0, j0, T, bed, P = 0, mids = [0.5], steepest = 0.74, floor = -1e9) {
+  const out = [], D = Math.min(0.08, bed * 0.02), W = T + 1, vh = new Float32Array(W * W);
+  const H = (x, y) => hgt[Math.max(0, Math.min(n - 1, y)) * n + Math.max(0, Math.min(n - 1, x))];
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const qx = (i0 + i) / (m - 1) * n - 0.5, qy = (j0 + j) / (m - 1) * n - 0.5, bx = Math.floor(qx), by = Math.floor(qy), fx = qx - bx, fy = qy - by;
+    vh[j * W + i] = (H(bx, by) * (1 - fx) + H(bx + 1, by) * fx) * (1 - fy) + (H(bx, by + 1) * (1 - fx) + H(bx + 1, by + 1) * fx) * fy;
+  }
+  const bedOf = (y) => { const k = Math.round(y / bed), dy = y - k * bed; return Math.abs(dy) <= D ? k - 1 + (dy + D) / (2 * D) : Math.floor(y / bed); };
+  const pt = (i, j) => { const y = vh[j * W + i]; return [((i0 + i) / (m - 1) - 0.5) * L, y, ((j0 + j) / (m - 1) - 0.5) * L, bedOf(y)]; };
+  const mid = (a, b) => { const y = (a[1] + b[1]) / 2; return [(a[0] + b[0]) / 2, y, (a[2] + b[2]) / 2, bedOf(y)]; };
+  const at = (a, b, y, w) => { const t = (y - a[1]) / (b[1] - a[1]); return [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t, w]; };
+  const put = (a, b, c, d) => { out.push(a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3], c[0], c[1], c[2], c[3], d[0], d[1], d[2], d[3]); };
+  const slice = (A, B, C) => {
+    let v0 = A, v1 = B, v2 = C, t;
+    if (v0[1] > v1[1]) { t = v0; v0 = v1; v1 = t; } if (v1[1] > v2[1]) { t = v1; v1 = v2; v2 = t; } if (v0[1] > v1[1]) { t = v0; v0 = v1; v1 = t; }
+    if (v2[1] - v0[1] < 1e-4) return;
+    const lv = [];
+    for (let k = Math.floor(v0[1] / bed) - 1; k * bed - D < v2[1]; k++) {
+      const base = k * bed, add = (y, w) => { if (y > v0[1] + 1e-5 && y < v2[1] - 1e-5) lv.push([y, w]); };
+      add(base - D, k - 1); add(base + D, k); for (const f of mids) add(base + f * bed, k);
+    }
+    const long = (y, w) => at(v0, v2, y, w), short = (y, w) => (y <= v1[1] ? (v1[1] - v0[1] > 1e-6 ? at(v0, v1, y, w) : v1) : (v2[1] - v1[1] > 1e-6 ? at(v1, v2, y, w) : v1));
+    let la = v0, sa = v0, ya = v0[1];
+    for (let s = 0; s <= lv.length; s++) {
+      const end = s === lv.length, yb = end ? v2[1] : lv[s][0], lb = end ? v2 : long(yb, lv[s][1]), sb = end ? v2 : short(yb, lv[s][1]);
+      // (the strip that holds the triangle's middle corner: a three-cornered piece up to it, then the rest)
+      if (ya < v1[1] - 1e-6 && yb > v1[1] + 1e-6) { put(la, sa, v1, v1); put(la, v1, lb, sb); } else put(la, sa, lb, sb);
+      la = lb; sa = sb; ya = yb;
+    }
+  };
+  const sub = (A, B, C, p) => { if (!p) return slice(A, B, C); const ab = mid(A, B), bc = mid(B, C), ca = mid(C, A); sub(A, ab, ca, p - 1); sub(ab, B, bc, p - 1); sub(ca, bc, C, p - 1); sub(ab, bc, ca, p - 1); };
+  const tri = (A, B, C) => {
+    if (Math.max(A[1], B[1], C[1]) < floor) return;
+    const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], wx = C[0] - A[0], wy = C[1] - A[1], wz = C[2] - A[2];
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, len = Math.hypot(nx, ny, nz);
+    if (len > 0 && Math.abs(ny) / len < steepest) sub(A, B, C, P);
+  };
+  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+    if (i0 + i >= m - 1 || j0 + j >= m - 1) continue;
+    const a = pt(i, j), b = pt(i + 1, j), c = pt(i, j + 1), d = pt(i + 1, j + 1);
+    tri(a, c, b); tri(b, c, d);
+  }
+  return new Float32Array(out);
+}
+// (how fine: the triangles first cut in 4^P, the rows inside a bed, how far from the camera it reaches, the most strips kept)
+export const ROUGH_FINE = { coarse: { P: 0, mids: [], near: 500, most: 500000 }, normal: { P: 0, mids: [0.5], near: 800, most: 1200000 }, fine: { P: 1, mids: [0.25, 0.5, 0.75], near: 900, most: 2400000 } };
 
 // the block's sides: a strip down from the land's edge, cut through the rock bands
 const SIDE_VS = HEADER + `
@@ -338,7 +455,7 @@ void main() {
   vec3 nrm = normalize(mix(normalize(vN), fn, uFacet));
   float diff = max(dot(nrm, normalize(uSun)), 0.0);
   // (darker toward the ground: the stone's own shade where it meets the rubble)
-  vec3 base = pow(vCol * 0.82, vec3(2.2)) * mix(0.3 + 0.3 * uBlocky, 1.0, smoothstep(-0.6, 0.4, vUp)) * (1.0 + 0.7 * uBlocky);
+  vec3 base = pow(vCol * 0.82, vec3(2.2)) * mix(0.3 + 0.4 * uBlocky, 1.0, smoothstep(-0.6, 0.4, vUp)) * (1.0 + 0.5 * uBlocky);
   // (the warm light of round 2, or round 1's)
   vec3 col = uWarm > 0.5 ? tone(base * (vec3(1.0, 0.9, 0.78) * diff * vSky.r * 1.3 + vec3(0.46, 0.56, 0.80) * (0.55 + 0.45 * nrm.y) * pow(vSky.g, 1.4) * 0.40) * uExposure)
                          : tone(base * (vec3(1.0, 0.94, 0.84) * diff * vSky.r * 1.25 + vec3(0.50, 0.58, 0.74) * (0.55 + 0.45 * nrm.y) * pow(vSky.g, 1.7) * 0.36) * uExposure);
@@ -459,7 +576,7 @@ export function treeShapes() {
 
 export function makeView(G) {
   const gl = G.gl;
-  const landHard = G.prog(LAND_FS, LAND_VS), landSoft = G.prog(LAND_FS_SOFT, LAND_VS), landHardF = G.prog(LAND_FS_FACET, LAND_VS), landSoftF = G.prog(LAND_FS_SOFT_FACET, LAND_VS), side = G.prog(SIDE_FS, SIDE_VS), sky = G.prog(SKY_FS), rock = G.prog(ROCK_FS, ROCK_VS);
+  const landHard = G.prog(LAND_FS, LAND_VS), landSoft = G.prog(LAND_FS_SOFT, LAND_VS), landHardF = G.prog(LAND_FS_FACET, LAND_VS), landSoftF = G.prog(LAND_FS_SOFT_FACET, LAND_VS), cliffHard = G.prog(LAND_FS_FACET, CLIFF_VS), cliffSoft = G.prog(LAND_FS_SOFT_FACET, CLIFF_VS), side = G.prog(SIDE_FS, SIDE_VS), sky = G.prog(SKY_FS), rock = G.prog(ROCK_FS, ROCK_VS);
   // (the boulders' buffers: each shape's corners and faces, and its own list of copies, filled again when the list changes)
   const shapes = rockShapes().map((sh) => {
     const vao = gl.createVertexArray(), pos = gl.createBuffer(), idx = gl.createBuffer(), inst = gl.createBuffer();
@@ -535,6 +652,8 @@ export function makeView(G) {
       else if (d.type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(d.loc, false, v);
     }
   }
+  // (the rough rock's tiles: id -> { count, buf, vao }; what they were cut for; how many strips are kept; the last frame's count)
+  const cliffTiles = new Map(); let cliffKey = '', cliffKept = 0, roughStats = { on: false, tiles: 0, strips: 0, triangles: 0, pending: 0, kept: 0 };
   function render(o) {
     const d = o.out; if (!d || !d.land) return;
     const n = d.n, m = Math.min(n, o.meshMax || 1024) + 1;
@@ -551,14 +670,60 @@ export function makeView(G) {
     const land = (o.hard || 0) > 0 ? (o.softEdges ? landSoftF : landHardF) : o.softEdges ? landSoft : landHard;
     gl.useProgram(land.p);
     const baked = d.baked ? 1 : 0, dummy = d.land;
-    setU(land, { uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
+    const roughOn = !!(d.baked && d.hgt && (o.rough || 0) > 0 && (o.hard || 0) > 0);
+    const landU = { uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
       uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
       uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1,
       uLutZ: o.lutZ, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
-      uCellArea: (o.L / n) ** 2, uSun: sun, uEye: o.cam.eye, uSky: skyC });
+      uCellArea: (o.L / n) ** 2, uSun: sun, uEye: o.cam.eye, uSky: skyC };
+    setU(land, landU);
     gl.bindVertexArray(G.vao);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+    // the rough rock: the strips of the tiles within reach of the camera, cut a few tiles a frame and kept
+    roughStats = { on: roughOn, tiles: 0, strips: 0, triangles: 0, pending: 0, kept: cliffKept };
+    if (roughOn) {
+      const F = ROUGH_FINE[o.roughFine] || ROUGH_FINE.normal, bedH = o.bed > 0 ? o.bed : 6, key = [d.hgtV, n, m, bedH, o.roughFine, o.sea ?? ''].join('|');
+      if (key !== cliffKey) { for (const t of cliffTiles.values()) { if (t.buf) { gl.deleteBuffer(t.buf); gl.deleteVertexArray(t.vao); } } cliffTiles.clear(); cliffKey = key; cliffKept = 0; }
+      const T = 32, nt = Math.ceil((m - 1) / T), eye = o.cam.eye, span = T / (m - 1) * o.L, up = Math.max(0, eye[1] - (o.hmax ?? 0) * o.exag), want = [];
+      for (let tj = 0; tj < nt; tj++) for (let ti = 0; ti < nt; ti++) {
+        const cx = ((ti + 0.5) * T / (m - 1) - 0.5) * o.L, cz = ((tj + 0.5) * T / (m - 1) - 0.5) * o.L;
+        const dist = Math.hypot(Math.max(0, Math.hypot(cx - eye[0], cz - eye[2]) - span * 0.71), up);
+        if (dist < F.near) want.push([dist, tj * nt + ti, ti, tj]);
+      }
+      want.sort((a, b) => a[0] - b[0]);
+      let built = 0; const draws = [], wanted = new Set(want.map((w) => w[1]));
+      for (const [, id, ti, tj] of want) {
+        let t = cliffTiles.get(id);
+        if (!t) {
+          // (over the most kept: the farther tiles go without, and are not waited for; else a few tiles a frame)
+          if (cliffKept > F.most) { roughStats.left = (roughStats.left || 0) + 1; continue; }
+          if (built >= (o.roughTiles ?? 4)) { roughStats.pending++; continue; }
+          built++;
+          const s = cliffStrips(d.hgt, n, m, o.L, ti * T, tj * T, T, bedH, F.P, F.mids, 0.74, o.sea != null && o.sea > -1e5 ? o.sea - 2 : -1e9);
+          t = { count: s.length / 16, buf: null, vao: null };
+          if (t.count) {
+            t.vao = gl.createVertexArray(); gl.bindVertexArray(t.vao); t.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, t.buf); gl.bufferData(gl.ARRAY_BUFFER, s, gl.STATIC_DRAW);
+            for (let a = 0; a < 4; a++) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 64, a * 16); gl.vertexAttribDivisor(a, 1); }
+          }
+          cliffTiles.set(id, t); cliffKept += t.count;
+        }
+        if (t.count) draws.push(t);
+      }
+      // (over the most kept: the tiles out of reach are let go)
+      if (cliffKept > F.most) for (const [id, t] of cliffTiles) { if (wanted.has(id)) continue; if (t.buf) { gl.deleteBuffer(t.buf); gl.deleteVertexArray(t.vao); } cliffKept -= t.count; cliffTiles.delete(id); }
+      if (draws.length) {
+        const cp = o.softEdges ? cliffSoft : cliffHard;
+        gl.useProgram(cp.p);
+        setU(cp, { ...landU, uRough: o.rough, uNear: F.near, uFineH: o.L / (m - 1) / (1 << F.P) });
+        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -1);
+        for (const t of draws) { gl.bindVertexArray(t.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, t.count); roughStats.strips += t.count; }
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        roughStats.tiles = draws.length; roughStats.triangles = roughStats.strips * 2;
+      }
+      roughStats.kept = cliffKept;
+      gl.bindVertexArray(G.vao);
+    }
     // the four sides
     gl.useProgram(side.p);
     setU(side, { uLand: d.land, uLutC: o.lutC, uLutZ: o.lutZ, uM: m, uL: o.L, uExag: o.exag, uFloor: o.floor, uVP: o.cam.vp, uSun: sun, uStrata: o.strata ? 1 : 0, uSat: o.mode === 0 ? o.sat ?? 1 : 1 });
@@ -584,7 +749,7 @@ export function makeView(G) {
     }
     gl.disable(gl.DEPTH_TEST);
   }
-  return { render, boulders, trees };
+  return { render, boulders, trees, rough: () => roughStats };
 }
 
 // ---- small matrix helpers (column-major, as WebGL wants) ----
