@@ -10,10 +10,10 @@
 // Injuries, sickness and parasites are health.js; this file only asks it what a blow did.
 import { G } from './traits.js?v=10';
 import { TPD, TPY, CELL, DEEP, FORD, POND, LOW, FISH } from './world.js?v=10';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT } from './animals.js?v=10';
+import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=10';
 import { inherit, distance } from './genetics.js?v=10';
 import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=10';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf } from './runlog.js?v=10';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_WARNING } from './runlog.js?v=10';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -34,7 +34,8 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'it smells a carcass', 'it is fed and ready to breed', 'it is young and stays by its mother', 'it has strayed from the herd', 'it has a nest to guard', 'the feeding here is thin',
   'it is setting out to find ground of its own', 'a rival is on its ground', 'it was driven off', 'it is standing by a herd mate under attack', 'it has eaten its fill', 'it remembers water this way',
   'it remembers better feeding this way', 'it smells a nest to raid', 'it is out of breath', 'it lost its prey', 'it is hungry and looking for prey', 'it is following the scent of a herd', 'it is taking food back to its young', 'it is following a herd mate to new ground',
-  'it stays with its family group', 'it keeps with its partner', 'it is sizing up a rival', 'it is fighting a rival', 'it is challenging the male a female is going to'];
+  'it stays with its family group', 'it keeps with its partner', 'it is sizing up a rival', 'it is fighting a rival', 'it is challenging the male a female is going to',
+  'it heard a male calling', 'it heard a call and goes to see', 'it is calling to hold its ground and draw females', 'it is calling to draw females', 'it is challenging a male for his ground'];
 
 export function makeGrid(sim) {
   const w = sim.world, gw = Math.ceil(w.width / BUCKET), gh = Math.ceil(w.height / BUCKET);
@@ -339,7 +340,8 @@ function think(sim, a) {
   // (with the males holding the ground this rule is gone: a female nests in the ground of the male she mated with, beside the others)
   let crowded = false;
   if (ready && hunter && g[G.territory] > 0.25 && !groundsOn) { const rr = 150 + 900 * g[G.territory], N = sim.nests; for (let i = 0; i < N.length && !crowded; i++) { const q = N[i]; if (q.alive && q.lin === a.lin && Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr) crowded = true; } }
-  const uMate = ready && !crowded ? (mate !== null ? 0.42 : 0.2) : 0;
+  const heard = ready && mate === null && tick - a.callT < TPD / 2 && a.caller !== null && a.caller.alive && Math.abs(a.callX - x) + Math.abs(a.callY - y) > 20;
+  const uMate = ready && !crowded ? (mate !== null ? 0.42 : heard ? 0.3 : 0.2) : 0;
   // (the run log: a female fed and ready to breed: was there a male in reach, and was she kept from it by a nest too near)
   if (ready) { const Y = sim.tally[a.k]; Y.ready++; if (mate === null) Y.readyNoMale++; if (crowded) Y.readyBlocked++; if (a.readyAt < 0) a.readyAt = tick; }
   let uKin = 0, kin = 0;
@@ -368,7 +370,19 @@ function think(sim, a) {
     if (herdN > 0) { const dc = Math.hypot(hx - x, hy - y), comfy = 26 + 5 * Math.sqrt(herdN); if (dc > comfy) uHerd = g[G.herding] * Math.min(1, (dc - comfy) / 90) * 0.55; }
     else if (Math.abs(a.homeX - x) + Math.abs(a.homeY - y) > 120) uHerd = g[G.herding] * 0.3;
   }
-  let uRival = rival !== null && e > 0.3 ? 0.3 + 0.4 * g[G.territory] : 0, rivalWhy = 19;
+  // (a male's call heard by a rival: a holder goes for a male calling on his ground; a male without ground that reckons he
+  // could win goes to challenge the caller for his, and one that could not keeps away from it)
+  if (rival === null && a.rivalCaller !== null && tick - a.rivalT < 12) {
+    const c = a.rivalCaller; a.rivalCaller = null;
+    if (c.alive && c !== a.partner) {
+      if (a.ground !== null) { if (Math.hypot(c.x - a.ground.x, c.y - a.ground.y) < a.ground.r) { rival = c; rivalD = Math.hypot(c.x - x, c.y - y); } }
+      else if (c.ground !== null && a.partner !== c) {
+        if (power(a) >= power(c) * (1 - gapOf(sim, a))) { rival = c; rivalD = Math.hypot(c.x - x, c.y - y); }
+        else { const gd = c.ground, dx = a.homeX - gd.x, dy = a.homeY - gd.y, dd = Math.hypot(dx, dy) || 1; if (dd < gd.r + 120) { a.homeX = Math.max(10, Math.min(w.width - 10, gd.x + dx / dd * (gd.r + 120))); a.homeY = Math.max(10, Math.min(w.height - 10, gd.y + dy / dd * (gd.r + 120))); } }
+      }
+    }
+  }
+  let uRival = rival !== null && e > 0.3 ? 0.3 + 0.4 * g[G.territory] : 0, rivalWhy = rival !== null && a.ground === null && rival.ground !== null ? 41 : 19;
   if (woo !== null && woo.state !== SHOW && woo.state !== BOUT) { const v = 0.35 + 0.3 * g[G.boldness]; if (v > uRival) { uRival = v; rival = woo; rivalWhy = 36; } }
   // (a hunter's scent on the ground where it stands, if its nose is good enough to catch it, makes it wary for a while)
   if (Bal.scent && !hunter && w.scentHunt[a.cell] * (0.15 + g[G.smell]) > T.scentWary) a.wary = tick + 12;
@@ -393,7 +407,9 @@ function think(sim, a) {
   switch (ch) {
     case 1:
       if (stand && threat !== null) { a.state = FIGHT; a.target = threat; a.why = whyFear; a.thinkAt = tick + 2; }
-      else if (threat !== null) { a.state = FLEE; a.threat = threat; a.why = 6; a.thinkAt = tick + 2; a.memDx = threat.x; a.memDy = threat.y; a.memDt = tick; }
+      else if (threat !== null) { a.state = FLEE; a.threat = threat; a.why = 6; a.thinkAt = tick + 2; a.memDx = threat.x; a.memDy = threat.y; a.memDt = tick;
+        // (A WARNING CALL: a herd animal that has just noticed a hunter calls, unless a herd mate close by just has)
+        if (st !== FLEE && T.callsADay > 0 && g[G.herding] > 0.2 && (threat.eats & B_MEAT) !== 0 && !warnedNear(sim, a)) makeCall(sim, a, CALL_WARNING); }
       else { a.state = FLEE; a.threat = runner.threat; a.why = 7; a.thinkAt = tick + 3; }
       break;
     case 2:
@@ -411,6 +427,7 @@ function think(sim, a) {
     case 4: feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nose, cellsToWater, wd, hunting && prevT === prey, see, lead, myS); break;
     case 5:
       if (mate !== null) { a.state = COURT; a.target = mate; a.why = 13; a.pace = BRISK; }
+      else if (heard) { a.state = SEEK; a.why = 37; a.tx = a.callX; a.ty = a.callY; a.pace = BRISK; if (a.callGo !== a.callT) { a.callGo = a.callT; sim.tally[a.k].wentToCall++; } }
       else { a.state = SEEK; a.why = 13; roam(sim, a, herdN > 0 ? hx : a.homeX, herdN > 0 ? hy : a.homeY, 160); }
       break;
     case 6:
@@ -430,6 +447,12 @@ function think(sim, a) {
       else if (rng.next() < 0.3) { a.state = WANDER; roam(sim, a, herdN > 0 ? hx : a.homeX, herdN > 0 ? hy : a.homeY, 70); a.pace = STROLL; }
       else a.state = IDLE;
       a.thinkAt = tick + 6;
+  }
+  // (MALES CALL: once or more a day, when nothing more pressing than feeding or lying up in the day is going on, a grown
+  // male fed well enough to breed stops and calls: a holder to hold his ground and draw females, a male of a kind that holds no ground to draw females)
+  if (a.callsDue > 0 && (a.state === IDLE || a.state === WANDER || a.state === GRAZE || a.state === HERD || (a.state === REST && a.tired < 0.2 && !sleepy)) && e > T.breedReserve && a.water > 0.3) {
+    a.callsDue--; const why = a.ground !== null ? CALL_GROUND : T.groundSize > 0 && g[G.territory] > HOLD_AT ? -1 : CALL_MATE;
+    if (why >= 0) { makeCall(sim, a, why); a.state = CALLING; a.why = why === CALL_GROUND ? 39 : 40; a.until = tick + 3; a.thinkAt = tick + 3; a.target = null; a.food = null; }
   }
   // (the run log: a hunt that think has ended without a kill; and what a hungry grown hunter did about being hungry)
   if (hunter) {
@@ -519,6 +542,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
   a.state = SEEK; a.why = hunter ? 28 : 17;
   const near = wd.near[a.cell];
   if (hunter && a.memFx >= 0 && tick - a.memFt < TPD * (2 + 20 * g[G.memory]) && Math.abs(a.memFx - a.x) + Math.abs(a.memFy - a.y) > 60) { roam(sim, a, a.memFx, a.memFy, 90); a.why = 24; a.memFt -= TPD * 2; }
+  else if (hunter && tick - a.preyT < TPD / 4 && Math.abs(a.preyX - a.x) + Math.abs(a.preyY - a.y) > 30) { a.tx = a.preyX; a.ty = a.preyY; a.pace = hunger > 0.4 ? TROT : WALK; a.why = 38; if (a.preyGo !== a.preyT) { a.preyGo = a.preyT; sim.tally[a.k].huntersToCall++; } a.thinkAt = tick + 6; return; }
   else if (hunter && (sim.S.balance.scent ? trail(sim, a, nose) : scent(sim, a, nose))) { a.why = 29; if (hunger > 0.4) a.pace = TROT; a.thinkAt = tick + (sim.S.balance.scent ? 4 : 8); return; }
   else if (hunter && near >= 0 && cellsToWater > 4 && rng.next() < 0.5) roam(sim, a, (near % w.W + 0.5) * CELL, (((near / w.W) | 0) + 0.5) * CELL, 80);
   // (a lone hunter ranges far, and farther the hungrier it is; a pack keeps to its own ground and stays together)
@@ -583,6 +607,40 @@ function callPartner(sim, a, prey) {
   b.state = STALK; b.target = prey; b.food = null; b.why = 11; b.thinkAt = tick + 4; b.until = tick + 70; sim.tally[b.k].hunts++;
 }
 
+// CALLS. The game's maker: "isn't it usually the male that is calling? Once we have the 3d models it would be cool to
+// have them actually call." A call carries by the caller's size (bigger bodies call louder and lower) and is heard
+// through the Hearing gene. Every call is kept for the page (a ring on the map; the game can play a sound for it) and
+// counted in the run log by kind and reason. Who hears it and what they do:
+//   a male's call: females of his kind (a ready one with no male in reach goes toward it), rival males (a holder goes
+//   for a male calling on his ground; a male without ground challenges or keeps away), and hunters of other kinds,
+//   which come to see: that is what calling costs;
+//   a warning call: herd mates of the caller's kind, which grow watchful.
+export const CALL_STEPS = 6;
+export const callReachOf = (sim, a) => sim.T.callReach * Math.pow(Math.max(0.05, a.m) / 1000, 0.3);
+export function makeCall(sim, a, why) {
+  const T = sim.T, tick = sim.tick, A = sim.animals, gr = sim.grid, r = callReachOf(sim, a), far = r * 1.25;
+  sim.tally[a.k].calls[why]++; a.calledAt = tick;
+  sim.calls.push({ x: a.x, y: a.y, k: a.k, lin: a.lin, why, r, tick, id: a.id }); sim.callN++; if (sim.calls.length > 300) sim.calls.splice(0, sim.calls.length - 200);
+  const bx0 = Math.max(0, ((a.x - far) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((a.x + far) / BUCKET) | 0), by0 = Math.max(0, ((a.y - far) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((a.y + far) / BUCKET) | 0);
+  const meat = (a.eats & B_MEAT) !== 0;
+  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
+    const b = A[j]; if (b === undefined || b === a || !b.alive) continue;
+    const d = Math.hypot(b.x - a.x, b.y - a.y); if (d > r * (0.25 + b.g[G.hearing])) continue;
+    if (a.bank !== b.bank && a.bank !== 2 && b.bank !== 2 && !b.flies) continue;
+    if (why === CALL_WARNING) { if (b.lin === a.lin && b.state !== FLEE) b.wary = tick + 12; continue; }
+    if (b.lin === a.lin) {
+      if (b.sex === 1 && b.grow >= 1 && b.gravid === 0 && b.nest === null) { if (tick !== b.callT || d < Math.hypot(b.callX - b.x, b.callY - b.y)) { b.callX = a.x; b.callY = a.y; b.callT = tick; b.caller = a; } }
+      else if (b.sex === 0 && b.grow >= 1 && T.groundSize > 0 && b.g[G.territory] > HOLD_AT) { b.rivalCaller = a; b.rivalT = tick; }
+    } else if ((b.eats & B_MEAT) !== 0 && !meat && b.grow > 0.15) { b.preyX = a.x; b.preyY = a.y; b.preyT = tick; }
+  }
+}
+// (a herd mate close by has just given a warning call: no need for another)
+function warnedNear(sim, a) {
+  const C = sim.calls, tick = sim.tick;
+  for (let i = C.length - 1; i >= 0; i--) { const c = C[i]; if (tick - c.tick > CALL_STEPS) break; if (c.why === CALL_WARNING && c.lin === a.lin && Math.abs(c.x - a.x) + Math.abs(c.y - a.y) < 80) return true; }
+  return false;
+}
+
 // ---------------------------------------------------------------- doing it ----
 function stop(a) { a.v = 0; a.vx = 0; a.vy = 0; }
 // (turn toward a heading as fast as its body can, and move at `pace` of its top speed; deep water and the map's edge turn it aside)
@@ -637,6 +695,7 @@ function act(sim, a) {
     }
     case DRINK: stop(a); a.water += 0.14; a.drankAt = tick; drinkAt(sim, a); if (a.water >= 1) { a.water = 1; a.thinkAt = tick; } break;
     case REST: case IDLE: stop(a); break;
+    case CALLING: stop(a); if (tick >= a.until) a.thinkAt = tick; break;
     case TO_WATER: case WANDER: case HERD: case GUARD: case SEEK: case CROSS:
       if (goTo(sim, a, a.tx, a.ty, a.pace) < 3) { if (a.state === CROSS && a.way === 1) { a.tx = a.wx; a.ty = a.wy; a.way = 0; } else { if (a.state === CROSS) { a.state = IDLE; a.until = tick; } a.thinkAt = tick; } }
       break;
@@ -904,6 +963,7 @@ function daily(sim, a) {
   // its home range follows where it actually lives
   a.homeX += (a.x - a.homeX) * 0.04; a.homeY += (a.y - a.homeY) * 0.04;
   if (T.groundSize > 0 && a.sex === 0 && a.grow >= 1 && g[G.territory] > HOLD_AT) claimGround(sim, a);
+  if (T.callsADay > 0 && a.sex === 0 && a.grow >= 1) a.callsDue = Math.floor(T.callsADay) + (T.callsADay % 1 > 0 && rng.next() < T.callsADay % 1 ? 1 : 0);
   fitMass(sim, a);
 }
 // (grown: a herd animal stays; a loner leaves to find ground of its own, and a few of those cross the river)

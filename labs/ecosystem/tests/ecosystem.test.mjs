@@ -11,7 +11,7 @@ import { founder, inherit, distance } from '../genetics.js?v=10';
 import { tableWith } from '../costs.js?v=10';
 import * as C from '../costs.js?v=10';
 import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=10';
-import { CAUSES, gapOf } from '../behaviour.js?v=10';
+import { CAUSES, gapOf, makeCall, callReachOf, makeGrid } from '../behaviour.js?v=10';
 import { kindIndex } from '../species.js?v=10';
 import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=10';
 import { findSplit, yearly } from '../lineage.js?v=10';
@@ -734,4 +734,54 @@ test('contests: with the rule off it is the old shove; a male challenges another
   for (const a of [F, M1, M2]) { a.energy = a.eMax; a.water = 1; a.tired = 0; } F.lastBred = -1e9; M1.g[G.display] = 1; M2.g[G.display] = 0; M1.show = 1; M2.show = 0; M2.g[G.attack] = 0.9; M2.strike *= 3;
   let challenged = false; run(sim, 40, () => { if (M2.target === M1 && (M2.why === 36 || M2.state === 20 || M2.state === 21)) challenged = true; return challenged; });
   assert.ok(challenged, 'the second male challenged the one she was going to');
+});
+
+// ---------------------------------------------------------------- round four: males call ----
+// (the lab files every animal by where it stands at the start of each step; a call made between steps needs it done now)
+function rebuildFor(sim) { const gr = sim.grid, A = sim.animals; if (gr.next.length < A.length) gr.next = new Int32Array(A.length * 2); gr.head.fill(-1); for (let i = 0; i < A.length; i++) { const o = A[i], b = ((o.y / 64) | 0) * gr.gw + ((o.x / 64) | 0); gr.next[i] = gr.head[b]; gr.head[b] = i; } }
+test('a call carries by the caller\'s size and is heard through the Hearing gene', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 9), rex = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 } }), rap = put(sim, 'raptor', x, y + 40, 1, { set: { sex: 0 } });
+  assert.ok(callReachOf(sim, rex) > 3 * callReachOf(sim, rap), `a tyrant's call carries ${callReachOf(sim, rex).toFixed(0)}, a raptor's ${callReachOf(sim, rap).toFixed(0)}`);
+  const r = callReachOf(sim, rex), keen = put(sim, 'tyrant', x + r * 0.9, y, 1, { set: { sex: 1 }, genes: { hearing: 0.9 } }), deaf = put(sim, 'tyrant', x - r * 0.9, y, 1, { set: { sex: 1 }, genes: { hearing: 0.1 } });
+  rebuildFor(sim); makeCall(sim, rex, 0);
+  assert.equal(keen.caller, rex, 'a keen-eared female heard it'); assert.equal(deaf.caller, null, 'a dull-eared one as far off did not');
+  assert.equal(sim.tally[rex.k].calls[0], 1, 'the run log counted it, by kind and reason'); assert.equal(sim.calls.length, 1, 'and it is kept for the page to draw');
+});
+test('a ready female with no male in reach goes toward a male\'s call; with no calls she only roams', () => {
+  const go = (costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9); sim.tick = 12;
+    const M = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 } }), F = put(sim, 'tyrant', x + 450, y, 1, { set: { sex: 1 } });   // (out of her sight and smell, within her hearing)
+    for (const a of [M, F]) { a.energy = a.eMax; a.water = 1; a.tired = 0; } F.lastBred = -1e9;
+    let went = false; run(sim, 280, () => { M.energy = M.eMax; F.energy = F.eMax; M.water = F.water = 1; if (F.why === 37) went = true; return F.gravid > 0; });
+    return { went, mated: F.gravid > 0, d: dist(F, M), calls: sim.tally[M.k].calls[0] + sim.tally[M.k].calls[1] }; };
+  const on = go(), off = go({ callsADay: 0 });
+  assert.ok(on.calls >= 1, 'he called'); assert.ok(on.went, 'she heard him and went toward the call'); assert.ok(on.mated, 'and they mated');
+  assert.ok(!off.went && off.calls === 0, 'with no calls she had nothing to go by');
+});
+test('hunters hear a call too and come to see: that is what calling costs', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 9); sim.tick = 12;
+  const duck = put(sim, 'duckbill', x, y, 1, { set: { sex: 0 } }), rex = put(sim, 'tyrant', x + 340, y, 1);   // (out of its sight, within its hearing)
+  rex.energy = rex.eMax * 0.5; rex.water = 1; rex.tired = 0; duck.energy = duck.eMax; const d0 = dist(rex, duck);
+  rebuildFor(sim); makeCall(sim, duck, 1); rex.thinkAt = sim.tick;
+  let came = false; run(sim, 30, () => { duck.energy = duck.eMax; if (rex.why === 38) came = true; return false; });
+  assert.ok(came, 'the hunter set off toward the call'); assert.ok(dist(rex, duck) < d0 - 50, 'and came closer');
+});
+test('a herd animal that notices a hunter gives a warning call, and the herd mates that hear it grow watchful', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 9); sim.tick = 12;
+  const herd = []; for (let i = 0; i < 6; i++) herd.push(put(sim, 'duckbill', x + 50 * i, y, 1));
+  for (const a of herd) { a.energy = a.eMax; a.water = 1; a.tired = 0; }
+  const rex = put(sim, 'tyrant', x - 80, y, 1); rex.energy = rex.eMax * 0.3; rex.water = 1; rex.tired = 0;
+  run(sim, 8); const k = herd[0].k;
+  assert.ok(sim.tally[k].calls[2] >= 1, 'a warning call was given'); assert.ok(herd.slice(3).some((a) => a.wary > sim.tick - 8), 'herd mates out of sight of the hunter grew watchful');
+  assert.ok(sim.tally[k].calls[2] <= 3, 'one call, not one from every animal: ' + sim.tally[k].calls[2]);
+});
+test('a male without ground that hears a holder call keeps away if plainly weaker, and comes to challenge if he could win', () => {
+  const hear = (genes) => { const sim = stage(), [x, y] = landSpot(sim, 9); sim.tick = 12;
+    const A = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 }, genes: { territory: 0.35 } }); A.energy = A.eMax; A.water = 1; day(sim); assert.ok(A.ground);
+    A.state = 5; A.tired = 1.2; A.thinkAt = 1e9;   // (he calls in his sleep, as it were: only the listener's choice is tested)
+    const B = put(sim, 'tyrant', A.ground.x + 290, A.ground.y, 1, { set: { sex: 0, landless: true }, genes }); B.energy = B.eMax; B.water = 1; B.tired = 0; B.homeX = B.x; B.homeY = B.y; const h0 = Math.hypot(B.homeX - A.ground.x, B.homeY - A.ground.y);
+    rebuildFor(sim); makeCall(sim, A, 0); B.thinkAt = sim.tick; run(sim, 2);
+    return { challenged: B.target === A && B.state === 18, away: Math.hypot(B.homeX - A.ground.x, B.homeY - A.ground.y) - h0 }; };
+  const weak = hear({ attack: 0.1, size: 0.66 }), strong = hear({ attack: 1, size: 0.8 });
+  assert.ok(!weak.challenged && weak.away > 50, 'the weaker keeps away: his home moved ' + weak.away.toFixed(0) + ' farther off');
+  assert.ok(strong.challenged, 'the stronger comes to challenge');
 });

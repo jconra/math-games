@@ -20,7 +20,7 @@ export function makeSim(over) {
   const S = settingsWith(over), seed = S.seed | 0;
   const sim = {
     S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, S.world), T: tableWith(S.costs),
-    light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [], grounds: [],
+    light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [], grounds: [], calls: [], callN: 0,
     // the last few things worth telling (the page shows them as they happen)
     events: [], eventN: 0,
     // every species there has been in this run: the ones it started with, and any that split off later
