@@ -204,7 +204,7 @@ export const RECIPES = [
       { type: 'frond', on: 'dead', cell: 'fern', width: [0.4, 0.55], fold: 0.5, roll: 0.5, leaf: { a: '#4a3320', b: '#8a6a3c', c: '#4a3a22' } },
       { type: 'armour', on: 'trunk', n: 70, t: [0.3, 1.0], w: [0.06, 0.08], h: [0.1, 0.16], lift: [0.03, 0.05], tilt: [0.2, 0.1], topGrow: 0.5, topLift: 0.4 },
     ] },
-  { id: 'horsetail', label: 'Giant horsetail', family: 'Palms, ferns and cycads', height: 3.4, seedling: 0.12,
+  { id: 'horsetail', label: 'Giant horsetail', family: 'Palms, ferns and cycads', height: 3.4, seedling: 0.12, map: { stems: true },
     // a clump of green jointed stems, a ring of thin branchlets at every joint, a spore cone on the tallest
     wood: { bark: 'stem', a: '#6a9440', b: '#4a3a22' },
     leaf: { a: '#3f7a2c', b: '#8fbf4a', c: '#b89a5c' },
@@ -245,7 +245,7 @@ export const RECIPES = [
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }], shell: { n: 34, top: 0.96, span: 1.1, reach: [0.6, 0.95] }, apart: 0.1, twigWood: { bark: 'fibre', a: '#5a5148', b: '#8f8576' },
       r: [0.11, 0.17], count: 11, size: 0.25, flat: 0.9, turn: 0.7, cells: ['sage'], backCell: 'sage', backSize: 1.9, backAo: 0.38 }] },
-  { id: 'saguaro', label: 'Saguaro cactus', family: 'Desert', height: 9.2, seedling: 0.08,
+  { id: 'saguaro', label: 'Saguaro cactus', family: 'Desert', height: 9.2, seedling: 0.08, map: { stems: true },
     // a tall ribbed column with a rounded top, a few arms that leave level and turn straight up, spines down every rib
     wood: { bark: 'cactus', a: '#5b7650', b: '#e3dab6' },
     leaf: { a: '#3b2a14', b: '#f0c83a', c: '#f6f1dc' },
@@ -319,39 +319,7 @@ export const RECIPES = [
       { type: 'frond', on: 'stalk', cell: 'fern', from: 0.8, width: [0.2, 0.26], fold: 0.1, roll: 0.2 },
     ] },
 ];
-// ---------------------------------------------------------------- low-poly (RMRF's look): few big cards with bold pictures
-// (drawn with the 'low' style's atlas: the same recipe format, a chunky six-sided trunk, a limb into each of a few lobes)
-RECIPES.push(
-  { id: 'oakLow', label: 'Leaf tree, low-poly', family: 'Low-poly', style: 'low', low: true, height: 7.2,
-    // a few big faceted lumps of leaf on a chunky trunk and limbs, every face lit flat: low-poly on purpose
-    crown: { c: [0, 4.9, 0], r: [3.0, 2.3, 3.0] },
-    wood: { bark: 'stem', a: '#5a4634', b: '#5a4634' },
-    leaf: { a: '#2c5422', b: '#6a9a3a', c: '#4a3524' },
-    quality: { potato: 250, normal: 330, gaming: 420 },
-    axes: [
-      { tag: 'trunk', len: 3.0, r0: 0.3, r1: 0.22, flare: 1.8, segs: 3, sides: 6, strength: 0.3, wander: 0.04, lean: [0, 0.1] },
-      { tag: 'limb', on: 'trunk', n: 4, even: true, t: [0.8, 1], el: [0.3, 0.9], len: [1.7, 2.5], r0: 0.14, r1: 0.06, segs: 2, sides: 5, strength: 0.15, wander: 0.1, level: 1, keep: true },
-    ],
-    foliage: [{ type: 'blobs', on: [{ tag: 'limb', t: 1, up: 0.2 }, { tag: 'limb', t: 0.55, up: 0.5, s: 0.75 }, { tag: 'trunk', t: 1, up: 1.9, s: 1.15 }], r: [1.25, 1.65], flat: 0.8 }] },
-  { id: 'pineLow', label: 'Pine, low-poly', family: 'Low-poly', style: 'low', low: true, height: 9.6,
-    // faceted skirts stacked up the trunk, each over the top of the one below, so the trunk shows only at the bare foot
-    crown: { c: [0, 5.4, 0], r: [2.7, 4.4, 2.7] },
-    wood: { bark: 'stem', a: '#4a3626', b: '#4a3626' },
-    leaf: { a: '#1c4530', b: '#3f7a4c', c: '#3a2a1c' },
-    quality: { potato: 90, normal: 120, gaming: 150 },
-    axes: [{ tag: 'trunk', len: 8.4, r0: 0.22, r1: 0.03, flare: 1.6, segs: 3, sides: 6, strength: 0.4, wander: 0.01, stopAt: 0.45 }],
-    foliage: [{ type: 'cones', n: 6, y: [2.1, 7.5], radius: [2.55, 0.8], h: [2.7, 2.1], sides: 7 }] },
-  { id: 'palmLow', label: 'Palm, low-poly', family: 'Low-poly', style: 'low', low: true, height: 7.4, seedling: 0.2,
-    // a six-sided trunk, each frond one plain folded blade drawn to a point: faceted, nothing painted
-    wood: { bark: 'stem', a: '#8a7a62', b: '#8a7a62' },
-    leaf: { a: '#2c5c26', b: '#5f9a3a', c: '#4a3a22' },
-    quality: { potato: 150, normal: 260, gaming: 400 },
-    axes: [
-      { tag: 'trunk', len: 5.8, youngLen: 0.1, r0: 0.2, r1: 0.14, flare: 1.7, flareH: 3.5, roots: 0, segs: 4, sides: 6, strength: 0.14, wander: 0.02, lean: [0.2, 0.35] },
-      { tag: 'frond', on: 'trunk', n: 14, min: 5, place: 'random', t: [0.97, 1], azJitter: 0.6, el: [-0.1, 0.25], elRamp: [-0.5, 1.15, 1.3], len: [2.2, 3.4], tube: false, segs: 5, strength: 0, sag: [0.1, 0.2], wander: 0.03, level: 1, at: 0, full: 0.7 },
-    ],
-    foliage: [{ type: 'frond', on: 'frond', cell: 'palm', solid: true, width: [0.75, 1.0], fold: 0.6, roll: 0.3 }] },
-);
+// (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
 // Leaf colours measured against the reference photographs (kept outside the repository; reference/flora/MEASURES.md):
 // each plant drawn alone, the middle colour of its leaves compared by number with the middle colour of the real plant's
 // in its photograph, and the recipe's two leaf colours scaled until they agree. Written by the measuring rig.
