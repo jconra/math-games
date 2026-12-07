@@ -7,10 +7,10 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=6';
-import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=4';
+import { makePipeline, STAGES } from './pipeline.js?v=7';
+import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=5';
 import { makeMenus } from './windows.js';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=6';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=7';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -60,6 +60,9 @@ const WIN = {
     ['shapes.formSpires', 'Spires', 0, 1, 0.01, 1, 'How many small spires stand among the forms.', pct],
     ['shapes.formFloor', 'Floor height', 0, 0.6, 0.01, 1, 'How high the floor between the forms is (a share of the highest ground).', pct],
     ['shapes.formStand', 'Forms by width', 'toggle', null, null, 1, 'On: a form stands no taller than its width allows (the next slider), none is thinner than four cells, and thin spires stand up instead of sinking into pits. Off: every form, however thin, rises to the full height, as before (Buttes was tuned that way).'],
+    ['shapes.formInside', 'Forms clear of the edge', 'toggle', null, null, 1, 'With "Forms by width": a form that would reach the map\'s edge is left out, so the edge never cuts through a butte.'],
+    ['shapes.formSkirt', 'Skirt height', 0, 0.8, 0.01, 1, 'With "Forms by width": each form stands on a skirt sloping away from the foot of its wall, this share of the form\'s own height, at the angle fallen rock lies at (Crumble: "Scree stands"). 0%: sheer to the floor. For a hard cliff over a soft slope, as a real butte, set Rock: "Cap starts at" to the skirts\' top.', pct],
+    ['shapes.formLedge', 'Ledges', 0, 0.6, 0.01, 1, 'With "Forms by width": a step part-way up one side of each form, this share of the form\'s width (0%: none): a shoulder where plants can stand, and tops at mixed heights.', pct],
     ['shapes.formTall', 'Tall for its width', 1, 12, 0.5, 1, 'With "Forms by width": how many times its own width a form may stand. At 4, a form 30 m wide stands 120 m at most; wide ones reach the full height.', (v) => (+v).toFixed(1) + ' x'],
     ['shapes.spikeOn', 'Limit spikes', 'toggle', null, null, 1, 'On: nothing narrower than "Spike width" stands more than "Tallest spike" above the ground round it. Needles and sharp peaks are cut down; lower bumps, wide hills and mesas stay as they are. It works on the big shapes themselves, so it needs no rivers, weathering or crumbling.'],
     ['shapes.spike', 'Tallest spike', 5, 300, 5, 1, 'With "Limit spikes": how far a spike may stand above the ground round it.', m],
@@ -82,6 +85,7 @@ const WIN = {
     ['rock.patchSize', 'Patch size', 30, 3000, 10, 2, 'How big the patches are.', m],
     ['rock.joints', 'Cracks', 0, 1, 0.01, 2, 'Upright cracks that split the rock into columns; the water and the crumbling open them.', pct],
     ['rock.jointSize', 'Crack spacing', 8, 200, 1, 2, 'How far apart the cracks are.', m],
+    ['rock.trueBands', 'True band colours', 'toggle', null, null, 8, 'On: every soft band is a colour between "Soft bands" and "Stripes", and every hard band between "Hard bands" and "Stripes". Off, as the first starts were made: red, green and blue are mixed separately, so some bands come out a hue that was not picked (olive, lilac).'],
     ['rock.hardColour', 'Hard bands', 'colour', null, null, 8, 'The colour of the hard bands.'],
     ['rock.softColour', 'Soft bands', 'colour', null, null, 8, 'The colour of the soft bands.'],
     ['rock.stripeColour', 'Stripes', 'colour', null, null, 8, 'Mixed into the soft bands, more in some than others.'],
@@ -96,6 +100,7 @@ const WIN = {
     ['rivers.spread', 'Water gathers', 1, 12, 0.5, 3, 'Low: water spreads over every lower neighbour. High: it all goes the steepest way, in single channels.', x1],
     ['rivers.deposit', 'Silt settles', 0, 3, 0.05, 3, 'How readily the carried mud settles where the water slows (filling the valley floors).', x2],
     ['rivers.sedSoft', 'Silt softness', 1, 10, 0.1, 3, 'How much easier settled mud is to cut than rock.', x1],
+    ['rivers.uneven', 'Uneven wear', 0, 1, 0.01, 3, '0%: every bit of rock of one kind wears alike, and on a steep smooth face the rivers cut gullies a couple of cells apart, evenly, like the teeth of a comb (as the first starts were made). Higher: some ground wears faster than its neighbours, in broad patches and fine ones, so gullies come in mixed sizes at uneven spacing.', pct],
     ['rivers.edgeWear', 'Edges wear down', 'toggle', null, null, 3, 'On: the map\'s outermost row follows the ground just inside it down, so high ground at the border wears away with the land behind it. Off: the outermost row keeps its first height and can stand as a wall round the map (the three starts tuned before this keep it off).'],
   ] },
   rain: { label: 'Raindrops', stage: 4, on: 'rain.on', items: [
@@ -179,6 +184,7 @@ const WIN = {
     ['view.sat', 'Colour strength', 0, 1.5, 0.01, 0, 'How strong every colour is in the Shaded view: lower for quieter, greyer colours, higher for richer. The brightest reds are not a colour of their own: they are the rock\'s band colours on faces turned straight to the sun, where the strong light and the picture\'s contrast push the red up and the green and blue down (a face coloured 140, 68, 54 is drawn 166, 61, 41). Speckle does not reach steep faces, and Warm light makes the land less red, not more. At 60% those faces are back to about the colour picked.', pct],
     ['view.mist', 'Mist', 0, 1, 0.01, 0, 'Mist lying in the low ground: between pillars, in the valleys.', pct],
     ['view.mistTop', 'Mist reaches', 0.05, 1, 0.01, 0, 'How high up the land the mist reaches.', pct],
+    ['view.softEdges', 'Soft colour edges', 'toggle', null, null, 0, 'On: where two colours of the land meet (a pale cap against a red wall, green against sand) the edge is an uneven natural line. Off: the edge follows the cells, in saw-teeth and stair-steps (as the first starts were drawn).'],
     ['view.sideTex', 'Texture from the side', 'toggle', null, null, 0, 'The rock\'s texture laid on steep faces from the side, and a cliff coloured by its own bands wherever it is steep, so nothing is pulled into streaks down a face.'],
     ['view.warm', 'Warm light', 'toggle', null, null, 0, 'A warm sun (warmer low down), blue sky in the shade, light thrown back from the ground, a lavender haze starting nearer. Off: the whiter light of the first rounds.'],
     ['view.underCap', 'Shade under the cap', 'toggle', null, null, 0, 'A shaded band on the faces just under the cap rock, as if the cap hung out over it.'],
@@ -447,7 +453,7 @@ function draw() {
     // (a warm sun low down, whiter high up; lavender-blue haze; mist in the low ground; the cap's base for its shaded band)
     // (round 1's light where the warm light is off: a whiter sun, bluer-grey haze further out)
     sunCol: S.view.warm === false ? [1, 0.94, 0.84] : [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)],
-    haze: S.view.warm === false ? [0.70, 0.77, 0.86] : [0.68, 0.70, 0.86], warm: S.view.warm !== false, softLines: S.view.softLines !== false, sideTex: S.view.sideTex !== false, facets: S.crumble.facets !== false,
+    haze: S.view.warm === false ? [0.70, 0.77, 0.86] : [0.68, 0.70, 0.86], warm: S.view.warm !== false, softLines: S.view.softLines !== false, sideTex: S.view.sideTex !== false, softEdges: !!S.view.softEdges, facets: S.crumble.facets !== false,
     mist: S.view.mist || 0, sat: S.view.sat ?? 1, mistTop: (S.view.mistTop ?? 0.4) * S.height, capZ: S.view.underCap !== false && S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
     floor: blockFloor(out), strata: S.view.strata });
 }

@@ -8,8 +8,8 @@
 //   PL.boulders(S)         the boulders picked again from the fallen-rock map (their sliders need no new run)
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
-import * as SH from './shaders.js?v=4';
-import { rockBands, fillAndDrain, formTallShare, spikeReach, LUT_N } from './cpu.js?v=2';
+import * as SH from './shaders.js?v=5';
+import { rockBands, fillAndDrain, formTallShare, spikeReach, LUT_N } from './cpu.js?v=3';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
 
@@ -18,7 +18,7 @@ const hex3 = (h) => { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 2
 export function makePipeline(G) {
   const gl = G.gl;
   const P = {
-    base: G.prog(SH.BASE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), up: G.prog(SH.UP),
+    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
     dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
@@ -56,7 +56,8 @@ export function makePipeline(G) {
     return { ...common(n), uSeed: s.seed >>> 0, uHeight: S.height, uScale: s.scale, uRough: s.rough, uRidge: s.ridge, uWarp: s.on ? s.warp : 0,
       uPlateau: s.on ? s.plateau : 0, uLevels: s.levels, uHigh: s.high, uSteep: s.steep, uBumps: s.on ? s.bumps : 0, uBumpSize: s.bumpSize, uOutlets: s.on ? (s.outlets || 0) : 0, uFloor: s.floor ?? 0.05,
       uForms: s.on && s.forms ? 1 : 0, uFormSize: s.formSize || 400, uFormCount: s.formCount ?? 0.5, uFormSpread: s.formSpread ?? 0.6, uFormSpires: s.formSpires ?? 0.3, uFormFloor: s.formFloor ?? 0.08,
-      uFormStand: byWidth() ? 1 : 0, uFormTall: formTallShare(S), uCellFull: S.world / S.res, uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
+      uFormStand: byWidth() ? 1 : 0, uFormTall: formTallShare(S), uCellFull: S.world / S.res,
+      uFormInside: s.formInside ? 1 : 0, uFormLedge: s.formLedge || 0, uFormSkirt: s.formSkirt || 0, uSkirtTan: Math.tan(Math.min(60, Math.max(10, S.crumble.scree)) * Math.PI / 180) / Math.max(1, (1 - (s.formFloor ?? 0.08)) * S.height), uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
   };
   const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180), uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize, uPatch: r.patch || 0, uPatchSize: r.patchSize || 300 }; };
 
@@ -87,8 +88,10 @@ export function makePipeline(G) {
     G.copy(out, T); G.free(out);
     for (const t of made) G.free(t);
   }
+  // (the shapes' pass: the plain one, or the one for forms kept clear of the map's edge or standing on skirts)
+  const baseP = () => (byWidth() && (S.shapes.formInside || (S.shapes.formSkirt || 0) > 0 || (S.shapes.formLedge || 0) > 0) ? P.baseWide : P.base);
   function* stage1() {
-    G.run(P.base, [K.base], baseU(K.n));
+    G.run(baseP(), [K.base], baseU(K.n));
     if (spikesOn()) limitSpikesOn(K.base);
     yield K.n * K.n * 8;
   }
@@ -98,7 +101,7 @@ export function makePipeline(G) {
     const r = S.rock, H = S.height, lean = Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180) * S.world * 0.72;
     const zLo = -0.4 * H - 3 * r.wobble - lean, zHi = 1.4 * H + 3 * r.wobble + lean;
     return rockBands({ seed: (r.seed ?? S.shapes.seed) + 17, zLo, zHi, band: r.band, contrast: r.contrast, hardShare: r.hardShare, capZ: r.cap * H, capHard: r.capHard, capOn: r.on && r.capOn !== false,
-      layersOn: r.on, hardColour: r.hardColour, softColour: r.softColour, stripeColour: r.stripeColour, capColour: r.capColour });
+      layersOn: r.on, trueBands: !!r.trueBands, hardColour: r.hardColour, softColour: r.softColour, stripeColour: r.stripeColour, capColour: r.capColour });
   }
   function lutUpload(b) {
     const h = new Float32Array(LUT_N * 4); for (let i = 0; i < LUT_N; i++) h[i * 4] = b.hard[i];
@@ -127,7 +130,7 @@ export function makePipeline(G) {
         // (with the spikes limited, a coarse size is the finished shapes averaged down, so every size is the same land;
         // otherwise the shapes worked out at that size, as always)
         if (spikesOn()) { let src = K.base; for (let m = N / 2; m >= n; m /= 2) { const dst = m === n ? base : mk(m); G.run(P.halve, [dst], { uSrc: src }); src = dst; } }
-        else G.run(P.base, [base], baseU(n));
+        else G.run(baseP(), [base], baseU(n));
         G.run(P.rockf, [rockf], rockU(n));
       }
       let A = mk(n), B = mk(n), FA = mk(n), FB = mk(n);
@@ -150,11 +153,14 @@ export function makePipeline(G) {
       const steps = Math.max(8, Math.min(3000, Math.ceil(tau * n * Amax / R.cfl))), dt = tau / steps;
       const EU = { ...U, uRock: rockf, uDt: dt, uK: 1, uM: R.m, uNexp: R.n, uG: R.deposit, uGlake: 4, uKsed: R.sedSoft, uL2: S.world * S.world, uSea: 0, uIsland: S.shapes.island && S.shapes.on ? 1 : 0, uEdgeWear: R.edgeWear ? 1 : 0 };
       const FU = { ...U, uP: R.spread, uCellArea: cell * cell };
+      // (uneven wear: this size's map of how readily the rock wears, and the pass that uses it; even: the pass as it was)
+      const uneven = (R.uneven || 0) > 0, wearMap = uneven ? mk(n) : null, erodeP = uneven ? P.erodeUneven : P.erode;
+      if (uneven) { G.run(P.wear, [wearMap], { ...U, uSeed: (S.shapes.seed * 131 + 9) >>> 0, uUneven: R.uneven }); EU.uWear = wearMap; }
       for (let s = 0; s < steps; s++) {
         // (again every so often on the coarse sizes, where lakes still drain and move; the fine sizes only start with it)
         if (s > 0 && n <= 256 && s % R.refill === 0) { refill(); yield n * n * 40; }
         G.run(P.flow, [FB], { ...FU, uLand: A, uFlow: FA }); [FA, FB] = [FB, FA];
-        G.run(P.erode, [B], { ...EU, uLand: A, uFlow: FA }); [A, B] = [B, A];
+        G.run(erodeP, [B], { ...EU, uLand: A, uFlow: FA }); [A, B] = [B, A];
         live = { land: A, n, level: l + 1, levels: sizes.length, step: s, steps };
         yield n * n * 3;
       }
