@@ -335,7 +335,7 @@ export class Flora {
     mesh.place = (i, x, y, z, turn = 0, size = 1, tint = Math.random()) => {
       mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, turn), S.set(size, size, size)));
       const h = (n) => { const v = Math.sin((tint + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
-      vary[i * 4] = (h(1) - 0.5) * 0.3; vary[i * 4 + 1] = (h(2) - 0.5) * 0.3; vary[i * 4 + 2] = h(3) * h(3); vary[i * 4 + 3] = 0;
+      vary[i * 4] = (h(1) - 0.5) * 0.56; vary[i * 4 + 1] = (h(2) - 0.5) * 0.44; vary[i * 4 + 2] = h(3) * h(3); vary[i * 4 + 3] = 0;
       if (sh) sh.setMatrixAt(i, M.compose(P.set(x, y, z), ID, S.set(size, 1, size)));
     };
     mesh.placed = () => { mesh.instanceMatrix.needsUpdate = true; g.attributes.aVary.needsUpdate = true; if (sh) sh.instanceMatrix.needsUpdate = true; };

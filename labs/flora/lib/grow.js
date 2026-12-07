@@ -54,7 +54,7 @@ const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a
 
 // The quality tiers, as shares of the plant's full triangle count (a recipe may name its own counts in `quality`).
 export const TIERS = { potato: 0.1, normal: 0.42, gaming: 1 };
-export const COLOUR_VARY = 0.16;          // how far one copy of a plant may be lighter or darker than the next (growPlant's `vary` scales it; a recipe's `colourVary` sets its own)
+export const COLOUR_VARY = 0.3;          // how far one copy of a plant may be lighter or darker than the next (growPlant's `vary` scales it; a recipe's `colourVary` sets its own)
 export const MAP_TRIANGLES = 100;          // the Map tier (quality: 'map'): about this many triangles a tree, unless another number is asked
 
 // ------------------------------------------------------------------ the mesh being filled (or only counted)
@@ -713,7 +713,7 @@ function emitAll(geo, sk, d, uv) {
   for (const f of F.flowers) emitFlower(geo, f, d, uv, leaf, recipe);
   for (const s of F.stars) emitStars(geo, s, d, uv, leaf, recipe.height);
   // the flowers in the sockets: fewer of them as the detail drops, and each one simpler the smaller it is on its plant
-  const keepBlooms = lerp(0.3, 1, smooth(0, 0.6, d)), T = { tones }, growB = Math.min(1.5, Math.pow(keepBlooms, -0.35)), many = F.blooms.length > 36 ? clamp(36 / F.blooms.length, 0.25, 1) : 1;
+  const keepBlooms = lerp(0.3, 1, smooth(0, 0.6, d)), T = { tones }, growB = Math.min(1.5, Math.pow(keepBlooms, -0.35)), many = F.blooms.length > 36 ? clamp(36 / F.blooms.length, 0.1, 1) : 1;
   for (const b of F.blooms) { if (b.order >= keepBlooms && F.blooms.length > 3) continue; const bd = d * clamp(b.size / (0.03 * recipe.height + 0.02), 0.25, 1); emitHead(geo, T, b.fl, growB > 1.01 ? { ...b, size: b.size * growB } : b, b.order / keepBlooms > many ? Math.min(bd, 0.55) : bd, uv); }          // (of a great many heads only some are modelled petal by petal; the rest are cards)
   geo.noFade = false;
   for (const s of F.stalks) emitTube(geo, s, 3, 1, recipe);
@@ -809,7 +809,7 @@ function skeleton(recipe, seed, growth, bloom) {
 // For the tests and the lab: does every clump have wood to grow from, and every limb end its leaves?
 //   -> { clumps, floating (clumps with no wood within reach), bareTips (limb or twig ends with no clump), twigs (added to reach clumps) }
 export function crownCheck(recipe, seed = 1) {
-  const sk = skeleton(recipe, seed, 1), tubes = sk.ax.all.filter((A) => A.rule.tube !== false), cs = sk.F.centres;
+  const sk = skeleton(recipe, seed, 1), tubes = sk.ax.all.filter((A) => A.rule.tube !== false), cs = sk.F.centres.filter((c) => !c.blossom);          // (the leaf masses; blossom lumps are the flower socket's)
   let floating = 0, bareTips = 0;
   for (const c of cs) { let bd = Infinity; for (const A of tubes) for (const q of A.pts) bd = Math.min(bd, len(sub(q, c.p))); if (bd > c.r * 0.45) floating++; }
   if (cs.some((c) => c.rule.type === 'clumps')) for (const A of tubes) { if (A.level < 1 || A.rule.bare) continue; const tip = A.pts[A.pts.length - 1]; if (!cs.some((c) => len(sub(c.p, tip)) < c.r * 0.95)) bareTips++; }
@@ -892,14 +892,15 @@ export function growPlant(recipe, opts = {}) {
     if (mapForm(sk) && countTriangles(sk, 0) > want * 1.1) asMap = want;          // (a small plant that is already cheaper than that stays as its own least)
   }
   else if (opts.triangles != null) detail = detailFor(sk, opts.triangles);
-  else { const q = opts.quality || 'normal', named = recipe.quality && recipe.quality[q]; detail = q === 'gaming' && !named ? 1 : detailFor(sk, named ?? full * (TIERS[q] ?? TIERS.normal)); }
+  else { const q = opts.quality || 'normal', named = recipe.quality && recipe.quality[q]; detail = q === 'gaming' && !named ? 1 : detailFor(sk, named ?? full * (TIERS[q] ?? TIERS.normal));
+    if (recipe.flowers && !named && q !== 'gaming') detail = Math.min(detail, q === 'potato' ? 0.2 : 0.5); }          // (below the top tier a flowering plant's heads are cards, never modelled petal by petal: the dial stops short of that)
   const geo = new Geo(false); geo.S = sk.size;
   if (asMap) emitMap(geo, sk, asMap, uv); else emitAll(geo, sk, detail, uv);
   // ---- no two copies one colour: by its seed a plant is a little darker or lighter, and a little warmer or greyer. Its
   // wood (bark, old leaf bases) and its leaves and flowers each draw their own, so a stand of one kind is never one colour.
   const cv = (opts.vary ?? 1) * (recipe.colourVary ?? COLOUR_VARY);
   if (cv > 0) {
-    const Rc = stream(hash(seed, 211)), draw = (m) => ({ k: 1 + cv * m * Rc.range(-1, 1), w: cv * 0.35 * Rc.range(-1, 1), g: cv * 0.8 * Rc() * Rc() }), leafS = draw(1), barkS = draw(1.7);          // (bark differs more from tree to tree than leaves do)
+    const Rc = stream(hash(seed, 211)), draw = (m) => ({ k: 1 + cv * m * Rc.range(-1, 1), w: cv * 0.35 * Rc.range(-1, 1), g: cv * 0.8 * Rc() * Rc() }), leafS = draw(1), barkS = draw(1.3);          // (bark differs more from tree to tree than leaves do)
     for (let i = 0; i < geo.n; i++) { const s = geo.w[i * 4 + 3] >= 200 ? barkS : leafS, o = i * 4; for (const arr of [geo.a, geo.b, geo.c]) { const ch = [arr[o] * (1 + s.w), arr[o + 1], arr[o + 2] * (1 - s.w)], lum = 0.3 * ch[0] + 0.59 * ch[1] + 0.11 * ch[2]; for (let q = 0; q < 3; q++) arr[o + q] = clamp(Math.round((ch[q] + (lum - ch[q]) * s.g) * s.k), 0, 255); } }
   }
   // ---- bounds, and the bend-in-the-wind weight (it grows with height)

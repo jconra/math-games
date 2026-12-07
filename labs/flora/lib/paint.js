@@ -613,7 +613,7 @@ function petalsPaint(g, rand, w, h) {
     const edge = (t) => { const b = Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.84)), tipKind === 'point' ? 0.9 : 0.55); return hw * (tipKind === 'ray' ? Math.min(1, 0.45 + t * 2.2) * (t > 0.9 ? 1 - (t - 0.9) * 4 : 1) : b); };
     const path = () => { g.beginPath(); g.moveTo(cx, foot); for (let k = 1; k <= 24; k++) { const t = k / 24; g.lineTo(cx - edge(t), foot - L * t); } if (tipKind === 'notch') g.lineTo(cx, foot - L * 0.86); for (let k = 24; k >= 1; k--) { const t = k / 24; g.lineTo(cx + edge(t), foot - L * t); } g.closePath(); };
     g.save(); path(); g.clip();
-    const grad = g.createLinearGradient(0, foot, 0, top); grad.addColorStop(0, enc(0.36, 0)); grad.addColorStop(0.35, enc(0.56, 0.45)); grad.addColorStop(1, enc(0.66, 1)); g.fillStyle = grad; g.fillRect(x0, y0, cw, ch);          // (deeper at the foot; at the tip its own colour, never a glare)
+    const grad = g.createLinearGradient(0, foot, 0, top); grad.addColorStop(0, enc(0.33, 0)); grad.addColorStop(0.35, enc(0.5, 0.45)); grad.addColorStop(1, enc(0.59, 1)); g.fillStyle = grad; g.fillRect(x0, y0, cw, ch);          // (deeper at the foot; at the tip its own colour, never a glare)
     g.lineCap = 'round';
     for (let k = 0; k < 15; k++) { const a = (k / 14 - 0.5) * (tipKind === 'ray' ? 0.25 : 1.1), len = L * (0.55 + rand() * 0.4); g.strokeStyle = enc(0.46 + rand() * 0.12, 0.5 + rand() * 0.3, 0, 0.5); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx, foot); g.quadraticCurveTo(cx + Math.sin(a) * len * 0.3, foot - len * 0.5, cx + Math.sin(a) * len * 0.9, foot - len); g.stroke(); }
     if (streaks) for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 0.9, len = L * (0.3 + rand() * 0.2); g.strokeStyle = enc(0.5, 0.2, 1, 0.6); g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx + Math.sin(a) * len * 0.8, foot - len); g.stroke(); }
@@ -659,7 +659,7 @@ function blossomPaint(g, rand, w, h, low, o = {}) {
   for (let k = 0; k < (o.buds ?? 5); k++) { const a = rand() * TAU, d = S * (o.reach ?? 0.37) * (0.8 + rand() * 0.3), x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.92, rb = r * (0.3 + rand() * 0.16);
     g.strokeStyle = enc(0.4, 0.3, 1); g.lineWidth = Math.max(1, r * 0.07); g.beginPath(); g.moveTo(x, y); g.lineTo(w / 2 + (x - w / 2) * 0.55, h / 2 + (y - h / 2) * 0.55); g.stroke();
     g.fillStyle = enc(0.5 + rand() * 0.1, 0.02); g.beginPath(); g.ellipse(x, y, rb, rb * 1.25, a + 1.57, 0, TAU); g.fill(); g.fillStyle = enc(0.62, 0.3, 0, 0.5); g.beginPath(); g.ellipse(x - rb * 0.2, y - rb * 0.25, rb * 0.4, rb * 0.55, a + 1.57, 0, TAU); g.fill(); }
-  for (const f of list) flowerTop(g, rand, f.x, f.y, r * f.k * (low ? 1.2 : 1), { n: 5, notch: o.notch !== false, lum: (0.4 + 0.24 * Math.pow(f.depth, 0.8)) * (o.lum ?? 1), squash: 0.72 + 0.28 * rand(), mid: 0.2, dots: low ? 0 : 8 });
+  for (const f of list) flowerTop(g, rand, f.x, f.y, r * f.k * (low ? 1.2 : 1), { n: 5, notch: o.notch !== false, lum: (0.33 + 0.22 * Math.pow(f.depth, 0.8)) * (o.lum ?? 1), squash: 0.72 + 0.28 * rand(), mid: 0.2, dots: low ? 0 : 8 });
 }
 // a flat head of many tiny flowers packed edge to edge: a shaded layer below, a lit layer on top, each floret five round
 // rays and a pale middle
@@ -667,7 +667,7 @@ function corymbPaint(g, rand, w, h, low) {
   const S = Math.min(w, h), lobes = [{ x: w / 2, y: h / 2, r: S * 0.27 }], a0 = rand() * TAU;
   for (let i = 0; i < 7; i++) { const a = a0 + i / 7 * TAU + (rand() - 0.5) * 0.5, d = S * (0.24 + rand() * 0.07); lobes.push({ x: w / 2 + Math.cos(a) * d, y: h / 2 + Math.sin(a) * d, r: S * (0.13 + rand() * 0.05) }); }
   const inside = (x, y, shrink) => lobes.some((l) => Math.hypot(x - l.x, y - l.y) < l.r - shrink);
-  for (const [layer, n, rr, lum] of [[0, 150, 0.036, 0.36], [1, 190, 0.04, 0.56]]) {
+  for (const [layer, n, rr, lum] of [[0, 150, 0.036, 0.32], [1, 190, 0.04, 0.52]]) {
     const pts = [];
     for (let i = 0, tries = 0; i < n && tries < 6000; tries++) { const x = rand() * w, y = rand() * h, r = S * rr * (0.85 + rand() * 0.3); if (!inside(x, y, r * 1.1) || pts.some((q) => Math.hypot(q[0] - x, q[1] - y) < r * (layer ? 1.55 : 1.2))) continue; pts.push([x, y, r]); i++; }
     for (const [x, y, r] of pts) flowerTop(g, rand, x, y, r * (low ? 1.3 : 1), { n: 5, wide: 1.25, lum: lum * (0.92 + rand() * 0.16), mid: 0.34, dots: 0, squash: 1 });
@@ -759,7 +759,7 @@ function petals2Paint(g, rand, w, h) {
     const edge = (t) => hw * o.edge(t);
     const path = () => { g.beginPath(); g.moveTo(cx, foot); for (let k = 1; k <= 30; k++) { const t = k / 30; g.lineTo(cx - edge(t), foot - L * t * (o.top ? o.top(-1, t) : 1)); } for (let k = 30; k >= 1; k--) { const t = k / 30; g.lineTo(cx + edge(t), foot - L * t * (o.top ? o.top(1, t) : 1)); } g.closePath(); };
     g.save(); path(); g.clip();
-    const st = o.stops || [[0, 0.36, 0], [0.35, 0.56, 0.45], [1, 0.66, 1]], grad = g.createLinearGradient(0, foot, 0, top); for (const [at, lum, yel, third] of st) grad.addColorStop(at, enc(lum, yel, third || 0)); g.fillStyle = grad; g.fillRect(x0, y0, cw, ch);
+    const st = o.stops || [[0, 0.33, 0], [0.35, 0.5, 0.45], [1, 0.59, 1]], grad = g.createLinearGradient(0, foot, 0, top); for (const [at, lum, yel, third] of st) grad.addColorStop(at, enc(lum, yel, third || 0)); g.fillStyle = grad; g.fillRect(x0, y0, cw, ch);
     g.lineCap = 'round';
     for (let k = 0; k < 13; k++) { const a = (k / 12 - 0.5) * (o.fan ?? 1.0), len = L * (0.55 + rand() * 0.4); g.strokeStyle = enc(0.44 + rand() * 0.12, 0.5 + rand() * 0.3, 0, o.veins ?? 0.45); g.lineWidth = 1.1; g.beginPath(); g.moveTo(cx, foot); g.quadraticCurveTo(cx + Math.sin(a) * len * 0.3, foot - len * 0.5, cx + Math.sin(a) * len * 0.9, foot - len); g.stroke(); }
     if (o.over) o.over(cx, foot, top, L, hw);
@@ -774,8 +774,8 @@ function petals2Paint(g, rand, w, h) {
   cell(1, 0, { half: 0.44, edge: round(0.42), stops: [[0, 0.4, 0], [0.3, 0.52, 0.25], [0.7, 0.62, 0.8], [1, 0.66, 1]], fan: 0.8, veins: 0.3,
     over: (cx, foot, top, L, hw) => { const gr = g.createLinearGradient(0, foot, 0, top); gr.addColorStop(0, enc(0.44, 0, 0, 0.95)); gr.addColorStop(0.75, enc(0.56, 0.3, 0, 0)); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, foot - L * 0.3, hw * 0.5, L * 0.5, 0, 0, TAU); g.fill(); } });
   // a lip: a broad lower petal, a pale throat at its foot with dark honey lines fanning out (violet, pansy)
-  cell(2, 0, { half: 0.44, edge: round(0.5), stops: [[0, 0.7, 0.0], [0.2, 0.62, 0.05], [0.4, 0.5, 0.8], [1, 0.56, 1]], veins: 0.2,
-    over: (cx, foot, top, L, hw) => { for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 1.0, len = L * (0.42 + 0.16 * Math.cos(a * 2)); g.strokeStyle = enc(0.2, 1, 0, 0.9); g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.sin(a) * L * 0.12, foot - L * 0.14); g.lineTo(cx + Math.sin(a) * len, foot - len); g.stroke(); } } });
+  cell(2, 0, { half: 0.44, edge: round(0.5), stops: [[0, 0.6, 0.5, 1], [0.16, 0.6, 0.6, 1], [0.36, 0.48, 0.85, 0], [1, 0.56, 1, 0]], veins: 0.2,
+    over: (cx, foot, top, L, hw) => { for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 1.0, len = L * (0.42 + 0.16 * Math.cos(a * 2)); g.strokeStyle = enc(0.14, 1, 0, 0.9); g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.sin(a) * L * 0.12, foot - L * 0.14); g.lineTo(cx + Math.sin(a) * len, foot - len); g.stroke(); } } });
   // a five-petal flower from above, a rose from above, a pompom from above: one card of these is a whole head when it is small on the screen
   flowerTop(g, rand, cw * 3.5, ch * 0.5, cw * 0.46, { n: 5, notch: true, lum: 0.6, mid: 0.2, dots: 12, squash: 1 });
   for (let ring = 0; ring < 5; ring++) flowerTop(g, rand, cw * 0.5, ch * 1.5, cw * 0.46 * (1 - 0.19 * ring), { n: 8 - ring, wide: 1.55, lum: 0.62 * (1 - 0.1 * ring), middle: false, squash: 1 });
@@ -821,7 +821,7 @@ function headsPaint(g, rand, w, h, low) {
   inCell(2, 0, h, (W, H) => { const cx = W / 2;
     g.strokeStyle = G(0.4); g.lineWidth = W * 0.06; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, H * 0.3); g.stroke();
     const n = 34, list = []; for (let k = 0; k < n; k++) list.push({ t: k / (n - 1), z: rand() }); list.sort((a, b) => a.z - b.z);
-    for (const b of list) { const y0 = H * (0.97 - 0.62 * b.t), a = (rand() - 0.5) * (1.5 - 0.7 * b.t), len = H * (0.26 + 0.14 * rand()) * (0.75 + 0.4 * b.t), ex = cx + Math.sin(a) * len * 0.75, ey = y0 - Math.cos(a) * len, mx = cx + Math.sin(a) * len * 0.5, my = y0 - len * 0.35, lum = 0.4 + 0.26 * b.z;
+    for (const b of list) { const y0 = H * (0.97 - 0.62 * b.t), a = (rand() - 0.5) * (1.5 - 0.7 * b.t), len = H * (0.26 + 0.14 * rand()) * (0.75 + 0.4 * b.t), ex = cx + Math.sin(a) * len * 0.75, ey = y0 - Math.cos(a) * len, mx = cx + Math.sin(a) * len * 0.5, my = y0 - len * 0.35, lum = 0.34 + 0.22 * b.z;
       const pts = bez([cx, y0], [mx, my], [ex, ey], 9), green = Math.max(0, 0.75 - b.t * 0.9);
       g.fillStyle = enc(lum * 0.7, 0.2); ribbon(g, pts, (t) => W * 0.085 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)), 0.6) + 1);
       g.fillStyle = enc(lum, 0.55 + 0.45 * b.z); ribbon(g, pts, (t) => W * 0.07 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)), 0.6));
@@ -834,9 +834,9 @@ function headsPaint(g, rand, w, h, low) {
     for (const b of list) { const s = W * 0.19 * (1 - 0.5 * Math.pow(b.t, 2.2)), x = cx + b.u * W * 0.3 * (1 - 0.35 * b.t), y = H * (0.9 - 0.84 * b.t) + (rand() - 0.5) * 4;
       g.strokeStyle = G(0.44); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, y - s * 1.3); g.lineTo(x, y - s * 0.9); g.stroke();
       g.fillStyle = enc(0.3, 0.1); g.beginPath(); g.ellipse(x, y + s * 0.08, s * 0.82, s * 1.12, 0, 0, TAU); g.fill();
-      const gr = g.createRadialGradient(x - s * 0.25, y - s * 0.3, s * 0.1, x, y, s * 1.1); gr.addColorStop(0, enc(0.68, 1)); gr.addColorStop(0.6, enc(0.56, 0.7)); gr.addColorStop(1, enc(0.4, 0.15)); g.fillStyle = gr;
+      const gr = g.createRadialGradient(x - s * 0.25, y - s * 0.3, s * 0.1, x, y, s * 1.1); gr.addColorStop(0, enc(0.6, 1)); gr.addColorStop(0.6, enc(0.48, 0.7)); gr.addColorStop(1, enc(0.3, 0.1)); g.fillStyle = gr;
       g.beginPath(); g.moveTo(x, y - s); g.bezierCurveTo(x + s * 1.0, y - s * 0.9, x + s * 0.95, y + s * 0.6, x, y + s * 1.12); g.bezierCurveTo(x - s * 0.95, y + s * 0.6, x - s * 1.0, y - s * 0.9, x, y - s); g.fill();
-      g.strokeStyle = enc(0.42, 0.3, 0, 0.6); g.lineWidth = 1.2; for (const q of [-0.4, 0.38]) { g.beginPath(); g.moveTo(x + q * s * 0.3, y - s * 0.9); g.quadraticCurveTo(x + q * s * 1.6, y, x + q * s * 0.2, y + s * 1.05); g.stroke(); } } });
+      g.strokeStyle = enc(0.26, 0.2, 0, 0.75); g.lineWidth = 1.5; for (const q of [-0.4, 0.38]) { g.beginPath(); g.moveTo(x + q * s * 0.3, y - s * 0.9); g.quadraticCurveTo(x + q * s * 1.6, y, x + q * s * 0.2, y + s * 1.05); g.stroke(); } } });
   // 4, top half: a flat-topped head from the side: packed florets over a fan of forked stalks
   inCell(4, 0, h / 2, (W, H) => { const cx = W / 2;
     for (let k = 0; k < 9; k++) { const u = k / 8 * 2 - 1, x = cx + u * W * 0.4, y = H * (0.3 + 0.07 * u * u); g.strokeStyle = G(0.42 + rand() * 0.1); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, H); g.quadraticCurveTo(cx + u * W * 0.1, H * 0.62, x, y); g.stroke(); }
