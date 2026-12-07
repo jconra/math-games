@@ -679,10 +679,12 @@ function emitAll(geo, sk, d, uv) {
   const { recipe, ax, F, crown } = sk, leaf = recipe.leaf || {}, low = recipe.low;
   const frac = (v) => v - Math.floor(v), step = (x, key) => Math.floor(x + frac(key * 7.13 + 0.37));          // (rounded up for some and down for others, so the count moves in small steps)
   const sidesFor = (A) => { const base = A.rule.sides ?? (A.level === 0 ? 10 : A.level === 1 ? 6 : A.rad[0] > 0.05 ? 4 : 3); return A.level === 0 ? Math.max(Math.min(base, 5), Math.round(base * lerp(0.36, 1, d))) : Math.max(3, step(base * lerp(0.36, 1, d), A.phase)); };
+  const keepCards0 = lerp(low ? 0.2 : 0.035, 1, Math.pow(d, 1.5)), keepBlooms0 = F.blooms && F.blooms.length > 3 ? lerp(0.3, 1, smooth(0, 0.6, d)) : 2;
   for (const A of ax.all) {
     if (A.rule.tube === false) continue;
     const keep = A.level === 0 || A.rule.keep ? 1 : A.level === 1 ? smooth(0.05, 0.28, d) : smooth(0.3, 0.62, d);
-    if (A.order * 0.999 >= keep && A.level > 0) continue;
+    const carries = (A.flCard != null && (A.flCard < keepCards0 * 1.15 || A.flCard <= 0.06)) || (A.flHead != null && A.flHead < keepBlooms0);          // (nothing floats: wood that carries a flower being drawn is drawn, at every tier)
+    if (A.order * 0.999 >= keep && A.level > 0 && !carries) continue;
     emitTube(geo, A, sidesFor(A), lerp(A.level === 0 ? 0.45 : 0.3, 1, d), recipe);
   }
   // cards: fewer and bigger as the detail drops, the outer ones kept longest; cupped only near full detail
@@ -765,7 +767,8 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
           const r = puff * Rq.range(0.8, 1.25) * (q ? 0.85 : 1), i0 = F.cards.length;
           clump(Rq, F.cards, p, r, rule, cr);
           let first = 2; for (let i = i0; i < F.cards.length; i++) { F.cards[i].blossom = true; F.cards[i].bright = sock.bright ?? 0.62; F.cards[i].col = [F.cards[i].col[0] * 0.5, F.cards[i].col[1] * 0.6]; first = Math.min(first, F.cards[i].order); }
-          if (m) F.stalks.push(spur(p0, p, Math.max(0.003, H * 0.0012), A.rule.wood, hash(A.id, 137, q), first));          // (set out on a leaf mass, it is joined to its twig by a spur, drawn whenever any of its cards is)
+          if (m) F.stalks.push(spur(p0, p, Math.max(0.003, H * 0.0012), A.rule.wood, hash(A.id, 137, q), first));
+          for (let P = A; P && P.pts; P = P.parent) P.flCard = Math.min(P.flCard ?? 2, first);          // (the twig, and the wood it grows from, is drawn whenever its blossom is)          // (set out on a leaf mass, it is joined to its twig by a spur, drawn whenever any of its cards is)
           F.centres.push({ p, r, rule, cr, key: hash(A.id, 131, q), own: true, blossom: true });
         }
       }
@@ -787,7 +790,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
           end = { p, d: dq, at: (t) => add(pointOn(A, t), j), dirAt: (t) => dirOn(A, Math.min(0.999, t)), len: A.span, r: A.rad ? A.rad[A.rad.length - 1] : 0.004, key: (A.id * 13 + q * 977) >>> 0 };
         }
         // (root: the wood this head grows from; via: the point its own little stalk leaves from, where the carry sets it off the stem)
-        for (const h of carry(f, end, stage, stream(hash(seed, 109, A.id, si, q)))) F.blooms.push({ ...h, fl: f, order: (hash(h.key, 113) >>> 0) / 4294967296, root: off ? tip : null, via: h.from ? (off ? end.p : h.from) : null, endKey: end.key, out: end.d, wood: A.rule.wood });          // (its own place in the queue: as the detail drops, flowers go one by one, not a stem at a time)
+        for (const h of carry(f, end, stage, stream(hash(seed, 109, A.id, si, q)))) F.blooms.push({ ...h, fl: f, order: (hash(h.key, 113) >>> 0) / 4294967296, root: off ? tip : null, via: h.from ? (off ? end.p : h.from) : null, endKey: end.key, out: end.d, wood: A.rule.wood, axis: A });          // (its own place in the queue: as the detail drops, flowers go one by one, not a stem at a time)
       }
     }
     // NOTHING FLOATS, AND NO LEAF GOES THROUGH A FLOWER. Every head stands clear of the leaves (a leaf card it would sit
@@ -815,7 +818,8 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
     }
     const stemR = Math.max(0.0012, f.size * 0.022), joined = new Set();
     for (const b of mineB) {
-      b.links = [];
+      for (let P = b.axis; P && P.pts; P = P.parent) P.flHead = Math.min(P.flHead ?? 2, b.order);          // (the stem a head grows from is drawn whenever the head is)
+      b.axis = null; b.links = [];
       if (b.via && b.root && len(sub(b.via, b.root)) > f.size * 0.1 && !joined.has(b.endKey)) { joined.add(b.endKey); b.links.push(spur(b.root, b.via, stemR * 1.4, sock.stemWood || b.wood, b.key, 0)); }
       const from = b.via || b.root; if (from && len(sub(b.p, from)) > f.size * 0.06) b.links.push(spur(from, b.p, stemR, sock.stemWood || b.wood, b.key + 1, 0));
     }
