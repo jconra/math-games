@@ -15,6 +15,7 @@ import { inherit, distance } from './genetics.js?v=7';
 import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=7';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
+const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
 // (the buckets around an animal, nearest first: [dx, dy, ring] for every bucket within five)
 const RING = (() => { const r = []; for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) r.push([dx, dy, Math.max(Math.abs(dx), Math.abs(dy)), dx * dx + dy * dy]); r.sort((p, q) => p[2] - q[2] || p[3] - q[3] || p[1] - q[1] || p[0] - q[0]); return Int8Array.from(r.flatMap((p) => [p[0], p[1], p[2]])); })();
 // how fast it goes, as `pace`: up to 1 is a share of its walk (0.7 a stroll, 1 a walk); from 1 to 2 it runs, 2 being
@@ -202,12 +203,15 @@ function think(sim, a) {
     // That is what a fierce defence of young costs: a parent that turns on a hunter stronger than itself gets hurt)
     else if (b.state === FIGHT && b.target === a && itsHit > 0.03 && d < 70) { if (a.health * a.strike / b.tough <= 1.3 * b.health * b.strike / a.tough) { const u = 0.5 + 0.5 * (1 - d / 70) + (itsHit > myHit ? 0.3 : 0); if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; } } }
     // (and it gives a WIDE BERTH to any armed animal that would stand its ground and get the better of it, grown or
-    // not, unless that is what it is hunting. How wide is its own to inherit: its Caution widens it, its Boldness
-    // narrows it, by the same measure as the distance at which it runs from a hunter. The timid lose the carcass
-    // that lies beside a horned herd; the bold are gored. It walks round such an animal where it can: see goTo)
-    else if (b !== prevT && itsHit > 0.08 && itsHit > myHit * 1.3 && b.g[G.boldness] > 0.5 && (b.grow >= 1 || b.m > a.m * 2)) {
-      const berth = T.berth * (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]);
-      if (d < berth) { if (d < shunD) { shunD = d; a.shun = b; a.shunR = berth; } const u = (1 - d / berth) * (0.55 + 0.8 * g[G.caution]) + 0.2; if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; } }
+    // not, unless that is what it is hunting. Such an animal turns on whatever comes within TURN_AT of it. How much
+    // farther off than that an animal keeps is its own to inherit: its Caution widens the berth, its Boldness narrows
+    // it, from no margin at all up to `berth` times that distance. The timid lose the carcass that lies beside a
+    // horned herd; the bold are gored. It walks round such an animal where it can (see goTo), and starts to swing
+    // wide as far ahead as it will walk before it next looks about)
+    else if (T.berth > 0 && b !== prevT && itsHit > 0.08 && itsHit > myHit * 1.3 && b.g[G.boldness] > 0.5 && (b.grow >= 1 || b.m > a.m * 2)) {
+      const berth = TURN_AT * (1 + (T.berth - 1) * g[G.caution] * (1 - 0.4 * g[G.boldness])), ahead = a.v * 5;
+      if (d < berth + ahead && d < shunD) { shunD = d; a.shun = b; a.shunR = berth; }
+      if (d < berth) { const u = 0.25 + 0.4 * (1 - d / berth); if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; } }
     }
     // prey for it: can it catch it, can it bring it down, will it get hurt, is it worth it
     if (canHunt && myHit * packK > 0.015 && b.m > a.m * 0.004) {
@@ -270,7 +274,7 @@ function think(sim, a) {
     const tt = threat.target, hunting = threat.state === CHASE || threat.state === STALK;
     // (DEFENCE OF YOUNG, a gene of its own: how fiercely a parent with young at its side turns on a threat, and from how far)
     const guard = a.dependents > 0 ? g[G.defence] : 0;
-    const pressing = (hunting && (tt === a || (tt !== null && tt.momRef === a && guard > 0.3) || threatD < 45)) || (threatD < (guard > 0.3 ? 14 + 50 * guard : 14) && threat.state !== REST && threat.state !== FEED && threat.state !== FLEE);
+    const pressing = (hunting && (tt === a || (tt !== null && tt.momRef === a && guard > 0.3) || threatD < 45)) || (threatD < (guard > 0.3 ? TURN_AT + 50 * guard : TURN_AT) && threat.state !== REST && threat.state !== FEED && threat.state !== FLEE);
     if (!turned && pressing && (adult || a.m > threat.m * 2) && myHit > 0.04 && (g[G.boldness] > 0.5 || guard > 0.3) && (a.vtop * a.slow < threat.vtop * threat.slow * 1.15 || guard > 0.3 || a.wind < 0.2 || g[G.boldness] > 0.75)) { stand = true; whyFear = guard > 0.3 ? 9 : 8; if (threatD > (guard > 0.3 ? Math.max(45, 14 + 50 * guard) : 45)) uFear *= 0.25; }
     else if (!pressing && !turned && uFear > 0.3 && g[G.boldness] > 0.5 && myHit > 0.04) uFear = 0.3;
   } else if (a.hitBy !== null && a.hitBy.alive && tick - a.hitAt < 6 && a.hitBy.lin !== a.lin) {
@@ -529,7 +533,7 @@ function goTo(sim, a, tx, ty, pace) {
   const s = a.shun;
   if (s !== null && s.alive) {
     const sx = s.x - a.x, sy = s.y - a.y, sd = Math.sqrt(sx * sx + sy * sy);
-    if (sd < a.shunR && sd < d) { const to = Math.atan2(sy, sx); let off = want - to; while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI; if (off < 1.6 && off > -1.6) want = to + (off >= 0 ? 1.6 : -1.6); }
+    if (sd < a.shunR + a.v && sd < d) { const to = Math.atan2(sy, sx); let off = want - to; while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI; if (off < 1.6 && off > -1.6) want = to + (off >= 0 ? 1.6 : -1.6); }
   }
   steer(sim, a, want, pace, d);
   return d;

@@ -486,7 +486,8 @@ test('a young hunter walks round an armed calf that would get the better of it; 
 });
 test('how wide a berth is inherited: the cautious keep farther off than the bold', () => {
   const timid = pastTheCalf(null, { caution: 0.9, boldness: 0.1 }), bold = pastTheCalf(null, { caution: 0.05, boldness: 0.95 });
-  assert.ok(timid.nearest > bold.nearest + 20, `nearest to the calf: the cautious one ${timid.nearest.toFixed(0)}, the bold one ${bold.nearest.toFixed(0)}`);
+  assert.ok(timid.nearest > bold.nearest + 10, `nearest to the calf: the cautious one ${timid.nearest.toFixed(0)}, the bold one ${bold.nearest.toFixed(0)}`);
+  assert.ok(timid.nearest < 80, 'but no animal keeps farther than the old rule\'s 50 units or so: ' + timid.nearest.toFixed(0));
 });
 
 // ---------------------------------------------------------------- water from food ----
