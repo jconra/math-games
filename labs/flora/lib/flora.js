@@ -15,11 +15,11 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS } from './cells.js';
-import { paintAtlas, paintBark, paintGround } from './paint.js';
-import { mipChain } from './mips.js';
-import { growPlant, cellsOf } from './grow.js';
-import { RECIPE, RECIPES } from './recipes.js';
+import { packCells, BARK, BARKS } from './cells.js?v=2';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=2';
+import { mipChain } from './mips.js?v=2';
+import { growPlant, cellsOf } from './grow.js?v=2';
+import { RECIPE, RECIPES } from './recipes.js?v=2';
 
 const VERT = /* glsl */`
 attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4 aWind;
@@ -27,7 +27,7 @@ attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4
 attribute vec4 aVary;
 #endif
 uniform float uTime; uniform vec4 uWind;
-varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary;
+varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying float vH;
 #include <common>
 #include <fog_pars_vertex>
 void main() {
@@ -39,6 +39,7 @@ void main() {
   #endif
   vec4 wp = m * vec4(position, 1.0);
   vec3 base = m[3].xyz; float sc = length(m[1].xyz);
+  vH = (wp.y - base.y) / sc;          // how far above its own foot (for a tuft's roots)
   // wind: the whole plant leans, more the higher up, harder in a gust; each leaf shivers on its own
   float phase = base.x * 0.13 + base.z * 0.17;
   float gust = 0.5 + 0.5 * sin(uTime * 0.43 - dot(base.xz, uWind.xy) * 0.09) * sin(uTime * 0.17 + phase * 0.3);
@@ -59,7 +60,8 @@ uniform sampler2D uAtlas; uniform sampler2D uBark;
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uSoil;
 uniform vec4 uLessons;      // crown normals, darker inside, light through leaves, a tint per copy
 uniform vec4 uMore;         // self-shade, edge-on fade, cut-off, (spare)
-varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary;
+uniform vec3 uTint;
+varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying float vH;
 #include <common>
 #include <fog_pars_fragment>
 void main() {
@@ -82,13 +84,17 @@ void main() {
   float a = t.a;
   #ifdef FLORA_COVERAGE
     a = clamp((a - uMore.z) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
-    a *= mix(1.0, smoothstep(0.1, 0.3, facing), fade);       // a card seen edge-on fades instead of showing as a line
+    a *= mix(1.0, smoothstep(0.08, 0.14, facing), fade);     // a card seen edge-on is gone, not shown as a line (a narrow band: solid or gone, never left half see-through)
     if (a < 0.02) discard;
   #else
-    a *= mix(1.0, smoothstep(0.0, 0.3, facing) * 0.6 + 0.4 + 0.6 * step(0.3, facing), fade);
+    a *= mix(1.0, step(0.1, facing), fade);
     if (a < uMore.z) discard;
     a = 1.0;
   #endif
+  if (abs(vVary.w) > 0.001) {          // this copy is handing over to its simpler self: a fine dither, the other one taking the pixels this one leaves
+    float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if ((vVary.w > 0.0 ? n : 1.0 - n) < abs(vVary.w)) discard;
+  }
   vec3 Nc = normalize(vN);
   vec3 N = normalize(mix(fn, Nc, uLessons.x));
   float ndl = dot(N, uSunDir);
@@ -101,16 +107,25 @@ void main() {
   vec3 barkCol = mix(vA, vB, t.g) * (t.r * 1.25 + 0.22);
   vec3 alb = mix(leafCol, barkCol, bark) * mix(0.5, 1.0, ao) * (1.0 + vary.x) * mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);
   float root = vData.z * (1.0 - bark);
-  alb *= 1.0 - 0.45 * root * root;                                               // a tuft is dark at its roots
+  float low = 1.0 - clamp(vH / 0.22, 0.0, 1.0);
+  alb *= 1.0 - 0.3 * root * low * low;                                           // a tuft is darker in its bottom hand's-breadth
   vec3 sky = mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * (ao * 0.7 + 0.3);
   float toSun = clamp(dot(-V, uSunDir), 0.0, 1.0);
   float through = (pow(toSun, 3.0) + clamp(-ndl * 0.7 + 0.3, 0.0, 1.0) * 0.22) * (vData.y * 0.65 + 0.35) * 0.42 + pow(toSun, 5.0) * vData.y * 0.25;
   vec3 col = alb * (uSunCol * diff + sky) + alb * vec3(1.5, 1.2, 0.42) * uSunCol * through * (1.0 - bark) * uLessons.z * ao;
-  col = mix(col, uSoil, smoothstep(0.8, 1.0, root));                             // and takes the ground's own colour at the very foot, so no card shows a straight bottom edge
-  gl_FragColor = vec4(col, a);
+  col = mix(col, uSoil, root * (1.0 - smoothstep(0.01, 0.07, vH)) * 0.95);                             // and takes the ground's own colour at the very foot, so no card shows a straight bottom edge
+  #ifdef FLORA_BAKE
+    #if FLORA_BAKE == 1
+      gl_FragColor = vec4(alb, a);
+    #else
+      gl_FragColor = vec4(Nc * 0.5 + 0.5, a);
+    #endif
+  #else
+  gl_FragColor = vec4(col * uTint, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
+  #endif
 }`;
 
 const SHADOW_VERT = /* glsl */`
@@ -135,9 +150,122 @@ void main() {
   #include <fog_fragment>
 }`;
 
+// THE STAND-IN for a far-away plant (an imposter): the plant drawn once from 64 directions over the upper half of a ball
+// into one picture, then shown as a single card turned to the viewer with the views nearest his direction blended. Two
+// pictures: its colour unlit, and its normals in the plant's own frame, so the card is lit by the same sun as the real
+// plant whichever way its copy is turned. (The layout, an octahedron unfolded to a square, and the normals-in-its-own-frame
+// are the game's maker's Terrain Lab and Montana imposters.)
+const IMP_VERT = /* glsl */`
+attribute vec4 aVary;
+uniform vec4 uImp;          // the ball's radius, its middle's height, views along a side
+varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2;
+#include <common>
+#include <fog_pars_vertex>
+void main() {
+  mat4 m = modelMatrix * instanceMatrix; float sc = length(m[1].xyz);
+  vec3 r0 = m[0].xyz / sc, r1 = m[1].xyz / sc, r2 = m[2].xyz / sc;
+  vec3 centre = (m * vec4(0.0, uImp.y, 0.0, 1.0)).xyz, dW = normalize(cameraPosition - centre);
+  vec3 dL = vec3(dot(r0, dW), max(dot(r1, dW), 0.03), dot(r2, dW));          // the way to the viewer in the plant's own frame (never from below)
+  dL /= abs(dL.x) + abs(dL.y) + abs(dL.z);
+  vec2 g = (vec2(dL.x + dL.z, dL.z - dL.x) * 0.5 + 0.5) * uImp.z - 0.5, c0 = clamp(floor(g), 0.0, uImp.z - 1.0);
+  vF = clamp(g - c0, 0.0, 1.0); vCell = vec4(c0, min(c0 + 1.0, uImp.z - 1.0));
+  dL = normalize(dL); vec3 d = r0 * dL.x + r1 * dL.y + r2 * dL.z, x = normalize(cross(vec3(0.0, 1.0, 0.0), d)), y = cross(d, x);
+  vec3 wp = centre + (x * position.x + y * position.y) * uImp.x * sc;
+  vQ = position.xy * 0.5 + 0.5; vVary = aVary; vR0 = r0; vR1 = r1; vR2 = r2;
+  vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+const IMP_FRAG = /* glsl */`
+uniform sampler2D uCol; uniform sampler2D uNor; uniform vec4 uImp; uniform vec4 uLessons;
+uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uTint;
+varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2;
+#include <common>
+#include <fog_pars_fragment>
+vec4 four(sampler2D t) {
+  return texture2D(t, (vCell.xy + vQ) / uImp.z) * (1.0 - vF.x) * (1.0 - vF.y) + texture2D(t, (vCell.zy + vQ) / uImp.z) * vF.x * (1.0 - vF.y)
+       + texture2D(t, (vCell.xw + vQ) / uImp.z) * (1.0 - vF.x) * vF.y + texture2D(t, (vCell.zw + vQ) / uImp.z) * vF.x * vF.y;
+}
+void main() {
+  vec4 c = four(uCol);
+  if (c.a < 0.36) discard;
+  if (abs(vVary.w) > 0.001) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if ((vVary.w > 0.0 ? n : 1.0 - n) < abs(vVary.w)) discard; }
+  vec4 q = four(uNor);
+  vec3 nl = normalize(q.rgb / max(q.a, 0.05) * 2.0 - 1.0), N = normalize(vR0 * nl.x + vR1 * nl.y + vR2 * nl.z);
+  vec4 vary = vVary * uLessons.w;
+  vec3 alb = c.rgb / max(c.a, 0.05) * (1.0 + vary.x) * mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);
+  float ndl = dot(N, uSunDir), diff = clamp((ndl + 0.3) / 1.3, 0.0, 1.0) * smoothstep(-0.75, 0.25, ndl);
+  vec3 col = alb * (uSunCol * diff + mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * 0.85) * uTint;
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+const STEP_TINT = [new THREE.Color(1, 1, 1), new THREE.Color(0.75, 0.95, 1.5), new THREE.Color(1.6, 1.05, 0.6)], WHITE = new THREE.Color(1, 1, 1);
+
+// A STAND: many copies of one plant, each drawn by how far away it is: whole, then simple (its potato tier), then a
+// stand-in card, then not at all (the ground wears its colour: `stand.cover` is for the land's shader). Each hand-over
+// is a fine dither over a band of distance, the two versions sharing the pixels, so nothing pops.
+//   stand.place(i, x, y, z, turn, size, tint); stand.placed();   each frame: stand.update(camera, scale)
+//   stand.steps = [4.5, 11, 30]   where each step ends, in plant heights (scale stretches them all)
+//   stand.on = false: every copy whole (to compare);  stand.force = 0 | 1 | 2: every copy at that step;  stand.tint: steps in colour
+class Stand {
+  constructor(flora, id, count, opts = {}) {
+    const seed = opts.seed ?? 1, gN = flora.geometry(id, { quality: opts.quality || 'normal', seed }), gM = flora.geometry(id, { quality: opts.simple || 'potato', seed });
+    this.flora = flora; this.count = count; this.plant = gN.userData.plant; this.H = this.plant.height; this.steps = opts.steps || [4.5, 11, 30];
+    this.on = true; this.force = null; this.tint = false; this.stats = { whole: 0, simple: 0, standIn: 0, gone: 0, triangles: 0 };
+    const tinted = (mesh, k) => { mesh.onBeforeRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(this.tint ? STEP_TINT[k] : WHITE); mat.uniformsNeedUpdate = true; }; mesh.onAfterRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(WHITE); mat.uniformsNeedUpdate = true; }; };
+    const mk = (g, mat, k) => { g.setAttribute('aVary', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)); const m = new THREE.InstancedMesh(g, mat, count); m.frustumCulled = false; m.count = 0; tinted(m, k); return m; };
+    this.imposter = flora._imposter(gN);
+    this.whole = mk(gN, flora.material, 0); this.simple = mk(gM, flora.material, 1); this.standIn = mk(new THREE.PlaneGeometry(2, 2), this.imposter.material, 2);
+    this.shadow = opts.shadow === false ? null : flora.shadowOf(gN, count); if (this.shadow) this.shadow.frustumCulled = false;
+    this.group = new THREE.Group(); this.group.add(this.whole, this.simple, this.standIn); if (this.shadow) this.group.add(this.shadow);
+    this.M = new Float32Array(count * 16); this.V = new Float32Array(count * 3); this.P = new Float32Array(count * 4);
+    const r = flora.recipeOf(id), a = new THREE.Color().setRGB(...toRGB(r.leaf.a).map((v) => v / 255), THREE.SRGBColorSpace), b = new THREE.Color().setRGB(...toRGB(r.leaf.b).map((v) => v / 255), THREE.SRGBColorSpace);
+    this.cover = a.lerp(b, 0.4).multiplyScalar(0.8);          // the colour its leaves show on the whole (for the land beyond the last step)
+    this.simpleTriangles = gM.userData.plant.triangles;
+  }
+  place(i, x, y, z, turn = 0, size = 1, tint = Math.random()) {
+    _M.compose(_P.set(x, y, z), _Q.setFromAxisAngle(_Y, turn), _S.set(size, size, size)); this.M.set(_M.elements, i * 16);
+    this.P[i * 4] = x; this.P[i * 4 + 1] = y; this.P[i * 4 + 2] = z; this.P[i * 4 + 3] = size;
+    const h = (n) => { const v = Math.sin((tint + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
+    this.V[i * 3] = (h(1) - 0.5) * 0.3; this.V[i * 3 + 1] = (h(2) - 0.5) * 0.3; this.V[i * 3 + 2] = h(3) * h(3);
+    if (this.shadow) this.shadow.setMatrixAt(i, _M.compose(_P.set(x, y, z), _ID, _S.set(size, 1, size)));
+  }
+  placed() { if (this.shadow) this.shadow.instanceMatrix.needsUpdate = true; this._at = null; }
+  // each copy into the step its distance calls for (and, inside a hand-over band, into both, each with its share of the dither)
+  update(camera, scale = 1) {
+    const L = [this.whole, this.simple, this.standIn], n = [0, 0, 0], [s1, s2, s3] = this.steps, band = 0.14, c = camera.position, M = this.M, V = this.V, P = this.P;
+    // (sorted again only when the viewer has moved a step or a setting changed: the hand-over bands are metres wide)
+    const key = s1 + s2 * 31 + s3 * 977 + scale * 7919 + (this.on ? 1 : 0) + (this.force == null ? 0 : (this.force + 2) * 13), was = this._at;
+    if (was && was.key === key && Math.abs(was.x - c.x) + Math.abs(was.y - c.y) + Math.abs(was.z - c.z) < Math.min(0.6, this.H * 0.03 * scale)) return;
+    this._at = { key, x: c.x, y: c.y, z: c.z };
+    const put = (k, i, fade) => { const m = L[k], o = n[k]++, A = m.instanceMatrix.array, a0 = o * 16, b0 = i * 16; for (let q = 0; q < 16; q++) A[a0 + q] = M[b0 + q]; const v = m.geometry.attributes.aVary.array; v[o * 4] = V[i * 3]; v[o * 4 + 1] = V[i * 3 + 1]; v[o * 4 + 2] = V[i * 3 + 2]; v[o * 4 + 3] = fade; };
+    let gone = 0;
+    for (let i = 0; i < this.count; i++) {
+      if (this.force != null) { put(this.force, i, 0); continue; }
+      if (!this.on) { put(0, i, 0); continue; }
+      const d = Math.hypot(P[i * 4] - c.x, P[i * 4 + 1] - c.y, P[i * 4 + 2] - c.z) / (this.H * P[i * 4 + 3] * scale);
+      const f1 = Math.min(1, Math.max(0, (d - s1 * (1 - band)) / (2 * band * s1))), f2 = Math.min(1, Math.max(0, (d - s2 * (1 - band)) / (2 * band * s2))), f3 = Math.min(1, Math.max(0, (d - s3 * 0.8) / (s3 * 0.2)));
+      if (f1 < 1) put(0, i, f1);
+      if (f1 > 0 && f2 < 1) put(1, i, f1 < 1 ? -(1 - f1) : f2);
+      if (f2 > 0 && f3 < 1) put(2, i, f2 < 1 ? -(1 - f2) : f3);
+      if (f3 >= 1) gone++;
+    }
+    for (let k = 0; k < 3; k++) { L[k].count = n[k]; L[k].instanceMatrix.needsUpdate = true; L[k].geometry.attributes.aVary.needsUpdate = true; }
+    this.stats = { whole: n[0], simple: n[1], standIn: n[2], gone, triangles: n[0] * this.plant.triangles + n[1] * this.simpleTriangles + n[2] * 2 };
+  }
+  dispose() {
+    const f = this.flora; if (this.shadow) { f._shadows.delete(this.shadow); this.shadow.userData.flora.tex.dispose(); this.shadow.geometry.dispose(); this.shadow.material.dispose(); }
+    this.whole.geometry.dispose(); this.simple.geometry.dispose(); this.standIn.geometry.dispose(); this.imposter.dispose();
+  }
+}
+const _M = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _P = new THREE.Vector3(), _S = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0), _ID = new THREE.Quaternion();
+const toRGB = (c) => (Array.isArray(c) ? c : [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
+
 export class Flora {
-  constructor({ style = 'real', plants = null, scale = 1, coverage = true, anisotropy = 4, recipes = null } = {}) {
-    this.style = style; this.recipes = { ...RECIPE, ...(recipes || {}) };
+  constructor({ style = 'real', plants = null, scale = 1, coverage = true, anisotropy = 4, recipes = null, renderer = null } = {}) {
+    this.style = style; this.renderer = renderer; this.recipes = { ...RECIPE, ...(recipes || {}) };
     const ids = plants || Object.keys(this.recipes), names = new Set();
     for (const id of ids) for (const c of cellsOf(this.recipeOf(id))) names.add(c);
     if (!plants) this.layout = packCells(undefined, scale); else this.layout = packCells([...names], scale);
@@ -153,7 +281,7 @@ export class Flora {
       uAtlas: { value: this.atlas }, uBark: { value: this.bark }, uTime: { value: 0 }, uWind: { value: new THREE.Vector4(0.86, 0.51, 1, 1) },
       uSunDir: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.95, 0.86).multiplyScalar(0.98) },
       uSkyCol: { value: new THREE.Color(0.36, 0.43, 0.55) }, uGroundCol: { value: new THREE.Color(0.2, 0.18, 0.13) }, uSoil: { value: new THREE.Color(0.1, 0.085, 0.055) },
-      uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, style === 'low' ? 0.35 : 1, 0.45, 0) },
+      uTint: { value: new THREE.Color(1, 1, 1) }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
     this.coverage = coverage;
@@ -222,7 +350,7 @@ export class Flora {
   _bakeShadow(mesh) {
     const { geometry, tex, plane } = mesh.userData.flora, L = this.uniforms.uSunDir.value, ly = Math.max(0.2, L.y), sx = -L.x / ly, sz = -L.z / ly;
     const pos = geometry.attributes.position.array, idx = geometry.index.array, kind = geometry.attributes.aWind.array, uvs = geometry.attributes.uv.array, A = new Float32Array(SH * SH);
-    const lv = this.atlasChain[Math.min(3, this.atlasChain.length - 1)], la = lv.data, lw = lv.width, lh = lv.height;      // (a small copy of the atlas: is this spot of the card leaf or sky?)
+    const lv = this.atlasChain[Math.min(1, this.atlasChain.length - 1)], la = lv.data, lw = lv.width, lh = lv.height;      // (a small copy of the atlas: is this spot of the card leaf or sky?)
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (let i = 0; i < pos.length; i += 3) { const y = Math.max(0, pos[i + 1]), x = pos[i] + sx * y, z = pos[i + 2] + sz * y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const pad = Math.max(x1 - x0, z1 - z0) * 0.1 + 0.05; x0 -= pad; z0 -= pad; x1 += pad; z1 += pad;
@@ -232,7 +360,7 @@ export class Flora {
       for (const o of [a, b, c]) { const y = Math.max(0, pos[o + 1]); P.push((pos[o] + sx * y - x0) / w * SH, (pos[o + 2] + sz * y - z0) / h * SH); }
       const area = Math.abs((P[2] - P[0]) * (P[5] - P[1]) - (P[4] - P[0]) * (P[3] - P[1])) * 0.5, wood = kind[idx[t] * 4 + 3] > 200;
       const ia = idx[t] * 2, ib = idx[t + 1] * 2, ic = idx[t + 2] * 2;
-      const edge = Math.max(Math.hypot(P[2] - P[0], P[3] - P[1]), Math.hypot(P[4] - P[0], P[5] - P[1]), Math.hypot(P[4] - P[2], P[5] - P[3])), n = Math.min(10, Math.max(1, Math.ceil(edge / 0.8)));
+      const edge = Math.max(Math.hypot(P[2] - P[0], P[3] - P[1]), Math.hypot(P[4] - P[0], P[5] - P[1]), Math.hypot(P[4] - P[2], P[5] - P[3])), n = Math.min(56, Math.max(1, Math.ceil(edge / 0.85)));          // (a sample to every pixel of the shadow picture, so a tuft's shadow is blade-shaped streaks, not blobs)
       const each = Math.max(area, wood ? edge * 0.35 : 0) / (n * (n + 1) / 2);
       for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
         const u = (i + 1 / 3) / n, v = (j + 1 / 3) / n, x = P[0] + (P[2] - P[0]) * u + (P[4] - P[0]) * v - 0.5, y = P[1] + (P[3] - P[1]) * u + (P[5] - P[1]) * v - 0.5, xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
@@ -261,6 +389,32 @@ export class Flora {
     const kids = [...mesh.children, mesh.userData.shadow].filter(Boolean);
     for (const k of kids) if (k.userData.flora && k.userData.flora.isShadow) { this._shadows.delete(k); k.userData.flora.tex.dispose(); k.geometry.dispose(); k.material.dispose(); }
     mesh.geometry.dispose();
+  }
+  // many copies of one plant drawn by distance: whole, simple, a stand-in card, then the ground's colour (see Stand)
+  stand(id, count, opts = {}) { return new Stand(this, id, count, opts); }
+  // the stand-in's two pictures for a plant's geometry: its colour unlit and its normals, from 8 x 8 directions
+  _imposter(g) {
+    const r = this.renderer; if (!r) throw new Error('Flora: give the renderer (new Flora({ renderer })) before asking for a stand: the stand-ins are drawn with it');
+    if (!this._bake) this._bake = [1, 2].map((mode) => { const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { FLORA_COVERAGE: 1, FLORA_BAKE: mode } }); m.alphaToCoverage = true; m.extensions = { derivatives: true }; return m; });
+    const P = g.userData.plant, G = 8, C = 96, size = G * C, R = Math.hypot(P.radius, P.height / 2) * 1.03, cy = P.height / 2;
+    const mk = () => new THREE.WebGLRenderTarget(size, size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
+    const col = mk(), nor = mk(), scene = new THREE.Scene(), mesh = new THREE.Mesh(g, this._bake[0]), cam = new THREE.OrthographicCamera(-R, R, R, -R, 0.01, R * 4);
+    mesh.frustumCulled = false; scene.add(mesh);
+    const oldT = r.getRenderTarget(), oldC = r.getClearColor(new THREE.Color()), oldA = r.getClearAlpha(), wind = this.uniforms.uWind.value.z;
+    this.uniforms.uWind.value.z = 0;
+    for (const [rt, mat] of [[col, this._bake[0]], [nor, this._bake[1]]]) {
+      mesh.material = mat; rt.scissorTest = false; rt.viewport.set(0, 0, size, size); r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear();
+      for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+        const a = (i + 0.5) / G * 2 - 1, b = (j + 0.5) / G * 2 - 1, x = (a - b) * 0.5, z = (a + b) * 0.5, y = 1 - Math.abs(x) - Math.abs(z), l = Math.hypot(x, y, z);
+        cam.position.set(x / l * R * 2, cy + y / l * R * 2, z / l * R * 2); cam.up.set(0, 1, 0); cam.lookAt(0, cy, 0); cam.updateMatrixWorld();
+        rt.viewport.set(i * C, j * C, C, C); rt.scissor.set(i * C, j * C, C, C); rt.scissorTest = true; r.setRenderTarget(rt); r.render(scene, cam);
+      }
+      rt.scissorTest = false; rt.viewport.set(0, 0, size, size);
+    }
+    r.setRenderTarget(oldT); r.setClearColor(oldC, oldA); this.uniforms.uWind.value.z = wind;
+    const U = this.uniforms, material = new THREE.ShaderMaterial({ vertexShader: IMP_VERT, fragmentShader: IMP_FRAG, fog: true, side: THREE.DoubleSide,
+      uniforms: { uCol: { value: col.texture }, uNor: { value: nor.texture }, uImp: { value: new THREE.Vector4(R, cy, G, 0) }, uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uGroundCol: U.uGroundCol, uTint: U.uTint, uLessons: U.uLessons, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) } });
+    return { material, colour: col, normal: nor, bytes: Math.round(size * size * 4 * 2 * 4 / 3), dispose() { col.dispose(); nor.dispose(); material.dispose(); } };
   }
   setSun(dir, colour) {
     this.uniforms.uSunDir.value.copy(dir).normalize(); if (colour) this.uniforms.uSunCol.value.copy(colour);
