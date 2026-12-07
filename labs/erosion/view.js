@@ -255,6 +255,11 @@ const HARD = `
     { vec3 nS = nrm, gF = cross(dFdx(vPos), dFdy(vPos)); float gFl = length(gF);
       if (gFl > 1e-12) { gF /= gFl; if (dot(gF, uEye - vPos) < 0.0) gF = -gF; float steep = smoothstep(0.25, 0.7, 1.0 - gF.y);
         nrm = normalize(mix(nrm, gF, uHard * steep));
+        // THE LIGHT ON A WALL (uWallLight, with square rims): the baked sun and sky are one number a cell, and a wall one
+        // cell wide read them from its foot cell to the cell on its top, with a kink half-way: a seam round every wall at
+        // mid-height, and a bright upper half. A wall takes the light of the open ground at its foot instead.
+        if (uWallLight > 0.0) { float wl = uWallLight * smoothstep(0.6, 0.9, 1.0 - gF.y);
+          if (wl > 0.0) { vec2 L2 = texture(uLgt, vUv + normalize(gF.xz + 1e-6) * (0.75 / float(n))).rg; sun = mix(sun, L2.r, wl); sky = mix(sky, L2.g, wl); } }
         // (yy: the height in metres; face: on a cliff, by the land's own smooth slope there)
         float yy = vPos.y / max(uExag, 1e-3), face = 1.0 - smoothstep(0.45, 0.62, nS.y);
         float bedF = uBed > 0.0 ? fract(yy / uBed) : 0.0, bedK = uBed > 0.0 ? floor(yy / uBed) : 0.0, bedOwn = 1.0, moss = 0.0;
@@ -327,7 +332,7 @@ const HARD = `
         if (moss > 0.0) {
           // (clumps: rounded heads of bush and fern a few metres across, dark between them; each stretch its own tone)
           float head = smoothstep(-0.3, 0.3, 0.65 * tri(mP, mW, 1.0 / 3.4, 967u) + 0.35 * tri(mP, mW, 1.0 / 1.3, 968u));
-          vec3 mc = mix(uGreen * vec3(0.62, 0.7, 0.5), uGreen * vec3(0.95, 0.92, 0.55), 0.5 + 0.5 * mN.z) * (0.42 + 0.52 * head + 0.18 * mN.y);
+          vec3 mc = mix(uGreen * vec3(0.7, 0.7, 0.55), uGreen * vec3(1.0, 0.88, 0.6), 0.5 + 0.5 * mN.z) * (0.5 + 0.4 * head + 0.15 * mN.y);
           alb = mix(alb, mc, moss * 0.94); gMoss = moss * 0.94; gMossC = mc;
           nrm = normalize(nrm + moss * 0.35 * vec3(mN.y, 0.0, tri(mP, mW, 1.0 / 1.7, 965u)));
           sky *= 1.0 - 0.45 * moss * (1.0 - head);
@@ -346,7 +351,7 @@ const HARD = `
 // (BEDS OF UNEVEN THICKNESS, "Uneven beds": bed k's foot lies at t * (k + u * a wobble of k), so no two beds are alike
 // and they never cross; bedAt gives the bed a height is in and how far up it. The rough rock's strips are cut at the
 // same feet: bedFoot below, in JS. At u = 0 every bed is t thick, as before.)
-const HARD_U = ` uniform float uHard, uBed, uBedBlock, uRoughOn, uWetFoot, uSea, uStreaks, uPlants, uScree, uContrast, uBedUneven, uSlopeBeds, uMoss; uniform vec3 uGreen; uniform sampler2D uCover;
+const HARD_U = ` uniform float uHard, uBed, uBedBlock, uRoughOn, uWetFoot, uSea, uStreaks, uPlants, uScree, uContrast, uBedUneven, uSlopeBeds, uMoss, uWallLight; uniform vec3 uGreen; uniform sampler2D uCover;
 float bedFootG(float k, float t, float u) { return t * (k + u * (0.3 * sin(k * 2.399963) + 0.15 * sin(k * 0.731 + 1.0))); }
 vec2 bedAt(float y, float t, float u) { float k = floor(y / t); if (y < bedFootG(k, t, u)) k -= 1.0; else if (y >= bedFootG(k + 1.0, t, u)) k += 1.0; float a = bedFootG(k, t, u), b = bedFootG(k + 1.0, t, u); return vec2(k, (y - a) / max(b - a, 1e-3)); }`;
 export const bedFoot = (k, t, u) => t * (k + u * (0.3 * Math.sin(k * 2.399963) + 0.15 * Math.sin(k * 0.731 + 1.0)));
@@ -751,7 +756,7 @@ export function makeView(G) {
     gl.useProgram(land.p);
     const baked = d.baked ? 1 : 0, dummy = d.land;
     const roughOn = !!(d.baked && d.hgt && (o.rough || 0) > 0 && (o.hard || 0) > 0);
-    const landU = { uMoss: d.cover ? o.moss || 0 : 0, uCover: d.cover || dummy, uSlopeBeds: o.slopeBeds || 0, uBedUneven: o.bedUneven || 0, uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uContrast: o.contrast || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
+    const landU = { uWallLight: o.snap || 0, uMoss: d.cover ? o.moss || 0 : 0, uCover: d.cover || dummy, uSlopeBeds: o.slopeBeds || 0, uBedUneven: o.bedUneven || 0, uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uContrast: o.contrast || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
       uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
       uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1,
       uLutZ: o.lutZ, uSnap: o.snap || 0, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,

@@ -320,7 +320,7 @@ export function makePipeline(G) {
     let S1 = G.tex(N, N, 'r32f'), S2 = G.tex(N, N, 'r32f');
     G.run(P.height, [S1], { uLand: A });
     if ((R.skirtSteps || 0) > 0) for (let i = 0; i < 14; i++) { G.run(P.smooth, [S2], { ...U, uSrc: S1 }); [S1, S2] = [S2, S1]; }
-    G.run(P.skirt, [B], { ...U, uLand: A, uRock: K.rockf, uSmooth: S1, uBase: base, uStep: R.skirtSteps || 0, uRubble: R.rubble || 0, uFloorZ: (S.shapes.forms ? S.shapes.formFloor ?? 0.08 : S.shapes.floor ?? 0.05) * S.height, uSeed: seed });
+    G.run(P.skirt, [B], { ...U, uLand: A, uRock: K.rockf, uSmooth: S1, uBase: base, uStep: R.skirtSteps || 0, uRibs: R.skirtRibs ?? 1, uRubble: R.rubble || 0, uFloorZ: (S.shapes.forms ? S.shapes.formFloor ?? 0.08 : S.shapes.floor ?? 0.05) * S.height, uSeed: seed });
     const CU = { ...crumbleU(N), uTanHard: tan(89.5), uTanSoft: tan(89.5) };
     if ((R.rubble || 0) > 0) for (let i = 0; i < 14; i++) { G.run(P.crumble, [A], { ...CU, uLand: B }); [A, B] = [B, A]; }
     G.copy(B, K.s6); G.free(A); G.free(B); G.free(S1); G.free(S2);

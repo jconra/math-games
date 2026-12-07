@@ -1101,7 +1101,7 @@ void main() { ivec2 c = ivec2(gl_FragCoord.xy); float s = 4.0 * texelFetch(uSrc,
   for (int k = 0; k < 4; k++) s += 2.0 * at(uSrc, c + OFF[k]).r; for (int k = 4; k < 8; k++) s += at(uSrc, c + OFF[k]).r;
   o = vec4(s / 16.0); }`;
 export const SKIRT = COMMON + `
-uniform sampler2D uLand, uRock, uSmooth; uniform float uBase, uStep, uRubble, uFloorZ; uniform uint uSeed;
+uniform sampler2D uLand, uRock, uSmooth; uniform float uBase, uStep, uRubble, uFloorZ, uRibs; uniform uint uSeed;
 out vec4 o;
 float hAt(ivec2 c) { vec4 l = at(uLand, c); return l.r + l.g; }
 void main() {
@@ -1114,7 +1114,10 @@ void main() {
     // a tread keeps a little of its slope, so a gully still runs down across it; uFloorZ: the floor, where they fade out)
     float hs = texelFetch(uSmooth, c, 0).r, z = hs + rf.x, u = z / uStep + 0.35 * gnoise(vec2(z / (uStep * 2.7), 1.3), uSeed + 811u), k = floor(u), fr = u - k;
     float own = hash1(ivec2(int(k), 5), uSeed + 812u);
-    float wgt = smoothstep(uFloorZ + 0.4 * uStep, uFloorZ + 1.6 * uStep, hs) * (1.0 - smoothstep(uBase - 0.5 * uStep, uBase + 2.0, hs)) * mix(0.3, 1.0, own * own);
+    float zone = smoothstep(uFloorZ + 0.4 * uStep, uFloorZ + 1.6 * uStep, hs) * (1.0 - smoothstep(uBase - 0.5 * uStep, uBase + 2.0, hs)), wgt = zone * mix(0.45, 1.0, own);
+    // (the skirt's ribs and gullies kept, but at part of their depth (uRibs), so the ledges are bolder than the ribs they
+    // cross and read as ledges; rock is added in a gully's bed and taken from a rib's crest)
+    { float even = (1.0 - uRibs) * zone * smoothstep(0.15, 0.35, slope) * (hs - h); if (even > 0.0) l.r += even; else { float cut = -even, e0 = min(l.g, cut); l.b *= l.g > 0.0 ? (l.g - e0) / l.g : 0.0; l.g -= e0; l.r -= cut - e0; } h = l.r + l.g; }
     // (a tread keeps what loose ground is left on it; a riser is the bed's own rock, bare, so it stands)
     float dh = 0.8 * (fr - smoothstep(0.62, 0.9, fr)) * uStep * wgt, es = min(l.g, dh);
     l.b *= l.g > 0.0 ? (l.g - es) / l.g : 0.0; l.g -= es; l.r -= dh - es;
