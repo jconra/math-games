@@ -25,6 +25,7 @@ export function makePipeline(G) {
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
     chutes: G.prog(SH.CHUTES), chutesUneven: G.prog(SH.CHUTES_UNEVEN), slots: G.prog(SH.SLOTS), slotsTall: G.prog(SH.SLOTS_TALL), keepFall: G.prog(SH.KEEP_FALL), despike: G.prog(SH.DESPIKE),
     reach: G.prog(SH.REACH), spike: G.prog(SH.SPIKE), halve: G.prog(SH.HALVE),
+    coneInit: G.prog(SH.CONE_INIT), cone: G.prog(SH.CONE), cut: G.prog(SH.CUT), skirt: G.prog(SH.SKIRT),
   };
   const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
   // the kept results (full size)
@@ -271,6 +272,7 @@ export function makePipeline(G) {
     // so every apron was a smooth untouched cone. Here the raindrops run again over the finished crumbling: loose ground
     // is the softest thing on the map (a drop takes from it freely, from rock only by its hardness), so the aprons are cut
     // by rills and gullies and their fines carried out onto the floor.
+    if (jointsOn()) { cutJoints(); yield N * N * 80; }
     const SW = R.on ? R.screeWear || 0 : 0;
     if (SW > 0 && S.rain.on) {
       const own = [], mk = (f = 'rgba32f') => { const t = G.tex(N, N, f); own.push(t); return t; };
@@ -298,6 +300,27 @@ export function makePipeline(G) {
     pickBoulders();
     live = null;
     yield N * N * 8;
+  }
+  // JOINTS CUT THE CAP ROCK, the skirt stepped into ledges, rubble at the wall's foot (see CUT and SKIRT in shaders.js):
+  // after the crumbling, before the water runs over the scree. The joints need a cap rock (they cut what stands above
+  // its base); a block is never narrower than about ten cells, so its parts are three cells or more and nothing the cut
+  // leaves is a needle. After it the loose ground alone settles (the rock held as it was cut).
+  const jointsOn = () => { const R = S.crumble; return !!(R.on && ((R.joints || 0) > 0 || (R.skirtSteps || 0) > 0 || (R.rubble || 0) > 0) && S.rock.on && S.rock.capOn !== false); };
+  function cutJoints() {
+    const R = S.crumble, N = K.n, cell = S.world / N, U = common(N), base = S.rock.cap * S.height, tanS = tan(R.scree), seed = S.shapes.seed >>> 0;
+    let A = G.tex(N, N), B = G.tex(N, N);
+    if ((R.joints || 0) > 0) {
+      const W = Math.max(R.joints, 10.5 * cell), reach = Math.min(48, Math.ceil(1.5 * W / cell));
+      let C1 = G.tex(N, N, 'rg32f'), C2 = G.tex(N, N, 'rg32f');
+      G.run(P.coneInit, [C1], { uLand: K.s6 });
+      for (let i = 0; i < reach; i++) { G.run(P.cone, [C2], { ...U, uSrc: C1, uS1: tanS, uS2: 1.6 }); [C1, C2] = [C2, C1]; }
+      G.run(P.cut, [A], { ...U, uLand: K.s6, uRock: K.rockf, uCone: C1, uW: W, uTurn: (R.jointsTurn || 0) * Math.PI / 180, uBase: base, uTop: S.height, uClefts: R.clefts ?? 0, uLedges: R.wallLedges ?? 0, uThumbs: R.thumbs ?? 0, uBroken: 0.03, uTanScree: tanS, uSeed: seed });
+      G.free(C1); G.free(C2);
+    } else G.copy(K.s6, A);
+    G.run(P.skirt, [B], { ...U, uLand: A, uRock: K.rockf, uBase: base, uStep: R.skirtSteps || 0, uRubble: R.rubble || 0, uSeed: seed });
+    const CU = { ...crumbleU(N), uTanHard: tan(89.5), uTanSoft: tan(89.5) };
+    if ((R.rubble || 0) > 0) for (let i = 0; i < 14; i++) { G.run(P.crumble, [A], { ...CU, uLand: B }); [A, B] = [B, A]; }
+    G.copy(B, K.s6); G.free(A); G.free(B);
   }
   // THE BOULDERS (where they stand; view.js draws them from a few rock shapes): on a grid of candidate spots (spacing from
 // the size and density), each jittered; one stands where fallen rock

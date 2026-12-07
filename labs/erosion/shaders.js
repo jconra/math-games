@@ -985,3 +985,135 @@ void main() {
   if (over > 0.0) { float es = min(l.g, over); l.g -= es; l.r -= over - es; }
   o = l;
 }`;
+
+// JOINTS CUT THE CAP ROCK (stage 6, after the crumbling; "Cliffs break along joints"). A height map this coarse holds a
+// butte's wall as a few cells of smooth sheet, and the rivers and the rain round what is left: play dough. Here the land
+// itself is cut. Straight joints run right across the map in two directions at right angles (JOINT_GRID: lines at uneven
+// spacing, so the blocks between them are of unequal width; each wide block split again into two or three), and the cap
+// rock (everything above uBase) is made to follow them:
+//   a block whose middle stands on the cap stands whole, flat on top at its own level, its sides straight down along
+//     the joints: a wall of buttresses and square columns, some proud of their neighbours, with a square rim;
+//   a block whose middle is off the cap falls: its rock comes down to the slope fallen rock lies at, rising from the
+//     ground outside (uCone's first number), never below the cap's base, so the skirts under the cap are not touched;
+//   some of the blocks at the wall's edge stand only part-way up: hard ledges, at one of two heights;
+//   along some joints a cleft is cut, as deep as the wall at its mouth and climbing inward (uCone's second number);
+//   here and there a small block just off the wall stands alone as a thumb, a gap all round it.
+// CONE: for every cell the lowest of (ground somewhere near + a slope times the distance to it), for two slopes at once;
+// one pass reaches one cell further. CONE_INIT starts it from the land's own height.
+export const CONE_INIT = HEADER + `uniform sampler2D uLand; out vec4 o; void main() { vec4 l = texelFetch(uLand, ivec2(gl_FragCoord.xy), 0); o = vec4(l.r + l.g, l.r + l.g, 0.0, 0.0); }`;
+export const CONE = COMMON + `
+uniform sampler2D uSrc; uniform float uS1, uS2; out vec4 o;
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy); vec4 v = texelFetch(uSrc, c, 0); float a = v.r, b = v.g;
+  for (int k = 0; k < 8; k++) { ivec2 j = c + OFF[k]; if (!inside(j)) continue; vec4 q = texelFetch(uSrc, j, 0); float d = DIST[k] * uCell; a = min(a, q.r + uS1 * d); b = min(b, q.g + uS2 * d); }
+  o = vec4(a, b, 0.0, 0.0);
+}`;
+// (the joints along one direction, in units of the block width: line i lies at i + 0.2 .. i + 0.8, so the blocks are 0.4
+// to 1.6 wide; a block is split into one, two or three by its width, each split a little off the even place. Given a
+// place u: the block's two sides (c.xy) and the part's two sides (f.xy), the block's number and the part's)
+export const JOINT_GRID = `
+float jointLine(int i, uint s) { return float(i) + 0.2 + 0.6 * hash1(ivec2(i, 77), s); }
+void jointAxis(float u, uint s, out vec2 c, out vec2 f, out ivec2 id) {
+  int i = int(floor(u - 0.5)); if (u < jointLine(i, s)) i--; else if (u >= jointLine(i + 1, s)) i++;
+  c = vec2(jointLine(i, s), jointLine(i + 1, s)); float wd = c.y - c.x; int ns = wd < 0.75 ? 1 : wd < 1.25 ? 2 : 3, k = 0; f = c;
+  for (int q = 1; q < 3; q++) { if (q >= ns) break; float b = c.x + wd * (float(q) + 0.3 * (hash1(ivec2(i, q), s + 3u) - 0.5)) / float(ns); if (u >= b) { f.x = b; k = q; } else { f.y = b; break; } }
+  id = ivec2(i, i * 4 + k);
+}`;
+export const CUT = COMMON + JOINT_GRID + `
+uniform sampler2D uLand, uRock, uCone; uniform float uW, uTurn, uBase, uTop, uClefts, uLedges, uThumbs, uBroken, uTanScree; uniform uint uSeed;
+out vec4 o;
+float hW(vec2 w) { vec4 l = at(uLand, ivec2(floor((w / uL + 0.5) * uN))); return l.r + l.g; }
+vec2 gW(vec2 w) { return at(uCone, ivec2(floor((w / uL + 0.5) * uN))).rg; }
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy); vec4 l = texelFetch(uLand, c, 0); float h0 = l.r + l.g;
+  vec2 w = worldOf(gl_FragCoord.xy); float ca = cos(uTurn), sa = sin(uTurn);
+  vec2 p = vec2(ca * w.x + sa * w.y, -sa * w.x + ca * w.y) / uW;
+  vec2 cx, fx, cz, fz; ivec2 ix, iz; jointAxis(p.x, uSeed + 601u, cx, fx, ix); jointAxis(p.y, uSeed + 602u, cz, fz, iz);
+#define UNTURN(q) (vec2(ca * (q).x - sa * (q).y, sa * (q).x + ca * (q).y) * uW)
+  // (what stands: a block, or a part of one, whose middle is well up the cap rock; its top the highest of a few points on it)
+  float thr = uBase + 0.3 * (uTop - uBase);
+  vec2 cm = vec2(0.5 * (cx.x + cx.y), 0.5 * (cz.x + cz.y)), cw = vec2(cx.y - cx.x, cz.y - cz.x), fm = vec2(0.5 * (fx.x + fx.y), 0.5 * (fz.x + fz.y)), fw = vec2(fx.y - fx.x, fz.y - fz.x);
+  float hc = hW(UNTURN(cm)), hf = hW(UNTURN(fm)), top = max(hc, hf);
+  bool big = hc > thr, small = hf > thr;
+  if (big) for (int k = 0; k < 8; k++) top = max(top, hW(UNTURN(cm + 0.3 * cw * vec2(OFF[k]))));
+  else if (small) for (int k = 0; k < 4; k++) top = max(top, hW(UNTURN(fm + 0.25 * fw * vec2(OFF[k]))));
+  ivec2 bid = big ? ivec2(ix.x, iz.x) : ivec2(ix.y, iz.y) + ivec2(5000, 0), pid = ivec2(ix.y, iz.y);
+  vec2 cone = texelFetch(uCone, c, 0).rg;
+  // (how far each side of this part is, in metres, and whether that side is a block's side too)
+  vec2 ex = (p.x - fx.x < fx.y - p.x) ? vec2((p.x - fx.x) * uW, fx.x) : vec2((fx.y - p.x) * uW, fx.y);
+  vec2 ez = (p.y - fz.x < fz.y - p.y) ? vec2((p.y - fz.x) * uW, fz.x) : vec2((fz.y - p.y) * uW, fz.y);
+  float h = h0; bool stands = big || small;
+  if (stands) {
+    float cliff = max(top - uBase, 1.0);
+    h = top - uBroken * cliff * hash1(bid, uSeed + 611u);
+    // LEDGES: a part at the wall's edge (lower ground within reach of its middle) that stands only part-way up
+    float reach = (gW(UNTURN(fm)).r - uBase) / max(uTanScree, 0.05);
+    if (uLedges > 0.0 && reach < 0.6 * uW) {
+      vec2 wf = UNTURN(fm);
+      float pick = 0.6 * hash1(pid, uSeed + 612u) + 0.4 * (0.5 + 0.5 * gnoise(wf / (2.5 * uW), uSeed + 613u));
+      if (pick < 0.55 * uLedges) {
+        float lower = step(hash1(pid, uSeed + 614u), 0.55);
+        float share = mix(0.68, 0.36, lower) + 0.06 * gnoise(wf / (6.0 * uW), uSeed + 615u);
+        h = uBase + cliff * share - 3.0 * hash1(pid, uSeed + 616u);
+      }
+    }
+    // CLEFTS: along a joint, for a stretch of it, the rock cut down to a floor that is the ground outside at the mouth
+    // and climbs inward; a block's side opens more often and deeper than a split inside a block
+    if (uClefts > 0.0) {
+      float wc = max(1.0 * uCell, 0.035 * uW);
+      for (int a = 0; a < 2; a++) {
+        vec2 e = a == 0 ? ex : ez; if (e.x >= wc * 1.6) continue;
+        float along = a == 0 ? p.y : p.x; bool side = a == 0 ? (e.y == cx.x || e.y == cx.y) : (e.y == cz.x || e.y == cz.y);
+        ivec2 line = ivec2(int(floor(e.y * 64.0)) + a * 7919, int(floor(along / 1.7 + hash1(ivec2(int(floor(e.y * 64.0)), a), uSeed + 621u))));
+        float r = hash1(line, uSeed + 622u), open = uClefts * (side ? 0.8 : 0.4);
+        if (r >= open) continue;
+        float deep = (0.55 + 0.45 * hash1(line, uSeed + 623u)) * (1.0 - smoothstep(wc * (0.7 + 0.9 * hash1(line, uSeed + 624u)), wc * 1.6, e.x));
+        h = min(h, mix(h, max(cone.g, uBase - 2.0), deep));
+      }
+    }
+  } else {
+    // (fallen: the cap rock here comes down to the slope fallen rock lies at, never under the cap's base)
+    if (h0 > uBase) h = min(h0, max(cone.r, uBase));
+    // THUMBS: a small part right beside standing rock left standing alone, a gap all round it
+    if (uThumbs > 0.0 && hash1(pid, uSeed + 631u) < 0.4 * uThumbs) {
+      float nb = 0.0;
+      for (int k = 0; k < 4; k++) nb = max(nb, hW(UNTURN(fm + (0.5 * fw + 0.3) * vec2(OFF[k]))));
+      vec2 hs = min(0.5 * fw * uW - 1.6 * uCell, vec2(0.2 * uW + 0.5 * uCell)), dd = abs(p - fm) * uW;
+      if (nb > thr && min(hs.x, hs.y) >= 1.5 * uCell && dd.x < hs.x && dd.y < hs.y) { h = max(h, uBase + (nb - uBase) * (0.72 + 0.28 * hash1(pid, uSeed + 632u))); stands = true; }
+    }
+  }
+  // (standing rock is bare; rock raised to a block's top is new rock, rock cut away is gone, loose ground first)
+  if (stands) { o = vec4(h, 0.0, 0.0, 0.0); return; }
+  float cut = max(0.0, h0 - h), es = min(l.g, cut);
+  o = vec4(l.r - (cut - es), l.g - es, l.b * (l.g > 0.0 ? (l.g - es) / l.g : 0.0), l.a);
+}`;
+// THE SKIRT AFTER THE CUT (stage 6): the slope under the cap as a stack of thin ledges, and rubble at the wall's foot.
+//   LEDGES (uStep, metres: about how thick): the rock of every slope below the cap's base is stepped along its beds:
+//     each bed's lower part is taken back to a level tread and its upper part left as a riser, so only ever lowered;
+//     the beds are of uneven thickness, each ledge its own strength, and broken along its length: nothing level is ruled
+//     right round a butte. None on flat ground (the floor) and none under deep loose ground.
+//   RUBBLE (uRubble): fallen rock laid at the foot of standing rock, more under a taller wall, in uneven heaps; the
+//     crumbling that follows lets it lie at its own angle, and the boulders are placed on it.
+export const SKIRT = COMMON + `
+uniform sampler2D uLand, uRock; uniform float uBase, uStep, uRubble; uniform uint uSeed;
+out vec4 o;
+float hAt(ivec2 c) { vec4 l = at(uLand, c); return l.r + l.g; }
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy); vec4 l = texelFetch(uLand, c, 0); vec4 rf = texelFetch(uRock, c, 0);
+  float h = l.r + l.g; vec2 w = worldOf(gl_FragCoord.xy);
+  float slope = length(vec2(hAt(c + ivec2(1, 0)) - hAt(c - ivec2(1, 0)), hAt(c + ivec2(0, 1)) - hAt(c - ivec2(0, 1)))) / (2.0 * uCell);
+  if (uStep > 0.0 && h < uBase + 2.0) {
+    float z = l.r + rf.x, u = z / uStep + 0.35 * gnoise(vec2(z / (uStep * 2.7), 1.3), uSeed + 811u), k = floor(u), fr = u - k;
+    float own = hash1(ivec2(int(k), 5), uSeed + 812u), brk = smoothstep(-0.3, 0.15, gnoise(w / (uStep * 5.0) + k * 3.7, uSeed + 813u));
+    float wgt = smoothstep(0.16, 0.36, slope) * (1.0 - smoothstep(1.2, 2.5, slope)) * (1.0 - smoothstep(0.8, 2.5, l.g));
+    l.r -= (fr - smoothstep(0.42, 0.95, fr)) * uStep * mix(0.3, 1.0, own) * brk * wgt;
+  }
+  if (uRubble > 0.0) {
+    float up = 0.0;
+    for (int k = 0; k < 8; k++) for (int r = 1; r <= 2; r++) up = max(up, hAt(c + OFF[k] * (r * 2)) - h);
+    float heap = uRubble * smoothstep(18.0, 90.0, up) * (1.0 - smoothstep(1.4, 3.0, slope));
+    if (heap > 0.0) { float n = 0.5 + 0.5 * gnoise(w / (uCell * 2.3), uSeed + 821u), add = heap * (1.0 + 5.0 * n * n);
+      float tal = l.b + add; l.a = tal > 1e-4 ? (l.b * l.a + add * (h + 0.5 * up)) / tal : 0.0; l.g += add; l.b = tal; }
+  }
+  o = l;
+}`;
