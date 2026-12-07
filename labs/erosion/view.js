@@ -32,7 +32,7 @@ void main() {
 // up on the top of a hard band and down under it, so the bands read as ledges)
 const LAND_FS = HEADER + NOISE + `
 uniform sampler2D uLand, uAlb, uNrm, uLgt, uArea, uWet, uLutC, uLutH, uRockf, uContact; uniform vec2 uLutZ;
-uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands, uBlocks, uExposure, uCapZ, uMist, uMistTop, uWarm, uSoftLines, uSideTex; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky, uHaze, uSunCol;
+uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands, uBlocks, uExposure, uCapZ, uMist, uMistTop, uWarm, uSoftLines, uSideTex, uSat; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky, uHaze, uSunCol;
 in vec2 vUv; in float vH; in float vWater; in vec3 vPos;
 out vec4 o;
 // (a pattern laid on from the three sides, blended by which way the surface faces: w the three weights, summing to 1)
@@ -227,6 +227,8 @@ void main() {
     float m = uMist * (1.0 - smoothstep(uHmin + (uMistTop - uHmin) * 0.3, uMistTop, hz)) * (0.6 + 0.4 * gnoise(wxz / (uL * 0.05), 7u));
     col = mix(col, vec3(0.86, 0.88, 0.92), clamp(m * (1.0 - exp(-dist / (uL * 0.25))), 0.0, 0.85));
   }
+  // (colour strength, Light: 1 as it is, lower greyer, higher richer; the Shaded view only)
+  if (uSat != 1.0 && uMode == 0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
   o = vec4(col, 1.0);
 }`;
 
@@ -246,14 +248,17 @@ void main() {
   gl_Position = uVP * vec4((uv.x - 0.5) * uL, y * uExag, (uv.y - 0.5) * uL, 1.0);
 }`;
 const SIDE_FS = HEADER + `
-uniform sampler2D uLutC; uniform vec2 uLutZ; uniform vec3 uSun; uniform int uStrata;
+uniform sampler2D uLutC; uniform vec2 uLutZ; uniform vec3 uSun; uniform int uStrata; uniform float uSat;
 in float vZ; in vec3 vN; in float vTop;
 out vec4 o;
 void main() {
   vec3 c = uStrata == 1 ? texture(uLutC, vec2(clamp((vZ - uLutZ.x) * uLutZ.y, 0.0, 1.0), 0.5)).rgb * 0.62 : vec3(0.36, 0.31, 0.27);
   c *= 0.92 + 0.08 * sin(vZ * 0.9);
   float l = 0.55 + 0.45 * max(dot(vN, normalize(uSun)), 0.0);
-  o = vec4(c * l, 1.0);
+  vec3 col = c * l;
+  // (colour strength, Light: 1 as it is, lower greyer, higher richer)
+  if (uSat != 1.0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
+  o = vec4(col, 1.0);
 }`;
 const SKY_FS = HEADER + `
 uniform vec3 uTop, uLow; uniform float uH; out vec4 o;
@@ -294,7 +299,7 @@ void main() {
   gl_Position = uVP * vec4(vW, 1.0);
 }`;
 const ROCK_FS = HEADER + `
-uniform vec3 uSun, uEye, uSky; uniform float uL, uExposure, uFacet, uWarm;
+uniform vec3 uSun, uEye, uSky; uniform float uL, uExposure, uFacet, uWarm, uSat;
 in vec3 vW; in vec3 vCol; in vec2 vSky; in vec3 vN; in float vUp;
 out vec4 o;
 vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
@@ -310,6 +315,8 @@ void main() {
                          : tone(base * (vec3(1.0, 0.94, 0.84) * diff * vSky.r * 1.25 + vec3(0.50, 0.58, 0.74) * (0.55 + 0.45 * nrm.y) * pow(vSky.g, 1.7) * 0.36) * uExposure);
   float dist = length(uEye - vW), hzF = 1.0 - exp(-max(0.0, dist - uL * (uWarm > 0.5 ? 0.4 : 0.9)) / (uL * (uWarm > 0.5 ? 2.0 : 2.5)));
   col = uWarm > 0.5 ? mix(col, vec3(0.68, 0.70, 0.86), 0.7 * hzF) : mix(col, vec3(0.70, 0.77, 0.86), 0.75 * hzF);
+  // (colour strength, Light: 1 as it is, lower greyer, higher richer)
+  if (uSat != 1.0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
   o = vec4(col, 1.0);
 }`;
 // THE ROCK SHAPES: a ball of 162 corners (an icosahedron split twice), then made into stones of two kinds, as fallen rock
@@ -383,7 +390,7 @@ void main() {
   gl_Position = uVP * vec4(vW, 1.0);
 }`;
 const TREE_FS = HEADER + `
-uniform vec3 uSun, uEye, uSky, uHaze; uniform float uL, uExposure;
+uniform vec3 uSun, uEye, uSky, uHaze; uniform float uL, uExposure, uSat;
 in vec3 vW; in vec3 vN; in vec3 vCol; in vec2 vSky; in float vUp;
 out vec4 o;
 vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
@@ -394,6 +401,8 @@ void main() {
   vec3 col = tone(base * (vec3(1.0, 0.9, 0.75) * diff * vSky.r * 1.3 + vec3(0.5, 0.58, 0.74) * pow(vSky.g, 1.3) * 0.45) * uExposure);
   float dist = length(uEye - vW), hzF = 1.0 - exp(-max(0.0, dist - uL * 0.4) / (uL * 2.0));
   col = mix(col, uHaze, 0.7 * hzF);
+  // (colour strength, Light: 1 as it is, lower greyer, higher richer)
+  if (uSat != 1.0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
   o = vec4(col, 1.0);
 }`;
 export function treeShapes() {
@@ -514,7 +523,7 @@ export function makeView(G) {
     const baked = d.baked ? 1 : 0, dummy = d.land;
     setU(land, { uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
       uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
-      uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0,
+      uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1,
       uLutZ: o.lutZ, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
       uCellArea: (o.L / n) ** 2, uSun: sun, uEye: o.cam.eye, uSky: skyC });
     gl.bindVertexArray(G.vao);
@@ -522,7 +531,7 @@ export function makeView(G) {
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
     // the four sides
     gl.useProgram(side.p);
-    setU(side, { uLand: d.land, uLutC: o.lutC, uLutZ: o.lutZ, uM: m, uL: o.L, uExag: o.exag, uFloor: o.floor, uVP: o.cam.vp, uSun: sun, uStrata: o.strata ? 1 : 0 });
+    setU(side, { uLand: d.land, uLutC: o.lutC, uLutZ: o.lutZ, uM: m, uL: o.L, uExag: o.exag, uFloor: o.floor, uVP: o.cam.vp, uSun: sun, uStrata: o.strata ? 1 : 0, uSat: o.mode === 0 ? o.sat ?? 1 : 1 });
     for (let s = 0; s < 4; s++) { gl.uniform1i(side.u.uSide.loc, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m * 2); }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     gl.bindVertexArray(null);
@@ -530,7 +539,7 @@ export function makeView(G) {
     boulders(d.baked && d.boulders && o.showBoulders ? d.boulders : null);
     if (rockCount && (o.mode === 0 || o.mode === 1)) {
       gl.useProgram(rock.p);
-      setU(rock, { uLand: d.land, uRockf: o.rockf || d.land, uLutC: o.lutC, uLgt: d.lgt, uLutZ: o.lutZ, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1 });
+      setU(rock, { uLand: d.land, uRockf: o.rockf || d.land, uLutC: o.lutC, uLgt: d.lgt, uLutZ: o.lutZ, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1 });
       // (slabs shaded by their facets, lumps nearly smooth (round 2); or all smooth, as round 1)
       shapes.forEach((sh, k) => { if (!sh.count) return; gl.uniform1f(rock.u.uFacet.loc, o.facets === false ? 0 : k % 2 === 0 ? 0.85 : 0.15); gl.bindVertexArray(sh.vao); gl.drawElementsInstanced(gl.TRIANGLES, sh.faces, gl.UNSIGNED_SHORT, 0, sh.count); });
       gl.bindVertexArray(null);
@@ -539,7 +548,7 @@ export function makeView(G) {
     trees(d.baked && d.trees && o.showTrees ? d.trees : null);
     if (treesOf && treesOf.length && (o.mode === 0 || o.mode === 1)) {
       gl.useProgram(tprog.p);
-      setU(tprog, { uLand: d.land, uLgt: d.lgt, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uHaze: o.haze || [0.68, 0.70, 0.86], uExposure: o.exposure ?? 1 });
+      setU(tprog, { uLand: d.land, uLgt: d.lgt, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uHaze: o.haze || [0.68, 0.70, 0.86], uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1 });
       for (const sh of tshapes) if (sh.count) { gl.bindVertexArray(sh.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, sh.verts, sh.count); }
       gl.bindVertexArray(null);
     }

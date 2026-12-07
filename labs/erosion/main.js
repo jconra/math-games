@@ -176,6 +176,7 @@ const WIN = {
     ['view.sunEl', 'Sun height', 5, 85, 1, 9, 'How high the sun is.', deg],
     ['view.exag', 'Height x', 0.5, 3, 0.05, 9, 'Draws the land taller than it is (the erosion is worked out at true height).', x2],
     ['view.exposure', 'Brightness', 0.4, 2, 0.01, 0, 'How bright the light is.', x2],
+    ['view.sat', 'Colour strength', 0, 1.5, 0.01, 0, 'How strong every colour is in the Shaded view: lower for quieter, greyer colours, higher for richer. The brightest reds are not a colour of their own: they are the rock\'s band colours on faces turned straight to the sun, where the strong light and the picture\'s contrast push the red up and the green and blue down (a face coloured 140, 68, 54 is drawn 166, 61, 41). Speckle does not reach steep faces, and Warm light makes the land less red, not more. At 60% those faces are back to about the colour picked.', pct],
     ['view.mist', 'Mist', 0, 1, 0.01, 0, 'Mist lying in the low ground: between pillars, in the valleys.', pct],
     ['view.mistTop', 'Mist reaches', 0.05, 1, 0.01, 0, 'How high up the land the mist reaches.', pct],
     ['view.sideTex', 'Texture from the side', 'toggle', null, null, 0, 'The rock\'s texture laid on steep faces from the side, and a cliff coloured by its own bands wherever it is steep, so nothing is pulled into streaks down a face.'],
@@ -447,7 +448,7 @@ function draw() {
     // (round 1's light where the warm light is off: a whiter sun, bluer-grey haze further out)
     sunCol: S.view.warm === false ? [1, 0.94, 0.84] : [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)],
     haze: S.view.warm === false ? [0.70, 0.77, 0.86] : [0.68, 0.70, 0.86], warm: S.view.warm !== false, softLines: S.view.softLines !== false, sideTex: S.view.sideTex !== false, facets: S.crumble.facets !== false,
-    mist: S.view.mist || 0, mistTop: (S.view.mistTop ?? 0.4) * S.height, capZ: S.view.underCap !== false && S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
+    mist: S.view.mist || 0, sat: S.view.sat ?? 1, mistTop: (S.view.mistTop ?? 0.4) * S.height, capZ: S.view.underCap !== false && S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
     floor: blockFloor(out), strata: S.view.strata });
 }
 function frame(now) {

@@ -166,3 +166,9 @@ test('chute evenness: a new land\'s chutes are uneven, every start keeps the eve
   assert.equal(asSaved({ rain: { chuteDepth: 30 } }).rain.chuteEven, 1, 'settings kept from before keep the comb');
   assert.equal(asSaved({ rain: { chuteEven: 0.2 } }).rain.chuteEven, 0.2);
 });
+
+test('colour strength: every start, and settings kept from before, at 100% (the colours as they were)', () => {
+  assert.equal(DEFAULTS.view.sat, 1);
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.sat, 1, p.id);
+  assert.equal(asSaved({ view: { exposure: 0.8 } }).view.sat, 1);
+});
