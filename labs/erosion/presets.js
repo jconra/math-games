@@ -2,7 +2,7 @@
 // these). Sizes in metres, angles in degrees.
 export const DEFAULTS = {
   res: 1024, world: 8000, height: 700,
-  shapes: { on: true, seed: 7, scale: 3000, rough: 0.5, detail: 1, ridge: 0.25, warp: 0.5, plateau: 0.95, levels: 1, high: 0.05, steep: 0.5, bumps: 10, bumpSize: 120, outlets: 0, floor: 0.05, forms: false, formSize: 400, formCount: 0.5, formSpread: 0.6, formSpires: 0.3, formFloor: 0.08, formStand: true, formTall: 4, formInside: false, formSkirt: 0, formLedge: 0, spikeOn: false, spike: 60, spikeWidth: 100, island: false, coast: 0.8 },
+  shapes: { on: true, seed: 7, scale: 3000, rough: 0.5, detail: 1, ridge: 0.25, warp: 0.5, plateau: 0.95, levels: 1, high: 0.05, steep: 0.5, bumps: 10, bumpSize: 120, outlets: 0, floor: 0.05, forms: false, formSize: 400, formCount: 0.5, formSpread: 0.6, formSpires: 0.3, formFloor: 0.08, formStand: true, formTall: 4, formInside: false, formSkirt: 0, formLedge: 0, formTiers: 1, formHeights: 0, spikeOn: true, spike: 0, spikeWidth: 0, island: false, coast: 0.8 },
   rock: { on: true, band: 18, contrast: 0.8, hardShare: 0.45, wobble: 6, wobbleSize: 900, dip: 0, dipDir: 30, cap: 0.8, capHard: 25, capOn: true, patch: 0, patchSize: 300, joints: 0.3, jointSize: 40, trueBands: true,
     hardColour: '#c4703f', softColour: '#b0472a', stripeColour: '#8a3a27', capColour: '#bdae8f' },
   rivers: { on: true, start: 64, time: 4, ramp: 1, m: 0.45, n: 1.3, spread: 10, deposit: 0.6, sedSoft: 3, edgeWear: true, uneven: 0.5, cfl: 1, refill: 24 },
@@ -10,9 +10,9 @@ export const DEFAULTS = {
   weather: { on: true, rounds: 8, settle: 10, wearOn: true, wear: 0.6, fin: 60, frostOn: true, frost: 0.5, frostHigh: 0.6, lower: 0, slotsOn: false, slots: 30, slotReach: 25, slotsEverywhere: false, slotsGone: 0.5, slotsBelow: 1,
     billowOn: true, billow: 3, billowSize: 60 },
   crumble: { on: true, iters: 60, hard: 82, soft: 42, scree: 34, creep: 0.02, boulders: true, density: 0.5, size: 10, bigAtWall: true, facets: true, most: 60000 },
-  lakes: { on: true, depth: 1.5, smallest: 0.0003, sea: 0 },
+  lakes: { on: true, depth: 1.5, smallest: 0.0003, sea: 0, fillDry: 0 },
   colour: { on: true, green: 0.9, screeAmt: 0.8, flatPale: 0.8, noise: 0.6, wetLo: 7, siltGreen: 0.5, floorDark: 0.6, faceBands: 1, clump: 25, bench: 0, capOnly: true, paleAt: 0, topGreen: 0, blocks: 6, trees: true, treeDensity: 0.5, treeSize: 12, treesMost: 90000, scree: '#c08050', soil: '#b89060', grass: '#5f7d3c', plain: '#a89880' },
-  view: { mode: 0, sunAz: 150, sunEl: 40, exag: 1, strata: true, exposure: 1, sat: 1, mist: 0, mistTop: 0.4, warm: true, underCap: true, softLines: true, sideTex: true, softEdges: true },
+  view: { mode: 0, sunAz: 150, sunEl: 40, exag: 1, strata: true, exposure: 1, sat: 1, mist: 0, mistTop: 0.4, warm: true, underCap: true, softLines: true, sideTex: true, softEdges: true, cracks: true },
 };
 
 // (found by looking at the lab's pictures beside the reference pictures, rigs/erosion-1 in the notes)
@@ -86,7 +86,7 @@ export const PRESETS = [
 // AS BEFORE: the controls added after the game's maker tuned his own starts (2026-12-05), each at the value that makes a
 // land come out exactly as it did before the control existed. His three starts carry them, and so do settings pasted in
 // that were copied before these controls were there (asSaved): what he kept comes back as he kept it.
-export const AS_BEFORE = { shapes: { formStand: false, formInside: false, formSkirt: 0, formLedge: 0, spikeOn: false }, rivers: { edgeWear: false, uneven: 0 }, rain: { chuteEven: 1 }, rock: { trueBands: false }, view: { softEdges: false } };
+export const AS_BEFORE = { shapes: { formStand: false, formInside: false, formSkirt: 0, formLedge: 0, formTiers: 1, formHeights: 0, spikeOn: false }, rivers: { edgeWear: false, uneven: 0 }, rain: { chuteEven: 1 }, rock: { trueBands: false }, view: { softEdges: false } };
 export function asSaved(pasted) {
   const S = merge(JSON.parse(JSON.stringify(DEFAULTS)), pasted || {});
   const fill = (dst, old, had) => { for (const k in old) { if (old[k] && typeof old[k] === 'object') fill(dst[k], old[k], (had && had[k]) || {}); else if (!had || !(k in had)) dst[k] = old[k]; } };
@@ -145,17 +145,32 @@ for (const id of HIS_STARTS) {
 // judged with)
 for (const id of ['layered-wall', 'badlands', 'hoodoos', 'upturned-fins']) merge(PRESETS.find((p) => p.id === id).set, { rivers: { uneven: 0 }, rock: { trueBands: false }, view: { softEdges: false } });
 
-// THE "2" STARTS (2026-12-06): each is the game's maker's own start of the same name with a set of changes laid over
-// it, toward its real place, worked over two rounds with a blind critic (Red canyons 2 is the first round's: the critic preferred it). His own stay first, untouched; each "2" sits
-// beside his in the row. They use what his do not: forms by width (with skirts, ledges, clear of the edge), uneven
-// wear, the wearing border, soft colour edges.
-function second(id, name, note, changes) {
-  const at = PRESETS.findIndex((p) => p.id === id);
-  PRESETS.splice(at + 1, 0, { id: id + '-2', name, note, set: merge(JSON.parse(JSON.stringify(PRESETS[at].set)), changes) });
+// THE SECOND STARTS (2026-12-06): each is one of the game's maker's own starts with a set of changes laid over it,
+// worked over three rounds with a blind critic and his own answers. His own stay first, untouched; each of these sits
+// beside the one it came from. They use what his do not: forms by width (skirts, ledges, tiers, clear of the edge),
+// uneven wear, the wearing border, soft colour edges, true band colours.
+//   Red canyons 2    the first round's version (the critic preferred it to the one with benches)
+//   Stone forest 2   his rock garden taken toward his picture 11 (dark jagged rock in crowds, grass in the gaps)
+//   Stone pillars    the pale towers of Zhangjiajie (it was "Stone forest 2" until he said which picture the rock
+//                    garden is: a look of its own), now of many heights, each stepping down in tiers of cliff
+//   Buttes 2         cliffs on gullied skirts (he likes them: its shape is left alone)
+function second(from, id, name, note, changes) {
+  const at = PRESETS.findIndex((p) => p.id === from) + PRESETS.filter((p) => p.from === from).length;
+  PRESETS.splice(at + 1, 0, { id, name, note, from, set: merge(JSON.parse(JSON.stringify(PRESETS.find((p) => p.id === from).set)), changes) });
 }
-second('red-canyons', 'Red canyons 2', "Red canyons with a clearer pale cap on the tableland, quieter reds, a border that wears down, smaller fallen rocks and softer colour edges.",
-  { rock: { capColour: '#a88f66' }, rivers: { edgeWear: true }, weather: { billow: 4, billowSize: 60 }, colour: { wetLo: 5.2, siltGreen: 1, faceBands: 0.25, blocks: 0 }, crumble: { density: 0.25, size: 7 }, view: { sat: 0.85, softEdges: true } });
-second('stone-forest', 'Stone forest 2', "Stone forest taken toward Zhangjiajie: separate pale towers several times taller than wide, of mixed heights, each with a ledge part-way up where plants stand, green tops, forest on the floor between.",
-  { shapes: { forms: true, formStand: true, formTall: 5.5, formSize: 60, formCount: 0.7, formSpread: 0.2, formSpires: 0, formFloor: 0.12, bumps: 6, bumpSize: 30, formLedge: 0.4, formSkirt: 0 }, weather: { wearOn: false, slotsOn: false }, colour: { topGreen: 1, blocks: 0, wetLo: 2, treeDensity: 1 }, rivers: { edgeWear: true, time: 1.0, uneven: 0.7, n: 1.0 }, rock: { capColour: '#a39c88', hardColour: '#b2aa95', softColour: '#9a927e', stripeColour: '#8a8474', trueBands: true }, rain: { drops: 2, life: 150 }, crumble: { iters: 60, boulders: false }, height: 440, view: { softEdges: true, sat: 0.9, underCap: false } });
-second('buttes', 'Buttes 2', "Buttes taken toward Monument Valley: sheer walls over about half of each butte, on wide sloping skirts of soft rock cut by gullies; a few stout flat-topped spires on their own cones; a plain red floor with a little scrub.",
+second('red-canyons', 'red-canyons-2', 'Red canyons 2', "Red canyons with a clearer pale cap on the tableland, quieter reds, a border that wears down, smaller fallen rocks, softer colour edges, the tableland's round pits filled to level pans, and uneven wear, so the rims break into bays of mixed sizes.",
+  { rock: { capColour: '#a88f66' }, rivers: { edgeWear: true, uneven: 0.5 }, weather: { billow: 4, billowSize: 60 }, colour: { wetLo: 5.2, siltGreen: 1, faceBands: 0.25, blocks: 0 }, crumble: { density: 0.25, size: 7 }, lakes: { fillDry: 0.9, smallest: 0.001 }, view: { sat: 0.85, softEdges: true } });
+second('stone-forest', 'stone-forest-2', 'Stone forest 2', "The stone forest with grass in the gaps and hollows, toward the rock garden picture: the same dark pointed rock in crowds and ridges, on green ground.",
+  // (against the rock garden picture a blind critic preferred his own layout to one with more room between the crowds
+  // and knobbier rock, and the green ground to his grey one: so this is his land, every shape as he tuned it, with
+  // the green ground, no mist, a border that wears down and soft colour edges)
+  { rivers: { edgeWear: true }, colour: { scree: '#6f8a38', soil: '#5a7030', grass: '#4f7a2c' }, view: { mist: 0, softEdges: true } });
+second('stone-forest', 'stone-pillars', 'Stone pillars', "Pale stone towers (as Zhangjiajie): several times taller than wide, of many heights, each stepping down in tiers of cliff with ledges where plants stand, green tops, forest on the floor between.",
+  { shapes: { forms: true, formStand: true, formTall: 6.5, formSize: 60, formCount: 0.7, formSpread: 0.2, formSpires: 0, formFloor: 0.12, bumps: 10, bumpSize: 18, formLedge: 0.4, formSkirt: 0, formTiers: 3, formHeights: 0.6, formInside: true }, weather: { wearOn: false, slotsOn: false }, colour: { topGreen: 1, blocks: 0, wetLo: 2, treeDensity: 1 }, rivers: { edgeWear: true, time: 1.0, uneven: 0.7, n: 1.0 }, rock: { cap: 0.2, capColour: '#a39c88', hardColour: '#b2aa95', softColour: '#9a927e', stripeColour: '#8a8474', trueBands: true }, rain: { drops: 2, life: 150 }, crumble: { iters: 60, boulders: false }, height: 440, view: { softEdges: true, sat: 0.9, underCap: false } });
+second('buttes', 'buttes-2', 'Buttes 2', "Buttes taken toward Monument Valley: sheer walls over about half of each butte, on wide sloping skirts of soft rock cut by gullies; a few stout flat-topped spires on their own cones; a plain red floor with a little scrub.",
   { height: 620, shapes: { formStand: true, formTall: 5.5, formFloor: 0.45, formSize: 1300, formCount: 0.8, formSpread: 0.7, formSpires: 0.25, formInside: true, formSkirt: 0.55 }, rivers: { edgeWear: true, uneven: 0.6 }, rock: { cap: 0.75, joints: 0.25, hardShare: 0.3, trueBands: true }, crumble: { hard: 89, soft: 38, scree: 34, iters: 60, density: 0.3, size: 7 }, weather: { fin: 22, wear: 0.2, frostOn: false, wearOn: false }, colour: { treeDensity: 0.3, treeSize: 3, green: 0.3, scree: '#9c6e58', wetLo: 6.2, blocks: 0, siltGreen: 0, grass: '#86705c' }, rain: { chutesOn: false }, view: { underCap: false, softEdges: true, sat: 0.88 } });
+// ("Limit spikes" is on for every start, his own three too: nothing thin stands tall and alone on the finished land.
+// Measured on his three at 1024 cells (rigs/erosion-2/probe_needles.cjs): Buttes, nothing to remove; Red canyons, only
+// the thin teeth of the wall at the map's edge; Stone forest, 145 needles one or two cells wide, the tallest cut 31 m,
+// and the edge's teeth. Nothing wider than two cells is touched anywhere.)
+for (const p of PRESETS) merge(p.set, { shapes: { spikeOn: true } });

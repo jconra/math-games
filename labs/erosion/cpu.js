@@ -3,7 +3,8 @@
 //   rockBands(o)                     the rock layers by height: how hard each band is and its colour (a table the
 //                                    graphics card reads, LUT_N rows from zLo to zHi)
 //   formTallShare(S), formStands(w, S)   how tall a scattered form of a given width may stand
-//   spikeReach, softSpike, limitSpikes   the "Tallest spike" limit of stage 1
+//   spikeReach, softSpike, limitSpikes   the "Tallest spike" limit of stage 1 (when a spike width is set)
+//   spikeRule, noSpikes              "Limit spikes" on the finished land: no needle, lone blade or tower
 //   fillAndDrain(h, n, o)            the hollows filled to their spill level (a priority flood), and the water that
 //                                    runs across that filled surface added up downstream (drainage area, m²), with the
 //                                    sediment each cell sends on; what the rivers stage starts each size from, and
@@ -85,21 +86,54 @@ export function softSpike(t, limit) {
   const half = Math.max(1e-6, limit / 2);
   return t <= half ? Math.max(0, t) : half + half * (1 - Math.exp(-(t - half) / half));
 }
+// (the lowest, or highest, within k steps each way along a direction; a cell off the land counts for nothing)
+function reachLine(a, n, dx, dy, k, lo) {
+  const o = new Float32Array(n * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let v = a[y * n + x];
+    for (let i = -k; i <= k; i++) { const xx = x + dx * i, yy = y + dy * i; if (xx < 0 || yy < 0 || xx >= n || yy >= n) continue; const q = a[yy * n + xx]; v = lo ? Math.min(v, q) : Math.max(v, q); }
+    o[y * n + x] = v;
+  }
+  return o;
+}
+// (the land with everything narrower than the reach taken off: with a square, and with a square turned 45 degrees)
+const openSquare = (h, n, r) => reachLine(reachLine(reachLine(reachLine(h, n, 1, 0, r, true), n, 0, 1, r, true), n, 1, 0, r, false), n, 0, 1, r, false);
+const openDiamond = (h, n, d) => reachLine(reachLine(reachLine(reachLine(reachLine(reachLine(h, n, 1, 0, 1, true), n, 1, 1, d, true), n, 1, -1, d, true), n, 1, 0, 1, false), n, 1, 1, d, false), n, 1, -1, d, false);
 export function limitSpikes(h, n, { limit = 60, r = 4, d = 3 } = {}) {
-  // (the lowest, or highest, within k steps each way along a direction; a cell off the land counts for nothing)
-  const line = (a, dx, dy, k, lo) => {
-    const o = new Float32Array(n * n);
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      let v = a[y * n + x];
-      for (let i = -k; i <= k; i++) { const xx = x + dx * i, yy = y + dy * i; if (xx < 0 || yy < 0 || xx >= n || yy >= n) continue; const q = a[yy * n + xx]; v = lo ? Math.min(v, q) : Math.max(v, q); }
-      o[y * n + x] = v;
-    }
-    return o;
-  };
-  const sq = line(line(line(line(h, 1, 0, r, true), 0, 1, r, true), 1, 0, r, false), 0, 1, r, false);
-  const di = line(line(line(line(line(line(h, 1, 0, 1, true), 1, 1, d, true), 1, -1, d, true), 1, 0, 1, false), 1, 1, d, false), 1, -1, d, false);
-  const out = new Float32Array(n * n);
+  const sq = openSquare(h, n, r), di = openDiamond(h, n, d), out = new Float32Array(n * n);
   for (let i = 0; i < n * n; i++) { const g = Math.min(h[i], Math.max(sq[i], di[i])); out[i] = g + softSpike(h[i] - g, limit); }
+  return out;
+}
+
+// NO SPIKES ON THE FINISHED LAND ("Limit spikes", on for every land unless switched off): nothing thin stands tall and
+// alone. Three steps, each a few passes:
+//   1 the gaps narrower than a reach R are filled (the highest within R, then the lowest of that): rocks standing in a
+//     crowd become one mass, a groove in a wall is the wall. A thing standing alone is left as it is.
+//   2 from that filled land, everything narrower than the spike width is taken off (as limitSpikes does).
+//   3 what stood above step 2 is the spike. Up to the limit it is not a needle and is left exactly as it is; from the
+//     limit to twice the limit it is cut more and more; beyond, it is left half the limit tall: a low stub (spikeLeft).
+//     The land is lowered to that where it stands higher; it is never raised.
+// So a needle, a lone thin blade or a tower shot to the sky comes down to a low stub, while a stout rock however
+// pointed (its tip is only a little above the wide rock under it), a pinnacle among others, a rib on a cliff, a mesa
+// and a slope are not touched at all. By default the width is three cells (a needle is a thing of one or two cells
+// across) and the limit twice that width; "Spike width" and "Tallest spike" set them in metres instead.
+//   spikeRule(S, n)                  { r, d, R, limit, wide }: the reaches in cells and the limit in metres, at a size n
+//   spikeLeft(t, limit)              how much of a thin thing t metres tall is left
+//   noSpikes(h, n, rule)             the rule on the processor (the tests, and the rig's check that the card agrees)
+export function spikeRule(S, n) {
+  const cell = S.world / n, wide = (S.shapes.spikeWidth || 0) > 0;
+  const r = wide ? Math.max(1, Math.round(S.shapes.spikeWidth / 2 / cell)) : 1, d = Math.max(1, Math.round(r / Math.SQRT2));
+  return { r, d, R: 3 * r + 3, limit: (S.shapes.spike || 0) > 0 ? S.shapes.spike : 2 * (2 * r + 1) * cell, wide };
+}
+export function spikeLeft(t, limit) {
+  if (t <= limit) return Math.max(0, t);
+  const u = Math.min(1, (t - limit) / limit);
+  return limit - 0.5 * limit * u * u * (3 - 2 * u);
+}
+export function noSpikes(h, n, { r = 1, d = 1, R = 6, limit = 12 } = {}) {
+  const filled = reachLine(reachLine(reachLine(reachLine(h, n, 1, 0, R, false), n, 0, 1, R, false), n, 1, 0, R, true), n, 0, 1, R, true);
+  const sq = openSquare(filled, n, r), di = openDiamond(filled, n, d), out = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) { const g = Math.min(filled[i], Math.max(sq[i], di[i])); out[i] = Math.min(h[i], g + spikeLeft(filled[i] - g, limit)); }
   return out;
 }
 
