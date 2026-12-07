@@ -46,7 +46,8 @@ const oakLike = (o) => ({
 const STEM = { bark: 'fibre', a: '#35601f', b: '#6f9a40' };
 // a herb: a full mound of its own leaves from the ground, and slender plain flower stalks that taper and stand only as
 // far above the leaves as the real plant's do (a few small leaves of their own, side shoots for more heads)
-const herb = (o) => ({ id: o.id, label: o.label, family: 'Flowers', height: o.height, seedling: 0.25, vary: 0.2, wood: o.wood || STEM, leaf: o.leaf, wind: { sway: 2.5, flutter: 1 }, light: { mix: 0.6, dark: 0.4 }, quality: o.quality,
+const deeper = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+const herb = (o) => ({ id: o.id, label: o.label, family: 'Flowers', height: o.height, seedling: 0.25, vary: 0.2, wood: o.wood || STEM, leaf: { ...o.leaf, a: deeper(o.leaf.a, 0.84), b: deeper(o.leaf.b, 0.76) }, wind: { sway: 2.5, flutter: 1 }, light: { mix: 0.6, dark: 0.62 }, quality: o.quality,          // (leaves a deep green with shade down in the mound, so the flowers stand out against them)
   axes: [
     { tag: 'crown', len: 0.012, r0: 0.01, r1: 0.008, segs: 1, tube: false, strength: 0.5, wander: 0 },
     { tag: 'stalk', n: o.stalks ?? 5, ring: o.ring ?? o.height * 0.12, out: o.out || [0.1, 0.55], len: o.stalk, r0: o.r0 ?? 0.003, r1: (o.r0 ?? 0.003) * 0.42, segs: 5, sides: 4, plain: true, strength: o.strength ?? 0.2, wander: o.wander ?? 0.1, sag: o.sag ?? 0, level: 1, keep: true, at: 0.3, flare: 1 },
