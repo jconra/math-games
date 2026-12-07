@@ -105,6 +105,23 @@ export function makeView(canvas) {
       }
       return bd < 14 ? best : -1;
     },
+    // (what lies on the ground: nests as a ring of pale eggs, carcasses as bones with what meat is left in red)
+    ground(st) {
+      const s = cam.s, N = st.nests, D = st.dead;
+      if (N) for (let o = 0; o < N.length; o += 4) {
+        if (N[o + 2] < 1) continue; const sx = (N[o] - cam.x) * s + vw / 2, sy = (N[o + 1] - cam.y) * s + vh / 2; if (sx < -20 || sy < -20 || sx > vw + 20 || sy > vh + 20) continue;
+        const r = Math.max(2.2, 2.2 * s);
+        ctx.fillStyle = 'rgba(70,52,34,0.8)'; ctx.beginPath(); ctx.arc(sx, sy, r * 1.5, 0, 6.283); ctx.fill();
+        ctx.fillStyle = '#efe6d2'; ctx.beginPath(); const n = Math.min(8, N[o + 2]); for (let k = 0; k < n; k++) { const a = k * 6.283 / n, ex = sx + Math.cos(a) * r * 0.75, ey = sy + Math.sin(a) * r * 0.75; ctx.moveTo(ex + r * 0.4, ey); ctx.arc(ex, ey, Math.max(0.7, r * 0.4), 0, 6.283); } ctx.fill();
+      }
+      if (D) for (let o = 0; o < D.length; o += 4) {
+        const sx = (D[o] - cam.x) * s + vw / 2, sy = (D[o + 1] - cam.y) * s + vh / 2; if (sx < -30 || sy < -30 || sx > vw + 30 || sy > vh + 30) continue;
+        const len = 0.8 * Math.pow(D[o + 3] / 0.6, 1 / 3), px = Math.max(3, len * s) * 0.5, left = Math.min(1, D[o + 2] / D[o + 3]);
+        if (px < 2.2 && left < 0.15) continue;
+        ctx.strokeStyle = 'rgba(232,224,204,0.85)'; ctx.lineWidth = Math.max(1, px * 0.18); ctx.beginPath(); ctx.moveTo(sx - px, sy - px * 0.4); ctx.lineTo(sx + px, sy + px * 0.4); ctx.moveTo(sx - px * 0.5, sy + px * 0.5); ctx.lineTo(sx + px * 0.4, sy - px * 0.6); ctx.stroke();
+        if (left > 0.1) { ctx.fillStyle = 'rgba(150,34,28,' + (0.35 + 0.5 * left).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(sx, sy, px * 0.8 * Math.sqrt(left), px * 0.5 * Math.sqrt(left), 0.4, 0, 6.283); ctx.fill(); }
+      }
+    },
     animals(st) {
       const b = st.buf; if (!b) return; const s = cam.s, f = V.ahead(st), mode = V.colourBy; let drawn = 0;
       for (let i = 0, o = 0; i < st.n; i++, o += STRIDE) {
@@ -152,7 +169,7 @@ export function makeView(canvas) {
         ctx.globalAlpha = Math.min(0.5, (cam.s - 1.2) * 0.22); ctx.fillStyle = speckle; ctx.fillRect(Math.max(0, x0), Math.max(0, y0), Math.min(vw, x0 + w) - Math.max(0, x0), Math.min(vh, y0 + h) - Math.max(0, y0)); ctx.globalAlpha = 1;
       }
       if (st.layers) for (const f of st.layers) f(ctx, V, st);
-      V.animals(st);
+      V.ground(st); V.animals(st);
       // the night: a blue shade, lighter the faster the clock runs so fast-forward doesn't flicker
       const dark = (1 - st.light) * (st.speed === 0 ? 0 : st.speed <= 2 ? 0.36 : st.speed <= 5 ? 0.24 : 0.1);
       if (dark > 0.01) { ctx.fillStyle = 'rgba(8, 14, 44, ' + dark.toFixed(3) + ')'; ctx.fillRect(x0, y0, w, h); }

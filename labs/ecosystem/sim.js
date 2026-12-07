@@ -7,6 +7,7 @@ import { settingsWith } from './settings.js';
 import { tableWith } from './costs.js';
 import { SPECIES, genesOf } from './species.js';
 import { populate, fitGenes, pack, STRIDE } from './animals.js';
+import { makeGrid, rates, stepAnimals } from './behaviour.js';
 
 export const SAMPLE = 20;   // steps between the charts' samples: twice a day
 const GROW = 8;             // plants regrow every this many steps: five times a day
@@ -15,7 +16,9 @@ export function makeSim(over) {
   const S = settingsWith(over), seed = S.seed | 0;
   const sim = {
     S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, S.world), T: tableWith(S.costs),
-    light: 1, heat: 0, animals: [], nextId: 1,
+    light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1,
+    // the last few things worth telling (the page shows them as they happen)
+    events: [], eventN: 0,
     // every species there has been in this run: the ones it started with, and any that split off later
     lines: [],
     // what the charts draw: one sample every SAMPLE steps
@@ -23,12 +26,14 @@ export function makeSim(over) {
   };
   sim.addLine = (k, parent, name, base) => {
     const id = sim.lines.length;
-    sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || genesOf(SPECIES[k]) });
+    // (deaths by cause, as behaviour.js's CAUSES; eggs laid, young hatched, young that died before growing up, eggs it has raided)
+    sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || genesOf(SPECIES[k]), deaths: new Int32Array(9), deathsYoung: new Int32Array(9), eggs: 0, hatched: 0, diedYoung: 0, raids: 0 });
     sim.hist.pop.push({ from: sim.hist.n, data: [] });
     return id;
   };
   // (the cost table changed: every body is worked out again)
-  sim.refit = () => { for (const a of sim.animals) fitGenes(sim, a); };
+  sim.refit = () => { rates(sim); for (const a of sim.animals) fitGenes(sim, a); };
+  sim.note = (text) => { sim.events.push({ tick: sim.tick, text }); sim.eventN++; if (sim.events.length > 40) sim.events.shift(); };
   sim.sample = () => {
     const h = sim.hist, L = sim.lines;
     for (let l = 0; l < 3; l++) h.plants[l].push(Math.round(sim.world.share[l] * 1000) / 10);
@@ -37,7 +42,7 @@ export function makeSim(over) {
     for (const ln of L) {
       if (ln.ended >= 0) continue;
       h.pop[ln.id].data.push(ln.n);
-      if (ln.n === 0 && sim.tick > ln.born) ln.ended = sim.tick;
+      if (ln.n === 0 && sim.tick > ln.born && !sim.nests.some((n) => n.alive && n.lin === ln.id)) { ln.ended = sim.tick; sim.note('The last ' + ln.name + ' has died'); }
     }
     h.n++;
   };
@@ -46,9 +51,11 @@ export function makeSim(over) {
     const t = sim.tick;
     sim.light = lightAt(t); sim.heat = heatAt(t, S.world.seasons);
     if (t % GROW === 0) sim.world.grow(t, GROW / TPD);
+    stepAnimals(sim);
     if (t % SAMPLE === 0) sim.sample();
     sim.tick = t + 1;
   };
+  makeGrid(sim); rates(sim);
   populate(sim);
   return sim;
 }

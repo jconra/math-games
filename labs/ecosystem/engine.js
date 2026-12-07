@@ -11,14 +11,14 @@ export const BASE = 10;   // steps a second at 1x: a day in 4 seconds, a year in
 
 export function makeEngine(post, { budget = 14 } = {}) {
   let sim = null, speed = 2, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
-  let rate = 0, rateT = 0, rateN = 0, running = false;
+  let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0;
   const now = () => performance.now();
   const ch = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
   if (ch) ch.port1.onmessage = () => loop();
   const again = (soon) => { if (soon && ch) ch.port2.postMessage(0); else setTimeout(loop, 6); };
 
   function start(settings) {
-    sim = makeSim(settings); histSent = 0; acc = 0; last = now();
+    sim = makeSim(settings); histSent = 0; newsSent = 0; acc = 0; last = now();
     const w = sim.world;
     post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T });
     sendLand(); sendHist(); sendFrame();
@@ -34,8 +34,13 @@ export function makeEngine(post, { budget = 14 } = {}) {
     histSent = h.n; lastHist = now();
   }
   function sendFrame() {
-    const buf = sim.pack();
-    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length, buf, tps: speed * BASE }, [buf.buffer]);
+    const buf = sim.pack(), C = sim.carcasses, N = sim.nests;
+    // (what lies on the ground: carcasses [x, y, kg of meat left, kg it started with], nests [x, y, eggs, species])
+    const dead = new Float32Array(C.length * 4), nests = new Float32Array(N.length * 4);
+    for (let i = 0; i < C.length; i++) { dead[i * 4] = C[i].x; dead[i * 4 + 1] = C[i].y; dead[i * 4 + 2] = C[i].meat; dead[i * 4 + 3] = C[i].kg0; }
+    for (let i = 0; i < N.length; i++) { nests[i * 4] = N[i].x; nests[i * 4 + 1] = N[i].y; nests[i * 4 + 2] = N[i].alive ? N[i].n : 0; nests[i * 4 + 3] = N[i].lin; }
+    let news = null; if (sim.eventN > newsSent) { news = sim.events.slice(-Math.min(sim.events.length, sim.eventN - newsSent)); newsSent = sim.eventN; }
+    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length, buf, dead, nests, news, tps: speed * BASE }, [buf.buffer, dead.buffer, nests.buffer]);
     lastFrame = now();
   }
   function loop() {

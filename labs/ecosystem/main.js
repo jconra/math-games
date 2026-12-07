@@ -59,7 +59,8 @@ function onMsg(m) {
     H.lines = m.lines;
     showCharts();
   } else if (m.type === 'frame') {
-    st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.buf = m.buf; st.tps = m.tps; st.at = performance.now();
+    st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.nests = m.nests; st.tps = m.tps; st.at = performance.now();
+    if (m.news) for (const e of m.news) tell(e);
   }
 }
 function newRun() { stale = false; st.tick = 0; post({ type: 'start', settings: S }); post({ type: 'speed', v: st.speed }); post({ type: 'pause', on: st.paused }); syncClock(); }
@@ -81,6 +82,7 @@ const MENU = [
   { id: 'species', label: 'Species', title: 'Each species: what it is, what it eats, what its body costs it' },
   { id: 'costs', label: 'Costs', title: 'The cost table: what every advantage costs' },
   { id: 'land', label: 'Land', title: 'The land: plants, water, seasons' },
+  { id: 'balance', label: 'Balance', title: 'The known steadiers of a food web, each a switch or a slider' },
 ];
 // (the first time: the numbers chart open, bottom left on a wide screen)
 try { if (!sessionStorage.getItem('ecosystemlab.windows.v1') && !phone) sessionStorage.setItem('ecosystemlab.windows.v1', JSON.stringify({ open: ['pop'], at: { pop: [8, Math.max(60, innerHeight - 330)] } })); } catch (_) { /* not kept */ }
@@ -184,6 +186,24 @@ builders.species = (body) => {
   }
   refreshers.species = () => { for (const [sp, text, count] of sheets) { text.textContent = sheetOf(sp); const on = S.species[sp.id] && S.species[sp.id].on; count.textContent = on ? 'in this run' : 'not in this run'; count.classList.toggle('on', !!on); } };
 };
+
+builders.balance = (body) => {
+  const sec = el('div', 'cw-sec');
+  sec.append(el('div', 'cw-note', 'Left alone, hunters and hunted swing in booms and crashes and often one dies out. These are the known steadiers. Switch one off and watch what the chart does.'));
+  const a = controls(sec, CONTROLS.balance.items);
+  const more = el('div', 'cw-sec'); more.append(el('div', 'cw-h', 'The other steadiers'));
+  const b = controls(more, CONTROLS.world.items.filter((i) => ['world.plants', 'world.seasons', 'world.rainMove'].includes(i[0])));
+  more.append(el('div', 'cw-note', 'Plants as the limit, and seasons with moving rains, are also in the Land window. Many species: add more in the Species window.'));
+  body.append(sec, more); refreshers.balance = () => { a(); b(); };
+};
+
+// ---- the news: the last few things worth telling, bottom left, fading after a few seconds ----
+const newsEl = document.getElementById('news');
+function tell(e) {
+  const d = el('div', '', 'Year ' + (Math.floor(e.tick / TPY) + 1) + ': ' + e.text); newsEl.append(d);
+  while (newsEl.childElementCount > 4) newsEl.firstChild.remove();
+  setTimeout(() => d.classList.add('old'), 6000); setTimeout(() => d.remove(), 7400);
+}
 
 // ---- the status line ----
 const statusEl = document.getElementById('status');

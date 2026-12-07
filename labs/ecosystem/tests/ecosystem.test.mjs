@@ -10,6 +10,10 @@ import { SPECIES, genesOf } from '../species.js';
 import { founder, inherit, distance } from '../genetics.js';
 import { tableWith } from '../costs.js';
 import * as C from '../costs.js';
+import { makeAnimal, FLEE, FIGHT, STALK, CHASE } from '../animals.js';
+import { CAUSES } from '../behaviour.js';
+import { kindIndex } from '../species.js';
+import { CELL } from '../world.js';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -105,12 +109,13 @@ const RULES = [
   ['armour takes longer to grow', { growArmour: 0 }, (T) => C.growYears(M, hi('armour'), T) > C.growYears(M, lo('armour'), T) * 1.03],
   ['weapons cost food at rest', { attackFood: 0 }, (T) => C.restFood(M, hi('attack'), T) > C.restFood(M, lo('attack'), T) * 1.05],
   ['weapons are weight', { weaponWeight: 0 }, (T) => C.topSpeed(M, hi('attack'), T) < C.topSpeed(M, lo('attack'), T) * 0.99],
+  ['the young cannot yet run as fast as their weight would let them', { youngSlow: 1 }, (T) => C.topSpeed(50, gene(), T, 0, 0.2) < C.topSpeed(50, gene(), T, 0, 1) * 0.8],
   ['weapons take longer to grow', { growAttack: 0 }, (T) => C.growYears(M, hi('attack'), T) > C.growYears(M, lo('attack'), T) * 1.03],
   ['a fast build is muscle to feed at rest', { muscleFood: 0 }, (T) => C.restFood(M, hi('speed'), T) > C.restFood(M, lo('speed'), T) * 1.03],
   ['stamina is muscle to feed at rest', { muscleFood: 0 }, (T) => C.restFood(M, hi('stamina'), T) > C.restFood(M, lo('stamina'), T) * 1.03],
-  ['running flat out burns far more for the same ground than walking it', { sprintExtra: 0 }, (T) => { const v = C.topSpeed(M, gene(), T), w = v * T.walkPace; return C.moveFood(M, 0.2, v, v, T) / v > 2 * C.moveFood(M, 0.2, w, v, T) / w; }],
-  ['moving costs food, more the farther', { moveFood: 0 }, (T) => C.moveFood(M, 0.2, 4, 10, T) > C.moveFood(M, 0.2, 2, 10, T) * 1.5 && C.moveFood(M, 0.2, 2, 10, T) > 0],
-  ['carrying more weight costs more to move', { movePower: 0 }, (T) => C.moveFood(M, 0.6, 3, 10, T) > C.moveFood(M, 0, 3, 10, T) * 1.2],
+  ['running flat out burns far more for the same ground than walking it', { sprintExtra: 0 }, (T) => { const v = C.topSpeed(M, gene(), T), w = C.walkOf(M, T, v); return C.moveFood(M, 0.2, v, v, T) / v > 2 * C.moveFood(M, 0.2, w, v, T) / w; }],
+  ['moving costs food, more the farther', { moveFood: 0 }, (T) => C.moveFood(M, 0.2, 4, 10, T, 5) > C.moveFood(M, 0.2, 2, 10, T, 5) * 1.5 && C.moveFood(M, 0.2, 2, 10, T, 5) > 0],
+  ['carrying more weight costs more to move', { movePower: 0 }, (T) => C.moveFood(M, 0.6, 3, 10, T, 5) > C.moveFood(M, 0, 3, 10, T, 5) * 1.2],
   ['a long reach costs food at rest', { reachFood: 0 }, (T) => C.restFood(M, hi('reach'), T) > C.restFood(M, lo('reach'), T) * 1.03],
   ['a long neck is weight', { reachWeight: 0 }, (T) => C.topSpeed(M, hi('reach'), T) < C.topSpeed(M, lo('reach'), T) * 0.99],
   ['a long neck turns slowly', { reachTurn: 0 }, (T) => C.turnRate(M, hi('reach'), T) < C.turnRate(M, lo('reach'), T) * 0.8],
@@ -162,6 +167,101 @@ test('what a slow grower pays: longer growing up; what a real body does: fastest
   // the four starters come out in a believable order: the runner fastest, the horned one slowest
   const kmh = SPECIES.slice(0, 4).map((s) => C.bodyOf(genesOf(s), T).kmh);
   assert.ok(kmh[0] > kmh[2] && kmh[2] > kmh[3] && kmh[3] > kmh[1], kmh.map((v) => v.toFixed(0)).join(' '));
+});
+
+// ---------------------------------------------------------------- behaviour ----
+// a small empty land (one lake, no river) to stage scenes on, and animals put where the scene needs them
+const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false }]));
+const stage = (over = {}) => makeSim({ seed: 9, species: nobody, ...over, world: { w: 96, river: false, lakes: 1, ponds: 0, seasons: 0, ...(over.world || {}) } });
+function put(sim, id, x, y, grow = 1, tweak) {
+  const k = kindIndex(id); let lin = sim.lines.findIndex((l) => l.k === k); if (lin < 0) lin = sim.addLine(k, -1);
+  const g = genesOf(SPECIES[k]); if (tweak && tweak.genes) for (const key in tweak.genes) g[G[key]] = tweak.genes[key];
+  const a = makeAnimal(sim, k, lin, g, x, y, grow); a.lastBred = sim.tick; if (tweak && tweak.set) Object.assign(a, tweak.set);
+  sim.animals.push(a); return a;
+}
+const run = (sim, n, until) => { for (let i = 0; i < n; i++) { sim.step(); if (until && until()) return i + 1; } return n; };
+// (a spot of open land `cells` away from the lake)
+function landSpot(sim, cells) { const w = sim.world; for (let c = 0; c < w.N; c++) if (w.type[c] === LAND && Math.abs(w.dry.d[c] - cells) < 0.6 && c % w.W > 8 && c % w.W < w.W - 8 && c > w.W * 8 && c < w.N - w.W * 8) return [(c % w.W + 0.5) * CELL, (Math.floor(c / w.W) + 0.5) * CELL]; throw new Error('no such spot'); }
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+test('a thirsty animal walks to water and drinks; one with nothing pressing does not', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 7), a = put(sim, 'runner', x, y, 1, { set: { water: 0.15 } });
+  a.energy = a.eMax;
+  run(sim, 120, () => a.water > 0.9);
+  assert.ok(a.water > 0.9, 'it drank: ' + a.water.toFixed(2)); assert.ok(sim.world.dry.d[a.cell] <= 2, 'at the water');
+});
+test('a hungry plant eater eats: its reserves rise and the plants around it go down', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 3), a = put(sim, 'runner', x, y, 1, { set: { water: 1 } });
+  a.energy = a.eMax * 0.3; const before = a.energy, total = () => sim.world.amt[LOW].reduce((s, v) => s + v, 0), t0 = total();
+  sim.S.world.growth = 0;   // (no regrowth, so what is eaten shows)
+  run(sim, 30);
+  assert.ok(a.energy > before * 1.5, `reserves ${before.toFixed(0)} -> ${a.energy.toFixed(0)}`); assert.ok(total() < t0 - 5, 'plants eaten');
+});
+test('with no food an animal starves; with no water it dies of thirst; at the end of its span it dies of old age', () => {
+  let sim = stage({ world: { plants: 0 } }), [x, y] = landSpot(sim, 2), a = put(sim, 'runner', x, y);
+  run(sim, 40 * 40, () => !a.alive); assert.equal(a.alive, false); assert.equal(CAUSES[a.cause], 'hunger');
+  sim = stage({ world: { lakes: 0 } }); a = put(sim, 'runner', 900, 600); run(sim, 40 * 40, () => !a.alive); assert.equal(CAUSES[a.cause], 'thirst');
+  sim = stage(); [x, y] = landSpot(sim, 2); a = put(sim, 'runner', x, y); a.born = sim.tick - Math.round(a.lifeSteps * 1.4); run(sim, 40 * 30, () => !a.alive); assert.equal(CAUSES[a.cause], 'old age');
+  assert.equal(sim.carcasses.length > 0 || sim.tick > 0, true);
+});
+test('the hunted runs from a hunter it notices; a bold armed animal that cannot outrun it stands its ground', () => {
+  let sim = stage(), [x, y] = landSpot(sim, 6);
+  const prey = put(sim, 'runner', x, y), hunter = put(sim, 'raptor', x + 70, y); hunter.energy = hunter.eMax; prey.energy = prey.eMax;
+  run(sim, 12, () => prey.state === FLEE);
+  assert.equal(prey.state, FLEE, 'the runner flees'); const d0 = dist(prey, hunter); run(sim, 6); assert.ok(dist(prey, hunter) > d0, 'and gets away');
+  sim = stage(); [x, y] = landSpot(sim, 6);
+  const horn = put(sim, 'horned', x, y), rex = put(sim, 'tyrant', x + 30, y); horn.energy = horn.eMax; rex.energy = rex.eMax;
+  run(sim, 12, () => horn.state === FIGHT);
+  assert.equal(horn.state, FIGHT, 'the three-horn stands');
+});
+test('a hunter picks prey it can catch and overpower: the half-grown one, not the grown fighter; a raptor leaves a grown three-horn alone', () => {
+  let sim = stage(), [x, y] = landSpot(sim, 6);
+  const rex = put(sim, 'tyrant', x, y), grown = put(sim, 'horned', x + 60, y - 30), half = put(sim, 'horned', x + 80, y + 40, 0.7);
+  rex.energy = rex.eMax * 0.2; rex.water = 1; grown.energy = grown.eMax; half.energy = half.eMax;
+  let picked = null; run(sim, 30, () => { if (rex.state === STALK || rex.state === CHASE) picked = rex.target; return !!picked; });
+  assert.equal(picked, half, 'it goes for the half-grown one');
+  sim = stage(); [x, y] = landSpot(sim, 6);
+  const rap = put(sim, 'raptor', x, y), big = put(sim, 'horned', x + 50, y); rap.energy = rap.eMax * 0.2; rap.water = 1;
+  let tried = false; run(sim, 40, () => { if (rap.target === big && (rap.state === STALK || rap.state === CHASE)) tried = true; return tried; });
+  assert.equal(tried, false, 'a lone raptor does not try a grown three-horn');
+});
+test('a kill leaves a carcass that feeds the hunter, and what is left rots away', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 6);
+  const rap = put(sim, 'raptor', x, y), young = put(sim, 'runner', x + 30, y, 0.1); rap.energy = rap.eMax * 0.2; rap.water = 1; const e0 = rap.energy;
+  run(sim, 80, () => !young.alive);
+  assert.equal(young.alive, false); assert.equal(CAUSES[young.cause], 'a hunter'); assert.equal(sim.carcasses.length, 1);
+  run(sim, 30); assert.ok(rap.energy > e0, 'the raptor fed');
+  run(sim, 40 * 14); assert.equal(sim.carcasses.length, 0, 'the carcass is gone');
+});
+test('a full hunter rests instead of hunting (and hunts when the switch is off)', () => {
+  const tries = (fullRest) => {
+    const sim = stage({ balance: { fullRest } }), [x, y] = landSpot(sim, 6), rap = put(sim, 'raptor', x, y), young = put(sim, 'runner', x + 40, y, 0.1);
+    rap.energy = rap.eMax; rap.water = 1; let hunted = false; run(sim, 30, () => { hunted = hunted || rap.state === STALK || rap.state === CHASE; return hunted; }); return hunted;
+  };
+  assert.equal(tries(true), false); assert.equal(tries(false), true);
+});
+test('two fed adults breed: a nest of eggs, then young whose genes lie between their parents\' (give or take the random change)', () => {
+  const sim = stage({ genetics: { mutation: 0.01, lookMutation: 1 } }), [x, y] = landSpot(sim, 3);
+  const mum = put(sim, 'runner', x, y, 1, { genes: { size: 0.66, speed: 0.95 }, set: { sex: 1 } }), dad = put(sim, 'runner', x + 20, y, 1, { genes: { size: 0.62, speed: 0.8 }, set: { sex: 0 } });
+  mum.lastBred = -1e9; mum.energy = mum.eMax; dad.energy = dad.eMax;
+  run(sim, 40 * 16, () => sim.lines[0].hatched > 0);
+  assert.ok(sim.lines[0].eggs > 0, 'eggs laid'); assert.ok(sim.lines[0].hatched > 0, 'young hatched');
+  const young = sim.animals.filter((a) => a.gen === 1); assert.ok(young.length > 0);
+  for (const a of young) { assert.ok(a.g[G.speed] > 0.8 - 0.05 && a.g[G.speed] < 0.95 + 0.05); assert.equal(a.mom, mum.id); assert.equal(a.dad, dad.id); assert.ok(a.m < 10, 'hatchlings are small'); }
+});
+test('boldness costs injuries: a bold animal takes the blows a timid one runs from', () => {
+  const blows = (boldness) => {
+    const sim = stage(), [x, y] = landSpot(sim, 6);
+    const prey = put(sim, 'domehead', x, y, 1, { genes: { boldness, attack: 0.8 } }), hunter = put(sim, 'midhunter', x + 45, y); hunter.energy = hunter.eMax * 0.2; hunter.water = 1; prey.energy = prey.eMax;
+    let hits = 0, last = prey.hitAt; run(sim, 50, () => { if (prey.hitAt !== last) { hits++; last = prey.hitAt; } return !prey.alive; }); return hits + (prey.alive ? 0 : 5);
+  };
+  assert.ok(blows(0.95) > blows(0.05), `bold ${blows(0.95)} blows, timid ${blows(0.05)}`);
+});
+test('young stay by a caring mother and take a share of her meals', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 3), mum = put(sim, 'horned', x, y, 1, { set: { sex: 1 } }), calf = put(sim, 'horned', x + 10, y, 0.05);
+  calf.momRef = mum; mum.dependents = 1; calf.born = sim.tick; mum.energy = mum.eMax * 0.5; calf.energy = calf.eMax * 0.2; let passed = 0;
+  run(sim, 40, () => { if (mum.milk > 0) passed = 1; return false; });
+  assert.ok(mum.careGive > 0.05); assert.ok(passed === 1 || calf.energy > calf.eMax * 0.2, 'she passed food on'); assert.ok(dist(mum, calf) < 80, 'it stayed near');
 });
 
 // ---------------------------------------------------------------- the whole run ----

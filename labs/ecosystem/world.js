@@ -12,7 +12,7 @@ export const LOW = 0, SHRUB = 1, HIGH = 2, INSECTS = 3, FISH = 4;
 export const FOODS = ['low', 'shrub', 'high', 'insects', 'fish', 'carrion', 'meat', 'eggs'];
 export const LAND = 0, DEEP = 1, FORD = 2, POND = 3;
 // (the most a rich cell can hold of each layer, and how fast each regrows a day; the Plants slider scales the first)
-export const LAYER_CAP = [260, 220, 700, 30, 60], LAYER_GROW = [0.22, 0.10, 0.05, 0.5, 0.2];
+export const LAYER_CAP = [100, 300, 800, 20, 60], LAYER_GROW = [0.14, 0.2, 0.08, 0.3, 0.2];
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function noise(x, y, seed) {
@@ -66,8 +66,9 @@ export function makeWorld(seed, S) {
       }
   };
   for (let k = 0; k < S.lakes; k++) {
-    const side = k % 2, cx = W * (side ? 0.78 : 0.2) + (hash2(k, 3, rs) - 0.5) * W * 0.12, cy = H * (0.25 + 0.5 * hash2(k, 4, rs));
-    blob(cx, cy, 3.5 + 2.5 * hash2(k, 5, rs), DEEP, k);
+    const side = k % 2, per = Math.ceil(S.lakes / 2), slot = Math.floor(k / 2);
+    const cx = W * (side ? 0.64 + 0.28 * hash2(k, 3, rs) : 0.08 + 0.28 * hash2(k, 3, rs)), cy = H * ((slot + 0.25 + 0.5 * hash2(k, 4, rs)) / per);
+    blob(cx, cy, 2.2 + 2.3 * hash2(k, 5, rs), DEEP, k);
   }
   for (let k = 0; k < S.ponds; k++) {
     const cx = 4 + hash2(k, 11, rs) * (W - 8), cy = 4 + hash2(k, 12, rs) * (H - 8);

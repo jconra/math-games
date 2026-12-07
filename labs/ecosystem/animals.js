@@ -22,7 +22,7 @@ export class Animal {
     // what it is doing, why, and where it is headed
     this.state = IDLE; this.why = 0; this.tx = 0; this.ty = 0; this.target = null; this.thinkAt = 0; this.until = 0; this.pace = 0; this.day = 0;
     // its body, worked out from its genes by the cost rules (fitGenes, fitMass)
-    this.restStep = 0; this.vtop = 1; this.load = 0; this.fatS = 0; this.turn = 0.5; this.bite = 0; this.digest = 0.5; this.attn = 1; this.wUse = 0; this.eff = null; this.meatEff = 0;
+    this.restStep = 0; this.vtop = 1; this.walk = 0.5; this.load = 0; this.fatS = 0; this.turn = 0.5; this.bite = 0; this.digest = 0.5; this.attn = 1; this.wUse = 0; this.eff = null; this.meatEff = 0;
     this.seeD = 0; this.seeN = 0; this.hear = 0; this.nose = 0; this.seen = 1; this.show = 0; this.strike = 0; this.tough = 1; this.heat = 0; this.hShrub = 0; this.hHigh = 0;
     this.growSteps = 1; this.lifeSteps = 1; this.windSteps = 10; this.healDay = 0; this.len = 1; this.eats = 0;
     // family
@@ -32,10 +32,15 @@ export class Animal {
     // memory and learning
     this.memWx = -1; this.memWy = 0; this.memWt = 0; this.memFx = -1; this.memFy = 0; this.memFv = 0; this.memFt = 0; this.memDx = -1; this.memDy = 0; this.memDt = 0;
     this.shyOf = -1; this.shyUntil = 0; this.likes = -1; this.hitBy = null; this.hitAt = -1e9; this.homeX = 0; this.homeY = 0; this.kills = 0; this.cause = 0;
+    // how its injuries and sickness hold it back right now (1: not at all): speed, eating, breath
+    this.slow = 1; this.eatK = 1; this.windK = 1;
+    this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.wx = 0; this.wy = 0; this.way = 0;
+    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null;
+    // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
+    this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
 }
 
-const s3 = (t) => t * t * (3 - 2 * t);
 // (what depends only on its genes and the cost table: done at birth, and again for everyone when the table changes)
 export function fitGenes(sim, a) {
   const g = a.g, T = sim.T, sp = SPECIES[a.k];
@@ -43,7 +48,7 @@ export function fitGenes(sim, a) {
   a.load = C.loadOf(g, T); a.fatS = C.fatShareOf(g, T);
   a.digest = C.digestOf(g, T); a.attn = C.attentionOf(g, T); a.wUse = C.waterUse(g, T) / TPD;
   a.growSteps = C.growYears(a.adult, g, T) * TPY; a.lifeSteps = C.lifeYears(a.adult, g, T) * TPY;
-  a.show = C.displayOf(g, T);
+  a.show = C.displayOf(g, T); a.careGive = C.careShare(g, T); a.careSteps = T.careDays * g[G.care] * a.growSteps;
   // what it gets from each food: its species' diet, widened (and thinned) by its diet range
   if (!a.eff) a.eff = new Float32Array(FOODS.length);
   let eats = 0;
@@ -54,30 +59,37 @@ export function fitGenes(sim, a) {
 // (what depends on its weight right now: done once a day as it grows)
 export function fitMass(sim, a) {
   const g = a.g, T = sim.T, sp = SPECIES[a.k];
-  const m = a.hatch + (a.adult - a.hatch) * s3(a.grow < 1 ? a.grow : 1);
+  const m = C.massAt(a.hatch, a.adult, a.grow);
   a.m = m; a.eMax = C.reservesOf(m, g, T); if (a.energy > a.eMax) a.energy = a.eMax;
   a.restStep = C.restFood(m, g, T) / TPD;
-  a.vtop = C.topSpeed(m, g, T, a.fatS * (a.energy / a.eMax));
+  a.vtop = C.topSpeed(m, g, T, a.fatS * (a.energy / a.eMax), a.grow); a.walk = C.walkOf(m, T, a.vtop);
   a.turn = C.turnRate(m, g, T); a.bite = C.biteRate(m, T);
   const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h);
   a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
   a.hear = C.hearingOf(g, T); a.nose = C.smellOf(g, T); a.seen = C.seenOf(m, g, T); a.heat = C.heatHold(m, g, T);
-  a.windSteps = (T.windSteps || 12) * (0.3 + 1.4 * g[G.stamina]);
-  a.strike = (T.strike || 1) * (0.2 + g[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? (T.lostWeapon || 0.65) : 1);
-  a.tough = Math.pow(m, 0.67) * (1 + (T.armourBlock || 2) * g[G.armour] * (0.3 + 0.7 * Math.min(1, a.grow)));
-  a.healDay = (T.heal || 0.05) * (0.3 + g[G.healing]) * C.paceOf(g, T);
+  a.windSteps = T.windSteps * (0.3 + 1.4 * g[G.stamina]);
+  // (a blow's force and a body's toughness both go with weight to the two-thirds, as muscle and bone do; armour multiplies toughness, and grows in with age)
+  a.strike = (0.2 + g[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1);
+  a.tough = Math.pow(m, 0.67) * (1 + T.armourBlock * g[G.armour] * (0.3 + 0.7 * Math.min(1, a.grow)));
+  a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
+  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + a.load + a.fatS * (a.energy / a.eMax)), T.movePower);
+  a.coldK = C.coldFood(m, g, T, 1) / TPD;
+  // (thick forest slows a big body more than a small one; insects only feed small bodies)
+  a.forestK = T.forestSlow * Math.max(0, Math.min(1, Math.log10(Math.max(1, m) / 50) / 2.3));
+  a.smallK = Math.min(1, Math.pow(T.smallFood / Math.max(0.05, m), 0.7));
   // (drawn length in map units: weight to the one-third, four-legged animals stockier)
   a.len = (sp.shape.legs === 4 ? 0.62 : 0.8) * Math.pow(m, 1 / 3) * (0.85 + 0.2 * g[G.neck] + 0.15 * g[G.tail]);
+  a.reachD = a.len * 0.55 + 2;
 }
 
 export function makeAnimal(sim, k, lin, genes, x, y, grow) {
   const a = new Animal(), rng = sim.rng;
   a.id = sim.nextId++; a.k = k; a.lin = lin; a.g = genes; a.sex = rng.next() < 0.5 ? 0 : 1;
   a.x = x; a.y = y; a.h = rng.next() * 6.283; a.homeX = x; a.homeY = y; a.cell = sim.world.cellAt(x, y); a.bank = sim.world.bank[a.cell];
-  a.grow = grow; a.energy = 1e9;
+  a.grow = grow; a.energy = 1e9; a.flies = !!SPECIES[k].flies; a.lastBred = sim.tick - Math.round(rng.next() * TPY);
   fitGenes(sim, a);
   a.born = sim.tick - Math.round(grow * a.growSteps);
-  a.energy = a.eMax * 0.7; a.water = 0.6 + 0.4 * rng.next(); a.thinkAt = sim.tick + rng.int(8); a.day = rng.int(TPD);
+  a.energy = a.eMax * (grow > 0 ? 0.7 : 1); a.water = grow > 0 ? 0.6 + 0.4 * rng.next() : 1; a.thinkAt = sim.tick + rng.int(8); a.day = rng.int(TPD);
   return a;
 }
 
@@ -91,8 +103,10 @@ export function populate(sim) {
   }
 }
 export function addHerds(sim, k, lin, base, n, at) {
-  const w = sim.world, rng = sim.rng, sp = SPECIES[k], herds = at ? 1 : Math.max(2, Math.round(n / 45));
-  const landCell = (bank) => { for (let tries = 0; tries < 400; tries++) { const c = rng.int(w.N); if ((w.type[c] === LAND) && (bank < 0 || w.bank[c] === bank) && (!sp.eats.fish || w.dry.d[c] < 4)) return c; } return -1; };
+  // (big animals start in small groups spread over the map, small ones in big herds)
+  const w = sim.world, rng = sim.rng, sp = SPECIES[k], big = C.adultMass(base, sim.T) > 1000, herds = at ? 1 : Math.max(2, Math.round(n / (big ? 9 : 45)));
+  // (a herd starts on land within reach of water that lasts the year; fish eaters right by it)
+  const landCell = (bank) => { for (let tries = 0; tries < 600; tries++) { const c = rng.int(w.N); if ((w.type[c] === LAND) && (bank < 0 || w.bank[c] === bank) && w.dry.d[c] < (sp.eats.fish ? 4 : 10)) return c; } return -1; };
   const made = [];
   for (let hI = 0; hI < herds; hI++) {
     let cx, cy;
@@ -106,7 +120,7 @@ export function addHerds(sim, k, lin, base, n, at) {
         const t = w.type[w.cellAt(x, y)]; if (t === LAND || t === POND) break;
       }
       if (x < 2 || y < 2 || x > w.width - 2 || y > w.height - 2) { x = cx; y = cy; }
-      const a = makeAnimal(sim, k, lin, founder(base, rng, sim.S.genetics.spread), x, y, rng.next() < 0.7 ? 1 : 0.25 + 0.75 * rng.next());
+      const a = makeAnimal(sim, k, lin, founder(base, rng, sim.S.genetics.spread), x, y, rng.next() < 0.55 ? 1 : 0.03 + 0.97 * rng.next());
       if (a.grow >= 1) a.born -= Math.round(rng.next() * 0.5 * a.lifeSteps);
       sim.animals.push(a); made.push(a);
     }
