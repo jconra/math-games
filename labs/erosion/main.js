@@ -7,10 +7,10 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=5';
-import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=3';
+import { makePipeline, STAGES } from './pipeline.js?v=6';
+import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=4';
 import { makeMenus } from './windows.js';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=5';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=6';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
