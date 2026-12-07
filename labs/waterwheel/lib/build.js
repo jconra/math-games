@@ -6,7 +6,7 @@
 //   fitBudget(settings, triangles, { ground }) -> the detail (0..1) whose triangles come nearest under the budget
 import { Geo, V, rng } from './geo.js';
 import { settle, sizes, knobs, bucketLayout, paddleLayout, jet, water, TIERS } from './rules.js';
-import { BOARDS, BOARD_SETS, ENDS, IRON, ROPE, BARK, STONE } from './atlas.js';
+import { BOARDS, BOARD_SETS, ENDS, IRON, ROPE, BARK } from './atlas.js';
 
 const TAU = Math.PI * 2, X = [1, 0, 0], Y = [0, 1, 0], Z3 = [0, 0, 1];
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -192,14 +192,10 @@ export function buildStand(S, Z, k, r, ground) {
       const zc = sg * (Z.sideOut + 0.08 + hzb);
       let by = Infinity; for (const x of [-bx, 0, bx]) for (const z of [zc - hzb, zc + hzb]) by = Math.min(by, ground(x, z));
       by -= 0.5;
-      const c = (sx, top, sz) => [sx * (top ? tx : bx), top ? topY : by, zc + sz * (top ? hz : hzb)];
-      const H = topY - by;
-      // four battered faces and the top, laid in courses
-      g.tiled(c(-1, 0, 1), c(1, 0, 1), c(1, 1, 1), c(-1, 1, 1), 2 * bx, H, [0, 0.03, 1], STONE, r);
-      g.tiled(c(1, 0, -1), c(-1, 0, -1), c(-1, 1, -1), c(1, 1, -1), 2 * bx, H, [0, 0.03, -1], STONE, r);
-      g.tiled(c(1, 0, 1), c(1, 0, -1), c(1, 1, -1), c(1, 1, 1), 2 * hzb, H, [1, 0.05, 0], STONE, r);
-      g.tiled(c(-1, 0, -1), c(-1, 0, 1), c(-1, 1, 1), c(-1, 1, -1), 2 * hzb, H, [-1, 0.05, 0], STONE, r);
-      g.tiled(c(-1, 1, -1), c(1, 1, -1), c(1, 1, 1), c(-1, 1, 1), 2 * tx, 2 * hz, Y, STONE, r);
+      // the pier itself is laid stone by stone by Mathwood's Stone Lab wall maker (piers.js, in the page): here only
+      // its size, battered (wider at the foot), its foot half a metre into the ground, its top under the timber bed
+      g.piers = g.piers || [];
+      g.piers.push({ side: sg, zc, bx, tx, hzb, hz, by, top: topY });
       g.box([0, topY + 0.08, zc], X, Y, Z3, tx * 0.85, 0.08, hz, { slot: timber(), end: endOf(r), r });
       outer = Math.max(outer, Math.abs(zc) + hzb);
       bearing(sg * Z.zb);

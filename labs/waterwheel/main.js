@@ -7,8 +7,8 @@
 //   ?preset=farm|mill|breast|survivors   ?view=three|side|buckets|hub|far|front   ?quality=potato|normal|gaming
 //   ?tris=4000 (a budget)   ?pause (stands still until __ww.advance(seconds): for pictures)   any setting by name
 import * as THREE from 'three';
-import { makeWaterWheel, shared } from './lib/waterwheel.js';
-import { settle, sizes, PRESETS, KINDS, RANGES, DEFAULTS } from './lib/rules.js?v=2';
+import { makeWaterWheel, shared, stoneReady } from './lib/waterwheel.js?v=3';
+import { settle, sizes, PRESETS, KINDS, RANGES, DEFAULTS } from './lib/rules.js?v=3';
 import { makeMenus } from './windows.js';
 
 const Q = new URLSearchParams(location.search);
@@ -113,13 +113,14 @@ function merge(gs) {
 }
 
 // ---- the wheel ----
-let W = null;
+let W = null, stoneOk = false;
 function build() {
   ground = groundFor(S);
   if (W) { scene.remove(W.group); W.dispose(); }
   W = makeWaterWheel(S, { ground, shadows: S.quality !== 'potato' });
   W.look(S);
   scene.add(W.group);
+  stoneReady.then(() => { stoneOk = true; });   // (the stone's weathering noise is painted once, the first time a wheel has piers)
   buildGround();
   renderer.shadowMap.enabled = S.quality !== 'potato';
   const R = W.Z.R, span = Math.max(R * 2.6, W.info.outer * 2.4, S.flumeLength * 1.2);
@@ -207,6 +208,7 @@ const WIN = {
   ] },
   stand: { label: 'Stand and trough', items: [
     ['stand', 'Stands on', 'pick', [['trestle', 'Timber trestle'], ['stone', 'Stone piers'], ['logs', 'Crossed logs']], 'What holds the axle up either side: a timber A-frame on a sill, laid stone piers with a timber bed, or two logs crossed and lashed with the axle resting in the fork.'],
+    ['stone', 'Stone', 'pick', [['mortared', 'Mortared'], ['drystack', 'Dry-stacked'], ['ledgestone', 'Ledgestone']], 'Stone piers only: how the stones are laid, by Mathwood\'s Stone Lab wall maker. Mortared: odd-shaped stones in rough courses with mortar (the mill). Dry-stacked: found stones fitted with no mortar. Ledgestone: thin flat slabs stacked. Each pier wider at the foot, with a course of cap stones under the bearing; moss and damp low down and on the faces toward the wheel and the tail race.'],
     ['flume', 'Trough', 'toggle', 'The wooden trough (flume) on trestles bringing the water to an overshot or breast wheel. Off: the wheel stands dry.'],
     ['flumeLength', 'Trough length', 'How long the trough runs back up the hill from the wheel.', m2],
   ] },
@@ -290,6 +292,7 @@ function refreshNumbers() {
   const I = W.info, P = I.parts, kind = KINDS[I.S.kind].label;
   built.numbers.innerHTML = `<b>${kind}, ${I.S.diameter.toFixed(1)} m across</b><br>`
     + `wheel ${P.wheel.toLocaleString()} triangles, stand and trough ${P.stand.toLocaleString()}, water cards ${P.water.toLocaleString()} (+ ${I.liveTriangles} in the buckets now)<br>`
+    + (P.piers ? `stone piers ${P.piers.toLocaleString()} triangles, ${I.stones} stones, one mesh (laid in ${I.piersMs.toFixed(0)} ms)<br>` : '')
     + `the wheel's own: ${(I.triangles + I.liveTriangles).toLocaleString()} triangles in ${I.draws} draw calls (detail ${I.detail.toFixed(2)})<br>`
     + `whole view: ${tris.toLocaleString()} triangles in ${calls} draw calls (shadows count again)<br>`
     + `frame: ${frameMs.toFixed(1)} ms drawing, ${fps.toFixed(0)} a second<br>`
@@ -316,7 +319,7 @@ function tick() {
   frameMs += (performance.now() - t0 - frameMs) * 0.1; calls = renderer.info.render.calls; tris = renderer.info.render.triangles;
   frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   if (now - shown > 500) { shown = now; status.textContent = `${(W.info.triangles + W.info.liveTriangles).toLocaleString()} triangles · ${W.info.draws} draw calls (view ${calls}) · ${W.info.rpm.toFixed(1)} turns a minute · ${fps.toFixed(0)} fps`; if (menus && menus.isOpen('numbers')) refreshNumbers(); }
-  if (!ready && ++tickFrames > 2) { ready = true; const l = document.getElementById('loading'); if (l) l.remove(); window.__ww.ready = true; }
+  if (!ready && stoneOk && ++tickFrames > 2) { ready = true; const l = document.getElementById('loading'); if (l) l.remove(); window.__ww.ready = true; }
 }
 let tickFrames = 0;
 resize();
