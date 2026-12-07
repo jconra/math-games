@@ -756,8 +756,13 @@ void main() {
 // the nearby points of a loose lattice, each point with its own downhill direction (the face's, over ~a rib spacing),
 // its own spacing and phase; the profile across a rib is broad and rounded on top, narrow and sharp at the chute. Deeper
 // on taller, steeper faces; none on the flat (caps, floors, aprons).
-export const CHUTES = COMMON + `
-uniform sampler2D uLand; uniform float uSpacing, uDepth; uniform uint uSeed;
+// CHUTE EVENNESS: two makes of the pass. CHUTES is the comb as it first was, every chute alike and evenly spaced (its
+// text is kept to the letter, so a land made with it comes out the same to the last number). CHUTES_UNEVEN, for an
+// evenness under 100%, is as real ribs are: stretches of a face carry a few big gullies (up to 2.4 times the spacing
+// apart, deeper and wider) and others many fine ribs (down to half the spacing); within a stretch the spacing is
+// stretched and squeezed, so the gullies bunch and spread; and each chute is its own size.
+const chutes = (uniforms, comb) => COMMON + `
+${uniforms}
 out vec4 o;
 float hAt(ivec2 c) { vec4 l = at(uLand, c); return l.r + l.g; }
 float hW(vec2 w) { return hAt(ivec2(floor((w / uL + 0.5) * uN))); }
@@ -781,12 +786,7 @@ void main() {
     if (length(dg) < 1e-3) continue;
     vec2 down = -normalize(dg), across = vec2(-down.y, down.x);
     ivec2 ci = ivec2(cell);
-    float S = uSpacing * (0.75 + 0.5 * hash1(ci, uSeed + 61u)), ph = hash1(ci, uSeed + 62u);
-    float u = dot(w - P, across) / S + ph + 0.15 * gnoise((w - P) / (S * 3.0), uSeed + 63u);
-    float sn = abs(sin(3.14159265 * u));
-    float rib = pow(sn, 0.35);                       // 1 on the rounded crest, falling sharply into the chute
-    cut += (1.0 - rib) * (0.7 + 0.6 * hash1(ci, uSeed + 64u)) * wt; wsum += wt;
-  }
+${comb}  }
   if (wsum <= 0.0) { o = l; return; }
   cut /= wsum;
   // (as deep as the face is tall over a few spacings, at most uDepth)
@@ -795,6 +795,21 @@ void main() {
   float es = min(l.g, depth);
   o = vec4(l.r - (depth - es), l.g - es, l.b * (l.g > 0.0 ? (l.g - es) / l.g : 0.0), l.a);
 }`;
+export const CHUTES = chutes('uniform sampler2D uLand; uniform float uSpacing, uDepth; uniform uint uSeed;', `    float S = uSpacing * (0.75 + 0.5 * hash1(ci, uSeed + 61u)), ph = hash1(ci, uSeed + 62u);
+    float u = dot(w - P, across) / S + ph + 0.15 * gnoise((w - P) / (S * 3.0), uSeed + 63u);
+    float sn = abs(sin(3.14159265 * u));
+    float rib = pow(sn, 0.35);                       // 1 on the rounded crest, falling sharply into the chute
+    cut += (1.0 - rib) * (0.7 + 0.6 * hash1(ci, uSeed + 64u)) * wt; wsum += wt;
+`);
+export const CHUTES_UNEVEN = chutes('uniform sampler2D uLand; uniform float uSpacing, uDepth; uniform uint uSeed; uniform float uEven;', `    float un = 1.0 - uEven, hs = hash1(ci, uSeed + 61u), wide = mix(0.75 + 0.5 * hs, 0.5 + 1.9 * hs * hs, un);
+    float S = uSpacing * wide, ph = hash1(ci, uSeed + 62u), q = dot(w - P, across) / S, row = float(ci.x) * 7.31 + float(ci.y) * 3.17;
+    float u = q + ph + 0.15 * gnoise((w - P) / (S * 3.0), uSeed + 63u)
+      + un * (0.9 * gnoise(vec2(q * 0.31, row), uSeed + 65u) + 0.45 * gnoise(vec2(q * 0.83, row + 11.0), uSeed + 66u));
+    // (the chute this point belongs to: its own size, a few big ones; a big one deeper and wider)
+    float big = hash1(ivec2(int(floor(u + 0.5)), ci.x * 31 + ci.y * 17), uSeed + 67u); big *= big;
+    float rib = pow(abs(sin(3.14159265 * u)), mix(0.35, 0.3 + 0.75 * big, un));
+    cut += (1.0 - rib) * (0.7 + 0.6 * hash1(ci, uSeed + 64u)) * mix(1.0, 0.3 + 2.1 * big, un) * pow(wide / (0.75 + 0.5 * hs), 0.8) * wt; wsum += wt;
+`);
 
 // SLOTS (with the weathering, stage 5): along the stage-2 cracks, near a cliff's rim (within `uReach` metres of where
 // the ground drops away; or everywhere, for a stone forest), the rock is cut down into slots, so the band under the

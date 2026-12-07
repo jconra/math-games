@@ -110,6 +110,7 @@ const WIN = {
     ['rain.chutesOn', 'Chutes', 'toggle', null, null, 4, 'Water pouring off every cap edge combs the steep faces into rounded ribs with narrow chutes between, straight down to the foot.'],
     ['rain.chuteSpacing', 'Chute spacing', 8, 200, 1, 4, 'How far apart the chutes are.', m],
     ['rain.chuteDepth', 'Chute depth', 0, 80, 0.5, 4, 'How deep the chutes cut at most (shallower on low faces).', m],
+    ['rain.chuteEven', 'Chute evenness', 0, 1, 0.01, 4, '100%: every chute alike and evenly spaced, a comb (as the starts were made). Lower: the gullies bunch and spread along a face and differ in size, a few big ones among many small, as real ribs are; the biggest cut deeper than "Chute depth".', pct],
   ] },
   weather: { label: 'Weathering', stage: 5, on: 'weather.on', items: [
     ['weather.rounds', 'Rounds', 1, 30, 1, 5, 'How many rounds of weathering, each followed by a little crumbling that carries the loosened rock down.'],

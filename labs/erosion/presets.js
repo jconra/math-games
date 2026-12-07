@@ -6,7 +6,7 @@ export const DEFAULTS = {
   rock: { on: true, band: 18, contrast: 0.8, hardShare: 0.45, wobble: 6, wobbleSize: 900, dip: 0, dipDir: 30, cap: 0.8, capHard: 25, capOn: true, patch: 0, patchSize: 300, joints: 0.3, jointSize: 40,
     hardColour: '#c4703f', softColour: '#b0472a', stripeColour: '#8a3a27', capColour: '#bdae8f' },
   rivers: { on: true, start: 64, time: 4, ramp: 1, m: 0.45, n: 1.3, spread: 10, deposit: 0.6, sedSoft: 3, edgeWear: true, cfl: 1, refill: 24 },
-  rain: { on: true, drops: 4, life: 300, inertia: 0.1, capacity: 8, erode: 0.3, deposit: 0.3, evap: 0.01, brush: 1, chutesOn: true, chuteSpacing: 40, chuteDepth: 25 },
+  rain: { on: true, drops: 4, life: 300, inertia: 0.1, capacity: 8, erode: 0.3, deposit: 0.3, evap: 0.01, brush: 1, chutesOn: true, chuteSpacing: 40, chuteDepth: 25, chuteEven: 0.35 },
   weather: { on: true, rounds: 8, settle: 10, wearOn: true, wear: 0.6, fin: 60, frostOn: true, frost: 0.5, frostHigh: 0.6, lower: 0, slotsOn: false, slots: 30, slotReach: 25, slotsEverywhere: false, slotsGone: 0.5, slotsBelow: 1,
     billowOn: true, billow: 3, billowSize: 60 },
   crumble: { on: true, iters: 60, hard: 82, soft: 42, scree: 34, creep: 0.02, boulders: true, density: 0.5, size: 10, bigAtWall: true, facets: true, most: 60000 },
@@ -16,6 +16,8 @@ export const DEFAULTS = {
 };
 
 // (found by looking at the lab's pictures beside the reference pictures, rigs/erosion-1 in the notes)
+// (every start with chutes keeps them evenly spaced, "Chute evenness" 100%, as each was made and judged; a new land's
+// chutes are uneven)
 // Each start is at the version the blind critics scored best: Buttes, Stone forest and Upturned fins as round 2 made
 // them; Layered wall, Badlands and Hoodoos as round 1 left them, round 2's changes switched off (roundOne); Red canyons
 // round 1's land with round 2's colouring.
@@ -36,14 +38,14 @@ export const PRESETS = [
       shapes: { scale: 1200, high: -0.05, plateau: 0.95, steep: 0.7, bumps: 6, bumpSize: 35, ridge: 0.1, warp: 0.7 },
       rock: { band: 9, contrast: 1.3, hardShare: 0.5, wobble: 1.5, wobbleSize: 500, cap: 0.85, capHard: 20, joints: 0.7, jointSize: 10,
         hardColour: '#bfa889', softColour: '#b38a78', stripeColour: '#9a6250', capColour: '#baa585' },
-      rivers: { time: 0.2 }, rain: { drops: 4, life: 200, chutesOn: false }, crumble: { iters: 300, hard: 88, soft: 32, scree: 33, density: 0.9, size: 5 },
+      rivers: { time: 0.2 }, rain: { drops: 4, life: 200, chutesOn: false, chuteEven: 1 }, crumble: { iters: 300, hard: 88, soft: 32, scree: 33, density: 0.9, size: 5 },
       weather: { wear: 0.25, fin: 10, frost: 0.5, frostHigh: 0.6, slotsOn: true, slots: 30, slotReach: 14, billow: 1.5, billowSize: 14 },
       lakes: { smallest: 0.002 },
       colour: { green: 0.15, flatPale: 0.8, soil: '#9f8a70', scree: '#a68f74', floorDark: 0.3, siltGreen: 0.2, faceBands: 0.9, blocks: 3 }, view: { sunEl: 35, exposure: 0.86 } }) },
   { id: 'badlands', name: 'Badlands', note: 'Soft rock under a thin cap on rolling high ground: every slope combed into ribs and chutes hanging from the cap edges, on smooth tan aprons, green in the floors.',
     set: roundOne({ height: 800, shapes: { plateau: 0.6, high: 0.1 }, rivers: { time: 6, n: 1, m: 0.5 }, lakes: { on: false },
       rock: { capHard: 6, hardColour: '#946850', softColour: '#8a5440', stripeColour: '#76473a', capColour: '#a39072' },
-      rain: { chuteSpacing: 35, chuteDepth: 25 }, weather: { wear: 0.4, fin: 40, frost: 0.3, billow: 2, billowSize: 40 }, crumble: { density: 0.15, size: 8 },
+      rain: { chuteSpacing: 35, chuteDepth: 25, chuteEven: 1 }, weather: { wear: 0.4, fin: 40, frost: 0.3, billow: 2, billowSize: 40 }, crumble: { density: 0.15, size: 8 },
       colour: { soil: '#7a6450', grass: '#3e5233', scree: '#917a5e', green: 1, wetLo: 6, noise: 0.8, floorDark: 0.75, siltGreen: 0.6, faceBands: 0.12, clump: 30 }, view: { sunEl: 30, exposure: 0.66 } }) },
   { id: 'buttes', name: 'Buttes', note: 'Lone buttes, mesas and spires of very different sizes standing apart on a wide red floor (as Monument Valley): sheer maroon cliffs over pale rilled cones of scree.',
     set: { height: 480, shapes: { seed: 9, forms: true, formSize: 950, formCount: 0.42, formSpread: 0.9, formSpires: 0.05, formFloor: 0.04, bumps: 2 }, rivers: { time: 1 }, lakes: { on: false },
@@ -55,7 +57,7 @@ export const PRESETS = [
     set: roundOne({ world: 2500, height: 320, shapes: { seed: 21, scale: 1400, high: 0.05, plateau: 0.95, steep: 0.55, bumps: 3, bumpSize: 30, ridge: 0.1, warp: 0.8 },
       rock: { band: 5, contrast: 1.2, hardShare: 0.5, wobble: 1, cap: 0.93, capHard: 14, joints: 0.9, jointSize: 14,
         hardColour: '#c4703c', softColour: '#d49766', stripeColour: '#b3562f', capColour: '#d6b28a' },
-      rivers: { time: 1.2 }, rain: { drops: 4, life: 200, chuteSpacing: 16, chuteDepth: 40 },
+      rivers: { time: 1.2 }, rain: { drops: 4, life: 200, chuteSpacing: 16, chuteDepth: 40, chuteEven: 1 },
       weather: { wear: 0.5, fin: 12, frost: 0.8, frostHigh: 0.3, slotsOn: true, slots: 60, slotReach: 70, billow: 1.5, billowSize: 12 },
       crumble: { iters: 200, hard: 87, soft: 33, scree: 32, density: 0.4, size: 4 }, lakes: { on: false },
       colour: { green: 0.9, wetLo: 5, soil: '#d8a477', scree: '#dca878', grass: '#2f4a26', floorDark: 0.4, siltGreen: 0.6, faceBands: 0.6, clump: 6, blocks: 2.5, flatPale: 0.3 }, view: { sunEl: 25, exposure: 0.42 } }) },
@@ -74,7 +76,7 @@ export const PRESETS = [
         hardColour: '#a5462a', softColour: '#5e4a38', stripeColour: '#6e5240', capColour: '#a85a3c' },
       // (the edge kept fixed here, chosen by eye: worn down, the soft ground at the border is then lowered with the rest
       // ("Lower soft rock") into deep notches down the block's sides)
-      rivers: { time: 4, m: 0.5, edgeWear: false }, rain: { drops: 4, life: 200, chuteSpacing: 10, chuteDepth: 8 },
+      rivers: { time: 4, m: 0.5, edgeWear: false }, rain: { drops: 4, life: 200, chuteSpacing: 10, chuteDepth: 8, chuteEven: 1 },
       weather: { rounds: 10, wear: 0.15, fin: 10, frost: 1.0, frostHigh: 0.3, lower: 180, billow: 0.5, billowSize: 10 },
       crumble: { iters: 80, hard: 89.5, soft: 30, scree: 33, density: 0.3, size: 6 }, lakes: { on: false },
       colour: { green: 1, wetLo: 0, soil: '#4c4a32', scree: '#7a5e48', grass: '#2b4524', floorDark: 0.7, siltGreen: 1, faceBands: 0.4, clump: 8, flatPale: 0.1, treeDensity: 1, treeSize: 14 },
@@ -84,7 +86,7 @@ export const PRESETS = [
 // AS BEFORE: the controls added after the game's maker tuned his own starts (2026-12-05), each at the value that makes a
 // land come out exactly as it did before the control existed. His three starts carry them, and so do settings pasted in
 // that were copied before these controls were there (asSaved): what he kept comes back as he kept it.
-export const AS_BEFORE = { shapes: { formStand: false, spikeOn: false }, rivers: { edgeWear: false } };
+export const AS_BEFORE = { shapes: { formStand: false, spikeOn: false }, rivers: { edgeWear: false }, rain: { chuteEven: 1 } };
 export function asSaved(pasted) {
   const S = merge(JSON.parse(JSON.stringify(DEFAULTS)), pasted || {});
   const fill = (dst, old, had) => { for (const k in old) { if (old[k] && typeof old[k] === 'object') fill(dst[k], old[k], (had && had[k]) || {}); else if (!had || !(k in had)) dst[k] = old[k]; } };

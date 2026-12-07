@@ -159,3 +159,10 @@ test('the border: new lands wear down at the edge, his three starts keep the fix
   for (const id of HIS_STARTS) { const S = settingsFor(id); assert.equal(S.shapes.spikeOn, false); assert.equal(S.shapes.formStand, !S.shapes.forms, id); }
   assert.equal(asSaved({ rivers: { time: 3 } }).rivers.edgeWear, false, 'settings kept from before come back with the fixed edge');
 });
+
+test('chute evenness: a new land\'s chutes are uneven, every start keeps the even comb it was made with', () => {
+  assert.ok(DEFAULTS.rain.chuteEven < 1 && DEFAULTS.rain.chuteEven >= 0);
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).rain.chuteEven, 1, p.id);
+  assert.equal(asSaved({ rain: { chuteDepth: 30 } }).rain.chuteEven, 1, 'settings kept from before keep the comb');
+  assert.equal(asSaved({ rain: { chuteEven: 0.2 } }).rain.chuteEven, 0.2);
+});

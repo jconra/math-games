@@ -22,7 +22,7 @@ export function makePipeline(G) {
     dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
-    chutes: G.prog(SH.CHUTES), slots: G.prog(SH.SLOTS), despike: G.prog(SH.DESPIKE),
+    chutes: G.prog(SH.CHUTES), chutesUneven: G.prog(SH.CHUTES_UNEVEN), slots: G.prog(SH.SLOTS), despike: G.prog(SH.DESPIKE),
     reach: G.prog(SH.REACH), spike: G.prog(SH.SPIKE), halve: G.prog(SH.HALVE),
   };
   const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
@@ -188,7 +188,8 @@ export function makePipeline(G) {
       }
     }
     // the chutes: the steep faces combed into ribs, straight down from the cap edges
-    if (R.chutesOn && R.chuteDepth > 0) { G.run(P.chutes, [B], { ...U, uLand: A, uSpacing: R.chuteSpacing, uDepth: R.chuteDepth, uSeed: (S.shapes.seed * 31 + 5) >>> 0 }); [A, B] = [B, A]; }
+    // (evenness 100%: the comb pass as it always was; under that, the uneven one)
+    if (R.chutesOn && R.chuteDepth > 0) { const even = (R.chuteEven ?? 1) >= 1; G.run(even ? P.chutes : P.chutesUneven, [B], { ...U, uLand: A, uSpacing: R.chuteSpacing, uDepth: R.chuteDepth, uEven: R.chuteEven ?? 1, uSeed: (S.shapes.seed * 31 + 5) >>> 0 }); [A, B] = [B, A]; }
     G.copy(A, K.s4); G.copy(WA, K.wet);
     live = null;
     for (const t of own) G.free(t);
