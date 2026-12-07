@@ -23,8 +23,8 @@ export const DEFAULTS = {
 export const PRESETS = {
   farm: { label: 'Small farm wheel', tip: 'A small overshot wheel for a farm: a dozen feet across, six arms, on a timber trestle, fed by a short trough.',
     s: { kind: 'overshot', build: 'sawn', diameter: 3.6, width: 0.9, arms: 6, armStyle: 'compass', felloes: 6, layers: 2, depth: 0.3, buckets: 30, lean: 45, axle: 'wood', iron: 'bolts', stand: 'trestle', flume: 1, flumeLength: 7, flow: 0.45, age: 0.5, wet: 0.7, moss: 0.5 } },
-  mill: { label: 'Big mill wheel', tip: 'A big overshot wheel for the grist mill: about twenty-three feet across, clasp arms round a square-set axle, on stone piers, iron straps on every joint.',
-    s: { kind: 'overshot', build: 'sawn', diameter: 7, width: 1.6, arms: 8, armStyle: 'clasp', felloes: 8, layers: 2, depth: 0.42, buckets: 56, lean: 48, axle: 'wood', iron: 'straps', stand: 'stone', flume: 1, flumeLength: 11, flow: 0.6, age: 0.35, wet: 0.75, moss: 0.6 } },
+  mill: { label: 'Big mill wheel', tip: 'A big overshot wheel for the grist mill: about twenty-three feet across, eight arms running out from a hub, on stone piers, iron straps on every joint.',
+    s: { kind: 'overshot', build: 'sawn', diameter: 7, width: 1.6, arms: 8, armStyle: 'compass', felloes: 8, layers: 2, depth: 0.42, buckets: 56, lean: 48, axle: 'wood', iron: 'straps', stand: 'stone', flume: 1, flumeLength: 11, flow: 0.6, age: 0.35, wet: 0.75, moss: 0.6 } },
   breast: { label: 'Sawmill breast wheel', tip: 'A breastshot wheel for a sawmill on a smaller fall: the water comes in at the side, held by a curved breast of planks.',
     s: { kind: 'breastshot', build: 'sawn', diameter: 4.6, width: 1.4, arms: 8, armStyle: 'compass', felloes: 8, layers: 2, depth: 0.36, buckets: 36, lean: 35, axle: 'iron', iron: 'bolts', stand: 'trestle', flume: 1, flumeLength: 8, flow: 0.6, age: 0.4, wet: 0.7, moss: 0.5 } },
   survivors: { label: 'Survivors\' wheel', tip: 'A rough wheel lashed together from poles and split planks, standing in the stream: no iron, rope at every joint, resting in forked logs.',

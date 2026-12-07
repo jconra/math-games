@@ -8,7 +8,7 @@
 //   ?tris=4000 (a budget)   ?pause (stands still until __ww.advance(seconds): for pictures)   any setting by name
 import * as THREE from 'three';
 import { makeWaterWheel, shared } from './lib/waterwheel.js';
-import { settle, sizes, PRESETS, KINDS, RANGES, DEFAULTS } from './lib/rules.js';
+import { settle, sizes, PRESETS, KINDS, RANGES, DEFAULTS } from './lib/rules.js?v=2';
 import { makeMenus } from './windows.js';
 
 const Q = new URLSearchParams(location.search);
