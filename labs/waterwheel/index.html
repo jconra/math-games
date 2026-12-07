@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Water Wheel Lab</title>
+<meta name="description" content="A shared tool: a wooden water wheel made entirely in code from its numbers (overshot, breastshot or undershot), on its stand with its trough, turning with the water, every board, iron band and painted water card made in code.">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="waterwheel.css?v=1">
+<script>
+// the on-screen error box comes first, so a crash shows on screen instead of a blank page (a phone has no console)
+(() => {
+  const show = (msg) => { let b = document.getElementById('oops'); if (!b) { b = document.createElement('pre'); b.id = 'oops'; (document.body || document.documentElement).append(b); } b.textContent += msg + '\n'; };
+  addEventListener('error', (e) => show('Error: ' + (e.message || e.error) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
+  addEventListener('unhandledrejection', (e) => show('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+})();
+</script>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.158.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c" aria-label="The water wheel, in 3D"></canvas>
+<div class="sl-top" id="top">
+  <h1>Water Wheel Lab</h1><a href="../">All labs</a>
+  <div class="sl-views" id="views" role="toolbar" aria-label="Views"></div>
+</div>
+<div class="sl-status" id="status" aria-live="polite"></div>
+<div class="sl-tip" id="tip" hidden></div>
+<div class="sl-hint">WASD fly · Space up · C down · Shift faster · drag to look</div>
+<div class="sl-loading" id="loading">Cutting the boards…</div>
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>
