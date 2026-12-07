@@ -1,21 +1,21 @@
 // The Ecosystem Lab's rules, checked without a browser.   nice -n 10 node --test labs/ecosystem/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSim } from '../sim.js?v=7';
-import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=7';
-import { settingsWith } from '../settings.js?v=7';
-import { makeRng } from '../rng.js?v=7';
-import { TRAITS, NT, NG, G } from '../traits.js?v=7';
-import { SPECIES, genesOf } from '../species.js?v=7';
-import { founder, inherit, distance } from '../genetics.js?v=7';
-import { tableWith } from '../costs.js?v=7';
-import * as C from '../costs.js?v=7';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=7';
-import { CAUSES } from '../behaviour.js?v=7';
-import { kindIndex } from '../species.js?v=7';
-import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=7';
-import { findSplit, yearly } from '../lineage.js?v=7';
-import { CELL } from '../world.js?v=7';
+import { makeSim } from '../sim.js?v=8';
+import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=8';
+import { settingsWith } from '../settings.js?v=8';
+import { makeRng } from '../rng.js?v=8';
+import { TRAITS, NT, NG, G } from '../traits.js?v=8';
+import { SPECIES, genesOf } from '../species.js?v=8';
+import { founder, inherit, distance } from '../genetics.js?v=8';
+import { tableWith } from '../costs.js?v=8';
+import * as C from '../costs.js?v=8';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=8';
+import { CAUSES } from '../behaviour.js?v=8';
+import { kindIndex } from '../species.js?v=8';
+import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=8';
+import { findSplit, yearly } from '../lineage.js?v=8';
+import { CELL } from '../world.js?v=8';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -529,6 +529,47 @@ test('a hunter takes in water with its meat, and passes it on with the food it g
     kid.momRef = mum; mum.dependents = 1; kid.energy = kid.eMax * 0.2; mum.milk = kid.eMax; let peak = kid.water; for (let i = 0; i < 6; i++) { sim.step(); if (kid.water > peak) peak = kid.water; } return peak; };
   assert.ok(young(true) > 0.45, 'water came with the food she passed on: ' + young(true).toFixed(2)); assert.ok(young(false) <= 0.4 + 1e-9);
 });
+// ---------------------------------------------------------------- the run log ----
+test('the run log has one row a year for each starting kind, every column explained, and its counts agree with the run', async () => {
+  const { logCsv, logColumns } = await import('../runlog.js?v=7');
+  const sim = makeSim({ seed: 21, world: { w: 96 } }), kinds = sim.lines.length, years = 3;
+  for (let i = 0; i < years * TPY; i++) sim.step();
+  const { cols, rows } = sim.log, col = (name) => cols.findIndex((c) => c[0] === name);
+  assert.equal(rows.length, years * kinds, 'a row a year for each kind');
+  for (const r of rows) assert.equal(r.length, cols.length, 'a value for every column');
+  for (const c of cols) assert.ok(c[1] && c[1].length > 15, 'column ' + c[0] + ' says what it is in words');
+  assert.deepEqual(cols.map((c) => c[0]), logColumns(sim.log.kinds).map((c) => c[0]));
+  // the last year's head count is the animals alive now, kind by kind
+  for (const r of rows.slice(-kinds)) { const k = kindIndex(r[1]); assert.equal(r[col('n')], sim.animals.filter((a) => a.k === k).length, r[1] + ' counted'); assert.equal(r[col('young')] + r[col('grown')] + r[col('old')], r[col('n')]); }
+  // every death and every hatchling in the run is in the log once
+  const died = cols.map((c, i) => (c[0].startsWith('died_') ? i : -1)).filter((i) => i >= 0); assert.equal(died.length, 27);
+  for (const ln of sim.lines.filter((l) => l.parent < 0)) {
+    const mine = rows.filter((r) => r[1] === SPECIES[ln.k].id), all = sim.lines.filter((l) => l.k === ln.k);
+    assert.equal(mine.reduce((s, r) => s + died.reduce((t, i) => t + r[i], 0), 0), all.reduce((s, l) => s + l.deaths.reduce((t, v) => t + v, 0), 0), ln.name + ': deaths');
+    assert.equal(mine.reduce((s, r) => s + r[col('hatched')], 0), all.reduce((s, l) => s + l.hatched, 0), ln.name + ': hatched');
+  }
+  // the genes' averages are real averages
+  const k = kindIndex('raptor'), R = sim.animals.filter((a) => a.k === k), last = rows.slice(-kinds).find((r) => r[1] === 'raptor');
+  if (R.length) assert.ok(Math.abs(last[col('avg_boldness')] - R.reduce((s, a) => s + a.g[G.boldness], 0) / R.length) < 0.001);
+  // as text: the explanations first, each behind a #, then the header, then the rows
+  const text = logCsv(cols, rows, 'A test.').trim().split('\n'), body = text.filter((l) => !l.startsWith('#'));
+  assert.equal(body.length, rows.length + 1); assert.equal(body[0].split(',').length, cols.length); assert.ok(text.filter((l) => l.startsWith('# ')).length >= cols.length);
+});
+test('the run log\'s hunts add up: each hunt begun ends in one of five ways, and a hungry hunter\'s time is shared out whole', () => {
+  const sim = makeSim({ seed: 22, world: { w: 96 } });
+  for (let i = 0; i < 4 * TPY; i++) sim.step();
+  const { cols, rows } = sim.log, col = (name) => cols.findIndex((c) => c[0] === name);
+  for (const id of ['raptor', 'tyrant']) {
+    const mine = rows.filter((r) => r[1] === id), sum = (name) => mine.reduce((s, r) => s + r[col(name)], 0);
+    const hunts = sum('hunts'), ends = sum('hunts_kill') + sum('hunts_out_of_breath') + sum('hunts_prey_got_away') + sum('hunts_hurt_or_driven_off') + sum('hunts_broke_off');
+    assert.ok(hunts > 0, id + ' hunted');
+    const still = sim.animals.filter((a) => a.k === kindIndex(id) && (a.state === STALK || a.state === CHASE)).length;
+    assert.ok(Math.abs(hunts - ends - still) <= Math.max(3, hunts * 0.03), `${id}: ${hunts} hunts begun, ${ends} ended, ${still} still going`);
+    assert.ok(sum('hunts_kill') > 0, id + ' made kills');
+    for (const r of mine) { const t = ['too_tired', 'no_prey', 'not_worth_risk', 'to_carcass', 'hunting', 'other_need'].reduce((s, h) => s + r[col('hungry_' + h)], 0); assert.ok(t === 0 || Math.abs(t - 1) < 0.01, 'the shares of a hungry hunter\'s time add to one: ' + t); }
+  }
+});
+
 test('the same seed gives the same run, a different seed a different one', () => {
   const run = (seed) => { const s = makeSim({ seed, world: { w: 96 } }); for (let i = 0; i < 400; i++) s.step(); return fingerprint(s); };
   assert.equal(run(11), run(11));

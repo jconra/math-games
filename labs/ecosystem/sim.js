@@ -1,15 +1,16 @@
 // THE SIMULATION ITSELF: no page, no drawing, nothing but the rules, so the same file runs in the page's background
 // worker, in the tests and in the batch runner. One step moves the clock on by one fortieth of a day.
 // The same seed and settings always give the same run (the tests check it).
-import { makeRng } from './rng.js?v=7';
-import { makeWorld, TPD, TPY, lightAt, heatAt } from './world.js?v=7';
-import { settingsWith } from './settings.js?v=7';
-import { tableWith } from './costs.js?v=7';
-import { SPECIES, genesOf } from './species.js?v=7';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=7';
-import { makeGrid, rates, stepAnimals } from './behaviour.js?v=7';
-import { healthDay } from './health.js?v=7';
-import { yearly } from './lineage.js?v=7';
+import { makeRng } from './rng.js?v=8';
+import { makeWorld, TPD, TPY, lightAt, heatAt } from './world.js?v=8';
+import { settingsWith } from './settings.js?v=8';
+import { tableWith } from './costs.js?v=8';
+import { makeTally, logColumns, logYear } from './runlog.js?v=8';
+import { SPECIES, genesOf } from './species.js?v=8';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=8';
+import { makeGrid, rates, stepAnimals } from './behaviour.js?v=8';
+import { healthDay } from './health.js?v=8';
+import { yearly } from './lineage.js?v=8';
 
 export const SAMPLE = 20;   // steps between the charts' samples: twice a day
 const GROW = 8;             // plants regrow every this many steps: five times a day
@@ -26,6 +27,8 @@ export function makeSim(over) {
     // what the charts draw: one sample every SAMPLE steps
     // (traits: for each species, one row a year: the average of each of the 36 genes, then the spread of each)
     hist: { every: SAMPLE, perYear: TPY, n: 0, plants: [[], [], []], pop: [], years: 0, traits: [] },
+    // the run log (runlog.js): this year's counts for each kind, and a row a year for each kind
+    tally: [], log: { kinds: [], cols: [], rows: [] }, mapLow: 0, mapShrub: 0, mapDays: 0,
   };
   sim.addLine = (k, parent, name, base) => {
     const id = sim.lines.length;
@@ -58,12 +61,16 @@ export function makeSim(over) {
     if (t % 4 === 0) sim.world.fadeScent(Math.pow(0.5, 4 / (sim.T.scentHalf / 24 * TPD) * (1 + sim.T.scentRain * sim.world.wetNow)));
     stepAnimals(sim);
     if (t % TPD === TPD - 1) healthDay(sim);
-    if (t % TPY === TPY - 1) yearly(sim);
+    if (t % TPD === 0) { sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; }
+    if (t % TPY === TPY - 1) { yearly(sim); logYear(sim); }
     if (t % SAMPLE === 0) sim.sample();
     sim.tick = t + 1;
   };
   makeGrid(sim); rates(sim);
   populate(sim);
+  // (the run log follows the kinds the run starts with)
+  for (let k = 0; k < SPECIES.length; k++) sim.tally.push(makeTally());
+  sim.log.kinds = sim.lines.map((l) => l.k); sim.log.cols = logColumns(sim.log.kinds);
   yearly(sim);   // (year 0: where every species starts)
   return sim;
 }

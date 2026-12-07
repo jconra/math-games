@@ -3,28 +3,28 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=7';
-import { CELL } from './world.js?v=7';
-import { setPath } from './settings.js?v=7';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=7';
-import { SPECIES, genesOf } from './species.js?v=7';
-import { addHerds, fitGenes } from './animals.js?v=7';
-import { die, REMOVED } from './behaviour.js?v=7';
-import { sicken } from './health.js?v=7';
-import { SPEED_SCALE } from './costs.js?v=7';
+import { makeSim } from './sim.js?v=8';
+import { CELL } from './world.js?v=8';
+import { setPath } from './settings.js?v=8';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=8';
+import { SPECIES, genesOf } from './species.js?v=8';
+import { addHerds, fitGenes } from './animals.js?v=8';
+import { die, REMOVED } from './behaviour.js?v=8';
+import { sicken } from './health.js?v=8';
+import { SPEED_SCALE } from './costs.js?v=8';
 
 export const BASE = 10;   // steps a second at 1x: a day in 4 seconds, a year in 80
 
 export function makeEngine(post, { budget = 14 } = {}) {
   let sim = null, speed = 2, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
-  let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0, traitSent = [], watch = null, lastCard = 0, showScent = false;
+  let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0, traitSent = [], logSent = 0, watch = null, lastCard = 0, showScent = false;
   const now = () => performance.now();
   const ch = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
   if (ch) ch.port1.onmessage = () => loop();
   const again = (soon) => { if (soon && ch) ch.port2.postMessage(0); else setTimeout(loop, 6); };
 
   function start(settings) {
-    sim = makeSim(settings); histSent = 0; newsSent = 0; traitSent = []; watch = null; acc = 0; last = now();
+    sim = makeSim(settings); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; last = now();
     const w = sim.world;
     post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T });
     sendLand(); sendHist(); sendFrame();
@@ -39,7 +39,10 @@ export function makeEngine(post, { budget = 14 } = {}) {
     // (each species' yearly gene averages and spreads since the last batch)
     const traits = h.traits.map((t, id) => ({ id, from: t.from, at: traitSent[id] || 0, add: t.rows.slice(traitSent[id] || 0) }));
     h.traits.forEach((t, id) => { traitSent[id] = t.rows.length; });
-    post({ type: 'hist', from: histSent, n: h.n, every: h.every, perYear: h.perYear, plants: h.plants.map((a) => a.slice(histSent)), pop, lines, traits, years: h.years });
+    post({ type: 'hist', from: histSent, n: h.n, every: h.every, perYear: h.perYear, plants: h.plants.map((a) => a.slice(histSent)), pop, lines, traits, years: h.years,
+      // (the run log: its columns the first time, then each year's new rows)
+      log: { at: logSent, cols: logSent === 0 ? sim.log.cols : null, add: sim.log.rows.slice(logSent) } });
+    logSent = sim.log.rows.length;
     histSent = h.n; lastHist = now();
   }
   function sendFrame() {

@@ -10,11 +10,12 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from './sim.js?v=7';
-import { TPY } from './world.js?v=7';
-import { setPath } from './settings.js?v=7';
-import { SPECIES } from './species.js?v=7';
-import { CAUSES } from './behaviour.js?v=7';
+import { makeSim } from './sim.js?v=8';
+import { TPY } from './world.js?v=8';
+import { setPath } from './settings.js?v=8';
+import { SPECIES } from './species.js?v=8';
+import { CAUSES } from './behaviour.js?v=8';
+import { logCsv } from './runlog.js?v=8';
 
 // ---- one run: what is alive at each mark, how wide each species swung, what they died of ----
 export function runOne(over, years, marks) {
@@ -36,6 +37,7 @@ export function runOne(over, years, marks) {
   out.genes = starters.map((id) => { const M = sim.animals.filter((x) => rootOf(x.lin) === id); if (!M.length) return null; const m = new Array(M[0].g.length).fill(0); for (const x of M) for (let i = 0; i < m.length; i++) m[i] += x.g[i] / M.length; return m.map((v) => Math.round(v * 1000) / 1000); });
   out.newSpecies = sim.lines.length - n0;
   out.deaths = starters.map((id) => { const d = new Array(CAUSES.length).fill(0); for (const l of sim.lines) if (rootOf(l.id) === id) l.deaths.forEach((v, c) => { d[c] += v; }); return d; });
+  out.log = sim.log;   // (the run log: one row a year for each kind; runlog.js)
   out.secs = (Date.now() - t0) / 1000;
   return out;
 }
@@ -50,7 +52,7 @@ if (!isMainThread) {
   const base = {}, changes = [];
   for (const kv of process.argv.slice(2)) { if (!/^[\w.]+=/.test(kv)) continue; const [k, v] = kv.split('='); setPath(base, k, v === 'true' ? true : v === 'false' ? false : +v); changes.push(kv); }
   fs.mkdirSync(dir, { recursive: true });
-  const logFile = path.join(dir, name + '.log'), jsonFile = path.join(dir, name + '.json');
+  const logFile = path.join(dir, name + '.log'), jsonFile = path.join(dir, name + '.json'), logDir = path.join(dir, name + '-log'), logRuns = []; let logCols = null;
   const log = (s) => { fs.appendFileSync(logFile, s + '\n'); console.log(s); };
   fs.writeFileSync(logFile, '');
   log(`batch ${name}: ${sets} sets of ${per} seeds, ${years} years, marks at ${marks.join(' and ')}; changes: ${changes.join(' ') || 'none (the lab\'s defaults)'}`);
@@ -62,6 +64,9 @@ if (!isMainThread) {
     for (let i = 0; i < Math.min(jobs, total); i++) {
       const w = new Worker(fileURLToPath(import.meta.url)); live++;
       w.on('message', ({ job, result }) => {
+        // (the run's own log, as a file a spreadsheet can open, and what the summary needs kept from it)
+        fs.mkdirSync(logDir, { recursive: true }); fs.writeFileSync(path.join(logDir, 'run_' + result.seed + '.csv'), logCsv(result.log.cols, result.log.rows, `Batch ${name}, seed ${result.seed}, set ${job.set}; changes: ${changes.join(' ') || 'none'}.`));
+        logCols = result.log.cols; logRuns.push({ set: job.set, seed: result.seed, rows: result.log.rows }); delete result.log;
         results.push({ set: job.set, ...result }); done++;
         const last = result.marks[marks[marks.length - 1]] || { alive: [] };
         log(`  ${done}/${total} set ${job.set} seed ${result.seed}: ` + marks.map((m) => `y${m} ${result.marks[m] ? result.marks[m].alive.filter(Boolean).length : '?'}/${result.species.length}`).join(', ')
@@ -99,5 +104,21 @@ if (!isMainThread) {
   log(`took ${((Date.now() - t0) / 60000).toFixed(1)} minutes`);
   report.runs = results.map((r) => ({ set: r.set, seed: r.seed, marks: r.marks, gone: r.gone, mean: r.mean.map(Math.round), swing: r.swing, newSpecies: r.newSpecies, yearly: r.yearly, genes: r.genes }));
   fs.writeFileSync(jsonFile, JSON.stringify(report));
+  // ---- the logs' summary: every column for every kind, averaged over the settled years (year 10 on, while that
+  // kind was alive), for all the runs and for each seed set, with the spread between the sets ----
+  if (logCols) {
+    const from = Math.min(10, years - 1), lines = ['# Ecosystem Lab run log, summed up. Batch ' + name + ': ' + sets + ' sets of ' + per + ' seeds, ' + years + ' years; changes: ' + (changes.join(' ') || 'none') + '.',
+      '# Each number is a yearly figure averaged from year ' + from + ' on, over the years that kind was alive, then over the runs. "spread" is the highest seed set less the lowest.',
+      '# What each thing means is written at the top of every run_<seed>.csv in ' + name + '-log/.', 'kind,what,all_runs,' + Array.from({ length: sets }, (_, i) => 'set_' + (i + 1)).join(',') + ',spread'];
+    const kinds = [...new Set(logRuns[0].rows.map((r) => r[1]))];
+    for (const kind of kinds) for (let c = 2; c < logCols.length; c++) {
+      const perRun = logRuns.map((R) => { const v = R.rows.filter((r) => r[1] === kind && r[0] >= from && r[2] > 0).map((r) => r[c]); return v.length ? { set: R.set, v: avg(v) } : null; }).filter(Boolean);
+      if (!perRun.length) continue;
+      const bySet = Array.from({ length: sets }, (_, i) => { const v = perRun.filter((p) => p.set === i + 1).map((p) => p.v); return v.length ? avg(v) : null; }), have = bySet.filter((v) => v != null), f = (v) => v == null ? '' : String(Math.round(v * 1000) / 1000);
+      lines.push([kind, logCols[c][0], f(avg(perRun.map((p) => p.v))), ...bySet.map(f), f(have.length ? Math.max(...have) - Math.min(...have) : null)].join(','));
+    }
+    fs.writeFileSync(path.join(dir, name + '.logsummary.csv'), lines.join('\n') + '\n');
+    log('run logs: ' + logDir + '/run_<seed>.csv, summed up in ' + name + '.logsummary.csv');
+  }
   fs.writeFileSync(path.join(dir, name + '.DONE.flag'), '');
 }

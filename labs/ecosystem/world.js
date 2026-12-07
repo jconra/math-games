@@ -4,7 +4,7 @@
 // Time: a day is TPD steps, a year DPY days (short years, so generations pass while you watch); the first half of the
 // year is the wet season, the second the dry one; each day has a night.
 // Nothing here knows about animals: they read and eat the amounts.
-import { hash2 } from './rng.js?v=7';
+import { hash2 } from './rng.js?v=8';
 
 export const TPD = 40, DPY = 20, TPY = TPD * DPY;   // steps a day, days a year, steps a year
 export const CELL = 20;                             // one grid cell is this many map units across
