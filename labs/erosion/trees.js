@@ -9,11 +9,11 @@
 // shadow and haze. Left out against the library's shader: wind, cards turning to face the viewer, light through leaves.
 //   const F = makeFlora(G);   F.draw(list, kinds, d, o, sun, sky)   list: 4 numbers a tree (x m, z m, height m, a number
 //   whose whole part mod 16 is its kind, an index into kinds); F.stats() -> { trees, drawn, triangles, calls, ready }
-import { growPlant } from '../flora/lib/grow.js?v=6';
-import { packCells, BARKS } from '../flora/lib/cells.js?v=6';
-import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=6';
-import { mipChain } from '../flora/lib/mips.js?v=6';
-import { RECIPE } from '../flora/lib/recipes.js?v=6';
+import { growPlant } from '../flora/lib/grow.js?v=7';
+import { packCells, BARKS } from '../flora/lib/cells.js?v=7';
+import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=7';
+import { mipChain } from '../flora/lib/mips.js?v=7';
+import { RECIPE } from '../flora/lib/recipes.js?v=7';
 
 // (how far the trees reach: all of them to `near`, thinning to one in five by `far`, none beyond; the kept ones drawn larger)
 export const FLORA_REACH = { near: { near: 500, far: 1400 }, normal: { near: 900, far: 2600 }, far: { near: 1500, far: 5000 } };
