@@ -4,7 +4,7 @@
 // gathers), Light (the baked sun and sky alone). While a run is going the land is drawn "live" from whatever the
 // current stage holds (its own quick colour and light), then with the baked colour and light when it is done.
 import { HEADER } from './gpu.js';
-import { NOISE } from './shaders.js?v=6';
+import { NOISE } from './shaders.js?v=7';
 
 export const VIEWS = ['Shaded', 'Albedo', 'Height', 'Slope', 'Rivers', 'Light'];
 
@@ -30,9 +30,9 @@ void main() {
 // (the faces: on ground steeper than about 35°, the rock bands are drawn from each pixel's own height, so a cliff shows
 // its stripes however few cells it spans; the cracks between columns drawn as fine as the pixels; and the light turned
 // up on the top of a hard band and down under it, so the bands read as ledges)
-const landFS = (albedo) => HEADER + NOISE + `
+const landFS = (albedo, more = '') => HEADER + NOISE + `
 uniform sampler2D uLand, uAlb, uNrm, uLgt, uArea, uWet, uLutC, uLutH, uRockf, uContact; uniform vec2 uLutZ;
-uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands, uBlocks, uExposure, uCapZ, uMist, uMistTop, uWarm, uSoftLines, uSideTex, uSat; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky, uHaze, uSunCol;
+uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands, uBlocks, uExposure, uCapZ, uMist, uMistTop, uWarm, uSoftLines, uSideTex, uSat; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky, uHaze, uSunCol;${more}
 in vec2 vUv; in float vH; in float vWater; in vec3 vPos;
 out vec4 o;
 // (a pattern laid on from the three sides, blended by which way the surface faces: w the three weights, summing to 1)
@@ -237,6 +237,27 @@ const LAND_FS = landFS('    alb = texture(uAlb, vUv).rgb;');
 // looked up a little to one side, by up to three quarters of a cell, the side wandering smoothly every couple of cells:
 // the edge becomes an uneven natural line. (LAND_FS itself is kept to the letter, for the lands made before this.)
 const LAND_FS_SOFT = landFS('    { vec2 q = vPos.xz * float(n) / (uL * 1.9); alb = texture(uAlb, vUv + vec2(gnoise(q, 9101u), gnoise(q + 37.7, 9102u)) * (0.75 / float(n))).rgb; }');
+// HARD EDGES (Light): on steep bare faces the smooth shading between cells is traded for each face's own slope, so the
+// land's blocks, steps and corners show as flat faces meeting at edges instead of rounded folds. No lines are drawn.
+// (Programs of their own: LAND_FS and LAND_FS_SOFT are kept to the letter.)
+// BED STEPS (with hard edges): on those faces the rock's beds show as bevels, each bed's lip catching the light and the
+// face under the next turned down into shade; every column (a square of the joints' size) has its beds at its own
+// heights and thickness, so they break at the joints like square-cut blocks. Shading only: nothing is drawn as a line.
+const HARD = `
+    { vec3 gF = cross(dFdx(vPos), dFdy(vPos)); float gFl = length(gF);
+      if (gFl > 1e-12) { gF /= gFl; if (gF.y < 0.0) gF = -gF; float steep = smoothstep(0.25, 0.7, 1.0 - gF.y);
+        nrm = normalize(mix(nrm, gF, uHard * steep));
+        if (uBed > 0.0) {
+          ivec2 bq = ivec2(floor(vPos.xz / max(uBedBlock, 1.0))); float bt = uBed * (0.7 + 0.6 * hash1(bq, 734u));
+          float fy = vPos.y / max(uExag, 1e-3) / bt + hash1(bq, 733u), f = fract(fy);
+          // (each bed joint its own strength: some sharp ledges, many faint)
+          float own = 0.2 + 0.8 * pow(hash1(bq + ivec2(int(floor(fy)) * 7, int(floor(fy)) * 13), 735u), 2.0);
+          float up = smoothstep(0.0, 0.06, f) * (1.0 - smoothstep(0.06, 0.16, f)), dn = smoothstep(0.86, 0.94, f) * (1.0 - smoothstep(0.94, 1.0, f));
+          nrm = normalize(nrm + vec3(0.0, (up - dn) * 0.55 * own * uHard * steep, 0.0));
+        } } }`;
+const HARD_U = ' uniform float uHard, uBed, uBedBlock;';
+const ALB_HARD = '    alb = texture(uAlb, vUv).rgb;', ALB_SOFT = '    { vec2 q = vPos.xz * float(n) / (uL * 1.9); alb = texture(uAlb, vUv + vec2(gnoise(q, 9101u), gnoise(q + 37.7, 9102u)) * (0.75 / float(n))).rgb; }';
+const LAND_FS_FACET = landFS(ALB_HARD + HARD, HARD_U), LAND_FS_SOFT_FACET = landFS(ALB_SOFT + HARD, HARD_U);
 
 // the block's sides: a strip down from the land's edge, cut through the rock bands
 const SIDE_VS = HEADER + `
@@ -279,16 +300,18 @@ layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 iA;     // x m, z m, size m, the height it broke off at m
 layout(location = 2) in float iB;    // its random number
 layout(location = 3) in vec3 aNrm;
-uniform sampler2D uLand, uRockf, uLutC, uLgt; uniform vec2 uLutZ; uniform float uL, uExag; uniform mat4 uVP;
+uniform sampler2D uLand, uRockf, uLutC, uLgt; uniform vec2 uLutZ; uniform float uL, uExag, uBlocky; uniform mat4 uVP;
 out vec3 vW; out vec3 vCol; out vec2 vSky; out vec3 vN; out float vUp;
 void main() {
   float sd = iB, size = iA.z;
   // (this copy's own proportions, turn about the up axis and a little tip)
   vec3 sc = vec3(0.85 + 0.3 * fract(sd * 0.37), 0.85 + 0.3 * fract(sd * 0.53), 0.85 + 0.3 * fract(sd * 0.71));
+  // ("Broken blocks": each stands taller, tipped further, less of it buried; at 0 every number is as it was)
+  sc.y *= 1.0 + uBlocky * (0.5 + 1.1 * fract(sd * 0.91));
   vec3 p = aPos * sc, nn = aNrm / sc;
   float a = sd * 6.2831, ca = cos(a), sa = sin(a);
   p = vec3(ca * p.x - sa * p.z, p.y, sa * p.x + ca * p.z); nn = vec3(ca * nn.x - sa * nn.z, nn.y, sa * nn.x + ca * nn.z);
-  float t = (fract(sd * 2.31) - 0.5) * 0.4, ct = cos(t), st = sin(t);
+  float t = (fract(sd * 2.31) - 0.5) * (0.4 + 0.5 * uBlocky), ct = cos(t), st = sin(t);
   p = vec3(p.x, ct * p.y - st * p.z, st * p.y + ct * p.z) * size * 0.5; nn = vec3(nn.x, ct * nn.y - st * nn.z, st * nn.y + ct * nn.z);
   vN = normalize(nn); vUp = aPos.y;
   vec2 uv = iA.xy / uL + 0.5;
@@ -301,11 +324,11 @@ void main() {
   vec3 tint = vec3(1.0 + 0.05 * (fract(sd * 3.7) - 0.5), 1.0, 1.0 - 0.06 * (fract(sd * 3.7) - 0.5)) * (0.82 + 0.2 * fract(sd * 1.93));
   vCol = texture(uLutC, vec2(clamp((iA.w + off - uLutZ.x) * uLutZ.y, 0.0, 1.0), 0.5)).rgb * tint;
   vSky = texture(uLgt, uv).rg;
-  vW = vec3(iA.x + p.x, h * uExag + p.y - size * 0.3, iA.y + p.z);   // (a third of it buried)
+  vW = vec3(iA.x + p.x, h * uExag + p.y - size * (0.3 - 0.12 * uBlocky), iA.y + p.z);   // (a third of it buried)
   gl_Position = uVP * vec4(vW, 1.0);
 }`;
 const ROCK_FS = HEADER + `
-uniform vec3 uSun, uEye, uSky; uniform float uL, uExposure, uFacet, uWarm, uSat;
+uniform vec3 uSun, uEye, uSky; uniform float uL, uExposure, uFacet, uWarm, uSat, uBlocky;
 in vec3 vW; in vec3 vCol; in vec2 vSky; in vec3 vN; in float vUp;
 out vec4 o;
 vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
@@ -315,7 +338,7 @@ void main() {
   vec3 nrm = normalize(mix(normalize(vN), fn, uFacet));
   float diff = max(dot(nrm, normalize(uSun)), 0.0);
   // (darker toward the ground: the stone's own shade where it meets the rubble)
-  vec3 base = pow(vCol * 0.82, vec3(2.2)) * mix(0.3, 1.0, smoothstep(-0.6, 0.4, vUp));
+  vec3 base = pow(vCol * 0.82, vec3(2.2)) * mix(0.3 + 0.3 * uBlocky, 1.0, smoothstep(-0.6, 0.4, vUp)) * (1.0 + 0.7 * uBlocky);
   // (the warm light of round 2, or round 1's)
   vec3 col = uWarm > 0.5 ? tone(base * (vec3(1.0, 0.9, 0.78) * diff * vSky.r * 1.3 + vec3(0.46, 0.56, 0.80) * (0.55 + 0.45 * nrm.y) * pow(vSky.g, 1.4) * 0.40) * uExposure)
                          : tone(base * (vec3(1.0, 0.94, 0.84) * diff * vSky.r * 1.25 + vec3(0.50, 0.58, 0.74) * (0.55 + 0.45 * nrm.y) * pow(vSky.g, 1.7) * 0.36) * uExposure);
@@ -436,7 +459,7 @@ export function treeShapes() {
 
 export function makeView(G) {
   const gl = G.gl;
-  const landHard = G.prog(LAND_FS, LAND_VS), landSoft = G.prog(LAND_FS_SOFT, LAND_VS), side = G.prog(SIDE_FS, SIDE_VS), sky = G.prog(SKY_FS), rock = G.prog(ROCK_FS, ROCK_VS);
+  const landHard = G.prog(LAND_FS, LAND_VS), landSoft = G.prog(LAND_FS_SOFT, LAND_VS), landHardF = G.prog(LAND_FS_FACET, LAND_VS), landSoftF = G.prog(LAND_FS_SOFT_FACET, LAND_VS), side = G.prog(SIDE_FS, SIDE_VS), sky = G.prog(SKY_FS), rock = G.prog(ROCK_FS, ROCK_VS);
   // (the boulders' buffers: each shape's corners and faces, and its own list of copies, filled again when the list changes)
   const shapes = rockShapes().map((sh) => {
     const vao = gl.createVertexArray(), pos = gl.createBuffer(), idx = gl.createBuffer(), inst = gl.createBuffer();
@@ -472,12 +495,12 @@ export function makeView(G) {
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
   let rocksOf = null, rockCount = 0;
-  function boulders(list) {
+  function boulders(list, blocky) {
     if (list === rocksOf) return;
     rocksOf = list; rockCount = list ? list.length / 5 : 0;
     // (each boulder to the shape its random number picks)
     const per = shapes.map(() => []);
-    for (let i = 0; i < rockCount; i++) { const r = list[i * 5 + 4]; per[Math.floor(r) % shapes.length].push(list[i * 5], list[i * 5 + 1], list[i * 5 + 2], list[i * 5 + 3], r); }
+    for (let i = 0; i < rockCount; i++) { const r = list[i * 5 + 4]; per[blocky ? (Math.floor(r) % (shapes.length >> 1)) * 2 : Math.floor(r) % shapes.length].push(list[i * 5], list[i * 5 + 1], list[i * 5 + 2], list[i * 5 + 3], r); }
     shapes.forEach((sh, k) => { sh.count = per[k].length / 5; gl.bindBuffer(gl.ARRAY_BUFFER, sh.inst); gl.bufferData(gl.ARRAY_BUFFER, sh.count ? new Float32Array(per[k]) : new Float32Array(5), gl.DYNAMIC_DRAW); });
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
@@ -525,10 +548,10 @@ export function makeView(G) {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const sun = o.sun, skyC = [0.74, 0.80, 0.86];
     // the land's top (its colour edges soft, or as the lands before that were drawn)
-    const land = o.softEdges ? landSoft : landHard;
+    const land = (o.hard || 0) > 0 ? (o.softEdges ? landSoftF : landHardF) : o.softEdges ? landSoft : landHard;
     gl.useProgram(land.p);
     const baked = d.baked ? 1 : 0, dummy = d.land;
-    setU(land, { uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
+    setU(land, { uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
       uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
       uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1,
       uLutZ: o.lutZ, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
@@ -543,12 +566,12 @@ export function makeView(G) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     gl.bindVertexArray(null);
     // the boulders (with the baked land only: the shaded and albedo views)
-    boulders(d.baked && d.boulders && o.showBoulders ? d.boulders : null);
+    boulders(d.baked && d.boulders && o.showBoulders ? d.boulders : null, !!o.blocky);
     if (rockCount && (o.mode === 0 || o.mode === 1)) {
       gl.useProgram(rock.p);
-      setU(rock, { uLand: d.land, uRockf: o.rockf || d.land, uLutC: o.lutC, uLgt: d.lgt, uLutZ: o.lutZ, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1 });
+      setU(rock, { uLand: d.land, uRockf: o.rockf || d.land, uLutC: o.lutC, uLgt: d.lgt, uLutZ: o.lutZ, uL: o.L, uExag: o.exag, uBlocky: o.blocky ? 1 : 0, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1 });
       // (slabs shaded by their facets, lumps nearly smooth (round 2); or all smooth, as round 1)
-      shapes.forEach((sh, k) => { if (!sh.count) return; gl.uniform1f(rock.u.uFacet.loc, o.facets === false ? 0 : k % 2 === 0 ? 0.85 : 0.15); gl.bindVertexArray(sh.vao); gl.drawElementsInstanced(gl.TRIANGLES, sh.faces, gl.UNSIGNED_SHORT, 0, sh.count); });
+      shapes.forEach((sh, k) => { if (!sh.count) return; gl.uniform1f(rock.u.uFacet.loc, o.facets === false ? 0 : o.blocky ? 1 : k % 2 === 0 ? 0.85 : 0.15); gl.bindVertexArray(sh.vao); gl.drawElementsInstanced(gl.TRIANGLES, sh.faces, gl.UNSIGNED_SHORT, 0, sh.count); });
       gl.bindVertexArray(null);
     }
     // the trees (shaded and albedo views, the baked land only)

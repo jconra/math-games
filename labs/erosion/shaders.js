@@ -199,6 +199,34 @@ const NEAR = 'for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {\n   
 if (tiersSource.split(NEAR).length !== 2) throw new Error('the forms loop of the shapes pass was not found once');
 export const BASE_TIERS = tiersSource.replace(NEAR, NEAR.replace('j = -1; j <= 1', 'j = -2; j <= 2').replace('i = -1; i <= 1', 'i = -2; i <= 2'));
 
+// BASE_COAST, for an island with sea cliffs (uSeaCliff): the island's edge, a smooth fall to the sea bed in BASE, is
+// drawn in to a narrow band, so the land keeps its height to the shore and drops there as a cliff as tall as the land
+// behind it (low where a valley comes down: a beach); a finer wobble in the shoreline makes coves and headlands, and
+// cuts a few stacks off the shore. (Its own program: BASE is kept to the letter.)
+const COAST_U = 'uIsland, uCoast, uDetail,', COAST_M = 'float m = 1.0 - smoothstep(0.72, 1.0, r);';
+if (BASE.split(COAST_U).length !== 2 || BASE.split(COAST_M).length !== 2) throw new Error('BASE_COAST: the shapes pass is not as expected');
+export const BASE_COAST = BASE.replace(COAST_U, 'uIsland, uCoast, uSeaCliff, uDetail,').replace(COAST_M,
+  `r += uSeaCliff * (0.14 * fbm(w / (uL * 0.05), uSeed + 334u, 4, 0.55) + 0.08 * fbm(w / (uL * 0.014), uSeed + 335u, 3, 0.5));
+    float m = 1.0 - smoothstep(0.72, 1.0, r), wd = mix(0.36, 0.015, uSeaCliff); m = mix(m, smoothstep(0.36 - wd, 0.36 + wd, m), step(0.001, uSeaCliff));`);
+
+// BASE_BLOCKS, for forms that break along their joints (uFormBlock, metres: the size of a block). The land is cut into
+// blocks with straight sides (the cells round scattered points), and every block takes the form's height at its own
+// middle: so a form's outline runs along block sides and turns at corners instead of round a drum, its ledges and tiers
+// are stepped block by block, and its top is broken, each block a little lower than the next (up to uFormBroken of the
+// height). Hard edges in the land itself, as far as cells allow: a block must be several cells across to show.
+const BLOCK_U = ' uniform float uFormInside, uFormSkirt, uSkirtTan, uFormLedge, uFormTiers, uFormHeights;';
+const BLOCK_M = 'float m = forms(w), floorH';
+if (BASE_TIERS.split(BLOCK_U).length !== 2 || BASE_TIERS.split(BLOCK_M).length !== 2) throw new Error('BASE_BLOCKS: the shapes pass is not as expected');
+export const BASE_BLOCKS = BASE_TIERS.replace(BLOCK_U, BLOCK_U + ` uniform float uFormBlock, uFormBroken;
+vec3 blockOf(vec2 w) {
+  vec2 p = w / uFormBlock; ivec2 ip = ivec2(floor(p)); vec2 fp = p - floor(p), bs = p; float md = 8.0; ivec2 best = ip;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    ivec2 g = ivec2(i, j); vec2 site = vec2(g) + 0.15 + 0.7 * vec2(hash1(ip + g, uSeed + 531u), hash1(ip + g, uSeed + 532u)); vec2 r = site - fp; float d = dot(r, r);
+    if (d < md) { md = d; best = ip + g; bs = vec2(ip) + site; }
+  }
+  return vec3(bs * uFormBlock, hash1(best, uSeed + 533u));
+}`).replace(BLOCK_M, 'vec3 bk = blockOf(w); float m = forms(bk.xy) * (1.0 - uFormBroken * bk.z), floorH');
+
 // THE TALLEST SPIKE (stage 1, after the shapes; see limitSpikes in cpu.js for the rule). REACH: the lowest (uLo 1) or
 // highest of four cells, two from each of two textures (a cell off the land counts for nothing); with doubling steps it
 // gives the lowest or highest of a whole run of cells along a direction in a few passes. SPIKE: the ground round each cell (the higher of the two openings) and what is left of the
@@ -918,6 +946,19 @@ void main() {
   float es = min(l.g, d);
   o = vec4(l.r - (d - es), l.g - es, l.b, l.a);
 }`;
+// SLOTS_TALL: the same, with tall and short stretches: a slow noise over the land (read at each block's middle, so a
+// stone is lowered whole) says how much of every standing stone is left above the floor: stretches of tall stones,
+// stretches of stumps, places where they are worn right down. (Its own program: the pass above stays as it is.)
+const SLOT_STAND = '    else if (crack < 0.5) { float lower = uDepth * 0.4 * hash1(best, uRockSeed + 4322u); float es0 = min(l.g, lower); l.g -= es0; l.r -= lower - es0; }';
+const SLOT_UNI = 'uniform float uDepth, uReach, uEverywhere, uFloorH, uGone, uJointSize, uBelowH;';
+if (SLOTS.split(SLOT_STAND).length !== 2 || SLOTS.split(SLOT_UNI).length !== 2) throw new Error('SLOTS_TALL: the slots pass is not as expected');
+export const SLOTS_TALL = SLOTS.replace(SLOT_UNI, SLOT_UNI + ' uniform float uTallVar, uTallSize;').replace(SLOT_STAND, `    else if (crack < 0.5) { float lower = uDepth * 0.4 * hash1(best, uRockSeed + 4322u);
+      vec2 bw = (vec2(best) + 0.5) * uJointSize / uTallSize;
+      float v = clamp(0.5 + 0.5 * (0.75 * gnoise(bw, uRockSeed + 771u) + 0.25 * gnoise(bw * 2.7, uRockSeed + 772u)), 0.0, 1.0);
+      float keep = 1.0 - uTallVar * (1.0 - smoothstep(0.3, 0.7, v)), over = max(0.0, l.r + l.g - uFloorH);
+      lower = max(lower, over - max(0.0, over - lower) * keep);
+      float es0 = min(l.g, lower); l.g -= es0; l.r -= lower - es0; }`);
+
 
 // SPIKES OFF (the last of the crumbling): a single cell standing above all eight of its neighbours (left by the
 // weathering or the slots at a spur's end) is brought down to just above the highest of them.

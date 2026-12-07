@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { fillAndDrain, rockBands, formTallShare, formStands, spikeReach, softSpike, limitSpikes, spikeRule, spikeLeft, noSpikes, LUT_N } from '../cpu.js';
 import { toHalf } from '../pipeline.js';
 import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, HIS_STARTS, asSaved } from '../presets.js';
+import * as SH from '../shaders.js';
+import { rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, distance, keepFresh, landKey, loadRatings, saveRatings, MOST, HANDFUL } from '../ratings.js';
 
 // a bowl in a tilted plane: its rim's lowest point is where it spills
 function bowl(n) {
@@ -90,7 +92,8 @@ test('the boulders\' rock shapes: a small set (4 to 15) of slabs and lumps, each
 
 // ---- round 2 (2026-12-06): the fixes the game's maker asked for after a week with the lab ----
 // (the seven starts there were before the second starts: each keeps what it was made with)
-const FIRST = PRESETS.filter((p) => !p.from);
+// (the seven starts of the first round: not the second starts made from them, nor the later island sketch)
+const FIRST = PRESETS.filter((p) => !p.from && !p.sketch);
 
 test('forms stand no taller than their width allows: a 30 m form 100 to 150 m, a 400 m butte the full height', () => {
   const S = settingsFor('buttes'); S.shapes.formTall = 4;
@@ -250,7 +253,7 @@ test('no spikes on the finished land: a needle, a lone blade and a tower come do
 });
 
 test('the second starts in their places: each beside the start it came from', () => {
-  assert.deepEqual(PRESETS.map((p) => p.id), ['red-canyons', 'red-canyons-2', 'layered-wall', 'badlands', 'buttes', 'buttes-2', 'hoodoos', 'stone-forest', 'stone-forest-2', 'stone-pillars', 'upturned-fins']);
+  assert.deepEqual(PRESETS.map((p) => p.id), ['red-canyons', 'red-canyons-2', 'layered-wall', 'badlands', 'buttes', 'buttes-2', 'hoodoos', 'stone-forest', 'stone-forest-2', 'stone-pillars', 'upturned-fins', 'island-cliffs']);
   assert.equal(FIRST.length, 7);
   const p = settingsFor('stone-pillars');
   assert.ok(p.shapes.formTiers >= 2 && p.shapes.formTiers <= 4, 'the pillars step down in two to four tiers of cliff');
@@ -259,7 +262,62 @@ test('the second starts in their places: each beside the start it came from', ()
   for (const id of ['red-canyons', 'stone-forest', 'buttes']) { const S = settingsFor(id); assert.equal(S.shapes.formTiers, 1); assert.equal(S.shapes.formHeights, 0); assert.equal(S.view.cracks, true); assert.equal(S.lakes.fillDry, 0); }
   // dry hollows are filled only where a start asks: Red canyons 2 does (its tableland's round pits become level pans)
   assert.equal(DEFAULTS.lakes.fillDry, 0); assert.equal(asSaved({ rivers: { time: 3 } }).lakes.fillDry, 0);
-  for (const p of PRESETS) assert.equal(settingsFor(p.id).lakes.fillDry > 0, p.id === 'red-canyons-2', p.id);
-  // crack lines are drawn in every start (a switch under Light takes them off)
-  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.cracks, true, p.id);
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).lakes.fillDry > 0, ['red-canyons-2', 'island-cliffs'].includes(p.id), p.id);
+  // crack lines are drawn in every start but the pale pillars and the island (a switch under Light)
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.cracks, !['stone-pillars', 'island-cliffs'].includes(p.id), p.id);
+});
+
+test('the fourth loop\'s controls: off in every start made before them, on only where a start asks', () => {
+  const D = DEFAULTS;
+  assert.equal(D.weather.slotsTall, 0); assert.equal(D.shapes.formBlock, 0); assert.equal(D.shapes.seaCliff, 0); assert.equal(D.view.hardEdges, 0); assert.equal(D.view.bedSteps, 0); assert.equal(D.crumble.blocky, false);
+  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs'], blocky: ['stone-forest-2', 'island-cliffs'] };
+  for (const p of PRESETS) { const S = settingsFor(p.id);
+    assert.equal(S.weather.slotsTall > 0, on.slotsTall.includes(p.id), p.id); assert.equal(S.shapes.formBlock > 0, on.formBlock.includes(p.id), p.id);
+    assert.equal(S.shapes.seaCliff > 0, on.seaCliff.includes(p.id), p.id); assert.equal(S.view.hardEdges > 0, on.hardEdges.includes(p.id), p.id); assert.equal(!!S.crumble.blocky, on.blocky.includes(p.id), p.id); }
+  // settings kept from before come back without any of it
+  const old = asSaved({ rivers: { time: 3 } }); assert.equal(old.weather.slotsTall, 0); assert.equal(old.shapes.formBlock, 0); assert.equal(old.view.hardEdges, 0); assert.equal(old.crumble.blocky, false);
+  // the island: in the sea, with sea cliffs, dark grey rock, a green top; Buttes 2 as it was left
+  const I = settingsFor('island-cliffs'); assert.equal(I.shapes.island, true); assert.ok(I.shapes.seaCliff >= 0.5); assert.equal(I.lakes.on, true); assert.equal(I.shapes.spikeOn, true);
+  const B = settingsFor('buttes-2'); assert.equal(B.shapes.formSkirt, 0.55); assert.equal(B.shapes.formBlock, 0); assert.equal(B.view.hardEdges, 0);
+  // each new pass is a program of its own, made from the one it varies, which is still there to the letter
+  for (const k of ['SLOTS_TALL', 'BASE_BLOCKS', 'BASE_COAST']) assert.equal(typeof SH[k], 'string', k);
+  assert.ok(!SH.SLOTS.includes('uTallVar') && SH.SLOTS_TALL.includes('uTallVar')); assert.ok(!SH.BASE.includes('uSeaCliff') && SH.BASE_COAST.includes('uSeaCliff')); assert.ok(!SH.BASE_TIERS.includes('uFormBlock') && SH.BASE_BLOCKS.includes('blockOf'));
+});
+
+test('ratings: kept with the land\'s settings, best first, as text, and what Random land learns from them', () => {
+  const A = settingsFor('red-canyons'), B = settingsFor('buttes'), C = settingsFor('hoodoos'), list = [];
+  rate(list, { stars: 4, name: 'Red canyons', settings: A, thumb: 'x', when: '2026-12-06T10:00:00.000Z' });
+  rate(list, { stars: 2, name: 'Buttes', settings: B, when: '2026-12-06T10:01:00.000Z' });
+  rate(list, { stars: 5, name: 'Hoodoos', settings: C, when: '2026-12-06T10:02:00.000Z' });
+  assert.equal(list.length, 3); assert.equal(starsOf(list, A), 4); assert.equal(starsOf(list, settingsFor('badlands')), 0);
+  // the same land rated again: its stars replaced, its picture kept; the same land lit differently is the same land
+  const lit = JSON.parse(JSON.stringify(A)); lit.view.sunAz = 10;
+  rate(list, { stars: 1, name: 'Red canyons', settings: lit, when: '2026-12-06T10:03:00.000Z' });
+  assert.equal(list.length, 3); assert.equal(starsOf(list, A), 1); assert.equal(list.find((r) => r.name === 'Red canyons').thumb, 'x'); assert.equal(landKey(A), landKey(lit));
+  assert.deepEqual(sorted(list).map((r) => r.stars), [5, 2, 1]);
+  // a kept land's settings are a copy: changing the land on screen later does not change what was rated
+  C.rivers.time = 99; assert.notEqual(list.find((r) => r.name === 'Hoodoos').settings.rivers.time, 99);
+  const txt = ratingsText(list); assert.ok(txt.includes('3 lands')); assert.equal((txt.match(/of 5\)/g) || []).length, 3); assert.ok(txt.indexOf('Hoodoos') < txt.indexOf('Buttes')); assert.ok(!txt.includes('"thumb"'));
+  // the browser's storage: there and back; rubbish in it is an empty list
+  const store = { m: {}, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; } };
+  assert.equal(saveRatings(store, list), true); assert.equal(loadRatings(store).length, 3); store.m['erosionlab.ratings'] = '{oops'; assert.deepEqual(loadRatings(store), []);
+  // the cap: the oldest of the lowest-rated go first
+  const many = []; for (let i = 0; i < MOST + 5; i++) { const s = settingsFor('badlands'); s.shapes.seed = i + 1; rate(many, { stars: 1 + (i % 5), settings: s, when: new Date(1e12 + i * 1000).toISOString() }); }
+  assert.equal(many.length, MOST); assert.ok(many.filter((r) => r.stars === 1).length < (MOST + 5) / 5);
+  // learning: ready with a handful rated and one liked; a five-star land picked twice as often as a four-star one
+  assert.equal(learned(list).ready, false); assert.equal(HANDFUL, 5);
+  const five = many.slice(0, 5); const L = learned(five); assert.equal(L.ready, five.some((r) => r.stars >= 4)); assert.ok(L.liked.every((r) => r.stars >= 4) && L.disliked.every((r) => r.stars <= 2));
+  let n5 = 0; const two = [{ stars: 5 }, { stars: 4 }]; let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 3000; i++) if (pickLiked(two, rnd).stars === 5) n5++; assert.ok(n5 > 1850 && n5 < 2150, 'five-star share ' + n5);
+  // a variation: every slider within an eighth of its range of the liked land and inside its range, new seeds, switches kept
+  const R = [{ k: 'rivers.time', kind: 'slider', a: 0, b: 20, step: 0.1 }, { k: 'shapes.seed', kind: 'seed' }, { k: 'rain.on', kind: 'toggle' }, { k: 'rock.jointSize', kind: 'slider', a: 8, b: 200, step: 1 }];
+  for (let i = 0; i < 50; i++) { const v = vary(A, R, rnd); assert.ok(Math.abs(v.rivers.time - A.rivers.time) <= 0.12 * 20 + 0.051 && v.rivers.time >= 0 && v.rivers.time <= 20); assert.equal(v.rain.on, A.rain.on); assert.ok(v.rock.jointSize >= 8 && v.rock.jointSize <= 200); }
+  assert.notEqual(vary(A, R, rnd).shapes.seed, vary(A, R, rnd).shapes.seed);
+  // unlikeness: none between a land and itself; a fresh land nearer a disliked one than any liked one is not kept
+  assert.equal(distance(A, A, R), 0); assert.ok(distance(A, B, R) >= 0 && distance(A, B, R) <= 1);
+  const near = JSON.parse(JSON.stringify(A)); near.rivers.time = A.rivers.time + 0.1;
+  const far = JSON.parse(JSON.stringify(A)); far.rivers.time = 20; far.rock.jointSize = 200; far.rain.on = !A.rain.on;
+  assert.equal(keepFresh(near, { liked: [{ settings: far }], disliked: [{ settings: A }] }, R), false);
+  assert.equal(keepFresh(near, { liked: [{ settings: A }], disliked: [{ settings: far }] }, R), true);
+  assert.equal(keepFresh(near, { liked: [{ settings: far }], disliked: [] }, R), true);
 });
