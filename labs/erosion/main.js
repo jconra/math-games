@@ -7,11 +7,11 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=11';
-import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=9';
+import { makePipeline, STAGES } from './pipeline.js?v=12';
+import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=10';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=15';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=16';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -205,6 +205,7 @@ const WIN = {
     ['view.cracks', 'Draw crack lines', 'toggle', null, null, 0, 'On: the cracks (Rock: "Cracks") are drawn as dark lines on steep faces, and close up bare rock is drawn split into blocks ("Rock blocks"): useful for seeing how close the cracks are. Off: none of those lines are drawn. The cracks still shape the land in every stage either way.'],
     ['view.hardEdges', 'Hard edges', 0, 1, 0.05, 0, 'On steep bare rock the smooth shading is traded for each face\'s own slope, so blocks, steps and corners show as flat faces meeting at edges instead of rounded folds. 0%: smooth, as before. No lines are drawn.', pct],
     ['view.bedSteps', 'Bed steps', 0, 30, 0.5, 0, 'With hard edges: the rock\'s beds show on steep faces as steps this many metres thick, each with a lit lip and a shaded underside, broken at the joints like square-cut blocks. Shading only, no lines. 0: off.', (v) => v > 0 ? (+v).toFixed(1) + ' m' : 'off'],
+    ['view.contrast', 'Contrast', 0, 1, 0.05, 0, 'With hard edges: rock that reads as rock and not as dough. Clefts, the foot of a wall and the underside of a ledge go dark (less fill light where little sky is seen), shadows have a harder edge, a face that catches the sun is brighter and one turned from it darker, with dark stains under the ledges. 0%: as before.', pct],
     ['view.rough', 'Rough rock', 0, 4, 0.1, 0, 'With hard edges: steep bare rock near the camera is drawn with a finer mesh pushed out along the face by this many metres at most: the beds stand out as ledges with square lips over cut-back beds (small overhangs), blocks between the joints sit in and out with corners, clefts wander between them. 0: off, the land\'s own smooth sheet.', (v) => v > 0 ? (+v).toFixed(1) + ' m' : 'off'],
     ['view.roughFine', 'Roughness detail', ['coarse', 'normal', 'fine'], null, null, 0, 'How fine the rough rock\'s mesh is and how far from the camera it reaches: coarse (500 m, the lightest), normal (800 m), fine (900 m, four times the triangles). The count is shown under Times.'],
     ['view.wetFoot', 'Wet foot', 0, 30, 0.5, 0, 'An island, with hard edges: the rock is dark and wet up to this many metres above the sea, and moss grows lowest. 0: off.', (v) => v > 0 ? (+v).toFixed(1) + ' m' : 'off'],
@@ -578,7 +579,7 @@ function draw() {
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;
   const isl = S.shapes.island && S.shapes.on;
   VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
-    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, blocky: !!S.crumble.blocky, hard: S.view.hardEdges || 0, rough: S.view.rough || 0, roughFine: S.view.roughFine || 'normal', wetFoot: isl ? S.view.wetFoot || 0 : 0, sea: isl ? (S.lakes.on ? S.lakes.sea : 0) : null, streaks: S.view.streaks || 0, screeRough: S.view.screeRough || 0, flora: !!S.colour.flora, floraKinds: String(S.colour.floraKinds || '').split(',').filter(Boolean).slice(0, 16), floraReach: S.view.floraReach || 'normal', floraTint: [1 - 0.45 * (S.colour.floraDark || 0), 1 - 0.25 * (S.colour.floraDark || 0), 1 - 0.5 * (S.colour.floraDark || 0)],
+    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, blocky: !!S.crumble.blocky, hard: S.view.hardEdges || 0, rough: S.view.rough || 0, roughFine: S.view.roughFine || 'normal', wetFoot: isl ? S.view.wetFoot || 0 : 0, sea: isl ? (S.lakes.on ? S.lakes.sea : 0) : null, streaks: S.view.streaks || 0, contrast: S.view.contrast || 0, screeRough: S.view.screeRough || 0, flora: !!S.colour.flora, floraKinds: String(S.colour.floraKinds || '').split(',').filter(Boolean).slice(0, 16), floraReach: S.view.floraReach || 'normal', floraTint: [1 - 0.45 * (S.colour.floraDark || 0), 1 - 0.25 * (S.colour.floraDark || 0), 1 - 0.5 * (S.colour.floraDark || 0)],
     plants: S.colour.on ? S.colour.rockPlants || 0 : 0, green: [1, 3, 5].map((i) => parseInt(S.colour.grass.slice(i, i + 2), 16) / 255), bed: S.view.bedSteps || 0, bedBlock: (S.shapes.formBlock || 0) > 0 ? S.shapes.formBlock : S.rock.jointSize, exposure: S.view.exposure,
     // (a warm sun low down, whiter high up; lavender-blue haze; mist in the low ground; the cap's base for its shaded band)
     // (round 1's light where the warm light is off: a whiter sun, bluer-grey haze further out)

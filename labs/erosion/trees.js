@@ -23,8 +23,8 @@ precision highp float;
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec2 aUv;
 layout(location = 3) in vec4 aColA; layout(location = 4) in vec4 aColB; layout(location = 5) in vec4 aColC; layout(location = 6) in vec4 aWind;
 layout(location = 7) in vec4 iA;     // x m, z m, height m, its number
-uniform sampler2D uLand, uLgt; uniform float uL, uExag, uPerMetre, uNear, uFar; uniform mat4 uVP; uniform vec3 uEye;
-out vec3 vA; out vec3 vB; out vec3 vC; out vec4 vData; out vec2 vUv; out vec3 vN; out vec3 vW; out vec2 vSky; out float vSd;
+uniform sampler2D uLand, uLgt; uniform float uL, uExag, uPerMetre, uNear, uFar; uniform vec2 uBand; uniform mat4 uVP; uniform vec3 uEye;
+out vec3 vA; out vec3 vB; out vec3 vC; out vec4 vData; out vec2 vUv; out vec3 vN; out vec3 vW; out vec2 vSky; out float vSd; out float vTone;
 void main() {
   float sd = fract(iA.w * 0.137) + fract(iA.w), a = sd * 6.2831, ca = cos(a), sa = sin(a);
   vec2 uv = iA.xy / uL + 0.5;
@@ -32,12 +32,20 @@ void main() {
   vec4 l00 = texelFetch(uLand, clamp(b, ivec2(0), hi), 0), l10 = texelFetch(uLand, clamp(b + ivec2(1, 0), ivec2(0), hi), 0);
   vec4 l01 = texelFetch(uLand, clamp(b + ivec2(0, 1), ivec2(0), hi), 0), l11 = texelFetch(uLand, clamp(b + ivec2(1, 1), ivec2(0), hi), 0);
   float h = mix(mix(l00.r + l00.g, l10.r + l10.g, f.x), mix(l01.r + l01.g, l11.r + l11.g, f.x), f.y);
-  vec3 base = vec3(iA.x, h * uExag, iA.y);
+  // (a tree on steep rock sits ON it: its foot set a little into the face and down, and it leans out from the face as
+  // cliff trees do, the more the steeper)
+  float cellM = uL / float(n); vec2 g = vec2((l10.r + l10.g + l11.r + l11.g) - (l00.r + l00.g + l01.r + l01.g), (l01.r + l01.g + l11.r + l11.g) - (l00.r + l00.g + l10.r + l10.g)) / (2.0 * cellM);
+  float slope = length(g), steepF = smoothstep(0.7, 2.5, slope); vec2 outw = slope > 1e-4 ? -g / slope : vec2(0.0);
+  vec3 base = vec3(iA.x - outw.x * 0.7 * steepF, (h - 0.5 * steepF) * uExag, iA.y - outw.y * 0.7 * steepF);
   // (by distance: every tree near, fewer and larger far, so the canopy stays closed; none beyond the reach)
   float dist = distance(uEye, base), keep = mix(1.0, 0.2, smoothstep(uNear, uFar, dist)) * step(dist, uFar * 1.05), mine = fract(iA.w * 7.31 + 0.37);
-  if (mine > keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (mine > keep || dist < uBand.x || dist >= uBand.y) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float s = iA.z * uPerMetre * inversesqrt(max(keep, 0.2));
   vec3 p = vec3(ca * aPos.x - sa * aPos.z, aPos.y, sa * aPos.x + ca * aPos.z) * s;
+  p.xz += outw * p.y * 0.42 * steepF;
+  // (each patch of forest its own tone, each tree a little its own: old dark crowns, lighter new ones, the odd pale one)
+  vec2 pc = floor(iA.xy / 95.0); float pt = fract(sin(dot(pc, vec2(12.9898, 78.233))) * 43758.5453);
+  vTone = (0.62 + 0.42 * pt) * (0.8 + 0.4 * fract(iA.w * 3.17)) * (fract(iA.w * 11.3) < 0.04 ? 1.45 : 1.0);
   vN = normalize(vec3(ca * aNrm.x - sa * aNrm.z, aNrm.y, sa * aNrm.x + ca * aNrm.z));
   vA = pow(aColA.rgb, vec3(2.2)); vB = pow(aColB.rgb, vec3(2.2)); vC = pow(aColC.rgb, vec3(2.2)); vData = vec4(aColA.a, aColB.a, aColC.a, aWind.w);
   vUv = aUv; vSky = texture(uLgt, uv).rg; vSd = sd; vW = base + p;
@@ -46,7 +54,7 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 uniform sampler2D uAtlas, uBark; uniform vec3 uSun, uEye, uHaze, uTint; uniform float uL, uExposure, uSat;
-in vec3 vA; in vec3 vB; in vec3 vC; in vec4 vData; in vec2 vUv; in vec3 vN; in vec3 vW; in vec2 vSky; in float vSd;
+in vec3 vA; in vec3 vB; in vec3 vC; in vec4 vData; in vec2 vUv; in vec3 vN; in vec3 vW; in vec2 vSky; in float vSd; in float vTone;
 out vec4 o;
 vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
 void main() {
@@ -54,10 +62,10 @@ void main() {
   if (bark > 0.5) { float strip = floor(vUv.x / 16.0); vec2 q = vec2(vUv.x - strip * 16.0, vUv.y); t = texture(uBark, vec2((strip + 0.03 + 0.94 * fract(q.x)) / ${BARKS.length}.0, q.y)); }
   else { t = texture(uAtlas, vUv); if (t.a < 0.42) discard; }
   vec3 leaf = mix(vA, vB, clamp(t.g + 0.3 * (vSd - 0.5), 0.0, 1.0)) * (t.r * 1.55 + 0.14); leaf = mix(leaf, vC * (t.r * 1.4 + 0.2), smoothstep(0.3, 0.7, t.b));
-  vec3 base = mix(leaf * uTint, mix(vA, vB, t.g) * (t.r * 1.25 + 0.22), bark) * mix(0.55, 1.0, vData.x);
+  vec3 base = mix(leaf * uTint * vTone, mix(vA, vB, t.g) * (t.r * 1.25 + 0.22), bark) * mix(0.36, 1.0, vData.x * vData.x);
   vec3 nrm = normalize(vN); float ndl = dot(nrm, normalize(uSun)), diff = clamp(ndl * 0.75 + 0.25, 0.0, 1.0);
   // (canopy tops in the sun yellow-green, deep green in shade: the sun's warm light, the sky's cool)
-  vec3 col = tone(base * (vec3(1.0, 0.95, 0.8) * diff * vSky.r * 1.35 + vec3(0.42, 0.56, 0.74) * (0.55 + 0.45 * nrm.y) * pow(vSky.g, 1.3) * 0.65) * uExposure);
+  vec3 col = tone(base * (vec3(1.0, 0.97, 0.86) * diff * vSky.r * 1.25 + vec3(0.40, 0.55, 0.74) * (0.5 + 0.5 * nrm.y) * pow(vSky.g, 1.3) * 0.55) * uExposure);
   float dist = length(uEye - vW), hzF = 1.0 - exp(-max(0.0, dist - uL * 0.4) / (uL * 2.0));
   col = mix(col, uHaze, 0.7 * hzF);
   if (uSat != 1.0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
@@ -65,11 +73,13 @@ void main() {
 }`;
 
 // (a kind's Map-tier mesh as the library grows it: plain arrays, about 100 triangles; no page needed, so the tests grow them too)
-export function mapMesh(id, uv, seed = 1) { const r = RECIPE[id]; return r ? growPlant(r, { seed, quality: 'map', uv }) : null; }
+export function mapMesh(id, uv, seed = 1, quality = 'map') { const r = RECIPE[id]; return r ? growPlant(r, { seed, quality, uv }) : null; }
+// (nearer than this, metres, a tree is drawn in the library's fuller Potato tier, not as the Map tier's few big cards)
+export const FLORA_CLOSE = 110;
 
 export function makeFlora(G) {
   const gl = G.gl; let prog = null, atlas = null, bark = null, layout = null; const meshes = new Map();
-  let listOf = null, kindsOf = '', counts = { trees: 0, drawn: 0, triangles: 0, calls: 0, ready: false, paint_ms: 0 };
+  let perKind = [], listOf = null, kindsOf = '', counts = { trees: 0, drawn: 0, triangles: 0, calls: 0, ready: false, paint_ms: 0 };
   function texFrom(chain, repeat) {
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     chain.forEach((m, k) => gl.texImage2D(gl.TEXTURE_2D, k, gl.RGBA, m.width, m.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, m.data));
@@ -87,9 +97,10 @@ export function makeFlora(G) {
     const bk = paintBark('real'); bark = texFrom(mipChain(bk.rgba, bk.width, bk.height, [], { keep: false }), true);
     counts.paint_ms = Math.round(performance.now() - t0);
   }
-  function meshOf(id) {
-    if (meshes.has(id)) return meshes.get(id);
-    const p = mapMesh(id, layout.uv); let m = null;
+  function meshOf(id, quality = 'map') {
+    const key = quality === 'map' ? id : id + ':' + quality;
+    if (meshes.has(key)) return meshes.get(key);
+    const p = mapMesh(id, layout.uv, 1, quality); let m = null;
     if (p) {
       m = { id, tris: p.triangles, n: p.index.length, type: p.index instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, height: Math.max(0.01, p.height), vao: gl.createVertexArray(), inst: gl.createBuffer(), count: 0 };
       gl.bindVertexArray(m.vao);
@@ -100,14 +111,15 @@ export function makeFlora(G) {
       const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.index, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
     }
-    meshes.set(id, m); return m;
+    meshes.set(key, m); return m;
   }
   // (each tree to its kind's own list of copies, when the list or the kinds change)
   function fill(list, kinds) {
     const key = kinds.join(','); if (list === listOf && key === kindsOf) return;
-    listOf = list; kindsOf = key; const use = kinds.map(meshOf), per = use.map(() => []), n = list.length / 4;
+    listOf = list; kindsOf = key; const use = kinds.map((id) => meshOf(id)), per = use.map(() => []), n = list.length / 4;
     for (let i = 0; i < n; i++) { const k = Math.floor(list[i * 4 + 3]) % 16 % kinds.length; if (use[k]) per[k].push(list[i * 4], list[i * 4 + 1], list[i * 4 + 2], list[i * 4 + 3]); }
     for (const m of meshes.values()) if (m) m.count = 0;
+    perKind = per.map((a) => new Float32Array(a));
     use.forEach((m, k) => { if (!m) return; m.count = per[k].length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, m.inst); gl.bufferData(gl.ARRAY_BUFFER, m.count ? new Float32Array(per[k]) : new Float32Array(4), gl.DYNAMIC_DRAW); });
     gl.bindBuffer(gl.ARRAY_BUFFER, null); counts.trees = n;
   }
@@ -121,10 +133,22 @@ export function makeFlora(G) {
     const Rb = FLORA_REACH[o.floraReach] || FLORA_REACH.normal, widths = { near: 0.6, normal: 1.6, far: 2.5 }[o.floraReach] || 1.6;
     const far = Math.max(Rb.far, widths * (o.L || 0)), R = { near: far * Rb.near / Rb.far, far };
     gl.useProgram(prog.p);
+    // (the few trees near the camera in the fuller tier: picked each frame from each kind's list by where the camera is)
+    const eye = o.cam.eye, CL = FLORA_CLOSE; counts.close = 0; counts.closeTriangles = 0;
+    kinds.forEach((id, k) => {
+      const all = perKind[k]; if (!all || !all.length) return; const near = [];
+      for (let i = 0; i < all.length; i += 4) { const dx = all[i] - eye[0], dz = all[i + 1] - eye[2]; if (dx * dx + dz * dz < CL * CL) near.push(all[i], all[i + 1], all[i + 2], all[i + 3]); }
+      if (!near.length) return; const f = meshOf(id, 'potato'); if (!f) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, f.inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(near), gl.DYNAMIC_DRAW);
+      setU(prog, { uLand: d.land, uLgt: d.lgt, uAtlas: atlas, uBark: bark, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: eye, uHaze: o.haze || [0.68, 0.70, 0.86], uTint: o.floraTint || [1, 1, 1],
+        uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / f.height, uNear: 1e9, uFar: 1e9, uBand: [0, CL] });
+      gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.n, f.type, 0, near.length / 4);
+      counts.calls++; counts.close += near.length / 4; counts.closeTriangles += near.length / 4 * f.tris;
+    });
     for (const id of kinds) {
       const m = meshes.get(id); if (!m || !m.count) continue;
       setU(prog, { uLand: d.land, uLgt: d.lgt, uAtlas: atlas, uBark: bark, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uHaze: o.haze || [0.68, 0.70, 0.86], uTint: o.floraTint || [1, 1, 1],
-        uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / m.height, uNear: R.near, uFar: R.far });
+        uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / m.height, uNear: R.near, uFar: R.far, uBand: [CL, 1e9] });
       gl.bindVertexArray(m.vao); gl.drawElementsInstanced(gl.TRIANGLES, m.n, m.type, 0, m.count);
       counts.calls++; counts.drawn += m.count; counts.triangles += m.count * m.tris;
     }
