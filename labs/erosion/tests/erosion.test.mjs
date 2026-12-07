@@ -2,13 +2,13 @@
 // fails if any stage's on/off changes nothing).   nice -n 10 node --test labs/erosion/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillAndDrain, rockBands, formTallShare, formStands, spikeReach, softSpike, limitSpikes, spikeRule, spikeLeft, noSpikes, LUT_N } from '../cpu.js';
+import { fillAndDrain, rockBands, formTallShare, formStands, spikeReach, softSpike, limitSpikes, spikeRule, spikeLeft, noSpikes, jointAxis, LUT_N } from '../cpu.js';
 import { toHalf } from '../pipeline.js';
 import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, HIS_STARTS, asSaved, FLORA_HEIGHT } from '../presets.js';
 import { mapMesh } from '../trees.js';
 import { packCells } from '../../flora/lib/cells.js';
 import * as SH from '../shaders.js';
-import { cliffStrips } from '../view.js';
+import { cliffStrips, bedFoot } from '../view.js';
 import { rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, distance, keepFresh, landKey, loadRatings, saveRatings, MOST, HANDFUL } from '../ratings.js';
 
 // a bowl in a tilted plane: its rim's lowest point is where it spills
@@ -274,11 +274,11 @@ test('the second starts in their places: each beside the start it came from', ()
 test('the fourth loop\'s controls: off in every start made before them, on only where a start asks', () => {
   const D = DEFAULTS;
   assert.equal(D.weather.slotsTall, 0); assert.equal(D.shapes.formBlock, 0); assert.equal(D.shapes.seaCliff, 0); assert.equal(D.view.hardEdges, 0); assert.equal(D.view.bedSteps, 0); assert.equal(D.crumble.blocky, false);
-  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs', 'buttes-2'], blocky: ['stone-forest-2', 'island-cliffs'] };
+  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs', 'buttes-2'], blocky: ['stone-forest-2', 'island-cliffs', 'buttes-2'] };
   // the fifth loop's: rough rock and plants on the rock for the pillars and the island; water over the scree, a wet
   // foot and run-off streaks for the island; none of it anywhere else, nor in settings kept from before
   for (const p of PRESETS) { const S = settingsFor(p.id), two = ['stone-pillars', 'island-cliffs'].includes(p.id), isl = p.id === 'island-cliffs';
-    assert.equal(S.view.rough > 0, two || p.id === 'buttes-2', p.id); assert.equal(S.view.contrast > 0, two || p.id === 'buttes-2', p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl, p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl || p.id === 'buttes-2', p.id); }
+    assert.equal(S.view.rough > 0, two || p.id === 'buttes-2', p.id); assert.equal(S.view.contrast > 0, two || p.id === 'buttes-2', p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl || p.id === 'buttes-2', p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl || p.id === 'buttes-2', p.id); }
   { const o = asSaved({ rivers: { time: 3 } }); assert.equal(o.view.rough, 0); assert.equal(o.colour.rockPlants, 0); assert.equal(o.crumble.screeWear, 0); }
   assert.equal(settingsFor('island-cliffs').shapes.seed, 7); assert.equal(typeof SH.KEEP_FALL, 'string');
   // the sixth loop's real trees: the Flora Library's own Map-tier meshes, on the island and the pillars only
@@ -364,4 +364,63 @@ test('the real trees: every kind a start asks for is grown by the Flora Library 
     assert.equal(p.position.length, p.vertices * 3); assert.equal(p.uv.length, p.vertices * 2); assert.equal(p.colA.length, p.vertices * 4); assert.equal(p.index.length, p.triangles * 3);
   }
   assert.equal(mapMesh('no-such-plant', uv), null);
+});
+
+test('erosion 3: the cap rock cut along joints, the island\'s closed forest: off everywhere but the Buttes and the island', () => {
+  const D = DEFAULTS;
+  // every new control at the value that leaves a land as it was
+  assert.equal(D.crumble.joints, 0); assert.equal(D.crumble.skirtSteps, 0); assert.equal(D.crumble.rubble, 0); assert.equal(D.crumble.skirtRibs, 1); assert.equal(D.lakes.waveStep, 0);
+  assert.equal(D.colour.patchWide, 0); assert.equal(D.colour.mossUnder, 0); assert.equal(D.colour.clingers, false); assert.equal(D.colour.floraDeep, 0);
+  assert.equal(D.view.bedUneven, 0); assert.equal(D.view.slopeBeds, 0); assert.equal(D.view.floraClose, 'potato');
+  for (const p of PRESETS) { const S = settingsFor(p.id), b = p.id === 'buttes-2', i = p.id === 'island-cliffs';
+    assert.equal(S.crumble.joints > 0, b, p.id); assert.equal(S.crumble.skirtSteps > 0, b, p.id); assert.equal(S.crumble.rubble > 0, b, p.id); assert.equal(S.view.slopeBeds > 0, b, p.id);
+    assert.equal(S.colour.patchWide > 0, i, p.id); assert.equal(S.colour.mossUnder > 0, i, p.id); assert.equal(!!S.colour.clingers, i, p.id); assert.equal(S.colour.floraDeep > 0, i, p.id);
+    assert.equal(S.lakes.waveStep > 0, i, p.id); assert.equal(S.view.floraClose === 'normal', i, p.id); assert.equal(S.view.bedUneven > 0, b || i, p.id); }
+  // settings kept from before the controls existed come back without them
+  { const o = asSaved({ rivers: { time: 3 }, crumble: { iters: 40 }, colour: { green: 0.5 }, view: { sunEl: 30 } });
+    assert.equal(o.crumble.joints, 0); assert.equal(o.crumble.skirtSteps, 0); assert.equal(o.colour.patchWide, 0); assert.equal(o.colour.mossUnder, 0); assert.equal(o.view.bedUneven, 0); assert.equal(o.view.slopeBeds, 0); assert.equal(o.lakes.waveStep, 0); }
+  // the Buttes keep their overall shape: where they stand and their size, half cliff on half skirt, the cap at the skirts' top
+  { const B = settingsFor('buttes-2'); assert.equal(B.shapes.seed, 9); assert.equal(B.shapes.formSize, 1300); assert.equal(B.shapes.formSkirt, 0.55); assert.equal(B.rock.cap, 0.75); assert.equal(B.shapes.bumps, 0); assert.ok(B.rock.capOn !== false);
+    assert.ok(B.crumble.joints >= 10.5 * B.world / 1024, 'a block is ten cells or more at 1024'); assert.equal(B.view.underCap, false); }
+  // the island's clinging kind is one the library has
+  assert.ok(settingsFor('island-cliffs').colour.floraKinds.split(',').includes('hazel')); assert.ok(FLORA_HEIGHT.hazel);
+  for (const k of ['CONE_INIT', 'CONE', 'CUT', 'SKIRT', 'SMOOTH', 'JOINT_GRID']) assert.equal(typeof SH[k], 'string', k);
+});
+
+test('the joints: blocks of unequal width with straight sides, every place in one block and one part, none too thin', () => {
+  const rnd = (i, q) => { let h = (Math.imul(i, 374761393) + Math.imul(q + 1, 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  let thin = 9, wide = 0, least = 9, prev = null, parts = 0; const widths = new Set();
+  for (let u = -40; u < 40; u += 0.003) { const J = jointAxis(u, rnd);
+    assert.ok(J.block[0] <= u && u < J.block[1], 'in its block'); assert.ok(J.part[0] <= u && u < J.part[1], 'in its part');
+    assert.ok(J.part[0] >= J.block[0] - 1e-9 && J.part[1] <= J.block[1] + 1e-9, 'a part lies inside its block');
+    const bw = J.block[1] - J.block[0], pw = J.part[1] - J.part[0]; thin = Math.min(thin, bw); wide = Math.max(wide, bw); least = Math.min(least, pw); widths.add(bw.toFixed(3));
+    // (going along, a part ends exactly where the next begins: the joints are lines, with no gap and no overlap)
+    if (prev && (prev.i !== J.i || prev.k !== J.k)) { parts++; assert.ok(Math.abs(prev.part[1] - J.part[0]) < 1e-9, 'parts meet'); }
+    prev = J; }
+  assert.ok(thin >= 0.4 - 1e-9 && wide <= 1.6 + 1e-9, 'blocks 0.4 to 1.6 wide: ' + thin + ' to ' + wide); assert.ok(least > 0.27, 'no part under 0.27 of a block width: ' + least);
+  assert.ok(widths.size > 40, 'the blocks are of unequal width'); assert.ok(parts > 100);
+  // the same place always gives the same block (nothing depends on what was asked before)
+  assert.deepEqual(jointAxis(3.14159, rnd), jointAxis(3.14159, rnd));
+});
+
+test('uneven beds: the feet never cross, at 0 every bed is as thick as the next, and the strips are cut at the same feet without a gap', () => {
+  for (let k = -200; k < 200; k++) { assert.equal(bedFoot(k, 7, 0), 7 * k); assert.ok(bedFoot(k + 1, 7, 1) - bedFoot(k, 7, 1) > 0.05 * 7, 'bed ' + k + ' has some thickness'); assert.ok(Math.abs(bedFoot(k, 7, 1) - 7 * k) <= 0.45 * 7 + 1e-9); }
+  const th = []; for (let k = 0; k < 60; k++) th.push(bedFoot(k + 1, 7, 1) - bedFoot(k, 7, 1)); assert.ok(Math.max(...th) > 1.6 * Math.min(...th), 'thick and thin beds');
+  const n = 9, hgt = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) hgt[j * n + i] = i < 4 ? 0 : i === 4 ? 30 + j : 60 + 2 * j;
+  // uneven 0 and no square rims: the strips exactly as they were
+  assert.deepEqual(cliffStrips(hgt, n, n + 1, 90, 0, 0, n, 7, 0, [0.5]), cliffStrips(hgt, n, n + 1, 90, 0, 0, n, 7, 0, [0.5], 0.74, -1e9, 0, 0));
+  const s = cliffStrips(hgt, n, n + 1, 90, 0, 0, n, 7, 0, [0.5], 0.74, -1e9, 0, 1); assert.ok(s.length > 0 && s.length % 16 === 0);
+  const pts = new Map(); let atFoot = 0;
+  for (let k = 0; k < s.length; k += 16) { for (let p = 0; p < 4; p++) { const x = s[k + p * 4], y = s[k + p * 4 + 1], z = s[k + p * 4 + 2], w = s[k + p * 4 + 3]; assert.ok(Number.isFinite(x + y + z + w));
+      // (a point's bed is the uneven bed its height lies in, or the way across the joint at its foot)
+      const kb = Math.round(w); assert.ok(y >= bedFoot(kb, 7, 1) - 0.09 && y <= bedFoot(kb + 1, 7, 1) + 0.09 || Math.abs(w - kb) > 1e-6, 'bed ' + w + ' at ' + y);
+      const key = x.toFixed(3) + ',' + y.toFixed(3) + ',' + z.toFixed(3); pts.set(key, (pts.get(key) || 0) + 1); }
+    for (let kb = -2; kb < 14; kb++) { const d = Math.abs(s[k + 1] - bedFoot(kb, 7, 1)); if (d > 0.01 && d < 0.09) atFoot++; } }
+  const alone = [...pts.values()].filter((c) => c === 1).length; assert.ok(alone / pts.size < 0.35, alone + ' of ' + pts.size + ' points belong to one strip only');
+  assert.ok(atFoot > 10, 'strips are cut just over and just under the uneven feet: ' + atFoot);
+  // square rims: a corner between a wall's top and its foot takes the top, so the strips' highest and lowest points are the land's own
+  const wall = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) wall[j * n + i] = i < 4 ? 0 : 100;
+  const sq = cliffStrips(wall, n, n + 1, 90, 0, 0, n, 7, 0, [0.5], 0.74, -1e9, 1, 0); let run = new Set(); for (let k = 0; k < sq.length; k += 4) run.add(sq[k].toFixed(2));
+  const soft = cliffStrips(wall, n, n + 1, 90, 0, 0, n, 7, 0, [0.5], 0.74, -1e9, 0, 0); let run0 = new Set(); for (let k = 0; k < soft.length; k += 4) run0.add(soft[k].toFixed(2));
+  assert.ok(run.size < run0.size, 'the wall is narrower with square rims: ' + run.size + ' against ' + run0.size + ' places across');
 });
