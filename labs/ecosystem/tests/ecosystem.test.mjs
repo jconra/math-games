@@ -467,6 +467,16 @@ test('a hungry hunter that has lain down sleeps until it is rested, and so gets 
   assert.ok(rested.steps > early.steps + 3, 'the rest it needed took longer');
 });
 
+// ---------------------------------------------------------------- a carcass must repay the walk ----
+test('a hungry big hunter sets out for a big carcass a long way off but not for a scrap; under the old rule it walked to the scrap', () => {
+  const trip = (kg, costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9), a = put(sim, 'tyrant', x, y, 1); a.energy = a.eMax * 0.4; a.water = 1; a.tired = 0; sim.tick = 12;
+    sim.carcasses.push({ x: x + 260, y, bank: a.bank, meat: kg, kg0: kg, lin: 0, k: 0, born: sim.tick, sick: false, len: 3, by: -1, open: true });
+    let went = false; for (let i = 0; i < 12; i++) { sim.step(); if (a.food !== null && a.food.meat !== undefined) went = true; } return went; };
+  assert.ok(trip(900), 'a big carcass 260 units off is worth the walk');
+  assert.ok(!trip(25), 'a 25 kg scrap that far off is not');
+  assert.ok(trip(25, { carcassRepay: 0 }), 'under the old rule it set out for the scrap');
+});
+
 // ---------------------------------------------------------------- a wide berth ----
 // (a young hunter on its way to a carcass, and a three-horn calf more than twice its weight asleep right on its path)
 function pastTheCalf(costs, genes) {

@@ -141,6 +141,7 @@ export const TABLE = [
     ['windSteps', 12, 3, 60, 1, 'Breath', 'How many steps a plain animal can run flat out before it must slow down (more stamina: up to nearly twice as long).'],
     ['huntBelow', 0.8, 0.1, 1, 0.05, 'Hungry enough to hunt', 'With "Full hunters rest" on, a hunter only hunts while its reserves are below this share of full.'],
     ['berth', 3.5, 0, 8, 0.1, 'A wide berth', 'An armed animal that stands its ground turns on whatever comes within 14 map units. The most cautious animal keeps this many times that distance from one that would get the better of it; the least cautious keeps no margin at all, and Boldness narrows it further. (3.5 is the old flat 50 units.) At 0 nothing keeps clear of anything.'],
+    ['carcassRepay', 1, 0, 10, 0.5, 'A carcass must repay the walk', 'A hungry meat eater sets out for a carcass only if what will be left of it when it arrives is worth this many times the food that walking there and back burns. At 0 the old rule: any carcass holding a sixtieth of what it needs.'],
     ['huntBar', 0.2, 0, 0.8, 0.01, 'Sure enough to hunt', 'How good a hunter\'s chances must look (can it catch it, can it bring it down, will it get hurt) before it tries.'],
     ['meatShare', 0.6, 0.2, 0.9, 0.05, 'Meat on a carcass', 'The share of a dead animal\'s weight that can be eaten.'],
     ['meatBite', 4, 1, 10, 0.5, 'Meat goes down faster', 'How many times faster an animal eats meat than plants.'],

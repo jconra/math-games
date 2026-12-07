@@ -53,7 +53,7 @@ function rebuild(sim) {
 export function rates(sim) {
   const T = sim.T;
   sim.restDown = 1 / (TPD * T.sleepShare); sim.tireUp = 1 / (TPD * (1 - T.sleepShare));
-  sim.starveStep = 1 / (T.starveDays * TPD); sim.thirstStep = 1 / (T.thirstDays * TPD); sim.rot4 = Math.pow(1 - 1 / (T.rotDays * TPD), 4);
+  sim.starveStep = 1 / (T.starveDays * TPD); sim.thirstStep = 1 / (T.thirstDays * TPD); sim.rot1 = 1 - 1 / (T.rotDays * TPD); sim.rot4 = Math.pow(sim.rot1, 4);
 }
 
 // ---------------------------------------------------------------- one step for everyone ----
@@ -256,7 +256,12 @@ function think(sim, a) {
       const rr = Math.min(40 + a.walk * 90, Math.max(see, nose * 2.5 * (c.kg0 > 16 ? Math.sqrt(Math.sqrt(c.kg0 / 16)) : 1)));   // (but no farther than it can walk in a couple of days)
       if (d >= rr || !(a.bank === c.bank || a.bank === 2 || c.bank === 2 || a.flies)) continue;
       // (the best meal for the walk: what it could eat of it, against how far it is; scraps are not worth a big animal's trip)
-      const worth = Math.min(c.meat, need) / (d + 40); if (c.meat * 60 > need && worth > carcW) { carcW = worth; carc = c; carcD = d; }
+      // (IT SETS OUT ONLY FOR A CARCASS THAT WILL REPAY THE WALK: what will be left of it when it gets there, the rot
+      // allowed for, must be worth more food than walking there and back burns. A hungry tyrant used to spend
+      // nearly half its hungry time walking to carcasses, most of them scraps or gone when it came, with prey round it)
+      const left = c.meat * Math.pow(sim.rot1, d / (a.walk * a.slow + 0.01));
+      const repays = Math.min(left, need) * T.meatValue * ANIMAL_FOOD * (c.by === a.lin && a.eff[6] > a.eff[5] ? a.eff[6] : a.eff[5]) > a.moveK * d * 2 * T.carcassRepay;
+      const worth = Math.min(c.meat, need) / (d + 40); if ((T.carcassRepay > 0 ? repays : c.meat * 60 > need) && worth > carcW) { carcW = worth; carc = c; carcD = d; }
     }
   }
   if ((a.eats & B_EGGS) !== 0 && hunger > 0.2 && sim.nests.length) {
