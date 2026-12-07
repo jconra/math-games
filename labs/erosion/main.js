@@ -612,7 +612,7 @@ function blockFloor(out) {
 const colourOn = () => !!(S.view.sky || S.view.horizon || S.view.sunShadow > 0 || S.view.deepShade > 0 || S.view.bounce > 0 || S.colour.scrub > 0 || S.view.farHaze > 0);
 let floorOf = null, floorKey = null;
 // (the small kinds laid round the camera with "Scrub": dry grass tufts and sage)
-const COVER_KINDS = ['tuftDry', 'sagebrush'];
+const COVER_KINDS = ['tuftDry', 'sagebrush', 'tuftDry'];
 function floorInfo() {
   const A = PL.K.vegPx, H = PL.K.hgt7, N = PL.K.n;
   if (!A || !H || H.length !== N * N) return null;

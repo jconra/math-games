@@ -413,7 +413,7 @@ vec4 scrubAt(vec2 xz, float dens, float fpx) {
   float bl = max(fpx / rr, 0.04);
   float dot1 = 1.0 - smoothstep(1.0 - 2.0 * bl - 0.25, 1.0 + bl, best), shd = (1.0 - smoothstep(0.5 - bl, 1.1 + bl, sh)) * (1.0 - dot1);
   // (far: the tint they add up to; a bush covers pi r^2 of a square's 49 m^2, r^2 about 1.6 on average)
-  float far = smoothstep(1.6, 5.0, fpx), cov = dens * 0.16;
+  float far = smoothstep(1.6, 5.0, fpx), cov = dens * 0.22;
   return vec4(mix(dot1, cov, far), mix(shd, cov * 0.8, far), kind, 0.0);
 }`;
 const C4_SCRUB = `
@@ -422,13 +422,13 @@ const C4_SCRUB = `
     // (the ground close by: sand mottled at a few sizes and small dark stones, faded where a pixel is too big for them)
     if (gentle > 0.0 && fp < 0.6) { float k = gentle * (1.0 - smoothstep(0.15, 0.6, fp));
       float g1 = gnoise(P3.xz / 0.45, 631u), g2 = gnoise(P3.xz / 1.7, 632u), g3 = gnoise(P3.xz / 6.0, 633u), st = gnoise(P3.xz / 0.13, 634u) + 0.5 * gnoise(P3.xz / 0.05, 635u);
-      alb *= 1.0 + k * (0.07 * g1 + 0.08 * g2 + 0.07 * g3) - k * 0.22 * smoothstep(0.55, 0.75, st) * (1.0 - smoothstep(0.03, 0.12, fp));
+      alb *= 1.0 + k * (0.07 * g1 + 0.08 * g2 + 0.07 * g3) - k * 0.12 * smoothstep(0.55, 0.75, st) * (1.0 - smoothstep(0.03, 0.12, fp));
       nrm = normalize(nrm + k * vec3(g1 * 0.1 + g2 * 0.06, 0.0, g2 * 0.1 - g1 * 0.05)); }
     if (gentle > 0.0) { float dens = uScrub * (0.2 + 0.8 * smoothstep(0.02, 0.5, vg));
       vec4 sc = scrubAt(P3.xz, dens, fp) * smoothstep(uScrubNear * 0.45, uScrubNear * 0.85, camD);
       vec3 bush = sc.z < 0.45 ? vec3(0.17, 0.21, 0.12) * (0.85 + 0.3 * sc.z) : vec3(0.36, 0.39, 0.27) * (0.8 + 0.4 * sc.z);
       alb *= 1.0 - 0.45 * sc.y * gentle;
-      alb = mix(alb, bush, sc.x * gentle); } }
+      alb = mix(alb, mix(bush, vec3(0.36, 0.38, 0.26), smoothstep(1.6, 5.0, fp) * 0.5), sc.x * gentle); } }
 `;
 const C4_LIGHT = `
   if (uBaked == 1 && uMode == 0) {
@@ -438,10 +438,10 @@ const C4_LIGHT = `
   }
   float diff = max(dot(nrm, normalize(uSun)), 0.0);`;
 const C4_LIT = `    vec3 lit = base * (uSunCol * diff * sun * 1.3 + uFillCol * sky * 0.40 + vec3(0.22, 0.14, 0.08) * (0.35 + 0.65 * sky) * 0.35 * (1.0 - uBounce)
-      + uFloorAlb * uSunCol * max(normalize(uSun).y, 0.0) * 1.3 * (0.35 + 0.65 * sky) * 0.5 * (1.0 - nrm.y) * uBounce * 1.8) * uExposure;
+      + uFloorAlb * uSunCol * max(normalize(uSun).y, 0.0) * 1.3 * (0.35 + 0.65 * sky) * 0.5 * (1.0 - nrm.y) * uBounce * 2.6) * uExposure;
     if (false)`;
 const C4_HAZE = `  float dist = length(uEye - vPos), hzF = 1.0 - exp(-max(0.0, dist - uL * (uWarm > 0.5 ? 0.4 : 0.9)) / (uL * (uWarm > 0.5 ? 2.0 : 2.5)));
-  if (uFarHaze > 0.0) { hzF = 1.0 - exp(-dist / mix(90000.0, 12000.0, uFarHaze)); col = mix(col, farColour(vPos - uEye), hzF); }
+  if (uFarHaze > 0.0) { hzF = 1.0 - exp(-dist / mix(60000.0, 7000.0, uFarHaze)); col = mix(col, farColour(vPos - uEye), hzF); }
   else { col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.35 * hzF); col = mix(col, uHaze, (uWarm > 0.5 ? 0.7 : 0.75) * hzF); }`;
 function c4(src) {
   const rep = (a, b) => { if (src.split(a).length !== 2) throw new Error('Buttes in colour: a line to replace is not there once: ' + a.slice(0, 60)); src = src.replace(a, b); };
@@ -466,7 +466,7 @@ void main() {
   vec3 c = texture(uSkyEq, vec2(u, 0.5 - e / 180.0)).rgb;
   if (uMesas > 0.0) {
     float az = u * 360.0, n1 = gnoise(vec2(az / 9.0, 1.3), 811u), n2 = gnoise(vec2(az / 3.1, 4.7), 812u), n3 = gnoise(vec2(az / 23.0, 2.1), 813u);
-    float top = 0.06 + 0.55 * smoothstep(0.18, 0.24, n1 + 0.25 * n3) * (0.6 + 0.4 * n3) + 0.3 * smoothstep(0.32, 0.36, n2) - uDip;
+    float top = 0.06 + 0.22 * smoothstep(-0.4, 0.5, n3 + 0.3 * n2) + 0.55 * smoothstep(0.18, 0.24, n1 + 0.25 * n3) * (0.6 + 0.4 * n3) + 0.3 * smoothstep(0.32, 0.36, n2) - uDip;
     float px = 0.7 * fwidth(e) + 0.003, m = 1.0 - smoothstep(top - px, top + px, e);
     vec3 hz = texture(uHorizon, vec2(u, 0.5)).rgb * vec3(0.78, 0.85, 0.98);
     c = mix(c, hz * (0.97 + 0.03 * n2), m * uMesas);
@@ -496,13 +496,13 @@ vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); 
 vec3 farColour(vec3 d) { return texture(uHorizon, vec2(atan(d.z, d.x) / 6.2831853 + 0.5, 0.5)).rgb * vec3(0.78, 0.85, 0.98); }
 void main() {
   float p1 = gnoise(vP.xz / 2300.0, 821u), p2 = gnoise(vP.xz / 610.0, 822u), p3 = gnoise(vP.xz / 170.0, 823u);
-  vec3 a = pow(uFloorAlb, vec3(1.0 / 2.2)) * (0.88 + 0.12 * p2 + 0.06 * p3);
+  vec3 a = pow(uFloorAlb, vec3(1.0 / 2.2)) * (0.8 + 0.25 * p1 + 0.15 * p2 + 0.08 * p3);
   a = mix(a, vec3(0.30, 0.31, 0.21), clamp(uScrub * (0.18 + 0.3 * smoothstep(-0.1, 0.5, p1 + 0.4 * p2)), 0.0, 0.6));
   vec3 base = pow(a, vec3(2.2)); vec3 s = normalize(uSun);
   float cs = 0.0; for (int k = 0; k < 7; k++) { float a = float(k) * 0.8975979; cs += texture(uCloudSh, vP.xz / 24000.0 + 0.5 + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * 0.0105)).r; }
   cs = mix(1.0, cs / 7.0, uCloudShOn);
   vec3 col = tone(base * (uSunCol * max(s.y, 0.0) * cs * 1.3 + uFillCol * 0.40 + vec3(0.22, 0.14, 0.08) * 0.35 * 0.3) * uExposure);
-  float dist = length(uEye - vP), hzF = 1.0 - exp(-dist / mix(90000.0, 12000.0, uFarHaze));
+  float dist = length(uEye - vP), hzF = 1.0 - exp(-dist / mix(60000.0, 7000.0, uFarHaze));
   col = mix(col, farColour(vP - uEye), hzF);
   if (uSat != 1.0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
   o = vec4(col, 1.0);

@@ -94,7 +94,7 @@ const COVER_VS = VS.replace('layout(location = 7) in vec4 iA;     // x m, z m, h
   vec2 wp = (cell + 0.15 + 0.7 * vec2(hh1(cell, 1.0), hh1(cell, 2.0))) * uSp, uvq = wp / uL + 0.5;
   float veg = texture(uAlb, uvq).a, pick = hh1(cell, 3.0), kd = floor(hh1(cell, 4.0) * uKinds);
   vec3 nq = normalize(texture(uNrm, uvq).xyz * 2.0 - 1.0);
-  float want = uCover * (0.22 + 0.78 * min(1.0, veg * 1.8)) * smoothstep(0.86, 0.95, nq.y);
+  float want = uCover * (0.18 + 0.42 * min(1.0, veg * 1.8)) * smoothstep(0.86, 0.95, nq.y);
   if (pick > want || kd != uKind || uvq.x < 0.0 || uvq.y < 0.0 || uvq.x > 1.0 || uvq.y > 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 iA = vec4(wp, mix(uHlo, uHhi, pow(hh1(cell, 5.0), 1.5)), uSeedK + floor(hh1(cell, 6.0) * 60.0) * 16.0 + hh1(cell, 7.0));
 `);
