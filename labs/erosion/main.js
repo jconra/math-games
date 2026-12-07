@@ -8,7 +8,7 @@
 // pinch and slide.
 import { makeGPU } from './gpu.js';
 import { makePipeline, STAGES } from './pipeline.js?v=15';
-import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=14';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=15';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
 import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=19';

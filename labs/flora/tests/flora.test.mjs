@@ -227,7 +227,7 @@ test('a head: a speck is two triangles; an open flower has a back; bud, open and
   const one = (name, stage, d) => { const [f, h, geo, uv, n] = count(name, stage, d); return import('../lib/flower.js').then((m) => { m.emitHead(geo, { tones: () => [[0, 0, 0], [0, 0, 0], [0, 0, 0]] }, f, { ...h, key: 0 }, d, uv); return n(); }); };
   return Promise.all([one('daisy', 1, 0.02), one('daisy', 1, 1), one('daisy', 0.1, 1), one('daisy', 1.9, 1), one('rose', 1, 1)]).then(([speck, open, bud, over, rose]) => {
     assert.equal(speck, 2, 'a far daisy is one card'); assert.ok(open >= 50 && open <= 140, 'an open daisy: ' + open + ' triangles (rays, a middle, bracts behind)');
-    assert.ok(bud > 20 && over < open, `bud ${bud}, open ${open}, over ${over}`); assert.ok(rose >= 120 && rose <= 300, 'a rose modelled, six rings of petals: ' + rose);
+    assert.ok(bud > 20 && over < open, `bud ${bud}, open ${open}, over ${over}`); assert.equal(rose, 8, 'the garden rose is a painted picture at every tier (the game\'s maker): a face on a cone over two crossed cards: ' + rose);
   });
 });
 
@@ -239,11 +239,13 @@ test('head cards: a busy head is crossed cards at every tier; any head is a card
   assert.equal(tris('lupine', 1), 6, 'a whole lupine spike: three tall crossed cards'); assert.equal(tris('paintbrush', 1), 6); assert.equal(tris('yucca', 1), 6);
   assert.equal(tris('yarrow', 1), 10, 'yarrow: two crossed cards under a plate of six triangles');
   assert.equal(tris('marigold', 1), 8, 'a marigold is cards at every tier (its pompom reads better painted): a cone and two crossed cards');
-  for (const name of ['rose', 'magnolia', 'sunflower', 'daisy', 'wildRose', 'columbine', 'violet', 'snowdrop']) {
+  assert.equal(tris('rose', 1), 8, 'a garden rose is cards at every tier'); assert.ok(tris('rose', 0.5) <= 8);
+  for (const name of ['magnolia', 'sunflower', 'daisy', 'wildRose', 'columbine', 'violet', 'snowdrop']) {
     const card = tris(name, 0.5), full = tris(name, 1); assert.ok(card <= 8 && card >= 2, `${name} below the top tier: ${card} triangles`); assert.ok(full >= 40, `${name} modelled: ${full}`);
   }
   // the tiers of a whole plant: Normal never models a head
-  for (const id of ['roseBush', 'balsamroot', 'columbine']) { const n = growPlant(RECIPE[id], { quality: 'normal', light: false }), g2 = growPlant(RECIPE[id], { quality: 'gaming', light: false }); assert.ok(n.detail <= 0.5 && n.triangles < g2.triangles * 0.5, `${id}: normal ${n.triangles}, gaming ${g2.triangles}`); }
+  { const n = growPlant(RECIPE.roseBush, { quality: 'normal', light: false }); assert.ok(n.detail <= 0.52, 'rose bush at Normal: ' + n.detail); }          // (its roses are cards at every tier, so its top tier is not much dearer)
+  for (const id of ['balsamroot', 'columbine']) { const n = growPlant(RECIPE[id], { quality: 'normal', light: false }), g2 = growPlant(RECIPE[id], { quality: 'gaming', light: false }); assert.ok(n.detail <= 0.5 && n.triangles < g2.triangles * 0.5, `${id}: normal ${n.triangles}, gaming ${g2.triangles}`); }
 });
 
 test('blossom by the cardful: a tree in blossom is covered in blossom cards, few leaves; a socket on an oak shows; in leaf after', () => {

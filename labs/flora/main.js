@@ -6,12 +6,12 @@
 //   ?plant=oak&growth=1&quality=normal|potato|gaming&tris=1200&seed=3&style=low    start with these
 //   ?page=atlas      the painted pictures as one sheet (for checking them)       ?studio=oak   the plant alone, two views, no menus
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=7';
-import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=7';
-import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=7';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=7';
-import { coverage } from './lib/mips.js?v=7';
-import { makeMenus } from './windows.js?v=7';
+import { Flora } from './lib/flora.js?v=8';
+import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=8';
+import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=8';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=8';
+import { coverage } from './lib/mips.js?v=8';
+import { makeMenus } from './windows.js?v=8';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -105,8 +105,16 @@ const toRGB = (c) => (Array.isArray(c) ? c : [parseInt(c.slice(1, 3), 16), parse
 const mixHex = (a, b, t) => { const p = toRGB(a), q = toRGB(b); return p.map((v, i) => Math.round(v + (q[i] - v) * t)); };
 
 // ---- fill: a meadow of 5,000 tufts or a forest of 2,000 trees round the plant, every kind one draw call (and one for its shadows) ----
+// the meadow's flowers: two or three kinds in big sweeps of colour (the game's maker's choice), or, to compare, eight kinds in
+// small drifts as before (?meadow=drifts|two|three). A sweep: [x, z, length, width, turn, share of the kind's plants]
+const MEADOW_FLOWERS = {
+  drifts: { drifts: [['lupine', 260], ['paintbrush', 240], ['balsamroot', 150], ['yarrow', 180], ['tuftFlower', 280], ['columbine', 110], ['marshMarigold', 140], ['thistle', 50]] },
+  two: { sweeps: [['lupine', 1150, [[-5.5, 1.5, 19, 6, 0.45, 0.45], [6.5, -11, 16, 5.5, -0.2, 0.35], [-14, 20, 18, 6, 1.1, 0.2]]], ['balsamroot', 700, [[6.5, 3, 17, 5.5, -0.5, 0.45], [-7.5, -12, 15, 5, 0.25, 0.35], [18, 18, 16, 6, -1.0, 0.2]]]] },
+  three: { sweeps: [['lupine', 900, [[-6.5, 0.5, 15, 4.8, 0.5, 0.45], [9, -13, 14, 4.5, -0.3, 0.35], [-16, 18, 16, 5, 1.1, 0.2]]], ['balsamroot', 560, [[6.5, 1, 13, 4.6, -0.45, 0.45], [-9, -12, 13, 4.5, 0.2, 0.35], [18, 16, 15, 5, -1.0, 0.2]]], ['paintbrush', 900, [[0.5, 8.5, 17, 3.3, 0.08, 0.45], [0.5, -8, 17, 3.8, 0.12, 0.3], [-18, -2, 14, 4, 1.4, 0.25]]]] },
+};
+const MEADOW = MEADOW_FLOWERS[Q.get('meadow')] ? Q.get('meadow') : 'three';
 const FILLS = {
-  meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes, and eight kinds of flowers each in thick drifts of its own. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.36], ['tuftSeed', 0.22], ['tuftShort', 0.2], ['weedBroad', 0.1], ['tuftTall', 0.12]], count: 4600, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14], drifts: [['lupine', 260], ['paintbrush', 240], ['balsamroot', 150], ['yarrow', 180], ['tuftFlower', 280], ['columbine', 110], ['marshMarigold', 140], ['thistle', 50]] },          // (drifts: each flower in three thick patches of its own, so its colour carries as a patch from where the camera stands)
+  meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes, and flowers in big sweeps of colour: blue-purple lupine, yellow balsamroot and scarlet paintbrush, each kind in long broad bands of its own. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.36], ['tuftSeed', 0.22], ['tuftShort', 0.2], ['weedBroad', 0.1], ['tuftTall', 0.12]], count: 4600, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14], ...MEADOW_FLOWERS[MEADOW] },          // (sweeps: each kind in long broad bands, thick in the middle and thinning to the edge; drifts: each in three small patches)
   forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each drawn by how far away it is: whole near you, a simple tree further off, a flat stand-in card far away, and beyond that only the ground wearing the forest\'s colour (the Distance window switches this off, to compare).', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
   map: { label: 'Map', tip: 'A hundred thousand trees of eight kinds over six square kilometres, every one in its Map form (about 100 triangles). With the Distance window\'s stand-ins on, the far ones are one flat card each, and beyond that the ground wears the forest\'s colour.', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 100000, reach: 1400, clear: 14, quality: 'map', simple: 'map', far: [650, 3200] },
 };
@@ -142,6 +150,13 @@ function setFill(kind) {
   // flowers in drifts: each kind in a few patches of its own, thick in the middle and thinning out (never salt and pepper)
   for (const [id, n] of F.drifts || []) { const cs = []; for (let i = 0; i < 3; i++) { const a = rand() * 6.2832, d = F.clear + 3 + (F.reach * 0.7 - F.clear - 3) * Math.sqrt(rand()); cs.push([Math.cos(a) * d, Math.sin(a) * d, 1.5 + rand() * 1.9]); } { const k = (F.drifts || []).findIndex((q) => q[0] === id); cs[0] = [-9.5 + ((k * 5.3) % 17) + (rand() - 0.5) * 2, -10 + ((k * 7.1) % 15) + (rand() - 0.5) * 2, 1.5 + rand()]; }          // (one patch of each kind where the lab's camera looks, each in a place of its own)
     put(id, n, () => { for (;;) { const c = cs[Math.floor(rand() * cs.length)], a = rand() * 6.2832, d = c[2] * Math.sqrt(-2 * Math.log(1 - rand() * 0.98)) * 0.6, x = c[0] + Math.cos(a) * d, z = c[1] + Math.sin(a) * d; if (Math.hypot(x, z) > F.clear) return [x, z, 0.9 + rand() * 0.5]; } }); }
+  // flowers in big sweeps: each kind in a few long broad bands, thick along the middle and thinning to the edges, one of
+  // each kind where the lab's camera looks, so the meadow reads as broad strokes of colour
+  for (const [id, n, sw] of F.sweeps || []) put(id, n, () => { for (;;) {
+    let u = rand(), s = sw[sw.length - 1]; for (const q of sw) { if (u < q[5]) { s = q; break; } u -= q[5]; }
+    const g = () => Math.sqrt(-2 * Math.log(1 - rand() * 0.995)) * Math.cos(6.2832 * rand()), a = g() * s[2] * 0.26, b = g() * s[3] * 0.26;
+    const x = s[0] + Math.cos(s[4]) * a - Math.sin(s[4]) * b, z = s[1] + Math.sin(s[4]) * a + Math.cos(s[4]) * b;
+    if (Math.hypot(x, z) > F.clear + 0.4) return [x, z, 0.9 + rand() * 0.5]; } });
   if (F.wall) put(F.wall[0], F.wall[1], (i) => [...edge(i, F.wall[1], 0), 0.8 + rand() * 0.45]);
   if (F.bushes) put(F.bushes[0], F.bushes[1], (i) => [...edge(i, F.bushes[1], 2.6), 0.8 + rand() * 0.4]);
   if (stands.length) {          // the forest's colour laid on the ground from above, for the land beyond the last step

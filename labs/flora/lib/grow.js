@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=7';
-import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=7';
-import { skyField } from './light.js?v=7';
-import { flowerOf, carry, emitHead, FLOWER_CELLS } from './flower.js?v=7';
+import { hash, stream } from './rng.js?v=8';
+import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=8';
+import { skyField } from './light.js?v=8';
+import { flowerOf, carry, emitHead, FLOWER_CELLS } from './flower.js?v=8';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
