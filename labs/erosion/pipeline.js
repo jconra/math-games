@@ -25,7 +25,7 @@ export function makePipeline(G) {
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
     chutes: G.prog(SH.CHUTES), chutesUneven: G.prog(SH.CHUTES_UNEVEN), slots: G.prog(SH.SLOTS), slotsTall: G.prog(SH.SLOTS_TALL), keepFall: G.prog(SH.KEEP_FALL), despike: G.prog(SH.DESPIKE),
     reach: G.prog(SH.REACH), spike: G.prog(SH.SPIKE), halve: G.prog(SH.HALVE),
-    coneInit: G.prog(SH.CONE_INIT), cone: G.prog(SH.CONE), cut: G.prog(SH.CUT), skirt: G.prog(SH.SKIRT),
+    coneInit: G.prog(SH.CONE_INIT), cone: G.prog(SH.CONE), cut: G.prog(SH.CUT), skirt: G.prog(SH.SKIRT), smooth: G.prog(SH.SMOOTH),
   };
   const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
   // the kept results (full size)
@@ -317,10 +317,13 @@ export function makePipeline(G) {
       G.run(P.cut, [A], { ...U, uLand: K.s6, uRock: K.rockf, uCone: C1, uW: W, uTurn: (R.jointsTurn || 0) * Math.PI / 180, uBase: base, uTop: S.height, uClefts: R.clefts ?? 0, uLedges: R.wallLedges ?? 0, uThumbs: R.thumbs ?? 0, uBroken: 0.03, uTanScree: tanS, uSeed: seed });
       G.free(C1); G.free(C2);
     } else G.copy(K.s6, A);
-    G.run(P.skirt, [B], { ...U, uLand: A, uRock: K.rockf, uBase: base, uStep: R.skirtSteps || 0, uRubble: R.rubble || 0, uSeed: seed });
+    let S1 = G.tex(N, N, 'r32f'), S2 = G.tex(N, N, 'r32f');
+    G.run(P.height, [S1], { uLand: A });
+    if ((R.skirtSteps || 0) > 0) for (let i = 0; i < 14; i++) { G.run(P.smooth, [S2], { ...U, uSrc: S1 }); [S1, S2] = [S2, S1]; }
+    G.run(P.skirt, [B], { ...U, uLand: A, uRock: K.rockf, uSmooth: S1, uBase: base, uStep: R.skirtSteps || 0, uRubble: R.rubble || 0, uFloorZ: (S.shapes.forms ? S.shapes.formFloor ?? 0.08 : S.shapes.floor ?? 0.05) * S.height, uSeed: seed });
     const CU = { ...crumbleU(N), uTanHard: tan(89.5), uTanSoft: tan(89.5) };
     if ((R.rubble || 0) > 0) for (let i = 0; i < 14; i++) { G.run(P.crumble, [A], { ...CU, uLand: B }); [A, B] = [B, A]; }
-    G.copy(B, K.s6); G.free(A); G.free(B);
+    G.copy(B, K.s6); G.free(A); G.free(B); G.free(S1); G.free(S2);
   }
   // THE BOULDERS (where they stand; view.js draws them from a few rock shapes): on a grid of candidate spots (spacing from
 // the size and density), each jittered; one stands where fallen rock

@@ -1065,7 +1065,7 @@ void main() {
         vec2 e = a == 0 ? ex : ez; if (e.x >= wc * 1.6) continue;
         float along = a == 0 ? p.y : p.x; bool side = a == 0 ? (e.y == cx.x || e.y == cx.y) : (e.y == cz.x || e.y == cz.y);
         ivec2 line = ivec2(int(floor(e.y * 64.0)) + a * 7919, int(floor(along / 1.7 + hash1(ivec2(int(floor(e.y * 64.0)), a), uSeed + 621u))));
-        float r = hash1(line, uSeed + 622u), open = uClefts * (side ? 0.8 : 0.4);
+        float r = hash1(line, uSeed + 622u), open = uClefts * (side ? 0.8 : 0.3);
         if (r >= open) continue;
         float deep = (0.55 + 0.45 * hash1(line, uSeed + 623u)) * (1.0 - smoothstep(wc * (0.7 + 0.9 * hash1(line, uSeed + 624u)), wc * 1.6, e.x));
         h = min(h, mix(h, max(cone.g, uBase - 2.0), deep));
@@ -1090,12 +1090,18 @@ void main() {
 // THE SKIRT AFTER THE CUT (stage 6): the slope under the cap as a stack of thin ledges, and rubble at the wall's foot.
 //   LEDGES (uStep, metres: about how thick): the rock of every slope below the cap's base is stepped along its beds:
 //     each bed's lower part is taken back to a level tread and its upper part left as a riser, so only ever lowered;
-//     the beds are of uneven thickness, each ledge its own strength, and broken along its length: nothing level is ruled
-//     right round a butte. None on flat ground (the floor) and none under deep loose ground.
+//     the beds are of uneven thickness and each ledge has its own strength, a few strong and most faint. The bed is
+//     read from the land smoothed over a few cells (SMOOTH), so a ledge is one line across a skirt's ribs and gullies.
+//     None at the floor's own level.
 //   RUBBLE (uRubble): fallen rock laid at the foot of standing rock, more under a taller wall, in uneven heaps; the
 //     crumbling that follows lets it lie at its own angle, and the boulders are placed on it.
+export const SMOOTH = COMMON + `
+uniform sampler2D uSrc; out vec4 o;
+void main() { ivec2 c = ivec2(gl_FragCoord.xy); float s = 4.0 * texelFetch(uSrc, c, 0).r;
+  for (int k = 0; k < 4; k++) s += 2.0 * at(uSrc, c + OFF[k]).r; for (int k = 4; k < 8; k++) s += at(uSrc, c + OFF[k]).r;
+  o = vec4(s / 16.0); }`;
 export const SKIRT = COMMON + `
-uniform sampler2D uLand, uRock; uniform float uBase, uStep, uRubble; uniform uint uSeed;
+uniform sampler2D uLand, uRock, uSmooth; uniform float uBase, uStep, uRubble, uFloorZ; uniform uint uSeed;
 out vec4 o;
 float hAt(ivec2 c) { vec4 l = at(uLand, c); return l.r + l.g; }
 void main() {
@@ -1103,10 +1109,17 @@ void main() {
   float h = l.r + l.g; vec2 w = worldOf(gl_FragCoord.xy);
   float slope = length(vec2(hAt(c + ivec2(1, 0)) - hAt(c - ivec2(1, 0)), hAt(c + ivec2(0, 1)) - hAt(c - ivec2(0, 1)))) / (2.0 * uCell);
   if (uStep > 0.0 && h < uBase + 2.0) {
-    float z = l.r + rf.x, u = z / uStep + 0.35 * gnoise(vec2(z / (uStep * 2.7), 1.3), uSeed + 811u), k = floor(u), fr = u - k;
-    float own = hash1(ivec2(int(k), 5), uSeed + 812u), brk = smoothstep(-0.3, 0.15, gnoise(w / (uStep * 5.0) + k * 3.7, uSeed + 813u));
-    float wgt = smoothstep(0.16, 0.36, slope) * (1.0 - smoothstep(1.2, 2.5, slope)) * (1.0 - smoothstep(0.8, 2.5, l.g));
-    l.r -= (fr - smoothstep(0.42, 0.95, fr)) * uStep * mix(0.3, 1.0, own) * brk * wgt;
+    // (which bed, and how far up it, is read from the land smoothed over a few cells (uSmooth), so a ledge runs on
+    // across the ribs and gullies of a skirt as one line instead of stepping each rib by itself into a row of dents;
+    // a tread keeps a little of its slope, so a gully still runs down across it; uFloorZ: the floor, where they fade out)
+    float hs = texelFetch(uSmooth, c, 0).r, z = hs + rf.x, u = z / uStep + 0.35 * gnoise(vec2(z / (uStep * 2.7), 1.3), uSeed + 811u), k = floor(u), fr = u - k;
+    float own = hash1(ivec2(int(k), 5), uSeed + 812u);
+    float wgt = smoothstep(uFloorZ + 0.4 * uStep, uFloorZ + 1.6 * uStep, hs) * (1.0 - smoothstep(uBase - 0.5 * uStep, uBase + 2.0, hs)) * mix(0.3, 1.0, own * own);
+    // (a tread keeps what loose ground is left on it; a riser is the bed's own rock, bare, so it stands)
+    float dh = 0.8 * (fr - smoothstep(0.62, 0.9, fr)) * uStep * wgt, es = min(l.g, dh);
+    l.b *= l.g > 0.0 ? (l.g - es) / l.g : 0.0; l.g -= es; l.r -= dh - es;
+    if (fr > 0.62 && wgt > 0.3 && slope > 0.3) { l.r += l.g; l.g = 0.0; l.b = 0.0; }
+    h = l.r + l.g;
   }
   if (uRubble > 0.0) {
     float up = 0.0;
