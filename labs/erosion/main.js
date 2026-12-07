@@ -406,9 +406,23 @@ wa.onclick = () => { watch = !watch; syncWatch(); try { localStorage.setItem('er
 function syncTop() { viewChips.forEach((c, i) => c.classList.toggle('on', i === mode)); ba.classList.toggle('on', before); }
 syncTop();
 
-// ---- each frame: fly, a slice of the run, draw ----
+// ---- each frame: fly, a slice of the run, and draw ONLY WHEN SOMETHING CHANGED ----
+// The land was drawn again every frame, sixty times a second, whether or not anything had moved: a million cells of
+// mesh, the boulders and the trees, for a picture identical to the last (the graphics card ran flat out and the fans
+// with it). Now each frame works out a "key" of everything the picture depends on (every setting, the camera, the
+// view, the window's size, how far a run has got) and draws only if it differs from the key of the picture on screen.
+// Standing still, nothing is drawn; the picture stays. `redraw` asks for one draw where the key cannot know (the
+// window came back from behind another, the graphics card started afresh).
 const status = document.getElementById('status');
 let budget = 2e6, last = performance.now(), wasRunning = false;
+let redraw = true, drawnKey = '', draws = 0;
+const askDraw = () => { redraw = true; };
+function drawKey() {
+  return JSON.stringify(S) + '|' + cam.pos[0] + ',' + cam.pos[1] + ',' + cam.pos[2] + ',' + cam.yaw + ',' + cam.pitch + '|' + mode + (before ? 'b' : '') + '|' + innerWidth + 'x' + innerHeight + '@' + (devicePixelRatio || 1) + '|' + PL.version;
+}
+addEventListener('resize', askDraw); addEventListener('focus', askDraw); addEventListener('pageshow', askDraw);
+document.addEventListener('visibilitychange', askDraw);
+canvas.addEventListener('webglcontextrestored', askDraw);
 function resize() {
   const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -458,7 +472,8 @@ function frame(now) {
   // (while a change runs and Watch it work is off, the last finished land stays on screen: nothing is drawn, so the
   // canvas keeps its last picture; the very first run is always shown)
   if ((PL.running || waiting) && !watch && shownOnce) { requestAnimationFrame(frame); return; }
-  draw();
+  const key = drawKey();
+  if (redraw || key !== drawnKey) { redraw = false; drawnKey = key; draw(); draws++; }
   requestAnimationFrame(frame);
 }
 function runText() {
@@ -494,6 +509,8 @@ window.ERO = {
   open(id, on = true) { menus.open(id, on); },
   read: (name) => PL.read(name),
   drawNow: draw,
+  // (how many times the land has been drawn: the rigs check that standing still draws nothing)
+  get draws() { return draws; },
 };
 
 // ---- hover tips: every control's description shows as soon as the pointer rests on it (the browser's own tooltip only

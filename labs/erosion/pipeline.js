@@ -33,7 +33,8 @@ export function makePipeline(G) {
     zero: G.tex(1, 1, 'rgba32f', { data: new Float32Array([0, 0, 0, 0]) }), low: G.tex(1, 1, 'rgba32f', { data: new Float32Array([-1e6, 0, 0, 0]) }),
     before: null };
   const times = {};
-  let it = null, S = null, live = null, stage = 0, t0 = 0;
+  // (`version` goes up whenever what out() gives may have changed: the page draws the land again only then)
+  let it = null, S = null, live = null, stage = 0, t0 = 0, version = 0;
 
   function alloc(n) {
     if (K.n === n) return;
@@ -387,17 +388,18 @@ export function makePipeline(G) {
     P, K, times,
     get stage() { return stage; },
     get running() { return !!it; },
+    get version() { return version; },
     start(settings, from = 1, { bench = false } = {}) {
       S = settings;
       if (K.n !== S.res) { alloc(S.res); from = 1; }
       // (the land before the erosion stages: its own colour and light, worked out again when wanted)
       freeBefore();
       for (let s = from; s <= 9; s++) delete times[s];
-      it = all(from); live = null;
+      it = all(from); live = null; version++;
     },
     pump(budget) {
       if (!it) return false;
-      let used = 0;
+      let used = 0; version++;
       while (used < budget) {
         const r = it.next();
         if (r.done) { it = null; live = null; return false; }
@@ -405,7 +407,7 @@ export function makePipeline(G) {
       }
       return true;
     },
-    stop() { it = null; live = null; },
+    stop() { it = null; live = null; version++; },
     out() {
       if (live) return { land: live.land, n: live.n, baked: false, live };
       return { land: K.s6, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
@@ -422,8 +424,8 @@ export function makePipeline(G) {
       return { land: K.base, n: K.n, lake: K.low, area: K.zero, wet: K.zero, ...K.before, baked: true };
     },
     read(name) { return G.read(K[name]); },
-    boulders(settings) { if (settings) S = settings; pickBoulders(); return K.boulders; },
-    trees(settings) { if (settings) S = settings; pickTrees(); return K.trees; },
+    boulders(settings) { if (settings) S = settings; pickBoulders(); version++; return K.boulders; },
+    trees(settings) { if (settings) S = settings; pickTrees(); version++; return K.trees; },
     // WHAT LATER PASSES CAN READ (kept after a run; the round-two arches, caves and lips are to start from these):
     //   bands      the rock layers: { zLo, zHi, hard[LUT_N] (hardness by height), colour[LUT_N*4], bands: [{ z0, z1, hd, col }] }
     //   textures   land (rock m, loose ground m, of which fallen rock m, the height the fallen rock broke off at m),
