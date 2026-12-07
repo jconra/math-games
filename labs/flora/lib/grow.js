@@ -18,9 +18,9 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=2';
-import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=2';
-import { skyField } from './light.js?v=2';
+import { hash, stream } from './rng.js?v=3';
+import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=3';
+import { skyField } from './light.js?v=3';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -57,7 +57,7 @@ export const TIERS = { potato: 0.1, normal: 0.42, gaming: 1 };
 class Geo {
   constructor(counting) {
     this.counting = counting; this.n = 0; this.tris = 0; this.woodTris = 0; this.S = 1;
-    if (!counting) { this.pos = []; this.nor = []; this.uv = []; this.a = []; this.b = []; this.c = []; this.w = []; this.idx = []; this.mode = []; }
+    if (!counting) { this.pos = []; this.nor = []; this.uv = []; this.a = []; this.b = []; this.c = []; this.w = []; this.idx = []; this.mode = []; this.cc = []; this.cf = []; }
   }
   // p: position (before the plant's scale); n: normal; A/B/C: colours as bytes; ao, outer, root 0..1; flutter, phase 0..1;
   // bark: 1 for wood; mode: 0 lit already, 1 a leaf to be shaded by the sky it sees, 2 wood (shaded the same way)
@@ -65,6 +65,8 @@ class Geo {
     if (this.counting) return this.n++;
     const S = this.S;
     this.pos.push(p[0] * S, p[1] * S, p[2] * S); this.nor.push(n[0], n[1], n[2]); this.uv.push(u, v);
+    // (a leaf card also carries its middle and the way it faces, so the shader can swing it to face the viewer when it would be seen edge-on)
+    const cd = this.card; if (cd) { this.cc.push(cd[0] * S, cd[1] * S, cd[2] * S); this.cf.push(this.face[0], this.face[1], this.face[2]); } else { this.cc.push(p[0] * S, p[1] * S, p[2] * S); this.cf.push(0, 0, 0); }
     this.a.push(A[0], A[1], A[2], ao * 255); this.b.push(B[0], B[1], B[2], outer * 255); this.c.push(C[0], C[1], C[2], root * 255);
     this.w.push(0, flutter * 255, phase * 255, bark ? 255 : this.noFade ? 128 : 0); this.mode.push(mode);          // (128: a card that keeps its edge-on parts: a frond, a single leaf)
     return this.n++;
@@ -82,7 +84,7 @@ function limb(R, start, dir, length, r0, r1, { segs = 4, pull = UP, strength = 0
   const pts = [start.slice()], rad = [r0];
   let d = norm(dir), p = start.slice();
   for (let i = 1; i <= segs; i++) {
-    const f = i / segs, turn = elbow ? (f <= elbow ? 0.03 : 5) : 1;          // (an elbow: level at first, then turned sharply up, as a saguaro's arm)
+    const f = i / segs, turn = elbow ? (f <= elbow ? 0.2 : 2.4) : 1;          // (an elbow: nearly level at first, then round and up, as a saguaro's arm)
     d = norm(add(add(d, mul(pull, strength * turn)), add(mul(unit(R), wander), [0, -sag * f, 0])));
     p = mad(p, d, length / segs);
     pts.push(p.slice()); rad.push((r0 + (r1 - r0) * f) * (1 + bulge * Math.sin(Math.PI * Math.min(1, f * 1.05))));
@@ -130,6 +132,7 @@ function growAxes(recipe, seed, g) {
         else if (rule.arrange === 'opposite') az = a0 + Math.floor(k / 2) * (Math.PI / 2 + 0.3) + (k % 2) * Math.PI + R.range(-0.15, 0.15);
         else if (rule.arrange === 'alternate') az = a0 + k * Math.PI + R.range(-0.3, 0.3);
         else if (rule.arrange === 'random') az = R.range(0, TAU);
+        else if (rule.arrange === 'ranks') az = (k % 2) * Math.PI + R.range(-0.14, 0.14);          // two ranks, left and right in the parent's own plane (use with frame: 'parent'), as the side fronds of bracken
         else az = a0 + k * GOLDEN + R.range(-1, 1) * (rule.azJitter ?? 0.35);
         if (rule.oppose && tags.get(rule.oppose) && tags.get(rule.oppose)[0]) az = tags.get(rule.oppose)[0].az + Math.PI;      // a second stem leaning the other way
         let dir;
@@ -146,11 +149,12 @@ function growAxes(recipe, seed, g) {
         if (!P && rule.out) { const o = norm([start[0], 0, start[2]]); dir = norm(add(dir, mul(o, rng(rule.out, R)))); }
         let length = rng(rule.len ?? 1, R) * cg * lerp(rule.youngLen ?? 1, 1, g);          // (youngLen: a trunk that is short on a young plant, as a palm's is)
         if (rule.lenRamp) length *= lerp(rule.lenRamp[0], rule.lenRamp[1], Math.pow(f, rule.lenRamp[2] ?? 1));
+        if (rule.lenOf && P) length *= P.span;          // (lengths given as shares of the parent's own length)
         if (rule.lenProfile) length *= profileAt(rule.lenProfile, f);          // (the crown's outline: how long the limbs are from its foot to its tip)
-        const r0 = rule.rOf != null && P ? radiusOn(P, t) * rule.rOf : rng(rule.r0 ?? 0.05, R), r1 = rule.r1 ?? r0 * 0.3;
+        const r0 = rule.rOf != null && P ? radiusOn(P, t) * rng(rule.rOf, R) : rng(rule.r0 ?? 0.05, R), r1 = rule.r1 ?? r0 * 0.3;
         const pull = rule.pull === 'down' ? [0, -1, 0] : rule.pull === 'out' ? norm([dir[0], 0, dir[2]]) : rule.pull || UP;
         const L = limb(R, start, dir, length, r0 * (0.4 + 0.6 * cg), r1 * (0.4 + 0.6 * cg), { segs: rule.segs ?? 4, pull, strength: rng(rule.strength ?? 0.18, R), wander: rule.wander ?? 0.14, bulge: rule.bulge ?? 0, sag: rng(rule.sag ?? 0, R), elbow: rule.elbow ?? 0 });
-        const ax = { ...L, lenK: lerp(rule.youngLen ?? 1, 1, g), level, tag: rule.tag, rule, id: (hash(ri, P ? P.id : 0, k) & 0x3fffffff) + 1, order, cg, parent: P, t, f, az, phase: R(), R };     // (its id comes from where it grows, so it is the same limb at every growth)
+        const ax = { ...L, span: length, lenK: lerp(rule.youngLen ?? 1, 1, g), level, tag: rule.tag, rule, id: (hash(ri, P ? P.id : 0, k) & 0x3fffffff) + 1, order, cg, parent: P, t, f, az, phase: R(), R };     // (its id comes from where it grows, so it is the same limb at every growth)
         all.push(ax); out.push(ax);
       }
     }
@@ -165,13 +169,20 @@ const inCrown = (p, crown) => [(p[0] - crown.c[0]) / crown.r[0], (p[1] - crown.c
 // A leafy mass at a twig's end: cards set round it, each turned to face out of the crown and out of its own mass, so
 // from outside you look at leaves and never along a card; more of them on the side that is seen.
 function clump(R, list, centre, radius, o, crown) {
-  const col = [R.range(-1, 1), R.range(-1, 1)], oc = norm(inCrown(centre, crown)), n = Math.max(1, Math.round(o.count * (o.byRadius ? radius / o.byRadius : 1)));
+  const col = [R.range(-1, 1), R.range(-1, 1)], oc = norm(inCrown(centre, crown)), n = Math.max(1, Math.round(o.count * (o.byRadius ? radius / o.byRadius : 1))), lump = o.lump !== false;
   for (let i = 0; i < n; i++) {
     let dir = unit(R);
-    if (dot(dir, oc) < -0.25 && R() < 0.75) dir = mul(dir, -1);
-    const q = 0.3 + 0.7 * Math.sqrt(R()), flat = o.flat ?? 1;
+    if (dot(dir, oc) < -0.3 && R() < 0.8) dir = mul(dir, -1);      // more of them on the side that is seen
+    if (o.spray) {      // a burst of sprays out of a branch end (a pine): each card stands along its own ray, its foot at the middle
+      const up = norm([dir[0], dir[1] * (o.flat ?? 0.7) + (o.upBias ?? 0.25), dir[2]]); let right = cross(up, unit(R)); if (dot(right, right) < 1e-4) right = sideOf(up);
+      right = norm(right); const sz = o.size * R.range(0.8, 1.2) * radius / (o.byRadius || radius);
+      list.push({ c: mad(centre, up, sz * 0.46), r: right, u: up, w: sz, h: sz, cell: R.pick(o.cells), clump: centre, col: [col[0] + R.range(-0.5, 0.5), col[1] + R.range(-0.5, 0.5)], order: R(), cup: 0, phase: R(), leaf: o.leaf, flip: R() < 0.5, lump: true });
+      continue;
+    }
+    // a lump: the cards lie on its surface, facing out of it, so the mass reads as a rounded lump with a top and an underside
+    const q = lump ? 0.7 + 0.3 * R() : 0.3 + 0.7 * Math.sqrt(R()), flat = o.flat ?? (lump ? 0.78 : 1);
     const c = [centre[0] + dir[0] * radius * q, centre[1] + dir[1] * radius * q * flat, centre[2] + dir[2] * radius * q];
-    let face = add(add(mul(oc, 0.8), mul(dir, 0.6)), mul(unit(R), o.turn ?? 0.45));
+    let face = lump ? add(dir, mul(unit(R), o.turn ?? 0.3)) : add(add(mul(oc, 0.8), mul(dir, 0.6)), mul(unit(R), o.turn ?? 0.45));
     face[1] += o.upBias ?? 0; face = norm(face);
     let up, right;
     if (o.hang || o.upright) {
@@ -183,7 +194,7 @@ function clump(R, list, centre, radius, o, crown) {
       right = norm(right); up = norm(cross(face, right));
     }
     const sz = o.size * R.range(0.82, 1.2), jc = [col[0] + R.range(-0.5, 0.5), col[1] + R.range(-0.5, 0.5)], rn = len(inCrown(c, crown));
-    list.push({ c, r: right, u: up, w: sz, h: sz * (o.aspect ?? 1), cell: R.pick(o.cells), clump: centre, col: jc, order: R() * clamp(1.15 - 0.5 * rn, 0.5, 1.15), cup: o.cup ?? 0, phase: R(), leaf: o.leaf, flip: R() < 0.5 });
+    list.push({ c, r: right, u: up, w: sz, h: sz * (o.aspect ?? 1), cell: R.pick(o.cells), clump: centre, col: jc, order: R() * clamp(1.15 - 0.5 * rn, 0.5, 1.15), cup: o.cup ?? 0, phase: R(), leaf: o.leaf, flip: R() < 0.5, lump });
   }
 }
 // The dark layer behind a clump: one big shaded card between it and the crown's middle, facing out, so a gap between
@@ -223,7 +234,7 @@ function finishCrown(recipe, seed, ax, F) {
 }
 
 function growFoliage(recipe, seed, g, ax) {
-  const F = { cards: [], sprays: [], fronds: [], leaves: [], fans: [], crosses: [], faces: [], shingles: [], centres: [] };
+  const F = { cards: [], sprays: [], fronds: [], leaves: [], fans: [], crosses: [], faces: [], shingles: [], centres: [], flowers: [], blobs: [], cones: [] };
   const crown = recipe.crown ? { c: recipe.crown.c, r: recipe.crown.r, outer: recipe.crown.outer } : null;
   (recipe.foliage || []).forEach((rule, ri) => {
     const share = g >= 1 ? 1 : smooth(rule.at ?? 0.05, rule.full ?? 0.75, g);
@@ -305,7 +316,7 @@ function growFoliage(recipe, seed, g, ax) {
     } else if (rule.type === 'brush') {       // needle shoots in a bunch at a twig's end, each shoot two crossed cards along it
       const cr = crown || { c: [0, recipe.height * 0.6, 0], r: [recipe.height * 0.4, recipe.height * 0.4, recipe.height * 0.4] };
       for (const [ai, at] of (rule.on || []).entries()) for (const A of on(at.tag)) {
-        const R = stream(hash(seed, 59, ri, A.id, ai)), n = at.n ?? 1, X = rule.cross ?? 2;
+        const R = stream(hash(seed, 59, ri, A.id, ai)), n = at.n ?? 1, X = rule.cross ?? 1;
         for (let k = 0; k < n; k++) {
           if (at.prob != null && R() > at.prob) continue;
           const t = Array.isArray(at.t) ? lerp(at.t[0], at.t[1], n > 1 ? (k + (at.even ? 0.5 : R())) / n : R()) : at.t ?? 1, p = pointOn(A, t), d0 = dirOn(A, Math.min(t, 0.999)), sz = (at.s ?? 1) * (0.5 + 0.5 * A.cg);
@@ -318,7 +329,7 @@ function growFoliage(recipe, seed, g, ax) {
         }
       }
     } else if (rule.type === 'frond') {
-      for (const A of on(rule.on)) F.fronds.push({ ax: A, cell: rule.cell, width: rng(rule.width, A.R) * (0.45 + 0.55 * A.cg), fold: rule.fold ?? 0.25, order: A.order, roll: A.R.range(-1, 1) * (rule.roll ?? 0.15), gloss: rule.gloss ?? 0, col: [A.R.range(-1, 1), A.R.range(-1, 1)], curl: rule.curl ?? 0, leaf: rule.leaf });
+      for (const A of on(rule.on)) F.fronds.push({ ax: A, cell: rule.cell, width: rng(rule.width, A.R) * (0.45 + 0.55 * A.cg), fold: rule.fold ?? 0.25, order: A.order, roll: A.R.range(-1, 1) * (rule.roll ?? 0.15), gloss: rule.gloss ?? 0, col: [A.R.range(-1, 1), A.R.range(-1, 1)], curl: rule.curl ?? 0, leaf: rule.leaf, from: rule.from ?? 0, solid: !!rule.solid });
     } else if (rule.type === 'leaves') {      // single leaves up an axis, each a card from its stalk
       for (const A of on(rule.on)) {
         const R = stream(hash(seed, 29, ri, A.id)), n = Math.round(rng(rule.n, R) * share), a0 = R.range(0, TAU);
@@ -343,6 +354,12 @@ function growFoliage(recipe, seed, g, ax) {
       for (const s of spots) {
         const R = s.R, n = rule.n ?? 3, a0 = R.range(0, TAU), cells = rule.cells;
         for (let k = 0; k < n; k++) F.crosses.push({ p: s.p, d: s.d, yaw: a0 + k * Math.PI / n + R.range(-0.12, 0.12), w: rng(rule.w, R) * (0.4 + 0.6 * s.cg), h: rng(rule.h, R) * s.cg, lean: rng(rule.lean ?? 0.1, R), cell: cells[k % cells.length], order: k / n, phase: R(), sub: rule.sub, root: rule.root ?? 1, col: [R.range(-1, 1), R.range(-1, 1)], sink: rule.sink ?? 0, leaf: rule.leaf, up: rule.upNormals ?? 1, off: (rule.spread ?? (rule.on ? 0 : 0.11)) * rng(rule.w, R) });
+        // a ring of short dead blades leaning out round a tuft's foot, so its cards never meet the ground in a clean V
+        const collar = rule.on ? 0 : rule.collar ?? 5, cw = rng(rule.w, R), ch = rng(rule.h, R) * s.cg;
+        for (let k = 0; k < collar; k++) {
+          const az = a0 + (k + R.range(0.15, 0.85)) / collar * TAU, out = [Math.cos(az), 0, Math.sin(az)], tilt = R.range(0.7, 1.05);
+          F.crosses.push({ p: mad(s.p, out, cw * 0.07), d: norm(add(mul(UP, Math.cos(tilt)), mul(out, Math.sin(tilt)))), yaw: 0, w: cw * R.range(0.42, 0.6), h: Math.max(0.06, ch * R.range(0.26, 0.4)), lean: 0, cell: cells[k % cells.length], order: 2 + k, phase: R(), root: 1, col: [R.range(-1, 1), R.range(-1, 0.3)], sink: 0.12, leaf: rule.collarLeaf || { a: '#4f452c', b: '#8f7d54', c: '#a8956a', mute: 0 }, up: 1, off: 0, collar: true });
+        }
       }
     } else if (rule.type === 'face') {        // a flower turned to face out: a cupped card, and one behind it
       for (const A of on(rule.on)) {
@@ -351,12 +368,26 @@ function growFoliage(recipe, seed, g, ax) {
         const d = norm(add(mul(d0, Math.cos(nod)), mul([Math.cos(az), 0, Math.sin(az)], Math.sin(nod))));
         F.faces.push({ p: pointOn(A, 1), d, size: rng(rule.size, R) * share, cell: rule.cell, back: rule.back, phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf: rule.leaf, backLeaf: rule.backLeaf, cup: rule.cup ?? -0.12 });
       }
+    } else if (rule.type === 'flower') {      // a flower with depth: a domed middle, a ring of petals that tilt and overlap, a green cup behind
+      for (const A of on(rule.on)) {
+        if (A.cg < 0.999 && g < 1) continue;
+        const R = stream(hash(seed, 61, ri, A.id)), d0 = dirOn(A, 1), az = rule.toward != null ? rule.toward : R.range(0, TAU), nod = rng(rule.nod ?? 0.5, R);
+        F.flowers.push({ p: pointOn(A, 1), d: norm(add(mul(d0, Math.cos(nod)), mul([Math.cos(az), 0, Math.sin(az)], Math.sin(nod)))), size: rng(rule.size, R) * share, petals: rule.petals ?? 13, rings: rule.rings ?? 1, disc: rule.disc ?? 0.36, petalCell: rule.petalCell || 'cone', discCell: rule.discCell || 'head', phase: R(), turn: R.range(0, TAU), leaf: rule.leaf, cup: rule.cupLeaf });
+      }
+    } else if (rule.type === 'blobs') {       // low-poly: each leaf mass one faceted lump
+      for (const [ai, at] of (rule.on || []).entries()) for (const A of on(at.tag)) {
+        const R = stream(hash(seed, 67, ri, A.id, ai)); let p = pointOn(A, at.t ?? 1); if (at.up) p = add(p, [0, at.up, 0]);
+        F.blobs.push({ p, r: rng(rule.r, R) * (at.s ?? 1) * (0.5 + 0.5 * A.cg), flat: rule.flat ?? 0.8, key: hash(A.id, ai), leaf: rule.leaf });
+      }
+    } else if (rule.type === 'cones') {       // low-poly conifer: faceted skirts stacked up the trunk, each over the top of the one below
+      const n = Math.max(2, Math.round(rule.n * lerp(0.5, 1, share)));
+      for (let i = 0; i < n; i++) { const f = i / (n - 1); F.cones.push({ y: lerp(rule.y[0], rule.y[1], f), r: lerp(rule.radius[0], rule.radius[1], f) * R0.range(0.92, 1.08), h: lerp(rule.h[0], rule.h[1], f), sides: rule.sides ?? 7, turn: R0.range(0, TAU), key: hash(seed, 73, i), leaf: rule.leaf }); }
     } else if (rule.type === 'armour') {      // old leaf bases round a trunk, placed by the golden angle, each a raised wedge
       for (const A of on(rule.on)) {
         const R = stream(hash(seed, 43, ri, A.id)), n = Math.round(rule.n * (0.25 + 0.75 * A.lenK)), a0 = R.range(0, TAU), yk = Math.sqrt(0.3 + 0.7 * A.lenK);          // (a young trunk: fewer, smaller bases)
         for (let k = 0; k < n; k++) {
           const f = (k + 0.5) / n, t = lerp(rule.t[0], rule.t[1], f);
-          F.shingles.push({ ax: A, t, az: a0 + k * GOLDEN, w: rng(rule.w, R) * yk, h: rng(rule.h, R) * yk * (1 + (rule.topGrow ?? 0) * smooth(0.8, 1, f)), lift: rng(rule.lift, R) * yk * (1 + (rule.topLift ?? 0) * smooth(0.75, 1, f)), tilt: lerp(rule.tilt?.[0] ?? 0.5, rule.tilt?.[1] ?? 0.5, f), order: R() * (0.4 + 0.6 * (k % 3) / 2), tone: R(), wood: rule.wood });
+          F.shingles.push({ ax: A, t: clamp(t + R.range(-0.6, 0.6) / n, rule.t[0], rule.t[1]), az: a0 + k * GOLDEN + R.range(-0.3, 0.3), w: rng(rule.w, R) * yk * R.range(0.75, 1.3), h: rng(rule.h, R) * yk * R.range(0.75, 1.35) * (1 + (rule.topGrow ?? 0) * smooth(0.8, 1, f)), lift: rng(rule.lift, R) * yk * (1 + (rule.topLift ?? 0) * smooth(0.75, 1, f)), tilt: lerp(rule.tilt?.[0] ?? 0.5, rule.tilt?.[1] ?? 0.5, f) + R.range(-0.15, 0.2), order: R() * (0.4 + 0.6 * (k % 3) / 2), tone: R(), wood: rule.wood });
         }
       }
     }
@@ -377,18 +408,18 @@ function profileAt(profile, f) {
 
 // ------------------------------------------------------------------ light, the Golden Line's way: the crown as one lump
 // a normal that points out of the whole crown and out of its own clump, never along the card
-function crownNormal(p, crown, clumpC, faceN) {
-  let out = mul(norm(inCrown(p, crown)), crown.outer ?? 0.62);
-  if (clumpC) out = mad(out, norm(sub(p, clumpC)), 0.5);
+function crownNormal(p, crown, clumpC, faceN, lump) {
+  let out = mul(norm(inCrown(p, crown)), (crown.outer ?? 0.62) * (lump ? 0.7 : 1));
+  if (clumpC) out = mad(out, norm(sub(p, clumpC)), lump ? 1.0 : 0.5);          // (a lump is lit as a lump: its own top bright, its own underside dark)
   const n = dot(faceN, out) < 0 ? mul(faceN, -1) : faceN;
-  out = mad(out, n, 0.22); out[1] += 0.12;
+  out = mad(out, n, lump ? 0.1 : 0.22); out[1] += 0.12;
   return norm(out);
 }
 // [how dark inside and low down, how far out toward the crown's edge]
-function crownShade(p, crown, clumpC) {
+function crownShade(p, crown, clumpC, lump) {
   const rn = len(inCrown(p, crown)), radial = smooth(0.22, 1.02, rn), height = smooth(crown.c[1] - crown.r[1], crown.c[1] + crown.r[1] * 0.6, p[1]);
   let ao = (0.2 + 0.8 * radial) * (0.55 + 0.45 * height);
-  if (clumpC) ao *= 0.74 + 0.26 * (norm(sub(p, clumpC))[1] * 0.5 + 0.5);
+  if (clumpC) { const ny = norm(sub(p, clumpC))[1]; ao *= lump ? 0.42 + 0.58 * smooth(-0.75, 0.45, ny) : 0.74 + 0.26 * (ny * 0.5 + 0.5); }
   return [Math.min(1, ao * 1.12), smooth(0.55, 1.0, rn)];
 }
 
@@ -409,9 +440,9 @@ function emitTube(geo, ax, sides, segShare, recipe) {
   if (nseg < pts.length - 1 || tEnd < 1) { const P = [], Rr = []; for (let i = 0; i <= nseg; i++) { const t = i / nseg * tEnd; P.push(pointOn(ax, t)); Rr.push(radiusOn(ax, t)); } pts = P; rad = Rr; }
   // the root flare: a stem that stands on the ground widens into it over its bottom few hand-widths, with root bumps on a
   // thick one, and goes a little way under, so no trunk meets the ground like a pipe
-  let flareRings = 0; const roots = rule.roots ?? (rule.ribs ? 0 : 4), flare = rule.flare ?? (ax.level === 0 ? 1.32 : 1.15);
+  let flareRings = 0; const roots = rule.roots ?? (rule.ribs ? 0 : 5), flare = rule.flare ?? (ax.level === 0 ? 1.7 : 1.25);
   if (!ax.parent && flare > 1 && pts[0][1] < 0.05 && rad[0] > 0.012) {
-    const r0 = rad[0], T0 = norm(sub(pts[1], pts[0])), first = len(sub(pts[1], pts[0])), hF = Math.min((rule.flareH ?? 2.8) * r0, first * 0.8), base = pts[0], steps = [[-0.14, 1], [0.2, 0.5], [0.52, 0.16]];
+    const r0 = rad[0], T0 = norm(sub(pts[1], pts[0])), first = len(sub(pts[1], pts[0])), hF = Math.min((rule.flareH ?? 3.6) * r0, first * 0.85), base = pts[0], steps = [[-0.14, 1], [0.16, 0.56], [0.5, 0.18]];
     pts = [...steps.map(([u]) => mad(base, T0, u * hF)), mad(base, T0, hF), ...pts.slice(1)];
     rad = [...steps.map(([, k]) => r0 * (1 + (flare - 1) * k)), lerp(r0, rad[1], hF / first), ...rad.slice(1)];
     flareRings = 3;
@@ -428,12 +459,12 @@ function emitTube(geo, ax, sides, segShare, recipe) {
     if (i > 0) length += len(sub(pts[i], pts[i - 1]));
     let A = A0, B = B0;
     if (A1) { const k = smooth(wood.blend[0], wood.blend[1], pts[i][1]); A = mix3(A0, A1, k); B = mix3(B0, B1 || B0, k); }
-    const ring = [], v = rule.joints ? (length / total) * rule.joints / 8 : length / vSpan;
+    const tt = length / total, ring = [], v = rule.joints ? (tt + 0.03 * Math.sin(tt * 11 + ax.phase * 20) + 0.014 * Math.sin(tt * 29 + ax.phase * 7)) * rule.joints / 8 : length / vSpan;          // (joints at uneven gaps)
     for (let k = 0; k <= around; k++) {
       const ang = k / around * TAU, dir = add(mul(frame, Math.cos(ang)), mul(side, Math.sin(ang)));
-      let r = rad[i] * (ribs ? 1 - (rule.ribDepth ?? 0.16) * (k % 2 ? 0 : 1) : 1);
-      if (i < flareRings && roots && around >= 7) r *= 1 + [0.42, 0.24, 0.08][i] * Math.pow(Math.max(0, Math.cos(roots * 0.5 * (ang + ax.phase * TAU))), 2);          // (root bumps)
-      ring.push(geo.vert(mad(pts[i], dir, r), dir, bi * 16 + k / around * wraps, v, A, B, C, 1, 0, 0, 0, ax.phase, 1, 2));
+      const rj = ribs ? Math.sin(k * 12.9898 + ax.phase * 78.233) * 43758.5453 : 0; let r = rad[i] * (ribs ? 1 - (rule.ribDepth ?? 0.16) * (k % 2 ? 0 : 0.7 + 0.6 * (rj - Math.floor(rj))) : 1);          // (ribs of uneven depth)
+      if (i < flareRings && roots && around >= 7) r *= 1 + [0.75, 0.34, 0.1][i] * Math.pow(Math.max(0, Math.cos(roots * 0.5 * (ang + ax.phase * TAU))), 3) * (0.6 + 0.4 * Math.sin(ang * 3.1 + ax.phase * 9));          // (root bumps)
+      ring.push(geo.vert(mad(pts[i], dir, r), dir, bi * 16 + k / around * wraps, v + (ribs ? 0.05 * Math.sin(k * 2.4 + ax.phase * 9) : 0), A, B, C, i < flareRings ? [0.5, 0.72, 0.9][i] : 1, 0, 0, 0, ax.phase, 1, 2));          // (darker where it meets the soil)
     }
     rings.push(ring);
   }
@@ -454,14 +485,16 @@ function emitCard(geo, card, crown, scale, cupped, uv, leaf) {
   const { c, r, u } = card, w = card.w * scale, h = card.h * scale, r0 = uv[card.cell], rect = card.flip ? [r0[2], r0[1], r0[0], r0[3]] : r0, faceN = norm(cross(r, u)), [A, B, C] = tones(card.leaf || leaf, card.col), ids = [];
   const addV = (cx, cy, lift) => {
     const p = add(add(mad(c, r, cx * w * 0.5), mul(u, cy * h * 0.5)), mul(faceN, lift));
-    const n = card.conifer ? norm([p[0] * 0.75 / (len([p[0], 0, p[2]]) || 1), 0.62, p[2] * 0.75 / (len([p[0], 0, p[2]]) || 1)]) : crownNormal(p, crown, card.clump, faceN);
-    const [ao, outer] = crownShade(p, crown, card.clump);
+    const n = card.conifer ? norm([p[0] * 0.75 / (len([p[0], 0, p[2]]) || 1), 0.62, p[2] * 0.75 / (len([p[0], 0, p[2]]) || 1)]) : crownNormal(p, crown, card.clump, faceN, card.lump);
+    const [ao, outer] = crownShade(p, crown, card.clump, card.lump);
     return geo.vert(p, n, lerp(rect[0], rect[2], cx * 0.5 + 0.5), lerp(rect[1], rect[3], 0.5 - cy * 0.5), A, B, C, ao * (card.ao ?? 1), outer, 0, card.flutter ?? (0.55 + 0.45 * Math.abs(cx * cy)), card.phase, 0, 3);
   };
+  geo.card = c; geo.face = faceN;
   for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ids.push(addV(cx, cy, 0));
   const cup = cupped ? (card.cup ?? 0) * Math.min(w, h) : 0;
   if (cup === 0) { geo.tri(ids[0], ids[1], ids[2]); geo.tri(ids[0], ids[2], ids[3]); }
   else { const mid = addV(0, 0, cup); for (let i = 0; i < 4; i++) geo.tri(ids[i], ids[(i + 1) % 4], mid); }
+  geo.card = null;
 }
 
 // a conifer branch spray: a drooping roof-shaped strip from the trunk outwards
@@ -487,15 +520,16 @@ function emitSpray(geo, s, crown, segments, widthScale, uv, leaf) {
 function emitFrond(geo, fr, segShare, folded, uv, leaf, step) {
   const ax = fr.ax, rect = uv[fr.cell], n = Math.max(2, step ? step((ax.pts.length - 1) * segShare, ax.phase) : Math.round((ax.pts.length - 1) * segShare)), [A, B, C] = tones(fr.leaf || leaf, fr.col), rows = [];
   for (let i = 0; i <= n; i++) {
-    const t = i / n, p = pointOn(ax, t), T = dirOn(ax, Math.min(0.999, t));
+    const u01 = i / n, t = (fr.from || 0) + (1 - (fr.from || 0)) * u01, p = pointOn(ax, t), T = dirOn(ax, Math.min(0.999, t));
     let S = sideOf(T), N = norm(cross(S, T)); if (N[1] < 0) { N = mul(N, -1); S = mul(S, -1); }
     const ca = Math.cos(fr.roll * (0.4 + t)), sa = Math.sin(fr.roll * (0.4 + t)), S2 = add(mul(S, ca), mul(N, sa)), N2 = add(mul(N, ca), mul(S, -sa));
-    const hw = fr.width * 0.5, fold = folded ? fr.fold : 0, cf = Math.cos(fold), sf = Math.sin(fold), row = [];
+    const hw = fr.width * 0.5 * (fr.solid ? Math.pow(Math.sin(Math.PI * (0.06 + 0.94 * u01)), 0.6) : 1), fold = folded ? fr.fold : 0, cf = Math.cos(fold), sf = Math.sin(fold), row = [];
     const out = norm([p[0] - ax.pts[0][0], 0.001, p[2] - ax.pts[0][2]]);
     for (const j of folded ? [-1, 0, 1] : [-1, 1]) {
       const q = j === 0 ? p : add(mad(p, S2, j * hw * cf), mul(N2, hw * sf));
       const nn = norm(add(add(mul(N2, 0.75), mul(S2, -j * 0.3 * (folded ? 1 : 0))), mul(out, 0.25)));
-      row.push(geo.vert(q, nn, lerp(rect[0], rect[2], t), lerp(rect[1], rect[3], 0.5 + j * 0.5), A, B, C, 1, 1, 0, 0.25 + 0.75 * t * t, ax.phase, 0, 1));
+      row.push(fr.solid ? geo.vert(q, nn, barkIndex('stem') * 16 + 0.5, 0.3, j === 0 ? B : A, j === 0 ? B : A, C, 1, 0, 0, 0.25 + 0.75 * t * t, ax.phase, 1, 2)
+        : geo.vert(q, nn, lerp(rect[0], rect[2], u01), lerp(rect[1], rect[3], 0.5 + j * 0.5), A, B, C, 1, 1, 0, 0.25 + 0.75 * t * t, ax.phase, 0, 1));
     }
     rows.push(row);
   }
@@ -532,6 +566,7 @@ function emitFan(geo, fan, sides, uv, leaf) {
 function emitCross(geo, cr, steps, uv, leaf) {
   const rect = subRect(uv[cr.cell], cr.sub), [A, B, C] = tones(cr.leaf || leaf, cr.col), d = cr.d, S0 = sideOf(d), B0 = cross(d, S0);
   const right = add(mul(S0, Math.cos(cr.yaw)), mul(B0, Math.sin(cr.yaw))), fwd = cross(right, d), rows = [];
+  if (cr.brush) { geo.card = mad(cr.p, d, cr.h * (0.5 - cr.sink)); geo.face = fwd; }          // (a needle tuft swings to face the viewer, like a leaf card)
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, p = add(mad(cr.p, d, cr.h * t - cr.sink * cr.h), mul(fwd, (cr.off || 0) + cr.lean * cr.h * t * t)), row = [];
     const nn = cr.nrm || norm(add(mul(d, cr.up), mul(fwd, (1 - cr.up) * (1 + 0.25 * t))));          // (up: 1 = lit like the ground it stands on)
@@ -539,6 +574,7 @@ function emitCross(geo, cr, steps, uv, leaf) {
     rows.push(row);
   }
   for (let i = 0; i < steps; i++) { const a = rows[i][0], b = rows[i][1], c = rows[i + 1][0], e = rows[i + 1][1]; geo.tri(a, b, c); geo.tri(b, e, c); }
+  geo.card = null;
 }
 
 // a flower head: a slightly cupped card facing along `d`, and a second picture behind it
@@ -561,21 +597,50 @@ function emitShingle(geo, sh, recipe, sides) {
   const S0 = sideOf(d), B0 = cross(d, S0), out = add(mul(S0, Math.cos(sh.az)), mul(B0, Math.sin(sh.az))), tan = cross(d, out);
   const k = 0.82 + 0.3 * sh.tone, A = rgb(wood.scaleA || wood.a).map((v) => clamp(v * k, 0, 255)), B = rgb(wood.scaleB || wood.b).map((v) => clamp(v * k, 0, 255)), cut = rgb(wood.cut || '#b89a6a').map((v) => clamp(v * k, 0, 255)), C = [0, 0, 0];
   const base = mad(p0, out, r * 0.94), hw = sh.w * 0.5, upv = add(mul(d, Math.cos(sh.tilt)), mul(out, Math.sin(sh.tilt)));
-  const bl = mad(base, tan, -hw), br = mad(base, tan, hw), top = mad(base, upv, sh.h), tl = mad(mad(top, tan, -hw * 0.72), out, sh.lift), tr = mad(mad(top, tan, hw * 0.72), out, sh.lift);
-  const il = mad(mad(top, tan, -hw * 0.6), out, -r * 0.04), ir = mad(mad(top, tan, hw * 0.6), out, -r * 0.04);
-  const nf = norm(add(mul(out, 0.85), mul(d, -0.5))), u0 = bi * 16 + sh.tone * 0.5, v0 = sh.tone * 3;
+  // a diamond: its point low on the trunk, widest half-way up and standing off it, its top standing off most (the cut end, paler)
+  const nf = norm(add(mul(out, 0.85), mul(d, -0.5))), u0 = bi * 16 + sh.tone * 0.5, v0 = sh.tone * 3, mixc = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
   const V = (p, n, u, v, a, b, ao) => geo.vert(p, n, u, v, a, b, C, ao, 0, 0, 0, 0.5, 1, 2);
-  const a = V(bl, nf, u0, v0, A, B, 0.55), b = V(br, nf, u0 + 0.3, v0, A, B, 0.55), c = V(tr, nf, u0 + 0.3, v0 + 0.05, A, B, 1), e = V(tl, nf, u0, v0 + 0.05, A, B, 1);
-  geo.tri(a, b, c, true); geo.tri(a, c, e, true);
-  if (sides) {          // the cut end on top, lighter, and the two cheeks
-    const nt = norm(add(mul(d, 0.9), mul(out, 0.3))), t0 = V(tl, nt, u0, v0, cut, cut, 1), t1 = V(tr, nt, u0 + 0.2, v0, cut, cut, 1), t2 = V(ir, nt, u0 + 0.2, v0 + 0.02, cut, cut, 0.6), t3 = V(il, nt, u0, v0 + 0.02, cut, cut, 0.6);
-    geo.tri(t0, t1, t2, true); geo.tri(t0, t2, t3, true);
-    const sl = V(bl, mul(tan, -1), u0, v0, A, B, 0.4), sl2 = V(tl, mul(tan, -1), u0, v0 + 0.05, A, B, 0.8), sl3 = V(il, mul(tan, -1), u0 + 0.1, v0 + 0.05, A, B, 0.4);
-    const sr = V(br, tan, u0, v0, A, B, 0.4), sr2 = V(tr, tan, u0, v0 + 0.05, A, B, 0.8), sr3 = V(ir, tan, u0 + 0.1, v0 + 0.05, A, B, 0.4);
-    geo.tri(sl, sl2, sl3, true); geo.tri(sr, sr3, sr2, true);
+  const mid = mad(base, upv, sh.h * 0.5), a = V(mad(base, upv, -sh.h * 0.15), nf, u0 + 0.15, v0, A, B, 0.42), b = V(mad(mad(mid, tan, hw), out, sh.lift * 0.7), nf, u0 + 0.3, v0 + 0.03, A, B, 0.85);
+  const c = V(mad(mad(base, upv, sh.h), out, sh.lift), nf, u0 + 0.15, v0 + 0.06, mixc(A, cut), mixc(B, cut), 1), e = V(mad(mad(mid, tan, -hw), out, sh.lift * 0.7), nf, u0, v0 + 0.03, A, B, 0.85);
+  geo.tri(a, b, c, true); geo.tri(a, c, e, true); void sides;
+}
+// a flower with depth (see the 'flower' rule): petals, each a small card tilted its own way; a raised middle; a green cup behind
+function emitFlower(geo, fl, d, uv, leaf, recipe) {
+  const D = fl.d, S = sideOf(D), U = cross(D, S), R = fl.size / 2, rd = R * fl.disc, c = mad(fl.p, D, fl.size * 0.17),          // (the head stands forward of its stalk's end, on the cup, so the petals that tilt back clear the stalk)
+  [A, B, C] = tones(fl.leaf || leaf, null);
+  const n = Math.max(5, Math.round(fl.petals * lerp(0.5, 1, d))), pr = uv[fl.petalCell], px = [lerp(pr[0], pr[2], 0.03), pr[1], lerp(pr[0], pr[2], 0.47), pr[3]], dr = uv[fl.discCell], dirAt = (a) => add(mul(S, Math.cos(a)), mul(U, Math.sin(a)));
+  for (let i = 0; i < n * fl.rings; i++) {
+    const ring = Math.floor(i / n), a = fl.turn + (i + ring * 0.5) / n * TAU, o = dirAt(a), t = cross(D, o), back = (i % 2 ? 0.16 : -0.04) + ring * 0.2 + 0.1 * Math.sin(i * 2.3 + fl.phase * 9), hw = Math.PI * R / n * (fl.rings > 1 ? 1.05 : 1.5), nn = norm(add(D, mul(o, 0.35)));
+    const b0 = mad(c, o, rd * 0.75), tip = add(mad(c, o, R * (1 - 0.08 * ring)), mul(D, -R * back)), v = (p, u, vv) => geo.vert(p, nn, lerp(px[0], px[2], u), lerp(px[3], px[1], vv), A, B, C, 1, 1, 0, 0.3, fl.phase, 0, 1);
+    const q0 = v(mad(b0, t, -hw * 0.6), 0, 0), q1 = v(mad(b0, t, hw * 0.6), 1, 0), q2 = v(mad(tip, t, hw), 1, 1), q3 = v(mad(tip, t, -hw), 0, 1);
+    geo.tri(q0, q1, q2); geo.tri(q0, q2, q3);
+  }
+  const k = 6, cu = (dr[0] + dr[2]) / 2, cv = (dr[1] + dr[3]) / 2, ru = (dr[2] - dr[0]) * 0.19, rv = (dr[3] - dr[1]) * 0.19, top = geo.vert(mad(c, D, fl.size * 0.1), D, cu, cv, A, B, C, 1, 1, 0, 0.1, fl.phase, 0, 1), ring = [];
+  for (let i = 0; i < k; i++) { const a = i / k * TAU, o = dirAt(a); ring.push(geo.vert(mad(c, o, rd), norm(add(D, mul(o, 0.7))), cu + Math.cos(a) * ru, cv + Math.sin(a) * rv, A, B, C, 0.75, 1, 0, 0.1, fl.phase, 0, 1)); }
+  for (let i = 0; i < k; i++) geo.tri(top, ring[i], ring[(i + 1) % k]);
+  if (d > 0.25) {          // the cup of green bracts behind, a solid faceted cone from the stalk's end
+    const bi = barkIndex('stem'), cup = fl.cup || recipe.wood || {}, G1 = rgb(cup.a || '#3f6a2a'), G2 = rgb(cup.b || '#6fa238'), Z = [0, 0, 0], apex = geo.vert(mad(fl.p, D, -fl.size * 0.03), mul(D, -1), bi * 16 + 0.5, 0.3, G1, G1, Z, 0.55, 0, 0, 0, fl.phase, 1, 2), rr = [];
+    for (let i = 0; i < k; i++) { const o = dirAt(i / k * TAU); rr.push(geo.vert(add(mad(c, o, rd * 1.22), mul(D, -fl.size * 0.02)), norm(add(mul(D, -0.6), o)), bi * 16 + 0.5, 0.3, i % 2 ? G1 : G2, G2, Z, 0.9, 0, 0, 0, fl.phase, 1, 2)); }
+    for (let i = 0; i < k; i++) geo.tri(apex, rr[(i + 1) % k], rr[i], true);
   }
 }
-
+// low-poly: a leaf mass as one faceted lump (a twenty-sided ball, pulled about), each face its own flat tone
+const ICO_V = (() => { const t = (1 + Math.sqrt(5)) / 2; return [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(norm); })();
+const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+function facet(geo, P, leaf, key, lift) {          // one flat face, lighter the more it looks up
+  const n = norm(cross(sub(P[1], P[0]), sub(P[2], P[0]))), R = stream(key), k = (0.72 + 0.4 * Math.max(0, n[1]) + (lift || 0)) * R.range(0.92, 1.08), [A, B] = tones(leaf, [R.range(-1, 1), 0]);
+  const col = mix3(A, B, 0.35 + 0.4 * Math.max(0, n[1])).map((v) => clamp(v * k, 0, 255)), bi = barkIndex('stem'), ids = P.map((p) => geo.vert(p, n, bi * 16 + 0.5, 0.3, col, col, [0, 0, 0], 1, 0, 0, 0, 0.5, 1, 2));
+  geo.tri(ids[0], ids[1], ids[2], true);
+}
+function emitBlob(geo, b, leaf) {
+  const R = stream(b.key), V = ICO_V.map((v) => { const k = b.r * R.range(0.8, 1.2); return [b.p[0] + v[0] * k, b.p[1] + v[1] * k * b.flat, b.p[2] + v[2] * k]; });
+  ICO_F.forEach((f, i) => facet(geo, [V[f[0]], V[f[1]], V[f[2]]], b.leaf || leaf, hash(b.key, i)));
+}
+function emitCone(geo, c, leaf) {
+  const R = stream(c.key), apex = [R.range(-0.05, 0.05) * c.r, c.y + c.h, R.range(-0.05, 0.05) * c.r], ring = [];
+  for (let i = 0; i < c.sides; i++) { const a = c.turn + i / c.sides * TAU, r = c.r * R.range(0.84, 1.14); ring.push([Math.cos(a) * r, c.y - c.h * R.range(0.0, 0.14), Math.sin(a) * r]); }
+  for (let i = 0; i < c.sides; i++) facet(geo, [apex, ring[(i + 1) % c.sides], ring[i]], c.leaf || leaf, hash(c.key, i));
+}
 // Everything drawn at detail d (0..1). Counting only, when geo.counting.
 function emitAll(geo, sk, d, uv) {
   const { recipe, ax, F, crown } = sk, leaf = recipe.leaf || {}, low = recipe.low;
@@ -605,13 +670,16 @@ function emitAll(geo, sk, d, uv) {
   const keepX = lerp(0.1, 1, Math.pow(d, 1.3)), growX = Math.min(1.5, Math.pow(keepX, -0.3));          // (needle shoots: fewer and bigger as the detail drops)
   for (const c of F.crosses) {
     if (c.brush) { if (c.order >= keepX) continue; emitCross(geo, growX > 1.01 ? { ...c, w: c.w * growX, h: c.h * growX } : c, 1, uv, leaf); continue; }
-    if (c.order > 0.5 && d < 0.2 && F.crosses.length > 2) continue;
+    if (c.collar ? d < 0.42 : c.order > 0.5 && d < 0.2 && F.crosses.length > 2) continue;
     emitCross(geo, c, clamp(step(crossSteps, c.order * 0.31 + 0.2), 1, 3), uv, leaf);
   }
   geo.noFade = true;
   const cupFaces = smooth(0.25, 0.8, d);
   for (const f of F.faces) emitFace(geo, f, frac(f.phase * 3.1) < cupFaces, uv, leaf);
+  for (const f of F.flowers) emitFlower(geo, f, d, uv, leaf, recipe);
   geo.noFade = false;
+  for (const b of F.blobs) emitBlob(geo, b, leaf);
+  for (const c of F.cones) emitCone(geo, c, leaf);
   const keepSh = smooth(0.15, 0.9, d);
   const cheekShare = smooth(0.4, 0.85, d);
   for (const s of F.shingles) { if (s.order >= keepSh) continue; emitShingle(geo, s, recipe, frac(s.tone * 5.3) < cheekShare); }
@@ -702,7 +770,7 @@ export function growPlant(recipe, opts = {}) {
   const nor = new Int8Array(n * 3); for (let i = 0; i < n * 3; i++) nor[i] = Math.round(clamp(geo.nor[i], -1, 1) * 127);
   const S = sk.size, cr = sk.crown;
   return {
-    position: new Float32Array(pos), normal: nor, uv: new Float32Array(geo.uv), colA: new Uint8Array(geo.a), colB: new Uint8Array(geo.b), colC: new Uint8Array(geo.c), wind: new Uint8Array(geo.w),
+    position: new Float32Array(pos), normal: nor, uv: new Float32Array(geo.uv), card: new Float32Array(geo.cc), face: new Int8Array(geo.cf.map((v) => Math.round(clamp(v, -1, 1) * 127))), colA: new Uint8Array(geo.a), colB: new Uint8Array(geo.b), colC: new Uint8Array(geo.c), wind: new Uint8Array(geo.w),
     index: n > 65535 ? new Uint32Array(geo.idx) : new Uint16Array(geo.idx), triangles: geo.tris, vertices: n, height: H, radius: rad, floor: yMin,
     crown: { c: mul(cr.c, S), r: mul(cr.r, S) }, detail, growth, seed, size: S,
     stats: { full, wood: geo.woodTris, leaf: geo.tris - geo.woodTris, cards: sk.F.cards.length, axes: sk.ax.all.length },
@@ -723,12 +791,12 @@ export function checkRecipe(recipe, cells = packCells().uv) {
     if (a.tube !== false) { if (!bark) bad.push('Axis "' + a.tag + '" has no bark.'); else try { barkIndex(bark); } catch (e) { bad.push(e.message + '.'); } }
     tags.add(a.tag);
   }
-  const TYPES = ['clumps', 'heart', 'tiers', 'brush', 'frond', 'leaves', 'fans', 'cross', 'face', 'armour'];
+  const TYPES = ['clumps', 'heart', 'tiers', 'brush', 'frond', 'leaves', 'fans', 'cross', 'face', 'flower', 'blobs', 'cones', 'armour'];
   for (const [i, f] of (recipe.foliage || []).entries()) {
     if (!TYPES.includes(f.type)) { bad.push('Foliage ' + (i + 1) + ' has an unknown type "' + f.type + '".'); continue; }
-    const used = [...(f.cells || []), f.cell, f.coreCell, f.back && f.back.cell, f.type === 'clumps' && f.backing !== false ? f.backCell || 'dense' : null].filter(Boolean);
+    const used = [...(f.cells || []), f.cell, f.coreCell, f.back && f.back.cell, f.type === 'clumps' && f.backing !== false ? f.backCell || 'dense' : null, f.type === 'flower' ? f.petalCell || 'cone' : null, f.type === 'flower' ? f.discCell || 'head' : null].filter(Boolean);
     for (const c of used) if (!cells[c]) bad.push('Foliage ' + (i + 1) + ' (' + f.type + ') uses a leaf picture "' + c + '" that does not exist.');
-    const ons = f.type === 'clumps' || f.type === 'brush' ? (f.on || []).map((o) => o.tag) : f.on ? [f.on] : [];
+    const ons = f.type === 'clumps' || f.type === 'brush' || f.type === 'blobs' ? (f.on || []).map((o) => o.tag) : f.on ? [f.on] : [];
     for (const t of ons) if (!tags.has(t)) bad.push('Foliage ' + (i + 1) + ' (' + f.type + ') grows on "' + t + '", which is not an axis.');
     if ((f.type === 'heart' || f.type === 'tiers') && !recipe.crown) bad.push('Foliage ' + (i + 1) + ' (' + f.type + ') needs the recipe to give a crown.');
   }
@@ -737,6 +805,6 @@ export function checkRecipe(recipe, cells = packCells().uv) {
 // the leaf pictures a recipe uses (so a page can pack an atlas of only what it needs)
 export function cellsOf(recipe) {
   const out = new Set();
-  for (const f of recipe.foliage || []) for (const c of [...(f.cells || []), f.cell, f.coreCell, f.back && f.back.cell, f.type === 'clumps' && f.backing !== false ? f.backCell || 'dense' : null]) if (c) out.add(c);
+  for (const f of recipe.foliage || []) for (const c of [...(f.cells || []), f.cell, f.coreCell, f.back && f.back.cell, f.type === 'clumps' && f.backing !== false ? f.backCell || 'dense' : null, f.type === 'flower' ? f.petalCell || 'cone' : null, f.type === 'flower' ? f.discCell || 'head' : null]) if (c) out.add(c);
   return [...out];
 }

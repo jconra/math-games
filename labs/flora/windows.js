@@ -106,7 +106,7 @@ export function makeMenus({ items, store = 'floralab.windows.v1', onOpen = () =>
     save();
   }
   requestAnimationFrame(() => {
-    if (kept.master) place(master, kept.master[0], kept.master[1]);
+    if (kept.master) place(master, kept.master[0], innerWidth < 720 ? Math.max(kept.master[1], top() + GAP) : kept.master[1]);          // (on a phone the top strip is the full width: the menu never starts over it)
     else place(master, innerWidth - master.offsetWidth - GAP, innerWidth < 720 ? top() + GAP : GAP);
     for (const id of kept.open || []) if (items.some((i) => i.id === id)) open(id, true);
   });
