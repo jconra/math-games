@@ -129,6 +129,14 @@ test('the stand reaches the ground; an overshot wheel clears the tail water, an 
   for (const [k, p] of Object.entries(PRESETS)) {
     const S = settle(p.s), Z = sizes(S), ground = flatGround(Z), b = buildAll(S, { ground });
     let low = Infinity; for (let i = 1; i < b.stand.pos.length; i += 3) low = Math.min(low, b.stand.pos[i]);
+    // (stone piers are laid in the page by the Stone Lab's wall maker: here, their feet and tops)
+    for (const p of b.stand.piers || []) {
+      low = Math.min(low, p.by);
+      assert.ok(p.bx > p.tx && p.hzb > p.hz, k + ': the piers are wider at the foot');
+      assert.ok(Math.abs(p.zc) - p.hzb > Z.sideOut + 0.05, k + ': the piers stand clear of the turning wheel');
+      assert.ok(Math.abs(Math.abs(p.zc) - Z.zb) < p.hz, k + ': the bearing sits on its pier');
+      assert.ok(p.top < Z.axleY - Z.journalR, k + ': the pier\'s top is under the bearing');
+    }
     assert.ok(low <= 0.35, `${k}: the stand goes down to the ground (${low.toFixed(2)})`);
     const bottom = Z.axleY - Z.R - Z.reach;
     if (S.kind === 'overshot') assert.ok(bottom > 0.1, k + ' clears the water');

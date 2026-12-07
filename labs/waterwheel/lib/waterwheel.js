@@ -3,7 +3,8 @@
 //   const W = makeWaterWheel({ kind: 'overshot', diameter: 5 }, { ground: (x, z) => y });   // or PRESETS.mill.s
 //   scene.add(W.group); W.group.position.set(...);                        // y = 0 in the group is the tail water's surface
 //   each frame: W.update(dt);       when done: W.dispose()
-// Four draw calls: the turning wheel, the stand with its trough, the water's cards, the water in the buckets. The wood
+// Four draw calls: the turning wheel, the stand with its trough, the water's cards, the water in the buckets (five with
+// stone piers: both piers are one more mesh, laid stone by stone with Mathwood's Stone Lab wall maker, piers.js). The wood
 // and the stand share one material and one painted sheet (the windmill's boards, end grain, iron, rope, bark, stone).
 // W.look({ age, wet, moss }) changes the wear without building again. W.info: triangles, draws, turns a minute.
 import * as THREE from 'three';
@@ -11,6 +12,7 @@ import { buildAll, WGeo, TILE, ribbon } from './build.js';
 import { makeSim } from './sim.js';
 import { turning, water } from './rules.js';
 import { paintAtlas, paintWater } from './paint.js';
+import { makePiers, stoneLook } from './piers.js';
 
 // ── the shared pictures and materials (made once for the page, shared by every wheel on it) ──
 let SHARED = null;
@@ -93,13 +95,17 @@ function fillW(geo, w) {
   return ni / 3;
 }
 
+export { stoneReady } from './piers.js';
+
 export function makeWaterWheel(settings = {}, { ground = null, shadows = true, detail = null } = {}) {
   const t0 = performance.now();
   const B = buildAll(settings, { ground, detail }), { S, Z } = B, M = shared();
   const group = new THREE.Group(); group.name = 'water wheel';
   const wheel = new THREE.Mesh(toGeo(B.wheel), M.wood); wheel.name = 'wheel'; wheel.position.y = Z.axleY;
   const stand = new THREE.Mesh(toGeo(B.stand), M.wood); stand.name = 'stand';
-  for (const m of [wheel, stand]) { m.castShadow = shadows; m.receiveShadow = shadows; group.add(m); }
+  // stone piers: laid stone by stone with Mathwood's Stone Lab wall maker, both in one mesh (piers.js)
+  const piers = B.stand.piers ? makePiers(S, B.stand.piers) : null;
+  for (const m of [wheel, stand, piers && piers.mesh]) if (m) { m.castShadow = shadows; m.receiveShadow = shadows; group.add(m); }
   const cards = new THREE.Mesh(toWGeo(B.water), M.water); cards.name = 'water'; cards.renderOrder = 2;
   if (B.water.triangles) group.add(cards);
   // the water in the buckets and the spill under them: written every frame
@@ -128,10 +134,10 @@ export function makeWaterWheel(settings = {}, { ground = null, shadows = true, d
   }
   if (S.water) writeLive();
 
-  const tris = { wheel: B.wheel.triangles, stand: B.stand.triangles, water: B.water.triangles };
+  const tris = { wheel: B.wheel.triangles, stand: B.stand.triangles, water: B.water.triangles, piers: piers ? piers.triangles : 0 };
   const info = {
-    S, Z, detail: B.k.d, triangles: tris.wheel + tris.stand + tris.water, parts: tris, rpm: T.rpm, rim: T.rim, driving: T.driving,
-    flow: W, draws: 2 + (B.water.triangles ? 1 : 0) + (S.water && Z.K.buckets ? 1 : 0), ms: 0, paintMs: M.ms, outer: B.stand.outer,
+    S, Z, detail: B.k.d, triangles: tris.wheel + tris.stand + tris.water + tris.piers, parts: tris, stones: piers ? piers.stones : 0, piersMs: piers ? piers.ms : 0, rpm: T.rpm, rim: T.rim, driving: T.driving,
+    flow: W, draws: 2 + (piers ? 1 : 0) + (B.water.triangles ? 1 : 0) + (S.water && Z.K.buckets ? 1 : 0), ms: 0, paintMs: M.ms, outer: B.stand.outer,
     get liveTriangles() { return liveTris; },
   };
   info.ms = performance.now() - t0;
@@ -143,7 +149,7 @@ export function makeWaterWheel(settings = {}, { ground = null, shadows = true, d
       sim.step(dt); wheel.rotation.z = sim.angle;
       if (S.water && Z.K.buckets) writeLive();
     },
-    look({ age, wet, moss } = {}) { if (age != null) M.U.uAge.value = age; if (wet != null) M.U.uWet.value = wet; if (moss != null) M.U.uMoss.value = moss; },
-    dispose() { for (const m of [wheel, stand, cards, live]) m.geometry.dispose(); group.clear(); },
+    look({ age, wet, moss } = {}) { if (age != null) M.U.uAge.value = age; if (wet != null) M.U.uWet.value = wet; if (moss != null) M.U.uMoss.value = moss; if (piers) stoneLook({ moss: M.U.uMoss.value, wet: M.U.uWet.value }); },
+    dispose() { for (const m of [wheel, stand, cards, live, piers && piers.mesh]) if (m) m.geometry.dispose(); group.clear(); },
   };
 }
