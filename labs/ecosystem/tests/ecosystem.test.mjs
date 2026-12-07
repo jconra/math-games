@@ -11,7 +11,7 @@ import { founder, inherit, distance } from '../genetics.js?v=10';
 import { tableWith } from '../costs.js?v=10';
 import * as C from '../costs.js?v=10';
 import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=10';
-import { CAUSES } from '../behaviour.js?v=10';
+import { CAUSES, gapOf } from '../behaviour.js?v=10';
 import { kindIndex } from '../species.js?v=10';
 import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=10';
 import { findSplit, yearly } from '../lineage.js?v=10';
@@ -698,4 +698,40 @@ test('two grown males without ground pair up when they meet, and one joins the o
   const on = pair(), off = pair({ pairUp: 0 });
   assert.ok(on.paired, 'they paired'); assert.ok(on.joined, 'and hunt together');
   assert.ok(!off.paired && !off.joined, 'with the rule off they did neither');
+});
+
+// ---------------------------------------------------------------- round four: males contest by strength ----
+// (a holder at home, and a grown male of his kind walking onto his ground; `tweak` changes the intruder)
+function contestScene(costs, intruder = {}, holder = {}) {
+  const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9);
+  const A = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 }, genes: { territory: 0.35, ...holder } }); A.energy = A.eMax; A.water = 1; A.tired = 0; day(sim); run(sim, 12);
+  A.x = x; A.y = y; A.state = 0; A.tired = 0; A.energy = A.eMax; A.water = 1; A.thinkAt = sim.tick;
+  const B = put(sim, 'tyrant', x + 70, y, 1, { set: { sex: 0 }, genes: intruder }); B.energy = B.eMax; B.water = 1; B.tired = 0; B.homeX = x + 70; B.homeY = y;
+  const h0 = [A.health, B.health]; let showed = false, fought = false;
+  run(sim, 80, () => { if (A.state === 20) showed = true; if (A.state === 21) fought = true; return (A.state === 6 && A.why === 20) || (B.state === 6 && B.why === 20) || !A.alive || !B.alive; });
+  const Y = sim.tally[A.k];
+  return { A, B, showed, fought, shown: Y.contestsShown, blows: Y.contestsFought, hurt: [h0[0] - A.health, h0[1] - B.health], scars: A.scars + B.scars, loser: B.state === 6 || !B.alive ? B : A };
+}
+test('contests: a plainly weaker male gives way at the show without a blow; two well matched males fight, with injuries from their own weapon', () => {
+  const plain = contestScene({}, { attack: 0.15, size: 0.66 }), matched = contestScene({}, {}, {});
+  assert.ok(plain.showed, 'they sized each other up'); assert.equal(plain.shown, 1, 'and it ended there'); assert.ok(!plain.fought && plain.hurt[0] === 0 && plain.hurt[1] === 0, 'without a blow');
+  assert.equal(plain.loser, plain.B, 'the weaker gave way');
+  assert.ok(matched.fought && matched.blows === 1, 'well matched, they fought'); assert.ok(matched.hurt[0] + matched.hurt[1] > 0.05, 'and the blows were real: health lost ' + (matched.hurt[0] + matched.hurt[1]).toFixed(2));
+  assert.ok(Math.hypot(matched.loser.homeX - (matched.loser === matched.A ? matched.B : matched.A).ground.x, matched.loser.homeY - (matched.loser === matched.A ? matched.B : matched.A).ground.y) > 100, 'the loser is driven off the ground (and if he held it, it is the winner\'s)');
+});
+test('contests: how plain a difference must be is inherited: a cautious male gives way where a bold one stands and fights', () => {
+  const T = tableWith({}), sim = { T }, g = (b, c) => ({ g: (() => { const v = new Float32Array(40); v[G.boldness] = b; v[G.caution] = c; return v; })() });
+  assert.ok(gapOf(sim, g(0.95, 0.05)) > 2 * gapOf(sim, g(0.05, 0.95)), 'the bold stand against a wider gap');
+  const shy = contestScene({}, { attack: 0.6, boldness: 0.05, caution: 0.95 }), bold = contestScene({}, { attack: 0.6, boldness: 0.98, caution: 0.02 });
+  assert.equal(shy.shown, 1, 'a little weaker and cautious: he gave way at the show'); assert.ok(bold.fought, 'as weak but bold: he fought');
+});
+test('contests: with the rule off it is the old shove; a male challenges another that a ready female is going to', () => {
+  const old = contestScene({ rivalBlows: 0 });
+  assert.ok(!old.showed && old.shown === 0 && old.blows === 1, 'the old rule: one shove, no show');
+  // (a ready female courting one male, a second male close by: he challenges the first)
+  const sim = stage(), [x, y] = landSpot(sim, 9); sim.tick = 12;
+  const F = put(sim, 'runner', x, y, 1, { set: { sex: 1 } }), M1 = put(sim, 'runner', x + 60, y, 1, { set: { sex: 0 } }), M2 = put(sim, 'runner', x + 90, y + 30, 1, { set: { sex: 0 } });
+  for (const a of [F, M1, M2]) { a.energy = a.eMax; a.water = 1; a.tired = 0; } F.lastBred = -1e9; M1.g[G.display] = 1; M2.g[G.display] = 0; M1.show = 1; M2.show = 0; M2.g[G.attack] = 0.9; M2.strike *= 3;
+  let challenged = false; run(sim, 40, () => { if (M2.target === M1 && (M2.why === 36 || M2.state === 20 || M2.state === 21)) challenged = true; return challenged; });
+  assert.ok(challenged, 'the second male challenged the one she was going to');
 });

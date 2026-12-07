@@ -10,7 +10,7 @@
 // Injuries, sickness and parasites are health.js; this file only asks it what a blow did.
 import { G } from './traits.js?v=10';
 import { TPD, TPY, CELL, DEEP, FORD, POND, LOW, FISH } from './world.js?v=10';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING } from './animals.js?v=10';
+import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT } from './animals.js?v=10';
 import { inherit, distance } from './genetics.js?v=10';
 import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=10';
 import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf } from './runlog.js?v=10';
@@ -34,7 +34,7 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'it smells a carcass', 'it is fed and ready to breed', 'it is young and stays by its mother', 'it has strayed from the herd', 'it has a nest to guard', 'the feeding here is thin',
   'it is setting out to find ground of its own', 'a rival is on its ground', 'it was driven off', 'it is standing by a herd mate under attack', 'it has eaten its fill', 'it remembers water this way',
   'it remembers better feeding this way', 'it smells a nest to raid', 'it is out of breath', 'it lost its prey', 'it is hungry and looking for prey', 'it is following the scent of a herd', 'it is taking food back to its young', 'it is following a herd mate to new ground',
-  'it stays with its family group', 'it keeps with its partner'];
+  'it stays with its family group', 'it keeps with its partner', 'it is sizing up a rival', 'it is fighting a rival', 'it is challenging the male a female is going to'];
 
 export function makeGrid(sim) {
   const w = sim.world, gw = Math.ceil(w.width / BUCKET), gh = Math.ceil(w.height / BUCKET);
@@ -166,7 +166,8 @@ function think(sim, a) {
   const cbx = (x / BUCKET) | 0, cby = (y / BUCKET) | 0; let looked = 0;
   const wantPal = T.pairUp > 0 && a.landless && a.partner === null && adult && a.sex === 0;
   const wantFoster = a.grp !== null && a.momRef === null && a.grow < T.familyYoung && (a.famRef === null || !a.famRef.alive) && (a.eats & B_MEAT) !== 0;
-  let palB = null, palD = 1e9, foster = null, fosterD = 400;
+  let palB = null, palD = 1e9, foster = null, fosterD = 400, woo = null;
+  const wooed = T.rivalBlows > 0 && adult && a.sex === 0 && tick - a.contestAt > TPD && a.energy > 0.3 * a.eMax;
   for (let o = 0; o < RING.length; o += 3) {
     if (looked > LOOK_MOST && RING[o + 2] > 1) break;
     const bx = cbx + RING[o], by = cby + RING[o + 1]; if (bx < bx0 || bx > bx1 || by < by0 || by > by1) continue;
@@ -193,6 +194,9 @@ function think(sim, a) {
         const s = b.show + 0.5 * rng.next() + 0.3 * b.energy / b.eMax - d / 300 - 0.5 * distance(a.g, b.g) / sim.S.genetics.splitDistance;
         if (s > mateS) { mateS = s; mate = b; }
       }
+      // (CONTESTS FOR MATES: a female he can see is going to another male near him; he challenges that male, if he
+      // reckons at a glance he could win)
+      if (wooed && b.sex === 1 && b.state === COURT && b.target !== null && b.target !== a && b.target !== a.partner && b.target.alive && b.target.grow >= 1 && d < see && Math.hypot(b.target.x - x, b.target.y - y) < 120 && power(a) >= power(b.target) * (1 - gapOf(sim, a))) { woo = b.target; }
       // (two grown males without ground pair up when they meet)
       if (wantPal && b.landless && b.partner === null && b.sex === 0 && b.grow >= 1 && d < see && d < palD) { palB = b; palD = d; }
       // (a young one of the group that has lost its mother: the nearest grown female of the group takes it on)
@@ -364,7 +368,8 @@ function think(sim, a) {
     if (herdN > 0) { const dc = Math.hypot(hx - x, hy - y), comfy = 26 + 5 * Math.sqrt(herdN); if (dc > comfy) uHerd = g[G.herding] * Math.min(1, (dc - comfy) / 90) * 0.55; }
     else if (Math.abs(a.homeX - x) + Math.abs(a.homeY - y) > 120) uHerd = g[G.herding] * 0.3;
   }
-  const uRival = rival !== null && e > 0.3 ? 0.3 + 0.4 * g[G.territory] : 0;
+  let uRival = rival !== null && e > 0.3 ? 0.3 + 0.4 * g[G.territory] : 0, rivalWhy = 19;
+  if (woo !== null && woo.state !== SHOW && woo.state !== BOUT) { const v = 0.35 + 0.3 * g[G.boldness]; if (v > uRival) { uRival = v; rival = woo; rivalWhy = 36; } }
   // (a hunter's scent on the ground where it stands, if its nose is good enough to catch it, makes it wary for a while)
   if (Bal.scent && !hunter && w.scentHunt[a.cell] * (0.15 + g[G.smell]) > T.scentWary) a.wary = tick + 12;
   a.uFear = uFear; a.uThirst = uThirst; a.uHunger = uHunger; a.uRest = uRest; a.uMate = uMate;
@@ -416,7 +421,7 @@ function think(sim, a) {
       else { a.state = GUARD; a.tx = a.nest.x; a.ty = a.nest.y; a.why = 16; a.pace = BRISK; }
       break;
     case 7: a.state = HERD; a.why = 15; if (herdN > 0) { a.tx = hx; a.ty = hy; } else { a.tx = a.homeX; a.ty = a.homeY; } a.pace = TROT; break;
-    case 8: a.state = RIVAL; a.target = rival; a.why = 19; a.pace = TROT; a.thinkAt = tick + 3; break;
+    case 8: a.state = RIVAL; a.target = rival; a.why = rivalWhy; a.pace = TROT; a.thinkAt = tick + 3; break;
     default:
       // nothing pressing: stand about, or stroll, keeping a body's length from the nearest herd mate
       if (st === CROSS && tick < a.until) { a.thinkAt = tick + 6; break; }
@@ -644,6 +649,7 @@ function act(sim, a) {
     case FOLLOW: { const m = a.target; if (m === null || !m.alive) { a.thinkAt = tick; break; } const d = Math.hypot(m.x - a.x, m.y - a.y); if (d > 16) goTo(sim, a, m.x, m.y, d > 60 ? 1.7 : 1.15); else { stop(a); a.thinkAt = tick; } break; }
     case COURT: {
       const m = a.target; if (m === null || !m.alive) { a.thinkAt = tick; break; }
+      if (m.state === SHOW || m.state === BOUT) { stop(a); break; }   // (she waits while he is in a contest)
       if (goTo(sim, a, m.x, m.y, a.pace) < a.reachD + m.reachD) mateWith(sim, a, m);
       break;
     }
@@ -683,7 +689,18 @@ function act(sim, a) {
     }
     case RIVAL: {
       const p = a.target; if (p === null || !p.alive) { a.thinkAt = tick; break; }
+      if (p.state === FLEE && p.threat === a) { a.thinkAt = tick; break; }   // (it is already giving way)
       if (goTo(sim, a, p.x, p.y, a.pace) < a.reachD + p.reachD) contest(sim, a, p);
+      break;
+    }
+    case SHOW: case BOUT: {
+      const p = a.target;
+      // (a contest ends if the other has gone, or if something else strikes it)
+      if (p === null || !p.alive || (p.state !== SHOW && p.state !== BOUT) || p.target !== a || (a.hitBy !== null && a.hitBy.lin !== a.lin && tick - a.hitAt < 2)) { a.state = IDLE; a.target = null; a.thinkAt = tick; break; }
+      const dx = p.x - a.x, dy = p.y - a.y, d = Math.sqrt(dx * dx + dy * dy);
+      if (a.state === SHOW) { stop(a); a.h = Math.atan2(dy, dx); if (a.cBy && tick >= a.until) endShow(sim, a, p); break; }
+      if (d > a.reachD + p.reachD * 0.5 + 1) steer(sim, a, Math.atan2(dy, dx), 1.2, d); else { stop(a); a.h = Math.atan2(dy, dx); if (tick >= a.nextStrike) rivalBlow(sim, a, p); }
+      if (a.alive && a.state === BOUT && a.cBy && tick >= a.until) { const pa = power(a), pp = power(p); if (pa >= pp) endContest(sim, a, p); else endContest(sim, p, a); }
       break;
     }
   }
@@ -719,9 +736,51 @@ function strike(sim, a, b) {
     if (b.health < 0.6 || sim.rng.next() > b.g[G.boldness] * 0.7) { b.state = FLEE; b.threat = a; b.target = null; b.cool = tick + 40; b.why = 20; b.thinkAt = tick + 12; sim.tally[b.k].ends[END_DRIVEN]++; }
   }
 }
-// (two of a kind over ground: the stronger, bolder, healthier usually wins; the loser is driven off to find other ground)
+// MALES CONTEST BY STRENGTH. The game's maker: "It seems like it would be about strength, like how animals battle it out
+// for females in nature." Two males of a kind over a ground and its females, or over a female going to one of them:
+// first they size each other up, face to face, for a short while; the weaker gives way when the difference is plain
+// (by his Caution and Boldness), and most contests end there. If neither gives way they fight: blows from the weapons
+// their kind carries, real injuries, sometimes a death; each may give up as the blows tell. The loser is driven off.
+const SHOW_STEPS = 6, BOUT_STEPS = 16;
+// (what a male brings to a contest: size, strength and weapons (his blow), his health, and how well fed he is)
+export const power = (a) => a.strike * a.health * (0.5 + 0.5 * a.energy / a.eMax);
+// (how far short of the other he will stand against before giving way)
+export const gapOf = (sim, a) => Math.max(0.02, sim.T.showGap * (0.5 + a.g[G.boldness] - 0.5 * a.g[G.caution]));
 function contest(sim, a, b) {
-  const rng = sim.rng, tick = sim.tick, w = sim.world;
+  if (sim.T.rivalBlows > 0) { startShow(sim, a, b); return; }
+  oldContest(sim, a, b);
+}
+function startShow(sim, a, b) {
+  const tick = sim.tick, Y = sim.tally[a.k];
+  Y.contests++; a.contestAt = b.contestAt = tick;
+  for (const [p, q] of [[a, b], [b, a]]) { p.state = SHOW; p.target = q; p.until = tick + SHOW_STEPS; p.thinkAt = tick + SHOW_STEPS + BOUT_STEPS + 4; p.food = null; p.threat = null; stop(p); p.h = Math.atan2(q.y - p.y, q.x - p.x); }
+  a.cBy = 1; b.cBy = 0; a.cWhy = a.why === 36 ? 1 : 0; a.why = b.why = 34;
+}
+function endShow(sim, a, b) {
+  const pa = power(a), pb = power(b), s = pa >= pb ? a : b, w = s === a ? b : a, Y = sim.tally[a.k];
+  if (Math.min(pa, pb) < Math.max(pa, pb) * (1 - gapOf(sim, w))) { Y.contestsShown++; endContest(sim, s, w); return; }
+  Y.contestsFought++;
+  for (const p of [a, b]) { p.state = BOUT; p.until = sim.tick + BOUT_STEPS; p.why = 35; p.nextStrike = sim.tick + (p === a ? 0 : 1); }
+}
+function rivalBlow(sim, a, b) {
+  const T = sim.T, tick = sim.tick;
+  a.nextStrike = tick + T.strikeEvery;
+  const dmg = T.wound * a.strike / b.tough * (0.6 + 0.8 * sim.rng.next()) * T.rivalBlows;
+  b.health -= dmg; b.contestAt = a.contestAt = tick;
+  onBlow(sim, a, b, dmg, true);
+  if (b.health <= 0) { die(sim, b, FOUGHT); a.state = IDLE; a.target = null; a.cBy = 0; a.thinkAt = tick + 2; return; }
+  // (each blow that tells may make him give up)
+  if (power(b) < power(a) * (1 - gapOf(sim, b))) endContest(sim, a, b);
+}
+function endContest(sim, win, lose) {
+  const exile = !(win.cBy ? win.cWhy : lose.cWhy);   // (over a ground the loser must leave it; over a female he only runs off)
+  win.cBy = lose.cBy = 0;
+  if (exile) driveOff(sim, win, lose); else { lose.state = FLEE; lose.threat = win; lose.target = null; lose.why = 20; lose.thinkAt = sim.tick + 14; }
+  win.state = IDLE; win.target = null; win.thinkAt = sim.tick + 2;
+}
+// (the old rule: one shove over ground, and the stronger, bolder, healthier usually wins; the loser is driven off)
+function oldContest(sim, a, b) {
+  const rng = sim.rng, tick = sim.tick;
   const pa = a.strike * (0.5 + a.g[G.boldness]) * a.health * (0.7 + 0.6 * rng.next()), pb = b.strike * (0.5 + b.g[G.boldness]) * b.health * (0.7 + 0.6 * rng.next());
   const win = pa >= pb ? a : b, lose = pa >= pb ? b : a;
   a.energy -= a.restStep * 8; b.energy -= b.restStep * 8;
