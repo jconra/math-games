@@ -123,7 +123,7 @@ export function makeView(canvas) {
       }
     },
     animals(st) {
-      const b = st.buf; if (!b) return; const s = cam.s, f = V.ahead(st), mode = V.colourBy; let drawn = 0;
+      const b = st.buf; if (!b) return; const s = cam.s, f = V.ahead(st), mode = V.colourBy, crowd = V.drawn > 3500; let drawn = 0;
       for (let i = 0, o = 0; i < st.n; i++, o += STRIDE) {
         const x = b[o] + b[o + 2] * f, y = b[o + 1] + b[o + 3] * f, sx = (x - cam.x) * s + vw / 2, sy = (y - cam.y) * s + vh / 2;
         const px = V.pxFor(b[o + 5]);
@@ -136,7 +136,10 @@ export function makeView(canvas) {
           col = mode === 'species' ? V.lineStyle(b[o + 7]) : mode === 'doing' ? DOING_INK[b[o + 16]] : mode === 'hunger' ? 'hsl(' + Math.round(120 - 120 * Math.min(1, b[o + 21] * 1.25)) + ',70%,50%)' : 'hsl(' + Math.round(120 * b[o + 19]) + ',70%,48%)';
           dark = 'rgba(20,12,8,0.75)'; lite = col;
         }
-        if (px < 10) {
+        if (px < 16 && crowd) {
+          // a packed map from afar: just a body in its colour, so tens of thousands still draw
+          ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(sx, sy, px * 0.4, Math.max(1.3, px * 0.5 * sp.shape.body), h, 0, 6.283); ctx.fill();
+        } else if (px < 16) {
           // from afar: a body, a head and a tail, enough to tell kinds and colours apart
           const c = Math.cos(h), sn = Math.sin(h), bw = sp.shape.body * (0.85 + 0.5 * b[o + 18]), hd = 0.14 + 0.1 * b[o + 15], nk = 0.26 + 0.2 * b[o + 12];
           const tx = sx - c * px * 0.5, ty = sy - sn * px * 0.5, nx = sx + c * px * nk, ny = sy + sn * px * nk, bx = sx - c * px * 0.06, by = sy - sn * px * 0.06, rb = Math.max(1.7, px * 0.5 * bw), rh = Math.max(1.1, px * hd);

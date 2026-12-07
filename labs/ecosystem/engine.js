@@ -112,6 +112,13 @@ export function makeEngine(post, { budget = 14 } = {}) {
     }
     else if (m.type === 'move') { const a = sim.animals.find((x) => x.id === m.id); if (a && sim.world.type[sim.world.cellAt(m.x, m.y)] !== 1) { a.x = m.x; a.y = m.y; a.homeX = m.x; a.homeY = m.y; a.cell = sim.world.cellAt(m.x, m.y); a.bank = sim.world.bank[a.cell]; a.thinkAt = sim.tick; sendFrame(); } }
     else if (m.type === 'sicken') { const a = sim.animals.find((x) => x.id === m.id); if (a) { a.immuneUntil = 0; sicken(sim, a); sim.note('A sickness was started by hand in a ' + sim.lines[a.lin].name); } }
+    else if (m.type === 'bench') {
+      // (for timing the lab: fill the map to `n` animals, in the starters' shares, and count the steps run in a few seconds)
+      const kinds = SPECIES.map((sp, k) => [k, sim.S.species[sp.id].on ? sim.S.species[sp.id].n : 0]).filter((p) => p[1] > 0), tot = kinds.reduce((s, p) => s + p[1], 0);
+      const need = m.n - sim.animals.length; if (need > 0) for (const [k, share] of kinds) addSpecies(k, Math.round(need * share / tot));
+      const t0 = now(); let steps = 0; while (now() - t0 < (m.ms || 2500)) { sim.step(); steps++; }
+      post({ type: 'bench', asked: m.n, start: m.n, end: sim.animals.length, stepsPerSec: steps * 1000 / (now() - t0) }); sendLand(); sendHist(true); sendFrame();
+    }
     else if (m.type === 'rename') { if (sim.lines[m.id] && m.name) sim.lines[m.id].name = String(m.name).slice(0, 40); sendHist(true); }
     else if (m.type === 'cost') { sim.T[m.key] = m.value; sim.S.costs[m.key] = m.value; sim.refit(); }
   };

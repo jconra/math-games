@@ -60,8 +60,10 @@ function onMsg(m) {
     for (const p of m.pop) { const mine = H.pop[p.id] || (H.pop[p.id] = { from: p.from, data: [] }); for (const v of p.add) mine.data.push(v); }
     H.lines = m.lines; H.years = m.years;
     for (const t of m.traits) { const mine = H.traits[t.id] || (H.traits[t.id] = { from: t.from, rows: [] }); if (t.at === mine.rows.length) for (const r of t.add) mine.rows.push(r); }
-    showCharts(); showDeaths(); if (menus.isOpen('tree')) showTree();
+    showCharts(); showDeaths(); if (menus.isOpen('tree')) showTree(); if (menus.isOpen('traits')) showTraits();
+  } else if (m.type === 'bench') { if (benchDone) benchDone(m);
   } else if (m.type === 'frame') {
+    if (st.paused !== m.paused || st.speed !== m.speed) { st.paused = m.paused; st.speed = m.speed; syncClock(); }
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.nests = m.nests; st.tps = m.tps; st.at = performance.now();
     if (m.news) for (const e of m.news) tell(e);
     if (m.card) { card = m.card; showCard(); }
@@ -333,20 +335,20 @@ builders.traits = (body) => {
   pickRow.title = 'Which gene to chart. The line is each species\' average, the band its spread (most animals fall inside it). A line that climbs or falls is a species changing; lines that part are groups drifting apart.';
   for (const kind of KINDS) { const og = el('optgroup'); og.label = kind; TRAITS.forEach((t, i) => { if (t[2] === kind) { const o = el('option', '', t[1]); o.value = i; og.append(o); } }); sel.append(og); }
   const og = el('optgroup'); og.label = 'Looks'; LOOKS.forEach((t, i) => { const o = el('option', '', t[1]); o.value = NT + i; og.append(o); }); sel.append(og);
-  sel.onchange = () => { traitGene = +sel.value; showTraits(); };
+  sel.onchange = () => { traitGene = +sel.value; showTraits(true); };
   pickRow.append(el('span', 'kl-label', 'Gene'), sel); traitNote = el('div', 'cw-note');
   sec.append(pickRow, traitNote);
   traitChart = makeChart(sec, { title: 'Average and spread, year by year (0 to 100)', height: phone ? 170 : 220, fixedMax: 100, alwaysLegend: true, log: false, yFmt: (v) => String(Math.round(v)) });
   body.append(sec); refreshers.traits = showTraits;
 };
-function showTraits() {
+function showTraits(fresh) {
   if (!traitChart || !H || !menus.isOpen('traits')) return;
   const g = traitGene, t = g < NT ? TRAITS[g] : null; traitNote.textContent = t ? 'Gives: ' + t[3] + ' Costs: ' + t[4] : LOOKS[g - NT][2] + ' Looks cost nothing, so they are free to wander.';
   const series = [];
   for (const l of H.lines) { const tr = H.traits[l.id]; if (!tr || !tr.rows.length) continue;
     const data = tr.rows.map((r) => r[g] * 100), sd = tr.rows.map((r) => r[NG + g] * 100);
     series.push({ id: 't' + l.id, name: l.name, ...styleFor(l.id), data, lo: data.map((v, i) => Math.max(0, v - sd[i])), hi: data.map((v, i) => Math.min(100, v + sd[i])), from: tr.from, ended: l.ended >= 0 }); }
-  traitChart.set(series, { every: TPY, perYear: TPY, n: Math.max(2, H.years) });
+  traitChart.set(series, { every: TPY, perYear: TPY, n: Math.max(2, H.years), fresh: fresh === true });
 }
 
 // ---- stepping in by hand (never needed: the lab runs on its own) ----
@@ -496,6 +498,14 @@ function frame() {
 hoverTips(); syncClock(); newRun(); requestAnimationFrame(frame);
 
 // (for the rigs that take the pictures and time the lab)
+// (for the rig that times the lab: fill the map to n animals and count steps a second, then time the drawing of what is there)
+let benchDone = null;
+const bench = (n, ms) => new Promise((res) => { benchDone = (m) => { benchDone = null; res(m); }; post({ type: 'bench', n, ms }); });
+const frameTime = (frames = 60) => new Promise((res) => {
+  let k = 0, sum = 0, t0 = performance.now(), last = t0, worst = 0;
+  const tick = () => { const a = performance.now(); view.draw(st); const b = performance.now(); sum += b - a; worst = Math.max(worst, a - last); last = a; if (++k < frames) requestAnimationFrame(tick); else res({ drawMs: sum / frames, frameMs: (performance.now() - t0) / frames, worstMs: worst, animals: st.n, drawn: view.drawn }); };
+  requestAnimationFrame(tick);
+});
 // (ECO.focus(i, s): put the i-th animal in the middle of the screen at s pixels a map unit)
 const focus = (i, s) => { const b = st.buf; if (!b || i >= st.n) return false; view.cam.s = s; view.cam.x = b[i * 22]; view.cam.y = b[i * 22 + 1]; return true; };
-window.ECO = { view, st, menus, post, focus, watchId, watchHunt, get card() { return card; }, set tool(v) { tool = v; }, click: (x, y) => clicked(x, y), get S() { return S; }, get H() { return H; }, get drawMs() { return drawMs; }, newRun, set: (k, v) => { set(k, v); changed(k, false); refreshAll(); } };
+window.ECO = { view, st, menus, post, focus, watchId, watchHunt, bench, frameTime, get card() { return card; }, set tool(v) { tool = v; }, click: (x, y) => clicked(x, y), get S() { return S; }, get H() { return H; }, get drawMs() { return drawMs; }, newRun, set: (k, v) => { set(k, v); changed(k, false); refreshAll(); } };

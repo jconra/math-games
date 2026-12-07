@@ -126,7 +126,8 @@ export function makeChart(host, opts = {}) {
   let lastLegend = 0;
   return {
     el: wrap, draw,
-    set(s, m) { series = s; Object.assign(meta, m); const now = performance.now(); if (now - lastLegend > 400 || !legend.childElementCount) { lastLegend = now; showLegend(); } draw(); },
+    // (`fresh` in the second argument redraws the legend at once: for when the lines now mean something else)
+    set(s, m) { series = s; const fresh = m.fresh; delete m.fresh; Object.assign(meta, m); const now = performance.now(); if (fresh || now - lastLegend > 400 || !legend.childElementCount) { lastLegend = now; showLegend(); } draw(); },
     get hidden() { return hidden; },
   };
 }

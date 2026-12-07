@@ -14,7 +14,9 @@ import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, 
 import { inherit, distance } from './genetics.js';
 import { clutchOf, massAt } from './costs.js';
 
-const BUCKET = 64, MAXR = 300, HERD_R = 130;
+const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
+// (the buckets around an animal, nearest first: [dx, dy, ring] for every bucket within five)
+const RING = (() => { const r = []; for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) r.push([dx, dy, Math.max(Math.abs(dx), Math.abs(dy)), dx * dx + dy * dy]); r.sort((p, q) => p[2] - q[2] || p[3] - q[3] || p[1] - q[1] || p[0] - q[0]); return Int8Array.from(r.flatMap((p) => [p[0], p[1], p[2]])); })();
 // how fast it goes, as `pace`: up to 1 is a share of its walk (0.7 a stroll, 1 a walk); from 1 to 2 it runs, 2 being
 // flat out. Running harder than EASY of the way from a walk to flat out uses up breath.
 const STROLL = 0.7, WALK = 1, BRISK = 1.15, TROT = 1.3, FLAT = 2, EASY = 0.3;
@@ -137,9 +139,16 @@ function think(sim, a) {
   // -- look around: who is near, who is dangerous, who is prey, who is a mate, where the herd is --
   let turned = false, threat = null, threatD = 1e9, threatU = 0, prey = null, preyS = -1e9, mate = null, mateS = -1e9, herdN = 0, hx = 0, hy = 0, runner = null, rival = null, rivalD = 1e9, defend = null, nearD = 1e9, nearX = 0, nearY = 0;
   const bx0 = Math.max(0, ((x - R) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((x + R) / BUCKET) | 0), by0 = Math.max(0, ((y - R) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((y + R) / BUCKET) | 0);
-  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
+  // (nearest first, ring by ring; only when the map is packed far beyond what the land can feed does it stop early,
+  // once it has taken in the nearest 1,500: that keeps the work in bounds, and a crowd that thick hides what is behind it)
+  const cbx = (x / BUCKET) | 0, cby = (y / BUCKET) | 0; let looked = 0;
+  for (let o = 0; o < RING.length; o += 3) {
+    if (looked > LOOK_MOST && RING[o + 2] > 1) break;
+    const bx = cbx + RING[o], by = cby + RING[o + 1]; if (bx < bx0 || bx > bx1 || by < by0 || by > by1) continue;
+    for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
     const b = A[j]; if (b === a || !b.alive) continue;
     const dx = b.x - x, dy = b.y - y, d2 = dx * dx + dy * dy; if (d2 > R2) continue;
+    looked++;
     // (the river: an animal on the far bank is out of reach unless one of the two is in a ford)
     if (a.bank !== b.bank && a.bank !== 2 && b.bank !== 2 && !a.flies) continue;
     const d = Math.sqrt(d2);
@@ -199,6 +208,7 @@ function think(sim, a) {
       if (b === prevT && hunting) s += d < 110 ? 0.4 : 0.2;   // (it sticks with the one it is after)
       if (s > preyS) { preyS = s; prey = b; }
     }
+    }
   }
   a.herdN = herdN;
   // (a hunter remembers where it last saw prey, and looks there first when it is hungry)
@@ -208,8 +218,7 @@ function think(sim, a) {
   let carc = null, carcD = 1e9, carcW = 0, raid = null, raidD = 1e9;
   if ((a.eats & (B_CARRION | B_MEAT)) !== 0 && hunger > 0.12 && sim.carcasses.length) {
     const C = sim.carcasses, need = (a.eMax - a.energy) / (T.meatValue * ANIMAL_FOOD) + 0.01;
-    const cr = Math.max(R, nose * 6.5), cx0 = Math.max(0, ((x - cr) / BUCKET) | 0), cx1 = Math.min(gr.gw - 1, ((x + cr) / BUCKET) | 0), cy0 = Math.max(0, ((y - cr) / BUCKET) | 0), cy1 = Math.min(gr.gh - 1, ((y + cr) / BUCKET) | 0);
-    for (let by = cy0; by <= cy1; by++) for (let bx = cx0; bx <= cx1; bx++) for (let j = gr.cHead[by * gr.gw + bx]; j >= 0; j = gr.cNext[j]) {
+    for (let j = 0; j < C.length; j++) {
       // (its own kind's kill is meat to it; any other carcass is carrion, which only a carrion eater will take)
       // (and a small scavenger cannot open a big carcass: the hide is too thick until something bigger has been at it)
       const c = C[j]; if (c.meat < 1 || (c.by !== a.lin && ((a.eats & B_CARRION) === 0 || (!c.open && c.kg0 > a.m * T.openCarcass)))) continue; const d = Math.hypot(c.x - x, c.y - y);
