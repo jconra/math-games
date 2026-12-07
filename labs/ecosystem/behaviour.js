@@ -288,6 +288,10 @@ function think(sim, a) {
   // (once asleep in its dark hours it sleeps them through, unless something presses)
   if (asleep && sleepy && uRest < 0.22) { uRest = 0.22; whyRest = 4; }
   if (a.wind < 0.15 && a.state !== FLEE) { uRest += 0.25; whyRest = 26; }
+  // (a HUNTER that has lain down sleeps until it is rested. Hunger used to get it up half rested, and then it was too
+  // tired to start a hunt (see canHunt) the whole time it was up: it could only trudge from carcass to carcass with
+  // prey all round it. Real hunters lie up most of the day and hunt rested. Danger, thirst or its mother still move it)
+  const lieUp = hunter && asleep && a.tired > T.restedToRise;
   let uHunger = hunger < 0.06 ? 0 : hunger;
   if (hunter) uHunger = carc !== null ? hunger + 0.2 : prey !== null && preyS > T.huntBar ? 0.25 + 0.75 * hunger : a.eff[3] * a.smallK > 0.1 ? hunger * 0.8 : hunger > 0.35 ? hunger * 0.8 : 0;
   // (a hunter that holds ground will not start a clutch while another nest of its kind lies on that ground: the land
@@ -318,11 +322,11 @@ function think(sim, a) {
   v = uThirst + (st === TO_WATER || st === DRINK ? keep * 2 : 0); if (v > u) { u = v; ch = 2; }
   v = uRest + (st === REST ? keep * 2 : 0); if (v > u) { u = v; ch = 3; }
   // (a hunter on a stalk or a chase does not lie down for a nap in the middle of it)
-  v = uHunger + (hunting && prey !== null ? 0.4 : st === GRAZE || st === TO_FOOD || st === FEED || st === FISHING ? keep : 0); if (v > u) { u = v; ch = 4; }
-  v = uMate + (st === COURT ? keep : 0); if (v > u) { u = v; ch = 5; }
+  v = uHunger + (hunting && prey !== null ? 0.4 : st === GRAZE || st === TO_FOOD || st === FEED || st === FISHING ? keep : 0); if (v > u && !lieUp) { u = v; ch = 4; }
+  v = uMate + (st === COURT ? keep : 0); if (v > u && !lieUp) { u = v; ch = 5; }
   v = uKin; if (v > u) { u = v; ch = 6; }
-  v = uHerd; if (v > u) { u = v; ch = 7; }
-  v = uRival + (st === RIVAL ? keep : 0); if (v > u) { u = v; ch = 8; }
+  v = uHerd; if (v > u && !lieUp) { u = v; ch = 7; }
+  v = uRival + (st === RIVAL ? keep : 0); if (v > u && !lieUp) { u = v; ch = 8; }
   // (a crossing or a journey to new ground is finished before anything but danger, thirst or real hunger)
   if (st === CROSS && ch !== 1 && !(ch === 2 && uThirst > 0.7) && !(ch === 4 && hunger > 0.7) && tick < a.until) { a.thinkAt = tick + 6; return; }
 

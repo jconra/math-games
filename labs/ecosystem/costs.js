@@ -131,6 +131,7 @@ export const TABLE = [
     ['starveDays', 3, 0.5, 10, 0.5, 'Days to starve', 'How long an animal lasts once its reserves are gone.'],
     ['thirstDays', 2, 0.5, 6, 0.5, 'Days without water', 'How long an animal lasts once it is completely dry.'],
     ['sleepShare', 0.3, 0.1, 0.6, 0.01, 'Sleep', 'The share of each day an animal needs to rest.'],
+    ['restedToRise', 0.1, 0, 1.3, 0.05, 'A hunter sleeps till rested', 'A hunter that has lain down stays down until its tiredness has fallen to this (0 is fully rested, 1 a full day awake), unless danger or thirst moves it. At 1.3 hunger gets it up half rested, too tired to hunt.'],
   ] },
   { id: 'hunt', label: 'Hunting and fighting', tip: 'How a blow lands, how long a chase lasts, what a kill is worth.', items: [
     ['wound', 0.2, 0.02, 1, 0.01, 'A blow\'s damage', 'The share of its health one blow takes from an animal exactly as tough as the attacker is strong. A blow\'s force and a body\'s toughness both grow with weight to the power two-thirds.'],

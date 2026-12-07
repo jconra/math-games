@@ -441,6 +441,17 @@ export function fingerprint(sim) {
   mix(sim.rng.state);
   return h;
 }
+// ---------------------------------------------------------------- hunters lie up ----
+test('a hungry hunter that has lain down sleeps until it is rested, and so gets up fit to hunt; without the rule hunger gets it up too tired to hunt', () => {
+  const rise = (costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9), a = put(sim, 'tyrant', x, y, 1, { set: { tired: 1.0, state: 5 } }); a.energy = a.eMax * 0.2; a.water = 1;
+    sim.tick = 12;   // (broad day: it is not its dark hours that keep it down)
+    const n = run(sim, 40, () => a.state !== 5); return { steps: n, tired: a.tired }; };
+  const rested = rise(), early = rise({ restedToRise: 1.3 });
+  assert.ok(rested.tired <= 0.15, 'it got up rested: ' + rested.tired.toFixed(2));
+  assert.ok(early.tired > rested.tired + 0.3, 'without the rule hunger got it up still tired: ' + early.tired.toFixed(2));
+  assert.ok(rested.steps > early.steps + 3, 'the rest it needed took longer');
+});
+
 // ---------------------------------------------------------------- a wide berth ----
 // (a young hunter on its way to a carcass, and a three-horn calf more than twice its weight asleep right on its path)
 function pastTheCalf(costs, genes) {
