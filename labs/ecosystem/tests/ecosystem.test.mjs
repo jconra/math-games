@@ -10,7 +10,7 @@ import { SPECIES, genesOf } from '../species.js';
 import { founder, inherit, distance } from '../genetics.js';
 import { tableWith } from '../costs.js';
 import * as C from '../costs.js';
-import { makeAnimal, FLEE, FIGHT, STALK, CHASE } from '../animals.js';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE } from '../animals.js';
 import { CAUSES } from '../behaviour.js';
 import { kindIndex } from '../species.js';
 import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js';
@@ -112,6 +112,7 @@ const RULES = [
   ['weapons cost food at rest', { attackFood: 0 }, (T) => C.restFood(M, hi('attack'), T) > C.restFood(M, lo('attack'), T) * 1.05],
   ['weapons are weight', { weaponWeight: 0 }, (T) => C.topSpeed(M, hi('attack'), T) < C.topSpeed(M, lo('attack'), T) * 0.99],
   ['the young cannot yet run as fast as their weight would let them', { youngSlow: 1 }, (T) => C.topSpeed(50, gene(), T, 0, 0.2) < C.topSpeed(50, gene(), T, 0, 1) * 0.8],
+  ['old age slows and weakens', { oldAge: 0 }, () => { const s = stage(), a = put(s, 'runner', 500, 500); fitMass(s, a); const v = a.vtop, k = a.strike; a.born = s.tick - Math.round(a.lifeSteps * 0.98); fitMass(s, a); const slowed = a.vtop < v * 0.7 && a.strike < k * 0.7; const s2 = stage({ costs: { oldAge: 0 } }), b = put(s2, 'runner', 500, 500); fitMass(s2, b); const v2 = b.vtop; b.born = s2.tick - Math.round(b.lifeSteps * 0.98); fitMass(s2, b); return slowed && Math.abs(b.vtop - v2) < 1e-6; }, true],
   ['weapons take longer to grow', { growAttack: 0 }, (T) => C.growYears(M, hi('attack'), T) > C.growYears(M, lo('attack'), T) * 1.03],
   ['a fast build is muscle to feed at rest', { muscleFood: 0 }, (T) => C.restFood(M, hi('speed'), T) > C.restFood(M, lo('speed'), T) * 1.03],
   ['stamina is muscle to feed at rest', { muscleFood: 0 }, (T) => C.restFood(M, hi('stamina'), T) > C.restFood(M, lo('stamina'), T) * 1.03],
@@ -151,8 +152,9 @@ const RULES = [
   ['display is seen by hunters from farther off', { displaySeen: 0 }, (T) => C.seenOf(M, hi('display'), T) > C.seenOf(M, lo('display'), T) * 1.2],
   ['display costs food to grow and keep', { displayFood: 0 }, (T) => C.restFood(M, hi('display'), T) > C.restFood(M, lo('display'), T) * 1.02],
 ];
-for (const [name, off, check] of RULES) {
+for (const [name, off, check, own] of RULES) {
   test('cost rule: ' + name, () => {
+    if (own) { assert.equal(check(), true, 'holds, and stops holding with ' + JSON.stringify(off)); return; }
     assert.equal(check(tableWith()), true, 'holds with the table as it stands');
     assert.equal(check(tableWith(off)), false, 'and the check fails with the rule switched off: ' + JSON.stringify(off));
   });
@@ -166,9 +168,9 @@ test('what a slow grower pays: longer growing up; what a real body does: fastest
   const T = tableWith();
   assert.ok(C.growYears(M, hi('growTime'), T) > C.growYears(M, lo('growTime'), T) * 1.5);
   assert.ok(C.fastestFor(100) > C.fastestFor(2) && C.fastestFor(100) > C.fastestFor(8000) * 2);
-  // the four starters come out in a believable order: the runner fastest, the horned one slowest
+  // the four starters come out in a believable order: the runner and the raptor fast and close-matched, the tyrant well behind, the horned one slowest
   const kmh = SPECIES.slice(0, 4).map((s) => C.bodyOf(genesOf(s), T).kmh);
-  assert.ok(kmh[0] > kmh[2] && kmh[2] > kmh[3] && kmh[3] > kmh[1], kmh.map((v) => v.toFixed(0)).join(' '));
+  assert.ok(kmh[0] > 45 && kmh[2] > 45 && Math.abs(kmh[0] - kmh[2]) < 8 && kmh[3] < kmh[0] * 0.6 && kmh[3] > kmh[1], kmh.map((v) => v.toFixed(0)).join(' '));
 });
 
 // ---------------------------------------------------------------- behaviour ----
@@ -212,7 +214,7 @@ test('the hunted runs from a hunter it notices; a bold armed animal that cannot 
   run(sim, 12, () => prey.state === FLEE);
   assert.equal(prey.state, FLEE, 'the runner flees'); const d0 = dist(prey, hunter); run(sim, 6); assert.ok(dist(prey, hunter) > d0, 'and gets away');
   sim = stage(); [x, y] = landSpot(sim, 6);
-  const horn = put(sim, 'horned', x, y), rex = put(sim, 'tyrant', x + 30, y); horn.energy = horn.eMax; rex.energy = rex.eMax;
+  const horn = put(sim, 'horned', x, y), rex = put(sim, 'tyrant', x + 12, y); horn.energy = horn.eMax; rex.energy = rex.eMax;
   run(sim, 12, () => horn.state === FIGHT);
   assert.equal(horn.state, FIGHT, 'the three-horn stands');
 });

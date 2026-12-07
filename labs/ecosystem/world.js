@@ -12,7 +12,7 @@ export const LOW = 0, SHRUB = 1, HIGH = 2, INSECTS = 3, FISH = 4;
 export const FOODS = ['low', 'shrub', 'high', 'insects', 'fish', 'carrion', 'meat', 'eggs'];
 export const LAND = 0, DEEP = 1, FORD = 2, POND = 3;
 // (the most a rich cell can hold of each layer, and how fast each regrows a day; the Plants slider scales the first)
-export const LAYER_CAP = [100, 300, 800, 5, 60], LAYER_GROW = [0.14, 0.2, 0.08, 0.3, 0.2];
+export const LAYER_CAP = [130, 700, 800, 12, 60], LAYER_GROW = [0.14, 0.2, 0.08, 0.3, 0.2];
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function noise(x, y, seed) {

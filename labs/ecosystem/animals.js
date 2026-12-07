@@ -62,14 +62,16 @@ export function fitMass(sim, a) {
   const m = C.massAt(a.hatch, a.adult, a.grow);
   a.m = m; a.eMax = C.reservesOf(m, g, T); if (a.energy > a.eMax) a.energy = a.eMax;
   a.restStep = C.restFood(m, g, T) / TPD;
-  a.vtop = C.topSpeed(m, g, T, a.fatS * (a.energy / a.eMax), a.grow); a.walk = C.walkOf(m, T, a.vtop);
+  // (old age: from three-quarters of the way through its span it slows and weakens)
+  const age = (sim.tick - a.born) / a.lifeSteps, old = age > 0.75 ? 1 - T.oldAge * Math.min(1, (age - 0.75) / 0.25) : 1;
+  a.vtop = C.topSpeed(m, g, T, a.fatS * (a.energy / a.eMax), a.grow) * old; a.walk = C.walkOf(m, T, a.vtop);
   a.turn = C.turnRate(m, g, T); a.bite = C.biteRate(m, T);
   const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h);
   a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
   a.hear = C.hearingOf(g, T); a.nose = C.smellOf(g, T); a.seen = C.seenOf(m, g, T); a.heat = C.heatHold(m, g, T);
   a.windSteps = T.windSteps * (0.3 + 1.4 * g[G.stamina]);
   // (a blow's force and a body's toughness both go with weight to the two-thirds, as muscle and bone do; armour multiplies toughness, and grows in with age)
-  a.strike = (0.2 + g[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1);
+  a.strike = (0.2 + g[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1) * old;
   a.tough = Math.pow(m, 0.67) * (1 + T.armourBlock * g[G.armour] * (0.3 + 0.7 * Math.min(1, a.grow)));
   a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
   a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + a.load + a.fatS * (a.energy / a.eMax)), T.movePower);
@@ -104,7 +106,7 @@ export function populate(sim) {
 }
 export function addHerds(sim, k, lin, base, n, at) {
   // (big animals start in small groups spread over the map, small ones in big herds)
-  const w = sim.world, rng = sim.rng, sp = SPECIES[k], big = C.adultMass(base, sim.T) > 1000, herds = at ? 1 : Math.max(2, Math.round(n / (big ? 9 : 45)));
+  const w = sim.world, rng = sim.rng, sp = SPECIES[k], big = C.adultMass(base, sim.T) > 1000, herds = at ? 1 : Math.max(2, Math.round(n / (sp.group || (big ? 9 : 45))));
   // (a herd starts on land within reach of water that lasts the year; fish eaters right by it)
   const landCell = (bank) => { for (let tries = 0; tries < 600; tries++) { const c = rng.int(w.N); if ((w.type[c] === LAND) && (bank < 0 || w.bank[c] === bank) && w.dry.d[c] < (sp.eats.fish ? 4 : 10)) return c; } return -1; };
   const made = [];
@@ -121,9 +123,17 @@ export function addHerds(sim, k, lin, base, n, at) {
       }
       if (x < 2 || y < 2 || x > w.width - 2 || y > w.height - 2) { x = cx; y = cy; }
       const a = makeAnimal(sim, k, lin, founder(base, rng, sim.S.genetics.spread), x, y, rng.next() < 0.55 ? 1 : 0.03 + 0.97 * rng.next());
-      if (a.grow >= 1) a.born -= Math.round(rng.next() * 0.5 * a.lifeSteps);
+      // (grown animals of every age up to nearly the end of their span, so the old die, and leave carcasses, from the first year on)
+      if (a.grow >= 1) a.born = sim.tick - Math.round(a.growSteps + rng.next() * (0.95 * a.lifeSteps - a.growSteps));
       sim.animals.push(a); made.push(a);
     }
+  }
+  // (the young of a caring kind start at the side of a grown female of their herd, as they would have been raised)
+  const mums = made.filter((a) => a.grow >= 1 && a.sex === 1 && a.careSteps > TPD);
+  if (mums.length) for (const a of made) {
+    if (a.grow >= 1 || sim.tick - a.born > mums[0].careSteps) continue;
+    let best = null, bd = 1e9; for (const m of mums) { const d = Math.abs(m.x - a.x) + Math.abs(m.y - a.y) + m.dependents * 40; if (d < bd) { bd = d; best = m; } }
+    if (best && bd < 400) { a.momRef = best; best.dependents++; a.x = best.x + (rng.next() - 0.5) * 30; a.y = best.y + (rng.next() - 0.5) * 30; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; }
   }
   return made;
 }

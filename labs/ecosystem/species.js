@@ -9,6 +9,7 @@
 //   eats: how much it gets from each food it lives on (1: all a gut can); stretch: foods a wide diet range adds
 //   foods: low (low plants, seeds), shrub, high (high leaves), insects, fish, carrion, meat (animals it kills), eggs
 //   look: [neck, legs, tail, head, skin colour, skin lightness, pattern] and how the body is drawn
+//   start: how many a run starts with on the standard map; group: how many to a herd or pack at the start
 import { NT, NG, G } from './traits.js';
 import { sizeFor } from './costs.js';
 
@@ -39,14 +40,14 @@ export const SPECIES = [
     g: [kg(8000), .45, .60, .40, .45, .20, .45, .10, .55, .15, .50, .45, .15, .30, .40, .80, .30, .40, .20, .50, .50, .30, .65, .45, .30, .50, .50, .55, .55],
     eats: { low: 0.6, shrub: 1 }, stretch: { high: 0.4 }, weapon: 'horns',
     look: [.20, .35, .40, .85, .08, .52, .25], shape: { legs: 4, body: 0.46, frill: true, horns: 3 } },
-  { id: 'raptor', name: 'Raptor', like: 'a pack hunter, like Deinonychus', on: true, start: 46, meat: true,
+  { id: 'raptor', name: 'Raptor', like: 'a pack hunter, like Deinonychus', on: true, start: 48, group: 8, meat: true,
     way: 'Hunts small and young animals in packs: fast and clever.',
-    g: [kg(75), .05, .60, .60, .55, .10, .20, .55, .70, .45, .60, .60, .50, .75, .60, .60, .40, .80, .35, .45, .50, .25, .55, .40, .35, .55, .40, .45, .35],
-    eats: { meat: 1, carrion: 0.5, insects: 0.35 }, stretch: { eggs: 0.6, fish: 0.3 }, weapon: 'claws',
+    g: [kg(75), .05, .60, .75, .85, .10, .50, .55, .70, .45, .60, .60, .50, .65, .60, .60, .40, .80, .45, .45, .50, .25, .55, .40, .25, .55, .40, .45, .35],
+    eats: { meat: 1, carrion: 0.3, insects: 0.2 }, stretch: { eggs: 0.6, fish: 0.3 }, weapon: 'claws',
     look: [.40, .60, .70, .45, .01, .44, .60], shape: { legs: 2, body: 0.28, feathers: true } },
-  { id: 'tyrant', name: 'Tyrant', like: 'a big predator, like T. rex', on: true, start: 14, meat: true,
+  { id: 'tyrant', name: 'Tyrant', like: 'a big predator, like T. rex', on: true, start: 24, group: 4, meat: true,
     way: 'Huge food need, few young, rare. Takes big animals and carcasses.',
-    g: [kg(7000), .15, .90, .70, .40, .15, .40, .15, .70, .30, .85, .45, .20, .45, .50, .85, .15, .15, .70, .50, .55, .35, .60, .45, .25, .35, .60, .60, .30],
+    g: [kg(7000), .25, .90, .70, .40, .15, .40, .15, .70, .30, .85, .45, .20, .45, .50, .85, .15, .15, .70, .50, .55, .35, .60, .45, .25, .60, .60, .60, .30],
     eats: { meat: 1, carrion: 1, insects: 0.3 }, stretch: { fish: 0.3 }, weapon: 'bigbite',
     look: [.30, .55, .65, .90, .74, .24, .45], shape: { legs: 2, body: 0.36 } },
   { id: 'longneck', name: 'Long-neck', like: 'a long-necked browser, a sauropod', on: false, start: 30, meat: false,

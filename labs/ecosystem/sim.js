@@ -30,7 +30,7 @@ export function makeSim(over) {
   sim.addLine = (k, parent, name, base) => {
     const id = sim.lines.length;
     // (deaths by cause, as behaviour.js's CAUSES; eggs laid, young hatched, young that died before growing up, eggs it has raided)
-    sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || genesOf(SPECIES[k]), deaths: new Int32Array(9), deathsYoung: new Int32Array(9), sickNow: 0, sickEver: 0, sparks: 0, outbreaks: 0, outbreak: false, outbreakDead: 0, eggs: 0, hatched: 0, diedYoung: 0, raids: 0 });
+    sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || genesOf(SPECIES[k]), deaths: new Int32Array(9), deathsYoung: new Int32Array(9), hunts: 0, kills: 0, killKg: 0, sickNow: 0, sickEver: 0, sparks: 0, outbreaks: 0, outbreak: false, outbreakDead: 0, eggs: 0, hatched: 0, diedYoung: 0, raids: 0 });
     sim.hist.pop.push({ from: sim.hist.n, data: [] }); sim.hist.traits.push({ from: sim.hist.years, rows: [] });
     return id;
   };
