@@ -9,6 +9,7 @@
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
 import * as SH from './shaders.js?v=8';
+import { FLORA_HEIGHT } from './presets.js?v=14';
 import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=4';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
@@ -275,7 +276,7 @@ export function makePipeline(G) {
       const own = [], mk = (f = 'rgba32f') => { const t = G.tex(N, N, f); own.push(t); return t; };
       let A = mk(), B = mk(), WA = mk(), WB = mk(), D0a = mk(), D1a = mk(), D0b = mk(), D1b = mk(); const E = mk(), delta = mk(deltaFmt);
       G.copy(K.s6, A); G.clear(WA);
-      const U = common(N), Rn = S.rain, life = 90, batches = Math.max(1, Math.round(SW * 4));
+      const U = common(N), Rn = S.rain, life = 120, batches = Math.max(1, Math.round(SW * 8));
       const SU = { uInertia: Rn.inertia, uCap: Rn.capacity, uErode: Rn.erode, uDeposit: Rn.deposit, uEvap: Rn.evap, uLife: life, uMinSlope: 0.01, uGravity: 4 };
       for (let b = 0; b < batches; b++) {
         G.run(P.dinit, [D0a, D1a], { ...U, uSeed: (S.shapes.seed * 977 + b * 7919 + 5551) >>> 0, uP: N });
@@ -421,11 +422,28 @@ export function makePipeline(G) {
     const T = S.colour, N = K.n, cell = S.world / N, V = K.vegPx;
     if (!V || !T.trees || T.treeDensity <= 0) { K.trees = new Float32Array(0); return; }
     const sp = Math.max(1, Math.round(Math.max(T.treeSize * 0.45, cell) / cell / Math.max(0.05, T.treeDensity))), most = T.treesMost || 90000, out = [];
+    // THE REAL TREES (the Flora Library's kinds, "Real trees"): each tree its kind by where it stands, never one kind
+    // evenly: every kind grows in its own patches; palms low by the sea on gentle ground, horsetails on wet flats by the
+    // water, ferns and bracken on the steep rock, cycads and tree ferns on slopes, the big trees thinning out on cliffs.
+    const kinds = T.flora ? String(T.floraKinds || '').split(',').filter(Boolean).slice(0, 16) : [], seaL = S.shapes.island && S.shapes.on ? (S.lakes.sea || 0) : -1e9, HH = K.hgt7 && K.hgt7.length === N * N ? K.hgt7 : null;
+    const WT = { oak: 4, beech: 4, poplar: 2, birch: 2, aspen: 2, spruce: 3, scotsPine: 3, ponderosa: 3, palm: 1, treeFern: 1.2, cycad: 0.7, horsetail: 0.3, groundFern: 0.6, bracken: 0.6 };
+    const floraAt = (i, j, x, y) => {
+      const c = Math.max(1, Math.min(N - 2, y)) * N + Math.max(1, Math.min(N - 2, x)), h = HH ? HH[c] : 0, slope = HH ? Math.hypot(HH[c + 1] - HH[c - 1], HH[c + N] - HH[c - N]) / (2 * cell) : 0, low = h - seaL;
+      let tot = 0; const w = kinds.map((id, k) => { const drift = hash(Math.floor(x * cell / 130), Math.floor(y * cell / 130), 40 + k); let v = (WT[id] ?? 1) * (0.35 + 1.6 * drift * drift);
+        if (id === 'palm') v *= low < 28 && slope < 0.5 ? 7 : 0.04; else if (id === 'horsetail') v *= low < 9 && slope < 0.25 ? 12 : 0.02;
+        else if (id === 'groundFern' || id === 'bracken') v *= slope > 0.7 ? 6 : 0.5; else if (id === 'cycad' || id === 'treeFern') v *= slope > 0.5 ? 2.5 : 1;
+        else v *= slope > 1.4 ? 0.08 : slope > 0.8 ? 0.45 : 1;
+        tot += v; return v; });
+      let r = hash(i, j, 41) * tot, k = 0; for (; k < w.length - 1; k++) { r -= w[k]; if (r < 0) break; }
+      const hh = FLORA_HEIGHT[kinds[k]] || [2, 5];
+      return [(hh[0] + (hh[1] - hh[0]) * hash(i, j, 42) ** 1.5) * (slope > 1.2 ? 0.7 : 1), k + 16 * Math.floor(hash(i, j, 17) * 60) + hash(i, j, 43)];
+    };
     for (let j = 0; j < N; j += sp) for (let i = 0; i < N; i += sp) {
       const x = Math.min(N - 1, i + Math.floor(hash(i, j, 11) * sp)), y = Math.min(N - 1, j + Math.floor(hash(i, j, 12) * sp));
       const v = V[(y * N + x) * 4 + 3] / 255; if (v < 0.08) continue;
       if (hash(i, j, 13) > v * 1.6) continue;
-      out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, T.treeSize * (0.45 + 0.8 * hash(i, j, 16)), hash(i, j, 17) * 1000);
+      if (kinds.length) { const [sz, kd] = floraAt(i, j, x, y); out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, sz, kd); }
+      else out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, T.treeSize * (0.45 + 0.8 * hash(i, j, 16)), hash(i, j, 17) * 1000);
       if (out.length >= most * 4) break;
     }
     // (plants on the rock: bushes and small trees rooted on steep faces, where the rough rock has ledges and clefts; more
@@ -439,7 +457,8 @@ export function makePipeline(G) {
         const gx = (H7[c + 1] - H7[c - 1]) / (2 * cell), gz = (H7[c + N] - H7[c - N]) / (2 * cell), slope = Math.hypot(gx, gz);
         // (from about 35 degrees, where the ordinary trees stop; one in three on rock steeper than 75)
         if (slope < 0.7 || (slope > 3.7 && hash(i, j, 38) > 0.34) || (S.shapes.island && H7[c] < (S.lakes.sea || 0) + 4)) continue;
-        out.push((x + hash(i, j, 34)) * cell - S.world / 2, (y + hash(i, j, 35)) * cell - S.world / 2, (2.5 + 4.5 * hash(i, j, 36) ** 2) * (0.7 + 0.6 * RP), hash(i, j, 37) * 1000);
+        if (kinds.length) { const [sz, kd] = floraAt(i + 7, j + 3, x, y); out.push((x + hash(i, j, 34)) * cell - S.world / 2, (y + hash(i, j, 35)) * cell - S.world / 2, sz, kd); }
+        else out.push((x + hash(i, j, 34)) * cell - S.world / 2, (y + hash(i, j, 35)) * cell - S.world / 2, (2.5 + 4.5 * hash(i, j, 36) ** 2) * (0.7 + 0.6 * RP), hash(i, j, 37) * 1000);
       }
     }
     K.trees = new Float32Array(out);

@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fillAndDrain, rockBands, formTallShare, formStands, spikeReach, softSpike, limitSpikes, spikeRule, spikeLeft, noSpikes, LUT_N } from '../cpu.js';
 import { toHalf } from '../pipeline.js';
-import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, HIS_STARTS, asSaved } from '../presets.js';
+import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, HIS_STARTS, asSaved, FLORA_HEIGHT } from '../presets.js';
+import { mapMesh } from '../trees.js';
+import { packCells } from '../../flora/lib/cells.js';
 import * as SH from '../shaders.js';
 import { cliffStrips } from '../view.js';
 import { rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, distance, keepFresh, landKey, loadRatings, saveRatings, MOST, HANDFUL } from '../ratings.js';
@@ -279,6 +281,10 @@ test('the fourth loop\'s controls: off in every start made before them, on only 
     assert.equal(S.view.rough > 0, two, p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl, p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl, p.id); }
   { const o = asSaved({ rivers: { time: 3 } }); assert.equal(o.view.rough, 0); assert.equal(o.colour.rockPlants, 0); assert.equal(o.crumble.screeWear, 0); }
   assert.equal(settingsFor('island-cliffs').shapes.seed, 7); assert.equal(typeof SH.KEEP_FALL, 'string');
+  // the sixth loop's real trees: the Flora Library's own Map-tier meshes, on the island and the pillars only
+  for (const p of PRESETS) assert.equal(!!settingsFor(p.id).colour.flora, ['stone-pillars', 'island-cliffs'].includes(p.id), p.id);
+  assert.equal(asSaved({ rivers: { time: 3 } }).colour.flora, false);
+  for (const id of (settingsFor('island-cliffs').colour.floraKinds + ',' + settingsFor('stone-pillars').colour.floraKinds).split(',')) { assert.ok(FLORA_HEIGHT[id], id + ' has a height'); }
   for (const p of PRESETS) { const S = settingsFor(p.id);
     assert.equal(S.weather.slotsTall > 0, on.slotsTall.includes(p.id), p.id); assert.equal(S.shapes.formBlock > 0, on.formBlock.includes(p.id), p.id);
     assert.equal(S.shapes.seaCliff > 0, on.seaCliff.includes(p.id), p.id); assert.equal(S.view.hardEdges > 0, on.hardEdges.includes(p.id), p.id); assert.equal(!!S.crumble.blocky, on.blocky.includes(p.id), p.id); }
@@ -349,4 +355,13 @@ test('the rough rock\'s strips: only steep triangles, cut at every bed joint, an
   let atJoint = 0; for (let k = 0; k < s.length; k += 16) { const y = s[k + 1], d = Math.abs(y / 7 - Math.round(y / 7)) * 7; if (d > 0.01 && d < 0.09) atJoint++; } assert.ok(atJoint > rows * 0.1, atJoint + ' of ' + rows);
   // finer: four times the triangles to cut, more strips
   assert.ok(cliffStrips(hgt, n, n + 1, 90, 0, 0, n, 7, 1, [0.25, 0.5, 0.75]).length > s.length * 2);
+});
+
+test('the real trees: every kind a start asks for is grown by the Flora Library at its Map tier, about 100 triangles', () => {
+  const uv = packCells().uv;
+  for (const id of new Set((settingsFor('island-cliffs').colour.floraKinds + ',' + settingsFor('stone-pillars').colour.floraKinds + ',' + DEFAULTS.colour.floraKinds).split(','))) {
+    const p = mapMesh(id, uv); assert.ok(p, id); assert.ok(p.triangles >= 12 && p.triangles <= 130, id + ': ' + p.triangles + ' triangles'); assert.ok(p.height > 0.2, id);
+    assert.equal(p.position.length, p.vertices * 3); assert.equal(p.uv.length, p.vertices * 2); assert.equal(p.colA.length, p.vertices * 4); assert.equal(p.index.length, p.triangles * 3);
+  }
+  assert.equal(mapMesh('no-such-plant', uv), null);
 });

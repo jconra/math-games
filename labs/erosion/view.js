@@ -256,7 +256,8 @@ const HARD = `
           // (each bed joint its own strength: some sharp ledges, many faint)
           float own = 0.2 + 0.8 * pow(hash1(bq + ivec2(int(floor(fy)) * 7, int(floor(fy)) * 13), 735u), 2.0);
           float up = smoothstep(0.0, 0.06, f) * (1.0 - smoothstep(0.06, 0.16, f)), dn = smoothstep(0.86, 0.94, f) * (1.0 - smoothstep(0.94, 1.0, f));
-          nrm = normalize(nrm + vec3(0.0, (up - dn) * 0.55 * own * uHard * steep, 0.0));
+          // (with the rough rock the ledges are real and uneven: the shaded joints only faint, so they do not rule the face in stripes)
+          nrm = normalize(nrm + vec3(0.0, (up - dn) * (uRoughOn > 0.5 ? 0.2 : 0.55) * own * uHard * steep, 0.0));
         }
         // ROUGH SCREE: a slope of loose rock shaded as lumps and blocks of mixed sizes, lighter and darker, dust between
         if (uScree > 0.0) { float loose = texelFetch(uLand, clamp(ivec2(vUv * float(n)), ivec2(0), ivec2(n - 1)), 0).g;
@@ -280,7 +281,7 @@ const HARD = `
           float hang = uBed > 0.0 ? face * smoothstep(0.62, 0.96, fract(yy / uBed)) * smoothstep(0.1, 0.45, gnoise(vec2(dot(vPos.xz, vec2(0.7, 0.71)) / 2.3, floor(yy / uBed)), 922u)) : 0.0;
           // (and bush over every face a bush can hold on to: all of it up to about 60 degrees, in patches and down the
           // gullies to about 78, none on the sheer rock; so a cliff is mostly green and grey only where it is steepest)
-          float cover = face * smoothstep(0.2, 0.5, nS.y + 0.12 * pn + 0.1 * gnoise(vPos.xz / 17.0, 923u));
+          float cover = face * smoothstep(0.14, 0.37, nS.y + 0.12 * pn + 0.1 * gnoise(vPos.xz / 17.0, 923u));
           alb = mix(alb, uGreen * (0.75 + 0.5 * pn), uPlants * max(max(ledge, cover), 0.6 * max(damp * 0.8, hang)));
         }
       } }`;
@@ -301,7 +302,8 @@ layout(location = 0) in vec4 iB0; layout(location = 1) in vec4 iB1; layout(locat
 uniform sampler2D uNrm; uniform float uL, uExag, uRough, uBedBlock, uNear, uFineH; uniform vec3 uEye; uniform mat4 uVP;
 out vec2 vUv; out float vH; out float vWater; out vec3 vPos;
 float proud(ivec2 col, float k) {
-  int ki = int(floor(k + 0.5)); if (hash1(col + ivec2(ki * 7, ki * 13), 741u) < 0.35) ki -= 1;
+  int ki = int(floor(k + 0.5)); if (hash1(col, 748u) < 0.4) ki = ki - (ki & 1);          // (some columns in beds twice as thick)
+  if (hash1(col + ivec2(ki * 7, ki * 13), 741u) < 0.45) ki -= 1;
   return hash1(col + ivec2(ki * 7, ki * 13), 742u) < 0.22 ? 0.0 : 0.3 + 0.7 * hash1(col + ivec2(ki * 5, ki * 11), 743u);
 }
 void main() {
@@ -319,7 +321,8 @@ void main() {
     float k0 = floor(P.w), kf = P.w - k0;
     d = uRough * cleft * (0.35 + 0.65 * hash1(col, 744u)) * mix(proud(col, k0), proud(col, k0 + 1.0), kf);
   }
-  vec3 W = P.xyz + vec3(o.x, 0.0, o.y) * (d * wS * wD + 0.03 * wS);
+  // (always clear of the land's own sheet behind it, which showed through as a second surface where the two lay together)
+  vec3 W = P.xyz + vec3(o.x, 0.0, o.y) * (d * wS * wD + 0.35 * wS * wD + 0.03 * wS);
   vUv = uv; vH = P.y; vWater = -1.0;
   vPos = vec3(W.x, W.y * uExag, W.z);
   gl_Position = uVP * vec4(vPos, 1.0);
@@ -654,6 +657,7 @@ export function makeView(G) {
   }
   // (the rough rock's tiles: id -> { count, buf, vao }; what they were cut for; how many strips are kept; the last frame's count)
   const cliffTiles = new Map(); let cliffKey = '', cliffKept = 0, roughStats = { on: false, tiles: 0, strips: 0, triangles: 0, pending: 0, kept: 0 };
+  let floraMod = null, floraWait = false, floraStats = { on: false, loading: false, trees: 0, triangles: 0, calls: 0 };
   function render(o) {
     const d = o.out; if (!d || !d.land) return;
     const n = d.n, m = Math.min(n, o.meshMax || 1024) + 1;
@@ -716,7 +720,7 @@ export function makeView(G) {
         const cp = o.softEdges ? cliffSoft : cliffHard;
         gl.useProgram(cp.p);
         setU(cp, { ...landU, uRough: o.rough, uNear: F.near, uFineH: o.L / (m - 1) / (1 << F.P) });
-        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -1);
+        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
         for (const t of draws) { gl.bindVertexArray(t.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, t.count); roughStats.strips += t.count; }
         gl.disable(gl.POLYGON_OFFSET_FILL);
         roughStats.tiles = draws.length; roughStats.triangles = roughStats.strips * 2;
@@ -740,7 +744,12 @@ export function makeView(G) {
       gl.bindVertexArray(null);
     }
     // the trees (shaded and albedo views, the baked land only)
-    trees(d.baked && d.trees && o.showTrees ? d.trees : null);
+    // (the Flora Library's trees, when the land asks for them: the file that draws them is fetched the first time)
+    const real = !!(o.flora && o.floraKinds && o.floraKinds.length && d.baked && d.trees && o.showTrees);
+    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=2').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
+    floraStats = { on: real, loading: real && !floraMod, trees: 0, triangles: 0, calls: 0 };
+    if (real && floraMod && (o.mode === 0 || o.mode === 1)) { floraMod.draw(d.trees, o.floraKinds, d, o, sun, setU); floraStats = { on: true, loading: false, ...floraMod.stats() }; }
+    trees(d.baked && d.trees && o.showTrees && !real ? d.trees : null);
     if (treesOf && treesOf.length && (o.mode === 0 || o.mode === 1)) {
       gl.useProgram(tprog.p);
       setU(tprog, { uLand: d.land, uLgt: d.lgt, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uHaze: o.haze || [0.68, 0.70, 0.86], uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1 });
@@ -749,7 +758,7 @@ export function makeView(G) {
     }
     gl.disable(gl.DEPTH_TEST);
   }
-  return { render, boulders, trees, rough: () => roughStats };
+  return { render, boulders, trees, rough: () => roughStats, flora: () => floraStats };
 }
 
 // ---- small matrix helpers (column-major, as WebGL wants) ----
