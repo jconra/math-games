@@ -40,6 +40,8 @@ uniform sampler2D uLand, uAlb, uNrm, uLgt, uArea, uWet, uLutC, uLutH, uRockf, uC
 uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands, uBlocks, uExposure, uCapZ, uMist, uMistTop, uWarm, uSoftLines, uSideTex, uSat; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky, uHaze, uSunCol;${more}
 in vec2 vUv; in float vH; in float vWater; in vec3 vPos;
 out vec4 o;
+// (green that lies over the rock, laid on after the faces have taken their bands' colour: how much, and what colour)
+float gMoss = 0.0; vec3 gMossC = vec3(0.0);
 // (a pattern laid on from the three sides, blended by which way the surface faces: w the three weights, summing to 1)
 float tri(vec3 p, vec3 w, float f, uint s) { return w.x * gnoise(p.zy * f, uRockSeed + s) + w.y * gnoise(p.xz * f, uRockSeed + s + 7u) + w.z * gnoise(p.xy * f, uRockSeed + s + 13u); }
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -178,6 +180,7 @@ ${albedo}
       }
     }
   }
+  if (gMoss > 0.0) alb = mix(alb, gMossC, gMoss);
   // (the boulders' contact shade on the ground under and round them)
   if (uContactOn == 1 && uBaked == 1) { float cs = texture(uContact, vUv).r; sky *= 1.0 - 0.9 * cs; sun *= 1.0 - 0.5 * cs; }
   // (the sky's light deepened: narrow gullies and slots go dark; with the warm light (round 2) brown, not black)
@@ -254,15 +257,25 @@ const HARD = `
         nrm = normalize(mix(nrm, gF, uHard * steep));
         // (yy: the height in metres; face: on a cliff, by the land's own smooth slope there)
         float yy = vPos.y / max(uExag, 1e-3), face = 1.0 - smoothstep(0.45, 0.62, nS.y);
+        float bedF = uBed > 0.0 ? fract(yy / uBed) : 0.0, bedK = uBed > 0.0 ? floor(yy / uBed) : 0.0, bedOwn = 1.0, moss = 0.0;
+        // (how much green lies over the rock here: read first, because under it the beds and stains are hidden)
+        vec3 mN = vec3(0.0);
+        vec3 mW = pow(abs(nS), vec3(4.0)), mP = vec3(vPos.x, yy, vPos.z); mW /= mW.x + mW.y + mW.z;
+        if (uMoss > 0.0) { mN = vec3(tri(mP, mW, 1.0 / 5.3, 961u), tri(mP, mW, 1.0 / 1.7, 962u), tri(mP, mW, 1.0 / 23.0, 963u));
+          float cv = texture(uCover, vUv + vec2(mN.x, tri(mP, mW, 1.0 / 5.3, 964u)) * (1.2 / float(n))).r;
+          moss = uMoss * smoothstep(0.4, 0.62, cv + 0.16 * mN.x + 0.07 * mN.y) * smoothstep(0.1, 0.3, 1.0 - nS.y); }
         if (uBed > 0.0) {
           // (each column's beds at its own heights; or, with the rough rock, the land's level beds, where its ledges are)
           ivec2 bq = ivec2(floor(vPos.xz / max(uBedBlock, 1.0))); float bt = uRoughOn > 0.5 ? uBed : uBed * (0.7 + 0.6 * hash1(bq, 734u));
-          float fy = yy / bt + (uRoughOn > 0.5 ? 0.0 : hash1(bq, 733u)), f = fract(fy);
+          float fy = yy / bt + (uRoughOn > 0.5 ? 0.0 : hash1(bq, 733u)), f = fract(fy), fk = floor(fy);
+          // ("Uneven beds", with the rough rock: beds of unequal thickness, the same ones its ledges are cut at)
+          if (uBedUneven > 0.0 && uRoughOn > 0.5) { vec2 bd = bedAt(yy, bt, uBedUneven); fk = bd.x; f = bd.y; bedF = f; bedK = fk; }
           // (each bed joint its own strength: some sharp ledges, many faint)
-          float own = 0.2 + 0.8 * pow(hash1(bq + ivec2(int(floor(fy)) * 7, int(floor(fy)) * 13), 735u), 2.0);
+          float own = 0.2 + 0.8 * pow(hash1(bq + ivec2(int(fk) * 7, int(fk) * 13), 735u), 2.0);
+          bedOwn = uBedUneven > 0.0 ? mix(1.0, 0.25 + 1.2 * own, uBedUneven) : 1.0;
           float up = smoothstep(0.0, 0.06, f) * (1.0 - smoothstep(0.06, 0.16, f)), dn = smoothstep(0.86, 0.94, f) * (1.0 - smoothstep(0.94, 1.0, f));
           // (with the rough rock the ledges are real and uneven: the shaded joints only faint, so they do not rule the face in stripes)
-          nrm = normalize(nrm + vec3(0.0, (up - dn) * (uRoughOn > 0.5 ? 0.2 : 0.55) * own * uHard * steep, 0.0));
+          nrm = normalize(nrm + vec3(0.0, (up - dn) * (uRoughOn > 0.5 ? 0.2 : 0.55) * own * uHard * steep * (1.0 - moss), 0.0));
         }
         // LEDGES ON SLOPES ("Ledges on slopes"): a slope too gentle to be a face (a butte's skirt) shaded as a stack of thin
         // beds, each a level tread and a short riser: beds of uneven thickness, a few strong and most faint, each broken
@@ -276,7 +289,7 @@ const HARD = `
             float riser = smoothstep(0.6, 0.7, bd.y) * (1.0 - smoothstep(0.95, 1.0, bd.y));
             vec3 outw = normalize(vec3(nS.x, 0.0, nS.z) + 1e-5);
             nrm = normalize(mix(nrm, mix(vec3(0.0, 1.0, 0.0), outw, riser), vis * mix(0.3, 0.8, riser)));
-            alb *= 1.0 + vis * mix(0.07, -0.16, riser); sky *= 1.0 - 0.3 * vis * riser; } }
+            alb *= 1.0 + vis * mix(0.06, -0.09, riser); } }
         // ROUGH SCREE: a slope of loose rock shaded as lumps and blocks of mixed sizes, lighter and darker, dust between
         if (uScree > 0.0) { float loose = texelFetch(uLand, clamp(ivec2(vUv * float(n)), ivec2(0), ivec2(n - 1)), 0).g;
           float sc = uScree * smoothstep(0.3, 1.2, loose) * smoothstep(0.3, 0.45, 1.0 - nS.y) * (1.0 - smoothstep(0.62, 0.8, 1.0 - nS.y));
@@ -287,9 +300,15 @@ const HARD = `
         // THE WET FOOT of a sea cliff: darker rock up to uWetFoot metres over the sea
         if (uWetFoot > 0.0) alb *= mix(0.5, 1.0, smoothstep(uSea + 0.25 * uWetFoot, uSea + uWetFoot, yy));
         // RUN-OFF STREAKS: pale stripes down a cliff where water runs, some faces more than others
-        if (uStreaks > 0.0) { vec2 tg = normalize(vec2(-nS.z, nS.x) + 1e-5); float al = dot(vPos.xz, tg);
-          float st = smoothstep(0.15, 0.5, gnoise(vec2(al / 2.6, 3.7), 911u)) * (0.4 + 0.6 * smoothstep(-0.2, 0.4, gnoise(vec2(al / 11.0, yy / 45.0), 912u)));
-          alb = mix(alb, alb * 1.3 + 0.06, 0.4 * uStreaks * st * face); }
+        // (pale ones start under a ledge and fade down its bed and the next, each ledge with its own; dark wet ones run
+        // further; and the rock is stained dark where the land's water gathers on a face: down the gullies)
+        if (uStreaks > 0.0) { vec2 tg = normalize(vec2(-nS.z, nS.x) + 1e-5); float al = dot(vPos.xz, tg), dn = 1.0 - bedF;
+          float some = 0.35 + 0.65 * smoothstep(-0.2, 0.4, gnoise(vec2(al / 11.0, yy / 45.0), 912u));
+          float pale = smoothstep(0.12, 0.5, gnoise(vec2(al / 1.9, bedK * 3.1), 911u)) * exp(-dn * 1.8) + 0.5 * smoothstep(0.2, 0.55, gnoise(vec2(al / 1.9, (bedK + 1.0) * 3.1), 911u)) * exp(-(dn + 1.0) * 1.3);
+          float dark = smoothstep(0.22, 0.6, gnoise(vec2(al / 3.4, yy / 70.0), 913u)) * (0.5 + 0.5 * smoothstep(-0.1, 0.4, gnoise(vec2(al / 23.0, yy / 31.0), 914u)));
+          float wetG = smoothstep(3.2, 6.0, log(max(texture(uArea, vUv).r, uCellArea) / uCellArea));
+          alb = mix(alb, alb * 1.45 + 0.07, 0.55 * uStreaks * pale * some * face);
+          alb *= 1.0 - uStreaks * face * max(0.38 * dark, 0.5 * wetG); }
         // PLANTS ON THE ROCK: grass on every flat step of a cliff, moss on its damp shaded faces and low by the sea, green
         // hanging under the bed joints
         if (uPlants > 0.0) {
@@ -302,6 +321,17 @@ const HARD = `
           float cover = face * smoothstep(0.14, 0.37, nS.y + 0.12 * pn + 0.1 * gnoise(vPos.xz / 17.0, 923u));
           alb = mix(alb, uGreen * (0.75 + 0.5 * pn), uPlants * max(max(ledge, cover), 0.6 * max(damp * 0.8, hang)));
         }
+        // GREEN UNDER THE PATCHES (uMoss): where the forest's patches lie on steep ground (the cover map), the rock itself
+        // is green: moss, fern and bush as colour, darker in the hollows and lighter on the bumps, with a ragged edge; the
+        // shading roughened a little, so it is not a painted sheet.
+        if (moss > 0.0) {
+          // (clumps: rounded heads of bush and fern a few metres across, dark between them; each stretch its own tone)
+          float head = smoothstep(-0.3, 0.3, 0.65 * tri(mP, mW, 1.0 / 3.4, 967u) + 0.35 * tri(mP, mW, 1.0 / 1.3, 968u));
+          vec3 mc = mix(uGreen * vec3(0.62, 0.7, 0.5), uGreen * vec3(0.95, 0.92, 0.55), 0.5 + 0.5 * mN.z) * (0.42 + 0.52 * head + 0.18 * mN.y);
+          alb = mix(alb, mc, moss * 0.94); gMoss = moss * 0.94; gMossC = mc;
+          nrm = normalize(nrm + moss * 0.35 * vec3(mN.y, 0.0, tri(mP, mW, 1.0 / 1.7, 965u)));
+          sky *= 1.0 - 0.45 * moss * (1.0 - head);
+        }
         // CONTRAST ("Contrast", Light): rock that reads as rock and not as dough. Where little sky is seen (clefts, the
         // foot of a wall, under a ledge) the fill light is cut hard; the sun's shadow is harder edged; a face turned from
         // the sun is darkened and one that catches it brightened, so every cleft and ledge reads; dark stains under ledges.
@@ -310,13 +340,13 @@ const HARD = `
           sky *= mix(1.0, 0.2 + 0.8 * sky * sky, uContrast);
           sun = mix(sun, smoothstep(0.25, 0.75, sun), uContrast);
           alb *= 1.0 + uContrast * steep * (0.32 * pow(lit, 3.0) - 0.3 * (1.0 - lit));
-          if (uBed > 0.0) alb *= 1.0 - 0.24 * uContrast * steep * smoothstep(0.55, 0.98, fract(yy / uBed)) * (0.5 + 0.5 * gnoise(vec2(dot(vPos.xz, vec2(0.6, 0.8)) / 3.0, floor(yy / uBed)), 941u));
+          if (uBed > 0.0) alb *= 1.0 - 0.24 * uContrast * steep * smoothstep(0.55, 0.98, bedF) * (0.5 + 0.5 * gnoise(vec2(dot(vPos.xz, vec2(0.6, 0.8)) / 3.0, bedK), 941u)) * bedOwn * (1.0 - moss);
         }
       } }`;
 // (BEDS OF UNEVEN THICKNESS, "Uneven beds": bed k's foot lies at t * (k + u * a wobble of k), so no two beds are alike
 // and they never cross; bedAt gives the bed a height is in and how far up it. The rough rock's strips are cut at the
 // same feet: bedFoot below, in JS. At u = 0 every bed is t thick, as before.)
-const HARD_U = ` uniform float uHard, uBed, uBedBlock, uRoughOn, uWetFoot, uSea, uStreaks, uPlants, uScree, uContrast, uBedUneven, uSlopeBeds; uniform vec3 uGreen;
+const HARD_U = ` uniform float uHard, uBed, uBedBlock, uRoughOn, uWetFoot, uSea, uStreaks, uPlants, uScree, uContrast, uBedUneven, uSlopeBeds, uMoss; uniform vec3 uGreen; uniform sampler2D uCover;
 float bedFootG(float k, float t, float u) { return t * (k + u * (0.3 * sin(k * 2.399963) + 0.15 * sin(k * 0.731 + 1.0))); }
 vec2 bedAt(float y, float t, float u) { float k = floor(y / t); if (y < bedFootG(k, t, u)) k -= 1.0; else if (y >= bedFootG(k + 1.0, t, u)) k += 1.0; float a = bedFootG(k, t, u), b = bedFootG(k + 1.0, t, u); return vec2(k, (y - a) / max(b - a, 1e-3)); }`;
 export const bedFoot = (k, t, u) => t * (k + u * (0.3 * Math.sin(k * 2.399963) + 0.15 * Math.sin(k * 0.731 + 1.0)));
@@ -333,7 +363,7 @@ const LAND_FS_FACET = landFS(ALB_HARD + HARD, HARD_U), LAND_FS_SOFT_FACET = land
 // (the same beds) carries the look.
 const CLIFF_VS = HEADER + NOISE + `
 layout(location = 0) in vec4 iB0; layout(location = 1) in vec4 iB1; layout(location = 2) in vec4 iT0; layout(location = 3) in vec4 iT1;
-uniform sampler2D uNrm; uniform float uL, uExag, uRough, uBedBlock, uNear, uFineH; uniform vec3 uEye; uniform mat4 uVP;
+uniform sampler2D uNrm, uCover; uniform float uL, uExag, uRough, uBedBlock, uNear, uFineH, uMoss; uniform vec3 uEye; uniform mat4 uVP;
 out vec2 vUv; out float vH; out float vWater; out vec3 vPos;
 float proud(ivec2 col, float k) {
   int ki = int(floor(k + 0.5)); if (hash1(col, 748u) < 0.4) ki = ki - (ki & 1);          // (some columns in beds twice as thick)
@@ -354,6 +384,8 @@ void main() {
     float cleft = cw > 0.02 ? smoothstep(0.0, max(cw, uFineH), e) : 1.0;
     float k0 = floor(P.w), kf = P.w - k0;
     d = uRough * cleft * (0.35 + 0.65 * hash1(col, 744u)) * mix(proud(col, k0), proud(col, k0 + 1.0), kf);
+    // (under the green of a forest patch the ledges are hidden: the rock lies nearly flat there)
+    if (uMoss > 0.0) d *= 1.0 - 0.85 * uMoss * smoothstep(0.4, 0.62, textureLod(uCover, uv, 0.0).r);
   }
   // (always clear of the land's own sheet behind it, which showed through as a second surface where the two lay together)
   vec3 W = P.xyz + vec3(o.x, 0.0, o.y) * (d * wS * wD + 0.35 * wS * wD + 0.03 * wS);
@@ -366,7 +398,7 @@ void main() {
 // between. Every point of a strip lies on an edge of its triangle at a level, or is a corner: two triangles that share
 // an edge put the same points on it, so the strips meet without a gap. 16 numbers a strip: its two lower points and its
 // two upper, each x, y, z and its bed (a whole number inside a bed; in the 2*D metres of a joint, the way across it).
-export function cliffStrips(hgt, n, m, L, i0, j0, T, bed, P = 0, mids = [0.5], steepest = 0.74, floor = -1e9, snap = 0) {
+export function cliffStrips(hgt, n, m, L, i0, j0, T, bed, P = 0, mids = [0.5], steepest = 0.74, floor = -1e9, snap = 0, uneven = 0) {
   const out = [], D = Math.min(0.08, bed * 0.02), W = T + 1, vh = new Float32Array(W * W);
   const H = (x, y) => hgt[Math.max(0, Math.min(n - 1, y)) * n + Math.max(0, Math.min(n - 1, x))];
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
@@ -375,7 +407,11 @@ export function cliffStrips(hgt, n, m, L, i0, j0, T, bed, P = 0, mids = [0.5], s
     // (square rims, as the land's own mesh takes them: see uSnap in LAND_VS)
     if (snap > 0) { const h0 = H(bx, by), h1 = H(bx + 1, by), h2 = H(bx, by + 1), h3 = H(bx + 1, by + 1), mx = Math.max(h0, h1, h2, h3), d = mx - Math.min(h0, h1, h2, h3), t = Math.min(1, Math.max(0, (d - 20) / 25)); vh[j * W + i] += (mx - vh[j * W + i]) * snap * t * t * (3 - 2 * t); }
   }
-  const bedOf = (y) => { const k = Math.round(y / bed), dy = y - k * bed; return Math.abs(dy) <= D ? k - 1 + (dy + D) / (2 * D) : Math.floor(y / bed); };
+  // ("Uneven beds": the beds' feet at bedFoot(k), no two alike; 0: every bed `bed` thick, worked out as it always was)
+  const foot = (k) => bedFoot(k, bed, uneven);
+  const bedIn = (y) => { let k = Math.floor(y / bed); if (y < foot(k)) k--; else if (y >= foot(k + 1)) k++; return k; };
+  const bedOf = !uneven ? (y) => { const k = Math.round(y / bed), dy = y - k * bed; return Math.abs(dy) <= D ? k - 1 + (dy + D) / (2 * D) : Math.floor(y / bed); }
+    : (y) => { const k = bedIn(y), d0 = y - foot(k), d1 = y - foot(k + 1); return d0 <= D ? k - 1 + (d0 + D) / (2 * D) : -d1 <= D ? k + (d1 + D) / (2 * D) : k; };
   const pt = (i, j) => { const y = vh[j * W + i]; return [((i0 + i) / (m - 1) - 0.5) * L, y, ((j0 + j) / (m - 1) - 0.5) * L, bedOf(y)]; };
   const mid = (a, b) => { const y = (a[1] + b[1]) / 2; return [(a[0] + b[0]) / 2, y, (a[2] + b[2]) / 2, bedOf(y)]; };
   const at = (a, b, y, w) => { const t = (y - a[1]) / (b[1] - a[1]); return [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t, w]; };
@@ -385,9 +421,13 @@ export function cliffStrips(hgt, n, m, L, i0, j0, T, bed, P = 0, mids = [0.5], s
     if (v0[1] > v1[1]) { t = v0; v0 = v1; v1 = t; } if (v1[1] > v2[1]) { t = v1; v1 = v2; v2 = t; } if (v0[1] > v1[1]) { t = v0; v0 = v1; v1 = t; }
     if (v2[1] - v0[1] < 1e-4) return;
     const lv = [];
-    for (let k = Math.floor(v0[1] / bed) - 1; k * bed - D < v2[1]; k++) {
+    if (!uneven) for (let k = Math.floor(v0[1] / bed) - 1; k * bed - D < v2[1]; k++) {
       const base = k * bed, add = (y, w) => { if (y > v0[1] + 1e-5 && y < v2[1] - 1e-5) lv.push([y, w]); };
       add(base - D, k - 1); add(base + D, k); for (const f of mids) add(base + f * bed, k);
+    }
+    else for (let k = Math.floor(v0[1] / bed) - 2; foot(k) - D < v2[1]; k++) {
+      const base = foot(k), th = foot(k + 1) - base, add = (y, w) => { if (y > v0[1] + 1e-5 && y < v2[1] - 1e-5) lv.push([y, w]); };
+      add(base - D, k - 1); add(base + D, k); for (const f of mids) { if (base + f * th < foot(k + 1) - D) add(base + f * th, k); }
     }
     const long = (y, w) => at(v0, v2, y, w), short = (y, w) => (y <= v1[1] ? (v1[1] - v0[1] > 1e-6 ? at(v0, v1, y, w) : v1) : (v2[1] - v1[1] > 1e-6 ? at(v1, v2, y, w) : v1));
     let la = v0, sa = v0, ya = v0[1];
@@ -711,7 +751,7 @@ export function makeView(G) {
     gl.useProgram(land.p);
     const baked = d.baked ? 1 : 0, dummy = d.land;
     const roughOn = !!(d.baked && d.hgt && (o.rough || 0) > 0 && (o.hard || 0) > 0);
-    const landU = { uSlopeBeds: o.slopeBeds || 0, uBedUneven: o.bedUneven || 0, uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uContrast: o.contrast || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
+    const landU = { uMoss: d.cover ? o.moss || 0 : 0, uCover: d.cover || dummy, uSlopeBeds: o.slopeBeds || 0, uBedUneven: o.bedUneven || 0, uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uContrast: o.contrast || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
       uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
       uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1,
       uLutZ: o.lutZ, uSnap: o.snap || 0, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
@@ -723,7 +763,7 @@ export function makeView(G) {
     // the rough rock: the strips of the tiles within reach of the camera, cut a few tiles a frame and kept
     roughStats = { on: roughOn, tiles: 0, strips: 0, triangles: 0, pending: 0, kept: cliffKept };
     if (roughOn) {
-      const F = ROUGH_FINE[o.roughFine] || ROUGH_FINE.normal, bedH = o.bed > 0 ? o.bed : 6, key = [d.hgtV, n, m, bedH, o.roughFine, o.sea ?? '', o.snap || 0].join('|');
+      const F = ROUGH_FINE[o.roughFine] || ROUGH_FINE.normal, bedH = o.bed > 0 ? o.bed : 6, key = [d.hgtV, n, m, bedH, o.roughFine, o.sea ?? '', o.snap || 0, o.bedUneven || 0].join('|');
       if (key !== cliffKey) { for (const t of cliffTiles.values()) { if (t.buf) { gl.deleteBuffer(t.buf); gl.deleteVertexArray(t.vao); } } cliffTiles.clear(); cliffKey = key; cliffKept = 0; }
       const T = 32, nt = Math.ceil((m - 1) / T), eye = o.cam.eye, span = T / (m - 1) * o.L, up = Math.max(0, eye[1] - (o.hmax ?? 0) * o.exag), want = [];
       for (let tj = 0; tj < nt; tj++) for (let ti = 0; ti < nt; ti++) {
@@ -740,7 +780,7 @@ export function makeView(G) {
           if (cliffKept > F.most) { roughStats.left = (roughStats.left || 0) + 1; continue; }
           if (built >= (o.roughTiles ?? 4)) { roughStats.pending++; continue; }
           built++;
-          const s = cliffStrips(d.hgt, n, m, o.L, ti * T, tj * T, T, bedH, F.P, F.mids, 0.74, o.sea != null && o.sea > -1e5 ? o.sea - 2 : -1e9, o.snap || 0);
+          const s = cliffStrips(d.hgt, n, m, o.L, ti * T, tj * T, T, bedH, F.P, F.mids, 0.74, o.sea != null && o.sea > -1e5 ? o.sea - 2 : -1e9, o.snap || 0, o.bedUneven || 0);
           t = { count: s.length / 16, buf: null, vao: null };
           if (t.count) {
             t.vao = gl.createVertexArray(); gl.bindVertexArray(t.vao); t.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, t.buf); gl.bufferData(gl.ARRAY_BUFFER, s, gl.STATIC_DRAW);

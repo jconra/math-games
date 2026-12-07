@@ -23,8 +23,8 @@ precision highp float;
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec2 aUv;
 layout(location = 3) in vec4 aColA; layout(location = 4) in vec4 aColB; layout(location = 5) in vec4 aColC; layout(location = 6) in vec4 aWind;
 layout(location = 7) in vec4 iA;     // x m, z m, height m, its number
-uniform sampler2D uLand, uLgt; uniform float uL, uExag, uPerMetre, uNear, uFar; uniform vec2 uBand; uniform mat4 uVP; uniform vec3 uEye;
-out vec3 vA; out vec3 vB; out vec3 vC; out vec4 vData; out vec2 vUv; out vec3 vN; out vec3 vW; out vec2 vSky; out float vSd; out float vTone;
+uniform sampler2D uLand, uLgt, uNrm; uniform float uL, uExag, uPerMetre, uNear, uFar, uDeep, uSit; uniform vec2 uBand; uniform mat4 uVP; uniform vec3 uEye, uSun;
+out vec3 vA; out vec3 vB; out vec3 vC; out vec4 vData; out vec2 vUv; out vec3 vN; out vec3 vW; out vec2 vSky; out float vSd; out float vTone; out float vUp;
 void main() {
   float sd = fract(iA.w * 0.137) + fract(iA.w), a = sd * 6.2831, ca = cos(a), sa = sin(a);
   vec2 uv = iA.xy / uL + 0.5;
@@ -36,7 +36,9 @@ void main() {
   // cliff trees do, the more the steeper)
   float cellM = uL / float(n); vec2 g = vec2((l10.r + l10.g + l11.r + l11.g) - (l00.r + l00.g + l01.r + l01.g), (l01.r + l01.g + l11.r + l11.g) - (l00.r + l00.g + l10.r + l10.g)) / (2.0 * cellM);
   float slope = length(g), steepF = smoothstep(0.7, 2.5, slope); vec2 outw = slope > 1e-4 ? -g / slope : vec2(0.0);
-  vec3 base = vec3(iA.x - outw.x * 0.7 * steepF, (h - 0.5 * steepF) * uExag, iA.y - outw.y * 0.7 * steepF);
+  // (uSit, "Clinging plants": the foot set further into the rock the bigger the plant, so no crown hangs clear of the face)
+  float inF = uSit * 0.11 * iA.z * steepF;
+  vec3 base = vec3(iA.x - outw.x * 0.7 * steepF - outw.x * inF, (h - 0.5 * steepF - uSit * 0.07 * iA.z * steepF) * uExag, iA.y - outw.y * 0.7 * steepF - outw.y * inF);
   // (by distance: every tree near, fewer and larger far, so the canopy stays closed; none beyond the reach)
   float dist = distance(uEye, base), keep = mix(1.0, 0.2, smoothstep(uNear, uFar, dist)) * step(dist, uFar * 1.05), mine = fract(iA.w * 7.31 + 0.37);
   if (mine > keep || dist < uBand.x || dist >= uBand.y) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -46,6 +48,10 @@ void main() {
   // (each patch of forest its own tone, each tree a little its own: old dark crowns, lighter new ones, the odd pale one)
   vec2 pc = floor(iA.xy / 95.0); float pt = fract(sin(dot(pc, vec2(12.9898, 78.233))) * 43758.5453);
   vTone = (0.62 + 0.42 * pt) * (0.8 + 0.4 * fract(iA.w * 3.17)) * (fract(iA.w * 11.3) < 0.04 ? 1.45 : 1.0);
+  // (uDeep, "Deep greens": a whole patch darker on the side of the land turned from the sun, by the ground's own slope
+  // under each tree, not card by card)
+  if (uDeep > 0.0) { vec3 ln = normalize(texture(uNrm, uv).xyz * 2.0 - 1.0); vTone *= mix(1.0, mix(0.72, 1.0, smoothstep(-0.15, 0.6, dot(ln, normalize(uSun)))), uDeep); }
+  vUp = clamp(aPos.y * uPerMetre, 0.0, 1.0);
   vN = normalize(vec3(ca * aNrm.x - sa * aNrm.z, aNrm.y, sa * aNrm.x + ca * aNrm.z));
   vA = pow(aColA.rgb, vec3(2.2)); vB = pow(aColB.rgb, vec3(2.2)); vC = pow(aColC.rgb, vec3(2.2)); vData = vec4(aColA.a, aColB.a, aColC.a, aWind.w);
   vUv = aUv; vSky = texture(uLgt, uv).rg; vSd = sd; vW = base + p;
@@ -53,8 +59,8 @@ void main() {
 }`;
 const FS = `#version 300 es
 precision highp float;
-uniform sampler2D uAtlas, uBark; uniform vec3 uSun, uEye, uHaze, uTint; uniform float uL, uExposure, uSat;
-in vec3 vA; in vec3 vB; in vec3 vC; in vec4 vData; in vec2 vUv; in vec3 vN; in vec3 vW; in vec2 vSky; in float vSd; in float vTone;
+uniform sampler2D uAtlas, uBark; uniform vec3 uSun, uEye, uHaze, uTint; uniform float uL, uExposure, uSat, uDeep;
+in vec3 vA; in vec3 vB; in vec3 vC; in vec4 vData; in vec2 vUv; in vec3 vN; in vec3 vW; in vec2 vSky; in float vSd; in float vTone; in float vUp;
 out vec4 o;
 vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
 void main() {
@@ -62,10 +68,14 @@ void main() {
   if (bark > 0.5) { float strip = floor(vUv.x / 16.0); vec2 q = vec2(vUv.x - strip * 16.0, vUv.y); t = texture(uBark, vec2((strip + 0.03 + 0.94 * fract(q.x)) / ${BARKS.length}.0, q.y)); }
   else { t = texture(uAtlas, vUv); if (t.a < 0.42) discard; }
   vec3 leaf = mix(vA, vB, clamp(t.g + 0.3 * (vSd - 0.5), 0.0, 1.0)) * (t.r * 1.55 + 0.14); leaf = mix(leaf, vC * (t.r * 1.4 + 0.2), smoothstep(0.3, 0.7, t.b));
+  // (uDeep: deep greens, not lime: the pale leaf colour pulled most of the way to the dark one, less yellow, and each
+  // crown darker low down and inside)
+  if (uDeep > 0.0) { vec3 deepL = mix(vA, vB, clamp(t.g * 0.45 + 0.15 * (vSd - 0.5), 0.0, 1.0)) * (t.r * 1.1 + 0.1) * vec3(0.62, 0.84, 0.56); leaf = mix(leaf, mix(deepL, vC * (t.r * 1.0 + 0.12) * vec3(0.7, 0.85, 0.62), 0.3 * smoothstep(0.3, 0.7, t.b)), uDeep) * mix(1.0, mix(0.68, 1.0, vUp), uDeep); }
   vec3 base = mix(leaf * uTint * vTone, mix(vA, vB, t.g) * (t.r * 1.25 + 0.22), bark) * mix(0.36, 1.0, vData.x * vData.x);
   vec3 nrm = normalize(vN); float ndl = dot(nrm, normalize(uSun)), diff = clamp(ndl * 0.75 + 0.25, 0.0, 1.0);
   // (canopy tops in the sun yellow-green, deep green in shade: the sun's warm light, the sky's cool)
-  vec3 col = tone(base * (vec3(1.0, 0.97, 0.86) * diff * vSky.r * 1.25 + vec3(0.40, 0.55, 0.74) * (0.5 + 0.5 * nrm.y) * pow(vSky.g, 1.3) * 0.55) * uExposure);
+  // (with deep greens the sun's light on a crown is less strong and less yellow, the sky's fill a little more)
+  vec3 col = tone(base * (mix(vec3(1.0, 0.97, 0.86), vec3(0.94, 0.97, 0.9), uDeep) * diff * vSky.r * (1.25 - 0.2 * uDeep) + vec3(0.40, 0.55, 0.74) * (0.5 + 0.5 * nrm.y) * pow(vSky.g, 1.3) * (0.55 + 0.1 * uDeep)) * uExposure);
   float dist = length(uEye - vW), hzF = 1.0 - exp(-max(0.0, dist - uL * 0.4) / (uL * 2.0));
   col = mix(col, uHaze, 0.7 * hzF);
   if (uSat != 1.0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
@@ -76,6 +86,8 @@ void main() {
 export function mapMesh(id, uv, seed = 1, quality = 'map') { const r = RECIPE[id]; return r ? growPlant(r, { seed, quality, uv }) : null; }
 // (nearer than this, metres, a tree is drawn in the library's fuller Potato tier, not as the Map tier's few big cards)
 export const FLORA_CLOSE = 110;
+// (and, with "Trees at arm's length: normal", nearer than this in its Normal tier)
+export const FLORA_ARM = 34;
 
 export function makeFlora(G) {
   const gl = G.gl; let prog = null, atlas = null, bark = null, layout = null; const meshes = new Map();
@@ -135,20 +147,25 @@ export function makeFlora(G) {
     gl.useProgram(prog.p);
     // (the few trees near the camera in the fuller tier: picked each frame from each kind's list by where the camera is)
     const eye = o.cam.eye, CL = FLORA_CLOSE; counts.close = 0; counts.closeTriangles = 0;
+    const more = { uNrm: d.nrm || d.land, uDeep: o.floraDeep || 0, uSit: o.floraSit ? 1 : 0 }, ARM = o.floraArm ? FLORA_ARM : 0;
     kinds.forEach((id, k) => {
       const all = perKind[k]; if (!all || !all.length) return; const near = [];
       for (let i = 0; i < all.length; i += 4) { const dx = all[i] - eye[0], dz = all[i + 1] - eye[2]; if (dx * dx + dz * dz < CL * CL) near.push(all[i], all[i + 1], all[i + 2], all[i + 3]); }
-      if (!near.length) return; const f = meshOf(id, 'potato'); if (!f) return;
-      gl.bindBuffer(gl.ARRAY_BUFFER, f.inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(near), gl.DYNAMIC_DRAW);
-      setU(prog, { uLand: d.land, uLgt: d.lgt, uAtlas: atlas, uBark: bark, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: eye, uHaze: o.haze || [0.68, 0.70, 0.86], uTint: o.floraTint || [1, 1, 1],
-        uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / f.height, uNear: 1e9, uFar: 1e9, uBand: [0, CL] });
-      gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.n, f.type, 0, near.length / 4);
-      counts.calls++; counts.close += near.length / 4; counts.closeTriangles += near.length / 4 * f.tris;
+      if (!near.length) return;
+      // (the bands by distance: the Normal tier to arm's length when asked, the Potato tier from there to FLORA_CLOSE)
+      for (const [tier, lo, hi] of ARM ? [['normal', 0, ARM], ['potato', ARM, CL]] : [['potato', 0, CL]]) {
+        const f = meshOf(id, tier); if (!f) continue;
+        gl.bindBuffer(gl.ARRAY_BUFFER, f.inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(near), gl.DYNAMIC_DRAW);
+        setU(prog, { uLand: d.land, uLgt: d.lgt, uAtlas: atlas, uBark: bark, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: eye, uHaze: o.haze || [0.68, 0.70, 0.86], uTint: o.floraTint || [1, 1, 1],
+          uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / f.height, uNear: 1e9, uFar: 1e9, uBand: [lo, hi], ...more });
+        gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.n, f.type, 0, near.length / 4);
+        counts.calls++; if (tier === 'potato') counts.close += near.length / 4; counts.closeTriangles += near.length / 4 * f.tris;
+      }
     });
     for (const id of kinds) {
       const m = meshes.get(id); if (!m || !m.count) continue;
       setU(prog, { uLand: d.land, uLgt: d.lgt, uAtlas: atlas, uBark: bark, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uHaze: o.haze || [0.68, 0.70, 0.86], uTint: o.floraTint || [1, 1, 1],
-        uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / m.height, uNear: R.near, uFar: R.far, uBand: [CL, 1e9] });
+        uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / m.height, uNear: R.near, uFar: R.far, uBand: [CL, 1e9], ...more });
       gl.bindVertexArray(m.vao); gl.drawElementsInstanced(gl.TRIANGLES, m.n, m.type, 0, m.count);
       counts.calls++; counts.drawn += m.count; counts.triangles += m.count * m.tris;
     }
