@@ -3,7 +3,7 @@
 //   nice -n 10 node --test labs/flora/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { growPlant, checkRecipe, cellsOf, TIERS } from '../lib/grow.js';
+import { growPlant, checkRecipe, cellsOf, crownCheck, TIERS } from '../lib/grow.js';
 import { RECIPES, RECIPE, FAMILIES } from '../lib/recipes.js';
 import { CELLS, CELL_NAMES, packCells, BARKS } from '../lib/cells.js';
 import { mipChain, coverage } from '../lib/mips.js';
@@ -140,4 +140,35 @@ test('the sky each part sees: open on top, shut in underneath and inside', () =>
   assert.ok(mid[0] < top[0] * 0.5, 'the middle is shut in: ' + mid[0].toFixed(2));
   assert.ok(under[0] < top[0] * 0.75, 'underneath is darker than on top: ' + under[0].toFixed(2));
   assert.ok(top[2] > 0.8 && side[1] > 0.3, 'light comes from above on top, from outside at the side');
+});
+
+test('a crown is branches with leaves: every clump has wood to grow from, no limb ends in empty air', () => {
+  let withClumps = 0;
+  for (const r of RECIPES) for (const seed of [1, 7]) {
+    const c = crownCheck(r, seed);
+    if (!c.clumps) continue;
+    withClumps++;
+    assert.equal(c.floating, 0, `${r.id} seed ${seed}: ${c.floating} of ${c.clumps} clumps float with no twig`);
+    assert.equal(c.bareTips, 0, `${r.id} seed ${seed}: ${c.bareTips} limb ends carry no leaves`);
+  }
+  assert.ok(withClumps >= 20, 'the leafy plants were looked at');
+  assert.ok(crownCheck(RECIPE.hazel).twigs > 5, 'a bush whose clumps are laid over its outline gets twigs out to them');
+});
+
+test('a trunk widens into the ground and goes a little under it: no pipe', () => {
+  for (const id of ['oak', 'beech', 'poplar', 'aspen', 'scotsPine', 'ponderosa', 'palm', 'saguaro', 'oakLow', 'pineLow', 'palmLow']) {
+    const p = growPlant(RECIPE[id], { detail: 1, seed: 2, light: false }), rule = RECIPE[id].axes[0], r0 = (Array.isArray(rule.r0) ? rule.r0[1] : rule.r0) * p.size; let foot = 0, under = 0;
+    for (let i = 0; i < p.vertices; i++) { if (p.wind[i * 4 + 3] < 200) continue; const y = p.position[i * 3 + 1]; if (y < 0.08 * p.size) foot = Math.max(foot, Math.hypot(p.position[i * 3], p.position[i * 3 + 2])); if (y < 0) under++; }
+    assert.ok(foot > r0 * 1.08, `${id}: ${foot.toFixed(3)} m at the ground for a trunk of ${r0.toFixed(3)} m`);
+    assert.ok(under > 0, id + ' goes under the ground');
+  }
+});
+
+test('pine needles are shoots along the twigs: crossed cards, many to a tree, none of them a flat disc of leaves', () => {
+  for (const id of ['scotsPine', 'ponderosa']) {
+    const r = RECIPE[id];
+    assert.ok(r.foliage.some((f) => f.type === 'brush') && !r.foliage.some((f) => f.type === 'clumps'), id + ' carries needle brushes');
+    const full = growPlant(r, { detail: 1, light: false }), cheap = growPlant(r, { quality: 'potato', light: false });
+    assert.ok(full.stats.leaf >= 2400, id + ': ' + full.stats.leaf + ' triangles of needles'); assert.ok(cheap.stats.leaf >= 100 && cheap.triangles < full.triangles * 0.2, id + ' potato keeps some');
+  }
 });

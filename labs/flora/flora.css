@@ -80,3 +80,8 @@ button, input, textarea { font: inherit; color: inherit; }
 #sheet { position: fixed; inset: 0; width: 100%; height: 100%; background: #20281f; }
 #sheet[hidden] { display: none; }
 body.studio .sl-top, body.studio .sl-status, body.studio .sl-hint, body.studio .cm, body.studio .cw, body.studio .sl-tip { display: none !important; }
+/* the counts (triangles, draw calls, frames a second) have a place of their own at the end of the top strip, clear of the windows; the fly hint is for keyboards only */
+.sl-counts { flex: 0 1 auto; padding: 2px 8px; border-radius: 8px; background: rgba(140, 193, 82, 0.08); color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sl-counts:empty { display: none; }
+body.touch .sl-hint { display: none; }
+@media (min-width: 900px) { .sl-top { max-width: calc(100vw - 262px); } }          /* (the top strip stops short of the master menu's corner, so the counts are never under it) */

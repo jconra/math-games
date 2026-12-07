@@ -6,17 +6,18 @@
 //   ?plant=oak&growth=1&quality=normal|potato|gaming&tris=1200&seed=3&style=low    start with these
 //   ?page=atlas      the painted pictures as one sheet (for checking them)       ?studio=oak   the plant alone, two views, no menus
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js';
-import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js';
-import { coverage } from './lib/mips.js';
-import { makeMenus } from './windows.js';
+import { Flora } from './lib/flora.js?v=2';
+import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=2';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=2';
+import { coverage } from './lib/mips.js?v=2';
+import { makeMenus } from './windows.js?v=2';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
 const canvas = document.getElementById('c');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const groupIds = Q.get('group') ? Q.get('group').split(',') : null;
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');          // (no WASD on a touch screen: its hint is hidden)
 const studio = Q.get('studio') || (groupIds ? groupIds[0] : null), sheetIds = studio && studio.includes(',') ? studio.split(',') : null;
 if (studio) document.body.classList.add('studio');
 
@@ -25,6 +26,7 @@ const S = {
   plant: (sheetIds ? sheetIds[0] : studio) || Q.get('plant') || 'oak', growth: +(Q.get('growth') || 1), quality: Q.get('quality') || 'normal', budget: Q.get('tris') ? +Q.get('tris') : 0, seed: +(Q.get('seed') || 1),
   style: Q.get('style') || 'real', season: +(Q.get('season') || 0),
   painted: Q.get('ground') === 'plain' ? 0 : 1,
+  lod: Q.get('lod') === '0' ? 0 : 1, lodScale: +(Q.get('lodscale') || 1), lodTint: Q.get('lodtint') === '1' ? 1 : 0, step: Q.get('step') || 'auto',
   sunHeight: +(Q.get('sunh') || 46), sunTurn: +(Q.get('sunt') || 220), wind: Q.get('wind') != null ? +Q.get('wind') : 1, grid: Q.get('grid') !== '0',
   crownNormals: 1, innerDark: 1, lightThrough: 1, tintPerCopy: 1, selfShade: 1, edgeFade: 1, groundShadow: 1,
 };
@@ -43,10 +45,10 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 12), new THREE.Sh
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform vec3 top; uniform vec3 low; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y, 0.0, 1.0); gl_FragColor = vec4(mix(low, top, pow(h, 0.55)), 1.0);\n#include <colorspace_fragment>\n}' }));
 dome.renderOrder = -10; scene.add(dome);
-const groundMat = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), col: { value: GROUND }, grid: { value: 1 }, tex: { value: null }, painted: { value: 0 }, cA: { value: new THREE.Color('#5c602a') }, cB: { value: new THREE.Color('#bcae5e') }, lit: { value: new THREE.Color(1, 1, 1) } },
+const groundMat = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), col: { value: GROUND }, grid: { value: 1 }, tex: { value: null }, painted: { value: 0 }, canopy: { value: null }, canopyOn: { value: 0 }, canopyReach: { value: 300 }, canopyFar: { value: 420 }, cA: { value: new THREE.Color('#5c602a') }, cB: { value: new THREE.Color('#bcae5e') }, lit: { value: new THREE.Color(1, 1, 1) } },
   vertexShader: '#include <fog_pars_vertex>\nvarying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
-  fragmentShader: '#include <fog_pars_fragment>\nuniform vec3 col; uniform float grid; uniform sampler2D tex; uniform float painted; uniform vec3 cA; uniform vec3 cB; uniform vec3 lit; varying vec3 vW; void main(){ vec2 g = abs(fract(vW.xz - 0.5) - 0.5) / fwidth(vW.xz); float line = 1.0 - min(min(g.x, g.y), 1.0); float far = exp(-length(vW.xz - cameraPosition.xz) * 0.035);'
-    + ' vec4 t = texture2D(tex, vW.xz / 3.6); vec4 t2 = texture2D(tex, vW.zx / 23.0 + 0.37); vec3 alb = mix(cA, cB, t.g) * (t.r * 1.55 + 0.14) * (0.8 + 0.4 * t2.r); vec3 c = mix(col, alb * lit, painted) * (1.0 - 0.12 * line * grid * far); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n#include <fog_fragment>\n}' });
+  fragmentShader: '#include <fog_pars_fragment>\nuniform vec3 col; uniform float grid; uniform sampler2D tex; uniform float painted; uniform sampler2D canopy; uniform float canopyOn; uniform float canopyReach; uniform float canopyFar; uniform vec3 cA; uniform vec3 cB; uniform vec3 lit; varying vec3 vW; void main(){ vec2 g = abs(fract(vW.xz - 0.5) - 0.5) / fwidth(vW.xz); float line = 1.0 - min(min(g.x, g.y), 1.0); float far = exp(-length(vW.xz - cameraPosition.xz) * 0.035);'
+    + ' vec4 t = texture2D(tex, vW.xz / 3.6); vec4 t2 = texture2D(tex, vW.zx / 23.0 + 0.37); vec3 alb = mix(cA, cB, t.g) * (t.r * 1.55 + 0.14) * (0.8 + 0.4 * t2.r); vec3 c = mix(col, alb * lit, painted) * (1.0 - 0.12 * line * grid * far); vec4 cv = texture2D(canopy, vW.xz / (2.0 * canopyReach) + 0.5); c = mix(c, pow(cv.rgb, vec3(2.2)) * lit, cv.a * canopyOn * smoothstep(canopyFar * 0.8, canopyFar, length(vW - cameraPosition))); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n#include <fog_fragment>\n}' });
 groundMat.extensions = { derivatives: true };
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), groundMat); ground.renderOrder = -5; scene.add(ground);
 
@@ -54,7 +56,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.
 let flora = null, plant = null, info = null;
 function makeFlora() {
   if (flora) { if (plant) { scene.remove(plant); flora.dispose(plant); plant = null; } flora.atlas.dispose(); flora.bark.dispose(); flora.material.dispose(); }
-  flora = new Flora({ style: S.style, scale: phone ? 0.5 : 1, coverage: true });
+  flora = new Flora({ style: S.style, scale: phone ? 0.5 : 1, coverage: true, renderer });
   applyLight();
 }
 function applyLight() {
@@ -63,7 +65,8 @@ function applyLight() {
   flora.setSun(dir, new THREE.Color(1.0, 0.95 - 0.2 * low, 0.86 - 0.42 * low).multiplyScalar(0.98 - 0.25 * low));
   // the ground: plain, or (under a meadow) painted with the same blades and colours as the tufts; tuft roots take its colour
   const U = groundMat.uniforms, paintedNow = S.painted && fill === 'meadow';
-  U.painted.value = paintedNow ? 1 : 0; if (paintedNow) { U.tex.value = flora.groundTexture(); U.lit.value.copy(flora.groundLight()); }
+  U.painted.value = paintedNow ? 1 : 0; if (paintedNow) U.tex.value = flora.groundTexture();
+  U.lit.value.copy(flora.groundLight());
   flora.setSky(new THREE.Color(0.36, 0.43, 0.55), new THREE.Color(0.2, 0.18, 0.13), paintedNow ? flora.groundColour(U.cA.value, U.cB.value) : new THREE.Color(GROUND));
   for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'tintPerCopy', 'selfShade', 'edgeFade', 'groundShadow']) flora.lessons[k] = S[k];
   flora.setWind(0.86, 0.51, S.wind, 1);
@@ -77,6 +80,7 @@ function growNow() {
   if (S.season > 0 && recipe.leaf && recipe.leaf.autumn) recipe = { ...recipe, leaf: { ...recipe.leaf, a: mixHex(recipe.leaf.a, recipe.leaf.autumn.a, S.season), b: mixHex(recipe.leaf.b, recipe.leaf.autumn.b, S.season) } };
   plant = flora.plant(recipe, opts); scene.add(plant);
   info = { ...plant.userData.plant, ms: performance.now() - t0 };
+  setSolo();
   refreshNumbers();
 }
 const toRGB = (c) => (Array.isArray(c) ? c : [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
@@ -85,16 +89,24 @@ const mixHex = (a, b, t) => { const p = toRGB(a), q = toRGB(b); return p.map((v,
 // ---- fill: a meadow of 5,000 tufts or a forest of 2,000 trees round the plant, every kind one draw call (and one for its shadows) ----
 const FILLS = {
   meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, flowering weeds, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.34], ['tuftSeed', 0.2], ['tuftShort', 0.16], ['tuftFlower', 0.1], ['weedBroad', 0.1], ['tuftTall', 0.1]], count: 5000, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14] },
-  forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each kind one draw call. (No far-away stand-ins yet: every tree is drawn whole.)', kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
+  forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each drawn by how far away it is: whole near you, a simple tree further off, a flat stand-in card far away, and beyond that only the ground wearing the forest\'s colour (the Distance window switches this off, to compare).', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
 };
-let fill = null, fillMeshes = [];
+let fill = null, fillMeshes = [], stands = [], solo = null;
+const STEPS = ['whole', 'simple', 'standin'];
 function setFill(kind) {
   for (const m of fillMeshes) { scene.remove(m); if (m.userData.shadow) scene.remove(m.userData.shadow); flora.dispose(m); m.dispose(); }
-  fillMeshes = []; fill = FILLS[kind] ? kind : null;
+  for (const st of stands) { scene.remove(st.group); st.dispose(); }
+  fillMeshes = []; stands = []; fill = FILLS[kind] ? kind : null; groundMat.uniforms.canopyOn.value = 0;
   if (!fill) return;
   const F = FILLS[fill]; let seed = 12345;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const put = (id, n, where) => { const m = flora.field(id, n, { quality: Q.get('fq') || F.quality, seed: 3 }); for (let i = 0; i < n; i++) { const [x, z, size] = where(i); m.place(i, x, 0, z, rand() * 6.2832, size, rand()); } m.placed(); scene.add(m); if (m.userData.shadow) scene.add(m.userData.shadow); fillMeshes.push(m); };
+  const put = (id, n, where) => {
+    if (F.stand) {          // copies drawn by distance (every kind gone at the same 420 m, where the ground takes over)
+      const st = flora.stand(id, n, { quality: Q.get('fq') || F.quality, seed: 3 }); st.steps = [4.5, 11, 420 / st.H];
+      for (let i = 0; i < n; i++) { const [x, z, size] = where(i); st.place(i, x, 0, z, rand() * 6.2832, size, rand()); }
+      st.placed(); scene.add(st.group); stands.push(st); return;
+    }
+    const m = flora.field(id, n, { quality: Q.get('fq') || F.quality, seed: 3 }); for (let i = 0; i < n; i++) { const [x, z, size] = where(i); m.place(i, x, 0, z, rand() * 6.2832, size, rand()); } m.placed(); scene.add(m); if (m.userData.shadow) scene.add(m.userData.shadow); fillMeshes.push(m); };
   // (a meadow is sparse and clumped, its tufts in a few sizes; a forest is scattered evenly)
   const spots = []; for (let i = 0; i < (F.clumps || 0); i++) { const a = rand() * 6.2832, d = F.reach * Math.sqrt(rand()); spots.push([Math.cos(a) * d, Math.sin(a) * d, 0.5 + rand() * 1.5]); }
   const SIZES = [0.6, 0.6, 0.95, 0.95, 0.95, 1.4];
@@ -109,7 +121,27 @@ function setFill(kind) {
   const edge = (i, n, back) => { const a = Math.PI * (1.12 + 0.76 * (i + rand()) / n), d = 13 + back + rand() * 1.6 + 2.5 * Math.sin(a * 5); return [Math.cos(a) * d, Math.sin(a) * d]; };
   if (F.wall) put(F.wall[0], F.wall[1], (i) => [...edge(i, F.wall[1], 0), 0.8 + rand() * 0.45]);
   if (F.bushes) put(F.bushes[0], F.bushes[1], (i) => [...edge(i, F.bushes[1], 2.6), 0.8 + rand() * 0.4]);
+  if (stands.length) {          // the forest's colour laid on the ground from above, for the land beyond the last step
+    const N = 128, d = new Uint8Array(N * N * 4), sum = new Float32Array(N * N * 4), reach = F.reach * 1.05;
+    for (const st of stands) for (let i = 0; i < st.count; i++) {
+      const cx = (st.P[i * 4] / (2 * reach) + 0.5) * N, cz = (st.P[i * 4 + 2] / (2 * reach) + 0.5) * N, r = Math.max(1.2, st.plant.radius * st.P[i * 4 + 3] / (2 * reach) * N * 1.3);
+      for (let y = Math.max(0, Math.floor(cz - r)); y <= Math.min(N - 1, Math.ceil(cz + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(N - 1, Math.ceil(cx + r)); x++) {
+        const w = Math.max(0, 1 - Math.hypot(x - cx, y - cz) / r); if (w <= 0) continue; const o = (y * N + x) * 4; sum[o] += st.cover.r * w; sum[o + 1] += st.cover.g * w; sum[o + 2] += st.cover.b * w; sum[o + 3] += w;
+      }
+    }
+    for (let i = 0; i < N * N; i++) { const w = sum[i * 4 + 3]; if (w > 0) for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.round(255 * Math.pow(sum[i * 4 + c] / w, 1 / 2.2)); d[i * 4 + 3] = Math.round(255 * Math.min(1, w * 1.4)); }
+    const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+    if (groundMat.uniforms.canopy.value) groundMat.uniforms.canopy.value.dispose();
+    groundMat.uniforms.canopy.value = t; groundMat.uniforms.canopyReach.value = reach; groundMat.uniforms.canopyOn.value = 1;
+  }
   applyLight();
+}
+// the plant in front of you at one distance step, close up (the Distance window's "This plant as")
+function setSolo() {
+  if (solo) { scene.remove(solo.group); solo.dispose(); solo = null; }
+  if (plant) plant.visible = S.step === 'auto';
+  if (S.step === 'auto' || !plant) return;
+  solo = flora.stand(RECIPE[S.plant] || RECIPES[0], 1, { quality: S.budget > 0 ? 'normal' : S.quality, seed: S.seed }); solo.place(0, 0, 0, 0, 0, 1, 0.5); solo.placed(); solo.force = Math.max(0, STEPS.indexOf(S.step)); scene.add(solo.group);
 }
 
 // ---- the camera: fly, and frame the plant ----
@@ -169,13 +201,19 @@ const WIN = {
     ['grid', 'Metre squares', 'toggle', null, null, 'Faint lines on the ground a metre apart, to judge a plant\'s size.'],
     ['painted', 'Painted ground', 'toggle', null, null, 'Under the meadow: the ground painted with the same grass blades and the same colours as the tufts, so a tuft grows out of it with no visible foot. Off: plain ground.'],
   ] },
+  distance: { label: 'Distance', items: [
+    ['lod', 'Stand-ins by distance', 'toggle', null, null, 'On: each tree of the Forest is drawn whole near you, as a simpler tree further off, as one flat stand-in card far away, and beyond that not at all (the ground wears the forest\'s colour). Each hand-over is a fine dither, so nothing pops. Off: every tree whole, to compare the counts.'],
+    ['lodScale', 'Distances', 0.15, 3, 0.01, 'Stretches or shrinks every step. A small number brings the simple trees, the stand-in cards and the bare coloured ground close, so you can look at them.', (v) => '×' + (+v).toFixed(2)],
+    ['lodTint', 'Show the steps in colour', 'toggle', null, null, 'Whole trees keep their own colour; simple ones are tinted blue; stand-in cards orange.'],
+    ['step', 'This plant as', 'pick', [['auto', 'Itself'], ['whole', 'Whole'], ['simple', 'Simple'], ['standin', 'Stand-in']], null, 'See the plant in front of you as each distance step draws it, close up: whole, simple (its Potato tier), or the flat stand-in card (walk round it: it turns to face you and shows the nearest of 64 views).'],
+  ] },
   wind: { label: 'Wind', items: [
     ['wind', 'Wind', 0, 4, 0.01, 'How hard it blows: the whole plant leans, more the higher up, harder in the gusts, and each leaf shivers on its own.', x2],
   ] },
 };
 const MENU = [
   { id: 'plants', label: 'Plants', title: 'Pick a plant, by kind' }, { id: 'grow', label: 'Grow', title: 'Growth, seed, quality or a triangle budget' }, { id: 'light', label: 'Light', title: 'The lighting lessons, each on and off; the sun' },
-  { id: 'wind', label: 'Wind', title: 'The wind' }, { id: 'pictures', label: 'Pictures', title: 'The leaf and bark pictures, all painted in code' }, { id: 'numbers', label: 'Counts', title: 'Triangles, draw calls, frame time, memory' },
+  { id: 'wind', label: 'Wind', title: 'The wind' }, { id: 'distance', label: 'Distance', title: 'Far-away plants: simple trees, stand-in cards, the ground\'s colour' }, { id: 'pictures', label: 'Pictures', title: 'The leaf and bark pictures, all painted in code' }, { id: 'numbers', label: 'Counts', title: 'Triangles, draw calls, frame time, memory' },
 ];
 const menus = studio ? null : makeMenus({ items: MENU, title: 'Flora Lab', store: 'floralab.windows.v1', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.getElementById('top').getBoundingClientRect().bottom });
 const tipBox = document.getElementById('tip');
@@ -218,6 +256,7 @@ function refresh(id) {
       if (id === 'grow') { built.growNote = el('div', 'cw-sum'); body.append(built.growNote); } }
     for (const c of built[id]) c.sync();
     if (id === 'grow') built.growNote.textContent = growText();
+    if (id === 'distance') { if (!built.distNote) { built.distNote = el('div', 'cw-sum'); body.append(built.distNote); } built.distNote.textContent = distText(); }
   } else if (id === 'plants') {
     if (!built.plants) {
       built.plants = [];
@@ -234,9 +273,11 @@ function refresh(id) {
   } else if (id === 'pictures') picturesWindow(body);
   else if (id === 'numbers') { if (!built.numbers) { built.numbers = el('div', 'cw-sum'); body.append(built.numbers); } refreshNumbers(); }
 }
+const distText = () => { if (!stands.length) return solo ? `This plant as drawn now: ${solo.stats.triangles.toLocaleString()} triangles. The stand-in is one card (2 triangles) with two pictures of ${Math.round(solo.imposter.bytes / 1048576 * 10) / 10} MB together.` : 'Switch the Forest on (top of the screen) to see the steps at work.'; const t = stands.reduce((a, st) => ({ whole: a.whole + st.stats.whole, simple: a.simple + st.stats.simple, standIn: a.standIn + st.stats.standIn, gone: a.gone + st.stats.gone, triangles: a.triangles + st.stats.triangles }), { whole: 0, simple: 0, standIn: 0, gone: 0, triangles: 0 }); return `Forest now: ${t.whole} whole, ${t.simple} simple, ${t.standIn} stand-in cards, ${t.gone} left to the ground's colour: ${t.triangles.toLocaleString()} triangles of trees. Stand-in pictures: ${(stands.reduce((n, st) => n + st.imposter.bytes, 0) / 1048576).toFixed(0)} MB.`; };
 const growText = () => (info ? `${info.triangles.toLocaleString()} triangles now (full detail: ${info.stats.full.toLocaleString()}); wood ${info.stats.wood.toLocaleString()}, leaves ${info.stats.leaf.toLocaleString()}; ${info.height.toFixed(1)} m tall; built in ${info.ms.toFixed(0)} ms` : '');
 function changed(k) {
   if (['plant', 'growth', 'seed', 'quality', 'budget', 'season'].includes(k)) { growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
+  else if (k === 'step') setSolo();
   else applyLight();
   groundMat.uniforms.grid.value = S.grid ? 1 : 0;
 }
@@ -356,6 +397,10 @@ else {
     const v = speed() * dt * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 4 : 1);
     move(((keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0)) * v, ((keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)) * v, ((keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0)) * v);
     flora.update(Q.get('t') != null ? +Q.get('t') : clock.getElapsedTime());
+    if (!studio) placeCamera();
+    for (const st of stands) { st.on = !!S.lod; st.tint = !!S.lodTint; st.update(camera, S.lodScale); }
+    if (solo) { solo.tint = !!S.lodTint; solo.update(camera, 1); }
+    groundMat.uniforms.canopyFar.value = (S.lod ? 420 * S.lodScale : 1e9);
     const w = innerWidth, h = innerHeight, t0 = performance.now();
     if (other) {
       const fov = 30, d = info.radius * 4.3 / Math.tan(fov * Math.PI / 360) / (w / h) * +(Q.get('back') || 1), turn = +(Q.get('turn') || 0.5);
@@ -392,13 +437,26 @@ else {
       renderer.setViewport(0, 0, w, h); renderer.render(scene, camera);
     }
     frameMs += (performance.now() - t0 - frameMs) * 0.1; calls = renderer.info.render.calls; tris = renderer.info.render.triangles;
-    if (now - shown > 500 && !studio) { shown = now; status.textContent = `${info.triangles.toLocaleString()} triangles · ${calls} draw calls · ${(1000 / Math.max(1, (now - tick.prev) || 16)).toFixed(0)} fps`; if (menus && menus.isOpen('numbers')) refreshNumbers(); }
+    if (now - shown > 500 && !studio) { shown = now; status.textContent = `${tris.toLocaleString()} triangles · ${calls} draw calls · ${(1000 / Math.max(1, (now - tick.prev) || 16)).toFixed(0)} fps`; if (menus && menus.isOpen('numbers')) refreshNumbers(); if (menus && menus.isOpen('distance') && built.distNote) built.distNote.textContent = distText(); }
     if (tick.prev) tick.every = (tick.every || 16.7) + (now - tick.prev - (tick.every || 16.7)) * 0.1;
     tick.prev = now; tick.frames = (tick.frames || 0) + 1;
     if (tick.frames === 3) { const l = document.getElementById('loading'); if (l) l.remove(); window.__flora.ready = true; }
     requestAnimationFrame(tick);
   }
   // for the rigs: set anything, read the numbers
-  window.__flora = { ready: false, S, setFill, fps: () => ({ ms: frameMs, every: tick.every || 0 }), set(k, v) { S[k] = v; changed(k); if (k === 'plant') frame(); }, info: () => ({ ...info, calls, tris, frameMs, memory: flora.memory(), times: flora.times }), frame, cam, flora, scene, renderer, camera, THREE };
+  // (for the rigs) the true cost of a frame: draw it and wait for the graphics card to finish, many times; the middle one
+  // counts. `resort`: sort every stand by distance each frame, as when the viewer is moving.
+  const measure = (n = 40, resort = true) => {
+    const gl = renderer.getContext(), px = new Uint8Array(4), ts = []; placeCamera(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setViewport(0, 0, innerWidth, innerHeight);
+    for (let i = 0; i < n + 3; i++) {
+      const t0 = performance.now();
+      for (const st of stands) { if (resort) st._at = null; st.on = !!S.lod; st.update(camera, S.lodScale); }
+      renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      if (i >= 3) ts.push(performance.now() - t0);
+    }
+    ts.sort((p, q) => p - q);
+    return { median: +ts[n >> 1].toFixed(2), best: +ts[0].toFixed(2), worst: +ts[n - 1].toFixed(2), triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };
+  };
+  window.__flora = { ready: false, S, setFill, measure, lod: () => stands.reduce((a, st) => ({ whole: a.whole + st.stats.whole, simple: a.simple + st.stats.simple, standIn: a.standIn + st.stats.standIn, gone: a.gone + st.stats.gone, triangles: a.triangles + st.stats.triangles }), { whole: 0, simple: 0, standIn: 0, gone: 0, triangles: 0 }), impBytes: () => stands.reduce((n, st) => n + st.imposter.bytes, 0), fps: () => ({ ms: frameMs, every: tick.every || 0 }), set(k, v) { S[k] = v; changed(k); if (k === 'plant') frame(); }, info: () => ({ ...info, calls, tris, frameMs, memory: flora.memory(), times: flora.times }), frame, cam, flora, scene, renderer, camera, THREE };
   requestAnimationFrame(tick);
 }
