@@ -6,11 +6,11 @@
 //   ?plant=oak&growth=1&quality=normal|potato|gaming&tris=1200&seed=3&style=low    start with these
 //   ?page=atlas      the painted pictures as one sheet (for checking them)       ?studio=oak   the plant alone, two views, no menus
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=2';
-import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=2';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=2';
-import { coverage } from './lib/mips.js?v=2';
-import { makeMenus } from './windows.js?v=2';
+import { Flora } from './lib/flora.js?v=3';
+import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=3';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=3';
+import { coverage } from './lib/mips.js?v=3';
+import { makeMenus } from './windows.js?v=3';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -20,6 +20,7 @@ const groupIds = Q.get('group') ? Q.get('group').split(',') : null;
 if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');          // (no WASD on a touch screen: its hint is hidden)
 const studio = Q.get('studio') || (groupIds ? groupIds[0] : null), sheetIds = studio && studio.includes(',') ? studio.split(',') : null;
 if (studio) document.body.classList.add('studio');
+const KEYED = Q.get('key') === '1', ONE = Q.get('one') === '1';          // (for the rigs: the plant alone on flat magenta, to measure its colours; one studio view instead of two)
 
 // ---- the settings ----
 const S = {
@@ -28,7 +29,7 @@ const S = {
   painted: Q.get('ground') === 'plain' ? 0 : 1,
   lod: Q.get('lod') === '0' ? 0 : 1, lodScale: +(Q.get('lodscale') || 1), lodTint: Q.get('lodtint') === '1' ? 1 : 0, step: Q.get('step') || 'auto',
   sunHeight: +(Q.get('sunh') || 46), sunTurn: +(Q.get('sunt') || 220), wind: Q.get('wind') != null ? +Q.get('wind') : 1, grid: Q.get('grid') !== '0',
-  crownNormals: 1, innerDark: 1, lightThrough: 1, tintPerCopy: 1, selfShade: 1, edgeFade: 1, groundShadow: 1,
+  crownNormals: 1, innerDark: 1, lightThrough: 1, tintPerCopy: 1, selfShade: 1, edgeFade: 1, turnCards: Q.get('turncards') === '0' ? 0 : 1, groundShadow: Q.get('key') === '1' ? 0 : 1,
 };
 for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'selfShade', 'edgeFade', 'groundShadow']) if (Q.get(k) != null) S[k] = +Q.get(k);
 
@@ -45,12 +46,13 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 12), new THREE.Sh
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform vec3 top; uniform vec3 low; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y, 0.0, 1.0); gl_FragColor = vec4(mix(low, top, pow(h, 0.55)), 1.0);\n#include <colorspace_fragment>\n}' }));
 dome.renderOrder = -10; scene.add(dome);
+if (Q.get('key') === '1') { dome.visible = false; scene.background = new THREE.Color(1, 0, 1); scene.fog = null; }
 const groundMat = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), col: { value: GROUND }, grid: { value: 1 }, tex: { value: null }, painted: { value: 0 }, canopy: { value: null }, canopyOn: { value: 0 }, canopyReach: { value: 300 }, canopyFar: { value: 420 }, cA: { value: new THREE.Color('#5c602a') }, cB: { value: new THREE.Color('#bcae5e') }, lit: { value: new THREE.Color(1, 1, 1) } },
   vertexShader: '#include <fog_pars_vertex>\nvarying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
   fragmentShader: '#include <fog_pars_fragment>\nuniform vec3 col; uniform float grid; uniform sampler2D tex; uniform float painted; uniform sampler2D canopy; uniform float canopyOn; uniform float canopyReach; uniform float canopyFar; uniform vec3 cA; uniform vec3 cB; uniform vec3 lit; varying vec3 vW; void main(){ vec2 g = abs(fract(vW.xz - 0.5) - 0.5) / fwidth(vW.xz); float line = 1.0 - min(min(g.x, g.y), 1.0); float far = exp(-length(vW.xz - cameraPosition.xz) * 0.035);'
     + ' vec4 t = texture2D(tex, vW.xz / 3.6); vec4 t2 = texture2D(tex, vW.zx / 23.0 + 0.37); vec3 alb = mix(cA, cB, t.g) * (t.r * 1.55 + 0.14) * (0.8 + 0.4 * t2.r); vec3 c = mix(col, alb * lit, painted) * (1.0 - 0.12 * line * grid * far); vec4 cv = texture2D(canopy, vW.xz / (2.0 * canopyReach) + 0.5); c = mix(c, pow(cv.rgb, vec3(2.2)) * lit, cv.a * canopyOn * smoothstep(canopyFar * 0.8, canopyFar, length(vW - cameraPosition))); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n#include <fog_fragment>\n}' });
 groundMat.extensions = { derivatives: true };
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), groundMat); ground.renderOrder = -5; scene.add(ground);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), groundMat); ground.renderOrder = -5; scene.add(ground); if (Q.get('key') === '1') ground.visible = false;
 
 // ---- the library ----
 let flora = null, plant = null, info = null;
@@ -68,7 +70,7 @@ function applyLight() {
   U.painted.value = paintedNow ? 1 : 0; if (paintedNow) U.tex.value = flora.groundTexture();
   U.lit.value.copy(flora.groundLight());
   flora.setSky(new THREE.Color(0.36, 0.43, 0.55), new THREE.Color(0.2, 0.18, 0.13), paintedNow ? flora.groundColour(U.cA.value, U.cB.value) : new THREE.Color(GROUND));
-  for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'tintPerCopy', 'selfShade', 'edgeFade', 'groundShadow']) flora.lessons[k] = S[k];
+  for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'tintPerCopy', 'selfShade', 'edgeFade', 'turnCards', 'groundShadow']) flora.lessons[k] = S[k];
   flora.setWind(0.86, 0.51, S.wind, 1);
 }
 function growNow() {
@@ -195,6 +197,7 @@ const WIN = {
     ['selfShade', 'The crown shades itself', 'toggle', null, null, 'On: the side away from the sun falls into the crown\'s own shadow (worked out from its shape, no shadow map). Off: only each leaf\'s own facing counts.'],
     ['groundShadow', 'Shadow on the ground', 'toggle', null, null, 'On: a soft shadow in the plant\'s own shape, laid where the sun would throw it (a small blurred picture, no shadow map). Off: none.'],
     ['lightThrough', 'Light through the leaves', 'toggle', null, null, 'On: looking toward the sun, the outer leaves glow yellow-green with the light coming through them. Off: leaves are solid.'],
+    ['turnCards', 'Turn edge cards to face you', 'toggle', null, null, 'On: a leaf card at the rim of a crown, which you would see edge-on as a dark streak, swings about its middle to face you, so the outline is made of leaves. Off: the streaks.'],
     ['edgeFade', 'Fade cards seen edge-on', 'toggle', null, null, 'On: a leaf card turned edge-on to you fades away instead of showing as a thin line (what gives flat cards away). Off: you see the lines.'],
     ['sunHeight', 'Sun height', 4, 88, 0.5, 'How high the sun stands. Low: long shadows, warm light.', deg],
     ['sunTurn', 'Sun direction', 0, 360, 1, 'Where the sun stands round the compass. Put it behind the plant to see the light come through the leaves.', deg],
@@ -426,11 +429,12 @@ else {
       renderer.setScissorTest(true); renderer.autoClear = true;
       const H = info.height, R = info.radius, size = Math.max(H, R * 1.9);
       const view = (c, x0, turn, lift, dist, look, fov) => {
-        c.fov = fov; c.aspect = (w / 2) / h; c.updateProjectionMatrix();
+        const vw = ONE ? w : w / 2; c.fov = fov; c.aspect = vw / h; c.updateProjectionMatrix();
         const d = size * dist / Math.tan(fov * Math.PI / 360) * 0.5 + R * 0.6; c.position.set(Math.sin(turn) * d, H * look + d * lift, Math.cos(turn) * d); c.lookAt(0, H * look, 0);
-        renderer.setViewport(x0, 0, w / 2, h); renderer.setScissor(x0, 0, w / 2, h); renderer.render(scene, c);
+        renderer.setViewport(x0, 0, vw, h); renderer.setScissor(x0, 0, vw, h); renderer.render(scene, c);
       };
-      view(camera, 0, 0.5, 0.2, 1.25, 0.47, 36); view(cam2, w / 2, -2.2, 0.42, 0.62, 0.66, 36);
+      if (ONE) { if (Q.get('v') === 'b') view(cam2, 0, -2.2, 0.42, 0.62, 0.66, 36); else view(camera, 0, +(Q.get('turn') || 0.5), +(Q.get('lift') || 0.2), +(Q.get('dist') || 1.25), +(Q.get('look') || 0.47), 36); }
+      else { view(camera, 0, 0.5, 0.2, 1.25, 0.47, 36); view(cam2, w / 2, -2.2, 0.42, 0.62, 0.66, 36); }
       renderer.setScissorTest(false);
     } else {
       camera.aspect = w / h; camera.updateProjectionMatrix(); placeCamera();

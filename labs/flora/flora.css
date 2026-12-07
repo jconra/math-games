@@ -63,7 +63,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .kl-colour::-moz-color-swatch { border: none; border-radius: 50%; }
 .cw textarea { width: 100%; resize: vertical; border: 1px solid #435043; border-radius: 8px; padding: 4px 6px; background: #0f150f; color: var(--ink);
   font: 11.5px/1.35 ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; }
-@media (max-width: 520px) { .cm { width: 214px; } .kl-label { flex-basis: 96px; } }
+@media (max-width: 520px) { .cm { width: 244px; } .cm-b { padding: 4px 0; letter-spacing: -0.1px; } .kl-label { flex-basis: 96px; } }          /* (wide enough on a phone for the longest name, "Distance", in full) */
 /* ── the Flora Lab's own: the growth slider along the top, the plant list, the leaf pictures, the tip line ── */
 .sl-time { display: flex; align-items: center; gap: 6px; flex: 1 1 220px; min-width: 200px; }
 .sl-time input[type=range] { flex: 1 1 160px; min-width: 120px; accent-color: var(--acc); }
@@ -85,3 +85,4 @@ body.studio .sl-top, body.studio .sl-status, body.studio .sl-hint, body.studio .
 .sl-counts:empty { display: none; }
 body.touch .sl-hint { display: none; }
 @media (min-width: 900px) { .sl-top { max-width: calc(100vw - 262px); } }          /* (the top strip stops short of the master menu's corner, so the counts are never under it) */
+@media (max-width: 899px) { .sl-counts { flex-basis: 100%; white-space: normal; } .sl-counts:empty { display: block; min-height: 22px; visibility: hidden; } }          /* (on a phone the counts take a line of their own, under the buttons, clear of the master menu) */

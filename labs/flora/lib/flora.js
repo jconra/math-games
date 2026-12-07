@@ -15,18 +15,18 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS } from './cells.js?v=2';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=2';
-import { mipChain } from './mips.js?v=2';
-import { growPlant, cellsOf } from './grow.js?v=2';
-import { RECIPE, RECIPES } from './recipes.js?v=2';
+import { packCells, BARK, BARKS } from './cells.js?v=3';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=3';
+import { mipChain } from './mips.js?v=3';
+import { growPlant, cellsOf } from './grow.js?v=3';
+import { RECIPE, RECIPES } from './recipes.js?v=3';
 
 const VERT = /* glsl */`
-attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4 aWind;
+attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4 aWind; attribute vec3 aCard; attribute vec3 aFace;
 #ifdef USE_INSTANCING
 attribute vec4 aVary;
 #endif
-uniform float uTime; uniform vec4 uWind;
+uniform float uTime; uniform vec4 uWind; uniform float uTurn;
 varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying float vH;
 #include <common>
 #include <fog_pars_vertex>
@@ -39,6 +39,13 @@ void main() {
   #endif
   vec4 wp = m * vec4(position, 1.0);
   vec3 base = m[3].xyz; float sc = length(m[1].xyz);
+  if (dot(aFace, aFace) > 0.25 && uTurn > 0.0) {          // a leaf card: seen edge-on it would be a streak, so it swings about its middle to face the viewer
+    vec3 cw = (m * vec4(aCard, 1.0)).xyz, nw = normalize(mat3(m) * aFace), vw = normalize(cameraPosition - cw);
+    float f = dot(nw, vw); if (f < 0.0) { nw = -nw; f = -f; }
+    vec3 nt = normalize(mix(nw, vw, uTurn * (1.0 - smoothstep(0.3, 0.8, f)))), ax = cross(nw, nt), off = wp.xyz - cw;
+    float sn = length(ax), cs = dot(nw, nt);
+    if (sn > 0.0001) { ax /= sn; wp.xyz = cw + off * cs + cross(ax, off) * sn + ax * dot(ax, off) * (1.0 - cs); }
+  }
   vH = (wp.y - base.y) / sc;          // how far above its own foot (for a tuft's roots)
   // wind: the whole plant leans, more the higher up, harder in a gust; each leaf shivers on its own
   float phase = base.x * 0.13 + base.z * 0.17;
@@ -60,7 +67,7 @@ uniform sampler2D uAtlas; uniform sampler2D uBark;
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uSoil;
 uniform vec4 uLessons;      // crown normals, darker inside, light through leaves, a tint per copy
 uniform vec4 uMore;         // self-shade, edge-on fade, cut-off, (spare)
-uniform vec3 uTint;
+uniform vec3 uTint; uniform float uFlat;
 varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying float vH;
 #include <common>
 #include <fog_pars_fragment>
@@ -96,7 +103,7 @@ void main() {
     if ((vVary.w > 0.0 ? n : 1.0 - n) < abs(vVary.w)) discard;
   }
   vec3 Nc = normalize(vN);
-  vec3 N = normalize(mix(fn, Nc, uLessons.x));
+  vec3 N = normalize(mix(fn, Nc, uLessons.x * (1.0 - uFlat)));          // (the low-poly style: every face lit flat, by its own facing)
   float ndl = dot(N, uSunDir);
   float ao = mix(1.0, vData.x, uLessons.y);
   float diff = clamp((ndl + 0.3) / 1.3, 0.0, 1.0);
@@ -113,7 +120,7 @@ void main() {
   float toSun = clamp(dot(-V, uSunDir), 0.0, 1.0);
   float through = (pow(toSun, 3.0) + clamp(-ndl * 0.7 + 0.3, 0.0, 1.0) * 0.22) * (vData.y * 0.65 + 0.35) * 0.42 + pow(toSun, 5.0) * vData.y * 0.25;
   vec3 col = alb * (uSunCol * diff + sky) + alb * vec3(1.5, 1.2, 0.42) * uSunCol * through * (1.0 - bark) * uLessons.z * ao;
-  col = mix(col, uSoil, root * (1.0 - smoothstep(0.01, 0.07, vH)) * 0.95);                             // and takes the ground's own colour at the very foot, so no card shows a straight bottom edge
+  col = mix(col, uSoil * 0.5, root * (1.0 - smoothstep(0.0, 0.07, vH)) * 0.9);          // a tuft's feet are sunk and dark, down in the thatch (never a pale line)                             // and takes the ground's own colour at the very foot, so no card shows a straight bottom edge
   #ifdef FLORA_BAKE
     #if FLORA_BAKE == 1
       gl_FragColor = vec4(alb, a);
@@ -281,7 +288,7 @@ export class Flora {
       uAtlas: { value: this.atlas }, uBark: { value: this.bark }, uTime: { value: 0 }, uWind: { value: new THREE.Vector4(0.86, 0.51, 1, 1) },
       uSunDir: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.95, 0.86).multiplyScalar(0.98) },
       uSkyCol: { value: new THREE.Color(0.36, 0.43, 0.55) }, uGroundCol: { value: new THREE.Color(0.2, 0.18, 0.13) }, uSoil: { value: new THREE.Color(0.1, 0.085, 0.055) },
-      uTint: { value: new THREE.Color(1, 1, 1) }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
+      uTint: { value: new THREE.Color(1, 1, 1) }, uTurn: { value: 0.9 }, uFlat: { value: style === 'low' ? 1 : 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
     this.coverage = coverage;
@@ -294,7 +301,7 @@ export class Flora {
     this.lessons = {
       get crownNormals() { return L.x; }, set crownNormals(v) { L.x = +v; }, get innerDark() { return L.y; }, set innerDark(v) { L.y = +v; },
       get lightThrough() { return L.z; }, set lightThrough(v) { L.z = +v; }, get tintPerCopy() { return L.w; }, set tintPerCopy(v) { L.w = +v; },
-      get selfShade() { return M.x; }, set selfShade(v) { M.x = +v; }, get edgeFade() { return M.y; }, set edgeFade(v) { M.y = +v; },
+      get selfShade() { return M.x; }, set selfShade(v) { M.x = +v; }, get edgeFade() { return M.y; }, set edgeFade(v) { M.y = +v; }, get turnCards() { return self.uniforms.uTurn.value > 0 ? 1 : 0; }, set turnCards(v) { self.uniforms.uTurn.value = v ? 0.9 : 0; },
       get groundShadow() { return self.shadowUniforms.uDark.value > 0 ? 1 : 0; }, set groundShadow(v) { self.shadowUniforms.uDark.value = v ? 0.5 : 0; },
     };
   }
@@ -304,7 +311,7 @@ export class Flora {
   geometry(id, opts = {}) {
     const p = this.grow(id, opts), g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
-    g.setAttribute('aColA', new THREE.BufferAttribute(p.colA, 4, true)); g.setAttribute('aColB', new THREE.BufferAttribute(p.colB, 4, true)); g.setAttribute('aColC', new THREE.BufferAttribute(p.colC, 4, true)); g.setAttribute('aWind', new THREE.BufferAttribute(p.wind, 4, true));
+    g.setAttribute('aCard', new THREE.BufferAttribute(p.card, 3)); g.setAttribute('aFace', new THREE.BufferAttribute(p.face, 3, true)); g.setAttribute('aColA', new THREE.BufferAttribute(p.colA, 4, true)); g.setAttribute('aColB', new THREE.BufferAttribute(p.colB, 4, true)); g.setAttribute('aColC', new THREE.BufferAttribute(p.colC, 4, true)); g.setAttribute('aWind', new THREE.BufferAttribute(p.wind, 4, true));
     g.setIndex(new THREE.BufferAttribute(p.index, 1));
     const r = Math.max(p.radius, p.height) * 1.1;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, p.height / 2, 0), r); g.boundingBox = new THREE.Box3(new THREE.Vector3(-p.radius, p.floor, -p.radius), new THREE.Vector3(p.radius, p.height, p.radius));

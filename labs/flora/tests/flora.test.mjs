@@ -152,7 +152,7 @@ test('a crown is branches with leaves: every clump has wood to grow from, no lim
     assert.equal(c.bareTips, 0, `${r.id} seed ${seed}: ${c.bareTips} limb ends carry no leaves`);
   }
   assert.ok(withClumps >= 20, 'the leafy plants were looked at');
-  assert.ok(crownCheck(RECIPE.hazel).twigs > 5, 'a bush whose clumps are laid over its outline gets twigs out to them');
+  assert.ok(crownCheck(RECIPE.sagebrush).twigs > 5, 'a bush whose clumps are laid over its outline gets twigs out to them');
 });
 
 test('a trunk widens into the ground and goes a little under it: no pipe', () => {
@@ -164,11 +164,27 @@ test('a trunk widens into the ground and goes a little under it: no pipe', () =>
   }
 });
 
-test('pine needles are shoots along the twigs: crossed cards, many to a tree, none of them a flat disc of leaves', () => {
+test('pine needles: a burst of needle sprays out of each branch end, on real limbs, with no broad leaf among them', () => {
   for (const id of ['scotsPine', 'ponderosa']) {
-    const r = RECIPE[id];
-    assert.ok(r.foliage.some((f) => f.type === 'brush') && !r.foliage.some((f) => f.type === 'clumps'), id + ' carries needle brushes');
+    const r = RECIPE[id], f = r.foliage.find((q) => q.type === 'clumps');
+    assert.ok(f && f.spray && f.backing === false && f.cells.every((c) => ['pine', 'pine2', 'ponderosa'].includes(c)), id + ' carries only needle pictures, as sprays out of the branch ends');
     const full = growPlant(r, { detail: 1, light: false }), cheap = growPlant(r, { quality: 'potato', light: false });
-    assert.ok(full.stats.leaf >= 2400, id + ': ' + full.stats.leaf + ' triangles of needles'); assert.ok(cheap.stats.leaf >= 100 && cheap.triangles < full.triangles * 0.2, id + ' potato keeps some');
+    assert.ok(full.stats.leaf >= 600, id + ': ' + full.stats.leaf + ' triangles of needles'); assert.ok(cheap.stats.leaf >= 80 && cheap.triangles < full.triangles * 0.2, id + ' potato keeps some');
   }
+});
+
+test('a leaf card carries its middle and its facing, so it can swing to face the viewer; wood and fronds do not', () => {
+  const p = growPlant(RECIPE.oak, { quality: 'normal', light: false }); let cards = 0, still = 0;
+  for (let i = 0; i < p.vertices; i++) { const f = Math.hypot(p.face[i * 3], p.face[i * 3 + 1], p.face[i * 3 + 2]); if (f > 100) { cards++; assert.ok(Math.hypot(p.card[i * 3] - p.position[i * 3], p.card[i * 3 + 1] - p.position[i * 3 + 1], p.card[i * 3 + 2] - p.position[i * 3 + 2]) < 3, 'a corner is near its card\'s middle'); } else { still++; assert.equal(f, 0); } }
+  assert.ok(cards > 500 && still > 100, `${cards} card corners, ${still} others`);
+  const fern = growPlant(RECIPE.groundFern, { quality: 'normal', light: false }); for (let i = 0; i < fern.vertices * 3; i++) assert.equal(fern.face[i], 0);
+});
+
+test('the low-poly three are faceted solids: no leaf picture at all', () => {
+  for (const id of ['oakLow', 'pineLow', 'palmLow']) { const p = growPlant(RECIPE[id], { detail: 1, light: false }); for (let i = 0; i < p.vertices; i++) assert.ok(p.wind[i * 4 + 3] >= 200, id + ' is all solid faces'); assert.ok(p.triangles < 500, id + ' ' + p.triangles); }
+});
+
+test('a tuft has a collar of dead blades round its foot at normal quality, and three plain cards at potato', () => {
+  const n = growPlant(RECIPE.tuftTall, { quality: 'normal', light: false }), q = growPlant(RECIPE.tuftTall, { quality: 'potato', light: false });
+  assert.equal(q.triangles, 6); assert.ok(n.triangles >= 14 && n.triangles <= 18, 'normal: ' + n.triangles);
 });
