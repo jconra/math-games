@@ -105,7 +105,7 @@ const MENU = [
   { id: 'runs', label: 'Runs', title: 'Save this run\'s charts and compare two saved runs side by side', w: 520 },
 ];
 // (the first time: the numbers chart open, bottom left on a wide screen)
-try { if (!sessionStorage.getItem('ecosystemlab.windows.v1') && !phone) sessionStorage.setItem('ecosystemlab.windows.v1', JSON.stringify({ open: ['pop'], at: { pop: [8, Math.max(60, innerHeight - 330)] } })); } catch (_) { /* not kept */ }
+try { if (!sessionStorage.getItem('ecosystemlab.windows.v1') && !phone) sessionStorage.setItem('ecosystemlab.windows.v1', JSON.stringify({ open: ['pop'], at: { pop: [8, Math.max(70, innerHeight - 470)] } })); } catch (_) { /* not kept */ }
 const menus = makeMenus({ items: MENU, title: 'Ecosystem Lab', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.querySelector('.el-top').getBoundingClientRect().bottom });
 const refreshers = {}, builders = {};
 function set(k, v) { setPath(S, k, v); }
@@ -460,7 +460,8 @@ const up = (e) => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId)
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 addEventListener('keydown', (e) => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.tagName === 'BUTTON')) return; if (e.key === ' ') { e.preventDefault(); pauseB.click(); } });
-addEventListener('resize', () => { view.resize(); view.clamp(); });
+const strip = document.querySelector('.el-top'), padTop = () => { view.topPad = strip.getBoundingClientRect().bottom + 4; };
+addEventListener('resize', () => { view.resize(); padTop(); view.clamp(); });
 // ---- clicking the map: look at an animal (its card), or use the tool chosen in the Step in window ----
 let card = null, following = false, tool = 'look', toolK = 0, toolN = 20, moving = 0;
 const idAt = (i) => (i >= 0 && st.buf ? st.buf[i * STRIDE + 17] : 0);
@@ -495,7 +496,7 @@ function frame() {
   if (frames % 10 === 0) showStatus();
   requestAnimationFrame(frame);
 }
-hoverTips(); syncClock(); newRun(); requestAnimationFrame(frame);
+hoverTips(); syncClock(); showStatus(); padTop(); newRun(); requestAnimationFrame(frame);
 
 // (for the rigs that take the pictures and time the lab)
 // (for the rig that times the lab: fill the map to n animals and count steps a second, then time the drawing of what is there)

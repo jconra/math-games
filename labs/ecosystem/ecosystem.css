@@ -24,6 +24,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .el-status { position: fixed; left: 8px; bottom: 8px; z-index: 8; max-width: calc(100vw - 16px); padding: 3px 9px; border-radius: 8px; background: var(--glass); color: var(--ink-2);
   font-size: 12.5px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .el-status:empty { display: none; }
+/* (in this lab the status line is the second row of the top strip, so no window ever sits on it) */
+.el-top .el-status { position: static; flex: 1 1 100%; max-width: none; padding: 0; background: none; }
 .el-news { position: fixed; right: 8px; bottom: 36px; z-index: 7; max-width: min(420px, calc(100vw - 16px)); display: flex; flex-direction: column; align-items: flex-end; gap: 2px; pointer-events: none; }
 @media (pointer: coarse) { .el-news { bottom: 8px; } }
 .el-news div { padding: 2px 9px; border-radius: 8px; background: rgba(24, 18, 15, 0.72); color: var(--ink-2); font-size: 12.5px; transition: opacity 1.2s; }

@@ -73,7 +73,7 @@ export function makeView(canvas) {
     for (let i = 0; i < 900; i++) { const dark = rnd() < 0.6; t.fillStyle = dark ? 'rgba(20,40,10,' + (0.25 + rnd() * 0.5) + ')' : 'rgba(235,230,190,' + (0.2 + rnd() * 0.4) + ')'; const x = rnd() * 256, y = rnd() * 256, w = 0.6 + rnd() * 1.8; t.beginPath(); t.ellipse(x, y, w, w * (0.5 + rnd()), rnd() * 3, 0, 6.283); t.fill(); } }
   const speckle = ctx.createPattern(tex, 'repeat');
   const V = {
-    cam, ctx, colourBy: 'skin', lineStyle: (lin) => PALETTE[lin % 8], drawn: 0, picked: -1, mapKm: 0,
+    cam, ctx, topPad: 44, colourBy: 'skin', lineStyle: (lin) => PALETTE[lin % 8], drawn: 0, picked: -1, mapKm: 0,
     get world() { return world; }, get size() { return [vw, vh]; },
     setWorld(w) { world = w; land.width = w.W; land.height = w.H; V.fit(); },
     setLand(img) { if (world) lctx.putImageData(new ImageData(img, world.W, world.H), 0, 0); },
@@ -82,7 +82,7 @@ export function makeView(canvas) {
       canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
     },
     // (the whole map in view, clear of the strip along the top)
-    fit() { if (!world) return; const top = 44; cam.s = Math.min(vw / world.width, (vh - top) / world.height) * 0.985; cam.x = world.width / 2; cam.y = world.height / 2 - top / 2 / cam.s; },
+    fit() { if (!world) return; const top = V.topPad; cam.s = Math.min(vw / world.width, (vh - top) / world.height) * 0.985; cam.x = world.width / 2; cam.y = world.height / 2 - top / 2 / cam.s; },
     toMap: (px, py) => [cam.x + (px - vw / 2) / cam.s, cam.y + (py - vh / 2) / cam.s],
     toScreen: (x, y) => [(x - cam.x) * cam.s + vw / 2, (y - cam.y) * cam.s + vh / 2],
     zoomAt(px, py, k) {
