@@ -274,11 +274,11 @@ test('the second starts in their places: each beside the start it came from', ()
 test('the fourth loop\'s controls: off in every start made before them, on only where a start asks', () => {
   const D = DEFAULTS;
   assert.equal(D.weather.slotsTall, 0); assert.equal(D.shapes.formBlock, 0); assert.equal(D.shapes.seaCliff, 0); assert.equal(D.view.hardEdges, 0); assert.equal(D.view.bedSteps, 0); assert.equal(D.crumble.blocky, false);
-  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs'], blocky: ['stone-forest-2', 'island-cliffs'] };
+  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs', 'buttes-2'], blocky: ['stone-forest-2', 'island-cliffs'] };
   // the fifth loop's: rough rock and plants on the rock for the pillars and the island; water over the scree, a wet
   // foot and run-off streaks for the island; none of it anywhere else, nor in settings kept from before
   for (const p of PRESETS) { const S = settingsFor(p.id), two = ['stone-pillars', 'island-cliffs'].includes(p.id), isl = p.id === 'island-cliffs';
-    assert.equal(S.view.rough > 0, two, p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl, p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl, p.id); }
+    assert.equal(S.view.rough > 0, two || p.id === 'buttes-2', p.id); assert.equal(S.view.contrast > 0, two || p.id === 'buttes-2', p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl, p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl || p.id === 'buttes-2', p.id); }
   { const o = asSaved({ rivers: { time: 3 } }); assert.equal(o.view.rough, 0); assert.equal(o.colour.rockPlants, 0); assert.equal(o.crumble.screeWear, 0); }
   assert.equal(settingsFor('island-cliffs').shapes.seed, 7); assert.equal(typeof SH.KEEP_FALL, 'string');
   // the sixth loop's real trees: the Flora Library's own Map-tier meshes, on the island and the pillars only
@@ -292,7 +292,7 @@ test('the fourth loop\'s controls: off in every start made before them, on only 
   const old = asSaved({ rivers: { time: 3 } }); assert.equal(old.weather.slotsTall, 0); assert.equal(old.shapes.formBlock, 0); assert.equal(old.view.hardEdges, 0); assert.equal(old.crumble.blocky, false);
   // the island: in the sea, with sea cliffs, dark grey rock, a green top; Buttes 2 as it was left
   const I = settingsFor('island-cliffs'); assert.equal(I.shapes.island, true); assert.ok(I.shapes.seaCliff >= 0.5); assert.equal(I.lakes.on, true); assert.equal(I.shapes.spikeOn, true);
-  const B = settingsFor('buttes-2'); assert.equal(B.shapes.formSkirt, 0.55); assert.equal(B.shapes.formBlock, 0); assert.equal(B.view.hardEdges, 0);
+  const B = settingsFor('buttes-2'); assert.equal(B.shapes.formSkirt, 0.55); assert.equal(B.shapes.formBlock, 0);
   // each new pass is a program of its own, made from the one it varies, which is still there to the letter
   for (const k of ['SLOTS_TALL', 'BASE_BLOCKS', 'BASE_COAST']) assert.equal(typeof SH[k], 'string', k);
   assert.ok(!SH.SLOTS.includes('uTallVar') && SH.SLOTS_TALL.includes('uTallVar')); assert.ok(!SH.BASE.includes('uSeaCliff') && SH.BASE_COAST.includes('uSeaCliff')); assert.ok(!SH.BASE_TIERS.includes('uFormBlock') && SH.BASE_BLOCKS.includes('blockOf'));

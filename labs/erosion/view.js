@@ -284,8 +284,18 @@ const HARD = `
           float cover = face * smoothstep(0.14, 0.37, nS.y + 0.12 * pn + 0.1 * gnoise(vPos.xz / 17.0, 923u));
           alb = mix(alb, uGreen * (0.75 + 0.5 * pn), uPlants * max(max(ledge, cover), 0.6 * max(damp * 0.8, hang)));
         }
+        // CONTRAST ("Contrast", Light): rock that reads as rock and not as dough. Where little sky is seen (clefts, the
+        // foot of a wall, under a ledge) the fill light is cut hard; the sun's shadow is harder edged; a face turned from
+        // the sun is darkened and one that catches it brightened, so every cleft and ledge reads; dark stains under ledges.
+        if (uContrast > 0.0) {
+          float lit = max(dot(gF, normalize(uSun)), 0.0);
+          sky *= mix(1.0, 0.2 + 0.8 * sky * sky, uContrast);
+          sun = mix(sun, smoothstep(0.25, 0.75, sun), uContrast);
+          alb *= 1.0 + uContrast * steep * (0.32 * pow(lit, 3.0) - 0.3 * (1.0 - lit));
+          if (uBed > 0.0) alb *= 1.0 - 0.24 * uContrast * steep * smoothstep(0.55, 0.98, fract(yy / uBed)) * (0.5 + 0.5 * gnoise(vec2(dot(vPos.xz, vec2(0.6, 0.8)) / 3.0, floor(yy / uBed)), 941u));
+        }
       } }`;
-const HARD_U = ' uniform float uHard, uBed, uBedBlock, uRoughOn, uWetFoot, uSea, uStreaks, uPlants, uScree; uniform vec3 uGreen;';
+const HARD_U = ' uniform float uHard, uBed, uBedBlock, uRoughOn, uWetFoot, uSea, uStreaks, uPlants, uScree, uContrast; uniform vec3 uGreen;';
 const ALB_HARD = '    alb = texture(uAlb, vUv).rgb;', ALB_SOFT = '    { vec2 q = vPos.xz * float(n) / (uL * 1.9); alb = texture(uAlb, vUv + vec2(gnoise(q, 9101u), gnoise(q + 37.7, 9102u)) * (0.75 / float(n))).rgb; }';
 const LAND_FS_FACET = landFS(ALB_HARD + HARD, HARD_U), LAND_FS_SOFT_FACET = landFS(ALB_SOFT + HARD, HARD_U);
 // THE ROUGH ROCK ("Rough rock", Light): real relief on steep faces, which a height map drawn at its cells cannot hold.
@@ -675,7 +685,7 @@ export function makeView(G) {
     gl.useProgram(land.p);
     const baked = d.baked ? 1 : 0, dummy = d.land;
     const roughOn = !!(d.baked && d.hgt && (o.rough || 0) > 0 && (o.hard || 0) > 0);
-    const landU = { uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
+    const landU = { uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uContrast: o.contrast || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
       uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
       uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1,
       uLutZ: o.lutZ, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
@@ -746,7 +756,7 @@ export function makeView(G) {
     // the trees (shaded and albedo views, the baked land only)
     // (the Flora Library's trees, when the land asks for them: the file that draws them is fetched the first time)
     const real = !!(o.flora && o.floraKinds && o.floraKinds.length && d.baked && d.trees && o.showTrees);
-    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=2').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
+    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=3').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
     floraStats = { on: real, loading: real && !floraMod, trees: 0, triangles: 0, calls: 0 };
     if (real && floraMod && (o.mode === 0 || o.mode === 1)) { floraMod.draw(d.trees, o.floraKinds, d, o, sun, setU); floraStats = { on: true, loading: false, ...floraMod.stats() }; }
     trees(d.baked && d.trees && o.showTrees && !real ? d.trees : null);

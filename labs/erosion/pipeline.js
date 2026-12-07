@@ -9,7 +9,7 @@
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
 import * as SH from './shaders.js?v=8';
-import { FLORA_HEIGHT } from './presets.js?v=14';
+import { FLORA_HEIGHT } from './presets.js?v=16';
 import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=4';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
@@ -427,21 +427,23 @@ export function makePipeline(G) {
     // water, ferns and bracken on the steep rock, cycads and tree ferns on slopes, the big trees thinning out on cliffs.
     const kinds = T.flora ? String(T.floraKinds || '').split(',').filter(Boolean).slice(0, 16) : [], seaL = S.shapes.island && S.shapes.on ? (S.lakes.sea || 0) : -1e9, HH = K.hgt7 && K.hgt7.length === N * N ? K.hgt7 : null;
     const WT = { oak: 4, beech: 4, poplar: 2, birch: 2, aspen: 2, spruce: 3, scotsPine: 3, ponderosa: 3, palm: 1, treeFern: 1.2, cycad: 0.7, horsetail: 0.3, groundFern: 0.6, bracken: 0.6 };
-    const floraAt = (i, j, x, y) => {
+    const floraAt = (i, j, x, y, patch = 0) => {
       const c = Math.max(1, Math.min(N - 2, y)) * N + Math.max(1, Math.min(N - 2, x)), h = HH ? HH[c] : 0, slope = HH ? Math.hypot(HH[c + 1] - HH[c - 1], HH[c + N] - HH[c - N]) / (2 * cell) : 0, low = h - seaL;
       let tot = 0; const w = kinds.map((id, k) => { const drift = hash(Math.floor(x * cell / 130), Math.floor(y * cell / 130), 40 + k); let v = (WT[id] ?? 1) * (0.35 + 1.6 * drift * drift);
         if (id === 'palm') v *= low < 28 && slope < 0.5 ? 7 : 0.04; else if (id === 'horsetail') v *= low < 9 && slope < 0.25 ? 12 : 0.02;
         else if (id === 'groundFern' || id === 'bracken') v *= slope > 0.7 ? 6 : 0.5; else if (id === 'cycad' || id === 'treeFern') v *= slope > 0.5 ? 2.5 : 1;
-        else v *= slope > 1.4 ? 0.08 : slope > 0.8 ? 0.45 : 1;
+        else v *= patch ? (slope > 2.4 ? 0.5 : 1.3) : slope > 1.4 ? 0.08 : slope > 0.8 ? 0.45 : 1;
+        if (patch && (id === 'groundFern' || id === 'bracken')) v *= 0.3;
         tot += v; return v; });
       let r = hash(i, j, 41) * tot, k = 0; for (; k < w.length - 1; k++) { r -= w[k]; if (r < 0) break; }
       const hh = FLORA_HEIGHT[kinds[k]] || [2, 5];
-      return [(hh[0] + (hh[1] - hh[0]) * hash(i, j, 42) ** 1.5) * (slope > 1.2 ? 0.7 : 1), k + 16 * Math.floor(hash(i, j, 17) * 60) + hash(i, j, 43)];
+      return [(hh[0] + (hh[1] - hh[0]) * hash(i, j, 42) ** 1.5) * (patch ? patch : slope > 1.2 ? 0.7 : 1), k + 16 * Math.floor(hash(i, j, 17) * 60) + hash(i, j, 43)];
     };
     for (let j = 0; j < N; j += sp) for (let i = 0; i < N; i += sp) {
       const x = Math.min(N - 1, i + Math.floor(hash(i, j, 11) * sp)), y = Math.min(N - 1, j + Math.floor(hash(i, j, 12) * sp));
       const v = V[(y * N + x) * 4 + 3] / 255; if (v < 0.08) continue;
       if (hash(i, j, 13) > v * 1.6) continue;
+      if (kinds.length && HH && HH[y * N + x] < seaL + 1.2) continue;          // (nothing stands in the sea)
       if (kinds.length) { const [sz, kd] = floraAt(i, j, x, y); out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, sz, kd); }
       else out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, T.treeSize * (0.45 + 0.8 * hash(i, j, 16)), hash(i, j, 17) * 1000);
       if (out.length >= most * 4) break;
@@ -449,16 +451,43 @@ export function makePipeline(G) {
     // (plants on the rock: bushes and small trees rooted on steep faces, where the rough rock has ledges and clefts; more
     // of them low on a face and where the ground above is green)
     const RP = T.rockPlants || 0, H7 = K.hgt7;
-    if (RP > 0 && H7 && H7.length === N * N) {
+    if (RP > 0 && H7 && H7.length === N * N && kinds.length) {
+      // FOREST THAT CLIMBS THE STEEP GROUND IN PATCHES (real trees). Where trees stand is said by a patchy field, not
+      // cell by cell: a noise of three sizes laid over each other, raised near ground a person could walk (the forest at
+      // a cliff's foot and on its top), so tongues of closed forest reach up from below and down from above; a tree
+      // stands only where the field is over a bar that climbs steeply with the slope (walkable: nearly everywhere; about
+      // 60 degrees: half the face; 75: a fifth, more near the forest; sheer: seams). Inside a patch the crowns touch; at its ragged
+      // edge the trees are fewer and smaller. No lone dots.
+      const q = 4, M = Math.ceil(N / q), walk = new Float32Array(M * M), tmp = new Float32Array(M * M), slopeAt = (c) => Math.hypot(H7[c + 1] - H7[c - 1], H7[c + N] - H7[c - N]) / (2 * cell);
+      for (let J = 0; J < M; J++) for (let I = 0; I < M; I++) { const c = Math.max(1, Math.min(N - 2, J * q + 2)) * N + Math.max(1, Math.min(N - 2, I * q + 2)); walk[J * M + I] = slopeAt(c) < 0.75 && H7[c] > seaL + 1.2 ? 1 : 0; }
+      const rad = Math.max(1, Math.round(75 / (cell * q)));
+      for (let pass = 0; pass < 2; pass++) {          // (a soft blur, twice across and down)
+        for (let J = 0; J < M; J++) for (let I = 0; I < M; I++) { let s = 0, n = 0; for (let k = -rad; k <= rad; k++) { const x = I + k; if (x >= 0 && x < M) { s += walk[J * M + x]; n++; } } tmp[J * M + I] = s / n; }
+        for (let J = 0; J < M; J++) for (let I = 0; I < M; I++) { let s = 0, n = 0; for (let k = -rad; k <= rad; k++) { const y = J + k; if (y >= 0 && y < M) { s += tmp[y * M + I]; n++; } } walk[J * M + I] = s / n; }
+      }
+      const vn = (x, y, s) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        return (hash(ix, iy, s) * (1 - ux) + hash(ix + 1, iy, s) * ux) * (1 - uy) + (hash(ix, iy + 1, s) * (1 - ux) + hash(ix + 1, iy + 1, s) * ux) * uy; };
+      const field = (wx, wz) => 0.5 * vn(wx / 260, wz / 260, 51) + 0.3 * vn(wx / 95, wz / 95, 52) + 0.2 * vn(wx / 38, wz / 38, 53);
+      const sq = Math.max(1, Math.round(4.5 / cell));
+      for (let j = sq; j < N - sq && out.length < most * 4; j += sq) for (let i = sq; i < N - sq; i += sq) {
+        const x = i + Math.floor(hash(i, j, 32) * sq), y = j + Math.floor(hash(i, j, 33) * sq), c = y * N + x, s = slopeAt(c);
+        if (s < 0.7 || H7[c] < seaL + 1.5) continue;
+        const wx = x * cell, wz = y * cell, f = field(wx, wz) + 0.7 * RP * walk[Math.min(M - 1, (y / q) | 0) * M + Math.min(M - 1, (x / q) | 0)];
+        const bar = s < 1.73 ? 0.3 + (s - 0.7) / 1.03 * 0.2 : s < 3.7 ? 0.5 + (s - 1.73) / 1.97 * 0.2 : 0.86, inside = f - bar;
+        if (inside <= 0) continue;
+        const edge = Math.min(1, inside / 0.09); if (hash(i, j, 39) > 0.3 + 0.7 * edge) continue;
+        const [sz, kd] = floraAt(i + 7, j + 3, x, y, (0.42 + 0.3 * edge) * (s > 2.5 ? 0.7 : 1));
+        out.push((x + hash(i, j, 34)) * cell - S.world / 2, (y + hash(i, j, 35)) * cell - S.world / 2, sz, kd);
+      }
+    } else if (RP > 0 && H7 && H7.length === N * N) {
+      // (with the lab's own cones and blobs: bushes scattered on the steep ground, as before)
       const sq = Math.max(1, Math.round(5 / cell)), keep = 0.12 + 0.5 * RP;
       for (let j = sq; j < N - sq && out.length < most * 4; j += sq) for (let i = sq; i < N - sq; i += sq) {
         if (hash(i, j, 31) > keep) continue;
         const x = i + Math.floor(hash(i, j, 32) * sq), y = j + Math.floor(hash(i, j, 33) * sq), c = y * N + x;
         const gx = (H7[c + 1] - H7[c - 1]) / (2 * cell), gz = (H7[c + N] - H7[c - N]) / (2 * cell), slope = Math.hypot(gx, gz);
-        // (from about 35 degrees, where the ordinary trees stop; one in three on rock steeper than 75)
         if (slope < 0.7 || (slope > 3.7 && hash(i, j, 38) > 0.34) || (S.shapes.island && H7[c] < (S.lakes.sea || 0) + 4)) continue;
-        if (kinds.length) { const [sz, kd] = floraAt(i + 7, j + 3, x, y); out.push((x + hash(i, j, 34)) * cell - S.world / 2, (y + hash(i, j, 35)) * cell - S.world / 2, sz, kd); }
-        else out.push((x + hash(i, j, 34)) * cell - S.world / 2, (y + hash(i, j, 35)) * cell - S.world / 2, (2.5 + 4.5 * hash(i, j, 36) ** 2) * (0.7 + 0.6 * RP), hash(i, j, 37) * 1000);
+        out.push((x + hash(i, j, 34)) * cell - S.world / 2, (y + hash(i, j, 35)) * cell - S.world / 2, (2.5 + 4.5 * hash(i, j, 36) ** 2) * (0.7 + 0.6 * RP), hash(i, j, 37) * 1000);
       }
     }
     K.trees = new Float32Array(out);
