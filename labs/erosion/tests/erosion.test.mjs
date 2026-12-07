@@ -2,7 +2,7 @@
 // fails if any stage's on/off changes nothing).   nice -n 10 node --test labs/erosion/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillAndDrain, rockBands, formTallShare, formStands, spikeReach, softSpike, limitSpikes, LUT_N } from '../cpu.js';
+import { fillAndDrain, rockBands, formTallShare, formStands, spikeReach, softSpike, limitSpikes, spikeRule, spikeLeft, noSpikes, LUT_N } from '../cpu.js';
 import { toHalf } from '../pipeline.js';
 import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, HIS_STARTS, asSaved } from '../presets.js';
 
@@ -89,8 +89,8 @@ test('the boulders\' rock shapes: a small set (4 to 15) of slabs and lumps, each
 });
 
 // ---- round 2 (2026-12-06): the fixes the game's maker asked for after a week with the lab ----
-// (the seven starts there were before the "2" starts: each keeps what it was made with)
-const FIRST = PRESETS.filter((p) => !p.id.endsWith('-2'));
+// (the seven starts there were before the second starts: each keeps what it was made with)
+const FIRST = PRESETS.filter((p) => !p.from);
 
 test('forms stand no taller than their width allows: a 30 m form 100 to 150 m, a 400 m butte the full height', () => {
   const S = settingsFor('buttes'); S.shapes.formTall = 4;
@@ -149,8 +149,8 @@ test('the tallest spike: needles cut to the limit, bumps and wide ground left al
   // the reach: half the width, in cells of the size being worked
   const S = settingsFor('red-canyons'); S.shapes.spikeWidth = 125;
   assert.deepEqual(spikeReach(S, 1024), { r: 8, d: 6 }); assert.deepEqual(spikeReach(S, 64), { r: 1, d: 1 });
-  // off unless switched on, in every start
-  for (const p of PRESETS) assert.equal(settingsFor(p.id).shapes.spikeOn, false, p.id);
+  // (with a spike width set, the big shapes are limited too, to this limit; with none set, twice the width)
+  S.shapes.spike = 40; assert.equal(spikeRule(S, 1024).limit, 40); assert.equal(spikeRule(S, 1024).wide, true);
 });
 
 test('the border: new lands wear down at the edge, his three starts keep the fixed edge they were tuned with', () => {
@@ -158,7 +158,7 @@ test('the border: new lands wear down at the edge, his three starts keep the fix
   assert.deepEqual(HIS_STARTS, ['red-canyons', 'stone-forest', 'buttes']);
   for (const id of HIS_STARTS) assert.equal(settingsFor(id).rivers.edgeWear, false, id);
   // (and every control added since is at its as-before value in his three, but forms by width where forms are off)
-  for (const id of HIS_STARTS) { const S = settingsFor(id); assert.equal(S.shapes.spikeOn, false); assert.equal(S.shapes.formStand, !S.shapes.forms, id); }
+  for (const id of HIS_STARTS) { const S = settingsFor(id); assert.equal(S.shapes.formStand, !S.shapes.forms, id); }
   assert.equal(asSaved({ rivers: { time: 3 } }).rivers.edgeWear, false, 'settings kept from before come back with the fixed edge');
 });
 
@@ -185,7 +185,7 @@ test('the "2" starts: each beside his own, his untouched, and the first seven ke
     // the "2" starts use them
     // (Red canyons 2 keeps the even wear: the blind critic preferred it so to the version with benches and uneven wear)
     assert.ok(two.view.softEdges === true && two.rivers.edgeWear === true, id + '-2');
-    if (id !== 'red-canyons') assert.ok(two.rivers.uneven > 0, id + '-2');
+    if (id === 'buttes') assert.ok(two.rivers.uneven > 0, id + '-2');
     assert.equal(PRESETS.find((p) => p.id === id + '-2').name, PRESETS.find((p) => p.id === id).name + ' 2');
   }
   assert.equal(FIRST.length, 7);
@@ -213,5 +213,53 @@ test('true band colours: every band between the colours picked; off, the bands a
   assert.ok(odd > 3, 'as first written many bands were off the line between the colours (' + odd + ')');
   assert.equal(DEFAULTS.rock.trueBands, true);
   for (const p of FIRST) assert.equal(settingsFor(p.id).rock.trueBands, false, p.id);
-  for (const id of HIS_STARTS) if (id !== 'red-canyons') assert.equal(settingsFor(id + '-2').rock.trueBands, true);
+  for (const id of ['buttes-2', 'stone-pillars']) assert.equal(settingsFor(id).rock.trueBands, true, id);
+});
+
+test('no spikes on the finished land: a needle, a lone blade and a tower come down; stout, crowded and wide rock is left alone', () => {
+  const n = 96, flat = 100, h = new Float32Array(n * n).fill(flat), cell = 2;
+  const put = (x, y, v) => { h[y * n + x] = Math.max(h[y * n + x], v); };
+  put(12, 12, flat + 150);                                                             // a needle one cell wide
+  for (let y = 30; y < 32; y++) for (let x = 10; x < 12; x++) put(x, y, flat + 90);       // a tower two cells wide
+  for (let x = 8; x < 30; x++) put(x, 50, flat + 60);                                    // a lone thin blade
+  // a stout pointed rock: a cone 20 cells wide at its foot, 70 degrees steep
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x - 70, y - 20) * cell; if (d < 20) put(x, y, flat + (20 - d) * Math.tan(70 * Math.PI / 180)); }
+  // a crowd of thin pinnacles, each two cells wide, three cells apart, the same height
+  for (let gy = 0; gy < 6; gy++) for (let gx = 0; gx < 6; gx++) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) put(60 + gx * 5 + dx, 55 + gy * 5 + dy, flat + 70);
+  // a mesa, and a comb of ribs two cells wide down its side
+  for (let y = 70; y < 92; y++) for (let x = 8; x < 40; x++) put(x, y, flat + 80);
+  for (let x = 10; x < 38; x += 4) for (let y = 66; y < 70; y++) { put(x, y, flat + 80); put(x + 1, y, flat + 80); }
+  const S = settingsFor('red-canyons'); S.world = n * cell; S.shapes.spikeWidth = 0; S.shapes.spike = 0;
+  const rule = spikeRule(S, n);
+  assert.deepEqual([rule.r, rule.d, rule.R, rule.limit, rule.wide], [1, 1, 6, 12, false], 'needles only: three cells wide, twice that tall');
+  const out = noSpikes(h, n, rule), at = (x, y) => out[y * n + x] - flat;
+  assert.ok(Math.abs(at(12, 12) - rule.limit / 2) < 1e-3, `the needle is a stub ${at(12, 12).toFixed(1)} m tall (was 150)`);
+  assert.ok(Math.abs(at(10, 30) - rule.limit / 2) < 1e-3, 'the tower two cells wide is down to a stub');
+  assert.ok(Math.abs(at(18, 50) - rule.limit / 2) < 1e-3, 'the lone thin blade is down');
+  let coneCut = 0; for (let y = 0; y < 42; y++) for (let x = 48; x < n; x++) coneCut = Math.max(coneCut, h[y * n + x] - out[y * n + x]);
+  assert.equal(coneCut, 0, 'the stout pointed rock keeps its point, to the last number');
+  // what is left of a thin thing: all of it up to the limit, half the limit when it is twice the limit or more
+  assert.equal(spikeLeft(11.9, 12), 11.9); assert.equal(spikeLeft(12, 12), 12); assert.ok(Math.abs(spikeLeft(18, 12) - 9) < 1e-9); assert.equal(spikeLeft(24, 12), 6); assert.equal(spikeLeft(500, 12), 6);
+  for (let y = 55; y < 82; y++) for (let x = 60; x < 87; x++) assert.equal(out[y * n + x], h[y * n + x], 'pinnacles in a crowd are left');
+  for (let y = 66; y < 92; y++) for (let x = 8; x < 40; x++) assert.equal(out[y * n + x], h[y * n + x], 'the mesa and the ribs on its side are left');
+  for (let i = 0; i < n * n; i++) assert.ok(out[i] <= h[i] && out[i] >= flat, 'never raised, never dug below the ground');
+  // on for every new land and every start; settings kept from before it existed come back without it
+  assert.equal(DEFAULTS.shapes.spikeOn, true); assert.equal(DEFAULTS.shapes.spikeWidth, 0); assert.equal(DEFAULTS.shapes.spike, 0);
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).shapes.spikeOn, true, p.id);
+  assert.equal(asSaved({ rivers: { time: 3 } }).shapes.spikeOn, false);
+});
+
+test('the second starts in their places: each beside the start it came from', () => {
+  assert.deepEqual(PRESETS.map((p) => p.id), ['red-canyons', 'red-canyons-2', 'layered-wall', 'badlands', 'buttes', 'buttes-2', 'hoodoos', 'stone-forest', 'stone-forest-2', 'stone-pillars', 'upturned-fins']);
+  assert.equal(FIRST.length, 7);
+  const p = settingsFor('stone-pillars');
+  assert.ok(p.shapes.formTiers >= 2 && p.shapes.formTiers <= 4, 'the pillars step down in two to four tiers of cliff');
+  assert.ok(p.shapes.formHeights >= 0.4, 'and are of many heights');
+  assert.equal(p.shapes.formInside, true, 'none is cut through by the map\'s edge');
+  for (const id of ['red-canyons', 'stone-forest', 'buttes']) { const S = settingsFor(id); assert.equal(S.shapes.formTiers, 1); assert.equal(S.shapes.formHeights, 0); assert.equal(S.view.cracks, true); assert.equal(S.lakes.fillDry, 0); }
+  // dry hollows are filled only where a start asks: Red canyons 2 does (its tableland's round pits become level pans)
+  assert.equal(DEFAULTS.lakes.fillDry, 0); assert.equal(asSaved({ rivers: { time: 3 } }).lakes.fillDry, 0);
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).lakes.fillDry > 0, p.id === 'red-canyons-2', p.id);
+  // crack lines are drawn in every start (a switch under Light takes them off)
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.cracks, true, p.id);
 });

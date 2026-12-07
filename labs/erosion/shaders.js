@@ -180,6 +180,25 @@ export const BASE_WIDE = base(' if (uFormInside > 0.5 && 0.5 * uL - max(abs(c.x)
   + ' if (uFormLedge > 0.0) { float la = hash1(ci, uSeed + 511u) * 6.2831853; led = mix(0.45, 0.82, hash1(ci, uSeed + 509u)) * smoothstep(-0.25, 0.35, cos(atan(d.y, d.x) - la)) * (1.0 - smoothstep(0.92, 1.0, dist / (1.0 + uFormLedge * (0.6 + 0.8 * hash1(ci, uSeed + 510u))))); }'
   + ' m = max(m, tall * max(max(1.0 - smoothstep(0.92, 1.0, dist), led), clamp(sk - (dist - 0.96) * rr * uSkirtTan / tall, 0.0, sk)));');
 
+// BASE_TIERS, for forms by width that step down in tiers or differ in height (BASE and BASE_WIDE kept to the letter):
+//   TIERS OF CLIFF (uFormTiers, 2 to 4): each form is a stack: its top as before, and under it one to three wider,
+//     lower tiers, each a cliff of its own with a ledge above it (uFormLedge: how much wider each is, a share of the
+//     form's width), each with a bite out of one side so no two ledges run alike: a broad base narrowing upward.
+//   HEIGHTS DIFFER (uFormHeights): each form's own share of the height its width allows, down to about 40%.
+//   Skirts and forms clear of the edge as in BASE_WIDE. Forms are looked for two grid cells away, not one: a tiered
+//   base reaches further than a plain form.
+const tiersSource = base(' if (uFormInside > 0.5 && 0.5 * uL - max(abs(c.x), abs(c.y)) < rr * (1.0 + 1.6 * hash1(ci, uSeed + 506u)) * (1.0 + (uFormTiers - 1.0) * uFormLedge * 1.5) * 1.1 + 2.0 * uCellFull) continue;',
+  ' uniform float uFormInside, uFormSkirt, uSkirtTan, uFormLedge, uFormTiers, uFormHeights;',
+  '      float sk = uFormSkirt * (0.75 + 0.5 * hash1(ci, uSeed + 508u)), own = 1.0 - uFormHeights * 0.62 * hash1(ci, uSeed + 512u);'
+  + ' float prof = 1.0 - smoothstep(0.92, 1.0, dist), th = 1.0, tw = 1.0, ang = atan(d.y, d.x);'
+  + ' for (int k = 1; k < 4; k++) { if (float(k) >= uFormTiers) break; ivec2 ck = ci + ivec2(k * 17, k * 29);'
+  + ' th *= mix(0.5, 0.8, hash1(ck, uSeed + 513u)); tw += uFormLedge * (0.5 + hash1(ck, uSeed + 514u));'
+  + ' prof = max(prof, th * smoothstep(-0.98, -0.5, cos(ang - hash1(ck, uSeed + 515u) * 6.2831853)) * (1.0 - smoothstep(0.92, 1.0, dist / tw))); }'
+  + ' m = max(m, tall * own * max(prof, clamp(sk - (dist - 0.96) * rr * uSkirtTan / (tall * own), 0.0, sk)));');
+const NEAR = 'for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {\n      vec2 cell = g + vec2(float(i), float(j)); ivec2 ci = ivec2(cell) + ivec2(lv * 1013, lv * 733);';
+if (tiersSource.split(NEAR).length !== 2) throw new Error('the forms loop of the shapes pass was not found once');
+export const BASE_TIERS = tiersSource.replace(NEAR, NEAR.replace('j = -1; j <= 1', 'j = -2; j <= 2').replace('i = -1; i <= 1', 'i = -2; i <= 2'));
+
 // THE TALLEST SPIKE (stage 1, after the shapes; see limitSpikes in cpu.js for the rule). REACH: the lowest (uLo 1) or
 // highest of four cells, two from each of two textures (a cell off the land counts for nothing); with doubling steps it
 // gives the lowest or highest of a whole run of cells along a direction in a few passes. SPIKE: the ground round each cell (the higher of the two openings) and what is left of the
@@ -205,6 +224,23 @@ void main() {
 export const HALVE = HEADER + `
 uniform sampler2D uSrc; out vec4 o;
 void main() { ivec2 c = ivec2(gl_FragCoord.xy) * 2; float h = 0.25 * (texelFetch(uSrc, c, 0).r + texelFetch(uSrc, c + ivec2(1, 0), 0).r + texelFetch(uSrc, c + ivec2(0, 1), 0).r + texelFetch(uSrc, c + ivec2(1, 1), 0).r); o = vec4(h, 0.0, h, 0.0); }`;
+
+// NO SPIKES ON THE FINISHED LAND (see noSpikes in cpu.js). HEIGHT: a land's ground level, one number a cell, for the
+// REACH passes. NOSPIKE: uC the land with its narrow gaps filled, uSq and uDi that with everything thin taken off; the
+// land is lowered to what is left of the spike above them (loose ground first, then rock), never raised.
+export const HEIGHT = HEADER + `uniform sampler2D uLand; out vec4 o; void main() { vec4 l = texelFetch(uLand, ivec2(gl_FragCoord.xy), 0); o = vec4(l.r + l.g); }`;
+export const NOSPIKE = HEADER + `
+uniform sampler2D uLand, uC, uSq, uDi; uniform float uLimit;
+out vec4 o;
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec4 l = texelFetch(uLand, c, 0); float h = l.r + l.g, f = texelFetch(uC, c, 0).r;
+  float g = min(f, max(texelFetch(uSq, c, 0).r, texelFetch(uDi, c, 0).r)), t = f - g;
+  // (up to the limit: not a needle, left as it is; beyond, cut more and more, down to half the limit: a low stub)
+  float left = t <= uLimit ? max(0.0, t) : uLimit - 0.5 * uLimit * smoothstep(0.0, 1.0, (t - uLimit) / max(uLimit, 1e-6));
+  float over = max(0.0, h - (g + left)), es = min(l.g, over);
+  o = vec4(l.r - (over - es), l.g - es, l.b * (l.g > 0.0 ? (l.g - es) / l.g : 0.0), l.a);
+}`;
 
 // STAGE 2, ROCK LAYERS (the part that varies over the land): the bands' wobble (they rise and fall a little, and may
 // lean), and the cracks (joints) that split rock into columns; at a size too coarse to draw a crack, its average.

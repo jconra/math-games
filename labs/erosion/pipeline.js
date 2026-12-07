@@ -8,8 +8,8 @@
 //   PL.boulders(S)         the boulders picked again from the fallen-rock map (their sliders need no new run)
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
-import * as SH from './shaders.js?v=5';
-import { rockBands, fillAndDrain, formTallShare, spikeReach, LUT_N } from './cpu.js?v=3';
+import * as SH from './shaders.js?v=6';
+import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=4';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
 
@@ -18,7 +18,7 @@ const hex3 = (h) => { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 2
 export function makePipeline(G) {
   const gl = G.gl;
   const P = {
-    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
+    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), baseTiers: G.prog(SH.BASE_TIERS), height: G.prog(SH.HEIGHT), nospike: G.prog(SH.NOSPIKE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
     dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
@@ -27,7 +27,7 @@ export function makePipeline(G) {
   };
   const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
   // the kept results (full size)
-  const K = { n: 0, base: null, rockf: null, s3: null, s4: null, s5: null, s6: null, wet: null, area: null, lake: null, alb: null, nrm: null, lgt: null, under: null, fall: null, bands: null,
+  const K = { n: 0, base: null, rockf: null, s3: null, s4: null, s5: null, s6: null, s7: null, wet: null, area: null, lake: null, alb: null, nrm: null, lgt: null, under: null, fall: null, bands: null,
     fallPx: null, boulders: new Float32Array(0), vegPx: null, trees: new Float32Array(0),
     lutH: G.tex(LUT_N, 1, 'rgba16f', { linear: true }), lutC: G.tex(LUT_N, 1, 'rgba8', { linear: true }), lutZ: [0, 1],
     zero: G.tex(1, 1, 'rgba32f', { data: new Float32Array([0, 0, 0, 0]) }), low: G.tex(1, 1, 'rgba32f', { data: new Float32Array([-1e6, 0, 0, 0]) }),
@@ -38,10 +38,10 @@ export function makePipeline(G) {
 
   function alloc(n) {
     if (K.n === n) return;
-    for (const k of ['base', 'rockf', 's3', 's4', 's5', 's6', 'wet', 'area', 'lake', 'alb', 'nrm', 'lgt', 'under', 'fall']) { if (K[k]) G.free(K[k]); K[k] = null; }
+    for (const k of ['base', 'rockf', 's3', 's4', 's5', 's6', 's7', 'wet', 'area', 'lake', 'alb', 'nrm', 'lgt', 'under', 'fall']) { if (K[k]) G.free(K[k]); K[k] = null; }
     freeBefore();
     K.n = n;
-    for (const k of ['base', 'rockf', 's3', 's4', 's5', 's6', 'wet', 'under', 'fall']) K[k] = G.tex(n, n, 'rgba32f');
+    for (const k of ['base', 'rockf', 's3', 's4', 's5', 's6', 's7', 'wet', 'under', 'fall']) K[k] = G.tex(n, n, 'rgba32f');
     K.area = G.tex(n, n, 'r32f'); K.lake = G.tex(n, n, 'r32f');
     K.alb = G.tex(n, n, 'rgba8', { linear: true }); K.nrm = G.tex(n, n, 'rgba8', { linear: true }); K.lgt = G.tex(n, n, 'rgba8', { linear: true });
   }
@@ -57,14 +57,16 @@ export function makePipeline(G) {
       uPlateau: s.on ? s.plateau : 0, uLevels: s.levels, uHigh: s.high, uSteep: s.steep, uBumps: s.on ? s.bumps : 0, uBumpSize: s.bumpSize, uOutlets: s.on ? (s.outlets || 0) : 0, uFloor: s.floor ?? 0.05,
       uForms: s.on && s.forms ? 1 : 0, uFormSize: s.formSize || 400, uFormCount: s.formCount ?? 0.5, uFormSpread: s.formSpread ?? 0.6, uFormSpires: s.formSpires ?? 0.3, uFormFloor: s.formFloor ?? 0.08,
       uFormStand: byWidth() ? 1 : 0, uFormTall: formTallShare(S), uCellFull: S.world / S.res,
-      uFormInside: s.formInside ? 1 : 0, uFormLedge: s.formLedge || 0, uFormSkirt: s.formSkirt || 0, uSkirtTan: Math.tan(Math.min(60, Math.max(10, S.crumble.scree)) * Math.PI / 180) / Math.max(1, (1 - (s.formFloor ?? 0.08)) * S.height), uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
+      uFormInside: s.formInside ? 1 : 0, uFormLedge: s.formLedge || 0, uFormTiers: s.formTiers || 1, uFormHeights: s.formHeights || 0, uFormSkirt: s.formSkirt || 0, uSkirtTan: Math.tan(Math.min(60, Math.max(10, S.crumble.scree)) * Math.PI / 180) / Math.max(1, (1 - (s.formFloor ?? 0.08)) * S.height), uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
   };
   const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180), uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize, uPatch: r.patch || 0, uPatchSize: r.patchSize || 300 }; };
 
-  // ---- STAGE 1: big shapes (and, when it is switched on, the tallest spike: see limitSpikes in cpu.js) ----
-  const spikesOn = () => !!(S.shapes.on && S.shapes.spikeOn);
-  function limitSpikesOn(T) {
-    const n = T.w, { r, d } = spikeReach(S, n), U = common(n);
+  // ---- STAGE 1: big shapes (and, when "Limit spikes" is on with a spike width set, the shapes limited too, before the
+  // rivers work on them: see limitSpikes in cpu.js; the finished land's own limit is noSpikesOn, in stage 6) ----
+  const spikesOn = () => !!(S.shapes.on && S.shapes.spikeOn && (S.shapes.spikeWidth || 0) > 0);
+  // THE REACH PASSES: for a land n cells across, `run` (the lowest or highest within k cells each way along a direction)
+  // and `chain` (several of those one after another, from a texture that is left as it was); `done` frees what was made.
+  function reaches(n, U) {
     const pool = [], made = [], take = () => { if (pool.length) return pool.pop(); const t = G.tex(n, n, 'r32f'); made.push(t); return t; };
     // the lowest (lo) or highest of the cells within k each way along (dx, dy). Runs of `len` cells forward from each cell
     // and back from it, doubled each pass until two of them reach k; then the four together.
@@ -80,16 +82,33 @@ export function makePipeline(G) {
       if (F !== src) pool.push(F); if (Bk !== src) pool.push(Bk);
       return out;
     };
-    const open = (steps) => { let cur = T; for (const [dx, dy, k, lo] of steps) { const nx = run(cur, dx, dy, k, lo); if (cur !== T) pool.push(cur); cur = nx; } return cur; };
-    const sq = open([[1, 0, r, true], [0, 1, r, true], [1, 0, r, false], [0, 1, r, false]]);
-    const di = open([[1, 0, 1, true], [1, 1, d, true], [1, -1, d, true], [1, 0, 1, false], [1, 1, d, false], [1, -1, d, false]]);
+    const chain = (src, steps) => { let cur = src; for (const [dx, dy, k, lo] of steps) { const nx = run(cur, dx, dy, k, lo); if (cur !== src) pool.push(cur); cur = nx; } return cur; };
+    return { take, run, chain, done() { for (const t of made) G.free(t); } };
+  }
+  const SQUARE = (r) => [[1, 0, r, true], [0, 1, r, true], [1, 0, r, false], [0, 1, r, false]];
+  const DIAMOND = (d) => [[1, 0, 1, true], [1, 1, d, true], [1, -1, d, true], [1, 0, 1, false], [1, 1, d, false], [1, -1, d, false]];
+  function limitSpikesOn(T) {
+    const n = T.w, { r, d } = spikeReach(S, n), U = common(n), M = reaches(n, U);
+    const sq = M.chain(T, SQUARE(r)), di = M.chain(T, DIAMOND(d));
     const out = G.tex(n, n);
-    G.run(P.spike, [out], { ...U, uLand: T, uSq: sq, uDi: di, uLimit: S.shapes.spike ?? 60 });
-    G.copy(out, T); G.free(out);
-    for (const t of made) G.free(t);
+    G.run(P.spike, [out], { ...U, uLand: T, uSq: sq, uDi: di, uLimit: spikeRule(S, n).limit });
+    G.copy(out, T); G.free(out); M.done();
+  }
+  // NO SPIKES ON THE FINISHED LAND (see noSpikes in cpu.js): the land's narrow gaps filled, everything thin taken off
+  // that, and the land lowered to what may be left of each spike. T is a land (rock, loose ground, ...).
+  function noSpikesOn(T) {
+    const n = T.w, { r, d, R, limit } = spikeRule(S, n), U = common(n), M = reaches(n, U);
+    const h = M.take(); G.run(P.height, [h], { uLand: T });
+    const filled = M.chain(h, [[1, 0, R, false], [0, 1, R, false], [1, 0, R, true], [0, 1, R, true]]);
+    const sq = M.chain(filled, SQUARE(r)), di = M.chain(filled, DIAMOND(d));
+    const out = G.tex(n, n);
+    G.run(P.nospike, [out], { uLand: T, uC: filled, uSq: sq, uDi: di, uLimit: limit });
+    G.copy(out, T); G.free(out); M.done();
   }
   // (the shapes' pass: the plain one, or the one for forms kept clear of the map's edge or standing on skirts)
-  const baseP = () => (byWidth() && (S.shapes.formInside || (S.shapes.formSkirt || 0) > 0 || (S.shapes.formLedge || 0) > 0) ? P.baseWide : P.base);
+  // (and the one for forms that step down in tiers or differ in height)
+  const baseP = () => (!byWidth() ? P.base : (S.shapes.formTiers || 1) >= 2 || (S.shapes.formHeights || 0) > 0 ? P.baseTiers
+    : S.shapes.formInside || (S.shapes.formSkirt || 0) > 0 || (S.shapes.formLedge || 0) > 0 ? P.baseWide : P.base);
   function* stage1() {
     G.run(baseP(), [K.base], baseU(K.n));
     if (spikesOn()) limitSpikesOn(K.base);
@@ -242,6 +261,8 @@ export function makePipeline(G) {
       for (let k = 0; k < 2; k++) { G.run(P.despike, [B], { ...common(N), uLand: A }); [A, B] = [B, A]; }
       G.copy(A, K.s6); G.free(A); G.free(B);
     }
+    // (no spikes: on the finished land, after the last stage that can make one, whether or not the crumbling ran)
+    if (S.shapes.spikeOn) noSpikesOn(K.s6);
     G.run(P.fall, [K.fall], { ...common(N), uLand: K.s6, uRock: K.rockf });
     G.run(P.under, [K.under], { ...common(N), uLand: K.s6, uRock: K.rockf, uTanSoft: tan(R.soft), uOn: S.rock.on ? 1 : 0 });
     K.fallPx = G.read(K.fall);
@@ -314,8 +335,11 @@ export function makePipeline(G) {
     const fd = fillAndDrain(hgt, N, { eps: 1e-5, p: S.rivers.spread, cellArea: cell * cell, sea });
     G.upload(K.area, fd.A);
     const lake = new Float32Array(N * N).fill(-1e6);
-    let wetCells = 0;
-    if (R.on) {
+    // (a hollow too small for a lake is a round pit in the land: "Fill dry hollows" lays silt in it, up to that share of
+    // the way to where it would spill, so it is a shallow pan. The land from here on is K.s7: stage 6's with that silt.)
+    const fill = R.fillDry || 0;
+    let wetCells = 0, silted = 0;
+    if (R.on || fill > 0) {
       // each filled hollow (the cells under its level, joined) kept if it is deep enough somewhere and big enough
       const minCells = Math.max(4, Math.round(R.smallest * N * N)), seen = new Uint8Array(N * N), stack = new Int32Array(N * N), part = [];
       for (let s0 = 0; s0 < N * N; s0++) {
@@ -331,9 +355,12 @@ export function makePipeline(G) {
             seen[q] = 1; stack[sp++] = q;
           }
         }
-        if (deepest > R.depth && part.length >= minCells) for (const c of part) { lake[c] = fd.W[c]; wetCells++; }
+        if (R.on && deepest > R.depth && part.length >= minCells) for (const c of part) { lake[c] = fd.W[c]; wetCells++; }
+        else if (fill > 0 && part.length < minCells) for (const c of part) { px[c * 4 + 1] += fill * (fd.W[c] - hgt[c]); silted++; }
       }
     }
+    if (silted) G.upload(K.s7, px); else G.copy(K.s6, K.s7);
+    K.silted = silted;
     G.upload(K.lake, lake);
     K.lakeShare = wetCells / (N * N);
     yield N * N * 30;
@@ -349,7 +376,7 @@ export function makePipeline(G) {
     // (the rock colours are stage-8 controls, but their table is made in stage 2: made again here from the same settings,
     // so a colour change shows at once instead of waiting for something to re-run stage 2)
     K.bands = bands(); lutUpload(K.bands);
-    G.run(P.colour, [K.alb], colourU(K.s6, false));
+    G.run(P.colour, [K.alb], colourU(K.s7, false));
     K.vegPx = G.read(K.alb);
     pickTrees();
     yield K.n * K.n * 12;
@@ -376,7 +403,7 @@ export function makePipeline(G) {
     return { ...common(K.n), uLand: land, uLake: before ? K.low : K.lake, uSun: [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)], uExag: V.exag, uAoRadius: S.world * 0.03 };
   }
   function* stage9() {
-    G.run(P.light, [K.nrm, K.lgt], lightU(K.s6, false));
+    G.run(P.light, [K.nrm, K.lgt], lightU(K.s7, false));
     yield K.n * K.n * 40;
   }
   const RUN = [null, stage1, stage2, stage3, stage4, stage5, stage6, stage7, stage8, stage9];
@@ -417,7 +444,7 @@ export function makePipeline(G) {
     stop() { it = null; live = null; version++; },
     out() {
       if (live) return { land: live.land, n: live.n, baked: false, live };
-      return { land: K.s6, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
+      return { land: K.s7, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
     },
     // the land as stage 1 left it, with its own colour and light (the before of the before/after)
     before() {
@@ -444,7 +471,7 @@ export function makePipeline(G) {
     //   hardness at a cell (i, j) and height z: bands.hard[floor((z + rockf.r - zLo) / (zHi - zLo) * LUT_N)] * rockf.g
     data() {
       return { n: K.n, world: S && S.world, height: S && S.height, bands: K.bands,
-        textures: { land: K.s6, rockf: K.rockf, area: K.area, wet: K.wet, lake: K.lake, under: K.under, fall: K.fall }, boulders: K.boulders };
+        textures: { land: K.s7, rockf: K.rockf, area: K.area, wet: K.wet, lake: K.lake, under: K.under, fall: K.fall }, boulders: K.boulders };
     },
   };
 }

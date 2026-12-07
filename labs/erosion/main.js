@@ -7,10 +7,10 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=7';
-import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=5';
+import { makePipeline, STAGES } from './pipeline.js?v=8';
+import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=6';
 import { makeMenus } from './windows.js';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=7';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=8';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -63,10 +63,12 @@ const WIN = {
     ['shapes.formInside', 'Forms clear of the edge', 'toggle', null, null, 1, 'With "Forms by width": a form that would reach the map\'s edge is left out, so the edge never cuts through a butte.'],
     ['shapes.formSkirt', 'Skirt height', 0, 0.8, 0.01, 1, 'With "Forms by width": each form stands on a skirt sloping away from the foot of its wall, this share of the form\'s own height, at the angle fallen rock lies at (Crumble: "Scree stands"). 0%: sheer to the floor. For a hard cliff over a soft slope, as a real butte, set Rock: "Cap starts at" to the skirts\' top.', pct],
     ['shapes.formLedge', 'Ledges', 0, 0.6, 0.01, 1, 'With "Forms by width": a step part-way up one side of each form, this share of the form\'s width (0%: none): a shoulder where plants can stand, and tops at mixed heights.', pct],
+    ['shapes.formTiers', 'Tiers of cliff', [1, 2, 3, 4], null, null, 1, 'With "Forms by width": how many cliffs each form steps down in, one above another with a ledge between, the base broad and the top narrow. 1: one sheer wall. "Ledges" sets how wide each step is.'],
+    ['shapes.formHeights', 'Heights differ', 0, 1, 0.01, 1, 'With "Forms by width": how unequal the forms\' heights are. 0%: every form reaches the height its width allows.', pct],
     ['shapes.formTall', 'Tall for its width', 1, 12, 0.5, 1, 'With "Forms by width": how many times its own width a form may stand. At 4, a form 30 m wide stands 120 m at most; wide ones reach the full height.', (v) => (+v).toFixed(1) + ' x'],
-    ['shapes.spikeOn', 'Limit spikes', 'toggle', null, null, 1, 'On: nothing narrower than "Spike width" stands more than "Tallest spike" above the ground round it. Needles and sharp peaks are cut down; lower bumps, wide hills and mesas stay as they are. It works on the big shapes themselves, so it needs no rivers, weathering or crumbling.'],
-    ['shapes.spike', 'Tallest spike', 5, 300, 5, 1, 'With "Limit spikes": how far a spike may stand above the ground round it.', m],
-    ['shapes.spikeWidth', 'Spike width', 10, 600, 10, 1, 'With "Limit spikes": anything narrower than about this counts as a spike; anything wider is ground.', m],
+    ['shapes.spikeOn', 'Limit spikes', 'toggle', null, null, 1, 'On: nothing thin stands tall and alone. A needle, a lone thin blade or a tower shot to the sky is cut down to a low stub. It is done on the finished land, after every stage that can make one. Stout rocks, however pointed, rocks standing in a crowd, ribs on a cliff and mesas are left as they are.'],
+    ['shapes.spikeWidth', 'Spike width', 0, 600, 10, 1, 'With "Limit spikes": what counts as thin. At 0, needles only: things up to about three cells across. Higher: anything narrower than this, and then the big shapes are limited too, before the rivers work on them.', (v) => (v > 0 ? Math.round(v) + ' m' : 'needles')],
+    ['shapes.spike', 'Tallest spike', 0, 300, 5, 1, 'With "Limit spikes": how far a thin thing may stand above the ground round it. At 0: twice its own width.', (v) => (v > 0 ? Math.round(v) + ' m' : '2 x width')],
     ['shapes.island', 'Island', 'toggle', null, null, 1, 'Sinks the edges under the sea.'],
     ['shapes.coast', 'Island size', 0.4, 1.2, 0.01, 1, 'How far the island reaches toward the edges.', pct],
   ] },
@@ -78,9 +80,10 @@ const WIN = {
     ['rock.wobbleSize', 'Wobble size', 100, 4000, 50, 2, 'How far apart the rises and falls are.', m],
     ['rock.dip', 'Lean', 0, 85, 0.5, 2, 'Tilts every band: a few degrees for gently dipping beds, near upright for layers turned on end (they weather into standing fins).', deg],
     ['rock.dipDir', 'Lean direction', 0, 360, 5, 2, 'Which way the bands lean.', deg],
-    ['rock.capOn', 'Cap rock', 'toggle', null, null, 2, 'A hard layer over the top that keeps the high ground flat.'],
+    ['rock.capOn', 'Cap rock', 'toggle', null, null, 2, 'A hard layer over the top that keeps the high ground flat. The dark line drawn round every cliff just under it has its own switch, "Shade under the cap", a little further down here and under Light.'],
     ['rock.cap', 'Cap starts at', 0.2, 1, 0.01, 2, 'How high up the cap rock begins (a share of the highest ground).', pct],
     ['rock.capHard', 'Cap hardness', 1, 40, 0.5, 2, 'How much harder the cap is than ordinary rock.', x1],
+    ['view.underCap', 'Shade under the cap', 'toggle', null, null, 0, 'On: a dark line is drawn round every cliff just under the cap rock, at the height the cap starts, as if the cap hung out over the face. Off: no line. (The same switch as under Light.)'],
     ['rock.patch', 'Patchy hardness', 0, 1, 0.01, 2, 'The hard beds hard only in patches, soft between (beds turned on end then stand as a few separate fins).', pct],
     ['rock.patchSize', 'Patch size', 30, 3000, 10, 2, 'How big the patches are.', m],
     ['rock.joints', 'Cracks', 0, 1, 0.01, 2, 'Upright cracks that split the rock into columns; the water and the crumbling open them.', pct],
@@ -152,6 +155,7 @@ const WIN = {
     ['lakes.depth', 'Shallowest', 0, 5, 0.1, 7, 'Hollows shallower than this stay dry.', x1],
     ['lakes.smallest', 'Smallest lake', 0, 0.005, 0.0001, 7, 'Hollows covering less than this share of the land stay dry.', (v) => (v * 100).toFixed(2) + '%'],
     ['lakes.sea', 'Sea level', -100, 200, 1, 7, 'An island\'s sea (metres).', m],
+    ['lakes.fillDry', 'Fill dry hollows', 0, 1, 0.05, 7, 'A hollow too small to hold a lake is left as a round pit in the land. This fills each one with silt, this much of the way to where it would spill over: at 0 the pits stay, at 1 each is a level pan. It works with the lakes on or off.', pct],
   ] },
   colour: { label: 'Colour', stage: 8, on: 'colour.on', items: [
     ['colour.green', 'Green', 0, 1, 0.01, 8, 'How green the ground goes where water gathers.', pct],
@@ -187,7 +191,8 @@ const WIN = {
     ['view.softEdges', 'Soft colour edges', 'toggle', null, null, 0, 'On: where two colours of the land meet (a pale cap against a red wall, green against sand) the edge is an uneven natural line. Off: the edge follows the cells, in saw-teeth and stair-steps (as the first starts were drawn).'],
     ['view.sideTex', 'Texture from the side', 'toggle', null, null, 0, 'The rock\'s texture laid on steep faces from the side, and a cliff coloured by its own bands wherever it is steep, so nothing is pulled into streaks down a face.'],
     ['view.warm', 'Warm light', 'toggle', null, null, 0, 'A warm sun (warmer low down), blue sky in the shade, light thrown back from the ground, a lavender haze starting nearer. Off: the whiter light of the first rounds.'],
-    ['view.underCap', 'Shade under the cap', 'toggle', null, null, 0, 'A shaded band on the faces just under the cap rock, as if the cap hung out over it.'],
+    ['view.underCap', 'Shade under the cap', 'toggle', null, null, 0, 'On: a dark line is drawn round every cliff just under the cap rock, at the height the cap starts (Rock: "Cap starts at"), as if the cap hung out over the face. Off: no line.'],
+    ['view.cracks', 'Draw crack lines', 'toggle', null, null, 0, 'On: the cracks (Rock: "Cracks") are drawn as dark lines on steep faces, and close up bare rock is drawn split into blocks ("Rock blocks"): useful for seeing how close the cracks are. Off: none of those lines are drawn. The cracks still shape the land in every stage either way.'],
     ['view.softLines', 'Fewer face lines', 'toggle', null, null, 0, 'Dark lines under ledges only where the rock really steps from hard to soft, and lighter fluting. Off: more and darker lines.'],
     ['view.strata', 'Striped sides', 'toggle', null, null, 0, 'The block\'s sides cut through the rock bands.'],
   ] },
@@ -218,7 +223,7 @@ function control(it) {
   }
   if (a === 'toggle') {
     const c = el('button', 'chip'); const sync = () => { c.textContent = get(k) ? 'On' : 'Off'; c.classList.toggle('on', !!get(k)); };
-    c.onclick = () => { set(k, !get(k)); changed(stage); sync(); }; sync(); row.append(c); return [row, sync];
+    c.onclick = () => { set(k, !get(k)); changed(stage); refreshAll(); }; sync(); row.append(c); return [row, sync];
   }
   if (a === 'colour') {
     const c = el('input', 'kl-colour'); c.type = 'color'; c.value = get(k); c.oninput = () => { set(k, c.value); changed(stage); };
@@ -294,6 +299,9 @@ function randomAll() {
     const [k, , a, b, step] = it;
     // (the lean stays: at random it split the land in two; the size stays: every land the same width and height, framed alike)
     if (k === 'res' || k === 'world' || k === 'height' || k === 'view.exag' || k === 'rock.dip' || k === 'rock.dipDir') continue;
+    // (no spikes on any random land: the limit stays on, at needles only)
+    if (k === 'shapes.spikeOn') { set(k, true); continue; }
+    if (k === 'shapes.spike' || k === 'shapes.spikeWidth') { set(k, 0); continue; }
     if (Array.isArray(a)) set(k, a[Math.floor(R() * a.length)]);
     else if (a === 'toggle') set(k, R() < 0.5);
     else if (a === 'seed') set(k, 1 + Math.floor(R() * 99999));
@@ -449,7 +457,7 @@ function draw() {
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;
   const isl = S.shapes.island && S.shapes.on;
   VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
-    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.colour.blocks, exposure: S.view.exposure,
+    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, exposure: S.view.exposure,
     // (a warm sun low down, whiter high up; lavender-blue haze; mist in the low ground; the cap's base for its shaded band)
     // (round 1's light where the warm light is off: a whiter sun, bluer-grey haze further out)
     sunCol: S.view.warm === false ? [1, 0.94, 0.84] : [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)],
