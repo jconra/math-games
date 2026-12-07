@@ -1,0 +1,179 @@
+// WHAT EVERYTHING COSTS. The game's maker: "Pretty much every advantage should have realistic disadvantage."
+// No trait is free, and no trait has a special case of its own: every cost comes from the few shared rules in this
+// file, and every number those rules use sits in ONE table (TABLE, below) that the lab shows and lets him change.
+//   - food at rest grows with body weight, slower than weight itself (Kleiber's law: weight to the power 0.75), plus
+//     extra for armour, weapons, muscle, brain, gut, immune system, display and a long neck;
+//   - food when moving grows with the weight carried and the distance, and steeply near top speed;
+//   - top speed is what a body of that weight can do (a real curve: fastest at about 100 kg, slower for giants),
+//     scaled by the speed trait, and falls with everything carried: armour, weapons, gut, neck, fat;
+//   - growing up takes longer the bigger the adult (weight to the power 0.25) and the bigger the brain;
+//   - the eggs of a clutch share one budget, so more eggs means smaller hatchlings;
+//   - armour and insulation hold heat in; a thin coat costs food on cold nights;
+//   - sharp senses, caution and a keen nose all cost feeding time or brain food.
+// Each rule is a small function here, used by the simulation, by the lab's species sheet and by the tests (which show
+// each rule failing when its number in the table is switched off).
+import { G } from './traits.js';
+import { TPD } from './world.js';
+
+// ---- THE TABLE: [key, value, lowest, highest, step, name, description] in groups ----
+export const TABLE = [
+  { id: 'rest', label: 'Food at rest', tip: 'What a body burns just staying alive, every day, whatever it does.', items: [
+    ['restFood', 0.10, 0.03, 0.3, 0.005, 'Food at rest', 'Food a day for a plain animal, for each kg of its weight raised to the power below. A plain 440 kg animal at 0.10 burns about 10 a day. Everything else is on top of this.'],
+    ['restPower', 0.75, 0.5, 1, 0.01, 'Big bodies eat less per kg', 'How food at rest grows with weight. At 0.75 (what real animals show) an animal ten times heavier eats 5.6 times more, not ten times. At 1 a big body would cost its full weight in food.'],
+    ['armourFood', 0.35, 0, 1.5, 0.05, 'Armour', 'Extra food at rest for full armour, as a share of a plain animal\'s.'],
+    ['attackFood', 0.25, 0, 1.5, 0.05, 'Weapons', 'Extra food at rest for the biggest teeth, claws, horns or club.'],
+    ['muscleFood', 0.35, 0, 1.5, 0.05, 'Muscle', 'Extra food at rest for full top speed and stamina (the average of the two).'],
+    ['brainFood', 0.6, 0, 2, 0.05, 'Brain', 'Extra food at rest for the biggest brain. Intelligence counts for half of the brain, memory a fifth, the four senses the rest.'],
+    ['gutFood', 0.2, 0, 1.5, 0.05, 'Gut', 'Extra food at rest for the biggest gut (full digestion).'],
+    ['immuneFood', 0.25, 0, 1.5, 0.05, 'Immune system', 'Extra food at rest for full immunity.'],
+    ['displayFood', 0.15, 0, 1.5, 0.05, 'Display', 'Extra food at rest to grow and keep the brightest display.'],
+    ['reachFood', 0.2, 0, 1.5, 0.05, 'Long neck', 'Extra food at rest for the longest reach.'],
+    ['patrolFood', 0.2, 0, 1.5, 0.05, 'Patrolling', 'Extra food a day for an animal that holds a territory as hard as it can.'],
+    ['healPace', 0.25, 0, 1, 0.05, 'Fast healing speeds the body', 'Full healing runs the whole body this much faster: it mends faster, and burns this much more at rest.'],
+    ['thriftSlow', 0.2, 0, 0.6, 0.05, 'Saving water slows the body', 'Full water saving runs the whole body this much slower: it burns less, and runs, grows and heals slower.'],
+    ['longLifeSlow', 0.2, 0, 0.6, 0.05, 'Long life slows the body', 'A full lifespan runs the whole body this much slower.'],
+  ] },
+  { id: 'move', label: 'Food when moving', tip: 'What moving burns on top of food at rest.', items: [
+    ['moveFood', 1.2, 0, 5, 0.1, 'Food to move', 'Food burned walking 1,000 map units, for each kg carried raised to the power below.'],
+    ['movePower', 0.68, 0.4, 1, 0.01, 'Big bodies move cheaper per kg', 'How the cost of moving grows with the weight carried. Real animals: about 0.68, so a big animal spends less per kg to cover the same ground.'],
+    ['sprintExtra', 2, 0, 6, 0.1, 'Running flat out costs extra', 'How much dearer each unit of ground is at top speed than at a walk (2: three times as dear).'],
+    ['walkPace', 0.28, 0.1, 0.6, 0.01, 'Walking pace', 'An easy walk, as a share of top speed.'],
+  ] },
+  { id: 'speed', label: 'Top speed', tip: 'A body\'s weight sets the fastest it could be; its build and what it carries decide how close it gets.', items: [
+    ['speedFloor', 0.55, 0.1, 1, 0.01, 'Slowest build', 'The top speed of an animal with no speed trait at all, as a share of what real animals of its weight manage.'],
+    ['speedBest', 1.25, 1, 2, 0.01, 'Fastest build', 'The top speed of an animal with the full speed trait, as a share of what real animals of its weight manage.'],
+    ['loadSlow', 0.6, 0, 4, 0.05, 'Weight slows', 'How much carried weight costs speed (0.6: carrying an extra half of its weight costs about a quarter of its speed).'],
+    ['armourWeight', 0.35, 0, 1, 0.01, 'Armour\'s weight', 'Full armour, as a share of body weight.'],
+    ['weaponWeight', 0.08, 0, 0.5, 0.01, 'Weapons\' weight', 'The biggest weapons, as a share of body weight.'],
+    ['gutWeight', 0.15, 0, 0.6, 0.01, 'Gut\'s weight', 'The biggest gut, as a share of body weight.'],
+    ['reachWeight', 0.10, 0, 0.5, 0.01, 'Neck\'s weight', 'The longest neck, as a share of body weight.'],
+    ['pacePower', 0.5, 0, 1.5, 0.05, 'A slow body runs slower', 'How much a slowed (or sped-up) body shows in its top speed.'],
+    ['reachTurn', 1.0, 0, 3, 0.1, 'A long neck turns slowly', 'How much slower the longest-necked animal turns.'],
+  ] },
+  { id: 'fat', label: 'Reserves', tip: 'What an animal lives on between meals.', items: [
+    ['fatBase', 0.06, 0.01, 0.3, 0.01, 'A lean animal\'s reserves', 'Reserves an animal with no fat trait can carry, as a share of body weight.'],
+    ['fatMost', 0.30, 0, 0.8, 0.01, 'Extra at full fat stores', 'Extra reserves at the full fat trait, as a share of body weight. Carried reserves are weight, and slow the animal.'],
+    ['fatFood', 3, 1, 10, 0.1, 'Food in a kg of reserves', 'How much food a kg of reserves stands for.'],
+  ] },
+  { id: 'grow', label: 'Growing up and lifespan', tip: 'Years here are the map\'s short years.', items: [
+    ['growYears', 0.28, 0.1, 1.5, 0.01, 'Years to grow up', 'For a plain animal, for each kg of adult weight raised to the power below (0.28: a plain 440 kg animal takes about 1.3 years, an 8,000 kg one about 2.6; brains, weapons and armour add to it).'],
+    ['growPower', 0.25, 0, 0.5, 0.01, 'Big bodies grow up slower', 'How growing time rises with adult weight. Real animals: about 0.25.'],
+    ['growBrain', 0.7, 0, 2, 0.05, 'A big brain grows slowly', 'How much longer the biggest brain takes to grow up.'],
+    ['growImmune', 0.2, 0, 1, 0.05, 'Immunity slows growing', 'How much longer full immunity takes to grow up.'],
+    ['growAttack', 0.2, 0, 1, 0.05, 'Weapons slow growing', 'How much longer the biggest weapons take to grow.'],
+    ['growArmour', 0.15, 0, 1, 0.05, 'Armour slows growing', 'How much longer full armour takes to grow.'],
+    ['growBonus', 0.3, 0, 1, 0.05, 'Slow growers end up bigger', 'How much heavier the slowest-growing adult is than the quickest of the same size trait.'],
+    ['growFood', 1.0, 0, 5, 0.1, 'Food to build a kg of body', 'What each kg of growth costs on top of everything else.'],
+    ['lifeYears', 2.6, 0.5, 8, 0.1, 'Lifespan', 'Years of life for a plain animal, for each kg of adult weight raised to the power below.'],
+    ['lifePower', 0.2, 0, 0.4, 0.01, 'Big bodies live longer', 'How lifespan rises with adult weight. Real animals: about 0.2.'],
+  ] },
+  { id: 'young', label: 'Eggs and young', tip: 'Every clutch is one budget shared out among its eggs.', items: [
+    ['clutchMost', 24, 2, 40, 1, 'Most eggs', 'The eggs in the biggest clutch.'],
+    ['clutchWeight', 0.3, 0.05, 1, 0.01, 'Weight of a clutch', 'The whole clutch\'s weight in kg, for each kg of the mother\'s weight raised to the power 0.75 (so a big mother\'s clutch is smaller for her size).'],
+    ['clutchSplit', 1, 0, 1, 0.05, 'Eggs share the clutch', 'At 1 the clutch\'s weight is shared evenly: twice the eggs, each half the size. At 0 every egg would get the whole budget, however many there were.'],
+    ['brainClutch', 0.4, 0, 0.9, 0.05, 'Clever parents lay less', 'How much smaller the clutch of the most intelligent animal is.'],
+    ['eggFood', 3, 1, 10, 0.1, 'Food in a kg of egg', 'What the mother pays from her reserves for each kg of eggs.'],
+    ['careFeed', 0.25, 0, 0.8, 0.01, 'Meals given to young', 'The share of each meal a parent at full parental care passes to its young.'],
+    ['careDays', 0.5, 0, 1, 0.05, 'How long young are cared for', 'At full parental care, the share of their growing up the young spend at the parent\'s side.'],
+  ] },
+  { id: 'heat', label: 'Heat and cold', tip: 'Armour and a warm coat hold heat in.', items: [
+    ['heatArmour', 0.6, 0, 2, 0.05, 'Armour holds heat', 'How much sooner a fully armoured animal overheats.'],
+    ['heatInsul', 0.8, 0, 2, 0.05, 'A warm coat holds heat', 'How much sooner a fully insulated animal overheats.'],
+    ['heatSize', 0.12, 0, 0.4, 0.01, 'Big bodies hold heat', 'How overheating rises with weight (a big body has less skin for its bulk).'],
+    ['coldFood', 0.6, 0, 2, 0.05, 'Cold nights cost food', 'Extra food on the coldest night for an animal with no insulation, as a share of its food at rest. Small animals pay more.'],
+  ] },
+  { id: 'senses', label: 'Senses', tip: 'How far each sense reaches, and what paying attention costs.', items: [
+    ['sight', 260, 60, 500, 5, 'Sight', 'How far the sharpest eyes see a 100 kg animal in the open, in map units.'],
+    ['glare', 0.5, 0, 1, 0.05, 'Glare', 'How much full night sight costs in daylight.'],
+    ['hear', 150, 30, 400, 5, 'Hearing', 'How far the sharpest ears hear a running animal.'],
+    ['smell', 170, 30, 400, 5, 'Smell', 'How far the keenest nose smells an animal (a carcass carries more than twice as far).'],
+    ['sizeSeen', 0.12, 0, 0.4, 0.01, 'Big bodies are seen', 'How much farther off a bigger animal is seen.'],
+    ['displaySeen', 0.6, 0, 2, 0.05, 'Display is seen', 'How much farther off the brightest display is seen.'],
+    ['camoHide', 0.6, 0, 0.95, 0.05, 'Camouflage hides', 'How much nearer a watcher must be to see the best camouflage.'],
+    ['camoDull', 0.6, 0, 1, 0.05, 'Camouflage dulls display', 'How much of its display the best-camouflaged animal loses.'],
+    ['startle', 0.18, 0, 0.6, 0.01, 'Hearing startles', 'Feeding time the sharpest ears lose to harmless noise.'],
+    ['falseAlarm', 0.22, 0, 0.6, 0.01, 'Caution loses time', 'Feeding time the most cautious animal loses to false alarms.'],
+    ['distract', 0.12, 0, 0.6, 0.01, 'Smells distract', 'Feeding time the keenest nose loses to following smells.'],
+    ['learnCalm', 0.6, 0, 1, 0.05, 'Clever animals calm down', 'How much of the time lost to false alarms the most intelligent animal learns to save.'],
+  ] },
+  { id: 'food', label: 'Eating and drinking', tip: 'How fast food goes in and how much of it counts.', items: [
+    ['bite', 0.032, 0.005, 0.1, 0.001, 'Bite rate', 'Kg eaten a step where food is plentiful, for each kg of body weight raised to the power 0.75.'],
+    ['halfFood', 60, 5, 300, 5, 'Thin pickings', 'The amount of a plant left in a cell at which an animal can only eat at half its bite rate.'],
+    ['digestBase', 0.35, 0.1, 0.8, 0.01, 'Plain gut', 'The share of a meal a plain gut turns into food.'],
+    ['digestGain', 0.3, 0, 0.6, 0.01, 'Best gut adds', 'The extra share the biggest gut gets from a meal.'],
+    ['generalistLoss', 0.35, 0, 0.9, 0.05, 'Wide diet, less from each', 'How much less the widest diet gets from its own main foods.'],
+    ['generalistGain', 0.7, 0, 1, 0.05, 'Wide diet, more foods', 'How much the widest diet gets from the foods it can stretch to.'],
+    ['meatValue', 3, 1, 8, 0.1, 'Meat is richer', 'How much more food a kg of meat is than a kg of plants.'],
+    ['waterUse', 0.5, 0.1, 2, 0.05, 'Water a day', 'The share of a full drink a plain animal uses up in a day.'],
+    ['thriftSave', 0.6, 0, 0.9, 0.05, 'Water saving saves', 'How much less water the thriftiest animal uses.'],
+  ] },
+];
+export const tableWith = (over) => { const T = {}; for (const g of TABLE) for (const it of g.items) T[it[0]] = it[1]; return Object.assign(T, over || {}); };
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const MASS_SMALL = 0.1, MASS_BIG = 40000;   // the size trait runs from 100 g to 40 tonnes, evenly in "times bigger"
+export const SPEED_SCALE = 0.2;                    // map units a step for each km/h
+export const sizeFor = (kg) => Math.log(kg / MASS_SMALL) / Math.log(MASS_BIG / MASS_SMALL);
+
+// ---- the rules ----
+// (adult weight in kg: the size trait, and a slow grower ends up a little heavier)
+export const adultMass = (g, T) => MASS_SMALL * Math.pow(MASS_BIG / MASS_SMALL, g[G.size]) * (1 + T.growBonus * (g[G.growTime] - 0.5));
+// (the fastest a land animal of this weight could run, km/h: a real curve, quickest near 100 kg, slower for giants)
+export const fastestFor = (kg) => 25.5 * Math.pow(kg, 0.26) * (1 - Math.exp(-22 * Math.pow(kg, -0.6)));
+export const brainOf = (g) => 0.5 * g[G.intelligence] + 0.2 * g[G.memory] + 0.075 * (g[G.daySight] + g[G.nightSight] + g[G.smell] + g[G.hearing]);
+// (how fast the whole body runs: 1 is plain; fast healing speeds it, saving water and a long life slow it)
+export const paceOf = (g, T) => clamp(1 + T.healPace * g[G.healing] - T.thriftSlow * g[G.thrift] - T.longLifeSlow * g[G.lifespan], 0.4, 2);
+// (what the extras add to food at rest: 1 is a plain animal)
+export const upkeepOf = (g, T) => 1 + T.armourFood * g[G.armour] + T.attackFood * g[G.attack] + T.muscleFood * (g[G.speed] + g[G.stamina]) / 2
+  + T.brainFood * brainOf(g) + T.gutFood * g[G.digestion] + T.immuneFood * g[G.immunity] + T.displayFood * g[G.display] + T.reachFood * g[G.reach] + T.patrolFood * g[G.territory];
+// (extra weight carried on top of the body's own, as a share of it; the fat an animal is carrying right now is added to this)
+export const loadOf = (g, T) => T.armourWeight * g[G.armour] + T.weaponWeight * g[G.attack] + T.gutWeight * g[G.digestion] + T.reachWeight * g[G.reach];
+export const restFood = (kg, g, T) => T.restFood * Math.pow(kg, T.restPower) * upkeepOf(g, T) * paceOf(g, T);                       // a day
+export const moveFood = (kg, load, v, vtop, T) => T.moveFood / 1000 * Math.pow(kg * (1 + load), T.movePower) * v * (1 + T.sprintExtra * (v / vtop) * (v / vtop));   // a step, at v units a step
+export const topSpeed = (kg, g, T, fatShare = 0) => fastestFor(kg) * SPEED_SCALE * (T.speedFloor + (T.speedBest - T.speedFloor) * g[G.speed]) / (1 + T.loadSlow * (loadOf(g, T) + fatShare)) * Math.pow(paceOf(g, T), T.pacePower);
+export const turnRate = (kg, g, T) => 0.9 / (1 + T.reachTurn * g[G.reach]) * Math.pow(100 / Math.max(1, kg), 0.08);                 // radians a step
+export const reservesOf = (kg, g, T) => kg * (T.fatBase + T.fatMost * g[G.fat]) * T.fatFood;                                        // food it can carry
+export const fatShareOf = (g, T) => T.fatBase + T.fatMost * g[G.fat];                                                              // full reserves, as a share of body weight
+export const growYears = (adultKg, g, T) => T.growYears * Math.pow(adultKg, T.growPower)
+  * (1 + T.growBrain * brainOf(g) + T.growImmune * g[G.immunity] + T.growAttack * g[G.attack] + T.growArmour * g[G.armour]) * (0.6 + 0.8 * g[G.growTime]) / paceOf(g, T);
+export const lifeYears = (adultKg, g, T) => T.lifeYears * Math.pow(adultKg, T.lifePower) * (0.6 + 0.8 * g[G.lifespan]);
+// (a clutch: how many eggs, the weight of the lot, what each hatchling weighs, what it costs the mother in food)
+export function clutchOf(adultKg, g, T) {
+  const n = Math.max(1, Math.round(1 + g[G.clutch] * (T.clutchMost - 1)));
+  const kg = T.clutchWeight * Math.pow(adultKg, 0.75) * (1 - T.brainClutch * g[G.intelligence]);
+  return { n, kg, each: Math.min(adultKg * 0.2, kg / Math.pow(n, T.clutchSplit)), food: kg * T.eggFood };
+}
+// (how much sooner it overheats: 0 a bare, light animal)
+export const heatHold = (kg, g, T) => (T.heatArmour * g[G.armour] + T.heatInsul * g[G.insulation]) * Math.pow(Math.max(1, kg) / 1000, T.heatSize);
+// (extra food a day when it is `cold` (0..1): a thin coat and a small body pay the most)
+export const coldFood = (kg, g, T, cold) => restFood(kg, g, T) * T.coldFood * cold * (1 - g[G.insulation]) * clamp(Math.pow(100 / Math.max(0.05, kg), 0.2), 0.4, 2.5);
+// (how far it sees a plain 100 kg animal in the open, in map units, by how light it is: 0 night .. 1 day)
+export const sightOf = (g, T, light) => T.sight * (0.08 + 0.92 * (g[G.daySight] * light * (1 - T.glare * g[G.nightSight]) + g[G.nightSight] * (1 - light)));
+export const hearingOf = (g, T) => T.hear * g[G.hearing];
+export const smellOf = (g, T) => T.smell * g[G.smell];
+// (how far off IT is seen, as a multiple: big and showy carry far, camouflage hides)
+export const seenOf = (kg, g, T) => Math.pow(Math.max(0.05, kg) / 100, T.sizeSeen) * (1 + T.displaySeen * g[G.display]) * (1 - T.camoHide * g[G.camouflage]);
+export const displayOf = (g, T) => g[G.display] * (1 - T.camoDull * g[G.camouflage]);                                               // what a mate sees
+// (the share of its feeding time it keeps, after startling, false alarms and following smells)
+export const attentionOf = (g, T) => 1 - Math.min(0.7, T.startle * g[G.hearing] + T.falseAlarm * g[G.caution] * (1 - T.learnCalm * g[G.intelligence]) + T.distract * g[G.smell]);
+export const digestOf = (g, T) => T.digestBase + T.digestGain * g[G.digestion];
+// (what it gets from one kind of food: `main` its species' own share of that food, `stretch` what a wide diet can add)
+export const dietOf = (main, stretch, g, T) => main * (1 - T.generalistLoss * g[G.dietRange]) + stretch * g[G.dietRange] * T.generalistGain;
+export const waterUse = (g, T) => T.waterUse * (1 - T.thriftSave * g[G.thrift]);                                                    // share of a full drink, a day
+export const biteRate = (kg, T) => T.bite * Math.pow(kg, 0.75);                                                                     // kg a step at plenty
+// (how high it can browse, in metres, and so how much of the shrubs and the high leaves it can get at)
+export const heightOf = (kg, g) => 0.25 * Math.pow(kg, 0.33) * (0.5 + 1.5 * g[G.reach]);
+export const shrubReach = (h) => smooth(0.3, 1.1, h);
+export const highReach = (h) => smooth(3.5, 7, h);
+export const careShare = (g, T) => T.careFeed * g[G.care];
+
+// ---- everything about one body in one go (what the lab's species sheet shows; the simulation keeps the same numbers on each animal) ----
+export function bodyOf(g, T, kg) {
+  const adult = adultMass(g, T), m = kg == null ? adult : kg, vtop = topSpeed(m, g, T, fatShareOf(g, T) * 0.5), walk = vtop * T.walkPace, c = clutchOf(adult, g, T);
+  return {
+    adult, kg: m, rest: restFood(m, g, T), walkDay: moveFood(m, loadOf(g, T) + fatShareOf(g, T) * 0.5, walk, vtop, T) * TPD, sprintStep: moveFood(m, loadOf(g, T) + fatShareOf(g, T) * 0.5, vtop, vtop, T),
+    vtop, kmh: vtop / SPEED_SCALE, reserves: reservesOf(m, g, T), growYears: growYears(adult, g, T), lifeYears: lifeYears(adult, g, T), clutch: c,
+    height: heightOf(m, g), attention: attentionOf(g, T), heat: heatHold(m, g, T), pace: paceOf(g, T), upkeep: upkeepOf(g, T),
+  };
+}

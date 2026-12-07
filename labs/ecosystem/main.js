@@ -4,10 +4,13 @@
 // controls. Drag to move the map, wheel or pinch to zoom.
 import { makeMenus } from './windows.js';
 import { makeView } from './draw.js';
-import { makeChart, PLANT_INK } from './charts.js';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js';
 import { el, control, group, row, chip, hoverTips } from './ui.js';
 import { CONTROLS, settingsWith, getPath, setPath } from './settings.js';
 import { TPD, DPY, TPY } from './world.js';
+import { TABLE, tableWith, bodyOf } from './costs.js';
+import { SPECIES, genesOf, WEAPONS } from './species.js';
+import { TRAITS, LOOKS, KINDS, NT } from './traits.js';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -39,10 +42,11 @@ if (Q.get('worker') === '0') {
 // ---- what the engine has sent ----
 const st = { tick: 0, speed: 2, paused: false, rate: 0, light: 1, wet: 1, n: 0, at: 0, layers: [], over: [] };
 let H = null;   // the charts' samples so far
+let T = tableWith();   // the cost table as the engine has it
 function onMsg(m) {
   if (m.type === 'world') {
-    view.setWorld(m); S = m.settings;
-    H = { n: 0, every: 20, perYear: TPY, plants: [[], [], []] };
+    view.setWorld(m); S = m.settings; T = m.table;
+    H = { n: 0, every: 20, perYear: TPY, plants: [[], [], []], pop: [], lines: [] };
     refreshAll();
   } else if (m.type === 'land') {
     view.setLand(m.img);
@@ -51,9 +55,11 @@ function onMsg(m) {
     if (!H || m.from !== H.n) return;
     H.every = m.every; H.perYear = m.perYear; H.n = m.n;
     for (let l = 0; l < 3; l++) for (const v of m.plants[l]) H.plants[l].push(v);
+    for (const p of m.pop) { const mine = H.pop[p.id] || (H.pop[p.id] = { from: p.from, data: [] }); for (const v of p.add) mine.data.push(v); }
+    H.lines = m.lines;
     showCharts();
   } else if (m.type === 'frame') {
-    st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.at = performance.now();
+    st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.buf = m.buf; st.tps = m.tps; st.at = performance.now();
   }
 }
 function newRun() { stale = false; st.tick = 0; post({ type: 'start', settings: S }); post({ type: 'speed', v: st.speed }); post({ type: 'pause', on: st.paused }); syncClock(); }
@@ -71,7 +77,9 @@ function syncClock() { pauseB.textContent = st.paused ? 'Play' : 'Pause'; pauseB
 // ---- the windows ----
 const MENU = [
   { id: 'pop', label: 'Numbers', title: 'The chart of how many there are of everything, over the years', w: 460 },
-  { id: 'run', label: 'Run', title: 'The seed, and starting a new run' },
+  { id: 'run', label: 'Run', title: 'The seed, starting a new run, and how genes are passed on' },
+  { id: 'species', label: 'Species', title: 'Each species: what it is, what it eats, what its body costs it' },
+  { id: 'costs', label: 'Costs', title: 'The cost table: what every advantage costs' },
   { id: 'land', label: 'Land', title: 'The land: plants, water, seasons' },
 ];
 // (the first time: the numbers chart open, bottom left on a wide screen)
@@ -89,8 +97,12 @@ function build(id) { const body = menus.body(id); if (body.dataset.built) return
 function refresh(id) { build(id); if (refreshers[id]) refreshers[id](); }
 function refreshAll() { for (const id in refreshers) refreshers[id](); showCharts(); }
 
-let plantChart = null;
+let plantChart = null, popChart = null;
+const lineName = (l) => l.name;
 builders.pop = (body) => {
+  const top = el('div', 'cw-sec');
+  popChart = makeChart(top, { title: 'How many of each', height: phone ? 150 : 200, alwaysLegend: true });
+  body.append(top);
   const sec = el('div', 'cw-sec');
   plantChart = makeChart(sec, { title: 'Plants left (out of 100)', height: phone ? 120 : 150, fixedMax: 100, yFmt: (v) => String(Math.round(v)) });
   body.append(sec);
@@ -100,6 +112,7 @@ function showCharts() {
   if (!H || !menus.isOpen('pop') || !plantChart) return;
   const names = ['Low plants', 'Shrubs', 'High leaves'];
   plantChart.set(names.map((n, l) => ({ id: 'p' + l, name: n, colour: PLANT_INK[l], data: H.plants[l], from: 0 })), { every: H.every, perYear: H.perYear, n: H.n });
+  popChart.set(H.lines.filter((l) => H.pop[l.id]).map((l) => ({ id: 'l' + l.id, name: lineName(l), ...styleFor(l.id), data: H.pop[l.id].data, from: H.pop[l.id].from, ended: l.ended >= 0, tip: SPECIES[l.k].like })), { every: H.every, perYear: H.perYear, n: H.n });
 }
 builders.run = (body) => {
   const sec = el('div', 'cw-sec');
@@ -111,13 +124,65 @@ builders.run = (body) => {
   const again = chip('New run', 'Start again from year 1 with this seed and these settings.', () => { newRun(); sync(); });
   const note = el('div', 'cw-note');
   sec.append(seedRow, row(again), note); body.append(sec);
-  const sync = () => { seedV.value = S.seed; again.classList.toggle('on', stale); note.textContent = stale ? 'A setting was changed that needs a new run: press New run.' : ''; };
+  const gen = group('Genes', true, 'How the young take after their parents.');
+  gen.append(el('div', 'cw-note', 'A young animal takes each of its 36 genes as a mix of its two parents\' (anywhere between them) plus a small random change.'));
+  const gsync = controls(gen, CONTROLS.genetics.items); body.append(gen);
+  const sync = () => { seedV.value = S.seed; again.classList.toggle('on', stale); note.textContent = stale ? 'A setting was changed that needs a new run: press New run.' : ''; gsync(); };
   refreshers.run = sync;
 };
 builders.land = (body) => {
   const g = group('Plants and seasons'), g2 = group('The map (needs a new run)', false);
   const a = controls(g, CONTROLS.world.items.filter((i) => !i[7])), b = controls(g2, CONTROLS.world.items.filter((i) => i[7]));
   body.append(g, g2); refreshers.land = () => { a(); b(); };
+};
+
+// the cost table: every number the cost rules use, in groups that fold away
+builders.costs = (body) => {
+  body.append(el('div', 'cw-note', 'No trait is free. Every cost comes from a few shared rules, and every number those rules use is here. Change one and every animal\'s body is worked out again at once; the Species window shows what it does to each.'));
+  const fns = [];
+  const getT = (k) => T[k], setT = (k, v) => { T[k] = v; }, changedT = (k) => { S.costs[k] = T[k]; post({ type: 'cost', key: k, value: T[k] }); if (refreshers.species && menus.isOpen('species')) refreshers.species(); };
+  for (const g of TABLE) {
+    const d = group(g.label, false, g.tip);
+    for (const it of g.items) {
+      const dec = it[4] >= 1 ? 0 : it[4] >= 0.1 ? 1 : it[4] >= 0.01 ? 2 : 3;
+      const [r, sy] = control([it[0], it[5], it[2], it[3], it[4], it[6] + ' (To start with: ' + it[1] + '.)', (v) => (+v).toFixed(dec)], { get: getT, set: setT, changed: changedT });
+      d.append(r); fns.push(sy);
+    }
+    body.append(d);
+  }
+  const back = chip('Back to the starting numbers', 'Put every number in the table back as it was.', () => { for (const g of TABLE) for (const it of g.items) if (T[it[0]] !== it[1]) { T[it[0]] = it[1]; delete S.costs[it[0]]; post({ type: 'cost', key: it[0], value: it[1] }); } refresh('costs'); if (refreshers.species) refreshers.species(); });
+  body.append(row(back));
+  refreshers.costs = () => fns.forEach((f) => f());
+};
+// the species: what each is, and what its body costs it by the table as it stands
+const num = (v) => v >= 100 ? Math.round(v).toLocaleString('en-US') : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+function sheetOf(sp) {
+  const b = bodyOf(genesOf(sp), T), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
+  const eats = Object.keys(sp.eats).sort((a, c) => sp.eats[c] - sp.eats[a]).map((f) => foods[f]).join(', '), more = Object.keys(sp.stretch).map((f) => foods[f]).join(', ');
+  return 'Grown, it weighs ' + num(b.adult) + ' kg (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' food a day, and ' + num(b.walkDay) + ' more if it walks all day; flat out it burns '
+    + num(b.sprintStep / (b.rest / TPD)) + ' times its resting rate. Top speed ' + Math.round(b.kmh) + ' km/h. It grows up in ' + b.growYears.toFixed(1) + ' years and lives about ' + Math.round(b.lifeYears) + '. It lays ' + b.clutch.n + ' eggs at a time. '
+    + 'Full reserves last it ' + num(b.reserves / (b.rest + b.walkDay)) + ' days without food. It keeps ' + Math.round(b.attention * 100) + '% of its feeding time (the rest goes on watching, listening and sniffing). '
+    + 'Eats: ' + eats + (more ? '; with a wider diet also ' + more : '') + '. Weapon: ' + WEAPONS[sp.weapon].name + '.';
+}
+function traitBars(g) {
+  const box = el('div', 'tb');
+  for (const kind of KINDS) {
+    box.append(el('div', 'tb-kind', kind));
+    TRAITS.forEach((t, i) => { if (t[2] !== kind) return; const r = el('div', 'tb-row'); r.title = t[1] + '. Gives: ' + t[3] + ' Costs: ' + t[4]; const bar = el('span', 'tb-bar'), fill = el('i'); fill.style.width = Math.round(g[i] * 100) + '%'; bar.append(fill); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(Math.round(g[i] * 100)))); box.append(r); });
+  }
+  return box;
+}
+builders.species = (body) => {
+  const sheets = [];
+  body.append(el('div', 'cw-note', 'A species is a starting value for each of the 29 traits, a diet, a weapon and a look. Every number below comes from those traits through the cost table.'));
+  for (const sp of SPECIES) {
+    const d = group(sp.name, false, sp.like + '. ' + sp.way); d.dataset.sp = sp.id;
+    const sum = d.querySelector('summary'), count = el('span', 'sp-n'); sum.append(count);
+    const text = el('div', 'cw-sum');
+    d.append(el('div', 'cw-note', 'Like ' + sp.like.replace(/^an? /, (m) => m) + '. ' + sp.way), text, traitBars(sp.g));
+    body.append(d); sheets.push([sp, text, count, d]);
+  }
+  refreshers.species = () => { for (const [sp, text, count] of sheets) { text.textContent = sheetOf(sp); const on = S.species[sp.id] && S.species[sp.id].on; count.textContent = on ? 'in this run' : 'not in this run'; count.classList.toggle('on', !!on); } };
 };
 
 // ---- the status line ----
@@ -162,4 +227,6 @@ function frame() {
 hoverTips(); syncClock(); newRun(); requestAnimationFrame(frame);
 
 // (for the rigs that take the pictures and time the lab)
-window.ECO = { view, st, menus, post, get S() { return S; }, get H() { return H; }, get drawMs() { return drawMs; }, newRun, set: (k, v) => { set(k, v); changed(k, false); refreshAll(); } };
+// (ECO.focus(i, s): put the i-th animal in the middle of the screen at s pixels a map unit)
+const focus = (i, s) => { const b = st.buf; if (!b || i >= st.n) return false; view.cam.s = s; view.cam.x = b[i * 22]; view.cam.y = b[i * 22 + 1]; return true; };
+window.ECO = { view, st, menus, post, focus, get S() { return S; }, get H() { return H; }, get drawMs() { return drawMs; }, newRun, set: (k, v) => { set(k, v); changed(k, false); refreshAll(); } };

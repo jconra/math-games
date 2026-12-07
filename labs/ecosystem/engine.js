@@ -20,18 +20,22 @@ export function makeEngine(post, { budget = 14 } = {}) {
   function start(settings) {
     sim = makeSim(settings); histSent = 0; acc = 0; last = now();
     const w = sim.world;
-    post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S });
+    post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T });
     sendLand(); sendHist(); sendFrame();
     if (!running) { running = true; again(false); }
   }
   function sendLand() { const img = new Uint8ClampedArray(sim.world.N * 4); sim.world.paint(img); post({ type: 'land', img }, [img.buffer]); lastLand = now(); }
   function sendHist() {
     const h = sim.hist; if (h.n === histSent) return;
-    post({ type: 'hist', from: histSent, n: h.n, every: h.every, perYear: h.perYear, plants: h.plants.map((a) => a.slice(histSent)) });
+    // (each species' numbers since the last batch, and the list of species as it stands)
+    const pop = h.pop.map((p, id) => ({ id, from: p.from, add: p.data.slice(Math.max(0, histSent - p.from)) }));
+    const lines = sim.lines.map((l) => ({ id: l.id, k: l.k, name: l.name, parent: l.parent, born: l.born, ended: l.ended, n: l.n }));
+    post({ type: 'hist', from: histSent, n: h.n, every: h.every, perYear: h.perYear, plants: h.plants.map((a) => a.slice(histSent)), pop, lines });
     histSent = h.n; lastHist = now();
   }
   function sendFrame() {
-    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: 0 });
+    const buf = sim.pack();
+    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length, buf, tps: speed * BASE }, [buf.buffer]);
     lastFrame = now();
   }
   function loop() {
@@ -58,6 +62,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     else if (m.type === 'speed') { speed = m.v; acc = 0; }
     else if (m.type === 'pause') { paused = !!m.on; last = now(); sendFrame(); }
     else if (m.type === 'set') { setPath(sim.S, m.path, m.value); }
+    else if (m.type === 'cost') { sim.T[m.key] = m.value; sim.S.costs[m.key] = m.value; sim.refit(); }
   };
   return { handle, get sim() { return sim; } };
 }

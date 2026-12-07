@@ -49,9 +49,10 @@ export function makeChart(host, opts = {}) {
     ctx.textAlign = 'right';
     for (const v of ticks) { const y = Math.round(Y(v)) + 0.5; ctx.strokeStyle = v === lo ? AXIS : GRID; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke(); ctx.fillStyle = MUTE; ctx.fillText(yFmt(v), L - 5, y); }
     // the years along the bottom
-    const years = (n - 1) * meta.every / meta.perYear, ystep = nice(years / 5) || 1;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    for (let yv = 0; yv <= years + 1e-6; yv += ystep) { const x = L + (yv / Math.max(1e-9, years)) * pw; ctx.fillStyle = MUTE; ctx.fillText((yv === 0 ? '0' : ystep < 0.1 ? yv.toFixed(2) : ystep < 1 ? yv.toFixed(1) : Math.round(yv)) + (yv === 0 ? ' yr' : ''), x, T + ph + 5); }
+    const years = (n - 1) * meta.every / meta.perYear, dpy = meta.dpy || 20;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = MUTE;
+    if (years < 1.5) { const days = years * dpy, dstep = Math.max(1, nice(days / 5)); for (let d = 0; d <= days + 1e-6; d += dstep) ctx.fillText(d === 0 ? 'day 0' : String(d), L + (d / Math.max(1e-9, days)) * pw, T + ph + 5); }
+    else { const ystep = Math.max(1, nice(years / 5)); for (let yv = 0; yv <= years + 1e-6; yv += ystep) ctx.fillText(yv === 0 ? 'year 0' : String(yv), L + (yv / years) * pw, T + ph + 5); }
     // the lines (a spread first, as a soft band), each drawn no finer than a pixel
     const stepI = Math.max(1, Math.floor(n / pw));
     for (const s of shown) {

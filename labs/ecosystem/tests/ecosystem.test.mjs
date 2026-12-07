@@ -4,6 +4,12 @@ import assert from 'node:assert/strict';
 import { makeSim } from '../sim.js';
 import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js';
 import { settingsWith } from '../settings.js';
+import { makeRng } from '../rng.js';
+import { TRAITS, NT, NG, G } from '../traits.js';
+import { SPECIES, genesOf } from '../species.js';
+import { founder, inherit, distance } from '../genetics.js';
+import { tableWith } from '../costs.js';
+import * as C from '../costs.js';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -51,6 +57,111 @@ test('a day has a night, a year a wet and a dry season', () => {
   assert.ok(lightAt(TPD * 0.25) > 0.95 && lightAt(TPD * 0.75) < 0.05);
   assert.ok(wetAt(0) > 0.95 && wetAt(TPY / 2) < 0.05 && wetAt(TPY / 2, 0) === 1);
   assert.equal(TPY, TPD * DPY);
+});
+
+// ---------------------------------------------------------------- inheritance ----
+test('a young animal is a mix of its parents plus a small random change', () => {
+  const rng = makeRng(7), a = new Float32Array(NG).fill(0.3), b = new Float32Array(NG).fill(0.7);
+  // with no random change every gene lies between the parents', and not always at the same place between them
+  let spreadSeen = 0;
+  for (let k = 0; k < 200; k++) { const c = inherit(a, b, rng, 0); for (let i = 0; i < NG; i++) assert.ok(c[i] >= 0.3 - 1e-6 && c[i] <= 0.7 + 1e-6); spreadSeen = Math.max(spreadSeen, Math.abs(c[0] - c[1])); }
+  assert.ok(spreadSeen > 0.2, 'each gene is mixed on its own');
+  // over many young the average is half way between the parents
+  let sum = 0; const N = 4000; for (let k = 0; k < N; k++) sum += inherit(a, b, rng, 0.02)[3];
+  assert.ok(Math.abs(sum / N - 0.5) < 0.01, `average ${(sum / N).toFixed(3)}`);
+  // identical parents: the young differ from them by about the size of the random change, the looks by more
+  const same = new Float32Array(NG).fill(0.5); let sq = 0, sqLook = 0;
+  for (let k = 0; k < N; k++) { const c = inherit(same, same, rng, 0.03, 2); sq += (c[5] - 0.5) ** 2; sqLook += (c[NT + 2] - 0.5) ** 2; }
+  assert.ok(Math.abs(Math.sqrt(sq / N) - 0.03) < 0.004, `trait change ${Math.sqrt(sq / N).toFixed(4)}`);
+  assert.ok(Math.abs(Math.sqrt(sqLook / N) - 0.06) < 0.008, `look change ${Math.sqrt(sqLook / N).toFixed(4)}`);
+  // genes never leave 0..1
+  const edge = new Float32Array(NG).fill(0.01); for (let k = 0; k < 300; k++) for (const v of inherit(edge, edge, rng, 0.05)) assert.ok(v >= 0 && v <= 1);
+});
+test('founders start within their species\' spread; gene distance is 0 for twins and grows with the gap', () => {
+  const rng = makeRng(3), base = genesOf(SPECIES[0]);
+  for (let k = 0; k < 100; k++) { const f = founder(base, rng, 0.03); for (let i = 0; i < NG; i++) assert.ok(Math.abs(f[i] - Math.min(1, Math.max(0, base[i]))) <= 0.03 + 1e-6); }
+  const a = new Float32Array(NG).fill(0.4), b = new Float32Array(NG).fill(0.5);
+  assert.equal(distance(a, a), 0); assert.ok(Math.abs(distance(a, b) - 0.1) < 1e-6); assert.equal(distance(a, b), distance(b, a));
+});
+test('every species is a full record: 29 traits, a diet, a weapon, a look; four start switched on', () => {
+  assert.equal(TRAITS.length, 29); assert.ok(SPECIES.length >= 12 && SPECIES.length <= 24);
+  assert.deepEqual(SPECIES.filter((s) => s.on).map((s) => s.id), ['runner', 'horned', 'raptor', 'tyrant']);
+  for (const s of SPECIES) { assert.equal(s.g.length, 29); assert.equal(s.look.length, 7); assert.ok(Object.keys(s.eats).length > 0); for (const v of s.g) assert.ok(v >= 0 && v <= 1); }
+});
+
+// ---------------------------------------------------------------- the cost rules ----
+// Each rule is a check that holds with the table as it stands and FAILS when that rule's number is switched off, so
+// a rule that stopped costing anything could not go unnoticed. gene(...) is a plain animal with some traits changed.
+const gene = (over) => { const g = new Float32Array(NG).fill(0.5); for (const k in over) g[G[k]] = over[k]; return g; };
+const hi = (k) => gene({ [k]: 0.9 }), lo = (k) => gene({ [k]: 0.1 });
+const M = 500;
+const RULES = [
+  ['a body ten times heavier eats more at rest, but well under ten times more', { restPower: 1 }, (T) => { const r = C.restFood(5000, gene(), T) / C.restFood(500, gene(), T); return r > 2 && r < 8; }],
+  ['a bigger body takes longer to grow up', { growPower: 0 }, (T) => C.growYears(8000, gene(), T) > C.growYears(400, gene(), T) * 1.5],
+  ['armour costs food at rest', { armourFood: 0 }, (T) => C.restFood(M, hi('armour'), T) > C.restFood(M, lo('armour'), T) * 1.05],
+  ['armour is weight, and weight is speed lost', { armourWeight: 0 }, (T) => C.topSpeed(M, hi('armour'), T) < C.topSpeed(M, lo('armour'), T) * 0.95],
+  ['any carried weight slows (fat stores too)', { loadSlow: 0 }, (T) => C.topSpeed(M, gene(), T, C.fatShareOf(hi('fat'), T)) < C.topSpeed(M, gene(), T, C.fatShareOf(lo('fat'), T)) * 0.95],
+  ['armour holds heat in', { heatArmour: 0 }, (T) => C.heatHold(M, hi('armour'), T) > C.heatHold(M, lo('armour'), T) + 0.1],
+  ['armour takes longer to grow', { growArmour: 0 }, (T) => C.growYears(M, hi('armour'), T) > C.growYears(M, lo('armour'), T) * 1.03],
+  ['weapons cost food at rest', { attackFood: 0 }, (T) => C.restFood(M, hi('attack'), T) > C.restFood(M, lo('attack'), T) * 1.05],
+  ['weapons are weight', { weaponWeight: 0 }, (T) => C.topSpeed(M, hi('attack'), T) < C.topSpeed(M, lo('attack'), T) * 0.99],
+  ['weapons take longer to grow', { growAttack: 0 }, (T) => C.growYears(M, hi('attack'), T) > C.growYears(M, lo('attack'), T) * 1.03],
+  ['a fast build is muscle to feed at rest', { muscleFood: 0 }, (T) => C.restFood(M, hi('speed'), T) > C.restFood(M, lo('speed'), T) * 1.03],
+  ['stamina is muscle to feed at rest', { muscleFood: 0 }, (T) => C.restFood(M, hi('stamina'), T) > C.restFood(M, lo('stamina'), T) * 1.03],
+  ['running flat out burns far more for the same ground than walking it', { sprintExtra: 0 }, (T) => { const v = C.topSpeed(M, gene(), T), w = v * T.walkPace; return C.moveFood(M, 0.2, v, v, T) / v > 2 * C.moveFood(M, 0.2, w, v, T) / w; }],
+  ['moving costs food, more the farther', { moveFood: 0 }, (T) => C.moveFood(M, 0.2, 4, 10, T) > C.moveFood(M, 0.2, 2, 10, T) * 1.5 && C.moveFood(M, 0.2, 2, 10, T) > 0],
+  ['carrying more weight costs more to move', { movePower: 0 }, (T) => C.moveFood(M, 0.6, 3, 10, T) > C.moveFood(M, 0, 3, 10, T) * 1.2],
+  ['a long reach costs food at rest', { reachFood: 0 }, (T) => C.restFood(M, hi('reach'), T) > C.restFood(M, lo('reach'), T) * 1.03],
+  ['a long neck is weight', { reachWeight: 0 }, (T) => C.topSpeed(M, hi('reach'), T) < C.topSpeed(M, lo('reach'), T) * 0.99],
+  ['a long neck turns slowly', { reachTurn: 0 }, (T) => C.turnRate(M, hi('reach'), T) < C.turnRate(M, lo('reach'), T) * 0.8],
+  ['a warm coat overheats sooner', { heatInsul: 0 }, (T) => C.heatHold(M, hi('insulation'), T) > C.heatHold(M, lo('insulation'), T) + 0.1],
+  ['a thin coat costs food on a cold night', { coldFood: 0 }, (T) => C.coldFood(M, lo('insulation'), T, 1) > C.coldFood(M, hi('insulation'), T, 1) * 2],
+  ['a big body holds more heat', { heatSize: 0 }, (T) => C.heatHold(8000, gene(), T) > C.heatHold(80, gene(), T) * 1.2],
+  ['day sight is brain to feed', { brainFood: 0 }, (T) => C.restFood(M, hi('daySight'), T) > C.restFood(M, lo('daySight'), T) * 1.01],
+  ['night sight is brain to feed', { brainFood: 0 }, (T) => C.restFood(M, hi('nightSight'), T) > C.restFood(M, lo('nightSight'), T) * 1.01],
+  ['night sight costs sight in daylight (glare)', { glare: 0 }, (T) => C.sightOf(hi('nightSight'), T, 1) < C.sightOf(lo('nightSight'), T, 1) * 0.9],
+  ['a keen nose is brain to feed', { brainFood: 0 }, (T) => C.restFood(M, hi('smell'), T) > C.restFood(M, lo('smell'), T) * 1.01],
+  ['a keen nose is distracted from feeding', { distract: 0 }, (T) => C.attentionOf(hi('smell'), T) < C.attentionOf(lo('smell'), T) - 0.02],
+  ['sharp hearing startles away feeding time', { startle: 0 }, (T) => C.attentionOf(hi('hearing'), T) < C.attentionOf(lo('hearing'), T) - 0.02],
+  ['camouflage dulls the display that wins mates', { camoDull: 0 }, (T) => C.displayOf(hi('camouflage'), T) < C.displayOf(lo('camouflage'), T) * 0.8],
+  ['intelligence is the dearest brain to feed', { brainFood: 0 }, (T) => C.restFood(M, hi('intelligence'), T) - C.restFood(M, lo('intelligence'), T) > 2 * (C.restFood(M, hi('memory'), T) - C.restFood(M, lo('memory'), T)) && C.restFood(M, hi('intelligence'), T) > C.restFood(M, lo('intelligence'), T) * 1.05],
+  ['a big brain takes longer to grow up', { growBrain: 0 }, (T) => C.growYears(M, hi('intelligence'), T) > C.growYears(M, lo('intelligence'), T) * 1.1 && C.growYears(M, hi('memory'), T) > C.growYears(M, lo('memory'), T) * 1.02],
+  ['clever parents lay smaller clutches', { brainClutch: 0 }, (T) => C.clutchOf(M, hi('intelligence'), T).kg < C.clutchOf(M, lo('intelligence'), T).kg * 0.9],
+  ['memory is brain to feed', { brainFood: 0 }, (T) => C.restFood(M, hi('memory'), T) > C.restFood(M, lo('memory'), T) * 1.01],
+  ['caution loses feeding time to false alarms', { falseAlarm: 0 }, (T) => C.attentionOf(hi('caution'), T) < C.attentionOf(lo('caution'), T) - 0.03],
+  ['holding a territory burns food patrolling', { patrolFood: 0 }, (T) => C.restFood(M, hi('territory'), T) > C.restFood(M, lo('territory'), T) * 1.03],
+  ['immunity costs food at rest', { immuneFood: 0 }, (T) => C.restFood(M, hi('immunity'), T) > C.restFood(M, lo('immunity'), T) * 1.03],
+  ['immunity slows growing up', { growImmune: 0 }, (T) => C.growYears(M, hi('immunity'), T) > C.growYears(M, lo('immunity'), T) * 1.03],
+  ['fast healing is a faster body that burns more every day', { healPace: 0 }, (T) => C.restFood(M, hi('healing'), T) > C.restFood(M, lo('healing'), T) * 1.05],
+  ['a wide diet gets less from each food', { generalistLoss: 0 }, (T) => C.dietOf(1, 0, hi('dietRange'), T) < C.dietOf(1, 0, lo('dietRange'), T) * 0.9],
+  ['a big gut costs food at rest', { gutFood: 0 }, (T) => C.restFood(M, hi('digestion'), T) > C.restFood(M, lo('digestion'), T) * 1.03],
+  ['a big gut is weight', { gutWeight: 0 }, (T) => C.topSpeed(M, hi('digestion'), T) < C.topSpeed(M, lo('digestion'), T) * 0.97],
+  ['saving water slows the whole body: slower to run and to grow up', { thriftSlow: 0 }, (T) => C.topSpeed(M, hi('thrift'), T) < C.topSpeed(M, lo('thrift'), T) * 0.97 && C.growYears(M, hi('thrift'), T) > C.growYears(M, lo('thrift'), T) * 1.05],
+  ['the eggs of a clutch share one budget: more eggs, smaller hatchlings', { clutchSplit: 0 }, (T) => C.clutchOf(M, hi('clutch'), T).each < C.clutchOf(M, lo('clutch'), T).each * 0.5],
+  ['a caring parent gives up part of every meal', { careFeed: 0 }, (T) => C.careShare(hi('care'), T) > C.careShare(lo('care'), T) + 0.1],
+  ['a slow grower ends up a bigger adult', { growBonus: 0 }, (T) => C.adultMass(hi('growTime'), T) > C.adultMass(lo('growTime'), T) * 1.1],
+  ['a long life is a slower body: slower to run and to grow up', { longLifeSlow: 0 }, (T) => C.topSpeed(M, hi('lifespan'), T) < C.topSpeed(M, lo('lifespan'), T) * 0.97 && C.growYears(M, hi('lifespan'), T) > C.growYears(M, lo('lifespan'), T) * 1.05],
+  ['display is seen by hunters from farther off', { displaySeen: 0 }, (T) => C.seenOf(M, hi('display'), T) > C.seenOf(M, lo('display'), T) * 1.2],
+  ['display costs food to grow and keep', { displayFood: 0 }, (T) => C.restFood(M, hi('display'), T) > C.restFood(M, lo('display'), T) * 1.02],
+];
+for (const [name, off, check] of RULES) {
+  test('cost rule: ' + name, () => {
+    assert.equal(check(tableWith()), true, 'holds with the table as it stands');
+    assert.equal(check(tableWith(off)), false, 'and the check fails with the rule switched off: ' + JSON.stringify(off));
+  });
+}
+test('every trait has at least one cost rule checked above (or one in behaviour, checked further down)', () => {
+  const said = RULES.map((r) => r[2].toString()).join(' ');
+  const elsewhere = ['size', 'boldness', 'herding', 'growTime'];   // size: the first two rules; growTime: its own length; boldness and herding: behaviour and sickness
+  for (const t of TRAITS) assert.ok(said.includes("'" + t[0] + "'") || elsewhere.includes(t[0]), 'no cost rule for ' + t[0]);
+});
+test('what a slow grower pays: longer growing up; what a real body does: fastest near 100 kg, giants slower', () => {
+  const T = tableWith();
+  assert.ok(C.growYears(M, hi('growTime'), T) > C.growYears(M, lo('growTime'), T) * 1.5);
+  assert.ok(C.fastestFor(100) > C.fastestFor(2) && C.fastestFor(100) > C.fastestFor(8000) * 2);
+  // the four starters come out in a believable order: the runner fastest, the horned one slowest
+  const kmh = SPECIES.slice(0, 4).map((s) => C.bodyOf(genesOf(s), T).kmh);
+  assert.ok(kmh[0] > kmh[2] && kmh[2] > kmh[3] && kmh[3] > kmh[1], kmh.map((v) => v.toFixed(0)).join(' '));
 });
 
 // ---------------------------------------------------------------- the whole run ----

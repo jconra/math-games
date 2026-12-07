@@ -1,12 +1,24 @@
 // EVERY SETTING OF A RUN, in one object, with the words the lab shows for each. A run is fully described by its seed
 // and these settings (and the cost table, costs.js): the batch runner changes them by path ("world.plants=1.2").
 //   CONTROLS: [path, label, min, max, step, description, format, needs a new run]
+import { SPECIES, SPREAD } from './species.js';
+
 export const DEFAULTS = {
   seed: 1,
   world: { w: 160, h: 100, river: true, fords: 2, lakes: 2, ponds: 12, plants: 1, growth: 1, waterBoost: 1, seasons: 0.7, dryGrowth: 0.3, rainMove: 0.5, forest: 0.5, bankDiff: 1, tall: false },
+  // which species a run starts with, and how many of each on the standard map (a bigger map starts with more)
+  species: Object.fromEntries(SPECIES.map((s) => [s.id, { on: !!s.on, n: s.start }])),
+  genetics: { spread: SPREAD, mutation: 0.025, lookMutation: 1.5 },
+  // changes to the cost table (costs.js): { key: value }
+  costs: {},
 };
 const pct = (v) => Math.round(v * 100) + '%', x2 = (v) => (+v).toFixed(2), x1 = (v) => (+v).toFixed(1), int = (v) => String(Math.round(v));
 export const CONTROLS = {
+  genetics: { label: 'Genes', items: [
+    ['genetics.mutation', 'Random change', 0, 0.08, 0.005, 'How big the small random change is in each gene of a newborn, on top of the mix of its parents. Bigger: groups drift apart faster, and good and bad surprises come more often.', (v) => (+v).toFixed(3)],
+    ['genetics.lookMutation', 'Looks change faster', 1, 4, 0.1, 'How many times bigger the random change is in the looks (proportions, skin colour, pattern) than in the working traits. Looks cost nothing, so they are free to wander: they are what shows two groups drifting apart.', (v) => (+v).toFixed(1) + '×'],
+    ['genetics.spread', 'Starting spread', 0, 0.1, 0.005, 'How different the animals of a species are from one another when a run starts.', (v) => (+v).toFixed(3), true],
+  ] },
   world: { label: 'The land', items: [
     ['world.plants', 'Plants', 0.3, 3, 0.05, 'How much the land can grow. This is the limit on everything: plant eaters can only grow as far as the plants feed them, and hunters only as far as the plant eaters do.', pct],
     ['world.growth', 'Regrowth', 0.3, 3, 0.05, 'How fast eaten plants grow back.', pct],
