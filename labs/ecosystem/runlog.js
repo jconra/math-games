@@ -3,9 +3,9 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=9';
-import { TRAITS, NT } from './traits.js?v=9';
-import { TPY } from './world.js?v=9';
+import { SPECIES } from './species.js?v=10';
+import { TRAITS, NT } from './traits.js?v=10';
+import { TPY } from './world.js?v=10';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];

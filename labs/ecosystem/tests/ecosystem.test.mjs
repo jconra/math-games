@@ -1,22 +1,22 @@
 // The Ecosystem Lab's rules, checked without a browser.   nice -n 10 node --test labs/ecosystem/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSim } from '../sim.js?v=9';
-import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=9';
-import { settingsWith } from '../settings.js?v=9';
-import { makeRng } from '../rng.js?v=9';
-import { TRAITS, NT, NG, G } from '../traits.js?v=9';
-import { SPECIES, genesOf } from '../species.js?v=9';
-import { founder, inherit, distance } from '../genetics.js?v=9';
-import { tableWith } from '../costs.js?v=9';
-import * as C from '../costs.js?v=9';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=9';
-import { CAUSES } from '../behaviour.js?v=9';
-import { kindIndex } from '../species.js?v=9';
-import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=9';
-import { findSplit, yearly } from '../lineage.js?v=9';
-import { CELL } from '../world.js?v=9';
-import { logCsv, logColumns } from '../runlog.js?v=9';
+import { makeSim } from '../sim.js?v=10';
+import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=10';
+import { settingsWith } from '../settings.js?v=10';
+import { makeRng } from '../rng.js?v=10';
+import { TRAITS, NT, NG, G } from '../traits.js?v=10';
+import { SPECIES, genesOf } from '../species.js?v=10';
+import { founder, inherit, distance } from '../genetics.js?v=10';
+import { tableWith } from '../costs.js?v=10';
+import * as C from '../costs.js?v=10';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=10';
+import { CAUSES } from '../behaviour.js?v=10';
+import { kindIndex } from '../species.js?v=10';
+import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=10';
+import { findSplit, yearly } from '../lineage.js?v=10';
+import { CELL } from '../world.js?v=10';
+import { logCsv, logColumns } from '../runlog.js?v=10';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 

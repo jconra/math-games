@@ -2,18 +2,18 @@
 // on their genes, and the experiment is whether plant eaters and meat eaters can stay in balance. It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=9';
-import { makeView, drawBody, skin } from './draw.js?v=9';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=9';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=9';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=9';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=9';
-import { WHY, CAUSES } from './behaviour.js?v=9';
-import { TPD, DPY, TPY } from './world.js?v=9';
-import { logCsv } from './runlog.js?v=9';
-import { TABLE, tableWith, bodyOf } from './costs.js?v=9';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=9';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=9';
+import { makeMenus } from './windows.js?v=10';
+import { makeView, drawBody, skin } from './draw.js?v=10';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=10';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=10';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=10';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=10';
+import { WHY, CAUSES } from './behaviour.js?v=10';
+import { TPD, DPY, TPY } from './world.js?v=10';
+import { logCsv } from './runlog.js?v=10';
+import { TABLE, tableWith, bodyOf } from './costs.js?v=10';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=10';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=10';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -32,11 +32,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=9');
+  const { makeEngine } = await import('./engine.js?v=10');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js?v=9', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=10', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);

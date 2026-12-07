@@ -8,12 +8,12 @@
 //   guard it and the young as far as their parental care goes; the young grow by what they eat; everything dies of
 //   something (old age, hunger, thirst, a hunter, a fight), and the lab counts which.
 // Injuries, sickness and parasites are health.js; this file only asks it what a blow did.
-import { G } from './traits.js?v=9';
-import { TPD, TPY, CELL, DEEP, FORD, POND, LOW, FISH } from './world.js?v=9';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING } from './animals.js?v=9';
-import { inherit, distance } from './genetics.js?v=9';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=9';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER } from './runlog.js?v=9';
+import { G } from './traits.js?v=10';
+import { TPD, TPY, CELL, DEEP, FORD, POND, LOW, FISH } from './world.js?v=10';
+import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING } from './animals.js?v=10';
+import { inherit, distance } from './genetics.js?v=10';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=10';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER } from './runlog.js?v=10';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
