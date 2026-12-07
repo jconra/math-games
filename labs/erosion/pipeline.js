@@ -22,7 +22,7 @@ export function makePipeline(G) {
     dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
-    chutes: G.prog(SH.CHUTES), chutesUneven: G.prog(SH.CHUTES_UNEVEN), slots: G.prog(SH.SLOTS), slotsTall: G.prog(SH.SLOTS_TALL), despike: G.prog(SH.DESPIKE),
+    chutes: G.prog(SH.CHUTES), chutesUneven: G.prog(SH.CHUTES_UNEVEN), slots: G.prog(SH.SLOTS), slotsTall: G.prog(SH.SLOTS_TALL), keepFall: G.prog(SH.KEEP_FALL), despike: G.prog(SH.DESPIKE),
     reach: G.prog(SH.REACH), spike: G.prog(SH.SPIKE), halve: G.prog(SH.HALVE),
   };
   const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
@@ -266,6 +266,30 @@ export function makePipeline(G) {
       G.copy(A, K.s6); G.free(A); G.free(B);
     }
     // (no spikes: on the finished land, after the last stage that can make one, whether or not the crumbling ran)
+    // WATER OVER THE SCREE ("Water wears the scree"): the crumbling lays its scree after the rivers and the rain are done,
+    // so every apron was a smooth untouched cone. Here the raindrops run again over the finished crumbling: loose ground
+    // is the softest thing on the map (a drop takes from it freely, from rock only by its hardness), so the aprons are cut
+    // by rills and gullies and their fines carried out onto the floor.
+    const SW = R.on ? R.screeWear || 0 : 0;
+    if (SW > 0 && S.rain.on) {
+      const own = [], mk = (f = 'rgba32f') => { const t = G.tex(N, N, f); own.push(t); return t; };
+      let A = mk(), B = mk(), WA = mk(), WB = mk(), D0a = mk(), D1a = mk(), D0b = mk(), D1b = mk(); const E = mk(), delta = mk(deltaFmt);
+      G.copy(K.s6, A); G.clear(WA);
+      const U = common(N), Rn = S.rain, life = 90, batches = Math.max(1, Math.round(SW * 4));
+      const SU = { uInertia: Rn.inertia, uCap: Rn.capacity, uErode: Rn.erode, uDeposit: Rn.deposit, uEvap: Rn.evap, uLife: life, uMinSlope: 0.01, uGravity: 4 };
+      for (let b = 0; b < batches; b++) {
+        G.run(P.dinit, [D0a, D1a], { ...U, uSeed: (S.shapes.seed * 977 + b * 7919 + 5551) >>> 0, uP: N });
+        for (let s = 0; s < life; s++) {
+          G.run(P.dstep, [D0b, D1b, E], { ...U, ...SU, uD0: D0a, uD1: D1a, uLand: A, uRock: K.rockf }); [D0a, D0b] = [D0b, D0a]; [D1a, D1b] = [D1b, D1a];
+          G.run(P.splat, [delta], { uE: E, uLand: A, uP: N, uN: N, uBrush: Rn.brush }, { blend: true, points: true, count: N * N, clear: true });
+          G.run(P.apply, [B, WB], { ...U, uLand: A, uDelta: delta, uWet: WA }); [A, B] = [B, A]; [WA, WB] = [WB, WA];
+          if (s % 6 === 5) { live = { land: A, n: N, step: b * life + s, steps: batches * life }; yield N * N * 4; }
+        }
+      }
+      G.run(P.keepFall, [B], { uLand: A, uOld: K.s6 }); G.copy(B, K.s6);
+      for (const t of own) G.free(t);
+      live = null;
+    }
     if (S.shapes.spikeOn) noSpikesOn(K.s6);
     G.run(P.fall, [K.fall], { ...common(N), uLand: K.s6, uRock: K.rockf });
     G.run(P.under, [K.under], { ...common(N), uLand: K.s6, uRock: K.rockf, uTanSoft: tan(R.soft), uOn: S.rock.on ? 1 : 0 });
@@ -295,13 +319,14 @@ export function makePipeline(G) {
       // (only at a cliff's foot: a cliff above within ~40 m; the more fallen rock, the more likely)
       const above = F[k + 3]; if (above < 8) continue;
       const near = Math.min(1, Math.max(0, (above - 8) / 60)), hard = Math.min(1, Math.max(0, (F[k + 2] - 0.8) / 1.7));
-      if (hash(i, j, 3) > Math.min(1, tal / 1.2) * (0.3 + 0.7 * near)) continue;
+      // ("Broken blocks": piled at the feet of the rock they fell from, few out on the open ground)
+      if (B.blocky ? hash(i, j, 3) > Math.min(1, tal / 0.8) * (0.06 + 0.94 * near * near) : hash(i, j, 3) > Math.min(1, tal / 1.2) * (0.3 + 0.7 * near)) continue;
       // (size-sorted: the coarsest against the wall, finer out on the apron (bigAtWall, round 2); or as round 1 had them,
       // small against the wall and the biggest furthest out; harder rock breaks bigger)
       const out1 = Math.min(1, Math.max(0, 1.4 - near * 1.4));
       let size = B.size * (B.bigAtWall !== false ? 0.3 + 0.9 * near : 0.25 + 0.9 * out1) * (0.6 + 0.6 * hard) * (0.6 + 0.7 * hash(i, j, 4));
       // ("Broken blocks": a few big, many small)
-      if (B.blocky) size *= 0.45 + 1.5 * hash(i, j, 10) ** 3;
+      if (B.blocky) size *= 0.4 + 2.6 * hash(i, j, 10) ** 2.5;
       const bx = (x + hash(i, j, 5)) * cell - S.world / 2, bz = (y + hash(i, j, 6)) * cell - S.world / 2;
       found.push([bx, bz, size, F[k + 1], hash(i, j, 7) * 1000, hash(i, j, 9)]);
     }
@@ -366,6 +391,8 @@ export function makePipeline(G) {
       }
     }
     if (silted) G.upload(K.s7, px); else G.copy(K.s6, K.s7);
+    // (the finished heights kept: the rough-rock mesh on steep faces is cut from them, and bushes take root on them)
+    { const h7 = K.hgt7 && K.hgt7.length === N * N ? K.hgt7 : new Float32Array(N * N); for (let i = 0; i < N * N; i++) h7[i] = px[i * 4] + px[i * 4 + 1]; K.hgt7 = h7; K.hgt7v = (K.hgt7v || 0) + 1; }
     K.silted = silted;
     G.upload(K.lake, lake);
     K.lakeShare = wetCells / (N * N);
@@ -400,6 +427,20 @@ export function makePipeline(G) {
       if (hash(i, j, 13) > v * 1.6) continue;
       out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, T.treeSize * (0.45 + 0.8 * hash(i, j, 16)), hash(i, j, 17) * 1000);
       if (out.length >= most * 4) break;
+    }
+    // (plants on the rock: bushes and small trees rooted on steep faces, where the rough rock has ledges and clefts; more
+    // of them low on a face and where the ground above is green)
+    const RP = T.rockPlants || 0, H7 = K.hgt7;
+    if (RP > 0 && H7 && H7.length === N * N) {
+      const sq = Math.max(1, Math.round(5 / cell)), keep = 0.12 + 0.5 * RP;
+      for (let j = sq; j < N - sq && out.length < most * 4; j += sq) for (let i = sq; i < N - sq; i += sq) {
+        if (hash(i, j, 31) > keep) continue;
+        const x = i + Math.floor(hash(i, j, 32) * sq), y = j + Math.floor(hash(i, j, 33) * sq), c = y * N + x;
+        const gx = (H7[c + 1] - H7[c - 1]) / (2 * cell), gz = (H7[c + N] - H7[c - N]) / (2 * cell), slope = Math.hypot(gx, gz);
+        // (from about 35 degrees, where the ordinary trees stop; one in three on rock steeper than 75)
+        if (slope < 0.7 || (slope > 3.7 && hash(i, j, 38) > 0.34) || (S.shapes.island && H7[c] < (S.lakes.sea || 0) + 4)) continue;
+        out.push((x + hash(i, j, 34)) * cell - S.world / 2, (y + hash(i, j, 35)) * cell - S.world / 2, (2.5 + 4.5 * hash(i, j, 36) ** 2) * (0.7 + 0.6 * RP), hash(i, j, 37) * 1000);
+      }
     }
     K.trees = new Float32Array(out);
   }
@@ -450,7 +491,7 @@ export function makePipeline(G) {
     stop() { it = null; live = null; version++; },
     out() {
       if (live) return { land: live.land, n: live.n, baked: false, live };
-      return { land: K.s7, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
+      return { hgt: K.hgt7, hgtV: K.hgt7v, land: K.s7, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
     },
     // the land as stage 1 left it, with its own colour and light (the before of the before/after)
     before() {

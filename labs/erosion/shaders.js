@@ -207,7 +207,13 @@ const COAST_U = 'uIsland, uCoast, uDetail,', COAST_M = 'float m = 1.0 - smoothst
 if (BASE.split(COAST_U).length !== 2 || BASE.split(COAST_M).length !== 2) throw new Error('BASE_COAST: the shapes pass is not as expected');
 export const BASE_COAST = BASE.replace(COAST_U, 'uIsland, uCoast, uSeaCliff, uDetail,').replace(COAST_M,
   `r += uSeaCliff * (0.14 * fbm(w / (uL * 0.05), uSeed + 334u, 4, 0.55) + 0.08 * fbm(w / (uL * 0.014), uSeed + 335u, 3, 0.5));
-    float m = 1.0 - smoothstep(0.72, 1.0, r), wd = mix(0.36, 0.015, uSeaCliff); m = mix(m, smoothstep(0.36 - wd, 0.36 + wd, m), step(0.001, uSeaCliff));`);
+    float m = 1.0 - smoothstep(0.72, 1.0, r), wd = mix(0.36, 0.015, uSeaCliff), m0 = m; m = mix(m, smoothstep(0.36 - wd, 0.36 + wd, m), step(0.001, uSeaCliff));
+    // (stacks: in the band of sea just off the shore, one square in three of a wide grid holds a stack as tall as the land)
+    if (uSeaCliff > 0.0) { vec2 sg = w / (uL * 0.07); ivec2 si = ivec2(floor(sg));
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 sc = si + ivec2(i, j); if (hash1(sc, uSeed + 341u) > 0.34) continue;
+        vec2 ctr = (vec2(sc) + 0.25 + 0.5 * vec2(hash1(sc, uSeed + 342u), hash1(sc, uSeed + 343u))) * uL * 0.07; float rad = uL * (0.006 + 0.008 * hash1(sc, uSeed + 344u));
+        float sd = length(w - ctr) / rad + 0.25 * fbm(w / (rad * 0.8), uSeed + 345u, 2, 0.5);
+        m = max(m, uSeaCliff * (1.0 - smoothstep(0.75, 1.0, sd)) * smoothstep(0.03, 0.1, m0) * (1.0 - smoothstep(0.2, 0.3, m0))); } }`);
 
 // BASE_BLOCKS, for forms that break along their joints (uFormBlock, metres: the size of a block). The land is cut into
 // blocks with straight sides (the cells round scattered points), and every block takes the form's height at its own
@@ -556,6 +562,12 @@ void main() {
   o = vec4(rock, sed, 0.0, 0.0);
   oW = texelFetch(uWet, c, 0) + vec4(d.g, 0.0, 0.0, 0.0);
 }`;
+
+// KEEP_FALL (stage 6, after the water has run over the scree): the land as the water left it, with the fallen rock's own
+// numbers kept from before (how deep, no deeper now than the loose ground that is left; the height it fell from).
+export const KEEP_FALL = COMMON + `
+uniform sampler2D uLand, uOld; out vec4 o;
+void main() { ivec2 c = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uLand, c, 0), b = texelFetch(uOld, c, 0); o = vec4(a.r, a.g, min(b.b, a.g), b.a); }`;
 
 // STAGE 6, CRUMBLE (thermal erosion): wherever the ground between two cells is steeper than the higher cell's material
 // will stand, some of the higher one slides down onto the lower one as loose rock. Hard rock stands nearly upright, soft

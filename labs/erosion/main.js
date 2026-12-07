@@ -155,6 +155,7 @@ const WIN = {
     ['crumble.density', 'Boulder density', 0, 1, 0.01, 'b', 'How many boulders.', pct],
     ['crumble.size', 'Boulder size', 0.5, 40, 0.5, 'b', 'How big the biggest boulders are.', m],
     ['crumble.blocky', 'Broken blocks', 'toggle', null, null, 'b', 'On: the fallen rocks are angular blocks standing up out of the ground, a few big and many small. Off: flat slabs and round lumps, a third buried.'],
+    ['crumble.screeWear', 'Water wears the scree', 0, 1, 0.05, 6, 'The scree is laid after the rivers and the rain are done, so every apron is a smooth cone. Higher: the rain runs again over the finished scree, the softest ground on the map: rills and gullies down the aprons, their fines carried out onto the floor. 0%: untouched, as before.', pct],
     ['crumble.bigAtWall', 'Biggest at the wall', 'toggle', null, null, 'b', 'On: the biggest boulders lie against the wall, smaller out on the apron. Off: small against the wall, the biggest furthest out.'],
     ['crumble.facets', 'Broken faces', 'toggle', null, null, 0, 'Slab boulders shaded by their flat broken faces (a lit top, dark sides); off, every boulder shaded smooth.'],
   ] },
@@ -177,6 +178,7 @@ const WIN = {
     ['colour.bench', 'Bands on benches', 0, 1, 0.01, 8, 'How sharply the rock bands show on gentle ground too, as rings and benches (0: only on faces).', pct],
     ['colour.topGreen', 'Green on tops', 0, 1, 0.01, 8, 'Moss, lichen and trees on flat high tops of hard rock (pillars, mesas).', pct],
     ['colour.blocks', 'Rock blocks', 0, 30, 0.5, 0, 'Up close, bare rock split by cracks into rounded blocks this big (0: none).', m],
+    ['colour.rockPlants', 'Plants on rock', 0, 1, 0.05, 8, 'Bushes and small trees rooted on cliffs; and, with hard edges on (Light), grass on every flat step of a cliff, moss on its damp shaded faces and green hanging under the bed joints.', pct],
     ['colour.capOnly', 'Pale only on the cap', 'toggle', null, null, 8, 'On: only the cap rock on top is pale. Off: every bare hard flat is paled toward the cap colour.'],
     ['colour.paleAt', 'Pale above', 0, 1, 0.01, 8, 'With "Pale only on the cap": the height above which bare flat rock is pale (a share of the highest ground); 0: the cap rock\'s own height.', pct],
     ['colour.trees', 'Trees', 'toggle', null, null, 't', 'Trees where things grow: pines, junipers and bushes on the floors, at the rocks\' feet and on green tops.'],
@@ -202,6 +204,11 @@ const WIN = {
     ['view.cracks', 'Draw crack lines', 'toggle', null, null, 0, 'On: the cracks (Rock: "Cracks") are drawn as dark lines on steep faces, and close up bare rock is drawn split into blocks ("Rock blocks"): useful for seeing how close the cracks are. Off: none of those lines are drawn. The cracks still shape the land in every stage either way.'],
     ['view.hardEdges', 'Hard edges', 0, 1, 0.05, 0, 'On steep bare rock the smooth shading is traded for each face\'s own slope, so blocks, steps and corners show as flat faces meeting at edges instead of rounded folds. 0%: smooth, as before. No lines are drawn.', pct],
     ['view.bedSteps', 'Bed steps', 0, 30, 0.5, 0, 'With hard edges: the rock\'s beds show on steep faces as steps this many metres thick, each with a lit lip and a shaded underside, broken at the joints like square-cut blocks. Shading only, no lines. 0: off.', (v) => v > 0 ? (+v).toFixed(1) + ' m' : 'off'],
+    ['view.rough', 'Rough rock', 0, 4, 0.1, 0, 'With hard edges: steep bare rock near the camera is drawn with a finer mesh pushed out along the face by this many metres at most: the beds stand out as ledges with square lips over cut-back beds (small overhangs), blocks between the joints sit in and out with corners, clefts wander between them. 0: off, the land\'s own smooth sheet.', (v) => v > 0 ? (+v).toFixed(1) + ' m' : 'off'],
+    ['view.roughFine', 'Roughness detail', ['coarse', 'normal', 'fine'], null, null, 0, 'How fine the rough rock\'s mesh is and how far from the camera it reaches: coarse (500 m, the lightest), normal (800 m), fine (900 m, four times the triangles). The count is shown under Times.'],
+    ['view.wetFoot', 'Wet foot', 0, 30, 0.5, 0, 'An island, with hard edges: the rock is dark and wet up to this many metres above the sea, and moss grows lowest. 0: off.', (v) => v > 0 ? (+v).toFixed(1) + ' m' : 'off'],
+    ['view.streaks', 'Run-off streaks', 0, 1, 0.05, 0, 'With hard edges: pale streaks down a cliff where water runs off it, on some faces more than others.', pct],
+    ['view.screeRough', 'Rough scree', 0, 1, 0.05, 0, 'With hard edges: slopes of loose rock are shaded as lumps and blocks of mixed sizes in the rock\'s own colours with dust between, not as a smooth sheet.', pct],
     ['view.softLines', 'Fewer face lines', 'toggle', null, null, 0, 'Dark lines under ledges only where the rock really steps from hard to soft, and lighter fluting. Off: more and darker lines.'],
     ['view.strata', 'Striped sides', 'toggle', null, null, 0, 'The block\'s sides cut through the rock bands.'],
   ] },
@@ -440,6 +447,7 @@ function showTimes() {
   let html = '', tot = 0;
   for (let s = 1; s <= 9; s++) { tot += T[s] || 0; html += '<div>' + s + ' ' + STAGES[s] + ': <b>' + ms(T[s]) + '</b></div>'; }
   html += '<div>All: <b>' + ms(tot) + '</b> at ' + S.res + ' x ' + S.res + (lastBench ? ' (timed straight through)' : '') + '</div>';
+  { const r = VW.rough(); if (r.on) html += '<div>Rough rock: <b>' + r.triangles.toLocaleString() + '</b> triangles in ' + r.tiles + ' tiles near the camera (the land itself: ' + (2 * Math.min(S.res, 1024) ** 2).toLocaleString() + ')</div>'; }
   t.innerHTML = html;
 }
 
@@ -565,7 +573,8 @@ function draw() {
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;
   const isl = S.shapes.island && S.shapes.on;
   VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
-    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, blocky: !!S.crumble.blocky, hard: S.view.hardEdges || 0, bed: S.view.bedSteps || 0, bedBlock: (S.shapes.formBlock || 0) > 0 ? S.shapes.formBlock : S.rock.jointSize, exposure: S.view.exposure,
+    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, blocky: !!S.crumble.blocky, hard: S.view.hardEdges || 0, rough: S.view.rough || 0, roughFine: S.view.roughFine || 'normal', wetFoot: isl ? S.view.wetFoot || 0 : 0, sea: isl ? (S.lakes.on ? S.lakes.sea : 0) : null, streaks: S.view.streaks || 0, screeRough: S.view.screeRough || 0,
+    plants: S.colour.on ? S.colour.rockPlants || 0 : 0, green: [1, 3, 5].map((i) => parseInt(S.colour.grass.slice(i, i + 2), 16) / 255), bed: S.view.bedSteps || 0, bedBlock: (S.shapes.formBlock || 0) > 0 ? S.shapes.formBlock : S.rock.jointSize, exposure: S.view.exposure,
     // (a warm sun low down, whiter high up; lavender-blue haze; mist in the low ground; the cap's base for its shaded band)
     // (round 1's light where the warm light is off: a whiter sun, bluer-grey haze further out)
     sunCol: S.view.warm === false ? [1, 0.94, 0.84] : [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)],
@@ -600,7 +609,7 @@ function frame(now) {
   if (rateBar.el.hidden === slideshow) rateBar.el.hidden = !slideshow;
   if ((PL.running || waiting) && !watch && shownOnce) { requestAnimationFrame(frame); return; }
   const key = drawKey();
-  if (redraw || key !== drawnKey) { redraw = false; drawnKey = key; draw(); draws++; }
+  if (redraw || key !== drawnKey) { redraw = false; drawnKey = key; draw(); draws++; if (VW.rough().pending) redraw = true; }   // (the rough rock's tiles still being cut: draw again)
   requestAnimationFrame(frame);
 }
 function runText() {
@@ -634,6 +643,7 @@ window.ERO = {
   bench(patch) { if (patch) merge(S, patch); return benchRun(); },
   view(i, b = false) { mode = i; S.view.mode = i; before = b; syncTop(); },
   open(id, on = true) { menus.open(id, on); },
+  rough() { return VW.rough(); },
   read: (name) => PL.read(name),
   drawNow: draw,
   // (how many times the land has been drawn: the rigs check that standing still draws nothing)
