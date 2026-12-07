@@ -6,12 +6,12 @@
 //   ?plant=oak&growth=1&quality=normal|potato|gaming&tris=1200&seed=3&style=low    start with these
 //   ?page=atlas      the painted pictures as one sheet (for checking them)       ?studio=oak   the plant alone, two views, no menus
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=4';
-import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=4';
-import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=4';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=4';
-import { coverage } from './lib/mips.js?v=4';
-import { makeMenus } from './windows.js?v=4';
+import { Flora } from './lib/flora.js?v=5';
+import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=5';
+import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=5';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=5';
+import { coverage } from './lib/mips.js?v=5';
+import { makeMenus } from './windows.js?v=5';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -27,6 +27,7 @@ const KEYED = Q.get('key') === '1', ONE = Q.get('one') === '1';          // (for
 const S = {
   plant: (sheetIds ? sheetIds[0] : studio) || Q.get('plant') || 'oak', growth: +(Q.get('growth') || 1), quality: Q.get('quality') || 'normal', budget: Q.get('tris') ? +Q.get('tris') : 0, seed: +(Q.get('seed') || 1),
   style: Q.get('style') || 'real', season: +(Q.get('season') || 0),
+  vary: Q.get('vary') != null ? +Q.get('vary') : 1,          // (how much one copy's colour differs from the next: 0 none, 1 the usual)
   flower: Q.get('flower') || '', flowerShare: +(Q.get('fshare') || 0.6), bloom: +(Q.get('bloom') || 1), flowerHue: +(Q.get('fhue') || 0), flowerSeed: +(Q.get('fseed') || 1),          // (the Flowers window: which flower is in the plant's socket, how many ends carry it, bud to over, its colours turned, the other-world seed)
   painted: Q.get('ground') === 'plain' ? 0 : 1,
   lod: Q.get('lod') === '0' ? 0 : 1, lodScale: +(Q.get('lodscale') || 1), lodTint: Q.get('lodtint') === '1' ? 1 : 0, step: Q.get('step') || 'auto',
@@ -73,6 +74,7 @@ function applyLight() {
   U.lit.value.copy(flora.groundLight());
   flora.setSky(new THREE.Color(0.36, 0.43, 0.55), new THREE.Color(0.2, 0.18, 0.13), paintedNow ? flora.groundColour(U.cA.value, U.cB.value) : new THREE.Color(GROUND));
   for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'tintPerCopy', 'selfShade', 'edgeFade', 'turnCards', 'groundShadow']) flora.lessons[k] = S[k];
+  flora.lessons.tintPerCopy = S.tintPerCopy * S.vary;          // (the copies in a meadow or forest differ by the same amount)
   flora.setWind(0.86, 0.51, S.wind, 1);
 }
 // ---- the flower socket: the showing plant with the Flowers window's flower in it ----
@@ -89,7 +91,7 @@ function withFlower(r) {
 }
 function growNow() {
   if (plant) { scene.remove(plant); flora.dispose(plant); }
-  const t0 = performance.now(), opts = { seed: S.seed, growth: S.growth, bloom: S.bloom };
+  const t0 = performance.now(), opts = { seed: S.seed, growth: S.growth, bloom: S.bloom, vary: S.vary };
   if (S.budget > 0) opts.triangles = S.budget; else opts.quality = S.quality;
   let recipe = withFlower(recipeById(S.plant));
   if ((recipe.style || 'real') !== S.style && !Q.get('style')) { S.style = recipe.style || 'real'; makeFlora(); built.cells = null; }          // (a low-poly variety brings its own bold pictures)
@@ -211,6 +213,7 @@ const WIN = {
     ['flowerSeed', 'Another world', 'seed', null, null, 'Gives the showing plant a flower made at random: its shape, its colours and how it is carried. Another: a new one. (Pick "Its own" above to go back.)'],
   ] },
   grow: { label: 'Growth and detail', items: [
+    ['vary', 'Colour by copy', 0, 2, 0.05, 'No two copies of a plant are one colour: each is a little darker or lighter, warmer or greyer, by its seed (its bark and its leaves each their own). 0: every copy the same; 1: the usual; 2: twice as much. Press Another (the seed) to see the next copy.', x2],
     ['growth', 'Growth', 0.03, 1, 0.005, 'From a seed (left) to full grown (right). It is the same plant all the way: the same limbs in the same places, fewer and smaller when young.', pct],
     ['seed', 'Seed', 'seed', null, null, 'Another plant of the same kind: a different seed, a different shape.'],
     ['quality', 'Quality', 'pick', [['map', 'Map'], ['potato', 'Potato'], ['normal', 'Normal'], ['gaming', 'Gaming']], null, 'How much detail. Map: the cheapest form, about 100 triangles a tree, for a map of a hundred thousand of them (for another number, set the triangle budget below to a few dozen or more). Potato for weak phones, Gaming for the full plant. The outline is kept and the fine detail goes first.'],
@@ -306,7 +309,7 @@ const distText = () => { if (!stands.length) return solo ? `This plant as drawn 
 const growText = () => (info ? `${info.triangles.toLocaleString()} triangles now (full detail: ${info.stats.full.toLocaleString()}); wood ${info.stats.wood.toLocaleString()}, leaves ${info.stats.leaf.toLocaleString()}; ${info.height.toFixed(1)} m tall; built in ${info.ms.toFixed(0)} ms` : '');
 function changed(k) {
   if (k === 'flowerSeed') { S.flower = 'other'; refresh('flowers'); }          // ("Another world": the showing plant takes a flower made at random)
-  if (['plant', 'growth', 'seed', 'quality', 'budget', 'season', 'flower', 'flowerShare', 'bloom', 'flowerHue', 'flowerSeed'].includes(k)) { growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
+  if (['plant', 'growth', 'seed', 'quality', 'budget', 'season', 'flower', 'flowerShare', 'bloom', 'flowerHue', 'flowerSeed', 'vary'].includes(k)) { if (k === 'vary') applyLight(); growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
   else if (k === 'step') setSolo();
   else applyLight();
   groundMat.uniforms.grid.value = S.grid ? 1 : 0;
@@ -415,7 +418,7 @@ else {
     for (const m of group) m.position.x -= x / 2;
     group.width = x; group.height = Math.max(...group.map((m) => m.userData.plant.height));
   }
-  if (sheetIds) { scene.remove(plant); for (const item of sheetIds) { const [id, gr] = item.split('@'), o = { seed: S.seed, growth: gr ? +gr : S.growth, bloom: S.bloom }; if (S.budget > 0) o.triangles = S.budget; else o.quality = S.quality; const m = flora.plant(withFlower(recipeById(id)), o); scene.add(m); sheet.push(m); } }
+  if (sheetIds) { scene.remove(plant); for (const item of sheetIds) { const [id, gr] = item.split('@'), o = { seed: S.seed, growth: gr ? +gr : S.growth, bloom: S.bloom, vary: S.vary }; if (S.budget > 0) o.triangles = S.budget; else o.quality = S.quality; const m = flora.plant(withFlower(recipeById(id)), o); scene.add(m); sheet.push(m); } }
   // (a first visit on a wide screen starts with the plant list and the growth window open; after the menus have placed themselves)
   if (menus && innerWidth >= 900 && !sessionStorage.getItem('floralab.windows.v1')) requestAnimationFrame(() => requestAnimationFrame(() => { menus.open('plants', true); menus.open('grow', true); }));
   const clock = new THREE.Clock(); let last = performance.now(), shown = 0;

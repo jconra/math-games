@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=4';
-import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=4';
-import { skyField } from './light.js?v=4';
-import { flowerOf, carry, emitHead, FLOWER_CELLS } from './flower.js?v=4';
+import { hash, stream } from './rng.js?v=5';
+import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=5';
+import { skyField } from './light.js?v=5';
+import { flowerOf, carry, emitHead, FLOWER_CELLS } from './flower.js?v=5';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -53,6 +53,7 @@ const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a
 
 // The quality tiers, as shares of the plant's full triangle count (a recipe may name its own counts in `quality`).
 export const TIERS = { potato: 0.1, normal: 0.42, gaming: 1 };
+export const COLOUR_VARY = 0.16;          // how far one copy of a plant may be lighter or darker than the next (growPlant's `vary` scales it; a recipe's `colourVary` sets its own)
 export const MAP_TRIANGLES = 100;          // the Map tier (quality: 'map'): about this many triangles a tree, unless another number is asked
 
 // ------------------------------------------------------------------ the mesh being filled (or only counted)
@@ -737,7 +738,8 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
   socks.forEach((sock, si) => {
     const stage = bloom ?? sock.stage ?? 1; F.bloom = stage;
     if (!sock || !sock.flower || g < (sock.from ?? 0.6) || stage >= 1.95) return;          // (flowering over: the plant in leaf only)
-    const fl = flowerOf(sock.flower), R = stream(hash(seed, 101, si)), k = (sock.size ?? 1), f = k === 1 ? fl : { ...fl, size: fl.size * k };
+    // (on a big plant each drawn flower stands for a bunch of them, so the blossom is seen from across a field: never smaller than about a hundredth of the plant's height unless the socket gives its own size)
+    const fl = flowerOf(sock.flower), R = stream(hash(seed, 101, si)), k = (sock.size ?? Math.max(1, H * 0.015 / fl.size)), f = k === 1 ? fl : { ...fl, size: fl.size * k };
     let ends = ax.all.filter((A) => A.tag !== '_twig' || !sock.on).filter((A) => (sock.on ? sock.on.includes(A.tag) : A.rule.tube !== false && !ax.all.some((B) => B.parent === A)));
     if (!ax.all.some((A) => A.rule.tube !== false)) {          // no stems at all (a grass tuft): it sends up its own flower stalks
       const n = sock.stalks ?? 5, wood = { bark: 'fibre', a: '#4f7a34', b: '#8fb058' }; ends = [];
@@ -749,7 +751,11 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       if (o >= (sock.share ?? 1)) continue;
       if (sock.where === 'top' && tip[1] < H * 0.62) continue;
       if (sock.where === 'outer' && crown && len(inCrown(tip, crown)) < 0.7) continue;
-      for (const h of carry(f, { p: tip, d: dirOn(A, 0.999), at: (t) => pointOn(A, t), dirAt: (t) => dirOn(A, Math.min(0.999, t)), len: A.span, r: A.rad ? A.rad[A.rad.length - 1] : 0.004, key: A.id }, stage, stream(hash(seed, 109, A.id, si)))) F.blooms.push({ ...h, fl: f, order: (hash(h.key, 113) >>> 0) / 4294967296 });          // (its own place in the queue: as the detail drops, flowers go one by one, not a stem at a time)
+      // (where the end sits inside a mass of leaves, its flowers stand out at the mass's surface, where they are seen)
+      let push = 0; for (const c of F.centres) if (c.r && len(sub(c.p, tip)) < c.r * 0.6) push = Math.max(push, c.r * 1.45);
+      const cc = crown && crown.c ? crown.c : [0, H * 0.5, 0], outOf = (p) => (push ? mad(p, norm(sub(p, cc)), push) : p);
+      const endR = A.rad ? A.rad[A.rad.length - 1] : 0, clear = endR > f.size * 0.3 ? mad(tip, dirOn(A, 0.999), endR * 1.05) : tip;          // (a thick stem's flower sits on its end, clear of it, as a cactus's)
+      for (const h0 of carry(f, { p: clear, d: dirOn(A, 0.999), at: (t) => pointOn(A, t), dirAt: (t) => dirOn(A, Math.min(0.999, t)), len: A.span, r: A.rad ? A.rad[A.rad.length - 1] : 0.004, key: A.id }, stage, stream(hash(seed, 109, A.id, si)))) { const h = push ? { ...h0, p: outOf(h0.p), d: norm(add(h0.d, mul(norm(sub(h0.p, cc)), 0.8))) } : h0; F.blooms.push({ ...h, fl: f, order: (hash(h.key, 113) >>> 0) / 4294967296 }); }          // (its own place in the queue: as the detail drops, flowers go one by one, not a stem at a time)
     }
   });
 }
@@ -859,6 +865,13 @@ export function growPlant(recipe, opts = {}) {
   else { const q = opts.quality || 'normal', named = recipe.quality && recipe.quality[q]; detail = q === 'gaming' && !named ? 1 : detailFor(sk, named ?? full * (TIERS[q] ?? TIERS.normal)); }
   const geo = new Geo(false); geo.S = sk.size;
   if (asMap) emitMap(geo, sk, asMap, uv); else emitAll(geo, sk, detail, uv);
+  // ---- no two copies one colour: by its seed a plant is a little darker or lighter, and a little warmer or greyer. Its
+  // wood (bark, old leaf bases) and its leaves and flowers each draw their own, so a stand of one kind is never one colour.
+  const cv = (opts.vary ?? 1) * (recipe.colourVary ?? COLOUR_VARY);
+  if (cv > 0) {
+    const Rc = stream(hash(seed, 211)), draw = (m) => ({ k: 1 + cv * m * Rc.range(-1, 1), w: cv * 0.35 * Rc.range(-1, 1), g: cv * 0.8 * Rc() * Rc() }), leafS = draw(1), barkS = draw(1.7);          // (bark differs more from tree to tree than leaves do)
+    for (let i = 0; i < geo.n; i++) { const s = geo.w[i * 4 + 3] >= 200 ? barkS : leafS, o = i * 4; for (const arr of [geo.a, geo.b, geo.c]) { const ch = [arr[o] * (1 + s.w), arr[o + 1], arr[o + 2] * (1 - s.w)], lum = 0.3 * ch[0] + 0.59 * ch[1] + 0.11 * ch[2]; for (let q = 0; q < 3; q++) arr[o + q] = clamp(Math.round((ch[q] + (lum - ch[q]) * s.g) * s.k), 0, 255); } }
+  }
   // ---- bounds, and the bend-in-the-wind weight (it grows with height)
   const n = geo.n, pos = geo.pos; let H = 0.001, rad = 0.001, yMin = 0;
   for (let i = 0; i < n; i++) { H = Math.max(H, pos[i * 3 + 1]); yMin = Math.min(yMin, pos[i * 3 + 1]); rad = Math.max(rad, Math.hypot(pos[i * 3], pos[i * 3 + 2])); }

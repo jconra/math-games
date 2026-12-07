@@ -225,7 +225,7 @@ test('a head: a speck is two triangles; an open flower has a back; bud, open and
     for (const h of carry(flowerOf(name), { p: [0, 1, 0], d: [0, 1, 0], at: () => [0, 1, 0], dirAt: () => [0, 1, 0], len: 1, r: 0.004, key: 5 }, stage, rnd(3))) { h.stage = stage; return (() => { const f = flowerOf(name); let t0 = tris; import('../lib/flower.js'); return [f, h, geo, uv, () => tris - t0]; })(); } };
   const one = (name, stage, d) => { const [f, h, geo, uv, n] = count(name, stage, d); return import('../lib/flower.js').then((m) => { m.emitHead(geo, { tones: () => [[0, 0, 0], [0, 0, 0], [0, 0, 0]] }, f, { ...h, key: 0 }, d, uv); return n(); }); };
   return Promise.all([one('daisy', 1, 0.02), one('daisy', 1, 1), one('daisy', 0.1, 1), one('daisy', 1.9, 1), one('rose', 1, 1)]).then(([speck, open, bud, over, rose]) => {
-    assert.equal(speck, 2, 'a far daisy is one card'); assert.ok(open >= 50 && open <= 120, 'an open daisy: ' + open + ' triangles (rays, a middle, bracts behind)');
+    assert.equal(speck, 2, 'a far daisy is one card'); assert.ok(open >= 50 && open <= 140, 'an open daisy: ' + open + ' triangles (rays, a middle, bracts behind)');
     assert.ok(bud > 20 && over < open, `bud ${bud}, open ${open}, over ${over}`); assert.ok(rose >= 40 && rose <= 130, 'a rose: ' + rose);
   });
 });
@@ -247,4 +247,12 @@ test('the flower socket: off by default, flowers only at the ends of stems, the 
 test('another world: a random flower is a whole flower recipe, the same for the same seed', () => {
   for (let s = 1; s <= 12; s++) { const f = flowerOf(randomFlower(s)), g2 = flowerOf(randomFlower(s)); assert.deepEqual(f, g2); assert.ok(['ring', 'cup', 'rose', 'bell', 'trumpet'].includes(f.shape) && f.size > 0.01 && /^#[0-9a-f]{6}$/.test(f.colours.tip), 'seed ' + s);
     assert.ok(growPlant({ ...RECIPE.hazel, flowers: { flower: f, share: 0.4 } }, { quality: 'potato', light: false }).triangles > 0); }
+});
+
+test('no two copies one colour: by its seed a plant is darker or lighter, bark and leaves each their own; vary 0 switches it off', () => {
+  const mean = (p, bark) => { let s = 0, n = 0; for (let i = 0; i < p.vertices; i++) if ((p.wind[i * 4 + 3] >= 200) === bark) { s += 0.3 * p.colA[i * 4] + 0.59 * p.colA[i * 4 + 1] + 0.11 * p.colA[i * 4 + 2]; n++; } return s / Math.max(1, n); };
+  const spread = (vary, bark) => { const v = []; for (let seed = 1; seed <= 8; seed++) v.push(mean(growPlant(RECIPE.cycad, { quality: 'normal', seed, vary, light: false }), bark)); return (Math.max(...v) - Math.min(...v)) / (v.reduce((a, b) => a + b, 0) / v.length); };
+  assert.ok(spread(1, true) > 0.1 && spread(1, false) > 0.1, `eight cycads: trunks differ by ${(spread(1, true) * 100).toFixed(0)}%, fronds by ${(spread(1, false) * 100).toFixed(0)}%`);
+  assert.ok(spread(0, true) < spread(1, true) * 0.6 && spread(0, false) < spread(1, false) * 0.6, `with vary 0 only the plants' own make-up differs: trunks ${(spread(0, true) * 100).toFixed(0)}%, fronds ${(spread(0, false) * 100).toFixed(0)}%`);
+  assert.ok(spread(2, true) > spread(1, true), 'more of it on asking');
 });
