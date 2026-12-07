@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=5';
-import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=5';
-import { skyField } from './light.js?v=5';
-import { flowerOf, carry, emitHead, FLOWER_CELLS } from './flower.js?v=5';
+import { hash, stream } from './rng.js?v=6';
+import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=6';
+import { skyField } from './light.js?v=6';
+import { flowerOf, carry, emitHead, FLOWER_CELLS } from './flower.js?v=6';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -36,6 +36,7 @@ const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 
 const UP = [0, 1, 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+const mixH = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + [0, 1, 2].map((i) => Math.round(lerp(p[i], q[i], t)).toString(16).padStart(2, '0')).join(''); };
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2, GOLDEN = 2.39996323;
 const unit = (R) => { const z = R.range(-1, 1), a = R.range(0, TAU), r = Math.sqrt(1 - z * z); return [r * Math.cos(a), z, r * Math.sin(a)]; };
@@ -464,7 +465,7 @@ function emitTube(geo, ax, sides, segShare, recipe) {
     if (i > 0) length += len(sub(pts[i], pts[i - 1]));
     let A = A0, B = B0;
     if (A1) { const k = smooth(wood.blend[0], wood.blend[1], pts[i][1]); A = mix3(A0, A1, k); B = mix3(B0, B1 || B0, k); }
-    const tt = length / total, ring = [], v = rule.joints ? (tt + 0.03 * Math.sin(tt * 11 + ax.phase * 20) + 0.014 * Math.sin(tt * 29 + ax.phase * 7)) * rule.joints / 8 : length / vSpan;          // (joints at uneven gaps)
+    const tt = length / total, ring = [], v = rule.plain ? 0.37 + tt * 0.012 : rule.joints ? (tt + 0.03 * Math.sin(tt * 11 + ax.phase * 20) + 0.014 * Math.sin(tt * 29 + ax.phase * 7)) * rule.joints / 8 : length / vSpan;          // (joints at uneven gaps)
     for (let k = 0; k <= around; k++) {
       const ang = k / around * TAU, dir = add(mul(frame, Math.cos(ang)), mul(side, Math.sin(ang)));
       const rj = ribs ? Math.sin(k * 12.9898 + ax.phase * 78.233) * 43758.5453 : 0; let r = rad[i] * (ribs ? 1 - (rule.ribDepth ?? 0.16) * (k % 2 ? 0 : 0.7 + 0.6 * (rj - Math.floor(rj))) : 1);          // (ribs of uneven depth)
@@ -492,7 +493,7 @@ function emitCard(geo, card, crown, scale, cupped, uv, leaf) {
     const p = add(add(mad(c, r, cx * w * 0.5), mul(u, cy * h * 0.5)), mul(faceN, lift));
     const n = card.conifer ? norm([p[0] * 0.75 / (len([p[0], 0, p[2]]) || 1), 0.62, p[2] * 0.75 / (len([p[0], 0, p[2]]) || 1)]) : crownNormal(p, crown, card.clump, faceN, card.lump);
     const [ao, outer] = crownShade(p, crown, card.clump, card.lump);
-    return geo.vert(p, n, lerp(rect[0], rect[2], cx * 0.5 + 0.5), lerp(rect[1], rect[3], 0.5 - cy * 0.5), A, B, C, ao * (card.ao ?? 1), outer, 0, card.flutter ?? (0.55 + 0.45 * Math.abs(cx * cy)), card.phase, 0, 3);
+    return geo.vert(p, n, lerp(rect[0], rect[2], cx * 0.5 + 0.5), lerp(rect[1], rect[3], 0.5 - cy * 0.5), A, B, C, (card.bright != null ? lerp(card.bright, 1, ao) : ao) * (card.ao ?? 1), outer, 0, card.flutter ?? (0.55 + 0.45 * Math.abs(cx * cy)), card.phase, 0, 3);
   };
   geo.card = c; geo.face = faceN;
   for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ids.push(addV(cx, cy, 0));
@@ -687,7 +688,7 @@ function emitAll(geo, sk, d, uv) {
   // cards: fewer and bigger as the detail drops, the outer ones kept longest; cupped only near full detail
   const keepCards = lerp(low ? 0.2 : 0.035, 1, Math.pow(d, 1.5)), grow = Math.min(1.9, Math.pow(keepCards, -0.36)) * sk.leafBoost, cupShare = smooth(0.55, 0.92, d);
   const inLeaf = recipe.flowers && !Array.isArray(recipe.flowers) && recipe.flowers.leaves != null ? lerp(recipe.flowers.leaves, 1, clamp((F.bloom ?? 1) - 1, 0, 1)) : 1;          // (a tree in blossom carries few leaves; they come as the flowers go)
-  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06) continue; if (inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; emitCard(geo, c, crown, c.order <= 0.06 ? Math.min(1.12, grow) : grow, c.order < cupShare * 1.15 && (c.cup ?? 0) !== 0, uv, leaf); }
+  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06) continue; if (!c.blossom && inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; emitCard(geo, c, crown, c.order <= 0.06 ? Math.min(1.12, grow) : grow, c.order < cupShare * 1.15 && (c.cup ?? 0) !== 0, uv, leaf); }
   const keepSprays = lerp(low ? 0.85 : 0.3, 1, smooth(0, 0.55, d)), spraySegs = lerp(1, 3, smooth(0.3, 0.95, d));
   for (const s of F.sprays) { if (s.order >= keepSprays) continue; emitSpray(geo, s, crown, clamp(step(spraySegs, s.phase), 1, 3), lerp(1.45, 1, smooth(0.2, 0.8, d)), uv, leaf); }
   geo.noFade = true;
@@ -712,8 +713,8 @@ function emitAll(geo, sk, d, uv) {
   for (const f of F.flowers) emitFlower(geo, f, d, uv, leaf, recipe);
   for (const s of F.stars) emitStars(geo, s, d, uv, leaf, recipe.height);
   // the flowers in the sockets: fewer of them as the detail drops, and each one simpler the smaller it is on its plant
-  const keepBlooms = lerp(0.3, 1, smooth(0, 0.6, d)), T = { tones };
-  for (const b of F.blooms) { if (b.order >= keepBlooms && F.blooms.length > 3) continue; emitHead(geo, T, b.fl, b, d * clamp(b.size / (0.03 * recipe.height + 0.02), 0.25, 1), uv); }
+  const keepBlooms = lerp(0.3, 1, smooth(0, 0.6, d)), T = { tones }, growB = Math.min(1.5, Math.pow(keepBlooms, -0.35)), many = F.blooms.length > 36 ? clamp(36 / F.blooms.length, 0.25, 1) : 1;
+  for (const b of F.blooms) { if (b.order >= keepBlooms && F.blooms.length > 3) continue; const bd = d * clamp(b.size / (0.03 * recipe.height + 0.02), 0.25, 1); emitHead(geo, T, b.fl, growB > 1.01 ? { ...b, size: b.size * growB } : b, b.order / keepBlooms > many ? Math.min(bd, 0.55) : bd, uv); }          // (of a great many heads only some are modelled petal by petal; the rest are cards)
   geo.noFade = false;
   for (const s of F.stalks) emitTube(geo, s, 3, 1, recipe);
   for (const b of F.blobs) emitBlob(geo, b, leaf);
@@ -734,28 +735,57 @@ function emitAll(geo, sk, d, uv) {
 // little ahead or behind, so a plant shows a few stages at once.
 function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
   F.blooms = []; F.stalks = [];
-  const socks = recipe.flowers ? [].concat(recipe.flowers) : [], H = recipe.height || 1;
+  const socks = recipe.flowers ? [].concat(recipe.flowers) : [], H = recipe.height || 1, leafMasses = F.centres.slice();
   socks.forEach((sock, si) => {
     const stage = bloom ?? sock.stage ?? 1; F.bloom = stage;
     if (!sock || !sock.flower || g < (sock.from ?? 0.6) || stage >= 1.95) return;          // (flowering over: the plant in leaf only)
-    // (on a big plant each drawn flower stands for a bunch of them, so the blossom is seen from across a field: never smaller than about a hundredth of the plant's height unless the socket gives its own size)
-    const fl = flowerOf(sock.flower), R = stream(hash(seed, 101, si)), k = (sock.size ?? Math.max(1, H * 0.015 / fl.size)), f = k === 1 ? fl : { ...fl, size: fl.size * k };
+    const fl = flowerOf(sock.flower), R = stream(hash(seed, 101, si)), k = (sock.size ?? 1), f = k === 1 ? fl : { ...fl, size: fl.size * k };
     let ends = ax.all.filter((A) => A.tag !== '_twig' || !sock.on).filter((A) => (sock.on ? sock.on.includes(A.tag) : A.rule.tube !== false && !ax.all.some((B) => B.parent === A)));
     if (!ax.all.some((A) => A.rule.tube !== false)) {          // no stems at all (a grass tuft): it sends up its own flower stalks
       const n = sock.stalks ?? 5, wood = { bark: 'fibre', a: '#4f7a34', b: '#8fb058' }; ends = [];
-      for (let i = 0; i < n; i++) { const az = R.range(0, TAU), d0 = R.range(0.02, 0.1) * H, lean = R.range(0.05, 0.3), len = H * R.range(0.95, 1.4), L = limb(R, [Math.cos(az) * d0, 0, Math.sin(az) * d0], norm([Math.cos(az) * lean, 1, Math.sin(az) * lean]), len, 0.003 + len * 0.004, 0.002, { segs: 3, pull: UP, strength: 0.1, wander: 0.08, bulge: 0, sag: 0, elbow: 0 });
-        const A = { ...L, span: len, level: 1, tag: '_stalk', rule: { tag: '_stalk', flare: 1, roots: 0, wood }, id: hash(seed, 103, si, i) & 0x3fffffff, order: R(), cg: 1, phase: R(), R }; F.stalks.push(A); ends.push(A); }
+      for (let i = 0; i < n; i++) { const az = R.range(0, TAU), d0 = R.range(0.02, 0.1) * H, lean = R.range(0.05, 0.3), len = H * R.range(0.95, 1.4), L = limb(R, [Math.cos(az) * d0, 0, Math.sin(az) * d0], norm([Math.cos(az) * lean, 1, Math.sin(az) * lean]), len, 0.002 + len * 0.003, 0.0012, { segs: 3, pull: UP, strength: 0.1, wander: 0.08, bulge: 0, sag: 0, elbow: 0 });
+        const A = { ...L, span: len, level: 1, tag: '_stalk', rule: { tag: '_stalk', flare: 1, roots: 0, wood, plain: true }, id: hash(seed, 103, si, i) & 0x3fffffff, order: R(), cg: 1, phase: R(), R }; F.stalks.push(A); ends.push(A); }
+    }
+    const cc = crown && crown.c ? crown.c : [0, H * 0.5, 0], cr = crown && crown.r ? crown : { c: cc, r: [H * 0.4, H * 0.4, H * 0.4] };
+    const massAt = (p) => { let best = null; for (const c of leafMasses) if (c.r && len(sub(c.p, p)) < c.r * 0.7 && (!best || c.r > best.r)) best = c; return best; };
+    const picked = (A) => { const tip = A.pts[A.pts.length - 1], o = (hash(A.id, 107, si) >>> 0) / 4294967296; return o < (sock.share ?? 1) && !(sock.where === 'top' && tip[1] < H * 0.62) && !(sock.where === 'outer' && crown && len(inCrown(tip, crown)) < 0.7); };
+    // BLOSSOM BY THE CARDFUL. Where the flower is small on its plant (a cherry's on a cherry tree, any flower in a socket
+    // on an oak) it is drawn as the leaf masses are: lumps of cards, each card a painted bunch of many flowers, at the tip
+    // of every chosen twig and back along it, standing out at the surface of any leaf mass it grows in. So a tree in
+    // blossom is a cloud of it, seen from across a field, in the plant's own draw call, thinned by the detail like leaves.
+    if (sock.as ? sock.as === 'cloud' : f.size < H * 0.02) {
+      const C = f.colours, ring = f.shape === 'ring', puff = (sock.puff ?? 0.05) * H, open = stage < 0.4 ? 0.55 : clamp(2 - stage, 0, 1);
+      const rule = { type: 'blossom', count: Math.max(2, Math.round((sock.count ?? 5) * open)), size: (sock.card ?? 0.075) * H, cells: [ring ? 'corymb' : 'blossom'], leaf: { a: stage < 0.4 ? mixH(C.base, C.back, 0.35) : C.base, b: C.tip, c: ring ? C.centre2 : C.centre2, mute: 0 }, flat: 0.9, turn: 0.4, cup: 0.12, twigs: false };
+      for (const A of ends) {
+        if (!picked(A)) continue;
+        const Rq = stream(hash(seed, 127, A.id, si)), n = sock.along ?? 2;
+        for (let q = 0; q < n; q++) {
+          const t = 1 - q * (sock.gap ?? 0.45) * Rq.range(0.7, 1.2), p0 = pointOn(A, Math.max(0.05, t)), m = massAt(p0);
+          let p = p0; if (m) { let out = norm(add(norm(sub(m.p, cc)), mul(unit(Rq), q ? 0.9 : 0.35))); p = [m.p[0] + out[0] * m.r * 0.95, m.p[1] + out[1] * m.r * 0.8, m.p[2] + out[2] * m.r * 0.95]; }
+          const r = puff * Rq.range(0.8, 1.25) * (q ? 0.85 : 1), i0 = F.cards.length;
+          clump(Rq, F.cards, p, r, rule, cr);
+          for (let i = i0; i < F.cards.length; i++) { F.cards[i].blossom = true; F.cards[i].bright = sock.bright ?? 0.62; F.cards[i].col = [F.cards[i].col[0] * 0.5, F.cards[i].col[1] * 0.6]; }
+          F.centres.push({ p, r, rule, cr, key: hash(A.id, 131, q), own: true, blossom: true });
+        }
+      }
+      return;
     }
     for (const A of ends) {
-      const tip = A.pts[A.pts.length - 1], o = (hash(A.id, 107, si) >>> 0) / 4294967296;
-      if (o >= (sock.share ?? 1)) continue;
-      if (sock.where === 'top' && tip[1] < H * 0.62) continue;
-      if (sock.where === 'outer' && crown && len(inCrown(tip, crown)) < 0.7) continue;
-      // (where the end sits inside a mass of leaves, its flowers stand out at the mass's surface, where they are seen)
-      let push = 0; for (const c of F.centres) if (c.r && len(sub(c.p, tip)) < c.r * 0.6) push = Math.max(push, c.r * 1.45);
-      const cc = crown && crown.c ? crown.c : [0, H * 0.5, 0], outOf = (p) => (push ? mad(p, norm(sub(p, cc)), push) : p);
+      if (!picked(A)) continue;
+      const tip = A.pts[A.pts.length - 1], m = massAt(tip), Rq = stream(hash(seed, 109, A.id, si)), per = sock.per ?? 1;
       const endR = A.rad ? A.rad[A.rad.length - 1] : 0, clear = endR > f.size * 0.3 ? mad(tip, dirOn(A, 0.999), endR * 1.05) : tip;          // (a thick stem's flower sits on its end, clear of it, as a cactus's)
-      for (const h0 of carry(f, { p: clear, d: dirOn(A, 0.999), at: (t) => pointOn(A, t), dirAt: (t) => dirOn(A, Math.min(0.999, t)), len: A.span, r: A.rad ? A.rad[A.rad.length - 1] : 0.004, key: A.id }, stage, stream(hash(seed, 109, A.id, si)))) { const h = push ? { ...h0, p: outOf(h0.p), d: norm(add(h0.d, mul(norm(sub(h0.p, cc)), 0.8))) } : h0; F.blooms.push({ ...h, fl: f, order: (hash(h.key, 113) >>> 0) / 4294967296 }); }          // (its own place in the queue: as the detail drops, flowers go one by one, not a stem at a time)
+      for (let q = 0; q < per; q++) {
+        let end;
+        if (m) {          // (where the end sits inside a mass of leaves, its flowers sit on the mass's surface, where they are seen: a bunch of them round the tip's own side of it)
+          let out = norm(add(norm(sub(tip, cc)), mul(unit(Rq), q ? (sock.bunch ?? 0.8) : 0.25))); if (out[1] < -0.2) out = norm([out[0], -0.2, out[2]]);
+          const p = [m.p[0] + out[0] * m.r * (sock.out ?? 0.95), m.p[1] + out[1] * m.r * (sock.out ?? 0.95) * 0.85, m.p[2] + out[2] * m.r * (sock.out ?? 0.95)];
+          end = { p, d: out, at: () => p, dirAt: () => out, len: A.span, r: 0.004, key: (A.id * 13 + q * 977) >>> 0 };
+        } else {
+          const j = q ? mul(unit(Rq), f.size * (sock.bunch ?? 0.8)) : [0, 0, 0], p = add(clear, j), d0 = dirOn(A, 0.999), dq = q ? norm(add(d0, mul(unit(Rq), 0.6))) : d0;
+          end = { p, d: dq, at: (t) => add(pointOn(A, t), j), dirAt: (t) => dirOn(A, Math.min(0.999, t)), len: A.span, r: A.rad ? A.rad[A.rad.length - 1] : 0.004, key: (A.id * 13 + q * 977) >>> 0 };
+        }
+        for (const h of carry(f, end, stage, stream(hash(seed, 109, A.id, si, q)))) F.blooms.push({ ...h, fl: f, order: (hash(h.key, 113) >>> 0) / 4294967296 });          // (its own place in the queue: as the detail drops, flowers go one by one, not a stem at a time)
+      }
     }
   });
 }
