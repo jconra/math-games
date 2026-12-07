@@ -845,7 +845,7 @@ test('bigger hunters take a kill: a tyrant feeding drives a raptor off the carca
     let driven = false, back = false; run(sim, 8, () => { driven = rap.why === 42; return driven; });
     rap.thinkAt = sim.tick; run(sim, TPD / 3, () => { if (rap.food === c) back = true; return false; });
     return { driven, back, n: sim.tally[rex.k].droveOff }; };
-  const on = scene({ killRatio: 0.5 }), off = scene({});
+  const on = scene({ killRatio: 0.5 }), off = scene({ killRatio: 0 });
   assert.ok(on.driven && on.n >= 1, 'the tyrant drove it off'); assert.ok(!on.back, 'and it kept away from that carcass');
   assert.ok(!off.driven && off.n === 0, 'with the rule off it was not driven off');
 });
@@ -908,6 +908,6 @@ test('bigger hunters take a kill: a tyrant that would turn on a raptor coming to
     rap.hitBy = null; rex.hitBy = rap; rex.hitAt = sim.tick;   // (the raptor brushed it: the tyrant turns on it, or with the rule drives it off)
     let fought = false, driven = false; run(sim, 10, () => { rex.thinkAt = sim.tick; if (rex.state === 9 && rex.target === rap) fought = true; if (rap.why === 42) driven = true; return driven || fought; });
     return { fought, driven }; };
-  const on = scene({ killRatio: 0.5 }), off = scene({});
+  const on = scene({ killRatio: 0.5 }), off = scene({ killRatio: 0 });
   assert.ok(on.driven && !on.fought, 'with the rule the raptor was driven off without a fight'); assert.ok(off.fought && !off.driven, 'without it the young tyrant turned on it');
 });
