@@ -357,6 +357,151 @@ vec2 bedAt(float y, float t, float u) { float k = floor(y / t); if (y < bedFootG
 export const bedFoot = (k, t, u) => t * (k + u * (0.3 * Math.sin(k * 2.399963) + 0.15 * Math.sin(k * 0.731 + 1.0)));
 const ALB_HARD = '    alb = texture(uAlb, vUv).rgb;', ALB_SOFT = '    { vec2 q = vPos.xz * float(n) / (uL * 1.9); alb = texture(uAlb, vUv + vec2(gnoise(q, 9101u), gnoise(q + 37.7, 9102u)) * (0.75 / float(n))).rgb; }';
 const LAND_FS_FACET = landFS(ALB_HARD + HARD, HARD_U), LAND_FS_SOFT_FACET = landFS(ALB_SOFT + HARD, HARD_U);
+
+// EROSION 4, "Buttes in colour": the land drawn under the Sky Lab's sky, with sharper light, haze to the horizon and
+// scrub on the flats. A program of its own, made from LAND_FS_SOFT_FACET by replacing a few of its lines (the programs
+// above are kept to the letter, so every other start is drawn exactly as before). What it changes:
+//  - SUN SHADOWS ("Sharp shadows"): the sun's shadow worked out for every pixel, marching from the pixel toward the sun
+//    over the land's heights, instead of the baked one (a number a cell, its edge blurred by 3% of the distance). Its
+//    edge is as soft as the real sun's disc makes it (about 1% of the distance to what casts it), so a butte's shadow
+//    has a crisp edge across the floor and a sunlit face meets its shaded neighbour at a clean line.
+//  - DEEP SHADE ("Deep shade"): the sky's fill cut in hollows, read from the heights round each pixel at two sizes:
+//    clefts, gullies, the foot of a wall go dark; rims and ribs keep their light. No line is drawn.
+//  - WARM BOUNCE ("Warm bounce"): sunlight thrown back up from the red floor into faces turned away from the sky (the
+//    shaded walls), in the floor's own colour.
+//  - THE SKY'S LIGHT: the sun's colour and the fill's colour from the Sky Lab's light numbers, the clouds' shadows on the
+//    land from the sky's own shadow map.
+//  - HAZE ("Far haze"): far land fades toward the colour of the sky just over the horizon behind it (64 directions),
+//    a little darker and bluer, as far buttes and mesas are; the more the further.
+//  - SCRUB ON THE FLATS ("Scrub", Colour): dark junipers and grey-green sage as dots of their own size on the gentle ground,
+//    each with its shadow away from the sun, thickest where things grow (the colour stage's green), a few everywhere;
+//    where a pixel is bigger than a bush they become the tint they would add up to.
+const C4_U = `
+uniform sampler2D uHgt, uHorizon, uCloudSh; uniform float uSunShadow, uDeepShade, uBounce, uFarHaze, uScrub, uCloudShOn, uTopY, uStepMax, uScrubNear; uniform vec3 uFillCol, uFloorAlb;
+vec3 farColour(vec3 d) { return texture(uHorizon, vec2(atan(d.z, d.x) / 6.2831853 + 0.5, 0.5)).rgb * vec3(0.78, 0.85, 0.98); }
+float sunMarch(vec3 p, vec3 nr) {
+  vec3 s = normalize(uSun); float cell = uL / float(textureSize(uHgt, 0).x);
+  vec3 o0 = p + nr * (0.3 * cell); float t = 0.6 * cell, lit = 1.0;
+  for (int i = 0; i < 120; i++) {
+    vec3 q = o0 + s * t; vec2 uv = q.xz / uL + 0.5;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 || q.y > uTopY) break;
+    float h = texture(uHgt, uv).r * uExag;
+    lit = min(lit, clamp(0.5 + (q.y - h) / (t * 0.0093 + 0.2 * cell), 0.0, 1.0));
+    if (lit <= 0.0) break;
+    // (steps no longer than uStepMax cells, so a spire four cells wide still casts its whole shadow)
+    t += clamp(t * 0.1, 0.5 * cell, uStepMax * cell);
+  }
+  return lit;
+}
+// (the clouds' shadow: the sky's map is 125 m a pixel, so it is read softened over a few of them)
+float cloudShade(vec2 xz) { vec2 q = xz / 24000.0 + 0.5; float s = 0.0; for (int k = 0; k < 7; k++) { float a = float(k) * 0.8975979; s += texture(uCloudSh, q + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * 0.0105)).r; } return s / 7.0; }
+float cavityAt(vec2 xz, float h) {
+  float cell = uL / float(textureSize(uHgt, 0).x), s1 = 0.0, s2 = 0.0;
+  for (int k = 0; k < 8; k++) { float a = float(k) * 0.7853982 + 0.39; vec2 d = vec2(cos(a), sin(a));
+    s1 += texture(uHgt, (xz + d * 2.5 * cell) / uL + 0.5).r; s2 += texture(uHgt, (xz + d * 7.0 * cell) / uL + 0.5).r; }
+  return clamp(0.6 * (s1 / 8.0 - h) / (2.5 * cell) + 0.4 * (s2 / 8.0 - h) / (7.0 * cell), -1.0, 1.0);
+}
+// (one bush to a square of 7 m at most: which squares hold one by the density, where in it, how big; the nearest found)
+vec4 scrubAt(vec2 xz, float dens, float fpx) {
+  const float SQ = 7.0; vec2 g = floor(xz / SQ); float best = 9.0, rr = 1.0, kind = 0.0; vec2 bp = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 c = ivec2(g) + ivec2(i, j);
+    if (hash1(c, 611u) > dens) continue;
+    float r = 0.6 + 1.9 * hash1(c, 614u) * hash1(c, 616u); vec2 pt = (vec2(c) + 0.15 + 0.7 * vec2(hash1(c, 612u), hash1(c, 613u))) * SQ;
+    float d = length(xz - pt) / r; if (d < best) { best = d; rr = r; kind = hash1(c, 615u); bp = pt; } }
+  vec2 sd = normalize(uSun.xz + 1e-5); float sl = clamp(0.5 / max(uSun.y, 0.2), 0.6, 1.6);
+  float sh = 9.0; if (best < 9.0) { vec2 v = (xz - bp) / rr; float al = dot(v, sd); vec2 pr = v - sd * clamp(al, -sl, 0.0); sh = length(pr); }
+  float bl = max(fpx / rr, 0.04);
+  float dot1 = 1.0 - smoothstep(1.0 - 2.0 * bl - 0.25, 1.0 + bl, best), shd = (1.0 - smoothstep(0.5 - bl, 1.1 + bl, sh)) * (1.0 - dot1);
+  // (far: the tint they add up to; a bush covers pi r^2 of a square's 49 m^2, r^2 about 1.6 on average)
+  float far = smoothstep(0.7, 2.6, fpx), cov = dens * 0.16;
+  return vec4(mix(dot1, cov, far), mix(shd, cov * 0.8, far), kind, 0.0);
+}`;
+const C4_SCRUB = `
+  if (uScrub > 0.0 && uBaked == 1) {
+    float vg = texture(uAlb, vUv).a, gentle = smoothstep(0.78, 0.92, ny);
+    if (gentle > 0.0) { float dens = uScrub * (0.2 + 0.8 * smoothstep(0.02, 0.5, vg));
+      vec4 sc = scrubAt(P3.xz, dens, fp) * smoothstep(uScrubNear * 0.45, uScrubNear * 0.85, camD);
+      vec3 bush = sc.z < 0.45 ? vec3(0.17, 0.21, 0.12) * (0.85 + 0.3 * sc.z) : vec3(0.36, 0.39, 0.27) * (0.8 + 0.4 * sc.z);
+      alb *= 1.0 - 0.45 * sc.y * gentle;
+      alb = mix(alb, bush, sc.x * gentle); } }
+`;
+const C4_LIGHT = `
+  if (uBaked == 1 && uMode == 0) {
+    if (uSunShadow > 0.0) sun = mix(sun, sunMarch(vPos, nrm), uSunShadow);
+    if (uCloudShOn > 0.0) sun *= mix(1.0, cloudShade(P3.xz), uCloudShOn);
+    if (uDeepShade > 0.0) { float cv = cavityAt(P3.xz, hz); sky *= 1.0 - uDeepShade * 0.8 * smoothstep(0.03, 0.55, cv); }
+  }
+  float diff = max(dot(nrm, normalize(uSun)), 0.0);`;
+const C4_LIT = `    vec3 lit = base * (uSunCol * diff * sun * 1.3 + uFillCol * sky * 0.40 + vec3(0.22, 0.14, 0.08) * (0.35 + 0.65 * sky) * 0.35 * (1.0 - uBounce)
+      + uFloorAlb * uSunCol * max(normalize(uSun).y, 0.0) * 1.3 * (0.35 + 0.65 * sky) * 0.5 * (1.0 - nrm.y) * uBounce * 1.8) * uExposure;
+    if (false)`;
+const C4_HAZE = `  float dist = length(uEye - vPos), hzF = 1.0 - exp(-max(0.0, dist - uL * (uWarm > 0.5 ? 0.4 : 0.9)) / (uL * (uWarm > 0.5 ? 2.0 : 2.5)));
+  if (uFarHaze > 0.0) { hzF = 1.0 - exp(-dist / mix(90000.0, 12000.0, uFarHaze)); col = mix(col, farColour(vPos - uEye), hzF); }
+  else { col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.35 * hzF); col = mix(col, uHaze, (uWarm > 0.5 ? 0.7 : 0.75) * hzF); }`;
+function c4(src) {
+  const rep = (a, b) => { if (src.split(a).length !== 2) throw new Error('Buttes in colour: a line to replace is not there once: ' + a.slice(0, 60)); src = src.replace(a, b); };
+  rep('  if (gMoss > 0.0) alb = mix(alb, gMossC, gMoss);', '  if (gMoss > 0.0) alb = mix(alb, gMossC, gMoss);' + C4_SCRUB);
+  rep('  float diff = max(dot(nrm, normalize(uSun)), 0.0);', C4_LIGHT);
+  rep('    vec3 lit = uWarm > 0.5 ? base', C4_LIT + '\n    lit = uWarm > 0.5 ? base');
+  rep(`  float dist = length(uEye - vPos), hzF = 1.0 - exp(-max(0.0, dist - uL * (uWarm > 0.5 ? 0.4 : 0.9)) / (uL * (uWarm > 0.5 ? 2.0 : 2.5)));
+  col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.35 * hzF);
+  col = mix(col, uHaze, (uWarm > 0.5 ? 0.7 : 0.75) * hzF);`, C4_HAZE);
+  return src;
+}
+const CLOUD_SH = 0.45;   // (how dark the clouds' shadows are on the land: a share of the sun they take)
+export const LAND_FS_COLOUR = c4(landFS(ALB_SOFT + HARD, HARD_U + C4_U));
+// THE SKY BEHIND (with "Sky"): the baked picture of the Sky Lab's sky, looked up by each pixel's direction; under the
+// horizon a band of far mesas and plain in the haze's blue, their tops flat, at uneven heights, standing on the line
+// where the far plain meets the sky (lowered by how high the eye is over the plain).
+const SKYBG_FS = HEADER + NOISE + `
+uniform sampler2D uSkyEq, uHorizon; uniform mat4 uInv; uniform vec2 uRes; uniform float uMesas, uDip; out vec4 o;
+void main() {
+  vec4 w = uInv * vec4(gl_FragCoord.xy / uRes * 2.0 - 1.0, 1.0, 1.0); vec3 d = normalize(w.xyz / w.w);
+  float u = atan(d.z, d.x) / 6.2831853 + 0.5, e = degrees(asin(clamp(d.y, -1.0, 1.0)));
+  vec3 c = texture(uSkyEq, vec2(u, 0.5 - e / 180.0)).rgb;
+  if (uMesas > 0.0) {
+    float az = u * 360.0, n1 = gnoise(vec2(az / 9.0, 1.3), 811u), n2 = gnoise(vec2(az / 3.1, 4.7), 812u), n3 = gnoise(vec2(az / 23.0, 2.1), 813u);
+    float top = 0.06 + 0.55 * smoothstep(0.18, 0.24, n1 + 0.25 * n3) * (0.6 + 0.4 * n3) + 0.3 * smoothstep(0.32, 0.36, n2) - uDip;
+    float px = 0.7 * fwidth(e) + 0.003, m = 1.0 - smoothstep(top - px, top + px, e);
+    vec3 hz = texture(uHorizon, vec2(u, 0.5)).rgb * vec3(0.78, 0.85, 0.98);
+    c = mix(c, hz * (0.97 + 0.03 * n2), m * uMesas);
+  }
+  o = vec4(c, 1.0);
+}`;
+// THE FAR PLAIN (with "Far plain"): flat ground from the edge of the land out to 80 km at the height of the land's own
+// edge, in the floor's colour with broad patches of scrub and bare sand, lit by the same sun and sky, fading into the
+// haze; the block's sides end at it.
+const FAR_VS = HEADER + `
+uniform sampler2D uLand; uniform float uL, uR, uY, uM, uExag; uniform int uSide; uniform mat4 uVP; out vec3 vP;
+void main() {
+  // (one side of the land: a strip whose inner edge is the land's own outermost row, point for point, so the plain meets
+  // the land with no step and no gap; its outer edge the same side of a square 2 x uR across, at the plain's height)
+  int i = gl_VertexID / 2, outer = gl_VertexID % 2; float t = float(i) / (uM - 1.0);
+  vec2 uv = uSide == 0 ? vec2(t, 0.0) : uSide == 1 ? vec2(1.0, t) : uSide == 2 ? vec2(1.0 - t, 1.0) : vec2(0.0, 1.0 - t);
+  vec2 inner = (uv - 0.5) * uL;
+  int n = textureSize(uLand, 0).x; vec4 l = texelFetch(uLand, clamp(ivec2(uv * float(n)), ivec2(0), ivec2(n - 1)), 0);
+  vec2 dir = uSide == 0 ? vec2(0.0, -1.0) : uSide == 1 ? vec2(1.0, 0.0) : uSide == 2 ? vec2(0.0, 1.0) : vec2(-1.0, 0.0);
+  vec2 far = (uv - 0.5) * 2.0 * uR; far = dir * uR + (far - dir * dot(far, dir));
+  vP = outer == 1 ? vec3(far.x, uY, far.y) : vec3(inner.x, (l.r + l.g) * uExag, inner.y);
+  gl_Position = uVP * vec4(vP, 1.0);
+}`;
+const FAR_FS = HEADER + NOISE + `
+uniform sampler2D uHorizon, uCloudSh; uniform vec3 uSun, uEye, uSunCol, uFillCol, uFloorAlb; uniform float uExposure, uFarHaze, uCloudShOn, uSat, uScrub; in vec3 vP; out vec4 o;
+vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
+vec3 farColour(vec3 d) { return texture(uHorizon, vec2(atan(d.z, d.x) / 6.2831853 + 0.5, 0.5)).rgb * vec3(0.78, 0.85, 0.98); }
+void main() {
+  float p1 = gnoise(vP.xz / 2300.0, 821u), p2 = gnoise(vP.xz / 610.0, 822u), p3 = gnoise(vP.xz / 170.0, 823u);
+  vec3 a = pow(uFloorAlb, vec3(1.0 / 2.2)) * (0.88 + 0.12 * p2 + 0.06 * p3);
+  a = mix(a, vec3(0.30, 0.31, 0.21), clamp(uScrub * (0.18 + 0.3 * smoothstep(-0.1, 0.5, p1 + 0.4 * p2)), 0.0, 0.6));
+  vec3 base = pow(a, vec3(2.2)); vec3 s = normalize(uSun);
+  float cs = 0.0; for (int k = 0; k < 7; k++) { float a = float(k) * 0.8975979; cs += texture(uCloudSh, vP.xz / 24000.0 + 0.5 + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * 0.0105)).r; }
+  cs = mix(1.0, cs / 7.0, uCloudShOn);
+  vec3 col = tone(base * (uSunCol * max(s.y, 0.0) * cs * 1.3 + uFillCol * 0.40 + vec3(0.22, 0.14, 0.08) * 0.35 * 0.3) * uExposure);
+  float dist = length(uEye - vP), hzF = 1.0 - exp(-dist / mix(90000.0, 12000.0, uFarHaze));
+  col = mix(col, farColour(vP - uEye), hzF);
+  if (uSat != 1.0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
+  o = vec4(col, 1.0);
+}`;
 // THE ROUGH ROCK ("Rough rock", Light): real relief on steep faces, which a height map drawn at its cells cannot hold.
 // Over every steep triangle of the land's mesh near the camera a finer mesh is drawn: the triangle cut into level strips
 // (cliffStrips below), and each of their points pushed OUT along the face's own direction by a rock shape made from what
@@ -739,6 +884,46 @@ export function makeView(G) {
   // (the rough rock's tiles: id -> { count, buf, vao }; what they were cut for; how many strips are kept; the last frame's count)
   const cliffTiles = new Map(); let cliffKey = '', cliffKept = 0, roughStats = { on: false, tiles: 0, strips: 0, triangles: 0, pending: 0, kept: 0 };
   let floraMod = null, floraWait = false, floraStats = { on: false, loading: false, trees: 0, triangles: 0, calls: 0 };
+  // ("Buttes in colour": its programs made the first time a land asks for them; the land's heights as a half-float
+  // picture for the sun's shadow and the hollows; the Sky Lab's baked sky, fetched and made the first time it is asked)
+  let C4 = null, hgtTex = null, hgtOf = -1, hgtN = 0, horTex = null, skyMod = null, skyWait = false, skyBake = null, skyKey = '', skyT = 0, skyStats = { on: false, loading: false, bakeMs: 0, bakes: 0 };
+  const half = (a) => { const out = new Uint16Array(a.length), f = new Float32Array(1), u = new Uint32Array(f.buffer);
+    for (let i = 0; i < a.length; i++) { f[0] = a[i]; const x = u[0], sg = (x >>> 16) & 0x8000, e = ((x >>> 23) & 0xff) - 127 + 15, m = x & 0x7fffff; out[i] = e <= 0 ? sg : e >= 31 ? sg | 0x7c00 : sg | (e << 10) | (m >>> 13); } return out; };
+  function colourProgs() { if (!C4) C4 = { land: G.prog(LAND_FS_COLOUR, LAND_VS), cliff: G.prog(LAND_FS_COLOUR, CLIFF_VS), bg: G.prog(SKYBG_FS), far: G.prog(FAR_FS, FAR_VS) }; return C4; }
+  function heights(d) {
+    if (hgtTex && hgtOf === d.hgtV && hgtN === d.n) return hgtTex;
+    if (!hgtTex) hgtTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, hgtTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, d.n, d.n, 0, gl.RED, gl.HALF_FLOAT, half(d.hgt)); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D, null); hgtOf = d.hgtV; hgtN = d.n; return hgtTex;
+  }
+  // (the sky baked again when its settings or the sun change, at most every 0.4 s while a slider is dragged; the light
+  // numbers and the horizon's colours kept with it)
+  function skyFor(o) {
+    const c = o.colour; if (!c.sky) return null;
+    if (!skyMod && !skyWait) { skyWait = true; import('./skyview.js?v=1').then((m) => { try { skyMod = m.makeSkyBake(gl, { width: o.phone ? 1024 : 2048 }); } catch (e) { console.error('The sky could not be made: ' + e.message); } skyWait = false; }).catch((e) => { skyWait = false; console.error('The sky could not be loaded: ' + e.message); }); }
+    if (!skyMod) return null;
+    const key = JSON.stringify([c.skyCloud, c.skyCloudSize, c.skyHaze, o.sunEl, o.sunAz]), now = performance.now();
+    if (key !== skyKey && (!skyBake || now - skyT > 400)) {
+      const r = skyMod.bake({ skyCloud: c.skyCloud, skyCloudSize: c.skyCloudSize, skyHaze: c.skyHaze, sunEl: o.sunEl, sunAz: o.sunAz });
+      if (!horTex) horTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, horTex);
+      const hb = new Uint8Array(r.horizon.length / 3 * 4); for (let k = 0; k < r.horizon.length / 3; k++) { for (let i = 0; i < 3; i++) hb[k * 4 + i] = Math.round(255 * r.horizon[k * 3 + i]); hb[k * 4 + 3] = 255; }
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, hb.length / 4, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, hb);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      // (the sun's and the fill's colour from the sky's light, at the brightness the lab's own light has)
+      const L = r.light, mx = Math.max(...L.sunClear, 1e-6), lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2], fl = Math.max(lum(L.fill), 1e-6);
+      skyBake = { tex: r.tex, shadow: r.shadow, sunCol: L.sunClear.map((v) => v / mx), fillCol: L.fill.map((v) => v / fl * 0.556), light: L };
+      skyKey = key; skyT = now; skyStats = { on: true, loading: false, bakeMs: r.ms, bakes: skyStats.bakes + 1 };
+    }
+    if (key !== skyKey) pendingSky = true;
+    return skyBake;
+  }
+  let pendingSky = false;
   function render(o) {
     const d = o.out; if (!d || !d.land) return;
     const n = d.n, m = Math.min(n, o.meshMax || 1024) + 1;
@@ -747,12 +932,20 @@ export function makeView(G) {
     gl.viewport(0, 0, o.w, o.h);
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE);
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
-    drawSky(o.w, o.h);
+    // ("Buttes in colour": its own programs, the land's heights, the sky)
+    const c4 = o.colour && d.baked && d.hgt ? o.colour : null; pendingSky = false;
+    const SK = c4 ? skyFor(o) : null; skyStats.on = !!(c4 && c4.sky); skyStats.loading = !!(c4 && c4.sky && !SK);
+    if (c4) colourProgs();
+    if (SK && o.mode === 0 && o.colour.invRot) {
+      gl.useProgram(C4.bg.p);
+      setU(C4.bg, { uSkyEq: { t: SK.tex }, uHorizon: { t: horTex }, uInv: o.colour.invRot, uRes: [o.w, o.h], uMesas: c4.horizon ? 1 : 0, uDip: c4.dip || 0 });
+      gl.bindVertexArray(G.vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else drawSky(o.w, o.h);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const sun = o.sun, skyC = [0.74, 0.80, 0.86];
     // the land's top (its colour edges soft, or as the lands before that were drawn)
-    const land = (o.hard || 0) > 0 ? (o.softEdges ? landSoftF : landHardF) : o.softEdges ? landSoft : landHard;
+    const land = c4 ? C4.land : (o.hard || 0) > 0 ? (o.softEdges ? landSoftF : landHardF) : o.softEdges ? landSoft : landHard;
     gl.useProgram(land.p);
     const baked = d.baked ? 1 : 0, dummy = d.land;
     const roughOn = !!(d.baked && d.hgt && (o.rough || 0) > 0 && (o.hard || 0) > 0);
@@ -761,6 +954,9 @@ export function makeView(G) {
       uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1,
       uLutZ: o.lutZ, uSnap: o.snap || 0, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
       uCellArea: (o.L / n) ** 2, uSun: sun, uEye: o.cam.eye, uSky: skyC };
+    if (c4) Object.assign(landU, { uHgt: { t: heights(d) }, uHorizon: { t: horTex || heights(d) }, uCloudSh: { t: SK ? SK.shadow : heights(d) }, uSunShadow: c4.sunShadow || 0, uDeepShade: c4.deepShade || 0, uBounce: c4.bounce || 0,
+      uFarHaze: SK ? c4.farHaze || 0 : 0, uScrub: c4.scrub || 0, uCloudShOn: SK ? CLOUD_SH : 0, uStepMax: o.phone ? 4 : 1.8, uScrubNear: o.floraFar || 0, uTopY: (o.hmax ?? 1000) * o.exag * 1.02 + 2, uFillCol: SK ? SK.fillCol : [0.46, 0.56, 0.80], uFloorAlb: c4.floorAlb || [0.2, 0.08, 0.04],
+      uSunCol: SK ? SK.sunCol : landU.uSunCol });
     setU(land, landU);
     gl.bindVertexArray(G.vao);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
@@ -798,7 +994,7 @@ export function makeView(G) {
       // (over the most kept: the tiles out of reach are let go)
       if (cliffKept > F.most) for (const [id, t] of cliffTiles) { if (wanted.has(id)) continue; if (t.buf) { gl.deleteBuffer(t.buf); gl.deleteVertexArray(t.vao); } cliffKept -= t.count; cliffTiles.delete(id); }
       if (draws.length) {
-        const cp = o.softEdges ? cliffSoft : cliffHard;
+        const cp = c4 ? C4.cliff : o.softEdges ? cliffSoft : cliffHard;
         gl.useProgram(cp.p);
         setU(cp, { ...landU, uRough: o.rough, uNear: F.near, uFineH: o.L / (m - 1) / (1 << F.P) });
         gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
@@ -812,7 +1008,14 @@ export function makeView(G) {
     // the four sides
     gl.useProgram(side.p);
     setU(side, { uLand: d.land, uLutC: o.lutC, uLutZ: o.lutZ, uM: m, uL: o.L, uExag: o.exag, uFloor: o.floor, uVP: o.cam.vp, uSun: sun, uStrata: o.strata ? 1 : 0, uSat: o.mode === 0 ? o.sat ?? 1 : 1 });
-    for (let s = 0; s < 4; s++) { gl.uniform1i(side.u.uSide.loc, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m * 2); }
+    const plain = !!(c4 && c4.horizon && SK && o.mode === 0);
+    if (!plain) for (let s = 0; s < 4; s++) { gl.uniform1i(side.u.uSide.loc, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m * 2); }
+    if (plain) {
+      gl.useProgram(C4.far.p);
+      setU(C4.far, { uLand: d.land, uM: m, uExag: o.exag, uHorizon: { t: horTex }, uCloudSh: { t: SK.shadow }, uL: o.L, uR: 80000, uY: (c4.floorY ?? 0) * o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSunCol: SK.sunCol, uFillCol: SK.fillCol, uFloorAlb: c4.floorAlb || [0.2, 0.08, 0.04],
+        uExposure: o.exposure ?? 1, uFarHaze: c4.farHaze || 0, uCloudShOn: CLOUD_SH, uSat: o.sat ?? 1, uScrub: c4.scrub || 0 });
+      gl.bindVertexArray(G.vao); for (let s = 0; s < 4; s++) { gl.uniform1i(C4.far.u.uSide.loc, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m * 2); }
+    }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     gl.bindVertexArray(null);
     // the boulders (with the baked land only: the shaded and albedo views)
@@ -827,7 +1030,7 @@ export function makeView(G) {
     // the trees (shaded and albedo views, the baked land only)
     // (the Flora Library's trees, when the land asks for them: the file that draws them is fetched the first time)
     const real = !!(o.flora && o.floraKinds && o.floraKinds.length && d.baked && d.trees && o.showTrees);
-    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=6').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
+    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=7').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
     floraStats = { on: real, loading: real && !floraMod, trees: 0, triangles: 0, calls: 0 };
     if (real && floraMod && (o.mode === 0 || o.mode === 1)) { floraMod.draw(d.trees, o.floraKinds, d, o, sun, setU); floraStats = { on: true, loading: false, ...floraMod.stats() }; }
     trees(d.baked && d.trees && o.showTrees && !real ? d.trees : null);
@@ -839,7 +1042,7 @@ export function makeView(G) {
     }
     gl.disable(gl.DEPTH_TEST);
   }
-  return { render, boulders, trees, rough: () => roughStats, flora: () => floraStats };
+  return { render, boulders, trees, rough: () => roughStats, flora: () => floraStats, sky: () => ({ ...skyStats, pending: pendingSky || skyStats.loading }) };
 }
 
 // ---- small matrix helpers (column-major, as WebGL wants) ----
@@ -852,6 +1055,18 @@ export function lookDir(eye, yaw, pitch) {
   const cp = Math.cos(pitch), f = [Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
   const r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
   return new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, eye), -dot(u, eye), dot(f, eye), 1]);
+}
+// (the inverse of a 4 x 4 matrix, column-major: the sky behind is looked up by each pixel's direction)
+export function invert(m) {
+  const a = m, o = new Float32Array(16);
+  const b00 = a[0] * a[5] - a[1] * a[4], b01 = a[0] * a[6] - a[2] * a[4], b02 = a[0] * a[7] - a[3] * a[4], b03 = a[1] * a[6] - a[2] * a[5], b04 = a[1] * a[7] - a[3] * a[5], b05 = a[2] * a[7] - a[3] * a[6];
+  const b06 = a[8] * a[13] - a[9] * a[12], b07 = a[8] * a[14] - a[10] * a[12], b08 = a[8] * a[15] - a[11] * a[12], b09 = a[9] * a[14] - a[10] * a[13], b10 = a[9] * a[15] - a[11] * a[13], b11 = a[10] * a[15] - a[11] * a[14];
+  const det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06, k = 1 / (det || 1e-30);
+  o[0] = (a[5] * b11 - a[6] * b10 + a[7] * b09) * k; o[1] = (a[2] * b10 - a[1] * b11 - a[3] * b09) * k; o[2] = (a[13] * b05 - a[14] * b04 + a[15] * b03) * k; o[3] = (a[10] * b04 - a[9] * b05 - a[11] * b03) * k;
+  o[4] = (a[6] * b08 - a[4] * b11 - a[7] * b07) * k; o[5] = (a[0] * b11 - a[2] * b08 + a[3] * b07) * k; o[6] = (a[14] * b02 - a[12] * b05 - a[15] * b01) * k; o[7] = (a[8] * b05 - a[10] * b02 + a[11] * b01) * k;
+  o[8] = (a[4] * b10 - a[5] * b08 + a[7] * b06) * k; o[9] = (a[1] * b08 - a[0] * b10 - a[3] * b06) * k; o[10] = (a[12] * b04 - a[13] * b02 + a[15] * b00) * k; o[11] = (a[9] * b02 - a[8] * b04 - a[11] * b00) * k;
+  o[12] = (a[5] * b07 - a[4] * b09 - a[6] * b06) * k; o[13] = (a[0] * b09 - a[1] * b07 + a[2] * b06) * k; o[14] = (a[13] * b01 - a[12] * b03 - a[14] * b00) * k; o[15] = (a[8] * b03 - a[9] * b01 + a[10] * b00) * k;
+  return o;
 }
 export function mul(a, b) {
   const o = new Float32Array(16);

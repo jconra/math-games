@@ -143,7 +143,9 @@ export function makeFlora(G) {
     // at least 0.6, 1.6 or 2.5 land-widths for near, normal and far; without this an island 4 km wide showed no tree
     // at all from the air)
     const Rb = FLORA_REACH[o.floraReach] || FLORA_REACH.normal, widths = { near: 0.6, normal: 1.6, far: 2.5 }[o.floraReach] || 1.6;
-    const far = Math.max(Rb.far, widths * (o.L || 0)), R = { near: far * Rb.near / Rb.far, far };
+    // ("Plants reach", "Buttes in colour": small desert plants drawn only to this many metres, all of them to half of it;
+    // beyond, the land's own shading carries them as dots and tint)
+    const far = o.floraFar > 0 ? o.floraFar : Math.max(Rb.far, widths * (o.L || 0)), R = o.floraFar > 0 ? { near: far * 0.5, far } : { near: far * Rb.near / Rb.far, far };
     gl.useProgram(prog.p);
     // (the few trees near the camera in the fuller tier: picked each frame from each kind's list by where the camera is)
     const eye = o.cam.eye, CL = FLORA_CLOSE; counts.close = 0; counts.arm = 0; counts.closeTriangles = 0;
