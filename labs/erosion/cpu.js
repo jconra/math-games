@@ -5,6 +5,7 @@
 //   formTallShare(S), formStands(w, S)   how tall a scattered form of a given width may stand
 //   spikeReach, softSpike, limitSpikes   the "Tallest spike" limit of stage 1 (when a spike width is set)
 //   spikeRule, noSpikes              "Limit spikes" on the finished land: no needle, lone blade or tower
+//   jointAxis(u, rnd)                the straight joints the cap rock is cut along: the block and part a place is in
 //   fillAndDrain(h, n, o)            the hollows filled to their spill level (a priority flood), and the water that
 //                                    runs across that filled surface added up downstream (drainage area, m²), with the
 //                                    sediment each cell sends on; what the rivers stage starts each size from, and
@@ -135,6 +136,19 @@ export function noSpikes(h, n, { r = 1, d = 1, R = 6, limit = 12 } = {}) {
   const sq = openSquare(filled, n, r), di = openDiamond(filled, n, d), out = new Float32Array(n * n);
   for (let i = 0; i < n * n; i++) { const g = Math.min(filled[i], Math.max(sq[i], di[i])); out[i] = Math.min(h[i], g + spikeLeft(filled[i] - g, limit)); }
   return out;
+}
+
+// THE JOINTS ALONG ONE DIRECTION ("Cliffs break along joints"; the rule the CUT pass runs on the graphics card, written
+// here for the tests). In units of the block width: line i lies at i + 0.2 to i + 0.8 (its own random place), so the
+// blocks between the lines are 0.4 to 1.6 wide; a block under 0.75 wide is one part, under 1.25 two, wider three, each
+// split a little off the even place. `rnd(i, q)` is a random number 0..1 for a line (q 0) or a split (q 1, 2).
+//   jointAxis(u, rnd) -> { block: [lo, hi], part: [lo, hi], i, k }   the block and the part of it a place u lies in
+export function jointAxis(u, rnd) {
+  const line = (i) => i + 0.2 + 0.6 * rnd(i, 0);
+  let i = Math.floor(u - 0.5); if (u < line(i)) i--; else if (u >= line(i + 1)) i++;
+  const lo = line(i), hi = line(i + 1), wd = hi - lo, ns = wd < 0.75 ? 1 : wd < 1.25 ? 2 : 3; let a = lo, b = hi, k = 0;
+  for (let q = 1; q < ns; q++) { const at = lo + wd * (q + 0.3 * (rnd(i, q) - 0.5)) / ns; if (u >= at) { a = at; k = q; } else { b = at; break; } }
+  return { block: [lo, hi], part: [a, b], i, k };
 }
 
 // A small binary heap of cell indices by level (typed arrays, written out by hand: it is the slow part)

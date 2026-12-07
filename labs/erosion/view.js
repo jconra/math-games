@@ -4,7 +4,7 @@
 // gathers), Light (the baked sun and sky alone). While a run is going the land is drawn "live" from whatever the
 // current stage holds (its own quick colour and light), then with the baked colour and light when it is done.
 import { HEADER } from './gpu.js';
-import { NOISE } from './shaders.js?v=8';
+import { NOISE } from './shaders.js?v=9';
 
 export const VIEWS = ['Shaded', 'Albedo', 'Height', 'Slope', 'Rivers', 'Light'];
 
@@ -268,7 +268,7 @@ const HARD = `
         vec3 mW = pow(abs(nS), vec3(4.0)), mP = vec3(vPos.x, yy, vPos.z); mW /= mW.x + mW.y + mW.z;
         if (uMoss > 0.0) { mN = vec3(tri(mP, mW, 1.0 / 5.3, 961u), tri(mP, mW, 1.0 / 1.7, 962u), tri(mP, mW, 1.0 / 23.0, 963u));
           float cv = texture(uCover, vUv + vec2(mN.x, tri(mP, mW, 1.0 / 5.3, 964u)) * (1.2 / float(n))).r;
-          moss = uMoss * smoothstep(0.4, 0.62, cv + 0.16 * mN.x + 0.07 * mN.y) * smoothstep(0.1, 0.3, 1.0 - nS.y); }
+          moss = uMoss * smoothstep(0.46, 0.56, cv + 0.16 * mN.x + 0.12 * mN.y + 0.06 * tri(mP, mW, 1.0 / 0.6, 966u)) * smoothstep(0.1, 0.3, 1.0 - nS.y); }
         if (uBed > 0.0) {
           // (each column's beds at its own heights; or, with the rough rock, the land's level beds, where its ledges are)
           ivec2 bq = ivec2(floor(vPos.xz / max(uBedBlock, 1.0))); float bt = uRoughOn > 0.5 ? uBed : uBed * (0.7 + 0.6 * hash1(bq, 734u));
@@ -827,7 +827,7 @@ export function makeView(G) {
     // the trees (shaded and albedo views, the baked land only)
     // (the Flora Library's trees, when the land asks for them: the file that draws them is fetched the first time)
     const real = !!(o.flora && o.floraKinds && o.floraKinds.length && d.baked && d.trees && o.showTrees);
-    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=3').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
+    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=4').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
     floraStats = { on: real, loading: real && !floraMod, trees: 0, triangles: 0, calls: 0 };
     if (real && floraMod && (o.mode === 0 || o.mode === 1)) { floraMod.draw(d.trees, o.floraKinds, d, o, sun, setU); floraStats = { on: true, loading: false, ...floraMod.stats() }; }
     trees(d.baked && d.trees && o.showTrees && !real ? d.trees : null);
