@@ -2,7 +2,7 @@
 // these). Sizes in metres, angles in degrees.
 export const DEFAULTS = {
   res: 1024, world: 8000, height: 700,
-  shapes: { on: true, seed: 7, scale: 3000, rough: 0.5, detail: 1, ridge: 0.25, warp: 0.5, plateau: 0.95, levels: 1, high: 0.05, steep: 0.5, bumps: 10, bumpSize: 120, outlets: 0, floor: 0.05, forms: false, formSize: 400, formCount: 0.5, formSpread: 0.6, formSpires: 0.3, formFloor: 0.08, formStand: true, formTall: 4, island: false, coast: 0.8 },
+  shapes: { on: true, seed: 7, scale: 3000, rough: 0.5, detail: 1, ridge: 0.25, warp: 0.5, plateau: 0.95, levels: 1, high: 0.05, steep: 0.5, bumps: 10, bumpSize: 120, outlets: 0, floor: 0.05, forms: false, formSize: 400, formCount: 0.5, formSpread: 0.6, formSpires: 0.3, formFloor: 0.08, formStand: true, formTall: 4, spikeOn: false, spike: 60, spikeWidth: 100, island: false, coast: 0.8 },
   rock: { on: true, band: 18, contrast: 0.8, hardShare: 0.45, wobble: 6, wobbleSize: 900, dip: 0, dipDir: 30, cap: 0.8, capHard: 25, capOn: true, patch: 0, patchSize: 300, joints: 0.3, jointSize: 40,
     hardColour: '#c4703f', softColour: '#b0472a', stripeColour: '#8a3a27', capColour: '#bdae8f' },
   rivers: { on: true, start: 64, time: 4, ramp: 1, m: 0.45, n: 1.3, spread: 10, deposit: 0.6, sedSoft: 3, cfl: 1, refill: 24 },
@@ -82,7 +82,7 @@ export const PRESETS = [
 // AS BEFORE: the controls added after the game's maker tuned his own starts (2026-12-05), each at the value that makes a
 // land come out exactly as it did before the control existed. His three starts carry them, and so do settings pasted in
 // that were copied before these controls were there (asSaved): what he kept comes back as he kept it.
-export const AS_BEFORE = { shapes: { formStand: false } };
+export const AS_BEFORE = { shapes: { formStand: false, spikeOn: false } };
 export function asSaved(pasted) {
   const S = merge(JSON.parse(JSON.stringify(DEFAULTS)), pasted || {});
   const fill = (dst, old, had) => { for (const k in old) { if (old[k] && typeof old[k] === 'object') fill(dst[k], old[k], (had && had[k]) || {}); else if (!had || !(k in had)) dst[k] = old[k]; } };

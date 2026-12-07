@@ -2,7 +2,7 @@
 // fails if any stage's on/off changes nothing).   nice -n 10 node --test labs/erosion/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillAndDrain, rockBands, formTallShare, formStands, LUT_N } from '../cpu.js';
+import { fillAndDrain, rockBands, formTallShare, formStands, spikeReach, softSpike, limitSpikes, LUT_N } from '../cpu.js';
 import { toHalf } from '../pipeline.js';
 import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, asSaved } from '../presets.js';
 
@@ -121,4 +121,33 @@ test('settings kept from before a control existed come back as they were', () =>
   // (a kept land without scattered forms takes the new forms, so switching them on does not bring the pits back)
   const sf = JSON.parse(JSON.stringify(settingsFor('stone-forest'))); delete sf.shapes.formStand;
   assert.equal(asSaved(sf).shapes.formStand, true);
+});
+
+test('the tallest spike: needles cut to the limit, bumps and wide ground left alone, nothing raised', () => {
+  const n = 96, flat = 50, h = new Float32Array(n * n).fill(flat);
+  const put = (x, y, v) => { h[y * n + x] = v; };
+  put(20, 20, flat + 200);                                                        // a needle one cell wide, 200 m
+  for (let y = 60; y < 63; y++) for (let x = 15; x < 18; x++) put(x, y, flat + 120);   // a spire three cells wide
+  put(40, 12, flat + 6);                                                          // a small bump, well under the limit
+  for (let y = 40; y < 80; y++) for (let x = 45; x < 85; x++) put(x, y, flat + 150);   // a mesa 40 cells wide
+  for (let y = 5; y < 30; y++) for (let x = 60; x < 90; x++) put(x, y, flat + (x - 60) * 3);   // a ramp
+  const limit = 30, r = 6, d = Math.round(r / Math.SQRT2), out = limitSpikes(h, n, { limit, r, d });
+  const at = (x, y) => out[y * n + x];
+  assert.ok(at(20, 20) - flat <= limit + 1e-3 && at(20, 20) - flat > limit * 0.9, `the needle stands ${(at(20, 20) - flat).toFixed(1)} m, the limit ${limit}`);
+  assert.ok(at(16, 61) - flat <= limit + 1e-3, 'the thin spire is under the limit too');
+  assert.equal(at(40, 12), flat + 6, 'a bump under half the limit is untouched');
+  for (let y = 46; y < 74; y++) for (let x = 51; x < 79; x++) assert.equal(at(x, y), flat + 150, 'the mesa keeps its height');
+  assert.equal(at(70, 15), h[15 * n + 70], 'a slope is its own ground');
+  for (let i = 0; i < n * n; i++) assert.ok(out[i] <= h[i] + 1e-4 && out[i] >= flat - 1e-4, 'never raised, never dug');
+  // (done twice it changes little: what is left of a spike is again a spike, eased again, never under 0.8 of the first)
+  const twice = limitSpikes(out, n, { limit, r, d });
+  assert.ok(twice[20 * n + 20] - flat > 0.8 * (at(20, 20) - flat));
+  // the easing: all of a low spike, never more than the limit of a tall one, no jump between
+  assert.equal(softSpike(10, 30), 10); assert.ok(softSpike(1e6, 30) <= 30 && softSpike(1e6, 30) > 29.9);
+  assert.ok(Math.abs(softSpike(15.001, 30) - softSpike(14.999, 30)) < 0.01);
+  // the reach: half the width, in cells of the size being worked
+  const S = settingsFor('red-canyons'); S.shapes.spikeWidth = 125;
+  assert.deepEqual(spikeReach(S, 1024), { r: 8, d: 6 }); assert.deepEqual(spikeReach(S, 64), { r: 1, d: 1 });
+  // off unless switched on, in every start
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).shapes.spikeOn, false, p.id);
 });

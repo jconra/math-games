@@ -3,6 +3,7 @@
 //   rockBands(o)                     the rock layers by height: how hard each band is and its colour (a table the
 //                                    graphics card reads, LUT_N rows from zLo to zHi)
 //   formTallShare(S), formStands(w, S)   how tall a scattered form of a given width may stand
+//   spikeReach, softSpike, limitSpikes   the "Tallest spike" limit of stage 1
 //   fillAndDrain(h, n, o)            the hollows filled to their spill level (a priority flood), and the water that
 //                                    runs across that filled surface added up downstream (drainage area, m²), with the
 //                                    sediment each cell sends on; what the rivers stage starts each size from, and
@@ -60,6 +61,42 @@ export function formTallShare(S) {
 export function formStands(width, S) {
   const full = Math.max(1, (1 - (S.shapes.formFloor ?? 0.08)) * S.height);
   return full * Math.min(1, width * formTallShare(S));
+}
+
+// THE TALLEST SPIKE (stage 1, "Tallest spike"): nothing narrower than a width may stand more than a limit above the
+// ground round it. The ground round a point is the land with everything narrower than the width taken off (an
+// "opening": the lowest ground within reach, then the highest of that within the same reach; done with a square and
+// with a square turned 45°, the higher of the two kept, so a thin ridge counts the same whichever way it runs). What
+// stands above that ground is the spike: left alone up to half the limit, then eased off so it never passes the limit.
+// Wide ground (a mesa, a broad hill, a slope) is its own "ground round it" and is not touched; nothing is ever raised.
+//   spikeReach(S, n)                 the reach in cells at a size n (what the graphics card is given): { r, d }
+//   softSpike(t, limit)              how much of a spike t metres tall is left
+//   limitSpikes(h, n, { limit, r, d })   the same passes as the graphics card's, on the processor (the tests, and the
+//                                    rig's check that the card agrees)
+export function spikeReach(S, n) {
+  const cells = (S.shapes.spikeWidth ?? 100) / 2 / (S.world / n), r = Math.max(1, Math.round(cells));
+  return { r, d: Math.max(1, Math.round(r / Math.SQRT2)) };
+}
+export function softSpike(t, limit) {
+  const half = Math.max(1e-6, limit / 2);
+  return t <= half ? Math.max(0, t) : half + half * (1 - Math.exp(-(t - half) / half));
+}
+export function limitSpikes(h, n, { limit = 60, r = 4, d = 3 } = {}) {
+  // (the lowest, or highest, within k steps each way along a direction; a cell off the land counts for nothing)
+  const line = (a, dx, dy, k, lo) => {
+    const o = new Float32Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      let v = a[y * n + x];
+      for (let i = -k; i <= k; i++) { const xx = x + dx * i, yy = y + dy * i; if (xx < 0 || yy < 0 || xx >= n || yy >= n) continue; const q = a[yy * n + xx]; v = lo ? Math.min(v, q) : Math.max(v, q); }
+      o[y * n + x] = v;
+    }
+    return o;
+  };
+  const sq = line(line(line(line(h, 1, 0, r, true), 0, 1, r, true), 1, 0, r, false), 0, 1, r, false);
+  const di = line(line(line(line(line(line(h, 1, 0, 1, true), 1, 1, d, true), 1, -1, d, true), 1, 0, 1, false), 1, 1, d, false), 1, -1, d, false);
+  const out = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) { const g = Math.min(h[i], Math.max(sq[i], di[i])); out[i] = g + softSpike(h[i] - g, limit); }
+  return out;
 }
 
 // A small binary heap of cell indices by level (typed arrays, written out by hand: it is the slow part)

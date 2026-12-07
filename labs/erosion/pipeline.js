@@ -9,7 +9,7 @@
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
 import * as SH from './shaders.js?v=3';
-import { rockBands, fillAndDrain, formTallShare, LUT_N } from './cpu.js';
+import { rockBands, fillAndDrain, formTallShare, spikeReach, LUT_N } from './cpu.js';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
 
@@ -23,6 +23,7 @@ export function makePipeline(G) {
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
     chutes: G.prog(SH.CHUTES), slots: G.prog(SH.SLOTS), despike: G.prog(SH.DESPIKE),
+    reach: G.prog(SH.REACH), spike: G.prog(SH.SPIKE), halve: G.prog(SH.HALVE),
   };
   const deltaFmt = G.ext.fblend ? 'rgba32f' : 'rgba16f';
   // the kept results (full size)
@@ -58,9 +59,36 @@ export function makePipeline(G) {
   };
   const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180), uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize, uPatch: r.patch || 0, uPatchSize: r.patchSize || 300 }; };
 
-  // ---- STAGE 1: big shapes ----
+  // ---- STAGE 1: big shapes (and, when it is switched on, the tallest spike: see limitSpikes in cpu.js) ----
+  const spikesOn = () => !!(S.shapes.on && S.shapes.spikeOn);
+  function limitSpikesOn(T) {
+    const n = T.w, { r, d } = spikeReach(S, n), U = common(n);
+    const pool = [], made = [], take = () => { if (pool.length) return pool.pop(); const t = G.tex(n, n, 'r32f'); made.push(t); return t; };
+    // the lowest (lo) or highest of the cells within k each way along (dx, dy). Runs of `len` cells forward from each cell
+    // and back from it, doubled each pass until two of them reach k; then the four together.
+    const run = (src, dx, dy, k, lo) => {
+      let len = 1, F = src, Bk = src;
+      const step = (a, b, sx, sy, ex, ey) => { const dst = take(); G.run(P.reach, [dst], { ...U, uSrc: a, uSrc2: b, uA: [0, 0], uB: [sx, sy], uC: [0, 0], uD: [ex, ey], uLo: lo ? 1 : 0 }); return dst; };
+      while (len * 2 <= k + 1) {
+        const f2 = step(F, F, dx * len, dy * len, dx * len, dy * len), b2 = step(Bk, Bk, -dx * len, -dy * len, -dx * len, -dy * len);
+        if (F !== src) pool.push(F); if (Bk !== src) pool.push(Bk);
+        F = f2; Bk = b2; len *= 2;
+      }
+      const e = k + 1 - len, out = step(F, Bk, dx * e, dy * e, -dx * e, -dy * e);
+      if (F !== src) pool.push(F); if (Bk !== src) pool.push(Bk);
+      return out;
+    };
+    const open = (steps) => { let cur = T; for (const [dx, dy, k, lo] of steps) { const nx = run(cur, dx, dy, k, lo); if (cur !== T) pool.push(cur); cur = nx; } return cur; };
+    const sq = open([[1, 0, r, true], [0, 1, r, true], [1, 0, r, false], [0, 1, r, false]]);
+    const di = open([[1, 0, 1, true], [1, 1, d, true], [1, -1, d, true], [1, 0, 1, false], [1, 1, d, false], [1, -1, d, false]]);
+    const out = G.tex(n, n);
+    G.run(P.spike, [out], { ...U, uLand: T, uSq: sq, uDi: di, uLimit: S.shapes.spike ?? 60 });
+    G.copy(out, T); G.free(out);
+    for (const t of made) G.free(t);
+  }
   function* stage1() {
     G.run(P.base, [K.base], baseU(K.n));
+    if (spikesOn()) limitSpikesOn(K.base);
     yield K.n * K.n * 8;
   }
   // ---- STAGE 2: rock layers (the band table on the processor, the wobble and cracks on the card) ----
@@ -94,7 +122,13 @@ export function makePipeline(G) {
     for (let l = 0; l < sizes.length; l++) {
       const n = sizes[l], cell = S.world / n, U = common(n);
       const base = n === N ? K.base : mk(n), rockf = n === N ? K.rockf : mk(n);
-      if (n !== N) { G.run(P.base, [base], baseU(n)); G.run(P.rockf, [rockf], rockU(n)); }
+      if (n !== N) {
+        // (with the spikes limited, a coarse size is the finished shapes averaged down, so every size is the same land;
+        // otherwise the shapes worked out at that size, as always)
+        if (spikesOn()) { let src = K.base; for (let m = N / 2; m >= n; m /= 2) { const dst = m === n ? base : mk(m); G.run(P.halve, [dst], { uSrc: src }); src = dst; } }
+        else G.run(P.base, [base], baseU(n));
+        G.run(P.rockf, [rockf], rockU(n));
+      }
       let A = mk(n), B = mk(n), FA = mk(n), FB = mk(n);
       if (l === 0) G.copy(base, A); else G.run(P.up, [A], { ...U, uLand: land, uBaseF: base, uBaseC: prevBase, uNc: prevN, uGuard: byWidth() ? 1 : 0 });
       // the hollows filled and the water counted exactly, on the processor, as this size starts (and every so often)

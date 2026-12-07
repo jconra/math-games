@@ -164,6 +164,32 @@ void main() {
   o = vec4(h, 0.0, h, 0.0);
 }`;
 
+// THE TALLEST SPIKE (stage 1, after the shapes; see limitSpikes in cpu.js for the rule). REACH: the lowest (uLo 1) or
+// highest of four cells, two from each of two textures (a cell off the land counts for nothing); with doubling steps it
+// gives the lowest or highest of a whole run of cells along a direction in a few passes. SPIKE: the ground round each cell (the higher of the two openings) and what is left of the
+// spike above it. HALVE: a size's land from the size twice as fine, each cell the mean of its four (the rivers' coarse
+// sizes, when the spikes are limited: they must be the same land, not the uncut shapes).
+export const REACH = COMMON + `
+uniform sampler2D uSrc, uSrc2; uniform ivec2 uA, uB, uC, uD; uniform float uLo;
+out vec4 o;
+float val(sampler2D s, ivec2 p) { return inside(p) ? texelFetch(s, p, 0).r : (uLo > 0.5 ? 1e30 : -1e30); }
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy); float a = val(uSrc, c + uA), b = val(uSrc, c + uB), e = val(uSrc2, c + uC), f = val(uSrc2, c + uD);
+  o = vec4(uLo > 0.5 ? min(min(a, b), min(e, f)) : max(max(a, b), max(e, f)));
+}`;
+export const SPIKE = COMMON + `
+uniform sampler2D uLand, uSq, uDi; uniform float uLimit;
+out vec4 o;
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  float h = texelFetch(uLand, c, 0).r, g = min(h, max(texelFetch(uSq, c, 0).r, texelFetch(uDi, c, 0).r)), t = h - g, hf = max(1e-6, uLimit * 0.5);
+  float left = t <= hf ? max(0.0, t) : hf + hf * (1.0 - exp(-(t - hf) / hf));
+  o = vec4(g + left, 0.0, g + left, 0.0);
+}`;
+export const HALVE = HEADER + `
+uniform sampler2D uSrc; out vec4 o;
+void main() { ivec2 c = ivec2(gl_FragCoord.xy) * 2; float h = 0.25 * (texelFetch(uSrc, c, 0).r + texelFetch(uSrc, c + ivec2(1, 0), 0).r + texelFetch(uSrc, c + ivec2(0, 1), 0).r + texelFetch(uSrc, c + ivec2(1, 1), 0).r); o = vec4(h, 0.0, h, 0.0); }`;
+
 // STAGE 2, ROCK LAYERS (the part that varies over the land): the bands' wobble (they rise and fall a little, and may
 // lean), and the cracks (joints) that split rock into columns; at a size too coarse to draw a crack, its average.
 export const ROCKF = COMMON + `
