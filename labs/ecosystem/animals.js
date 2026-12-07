@@ -1,11 +1,11 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G } from './traits.js?v=11';
-import { SPECIES, WEAPONS } from './species.js?v=11';
-import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=11';
-import * as C from './costs.js?v=11';
-import { founder } from './genetics.js?v=11';
+import { G } from './traits.js?v=12';
+import { SPECIES, WEAPONS } from './species.js?v=12';
+import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=12';
+import * as C from './costs.js?v=12';
+import { founder } from './genetics.js?v=12';
 
 export const STRIDE = 22;   // numbers sent to the page for each animal (see pack, below)
 // what an animal is doing (the page shows these words)
