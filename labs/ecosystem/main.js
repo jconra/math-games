@@ -35,7 +35,7 @@ if (Q.get('worker') === '0') {
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js?v=2', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -70,7 +70,7 @@ function onMsg(m) {
     track();
   }
 }
-function newRun() { stale = false; st.tick = 0; post({ type: 'start', settings: S }); post({ type: 'speed', v: st.speed }); post({ type: 'pause', on: st.paused }); syncClock(); }
+function newRun() { stale = false; st.tick = 0; post({ type: 'start', settings: S }); post({ type: 'view', scent: view.colourBy === 'scent' }); post({ type: 'speed', v: st.speed }); post({ type: 'pause', on: st.paused }); syncClock(); }
 
 // ---- the strip along the top: pause, speed, the whole map ----
 const SPEEDS = [[1, '1×', 'A day in 4 seconds: slow enough to follow one animal.'], [2, '2×', 'A day in 2 seconds, a year in 40.'], [5, '5×', 'A year in 16 seconds.'],
@@ -83,8 +83,9 @@ clock.append(chip('Whole map', 'Fit the whole map on the screen (and stop follow
 // how the animals are coloured, and a way straight to the action
 const COLOURS = [['skin', 'own skin', 'Each animal in its own skin colour, from its genes: this is what shows a group drifting apart.'], ['species', 'species', 'Each animal in its species\' colour from the charts.'],
   ['doing', 'what it is doing', 'Green eating, blue drinking, violet resting, yellow fleeing, orange stalking, red chasing or fighting, pink mating, teal with its herd or mother.'],
-  ['hunger', 'hunger', 'Green well fed, through yellow, to red starving.'], ['health', 'health', 'Green sound, through yellow, to red badly hurt or sick.']];
-const colourB = chip('', '', () => { const i = (COLOURS.findIndex((c) => c[0] === view.colourBy) + 1) % COLOURS.length; view.colourBy = COLOURS[i][0]; syncColour(); });
+  ['hunger', 'hunger', 'Green well fed, through yellow, to red starving.'], ['health', 'health', 'Green sound, through yellow, to red badly hurt or sick.'],
+  ['scent', 'scent', 'The land goes dark and shows the scent on the ground: pale yellow where plant eaters have passed (brightest where a herd has just been), red where hunters have. Trails fade within a day. Watch a hungry hunter walk up a yellow trail.']];
+const colourB = chip('', '', () => { const i = (COLOURS.findIndex((c) => c[0] === view.colourBy) + 1) % COLOURS.length; view.colourBy = COLOURS[i][0]; post({ type: 'view', scent: view.colourBy === 'scent' }); syncColour(); });
 function syncColour() { const c = COLOURS.find((x) => x[0] === view.colourBy); colourB.textContent = 'Colours: ' + c[1]; colourB.title = c[2] + ' Press for the next way of colouring.'; }
 clock.append(colourB, chip('Watch a hunt', 'Jump to a hunter that is chasing or stalking right now and follow it (if none is, to a hunter).', watchHunt));
 view.lineStyle = (lin) => styleFor(lin).colour; syncColour();

@@ -17,7 +17,7 @@ export const BASE = 10;   // steps a second at 1x: a day in 4 seconds, a year in
 
 export function makeEngine(post, { budget = 14 } = {}) {
   let sim = null, speed = 2, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
-  let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0, traitSent = [], watch = null, lastCard = 0;
+  let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0, traitSent = [], watch = null, lastCard = 0, showScent = false;
   const now = () => performance.now();
   const ch = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
   if (ch) ch.port1.onmessage = () => loop();
@@ -30,7 +30,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     sendLand(); sendHist(); sendFrame();
     if (!running) { running = true; again(false); }
   }
-  function sendLand() { const img = new Uint8ClampedArray(sim.world.N * 4); sim.world.paint(img); post({ type: 'land', img }, [img.buffer]); lastLand = now(); }
+  function sendLand() { const img = new Uint8ClampedArray(sim.world.N * 4); if (showScent) sim.world.paintScent(img); else sim.world.paint(img); post({ type: 'land', img }, [img.buffer]); lastLand = now(); }
   function sendHist(force) {
     const h = sim.hist; if (h.n === histSent && !force) return;
     // (each species' numbers since the last batch, and the list of species as it stands)
@@ -84,7 +84,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     if (t0 - rateT > 500) { rate = rateN * 1000 / (t0 - rateT); rateN = 0; rateT = t0; }
     const t1 = now();
     if (t1 - lastFrame > 32 && (did || t1 - lastFrame > 250)) sendFrame();
-    if (t1 - lastLand > 400 && (did || t1 - lastLand > 2000)) sendLand();
+    if (t1 - lastLand > (showScent ? 120 : 400) && (did || t1 - lastLand > 2000)) sendLand();
     if (t1 - lastHist > 250) sendHist();
     again(!paused && (speed === 0 || acc >= 1));
   }
@@ -94,6 +94,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     else if (m.type === 'speed') { speed = m.v; acc = 0; }
     else if (m.type === 'pause') { paused = !!m.on; last = now(); sendFrame(); }
     else if (m.type === 'set') { setPath(sim.S, m.path, m.value); }
+    else if (m.type === 'view') { showScent = !!m.scent; sendLand(); }
     else if (m.type === 'watch') { watch = m.id ? sim.animals.find((a) => a.id === m.id) || null : null; lastCard = 0; sendFrame(); }
     else if (m.type === 'add') { addSpecies(m.k, m.n, m.at); sendHist(true); sendFrame(); }
     else if (m.type === 'remove') {

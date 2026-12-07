@@ -104,6 +104,14 @@ export const TABLE = [
     ['distract', 0.12, 0, 0.6, 0.01, 'Smells distract', 'Feeding time the keenest nose loses to following smells.'],
     ['learnCalm', 0.6, 0, 1, 0.05, 'Clever animals calm down', 'How much of the time lost to false alarms the most intelligent animal learns to save.'],
   ] },
+  { id: 'scent', label: 'Scent trails', tip: 'Every animal leaves scent on the ground as it goes. Hunters follow the trails of plant eaters; plant eaters grow wary on a hunter\'s trail. (The Scent trails switch is in the Balance window.)', items: [
+    ['scentHalf', 8, 1, 48, 1, 'A trail lasts', 'Hours for a trail to fade to half (a day is 24 hours). At 8, a trail is a tenth as strong after a day.'],
+    ['scentRain', 1, 0, 4, 0.1, 'Rain washes it', 'How much faster a trail fades at the height of the wet season (1: twice as fast).'],
+    ['scentHurt', 2, 0, 6, 0.5, 'The hurt smell stronger', 'How much stronger the trail of a bleeding or infected animal is (2: three times as strong). A sick one smells half of that stronger.'],
+    ['scentFaint', 0.12, 0.01, 2, 0.01, 'Faintest trail followed', 'The weakest scent the keenest nose will pick up and follow (a 400 kg animal leaves about 1 where it has just stood; a herd leaves many times that). A poorer nose needs it stronger.'],
+    ['scentWary', 0.25, 0.01, 2, 0.01, 'Hunter scent that alarms', 'The weakest hunter\'s scent that makes the keenest-nosed plant eater wary. While wary it watches from farther off, and loses feeding time.'],
+    ['waryTime', 0.15, 0, 0.5, 0.01, 'Wariness costs feeding', 'The share of its feeding time an animal loses while it is wary of a hunter\'s scent.'],
+  ] },
   { id: 'food', label: 'Eating and drinking', tip: 'How fast food goes in and how much of it counts.', items: [
     ['bite', 0.14, 0.005, 0.4, 0.005, 'Bite rate', 'Kg eaten a step where food is plentiful, for each kg of body weight raised to the power 0.75.'],
     ['halfFood', 40, 5, 600, 5, 'Thin pickings', 'The amount of a plant left in a cell at which an animal can only eat at half its bite rate.'],

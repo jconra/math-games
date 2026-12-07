@@ -86,6 +86,9 @@ function live(sim, a) {
     if (a.state === REST) { a.tired -= sim.restDown; if (a.tired < 0) a.tired = 0; } else a.tired += sim.tireUp;
   }
   if (a.wind > 1) a.wind = 1; if (a.tired > 1.3) a.tired = 1.3;
+  // it leaves its scent where it is: a hunter's on the hunters' trail, any other's on the plant eaters'; a bleeding,
+  // infected or sick animal smells stronger
+  { const w = sim.world, g = (a.eats & B_MEAT) !== 0 ? w.scentHunt : w.scentPrey, k = a.scentK * (1 + (a.bleed > 0 || a.wound > 0 ? T.scentHurt : 0) + (a.sick > 0 ? T.scentHurt * 0.5 : 0)); if (g[a.cell] < 40) g[a.cell] += k; }
   a.energy -= burn;
   if (a.energy <= 0) { a.energy = 0; a.health -= sim.starveStep; if (a.health <= 0) { die(sim, a, HUNGER); return; } }
   if (a.water <= 0) { a.water = 0; a.health -= sim.thirstStep; if (a.health <= 0) { die(sim, a, THIRST); return; } }
@@ -106,7 +109,7 @@ function foodAt(sim, a, c) {
 function eatHere(sim, a) {
   const w = sim.world, T = sim.T, c = a.fc, v = foodAt(sim, a, c), l = bestLayer;
   if (l < 0) return 0;
-  const amt = w.amt[l][c]; let kg = a.bite * a.attn * a.eatK * amt / (amt + (l === 3 ? T.halfFood * 0.15 : T.halfFood));
+  const amt = w.amt[l][c]; let kg = a.bite * a.attn * a.eatK * (sim.tick < a.wary ? 1 - T.waryTime : 1) * amt / (amt + (l === 3 ? T.halfFood * 0.15 : T.halfFood));
   if (kg > amt) kg = amt;
   w.amt[l][c] = amt - kg;
   gain(sim, a, kg * QUAL[l] * a.eff[l] * (l === 1 ? a.hShrub : l === 2 ? a.hHigh : l === 3 ? a.smallK : 1) * (l < 3 ? a.digest : ANIMAL_FOOD));
@@ -182,7 +185,7 @@ function think(sim, a) {
     // a danger to it: a meat eater that could really hurt it
     if ((b.eats & B_MEAT) !== 0 && T.wound * b.strike / myTough * (b.herdN > 1 ? 2 : 1) > 0.035 && b.m > a.m * 0.02 && b.grow > 0.15) {
       const after = b.target === a && (b.state === CHASE || b.state === STALK || b.state === FIGHT);
-      const alert = (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]) * (after ? 1.5 : b.state === REST || b.state === FEED ? 0.45 : 1);
+      const alert = (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]) * (after ? 1.5 : b.state === REST || b.state === FEED ? 0.45 : 1) * (tick < a.wary ? 1.35 : 1);
       if (d < alert) { const u = (1 - d / alert) * (0.55 + 0.8 * g[G.caution]) + (after ? 0.45 : 0.2); if (u > threatU) { threatU = u; threat = b; threatD = d; } }
     }
     // (and so is anything that has turned on it to fight, whatever it eats: it keeps out of its reach)
@@ -285,6 +288,8 @@ function think(sim, a) {
     else if (Math.abs(a.homeX - x) + Math.abs(a.homeY - y) > 120) uHerd = g[G.herding] * 0.3;
   }
   const uRival = rival !== null && e > 0.3 ? 0.3 + 0.4 * g[G.territory] : 0;
+  // (a hunter's scent on the ground where it stands, if its nose is good enough to catch it, makes it wary for a while)
+  if (Bal.scent && !hunter && w.scentHunt[a.cell] * (0.15 + g[G.smell]) > T.scentWary) a.wary = tick + 12;
   a.uFear = uFear; a.uThirst = uThirst; a.uHunger = uHunger; a.uRest = uRest; a.uMate = uMate;
 
   // -- the most urgent wins (what it is already doing gets a little extra, so it does not dither) --
@@ -404,7 +409,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
   a.state = SEEK; a.why = hunter ? 28 : 17;
   const near = wd.near[a.cell];
   if (hunter && a.memFx >= 0 && tick - a.memFt < TPD * (2 + 20 * g[G.memory]) && Math.abs(a.memFx - a.x) + Math.abs(a.memFy - a.y) > 60) { roam(sim, a, a.memFx, a.memFy, 90); a.why = 24; a.memFt -= TPD * 2; }
-  else if (hunter && scent(sim, a, nose)) { a.why = 29; if (hunger > 0.4) a.pace = TROT; a.thinkAt = tick + 8; return; }
+  else if (hunter && (sim.S.balance.scent ? trail(sim, a, nose) : scent(sim, a, nose))) { a.why = 29; if (hunger > 0.4) a.pace = TROT; a.thinkAt = tick + (sim.S.balance.scent ? 4 : 8); return; }
   else if (hunter && near >= 0 && cellsToWater > 4 && rng.next() < 0.5) roam(sim, a, (near % w.W + 0.5) * CELL, (((near / w.W) | 0) + 0.5) * CELL, 80);
   // (a lone hunter ranges far, and farther the hungrier it is; a pack keeps to its own ground and stays together)
   else roam(sim, a, a.x * 0.7 + a.homeX * 0.3, a.y * 0.7 + a.homeY * 0.3, hunter ? 260 + (1 - g[G.herding]) * (300 + 400 * hunger) : 260);
@@ -413,6 +418,25 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
 }
 // (a hunter with nothing in sight follows its nose: the fouled ground where herds have been feeding carries far, and
 // a keener nose reads it from farther; it heads for the strongest scent within reach)
+// SCENT TRAILS (with the switch on): a hungry hunter with nothing in sight reads the plant eaters' scent in the cells
+// round it, as far as its nose reaches, and heads for the strongest, which is the freshest: step by step that takes it
+// up a trail to whoever laid it. A poorer nose needs a stronger scent to notice it at all.
+function trail(sim, a, nose) {
+  const w = sim.world, rng = sim.rng, cx = a.cell % w.W, cy = (a.cell / w.W) | 0, sc = w.scentPrey, T = sim.T;
+  const faint = T.scentFaint / (0.15 + a.g[G.smell]), reach = Math.max(1, Math.min(8, Math.round(nose / CELL)));
+  let best = sc[a.cell] * 1.15 + faint, bc = -1;
+  for (let ring = 1; ring <= reach; ring += ring < 2 ? 1 : 2) {
+    const n = ring === 1 ? 8 : 16;
+    for (let k = 0; k < n; k++) {
+      const nx = cx + (ring === 1 ? DX[k] : Math.round(DX16[k] * ring)), ny = cy + (ring === 1 ? DY[k] : Math.round(DY16[k] * ring)); if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue;
+      const nc = ny * w.W + nx; if (w.type[nc] === DEEP || (w.bank[nc] !== a.bank && a.bank !== 2 && w.bank[nc] !== 2 && !a.flies)) continue;
+      const v = sc[nc] * (0.9 + 0.2 * rng.next()); if (v > best) { best = v; bc = nc; }
+    }
+  }
+  if (bc < 0) return false;
+  a.tx = (bc % w.W + 0.5) * CELL; a.ty = (((bc / w.W) | 0) + 0.5) * CELL; a.pace = WALK; return true;
+}
+// (with the Scent trails switch off: the fouled ground where herds have stayed for days is all a hunter smells)
 function scent(sim, a, nose) {
   const w = sim.world, rng = sim.rng, cx = a.cell % w.W, cy = (a.cell / w.W) | 0, dung = w.dung;
   let best = dung[a.cell] * 1.3 + 0.6, bc = -1;

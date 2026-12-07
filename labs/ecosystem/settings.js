@@ -10,7 +10,7 @@ export const DEFAULTS = {
   species: Object.fromEntries(SPECIES.map((s) => [s.id, { on: !!s.on, n: s.start }])),
   genetics: { spread: SPREAD, mutation: 0.03, lookMutation: 1.5, splitDistance: 0.06, minGroup: 12 },
   // the known steadiers, each a switch or a slider (the plants and the seasons are with the land, above)
-  balance: { refuges: true, fullRest: true, herds: true, crossing: 0.02 },
+  balance: { refuges: true, fullRest: true, herds: true, scent: true, crossing: 0.02 },
   // changes to the cost table (costs.js): { key: value }
   costs: {},
 };
@@ -20,6 +20,7 @@ export const CONTROLS = {
     ['balance.refuges', 'Refuges', 'toggle', null, null, 'Thick forest hides animals and slows big hunters, so the hunted always have somewhere a hunter does badly. Off: nowhere is safer than anywhere else.'],
     ['balance.fullRest', 'Full hunters rest', 'toggle', null, null, 'A hunter that has eaten well stops hunting until it is hungry again. Off: it kills whenever it gets the chance.'],
     ['balance.herds', 'Herds and packs', 'toggle', null, null, 'Animals with the herd instinct keep together, run when a herd mate runs, and stand by one that is attacked; hunters with it hunt as a pack and share the kill. Off: every animal for itself.'],
+    ['balance.scent', 'Scent trails', 'toggle', null, null, 'Every animal leaves a trail of scent that fades within a day. A hungry hunter with a good nose picks up a plant eater\'s trail and follows it to the fresher end; a plant eater with a good nose grows wary on a hunter\'s trail. Off: hunters only smell the fouled ground where herds have stayed for days. (Colours: scent in the top strip shows the trails.)'],
     ['balance.crossing', 'Wanderers cross the river', 0, 1, 0.05, 'How many of the young animals that leave home to find their own ground cross the river at a ford. None: the two banks never mix.', pct],
   ] },
   genetics: { label: 'Genes', items: [

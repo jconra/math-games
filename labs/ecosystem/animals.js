@@ -34,6 +34,7 @@ export class Animal {
     this.shyOf = -1; this.shyUntil = 0; this.likes = -1; this.hitBy = null; this.hitAt = -1e9; this.homeX = 0; this.homeY = 0; this.kills = 0; this.cause = 0;
     // how its injuries and sickness hold it back right now (1: not at all): speed, eating, breath
     this.slow = 1; this.eatK = 1; this.windK = 1;
+    this.scentK = 0; this.wary = 0;
     this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.wx = 0; this.wy = 0; this.way = 0;
     this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
@@ -82,6 +83,8 @@ export function fitMass(sim, a) {
   // (drawn length in map units: weight to the one-third, four-legged animals stockier)
   a.len = (sp.shape.legs === 4 ? 0.62 : 0.8) * Math.pow(m, 1 / 3) * (0.85 + 0.2 * g[G.neck] + 0.15 * g[G.tail]);
   a.reachD = a.len * 0.55 + 2;
+  // (the scent it leaves each step: more from a big body)
+  a.scentK = 0.03 * Math.pow(m / 400, 0.4);
 }
 
 export function makeAnimal(sim, k, lin, genes, x, y, grow) {

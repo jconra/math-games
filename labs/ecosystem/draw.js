@@ -131,7 +131,7 @@ export function makeView(canvas) {
         drawn++;
         const sp = SPECIES[b[o + 6]], marks = b[o + 20], h = b[o + 4];
         let col, dark, lite;
-        if (mode === 'skin') { col = skin(b[o + 8], b[o + 9], b[o + 10]); dark = skin(b[o + 8], b[o + 9], b[o + 10], -1); lite = skin(b[o + 8] + 0.06, b[o + 9], b[o + 10] + 0.3, 1); }
+        if (mode === 'skin' || mode === 'scent') { col = skin(b[o + 8], b[o + 9], b[o + 10]); dark = skin(b[o + 8], b[o + 9], b[o + 10], -1); lite = skin(b[o + 8] + 0.06, b[o + 9], b[o + 10] + 0.3, 1); }
         else {
           col = mode === 'species' ? V.lineStyle(b[o + 7]) : mode === 'doing' ? DOING_INK[b[o + 16]] : mode === 'hunger' ? 'hsl(' + Math.round(120 - 120 * Math.min(1, b[o + 21] * 1.25)) + ',70%,50%)' : 'hsl(' + Math.round(120 * b[o + 19]) + ',70%,48%)';
           dark = 'rgba(20,12,8,0.75)'; lite = col;
@@ -152,7 +152,7 @@ export function makeView(canvas) {
           const c = Math.cos(h) * dpr, sn = Math.sin(h) * dpr, moving = Math.abs(b[o + 2]) + Math.abs(b[o + 3]) > 0.05;
           ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(sx + px * 0.04, sy + px * 0.06, px * 0.26, px * 0.17 * sp.shape.body / 0.3, h, 0, 6.283); ctx.fill();
           ctx.setTransform(c, sn, -sn, c, sx * dpr, sy * dpr);
-          drawBody(ctx, px, sp, b[o + 12], b[o + 13], b[o + 14], b[o + 15], b[o + 18], mode === 'skin' ? b[o + 11] : 0, col, dark, lite, moving ? (x + y) * 0.35 : 0, marks & 1);
+          drawBody(ctx, px, sp, b[o + 12], b[o + 13], b[o + 14], b[o + 15], b[o + 18], mode === 'skin' || mode === 'scent' ? b[o + 11] : 0, col, dark, lite, moving ? (x + y) * 0.35 : 0, marks & 1);
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
         if (marks & 6 && px > 5) { ctx.fillStyle = marks & 4 ? '#b8e04a' : '#ff5a4d'; ctx.beginPath(); ctx.arc(sx, sy - px * 0.5 - 3, 2, 0, 6.283); ctx.fill(); }

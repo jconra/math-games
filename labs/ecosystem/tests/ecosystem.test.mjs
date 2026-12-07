@@ -344,6 +344,40 @@ test('parasites build up on crowded ground, take a share of every meal, and immu
   const sim = stage(), a = put(sim, 'runner', 500, 500); a.worms = 1; hold(sim, a); assert.ok(Math.abs(a.slow - (1 - sim.T.wormSlow)) < 1e-6, 'and slows its host');
 });
 
+// ---------------------------------------------------------------- scent trails ----
+test('every animal leaves scent where it goes: hunters on one trail, the rest on the other; more from a big body and from the hurt', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 4), w = sim.world, run1 = put(sim, 'runner', x, y), horn = put(sim, 'horned', x + 200, y), rap = put(sim, 'raptor', x, y + 200);
+  for (const a of [run1, horn, rap]) { a.energy = a.eMax; a.water = 1; a.tired = 0; }
+  const cells = [run1, horn, rap].map((a) => a.cell); sim.step();
+  assert.ok(w.scentPrey[cells[0]] > 0 && w.scentPrey[cells[1]] > w.scentPrey[cells[0]] * 2, 'the three-horn smells stronger than the runner');
+  assert.ok(w.scentHunt[cells[2]] > 0 && w.scentPrey[cells[2]] === 0 && w.scentHunt[cells[0]] === 0, 'the raptor\'s scent is on the hunters\' trail only');
+  const one = (hurt) => { const s2 = stage(), a = put(s2, 'runner', x, y); a.energy = a.eMax; a.water = 1; if (hurt) injure(s2, a, 'bleed', 0.2); const c = a.cell; s2.step(); return s2.world.scentPrey[c]; };
+  assert.ok(one(true) > one(false) * 2, 'a bleeding animal leaves more');
+});
+test('a trail fades to half in the hours the table says, and faster in the rains', () => {
+  const left = (rain) => { const sim = stage({ costs: { scentRain: rain, scentHalf: 8 } }), c = sim.world.cellAt(...landSpot(sim, 9)); sim.world.scentPrey[c] = 1; run(sim, 12); return sim.world.scentPrey[c]; };
+  const dry = left(0), wet = left(1);
+  assert.ok(Math.abs(dry - Math.pow(0.5, 12 / (8 / 24 * 40))) < 0.02, 'after 12 steps of a 13.3-step half-life: ' + dry.toFixed(3)); assert.ok(wet < dry * 0.75, 'rain: ' + wet.toFixed(3));
+  const sim = stage(), c = sim.world.cellAt(...landSpot(sim, 9)); sim.world.scentPrey[c] = 1; run(sim, 40 * 3); assert.equal(sim.world.scentPrey[c], 0, 'gone within three days');
+});
+test('a hungry hunter with nothing in sight follows a trail to its fresher end; with the switch off it does not', () => {
+  const nearest = (scent) => {
+    const sim = stage({ balance: { scent } }), w = sim.world, [x, y] = landSpot(sim, 12), rap = put(sim, 'raptor', x, y); rap.energy = rap.eMax * 0.2; rap.water = 1; rap.tired = 0;
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), endX = (cx + 14.5) * CELL, endY = (cy + 0.5) * CELL; let best = 1e9;
+    for (let i = 0; i < 80; i++) { for (let k = 0; k <= 14; k++) w.scentPrey[cy * w.W + cx + k] = 0.3 + 0.15 * k; rap.energy = rap.eMax * 0.2; rap.water = 1; rap.tired = 0; sim.step(); best = Math.min(best, Math.hypot(rap.x - endX, rap.y - endY)); }
+    return best;
+  };
+  const on = nearest(true), off = nearest(false);
+  assert.ok(on < 45, 'with trails it reaches the fresh end: ' + on.toFixed(0)); assert.ok(off > 120, 'without it does not: ' + off.toFixed(0));
+});
+test('a plant eater with a good nose grows wary on a hunter\'s trail (a poor nose does not), watches from farther, and feeds less', () => {
+  const wary = (smell) => { const sim = stage(), [x, y] = landSpot(sim, 3), a = put(sim, 'runner', x, y, 1, { genes: { smell } }); a.energy = a.eMax * 0.5; a.water = 1; sim.world.scentHunt[a.cell] = 0.5; sim.step(); sim.step(); return a.wary > sim.tick; };
+  assert.equal(wary(0.9), true); assert.equal(wary(0.02), false);
+  const fed = (reek) => { const sim = stage(), [x, y] = landSpot(sim, 3), a = put(sim, 'runner', x, y, 1, { genes: { smell: 0.9 }, set: { water: 1 } }); a.energy = a.eMax * 0.3; a.tired = 0; const e0 = a.energy;
+    for (let i = 0; i < 12; i++) { if (reek) for (let c = 0; c < sim.world.N; c++) sim.world.scentHunt[c] = 0.5; sim.step(); } return a.energy - e0; };
+  assert.ok(fed(true) < fed(false) * 0.95, `on a hunter's trail it gained ${fed(true).toFixed(1)}, off it ${fed(false).toFixed(1)}`);
+});
+
 // ---------------------------------------------------------------- new species ----
 // (a species in two groups: `n` animals around each of two gene sets, placed where the scene says)
 function twoHerds(sim, n, shift, placeA, placeB, tight = 0.012) {
