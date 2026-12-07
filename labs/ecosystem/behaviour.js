@@ -421,7 +421,10 @@ function think(sim, a) {
   a.target = null; a.food = null; a.threat = null; a.thinkAt = tick + 4 + (a.id & 1);
   switch (ch) {
     case 1:
-      if (stand && threat !== null) { a.state = FIGHT; a.target = threat; a.why = whyFear; a.thinkAt = tick + 2; }
+      // (BIGGER HUNTERS TAKE A KILL, with its number above 0: a smaller hunter of another kind coming to a carcass this one
+      // is by is driven off with a show of size, not fought: it gives way and keeps off that carcass)
+      if (stand && threat !== null && T.killRatio > 0 && (threat.eats & B_MEAT) !== 0 && threat.k !== a.k && threat.m < a.m * T.killRatio && threat.food !== null && threat.food.meat !== undefined && (threat.state === TO_FOOD || threat.state === FEED) && Math.hypot(threat.food.x - x, threat.food.y - y) < 80) { driveOne(sim, a, threat, threat.food); a.state = IDLE; a.thinkAt = tick + 1; }
+      else if (stand && threat !== null) { a.state = FIGHT; a.target = threat; a.why = whyFear; a.thinkAt = tick + 2; }
       else if (threat !== null) { a.state = FLEE; a.threat = threat; a.why = 6; a.thinkAt = tick + 2; a.memDx = threat.x; a.memDy = threat.y; a.memDt = tick;
         // (A WARNING CALL: a herd animal that has just noticed a hunter calls, unless a herd mate close by just has)
         if (st !== FLEE && T.callsADay > 0 && g[G.herding] > 0.2 && (threat.eats & B_MEAT) !== 0 && !warnedNear(sim, a)) makeCall(sim, a, CALL_WARNING); }
@@ -675,9 +678,13 @@ function driveFromKill(sim, a, c) {
   for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
     const b = A[j]; if (b === undefined || b === a || !b.alive || b.k === a.k || b.food !== c || b.m >= lim || (b.eats & B_MEAT) === 0 || (b.state !== FEED && b.state !== TO_FOOD)) continue;
     if (Math.hypot(b.x - c.x, b.y - c.y) > R) continue;
-    b.state = FLEE; b.threat = a; b.food = null; b.target = null; b.why = 42; b.thinkAt = tick + 8; b.shunC = c; b.shunCT = tick + TPD / 2;
-    sim.tally[a.k].droveOff++; sim.tally[b.k].drivenOff++;
+    driveOne(sim, a, b, c);
   }
+}
+function driveOne(sim, a, b, c) {
+  const tick = sim.tick;
+  b.state = FLEE; b.threat = a; b.food = null; b.target = null; b.why = 42; b.thinkAt = tick + 8; b.shunC = c; b.shunCT = tick + TPD / 2;
+  sim.tally[a.k].droveOff++; sim.tally[b.k].drivenOff++;
 }
 
 // CALLS. The game's maker: "isn't it usually the male that is calling? Once we have the 3d models it would be cool to

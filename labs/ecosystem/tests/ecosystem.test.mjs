@@ -898,3 +898,15 @@ test('the run log: round five\'s columns are there and explained, and a run with
   for (const k of ['carcass_trips', 'carcass_trips_fed', 'carcass_trip_pay', 'carcass_pay_tally', 'hunts_over_carcass', 'hunts_begun_hungry', 'drove_off_kill', 'driven_off_kill', 'young_joined_hunts', 'pack_males', 'young_died_hunger_first_third', 'young_died_hunter_last_third']) assert.ok(cols.includes(k), k);
   for (const r of sim.log.rows) { assert.equal(r.length, cols.length); const i = cols.indexOf('carcass_trips'); assert.ok(r[i + 1] <= r[i], 'trips with food are some of the trips'); }
 });
+test('bigger hunters take a kill: a tyrant that would turn on a raptor coming to its carcass drives it off with a show instead (with the rule off it fights)', () => {
+  const scene = (costs) => { const sim = stage({ costs }), [x, y] = landSpot(sim, 6);
+    const c = { x, y, bank: 0, meat: 3000, kg0: 3000, lin: 0, k: 0, born: sim.tick, sick: false, len: 4, by: -1, open: true }; sim.carcasses.push(c);
+    const rex = put(sim, 'tyrant', x - 4, y, 0.5, { genes: { boldness: 0.9 } }), rap = put(sim, 'raptor', x + 8, y); c.bank = rex.bank;
+    rex.energy = rex.eMax * 0.95; rap.energy = rap.eMax * 0.3; rex.water = rap.water = 1; rex.tired = rap.tired = 0; sim.tick = 12;
+    rap.food = c; rap.state = 15; rap.tx = x; rap.ty = y; rap.thinkAt = 1e9;
+    rap.hitBy = null; rex.hitBy = rap; rex.hitAt = sim.tick;   // (the raptor brushed it: the tyrant turns on it, or with the rule drives it off)
+    let fought = false, driven = false; run(sim, 10, () => { rex.thinkAt = sim.tick; if (rex.state === 9 && rex.target === rap) fought = true; if (rap.why === 42) driven = true; return driven || fought; });
+    return { fought, driven }; };
+  const on = scene({ killRatio: 0.5 }), off = scene({});
+  assert.ok(on.driven && !on.fought, 'with the rule the raptor was driven off without a fight'); assert.ok(off.fought && !off.driven, 'without it the young tyrant turned on it');
+});
