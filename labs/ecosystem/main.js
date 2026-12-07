@@ -358,7 +358,7 @@ function showTraits(fresh) {
 
 // ---- the run log: one row a year for each kind; any column as a chart, and the whole log to copy ----
 let logChart = null, logSel = null, logNote = null, logCol = 'n';
-const LOG_GROUPS = [['Numbers', /^(n|young|grown|old|eggs|hatched)$/], ['Deaths, by cause and age', /^died_/], ['Hunting', /^(hunts|hungry_|killed_)/], ['Food, water and where they stand', /^(food_|meat_|going_|days_|plants_|water_|moved_|starving_)/], ['Genes: the average', /^avg_/], ['Genes: the spread', /^spread_/]];
+const LOG_GROUPS = [['Numbers', /^(n|young|grown|old|eggs|hatched)$/], ['Deaths, by cause and age', /^died_/], ['Hunting', /^(hunts|hungry_|killed_)/], ['Food, water and where they stand', /^(food_|meat_|going_|days_|plants_|water_|moved_|starving_)/], ['Finding a mate', /^(matings|wait_|ready_|nests_)/], ['Genes: the average', /^avg_/], ['Genes: the spread', /^spread_/]];
 const plainCol = (k) => k.replace(/^avg_|^spread_/, '').replace(/_/g, ' ');
 builders.log = (body) => {
   const sec = el('div', 'cw-sec'), pickRow = el('div', 'cw-slider'); logSel = el('select'); logSel.setAttribute('aria-label', 'What to chart'); logSel.style.width = 'auto'; logSel.style.maxWidth = '100%';
