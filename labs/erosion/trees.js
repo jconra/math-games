@@ -115,7 +115,11 @@ export function makeFlora(G) {
     counts.drawn = 0; counts.triangles = 0; counts.calls = 0;
     if (!list || !list.length || !kinds || !kinds.length) return;
     ready(); fill(list, kinds); counts.ready = true;
-    const R = FLORA_REACH[o.floraReach] || FLORA_REACH.normal;
+    // (the reach grows with the land, so a big land keeps its trees when seen whole from the home view: the far limit is
+    // at least 0.6, 1.6 or 2.5 land-widths for near, normal and far; without this an island 4 km wide showed no tree
+    // at all from the air)
+    const Rb = FLORA_REACH[o.floraReach] || FLORA_REACH.normal, widths = { near: 0.6, normal: 1.6, far: 2.5 }[o.floraReach] || 1.6;
+    const far = Math.max(Rb.far, widths * (o.L || 0)), R = { near: far * Rb.near / Rb.far, far };
     gl.useProgram(prog.p);
     for (const id of kinds) {
       const m = meshes.get(id); if (!m || !m.count) continue;

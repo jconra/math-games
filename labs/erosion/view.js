@@ -746,7 +746,7 @@ export function makeView(G) {
     // the trees (shaded and albedo views, the baked land only)
     // (the Flora Library's trees, when the land asks for them: the file that draws them is fetched the first time)
     const real = !!(o.flora && o.floraKinds && o.floraKinds.length && d.baked && d.trees && o.showTrees);
-    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=1').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
+    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=2').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
     floraStats = { on: real, loading: real && !floraMod, trees: 0, triangles: 0, calls: 0 };
     if (real && floraMod && (o.mode === 0 || o.mode === 1)) { floraMod.draw(d.trees, o.floraKinds, d, o, sun, setU); floraStats = { on: true, loading: false, ...floraMod.stats() }; }
     trees(d.baked && d.trees && o.showTrees && !real ? d.trees : null);
