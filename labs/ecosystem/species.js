@@ -17,12 +17,12 @@ import { sizeFor } from './costs.js';
 // (horns, spikes and claws never regrow; teeth do: dinosaurs replaced their teeth all their lives)
 export const WEAPONS = {
   kick: { name: 'a kick', deals: { ribs: 0.3, jaw: 0.15 }, lost: false },
-  horns: { name: 'horns', deals: { bleed: 0.8, ribs: 0.15 }, lost: true },
-  claws: { name: 'claws', deals: { bleed: 0.9 }, lost: true },
+  horns: { name: 'horns', deals: { bleed: 0.8, ribs: 0.15 }, lost: true, one: 'horn' },
+  claws: { name: 'claws', deals: { bleed: 0.9 }, lost: true, one: 'claw' },
   teeth: { name: 'teeth', deals: { bleed: 0.8 }, lost: false },
   bigbite: { name: 'a huge bite', deals: { bleed: 0.5, leg: 0.2, ribs: 0.25, jaw: 0.05 }, lost: false },
   club: { name: 'a tail club', deals: { leg: 0.55, jaw: 0.15, ribs: 0.25 }, lost: false },
-  spikes: { name: 'tail spikes', deals: { bleed: 0.7, leg: 0.2 }, lost: true },
+  spikes: { name: 'tail spikes', deals: { bleed: 0.7, leg: 0.2 }, lost: true, one: 'tail spike' },
   tailwhip: { name: 'a tail lash', deals: { ribs: 0.6, leg: 0.2 }, lost: false },
   headbutt: { name: 'a head-butt', deals: { ribs: 0.5, jaw: 0.25 }, lost: false },
   beak: { name: 'a beak', deals: { bleed: 0.5 }, lost: false },

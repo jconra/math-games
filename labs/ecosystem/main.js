@@ -315,7 +315,7 @@ function showCard() {
   const h = c.hurt, ills = [];
   if (h.bleed) ills.push('a bleeding wound'); if (h.leg > 0) ills.push('a broken leg (about ' + Math.ceil(h.leg) + ' days to mend): it limps'); if (h.jaw > 0) ills.push('a broken jaw (about ' + Math.ceil(h.jaw) + ' days): it can hardly eat');
   if (h.ribs > 0) ills.push('broken ribs (about ' + Math.ceil(h.ribs) + ' days): short of breath'); if (h.wound > 0) ills.push('an infected wound (' + (h.wound > 0.6 ? 'bad' : h.wound > 0.3 ? 'worsening' : 'mild') + ')');
-  if (h.sick > 0) ills.push('the sickness (' + Math.ceil(h.sick) + ' more days)'); if (h.limp) ills.push('a limp for life from a leg that mended badly'); if (h.lost) ills.push('a broken ' + (WEAPONS[sp.weapon].name.replace(/^an? /, '')) + ' that will not regrow');
+  if (h.sick > 0) ills.push('the sickness (' + Math.ceil(h.sick) + ' more days)'); if (h.limp) ills.push('a limp for life from a leg that mended badly'); if (h.lost) ills.push('a broken ' + (WEAPONS[sp.weapon].one || 'weapon') + ' that will not regrow');
   if (h.worms > 0.15) ills.push('parasites (' + (h.worms > 0.6 ? 'a heavy load' : h.worms > 0.35 ? 'a middling load' : 'a light load') + ')');
   const ill = el('div', 'cw-note'); ill.textContent = (ills.length ? 'Wrong with it: ' + ills.join('; ') + '.' : 'Nothing wrong with it.') + (h.immune ? ' It has had the sickness and cannot catch it again for a while.' : '') + (h.scars ? ' Old injuries: ' + h.scars + '.' : ''); cardEl.append(ill);
   const f = c.fam, fam = el('div', 'cw-note'); fam.textContent = 'Family: ' + (f.gen === 0 ? 'one of the first of this run' : 'generation ' + f.gen + ', mother #' + f.mom + ', father #' + f.dad) + (f.withMom ? '; still at its mother\'s side' : '')
