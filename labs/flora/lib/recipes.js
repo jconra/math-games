@@ -78,10 +78,10 @@ const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees
     { tag: 'trunk', len: o.height * 0.34, r0: o.height * 0.03, r1: o.height * 0.022, flare: 1.7, segs: 4, strength: 0.25, wander: 0.08, lean: [0, 0.12] },
     { tag: 'limb', on: 'trunk', n: o.limbs ?? 7, place: 'random', t: [0.6, 1], el: o.el || [0.3, 1.2], len: [o.height * 0.38, o.height * 0.58], r0: o.height * 0.015, r1: o.height * 0.005, segs: 5, strength: 0.1, wander: 0.26, level: 1, keep: true },
     { tag: 'sub', on: 'limb', n: 5, place: 'random', t: [0.25, 1.0], spread: 0.9, lift: 0.3, len: [o.height * 0.16, o.height * 0.3], rOf: 0.55, r1: o.height * 0.002, segs: 3, strength: 0.12, wander: 0.25, level: 2 },
-    { tag: 'twig', on: 'sub', n: 3, even: true, t: [0.3, 1.0], spread: 0.95, lift: 0.25, len: [o.height * 0.08, o.height * 0.16], rOf: 0.6, r1: o.height * 0.001, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
+    { tag: 'twig', on: 'sub', n: o.twigs ?? 3, even: true, t: [0.3, 1.0], spread: 0.95, lift: 0.25, len: [o.height * 0.08, o.height * 0.16], rOf: 0.6, r1: o.height * 0.001, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
   ],
   foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.9 }, { tag: 'sub', t: 1 }, { tag: 'limb', t: 1, s: 1.1 }], apart: 0.4 * o.height / 5, r: [o.height * 0.06, o.height * 0.09], count: 6, byRadius: o.height * 0.08, size: o.height * 0.07, flat: 0.8, cells: o.cells || ['round', 'round', 'bush2'], backing: false }],
-  flowers: { flower: o.flower, on: ['twig', 'sub', 'limb'], share: o.share ?? 1, leaves: o.leaves ?? 0.1, along: o.along ?? 3, count: o.count ?? 5, puff: o.puff ?? 0.046, card: o.card ?? 0.07, per: o.per ?? 2, bunch: 1.6, as: o.as, size: o.flowerSize ?? 1, stemWood: o.stemWood } });
+  flowers: { flower: o.flower, on: ['twig', 'sub', 'limb'], share: o.share ?? 1, leaves: o.leaves ?? 0.1, along: o.along ?? 6, gap: o.gap ?? 0.16, count: o.count ?? 3, puff: o.puff ?? 0.02, card: o.card ?? 0.034, per: o.per ?? 2, bunch: o.bunch ?? 1.6, out: o.out, as: o.as, size: o.flowerSize ?? 1, stemWood: o.stemWood } });
 
 export const RECIPES = [
   // ---------------------------------------------------------------- broadleaf trees
@@ -376,8 +376,8 @@ export const RECIPES = [
   bush({ id: 'roseBush', label: 'Rose bush', height: 1.3, leaf: { a: '#1d3a18', b: '#3f6c2e', c: TWIG }, cells: ['roseLeaf', 'roseLeaf', 'bush'], flower: 'rose', share: 0.45, per: 2 }),
   bush({ id: 'wildRose', label: 'Wild rose', height: 1.6, spread: 1.15, sag: [0.05, 0.14], leaf: { a: '#2c4a1a', b: '#588030', c: TWIG }, cells: ['roseLeaf', 'bush', 'bush2'], wood: { bark: 'oak', a: '#3a2420', b: '#7a4a40' }, flower: 'wildRose', share: 0.8, per: 3 }),
   blossomTree({ id: 'cherry', label: 'Cherry in blossom', height: 6.5, spread: 1.1, wood: { bark: 'birch', a: '#4a2e2a', b: '#8a6a5a' }, leaf: { a: '#4a6a1c', b: '#86a83a', c: TWIG }, flower: 'cherry', leaves: 0.06 }),          // (dark bark with pale bands; white; the leaves hardly out)
-  blossomTree({ id: 'apple', label: 'Apple in blossom', height: 4.6, spread: 1.25, el: [0.2, 0.95], wood: { bark: 'oak', a: '#3a302a', b: '#7a6a5c' }, leaf: { a: '#467a22', b: '#8cc23e', c: TWIG }, flower: 'apple', share: 0.9, along: 2, leaves: 0.4, stemWood: GREEN }),          // (pink and white among young leaves)
-  blossomTree({ id: 'magnolia', label: 'Magnolia', height: 5.5, spread: 1.05, wood: { bark: 'birch', a: '#56524b', b: '#3c3832' }, leaf: { a: '#2c5a20', b: '#5c8a38', c: TWIG }, cells: ['round', 'round', 'round'], flower: 'magnolia', share: 1, per: 3, leaves: 0.02 }),          // (big pink goblets on bare grey branches: it flowers before its leaves)
+  blossomTree({ id: 'apple', label: 'Apple in blossom', height: 4.6, spread: 1.25, el: [0.2, 0.95], wood: { bark: 'oak', a: '#3a302a', b: '#7a6a5c' }, leaf: { a: '#467a22', b: '#8cc23e', c: TWIG }, flower: 'apple', share: 0.9, along: 4, gap: 0.22, leaves: 0.4, stemWood: GREEN }),          // (pink and white among young leaves)
+  blossomTree({ id: 'magnolia', label: 'Magnolia', height: 5.5, spread: 1.05, wood: { bark: 'birch', a: '#56524b', b: '#3c3832' }, leaf: { a: '#2c5a20', b: '#5c8a38', c: TWIG }, cells: ['round', 'round', 'round'], flower: 'magnolia', share: 1, per: 2, out: 0.55, bunch: 1.0, twigs: 6, leaves: 0.02 }),          // (big pink goblets on bare grey branches: it flowers before its leaves)
 ];
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
 // Leaf colours measured against the reference photographs (kept outside the repository; reference/flora/MEASURES.md):

@@ -646,6 +646,36 @@ function flowerTop(g, rand, x, y, r, o = {}) {
   }
   g.restore();
 }
+// a rose from above, painted to be looked at close (the Garden rose is this picture at every tier): broad outer petals
+// that open out with their rims rolled back and lit, rings inside them smaller and more upright, each casting a shadow on
+// the one below, and at the heart the petals still wrapped round each other in a tight swirl
+function roseTop(g, rand, x, y, R) {
+  g.save(); g.translate(x, y); g.lineCap = 'round';
+  g.fillStyle = enc(0.2, 0.0); g.beginPath(); g.arc(0, 0, R * 0.98, 0, TAU); g.fill();          // (the shadow down between the outer petals)
+  const rings = [[5, 1.0, 0.0], [5, 0.8, 0.6], [4, 0.6, 1.4], [4, 0.45, 2.1]];
+  rings.forEach(([n, k, turn], ri) => {
+    const r = R * k, a0 = turn + rand() * 0.4;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i + (rand() - 0.5) * 0.25) / n * TAU, hw = r * Math.sin(Math.PI / n) * 1.35;
+      g.save(); g.rotate(a);
+      g.fillStyle = enc(0.14, 0, 0, 0.55); g.beginPath(); g.ellipse(r * 0.52, hw * 0.12, r * 0.5, hw * 1.02, 0, 0, TAU); g.fill();          // (its shadow on the petal below)
+      const gr = g.createRadialGradient(0, 0, r * 0.1, 0, 0, r); gr.addColorStop(0, enc(0.24, 0.0)); gr.addColorStop(0.55, enc(0.44 + ri * 0.03, 0.45)); gr.addColorStop(0.9, enc(0.6 + ri * 0.02, 0.95)); gr.addColorStop(1, enc(0.5, 0.8));
+      g.fillStyle = gr; g.beginPath(); g.moveTo(r * 0.05, 0); g.bezierCurveTo(r * 0.3, -hw * 1.2, r * 0.98, -hw * 1.05, r, 0); g.bezierCurveTo(r * 0.98, hw * 1.05, r * 0.3, hw * 1.2, r * 0.05, 0); g.closePath(); g.fill();
+      g.strokeStyle = enc(0.72, 1, 0, 0.75); g.lineWidth = Math.max(1, r * 0.06); g.beginPath(); g.ellipse(0, 0, r * 0.94, r * 0.94, 0, -Math.PI / n * 0.8, Math.PI / n * 0.8); g.stroke();          // (the rim rolled back, catching the light)
+      g.strokeStyle = enc(0.3, 0.2, 0, 0.35); g.lineWidth = Math.max(0.7, r * 0.02); for (let v = -2; v <= 2; v++) { g.beginPath(); g.moveTo(r * 0.2, 0); g.quadraticCurveTo(r * 0.55, v * hw * 0.25, r * 0.85, v * hw * 0.4); g.stroke(); }          // (faint veins)
+      g.restore();
+    }
+  });
+  // the heart: petals still wrapped, as crescents round a dark middle, each turned on from the last
+  for (let k = 0; k < 9; k++) {
+    const rr = R * (0.33 - k * 0.032), a = k * 2.4 + rand() * 0.3, span = 2.6 + rand() * 0.8;
+    g.strokeStyle = enc(0.16, 0, 0, 0.7); g.lineWidth = Math.max(1, R * 0.05); g.beginPath(); g.arc(R * 0.012, R * 0.012, rr, a, a + span); g.stroke();
+    g.strokeStyle = enc(0.5 + k * 0.012, 0.8 - k * 0.04); g.lineWidth = Math.max(1, R * 0.045); g.beginPath(); g.arc(0, 0, rr, a, a + span); g.stroke();
+    g.strokeStyle = enc(0.68, 1, 0, 0.6); g.lineWidth = Math.max(0.6, R * 0.014); g.beginPath(); g.arc(0, 0, rr + R * 0.018, a + 0.3, a + span - 0.2); g.stroke();
+  }
+  g.fillStyle = enc(0.14, 0); g.beginPath(); g.arc(0, 0, R * 0.04, 0, TAU); g.fill();
+  g.restore();
+}
 // a twig's worth of blossom: open flowers crowding each other, the back ones in shade, a few buds at the rim (the buds
 // are the petal's foot colour: deep pink on an apple), clear sky between. Nothing crosses the cell's edge.
 function blossomPaint(g, rand, w, h, low, o = {}) {
@@ -778,8 +808,7 @@ function petals2Paint(g, rand, w, h) {
     over: (cx, foot, top, L, hw) => { for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 1.0, len = L * (0.42 + 0.16 * Math.cos(a * 2)); g.strokeStyle = enc(0.14, 1, 0, 0.9); g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.sin(a) * L * 0.12, foot - L * 0.14); g.lineTo(cx + Math.sin(a) * len, foot - len); g.stroke(); } } });
   // a five-petal flower from above, a rose from above, a pompom from above: one card of these is a whole head when it is small on the screen
   flowerTop(g, rand, cw * 3.5, ch * 0.5, cw * 0.46, { n: 5, notch: true, lum: 0.6, mid: 0.2, dots: 12, squash: 1 });
-  for (let ring = 0; ring < 5; ring++) flowerTop(g, rand, cw * 0.5, ch * 1.5, cw * 0.46 * (1 - 0.19 * ring), { n: 8 - ring, wide: 1.55, lum: 0.62 * (1 - 0.1 * ring), middle: false, squash: 1 });
-  g.fillStyle = enc(0.26, 0.05); g.beginPath(); g.arc(cw * 0.5, ch * 1.5, cw * 0.035, 0, TAU); g.fill();
+  roseTop(g, rand, cw * 0.5, ch * 1.5, cw * 0.47);
   for (let ring = 0; ring < 5; ring++) { const n = 15 - ring * 3, rr = cw * 0.45 * (1 - 0.2 * ring), a0 = rand() * TAU;          // the pompom: rings of ruffled petal ends, deeper between them
     for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU, x = cw * 3.5 + Math.cos(a) * rr * 0.72, y = ch * 1.5 + Math.sin(a) * rr * 0.72, pr = rr * (ring === 4 ? 0.5 : 0.36);
       g.fillStyle = enc(0.3 + 0.03 * ring, 0.1); g.beginPath(); g.ellipse(x, y, pr * 1.12, pr * 0.92, a, 0, TAU); g.fill();
