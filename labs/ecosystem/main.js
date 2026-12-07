@@ -2,18 +2,18 @@
 // on their genes, and the experiment is whether plant eaters and meat eaters can stay in balance. It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=8';
-import { makeView, drawBody, skin } from './draw.js?v=8';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=8';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=8';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=8';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=8';
-import { WHY, CAUSES } from './behaviour.js?v=8';
-import { TPD, DPY, TPY } from './world.js?v=8';
-import { logCsv } from './runlog.js?v=8';
-import { TABLE, tableWith, bodyOf } from './costs.js?v=8';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=8';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=8';
+import { makeMenus } from './windows.js?v=9';
+import { makeView, drawBody, skin } from './draw.js?v=9';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=9';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=9';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=9';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=9';
+import { WHY, CAUSES } from './behaviour.js?v=9';
+import { TPD, DPY, TPY } from './world.js?v=9';
+import { logCsv } from './runlog.js?v=9';
+import { TABLE, tableWith, bodyOf } from './costs.js?v=9';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=9';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=9';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -32,11 +32,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=8');
+  const { makeEngine } = await import('./engine.js?v=9');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js?v=8', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=9', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -358,7 +358,7 @@ function showTraits(fresh) {
 
 // ---- the run log: one row a year for each kind; any column as a chart, and the whole log to copy ----
 let logChart = null, logSel = null, logNote = null, logCol = 'n';
-const LOG_GROUPS = [['Numbers', /^(n|young|grown|old|eggs|hatched)$/], ['Deaths, by cause and age', /^died_/], ['Hunting', /^(hunts|hungry_|killed_)/], ['Food, water and where they stand', /^(food_|meat_|going_|days_|plants_|water_|moved_|starving_)/], ['Finding a mate', /^(matings|wait_|ready_|nests_)/], ['Genes: the average', /^avg_/], ['Genes: the spread', /^spread_/]];
+const LOG_GROUPS = [['Numbers', /^(n|young|grown|old|eggs|hatched)$/], ['Deaths, by cause and age', /^died_/], ['Hunting', /^(hunts|hungry_|killed_)/], ['Food, water and where they stand', /^(food_|meat_|going_|days_|plants_|water_|moved_|starving_)/], ['Finding a mate', /^(matings|wait_|ready_|nests_)/], ['Herds on the move', /^(herd_|set_offs|followed)/], ['Genes: the average', /^avg_/], ['Genes: the spread', /^spread_/]];
 const plainCol = (k) => k.replace(/^avg_|^spread_/, '').replace(/_/g, ' ');
 builders.log = (body) => {
   const sec = el('div', 'cw-sec'), pickRow = el('div', 'cw-slider'); logSel = el('select'); logSel.setAttribute('aria-label', 'What to chart'); logSel.style.width = 'auto'; logSel.style.maxWidth = '100%';

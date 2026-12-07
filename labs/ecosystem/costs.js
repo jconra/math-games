@@ -12,8 +12,8 @@
 //   - sharp senses, caution and a keen nose all cost feeding time or brain food.
 // Each rule is a small function here, used by the simulation, by the lab's species sheet and by the tests (which show
 // each rule failing when its number in the table is switched off).
-import { G } from './traits.js?v=8';
-import { TPD } from './world.js?v=8';
+import { G } from './traits.js?v=9';
+import { TPD } from './world.js?v=9';
 
 // ---- THE TABLE: [key, value, lowest, highest, step, name, description] in groups ----
 export const TABLE = [

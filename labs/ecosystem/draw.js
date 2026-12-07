@@ -3,9 +3,9 @@
 // group that has drifted long-necked and pale looks it on the map. A species' record only says how many legs it walks
 // on, how wide its body is, and what it wears (frill and horns, plates, a club, a crest, a sail, wings).
 // The view: `cam.x, cam.y` is the map point at the middle of the screen, `cam.s` how many screen pixels a map unit is.
-import { SPECIES } from './species.js?v=8';
-import { STRIDE } from './animals.js?v=8';
-import { PALETTE } from './charts.js?v=8';
+import { SPECIES } from './species.js?v=9';
+import { STRIDE } from './animals.js?v=9';
+import { PALETTE } from './charts.js?v=9';
 
 const skinCache = new Map();
 // (skin colour from the three colour genes; `shade` darker or lighter for legs, stripes and the things it wears)

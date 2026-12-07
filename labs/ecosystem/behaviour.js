@@ -8,12 +8,12 @@
 //   guard it and the young as far as their parental care goes; the young grow by what they eat; everything dies of
 //   something (old age, hunger, thirst, a hunter, a fight), and the lab counts which.
 // Injuries, sickness and parasites are health.js; this file only asks it what a blow did.
-import { G } from './traits.js?v=8';
-import { TPD, TPY, CELL, DEEP, FORD, POND, LOW, FISH } from './world.js?v=8';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING } from './animals.js?v=8';
-import { inherit, distance } from './genetics.js?v=8';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=8';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER } from './runlog.js?v=8';
+import { G } from './traits.js?v=9';
+import { TPD, TPY, CELL, DEEP, FORD, POND, LOW, FISH } from './world.js?v=9';
+import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING } from './animals.js?v=9';
+import { inherit, distance } from './genetics.js?v=9';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=9';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER } from './runlog.js?v=9';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -32,7 +32,7 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'a hunter is close', 'the herd is running', 'it is bold and armed, so it stands its ground', 'it is defending its young', 'it picked prey it can catch and overpower', 'its pack is hunting',
   'it smells a carcass', 'it is fed and ready to breed', 'it is young and stays by its mother', 'it has strayed from the herd', 'it has a nest to guard', 'the feeding here is thin',
   'it is setting out to find ground of its own', 'a rival is on its ground', 'it was driven off', 'it is standing by a herd mate under attack', 'it has eaten its fill', 'it remembers water this way',
-  'it remembers better feeding this way', 'it smells a nest to raid', 'it is out of breath', 'it lost its prey', 'it is hungry and looking for prey', 'it is following the scent of a herd', 'it is taking food back to its young'];
+  'it remembers better feeding this way', 'it smells a nest to raid', 'it is out of breath', 'it lost its prey', 'it is hungry and looking for prey', 'it is following the scent of a herd', 'it is taking food back to its young', 'it is following a herd mate to new ground'];
 
 export function makeGrid(sim) {
   const w = sim.world, gw = Math.ceil(w.width / BUCKET), gh = Math.ceil(w.height / BUCKET);
@@ -153,6 +153,8 @@ function think(sim, a) {
 
   // -- look around: who is near, who is dangerous, who is prey, who is a mate, where the herd is --
   a.shun = null; let shunD = 1e9;
+  // (its standing as one to follow to new ground: a roamer, the older and the better at remembering the more so)
+  const myS = g[G.roaming] * (0.5 + Math.min(1, (tick - a.born) / a.lifeSteps)) * (0.5 + g[G.memory]); let lead = null, leadS = myS;
   let turned = false, threat = null, threatD = 1e9, threatU = 0, prey = null, preyS = -1e9, mate = null, mateS = -1e9, herdN = 0, hx = 0, hy = 0, runner = null, rival = null, rivalD = 1e9, defend = null, nearD = 1e9, nearX = 0, nearY = 0;
   const bx0 = Math.max(0, ((x - R) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((x + R) / BUCKET) | 0), by0 = Math.max(0, ((y - R) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((y + R) / BUCKET) | 0);
   // (nearest first, ring by ring; only when the map is packed far beyond what the land can feed does it stop early,
@@ -171,6 +173,7 @@ function think(sim, a) {
     if (b.lin === a.lin) {
       if (d < HERD_R) {
         herdN++; hx += b.x; hy += b.y;
+        if (herds && tick - b.leadT < 24 && b.leadS > leadS) { lead = b; leadS = b.leadS; }   // (a herd mate with more standing has just set off for new ground)
         if (d < nearD) { nearD = d; nearX = b.x; nearY = b.y; }
         // (a herd mate running from a hunter IT has noticed, and that hunter not far from here either: one that is
         // only running because others ran does not count, or a herd would stampede for ever)
@@ -363,7 +366,7 @@ function think(sim, a) {
       a.pace = TROT;
       break;
     case 3: a.state = REST; a.why = whyRest; a.thinkAt = tick + 5; break;
-    case 4: feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nose, cellsToWater, wd, hunting && prevT === prey, see); break;
+    case 4: feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nose, cellsToWater, wd, hunting && prevT === prey, see, lead, myS); break;
     case 5:
       if (mate !== null) { a.state = COURT; a.target = mate; a.why = 13; a.pace = BRISK; }
       else { a.state = SEEK; a.why = 13; roam(sim, a, herdN > 0 ? hx : a.homeX, herdN > 0 ? hy : a.homeY, 160); }
@@ -402,8 +405,11 @@ function roam(sim, a, cx, cy, r) {
   a.tx = a.x; a.ty = a.y; a.pace = WALK;
 }
 
+// (it sets off for new ground: for a day or so, herd mates with less standing may follow it; the log counts the times a herd was there to follow)
+function setOff(sim, a, herdN, myS) { a.leadT = sim.tick; a.leadS = myS; if (herdN >= 4) sim.tally[a.k].setOffs++; }
+
 // ---- hungry: a carcass, a hunt, a nest to raid, fish, or the best feeding it can find ----
-function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nose, cellsToWater, wd, sameHunt, see) {
+function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nose, cellsToWater, wd, sameHunt, see, lead, myS) {
   const T = sim.T, w = sim.world, g = a.g, tick = sim.tick, rng = sim.rng, hunter = (a.eats & B_MEAT) !== 0;
   // (a carcass is the easy meal, unless it is already closing on something)
   if (carc !== null && !(sameHunt && a.state === CHASE && preyS > T.huntBar)) { a.food = carc; a.state = carcD < a.reachD + 4 ? FEED : TO_FOOD; a.tx = carc.x; a.ty = carc.y; a.why = 12; a.pace = TROT; return; }
@@ -433,22 +439,36 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     if (best > a.memFv || tick - a.memFt > TPD * (2 + 20 * g[G.memory])) { a.memFx = a.x; a.memFy = a.y; a.memFv = best; a.memFt = tick; }
     // (it stays while the patch still gives most of the best feeding it remembers, and moves on before the patch is
     // bare: real grazers leave a patch when it yields less than they have come to expect)
-    if (best >= Math.max(0.1, 0.6 * a.memFv)) { a.state = GRAZE; a.fc = bc; a.why = 1; return; }
-    const lean = sim.S.balance.herds && herdN > 0 ? g[G.herding] * 0.0012 : 0, d0 = lean > 0 ? Math.hypot(hx - a.x, hy - a.y) : 0, far0 = Math.max(3, Math.min(10, Math.round(Math.max(see, nose) / CELL * 0.6)));
-    let fbest = best * 1.25, fc = -1;
+    // (ROAMING, a gene of its own: how readily it leaves thinning ground and how far it goes for better. A middling
+    // roamer leaves a patch that gives under three fifths of the best feeding it remembers; the keenest at four
+    // fifths; a stayer hangs on until two fifths. The cost is what walking burns, feeding time lost, and distance from
+    // water and from the herd's eyes)
+    const roamK = 0.5 + g[G.roaming];
+    // (LED BY A ROAMER: a herd mate with more standing has set off for new ground. An animal whose own patch has
+    // thinned below what it remembers goes with it, by its Herding; the ones still feeding well stay, so a herd on
+    // ground that cannot feed all of it splits, part following the roamer away)
+    if (lead !== null && a.askT !== lead.leadT && best < a.memFv && sim.S.balance.herds) {
+      a.askT = lead.leadT;
+      if (rng.next() < g[G.herding]) { a.state = TO_FOOD; a.tx = Math.max(4, Math.min(w.width - 4, lead.tx + (rng.next() - 0.5) * 50)); a.ty = Math.max(4, Math.min(w.height - 4, lead.ty + (rng.next() - 0.5) * 50)); a.why = 31; a.pace = TROT; a.leadT = lead.leadT; a.leadS = myS; sim.tally[a.k].follows++; return; }
+    }
+    if (best >= Math.max(0.1, (0.4 + 0.4 * g[G.roaming]) * a.memFv)) { a.state = GRAZE; a.fc = bc; a.why = 1; return; }
+    // (a herd animal leans toward the herd when it picks where to feed next; a roamer less so, a stayer more)
+    const lean = sim.S.balance.herds && herdN > 0 ? g[G.herding] * 0.0012 * (1.5 - g[G.roaming]) : 0, d0 = lean > 0 ? Math.hypot(hx - a.x, hy - a.y) : 0, far0 = Math.max(3, Math.min(15, Math.round(Math.max(see, nose) / CELL * 0.6 * roamK)));
+    let fbest = best * 1.25, fc = -1, fring = 0;
     for (let ring = 0; ring < 2; ring++) {
       const far = ring === 0 ? 3 : far0; if (ring === 1 && far0 <= 3) break;
       for (let k = 0; k < 16; k++) {
         const nx = cx + Math.round(DX16[k] * far), ny = cy + Math.round(DY16[k] * far); if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue;
         const nc = ny * w.W + nx; if (w.type[nc] === DEEP || w.type[nc] === FORD || (w.bank[nc] !== a.bank && a.bank !== 2)) continue;
         let v = foodAt(sim, a, nc) * (0.85 + 0.3 * rng.next()) * (ring === 0 ? 1 : 0.9); if (lean > 0) v += (d0 - Math.hypot(hx - (nx + 0.5) * CELL, hy - (ny + 0.5) * CELL)) * lean;
-        if (v > fbest) { fbest = v; fc = nc; }
+        if (v > fbest) { fbest = v; fc = nc; fring = ring; }
       }
     }
+    if (fc >= 0 && fring === 1) setOff(sim, a, herdN, myS);   // (a far patch: it is setting off, and herd mates may follow)
     if (fc >= 0) { a.state = TO_FOOD; a.tx = (fc % w.W + 0.25 + 0.5 * rng.next()) * CELL; a.ty = (((fc / w.W) | 0) + 0.25 + 0.5 * rng.next()) * CELL; a.why = 17; a.pace = TROT; return; }
     if (best > 0.03) { a.state = GRAZE; a.fc = bc; a.why = 1; return; }
     // nothing near: the best place it remembers, or strike out
-    if (a.memFx >= 0 && a.memFv > 0.2 && Math.abs(a.memFx - a.x) + Math.abs(a.memFy - a.y) > 40) { a.state = TO_FOOD; a.tx = a.memFx; a.ty = a.memFy; a.why = 24; a.pace = BRISK; a.memFv *= 0.7; return; }
+    if (a.memFx >= 0 && a.memFv > 0.2 && Math.abs(a.memFx - a.x) + Math.abs(a.memFy - a.y) > 40) { a.state = TO_FOOD; a.tx = a.memFx; a.ty = a.memFy; a.why = 24; a.pace = BRISK; a.memFv *= 0.7; setOff(sim, a, herdN, myS); return; }
   }
   // (a hunter with nothing in sight prowls, half the time toward the nearest water, where the hunted must come to drink)
   a.state = SEEK; a.why = hunter ? 28 : 17;
@@ -457,7 +477,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
   else if (hunter && (sim.S.balance.scent ? trail(sim, a, nose) : scent(sim, a, nose))) { a.why = 29; if (hunger > 0.4) a.pace = TROT; a.thinkAt = tick + (sim.S.balance.scent ? 4 : 8); return; }
   else if (hunter && near >= 0 && cellsToWater > 4 && rng.next() < 0.5) roam(sim, a, (near % w.W + 0.5) * CELL, (((near / w.W) | 0) + 0.5) * CELL, 80);
   // (a lone hunter ranges far, and farther the hungrier it is; a pack keeps to its own ground and stays together)
-  else roam(sim, a, a.x * 0.7 + a.homeX * 0.3, a.y * 0.7 + a.homeY * 0.3, hunter ? 260 + (1 - g[G.herding]) * (300 + 400 * hunger) : 260);
+  else { roam(sim, a, a.x * 0.7 + a.homeX * 0.3, a.y * 0.7 + a.homeY * 0.3, hunter ? 260 + (1 - g[G.herding]) * (300 + 400 * hunger) : 260 * (0.5 + g[G.roaming])); if (!hunter) setOff(sim, a, herdN, myS); }
   if (hunter && hunger > 0.5 && g[G.herding] < 0.5) a.pace = TROT;
   a.thinkAt = tick + 8;
 }
@@ -744,7 +764,7 @@ function daily(sim, a) {
   const T = sim.T, tick = sim.tick, rng = sim.rng, g = a.g, e = a.energy / a.eMax;
   // (the run log: where it stood today, how far it walked, how long since it drank, whether it is going hungry)
   { const Y = sim.tally[a.k], w = sim.world, c = a.cell, wdv = w.water().d[c];
-    Y.days++; Y.need += a.restStep * TPD; Y.sinceDrink += (tick - a.drankAt) / TPD; Y.moved += a.odo; a.odo = 0; if (wdv < 1e6) Y.waterD += wdv * CELL;
+    Y.days++; Y.herdSum += a.herdN; Y.need += a.restStep * TPD; Y.sinceDrink += (tick - a.drankAt) / TPD; Y.moved += a.odo; a.odo = 0; if (wdv < 1e6) Y.waterD += wdv * CELL;
     if (w.cap[0][c] > 0) Y.lowHere += w.amt[0][c] / w.cap[0][c]; if (w.cap[1][c] > 0) Y.shrubHere += w.amt[1][c] / w.cap[1][c];
     if (e < 0.3) { Y.hungryDays++; if ((a.eats & B_MEAT) === 0 && (a.id & 3) === 0) richNear(sim, a, Y); } }
   if (a.grow < 1) {
@@ -780,7 +800,7 @@ function grownUp(sim, a) {
     a.wx = Math.max(10, Math.min(w.width - 10, fx + side * (200 + 300 * rng.next()))); a.wy = Math.max(10, Math.min(w.height - 10, (fy + 0.5) * CELL + (rng.next() - 0.5) * 300));
     a.homeX = a.wx; a.homeY = a.wy; a.pace = BRISK; a.until = tick + TPD * 12; a.thinkAt = tick + 6;
   } else {
-    const ang = rng.next() * 6.283, far = 250 + 350 * rng.next();
+    const ang = rng.next() * 6.283, far = (250 + 350 * rng.next()) * (0.5 + g[G.roaming]);   // (a roamer settles farther from where it hatched)
     let hx = a.x + Math.cos(ang) * far, hy = a.y + Math.sin(ang) * far;
     hx = Math.max(10, Math.min(w.width - 10, hx)); hy = Math.max(10, Math.min(w.height - 10, hy));
     const c = w.cellAt(hx, hy); if (w.type[c] === DEEP || (w.bank[c] !== a.bank && a.bank !== 2)) return;

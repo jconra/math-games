@@ -1,22 +1,22 @@
 // The Ecosystem Lab's rules, checked without a browser.   nice -n 10 node --test labs/ecosystem/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSim } from '../sim.js?v=8';
-import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=8';
-import { settingsWith } from '../settings.js?v=8';
-import { makeRng } from '../rng.js?v=8';
-import { TRAITS, NT, NG, G } from '../traits.js?v=8';
-import { SPECIES, genesOf } from '../species.js?v=8';
-import { founder, inherit, distance } from '../genetics.js?v=8';
-import { tableWith } from '../costs.js?v=8';
-import * as C from '../costs.js?v=8';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=8';
-import { CAUSES } from '../behaviour.js?v=8';
-import { kindIndex } from '../species.js?v=8';
-import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=8';
-import { findSplit, yearly } from '../lineage.js?v=8';
-import { CELL } from '../world.js?v=8';
-import { logCsv, logColumns } from '../runlog.js?v=8';
+import { makeSim } from '../sim.js?v=9';
+import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=9';
+import { settingsWith } from '../settings.js?v=9';
+import { makeRng } from '../rng.js?v=9';
+import { TRAITS, NT, NG, G } from '../traits.js?v=9';
+import { SPECIES, genesOf } from '../species.js?v=9';
+import { founder, inherit, distance } from '../genetics.js?v=9';
+import { tableWith } from '../costs.js?v=9';
+import * as C from '../costs.js?v=9';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=9';
+import { CAUSES } from '../behaviour.js?v=9';
+import { kindIndex } from '../species.js?v=9';
+import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=9';
+import { findSplit, yearly } from '../lineage.js?v=9';
+import { CELL } from '../world.js?v=9';
+import { logCsv, logColumns } from '../runlog.js?v=9';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -90,10 +90,10 @@ test('founders start within their species\' spread; gene distance is 0 for twins
   const a = new Float32Array(NG).fill(0.4), b = new Float32Array(NG).fill(0.5);
   assert.equal(distance(a, a), 0); assert.ok(Math.abs(distance(a, b) - 0.1) < 1e-6); assert.equal(distance(a, b), distance(b, a));
 });
-test('every species is a full record: 30 traits, a diet, a weapon, a look; six start switched on', () => {
-  assert.equal(TRAITS.length, 30); assert.ok(SPECIES.length >= 12 && SPECIES.length <= 24);
+test('every species is a full record: 31 traits, a diet, a weapon, a look; six start switched on', () => {
+  assert.equal(TRAITS.length, 31); assert.ok(SPECIES.length >= 12 && SPECIES.length <= 24);
   assert.deepEqual(SPECIES.filter((s) => s.on).map((s) => s.id), ['runner', 'horned', 'raptor', 'tyrant', 'duckbill', 'domehead']);
-  for (const s of SPECIES) { assert.equal(s.g.length, 30); assert.equal(s.look.length, 7); assert.ok(Object.keys(s.eats).length > 0); for (const v of s.g) assert.ok(v >= 0 && v <= 1); }
+  for (const s of SPECIES) { assert.equal(s.g.length, 31); assert.equal(s.look.length, 7); assert.ok(Object.keys(s.eats).length > 0); for (const v of s.g) assert.ok(v >= 0 && v <= 1); }
 });
 
 // ---------------------------------------------------------------- the cost rules ----
@@ -162,7 +162,7 @@ for (const [name, off, check, own] of RULES) {
 }
 test('every trait has at least one cost rule checked above (or one in behaviour, checked further down)', () => {
   const said = RULES.map((r) => r[2].toString()).join(' ');
-  const elsewhere = ['size', 'boldness', 'herding', 'growTime', 'defence'];   // defence: its cost is the blows a parent takes, checked under behaviour   // size: the first two rules; growTime: its own length; boldness and herding: behaviour and sickness
+  const elsewhere = ['size', 'boldness', 'herding', 'growTime', 'defence', 'roaming'];   // roaming: its cost is the walking, checked under behaviour   // defence: its cost is the blows a parent takes, checked under behaviour   // size: the first two rules; growTime: its own length; boldness and herding: behaviour and sickness
   for (const t of TRAITS) assert.ok(said.includes("'" + t[0] + "'") || elsewhere.includes(t[0]), 'no cost rule for ' + t[0]);
 });
 test('what a slow grower pays: longer growing up; what a real body does: fastest near 100 kg, giants slower', () => {
@@ -530,6 +530,38 @@ test('a hunter takes in water with its meat, and passes it on with the food it g
     kid.momRef = mum; mum.dependents = 1; kid.energy = kid.eMax * 0.2; mum.milk = kid.eMax; let peak = kid.water; for (let i = 0; i < 6; i++) { sim.step(); if (kid.water > peak) peak = kid.water; } return peak; };
   assert.ok(young(true) > 0.45, 'water came with the food she passed on: ' + young(true).toFixed(2)); assert.ok(young(false) <= 0.4 + 1e-9);
 });
+// ---------------------------------------------------------------- roaming, and herds led by roamers ----
+// (thin ground all round, fuller ground beyond it; the animal remembers the fuller ground)
+function thinGround(sim, a, thin, full, at, r2 = 6.5) {
+  const w = sim.world, c0 = at == null ? a.cell : at, cx = c0 % w.W, cy = (c0 / w.W) | 0;
+  for (let dy = -30; dy <= 30; dy++) for (let dx = -30; dx <= 30; dx++) { const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue; const c = ny * w.W + nx; for (let l = 0; l < 3; l++) w.amt[l][c] = l === 0 ? (dx * dx + dy * dy <= r2 ? thin : full) : 0; }
+  return a.eff[0] * full / (full + sim.T.halfFood);   // (what the fuller ground is worth to it: the best feeding it remembers)
+}
+test('roaming: a roamer leaves thinning ground a stayer hangs on to, and pays for it in walking', () => {
+  const one = (roaming) => { const sim = stage({ world: { growth: 0 } }), [x, y] = landSpot(sim, 9), a = put(sim, 'runner', x, y, 1, { genes: { roaming } }); a.energy = a.eMax * 0.5; a.water = 1; a.tired = 0; sim.tick = 12;
+    const c0 = a.cell; a.memFv = thinGround(sim, a, 50, 120); a.memFt = sim.tick; a.memFx = x; a.memFy = y; let walked = 0;
+    let far = 0; for (let i = 0; i < 30; i++) { sim.step(); thinGround(sim, a, 50, 120, c0); walked += a.v; far = Math.max(far, dist(a, { x, y }) / CELL); } return { far, walked }; };   // (the ground is put back each step: only its own nature decides)
+  const roamer = one(1), stayer = one(0), middling = one(0.5);
+  assert.ok(roamer.far > 1.4, 'the roamer went for the fuller ground: ' + roamer.far.toFixed(1) + ' cells');
+  assert.ok(stayer.far < 1 && middling.far < 1, `the stayer and the middling one fed where they were: ${stayer.far.toFixed(1)}, ${middling.far.toFixed(1)}`);
+  assert.ok(roamer.walked > stayer.walked * 2 + 10, `and the roamer walked for it: ${roamer.walked.toFixed(0)} against ${stayer.walked.toFixed(0)}`);
+});
+test('a herd is led: when an old roamer sets off, herd mates on thinning ground follow it by their Herding, and the ones with none stay', () => {
+  const sim = stage({ world: { growth: 0 } }), [x, y] = landSpot(sim, 9);
+  const old = put(sim, 'runner', x, y, 1, { genes: { roaming: 1, memory: 1, daySight: 0.9, smell: 0.9 } }), c0 = old.cell; old.born = sim.tick - Math.round(old.lifeSteps * 0.6);
+  const herd = [], loners = [];
+  for (let i = 0; i < 6; i++) herd.push(put(sim, 'runner', x + 14 * Math.cos(i), y + 14 * Math.sin(i), 1, { genes: { roaming: 0, herding: 1 } }));
+  for (let i = 0; i < 6; i++) loners.push(put(sim, 'runner', x + 22 * Math.cos(i + 0.5), y + 22 * Math.sin(i + 0.5), 1, { genes: { roaming: 0, herding: 0 } }));
+  sim.tick = 12;
+  for (const a of [old, ...herd, ...loners]) { a.energy = a.eMax * 0.5; a.water = 1; a.tired = 0; a.memFv = thinGround(sim, old, 50, 120, c0, 12.5) / old.eff[0] * a.eff[0]; a.memFt = sim.tick; a.memFx = a.x; a.memFy = a.y; a.thinkAt = sim.tick + (a === old ? 0 : 3); }
+  const most = new Map(), from = new Map(), far = (a) => most.get(a) || 0, k = kindIndex('runner'); for (const a of [old, ...herd, ...loners]) from.set(a, { x: a.x, y: a.y });
+  for (let i = 0; i < 36; i++) { sim.step(); thinGround(sim, old, 50, 120, c0, 12.5); for (const a of [old, ...herd, ...loners]) most.set(a, Math.max(far(a), dist(a, from.get(a)) / CELL)); }   // (how far each got from where it began)
+  assert.ok(far(old) > 2.4, 'the old roamer set off for ground beyond the thin: ' + far(old).toFixed(1) + ' cells');
+  assert.ok(herd.filter((a) => far(a) > 1.2).length >= 4, 'most of the herd went with it: ' + herd.map((a) => far(a).toFixed(1)).join(' '));
+  assert.ok(loners.filter((a) => far(a) > 1.2).length <= 1, 'those with no herd instinct stayed: ' + loners.map((a) => far(a).toFixed(1)).join(' '));
+  assert.ok(sim.tally[k].follows >= 4 && sim.tally[k].setOffs >= 1, `the log counted it: ${sim.tally[k].setOffs} set off, ${sim.tally[k].follows} followed`);
+});
+
 // ---------------------------------------------------------------- the run log ----
 test('the run log has one row a year for each starting kind, every column explained, and its counts agree with the run', () => {
   const sim = makeSim({ seed: 21, world: { w: 96 } }), kinds = sim.lines.length, years = 3;
