@@ -106,10 +106,10 @@ function growAxes(recipe, seed, g) {
       const n = Math.round(rng(rule.n ?? 1, R0)), a0 = R0.range(0, TAU), per = rule.per || 1, groups = Math.ceil(n / per), turns = [];
       for (let w = 0; w < groups; w++) turns.push(R0.range(0, TAU));
       for (let k = 0; k < n; k++) {
-        const R = stream(hash(seed, 13, ri, P ? P.id : 0, k)), order = n === 1 ? 0 : R();
+        const R = stream(hash(seed, 13, ri, P ? P.id : 0, k)), order = n === 1 || k < (rule.min ?? 0) ? 0 : P ? R() : (k + 0.5 * R()) / n;          // (of several stems from the ground, the first is there from the start)
         if (order >= share && !(share > 0 && n === 1)) continue;
         if (share <= 0) continue;
-        const cg = share >= 1 ? 1 : n === 1 ? Math.max(0.05, share) : clamp((share - order) / 0.3, 0.12, 1);
+        const cg = share >= 1 || n === 1 ? 1 : clamp((share - order) / 0.3, 0.3, 1);
         if (rule.prob != null && R() > rule.prob) continue;
         const f = rule.place === 'random' ? R() : n === 1 ? (rule.f ?? 0.5) : (k + (rule.even ? 0.5 : R.range(0.1, 0.9))) / n;
         const w = Math.floor(k / per), i = k % per;
@@ -144,14 +144,14 @@ function growAxes(recipe, seed, g) {
         else { const l = rng(rule.lean ?? 0, R); dir = [Math.cos(az) * l, 1, Math.sin(az) * l]; }
         if (P && rule.surface) start = mad(start, norm([dir[0], 0, dir[2]]), radiusOn(P, t) * rule.surface);
         if (!P && rule.out) { const o = norm([start[0], 0, start[2]]); dir = norm(add(dir, mul(o, rng(rule.out, R)))); }
-        let length = rng(rule.len ?? 1, R) * cg;
+        let length = rng(rule.len ?? 1, R) * cg * lerp(rule.youngLen ?? 1, 1, g);          // (youngLen: a trunk that is short on a young plant, as a palm's is)
         if (rule.lenRamp) length *= lerp(rule.lenRamp[0], rule.lenRamp[1], Math.pow(f, rule.lenRamp[2] ?? 1));
         if (rule.lenProfile) length *= profileAt(rule.lenProfile, f);          // (the crown's outline: how long the limbs are from its foot to its tip)
         const r0 = rule.rOf != null && P ? radiusOn(P, t) * rule.rOf : rng(rule.r0 ?? 0.05, R), r1 = rule.r1 ?? r0 * 0.3;
         const pull = rule.pull === 'down' ? [0, -1, 0] : rule.pull === 'out' ? norm([dir[0], 0, dir[2]]) : rule.pull || UP;
         const L = limb(R, start, dir, length, r0 * (0.4 + 0.6 * cg), r1 * (0.4 + 0.6 * cg), { segs: rule.segs ?? 4, pull, strength: rng(rule.strength ?? 0.18, R), wander: rule.wander ?? 0.14, bulge: rule.bulge ?? 0, sag: rng(rule.sag ?? 0, R) });
         if (rule.flare) { L.rad[0] *= rule.flare; if (L.rad.length > 2) L.rad[1] *= 1 + (rule.flare - 1) * 0.13; }
-        const ax = { ...L, level, tag: rule.tag, rule, id: all.length + 1, order, cg, parent: P, t, f, az, phase: R(), R };
+        const ax = { ...L, lenK: lerp(rule.youngLen ?? 1, 1, g), level, tag: rule.tag, rule, id: (hash(ri, P ? P.id : 0, k) & 0x3fffffff) + 1, order, cg, parent: P, t, f, az, phase: R(), R };     // (its id comes from where it grows, so it is the same limb at every growth)
         all.push(ax); out.push(ax);
       }
     }
@@ -202,8 +202,8 @@ function growFoliage(recipe, seed, g, ax) {
       const cr = crown || { c: [0, recipe.height * 0.6, 0], r: [recipe.height * 0.4, recipe.height * 0.4, recipe.height * 0.4] };
       const centres = [];
       const inside = (p) => { if (!rule.inside) return p; const d = inCrown(p, cr), l = len(d); return l > rule.inside ? [cr.c[0] + d[0] / l * rule.inside * cr.r[0], cr.c[1] + d[1] / l * rule.inside * cr.r[1], cr.c[2] + d[2] / l * rule.inside * cr.r[2]] : p; };
-      for (const at of rule.on || []) for (const A of on(at.tag)) {
-        const R = stream(hash(seed, 19, ri, A.id, centres.length));
+      for (const [ai, at] of (rule.on || []).entries()) for (const A of on(at.tag)) {
+        const R = stream(hash(seed, 19, ri, A.id, ai));
         const n = at.n ?? 1;
         for (let k = 0; k < n; k++) {
           if (at.prob != null && R() > at.prob) continue;
@@ -212,14 +212,14 @@ function growFoliage(recipe, seed, g, ax) {
           if (at.jitter) p = add(p, [R.range(-at.jitter, at.jitter), 0, R.range(-at.jitter, at.jitter)]);
           if (at.ring) { const a = k * GOLDEN + A.phase * TAU, d = rng(at.ring, R); p = add(p, [Math.cos(a) * d, 0, Math.sin(a) * d]); }
           if (at.up) p = add(p, [0, rng(at.up, R), 0]);
-          centres.push({ p: inside(p), s: (at.s ?? 1) * (0.5 + 0.5 * A.cg), o: at, r: at.r != null ? rng(at.r, R) : undefined });
+          centres.push({ p: inside(p), s: (at.s ?? 1) * (0.5 + 0.5 * A.cg), o: at, r: at.r != null ? rng(at.r, R) : undefined, key: hash(A.id, ai, k) });
         }
       }
       if (rule.shell) {          // masses over the whole crown, reaching low, so it reads as one body with a few deep gaps
         const s = rule.shell, a0 = R0.range(0, TAU), n = Math.round(s.n * share);
         for (let i = 0; i < n; i++) {
           const y = (s.top ?? 0.96) - (i + 0.5) / n * (s.span ?? 1.7), rr = Math.sqrt(Math.max(0, 1 - y * y)), az = i * GOLDEN + a0, q = rng(s.reach ?? [0.66, 0.86], R0);
-          centres.push({ p: [cr.c[0] + Math.cos(az) * rr * cr.r[0] * q, cr.c[1] + y * cr.r[1] * q, cr.c[2] + Math.sin(az) * rr * cr.r[2] * q], s: 1, o: s });
+          centres.push({ p: [cr.c[0] + Math.cos(az) * rr * cr.r[0] * q, cr.c[1] + y * cr.r[1] * q, cr.c[2] + Math.sin(az) * rr * cr.r[2] * q], s: 1, o: s, key: 100000 + i });
         }
       }
       if (rule.column) {         // masses up a profile turned round the stem (a poplar's flame, a juniper's egg)
@@ -227,14 +227,14 @@ function growFoliage(recipe, seed, g, ax) {
         for (let i = 0; i < n; i++) {
           const f = (i + R0.range(0.1, 0.9)) / n, y = lerp(s.y[0], s.y[1], f), az = i * GOLDEN + a0 + R0.range(-0.5, 0.5), Rr = profileAt(s.profile, s.pf ? lerp(s.pf[0], s.pf[1], f) : f) * s.radius * (1 + (s.lumps ?? 0) * Math.sin(az * 2 + f * 5 + a0) + (s.lumps ?? 0) * 0.7 * Math.sin(az * 3 - f * 9 + a0 * 2));
           const off = Rr * rng(s.reach ?? [0.3, 0.7], R0);
-          centres.push({ p: [Math.cos(az) * off, y, Math.sin(az) * off], s: 1, o: s, r: s.rBy ? clamp(Rr * s.rBy[0], s.rBy[1], s.rBy[2]) * R0.range(0.85, 1.15) : undefined });
+          centres.push({ p: [Math.cos(az) * off, y, Math.sin(az) * off], s: 1, o: s, r: s.rBy ? clamp(Rr * s.rBy[0], s.rBy[1], s.rBy[2]) * R0.range(0.85, 1.15) : undefined, key: 200000 + i });
         }
       }
       const kept = [];
       for (const c of centres) {
         if (rule.apart && kept.some((q) => len(sub(q.p, c.p)) < rule.apart)) continue;
         kept.push(c);
-        const R = stream(hash(seed, 23, ri, kept.length)), r = (c.r ?? rng(rule.r, R)) * c.s * (rule.rScale ?? 1);
+        const R = stream(hash(seed, 23, ri, c.key)), r = (c.r ?? rng(rule.r, R)) * c.s * (rule.rScale ?? 1);
         clump(R, F.cards, c.p, r, { ...rule, ...(c.o.cards ? c.o.cards : {}), count: Math.max(1, Math.round((c.o.count ?? rule.count) * (c.o.byS ? c.s : 1))), size: rule.size * (c.o.sizeBy ? Math.min(1.1, c.s + 0.1) : 1) * (c.o.size ?? 1) }, cr, 1);
       }
     } else if (rule.type === 'heart') {       // the shaded heart of the crown, so the sky only shows through at the ragged edge
@@ -262,7 +262,7 @@ function growFoliage(recipe, seed, g, ax) {
           }
           index++;
         }
-        y += R0.range(rule.step[0], rule.step[1]) * (1 - f * 0.28);
+        y += R0.range(rule.step[0], rule.step[1]) * (1 - f * 0.28) / lerp(0.3, 1, share);          // (a young tree has fewer rings)
       }
       for (const [h0, h1, w, count, ao] of rule.cores || []) for (let i = 0; i < count; i++) {
         const a = i / count * Math.PI + R0.range(-0.15, 0.15), c = [0, (h0 + h1) / 2, 0];
@@ -304,10 +304,10 @@ function growFoliage(recipe, seed, g, ax) {
       }
     } else if (rule.type === 'armour') {      // old leaf bases round a trunk, placed by the golden angle, each a raised wedge
       for (const A of on(rule.on)) {
-        const R = stream(hash(seed, 43, ri, A.id)), n = Math.round(rule.n * (0.3 + 0.7 * A.cg)), a0 = R.range(0, TAU);
+        const R = stream(hash(seed, 43, ri, A.id)), n = Math.round(rule.n * (0.25 + 0.75 * A.lenK)), a0 = R.range(0, TAU), yk = Math.sqrt(0.3 + 0.7 * A.lenK);          // (a young trunk: fewer, smaller bases)
         for (let k = 0; k < n; k++) {
           const f = (k + 0.5) / n, t = lerp(rule.t[0], rule.t[1], f);
-          F.shingles.push({ ax: A, t, az: a0 + k * GOLDEN, w: rng(rule.w, R), h: rng(rule.h, R) * (1 + (rule.topGrow ?? 0) * smooth(0.8, 1, f)), lift: rng(rule.lift, R) * (1 + (rule.topLift ?? 0) * smooth(0.75, 1, f)), tilt: lerp(rule.tilt?.[0] ?? 0.5, rule.tilt?.[1] ?? 0.5, f), order: R() * (0.4 + 0.6 * (k % 3) / 2), tone: R(), wood: rule.wood });
+          F.shingles.push({ ax: A, t, az: a0 + k * GOLDEN, w: rng(rule.w, R) * yk, h: rng(rule.h, R) * yk * (1 + (rule.topGrow ?? 0) * smooth(0.8, 1, f)), lift: rng(rule.lift, R) * yk * (1 + (rule.topLift ?? 0) * smooth(0.75, 1, f)), tilt: lerp(rule.tilt?.[0] ?? 0.5, rule.tilt?.[1] ?? 0.5, f), order: R() * (0.4 + 0.6 * (k % 3) / 2), tone: R(), wood: rule.wood });
         }
       }
     }
@@ -424,8 +424,8 @@ function emitSpray(geo, s, crown, segments, widthScale, uv, leaf) {
 }
 
 // a frond: its picture laid along the axis, folded up a little along the rib like a shallow V
-function emitFrond(geo, fr, segShare, folded, uv, leaf) {
-  const ax = fr.ax, rect = uv[fr.cell], n = Math.max(2, Math.round((ax.pts.length - 1) * segShare)), [A, B, C] = tones(fr.leaf || leaf, fr.col), rows = [];
+function emitFrond(geo, fr, segShare, folded, uv, leaf, step) {
+  const ax = fr.ax, rect = uv[fr.cell], n = Math.max(2, step ? step((ax.pts.length - 1) * segShare, ax.phase) : Math.round((ax.pts.length - 1) * segShare)), [A, B, C] = tones(fr.leaf || leaf, fr.col), rows = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n, p = pointOn(ax, t), T = dirOn(ax, Math.min(0.999, t));
     let S = sideOf(T), N = norm(cross(S, T)); if (N[1] < 0) { N = mul(N, -1); S = mul(S, -1); }
@@ -519,7 +519,8 @@ function emitShingle(geo, sh, recipe, sides) {
 // Everything drawn at detail d (0..1). Counting only, when geo.counting.
 function emitAll(geo, sk, d, uv) {
   const { recipe, ax, F, crown } = sk, leaf = recipe.leaf || {}, low = recipe.low;
-  const sidesFor = (A) => { const base = A.rule.sides ?? (A.level === 0 ? 10 : A.level === 1 ? 6 : A.rad[0] > 0.05 ? 4 : 3); return Math.max(3, Math.round(base * lerp(0.36, 1, d))); };
+  const frac = (v) => v - Math.floor(v), step = (x, key) => Math.floor(x + frac(key * 7.13 + 0.37));          // (rounded up for some and down for others, so the count moves in small steps)
+  const sidesFor = (A) => { const base = A.rule.sides ?? (A.level === 0 ? 10 : A.level === 1 ? 6 : A.rad[0] > 0.05 ? 4 : 3); return Math.max(3, A.level === 0 ? Math.round(base * lerp(0.36, 1, d)) : step(base * lerp(0.36, 1, d), A.phase)); };
   for (const A of ax.all) {
     if (A.rule.tube === false) continue;
     const keep = A.level === 0 || A.rule.keep ? 1 : A.level === 1 ? smooth(0.05, 0.28, d) : smooth(0.3, 0.62, d);
@@ -529,19 +530,21 @@ function emitAll(geo, sk, d, uv) {
   // cards: fewer and bigger as the detail drops, the outer ones kept longest; cupped only near full detail
   const keepCards = lerp(low ? 0.2 : 0.035, 1, Math.pow(d, 1.5)), grow = Math.min(1.9, Math.pow(keepCards, -0.36)) * sk.leafBoost, cupShare = smooth(0.55, 0.92, d);
   for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06) continue; emitCard(geo, c, crown, c.order <= 0.06 ? Math.min(1.12, grow) : grow, c.order < cupShare * 1.15 && (c.cup ?? 0.17) !== 0, uv, leaf); }
-  const keepSprays = lerp(0.3, 1, smooth(0, 0.55, d)), spraySegs = d > 0.75 ? 3 : d > 0.4 ? 2 : 1;
-  for (const s of F.sprays) { if (s.order >= keepSprays) continue; emitSpray(geo, s, crown, spraySegs, lerp(1.45, 1, smooth(0.2, 0.8, d)), uv, leaf); }
+  const keepSprays = lerp(0.3, 1, smooth(0, 0.55, d)), spraySegs = lerp(1, 3, smooth(0.3, 0.95, d));
+  for (const s of F.sprays) { if (s.order >= keepSprays) continue; emitSpray(geo, s, crown, clamp(step(spraySegs, s.phase), 1, 3), lerp(1.45, 1, smooth(0.2, 0.8, d)), uv, leaf); }
   const keepFronds = lerp(0.4, 1, smooth(0, 0.35, d)), foldShare = smooth(0.25, 0.55, d);
-  for (const f of F.fronds) { if (f.order >= keepFronds && F.fronds.length > 5) continue; emitFrond(geo, f, lerp(0.25, 1, d), f.order < foldShare, uv, leaf); }
+  for (const f of F.fronds) { if (f.order >= keepFronds && F.fronds.length > 5) continue; emitFrond(geo, f, lerp(0.25, 1, d), f.order < foldShare, uv, leaf, step); }
   const keepLeaves = lerp(0.25, 1, smooth(0, 0.6, d));
-  for (const l of F.leaves) { if (l.order >= keepLeaves) continue; emitLeaf(geo, l, d > 0.5, uv, leaf); }
-  const keepFans = lerp(0.2, 1, smooth(0, 0.7, d)), fanSides = Math.max(3, Math.round(lerp(3, 8, d)));
-  for (const f of F.fans) { if (f.order >= keepFans) continue; emitFan(geo, f, fanSides, uv, leaf); }
-  const crossSteps = d > 0.85 ? 3 : d > 0.55 ? 2 : 1;
-  for (const c of F.crosses) { if (c.order > 0.5 && d < 0.2 && F.crosses.length > 2) continue; emitCross(geo, c, crossSteps, uv, leaf); }
+  const bendShare = smooth(0.3, 0.8, d);
+  for (const l of F.leaves) { if (l.order >= keepLeaves) continue; emitLeaf(geo, l, frac(l.phase * 3.7) < bendShare, uv, leaf); }
+  const keepFans = lerp(0.2, 1, smooth(0, 0.7, d)), fanSides = lerp(3, 8, d);
+  for (const f of F.fans) { if (f.order >= keepFans) continue; emitFan(geo, f, clamp(step(fanSides, f.phase), 3, 8), uv, leaf); }
+  const crossSteps = lerp(1, 3, smooth(0.42, 1, d));
+  for (const c of F.crosses) { if (c.order > 0.5 && d < 0.2 && F.crosses.length > 2) continue; emitCross(geo, c, clamp(step(crossSteps, c.order * 0.31 + 0.2), 1, 3), uv, leaf); }
   for (const f of F.faces) emitFace(geo, f, d > 0.5, uv, leaf);
   const keepSh = smooth(0.15, 0.9, d);
-  for (const s of F.shingles) { if (s.order >= keepSh) continue; emitShingle(geo, s, recipe, d > 0.6); }
+  const cheekShare = smooth(0.4, 0.85, d);
+  for (const s of F.shingles) { if (s.order >= keepSh) continue; emitShingle(geo, s, recipe, frac(s.tone * 5.3) < cheekShare); }
 }
 
 // ------------------------------------------------------------------ the plant

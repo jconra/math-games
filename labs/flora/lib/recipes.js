@@ -143,15 +143,15 @@ export const RECIPES = [
       { type: 'heart', n: 8, cell: 'scale', w: 0.9, h: 0.8, ao: 0.5 },
     ] },
   // ---------------------------------------------------------------- palms, ferns and cycads
-  { id: 'cycad', label: 'Sago cycad', family: 'Palms, ferns and cycads', height: 1.75, seedling: 0.16,
+  { id: 'cycad', label: 'Sago cycad', family: 'Palms, ferns and cycads', height: 1.75, seedling: 0.3,
     // a stout barrel armoured with a spiral of old leaf bases, a rosette of stiff comb-like fronds, the young ones upright
     wood: { bark: 'scales', a: '#2a1e15', b: '#6f553a', scaleA: '#33261a', scaleB: '#80623f', cut: '#9c8660', scaleBark: 'fibre' },
     leaf: { a: '#17401b', b: '#3f7a2a', c: '#3a2a1c', gloss: 0.5 },
     light: { lump: 0.22, mix: 0.4, dark: 0.75 },
     wind: { sway: 0.5, flutter: 0.5 },
     axes: [
-      { tag: 'trunk', len: 0.66, r0: 0.17, r1: 0.14, bulge: 0.26, segs: 5, sides: 12, strength: 0.4, wander: 0.015, lean: [0, 0.05], cap: 0.5 },
-      { tag: 'frond', on: 'trunk', n: 34, t: [0.9, 1], surface: 0.85, el: [-0.05, 0.12], elRamp: [-0.1, 1.25, 1.7], len: [1.05, 1.3], lenRamp: [1, 0.8, 2], tube: false, segs: 9, strength: 0.0, sag: [0.05, 0.085], wander: 0.012, level: 1, at: 0, full: 0.7 },
+      { tag: 'trunk', len: 0.66, youngLen: 0.12, r0: 0.17, r1: 0.14, bulge: 0.26, segs: 5, sides: 12, strength: 0.4, wander: 0.015, lean: [0, 0.05], cap: 0.5 },
+      { tag: 'frond', on: 'trunk', n: 34, min: 5, t: [0.9, 1], surface: 0.85, el: [-0.05, 0.12], elRamp: [-0.1, 1.25, 1.7], len: [1.05, 1.3], lenRamp: [1, 0.8, 2], tube: false, segs: 9, strength: 0.0, sag: [0.05, 0.085], wander: 0.012, level: 1, at: 0, full: 0.7 },
     ],
     foliage: [
       { type: 'frond', on: 'frond', cell: 'cycad', width: [0.38, 0.44], fold: 0.3, roll: 0.12 },
@@ -163,17 +163,17 @@ export const RECIPES = [
     light: { lump: 0.25, mix: 0.45, dark: 0.8 },
     axes: [
       { tag: 'crown', len: 0.06, r0: 0.04, r1: 0.03, segs: 1, tube: false, strength: 0.5, wander: 0 },
-      { tag: 'frond', on: 'crown', n: 18, t: 1, el: [0.0, 0.2], elRamp: [0.25, 1.25], len: [0.8, 1.1], lenRamp: [1, 0.7, 2], tube: false, segs: 8, strength: 0, sag: [0.08, 0.13], wander: 0.03, level: 1, at: 0, full: 0.7 },
+      { tag: 'frond', on: 'crown', n: 18, min: 5, t: 1, el: [0.0, 0.2], elRamp: [0.25, 1.25], len: [0.8, 1.1], lenRamp: [1, 0.7, 2], tube: false, segs: 8, strength: 0, sag: [0.08, 0.13], wander: 0.03, level: 1, at: 0, full: 0.7 },
     ],
     foliage: [{ type: 'frond', on: 'frond', cell: 'fern', width: [0.3, 0.36], fold: 0.22, roll: 0.3 }] },
-  { id: 'treeFern', label: 'Tree fern', family: 'Palms, ferns and cycads', height: 4.6, seedling: 0.14,
+  { id: 'treeFern', label: 'Tree fern', family: 'Palms, ferns and cycads', height: 4.6, seedling: 0.22,
     // a dark fibrous trunk rough with old stalk stubs, a wide umbrella of big lacy fronds, a skirt of dead brown ones
     wood: { bark: 'fibre', a: '#1e1611', b: '#5a4330', scaleA: '#241a13', scaleB: '#5e4631', cut: '#7a6044', scaleBark: 'fibre' },
     leaf: { a: '#2a6422', b: '#7fb43c', c: '#4a3a22', through: 0.7 },
     light: { lump: 0.2, mix: 0.45, dark: 0.8 },
     axes: [
-      { tag: 'trunk', len: 3.2, r0: 0.2, r1: 0.15, flare: 1.25, segs: 6, sides: 10, strength: 0.3, wander: 0.03, lean: [0.02, 0.1], cap: 0.4 },
-      { tag: 'frond', on: 'trunk', n: 22, t: [0.96, 1], surface: 0.7, el: [0.0, 0.15], elRamp: [0.05, 1.25, 1.4], len: [2.5, 3.2], lenRamp: [1, 0.72, 2], tube: false, segs: 10, strength: 0, sag: [0.07, 0.11], wander: 0.02, level: 1, at: 0, full: 0.7 },
+      { tag: 'trunk', len: 3.2, youngLen: 0.08, r0: 0.2, r1: 0.15, flare: 1.25, segs: 6, sides: 10, strength: 0.3, wander: 0.03, lean: [0.02, 0.1], cap: 0.4 },
+      { tag: 'frond', on: 'trunk', n: 22, min: 5, t: [0.96, 1], surface: 0.7, el: [0.0, 0.15], elRamp: [0.05, 1.25, 1.4], len: [2.5, 3.2], lenRamp: [1, 0.72, 2], tube: false, segs: 10, strength: 0, sag: [0.07, 0.11], wander: 0.02, level: 1, at: 0, full: 0.7 },
       { tag: 'dead', on: 'trunk', n: 7, t: [0.9, 0.97], el: [-0.9, -0.5], len: [1.1, 1.7], tube: false, segs: 6, strength: 0, sag: [0.1, 0.16], wander: 0.05, level: 1, at: 0.6 },
     ],
     foliage: [
@@ -192,15 +192,15 @@ export const RECIPES = [
       { type: 'fans', on: 'stem', n: 19, t: [0.14, 0.97], radius: [0.4, 0.1], pow: 0.9, rise: 0.95, cell: 'whorl' },
       { type: 'cross', on: 'stem', t: 1, along: true, n: 2, cells: ['cone'], sub: [0.52, 0, 0.96, 1], w: 0.075, h: 0.2, lean: 0, root: 0, sink: 0.1, upNormals: 0.2, at: 0.75, leaf: { a: '#6b5a34', b: '#b89a5c', c: '#b89a5c' } },
     ] },
-  { id: 'palm', label: 'Coconut palm', family: 'Palms, ferns and cycads', height: 9.5, seedling: 0.1,
+  { id: 'palm', label: 'Coconut palm', family: 'Palms, ferns and cycads', height: 9.5, seedling: 0.2,
     // a slender grey ringed trunk that leans and curves up, a swollen foot, a crown of long arching feather fronds
     wood: { bark: 'rings', a: '#8d7f6a', b: '#4a3f33', scaleA: '#4a3a28', scaleB: '#8a6d48', cut: '#a58a60', scaleBark: 'fibre' },
     leaf: { a: '#2a5a20', b: '#7fae35', c: '#4a3a22', gloss: 0.4, through: 0.5 },
     light: { lump: 0.25, mix: 0.4, dark: 0.7 },
     wind: { sway: 1.3 },
     axes: [
-      { tag: 'trunk', len: 7.4, r0: 0.17, r1: 0.12, flare: 1.7, segs: 9, sides: 9, strength: 0.14, wander: 0.02, lean: [0.22, 0.4], cap: 0.6 },
-      { tag: 'frond', on: 'trunk', n: 20, t: [0.985, 1], surface: 0.7, el: [0.0, 0.15], elRamp: [-0.45, 1.3, 1.4], len: [3.5, 4.5], lenRamp: [1, 0.75, 2], tube: false, segs: 10, strength: 0, sag: [0.06, 0.1], wander: 0.02, level: 1, at: 0, full: 0.7 },
+      { tag: 'trunk', len: 7.4, youngLen: 0.1, r0: 0.17, r1: 0.12, flare: 1.7, segs: 9, sides: 9, strength: 0.14, wander: 0.02, lean: [0.22, 0.4], cap: 0.6 },
+      { tag: 'frond', on: 'trunk', n: 20, min: 5, t: [0.985, 1], surface: 0.7, el: [0.0, 0.15], elRamp: [-0.45, 1.3, 1.4], len: [3.5, 4.5], lenRamp: [1, 0.75, 2], tube: false, segs: 10, strength: 0, sag: [0.06, 0.1], wander: 0.02, level: 1, at: 0, full: 0.7 },
     ],
     foliage: [
       { type: 'frond', on: 'frond', cell: 'palm', width: [1.35, 1.6], fold: 0.45, roll: 0.3 },
@@ -270,5 +270,36 @@ export const RECIPES = [
     axes: [{ tag: 'stem', n: 6, ring: 0.2, out: 0.55, len: [0.95, 1.5], r0: 0.06, r1: 0.012, segs: 3, strength: 0.1, wander: 0.22, level: 1, keep: true, at: 0 }],
     foliage: [{ type: 'clumps', shell: { n: 15, top: 0.9, span: 1.15, reach: [0.62, 0.86] }, r: [0.5, 0.78], count: 13, size: 0.72, flat: 0.85, cells: ['bracken', 'bracken', 'bush2'] }] },
 ];
+// ---------------------------------------------------------------- low-poly (RMRF's look): few big cards with bold pictures
+// (drawn with the 'low' style's atlas: the same recipe format, a chunky six-sided trunk, a limb into each of a few lobes)
+RECIPES.push(
+  { id: 'oakLow', label: 'Leaf tree, low-poly', family: 'Low-poly', style: 'low', low: true, height: 7.2,
+    crown: { c: [0, 5.0, 0], r: [3.1, 2.5, 3.1] },
+    wood: { bark: 'oak', a: '#3a2a1e', b: '#7a5a3c' },
+    leaf: { a: '#2c5a1c', b: '#74a834', c: '#4a3524' },
+    quality: { potato: 90, normal: 160, gaming: 260 },
+    axes: [
+      { tag: 'trunk', len: 3.0, r0: 0.34, r1: 0.26, flare: 1.4, segs: 2, sides: 6, strength: 0.3, wander: 0.04, lean: [0, 0.1] },
+      { tag: 'limb', on: 'trunk', n: 3, even: true, t: [0.9, 1], el: [0.5, 0.95], len: [1.5, 2.2], r0: 0.16, r1: 0.07, segs: 2, sides: 4, strength: 0.15, wander: 0.1, level: 1, keep: true },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'limb', t: 1, up: 0.2 }, { tag: 'trunk', t: 1, up: 1.9 }], apart: 0.8, r: [1.25, 1.6], count: 12, size: 2.3, cup: 0, cells: ['oak', 'dense', 'oak2'] }] },
+  { id: 'pineLow', label: 'Pine, low-poly', family: 'Low-poly', style: 'low', low: true, height: 9.4,
+    crown: { c: [0, 4.9, 0], r: [2.6, 4.7, 2.6] },
+    wood: { bark: 'plates', a: '#2e2018', b: '#6b4a32' },
+    leaf: { a: '#1f4a2a', b: '#4f8a3a', c: '#3a2a1c' },
+    quality: { potato: 60, normal: 110, gaming: 190 },
+    axes: [{ tag: 'trunk', len: 8.8, r0: 0.24, r1: 0.03, flare: 1.3, segs: 3, sides: 5, strength: 0.4, wander: 0.01 }],
+    foliage: [{ type: 'tiers', y0: 1.5, top: 9.2, reach: 2.5, per: 4, step: [1.15, 1.45], stop: 1.6, cells: ['spruce', 'spruce2'], coreCell: 'spruceTop', cores: [[6.3, 9.5, 2.3, 2, 1], [1.7, 7.4, 3.6, 2, 0.6]] }] },
+  { id: 'palmLow', label: 'Palm, low-poly', family: 'Low-poly', style: 'low', low: true, height: 7.4, seedling: 0.2,
+    wood: { bark: 'rings', a: '#9a8468', b: '#4a3a2a' },
+    leaf: { a: '#245a20', b: '#6fae35', c: '#4a3a22' },
+    light: { lump: 0.25, mix: 0.4, dark: 0.7 },
+    quality: { potato: 80, normal: 150, gaming: 260 },
+    axes: [
+      { tag: 'trunk', len: 5.8, youngLen: 0.1, r0: 0.2, r1: 0.14, flare: 1.5, segs: 4, sides: 6, strength: 0.14, wander: 0.02, lean: [0.2, 0.35] },
+      { tag: 'frond', on: 'trunk', n: 9, min: 5, t: [0.98, 1], el: [0.0, 0.15], elRamp: [-0.4, 1.1, 1.3], len: [2.6, 3.2], tube: false, segs: 5, strength: 0, sag: [0.1, 0.16], wander: 0.02, level: 1, at: 0, full: 0.7 },
+    ],
+    foliage: [{ type: 'frond', on: 'frond', cell: 'palm', width: [1.3, 1.5], fold: 0.6, roll: 0.3 }] },
+);
 export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 export const FAMILIES = [...new Set(RECIPES.map((r) => r.family))];

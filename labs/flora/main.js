@@ -16,7 +16,8 @@ const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
 const canvas = document.getElementById('c');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const studio = Q.get('studio'), sheetIds = studio && studio.includes(',') ? studio.split(',') : null;
+const groupIds = Q.get('group') ? Q.get('group').split(',') : null;
+const studio = Q.get('studio') || (groupIds ? groupIds[0] : null), sheetIds = studio && studio.includes(',') ? studio.split(',') : null;
 if (studio) document.body.classList.add('studio');
 
 // ---- the settings ----
@@ -68,6 +69,7 @@ function growNow() {
   const t0 = performance.now(), opts = { seed: S.seed, growth: S.growth };
   if (S.budget > 0) opts.triangles = S.budget; else opts.quality = S.quality;
   let recipe = RECIPE[S.plant] || RECIPES[0];
+  if ((recipe.style || 'real') !== S.style && !Q.get('style')) { S.style = recipe.style || 'real'; makeFlora(); built.cells = null; }          // (a low-poly variety brings its own bold pictures)
   if (S.season > 0 && recipe.leaf && recipe.leaf.autumn) recipe = { ...recipe, leaf: { ...recipe.leaf, a: mixHex(recipe.leaf.a, recipe.leaf.autumn.a, S.season), b: mixHex(recipe.leaf.b, recipe.leaf.autumn.b, S.season) } };
   plant = flora.plant(recipe, opts); scene.add(plant);
   info = { ...plant.userData.plant, ms: performance.now() - t0 };
@@ -291,8 +293,14 @@ makeFlora();
 if (Q.get('page') === 'atlas') { atlasPage(); document.getElementById('loading').remove(); }
 else {
   growNow(); syncTop(); frame();
-  const sheet = [];
-  if (sheetIds) { scene.remove(plant); for (const id of sheetIds) { const o = { seed: S.seed, growth: S.growth }; if (S.budget > 0) o.triangles = S.budget; else o.quality = S.quality; const m = flora.plant(id, o); scene.add(m); sheet.push(m); } }
+  const sheet = [], group = [];
+  if (groupIds) {          // several plants standing in a row in one scene (for a family picture)
+    scene.remove(plant); let x = 0; const gap = +(Q.get('gap') || 0.35);
+    for (const item of groupIds) { const [id, gr] = item.split('@'), m = flora.plant(id, { seed: S.seed, growth: gr ? +gr : 1, quality: S.quality }), P = m.userData.plant; x += P.radius * (group.length ? 1 : 0); m.position.set(x, 0, (group.length % 2 ? -1 : 1) * P.radius * 0.25); x += P.radius + gap; scene.add(m); group.push(m); }
+    for (const m of group) m.position.x -= x / 2;
+    group.width = x; group.height = Math.max(...group.map((m) => m.userData.plant.height));
+  }
+  if (sheetIds) { scene.remove(plant); for (const item of sheetIds) { const [id, gr] = item.split('@'), o = { seed: S.seed, growth: gr ? +gr : S.growth }; if (S.budget > 0) o.triangles = S.budget; else o.quality = S.quality; const m = flora.plant(id, o); scene.add(m); sheet.push(m); } }
   if (menus && !phone && !sessionStorage.getItem('floralab.windows.v1')) { menus.open('plants', true); menus.open('grow', true); }
   const clock = new THREE.Clock(); let last = performance.now(), shown = 0;
   const cam2 = new THREE.PerspectiveCamera(30, 1, 0.05, 2000);
@@ -304,7 +312,11 @@ else {
     move(((keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0)) * v, ((keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)) * v, ((keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0)) * v);
     flora.update(Q.get('t') != null ? +Q.get('t') : clock.getElapsedTime());
     const w = innerWidth, h = innerHeight, t0 = performance.now();
-    if (sheetIds) {        // several plants, one to a square (for looking over a whole family at once)
+    if (groupIds) {
+      const fov = 30, d = Math.max(group.width * 0.5 / Math.tan(fov * Math.PI / 360) / (w / h), group.height * 0.62 / Math.tan(fov * Math.PI / 360)) * +(Q.get('back') || 1.05), turn = +(Q.get('turn') || 0.25);
+      camera.fov = fov; camera.aspect = w / h; camera.updateProjectionMatrix(); camera.position.set(Math.sin(turn) * d, group.height * 0.42 + d * 0.13, Math.cos(turn) * d); camera.lookAt(0, group.height * 0.4, 0);
+      renderer.setViewport(0, 0, w, h); renderer.render(scene, camera);
+    } else if (sheetIds) {        // several plants, one to a square (for looking over a whole family at once)
       renderer.setScissorTest(true);
       const cols = +(Q.get('cols') || Math.ceil(Math.sqrt(sheetIds.length * w / h))), rows = Math.ceil(sheetIds.length / cols), cw = w / cols, ch = h / rows, near = Q.get('v') === 'b';
       sheet.forEach((m, i) => {
