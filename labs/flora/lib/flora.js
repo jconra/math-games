@@ -15,11 +15,11 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS } from './cells.js?v=3';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=3';
-import { mipChain } from './mips.js?v=3';
-import { growPlant, cellsOf } from './grow.js?v=3';
-import { RECIPE, RECIPES } from './recipes.js?v=3';
+import { packCells, BARK, BARKS } from './cells.js?v=4';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=4';
+import { mipChain } from './mips.js?v=4';
+import { growPlant, cellsOf } from './grow.js?v=4';
+import { RECIPE, RECIPES } from './recipes.js?v=4';
 
 const VERT = /* glsl */`
 attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4 aWind; attribute vec3 aCard; attribute vec3 aFace;
@@ -245,7 +245,7 @@ class Stand {
     const L = [this.whole, this.simple, this.standIn], n = [0, 0, 0], [s1, s2, s3] = this.steps, band = 0.14, c = camera.position, M = this.M, V = this.V, P = this.P;
     // (sorted again only when the viewer has moved a step or a setting changed: the hand-over bands are metres wide)
     const key = s1 + s2 * 31 + s3 * 977 + scale * 7919 + (this.on ? 1 : 0) + (this.force == null ? 0 : (this.force + 2) * 13), was = this._at;
-    if (was && was.key === key && Math.abs(was.x - c.x) + Math.abs(was.y - c.y) + Math.abs(was.z - c.z) < Math.min(0.6, this.H * 0.03 * scale)) return;
+    if (was && was.key === key && Math.abs(was.x - c.x) + Math.abs(was.y - c.y) + Math.abs(was.z - c.z) < (this.stride ?? Math.min(0.6, this.H * 0.03 * scale))) return;          // (stride: how far the viewer may move, in metres, before the copies are sorted again; a map of many sets it wide)
     this._at = { key, x: c.x, y: c.y, z: c.z };
     const put = (k, i, fade) => { const m = L[k], o = n[k]++, A = m.instanceMatrix.array, a0 = o * 16, b0 = i * 16; for (let q = 0; q < 16; q++) A[a0 + q] = M[b0 + q]; const v = m.geometry.attributes.aVary.array; v[o * 4] = V[i * 3]; v[o * 4 + 1] = V[i * 3 + 1]; v[o * 4 + 2] = V[i * 3 + 2]; v[o * 4 + 3] = fade; };
     let gone = 0;
@@ -288,7 +288,7 @@ export class Flora {
       uAtlas: { value: this.atlas }, uBark: { value: this.bark }, uTime: { value: 0 }, uWind: { value: new THREE.Vector4(0.86, 0.51, 1, 1) },
       uSunDir: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.95, 0.86).multiplyScalar(0.98) },
       uSkyCol: { value: new THREE.Color(0.36, 0.43, 0.55) }, uGroundCol: { value: new THREE.Color(0.2, 0.18, 0.13) }, uSoil: { value: new THREE.Color(0.1, 0.085, 0.055) },
-      uTint: { value: new THREE.Color(1, 1, 1) }, uTurn: { value: 0.9 }, uFlat: { value: style === 'low' ? 1 : 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
+      uTint: { value: new THREE.Color(1, 1, 1) }, uTurn: { value: 0.9 }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
     this.coverage = coverage;

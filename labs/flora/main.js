@@ -6,11 +6,11 @@
 //   ?plant=oak&growth=1&quality=normal|potato|gaming&tris=1200&seed=3&style=low    start with these
 //   ?page=atlas      the painted pictures as one sheet (for checking them)       ?studio=oak   the plant alone, two views, no menus
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=3';
-import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=3';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=3';
-import { coverage } from './lib/mips.js?v=3';
-import { makeMenus } from './windows.js?v=3';
+import { Flora } from './lib/flora.js?v=4';
+import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=4';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=4';
+import { coverage } from './lib/mips.js?v=4';
+import { makeMenus } from './windows.js?v=4';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -92,6 +92,7 @@ const mixHex = (a, b, t) => { const p = toRGB(a), q = toRGB(b); return p.map((v,
 const FILLS = {
   meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, flowering weeds, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.34], ['tuftSeed', 0.2], ['tuftShort', 0.16], ['tuftFlower', 0.1], ['weedBroad', 0.1], ['tuftTall', 0.1]], count: 5000, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14] },
   forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each drawn by how far away it is: whole near you, a simple tree further off, a flat stand-in card far away, and beyond that only the ground wearing the forest\'s colour (the Distance window switches this off, to compare).', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
+  map: { label: 'Map', tip: 'A hundred thousand trees of eight kinds over six square kilometres, every one in its Map form (about 100 triangles). With the Distance window\'s stand-ins on, the far ones are one flat card each, and beyond that the ground wears the forest\'s colour.', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 100000, reach: 1400, clear: 14, quality: 'map', simple: 'map', far: [650, 3200] },
 };
 let fill = null, fillMeshes = [], stands = [], solo = null;
 const STEPS = ['whole', 'simple', 'standin'];
@@ -99,12 +100,13 @@ function setFill(kind) {
   for (const m of fillMeshes) { scene.remove(m); if (m.userData.shadow) scene.remove(m.userData.shadow); flora.dispose(m); m.dispose(); }
   for (const st of stands) { scene.remove(st.group); st.dispose(); }
   fillMeshes = []; stands = []; fill = FILLS[kind] ? kind : null; groundMat.uniforms.canopyOn.value = 0;
+  { const big = !!(fill && FILLS[fill].far); scene.fog.near = big ? 1200 : 140; scene.fog.far = big ? 7000 : 900; camera.far = big ? 9000 : 2000; camera.updateProjectionMatrix(); dome.scale.setScalar(big ? 5 : 1); }          // (a map is seen from far off)
   if (!fill) return;
   const F = FILLS[fill]; let seed = 12345;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const put = (id, n, where) => {
     if (F.stand) {          // copies drawn by distance (every kind gone at the same 420 m, where the ground takes over)
-      const st = flora.stand(id, n, { quality: Q.get('fq') || F.quality, seed: 3 }); st.steps = [4.5, 11, 420 / st.H];
+      const st = flora.stand(id, n, { quality: Q.get('fq') || F.quality, simple: F.simple, seed: 3 }); st.steps = F.far ? [F.far[0] / st.H * 0.5, F.far[0] / st.H, F.far[1] / st.H] : [4.5, 11, 420 / st.H]; if (F.far) st.stride = F.far[0] * 0.04;          // (far: [metres to the stand-in card, metres to the ground's colour])
       for (let i = 0; i < n; i++) { const [x, z, size] = where(i); st.place(i, x, 0, z, rand() * 6.2832, size, rand()); }
       st.placed(); scene.add(st.group); stands.push(st); return;
     }
@@ -114,7 +116,7 @@ function setFill(kind) {
   const SIZES = [0.6, 0.6, 0.95, 0.95, 0.95, 1.4];
   for (const k of F.kinds) {
     const [id, share] = Array.isArray(k) ? k : [k, 1 / F.kinds.length];
-    put(id, Math.round(F.count * share), () => {
+    put(id, Math.round((+(Q.get('fn') || 0) || F.count) * share), () => {
       if (spots.length) { for (;;) { const s = spots[Math.floor(rand() * spots.length)], a = rand() * 6.2832, d = s[2] * Math.sqrt(-2 * Math.log(1 - rand() * 0.98)) * 0.7, x = s[0] + Math.cos(a) * d, z = s[1] + Math.sin(a) * d; if (Math.hypot(x, z) > F.clear) return [x, z, SIZES[Math.floor(rand() * SIZES.length)] * (0.88 + rand() * 0.24)]; } }
       const a = rand() * 6.2832, d = F.clear + (F.reach - F.clear) * Math.sqrt(rand()); return [Math.cos(a) * d, Math.sin(a) * d, 0.75 + rand() * 0.5];
     });
@@ -187,8 +189,8 @@ const WIN = {
   grow: { label: 'Growth and detail', items: [
     ['growth', 'Growth', 0.03, 1, 0.005, 'From a seed (left) to full grown (right). It is the same plant all the way: the same limbs in the same places, fewer and smaller when young.', pct],
     ['seed', 'Seed', 'seed', null, null, 'Another plant of the same kind: a different seed, a different shape.'],
-    ['quality', 'Quality', 'pick', [['potato', 'Potato'], ['normal', 'Normal'], ['gaming', 'Gaming']], null, 'How much detail: Potato for weak phones, Gaming for the full plant. The outline is kept and the fine detail goes first.'],
-    ['budget', 'Triangle budget', 0, 8000, 10, 'Or ask for a number of triangles and the plant is built to it (0: use the quality above). Fewer, bigger leaf cards first; then fewer sides on the wood; then the thinnest twigs are left out.', (v) => (v > 0 ? Math.round(v) + ' triangles' : 'off')],
+    ['quality', 'Quality', 'pick', [['map', 'Map'], ['potato', 'Potato'], ['normal', 'Normal'], ['gaming', 'Gaming']], null, 'How much detail. Map: the cheapest form, about 100 triangles a tree, for a map of a hundred thousand of them (for another number, set the triangle budget below to a few dozen or more). Potato for weak phones, Gaming for the full plant. The outline is kept and the fine detail goes first.'],
+    ['budget', 'Triangle budget', 0, 8000, 10, 'Or ask for a number of triangles and the plant is built to it (0: use the quality above). Fewer, bigger leaf cards first; then fewer sides on the wood; then the thinnest twigs are left out. Below the least a plant can be made that way, it is built in its Map form: a plain trunk and a few big leaf cards.', (v) => (v > 0 ? Math.round(v) + ' triangles' : 'off')],
     ['season', 'Autumn', 0, 1, 0.01, 'Turns the leaves toward their autumn colours (for plants that have them). The leaf pictures hold only light and shade: the colour comes from the plant.', pct],
   ] },
   light: { label: 'Light', items: [
@@ -373,7 +375,7 @@ makeFlora();
 if (Q.get('page') === 'atlas') { atlasPage(); document.getElementById('loading').remove(); }
 else {
   growNow(); syncTop(); frame();
-  if (Q.get('fill')) { setFill(Q.get('fill')); if (Q.get('fill') === 'forest') { cam.pos.set(0, 42, 96); cam.pitch = -0.32; cam.yaw = 0; } else if (Q.get('cam') === 'low') { cam.pos.set(1.2, 0.62, 6.2); cam.pitch = -0.05; cam.yaw = 0.12; } else { cam.pos.set(0, 5.5, 17); cam.pitch = -0.26; cam.yaw = 0; } }
+  if (Q.get('fill')) { setFill(Q.get('fill')); if (Q.get('fill') === 'forest') { cam.pos.set(0, 42, 96); cam.pitch = -0.32; cam.yaw = 0; } else if (Q.get('fill') === 'map') { if (Q.get('cam') === 'near') { cam.pos.set(0, 70, 190); cam.pitch = -0.3; } else { cam.pos.set(0, 480, 1560); cam.pitch = -0.3; } cam.yaw = 0; } else if (Q.get('cam') === 'low') { cam.pos.set(1.2, 0.62, 6.2); cam.pitch = -0.05; cam.yaw = 0.12; } else { cam.pos.set(0, 5.5, 17); cam.pitch = -0.26; cam.yaw = 0; } }
   const sheet = [], group = [];
   // ?compare=url : another model (a .glb) stood beside the plant at the same height, under the same sun, for a side-by-side
   let other = null;
@@ -403,7 +405,7 @@ else {
     if (!studio) placeCamera();
     for (const st of stands) { st.on = !!S.lod; st.tint = !!S.lodTint; st.update(camera, S.lodScale); }
     if (solo) { solo.tint = !!S.lodTint; solo.update(camera, 1); }
-    groundMat.uniforms.canopyFar.value = (S.lod ? 420 * S.lodScale : 1e9);
+    groundMat.uniforms.canopyFar.value = (S.lod ? (fill && FILLS[fill].far ? FILLS[fill].far[1] : 420) * S.lodScale : 1e9);
     const w = innerWidth, h = innerHeight, t0 = performance.now();
     if (other) {
       const fov = 30, d = info.radius * 4.3 / Math.tan(fov * Math.PI / 360) / (w / h) * +(Q.get('back') || 1), turn = +(Q.get('turn') || 0.5);

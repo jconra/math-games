@@ -52,7 +52,7 @@ test('the triangle budget: a plant asked for N triangles comes within 10% (or 8 
       if (target >= 80 && off / target > worst) { worst = off / target; where = `${r.id} ${target} -> ${got}`; }
     }
     assert.equal(growPlant(r, { triangles: full * 3, ...quiet }).triangles, full, r.id + ': more than the full plant gives the full plant');
-    assert.equal(growPlant(r, { triangles: 1, ...quiet }).triangles, least, r.id + ': less than the least gives the least');
+    assert.ok(growPlant(r, { triangles: 1, ...quiet }).triangles <= least, r.id + ': less than the least gives the least, or (a tree, a big plant) its Map form, which is cheaper still');
   }
   assert.ok(worst <= 0.1, 'worst miss ' + (worst * 100).toFixed(1) + '% at ' + where);
 });
@@ -156,7 +156,7 @@ test('a crown is branches with leaves: every clump has wood to grow from, no lim
 });
 
 test('a trunk widens into the ground and goes a little under it: no pipe', () => {
-  for (const id of ['oak', 'beech', 'poplar', 'aspen', 'scotsPine', 'ponderosa', 'palm', 'saguaro', 'oakLow', 'pineLow', 'palmLow']) {
+  for (const id of ['oak', 'beech', 'poplar', 'aspen', 'scotsPine', 'ponderosa', 'palm', 'saguaro']) {
     const p = growPlant(RECIPE[id], { detail: 1, seed: 2, light: false }), rule = RECIPE[id].axes[0], r0 = (Array.isArray(rule.r0) ? rule.r0[1] : rule.r0) * p.size; let foot = 0, under = 0;
     for (let i = 0; i < p.vertices; i++) { if (p.wind[i * 4 + 3] < 200) continue; const y = p.position[i * 3 + 1]; if (y < 0.08 * p.size) foot = Math.max(foot, Math.hypot(p.position[i * 3], p.position[i * 3 + 2])); if (y < 0) under++; }
     assert.ok(foot > r0 * 1.08, `${id}: ${foot.toFixed(3)} m at the ground for a trunk of ${r0.toFixed(3)} m`);
@@ -180,8 +180,28 @@ test('a leaf card carries its middle and its facing, so it can swing to face the
   const fern = growPlant(RECIPE.groundFern, { quality: 'normal', light: false }); for (let i = 0; i < fern.vertices * 3; i++) assert.equal(fern.face[i], 0);
 });
 
-test('the low-poly three are faceted solids: no leaf picture at all', () => {
-  for (const id of ['oakLow', 'pineLow', 'palmLow']) { const p = growPlant(RECIPE[id], { detail: 1, light: false }); for (let i = 0; i < p.vertices; i++) assert.ok(p.wind[i * 4 + 3] >= 200, id + ' is all solid faces'); assert.ok(p.triangles < 500, id + ' ' + p.triangles); }
+const BIG = ['oak', 'beech', 'poplar', 'birch', 'aspen', 'hazel', 'spruce', 'scotsPine', 'ponderosa', 'juniper', 'palm', 'treeFern', 'cycad', 'sagebrush', 'saguaro'];
+test('the Map tier: every tree and big plant at about the triangles asked, from its own recipe, textured, its own size', () => {
+  for (const id of BIG) {
+    const r = RECIPE[id], full = growPlant(r, { quality: 'normal', light: false });
+    for (const want of [100, 40]) {
+      const p = growPlant(r, { quality: 'map', triangles: want, light: false });
+      assert.ok(p.triangles <= want * 1.2 && p.triangles >= want * 0.45, `${id} at ${want}: ${p.triangles} triangles`);
+      assert.ok(p.height > full.height * 0.8 && p.height < full.height * 1.2, `${id} at ${want}: ${p.height.toFixed(1)} m tall for a plant of ${full.height.toFixed(1)} m`);
+      assert.ok(p.radius > full.radius * 0.6 && p.radius < full.radius * 1.35, `${id} at ${want}: ${p.radius.toFixed(1)} m wide for a plant of ${full.radius.toFixed(1)} m`);
+      let pictured = 0; for (let i = 0; i < p.vertices; i++) if (p.wind[i * 4 + 3] < 200) pictured++;
+      if (id !== 'saguaro') assert.ok(pictured >= p.vertices * 0.4, `${id} at ${want}: ${pictured} of ${p.vertices} corners carry a leaf picture`);
+      for (let i = 0; i < p.vertices * 2; i++) assert.ok(p.uv[i] >= 0, id + ' picture corners');
+    }
+    assert.equal(growPlant(r, { quality: 'map', light: false }).triangles, growPlant(r, { quality: 'map', triangles: 100, light: false }).triangles, id + ': Map is 100 triangles unless another number is asked');
+  }
+});
+
+test('the Map tier is one more step of the same dial: a small plant stays its own least, and a budget below a plant\'s least becomes its Map form', () => {
+  assert.equal(growPlant(RECIPE.tuftTall, { quality: 'map', light: false }).triangles, growPlant(RECIPE.tuftTall, { detail: 0, light: false }).triangles);
+  const least = growPlant(RECIPE.oak, { detail: 0, light: false }).triangles, p = growPlant(RECIPE.oak, { triangles: 150, light: false });
+  assert.ok(least > 300 && p.triangles <= 168 && p.triangles >= 100, `an oak asked for 150 triangles: ${p.triangles} (its least by the dial is ${least})`);
+  assert.ok(growPlant(RECIPE.oak, { triangles: least + 200, light: false }).triangles > least, 'above its least the dial is as before');
 });
 
 test('a tuft has a collar of dead blades round its foot at normal quality, and three plain cards at potato', () => {

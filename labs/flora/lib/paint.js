@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=3';
-import { CELL_NAMES, BARK, BARKS, packCells } from './cells.js?v=3';
+import { mulberry32 } from './rng.js?v=4';
+import { CELL_NAMES, BARK, BARKS, packCells } from './cells.js?v=4';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -572,6 +572,30 @@ function weedPaint(g, rand, w, h, low) {
   }
 }
 
+// Rows of pine sprigs for a low-poly pine's star tiers (the idea is the star pine's on the game's maker's map pages; the
+// picture is our own). The star's middle is at the top of the picture, its outer edge at the bottom, cut into sprig
+// points. Four sprigs across; the rows lie like roof tiles, each inner row over the one outside it, dark at its root
+// and light at its points.
+function sprigsPaint(g, rand, w, h, low) {
+  const N = 4, rows = 4, sw = w / N, depth = h * 0.2, step = h * 0.86 / rows; g.lineCap = 'round';
+  for (let j = 0; j < rows; j++) {          // j = 0: the outermost row (drawn first, so the inner rows lie over it)
+    const tipY = h - 3 - j * step, rootY = Math.max(0, tipY - step - depth * 1.2), off = (j % 2) * 0.5;
+    for (let i = -1; i <= N; i++) {
+      const xc = (i + 0.5 + off) * sw + (rand() - 0.5) * sw * 0.08;
+      // the sprig's body: one main point and a smaller one either side
+      const pts = [[xc - sw * 0.52, rootY], [xc - sw * 0.52, tipY - depth], [xc - sw * 0.33, tipY - depth * 0.42], [xc - sw * 0.2, tipY - depth * 0.8], [xc, tipY], [xc + sw * 0.2, tipY - depth * 0.8], [xc + sw * 0.33, tipY - depth * 0.42], [xc + sw * 0.52, tipY - depth], [xc + sw * 0.52, rootY]];
+      const grad = g.createLinearGradient(0, rootY, 0, tipY); grad.addColorStop(0, enc(0.16, 0.2)); grad.addColorStop(0.55, enc(0.3, 0.3)); grad.addColorStop(1, enc(0.5, 0.5));
+      g.fillStyle = grad; g.beginPath(); pts.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill();
+      // its needles: short strokes fanning from the sprig's stem toward the points, lighter at their ends
+      for (let k = 0, n = low ? 16 : 30; k < n; k++) {
+        const u = rand(), sx = xc + (rand() - 0.5) * sw * 0.2, sy = rootY + (tipY - depth - rootY) * (0.35 + 0.65 * u), a = Math.PI / 2 + (rand() + rand() - 1) * 0.95;
+        const reach = (tipY - sy) * (1 - 0.5 * Math.abs(a - Math.PI / 2) / 0.95) * (0.7 + rand() * 0.3), ex = sx + Math.cos(a) * reach, ey = Math.min(tipY - 1, sy + Math.sin(a) * reach);
+        const lum = 0.3 + 0.5 * u * (0.8 + rand() * 0.4), gr = g.createLinearGradient(sx, sy, ex, ey); gr.addColorStop(0, enc(lum * 0.55, 0.2)); gr.addColorStop(1, enc(Math.min(1, lum * 1.25), 0.3 + rand() * 0.4));
+        g.strokeStyle = gr; g.lineWidth = (low ? 7 : 4.5) * w / 512; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
+      }
+    }
+  }
+}
 const PAINTERS = {
   // (the leaf clumps' numbers are The Golden Line's: oak A and B, beech, poplar, the two bushes, the dense mass)
   oak: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oak', leaf: 0.118, aspect: 0.62, count: 235, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.32, low }),
@@ -586,7 +610,7 @@ const PAINTERS = {
   spruce: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 0), spruce2: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 1), spruceTop: spruceTopPaint,
   pine: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0), pine2: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 1), ponderosa: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0, true),
   birch: birchPaint, bracken: brackenPaint, scale: scalePaint, sage: sagePaint, heart: heartPaint, whorl: whorlPaint, bloom: bloomPaint, head: headPaint, cone: conePaint,
-  cycad: cycadPaint, palm: palmPaint, fern: fernPaint, weed: weedPaint,
+  cycad: cycadPaint, palm: palmPaint, fern: fernPaint, weed: weedPaint, sprigs: sprigsPaint,
   tuftShort: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 95, lo: 0.42, hi: 0.93, fan: 0.62, width: 8, droop: 0.3, yel: [0.25, 0.55], low }),
   tuftTall: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 80, lo: 0.4, hi: 0.96, fan: 0.42, width: 7, droop: 0.5, yel: [0.2, 0.5], low }),
   tuftDry: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 70, lo: 0.35, hi: 0.93, fan: 0.48, width: 6, droop: 0.55, yel: [0.7, 1], bent: 0.22, seeds: 3, low }),
