@@ -146,7 +146,7 @@ export function makeFlora(G) {
     const far = Math.max(Rb.far, widths * (o.L || 0)), R = { near: far * Rb.near / Rb.far, far };
     gl.useProgram(prog.p);
     // (the few trees near the camera in the fuller tier: picked each frame from each kind's list by where the camera is)
-    const eye = o.cam.eye, CL = FLORA_CLOSE; counts.close = 0; counts.closeTriangles = 0;
+    const eye = o.cam.eye, CL = FLORA_CLOSE; counts.close = 0; counts.arm = 0; counts.closeTriangles = 0;
     const more = { uNrm: d.nrm || d.land, uDeep: o.floraDeep || 0, uSit: o.floraSit ? 1 : 0 }, ARM = o.floraArm ? FLORA_ARM : 0;
     kinds.forEach((id, k) => {
       const all = perKind[k]; if (!all || !all.length) return; const near = [];
@@ -155,11 +155,13 @@ export function makeFlora(G) {
       // (the bands by distance: the Normal tier to arm's length when asked, the Potato tier from there to FLORA_CLOSE)
       for (const [tier, lo, hi] of ARM ? [['normal', 0, ARM], ['potato', ARM, CL]] : [['potato', 0, CL]]) {
         const f = meshOf(id, tier); if (!f) continue;
-        gl.bindBuffer(gl.ARRAY_BUFFER, f.inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(near), gl.DYNAMIC_DRAW);
+        // (the Normal tier is given only the trees that can be within its reach: the shader draws each tree in one band)
+        let list = near; if (tier === 'normal') { list = []; const b2 = (hi + 6) * (hi + 6); for (let i = 0; i < near.length; i += 4) { const dx = near[i] - eye[0], dz = near[i + 1] - eye[2]; if (dx * dx + dz * dz < b2) list.push(near[i], near[i + 1], near[i + 2], near[i + 3]); } if (!list.length) continue; }
+        gl.bindBuffer(gl.ARRAY_BUFFER, f.inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.DYNAMIC_DRAW);
         setU(prog, { uLand: d.land, uLgt: d.lgt, uAtlas: atlas, uBark: bark, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: eye, uHaze: o.haze || [0.68, 0.70, 0.86], uTint: o.floraTint || [1, 1, 1],
           uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / f.height, uNear: 1e9, uFar: 1e9, uBand: [lo, hi], ...more });
-        gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.n, f.type, 0, near.length / 4);
-        counts.calls++; if (tier === 'potato') counts.close += near.length / 4; counts.closeTriangles += near.length / 4 * f.tris;
+        gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.n, f.type, 0, list.length / 4);
+        counts.calls++; if (tier === 'potato') counts.close += list.length / 4; else counts.arm = (counts.arm || 0) + list.length / 4; counts.closeTriangles += list.length / 4 * f.tris;
       }
     });
     for (const id of kinds) {

@@ -1048,11 +1048,13 @@ void main() {
     h = top - uBroken * cliff * hash1(bid, uSeed + 611u);
     // LEDGES: a part at the wall's edge (lower ground within reach of its middle) that stands only part-way up
     float reach = (gW(UNTURN(fm)).r - uBase) / max(uTanScree, 0.05);
-    if (uLedges > 0.0 && reach < 0.6 * uW) {
+    // (only on a whole standing block, never on a lone part: a spire keeps its full height; and by a slow noise more
+    // than part by part, so the parts along a stretch of wall step down together into a bench, not one here and there)
+    if (uLedges > 0.0 && big && reach < 0.6 * uW) {
       vec2 wf = UNTURN(fm);
-      float pick = 0.6 * hash1(pid, uSeed + 612u) + 0.4 * (0.5 + 0.5 * gnoise(wf / (2.5 * uW), uSeed + 613u));
-      if (pick < 0.55 * uLedges) {
-        float lower = step(hash1(pid, uSeed + 614u), 0.55);
+      float pick = 0.2 * hash1(pid, uSeed + 612u) + 0.8 * (0.5 + 0.5 * gnoise(wf / (3.0 * uW), uSeed + 613u));
+      if (pick < 0.3 + 0.35 * uLedges) {
+        float lower = step(0.5 + 0.5 * gnoise(wf / (5.0 * uW), uSeed + 614u), 0.5);
         float share = mix(0.68, 0.36, lower) + 0.06 * gnoise(wf / (6.0 * uW), uSeed + 615u);
         h = uBase + cliff * share - 3.0 * hash1(pid, uSeed + 616u);
       }
@@ -1064,7 +1066,9 @@ void main() {
       for (int a = 0; a < 2; a++) {
         vec2 e = a == 0 ? ex : ez; if (e.x >= wc * 1.6) continue;
         float along = a == 0 ? p.y : p.x; bool side = a == 0 ? (e.y == cx.x || e.y == cx.y) : (e.y == cz.x || e.y == cz.y);
-        ivec2 line = ivec2(int(floor(e.y * 64.0)) + a * 7919, int(floor(along / 1.7 + hash1(ivec2(int(floor(e.y * 64.0)), a), uSeed + 621u))));
+        // (a cleft runs for a long stretch of its joint, four block widths: it ends where its floor has climbed to the top,
+        // well inside a mesa, and a spire is cut right through or not at all, never left with a pocket in it)
+        ivec2 line = ivec2(int(floor(e.y * 64.0)) + a * 7919, int(floor(along / 4.0 + hash1(ivec2(int(floor(e.y * 64.0)), a), uSeed + 621u))));
         float r = hash1(line, uSeed + 622u), open = uClefts * (side ? 0.8 : 0.3);
         if (r >= open) continue;
         float deep = (0.55 + 0.45 * hash1(line, uSeed + 623u)) * (1.0 - smoothstep(wc * (0.7 + 0.9 * hash1(line, uSeed + 624u)), wc * 1.6, e.x));
@@ -1114,7 +1118,7 @@ void main() {
     // a tread keeps a little of its slope, so a gully still runs down across it; uFloorZ: the floor, where they fade out)
     float hs = texelFetch(uSmooth, c, 0).r, z = hs + rf.x, u = z / uStep + 0.35 * gnoise(vec2(z / (uStep * 2.7), 1.3), uSeed + 811u), k = floor(u), fr = u - k;
     float own = hash1(ivec2(int(k), 5), uSeed + 812u);
-    float zone = smoothstep(uFloorZ + 0.4 * uStep, uFloorZ + 1.6 * uStep, hs) * (1.0 - smoothstep(uBase - 0.5 * uStep, uBase + 2.0, hs)), wgt = zone * mix(0.45, 1.0, own);
+    float zone = smoothstep(uFloorZ + 0.4 * uStep, uFloorZ + 1.6 * uStep, hs) * (1.0 - smoothstep(uBase - 0.5 * uStep, uBase + 2.0, hs)), wgt = zone * mix(0.15, 1.0, own * own);
     // (the skirt's ribs and gullies kept, but at part of their depth (uRibs), so the ledges are bolder than the ribs they
     // cross and read as ledges; rock is added in a gully's bed and taken from a rib's crest)
     { float even = (1.0 - uRibs) * zone * smoothstep(0.15, 0.35, slope) * (hs - h); if (even > 0.0) l.r += even; else { float cut = -even, e0 = min(l.g, cut); l.b *= l.g > 0.0 ? (l.g - e0) / l.g : 0.0; l.g -= e0; l.r -= cut - e0; } h = l.r + l.g; }

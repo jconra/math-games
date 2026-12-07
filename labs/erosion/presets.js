@@ -199,7 +199,7 @@ PRESETS.push({ id: 'island-cliffs', name: 'Island cliffs', sketch: true, note: '
 // water run over it; ledges shaded on the slopes, uneven beds, richer rock colours. Kept: where the buttes stand, their
 // sizes, about half cliff on half skirt, the skirts' irregular outline and their gullies, no dark cap line.
 merge(PRESETS.find((p) => p.id === 'buttes-2').set, { shapes: { bumps: 0 }, weather: { billowOn: false },
-  crumble: { joints: 140, jointsTurn: 0, clefts: 0.5, wallLedges: 0.3, thumbs: 0.5, skirtSteps: 30, skirtRibs: 0.45, rubble: 0.6, blocky: true, density: 0.5, size: 9, screeWear: 0.4 },
+  crumble: { joints: 140, jointsTurn: 0, clefts: 0.5, wallLedges: 0.3, thumbs: 0.5, skirtSteps: 30, skirtRibs: 0.55, rubble: 0.6, blocky: true, density: 0.5, size: 9, screeWear: 0.4 },
   rock: { jointSize: 34, hardColour: '#8a523c', softColour: '#8c5a44', stripeColour: '#5e352a', capColour: '#8e563e' },
   view: { slopeBeds: 0.9, bedUneven: 1, rough: 3, contrast: 0.9, sat: 1.02, exposure: 0.9, sunEl: 20 } });
 // And the island, beside his jungle picture: the cliffs "as green as my picture", trees "in patches reaching up from the
