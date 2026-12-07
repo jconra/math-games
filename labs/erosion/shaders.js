@@ -243,8 +243,14 @@ void main() {
 // area (Davy and Lague), so floors fill in and hollows silt up. A lake keeps its level until the hollows are filled
 // again exactly (on the processor, every few dozen steps). The map's edge is where water leaves, at its own height
 // (the base level: rivers cut down to it, the edge itself is not cut).
+// THE BORDER WEARS DOWN (uEdgeWear): the outermost row never being cut, high ground there stood as a wall round the
+// map while the land inside it wore away. With this on, an edge cell follows the ground just inside it down (never
+// up). It follows that cell's WATER level, not its bed: a hollow inside the border fills to the level it spills at, and
+// an edge that dropped to the hollow's bed would be a new, lower way out for the whole land (tried first: the lowest
+// outlet of one land sank 350 m and every canyon cut down after it). So the lowest outlets stay where they are, the
+// edge is still where water leaves, and nothing runs away. (UP keeps the same rule from one size to the next.)
 export const ERODE = COMMON + `
-uniform sampler2D uLand, uFlow, uRock; uniform float uDt, uK, uM, uNexp, uG, uGlake, uKsed, uEps, uL2, uSea, uIsland;
+uniform sampler2D uLand, uFlow, uRock; uniform float uDt, uK, uM, uNexp, uG, uGlake, uKsed, uEps, uL2, uSea, uIsland, uEdgeWear;
 out vec4 o;
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); int n = NI();
@@ -279,6 +285,10 @@ void main() {
   // wrong could otherwise pile it without end: the "spikes to the sky"), and a step that went wrong keeps the old land)
   float capH = max(h, maxH);
   if (hN > capH) { sedN = max(0.0, sedN - (hN - capH)); hN = rockN + sedN; }
+  if (edge && uEdgeWear > 0.5) {
+    vec4 li = texelFetch(uLand, clamp(c, ivec2(1), ivec2(n - 2)), 0); float inner = max(li.b, li.r + li.g);
+    if (hN > inner) { float off = hN - inner, fromSed = min(sedN, off); sedN -= fromSed; rockN -= off - fromSed; hN = rockN + sedN; }
+  }
   if (isnan(hN) || isinf(hN) || isnan(rockN) || isinf(rockN)) { rockN = rock; sedN = sed; hN = h; }
   // (a lake keeps its level until the next exact refill on the processor; running ground's surface is the ground)
   float WN = lake ? max(W, hN) : hN;
@@ -292,7 +302,7 @@ void main() {
 // edges), plus the finer detail of the big shapes that the coarser size could not hold (that size's own shapes less the
 // coarser one's), so the land keeps its small bumps where the rivers have not been.
 export const UP = COMMON + `
-uniform sampler2D uLand, uBaseF, uBaseC; uniform float uNc, uGuard;
+uniform sampler2D uLand, uBaseF, uBaseC; uniform float uNc, uGuard, uEdgeWear;
 layout(location = 0) out vec4 o;
 vec4 tap(sampler2D s, ivec2 c) { return texelFetch(s, clamp(c, ivec2(0), ivec2(int(uNc) - 1)), 0); }
 vec4 cubic(float x) { float x2 = x * x, x3 = x2 * x; return vec4(-0.5 * x3 + x2 - 0.5 * x, 1.5 * x3 - 2.5 * x2 + 1.0, -1.5 * x3 + 2.0 * x2 + 0.5 * x, 0.5 * x3 - 0.5 * x2); }
@@ -310,6 +320,15 @@ void main() {
   // Ground already lower than that (the floor at a cliff's foot, beside a worn form) is left as it is, to within 2 m:
   // no moat round a butte, no pit round a spire)
   if (uGuard > 0.5) rock = max(rock, min(fine, l.r) - 2.0);
+  // (the wearing border: what the coarser size took off its edge is taken off a finer edge cell only down to the coarser
+  // size's water level there; an edge cell already lower than that, a narrow way out the coarser size could not see,
+  // stays at its own height. Otherwise each finer size would open a new, lower outlet)
+  ivec2 fc = ivec2(gl_FragCoord.xy); int nf = NI();
+  if (uEdgeWear > 0.5 && (fc.x == 0 || fc.y == 0 || fc.x == nf - 1 || fc.y == nf - 1)) {
+    vec4 lc = tap(uLand, ivec2(floor(p)));
+    float keep = min(fine, max(lc.b, lc.r + lc.g));
+    if (rock + sed < keep) rock = keep - sed;
+  }
   o = vec4(rock, sed, rock + sed, l.a * 0.25);
 }`;
 

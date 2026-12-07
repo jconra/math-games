@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fillAndDrain, rockBands, formTallShare, formStands, spikeReach, softSpike, limitSpikes, LUT_N } from '../cpu.js';
 import { toHalf } from '../pipeline.js';
-import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, asSaved } from '../presets.js';
+import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, HIS_STARTS, asSaved } from '../presets.js';
 
 // a bowl in a tilted plane: its rim's lowest point is where it spills
 function bowl(n) {
@@ -89,7 +89,6 @@ test('the boulders\' rock shapes: a small set (4 to 15) of slabs and lumps, each
 });
 
 // ---- round 2 (2026-12-06): the fixes the game's maker asked for after a week with the lab ----
-const HIS = ['red-canyons', 'stone-forest', 'buttes'];
 
 test('forms stand no taller than their width allows: a 30 m form 100 to 150 m, a 400 m butte the full height', () => {
   const S = settingsFor('buttes'); S.shapes.formTall = 4;
@@ -150,4 +149,13 @@ test('the tallest spike: needles cut to the limit, bumps and wide ground left al
   assert.deepEqual(spikeReach(S, 1024), { r: 8, d: 6 }); assert.deepEqual(spikeReach(S, 64), { r: 1, d: 1 });
   // off unless switched on, in every start
   for (const p of PRESETS) assert.equal(settingsFor(p.id).shapes.spikeOn, false, p.id);
+});
+
+test('the border: new lands wear down at the edge, his three starts keep the fixed edge they were tuned with', () => {
+  assert.equal(DEFAULTS.rivers.edgeWear, true, 'the default for new lands');
+  assert.deepEqual(HIS_STARTS, ['red-canyons', 'stone-forest', 'buttes']);
+  for (const id of HIS_STARTS) assert.equal(settingsFor(id).rivers.edgeWear, false, id);
+  // (and every control added since is at its as-before value in his three, but forms by width where forms are off)
+  for (const id of HIS_STARTS) { const S = settingsFor(id); assert.equal(S.shapes.spikeOn, false); assert.equal(S.shapes.formStand, !S.shapes.forms, id); }
+  assert.equal(asSaved({ rivers: { time: 3 } }).rivers.edgeWear, false, 'settings kept from before come back with the fixed edge');
 });

@@ -5,7 +5,7 @@ export const DEFAULTS = {
   shapes: { on: true, seed: 7, scale: 3000, rough: 0.5, detail: 1, ridge: 0.25, warp: 0.5, plateau: 0.95, levels: 1, high: 0.05, steep: 0.5, bumps: 10, bumpSize: 120, outlets: 0, floor: 0.05, forms: false, formSize: 400, formCount: 0.5, formSpread: 0.6, formSpires: 0.3, formFloor: 0.08, formStand: true, formTall: 4, spikeOn: false, spike: 60, spikeWidth: 100, island: false, coast: 0.8 },
   rock: { on: true, band: 18, contrast: 0.8, hardShare: 0.45, wobble: 6, wobbleSize: 900, dip: 0, dipDir: 30, cap: 0.8, capHard: 25, capOn: true, patch: 0, patchSize: 300, joints: 0.3, jointSize: 40,
     hardColour: '#c4703f', softColour: '#b0472a', stripeColour: '#8a3a27', capColour: '#bdae8f' },
-  rivers: { on: true, start: 64, time: 4, ramp: 1, m: 0.45, n: 1.3, spread: 10, deposit: 0.6, sedSoft: 3, cfl: 1, refill: 24 },
+  rivers: { on: true, start: 64, time: 4, ramp: 1, m: 0.45, n: 1.3, spread: 10, deposit: 0.6, sedSoft: 3, edgeWear: true, cfl: 1, refill: 24 },
   rain: { on: true, drops: 4, life: 300, inertia: 0.1, capacity: 8, erode: 0.3, deposit: 0.3, evap: 0.01, brush: 1, chutesOn: true, chuteSpacing: 40, chuteDepth: 25 },
   weather: { on: true, rounds: 8, settle: 10, wearOn: true, wear: 0.6, fin: 60, frostOn: true, frost: 0.5, frostHigh: 0.6, lower: 0, slotsOn: false, slots: 30, slotReach: 25, slotsEverywhere: false, slotsGone: 0.5, slotsBelow: 1,
     billowOn: true, billow: 3, billowSize: 60 },
@@ -72,7 +72,9 @@ export const PRESETS = [
     set: { world: 1500, height: 260, shapes: { seed: 17, scale: 1200, plateau: 0, ridge: 0.2, warp: 0.6, bumps: 0, rough: 0.5 },
       rock: { band: 60, contrast: 1.8, hardShare: 0.12, wobble: 20, wobbleSize: 400, dip: 80, dipDir: 35, capOn: false, patch: 1, patchSize: 420, joints: 0.9, jointSize: 40,
         hardColour: '#a5462a', softColour: '#5e4a38', stripeColour: '#6e5240', capColour: '#a85a3c' },
-      rivers: { time: 4, m: 0.5 }, rain: { drops: 4, life: 200, chuteSpacing: 10, chuteDepth: 8 },
+      // (the edge kept fixed here, chosen by eye: worn down, the soft ground at the border is then lowered with the rest
+      // ("Lower soft rock") into deep notches down the block's sides)
+      rivers: { time: 4, m: 0.5, edgeWear: false }, rain: { drops: 4, life: 200, chuteSpacing: 10, chuteDepth: 8 },
       weather: { rounds: 10, wear: 0.15, fin: 10, frost: 1.0, frostHigh: 0.3, lower: 180, billow: 0.5, billowSize: 10 },
       crumble: { iters: 80, hard: 89.5, soft: 30, scree: 33, density: 0.3, size: 6 }, lakes: { on: false },
       colour: { green: 1, wetLo: 0, soil: '#4c4a32', scree: '#7a5e48', grass: '#2b4524', floorDark: 0.7, siltGreen: 1, faceBands: 0.4, clump: 8, flatPale: 0.1, treeDensity: 1, treeSize: 14 },
@@ -82,7 +84,7 @@ export const PRESETS = [
 // AS BEFORE: the controls added after the game's maker tuned his own starts (2026-12-05), each at the value that makes a
 // land come out exactly as it did before the control existed. His three starts carry them, and so do settings pasted in
 // that were copied before these controls were there (asSaved): what he kept comes back as he kept it.
-export const AS_BEFORE = { shapes: { formStand: false, spikeOn: false } };
+export const AS_BEFORE = { shapes: { formStand: false, spikeOn: false }, rivers: { edgeWear: false } };
 export function asSaved(pasted) {
   const S = merge(JSON.parse(JSON.stringify(DEFAULTS)), pasted || {});
   const fill = (dst, old, had) => { for (const k in old) { if (old[k] && typeof old[k] === 'object') fill(dst[k], old[k], (had && had[k]) || {}); else if (!had || !(k in had)) dst[k] = old[k]; } };
@@ -129,5 +131,11 @@ merge(PRESETS.find((p) => p.id === 'red-canyons').set, {
 // every value of his but the map size and the view mode
 merge(PRESETS.find((p) => p.id === 'buttes').set, {"world":8000,"height":480,"shapes":{"on":true,"seed":9,"scale":3000,"rough":0.5,"detail":1,"ridge":0.25,"warp":0.5,"plateau":0.95,"levels":6,"high":0.05,"steep":0.5,"bumps":30,"bumpSize":120,"outlets":8,"floor":0,"forms":true,"formSize":1710,"formCount":1,"formSpread":0.56,"formSpires":0.14,"formFloor":0.53,"island":false,"coast":0.8},"rock":{"on":true,"band":30,"contrast":1,"hardShare":0.45,"wobble":6,"wobbleSize":900,"dip":0,"dipDir":30,"cap":0.94,"capHard":25,"capOn":true,"patch":0,"patchSize":300,"joints":0.65,"jointSize":38,"hardColour":"#825a4f","softColour":"#875c4a","stripeColour":"#5b392f","capColour":"#885a49"},"rivers":{"on":true,"start":32,"time":4.5,"ramp":0.62,"m":0.71,"n":1.5,"spread":7,"deposit":1.5,"sedSoft":4.8,"cfl":1,"refill":24},"rain":{"on":true,"drops":7,"life":550,"inertia":0.66,"capacity":22,"erode":0.4,"deposit":0.43,"evap":0.01,"brush":1,"chutesOn":true,"chuteSpacing":30,"chuteDepth":12},"weather":{"on":true,"rounds":9,"settle":10,"wearOn":true,"wear":0.35,"fin":104,"frostOn":true,"frost":0.3,"frostHigh":0.6,"lower":0,"slotsOn":true,"slots":4,"slotReach":57,"slotsEverywhere":true,"slotsGone":1,"slotsBelow":0.51,"billowOn":true,"billow":8,"billowSize":30},"crumble":{"on":true,"iters":35,"hard":82.5,"soft":60,"scree":36,"creep":0.048,"boulders":true,"density":0.66,"size":26.5,"bigAtWall":true,"facets":true,"most":60000},"lakes":{"on":false,"depth":1.5,"smallest":0.0003,"sea":0},"colour":{"on":true,"green":0.35,"screeAmt":0.8,"flatPale":0.1,"noise":0.7,"wetLo":6,"siltGreen":0.2,"floorDark":0.35,"faceBands":0.3,"clump":10,"bench":0,"capOnly":true,"paleAt":0,"topGreen":0,"blocks":6,"trees":true,"treeDensity":0.25,"treeSize":3,"treesMost":90000,"scree":"#a8908a","soil":"#9a6650","grass":"#5c6448","plain":"#a89880"},"view":{"sunAz":150,"sunEl":22,"exag":1,"strata":true,"exposure":0.82,"mist":0,"mistTop":0.4,"warm":true,"underCap":true,"softLines":true,"sideTex":true}});
 
-// (his Buttes stays exactly as he tuned it: its forms as they were made then, "Forms by width" off)
-merge(PRESETS.find((p) => p.id === 'buttes').set, JSON.parse(JSON.stringify(AS_BEFORE)));
+// (his three starts stay exactly as he tuned them: every later control at its AS_BEFORE value. Buttes keeps its forms as
+// they were made then; the two without scattered forms take the new forms, should he switch them on)
+export const HIS_STARTS = ['red-canyons', 'stone-forest', 'buttes'];
+for (const id of HIS_STARTS) {
+  const set = PRESETS.find((p) => p.id === id).set;
+  merge(set, JSON.parse(JSON.stringify(AS_BEFORE)));
+  if (!settingsFor(id).shapes.forms) set.shapes.formStand = true;
+}

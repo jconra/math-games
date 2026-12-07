@@ -96,6 +96,7 @@ const WIN = {
     ['rivers.spread', 'Water gathers', 1, 12, 0.5, 3, 'Low: water spreads over every lower neighbour. High: it all goes the steepest way, in single channels.', x1],
     ['rivers.deposit', 'Silt settles', 0, 3, 0.05, 3, 'How readily the carried mud settles where the water slows (filling the valley floors).', x2],
     ['rivers.sedSoft', 'Silt softness', 1, 10, 0.1, 3, 'How much easier settled mud is to cut than rock.', x1],
+    ['rivers.edgeWear', 'Edges wear down', 'toggle', null, null, 3, 'On: the map\'s outermost row follows the ground just inside it down, so high ground at the border wears away with the land behind it. Off: the outermost row keeps its first height and can stand as a wall round the map (the three starts tuned before this keep it off).'],
   ] },
   rain: { label: 'Raindrops', stage: 4, on: 'rain.on', items: [
     ['rain.drops', 'Drops per cell', 1, 12, 1, 4, 'How many raindrops fall on each cell (each runs downhill wearing a groove).'],
@@ -412,6 +413,12 @@ function resize() {
   const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 }
+// (the bottom of the block: a fixed share of the land's height under zero, or lower where the land's edge goes lower,
+// as a border that wears down can, so the sides always hang below the ground)
+function blockFloor(out) {
+  const isl = S.shapes.island && S.shapes.on, usual = (isl ? -0.25 : -0.12) * S.height;
+  return out && out.edgeLow != null && out.edgeLow < usual ? out.edgeLow - 0.04 * S.height : usual;
+}
 function draw() {
   resize();
   const out = before ? PL.before() || PL.out() : PL.out();
@@ -426,7 +433,7 @@ function draw() {
     sunCol: S.view.warm === false ? [1, 0.94, 0.84] : [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)],
     haze: S.view.warm === false ? [0.70, 0.77, 0.86] : [0.68, 0.70, 0.86], warm: S.view.warm !== false, softLines: S.view.softLines !== false, sideTex: S.view.sideTex !== false, facets: S.crumble.facets !== false,
     mist: S.view.mist || 0, mistTop: (S.view.mistTop ?? 0.4) * S.height, capZ: S.view.underCap !== false && S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
-    floor: (isl ? -0.25 : -0.12) * S.height, strata: S.view.strata });
+    floor: blockFloor(out), strata: S.view.strata });
 }
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;

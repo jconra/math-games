@@ -130,7 +130,7 @@ export function makePipeline(G) {
         G.run(P.rockf, [rockf], rockU(n));
       }
       let A = mk(n), B = mk(n), FA = mk(n), FB = mk(n);
-      if (l === 0) G.copy(base, A); else G.run(P.up, [A], { ...U, uLand: land, uBaseF: base, uBaseC: prevBase, uNc: prevN, uGuard: byWidth() ? 1 : 0 });
+      if (l === 0) G.copy(base, A); else G.run(P.up, [A], { ...U, uLand: land, uBaseF: base, uBaseC: prevBase, uNc: prevN, uGuard: byWidth() ? 1 : 0, uEdgeWear: R.edgeWear ? 1 : 0 });
       // the hollows filled and the water counted exactly, on the processor, as this size starts (and every so often)
       const refill = () => {
         const px = G.read(A), hgt = new Float32Array(n * n), rate = new Float32Array(n * n);
@@ -147,7 +147,7 @@ export function makePipeline(G) {
       // this size's share of the time, in steps short enough that the biggest river's cut moves about a cell a step
       const tau = R.time * wts[l] / wsum, Amax = Math.pow(0.25, R.m);
       const steps = Math.max(8, Math.min(3000, Math.ceil(tau * n * Amax / R.cfl))), dt = tau / steps;
-      const EU = { ...U, uRock: rockf, uDt: dt, uK: 1, uM: R.m, uNexp: R.n, uG: R.deposit, uGlake: 4, uKsed: R.sedSoft, uL2: S.world * S.world, uSea: 0, uIsland: S.shapes.island && S.shapes.on ? 1 : 0 };
+      const EU = { ...U, uRock: rockf, uDt: dt, uK: 1, uM: R.m, uNexp: R.n, uG: R.deposit, uGlake: 4, uKsed: R.sedSoft, uL2: S.world * S.world, uSea: 0, uIsland: S.shapes.island && S.shapes.on ? 1 : 0, uEdgeWear: R.edgeWear ? 1 : 0 };
       const FU = { ...U, uP: R.spread, uCellArea: cell * cell };
       for (let s = 0; s < steps; s++) {
         // (again every so often on the coarse sizes, where lakes still drain and move; the fine sizes only start with it)
@@ -299,6 +299,9 @@ export function makePipeline(G) {
     const R = S.lakes, N = K.n, cell = S.world / N;
     const px = G.read(K.s6), hgt = new Float32Array(N * N);
     for (let i = 0; i < N * N; i++) hgt[i] = px[i * 4] + px[i * 4 + 1];
+    // (the lowest ground on the map's edge: the block's sides are drawn down past it, however low a worn border goes)
+    let low = Infinity; for (let i = 0; i < N; i++) low = Math.min(low, hgt[i], hgt[(N - 1) * N + i], hgt[i * N], hgt[i * N + N - 1]);
+    K.edgeLow = low;
     const sea = S.shapes.island && S.shapes.on ? (R.on ? R.sea : 0) : null;
     const fd = fillAndDrain(hgt, N, { eps: 1e-5, p: S.rivers.spread, cellArea: cell * cell, sea });
     G.upload(K.area, fd.A);
@@ -405,7 +408,7 @@ export function makePipeline(G) {
     stop() { it = null; live = null; },
     out() {
       if (live) return { land: live.land, n: live.n, baked: false, live };
-      return { land: K.s6, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, contact: K.contactTex, baked: true };
+      return { land: K.s6, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
     },
     // the land as stage 1 left it, with its own colour and light (the before of the before/after)
     before() {
