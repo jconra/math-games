@@ -176,7 +176,7 @@ export function emitHead(geo, T, f, h, d, uv) {
 // r (its radius at the end), key }. Returns [{ p, d, size, stage, key }]; `stage` is the bloom's (0 bud, 1 open, 2 over).
 export function carry(f, end, stage, R) {
   const c = f.carry, how = c.how || 'single', n = Math.max(1, Math.round(c.n ?? (how === 'single' ? 1 : 12))), heads = [], D = norm(end.d), S = side(D), U = cross(D, S);
-  const one = (p, d, k, s, st) => heads.push({ p, d: norm(d), size: f.size * (s ?? 1) * R.range(0.88, 1.1), stage: clamp((st ?? stage) + R.range(-0.3, 0.3), 0, 2), key: (end.key * 31 + k * 7919 + 13) >>> 0 });
+  const one = (p, d, k, s, st, from) => heads.push({ p, d: norm(d), size: f.size * (s ?? 1) * R.range(0.88, 1.1), stage: clamp((st ?? stage) + R.range(-0.3, 0.3), 0, 2), key: (end.key * 31 + k * 7919 + 13) >>> 0, from });          // (from: where on its stem this head's own little stalk starts, for a head that stands off the stem)
   const nodded = (d, nod) => { const az = c.toward ?? R.range(0, TAU),          // (toward: the compass bearing a nodding head turns to, as a sunflower's)
     o = [Math.cos(az), 0, Math.sin(az)]; return nod > 1.2 ? norm(add(mul(d, Math.cos(nod)), mul(add(o, [0, -1.2, 0]), Math.sin(nod)))) : norm(add(mul(d, Math.cos(nod)), mul(o, Math.sin(nod)))); };
   if (f.card && (how === 'spike')) {          // a whole spike as one head of crossed cards along the top of its stem
@@ -189,14 +189,14 @@ export function carry(f, end, stage, R) {
     for (let k = 0; k < n; k++) {
       const u = (k + 0.5) / n, t = 1 - share + share * u, p = end.at(t), ad = end.dirAt(t), s = side(ad), b = cross(ad, s), az = how === 'spike' ? k * GOLD : (k % per) * Math.PI + R.range(-0.6, 0.6), out = add(mul(s, Math.cos(az)), mul(b, Math.sin(az)));
       const tilt = how === 'spike' ? (c.out ?? 1.1) : 0.9, d = nodded(norm(add(mul(ad, Math.cos(tilt)), mul(out, Math.sin(tilt)))), c.nod ?? 0);
-      one(mad(p, out, (end.r || 0.004) + f.size * (how === 'spike' ? 0.25 : 0.4)), d, k, how === 'spike' ? lerp(1, 0.55, u * u) : 1, how === 'spike' ? stage + lerp(0.35, -0.75, u) : stage);
+      one(mad(p, out, (end.r || 0.004) + f.size * (how === 'spike' ? 0.25 : 0.4)), d, k, how === 'spike' ? lerp(1, 0.55, u * u) : 1, how === 'spike' ? stage + lerp(0.35, -0.75, u) : stage, p);
     }
   } else if (how === 'cluster') {          // a flat or domed head of many small flowers, all looking up and out
     const rr = c.radius ?? f.size * Math.sqrt(n) * 0.55, flat = c.flat ?? 0.35;
-    for (let k = 0; k < n; k++) { const q = Math.sqrt((k + 0.5) / n), az = k * GOLD, o = add(mul(S, Math.cos(az)), mul(U, Math.sin(az))); one(add(mad(end.p, o, rr * q), mul(D, rr * (flat * (1 - q * q) + 0.15))), add(D, mul(o, q * (1 - flat) * 1.2)), k, 1, c.buds && R() < c.buds ? 0.06 : undefined); }
+    for (let k = 0; k < n; k++) { const q = Math.sqrt((k + 0.5) / n), az = k * GOLD, o = add(mul(S, Math.cos(az)), mul(U, Math.sin(az))); one(add(mad(end.p, o, rr * q), mul(D, rr * (flat * (1 - q * q) + 0.15))), add(D, mul(o, q * (1 - flat) * 1.2)), k, 1, c.buds && R() < c.buds ? 0.06 : undefined, end.p); }
   } else {          // a ball: flowers all over a globe on the stem's end
     const rr = c.radius ?? f.size * Math.sqrt(n) * 0.4, mid = mad(end.p, D, rr);
-    for (let k = 0; k < n; k++) { const y = 1 - 2 * (k + 0.5) / n, q = Math.sqrt(1 - y * y), az = k * GOLD, o = norm(add(add(mul(S, Math.cos(az) * q), mul(U, Math.sin(az) * q)), mul(D, y))); one(mad(mid, o, rr), o, k); }
+    for (let k = 0; k < n; k++) { const y = 1 - 2 * (k + 0.5) / n, q = Math.sqrt(1 - y * y), az = k * GOLD, o = norm(add(add(mul(S, Math.cos(az) * q), mul(U, Math.sin(az) * q)), mul(D, y))); one(mad(mid, o, rr), o, k, 1, undefined, end.p); }
   }
   return heads;
 }

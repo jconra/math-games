@@ -43,7 +43,7 @@ const oakLike = (o) => ({
 });
 
 // ---- three ways to build a flowering plant round the Flower class's socket (lib/flower.js)
-const STEM = { bark: 'fibre', a: '#35601f', b: '#6f9a40' };
+const STEM = { bark: 'fibre', a: '#35601f', b: '#6f9a40' }, GREEN = { bark: 'fibre', a: '#3f5f26', b: '#7c9a48' };          // (GREEN: a flower's own short stalk on a bush or a tree)
 // a herb: a full mound of its own leaves from the ground, and slender plain flower stalks that taper and stand only as
 // far above the leaves as the real plant's do (a few small leaves of their own, side shoots for more heads)
 const deeper = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
@@ -55,10 +55,10 @@ const herb = (o) => ({ id: o.id, label: o.label, family: 'Flowers', height: o.he
   ],
   foliage: [
     { type: 'leaves', on: 'crown', n: o.leaves ?? 9, at: -0.25, full: 0.6, t: [0, 1], cells: [o.cell || 'heart'], size: o.size, aspect: o.aspect ?? 0.7, el: o.el || [0.35, 1.1], droop: o.droop ?? 0.35 },
-    ...(o.stemLeaves ? [{ type: 'leaves', on: 'stalk', n: o.stemLeaves, t: o.stemAt || [0.08, 0.7], cells: [o.stemCell || o.cell || 'lance'], size: o.stemSize || [o.size[0] * 0.45, o.size[1] * 0.5], aspect: o.stemAspect ?? o.aspect ?? 0.4, el: [0.3, 0.9], droop: 0.25 }] : []),
+    ...(o.stemLeaves ? [{ type: 'leaves', on: 'stalk', n: o.stemLeaves, t: o.stemAt || [0.08, 0.7], cells: [o.stemCell || o.cell || 'lance'], size: o.stemSize || [o.size[0] * 0.45, o.size[1] * 0.5], aspect: o.stemAspect ?? o.aspect ?? 0.4, el: o.stemEl || [0.3, 0.9], droop: 0.25 }] : []),
     ...(o.sideLeaves ? [{ type: 'leaves', on: 'side', n: o.sideLeaves, t: [0.1, 0.8], cells: [o.stemCell || o.cell || 'lance'], size: o.stemSize || [o.size[0] * 0.4, o.size[1] * 0.45], aspect: o.stemAspect ?? o.aspect ?? 0.4, el: [0.3, 0.9], droop: 0.25 }] : []),
   ],
-  flowers: { flower: o.flower, on: o.sides ? ['side', 'stalk'] : ['stalk'], share: o.share ?? 1, from: 0.5 } });
+  flowers: { flower: o.flower, on: o.sides ? ['side', 'stalk'] : ['stalk'], share: o.share ?? 1, from: 0.5, clear: o.clear } });
 // a flowering bush: many stems from one root that fork and fork again, leafy to the ground, flowers in bunches on the
 // outside of its leaf masses
 const bush = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees and bushes', height: o.height, seedling: 0.15, wood: o.wood || { bark: 'oak', a: '#2e2720', b: '#6c5d4c' }, leaf: o.leaf,
@@ -69,7 +69,7 @@ const bush = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees and bu
     { tag: 'twig', on: 'fork', n: 2, even: true, t: [0.4, 1.0], spread: 1.0, lift: 0.2, len: [o.height * 0.09, o.height * 0.17], rOf: 0.6, r1: o.height * 0.0012, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
   ],
   foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.85 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }], apart: 0.36 * o.height / 1.3, r: [o.height * 0.1, o.height * 0.145], count: 7, byRadius: o.height * 0.125, size: o.height * 0.14, flat: 0.85, cells: o.cells || ['bush', 'bush', 'bush2'], backSize: 1.7, backAo: 0.45 }],
-  flowers: { flower: o.flower, on: ['twig', 'fork', 'stem'], share: o.share ?? 0.5, where: o.where || 'all', per: o.per ?? 2, bunch: o.bunch ?? 0.8, out: 1.0 } });
+  flowers: { flower: o.flower, on: ['twig', 'fork', 'stem'], share: o.share ?? 0.5, where: o.where || 'all', per: o.per ?? 2, bunch: o.bunch ?? 0.8, out: 1.0, stemWood: GREEN } });
 // a small tree in blossom: a short trunk, rising limbs, many long thin twigs, and blossom by the cardful on every one of
 // them (or, for a big flower like a magnolia's, the flowers themselves); few leaves while it flowers, small and fresh
 const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees and bushes', height: o.height, wood: o.wood, leaf: o.leaf,
@@ -81,7 +81,7 @@ const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees
     { tag: 'twig', on: 'sub', n: 3, even: true, t: [0.3, 1.0], spread: 0.95, lift: 0.25, len: [o.height * 0.08, o.height * 0.16], rOf: 0.6, r1: o.height * 0.001, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
   ],
   foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.9 }, { tag: 'sub', t: 1 }, { tag: 'limb', t: 1, s: 1.1 }], apart: 0.4 * o.height / 5, r: [o.height * 0.06, o.height * 0.09], count: 6, byRadius: o.height * 0.08, size: o.height * 0.07, flat: 0.8, cells: o.cells || ['round', 'round', 'bush2'], backing: false }],
-  flowers: { flower: o.flower, on: ['twig', 'sub', 'limb'], share: o.share ?? 1, leaves: o.leaves ?? 0.1, along: o.along ?? 3, count: o.count ?? 5, puff: o.puff ?? 0.046, card: o.card ?? 0.07, per: o.per ?? 2, bunch: 1.6, as: o.as, size: o.flowerSize ?? 1 } });
+  flowers: { flower: o.flower, on: ['twig', 'sub', 'limb'], share: o.share ?? 1, leaves: o.leaves ?? 0.1, along: o.along ?? 3, count: o.count ?? 5, puff: o.puff ?? 0.046, card: o.card ?? 0.07, per: o.per ?? 2, bunch: 1.6, as: o.as, size: o.flowerSize ?? 1, stemWood: o.stemWood } });
 
 export const RECIPES = [
   // ---------------------------------------------------------------- broadleaf trees
@@ -366,16 +366,17 @@ export const RECIPES = [
   herb({ id: 'balsamroot', label: 'Arrowleaf balsamroot', height: 0.5, leaf: { a: '#46603c', b: '#82a06c', c: '#6a6a4a' }, wood: { bark: 'fibre', a: '#5a6a4a', b: '#98a884' }, stalks: 30, ring: 0.15, out: [0.1, 0.7], stalk: [0.27, 0.42], r0: 0.0034, cell: 'arrow', leaves: 30, size: [0.3, 0.42], aspect: 0.36, el: [0.55, 1.3], droop: 0.18, flower: 'balsamroot' }),
   herb({ id: 'yarrow', label: 'Yarrow', height: 0.62, leaf: { a: '#2c4a1a', b: '#567c2e', c: '#4a4a2a' }, stalks: 7, ring: 0.05, stalk: [0.42, 0.62], r0: 0.003, sides: 2, sideAt: [0.72, 0.9], sideLen: [0.07, 0.12], cell: 'feather', leaves: 22, size: [0.16, 0.24], aspect: 0.3, stemLeaves: 11, stemSize: [0.08, 0.13], stemAspect: 0.28, flower: 'yarrow' }),
   herb({ id: 'columbine', label: 'Columbine', height: 0.55, leaf: { a: '#27481f', b: '#56843e', c: '#4a4a2a' }, stalks: 6, stalk: [0.36, 0.55], r0: 0.0022, sides: 2, sideLen: [0.07, 0.12], cell: 'trefoil', leaves: 26, size: [0.18, 0.27], aspect: 1, el: [0.55, 1.2], droop: 0.15, stemLeaves: 2, stemAt: [0.2, 0.5], stemSize: [0.07, 0.1], stemAspect: 1, flower: 'columbine' }),
-  herb({ id: 'thistle', label: 'Thistle', height: 1.1, leaf: { a: '#2a4620', b: '#587a40', c: '#4a4a2a' }, stalks: 4, ring: 0.06, stalk: [0.8, 1.1], r0: 0.01, wander: 0.06, sides: 5, sideAt: [0.38, 0.95], sideLen: [0.16, 0.3], cell: 'spiny', leaves: 18, size: [0.36, 0.5], aspect: 0.4, el: [0.25, 0.9], stemLeaves: 16, stemAt: [0.05, 0.9], stemSize: [0.2, 0.32], stemAspect: 0.4, sideLeaves: 4, flower: 'thistle' }),
+  herb({ id: 'thistle', label: 'Thistle', height: 1.1, leaf: { a: '#2a4620', b: '#587a40', c: '#4a4a2a' }, stalks: 4, ring: 0.06, stalk: [0.8, 1.1], r0: 0.01, wander: 0.06, sides: 5, sideAt: [0.38, 0.95], sideLen: [0.16, 0.3], cell: 'spiny', leaves: 18, size: [0.36, 0.5], aspect: 0.4, el: [0.25, 0.9], stemLeaves: 16, stemAt: [0.05, 0.9], stemSize: [0.2, 0.32], stemAspect: 0.4, sideLeaves: 4, flower: 'thistle', clear: false }),          // (kept exactly as it is: the game's maker says it "looks great"; `clear: false` leaves its leaves uncut)
   herb({ id: 'yucca', label: 'Yucca', height: 1.45, leaf: { a: '#2c4428', b: '#5e7a4a', c: '#6a6a4a' }, wood: { bark: 'fibre', a: '#5a7040', b: '#93a56c' }, stalks: 1, ring: 0.01, out: [0, 0.05], stalk: [1.3, 1.5], r0: 0.014, wander: 0.03, cell: 'strap', leaves: 52, size: [0.42, 0.62], aspect: 0.1, el: [0.08, 1.4], droop: 0.03, flower: 'yucca' }),
   herb({ id: 'snowdrop', label: 'Snowdrops', height: 0.16, leaf: { a: '#2f5646', b: '#5c9078', c: '#4a4a2a' }, stalks: 10, ring: 0.035, stalk: [0.1, 0.145], r0: 0.0011, sag: [0.15, 0.3], cell: 'strap', leaves: 22, size: [0.07, 0.11], aspect: 0.13, el: [0.95, 1.4], droop: 0.08, flower: 'snowdrop' }),
   herb({ id: 'violet', label: 'Violets', height: 0.12, leaf: { a: '#2b5a20', b: '#58923c', c: '#3d5a22' }, stalks: 13, ring: 0.035, out: [0.1, 0.7], stalk: [0.075, 0.105], r0: 0.0009, cell: 'cordate', leaves: 26, size: [0.055, 0.085], aspect: 0.95, el: [0.4, 1.0], droop: 0.2, flower: 'violet' }),
   herb({ id: 'marshMarigold', label: 'Marsh marigold', height: 0.32, leaf: { a: '#26581c', b: '#55a02e', c: '#3d5a22' }, stalks: 13, ring: 0.07, out: [0.1, 0.7], stalk: [0.15, 0.23], r0: 0.003, sides: 1, sideAt: [0.6, 0.85], sideLen: [0.05, 0.08], cell: 'kidney', leaves: 28, size: [0.11, 0.17], aspect: 1.1, el: [0.4, 1.25], droop: 0.2, stemLeaves: 2, stemAt: [0.3, 0.7], stemSize: [0.05, 0.07], stemAspect: 1.1, flower: 'marshMarigold' }),
-  herb({ id: 'marigold', label: 'Marigold bush', height: 0.4, leaf: { a: '#274f1e', b: '#4c8832', c: '#3d5a22' }, stalks: 12, ring: 0.05, out: [0.15, 0.85], stalk: [0.17, 0.27], r0: 0.004, sides: 2, sideLen: [0.05, 0.09], cell: 'pinnate', leaves: 22, size: [0.13, 0.18], aspect: 0.45, stemLeaves: 13, stemAt: [0.1, 0.9], stemSize: [0.085, 0.125], stemAspect: 0.45, sideLeaves: 3, flower: 'marigold', share: 0.8 }),
+  // (a low dense mound of short divided leaves, the heads held just clear above it: no leaf as high as a head)
+  herb({ id: 'marigold', label: 'Marigold bush', height: 0.36, leaf: { a: '#274f1e', b: '#4c8832', c: '#3d5a22' }, stalks: 12, ring: 0.075, out: [0.15, 0.95], stalk: [0.2, 0.27], r0: 0.004, sides: 1, sideAt: [0.5, 0.75], sideLen: [0.07, 0.1], cell: 'pinnate', leaves: 36, size: [0.085, 0.125], aspect: 0.5, el: [0.2, 1.0], droop: 0.25, stemLeaves: 9, stemAt: [0.08, 0.6], stemSize: [0.055, 0.085], stemAspect: 0.5, stemEl: [0.05, 0.5], flower: 'marigold', share: 0.8 }),
   bush({ id: 'roseBush', label: 'Rose bush', height: 1.3, leaf: { a: '#1d3a18', b: '#3f6c2e', c: TWIG }, cells: ['roseLeaf', 'roseLeaf', 'bush'], flower: 'rose', share: 0.45, per: 2 }),
   bush({ id: 'wildRose', label: 'Wild rose', height: 1.6, spread: 1.15, sag: [0.05, 0.14], leaf: { a: '#2c4a1a', b: '#588030', c: TWIG }, cells: ['roseLeaf', 'bush', 'bush2'], wood: { bark: 'oak', a: '#3a2420', b: '#7a4a40' }, flower: 'wildRose', share: 0.8, per: 3 }),
   blossomTree({ id: 'cherry', label: 'Cherry in blossom', height: 6.5, spread: 1.1, wood: { bark: 'birch', a: '#4a2e2a', b: '#8a6a5a' }, leaf: { a: '#4a6a1c', b: '#86a83a', c: TWIG }, flower: 'cherry', leaves: 0.06 }),          // (dark bark with pale bands; white; the leaves hardly out)
-  blossomTree({ id: 'apple', label: 'Apple in blossom', height: 4.6, spread: 1.25, el: [0.2, 0.95], wood: { bark: 'oak', a: '#3a302a', b: '#7a6a5c' }, leaf: { a: '#467a22', b: '#8cc23e', c: TWIG }, flower: 'apple', share: 0.9, along: 2, leaves: 0.4 }),          // (pink and white among young leaves)
+  blossomTree({ id: 'apple', label: 'Apple in blossom', height: 4.6, spread: 1.25, el: [0.2, 0.95], wood: { bark: 'oak', a: '#3a302a', b: '#7a6a5c' }, leaf: { a: '#467a22', b: '#8cc23e', c: TWIG }, flower: 'apple', share: 0.9, along: 2, leaves: 0.4, stemWood: GREEN }),          // (pink and white among young leaves)
   blossomTree({ id: 'magnolia', label: 'Magnolia', height: 5.5, spread: 1.05, wood: { bark: 'birch', a: '#56524b', b: '#3c3832' }, leaf: { a: '#2c5a20', b: '#5c8a38', c: TWIG }, cells: ['round', 'round', 'round'], flower: 'magnolia', share: 1, per: 3, leaves: 0.02 }),          // (big pink goblets on bare grey branches: it flowers before its leaves)
 ];
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
