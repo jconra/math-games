@@ -33,7 +33,8 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'a hunter is close', 'the herd is running', 'it is bold and armed, so it stands its ground', 'it is defending its young', 'it picked prey it can catch and overpower', 'its pack is hunting',
   'it smells a carcass', 'it is fed and ready to breed', 'it is young and stays by its mother', 'it has strayed from the herd', 'it has a nest to guard', 'the feeding here is thin',
   'it is setting out to find ground of its own', 'a rival is on its ground', 'it was driven off', 'it is standing by a herd mate under attack', 'it has eaten its fill', 'it remembers water this way',
-  'it remembers better feeding this way', 'it smells a nest to raid', 'it is out of breath', 'it lost its prey', 'it is hungry and looking for prey', 'it is following the scent of a herd', 'it is taking food back to its young', 'it is following a herd mate to new ground'];
+  'it remembers better feeding this way', 'it smells a nest to raid', 'it is out of breath', 'it lost its prey', 'it is hungry and looking for prey', 'it is following the scent of a herd', 'it is taking food back to its young', 'it is following a herd mate to new ground',
+  'it stays with its family group', 'it keeps with its partner'];
 
 export function makeGrid(sim) {
   const w = sim.world, gw = Math.ceil(w.width / BUCKET), gh = Math.ceil(w.height / BUCKET);
@@ -149,7 +150,8 @@ function think(sim, a) {
   // (a parent with young beside it, if it is one to defend them, counts as dangerous whatever could hurt THEM)
   const myTough = a.dependents > 0 && g[G.defence] > 0.3 ? a.tough * 0.06 : a.tough;
   const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && a.dependents === 0 && tick - a.lastBred > T.breedGap * TPY && e > T.breedReserve;
-  const packK = herds ? 1 + Math.min(3, a.herdN) * 0.7 * g[G.herding] * (0.5 + g[G.intelligence]) : 1;
+  const pal = a.partner !== null && a.partner.alive && Math.abs(a.partner.x - a.x) + Math.abs(a.partner.y - a.y) < HERD_R ? a.partner : null;
+  const packK = (herds ? 1 + Math.min(3, a.herdN) * 0.7 * g[G.herding] * (0.5 + g[G.intelligence]) : 1) + (pal !== null ? 0.7 * (0.5 + g[G.intelligence]) : 0);   // (a partner hunts with it)
   let R = see * 1.8; if (hear > R) R = hear; if (nose > R) R = nose; if (R < 60) R = 60; if (R > MAXR) R = MAXR;
   const R2 = R * R, x = a.x, y = a.y, coverOn = Bal.refuges, groundsOn = T.groundSize > 0;
 
@@ -162,6 +164,9 @@ function think(sim, a) {
   // (nearest first, ring by ring; only when the map is packed far beyond what the land can feed does it stop early,
   // once it has taken in the nearest 1,500: that keeps the work in bounds, and a crowd that thick hides what is behind it)
   const cbx = (x / BUCKET) | 0, cby = (y / BUCKET) | 0; let looked = 0;
+  const wantPal = T.pairUp > 0 && a.landless && a.partner === null && adult && a.sex === 0;
+  const wantFoster = a.grp !== null && a.momRef === null && a.grow < T.familyYoung && (a.famRef === null || !a.famRef.alive) && (a.eats & B_MEAT) !== 0;
+  let palB = null, palD = 1e9, foster = null, fosterD = 400;
   for (let o = 0; o < RING.length; o += 3) {
     if (looked > LOOK_MOST && RING[o + 2] > 1) break;
     const bx = cbx + RING[o], by = cby + RING[o + 1]; if (bx < bx0 || bx > bx1 || by < by0 || by > by1) continue;
@@ -188,6 +193,10 @@ function think(sim, a) {
         const s = b.show + 0.5 * rng.next() + 0.3 * b.energy / b.eMax - d / 300 - 0.5 * distance(a.g, b.g) / sim.S.genetics.splitDistance;
         if (s > mateS) { mateS = s; mate = b; }
       }
+      // (two grown males without ground pair up when they meet)
+      if (wantPal && b.landless && b.partner === null && b.sex === 0 && b.grow >= 1 && d < see && d < palD) { palB = b; palD = d; }
+      // (a young one of the group that has lost its mother: the nearest grown female of the group takes it on)
+      if (wantFoster && b.sex === 1 && b.grow >= 1 && b.grp === a.grp && d < fosterD) { foster = b; fosterD = d; }
       // (THE GROUND IS HELD BY MALES: a male holding a ground drives off a grown male of his kind that is on it, unless
       // it is his partner or is nearer the middle of its own ground than of his)
       if (groundsOn) {
@@ -252,6 +261,8 @@ function think(sim, a) {
     }
   }
   a.herdN = herdN;
+  if (palB !== null) { a.partner = palB; palB.partner = a; }
+  if (wantFoster) a.famRef = foster;
   // (a hunter remembers where it last saw prey, and looks there first when it is hungry)
   if (prey !== null) { a.memFx = prey.x; a.memFy = prey.y; a.memFt = tick; }
   if (herdN > 0) { hx /= herdN; hy /= herdN; }
@@ -329,7 +340,10 @@ function think(sim, a) {
   if (ready) { const Y = sim.tally[a.k]; Y.ready++; if (mate === null) Y.readyNoMale++; if (crowded) Y.readyBlocked++; if (a.readyAt < 0) a.readyAt = tick; }
   let uKin = 0, kin = 0;
   if (a.momRef !== null) {
-    if (!a.momRef.alive || tick - a.born > a.momRef.careSteps) { a.momRef.dependents--; a.momRef = null; }
+    if (!a.momRef.alive || tick - a.born > a.momRef.careSteps) { const m = a.momRef; m.dependents--; a.momRef = null;
+      // (FAMILY GROUPS: in a kind that hunts, the young of a female living in a male's ground stay with her once her care
+      // ends, until nearly grown, and feed where she feeds: at the group's kills and carcasses)
+      if (m.alive && m.grp !== null && (m.eats & B_MEAT) !== 0 && a.grow < T.familyYoung) a.famRef = m; }
     else { const m = a.momRef, dm = Math.hypot(m.x - x, m.y - y); if (dm > 28) { uKin = 0.35 + 0.5 * m.g[G.care] + Math.min(0.3, dm / 400); kin = 1; }
       // (out of her reach: she comes to know which of her young is farthest from her)
       if (dm > 45 && (m.kid === null || !m.kid.alive || m.kid.momRef !== m || tick - m.kidAt > 12 || dm >= m.kidD)) { m.kid = a; m.kidD = dm; m.kidAt = tick; } }
@@ -337,6 +351,12 @@ function think(sim, a) {
   // (A MOTHER WITH FOOD TO GIVE GOES BACK TO HER YOUNG. She passes food only to young within a few steps of her, and
   // she walks to her meals at more than twice a hatchling's pace: half the hatchlings that starved did so with a fed
   // mother who was somewhere else. Real parents that feed their young carry the food back to them)
+  if (kin === 0 && a.famRef !== null) {
+    if (!a.famRef.alive || a.grow >= T.familyYoung) { a.famRef = null; if (a.grow >= T.familyYoung) { leaveFamily(sim, a); if (a.left && a.state === CROSS) return; } }
+    else { const m = a.famRef, dm = Math.hypot(m.x - x, m.y - y); if (dm > 45) { uKin = 0.3 + Math.min(0.3, dm / 400); kin = 4; } }
+  }
+  // (a male keeps with his partner)
+  if (kin === 0 && a.partner !== null && a.partner.alive) { const dp = Math.hypot(a.partner.x - x, a.partner.y - y); if (dp > 60) { uKin = 0.25 + Math.min(0.2, dp / 600); kin = 5; } }
   if (a.dependents > 0 && kin === 0 && a.kid !== null && a.kid.alive && a.kid.momRef === a && tick - a.kidAt < 12 && a.milk > a.kid.eMax * T.carryBack) { uKin = 0.35 + 0.5 * g[G.care]; kin = 3; }
   if (a.nest !== null && kin === 0) { const dn = Math.hypot(a.nest.x - x, a.nest.y - y); if (dn > 45) { uKin = 0.25 + 0.75 * g[G.care]; kin = 2; } }
   let uHerd = 0;
@@ -391,6 +411,8 @@ function think(sim, a) {
     case 6:
       if (kin === 1) { a.state = FOLLOW; a.target = a.momRef; a.why = 14; a.pace = TROT; }
       else if (kin === 3) { a.state = FOLLOW; a.target = a.kid; a.why = 30; a.pace = TROT; }
+      else if (kin === 4) { a.state = FOLLOW; a.target = a.famRef; a.why = 32; a.pace = TROT; }
+      else if (kin === 5) { a.state = FOLLOW; a.target = a.partner; a.why = 33; a.pace = BRISK; }
       else { a.state = GUARD; a.tx = a.nest.x; a.ty = a.nest.y; a.why = 16; a.pace = BRISK; }
       break;
     case 7: a.state = HERD; a.why = 15; if (herdN > 0) { a.tx = hx; a.ty = hy; } else { a.tx = a.homeX; a.ty = a.homeY; } a.pace = TROT; break;
@@ -436,6 +458,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     a.state = STALK; a.why = 10; a.until = tick + 70; sim.lines[a.lin].hunts++; sim.tally[a.k].hunts++;
     // (a pack: hungry pack mates in earshot join the hunt; cleverer packs call from farther)
     if (sim.S.balance.herds && g[G.herding] > 0.4 && a.herdN > 0) callPack(sim, a, prey);
+    else if (a.partner !== null) callPartner(sim, a, prey);
     return;
   }
   if (raid !== null) { a.food = raid; a.state = TO_FOOD; a.tx = raid.x; a.ty = raid.y; a.why = 25; a.pace = TROT; return; }
@@ -546,6 +569,13 @@ function callPack(sim, a, prey) {
     if (Math.hypot(b.x - a.x, b.y - a.y) > R) continue;
     b.state = STALK; b.target = prey; b.food = null; b.why = 11; b.thinkAt = tick + 4; b.until = tick + 70; sim.tally[b.k].hunts++;
   }
+}
+
+// (a male's partner in earshot, if it is not busy and not full, joins his hunt)
+function callPartner(sim, a, prey) {
+  const b = a.partner, tick = sim.tick; if (!b.alive || Math.hypot(b.x - a.x, b.y - a.y) > 50 + 110 * a.g[G.intelligence]) return;
+  if (b.state === FLEE || b.state === DRINK || b.state === STALK || b.state === CHASE || b.state === FEED || b.state === FIGHT || b.energy > b.eMax * 0.85 || tick < b.cool || b.wind < 0.5) return;
+  b.state = STALK; b.target = prey; b.food = null; b.why = 11; b.thinkAt = tick + 4; b.until = tick + 70; sim.tally[b.k].hunts++;
 }
 
 // ---------------------------------------------------------------- doing it ----
@@ -746,7 +776,7 @@ function stepNests(sim) {
       for (let k = 0; k < nest.n; k++) {
         const a = makeAnimal(sim, nest.k, nest.lin, inherit(nest.momG, nest.dadG, rng, G2.mutation, G2.lookMutation), nest.x + (rng.next() - 0.5) * 8, nest.y + (rng.next() - 0.5) * 8, 0);
         a.gen = nest.gen; a.mom = nest.momId; a.dad = nest.dadId; a.lastBred = -1e9;
-        if (mom !== null) { a.homeX = mom.homeX; a.homeY = mom.homeY; if (mom.careSteps > TPD) { a.momRef = mom; mom.dependents++; } }
+        if (mom !== null) { a.homeX = mom.homeX; a.homeY = mom.homeY; if (mom.careSteps > TPD) { a.momRef = mom; mom.dependents++; } if (T.familyYoung > 0) a.grp = mom.grp; }
         sim.animals.push(a);
       }
       ln.hatched += nest.n; sim.tally[nest.k].hatched += nest.n; if (mom !== null) { mom.nest = null; mom.kids += nest.n; }
@@ -822,7 +852,22 @@ function grownUp(sim, a) {
   const g = a.g, rng = sim.rng, w = sim.world, tick = sim.tick;
   if (a.momRef !== null) { a.momRef.dependents--; a.momRef = null; }
   sim.tally[a.k].grewUp++;
+  // (raised in a family group: a daughter stays in it; a son has already left, at nearly grown)
+  if (a.famRef !== null) a.famRef = null;
+  if (a.left) return;
+  if (a.grp !== null && sim.T.familyYoung > 0 && (a.eats & B_MEAT) !== 0) { if (a.sex === 1) { a.homeX = a.grp.x; a.homeY = a.grp.y; return; } leaveFamily(sim, a); return; }
   if (rng.next() < g[G.herding] * 0.9 && sim.S.balance.herds) return;
+  setOut(sim, a);
+}
+// (nearly grown in a family group: a young male leaves to find ground of his own; a young female stays in the group)
+function leaveFamily(sim, a) {
+  if (a.sex === 1 || a.left) return;
+  a.left = true; a.grp = null; setOut(sim, a);
+}
+// (it leaves home to find ground of its own; a few cross the river)
+function setOut(sim, a) {
+  const g = a.g, rng = sim.rng, w = sim.world, tick = sim.tick;
+  a.grp = null;
   const cross = sim.S.world.river && w.fordRows.length > 0 && a.bank !== 2 && rng.next() < sim.S.balance.crossing;
   if (cross) {
     // to the nearest ford, then well into the far bank
@@ -848,8 +893,9 @@ function claimGround(sim, a) {
   if (a.ground !== null) { const gd = a.ground; gd.x = a.homeX; gd.y = a.homeY; gd.r = r; a.landless = false; return; }
   if (a.state === CROSS && sim.tick < a.until) return;   // (not while it is still on its way to new ground)
   let open = null, held = false;
-  for (const gd of sim.grounds) { if (gd.lin !== a.lin) continue; if (Math.hypot(a.x - gd.x, a.y - gd.y) >= gd.r) continue; if (gd.male === null) { if (open === null) open = gd; } else if (gd.male !== a.partner) held = true; }
-  if (held) { a.landless = true; return; }
+  let pals = false;
+  for (const gd of sim.grounds) { if (gd.lin !== a.lin) continue; if (Math.hypot(a.x - gd.x, a.y - gd.y) >= gd.r) continue; if (gd.male === null) { if (open === null) open = gd; } else if (gd.male !== a.partner) held = true; else pals = true; }
+  if (held || (pals && open === null)) { a.landless = true; return; }   // (in another's ground, or sharing his partner's)
   const gd = open !== null ? open : { male: null, x: a.x, y: a.y, r, lin: a.lin, k: a.k, since: sim.tick, females: 0, young: 0 };
   if (open === null) sim.grounds.push(gd); else gd.since = sim.tick;
   gd.male = a; a.ground = gd; a.landless = false; a.homeX = gd.x; a.homeY = gd.y; gd.r = r;

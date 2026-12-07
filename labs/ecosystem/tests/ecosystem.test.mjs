@@ -656,3 +656,46 @@ test('a female nests in the ground of the male she mated with, and is no longer 
   assert.ok(on.F.gravid > 0, 'with the males holding ground she mated beside another nest'); assert.ok(on.F.grp !== null && on.F.grp === on.M.ground, 'and settled in his ground');
   assert.equal(off.F.gravid, 0, 'under the old rule the nest nearby kept her from it');
 });
+
+// ---------------------------------------------------------------- round four: family groups ----
+// (a mother living in a male's ground, and her young one just past the end of her care)
+function familyScene(costs, kidGrow = 0.35, kidSex = 0) {
+  const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9);
+  const M = put(sim, 'tyrant', x - 200, y, 1, { set: { sex: 0 } }), mum = put(sim, 'tyrant', x, y, 1, { set: { sex: 1 } });
+  for (const a of [M, mum]) { a.energy = a.eMax; a.water = 1; a.tired = 0; }
+  day(sim); mum.grp = M.ground; assert.ok(M.ground, 'he holds a ground');
+  const kid = put(sim, 'tyrant', x + 10, y, kidGrow, { set: { sex: kidSex } }); kid.momRef = mum; mum.dependents = 1; kid.grp = M.ground; kid.energy = kid.eMax * 0.9; kid.water = 1; kid.tired = 0;
+  kid.born = sim.tick - Math.round(mum.careSteps) - 2;   // (her care has just ended)
+  return { sim, x, y, M, mum, kid };
+}
+test('family groups: once her care ends, a young hunter of a female living in a male\'s ground stays with her and feeds at her kill; with the rule off it is on its own', () => {
+  const go = (costs) => { const { sim, x, y, mum, kid } = familyScene(costs); run(sim, 12);
+    const stays = kid.famRef === mum && kid.momRef === null;
+    // (she walks off to a carcass of her group's kill 300 units away; the young one goes with her and eats there)
+    sim.carcasses.push({ x: x + 300, y, bank: mum.bank, meat: 2500, kg0: 2500, lin: mum.lin, k: mum.k, born: sim.tick, sick: false, len: 6, by: mum.lin, open: true });
+    mum.energy = mum.eMax * 0.4; kid.energy = kid.eMax * 0.5; const e0 = kid.energy;
+    run(sim, 160, () => { mum.water = kid.water = 1; return false; });
+    return { stays, near: dist(kid, { x: x + 300, y }), fed: (kid.energy - e0) / kid.eMax, own: sim.tally[kid.k].yFood.reduce((s, v) => s + v, 0) }; };
+  const on = go(), off = go({ familyYoung: 0 });
+  assert.ok(on.stays, 'with the rule it stays with its mother after her care ends'); assert.ok(!off.stays, 'without it, it is on its own');
+  assert.ok(on.near < 40 && on.fed > 0, `it went with her to the kill and fed there: ${on.near.toFixed(0)} units off, fed ${on.fed.toFixed(2)}`);
+});
+test('family groups: nearly grown, a young male leaves to find ground of his own; a young female stays in the group', () => {
+  const son = familyScene({}, 0.79, 0), daughter = familyScene({}, 0.79, 1);
+  for (const f of [son, daughter]) { run(f.sim, 12); f.kid.grow = 0.81; f.kid.thinkAt = f.sim.tick; run(f.sim, 6); }
+  assert.equal(son.kid.grp, null, 'the son has left the group'); assert.equal(son.kid.why, 18, 'and is setting out to find ground of his own');
+  assert.ok(Math.hypot(son.kid.homeX - son.M.ground.x, son.kid.homeY - son.M.ground.y) > 100, 'his new home is away from the group');
+  assert.equal(daughter.kid.grp, daughter.M.ground, 'the daughter stays in the group');
+});
+test('two grown males without ground pair up when they meet, and one joins the other\'s hunt; with the rule off they stay alone', () => {
+  const pair = (costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9);
+    const A = put(sim, 'tyrant', x, y, 1, { set: { sex: 0, landless: true } }), B = put(sim, 'tyrant', x + 60, y, 1, { set: { sex: 0, landless: true } });
+    for (const a of [A, B]) { a.energy = a.eMax * 0.5; a.water = 1; a.tired = 0; }
+    sim.tick = 12; run(sim, 8); const paired = A.partner === B && B.partner === A;
+    const prey = put(sim, 'horned', A.x + 80, A.y + 40, 0.7); prey.energy = prey.eMax; A.energy = A.eMax * 0.2; A.wind = B.wind = 1; A.thinkAt = sim.tick; B.thinkAt = sim.tick + 30;
+    let joined = false; run(sim, 30, () => { if (A.target === prey && B.target === prey && (B.state === STALK || B.state === CHASE)) joined = true; return joined; });
+    return { paired, joined }; };
+  const on = pair(), off = pair({ pairUp: 0 });
+  assert.ok(on.paired, 'they paired'); assert.ok(on.joined, 'and hunt together');
+  assert.ok(!off.paired && !off.joined, 'with the rule off they did neither');
+});
