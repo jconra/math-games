@@ -207,3 +207,12 @@ for (const p of PRESETS) p.set.view = { ...(p.set.view || {}), underCap: false }
 // keeps its place beside it, named as earlier. The ids stay as they were.)
 PRESETS.find((p) => p.id === 'buttes-2').name = 'Buttes';
 PRESETS.find((p) => p.id === 'buttes').name = 'Buttes (earlier)';
+
+// (2026-12-07, the game's maker on his own first three starts: "You dont need to maintain mine. I was just trying to
+// find a good starting point." and "You can just replace, no need to maintain 2". So the plain names go to the newer
+// versions and his first three leave the row. They stay in this list, hidden, because the newer ones are laid over
+// them and the tests hold them to his numbers.)
+for (const id of HIS_STARTS) PRESETS.find((p) => p.id === id).hidden = true;
+PRESETS.find((p) => p.id === 'red-canyons-2').name = 'Red canyons';
+PRESETS.find((p) => p.id === 'stone-forest-2').name = 'Stone forest';
+PRESETS.find((p) => p.id === 'buttes-2').name = 'Buttes';

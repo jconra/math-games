@@ -11,7 +11,7 @@ import { makePipeline, STAGES } from './pipeline.js?v=11';
 import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=9';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=14';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=15';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -21,7 +21,7 @@ if (!gl) throw new Error('This browser has no WebGL2, which the Erosion Lab need
 const G = makeGPU(gl), PL = makePipeline(G), VW = makeView(G);
 
 // ---- settings: a start (?start=), the size for a phone smaller ----
-let startId = Q.get('start') || 'red-canyons';
+let startId = Q.get('start') || 'red-canyons-2';
 let S = settingsFor(startId);
 // (Random land and its slide show: reframe the next finished land; a new one every slideSecs while the show is on)
 let reframeNext = false, slideshow = false, slideTimer = 0, slideSecs = 8;
@@ -292,7 +292,7 @@ function refreshAll() { for (const id in refreshers) refreshers[id](); }
 function buildStarts(body) {
   const sec = el('div', 'cw-sec'); sec.append(el('div', 'cw-h', 'Ready-made starts'));
   const row = el('div', 'cw-row');
-  const chips = PRESETS.map((p) => { const c = el('button', 'chip', p.name); c.title = p.note; c.onclick = () => useStart(p.id); row.append(c); return [p.id, c]; });
+  const chips = PRESETS.filter((p) => !p.hidden).map((p) => { const c = el('button', 'chip', p.name); c.title = p.note; c.onclick = () => useStart(p.id); row.append(c); return [p.id, c]; });
   sec.append(row);
   // (Random land: every control in every window set to a random value in its own range: sliders anywhere along them,
   // choices and switches picked at random, colours earthy (greens for grass); the map size and the stages' on/off
