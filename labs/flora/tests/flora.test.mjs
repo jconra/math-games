@@ -37,7 +37,7 @@ test('every variety grows: whole numbers, corners inside the picture, a sensible
     for (let i = 0; i < p.index.length; i++) assert.ok(p.index[i] < p.vertices, r.id + ' index');
     assert.ok(p.height > r.height * 0.6 && p.height < r.height * 1.5, `${r.id}: ${p.height.toFixed(2)} m for a ${r.height} m plant`);
     assert.ok(p.floor > -0.2 * r.height, r.id + ' stands on the ground');
-    for (let i = 0; i < p.vertices; i++) if (p.wind[i * 4 + 3] < 128) assert.ok(p.uv[i * 2] >= 0 && p.uv[i * 2] <= 1 && p.uv[i * 2 + 1] >= 0 && p.uv[i * 2 + 1] <= 1, r.id + ' leaf corner on its picture');
+    for (let i = 0; i < p.vertices; i++) if (p.wind[i * 4 + 3] < 200) assert.ok(p.uv[i * 2] >= 0 && p.uv[i * 2] <= 1 && p.uv[i * 2 + 1] >= 0 && p.uv[i * 2 + 1] <= 1, r.id + ' leaf corner on its picture');
   }
 });
 

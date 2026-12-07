@@ -66,7 +66,7 @@ class Geo {
     const S = this.S;
     this.pos.push(p[0] * S, p[1] * S, p[2] * S); this.nor.push(n[0], n[1], n[2]); this.uv.push(u, v);
     this.a.push(A[0], A[1], A[2], ao * 255); this.b.push(B[0], B[1], B[2], outer * 255); this.c.push(C[0], C[1], C[2], root * 255);
-    this.w.push(0, flutter * 255, phase * 255, bark ? 255 : 0); this.mode.push(mode);
+    this.w.push(0, flutter * 255, phase * 255, bark ? 255 : this.noFade ? 128 : 0); this.mode.push(mode);          // (128: a card that keeps its edge-on parts: a frond, a single leaf)
     return this.n++;
   }
   tri(a, b, c, wood) { this.tris++; if (wood) this.woodTris++; if (!this.counting) this.idx.push(a, b, c); }
@@ -293,7 +293,7 @@ function growFoliage(recipe, seed, g, ax) {
       const spots = rule.on ? on(rule.on).map((A) => ({ p: pointOn(A, rule.t ?? 1), d: rule.along ? dirOn(A, rule.t ?? 1) : UP, cg: A.cg, R: stream(hash(seed, 37, ri, A.id)) })) : [{ p: [0, 0, 0], d: UP, cg: lerp(0.25, 1, g), R: R0 }];
       for (const s of spots) {
         const R = s.R, n = rule.n ?? 3, a0 = R.range(0, TAU), cells = rule.cells;
-        for (let k = 0; k < n; k++) F.crosses.push({ p: s.p, d: s.d, yaw: a0 + k * Math.PI / n + R.range(-0.12, 0.12), w: rng(rule.w, R) * (0.4 + 0.6 * s.cg), h: rng(rule.h, R) * s.cg, lean: rng(rule.lean ?? 0.1, R), cell: cells[k % cells.length], order: k / n, phase: R(), sub: rule.sub, root: rule.root ?? 1, col: [R.range(-1, 1), R.range(-1, 1)], sink: rule.sink ?? 0, leaf: rule.leaf, up: rule.upNormals ?? 0.7 });
+        for (let k = 0; k < n; k++) F.crosses.push({ p: s.p, d: s.d, yaw: a0 + k * Math.PI / n + R.range(-0.12, 0.12), w: rng(rule.w, R) * (0.4 + 0.6 * s.cg), h: rng(rule.h, R) * s.cg, lean: rng(rule.lean ?? 0.1, R), cell: cells[k % cells.length], order: k / n, phase: R(), sub: rule.sub, root: rule.root ?? 1, col: [R.range(-1, 1), R.range(-1, 1)], sink: rule.sink ?? 0, leaf: rule.leaf, up: rule.upNormals ?? 1 });
       }
     } else if (rule.type === 'face') {        // a flower turned to face out: a cupped card, and one behind it
       for (const A of on(rule.on)) {
@@ -399,7 +399,7 @@ function emitCard(geo, card, crown, scale, cupped, uv, leaf) {
     return geo.vert(p, n, lerp(rect[0], rect[2], cx * 0.5 + 0.5), lerp(rect[1], rect[3], 0.5 - cy * 0.5), A, B, C, ao * (card.ao ?? 1), outer, 0, card.flutter ?? (0.55 + 0.45 * Math.abs(cx * cy)), card.phase, 0, 0);
   };
   for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ids.push(addV(cx, cy, 0));
-  const cup = cupped ? (card.cup ?? 0.17) * Math.min(w, h) : 0;
+  const cup = cupped ? (card.cup ?? 0.12) * Math.min(w, h) : 0;
   if (cup === 0) { geo.tri(ids[0], ids[1], ids[2]); geo.tri(ids[0], ids[2], ids[3]); }
   else { const mid = addV(0, 0, cup); for (let i = 0; i < 4; i++) geo.tri(ids[i], ids[(i + 1) % 4], mid); }
 }
@@ -474,7 +474,7 @@ function emitCross(geo, cr, steps, uv, leaf) {
   const right = add(mul(S0, Math.cos(cr.yaw)), mul(B0, Math.sin(cr.yaw))), fwd = cross(right, d), rows = [];
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, p = add(mad(cr.p, d, cr.h * t - cr.sink * cr.h), mul(fwd, cr.lean * cr.h * t * t)), row = [];
-    const nn = norm(add(mul(d, cr.up), mul(fwd, (1 - cr.up) + 0.25 * t)));
+    const nn = norm(add(mul(d, cr.up), mul(fwd, (1 - cr.up) * (1 + 0.25 * t))));          // (up: 1 = lit like the ground it stands on)
     for (const j of [-1, 1]) row.push(geo.vert(mad(p, right, j * cr.w * 0.5), nn, lerp(rect[0], rect[2], 0.5 + j * 0.5), lerp(rect[3], rect[1], t), A, B, C, 1, 1, cr.root * (1 - t), t * t, cr.phase, 0, 1));
     rows.push(row);
   }
@@ -529,9 +529,10 @@ function emitAll(geo, sk, d, uv) {
   }
   // cards: fewer and bigger as the detail drops, the outer ones kept longest; cupped only near full detail
   const keepCards = lerp(low ? 0.2 : 0.035, 1, Math.pow(d, 1.5)), grow = Math.min(1.9, Math.pow(keepCards, -0.36)) * sk.leafBoost, cupShare = smooth(0.55, 0.92, d);
-  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06) continue; emitCard(geo, c, crown, c.order <= 0.06 ? Math.min(1.12, grow) : grow, c.order < cupShare * 1.15 && (c.cup ?? 0.17) !== 0, uv, leaf); }
+  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06) continue; emitCard(geo, c, crown, c.order <= 0.06 ? Math.min(1.12, grow) : grow, c.order < cupShare * 1.15 && (c.cup ?? 0.12) !== 0, uv, leaf); }
   const keepSprays = lerp(0.3, 1, smooth(0, 0.55, d)), spraySegs = lerp(1, 3, smooth(0.3, 0.95, d));
   for (const s of F.sprays) { if (s.order >= keepSprays) continue; emitSpray(geo, s, crown, clamp(step(spraySegs, s.phase), 1, 3), lerp(1.45, 1, smooth(0.2, 0.8, d)), uv, leaf); }
+  geo.noFade = true;
   const keepFronds = lerp(0.4, 1, smooth(0, 0.35, d)), foldShare = smooth(0.25, 0.55, d);
   for (const f of F.fronds) { if (f.order >= keepFronds && F.fronds.length > 5) continue; emitFrond(geo, f, lerp(0.25, 1, d), f.order < foldShare, uv, leaf, step); }
   const keepLeaves = lerp(0.25, 1, smooth(0, 0.6, d));
@@ -539,9 +540,12 @@ function emitAll(geo, sk, d, uv) {
   for (const l of F.leaves) { if (l.order >= keepLeaves) continue; emitLeaf(geo, l, frac(l.phase * 3.7) < bendShare, uv, leaf); }
   const keepFans = lerp(0.2, 1, smooth(0, 0.7, d)), fanSides = lerp(3, 8, d);
   for (const f of F.fans) { if (f.order >= keepFans) continue; emitFan(geo, f, clamp(step(fanSides, f.phase), 3, 8), uv, leaf); }
+  geo.noFade = false;
   const crossSteps = lerp(1, 3, smooth(0.42, 1, d));
   for (const c of F.crosses) { if (c.order > 0.5 && d < 0.2 && F.crosses.length > 2) continue; emitCross(geo, c, clamp(step(crossSteps, c.order * 0.31 + 0.2), 1, 3), uv, leaf); }
+  geo.noFade = true;
   for (const f of F.faces) emitFace(geo, f, d > 0.5, uv, leaf);
+  geo.noFade = false;
   const keepSh = smooth(0.15, 0.9, d);
   const cheekShare = smooth(0.4, 0.85, d);
   for (const s of F.shingles) { if (s.order >= keepSh) continue; emitShingle(geo, s, recipe, frac(s.tone * 5.3) < cheekShare); }

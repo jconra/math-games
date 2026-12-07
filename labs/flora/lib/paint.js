@@ -448,7 +448,7 @@ function fernPaint(g, rand, w, h, low) {
 function tuftPaint(g, rand, w, h, o) {
   const { blades, lo, hi, fan = 0.55, width = 7, droop = 0.35, yel = [0.25, 0.6], seeds = 0, flowers = 0, bent = 0, low = false } = o;
   const k = w / 384, rootY = h * 0.992, items = [];
-  for (let i = 0; i < Math.round(blades * (low ? 0.4 : 1)); i++) {
+  for (let i = 0; i < Math.round(blades * (low ? 0.32 : 0.5)); i++) {
     const a = (rand() + rand() + rand() - 1.5) / 1.5 * fan * 1.6, len = h * (lo + (hi - lo) * Math.pow(rand(), 0.7)) * (1 - 0.25 * Math.abs(a) / (fan * 1.6));
     items.push({ a, len, depth: rand(), x0: w / 2 + (rand() - 0.5) * w * 0.16, kind: rand() < bent ? 'bent' : 'blade' });
   }
@@ -463,8 +463,9 @@ function tuftPaint(g, rand, w, h, o) {
     const tone = 0.42 + 0.4 * b.depth, y = yel[0] + (yel[1] - yel[0]) * rand(), grad = g.createLinearGradient(0, rootY, 0, rootY - b.len);
     grad.addColorStop(0, enc(tone * 0.42, y * 0.7)); grad.addColorStop(0.3, enc(tone * 0.8, y)); grad.addColorStop(1, enc(tone * 1.12, Math.min(1, y + 0.15)));
     g.fillStyle = grad;
-    const wd = width * k * (low ? 2 : 1) * (0.7 + rand() * 0.6);
-    ribbon(g, bez(p0, inside(p1), p2, 10), (t) => wd * 0.5 * Math.pow(1 - t, 0.75) * Math.min(1, 0.5 + t * 5));
+    const wd = width * k * (low ? 2.6 : 1.75) * (0.7 + rand() * 0.6), line = bez(p0, inside(p1), p2, 14), hw = (t) => wd * 0.5 * Math.pow(1 - t, 0.7) * Math.min(1, 0.5 + t * 5);
+    g.fillStyle = enc(tone * 0.36, y * 0.6); ribbon(g, line, (t) => hw(t) * 1.3 + 1.1 * k * (1 - t));          // a dark edge behind, so every blade stands clear of the next
+    g.fillStyle = grad; ribbon(g, line, hw);
   }
   const stems = [];
   for (let i = 0; i < seeds + flowers; i++) stems.push({ a: (rand() - 0.5) * fan * 1.5, len: h * (0.74 + rand() * 0.22), flower: i >= seeds });
@@ -486,20 +487,21 @@ function tuftPaint(g, rand, w, h, o) {
     }
   }
 }
-// low ground leaves: three-part clover leaves on short stalks among a few broad ones
-function cloverPaint(g, rand, w, h, low) {
-  const k = w / 384, n = low ? 9 : 22, items = [];
-  for (let i = 0; i < n; i++) items.push({ x: w * (0.08 + 0.84 * rand()), y: h * (0.2 + 0.5 * rand()), depth: rand() });
+// a low weed: broad curly leaves from one root at the bottom middle, their edges wavy, a pale rib down each
+function weedPaint(g, rand, w, h, low) {
+  const k = w / 384, root = [w / 2, h * 0.985], n = low ? 7 : 11, items = [];
+  for (let i = 0; i < n; i++) items.push({ a: ((i + 0.5) / n - 0.5) * 2.7 + (rand() - 0.5) * 0.25, depth: rand() });
   items.sort((p, q) => p.depth - q.depth);
   for (const it of items) {
-    g.strokeStyle = enc(0.4, 0.5); g.lineWidth = 1.8 * k; g.beginPath(); g.moveTo(w / 2 + (it.x - w / 2) * 0.3, h * 0.99); g.quadraticCurveTo(it.x, h * 0.8, it.x, it.y); g.stroke();
-    const R = (low ? 26 : 17) * k * (0.8 + rand() * 0.4), a0 = rand() * TAU, tone = 0.42 + 0.36 * it.depth;
-    for (let q = 0; q < 3; q++) {
-      const a = a0 + q / 3 * TAU, cx = it.x + Math.cos(a) * R * 0.62, cy = it.y + Math.sin(a) * R * 0.62;
-      if (cx < R || cx > w - R || cy < R) continue;
-      g.fillStyle = enc(tone * (0.9 + rand() * 0.2), 0.35 + rand() * 0.25); g.beginPath(); g.ellipse(cx, cy, R * 0.62, R * 0.52, a, 0, TAU); g.fill();
-      if (!low) { g.strokeStyle = enc(tone * 1.5, 0.7, 0, 0.6); g.lineWidth = 1.6 * k; g.beginPath(); g.arc(it.x, it.y, R * 0.62, a - 0.5, a + 0.5); g.stroke(); }
-    }
+    const flat = Math.abs(it.a) / 1.35, len = Math.min(h * (0.72 + rand() * 0.3) / Math.max(0.35, Math.cos(it.a)), w * 0.46 / Math.max(0.2, Math.abs(Math.sin(it.a)))) * (0.8 + rand() * 0.2);
+    const mid = [root[0] + Math.sin(it.a) * len * 0.5, root[1] - Math.cos(it.a) * len * 0.62 - h * 0.08], tip = [root[0] + Math.sin(it.a * 1.12) * len, root[1] - Math.cos(it.a * 1.12) * len * (1 - 0.35 * flat) + h * 0.1 * flat];
+    tip[0] = Math.max(8 * k, Math.min(w - 8 * k, tip[0])); tip[1] = Math.max(8 * k, Math.min(h - 6 * k, tip[1])); mid[1] = Math.max(10 * k, mid[1]);
+    const pts = bez(root, mid, tip, 16), wid = (low ? 30 : 21) * k * (0.8 + rand() * 0.4), ph = rand() * 6, tone = 0.42 + 0.4 * it.depth, yel = 0.3 + rand() * 0.35;
+    const half = (t) => wid * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.06)), 0.7) * (1 + 0.14 * Math.sin(t * 17 + ph));
+    g.fillStyle = enc(tone * 0.45, yel * 0.6); ribbon(g, pts, (t) => half(t) * 1.16 + 1.2 * k);
+    const grad = g.createLinearGradient(root[0], root[1], tip[0], tip[1]); grad.addColorStop(0, enc(tone * 0.6, yel * 0.8)); grad.addColorStop(0.45, enc(tone, yel)); grad.addColorStop(1, enc(tone * 1.15, Math.min(1, yel + 0.12)));
+    g.fillStyle = grad; ribbon(g, pts, half);
+    g.fillStyle = enc(tone * 1.4, Math.min(1, yel + 0.3), 0, 0.8); ribbon(g, pts.slice(0, 14), (t) => 1.6 * k * (1 - t * 0.7));
   }
 }
 
@@ -517,7 +519,7 @@ const PAINTERS = {
   spruce: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 0), spruce2: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 1), spruceTop: spruceTopPaint,
   pine: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0), pine2: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 1), ponderosa: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0, true),
   birch: birchPaint, bracken: brackenPaint, scale: scalePaint, sage: sagePaint, heart: heartPaint, whorl: whorlPaint, bloom: bloomPaint, head: headPaint, cone: conePaint,
-  cycad: cycadPaint, palm: palmPaint, fern: fernPaint, clover: cloverPaint,
+  cycad: cycadPaint, palm: palmPaint, fern: fernPaint, weed: weedPaint,
   tuftShort: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 95, lo: 0.42, hi: 0.93, fan: 0.62, width: 8, droop: 0.3, yel: [0.25, 0.55], low }),
   tuftTall: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 80, lo: 0.4, hi: 0.96, fan: 0.42, width: 7, droop: 0.5, yel: [0.2, 0.5], low }),
   tuftDry: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 70, lo: 0.35, hi: 0.93, fan: 0.48, width: 6, droop: 0.55, yel: [0.7, 1], bent: 0.22, seeds: 3, low }),
@@ -538,6 +540,30 @@ export function paintAtlas(style = 'real', layout = packCells()) {
     g.restore();
   }
   return { rgba: new Uint8Array(g.getImageData(0, 0, width, height).data.buffer), width, height, cells };
+}
+
+// THE GROUND UNDER A MEADOW, from the same blade painter: grass lying flat, swept this way and that, in the same two
+// numbers the tufts are painted in (light, yellowness), so ground and tufts take the same colours and a tuft grows out
+// of it with no visible foot. It repeats without a seam. -> { rgba, width, height, mean: [light, yellowness] }
+export function paintGround(style = 'real', size = 1024) {
+  const { g } = canvasOf(size, size), rand = mulberry32(4242), k = size / 1024, low = style === 'low', items = [];
+  g.fillStyle = enc(0.4, 0.45); g.fillRect(0, 0, size, size);
+  for (let i = 0; i < (low ? 900 : 2600); i++) items.push({ x: rand() * size, y: rand() * size, depth: rand(), len: (38 + rand() * 80) * k * (low ? 1.5 : 1), w: (4.5 + rand() * 4.5) * k * (low ? 1.8 : 1), turn: (rand() - 0.5) * 1.1, bow: (rand() - 0.5) * 0.7, yel: 0.2 + rand() * 0.7 });
+  items.sort((p, q) => p.depth - q.depth);
+  for (const b of items) {
+    const a = 0.5 + 1.1 * Math.sin(b.x / size * 6.2832 + 1.3) * Math.cos(b.y / size * 6.2832) + b.turn, tone = 0.34 + 0.46 * b.depth;
+    for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+      const x = b.x + ox, y = b.y + oy;
+      if (x < -130 * k || x > size + 130 * k || y < -130 * k || y > size + 130 * k) continue;
+      const end = [x + Math.cos(a) * b.len, y + Math.sin(a) * b.len], mid = [(x + end[0]) / 2 + Math.cos(a + 1.57) * b.len * b.bow * 0.3, (y + end[1]) / 2 + Math.sin(a + 1.57) * b.len * b.bow * 0.3], line = bez([x, y], mid, end, 8);
+      const hw = (t) => b.w * 0.5 * Math.pow(1 - t, 0.7) * Math.min(1, 0.4 + t * 5);
+      g.fillStyle = enc(tone * 0.5, b.yel * 0.7); ribbon(g, line, (t) => hw(t) * 1.3 + 0.8 * k);
+      g.fillStyle = enc(tone, b.yel); ribbon(g, line, hw);
+    }
+  }
+  const rgba = new Uint8Array(g.getImageData(0, 0, size, size).data.buffer); let lum = 0, yel = 0;
+  for (let i = 0; i < rgba.length; i += 4) { lum += rgba[i]; yel += rgba[i + 1]; rgba[i + 3] = 255; }
+  return { rgba, width: size, height: size, mean: [lum / (size * size * 255), yel / (size * size * 255)] };
 }
 
 // ------------------------------------------------------------------ bark
@@ -573,7 +599,7 @@ export function paintBark(style = 'real') {
   const rr = mulberry32(77), dia = []; for (let i = 0; i < 16 * 64; i++) dia.push(rr());
   const F = {
     oak: (u, v) => { const warp = (n1(u * 4, v * 16) - 0.5) * 1.6, ridge = Math.abs(n2(u * 8 + warp, v * 8) - 0.5) * 2, fine = n3(u * 32, v * 128) - 0.5;
-      return [0.24 + Math.pow(Math.min(1, ridge * 2.3), 0.7) * 0.5 + fine * 0.22, smooth(0.25, 0, ridge)]; },
+      return [0.2 + Math.pow(Math.min(1, ridge * 2.3), 0.7) * 0.56 + fine * 0.24, smooth(0.04, 0.3, ridge)]; },          // (green: 1 on the ridges, 0 down in the furrows)
     plates: (u, v) => { const [edge, id] = pine(u + (n1(u * 4, v * 16) - 0.5) * 0.12, v + (n5(u * 8, v * 32) - 0.5) * 0.03), plate = smooth(0.03, 0.2, edge);
       return [0.22 + plate * (0.42 + id * 0.22) + (n3(u * 32, v * 128) - 0.5) * 0.22 * plate + (n6(u * 64, v * 16) - 0.5) * 0.1, plate * (0.75 + 0.25 * id)]; },
     birch: (u, v) => [0.8 + (n3(u * 32, v * 128) - 0.5) * 0.1 + (n1(u * 4, v * 16) - 0.5) * 0.16 + (n4(u * 16, v * 4) - 0.5) * 0.06, 0],
@@ -583,7 +609,7 @@ export function paintBark(style = 'real') {
       return [0.3 + 0.36 * edge * (0.75 + 0.25 * f) + (n6(u * 64, v * 16) - 0.5) * 0.16 + (n3(u * 32, v * 128) - 0.5) * 0.1, 1 - edge]; },
     scales: (u, v) => { const a = u * 4 + v * 20, b = u * 4 - v * 20, fa = a - Math.floor(a), fb = b - Math.floor(b), e = Math.min(fa, 1 - fa, fb, 1 - fb);
       const id = dia[(((Math.floor(a) % 16) + 16) % 16) * 64 + (((Math.floor(b) % 64) + 64) % 64)];
-      return [0.16 + smooth(0, 0.16, e) * (0.34 + 0.3 * id + 0.24 * (1 - (fa + (1 - fb)) / 2)) + (n3(u * 32, v * 128) - 0.5) * 0.14, smooth(0.14, 0, e)]; },
+      return [0.16 + smooth(0, 0.16, e) * (0.34 + 0.3 * id + 0.24 * (1 - (fa + (1 - fb)) / 2)) + (n3(u * 32, v * 128) - 0.5) * 0.14, smooth(0, 0.14, e)]; },
     stem: (u, v) => { const f = v * 8 - Math.floor(v * 8), band = smooth(0.13, 0.1, f), tooth = band * smooth(0.3, 0.7, Math.abs(Math.sin(u * Math.PI * 12)) + (0.1 - f) * 6);
       return [(0.6 + (n6(u * 64, v * 16) - 0.5) * 0.12 + 0.08 * Math.sin(u * Math.PI * 2 * 14)) * (1 - 0.5 * tooth) * (1 - 0.18 * smooth(0.4, 0, Math.abs(f - 0.16) * 6)), tooth]; },
     cactus: (u, v) => { const ridge = 1 - Math.abs(2 * u - 1);

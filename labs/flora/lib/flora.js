@@ -16,7 +16,7 @@
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
 import { packCells, BARK, BARKS } from './cells.js';
-import { paintAtlas, paintBark } from './paint.js';
+import { paintAtlas, paintBark, paintGround } from './paint.js';
 import { mipChain } from './mips.js';
 import { growPlant, cellsOf } from './grow.js';
 import { RECIPE, RECIPES } from './recipes.js';
@@ -63,7 +63,7 @@ varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying v
 #include <common>
 #include <fog_pars_fragment>
 void main() {
-  float bark = step(0.5, vData.w);
+  float bark = step(0.75, vData.w), fade = uMore.y * (1.0 - step(0.25, vData.w));
   vec4 t;
   if (bark > 0.5) {          // the bark strip: repeats round the trunk and along it
     float strip = floor(vUv.x / 16.0); vec2 q = vec2(vUv.x - strip * 16.0, vUv.y);
@@ -82,10 +82,10 @@ void main() {
   float a = t.a;
   #ifdef FLORA_COVERAGE
     a = clamp((a - uMore.z) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
-    a *= mix(1.0, smoothstep(0.1, 0.5, facing), uMore.y * (1.0 - bark));       // a card seen edge-on fades instead of showing as a line
+    a *= mix(1.0, smoothstep(0.1, 0.3, facing), fade);       // a card seen edge-on fades instead of showing as a line
     if (a < 0.02) discard;
   #else
-    a *= mix(1.0, smoothstep(0.0, 0.3, facing) * 0.6 + 0.4 + 0.6 * step(0.3, facing), uMore.y * (1.0 - bark));
+    a *= mix(1.0, smoothstep(0.0, 0.3, facing) * 0.6 + 0.4 + 0.6 * step(0.3, facing), fade);
     if (a < uMore.z) discard;
     a = 1.0;
   #endif
@@ -230,7 +230,7 @@ export class Flora {
     for (let t = 0; t < idx.length; t += 3) {
       const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3, P = [];
       for (const o of [a, b, c]) { const y = Math.max(0, pos[o + 1]); P.push((pos[o] + sx * y - x0) / w * SH, (pos[o + 2] + sz * y - z0) / h * SH); }
-      const area = Math.abs((P[2] - P[0]) * (P[5] - P[1]) - (P[4] - P[0]) * (P[3] - P[1])) * 0.5, wood = kind[idx[t] * 4 + 3] > 127;
+      const area = Math.abs((P[2] - P[0]) * (P[5] - P[1]) - (P[4] - P[0]) * (P[3] - P[1])) * 0.5, wood = kind[idx[t] * 4 + 3] > 200;
       const ia = idx[t] * 2, ib = idx[t + 1] * 2, ic = idx[t + 2] * 2;
       const edge = Math.max(Math.hypot(P[2] - P[0], P[3] - P[1]), Math.hypot(P[4] - P[0], P[5] - P[1]), Math.hypot(P[4] - P[2], P[5] - P[3])), n = Math.min(10, Math.max(1, Math.ceil(edge / 0.8)));
       const each = Math.max(area, wood ? edge * 0.35 : 0) / (n * (n + 1) / 2);
@@ -267,6 +267,16 @@ export class Flora {
     if (this._sunBaked.distanceTo(this.uniforms.uSunDir.value) > 0.01) { this._sunBaked.copy(this.uniforms.uSunDir.value); for (const s of this._shadows) this._bakeShadow(s); }
   }
   setSky(sky, ground, soil) { if (sky) this.uniforms.uSkyCol.value.copy(sky); if (ground) this.uniforms.uGroundCol.value.copy(ground); if (soil) this.uniforms.uSoil.value.copy(soil); }
+  // The ground under a meadow, painted with the same blades as the tufts (repeats without a seam): colour it in a ground
+  // shader as mix(A, B, green) * (red * 1.55 + 0.14) * groundLight(), with the meadow's own two leaf colours A and B.
+  groundTexture(size = 1024) {
+    if (!this._ground) { const g = paintGround(this.style, size), chain = mipChain(g.rgba, g.width, g.height, [], { keep: false }); this._ground = dataTexture(chain, 8, true); this._ground.wrapS = THREE.RepeatWrapping; this._ground.userData.mean = g.mean; this.groundChain = chain; }
+    return this._ground;
+  }
+  // the light a level piece of ground gets (a tuft's cards get the same, so they never flash as they turn)
+  groundLight() { const u = this.uniforms; return new THREE.Color().copy(u.uSunCol.value).multiplyScalar(Math.min(1, Math.max(0, (u.uSunDir.value.y + 0.3) / 1.3))).add(u.uSkyCol.value); }
+  // the colour the painted ground shows on the whole with leaf colours a and b: tuft roots take it (setSky's soil)
+  groundColour(a, b) { const m = this.groundTexture().userData.mean; return new THREE.Color().copy(a).lerp(b, m[1]).multiplyScalar(m[0] * 1.55 + 0.14).multiply(this.groundLight()); }
   setWind(x, z, strength, gusts = 1) { const l = Math.hypot(x, z) || 1; this.uniforms.uWind.value.set(x / l, z / l, strength, gusts); }
   update(time) { this.uniforms.uTime.value = time; }
   // bytes of texture on the graphics card (every level of both pictures)

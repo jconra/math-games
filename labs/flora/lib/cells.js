@@ -42,7 +42,7 @@ export const CELLS = {
   tuftDry:    { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: dry, some blades bent over' },
   tuftSeed:   { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: gone to seed' },
   tuftFlower: { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: with wild flowers' },
-  clover:     { w: 384, h: 192, anchor: 'b', what: 'Low ground leaves (clover)' },
+  weed:       { w: 384, h: 192, anchor: 'b', what: 'A low weed: broad curly leaves from one root' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 const SIZES = [[1024, 1024], [2048, 1024], [2048, 2048], [4096, 2048], [4096, 4096]];
