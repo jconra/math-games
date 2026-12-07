@@ -35,7 +35,7 @@ if (Q.get('worker') === '0') {
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js?v=5', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -208,8 +208,8 @@ const num = (v) => v >= 100 ? Math.round(v).toLocaleString('en-US') : v >= 10 ? 
 function sheetOf(sp) {
   const b = bodyOf(genesOf(sp), T), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
   const eats = Object.keys(sp.eats).sort((a, c) => sp.eats[c] - sp.eats[a]).map((f) => foods[f]).join(', '), more = Object.keys(sp.stretch).map((f) => foods[f]).join(', ');
-  return 'Grown, it weighs ' + num(b.adult) + ' kg (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' food a day, and ' + num(b.walkDay) + ' more if it walks all day; flat out it burns '
-    + num(b.sprintStep / (b.rest / TPD)) + ' times its resting rate. Top speed ' + Math.round(b.kmh) + ' km/h. It grows up in ' + b.growYears.toFixed(1) + ' years and lives about ' + Math.round(b.lifeYears) + '. It lays ' + b.clutch.n + ' eggs at a time. '
+  return 'Grown, it weighs ' + num(b.adult) + ' kg (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' food a day, and ' + num(b.walkDay) + ' more if it walks all day; running flat out it burns '
+    + num(1 + b.sprintStep / (b.rest / TPD)) + ' times what it burns at rest. Top speed ' + Math.round(b.kmh) + ' km/h. It grows up in ' + b.growYears.toFixed(1) + ' years and lives about ' + Math.round(b.lifeYears) + '. It lays ' + b.clutch.n + ' eggs at a time. '
     + 'Full reserves last it ' + num(b.reserves / (b.rest + b.walkDay)) + ' days without food. It keeps ' + Math.round(b.attention * 100) + '% of its feeding time (the rest goes on watching, listening and sniffing). '
     + 'Eats: ' + eats + (more ? '; with a wider diet also ' + more : '') + '. Weapon: ' + WEAPONS[sp.weapon].name + '.';
 }
