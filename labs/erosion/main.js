@@ -7,11 +7,11 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=9';
-import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=7';
+import { makePipeline, STAGES } from './pipeline.js?v=10';
+import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=8';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=12';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=13';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -646,6 +646,8 @@ window.ERO = {
   view(i, b = false) { mode = i; S.view.mode = i; before = b; syncTop(); },
   open(id, on = true) { menus.open(id, on); },
   rough() { return VW.rough(); },
+  // (the cost of drawing one frame as it is now, in milliseconds: k frames drawn one after another, each finished)
+  frameMs(k = 20) { const t0 = performance.now(); for (let i = 0; i < k; i++) { draw(); G.finish(); } return (performance.now() - t0) / k; },
   read: (name) => PL.read(name),
   drawNow: draw,
   // (how many times the land has been drawn: the rigs check that standing still draws nothing)

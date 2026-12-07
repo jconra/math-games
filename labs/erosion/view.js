@@ -4,7 +4,7 @@
 // gathers), Light (the baked sun and sky alone). While a run is going the land is drawn "live" from whatever the
 // current stage holds (its own quick colour and light), then with the baked colour and light when it is done.
 import { HEADER } from './gpu.js';
-import { NOISE } from './shaders.js?v=7';
+import { NOISE } from './shaders.js?v=8';
 
 export const VIEWS = ['Shaded', 'Albedo', 'Height', 'Slope', 'Rivers', 'Light'];
 
@@ -696,7 +696,9 @@ export function makeView(G) {
       for (const [, id, ti, tj] of want) {
         let t = cliffTiles.get(id);
         if (!t) {
-          if (built >= (o.roughTiles ?? 4) || cliffKept > F.most) { roughStats.pending++; continue; }
+          // (over the most kept: the farther tiles go without, and are not waited for; else a few tiles a frame)
+          if (cliffKept > F.most) { roughStats.left = (roughStats.left || 0) + 1; continue; }
+          if (built >= (o.roughTiles ?? 4)) { roughStats.pending++; continue; }
           built++;
           const s = cliffStrips(d.hgt, n, m, o.L, ti * T, tj * T, T, bedH, F.P, F.mids, 0.74, o.sea != null && o.sea > -1e5 ? o.sea - 2 : -1e9);
           t = { count: s.length / 16, buf: null, vao: null };
