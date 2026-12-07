@@ -1,0 +1,67 @@
+// THE SIMULATION ITSELF: no page, no drawing, nothing but the rules, so the same file runs in the page's background
+// worker, in the tests and in the batch runner. One step moves the clock on by one fortieth of a day.
+// The same seed and settings always give the same run (the tests check it).
+import { makeRng } from './rng.js';
+import { makeWorld, TPD, TPY, lightAt, heatAt } from './world.js';
+import { settingsWith } from './settings.js';
+import { tableWith } from './costs.js';
+import { SPECIES, genesOf } from './species.js';
+import { populate, fitGenes, pack, STRIDE } from './animals.js';
+import { makeGrid, rates, stepAnimals } from './behaviour.js';
+import { healthDay } from './health.js';
+import { yearly } from './lineage.js';
+
+export const SAMPLE = 20;   // steps between the charts' samples: twice a day
+const GROW = 8;             // plants regrow every this many steps: five times a day
+
+export function makeSim(over) {
+  const S = settingsWith(over), seed = S.seed | 0;
+  const sim = {
+    S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, S.world), T: tableWith(S.costs),
+    light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [],
+    // the last few things worth telling (the page shows them as they happen)
+    events: [], eventN: 0,
+    // every species there has been in this run: the ones it started with, and any that split off later
+    lines: [],
+    // what the charts draw: one sample every SAMPLE steps
+    // (traits: for each species, one row a year: the average of each of the 36 genes, then the spread of each)
+    hist: { every: SAMPLE, perYear: TPY, n: 0, plants: [[], [], []], pop: [], years: 0, traits: [] },
+  };
+  sim.addLine = (k, parent, name, base) => {
+    const id = sim.lines.length;
+    // (deaths by cause, as behaviour.js's CAUSES; eggs laid, young hatched, young that died before growing up, eggs it has raided)
+    sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || genesOf(SPECIES[k]), deaths: new Int32Array(9), deathsYoung: new Int32Array(9), hunts: 0, kills: 0, killKg: 0, sickNow: 0, sickEver: 0, sparks: 0, outbreaks: 0, outbreak: false, outbreakDead: 0, eggs: 0, hatched: 0, diedYoung: 0, raids: 0 });
+    sim.hist.pop.push({ from: sim.hist.n, data: [] }); sim.hist.traits.push({ from: sim.hist.years, rows: [] });
+    return id;
+  };
+  // (the cost table changed: every body is worked out again)
+  sim.refit = () => { rates(sim); for (const a of sim.animals) fitGenes(sim, a); };
+  sim.note = (text) => { sim.events.push({ tick: sim.tick, text }); sim.eventN++; if (sim.events.length > 40) sim.events.shift(); };
+  sim.sample = () => {
+    const h = sim.hist, L = sim.lines;
+    for (let l = 0; l < 3; l++) h.plants[l].push(Math.round(sim.world.share[l] * 1000) / 10);
+    for (const ln of L) ln.n = 0;
+    for (const a of sim.animals) L[a.lin].n++;
+    for (const ln of L) {
+      if (ln.ended >= 0) continue;
+      h.pop[ln.id].data.push(ln.n);
+      if (ln.n === 0 && sim.tick > ln.born && !sim.nests.some((n) => n.alive && n.lin === ln.id)) { ln.ended = sim.tick; sim.note('The last ' + ln.name + ' has died'); }
+    }
+    h.n++;
+  };
+  sim.pack = () => { const out = new Float32Array(sim.animals.length * STRIDE); pack(sim, out); return out; };
+  sim.step = () => {
+    const t = sim.tick;
+    sim.light = lightAt(t); sim.heat = heatAt(t, S.world.seasons);
+    if (t % GROW === 0) sim.world.grow(t, GROW / TPD);
+    stepAnimals(sim);
+    if (t % TPD === TPD - 1) healthDay(sim);
+    if (t % TPY === TPY - 1) yearly(sim);
+    if (t % SAMPLE === 0) sim.sample();
+    sim.tick = t + 1;
+  };
+  makeGrid(sim); rates(sim);
+  populate(sim);
+  yearly(sim);   // (year 0: where every species starts)
+  return sim;
+}

@@ -1,0 +1,100 @@
+// THE BATCH RUNNER: many whole runs with no page, to say how often a setting keeps its species alive.
+// One seed set is not a result (the same setting swings a great deal between sets), so runs go in several DISJOINT
+// sets of seeds and the report gives each set's result and the spread between sets, not just the average.
+//   nice -n 10 node labs/ecosystem/tests/batch.mjs --years 200 --sets 3 --per 10 --jobs 8 --out DIR [--name LABEL] [path=value ...]
+//   path=value changes a setting or a cost: world.plants=1.2  balance.refuges=false  costs.wound=0.3  species.tyrant.n=20
+//   --marks 50,200   the years at which the surviving species are counted (default: 50 and the last year)
+// Set s (1, 2, 3 ...) uses seeds s*1000+1 .. s*1000+per: no seed is in two sets.
+// Writes DIR/LABEL.log (a line as each run ends: look at the first one before walking away) and DIR/LABEL.json.
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeSim } from '../sim.js';
+import { TPY } from '../world.js';
+import { setPath } from '../settings.js';
+import { SPECIES } from '../species.js';
+import { CAUSES } from '../behaviour.js';
+
+// ---- one run: what is alive at each mark, how wide each species swung, what they died of ----
+export function runOne(over, years, marks) {
+  const sim = makeSim(over), starters = sim.lines.map((l) => l.id), n0 = starters.length, t0 = Date.now();
+  const rootOf = (l) => { while (sim.lines[l].parent >= 0) l = sim.lines[l].parent; return l; };
+  const alive = () => { const a = new Array(n0).fill(0); for (const x of sim.animals) a[rootOf(x.lin)]++; for (const nest of sim.nests) if (nest.alive && nest.n > 0) a[rootOf(nest.lin)] += 0.001; return a; };
+  const out = { seed: sim.seed, marks: {}, yearly: starters.map(() => []), species: starters.map((id) => SPECIES[sim.lines[id].k].id) };
+  for (let y = 1; y <= years; y++) {
+    for (let t = 0; t < TPY; t++) sim.step();
+    const a = alive(); a.forEach((v, i) => out.yearly[i].push(Math.floor(v)));
+    if (marks.includes(y)) out.marks[y] = { alive: a.map((v) => v > 0), lines: sim.lines.filter((l) => l.ended < 0 && l.n > 0).length, animals: sim.animals.length };
+    if (!sim.animals.length && !sim.nests.length) { for (const m of marks) if (m > y) out.marks[m] = { alive: a.map(() => false), lines: 0, animals: 0 }; break; }
+  }
+  // (how wide each starter swung once settled: the spread of its yearly numbers from year 10 on, as a share of their average)
+  out.swing = out.yearly.map((ys) => { const v = ys.slice(10).filter((x) => x > 0); if (v.length < 5) return null; const m = v.reduce((s, x) => s + x, 0) / v.length; return Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / v.length) / m; });
+  out.mean = out.yearly.map((ys) => { const v = ys.slice(10); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : 0; });
+  out.gone = out.yearly.map((ys) => { const i = ys.findIndex((x) => x === 0); return i < 0 ? null : i + 1; });
+  out.newSpecies = sim.lines.length - n0;
+  out.deaths = starters.map((id) => { const d = new Array(CAUSES.length).fill(0); for (const l of sim.lines) if (rootOf(l.id) === id) l.deaths.forEach((v, c) => { d[c] += v; }); return d; });
+  out.secs = (Date.now() - t0) / 1000;
+  return out;
+}
+
+if (!isMainThread) {
+  parentPort.on('message', (job) => parentPort.postMessage({ job, result: runOne(job.over, job.years, job.marks) }));
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+  const years = +arg('years', 200), sets = +arg('sets', 3), per = +arg('per', 10), jobs = +arg('jobs', 8), dir = arg('out', '.'), name = arg('name', 'batch');
+  const marks = (arg('marks', '') || [Math.min(50, years), years].join(',')).split(',').map(Number).filter((v, i, a) => v <= years && a.indexOf(v) === i);
+  const base = {}, changes = [];
+  for (const kv of process.argv.slice(2)) { if (!/^[\w.]+=/.test(kv)) continue; const [k, v] = kv.split('='); setPath(base, k, v === 'true' ? true : v === 'false' ? false : +v); changes.push(kv); }
+  fs.mkdirSync(dir, { recursive: true });
+  const logFile = path.join(dir, name + '.log'), jsonFile = path.join(dir, name + '.json');
+  const log = (s) => { fs.appendFileSync(logFile, s + '\n'); console.log(s); };
+  fs.writeFileSync(logFile, '');
+  log(`batch ${name}: ${sets} sets of ${per} seeds, ${years} years, marks at ${marks.join(' and ')}; changes: ${changes.join(' ') || 'none (the lab\'s defaults)'}`);
+  const queue = []; for (let s = 1; s <= sets; s++) for (let r = 1; r <= per; r++) queue.push({ set: s, over: { ...JSON.parse(JSON.stringify(base)), seed: s * 1000 + r }, years, marks });
+  const results = []; let done = 0; const total = queue.length, t0 = Date.now();
+  await new Promise((resolve) => {
+    let live = 0;
+    const next = (w) => { const job = queue.shift(); if (!job) { w.terminate(); if (--live === 0) resolve(); return; } w.postMessage(job); };
+    for (let i = 0; i < Math.min(jobs, total); i++) {
+      const w = new Worker(fileURLToPath(import.meta.url)); live++;
+      w.on('message', ({ job, result }) => {
+        results.push({ set: job.set, ...result }); done++;
+        const last = result.marks[marks[marks.length - 1]] || { alive: [] };
+        log(`  ${done}/${total} set ${job.set} seed ${result.seed}: ` + marks.map((m) => `y${m} ${result.marks[m] ? result.marks[m].alive.filter(Boolean).length : '?'}/${result.species.length}`).join(', ')
+          + ` | ${result.species.map((id, i) => id + (last.alive[i] ? ' ' + Math.round(result.mean[i]) : ' gone y' + result.gone[i])).join(', ')} | new species ${result.newSpecies} | ${result.secs.toFixed(0)}s`);
+        next(w);
+      });
+      w.on('error', (e) => { log('  a run failed: ' + (e.stack || e)); if (--live === 0) resolve(); });
+      next(w);
+    }
+  });
+  // ---- the report: each set on its own, then the spread between sets ----
+  const sp = results[0].species, pct = (v) => Math.round(v * 100) + '%', avg = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
+  const report = { name, years, sets, per, marks, changes, species: sp, bySet: [], all: {} };
+  for (let s = 1; s <= sets; s++) {
+    const R = results.filter((r) => r.set === s), row = { set: s, runs: R.length };
+    for (const m of marks) { row['all_' + m] = avg(R.map((r) => (r.marks[m].alive.every(Boolean) ? 1 : 0))); row['kinds_' + m] = avg(R.map((r) => r.marks[m].alive.filter(Boolean).length)); row['each_' + m] = sp.map((_, i) => avg(R.map((r) => (r.marks[m].alive[i] ? 1 : 0)))); }
+    report.bySet.push(row);
+  }
+  log('');
+  for (const m of marks) {
+    const all = report.bySet.map((r) => r['all_' + m]), kinds = report.bySet.map((r) => r['kinds_' + m]);
+    report.all[m] = { allFour: avg(all), allFourBySet: all, kinds: avg(kinds), kindsBySet: kinds, each: sp.map((_, i) => avg(report.bySet.map((r) => r['each_' + m][i]))), eachBySet: sp.map((_, i) => report.bySet.map((r) => r['each_' + m][i])) };
+    log(`after ${m} years: all ${sp.length} starters alive in ${pct(avg(all))} of runs (by set: ${all.map(pct).join(', ')}; spread ${pct(Math.min(...all))} to ${pct(Math.max(...all))})`);
+    log(`   starters still alive, of ${sp.length}: ${avg(kinds).toFixed(2)} on average (by set: ${kinds.map((v) => v.toFixed(2)).join(', ')})`);
+    log('   each: ' + sp.map((id, i) => `${id} ${pct(report.all[m].each[i])} (${report.all[m].eachBySet[i].map(pct).join(', ')})`).join(' | '));
+  }
+  report.swing = sp.map((_, i) => { const v = results.map((r) => r.swing[i]).filter((x) => x != null); return v.length ? avg(v) : null; });
+  report.meanPop = sp.map((_, i) => avg(results.map((r) => r.mean[i])));
+  report.newSpecies = avg(results.map((r) => r.newSpecies));
+  const deaths = sp.map((_, i) => { const d = new Array(CAUSES.length).fill(0); for (const r of results) r.deaths[i].forEach((v, c) => { d[c] += v; }); const t = d.reduce((s, v) => s + v, 0) || 1; return d.map((v) => v / t); });
+  report.deaths = deaths;
+  log('swings (spread of yearly numbers from year 10 on, as a share of the average): ' + sp.map((id, i) => `${id} ${report.swing[i] == null ? '-' : pct(report.swing[i])}`).join(', '));
+  log('average numbers from year 10 on: ' + sp.map((id, i) => `${id} ${Math.round(report.meanPop[i])}`).join(', ') + ` | new species per run ${report.newSpecies.toFixed(2)}`);
+  log('died of: ' + sp.map((id, i) => id + ': ' + deaths[i].map((v, c) => [v, CAUSES[c]]).filter((p) => p[0] >= 0.01).sort((a, b) => b[0] - a[0]).map((p) => p[1] + ' ' + pct(p[0])).join(', ')).join(' | '));
+  log(`took ${((Date.now() - t0) / 60000).toFixed(1)} minutes`);
+  report.runs = results.map((r) => ({ set: r.set, seed: r.seed, marks: r.marks, gone: r.gone, mean: r.mean.map(Math.round), swing: r.swing, newSpecies: r.newSpecies, yearly: r.yearly }));
+  fs.writeFileSync(jsonFile, JSON.stringify(report));
+  fs.writeFileSync(path.join(dir, name + '.DONE.flag'), '');
+}

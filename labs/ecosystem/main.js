@@ -1,0 +1,512 @@
+// THE ECOSYSTEM LAB (a shared tool, not part of either game): a map seen from above where species eat, breed and pass
+// on their genes, and the experiment is whether plant eaters and meat eaters can stay in balance. It runs on its own.
+// The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
+// controls. Drag to move the map, wheel or pinch to zoom.
+import { makeMenus } from './windows.js';
+import { makeView, drawBody, skin } from './draw.js';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js';
+import { el, control, group, row, chip, hoverTips } from './ui.js';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js';
+import { WHY, CAUSES } from './behaviour.js';
+import { TPD, DPY, TPY } from './world.js';
+import { TABLE, tableWith, bodyOf } from './costs.js';
+import { SPECIES, genesOf, WEAPONS } from './species.js';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js';
+
+const Q = new URLSearchParams(location.search);
+const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
+const canvas = document.getElementById('c');
+const view = makeView(canvas);
+
+// ---- the run's settings: the defaults, a smaller map on a phone, ?seed= ----
+const over = { world: {} };
+if (Q.get('seed')) over.seed = +Q.get('seed');
+if (phone) { over.world.tall = innerHeight > innerWidth; over.world.w = over.world.tall ? 64 : 96; }
+if (Q.get('w')) over.world.w = +Q.get('w');
+let S = settingsWith(over);
+const get = (k) => getPath(S, k);
+let stale = false;   // (a setting that needs a new run has been changed)
+
+// ---- the engine: in a background worker, or on this page with ?worker=0 ----
+let post;
+if (Q.get('worker') === '0') {
+  const { makeEngine } = await import('./engine.js');
+  const E = makeEngine((m) => onMsg(m), { budget: 8 });
+  post = (m) => E.handle(m);
+} else {
+  const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  w.onmessage = (e) => onMsg(e.data);
+  w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
+  post = (m) => w.postMessage(m);
+}
+
+// ---- what the engine has sent ----
+const st = { tick: 0, speed: 2, paused: false, rate: 0, light: 1, wet: 1, n: 0, at: 0, layers: [], over: [] };
+let H = null;   // the charts' samples so far
+let T = tableWith();   // the cost table as the engine has it
+function onMsg(m) {
+  if (m.type === 'world') {
+    view.setWorld(m); S = m.settings; T = m.table; card = null; following = false;
+    H = { n: 0, every: 20, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0 };
+    refreshAll();
+  } else if (m.type === 'land') {
+    view.setLand(m.img);
+    const l = document.getElementById('loading'); if (l) l.remove();
+  } else if (m.type === 'hist') {
+    if (!H || m.from !== H.n) return;
+    H.every = m.every; H.perYear = m.perYear; H.n = m.n;
+    for (let l = 0; l < 3; l++) for (const v of m.plants[l]) H.plants[l].push(v);
+    for (const p of m.pop) { const mine = H.pop[p.id] || (H.pop[p.id] = { from: p.from, data: [] }); for (const v of p.add) mine.data.push(v); }
+    H.lines = m.lines; H.years = m.years;
+    for (const t of m.traits) { const mine = H.traits[t.id] || (H.traits[t.id] = { from: t.from, rows: [] }); if (t.at === mine.rows.length) for (const r of t.add) mine.rows.push(r); }
+    showCharts(); showDeaths(); if (menus.isOpen('tree')) showTree(); if (menus.isOpen('traits')) showTraits();
+  } else if (m.type === 'bench') { if (benchDone) benchDone(m);
+  } else if (m.type === 'frame') {
+    if (st.paused !== m.paused || st.speed !== m.speed) { st.paused = m.paused; st.speed = m.speed; syncClock(); }
+    st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.nests = m.nests; st.tps = m.tps; st.at = performance.now();
+    if (m.news) for (const e of m.news) tell(e);
+    if (m.card) { card = m.card; showCard(); }
+    track();
+  }
+}
+function newRun() { stale = false; st.tick = 0; post({ type: 'start', settings: S }); post({ type: 'speed', v: st.speed }); post({ type: 'pause', on: st.paused }); syncClock(); }
+
+// ---- the strip along the top: pause, speed, the whole map ----
+const SPEEDS = [[1, '1×', 'A day in 4 seconds: slow enough to follow one animal.'], [2, '2×', 'A day in 2 seconds, a year in 40.'], [5, '5×', 'A year in 16 seconds.'],
+  [20, '20×', 'A year in 4 seconds: 15 years a minute.'], [0, 'Fastest', 'As fast as this machine can run it: many years a minute.']];
+const clock = document.getElementById('clock'), clockChips = [];
+const pauseB = chip('Pause', 'Stop the clock, or start it again (the space bar does the same).', () => { st.paused = !st.paused; post({ type: 'pause', on: st.paused }); syncClock(); });
+clock.append(pauseB);
+for (const [v, label, tip] of SPEEDS) { const c = chip(label, tip, () => { st.speed = v; if (st.paused) { st.paused = false; post({ type: 'pause', on: false }); } post({ type: 'speed', v }); syncClock(); }); clock.append(c); clockChips.push([v, c]); }
+clock.append(chip('Whole map', 'Fit the whole map on the screen (and stop following an animal).', () => { following = false; view.fit(); }));
+// how the animals are coloured, and a way straight to the action
+const COLOURS = [['skin', 'own skin', 'Each animal in its own skin colour, from its genes: this is what shows a group drifting apart.'], ['species', 'species', 'Each animal in its species\' colour from the charts.'],
+  ['doing', 'what it is doing', 'Green eating, blue drinking, violet resting, yellow fleeing, orange stalking, red chasing or fighting, pink mating, teal with its herd or mother.'],
+  ['hunger', 'hunger', 'Green well fed, through yellow, to red starving.'], ['health', 'health', 'Green sound, through yellow, to red badly hurt or sick.']];
+const colourB = chip('', '', () => { const i = (COLOURS.findIndex((c) => c[0] === view.colourBy) + 1) % COLOURS.length; view.colourBy = COLOURS[i][0]; syncColour(); });
+function syncColour() { const c = COLOURS.find((x) => x[0] === view.colourBy); colourB.textContent = 'Colours: ' + c[1]; colourB.title = c[2] + ' Press for the next way of colouring.'; }
+clock.append(colourB, chip('Watch a hunt', 'Jump to a hunter that is chasing or stalking right now and follow it (if none is, to a hunter).', watchHunt));
+view.lineStyle = (lin) => styleFor(lin).colour; syncColour();
+function syncClock() { pauseB.textContent = st.paused ? 'Play' : 'Pause'; pauseB.classList.toggle('on', st.paused); clockChips.forEach(([v, c]) => c.classList.toggle('on', v === st.speed)); }
+
+// ---- the windows ----
+const MENU = [
+  { id: 'pop', label: 'Numbers', title: 'The chart of how many there are of everything, over the years', w: 460 },
+  { id: 'run', label: 'Run', title: 'The seed, starting a new run, and how genes are passed on' },
+  { id: 'animal', label: 'Animal', title: 'The card of the animal you clicked: its needs, what it is doing and why, its injuries, its family, its genes' },
+  { id: 'traits', label: 'Traits', title: 'A chart of any gene\'s average and spread in each species over the years', w: 460 },
+  { id: 'tree', label: 'Family', title: 'The family tree: every species there has been in this run, and which split from which', w: 420 },
+  { id: 'species', label: 'Species', title: 'Each species: what it is, what it eats, what its body costs it' },
+  { id: 'costs', label: 'Costs', title: 'The cost table: what every advantage costs' },
+  { id: 'land', label: 'Land', title: 'The land: plants, water, seasons' },
+  { id: 'balance', label: 'Balance', title: 'The known steadiers of a food web, each a switch or a slider' },
+  { id: 'hand', label: 'Step in', title: 'Stepping in by hand: feed, add, move or remove animals, start a sickness. Never needed: the lab runs on its own' },
+  { id: 'runs', label: 'Runs', title: 'Save this run\'s charts and compare two saved runs side by side', w: 520 },
+];
+// (the first time: the numbers chart open, bottom left on a wide screen)
+try { if (!sessionStorage.getItem('ecosystemlab.windows.v1') && !phone) sessionStorage.setItem('ecosystemlab.windows.v1', JSON.stringify({ open: ['pop'], at: { pop: [8, Math.max(70, innerHeight - 470)] } })); } catch (_) { /* not kept */ }
+const menus = makeMenus({ items: MENU, title: 'Ecosystem Lab', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.querySelector('.el-top').getBoundingClientRect().bottom });
+const refreshers = {}, builders = {};
+function set(k, v) { setPath(S, k, v); }
+function changed(k, fresh) { if (fresh) { stale = true; if (refreshers.run) refreshers.run(); } else post({ type: 'set', path: k, value: get(k) }); }
+function controls(body, list, open = true) {
+  const fns = [];
+  for (const it of list) { const [r, s] = control(it, { get, set, changed }); body.append(r); fns.push(s); }
+  return () => fns.forEach((f) => f());
+}
+function build(id) { const body = menus.body(id); if (body.dataset.built) return; body.dataset.built = '1'; builders[id](body); }
+function refresh(id) { build(id); if (refreshers[id]) refreshers[id](); }
+function refreshAll() { for (const id in refreshers) refreshers[id](); showCharts(); }
+
+let plantChart = null, popChart = null;
+const lineName = (l) => l.name;
+builders.pop = (body) => {
+  const top = el('div', 'cw-sec');
+  popChart = makeChart(top, { title: 'How many of each', height: phone ? 150 : 200, alwaysLegend: true });
+  body.append(top);
+  const sec = el('div', 'cw-sec');
+  plantChart = makeChart(sec, { title: 'Plants left (out of 100)', height: phone ? 120 : 150, fixedMax: 100, yFmt: (v) => String(Math.round(v)) });
+  body.append(sec);
+  const why = group('What they died of', false, 'Every death in this run so far, by cause, for each species.'); deathsEl = el('div', 'cw-sum'); why.append(deathsEl); body.append(why);
+  refreshers.pop = showCharts;
+};
+let deathsEl = null;
+const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'a hunter', 'a fight', 'sickness', 'infected wounds', 'bleeding', 'removed by hand'];
+function showDeaths() {
+  if (!deathsEl || !H || !deathsEl.parentNode.open) return;
+  deathsEl.replaceChildren();
+  for (const l of H.lines) {
+    const tot = l.deaths.reduce((s, v) => s + v, 0); if (!tot) continue;
+    const parts = l.deaths.map((v, i) => [v, CAUSE_WORDS[i]]).filter((p) => p[0] > 0).sort((a, b) => b[0] - a[0]).map((p) => p[1] + ' ' + Math.round(p[0] / tot * 100) + '%');
+    const d = el('div'); d.append(el('b', '', l.name + ' (' + tot.toLocaleString('en-US') + '): '), parts.join(', ') + (l.sick ? ' · ' + l.sick + ' sick now' : '')); deathsEl.append(d);
+  }
+}
+function showCharts() {
+  if (!H || !menus.isOpen('pop') || !plantChart) return;
+  const names = ['Low plants', 'Shrubs', 'High leaves'];
+  plantChart.set(names.map((n, l) => ({ id: 'p' + l, name: n, colour: PLANT_INK[l], data: H.plants[l], from: 0 })), { every: H.every, perYear: H.perYear, n: H.n });
+  popChart.set(H.lines.filter((l) => H.pop[l.id]).map((l) => ({ id: 'l' + l.id, name: lineName(l), ...styleFor(l.id), data: H.pop[l.id].data, from: H.pop[l.id].from, ended: l.ended >= 0, tip: SPECIES[l.k].like })), { every: H.every, perYear: H.perYear, n: H.n });
+}
+builders.run = (body) => {
+  const sec = el('div', 'cw-sec');
+  const seedRow = el('div', 'cw-slider'); seedRow.title = 'The seed decides the land and every roll of the dice: the same seed and settings always give the same run.';
+  const seedV = el('input'); seedV.type = 'number'; seedV.min = 1; seedV.step = 1; seedV.setAttribute('aria-label', 'Seed');
+  seedV.onchange = () => { S.seed = Math.max(1, Math.floor(+seedV.value || 1)); stale = true; sync(); };
+  const dice = chip('New seed', 'Pick another seed at random and start a new run with it.', () => { S.seed = 1 + Math.floor(Math.random() * 99999); newRun(); sync(); });
+  seedRow.append(el('span', 'kl-label', 'Seed'), seedV, dice);
+  const again = chip('New run', 'Start again from year 1 with this seed and these settings.', () => { newRun(); sync(); });
+  const note = el('div', 'cw-note');
+  sec.append(seedRow, row(again), note); body.append(sec);
+  // ready-made starts: a few whole sets of settings to begin an experiment from
+  const startsG = group('Ready-made starts', true, 'Each starts a new run with its own settings.');
+  const STARTS = [['As it comes', 'The four starting species with every steadier on.', {}],
+    ['No hunters', 'Only the two plant eaters: what the plants alone can hold.', { species: { raptor: { on: false }, tyrant: { on: false } } }],
+    ['Cut-off banks', 'No river crossings and bigger random changes: the two banks drift apart and new species come sooner.', { world: { fords: 0 }, genetics: { mutation: 0.045, splitDistance: 0.05 } }],
+    ['No steadiers', 'Refuges, resting hunters, herds and seasons all off: watch the swings.', { balance: { refuges: false, fullRest: false, herds: false }, world: { seasons: 0, rainMove: 0 } }],
+    ['Everything', 'All fifteen species at once.', { species: Object.fromEntries(SPECIES.map((sp) => [sp.id, { on: true, n: Math.round(sp.start * (sp.on ? 1 : 0.6)) }])) }]];
+  startsG.append(row(...STARTS.map(([label, tip, over2]) => chip(label, tip, () => { const keep = { seed: S.seed, world: { w: S.world.w, tall: S.world.tall } }; S = settingsWith(keep); S = settingsWith({ ...S, ...{} }); const o = clone(over2); S = settingsWith(mergeOver(keep, o)); T = tableWith(S.costs); newRun(); refreshAll(); }))));
+  body.append(startsG);
+  const gen = group('Genes', true, 'How the young take after their parents.');
+  gen.append(el('div', 'cw-note', 'A young animal takes each of its 36 genes as a mix of its two parents\' (anywhere between them) plus a small random change.'));
+  const gsync = controls(gen, CONTROLS.genetics.items); body.append(gen);
+  const keepG = group('These settings (copy to keep; paste and press Use)', false, 'Every setting of this run as text.'), ta = el('textarea'); ta.spellcheck = false; ta.rows = 5;
+  keepG.append(ta, row(chip('Copy', 'Copy this run\'s settings as text.', () => { ta.value = JSON.stringify(S); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (_) { /* selected for a manual copy */ } }),
+    chip('Use', 'Start a new run with the settings pasted above.', () => { try { S = settingsWith(JSON.parse(ta.value)); T = tableWith(S.costs); newRun(); refreshAll(); } catch (e) { ta.value = 'Could not read that: ' + e.message; } })));
+  body.append(keepG);
+  const sync = () => { seedV.value = S.seed; again.classList.toggle('on', stale); note.textContent = stale ? 'A setting was changed that needs a new run: press New run.' : ''; gsync(); };
+  refreshers.run = sync;
+};
+builders.land = (body) => {
+  const g = group('Plants and seasons'), g2 = group('The map (needs a new run)', false);
+  const a = controls(g, CONTROLS.world.items.filter((i) => !i[7])), b = controls(g2, CONTROLS.world.items.filter((i) => i[7]));
+  body.append(g, g2); refreshers.land = () => { a(); b(); };
+};
+
+// the cost table: every number the cost rules use, in groups that fold away
+builders.costs = (body) => {
+  body.append(el('div', 'cw-note', 'No trait is free. Every cost comes from a few shared rules, and every number those rules use is here. Change one and every animal\'s body is worked out again at once; the Species window shows what it does to each.'));
+  const fns = [];
+  const getT = (k) => T[k], setT = (k, v) => { T[k] = v; }, changedT = (k) => { S.costs[k] = T[k]; post({ type: 'cost', key: k, value: T[k] }); if (refreshers.species && menus.isOpen('species')) refreshers.species(); };
+  for (const g of TABLE) {
+    const d = group(g.label, false, g.tip);
+    for (const it of g.items) {
+      const dec = it[4] >= 1 ? 0 : it[4] >= 0.1 ? 1 : it[4] >= 0.01 ? 2 : 3;
+      const [r, sy] = control([it[0], it[5], it[2], it[3], it[4], it[6] + ' (To start with: ' + it[1] + '.)', (v) => (+v).toFixed(dec)], { get: getT, set: setT, changed: changedT });
+      d.append(r); fns.push(sy);
+    }
+    body.append(d);
+  }
+  const back = chip('Back to the starting numbers', 'Put every number in the table back as it was.', () => { for (const g of TABLE) for (const it of g.items) if (T[it[0]] !== it[1]) { T[it[0]] = it[1]; delete S.costs[it[0]]; post({ type: 'cost', key: it[0], value: it[1] }); } refresh('costs'); if (refreshers.species) refreshers.species(); });
+  body.append(row(back));
+  refreshers.costs = () => fns.forEach((f) => f());
+};
+// the species: what each is, and what its body costs it by the table as it stands
+const num = (v) => v >= 100 ? Math.round(v).toLocaleString('en-US') : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+function sheetOf(sp) {
+  const b = bodyOf(genesOf(sp), T), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
+  const eats = Object.keys(sp.eats).sort((a, c) => sp.eats[c] - sp.eats[a]).map((f) => foods[f]).join(', '), more = Object.keys(sp.stretch).map((f) => foods[f]).join(', ');
+  return 'Grown, it weighs ' + num(b.adult) + ' kg (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' food a day, and ' + num(b.walkDay) + ' more if it walks all day; flat out it burns '
+    + num(b.sprintStep / (b.rest / TPD)) + ' times its resting rate. Top speed ' + Math.round(b.kmh) + ' km/h. It grows up in ' + b.growYears.toFixed(1) + ' years and lives about ' + Math.round(b.lifeYears) + '. It lays ' + b.clutch.n + ' eggs at a time. '
+    + 'Full reserves last it ' + num(b.reserves / (b.rest + b.walkDay)) + ' days without food. It keeps ' + Math.round(b.attention * 100) + '% of its feeding time (the rest goes on watching, listening and sniffing). '
+    + 'Eats: ' + eats + (more ? '; with a wider diet also ' + more : '') + '. Weapon: ' + WEAPONS[sp.weapon].name + '.';
+}
+function traitBars(g) {
+  const box = el('div', 'tb');
+  for (const kind of KINDS) {
+    box.append(el('div', 'tb-kind', kind));
+    TRAITS.forEach((t, i) => { if (t[2] !== kind) return; const r = el('div', 'tb-row'); r.title = t[1] + '. Gives: ' + t[3] + ' Costs: ' + t[4]; const bar = el('span', 'tb-bar'), fill = el('i'); fill.style.width = Math.round(g[i] * 100) + '%'; bar.append(fill); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(Math.round(g[i] * 100)))); box.append(r); });
+  }
+  return box;
+}
+builders.species = (body) => {
+  const sheets = [];
+  body.append(el('div', 'cw-note', 'A species is a starting value for each of the 29 traits, a diet, a weapon and a look. Every number below comes from those traits through the cost table.'));
+  for (const sp of SPECIES) {
+    const d = group(sp.name, false, sp.like + '. ' + sp.way); d.dataset.sp = sp.id;
+    const sum = d.querySelector('summary'), count = el('span', 'sp-n'); sum.append(count);
+    const text = el('div', 'cw-sum');
+    const bars = traitBars(sp.g);
+    d.append(el('div', 'cw-note', 'Like ' + sp.like + '. ' + sp.way), text);
+    const k = SPECIES.indexOf(sp);
+    const starts = chip('', 'Whether a new run starts with this species (press New run in the Run window to use it).', () => { S.species[sp.id].on = !S.species[sp.id].on; stale = true; if (refreshers.run) refreshers.run(); refreshers.species(); });
+    const nRow = control(['species.' + sp.id + '.n', 'Starts with', 2, 800, 2, 'How many of them a new run starts with on the standard map (a bigger map starts with more).', (v) => String(Math.round(v)), true], { get, set, changed });
+    d.append(row(chip('Add 30 now', 'Put 30 of them into this run now, in a herd or two somewhere on the map. (The Step in window can put them exactly where you click.)', () => post({ type: 'add', k, n: 30 })),
+      chip('Remove them all', 'Take every one of them out of this run now.', () => post({ type: 'remove', k })), starts), nRow[0], bars);
+    body.append(d); sheets.push([sp, text, count, d, starts, nRow[1]]);
+  }
+  refreshers.species = () => { for (const [sp, text, count, , starts, syncN] of sheets) {
+    text.textContent = sheetOf(sp); const alive = H ? H.lines.filter((l) => SPECIES[l.k] === sp && l.ended < 0).reduce((n, l) => n + l.n, 0) : 0, on = S.species[sp.id].on;
+    count.textContent = alive ? alive.toLocaleString('en-US') + ' alive' : 'none in this run'; count.classList.toggle('on', alive > 0);
+    starts.textContent = on ? 'A new run starts with it' : 'A new run starts without it'; starts.classList.toggle('on', on); syncN(); } };
+};
+
+builders.balance = (body) => {
+  const sec = el('div', 'cw-sec');
+  sec.append(el('div', 'cw-note', 'Left alone, hunters and hunted swing in booms and crashes and often one dies out. These are the known steadiers. Switch one off and watch what the chart does.'));
+  const a = controls(sec, CONTROLS.balance.items);
+  const more = el('div', 'cw-sec'); more.append(el('div', 'cw-h', 'The other steadiers'));
+  const b = controls(more, CONTROLS.world.items.filter((i) => ['world.plants', 'world.seasons', 'world.rainMove'].includes(i[0])));
+  more.append(el('div', 'cw-note', 'Plants as the limit, and seasons with moving rains, are also in the Land window. Many species: add more in the Species window.'));
+  body.append(sec, more); refreshers.balance = () => { a(); b(); };
+};
+
+// the family tree: every species of this run as a row (its average animal drawn from its average genes, its name, how
+// many are alive) with a bar for the years it has lived; a species that split off sits under its parent, set in
+let treeEl = null, treeKey = '';
+builders.tree = (body) => {
+  body.append(el('div', 'cw-note', 'Every species there has been in this run. A new one appears when two groups of a species, kept apart by the river, by distance or by day and night, have drifted further apart than the gene gap (Run window). Each picture is the species\' average animal, drawn from its average genes. Press a name to change it.'));
+  treeEl = el('div', 'tree'); body.append(treeEl); refreshers.tree = () => { treeKey = ''; showTree(); };
+};
+function portrait(cv, l) {
+  const t = H.traits[l.id], row = t && t.rows.length ? t.rows[t.rows.length - 1] : null, c = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = 76 * dpr; cv.height = 34 * dpr; c.setTransform(dpr, 0, 0, dpr, 38 * dpr, 17 * dpr); if (!row) return;
+  const sat = 0.3 + 0.6 * row[G.display] - 0.25 * row[G.camouflage];
+  drawBody(c, 66, SPECIES[l.k], Math.max(row[G.neck], row[G.reach] * 0.9), row[G.legs], row[G.tail], row[G.head], 0.5 * row[G.armour] + 0.25 * row[G.fat], row[G.pattern], skin(row[G.hue], row[G.light], sat), skin(row[G.hue], row[G.light], sat, -1), skin(row[G.hue] + 0.06, row[G.light], sat + 0.3, 1), 0, false);
+}
+function showTree() {
+  if (!treeEl || !H) return;
+  const yearNow = st.tick / TPY, order = [], walk = (id, depth) => { order.push([H.lines[id], depth]); for (const l of H.lines) if (l.parent === id) walk(l.id, depth + 1); };
+  for (const l of H.lines) if (l.parent < 0) walk(l.id, 0);
+  const key = order.map(([l]) => l.id + l.name + (l.ended >= 0)).join('|') + '|' + Math.floor(yearNow);
+  if (key !== treeKey) {
+    treeKey = key; treeEl.replaceChildren();
+    for (const [l, depth] of order) {
+      const r = el('div', 'tree-row'); r.style.marginLeft = depth * 14 + 'px'; r.dataset.id = l.id;
+      const cv = el('canvas', 'tree-pic'), nm = el('button', 'tree-name', l.name), info = el('span', 'tree-n'), bar = el('div', 'tree-bar'), fill = el('i');
+      nm.title = (l.parent >= 0 ? 'Split from the ' + H.lines[l.parent].name + ' in year ' + (Math.floor(l.born / TPY) + 1) + (l.why ? ', ' + l.why : '') + '. ' : 'One of the species this run started with. ') + 'Press to rename it.';
+      nm.onclick = () => { const v = prompt('A new name for the ' + l.name + ':', l.name); if (v && v.trim()) post({ type: 'rename', id: l.id, name: v.trim() }); };
+      const key2 = el('span', 'ch-key'), sty = styleFor(l.id); key2.style.borderTopColor = sty.colour; key2.style.borderTopStyle = sty.dash.length ? (sty.dash[0] < 4 ? 'dotted' : 'dashed') : 'solid';
+      bar.append(fill); bar.title = 'From year ' + (Math.floor(l.born / TPY) + 1) + (l.ended >= 0 ? ' to year ' + (Math.floor(l.ended / TPY) + 1) + ', when the last one died.' : ' to now.');
+      const top = el('div', 'tree-top'); top.append(cv, key2, nm, info); r.append(top, bar); treeEl.append(r);
+      portrait(cv, l);
+    }
+  }
+  // (the numbers and the bars move every time; the rows are rebuilt only when the list changes)
+  for (const r of treeEl.children) {
+    const l = H.lines[+r.dataset.id], info = r.querySelector('.tree-n'), fill = r.querySelector('.tree-bar i'), span = Math.max(1, yearNow);
+    info.textContent = l.ended >= 0 ? 'died out, year ' + (Math.floor(l.ended / TPY) + 1) : l.n.toLocaleString('en-US') + ' alive';
+    fill.style.marginLeft = (l.born / TPY / span * 100).toFixed(1) + '%'; fill.style.width = (((l.ended >= 0 ? l.ended : st.tick) - l.born) / TPY / span * 100).toFixed(1) + '%';
+    fill.style.background = styleFor(l.id).colour; fill.style.opacity = l.ended >= 0 ? 0.35 : 1;
+  }
+}
+
+// ---- an animal's card: who it is, what it needs, what it is doing and WHY, what is wrong with it, its family, its genes ----
+let cardEl = null;
+builders.animal = (body) => { cardEl = el('div', 'card'); body.append(cardEl); refreshers.animal = showCard; };
+const pc = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
+function meter(name, v, tip, bad) { const r = el('div', 'tb-row'); r.title = tip; const bar = el('span', 'tb-bar' + (bad ? ' bad' : '')), f = el('i'); f.style.width = pc(v) + '%'; bar.append(f); r.append(el('span', 'tb-name', name), bar, el('span', 'tb-v', String(pc(v)))); return r; }
+function showCard() {
+  if (!cardEl || !menus.isOpen('animal')) return;
+  const c = card; cardEl.replaceChildren();
+  if (!c) { cardEl.append(el('div', 'cw-note', 'Click an animal on the map to see its card: what it needs, what it is doing and why, what is wrong with it, its family and its genes.')); return; }
+  const sp = SPECIES[c.k], yrs = (v) => (v < 1 ? Math.round(v * DPY) + ' days' : v.toFixed(1) + ' years');
+  const head = el('div', 'card-head'); head.append(el('b', '', c.name + ' #' + c.id), ' · ' + (c.sex ? 'female' : 'male') + ' · ' + yrs(c.age) + ' old' + (c.grow < 1 ? ' (' + pc(c.grow) + '% grown)' : '') + ' · ' + (c.kg >= 100 ? Math.round(c.kg).toLocaleString('en-US') : c.kg.toFixed(1)) + ' kg'); cardEl.append(head);
+  if (!c.alive) { cardEl.append(el('div', 'cw-sum', 'It has died, of ' + CAUSES[c.cause] + ', at ' + yrs(c.age) + ' old.')); return; }
+  const doing = el('div', 'cw-sum'); doing.append(el('b', '', DOING[c.state].replace(/^./, (m) => m.toUpperCase())), (c.target ? ' (' + (c.target.young ? 'a young ' : 'a ') + c.target.name + ', ' + Math.round(c.target.kg) + ' kg)' : '') + ', because ' + WHY[c.why] + '.'); cardEl.append(doing);
+  const fol = chip(following ? 'Following' : 'Follow', 'Keep the map centred on this animal.', () => { following = !following; showCard(); }); fol.classList.toggle('on', following);
+  cardEl.append(row(fol, chip('Zoom in', 'Go close to it.', () => { view.cam.s = Math.max(view.cam.s, 5); following = true; showCard(); }), chip('Let go', 'Stop watching this animal.', () => watchId(0))));
+  const needs = group('Needs', true, 'Each from 0 to 100. The pull of each need when it last chose what to do is in brackets: the strongest wins.');
+  const pull = (i) => ' (pull ' + Math.round(Math.min(1.5, c.u[i]) * 100) + ')';
+  needs.append(meter('Hunger', 1 - c.energy, 'How empty its reserves are. Full reserves would last it ' + (c.reserveDays / Math.max(0.01, c.energy)).toFixed(1) + ' days at rest.' + pull(2), true), meter('Thirst', 1 - c.water, 'How long since it drank.' + pull(1), true),
+    meter('Tiredness', c.tired, 'It needs to rest about a third of each day, most of it when it sees worst.' + pull(3), true), meter('Breath', c.wind, 'What it has left for running.'), meter('Health', c.health, 'Blows, hunger, thirst and sickness take it down; rest and food bring it back.'),
+    el('div', 'cw-note', 'Fear' + pull(0).replace(/[()]/g, '') + ' · urge to mate' + pull(4).replace(/[()]/g, '') + ' · top speed now ' + Math.round(c.kmh) + ' km/h · burns ' + (c.restDay >= 10 ? Math.round(c.restDay) : c.restDay.toFixed(1)) + ' food a day at rest' + (c.herd ? ' · ' + c.herd + ' of its kind near' : ' · alone')));
+  cardEl.append(needs);
+  const h = c.hurt, ills = [];
+  if (h.bleed) ills.push('a bleeding wound'); if (h.leg > 0) ills.push('a broken leg (about ' + Math.ceil(h.leg) + ' days to mend): it limps'); if (h.jaw > 0) ills.push('a broken jaw (about ' + Math.ceil(h.jaw) + ' days): it can hardly eat');
+  if (h.ribs > 0) ills.push('broken ribs (about ' + Math.ceil(h.ribs) + ' days): short of breath'); if (h.wound > 0) ills.push('an infected wound (' + (h.wound > 0.6 ? 'bad' : h.wound > 0.3 ? 'worsening' : 'mild') + ')');
+  if (h.sick > 0) ills.push('the sickness (' + Math.ceil(h.sick) + ' more days)'); if (h.limp) ills.push('a limp for life from a leg that mended badly'); if (h.lost) ills.push('a broken ' + (WEAPONS[sp.weapon].one || 'weapon') + ' that will not regrow');
+  if (h.worms > 0.15) ills.push('parasites (' + (h.worms > 0.6 ? 'a heavy load' : h.worms > 0.35 ? 'a middling load' : 'a light load') + ')');
+  const ill = el('div', 'cw-note'); ill.textContent = (ills.length ? 'Wrong with it: ' + ills.join('; ') + '.' : 'Nothing wrong with it.') + (h.immune ? ' It has had the sickness and cannot catch it again for a while.' : '') + (h.scars ? ' Old injuries: ' + h.scars + '.' : ''); cardEl.append(ill);
+  const f = c.fam, fam = el('div', 'cw-note'); fam.textContent = 'Family: ' + (f.gen === 0 ? 'one of the first of this run' : 'generation ' + f.gen + ', mother #' + f.mom + ', father #' + f.dad) + (f.withMom ? '; still at its mother\'s side' : '')
+    + (c.sex ? '; ' + f.kids + ' young hatched' + (f.young ? ', ' + f.young + ' still at her side' : '') + (f.eggs ? '; a nest of ' + f.eggs + ' eggs' : '') + (f.gravid ? '; carrying eggs' : '') : '') + (sp.meat ? '; ' + f.kills + ' kills' : '') + '.'; cardEl.append(fam);
+  if (f.mom && f.gen > 0) cardEl.append(row(chip('Its mother', 'Watch its mother instead, if she is alive.', () => watchId(f.mom, following))));
+  const genes = group('Its genes', false, 'Its own 29 traits and 7 looks, each from 0 to 100. Hover a name for what the trait gives and costs.');
+  genes.append(traitBars(c.genes)); const looks = el('div', 'tb'); looks.append(el('div', 'tb-kind', 'Looks'));
+  LOOKS.forEach((t, i) => { const r = el('div', 'tb-row'); r.title = t[1] + ': ' + t[2]; const bar = el('span', 'tb-bar'), fl = el('i'); fl.style.width = pc(c.genes[NT + i]) + '%'; bar.append(fl); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(pc(c.genes[NT + i])))); looks.append(r); });
+  genes.append(looks); genes.open = genesOpen; genes.addEventListener('toggle', () => { genesOpen = genes.open; }); cardEl.append(genes);
+}
+let genesOpen = false;
+
+// ---- trait charts: any gene's average (the line) and spread (the band) in each species, year by year ----
+let traitChart = null, traitGene = 0, traitNote = null;
+builders.traits = (body) => {
+  const sec = el('div', 'cw-sec'), pickRow = el('div', 'cw-slider'), sel = el('select'); sel.setAttribute('aria-label', 'Which gene'); sel.style.width = 'auto';
+  pickRow.title = 'Which gene to chart. The line is each species\' average, the band its spread (most animals fall inside it). A line that climbs or falls is a species changing; lines that part are groups drifting apart.';
+  for (const kind of KINDS) { const og = el('optgroup'); og.label = kind; TRAITS.forEach((t, i) => { if (t[2] === kind) { const o = el('option', '', t[1]); o.value = i; og.append(o); } }); sel.append(og); }
+  const og = el('optgroup'); og.label = 'Looks'; LOOKS.forEach((t, i) => { const o = el('option', '', t[1]); o.value = NT + i; og.append(o); }); sel.append(og);
+  sel.onchange = () => { traitGene = +sel.value; showTraits(true); };
+  pickRow.append(el('span', 'kl-label', 'Gene'), sel); traitNote = el('div', 'cw-note');
+  sec.append(pickRow, traitNote);
+  traitChart = makeChart(sec, { title: 'Average and spread, year by year (0 to 100)', height: phone ? 170 : 220, fixedMax: 100, alwaysLegend: true, log: false, yFmt: (v) => String(Math.round(v)) });
+  body.append(sec); refreshers.traits = showTraits;
+};
+function showTraits(fresh) {
+  if (!traitChart || !H || !menus.isOpen('traits')) return;
+  const g = traitGene, t = g < NT ? TRAITS[g] : null; traitNote.textContent = t ? 'Gives: ' + t[3] + ' Costs: ' + t[4] : LOOKS[g - NT][2] + ' Looks cost nothing, so they are free to wander.';
+  const series = [];
+  for (const l of H.lines) { const tr = H.traits[l.id]; if (!tr || !tr.rows.length) continue;
+    const data = tr.rows.map((r) => r[g] * 100), sd = tr.rows.map((r) => r[NG + g] * 100);
+    series.push({ id: 't' + l.id, name: l.name, ...styleFor(l.id), data, lo: data.map((v, i) => Math.max(0, v - sd[i])), hi: data.map((v, i) => Math.min(100, v + sd[i])), from: tr.from, ended: l.ended >= 0 }); }
+  traitChart.set(series, { every: TPY, perYear: TPY, n: Math.max(2, H.years), fresh: fresh === true });
+}
+
+// ---- stepping in by hand (never needed: the lab runs on its own) ----
+builders.hand = (body) => {
+  const sec = el('div', 'cw-sec'); sec.append(el('div', 'cw-note', 'The lab runs on its own; nothing here is needed. Choose a tool, then click the map. "Look" puts clicking back to showing an animal\'s card.'));
+  const tools = [['look', 'Look', 'Clicking an animal shows its card.'], ['feed', 'Feed', 'Click the map: the plants within a few cells of the spot are put back to full.'], ['add', 'Add animals', 'Click the map: a herd of the species chosen below is put there.'],
+    ['move', 'Move', 'Click an animal, then click where it should go.'], ['remove', 'Remove', 'Click an animal to take it out of the run (it is counted as removed by hand, and leaves no carcass).'], ['sicken', 'Start a sickness', 'Click an animal: it catches the sickness, and may pass it on.']];
+  const chips = tools.map(([id, label, tip]) => { const c = chip(label, tip, () => { tool = id; moving = 0; sync(); }); return [id, c]; }), r = el('div', 'cw-row'); chips.forEach(([, c]) => r.append(c));
+  const addRow = el('div', 'cw-slider'); addRow.title = 'Which species the Add animals tool puts down, and how many at a click.';
+  const sel = el('select'); sel.style.width = 'auto'; sel.setAttribute('aria-label', 'Species to add'); SPECIES.forEach((sp, k) => { const o = el('option', '', sp.name); o.value = k; sel.append(o); }); sel.onchange = () => { toolK = +sel.value; };
+  const num = el('input'); num.type = 'number'; num.min = 1; num.max = 500; num.value = toolN; num.setAttribute('aria-label', 'How many'); num.onchange = () => { toolN = Math.max(1, Math.min(500, Math.floor(+num.value || 1))); num.value = toolN; };
+  addRow.append(el('span', 'kl-label', 'Add'), num, sel);
+  const note = el('div', 'cw-note'); sec.append(r, addRow, note); body.append(sec);
+  const sync = () => { chips.forEach(([id, c]) => c.classList.toggle('on', id === tool)); canvas.classList.toggle('pick', tool !== 'look'); note.textContent = tool === 'move' ? (moving ? 'Now click where animal #' + moving + ' should go.' : 'Click the animal to move.') : tools.find((t) => t[0] === tool)[2]; };
+  refreshers.hand = sync; sync();
+};
+
+// ---- saved runs, compared side by side: one change at a time shows in two charts over the same years ----
+const RUNS_KEY = 'ecosystemlab.runs.v1';
+const loadRuns = () => { try { return JSON.parse(localStorage.getItem(RUNS_KEY) || '[]') || []; } catch (_) { return []; } };
+const storeRuns = (r) => { try { localStorage.setItem(RUNS_KEY, JSON.stringify(r)); return true; } catch (_) { return false; } };
+// (every setting of a run as a flat list of [path, value], the cost table's changes among them)
+function flat(o, pre = '', out = {}) { for (const k in o) { const v = o[k]; if (v && typeof v === 'object' && !Array.isArray(v)) flat(v, pre + k + '.', out); else out[pre + k] = v; } return out; }
+function wordFor(path) {
+  for (const w of Object.values(CONTROLS)) for (const it of w.items) if (it[0] === path) return it[1];
+  if (path.startsWith('costs.')) { for (const g of TABLE) for (const it of g.items) if ('costs.' + it[0] === path) return g.label + ': ' + it[5]; }
+  const m = path.match(/^species\.(\w+)\.(on|n)$/); if (m) { const sp = SPECIES.find((x) => x.id === m[1]); return (sp ? sp.name : m[1]) + (m[2] === 'on' ? ' in the run' : ' to start with'); }
+  return path === 'seed' ? 'Seed' : path;
+}
+function differences(A, B) {
+  const a = flat({ ...A.settings, costs: { ...Object.fromEntries(TABLE.flatMap((g) => g.items.map((it) => [it[0], it[1]]))), ...A.settings.costs } }), b = flat({ ...B.settings, costs: { ...Object.fromEntries(TABLE.flatMap((g) => g.items.map((it) => [it[0], it[1]]))), ...B.settings.costs } }), out = [];
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]) !== JSON.stringify(b[k]) && !/world\.h$/.test(k)) out.push(wordFor(k) + ': ' + show(a[k]) + ' against ' + show(b[k]));
+  return out;
+}
+const show = (v) => v === true ? 'on' : v === false ? 'off' : typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v);
+function snapshot() {
+  const k = Math.max(1, Math.ceil(H.n / 500)), thin = (a) => a.filter((_, i) => i % k === 0);
+  return { name: 'Seed ' + S.seed + ', ' + Math.floor(st.tick / TPY) + ' years', when: Date.now(), years: st.tick / TPY, every: H.every * k, perYear: H.perYear, n: Math.ceil(H.n / k), settings: clone(S),
+    lines: H.lines.map((l) => ({ id: l.id, k: l.k, name: l.name, ended: l.ended >= 0, parent: l.parent, from: Math.floor(H.pop[l.id].from / k), data: thin(H.pop[l.id].data), last: l.n })) };
+}
+let cmpA = -1, cmpB = -1;
+builders.runs = (body) => {
+  const sec = el('div', 'cw-sec'), list = el('div', 'runs'), cmp = el('div', 'cw-sec');
+  sec.append(el('div', 'cw-note', 'Save a run\'s chart, change one thing, run again, save again, then put the two side by side. Saved runs stay in this browser.'));
+  sec.append(row(chip('Save this run', 'Keep this run\'s numbers chart and settings as they are now.', () => { const r = loadRuns(); r.push(snapshot()); while (r.length > 12) r.shift(); if (!storeRuns(r)) note.textContent = 'This browser would not keep it (its storage is full or switched off).'; draw(); })));
+  const note = el('div', 'cw-note'); sec.append(list, note); body.append(sec, cmp);
+  const charts = [makeChart(cmp, { title: 'A', height: 150, alwaysLegend: true }), makeChart(cmp, { title: 'B', height: 150, alwaysLegend: true })], diff = el('div', 'cw-sum'); cmp.append(diff);
+  function draw() {
+    const R = loadRuns(); list.replaceChildren();
+    if (!R.length) list.append(el('div', 'cw-note', 'No runs saved yet.'));
+    R.forEach((r, i) => {
+      const line = el('div', 'cw-row'), left = r.lines.filter((l) => !l.ended).length;
+      const nm = el('span', 'runs-name', r.name + ': ' + left + ' of ' + r.lines.length + ' species left'); nm.title = 'Saved ' + new Date(r.when).toLocaleString();
+      const a = chip('A', 'Show this run as chart A.', () => { cmpA = i; draw(); }), b = chip('B', 'Show this run as chart B.', () => { cmpB = i; draw(); });
+      a.classList.toggle('on', cmpA === i); b.classList.toggle('on', cmpB === i);
+      line.append(nm, a, b, chip('Use its settings', 'Start a new run with this run\'s seed and settings.', () => { S = settingsWith(r.settings); T = tableWith(S.costs); newRun(); refreshAll(); }), chip('Forget', 'Delete this saved run.', () => { const q = loadRuns(); q.splice(i, 1); storeRuns(q); if (cmpA === i) cmpA = -1; if (cmpB === i) cmpB = -1; if (cmpA > i) cmpA--; if (cmpB > i) cmpB--; draw(); }));
+      list.append(line);
+    });
+    const span = Math.max(...[cmpA, cmpB].map((i) => (R[i] ? R[i].years : 0)));
+    [cmpA, cmpB].forEach((i, c) => {
+      const r = R[i]; charts[c].el.style.display = r ? '' : 'none'; if (!r) return;
+      charts[c].el.querySelector('.ch-title').textContent = (c ? 'B: ' : 'A: ') + r.name;
+      // (both charts over the same span of years, so they can be read against each other)
+      charts[c].set(r.lines.map((l) => ({ id: 'r' + l.id, name: l.name, ...styleFor(l.id), data: l.data, from: l.from, ended: l.ended })), { every: r.every, perYear: r.perYear, n: Math.max(2, Math.round(span * r.perYear / r.every)) });
+    });
+    const A = R[cmpA], B = R[cmpB];
+    diff.style.display = A && B ? '' : 'none';
+    if (A && B) { const d = differences(A, B); diff.textContent = d.length ? 'What differs, A against B: ' + d.join('; ') + '.' : 'A and B have the same seed and settings.'; }
+    else note.textContent = R.length ? 'Press A on one run and B on another to compare them.' : '';
+    if (A && B) note.textContent = '';
+  }
+  refreshers.runs = draw;
+};
+
+// ---- the news: the last few things worth telling, bottom left, fading after a few seconds ----
+const newsEl = document.getElementById('news');
+function tell(e) {
+  const d = el('div', '', 'Year ' + (Math.floor(e.tick / TPY) + 1) + ': ' + e.text); newsEl.append(d);
+  while (newsEl.childElementCount > 4) newsEl.firstChild.remove();
+  setTimeout(() => d.classList.add('old'), 6000); setTimeout(() => d.remove(), 7400);
+}
+
+function mergeOver(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) a[k] = mergeOver(a[k] && typeof a[k] === 'object' ? a[k] : {}, b[k]); else a[k] = b[k]; } return a; }
+
+// ---- the status line ----
+const statusEl = document.getElementById('status');
+function showStatus() {
+  const year = Math.floor(st.tick / TPY) + 1, day = Math.floor(st.tick / TPD) % DPY + 1, tod = (st.tick % TPD) / TPD;
+  const part = tod < 0.25 ? 'morning' : tod < 0.5 ? 'afternoon' : tod < 0.6 ? 'evening' : tod < 0.92 ? 'night' : 'dawn';
+  const ypm = st.rate * 60 / TPY;
+  statusEl.textContent = 'Year ' + year + ' · day ' + day + ' of ' + DPY + ' · ' + (st.wet > 0.5 ? 'wet' : 'dry') + ' season · ' + part
+    + (st.n ? ' · ' + st.n.toLocaleString('en-US') + ' animals' : '')
+    + (st.paused ? ' · paused' : ypm >= 0.5 ? ' · ' + (ypm >= 10 ? Math.round(ypm) : ypm.toFixed(1)) + ' years a minute' : '');
+}
+
+// ---- the pointer: drag to move, wheel or pinch to zoom ----
+const ptrs = new Map(); let moved = 0, pinch = 0;
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 1) moved = 0; pinch = 0; });
+canvas.addEventListener('pointermove', (e) => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+  if (ptrs.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 4) view.pan(dx, dy); }
+  else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+    if (pinch) view.zoomAt(cx, cy, d / pinch); pinch = d; view.pan(dx / 2, dy / 2); moved = 99;
+  }
+});
+const up = (e) => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); pinch = 0; if (moved <= 4 && e.type === 'pointerup') clicked(e.clientX, e.clientY); };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+addEventListener('keydown', (e) => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.tagName === 'BUTTON')) return; if (e.key === ' ') { e.preventDefault(); pauseB.click(); } });
+const strip = document.querySelector('.el-top'), padTop = () => { view.topPad = strip.getBoundingClientRect().bottom + 4; };
+addEventListener('resize', () => { view.resize(); padTop(); view.clamp(); });
+// ---- clicking the map: look at an animal (its card), or use the tool chosen in the Step in window ----
+let card = null, following = false, tool = 'look', toolK = 0, toolN = 20, moving = 0;
+const idAt = (i) => (i >= 0 && st.buf ? st.buf[i * STRIDE + 17] : 0);
+function watchId(id, follow) { post({ type: 'watch', id }); following = !!follow && !!id; if (id) menus.open('animal', true); else { card = null; view.picked = -1; showCard(); } }
+function clicked(px, py) {
+  const i = view.pick(st, px, py), id = idAt(i), [mx, my] = view.toMap(px, py);
+  if (tool === 'feed') post({ type: 'feed', x: mx, y: my });
+  else if (tool === 'add') post({ type: 'add', k: toolK, n: toolN, at: [mx, my] });
+  else if (tool === 'remove') { if (id) post({ type: 'remove', id }); }
+  else if (tool === 'sicken') { if (id) post({ type: 'sicken', id }); }
+  else if (tool === 'move') { if (!moving) { if (id) { moving = id; watchId(id, false); } } else { post({ type: 'move', id: moving, x: mx, y: my }); moving = 0; } if (refreshers.hand) refreshers.hand(); }
+  else if (id) watchId(id, false); else watchId(0);
+}
+// (where the watched animal is in what the engine last sent; the view follows it when asked to)
+function track() {
+  view.picked = -1; if (!card || !st.buf) return;
+  const b = st.buf; for (let i = 0, o = 17; i < st.n; i++, o += STRIDE) if (b[o] === card.id) { view.picked = i; break; }
+  if (following && view.picked >= 0) { const o = view.picked * STRIDE, f = view.ahead(st); view.cam.x = b[o] + b[o + 2] * f; view.cam.y = b[o + 1] + b[o + 3] * f; }
+}
+function watchHunt() {
+  const b = st.buf; if (!b) return; let best = -1, rank = 0;
+  for (let i = 0, o = 0; i < st.n; i++, o += STRIDE) { const s = b[o + 16], r = s === CHASE ? 4 : s === STALK ? 3 : s === FIGHT ? 2 : SPECIES[b[o + 6]].meat ? 1 : 0; if (r > rank) { rank = r; best = i; } }
+  if (best < 0) return; view.cam.s = Math.max(view.cam.s, 3.2); view.cam.x = b[best * STRIDE]; view.cam.y = b[best * STRIDE + 1]; watchId(idAt(best), true);
+}
+
+// ---- drawing, every frame ----
+let frames = 0, drawMs = 0;
+function frame() {
+  const t0 = performance.now();
+  view.draw(st);
+  drawMs += (performance.now() - t0 - drawMs) * 0.05; frames++;
+  if (frames % 10 === 0) showStatus();
+  requestAnimationFrame(frame);
+}
+hoverTips(); syncClock(); showStatus(); padTop(); newRun(); requestAnimationFrame(frame);
+
+// (for the rigs that take the pictures and time the lab)
+// (for the rig that times the lab: fill the map to n animals and count steps a second, then time the drawing of what is there)
+let benchDone = null;
+const bench = (n, ms) => new Promise((res) => { benchDone = (m) => { benchDone = null; res(m); }; post({ type: 'bench', n, ms }); });
+const frameTime = (frames = 60) => new Promise((res) => {
+  let k = 0, sum = 0, t0 = performance.now(), last = t0, worst = 0;
+  const tick = () => { const a = performance.now(); view.draw(st); const b = performance.now(); sum += b - a; worst = Math.max(worst, a - last); last = a; if (++k < frames) requestAnimationFrame(tick); else res({ drawMs: sum / frames, frameMs: (performance.now() - t0) / frames, worstMs: worst, animals: st.n, drawn: view.drawn }); };
+  requestAnimationFrame(tick);
+});
+// (ECO.focus(i, s): put the i-th animal in the middle of the screen at s pixels a map unit)
+const focus = (i, s) => { const b = st.buf; if (!b || i >= st.n) return false; view.cam.s = s; view.cam.x = b[i * 22]; view.cam.y = b[i * 22 + 1]; return true; };
+window.ECO = { view, st, menus, post, focus, watchId, watchHunt, bench, frameTime, get card() { return card; }, set tool(v) { tool = v; }, click: (x, y) => clicked(x, y), get S() { return S; }, get H() { return H; }, get drawMs() { return drawMs; }, newRun, set: (k, v) => { set(k, v); changed(k, false); refreshAll(); } };
