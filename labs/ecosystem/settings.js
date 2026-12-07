@@ -1,0 +1,37 @@
+// EVERY SETTING OF A RUN, in one object, with the words the lab shows for each. A run is fully described by its seed
+// and these settings (and the cost table, costs.js): the batch runner changes them by path ("world.plants=1.2").
+//   CONTROLS: [path, label, min, max, step, description, format, needs a new run]
+export const DEFAULTS = {
+  seed: 1,
+  world: { w: 160, h: 100, river: true, fords: 2, lakes: 2, ponds: 12, plants: 1, growth: 1, waterBoost: 1, seasons: 0.7, dryGrowth: 0.3, rainMove: 0.5, forest: 0.5, bankDiff: 1, tall: false },
+};
+const pct = (v) => Math.round(v * 100) + '%', x2 = (v) => (+v).toFixed(2), x1 = (v) => (+v).toFixed(1), int = (v) => String(Math.round(v));
+export const CONTROLS = {
+  world: { label: 'The land', items: [
+    ['world.plants', 'Plants', 0.3, 3, 0.05, 'How much the land can grow. This is the limit on everything: plant eaters can only grow as far as the plants feed them, and hunters only as far as the plant eaters do.', pct],
+    ['world.growth', 'Regrowth', 0.3, 3, 0.05, 'How fast eaten plants grow back.', pct],
+    ['world.waterBoost', 'Greener by water', 0, 2, 0.05, 'How much faster plants grow near the river, lakes and ponds.', pct],
+    ['world.seasons', 'Seasons', 0, 1, 0.05, 'How different the wet season and the dry season are. None: the same all year. Full: in the dry season plants grow at the "Dry season growth" rate and the ponds dry up.', pct],
+    ['world.dryGrowth', 'Dry season growth', 0.05, 1, 0.05, 'How fast plants grow in the depth of the dry season, as a share of the wet season.', pct],
+    ['world.rainMove', 'The rains move', 0, 1, 0.05, 'How much the rains travel: the north of the map turns green first and dries first, so animals that follow the food move with the seasons instead of stripping one place bare.', pct],
+    ['world.fords', 'River crossings', [0, 1, 2, 4], null, null, 'Shallow places where animals can wade across the river. None: the two banks never meet, and the groups on them drift apart fastest.', null, true],
+    ['world.ponds', 'Ponds', [0, 6, 12, 24], null, null, 'Small ponds away from the river. They dry up in the dry season.', null, true],
+    ['world.forest', 'Forest', 0, 1, 0.05, 'How much of the land is forest (high leaves, and cover to hide in). The east bank has more.', pct, true],
+    ['world.bankDiff', 'Banks differ', 0, 2, 0.1, 'How different the two banks are: open plain to the west, forest to the east. Different land pushes the groups on each bank to change in different ways.', x1, true],
+    ['world.w', 'Map size', [96, 160, 224], null, null, 'How wide the map is, in cells (it is five-eighths as tall). A bigger map holds more animals and runs slower.', null, true],
+  ] },
+};
+export const fmt = { pct, x2, x1, int };
+export const clone = (o) => JSON.parse(JSON.stringify(o));
+export function merge(base, over) {
+  for (const k in over || {}) {
+    if (over[k] && typeof over[k] === 'object' && !Array.isArray(over[k]) && base[k] && typeof base[k] === 'object') merge(base[k], over[k]);
+    else base[k] = over[k];
+  }
+  return base;
+}
+export const getPath = (o, path) => path.split('.').reduce((a, p) => (a == null ? a : a[p]), o);
+export function setPath(o, path, v) { const ps = path.split('.'), last = ps.pop(); let a = o; for (const p of ps) { if (a[p] == null || typeof a[p] !== 'object') a[p] = {}; a = a[p]; } a[last] = v; }
+// (the settings of a run: the defaults with the changes laid over them; the map is five-eighths as tall as wide, or
+// the other way up for an upright phone)
+export function settingsWith(over) { const S = merge(clone(DEFAULTS), over); S.world.h = S.world.tall ? Math.round(S.world.w / 0.625) : Math.round(S.world.w * 0.625); return S; }

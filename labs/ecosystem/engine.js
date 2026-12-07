@@ -1,0 +1,63 @@
+// THE ENGINE ROOM: runs the simulation at the speed asked for and sends the page what it needs to draw: the animals a
+// few dozen times a second, the land's picture and the charts' new samples a few times a second. It lives in a
+// background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
+//   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
+//   it answers:     world, frame, land, hist
+import { makeSim } from './sim.js';
+import { CELL } from './world.js';
+import { setPath } from './settings.js';
+
+export const BASE = 10;   // steps a second at 1x: a day in 4 seconds, a year in 80
+
+export function makeEngine(post, { budget = 14 } = {}) {
+  let sim = null, speed = 2, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
+  let rate = 0, rateT = 0, rateN = 0, running = false;
+  const now = () => performance.now();
+  const ch = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
+  if (ch) ch.port1.onmessage = () => loop();
+  const again = (soon) => { if (soon && ch) ch.port2.postMessage(0); else setTimeout(loop, 6); };
+
+  function start(settings) {
+    sim = makeSim(settings); histSent = 0; acc = 0; last = now();
+    const w = sim.world;
+    post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S });
+    sendLand(); sendHist(); sendFrame();
+    if (!running) { running = true; again(false); }
+  }
+  function sendLand() { const img = new Uint8ClampedArray(sim.world.N * 4); sim.world.paint(img); post({ type: 'land', img }, [img.buffer]); lastLand = now(); }
+  function sendHist() {
+    const h = sim.hist; if (h.n === histSent) return;
+    post({ type: 'hist', from: histSent, n: h.n, every: h.every, perYear: h.perYear, plants: h.plants.map((a) => a.slice(histSent)) });
+    histSent = h.n; lastHist = now();
+  }
+  function sendFrame() {
+    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: 0 });
+    lastFrame = now();
+  }
+  function loop() {
+    if (!sim) { running = false; return; }
+    const t0 = now(); let did = 0;
+    if (!paused) {
+      if (speed === 0) { while (now() - t0 < budget) { sim.step(); did++; } }
+      else {
+        acc += (t0 - last) * speed * BASE / 1000; if (acc > speed * BASE) acc = speed * BASE;   // (never more than a second behind)
+        while (acc >= 1 && now() - t0 < budget) { sim.step(); acc -= 1; did++; }
+      }
+    }
+    last = t0; rateN += did;
+    if (t0 - rateT > 500) { rate = rateN * 1000 / (t0 - rateT); rateN = 0; rateT = t0; }
+    const t1 = now();
+    if (t1 - lastFrame > 32 && (did || t1 - lastFrame > 250)) sendFrame();
+    if (t1 - lastLand > 400 && (did || t1 - lastLand > 2000)) sendLand();
+    if (t1 - lastHist > 250) sendHist();
+    again(!paused && (speed === 0 || acc >= 1));
+  }
+  const handle = (m) => {
+    if (m.type === 'start') start(m.settings);
+    else if (!sim) return;
+    else if (m.type === 'speed') { speed = m.v; acc = 0; }
+    else if (m.type === 'pause') { paused = !!m.on; last = now(); sendFrame(); }
+    else if (m.type === 'set') { setPath(sim.S, m.path, m.value); }
+  };
+  return { handle, get sim() { return sim; } };
+}
