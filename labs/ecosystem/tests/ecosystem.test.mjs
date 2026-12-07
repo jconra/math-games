@@ -1,22 +1,22 @@
 // The Ecosystem Lab's rules, checked without a browser.   nice -n 10 node --test labs/ecosystem/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSim } from '../sim.js?v=10';
-import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=10';
-import { settingsWith } from '../settings.js?v=10';
-import { makeRng } from '../rng.js?v=10';
-import { TRAITS, NT, NG, G } from '../traits.js?v=10';
-import { SPECIES, genesOf } from '../species.js?v=10';
-import { founder, inherit, distance } from '../genetics.js?v=10';
-import { tableWith } from '../costs.js?v=10';
-import * as C from '../costs.js?v=10';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=10';
-import { CAUSES } from '../behaviour.js?v=10';
-import { kindIndex } from '../species.js?v=10';
-import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=10';
-import { findSplit, yearly } from '../lineage.js?v=10';
-import { CELL } from '../world.js?v=10';
-import { logCsv, logColumns } from '../runlog.js?v=10';
+import { makeSim } from '../sim.js?v=11';
+import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=11';
+import { settingsWith } from '../settings.js?v=11';
+import { makeRng } from '../rng.js?v=11';
+import { TRAITS, NT, NG, G } from '../traits.js?v=11';
+import { SPECIES, genesOf } from '../species.js?v=11';
+import { founder, inherit, distance } from '../genetics.js?v=11';
+import { tableWith } from '../costs.js?v=11';
+import * as C from '../costs.js?v=11';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=11';
+import { CAUSES, gapOf, makeCall, callReachOf, makeGrid } from '../behaviour.js?v=11';
+import { kindIndex } from '../species.js?v=11';
+import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=11';
+import { findSplit, yearly } from '../lineage.js?v=11';
+import { CELL } from '../world.js?v=11';
+import { logCsv, logColumns } from '../runlog.js?v=11';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -616,4 +616,180 @@ test('the same seed gives the same run, a different seed a different one', () =>
   const run = (seed) => { const s = makeSim({ seed, world: { w: 96 } }); for (let i = 0; i < 400; i++) s.step(); return fingerprint(s); };
   assert.equal(run(11), run(11));
   assert.notEqual(run(11), run(12));
+});
+
+// ---------------------------------------------------------------- round four: the ground is held by males ----
+const day = (sim) => run(sim, TPD);
+test('a grown male with Territory holds a ground on free land; a male whose spot lies in another\'s ground holds none; females and low-Territory males hold none', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 9);
+  const A = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 } }), B = put(sim, 'tyrant', x + 200, y, 1, { set: { sex: 0 } }), F = put(sim, 'tyrant', x - 100, y, 1, { set: { sex: 1 } }), R = put(sim, 'runner', x, y + 60, 1, { set: { sex: 0 } });
+  for (const a of [A, B, F, R]) { a.energy = a.eMax; a.water = 1; }
+  B.thinkAt = 1e9; B.state = 5; A.day = 0; B.day = 5; day(sim);   // (A looks first; B stays put)
+  assert.ok(A.ground !== null && Math.abs(A.ground.r - 900 * A.g[G.territory]) < 1e-6, 'A holds a ground as wide as his Territory: ' + (A.ground && A.ground.r.toFixed(0)));
+  assert.equal(B.ground, null, 'B stands in A\'s ground and holds none'); assert.equal(B.landless, true);
+  assert.equal(F.ground, null, 'a female holds no ground'); assert.equal(R.ground, null, 'a runner (Territory 0.05) holds no ground');
+  const off = stage({ costs: { groundSize: 0 } }), C = put(off, 'tyrant', x, y, 1, { set: { sex: 0 } }); C.energy = C.eMax; C.water = 1; day(off);
+  assert.equal(C.ground, null, 'with the rule off nobody holds ground');
+});
+test('a holder drives a grown male of his kind off his ground; a female on it he leaves be', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 9);
+  const A = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 }, genes: { territory: 0.35 } }); A.energy = A.eMax; A.water = 1; A.tired = 0; day(sim); assert.ok(A.ground);   // (a ground small enough to be driven off it on this small map)
+  run(sim, 12); A.x = x; A.y = y; A.state = 0; A.tired = 0; A.thinkAt = sim.tick;   // (broad day, and he is awake)
+  const B = put(sim, 'tyrant', x + 70, y, 1, { set: { sex: 0 } }); B.energy = B.eMax; B.water = 1; B.tired = 0; B.homeX = x + 70; B.homeY = y;
+  let rival = false; run(sim, 60, () => { if (A.target === B && A.why === 19) rival = true; return B.state === 6 && B.why === 20; });
+  assert.ok(rival, 'A went for the intruder');
+  const holder = A.ground !== null ? A : B, loser = holder === A ? B : A;
+  assert.ok(Math.hypot(loser.homeX - holder.ground.x, loser.homeY - holder.ground.y) > holder.ground.r, 'the loser makes its home off the ground (and if the intruder won, the ground is his)');
+  // (a female stands in the same place: nobody drives her off)
+  const sim2 = stage(), M = put(sim2, 'tyrant', x, y, 1, { set: { sex: 0 } }); M.energy = M.eMax; M.water = 1; day(sim2);
+  run(sim2, 12); M.x = x; M.y = y; M.state = 0; M.tired = 0; M.thinkAt = sim2.tick;
+  const F = put(sim2, 'tyrant', x + 70, y, 1, { set: { sex: 1 } }); F.energy = F.eMax; F.water = 1; F.homeX = x + 600; let chased = false; run(sim2, 60, () => { if (M.target === F) chased = true; return false; });
+  assert.ok(!chased, 'a female on his ground is not driven off');
+});
+test('a female nests in the ground of the male she mated with, and is no longer kept from nesting by another nest of her kind nearby (with the rule off she is)', () => {
+  const scene = (costs) => { const sim = stage({ costs }), [x, y] = landSpot(sim, 9);
+    const M = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 } }), F = put(sim, 'tyrant', x + 60, y, 1, { set: { sex: 1 } }); M.energy = M.eMax; F.energy = F.eMax; M.water = F.water = 1; M.tired = F.tired = 0;
+    day(sim); F.lastBred = -1e9; M.energy = M.eMax; F.energy = F.eMax; M.water = F.water = 1; M.tired = F.tired = 0; M.x = x; M.y = y; F.x = x + 60; F.y = y;   // (a day for him to take his ground; then she is ready)
+    sim.nests.push({ x: x + 90, y, cell: F.cell, bank: F.bank, lin: F.lin, k: F.k, n: 3, each: 5, momG: F.g, dadG: M.g, mom: null, momId: 0, dadId: 0, laid: sim.tick, hatchAt: 1e9, gen: 1, alive: true });
+    run(sim, TPD * 2, () => F.gravid > 0); return { F, M }; };
+  const on = scene({}), off = scene({ groundSize: 0 });
+  assert.ok(on.F.gravid > 0, 'with the males holding ground she mated beside another nest'); assert.ok(on.F.grp !== null && on.F.grp === on.M.ground, 'and settled in his ground');
+  assert.equal(off.F.gravid, 0, 'under the old rule the nest nearby kept her from it');
+});
+
+// ---------------------------------------------------------------- round four: family groups ----
+// (a mother living in a male's ground, and her young one just past the end of her care)
+function familyScene(costs, kidGrow = 0.35, kidSex = 0) {
+  const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9);
+  const M = put(sim, 'tyrant', x - 200, y, 1, { set: { sex: 0 } }), mum = put(sim, 'tyrant', x, y, 1, { set: { sex: 1 } });
+  for (const a of [M, mum]) { a.energy = a.eMax; a.water = 1; a.tired = 0; }
+  day(sim); mum.grp = M.ground; assert.ok(M.ground, 'he holds a ground');
+  const kid = put(sim, 'tyrant', x + 10, y, kidGrow, { set: { sex: kidSex } }); kid.momRef = mum; mum.dependents = 1; kid.grp = M.ground; kid.energy = kid.eMax * 0.9; kid.water = 1; kid.tired = 0;
+  kid.born = sim.tick - Math.round(mum.careSteps) - 2;   // (her care has just ended)
+  return { sim, x, y, M, mum, kid };
+}
+test('family groups: once her care ends, a young hunter of a female living in a male\'s ground stays with her and feeds at her kill; with the rule off it is on its own', () => {
+  const go = (costs) => { const { sim, x, y, mum, kid } = familyScene(costs); run(sim, 12);
+    const stays = kid.famRef === mum && kid.momRef === null;
+    // (she walks off to a carcass of her group's kill 300 units away; the young one goes with her and eats there)
+    sim.carcasses.push({ x: x + 300, y, bank: mum.bank, meat: 2500, kg0: 2500, lin: mum.lin, k: mum.k, born: sim.tick, sick: false, len: 6, by: mum.lin, open: true });
+    mum.energy = mum.eMax * 0.4; kid.energy = kid.eMax * 0.5; const e0 = kid.energy;
+    run(sim, 160, () => { mum.water = kid.water = 1; return false; });
+    return { stays, near: dist(kid, { x: x + 300, y }), fed: (kid.energy - e0) / kid.eMax, own: sim.tally[kid.k].yFood.reduce((s, v) => s + v, 0) }; };
+  const on = go(), off = go({ familyYoung: 0 });
+  assert.ok(on.stays, 'with the rule it stays with its mother after her care ends'); assert.ok(!off.stays, 'without it, it is on its own');
+  assert.ok(on.near < 40 && on.fed > 0, `it went with her to the kill and fed there: ${on.near.toFixed(0)} units off, fed ${on.fed.toFixed(2)}`);
+});
+test('family groups: nearly grown, a young male leaves to find ground of his own; a young female stays in the group', () => {
+  const son = familyScene({}, 0.79, 0), daughter = familyScene({}, 0.79, 1);
+  for (const f of [son, daughter]) { run(f.sim, 12); f.kid.grow = 0.81; f.kid.thinkAt = f.sim.tick; run(f.sim, 6); }
+  assert.equal(son.kid.grp, null, 'the son has left the group'); assert.equal(son.kid.why, 18, 'and is setting out to find ground of his own');
+  assert.ok(Math.hypot(son.kid.homeX - son.M.ground.x, son.kid.homeY - son.M.ground.y) > 100, 'his new home is away from the group');
+  assert.equal(daughter.kid.grp, daughter.M.ground, 'the daughter stays in the group');
+});
+test('two grown males without ground pair up when they meet, and one joins the other\'s hunt; with the rule off they stay alone', () => {
+  const pair = (costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9);
+    const A = put(sim, 'tyrant', x, y, 1, { set: { sex: 0, landless: true } }), B = put(sim, 'tyrant', x + 60, y, 1, { set: { sex: 0, landless: true } });
+    for (const a of [A, B]) { a.energy = a.eMax * 0.5; a.water = 1; a.tired = 0; }
+    sim.tick = 12; run(sim, 8); const paired = A.partner === B && B.partner === A;
+    const prey = put(sim, 'horned', A.x + 80, A.y + 40, 0.7); prey.energy = prey.eMax; A.energy = A.eMax * 0.2; A.wind = B.wind = 1; A.thinkAt = sim.tick; B.thinkAt = sim.tick + 30;
+    let joined = false; run(sim, 30, () => { if (A.target === prey && B.target === prey && (B.state === STALK || B.state === CHASE)) joined = true; return joined; });
+    return { paired, joined }; };
+  const on = pair(), off = pair({ pairUp: 0 });
+  assert.ok(on.paired, 'they paired'); assert.ok(on.joined, 'and hunt together');
+  assert.ok(!off.paired && !off.joined, 'with the rule off they did neither');
+});
+
+// ---------------------------------------------------------------- round four: males contest by strength ----
+// (a holder at home, and a grown male of his kind walking onto his ground; `tweak` changes the intruder)
+function contestScene(costs, intruder = {}, holder = {}) {
+  const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9);
+  const A = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 }, genes: { territory: 0.35, ...holder } }); A.energy = A.eMax; A.water = 1; A.tired = 0; day(sim); run(sim, 12);
+  A.x = x; A.y = y; A.state = 0; A.tired = 0; A.energy = A.eMax; A.water = 1; A.thinkAt = sim.tick;
+  const B = put(sim, 'tyrant', x + 70, y, 1, { set: { sex: 0 }, genes: intruder }); B.energy = B.eMax; B.water = 1; B.tired = 0; B.homeX = x + 70; B.homeY = y;
+  const h0 = [A.health, B.health]; let showed = false, fought = false;
+  run(sim, 80, () => { if (A.state === 20) showed = true; if (A.state === 21) fought = true; return (A.state === 6 && A.why === 20) || (B.state === 6 && B.why === 20) || !A.alive || !B.alive; });
+  const Y = sim.tally[A.k];
+  return { A, B, showed, fought, shown: Y.contestsShown, blows: Y.contestsFought, hurt: [h0[0] - A.health, h0[1] - B.health], scars: A.scars + B.scars, loser: B.state === 6 || !B.alive ? B : A };
+}
+test('contests: a plainly weaker male gives way at the show without a blow; two well matched males fight, with injuries from their own weapon', () => {
+  const plain = contestScene({}, { attack: 0.15, size: 0.66 }), matched = contestScene({}, {}, {});
+  assert.ok(plain.showed, 'they sized each other up'); assert.equal(plain.shown, 1, 'and it ended there'); assert.ok(!plain.fought && plain.hurt[0] === 0 && plain.hurt[1] === 0, 'without a blow');
+  assert.equal(plain.loser, plain.B, 'the weaker gave way');
+  assert.ok(matched.fought && matched.blows === 1, 'well matched, they fought'); assert.ok(matched.hurt[0] + matched.hurt[1] > 0.05, 'and the blows were real: health lost ' + (matched.hurt[0] + matched.hurt[1]).toFixed(2));
+  assert.ok(Math.hypot(matched.loser.homeX - (matched.loser === matched.A ? matched.B : matched.A).ground.x, matched.loser.homeY - (matched.loser === matched.A ? matched.B : matched.A).ground.y) > 100, 'the loser is driven off the ground (and if he held it, it is the winner\'s)');
+});
+test('contests: how plain a difference must be is inherited: a cautious male gives way where a bold one stands and fights', () => {
+  const T = tableWith({}), sim = { T }, g = (b, c) => ({ g: (() => { const v = new Float32Array(40); v[G.boldness] = b; v[G.caution] = c; return v; })() });
+  assert.ok(gapOf(sim, g(0.95, 0.05)) > 2 * gapOf(sim, g(0.05, 0.95)), 'the bold stand against a wider gap');
+  const shy = contestScene({}, { attack: 0.6, boldness: 0.05, caution: 0.95 }), bold = contestScene({}, { attack: 0.6, boldness: 0.98, caution: 0.02 });
+  assert.equal(shy.shown, 1, 'a little weaker and cautious: he gave way at the show'); assert.ok(bold.fought, 'as weak but bold: he fought');
+});
+test('contests: with the rule off it is the old shove; a male challenges another that a ready female is going to', () => {
+  const old = contestScene({ rivalBlows: 0 });
+  assert.ok(!old.showed && old.shown === 0 && old.blows === 1, 'the old rule: one shove, no show');
+  // (a ready female courting one male, a second male close by: he challenges the first)
+  const sim = stage(), [x, y] = landSpot(sim, 9); sim.tick = 12;
+  const F = put(sim, 'runner', x, y, 1, { set: { sex: 1 } }), M1 = put(sim, 'runner', x + 60, y, 1, { set: { sex: 0 } }), M2 = put(sim, 'runner', x + 90, y + 30, 1, { set: { sex: 0 } });
+  for (const a of [F, M1, M2]) { a.energy = a.eMax; a.water = 1; a.tired = 0; } F.lastBred = -1e9; M1.g[G.display] = 1; M2.g[G.display] = 0; M1.show = 1; M2.show = 0; M2.g[G.attack] = 0.9; M2.strike *= 3;
+  let challenged = false; run(sim, 40, () => { if (M2.target === M1 && (M2.why === 36 || M2.state === 20 || M2.state === 21)) challenged = true; return challenged; });
+  assert.ok(challenged, 'the second male challenged the one she was going to');
+});
+
+// ---------------------------------------------------------------- round four: males call ----
+// (the lab files every animal by where it stands at the start of each step; a call made between steps needs it done now)
+function rebuildFor(sim) { const gr = sim.grid, A = sim.animals; if (gr.next.length < A.length) gr.next = new Int32Array(A.length * 2); gr.head.fill(-1); for (let i = 0; i < A.length; i++) { const o = A[i], b = ((o.y / 64) | 0) * gr.gw + ((o.x / 64) | 0); gr.next[i] = gr.head[b]; gr.head[b] = i; } }
+test('a call carries by the caller\'s size and is heard through the Hearing gene', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 9), rex = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 } }), rap = put(sim, 'raptor', x, y + 40, 1, { set: { sex: 0 } });
+  assert.ok(callReachOf(sim, rex) > 3 * callReachOf(sim, rap), `a tyrant's call carries ${callReachOf(sim, rex).toFixed(0)}, a raptor's ${callReachOf(sim, rap).toFixed(0)}`);
+  const r = callReachOf(sim, rex), keen = put(sim, 'tyrant', x + r * 0.9, y, 1, { set: { sex: 1 }, genes: { hearing: 0.9 } }), deaf = put(sim, 'tyrant', x - r * 0.9, y, 1, { set: { sex: 1 }, genes: { hearing: 0.1 } });
+  rebuildFor(sim); makeCall(sim, rex, 0);
+  assert.equal(keen.caller, rex, 'a keen-eared female heard it'); assert.equal(deaf.caller, null, 'a dull-eared one as far off did not');
+  assert.equal(sim.tally[rex.k].calls[0], 1, 'the run log counted it, by kind and reason'); assert.equal(sim.calls.length, 1, 'and it is kept for the page to draw');
+});
+test('a ready female with no male in reach goes toward a male\'s call; with no calls she only roams', () => {
+  const go = (costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9); sim.tick = 12;
+    const M = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 } }), F = put(sim, 'tyrant', x + 450, y, 1, { set: { sex: 1 } });   // (out of her sight and smell, within her hearing)
+    for (const a of [M, F]) { a.energy = a.eMax; a.water = 1; a.tired = 0; } F.lastBred = -1e9;
+    let went = false; run(sim, 280, () => { M.energy = M.eMax; F.energy = F.eMax; M.water = F.water = 1; if (F.why === 37) went = true; return F.gravid > 0; });
+    return { went, mated: F.gravid > 0, d: dist(F, M), calls: sim.tally[M.k].calls[0] + sim.tally[M.k].calls[1] }; };
+  const on = go(), off = go({ callsADay: 0 });
+  assert.ok(on.calls >= 1, 'he called'); assert.ok(on.went, 'she heard him and went toward the call'); assert.ok(on.mated, 'and they mated');
+  assert.ok(!off.went && off.calls === 0, 'with no calls she had nothing to go by');
+});
+test('hunters hear a call too and come to see: that is what calling costs', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 9); sim.tick = 12;
+  const duck = put(sim, 'duckbill', x, y, 1, { set: { sex: 0 } }), rex = put(sim, 'tyrant', x + 340, y, 1);   // (out of its sight, within its hearing)
+  rex.energy = rex.eMax * 0.5; rex.water = 1; rex.tired = 0; duck.energy = duck.eMax; const d0 = dist(rex, duck);
+  rebuildFor(sim); makeCall(sim, duck, 1); rex.thinkAt = sim.tick;
+  let came = false; run(sim, 30, () => { duck.energy = duck.eMax; if (rex.why === 38) came = true; return false; });
+  assert.ok(came, 'the hunter set off toward the call'); assert.ok(dist(rex, duck) < d0 - 50, 'and came closer');
+});
+test('a herd animal that notices a hunter gives a warning call, and the herd mates that hear it grow watchful', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 9); sim.tick = 12;
+  const herd = []; for (let i = 0; i < 6; i++) herd.push(put(sim, 'duckbill', x + 50 * i, y, 1));
+  for (const a of herd) { a.energy = a.eMax; a.water = 1; a.tired = 0; }
+  const rex = put(sim, 'tyrant', x - 80, y, 1); rex.energy = rex.eMax * 0.3; rex.water = 1; rex.tired = 0;
+  run(sim, 8); const k = herd[0].k;
+  assert.ok(sim.tally[k].calls[2] >= 1, 'a warning call was given'); assert.ok(herd.slice(3).some((a) => a.wary > sim.tick - 8), 'herd mates out of sight of the hunter grew watchful');
+  assert.ok(sim.tally[k].calls[2] <= 3, 'one call, not one from every animal: ' + sim.tally[k].calls[2]);
+});
+test('a male without ground that hears a holder call keeps away if plainly weaker, and comes to challenge if he could win', () => {
+  const hear = (genes) => { const sim = stage(), [x, y] = landSpot(sim, 9); sim.tick = 12;
+    const A = put(sim, 'tyrant', x, y, 1, { set: { sex: 0 }, genes: { territory: 0.35 } }); A.energy = A.eMax; A.water = 1; day(sim); assert.ok(A.ground);
+    A.state = 5; A.tired = 1.2; A.thinkAt = 1e9;   // (he calls in his sleep, as it were: only the listener's choice is tested)
+    const B = put(sim, 'tyrant', A.ground.x + 290, A.ground.y, 1, { set: { sex: 0, landless: true }, genes }); B.energy = B.eMax; B.water = 1; B.tired = 0; B.homeX = B.x; B.homeY = B.y; const h0 = Math.hypot(B.homeX - A.ground.x, B.homeY - A.ground.y);
+    rebuildFor(sim); makeCall(sim, A, 0); B.thinkAt = sim.tick; run(sim, 2);
+    return { challenged: B.target === A && B.state === 18, away: Math.hypot(B.homeX - A.ground.x, B.homeY - A.ground.y) - h0 }; };
+  const weak = hear({ attack: 0.1, size: 0.66 }), strong = hear({ attack: 1, size: 0.8 });
+  assert.ok(!weak.challenged && weak.away > 50, 'the weaker keeps away: his home moved ' + weak.away.toFixed(0) + ' farther off');
+  assert.ok(strong.challenged, 'the stronger comes to challenge');
+});
+test('family groups: a young one stays back while its mother hunts, and comes to her after', () => {
+  const { sim, x, y, mum, kid } = familyScene(); run(sim, 12); assert.equal(kid.famRef, mum);
+  mum.x = x + 200; mum.y = y; mum.state = 8; mum.target = kid; mum.until = 1e9; mum.wind = 1; mum.thinkAt = 1e9; kid.thinkAt = sim.tick;   // (she is off chasing something)
+  run(sim, 10, () => { mum.state = 8; mum.v = 0; mum.x = x + 200; return false; });
+  assert.ok(dist(kid, { x: x + 10, y }) < 30, 'it stayed back while she chased: ' + dist(kid, { x: x + 10, y }).toFixed(0));
+  mum.state = 0; mum.target = null; mum.thinkAt = sim.tick; kid.thinkAt = sim.tick; run(sim, 30, () => { mum.x = x + 200; mum.y = y; return false; });
+  assert.ok(dist(kid, mum) < 80, 'and went to her when she was done: ' + dist(kid, mum).toFixed(0));
 });

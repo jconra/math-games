@@ -1,16 +1,16 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G } from './traits.js?v=10';
-import { SPECIES, WEAPONS } from './species.js?v=10';
-import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=10';
-import * as C from './costs.js?v=10';
-import { founder } from './genetics.js?v=10';
+import { G } from './traits.js?v=11';
+import { SPECIES, WEAPONS } from './species.js?v=11';
+import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=11';
+import * as C from './costs.js?v=11';
+import { founder } from './genetics.js?v=11';
 
 export const STRIDE = 22;   // numbers sent to the page for each animal (see pack, below)
 // what an animal is doing (the page shows these words)
-export const DOING = ['idle', 'wandering', 'eating', 'going to water', 'drinking', 'resting', 'fleeing', 'stalking', 'chasing', 'fighting', 'eating a kill', 'looking for a mate', 'following its mother', 'staying with the herd', 'guarding its nest', 'heading for food', 'crossing the river', 'looking for food', 'driving off a rival', 'fishing'];
-export const IDLE = 0, WANDER = 1, GRAZE = 2, TO_WATER = 3, DRINK = 4, REST = 5, FLEE = 6, STALK = 7, CHASE = 8, FIGHT = 9, FEED = 10, COURT = 11, FOLLOW = 12, HERD = 13, GUARD = 14, TO_FOOD = 15, CROSS = 16, SEEK = 17, RIVAL = 18, FISHING = 19;
+export const DOING = ['idle', 'wandering', 'eating', 'going to water', 'drinking', 'resting', 'fleeing', 'stalking', 'chasing', 'fighting', 'eating a kill', 'looking for a mate', 'following its mother', 'staying with the herd', 'guarding its nest', 'heading for food', 'crossing the river', 'looking for food', 'driving off a rival', 'fishing', 'sizing up a rival', 'fighting a rival', 'calling'];
+export const IDLE = 0, WANDER = 1, GRAZE = 2, TO_WATER = 3, DRINK = 4, REST = 5, FLEE = 6, STALK = 7, CHASE = 8, FIGHT = 9, FEED = 10, COURT = 11, FOLLOW = 12, HERD = 13, GUARD = 14, TO_FOOD = 15, CROSS = 16, SEEK = 17, RIVAL = 18, FISHING = 19, SHOW = 20, BOUT = 21, CALLING = 22;
 
 export class Animal {
   constructor() {
@@ -35,6 +35,10 @@ export class Animal {
     // how its injuries and sickness hold it back right now (1: not at all): speed, eating, breath
     this.slow = 1; this.eatK = 1; this.windK = 1;
     this.scentK = 0; this.wary = 0;
+    // (round four: a male's ground, the male whose ground a female has settled in, a male's partner, its last contest and call)
+    this.ground = null; this.grp = null; this.partner = null; this.landless = false; this.contestAt = -1e9; this.calledAt = -1e9; this.famRef = null; this.left = false; this.cBy = 0; this.cWhy = 0;
+    // (calls: how many it still has to make today; the last male's call it heard, and the last call of another kind a hunter heard)
+    this.callsDue = 0; this.callX = 0; this.callY = 0; this.callT = -1e9; this.caller = null; this.callGo = -1; this.preyX = 0; this.preyY = 0; this.preyT = -1e9; this.preyGo = -1; this.rivalCaller = null; this.rivalT = -1e9;
     this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.wx = 0; this.wy = 0; this.way = 0;
     this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate

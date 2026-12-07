@@ -12,8 +12,8 @@
 //   foods: low (low plants, seeds), shrub, high (high leaves), insects, fish, carrion, meat (animals it kills), eggs
 //   look: [neck, legs, tail, head, skin colour, skin lightness, pattern] and how the body is drawn
 //   start: how many a run starts with on the standard map; group: how many to a herd or pack at the start
-import { NT, NG, G } from './traits.js?v=10';
-import { sizeFor } from './costs.js?v=10';
+import { NT, NG, G } from './traits.js?v=11';
+import { sizeFor } from './costs.js?v=11';
 
 // what each weapon does when it lands (shares of the hits that leave each injury), and whether it can be lost for good
 // (horns, spikes and claws never regrow; teeth do: dinosaurs replaced their teeth all their lives)

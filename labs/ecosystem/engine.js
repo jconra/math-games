@@ -3,28 +3,29 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=10';
-import { CELL } from './world.js?v=10';
-import { setPath } from './settings.js?v=10';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=10';
-import { SPECIES, genesOf } from './species.js?v=10';
-import { addHerds, fitGenes } from './animals.js?v=10';
-import { die, REMOVED } from './behaviour.js?v=10';
-import { sicken } from './health.js?v=10';
-import { SPEED_SCALE } from './costs.js?v=10';
+import { makeSim } from './sim.js?v=11';
+import { CELL } from './world.js?v=11';
+import { setPath } from './settings.js?v=11';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=11';
+import { SPECIES, genesOf } from './species.js?v=11';
+import { addHerds, fitGenes } from './animals.js?v=11';
+import { die, REMOVED, HOLD_AT } from './behaviour.js?v=11';
+import { G } from './traits.js?v=11';
+import { sicken } from './health.js?v=11';
+import { SPEED_SCALE } from './costs.js?v=11';
 
 export const BASE = 10;   // steps a second at 1x: a day in 4 seconds, a year in 80
 
 export function makeEngine(post, { budget = 14 } = {}) {
   let sim = null, speed = 2, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
-  let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0, traitSent = [], logSent = 0, watch = null, lastCard = 0, showScent = false;
+  let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0, traitSent = [], logSent = 0, watch = null, lastCard = 0, showScent = false, callSent = 0;
   const now = () => performance.now();
   const ch = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
   if (ch) ch.port1.onmessage = () => loop();
   const again = (soon) => { if (soon && ch) ch.port2.postMessage(0); else setTimeout(loop, 6); };
 
   function start(settings) {
-    sim = makeSim(settings); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; last = now();
+    sim = makeSim(settings); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; last = now(); callSent = 0;
     const w = sim.world;
     post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T });
     sendLand(); sendHist(); sendFrame();
@@ -52,9 +53,16 @@ export function makeEngine(post, { budget = 14 } = {}) {
     for (let i = 0; i < C.length; i++) { dead[i * 4] = C[i].x; dead[i * 4 + 1] = C[i].y; dead[i * 4 + 2] = C[i].meat; dead[i * 4 + 3] = C[i].kg0; }
     for (let i = 0; i < N.length; i++) { nests[i * 4] = N[i].x; nests[i * 4 + 1] = N[i].y; nests[i * 4 + 2] = N[i].alive ? N[i].n : 0; nests[i * 4 + 3] = N[i].lin; }
     let news = null; if (sim.eventN > newsSent) { news = sim.events.slice(-Math.min(sim.events.length, sim.eventN - newsSent)); newsSent = sim.eventN; }
+    // (the males' grounds [x, y, how far across, species line, the holder's id or 0, females, young], and the calls made
+    // since the last frame [x, y, kind, why, how far it carries]: the page draws each as a ring; a game could play its sound)
+    const GR = sim.grounds, grounds = new Float32Array(GR.length * 7);
+    for (let i = 0; i < GR.length; i++) { const g = GR[i], o = i * 7; grounds[o] = g.x; grounds[o + 1] = g.y; grounds[o + 2] = g.r; grounds[o + 3] = g.lin; grounds[o + 4] = g.male !== null ? g.male.id : 0; grounds[o + 5] = g.females; grounds[o + 6] = g.young; }
+    const newCalls = Math.min(120, sim.callN - callSent, sim.calls.length), calls = new Float32Array(newCalls * 5);
+    for (let i = 0; i < newCalls; i++) { const c = sim.calls[sim.calls.length - newCalls + i], o = i * 5; calls[o] = c.x; calls[o + 1] = c.y; calls[o + 2] = c.k; calls[o + 3] = c.why; calls[o + 4] = c.r; }
+    callSent = sim.callN;
     // (the animal being watched: everything its card shows, a few times a second)
     let card = null; if (watch && now() - lastCard > 120) { card = cardOf(watch); lastCard = now(); }
-    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length, buf, dead, nests, news, card, tps: speed * BASE }, [buf.buffer, dead.buffer, nests.buffer]);
+    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length, buf, dead, nests, news, card, tps: speed * BASE, grounds, calls }, [buf.buffer, dead.buffer, nests.buffer, grounds.buffer, calls.buffer]);
     lastFrame = now();
   }
   function cardOf(a) {
@@ -64,7 +72,11 @@ export function makeEngine(post, { budget = 14 } = {}) {
       kmh: a.vtop * a.slow / SPEED_SCALE, restDay: a.restStep * TPD, reserveDays: a.energy / (a.restStep * TPD),
       hurt: { bleed: a.bleed > 0, leg: a.leg, jaw: a.jaw, ribs: a.ribs, limp: a.limp, lost: a.lostWeapon, wound: a.wound, sick: a.sick / TPD, immune: sim.tick < a.immuneUntil && a.sick === 0, worms: a.worms, scars: a.scars },
       fam: { mom: a.mom, dad: a.dad, kids: a.kids, gen: a.gen, young: a.dependents, eggs: a.nest ? a.nest.n : 0, gravid: a.gravid > 0, kills: a.kills, withMom: !!a.momRef },
-      target: t && t.alive ? { id: t.id, name: L[t.lin].name, kg: t.m, young: t.grow < 1 } : null, genes: Array.from(a.g), x: a.x, y: a.y, herd: a.herdN };
+      target: t && t.alive ? { id: t.id, name: L[t.lin].name, kg: t.m, young: t.grow < 1 } : null, genes: Array.from(a.g), x: a.x, y: a.y, herd: a.herdN,
+      // (its group and its place in it)
+      grp: { holds: a.ground !== null ? { r: a.ground.r, females: a.ground.females, young: a.ground.young } : null, inGround: a.grp !== null ? { male: a.grp.male !== null ? a.grp.male.id : 0, females: a.grp.females } : null,
+        landless: a.landless, partner: a.partner !== null && a.partner.alive ? a.partner.id : 0, fam: a.famRef !== null && a.famRef.alive ? a.famRef.id : 0, left: a.left,
+        kindHolds: sim.T.groundSize > 0 && a.g[G.territory] > HOLD_AT, until: sim.T.familyYoung, calledAgo: a.calledAt > 0 ? (sim.tick - a.calledAt) / TPD : -1, contestAgo: a.contestAt > 0 ? (sim.tick - a.contestAt) / TPD : -1 } };
   }
   // (a species brought in by hand: a herd of it at a place, or spread over the map; a species that had died out comes back as a new line)
   function addSpecies(k, n, at) {

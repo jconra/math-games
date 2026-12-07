@@ -2,18 +2,18 @@
 // on their genes, and the experiment is whether plant eaters and meat eaters can stay in balance. It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=10';
-import { makeView, drawBody, skin } from './draw.js?v=10';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=10';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=10';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=10';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=10';
-import { WHY, CAUSES } from './behaviour.js?v=10';
-import { TPD, DPY, TPY } from './world.js?v=10';
-import { logCsv } from './runlog.js?v=10';
-import { TABLE, tableWith, bodyOf } from './costs.js?v=10';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=10';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=10';
+import { makeMenus } from './windows.js?v=11';
+import { makeView, drawBody, skin } from './draw.js?v=11';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=11';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=11';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=11';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=11';
+import { WHY, CAUSES } from './behaviour.js?v=11';
+import { TPD, DPY, TPY } from './world.js?v=11';
+import { logCsv } from './runlog.js?v=11';
+import { TABLE, tableWith, bodyOf } from './costs.js?v=11';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=11';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=11';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -32,11 +32,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=10');
+  const { makeEngine } = await import('./engine.js?v=11');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js?v=10', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=11', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -67,6 +67,7 @@ function onMsg(m) {
   } else if (m.type === 'frame') {
     if (st.paused !== m.paused || st.speed !== m.speed) { st.paused = m.paused; st.speed = m.speed; syncClock(); }
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.nests = m.nests; st.tps = m.tps; st.at = performance.now();
+    st.grounds = m.grounds; if (m.calls && m.calls.length && mapView.calls) { const now = performance.now(); for (let o = 0; o < m.calls.length; o += 5) rings.push([m.calls[o], m.calls[o + 1], m.calls[o + 2], m.calls[o + 3], m.calls[o + 4], now]); if (rings.length > 160) rings.splice(0, rings.length - 160); }
     if (m.news) for (const e of m.news) tell(e);
     if (m.card) { card = m.card; showCard(); }
     track();
@@ -183,10 +184,34 @@ builders.run = (body) => {
   refreshers.run = sync;
 };
 builders.land = (body) => {
-  const g = group('Plants and seasons'), g2 = group('The map (needs a new run)', false);
+  const g = group('Plants and seasons'), g2 = group('The map (needs a new run)', false), g3 = group('Grounds and calls on the map', true, 'What the males hold, and who is calling. These only change what is drawn.');
   const a = controls(g, CONTROLS.world.items.filter((i) => !i[7])), b = controls(g2, CONTROLS.world.items.filter((i) => i[7]));
-  body.append(g, g2); refreshers.land = () => { a(); b(); };
+  const vopt = { get: (k) => mapView[k], set: (k, v) => { mapView[k] = v; if (k === 'calls' && !v) rings.length = 0; }, changed: () => {} };
+  for (const it of [['grounds', 'Males\' grounds', 'toggle', null, null, 'A ring round each ground a male holds, in his kind\'s colour, with his place marked in the middle: the females that mated with him live in it, and he keeps other grown males of his kind off it. A dashed ring is a ground whose male has died: the next male to come to it takes it.'],
+    ['calls', 'Calls', 'toggle', null, null, 'Each call as a ring that spreads out as far as the call carries and fades: amber a male holding his ground, pink a male calling for females, pale a warning call from a herd animal that has noticed a hunter. (No sound here; in the game each could be a real call.)']]) { const [r] = control(it, vopt); g3.append(r); }
+  body.append(g3, g, g2); refreshers.land = () => { a(); b(); };
 };
+// (what the map shows of grounds and calls: drawn under the animals and over them)
+const mapView = { grounds: false, calls: true }, rings = [];
+const CALL_INK = ['242,186,80', '243,140,190', '235,235,225'];
+st.layers.push((ctx, V, s) => {
+  const G = s.grounds; if (!mapView.grounds || !G) return; const cs = V.cam.s, [vw, vh] = V.size;
+  for (let o = 0; o < G.length; o += 7) {
+    const [sx, sy] = V.toScreen(G[o], G[o + 1]), r = G[o + 2] * cs; if (sx + r < 0 || sy + r < 0 || sx - r > vw || sy - r > vh) continue;
+    const ink = styleFor(G[o + 3]).colour; ctx.save(); ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.globalAlpha = 0.09; ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.283); ctx.fill();
+    ctx.globalAlpha = 0.85; ctx.lineWidth = 2; if (!G[o + 4]) ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(sx, sy, 3, 0, 6.283); ctx.fill(); ctx.restore();
+  }
+});
+st.over.push((ctx, V) => {
+  if (!rings.length) return; const now = performance.now(), cs = V.cam.s; let k = 0;
+  for (const c of rings) {
+    const age = (now - c[5]) / 1400; if (age >= 1) continue; rings[k++] = c;
+    const [sx, sy] = V.toScreen(c[0], c[1]), r = Math.max(4, c[4] * cs * (0.15 + 0.85 * age));
+    ctx.strokeStyle = 'rgba(' + CALL_INK[c[3]] + ',' + ((1 - age) * (c[3] === 2 ? 0.45 : 0.85)).toFixed(3) + ')'; ctx.lineWidth = c[3] === 2 ? 1.2 : 2.2; ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.283); ctx.stroke();
+  }
+  rings.length = k;
+});
 
 // the cost table: every number the cost rules use, in groups that fold away
 builders.costs = (body) => {
@@ -326,6 +351,20 @@ function showCard() {
   const f = c.fam, fam = el('div', 'cw-note'); fam.textContent = 'Family: ' + (f.gen === 0 ? 'one of the first of this run' : 'generation ' + f.gen + ', mother #' + f.mom + ', father #' + f.dad) + (f.withMom ? '; still at its mother\'s side' : '')
     + (c.sex ? '; ' + f.kids + ' young hatched' + (f.young ? ', ' + f.young + ' still at her side' : '') + (f.eggs ? '; a nest of ' + f.eggs + ' eggs' : '') + (f.gravid ? '; carrying eggs' : '') : '') + (sp.meat ? '; ' + f.kills + ' kills' : '') + '.'; cardEl.append(fam);
   if (f.mom && f.gen > 0) cardEl.append(row(chip('Its mother', 'Watch its mother instead, if she is alive.', () => watchId(f.mom, following))));
+  // (its group and its place in it)
+  const q = c.grp, place = [], go = [];
+  if (q.holds) { place.push('A leading male: he holds a ground reaching ' + Math.round(q.holds.r) + ' map units from its middle, with ' + q.holds.females + ' female' + (q.holds.females === 1 ? '' : 's') + ' and ' + q.holds.young + ' young in it'); }
+  else if (c.grow >= 1 && !c.sex && q.kindHolds) place.push(q.landless ? 'A male without a ground' : 'A male looking for ground of his own');
+  if (q.partner) { place.push('paired with male #' + q.partner + (q.holds ? ', who shares his ground' : ': they keep together and hunt together')); go.push(['Its partner', q.partner]); }
+  if (c.sex && c.grow >= 1 && q.inGround) { place.push(q.inGround.male ? 'A female in the group of male #' + q.inGround.male + ' (' + q.inGround.females + ' females in his ground)' : 'A female in a ground whose male has died'); if (q.inGround.male) go.push(['Her male', q.inGround.male]); }
+  if (c.grow < 1 && q.fam) place.push('Young of a family group: it stays with ' + (q.fam === f.mom ? 'its mother' : 'a female of the group (#' + q.fam + ')') + ' and feeds where she feeds until ' + pc(q.until) + '% grown');
+  else if (c.grow < 1 && q.inGround) place.push('Young of the group of ' + (q.inGround.male ? 'male #' + q.inGround.male : 'a ground whose male has died'));
+  if (q.left && c.grow < 1) place.push('A young male that has left his family to find ground of his own');
+  if (!place.length) place.push(c.grow < 1 ? 'Young, on its own' : q.kindHolds || c.sex ? 'Not in any male\'s ground' : 'Its kind holds no ground (its Territory is too low): it lives with the herd');
+  const calls = (q.calledAgo >= 0 ? ' It last called ' + (q.calledAgo < 1 ? Math.round(q.calledAgo * 24) + ' hours' : q.calledAgo.toFixed(1) + ' days') + ' ago.' : '') + (q.contestAgo >= 0 && q.contestAgo < 5 ? ' It was in a contest ' + (q.contestAgo < 1 ? Math.round(q.contestAgo * 24) + ' hours' : q.contestAgo.toFixed(1) + ' days') + ' ago.' : '');
+  const grpEl = el('div', 'cw-note'); grpEl.title = 'Who it lives with. Grown males whose Territory is above 0.3 hold grounds; the females that mate with one settle in his ground. In a kind that hunts, the young stay with their mother till nearly grown; the young males then leave, and males without ground pair up.';
+  grpEl.textContent = 'Group: ' + place.join('; ') + '.' + calls; cardEl.append(grpEl);
+  if (go.length) cardEl.append(row(...go.map(([t, id]) => chip(t, 'Watch it instead.', () => watchId(id, following)))));
   const genes = group('Its genes', false, 'Its own ' + NT + ' traits and 7 looks, each from 0 to 100. Hover a name for what the trait gives and costs.');
   genes.append(traitBars(c.genes)); const looks = el('div', 'tb'); looks.append(el('div', 'tb-kind', 'Looks'));
   LOOKS.forEach((t, i) => { const r = el('div', 'tb-row'); r.title = t[1] + ': ' + t[2]; const bar = el('span', 'tb-bar'), fl = el('i'); fl.style.width = pc(c.genes[NT + i]) + '%'; bar.append(fl); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(pc(c.genes[NT + i])))); looks.append(r); });
@@ -358,7 +397,8 @@ function showTraits(fresh) {
 
 // ---- the run log: one row a year for each kind; any column as a chart, and the whole log to copy ----
 let logChart = null, logSel = null, logNote = null, logCol = 'n';
-const LOG_GROUPS = [['Numbers', /^(n|young|grown|old|eggs|hatched)$/], ['Deaths, by cause and age', /^died_/], ['Hunting', /^(hunts|hungry_|killed_)/], ['Food, water and where they stand', /^(food_|meat_|going_|days_|plants_|water_|moved_|starving_)/], ['Finding a mate', /^(matings|wait_|ready_|nests_)/], ['Herds on the move', /^(herd_|set_offs|followed)/], ['Genes: the average', /^avg_/], ['Genes: the spread', /^spread_/]];
+const LOG_GROUPS = [['Numbers', /^(n|young|grown|old|eggs|hatched)$/], ['Deaths, by cause and age', /^died_/], ['Hunting', /^(hunts|hungry_|killed_)/], ['Food, water and where they stand', /^(food_|meat_|going_|days_|plants_|water_|moved_|starving_)/], ['Finding a mate', /^(matings|wait_|ready_|nests_)/], ['Breeding and the young', /^(grown_females|clutches|grew_up|young_food_)/], ['Grounds and contests', /^(contests|grown_males_died|grounds_|females_in|males_)/],
+  ['Calls', /^(calls_|females_went|hunters_went)/], ['Herds on the move', /^(herd_|herds$|set_offs|followed)/], ['Genes: the average', /^avg_/], ['Genes: the spread', /^spread_/]];
 const plainCol = (k) => k.replace(/^avg_|^spread_/, '').replace(/_/g, ' ');
 builders.log = (body) => {
   const sec = el('div', 'cw-sec'), pickRow = el('div', 'cw-slider'); logSel = el('select'); logSel.setAttribute('aria-label', 'What to chart'); logSel.style.width = 'auto'; logSel.style.maxWidth = '100%';

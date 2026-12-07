@@ -12,8 +12,8 @@
 //   - sharp senses, caution and a keen nose all cost feeding time or brain food.
 // Each rule is a small function here, used by the simulation, by the lab's species sheet and by the tests (which show
 // each rule failing when its number in the table is switched off).
-import { G } from './traits.js?v=10';
-import { TPD } from './world.js?v=10';
+import { G } from './traits.js?v=11';
+import { TPD } from './world.js?v=11';
 
 // ---- THE TABLE: [key, value, lowest, highest, step, name, description] in groups ----
 export const TABLE = [
@@ -84,6 +84,15 @@ export const TABLE = [
     ['incubateDays', 6, 1, 30, 1, 'Days to hatch', 'How long the eggs lie in the nest.'],
     ['nestLoss', 0.04, 0, 0.3, 0.005, 'Eggs lost a day', 'The share of an unguarded nest\'s eggs lost each day to small egg eaters too small to draw.'],
     ['guardBlock', 0.9, 0, 1, 0.05, 'A guarded nest', 'How much of that loss a parent at full parental care prevents while she stays by the nest.'],
+  ] },
+  { id: 'mates', label: 'Grounds, groups and mates', tip: 'Who holds ground, who lives with whom, how males win mates, and calls. (The game\'s maker: "males are usually more territorial and females not so much.")', items: [
+    ['groundSize', 900, 0, 2000, 50, 'A male\'s ground', 'A grown male whose Territory gene is above 0.3 holds a ground round his home: this many map units across from the middle to the edge for the highest Territory, less for less (a tyrant at 0.7 holds about 630). He keeps other grown males of his kind off it; the females that mate with him settle in it, several to one male. A male whose spot lies in another\'s ground holds none. At 0 the old rule: a hunting female will not nest while another nest of her kind lies within her own Territory\'s reach, and any grown animal drives others of its sex off its home range.'],
+    ['familyYoung', 0.8, 0, 1, 0.05, 'Young stay with the group until', 'In a kind that hunts, the young of a female living in a male\'s ground stay with her after her care and her meals end, and feed where she feeds, at the group\'s kills and carcasses, until they are this share grown (if she dies, another female of the group takes them on). Then the young males leave to find ground of their own and the young females stay in the group. At 0 the old rule: once her care ends the young are on their own, and stay or leave by their Herding when grown.'],
+    ['showGap', 0.3, 0.02, 1, 0.02, 'A plain difference', 'Two males of a kind in a contest first size each other up: size, strength, weapons, health and how well fed (their blow, times their health, times their condition). The weaker gives way at once when he falls short of the other by this share or more, for a middling animal; Boldness makes him stand against a wider gap, Caution makes him give way at a narrower one. Most contests end so, without a blow.'],
+    ['rivalBlows', 1, 0, 2, 0.05, 'Rivals\' blows', 'When neither gives way at the show they fight: each blow lands with this share of the force of a real attack, from the weapon the kind carries (a tyrant\'s bite bleeds and breaks bones, a dome-head\'s butt breaks ribs and jaws), and each may give up as the blows tell; a blow can kill. A male also challenges another that a ready female is going to, if he reckons he could win. At 0 the old rule: one shove, the stronger and bolder usually wins, and nobody contests over a female.'],
+    ['callsADay', 1, 0, 4, 0.25, 'Calls a day', 'How often a grown male fed well enough to breed calls: a male holding a ground calls to hold it and to draw females; in a kind that holds no ground every such male calls to draw females. Females of his kind hear it and a ready one with no male in reach goes toward it; rival males hear it (a weaker one keeps away, a stronger one comes to challenge); hunters hear it too and come to see, which is what calling costs. Herd animals also give a warning call when one notices a hunter, and the herd mates that hear it grow watchful. At 0 nobody calls.'],
+    ['callReach', 400, 50, 1500, 25, 'A call carries', 'How far, in map units, the call of a 1,000 kg animal is heard by the keenest ears. Bigger animals call louder and lower and are heard farther (weight to the power 0.3: a 7-tonne tyrant about 1.8 times as far, a 75 kg raptor under half); an animal hears a call out to a quarter of this, plus its Hearing gene\'s share.'],
+    ['pairUp', 1, 0, 1, 1, 'Males without ground pair up', 'At 1, two grown males of a kind that holds ground, neither holding any, pair up when they meet: they keep together, hunt together (each joins the other\'s hunt, as a pack does) and never drive each other off; if one takes a ground the other shares it. At 0 they live alone.'],
   ] },
   { id: 'heat', label: 'Heat and cold', tip: 'Armour and a warm coat hold heat in.', items: [
     ['heatArmour', 0.6, 0, 2, 0.05, 'Armour holds heat', 'How much sooner a fully armoured animal overheats.'],

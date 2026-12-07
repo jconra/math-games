@@ -3,9 +3,9 @@
 // group that has drifted long-necked and pale looks it on the map. A species' record only says how many legs it walks
 // on, how wide its body is, and what it wears (frill and horns, plates, a club, a crest, a sail, wings).
 // The view: `cam.x, cam.y` is the map point at the middle of the screen, `cam.s` how many screen pixels a map unit is.
-import { SPECIES } from './species.js?v=10';
-import { STRIDE } from './animals.js?v=10';
-import { PALETTE } from './charts.js?v=10';
+import { SPECIES } from './species.js?v=11';
+import { STRIDE } from './animals.js?v=11';
+import { PALETTE } from './charts.js?v=11';
 
 const skinCache = new Map();
 // (skin colour from the three colour genes; `shade` darker or lighter for legs, stripes and the things it wears)
@@ -15,7 +15,7 @@ export function skin(h, l, sat, shade = 0) {
   if (!c) { c = 'hsl(' + Math.round(hq * 5) + ',' + Math.round(14 + sq * 12) + '%,' + Math.round(Math.max(6, Math.min(92, 22 + lq * 4.2 + shade * 13))) + '%)'; skinCache.set(key, c); }
   return c;
 }
-const DOING_INK = ['#9d8f83', '#9d8f83', '#0aac23', '#338ced', '#338ced', '#9887ef', '#d28e05', '#e76624', '#eb6263', '#eb6263', '#e24d8b', '#e24d8b', '#00a888', '#00a888', '#00a888', '#0aac23', '#338ced', '#0aac23', '#eb6263', '#338ced'];
+const DOING_INK = ['#9d8f83', '#9d8f83', '#0aac23', '#338ced', '#338ced', '#9887ef', '#d28e05', '#e76624', '#eb6263', '#eb6263', '#e24d8b', '#e24d8b', '#00a888', '#00a888', '#00a888', '#0aac23', '#338ced', '#0aac23', '#eb6263', '#338ced', '#e8a33d', '#eb6263', '#f2d16b'];
 
 // ---- one animal in full, in its own frame: x forward, the whole animal `px` screen pixels long ----
 export function drawBody(ctx, px, sp, neckG, legsG, tailG, headG, bulk, pattern, col, dark, lite, phase, young) {

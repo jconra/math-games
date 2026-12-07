@@ -3,9 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=10';
-import { TRAITS, NT } from './traits.js?v=10';
-import { TPY } from './world.js?v=10';
+import { SPECIES } from './species.js?v=11';
+import { TRAITS, NT } from './traits.js?v=11';
+import { TPY } from './world.js?v=11';
+import { LINK } from './herds.js?v=11';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -19,10 +20,26 @@ export const HUNGRY_TIRED = 0, HUNGRY_NOPREY = 1, HUNGRY_NOTWORTH = 2, HUNGRY_CA
 const HUNGRY_KEYS = ['too_tired', 'no_prey', 'not_worth_risk', 'to_carcass', 'hunting', 'other_need'];
 const HUNGRY_WORDS = ['it was too tired or out of breath to start a hunt', 'nothing it could take was within reach of its senses', 'prey was in reach but none looked worth the risk and the chase', 'it went for a carcass instead', 'it was hunting', 'thirst, rest or danger came first'];
 
+// (the young's food: how far grown they were, and where it came from)
+export const YBANDS = ['first_third', 'middle_third', 'last_third'];
+const YBAND_WORDS = ['in the first third of growing up', 'in the middle third of growing up', 'in the last third of growing up'];
+export const YSOURCES = ['mother', 'own_kind_kills', 'carcasses', 'own_feeding'];
+const YSOURCE_WORDS = ['passed on by its mother', 'eaten at kills made by its own kind', 'eaten at other carcasses', 'found itself (plants, insects, fish, eggs)'];
+export const SRC_MOTHER = 0, SRC_KILLS = 1, SRC_CARCASS = 2, SRC_OWN = 3;
+export const bandOf = (grow) => (grow < 1 / 3 ? 0 : grow < 2 / 3 ? 1 : 2);
+// (why an animal called)
+export const CALL_KEYS = ['ground', 'mate', 'warning'];
+export const CALL_GROUND = 0, CALL_MATE = 1, CALL_WARNING = 2;
+const CALL_WORDS = ['by a male holding his ground (it also draws females)', 'by a male of a kind that holds no ground, to draw females', 'warning calls: a herd animal that has noticed a hunter'];
+
 export function makeTally() {
   return { eggs: 0, hatched: 0, deaths: new Int32Array(27), hunts: 0, ends: new Int32Array(5), hungry: new Int32Array(6), killsBy: new Int32Array(SPECIES.length * 2), food: 0, need: 0, meatOwn: 0, meatCarrion: 0,
     days: 0, hungryDays: 0, sinceDrink: 0, lowHere: 0, shrubHere: 0, waterD: 0, moved: 0, starving: 0, patchHere: 0, patchLook: 0, patchWalk: 0,
-    ready: 0, readyNoMale: 0, readyBlocked: 0, matings: 0, waited: 0, nestDays: 0, setOffs: 0, follows: 0, herdSum: 0 };
+    ready: 0, readyNoMale: 0, readyBlocked: 0, matings: 0, waited: 0, nestDays: 0, setOffs: 0, follows: 0, herdSum: 0,
+    // (round four: breeding, the young's food by where it came from and how far grown they were, contests, grounds, calls, herds as groups)
+    clutches: 0, grewUp: 0, yFood: new Float64Array(YBANDS.length * YSOURCES.length), yNeed: new Float64Array(YBANDS.length),
+    contests: 0, contestsShown: 0, contestsFought: 0, contestDeaths: 0, calls: new Int32Array(CALL_KEYS.length), wentToCall: 0, huntersToCall: 0,
+    looks: 0, herdLooks: 0, herdSizeSum: 0, herdBiggest: 0, herdSplits: 0, herdSplitSize: 0, herdJoins: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -50,7 +67,20 @@ export function logColumns(kinds) {
     ['nests_at_once', 'How many nests of this kind lay on the map at once, averaged over the year.'],
     ['herd_size', 'How many of its own kind an average animal had within herding reach.'],
     ['set_offs', 'Times in the year an animal with at least four herd mates round it set off for new ground (a far patch, a place it remembered, or striking out).'],
-    ['followed', 'Times in the year a herd mate went with one that had set off (the rest of the herd stayed: a herd splitting).']);
+    ['followed', 'Times in the year a herd mate went with one that had set off (the rest of the herd stayed: a herd splitting).'],
+    ['grown_females', 'Grown females alive at the end of the year.'], ['clutches', 'Clutches laid in the year: about how many females bred (one clutch a year at most).'],
+    ['grew_up', 'Young that grew up in the year. Over a run, this against "hatched" is the share of hatchlings that grow up.']);
+  for (let b = 0; b < YBANDS.length; b++) for (let s = 0; s < YSOURCES.length; s++) C.push(['young_food_' + YBANDS[b] + '_' + YSOURCES[s], 'For the young ' + YBAND_WORDS[b] + ': food ' + YSOURCE_WORDS[s] + ', as a share of what their bodies burn at rest.']);
+  C.push(['contests', 'Contests begun in the year between two males of this kind, over a ground or over a female (before round four: any two grown animals of this kind over a home range).'], ['contests_ended_at_show', 'Contests that ended at the show: the weaker gave way before a blow was struck.'],
+    ['contests_fought', 'Contests that came to blows.'], ['grown_males_died_of_contests', 'Grown males that died in the year of a contest: killed in it, or bled to death or died of an infected wound within four days of it.'],
+    ['grounds_held', 'Males holding a ground at the end of the year.'], ['females_in_a_ground', 'Grown females at the end of the year that had settled in a male\'s ground (his group).'],
+    ['males_without_ground', 'Grown males of a kind that holds ground, holding none, at the end of the year.'], ['males_paired', 'Of those and of the holders, the grown males paired with another male at the end of the year.']);
+  for (let c = 0; c < CALL_KEYS.length; c++) C.push(['calls_' + CALL_KEYS[c], 'Calls in the year ' + CALL_WORDS[c] + '.']);
+  C.push(['females_went_to_call', 'Times a ready female with no male in reach set off toward a male\'s call.'], ['hunters_went_to_call', 'Times a hungry hunter with nothing in reach set off toward another kind\'s call.'],
+    ['herds', 'Groups of three or more of this kind (animals within ' + LINK + ' map units of one another, or of one another\'s neighbours), on an average look (every two days).'],
+    ['herd_average_size', 'How many to a group of three or more, on average.'], ['herd_biggest', 'The biggest group seen in the year.'],
+    ['herd_splits', 'Groups of six or more that parted in two (each part three or more, and a quarter of the group or more) and stayed apart for two days or more.'],
+    ['herd_split_size', 'How big those groups were before they parted, on average.'], ['herd_joins', 'Times two groups that had been apart came together into one.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
   return C;
@@ -60,8 +90,9 @@ export function logColumns(kinds) {
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export function logYear(sim) {
   const L = sim.log, kinds = L.kinds, year = Math.round((sim.tick + 1) / TPY);
-  const stats = new Map(); for (const k of kinds) stats.set(k, { n: 0, young: 0, grown: 0, old: 0, m: new Float64Array(NT), s: new Float64Array(NT) });
-  for (const a of sim.animals) { const st = stats.get(a.k); if (!st) continue; st.n++; if (a.grow < 1) st.young++; else if (sim.tick - a.born > 0.75 * a.lifeSteps) st.old++; else st.grown++; for (let i = 0; i < NT; i++) { st.m[i] += a.g[i]; st.s[i] += a.g[i] * a.g[i]; } }
+  const stats = new Map(); for (const k of kinds) stats.set(k, { n: 0, young: 0, grown: 0, old: 0, females: 0, inGround: 0, grounds: 0, landless: 0, paired: 0, m: new Float64Array(NT), s: new Float64Array(NT) });
+  for (const a of sim.animals) { const st = stats.get(a.k); if (!st) continue; st.n++; if (a.grow < 1) st.young++; else if (sim.tick - a.born > 0.75 * a.lifeSteps) st.old++; else st.grown++; for (let i = 0; i < NT; i++) { st.m[i] += a.g[i]; st.s[i] += a.g[i] * a.g[i]; }
+    if (a.grow >= 1) { if (a.sex === 1) { st.females++; if (a.grp !== null) st.inGround++; } else { if (a.ground !== null) st.grounds++; else if (a.landless) st.landless++; if (a.partner !== null && a.partner.alive) st.paired++; } } }
   const mapLow = sim.mapDays ? sim.mapLow / sim.mapDays * 100 : 0, mapShrub = sim.mapDays ? sim.mapShrub / sim.mapDays * 100 : 0;
   for (const k of kinds) {
     const Y = sim.tally[k], st = stats.get(k), row = [year, SPECIES[k].id, st.n, st.young, st.grown, st.old, Y.eggs, Y.hatched];
@@ -72,7 +103,12 @@ export function logYear(sim) {
     const d = Y.days || 1, need = Y.need || 1;
     row.push(r3(Y.food / need), r3(Y.meatOwn / need), r3(Y.meatCarrion / need), r3(Y.hungryDays / d), r3(Y.sinceDrink / d), r3(mapLow), r3(mapShrub), r3(Y.lowHere / d * 100), r3(Y.shrubHere / d * 100), r3(Y.waterD / d), r3(Y.moved / d),
       Y.starving ? r3(Y.patchHere / Y.starving * 100) : 0, Y.starving ? r3(Y.patchLook / Y.starving * 100) : 0, Y.starving ? r3(Y.patchWalk / Y.starving * 100) : 0,
-      Y.matings, Y.matings ? r3(Y.waited / Y.matings) : 0, Y.ready ? r3(Y.readyNoMale / Y.ready) : 0, Y.ready ? r3(Y.readyBlocked / Y.ready) : 0, sim.mapDays ? r3(Y.nestDays / sim.mapDays) : 0, r3(Y.herdSum / d), Y.setOffs, Y.follows);
+      Y.matings, Y.matings ? r3(Y.waited / Y.matings) : 0, Y.ready ? r3(Y.readyNoMale / Y.ready) : 0, Y.ready ? r3(Y.readyBlocked / Y.ready) : 0, sim.mapDays ? r3(Y.nestDays / sim.mapDays) : 0, r3(Y.herdSum / d), Y.setOffs, Y.follows,
+      st.females, Y.clutches, Y.grewUp);
+    for (let b = 0; b < YBANDS.length; b++) for (let s = 0; s < YSOURCES.length; s++) row.push(Y.yNeed[b] > 0 ? r3(Y.yFood[b * YSOURCES.length + s] / Y.yNeed[b]) : 0);
+    row.push(Y.contests, Y.contestsShown, Y.contestsFought, Y.contestDeaths, st.grounds, st.inGround, st.landless, st.paired);
+    for (let c = 0; c < CALL_KEYS.length; c++) row.push(Y.calls[c]);
+    row.push(Y.wentToCall, Y.huntersToCall, Y.looks ? r3(Y.herdLooks / Y.looks) : 0, Y.herdLooks ? r3(Y.herdSizeSum / Y.herdLooks) : 0, Y.herdBiggest, Y.herdSplits, Y.herdSplits ? r3(Y.herdSplitSize / Y.herdSplits) : 0, Y.herdJoins);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }
     L.rows.push(row);
