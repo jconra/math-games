@@ -12,7 +12,7 @@ export const DEFAULTS = {
   crumble: { on: true, iters: 60, hard: 82, soft: 42, scree: 34, creep: 0.02, boulders: true, density: 0.5, size: 10, bigAtWall: true, facets: true, blocky: false, most: 60000 },
   lakes: { on: true, depth: 1.5, smallest: 0.0003, sea: 0, fillDry: 0 },
   colour: { on: true, green: 0.9, screeAmt: 0.8, flatPale: 0.8, noise: 0.6, wetLo: 7, siltGreen: 0.5, floorDark: 0.6, faceBands: 1, clump: 25, bench: 0, capOnly: true, paleAt: 0, topGreen: 0, blocks: 6, trees: true, treeDensity: 0.5, treeSize: 12, treesMost: 90000, scree: '#c08050', soil: '#b89060', grass: '#5f7d3c', plain: '#a89880' },
-  view: { mode: 0, sunAz: 150, sunEl: 40, exag: 1, strata: true, exposure: 1, sat: 1, mist: 0, mistTop: 0.4, warm: true, underCap: true, softLines: true, sideTex: true, softEdges: true, cracks: true, hardEdges: 0, bedSteps: 0 },
+  view: { mode: 0, sunAz: 150, sunEl: 40, exag: 1, strata: true, exposure: 1, sat: 1, mist: 0, mistTop: 0.4, warm: true, underCap: false, softLines: true, sideTex: true, softEdges: true, cracks: true, hardEdges: 0, bedSteps: 0 },
 };
 
 // (found by looking at the lab's pictures beside the reference pictures, rigs/erosion-1 in the notes)
@@ -192,3 +192,9 @@ PRESETS.push({ id: 'island-cliffs', name: 'Island cliffs', sketch: true, note: '
 // the thin teeth of the wall at the map's edge; Stone forest, 145 needles one or two cells wide, the tallest cut 31 m,
 // and the edge's teeth. Nothing wider than two cells is touched anywhere.)
 for (const p of PRESETS) merge(p.set, { shapes: { spikeOn: true } });
+
+// (The dark line under the cap is a tool, not for a finished land: the game's maker, 2026-12-06: "The line I didn't
+// like was the large black cap line that went around at the same height on everything. That's fine as a tool, but
+// not on the finished product." So it is off in every start, his own three too, and for new and random lands; the
+// switch stays under Light and beside the cap's settings. Settings pasted with it on keep it on.)
+for (const p of PRESETS) p.set.view = { ...(p.set.view || {}), underCap: false };

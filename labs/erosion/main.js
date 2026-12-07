@@ -11,7 +11,7 @@ import { makePipeline, STAGES } from './pipeline.js?v=9';
 import { makeView, VIEWS, perspective, lookDir, mul } from './view.js?v=7';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=10';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved } from './presets.js?v=11';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -320,6 +320,8 @@ function randomFill() {
     if (k === 'res' || k === 'world' || k === 'height' || k === 'view.exag' || k === 'rock.dip' || k === 'rock.dipDir') continue;
     // (no spikes on any random land: the limit stays on, at needles only)
     if (k === 'shapes.spikeOn') { set(k, true); continue; }
+    // (the dark line under the cap is a tool, not for a finished land: never on a random one)
+    if (k === 'view.underCap') { set(k, false); continue; }
     if (k === 'shapes.spike' || k === 'shapes.spikeWidth') { set(k, 0); continue; }
     if (Array.isArray(a)) set(k, a[Math.floor(R() * a.length)]);
     else if (a === 'toggle') set(k, R() < 0.5);
