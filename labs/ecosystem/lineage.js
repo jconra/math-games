@@ -15,7 +15,7 @@ const SAMPLE_MOST = 260;
 // what a gene's change is called in a name: [gene, when it is higher, when it is lower]
 const WORDS = [['size', 'Big', 'Small'], ['neck', 'Long-necked', 'Short-necked'], ['legs', 'Long-legged', 'Short-legged'], ['tail', 'Long-tailed', 'Short-tailed'], ['head', 'Big-headed', 'Small-headed'],
   ['light', 'Pale', 'Dark'], ['pattern', 'Striped', 'Plain'], ['armour', 'Armoured', 'Thin-skinned'], ['speed', 'Swift', 'Slow'], ['reach', 'Tall', 'Low'], ['nightSight', 'Night', 'Day'],
-  ['insulation', 'Shaggy', 'Sleek'], ['fat', 'Fat', 'Lean'], ['attack', 'Fierce', 'Mild'], ['boldness', 'Bold', 'Shy'], ['display', 'Showy', 'Drab'], ['intelligence', 'Clever', 'Simple'], ['herding', 'Herding', 'Lone']];
+  ['insulation', 'Shaggy', 'Sleek'], ['fat', 'Fat', 'Lean'], ['attack', 'Fierce', 'Mild'], ['boldness', 'Bold', 'Shy'], ['display', 'Showy', 'Drab'], ['intelligence', 'Clever', 'Simple'], ['herding', 'Herding', 'Lone'], ['defence', 'Protective', 'Careless']];
 const HUES = ['Red', 'Rust', 'Orange', 'Gold', 'Yellow', 'Green', 'Green', 'Teal', 'Blue', 'Blue', 'Violet', 'Purple', 'Purple'];
 export const hueName = (h) => HUES[Math.max(0, Math.min(12, Math.round(h * 12)))];
 

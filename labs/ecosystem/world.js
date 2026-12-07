@@ -118,6 +118,23 @@ export function makeWorld(seed, S) {
     dry, wet, pondsFull: true, share: [0.7, 0.7, 0.7, 0.7, 0.7], wetNow: 1,
     // (parasite eggs left on crowded ground, and sickness left in water: both filled in by health.js)
     dung: new Float32Array(N), germ: new Float32Array(N),
+    // SCENT TRAILS: what every animal leaves on the ground as it goes, plant eaters and hunters apart (behaviour.js lays
+    // it, fadeScent below thins it: gone in hours to a day, sooner when the rains wash it)
+    scentPrey: new Float32Array(N), scentHunt: new Float32Array(N),
+    fadeScent(keep) { const p = world.scentPrey, h = world.scentHunt; for (let c = 0; c < N; c++) { if (p[c] > 0) { p[c] *= keep; if (p[c] < 0.004) p[c] = 0; } if (h[c] > 0) { h[c] *= keep; if (h[c] < 0.004) h[c] = 0; } } },
+    // (the scent as a picture laid over the land: plant eaters' trails pale yellow, hunters' trails red)
+    paintScent(out) {
+      world.paint(out);
+      for (let c = 0; c < N; c++) {
+        // (a single animal's trail is faint beside a herd's: shown on a curve so both can be seen)
+        const o = c * 4, p = 1 - Math.exp(-world.scentPrey[c] * 4), h = 1 - Math.exp(-world.scentHunt[c] * 12);
+        let r = out[o] * 0.45, g = out[o + 1] * 0.45, b = out[o + 2] * 0.5;
+        r += (255 - r) * p * 0.9; g += (236 - g) * p * 0.9; b += (150 - b) * p * 0.9;
+        r += (255 - r) * h; g += (60 - g) * h; b += (50 - b) * h;
+        out[o] = r; out[o + 1] = g; out[o + 2] = b;
+      }
+      return out;
+    },
     cellAt: (x, y) => Math.max(0, Math.min(H - 1, (y / CELL) | 0)) * W + Math.max(0, Math.min(W - 1, (x / CELL) | 0)),
     isWater: (c) => { const t = type[c]; return t === DEEP || t === FORD || (t === POND && world.pondsFull); },
     // (the nearest water as things stand this season: .d[cell] how far in cells, .near[cell] which water cell)

@@ -54,6 +54,8 @@ export function makeSim(over) {
     const t = sim.tick;
     sim.light = lightAt(t); sim.heat = heatAt(t, S.world.seasons);
     if (t % GROW === 0) sim.world.grow(t, GROW / TPD);
+    // (scent fades: to half in `scentHalf` hours, sooner in the rains)
+    if (t % 4 === 0) sim.world.fadeScent(Math.pow(0.5, 4 / (sim.T.scentHalf / 24 * TPD) * (1 + sim.T.scentRain * sim.world.wetNow)));
     stepAnimals(sim);
     if (t % TPD === TPD - 1) healthDay(sim);
     if (t % TPY === TPY - 1) yearly(sim);

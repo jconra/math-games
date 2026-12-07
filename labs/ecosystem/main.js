@@ -35,7 +35,7 @@ if (Q.get('worker') === '0') {
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m);
 } else {
-  const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -70,7 +70,7 @@ function onMsg(m) {
     track();
   }
 }
-function newRun() { stale = false; st.tick = 0; post({ type: 'start', settings: S }); post({ type: 'speed', v: st.speed }); post({ type: 'pause', on: st.paused }); syncClock(); }
+function newRun() { stale = false; st.tick = 0; post({ type: 'start', settings: S }); post({ type: 'view', scent: view.colourBy === 'scent' }); post({ type: 'speed', v: st.speed }); post({ type: 'pause', on: st.paused }); syncClock(); }
 
 // ---- the strip along the top: pause, speed, the whole map ----
 const SPEEDS = [[1, '1×', 'A day in 4 seconds: slow enough to follow one animal.'], [2, '2×', 'A day in 2 seconds, a year in 40.'], [5, '5×', 'A year in 16 seconds.'],
@@ -83,8 +83,9 @@ clock.append(chip('Whole map', 'Fit the whole map on the screen (and stop follow
 // how the animals are coloured, and a way straight to the action
 const COLOURS = [['skin', 'own skin', 'Each animal in its own skin colour, from its genes: this is what shows a group drifting apart.'], ['species', 'species', 'Each animal in its species\' colour from the charts.'],
   ['doing', 'what it is doing', 'Green eating, blue drinking, violet resting, yellow fleeing, orange stalking, red chasing or fighting, pink mating, teal with its herd or mother.'],
-  ['hunger', 'hunger', 'Green well fed, through yellow, to red starving.'], ['health', 'health', 'Green sound, through yellow, to red badly hurt or sick.']];
-const colourB = chip('', '', () => { const i = (COLOURS.findIndex((c) => c[0] === view.colourBy) + 1) % COLOURS.length; view.colourBy = COLOURS[i][0]; syncColour(); });
+  ['hunger', 'hunger', 'Green well fed, through yellow, to red starving.'], ['health', 'health', 'Green sound, through yellow, to red badly hurt or sick.'],
+  ['scent', 'scent', 'The land goes dark and shows the scent on the ground: pale yellow where plant eaters have passed (brightest where a herd has just been), red where hunters have. Trails fade within a day. Watch a hungry hunter walk up a yellow trail.']];
+const colourB = chip('', '', () => { const i = (COLOURS.findIndex((c) => c[0] === view.colourBy) + 1) % COLOURS.length; view.colourBy = COLOURS[i][0]; post({ type: 'view', scent: view.colourBy === 'scent' }); syncColour(); });
 function syncColour() { const c = COLOURS.find((x) => x[0] === view.colourBy); colourB.textContent = 'Colours: ' + c[1]; colourB.title = c[2] + ' Press for the next way of colouring.'; }
 clock.append(colourB, chip('Watch a hunt', 'Jump to a hunter that is chasing or stalking right now and follow it (if none is, to a hunter).', watchHunt));
 view.lineStyle = (lin) => styleFor(lin).colour; syncColour();
@@ -160,15 +161,16 @@ builders.run = (body) => {
   sec.append(seedRow, row(again), note); body.append(sec);
   // ready-made starts: a few whole sets of settings to begin an experiment from
   const startsG = group('Ready-made starts', true, 'Each starts a new run with its own settings.');
-  const STARTS = [['As it comes', 'The four starting species with every steadier on.', {}],
-    ['No hunters', 'Only the two plant eaters: what the plants alone can hold.', { species: { raptor: { on: false }, tyrant: { on: false } } }],
+  const STARTS = [['As it comes', 'The six starting species with every steadier on.', {}],
+    ['The first four', 'Only round one\'s four: Runner, Three-horn, Raptor, Tyrant. The tyrant seldom lasts on these alone.', { species: { duckbill: { on: false }, domehead: { on: false } } }],
+    ['No hunters', 'Only the plant eaters: what the plants alone can hold.', { species: { raptor: { on: false }, tyrant: { on: false } } }],
     ['Cut-off banks', 'No river crossings and bigger random changes: the two banks drift apart and new species come sooner.', { world: { fords: 0 }, genetics: { mutation: 0.045, splitDistance: 0.05 } }],
     ['No steadiers', 'Refuges, resting hunters, herds and seasons all off: watch the swings.', { balance: { refuges: false, fullRest: false, herds: false }, world: { seasons: 0, rainMove: 0 } }],
     ['Everything', 'All fifteen species at once.', { species: Object.fromEntries(SPECIES.map((sp) => [sp.id, { on: true, n: Math.round(sp.start * (sp.on ? 1 : 0.6)) }])) }]];
   startsG.append(row(...STARTS.map(([label, tip, over2]) => chip(label, tip, () => { const keep = { seed: S.seed, world: { w: S.world.w, tall: S.world.tall } }; S = settingsWith(keep); S = settingsWith({ ...S, ...{} }); const o = clone(over2); S = settingsWith(mergeOver(keep, o)); T = tableWith(S.costs); newRun(); refreshAll(); }))));
   body.append(startsG);
   const gen = group('Genes', true, 'How the young take after their parents.');
-  gen.append(el('div', 'cw-note', 'A young animal takes each of its 36 genes as a mix of its two parents\' (anywhere between them) plus a small random change.'));
+  gen.append(el('div', 'cw-note', 'A young animal takes each of its ' + NG + ' genes as a mix of its two parents\' (anywhere between them) plus a small random change.'));
   const gsync = controls(gen, CONTROLS.genetics.items); body.append(gen);
   const keepG = group('These settings (copy to keep; paste and press Use)', false, 'Every setting of this run as text.'), ta = el('textarea'); ta.spellcheck = false; ta.rows = 5;
   keepG.append(ta, row(chip('Copy', 'Copy this run\'s settings as text.', () => { ta.value = JSON.stringify(S); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (_) { /* selected for a manual copy */ } }),
@@ -206,8 +208,8 @@ const num = (v) => v >= 100 ? Math.round(v).toLocaleString('en-US') : v >= 10 ? 
 function sheetOf(sp) {
   const b = bodyOf(genesOf(sp), T), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
   const eats = Object.keys(sp.eats).sort((a, c) => sp.eats[c] - sp.eats[a]).map((f) => foods[f]).join(', '), more = Object.keys(sp.stretch).map((f) => foods[f]).join(', ');
-  return 'Grown, it weighs ' + num(b.adult) + ' kg (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' food a day, and ' + num(b.walkDay) + ' more if it walks all day; flat out it burns '
-    + num(b.sprintStep / (b.rest / TPD)) + ' times its resting rate. Top speed ' + Math.round(b.kmh) + ' km/h. It grows up in ' + b.growYears.toFixed(1) + ' years and lives about ' + Math.round(b.lifeYears) + '. It lays ' + b.clutch.n + ' eggs at a time. '
+  return 'Grown, it weighs ' + num(b.adult) + ' kg (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' food a day, and ' + num(b.walkDay) + ' more if it walks all day; running flat out it burns '
+    + num(1 + b.sprintStep / (b.rest / TPD)) + ' times what it burns at rest. Top speed ' + Math.round(b.kmh) + ' km/h. It grows up in ' + b.growYears.toFixed(1) + ' years and lives about ' + Math.round(b.lifeYears) + '. It lays ' + b.clutch.n + ' eggs at a time. '
     + 'Full reserves last it ' + num(b.reserves / (b.rest + b.walkDay)) + ' days without food. It keeps ' + Math.round(b.attention * 100) + '% of its feeding time (the rest goes on watching, listening and sniffing). '
     + 'Eats: ' + eats + (more ? '; with a wider diet also ' + more : '') + '. Weapon: ' + WEAPONS[sp.weapon].name + '.';
 }
@@ -221,7 +223,7 @@ function traitBars(g) {
 }
 builders.species = (body) => {
   const sheets = [];
-  body.append(el('div', 'cw-note', 'A species is a starting value for each of the 29 traits, a diet, a weapon and a look. Every number below comes from those traits through the cost table.'));
+  body.append(el('div', 'cw-note', 'A species is a starting value for each of the ' + NT + ' traits, a diet, a weapon and a look. Every number below comes from those traits through the cost table.'));
   for (const sp of SPECIES) {
     const d = group(sp.name, false, sp.like + '. ' + sp.way); d.dataset.sp = sp.id;
     const sum = d.querySelector('summary'), count = el('span', 'sp-n'); sum.append(count);
@@ -321,7 +323,7 @@ function showCard() {
   const f = c.fam, fam = el('div', 'cw-note'); fam.textContent = 'Family: ' + (f.gen === 0 ? 'one of the first of this run' : 'generation ' + f.gen + ', mother #' + f.mom + ', father #' + f.dad) + (f.withMom ? '; still at its mother\'s side' : '')
     + (c.sex ? '; ' + f.kids + ' young hatched' + (f.young ? ', ' + f.young + ' still at her side' : '') + (f.eggs ? '; a nest of ' + f.eggs + ' eggs' : '') + (f.gravid ? '; carrying eggs' : '') : '') + (sp.meat ? '; ' + f.kills + ' kills' : '') + '.'; cardEl.append(fam);
   if (f.mom && f.gen > 0) cardEl.append(row(chip('Its mother', 'Watch its mother instead, if she is alive.', () => watchId(f.mom, following))));
-  const genes = group('Its genes', false, 'Its own 29 traits and 7 looks, each from 0 to 100. Hover a name for what the trait gives and costs.');
+  const genes = group('Its genes', false, 'Its own ' + NT + ' traits and 7 looks, each from 0 to 100. Hover a name for what the trait gives and costs.');
   genes.append(traitBars(c.genes)); const looks = el('div', 'tb'); looks.append(el('div', 'tb-kind', 'Looks'));
   LOOKS.forEach((t, i) => { const r = el('div', 'tb-row'); r.title = t[1] + ': ' + t[2]; const bar = el('span', 'tb-bar'), fl = el('i'); fl.style.width = pc(c.genes[NT + i]) + '%'; bar.append(fl); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(pc(c.genes[NT + i])))); looks.append(r); });
   genes.append(looks); genes.open = genesOpen; genes.addEventListener('toggle', () => { genesOpen = genes.open; }); cardEl.append(genes);

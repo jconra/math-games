@@ -86,6 +86,9 @@ function live(sim, a) {
     if (a.state === REST) { a.tired -= sim.restDown; if (a.tired < 0) a.tired = 0; } else a.tired += sim.tireUp;
   }
   if (a.wind > 1) a.wind = 1; if (a.tired > 1.3) a.tired = 1.3;
+  // it leaves its scent where it is: a hunter's on the hunters' trail, any other's on the plant eaters'; a bleeding,
+  // infected or sick animal smells stronger
+  { const w = sim.world, g = (a.eats & B_MEAT) !== 0 ? w.scentHunt : w.scentPrey, k = a.scentK * (1 + (a.bleed > 0 || a.wound > 0 ? T.scentHurt : 0) + (a.sick > 0 ? T.scentHurt * 0.5 : 0)); if (g[a.cell] < 40) g[a.cell] += k; }
   a.energy -= burn;
   if (a.energy <= 0) { a.energy = 0; a.health -= sim.starveStep; if (a.health <= 0) { die(sim, a, HUNGER); return; } }
   if (a.water <= 0) { a.water = 0; a.health -= sim.thirstStep; if (a.health <= 0) { die(sim, a, THIRST); return; } }
@@ -106,7 +109,7 @@ function foodAt(sim, a, c) {
 function eatHere(sim, a) {
   const w = sim.world, T = sim.T, c = a.fc, v = foodAt(sim, a, c), l = bestLayer;
   if (l < 0) return 0;
-  const amt = w.amt[l][c]; let kg = a.bite * a.attn * a.eatK * amt / (amt + (l === 3 ? T.halfFood * 0.15 : T.halfFood));
+  const amt = w.amt[l][c]; let kg = a.bite * a.attn * a.eatK * (sim.tick < a.wary ? 1 - T.waryTime : 1) * amt / (amt + (l === 3 ? T.halfFood * 0.15 : T.halfFood));
   if (kg > amt) kg = amt;
   w.amt[l][c] = amt - kg;
   gain(sim, a, kg * QUAL[l] * a.eff[l] * (l === 1 ? a.hShrub : l === 2 ? a.hHigh : l === 3 ? a.smallK : 1) * (l < 3 ? a.digest : ANIMAL_FOOD));
@@ -128,9 +131,10 @@ function think(sim, a) {
   if (a.sick > 0) { see *= 0.8; nose *= 0.8; }
   const e = a.energy / a.eMax, hunger = 1 - e;
   const st = a.state, hunting = st === STALK || st === CHASE, prevT = a.target;
-  const hunter = (a.eats & B_MEAT) !== 0, canHunt = hunter && tick >= a.cool && (!Bal.fullRest || e < T.huntBelow) && (a.wind > 0.5 || hunting);
-  // (a mother with young beside her counts as dangerous whatever could hurt THEM)
-  const myTough = a.dependents > 0 ? a.tough * 0.06 : a.tough;
+  // (it does not set out on a hunt too tired to finish it; once on one, it sees it through: see the weighing below)
+  const hunter = (a.eats & B_MEAT) !== 0, canHunt = hunter && tick >= a.cool && (!Bal.fullRest || e < T.huntBelow) && ((a.wind > 0.5 && a.tired < 0.85) || hunting);
+  // (a parent with young beside it, if it is one to defend them, counts as dangerous whatever could hurt THEM)
+  const myTough = a.dependents > 0 && g[G.defence] > 0.3 ? a.tough * 0.06 : a.tough;
   const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && a.dependents === 0 && tick - a.lastBred > T.breedGap * TPY && e > T.breedReserve;
   const packK = herds ? 1 + Math.min(3, a.herdN) * 0.7 * g[G.herding] * (0.5 + g[G.intelligence]) : 1;
   let R = see * 1.8; if (hear > R) R = hear; if (nose > R) R = nose; if (R < 60) R = 60; if (R > MAXR) R = MAXR;
@@ -181,11 +185,13 @@ function think(sim, a) {
     // a danger to it: a meat eater that could really hurt it
     if ((b.eats & B_MEAT) !== 0 && T.wound * b.strike / myTough * (b.herdN > 1 ? 2 : 1) > 0.035 && b.m > a.m * 0.02 && b.grow > 0.15) {
       const after = b.target === a && (b.state === CHASE || b.state === STALK || b.state === FIGHT);
-      const alert = (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]) * (after ? 1.5 : b.state === REST || b.state === FEED ? 0.45 : 1);
+      const alert = (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]) * (after ? 1.5 : b.state === REST || b.state === FEED ? 0.45 : 1) * (tick < a.wary ? 1.35 : 1);
       if (d < alert) { const u = (1 - d / alert) * (0.55 + 0.8 * g[G.caution]) + (after ? 0.45 : 0.2); if (u > threatU) { threatU = u; threat = b; threatD = d; } }
     }
     // (and so is anything that has turned on it to fight, whatever it eats: it keeps out of its reach)
-    else if (b.state === FIGHT && b.target === a && itsHit > 0.03 && d < 70) { const u = 0.5 + 0.5 * (1 - d / 70) + (itsHit > myHit ? 0.3 : 0); if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; } }
+    // (unless it is the stronger of the two: then it stands its ground, and if the other strikes it, it strikes back.
+    // That is what a fierce defence of young costs: a parent that turns on a hunter stronger than itself gets hurt)
+    else if (b.state === FIGHT && b.target === a && itsHit > 0.03 && d < 70) { if (a.health * a.strike / b.tough <= 1.3 * b.health * b.strike / a.tough) { const u = 0.5 + 0.5 * (1 - d / 70) + (itsHit > myHit ? 0.3 : 0); if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; } } }
     // (and it gives a wide berth to a bold, armed animal that would get the better of it, unless that is what it is hunting)
     else if (d < 50 && b !== prevT && itsHit > 0.08 && itsHit > myHit * 1.3 && b.grow >= 1 && b.g[G.boldness] > 0.5) { const u = 0.25 + 0.4 * (1 - d / 50); if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; } }
     // prey for it: can it catch it, can it bring it down, will it get hurt, is it worth it
@@ -197,7 +203,7 @@ function think(sim, a) {
       // (the weak are easier: a hurt animal goes down sooner and hits back less; young beside a mother who could hurt it are a risk)
       const hp = b.health < 0.25 ? 0.25 : b.health, kill = Math.min(1, myHit * packK * 5 / hp);
       let risk = fights ? Math.min(1.5, itsHit * 5 / packK * hp) : 0;
-      const mom = b.momRef; if (mom !== null && mom.alive && Math.abs(mom.x - b.x) + Math.abs(mom.y - b.y) < 70) risk += Math.min(1.5, T.wound * mom.strike / a.tough * 5 / packK) * (0.3 + mom.g[G.care]);
+      const mom = b.momRef; if (mom !== null && mom.alive && Math.abs(mom.x - b.x) + Math.abs(mom.y - b.y) < 70) risk += Math.min(1.5, T.wound * mom.strike / a.tough * 5 / packK) * (0.1 + 1.3 * mom.g[G.defence]);
       // (and so is a bold, armed herd around it: the more of them, the worse the odds)
       if (herds && b.herdN > 0 && b.g[G.boldness] > 0.45) risk += Math.min(1.2, b.herdN * 0.12) * Math.min(1, T.wound * b.strike * Math.pow(b.adult / b.m, 0.67) / a.tough * 5 / packK) * b.g[G.boldness];
       // (is it a meal worth the chase: for a pack, one that feeds the pack)
@@ -247,8 +253,10 @@ function think(sim, a) {
     // (and the very boldest stand even when they could have run: that is what boldness costs)
     // (it only turns on a hunter that is hunting, or one right on top of it or its young: a hunter resting or feeding at a distance is watched, not charged)
     const tt = threat.target, hunting = threat.state === CHASE || threat.state === STALK;
-    const pressing = (hunting && (tt === a || (tt !== null && tt.momRef === a) || threatD < 45)) || (threatD < (a.dependents > 0 ? 30 : 14) && threat.state !== REST && threat.state !== FEED && threat.state !== FLEE);
-    if (!turned && pressing && (adult || a.m > threat.m * 2) && myHit > 0.04 && (g[G.boldness] > 0.5 || a.dependents > 0) && (a.vtop * a.slow < threat.vtop * threat.slow * 1.15 || a.dependents > 0 || a.wind < 0.2 || g[G.boldness] > 0.75)) { stand = true; whyFear = a.dependents > 0 ? 9 : 8; if (threatD > 45) uFear *= 0.25; }
+    // (DEFENCE OF YOUNG, a gene of its own: how fiercely a parent with young at its side turns on a threat, and from how far)
+    const guard = a.dependents > 0 ? g[G.defence] : 0;
+    const pressing = (hunting && (tt === a || (tt !== null && tt.momRef === a && guard > 0.3) || threatD < 45)) || (threatD < (guard > 0.3 ? 14 + 50 * guard : 14) && threat.state !== REST && threat.state !== FEED && threat.state !== FLEE);
+    if (!turned && pressing && (adult || a.m > threat.m * 2) && myHit > 0.04 && (g[G.boldness] > 0.5 || guard > 0.3) && (a.vtop * a.slow < threat.vtop * threat.slow * 1.15 || guard > 0.3 || a.wind < 0.2 || g[G.boldness] > 0.75)) { stand = true; whyFear = guard > 0.3 ? 9 : 8; if (threatD > (guard > 0.3 ? Math.max(45, 14 + 50 * guard) : 45)) uFear *= 0.25; }
     else if (!pressing && !turned && uFear > 0.3 && g[G.boldness] > 0.5 && myHit > 0.04) uFear = 0.3;
   } else if (a.hitBy !== null && a.hitBy.alive && tick - a.hitAt < 6 && a.hitBy.lin !== a.lin) {
     // (struck by something that is no hunter of its kind: it hits back if it can win, else it runs)
@@ -256,7 +264,9 @@ function think(sim, a) {
     stand = g[G.boldness] > 0.4 && a.health * a.strike / threat.tough > 1.3 * threat.health * threat.strike / a.tough; whyFear = 8;
   } else if (runner !== null && rng.next() < g[G.herding]) { uFear = 0.5; whyFear = 7; }
   if (defend !== null && threat === null && adult && g[G.boldness] > 0.5 && T.wound * a.strike / defend.tough > 0.04) { threat = defend; threatD = Math.hypot(defend.x - x, defend.y - y); stand = true; whyFear = 21; uFear = 0.6 * g[G.boldness]; }
-  const dry = 1 - (a.water < 0 ? 0 : a.water), uThirst = dry * dry * 1.3;
+  const dry = 1 - (a.water < 0 ? 0 : a.water); let uThirst = dry * dry * 1.3;
+  // (it sets out for water in time: the farther off the water is, the sooner, so that it arrives before it is dry)
+  if (cellsToWater > 2 && wd.near[a.cell] >= 0 && cellsToWater * CELL / (a.walk + 0.3 * (a.vtop - a.walk)) * 1.5 + TPD * 0.5 > a.water / (a.wUse * 1.3) && uThirst < 0.9) uThirst = 0.9;
   const sightBest = a.seeD > a.seeN ? a.seeD : a.seeN, sightNow = a.seeD * light + a.seeN * (1 - light), sleepy = sightNow < 0.45 * sightBest;
   const hot = (sim.heat > 0 ? sim.heat : 0) * a.heat;
   let uRest = a.tired * a.tired * 0.9 + (sleepy ? (a.tired > 0.25 ? 0.3 : 0.1) : 0) + (hot > 0.45 ? hot - 0.45 : 0), whyRest = hot > 0.45 && hot - 0.45 > a.tired * 0.5 ? 5 : sleepy && a.tired < 0.75 ? 4 : 3;
@@ -282,6 +292,8 @@ function think(sim, a) {
     else if (Math.abs(a.homeX - x) + Math.abs(a.homeY - y) > 120) uHerd = g[G.herding] * 0.3;
   }
   const uRival = rival !== null && e > 0.3 ? 0.3 + 0.4 * g[G.territory] : 0;
+  // (a hunter's scent on the ground where it stands, if its nose is good enough to catch it, makes it wary for a while)
+  if (Bal.scent && !hunter && w.scentHunt[a.cell] * (0.15 + g[G.smell]) > T.scentWary) a.wary = tick + 12;
   a.uFear = uFear; a.uThirst = uThirst; a.uHunger = uHunger; a.uRest = uRest; a.uMate = uMate;
 
   // -- the most urgent wins (what it is already doing gets a little extra, so it does not dither) --
@@ -290,7 +302,8 @@ function think(sim, a) {
   v = uFear + (st === FLEE || st === FIGHT ? keep : 0); if (v > u && v > 0.2) { u = v; ch = 1; }
   v = uThirst + (st === TO_WATER || st === DRINK ? keep * 2 : 0); if (v > u) { u = v; ch = 2; }
   v = uRest + (st === REST ? keep * 2 : 0); if (v > u) { u = v; ch = 3; }
-  v = uHunger + (st === CHASE ? 0.4 : st === GRAZE || st === TO_FOOD || st === FEED || st === STALK || st === FISHING ? keep : 0); if (v > u) { u = v; ch = 4; }
+  // (a hunter on a stalk or a chase does not lie down for a nap in the middle of it)
+  v = uHunger + (hunting && prey !== null ? 0.4 : st === GRAZE || st === TO_FOOD || st === FEED || st === FISHING ? keep : 0); if (v > u) { u = v; ch = 4; }
   v = uMate + (st === COURT ? keep : 0); if (v > u) { u = v; ch = 5; }
   v = uKin; if (v > u) { u = v; ch = 6; }
   v = uHerd; if (v > u) { u = v; ch = 7; }
@@ -400,7 +413,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
   a.state = SEEK; a.why = hunter ? 28 : 17;
   const near = wd.near[a.cell];
   if (hunter && a.memFx >= 0 && tick - a.memFt < TPD * (2 + 20 * g[G.memory]) && Math.abs(a.memFx - a.x) + Math.abs(a.memFy - a.y) > 60) { roam(sim, a, a.memFx, a.memFy, 90); a.why = 24; a.memFt -= TPD * 2; }
-  else if (hunter && scent(sim, a, nose)) { a.why = 29; if (hunger > 0.4) a.pace = TROT; a.thinkAt = tick + 8; return; }
+  else if (hunter && (sim.S.balance.scent ? trail(sim, a, nose) : scent(sim, a, nose))) { a.why = 29; if (hunger > 0.4) a.pace = TROT; a.thinkAt = tick + (sim.S.balance.scent ? 4 : 8); return; }
   else if (hunter && near >= 0 && cellsToWater > 4 && rng.next() < 0.5) roam(sim, a, (near % w.W + 0.5) * CELL, (((near / w.W) | 0) + 0.5) * CELL, 80);
   // (a lone hunter ranges far, and farther the hungrier it is; a pack keeps to its own ground and stays together)
   else roam(sim, a, a.x * 0.7 + a.homeX * 0.3, a.y * 0.7 + a.homeY * 0.3, hunter ? 260 + (1 - g[G.herding]) * (300 + 400 * hunger) : 260);
@@ -409,6 +422,25 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
 }
 // (a hunter with nothing in sight follows its nose: the fouled ground where herds have been feeding carries far, and
 // a keener nose reads it from farther; it heads for the strongest scent within reach)
+// SCENT TRAILS (with the switch on): a hungry hunter with nothing in sight reads the plant eaters' scent in the cells
+// round it, as far as its nose reaches, and heads for the strongest, which is the freshest: step by step that takes it
+// up a trail to whoever laid it. A poorer nose needs a stronger scent to notice it at all.
+function trail(sim, a, nose) {
+  const w = sim.world, rng = sim.rng, cx = a.cell % w.W, cy = (a.cell / w.W) | 0, sc = w.scentPrey, T = sim.T;
+  const faint = T.scentFaint / (0.15 + a.g[G.smell]), reach = Math.max(1, Math.min(8, Math.round(nose / CELL)));
+  let best = sc[a.cell] * 1.15 + faint, bc = -1;
+  for (let ring = 1; ring <= reach; ring += ring < 2 ? 1 : 2) {
+    const n = ring === 1 ? 8 : 16;
+    for (let k = 0; k < n; k++) {
+      const nx = cx + (ring === 1 ? DX[k] : Math.round(DX16[k] * ring)), ny = cy + (ring === 1 ? DY[k] : Math.round(DY16[k] * ring)); if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue;
+      const nc = ny * w.W + nx; if (w.type[nc] === DEEP || (w.bank[nc] !== a.bank && a.bank !== 2 && w.bank[nc] !== 2 && !a.flies)) continue;
+      const v = sc[nc] * (0.9 + 0.2 * rng.next()); if (v > best) { best = v; bc = nc; }
+    }
+  }
+  if (bc < 0) return false;
+  a.tx = (bc % w.W + 0.5) * CELL; a.ty = (((bc / w.W) | 0) + 0.5) * CELL; a.pace = WALK; return true;
+}
+// (with the Scent trails switch off: the fouled ground where herds have stayed for days is all a hunter smells)
 function scent(sim, a, nose) {
   const w = sim.world, rng = sim.rng, cx = a.cell % w.W, cy = (a.cell / w.W) | 0, dung = w.dung;
   let best = dung[a.cell] * 1.3 + 0.6, bc = -1;
@@ -520,7 +552,7 @@ function act(sim, a) {
       // (it stands and faces the danger, striking when it comes in reach; for its young or a herd mate it charges)
       if (p.state === FLEE && p.threat === a) { stop(a); a.thinkAt = tick; }   // (it does not strike one that is running from it)
       else if (d < a.reachD + p.reachD * 0.5 + 1) { a.h = Math.atan2(dy, dx); stop(a); strike(sim, a, p); }
-      else if ((a.why === 9 || a.why === 21) && d < 70) steer(sim, a, Math.atan2(dy, dx), 1.6, d); else { stop(a); a.h = Math.atan2(dy, dx); }
+      else if ((a.why === 9 && d < 20 + 80 * a.g[G.defence]) || (a.why === 21 && d < 70)) steer(sim, a, Math.atan2(dy, dx), 1.6, d); else { stop(a); a.h = Math.atan2(dy, dx); }
       break;
     }
     case FEED: {

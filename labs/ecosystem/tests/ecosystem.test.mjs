@@ -10,7 +10,7 @@ import { SPECIES, genesOf } from '../species.js';
 import { founder, inherit, distance } from '../genetics.js';
 import { tableWith } from '../costs.js';
 import * as C from '../costs.js';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE } from '../animals.js';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js';
 import { CAUSES } from '../behaviour.js';
 import { kindIndex } from '../species.js';
 import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js';
@@ -89,10 +89,10 @@ test('founders start within their species\' spread; gene distance is 0 for twins
   const a = new Float32Array(NG).fill(0.4), b = new Float32Array(NG).fill(0.5);
   assert.equal(distance(a, a), 0); assert.ok(Math.abs(distance(a, b) - 0.1) < 1e-6); assert.equal(distance(a, b), distance(b, a));
 });
-test('every species is a full record: 29 traits, a diet, a weapon, a look; four start switched on', () => {
-  assert.equal(TRAITS.length, 29); assert.ok(SPECIES.length >= 12 && SPECIES.length <= 24);
-  assert.deepEqual(SPECIES.filter((s) => s.on).map((s) => s.id), ['runner', 'horned', 'raptor', 'tyrant']);
-  for (const s of SPECIES) { assert.equal(s.g.length, 29); assert.equal(s.look.length, 7); assert.ok(Object.keys(s.eats).length > 0); for (const v of s.g) assert.ok(v >= 0 && v <= 1); }
+test('every species is a full record: 30 traits, a diet, a weapon, a look; six start switched on', () => {
+  assert.equal(TRAITS.length, 30); assert.ok(SPECIES.length >= 12 && SPECIES.length <= 24);
+  assert.deepEqual(SPECIES.filter((s) => s.on).map((s) => s.id), ['runner', 'horned', 'raptor', 'tyrant', 'duckbill', 'domehead']);
+  for (const s of SPECIES) { assert.equal(s.g.length, 30); assert.equal(s.look.length, 7); assert.ok(Object.keys(s.eats).length > 0); for (const v of s.g) assert.ok(v >= 0 && v <= 1); }
 });
 
 // ---------------------------------------------------------------- the cost rules ----
@@ -161,7 +161,7 @@ for (const [name, off, check, own] of RULES) {
 }
 test('every trait has at least one cost rule checked above (or one in behaviour, checked further down)', () => {
   const said = RULES.map((r) => r[2].toString()).join(' ');
-  const elsewhere = ['size', 'boldness', 'herding', 'growTime'];   // size: the first two rules; growTime: its own length; boldness and herding: behaviour and sickness
+  const elsewhere = ['size', 'boldness', 'herding', 'growTime', 'defence'];   // defence: its cost is the blows a parent takes, checked under behaviour   // size: the first two rules; growTime: its own length; boldness and herding: behaviour and sickness
   for (const t of TRAITS) assert.ok(said.includes("'" + t[0] + "'") || elsewhere.includes(t[0]), 'no cost rule for ' + t[0]);
 });
 test('what a slow grower pays: longer growing up; what a real body does: fastest near 100 kg, giants slower', () => {
@@ -244,6 +244,21 @@ test('a full hunter rests instead of hunting (and hunts when the switch is off)'
   };
   assert.equal(tries(true), false); assert.equal(tries(false), true);
 });
+test('a hunter on a stalk does not lie down for a nap, and one too tired does not set out', () => {
+  const stalks = (tired, already) => {
+    const sim = stage(), [x, y] = landSpot(sim, 6), rap = put(sim, 'raptor', x, y), young = put(sim, 'runner', x + 60, y, 0.2);
+    rap.energy = rap.eMax * 0.3; rap.water = 1; rap.tired = tired; young.energy = young.eMax;
+    if (already) { rap.state = STALK; rap.target = young; rap.until = sim.tick + 70; }
+    sim.step(); sim.step(); return rap.state === STALK || rap.state === CHASE;
+  };
+  assert.equal(stalks(1.0, true), true, 'tired but already stalking: it carries on');
+  assert.equal(stalks(1.0, false), false, 'too tired to set out');
+  assert.equal(stalks(0.2, false), true, 'fresh: it sets out');
+});
+test('an animal far from water sets out for it sooner than one that has water close by', () => {
+  const goes = (cells) => { const sim = stage(), [x, y] = landSpot(sim, cells), a = put(sim, 'horned', x, y, 1, { set: { water: 0.5 } }); a.energy = a.eMax; a.tired = 0; run(sim, 6); return a.state === TO_WATER; };
+  assert.equal(goes(20), true, 'twenty cells off, half dry: it goes now'); assert.equal(goes(3), false, 'three cells off, half dry: no hurry');
+});
 test('two fed adults breed: a nest of eggs, then young whose genes lie between their parents\' (give or take the random change)', () => {
   const sim = stage({ genetics: { mutation: 0.01, lookMutation: 1 } }), [x, y] = landSpot(sim, 3);
   const mum = put(sim, 'runner', x, y, 1, { genes: { size: 0.66, speed: 0.95 }, set: { sex: 1 } }), dad = put(sim, 'runner', x + 20, y, 1, { genes: { size: 0.62, speed: 0.8 }, set: { sex: 0 } });
@@ -260,6 +275,17 @@ test('boldness costs injuries: a bold animal takes the blows a timid one runs fr
     let hits = 0, last = prey.hitAt; run(sim, 50, () => { if (prey.hitAt !== last) { hits++; last = prey.hitAt; } return !prey.alive; }); return hits + (prey.alive ? 0 : 5);
   };
   assert.ok(blows(0.95) > blows(0.05), `bold ${blows(0.95)} blows, timid ${blows(0.05)}`);
+});
+test('defence of young is a gene: a fierce parent turns on a hunter near its young and takes the blows; a meek one runs; a hunter thinks twice', () => {
+  const scene = (defence) => {
+    const sim = stage(), [x, y] = landSpot(sim, 6), mum = put(sim, 'domehead', x, y, 1, { genes: { defence, boldness: 0.2, attack: 0.8 }, set: { sex: 1 } }), calf = put(sim, 'domehead', x + 8, y, 0.08), hunter = put(sim, 'midhunter', x + 55, y);
+    calf.momRef = mum; mum.dependents = 1; calf.born = sim.tick; mum.careSteps = 1e9; hunter.energy = hunter.eMax * 0.2; hunter.water = 1; mum.energy = mum.eMax; calf.energy = calf.eMax;
+    let stood = false, hits = 0, last = mum.hitAt; run(sim, 45, () => { stood = stood || (mum.state === FIGHT && mum.why === 9); if (mum.hitAt !== last) { hits++; last = mum.hitAt; } return !mum.alive; });
+    return { stood, cost: hits + (mum.alive ? 0 : 5) + (1 - mum.health) };
+  };
+  const fierce = scene(0.95), meek = scene(0.05);
+  assert.equal(fierce.stood, true, 'the fierce parent stands for its young'); assert.equal(meek.stood, false, 'the meek one does not');
+  assert.ok(fierce.cost > meek.cost, `and pays for it: blows and health lost ${fierce.cost.toFixed(2)} against ${meek.cost.toFixed(2)}`);
 });
 test('young stay by a caring mother and take a share of her meals', () => {
   const sim = stage(), [x, y] = landSpot(sim, 3), mum = put(sim, 'horned', x, y, 1, { set: { sex: 1 } }), calf = put(sim, 'horned', x + 10, y, 0.05);
@@ -329,6 +355,40 @@ test('parasites build up on crowded ground, take a share of every meal, and immu
   const sim = stage(), a = put(sim, 'runner', 500, 500); a.worms = 1; hold(sim, a); assert.ok(Math.abs(a.slow - (1 - sim.T.wormSlow)) < 1e-6, 'and slows its host');
 });
 
+// ---------------------------------------------------------------- scent trails ----
+test('every animal leaves scent where it goes: hunters on one trail, the rest on the other; more from a big body and from the hurt', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 4), w = sim.world, run1 = put(sim, 'runner', x, y), horn = put(sim, 'horned', x + 200, y), rap = put(sim, 'raptor', x, y + 200);
+  for (const a of [run1, horn, rap]) { a.energy = a.eMax; a.water = 1; a.tired = 0; }
+  const cells = [run1, horn, rap].map((a) => a.cell); sim.step();
+  assert.ok(w.scentPrey[cells[0]] > 0 && w.scentPrey[cells[1]] > w.scentPrey[cells[0]] * 2, 'the three-horn smells stronger than the runner');
+  assert.ok(w.scentHunt[cells[2]] > 0 && w.scentPrey[cells[2]] === 0 && w.scentHunt[cells[0]] === 0, 'the raptor\'s scent is on the hunters\' trail only');
+  const one = (hurt) => { const s2 = stage(), a = put(s2, 'runner', x, y); a.energy = a.eMax; a.water = 1; if (hurt) injure(s2, a, 'bleed', 0.2); const c = a.cell; s2.step(); return s2.world.scentPrey[c]; };
+  assert.ok(one(true) > one(false) * 2, 'a bleeding animal leaves more');
+});
+test('a trail fades to half in the hours the table says, and faster in the rains', () => {
+  const left = (rain) => { const sim = stage({ costs: { scentRain: rain, scentHalf: 8 } }), c = sim.world.cellAt(...landSpot(sim, 9)); sim.world.scentPrey[c] = 1; run(sim, 12); return sim.world.scentPrey[c]; };
+  const dry = left(0), wet = left(1);
+  assert.ok(Math.abs(dry - Math.pow(0.5, 12 / (8 / 24 * 40))) < 0.02, 'after 12 steps of a 13.3-step half-life: ' + dry.toFixed(3)); assert.ok(wet < dry * 0.75, 'rain: ' + wet.toFixed(3));
+  const sim = stage(), c = sim.world.cellAt(...landSpot(sim, 9)); sim.world.scentPrey[c] = 1; run(sim, 40 * 3); assert.equal(sim.world.scentPrey[c], 0, 'gone within three days');
+});
+test('a hungry hunter with nothing in sight follows a trail to its fresher end; with the switch off it does not', () => {
+  const nearest = (scent) => {
+    const sim = stage({ balance: { scent } }), w = sim.world, [x, y] = landSpot(sim, 12), rap = put(sim, 'raptor', x, y); rap.energy = rap.eMax * 0.2; rap.water = 1; rap.tired = 0;
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), endX = (cx + 14.5) * CELL, endY = (cy + 0.5) * CELL; let best = 1e9;
+    for (let i = 0; i < 80; i++) { for (let k = 0; k <= 14; k++) w.scentPrey[cy * w.W + cx + k] = 0.3 + 0.15 * k; rap.energy = rap.eMax * 0.2; rap.water = 1; rap.tired = 0; sim.step(); best = Math.min(best, Math.hypot(rap.x - endX, rap.y - endY)); }
+    return best;
+  };
+  const on = nearest(true), off = nearest(false);
+  assert.ok(on < 45, 'with trails it reaches the fresh end: ' + on.toFixed(0)); assert.ok(off > 120, 'without it does not: ' + off.toFixed(0));
+});
+test('a plant eater with a good nose grows wary on a hunter\'s trail (a poor nose does not), watches from farther, and feeds less', () => {
+  const wary = (smell) => { const sim = stage(), [x, y] = landSpot(sim, 3), a = put(sim, 'runner', x, y, 1, { genes: { smell } }); a.energy = a.eMax * 0.5; a.water = 1; sim.world.scentHunt[a.cell] = 0.5; sim.step(); sim.step(); return a.wary > sim.tick; };
+  assert.equal(wary(0.9), true); assert.equal(wary(0.02), false);
+  const fed = (reek) => { const sim = stage(), [x, y] = landSpot(sim, 3), a = put(sim, 'runner', x, y, 1, { genes: { smell: 0.9 }, set: { water: 1 } }); a.energy = a.eMax * 0.3; a.tired = 0; const e0 = a.energy;
+    for (let i = 0; i < 12; i++) { if (reek) for (let c = 0; c < sim.world.N; c++) sim.world.scentHunt[c] = 0.5; sim.step(); } return a.energy - e0; };
+  assert.ok(fed(true) < fed(false) * 0.95, `on a hunter's trail it gained ${fed(true).toFixed(1)}, off it ${fed(false).toFixed(1)}`);
+});
+
 // ---------------------------------------------------------------- new species ----
 // (a species in two groups: `n` animals around each of two gene sets, placed where the scene says)
 function twoHerds(sim, n, shift, placeA, placeB, tight = 0.012) {
@@ -366,7 +426,7 @@ test('distance keeps groups apart, and so does one of them going over to the nig
 });
 test('the yearly look records every species\' average and spread for each gene', () => {
   const sim = makeSim({ seed: 4, world: { w: 96 } }), t = sim.hist.traits;
-  assert.equal(sim.hist.years, 1); assert.equal(t.length, 4); assert.equal(t[0].rows[0].length, NG * 2);
+  assert.equal(sim.hist.years, 1); assert.equal(t.length, 6); assert.equal(t[0].rows[0].length, NG * 2);
   assert.ok(Math.abs(t[0].rows[0][G.speed] - SPECIES[0].g[G.speed]) < 0.01, 'the runners\' average speed gene is their species\''); assert.ok(t[0].rows[0][NG + G.speed] > 0.005 && t[0].rows[0][NG + G.speed] < 0.03, 'with the starting spread');
 });
 
