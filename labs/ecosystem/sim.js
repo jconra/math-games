@@ -11,6 +11,7 @@ import { populate, fitGenes, pack, STRIDE } from './animals.js?v=10';
 import { makeGrid, rates, stepAnimals } from './behaviour.js?v=10';
 import { healthDay } from './health.js?v=10';
 import { yearly } from './lineage.js?v=10';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=10';
 
 export const SAMPLE = 20;   // steps between the charts' samples: twice a day
 const GROW = 8;             // plants regrow every this many steps: five times a day
@@ -28,7 +29,7 @@ export function makeSim(over) {
     // (traits: for each species, one row a year: the average of each of the 36 genes, then the spread of each)
     hist: { every: SAMPLE, perYear: TPY, n: 0, plants: [[], [], []], pop: [], years: 0, traits: [] },
     // the run log (runlog.js): this year's counts for each kind, and a row a year for each kind
-    tally: [], log: { kinds: [], cols: [], rows: [] }, mapLow: 0, mapShrub: 0, mapDays: 0,
+    tally: [], log: { kinds: [], cols: [], rows: [] }, mapLow: 0, mapShrub: 0, mapDays: 0, herdWatch: makeHerdWatch(),
   };
   sim.addLine = (k, parent, name, base) => {
     const id = sim.lines.length;
@@ -62,6 +63,7 @@ export function makeSim(over) {
     stepAnimals(sim);
     if (t % TPD === TPD - 1) healthDay(sim);
     if (t % TPD === 0) { sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
+    if (t % HERD_EVERY === HERD_EVERY - 1) watchHerds(sim);
     if (t % TPY === TPY - 1) { yearly(sim); logYear(sim); }
     if (t % SAMPLE === 0) sim.sample();
     sim.tick = t + 1;

@@ -13,7 +13,7 @@ import { TPD, TPY, CELL, DEEP, FORD, POND, LOW, FISH } from './world.js?v=10';
 import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING } from './animals.js?v=10';
 import { inherit, distance } from './genetics.js?v=10';
 import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=10';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER } from './runlog.js?v=10';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf } from './runlog.js?v=10';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -125,8 +125,9 @@ function eatHere(sim, a) {
 }
 // (food reaches its reserves, less the share a caring parent passes to its young, less what its parasites take)
 // (WATER FROM FOOD: the food that keeps a resting body going for a day carries `wet` of that day's water with it)
-function gain(sim, a, food, wet) {
+function gain(sim, a, food, wet, src = SRC_OWN) {
   sim.tally[a.k].food += food;
+  if (a.grow < 1) sim.tally[a.k].yFood[bandOf(a.grow) * YSOURCES.length + src] += food;
   if (wet > 0 && a.water < 1) { a.water += food / a.restStep * a.wUse * wet; if (a.water > 1) a.water = 1; }
   if (a.worms > 0) food *= 1 - sim.T.wormShare * a.worms;
   if (a.dependents > 0) { const give = food * a.careGive; a.milk += give; food -= give; }
@@ -633,7 +634,7 @@ function act(sim, a) {
       if (c === null || c.meat < 1 || a.energy >= a.eMax * 0.985) { a.thinkAt = tick; a.state = IDLE; break; }
       let kg = a.bite * T.meatBite * a.eatK; if (kg > c.meat) kg = c.meat; c.meat -= kg;
       const e = c.by === a.lin && a.eff[6] > a.eff[5] ? a.eff[6] : a.eff[5];
-      gain(sim, a, kg * T.meatValue * e * ANIMAL_FOOD, wetMeat); feedAt(sim, a, c); c.open = true;
+      gain(sim, a, kg * T.meatValue * e * ANIMAL_FOOD, wetMeat, c.by === a.lin ? SRC_KILLS : SRC_CARCASS); feedAt(sim, a, c); c.open = true;
       if (c.by === a.lin) sim.tally[a.k].meatOwn += kg * T.meatValue * e * ANIMAL_FOOD; else sim.tally[a.k].meatCarrion += kg * T.meatValue * e * ANIMAL_FOOD;
       break;
     }
@@ -644,7 +645,7 @@ function act(sim, a) {
     }
   }
   // (young at their mother's side are passed their share of what she has eaten)
-  if (a.momRef !== null && a.momRef.milk > 0 && a.energy < a.eMax) { const m = a.momRef; if (Math.abs(m.x - a.x) + Math.abs(m.y - a.y) < 60) { let t = m.milk * 0.25; if (t > a.eMax - a.energy) t = a.eMax - a.energy; a.energy += t; m.milk -= t;
+  if (a.momRef !== null && a.momRef.milk > 0 && a.energy < a.eMax) { const m = a.momRef; if (Math.abs(m.x - a.x) + Math.abs(m.y - a.y) < 60) { let t = m.milk * 0.25; if (t > a.eMax - a.energy) t = a.eMax - a.energy; a.energy += t; m.milk -= t; sim.tally[a.k].yFood[bandOf(a.grow) * YSOURCES.length + SRC_MOTHER] += t;
     // (and with the food comes its water: meat from a hunter, plants from a plant eater)
     const wet = (m.eats & B_MEAT) !== 0 ? wetMeat : WET[0]; if (wet > 0 && a.water < 1) { a.water += t / a.restStep * a.wUse * wet; if (a.water > 1) a.water = 1; } } }
 }
@@ -681,6 +682,7 @@ function contest(sim, a, b) {
   const pa = a.strike * (0.5 + a.g[G.boldness]) * a.health * (0.7 + 0.6 * rng.next()), pb = b.strike * (0.5 + b.g[G.boldness]) * b.health * (0.7 + 0.6 * rng.next());
   const win = pa >= pb ? a : b, lose = pa >= pb ? b : a;
   a.energy -= a.restStep * 8; b.energy -= b.restStep * 8;
+  { const Y = sim.tally[a.k]; Y.contests++; Y.contestsFought++; } a.contestAt = b.contestAt = tick;
   onBlow(sim, win, lose, 0.03, true);
   lose.state = FLEE; lose.threat = win; lose.target = null; lose.why = 20; lose.thinkAt = tick + 14;
   const dx = lose.x - win.homeX, dy = lose.y - win.homeY, d = Math.hypot(dx, dy) || 1;
@@ -702,7 +704,7 @@ function layNest(sim, a) {
   a.energy -= pay; a.gravid = 0;
   const nest = { x: a.x, y: a.y, cell: a.cell, bank: a.bank, lin: a.lin, k: a.k, n, each: c.each, momG: a.g, dadG: a.mate ? a.mate.g : a.g, mom: a, momId: a.id, dadId: a.mate ? a.mate.id : 0,
     laid: sim.tick, hatchAt: sim.tick + Math.round(T.incubateDays * TPD), gen: a.gen + 1, alive: true };
-  a.mate = null; a.nest = nest; sim.nests.push(nest); sim.lines[a.lin].eggs += n; sim.tally[a.k].eggs += n;
+  a.mate = null; a.nest = nest; sim.nests.push(nest); sim.lines[a.lin].eggs += n; sim.tally[a.k].eggs += n; sim.tally[a.k].clutches++;
 }
 function stepNests(sim) {
   const N = sim.nests, T = sim.T, tick = sim.tick, rng = sim.rng; let dead = 0;
@@ -769,7 +771,7 @@ function daily(sim, a) {
   const T = sim.T, tick = sim.tick, rng = sim.rng, g = a.g, e = a.energy / a.eMax;
   // (the run log: where it stood today, how far it walked, how long since it drank, whether it is going hungry)
   { const Y = sim.tally[a.k], w = sim.world, c = a.cell, wdv = w.water().d[c];
-    Y.days++; Y.herdSum += a.herdN; Y.need += a.restStep * TPD; Y.sinceDrink += (tick - a.drankAt) / TPD; Y.moved += a.odo; a.odo = 0; if (wdv < 1e6) Y.waterD += wdv * CELL;
+    Y.days++; Y.herdSum += a.herdN; Y.need += a.restStep * TPD; if (a.grow < 1) Y.yNeed[bandOf(a.grow)] += a.restStep * TPD; Y.sinceDrink += (tick - a.drankAt) / TPD; Y.moved += a.odo; a.odo = 0; if (wdv < 1e6) Y.waterD += wdv * CELL;
     if (w.cap[0][c] > 0) Y.lowHere += w.amt[0][c] / w.cap[0][c]; if (w.cap[1][c] > 0) Y.shrubHere += w.amt[1][c] / w.cap[1][c];
     if (e < 0.3) { Y.hungryDays++; if ((a.eats & B_MEAT) === 0 && (a.id & 3) === 0) richNear(sim, a, Y); } }
   if (a.grow < 1) {
@@ -795,6 +797,7 @@ function daily(sim, a) {
 function grownUp(sim, a) {
   const g = a.g, rng = sim.rng, w = sim.world, tick = sim.tick;
   if (a.momRef !== null) { a.momRef.dependents--; a.momRef = null; }
+  sim.tally[a.k].grewUp++;
   if (rng.next() < g[G.herding] * 0.9 && sim.S.balance.herds) return;
   const cross = sim.S.world.river && w.fordRows.length > 0 && a.bank !== 2 && rng.next() < sim.S.balance.crossing;
   if (cross) {
@@ -818,6 +821,8 @@ export function die(sim, a, cause) {
   if (!a.alive) return null;
   a.alive = false; a.cause = cause; stop(a);
   const ln = sim.lines[a.lin]; ln.deaths[cause]++; if (a.grow < 1) { ln.diedYoung++; ln.deathsYoung[cause]++; }
+  // (the run log: a grown male killed in a contest, or bleeding to death or dying of an infected wound soon after one)
+  if (a.sex === 0 && a.grow >= 1 && sim.tick - a.contestAt < 4 * TPD && (cause === FOUGHT || cause === BLED || cause === INFECTED)) sim.tally[a.k].contestDeaths++;
   sim.tally[a.k].deaths[cause * 3 + (a.grow < 1 ? 0 : sim.tick - a.born > 0.75 * a.lifeSteps ? 2 : 1)]++;
   if (a.state === STALK || a.state === CHASE) sim.tally[a.k].ends[cause === FOUGHT || cause === CAUGHT || cause === BLED ? END_DRIVEN : END_BROKE]++;   // (it died on the hunt)
   if (a.momRef !== null) { a.momRef.dependents--; a.momRef = null; }
