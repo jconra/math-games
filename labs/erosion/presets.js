@@ -175,7 +175,7 @@ second('stone-forest', 'stone-pillars', 'Stone pillars', "Pale stone towers (as 
   { shapes: { forms: true, formStand: true, formTall: 6.5, formSize: 60, formCount: 0.7, formSpread: 0.2, formSpires: 0, formFloor: 0.12, bumps: 3, bumpSize: 18, formLedge: 0.4, formSkirt: 0, formTiers: 3, formHeights: 0.6, formInside: true, formBlock: 16, formBroken: 0.04 }, weather: { wearOn: false, slotsOn: false }, colour: { topGreen: 1, blocks: 0, wetLo: 2, treeDensity: 1, rockPlants: 1, flora: true, floraKinds: 'scotsPine,ponderosa,oak,birch,bracken,groundFern' }, rivers: { edgeWear: true, time: 1.0, uneven: 0.7, n: 1.0 }, rock: { cap: 0.2, capColour: '#a39c88', hardColour: '#b2aa95', softColour: '#9a927e', stripeColour: '#8a8474', trueBands: true }, rain: { drops: 2, life: 150 }, crumble: { iters: 60, boulders: false }, height: 440, view: { softEdges: true, sat: 0.9, underCap: false, cracks: false, hardEdges: 1, bedSteps: 7, rough: 1.5, contrast: 0.6 } });
 // (Bed steps stay ON for Stone pillars: the game's maker likes these fine lit-and-shaded lines, which break up the flat
 // faces like bumps; they are not the solid black crack lines he had turned off.)
-second('buttes', 'buttes-2', 'Buttes 2', "Buttes taken toward Monument Valley: the cap rock cut along straight joints into buttresses and square columns with dark clefts between, flat tops with square rims, a few thumbs standing off the walls; sheer walls over about half of each butte, on skirts stepped into ledges and cut by gullies; a plain red floor with a little scrub.",
+second('buttes', 'buttes-2', 'Buttes 2', "Buttes taken toward Monument Valley: sheer walls over about half of each butte, on wide sloping skirts of soft rock cut by gullies; a few stout flat-topped spires on their own cones; a plain red floor with a little scrub.",
   { height: 620, shapes: { formStand: true, formTall: 5.5, formFloor: 0.45, formSize: 1300, formCount: 0.8, formSpread: 0.7, formSpires: 0.25, formInside: true, formSkirt: 0.55 }, rivers: { edgeWear: true, uneven: 0.6 }, rock: { cap: 0.75, joints: 0.25, hardShare: 0.3, trueBands: true }, crumble: { hard: 89, soft: 38, scree: 34, iters: 60, density: 0.3, size: 7 }, weather: { fin: 22, wear: 0.2, frostOn: false, wearOn: false }, colour: { treeDensity: 0.3, treeSize: 3, green: 0.3, scree: '#9c6e58', wetLo: 6.2, blocks: 0, siltGreen: 0, grass: '#86705c' }, rain: { chutesOn: false }, view: { underCap: false, softEdges: true, sat: 0.88, hardEdges: 1, bedSteps: 9, rough: 4, contrast: 1, screeRough: 0.6 } });
 // ISLAND CLIFFS (2026-12-06, a first sketch for the dinosaur game, for the game's maker to react to): an island
 // standing in the sea on dark grey cliffs, a green top, rivers cutting down to the shore, a few stacks off it. Made
@@ -190,6 +190,11 @@ PRESETS.push({ id: 'island-cliffs', name: 'Island cliffs', sketch: true, note: '
     lakes: { on: true, sea: 0, fillDry: 0.9, smallest: 0.002 },
     colour: { green: 1, topGreen: 1, flatPale: 0.2, floorDark: 0.8, siltGreen: 0.8, faceBands: 0.6, blocks: 0, wetLo: 0.6, rockPlants: 1, flora: true, floraDark: 1, floraKinds: 'oak,beech,palm,treeFern,cycad,horsetail,groundFern,bracken', scree: '#3f5a2a', soil: '#34501f', grass: '#3a6a24', plain: '#6f7f52', treeDensity: 1, treeSize: 15, treesMost: 230000 },
     view: { sunEl: 38, exposure: 0.95, softEdges: true, cracks: false, hardEdges: 1, bedSteps: 5, underCap: false, mist: 0, rough: 2, wetFoot: 7, streaks: 0.6, screeRough: 0.8, contrast: 0.7 } } });
+// (2026-12-07, the game's maker on the cut Buttes below: "the new ones just look kind of boxy and they have a lot of dark
+// squares that dont look right toward thier tops. Im not sure its in the right direction. Plus I think the scree is more
+// irregular on the old one, which I think looks better ... I'd hold off on accepting the new buttes." So the Buttes stay as
+// they were, and the cut version stands beside them as its own start until he decides.)
+second('buttes-2', 'buttes-cut', 'Buttes, cut', "Buttes taken toward Monument Valley: the cap rock cut along straight joints into buttresses and square columns with dark clefts between, flat tops with square rims, a few thumbs standing off the walls; sheer walls over about half of each butte, on skirts stepped into ledges and cut by gullies; a plain red floor with a little scrub.", {});
 // EROSION 3 (2026-12-07). The game's maker, with the Buttes beside his own Monument Valley photograph: "Both of ours look
 // like play dough compared to the real one. It would be great if we can get a lot more hard edges or maybe a shader
 // technique can help get some contrast in there." and, on changing their shape: "When I said the shape is good I meant
@@ -198,7 +203,7 @@ PRESETS.push({ id: 'island-cliffs', name: 'Island cliffs', sketch: true, note: '
 // with square rims (the cap's bumps and billows off); the skirt stepped into ledges with rubble at the wall and the
 // water run over it; ledges shaded on the slopes, uneven beds, richer rock colours. Kept: where the buttes stand, their
 // sizes, about half cliff on half skirt, the skirts' irregular outline and their gullies, no dark cap line.
-merge(PRESETS.find((p) => p.id === 'buttes-2').set, { shapes: { bumps: 0 }, weather: { billowOn: false },
+merge(PRESETS.find((p) => p.id === 'buttes-cut').set, { shapes: { bumps: 0 }, weather: { billowOn: false },
   crumble: { joints: 140, jointsTurn: 0, clefts: 0.5, wallLedges: 0.3, thumbs: 0.5, skirtSteps: 30, skirtRibs: 0.55, rubble: 0.6, blocky: true, density: 0.5, size: 9, screeWear: 0.4 },
   rock: { jointSize: 34, hardColour: '#8a523c', softColour: '#8c5a44', stripeColour: '#5e352a', capColour: '#8e563e' },
   view: { slopeBeds: 0.9, bedUneven: 1, rough: 3, contrast: 0.9, sat: 1.02, exposure: 0.9, sunEl: 20 } });

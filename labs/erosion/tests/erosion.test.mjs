@@ -257,7 +257,7 @@ test('no spikes on the finished land: a needle, a lone blade and a tower come do
 });
 
 test('the second starts in their places: each beside the start it came from', () => {
-  assert.deepEqual(PRESETS.map((p) => p.id), ['red-canyons', 'red-canyons-2', 'layered-wall', 'badlands', 'buttes', 'buttes-2', 'hoodoos', 'stone-forest', 'stone-forest-2', 'stone-pillars', 'upturned-fins', 'island-cliffs']);
+  assert.deepEqual(PRESETS.map((p) => p.id), ['red-canyons', 'red-canyons-2', 'layered-wall', 'badlands', 'buttes', 'buttes-2', 'buttes-cut', 'hoodoos', 'stone-forest', 'stone-forest-2', 'stone-pillars', 'upturned-fins', 'island-cliffs']);
   assert.equal(FIRST.length, 7);
   const p = settingsFor('stone-pillars');
   assert.ok(p.shapes.formTiers >= 2 && p.shapes.formTiers <= 4, 'the pillars step down in two to four tiers of cliff');
@@ -274,11 +274,11 @@ test('the second starts in their places: each beside the start it came from', ()
 test('the fourth loop\'s controls: off in every start made before them, on only where a start asks', () => {
   const D = DEFAULTS;
   assert.equal(D.weather.slotsTall, 0); assert.equal(D.shapes.formBlock, 0); assert.equal(D.shapes.seaCliff, 0); assert.equal(D.view.hardEdges, 0); assert.equal(D.view.bedSteps, 0); assert.equal(D.crumble.blocky, false);
-  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs', 'buttes-2'], blocky: ['stone-forest-2', 'island-cliffs', 'buttes-2'] };
+  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs', 'buttes-2', 'buttes-cut'], blocky: ['stone-forest-2', 'island-cliffs', 'buttes-cut'] };
   // the fifth loop's: rough rock and plants on the rock for the pillars and the island; water over the scree, a wet
   // foot and run-off streaks for the island; none of it anywhere else, nor in settings kept from before
   for (const p of PRESETS) { const S = settingsFor(p.id), two = ['stone-pillars', 'island-cliffs'].includes(p.id), isl = p.id === 'island-cliffs';
-    assert.equal(S.view.rough > 0, two || p.id === 'buttes-2', p.id); assert.equal(S.view.contrast > 0, two || p.id === 'buttes-2', p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl || p.id === 'buttes-2', p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl || p.id === 'buttes-2', p.id); }
+    const bt = p.id === 'buttes-2' || p.id === 'buttes-cut'; assert.equal(S.view.rough > 0, two || bt, p.id); assert.equal(S.view.contrast > 0, two || bt, p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl || p.id === 'buttes-cut', p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl || bt, p.id); }
   { const o = asSaved({ rivers: { time: 3 } }); assert.equal(o.view.rough, 0); assert.equal(o.colour.rockPlants, 0); assert.equal(o.crumble.screeWear, 0); }
   assert.equal(settingsFor('island-cliffs').shapes.seed, 7); assert.equal(typeof SH.KEEP_FALL, 'string');
   // the sixth loop's real trees: the Flora Library's own Map-tier meshes, on the island and the pillars only
@@ -372,7 +372,7 @@ test('erosion 3: the cap rock cut along joints, the island\'s closed forest: off
   assert.equal(D.crumble.joints, 0); assert.equal(D.crumble.skirtSteps, 0); assert.equal(D.crumble.rubble, 0); assert.equal(D.crumble.skirtRibs, 1); assert.equal(D.lakes.waveStep, 0);
   assert.equal(D.colour.patchWide, 0); assert.equal(D.colour.mossUnder, 0); assert.equal(D.colour.clingers, false); assert.equal(D.colour.floraDeep, 0);
   assert.equal(D.view.bedUneven, 0); assert.equal(D.view.slopeBeds, 0); assert.equal(D.view.floraClose, 'potato');
-  for (const p of PRESETS) { const S = settingsFor(p.id), b = p.id === 'buttes-2', i = p.id === 'island-cliffs';
+  for (const p of PRESETS) { const S = settingsFor(p.id), b = p.id === 'buttes-cut', i = p.id === 'island-cliffs';
     assert.equal(S.crumble.joints > 0, b, p.id); assert.equal(S.crumble.skirtSteps > 0, b, p.id); assert.equal(S.crumble.rubble > 0, b, p.id); assert.equal(S.view.slopeBeds > 0, b, p.id);
     assert.equal(S.colour.patchWide > 0, i, p.id); assert.equal(S.colour.mossUnder > 0, i, p.id); assert.equal(!!S.colour.clingers, i, p.id); assert.equal(S.colour.floraDeep > 0, i, p.id);
     assert.equal(S.lakes.waveStep > 0, i, p.id); assert.equal(S.view.floraClose === 'normal', i, p.id); assert.equal(S.view.bedUneven > 0, b || i, p.id); }
@@ -380,7 +380,7 @@ test('erosion 3: the cap rock cut along joints, the island\'s closed forest: off
   { const o = asSaved({ rivers: { time: 3 }, crumble: { iters: 40 }, colour: { green: 0.5 }, view: { sunEl: 30 } });
     assert.equal(o.crumble.joints, 0); assert.equal(o.crumble.skirtSteps, 0); assert.equal(o.colour.patchWide, 0); assert.equal(o.colour.mossUnder, 0); assert.equal(o.view.bedUneven, 0); assert.equal(o.view.slopeBeds, 0); assert.equal(o.lakes.waveStep, 0); }
   // the Buttes keep their overall shape: where they stand and their size, half cliff on half skirt, the cap at the skirts' top
-  { const B = settingsFor('buttes-2'); assert.equal(B.shapes.seed, 9); assert.equal(B.shapes.formSize, 1300); assert.equal(B.shapes.formSkirt, 0.55); assert.equal(B.rock.cap, 0.75); assert.equal(B.shapes.bumps, 0); assert.ok(B.rock.capOn !== false);
+  { const B = settingsFor('buttes-cut'); assert.equal(B.shapes.seed, 9); assert.equal(B.shapes.formSize, 1300); assert.equal(B.shapes.formSkirt, 0.55); assert.equal(B.rock.cap, 0.75); assert.equal(B.shapes.bumps, 0); assert.ok(B.rock.capOn !== false);
     assert.ok(B.crumble.joints >= 10.5 * B.world / 1024, 'a block is ten cells or more at 1024'); assert.equal(B.view.underCap, false); }
   // the island's clinging kind is one the library has
   assert.ok(settingsFor('island-cliffs').colour.floraKinds.split(',').includes('hazel')); assert.ok(FLORA_HEIGHT.hazel);
