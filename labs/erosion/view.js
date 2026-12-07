@@ -4,7 +4,7 @@
 // gathers), Light (the baked sun and sky alone). While a run is going the land is drawn "live" from whatever the
 // current stage holds (its own quick colour and light), then with the baked colour and light when it is done.
 import { HEADER } from './gpu.js';
-import { NOISE } from './shaders.js?v=4';
+import { NOISE } from './shaders.js?v=5';
 
 export const VIEWS = ['Shaded', 'Albedo', 'Height', 'Slope', 'Rivers', 'Light'];
 
@@ -30,7 +30,7 @@ void main() {
 // (the faces: on ground steeper than about 35°, the rock bands are drawn from each pixel's own height, so a cliff shows
 // its stripes however few cells it spans; the cracks between columns drawn as fine as the pixels; and the light turned
 // up on the top of a hard band and down under it, so the bands read as ledges)
-const LAND_FS = HEADER + NOISE + `
+const landFS = (albedo) => HEADER + NOISE + `
 uniform sampler2D uLand, uAlb, uNrm, uLgt, uArea, uWet, uLutC, uLutH, uRockf, uContact; uniform vec2 uLutZ;
 uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands, uBlocks, uExposure, uCapZ, uMist, uMistTop, uWarm, uSoftLines, uSideTex, uSat; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky, uHaze, uSunCol;
 in vec2 vUv; in float vH; in float vWater; in vec3 vPos;
@@ -50,7 +50,7 @@ void main() {
   // the ground's normal: baked, or from the heights as they are now
   if (uBaked == 1) {
     nrm = normalize(texture(uNrm, vUv).xyz * 2.0 - 1.0); vec2 L = texture(uLgt, vUv).rg; sun = L.r; sky = L.g;
-    alb = texture(uAlb, vUv).rgb;
+${albedo}
   } else {
     vec2 q = vUv * float(n) - 0.5; ivec2 c = clamp(ivec2(floor(q + 0.5)), ivec2(1), ivec2(n - 2));
     vec4 a = texelFetch(uLand, c + ivec2(1, 0), 0), b = texelFetch(uLand, c - ivec2(1, 0), 0), d = texelFetch(uLand, c + ivec2(0, 1), 0), e = texelFetch(uLand, c - ivec2(0, 1), 0);
@@ -231,6 +231,12 @@ void main() {
   if (uSat != 1.0 && uMode == 0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
   o = vec4(col, 1.0);
 }`;
+const LAND_FS = landFS('    alb = texture(uAlb, vUv).rgb;');
+// SOFT COLOUR EDGES: the land's colour is worked out a cell at a time, so where two colours meet (pale cap against red
+// wall, green against sand, a band's end) the edge ran along the cells in saw-teeth and stair-steps. Here the colour is
+// looked up a little to one side, by up to three quarters of a cell, the side wandering smoothly every couple of cells:
+// the edge becomes an uneven natural line. (LAND_FS itself is kept to the letter, for the lands made before this.)
+const LAND_FS_SOFT = landFS('    { vec2 q = vPos.xz * float(n) / (uL * 1.9); alb = texture(uAlb, vUv + vec2(gnoise(q, 9101u), gnoise(q + 37.7, 9102u)) * (0.75 / float(n))).rgb; }');
 
 // the block's sides: a strip down from the land's edge, cut through the rock bands
 const SIDE_VS = HEADER + `
@@ -430,7 +436,7 @@ export function treeShapes() {
 
 export function makeView(G) {
   const gl = G.gl;
-  const land = G.prog(LAND_FS, LAND_VS), side = G.prog(SIDE_FS, SIDE_VS), sky = G.prog(SKY_FS), rock = G.prog(ROCK_FS, ROCK_VS);
+  const landHard = G.prog(LAND_FS, LAND_VS), landSoft = G.prog(LAND_FS_SOFT, LAND_VS), side = G.prog(SIDE_FS, SIDE_VS), sky = G.prog(SKY_FS), rock = G.prog(ROCK_FS, ROCK_VS);
   // (the boulders' buffers: each shape's corners and faces, and its own list of copies, filled again when the list changes)
   const shapes = rockShapes().map((sh) => {
     const vao = gl.createVertexArray(), pos = gl.createBuffer(), idx = gl.createBuffer(), inst = gl.createBuffer();
@@ -518,7 +524,8 @@ export function makeView(G) {
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const sun = o.sun, skyC = [0.74, 0.80, 0.86];
-    // the land's top
+    // the land's top (its colour edges soft, or as the lands before that were drawn)
+    const land = o.softEdges ? landSoft : landHard;
     gl.useProgram(land.p);
     const baked = d.baked ? 1 : 0, dummy = d.land;
     setU(land, { uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,

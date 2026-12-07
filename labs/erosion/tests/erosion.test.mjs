@@ -89,6 +89,8 @@ test('the boulders\' rock shapes: a small set (4 to 15) of slabs and lumps, each
 });
 
 // ---- round 2 (2026-12-06): the fixes the game's maker asked for after a week with the lab ----
+// (the seven starts there were before the "2" starts: each keeps what it was made with)
+const FIRST = PRESETS.filter((p) => !p.id.endsWith('-2'));
 
 test('forms stand no taller than their width allows: a 30 m form 100 to 150 m, a 400 m butte the full height', () => {
   const S = settingsFor('buttes'); S.shapes.formTall = 4;
@@ -162,13 +164,54 @@ test('the border: new lands wear down at the edge, his three starts keep the fix
 
 test('chute evenness: a new land\'s chutes are uneven, every start keeps the even comb it was made with', () => {
   assert.ok(DEFAULTS.rain.chuteEven < 1 && DEFAULTS.rain.chuteEven >= 0);
-  for (const p of PRESETS) assert.equal(settingsFor(p.id).rain.chuteEven, 1, p.id);
+  for (const p of FIRST) assert.equal(settingsFor(p.id).rain.chuteEven, 1, p.id);
   assert.equal(asSaved({ rain: { chuteDepth: 30 } }).rain.chuteEven, 1, 'settings kept from before keep the comb');
   assert.equal(asSaved({ rain: { chuteEven: 0.2 } }).rain.chuteEven, 0.2);
 });
 
 test('colour strength: every start, and settings kept from before, at 100% (the colours as they were)', () => {
   assert.equal(DEFAULTS.view.sat, 1);
-  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.sat, 1, p.id);
+  for (const p of FIRST) assert.equal(settingsFor(p.id).view.sat, 1, p.id);
   assert.equal(asSaved({ view: { exposure: 0.8 } }).view.sat, 1);
+});
+
+test('the "2" starts: each beside his own, his untouched, and the first seven keep even wear and hard colour edges', () => {
+  const ids = PRESETS.map((p) => p.id);
+  for (const id of HIS_STARTS) {
+    assert.equal(ids[ids.indexOf(id) + 1], id + '-2', 'the "2" sits right after ' + id);
+    const his = settingsFor(id), two = settingsFor(id + '-2');
+    // his own keep every later control at its as-before value
+    assert.equal(his.rivers.uneven, 0); assert.equal(his.view.softEdges, false); assert.equal(his.shapes.formSkirt, 0); assert.equal(his.shapes.formLedge, 0); assert.equal(his.shapes.formInside, false);
+    // the "2" starts use them
+    // (Red canyons 2 keeps the even wear: the blind critic preferred it so to the version with benches and uneven wear)
+    assert.ok(two.view.softEdges === true && two.rivers.edgeWear === true, id + '-2');
+    if (id !== 'red-canyons') assert.ok(two.rivers.uneven > 0, id + '-2');
+    assert.equal(PRESETS.find((p) => p.id === id + '-2').name, PRESETS.find((p) => p.id === id).name + ' 2');
+  }
+  assert.equal(FIRST.length, 7);
+  for (const p of FIRST) { const S = settingsFor(p.id); assert.equal(S.rivers.uneven, 0, p.id); assert.equal(S.view.softEdges, false, p.id); }
+  // a new land wears unevenly and has soft colour edges; settings kept from before have neither
+  assert.ok(DEFAULTS.rivers.uneven > 0 && DEFAULTS.view.softEdges === true);
+  const kept = asSaved({ rivers: { time: 3 } }); assert.equal(kept.rivers.uneven, 0); assert.equal(kept.view.softEdges, false);
+  // Buttes 2: the cap rock starts at about the skirts' top (a cliff over a slope), and the cliff is about half
+  const b = settingsFor('buttes-2'), skirtTop = b.shapes.formFloor + b.shapes.formSkirt * (1 - b.shapes.formFloor);
+  assert.ok(Math.abs(b.rock.cap - skirtTop) < 0.03, `cap ${b.rock.cap} at the skirts' top ${skirtTop.toFixed(3)}`);
+  assert.ok(b.shapes.formSkirt >= 0.45 && b.shapes.formSkirt <= 0.65);
+});
+
+test('true band colours: every band between the colours picked; off, the bands as they were; the layers the same either way', () => {
+  const o = { seed: 9, zLo: -200, zHi: 900, band: 30, contrast: 1, hardShare: 0.45, capZ: 800, hardColour: '#825a4f', softColour: '#875c4a', stripeColour: '#5b392f' };
+  const was = rockBands(o), now = rockBands({ ...o, trueBands: true });
+  assert.deepEqual(now.hard, was.hard, 'the same hard and soft layers at the same heights');
+  assert.deepEqual(rockBands({ ...o, trueBands: false }).colour, was.colour, 'off is as it was');
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255), S = hex(o.softColour), T = hex(o.stripeColour), H = hex(o.hardColour);
+  // (a band's colour is its base colour mixed toward the stripe colour by one share, times its own lightness (0.9 to 1.1):
+  // how far apart the three channels' shares are, at the lightness that brings them closest)
+  const apart = (b) => { const from = b.hd > 1 ? H : S; let best = 1e9; for (let l = 0.85; l <= 1.15; l += 0.0005) { const sh = [0, 1, 2].map((i) => (b.col[i] / l - from[i]) / (T[i] - from[i])); best = Math.min(best, Math.max(Math.abs(sh[0] - sh[1]), Math.abs(sh[0] - sh[2]))); } return best; };
+  for (const b of now.bands) assert.ok(apart(b) < 0.02, `red, green and blue share the stripe colour alike (apart by ${apart(b).toFixed(3)})`);
+  const odd = was.bands.filter((b) => apart(b) > 0.1).length;
+  assert.ok(odd > 3, 'as first written many bands were off the line between the colours (' + odd + ')');
+  assert.equal(DEFAULTS.rock.trueBands, true);
+  for (const p of FIRST) assert.equal(settingsFor(p.id).rock.trueBands, false, p.id);
+  for (const id of HIS_STARTS) if (id !== 'red-canyons') assert.equal(settingsFor(id + '-2').rock.trueBands, true);
 });

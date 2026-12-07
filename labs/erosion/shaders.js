@@ -75,9 +75,9 @@ float hardAt(float z, vec4 rf) {
 // STAGE 1, BIG SHAPES: fractal and ridged noise, warped; a plateau option that pulls the land onto flat levels with
 // steep risers between; an island option that sinks the edges under the sea. The noise is in metres, so the same land
 // comes out at every size (finer sizes only add finer octaves).
-export const BASE = COMMON + `
+const base = (inside, uniforms, profile) => COMMON + `
 uniform uint uSeed; uniform float uHeight, uScale, uRough, uRidge, uWarp, uPlateau, uLevels, uHigh, uSteep, uIsland, uCoast, uDetail, uBumps, uBumpSize, uOutlets, uFloor,
-  uForms, uFormSize, uFormCount, uFormSpread, uFormSpires, uFormFloor, uFormStand, uFormTall, uCellFull;
+  uForms, uFormSize, uFormCount, uFormSpread, uFormSpires, uFormFloor, uFormStand, uFormTall, uCellFull;${uniforms}
 out vec4 o;
 float flatPart = 0.0;   // (how much this cell is on a flat level rather than a riser)
 float shape(vec2 w) {
@@ -119,7 +119,7 @@ float forms(vec2 w) {
       if (hash1(ci, uSeed + 501u) > keep) continue;
       vec2 c = (cell + 0.15 + 0.7 * vec2(hash1(ci, uSeed + 502u), hash1(ci, uSeed + 503u))) * S;
       float r = (lv == 0 ? uFormSize : uFormSize * 0.12) * mix(1.0, pow(hash1(ci, uSeed + 504u), 1.0 + 3.0 * uFormSpread), 0.88);
-      float rr = max(r, rmin), tall = 1.0;
+      float rr = max(r, rmin), tall = 1.0;${inside}
       if (uFormStand > 0.5) {
         // (a form this size of grid cannot draw, under two cells across, is left for a finer size)
         if (rr < uCell) continue;
@@ -129,7 +129,7 @@ float forms(vec2 w) {
       vec2 d = w - c; d = vec2(ca * d.x + sa * d.y, -sa * d.x + ca * d.y);
       d.x /= 1.0 + 1.6 * hash1(ci, uSeed + 506u);
       float dist = length(d) / rr + 0.22 * fbm(w / max(r * 0.7, wob), uSeed + 507u + uint(lv), 3, 0.5);
-      m = max(m, tall * (1.0 - smoothstep(0.92, 1.0, dist)));
+${profile}
     }
   }
   return m;
@@ -163,6 +163,22 @@ void main() {
   }
   o = vec4(h, 0.0, h, 0.0);
 }`;
+export const BASE = base('', '', '      m = max(m, tall * (1.0 - smoothstep(0.92, 1.0, dist)));');
+// BASE_WIDE, for forms by width with any of three extras (BASE itself is kept to the letter):
+//   FORMS CLEAR OF THE EDGE (uFormInside): a form whose long side would reach the map's edge is left out, so the edge
+//     never cuts through a butte.
+//   SKIRTS (uFormSkirt: the share of its own height): each form stands on a cone sloping away from the foot of its
+//     wall at the angle fallen rock lies at (uSkirtTan: that angle's tangent over the forms' full height), each form's
+//     own skirt between three quarters and five quarters of the share, so no two spread alike. A cliff on a
+//     skirt, as a real butte is: the hard rock above (set the cap rock to start at the skirts' top), the soft slope
+//     below. One height per point cannot wear a sheer capped form back into this: the cap holds everything under it.
+//   LEDGES (uFormLedge: the share of the form's width): a step part-way up one side of each form, at its own height
+//     (45% to 82% of the form's) and facing its own way: a shoulder where plants can stand, and tops at mixed heights.
+export const BASE_WIDE = base(' if (uFormInside > 0.5 && 0.5 * uL - max(abs(c.x), abs(c.y)) < rr * (1.0 + 1.6 * hash1(ci, uSeed + 506u)) * 1.15 + 2.0 * uCellFull) continue;',
+  ' uniform float uFormInside, uFormSkirt, uSkirtTan, uFormLedge;',
+  '      float sk = uFormSkirt * (0.75 + 0.5 * hash1(ci, uSeed + 508u)), led = 0.0;'
+  + ' if (uFormLedge > 0.0) { float la = hash1(ci, uSeed + 511u) * 6.2831853; led = mix(0.45, 0.82, hash1(ci, uSeed + 509u)) * smoothstep(-0.25, 0.35, cos(atan(d.y, d.x) - la)) * (1.0 - smoothstep(0.92, 1.0, dist / (1.0 + uFormLedge * (0.6 + 0.8 * hash1(ci, uSeed + 510u))))); }'
+  + ' m = max(m, tall * max(max(1.0 - smoothstep(0.92, 1.0, dist), led), clamp(sk - (dist - 0.96) * rr * uSkirtTan / tall, 0.0, sk)));');
 
 // THE TALLEST SPIKE (stage 1, after the shapes; see limitSpikes in cpu.js for the rule). REACH: the lowest (uLo 1) or
 // highest of four cells, two from each of two textures (a cell off the land counts for nothing); with doubling steps it
@@ -249,8 +265,8 @@ void main() {
 // an edge that dropped to the hollow's bed would be a new, lower way out for the whole land (tried first: the lowest
 // outlet of one land sank 350 m and every canyon cut down after it). So the lowest outlets stay where they are, the
 // edge is still where water leaves, and nothing runs away. (UP keeps the same rule from one size to the next.)
-export const ERODE = COMMON + `
-uniform sampler2D uLand, uFlow, uRock; uniform float uDt, uK, uM, uNexp, uG, uGlake, uKsed, uEps, uL2, uSea, uIsland, uEdgeWear;
+const erode = (head, wear) => COMMON + `
+uniform sampler2D uLand, uFlow, uRock; uniform float uDt, uK, uM, uNexp, uG, uGlake, uKsed, uEps, uL2, uSea, uIsland, uEdgeWear;${head}
 out vec4 o;
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); int n = NI();
@@ -270,7 +286,7 @@ void main() {
   float er = 0.0, es = 0.0, dep = 0.0;
   if (!lake && !sea && !edge && best > 0.0) {
     float an = pow(max(A, 1.0) / uL2, uM) * uN * uDt * uK * pow(best / 0.3, uNexp - 1.0);
-    float kS = an * uKsed, kR = an / hardAt(rock, texelFetch(uRock, c, 0));
+    float kS = an * uKsed, kR = an / hardAt(rock, texelFetch(uRock, c, 0));${wear}
     float eS = h - (h + kS * Wr) / (1.0 + kS);                     // all of it through sediment
     if (sed >= eS) es = max(0.0, eS);
     else { es = sed; float f = 1.0 - sed / max(eS, 1e-9); er = max(0.0, (h - (h + kR * Wr) / (1.0 + kR)) * f); }
@@ -296,6 +312,23 @@ void main() {
   // sediment sent on: what was cut less what was laid down, as m³ per unit time
   float sent = (es + er - dep) * uCell * uCell / max(uDt, 1e-9);
   o = vec4(rockN, sedN, WN, sent);
+}`;
+export const ERODE = erode('', '');
+// UNEVEN WEAR (Rivers): the same pass, but the rock's wear multiplied cell by cell by the WEAR map below, so some ground
+// is cut faster than its neighbours. (ERODE itself is kept to the letter: a land made with even wear comes out the
+// same to the last number.)
+export const ERODE_UNEVEN = erode(' uniform sampler2D uWear;', ' kR *= texelFetch(uWear, c, 0).r;');
+// WEAR: how readily each cell's rock wears, for uneven wear: a field in metres (the same at every size the rivers work
+// at; a finer size only adds finer differences, down to about two cells), broad differences and fine ones together, so
+// that gullies side by side do not grow alike. 1 on average-ish; at full strength between about a third and three.
+export const WEAR = COMMON + `
+uniform uint uSeed; uniform float uUneven;
+out vec4 o;
+void main() {
+  vec2 w = worldOf(gl_FragCoord.xy);
+  int oct = int(clamp(ceil(log2(400.0 / (uCell * 2.0))), 1.0, 10.0));
+  float n = fbm(w / 400.0, uSeed + 7100u, oct, 0.72);
+  o = vec4(exp(uUneven * 2.6 * n));
 }`;
 
 // UP: a size's land onto the next size up (twice the cells): its heights smoothly (bicubic: no steps at the old cells'

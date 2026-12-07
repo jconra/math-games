@@ -21,10 +21,10 @@ const mix = (a, b, t) => a + (b - a) * t;
 // THE ROCK LAYERS: from the bottom of the table up, bands of random thickness (about `band` metres), each hard or soft
 // (`contrast` how far apart: 0 every band alike), each a colour: hard bands the pale "hard" colour, soft ones between
 // the "soft" and "stripe" colours; above `capZ` (metres) one hard cap rock (`capHard`) the cap colour. A band's edges
-// are sharp (a fraction of a metre), so a hard band stands as a step.
+// are sharp (a fraction of a metre), so a hard band stands as a step. `trueBands`: see the note in the loop.
 //   returns { zLo, zHi, hard: Float32Array(LUT_N), colour: Uint8Array(LUT_N * 4) }
 export function rockBands({ seed = 1, zLo = -200, zHi = 1200, band = 20, contrast = 0.7, hardShare = 0.45, capZ = 500, capHard = 5, capOn = true,
-  hardColour = '#e6d2b5', softColour = '#b4553a', stripeColour = '#d89a8a', capColour = '#d8c8a8', layersOn = true } = {}) {
+  hardColour = '#e6d2b5', softColour = '#b4553a', stripeColour = '#d89a8a', capColour = '#d8c8a8', layersOn = true, trueBands = false } = {}) {
   const R = rng(seed * 7919 + 13), hard = new Float32Array(LUT_N), colour = new Uint8Array(LUT_N * 4);
   const cH = hexRGB(hardColour), cS = hexRGB(softColour), cT = hexRGB(stripeColour), cC = hexRGB(capColour);
   const bands = [];
@@ -33,7 +33,11 @@ export function rockBands({ seed = 1, zLo = -200, zHi = 1200, band = 20, contras
     const t = band * (0.25 + 2.1 * R() * R());   // (uneven: many thin units and a few thick ones)
     const isHard = R() < hardShare, k = R(), lit = 0.9 + 0.2 * R();
     const hd = isHard ? 1 + contrast * (2.5 + 2.5 * k) : 1 / (1 + contrast * (1 + k));
-    const col = isHard ? cH.map((c, i) => mix(c, cT[i], 0.15 * R()) * lit) : cS.map((c, i) => mix(c, cT[i], Math.pow(R(), 1.5)) * lit);
+    // (as first written each of red, green and blue took its own random share of the stripe colour, so a band could come out
+    // a hue that is neither colour picked: olive, lilac. TRUE BAND COLOURS: one share for all three, so every band lies
+    // between the two colours picked. The same randoms are drawn either way, so the bands themselves do not move.)
+    const share = [R(), R(), R()], one = trueBands ? [share[0], share[0], share[0]] : share;
+    const col = isHard ? cH.map((c, i) => mix(c, cT[i], 0.15 * one[i]) * lit) : cS.map((c, i) => mix(c, cT[i], Math.pow(one[i], 1.5)) * lit);
     bands.push({ z0: z, z1: z + t, hd, col });
     z += t;
   }
