@@ -30,6 +30,7 @@ export const CELLS = {
   heart:     { w: 256, h: 256, anchor: 'b', what: 'One big heart-shaped leaf with its veins' },
   whorl:     { w: 256, h: 256, anchor: 'c', what: 'A ring of thin green branchlets (horsetail), from above' },
   bloom:     { w: 256, h: 256, anchor: 'c', what: 'A small open flower, from above' },
+  petals:    { w: 384, h: 256, anchor: 'c', what: 'Petals, one of each kind (a ray, a round one, a notched one, a pointed one), a tuft of stamens and a sepal: the Flower class\'s pictures' },
   head:      { w: 320, h: 320, anchor: 'c', what: 'A sunflower head: the seed disc and its ring of petals' },
   cone:      { w: 320, h: 320, anchor: 'b', what: 'A cone and a spore cone (small parts)' },
   // fronds: the rib runs left to right through the middle
@@ -42,7 +43,6 @@ export const CELLS = {
   tuftTall:   { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: tall, arching' },
   tuftDry:    { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: dry, some blades bent over' },
   tuftSeed:   { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: gone to seed' },
-  tuftFlower: { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: with wild flowers' },
   weed:       { w: 384, h: 192, anchor: 'b', what: 'A low weed: broad curly leaves from one root' },
 };
 export const CELL_NAMES = Object.keys(CELLS);

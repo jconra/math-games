@@ -6,11 +6,12 @@
 //   ?plant=oak&growth=1&quality=normal|potato|gaming&tris=1200&seed=3&style=low    start with these
 //   ?page=atlas      the painted pictures as one sheet (for checking them)       ?studio=oak   the plant alone, two views, no menus
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=4';
-import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=4';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=4';
-import { coverage } from './lib/mips.js?v=4';
-import { makeMenus } from './windows.js?v=4';
+import { Flora } from './lib/flora.js?v=5';
+import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=5';
+import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=5';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=5';
+import { coverage } from './lib/mips.js?v=5';
+import { makeMenus } from './windows.js?v=5';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -26,6 +27,8 @@ const KEYED = Q.get('key') === '1', ONE = Q.get('one') === '1';          // (for
 const S = {
   plant: (sheetIds ? sheetIds[0] : studio) || Q.get('plant') || 'oak', growth: +(Q.get('growth') || 1), quality: Q.get('quality') || 'normal', budget: Q.get('tris') ? +Q.get('tris') : 0, seed: +(Q.get('seed') || 1),
   style: Q.get('style') || 'real', season: +(Q.get('season') || 0),
+  vary: Q.get('vary') != null ? +Q.get('vary') : 1,          // (how much one copy's colour differs from the next: 0 none, 1 the usual)
+  flower: Q.get('flower') || '', flowerShare: +(Q.get('fshare') || 0.6), bloom: +(Q.get('bloom') || 1), flowerHue: +(Q.get('fhue') || 0), flowerSeed: +(Q.get('fseed') || 1),          // (the Flowers window: which flower is in the plant's socket, how many ends carry it, bud to over, its colours turned, the other-world seed)
   painted: Q.get('ground') === 'plain' ? 0 : 1,
   lod: Q.get('lod') === '0' ? 0 : 1, lodScale: +(Q.get('lodscale') || 1), lodTint: Q.get('lodtint') === '1' ? 1 : 0, step: Q.get('step') || 'auto',
   sunHeight: +(Q.get('sunh') || 46), sunTurn: +(Q.get('sunt') || 220), wind: Q.get('wind') != null ? +Q.get('wind') : 1, grid: Q.get('grid') !== '0',
@@ -71,13 +74,26 @@ function applyLight() {
   U.lit.value.copy(flora.groundLight());
   flora.setSky(new THREE.Color(0.36, 0.43, 0.55), new THREE.Color(0.2, 0.18, 0.13), paintedNow ? flora.groundColour(U.cA.value, U.cB.value) : new THREE.Color(GROUND));
   for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'tintPerCopy', 'selfShade', 'edgeFade', 'turnCards', 'groundShadow']) flora.lessons[k] = S[k];
+  flora.lessons.tintPerCopy = S.tintPerCopy * S.vary;          // (the copies in a meadow or forest differ by the same amount)
   flora.setWind(0.86, 0.51, S.wind, 1);
+}
+// ---- the flower socket: the showing plant with the Flowers window's flower in it ----
+const recipeById = (id) => RECIPE[id] || (String(id).startsWith('flower-') && FLOWERS[String(id).slice(7)] ? asPlant(String(id).slice(7)) : RECIPES[0]);          // ('flower-<name>': that flower alone on its stalk)
+const turnHue = (c, by) => { const [r, g, b] = toRGB(c).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, sat = 0; if (d) { sat = d / (1 - Math.abs(2 * l - 1)); h = 60 * (mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4); }
+  h = (h + by + 720) % 360; const ch = (1 - Math.abs(2 * l - 1)) * sat, x = ch * (1 - Math.abs((h / 60) % 2 - 1)), m = l - ch / 2, q = h < 60 ? [ch, x, 0] : h < 120 ? [x, ch, 0] : h < 180 ? [0, ch, x] : h < 240 ? [0, x, ch] : h < 300 ? [x, 0, ch] : [ch, 0, x]; return '#' + q.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join(''); };
+function withFlower(r) {
+  if (!S.flower && !S.flowerHue) return r;
+  if (S.flower === 'none') return { ...r, flowers: null };
+  const own = r.flowers && !Array.isArray(r.flowers) ? r.flowers : null;
+  let f = S.flower === 'other' ? flowerOf(randomFlower(S.flowerSeed)) : S.flower && FLOWERS[S.flower] ? flowerOf(S.flower) : own ? flowerOf(own.flower) : null; if (!f) return r;
+  if (S.flowerHue) f = { ...f, colours: { ...f.colours, tip: turnHue(f.colours.tip, S.flowerHue), base: turnHue(f.colours.base, S.flowerHue), streak: turnHue(f.colours.streak, S.flowerHue) } };
+  return { ...r, flowers: { ...(own || {}), flower: f, share: S.flower ? S.flowerShare : own ? own.share : S.flowerShare } };
 }
 function growNow() {
   if (plant) { scene.remove(plant); flora.dispose(plant); }
-  const t0 = performance.now(), opts = { seed: S.seed, growth: S.growth };
+  const t0 = performance.now(), opts = { seed: S.seed, growth: S.growth, bloom: S.bloom, vary: S.vary };
   if (S.budget > 0) opts.triangles = S.budget; else opts.quality = S.quality;
-  let recipe = RECIPE[S.plant] || RECIPES[0];
+  let recipe = withFlower(recipeById(S.plant));
   if ((recipe.style || 'real') !== S.style && !Q.get('style')) { S.style = recipe.style || 'real'; makeFlora(); built.cells = null; }          // (a low-poly variety brings its own bold pictures)
   if (S.season > 0 && recipe.leaf && recipe.leaf.autumn) recipe = { ...recipe, leaf: { ...recipe.leaf, a: mixHex(recipe.leaf.a, recipe.leaf.autumn.a, S.season), b: mixHex(recipe.leaf.b, recipe.leaf.autumn.b, S.season) } };
   plant = flora.plant(recipe, opts); scene.add(plant);
@@ -90,7 +106,7 @@ const mixHex = (a, b, t) => { const p = toRGB(a), q = toRGB(b); return p.map((v,
 
 // ---- fill: a meadow of 5,000 tufts or a forest of 2,000 trees round the plant, every kind one draw call (and one for its shadows) ----
 const FILLS = {
-  meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, flowering weeds, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.34], ['tuftSeed', 0.2], ['tuftShort', 0.16], ['tuftFlower', 0.1], ['weedBroad', 0.1], ['tuftTall', 0.1]], count: 5000, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14] },
+  meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, flowering weeds, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.34], ['tuftSeed', 0.2], ['tuftShort', 0.16], ['tuftFlower', 0.1], ['weedBroad', 0.1], ['tuftTall', 0.1]], count: 5000, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14], drifts: [['lupine', 90], ['paintbrush', 110], ['balsamroot', 70], ['yarrow', 90], ['columbine', 50], ['marshMarigold', 60]] },
   forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each drawn by how far away it is: whole near you, a simple tree further off, a flat stand-in card far away, and beyond that only the ground wearing the forest\'s colour (the Distance window switches this off, to compare).', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
   map: { label: 'Map', tip: 'A hundred thousand trees of eight kinds over six square kilometres, every one in its Map form (about 100 triangles). With the Distance window\'s stand-ins on, the far ones are one flat card each, and beyond that the ground wears the forest\'s colour.', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 100000, reach: 1400, clear: 14, quality: 'map', simple: 'map', far: [650, 3200] },
 };
@@ -123,6 +139,9 @@ function setFill(kind) {
   }
   // the far edge of the meadow: a row of bushes, and tall dark grass standing against them as a wall
   const edge = (i, n, back) => { const a = Math.PI * (1.12 + 0.76 * (i + rand()) / n), d = 13 + back + rand() * 1.6 + 2.5 * Math.sin(a * 5); return [Math.cos(a) * d, Math.sin(a) * d]; };
+  // flowers in drifts: each kind in a few patches of its own, thick in the middle and thinning out (never salt and pepper)
+  for (const [id, n] of F.drifts || []) { const cs = []; for (let i = 0; i < 4; i++) { const a = rand() * 6.2832, d = F.clear + 3 + (F.reach * 0.75 - F.clear - 3) * Math.sqrt(rand()); cs.push([Math.cos(a) * d, Math.sin(a) * d, 1.2 + rand() * 2.2]); } cs[0] = [3.5 - cs.length * 0 + (rand() - 0.5) * 6, 4 + rand() * 4, 1.6 + rand()];
+    put(id, n, () => { for (;;) { const c = cs[Math.floor(rand() * cs.length)], a = rand() * 6.2832, d = c[2] * Math.sqrt(-2 * Math.log(1 - rand() * 0.98)) * 0.6, x = c[0] + Math.cos(a) * d, z = c[1] + Math.sin(a) * d; if (Math.hypot(x, z) > F.clear) return [x, z, 0.8 + rand() * 0.4]; } }); }
   if (F.wall) put(F.wall[0], F.wall[1], (i) => [...edge(i, F.wall[1], 0), 0.8 + rand() * 0.45]);
   if (F.bushes) put(F.bushes[0], F.bushes[1], (i) => [...edge(i, F.bushes[1], 2.6), 0.8 + rand() * 0.4]);
   if (stands.length) {          // the forest's colour laid on the ground from above, for the land beyond the last step
@@ -186,7 +205,15 @@ function move(fwd, right, up) {
 // ---- the menus ----
 const pct = (v) => Math.round(v * 100) + '%', deg = (v) => Math.round(v) + '°', x2 = (v) => (+v).toFixed(2);
 const WIN = {
+  flowers: { label: 'Flowers', items: [
+    ['flower', 'Flower', 'pick', [['', 'Its own'], ['none', 'None'], ...Object.keys(FLOWERS).map((k) => [k, FLOWERS[k].label || k])], null, 'Every plant has a socket for a flower at the ends of its stems, branches or twigs. Its own: what the plant carries by nature (most trees: nothing). Pick any flower to put it in the socket.'],
+    ['flowerShare', 'Amount', 0.05, 1, 0.05, 'How many of the plant\'s ends carry the picked flower.', pct],
+    ['bloom', 'Season', 0, 2, 0.05, 'The flowers\' season: buds (left), full flower (middle), faded and over (right). Each flower is a little ahead of or behind the others. A tree in blossom carries few leaves; they come as the flowers go.', (v) => (v < 0.4 ? 'buds' : v < 1.2 ? 'in flower' : v < 1.9 ? 'fading' : 'over')],
+    ['flowerHue', 'Colour', 0, 355, 5, 'Turns the flower\'s colours round the colour wheel (0: its own colours).', deg],
+    ['flowerSeed', 'Another world', 'seed', null, null, 'Gives the showing plant a flower made at random: its shape, its colours and how it is carried. Another: a new one. (Pick "Its own" above to go back.)'],
+  ] },
   grow: { label: 'Growth and detail', items: [
+    ['vary', 'Colour by copy', 0, 2, 0.05, 'No two copies of a plant are one colour: each is a little darker or lighter, warmer or greyer, by its seed (its bark and its leaves each their own). 0: every copy the same; 1: the usual; 2: twice as much. Press Another (the seed) to see the next copy.', x2],
     ['growth', 'Growth', 0.03, 1, 0.005, 'From a seed (left) to full grown (right). It is the same plant all the way: the same limbs in the same places, fewer and smaller when young.', pct],
     ['seed', 'Seed', 'seed', null, null, 'Another plant of the same kind: a different seed, a different shape.'],
     ['quality', 'Quality', 'pick', [['map', 'Map'], ['potato', 'Potato'], ['normal', 'Normal'], ['gaming', 'Gaming']], null, 'How much detail. Map: the cheapest form, about 100 triangles a tree, for a map of a hundred thousand of them (for another number, set the triangle budget below to a few dozen or more). Potato for weak phones, Gaming for the full plant. The outline is kept and the fine detail goes first.'],
@@ -217,7 +244,7 @@ const WIN = {
   ] },
 };
 const MENU = [
-  { id: 'plants', label: 'Plants', title: 'Pick a plant, by kind' }, { id: 'grow', label: 'Grow', title: 'Growth, seed, quality or a triangle budget' }, { id: 'light', label: 'Light', title: 'The lighting lessons, each on and off; the sun' },
+  { id: 'plants', label: 'Plants', title: 'Pick a plant, by kind' }, { id: 'grow', label: 'Grow', title: 'Growth, seed, quality or a triangle budget' }, { id: 'flowers', label: 'Flowers', title: 'The flower in the plant\'s socket: which, how many, its season and colours; and a random one for another world' }, { id: 'light', label: 'Light', title: 'The lighting lessons, each on and off; the sun' },
   { id: 'wind', label: 'Wind', title: 'The wind' }, { id: 'distance', label: 'Distance', title: 'Far-away plants: simple trees, stand-in cards, the ground\'s colour' }, { id: 'pictures', label: 'Pictures', title: 'The leaf and bark pictures, all painted in code' }, { id: 'numbers', label: 'Counts', title: 'Triangles, draw calls, frame time, memory' },
 ];
 const menus = studio ? null : makeMenus({ items: MENU, title: 'Flora Lab', store: 'floralab.windows.v1', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.getElementById('top').getBoundingClientRect().bottom });
@@ -281,7 +308,8 @@ function refresh(id) {
 const distText = () => { if (!stands.length) return solo ? `This plant as drawn now: ${solo.stats.triangles.toLocaleString()} triangles. The stand-in is one card (2 triangles) with two pictures of ${Math.round(solo.imposter.bytes / 1048576 * 10) / 10} MB together.` : 'Switch the Forest on (top of the screen) to see the steps at work.'; const t = stands.reduce((a, st) => ({ whole: a.whole + st.stats.whole, simple: a.simple + st.stats.simple, standIn: a.standIn + st.stats.standIn, gone: a.gone + st.stats.gone, triangles: a.triangles + st.stats.triangles }), { whole: 0, simple: 0, standIn: 0, gone: 0, triangles: 0 }); return `Forest now: ${t.whole} whole, ${t.simple} simple, ${t.standIn} stand-in cards, ${t.gone} left to the ground's colour: ${t.triangles.toLocaleString()} triangles of trees. Stand-in pictures: ${(stands.reduce((n, st) => n + st.imposter.bytes, 0) / 1048576).toFixed(0)} MB.`; };
 const growText = () => (info ? `${info.triangles.toLocaleString()} triangles now (full detail: ${info.stats.full.toLocaleString()}); wood ${info.stats.wood.toLocaleString()}, leaves ${info.stats.leaf.toLocaleString()}; ${info.height.toFixed(1)} m tall; built in ${info.ms.toFixed(0)} ms` : '');
 function changed(k) {
-  if (['plant', 'growth', 'seed', 'quality', 'budget', 'season'].includes(k)) { growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
+  if (k === 'flowerSeed') { S.flower = 'other'; refresh('flowers'); }          // ("Another world": the showing plant takes a flower made at random)
+  if (['plant', 'growth', 'seed', 'quality', 'budget', 'season', 'flower', 'flowerShare', 'bloom', 'flowerHue', 'flowerSeed', 'vary'].includes(k)) { if (k === 'vary') applyLight(); growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
   else if (k === 'step') setSolo();
   else applyLight();
   groundMat.uniforms.grid.value = S.grid ? 1 : 0;
@@ -390,7 +418,7 @@ else {
     for (const m of group) m.position.x -= x / 2;
     group.width = x; group.height = Math.max(...group.map((m) => m.userData.plant.height));
   }
-  if (sheetIds) { scene.remove(plant); for (const item of sheetIds) { const [id, gr] = item.split('@'), o = { seed: S.seed, growth: gr ? +gr : S.growth }; if (S.budget > 0) o.triangles = S.budget; else o.quality = S.quality; const m = flora.plant(id, o); scene.add(m); sheet.push(m); } }
+  if (sheetIds) { scene.remove(plant); for (const item of sheetIds) { const [id, gr] = item.split('@'), o = { seed: S.seed, growth: gr ? +gr : S.growth, bloom: S.bloom, vary: S.vary }; if (S.budget > 0) o.triangles = S.budget; else o.quality = S.quality; const m = flora.plant(withFlower(recipeById(id)), o); scene.add(m); sheet.push(m); } }
   // (a first visit on a wide screen starts with the plant list and the growth window open; after the menus have placed themselves)
   if (menus && innerWidth >= 900 && !sessionStorage.getItem('floralab.windows.v1')) requestAnimationFrame(() => requestAnimationFrame(() => { menus.open('plants', true); menus.open('grow', true); }));
   const clock = new THREE.Clock(); let last = performance.now(), shown = 0;

@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=4';
-import { CELL_NAMES, BARK, BARKS, packCells } from './cells.js?v=4';
+import { mulberry32 } from './rng.js?v=5';
+import { CELL_NAMES, BARK, BARKS, packCells } from './cells.js?v=5';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -596,6 +596,29 @@ function sprigsPaint(g, rand, w, h, low) {
     }
   }
 }
+// The Flower class's pictures, six to the cell (three across, two down): a ray, a round petal, a notched petal; a
+// pointed petal, a tuft of stamens seen from above, a sepal. Each petal stands on its foot at the bottom of its square.
+// Light in the first channel (fine veins); the second runs from the petal's foot (the flower's throat colour) to its
+// tip (its own colour); the third marks streaks fanning from the foot (the flower's streak colour).
+function petalsPaint(g, rand, w, h) {
+  const cw = w / 3, ch = h / 2;
+  const shape = (i, j, half, tipKind, streaks) => {
+    const x0 = i * cw, y0 = j * ch, cx = x0 + cw / 2, foot = y0 + ch * 0.95, top = y0 + ch * 0.06, L = foot - top, hw = cw * half;
+    const edge = (t) => { const b = Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.84)), tipKind === 'point' ? 0.9 : 0.55); return hw * (tipKind === 'ray' ? Math.min(1, 0.45 + t * 2.2) * (t > 0.9 ? 1 - (t - 0.9) * 4 : 1) : b); };
+    const path = () => { g.beginPath(); g.moveTo(cx, foot); for (let k = 1; k <= 24; k++) { const t = k / 24; g.lineTo(cx - edge(t), foot - L * t); } if (tipKind === 'notch') g.lineTo(cx, foot - L * 0.86); for (let k = 24; k >= 1; k--) { const t = k / 24; g.lineTo(cx + edge(t), foot - L * t); } g.closePath(); };
+    g.save(); path(); g.clip();
+    const grad = g.createLinearGradient(0, foot, 0, top); grad.addColorStop(0, enc(0.5, 0)); grad.addColorStop(0.35, enc(0.74, 0.45)); grad.addColorStop(1, enc(0.92, 1)); g.fillStyle = grad; g.fillRect(x0, y0, cw, ch);
+    g.lineCap = 'round';
+    for (let k = 0; k < 15; k++) { const a = (k / 14 - 0.5) * (tipKind === 'ray' ? 0.25 : 1.1), len = L * (0.55 + rand() * 0.4); g.strokeStyle = enc(0.6 + rand() * 0.12, 0.5 + rand() * 0.3, 0, 0.5); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx, foot); g.quadraticCurveTo(cx + Math.sin(a) * len * 0.3, foot - len * 0.5, cx + Math.sin(a) * len * 0.9, foot - len); g.stroke(); }
+    if (streaks) for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 0.9, len = L * (0.3 + rand() * 0.2); g.strokeStyle = enc(0.6, 0.2, 1, 0.85); g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx + Math.sin(a) * len * 0.8, foot - len); g.stroke(); }
+    g.restore();
+  };
+  shape(0, 0, 0.19, 'ray', false); shape(1, 0, 0.42, 'round', true); shape(2, 0, 0.44, 'notch', true); shape(0, 1, 0.3, 'point', true); shape(2, 1, 0.24, 'point', false);
+  // the stamens: fine threads from the middle, each ending in a dot
+  const cx = cw * 1.5, cy = ch * 1.5; g.lineCap = 'round';
+  for (let k = 0; k < 46; k++) { const a = rand() * TAU, r = cw * (0.12 + rand() * 0.3), ex = cx + Math.cos(a) * r, ey = cy + Math.sin(a) * r; g.strokeStyle = enc(0.5, 0.2); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke(); g.fillStyle = enc(0.85 + rand() * 0.15, 1); g.beginPath(); g.arc(ex, ey, cw * 0.035, 0, TAU); g.fill(); }
+  g.fillStyle = enc(0.6, 0.5); g.beginPath(); g.arc(cx, cy, cw * 0.09, 0, TAU); g.fill();
+}
 const PAINTERS = {
   // (the leaf clumps' numbers are The Golden Line's: oak A and B, beech, poplar, the two bushes, the dense mass)
   oak: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oak', leaf: 0.118, aspect: 0.62, count: 235, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.32, low }),
@@ -610,12 +633,11 @@ const PAINTERS = {
   spruce: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 0), spruce2: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 1), spruceTop: spruceTopPaint,
   pine: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0), pine2: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 1), ponderosa: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0, true),
   birch: birchPaint, bracken: brackenPaint, scale: scalePaint, sage: sagePaint, heart: heartPaint, whorl: whorlPaint, bloom: bloomPaint, head: headPaint, cone: conePaint,
-  cycad: cycadPaint, palm: palmPaint, fern: fernPaint, weed: weedPaint, sprigs: sprigsPaint,
+  cycad: cycadPaint, palm: palmPaint, fern: fernPaint, weed: weedPaint, sprigs: sprigsPaint, petals: petalsPaint,
   tuftShort: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 95, lo: 0.42, hi: 0.93, fan: 0.62, width: 8, droop: 0.3, yel: [0.25, 0.55], low }),
   tuftTall: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 80, lo: 0.4, hi: 0.96, fan: 0.42, width: 7, droop: 0.5, yel: [0.2, 0.5], low }),
   tuftDry: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 70, lo: 0.35, hi: 0.93, fan: 0.48, width: 6, droop: 0.55, yel: [0.7, 1], bent: 0.22, seeds: 3, low }),
   tuftSeed: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 62, lo: 0.3, hi: 0.72, fan: 0.42, width: 6.5, droop: 0.45, yel: [0.3, 0.7], seeds: 9, low }),
-  tuftFlower: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 62, lo: 0.3, hi: 0.68, fan: 0.48, width: 7, droop: 0.4, yel: [0.25, 0.55], stalks: 0, low }),
 };
 export const PAINTED = Object.keys(PAINTERS);
 
