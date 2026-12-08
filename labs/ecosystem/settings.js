@@ -5,7 +5,7 @@ import { SPECIES, SPREAD } from './species.js?v=12';
 
 export const DEFAULTS = {
   seed: 1,
-  world: { w: 160, h: 100, river: true, fords: 2, lakes: 6, ponds: 16, plants: 1, growth: 1, waterBoost: 1, seasons: 0.7, dryGrowth: 0.3, rainMove: 0.5, forest: 0.5, bankDiff: 1, tall: false },
+  world: { scale: 1, w: 160, h: 100, river: true, fords: 2, lakes: 6, ponds: 16, plants: 1, growth: 1, waterBoost: 1, seasons: 0.7, dryGrowth: 0.3, rainMove: 0.5, forest: 0.5, bankDiff: 1, tall: false },
   // which species a run starts with, and how many of each on the standard map (a bigger map starts with more)
   species: Object.fromEntries(SPECIES.map((s) => [s.id, { on: !!s.on, n: s.start }])),
   genetics: { spread: SPREAD, mutation: 0.03, lookMutation: 1.5, splitDistance: 0.06, minGroup: 12 },
@@ -31,6 +31,7 @@ export const CONTROLS = {
     ['genetics.spread', 'Starting spread', 0, 0.1, 0.005, 'How different the animals of a species are from one another when a run starts.', (v) => (+v).toFixed(3), true],
   ] },
   world: { label: 'The land', items: [
+    ['world.scale', 'Scale', 0.05, 1, 0.01, 'How many animals the land feeds, as a share of the full number (about 2,000 once settled). Eaten plants grow back at this share of the speed, and a run starts with this share of each kind (never fewer than 4), so at a quarter the land feeds about a quarter as many. A patch holds as much as ever when it has grown, so a big animal still fills up where it feeds; but every animal has fewer of its own kind, prey, mates and enemies round it.', pct, true],
     ['world.plants', 'Plants', 0.3, 3, 0.05, 'How much the land can grow. This is the limit on everything: plant eaters can only grow as far as the plants feed them, and hunters only as far as the plant eaters do.', pct],
     ['world.growth', 'Regrowth', 0.3, 3, 0.05, 'How fast eaten plants grow back.', pct],
     ['world.waterBoost', 'Greener by water', 0, 2, 0.05, 'How much faster plants grow near the river, lakes and ponds.', pct],

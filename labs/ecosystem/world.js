@@ -42,6 +42,10 @@ export function heatAt(tick, seasons = 1) {
 
 export function makeWorld(seed, S) {
   const W = S.w, H = S.h, N = W * H;
+  // (THE SCALE, round six: eaten plants grow back at this share of the speed, and a run starts with this share of the
+  // animals, so the same land feeds that share of the animals. A cell holds as much as ever when grown, so a big animal
+  // feeds off it as it would at full scale; it is the regrowth that is short)
+  const SC = S.scale > 0 ? S.scale : 1;
   const type = new Uint8Array(N), bank = new Uint8Array(N), fert = new Float32Array(N), forest = new Float32Array(N);
   const rs = seed * 7 + 3, p1 = hash2(1, 1, rs) * 6.283, p2 = hash2(2, 1, rs) * 6.283;
   const riverX = (y) => W * 0.5 + W * 0.10 * Math.sin(y / H * 5.2 + p1) + W * 0.04 * Math.sin(y / H * 13 + p2);
@@ -114,7 +118,7 @@ export function makeWorld(seed, S) {
   const capSum = cap.map((a) => a.reduce((s, v) => s + v, 0));
 
   const world = {
-    W, H, N, width: W * CELL, height: H * CELL, type, bank, fert, forest, cap, amt, capSum, fordRows, riverX,
+    W, H, N, scale: SC, width: W * CELL, height: H * CELL, type, bank, fert, forest, cap, amt, capSum, fordRows, riverX,
     dry, wet, pondsFull: true, share: [0.7, 0.7, 0.7, 0.7, 0.7], wetNow: 1,
     // (parasite eggs left on crowded ground, and sickness left in water: both filled in by health.js)
     dung: new Float32Array(N), germ: new Float32Array(N),
@@ -141,7 +145,7 @@ export function makeWorld(seed, S) {
     water: () => world.pondsFull ? wet : dry,
     // ---- one step of growing: `dt` days of regrowth at this point of the year ----
     grow(tick, dt) {
-      const seasons = S.seasons, growth = S.growth, dryGrow = S.dryGrowth, move = S.rainMove, P = S.plants;
+      const seasons = S.seasons, growth = S.growth * SC, dryGrow = S.dryGrowth, move = S.rainMove, P = S.plants;
       world.wetNow = wetAt(tick, seasons); world.pondsFull = world.wetNow > 0.35;
       const tot = [0, 0, 0, 0, 0], wd = (world.pondsFull ? wet : dry).d;
       for (let y = 0; y < H; y++) {

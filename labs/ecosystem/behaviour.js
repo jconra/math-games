@@ -860,6 +860,8 @@ function strike(sim, a, b) {
   if (tick < a.nextStrike) return;
   a.nextStrike = tick + T.strikeEvery;
   const dmg = T.wound * a.strike / b.tough * (0.6 + 0.8 * sim.rng.next());
+  // (the run log: a WALK-BY blow is one where neither was hunting the other: the striker was not after it, and it was not on a hunt itself)
+  b.hitWalk = !((a.state === STALK || a.state === CHASE) && a.target === b) && b.state !== STALK && b.state !== CHASE ? 1 : 0; b.hitDo = b.state;
   b.health -= dmg; b.hitBy = a; b.hitAt = tick;
   onBlow(sim, a, b, dmg);
   if (b.health <= 0) {
@@ -1124,6 +1126,12 @@ export function die(sim, a, cause) {
   // (the run log: a grown male killed in a contest, or bleeding to death or dying of an infected wound soon after one)
   if (a.sex === 0 && a.grow >= 1 && sim.tick - a.contestAt < 4 * TPD && (cause === FOUGHT || cause === BLED || cause === INFECTED)) sim.tally[a.k].contestDeaths++;
   sim.tally[a.k].deaths[cause * 3 + (a.grow < 1 ? 0 : sim.tick - a.born > 0.75 * a.lifeSteps ? 2 : 1)]++;
+  // (the run log: a WALK-BY DEATH, killed by a blow, or bleeding or infected within four days of one, from an animal of another
+  // kind when neither was hunting the other: what it was doing when struck, and who struck it)
+  if ((cause === FOUGHT || ((cause === BLED || cause === INFECTED) && sim.tick - a.hitAt < 4 * TPD)) && a.hitBy !== null && a.hitBy.k !== a.k && a.hitWalk) {
+    const Y = sim.tally[a.k], d = a.hitDo; Y.walkBy[a.grow < 1 ? 0 : 1]++; Y.walkByFrom[a.hitBy.k]++;
+    Y.walkWhat[d === TO_FOOD || d === FEED || d === GRAZE || d === SEEK || d === FISHING ? 0 : d === TO_WATER || d === DRINK ? 1 : d === FIGHT ? 2 : 3]++;
+  }
   if (a.state === STALK || a.state === CHASE) sim.tally[a.k].ends[cause === FOUGHT || cause === CAUGHT || cause === BLED ? END_DRIVEN : END_BROKE]++;   // (it died on the hunt)
   if (a.momRef !== null) { a.momRef.dependents--; a.momRef = null; }
   if (a.nest !== null) { a.nest.mom = null; a.nest = null; }

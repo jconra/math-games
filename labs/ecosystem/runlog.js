@@ -42,7 +42,9 @@ export function makeTally() {
     looks: 0, herdLooks: 0, herdSizeSum: 0, herdBiggest: 0, herdSplits: 0, herdSplitSize: 0, herdJoins: 0,
     // (round five: grown hunters' trips to carcasses and how they paid, hunts chosen over a carcass, hunts begun hungry,
     // kills taken by a bigger hunter, young that joined hunts, and the young's deaths by cause and how far grown they were)
-    trips: 0, tripsFed: 0, tripsLeft: 0, tripPay: 0, huntsOver: 0, huntsHungry: 0, droveOff: 0, drivenOff: 0, youngJoined: 0, yDeaths: new Int32Array(27) };
+    trips: 0, tripsFed: 0, tripsLeft: 0, tripPay: 0, huntsOver: 0, huntsHungry: 0, droveOff: 0, drivenOff: 0, youngJoined: 0, yDeaths: new Int32Array(27),
+    // (round six: walk-by deaths, young and grown, what the dead animal was doing (food, water, standing its ground, else) and who struck it)
+    walkBy: new Int32Array(2), walkWhat: new Int32Array(4), walkByFrom: new Int32Array(SPECIES.length) };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -93,6 +95,11 @@ export function logColumns(kinds) {
     ['drove_off_kill', 'Times a hunter of this kind drove a smaller hunter of another kind off a carcass.'], ['driven_off_kill', 'Times a hunter of this kind was driven off a carcass by a bigger hunter of another kind.'],
     ['young_joined_hunts', 'Times a young one (still growing) joined a hunt: called in by its pack, or going with its mother.'],
     ['pack_males', 'Grown males living in the ground they were born in under another male (packs like wolves).']);
+  C.push(['walkby_died_young', 'Young killed in the year by an animal of another kind when neither was hunting the other (a WALK-BY death: killed by the blow, or bleeding or infected within four days of it).'],
+    ['walkby_died_grown', 'Grown animals that died a walk-by death in the year.'],
+    ['walkby_at_food', 'Of the walk-by deaths, those struck while feeding or on the way to food.'], ['walkby_at_water', 'Of the walk-by deaths, those struck while drinking or on the way to water.'],
+    ['walkby_standing', 'Of the walk-by deaths, those struck while it was itself standing its ground against something.'], ['walkby_other', 'Of the walk-by deaths, those struck while doing anything else (following its mother, resting, wandering...).']);
+  for (const k of kinds) C.push(['walkby_by_' + SPECIES[k].id, 'Walk-by deaths in the year from a blow by a ' + SPECIES[k].name + '.']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -124,6 +131,7 @@ export function logYear(sim) {
     for (let c = 0; c < CALL_KEYS.length; c++) row.push(Y.calls[c]);
     row.push(Y.wentToCall, Y.huntersToCall, Y.looks ? r3(Y.herdLooks / Y.looks) : 0, Y.herdLooks ? r3(Y.herdSizeSum / Y.herdLooks) : 0, Y.herdBiggest, Y.herdSplits, Y.herdSplits ? r3(Y.herdSplitSize / Y.herdSplits) : 0, Y.herdJoins);
     row.push(Y.trips, Y.tripsFed, Y.tripsLeft, Y.trips ? r3(Y.tripPay / Y.trips) : 0, st.payN ? r3(st.pay / st.payN) : 0, Y.huntsOver, Y.huntsHungry, Y.droveOff, Y.drivenOff, Y.youngJoined, st.pack);
+    row.push(Y.walkBy[0], Y.walkBy[1], Y.walkWhat[0], Y.walkWhat[1], Y.walkWhat[2], Y.walkWhat[3]); for (const p of kinds) row.push(Y.walkByFrom[p]);
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }

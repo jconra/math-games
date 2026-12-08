@@ -7,6 +7,7 @@ import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=12';
 import * as C from './costs.js?v=12';
 import { founder } from './genetics.js?v=12';
 
+export const START_FEWEST = 4;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 22;   // numbers sent to the page for each animal (see pack, below)
 // what an animal is doing (the page shows these words)
 export const DOING = ['idle', 'wandering', 'eating', 'going to water', 'drinking', 'resting', 'fleeing', 'stalking', 'chasing', 'fighting', 'eating a kill', 'looking for a mate', 'following its mother', 'staying with the herd', 'guarding its nest', 'heading for food', 'crossing the river', 'looking for food', 'driving off a rival', 'fishing', 'sizing up a rival', 'fighting a rival', 'calling'];
@@ -44,6 +45,8 @@ export class Animal {
     this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
     this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.wx = 0; this.wy = 0; this.way = 0;
     this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
+    // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
+    this.hitWalk = 0; this.hitDo = 0;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -111,7 +114,10 @@ export function populate(sim) {
   for (let k = 0; k < SPECIES.length; k++) {
     const sp = SPECIES[k], set = sim.S.species[sp.id]; if (!set || !set.on) continue;
     const lin = sim.addLine(k, -1), base = sim.lines[lin].base;
-    addHerds(sim, k, lin, base, Math.round(set.n * sim.S.world.w * sim.S.world.h / 16000));
+    // (at a smaller scale the run starts with that share of the kind's usual settled numbers, so a small run does not have to
+    // climb from a handful, but never fewer than START_FEWEST of any; a kind with no usual number starts with that share of its start)
+    const sc = sim.world.scale, n = Math.round((sc < 1 && sp.usual && set.n === sp.start ? sp.usual : set.n) * sim.S.world.w * sim.S.world.h / 16000 * sc);
+    addHerds(sim, k, lin, base, sc < 1 ? Math.max(START_FEWEST, n) : n);
   }
 }
 export function addHerds(sim, k, lin, base, n, at) {
