@@ -156,6 +156,7 @@ export function wake(sim, b) {
 // A whole number of ticks, a power of two (0.5 s to 64 s), so animals on the same step move together.
 export const LOOK_EDGE = 300;   // (the farthest any animal looks: MAXR)
 function stepLen(sim, a) {
+  if (sim.forceL) return sim.forceL;   // (the tests and the tracer: every step forced to one length, to check long steps miss nothing)
   const st = a.state, w = a.why;
   if (st === CHASE || st === STALK || st === FLEE || st === FIGHT || st === SHOW || st === BOUT || st === RIVAL || st === CALLING) return 1;
   let s;
@@ -708,7 +709,8 @@ function think(sim, a) {
       break;
     case 2:
       if (cellsToWater <= (w.island ? 0.4 : 1.5)) { a.state = DRINK; a.why = 2; a.memWx = x; a.memWy = y; a.memWt = tick; }
-      else if (w.island && w.waterFrom(x, y) !== null) { const wf = w.waterFrom(x, y); a.state = TO_WATER; a.tx = wf[0]; a.ty = wf[1]; a.why = 2; }
+      // (on the island: down the land file's drink map, the way on foot to the nearest water, as its route)
+      else if (w.island && w.waterRoute(x, y) !== null) { const r = w.waterRoute(x, y), p = r[r.length - 1]; a.state = TO_WATER; a.tx = p[0]; a.ty = p[1]; a.why = 2; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; }
       else {
         // (water it can sense, or water it remembers, or else it searches)
         const near = wd.near[a.cell], reach = (70 + see * 0.6 + nose) / CELL;
@@ -1287,6 +1289,7 @@ function goTo(sim, a, tx, ty, pace, dt) {
   if (w.island && !a.flies) {
     if (a.route !== null && (Math.abs(a.routeX - tx) > 15 || Math.abs(a.routeY - ty) > 15)) a.route = null;
     if (a.route === null && !clearWay(w, a, tx, ty, d)) { a.route = w.findPath(a.x, a.y, tx, ty, a.m) || []; a.routeX = tx; a.routeY = ty; a.routeK = 0; sim.paths = (sim.paths || 0) + 1; }
+    if (a.route !== null && a.route.length === 0) { stop(a); return 0; }   // (nowhere to go from here that way: it thinks again)
     if (a.route !== null && a.route.length) {
       const R = a.route; while (a.routeK < R.length && Math.hypot(R[a.routeK][0] - a.x, R[a.routeK][1] - a.y) < 6) a.routeK++;
       if (a.routeK >= R.length) { const reached = R.reached; a.route = null; if (!reached) { stop(a); return 0; } }

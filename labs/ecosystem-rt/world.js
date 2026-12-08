@@ -176,7 +176,7 @@ export function makeWorld(seed, S, land = null) {
     canWalk(x, y, a) { if (x < 2 || y < 2 || x > world.width - 2 || y > world.height - 2) return false; if (a.flies) return true; return isl ? isl.canWalk(x, y, a.m) : type[world.cellAt(x, y)] !== DEEP; },
     slopeAt: (x, y) => isl ? isl.slopeAt(x, y) : 0,
     // (on the island: metres to WALK to fresh water from here (the land file's drink map), and the water it leads to; a way round)
-    drinkD: (x, y) => isl ? isl.drinkD(x, y) : 0, waterFrom: (x, y) => isl ? isl.waterFrom(x, y) : null,
+    drinkD: (x, y) => isl ? isl.drinkD(x, y) : 0, waterFrom: (x, y) => isl ? isl.waterFrom(x, y) : null, waterRoute: (x, y) => isl ? isl.waterRoute(x, y) : null,
     findPath: (x0, y0, x1, y1, kg) => isl ? isl.findPath(x0, y0, x1, y1, kg) : null,
     isWater: (c) => { const t = type[c]; return !nod[c] && (t === DEEP || t === FORD || (t === POND && world.pondsFull)); },
     // (the nearest water as things stand this season: .d[cell] how far in cells, .near[cell] which water cell)
@@ -284,18 +284,35 @@ function sampleIsland(L) {
     let d = D[j * fn + i]; if (d === NO) { let b = NO; for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < fn && jj < fn && D[jj * fn + ii] < b) { b = D[jj * fn + ii]; i = ii; j = jj; } } d = b; if (d === NO) return null; }
     for (let k = 0; k < 4000 && d > 0; k++) { let bi = i, bj = j, bd = d; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const v = D[jj * fn + ii]; if (v < bd) { bd = v; bi = ii; bj = jj; } } if (bi === i && bj === j) break; i = bi; j = bj; d = bd; }
     return d === 0 ? [(i + 0.5) * fc, (j + 0.5) * fc] : null; };
+  // (the way to that water on foot: the same walk down the drink map, as points every few metres, so it never needs a search)
+  const waterRoute = (x, y) => {
+    let i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return null; const pts = [];
+    let d = D[j * fn + i]; if (d === NO) { let b = NO; for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < fn && jj < fn && D[jj * fn + ii] < b) { b = D[jj * fn + ii]; i = ii; j = jj; } } d = b; if (d === NO) return null; pts.push([(i + 0.5) * fc, (j + 0.5) * fc]); }
+    for (let k = 0; k < 4000 && d > 0; k++) { let bi = i, bj = j, bd = d; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const v = D[jj * fn + ii]; if (v < bd) { bd = v; bi = ii; bj = jj; } } if (bi === i && bj === j) break; i = bi; j = bj; d = bd; if (k % 2 === 1 || d === 0) pts.push([(i + 0.5) * fc, (j + 0.5) * fc]); }
+    if (d !== 0) return null; pts.reached = true; return pts; };
   // (A WAY ROUND: RMRF's path finder over cells of two fine cells (about 8 m), for three sizes of body, made when first asked for)
   const pn = Math.ceil(fn / 2), pc = fc * 2, masks = new Map();
   const maskFor = (cls) => { let m = masks.get(cls); if (m) return m; m = new Uint8Array(pn * pn); const lim = cls === 2 ? 30 : cls === 1 ? 35 : 42;
-    for (let j = 0; j < pn; j++) for (let i = 0; i < pn; i++) { let ok = 0, all = 0; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const ii = 2 * i + a, jj = 2 * j + b; if (ii >= fn || jj >= fn) continue; all++; const f = jj * fn + ii; if (K[f] !== 0 && K[f] !== 6 && S[f] <= lim) ok++; } m[j * pn + i] = all && ok === all ? 1 : 0; }
-    masks.set(cls, m); return m; };
+    for (let j = 0; j < pn; j++) for (let i = 0; i < pn; i++) { let ok = 0, all = 0; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const ii = 2 * i + a, jj = 2 * j + b; if (ii >= fn || jj >= fn) continue; all++; const f = jj * fn + ii; if (K[f] !== 0 && K[f] !== 6 && S[f] <= lim) ok++; } m[j * pn + i] = all && ok >= Math.min(all, 3) ? 1 : 0; }
+    // (and which stretch of ground each cell is on: cells joined by walkable ground share a number, so a place on another stretch
+    // (across a cliff it cannot climb, an inlet of the sea) is never searched for: the nearest place on its own stretch is)
+    const comp = new Int32Array(pn * pn).fill(-1), st = new Int32Array(pn * pn); let nc = 0;
+    for (let s = 0; s < pn * pn; s++) { if (!m[s] || comp[s] >= 0) continue; let sp = 0; st[sp++] = s; comp[s] = nc;
+      while (sp) { const c = st[--sp], x = c % pn, y = (c / pn) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= pn || yy >= pn) continue; const q = yy * pn + xx; if (m[q] && comp[q] < 0) { comp[q] = nc; st[sp++] = q; } } }
+      nc++; }
+    m.comp = comp; masks.set(cls, m); return m; };
   const findPath = (x0, y0, x1, y1, kg) => {
-    const m = maskFor(kg > 1000 ? 2 : kg > 100 ? 1 : 0), clampI = (v) => Math.max(0, Math.min(pn - 1, Math.floor(v / pc)));
-    const p = astarGrid({ start: { i: clampI(x0), j: clampI(y0) }, goal: { i: clampI(x1), j: clampI(y1) }, goalR: 1.5, allowDiagonal: true, turnPenalty: 0.3, maxNodes: 12000, partial: true,
+    const m = maskFor(kg > 1000 ? 2 : kg > 100 ? 1 : 0), comp = m.comp, clampI = (v) => Math.max(0, Math.min(pn - 1, Math.floor(v / pc)));
+    let si = clampI(x0), sj = clampI(y0), gi = clampI(x1), gj = clampI(y1);
+    // (its own stretch: the walkable cell nearest where it stands; then the goal, or the nearest cell of that stretch to it)
+    const near = (i, j, want) => { for (let r = 0; r <= 24; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= pn || jj >= pn) continue; const q = jj * pn + ii; if (m[q] && (want < 0 || comp[q] === want)) return [ii, jj]; } return null; };
+    const s0 = near(si, sj, -1); if (!s0) return null; [si, sj] = s0; const own = comp[sj * pn + si];
+    let reachable = comp[gj * pn + gi] === own; if (!reachable) { const g0 = near(gi, gj, own); if (!g0) { const r = []; r.reached = false; return r; } [gi, gj] = g0; }
+    const p = astarGrid({ start: { i: si, j: sj }, goal: { i: gi, j: gj }, goalR: 1.5, allowDiagonal: true, turnPenalty: 0.3, maxNodes: 6000, partial: true,
       inBounds: (i, j) => i >= 0 && j >= 0 && i < pn && j < pn, cost: (i, j) => m[j * pn + i] ? 1 : Infinity });
     if (!p) return null;
     // (thinned to the turns, as points in metres)
     const pts = []; for (let k = 1; k < p.length; k++) { const q = p[k], n2 = p[k + 1]; if (n2 && p[k - 1] && n2.i - q.i === q.i - p[k - 1].i && n2.j - q.j === q.j - p[k - 1].j) continue; pts.push([(q.i + 0.5) * pc, (q.j + 0.5) * pc]); }
-    pts.reached = !!p.reached; return pts; };
-  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, findPath, info };
+    pts.reached = !!p.reached && reachable; return pts; };
+  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, info };
 }

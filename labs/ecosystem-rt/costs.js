@@ -185,7 +185,7 @@ export const TABLE = [
     ['waryTime', 0.15, 0, 0.5, 0.01, 'Wariness costs feeding', 'The share of its feeding time an animal loses while it is wary of a hunter\'s scent.'],
   ] },
   { id: 'food', label: 'Eating and drinking', tip: 'How fast food goes in and how much of it counts.', items: [
-    ['bite', 0.0005, 0.00005, 0.005, 0.00005, 'Bite rate', 'SEEN clock. Kg eaten a real minute where food is plentiful, for each kg of body weight raised to the power 0.75 (a three-horn about 0.4 kg a minute). Each mouthful counts the day\'s multiple (48 times at a 30-minute day), so a grazer still eats for most of its day. (A real elephant takes about 0.2 kg a minute; this lab\'s plants give about 350 kcal a kg digested against a real 550, so it bites twice as fast.)'],
+    ['bite', 0.0012, 0.0001, 0.005, 0.0001, 'Bite rate', 'SEEN clock. Kg eaten a real minute where food is plentiful, for each kg of body weight raised to the power 0.75 (a three-horn about 1 kg a minute). Each mouthful counts the day\'s multiple (48 times at a 30-minute day), so a grazer eats for about half to two thirds of its day. (A real elephant takes about 0.2 kg a minute. This lab\'s plants give about 350 kcal a kg digested against a real 550, its animals pay for their traits on top of their resting food, and they lose feeding time to watching, so they bite about four to five times as fast as a real grazer.)'],
     ['halfFood', 40, 5, 600, 5, 'Thin pickings', 'The amount of a plant left in a cell at which an animal can only eat at half its bite rate.'],
     ['digestBase', 0.35, 0.1, 0.8, 0.01, 'Plain gut', 'The share of a meal a plain gut turns into food.'],
     ['digestGain', 0.3, 0, 0.6, 0.01, 'Best gut adds', 'The extra share the biggest gut gets from a meal.'],
