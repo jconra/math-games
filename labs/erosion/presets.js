@@ -13,7 +13,7 @@ export const DEFAULTS = {
   weather: { on: true, rounds: 8, settle: 10, wearOn: true, wear: 0.6, fin: 60, frostOn: true, frost: 0.5, frostHigh: 0.6, lower: 0, slotsOn: false, slots: 30, slotReach: 25, slotsEverywhere: false, slotsGone: 0.5, slotsBelow: 1, slotsTall: 0, slotsTallSize: 500,
     billowOn: true, billow: 3, billowSize: 60 },
   crumble: { on: true, iters: 60, hard: 82, soft: 42, scree: 34, creep: 0.02, boulders: true, density: 0.5, size: 10, bigAtWall: true, facets: true, blocky: false, screeWear: 0, most: 60000, joints: 0, jointsTurn: 0, clefts: 0.6, wallLedges: 0.4, thumbs: 0.3, skirtSteps: 0, skirtRibs: 1, rubble: 0 },
-  lakes: { on: true, depth: 1.5, smallest: 0.0003, sea: 0, fillDry: 0, waveStep: 0, rivers: false, riverArea: 0.25, sand: false, sandTop: 4 },
+  lakes: { on: true, depth: 1.5, smallest: 0.0003, sea: 0, fillDry: 0, waveStep: 0, rivers: false, riverArea: 0.25, springs: false, sand: false, sandTop: 4 },
   colour: { on: true, green: 0.9, screeAmt: 0.8, flatPale: 0.8, noise: 0.6, wetLo: 7, siltGreen: 0.5, floorDark: 0.6, faceBands: 1, clump: 25, bench: 0, capOnly: true, paleAt: 0, topGreen: 0, rockPlants: 0, patchWide: 0, mossUnder: 0, clingers: false, floraDeep: 0, scrub: 0, flora: false, floraDark: 0, floraKinds: 'oak,beech,scotsPine,birch,bracken', blocks: 6, trees: true, treeDensity: 0.5, treeSize: 12, treesMost: 90000, scree: '#c08050', soil: '#b89060', grass: '#5f7d3c', plain: '#a89880', sand: '#d6c39a' },
   view: { mode: 0, sunAz: 150, sunEl: 40, exag: 1, strata: true, exposure: 1, sat: 1, mist: 0, mistTop: 0.4, warm: true, underCap: false, softLines: true, sideTex: true, softEdges: true, cracks: true, hardEdges: 0, bedSteps: 0, rough: 0, roughFine: 'normal', wetFoot: 0, streaks: 0, screeRough: 0, contrast: 0, slopeBeds: 0, bedUneven: 0, floraReach: 'normal', floraClose: 'potato',
     sky: false, skyCloud: 0.18, skyCloudSize: 0.8, skyHaze: 0.7, farHaze: 0, horizon: false, sunShadow: 0, deepShade: 0, bounce: 0, plantReach: 0, grass: 'off', grassColour: 'even' },
@@ -269,4 +269,4 @@ PRESETS.find((p) => p.id === 'buttes-colour').home = { world: 8000, pos: [0, 538
 // makes other islands of the same kind. Its land file (Starts: "Bake land file") is what the Real-time Ecosystem Lab runs on.
 second('island-cliffs', 'dino-island', 'Dinosaur island', 'The jungle island of Island cliffs with fresh water and beaches: rivers wherever enough of the land drains, running down to the sea, ponds and lakes in the hollows, and sandy beaches in bays where the land comes down low to the water. Another island for every seed under Shapes.', {
   shapes: { beaches: 2, beachLong: 0.1, beachWide: 90, beachBack: 700 },
-  lakes: { rivers: true, riverArea: 0.08, sand: true, sandTop: 4, smallest: 0.0003, depth: 1, fillDry: 0.5 }, colour: { sand: '#e4d3a8' } });
+  lakes: { rivers: true, riverArea: 0.05, springs: true, sand: true, sandTop: 4, smallest: 0.0003, depth: 1, fillDry: 0.5 }, colour: { sand: '#eee0b8' } });
