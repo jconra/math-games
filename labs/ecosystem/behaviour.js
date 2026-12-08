@@ -296,7 +296,9 @@ function think(sim, a) {
     // it, from no margin at all up to `berth` times that distance. The timid lose the carcass that lies beside a
     // horned herd; the bold are gored. It walks round such an animal where it can (see goTo), and starts to swing
     // wide as far ahead as it will walk before it next looks about)
-    else if (T.berth > 0 && b !== prevT && itsHit > 0.08 && itsHit > myHit * 1.3 && b.g[G.boldness] > 0.5 && (b.grow >= 1 || b.m > a.m * 2)) {
+    // (KEEP NEAR THE THREE-HORNS, round seven: a smaller plant eater that keeps by them does not give a plant eater that is not
+    // fighting a wide berth: the three-horns stand against hunters, not against it)
+    else if (T.berth > 0 && b !== prevT && itsHit > 0.08 && itsHit > myHit * 1.3 && b.g[G.boldness] > 0.5 && !(smallPE && T.mingle > 0 && (b.eats & B_MEAT) === 0 && b.state !== FIGHT) && (b.grow >= 1 || b.m > a.m * 2)) {
       const berth = TURN_AT * (1 + (T.berth - 1) * g[G.caution] * (1 - 0.4 * g[G.boldness]) * (1 - 0.7 * K)), ahead = a.v * 5;
       if (d < berth + ahead && d < shunD) { shunD = d; a.shun = b; a.shunR = berth; }
       if (d < berth) { const u = 0.25 + 0.4 * (1 - d / berth); if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; keepClear = false; } }
@@ -358,7 +360,7 @@ function think(sim, a) {
   // big armed herd animal, where it saw a hunter and how alarmed that leaves it, and how close its nearest herd mate is)
   if (hmOn) huntSaw(sim, a, peB);
   if (!hunter) {
-    a.gD = gB !== null ? gD : -1; if (gB !== null) { a.gX = gB.x; a.gY = gB.y; a.gT = tick; }
+    a.gD = gB !== null ? gD : -1; if (gB !== null && herdN >= 3) { a.gX = gB.x; a.gY = gB.y; a.gT = tick; }
     if (sawH !== null) { if (T.wanderAway > 0 || T.moveOff > 0) { a.hX = sawH.x; a.hY = sawH.y; a.hT = tick; } if (T.herdCycle > 0) a.alarm = Math.min(1.5, a.alarm + 0.04); }
   }
   a.nearD = herdN > 0 ? nearD : -1;
@@ -524,7 +526,8 @@ function think(sim, a) {
     if (T.moveOff > 0 && tick < a.offUntil && Math.hypot(a.offX - x, a.offY - y) > 25) uOff = 0.5;
   }
   // (KEEP NEAR THE THREE-HORNS, round seven: a smaller plant eater that sees a big armed herd animal keeps near it)
-  if (T.mingle > 0 && smallPE && gB !== null && gD > 35) uMing = T.mingle * (0.2 + 0.2 * Math.min(1, (gD - 35) / 150));
+  // (a gentle pull, below the pull of a mate and of its own herd: the herd drifts to the three-horns together, it does not leave its kind)
+  if (T.mingle > 0 && smallPE && gB !== null && gD > 35 && !ready && uHerd < 0.1 && herdN >= 3) uMing = T.mingle * (0.12 + 0.06 * Math.min(1, (gD - 35) / 150));
   // (a hunter's scent on the ground where it stands, if its nose is good enough to catch it, makes it wary for a while)
   if (Bal.scent && !hunter && w.scentHunt[a.cell] * (0.15 + g[G.smell]) > T.scentWary) a.wary = tick + 12;
   a.uFear = uFear; a.uThirst = uThirst; a.uHunger = uHunger; a.uRest = uRest; a.uMate = uMate;
@@ -614,7 +617,7 @@ function think(sim, a) {
     case 7: a.state = HERD; a.why = whyHerd; if (herdN > 0) { a.tx = hx; a.ty = hy; } else { a.tx = a.homeX; a.ty = a.homeY; } a.pace = TROT; break;
     case 8: a.state = RIVAL; a.target = rival; a.why = rivalWhy; a.pace = TROT; a.thinkAt = tick + 3; break;
     case 10: a.state = WANDER; a.tx = a.offX; a.ty = a.offY; a.pace = TROT; a.why = WHY_MOVE_OFF; a.thinkAt = tick + 6; break;
-    case 11: a.state = HERD; a.tx = gB.x + (x - gB.x) * 0.25; a.ty = gB.y + (y - gB.y) * 0.25; a.pace = WALK; a.why = WHY_MINGLE; a.thinkAt = tick + 6; break;
+    case 11: a.state = HERD; a.tx = gB.x + (x - gB.x) * 30 / gD; a.ty = gB.y + (y - gB.y) * 30 / gD; a.pace = WALK; a.why = WHY_MINGLE; a.thinkAt = tick + 6; break;
     case 9: if (!(hunting && prevT === helpT)) { a.state = STALK; a.until = tick + 70; sim.tally[a.k].hunts++; sim.tally[a.k].youngJoined++; } a.target = helpT; a.why = 43; a.thinkAt = tick + 3; break;
     default:
       // nothing pressing: stand about, or stroll, keeping a body's length from the nearest herd mate
