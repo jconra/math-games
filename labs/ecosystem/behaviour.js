@@ -8,14 +8,14 @@
 //   guard it and the young as far as their parental care goes; the young grow by what they eat; everything dies of
 //   something (old age, hunger, thirst, a hunter, a fight), and the lab counts which.
 // Injuries, sickness and parasites are health.js; this file only asks it what a blow did.
-import { G } from './traits.js?v=12';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear } from './world.js?v=12';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=12';
-import { inherit, distance } from './genetics.js?v=12';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=12';
-import { groundOf, GROUND_R } from './breeding.js?v=12';
-import { tell, EV } from './story.js?v=12';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_WARNING } from './runlog.js?v=12';
+import { G } from './traits.js?v=13';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear } from './world.js?v=13';
+import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=13';
+import { inherit, distance } from './genetics.js?v=13';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=13';
+import { groundOf, GROUND_R } from './breeding.js?v=13';
+import { tell, EV } from './story.js?v=13';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_WARNING } from './runlog.js?v=13';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -990,7 +990,7 @@ function strike(sim, a, b) {
   if (b.health <= 0) {
     const hunted = a.state === CHASE || a.state === STALK;
     const c = die(sim, b, hunted ? CAUGHT : FOUGHT);
-    if (b.alive) { b.state = FLEE; b.threat = a; b.thinkAt = tick + 10; a.target = null; a.thinkAt = tick; if (hunted) { a.state = REST; a.cool = tick + 14; } return; }   // (spared: it gets away)
+    if (b.alive) { b.state = FLEE; b.threat = a; b.thinkAt = tick + 10; a.target = null; a.thinkAt = tick; if (hunted) { a.state = REST; a.cool = tick + 14; sim.tally[a.k].ends[END_AWAY]++; } return; }   // (spared: it gets away, and the hunt is over)
     a.kills++; a.target = null; tell(sim, a, EV.KILL, b.k, b.grow < 1 ? 1 : 0, b.id);
     if (hunted && b.tdUntil > tick) { sim.tally[a.k].tdKills++; sim.note('A pack of ' + sim.lines[a.lin].name + 's took down ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name); }
     if (hunted) { const Y = sim.tally[a.k]; Y.ends[END_KILL]++; Y.killsBy[b.k * 2 + (b.grow < 1 ? 0 : 1)]++; a.likes = b.lin; a.state = FEED; a.food = c; if (c !== null) c.by = a.lin; sim.lines[a.lin].kills++; sim.lines[a.lin].killKg += b.m; a.why = 10; a.thinkAt = tick + 3; if (b.m > 300 || sim.rng.next() < 0.04) sim.note(sim.lines[a.lin].name + ' brought down ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name); }

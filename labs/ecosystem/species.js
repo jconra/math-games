@@ -15,8 +15,8 @@
 //   usual: (round six) how many there usually are once a run has settled on the standard map at full scale (the lab's
 //   defaults as the game's maker set them after round five, 18 runs of 50 years, from year 10); a run at a smaller scale
 //   starts with that share of half of this, and the balancing hands measure "few" against it
-import { NT, NG, G } from './traits.js?v=12';
-import { sizeFor } from './costs.js?v=12';
+import { NT, NG, G } from './traits.js?v=13';
+import { sizeFor } from './costs.js?v=13';
 
 // what each weapon does when it lands (shares of the hits that leave each injury), and whether it can be lost for good
 // (horns, spikes and claws never regrow; teeth do: dinosaurs replaced their teeth all their lives)

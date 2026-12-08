@@ -1,22 +1,22 @@
 // The Ecosystem Lab's rules, checked without a browser.   nice -n 10 node --test labs/ecosystem/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSim } from '../sim.js?v=12';
-import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=12';
-import { settingsWith } from '../settings.js?v=12';
-import { makeRng } from '../rng.js?v=12';
-import { TRAITS, NT, NG, G } from '../traits.js?v=12';
-import { SPECIES, genesOf } from '../species.js?v=12';
-import { founder, inherit, distance } from '../genetics.js?v=12';
-import { tableWith } from '../costs.js?v=12';
-import * as C from '../costs.js?v=12';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=12';
-import { CAUSES, gapOf, makeCall, callReachOf, makeGrid, die } from '../behaviour.js?v=12';
-import { kindIndex } from '../species.js?v=12';
-import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=12';
-import { findSplit, yearly } from '../lineage.js?v=12';
-import { CELL } from '../world.js?v=12';
-import { logCsv, logColumns } from '../runlog.js?v=12';
+import { makeSim } from '../sim.js?v=13';
+import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=13';
+import { settingsWith } from '../settings.js?v=13';
+import { makeRng } from '../rng.js?v=13';
+import { TRAITS, NT, NG, G } from '../traits.js?v=13';
+import { SPECIES, genesOf } from '../species.js?v=13';
+import { founder, inherit, distance } from '../genetics.js?v=13';
+import { tableWith } from '../costs.js?v=13';
+import * as C from '../costs.js?v=13';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=13';
+import { CAUSES, gapOf, makeCall, callReachOf, makeGrid, die } from '../behaviour.js?v=13';
+import { kindIndex } from '../species.js?v=13';
+import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=13';
+import { findSplit, yearly } from '../lineage.js?v=13';
+import { CELL } from '../world.js?v=13';
+import { logCsv, logColumns } from '../runlog.js?v=13';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -177,8 +177,10 @@ test('what a slow grower pays: longer growing up; what a real body does: fastest
 // ---------------------------------------------------------------- behaviour ----
 // a small empty land (one lake, no river) to stage scenes on, and animals put where the scene needs them
 const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false }]));
-// (scenes are staged with no breeding season, so a female is ready whenever she is fed: a scene that needs the season says so)
-const stage = (over = {}) => makeSim({ seed: 9, species: nobody, ...over, costs: { breedSeason: 0, ...(over.costs || {}) }, world: { w: 96, river: false, lakes: 1, ponds: 0, seasons: 0, ...(over.world || {}) } });
+// (scenes are staged with no breeding season, so a female is ready whenever she is fed, and with round six's rules at their
+// as-before values: a scene that needs one of them says so)
+export const AS_BEFORE6 = { breedSeason: 0, dangerAlways: 0, dangerAhead: 0, warnFirst: 0, takeDown: 0, handEggs: 0, handDeath: 0, clutchMost: 24, lifeYears: 2.6 };
+const stage = (over = {}) => makeSim({ seed: 9, species: nobody, ...over, costs: { ...AS_BEFORE6, ...(over.costs || {}) }, world: { w: 96, river: false, lakes: 1, ponds: 0, seasons: 0, ...(over.world || {}) } });
 function put(sim, id, x, y, grow = 1, tweak) {
   const k = kindIndex(id); let lin = sim.lines.findIndex((l) => l.k === k); if (lin < 0) lin = sim.addLine(k, -1);
   const g = genesOf(SPECIES[k]); if (tweak && tweak.genes) for (const key in tweak.genes) g[G[key]] = tweak.genes[key];
@@ -914,9 +916,9 @@ test('bigger hunters take a kill: a tyrant that would turn on a raptor coming to
 });
 
 // ---------------------------------------------------------------- round six ----
-import { placeBreeding, GROUND_R } from '../breeding.js?v=12';
-import { nameOf, storyLines, EV } from '../story.js?v=12';
-import { usualOf } from '../sim.js?v=12';
+import { placeBreeding, GROUND_R } from '../breeding.js?v=13';
+import { nameOf, storyLines, EV } from '../story.js?v=13';
+import { usualOf } from '../sim.js?v=13';
 test('the scale: at a quarter a run starts with a quarter of half each kind\'s usual numbers and its patches hold half; at full scale the start is as before', () => {
   const q = makeSim({ seed: 4, world: { scale: 0.25 } }), f = makeSim({ seed: 4 });
   const count = (sim, id) => sim.animals.filter((a) => a.k === kindIndex(id)).length;
@@ -980,15 +982,15 @@ test('breeding grounds: each kind gets a place on land by water that lasts the y
   assert.ok(on.heading, 'with the switch she heads for the breeding ground'); assert.ok(on.laid && on.atGround, 'and lays there');
   assert.ok(!off.heading, 'without it she does not');
 });
-test('the balancing hands: a kind short of males hatches more males; a kind far below its usual numbers lays more eggs and is spared some deaths; all off by default', () => {
+test('the balancing hands: a kind short of males hatches more males; a kind far below its usual numbers lays more eggs and is spared some deaths; with them off a death is a death', () => {
   const sim = makeSim({ seed: 6, world: { scale: 0.25 }, costs: { handSexes: 1, handEggs: 1, handDeath: 1 } }), k = kindIndex('tyrant');
   for (const a of sim.animals) if (a.k === k && a.grow >= 1) a.sex = 1;   // (no grown males)
   for (let i = 0; i < TPD; i++) sim.step();
   assert.ok(sim.pMale[k] > 0.8, 'all grown females: a hatchling is a male with ' + sim.pMale[k].toFixed(2));
   sim.few[k] = 0.8; const a = sim.animals.find((b) => b.k === k); let spared = 0; for (let i = 0; i < 200; i++) { a.alive = true; die(sim, a, 1); if (a.alive) spared++; }
   assert.ok(spared > 120 && spared < 190, 'at 80% short it was spared about 80 deaths in 100: ' + spared);
-  const plain = makeSim({ seed: 6, world: { scale: 0.25 } }); for (let i = 0; i < TPD; i++) plain.step();
-  assert.equal(plain.pMale[k], 0.5); const b = plain.animals.find((x) => x.k === k); die(plain, b, 1); assert.ok(!b.alive, 'with the hands off a death is a death');
+  const plain = makeSim({ seed: 6, world: { scale: 0.25 }, costs: { handDeath: 0, handEggs: 0 } }); for (let i = 0; i < TPD; i++) plain.step();
+  assert.equal(plain.pMale[k], 0.5); const b = plain.animals.find((x) => x.k === k); die(plain, b, 1); assert.ok(!b.alive, 'with the hands off a death is a death'); assert.equal(makeSim({ seed: 6 }).T.handSexes, 0, 'babies balance the sexes is off by default (it was worse in every seed set)');
 });
 test('walk-by deaths: a raptor killed by a tyrant that was not hunting it, while it was not hunting either, is counted; one caught on a hunt is not', () => {
   const sim = stage(), [x, y] = landSpot(sim, 6), rex = put(sim, 'tyrant', x, y), r1 = put(sim, 'raptor', x + 5, y), r2 = put(sim, 'raptor', x - 5, y), k = r1.k; sim.tick = 50;
