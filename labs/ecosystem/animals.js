@@ -1,7 +1,7 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G } from './traits.js?v=14';
+import { G, NG } from './traits.js?v=14';
 import { SPECIES, WEAPONS } from './species.js?v=14';
 import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=14';
 import * as C from './costs.js?v=14';
@@ -60,6 +60,8 @@ export class Animal {
     // when, its own breeding ground when "Where the ground is" makes one, since when a fed male has had no ready female in reach,
     // and when its story last told of setting out for its ground)
     this.bornX = -1; this.bornY = 0; this.bornB = 0; this.mgN = 0; this.mgX = 0; this.mgY = 0; this.mgT = 0; this.mgB = 0; this.pg = null; this.noMateAt = -1; this.toldGround = -1e9;
+    // (round eight: the mother standing guard over it, and when; the hunter a mother last stood against)
+    this.guardBy = null; this.guardT = -1e9; this.standOf = null;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -81,15 +83,25 @@ export function fitGenes(sim, a) {
   a.eats = eats;
   fitMass(sim, a);
 }
+// (round eight, TOUGHER DOME-HEADS THAT PAY LESS FOR IT: the attack and armour that "Dome-heads fight back" adds cost food and
+// weight only as they grow in, as armour's toughness already does: a hatchling pays for 30% of them, a grown one for all. The
+// young were the ones starving under the full bill, while the toughness only saved the grown)
+const COSTG = new Float32Array(NG);
+function costGenes(T, sp, a) {
+  const g = a.g; if (!(T.domeLess > 0) || !sp.buff || !(T.domeTough > 0) || a.grow >= 1) return g;
+  const cut = (1 - (0.3 + 0.7 * a.grow)) * Math.min(1, T.domeLess); COSTG.set(g);
+  for (const key of ['attack', 'armour']) if (sp.buff[key]) COSTG[G[key]] = Math.max(0, g[G[key]] - sp.buff[key] * T.domeTough * cut);
+  return COSTG;
+}
 // (what depends on its weight right now: done once a day as it grows)
 export function fitMass(sim, a) {
-  const g = a.g, T = sim.T, sp = SPECIES[a.k];
+  const g = a.g, T = sim.T, sp = SPECIES[a.k], gc = costGenes(T, sp, a);
   const m = C.massAt(a.hatch, a.adult, a.grow);
   a.m = m; a.eMax = C.reservesOf(m, g, T); if (a.energy > a.eMax) a.energy = a.eMax;
-  a.restStep = C.restFood(m, g, T) / TPD;
+  a.restStep = C.restFood(m, gc, T) / TPD;
   // (old age: from three-quarters of the way through its span it slows and weakens)
   const age = (sim.tick - a.born) / a.lifeSteps, old = age > 0.75 ? 1 - T.oldAge * Math.min(1, (age - 0.75) / 0.25) : 1;
-  a.vtop = C.topSpeed(m, g, T, a.fatS * (a.energy / a.eMax), a.grow) * old; a.walk = C.walkOf(m, T, a.vtop);
+  a.vtop = C.topSpeed(m, gc, T, a.fatS * (a.energy / a.eMax), a.grow) * old; a.walk = C.walkOf(m, T, a.vtop);
   a.turn = C.turnRate(m, g, T); a.bite = C.biteRate(m, T);
   const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h);
   a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
@@ -99,8 +111,8 @@ export function fitMass(sim, a) {
   a.strike = (0.2 + g[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1) * old;
   a.tough = Math.pow(m, 0.67) * (1 + T.armourBlock * g[G.armour] * (0.3 + 0.7 * Math.min(1, a.grow)));
   a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
-  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + a.load + a.fatS * (a.energy / a.eMax)), T.movePower);
-  a.coldK = C.coldFood(m, g, T, 1) / TPD;
+  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gc === g ? a.load : C.loadOf(gc, T)) + a.fatS * (a.energy / a.eMax)), T.movePower);
+  a.coldK = C.coldFood(m, gc, T, 1) / TPD;
   // (thick forest slows a big body more than a small one; insects only feed small bodies)
   a.forestK = T.forestSlow * Math.max(0, Math.min(1, Math.log10(Math.max(1, m) / 50) / 2.3));
   a.smallK = Math.min(1, Math.pow(T.smallFood / Math.max(0.05, m), 0.7));

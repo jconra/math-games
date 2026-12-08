@@ -1203,3 +1203,20 @@ test('round eight, a smaller land for a handful: below a quarter the land shrink
   assert.equal(landSize(S(0.08, 0)).w, 160); assert.equal(landSize(S(0.25, 1)).w, 160); assert.equal(landSize(S(0.08, 1, true)).w, 160);
   const sim = makeSim({ seed: 3, world: { scale: 0.08 } }); assert.ok(sim.world.width < 2000 && sim.animals.length > 60 && sim.animals.length < 130, sim.world.width + ' wide, ' + sim.animals.length + ' animals');
 });
+import { WHY_STAND, WHY_BEHIND } from '../behaviour.js?v=14';
+test('round eight, tough dome-heads pay less: with both switches a dome-head hatchling burns less and runs faster than with "fight back" alone; a grown one the same', () => {
+  const k = kindIndex('domehead'), mk = (domeLess) => makeSim({ seed: 6, costs: { domeTough: 1, domeLess } });
+  const pick = (sim, young) => sim.animals.find((a) => a.k === k && (young ? a.grow < 0.2 : a.grow >= 1));
+  const s1 = mk(1), s0 = mk(0), y1 = pick(s1, true), y0 = pick(s0, true), g1 = pick(s1, false), g0 = pick(s0, false);
+  assert.ok(y1.restStep < y0.restStep * 0.99 && y1.vtop > y0.vtop, 'the young pay less: ' + (y1.restStep / y0.restStep).toFixed(3));
+  assert.equal(g1.restStep, g0.restStep, 'the grown pay the full bill'); assert.equal(y1.strike, y0.strike, 'and are as tough');
+});
+test('round eight, mothers stand at the young one\'s side: a hunter after her young: she goes to its side and stands facing the hunter, it keeps behind her; at 0 she does not', () => {
+  const scene = (standBy) => { const sim = stage({ costs: { standBy } }), [x, y] = landSpot(sim, 6); sim.tick = 10;
+    const m = put(sim, 'duckbill', x, y, 1, { set: { sex: 1 } }), kid = put(sim, 'duckbill', x + 30, y, 0.08), r = put(sim, 'raptor', x + 90, y);
+    kid.momRef = m; m.dependents = 1; m.careSteps = 1e6; r.energy = r.eMax * 0.3; r.state = STALK; r.target = kid; r.until = sim.tick + 70; r.thinkAt = 1e9;
+    const whys = [], kw = []; run(sim, 12, () => { fed(m, kid); r.wind = 1; whys.push(m.why); kw.push(kid.why); return false; }); return { whys, kw, d: Math.hypot(m.x - kid.x, m.y - kid.y), stood: sim.tally[m.k].stoodBy }; };
+  const on = scene(1), off = scene(0);
+  assert.ok(on.whys.includes(WHY_STAND) && on.stood >= 1, 'she stands by it: ' + on.whys.join(' ')); assert.ok(on.d < 25, 'at its side: ' + on.d.toFixed(1));
+  assert.ok(!off.whys.includes(WHY_STAND));
+});

@@ -55,9 +55,9 @@ export function makeTally() {
     huntsNight: 0, killsNight: 0, memGoals: 0, memSpots: 0, ambushes: 0, ambushHunts: 0, ambushKills: 0, keptHunting: 0, matingsOnWay: 0,
     movedOff: 0, wanderedAway: 0, spacing: 0, spacingN: 0, smallDays: 0, nearArmed: 0, alarm: 0, alarmN: 0,
     sureMeat: 0, toMother: 0, between: 0, frontBlows: 0, sideBlows: 0, flanks: 0, waterGoals: 0, herdGoals: 0,
-    // (round eight: males that set off for their breeding ground; travel steps and how far they went (Island time); mothers that
-    // stood at their young one's side)
-    toGroundM: 0, travelSteps: 0, travelD: 0, stoodBy: 0 };
+    // (round eight: males that set off for their breeding ground; mothers that stood at their young one's side, and hunters that
+    // had to go round one)
+    toGroundM: 0, stoodBy: 0, blocked: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -138,8 +138,8 @@ export function logColumns(kinds) {
     ['blows_from_side', 'Blows this kind struck from the side or behind (Blows by angle).'], ['flanking_moves', 'Times a pack mate circled to the prey\'s side (Packs attack from the sides).'],
     ['to_water_hole', 'Times a hunter set out for a water hole it had not been to lately (Head for water holes and herd grounds).'], ['to_herd_ground', 'Times a hunter set out for ground where it smelt the herds had been.']);
   C.push(['males_to_breeding_ground', 'Of the times an animal set off for its breeding ground, those by a male (round eight).'],
-    ['travel_steps', 'Steps an animal spent travelling at the island\'s pace, with nothing near (Island time), per animal a day.'], ['travel_a_day', 'How far those travel steps took an average animal in a day, in map units.'],
-    ['mothers_stood_by_young', 'Times a mother stood at her young one\'s side facing a hunter (Mothers stand at the young one\'s side).']);
+    ['mothers_stood_by_young', 'Times a mother stood at her young one\'s side facing a hunter (Mothers stand at the young one\'s side).'],
+    ['blocked_by_mother', 'Steps a hunter of this kind had to go round a mother standing guard over the young one it was after.']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -178,7 +178,7 @@ export function logYear(sim) {
     row.push(Y.huntsNight, Y.killsNight, Y.memGoals, Y.memSpots, Y.ambushes, Y.ambushHunts, Y.ambushKills, Y.keptHunting, Y.matingsOnWay, Y.movedOff, Y.wanderedAway,
       Y.spacingN ? r3(Y.spacing / Y.spacingN) : 0, Y.smallDays ? r3(Y.nearArmed / Y.smallDays) : 0, Y.alarmN ? r3(Y.alarm / Y.alarmN) : 0,
       Y.sureMeat, Y.toMother, Y.between, Y.frontBlows, Y.sideBlows, Y.flanks, Y.waterGoals, Y.herdGoals);
-    row.push(Y.toGroundM, r3(Y.travelSteps / d), r3(Y.travelD / d), Y.stoodBy);
+    row.push(Y.toGroundM, Y.stoodBy, Y.blocked);
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }

@@ -168,7 +168,7 @@ builders.run = (body) => {
   const note = el('div', 'cw-note');
   // (THE SCALE, round six: how many animals the land feeds; a quarter is calmer to watch, a twelfth is "a handful of big dinosaurs")
   const scaleSync = controls(sec, CONTROLS.world.items.filter((i) => i[0] === 'world.scale'));
-  const sizes = row(...[[1, 'Full', 'The whole: about 2,300 animals once settled.'], [0.25, 'A quarter', 'Land for about 570 animals: calmer to watch.'], [0.08, 'A handful', 'Land for about 180 animals, with about 8 tyrants: few enough to follow each one.']].map(([v, t, tip]) => chip(t, tip + ' Starts a new run.', () => { S.world.scale = v; newRun(); sync(); refreshAll(); })));
+  const sizes = row(...[[1, 'Full', 'The whole: about 2,300 animals once settled.'], [0.25, 'A quarter', 'Land for about 570 animals: calmer to watch.'], [0.08, 'A handful', 'Land for about 180 animals, with about 8 tyrants: few enough to follow each one. With "A smaller land for a handful" on (the Land window), the land itself is smaller, about 1.8 by 1.1 km, so they are as crowded as at a quarter.']].map(([v, t, tip]) => chip(t, tip + ' Starts a new run.', () => { S.world.scale = v; newRun(); sync(); refreshAll(); })));
   sec.append(seedRow, sizes, row(again), note); body.append(sec);
   // ready-made starts: a few whole sets of settings to begin an experiment from
   const startsG = group('Ready-made starts', true, 'Each starts a new run with its own settings.');
