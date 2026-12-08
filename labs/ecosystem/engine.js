@@ -3,17 +3,17 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=13';
-import { CELL } from './world.js?v=13';
-import { setPath } from './settings.js?v=13';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=13';
-import { SPECIES, genesOf } from './species.js?v=13';
-import { addHerds, fitGenes, STALK, CHASE } from './animals.js?v=13';
-import { die, REMOVED, HOLD_AT } from './behaviour.js?v=13';
-import { G } from './traits.js?v=13';
-import { sicken } from './health.js?v=13';
-import { SPEED_SCALE } from './costs.js?v=13';
-import { groupsNow } from './herds.js?v=13';
+import { makeSim } from './sim.js?v=14';
+import { CELL } from './world.js?v=14';
+import { setPath } from './settings.js?v=14';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=14';
+import { SPECIES, genesOf } from './species.js?v=14';
+import { addHerds, fitGenes, STALK, CHASE } from './animals.js?v=14';
+import { die, REMOVED, HOLD_AT } from './behaviour.js?v=14';
+import { G } from './traits.js?v=14';
+import { sicken } from './health.js?v=14';
+import { SPEED_SCALE } from './costs.js?v=14';
+import { groupsNow } from './herds.js?v=14';
 
 export const BASE = 10;   // steps a second at 1x: a day in 4 seconds, a year in 80
 
@@ -96,7 +96,12 @@ export function makeEngine(post, { budget = 14 } = {}) {
         landless: a.landless, partner: a.partner !== null && a.partner.alive ? a.partner.id : 0, fam: a.famRef !== null && a.famRef.alive ? a.famRef.id : 0, left: a.left,
         kindHolds: sim.T.groundSize > 0 && a.g[G.territory] > HOLD_AT, until: sim.T.familyYoung, calledAgo: a.calledAt > 0 ? (sim.tick - a.calledAt) / TPD : -1, contestAgo: a.contestAt > 0 ? (sim.tick - a.contestAt) / TPD : -1 },
       // (round five: a hunter's tally of how its carcass trips have paid, and how hard hunger is driving it)
-      hunt: { pay: a.carcPay, trips: a.trips, k: a.hungerK, onTrip: a.trip !== null, over: a.overCarc && (a.state === STALK || a.state === CHASE), learn: sim.T.learnHunt, hunger: sim.T.hungerHunt, help: sim.T.youngHunt } };
+      hunt: { pay: a.carcPay, trips: a.trips, k: a.hungerK, onTrip: a.trip !== null, over: a.overCarc && (a.state === STALK || a.state === CHASE), learn: sim.T.learnHunt, hunger: sim.T.hungerHunt, help: sim.T.youngHunt,
+        // (round seven: what it remembers, where it lies in wait, whether it hunts by night)
+        mem: a.hm !== null ? { spots: a.hm.spots.length, water: a.hm.spots.filter((q) => q.water).length, searched: a.hm.vis.reduce((n, v) => n + (v > 0 && sim.tick - v < 20 * TPD ? 1 : 0), 0), squares: a.hm.vis.length } : null,
+        ambush: sim.T.ambush > 0 && sim.tick < a.ambUntil, night: sim.T.nightHunt > 0 && a.seeN > 0.6 * a.seeD, reach: sim.reachK },
+      // (round seven: a plant eater's alarm, whether it keeps near a three-horn, and the herd's move off after a kill)
+      herd7: { alarm: a.alarm, cycle: sim.T.herdCycle, nearArmed: a.gD >= 0 && a.gD < 60, mingle: sim.T.mingle > 0 && a.adult < 1000, off: sim.T.moveOff > 0 && sim.tick < a.offUntil } };
   }
   // (a species brought in by hand: a herd of it at a place, or spread over the map; a species that had died out comes back as a new line)
   function addSpecies(k, n, at) {

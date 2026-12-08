@@ -2,19 +2,19 @@
 // on their genes, and the experiment is whether plant eaters and meat eaters can stay in balance. It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=13';
-import { makeView, drawBody, skin } from './draw.js?v=13';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=13';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=13';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=13';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=13';
-import { WHY, CAUSES } from './behaviour.js?v=13';
-import { TPD, DPY, TPY } from './world.js?v=13';
-import { logCsv } from './runlog.js?v=13';
-import { TABLE, tableWith, bodyOf } from './costs.js?v=13';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=13';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=13';
-import { nameOf, storyLines } from './story.js?v=13';
+import { makeMenus } from './windows.js?v=14';
+import { makeView, drawBody, skin } from './draw.js?v=14';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=14';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=14';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=14';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=14';
+import { WHY, CAUSES } from './behaviour.js?v=14';
+import { TPD, DPY, TPY } from './world.js?v=14';
+import { logCsv } from './runlog.js?v=14';
+import { TABLE, tableWith, bodyOf } from './costs.js?v=14';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=14';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=14';
+import { nameOf, storyLines } from './story.js?v=14';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -34,11 +34,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=13');
+  const { makeEngine } = await import('./engine.js?v=14');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=13', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=14', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -406,8 +406,21 @@ function showCard() {
     hEl.textContent = 'Hunting: its carcass trips have paid ' + Math.round(hu.pay * 100) + ' of 100 lately' + (hu.trips ? ' (' + hu.trips + ' trip' + (hu.trips === 1 ? '' : 's') + ')' : ' (no trips yet)') + (hu.onTrip ? '; it is on a trip to a carcass now' : '') + (hu.learn > 0 ? '' : ' (it does not lean on it: the rule is off)')
       + '. ' + (hu.hunger > 0 ? (hu.k > 0.02 ? 'Hunger is driving it at ' + Math.round(hu.k * 100) + ' of 100: it settles for slimmer chances, risks more and chases longer' : 'Hunger is not driving it: it is fed enough to rest or scavenge') : 'Hunger driving the hunt is off')
       + (hu.over ? '. It left a carcass to hunt this one' : '') + (c.grow < 1 && hu.help < 1 ? '. Young help hunt from ' + pc(hu.help) + '% grown' + (c.grow >= hu.help ? ': it goes with its mother on her hunts' : ': it is too young yet, and stays back') : '') + '.';
+    // (round seven: what it remembers, its ambush, its nights, its longer reach)
+    const s7 = [];
+    if (hu.mem) s7.push('it remembers ' + hu.mem.spots + ' place' + (hu.mem.spots === 1 ? '' : 's') + ' where it saw prey' + (hu.mem.water ? ' (' + hu.mem.water + ' by the water)' : '') + ', and has searched ' + hu.mem.searched + ' of the land\'s ' + hu.mem.squares + ' squares in the last 20 days');
+    if (hu.ambush) s7.push('it is lying in wait where the plant eaters come to drink');
+    if (hu.night) s7.push('it hunts by night, when the plant eaters sleep, and sleeps by day');
+    if (hu.reach > 1.01) s7.push('on this smaller land it sees, smells and roams ' + hu.reach.toFixed(1) + ' times as far');
+    if (s7.length) { const m7 = el('div', 'cw-note'); m7.title = 'Round seven\'s smarter hunters (Costs, "Smarter hunters"): each is its own number there.'; m7.textContent = s7.join('; ').replace(/^./, (m) => m.toUpperCase()) + '.'; cardEl.append(m7); }
     cardEl.append(hEl);
   }
+  // (round seven: a plant eater's alarm, keeping near the three-horns, moving off after a kill)
+  if (!sp.meat && c.herd7) { const h7 = c.herd7, s7 = [];
+    if (h7.off) s7.push('the herd moves off after a kill, and it goes with them');
+    if (h7.cycle > 0) s7.push(h7.alarm > 0.33 ? 'hunters have been about: it is alarmed (' + Math.round(Math.min(1, h7.alarm) * 100) + ' of 100) and keeps close to the herd' : 'it has seen few hunters lately: it is calm (alarm ' + Math.round(h7.alarm * 100) + ' of 100) and feeds spread out');
+    if (h7.mingle) s7.push(h7.nearArmed ? 'it keeps near the three-horns, who stand and fight' : 'it keeps near the three-horns when it sees them');
+    if (s7.length) { const m7 = el('div', 'cw-note'); m7.title = 'Round seven\'s herds and the hunted (Costs, "Herds and the hunted").'; m7.textContent = s7.join('; ').replace(/^./, (m) => m.toUpperCase()) + '.'; cardEl.append(m7); } }
   const genes = group('Its genes', false, 'Its own ' + NT + ' traits and 7 looks, each from 0 to 100. Hover a name for what the trait gives and costs.');
   genes.append(traitBars(c.genes)); const looks = el('div', 'tb'); looks.append(el('div', 'tb-kind', 'Looks'));
   LOOKS.forEach((t, i) => { const r = el('div', 'tb-row'); r.title = t[1] + ': ' + t[2]; const bar = el('span', 'tb-bar'), fl = el('i'); fl.style.width = pc(c.genes[NT + i]) + '%'; bar.append(fl); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(pc(c.genes[NT + i])))); looks.append(r); });

@@ -1,22 +1,22 @@
 // The Ecosystem Lab's rules, checked without a browser.   nice -n 10 node --test labs/ecosystem/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSim } from '../sim.js?v=13';
-import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=13';
-import { settingsWith } from '../settings.js?v=13';
-import { makeRng } from '../rng.js?v=13';
-import { TRAITS, NT, NG, G } from '../traits.js?v=13';
-import { SPECIES, genesOf } from '../species.js?v=13';
-import { founder, inherit, distance } from '../genetics.js?v=13';
-import { tableWith } from '../costs.js?v=13';
-import * as C from '../costs.js?v=13';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=13';
-import { CAUSES, gapOf, makeCall, callReachOf, makeGrid, die } from '../behaviour.js?v=13';
-import { kindIndex } from '../species.js?v=13';
-import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=13';
-import { findSplit, yearly } from '../lineage.js?v=13';
-import { CELL } from '../world.js?v=13';
-import { logCsv, logColumns } from '../runlog.js?v=13';
+import { makeSim } from '../sim.js?v=14';
+import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=14';
+import { settingsWith } from '../settings.js?v=14';
+import { makeRng } from '../rng.js?v=14';
+import { TRAITS, NT, NG, G } from '../traits.js?v=14';
+import { SPECIES, genesOf } from '../species.js?v=14';
+import { founder, inherit, distance } from '../genetics.js?v=14';
+import { tableWith } from '../costs.js?v=14';
+import * as C from '../costs.js?v=14';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=14';
+import { CAUSES, gapOf, makeCall, callReachOf, makeGrid, die } from '../behaviour.js?v=14';
+import { kindIndex } from '../species.js?v=14';
+import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=14';
+import { findSplit, yearly } from '../lineage.js?v=14';
+import { CELL } from '../world.js?v=14';
+import { logCsv, logColumns } from '../runlog.js?v=14';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -179,7 +179,8 @@ test('what a slow grower pays: longer growing up; what a real body does: fastest
 const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false }]));
 // (scenes are staged with no breeding season, so a female is ready whenever she is fed, and with round six's rules at their
 // as-before values: a scene that needs one of them says so)
-export const AS_BEFORE6 = { breedSeason: 0, dangerAlways: 0, dangerAhead: 0, warnFirst: 0, takeDown: 0, handEggs: 0, handDeath: 0, clutchMost: 24, lifeYears: 2.6 };
+// (and round seven's rules at their as-before values too: its own scenes switch on what they show)
+export const AS_BEFORE6 = { breedSeason: 0, dangerAlways: 0, dangerAhead: 0, warnFirst: 0, takeDown: 0, handEggs: 0, handDeath: 0, clutchMost: 24, lifeYears: 2.6, smartFull: 1, moveOff: 0, herdCycle: 0, riskFree: 0, reachSmall: 0, huntMemory: 0, nightHunt: 0, huntFinish: 0 };
 const stage = (over = {}) => makeSim({ seed: 9, species: nobody, ...over, costs: { ...AS_BEFORE6, ...(over.costs || {}) }, world: { w: 96, river: false, lakes: 1, ponds: 0, seasons: 0, ...(over.world || {}) } });
 function put(sim, id, x, y, grow = 1, tweak) {
   const k = kindIndex(id); let lin = sim.lines.findIndex((l) => l.k === k); if (lin < 0) lin = sim.addLine(k, -1);
@@ -916,9 +917,9 @@ test('bigger hunters take a kill: a tyrant that would turn on a raptor coming to
 });
 
 // ---------------------------------------------------------------- round six ----
-import { placeBreeding, GROUND_R } from '../breeding.js?v=13';
-import { nameOf, storyLines, EV } from '../story.js?v=13';
-import { usualOf } from '../sim.js?v=13';
+import { placeBreeding, GROUND_R } from '../breeding.js?v=14';
+import { nameOf, storyLines, EV } from '../story.js?v=14';
+import { usualOf } from '../sim.js?v=14';
 test('the scale: at a quarter a run starts with a quarter of half each kind\'s usual numbers and its patches hold half; at full scale the start is as before', () => {
   const q = makeSim({ seed: 4, world: { scale: 0.25 } }), f = makeSim({ seed: 4 });
   const count = (sim, id) => sim.animals.filter((a) => a.k === kindIndex(id)).length;
@@ -1007,4 +1008,157 @@ test('life stories: names are the same every time; mating, laying and dying are 
   assert.ok(F.story.some((e) => e[1] === EV.MATED && e[4] === M.id) && M.story.some((e) => e[1] === EV.MATED && e[4] === F.id), 'both remember the mating');
   die(sim, M, 1); const L = storyLines(M.story, { kindName: () => 'runner', causes: CAUSES, when: () => 'now' });
   assert.ok(/died of hunger/.test(L[L.length - 1]), L.join(' / '));
+});
+
+// ---------------------------------------------------------------- round seven ----
+import { WHY_MEM_PREY, WHY_RANGE, WHY_AMBUSH, WHY_DRIFT, WHY_MOVE_OFF, WHY_MINGLE, cycleOf, MEM_CELL } from '../behaviour.js?v=14';
+import { REST, GRAZE, IDLE } from '../animals.js?v=14';
+import { dayOfYear } from '../world.js?v=14';
+const fed = (...A) => { for (const a of A) { a.water = 1; a.health = 1; } };
+test('round seven, a longer reach on small land: on a quarter of the land a hunter reaches twice as far and notices prey it would not have; on the full-size land nothing changes', () => {
+  assert.equal(makeSim({ seed: 3, costs: { reachSmall: 1 } }).reachK, 1, 'full size: no change');
+  assert.ok(Math.abs(makeSim({ seed: 3, world: { scale: 0.25 }, costs: { reachSmall: 1 } }).reachK - 2) < 1e-9, 'a quarter: twice as far');
+  const scene = (reachSmall) => { const sim = stage({ world: { scale: 0.25 }, costs: { reachSmall } }), [x, y] = landSpot(sim, 5); sim.tick = 10;
+    const r = put(sim, 'raptor', x, y); r.energy = r.eMax * 0.25; r.tired = 0; r.thinkAt = sim.tick;
+    const p = put(sim, 'runner', x + (x < sim.world.width / 2 ? 120 : -120), y, 0.3); p.thinkAt = 1e9; p.energy = p.eMax; sim.world.forest[p.cell] = 0;
+    let saw = false; run(sim, 12, () => { fed(r); p.state = 2; if (r.target === p) saw = true; return saw; }); return saw; };
+  assert.ok(scene(1), 'with the longer reach it goes after the young runner 120 away'); assert.ok(!scene(0), 'without it, it never notices it');
+});
+test('round seven, hunters remember: with nothing in sight a hunter sets out for where it saw prey and keeps going; a place it searched and found empty it forgets; then it ranges to ground it has not searched', () => {
+  const sim = stage({ costs: { huntMemory: 1 } }), [x, y] = landSpot(sim, 5); sim.tick = 10;
+  const r = put(sim, 'raptor', x, y); r.energy = r.eMax * 0.3; r.tired = 0; r.thinkAt = sim.tick;
+  const w = sim.world, nx = Math.ceil(w.width / MEM_CELL), ny = Math.ceil(w.height / MEM_CELL), sx = x < w.width / 2 ? x + 400 : x - 400;
+  r.hm = { nx, ny, vis: new Float64Array(nx * ny), spots: [{ x: sx, y, t: sim.tick - 5, doy: dayOfYear(sim.tick), n: 3, water: false }], goal: null };
+  const whys = []; run(sim, 40, () => { fed(r); r.tired = 0; whys.push(r.why); return false; });
+  assert.ok(whys.includes(WHY_MEM_PREY), 'it set out for the place it remembered: ' + [...new Set(whys)].join(','));
+  assert.ok(Math.abs(r.x - x) > 60 && Math.sign(r.x - x) === Math.sign(sx - x), 'and walked toward it');
+  assert.ok(sim.tally[r.k].memGoals >= 1 && sim.tally[r.k].memSpots >= 1, 'counted in the log');
+  r.x = sx; r.y = y; r.cell = w.cellAt(r.x, r.y); r.hm.goal = null; sim.tick += 20; r.thinkAt = sim.tick;
+  const after = []; run(sim, 30, () => { fed(r); r.tired = 0; after.push(r.why); return false; });
+  assert.equal(r.hm.spots.length, 0, 'it found the place empty and forgot it');
+  assert.ok(after.includes(WHY_RANGE), 'and ranged out to ground it had not searched: ' + [...new Set(after)].join(','));
+});
+test('round seven, waiting in ambush: a hungry hunter lies in wait by water where the plant eaters\' fresh scent lies; with the rule off it does not', () => {
+  const scene = (ambush) => { const sim = stage({ costs: { ambush } }), [x, y] = landSpot(sim, 3), w = sim.world; sim.tick = 10;
+    for (let c = 0; c < w.N; c++) if (!w.isWater(c) && w.water().d[c] <= 1.5 && Math.hypot((c % w.W + 0.5) * CELL - x, (((c / w.W) | 0) + 0.5) * CELL - y) < 200) w.scentPrey[c] = 3;
+    const r = put(sim, 'tyrant', x, y); r.energy = r.eMax * 0.5; r.tired = 0; r.thinkAt = sim.tick;
+    let waited = false; run(sim, 120, () => { fed(r); r.tired = 0; if (r.why === WHY_AMBUSH && r.state === IDLE) waited = true; return waited; });
+    return { waited, set: sim.tally[r.k].ambushes }; };
+  const on = scene(1), off = scene(0);
+  assert.ok(on.waited && on.set >= 1, 'it lay in wait: ' + JSON.stringify(on)); assert.ok(!off.waited && off.set === 0, 'not with the rule off');
+});
+test('round seven, hunting by night: a raptor sleeps by day and stays up by night; with the rule off it rests as much by night as by day', () => {
+  const scene = (nightHunt) => { const sim = stage({ costs: { nightHunt } }), [x, y] = landSpot(sim, 5), r = put(sim, 'raptor', x, y); let day = 0, dayN = 0, night = 0, nightN = 0;
+    run(sim, TPD * 4, () => { fed(r); r.energy = r.eMax; if (sim.light > 0.6) { dayN++; if (r.state === REST) day++; } else if (sim.light < 0.3) { nightN++; if (r.state === REST) night++; } return false; });
+    return { day: day / dayN, night: night / nightN }; };
+  const on = scene(1), off = scene(0);
+  assert.ok(on.day > on.night + 0.25, 'it sleeps by day: ' + JSON.stringify(on)); assert.ok(Math.abs(off.day - off.night) < on.day - on.night, 'more than with the rule off: ' + JSON.stringify(off));
+});
+test('round seven, finish the hunt before sleeping: a worn hunter on a hunt keeps on with the rule, and lies down without it', () => {
+  const scene = (huntFinish) => { const sim = stage({ costs: { huntFinish } }), [x, y] = landSpot(sim, 5); sim.tick = 10;
+    const r = put(sim, 'raptor', x, y), p = put(sim, 'runner', x + 50, y, 0.3); p.thinkAt = 1e9; p.state = 2;
+    r.energy = r.eMax * 0.2; r.tired = 1.2; r.wind = 1; r.state = STALK; r.target = p; r.until = sim.tick + 70; r.thinkAt = sim.tick;
+    sim.step(); return { state: r.state, kept: sim.tally[r.k].keptHunting }; };
+  const on = scene(1), off = scene(0);
+  assert.ok((on.state === STALK || on.state === CHASE) && on.kept === 1, 'it keeps on: ' + JSON.stringify(on)); assert.equal(off.state, REST, 'without the rule it lies down');
+});
+test('round seven, grounds only if no mate: a ready female drifts toward the ground only after a day with no male, and still eats on the way; one far from the ground lays where she is', () => {
+  const scene = (groundsWay, hungry) => { const sim = stage({ costs: { breedGrounds: 1, groundsWay } }), [x, y] = landSpot(sim, 6), w = sim.world; sim.tick = 10;
+    const F = put(sim, 'runner', x, y, 1, { set: { sex: 1 } }); F.lastBred = -1e9;
+    sim.breeding = placeBreeding(sim); const g = sim.breeding[0]; F.x = g.x + 500 > w.width - 20 ? g.x - 500 : g.x + 500; F.y = g.y; F.cell = w.cellAt(F.x, F.y); F.thinkAt = sim.tick;
+    const whys = [], ate = []; run(sim, TPD * 2, () => { F.water = 1; F.health = 1; F.tired = 0; F.energy = F.eMax * (hungry && sim.tick > TPD * 1.3 ? 0.62 : 0.95); whys.push(F.why); if (sim.tick > TPD * 1.4 && Math.hypot(F.x - g.x, F.y - g.y) > GROUND_R) ate.push(F.state === GRAZE); return false; });
+    const firstDrift = whys.findIndex((v) => v === WHY_DRIFT || v === 53); return { firstDrift, ate: ate.includes(true) }; };
+  const his = scene(1, false), r6 = scene(0, false), hisHungry = scene(1, true), r6Hungry = scene(0, true);
+  assert.ok(his.firstDrift > TPD * 0.8, 'his way: she waits about a day for a male first: ' + his.firstDrift); assert.ok(r6.firstDrift >= 0 && r6.firstDrift < 10, 'round six: she sets out at once');
+  assert.ok(hisHungry.ate, 'his way: she eats on the way'); assert.ok(!r6Hungry.ate, 'round six: while ready the trip comes before eating');
+  // (carrying eggs far from the ground: his way she lays where she is)
+  const sim = stage({ costs: { breedGrounds: 1, groundsWay: 1 } }), w = sim.world, [x0, y0] = landSpot(sim, 6), F = put(sim, 'runner', x0, y0, 1, { set: { sex: 1 } }); sim.breeding = placeBreeding(sim); const g = sim.breeding[0];
+  F.x = g.x + 500 > w.width - 20 ? g.x - 500 : g.x + 500; F.y = g.y; F.cell = w.cellAt(F.x, F.y); F.energy = F.eMax; F.lastBred = sim.tick; F.gravid = sim.tick + 2;
+  run(sim, TPD * 2, () => { fed(F); return F.nest !== null; });
+  assert.ok(F.nest !== null && Math.hypot(F.nest.x - g.x, F.nest.y - g.y) > GROUND_R * 2, 'she laid where she was');
+});
+test('round seven, less death on the full-size land too: at 0 the hand spares no one on the full-size land, and still does on a quarter', () => {
+  for (const [scale, want] of [[1, false], [0.25, true]]) {
+    const sim = makeSim({ seed: 6, world: { scale }, costs: { handDeath: 1, handFull: 0 } }), k = kindIndex('runner'); sim.few[k] = 0.8;
+    const a = sim.animals.find((b) => b.k === k); let spared = 0; for (let i = 0; i < 50; i++) { a.alive = true; die(sim, a, 1); if (a.alive) spared++; }
+    assert.equal(spared > 0, want, 'scale ' + scale + ': spared ' + spared);
+  }
+});
+test('round seven, dome-heads fight back: at 1 a run\'s dome-heads start with more attack, armour and boldness; at 0 as before', () => {
+  const k = kindIndex('domehead'), g0 = genesOf(SPECIES[k]), on = makeSim({ seed: 6, costs: { domeTough: 1 } }), off = makeSim({ seed: 6 });
+  const b1 = on.lines.find((l) => l.k === k).base, b0 = off.lines.find((l) => l.k === k).base;
+  assert.ok(Math.abs(b1[G.attack] - g0[G.attack] - 0.25) < 1e-6 && Math.abs(b1[G.armour] - g0[G.armour] - 0.2) < 1e-6 && Math.abs(b1[G.boldness] - g0[G.boldness] - 0.2) < 1e-6);
+  assert.equal(b0[G.attack], g0[G.attack]);
+});
+test('round seven, the herd moves off after a kill, and its alarm rises: they walk away from the kill; with the rules off they stay', () => {
+  const scene = (moveOff) => { const sim = stage({ costs: { moveOff, herdCycle: 1 } }), [x, y] = landSpot(sim, 5); sim.tick = 10;
+    const H = []; for (let i = 0; i < 6; i++) { const r = put(sim, 'runner', x + (i % 3) * 12, y + Math.floor(i / 3) * 12); r.energy = r.eMax; H.push(r); }
+    run(sim, 4, () => { fed(...H); return false; }); die(sim, H[0], 3); const kx = H[0].x, ky = H[0].y;
+    let off = false, alarm = 0; run(sim, 60, () => { fed(...H); for (const r of H) { if (r.alive && r.why === WHY_MOVE_OFF) off = true; if (r.alarm > alarm) alarm = r.alarm; } return false; });
+    const d = H.slice(1).reduce((s, r) => s + Math.hypot(r.x - kx, r.y - ky), 0) / 5;
+    return { off, d, alarm }; };
+  const on = scene(1), offRule = scene(0);
+  assert.ok(on.off && on.d > 150, 'they moved off: ' + JSON.stringify(on)); assert.ok(!offRule.off && offRule.d < on.d - 80, 'without it they did not: ' + JSON.stringify(offRule));
+  assert.ok(on.alarm >= 0.4, 'the kill alarmed them');
+  assert.ok(Math.abs(cycleOf(0, 1) - 2) < 1e-9 && Math.abs(cycleOf(1 / 3, 1) - 1) < 1e-9 && Math.abs(cycleOf(1, 1) - 0.33) < 1e-9, 'calm, they keep twice as far apart; fully alarmed, a third');
+});
+test('round seven, keep near the three-horns: a dome-head herd that sees a three-horn drifts to it and keeps by it; and a hunter counts the danger round its prey', () => {
+  const scene = (mingle) => { const sim = stage({ costs: { mingle } }), [x, y] = landSpot(sim, 6); sim.tick = 10;
+    const h = put(sim, 'horned', x, y); h.thinkAt = 1e9; h.state = 2; const dx = x < sim.world.width / 2 ? 120 : -120;
+    const D = [0, 1, 2, 3].map((i) => put(sim, 'domehead', x + dx + (i % 2) * 10, y + (i >> 1) * 10)), d = D[0];   // (a herd of its own: the herd drifts there together)
+    let ming = false; run(sim, 80, () => { for (const b of D) { fed(b); b.energy = b.eMax; } if (D.some((b) => b.why === WHY_MINGLE)) ming = true; return false; });
+    return { ming, d: Math.hypot(d.x - h.x, d.y - h.y) }; };
+  const on = scene(1), off = scene(0);
+  assert.ok(on.ming && on.d < off.d - 40, 'it went to the three-horn: ' + JSON.stringify(on) + ' against ' + JSON.stringify(off)); assert.ok(!off.ming, 'not with the rule off');
+});
+test('round seven, the run log and the stories say what the new rules add', () => {
+  const cols = logColumns([0, 2]).map((c) => c[0]);
+  for (const c of ['hunts_at_night', 'hunt_memory_trips', 'ambushes', 'ambush_kills', 'hunts_kept_through_tiredness', 'matings_on_the_way', 'moved_off_after_kill', 'wandered_away', 'herd_spacing', 'near_armed_herd', 'alarm']) assert.ok(cols.includes(c), c);
+  const L = storyLines([[0, EV.MATED, 1, 0, 5], [1, EV.KILL, 2, 3, 6], [2, EV.AMBUSHED, 0, 0, 7], [3, EV.MOVED_OFF, 0, 0, 0]], { kindName: () => 'runner', causes: CAUSES, when: () => 'now' });
+  assert.ok(/found a mate on the way/.test(L[0]) && /young runner.*by night/.test(L[1]) && /ambush/.test(L[2]) && /moved off with its herd/.test(L[3]), L.join(' / '));
+  // (a whole year with every round-seven rule on runs, and the log row is as long as its columns)
+  const sim = makeSim({ seed: 4, world: { scale: 0.25 }, costs: { reachSmall: 1, huntMemory: 1, ambush: 1, nightHunt: 1, huntFinish: 1, breedGrounds: 1, groundsWay: 1, handFull: 0, domeTough: 1, moveOff: 1, wanderAway: 1, mingle: 1, herdCycle: 1 } });
+  for (let i = 0; i < TPY; i++) sim.step();
+  assert.equal(sim.log.rows[0].length, sim.log.cols.length);
+});
+
+// ---------------------------------------------------------------- round seven, the game's maker's reply to the situation ----
+import { WHY_TO_MOTHER, WHY_TO_WATERHOLE } from '../behaviour.js?v=14';
+test('round seven, runners grow up fast: at 1 a runner grows up in 60% of the time; other kinds as before', () => {
+  const a = makeSim({ seed: 5, world: { scale: 0.25 } }), b = makeSim({ seed: 5, world: { scale: 0.25 }, costs: { fastYoung: 1 } }), r = kindIndex('runner'), h = kindIndex('horned');
+  const gs = (sim, k) => sim.animals.find((x) => x.k === k).growSteps;
+  assert.ok(Math.abs(gs(b, r) / gs(a, r) - 0.6) < 0.05, 'runner ' + (gs(b, r) / gs(a, r)).toFixed(2)); assert.equal(gs(b, h), gs(a, h));
+});
+test('round seven, packs attack from the sides with blows by angle: a hungry raptor pack sets out to take down a lone three-horn and strikes its flanks, never its horned front; with the rules off it leaves it alone', () => {
+  const scene = (on) => { const sim = stage({ costs: { takeDown: 1, angles: on, packFlank: on, huntFinish: on } }), [x, y] = landSpot(sim, 6); sim.tick = 10;
+    const h = put(sim, 'horned', x, y); h.energy = h.eMax;
+    const R = [0, 1, 2, 3, 4].map((i) => { const r = put(sim, 'raptor', x + 90 + (i % 3) * 8, y + 60 + (i >> 1) * 8); r.energy = r.eMax * 0.3; r.tired = 0; return r; });
+    run(sim, 120, () => { for (const r of R) if (r.alive) r.water = 1; return !h.alive; });
+    const Y = sim.tally[R[0].k]; return { set: Y.takedowns, side: Y.sideBlows, front: Y.frontBlows }; };
+  const on = scene(1), off = scene(0);
+  assert.ok(on.set >= 1 && on.side > 0 && on.front === 0, JSON.stringify(on)); assert.ok(off.set === 0 && off.side === 0, JSON.stringify(off));
+});
+test('round seven, young stay with the herd: a young runner that sees a raptor runs to its mother; with the rule off it runs away on its own', () => {
+  const scene = (youngStay) => { const sim = stage({ costs: { youngStay } }), [x, y] = landSpot(sim, 6); sim.tick = 10;
+    const m = put(sim, 'runner', x, y, 1, { set: { sex: 1 } }); m.energy = m.eMax; const kid = put(sim, 'runner', x + 30, y, 0.05); kid.momRef = m; m.dependents = 1; kid.energy = kid.eMax;
+    const r = put(sim, 'raptor', x + 150, y); r.energy = r.eMax; r.thinkAt = 1e9; r.state = 7; r.target = kid; r.until = 1e9; kid.thinkAt = sim.tick; m.thinkAt = sim.tick;
+    const whys = []; run(sim, 12, () => { fed(m, kid); whys.push(kid.why); return false; }); return whys; };
+  assert.ok(scene(1).includes(WHY_TO_MOTHER), 'with the rule it runs to its mother'); assert.ok(!scene(0).includes(WHY_TO_MOTHER) && scene(0).includes(6), 'without it, it flees alone');
+});
+test('round seven, head for water holes and herd grounds: a hungry tyrant with nothing in sight sets out for a water hole and keeps to it', () => {
+  const sim = stage({ costs: { huntWater: 1 } }), [x, y] = landSpot(sim, 12); sim.tick = 10;
+  const t = put(sim, 'tyrant', x, y); t.energy = t.eMax * 0.4; t.thinkAt = sim.tick;
+  const goals = []; run(sim, 40, () => { fed(t); t.tired = 0; if (t.why === WHY_TO_WATERHOLE) goals.push(Math.round(t.tx) + ',' + Math.round(t.ty)); return false; });
+  assert.ok(goals.length > 3, 'it headed for a water hole: ' + goals.length); assert.equal(new Set(goals).size, 1, 'one destination, kept: ' + [...new Set(goals)].join(' '));
+  assert.ok(sim.tally[t.k].waterGoals >= 1);
+});
+test('round seven, sure meat first: over a year on a quarter of the land, hunters take sure meat over a chancy hunt; with the rule off never', () => {
+  const run1 = (riskFree) => { const sim = makeSim({ seed: 2001, world: { scale: 0.25 }, costs: { riskFree } }); for (let i = 0; i < TPY * 2; i++) sim.step(); return sim.log.rows.reduce((s, r) => s + r[sim.log.cols.findIndex((c) => c[0] === 'sure_meat')], 0); };
+  assert.ok(run1(1) > 0); assert.equal(run1(0), 0);
+});
+test('round seven, smarter hunters on the full-size land too: at 0 the smarter-hunter rules work only on smaller land', () => {
+  assert.equal(makeSim({ seed: 3, costs: { smartFull: 0 } }).smart, false); assert.equal(makeSim({ seed: 3, world: { scale: 0.25 }, costs: { smartFull: 0 } }).smart, true); assert.equal(makeSim({ seed: 3 }).smart, false, 'the lab\'s default since the round\'s batches: only on smaller land');
+  const shift = (smartFull) => { const sim = stage({ world: { scale: 1 }, costs: { nightHunt: 1, smartFull } }), [x, y] = landSpot(sim, 5), r = put(sim, 'raptor', x, y); let d = 0, dn = 0, n = 0, nn = 0;
+    run(sim, TPD * 4, () => { fed(r); r.energy = r.eMax; if (sim.light > 0.6) { dn++; if (r.state === REST) d++; } else if (sim.light < 0.3) { nn++; if (r.state === REST) n++; } return false; }); return d / dn - n / nn; };
+  assert.ok(shift(1) > shift(0) + 0.2, 'it shifts its sleep to the day only with the rule working: ' + shift(1).toFixed(2) + ' against ' + shift(0).toFixed(2));
 });
