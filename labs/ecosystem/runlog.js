@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=11';
-import { TRAITS, NT } from './traits.js?v=11';
-import { TPY } from './world.js?v=11';
-import { LINK } from './herds.js?v=11';
+import { SPECIES } from './species.js?v=12';
+import { TRAITS, NT } from './traits.js?v=12';
+import { TPY } from './world.js?v=12';
+import { LINK } from './herds.js?v=12';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -39,7 +39,10 @@ export function makeTally() {
     // (round four: breeding, the young's food by where it came from and how far grown they were, contests, grounds, calls, herds as groups)
     clutches: 0, grewUp: 0, yFood: new Float64Array(YBANDS.length * YSOURCES.length), yNeed: new Float64Array(YBANDS.length),
     contests: 0, contestsShown: 0, contestsFought: 0, contestDeaths: 0, calls: new Int32Array(CALL_KEYS.length), wentToCall: 0, huntersToCall: 0,
-    looks: 0, herdLooks: 0, herdSizeSum: 0, herdBiggest: 0, herdSplits: 0, herdSplitSize: 0, herdJoins: 0 };
+    looks: 0, herdLooks: 0, herdSizeSum: 0, herdBiggest: 0, herdSplits: 0, herdSplitSize: 0, herdJoins: 0,
+    // (round five: grown hunters' trips to carcasses and how they paid, hunts chosen over a carcass, hunts begun hungry,
+    // kills taken by a bigger hunter, young that joined hunts, and the young's deaths by cause and how far grown they were)
+    trips: 0, tripsFed: 0, tripsLeft: 0, tripPay: 0, huntsOver: 0, huntsHungry: 0, droveOff: 0, drivenOff: 0, youngJoined: 0, yDeaths: new Int32Array(27) };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -81,6 +84,16 @@ export function logColumns(kinds) {
     ['herd_average_size', 'How many to a group of three or more, on average.'], ['herd_biggest', 'The biggest group seen in the year.'],
     ['herd_splits', 'Groups of six or more that parted in two (each part three or more, and a quarter of the group or more) and stayed apart for two days or more.'],
     ['herd_split_size', 'How big those groups were before they parted, on average.'], ['herd_joins', 'Times two groups that had been apart came together into one.']);
+  C.push(['carcass_trips', 'Trips grown hunters made to carcasses that ended in the year (a trip ends when it turns to anything else).'],
+    ['carcass_trips_fed', 'Of those trips, the ones on which it got any food at all.'], ['carcass_trips_left', 'Trips to carcasses a grown hunter left for a hunt before it had eaten (not counted in its tally, nor in the trips above).'],
+    ['carcass_trip_pay', 'How those trips paid, on average: 1 = each filled half its hunger or more after the walk, 0 = nothing (scraps, gone, or driven off).'],
+    ['carcass_pay_tally', 'The average grown hunter\'s own tally of how its carcass trips have paid, at the end of the year (1 = in full; it starts at 1).'],
+    ['hunts_over_carcass', 'Hunts begun by a hunter that had a carcass in reach and left it for the hunt (hunger driving it, or its carcass trips having paid badly).'],
+    ['hunts_begun_hungry', 'Hunts begun in the year by a grown hunter with its reserves under half full.'],
+    ['drove_off_kill', 'Times a hunter of this kind drove a smaller hunter of another kind off a carcass.'], ['driven_off_kill', 'Times a hunter of this kind was driven off a carcass by a bigger hunter of another kind.'],
+    ['young_joined_hunts', 'Times a young one (still growing) joined a hunt: called in by its pack, or going with its mother.'],
+    ['pack_males', 'Grown males living in the ground they were born in under another male (packs like wolves).']);
+  for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
   return C;
@@ -90,9 +103,10 @@ export function logColumns(kinds) {
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export function logYear(sim) {
   const L = sim.log, kinds = L.kinds, year = Math.round((sim.tick + 1) / TPY);
-  const stats = new Map(); for (const k of kinds) stats.set(k, { n: 0, young: 0, grown: 0, old: 0, females: 0, inGround: 0, grounds: 0, landless: 0, paired: 0, m: new Float64Array(NT), s: new Float64Array(NT) });
+  const stats = new Map(); for (const k of kinds) stats.set(k, { n: 0, young: 0, grown: 0, old: 0, females: 0, inGround: 0, grounds: 0, landless: 0, paired: 0, pay: 0, payN: 0, pack: 0, m: new Float64Array(NT), s: new Float64Array(NT) });
   for (const a of sim.animals) { const st = stats.get(a.k); if (!st) continue; st.n++; if (a.grow < 1) st.young++; else if (sim.tick - a.born > 0.75 * a.lifeSteps) st.old++; else st.grown++; for (let i = 0; i < NT; i++) { st.m[i] += a.g[i]; st.s[i] += a.g[i] * a.g[i]; }
-    if (a.grow >= 1) { if (a.sex === 1) { st.females++; if (a.grp !== null) st.inGround++; } else { if (a.ground !== null) st.grounds++; else if (a.landless) st.landless++; if (a.partner !== null && a.partner.alive) st.paired++; } } }
+    if (a.grow >= 1) { if (a.sex === 1) { st.females++; if (a.grp !== null) st.inGround++; } else { if (a.ground !== null) st.grounds++; else if (a.landless) st.landless++; if (a.partner !== null && a.partner.alive) st.paired++; if (a.ground === null && a.grp !== null && (a.eats & 64) !== 0) st.pack++; }
+      if ((a.eats & 64) !== 0) { st.pay += a.carcPay; st.payN++; } } }
   const mapLow = sim.mapDays ? sim.mapLow / sim.mapDays * 100 : 0, mapShrub = sim.mapDays ? sim.mapShrub / sim.mapDays * 100 : 0;
   for (const k of kinds) {
     const Y = sim.tally[k], st = stats.get(k), row = [year, SPECIES[k].id, st.n, st.young, st.grown, st.old, Y.eggs, Y.hatched];
@@ -109,6 +123,8 @@ export function logYear(sim) {
     row.push(Y.contests, Y.contestsShown, Y.contestsFought, Y.contestDeaths, st.grounds, st.inGround, st.landless, st.paired);
     for (let c = 0; c < CALL_KEYS.length; c++) row.push(Y.calls[c]);
     row.push(Y.wentToCall, Y.huntersToCall, Y.looks ? r3(Y.herdLooks / Y.looks) : 0, Y.herdLooks ? r3(Y.herdSizeSum / Y.herdLooks) : 0, Y.herdBiggest, Y.herdSplits, Y.herdSplits ? r3(Y.herdSplitSize / Y.herdSplits) : 0, Y.herdJoins);
+    row.push(Y.trips, Y.tripsFed, Y.tripsLeft, Y.trips ? r3(Y.tripPay / Y.trips) : 0, st.payN ? r3(st.pay / st.payN) : 0, Y.huntsOver, Y.huntsHungry, Y.droveOff, Y.drivenOff, Y.youngJoined, st.pack);
+    for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }
     L.rows.push(row);

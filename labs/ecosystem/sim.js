@@ -1,17 +1,17 @@
 // THE SIMULATION ITSELF: no page, no drawing, nothing but the rules, so the same file runs in the page's background
 // worker, in the tests and in the batch runner. One step moves the clock on by one fortieth of a day.
 // The same seed and settings always give the same run (the tests check it).
-import { makeRng } from './rng.js?v=11';
-import { makeWorld, TPD, TPY, lightAt, heatAt } from './world.js?v=11';
-import { settingsWith } from './settings.js?v=11';
-import { tableWith } from './costs.js?v=11';
-import { makeTally, logColumns, logYear } from './runlog.js?v=11';
-import { SPECIES, genesOf } from './species.js?v=11';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=11';
-import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=11';
-import { healthDay } from './health.js?v=11';
-import { yearly } from './lineage.js?v=11';
-import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=11';
+import { makeRng } from './rng.js?v=12';
+import { makeWorld, TPD, TPY, lightAt, heatAt } from './world.js?v=12';
+import { settingsWith } from './settings.js?v=12';
+import { tableWith } from './costs.js?v=12';
+import { makeTally, logColumns, logYear } from './runlog.js?v=12';
+import { SPECIES, genesOf } from './species.js?v=12';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=12';
+import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=12';
+import { healthDay } from './health.js?v=12';
+import { yearly } from './lineage.js?v=12';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=12';
 
 export const SAMPLE = 20;   // steps between the charts' samples: twice a day
 const GROW = 8;             // plants regrow every this many steps: five times a day
