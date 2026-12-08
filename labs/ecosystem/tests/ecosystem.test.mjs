@@ -1120,3 +1120,38 @@ test('round seven, the run log and the stories say what the new rules add', () =
   for (let i = 0; i < TPY; i++) sim.step();
   assert.equal(sim.log.rows[0].length, sim.log.cols.length);
 });
+
+// ---------------------------------------------------------------- round seven, the game's maker's reply to the situation ----
+import { WHY_TO_MOTHER, WHY_TO_WATERHOLE } from '../behaviour.js?v=13';
+test('round seven, runners grow up fast: at 1 a runner grows up in 60% of the time; other kinds as before', () => {
+  const a = makeSim({ seed: 5, world: { scale: 0.25 } }), b = makeSim({ seed: 5, world: { scale: 0.25 }, costs: { fastYoung: 1 } }), r = kindIndex('runner'), h = kindIndex('horned');
+  const gs = (sim, k) => sim.animals.find((x) => x.k === k).growSteps;
+  assert.ok(Math.abs(gs(b, r) / gs(a, r) - 0.6) < 0.05, 'runner ' + (gs(b, r) / gs(a, r)).toFixed(2)); assert.equal(gs(b, h), gs(a, h));
+});
+test('round seven, packs attack from the sides with blows by angle: a hungry raptor pack sets out to take down a lone three-horn and strikes its flanks, never its horned front; with the rules off it leaves it alone', () => {
+  const scene = (on) => { const sim = stage({ costs: { takeDown: 1, angles: on, packFlank: on, huntFinish: on } }), [x, y] = landSpot(sim, 6); sim.tick = 10;
+    const h = put(sim, 'horned', x, y); h.energy = h.eMax;
+    const R = [0, 1, 2, 3, 4].map((i) => { const r = put(sim, 'raptor', x + 90 + (i % 3) * 8, y + 60 + (i >> 1) * 8); r.energy = r.eMax * 0.3; r.tired = 0; return r; });
+    run(sim, 120, () => { for (const r of R) if (r.alive) r.water = 1; return !h.alive; });
+    const Y = sim.tally[R[0].k]; return { set: Y.takedowns, side: Y.sideBlows, front: Y.frontBlows }; };
+  const on = scene(1), off = scene(0);
+  assert.ok(on.set >= 1 && on.side > 0 && on.front === 0, JSON.stringify(on)); assert.ok(off.set === 0 && off.side === 0, JSON.stringify(off));
+});
+test('round seven, young stay with the herd: a young runner that sees a raptor runs to its mother; with the rule off it runs away on its own', () => {
+  const scene = (youngStay) => { const sim = stage({ costs: { youngStay } }), [x, y] = landSpot(sim, 6); sim.tick = 10;
+    const m = put(sim, 'runner', x, y, 1, { set: { sex: 1 } }); m.energy = m.eMax; const kid = put(sim, 'runner', x + 30, y, 0.05); kid.momRef = m; m.dependents = 1; kid.energy = kid.eMax;
+    const r = put(sim, 'raptor', x + 150, y); r.energy = r.eMax; r.thinkAt = 1e9; r.state = 7; r.target = kid; r.until = 1e9; kid.thinkAt = sim.tick; m.thinkAt = sim.tick;
+    const whys = []; run(sim, 12, () => { fed(m, kid); whys.push(kid.why); return false; }); return whys; };
+  assert.ok(scene(1).includes(WHY_TO_MOTHER), 'with the rule it runs to its mother'); assert.ok(!scene(0).includes(WHY_TO_MOTHER) && scene(0).includes(6), 'without it, it flees alone');
+});
+test('round seven, head for water holes and herd grounds: a hungry tyrant with nothing in sight sets out for a water hole and keeps to it', () => {
+  const sim = stage({ costs: { huntWater: 1 } }), [x, y] = landSpot(sim, 12); sim.tick = 10;
+  const t = put(sim, 'tyrant', x, y); t.energy = t.eMax * 0.4; t.thinkAt = sim.tick;
+  const goals = []; run(sim, 40, () => { fed(t); t.tired = 0; if (t.why === WHY_TO_WATERHOLE) goals.push(Math.round(t.tx) + ',' + Math.round(t.ty)); return false; });
+  assert.ok(goals.length > 3, 'it headed for a water hole: ' + goals.length); assert.equal(new Set(goals).size, 1, 'one destination, kept: ' + [...new Set(goals)].join(' '));
+  assert.ok(sim.tally[t.k].waterGoals >= 1);
+});
+test('round seven, sure meat first: over a year on a quarter of the land, hunters take sure meat over a chancy hunt; with the rule off never', () => {
+  const run1 = (riskFree) => { const sim = makeSim({ seed: 2001, world: { scale: 0.25 }, costs: { riskFree } }); for (let i = 0; i < TPY * 2; i++) sim.step(); return sim.log.rows.reduce((s, r) => s + r[sim.log.cols.findIndex((c) => c[0] === 'sure_meat')], 0); };
+  assert.ok(run1(1) > 0); assert.equal(run1(0), 0);
+});

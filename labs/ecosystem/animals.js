@@ -55,6 +55,7 @@ export class Animal {
     this.hm = null; this.ambX = 0; this.ambY = 0; this.ambUntil = 0; this.ambFail = -1e9; this.huntAmb = false;
     this.alarm = 0; this.offX = 0; this.offY = 0; this.offUntil = 0; this.offEv = null; this.hX = -1; this.hY = 0; this.hT = -1e9;
     this.gX = 0; this.gY = 0; this.gT = -1e9; this.gD = -1; this.nearD = -1; this.bgX = 0; this.bgY = 0; this.bgT = -1e9;
+    this.flank = 0;   // (round seven: which side of the prey a pack mate circles to, -1 or 1; 0 straight in)
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -66,7 +67,8 @@ export function fitGenes(sim, a) {
   a.adult = C.adultMass(g, T); a.hatch = C.clutchOf(a.adult, g, T).each;
   a.load = C.loadOf(g, T); a.fatS = C.fatShareOf(g, T);
   a.digest = C.digestOf(g, T); a.attn = C.attentionOf(g, T); a.wUse = C.waterUse(g, T) / TPD;
-  a.growSteps = C.growYears(a.adult, g, T) * TPY; a.lifeSteps = C.lifeYears(a.adult, g, T) * TPY;
+  // (round seven: "Runners grow up fast" shortens the growing of a kind whose defence is speed)
+  a.growSteps = C.growYears(a.adult, g, T) * TPY * (sp.growFast && T.fastYoung > 0 ? 1 - sp.growFast * T.fastYoung : 1); a.lifeSteps = C.lifeYears(a.adult, g, T) * TPY;
   a.show = C.displayOf(g, T); a.careGive = C.careShare(g, T); a.careSteps = T.careDays * g[G.care] * a.growSteps;
   // what it gets from each food: its species' diet, widened (and thinned) by its diet range
   if (!a.eff) a.eff = new Float32Array(FOODS.length);

@@ -12,6 +12,8 @@
 //   foods: low (low plants, seeds), shrub, high (high leaves), insects, fish, carrion, meat (animals it kills), eggs
 //   look: [neck, legs, tail, head, skin colour, skin lightness, pattern] and how the body is drawn
 //   start: how many a run starts with on the standard map; group: how many to a herd or pack at the start
+//   guard: (round seven) the share of a blow on its front its armour turns ("Blows by angle"); growFast: how much sooner it grows
+//   up with "Runners grow up fast"
 //   buff: (round seven) genes a kind is given more of when its "fight back" number in the cost table is above 0
 //   usual: (round six) how many there usually are once a run has settled on the standard map at full scale (the lab's
 //   defaults as the game's maker set them after round five, 18 runs of 50 years, from year 10); a run at a smaller scale
@@ -40,11 +42,13 @@ export const SPECIES = [
     way: 'Many young, quick to grow, escapes by speed.',
     g: [kg(440), .03, .15, .90, .80, .35, .25, .30, .75, .20, .35, .60, .35, .35, .40, .15, .75, .80, .05, .45, .45, .35, .50, .40, .60, .20, .30, .40, .40, .15, .50],
     eats: { low: 1, shrub: 0.2 }, stretch: { insects: 0.6, shrub: 0.5 }, weapon: 'kick',
+    growFast: 0.4,   // (round seven, "Runners grow up fast": at 1 it grows up in 60% of the time; its defence is speed)
     look: [.70, .80, .60, .25, .14, .80, .20], shape: { legs: 2, body: 0.30 } },
   { id: 'horned', name: 'Three-horn', like: 'a big armoured horned plant eater, like Triceratops', on: true, start: 110, usual: 801, meat: false,
     way: 'Few young, horns and a frill, stands and fights.',
     g: [kg(8000), .45, .60, .40, .45, .20, .45, .10, .55, .15, .50, .45, .15, .30, .40, .80, .30, .40, .20, .50, .50, .30, .65, .45, .30, .50, .50, .55, .55, .80, .50],
     eats: { low: 0.6, shrub: 1 }, stretch: { high: 0.4 }, weapon: 'horns',
+    guard: 0.8,   // (round seven, "Blows by angle": its frill and horns turn this share of a blow that lands on its front)
     look: [.20, .35, .40, .85, .08, .52, .25], shape: { legs: 4, body: 0.46, frill: true, horns: 3 } },
   { id: 'raptor', name: 'Raptor', like: 'a pack hunter, like Deinonychus', on: true, start: 48, usual: 194, group: 8, meat: true,
     way: 'Hunts small and young animals in packs: fast and clever.',
@@ -82,6 +86,7 @@ export const SPECIES = [
     eats: { low: 1, shrub: 0.5 }, stretch: { insects: 0.5 }, weapon: 'headbutt',
     // (round seven, "Dome-heads fight back" in the cost table: what the game's maker's "more brutal attack or better defense" adds to its genes at 1)
     buff: { attack: 0.25, armour: 0.2, boldness: 0.2 },
+    guard: 0.7,   // (round seven, "Blows by angle": the dome turns this share of a blow that lands on its front)
     look: [.35, .60, .55, .55, .93, .45, .30], shape: { legs: 2, body: 0.34, dome: true } },
   { id: 'scavenger', name: 'Little scavenger', like: 'a tiny scavenger, like Compsognathus', on: false, start: 150, meat: true,
     way: 'Everywhere and tiny: carcasses, insects and eggs. Many young.',

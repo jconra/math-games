@@ -53,7 +53,8 @@ export function makeTally() {
     spared: new Int32Array(9),
     // (round seven: smarter hunters, breeding grounds the game's maker's way, herds and the hunted)
     huntsNight: 0, killsNight: 0, memGoals: 0, memSpots: 0, ambushes: 0, ambushHunts: 0, ambushKills: 0, keptHunting: 0, matingsOnWay: 0,
-    movedOff: 0, wanderedAway: 0, spacing: 0, spacingN: 0, smallDays: 0, nearArmed: 0, alarm: 0, alarmN: 0 };
+    movedOff: 0, wanderedAway: 0, spacing: 0, spacingN: 0, smallDays: 0, nearArmed: 0, alarm: 0, alarmN: 0,
+    sureMeat: 0, toMother: 0, between: 0, frontBlows: 0, sideBlows: 0, flanks: 0, waterGoals: 0, herdGoals: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -128,7 +129,11 @@ export function logColumns(kinds) {
     ['wandered_away', 'Times a plant eater moving to new feeding chose ground away from where it had seen a hunter (Wander away from the hunters).'],
     ['herd_spacing', 'For animals with herd mates in reach: how far off the nearest herd mate was, on average, in map units (Herds bunch up or spread out: smaller is tighter).'],
     ['near_armed_herd', 'For grown plant eaters under a tonne: the share of days it stood within 60 of a big armed herd animal of another kind, a three-horn (Keep near the three-horns).'],
-    ['alarm', 'A plant eater\'s alarm, on average (0 calm, 1 alarmed; it rises when it sees hunters or a kill, and fades over a few calm days).']);
+    ['alarm', 'A plant eater\'s alarm, on average (0 calm, 1 alarmed; it rises when it sees hunters or a kill, and fades over a few calm days).'],
+    ['sure_meat', 'Times a hunter took a carcass with no danger by it over a hunt that was less likely to pay (Sure meat first).'], ['young_ran_to_mother', 'Times a young plant eater that saw a hunter ran to its mother or the middle of its herd (Young stay with the herd).'],
+    ['mother_between', 'Times a mother put herself between a hunter and her young.'], ['blows_on_guarded_front', 'Blows this kind struck on the guarded front of a three-horn or dome-head (Blows by angle).'],
+    ['blows_from_side', 'Blows this kind struck from the side or behind (Blows by angle).'], ['flanking_moves', 'Times a pack mate circled to the prey\'s side (Packs attack from the sides).'],
+    ['to_water_hole', 'Times a hunter set out for a water hole it had not been to lately (Head for water holes and herd grounds).'], ['to_herd_ground', 'Times a hunter set out for ground where it smelt the herds had been.']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -165,7 +170,8 @@ export function logYear(sim) {
     row.push(Y.toGround, Y.readyAtGround ? r3(Y.readyNoMaleAtGround / Y.readyAtGround) : 0, Y.matingsAtGround, Y.nestsAtGround);
     row.push(Y.spared.reduce((s, v) => s + v, 0), Y.spared[3], Y.spared[1]);
     row.push(Y.huntsNight, Y.killsNight, Y.memGoals, Y.memSpots, Y.ambushes, Y.ambushHunts, Y.ambushKills, Y.keptHunting, Y.matingsOnWay, Y.movedOff, Y.wanderedAway,
-      Y.spacingN ? r3(Y.spacing / Y.spacingN) : 0, Y.smallDays ? r3(Y.nearArmed / Y.smallDays) : 0, Y.alarmN ? r3(Y.alarm / Y.alarmN) : 0);
+      Y.spacingN ? r3(Y.spacing / Y.spacingN) : 0, Y.smallDays ? r3(Y.nearArmed / Y.smallDays) : 0, Y.alarmN ? r3(Y.alarm / Y.alarmN) : 0,
+      Y.sureMeat, Y.toMother, Y.between, Y.frontBlows, Y.sideBlows, Y.flanks, Y.waterGoals, Y.herdGoals);
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }
