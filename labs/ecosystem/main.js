@@ -14,6 +14,7 @@ import { logCsv } from './runlog.js?v=12';
 import { TABLE, tableWith, bodyOf } from './costs.js?v=12';
 import { SPECIES, genesOf, WEAPONS } from './species.js?v=12';
 import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=12';
+import { nameOf, storyLines } from './story.js?v=12';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -25,6 +26,7 @@ const over = { world: {} };
 if (Q.get('seed')) over.seed = +Q.get('seed');
 if (phone) { over.world.tall = innerHeight > innerWidth; over.world.w = over.world.tall ? 64 : 96; }
 if (Q.get('w')) over.world.w = +Q.get('w');
+if (Q.get('scale')) over.world.scale = Math.max(0.05, Math.min(1, +Q.get('scale')));
 let S = settingsWith(over);
 const get = (k) => getPath(S, k);
 let stale = false;   // (a setting that needs a new run has been changed)
@@ -48,7 +50,7 @@ let H = null;   // the charts' samples so far
 let T = tableWith();   // the cost table as the engine has it
 function onMsg(m) {
   if (m.type === 'world') {
-    view.setWorld(m); S = m.settings; T = m.table; card = null; following = false;
+    view.setWorld(m); S = m.settings; T = m.table; card = null; following = false; st.breeding = m.breeding || []; st.bgCounts = null; st.big = []; st.groups = [];
     H = { n: 0, every: 20, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0, log: { cols: [], rows: [] } };
     refreshAll();
   } else if (m.type === 'land') {
@@ -63,6 +65,7 @@ function onMsg(m) {
     for (const t of m.traits) { const mine = H.traits[t.id] || (H.traits[t.id] = { from: t.from, rows: [] }); if (t.at === mine.rows.length) for (const r of t.add) mine.rows.push(r); }
     if (m.log) { if (m.log.cols) H.log.cols = m.log.cols; if (m.log.at === H.log.rows.length) for (const r of m.log.add) H.log.rows.push(r); }
     showCharts(); showDeaths(); if (menus.isOpen('tree')) showTree(); if (menus.isOpen('traits')) showTraits(); if (menus.isOpen('log')) showLog();
+  } else if (m.type === 'groups') { st.big = m.big; st.groups = m.groups; st.bgCounts = m.breeding; if (menus.isOpen('stories')) showStories();
   } else if (m.type === 'bench') { if (benchDone) benchDone(m);
   } else if (m.type === 'frame') {
     if (st.paused !== m.paused || st.speed !== m.speed) { st.paused = m.paused; st.speed = m.speed; syncClock(); }
@@ -98,7 +101,8 @@ function syncClock() { pauseB.textContent = st.paused ? 'Play' : 'Pause'; pauseB
 const MENU = [
   { id: 'pop', label: 'Numbers', title: 'The chart of how many there are of everything, over the years', w: 460 },
   { id: 'run', label: 'Run', title: 'The seed, starting a new run, and how genes are passed on' },
-  { id: 'animal', label: 'Animal', title: 'The card of the animal you clicked: its needs, what it is doing and why, its injuries, its family, its genes' },
+  { id: 'animal', label: 'Animal', title: 'The card of the animal you clicked: its name, what it is doing and why, its needs, its injuries, its family, its herd, its life story, its genes' },
+  { id: 'stories', label: 'Stories', title: 'The big animals and the herds and packs, each with a name: press one to follow it and read its story', w: 380 },
   { id: 'traits', label: 'Traits', title: 'A chart of any gene\'s average and spread in each species over the years', w: 460 },
   { id: 'tree', label: 'Family', title: 'The family tree: every species there has been in this run, and which split from which', w: 420 },
   { id: 'species', label: 'Species', title: 'Each species: what it is, what it eats, what its body costs it' },
@@ -162,7 +166,10 @@ builders.run = (body) => {
   seedRow.append(el('span', 'kl-label', 'Seed'), seedV, dice);
   const again = chip('New run', 'Start again from year 1 with this seed and these settings.', () => { newRun(); sync(); });
   const note = el('div', 'cw-note');
-  sec.append(seedRow, row(again), note); body.append(sec);
+  // (THE SCALE, round six: how many animals the land feeds; a quarter is calmer to watch, a twelfth is "a handful of big dinosaurs")
+  const scaleSync = controls(sec, CONTROLS.world.items.filter((i) => i[0] === 'world.scale'));
+  const sizes = row(...[[1, 'Full', 'The whole: about 2,300 animals once settled.'], [0.25, 'A quarter', 'About 600 animals: calmer to watch.'], [0.08, 'A handful', 'About 190 animals, with about 8 tyrants: few enough to follow each one.']].map(([v, t, tip]) => chip(t, tip + ' Starts a new run.', () => { S.world.scale = v; newRun(); sync(); refreshAll(); })));
+  sec.append(seedRow, sizes, row(again), note); body.append(sec);
   // ready-made starts: a few whole sets of settings to begin an experiment from
   const startsG = group('Ready-made starts', true, 'Each starts a new run with its own settings.');
   const STARTS = [['As it comes', 'The six starting species with every steadier on.', {}],
@@ -180,7 +187,7 @@ builders.run = (body) => {
   keepG.append(ta, row(chip('Copy', 'Copy this run\'s settings as text.', () => { ta.value = JSON.stringify(S); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (_) { /* selected for a manual copy */ } }),
     chip('Use', 'Start a new run with the settings pasted above.', () => { try { S = settingsWith(JSON.parse(ta.value)); T = tableWith(S.costs); newRun(); refreshAll(); } catch (e) { ta.value = 'Could not read that: ' + e.message; } })));
   body.append(keepG);
-  const sync = () => { seedV.value = S.seed; again.classList.toggle('on', stale); note.textContent = stale ? 'A setting was changed that needs a new run: press New run.' : ''; gsync(); };
+  const sync = () => { seedV.value = S.seed; again.classList.toggle('on', stale); note.textContent = stale ? 'A setting was changed that needs a new run: press New run.' : ''; gsync(); scaleSync(); };
   refreshers.run = sync;
 };
 builders.land = (body) => {
@@ -188,11 +195,26 @@ builders.land = (body) => {
   const a = controls(g, CONTROLS.world.items.filter((i) => !i[7])), b = controls(g2, CONTROLS.world.items.filter((i) => i[7]));
   const vopt = { get: (k) => mapView[k], set: (k, v) => { mapView[k] = v; if (k === 'calls' && !v) rings.length = 0; }, changed: () => {} };
   for (const it of [['grounds', 'Males\' grounds', 'toggle', null, null, 'A ring round each ground a male holds, in his kind\'s colour, with his place marked in the middle: the females that mated with him live in it, and he keeps other grown males of his kind off it. A dashed ring is a ground whose male has died: the next male to come to it takes it.'],
+    ['breeding', 'Breeding grounds', 'toggle', null, null, 'Each kind\'s breeding grounds, one on each bank: a ring in the kind\'s colour with its name. They are used with "Breeding grounds" on (Costs, Eggs and young); then the ring shows how many grown males and females are at it and how many nests. Chosen when a run starts: by water that lasts the year, in cover for the small kinds, in the open on good feeding for the big herds and the tyrants, the plant eaters away from the hunters\'.'],
     ['calls', 'Calls', 'toggle', null, null, 'Each call as a ring that spreads out as far as the call carries and fades: amber a male holding his ground, pink a male calling for females, pale a warning call from a herd animal that has noticed a hunter. (No sound here; in the game each could be a real call.)']]) { const [r] = control(it, vopt); g3.append(r); }
   body.append(g3, g, g2); refreshers.land = () => { a(); b(); };
 };
 // (what the map shows of grounds and calls: drawn under the animals and over them)
-const mapView = { grounds: false, calls: true }, rings = [];
+const mapView = { grounds: false, calls: true, breeding: false }, rings = [];
+// (the breeding grounds: a ring and a name for each, with who is at it when the rule is on)
+st.layers.push((ctx, V, s) => {
+  const B = s.breeding; if (!mapView.breeding || !B || !B.length) return; const cs = V.cam.s, [vw, vh] = V.size;
+  B.forEach((g, i) => {
+    const [sx, sy] = V.toScreen(g.x, g.y), r = g.r * cs; if (sx + r < -80 || sy + r < -30 || sx - r > vw + 80 || sy - r > vh + 30) return;
+    const ln = H && H.lines ? H.lines.find((l) => l.k === g.k && l.parent < 0) : null, ink = ln ? styleFor(ln.id).colour : '#ddd', c = s.bgCounts ? s.bgCounts[i] : null;
+    ctx.save(); ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.globalAlpha = 0.12; ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.283); ctx.fill();
+    ctx.globalAlpha = 0.95; ctx.lineWidth = 2.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+    const t = SPECIES[g.k].name + 's', t2 = c ? c[0] + ' m · ' + c[1] + ' f · ' + c[2] + ' nest' + (c[2] === 1 ? '' : 's') : '';
+    ctx.strokeText(t, sx, sy - 4); ctx.fillStyle = '#fff'; ctx.fillText(t, sx, sy - 4);
+    if (t2) { ctx.font = '11px system-ui, sans-serif'; ctx.strokeText(t2, sx, sy + 10); ctx.fillText(t2, sx, sy + 10); } ctx.restore();
+  });
+});
 const CALL_INK = ['242,186,80', '243,140,190', '235,235,225'];
 st.layers.push((ctx, V, s) => {
   const G = s.grounds; if (!mapView.grounds || !G) return; const cs = V.cam.s, [vw, vh] = V.size;
@@ -331,8 +353,8 @@ function showCard() {
   const c = card; cardEl.replaceChildren();
   if (!c) { cardEl.append(el('div', 'cw-note', 'Click an animal on the map to see its card: what it needs, what it is doing and why, what is wrong with it, its family and its genes.')); return; }
   const sp = SPECIES[c.k], yrs = (v) => (v < 1 ? Math.round(v * DPY) + ' days' : v.toFixed(1) + ' years');
-  const head = el('div', 'card-head'); head.append(el('b', '', c.name + ' #' + c.id), ' · ' + (c.sex ? 'female' : 'male') + ' · ' + yrs(c.age) + ' old' + (c.grow < 1 ? ' (' + pc(c.grow) + '% grown)' : '') + ' · ' + (c.kg >= 100 ? Math.round(c.kg).toLocaleString('en-US') : c.kg.toFixed(1)) + ' kg'); cardEl.append(head);
-  if (!c.alive) { cardEl.append(el('div', 'cw-sum', 'It has died, of ' + CAUSES[c.cause] + ', at ' + yrs(c.age) + ' old.')); return; }
+  const head = el('div', 'card-head'); head.append(el('b', '', nameOf(c.id) + ', ' + (/^[AEIOU]/.test(c.name) ? 'an ' : 'a ') + c.name), ' #' + c.id, ' · ' + (c.sex ? 'female' : 'male') + ' · ' + yrs(c.age) + ' old' + (c.grow < 1 ? ' (' + pc(c.grow) + '% grown)' : '') + ' · ' + (c.kg >= 100 ? Math.round(c.kg).toLocaleString('en-US') : c.kg.toFixed(1)) + ' kg'); cardEl.append(head);
+  if (!c.alive) { cardEl.append(el('div', 'cw-sum', 'It has died, of ' + CAUSES[c.cause] + ', at ' + yrs(c.age) + ' old.')); cardEl.append(storyOf(c, true)); return; }
   const doing = el('div', 'cw-sum'); doing.append(el('b', '', DOING[c.state].replace(/^./, (m) => m.toUpperCase())), (c.target ? ' (' + (c.target.young ? 'a young ' : 'a ') + c.target.name + ', ' + Math.round(c.target.kg) + ' kg)' : '') + ', because ' + WHY[c.why] + '.'); cardEl.append(doing);
   const fol = chip(following ? 'Following' : 'Follow', 'Keep the map centred on this animal.', () => { following = !following; showCard(); }); fol.classList.toggle('on', following);
   cardEl.append(row(fol, chip('Zoom in', 'Go close to it.', () => { view.cam.s = Math.max(view.cam.s, 5); following = true; showCard(); }), chip('Let go', 'Stop watching this animal.', () => watchId(0))));
@@ -366,6 +388,12 @@ function showCard() {
   const grpEl = el('div', 'cw-note'); grpEl.title = 'Who it lives with. Grown males whose Territory is above 0.3 hold grounds; the females that mate with one settle in his ground. In a kind that hunts, the young stay with their mother till nearly grown; the young males then leave, and males without ground pair up.';
   grpEl.textContent = 'Group: ' + place.join('; ') + '.' + calls; cardEl.append(grpEl);
   if (go.length) cardEl.append(row(...go.map(([t, id]) => chip(t, 'Watch it instead.', () => watchId(id, following)))));
+  // (round six: the herd or pack it is in, by name, and its life story)
+  if (c.group) { const gp = c.group, kind = SPECIES[gp.k], word = groupWord(gp.k), lead = gp.lead === c.id;
+    const hEl = el('div', 'cw-note'); hEl.title = 'A herd or pack is three or more of a kind within reach of one another (or of one another\'s neighbours), as last seen. It is named after its longest-lived member.';
+    hEl.textContent = (lead ? 'It leads ' : 'It is in ') + nameOf(gp.lead) + '\'s ' + word + ': ' + gp.n + ' ' + kind.name.toLowerCase() + 's, ' + gp.young + ' of them young.'; cardEl.append(hEl);
+    if (!lead) cardEl.append(row(chip('Its ' + word + '\'s leader', 'Watch ' + nameOf(gp.lead) + ' instead.', () => watchId(gp.lead, following)))); }
+  cardEl.append(storyOf(c, storyOpen));
   // (a hunter: its tally of how its carcass trips have paid, and how hard hunger is driving it)
   if (sp.meat && c.hunt) {
     const hu = c.hunt, hEl = el('div', 'cw-note'); hEl.title = 'Every hunter keeps a tally of how its trips to carcasses paid: the food it got against the walk (1 = each filled half its hunger or more after the walk). With "A hunter learns from carcasses" on, the worse they pay, the more it hunts instead. With "Hunger drives the hunt" on, the hungrier it is the readier it is to hunt and the more it risks. Both are in the Costs window, Hunting and fighting.';
@@ -379,7 +407,45 @@ function showCard() {
   LOOKS.forEach((t, i) => { const r = el('div', 'tb-row'); r.title = t[1] + ': ' + t[2]; const bar = el('span', 'tb-bar'), fl = el('i'); fl.style.width = pc(c.genes[NT + i]) + '%'; bar.append(fl); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(pc(c.genes[NT + i])))); looks.append(r); });
   genes.append(looks); genes.open = genesOpen; genes.addEventListener('toggle', () => { genesOpen = genes.open; }); cardEl.append(genes);
 }
-let genesOpen = false;
+let genesOpen = false, storyOpen = true;
+// (its life story: where it hatched, its mates, young, fights, kills and grounds, newest last)
+function storyOf(c, open) {
+  const d = group('Its story', open, 'The main things that have happened to it, newest last: hatching, mates, clutches and young, fights with other kinds, contests with its own, kills, grounds, and how it died. Each animal keeps its first line and its latest 27.');
+  const ln = H && H.lines ? H.lines : [], kindName = (k) => SPECIES[k] ? SPECIES[k].name.toLowerCase() : 'animal', when = (t) => 'year ' + Math.floor(t / TPY + 1) + ', day ' + (Math.floor(t / TPD) % DPY + 1);
+  const lines = storyLines(c.story, { kindName, causes: CAUSES, when });
+  if (!lines.length) d.append(el('div', 'cw-note', c.fam && c.fam.gen === 0 ? 'One of the animals the run began with; nothing much has happened to it yet.' : 'Nothing yet.'));
+  else { const ul = el('div', 'story'); for (const t of lines) ul.append(el('div', 'story-line', t)); d.append(ul); }
+  d.addEventListener('toggle', () => { if (c.alive !== false) storyOpen = d.open; });
+  return d;
+}
+// ---- THE STORIES WINDOW (round six): the big animals and the herds and packs, by name; press one to follow it ----
+let storiesEl = null;
+const groupWord = (k) => SPECIES[k].meat ? (SPECIES[k].g[G.herding] > 0.4 ? 'pack' : 'group') : 'herd';
+builders.stories = (body) => { storiesEl = el('div'); body.append(storiesEl); refreshers.stories = showStories; };
+function showStories() {
+  if (!storiesEl || !menus.isOpen('stories')) return;
+  storiesEl.replaceChildren();
+  const sc = S.world.scale || 1; storiesEl.append(el('div', 'cw-note', 'Scale ' + Math.round(sc * 100) + '% (set it in the Run window) · ' + st.n + ' animals. Press a name to follow it; its card shows its story.'));
+  const big = group('The big hunters (' + (st.big || []).length + ')', true, 'Every tyrant on the map, grown or growing: its name, sex, age and what it is doing. Press one to follow it.');
+  if (!(st.big || []).length) big.append(el('div', 'cw-note', 'None alive.'));
+  const bigRow = el('div', 'cw-row'); big.append(bigRow);
+  for (const b of st.big || []) {
+    const t = nameOf(b.id) + ' · ' + (b.sex ? 'F' : 'M') + ' · ' + (b.grow < 1 ? Math.round(b.grow * 100) + '% grown' : b.age.toFixed(1) + ' yrs') + ' · ' + DOING[b.state] + (b.kills ? ' · ' + b.kills + ' kills' : '') + (b.kids ? ' · ' + b.kids + ' young' : '');
+    const c = chip(t, 'Follow ' + nameOf(b.id) + ', a ' + SPECIES[b.k].name.toLowerCase() + ', and open its card.', () => { view.cam.s = Math.max(view.cam.s, 3); watchId(b.id, true); }); c.classList.add('long'); c.classList.toggle('on', !!card && card.id === b.id); bigRow.append(c);
+  }
+  storiesEl.append(big);
+  const byKind = new Map(); for (const g of st.groups || []) { if (!byKind.has(g.k)) byKind.set(g.k, []); byKind.get(g.k).push(g); }
+  const herds = group('Herds and packs (' + (st.groups || []).length + ')', true, 'Every group of three or more of a kind, named after its longest-lived member, biggest first. Press one to follow its leader.');
+  if (!byKind.size) herds.append(el('div', 'cw-note', 'No herds or packs of three or more just now.'));
+  for (const [k, L] of byKind) {
+    const sp = SPECIES[k], word = groupWord(k); herds.append(el('div', 'tb-kind', sp.name + ' ' + word + 's'));
+    const wrap = el('div', 'cw-row');
+    for (const g of L.slice(0, 12)) { const c = chip(nameOf(g.lead) + '\'s ' + word + ' · ' + g.n + (g.young ? ' (' + g.young + ' young)' : ''), 'Follow the ' + word + '\'s leader, ' + nameOf(g.lead) + '.', () => { view.cam.s = Math.max(view.cam.s, 2.2); watchId(g.lead, true); }); c.classList.toggle('on', !!card && card.group && card.group.lead === g.lead); wrap.append(c); }
+    if (L.length > 12) wrap.append(el('span', 'cw-note', ' and ' + (L.length - 12) + ' smaller'));
+    herds.append(wrap);
+  }
+  storiesEl.append(herds);
+}
 
 // ---- trait charts: any gene's average (the line) and spread (the band) in each species, year by year ----
 let traitChart = null, traitGene = 0, traitNote = null;

@@ -14,6 +14,7 @@ import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, 
 import { inherit, distance } from './genetics.js?v=12';
 import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=12';
 import { groundOf, GROUND_R } from './breeding.js?v=12';
+import { tell, EV } from './story.js?v=12';
 import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_WARNING } from './runlog.js?v=12';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
@@ -492,7 +493,7 @@ function think(sim, a) {
       if (stand && threat !== null && T.killRatio > 0 && (threat.eats & B_MEAT) !== 0 && threat.k !== a.k && threat.m < a.m * T.killRatio && threat.food !== null && threat.food.meat !== undefined && (threat.state === TO_FOOD || threat.state === FEED) && Math.hypot(threat.food.x - x, threat.food.y - y) < 80) { driveOne(sim, a, threat, threat.food); a.state = IDLE; a.thinkAt = tick + 1; }
       else if (stand && threat !== null) { a.state = FIGHT; a.target = threat; a.why = whyFear; a.thinkAt = tick + 2;
         // (WARN BEFORE STRIKING, with the switch on: unless it is struck, or its young or herd are hunted, it makes a show first)
-        if (T.warnFirst > 0 && whyFear !== 21 && !provoked(sim, a, threat)) { if (a.warnOf !== threat) { a.warnOf = threat; a.warnT = tick; sim.tally[a.k].warnings++; } a.why = WHY_WARN; } else a.warnOf = null; }
+        if (T.warnFirst > 0 && whyFear !== 21 && !provoked(sim, a, threat)) { if (a.warnOf !== threat) { a.warnOf = threat; a.warnT = tick; sim.tally[a.k].warnings++; tell(sim, a, EV.WARNED, threat.k, 0, threat.id); } a.why = WHY_WARN; } else a.warnOf = null; }
       else if (keepClear && threat !== null) {
         // (a danger that is not after it, and it is too close: it walks off to a safe distance, it does not bolt)
         const dd = threatD || 1; a.state = WANDER; a.tx = Math.max(4, Math.min(w.width - 4, x + (x - threat.x) / dd * keepR * 1.2)); a.ty = Math.max(4, Math.min(w.height - 4, y + (y - threat.y) / dd * keepR * 1.2));
@@ -615,7 +616,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     if (sameHunt) { if (over) a.why = whyOver; return; }   // (still after the same one: carry on as it was, stalking or chasing)
     a.state = STALK; a.why = over ? whyOver : 10; a.until = tick + Math.round(70 * (1 + 0.5 * a.hungerK)); sim.lines[a.lin].hunts++; sim.tally[a.k].hunts++;
     // (a pack's chosen takedown of a big hunter: marked on the big hunter while it lasts, so the pack mates called in know it)
-    if (tdChosen) { a.why = WHY_TAKEDOWN; prey.tdUntil = tick + 120; sim.tally[a.k].takedowns++; sim.note('A pack of ' + sim.lines[a.lin].name + 's set out to take down ' + (prey.grow < 1 ? 'a young ' : 'a ') + sim.lines[prey.lin].name); }
+    if (tdChosen) { a.why = WHY_TAKEDOWN; prey.tdUntil = tick + 120; tell(sim, a, EV.TAKEDOWN, prey.k, prey.grow < 1 ? 1 : 0, prey.id); sim.tally[a.k].takedowns++; sim.note('A pack of ' + sim.lines[a.lin].name + 's set out to take down ' + (prey.grow < 1 ? 'a young ' : 'a ') + sim.lines[prey.lin].name); }
     { const Y = sim.tally[a.k]; if (over) Y.huntsOver++; if (a.energy < 0.5 * a.eMax && a.grow >= 1) Y.huntsHungry++; }
     if (T.youngHunt < 1) callYoung(sim, a, prey);
     // (a pack: hungry pack mates in earshot join the hunt; cleverer packs call from farther)
@@ -730,6 +731,7 @@ function callPack(sim, a, prey) {
     const b = A[j]; if (b === a || !b.alive || b.lin !== a.lin || b.grow < 0.6 || b.g[G.herding] < 0.4) continue;
     if (b.state === FLEE || b.state === DRINK || b.state === STALK || b.state === CHASE || b.state === FEED || b.state === FIGHT || b.energy > b.eMax * 0.85 || tick < b.cool) continue;
     if (Math.hypot(b.x - a.x, b.y - a.y) > R) continue;
+    if (prey.tdUntil > tick) tell(sim, b, EV.TD_JOIN, prey.k, 0, prey.id);
     b.state = STALK; b.target = prey; b.food = null; b.why = prey.tdUntil > tick ? WHY_TD_JOIN : 11; b.thinkAt = tick + 4; b.until = tick + 70; sim.tally[b.k].hunts++; if (b.grow < 1) sim.tally[b.k].youngJoined++;
   }
 }
@@ -983,11 +985,12 @@ function strike(sim, a, b) {
   b.hitWalk = !((a.state === STALK || a.state === CHASE) && a.target === b) && b.state !== STALK && b.state !== CHASE && tick - a.huntT > 20 && tick - b.huntT > 20 ? 1 : 0; b.hitDo = b.state;
   b.health -= dmg; b.hitBy = a; b.hitAt = tick;
   onBlow(sim, a, b, dmg);
+  { const after = (a.state === STALK || a.state === CHASE) && a.target === b ? 1 : 0; tell(sim, b, EV.STRUCK, a.k, after, a.id); tell(sim, a, EV.HIT, b.k, after, b.id); }
   if (b.health <= 0) {
     const hunted = a.state === CHASE || a.state === STALK;
     const c = die(sim, b, hunted ? CAUGHT : FOUGHT);
     if (b.alive) { b.state = FLEE; b.threat = a; b.thinkAt = tick + 10; a.target = null; a.thinkAt = tick; if (hunted) { a.state = REST; a.cool = tick + 14; } return; }   // (spared: it gets away)
-    a.kills++; a.target = null;
+    a.kills++; a.target = null; tell(sim, a, EV.KILL, b.k, b.grow < 1 ? 1 : 0, b.id);
     if (hunted && b.tdUntil > tick) { sim.tally[a.k].tdKills++; sim.note('A pack of ' + sim.lines[a.lin].name + 's took down ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name); }
     if (hunted) { const Y = sim.tally[a.k]; Y.ends[END_KILL]++; Y.killsBy[b.k * 2 + (b.grow < 1 ? 0 : 1)]++; a.likes = b.lin; a.state = FEED; a.food = c; if (c !== null) c.by = a.lin; sim.lines[a.lin].kills++; sim.lines[a.lin].killKg += b.m; a.why = 10; a.thinkAt = tick + 3; if (b.m > 300 || sim.rng.next() < 0.04) sim.note(sim.lines[a.lin].name + ' brought down ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name); }
     else { a.thinkAt = tick; if (b.m > 300) sim.note(sim.lines[a.lin].name + ' killed an attacking ' + sim.lines[b.lin].name); }
@@ -1037,6 +1040,7 @@ function rivalBlow(sim, a, b) {
   if (power(b) < power(a) * (1 - gapOf(sim, b))) endContest(sim, a, b);
 }
 function endContest(sim, win, lose) {
+  { const fought = win.state === BOUT || lose.state === BOUT ? 1 : 0; tell(sim, win, EV.CONTEST_WON, fought, 0, lose.id); tell(sim, lose, EV.CONTEST_LOST, fought, 0, win.id); }
   const exile = !(win.cBy ? win.cWhy : lose.cWhy);   // (over a ground the loser must leave it; over a female he only runs off)
   win.cBy = lose.cBy = 0;
   if (exile) driveOff(sim, win, lose); else { lose.state = FLEE; lose.threat = win; lose.target = null; lose.why = 20; lose.thinkAt = sim.tick + 14; }
@@ -1057,7 +1061,7 @@ function oldContest(sim, a, b) {
 // off; a holder that loses to a male with no ground of his own loses his ground to him, and his females with it)
 function driveOff(sim, win, lose) {
   const w = sim.world, tick = sim.tick;
-  if (lose.ground !== null && win.ground === null && win.sex === 0 && win.grow >= 1) { const gd = lose.ground; lose.ground = null; lose.landless = true; gd.male = win; gd.since = tick; win.ground = gd; win.landless = false; win.homeX = gd.x; win.homeY = gd.y; }
+  if (lose.ground !== null && win.ground === null && win.sex === 0 && win.grow >= 1) { tell(sim, lose, EV.LOST_GROUND, 0, 0, win.id); tell(sim, win, EV.GROUND); const gd = lose.ground; lose.ground = null; lose.landless = true; gd.male = win; gd.since = tick; win.ground = gd; win.landless = false; win.homeX = gd.x; win.homeY = gd.y; }
   lose.state = FLEE; lose.threat = win; lose.target = null; lose.why = 20; lose.thinkAt = tick + 14;
   const gd = win.ground, cx = gd !== null ? gd.x : win.homeX, cy = gd !== null ? gd.y : win.homeY, far = gd !== null ? gd.r + 120 : 260;
   const dx = lose.x - cx, dy = lose.y - cy, d = Math.hypot(dx, dy) || 1;
@@ -1067,7 +1071,7 @@ function driveOff(sim, win, lose) {
 // ---------------------------------------------------------------- mating, nests, young ----
 function mateWith(sim, a, m) {
   const T = sim.T, tick = sim.tick;
-  a.gravid = tick + T.gravidDays * TPD; a.mate = m; a.lastBred = tick; a.state = IDLE; a.target = null; a.thinkAt = tick + 2;
+  a.gravid = tick + T.gravidDays * TPD; a.mate = m; a.lastBred = tick; a.state = IDLE; a.target = null; a.thinkAt = tick + 2; tell(sim, a, EV.MATED, 0, 0, m.id); tell(sim, m, EV.MATED, 0, 0, a.id);
   // (she settles in the ground of the male she mated with, if he holds one: her nest will be in it, beside his other females')
   if (m.ground !== null) { a.grp = m.ground; a.homeX = m.ground.x; a.homeY = m.ground.y; }
   { const Y = sim.tally[a.k]; Y.matings++; if (a.readyAt >= 0) Y.waited += (tick - a.readyAt) / TPD; a.readyAt = -1;
@@ -1084,7 +1088,8 @@ function layNest(sim, a) {
   const c = clutchOf(a.adult, a.g, T), pay = Math.min(c.food, a.energy * 0.6), n = Math.max(1, Math.round(c.n * pay / c.food * (T.handEggs > 0 ? 1 + T.handEggs * sim.few[a.k] : 1)));
   a.energy -= pay; a.gravid = 0;
   const nest = { x: a.x, y: a.y, cell: a.cell, bank: a.bank, lin: a.lin, k: a.k, n, each: c.each, momG: a.g, dadG: a.mate ? a.mate.g : a.g, mom: a, momId: a.id, dadId: a.mate ? a.mate.id : 0,
-    laid: sim.tick, hatchAt: sim.tick + Math.round(T.incubateDays * TPD), gen: a.gen + 1, alive: true };
+    laid: sim.tick, hatchAt: sim.tick + Math.round(T.incubateDays * TPD), gen: a.gen + 1, alive: true, atGround };
+  tell(sim, a, EV.LAID, n, atGround ? 1 : 0);
   a.mate = null; a.nest = nest; sim.nests.push(nest); sim.lines[a.lin].eggs += n; sim.tally[a.k].eggs += n; sim.tally[a.k].clutches++; if (atGround) sim.tally[a.k].nestsAtGround++;
 }
 function stepNests(sim) {
@@ -1103,11 +1108,11 @@ function stepNests(sim) {
       const G2 = sim.S.genetics, ln = sim.lines[nest.lin];
       for (let k = 0; k < nest.n; k++) {
         const a = makeAnimal(sim, nest.k, nest.lin, inherit(nest.momG, nest.dadG, rng, G2.mutation, G2.lookMutation), nest.x + (rng.next() - 0.5) * 8, nest.y + (rng.next() - 0.5) * 8, 0);
-        a.gen = nest.gen; a.mom = nest.momId; a.dad = nest.dadId; a.lastBred = -1e9;
+        a.gen = nest.gen; a.mom = nest.momId; a.dad = nest.dadId; a.lastBred = -1e9; tell(sim, a, EV.BORN, 0, nest.atGround ? 1 : 0, nest.momId);
         if (mom !== null) { a.homeX = mom.homeX; a.homeY = mom.homeY; if (mom.careSteps > TPD) { a.momRef = mom; mom.dependents++; } if (T.familyYoung > 0) a.grp = mom.grp; }
         sim.animals.push(a);
       }
-      ln.hatched += nest.n; sim.tally[nest.k].hatched += nest.n; if (mom !== null) { mom.nest = null; mom.kids += nest.n; }
+      ln.hatched += nest.n; sim.tally[nest.k].hatched += nest.n; if (mom !== null) { mom.nest = null; mom.kids += nest.n; tell(sim, mom, EV.HATCHED, nest.n); }
       nest.alive = false; dead++;
     }
   }
@@ -1191,7 +1196,7 @@ function grownUp(sim, a) {
 // (nearly grown in a family group: a young male leaves to find ground of his own; a young female stays in the group)
 function leaveFamily(sim, a) {
   if (a.sex === 1 || a.left || packMale(sim, a)) return;
-  a.left = true; a.grp = null; setOut(sim, a);
+  a.left = true; a.grp = null; tell(sim, a, EV.LEFT); setOut(sim, a);
 }
 // (it leaves home to find ground of its own; a few cross the river)
 function setOut(sim, a) {
@@ -1233,7 +1238,7 @@ function claimGround(sim, a) {
   if (held || (pals && open === null)) { a.landless = true; return; }   // (in another's ground, or sharing his partner's)
   const gd = open !== null ? open : { male: null, x: a.x, y: a.y, r, lin: a.lin, k: a.k, since: sim.tick, females: 0, young: 0, males: 0 };
   if (open === null) sim.grounds.push(gd); else gd.since = sim.tick;
-  gd.male = a; a.ground = gd; a.landless = false; a.homeX = gd.x; a.homeY = gd.y; gd.r = r;
+  gd.male = a; a.ground = gd; a.landless = false; a.homeX = gd.x; a.homeY = gd.y; gd.r = r; tell(sim, a, EV.GROUND);
 }
 // (once a day: how many females and young each ground holds, and an open ground nobody lives in any more is forgotten)
 export function groundsDay(sim) {
@@ -1249,9 +1254,10 @@ export function die(sim, a, cause) {
   // ("FEWER MEANS LESS DEATH": a kind below its usual numbers is spared some of its deaths; the animal is left weak but alive)
   if (cause !== REMOVED && sim.T.handDeath > 0 && sim.few[a.k] > 0 && sim.rng.next() < Math.min(0.95, sim.T.handDeath * sim.few[a.k])) {
     if (a.health < 0.3) a.health = 0.3; if (a.energy < 0.3 * a.eMax) a.energy = 0.3 * a.eMax; if (a.water < 0.4) a.water = 0.4; a.bleed = 0; a.wound = 0; a.sick = 0;
-    sim.tally[a.k].spared[cause]++; return null;
+    sim.tally[a.k].spared[cause]++; tell(sim, a, EV.SPARED, cause); return null;
   }
   a.alive = false; a.cause = cause; stop(a);
+  { const h = a.hitBy, blow = h !== null && sim.tick - a.hitAt < 4 * TPD && (cause === FOUGHT || cause === CAUGHT || cause === BLED || cause === INFECTED); tell(sim, a, EV.DIED, cause, blow ? h.k : -1, blow ? h.id : 0); }
   const ln = sim.lines[a.lin]; ln.deaths[cause]++; if (a.grow < 1) { ln.diedYoung++; ln.deathsYoung[cause]++; sim.tally[a.k].yDeaths[cause * 3 + bandOf(a.grow)]++; }
   if (a.trip !== null) a.trip = null;
   // (the run log: a grown male killed in a contest, or bleeding to death or dying of an infected wound soon after one)
