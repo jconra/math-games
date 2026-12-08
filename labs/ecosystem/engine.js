@@ -89,7 +89,8 @@ export function makeEngine(post, { budget = 14 } = {}) {
       fam: { mom: a.mom, dad: a.dad, kids: a.kids, gen: a.gen, young: a.dependents, eggs: a.nest ? a.nest.n : 0, gravid: a.gravid > 0, kills: a.kills, withMom: !!a.momRef },
       target: t && t.alive ? { id: t.id, name: L[t.lin].name, kg: t.m, young: t.grow < 1 } : null, genes: Array.from(a.g), x: a.x, y: a.y, herd: a.herdN,
       // (round six: its life story, and the herd or pack it is in as last seen)
-      story: a.story ? a.story.slice() : [], group: groupOf.get(a.id) || null,
+      story: a.story ? a.story.slice() : [], group: groupOf.get(a.id) || null, avoid: a.avoidC && a.why === 46 ? { x: a.avoidC.x, y: a.avoidC.y } : null,
+      warnOf: a.warnOf && a.warnOf.alive && a.state === 9 ? { id: a.warnOf.id, k: a.warnOf.k } : null,
       // (its group and its place in it)
       grp: { holds: a.ground !== null ? { r: a.ground.r, females: a.ground.females, young: a.ground.young } : null, inGround: a.grp !== null ? { male: a.grp.male !== null ? a.grp.male.id : 0, females: a.grp.females } : null,
         landless: a.landless, partner: a.partner !== null && a.partner.alive ? a.partner.id : 0, fam: a.famRef !== null && a.famRef.alive ? a.famRef.id : 0, left: a.left,

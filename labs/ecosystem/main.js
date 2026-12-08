@@ -32,11 +32,11 @@ const get = (k) => getPath(S, k);
 let stale = false;   // (a setting that needs a new run has been changed)
 
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
-let post;
+let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
   const { makeEngine } = await import('./engine.js?v=12');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
-  post = (m) => E.handle(m);
+  post = (m) => E.handle(m); engineHere = E;
 } else {
   const w = new Worker(new URL('./worker.js?v=12', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
@@ -201,6 +201,12 @@ builders.land = (body) => {
 };
 // (what the map shows of grounds and calls: drawn under the animals and over them)
 const mapView = { grounds: false, calls: true, breeding: false }, rings = [];
+// (the watched animal's carcass passed over for danger: a red ring on it, so what it weighed can be seen)
+st.over.push((ctx, V) => {
+  if (!card || !card.avoid || !card.alive) return; const [sx, sy] = V.toScreen(card.avoid.x, card.avoid.y), r = Math.max(10, 18 * V.cam.s);
+  ctx.save(); ctx.strokeStyle = 'rgba(240,80,60,0.95)'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+  ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText('passed over: danger by it', sx, sy - r - 6); ctx.fillStyle = '#ffd6cf'; ctx.fillText('passed over: danger by it', sx, sy - r - 6); ctx.restore();
+});
 // (the breeding grounds: a ring and a name for each, with who is at it when the rule is on)
 st.layers.push((ctx, V, s) => {
   const B = s.breeding; if (!mapView.breeding || !B || !B.length) return; const cs = V.cam.s, [vw, vh] = V.size;
@@ -662,4 +668,4 @@ const frameTime = (frames = 60) => new Promise((res) => {
 });
 // (ECO.focus(i, s): put the i-th animal in the middle of the screen at s pixels a map unit)
 const focus = (i, s) => { const b = st.buf; if (!b || i >= st.n) return false; view.cam.s = s; view.cam.x = b[i * 22]; view.cam.y = b[i * 22 + 1]; return true; };
-window.ECO = { view, st, menus, post, focus, watchId, watchHunt, bench, frameTime, get card() { return card; }, set tool(v) { tool = v; }, click: (x, y) => clicked(x, y), get S() { return S; }, get H() { return H; }, get drawMs() { return drawMs; }, newRun, set: (k, v) => { set(k, v); changed(k, false); refreshAll(); } };
+window.ECO = { view, st, menus, post, focus, watchId, watchHunt, bench, frameTime, get sim() { return engineHere ? engineHere.sim : null; }, get card() { return card; }, set tool(v) { tool = v; }, click: (x, y) => clicked(x, y), get S() { return S; }, get H() { return H; }, get drawMs() { return drawMs; }, newRun, set: (k, v) => { set(k, v); changed(k, false); refreshAll(); } };

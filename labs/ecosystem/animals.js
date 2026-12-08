@@ -48,7 +48,7 @@ export class Animal {
     // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
     this.hitWalk = 0; this.hitDo = 0;
     // (round six: the animal it is warning off with a show, and since when; a big hunter's pack takedown lasts until this step)
-    this.warnOf = null; this.warnT = 0; this.tdUntil = 0; this.huntT = -1e9;
+    this.warnOf = null; this.warnT = 0; this.tdUntil = 0; this.huntT = -1e9; this.avoidC = null;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }

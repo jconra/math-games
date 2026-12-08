@@ -30,7 +30,7 @@ const QUAL = [1, 0.9, 0.8, 2, 2.5];                 // food in a kg of: low plan
 const ANIMAL_FOOD = 0.8;                            // the share of meat, fish, eggs and insects a gut turns into food
 const LEARN = 0.25;                                 // how far one trip to a carcass moves a hunter's tally of how they pay
 const WET_STARTS = DPY * 0.75;                      // the day of the year the wet season starts (its wetness rising through the middle)
-let carcFill = 0, carcAvoid = false, prevWhy = 0;               // (the share of its hunger the carcass it picked would fill, and whether it passed one over for danger, for feed)
+let carcFill = 0, carcAvoid = false, carcRaw = null, prevWhy = 0;               // (the share of its hunger the carcass it picked would fill, and whether it passed one over for danger, for feed)
 const WARN_STEPS = 6;                               // (how long a show of warning lasts before one that keeps coming is struck)
 // (round six: the dangers an animal saw as it looked about, as places with a zone round each: what it weighs before setting out)
 const DZX = new Float32Array(24), DZY = new Float32Array(24), DZR = new Float32Array(24); let nDz = 0;
@@ -352,7 +352,7 @@ function think(sim, a) {
       if ((T.carcassRepay > 0 ? repays : c.meat * 60 > need) && worth > carcW) { carcW = worth; carc = c; carcD = d; carcFill = Math.min(1, left / need); }
     }
   }
-  carcAvoid = rawC !== null && carc !== rawC;
+  carcAvoid = rawC !== null && carc !== rawC; carcRaw = rawC;
   if ((a.eats & B_EGGS) !== 0 && hunger > 0.2 && sim.nests.length) {
     const N = sim.nests;
     for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.nHead[by * gr.gw + bx]; j >= 0; j = gr.nNext[j]) {
@@ -604,6 +604,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
   // paid) is more than the share of its hunger the carcass would fill; with both numbers at 0 the carcass always wins)
   const over = carc !== null && prey !== null && preyS > bar && hunter && a.hungerK + T.learnHunt * (1 - a.carcPay) > carcFill;
   if (carcAvoid && carc === null && prevWhy !== WHY_AVOID_CARC) sim.tally[a.k].avoidCarc++;
+  if (carcAvoid) a.avoidC = carcRaw;   // (the carcass it passed over, for its card)
   if (carc !== null && !over && !(sameHunt && (a.state === CHASE || a.overCarc) && preyS > bar)) {   // (a hunt it chose over a carcass it sees through)
     if (carcAvoid && prevWhy !== WHY_AVOID_CARC) sim.tally[a.k].avoidCarc++;
     a.food = carc; a.state = carcD < a.reachD + 4 ? FEED : TO_FOOD; a.tx = carc.x; a.ty = carc.y; a.why = carcAvoid ? WHY_AVOID_CARC : 12; a.pace = TROT;
