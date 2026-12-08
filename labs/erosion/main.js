@@ -7,11 +7,11 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=16';
-import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=17';
+import { makePipeline, STAGES } from './pipeline.js?v=17';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=18';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=21';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=22';
 import { bakeLand } from './bake.js?v=1';
 
 const Q = new URLSearchParams(location.search);

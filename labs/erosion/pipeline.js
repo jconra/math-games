@@ -8,8 +8,8 @@
 //   PL.boulders(S)         the boulders picked again from the fallen-rock map (their sliders need no new run)
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
-import * as SH from './shaders.js?v=9';
-import { FLORA_HEIGHT } from './presets.js?v=21';
+import * as SH from './shaders.js?v=10';
+import { FLORA_HEIGHT } from './presets.js?v=22';
 import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=5';
 import { distanceTo } from './landfile.js?v=1';
 
