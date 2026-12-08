@@ -260,7 +260,7 @@ test('no spikes on the finished land: a needle, a lone blade and a tower come do
 });
 
 test('the second starts in their places: each beside the start it came from', () => {
-  assert.deepEqual(PRESETS.map((p) => p.id), ['red-canyons', 'red-canyons-2', 'layered-wall', 'badlands', 'buttes', 'buttes-2', 'buttes-cut', 'buttes-colour', 'hoodoos', 'stone-forest', 'stone-forest-2', 'stone-pillars', 'upturned-fins', 'island-cliffs']);
+  assert.deepEqual(PRESETS.map((p) => p.id), ['red-canyons', 'red-canyons-2', 'layered-wall', 'badlands', 'buttes', 'buttes-2', 'buttes-cut', 'buttes-colour', 'hoodoos', 'stone-forest', 'stone-forest-2', 'stone-pillars', 'upturned-fins', 'island-cliffs', 'dino-island']);
   assert.equal(FIRST.length, 7);
   const p = settingsFor('stone-pillars');
   assert.ok(p.shapes.formTiers >= 2 && p.shapes.formTiers <= 4, 'the pillars step down in two to four tiers of cliff');
@@ -269,23 +269,23 @@ test('the second starts in their places: each beside the start it came from', ()
   for (const id of ['red-canyons', 'stone-forest', 'buttes']) { const S = settingsFor(id); assert.equal(S.shapes.formTiers, 1); assert.equal(S.shapes.formHeights, 0); assert.equal(S.view.cracks, true); assert.equal(S.lakes.fillDry, 0); }
   // dry hollows are filled only where a start asks: Red canyons 2 does (its tableland's round pits become level pans)
   assert.equal(DEFAULTS.lakes.fillDry, 0); assert.equal(asSaved({ rivers: { time: 3 } }).lakes.fillDry, 0);
-  for (const p of PRESETS) assert.equal(settingsFor(p.id).lakes.fillDry > 0, ['red-canyons-2', 'island-cliffs'].includes(p.id), p.id);
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).lakes.fillDry > 0, ['red-canyons-2', 'island-cliffs', 'dino-island'].includes(p.id), p.id);
   // crack lines are drawn in every start but the pale pillars and the island (a switch under Light)
-  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.cracks, !['stone-pillars', 'island-cliffs'].includes(p.id), p.id);
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.cracks, !['stone-pillars', 'island-cliffs', 'dino-island'].includes(p.id), p.id);
 });
 
 test('the fourth loop\'s controls: off in every start made before them, on only where a start asks', () => {
   const D = DEFAULTS;
   assert.equal(D.weather.slotsTall, 0); assert.equal(D.shapes.formBlock, 0); assert.equal(D.shapes.seaCliff, 0); assert.equal(D.view.hardEdges, 0); assert.equal(D.view.bedSteps, 0); assert.equal(D.crumble.blocky, false);
-  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs'], hardEdges: ['stone-pillars', 'island-cliffs', 'buttes-2', 'buttes-cut', 'buttes-colour'], blocky: ['stone-forest-2', 'island-cliffs', 'buttes-cut'] };
+  const on = { slotsTall: ['stone-forest-2'], formBlock: ['stone-pillars'], seaCliff: ['island-cliffs', 'dino-island'], hardEdges: ['stone-pillars', 'island-cliffs', 'dino-island', 'buttes-2', 'buttes-cut', 'buttes-colour'], blocky: ['stone-forest-2', 'island-cliffs', 'dino-island', 'buttes-cut'] };
   // the fifth loop's: rough rock and plants on the rock for the pillars and the island; water over the scree, a wet
   // foot and run-off streaks for the island; none of it anywhere else, nor in settings kept from before
-  for (const p of PRESETS) { const S = settingsFor(p.id), two = ['stone-pillars', 'island-cliffs'].includes(p.id), isl = p.id === 'island-cliffs';
+  for (const p of PRESETS) { const S = settingsFor(p.id), two = ['stone-pillars', 'island-cliffs', 'dino-island'].includes(p.id), isl = p.id === 'island-cliffs' || p.id === 'dino-island';
     const bt = p.id === 'buttes-2' || p.id === 'buttes-cut' || p.id === 'buttes-colour'; assert.equal(S.view.rough > 0, two || bt, p.id); assert.equal(S.view.contrast > 0, two || bt, p.id); assert.equal(S.colour.rockPlants > 0, two, p.id); assert.equal(S.crumble.screeWear > 0, isl || p.id === 'buttes-cut', p.id); assert.equal(S.view.wetFoot > 0, isl, p.id); assert.equal(S.view.screeRough > 0, isl || bt, p.id); }
   { const o = asSaved({ rivers: { time: 3 } }); assert.equal(o.view.rough, 0); assert.equal(o.colour.rockPlants, 0); assert.equal(o.crumble.screeWear, 0); }
   assert.equal(settingsFor('island-cliffs').shapes.seed, 7); assert.equal(typeof SH.KEEP_FALL, 'string');
   // the sixth loop's real trees: the Flora Library's own Map-tier meshes, on the island and the pillars only
-  for (const p of PRESETS) assert.equal(!!settingsFor(p.id).colour.flora, ['stone-pillars', 'island-cliffs', 'buttes-colour'].includes(p.id), p.id);
+  for (const p of PRESETS) assert.equal(!!settingsFor(p.id).colour.flora, ['stone-pillars', 'island-cliffs', 'dino-island', 'buttes-colour'].includes(p.id), p.id);
   assert.equal(asSaved({ rivers: { time: 3 } }).colour.flora, false);
   for (const id of (settingsFor('island-cliffs').colour.floraKinds + ',' + settingsFor('stone-pillars').colour.floraKinds).split(',')) { assert.ok(FLORA_HEIGHT[id], id + ' has a height'); }
   for (const p of PRESETS) { const S = settingsFor(p.id);
@@ -375,7 +375,7 @@ test('erosion 3: the cap rock cut along joints, the island\'s closed forest: off
   assert.equal(D.crumble.joints, 0); assert.equal(D.crumble.skirtSteps, 0); assert.equal(D.crumble.rubble, 0); assert.equal(D.crumble.skirtRibs, 1); assert.equal(D.lakes.waveStep, 0);
   assert.equal(D.colour.patchWide, 0); assert.equal(D.colour.mossUnder, 0); assert.equal(D.colour.clingers, false); assert.equal(D.colour.floraDeep, 0);
   assert.equal(D.view.bedUneven, 0); assert.equal(D.view.slopeBeds, 0); assert.equal(D.view.floraClose, 'potato');
-  for (const p of PRESETS) { const S = settingsFor(p.id), b = p.id === 'buttes-cut', i = p.id === 'island-cliffs';
+  for (const p of PRESETS) { const S = settingsFor(p.id), b = p.id === 'buttes-cut', i = p.id === 'island-cliffs' || p.id === 'dino-island';
     assert.equal(S.crumble.joints > 0, b, p.id); assert.equal(S.crumble.skirtSteps > 0, b, p.id); assert.equal(S.crumble.rubble > 0, b, p.id); assert.equal(S.view.slopeBeds > 0, b, p.id);
     assert.equal(S.colour.patchWide > 0, i, p.id); assert.equal(S.colour.mossUnder > 0, i, p.id); assert.equal(!!S.colour.clingers, i, p.id); assert.equal(S.colour.floraDeep > 0, i || p.id === 'buttes-colour', p.id);
     assert.equal(S.lakes.waveStep > 0, i, p.id); assert.equal(S.view.floraClose === 'normal', i, p.id); assert.equal(S.view.bedUneven > 0, b || i, p.id); }

@@ -39,6 +39,7 @@ void main() {
 const landFS = (albedo, more = '') => HEADER + NOISE + `
 uniform sampler2D uLand, uAlb, uNrm, uLgt, uArea, uWet, uLutC, uLutH, uRockf, uContact; uniform vec2 uLutZ;
 uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands, uBlocks, uExposure, uCapZ, uMist, uMistTop, uWarm, uSoftLines, uSideTex, uSat; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky, uHaze, uSunCol;${more}
+uniform sampler2D uSand; uniform float uSandOn, uSandSea;
 in vec2 vUv; in float vH; in float vWater; in vec3 vPos;
 out vec4 o;
 // (green that lies over the rock, laid on after the faces have taken their bands' colour: how much, and what colour)
@@ -179,6 +180,20 @@ ${albedo}
         nrm = normalize(nrm + near * vec3(g1 * 0.12 + g2 * mix(0.05, 0.07, sl) + g3 * 0.05, 0.0, g2 * 0.12 - g1 * 0.05 - g3 * 0.04));
         alb *= 1.0 + near * (0.07 * g1 + mix(0.05, 0.06, sl) * g2 + 0.06 * g3);
       }
+    }
+  }
+  // SAND (the beaches, Lakes: "Sand"): from the air the colour stage's sand; close up, the lab's own sand mottle (the
+  // colour start's ground near the camera) with pale shell bits and wind ripples about 25 cm apart, darker and smooth
+  // where the sea wets it; each faded where a pixel is too big for it
+  if (uSandOn > 0.5 && uBaked == 1) {
+    float sd = texture(uSand, vUv).r * smoothstep(0.8, 0.95, ny);
+    if (sd > 0.01) {
+      float k = sd * (1.0 - smoothstep(0.3, 1.2, fp)), wetS = 1.0 - smoothstep(uSandSea + 0.05, uSandSea + 0.45, hz);
+      float g1 = gnoise(P3.xz / 0.45, 631u), g2 = gnoise(P3.xz / 1.7, 632u), g3 = gnoise(P3.xz / 6.0, 633u), st = gnoise(P3.xz / 0.13, 634u) + 0.5 * gnoise(P3.xz / 0.05, 635u);
+      vec2 rd = vec2(0.8, 0.6); float rip = sin((dot(P3.xz, rd) / 0.25 + 1.6 * gnoise(P3.xz / 2.5, 636u)) * 6.2831853) * (1.0 - smoothstep(0.02, 0.07, fp)) * (1.0 - wetS);
+      alb *= 1.0 + k * (0.05 * g1 + 0.06 * g2 + 0.05 * g3 + 0.12 * smoothstep(0.6, 0.85, st) * (1.0 - smoothstep(0.03, 0.12, fp)));
+      alb *= 1.0 - 0.32 * wetS * sd;
+      nrm = normalize(nrm + k * vec3(g1 * 0.05 + g2 * 0.04 + rd.x * rip * 0.09, 0.0, g2 * 0.05 - g1 * 0.03 + rd.y * rip * 0.09));
     }
   }
   if (gMoss > 0.0) alb = mix(alb, gMossC, gMoss);
@@ -988,7 +1003,7 @@ export function makeView(G) {
     const roughOn = !!(d.baked && d.hgt && (o.rough || 0) > 0 && (o.hard || 0) > 0);
     const landU = { uWallLight: o.snap || 0, uMoss: d.cover ? o.moss || 0 : 0, uCover: d.cover || dummy, uSlopeBeds: o.slopeBeds || 0, uBedUneven: o.bedUneven || 0, uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uContrast: o.contrast || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
       uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
-      uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1,
+      uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1, uSand: d.sand || dummy, uSandOn: d.sand && d.baked ? 1 : 0, uSandSea: o.sea ?? 0,
       uLutZ: o.lutZ, uSnap: o.snap || 0, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
       uCellArea: (o.L / n) ** 2, uSun: sun, uEye: o.cam.eye, uSky: skyC };
     if (c4) Object.assign(landU, { uHgt: { t: heights(d) }, uHorizon: { t: horTex || heights(d) }, uCloudSh: { t: SK ? SK.shadow : heights(d) }, uSunShadow: c4.sunShadow || 0, uDeepShade: c4.deepShade || 0, uBounce: c4.bounce || 0,
