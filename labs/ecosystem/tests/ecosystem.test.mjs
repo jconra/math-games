@@ -1101,13 +1101,14 @@ test('round seven, the herd moves off after a kill, and its alarm rises: they wa
   assert.ok(on.alarm >= 0.4, 'the kill alarmed them');
   assert.ok(Math.abs(cycleOf(0, 1) - 2) < 1e-9 && Math.abs(cycleOf(1 / 3, 1) - 1) < 1e-9 && Math.abs(cycleOf(1, 1) - 0.33) < 1e-9, 'calm, they keep twice as far apart; fully alarmed, a third');
 });
-test('round seven, keep near the three-horns: a dome-head that sees a three-horn walks to it and keeps by it; and a hunter counts the danger round its prey', () => {
+test('round seven, keep near the three-horns: a dome-head herd that sees a three-horn drifts to it and keeps by it; and a hunter counts the danger round its prey', () => {
   const scene = (mingle) => { const sim = stage({ costs: { mingle } }), [x, y] = landSpot(sim, 6); sim.tick = 10;
-    const h = put(sim, 'horned', x, y); h.thinkAt = 1e9; h.state = 2; const d = put(sim, 'domehead', x + (x < sim.world.width / 2 ? 120 : -120), y); d.energy = d.eMax;
-    let ming = false; run(sim, 60, () => { fed(d); d.energy = d.eMax; if (d.why === WHY_MINGLE) ming = true; return false; });
+    const h = put(sim, 'horned', x, y); h.thinkAt = 1e9; h.state = 2; const dx = x < sim.world.width / 2 ? 120 : -120;
+    const D = [0, 1, 2, 3].map((i) => put(sim, 'domehead', x + dx + (i % 2) * 10, y + (i >> 1) * 10)), d = D[0];   // (a herd of its own: the herd drifts there together)
+    let ming = false; run(sim, 80, () => { for (const b of D) { fed(b); b.energy = b.eMax; } if (D.some((b) => b.why === WHY_MINGLE)) ming = true; return false; });
     return { ming, d: Math.hypot(d.x - h.x, d.y - h.y) }; };
   const on = scene(1), off = scene(0);
-  assert.ok(on.ming && on.d < 90 && on.d < off.d - 25, 'it went to the three-horn: ' + JSON.stringify(on) + ' against ' + JSON.stringify(off)); assert.ok(!off.ming, 'not with the rule off');
+  assert.ok(on.ming && on.d < off.d - 40, 'it went to the three-horn: ' + JSON.stringify(on) + ' against ' + JSON.stringify(off)); assert.ok(!off.ming, 'not with the rule off');
 });
 test('round seven, the run log and the stories say what the new rules add', () => {
   const cols = logColumns([0, 2]).map((c) => c[0]);
