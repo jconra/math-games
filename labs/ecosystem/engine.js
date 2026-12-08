@@ -96,7 +96,12 @@ export function makeEngine(post, { budget = 14 } = {}) {
         landless: a.landless, partner: a.partner !== null && a.partner.alive ? a.partner.id : 0, fam: a.famRef !== null && a.famRef.alive ? a.famRef.id : 0, left: a.left,
         kindHolds: sim.T.groundSize > 0 && a.g[G.territory] > HOLD_AT, until: sim.T.familyYoung, calledAgo: a.calledAt > 0 ? (sim.tick - a.calledAt) / TPD : -1, contestAgo: a.contestAt > 0 ? (sim.tick - a.contestAt) / TPD : -1 },
       // (round five: a hunter's tally of how its carcass trips have paid, and how hard hunger is driving it)
-      hunt: { pay: a.carcPay, trips: a.trips, k: a.hungerK, onTrip: a.trip !== null, over: a.overCarc && (a.state === STALK || a.state === CHASE), learn: sim.T.learnHunt, hunger: sim.T.hungerHunt, help: sim.T.youngHunt } };
+      hunt: { pay: a.carcPay, trips: a.trips, k: a.hungerK, onTrip: a.trip !== null, over: a.overCarc && (a.state === STALK || a.state === CHASE), learn: sim.T.learnHunt, hunger: sim.T.hungerHunt, help: sim.T.youngHunt,
+        // (round seven: what it remembers, where it lies in wait, whether it hunts by night)
+        mem: a.hm !== null ? { spots: a.hm.spots.length, water: a.hm.spots.filter((q) => q.water).length, searched: a.hm.vis.reduce((n, v) => n + (v > 0 && sim.tick - v < 20 * TPD ? 1 : 0), 0), squares: a.hm.vis.length } : null,
+        ambush: sim.T.ambush > 0 && sim.tick < a.ambUntil, night: sim.T.nightHunt > 0 && a.seeN > 0.6 * a.seeD, reach: sim.reachK },
+      // (round seven: a plant eater's alarm, whether it keeps near a three-horn, and the herd's move off after a kill)
+      herd7: { alarm: a.alarm, cycle: sim.T.herdCycle, nearArmed: a.gD >= 0 && a.gD < 60, mingle: sim.T.mingle > 0 && a.adult < 1000, off: sim.T.moveOff > 0 && sim.tick < a.offUntil } };
   }
   // (a species brought in by hand: a herd of it at a place, or spread over the map; a species that had died out comes back as a new line)
   function addSpecies(k, n, at) {

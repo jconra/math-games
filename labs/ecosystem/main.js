@@ -406,8 +406,21 @@ function showCard() {
     hEl.textContent = 'Hunting: its carcass trips have paid ' + Math.round(hu.pay * 100) + ' of 100 lately' + (hu.trips ? ' (' + hu.trips + ' trip' + (hu.trips === 1 ? '' : 's') + ')' : ' (no trips yet)') + (hu.onTrip ? '; it is on a trip to a carcass now' : '') + (hu.learn > 0 ? '' : ' (it does not lean on it: the rule is off)')
       + '. ' + (hu.hunger > 0 ? (hu.k > 0.02 ? 'Hunger is driving it at ' + Math.round(hu.k * 100) + ' of 100: it settles for slimmer chances, risks more and chases longer' : 'Hunger is not driving it: it is fed enough to rest or scavenge') : 'Hunger driving the hunt is off')
       + (hu.over ? '. It left a carcass to hunt this one' : '') + (c.grow < 1 && hu.help < 1 ? '. Young help hunt from ' + pc(hu.help) + '% grown' + (c.grow >= hu.help ? ': it goes with its mother on her hunts' : ': it is too young yet, and stays back') : '') + '.';
+    // (round seven: what it remembers, its ambush, its nights, its longer reach)
+    const s7 = [];
+    if (hu.mem) s7.push('it remembers ' + hu.mem.spots + ' place' + (hu.mem.spots === 1 ? '' : 's') + ' where it saw prey' + (hu.mem.water ? ' (' + hu.mem.water + ' by the water)' : '') + ', and has searched ' + hu.mem.searched + ' of the land\'s ' + hu.mem.squares + ' squares in the last 20 days');
+    if (hu.ambush) s7.push('it is lying in wait where the plant eaters come to drink');
+    if (hu.night) s7.push('it hunts by night, when the plant eaters sleep, and sleeps by day');
+    if (hu.reach > 1.01) s7.push('on this smaller land it sees, smells and roams ' + hu.reach.toFixed(1) + ' times as far');
+    if (s7.length) { const m7 = el('div', 'cw-note'); m7.title = 'Round seven\'s smarter hunters (Costs, "Smarter hunters"): each is its own number there.'; m7.textContent = s7.join('; ').replace(/^./, (m) => m.toUpperCase()) + '.'; cardEl.append(m7); }
     cardEl.append(hEl);
   }
+  // (round seven: a plant eater's alarm, keeping near the three-horns, moving off after a kill)
+  if (!sp.meat && c.herd7) { const h7 = c.herd7, s7 = [];
+    if (h7.off) s7.push('the herd moves off after a kill, and it goes with them');
+    if (h7.cycle > 0) s7.push(h7.alarm > 0.33 ? 'hunters have been about: it is alarmed (' + Math.round(Math.min(1, h7.alarm) * 100) + ' of 100) and keeps close to the herd' : 'it has seen few hunters lately: it is calm (alarm ' + Math.round(h7.alarm * 100) + ' of 100) and feeds spread out');
+    if (h7.mingle) s7.push(h7.nearArmed ? 'it keeps near the three-horns, who stand and fight' : 'it keeps near the three-horns when it sees them');
+    if (s7.length) { const m7 = el('div', 'cw-note'); m7.title = 'Round seven\'s herds and the hunted (Costs, "Herds and the hunted").'; m7.textContent = s7.join('; ').replace(/^./, (m) => m.toUpperCase()) + '.'; cardEl.append(m7); } }
   const genes = group('Its genes', false, 'Its own ' + NT + ' traits and 7 looks, each from 0 to 100. Hover a name for what the trait gives and costs.');
   genes.append(traitBars(c.genes)); const looks = el('div', 'tb'); looks.append(el('div', 'tb-kind', 'Looks'));
   LOOKS.forEach((t, i) => { const r = el('div', 'tb-row'); r.title = t[1] + ': ' + t[2]; const bar = el('span', 'tb-bar'), fl = el('i'); fl.style.width = pc(c.genes[NT + i]) + '%'; bar.append(fl); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(pc(c.genes[NT + i])))); looks.append(r); });

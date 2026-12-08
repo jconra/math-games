@@ -721,17 +721,19 @@ function rangeOut(sim, a, hunger) {
   hm.goal = { x: bx, y: by, why: bw, until: tick + Math.round(dd / (a.walk * a.slow + 0.01) * 1.6) + 20 };
   a.tx = bx; a.ty = by; a.why = bw; sim.tally[a.k].memGoals++; if (bw !== WHY_RANGE) sim.tally[a.k].memSpots++;
 }
-// WAITING IN AMBUSH. A hungry hunter with nothing in sight looks over the water's edge within its reach for the strongest fresh
-// scent of plant eaters (where they come to drink), goes there and lies still for up to half a day; after an ambush that came to
+// WAITING IN AMBUSH. A hungry hunter with nothing worth chasing in sight looks over the ground within its reach for the strongest
+// fresh scent of plant eaters (where they come to drink, the water's edge first, or a path a herd has just used), goes there and
+// lies still for up to half a day; after an ambush that came to
 // nothing it ranges for a day before it waits again.
 function setAmbush(sim, a, hunger) {
   const tick = sim.tick; if (hunger < 0.3 || hunger > 0.85 || tick - a.ambFail < TPD) return false;
   const w = sim.world, wd = w.water(), sc = w.scentPrey, cx = a.cell % w.W, cy = (a.cell / w.W) | 0, r = Math.max(4, Math.min(16, Math.round(a.walk * TPD * 0.35 * sim.reachK / CELL)));
-  let best = sim.T.scentFaint * 4, bc = -1;
+  let best = sim.T.scentFaint * 2, bc = -1;
   for (let dy = -r; dy <= r; dy += 2) for (let dx = -r; dx <= r; dx += 2) {
     const nx = cx + dx, ny = cy + dy; if (nx < 1 || ny < 1 || nx >= w.W - 1 || ny >= w.H - 1 || dx * dx + dy * dy > r * r) continue;
-    const c = ny * w.W + nx; if (w.isWater(c) || wd.d[c] > 2 || (w.bank[c] !== a.bank && a.bank !== 2)) continue;
-    const v = (sc[c] + sc[c - 1] + sc[c + 1] + sc[c - w.W] + sc[c + w.W]) * (1 + 0.5 * w.forest[c]) * (1 - 0.3 * Math.hypot(dx, dy) / r);
+    const c = ny * w.W + nx; if (w.isWater(c) || (w.bank[c] !== a.bank && a.bank !== 2)) continue;
+    // (where they come to drink, or a path a herd has just used; the water's edge is the better place, and cover hides it)
+    const v = (sc[c] + sc[c - 1] + sc[c + 1] + sc[c - w.W] + sc[c + w.W]) * (wd.d[c] <= 2 ? 1.5 : 1) * (1 + 0.5 * w.forest[c]) * (1 - 0.3 * Math.hypot(dx, dy) / r);
     if (v > best) { best = v; bc = c; }
   }
   if (bc < 0) return false;
@@ -847,9 +849,10 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
   if (hunter && T.ambush > 0 && tick < a.ambUntil) { ambushOn(sim, a); return; }
   if (hunter && T.huntMemory === 0 && a.memFx >= 0 && tick - a.memFt < TPD * (2 + 20 * g[G.memory]) && Math.abs(a.memFx - a.x) + Math.abs(a.memFy - a.y) > 60) { roam(sim, a, a.memFx, a.memFy, 90); a.why = 24; a.memFt -= TPD * 2; }
   else if (hunter && tick - a.preyT < TPD / 4 && Math.abs(a.preyX - a.x) + Math.abs(a.preyY - a.y) > 30) { a.tx = a.preyX; a.ty = a.preyY; a.pace = hunger > 0.4 ? TROT : WALK; a.why = 38; if (a.preyGo !== a.preyT) { a.preyGo = a.preyT; sim.tally[a.k].huntersToCall++; } a.thinkAt = tick + 6; return; }
-  else if (hunter && (sim.S.balance.scent ? trail(sim, a, nose) : scent(sim, a, nose))) { a.why = 29; if (hunger > 0.4) a.pace = TROT; a.thinkAt = tick + (sim.S.balance.scent ? 4 : 8); return; }
-  // (WAITING IN AMBUSH, round seven: water where the plant eaters' fresh scent lies; then, HUNTERS REMEMBER: the likeliest ground)
+  // (WAITING IN AMBUSH, round seven: rather than follow a trail, water where the plant eaters' fresh scent lies; then, HUNTERS
+  // REMEMBER: the likeliest ground)
   else if (hunter && T.ambush > 0 && setAmbush(sim, a, hunger)) { ambushOn(sim, a); return; }
+  else if (hunter && (sim.S.balance.scent ? trail(sim, a, nose) : scent(sim, a, nose))) { a.why = 29; if (hunger > 0.4) a.pace = TROT; a.thinkAt = tick + (sim.S.balance.scent ? 4 : 8); return; }
   else if (hunter && T.huntMemory > 0) { rangeOut(sim, a, hunger); return; }
   else if (hunter && near >= 0 && cellsToWater > 4 && rng.next() < 0.5) roam(sim, a, (near % w.W + 0.5) * CELL, (((near / w.W) | 0) + 0.5) * CELL, 80);
   // (a lone hunter ranges far, and farther the hungrier it is; a pack keeps to its own ground and stays together)

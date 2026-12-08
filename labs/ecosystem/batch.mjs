@@ -47,7 +47,8 @@ if (!isMainThread) {
 } else if (process.argv[1] === fileURLToPath(import.meta.url) && !process.env.NODE_TEST_CONTEXT) {
   // (it lives beside the lab, not among the tests, and will not start under the test runner: a bare run is 30 runs of 200 years)
   const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-  const years = +arg('years', 200), sets = +arg('sets', 3), per = +arg('per', 10), jobs = +arg('jobs', 8), dir = arg('out', '.'), name = arg('name', 'batch');
+  // (--from N: the first seed set is N, so sets N, N+1, ... use seeds N*1000+1 ...: fresh seeds never used to choose a setting)
+  const years = +arg('years', 200), sets = +arg('sets', 3), per = +arg('per', 10), jobs = +arg('jobs', 8), dir = arg('out', '.'), name = arg('name', 'batch'), from = +arg('from', 1);
   const marks = (arg('marks', '') || [Math.min(50, years), years].join(',')).split(',').map(Number).filter((v, i, a) => v <= years && a.indexOf(v) === i);
   const base = {}, changes = [];
   for (const kv of process.argv.slice(2)) { if (!/^[\w.]+=/.test(kv)) continue; const [k, v] = kv.split('='); setPath(base, k, v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v); changes.push(kv); }
@@ -55,8 +56,8 @@ if (!isMainThread) {
   const logFile = path.join(dir, name + '.log'), jsonFile = path.join(dir, name + '.json'), logDir = path.join(dir, name + '-log'), logRuns = []; let logCols = null;
   const log = (s) => { fs.appendFileSync(logFile, s + '\n'); console.log(s); };
   fs.writeFileSync(logFile, '');
-  log(`batch ${name}: ${sets} sets of ${per} seeds, ${years} years, marks at ${marks.join(' and ')}; changes: ${changes.join(' ') || 'none (the lab\'s defaults)'}`);
-  const queue = []; for (let s = 1; s <= sets; s++) for (let r = 1; r <= per; r++) queue.push({ set: s, over: { ...JSON.parse(JSON.stringify(base)), seed: s * 1000 + r }, years, marks });
+  log(`batch ${name}: ${sets} sets of ${per} seeds${from > 1 ? ' (fresh: from seed ' + (from * 1000 + 1) + ')' : ''}, ${years} years, marks at ${marks.join(' and ')}; changes: ${changes.join(' ') || 'none (the lab\'s defaults)'}`);
+  const queue = []; for (let s = 1; s <= sets; s++) for (let r = 1; r <= per; r++) queue.push({ set: s, over: { ...JSON.parse(JSON.stringify(base)), seed: (s + from - 1) * 1000 + r }, years, marks });
   const results = []; let done = 0; const total = queue.length, t0 = Date.now();
   await new Promise((resolve) => {
     let live = 0;
