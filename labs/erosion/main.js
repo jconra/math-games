@@ -7,11 +7,12 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=16';
-import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=17';
+import { makePipeline, STAGES } from './pipeline.js?v=17';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=18';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=21';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=22';
+import { bakeLand } from './bake.js?v=1';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -75,6 +76,10 @@ const WIN = {
     ['shapes.island', 'Island', 'toggle', null, null, 1, 'Sinks the edges under the sea.'],
     ['shapes.coast', 'Island size', 0.4, 1.2, 0.01, 1, 'How far the island reaches toward the edges.', pct],
     ['shapes.seaCliff', 'Sea cliffs', 0, 1, 0.01, 1, 'An island: at 0% the land slopes down into the sea all round. Higher, it keeps its height to the shore and drops there as a cliff, with coves, headlands and a few stacks off shore; where a valley comes down to the sea there is a low shore.', pct],
+    ['shapes.beaches', 'Beaches', [0, 1, 2, 3], null, null, 1, 'An island: how many stretches of the coast come down low and gentle to the sea instead of ending in a cliff, each in a bay with a headland at either end: a strip of sand, then a coastal plain rising gently to the land behind. Lakes: "Sand" lays the sand on them. 0: none.'],
+    ['shapes.beachLong', 'Beach length', 0.03, 0.3, 0.01, 1, 'With beaches: how much of the coast each beach takes, round the island.', pct],
+    ['shapes.beachWide', 'Beach depth', 20, 250, 5, 1, 'With beaches: how far the sand reaches in from the water, rising 3 m in every 100.', m],
+    ['shapes.beachBack', 'Coastal plain', 0, 2000, 50, 1, 'With beaches: how far in behind the sand the land may be brought down to a plain rising 8 m in every 100, until it meets the land as it was (the cliffs then stand back from the shore). 0: the land rises straight from the sand.', m],
   ] },
   rock: { label: 'Rock layers', stage: 2, on: 'rock.on', items: [
     ['rock.band', 'Band thickness', 3, 80, 1, 2, 'About how thick each band of rock is.', m],
@@ -172,6 +177,11 @@ const WIN = {
     ['lakes.smallest', 'Smallest lake', 0, 0.005, 0.0001, 7, 'Hollows covering less than this share of the land stay dry.', (v) => (v * 100).toFixed(2) + '%'],
     ['lakes.sea', 'Sea level', -100, 200, 1, 7, 'An island\'s sea (metres).', m],
     ['lakes.fillDry', 'Fill dry hollows', 0, 1, 0.05, 7, 'A hollow too small to hold a lake is left as a round pit in the land. This fills each one with silt, this much of the way to where it would spill over: at 0 the pits stay, at 1 each is a level pan. It works with the lakes on or off.', pct],
+    ['lakes.rivers', 'Rivers as water', 'toggle', null, null, 7, 'On: wherever enough of the land drains through a place (the next slider), a river runs there, drawn as water over its bed, wider and deeper the more land drains to it; each runs on down to the sea or a lake. The water is the lab\'s own count, the same that greens the valley floors (the Rivers view shows it). Off: only the lakes are water.'],
+    ['lakes.riverArea', 'Smallest river', 0.02, 2, 0.01, 7, 'With rivers as water: how much land must drain through a place for a river to run there (square kilometres). Lower: more and longer rivers, reaching further up the valleys.', (v) => (+v).toFixed(2) + ' km²'],
+    ['lakes.springs', 'Springs', 'toggle', null, null, 7, 'On: every stretch of ground a big animal can walk (gentler than 30 degrees, all joined up) of 2 hectares or more that has no river, pond or lake on it or beside it gets a spring: a small pool where its water gathers most. A high plateau ringed by cliffs, a bench or a ridge between gorges then has water of its own, so nothing that can walk there is cut off from a drink.'],
+    ['lakes.sand', 'Sand', 'toggle', null, null, 7, 'An island: low gentle shore by the sea is sand, with the shallows off it (Shapes: "Beaches" makes such shore). Close up it is mottled, with pale bits of shell, ripples from the wind and a darker band where the sea wets it. The wave-cut step leaves the sand as it is.'],
+    ['lakes.sandTop', 'Sand up to', 1, 10, 0.5, 7, 'With sand: how high over the sea the sand reaches.', m],
     ['lakes.waveStep', 'Wave-cut step', 0, 6, 0.5, 7, 'An island: the sea cuts a level step into the shore. Ground up to this many metres over the sea is taken down to a shelf just under water, and the sea bed close to the land brought up to it: the land ends in a low bank, the waterline is one clean line, with a band of shallow water along it. 0: off.', (v) => (v > 0 ? (+v).toFixed(1) + ' m' : 'off')],
   ] },
   colour: { label: 'Colour', stage: 8, on: 'colour.on', items: [
@@ -185,6 +195,7 @@ const WIN = {
     ['colour.faceBands', 'Face stripes', 0, 1, 0.01, 0, 'How strongly the rock bands show as stripes and ledges on cliff faces.', pct],
     ['colour.clump', 'Clump size', 4, 120, 1, 8, 'How big the clumps of trees and bushes on the floors are.', m],
     ['colour.bench', 'Bands on benches', 0, 1, 0.01, 8, 'How sharply the rock bands show on gentle ground too, as rings and benches (0: only on faces).', pct],
+    ['colour.sand', 'Sand', 'colour', null, null, 8, 'The colour of the beaches\' sand (Lakes: "Sand").'],
     ['colour.topGreen', 'Green on tops', 0, 1, 0.01, 8, 'Moss, lichen and trees on flat high tops of hard rock (pillars, mesas).', pct],
     ['colour.blocks', 'Rock blocks', 0, 30, 0.5, 0, 'Up close, bare rock split by cracks into rounded blocks this big (0: none).', m],
     ['colour.rockPlants', 'Plants on rock', 0, 1, 0.05, 8, 'Bushes and small trees rooted on cliffs; and, with hard edges on (Light), grass on every flat step of a cliff, moss on its damp shaded faces and green hanging under the bed joints.', pct],
@@ -352,7 +363,15 @@ function buildStarts(body) {
   use.onclick = () => { try { const v = JSON.parse(ta.value); S = asSaved(v); startId = ''; reframeNext = true; refreshAll(); changed(1); sync(); } catch (e) { ta.value = 'Could not read that: ' + e.message; } };
   cp.onclick = () => { ta.value = JSON.stringify(S); ta.select(); try { navigator.clipboard.writeText(ta.value); } catch (_) { /* selected for a manual copy */ } };
   const r2 = el('div', 'cw-row'); r2.append(cp, use); sec2.append(ta, r2);
-  body.append(sec, secR, sec2);
+  // (THE BAKE: the finished land as a land file, for the Real-time Ecosystem Lab and later the game; see landfile.js)
+  const sec3 = el('div', 'cw-sec'); sec3.append(el('div', 'cw-h', 'Land file'));
+  const bk = el('button', 'chip', 'Bake land file'), bkSaid = el('div', 'cw-note');
+  bk.title = 'Saves the finished land on screen as one file for the Real-time Ecosystem Lab (and later the game): the heights, what each cell is (sea, sand, soil, rock, cliff, river, pond or lake), its slope, whether a big animal can walk it, how far it is to walk to fresh water, every tree (where, its kind, height and trunk) and every fallen boulder. Wait for the land to finish first. Best made on a computer at 1024 cells across.';
+  bk.onclick = () => { if (PL.running) { bkSaid.textContent = 'Wait for the land to finish, then bake.'; return; }
+    bkSaid.textContent = 'Baking…'; setTimeout(() => { try { const r = bakeLand(PL, S, { start: startId }); const a = el('a'); a.href = URL.createObjectURL(new Blob([r.buf])); a.download = r.name; document.body.append(a); a.click(); a.remove();
+      bkSaid.textContent = 'Saved ' + r.name + ' (' + (r.buf.byteLength / 1e6).toFixed(1) + ' MB, ' + (r.land.trees.length / 4).toLocaleString() + ' trees).'; } catch (e) { bkSaid.textContent = 'Could not bake: ' + e.message; } }, 30); };
+  const r3 = el('div', 'cw-row'); r3.append(bk); sec3.append(r3, bkSaid);
+  body.append(sec, secR, sec2, sec3);
   refreshers.starts = () => { sync(); ta.value = JSON.stringify(S); stars.sync(); syncLearn(); };
 }
 function randomFill() {
@@ -720,6 +739,9 @@ window.ERO = {
   // (the cost of drawing one frame as it is now, in milliseconds: k frames drawn one after another, each finished)
   frameMs(k = 20) { const t0 = performance.now(); for (let i = 0; i < k; i++) { draw(); G.finish(); } return (performance.now() - t0) / k; },
   read: (name) => PL.read(name),
+  // (the land file of the finished land, as base64, for the headless bake)
+  bake() { const r = bakeLand(PL, S, { start: startId }); const u8 = new Uint8Array(r.buf); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return { name: r.name, bytes: u8.length, b64: btoa(s), counts: JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + new DataView(r.buf).getUint32(4, true)))).counts }; },
   drawNow: draw,
   // (how many times the land has been drawn: the rigs check that standing still draws nothing)
   get draws() { return draws; },
