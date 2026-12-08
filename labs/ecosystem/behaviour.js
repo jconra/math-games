@@ -225,7 +225,8 @@ function think(sim, a) {
   // (round eight, "Where the ground is" at 1: it remembers where it saw the most grown animals of the other sex of its kind)
   const memMates = T.breedGrounds > 0 && T.groundsAdapt > 0 && T.groundsAdapt < 1.5 && a.grow >= 0.5; let mN = 0, mX = 0, mY = 0;
   // (round eight, "Mothers stand at the young one's side": her young about her, and whether a hunter is after one of them)
-  const momS = T.standBy > 0 && a.dependents > 0 && !hunter; nYg = 0;
+  // (her young: those in her care, and her own hatchlings still under half grown after her care has ended)
+  const momS = T.standBy > 0 && !hunter && a.sex === 1 && adult && (a.dependents > 0 || a.kids > 0); nYg = 0;
   for (let o = 0; o < RING.length; o += 3) {
     if (looked > LOOK_MOST && RING[o + 2] > 1) break;
     if (RING[o + 2] > ringMax) break;
@@ -248,7 +249,7 @@ function think(sim, a) {
         if (herds && d < 70 && tick - b.hitAt < 8 && b.hitBy !== null && b.hitBy.alive && b.hitBy.lin !== a.lin && b.hitBy.state !== FLEE) defend = b.hitBy;
       }
       if (momY && b.momRef === a) { yx += b.x; yy += b.y; yn++; }
-      if (momS && b.momRef === a && d < 150 && nYg < YG.length) YG[nYg++] = b;
+      if (momS && (b.momRef === a || (b.mom === a.id && b.grow < 0.5)) && d < 150 && nYg < YG.length) YG[nYg++] = b;
       if (memMates && b.sex !== a.sex && b.grow >= 1 && d < see + nose) { mN++; mX += b.x; mY += b.y; }
       if (gwMale && b.sex === 1 && b.grow >= 1 && b.gravid === 0 && b.nest === null && b.energy > T.breedReserve * b.eMax && d < see + nose) femNear = true;
       if (ready && b.sex === 0 && b.grow >= 1 && b.state !== FLEE && b.energy > 0.3 * b.eMax && d < see + nose) {
@@ -288,7 +289,7 @@ function think(sim, a) {
     const itsHit = T.wound * b.strike / a.tough, myHit = T.wound * a.strike / b.tough;
     // a danger to it: a meat eater that could really hurt it
     if ((b.eats & B_MEAT) !== 0 && T.wound * b.strike / myTough * (b.herdN > 1 ? 2 : 1) > 0.035 && b.m > a.m * 0.02 && b.grow > 0.15) {
-      const after = (b.target === a && (b.state === CHASE || b.state === STALK || b.state === FIGHT)) || (momS && b.target !== null && b.target.momRef === a && (b.state === CHASE || b.state === STALK)), always = T.dangerAlways > 0;
+      const after = (b.target === a && (b.state === CHASE || b.state === STALK || b.state === FIGHT)) || (momS && b.target !== null && (b.target.momRef === a || (b.target.mom === a.id && b.target.grow < 0.5)) && (b.state === CHASE || b.state === STALK)), always = T.dangerAlways > 0;
       const alert = (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]) * (after ? 1.5 : (b.state === REST || b.state === FEED) && !always ? 0.45 : 1) * (tick < a.wary ? 1.35 : 1);
       if (d < alert) {
         if (!hunter && (b.eats & B_MEAT) !== 0 && sawH === null) sawH = b;
@@ -341,7 +342,8 @@ function think(sim, a) {
       // (PACKS ATTACK FROM THE SIDES, with Blows by angle, round seven: a pack counts on its blows landing on the flanks)
       if (flankK > 0) kill = Math.min(1, kill * (1 + flankK));
       let risk = fights ? Math.min(1.5, itsHit * 5 / packK * hp) : 0;
-      const mom = b.momRef; if (mom !== null && mom.alive && Math.abs(mom.x - b.x) + Math.abs(mom.y - b.y) < 70) risk += Math.min(1.5, T.wound * mom.strike / a.tough * 5 / packK) * (0.1 + 1.3 * mom.g[G.defence]) * (T.standBy > 0 && mom.state === FIGHT && mom.why === WHY_STAND ? 1 + T.standBy : 1);
+      // (round eight: a mother standing guard over it, in her care or not, is weighed the same way)
+      const mom = b.momRef !== null ? b.momRef : T.standBy > 0 && b.guardBy !== null && b.guardBy.alive && tick - b.guardT < 8 ? b.guardBy : null; if (mom !== null && mom.alive && Math.abs(mom.x - b.x) + Math.abs(mom.y - b.y) < 70) risk += Math.min(1.5, T.wound * mom.strike / a.tough * 5 / packK) * (0.1 + 1.3 * mom.g[G.defence]) * (T.standBy > 0 && mom.state === FIGHT && mom.why === WHY_STAND ? 1 + T.standBy : 1);
       // (and so is a bold, armed herd around it: the more of them, the worse the odds)
       if (herds && b.herdN > 0 && b.g[G.boldness] > 0.45) risk += Math.min(1.2, b.herdN * 0.12) * Math.min(1, T.wound * b.strike * Math.pow(b.adult / b.m, 0.67) / a.tough * 5 / packK) * b.g[G.boldness];
       if (flankK > 0) risk *= 1 - 0.4 * T.packFlank;
@@ -443,7 +445,7 @@ function think(sim, a) {
     threat = a.hitBy; threatD = Math.hypot(threat.x - x, threat.y - y); uFear = 1.5;
     stand = g[G.boldness] > 0.4 && a.health * a.strike / threat.tough > 1.3 * threat.health * threat.strike / a.tough; whyFear = 8;
   } else if (runner !== null && rng.next() < g[G.herding]) { uFear = 0.5; whyFear = 7; }
-  if (momS && threat !== null && threat.target !== null && threat.target.momRef === a && (threat.state === CHASE || threat.state === STALK) && uFear < 0.95) uFear = 0.95;
+  if (momS && threat !== null && threat.target !== null && (threat.target.momRef === a || (threat.target.mom === a.id && threat.target.grow < 0.5)) && (threat.state === CHASE || threat.state === STALK) && uFear < 0.95) uFear = 0.95;
   if (defend !== null && threat === null && adult && g[G.boldness] > 0.5 && T.wound * a.strike / defend.tough > 0.04) { threat = defend; threatD = Math.hypot(defend.x - x, defend.y - y); stand = true; whyFear = 21; uFear = 0.6 * g[G.boldness]; }
   const dry = 1 - (a.water < 0 ? 0 : a.water); let uThirst = dry * dry * 1.3;
   // (it sets out for water in time: the farther off the water is, the sooner, so that it arrives before it is dry)
@@ -707,8 +709,8 @@ const YG = new Array(16).fill(null); let nYg = 0;
 function standBy(sim, a, threat, momS) {
   const tick = sim.tick, T = sim.T;
   // (the young: a mother picks the one it is after, else her young nearest to it; a young one with its mother standing guard keeps behind her)
-  if (a.momRef !== null && a.momRef.alive && a.guardBy === a.momRef && tick - a.guardT < 8) {
-    const m = a.momRef, dm = Math.hypot(m.x - a.x, m.y - a.y); if (dm > 60) return false;
+  if (a.guardBy !== null && a.guardBy.alive && a.guardBy.id === a.mom && tick - a.guardT < 8) {
+    const m = a.guardBy, dm = Math.hypot(m.x - a.x, m.y - a.y); if (dm > 60) return false;
     const ux = m.x - threat.x, uy = m.y - threat.y, ud = Math.hypot(ux, uy) || 1;
     a.state = HERD; a.tx = m.x + ux / ud * (m.reachD + a.reachD); a.ty = m.y + uy / ud * (m.reachD + a.reachD); a.pace = FLAT; a.why = WHY_BEHIND; a.thinkAt = tick + 2; a.threat = threat; return true;
   }

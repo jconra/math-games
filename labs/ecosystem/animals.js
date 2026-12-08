@@ -74,7 +74,7 @@ export function fitGenes(sim, a) {
   a.load = C.loadOf(g, T); a.fatS = C.fatShareOf(g, T);
   a.digest = C.digestOf(g, T); a.attn = C.attentionOf(g, T); a.wUse = C.waterUse(g, T) / TPD;
   // (round seven: "Runners grow up fast" shortens the growing of a kind whose defence is speed)
-  a.growSteps = C.growYears(a.adult, g, T) * TPY * (sp.growFast && T.fastYoung > 0 ? 1 - sp.growFast * T.fastYoung : 1); a.lifeSteps = C.lifeYears(a.adult, g, T) * TPY;
+  a.growSteps = C.growYears(a.adult, costGenes(T, sp, a, 1), T) * TPY * (sp.growFast && T.fastYoung > 0 ? 1 - sp.growFast * T.fastYoung : 1); a.lifeSteps = C.lifeYears(a.adult, g, T) * TPY;
   a.show = C.displayOf(g, T); a.careGive = C.careShare(g, T); a.careSteps = T.careDays * g[G.care] * a.growSteps;
   // what it gets from each food: its species' diet, widened (and thinned) by its diet range
   if (!a.eff) a.eff = new Float32Array(FOODS.length);
@@ -83,13 +83,14 @@ export function fitGenes(sim, a) {
   a.eats = eats;
   fitMass(sim, a);
 }
-// (round eight, TOUGHER DOME-HEADS THAT PAY LESS FOR IT: the attack and armour that "Dome-heads fight back" adds cost food and
-// weight only as they grow in, as armour's toughness already does: a hatchling pays for 30% of them, a grown one for all. The
-// young were the ones starving under the full bill, while the toughness only saved the grown)
+// (round eight, TOUGHER DOME-HEADS THAT PAY LESS FOR IT: the attack and armour that "Dome-heads fight back" adds cost half as
+// much food, weight and growing time, and the young pay only as they grow in, as armour's toughness already does: a hatchling
+// pays 15% of the full bill, a grown one half. The young were the ones starving under the full bill, while the toughness only
+// saved the grown; and the grown females, dearer to keep, were less often fed well enough to breed)
 const COSTG = new Float32Array(NG);
-function costGenes(T, sp, a) {
-  const g = a.g; if (!(T.domeLess > 0) || !sp.buff || !(T.domeTough > 0) || a.grow >= 1) return g;
-  const cut = (1 - (0.3 + 0.7 * a.grow)) * Math.min(1, T.domeLess); COSTG.set(g);
+function costGenes(T, sp, a, grow = a.grow) {
+  const g = a.g; if (!(T.domeLess > 0) || !sp.buff || !(T.domeTough > 0)) return g;
+  const L = Math.min(1, T.domeLess), cut = L * (1 - 0.5 * (0.3 + 0.7 * Math.min(1, grow))); COSTG.set(g);
   for (const key of ['attack', 'armour']) if (sp.buff[key]) COSTG[G[key]] = Math.max(0, g[G[key]] - sp.buff[key] * T.domeTough * cut);
   return COSTG;
 }
