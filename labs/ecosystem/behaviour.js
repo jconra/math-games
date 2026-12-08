@@ -121,7 +121,7 @@ const WET = new Float32Array(5); let wetMeat = 0;
 // ---- what it gets from the food in a cell: the best of the plants and insects there that it can reach and digest ----
 let bestLayer = 0;
 function foodAt(sim, a, c) {
-  const w = sim.world, half = sim.T.halfFood, eff = a.eff; let best = 0; bestLayer = -1;
+  const w = sim.world, half = sim.T.halfFood * w.plantScale, eff = a.eff; let best = 0; bestLayer = -1;
   for (let l = 0; l < 4; l++) {
     const e = eff[l] * (l === 1 ? a.hShrub : l === 2 ? a.hHigh : l === 3 ? a.smallK : 1); if (e < 0.05) continue;
     const amt = w.amt[l][c], v = e * QUAL[l] * amt / (amt + (l === 3 ? half * 0.15 : half));
@@ -132,9 +132,13 @@ function foodAt(sim, a, c) {
 function eatHere(sim, a) {
   const w = sim.world, T = sim.T, c = a.fc, v = foodAt(sim, a, c), l = bestLayer;
   if (l < 0) return 0;
-  const amt = w.amt[l][c]; let kg = a.bite * a.attn * a.eatK * (sim.tick < a.wary ? 1 - T.waryTime : 1) * amt / (amt + (l === 3 ? T.halfFood * 0.15 : T.halfFood));
-  if (kg > amt) kg = amt;
-  w.amt[l][c] = amt - kg;
+  const amt = w.amt[l][c]; let kg = a.bite * a.attn * a.eatK * (sim.tick < a.wary ? 1 - T.waryTime : 1) * amt / (amt + (l === 3 ? T.halfFood * 0.15 : T.halfFood) * w.plantScale);
+  if (kg > amt) {
+    // (with less on the land, a big mouthful empties a cell: the rest of the bite comes from the same plants in the cells round it)
+    if (w.plantScale < 1) { let more = kg - amt; const cx = c % w.W, cy = (c / w.W) | 0, L = w.amt[l]; for (let k = 0; k < 8 && more > 0; k++) { const nx = cx + DX[k], ny = cy + DY[k]; if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue; const nc = ny * w.W + nx; if (w.bank[nc] !== a.bank && a.bank !== 2) continue; const t = L[nc] < more ? L[nc] : more; L[nc] -= t; more -= t; } kg -= more; }
+    else kg = amt;
+  }
+  w.amt[l][c] = amt - kg < 0 ? 0 : amt - kg;
   gain(sim, a, kg * QUAL[l] * a.eff[l] * (l === 1 ? a.hShrub : l === 2 ? a.hHigh : l === 3 ? a.smallK : 1) * (l < 3 ? a.digest : ANIMAL_FOOD), WET[l]);
   return v;
 }

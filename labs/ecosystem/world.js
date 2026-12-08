@@ -45,7 +45,7 @@ export function makeWorld(seed, S) {
   // (THE SCALE, round six: eaten plants grow back at this share of the speed, and a run starts with this share of the
   // animals, so the same land feeds that share of the animals. A cell holds as much as ever when grown, so a big animal
   // feeds off it as it would at full scale; it is the regrowth that is short)
-  const SC = S.scale > 0 ? S.scale : 1;
+  const SC = S.scale > 0 ? S.scale : 1, HOW = S.scaleBy || 'growth', SG = HOW === 'plants' ? 1 : HOW === 'both' ? Math.sqrt(SC) : SC, SP = HOW === 'plants' ? SC : HOW === 'both' ? Math.sqrt(SC) : 1;
   const type = new Uint8Array(N), bank = new Uint8Array(N), fert = new Float32Array(N), forest = new Float32Array(N);
   const rs = seed * 7 + 3, p1 = hash2(1, 1, rs) * 6.283, p2 = hash2(2, 1, rs) * 6.283;
   const riverX = (y) => W * 0.5 + W * 0.10 * Math.sin(y / H * 5.2 + p1) + W * 0.04 * Math.sin(y / H * 13 + p2);
@@ -113,12 +113,12 @@ export function makeWorld(seed, S) {
     cap[SHRUB][c] = LAYER_CAP[SHRUB] * (0.3 + 0.7 * f) * (0.4 + 0.6 * (1 - Math.abs(fr - 0.5) * 2)) * k;
     cap[HIGH][c] = LAYER_CAP[HIGH] * fr * (0.5 + 0.5 * f) * k;
     cap[INSECTS][c] = LAYER_CAP[INSECTS] * (0.3 + 0.7 * f) * k;
-    for (let l = 0; l < 4; l++) amt[l][c] = cap[l][c] * 0.7 * S.plants;
+    for (let l = 0; l < 4; l++) amt[l][c] = cap[l][c] * 0.7 * S.plants * SP;
   }
   const capSum = cap.map((a) => a.reduce((s, v) => s + v, 0));
 
   const world = {
-    W, H, N, scale: SC, width: W * CELL, height: H * CELL, type, bank, fert, forest, cap, amt, capSum, fordRows, riverX,
+    W, H, N, scale: SC, plantScale: SP, width: W * CELL, height: H * CELL, type, bank, fert, forest, cap, amt, capSum, fordRows, riverX,
     dry, wet, pondsFull: true, share: [0.7, 0.7, 0.7, 0.7, 0.7], wetNow: 1,
     // (parasite eggs left on crowded ground, and sickness left in water: both filled in by health.js)
     dung: new Float32Array(N), germ: new Float32Array(N),
@@ -145,7 +145,7 @@ export function makeWorld(seed, S) {
     water: () => world.pondsFull ? wet : dry,
     // ---- one step of growing: `dt` days of regrowth at this point of the year ----
     grow(tick, dt) {
-      const seasons = S.seasons, growth = S.growth * SC, dryGrow = S.dryGrowth, move = S.rainMove, P = S.plants;
+      const seasons = S.seasons, growth = S.growth * SG, dryGrow = S.dryGrowth, move = S.rainMove, P = S.plants * SP;
       world.wetNow = wetAt(tick, seasons); world.pondsFull = world.wetNow > 0.35;
       const tot = [0, 0, 0, 0, 0], wd = (world.pondsFull ? wet : dry).d;
       for (let y = 0; y < H; y++) {
