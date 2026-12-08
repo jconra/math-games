@@ -432,7 +432,7 @@ function think(sim, a) {
   // (HUNTING BY NIGHT, round seven: a hunter that sees nearly as well by night as by day sleeps by day and stays up by night,
   // when the plant eaters sleep and see less)
   let nightK = 0;
-  if (hunter && T.nightHunt > 0) { nightK = T.nightHunt * Math.max(0, Math.min(1, (a.seeN / (a.seeD + 1e-9) - 0.4) / 0.4)); if (nightK > 0) { if (light > 0.6 && a.tired > 0.15) { uRest += 0.35 * nightK; if (uRest > 0.3) whyRest = WHY_DAY_SLEEP; } else if (light < 0.3) uRest -= 0.35 * nightK; } }
+  if (hunter && T.nightHunt > 0) { nightK = T.nightHunt * Math.max(0, Math.min(1, (a.seeN / (a.seeD + 1e-9) - 0.4) / 0.4)); if (nightK > 0) { if (light > 0.6 && a.tired > 0.15 && !hunting) { uRest += 0.35 * nightK; if (uRest > 0.3) whyRest = WHY_DAY_SLEEP; } else if (light < 0.3) uRest -= 0.35 * nightK; } }
   let lieUp = hunter && asleep && a.tired > T.restedToRise + 0.4 * K;
   if (nightK > 0.3 && light < 0.3 && a.tired < 0.6) lieUp = false;
   let uHunger = hunger < 0.06 ? 0 : hunger;
