@@ -7,7 +7,7 @@ import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=12';
 import * as C from './costs.js?v=12';
 import { founder } from './genetics.js?v=12';
 
-export const START_FEWEST = 4;   // (a run at a smaller scale starts with at least this many of each kind)
+export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 22;   // numbers sent to the page for each animal (see pack, below)
 // what an animal is doing (the page shows these words)
 export const DOING = ['idle', 'wandering', 'eating', 'going to water', 'drinking', 'resting', 'fleeing', 'stalking', 'chasing', 'fighting', 'eating a kill', 'looking for a mate', 'following its mother', 'staying with the herd', 'guarding its nest', 'heading for food', 'crossing the river', 'looking for food', 'driving off a rival', 'fishing', 'sizing up a rival', 'fighting a rival', 'calling'];
@@ -117,9 +117,11 @@ export function populate(sim) {
   for (let k = 0; k < SPECIES.length; k++) {
     const sp = SPECIES[k], set = sim.S.species[sp.id]; if (!set || !set.on) continue;
     const lin = sim.addLine(k, -1), base = sim.lines[lin].base;
-    // (at a smaller scale the run starts with that share of the kind's usual settled numbers, so a small run does not have to
-    // climb from a handful, but never fewer than START_FEWEST of any; a kind with no usual number starts with that share of its start)
-    const sc = sim.world.scale, n = Math.round((sc < 1 && sp.usual && set.n === sp.start ? sp.usual : set.n) * sim.S.world.w * sim.S.world.h / 16000 * sc);
+    // (at a smaller scale the run starts with that share of half the kind's usual settled numbers, never fewer than START_FEWEST
+    // of any: at full scale a run starts at about a third of what the land settles at and grows into it; started at the full
+    // usual numbers a small run's herds overran its land in the first years and crashed, and its hunters starved with them.
+    // A kind with no usual number starts with that share of its start)
+    const sc = sim.world.scale, n = Math.round((sc < 1 && sp.usual && set.n === sp.start ? sp.usual * START_SHARE : set.n) * sim.S.world.w * sim.S.world.h / 16000 * sc);
     addHerds(sim, k, lin, base, sc < 1 ? Math.max(START_FEWEST, n) : n);
   }
 }

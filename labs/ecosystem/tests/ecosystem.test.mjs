@@ -917,12 +917,12 @@ test('bigger hunters take a kill: a tyrant that would turn on a raptor coming to
 import { placeBreeding, GROUND_R } from '../breeding.js?v=12';
 import { nameOf, storyLines, EV } from '../story.js?v=12';
 import { usualOf } from '../sim.js?v=12';
-test('the scale: at a quarter a run starts with about a quarter of each kind\'s usual numbers and its patches hold half; at full scale the start is as before', () => {
+test('the scale: at a quarter a run starts with a quarter of half each kind\'s usual numbers and its patches hold half; at full scale the start is as before', () => {
   const q = makeSim({ seed: 4, world: { scale: 0.25 } }), f = makeSim({ seed: 4 });
   const count = (sim, id) => sim.animals.filter((a) => a.k === kindIndex(id)).length;
-  for (const sp of SPECIES.filter((s) => s.on)) { assert.equal(count(f, sp.id), sp.start, sp.id + ' at full scale starts as before'); assert.equal(count(q, sp.id), Math.max(4, Math.round(sp.usual * 0.25)), sp.id + ' at a quarter'); }
+  for (const sp of SPECIES.filter((s) => s.on)) { assert.equal(count(f, sp.id), sp.start, sp.id + ' at full scale starts as before'); assert.equal(count(q, sp.id), Math.max(4, Math.round(sp.usual * 0.5 * 0.25)), sp.id + ' at a quarter'); }
   assert.equal(q.world.plantScale, 0.5); assert.equal(f.world.plantScale, 1);
-  assert.ok(Math.abs(usualOf(q, kindIndex('tyrant')) - 101 * 0.25) < 1e-9);
+  assert.ok(Math.abs(usualOf(q, kindIndex('tyrant')) - SPECIES[kindIndex('tyrant')].usual * 0.25) < 1e-9);
 });
 test('warn before striking: a young tyrant turns on a raptor walking past and strikes it; with the rule it makes a show instead and does not strike it', () => {
   const scene = (warnFirst) => { const sim = stage({ costs: { warnFirst } }), [x, y] = landSpot(sim, 6);
