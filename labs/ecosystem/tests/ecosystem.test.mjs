@@ -1155,3 +1155,9 @@ test('round seven, sure meat first: over a year on a quarter of the land, hunter
   const run1 = (riskFree) => { const sim = makeSim({ seed: 2001, world: { scale: 0.25 }, costs: { riskFree } }); for (let i = 0; i < TPY * 2; i++) sim.step(); return sim.log.rows.reduce((s, r) => s + r[sim.log.cols.findIndex((c) => c[0] === 'sure_meat')], 0); };
   assert.ok(run1(1) > 0); assert.equal(run1(0), 0);
 });
+test('round seven, smarter hunters on the full-size land too: at 0 the smarter-hunter rules work only on smaller land', () => {
+  assert.equal(makeSim({ seed: 3, costs: { smartFull: 0 } }).smart, false); assert.equal(makeSim({ seed: 3, world: { scale: 0.25 }, costs: { smartFull: 0 } }).smart, true); assert.equal(makeSim({ seed: 3 }).smart, true);
+  const shift = (smartFull) => { const sim = stage({ world: { scale: 1 }, costs: { nightHunt: 1, smartFull } }), [x, y] = landSpot(sim, 5), r = put(sim, 'raptor', x, y); let d = 0, dn = 0, n = 0, nn = 0;
+    run(sim, TPD * 4, () => { fed(r); r.energy = r.eMax; if (sim.light > 0.6) { dn++; if (r.state === REST) d++; } else if (sim.light < 0.3) { nn++; if (r.state === REST) n++; } return false; }); return d / dn - n / nn; };
+  assert.ok(shift(1) > shift(0) + 0.2, 'it shifts its sleep to the day only with the rule working: ' + shift(1).toFixed(2) + ' against ' + shift(0).toFixed(2));
+});

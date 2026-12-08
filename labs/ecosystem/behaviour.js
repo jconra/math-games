@@ -86,6 +86,8 @@ export function rates(sim) {
   sim.restDown = 1 / (TPD * T.sleepShare); sim.tireUp = 1 / (TPD * (1 - T.sleepShare));
   // (round seven, "A longer reach on small land": a hunter's senses and roaming stretch by this, at full scale 1)
   sim.reachK = T.reachSmall > 0 && sim.world.scale < 1 ? Math.pow(1 / sim.world.scale, 0.5 * T.reachSmall) : 1;
+  // (round seven, "Smarter hunters on the full-size land too": at 0 the smarter-hunter rules work only on land smaller than the full size)
+  sim.smart = T.smartFull > 0 || sim.world.scale < 0.999;
   sim.starveStep = 1 / (T.starveDays * TPD); sim.thirstStep = 1 / (T.thirstDays * TPD); sim.rot1 = 1 - 1 / (T.rotDays * TPD); sim.rot4 = Math.pow(sim.rot1, 4);
 }
 
@@ -212,7 +214,7 @@ function think(sim, a) {
   const wooed = T.rivalBlows > 0 && adult && a.sex === 0 && tick - a.contestAt > TPD && a.energy > 0.3 * a.eMax;
   // (round seven: the nearest plant eater a remembering hunter noticed; a smaller plant eater's nearest big armed herd animal of
   // another kind; whether a ready female of its kind is in reach of a male, for "Grounds only if no mate"; the hunter it saw)
-  const hmOn = (T.huntMemory > 0 || T.huntWater > 0) && hunter, smallPE = !hunter && a.adult < 1000, gwMale = T.groundsWay > 0 && T.breedGrounds > 0 && a.sex === 0 && adult, ambushing = T.ambush > 0 && st === IDLE && a.why === WHY_AMBUSH;
+  const hmOn = (T.huntMemory > 0 || T.huntWater > 0) && hunter && sim.smart, smallPE = !hunter && a.adult < 1000, gwMale = T.groundsWay > 0 && T.breedGrounds > 0 && a.sex === 0 && adult, ambushing = T.ambush > 0 && st === IDLE && a.why === WHY_AMBUSH;
   let peB = null, peD = 1e9, gB = null, gD = 1e9, femNear = false, sawH = null; preyEV = 0;
   // (round seven: how much a pack counts on flank blows; a mother's young about her, for "Young stay with the herd")
   const flankK = T.packFlank > 0 && T.angles > 0 && packK > 1.4 ? 1.2 * T.angles * T.packFlank : 0, momY = T.youngStay > 0 && a.dependents > 0 && !hunter; let yx = 0, yy = 0, yn = 0;
@@ -447,7 +449,7 @@ function think(sim, a) {
   // (HUNTING BY NIGHT, round seven: a hunter that sees nearly as well by night as by day sleeps by day and stays up by night,
   // when the plant eaters sleep and see less)
   let nightK = 0;
-  if (hunter && T.nightHunt > 0) { nightK = T.nightHunt * Math.max(0, Math.min(1, (a.seeN / (a.seeD + 1e-9) - 0.4) / 0.4)); if (nightK > 0) { if (light > 0.6 && a.tired > 0.15 && !hunting) { uRest += 0.35 * nightK; if (uRest > 0.3) whyRest = WHY_DAY_SLEEP; } else if (light < 0.3) uRest -= 0.35 * nightK; } }
+  if (hunter && T.nightHunt > 0 && sim.smart) { nightK = T.nightHunt * Math.max(0, Math.min(1, (a.seeN / (a.seeD + 1e-9) - 0.4) / 0.4)); if (nightK > 0) { if (light > 0.6 && a.tired > 0.15 && !hunting) { uRest += 0.35 * nightK; if (uRest > 0.3) whyRest = WHY_DAY_SLEEP; } else if (light < 0.3) uRest -= 0.35 * nightK; } }
   let lieUp = hunter && asleep && a.tired > T.restedToRise + 0.4 * K;
   if (nightK > 0.3 && light < 0.3 && a.tired < 0.6) lieUp = false;
   let uHunger = hunger < 0.06 ? 0 : hunger;
@@ -551,7 +553,7 @@ function think(sim, a) {
   if (T.youngHunt < 1 && hunter && !adult && a.grow >= T.youngHunt) { const m = a.momRef !== null ? a.momRef : a.famRef; if (m !== null && m.alive && (m.state === STALK || m.state === CHASE) && m.target !== null && m.target.alive && Math.hypot(m.x - x, m.y - y) < 250 && tick >= a.cool && a.wind > 0.3) helpT = m.target; }
 
   // (FINISH THE HUNT BEFORE SLEEPING, round seven: tiredness pulls less while it is on a hunt; the hunt's own time limit still ends it)
-  if (T.huntFinish > 0 && hunting && prey !== null && prey === prevT) { const r0 = uRest + (st === REST ? 0.16 : 0); uRest *= 1 - 0.5 * T.huntFinish; if (r0 > uHunger + 0.4 && uRest + (st === REST ? 0.16 : 0) <= uHunger + 0.4) sim.tally[a.k].keptHunting++; }
+  if (T.huntFinish > 0 && sim.smart && hunting && prey !== null && prey === prevT) { const r0 = uRest + (st === REST ? 0.16 : 0); uRest *= 1 - 0.5 * T.huntFinish; if (r0 > uHunger + 0.4 && uRest + (st === REST ? 0.16 : 0) <= uHunger + 0.4) sim.tally[a.k].keptHunting++; }
   // -- the most urgent wins (what it is already doing gets a little extra, so it does not dither) --
   const keep = 0.08;
   let u = 0.1, ch = 0, v;
@@ -707,7 +709,7 @@ const memCell = (hm, x, y) => Math.min(hm.ny - 1, (y / MEM_CELL) | 0) * hm.nx + 
 function huntSaw(sim, a, b) {
   const hm = memOf(sim, a), tick = sim.tick, doy = dayOfYear(tick);
   hm.vis[memCell(hm, a.x, a.y)] = tick + 1;
-  if (b !== null && sim.T.huntMemory > 0) {
+  if (b !== null && sim.T.huntMemory > 0 && sim.smart) {
     let sp = null; for (const q of hm.spots) if (Math.abs(q.x - b.x) + Math.abs(q.y - b.y) < 150) { sp = q; break; }
     if (sp !== null) { sp.x = b.x; sp.y = b.y; sp.t = tick; sp.doy = doy; sp.n++; }
     else { if (hm.spots.length >= MEM_SPOTS) { let o = 0; for (let i = 1; i < hm.spots.length; i++) if (hm.spots[i].t < hm.spots[o].t) o = i; hm.spots.splice(o, 1); } hm.spots.push({ x: b.x, y: b.y, t: tick, doy, n: 1, water: sim.world.water().d[sim.world.cellAt(b.x, b.y)] < 3 }); }
@@ -878,17 +880,17 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     if (a.memFx >= 0 && a.memFv > 0.2 && Math.abs(a.memFx - a.x) + Math.abs(a.memFy - a.y) > 40) { a.state = TO_FOOD; a.tx = a.memFx; a.ty = a.memFy; a.why = 24; a.pace = BRISK; a.memFv *= 0.7; setOff(sim, a, herdN, myS); return; }
   }
   // (a hunter with nothing in sight prowls, half the time toward the nearest water, where the hunted must come to drink)
-  a.state = SEEK; a.why = hunter ? (T.nightHunt > 0 && sim.light < 0.3 && a.seeN > 0.6 * a.seeD ? WHY_NIGHT_PROWL : 28) : 17;
+  a.state = SEEK; a.why = hunter ? (T.nightHunt > 0 && sim.smart && sim.light < 0.3 && a.seeN > 0.6 * a.seeD ? WHY_NIGHT_PROWL : 28) : 17;
   const near = wd.near[a.cell];
   // (round seven: a hunter lying in wait stays there until its time is up)
-  if (hunter && T.ambush > 0 && tick < a.ambUntil) { ambushOn(sim, a); return; }
+  if (hunter && T.ambush > 0 && sim.smart && tick < a.ambUntil) { ambushOn(sim, a); return; }
   if (hunter && T.huntMemory === 0 && a.memFx >= 0 && tick - a.memFt < TPD * (2 + 20 * g[G.memory]) && Math.abs(a.memFx - a.x) + Math.abs(a.memFy - a.y) > 60) { roam(sim, a, a.memFx, a.memFy, 90); a.why = 24; a.memFt -= TPD * 2; }
   else if (hunter && tick - a.preyT < TPD / 4 && Math.abs(a.preyX - a.x) + Math.abs(a.preyY - a.y) > 30) { a.tx = a.preyX; a.ty = a.preyY; a.pace = hunger > 0.4 ? TROT : WALK; a.why = 38; if (a.preyGo !== a.preyT) { a.preyGo = a.preyT; sim.tally[a.k].huntersToCall++; } a.thinkAt = tick + 6; return; }
   // (WAITING IN AMBUSH, round seven: rather than follow a trail, water where the plant eaters' fresh scent lies; then, HUNTERS
   // REMEMBER: the likeliest ground)
-  else if (hunter && T.ambush > 0 && setAmbush(sim, a, hunger)) { ambushOn(sim, a); return; }
+  else if (hunter && T.ambush > 0 && sim.smart && setAmbush(sim, a, hunger)) { ambushOn(sim, a); return; }
   else if (hunter && (sim.S.balance.scent ? trail(sim, a, nose) : scent(sim, a, nose))) { a.why = 29; if (hunger > 0.4) a.pace = TROT; a.thinkAt = tick + (sim.S.balance.scent ? 4 : 8); return; }
-  else if (hunter && (T.huntMemory > 0 || T.huntWater > 0)) { rangeOut(sim, a, hunger); return; }
+  else if (hunter && (T.huntMemory > 0 || T.huntWater > 0) && sim.smart) { rangeOut(sim, a, hunger); return; }
   else if (hunter && near >= 0 && cellsToWater > 4 && rng.next() < 0.5) roam(sim, a, (near % w.W + 0.5) * CELL, (((near / w.W) | 0) + 0.5) * CELL, 80);
   // (a lone hunter ranges far, and farther the hungrier it is; a pack keeps to its own ground and stays together)
   // (a hunter holding a ground, or living in one, hunts over that ground)
