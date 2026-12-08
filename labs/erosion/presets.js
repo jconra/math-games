@@ -16,7 +16,7 @@ export const DEFAULTS = {
   lakes: { on: true, depth: 1.5, smallest: 0.0003, sea: 0, fillDry: 0, waveStep: 0 },
   colour: { on: true, green: 0.9, screeAmt: 0.8, flatPale: 0.8, noise: 0.6, wetLo: 7, siltGreen: 0.5, floorDark: 0.6, faceBands: 1, clump: 25, bench: 0, capOnly: true, paleAt: 0, topGreen: 0, rockPlants: 0, patchWide: 0, mossUnder: 0, clingers: false, floraDeep: 0, scrub: 0, flora: false, floraDark: 0, floraKinds: 'oak,beech,scotsPine,birch,bracken', blocks: 6, trees: true, treeDensity: 0.5, treeSize: 12, treesMost: 90000, scree: '#c08050', soil: '#b89060', grass: '#5f7d3c', plain: '#a89880' },
   view: { mode: 0, sunAz: 150, sunEl: 40, exag: 1, strata: true, exposure: 1, sat: 1, mist: 0, mistTop: 0.4, warm: true, underCap: false, softLines: true, sideTex: true, softEdges: true, cracks: true, hardEdges: 0, bedSteps: 0, rough: 0, roughFine: 'normal', wetFoot: 0, streaks: 0, screeRough: 0, contrast: 0, slopeBeds: 0, bedUneven: 0, floraReach: 'normal', floraClose: 'potato',
-    sky: false, skyCloud: 0.18, skyCloudSize: 0.8, skyHaze: 0.7, farHaze: 0, horizon: false, sunShadow: 0, deepShade: 0, bounce: 0, plantReach: 0 },
+    sky: false, skyCloud: 0.18, skyCloudSize: 0.8, skyHaze: 0.7, farHaze: 0, horizon: false, sunShadow: 0, deepShade: 0, bounce: 0, plantReach: 0, grass: 'off' },
 };
 
 // (found by looking at the lab's pictures beside the reference pictures, rigs/erosion-1 in the notes)
@@ -256,6 +256,6 @@ merge(PRESETS.find((p) => p.id === 'buttes-colour').set, {
   rock: { hardColour: '#8c4a34', softColour: '#93533a', stripeColour: '#5e3226', capColour: '#8a4a33' },
   colour: { green: 1, wetLo: 3.6, siltGreen: 0.7, clump: 12, floorDark: 0.5, soil: '#a65c3c', scree: '#a0664a', grass: '#5e6040',
     flora: true, floraKinds: 'juniper,sagebrush', floraDark: 1, floraDeep: 1, treeDensity: 1, treeSize: 2, treesMost: 300000, scrub: 0.9 },
-  view: { sky: true, skyCloud: 0.26, skyCloudSize: 1.5, horizon: true, farHaze: 0.9, sunShadow: 1, deepShade: 0.45, bounce: 1, plantReach: 1200, sunEl: 13, sunAz: 125, contrast: 0.7, sat: 1 } });
+  view: { sky: true, skyCloud: 0.26, skyCloudSize: 1.5, horizon: true, farHaze: 0.9, sunShadow: 1, deepShade: 0.45, bounce: 1, plantReach: 1200, sunEl: 13, sunAz: 125, contrast: 0.7, sat: 1, grass: 'normal' } });
 // (its home view: from the floor toward the biggest buttes, the first of the Buttes' four compare cameras)
 PRESETS.find((p) => p.id === 'buttes-colour').home = { world: 8000, pos: [0, 538.56, 3760], yaw: 0, pitch: -0.0997 };

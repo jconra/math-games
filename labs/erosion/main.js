@@ -8,10 +8,10 @@
 // pinch and slide.
 import { makeGPU } from './gpu.js';
 import { makePipeline, STAGES } from './pipeline.js?v=15';
-import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=15';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=16';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=19';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=20';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -194,6 +194,7 @@ const WIN = {
     ['colour.floraDeep', 'Deep greens', 0, 1, 0.05, 0, 'With real trees: deeper, less yellow greens; each crown darker low down; and a whole patch darker on the side of the land turned from the sun.', pct],
     ['colour.scrub', 'Scrub', 0, 1, 0.05, 't', 'With real trees (a desert\'s kinds: junipers, sage, dry grass): plants all over the gentle ground, a few everywhere and many where the water gathers (the washes, the feet of the skirts, the low ground), fewer on the skirts, none on the walls; and, with hard edges, the land itself drawn with a bush and its shadow wherever one would stand, so the scrub carries on beyond the real plants. 0%: off.', pct],
     ['view.plantReach', 'Plants reach', 0, 4000, 100, 0, 'With scrub: how far from the camera the real plants are drawn (all of them to half this, fewer beyond). Further costs more; beyond it the land\'s own dots carry the scrub. 0: as the trees, Tree reach.', (v) => v > 0 ? (v / 1000).toFixed(1) + ' km' : 'as trees'],
+    ['view.grass', 'Grass', ['off', 'light', 'normal', 'full'], null, null, 0, 'With scrub: grass tufts all over the gentle ground round the camera, thick where the plants grow (the washes, the feet of the skirts, the low ground) and thin on the red sand between; past where the tufts end, the ground itself is drawn the olive and yellow of the grass. light: tufts to 150 m, fewer; normal: to 260 m; full: closer set, to 420 m, the heaviest. off: no grass.'],
     ['colour.flora', 'Real trees', 'toggle', null, null, 8, 'On: the trees are the Flora Library\'s own Map-tier trees (about 100 triangles each, with their leaf and bark pictures), each kind where it would grow: palms low by the sea, ferns and bracken on the rock, the big trees on gentler ground. Off: the lab\'s plain cones and blobs.'],
     ['colour.capOnly', 'Pale only on the cap', 'toggle', null, null, 8, 'On: only the cap rock on top is pale. Off: every bare hard flat is paled toward the cap colour.'],
     ['colour.paleAt', 'Pale above', 0, 1, 0.01, 8, 'With "Pale only on the cap": the height above which bare flat rock is pale (a share of the highest ground); 0: the cap rock\'s own height.', pct],
@@ -390,7 +391,7 @@ function randomFill() {
 // of its range and new seeds. The other half is a fresh random land as before, but one that comes out nearer to a
 // land rated one or two stars than to any rated four or five is thrown away and drawn again (six tries at most).
 const CRACKS_MOST = 60, SLOTS_ALL_MOST = 35;
-const COLOUR_KEYS = ['view.sky', 'view.skyCloud', 'view.skyCloudSize', 'view.skyHaze', 'view.farHaze', 'view.horizon', 'view.sunShadow', 'view.deepShade', 'view.bounce', 'view.plantReach', 'colour.scrub'];
+const COLOUR_KEYS = ['view.sky', 'view.skyCloud', 'view.skyCloudSize', 'view.skyHaze', 'view.farHaze', 'view.horizon', 'view.sunShadow', 'view.deepShade', 'view.bounce', 'view.plantReach', 'colour.scrub', 'view.grass'];
 function randomAll() {
   const L = learnOn() ? learned(ratings) : null;
   lastRandom = 'fresh';
@@ -636,7 +637,7 @@ function draw() {
   // (with the colour start's far plain the eye can stand at a person's height, so things a few metres off are not cut away)
   const proj = perspective(50 * Math.PI / 180, aspect, C4 ? 0.4 : L * 0.0008, C4 ? 160000 : L * 20), view = lookDir(cam.pos, cam.yaw, cam.pitch);
   const colour = C4 ? { sky: !!S.view.sky, skyCloud: S.view.skyCloud, skyCloudSize: S.view.skyCloudSize, skyHaze: S.view.skyHaze, farHaze: S.view.farHaze || 0, horizon: !!S.view.horizon,
-    sunShadow: S.view.sunShadow || 0, deepShade: S.view.deepShade || 0, bounce: S.view.bounce || 0, scrub: S.colour.on && S.colour.flora ? S.colour.scrub || 0 : 0,
+    sunShadow: S.view.sunShadow || 0, deepShade: S.view.deepShade || 0, bounce: S.view.bounce || 0, scrub: S.colour.on && S.colour.flora ? S.colour.scrub || 0 : 0, grass: S.colour.on && S.colour.flora && S.colour.scrub > 0 ? S.view.grass || 'off' : 'off',
     floorAlb: F ? F.alb : null, floorY: F ? F.y : 0, dip: F ? Math.atan2(Math.max(0, cam.pos[1] - F.y * S.view.exag), 60000) * 180 / Math.PI : 0,
     invRot: invert(mul(perspective(50 * Math.PI / 180, aspect, 1, 10), lookDir([0, 0, 0], cam.yaw, cam.pitch))) } : null;
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;

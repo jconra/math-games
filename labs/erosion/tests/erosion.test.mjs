@@ -10,6 +10,8 @@ import { packCells } from '../../flora/lib/cells.js';
 import * as SH from '../shaders.js';
 import { cliffStrips, bedFoot, LAND_FS_COLOUR, invert, mul, perspective, lookDir } from '../view.js';
 import { skySettings } from '../skyview.js';
+import { GRASS_MIX, GRASS_LEVELS, grassRings, grassReach, GRASS_PATCH } from '../grass.js';
+import { RECIPE } from '../../flora/lib/recipes.js';
 import { rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, distance, keepFresh, landKey, loadRatings, saveRatings, MOST, HANDFUL } from '../ratings.js';
 
 // a bowl in a tilted plane: its rim's lowest point is where it spills
@@ -449,4 +451,27 @@ test('erosion 4: Buttes in colour stands beside the Buttes on the very same land
   // the matrix inverse the sky behind is looked up with
   const M = mul(perspective(0.9, 1.7, 1, 10), lookDir([0, 0, 0], 0.7, -0.2)), I = mul(M, invert(M));
   for (let i = 0; i < 16; i++) assert.ok(Math.abs(I[i] - (i % 5 === 0 ? 1 : 0)) < 1e-4, 'inverse ' + i);
+});
+
+test('erosion 5: grass on Buttes in colour only; the Flora Library\'s four tufts; rings that meet and grow wider apart; lighter on a phone', () => {
+  assert.equal(DEFAULTS.view.grass, 'off');
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.grass, p.id === 'buttes-colour' ? 'normal' : 'off', p.id);
+  assert.equal(asSaved({ rivers: { time: 3 }, view: { sunEl: 30 } }).view.grass, 'off');
+  // the mix: the library's own tufts, shares adding to 1, each a few hand-widths to under a metre tall
+  assert.deepEqual(GRASS_MIX.map((g) => g.id).sort(), ['tuftDry', 'tuftSeed', 'tuftShort', 'tuftTall']);
+  for (const g of GRASS_MIX) { assert.ok(RECIPE[g.id], g.id); assert.ok(g.h[0] > 0.1 && g.h[1] < 1 && g.h[0] < g.h[1], g.id); }
+  assert.ok(Math.abs(GRASS_MIX.reduce((a, g) => a + g.share, 0) - 1) < 1e-9);
+  assert.ok(GRASS_MIX.length <= 4, 'each kind has its own quarter of the spots');
+  // the rings: from the camera out to the reach with no gap, each twice as widely spaced, the last thinning to nothing
+  for (const lv of Object.keys(GRASS_LEVELS)) for (const phone of [false, true]) {
+    const R = grassRings(lv, phone); assert.equal(R[0].r0, 0); assert.equal(R[R.length - 1].r1, grassReach(lv, phone));
+    for (let k = 1; k < R.length; k++) { assert.equal(R[k].r0, R[k - 1].r1); assert.ok(Math.abs(R[k].sp - 2 * R[k - 1].sp) < 1e-9); }
+    assert.equal(R[R.length - 1].keepEnd, 0);
+  }
+  assert.ok(grassReach('light', false) < grassReach('normal', false) && grassReach('normal', false) < grassReach('full', false));
+  assert.ok(grassReach('normal', true) < grassReach('normal', false) && grassRings('normal', true)[0].sp > grassRings('normal', false)[0].sp);
+  assert.deepEqual(grassRings('off', false), []);
+  // the ground's program has the grassy colour, by the very rule the tufts use
+  for (const k of ['grassThick', 'uGrassR', 'gGrass']) assert.ok(LAND_FS_COLOUR.includes(k), k);
+  assert.ok(LAND_FS_COLOUR.includes(GRASS_PATCH.trim()));
 });

@@ -5,6 +5,7 @@
 // current stage holds (its own quick colour and light), then with the baked colour and light when it is done.
 import { HEADER } from './gpu.js';
 import { NOISE } from './shaders.js?v=9';
+import { GRASS_PATCH, GRASS_MIX, grassRings, grassReach } from './grass.js?v=1';
 
 export const VIEWS = ['Shaded', 'Albedo', 'Height', 'Slope', 'Rivers', 'Light'];
 
@@ -378,6 +379,7 @@ const LAND_FS_FACET = landFS(ALB_HARD + HARD, HARD_U), LAND_FS_SOFT_FACET = land
 //    where a pixel is bigger than a bush they become the tint they would add up to.
 const C4_U = `
 uniform sampler2D uHgt, uHorizon, uCloudSh; uniform float uSunShadow, uDeepShade, uBounce, uFarHaze, uScrub, uCloudShOn, uTopY, uStepMax, uScrubNear; uniform vec3 uFillCol, uFloorAlb;
+uniform float uGrass, uGrassR, uGrassBare; float gGrass = 0.0; vec3 gGrassC = vec3(0.0);${GRASS_PATCH}
 vec3 farColour(vec3 d) { return texture(uHorizon, vec2(atan(d.z, d.x) / 6.2831853 + 0.5, 0.5)).rgb * vec3(0.78, 0.85, 0.98); }
 float sunMarch(vec3 p, vec3 nr) {
   vec3 s = normalize(uSun); float cell = uL / float(textureSize(uHgt, 0).x);
@@ -430,6 +432,23 @@ const C4_SCRUB = `
       alb *= 1.0 - 0.45 * sc.y * gentle;
       alb = mix(alb, mix(bush, vec3(0.36, 0.38, 0.26), smoothstep(1.6, 5.0, fp) * 0.5), sc.x * gentle); } }
 `;
+// EROSION 5 ("Grass"): the ground under and beyond the grass tufts drawn grassy, by the same rule for thick and thin
+// as the tufts (grass.js): near, under the tufts, a thin patchy olive wash (the short grass and crust between them);
+// past the tufts' reach, the colour all of them add up to, olive-sage with dry golden patches, so the floor seen from
+// up high reads as grass and not as red sand with dark dots. Its light (C4_LIT): grass stands up, so a low sun lights it
+// as it lights a wall, much more than the flat sand, which is why grass in the sun shows bright yellow in his photo.
+const C4_GRASS = `
+  if (uGrass > 0.0 && uBaked == 1) {
+    float vgG = texture(uAlb, vUv).a, gg = smoothstep(0.88, 0.96, ny) * grassThick(P3.xz, vgG, uGrassBare, fp) / 1.5;
+    float farG = max(smoothstep(uGrassR * 0.3, uGrassR * 0.9, camD), smoothstep(0.03, 0.3, fp)), fine = mix(0.4 + 1.2 * grassN(P3.xz / 0.9 + 3.1), 1.0, smoothstep(0.05, 0.4, fp));
+    // (far off, seen from low down, the blades hide more of the sand between them: the share of grass seen grows as the
+    // eye looks along the ground)
+    float g1 = min(1.0, gg * 1.3), vc = max(abs(dot(normalize(uEye - vPos), nrm)), 0.12), gFar = 1.0 - pow(1.0 - 0.85 * g1, 0.5 / vc + 0.5);
+    float cov = clamp(uGrass * mix(0.3 * fine * g1, gFar, farG), 0.0, 0.9);
+    // (sage-olive, drier and more golden in broad stretches, flecked close by)
+    vec3 gc = mix(vec3(0.42, 0.40, 0.29), vec3(0.58, 0.48, 0.29), clamp(0.6 * smoothstep(0.3, 0.8, grassN(P3.xz / 40.0 + 9.7)) + 0.5 * (grassN(P3.xz / 3.0) - 0.5) * (1.0 - smoothstep(0.4, 2.0, fp)), 0.0, 1.0));
+    alb = mix(alb, gc, cov); gGrass = cov; gGrassC = gc; }
+`;
 const C4_LIGHT = `
   if (uBaked == 1 && uMode == 0) {
     if (uSunShadow > 0.0) sun = mix(sun, sunMarch(vPos, nrm), uSunShadow);
@@ -439,13 +458,14 @@ const C4_LIGHT = `
   float diff = max(dot(nrm, normalize(uSun)), 0.0);`;
 const C4_LIT = `    vec3 lit = base * (uSunCol * diff * sun * 1.3 + uFillCol * sky * 0.40 + vec3(0.22, 0.14, 0.08) * (0.35 + 0.65 * sky) * 0.35 * (1.0 - uBounce)
       + uFloorAlb * uSunCol * max(normalize(uSun).y, 0.0) * 1.3 * (0.35 + 0.65 * sky) * 0.5 * (1.0 - nrm.y) * uBounce * 2.6) * uExposure;
+    if (gGrass > 0.0) { vec3 sg = normalize(uSun); lit += lin(gGrassC) * gGrass * uSunCol * sun * 1.3 * max(0.0, 0.5 * length(sg.xz) + 0.25 * sg.y - diff) * uExposure; }
     if (false)`;
 const C4_HAZE = `  float dist = length(uEye - vPos), hzF = 1.0 - exp(-max(0.0, dist - uL * (uWarm > 0.5 ? 0.4 : 0.9)) / (uL * (uWarm > 0.5 ? 2.0 : 2.5)));
   if (uFarHaze > 0.0) { hzF = 1.0 - exp(-dist / mix(60000.0, 7000.0, uFarHaze)); col = mix(col, farColour(vPos - uEye), hzF); }
   else { col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.35 * hzF); col = mix(col, uHaze, (uWarm > 0.5 ? 0.7 : 0.75) * hzF); }`;
 function c4(src) {
   const rep = (a, b) => { if (src.split(a).length !== 2) throw new Error('Buttes in colour: a line to replace is not there once: ' + a.slice(0, 60)); src = src.replace(a, b); };
-  rep('  if (gMoss > 0.0) alb = mix(alb, gMossC, gMoss);', '  if (gMoss > 0.0) alb = mix(alb, gMossC, gMoss);' + C4_SCRUB);
+  rep('  if (gMoss > 0.0) alb = mix(alb, gMossC, gMoss);', '  if (gMoss > 0.0) alb = mix(alb, gMossC, gMoss);' + C4_SCRUB + C4_GRASS);
   rep('  float diff = max(dot(nrm, normalize(uSun)), 0.0);', C4_LIGHT);
   rep('    vec3 lit = uWarm > 0.5 ? base', C4_LIT + '\n    lit = uWarm > 0.5 ? base');
   rep(`  float dist = length(uEye - vPos), hzF = 1.0 - exp(-max(0.0, dist - uL * (uWarm > 0.5 ? 0.4 : 0.9)) / (uL * (uWarm > 0.5 ? 2.0 : 2.5)));
@@ -454,6 +474,7 @@ function c4(src) {
   return src;
 }
 const CLOUD_SH = 0.45;   // (how dark the clouds' shadows are on the land: a share of the sun they take)
+const GRASS_BARE = 0.4, GRASS_TINT = [0.36, 0.3, 0.18], GRASS_AMOUNT = 1.5;   // (the grass's share on dry sand; the tufts' colour drawn down to the dry olive of his photo)
 export const LAND_FS_COLOUR = c4(landFS(ALB_SOFT + HARD, HARD_U + C4_U));
 // THE SKY BEHIND (with "Sky"): the baked picture of the Sky Lab's sky, looked up by each pixel's direction; under the
 // horizon a band of far mesas and plain in the haze's blue, their tops flat, at uneven heights, standing on the line
@@ -491,17 +512,19 @@ void main() {
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
 const FAR_FS = HEADER + NOISE + `
-uniform sampler2D uHorizon, uCloudSh; uniform vec3 uSun, uEye, uSunCol, uFillCol, uFloorAlb; uniform float uExposure, uFarHaze, uCloudShOn, uSat, uScrub; in vec3 vP; out vec4 o;
+uniform sampler2D uHorizon, uCloudSh; uniform vec3 uSun, uEye, uSunCol, uFillCol, uFloorAlb; uniform float uExposure, uFarHaze, uCloudShOn, uSat, uScrub, uGrass; in vec3 vP; out vec4 o;
 vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
 vec3 farColour(vec3 d) { return texture(uHorizon, vec2(atan(d.z, d.x) / 6.2831853 + 0.5, 0.5)).rgb * vec3(0.78, 0.85, 0.98); }
 void main() {
   float p1 = gnoise(vP.xz / 2300.0, 821u), p2 = gnoise(vP.xz / 610.0, 822u), p3 = gnoise(vP.xz / 170.0, 823u);
   vec3 a = pow(uFloorAlb, vec3(1.0 / 2.2)) * (0.8 + 0.25 * p1 + 0.15 * p2 + 0.08 * p3);
+  // (with "Grass": the plain grassy too, as the land's floor is, in broad stretches; lit as standing grass is)
+  float gw = clamp(uGrass * (0.3 + 0.4 * smoothstep(-0.2, 0.4, p1 + 0.5 * p2)), 0.0, 0.7); a = mix(a, vec3(0.42, 0.42, 0.30), gw);
   a = mix(a, vec3(0.30, 0.31, 0.21), clamp(uScrub * (0.18 + 0.3 * smoothstep(-0.1, 0.5, p1 + 0.4 * p2)), 0.0, 0.6));
   vec3 base = pow(a, vec3(2.2)); vec3 s = normalize(uSun);
   float cs = 0.0; for (int k = 0; k < 7; k++) { float a = float(k) * 0.8975979; cs += texture(uCloudSh, vP.xz / 24000.0 + 0.5 + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * 0.0105)).r; }
   cs = mix(1.0, cs / 7.0, uCloudShOn);
-  vec3 col = tone(base * (uSunCol * max(s.y, 0.0) * cs * 1.3 + uFillCol * 0.40 + vec3(0.22, 0.14, 0.08) * 0.35 * 0.3) * uExposure);
+  vec3 col = tone(base * (uSunCol * (max(s.y, 0.0) + gw * max(0.0, 0.5 * length(s.xz) + 0.25 * s.y - s.y)) * cs * 1.3 + uFillCol * 0.40 + vec3(0.22, 0.14, 0.08) * 0.35 * 0.3) * uExposure);
   float dist = length(uEye - vP), hzF = 1.0 - exp(-dist / mix(60000.0, 7000.0, uFarHaze));
   col = mix(col, farColour(vP - uEye), hzF);
   if (uSat != 1.0) col = clamp(mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, uSat), 0.0, 1.0);
@@ -961,7 +984,7 @@ export function makeView(G) {
       uCellArea: (o.L / n) ** 2, uSun: sun, uEye: o.cam.eye, uSky: skyC };
     if (c4) Object.assign(landU, { uHgt: { t: heights(d) }, uHorizon: { t: horTex || heights(d) }, uCloudSh: { t: SK ? SK.shadow : heights(d) }, uSunShadow: c4.sunShadow || 0, uDeepShade: c4.deepShade || 0, uBounce: c4.bounce || 0,
       uFarHaze: SK ? c4.farHaze || 0 : 0, uScrub: c4.scrub || 0, uCloudShOn: SK ? CLOUD_SH : 0, uStepMax: o.phone ? 4 : 1.8, uScrubNear: o.floraFar || 0, uTopY: (o.hmax ?? 1000) * o.exag * 1.02 + 2, uFillCol: SK ? SK.fillCol : [0.46, 0.56, 0.80], uFloorAlb: c4.floorAlb || [0.2, 0.08, 0.04],
-      uSunCol: SK ? SK.sunCol : landU.uSunCol });
+      uSunCol: SK ? SK.sunCol : landU.uSunCol, uGrass: c4.grass && c4.grass !== 'off' ? 1 : 0, uGrassR: grassReach(c4.grass, o.phone), uGrassBare: GRASS_BARE });
     setU(land, landU);
     gl.bindVertexArray(G.vao);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
@@ -1018,7 +1041,7 @@ export function makeView(G) {
     if (plain) {
       gl.useProgram(C4.far.p);
       setU(C4.far, { uLand: d.land, uM: m, uExag: o.exag, uHorizon: { t: horTex }, uCloudSh: { t: SK.shadow }, uL: o.L, uR: 80000, uY: (c4.floorY ?? 0) * o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSunCol: SK.sunCol, uFillCol: SK.fillCol, uFloorAlb: c4.floorAlb || [0.2, 0.08, 0.04],
-        uExposure: o.exposure ?? 1, uFarHaze: c4.farHaze || 0, uCloudShOn: CLOUD_SH, uSat: o.sat ?? 1, uScrub: c4.scrub || 0 });
+        uExposure: o.exposure ?? 1, uFarHaze: c4.farHaze || 0, uCloudShOn: CLOUD_SH, uSat: o.sat ?? 1, uScrub: c4.scrub || 0, uGrass: c4.grass && c4.grass !== 'off' ? 1 : 0 });
       gl.bindVertexArray(G.vao); for (let s = 0; s < 4; s++) { gl.uniform1i(C4.far.u.uSide.loc, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m * 2); }
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
@@ -1035,11 +1058,13 @@ export function makeView(G) {
     // the trees (shaded and albedo views, the baked land only)
     // (the Flora Library's trees, when the land asks for them: the file that draws them is fetched the first time)
     const real = !!(o.flora && o.floraKinds && o.floraKinds.length && d.baked && d.trees && o.showTrees);
-    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=8').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
+    if (real && !floraMod && !floraWait) { floraWait = true; import('./trees.js?v=9').then((m) => { floraMod = m.makeFlora(G); floraWait = false; }).catch((e) => { console.error('The real trees could not be loaded: ' + e.message); }); }
     floraStats = { on: real, loading: real && !floraMod, trees: 0, triangles: 0, calls: 0 };
     if (real && floraMod && (o.mode === 0 || o.mode === 1)) { floraMod.draw(d.trees, o.floraKinds, d, o, sun, setU);
       // ("Scrub", "Buttes in colour": the ground cover round the camera, laid out by the graphics card)
       if (c4 && c4.scrub > 0 && o.cover && o.cover.kinds.length) floraMod.cover(o.cover.kinds, o.cover.heights, d, o, sun, setU, { amount: c4.scrub, reach: o.phone ? 60 : 110 });
+      // ("Grass", "Buttes in colour": the grass tufts in rings round the camera)
+      if (c4 && c4.grass && c4.grass !== 'off' && floraMod.grass) floraMod.grass(GRASS_MIX.map((g) => g.id), GRASS_MIX.map((g) => g.share), GRASS_MIX.map((g) => g.h), d, o, sun, setU, { rings: grassRings(c4.grass, o.phone), bare: GRASS_BARE, tint: GRASS_TINT, amount: GRASS_AMOUNT });
       floraStats = { on: true, loading: false, ...floraMod.stats() }; }
     trees(d.baked && d.trees && o.showTrees && !real ? d.trees : null);
     if (treesOf && treesOf.length && (o.mode === 0 || o.mode === 1)) {
