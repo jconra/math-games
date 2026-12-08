@@ -532,8 +532,8 @@ function think(sim, a) {
   let helpT = null;
   if (T.youngHunt < 1 && hunter && !adult && a.grow >= T.youngHunt) { const m = a.momRef !== null ? a.momRef : a.famRef; if (m !== null && m.alive && (m.state === STALK || m.state === CHASE) && m.target !== null && m.target.alive && Math.hypot(m.x - x, m.y - y) < 250 && tick >= a.cool && a.wind > 0.3) helpT = m.target; }
 
-  // (FINISH THE HUNT BEFORE SLEEPING, round seven: tiredness pulls less while it is on a hunt, until it is worn out)
-  if (T.huntFinish > 0 && hunting && prey !== null && prey === prevT && a.tired < 1.25) { const r0 = uRest + (st === REST ? 0.16 : 0); uRest *= 1 - 0.5 * T.huntFinish; if (r0 > uHunger + 0.4 && uRest + (st === REST ? 0.16 : 0) <= uHunger + 0.4) sim.tally[a.k].keptHunting++; }
+  // (FINISH THE HUNT BEFORE SLEEPING, round seven: tiredness pulls less while it is on a hunt; the hunt's own time limit still ends it)
+  if (T.huntFinish > 0 && hunting && prey !== null && prey === prevT) { const r0 = uRest + (st === REST ? 0.16 : 0); uRest *= 1 - 0.5 * T.huntFinish; if (r0 > uHunger + 0.4 && uRest + (st === REST ? 0.16 : 0) <= uHunger + 0.4) sim.tally[a.k].keptHunting++; }
   // -- the most urgent wins (what it is already doing gets a little extra, so it does not dither) --
   const keep = 0.08;
   let u = 0.1, ch = 0, v;
