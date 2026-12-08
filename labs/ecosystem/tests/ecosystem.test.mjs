@@ -1164,3 +1164,42 @@ test('round seven, smarter hunters on the full-size land too: at 0 the smarter-h
     run(sim, TPD * 4, () => { fed(r); r.energy = r.eMax; if (sim.light > 0.6) { dn++; if (r.state === REST) d++; } else if (sim.light < 0.3) { nn++; if (r.state === REST) n++; } return false; }); return d / dn - n / nn; };
   assert.ok(shift(1) > shift(0) + 0.2, 'it shifts its sleep to the day only with the rule working: ' + shift(1).toFixed(2) + ' against ' + shift(0).toFixed(2));
 });
+
+// ---------------------------------------------------------------- round eight, the game's maker's answers ----
+import { WHY_TO_BORN, WHY_TO_MATES } from '../behaviour.js?v=14';
+import { groundOf } from '../breeding.js?v=14';
+import { landOf as landSize } from '../sim.js?v=14';
+test('round eight, a blow from the side: with blows by angle, a raptor\'s blow on a three-horn\'s flank takes "A blow from the side" times a plain one', () => {
+  const hit = (sideBlow) => { const sim = stage({ costs: { angles: 1, sideBlow } }), [x, y] = landSpot(sim, 6), h = put(sim, 'horned', x, y), r = put(sim, 'raptor', x, y + 6); let lost = 0;
+    for (let i = 0; i < 40; i++) { h.x = x; h.y = y; h.h = 0; h.health = 1; h.state = 0; h.thinkAt = r.thinkAt = 1e9; r.x = x; r.y = y + 6; r.h = -Math.PI / 2; r.nextStrike = 0; r.state = CHASE; r.target = h; r.energy = r.eMax * 0.5; sim.step(); lost += 1 - h.health; } return lost; };
+  const r3 = hit(3), r10 = hit(10);
+  assert.ok(r3 > 0 && r10 / r3 > 2.5 && r10 / r3 < 5, 'ten times against three times: ' + (r10 / r3).toFixed(2));
+});
+test('round eight, runners grow up fast: by default a runner grows up in 80% of the time', () => {
+  const a = makeSim({ seed: 5, world: { scale: 0.25 }, costs: { fastYoung: 0 } }), b = makeSim({ seed: 5, world: { scale: 0.25 } }), r = kindIndex('runner');
+  const gs = (sim) => sim.animals.find((x) => x.k === r).growSteps;
+  assert.ok(Math.abs(gs(b) / gs(a) - 0.8) < 0.02, 'runner ' + (gs(b) / gs(a)).toFixed(2));
+});
+test('round eight, both sexes alike: a fed grown male with no ready female near waits as long as a female before he heads for the ground; in round seven\'s way he went at once', () => {
+  const scene = (groundsBoth) => { const sim = stage({ costs: { breedGrounds: 1, groundsWay: 1, groundsBoth, groundsWait: 1 } }), [x, y] = landSpot(sim, 6), w = sim.world; sim.tick = 10;
+    const M = put(sim, 'runner', x, y, 1, { set: { sex: 0 } }); sim.breeding = placeBreeding(sim); const g = sim.breeding[0]; M.x = g.x + 500 > w.width - 20 ? g.x - 500 : g.x + 500; M.y = g.y; M.cell = w.cellAt(M.x, M.y); M.homeX = M.x; M.homeY = M.y; M.thinkAt = sim.tick;
+    const whys = []; run(sim, TPD * 2, () => { M.water = 1; M.health = 1; M.tired = 0; M.energy = M.eMax * 0.95; whys.push(M.why); return false; });
+    return whys.findIndex((v) => v === WHY_DRIFT); };
+  const both = scene(1), r7 = scene(0);
+  assert.ok(r7 >= 0 && r7 < 10, 'round seven: at once (' + r7 + ')'); assert.ok(both > TPD * 0.8, 'both alike: after about a day (' + both + ')');
+});
+test('round eight, where the ground is: at 2 an animal\'s own ground is where it hatched; at 1 where it saw the most mates; at 0 its kind\'s', () => {
+  const sim = stage({ costs: { breedGrounds: 1, groundsWay: 1, groundsAdapt: 2 } }), [x, y] = landSpot(sim, 6);
+  const a = put(sim, 'runner', x, y); sim.breeding = placeBreeding(sim); assert.equal(groundOf(sim, a), sim.breeding[0], 'a first animal: its kind\'s ground');
+  a.bornX = x + 30; a.bornY = y - 20; a.bornB = a.bank; const p = groundOf(sim, a); assert.ok(p.own === 2 && p.x === x + 30 && p.y === y - 20);
+  sim.T.groundsAdapt = 0; assert.equal(groundOf(sim, a), sim.breeding[0]);
+  // (at 1: it looks about, with three grown females near, and remembers where they were)
+  sim.T.groundsAdapt = 1; a.sex = 0; const F = [0, 1, 2].map((i) => put(sim, 'runner', x + 60 + i * 5, y + 40, 1, { set: { sex: 1 } })); a.thinkAt = sim.tick; sim.step();
+  const q = groundOf(sim, a); assert.ok(a.mgN === 3 && q.own === 1 && Math.abs(q.x - (x + 65)) < 15 && Math.abs(q.y - (y + 40)) < 15, 'remembered: ' + a.mgN + ' at ' + q.x.toFixed(0) + ',' + q.y.toFixed(0));
+});
+test('round eight, a smaller land for a handful: below a quarter the land shrinks to a quarter\'s crowding; off, at a quarter, or with Island time it does not', () => {
+  const S = (scale, smallLand, island) => settingsWith({ world: { scale, smallLand }, costs: island ? { islandTime: 1 } : {} });
+  const L = landSize(S(0.08, 1)); assert.ok(Math.abs(L.scale - 0.25) < 0.01 && L.w < 100 && L.w > 85, 'a handful: ' + L.w + ' x ' + L.h + ' at ' + L.scale.toFixed(3));
+  assert.equal(landSize(S(0.08, 0)).w, 160); assert.equal(landSize(S(0.25, 1)).w, 160); assert.equal(landSize(S(0.08, 1, true)).w, 160);
+  const sim = makeSim({ seed: 3, world: { scale: 0.08 } }); assert.ok(sim.world.width < 2000 && sim.animals.length > 60 && sim.animals.length < 130, sim.world.width + ' wide, ' + sim.animals.length + ' animals');
+});
