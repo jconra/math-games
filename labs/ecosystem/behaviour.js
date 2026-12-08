@@ -500,7 +500,8 @@ function think(sim, a) {
       // (round eight: the pull and the wait are numbers; with "Both sexes alike" a male waits as long as a female, with the same pull)
       if (T.groundsWay > 0) {
         const wait = T.groundsWait * TPD;
-        if (ready) { if (mate === null && a.readyAt >= 0 && tick - a.readyAt > wait) bgGo = 1; }
+        // (round eight, "A male's call comes first": a female that hears a male of her kind calling has found a mate: she goes to him, not to the ground)
+        if (ready) { if (mate === null && a.readyAt >= 0 && tick - a.readyAt > wait && !(T.groundsCall > 0 && heard)) bgGo = 1; }
         else if (a.sex === 0 && e > T.callFed && a.dependents === 0 && (!(T.breedSeason > 0) || inSeason(sim))) {
           if (femNear) a.noMateAt = -1; else { if (a.noMateAt < 0) a.noMateAt = tick; if (!(T.groundsBoth > 0) || tick - a.noMateAt > wait) bgGo = 2; } }
         else a.noMateAt = -1;
