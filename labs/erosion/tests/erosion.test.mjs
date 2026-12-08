@@ -10,7 +10,7 @@ import { packCells } from '../../flora/lib/cells.js';
 import * as SH from '../shaders.js';
 import { cliffStrips, bedFoot, LAND_FS_COLOUR, invert, mul, perspective, lookDir } from '../view.js';
 import { skySettings } from '../skyview.js';
-import { GRASS_MIX, GRASS_LEVELS, grassRings, grassReach, GRASS_PATCH } from '../grass.js';
+import { GRASS_MIX, GRASS_LEVELS, grassRings, grassReach, GRASS_PATCH, GRASS_HUE, GRASS_SHORT, GRASS_TINT_GOLD, GRASS_TINT_GREEN, GRASS_GROUND_GOLD, GRASS_GROUND_GREEN } from '../grass.js';
 import { RECIPE } from '../../flora/lib/recipes.js';
 import { rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, distance, keepFresh, landKey, loadRatings, saveRatings, MOST, HANDFUL } from '../ratings.js';
 
@@ -474,4 +474,20 @@ test('erosion 5: grass on Buttes in colour only; the Flora Library\'s four tufts
   // the ground's program has the grassy colour, by the very rule the tufts use
   for (const k of ['grassThick', 'uGrassR', 'gGrass']) assert.ok(LAND_FS_COLOUR.includes(k), k);
   assert.ok(LAND_FS_COLOUR.includes(GRASS_PATCH.trim()));
+});
+
+test('erosion 6: green and gold patches and shorter grass on Buttes in colour only; "even, as before" one click away', () => {
+  assert.equal(DEFAULTS.view.grassColour, 'even');
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.grassColour, p.id === 'buttes-colour' ? 'patches' : 'even', p.id);
+  // a land saved before this pass comes back as it was
+  assert.equal(asSaved({ view: { grass: 'normal' } }).view.grassColour, 'even');
+  // the thickness setting is untouched: Buttes in colour still starts at normal
+  assert.equal(settingsFor('buttes-colour').view.grass, 'normal');
+  // the green end is greener than the gold end, for the tufts and for the ground; the short grass is shorter, not gone
+  const gr = (c) => c[1] / c[0];
+  assert.ok(gr(GRASS_TINT_GREEN) > gr(GRASS_TINT_GOLD) + 0.2 && gr(GRASS_GROUND_GREEN) > gr(GRASS_GROUND_GOLD) + 0.2);
+  assert.ok(GRASS_SHORT > 0.3 && GRASS_SHORT < 0.7);
+  // the ground's program carries the same patch rule as the tufts, so near and far agree
+  assert.ok(LAND_FS_COLOUR.includes(GRASS_HUE.trim()) && LAND_FS_COLOUR.includes('uGrassPatch'));
+  for (const k of ['grassWetAt', 'grassGreen', 'grassShort']) assert.ok(GRASS_HUE.includes('float ' + k + '('), k);
 });

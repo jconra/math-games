@@ -14,7 +14,7 @@ import { packCells, BARKS } from '../flora/lib/cells.js?v=8';
 import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=8';
 import { mipChain } from '../flora/lib/mips.js?v=8';
 import { RECIPE } from '../flora/lib/recipes.js?v=8';
-import { GRASS_PATCH } from './grass.js?v=1';
+import { GRASS_PATCH, GRASS_HUE, GRASS_SHORT } from './grass.js?v=2';
 
 // (how far the trees reach: all of them to `near`, thinning to one in five by `far`, none beyond; the kept ones drawn larger)
 export const FLORA_REACH = { near: { near: 500, far: 1400 }, normal: { near: 900, far: 2600 }, far: { near: 1500, far: 5000 } };
@@ -108,7 +108,7 @@ const COVER_VS = VS.replace('layout(location = 7) in vec4 iA;     // x m, z m, h
 // and bare patches, none on steep ground; each kind in patches of its own. A ring thins toward its outer edge to the
 // next ring's count, and the last ring thins away to nothing, where the ground's own grassy colour (view.js) carries on.
 const GRASS_VS = VS.replace('layout(location = 7) in vec4 iA;     // x m, z m, height m, its number',
-  'uniform sampler2D uAlb; uniform float uSp, uGrid, uAmt, uKind, uShare, uHlo, uHhi, uR0, uR1, uFadeAt, uKeepEnd, uGrow, uBare;' + GRASS_PATCH + '\nfloat hh1(vec2 p, float s) { return fract(sin(dot(p, vec2(127.1, 311.7)) + s * 17.13) * 43758.5453); }')
+  'uniform sampler2D uAlb; uniform float uSp, uGrid, uAmt, uKind, uShare, uHlo, uHhi, uR0, uR1, uFadeAt, uKeepEnd, uGrow, uBare, uPatch; uniform vec3 uTint, uTintGold, uTintGreen; flat out vec3 vTint;' + GRASS_PATCH + GRASS_HUE + '\nfloat hh1(vec2 p, float s) { return fract(sin(dot(p, vec2(127.1, 311.7)) + s * 17.13) * 43758.5453); }')
   .replace('void main() {\n', `void main() {
   int gN = int(uGrid), ki = int(uKind);
   vec2 cell = 2.0 * (floor(uEye.xz / (2.0 * uSp)) + vec2(float(gl_InstanceID % gN), float(gl_InstanceID / gN)) - floor(uGrid * 0.5)) + vec2(float(ki % 2), float(ki / 2));
@@ -125,7 +125,13 @@ const GRASS_VS = VS.replace('layout(location = 7) in vec4 iA;     // x m, z m, h
   want *= mix(1.0, uKeepEnd, smoothstep(uFadeAt, uR1, hd));
   if (pick > want) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 iA = vec4(wp, mix(uHlo, uHhi, pow(hh1(cell, 5.0), 1.5)) * uGrow * (0.8 + 0.35 * min(1.0, veg * 2.0)), uKind + floor(hh1(cell, 6.0) * 60.0) * 16.0 + hh1(cell, 7.0));
+  // ("Grass colour: patches", EROSION 6: each tuft takes the colour of its patch, green on the low wetter ground and
+  // gold on the dry, and is shorter in the short patches; "even" keeps the one tint and the heights as before)
+  vTint = uTint;
+  if (uPatch > 0.5) { vTint = mix(uTintGold, uTintGreen, grassGreen(wp, grassWetAt(uAlb, wp, uL))) * (0.92 + 0.16 * hh1(cell, 8.0)); iA.z *= mix(1.0, ${GRASS_SHORT.toFixed(3)}, grassShort(wp)); }
 `);
+// (the grass's own fragment program: the tint comes from the tuft's patch, not one for all)
+const GRASS_FS = FS.replace('uniform vec3 uSun, uEye, uHaze, uTint;', 'uniform vec3 uSun, uEye, uHaze; flat in vec3 vTint;').replace('leaf * uTint * vTone', 'leaf * vTint * vTone');
 // (a kind's Map-tier mesh as the library grows it: plain arrays, about 100 triangles; no page needed, so the tests grow them too)
 export function mapMesh(id, uv, seed = 1, quality = 'map') { const r = RECIPE[id]; return r ? growPlant(r, { seed, quality, uv }) : null; }
 // (nearer than this, metres, a tree is drawn in the library's fuller Potato tier, not as the Map tier's few big cards)
@@ -198,10 +204,10 @@ export function makeFlora(G) {
   }
   let grassProg = null;
   // (the grass round the camera: `kinds` with their `shares` of the mix and heights, in `rings` from grassRings())
-  function grass(kinds, shares, heights, d, o, sun, setU, { rings = [], amount = 1, bare = 0.12, tint = [1, 1, 1] } = {}) {
+  function grass(kinds, shares, heights, d, o, sun, setU, { rings = [], amount = 1, bare = 0.12, tint = [1, 1, 1], patches = null } = {}) {
     counts.grass = 0; counts.grassTriangles = 0;
     if (!kinds.length || !rings.length || !prog) return;
-    if (!grassProg) grassProg = G.prog(FS, GRASS_VS);
+    if (!grassProg) grassProg = G.prog(GRASS_FS, GRASS_VS);
     gl.useProgram(grassProg.p);
     for (const r of rings) {
       const grid = Math.ceil(r.r1 / r.sp) + 1;
@@ -209,7 +215,8 @@ export function makeFlora(G) {
         const f = meshOf(id, 'potato'); if (!f || !(shares[k] > 0)) return; const hh = heights[k] || [0.3, 0.7];
         setU(grassProg, { uLand: d.land, uLgt: d.lgt, uNrm: d.nrm || d.land, uAlb: d.alb || d.land, uAtlas: atlas, uBark: bark, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uHaze: o.haze || [0.68, 0.70, 0.86], uTint: tint,
           uExposure: o.exposure ?? 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uPerMetre: 1 / f.height, uNear: 1e9, uFar: 1e9, uBand: [0, 1e9], uDeep: 0, uSit: 0,
-          uSp: r.sp, uGrid: grid, uAmt: amount, uKind: k, uShare: shares[k], uHlo: hh[0], uHhi: hh[1], uR0: r.r0, uR1: r.r1, uFadeAt: r.fadeAt, uKeepEnd: r.keepEnd, uGrow: r.grow, uBare: bare });
+          uSp: r.sp, uGrid: grid, uAmt: amount, uKind: k, uShare: shares[k], uHlo: hh[0], uHhi: hh[1], uR0: r.r0, uR1: r.r1, uFadeAt: r.fadeAt, uKeepEnd: r.keepEnd, uGrow: r.grow, uBare: bare,
+          uPatch: patches ? 1 : 0, uTintGold: patches ? patches.gold : tint, uTintGreen: patches ? patches.green : tint });
         gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.n, f.type, 0, grid * grid);
         counts.calls++; counts.grass += grid * grid; counts.grassTriangles += grid * grid * f.tris;
       });
