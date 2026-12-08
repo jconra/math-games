@@ -8,15 +8,15 @@
 //   guard it and the young as far as their parental care goes; the young grow by what they eat; everything dies of
 //   something (old age, hunger, thirst, a hunter, a fight), and the lab counts which.
 // Injuries, sickness and parasites are health.js; this file only asks it what a blow did.
-import { G } from './traits.js?v=14';
-import { SPECIES } from './species.js?v=14';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear } from './world.js?v=14';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=14';
-import { inherit, distance } from './genetics.js?v=14';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=14';
-import { groundOf, GROUND_R } from './breeding.js?v=14';
-import { tell, EV } from './story.js?v=14';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_WARNING } from './runlog.js?v=14';
+import { G } from './traits.js?v=15';
+import { SPECIES } from './species.js?v=15';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear } from './world.js?v=15';
+import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=15';
+import { inherit, distance } from './genetics.js?v=15';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=15';
+import { groundOf, GROUND_R } from './breeding.js?v=15';
+import { tell, EV } from './story.js?v=15';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_WARNING } from './runlog.js?v=15';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)

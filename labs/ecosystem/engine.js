@@ -3,17 +3,17 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=14';
-import { CELL } from './world.js?v=14';
-import { setPath } from './settings.js?v=14';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=14';
-import { SPECIES, genesOf } from './species.js?v=14';
-import { addHerds, fitGenes, STALK, CHASE } from './animals.js?v=14';
-import { die, REMOVED, HOLD_AT } from './behaviour.js?v=14';
-import { G } from './traits.js?v=14';
-import { sicken } from './health.js?v=14';
-import { SPEED_SCALE } from './costs.js?v=14';
-import { groupsNow } from './herds.js?v=14';
+import { makeSim } from './sim.js?v=15';
+import { CELL } from './world.js?v=15';
+import { setPath } from './settings.js?v=15';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=15';
+import { SPECIES, genesOf } from './species.js?v=15';
+import { addHerds, fitGenes, STALK, CHASE } from './animals.js?v=15';
+import { die, REMOVED, HOLD_AT } from './behaviour.js?v=15';
+import { G } from './traits.js?v=15';
+import { sicken } from './health.js?v=15';
+import { SPEED_SCALE } from './costs.js?v=15';
+import { groupsNow } from './herds.js?v=15';
 
 export const BASE = 10;   // steps a second at 1x: a day in 4 seconds, a year in 80
 

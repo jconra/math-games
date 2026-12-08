@@ -1,22 +1,22 @@
 // The Ecosystem Lab's rules, checked without a browser.   nice -n 10 node --test labs/ecosystem/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeSim } from '../sim.js?v=14';
-import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=14';
-import { settingsWith } from '../settings.js?v=14';
-import { makeRng } from '../rng.js?v=14';
-import { TRAITS, NT, NG, G } from '../traits.js?v=14';
-import { SPECIES, genesOf } from '../species.js?v=14';
-import { founder, inherit, distance } from '../genetics.js?v=14';
-import { tableWith } from '../costs.js?v=14';
-import * as C from '../costs.js?v=14';
-import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=14';
-import { CAUSES, gapOf, makeCall, callReachOf, makeGrid, die } from '../behaviour.js?v=14';
-import { kindIndex } from '../species.js?v=14';
-import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=14';
-import { findSplit, yearly } from '../lineage.js?v=14';
-import { CELL } from '../world.js?v=14';
-import { logCsv, logColumns } from '../runlog.js?v=14';
+import { makeSim } from '../sim.js?v=15';
+import { makeWorld, TPD, TPY, DPY, LOW, DEEP, FORD, LAND, lightAt, wetAt } from '../world.js?v=15';
+import { settingsWith } from '../settings.js?v=15';
+import { makeRng } from '../rng.js?v=15';
+import { TRAITS, NT, NG, G } from '../traits.js?v=15';
+import { SPECIES, genesOf } from '../species.js?v=15';
+import { founder, inherit, distance } from '../genetics.js?v=15';
+import { tableWith } from '../costs.js?v=15';
+import * as C from '../costs.js?v=15';
+import { makeAnimal, fitMass, FLEE, FIGHT, STALK, CHASE, TO_WATER } from '../animals.js?v=15';
+import { CAUSES, gapOf, makeCall, callReachOf, makeGrid, die } from '../behaviour.js?v=15';
+import { kindIndex } from '../species.js?v=15';
+import { injure, hold, sicken, healthDay, blow, healthOf } from '../health.js?v=15';
+import { findSplit, yearly } from '../lineage.js?v=15';
+import { CELL } from '../world.js?v=15';
+import { logCsv, logColumns } from '../runlog.js?v=15';
 
 const landOf = (seed, over) => makeWorld(seed, settingsWith({ world: over || {} }).world);
 
@@ -182,7 +182,7 @@ const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false }]));
 // (and round seven's rules at their as-before values too: its own scenes switch on what they show)
 export const AS_BEFORE6 = { breedSeason: 0, dangerAlways: 0, dangerAhead: 0, warnFirst: 0, takeDown: 0, handEggs: 0, handDeath: 0, clutchMost: 24, lifeYears: 2.6, smartFull: 1, moveOff: 0, herdCycle: 0, riskFree: 0, reachSmall: 0, huntMemory: 0, nightHunt: 0, huntFinish: 0,
   // (and round eight's)
-  breedGrounds: 0, groundsWay: 0, fastYoung: 0, sideBlow: 3, groundsBoth: 0, groundsPull: 0.22, groundsAdapt: 0 };
+  breedGrounds: 0, groundsWay: 0, fastYoung: 0, sideBlow: 3, groundsBoth: 0, groundsPull: 0.22, groundsAdapt: 0, sizeUp: 0, domeTough: 0, domeWay: 0 };
 const stage = (over = {}) => makeSim({ seed: 9, species: nobody, ...over, costs: { ...AS_BEFORE6, ...(over.costs || {}) }, world: { w: 96, river: false, lakes: 1, ponds: 0, seasons: 0, ...(over.world || {}) } });
 function put(sim, id, x, y, grow = 1, tweak) {
   const k = kindIndex(id); let lin = sim.lines.findIndex((l) => l.k === k); if (lin < 0) lin = sim.addLine(k, -1);
@@ -919,9 +919,9 @@ test('bigger hunters take a kill: a tyrant that would turn on a raptor coming to
 });
 
 // ---------------------------------------------------------------- round six ----
-import { placeBreeding, GROUND_R } from '../breeding.js?v=14';
-import { nameOf, storyLines, EV } from '../story.js?v=14';
-import { usualOf } from '../sim.js?v=14';
+import { placeBreeding, GROUND_R } from '../breeding.js?v=15';
+import { nameOf, storyLines, EV } from '../story.js?v=15';
+import { usualOf } from '../sim.js?v=15';
 test('the scale: at a quarter a run starts with a quarter of half each kind\'s usual numbers and its patches hold half; at full scale the start is as before', () => {
   const q = makeSim({ seed: 4, world: { scale: 0.25 } }), f = makeSim({ seed: 4 });
   const count = (sim, id) => sim.animals.filter((a) => a.k === kindIndex(id)).length;
@@ -1013,9 +1013,9 @@ test('life stories: names are the same every time; mating, laying and dying are 
 });
 
 // ---------------------------------------------------------------- round seven ----
-import { WHY_MEM_PREY, WHY_RANGE, WHY_AMBUSH, WHY_DRIFT, WHY_MOVE_OFF, WHY_MINGLE, cycleOf, MEM_CELL } from '../behaviour.js?v=14';
-import { REST, GRAZE, IDLE } from '../animals.js?v=14';
-import { dayOfYear } from '../world.js?v=14';
+import { WHY_MEM_PREY, WHY_RANGE, WHY_AMBUSH, WHY_DRIFT, WHY_MOVE_OFF, WHY_MINGLE, cycleOf, MEM_CELL } from '../behaviour.js?v=15';
+import { REST, GRAZE, IDLE } from '../animals.js?v=15';
+import { dayOfYear } from '../world.js?v=15';
 const fed = (...A) => { for (const a of A) { a.water = 1; a.health = 1; } };
 test('round seven, a longer reach on small land: on a quarter of the land a hunter reaches twice as far and notices prey it would not have; on the full-size land nothing changes', () => {
   assert.equal(makeSim({ seed: 3, costs: { reachSmall: 1 } }).reachK, 1, 'full size: no change');
@@ -1087,7 +1087,7 @@ test('round seven, less death on the full-size land too: at 0 the hand spares no
   }
 });
 test('round seven, dome-heads fight back: at 1 a run\'s dome-heads start with more attack, armour and boldness; at 0 as before', () => {
-  const k = kindIndex('domehead'), g0 = genesOf(SPECIES[k]), on = makeSim({ seed: 6, costs: { domeTough: 1 } }), off = makeSim({ seed: 6 });
+  const k = kindIndex('domehead'), g0 = genesOf(SPECIES[k]), on = makeSim({ seed: 6, costs: { domeTough: 1 } }), off = makeSim({ seed: 6, costs: { domeTough: 0 } });
   const b1 = on.lines.find((l) => l.k === k).base, b0 = off.lines.find((l) => l.k === k).base;
   assert.ok(Math.abs(b1[G.attack] - g0[G.attack] - 0.25) < 1e-6 && Math.abs(b1[G.armour] - g0[G.armour] - 0.2) < 1e-6 && Math.abs(b1[G.boldness] - g0[G.boldness] - 0.2) < 1e-6);
   assert.equal(b0[G.attack], g0[G.attack]);
@@ -1125,7 +1125,7 @@ test('round seven, the run log and the stories say what the new rules add', () =
 });
 
 // ---------------------------------------------------------------- round seven, the game's maker's reply to the situation ----
-import { WHY_TO_MOTHER, WHY_TO_WATERHOLE } from '../behaviour.js?v=14';
+import { WHY_TO_MOTHER, WHY_TO_WATERHOLE } from '../behaviour.js?v=15';
 test('round seven, runners grow up fast: at 1 a runner grows up in 60% of the time; other kinds as before', () => {
   const a = makeSim({ seed: 5, world: { scale: 0.25 }, costs: { fastYoung: 0 } }), b = makeSim({ seed: 5, world: { scale: 0.25 }, costs: { fastYoung: 1 } }), r = kindIndex('runner'), h = kindIndex('horned');
   const gs = (sim, k) => sim.animals.find((x) => x.k === k).growSteps;
@@ -1166,9 +1166,9 @@ test('round seven, smarter hunters on the full-size land too: at 0 the smarter-h
 });
 
 // ---------------------------------------------------------------- round eight, the game's maker's answers ----
-import { WHY_TO_BORN, WHY_TO_MATES } from '../behaviour.js?v=14';
-import { groundOf } from '../breeding.js?v=14';
-import { landOf as landSize } from '../sim.js?v=14';
+import { WHY_TO_BORN, WHY_TO_MATES } from '../behaviour.js?v=15';
+import { groundOf } from '../breeding.js?v=15';
+import { landOf as landSize } from '../sim.js?v=15';
 test('round eight, a blow from the side: with blows by angle, a raptor\'s blow on a three-horn\'s flank takes "A blow from the side" times a plain one', () => {
   const hit = (sideBlow) => { const sim = stage({ costs: { angles: 1, sideBlow } }), [x, y] = landSpot(sim, 6), h = put(sim, 'horned', x, y), r = put(sim, 'raptor', x, y + 6); let lost = 0;
     for (let i = 0; i < 40; i++) { h.x = x; h.y = y; h.h = 0; h.health = 1; h.state = 0; h.thinkAt = r.thinkAt = 1e9; r.x = x; r.y = y + 6; r.h = -Math.PI / 2; r.nextStrike = 0; r.state = CHASE; r.target = h; r.energy = r.eMax * 0.5; sim.step(); lost += 1 - h.health; } return lost; };
@@ -1203,7 +1203,7 @@ test('round eight, a smaller land for a handful: below a quarter the land shrink
   assert.equal(landSize(S(0.08, 0)).w, 160); assert.equal(landSize(S(0.25, 1)).w, 160); assert.equal(landSize(S(0.08, 1, true)).w, 160);
   const sim = makeSim({ seed: 3, world: { scale: 0.08 } }); assert.ok(sim.world.width < 2000 && sim.animals.length > 60 && sim.animals.length < 130, sim.world.width + ' wide, ' + sim.animals.length + ' animals');
 });
-import { WHY_STAND, WHY_BEHIND, WHY_NO_CHANCE, WHY_STAND_WITH } from '../behaviour.js?v=14';
+import { WHY_STAND, WHY_BEHIND, WHY_NO_CHANCE, WHY_STAND_WITH } from '../behaviour.js?v=15';
 test('round eight, the dome comes in at puberty: at 1 a young dome-head has neither the dome nor its cost, a grown one both; at 2 the grown one runs as fast as without it and pays little food', () => {
   const k = kindIndex('domehead'), mk = (costs) => makeSim({ seed: 6, costs: { domeTough: 1, ...costs } });
   const pick = (sim, young) => sim.animals.find((a) => a.k === k && (young ? a.grow < 0.2 : a.grow >= 1 && sim.tick - a.born < 0.6 * a.lifeSteps));
