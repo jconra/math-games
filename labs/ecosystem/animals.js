@@ -49,6 +49,12 @@ export class Animal {
     this.hitWalk = 0; this.hitDo = 0;
     // (round six: the animal it is warning off with a show, and since when; a big hunter's pack takedown lasts until this step)
     this.warnOf = null; this.warnT = 0; this.tdUntil = 0; this.huntT = -1e9; this.avoidC = null;
+    // (round seven: a hunter's memory of searched ground and of prey (Hunters remember); an ambush it is in; a plant eater's
+    // alarm, the herd's move off after a kill, where it last saw a hunter, the nearest big armed herd animal it saw, its
+    // distance to its nearest herd mate (for the log), and where its breeding ground lies while it drifts toward it)
+    this.hm = null; this.ambX = 0; this.ambY = 0; this.ambUntil = 0; this.ambFail = -1e9; this.huntAmb = false;
+    this.alarm = 0; this.offX = 0; this.offY = 0; this.offUntil = 0; this.offEv = null; this.hX = -1; this.hY = 0; this.hT = -1e9;
+    this.gX = 0; this.gY = 0; this.gT = -1e9; this.gD = -1; this.nearD = -1; this.bgX = 0; this.bgY = 0; this.bgT = -1e9;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }

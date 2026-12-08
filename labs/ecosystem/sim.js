@@ -7,6 +7,7 @@ import { settingsWith } from './settings.js?v=13';
 import { tableWith } from './costs.js?v=13';
 import { makeTally, logColumns, logYear } from './runlog.js?v=13';
 import { SPECIES, genesOf } from './species.js?v=13';
+import { G } from './traits.js?v=13';
 import { populate, fitGenes, pack, STRIDE } from './animals.js?v=13';
 import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=13';
 import { healthDay } from './health.js?v=13';
@@ -27,6 +28,13 @@ function countKinds(sim) {
   const hs = sim.T.handSexes || 0;
   for (let k = 0; k < n; k++) { sim.few[k] = Math.max(0, 1 - N[k] / usualOf(sim, k)); sim.pMale[k] = hs > 0 && M[k] + F[k] > 0 ? Math.max(0.15, Math.min(0.85, 0.5 + 0.5 * hs * (F[k] - M[k]) / (F[k] + M[k]))) : 0.5; }
 }
+// (round seven: a kind's own genes, with its "fight back" buff added when the cost table's number for it is above 0: the
+// dome-heads' "Dome-heads fight back")
+function buffed(sp, T) {
+  const g = genesOf(sp); if (!sp.buff || !(T.domeTough > 0)) return g;
+  for (const key in sp.buff) g[G[key]] = Math.min(1, g[G[key]] + sp.buff[key] * T.domeTough);
+  return g;
+}
 export function makeSim(over) {
   const S = settingsWith(over), seed = S.seed | 0;
   const sim = {
@@ -45,7 +53,7 @@ export function makeSim(over) {
   sim.addLine = (k, parent, name, base) => {
     const id = sim.lines.length;
     // (deaths by cause, as behaviour.js's CAUSES; eggs laid, young hatched, young that died before growing up, eggs it has raided)
-    sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || genesOf(SPECIES[k]), deaths: new Int32Array(9), deathsYoung: new Int32Array(9), hunts: 0, kills: 0, killKg: 0, sickNow: 0, sickEver: 0, sparks: 0, outbreaks: 0, outbreak: false, outbreakDead: 0, eggs: 0, hatched: 0, diedYoung: 0, raids: 0 });
+    sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || buffed(SPECIES[k], sim.T), deaths: new Int32Array(9), deathsYoung: new Int32Array(9), hunts: 0, kills: 0, killKg: 0, sickNow: 0, sickEver: 0, sparks: 0, outbreaks: 0, outbreak: false, outbreakDead: 0, eggs: 0, hatched: 0, diedYoung: 0, raids: 0 });
     sim.hist.pop.push({ from: sim.hist.n, data: [] }); sim.hist.traits.push({ from: sim.hist.years, rows: [] });
     return id;
   };

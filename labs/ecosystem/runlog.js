@@ -50,7 +50,10 @@ export function makeTally() {
     // (round six: breeding grounds)
     toGround: 0, readyAtGround: 0, readyNoMaleAtGround: 0, matingsAtGround: 0, nestsAtGround: 0,
     // (round six: deaths the balancing hand spared, by cause)
-    spared: new Int32Array(9) };
+    spared: new Int32Array(9),
+    // (round seven: smarter hunters, breeding grounds the game's maker's way, herds and the hunted)
+    huntsNight: 0, killsNight: 0, memGoals: 0, memSpots: 0, ambushes: 0, ambushHunts: 0, ambushKills: 0, keptHunting: 0, matingsOnWay: 0,
+    movedOff: 0, wanderedAway: 0, spacing: 0, spacingN: 0, smallDays: 0, nearArmed: 0, alarm: 0, alarmN: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -116,6 +119,16 @@ export function logColumns(kinds) {
     ['ready_no_male_at_ground', 'Of the times a fed and ready female at her kind\'s breeding ground took stock, the share when no grown male was in reach of her senses.'],
     ['matings_at_ground', 'Matings at the breeding ground.'], ['nests_at_ground', 'Clutches laid at the breeding ground.'],
     ['spared', 'Deaths the balancing hand "Fewer means less death" spared in the year (all causes).'], ['spared_hunter', 'Of those, animals a hunter would have killed.'], ['spared_hunger', 'Of those, animals that would have starved.']);
+  C.push(['hunts_at_night', 'Hunts begun in the year at night (round seven).'], ['kills_at_night', 'Kills made in the year at night.'],
+    ['hunt_memory_trips', 'Times a hunter with nothing in sight set out for ground it chose from its memory (Hunters remember).'], ['hunt_memory_to_prey', 'Of those, the times it went to a place where it had seen prey.'],
+    ['ambushes', 'Times a hunter lay in wait by the water (Waiting in ambush).'], ['ambush_hunts', 'Hunts sprung from an ambush.'], ['ambush_kills', 'Of those, the ones that ended in a kill.'],
+    ['hunts_kept_through_tiredness', 'Times a hunter on a hunt kept on although tiredness would have made it lie down (Finish the hunt before sleeping).'],
+    ['matings_on_the_way', 'Matings on the way to the breeding ground (Grounds only if no mate).'],
+    ['moved_off_after_kill', 'Times an animal moved off after one of its herd was killed by a hunter (The herd moves off after a kill).'],
+    ['wandered_away', 'Times a plant eater moving to new feeding chose ground away from where it had seen a hunter (Wander away from the hunters).'],
+    ['herd_spacing', 'For animals with herd mates in reach: how far off the nearest herd mate was, on average, in map units (Herds bunch up or spread out: smaller is tighter).'],
+    ['near_armed_herd', 'For grown plant eaters under a tonne: the share of days it stood within 60 of a big armed herd animal of another kind, a three-horn (Keep near the three-horns).'],
+    ['alarm', 'A plant eater\'s alarm, on average (0 calm, 1 alarmed; it rises when it sees hunters or a kill, and fades over a few calm days).']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -151,6 +164,8 @@ export function logYear(sim) {
     row.push(Y.avoidCarc, Y.avoidWater, Y.waitWater, Y.keepClear, Y.warnings, Y.warnStruck, Y.tdWeighed, Y.tdDeclined, Y.takedowns, Y.tdKills, Y.tdLost);
     row.push(Y.toGround, Y.readyAtGround ? r3(Y.readyNoMaleAtGround / Y.readyAtGround) : 0, Y.matingsAtGround, Y.nestsAtGround);
     row.push(Y.spared.reduce((s, v) => s + v, 0), Y.spared[3], Y.spared[1]);
+    row.push(Y.huntsNight, Y.killsNight, Y.memGoals, Y.memSpots, Y.ambushes, Y.ambushHunts, Y.ambushKills, Y.keptHunting, Y.matingsOnWay, Y.movedOff, Y.wanderedAway,
+      Y.spacingN ? r3(Y.spacing / Y.spacingN) : 0, Y.smallDays ? r3(Y.nearArmed / Y.smallDays) : 0, Y.alarmN ? r3(Y.alarm / Y.alarmN) : 0);
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }
