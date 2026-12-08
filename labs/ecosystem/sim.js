@@ -20,7 +20,17 @@ const GROW = 8;             // plants regrow every this many steps: five times a
 
 // (once a day: each kind's numbers against its usual numbers at this scale, for the balancing hands: `few` 0 at or above its
 // usual numbers, rising to 1 as it nears none; and the chance a hatchling is male, leaning to the sex its grown are short of)
-export function usualOf(sim, k) { const sp = SPECIES[k]; return Math.max(1, (sp.usual || sp.start) * sim.world.scale * sim.S.world.w * sim.S.world.h / 16000); }
+export function usualOf(sim, k) { const sp = SPECIES[k]; return Math.max(1, (sp.usual || sp.start) * sim.world.scale * sim.world.W * sim.world.H / 16000); }
+// (round eight, "A smaller land for a handful": below a quarter, the land itself is smaller, so the animals on it are as crowded as
+// at a quarter (the game's maker: "the same crowding as a quarter, so they meet their prey and their mates"). The land's own scale
+// is then a quarter's, and its map smaller in both directions. Not with Island time, where the land stays the island's size)
+export const SMALL_AT = 0.25;
+export function landOf(S) {
+  const L = S.world, sc = L.scale > 0 ? L.scale : 1;
+  if (!(L.smallLand > 0) || sc >= SMALL_AT || (S.costs && S.costs.islandTime > 0)) return L;
+  const f = Math.sqrt(sc / SMALL_AT), w = Math.max(24, Math.round(L.w * f)), h = Math.max(16, Math.round(L.h * f));
+  return { ...L, w, h, scale: sc * L.w * L.h / (w * h) };
+}
 function countKinds(sim) {
   const n = SPECIES.length; if (!sim.kindN) { sim.kindN = new Int32Array(n); sim.few = new Float32Array(n); sim.pMale = new Float32Array(n).fill(0.5); }
   const N = sim.kindN, M = new Int32Array(n), F = new Int32Array(n); N.fill(0);
@@ -38,7 +48,7 @@ function buffed(sp, T) {
 export function makeSim(over) {
   const S = settingsWith(over), seed = S.seed | 0;
   const sim = {
-    S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, S.world), T: tableWith(S.costs),
+    S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, landOf(S)), T: tableWith(S.costs),
     light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [], grounds: [], calls: [], callN: 0,
     // the last few things worth telling (the page shows them as they happen)
     events: [], eventN: 0,

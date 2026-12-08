@@ -180,7 +180,9 @@ const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false }]));
 // (scenes are staged with no breeding season, so a female is ready whenever she is fed, and with round six's rules at their
 // as-before values: a scene that needs one of them says so)
 // (and round seven's rules at their as-before values too: its own scenes switch on what they show)
-export const AS_BEFORE6 = { breedSeason: 0, dangerAlways: 0, dangerAhead: 0, warnFirst: 0, takeDown: 0, handEggs: 0, handDeath: 0, clutchMost: 24, lifeYears: 2.6, smartFull: 1, moveOff: 0, herdCycle: 0, riskFree: 0, reachSmall: 0, huntMemory: 0, nightHunt: 0, huntFinish: 0 };
+export const AS_BEFORE6 = { breedSeason: 0, dangerAlways: 0, dangerAhead: 0, warnFirst: 0, takeDown: 0, handEggs: 0, handDeath: 0, clutchMost: 24, lifeYears: 2.6, smartFull: 1, moveOff: 0, herdCycle: 0, riskFree: 0, reachSmall: 0, huntMemory: 0, nightHunt: 0, huntFinish: 0,
+  // (and round eight's)
+  breedGrounds: 0, groundsWay: 0, fastYoung: 0, sideBlow: 3, groundsBoth: 0, groundsPull: 0.22, groundsAdapt: 0 };
 const stage = (over = {}) => makeSim({ seed: 9, species: nobody, ...over, costs: { ...AS_BEFORE6, ...(over.costs || {}) }, world: { w: 96, river: false, lakes: 1, ponds: 0, seasons: 0, ...(over.world || {}) } });
 function put(sim, id, x, y, grow = 1, tweak) {
   const k = kindIndex(id); let lin = sim.lines.findIndex((l) => l.k === k); if (lin < 0) lin = sim.addLine(k, -1);
@@ -1125,7 +1127,7 @@ test('round seven, the run log and the stories say what the new rules add', () =
 // ---------------------------------------------------------------- round seven, the game's maker's reply to the situation ----
 import { WHY_TO_MOTHER, WHY_TO_WATERHOLE } from '../behaviour.js?v=14';
 test('round seven, runners grow up fast: at 1 a runner grows up in 60% of the time; other kinds as before', () => {
-  const a = makeSim({ seed: 5, world: { scale: 0.25 } }), b = makeSim({ seed: 5, world: { scale: 0.25 }, costs: { fastYoung: 1 } }), r = kindIndex('runner'), h = kindIndex('horned');
+  const a = makeSim({ seed: 5, world: { scale: 0.25 }, costs: { fastYoung: 0 } }), b = makeSim({ seed: 5, world: { scale: 0.25 }, costs: { fastYoung: 1 } }), r = kindIndex('runner'), h = kindIndex('horned');
   const gs = (sim, k) => sim.animals.find((x) => x.k === k).growSteps;
   assert.ok(Math.abs(gs(b, r) / gs(a, r) - 0.6) < 0.05, 'runner ' + (gs(b, r) / gs(a, r)).toFixed(2)); assert.equal(gs(b, h), gs(a, h));
 });

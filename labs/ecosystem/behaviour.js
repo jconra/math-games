@@ -59,8 +59,10 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'it hunts by night, when the plant eaters sleep', 'the herd moves off after a kill', 'it keeps near the three-horns, who stand and fight',
   'it moves to feeding away from where it saw hunters', 'hunters have been about, so it keeps close to the herd', 'it drifts toward the breeding ground as it feeds and wanders',
   'it is young and runs to its mother', 'it puts itself between the hunter and its young', 'it heads for a water hole it has not been to lately',
-  'it heads for ground where the herds have been', 'it circles to the prey\'s side while a pack mate comes on in front', 'it goes for the sure meat of a carcass rather than a chancy hunt', 'it is young and runs to the middle of the herd'];
+  'it heads for ground where the herds have been', 'it circles to the prey\'s side while a pack mate comes on in front', 'it goes for the sure meat of a carcass rather than a chancy hunt', 'it is young and runs to the middle of the herd',
+  'it heads for where it was born to find a mate', 'it heads for where it remembers seeing the most mates'];
 export const WHY_TO_GROUND = 53, WHY_LAY_GROUND = 54, WHY_MALE_GROUND = 55, WHY_AT_GROUND_F = 56, WHY_AT_GROUND_M = 57;
+export const WHY_TO_BORN = 77, WHY_TO_MATES = 78;
 export const WHY_TO_MOTHER = 70, WHY_BETWEEN = 71, WHY_TO_WATERHOLE = 72, WHY_TO_HERDGROUND = 73, WHY_FLANK = 74, WHY_SURE_MEAT = 75, WHY_TO_HERD = 76;
 export const WHY_MEM_PREY = 58, WHY_MEM_WATER = 59, WHY_RANGE = 60, WHY_AMBUSH_GO = 61, WHY_AMBUSH = 62, WHY_DAY_SLEEP = 63, WHY_NIGHT_PROWL = 64, WHY_MOVE_OFF = 65, WHY_MINGLE = 66, WHY_WANDER_AWAY = 67, WHY_BUNCH = 68, WHY_DRIFT = 69;
 export const WHY_AVOID_CARC = 46, WHY_OTHER_WATER = 47, WHY_WAIT_WATER = 48, WHY_WARN = 49, WHY_TAKEDOWN = 50, WHY_TD_JOIN = 51, WHY_KEEP_CLEAR = 52;
@@ -217,8 +219,10 @@ function think(sim, a) {
   const hmOn = (T.huntMemory > 0 || T.huntWater > 0) && hunter && sim.smart, smallPE = !hunter && a.adult < 1000, gwMale = T.groundsWay > 0 && T.breedGrounds > 0 && a.sex === 0 && adult, ambushing = T.ambush > 0 && st === IDLE && a.why === WHY_AMBUSH;
   let peB = null, peD = 1e9, gB = null, gD = 1e9, femNear = false, sawH = null; preyEV = 0;
   // (round seven: how much a pack counts on flank blows; a mother's young about her, for "Young stay with the herd")
-  const flankK = T.packFlank > 0 && T.angles > 0 && packK > 1.4 ? 1.2 * T.angles * T.packFlank : 0, momY = T.youngStay > 0 && a.dependents > 0 && !hunter; let yx = 0, yy = 0, yn = 0;
+  const flankK = T.packFlank > 0 && T.angles > 0 && packK > 1.4 ? 0.6 * (T.sideBlow - 1) * T.angles * T.packFlank : 0, momY = T.youngStay > 0 && a.dependents > 0 && !hunter; let yx = 0, yy = 0, yn = 0;
   const mingleOn = T.mingle > 0 && hunter; let nC = 0;
+  // (round eight, "Where the ground is" at 1: it remembers where it saw the most grown animals of the other sex of its kind)
+  const memMates = T.breedGrounds > 0 && T.groundsAdapt > 0 && T.groundsAdapt < 1.5 && a.grow >= 0.5; let mN = 0, mX = 0, mY = 0;
   for (let o = 0; o < RING.length; o += 3) {
     if (looked > LOOK_MOST && RING[o + 2] > 1) break;
     if (RING[o + 2] > ringMax) break;
@@ -241,6 +245,7 @@ function think(sim, a) {
         if (herds && d < 70 && tick - b.hitAt < 8 && b.hitBy !== null && b.hitBy.alive && b.hitBy.lin !== a.lin && b.hitBy.state !== FLEE) defend = b.hitBy;
       }
       if (momY && b.momRef === a) { yx += b.x; yy += b.y; yn++; }
+      if (memMates && b.sex !== a.sex && b.grow >= 1 && d < see + nose) { mN++; mX += b.x; mY += b.y; }
       if (gwMale && b.sex === 1 && b.grow >= 1 && b.gravid === 0 && b.nest === null && b.energy > T.breedReserve * b.eMax && d < see + nose) femNear = true;
       if (ready && b.sex === 0 && b.grow >= 1 && b.state !== FLEE && b.energy > 0.3 * b.eMax && d < see + nose) {
         // (mates chosen partly by display, and she prefers one whose genes are near her own: groups that have begun to
@@ -351,6 +356,7 @@ function think(sim, a) {
   // is hard to pick off)
   if (mingleOn && nC > 0 && nDz > 0) { prey = null; preyS = -1e9; for (let i = 0; i < nC; i++) { const b = CB[i], s2 = CS[i] - T.mingle * 0.8 * dangerAt(b.x, b.y); if (s2 > preyS) { preyS = s2; prey = b; preyEV = CE[i]; } CB[i] = null; } }
   a.herdN = herdN;
+  if (memMates && mN >= 2) { const kept = a.mgN * Math.pow(0.5, (tick - a.mgT) / TPY); if (mN >= kept) { a.mgN = mN; a.mgX = mX / mN; a.mgY = mY / mN; a.mgT = tick; a.mgB = w.bank[w.cellAt(a.mgX, a.mgY)]; } }
   if (palB !== null) { a.partner = palB; palB.partner = a; }
   // (the takedown weighed: the pack's numbers against the big hunter's size, strength and health give how long it would take
   // and how many blows it would deal meanwhile; the pack goes only if that would cost each of them no more than its share,
@@ -361,7 +367,7 @@ function think(sim, a) {
     const alone = b.herdN === 0 && (mm === null || !mm.alive || Math.hypot(mm.x - b.x, mm.y - b.y) > 120);
     if (alone && hunger > 0.3) {
       // (with packs attacking from the sides and blows by angle: their blows land on the flanks, and only the one in front is struck)
-      const flankB = flankK > 0 && (b.eats & B_MEAT) === 0, myHitB = T.wound * a.strike / b.tough * (flankB ? 1 + 2 * T.angles : 1), itsHitB = T.wound * b.strike / a.tough, steps = b.health / (n * myHitB / T.strikeEvery + 1e-9);
+      const flankB = flankK > 0 && (b.eats & B_MEAT) === 0, myHitB = T.wound * a.strike / b.tough * (flankB ? 1 + (T.sideBlow - 1) * T.angles : 1), itsHitB = T.wound * b.strike / a.tough, steps = b.health / (n * myHitB / T.strikeEvery + 1e-9);
       // (and the one in front holds just out of its reach: half the blows it would deal land on nobody)
       const per = steps / T.strikeEvery * Math.min(1, itsHitB) / n / (flankB ? n * 2 : 1), hk = Math.max(K, Math.min(1, (hunger - 0.3) / 0.5)), go = per <= T.takeDown * (0.2 + 0.4 * hk);
       const Y = sim.tally[a.k]; if (b !== prevT) { Y.tdWeighed++; if (!go) Y.tdDeclined++; }
@@ -472,10 +478,14 @@ function think(sim, a) {
       // (GROUNDS ONLY IF NO MATE, round seven, the game's maker's way: a mate wherever one is met; a ready female drifts toward the
       // ground only after a day with no male in reach, a fed male only with no ready female in reach; the pull is weak, so they
       // eat, drink, rest and flee as usual on the way)
+      // (round eight: the pull and the wait are numbers; with "Both sexes alike" a male waits as long as a female, with the same pull)
       if (T.groundsWay > 0) {
-        if (ready) { if (mate === null && a.readyAt >= 0 && tick - a.readyAt > TPD) bgGo = 1; }
-        else if (a.sex === 0 && e > T.callFed && a.dependents === 0 && (!(T.breedSeason > 0) || inSeason(sim)) && !femNear) bgGo = 2;
-        if (bgGo > 0) { a.bgX = bg.x; a.bgY = bg.y; a.bgT = tick; const pull = bgD > GROUND_R * 0.6 ? 0.22 : 0.12; if (uMate < pull) uMate = pull; }
+        const wait = T.groundsWait * TPD;
+        if (ready) { if (mate === null && a.readyAt >= 0 && tick - a.readyAt > wait) bgGo = 1; }
+        else if (a.sex === 0 && e > T.callFed && a.dependents === 0 && (!(T.breedSeason > 0) || inSeason(sim))) {
+          if (femNear) a.noMateAt = -1; else { if (a.noMateAt < 0) a.noMateAt = tick; if (!(T.groundsBoth > 0) || tick - a.noMateAt > wait) bgGo = 2; } }
+        else a.noMateAt = -1;
+        if (bgGo > 0) { a.bgX = bg.x; a.bgY = bg.y; a.bgT = tick; const pull = bgD > GROUND_R * 0.6 ? T.groundsPull : Math.round((T.groundsPull - 0.1) * 1000) / 1000; if (uMate < pull) uMate = pull; }
       } else {
         if (ready) { bgGo = 1; if (mate === null) uMate = bgD > GROUND_R * 0.6 ? 0.5 : 0.25; }
         else if (a.sex === 0 && e > T.callFed && a.dependents === 0 && (!(T.breedSeason > 0) || inSeason(sim))) { bgGo = 2; uMate = bgD > GROUND_R * 0.6 ? (T.breedSeason > 0 ? 0.4 : 0.25) : 0.12; }
@@ -624,7 +634,8 @@ function think(sim, a) {
       if (mate !== null) { a.state = COURT; a.target = mate; a.why = 13; a.pace = BRISK; }
       else if (bgGo > 0) {
         a.state = SEEK;
-        if (bgD > GROUND_R * 0.6 && T.groundsWay > 0) { roam(sim, a, x + (bg.x - x) * Math.min(1, 200 / bgD), y + (bg.y - y) * Math.min(1, 200 / bgD), 60); a.pace = WALK; a.why = WHY_DRIFT; if (prevWhy !== a.why) sim.tally[a.k].toGround++; }
+        if (bgD > GROUND_R * 0.6 && T.groundsWay > 0) { roam(sim, a, x + (bg.x - x) * Math.min(1, 200 / bgD), y + (bg.y - y) * Math.min(1, 200 / bgD), 60); a.pace = WALK; a.why = bg.own === 2 ? WHY_TO_BORN : bg.own === 1 ? WHY_TO_MATES : WHY_DRIFT;
+          if (prevWhy !== a.why) { sim.tally[a.k].toGround++; if (a.sex === 0) sim.tally[a.k].toGroundM++; if (prevWhy !== WHY_DRIFT && prevWhy !== WHY_TO_BORN && prevWhy !== WHY_TO_MATES && tick - a.toldGround > TPD * 2) { a.toldGround = tick; tell(sim, a, EV.TO_GROUND, bg.own || 0); } } }
         else if (bgD > GROUND_R * 0.6) { a.tx = bg.x; a.ty = bg.y; a.pace = BRISK; a.why = bgGo === 1 ? WHY_TO_GROUND : WHY_MALE_GROUND; if (prevWhy !== a.why) sim.tally[a.k].toGround++; }
         else { roam(sim, a, bg.x, bg.y, GROUND_R * 0.7); a.pace = STROLL; a.why = bgGo === 1 ? WHY_AT_GROUND_F : WHY_AT_GROUND_M; }
         a.thinkAt = tick + 6; }
@@ -1211,7 +1222,7 @@ function strike(sim, a, b) {
   let dmg = T.wound * a.strike / b.tough * (0.6 + 0.8 * sim.rng.next());
   // (BLOWS BY ANGLE, round seven: on a guarded front a blow is cut by the guard; from the side it does more, from behind a little more)
   if (T.angles > 0) { let th = Math.atan2(a.y - b.y, a.x - b.x) - b.h; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI; const ad = th < 0 ? -th : th, gd = (SPECIES[b.k].guard || 0) * Math.min(1, b.grow * 1.5), Y = sim.tally[a.k];
-    if (ad < 0.87) { dmg *= 1 - T.angles * gd; if (gd > 0) Y.frontBlows++; } else if (ad < 2.27) { dmg *= 1 + 2 * T.angles; Y.sideBlows++; } else { dmg *= 1 + T.angles; Y.sideBlows++; } }
+    if (ad < 0.87) { dmg *= 1 - T.angles * gd; if (gd > 0) Y.frontBlows++; } else if (ad < 2.27) { dmg *= 1 + (T.sideBlow - 1) * T.angles; Y.sideBlows++; } else { dmg *= 1 + T.angles; Y.sideBlows++; } }
   // (the run log: a WALK-BY blow is one where neither was hunting: the striker was not after it, it was not on a hunt itself,
   // and neither had been on a hunt in the last half day's hour or so (a parent fighting off a hunter after its young, and the
   // hunter fighting back, is part of a hunt, not a walk-by))
@@ -1344,7 +1355,7 @@ function stepNests(sim) {
       const G2 = sim.S.genetics, ln = sim.lines[nest.lin];
       for (let k = 0; k < nest.n; k++) {
         const a = makeAnimal(sim, nest.k, nest.lin, inherit(nest.momG, nest.dadG, rng, G2.mutation, G2.lookMutation), nest.x + (rng.next() - 0.5) * 8, nest.y + (rng.next() - 0.5) * 8, 0);
-        a.gen = nest.gen; a.mom = nest.momId; a.dad = nest.dadId; a.lastBred = -1e9; tell(sim, a, EV.BORN, 0, nest.atGround ? 1 : 0, nest.momId);
+        a.gen = nest.gen; a.mom = nest.momId; a.dad = nest.dadId; a.lastBred = -1e9; a.bornX = nest.x; a.bornY = nest.y; a.bornB = nest.bank; tell(sim, a, EV.BORN, 0, nest.atGround ? 1 : 0, nest.momId);
         if (mom !== null) { a.homeX = mom.homeX; a.homeY = mom.homeY; if (mom.careSteps > TPD) { a.momRef = mom; mom.dependents++; } if (T.familyYoung > 0) a.grp = mom.grp; }
         sim.animals.push(a);
       }

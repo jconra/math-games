@@ -43,7 +43,14 @@ export function placeBreeding(sim) {
 }
 
 // (the breeding ground of its kind it goes to: the one on its own bank, or the nearer from a ford)
+// (round eight, "Where the ground is": its own ground, where it remembers seeing the most mates (1) or where it was born (2), on
+// a bank it can reach; else its kind's)
 export function groundOf(sim, a) {
+  const T = sim.T;
+  if (T.groundsAdapt > 0) {
+    const born = T.groundsAdapt >= 1.5, has = born ? a.bornX >= 0 : a.mgN > 0, bk = born ? a.bornB : a.mgB;
+    if (has && (bk === a.bank || a.bank === 2 || bk === 2 || a.flies)) { const p = a.pg || (a.pg = { k: a.k, x: 0, y: 0, bank: 0, r: GROUND_R, own: 1 }); p.x = born ? a.bornX : a.mgX; p.y = born ? a.bornY : a.mgY; p.bank = bk; p.own = born ? 2 : 1; return p; }
+  }
   const L = sim.breeding; let best = null, bd = 1e18;
   for (let i = 0; i < L.length; i++) { const g = L[i]; if (g.k !== a.k) continue; const d = (g.x - a.x) * (g.x - a.x) + (g.y - a.y) * (g.y - a.y) + (g.bank === a.bank || a.bank === 2 ? 0 : 1e12); if (d < bd) { bd = d; best = g; } }
   return best;

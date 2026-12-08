@@ -56,6 +56,10 @@ export class Animal {
     this.alarm = 0; this.offX = 0; this.offY = 0; this.offUntil = 0; this.offEv = null; this.hX = -1; this.hY = 0; this.hT = -1e9;
     this.gX = 0; this.gY = 0; this.gT = -1e9; this.gD = -1; this.nearD = -1; this.bgX = 0; this.bgY = 0; this.bgT = -1e9;
     this.flank = 0;   // (round seven: which side of the prey a pack mate circles to, -1 or 1; 0 straight in)
+    // (round eight: where it hatched (-1: one of the run's first animals), where it remembers seeing the most mates, how many and
+    // when, its own breeding ground when "Where the ground is" makes one, since when a fed male has had no ready female in reach,
+    // and when its story last told of setting out for its ground)
+    this.bornX = -1; this.bornY = 0; this.bornB = 0; this.mgN = 0; this.mgX = 0; this.mgY = 0; this.mgT = 0; this.mgB = 0; this.pg = null; this.noMateAt = -1; this.toldGround = -1e9;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -129,7 +133,7 @@ export function populate(sim) {
     // of any: at full scale a run starts at about a third of what the land settles at and grows into it; started at the full
     // usual numbers a small run's herds overran its land in the first years and crashed, and its hunters starved with them.
     // A kind with no usual number starts with that share of its start)
-    const sc = sim.world.scale, n = Math.round((sc < 1 && sp.usual && set.n === sp.start ? sp.usual * START_SHARE : set.n) * sim.S.world.w * sim.S.world.h / 16000 * sc);
+    const sc = sim.world.scale, n = Math.round((sc < 1 && sp.usual && set.n === sp.start ? sp.usual * START_SHARE : set.n) * sim.world.W * sim.world.H / 16000 * sc);
     addHerds(sim, k, lin, base, sc < 1 ? Math.max(START_FEWEST, n) : n);
   }
 }
