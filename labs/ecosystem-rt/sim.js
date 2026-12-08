@@ -41,7 +41,8 @@ function countKinds(sim) {
   for (const a of sim.animals) { N[a.k]++; if (a.grow >= 1) { if (a.sex) F[a.k]++; else M[a.k]++; } }
   const hs = sim.T.handSexes || 0;
   // (`many`: how far above its usual numbers, 0 at or below, 1 at twice, for "Many means fewer eggs")
-  for (let k = 0; k < n; k++) { const u = usualOf(sim, k); sim.few[k] = Math.max(0, 1 - N[k] / u); sim.many[k] = Math.max(0, N[k] / u - 1); sim.pMale[k] = hs > 0 && M[k] + F[k] > 0 ? Math.max(0.15, Math.min(0.85, 0.5 + 0.5 * hs * (F[k] - M[k]) / (F[k] + M[k]))) : 0.5; }
+  if (!sim.usualN) sim.usualN = new Float32Array(n);
+  for (let k = 0; k < n; k++) { const u = usualOf(sim, k); sim.usualN[k] = u; sim.few[k] = Math.max(0, 1 - N[k] / u); sim.many[k] = Math.max(0, N[k] / u - 1); sim.pMale[k] = hs > 0 && M[k] + F[k] > 0 ? Math.max(0.15, Math.min(0.85, 0.5 + 0.5 * hs * (F[k] - M[k]) / (F[k] + M[k]))) : 0.5; }
 }
 // (round seven: a kind's own genes, with its "fight back" buff added when the cost table's number for it is above 0: the
 // dome-heads' "Dome-heads fight back")

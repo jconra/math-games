@@ -20,12 +20,14 @@
 import { G } from './traits.js?v=1';
 import { DAY_SECS, DAYX } from './world.js?v=1';
 
-export const PLANT_KCAL = 700;   // (kcal in a kg of plain low plants before digestion: the old lab's food unit)
+// (kcal in a kg of fresh plain low plants before digestion: real fresh green plants hold about 1,000 to 1,200 (a quarter dry
+// matter at about 4,400 a kg), so a middling gut gets about 550 from a kg, the plan's figure. The old lab's food unit was about 700)
+export const PLANT_KCAL = 1100;
 
 // ---- THE TABLE: [key, value, lowest, highest, step, name, description] in groups ----
 export const TABLE = [
   { id: 'rest', label: 'Food at rest', tip: 'What a body burns just staying alive, every day, whatever it does.', items: [
-    ['restFood', 70, 20, 200, 1, 'Food at rest', 'DAY clock. Kcal a day for a plain animal, for each kg of its weight raised to the power below (70: Kleiber\'s law for real animals). A plain 440 kg animal burns about 6,900 kcal a day; a tyrant with its extras about 115,000. Everything else is on top of this.'],
+    ['restFood', 45, 20, 200, 1, 'Food at rest', 'DAY clock. Kcal a day for a plain animal, for each kg of its weight raised to the power below. Real mammals: 70 (Kleiber\'s law). The happy world (round one\'s defaults, the game\'s maker: "set the dinosaurs up so they are pretty happy and life is good"): 45, dinosaurs as warm-ish bodies between a reptile and a mammal at the low end of the real range, so a tyrant burns about 74,000 kcal (about 42 kg of meat) a day. Turning it up to 70 is a step on the ladder. Everything else is on top of this.'],
     ['restPower', 0.75, 0.5, 1, 0.01, 'Big bodies eat less per kg', 'How food at rest grows with weight. At 0.75 (what real animals show) an animal ten times heavier eats 5.6 times more, not ten times. At 1 a big body would cost its full weight in food.'],
     ['armourFood', 0.35, 0, 1.5, 0.05, 'Armour', 'Extra food at rest for full armour, as a share of a plain animal\'s.'],
     ['attackFood', 0.25, 0, 1.5, 0.05, 'Weapons', 'Extra food at rest for the biggest teeth, claws, horns or club.'],
@@ -121,7 +123,7 @@ export const TABLE = [
     ['handEggs', 1, 0, 2, 0.1, 'Fewer means more eggs', 'Above 0, a kind below its usual numbers lays more eggs, more the further it has fallen: at 1, a kind at half its usual numbers lays half as many again, and one nearly gone nearly twice as many. The extra eggs cost the mother nothing more.'],
     ['handDeath', 1, 0, 1, 0.05, 'Fewer means less death', 'Above 0, a kind below its usual numbers dies less often: when one of its animals would die (of anything), it is spared with a chance of this times how far the kind has fallen (at 1, a kind at half its usual numbers is spared half its deaths). A spared animal is left weak but alive: a hunter loses its kill, a starving or parched one finds a little to keep it going, the old live another day.'],
     ['handFull', 1, 0, 1, 1, 'Less death on the full-size land too', 'With "Fewer means less death" on: at 1 it works at every size of land, as in round six; at 0 only on land smaller than the full size (the game\'s maker chose it off on the full-size land and on for a quarter and a handful).'],
-    ['handCrowd', 1, 0, 3, 0.1, 'Many means fewer eggs', 'The real-time lab, the mirror of "Fewer means more eggs": above 0, a kind above its usual numbers (its family) lays fewer eggs, the more so the further above it is: at 1, a kind at twice its usual numbers lays half as many, at three times a third; a clutch can come to nothing. It never takes an animal away: a kind that grows past its family only stops growing. At 0 it lays as many as ever.'],
+    ['handCrowd', 2, 0, 6, 0.1, 'Many means fewer eggs', 'The real-time lab, the mirror of "Fewer means more eggs": above 0, a kind above its usual numbers (its family, young and all) lays fewer eggs, the more so the further above it is: at 2, a kind a quarter above its usual numbers lays half its eggs, and one half above lays none until its numbers fall back by old age or a hunter. It never takes an animal away. At 0 it lays as many as ever.'],
   ] },
   { id: 'smart', label: 'Smarter hunters', tip: 'Round seven. The game\'s maker: "try to imagine yourself in the shoes of the starving dinosaur. What would you do?" On small land the hunters starved with food on the island: out of their reach, searched for over the same ground, hunts dropped to sleep, and the night, when the plant eaters sleep, unused. Each rule is its own number; 0 is as before.', items: [
     ['reachSmall', 0, 0, 1, 0.1, 'A longer reach on small land', 'The real-time lab: 0. The island is the land at its real size, so a hunter sees, smells and hears its real distances. Above 0, on land whose plants feed fewer than the full size a hunter reached farther, by how much fewer animals the land held (round seven).'],
@@ -191,7 +193,7 @@ export const TABLE = [
     ['digestGain', 0.3, 0, 0.6, 0.01, 'Best gut adds', 'The extra share the biggest gut gets from a meal.'],
     ['generalistLoss', 0.35, 0, 0.9, 0.05, 'Wide diet, less from each', 'How much less the widest diet gets from its own main foods.'],
     ['generalistGain', 0.7, 0, 1, 0.05, 'Wide diet, more foods', 'How much the widest diet gets from the foods it can stretch to.'],
-    ['meatValue', 3, 1, 8, 0.1, 'Meat is richer', 'How much more food a kg of meat is than a kg of plants.'],
+    ['meatValue', 2, 1, 8, 0.1, 'Meat is richer', 'How much more food a kg of meat is than a kg of fresh plants (2: about 2,200 kcal a kg, 1,760 once digested, a real whole carcass about 1,700).'],
     ['waterUse', 0.2, 0.05, 2, 0.05, 'Water a day', 'DAY clock. The share of a full drink a plain animal uses up in a day (0.2: a full drink lasts five days).'],
     ['waterDay', 0.2, 0.05, 1, 0.01, 'Litres a day', 'DAY clock. Litres of water a body needs in a day, for each kg of its weight raised to the power 0.75 (0.2: a tyrant about 150, a three-horn 170, a raptor 5). Sets how big a full drink is.'],
     ['drink', 0.027, 0.005, 0.2, 0.001, 'Gulps', 'SEEN clock. Litres a real minute it drinks, for each kg of its weight raised to the power 0.75 (a tyrant about 21 litres a minute). Each gulp counts the day\'s multiple, so a tyrant drinks a day\'s water in about 9 seconds.'],
@@ -204,7 +206,8 @@ export const TABLE = [
     ['smallFood', 10, 1, 200, 1, 'Insects feed small bodies', 'Animals up to this weight (kg) can live on insects and other small fry; heavier ones get less and less from them.'],
     ['starveDays', 3, 0.5, 10, 0.5, 'Days to starve', 'How long an animal lasts once its reserves are gone.'],
     ['thirstDays', 2, 0.5, 6, 0.5, 'Days without water', 'How long an animal lasts once it is completely dry.'],
-    ['sleepShare', 0.3, 0.1, 0.6, 0.01, 'Sleep', 'The share of each day an animal needs to rest.'],
+    ['sleepShare', 0.3, 0.1, 0.8, 0.01, 'Sleep', 'DAY clock. The share of each day a meat eater needs to rest (a lion rests about 20 hours; a well-fed hunter also lies up with "Full hunters rest").'],
+    ['sleepPlant', 0.15, 0, 0.6, 0.01, 'Sleep (plant eaters)', 'The real-time lab, DAY clock. The share of each day a plant eater needs to rest: real big grazers sleep 2 to 4 hours and eat for 16 (an elephant), so they can feed for most of the day. At 0, the same as "Sleep".'],
     ['restedToRise', 0.1, 0, 1.3, 0.05, 'A hunter sleeps till rested', 'A hunter that has lain down stays down until its tiredness has fallen to this (0 is fully rested, 1 a full day awake), unless danger or thirst moves it. At 1.3 hunger gets it up half rested, too tired to hunt.'],
   ] },
   { id: 'hunt', label: 'Hunting and fighting', tip: 'How a blow lands, how long a chase lasts, what a kill is worth.', items: [
@@ -251,7 +254,7 @@ export const TABLE = [
     ['lostWeapon', 0.65, 0.2, 1, 0.05, 'A broken horn or claw', 'The share of its blow an animal keeps after losing a horn, spike or claw.'],
   ] },
   { id: 'sick', label: 'Sickness', tip: 'One catching sickness. A crowd is where it starts and where it runs.', items: [
-    ['spark', 0.004, 0, 0.1, 0.001, 'It starts in a crowd', 'The chance in a year that the sickness starts from nowhere in any one animal of a big crowd (far less in a small group, none in a loner).'],
+    ['spark', 0, 0, 0.1, 0.001, 'It starts in a crowd', 'The chance in a year that the sickness starts from nowhere in any one animal of a big crowd (far less in a small group, none in a loner). The happy world: 0, no sickness (the old lab: 0.004). Turning it on is a step on the ladder.'],
     ['catchChance', 5, 0, 20, 0.1, 'Catching it', 'LIFE clock. How often in a year it is caught from each sick animal close by, with no immunity (counted each twentieth of a year).'],
     ['crossKind', 0.2, 0, 1, 0.05, 'Between species', 'How easily it passes to another species, against its own.'],
     ['wetSpread', 0.6, 0, 2, 0.05, 'Wet season', 'How much faster it passes at the height of the wet season.'],
@@ -265,7 +268,7 @@ export const TABLE = [
     ['immuneYears', 2, 0, 20, 0.5, 'Immune afterwards', 'Years a survivor cannot catch it again.'],
   ] },
   { id: 'worms', label: 'Parasites', tip: 'Worms picked up from ground where animals crowd and stay.', items: [
-    ['wormGain', 1.6, 0, 10, 0.1, 'Picking them up', 'LIFE clock. How fast the load builds in a year on badly fouled ground, with no immunity (a full load is 1).'],
+    ['wormGain', 0, 0, 10, 0.1, 'Picking them up', 'LIFE clock. How fast the load builds in a year on badly fouled ground, with no immunity (a full load is 1). The happy world: 0, no parasites (the old lab: 1.6 a year). Turning it on is a step on the ladder.'],
     ['dungFull', 30, 1, 200, 1, 'Fouled ground', 'How many animal-twentieths of a year in one cell make its ground as foul as it gets (a 400 kg animal counts as one; bigger ones more).'],
     ['dungFade', 3, 0.4, 16, 0.1, 'Ground cleans itself', 'LIFE clock. The share of the fouling that goes in a year in the wet season (faster in the dry season\'s sun), counted each twentieth of a year.'],
     ['wormBlock', 0.7, 0, 1, 0.05, 'Immunity blocks them', 'How much of the pick-up full immunity prevents.'],

@@ -98,6 +98,8 @@ export function rates(sim) {
   const T = sim.T;
   // (DAY clock: tiredness, starving, thirst and rot, a second of the run)
   sim.restDown = 1 / (DAY_SECS * T.sleepShare); sim.tireUp = 1 / (DAY_SECS * (1 - T.sleepShare)); sim.drinkSec = drinkRate(T);
+  // (the real-time lab: a plant eater's own share of rest, "Sleep (plant eaters)": real big grazers sleep 2 to 4 hours and eat 16)
+  const sp = T.sleepPlant > 0 ? T.sleepPlant : T.sleepShare; sim.restDownP = 1 / (DAY_SECS * sp); sim.tireUpP = 1 / (DAY_SECS * (1 - sp));
   // (round seven, "A longer reach on small land": a hunter's senses and roaming stretch by this, at full scale 1)
   sim.reachK = T.reachSmall > 0 && sim.world.scale < 1 ? Math.pow(1 / sim.world.scale, 0.5 * T.reachSmall) : 1;
   // (round seven, "Smarter hunters on the full-size land too": at 0 the smarter-hunter rules work only on land smaller than the full size)
@@ -191,11 +193,12 @@ function live(sim, a, dt) {
     // running uses up breath (SEEN clock), faster in the heat for a body that holds heat in
     if (e > EASY) { const x = (e - EASY) / (1 - EASY); a.wind -= x * x / (a.windSecs * a.windK) * (1 + hot * a.heat) * dt; if (a.wind < 0) a.wind = 0; }
     else if (a.wind < 1) a.wind += 0.0125 * dt;
-    a.water -= a.wSec * (1 + 0.6 * hot + 0.5 * e) * dt; a.tired += sim.tireUp * (1 + 0.5 * e) * dt;
+    a.water -= a.wSec * (1 + 0.6 * hot + 0.5 * e) * dt; a.tired += ((a.eats & B_MEAT) !== 0 ? sim.tireUp : sim.tireUpP) * (1 + 0.5 * e) * dt;
   } else {
     if (a.wind < 1) a.wind += 0.031 * dt;
     a.water -= a.wSec * (1 + 0.6 * hot) * dt;
-    if (a.state === REST) { a.tired -= sim.restDown * dt; if (a.tired < 0) a.tired = 0; } else a.tired += sim.tireUp * dt;
+    const meat = (a.eats & B_MEAT) !== 0;
+    if (a.state === REST) { a.tired -= (meat ? sim.restDown : sim.restDownP) * dt; if (a.tired < 0) a.tired = 0; } else a.tired += (meat ? sim.tireUp : sim.tireUpP) * dt;
   }
   if (a.wind > 1) a.wind = 1; if (a.tired > 1.3) a.tired = 1.3;
   // it leaves its scent where it is: a hunter's on the hunters' trail, any other's on the plant eaters'; a bleeding,
@@ -1546,8 +1549,12 @@ function layNest(sim, a) {
   if (T.breedGrounds > 0 && sim.breeding.length) { const bg = groundOf(sim, a); if (bg !== null) { atGround = Math.hypot(bg.x - a.x, bg.y - a.y) <= GROUND_R; if (!atGround && sim.tick - a.lastBred < (T.gravidYears + 0.2) * TPY && !(T.groundsWay > 0 && Math.hypot(bg.x - a.x, bg.y - a.y) > GROUND_R * 2)) { a.gravid = sim.tick + DS(6); return; } } }
   // ("Fewer means more eggs": a kind below its usual numbers lays more, the extra free)
   // ("Many means fewer eggs", the real-time lab: a kind above its usual numbers lays fewer; a clutch can come to nothing)
-  const crowd = T.handCrowd > 0 && sim.many ? 1 / (1 + T.handCrowd * sim.many[a.k]) : 1;
-  const c = clutchOf(a.adult, a.g, T), pay = Math.min(c.food, a.energy * 0.6), n = Math.max(crowd < 1 ? 0 : 1, Math.round(c.n * pay / c.food * (T.handEggs > 0 ? 1 + T.handEggs * sim.few[a.k] : 1) * crowd));
+  // (its kind counted as it stands now, with the eggs already lying in its nests: never more eggs than would take it past the
+  // point where the brake stops all laying)
+  let crowd = 1, room = 1e9;
+  if (T.handCrowd > 0 && sim.usualN) { let cnt = 0; for (const b of sim.animals) if (b.k === a.k && b.alive) cnt++; for (const q of sim.nests) if (q.alive && q.k === a.k) cnt += q.n;
+    const u = sim.usualN[a.k]; crowd = Math.max(0, 1 - T.handCrowd * Math.max(0, cnt / u - 1)); room = Math.max(0, Math.floor(u * (1 + 1 / T.handCrowd) - cnt)); }
+  const c = clutchOf(a.adult, a.g, T), pay = Math.min(c.food, a.energy * 0.6), n = Math.min(room, Math.max(crowd < 1 ? 0 : 1, Math.round(c.n * pay / c.food * (T.handEggs > 0 ? 1 + T.handEggs * sim.few[a.k] : 1) * crowd)));
   a.energy -= pay; a.gravid = 0;
   if (n < 1) { a.mate = null; sim.tally[a.k].crowdNoClutch = (sim.tally[a.k].crowdNoClutch || 0) + 1; return; }
   const nest = { x: a.x, y: a.y, cell: a.cell, bank: a.bank, lin: a.lin, k: a.k, n, each: c.each, momG: a.g, dadG: a.mate ? a.mate.g : a.g, mom: a, momId: a.id, dadId: a.mate ? a.mate.id : 0,

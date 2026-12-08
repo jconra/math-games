@@ -12,7 +12,7 @@ import { G } from '../traits.js?v=1';
 import * as C from '../costs.js?v=1';
 import { makeAnimal, FLEE, FIGHT, STALK, CHASE, GRAZE, REST, DRINK, TO_WATER, IDLE } from '../animals.js?v=1';
 import { CAUSES, wake } from '../behaviour.js?v=1';
-import { readLand } from '../landfile.js?v=1';
+import { readLand } from '../../erosion/landfile.js';
 
 const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false, n: 0 }]));
 // (a staged scene on the lab's own land, no seasons, nobody but who is put there)

@@ -33,7 +33,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
   let starting = 0;
   async function start(settings) {
     const my = ++starting; let land = null, note = '';
-    try { land = await loadLand(settings.world && settings.world.land !== undefined ? settings.world.land : 'island-cliffs-seed7'); } catch (e) { note = 'The island\'s land file could not be read (' + e.message + '): this run is on the lab\'s own land.'; }
+    try { land = await loadLand(settings.world && settings.world.land !== undefined ? settings.world.land : 'dino-island-seed7'); } catch (e) { note = 'The island\'s land file could not be read (' + e.message + '): this run is on the lab\'s own land.'; }
     if (my !== starting) return;
     sim = makeSim(settings, { land }); if (note) sim.note(note); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; last = now(); callSent = 0;
     const w = sim.world;

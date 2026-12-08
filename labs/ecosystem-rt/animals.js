@@ -183,9 +183,9 @@ export function populate(sim) {
 export function addHerds(sim, k, lin, base, n, at) {
   // (big animals start in small groups spread over the map, small ones in big herds)
   // (the real-time lab: on the island, a kind starts as one family; on the lab's own land with its river, one on each bank)
-  const w = sim.world, rng = sim.rng, sp = SPECIES[k], big = C.adultMass(base, sim.T) > 1000, herds = at ? 1 : sim.S.world.river && !w.island ? 2 : 1;
+  const w = sim.world, rng = sim.rng, sp = SPECIES[k], big = C.adultMass(base, sim.T) > 1000, herds = at ? 1 : sim.S.world.river && !w.island && n >= 4 ? 2 : 1;
   // (a herd starts on land within reach of water that lasts the year; fish eaters right by it)
-  const landCell = (bank) => { for (let tries = 0; tries < 2000; tries++) { const c = rng.int(w.N); if ((w.type[c] === LAND) && (bank < 0 || w.bank[c] === bank) && w.dry.d[c] < (sp.eats.fish ? 4 : 10) && w.canWalk((c % w.W + 0.5) * CELL, (Math.floor(c / w.W) + 0.5) * CELL, { m: C.adultMass(base, sim.T) })) return c; } return -1; };
+  const landCell = (bank) => { for (let tries = 0; tries < 2000; tries++) { const c = rng.int(w.N); if ((w.type[c] === LAND) && (bank < 0 || w.bank[c] === bank) && w.dry.d[c] < (sp.eats.fish ? 4 : 10) && w.canWalk((c % w.W + 0.5) * CELL, (Math.floor(c / w.W) + 0.5) * CELL, { m: C.adultMass(base, sim.T) }) && (tries > 1500 || w.onMain((c % w.W + 0.5) * CELL, (Math.floor(c / w.W) + 0.5) * CELL, C.adultMass(base, sim.T)))) return c; } return -1; };
   const made = [];
   for (let hI = 0; hI < herds; hI++) {
     let cx, cy;
@@ -199,9 +199,14 @@ export function addHerds(sim, k, lin, base, n, at) {
         const t = w.type[w.cellAt(x, y)]; if ((t === LAND || t === POND) && w.canWalk(x, y, { m: C.adultMass(base, sim.T) })) break;
       }
       if (x < 2 || y < 2 || x > w.width - 2 || y > w.height - 2) { x = cx; y = cy; }
-      const a = makeAnimal(sim, k, lin, founder(base, rng, sim.S.genetics.spread), x, y, rng.next() < 0.55 ? 1 : 0.03 + 0.97 * rng.next());
-      // (grown animals of every age up to nearly the end of their span, so the old die, and leave carcasses, from the first year on)
-      if (a.grow >= 1) a.born = sim.tick - Math.round(a.growSteps + rng.next() * (0.95 * a.lifeSteps - a.growSteps));
+      // (the real-time lab, a SETUP (the game's maker: "set the dinosaurs up so they are pretty happy and life is good"): every family
+      // starts with a grown female and a grown male in the prime of life, so it can breed; the rest of any age)
+      const pair = !at && i < 2 && count >= 2;
+      const a = makeAnimal(sim, k, lin, founder(base, rng, sim.S.genetics.spread), x, y, pair || rng.next() < 0.55 ? 1 : 0.03 + 0.97 * rng.next());
+      if (pair) a.sex = i === 0 ? 1 : 0;
+      // (grown animals of every age up to nearly the end of their span, so the old die, and leave carcasses, from the first year on;
+      // the pair between grown and three-fifths of their span)
+      if (a.grow >= 1) a.born = sim.tick - Math.round(a.growSteps + rng.next() * ((pair ? 0.6 : 0.95) * a.lifeSteps - a.growSteps));
       sim.animals.push(a); made.push(a);
     }
   }

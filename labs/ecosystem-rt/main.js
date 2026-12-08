@@ -125,7 +125,8 @@ const MENU = [
   { id: 'log', label: 'Run log', title: 'Everything the run writes down each year for each kind: chart any of it, or copy the lot', w: 480 },
 ];
 // (the first time: the numbers chart open, bottom left on a wide screen)
-try { if (!sessionStorage.getItem('ecosystemrt.windows.v1') && !phone) sessionStorage.setItem('ecosystemrt.windows.v1', JSON.stringify({ open: ['clocks'], at: { clocks: [8, 60] } })); } catch (_) { /* not kept */ }
+// (the first time on a wide screen: the Clocks window open, placed under the strip along the top)
+try { if (!sessionStorage.getItem('ecosystemrt.windows.v1') && !phone && innerWidth >= 720) sessionStorage.setItem('ecosystemrt.windows.v1', JSON.stringify({ open: ['clocks'] })); } catch (_) { /* not kept */ }
 const menus = makeMenus({ items: MENU, title: 'Real-time Ecosystem Lab', store: 'ecosystemrt.windows.v1', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.querySelector('.el-top').getBoundingClientRect().bottom });
 const refreshers = {}, builders = {};
 function set(k, v) { setPath(S, k, v); }
@@ -183,7 +184,7 @@ builders.clocks = (body) => {
     const dm = S.clock.dayMin, dpy = S.clock.dpy, mult = 1440 / dm, yearH = dm * dpy / 60, hrs = (y) => { const h = y * yearH; return h >= 2 ? h.toFixed(1) + ' hours' : Math.round(h * 60) + ' minutes'; };
     const lines = ['SEEN, real time: walking, running, a strike, a bite and a drink take their real seconds. A tyrant walks about 1.3 m a second (4.6 km/h); at 1x a chase lasts as long as a real one.',
       'DAY: a day lasts ' + dm + ' minutes, so hunger, thirst, tiredness, plants growing back, rot and scent run ' + Math.round(mult) + ' times faster than real. Each mouthful, gulp and metre walked counts ' + Math.round(mult) + ' times, so a grazer still eats for most of its day and a tyrant that walks all day pays what a real one would. In a whole day of walking a tyrant covers about ' + (1.28 * dm * 60 / 1000).toFixed(1) + ' km.',
-      'LIFE: a year is ' + dpy + ' days, ' + (yearH >= 1 ? yearH.toFixed(1) + ' hours' : Math.round(yearH * 60) + ' minutes') + ': a wet half and a dry half. Breeding is once a year at the rains.'];
+      'LIFE: a year is ' + dpy + ' days, ' + (yearH >= 1 ? yearH.toFixed(1) + ' hours' : Math.round(yearH * 60) + ' minutes') + ': a wet half and a dry half' + (S.world.seasons > 0 ? '' : ' (in the happy world the dry season is as green as the wet: the Seasons setting in the Land window turns it on)') + '. Breeding is once a year at the rains.'];
     const kinds = ['tyrant', 'horned', 'duckbill', 'domehead', 'raptor', 'runner'].map((id) => SPECIES.find((s) => s.id === id)).filter(Boolean);
     for (const s of kinds) { const b = bodyOf(genesOf(s), T); lines.push('A ' + s.name.toLowerCase() + ' grows up in ' + hrs(b.growYears) + ' and lives about ' + hrs(b.lifeYears) + ' (' + b.lifeYears.toFixed(1) + ' years).'); }
     note.replaceChildren(...lines.map((t) => el('p', '', t)));

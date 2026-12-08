@@ -178,6 +178,7 @@ export function makeWorld(seed, S, land = null) {
     // (on the island: metres to WALK to fresh water from here (the land file's drink map), and the water it leads to; a way round)
     drinkD: (x, y) => isl ? isl.drinkD(x, y) : 0, waterFrom: (x, y) => isl ? isl.waterFrom(x, y) : null, waterRoute: (x, y) => isl ? isl.waterRoute(x, y) : null,
     findPath: (x0, y0, x1, y1, kg) => isl ? isl.findPath(x0, y0, x1, y1, kg) : null,
+    onMain: (x, y, kg) => isl ? isl.onMain(x, y, kg) : true,
     isWater: (c) => { const t = type[c]; return !nod[c] && (t === DEEP || t === FORD || (t === POND && world.pondsFull)); },
     // (the nearest water as things stand this season: .d[cell] how far in cells, .near[cell] which water cell)
     water: () => world.pondsFull ? wet : dry,
@@ -269,9 +270,11 @@ function sampleIsland(L) {
   // (a hillshade, lit from the north-west, so the hills and cliffs read from above)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = y * W + x, l = hgt[y * W + Math.max(0, x - 1)], r = hgt[y * W + Math.min(W - 1, x + 1)], u = hgt[Math.max(0, y - 1) * W + x], d = hgt[Math.min(H - 1, y + 1) * W + x];
     const gx = (r - l) / (2 * CELL), gy = (d - u) / (2 * CELL); shade[c] = Math.max(0.55, Math.min(1.2, 0.95 - (gx + gy) * 0.9)); }
-  // (where a body of `kg` can stand: the fine cells; a big body walks ground up to 30 degrees, a small one steeper)
+  // (where a body of `kg` can stand: the fine cells; a big body (over a tonne) walks ground up to 35 degrees, a middling one 38, a
+  // small one 42. The land file's own rule is 30 for a big body; at 30 the dinosaur island's walkable ground falls apart into
+  // three stretches a tyrant could never cross between (0.8, 0.75 and 0.4 km2), at 35 two thirds of it is one stretch)
   const slopeAt = (x, y) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); return i < 0 || j < 0 || i >= fn || j >= fn ? 90 : S[j * fn + i]; };
-  const canWalk = (x, y, kg) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return false; const f = j * fn + i, k = K[f]; if (k === 0 || k === 6) return false; return S[f] <= (kg > 1000 ? 30 : kg > 100 ? 35 : 42); };
+  const canWalk = (x, y, kg) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return false; const f = j * fn + i, k = K[f]; if (k === 0 || k === 6) return false; return S[f] <= (kg > 1000 ? 35 : kg > 100 ? 38 : 42); };
   const info = { start: L.header.start, seed: L.header.seed, world: L.world, fineCell: fc, n: fn, trees: L.trees.length / 6, boulders: L.boulders.length / 5 };
   // (HOW FAR TO A DRINK, on foot: the land file's drink map; and the water it leads to, by walking always to the neighbour nearer
   // to water: so a thirsty animal never sets out for water across a cliff it cannot climb)
@@ -292,7 +295,7 @@ function sampleIsland(L) {
     if (d !== 0) return null; pts.reached = true; return pts; };
   // (A WAY ROUND: RMRF's path finder over cells of two fine cells (about 8 m), for three sizes of body, made when first asked for)
   const pn = Math.ceil(fn / 2), pc = fc * 2, masks = new Map();
-  const maskFor = (cls) => { let m = masks.get(cls); if (m) return m; m = new Uint8Array(pn * pn); const lim = cls === 2 ? 30 : cls === 1 ? 35 : 42;
+  const maskFor = (cls) => { let m = masks.get(cls); if (m) return m; m = new Uint8Array(pn * pn); const lim = cls === 2 ? 35 : cls === 1 ? 38 : 42;
     for (let j = 0; j < pn; j++) for (let i = 0; i < pn; i++) { let ok = 0, all = 0; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const ii = 2 * i + a, jj = 2 * j + b; if (ii >= fn || jj >= fn) continue; all++; const f = jj * fn + ii; if (K[f] !== 0 && K[f] !== 6 && S[f] <= lim) ok++; } m[j * pn + i] = all && ok >= Math.min(all, 3) ? 1 : 0; }
     // (and which stretch of ground each cell is on: cells joined by walkable ground share a number, so a place on another stretch
     // (across a cliff it cannot climb, an inlet of the sea) is never searched for: the nearest place on its own stretch is)
@@ -300,7 +303,10 @@ function sampleIsland(L) {
     for (let s = 0; s < pn * pn; s++) { if (!m[s] || comp[s] >= 0) continue; let sp = 0; st[sp++] = s; comp[s] = nc;
       while (sp) { const c = st[--sp], x = c % pn, y = (c / pn) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= pn || yy >= pn) continue; const q = yy * pn + xx; if (m[q] && comp[q] < 0) { comp[q] = nc; st[sp++] = q; } } }
       nc++; }
-    m.comp = comp; masks.set(cls, m); return m; };
+    // (the biggest stretch: where a run's families start)
+    const size = new Int32Array(nc); for (let s = 0; s < pn * pn; s++) if (comp[s] >= 0) size[comp[s]]++; let big = 0; for (let k = 1; k < nc; k++) if (size[k] > size[big]) big = k;
+    m.comp = comp; m.big = big; masks.set(cls, m); return m; };
+  const onMain = (x, y, kg) => { const m = maskFor(kg > 1000 ? 2 : kg > 100 ? 1 : 0), i = Math.floor(x / pc), j = Math.floor(y / pc); return i >= 0 && j >= 0 && i < pn && j < pn && m.comp[j * pn + i] === m.big; };
   const findPath = (x0, y0, x1, y1, kg) => {
     const m = maskFor(kg > 1000 ? 2 : kg > 100 ? 1 : 0), comp = m.comp, clampI = (v) => Math.max(0, Math.min(pn - 1, Math.floor(v / pc)));
     let si = clampI(x0), sj = clampI(y0), gi = clampI(x1), gj = clampI(y1);
@@ -314,5 +320,5 @@ function sampleIsland(L) {
     // (thinned to the turns, as points in metres)
     const pts = []; for (let k = 1; k < p.length; k++) { const q = p[k], n2 = p[k + 1]; if (n2 && p[k - 1] && n2.i - q.i === q.i - p[k - 1].i && n2.j - q.j === q.j - p[k - 1].j) continue; pts.push([(q.i + 0.5) * pc, (q.j + 0.5) * pc]); }
     pts.reached = !!p.reached && reachable; return pts; };
-  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, info };
+  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, onMain, info };
 }
