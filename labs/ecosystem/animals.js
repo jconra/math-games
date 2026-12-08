@@ -101,7 +101,8 @@ export function fitMass(sim, a) {
 
 export function makeAnimal(sim, k, lin, genes, x, y, grow) {
   const a = new Animal(), rng = sim.rng;
-  a.id = sim.nextId++; a.k = k; a.lin = lin; a.g = genes; a.sex = rng.next() < 0.5 ? 0 : 1;
+  // (a hatchling's sex is a coin toss, unless "Babies balance the sexes" tilts it toward the sex its kind is short of)
+  a.id = sim.nextId++; a.k = k; a.lin = lin; a.g = genes; a.sex = rng.next() < (grow === 0 && sim.pMale ? sim.pMale[k] : 0.5) ? 0 : 1;
   a.x = x; a.y = y; a.h = rng.next() * 6.283; a.homeX = x; a.homeY = y; a.cell = sim.world.cellAt(x, y); a.bank = sim.world.bank[a.cell];
   a.grow = grow; a.energy = 1e9; a.flies = !!SPECIES[k].flies; a.lastBred = sim.tick - Math.round(rng.next() * TPY);
   fitGenes(sim, a);

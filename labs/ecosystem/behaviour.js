@@ -13,6 +13,7 @@ import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear } from './w
 import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=12';
 import { inherit, distance } from './genetics.js?v=12';
 import { clutchOf, massAt , waterFromFood, leafWater, browseWater } from './costs.js?v=12';
+import { groundOf, GROUND_R } from './breeding.js?v=12';
 import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_WARNING } from './runlog.js?v=12';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
@@ -46,7 +47,10 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'it heard a male calling', 'it heard a call and goes to see', 'it is calling to hold its ground and draw females', 'it is calling to draw females', 'it is challenging a male for his ground',
   'a bigger hunter drove it off a carcass', 'it is helping its mother hunt', 'hunger drives it to hunt rather than go to a carcass that would not fill it', 'its trips to carcasses have paid badly lately, so it hunts rather than go to one',
   'there is danger by the carcass it would have gone to, so it goes elsewhere', 'there is danger at the nearest water, so it drinks elsewhere', 'there is danger at the water, so it waits for it to go',
-  'it makes a show to warn it off', 'its pack has chosen to take down a big hunter that is on its own', 'it joins its pack in taking down a big hunter', 'it keeps clear of a danger that is not after it'];
+  'it makes a show to warn it off', 'its pack has chosen to take down a big hunter that is on its own', 'it joins its pack in taking down a big hunter', 'it keeps clear of a danger that is not after it',
+  'it is ready to breed and heads for its kind\'s breeding ground', 'it is carrying eggs and heads for the breeding ground to lay them', 'it is fed and heads for its kind\'s breeding ground to find a mate',
+  'it is ready to breed and waits at the breeding ground for a male', 'it waits at the breeding ground for a female'];
+export const WHY_TO_GROUND = 53, WHY_LAY_GROUND = 54, WHY_MALE_GROUND = 55, WHY_AT_GROUND_F = 56, WHY_AT_GROUND_M = 57;
 export const WHY_AVOID_CARC = 46, WHY_OTHER_WATER = 47, WHY_WAIT_WATER = 48, WHY_WARN = 49, WHY_TAKEDOWN = 50, WHY_TD_JOIN = 51, WHY_KEEP_CLEAR = 52;
 
 export function makeGrid(sim) {
@@ -399,9 +403,21 @@ function think(sim, a) {
   let crowded = false;
   if (ready && hunter && g[G.territory] > 0.25 && !groundsOn) { const rr = 150 + 900 * g[G.territory], N = sim.nests; for (let i = 0; i < N.length && !crowded; i++) { const q = N[i]; if (q.alive && q.lin === a.lin && Math.abs(q.x - x) < rr && Math.abs(q.y - y) < rr) crowded = true; } }
   const heard = ready && mate === null && tick - a.callT < TPD / 2 && a.caller !== null && a.caller.alive && Math.abs(a.callX - x) + Math.abs(a.callY - y) > 20;
-  const uMate = ready && !crowded ? (mate !== null ? 0.42 : heard ? 0.3 : 0.2) : 0;
+  let uMate = ready && !crowded ? (mate !== null ? 0.42 : heard ? 0.3 : 0.2) : 0;
+  // (BREEDING GROUNDS, with the switch on: a ready female with no male in reach goes to her kind's breeding ground and waits
+  // there; a grown male fed well enough to call goes there too (in the breeding season, if there is one: then strongly; with
+  // no season, in his free time), and stays about it; a female carrying eggs goes there to lay them, below)
+  let bg = null, bgD = 0, bgGo = 0;
+  if (T.breedGrounds > 0 && adult && sim.breeding.length) {
+    bg = groundOf(sim, a);
+    if (bg !== null) { bgD = Math.hypot(bg.x - x, bg.y - y);
+      if (ready) { bgGo = 1; if (mate === null) uMate = bgD > GROUND_R * 0.6 ? 0.5 : 0.25; }
+      else if (a.sex === 0 && e > T.callFed && a.dependents === 0 && (!(T.breedSeason > 0) || inSeason(sim))) { bgGo = 2; uMate = bgD > GROUND_R * 0.6 ? (T.breedSeason > 0 ? 0.4 : 0.25) : 0.12; }
+      // (once on its way it keeps going: a rest or a drink on the way, but not a change of mind every time it is a little tired)
+      if (bgGo > 0 && st === SEEK && (prevWhy === WHY_TO_GROUND || prevWhy === WHY_MALE_GROUND) && bgD > GROUND_R * 0.6) uMate += 0.25; }
+  }
   // (the run log: a female fed and ready to breed: was there a male in reach, and was she kept from it by a nest too near)
-  if (ready) { const Y = sim.tally[a.k]; Y.ready++; if (mate === null) Y.readyNoMale++; if (crowded) Y.readyBlocked++; if (a.readyAt < 0) a.readyAt = tick; }
+  if (ready) { const Y = sim.tally[a.k]; Y.ready++; if (mate === null) Y.readyNoMale++; if (crowded) Y.readyBlocked++; if (a.readyAt < 0) a.readyAt = tick; if (bg !== null && bgD < GROUND_R) { Y.readyAtGround++; if (mate === null) Y.readyNoMaleAtGround++; } }
   let uKin = 0, kin = 0;
   if (a.momRef !== null) {
     if (!a.momRef.alive || tick - a.born > a.momRef.careSteps) { const m = a.momRef; m.dependents--; a.momRef = null;
@@ -425,6 +441,7 @@ function think(sim, a) {
   if (kin === 0 && a.partner !== null && a.partner.alive) { const dp = Math.hypot(a.partner.x - x, a.partner.y - y); if (dp > 60) { uKin = 0.25 + Math.min(0.2, dp / 600); kin = 5; } }
   if (a.dependents > 0 && kin === 0 && a.kid !== null && a.kid.alive && a.kid.momRef === a && tick - a.kidAt < 12 && a.milk > a.kid.eMax * T.carryBack) { uKin = 0.35 + 0.5 * g[G.care]; kin = 3; }
   if (a.nest !== null && kin === 0) { const dn = Math.hypot(a.nest.x - x, a.nest.y - y); if (dn > 45) { uKin = 0.25 + 0.75 * g[G.care]; kin = 2; } }
+  if (kin === 0 && a.gravid > 0 && bg !== null && bgD > GROUND_R * 0.5) { uKin = 0.55; kin = 7; }
   let uHerd = 0;
   if (herds && g[G.herding] > 0.2) {
     if (herdN > 0) { const dc = Math.hypot(hx - x, hy - y), comfy = 26 + 5 * Math.sqrt(herdN); if (dc > comfy) uHerd = g[G.herding] * Math.min(1, (dc - comfy) / 90) * 0.55; }
@@ -509,6 +526,11 @@ function think(sim, a) {
     case 4: feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nose, cellsToWater, wd, hunting && prevT === prey, see, lead, myS, tdPick); break;
     case 5:
       if (mate !== null) { a.state = COURT; a.target = mate; a.why = 13; a.pace = BRISK; }
+      else if (bgGo > 0) {
+        a.state = SEEK;
+        if (bgD > GROUND_R * 0.6) { a.tx = bg.x; a.ty = bg.y; a.pace = BRISK; a.why = bgGo === 1 ? WHY_TO_GROUND : WHY_MALE_GROUND; if (prevWhy !== a.why) sim.tally[a.k].toGround++; }
+        else { roam(sim, a, bg.x, bg.y, GROUND_R * 0.7); a.pace = STROLL; a.why = bgGo === 1 ? WHY_AT_GROUND_F : WHY_AT_GROUND_M; }
+        a.thinkAt = tick + 6; }
       else if (heard) { a.state = SEEK; a.why = 37; a.tx = a.callX; a.ty = a.callY; a.pace = BRISK; if (a.callGo !== a.callT) { a.callGo = a.callT; sim.tally[a.k].wentToCall++; } }
       else { a.state = SEEK; a.why = 13; roam(sim, a, herdN > 0 ? hx : a.homeX, herdN > 0 ? hy : a.homeY, 160); }
       break;
@@ -517,6 +539,7 @@ function think(sim, a) {
       else if (kin === 3) { a.state = FOLLOW; a.target = a.kid; a.why = 30; a.pace = TROT; }
       else if (kin === 4) { a.state = FOLLOW; a.target = a.famRef; a.why = 32; a.pace = TROT; }
       else if (kin === 5) { a.state = FOLLOW; a.target = a.partner; a.why = 33; a.pace = BRISK; }
+      else if (kin === 7) { a.state = SEEK; a.tx = bg.x; a.ty = bg.y; a.why = WHY_LAY_GROUND; a.pace = BRISK; }
       else { a.state = GUARD; a.tx = a.nest.x; a.ty = a.nest.y; a.why = 16; a.pace = BRISK; }
       break;
     case 7: a.state = HERD; a.why = 15; if (herdN > 0) { a.tx = hx; a.ty = hy; } else { a.tx = a.homeX; a.ty = a.homeY; } a.pace = TROT; break;
@@ -963,6 +986,7 @@ function strike(sim, a, b) {
   if (b.health <= 0) {
     const hunted = a.state === CHASE || a.state === STALK;
     const c = die(sim, b, hunted ? CAUGHT : FOUGHT);
+    if (b.alive) { b.state = FLEE; b.threat = a; b.thinkAt = tick + 10; a.target = null; a.thinkAt = tick; if (hunted) { a.state = REST; a.cool = tick + 14; } return; }   // (spared: it gets away)
     a.kills++; a.target = null;
     if (hunted && b.tdUntil > tick) { sim.tally[a.k].tdKills++; sim.note('A pack of ' + sim.lines[a.lin].name + 's took down ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name); }
     if (hunted) { const Y = sim.tally[a.k]; Y.ends[END_KILL]++; Y.killsBy[b.k * 2 + (b.grow < 1 ? 0 : 1)]++; a.likes = b.lin; a.state = FEED; a.food = c; if (c !== null) c.by = a.lin; sim.lines[a.lin].kills++; sim.lines[a.lin].killKg += b.m; a.why = 10; a.thinkAt = tick + 3; if (b.m > 300 || sim.rng.next() < 0.04) sim.note(sim.lines[a.lin].name + ' brought down ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name); }
@@ -1046,17 +1070,22 @@ function mateWith(sim, a, m) {
   a.gravid = tick + T.gravidDays * TPD; a.mate = m; a.lastBred = tick; a.state = IDLE; a.target = null; a.thinkAt = tick + 2;
   // (she settles in the ground of the male she mated with, if he holds one: her nest will be in it, beside his other females')
   if (m.ground !== null) { a.grp = m.ground; a.homeX = m.ground.x; a.homeY = m.ground.y; }
-  { const Y = sim.tally[a.k]; Y.matings++; if (a.readyAt >= 0) Y.waited += (tick - a.readyAt) / TPD; a.readyAt = -1; }
+  { const Y = sim.tally[a.k]; Y.matings++; if (a.readyAt >= 0) Y.waited += (tick - a.readyAt) / TPD; a.readyAt = -1;
+    if (T.breedGrounds > 0 && sim.breeding.length) { const bg = groundOf(sim, a); if (bg !== null && Math.hypot(bg.x - a.x, bg.y - a.y) <= GROUND_R) Y.matingsAtGround++; } }
   m.energy -= m.eMax * 0.02;
 }
 function layNest(sim, a) {
   const T = sim.T, w = sim.world, t = w.type[a.cell];
   if (t === DEEP || t === FORD || (t === POND && w.pondsFull)) { a.gravid = sim.tick + 6; return; }
-  const c = clutchOf(a.adult, a.g, T), pay = Math.min(c.food, a.energy * 0.6), n = Math.max(1, Math.round(c.n * pay / c.food));
+  // (BREEDING GROUNDS: she lays at her kind's breeding ground, waiting up to four days past her time to get there)
+  let atGround = false;
+  if (T.breedGrounds > 0 && sim.breeding.length) { const bg = groundOf(sim, a); if (bg !== null) { atGround = Math.hypot(bg.x - a.x, bg.y - a.y) <= GROUND_R; if (!atGround && sim.tick - a.lastBred < (T.gravidDays + 4) * TPD) { a.gravid = sim.tick + 6; return; } } }
+  // ("Fewer means more eggs": a kind below its usual numbers lays more, the extra free)
+  const c = clutchOf(a.adult, a.g, T), pay = Math.min(c.food, a.energy * 0.6), n = Math.max(1, Math.round(c.n * pay / c.food * (T.handEggs > 0 ? 1 + T.handEggs * sim.few[a.k] : 1)));
   a.energy -= pay; a.gravid = 0;
   const nest = { x: a.x, y: a.y, cell: a.cell, bank: a.bank, lin: a.lin, k: a.k, n, each: c.each, momG: a.g, dadG: a.mate ? a.mate.g : a.g, mom: a, momId: a.id, dadId: a.mate ? a.mate.id : 0,
     laid: sim.tick, hatchAt: sim.tick + Math.round(T.incubateDays * TPD), gen: a.gen + 1, alive: true };
-  a.mate = null; a.nest = nest; sim.nests.push(nest); sim.lines[a.lin].eggs += n; sim.tally[a.k].eggs += n; sim.tally[a.k].clutches++;
+  a.mate = null; a.nest = nest; sim.nests.push(nest); sim.lines[a.lin].eggs += n; sim.tally[a.k].eggs += n; sim.tally[a.k].clutches++; if (atGround) sim.tally[a.k].nestsAtGround++;
 }
 function stepNests(sim) {
   const N = sim.nests, T = sim.T, tick = sim.tick, rng = sim.rng; let dead = 0;
@@ -1217,6 +1246,11 @@ export function groundsDay(sim) {
 // ---------------------------------------------------------------- dying, and what is left ----
 export function die(sim, a, cause) {
   if (!a.alive) return null;
+  // ("FEWER MEANS LESS DEATH": a kind below its usual numbers is spared some of its deaths; the animal is left weak but alive)
+  if (cause !== REMOVED && sim.T.handDeath > 0 && sim.few[a.k] > 0 && sim.rng.next() < Math.min(0.95, sim.T.handDeath * sim.few[a.k])) {
+    if (a.health < 0.3) a.health = 0.3; if (a.energy < 0.3 * a.eMax) a.energy = 0.3 * a.eMax; if (a.water < 0.4) a.water = 0.4; a.bleed = 0; a.wound = 0; a.sick = 0;
+    sim.tally[a.k].spared[cause]++; return null;
+  }
   a.alive = false; a.cause = cause; stop(a);
   const ln = sim.lines[a.lin]; ln.deaths[cause]++; if (a.grow < 1) { ln.diedYoung++; ln.deathsYoung[cause]++; sim.tally[a.k].yDeaths[cause * 3 + bandOf(a.grow)]++; }
   if (a.trip !== null) a.trip = null;

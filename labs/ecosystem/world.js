@@ -42,10 +42,12 @@ export function heatAt(tick, seasons = 1) {
 
 export function makeWorld(seed, S) {
   const W = S.w, H = S.h, N = W * H;
-  // (THE SCALE, round six: eaten plants grow back at this share of the speed, and a run starts with this share of the
-  // animals, so the same land feeds that share of the animals. A cell holds as much as ever when grown, so a big animal
-  // feeds off it as it would at full scale; it is the regrowth that is short)
-  const SC = S.scale > 0 ? S.scale : 1, HOW = S.scaleBy || 'growth', SG = HOW === 'plants' ? 1 : HOW === 'both' ? Math.sqrt(SC) : SC, SP = HOW === 'plants' ? SC : HOW === 'both' ? Math.sqrt(SC) : 1;
+  // (THE SCALE, round six: the same land feeds this share of the animals. Its plants hold less and grow back slower, each by
+  // the square root of the scale (at a quarter: half as much in a grown patch, regrowing at half the speed), and a run
+  // starts with this share of each kind's usual numbers. Measured against the other two ways (scaleBy 'growth': only the
+  // regrowth, all of it; 'plants': only how much a patch holds): at a twelfth, regrowth alone left plant eaters starving
+  // by patches too slow to come back, and thin patches alone starved the big ones, whose mouthfuls emptied them)
+  const SC = S.scale > 0 ? S.scale : 1, HOW = S.scaleBy || 'both', SG = HOW === 'plants' ? 1 : HOW === 'both' ? Math.sqrt(SC) : SC, SP = HOW === 'plants' ? SC : HOW === 'both' ? Math.sqrt(SC) : 1;
   const type = new Uint8Array(N), bank = new Uint8Array(N), fert = new Float32Array(N), forest = new Float32Array(N);
   const rs = seed * 7 + 3, p1 = hash2(1, 1, rs) * 6.283, p2 = hash2(2, 1, rs) * 6.283;
   const riverX = (y) => W * 0.5 + W * 0.10 * Math.sin(y / H * 5.2 + p1) + W * 0.04 * Math.sin(y / H * 13 + p2);

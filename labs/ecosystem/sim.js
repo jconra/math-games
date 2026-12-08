@@ -12,10 +12,21 @@ import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=12';
 import { healthDay } from './health.js?v=12';
 import { yearly } from './lineage.js?v=12';
 import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=12';
+import { placeBreeding, breedingDay } from './breeding.js?v=12';
 
 export const SAMPLE = 20;   // steps between the charts' samples: twice a day
 const GROW = 8;             // plants regrow every this many steps: five times a day
 
+// (once a day: each kind's numbers against its usual numbers at this scale, for the balancing hands: `few` 0 at or above its
+// usual numbers, rising to 1 as it nears none; and the chance a hatchling is male, leaning to the sex its grown are short of)
+export function usualOf(sim, k) { const sp = SPECIES[k]; return Math.max(1, (sp.usual || sp.start) * sim.world.scale * sim.S.world.w * sim.S.world.h / 16000); }
+function countKinds(sim) {
+  const n = SPECIES.length; if (!sim.kindN) { sim.kindN = new Int32Array(n); sim.few = new Float32Array(n); sim.pMale = new Float32Array(n).fill(0.5); }
+  const N = sim.kindN, M = new Int32Array(n), F = new Int32Array(n); N.fill(0);
+  for (const a of sim.animals) { N[a.k]++; if (a.grow >= 1) { if (a.sex) F[a.k]++; else M[a.k]++; } }
+  const hs = sim.T.handSexes || 0;
+  for (let k = 0; k < n; k++) { sim.few[k] = Math.max(0, 1 - N[k] / usualOf(sim, k)); sim.pMale[k] = hs > 0 && M[k] + F[k] > 0 ? Math.max(0.15, Math.min(0.85, 0.5 + 0.5 * hs * (F[k] - M[k]) / (F[k] + M[k]))) : 0.5; }
+}
 export function makeSim(over) {
   const S = settingsWith(over), seed = S.seed | 0;
   const sim = {
@@ -62,7 +73,7 @@ export function makeSim(over) {
     if (t % 4 === 0) sim.world.fadeScent(Math.pow(0.5, 4 / (sim.T.scentHalf / 24 * TPD) * (1 + sim.T.scentRain * sim.world.wetNow)));
     stepAnimals(sim);
     if (t % TPD === TPD - 1) healthDay(sim);
-    if (t % TPD === 0) { groundsDay(sim); sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
+    if (t % TPD === 0) { groundsDay(sim); breedingDay(sim); countKinds(sim); sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
     if (t % HERD_EVERY === HERD_EVERY - 1) watchHerds(sim);
     if (t % TPY === TPY - 1) { yearly(sim); logYear(sim); }
     if (t % SAMPLE === 0) sim.sample();
@@ -70,6 +81,8 @@ export function makeSim(over) {
   };
   makeGrid(sim); rates(sim);
   populate(sim);
+  sim.breeding = placeBreeding(sim);   // (round six: each kind's breeding grounds, chosen from the land; used only with the switch on)
+  countKinds(sim);
   // (the run log follows the kinds the run starts with)
   for (let k = 0; k < SPECIES.length; k++) sim.tally.push(makeTally());
   sim.log.kinds = sim.lines.map((l) => l.k); sim.log.cols = logColumns(sim.log.kinds);

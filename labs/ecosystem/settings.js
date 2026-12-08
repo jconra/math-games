@@ -31,7 +31,7 @@ export const CONTROLS = {
     ['genetics.spread', 'Starting spread', 0, 0.1, 0.005, 'How different the animals of a species are from one another when a run starts.', (v) => (+v).toFixed(3), true],
   ] },
   world: { label: 'The land', items: [
-    ['world.scale', 'Scale', 0.05, 1, 0.01, 'How many animals the land feeds, as a share of the full number (about 2,000 once settled). Eaten plants grow back at this share of the speed, and a run starts with this share of each kind (never fewer than 4), so at a quarter the land feeds about a quarter as many. A patch holds as much as ever when it has grown, so a big animal still fills up where it feeds; but every animal has fewer of its own kind, prey, mates and enemies round it.', pct, true],
+    ['world.scale', 'Scale', 0.05, 1, 0.01, 'How many animals the land feeds, as a share of the full number (about 2,300 once settled). The plants hold less and grow back slower (at a quarter: half as much in a grown patch, growing back at half the speed), and a run starts with this share of each kind\'s usual numbers (never fewer than 4). Every animal then has fewer of its own kind, prey, mates and enemies round it. A quarter (0.25) is about 600 animals; a twelfth (0.08) about 190, with about 8 tyrants.', pct, true],
     ['world.plants', 'Plants', 0.3, 3, 0.05, 'How much the land can grow. This is the limit on everything: plant eaters can only grow as far as the plants feed them, and hunters only as far as the plant eaters do.', pct],
     ['world.growth', 'Regrowth', 0.3, 3, 0.05, 'How fast eaten plants grow back.', pct],
     ['world.waterBoost', 'Greener by water', 0, 2, 0.05, 'How much faster plants grow near the river, lakes and ponds.', pct],

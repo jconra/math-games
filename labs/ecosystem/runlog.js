@@ -46,7 +46,11 @@ export function makeTally() {
     // (round six: walk-by deaths, young and grown, what the dead animal was doing (food, water, standing its ground, else) and who struck it)
     walkBy: new Int32Array(2), walkWhat: new Int32Array(4), walkByFrom: new Int32Array(SPECIES.length),
     // (round six: danger weighed before setting out, kept clear of, warnings, and packs taking down big hunters)
-    avoidCarc: 0, avoidWater: 0, waitWater: 0, keepClear: 0, warnings: 0, warnStruck: 0, tdWeighed: 0, tdDeclined: 0, takedowns: 0, tdKills: 0, tdLost: 0 };
+    avoidCarc: 0, avoidWater: 0, waitWater: 0, keepClear: 0, warnings: 0, warnStruck: 0, tdWeighed: 0, tdDeclined: 0, takedowns: 0, tdKills: 0, tdLost: 0,
+    // (round six: breeding grounds)
+    toGround: 0, readyAtGround: 0, readyNoMaleAtGround: 0, matingsAtGround: 0, nestsAtGround: 0,
+    // (round six: deaths the balancing hand spared, by cause)
+    spared: new Int32Array(9) };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -107,7 +111,11 @@ export function logColumns(kinds) {
     ['kept_clear', 'Times an animal moved off from a danger that was not after it, having found itself too close (Danger whatever it is doing).'],
     ['warnings', 'Times an animal standing its ground began a show to warn something off (Warn before striking).'], ['warnings_struck', 'Of those, the times it went on to strike because the other kept coming at it, struck it, or hunted its young or herd.'],
     ['takedowns_weighed', 'Times a pack of three or more weighed taking down a big hunter on its own (A pack may take down a big hunter).'], ['takedowns_declined', 'Of those, the times it judged the cost too high and let it be.'],
-    ['takedowns', 'Takedowns of a big hunter a pack set out on.'], ['takedown_kills', 'Big hunters killed in a takedown.'], ['takedown_lost', 'Pack mates of this kind killed by the big hunter during a takedown.']);
+    ['takedowns', 'Takedowns of a big hunter a pack set out on.'], ['takedown_kills', 'Big hunters killed in a takedown.'], ['takedown_lost', 'Pack mates of this kind killed by the big hunter during a takedown.'],
+    ['went_to_breeding_ground', 'Times an animal set off for its kind\'s breeding ground (Breeding grounds).'],
+    ['ready_no_male_at_ground', 'Of the times a fed and ready female at her kind\'s breeding ground took stock, the share when no grown male was in reach of her senses.'],
+    ['matings_at_ground', 'Matings at the breeding ground.'], ['nests_at_ground', 'Clutches laid at the breeding ground.'],
+    ['spared', 'Deaths the balancing hand "Fewer means less death" spared in the year (all causes).'], ['spared_hunter', 'Of those, animals a hunter would have killed.'], ['spared_hunger', 'Of those, animals that would have starved.']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -141,6 +149,8 @@ export function logYear(sim) {
     row.push(Y.trips, Y.tripsFed, Y.tripsLeft, Y.trips ? r3(Y.tripPay / Y.trips) : 0, st.payN ? r3(st.pay / st.payN) : 0, Y.huntsOver, Y.huntsHungry, Y.droveOff, Y.drivenOff, Y.youngJoined, st.pack);
     row.push(Y.walkBy[0], Y.walkBy[1], Y.walkWhat[0], Y.walkWhat[1], Y.walkWhat[2], Y.walkWhat[3]); for (const p of kinds) row.push(Y.walkByFrom[p]);
     row.push(Y.avoidCarc, Y.avoidWater, Y.waitWater, Y.keepClear, Y.warnings, Y.warnStruck, Y.tdWeighed, Y.tdDeclined, Y.takedowns, Y.tdKills, Y.tdLost);
+    row.push(Y.toGround, Y.readyAtGround ? r3(Y.readyNoMaleAtGround / Y.readyAtGround) : 0, Y.matingsAtGround, Y.nestsAtGround);
+    row.push(Y.spared.reduce((s, v) => s + v, 0), Y.spared[3], Y.spared[1]);
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }
