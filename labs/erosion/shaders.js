@@ -215,6 +215,27 @@ export const BASE_COAST = BASE.replace(COAST_U, 'uIsland, uCoast, uSeaCliff, uDe
         float sd = length(w - ctr) / rad + 0.25 * fbm(w / (rad * 0.8), uSeed + 345u, 2, 0.5);
         m = max(m, uSeaCliff * (1.0 - smoothstep(0.75, 1.0, sd)) * smoothstep(0.03, 0.1, m0) * (1.0 - smoothstep(0.2, 0.3, m0))); } }`);
 
+// BASE_BEACH, for an island with beaches (uBeaches: how many, 1 to 3; the dinosaur island): BASE_COAST with stretches
+// of the coast where the land comes down low and gentle to the sea instead of ending in a cliff. Each beach is an arc of
+// the coast (uBeachLong: its share of the whole coast), spread evenly round it from a way the seed sets, a little back in a bay;
+// over it the ground is a strip of sand rising 3 in 100 (uBeachWide metres deep), then a coastal plain rising 8 in 100
+// until it meets the land as it was (uBeachBack: how far it may reach in), and off shore a sea bed falling 8 in 100. The
+// arc's ends blend into the cliffs either side: headlands. (Its own program: BASE and BASE_COAST are kept to the letter.)
+const BEACH_U = 'uIsland, uCoast, uSeaCliff, uDetail,', BEACH_R = '    float r = length(w) / (0.5 * uL * uCoast) + 0.35 * fbm(w / (uL * 0.22), uSeed + 333u, 4, 0.5);', BEACH_H = '    h = mix(-0.18 * uHeight, h + 0.02 * uHeight, m);';
+if (BASE_COAST.split(BEACH_U).length !== 2 || BASE_COAST.split(BEACH_R).length !== 2 || BASE_COAST.split(BEACH_H).length !== 2) throw new Error('BASE_BEACH: the coast pass is not as expected');
+export const BASE_BEACH = BASE_COAST.replace(BEACH_U, 'uIsland, uCoast, uSeaCliff, uDetail, uBeaches, uBeachLong, uBeachWide, uBeachBack,').replace(BEACH_R, BEACH_R + `
+    float bw = 0.0, ang = atan(w.y, w.x);
+    for (int k = 0; k < 3; k++) { if (float(k) >= uBeaches) break;
+      float a = 6.2831853 * (hash1(ivec2(0, 11), uSeed + 701u) + float(k) / min(3.0, uBeaches) + 0.12 * (hash1(ivec2(k, 11), uSeed + 701u) - 0.5)), hw = uBeachLong * 3.1415927 * (0.8 + 0.4 * hash1(ivec2(k, 12), uSeed + 702u));
+      float d = abs(mod(ang - a + 3.1415927, 6.2831853) - 3.1415927); bw = max(bw, 1.0 - smoothstep(hw * 0.55, hw, d)); }
+    r += 0.05 * bw;`).replace(BEACH_H, BEACH_H + `
+    if (bw > 0.0) {
+      float dIn = (0.887 - r) * 0.5 * uL * uCoast, top = uBeachWide * 0.03;
+      float hb = dIn < 0.0 ? max(-0.18 * uHeight, dIn * 0.08) : dIn < uBeachWide ? dIn * 0.03 : min(h, top + (dIn - uBeachWide) * 0.08);
+      hb = mix(hb, h, smoothstep(uBeachWide + uBeachBack * 0.7, uBeachWide + uBeachBack, dIn));
+      h = mix(h, hb, bw);
+    }`);
+
 // BASE_BLOCKS, for forms that break along their joints (uFormBlock, metres: the size of a block). The land is cut into
 // blocks with straight sides (the cells round scattered points), and every block takes the form's height at its own
 // middle: so a form's outline runs along block sides and turns at corners instead of round a drum, its ledges and tiers
@@ -787,6 +808,17 @@ void main() {
   if (depth > 0.0) { col = mix(col, col * vec3(0.55, 0.6, 0.55), smoothstep(0.0, 3.0, depth)); veg = 0.0; }
   o = vec4(clamp(col, 0.0, 1.0), veg);
 }`;
+
+// COLOUR_SAND (the dinosaur island's beaches, Lakes: "Sand"): COLOUR with sand laid over where the lakes stage found low
+// gentle shore (uSand, 0..1, soft at its edges, on into the shallows), mottled a little; nothing grows on it. (Its own
+// program: COLOUR is kept to the letter.)
+const SAND_U = 'uniform vec3 cScree, cSoil, cGrass, cPlain, cCap;', SAND_AT = '  // lake beds\n';
+if (COLOUR.split(SAND_U).length !== 2 || COLOUR.split(SAND_AT).length !== 2) throw new Error('COLOUR_SAND: the colour pass is not as expected');
+export const COLOUR_SAND = COLOUR.replace(SAND_U, SAND_U + ' uniform sampler2D uSand; uniform vec3 cSand;').replace(SAND_AT, `  // sand on the beaches (paler where it is dry, a little mottled), nothing growing on it
+  float sd = own(uSand, c).r;
+  if (sd > 0.0) { col = mix(col, cSand * (1.0 + uNoise * (0.08 * nz + 0.06 * big)), sd); veg *= 1.0 - sd; }
+` + SAND_AT);
+
 
 // STAGE 9, THE LIGHT (worked out once, not each frame): the ground's normal, the sun's shadow (each cell looks toward
 // the sun across the land) and how much of the sky each cell sees (ambient occlusion: the highest horizon in a ring of

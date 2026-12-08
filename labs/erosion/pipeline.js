@@ -8,9 +8,10 @@
 //   PL.boulders(S)         the boulders picked again from the fallen-rock map (their sliders need no new run)
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
-import * as SH from './shaders.js?v=9';
-import { FLORA_HEIGHT } from './presets.js?v=21';
+import * as SH from './shaders.js?v=10';
+import { FLORA_HEIGHT } from './presets.js?v=22';
 import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=5';
+import { distanceTo } from './landfile.js?v=1';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
 
@@ -19,7 +20,7 @@ const hex3 = (h) => { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 2
 export function makePipeline(G) {
   const gl = G.gl;
   const P = {
-    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), baseTiers: G.prog(SH.BASE_TIERS), baseBlocks: G.prog(SH.BASE_BLOCKS), baseCoast: G.prog(SH.BASE_COAST), height: G.prog(SH.HEIGHT), nospike: G.prog(SH.NOSPIKE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
+    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), baseTiers: G.prog(SH.BASE_TIERS), baseBlocks: G.prog(SH.BASE_BLOCKS), baseCoast: G.prog(SH.BASE_COAST), baseBeach: G.prog(SH.BASE_BEACH), colourSand: G.prog(SH.COLOUR_SAND), height: G.prog(SH.HEIGHT), nospike: G.prog(SH.NOSPIKE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
     dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
@@ -59,7 +60,8 @@ export function makePipeline(G) {
       uPlateau: s.on ? s.plateau : 0, uLevels: s.levels, uHigh: s.high, uSteep: s.steep, uBumps: s.on ? s.bumps : 0, uBumpSize: s.bumpSize, uOutlets: s.on ? (s.outlets || 0) : 0, uFloor: s.floor ?? 0.05,
       uForms: s.on && s.forms ? 1 : 0, uFormSize: s.formSize || 400, uFormCount: s.formCount ?? 0.5, uFormSpread: s.formSpread ?? 0.6, uFormSpires: s.formSpires ?? 0.3, uFormFloor: s.formFloor ?? 0.08,
       uFormStand: byWidth() ? 1 : 0, uFormTall: formTallShare(S), uCellFull: S.world / S.res,
-      uFormInside: s.formInside ? 1 : 0, uSeaCliff: s.seaCliff || 0, uFormBlock: s.formBlock || 0, uFormBroken: s.formBroken ?? 0.05, uFormLedge: s.formLedge || 0, uFormTiers: s.formTiers || 1, uFormHeights: s.formHeights || 0, uFormSkirt: s.formSkirt || 0, uSkirtTan: Math.tan(Math.min(60, Math.max(10, S.crumble.scree)) * Math.PI / 180) / Math.max(1, (1 - (s.formFloor ?? 0.08)) * S.height), uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35 };
+      uFormInside: s.formInside ? 1 : 0, uSeaCliff: s.seaCliff || 0, uFormBlock: s.formBlock || 0, uFormBroken: s.formBroken ?? 0.05, uFormLedge: s.formLedge || 0, uFormTiers: s.formTiers || 1, uFormHeights: s.formHeights || 0, uFormSkirt: s.formSkirt || 0, uSkirtTan: Math.tan(Math.min(60, Math.max(10, S.crumble.scree)) * Math.PI / 180) / Math.max(1, (1 - (s.formFloor ?? 0.08)) * S.height), uIsland: s.on && s.island ? 1 : 0, uCoast: s.coast, uDetail: s.on ? s.detail : 0.35,
+      uBeaches: s.beaches || 0, uBeachLong: s.beachLong ?? 0.12, uBeachWide: s.beachWide ?? 80, uBeachBack: s.beachBack ?? 600 };
   };
   const rockU = (n) => { const r = S.rock; return { ...common(n), uSeed: (r.seed ?? S.shapes.seed) >>> 0, uOn: r.on ? 1 : 0, uWobble: r.wobble, uWobbleSize: r.wobbleSize, uDip: Math.tan(Math.min(85, Math.max(0, r.dip)) * Math.PI / 180), uDipDir: r.dipDir * Math.PI / 180, uJoints: r.joints, uJointSize: r.jointSize, uPatch: r.patch || 0, uPatchSize: r.patchSize || 300 }; };
 
@@ -109,7 +111,7 @@ export function makePipeline(G) {
   }
   // (the shapes' pass: the plain one, or the one for forms kept clear of the map's edge or standing on skirts)
   // (and the one for forms that step down in tiers or differ in height)
-  const baseP = () => (!byWidth() ? (S.shapes.island && (S.shapes.seaCliff || 0) > 0 ? P.baseCoast : P.base) : (S.shapes.formBlock || 0) > 0 ? P.baseBlocks : (S.shapes.formTiers || 1) >= 2 || (S.shapes.formHeights || 0) > 0 ? P.baseTiers
+  const baseP = () => (!byWidth() ? (S.shapes.island && (S.shapes.beaches || 0) > 0 ? P.baseBeach : S.shapes.island && (S.shapes.seaCliff || 0) > 0 ? P.baseCoast : P.base) : (S.shapes.formBlock || 0) > 0 ? P.baseBlocks : (S.shapes.formTiers || 1) >= 2 || (S.shapes.formHeights || 0) > 0 ? P.baseTiers
     : S.shapes.formInside || (S.shapes.formSkirt || 0) > 0 || (S.shapes.formLedge || 0) > 0 ? P.baseWide : P.base);
   function* stage1() {
     G.run(baseP(), [K.base], baseU(K.n));
@@ -394,6 +396,57 @@ export function makePipeline(G) {
     // waterline up to the step's height is taken down to a shelf 2.2 m under water, and the sea bed within a cell or two
     // of the land is brought up to that shelf: the land ends in a low bank, the waterline is one clean line, and a band
     // of shallow water of one depth lies along it.
+    // SAND ON THE BEACHES ("Sand", an island). With beaches made by the shapes (Shapes: "Beaches"), the sea first lays
+    // each one again: on the beach's arc of the coast the ground near the water goes back to the clean slope of sand the
+    // shapes drew (the rivers and the rain had worn the low ground there into flats and pools), blending at the beach's
+    // back and at its two ends into the land as it was. Then sand is laid on that beach and the shallows off it. Without
+    // beaches made by the shapes: any low gentle shore is sand. Before the wave-cut step, which leaves the sand as it is.
+    const sandOn = sea != null && R.on && !!R.sand;
+    K.sandMask = null; let built = 0;
+    if (sandOn) {
+      const top = sea + (R.sandTop ?? 4), deep = Math.max(3 * cell, S.shapes.beachWide ?? 80), arcs = S.shapes.on && (S.shapes.beaches || 0) > 0;
+      // (the sea: under its level and joined to the map's edge; how far each land cell is from it, and each sea cell from land)
+      const seaM = seaOf(hgt, N, sea);
+      const landM = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) landM[i] = 1 - seaM[i];
+      const dLand = distanceTo(seaM, N, cell), dWater = distanceTo(landM, N, cell);
+      const bwOf = new Float32Array(N * N).fill(1);
+      if (arcs) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) bwOf[y * N + x] = beachWeight(S, (x + 0.5) * cell - S.world / 2, (y + 0.5) * cell - S.world / 2);
+      // (the beach is the one the shapes drew (stage 1, BASE_BEACH): its waterline one clean curve and its slope of sand,
+      // as they were before the rivers and the rain worked over the low ground. Within the beach's depth of that waterline
+      // and a third again, and 150 m out to sea, the ground goes back to it; behind, it blends into the land as the stages
+      // left it.)
+      if (arcs) {
+        const B0 = G.read(K.base), hb = new Float32Array(N * N), sB = new Uint8Array(N * N), lB = new Uint8Array(N * N);
+        for (let i = 0; i < N * N; i++) { hb[i] = B0[i * 4]; sB[i] = hb[i] < sea ? 1 : 0; lB[i] = 1 - sB[i]; }
+        const dl = distanceTo(sB, N, cell), dw = distanceTo(lB, N, cell);
+        for (let i = 0; i < N * N; i++) {
+          const bw = bwOf[i]; if (bw <= 0) continue;
+          const d = sB[i] ? -dw[i] : dl[i]; if (d < -150 || d > deep * 2.2) continue;
+          const fade = d >= 0 ? 1 - smoothstep(deep * 1.3, deep * 2.2, d) : 1 - smoothstep(100, 150, -d), h = hgt[i], to = h + (hb[i] - h) * bw * fade;
+          if (Math.abs(to - h) < 1e-3) continue;
+          if (to > h) px[i * 4 + 1] += to - h; else { const cut = h - to, es = Math.min(px[i * 4 + 1], cut); px[i * 4 + 1] -= es; px[i * 4] -= cut - es; }
+          hgt[i] = px[i * 4] + px[i * 4 + 1]; built++;
+        }
+      }
+      if (built) { seaM.set(seaOf(hgt, N, sea));
+        for (let i = 0; i < N * N; i++) landM[i] = 1 - seaM[i];
+        dLand.set(distanceTo(seaM, N, cell)); dWater.set(distanceTo(landM, N, cell)); }
+      // the sand: on the beaches (or any low gentle shore) up to "Sand up to", and the shallows off it to 3 m deep
+      const m = new Float32Array(N * N), reach = arcs ? deep * 1.15 : Math.max(2 * cell, deep * 1.3);
+      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x, h = hgt[i], bw = bwOf[i];
+        if (bw < 0.5) continue;
+        if (!seaM[i]) { const sl = Math.hypot(hgt[i + 1] - hgt[i - 1], hgt[i + N] - hgt[i - N]) / (2 * cell);
+          if (dLand[i] <= reach) m[i] = (1 - smoothstep(0.2, 0.3, sl)) * (1 - smoothstep(top - 0.5, top + 1.5, h)) * (1 - smoothstep(reach * 0.75, reach, dLand[i])); }
+        else m[i] = (1 - smoothstep(1.5, 3, sea - h)) * (1 - smoothstep(12, 30, dWater[i])); }
+      // (the shallows only off sand above the water)
+      const dry = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) dry[i] = !seaM[i] && m[i] > 0.5 ? 1 : 0;
+      const dBeach = distanceTo(dry, N, cell);
+      for (let i = 0; i < N * N; i++) if (seaM[i]) m[i] *= 1 - smoothstep(12, 30, dBeach[i]);
+      // (a soft edge: blurred once, three cells across)
+      const b = new Float32Array(N * N);
+      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; b[i] = (4 * m[i] + m[i - 1] + m[i + 1] + m[i - N] + m[i + N]) / 8; }
+      K.sandMask = b;
+    }
     let stepped = 0;
     const WS = sea != null ? R.waveStep || 0 : 0;
     if (WS > 0) {
@@ -403,7 +456,7 @@ export function makePipeline(G) {
       for (let pass = 0; pass < Math.max(1, Math.round(5 / cell)); pass++) { const src = near.slice();
         for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (!src[i] && (src[i - 1] || src[i + 1] || src[i - N] || src[i + N])) near[i] = 1; } }
       for (let i = 0; i < N * N; i++) {
-        if (land[i]) continue;
+        if (land[i] || (K.sandMask && K.sandMask[i] > 0.3)) continue;
         const h = hgt[i], to = h > shelf ? shelf : near[i] ? shelf - 0.02 * (shelf - h) : h;
         if (to === h) continue;
         if (to < h) { const cut = h - to, es = Math.min(px[i * 4 + 1], cut); px[i * 4 + 1] -= es; px[i * 4] -= cut - es; } else px[i * 4] += to - h;
@@ -437,11 +490,63 @@ export function makePipeline(G) {
         else if (fill > 0 && part.length < minCells) for (const c of part) { px[c * 4 + 1] += fill * (fd.W[c] - hgt[c]); silted++; }
       }
     }
-    if (silted || stepped) G.upload(K.s7, px); else G.copy(K.s6, K.s7);
+    // RIVERS AS WATER ("Rivers as water"): wherever at least "Smallest river" of land drains through a cell (the lab's own
+    // water count, the same that greens the floors), on land outside the lakes, a river: water over its bed, deeper and
+    // wider the more land drains through (one cell across at the smallest; three when four times that; five when
+    // sixteen). Each river runs on down to the sea or a lake. K.riverMask is kept for the bake whether shown or not.
+    { const thr = Math.max(cell * cell * 4, (R.riverArea ?? 0.25) * 1e6), rv = new Uint8Array(N * N), lvl = new Float32Array(N * N).fill(-1e6);
+      for (let i = 0; i < N * N; i++) {
+        const A = fd.A[i]; if (A < thr || lake[i] > -1e5 || (sea != null && hgt[i] < sea)) continue;
+        const k = Math.log2(A / thr), depth = 0.6 + 0.35 * Math.min(4, k), r = k >= 4 ? 2 : k >= 2 ? 1 : 0, x = i % N, y = (i / N) | 0, wl = hgt[i] + depth;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dy * dy > r * r + 1) continue; const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+          const q = yy * N + xx; if (lake[q] > -1e5 || (sea != null && hgt[q] < sea)) continue;
+          if (q === i || wl > hgt[q] + 0.15) { rv[q] = 1; lvl[q] = Math.max(lvl[q], q === i ? wl : Math.min(wl, hgt[q] + depth)); } }
+      }
+      K.riverMask = rv; K.riverLvl = lvl; K.riverThr = thr;
+      // SPRINGS ("Springs"): every stretch of ground a big animal can walk (gentler than 30 degrees, joined), of 2 hectares
+      // or more, with no river, pond or lake on it or beside it, gets a spring: a small pool 1 m deep, about 12 m across,
+      // where its water gathers most (a high plateau ringed by cliffs, a bench, a ridge between gorges). So nothing that can
+      // walk there is cut off from a drink. K.springs keeps where they are.
+      K.springs = [];
+      if (R.on && R.springs) {
+        const tw = Math.tan(30 * Math.PI / 180), walk = new Uint8Array(N * N), wet = new Uint8Array(N * N), comp = new Int32Array(N * N).fill(-1), st = new Int32Array(N * N), inSea = sea != null ? seaOf(hgt, N, sea) : null;
+        for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x;
+          // (fresh water only: the sea does not count)
+          wet[i] = (lake[i] > -1e5 && !(inSea && inSea[i])) || rv[i] ? 1 : 0;
+          if (!wet[i] && !(inSea && inSea[i]) && !(lake[i] > -1e5)) walk[i] = Math.hypot(hgt[i + 1] - hgt[i - 1], hgt[i + N] - hgt[i - N]) / (2 * cell) <= tw ? 1 : 0; }
+        const minCells = Math.round(20000 / (cell * cell));
+        for (let s0 = 0; s0 < N * N; s0++) {
+          if (!walk[s0] || comp[s0] >= 0) continue;
+          let sp = 0, size = 0, touches = false, best = s0; st[sp++] = s0; comp[s0] = s0;
+          while (sp) { const c = st[--sp], x = c % N, y = (c / N) | 0; size++; if (fd.A[c] > fd.A[best]) best = c;
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; const q = yy * N + xx;
+              if (wet[q]) touches = true; else if (walk[q] && comp[q] < 0) { comp[q] = s0; st[sp++] = q; } } }
+          if (touches || size < minCells) continue;
+          const bx = best % N, by = (best / N) | 0, lv = hgt[best] + 1, r = Math.max(1, Math.round(6 / cell));
+          for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) { if (dx * dx + dy * dy > (r + 0.5) * (r + 0.5)) continue; const xx = bx + dx, yy = by + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+            const q = yy * N + xx; if (comp[q] !== s0) continue;
+            // (the pool dug where the ground stands higher than its water)
+            const to = Math.min(hgt[q], lv - 0.3 - 0.7 * (1 - Math.hypot(dx, dy) / (r + 0.5))); if (to < hgt[q]) { const cut = hgt[q] - to, es = Math.min(px[q * 4 + 1], cut); px[q * 4 + 1] -= es; px[q * 4] -= cut - es; hgt[q] = to; stepped++; }
+            lake[q] = lv; }
+          K.springs.push((bx + 0.5) * cell - S.world / 2, (by + 0.5) * cell - S.world / 2);
+        }
+      }
+      K.lakeLvl = Float32Array.from(lake);
+    }
+    if (silted || stepped || built) G.upload(K.s7, px); else G.copy(K.s6, K.s7);
     // (the finished heights kept: the rough-rock mesh on steep faces is cut from them, and bushes take root on them)
     { const h7 = K.hgt7 && K.hgt7.length === N * N ? K.hgt7 : new Float32Array(N * N); for (let i = 0; i < N * N; i++) h7[i] = px[i * 4] + px[i * 4 + 1]; K.hgt7 = h7; K.hgt7v = (K.hgt7v || 0) + 1; }
     K.silted = silted;
     G.upload(K.lake, lake);
+    // (the water and sand painted on the ground: red the sand, green the rivers, each soft at its edge; a river is painted
+    // over its bed as running water, never raised as a flat sheet, so it follows the ground down the slopes)
+    K.riverOn = !!(R.on && R.rivers && K.riverMask);
+    if (K.sandMask || K.riverOn) { if (!K.sandTex || K.sandTex.w !== N) { if (K.sandTex) G.free(K.sandTex); K.sandTex = G.tex(N, N, 'rgba8', { linear: true }); }
+      const sb = new Uint8Array(N * N * 4), rv = K.riverMask;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x;
+        if (K.sandMask) sb[i * 4] = Math.round(Math.min(1, K.sandMask[i]) * 255);
+        if (K.riverOn) { let r = rv[i] ? 1 : 0; if (!r && x > 0 && y > 0 && x < N - 1 && y < N - 1) r = 0.35 * Math.max(rv[i - 1], rv[i + 1], rv[i - N], rv[i + N]); sb[i * 4 + 1] = Math.round(r * 255); } }
+      G.upload(K.sandTex, sb); }
     K.lakeShare = wetCells / (N * N);
     yield N * N * 30;
   }
@@ -456,7 +561,8 @@ export function makePipeline(G) {
     // (the rock colours are stage-8 controls, but their table is made in stage 2: made again here from the same settings,
     // so a colour change shows at once instead of waiting for something to re-run stage 2)
     K.bands = bands(); lutUpload(K.bands);
-    G.run(P.colour, [K.alb], colourU(K.s7, false));
+    const sandy = !!(K.sandMask && K.sandTex);
+    G.run(sandy ? P.colourSand : P.colour, [K.alb], sandy ? { ...colourU(K.s7, false), uSand: K.sandTex, cSand: hex3(S.colour.sand || '#d8c49c') } : colourU(K.s7, false));
     K.vegPx = G.read(K.alb);
     pickTrees();
     yield K.n * K.n * 12;
@@ -499,6 +605,10 @@ export function makePipeline(G) {
       const hh = FLORA_HEIGHT[kinds[k]] || [2, 5];
       return [(hh[0] + (hh[1] - hh[0]) * hash(i, j, 42) ** 1.5) * (kinds[k] === 'juniper' ? 0.55 + 0.45 * v : 1), k + 16 * Math.floor(hash(i, j, 17) * 60) + hash(i, j, 43)];
     };
+    // (with rivers as water: no tree in a river or within about 8 m of it, so the rivers show as lanes through the forest)
+    let RB = null;
+    if (S.lakes.on && S.lakes.rivers && K.riverMask && K.riverMask.length === N * N) { const r = Math.max(1, Math.round(8 / cell)); RB = new Uint8Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (K.riverMask[y * N + x]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < N && yy < N && dx * dx + dy * dy <= r * r + 1) RB[yy * N + xx] = 1; } }
     for (let j = 0; j < N; j += sp) for (let i = 0; i < N; i += sp) {
       const x = Math.min(N - 1, i + Math.floor(hash(i, j, 11) * sp)), y = Math.min(N - 1, j + Math.floor(hash(i, j, 12) * sp));
       if (SC > 0) {
@@ -514,6 +624,7 @@ export function makePipeline(G) {
       const v = V[(y * N + x) * 4 + 3] / 255; if (v < 0.08) continue;
       if (hash(i, j, 13) > v * 1.6) continue;
       if (kinds.length && HH && HH[y * N + x] < seaL + 1.2) continue;          // (nothing stands in the sea)
+      if ((K.sandMask && K.sandMask.length === N * N && K.sandMask[y * N + x] > 0.4) || (RB && RB[y * N + x])) continue;   // (nor on the sand, nor in a river or on its banks)
       if (kinds.length) { const [sz, kd] = floraAt(i, j, x, y); out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, sz, kd); }
       else out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, T.treeSize * (0.45 + 0.8 * hash(i, j, 16)), hash(i, j, 17) * 1000);
       if (out.length >= most * 4) break;
@@ -557,7 +668,7 @@ export function makePipeline(G) {
       const sq = Math.max(1, Math.round(4.5 / cell));
       for (let j = sq; j < N - sq && out.length < most * 4; j += sq) for (let i = sq; i < N - sq; i += sq) {
         const x = i + Math.floor(hash(i, j, 32) * sq), y = j + Math.floor(hash(i, j, 33) * sq), c = y * N + x, s = slopeAt(c);
-        if (s < 0.7 || H7[c] < seaL + 1.5) continue;
+        if (s < 0.7 || H7[c] < seaL + 1.5 || (RB && RB[c])) continue;
         const inside = insideAt(x, y, s);
         if (inside <= 0) continue;
         const edge = Math.min(1, inside / 0.09); if (hash(i, j, 39) > 0.3 + 0.7 * edge) continue;
@@ -625,7 +736,7 @@ export function makePipeline(G) {
     stop() { it = null; live = null; version++; },
     out() {
       if (live) return { land: live.land, n: live.n, baked: false, live };
-      return { hgt: K.hgt7, hgtV: K.hgt7v, land: K.s7, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, cover: K.coverOn ? K.cover : null, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
+      return { sand: K.sandMask || K.riverOn ? K.sandTex : null, sandOn: !!K.sandMask, riverOn: !!K.riverOn, hgt: K.hgt7, hgtV: K.hgt7v, land: K.s7, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, cover: K.coverOn ? K.cover : null, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
     },
     // the land as stage 1 left it, with its own colour and light (the before of the before/after)
     before() {
@@ -657,6 +768,31 @@ export function makePipeline(G) {
   };
 }
 
+// THE SEA: the cells under its level joined to the map's edge (a hollow under sea level inland is not the sea)
+function seaOf(h, N, sea) {
+  const m = new Uint8Array(N * N), st = new Int32Array(N * N); let sp = 0;
+  for (let i = 0; i < N; i++) for (const c of [i, (N - 1) * N + i, i * N, i * N + N - 1]) if (!m[c] && h[c] < sea) { m[c] = 1; st[sp++] = c; }
+  while (sp) { const c = st[--sp], x = c % N, y = (c / N) | 0;
+    if (x > 0 && !m[c - 1] && h[c - 1] < sea) { m[c - 1] = 1; st[sp++] = c - 1; } if (x < N - 1 && !m[c + 1] && h[c + 1] < sea) { m[c + 1] = 1; st[sp++] = c + 1; }
+    if (y > 0 && !m[c - N] && h[c - N] < sea) { m[c - N] = 1; st[sp++] = c - N; } if (y < N - 1 && !m[c + N] && h[c + N] < sea) { m[c + N] = 1; st[sp++] = c + N; } }
+  return m;
+}
+// THE BEACHES' ARCS (BASE_BEACH in shaders.js, the same numbers): how much a point (x, z metres from the middle) lies
+// on one of the island's beaches, 0..1. hash1 is the shaders' own hash, to the bit.
+const pcg1 = (x, y) => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; y = (Math.imul(y, 1664525) + 1013904223) >>> 0;
+  x = (x + Math.imul(y, 1664525)) >>> 0; y = (y + Math.imul(x, 1664525)) >>> 0; x = (x ^ (x >>> 16)) >>> 0; y = (y ^ (y >>> 16)) >>> 0;
+  x = (x + Math.imul(y, 1664525)) >>> 0; y = (y + Math.imul(x, 1664525)) >>> 0; return (x ^ (x >>> 16)) >>> 0; };
+export const hash1 = (px, py, s) => pcg1((px ^ Math.imul(s, 0x9E3779B9)) >>> 0, (py ^ ((Math.imul(s, 0x85EBCA6B) + 0x6A09E667) >>> 0)) >>> 0) / 4294967295;
+export function beachWeight(S, x, z) {
+  const seed = S.shapes.seed >>> 0, ang = Math.atan2(z, x); let bw = 0;
+  for (let k = 0; k < Math.min(3, S.shapes.beaches || 0); k++) {
+    const a = 6.2831853 * (hash1(0, 11, (seed + 701) >>> 0) + k / Math.min(3, S.shapes.beaches) + 0.12 * (hash1(k, 11, (seed + 701) >>> 0) - 0.5)), hw = (S.shapes.beachLong ?? 0.12) * Math.PI * (0.8 + 0.4 * hash1(k, 12, (seed + 702) >>> 0));
+    const d = Math.abs(((ang - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+    bw = Math.max(bw, 1 - smoothstep(hw * 0.55, hw, d));
+  }
+  return bw;
+}
+const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // 32-bit floats to 16-bit (for the half-float band table)
 const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
 export function toHalf(a) {
