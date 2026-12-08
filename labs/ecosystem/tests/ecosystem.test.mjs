@@ -177,7 +177,8 @@ test('what a slow grower pays: longer growing up; what a real body does: fastest
 // ---------------------------------------------------------------- behaviour ----
 // a small empty land (one lake, no river) to stage scenes on, and animals put where the scene needs them
 const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false }]));
-const stage = (over = {}) => makeSim({ seed: 9, species: nobody, ...over, world: { w: 96, river: false, lakes: 1, ponds: 0, seasons: 0, ...(over.world || {}) } });
+// (scenes are staged with no breeding season, so a female is ready whenever she is fed: a scene that needs the season says so)
+const stage = (over = {}) => makeSim({ seed: 9, species: nobody, ...over, costs: { breedSeason: 0, ...(over.costs || {}) }, world: { w: 96, river: false, lakes: 1, ponds: 0, seasons: 0, ...(over.world || {}) } });
 function put(sim, id, x, y, grow = 1, tweak) {
   const k = kindIndex(id); let lin = sim.lines.findIndex((l) => l.k === k); if (lin < 0) lin = sim.addLine(k, -1);
   const g = genesOf(SPECIES[k]); if (tweak && tweak.genes) for (const key in tweak.genes) g[G[key]] = tweak.genes[key];
@@ -461,7 +462,7 @@ test('a hungry hunter that has lain down sleeps until it is rested, and so gets 
   const rise = (costs) => { const sim = stage({ costs: costs || {} }), [x, y] = landSpot(sim, 9), a = put(sim, 'tyrant', x, y, 1, { set: { tired: 1.0, state: 5 } }); a.energy = a.eMax * 0.2; a.water = 1;
     sim.tick = 12;   // (broad day: it is not its dark hours that keep it down)
     const n = run(sim, 40, () => a.state !== 5); return { steps: n, tired: a.tired }; };
-  const rested = rise({ hungerHunt: 0 }), early = rise({ restedToRise: 1.3, hungerHunt: 0 }), driven = rise();
+  const rested = rise({ hungerHunt: 0 }), early = rise({ restedToRise: 1.3, hungerHunt: 0 }), driven = rise({ hungerHunt: 1 });
   assert.ok(rested.tired <= 0.15, 'it got up rested: ' + rested.tired.toFixed(2));
   assert.ok(driven.tired > rested.tired && driven.tired < 0.85, 'with hunger driving the hunt a starving one gets up sooner, still fit to hunt: ' + driven.tired.toFixed(2));
   assert.ok(early.tired > rested.tired + 0.3, 'without the rule hunger got it up still tired: ' + early.tired.toFixed(2));
@@ -910,4 +911,98 @@ test('bigger hunters take a kill: a tyrant that would turn on a raptor coming to
     return { fought, driven }; };
   const on = scene({ killRatio: 0.5 }), off = scene({ killRatio: 0 });
   assert.ok(on.driven && !on.fought, 'with the rule the raptor was driven off without a fight'); assert.ok(off.fought && !off.driven, 'without it the young tyrant turned on it');
+});
+
+// ---------------------------------------------------------------- round six ----
+import { placeBreeding, GROUND_R } from '../breeding.js?v=12';
+import { nameOf, storyLines, EV } from '../story.js?v=12';
+import { usualOf } from '../sim.js?v=12';
+test('the scale: at a quarter a run starts with about a quarter of each kind\'s usual numbers and its patches hold half; at full scale the start is as before', () => {
+  const q = makeSim({ seed: 4, world: { scale: 0.25 } }), f = makeSim({ seed: 4 });
+  const count = (sim, id) => sim.animals.filter((a) => a.k === kindIndex(id)).length;
+  for (const sp of SPECIES.filter((s) => s.on)) { assert.equal(count(f, sp.id), sp.start, sp.id + ' at full scale starts as before'); assert.equal(count(q, sp.id), Math.max(4, Math.round(sp.usual * 0.25)), sp.id + ' at a quarter'); }
+  assert.equal(q.world.plantScale, 0.5); assert.equal(f.world.plantScale, 1);
+  assert.ok(Math.abs(usualOf(q, kindIndex('tyrant')) - 101 * 0.25) < 1e-9);
+});
+test('warn before striking: a young tyrant turns on a raptor walking past and strikes it; with the rule it makes a show instead and does not strike it', () => {
+  const scene = (warnFirst) => { const sim = stage({ costs: { warnFirst } }), [x, y] = landSpot(sim, 6);
+    const rex = put(sim, 'tyrant', x, y, 0.3, { genes: { boldness: 0.9 } }), rap = put(sim, 'raptor', x + 0.5, y + 3);
+    rex.energy = rex.eMax; rap.energy = rap.eMax * 0.8; rex.water = rap.water = 1; rex.tired = rap.tired = 0; sim.tick = 12; rex.thinkAt = sim.tick;
+    let struck = false; run(sim, 16, () => { rex.water = rap.water = 1; rap.state = 1; rap.thinkAt = 1e9; rap.x = x + 0.5 + (sim.tick - 12) * 0.6; rap.y = y + 3; rap.vx = 0.6; rap.vy = 0; rap.v = 0.6; if (rap.hitBy === rex) struck = true; return false; });
+    return { struck, warned: sim.tally[rex.k].warnings }; };
+  const off = scene(0), on = scene(1);
+  assert.ok(off.struck, 'without the rule the raptor walking by was struck');
+  assert.ok(!on.struck && on.warned >= 1, 'with it the tyrant warned (' + on.warned + ') and did not strike');
+});
+test('warn before striking: an animal still strikes at once one that is hunting it', () => {
+  const sim = stage({ costs: { warnFirst: 1 } }), [x, y] = landSpot(sim, 6), rex = put(sim, 'tyrant', x, y, 0.3, { genes: { boldness: 0.9 } }), rap = put(sim, 'raptor', x - 5, y);
+  rex.energy = rex.eMax; rex.water = rap.water = 1; sim.tick = 12; rex.thinkAt = sim.tick;
+  let struck = false; run(sim, 12, () => { rap.state = 8; rap.target = rex; rap.thinkAt = 1e9; rap.nextStrike = 1e9; rap.x = x - 5; rap.y = y; if (rap.hitBy === rex) struck = true; return struck; });
+  assert.ok(struck, 'the raptor hunting it was struck');
+});
+test('weigh danger before setting out: a hungry raptor passes over the near carcass with a tyrant feeding at it for a farther one; with the rule off it goes to the near one', () => {
+  const scene = (costs) => { const sim = stage({ costs }), [x, y] = landSpot(sim, 6);
+    const near = { x: x + 60, y, bank: 0, meat: 2000, kg0: 2000, lin: 0, k: 0, born: sim.tick, sick: false, len: 4, by: -1, open: true }, far = { ...near, x: x - 140 };
+    sim.carcasses.push(near, far);
+    const rap = put(sim, 'raptor', x, y), rex = put(sim, 'tyrant', x + 64, y); near.bank = far.bank = rap.bank;
+    rex.state = 10; rex.food = near; rex.energy = rex.eMax * 0.5; rex.thinkAt = 1e9; rap.energy = rap.eMax * 0.6; rap.water = 1; rap.tired = 0; sim.tick = 12; rap.thinkAt = sim.tick;
+    run(sim, 3, () => rap.food !== null); return { food: rap.food === near ? 'near' : rap.food === far ? 'far' : 'none', why: rap.why, n: sim.tally[rap.k].avoidCarc }; };
+  const off = scene({}), on = scene({ dangerAlways: 1, dangerAhead: 1 });
+  assert.equal(off.food, 'near', 'without the rules it heads for the near one');
+  assert.ok(on.food === 'far' && on.why === 46 && on.n === 1, 'with them it goes elsewhere: ' + JSON.stringify(on));
+});
+test('a pack may take down a big hunter: five hungry raptors choose to take down a young tyrant on its own; with its mother by it, or with the rule off, they do not', () => {
+  const scene = (costs, mother) => { const sim = stage({ costs }), [x, y] = landSpot(sim, 6), pack = [];
+    for (let i = 0; i < 5; i++) { const r = put(sim, 'raptor', x + (i % 3) * 8, y + Math.floor(i / 3) * 8); r.energy = r.eMax * 0.35; r.water = 1; r.tired = 0; r.wind = 1; pack.push(r); }
+    const kid = put(sim, 'tyrant', x + 90, y, 0.22); kid.energy = kid.eMax; kid.water = 1; kid.thinkAt = 1e9; kid.state = 5;
+    if (mother) { const m = put(sim, 'tyrant', x + 100, y + 10); kid.momRef = m; m.dependents = 1; m.thinkAt = 1e9; m.state = 5; m.energy = m.eMax; }
+    sim.tick = 12; for (const r of pack) r.thinkAt = sim.tick;
+    let chosen = false; run(sim, 12, () => { for (const r of pack) { r.water = 1; if (r.why === 50 && r.target === kid) chosen = true; } return chosen; });
+    return { chosen, joined: pack.filter((r) => r.target === kid).length, weighed: sim.tally[pack[0].k].tdWeighed }; };
+  const on = scene({ takeDown: 1 }), withMom = scene({ takeDown: 1 }, true), off = scene({});
+  assert.ok(on.chosen && on.joined >= 3, 'the pack chose to take it down and joined in: ' + JSON.stringify(on));
+  assert.ok(!withMom.chosen, 'not with its mother at hand');
+  assert.ok(!off.chosen && off.weighed === 0, 'with the rule off there is no chosen takedown');
+});
+test('breeding grounds: each kind gets a place on land by water that lasts the year; a ready female heads for hers and lays her eggs there; with the switch off she does neither', () => {
+  const scene = (breedGrounds) => { const sim = stage({ costs: { breedGrounds } }), [x, y] = landSpot(sim, 6);
+    const F = put(sim, 'runner', x, y, 1, { set: { sex: 1 } }); F.lastBred = -1e9; F.energy = F.eMax; F.water = 1; F.tired = 0;
+    sim.breeding = placeBreeding(sim); const g = sim.breeding[0];
+    const w = sim.world, c = w.cellAt(g.x, g.y); assert.equal(w.type[c], LAND); assert.ok(w.dry.d[c] >= 1.5 && w.dry.d[c] <= 8, 'by year-round water');
+    F.x = g.x + 400 > w.width - 20 ? g.x - 400 : g.x + 400; F.y = g.y; F.cell = w.cellAt(F.x, F.y); F.thinkAt = sim.tick;
+    run(sim, 8, () => { F.energy = F.eMax; F.water = 1; return false; });
+    const heading = F.why === 53;
+    // (a male at the ground: she mates there and lays there)
+    const M = put(sim, 'runner', g.x + 5, g.y, 1, { set: { sex: 0 } }); M.energy = M.eMax;
+    run(sim, TPD * 8, () => { for (const a of [F, M]) { a.energy = a.eMax; a.water = 1; a.health = 1; } return F.nest !== null; });
+    return { heading, laid: F.nest !== null, atGround: F.nest ? Math.hypot(F.nest.x - g.x, F.nest.y - g.y) <= GROUND_R : false }; };
+  const on = scene(1), off = scene(0);
+  assert.ok(on.heading, 'with the switch she heads for the breeding ground'); assert.ok(on.laid && on.atGround, 'and lays there');
+  assert.ok(!off.heading, 'without it she does not');
+});
+test('the balancing hands: a kind short of males hatches more males; a kind far below its usual numbers lays more eggs and is spared some deaths; all off by default', () => {
+  const sim = makeSim({ seed: 6, world: { scale: 0.25 }, costs: { handSexes: 1, handEggs: 1, handDeath: 1 } }), k = kindIndex('tyrant');
+  for (const a of sim.animals) if (a.k === k && a.grow >= 1) a.sex = 1;   // (no grown males)
+  for (let i = 0; i < TPD; i++) sim.step();
+  assert.ok(sim.pMale[k] > 0.8, 'all grown females: a hatchling is a male with ' + sim.pMale[k].toFixed(2));
+  sim.few[k] = 0.8; const a = sim.animals.find((b) => b.k === k); let spared = 0; for (let i = 0; i < 200; i++) { a.alive = true; die(sim, a, 1); if (a.alive) spared++; }
+  assert.ok(spared > 120 && spared < 190, 'at 80% short it was spared about 80 deaths in 100: ' + spared);
+  const plain = makeSim({ seed: 6, world: { scale: 0.25 } }); for (let i = 0; i < TPD; i++) plain.step();
+  assert.equal(plain.pMale[k], 0.5); const b = plain.animals.find((x) => x.k === k); die(plain, b, 1); assert.ok(!b.alive, 'with the hands off a death is a death');
+});
+test('walk-by deaths: a raptor killed by a tyrant that was not hunting it, while it was not hunting either, is counted; one caught on a hunt is not', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 6), rex = put(sim, 'tyrant', x, y), r1 = put(sim, 'raptor', x + 5, y), r2 = put(sim, 'raptor', x - 5, y), k = r1.k; sim.tick = 50;
+  const blowsTill = (b, state) => { for (let i = 0; i < 6 && b.alive; i++) { for (const a of [rex, r1, r2]) a.thinkAt = 1e9; rex.state = state; rex.target = b; rex.until = 1e9; b.state = 15; b.health = Math.min(b.health, 0.01); b.x = b === r1 ? x + 5 : x - 5; b.y = y; sim.step(); } };
+  blowsTill(r1, 9);
+  assert.ok(!r1.alive && sim.tally[k].walkBy[1] === 1, 'the walk-by death is counted');
+  blowsTill(r2, 8);
+  assert.ok(!r2.alive && sim.tally[k].walkBy[1] === 1, 'the one it was hunting is not');
+});
+test('life stories: names are the same every time; mating, laying and dying are told', () => {
+  assert.equal(nameOf(17), nameOf(17)); assert.notEqual(nameOf(17), nameOf(18)); assert.ok(!/undefined/.test(Array.from({ length: 500 }, (_, i) => nameOf(i + 1)).join('')));
+  const sim = stage(), [x, y] = landSpot(sim, 6), F = put(sim, 'runner', x, y, 1, { set: { sex: 1 } }), M = put(sim, 'runner', x + 3, y, 1, { set: { sex: 0 } });
+  F.lastBred = -1e9; F.state = 11; F.target = M; F.thinkAt = 1e9; F.energy = F.eMax; run(sim, 3);
+  assert.ok(F.story.some((e) => e[1] === EV.MATED && e[4] === M.id) && M.story.some((e) => e[1] === EV.MATED && e[4] === F.id), 'both remember the mating');
+  die(sim, M, 1); const L = storyLines(M.story, { kindName: () => 'runner', causes: CAUSES, when: () => 'now' });
+  assert.ok(/died of hunger/.test(L[L.length - 1]), L.join(' / '));
 });
