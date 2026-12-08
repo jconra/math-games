@@ -1203,14 +1203,16 @@ test('round eight, a smaller land for a handful: below a quarter the land shrink
   assert.equal(landSize(S(0.08, 0)).w, 160); assert.equal(landSize(S(0.25, 1)).w, 160); assert.equal(landSize(S(0.08, 1, true)).w, 160);
   const sim = makeSim({ seed: 3, world: { scale: 0.08 } }); assert.ok(sim.world.width < 2000 && sim.animals.length > 60 && sim.animals.length < 130, sim.world.width + ' wide, ' + sim.animals.length + ' animals');
 });
-import { WHY_STAND, WHY_BEHIND } from '../behaviour.js?v=14';
-test('round eight, tough dome-heads pay less: with both switches a dome-head burns less, runs faster and grows up sooner than with "fight back" alone, a hatchling most of all', () => {
-  const k = kindIndex('domehead'), mk = (domeLess) => makeSim({ seed: 6, costs: { domeTough: 1, domeLess } });
-  const pick = (sim, young) => sim.animals.find((a) => a.k === k && (young ? a.grow < 0.2 : a.grow >= 1));
-  const s1 = mk(1), s0 = mk(0), y1 = pick(s1, true), y0 = pick(s0, true), g1 = pick(s1, false), g0 = pick(s0, false);
-  assert.ok(y1.restStep < y0.restStep * 0.99 && y1.vtop > y0.vtop, 'the young pay less: ' + (y1.restStep / y0.restStep).toFixed(3));
-  assert.ok(g1.restStep < g0.restStep && g1.restStep / g0.restStep > y1.restStep / y0.restStep, 'the grown pay less, the young less still'); assert.equal(y1.strike, y0.strike, 'and are as tough');
-  assert.ok(y1.growSteps < y0.growSteps, 'and grow up sooner');
+import { WHY_STAND, WHY_BEHIND, WHY_NO_CHANCE, WHY_STAND_WITH } from '../behaviour.js?v=14';
+test('round eight, the dome comes in at puberty: at 1 a young dome-head has neither the dome nor its cost, a grown one both; at 2 the grown one runs as fast as without it and pays little food', () => {
+  const k = kindIndex('domehead'), mk = (costs) => makeSim({ seed: 6, costs: { domeTough: 1, ...costs } });
+  const pick = (sim, young) => sim.animals.find((a) => a.k === k && (young ? a.grow < 0.2 : a.grow >= 1 && sim.tick - a.born < 0.6 * a.lifeSteps));
+  const r7 = mk({ domeWay: 0 }), p1 = mk({ domeWay: 1 }), p2 = mk({ domeWay: 2 }), none = makeSim({ seed: 6, costs: { domeTough: 0 } });
+  const y7 = pick(r7, true), y1 = pick(p1, true), y0 = pick(none, true), g7 = pick(r7, false), g1 = pick(p1, false), g2 = pick(p2, false), g0 = pick(none, false);
+  assert.ok(Math.abs(y1.restStep / y0.restStep - 1) < 0.02 && y1.restStep < y7.restStep && y1.strike < y7.strike, 'the young: as without the dome');
+  assert.ok(Math.abs(g1.restStep / g7.restStep - 1) < 1e-9 && g1.strike === g7.strike, 'the grown: the dome and its full price');
+  assert.ok(g2.strike === g7.strike && g2.restStep < g7.restStep && g2.vtop > g7.vtop, 'at 2: the dome, cheap and no slower');
+  assert.ok(Math.abs(g2.vtop / g0.vtop - 1) < 0.1, 'about as fast as one without the dome');
 });
 test('round eight, mothers stand at the young one\'s side: a hunter after her young: she goes to its side and stands facing the hunter, it keeps behind her; at 0 she does not', () => {
   const scene = (standBy) => { const sim = stage({ costs: { standBy } }), [x, y] = landSpot(sim, 6); sim.tick = 10;
@@ -1220,4 +1222,15 @@ test('round eight, mothers stand at the young one\'s side: a hunter after her yo
   const on = scene(1), off = scene(0);
   assert.ok(on.whys.includes(WHY_STAND) && on.stood >= 1, 'she stands by it: ' + on.whys.join(' ')); assert.ok(on.d < 25, 'at its side: ' + on.d.toFixed(1));
   assert.ok(!off.whys.includes(WHY_STAND));
+});
+test('round eight, mothers size up the hunter: a runner mother runs, a dome-head alone against a pack runs, a three-horn against a lone tyrant stands, a duck-bill with herd mates against a pack stands and they stand with her', () => {
+  const scene = (kind, mates, hk, nh) => { const sim = stage({ costs: { sizeUp: 1, handDeath: 0 } }), [x, y] = landSpot(sim, 6); sim.tick = 10;
+    const m = put(sim, kind, x, y, 1, { set: { sex: 1 } }), kid = put(sim, kind, x + 10, y + 4, 0.1); kid.momRef = m; kid.mom = m.id; m.dependents = 1; m.kids = 1; m.careSteps = 1e6;
+    const M = []; for (let i = 0; i < mates; i++) M.push(put(sim, kind, x - 15 + i * 12, y - 18));
+    for (let i = 0; i < nh; i++) { const h = put(sim, hk, x + 110 + i * 8, y + (i - 1) * 14); h.energy = h.eMax * 0.3; h.state = STALK; h.target = kid; h.until = sim.tick + 70; h.thinkAt = sim.tick + 6; }
+    const whys = new Set(), mw = new Set(); run(sim, 12, () => { fed(m, kid, ...M); whys.add(m.why); for (const b of M) mw.add(b.why); return false; }); return { whys, mw }; };
+  assert.ok(scene('runner', 0, 'raptor', 1).whys.has(WHY_NO_CHANCE), 'a runner runs');
+  assert.ok(scene('domehead', 0, 'raptor', 3).whys.has(WHY_NO_CHANCE), 'outnumbered, it runs');
+  const h = scene('horned', 0, 'tyrant', 1); assert.ok(h.whys.has(WHY_STAND) && !h.whys.has(WHY_NO_CHANCE), 'a three-horn one on one stands');
+  const d = scene('duckbill', 3, 'raptor', 3); assert.ok(d.whys.has(WHY_STAND) && d.mw.has(WHY_STAND_WITH), 'a duck-bill with her herd stands, and they with her');
 });

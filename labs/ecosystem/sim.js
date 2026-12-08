@@ -42,7 +42,7 @@ function countKinds(sim) {
 // dome-heads' "Dome-heads fight back")
 function buffed(sp, T) {
   const g = genesOf(sp); if (!sp.buff || !(T.domeTough > 0)) return g;
-  for (const key in sp.buff) g[G[key]] = Math.min(1, g[G[key]] + sp.buff[key] * T.domeTough);
+  for (const key in sp.buff) g[G[key]] = Math.min(1, g[G[key]] + (sp.buffT && sp.buffT[key] ? T[sp.buffT[key]] : sp.buff[key]) * T.domeTough);
   return g;
 }
 export function makeSim(over) {

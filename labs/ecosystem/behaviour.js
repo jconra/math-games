@@ -61,9 +61,10 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'it is young and runs to its mother', 'it puts itself between the hunter and its young', 'it heads for a water hole it has not been to lately',
   'it heads for ground where the herds have been', 'it circles to the prey\'s side while a pack mate comes on in front', 'it goes for the sure meat of a carcass rather than a chancy hunt', 'it is young and runs to the middle of the herd',
   'it heads for where it was born to find a mate', 'it heads for where it remembers seeing the most mates',
-  'it stands at its young one\'s side and faces the hunter', 'it keeps behind its mother, who faces the hunter'];
+  'it stands at its young one\'s side and faces the hunter', 'it keeps behind its mother, who faces the hunter',
+  'it sizes up the hunter, sees no chance, and runs to live and breed again', 'it stands with a mother of its herd against the hunter'];
 export const WHY_TO_GROUND = 53, WHY_LAY_GROUND = 54, WHY_MALE_GROUND = 55, WHY_AT_GROUND_F = 56, WHY_AT_GROUND_M = 57;
-export const WHY_TO_BORN = 77, WHY_TO_MATES = 78, WHY_STAND = 79, WHY_BEHIND = 80;
+export const WHY_TO_BORN = 77, WHY_TO_MATES = 78, WHY_STAND = 79, WHY_BEHIND = 80, WHY_NO_CHANCE = 81, WHY_STAND_WITH = 82;
 export const WHY_TO_MOTHER = 70, WHY_BETWEEN = 71, WHY_TO_WATERHOLE = 72, WHY_TO_HERDGROUND = 73, WHY_FLANK = 74, WHY_SURE_MEAT = 75, WHY_TO_HERD = 76;
 export const WHY_MEM_PREY = 58, WHY_MEM_WATER = 59, WHY_RANGE = 60, WHY_AMBUSH_GO = 61, WHY_AMBUSH = 62, WHY_DAY_SLEEP = 63, WHY_NIGHT_PROWL = 64, WHY_MOVE_OFF = 65, WHY_MINGLE = 66, WHY_WANDER_AWAY = 67, WHY_BUNCH = 68, WHY_DRIFT = 69;
 export const WHY_AVOID_CARC = 46, WHY_OTHER_WATER = 47, WHY_WAIT_WATER = 48, WHY_WARN = 49, WHY_TAKEDOWN = 50, WHY_TD_JOIN = 51, WHY_KEEP_CLEAR = 52;
@@ -226,7 +227,10 @@ function think(sim, a) {
   const memMates = T.breedGrounds > 0 && T.groundsAdapt > 0 && T.groundsAdapt < 1.5 && a.grow >= 0.5; let mN = 0, mX = 0, mY = 0;
   // (round eight, "Mothers stand at the young one's side": her young about her, and whether a hunter is after one of them)
   // (her young: those in her care, and her own hatchlings still under half grown after her care has ended)
-  const momS = T.standBy > 0 && !hunter && a.sex === 1 && adult && (a.dependents > 0 || a.kids > 0); nYg = 0;
+  const momS = (T.standBy > 0 || T.sizeUp > 0) && !hunter && a.sex === 1 && adult && (a.dependents > 0 || a.kids > 0); nYg = 0;
+  // (round eight, "Mothers size up the hunter": the hunters it notices, its herd mates close enough to stand with it, and a mother of
+  // its herd standing guard near it)
+  const sizeOn = T.sizeUp > 0 && !hunter; nHn = 0; nSm = 0; let standMate = null;
   for (let o = 0; o < RING.length; o += 3) {
     if (looked > LOOK_MOST && RING[o + 2] > 1) break;
     if (RING[o + 2] > ringMax) break;
@@ -250,6 +254,7 @@ function think(sim, a) {
       }
       if (momY && b.momRef === a) { yx += b.x; yy += b.y; yn++; }
       if (momS && (b.momRef === a || (b.mom === a.id && b.grow < 0.5)) && d < 150 && nYg < YG.length) YG[nYg++] = b;
+      if (sizeOn && b.grow >= 1 && d < 60 && b.state !== FLEE) { if (nSm < SM.length) SM[nSm++] = b; if (b.why === WHY_STAND && b.threat !== null && b.threat.alive && sizeUp(sim, b, b.threat, true) >= T.sizeBar) standMate = b; }
       if (memMates && b.sex !== a.sex && b.grow >= 1 && d < see + nose) { mN++; mX += b.x; mY += b.y; }
       if (gwMale && b.sex === 1 && b.grow >= 1 && b.gravid === 0 && b.nest === null && b.energy > T.breedReserve * b.eMax && d < see + nose) femNear = true;
       if (ready && b.sex === 0 && b.grow >= 1 && b.state !== FLEE && b.energy > 0.3 * b.eMax && d < see + nose) {
@@ -288,6 +293,7 @@ function think(sim, a) {
     if (smallPE && (b.eats & B_MEAT) === 0 && b.grow >= 1 && b.adult > 3000 && b.g[G.boldness] > 0.5 && d < gD) { gD = d; gB = b; }
     const itsHit = T.wound * b.strike / a.tough, myHit = T.wound * a.strike / b.tough;
     // a danger to it: a meat eater that could really hurt it
+    if (sizeOn && (b.eats & B_MEAT) !== 0 && b.grow > 0.5 && nHn < HN.length) HN[nHn++] = b;
     if ((b.eats & B_MEAT) !== 0 && T.wound * b.strike / myTough * (b.herdN > 1 ? 2 : 1) > 0.035 && b.m > a.m * 0.02 && b.grow > 0.15) {
       const after = (b.target === a && (b.state === CHASE || b.state === STALK || b.state === FIGHT)) || (momS && b.target !== null && (b.target.momRef === a || (b.target.mom === a.id && b.target.grow < 0.5)) && (b.state === CHASE || b.state === STALK)), always = T.dangerAlways > 0;
       const alert = (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]) * (after ? 1.5 : (b.state === REST || b.state === FEED) && !always ? 0.45 : 1) * (tick < a.wary ? 1.35 : 1);
@@ -343,7 +349,10 @@ function think(sim, a) {
       if (flankK > 0) kill = Math.min(1, kill * (1 + flankK));
       let risk = fights ? Math.min(1.5, itsHit * 5 / packK * hp) : 0;
       // (round eight: a mother standing guard over it, in her care or not, is weighed the same way)
-      const mom = b.momRef !== null ? b.momRef : T.standBy > 0 && b.guardBy !== null && b.guardBy.alive && tick - b.guardT < 8 ? b.guardBy : null; if (mom !== null && mom.alive && Math.abs(mom.x - b.x) + Math.abs(mom.y - b.y) < 70) risk += Math.min(1.5, T.wound * mom.strike / a.tough * 5 / packK) * (0.1 + 1.3 * mom.g[G.defence]) * (T.standBy > 0 && mom.state === FIGHT && mom.why === WHY_STAND ? 1 + T.standBy : 1);
+      const mom = b.momRef !== null ? b.momRef : (T.standBy > 0 || T.sizeUp > 0) && b.guardBy !== null && b.guardBy.alive && tick - b.guardT < 8 ? b.guardBy : null;
+      // (round eight, "Mothers size up the hunter": a hunter sizes up a mother standing guard, with those standing beside her)
+      if (T.sizeUp > 0 && mom !== null && mom.alive && mom.why === WHY_STAND && tick - b.guardT < 8 && Math.abs(mom.x - b.x) + Math.abs(mom.y - b.y) < 70) risk += Math.min(1.5, T.wound * mom.sideStrike / a.tough * 5 / packK);
+      else if (mom !== null && mom.alive && Math.abs(mom.x - b.x) + Math.abs(mom.y - b.y) < 70) risk += Math.min(1.5, T.wound * mom.strike / a.tough * 5 / packK) * (0.1 + 1.3 * mom.g[G.defence]) * (T.standBy > 0 && mom.state === FIGHT && mom.why === WHY_STAND ? 1 + T.standBy : 1);
       // (and so is a bold, armed herd around it: the more of them, the worse the odds)
       if (herds && b.herdN > 0 && b.g[G.boldness] > 0.45) risk += Math.min(1.2, b.herdN * 0.12) * Math.min(1, T.wound * b.strike * Math.pow(b.adult / b.m, 0.67) / a.tough * 5 / packK) * b.g[G.boldness];
       if (flankK > 0) risk *= 1 - 0.4 * T.packFlank;
@@ -445,6 +454,9 @@ function think(sim, a) {
     threat = a.hitBy; threatD = Math.hypot(threat.x - x, threat.y - y); uFear = 1.5;
     stand = g[G.boldness] > 0.4 && a.health * a.strike / threat.tough > 1.3 * threat.health * threat.strike / a.tough; whyFear = 8;
   } else if (runner !== null && rng.next() < g[G.herding]) { uFear = 0.5; whyFear = 7; }
+  // (round eight: a herd mate that could fight stands with a mother of its herd standing guard against a hunter)
+  let joinT = null;
+  if (standMate !== null && adult && (threat === null || threat === standMate.threat) && T.wound * a.strike / standMate.threat.tough >= 0.04) { joinT = standMate.threat; threat = joinT; threatD = Math.hypot(joinT.x - x, joinT.y - y); if (uFear < 0.9) uFear = 0.9; }
   if (momS && threat !== null && threat.target !== null && (threat.target.momRef === a || (threat.target.mom === a.id && threat.target.grow < 0.5)) && (threat.state === CHASE || threat.state === STALK) && uFear < 0.95) uFear = 0.95;
   if (defend !== null && threat === null && adult && g[G.boldness] > 0.5 && T.wound * a.strike / defend.tough > 0.04) { threat = defend; threatD = Math.hypot(defend.x - x, defend.y - y); stand = true; whyFear = 21; uFear = 0.6 * g[G.boldness]; }
   const dry = 1 - (a.water < 0 ? 0 : a.water); let uThirst = dry * dry * 1.3;
@@ -595,7 +607,8 @@ function think(sim, a) {
       // (round eight, MOTHERS STAND AT THE YOUNG ONE'S SIDE: a hunter after her young, or close by them: she goes to the side of
       // the young one it is after (or the nearest to it), on the hunter's side, and stands there facing it; she does not walk
       // toward it. The young one keeps behind her)
-      if (threat !== null && (threat.eats & B_MEAT) !== 0 && T.standBy > 0 && standBy(sim, a, threat, momS)) break;
+      if (joinT !== null && threat === joinT) { standWith(sim, a, standMate, joinT); break; }
+      if (threat !== null && (threat.eats & B_MEAT) !== 0 && (T.standBy > 0 || T.sizeUp > 0) && standBy(sim, a, threat, momS)) break;
       // (BIGGER HUNTERS TAKE A KILL, with its number above 0: a smaller hunter of another kind coming to a carcass this one
       // is by is driven off with a show of size, not fought: it gives way and keeps off that carcass)
       if (stand && threat !== null && T.killRatio > 0 && (threat.eats & B_MEAT) !== 0 && threat.k !== a.k && threat.m < a.m * T.killRatio && threat.food !== null && threat.food.meat !== undefined && (threat.state === TO_FOOD || threat.state === FEED) && Math.hypot(threat.food.x - x, threat.food.y - y) < 80) { driveOne(sim, a, threat, threat.food); a.state = IDLE; a.thinkAt = tick + 1; }
@@ -718,6 +731,12 @@ function standBy(sim, a, threat, momS) {
   const hunting = threat.state === CHASE || threat.state === STALK; let yg = null, yd = 1e9;
   for (let i = 0; i < nYg; i++) { const b = YG[i]; YG[i] = null; if (!b.alive) continue; const d = b === threat.target ? -1 : Math.hypot(b.x - threat.x, b.y - threat.y); if (d < yd) { yd = d; yg = b; } }
   if (yg === null || (!hunting && yd > 60)) return false;
+  // (MOTHERS SIZE UP THE HUNTER: hopeless, she runs and lives to breed again, and her young runs too)
+  if (T.sizeUp > 0 && sizeUp(sim, a, threat, false) < T.sizeBar) {
+    a.state = FLEE; a.threat = threat; a.why = WHY_NO_CHANCE; a.thinkAt = tick + 2; yg.thinkAt = tick;
+    if (a.standOf !== threat) { a.standOf = threat; sim.tally[a.k].ranOff++; tell(sim, a, EV.RAN, threat.k, 0, threat.id); }
+    return true;
+  }
   const ux = threat.x - yg.x, uy = threat.y - yg.y, ud = Math.hypot(ux, uy) || 1, r = yg.reachD + a.reachD * 0.8, sx = yg.x + ux / ud * r, sy = yg.y + uy / ud * r;
   yg.guardBy = a; yg.guardT = tick; a.threat = threat;
   if (Math.hypot(sx - a.x, sy - a.y) > 5) { a.state = HERD; a.tx = sx; a.ty = sy; a.pace = hunting ? FLAT : TROT; a.why = WHY_STAND; a.thinkAt = tick + 1; }
@@ -725,12 +744,43 @@ function standBy(sim, a, threat, momS) {
   if (a.standOf !== threat) { a.standOf = threat; sim.tally[a.k].stoodBy++; tell(sim, a, EV.STOOD, threat.k, 0, threat.id); }
   return true;
 }
+// MOTHERS SIZE UP THE HUNTER (round eight). The game's maker: "the hunter and the mom [ac]knowledge each other and they should size
+// each other and the situation up. If it is a hopeless situation for the mom (they are a runner, or outnumbered) then they should
+// run and live to create more babies. If they have a chance at making the hunter back down (They are a 3horn and it's 1 on 1, or
+// they have some fighting ability and have some support form the herd), then the stand their ground and the hunter has to deal
+// with them." Her chance against the hunter, as a number: how many blows her side would need to hurt it badly (four tenths of its
+// health), against how many its side would need to kill her; above "A chance to stand" she stands. Hopeless whatever that says:
+// she could simply outrun it (a runner: her defence is speed), or the hunters near it outnumber her side. Her side: herself and
+// the grown herd mates within 60 of her that could hurt it. Her front guard counts with Blows by angle on.
+const HN = new Array(12).fill(null), SM = new Array(12).fill(null); let nHn = 0, nSm = 0;
+function sizeUp(sim, a, h, quick) {
+  const T = sim.T;
+  if (a.vtop * a.slow >= 0.95 * h.vtop * h.slow) return 0;
+  let nH = 1, theirs = T.wound * h.strike / a.tough;
+  if (!quick) for (let i = 0; i < nHn; i++) { const o = HN[i]; if (o === h || !o.alive || o.lin !== h.lin || Math.abs(o.x - h.x) + Math.abs(o.y - h.y) > 160) continue; nH++; theirs += T.wound * o.strike / a.tough; }
+  let nS = 1, ours = T.wound * a.strike / h.tough, side = a.strike;
+  if (!quick) for (let i = 0; i < nSm; i++) { const o = SM[i]; if (!o.alive || o.lin !== a.lin) continue; const hit = T.wound * o.strike / h.tough; if (hit < 0.04) continue; nS++; ours += hit; side += o.strike; }
+  if (!quick) { a.sideStrike = side; a.sideN = nS; }
+  if (nH > nS) return 0;
+  if (T.angles > 0) theirs *= 1 - guardOf(T, a.k) * Math.min(1, a.grow * 1.5);
+  return (a.health / (theirs + 1e-9)) / (0.4 * h.health / (ours + 1e-9));
+}
+// (a herd mate standing with a mother of its herd: beside her, facing the hunter)
+function standWith(sim, a, m, h) {
+  const tick = sim.tick, ux = h.x - m.x, uy = h.y - m.y, ud = Math.hypot(ux, uy) || 1, side = (a.id & 1) ? 1 : -1, r = m.reachD + a.reachD;
+  const sx = m.x - uy / ud * r * side, sy = m.y + ux / ud * r * side; a.threat = h;
+  if (Math.hypot(sx - a.x, sy - a.y) > 6) { a.state = HERD; a.tx = sx; a.ty = sy; a.pace = FLAT; a.why = WHY_STAND_WITH; a.thinkAt = tick + 1; }
+  else { a.state = FIGHT; a.target = h; a.warnOf = null; a.why = WHY_STAND_WITH; a.thinkAt = tick + 2; }
+  if (a.standOf !== h) { a.standOf = h; sim.tally[a.k].stoodWith++; tell(sim, a, EV.STOOD, h.k, 1, h.id); }
+}
 // (is the young one guarded against this hunter: its mother stands by it, facing the hunter, on the hunter's side of it)
 function guarded(sim, a, p) {
   const m = p.guardBy; if (!m.alive || sim.tick - p.guardT > 8 || m.why !== WHY_STAND || Math.hypot(m.x - p.x, m.y - p.y) > m.reachD + p.reachD + 10) return false;
   return Math.hypot(m.x - a.x, m.y - a.y) < Math.hypot(p.x - a.x, p.y - a.y) + 2 && inFront(m, a);
 }
 // (PACKS LIKE WOLVES, with the switch on: a male born in a ground, of a kind that hunts in packs, stays in it)
+// (round eight: the share of a blow on its front a kind's guard turns; the dome-head's is a number in the cost table)
+export const guardOf = (T, k) => { const sp = SPECIES[k]; return sp.guardT ? T[sp.guardT] : sp.guard || 0; };
 const packMale = (sim, a) => sim.T.packStay > 0 && a.grp !== null && a.g[G.herding] > 0.4 && (a.eats & B_MEAT) !== 0;
 // (a point to walk to: somewhere within `r` of a place, on its own bank)
 function roam(sim, a, cx, cy, r) {
@@ -1193,8 +1243,11 @@ function act(sim, a) {
       const dx = p.x - a.x, dy = p.y - a.y, d = Math.sqrt(dx * dx + dy * dy), reach = a.reachD + p.reachD * 0.5;
       if (d < reach + (a.v > p.v ? a.v - p.v : 0)) {
         // (PACKS ATTACK FROM THE SIDES, round seven: a pack mate in front of armed prey that faces it does not strike into the horns: it circles back to the side)
-        if (T.packFlank > 0 && T.angles > 0 && a.herdN > 0 && (SPECIES[p.k].guard > 0 || p.state === FIGHT) && inFront(p, a)) { const sd = a.flank || ((a.id & 1) ? 1 : -1), ang = p.h + sd * Math.PI / 2; steer(sim, a, Math.atan2(p.y + Math.sin(ang) * (reach + 6) - a.y, p.x + Math.cos(ang) * (reach + 6) - a.x), p.state === FLEE ? FLAT : BRISK, 1e9); a.state = CHASE; break; }
+        if (T.packFlank > 0 && T.angles > 0 && a.herdN > 0 && (guardOf(T, p.k) > 0 || p.state === FIGHT) && inFront(p, a)) { const sd = a.flank || ((a.id & 1) ? 1 : -1), ang = p.h + sd * Math.PI / 2; steer(sim, a, Math.atan2(p.y + Math.sin(ang) * (reach + 6) - a.y, p.x + Math.cos(ang) * (reach + 6) - a.x), p.state === FLEE ? FLAT : BRISK, 1e9); a.state = CHASE; break; }
         // (round eight: a mother standing at its side and facing the hunter is in the way: it must go round her, in her reach)
+        // (round eight, "Mothers size up the hunter": it may not slip round her: it deals with her, striking her when in reach)
+        if (T.sizeUp > 0 && p.guardBy !== null && guarded(sim, a, p)) { const m = p.guardBy, mx = m.x - a.x, my = m.y - a.y, md = Math.hypot(mx, my); sim.tally[a.k].blocked++; a.state = CHASE;
+          if (md < a.reachD + m.reachD * 0.5 + 1) { stop(a); if (face(sim, a, mx, my) < 0.87) strike(sim, a, m); } else steer(sim, a, Math.atan2(my, mx), BRISK, md); break; }
         if (T.standBy > 0 && p.guardBy !== null && guarded(sim, a, p)) { const m = p.guardBy, ux = p.x - m.x, uy = p.y - m.y, ud = Math.hypot(ux, uy) || 1, side = (a.id & 1) ? 1 : -1;
           steer(sim, a, Math.atan2(p.y + (ux * 0.3 + side * uy) / ud * (reach + 6) - a.y, p.x + (ux * 0.3 - side * uy) / ud * (reach + 6) - a.x), BRISK, 1e9); a.state = CHASE; sim.tally[a.k].blocked++; break; }
         stop(a); a.state = CHASE; if (face(sim, a, dx, dy) < 0.87) strike(sim, a, p); break; }
@@ -1266,7 +1319,7 @@ function strike(sim, a, b) {
   a.nextStrike = tick + T.strikeEvery;
   let dmg = T.wound * a.strike / b.tough * (0.6 + 0.8 * sim.rng.next());
   // (BLOWS BY ANGLE, round seven: on a guarded front a blow is cut by the guard; from the side it does more, from behind a little more)
-  if (T.angles > 0) { let th = Math.atan2(a.y - b.y, a.x - b.x) - b.h; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI; const ad = th < 0 ? -th : th, gd = (SPECIES[b.k].guard || 0) * Math.min(1, b.grow * 1.5), Y = sim.tally[a.k];
+  if (T.angles > 0) { let th = Math.atan2(a.y - b.y, a.x - b.x) - b.h; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI; const ad = th < 0 ? -th : th, gd = (guardOf(sim.T, b.k)) * Math.min(1, b.grow * 1.5), Y = sim.tally[a.k];
     if (ad < 0.87) { dmg *= 1 - T.angles * gd; if (gd > 0) Y.frontBlows++; } else if (ad < 2.27) { dmg *= 1 + (T.sideBlow - 1) * T.angles; Y.sideBlows++; } else { dmg *= 1 + T.angles; Y.sideBlows++; } }
   // (the run log: a WALK-BY blow is one where neither was hunting: the striker was not after it, it was not on a hunt itself,
   // and neither had been on a hunt in the last half day's hour or so (a parent fighting off a hunter after its young, and the
