@@ -1,0 +1,134 @@
+// THE SPECIES, AS DATA. A species is a record: a starting value for each of the 30 traits (every animal starts within
+// `spread` of it), what it eats, its weapon (which decides the injury it deals), and how it is drawn. Adding a species
+// is adding a record here; nothing else in the lab knows any species by name.
+// Six are switched on at the start: the design's four (Runner, Three-horn, Raptor, Tyrant) and, since round two's
+// batches, the Duck-bill and the Dome-head, which give the tyrant prey of its size: with them it lasted 50 years in 72 to
+// 89% of runs against 22 to 39% without. The rest can be added from the lab.
+//   g: the 30 traits in traits.js's order:
+//     size armour attack speed stamina reach fat insulation | daySight nightSight smell hearing camouflage |
+//     intelligence memory boldness caution herding territory | immunity healing | dietRange digestion thrift |
+//     clutch care growTime lifespan display defence
+//   eats: how much it gets from each food it lives on (1: all a gut can); stretch: foods a wide diet range adds
+//   foods: low (low plants, seeds), shrub, high (high leaves), insects, fish, carrion, meat (animals it kills), eggs
+//   look: [neck, legs, tail, head, skin colour, skin lightness, pattern] and how the body is drawn
+//   start: how many a run starts with on the standard map; group: how many to a herd or pack at the start
+//   guard: (round seven) the share of a blow on its front its armour turns ("Blows by angle"); growFast: how much sooner it grows
+//   up with "Runners grow up fast"
+//   buff: (round seven) genes a kind is given more of when its "fight back" number in the cost table is above 0
+//   usual: (round six) how many there usually are once a run has settled on the standard map at full scale (the lab's
+//   defaults as the game's maker set them after round five, 18 runs of 50 years, from year 10); a run at a smaller scale
+//   starts with that share of half of this, and the balancing hands measure "few" against it
+//   (the real-time lab: how many of each kind a run starts with is its family, by its adult weight: costs.js familyOf. The game's
+//   maker: "My list of family sizes was just examples. Big dinos get smaller families, smaller dinos get more.")
+//   front, frontArc: (the real-time lab, his armour rule) the share of a blow on its guarded front arc that it stops, and
+//   how wide that arc is in degrees: the three-horn's frill and horns (the dome-head's dome is in the cost table)
+import { NT, NG, G } from './traits.js?v=1';
+import { sizeFor } from './costs.js?v=1';
+
+// what each weapon does when it lands (shares of the hits that leave each injury), and whether it can be lost for good
+// (horns, spikes and claws never regrow; teeth do: dinosaurs replaced their teeth all their lives)
+export const WEAPONS = {
+  kick: { name: 'a kick', deals: { ribs: 0.3, jaw: 0.15 }, lost: false },
+  horns: { name: 'horns', deals: { bleed: 0.8, ribs: 0.15 }, lost: true, one: 'horn' },
+  claws: { name: 'claws', deals: { bleed: 0.9 }, lost: true, one: 'claw' },
+  teeth: { name: 'teeth', deals: { bleed: 0.8 }, lost: false },
+  bigbite: { name: 'a huge bite', deals: { bleed: 0.5, leg: 0.2, ribs: 0.25, jaw: 0.05 }, lost: false },
+  club: { name: 'a tail club', deals: { leg: 0.55, jaw: 0.15, ribs: 0.25 }, lost: false },
+  spikes: { name: 'tail spikes', deals: { bleed: 0.7, leg: 0.2 }, lost: true, one: 'tail spike' },
+  tailwhip: { name: 'a tail lash', deals: { ribs: 0.6, leg: 0.2 }, lost: false },
+  headbutt: { name: 'a head-butt', deals: { ribs: 0.5, jaw: 0.25 }, lost: false },
+  beak: { name: 'a beak', deals: { bleed: 0.5 }, lost: false },
+};
+
+const kg = sizeFor;
+export const SPECIES = [
+  { id: 'runner', name: 'Runner', like: 'a small fast plant eater, like Gallimimus', on: true, start: 420, usual: 319, meat: false,
+    way: 'Many young, quick to grow, escapes by speed.',
+    g: [kg(440), .03, .15, .90, .80, .35, .25, .30, .75, .20, .35, .60, .35, .35, .40, .15, .75, .80, .05, .45, .45, .35, .50, .40, .60, .20, .30, .40, .40, .15, .50],
+    eats: { low: 1, shrub: 0.2 }, stretch: { insects: 0.6, shrub: 0.5 }, weapon: 'kick',
+    growFast: 0.4,   // (round seven, "Runners grow up fast": at 1 it grows up in 60% of the time; its defence is speed)
+    look: [.70, .80, .60, .25, .14, .80, .20], shape: { legs: 2, body: 0.30 } },
+  { id: 'horned', name: 'Three-horn', like: 'a big armoured horned plant eater, like Triceratops', on: true, start: 110, usual: 801, meat: false,
+    way: 'Few young, horns and a frill, stands and fights.',
+    g: [kg(8000), .45, .60, .40, .45, .20, .45, .10, .55, .15, .50, .45, .15, .30, .40, .80, .30, .40, .20, .50, .50, .30, .65, .45, .30, .50, .50, .55, .55, .80, .50],
+    eats: { low: 0.6, shrub: 1 }, stretch: { high: 0.4 }, weapon: 'horns',
+    guard: 0.8,   // (round seven, "Blows by angle": its frill and horns turn this share of a blow that lands on its front)
+    front: 0.8, frontArc: 100,   // (the real-time lab, his armour rule: its frill and horns stop 80% of a blow on its front 100 degrees, always)
+    look: [.20, .35, .40, .85, .08, .52, .25], shape: { legs: 4, body: 0.46, frill: true, horns: 3 } },
+  { id: 'raptor', name: 'Raptor', like: 'a pack hunter, like Deinonychus', on: true, start: 48, usual: 194, group: 8, meat: true,
+    way: 'Hunts small and young animals in packs: fast and clever.',
+    g: [kg(75), .05, .60, .75, .85, .10, .50, .55, .70, .45, .60, .60, .50, .65, .60, .60, .40, .80, .45, .45, .50, .25, .55, .40, .25, .55, .40, .45, .35, .50, .50],
+    eats: { meat: 1, carrion: 0.3, insects: 0.2 }, stretch: { eggs: 0.6, fish: 0.3 }, weapon: 'claws',
+    look: [.40, .60, .70, .45, .01, .44, .60], shape: { legs: 2, body: 0.28, feathers: true } },
+  { id: 'tyrant', name: 'Tyrant', like: 'a big predator, like T. rex', on: true, start: 24, usual: 100, group: 4, meat: true,
+    way: 'Huge food need, few young, rare. Takes big animals and carcasses.',
+    g: [kg(7000), .25, .90, .70, .40, .15, .40, .15, .70, .30, .85, .45, .20, .45, .50, .85, .15, .15, .70, .50, .55, .35, .60, .45, .25, .60, .60, .60, .30, .60, .50],
+    eats: { meat: 1, carrion: 1, insects: 0.3 }, stretch: { fish: 0.3 }, weapon: 'bigbite',
+    look: [.30, .55, .65, .90, .74, .24, .45], shape: { legs: 2, body: 0.36 } },
+  { id: 'longneck', name: 'Long-neck', like: 'a long-necked browser, a sauropod', on: false, start: 30, meat: false,
+    way: 'Browses the high leaves. Too big to hunt when grown; its young are prey.',
+    g: [kg(30000), .25, .45, .25, .35, .95, .50, .05, .50, .15, .40, .35, .05, .15, .35, .50, .30, .70, .05, .50, .45, .25, .75, .50, .70, .05, .70, .75, .15, .20, .50],
+    eats: { high: 1, shrub: 0.5 }, stretch: { low: 0.3 }, weapon: 'tailwhip',
+    look: [1.0, .60, .95, .10, .55, .55, .10], shape: { legs: 4, body: 0.40 } },
+  { id: 'clubtail', name: 'Club-tail', like: 'an armoured tank, like Ankylosaurus', on: false, start: 60, meat: false,
+    way: 'Slow, armoured all over, with a tail club that breaks bones.',
+    g: [kg(5000), .95, .65, .20, .30, .05, .40, .10, .40, .15, .55, .40, .30, .15, .30, .70, .30, .20, .15, .50, .50, .30, .65, .50, .30, .20, .50, .55, .15, .50, .50],
+    eats: { low: 1, shrub: 0.4 }, stretch: {}, weapon: 'club',
+    look: [.10, .25, .60, .50, .12, .45, .15], shape: { legs: 4, body: 0.56, club: true, studs: true } },
+  { id: 'plateback', name: 'Plate-back', like: 'a plated browser, like Stegosaurus', on: false, start: 60, meat: false,
+    way: 'Shrub browser with plates along its back and a spiked tail.',
+    g: [kg(4000), .50, .65, .25, .30, .25, .40, .10, .45, .15, .45, .35, .15, .10, .25, .65, .30, .35, .10, .45, .45, .30, .65, .45, .35, .15, .50, .50, .65, .40, .50],
+    eats: { shrub: 1, low: 0.6 }, stretch: { high: 0.2 }, weapon: 'spikes',
+    look: [.25, .35, .65, .15, .25, .45, .35], shape: { legs: 4, body: 0.44, plates: true, spikes: true } },
+  { id: 'duckbill', name: 'Duck-bill', like: 'a duck-billed herd animal, a hadrosaur', on: true, start: 120, usual: 474, meat: false,
+    way: 'Big herds and loud warning calls; eats most plants.',
+    g: [kg(3000), .10, .20, .55, .55, .50, .40, .10, .60, .20, .50, .85, .15, .35, .45, .20, .65, .95, .05, .40, .45, .50, .70, .40, .60, .60, .45, .50, .60, .50, .50],
+    eats: { low: 0.8, shrub: 0.9, high: 0.5 }, stretch: {}, weapon: 'kick',
+    look: [.45, .50, .65, .45, .09, .55, .50], shape: { legs: 4, body: 0.38, crest: true } },
+  { id: 'domehead', name: 'Dome-head', like: 'a dome-headed plant eater, a pachycephalosaur', on: true, start: 120, usual: 390, meat: false,
+    way: 'Low plants; butts heads over mates and ground.',
+    g: [kg(400), .25, .45, .60, .50, .20, .30, .25, .65, .20, .45, .55, .30, .30, .35, .65, .45, .50, .45, .45, .50, .40, .50, .40, .40, .30, .40, .45, .60, .50, .50],
+    eats: { low: 1, shrub: 0.5 }, stretch: { insects: 0.5 }, weapon: 'headbutt',
+    // (round seven, "Dome-heads fight back" in the cost table: what the game's maker's "more brutal attack or better defense" adds to its genes at 1)
+    buff: { attack: 0.25, armour: 0.2, boldness: 0.2 },
+    guard: 0.7,   // (round seven, "Blows by angle": the dome turns this share of a blow that lands on its front)
+    // (round eight: the dome's armour and its guard on the front are numbers in the cost table, "The dome")
+    buffT: { armour: 'domeArmour' }, guardT: 'domeGuard', dome: true,
+    look: [.35, .60, .55, .55, .93, .45, .30], shape: { legs: 2, body: 0.34, dome: true } },
+  { id: 'scavenger', name: 'Little scavenger', like: 'a tiny scavenger, like Compsognathus', on: false, start: 150, meat: true,
+    way: 'Everywhere and tiny: carcasses, insects and eggs. Many young.',
+    g: [kg(3), .0, .25, .70, .50, .05, .20, .60, .65, .40, .80, .60, .55, .40, .40, .30, .70, .45, .05, .60, .50, .70, .50, .40, .65, .15, .25, .30, .25, .10, .50],
+    eats: { carrion: 1, insects: 1, eggs: 0.7 }, stretch: { meat: 0.5 }, weapon: 'teeth',
+    look: [.50, .65, .75, .30, .17, .50, .45], shape: { legs: 2, body: 0.26 } },
+  { id: 'eggthief', name: 'Egg thief', like: 'a nest raider, like Oviraptor', on: false, start: 60, meat: true,
+    way: 'Raids nests: a check on big clutches. Also plants and insects.',
+    g: [kg(30), .05, .30, .70, .55, .15, .25, .60, .65, .45, .65, .55, .40, .55, .55, .40, .55, .35, .15, .50, .50, .65, .50, .40, .50, .75, .35, .40, .55, .70, .50],
+    eats: { eggs: 1, low: 0.5, insects: 0.6 }, stretch: { shrub: 0.5, carrion: 0.4 }, weapon: 'beak',
+    look: [.50, .60, .55, .40, .62, .50, .35], shape: { legs: 2, body: 0.30, crest: true, feathers: true } },
+  { id: 'fisher', name: 'Fisher', like: 'a fish eater, like Spinosaurus', on: false, start: 14, meat: true,
+    way: 'Lives by the river and lakes on fish.',
+    g: [kg(6000), .15, .70, .35, .40, .30, .40, .10, .60, .30, .50, .40, .25, .35, .45, .60, .25, .10, .55, .50, .50, .40, .55, .10, .30, .30, .55, .55, .50, .40, .50],
+    eats: { fish: 1, carrion: 0.5 }, stretch: { meat: 0.6 }, weapon: 'bigbite',
+    look: [.45, .40, .75, .75, .50, .40, .30], shape: { legs: 2, body: 0.34, sail: true } },
+  { id: 'midhunter', name: 'Mid hunter', like: 'a middle-sized predator, like Allosaurus', on: false, start: 18, meat: true,
+    way: 'Between the raptors and the tyrant: takes middle-sized animals.',
+    g: [kg(1800), .10, .80, .60, .50, .15, .30, .15, .70, .30, .70, .50, .30, .45, .45, .75, .25, .40, .50, .50, .55, .30, .60, .40, .30, .30, .50, .50, .35, .50, .50],
+    eats: { meat: 1, carrion: 0.7, insects: 0.3 }, stretch: { fish: 0.2 }, weapon: 'bigbite',
+    look: [.35, .55, .65, .75, .0, .36, .50], shape: { legs: 2, body: 0.33 } },
+  { id: 'flyer', name: 'Flyer', like: 'a flying fish eater, a pterosaur', on: false, start: 40, meat: true, flies: true,
+    way: 'Fishes the river and lakes, and crosses the map by air.',
+    g: [kg(30), .0, .30, .75, .70, .10, .10, .50, .85, .15, .30, .45, .30, .45, .55, .30, .65, .55, .10, .45, .45, .30, .50, .40, .25, .50, .40, .50, .50, .40, .50],
+    eats: { fish: 1 }, stretch: { carrion: 0.5, insects: 0.5 }, weapon: 'beak',
+    look: [.45, .20, .15, .70, .11, .72, .15], shape: { legs: 2, body: 0.22, wings: true } },
+  { id: 'mammal', name: 'Small mammal', like: 'a small night mammal', on: false, start: 200, meat: false,
+    way: 'Seeds and insects by night; food for small hunters.',
+    g: [kg(0.3), .0, .10, .55, .45, .05, .30, .85, .25, .85, .80, .80, .65, .50, .50, .15, .80, .20, .20, .55, .50, .60, .55, .50, .35, .70, .15, .20, .15, .50, .50],
+    eats: { insects: 1, low: 0.5 }, stretch: { eggs: 0.4 }, weapon: 'teeth',
+    look: [.15, .25, .60, .45, .07, .30, .10], shape: { legs: 4, body: 0.40, fur: true } },
+];
+export const SPREAD = 0.03;   // every starting animal is within this much of its species' value for each trait
+export const kindIndex = (id) => SPECIES.findIndex((s) => s.id === id);
+for (const s of SPECIES) { if (s.g.length !== NT) throw new Error('species ' + s.id + ' has ' + s.g.length + ' traits, not ' + NT); if (!WEAPONS[s.weapon]) throw new Error('no weapon ' + s.weapon); }
+// (a species' own genes in full: its 30 traits and its 7 looks)
+export function genesOf(s) { const g = new Float32Array(NG); for (let i = 0; i < NT; i++) g[i] = s.g[i]; for (let i = 0; i < NG - NT; i++) g[NT + i] = s.look[i]; return g; }
+export { G };

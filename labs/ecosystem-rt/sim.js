@@ -1,0 +1,130 @@
+// THE SIMULATION ITSELF: no page, no drawing, nothing but the rules, so the same file runs in the page's background
+// worker, in the tests and in the batch runner. THE REAL-TIME LAB: one step moves the clock on by a tick, half a real second;
+// each animal moves on only on the ticks its own step ends (behaviour.js stepAnimals), and runTo skips the ticks on which
+// nothing happens, so fast-forward costs only what the animals do. The same seed and settings always give the same run,
+// stepped tick by tick at 1x or skipped through at the fastest, watched or not (the tests check it).
+import { makeRng } from './rng.js?v=1';
+import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=1';
+import { settingsWith } from './settings.js?v=1';
+import { tableWith, familyOf, adultMass } from './costs.js?v=1';
+import { makeTally, logColumns, logYear } from './runlog.js?v=1';
+import { SPECIES, genesOf } from './species.js?v=1';
+import { G } from './traits.js?v=1';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=1';
+import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=1';
+import { healthDay } from './health.js?v=1';
+import { yearly } from './lineage.js?v=1';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=1';
+import { placeBreeding, breedingDay } from './breeding.js?v=1';
+
+// (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
+const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () => TPD / 10, lifeDay = () => Math.round(TPY / 20);
+
+// (once a day: each kind's numbers against its usual numbers at this scale, for the balancing hands: `few` 0 at or above its
+// usual numbers, rising to 1 as it nears none; and the chance a hatchling is male, leaning to the sex its grown are short of)
+// (the real-time lab: a kind's usual number is its family: the number set for it, else the family rule by its adult weight)
+export function usualOf(sim, k) { const sp = SPECIES[k], set = sim.S.species[sp.id]; return set && set.n > 0 ? set.n : familyOf(adultMass(genesOf(sp), sim.T), sim.T); }
+// (round eight, "A smaller land for a handful": below a quarter, the land itself is smaller, so the animals on it are as crowded as
+// at a quarter (the game's maker: "the same crowding as a quarter, so they meet their prey and their mates"). The land's own scale
+// is then a quarter's, and its map smaller in both directions. Not with Island time, where the land stays the island's size)
+export const SMALL_AT = 0.25;
+export function landOf(S) {
+  const L = S.world, sc = L.scale > 0 ? L.scale : 1;
+  // (the real-time lab: the land is the island at its real size, or the lab's own; it never shrinks)
+  if (!(L.smallLand > 0) || sc >= SMALL_AT || (S.costs && S.costs.islandTime > 0) || true) return L;
+  const f = Math.sqrt(sc / SMALL_AT), w = Math.max(24, Math.round(L.w * f)), h = Math.max(16, Math.round(L.h * f));
+  return { ...L, w, h, scale: sc * L.w * L.h / (w * h) };
+}
+function countKinds(sim) {
+  const n = SPECIES.length; if (!sim.kindN) { sim.kindN = new Int32Array(n); sim.few = new Float32Array(n); sim.many = new Float32Array(n); sim.pMale = new Float32Array(n).fill(0.5); }
+  const N = sim.kindN, M = new Int32Array(n), F = new Int32Array(n); N.fill(0);
+  for (const a of sim.animals) { N[a.k]++; if (a.grow >= 1) { if (a.sex) F[a.k]++; else M[a.k]++; } }
+  const hs = sim.T.handSexes || 0;
+  // (`many`: how far above its usual numbers, 0 at or below, 1 at twice, for "Many means fewer eggs")
+  for (let k = 0; k < n; k++) { const u = usualOf(sim, k); sim.few[k] = Math.max(0, 1 - N[k] / u); sim.many[k] = Math.max(0, N[k] / u - 1); sim.pMale[k] = hs > 0 && M[k] + F[k] > 0 ? Math.max(0.15, Math.min(0.85, 0.5 + 0.5 * hs * (F[k] - M[k]) / (F[k] + M[k]))) : 0.5; }
+}
+// (round seven: a kind's own genes, with its "fight back" buff added when the cost table's number for it is above 0: the
+// dome-heads' "Dome-heads fight back")
+function buffed(sp, T) {
+  const g = genesOf(sp); if (!sp.buff || !(T.domeTough > 0)) return g;
+  for (const key in sp.buff) g[G[key]] = Math.min(1, g[G[key]] + (sp.buffT && sp.buffT[key] ? T[sp.buffT[key]] : sp.buff[key]) * T.domeTough);
+  return g;
+}
+// (`land`: the island's land file, read (island.js); without it, or with world.land 'lab', the lab's own land)
+export function makeSim(over, { land = null } = {}) {
+  const S = settingsWith(over), seed = S.seed | 0;
+  setClock(S.clock.dayMin, S.clock.dpy);   // (the run's day and year: every module reads them from world.js)
+  const sim = {
+    S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, landOf(S), S.world.land !== 'lab' ? land : null), T: tableWith(S.costs),
+    light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [], grounds: [], calls: [], callN: 0,
+    // the last few things worth telling (the page shows them as they happen)
+    events: [], eventN: 0,
+    // every species there has been in this run: the ones it started with, and any that split off later
+    lines: [],
+    // what the charts draw: one sample every SAMPLE steps
+    // (traits: for each species, one row a year: the average of each of the 36 genes, then the spread of each)
+    hist: { every: sampleEvery(), perYear: TPY, n: 0, plants: [[], [], []], pop: [], years: 0, traits: [] }, nextDue: 0,
+    // the run log (runlog.js): this year's counts for each kind, and a row a year for each kind
+    tally: [], log: { kinds: [], cols: [], rows: [] }, mapLow: 0, mapShrub: 0, mapDays: 0, herdWatch: makeHerdWatch(),
+  };
+  sim.addLine = (k, parent, name, base) => {
+    const id = sim.lines.length;
+    // (deaths by cause, as behaviour.js's CAUSES; eggs laid, young hatched, young that died before growing up, eggs it has raided)
+    sim.lines.push({ id, k, name: name || SPECIES[k].name, parent, born: sim.tick, ended: -1, n: 0, base: base || buffed(SPECIES[k], sim.T), deaths: new Int32Array(9), deathsYoung: new Int32Array(9), hunts: 0, kills: 0, killKg: 0, sickNow: 0, sickEver: 0, sparks: 0, outbreaks: 0, outbreak: false, outbreakDead: 0, eggs: 0, hatched: 0, diedYoung: 0, raids: 0 });
+    sim.hist.pop.push({ from: sim.hist.n, data: [] }); sim.hist.traits.push({ from: sim.hist.years, rows: [] });
+    return id;
+  };
+  // (the cost table changed: every body is worked out again)
+  sim.refit = () => { rates(sim); for (const a of sim.animals) fitGenes(sim, a); };
+  sim.note = (text) => { sim.events.push({ tick: sim.tick, text }); sim.eventN++; if (sim.events.length > 40) sim.events.shift(); };
+  sim.sample = () => {
+    const h = sim.hist, L = sim.lines;
+    for (let l = 0; l < 3; l++) h.plants[l].push(Math.round(sim.world.share[l] * 1000) / 10);
+    for (const ln of L) ln.n = 0;
+    for (const a of sim.animals) L[a.lin].n++;
+    for (const ln of L) {
+      if (ln.ended >= 0) continue;
+      h.pop[ln.id].data.push(ln.n);
+      if (ln.n === 0 && sim.tick > ln.born && !sim.nests.some((n) => n.alive && n.lin === ln.id)) { ln.ended = sim.tick; sim.note('The last ' + ln.name + ' has died'); }
+    }
+    h.n++;
+  };
+  sim.pack = () => { const out = new Float32Array(sim.animals.length * STRIDE); pack(sim, out); return out; };
+  // (one tick: the land's turns that fall on it, and the animals whose step it is)
+  sim.step = () => {
+    const t = sim.tick, ge = growEvery(), se = scentEvery(), ld = lifeDay(), he = 2 * TPD;
+    sim.light = lightAt(t); sim.heat = heatAt(t, S.world.seasons);
+    if (t % ge === 0) sim.world.grow(t, ge / TPD);
+    // (scent fades: to half in `scentHalf` hours, sooner in the rains)
+    if (t % se === 0) sim.world.fadeScent(Math.pow(0.5, se / (sim.T.scentHalf / 24 * TPD) * (1 + sim.T.scentRain * sim.world.wetNow)));
+    stepAnimals(sim);
+    if (t % ld === ld - 1) healthDay(sim);
+    if (t % TPD === 0) { groundsDay(sim); breedingDay(sim); countKinds(sim); sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
+    if (t % he === he - 1) watchHerds(sim);
+    if (t % TPY === TPY - 1) { yearly(sim); logYear(sim); }
+    if (t % sampleEvery() === 0) sim.sample();
+    sim.tick = t + 1;
+  };
+  // (on to tick `end`: only the ticks on which an animal steps or the land has a turn are worked; the rest are skipped, which
+  // changes nothing, so a run is the same whether it is stepped tick by tick or skipped through)
+  sim.runTo = (end) => {
+    const ge = growEvery(), se = scentEvery(), ld = lifeDay(), he = 2 * TPD, sa = sampleEvery(), cv = Math.round(TPD / 10);
+    const next = (t, p, off = 0) => { const r = ((t - off) % p + p) % p; return r === 0 ? t : t + p - r; };
+    while (sim.tick < end) {
+      const t = sim.tick;
+      let n = sim.nextDue > t ? sim.nextDue : t;
+      if (n > t) n = Math.min(n, next(t, ge), next(t, se), next(t, ld, ld - 1), next(t, TPD), next(t, he, he - 1), next(t, TPY, TPY - 1), next(t, sa), next(t, cv));
+      if (n >= end) { sim.tick = end; break; }
+      sim.tick = n; sim.step();
+    }
+  };
+  makeGrid(sim); rates(sim);
+  populate(sim);
+  sim.breeding = placeBreeding(sim);   // (round six: each kind's breeding grounds, chosen from the land; used only with the switch on)
+  countKinds(sim);
+  // (the run log follows the kinds the run starts with)
+  for (let k = 0; k < SPECIES.length; k++) sim.tally.push(makeTally());
+  sim.log.kinds = sim.lines.map((l) => l.k); sim.log.cols = logColumns(sim.log.kinds);
+  yearly(sim);   // (year 0: where every species starts)
+  return sim;
+}
