@@ -182,7 +182,7 @@ const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false }]));
 // (and round seven's rules at their as-before values too: its own scenes switch on what they show)
 export const AS_BEFORE6 = { breedSeason: 0, dangerAlways: 0, dangerAhead: 0, warnFirst: 0, takeDown: 0, handEggs: 0, handDeath: 0, clutchMost: 24, lifeYears: 2.6, smartFull: 1, moveOff: 0, herdCycle: 0, riskFree: 0, reachSmall: 0, huntMemory: 0, nightHunt: 0, huntFinish: 0,
   // (and round eight's)
-  breedGrounds: 0, groundsWay: 0, fastYoung: 0, sideBlow: 3, groundsBoth: 0, groundsPull: 0.22, groundsAdapt: 0, sizeUp: 0, domeTough: 0, domeWay: 0 };
+  breedGrounds: 0, groundsWay: 0, fastYoung: 0, sideBlow: 3, groundsBoth: 0, groundsPull: 0.22, groundsAdapt: 0, sizeUp: 0, domeTough: 0, domeWay: 0, domeHis: 0 };
 const stage = (over = {}) => makeSim({ seed: 9, species: nobody, ...over, costs: { ...AS_BEFORE6, ...(over.costs || {}) }, world: { w: 96, river: false, lakes: 1, ponds: 0, seasons: 0, ...(over.world || {}) } });
 function put(sim, id, x, y, grow = 1, tweak) {
   const k = kindIndex(id); let lin = sim.lines.findIndex((l) => l.k === k); if (lin < 0) lin = sim.addLine(k, -1);
@@ -1233,4 +1233,11 @@ test('round eight, mothers size up the hunter: a runner mother runs, a dome-head
   assert.ok(scene('domehead', 0, 'raptor', 3).whys.has(WHY_NO_CHANCE), 'outnumbered, it runs');
   const h = scene('horned', 0, 'tyrant', 1); assert.ok(h.whys.has(WHY_STAND) && !h.whys.has(WHY_NO_CHANCE), 'a three-horn one on one stands');
   const d = scene('duckbill', 3, 'raptor', 3); assert.ok(d.whys.has(WHY_STAND) && d.mw.has(WHY_STAND_WITH), 'a duck-bill with her herd stands, and they with her');
+});
+test('round eight, the dome as the game\'s maker measured it: a hatchling stops nothing, a grown dome-head 15% from the side and 80% on its front arc', () => {
+  const k = kindIndex('domehead'), sim = makeSim({ seed: 6 }), plain = (a) => Math.pow(a.m, 0.67);
+  const y = sim.animals.filter((a) => a.k === k && a.grow < 1).sort((p, q) => p.grow - q.grow)[0], g = sim.animals.find((a) => a.k === k && a.grow >= 1);
+  assert.ok(Math.abs(1 - plain(y) / y.tough - 0.15 * y.grow) < 1e-6 && y.frontK === 1, 'a young one: ' + (1 - plain(y) / y.tough).toFixed(3) + ' at ' + y.grow.toFixed(2) + ' grown (0 at hatching)');
+  assert.ok(Math.abs(1 - plain(g) / g.tough - 0.15) < 1e-6, 'grown, from the side: 15%'); assert.ok(Math.abs(1 - plain(g) / g.tough * g.frontK - 0.8) < 1e-6, 'grown, on the front: 80%');
+  const off = makeSim({ seed: 6, costs: { domeHis: 0 } }).animals.find((a) => a.k === k && a.grow >= 1); assert.equal(off.frontK, 1);
 });

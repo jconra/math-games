@@ -88,7 +88,7 @@ export const SPECIES = [
     buff: { attack: 0.25, armour: 0.2, boldness: 0.2 },
     guard: 0.7,   // (round seven, "Blows by angle": the dome turns this share of a blow that lands on its front)
     // (round eight: the dome's armour and its guard on the front are numbers in the cost table, "The dome")
-    buffT: { armour: 'domeArmour' }, guardT: 'domeGuard',
+    buffT: { armour: 'domeArmour' }, guardT: 'domeGuard', dome: true,
     look: [.35, .60, .55, .55, .93, .45, .30], shape: { legs: 2, body: 0.34, dome: true } },
   { id: 'scavenger', name: 'Little scavenger', like: 'a tiny scavenger, like Compsognathus', on: false, start: 150, meat: true,
     way: 'Everywhere and tiny: carcasses, insects and eggs. Many young.',

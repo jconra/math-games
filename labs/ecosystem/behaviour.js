@@ -762,7 +762,7 @@ function sizeUp(sim, a, h, quick) {
   if (!quick) for (let i = 0; i < nSm; i++) { const o = SM[i]; if (!o.alive || o.lin !== a.lin) continue; const hit = T.wound * o.strike / h.tough; if (hit < 0.04) continue; nS++; ours += hit; side += o.strike; }
   if (!quick) { a.sideStrike = side; a.sideN = nS; }
   if (nH > nS) return 0;
-  if (T.angles > 0) theirs *= 1 - guardOf(T, a.k) * Math.min(1, a.grow * 1.5);
+  if (a.frontK !== 1) theirs *= a.frontK; else if (T.angles > 0) theirs *= 1 - guardOf(T, a.k) * Math.min(1, a.grow * 1.5);
   return (a.health / (theirs + 1e-9)) / (0.4 * h.health / (ours + 1e-9));
 }
 // (a herd mate standing with a mother of its herd: beside her, facing the hunter)
@@ -780,7 +780,9 @@ function guarded(sim, a, p) {
 }
 // (PACKS LIKE WOLVES, with the switch on: a male born in a ground, of a kind that hunts in packs, stays in it)
 // (round eight: the share of a blow on its front a kind's guard turns; the dome-head's is a number in the cost table)
-export const guardOf = (T, k) => { const sp = SPECIES[k]; return sp.guardT ? T[sp.guardT] : sp.guard || 0; };
+export const guardOf = (T, k) => { const sp = SPECIES[k]; return sp.dome && domeHisOn(T) ? 0 : sp.guardT ? T[sp.guardT] : sp.guard || 0; };
+// (round eight: the dome as the game's maker measured it is working: its front is the dome's own, not the round-seven guard)
+export const domeHisOn = (T) => T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0;
 const packMale = (sim, a) => sim.T.packStay > 0 && a.grp !== null && a.g[G.herding] > 0.4 && (a.eats & B_MEAT) !== 0;
 // (a point to walk to: somewhere within `r` of a place, on its own bank)
 function roam(sim, a, cx, cy, r) {
@@ -1318,6 +1320,9 @@ function strike(sim, a, b) {
   if (tick < a.nextStrike) return;
   a.nextStrike = tick + T.strikeEvery;
   let dmg = T.wound * a.strike / b.tough * (0.6 + 0.8 * sim.rng.next());
+  // (round eight, THE DOME AS THE GAME'S MAKER MEASURED IT: a grown dome-head stops "The dome stops" of a blow that lands within the
+  // front arc, whatever "Blows by angle" says; its toughness already holds its all-round armour)
+  if (b.frontK !== 1) { let th = Math.atan2(a.y - b.y, a.x - b.x) - b.h; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI; if ((th < 0 ? -th : th) < T.domeArc * Math.PI / 360) { dmg *= b.frontK; sim.tally[a.k].frontBlows++; } }
   // (BLOWS BY ANGLE, round seven: on a guarded front a blow is cut by the guard; from the side it does more, from behind a little more)
   if (T.angles > 0) { let th = Math.atan2(a.y - b.y, a.x - b.x) - b.h; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI; const ad = th < 0 ? -th : th, gd = (guardOf(sim.T, b.k)) * Math.min(1, b.grow * 1.5), Y = sim.tally[a.k];
     if (ad < 0.87) { dmg *= 1 - T.angles * gd; if (gd > 0) Y.frontBlows++; } else if (ad < 2.27) { dmg *= 1 + (T.sideBlow - 1) * T.angles; Y.sideBlows++; } else { dmg *= 1 + T.angles; Y.sideBlows++; } }

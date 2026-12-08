@@ -61,7 +61,7 @@ export class Animal {
     // and when its story last told of setting out for its ground)
     this.bornX = -1; this.bornY = 0; this.bornB = 0; this.mgN = 0; this.mgX = 0; this.mgY = 0; this.mgT = 0; this.mgB = 0; this.pg = null; this.noMateAt = -1; this.toldGround = -1e9;
     // (round eight: the mother standing guard over it, and when; the hunter a mother last stood against)
-    this.guardBy = null; this.guardT = -1e9; this.standOf = null; this.sideStrike = 0; this.sideN = 1;
+    this.guardBy = null; this.guardT = -1e9; this.standOf = null; this.sideStrike = 0; this.sideN = 1; this.frontK = 1;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -120,6 +120,12 @@ export function fitMass(sim, a) {
   // (a blow's force and a body's toughness both go with weight to the two-thirds, as muscle and bone do; armour multiplies toughness, and grows in with age)
   a.strike = (0.2 + ge[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1) * old;
   a.tough = Math.pow(m, 0.67) * (1 + T.armourBlock * ge[G.armour] * (0.3 + 0.7 * Math.min(1, a.grow)));
+  // (round eight, THE DOME AS THE GAME'S MAKER MEASURED IT: "the dome head has 80% armor from the front 60 degrees. The sides have
+  // minimal armor... I'd still give like 15% armor for a small adult dinosaur, with a baby dino having 0%". A dome-head's body then
+  // stops "Armour on the sides" of a blow from anywhere, nothing at hatching, rising as it grows; once grown the dome stops "The
+  // dome stops" of a blow on its front arc (frontK: what is left of a front blow against what is left of any other)
+  a.frontK = 1;
+  if (sp.dome && T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0) { const side = T.domeSide * Math.min(1, a.grow); a.tough = Math.pow(m, 0.67) / (1 - side); if (a.grow >= 1) a.frontK = (1 - T.domeFront) / (1 - side); }
   a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
   a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower);
   a.coldK = C.coldFood(m, gf, T, 1) / TPD;
