@@ -3,21 +3,23 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=12';
-import { CELL } from './world.js?v=12';
-import { setPath } from './settings.js?v=12';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=12';
-import { SPECIES, genesOf } from './species.js?v=12';
-import { addHerds, fitGenes, STALK, CHASE } from './animals.js?v=12';
-import { die, REMOVED, HOLD_AT } from './behaviour.js?v=12';
-import { G } from './traits.js?v=12';
-import { sicken } from './health.js?v=12';
-import { SPEED_SCALE } from './costs.js?v=12';
+import { makeSim } from './sim.js?v=13';
+import { CELL } from './world.js?v=13';
+import { setPath } from './settings.js?v=13';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND } from './world.js?v=13';
+import { SPECIES, genesOf } from './species.js?v=13';
+import { addHerds, fitGenes, STALK, CHASE } from './animals.js?v=13';
+import { die, REMOVED, HOLD_AT } from './behaviour.js?v=13';
+import { G } from './traits.js?v=13';
+import { sicken } from './health.js?v=13';
+import { SPEED_SCALE } from './costs.js?v=13';
+import { groupsNow } from './herds.js?v=13';
 
 export const BASE = 10;   // steps a second at 1x: a day in 4 seconds, a year in 80
 
 export function makeEngine(post, { budget = 14 } = {}) {
   let sim = null, speed = 2, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
+  let lastGroups = 0, groupOf = new Map(), groupList = [];
   let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0, traitSent = [], logSent = 0, watch = null, lastCard = 0, showScent = false, callSent = 0;
   const now = () => performance.now();
   const ch = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
@@ -27,7 +29,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
   function start(settings) {
     sim = makeSim(settings); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; last = now(); callSent = 0;
     const w = sim.world;
-    post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T });
+    post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T, breeding: sim.breeding.map((g) => ({ k: g.k, x: g.x, y: g.y, r: g.r, bank: g.bank })) });
     sendLand(); sendHist(); sendFrame();
     if (!running) { running = true; again(false); }
   }
@@ -65,6 +67,19 @@ export function makeEngine(post, { budget = 14 } = {}) {
     post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length, buf, dead, nests, news, card, tps: speed * BASE, grounds, calls }, [buf.buffer, dead.buffer, nests.buffer, grounds.buffer, calls.buffer]);
     lastFrame = now();
   }
+  // (round six: the big animals and the herds and packs, about once a second, for the Stories window. A big animal is a grown
+  // or growing hunter of a kind that weighs over two tonnes grown; a herd or pack is three or more of a kind standing within
+  // reach of one another, named after its longest-lived member, who is the one followed)
+  function sendGroups() {
+    const A = sim.animals, now0 = groupsNow(sim), by = new Map();
+    for (const a of A) { if (!a.alive) continue; const g = now0.id.get(a.id); let o = by.get(g); if (!o) by.set(g, o = { k: a.k, lin: a.lin, n: 0, young: 0, lead: a, x: 0, y: 0 }); o.n++; if (a.grow < 1) o.young++; o.x += a.x; o.y += a.y; if (a.born < o.lead.born || (a.born === o.lead.born && a.id < o.lead.id)) o.lead = a; }
+    groupOf = new Map(); groupList = [];
+    const ent = new Map(); for (const [g, o] of by) { if (o.n < 3) continue; const e = { k: o.k, lin: o.lin, n: o.n, young: o.young, lead: o.lead.id, x: o.x / o.n, y: o.y / o.n }; groupList.push(e); ent.set(g, e); }
+    for (const a of A) { const e = ent.get(now0.id.get(a.id)); if (e) groupOf.set(a.id, e); }
+    const big = []; for (const a of A) if (a.alive && SPECIES[a.k].meat && a.adult > 2000) big.push({ id: a.id, k: a.k, lin: a.lin, sex: a.sex, grow: a.grow, age: (sim.tick - a.born) / TPY, state: a.state, health: a.health, x: a.x, y: a.y, kids: a.kids, kills: a.kills });
+    post({ type: 'groups', big, groups: groupList.sort((p, q) => p.k - q.k || q.n - p.n), breeding: sim.T.breedGrounds > 0 ? sim.breeding.map((g) => [g.males, g.females, g.nests]) : null });
+    lastGroups = now();
+  }
   function cardOf(a) {
     const t = a.target, L = sim.lines;
     return { id: a.id, lin: a.lin, k: a.k, name: L[a.lin].name, sex: a.sex, age: (sim.tick - a.born) / TPY, life: a.lifeSteps / TPY, grow: a.grow, kg: a.m, adultKg: a.adult, alive: a.alive, cause: a.cause,
@@ -73,6 +88,9 @@ export function makeEngine(post, { budget = 14 } = {}) {
       hurt: { bleed: a.bleed > 0, leg: a.leg, jaw: a.jaw, ribs: a.ribs, limp: a.limp, lost: a.lostWeapon, wound: a.wound, sick: a.sick / TPD, immune: sim.tick < a.immuneUntil && a.sick === 0, worms: a.worms, scars: a.scars },
       fam: { mom: a.mom, dad: a.dad, kids: a.kids, gen: a.gen, young: a.dependents, eggs: a.nest ? a.nest.n : 0, gravid: a.gravid > 0, kills: a.kills, withMom: !!a.momRef },
       target: t && t.alive ? { id: t.id, name: L[t.lin].name, kg: t.m, young: t.grow < 1 } : null, genes: Array.from(a.g), x: a.x, y: a.y, herd: a.herdN,
+      // (round six: its life story, and the herd or pack it is in as last seen)
+      story: a.story ? a.story.slice() : [], group: groupOf.get(a.id) || null, avoid: a.avoidC && a.why === 46 ? { x: a.avoidC.x, y: a.avoidC.y } : null,
+      warnOf: a.warnOf && a.warnOf.alive && a.state === 9 ? { id: a.warnOf.id, k: a.warnOf.k } : null,
       // (its group and its place in it)
       grp: { holds: a.ground !== null ? { r: a.ground.r, females: a.ground.females, young: a.ground.young } : null, inGround: a.grp !== null ? { male: a.grp.male !== null ? a.grp.male.id : 0, females: a.grp.females } : null,
         landless: a.landless, partner: a.partner !== null && a.partner.alive ? a.partner.id : 0, fam: a.famRef !== null && a.famRef.alive ? a.famRef.id : 0, left: a.left,
@@ -103,6 +121,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     if (t1 - lastFrame > 32 && (did || t1 - lastFrame > 250)) sendFrame();
     if (t1 - lastLand > (showScent ? 120 : 400) && (did || t1 - lastLand > 2000)) sendLand();
     if (t1 - lastHist > 250) sendHist();
+    if (t1 - lastGroups > 1000 && (did || t1 - lastGroups > 3000)) sendGroups();
     again(!paused && (speed === 0 || acc >= 1));
   }
   const handle = (m) => {
@@ -124,7 +143,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
       const w = sim.world, cx = Math.floor(m.x / CELL), cy = Math.floor(m.y / CELL), R = 5;
       for (let y = Math.max(0, cy - R); y <= Math.min(w.H - 1, cy + R); y++) for (let x = Math.max(0, cx - R); x <= Math.min(w.W - 1, cx + R); x++) {
         if (Math.hypot(x - cx, y - cy) > R || w.type[y * w.W + x] !== LAND) continue;
-        for (const l of [LOW, SHRUB, HIGH]) w.amt[l][y * w.W + x] = w.cap[l][y * w.W + x] * sim.S.world.plants;
+        for (const l of [LOW, SHRUB, HIGH]) w.amt[l][y * w.W + x] = w.cap[l][y * w.W + x] * sim.S.world.plants * w.plantScale;
       }
       sendLand();
     }

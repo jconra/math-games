@@ -1,12 +1,13 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G } from './traits.js?v=12';
-import { SPECIES, WEAPONS } from './species.js?v=12';
-import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=12';
-import * as C from './costs.js?v=12';
-import { founder } from './genetics.js?v=12';
+import { G } from './traits.js?v=13';
+import { SPECIES, WEAPONS } from './species.js?v=13';
+import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=13';
+import * as C from './costs.js?v=13';
+import { founder } from './genetics.js?v=13';
 
+export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 22;   // numbers sent to the page for each animal (see pack, below)
 // what an animal is doing (the page shows these words)
 export const DOING = ['idle', 'wandering', 'eating', 'going to water', 'drinking', 'resting', 'fleeing', 'stalking', 'chasing', 'fighting', 'eating a kill', 'looking for a mate', 'following its mother', 'staying with the herd', 'guarding its nest', 'heading for food', 'crossing the river', 'looking for food', 'driving off a rival', 'fishing', 'sizing up a rival', 'fighting a rival', 'calling'];
@@ -44,6 +45,10 @@ export class Animal {
     this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
     this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.wx = 0; this.wy = 0; this.way = 0;
     this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
+    // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
+    this.hitWalk = 0; this.hitDo = 0;
+    // (round six: the animal it is warning off with a show, and since when; a big hunter's pack takedown lasts until this step)
+    this.warnOf = null; this.warnT = 0; this.tdUntil = 0; this.huntT = -1e9; this.avoidC = null;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -96,7 +101,8 @@ export function fitMass(sim, a) {
 
 export function makeAnimal(sim, k, lin, genes, x, y, grow) {
   const a = new Animal(), rng = sim.rng;
-  a.id = sim.nextId++; a.k = k; a.lin = lin; a.g = genes; a.sex = rng.next() < 0.5 ? 0 : 1;
+  // (a hatchling's sex is a coin toss, unless "Babies balance the sexes" tilts it toward the sex its kind is short of)
+  a.id = sim.nextId++; a.k = k; a.lin = lin; a.g = genes; a.sex = rng.next() < (grow === 0 && sim.pMale ? sim.pMale[k] : 0.5) ? 0 : 1;
   a.x = x; a.y = y; a.h = rng.next() * 6.283; a.homeX = x; a.homeY = y; a.cell = sim.world.cellAt(x, y); a.bank = sim.world.bank[a.cell];
   a.grow = grow; a.energy = 1e9; a.flies = !!SPECIES[k].flies; a.lastBred = sim.tick - Math.round(rng.next() * TPY);
   fitGenes(sim, a);
@@ -111,7 +117,12 @@ export function populate(sim) {
   for (let k = 0; k < SPECIES.length; k++) {
     const sp = SPECIES[k], set = sim.S.species[sp.id]; if (!set || !set.on) continue;
     const lin = sim.addLine(k, -1), base = sim.lines[lin].base;
-    addHerds(sim, k, lin, base, Math.round(set.n * sim.S.world.w * sim.S.world.h / 16000));
+    // (at a smaller scale the run starts with that share of half the kind's usual settled numbers, never fewer than START_FEWEST
+    // of any: at full scale a run starts at about a third of what the land settles at and grows into it; started at the full
+    // usual numbers a small run's herds overran its land in the first years and crashed, and its hunters starved with them.
+    // A kind with no usual number starts with that share of its start)
+    const sc = sim.world.scale, n = Math.round((sc < 1 && sp.usual && set.n === sp.start ? sp.usual * START_SHARE : set.n) * sim.S.world.w * sim.S.world.h / 16000 * sc);
+    addHerds(sim, k, lin, base, sc < 1 ? Math.max(START_FEWEST, n) : n);
   }
 }
 export function addHerds(sim, k, lin, base, n, at) {

@@ -10,12 +10,12 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from './sim.js?v=12';
-import { TPY } from './world.js?v=12';
-import { setPath } from './settings.js?v=12';
-import { SPECIES } from './species.js?v=12';
-import { CAUSES } from './behaviour.js?v=12';
-import { logCsv } from './runlog.js?v=12';
+import { makeSim } from './sim.js?v=13';
+import { TPY } from './world.js?v=13';
+import { setPath } from './settings.js?v=13';
+import { SPECIES } from './species.js?v=13';
+import { CAUSES } from './behaviour.js?v=13';
+import { logCsv } from './runlog.js?v=13';
 
 // ---- one run: what is alive at each mark, how wide each species swung, what they died of ----
 export function runOne(over, years, marks) {
@@ -50,7 +50,7 @@ if (!isMainThread) {
   const years = +arg('years', 200), sets = +arg('sets', 3), per = +arg('per', 10), jobs = +arg('jobs', 8), dir = arg('out', '.'), name = arg('name', 'batch');
   const marks = (arg('marks', '') || [Math.min(50, years), years].join(',')).split(',').map(Number).filter((v, i, a) => v <= years && a.indexOf(v) === i);
   const base = {}, changes = [];
-  for (const kv of process.argv.slice(2)) { if (!/^[\w.]+=/.test(kv)) continue; const [k, v] = kv.split('='); setPath(base, k, v === 'true' ? true : v === 'false' ? false : +v); changes.push(kv); }
+  for (const kv of process.argv.slice(2)) { if (!/^[\w.]+=/.test(kv)) continue; const [k, v] = kv.split('='); setPath(base, k, v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v); changes.push(kv); }
   fs.mkdirSync(dir, { recursive: true });
   const logFile = path.join(dir, name + '.log'), jsonFile = path.join(dir, name + '.json'), logDir = path.join(dir, name + '-log'), logRuns = []; let logCols = null;
   const log = (s) => { fs.appendFileSync(logFile, s + '\n'); console.log(s); };

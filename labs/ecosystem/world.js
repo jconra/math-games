@@ -4,7 +4,7 @@
 // Time: a day is TPD steps, a year DPY days (short years, so generations pass while you watch); the first half of the
 // year is the wet season, the second the dry one; each day has a night.
 // Nothing here knows about animals: they read and eat the amounts.
-import { hash2 } from './rng.js?v=12';
+import { hash2 } from './rng.js?v=13';
 
 export const TPD = 40, DPY = 20, TPY = TPD * DPY;   // steps a day, days a year, steps a year
 export const CELL = 20;                             // one grid cell is this many map units across
@@ -42,6 +42,12 @@ export function heatAt(tick, seasons = 1) {
 
 export function makeWorld(seed, S) {
   const W = S.w, H = S.h, N = W * H;
+  // (THE SCALE, round six: the same land feeds this share of the animals. Its plants hold less and grow back slower, each by
+  // the square root of the scale (at a quarter: half as much in a grown patch, regrowing at half the speed), and a run
+  // starts with this share of each kind's usual numbers. Measured against the other two ways (scaleBy 'growth': only the
+  // regrowth, all of it; 'plants': only how much a patch holds): at a twelfth, regrowth alone left plant eaters starving
+  // by patches too slow to come back, and thin patches alone starved the big ones, whose mouthfuls emptied them)
+  const SC = S.scale > 0 ? S.scale : 1, HOW = S.scaleBy || 'both', SG = HOW === 'plants' ? 1 : HOW === 'both' ? Math.sqrt(SC) : SC, SP = HOW === 'plants' ? SC : HOW === 'both' ? Math.sqrt(SC) : 1;
   const type = new Uint8Array(N), bank = new Uint8Array(N), fert = new Float32Array(N), forest = new Float32Array(N);
   const rs = seed * 7 + 3, p1 = hash2(1, 1, rs) * 6.283, p2 = hash2(2, 1, rs) * 6.283;
   const riverX = (y) => W * 0.5 + W * 0.10 * Math.sin(y / H * 5.2 + p1) + W * 0.04 * Math.sin(y / H * 13 + p2);
@@ -109,12 +115,12 @@ export function makeWorld(seed, S) {
     cap[SHRUB][c] = LAYER_CAP[SHRUB] * (0.3 + 0.7 * f) * (0.4 + 0.6 * (1 - Math.abs(fr - 0.5) * 2)) * k;
     cap[HIGH][c] = LAYER_CAP[HIGH] * fr * (0.5 + 0.5 * f) * k;
     cap[INSECTS][c] = LAYER_CAP[INSECTS] * (0.3 + 0.7 * f) * k;
-    for (let l = 0; l < 4; l++) amt[l][c] = cap[l][c] * 0.7 * S.plants;
+    for (let l = 0; l < 4; l++) amt[l][c] = cap[l][c] * 0.7 * S.plants * SP;
   }
   const capSum = cap.map((a) => a.reduce((s, v) => s + v, 0));
 
   const world = {
-    W, H, N, width: W * CELL, height: H * CELL, type, bank, fert, forest, cap, amt, capSum, fordRows, riverX,
+    W, H, N, scale: SC, plantScale: SP, width: W * CELL, height: H * CELL, type, bank, fert, forest, cap, amt, capSum, fordRows, riverX,
     dry, wet, pondsFull: true, share: [0.7, 0.7, 0.7, 0.7, 0.7], wetNow: 1,
     // (parasite eggs left on crowded ground, and sickness left in water: both filled in by health.js)
     dung: new Float32Array(N), germ: new Float32Array(N),
@@ -141,7 +147,7 @@ export function makeWorld(seed, S) {
     water: () => world.pondsFull ? wet : dry,
     // ---- one step of growing: `dt` days of regrowth at this point of the year ----
     grow(tick, dt) {
-      const seasons = S.seasons, growth = S.growth, dryGrow = S.dryGrowth, move = S.rainMove, P = S.plants;
+      const seasons = S.seasons, growth = S.growth * SG, dryGrow = S.dryGrowth, move = S.rainMove, P = S.plants * SP;
       world.wetNow = wetAt(tick, seasons); world.pondsFull = world.wetNow > 0.35;
       const tot = [0, 0, 0, 0, 0], wd = (world.pondsFull ? wet : dry).d;
       for (let y = 0; y < H; y++) {
