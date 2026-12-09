@@ -184,6 +184,7 @@ export function makeWorld(seed, S, land = null, T = null) {
     // (round three: a spot in the 20 m cell c that a body of `kg` at x, y can walk to, or null; on the lab's own land the middle)
     stretchAt: (x, y, kg) => isl ? isl.stretchAt(x, y, kg) : 0,
     nearOpen: (x, y, kg) => isl ? isl.nearOpen(x, y, kg) : null,
+    landAt: (x, y) => isl ? isl.landAt(x, y) : type[world.cellAt(x, y)] !== DEEP,
     reachIn: (c, x, y, kg) => isl ? isl.reachIn(c, x, y, kg) : [(c % W + 0.5) * CELL, (((c / W) | 0) + 0.5) * CELL],
     isWater: (c) => { const t = type[c]; return !nod[c] && (t === DEEP || t === FORD || (t === POND && world.pondsFull)); },
     // (the nearest water as things stand this season: .d[cell] how far in cells, .near[cell] which water cell)
@@ -340,6 +341,8 @@ function sampleIsland(L, TT) {
   const stretchAt = (x, y, kg) => { const m = maskFor(clsOfKg(kg)), i0 = Math.floor(x / fc), j0 = Math.floor(y / fc);
     for (let r = 0; r <= 3; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= fn || j >= fn) continue; const q = j * fn + i; if (m[q]) return m.comp[q]; }
     return -1; };
+  // (round three: is it land at all (not sea, not lake), however steep)
+  const landAt = (x, y) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return false; const k = K[j * fn + i]; return k !== 0 && k !== 6; };
   // (round three: the middle of the open fine cell nearest x, y for a body of `kg`, within `most` cells; null if none)
   const nearOpen = (x, y, kg, most = 16) => { const m = maskFor(clsOfKg(kg)), i0 = Math.floor(x / fc), j0 = Math.floor(y / fc);
     for (let r = 1; r <= most; r++) { let best = null, bd = 1e9; for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= fn || j >= fn || !m[j * fn + i]) continue; const px = (i + 0.5) * fc, py = (j + 0.5) * fc, d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [px, py]; } } if (best) return best; }
@@ -370,5 +373,5 @@ function sampleIsland(L, TT) {
     while (k < P.length - 1) { let far = k + 1; for (let j = Math.min(P.length - 1, k + 60); j > k + 1; j--) if (lineOpen(m, at[0], at[1], P[j][0], P[j][1])) { far = j; break; } pts.push(P[far]); at = P[far]; k = far; }
     if (!pts.length && P.length) pts.push(P[P.length - 1]);
     pts.reached = !!p.reached && reachable; return pts; };
-  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, onMain, stretchAt, nearOpen, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), clearLine, obstacles: O, info };
+  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, onMain, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), clearLine, obstacles: O, info };
 }
