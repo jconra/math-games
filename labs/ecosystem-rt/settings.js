@@ -1,7 +1,7 @@
 // EVERY SETTING OF A RUN, in one object, with the words the lab shows for each. A run is fully described by its seed
 // and these settings (and the cost table, costs.js): the batch runner changes them by path ("world.plants=1.2").
 //   CONTROLS: [path, label, min, max, step, description, format, needs a new run]
-import { SPECIES, SPREAD } from './species.js?v=2';
+import { SPECIES, SPREAD } from './species.js?v=3';
 
 export const DEFAULTS = {
   seed: 1,

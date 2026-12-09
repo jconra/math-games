@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=2';
-import { SPECIES } from './species.js?v=2';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=2';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=2';
-import { inherit, distance } from './genetics.js?v=2';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=2';
-import * as PH from './physics.js?v=2';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=2';
-import { groundOf, GROUND_R } from './breeding.js?v=2';
-import { tell, EV } from './story.js?v=2';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=2';
+import { G } from './traits.js?v=3';
+import { SPECIES } from './species.js?v=3';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=3';
+import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=3';
+import { inherit, distance } from './genetics.js?v=3';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=3';
+import * as PH from './physics.js?v=3';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=3';
+import { groundOf, GROUND_R } from './breeding.js?v=3';
+import { tell, EV } from './story.js?v=3';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=3';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -1820,7 +1820,9 @@ function grownUp(sim, a) {
   if (a.momRef !== null) { a.momRef.dependents--; a.momRef = null; }
   sim.tally[a.k].grewUp++;
   // (round two: her young that grew up, counted on the mother for her life's tally, alive or not)
-  if (a.mother) { a.mother.raised++; a.mother = null; }
+  // (round three: and on her life's record if she has died since, so young she left still growing count for her too: round two's
+  // record was closed at her death, and her last clutch, still growing, was never counted, which made each female's young look short of 2)
+  if (a.mother) { a.mother.raised++; if (a.mother.life) a.mother.life[1]++; a.mother = null; }
   // (raised in a family group: a daughter stays in it; a son has already left, at nearly grown)
   if (a.famRef !== null) a.famRef = null;
   if (a.left) return;
@@ -1896,7 +1898,7 @@ export function die(sim, a, cause) {
   { const h = a.hitBy, blow = h !== null && sim.tick - a.hitAt < 4 * TPD && (cause === FOUGHT || cause === CAUGHT || cause === BLED || cause === INFECTED); tell(sim, a, EV.DIED, cause, blow ? h.k : -1, blow ? h.id : 0); }
   // (round two: a grown female's life, for "each female's young in her life against the two she needs": her young that grew up,
   // and whether she hatched in this run (the run's first animals start part way through their lives))
-  if (a.sex === 1 && a.grow >= 1) { const Y = sim.tally[a.k]; Y.femDied++; Y.femRaised += a.raised; if (a.bornX >= 0) { Y.femDiedBorn++; Y.femRaisedBorn += a.raised; } (sim.femLives || (sim.femLives = [])).push([a.k, a.raised, a.bornX >= 0 ? 1 : 0, cause]); }
+  if (a.sex === 1 && a.grow >= 1) { const Y = sim.tally[a.k]; Y.femDied++; Y.femRaised += a.raised; if (a.bornX >= 0) { Y.femDiedBorn++; Y.femRaisedBorn += a.raised; } (sim.femLives || (sim.femLives = [])).push(a.life = [a.k, a.raised, a.bornX >= 0 ? 1 : 0, cause]); }
   const ln = sim.lines[a.lin]; ln.deaths[cause]++; if (a.grow < 1) { ln.diedYoung++; ln.deathsYoung[cause]++; sim.tally[a.k].yDeaths[cause * 3 + bandOf(a.grow)]++; }
   if (a.trip !== null) a.trip = null;
   // (the run log: a grown male killed in a contest, or bleeding to death or dying of an infected wound soon after one)

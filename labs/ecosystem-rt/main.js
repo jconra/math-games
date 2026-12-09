@@ -3,19 +3,19 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=2';
-import { makeView, drawBody, skin } from './draw.js?v=2';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=2';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=2';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=2';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=2';
-import { WHY, CAUSES } from './behaviour.js?v=2';
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=2';
-import { logCsv } from './runlog.js?v=2';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass } from './costs.js?v=2';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=2';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=2';
-import { nameOf, storyLines } from './story.js?v=2';
+import { makeMenus } from './windows.js?v=3';
+import { makeView, drawBody, skin } from './draw.js?v=3';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=3';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=3';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=3';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=3';
+import { WHY, CAUSES } from './behaviour.js?v=3';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=3';
+import { logCsv } from './runlog.js?v=3';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass } from './costs.js?v=3';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=3';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=3';
+import { nameOf, storyLines } from './story.js?v=3';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -29,6 +29,8 @@ if (phone) { over.world.tall = innerHeight > innerWidth; over.world.w = over.wor
 if (Q.get('w')) over.world.w = +Q.get('w');
 if (Q.get('scale')) over.world.scale = Math.max(0.001, Math.min(1, +Q.get('scale')));
 if (Q.get('day')) over.clock = { ...(over.clock || {}), dayMin: Math.max(20, Math.min(40, +Q.get('day'))) };
+// (round three: ?cost.trees=1 and the like set a cost-table number from the start of the run, for films and checks)
+for (const [k, v] of Q) if (k.startsWith('cost.') && isFinite(+v)) { over.costs = over.costs || {}; over.costs[k.slice(5)] = +v; }
 let S = settingsWith(over);
 const get = (k) => getPath(S, k);
 let stale = false;   // (a setting that needs a new run has been changed)
@@ -36,11 +38,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=2');
+  const { makeEngine } = await import('./engine.js?v=3');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=2', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -168,10 +170,11 @@ function showAction() {
     const rows = R.filter((r) => r[1] === id && r[0] > 0), now = rows.filter((r) => r[0] === last), sp = SPECIES.find((x) => x.id === id); if (!rows.length || !sp) continue;
     const avg = (rs, k) => rs.length ? rs.reduce((t, r) => t + (+r[ix(k)] || 0), 0) / rs.length : 0;
     const both = (k) => f(avg(now, k)) + ' (' + f(avg(rows, k)) + ')';
-    const parts = [];
+    const parts = [], any = (...ks) => ks.some((k) => avg(rows, k) > 0);
     if (sp.meat) parts.push('hunts ' + both('a_day_hunts') + ', kills ' + both('a_day_hunt_kills'));
-    parts.push('over ground: at the show ' + both('a_day_ground_won_at_show') + ', fighting ' + both('a_day_ground_won_by_fighting'));
-    parts.push('over a female: at the show ' + both('a_day_mate_won_at_show') + ', fighting ' + both('a_day_mate_won_by_fighting'));
+    if (any('a_day_ground_won_at_show', 'a_day_ground_won_by_fighting')) parts.push('over ground: at the show ' + both('a_day_ground_won_at_show') + ', fighting ' + both('a_day_ground_won_by_fighting'));
+    if (any('a_day_mate_won_at_show', 'a_day_mate_won_by_fighting')) parts.push('over a female: at the show ' + both('a_day_mate_won_at_show') + ', fighting ' + both('a_day_mate_won_by_fighting'));
+    if (!any('a_day_ground_won_at_show', 'a_day_ground_won_by_fighting', 'a_day_mate_won_at_show', 'a_day_mate_won_by_fighting')) parts.push('no contests');
     const dd = ACTION_DEATHS.map(([k, w]) => [avg(rows, k), w]).filter((p) => p[0] > 0.005).sort((a, b) => b[0] - a[0]).map((p) => p[1] + ' ' + f(p[0]));
     parts.push('deaths ' + (dd.join(', ') || 'none'));
     const d = el('div'); d.append(el('b', '', sp.name + ': '), parts.join('; ')); actionEl.append(d);

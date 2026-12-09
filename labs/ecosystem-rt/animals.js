@@ -1,12 +1,12 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=2';
-import { SPECIES, WEAPONS } from './species.js?v=2';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=2';
-import * as C from './costs.js?v=2';
-import { founder } from './genetics.js?v=2';
-import { capsuleOf, inObstacle } from './physics.js?v=2';
+import { G, NG } from './traits.js?v=3';
+import { SPECIES, WEAPONS } from './species.js?v=3';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=3';
+import * as C from './costs.js?v=3';
+import { founder } from './genetics.js?v=3';
+import { capsuleOf, inObstacle } from './physics.js?v=3';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
@@ -68,7 +68,7 @@ export class Animal {
     // (round eight: the mother standing guard over it, and when; the hunter a mother last stood against)
     this.guardBy = null; this.guardT = -1e9; this.standOf = null; this.sideStrike = 0; this.sideN = 1;
     // (round two: the last ready female's call a male heard (where, when, who); a mother's young that grew up, and its mother)
-    this.fcallX = 0; this.fcallY = 0; this.fcallT = -1e9; this.fcaller = null; this.raised = 0; this.mother = null;
+    this.fcallX = 0; this.fcallY = 0; this.fcallT = -1e9; this.fcaller = null; this.raised = 0; this.mother = null; this.life = null;
     // (round two: when it was last roused from sleep by a hunter, and by which)
     this.rouseT = -1e9; this.rouser = null;
     // (round two: its body, a capsule (physics.js): half its straight part and its radius, metres)
