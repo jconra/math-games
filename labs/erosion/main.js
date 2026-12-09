@@ -7,11 +7,11 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=17';
-import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=18';
+import { makePipeline, STAGES } from './pipeline.js?v=18';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=19';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=22';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=23';
 import { bakeLand } from './bake.js?v=1';
 
 const Q = new URLSearchParams(location.search);
@@ -182,6 +182,9 @@ const WIN = {
     ['lakes.springs', 'Springs', 'toggle', null, null, 7, 'On: every stretch of ground a big animal can walk (gentler than 30 degrees, all joined up) of 2 hectares or more that has no river, pond or lake on it or beside it gets a spring: a small pool where its water gathers most. A high plateau ringed by cliffs, a bench or a ridge between gorges then has water of its own, so nothing that can walk there is cut off from a drink.'],
     ['lakes.sand', 'Sand', 'toggle', null, null, 7, 'An island: low gentle shore by the sea is sand, with the shallows off it (Shapes: "Beaches" makes such shore). Close up it is mottled, with pale bits of shell, ripples from the wind and a darker band where the sea wets it. The wave-cut step leaves the sand as it is.'],
     ['lakes.sandTop', 'Sand up to', 1, 10, 0.5, 7, 'With sand: how high over the sea the sand reaches.', m],
+    ['lakes.sandAll', 'Sand on shallow shores', 'toggle', null, null, 7, 'With sand, an island: beyond the bays, any stretch of coast where the land comes down low and gentle to the water and the sea off it stays shallow (no deeper than 3 m for 20 m out) is sand too. And no sand anywhere near a cliff (the next slider): a cliff stays rock down to the water.'],
+    ['lakes.cliffDeg', 'Cliffs steeper than', 20, 60, 1, 7, 'With sand on shallow shores: ground steeper than this is a cliff, and no sand lies within 25 m of one.', deg],
+    ['lakes.biggest', 'Biggest lake', 0, 20, 0.5, 7, 'A lake bigger than this (hectares; one hectare is 100 m by 100 m) drains down through a cut in its rim, where its water spills out, until it is no bigger: a river runs out through the cut. 0: every lake as big as its hollow makes it.', (v) => +v > 0 ? (+v).toFixed(1) + ' ha' : 'any size'],
     ['lakes.waveStep', 'Wave-cut step', 0, 6, 0.5, 7, 'An island: the sea cuts a level step into the shore. Ground up to this many metres over the sea is taken down to a shelf just under water, and the sea bed close to the land brought up to it: the land ends in a low bank, the waterline is one clean line, with a band of shallow water along it. 0: off.', (v) => (v > 0 ? (+v).toFixed(1) + ' m' : 'off')],
   ] },
   colour: { label: 'Colour', stage: 8, on: 'colour.on', items: [
@@ -670,10 +673,16 @@ function draw() {
     sunCol: S.view.warm === false ? [1, 0.94, 0.84] : [1, 0.78 + 0.17 * Math.min(1, S.view.sunEl / 45), 0.56 + 0.32 * Math.min(1, S.view.sunEl / 45)],
     haze: S.view.warm === false ? [0.70, 0.77, 0.86] : [0.68, 0.70, 0.86], warm: S.view.warm !== false, softLines: S.view.softLines !== false, sideTex: S.view.sideTex !== false, softEdges: !!S.view.softEdges, facets: S.crumble.facets !== false,
     mist: S.view.mist || 0, sat: S.view.sat ?? 1, mistTop: (S.view.mistTop ?? 0.4) * S.height, capZ: S.view.underCap !== false && S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0, hmin: isl ? -0.18 * S.height : 0, hmax: S.height, w: canvas.width, h: canvas.height, meshMax: phone ? 512 : 1024,
-    floor: C4 && S.view.horizon && F ? F.y - 0.5 : blockFloor(out), strata: S.view.strata, colour, cover: C4 ? { kinds: COVER_KINDS, heights: COVER_KINDS.map((k) => FLORA_HEIGHT[k]) } : null, sunEl: S.view.sunEl, sunAz: S.view.sunAz, phone, floraFar: C4 ? S.view.plantReach || 0 : 0 });
+    floor: C4 && S.view.horizon && F ? F.y - 0.5 : blockFloor(out), strata: S.view.strata, colour, cover: C4 ? { kinds: COVER_KINDS, heights: COVER_KINDS.map((k) => FLORA_HEIGHT[k]) } : null, sunEl: S.view.sunEl, sunAz: S.view.sunAz, phone, time: fixedTime ?? performance.now() / 1000, floraFar: C4 ? S.view.plantReach || 0 : 0 });
 }
+// (the rivers' water moves, round two of the dinosaur island: while it is drawn and the eye is low enough to see it move,
+// the land is drawn again about thirty times a second; high over the island, or with no rivers drawn, nothing moves and
+// nothing is drawn, as before. fixedTime: the rigs hold the water still at one moment for their pictures)
+let waterT = 0, fixedTime = null;
+const waterMoving = () => !!(PL.K.riverOn && PL.K.riverTex && !PL.running && !before && (mode === 0 || mode === 1) && fixedTime == null && cam.pos[1] < (S.height * 1.6 + 300) * S.view.exag);
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (waterMoving() && now - waterT > 33) { waterT = now; redraw = true; }
   fly(dt);
   if (PL.running) {
     const N2 = S.res * S.res;
@@ -743,6 +752,9 @@ window.ERO = {
   bake() { const r = bakeLand(PL, S, { start: startId }); const u8 = new Uint8Array(r.buf); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
     return { name: r.name, bytes: u8.length, b64: btoa(s), counts: JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + new DataView(r.buf).getUint32(4, true)))).counts }; },
   drawNow: draw,
+  // (the moment the rivers' water is drawn at, in seconds; null: the clock)
+  time(t = null) { fixedTime = t; redraw = true; },
+  water: () => VW.water(),
   // (how many times the land has been drawn: the rigs check that standing still draws nothing)
   get draws() { return draws; },
 };
