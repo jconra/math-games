@@ -1434,9 +1434,14 @@ function act(sim, a, dt) {
     case DRINK: { stop(a); const add = Math.min(1 - a.water, sim.drinkSec * dt); a.water += add; if (a.state !== a.was) drinkAt(sim, a); a.drankAt = tick; if (a.water >= 0.999) { a.water = 1; a.thinkAt = tick; } break; }
     case REST: case IDLE: stop(a); break;
     case CALLING: stop(a); if (tick >= a.until) a.thinkAt = tick; break;
-    case TO_WATER: case WANDER: case HERD: case GUARD: case SEEK: case CROSS:
-      if (goTo(sim, a, a.tx, a.ty, a.pace, dt) < 3) { if (a.state === CROSS && a.way === 1) { a.tx = a.wx; a.ty = a.wy; a.way = 0; } else { if (a.state === CROSS) { a.state = IDLE; a.until = tick; } a.thinkAt = tick; } }
-      break;
+    case TO_WATER: case WANDER: case HERD: case GUARD: case SEEK: case CROSS: {
+      const gd = goTo(sim, a, a.tx, a.ty, a.pace, dt);
+      // (round three: a home it finds no way back to (it was driven off across a cliff, or out over ground too steep to climb back)
+      // becomes where it stands: round two's raptors stood all day "straying from the herd", asking the way to a home they could
+      // never reach)
+      if (gd < 0 && Math.abs(a.tx - a.homeX) + Math.abs(a.ty - a.homeY) < 20) { a.homeX = a.x; a.homeY = a.y; }
+      if (gd < 3) { if (a.state === CROSS && a.way === 1) { a.tx = a.wx; a.ty = a.wy; a.way = 0; } else { if (a.state === CROSS) { a.state = IDLE; a.until = tick; } a.thinkAt = tick; } }
+      break; }
     case TO_FOOD: {
       const d = goTo(sim, a, a.tx, a.ty, a.pace, dt);
       // (round two: -1 from goTo is "no way there from here", never "arrived": round one's hunters fed on carcasses they could not reach)
@@ -1648,6 +1653,8 @@ function driveOff(sim, win, lose) {
   const gd = win.ground, cx = gd !== null ? gd.x : win.homeX, cy = gd !== null ? gd.y : win.homeY, far = gd !== null ? gd.r + 120 : 260;
   const dx = lose.x - cx, dy = lose.y - cy, d = Math.hypot(dx, dy) || 1;
   lose.homeX = Math.max(10, Math.min(w.width - 10, (gd !== null ? cx : lose.x) + dx / d * far)); lose.homeY = Math.max(10, Math.min(w.height - 10, (gd !== null ? cy : lose.y) + dy / d * far));
+  // (round three: never a new home on ground it cannot walk to)
+  if (w.island && !lose.flies && (!w.canWalk(lose.homeX, lose.homeY, lose) || w.stretchAt(lose.homeX, lose.homeY, lose.m) !== w.stretchAt(lose.x, lose.y, lose.m))) { lose.homeX = lose.x; lose.homeY = lose.y; }
 }
 
 // ---------------------------------------------------------------- mating, nests, young ----
