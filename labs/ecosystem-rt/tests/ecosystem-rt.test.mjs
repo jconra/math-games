@@ -5,13 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from '../sim.js?v=2';
-import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, setClock, secs } from '../world.js?v=2';
-import { SPECIES, genesOf, kindIndex } from '../species.js?v=2';
-import { G } from '../traits.js?v=2';
-import * as C from '../costs.js?v=2';
-import { makeAnimal, FLEE, FIGHT, STALK, CHASE, GRAZE, REST, DRINK, TO_WATER, IDLE } from '../animals.js?v=2';
-import { CAUSES, wake } from '../behaviour.js?v=2';
+import { makeSim } from '../sim.js?v=3';
+import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, setClock, secs } from '../world.js?v=3';
+import { SPECIES, genesOf, kindIndex } from '../species.js?v=3';
+import { G } from '../traits.js?v=3';
+import * as C from '../costs.js?v=3';
+import { makeAnimal, FLEE, FIGHT, STALK, CHASE, GRAZE, REST, DRINK, TO_WATER, IDLE } from '../animals.js?v=3';
+import { CAUSES, wake } from '../behaviour.js?v=3';
 import { readLand } from '../../erosion/landfile.js';
 
 const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false, n: 0 }]));
@@ -195,7 +195,9 @@ test('round two: clutches from real numbers by body size; hunters burn less (a t
   assert.ok(eggs('raptor') >= 8 && eggs('raptor') <= 14, 'a raptor lays ' + eggs('raptor'));
   assert.ok(eggs('tyrant') >= 15 && eggs('tyrant') <= 22 && eggs('tyrant') > eggs('raptor'), 'a tyrant lays ' + eggs('tyrant'));
   const g = genesOf(SPECIES[kindIndex('tyrant')]), kg = C.adultMass(g, T), meat = C.restFoodOf(kg, g, T, true) / (T.meatValue * C.PLANT_KCAL * 0.8);
-  assert.ok(meat > 21 && meat < 29, 'a tyrant at rest eats ' + meat.toFixed(1) + ' kg of meat a day');
+  // (round three: "Food at rest" 55 by default, so a tyrant eats about 31 kg; at round two's 45 about 25)
+  assert.ok(meat > 27 && meat < 35, 'a tyrant at rest eats ' + meat.toFixed(1) + ' kg of meat a day');
+  const T45 = C.tableWith({ restFood: 45 }), m45 = C.restFoodOf(kg, g, T45, true) / (T45.meatValue * C.PLANT_KCAL * 0.8); assert.ok(m45 > 21 && m45 < 29, 'at 45, ' + m45.toFixed(1) + ' kg');
   assert.ok(Math.abs(C.restFoodOf(kg, g, T, true) / C.restFoodOf(kg, g, T, false) - T.restMeat) < 1e-9);
 });
 test('round two: woken in the dark: a hunter charging a sleeping herd wakes it, its herd mates too', () => {
@@ -219,13 +221,13 @@ test('round two: a ready female with no male in reach calls, and a male a kilome
   run(sim, 300); assert.ok(Math.hypot(m.x - f.x, m.y - f.y) < d0 - 150, 'and walks to her');
 });
 test('round two: raptors dodge a big plant eater\'s blows while going for it, never a hunter\'s bite', async () => {
-  const { dodgeOf } = await import('../behaviour.js?v=2');
+  const { dodgeOf } = await import('../behaviour.js?v=3');
   const sim = stage(), T = sim.T, [x, y] = landSpot(sim, 4), horn = put(sim, 'horned', x, y), rap = put(sim, 'raptor', x + 8, y), rex = put(sim, 'tyrant', x - 20, y);
   rap.state = FIGHT; rap.target = horn; assert.ok(Math.abs(dodgeOf(T, rap, horn) - T.dodge) < 1e-9, 'it dodges the three-horn');
   rap.target = rex; assert.equal(dodgeOf(T, rap, rex), 0, 'never the tyrant'); rap.state = FLEE; rap.target = horn; assert.equal(dodgeOf(T, rap, horn), 0, 'nor while running from it');
 });
 test('round two: bodies take up room: two bodies put one inside the other are pushed apart, the lighter moved more', async () => {
-  const P = await import('../physics.js?v=2');
+  const P = await import('../physics.js?v=3');
   const sim = stage(), [x, y] = landSpot(sim, 4), big = put(sim, 'horned', x, y, 1, { water: 1, h: 0 }), small = put(sim, 'runner', x + 1, y + 0.5, 1, { water: 1, h: 0 }); big.energy = big.eMax; small.energy = small.eMax;
   big.state = small.state = REST; big.thinkAt = small.thinkAt = 1e15; const bx = big.x, sx = small.x;
   run(sim, 10);
@@ -234,8 +236,8 @@ test('round two: bodies take up room: two bodies put one inside the other are pu
   const off = stage({ costs: { bodies: 0 } }), b2 = put(off, 'horned', x, y, 1, { water: 1, h: 0, state: REST, thinkAt: 1e15 }), s2 = put(off, 'runner', x + 1, y + 0.5, 1, { water: 1, h: 0, state: REST, thinkAt: 1e15 });
   run(off, 10); assert.ok(P.overlap(b2.x, b2.y, b2.h, b2.bodyS, b2.bodyR, s2.x, s2.y, s2.h, s2.bodyS, s2.bodyR) > 0.5, 'with it off they stand in each other');
 });
-test('round two: on the island nothing stands inside a tree, a boulder or another body, and the way round is on the fine cells', { skip: !landFile('dino-island-seed7') && 'no land file here', todo: 'trees that block are off by default for now: on the round-three island a big body shoved by another can end up inside a trunk (the shove does not check the trees), and with trees on the raptors go hungry; both for the next round' }, async () => {
-  const P = await import('../physics.js?v=2'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 3, world: { land: 'dino-island-seed7' }, costs: { trees: 1 } }, { land: L2 }), O = sim.world.obstacles;
+test('round two: on the island nothing stands inside a tree, a boulder or another body, and the way round is on the fine cells (round three: the shove asks the trees too)', { skip: !landFile('dino-island-seed7') && 'no land file here' }, async () => {
+  const P = await import('../physics.js?v=3'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 3, world: { land: 'dino-island-seed7' }, costs: { trees: 1 } }, { land: L2 }), O = sim.world.obstacles;
   assert.ok(O && O.n > 50000, 'the trees and boulders are there (switched on here: off by default for now)');
   let inside = 0, looks = 0;
   for (let k = 0; k < 24; k++) { sim.runTo(sim.tick + TPD / 24);
@@ -249,7 +251,67 @@ test('round two: the packed land file (.land.gz) reads the same as the plain one
   const zlib = await import('node:zlib'), os = await import('node:os'), path = await import('node:path');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'land-')), src = fileURLToPath(new URL('../lands/dino-island-seed7.land', import.meta.url));
   fs.writeFileSync(path.join(dir, 'packed-test.land.gz'), zlib.gzipSync(fs.readFileSync(src)));
-  const { loadLand } = await import('../island.js?v=2'), A = await loadLand('packed-test', dir), B = landFile('dino-island-seed7');
+  const { loadLand } = await import('../island.js?v=3'), A = await loadLand('packed-test', dir), B = landFile('dino-island-seed7');
   assert.equal(A.n, B.n); assert.equal(A.trees.length, B.trees.length); assert.equal(A.height[12345], B.height[12345]);
   fs.rmSync(dir, { recursive: true });
+});
+
+// ---------------------------------------------------------------- round three ----
+test('round three: each sex its own half: a kind at its maximum with one male left lays males; counted as one it lays none', () => {
+  const laid = (crowdSex) => {
+    const sim = stage({ costs: { handCrowd: 2, crowdSex, fullNoMate: 0 } }), [x, y] = landSpot(sim, 3), k = kindIndex('runner');
+    sim.S.species.runner.n = 4;   // (a family of 4: a maximum of 6, 3 of each sex)
+    for (let i = 0; i < 4; i++) put(sim, 'runner', x + 50 + i * 20, y + 60, 1, { sex: 1, water: 1, born: sim.tick });
+    const mum = put(sim, 'runner', x, y, 1, { sex: 1, water: 1 }), dad = put(sim, 'runner', x + 10, y, 1, { sex: 0, water: 1 }); mum.lastBred = -1e9; mum.energy = mum.eMax; dad.energy = dad.eMax; mum.born = dad.born = sim.tick;
+    sim.runTo(sim.tick + 2);
+    run(sim, DAY_SECS * 3, () => sim.nests.some((n) => n.alive) || (mum.gravid === 0 && mum.lastBred > 0 && sim.tally[k].crowdNoClutch > 0));
+    const nest = sim.nests.find((n) => n.alive); return nest ? nest.sexes || [] : [];
+  };
+  const on = laid(1), off = laid(0);
+  assert.ok(on.length >= 1 && on.every((s) => s === 0), 'five females and one male at the maximum: the eggs are all males (' + on.join(',') + ')');
+  assert.equal(off.length, 0, 'counted as one, a kind at its maximum lays nothing');
+});
+test('round three: no mating when full: a female whose kind is at its maximum does not mate; with room she does', () => {
+  const mated = (full) => {
+    const sim = stage({ costs: { handCrowd: 2, crowdSex: 1, fullNoMate: 1 } }), [x, y] = landSpot(sim, 3), k = kindIndex('runner');
+    sim.S.species.runner.n = 4;
+    const extra = full ? 4 : 0; for (let i = 0; i < extra; i++) put(sim, 'runner', x + 50 + i * 20, y + 60, 1, { sex: i % 2, water: 1, born: sim.tick });
+    const mum = put(sim, 'runner', x, y, 1, { sex: 1, water: 1 }), dad = put(sim, 'runner', x + 10, y, 1, { sex: 0, water: 1 }); mum.lastBred = -1e9; mum.energy = mum.eMax; dad.energy = dad.eMax; mum.born = dad.born = sim.tick;
+    sim.runTo(sim.tick + TPD + 2);   // (a day: the room is counted once a day)
+    run(sim, DAY_SECS * 2, () => mum.lastBred > 0);
+    return mum.lastBred > 0;
+  };
+  assert.equal(mated(true), false, 'at the maximum (3 females and 3 males) she does not mate');
+  assert.equal(mated(false), true, 'with room she mates');
+});
+test('round three: on the island a herd setting out to feed goes only for plants on its own stretch of ground', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
+  // (round two's duck-bills on seed 2004 stood for years at the foot of a steep band at about 2050, 1696, asking for plants beyond it)
+  const L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 2004, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0 } }, { land: L2 }), w = sim.world;
+  const own = (a, x, y) => w.stretchAt(x, y, a.m) === w.stretchAt(a.x, a.y, a.m);
+  const herd = []; for (let i = 0; i < 4; i++) herd.push(put(sim, 'duckbill', 2049 + i, 1696, 1, { water: 1 }));
+  // (the plants where they stand eaten bare, so they set out)
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const c = w.cellAt(2049 + dx * 20, 1696 + dy * 20); for (let l = 0; l < 3; l++) w.amt[l][c] = 0; }
+  for (const a of herd) a.energy = a.eMax * 0.5;
+  let asked = 0, wrong = 0; const x0 = herd.map((a) => [a.x, a.y]);
+  for (let t = 0; t < 40; t++) { run(sim, 15); for (const a of herd) if (a.alive && a.state === 15 && a.food === null) { asked++; if (!own(a, a.tx, a.ty)) wrong++; } }
+  assert.ok(asked > 0, 'they set out for plants');
+  assert.equal(wrong, 0, 'plants across ground it cannot climb, of ' + asked + ' looks');
+  const moved = herd.filter((a, i) => Math.hypot(a.x - x0[i][0], a.y - x0[i][1]) > 40).length; assert.ok(moved >= 2, 'they got away from the foot of the band: ' + moved + ' of 4');
+});
+test('round three: among trees nobody is locked fast: four thirsty tyrants where a family once died of thirst 50 m from water reach it and drink', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
+  const L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 1006, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0, trees: 1 } }, { land: L2 });
+  const T = [[2534.9, 1593.6], [2531.3, 1591.9], [2566.6, 1572.8], [2563.7, 1576.1]].map(([x, y]) => put(sim, 'tyrant', x, y, 1, { water: 0.15, tired: 0 }));
+  for (const a of T) a.energy = a.eMax;
+  run(sim, 600);
+  assert.equal(T.filter((a) => a.alive && a.water > 0.5).length, 4, 'drank: ' + T.map((a) => a.water.toFixed(2)).join(' '));
+});
+test('round three: a body standing on ground too steep for it (grown past a tonne on a lighter body\'s slope) scrambles off', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
+  const L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 5, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0 } }, { land: L2 }), w = sim.world;
+  // (a spot a 100 kg body may stand on and an 8-tonne one may not, with open ground for the big one within 30 m)
+  let spot = null; for (let i = 0; i < 200000 && !spot; i++) { const x = 400 + (i * 7919 % 2400), y = 400 + (i * 104729 % 2400); if (!w.canWalk(x, y, { m: 8000 }) && w.canWalk(x, y, { m: 100 }) && w.slopeAt(x, y) > 36 && w.slopeAt(x, y) <= 38 && w.canWalk(x + 30, y, { m: 8000 }) && w.onMain(x + 30, y, 8000)) spot = [x, y]; }
+  assert.ok(spot, 'such a spot');
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const c = w.cellAt(spot[0] + dx * 20, spot[1] + dy * 20); for (let l = 0; l < 3; l++) w.amt[l][c] = 0; }   // (nothing to eat there: it must walk)
+  const a = put(sim, 'horned', spot[0], spot[1], 1, { water: 1 }); a.energy = a.eMax * 0.4;
+  run(sim, 600);
+  assert.ok(w.canWalk(a.x, a.y, a), 'on its own ground again after ten minutes: at ' + a.x.toFixed(0) + ', ' + a.y.toFixed(0) + ' from ' + spot.map(Math.round));
 });

@@ -87,7 +87,11 @@ export function inObstacle(O, T, x, y, h, s, r, kg) {
 // about 47 ms a path of a few hundred metres on the fine cells against 2.5 here: rigs/ecosystem-rt2/rt2/astar_time.mjs).
 // `open(c)` says whether a cell can be stood on.
 let G = null, F = null, P = null, SEEN = null, STAMP = 0, HK = null, HV = null;
-export function findFine(n, open, si, sj, gi, gj, { goalR = 1.5, maxNodes = 60000 } = {}) {
+// (round three: `corners` true lets it step between two cells that touch only at a corner, as an animal's own walk can (behaviour.js
+// steer walks in pieces of half a cell, so it slips through such a pinch): its paths, its stretches of ground (world.js) and its
+// walk then agree. Round two's paths never cut a corner while its walk did, and a herd walked through a pinch into a pocket
+// the path finder could never find the way out of)
+export function findFine(n, open, si, sj, gi, gj, { goalR = 1.5, maxNodes = 60000, corners = false } = {}) {
   const N = n * n;
   if (!G || G.length !== N) { G = new Float32Array(N); P = new Int32Array(N); SEEN = new Uint32Array(N); HK = new Float32Array(1 << 20); HV = new Int32Array(1 << 20); STAMP = 0; }
   STAMP++; let hn = 0;
@@ -108,7 +112,7 @@ export function findFine(n, open, si, sj, gi, gj, { goalR = 1.5, maxNodes = 6000
       const di = d < 4 ? (d === 0 ? 1 : d === 1 ? -1 : 0) : (d === 4 || d === 5 ? 1 : -1), dj = d < 4 ? (d === 2 ? 1 : d === 3 ? -1 : 0) : (d === 4 || d === 6 ? 1 : -1);
       const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
       const q = nj * n + ni; if (!open(q)) continue;
-      if (di !== 0 && dj !== 0 && (!open(j * n + ni) || !open(nj * n + i))) continue;   // (no corner cutting)
+      if (!corners && di !== 0 && dj !== 0 && (!open(j * n + ni) || !open(nj * n + i))) continue;   // (no corner cutting, unless asked)
       const ng = gc + (di !== 0 && dj !== 0 ? 1.4142 : 1);
       if (SEEN[q] !== STAMP || ng < G[q]) { SEEN[q] = STAMP; G[q] = ng; P[q] = c; push(ng + h(ni, nj), q); }
     }

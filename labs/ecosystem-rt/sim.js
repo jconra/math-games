@@ -3,19 +3,19 @@
 // each animal moves on only on the ticks its own step ends (behaviour.js stepAnimals), and runTo skips the ticks on which
 // nothing happens, so fast-forward costs only what the animals do. The same seed and settings always give the same run,
 // stepped tick by tick at 1x or skipped through at the fastest, watched or not (the tests check it).
-import { makeRng } from './rng.js?v=2';
-import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=2';
-import { settingsWith } from './settings.js?v=2';
-import { tableWith, familyOf, adultMass } from './costs.js?v=2';
-import { makeTally, logColumns, logYear } from './runlog.js?v=2';
-import { SPECIES, genesOf } from './species.js?v=2';
-import { G } from './traits.js?v=2';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=2';
-import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=2';
-import { healthDay } from './health.js?v=2';
-import { yearly } from './lineage.js?v=2';
-import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=2';
-import { placeBreeding, breedingDay } from './breeding.js?v=2';
+import { makeRng } from './rng.js?v=3';
+import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=3';
+import { settingsWith } from './settings.js?v=3';
+import { tableWith, familyOf, adultMass } from './costs.js?v=3';
+import { makeTally, logColumns, logYear } from './runlog.js?v=3';
+import { SPECIES, genesOf } from './species.js?v=3';
+import { G } from './traits.js?v=3';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=3';
+import { makeGrid, rates, stepAnimals, groundsDay, roomDay } from './behaviour.js?v=3';
+import { healthDay } from './health.js?v=3';
+import { yearly } from './lineage.js?v=3';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=3';
+import { placeBreeding, breedingDay } from './breeding.js?v=3';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
 const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () => TPD / 10, lifeDay = () => Math.round(TPY / 20);
@@ -44,7 +44,9 @@ function countKinds(sim) {
   const hs = sim.T.handSexes || 0;
   // (`many`: how far above its usual numbers, 0 at or below, 1 at twice, for "Many means fewer eggs")
   if (!sim.usualN) sim.usualN = new Float32Array(n);
-  for (let k = 0; k < n; k++) { const u = usualOf(sim, k); sim.usualN[k] = u; sim.few[k] = Math.max(0, 1 - N[k] / u); sim.many[k] = Math.max(0, N[k] / u - 1); sim.pMale[k] = hs > 0 && M[k] + F[k] > 0 ? Math.max(0.15, Math.min(0.85, 0.5 + 0.5 * hs * (F[k] - M[k]) / (F[k] + M[k]))) : 0.5; }
+  // (round three: each sex's own `few` for "Fewer of one sex, less death": the last of a sex counts as all but gone)
+  if (!sim.fewSex) sim.fewSex = new Float32Array(n * 2);
+  for (let k = 0; k < n; k++) { const u = usualOf(sim, k); sim.usualN[k] = u; sim.fewSex[k * 2] = Math.max(0, 1 - (M[k] - 1) / (u / 2)); sim.fewSex[k * 2 + 1] = Math.max(0, 1 - (F[k] - 1) / (u / 2)); sim.few[k] = Math.max(0, 1 - N[k] / u); sim.many[k] = Math.max(0, N[k] / u - 1); sim.pMale[k] = hs > 0 && M[k] + F[k] > 0 ? Math.max(0.15, Math.min(0.85, 0.5 + 0.5 * hs * (F[k] - M[k]) / (F[k] + M[k]))) : 0.5; }
 }
 // (round seven: a kind's own genes, with its "fight back" buff added when the cost table's number for it is above 0: the
 // dome-heads' "Dome-heads fight back")
@@ -103,7 +105,7 @@ export function makeSim(over, { land = null } = {}) {
     if (t % se === 0) sim.world.fadeScent(Math.pow(0.5, se / (sim.T.scentHalf / 24 * TPD) * (1 + sim.T.scentRain * sim.world.wetNow)));
     stepAnimals(sim);
     if (t % ld === ld - 1) healthDay(sim);
-    if (t % TPD === 0) { groundsDay(sim); breedingDay(sim); countKinds(sim); sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
+    if (t % TPD === 0) { groundsDay(sim); breedingDay(sim); countKinds(sim); roomDay(sim); sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
     if (t % he === he - 1) watchHerds(sim);
     if (t % TPY === TPY - 1) { yearly(sim); logYear(sim); }
     if (t % sampleEvery() === 0) sim.sample();
@@ -125,7 +127,7 @@ export function makeSim(over, { land = null } = {}) {
   makeGrid(sim); rates(sim);
   populate(sim);
   sim.breeding = placeBreeding(sim);   // (round six: each kind's breeding grounds, chosen from the land; used only with the switch on)
-  countKinds(sim);
+  countKinds(sim); roomDay(sim);
   // (the run log follows the kinds the run starts with)
   for (let k = 0; k < SPECIES.length; k++) sim.tally.push(makeTally());
   sim.log.kinds = sim.lines.map((l) => l.k); sim.log.cols = logColumns(sim.log.kinds);

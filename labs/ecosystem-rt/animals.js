@@ -1,12 +1,12 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=2';
-import { SPECIES, WEAPONS } from './species.js?v=2';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=2';
-import * as C from './costs.js?v=2';
-import { founder } from './genetics.js?v=2';
-import { capsuleOf, inObstacle } from './physics.js?v=2';
+import { G, NG } from './traits.js?v=3';
+import { SPECIES, WEAPONS } from './species.js?v=3';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=3';
+import * as C from './costs.js?v=3';
+import { founder } from './genetics.js?v=3';
+import { capsuleOf, inObstacle } from './physics.js?v=3';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
@@ -68,13 +68,15 @@ export class Animal {
     // (round eight: the mother standing guard over it, and when; the hunter a mother last stood against)
     this.guardBy = null; this.guardT = -1e9; this.standOf = null; this.sideStrike = 0; this.sideN = 1;
     // (round two: the last ready female's call a male heard (where, when, who); a mother's young that grew up, and its mother)
-    this.fcallX = 0; this.fcallY = 0; this.fcallT = -1e9; this.fcaller = null; this.raised = 0; this.mother = null;
+    this.fcallX = 0; this.fcallY = 0; this.fcallT = -1e9; this.fcaller = null; this.raised = 0; this.mother = null; this.life = null;
     // (round two: when it was last roused from sleep by a hunter, and by which)
     this.rouseT = -1e9; this.rouser = null;
     // (round two: its body, a capsule (physics.js): half its straight part and its radius, metres)
     this.bodyS = 0; this.bodyR = 0;
     // (round two: where it last found no way to, from where, and when)
     this.noWayT = -1e9; this.noWayX = 0; this.noWayY = 0; this.noWayAx = 0; this.noWayAy = 0;
+    // (round three: the last rival or mate it found no way to, and until when it leaves that one be)
+    this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -216,6 +218,9 @@ export function addHerds(sim, k, lin, base, n, at) {
       const pair = !at && i < 2 && count >= 2;
       const a = makeAnimal(sim, k, lin, founder(base, rng, sim.S.genetics.spread), x, y, pair || rng.next() < 0.55 ? 1 : 0.03 + 0.97 * rng.next());
       if (pair) a.sex = i === 0 ? 1 : 0;
+      // (round three: and the rest of the family half females, half males, a female first: round two's coin toss started a
+      // duck-bill family with one female and four males, and when a hunter took her the kind was gone by its sixth year)
+      else if (!at && count >= 2) a.sex = i % 2 === 0 ? 1 : 0;
       // (with trees and boulders that block: a body never starts inside one it cannot pass; it is moved to open ground nearby. Only
       // then are more random numbers drawn, so a run with them off is the same as before)
       if (w.obstacles && sim.T.trees > 0 && inObstacle(w.obstacles, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m)) {
