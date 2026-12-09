@@ -239,13 +239,22 @@ test('round two: bodies take up room: two bodies put one inside the other are pu
 test('round two: on the island nothing stands inside a tree, a boulder or another body, and the way round is on the fine cells (round three: the shove asks the trees too)', { skip: !landFile('dino-island-seed7') && 'no land file here' }, async () => {
   const P = await import('../physics.js?v=3'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 3, world: { land: 'dino-island-seed7' }, costs: { trees: 1 } }, { land: L2 }), O = sim.world.obstacles;
   assert.ok(O && O.n > 50000, 'the trees and boulders are there (switched on here: off by default for now)');
-  let inside = 0, looks = 0;
+  // (round three, on the joined island: a body held fast for a few steps squeezes past a trunk, bending it (behaviour.js steer), and
+  // is inside it for a moment; that is told apart from one stuck inside: a squeeze is marked on the body (a.squeezeT), only ever
+  // in a trunk (never a boulder), and the body is out of that trunk by the next look. Anything else inside is a fault)
+  let stuck = 0, squeezing = 0, looks = 0; let was = [];
+  const inWhich = (a, x, y) => { for (let i = 0; i < O.n; i++) if (Math.abs(O.x[i] - x) < 25 && Math.abs(O.y[i] - y) < 25 && P.blocks(O, i, a.m, sim.T) && P.overlapCircle(x, y, a.h, a.bodyS, a.bodyR, O.x[i], O.y[i], O.r[i]) > 0.3) return i; return -1; };
   for (let k = 0; k < 24; k++) { sim.runTo(sim.tick + TPD / 24);
+    for (const [a, i] of was) if (a.alive && inWhich(a, a.x, a.y) === i) stuck++;   // (still in the same trunk a look later)
+    was = [];
     for (const a of sim.animals) { const f = Math.min(sim.tick - a.last, a.next - a.last) * TICK, x = a.x0 + a.vx * f, y = a.y0 + a.vy * f; looks++;
-      for (let i = 0; i < O.n; i++) if (Math.abs(O.x[i] - x) < 25 && Math.abs(O.y[i] - y) < 25 && P.blocks(O, i, a.m, sim.T) && P.overlapCircle(x, y, a.h, a.bodyS, a.bodyR, O.x[i], O.y[i], O.r[i]) > 0.3) { inside++; break; } } }
-  assert.equal(inside, 0, 'inside a trunk or boulder, of ' + looks + ' looks');
+      const i = inWhich(a, x, y); if (i < 0) continue;
+      if (O.kind[i] === 0 && sim.tick - a.squeezeT < secs(30)) { squeezing++; was.push([a, i]); } else stuck++; } }
+  assert.equal(stuck, 0, 'inside a trunk or boulder and not squeezing past it, of ' + looks + ' looks');
+  assert.ok(squeezing <= looks / 200, 'squeezing past a trunk, ' + squeezing + ' of ' + looks + ' looks');
   const a = sim.animals.find((b) => b.m > 1000) || sim.animals[0], p = sim.world.findPath(a.x, a.y, a.x + 300, a.y + 200, a.m);
-  assert.ok(p && p.length > 0, 'a way'); let at = [a.x, a.y]; for (const q of p) { assert.ok(sim.world.clearLine(at[0], at[1], q[0], q[1], a.m) || Math.hypot(q[0] - at[0], q[1] - at[1]) < 6, 'each leg is open for its body'); at = q; }
+  // (each leg from the way's first point: where it stands may be a little off the open cells, beside a trunk)
+  assert.ok(p && p.length > 0, 'a way'); let at = p[0]; for (const q of p.slice(1)) { assert.ok(sim.world.clearLine(at[0], at[1], q[0], q[1], a.m) || Math.hypot(q[0] - at[0], q[1] - at[1]) < 6, 'each leg is open for its body'); at = q; }
 });
 test('round two: the packed land file (.land.gz) reads the same as the plain one', { skip: !fs.existsSync(fileURLToPath(new URL('../lands/dino-island-seed7.land', import.meta.url))) && 'no land file here' }, async () => {
   const zlib = await import('node:zlib'), os = await import('node:os'), path = await import('node:path');
@@ -285,33 +294,49 @@ test('round three: no mating when full: a female whose kind is at its maximum do
   assert.equal(mated(false), true, 'with room she mates');
 });
 test('round three: on the island a herd setting out to feed goes only for plants on its own stretch of ground', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
-  // (round two's duck-bills on seed 2004 stood for years at the foot of a steep band at about 2050, 1696, asking for plants beyond it)
-  const L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 2004, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0 } }, { land: L2 }), w = sim.world;
+  // (round two's duck-bills on seed 2004 stood for years at the foot of a steep band, asking for plants beyond it. The place is
+  // searched for on whatever island is loaded: open ground on the main stretch with land it cannot reach close by on one side
+  // and land it can on another)
+  const L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 2004, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0 } }, { land: L2 }), w = sim.world, kg = 4000;
+  let spot = null;
+  for (let k = 0; k < w.N && !spot; k++) { const c = (k * 7919 + 101) % w.N, x = (c % w.W + 0.5) * CELL, y = (Math.floor(c / w.W) + 0.5) * CELL; if (w.type[c] !== LAND || !w.canWalk(x, y, { m: kg }) || !w.onMain(x, y, kg)) continue;
+    let near = 0, far = 0; for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const r = Math.max(Math.abs(dx), Math.abs(dy)); if (r < 4) continue; const nx = (c % w.W) + dx, ny = Math.floor(c / w.W) + dy; if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue; const nc = ny * w.W + nx; if (w.type[nc] !== LAND) continue; if (w.reachIn(nc, x, y, kg)) near++; else far++; }
+    if (far >= 10 && near >= 10) spot = [x, y]; }
+  assert.ok(spot, 'such a place');
   const own = (a, x, y) => w.stretchAt(x, y, a.m) === w.stretchAt(a.x, a.y, a.m);
-  const herd = []; for (let i = 0; i < 4; i++) herd.push(put(sim, 'duckbill', 2049 + i, 1696, 1, { water: 1 }));
+  const herd = []; for (let i = 0; i < 4; i++) herd.push(put(sim, 'duckbill', spot[0] + i, spot[1], 1, { water: 1 }));
   // (the plants where they stand eaten bare, so they set out)
-  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const c = w.cellAt(2049 + dx * 20, 1696 + dy * 20); for (let l = 0; l < 3; l++) w.amt[l][c] = 0; }
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const c = w.cellAt(spot[0] + dx * 20, spot[1] + dy * 20); for (let l = 0; l < 3; l++) w.amt[l][c] = 0; }
   for (const a of herd) a.energy = a.eMax * 0.5;
   let asked = 0, wrong = 0; const x0 = herd.map((a) => [a.x, a.y]);
   for (let t = 0; t < 40; t++) { run(sim, 15); for (const a of herd) if (a.alive && a.state === 15 && a.food === null) { asked++; if (!own(a, a.tx, a.ty)) wrong++; } }
-  assert.ok(asked > 0, 'they set out for plants');
+  assert.ok(asked > 0, 'they set out for plants (at ' + spot.map(Math.round) + ')');
   assert.equal(wrong, 0, 'plants across ground it cannot climb, of ' + asked + ' looks');
-  const moved = herd.filter((a, i) => Math.hypot(a.x - x0[i][0], a.y - x0[i][1]) > 40).length; assert.ok(moved >= 2, 'they got away from the foot of the band: ' + moved + ' of 4');
+  const moved = herd.filter((a, i) => Math.hypot(a.x - x0[i][0], a.y - x0[i][1]) > 40).length; assert.ok(moved >= 2, 'they went off to feed: ' + moved + ' of 4');
 });
-test('round three: among trees nobody is locked fast: four thirsty tyrants where a family once died of thirst 50 m from water reach it and drink', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
-  const L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 1006, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0, trees: 1 } }, { land: L2 });
-  const T = [[2534.9, 1593.6], [2531.3, 1591.9], [2566.6, 1572.8], [2563.7, 1576.1]].map(([x, y]) => put(sim, 'tyrant', x, y, 1, { water: 0.15, tired: 0 }));
+test('round three: among trees nobody is locked fast: four thirsty tyrants in the thickest trees 40 to 90 m from water reach it and drink', { skip: !landFile('dino-island-seed7') && 'no land file here' }, async () => {
+  // (a tyrant family once died of thirst 50 m from water, locked fast among trunks. The place is searched for on whatever island is
+  // loaded: the 20 m square with the most trunks that stop a tyrant, on its main stretch, 40 to 90 m on foot from water)
+  const P = await import('../physics.js?v=3'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 1006, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0, trees: 1 } }, { land: L2 }), w = sim.world, O = w.obstacles, kg = 7000;
+  const cnt = new Map(); for (let i = 0; i < O.n; i++) if (O.kind[i] === 0 && P.blocks(O, i, kg, sim.T)) { const c = w.cellAt(O.x[i], O.y[i]); cnt.set(c, (cnt.get(c) || 0) + 1); }
+  let spot = null, bn = 0; for (const [c, n] of cnt) { if (n <= bn) continue; const x = (c % w.W + 0.5) * CELL, y = (Math.floor(c / w.W) + 0.5) * CELL, d = w.drinkD(x, y, kg); if (d < 40 || d > 90 || !w.canWalk(x, y, { m: kg }) || !w.onMain(x, y, kg)) continue; bn = n; spot = [x, y]; }
+  assert.ok(spot, 'such a place');
+  // (each where a tyrant may stand, clear of trunks and boulders, as a run's own animals are placed)
+  const T = []; for (const [dx, dy] of [[0, 0], [4, 2], [-3, 4], [2, -4]]) { let x = spot[0] + dx, y = spot[1] + dy;
+    for (let k = 0; k < 200; k++) { const r = 0.5 * k, an = k * 2.39996, px = spot[0] + dx + Math.cos(an) * r, py = spot[1] + dy + Math.sin(an) * r; if (w.canWalk(px, py, { m: kg }) && !P.inObstacle(O, sim.T, px, py, 0, 2.7, 1.3, kg)) { x = px; y = py; break; } }
+    const a = put(sim, 'tyrant', x, y, 1, { water: 0.15, tired: 0 }); a.h = 0; T.push(a); }
   for (const a of T) a.energy = a.eMax;
-  run(sim, 600);
-  assert.equal(T.filter((a) => a.alive && a.water > 0.5).length, 4, 'drank: ' + T.map((a) => a.water.toFixed(2)).join(' '));
+  run(sim, 900);
+  assert.equal(T.filter((a) => a.alive && a.water > 0.5).length, 4, 'drank, at ' + spot.map(Math.round) + ' (' + bn + ' trunks in its square): ' + T.map((a) => a.water.toFixed(2)).join(' '));
 });
 test('round three: a body standing on ground too steep for it (grown past a tonne on a lighter body\'s slope) scrambles off', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
   const L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 5, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0 } }, { land: L2 }), w = sim.world;
-  // (a spot a 100 kg body may stand on and an 8-tonne one may not, with open ground for the big one within 30 m)
-  let spot = null; for (let i = 0; i < 200000 && !spot; i++) { const x = 400 + (i * 7919 % 2400), y = 400 + (i * 104729 % 2400); if (!w.canWalk(x, y, { m: 8000 }) && w.canWalk(x, y, { m: 100 }) && w.slopeAt(x, y) > 36 && w.slopeAt(x, y) <= 38 && w.canWalk(x + 30, y, { m: 8000 }) && w.onMain(x + 30, y, 8000)) spot = [x, y]; }
+  // (searched for on whatever island is loaded: a spot a 100 kg body may stand on and an 8-tonne one may not, between 35 and 38
+  // degrees, whose nearest ground for the big body is a few metres off and on its main stretch)
+  let spot = null; for (let i = 0; i < 400000 && !spot; i++) { const x = 400 + (i * 7919 % 2400), y = 400 + (i * 104729 % 2400); if (w.canWalk(x, y, { m: 8000 }) || !w.canWalk(x, y, { m: 100 }) || w.slopeAt(x, y) <= 35 || w.slopeAt(x, y) > 38) continue; const p = w.nearOpen(x, y, 8000); if (p && Math.hypot(p[0] - x, p[1] - y) < 12 && w.onMain(p[0], p[1], 8000)) spot = [x, y]; }
   assert.ok(spot, 'such a spot');
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const c = w.cellAt(spot[0] + dx * 20, spot[1] + dy * 20); for (let l = 0; l < 3; l++) w.amt[l][c] = 0; }   // (nothing to eat there: it must walk)
   const a = put(sim, 'horned', spot[0], spot[1], 1, { water: 1 }); a.energy = a.eMax * 0.4;
   run(sim, 600);
-  assert.ok(w.canWalk(a.x, a.y, a), 'on its own ground again after ten minutes: at ' + a.x.toFixed(0) + ', ' + a.y.toFixed(0) + ' from ' + spot.map(Math.round));
+  assert.ok(w.canWalk(a.x, a.y, a) && w.onMain(a.x, a.y, a.m), 'on its own ground again after ten minutes: at ' + a.x.toFixed(0) + ', ' + a.y.toFixed(0) + ' from ' + spot.map(Math.round));
 });

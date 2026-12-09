@@ -76,7 +76,7 @@ export class Animal {
     // (round two: where it last found no way to, from where, and when)
     this.noWayT = -1e9; this.noWayX = 0; this.noWayY = 0; this.noWayAx = 0; this.noWayAy = 0;
     // (round three: the last rival or mate it found no way to, and until when it leaves that one be)
-    this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0;
+    this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0; this.squeezeT = -1e9;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }

@@ -1325,9 +1325,9 @@ function steer(sim, a, want, pace, most, dt) {
   // water so)
   WAS_IN = w.obstacles !== null && sim.T.trees > 0 && !a.flies ? a.blockN >= 3 || PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m) : true;
   const sx = a.x, sy = a.y;
-  // (round three: a long body turning where it stands beside a trunk swings into it: it is pushed clear, or does not turn)
+  // (round three: a long body turning where it stands beside a trunk would swing into it: then it does not turn this step)
   if (w.obstacles !== null && sim.T.trees > 0 && !a.flies && a.bodyS > 0.3 && Math.abs(a.h - h0) > 0.05 && PH.inObstacle(w.obstacles, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m) && !PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m)) {
-    nNB = 0; if (bump(sim, a, a.x, a.y, a.h) && !PH.inObstacle(w.obstacles, sim.T, BX, BY, a.h, a.bodyS, a.bodyR, a.m)) { a.x = BX; a.y = BY; } else a.h = h0; }
+    a.h = h0; }   // (round three, on the joined island: not pushed clear either, since the page draws the step from where it began, turned)
   let v = speedFor(sim, a, pace);
   if (sim.S.balance.refuges) v *= 1 - a.forestK * w.forest[a.cell];
   // (THE ISLAND'S SLOPES: uphill or down, a slope slows it (a third as fast at 30 degrees) and costs it more a metre (live))
@@ -1336,18 +1336,19 @@ function steer(sim, a, want, pace, most, dt) {
   let go = v * dt; if (go > most) go = most;
   // (round two: on the island in pieces of half a fine cell (about 2 m), not half a 20 m cell: a 10 m piece could hop a band of
   // cliff or lake shore a few metres wide, into a pocket of ground it could never walk out of; round one's tyrants were found so)
-  // (round three: with trees and boulders that block, pieces no longer than its half width and half a metre, so a body sliding round a
+  // (round three: with trees and boulders that block, pieces no longer than 0.4 m and 0.4 of its half width (round three, on the joined island), so a body sliding round a
   // trunk follows its curve, and the straight line the page draws for the step hardly cuts into it)
-  const bodyOn = bodiesOn(sim, a), piece = w.island ? (bodyOn && w.obstacles !== null && sim.T.trees > 0 ? Math.min(w.islandInfo.fineCell * 0.5, 0.5 + a.bodyR) : w.islandInfo.fineCell * 0.5) : CELL / 2;
+  const bodyOn = bodiesOn(sim, a), piece = w.island ? (bodyOn && w.obstacles !== null && sim.T.trees > 0 ? Math.min(w.islandInfo.fineCell * 0.5, 0.4 + 0.4 * a.bodyR) : w.islandInfo.fineCell * 0.5) : CELL / 2;
   if (bodyOn) near(sim, a, v * dt + 20);
   let x = a.x, y = a.y, h = a.h;
   // (round three: an animal standing where it cannot stand (grown past a tonne on ground steep enough for a lighter body, so its
   // limit fell from 38 degrees to 35) scrambles off: any ground a light body could stand on will do, until it is on its own ground
   // again. A three-horn on the joined island stood eight years on one steep spot so, starving)
   const stranded = STRANDED = w.island && !a.flies && !w.canWalk(x, y, a), can = (px, py) => w.canWalk(px, py, a) || (stranded && w.canWalk(px, py, LIGHT));
+  const amongTrees = w.obstacles !== null && sim.T.trees > 0;
   while (go > 1e-6) {
-    const s = go < piece ? go : piece; let nx = x + Math.cos(h) * s, ny = y + Math.sin(h) * s;
-    if (!can(nx, ny)) {
+    const s = go < piece ? go : piece; let nx = x + Math.cos(h) * s, ny = y + Math.sin(h) * s, bent = false;
+    if (!can(nx, ny)) { bent = true;
       let ok = false, h2 = h;
       for (let k = 0; k < 6 && !ok; k++) { h2 = h + TURNS[k]; nx = x + Math.cos(h2) * s; ny = y + Math.sin(h2) * s; ok = can(nx, ny); }
       if (!ok) { a.h += 2.6; if (a.h > Math.PI) a.h -= 2 * Math.PI; break; }
@@ -1355,11 +1356,12 @@ function steer(sim, a, want, pace, most, dt) {
     }
     if (bodyOn) { a.x = x; a.y = y;
       // (round three: a piece it cannot take for a trunk or a body, it tries turned a little either way first, as for a cliff edge)
-      if (!bump(sim, a, nx, ny, h)) { let ok = false; for (let k = 0; k < 4 && !ok; k++) { const h2 = h + TURNS[k], mx = x + Math.cos(h2) * s, my = y + Math.sin(h2) * s; if (can(mx, my) && bump(sim, a, mx, my, h2)) { ok = true; h = h2; a.h = h2; } } if (!ok) break; }
-      nx = BX; ny = BY;
+      if (!bump(sim, a, nx, ny, h)) { let ok = false; for (let k = 0; k < 4 && !ok; k++) { const h2 = h + TURNS[k], mx = x + Math.cos(h2) * s, my = y + Math.sin(h2) * s; if (can(mx, my) && bump(sim, a, mx, my, h2)) { ok = true; h = h2; a.h = h2; bent = true; } } if (!ok) break; }
+      nx = BX; ny = BY; if (PUSHED) bent = true;
       // (round three: a piece that slid along a trunk or boulder ends the step there, so the straight line the page draws it along,
       // from where the step began to where it ended, never cuts through the trunk it went round)
-      if (SLID) { x = nx; y = ny; go -= s; SHORT = Math.max(TICK, (v * dt - go) / Math.max(0.01, v)); break; } }
+      // (and among trees, so does a piece turned aside or pushed by another body: the step is drawn straight, so it bends nowhere)
+      if (SLID || (bent && amongTrees && go > s)) { x = nx; y = ny; go -= s; SHORT = Math.max(TICK, (v * dt - go) / Math.max(0.01, v)); break; } }
     x = nx; y = ny; go -= s;
   }
   // (round three: whatever turned it on the way (a cliff edge, a body that would not give), it never ends a step inside a trunk or
@@ -1374,7 +1376,7 @@ const TURNS = [0.7, -0.7, 1.4, -1.4, 2.2, -2.2], LIGHT = { m: 50, flies: false }
 // slides along them) and the bodies round it: where two bodies meet they are pushed apart, the lighter moved more, so a walker
 // slides past another or shoves it, by weight; a mother standing between a hunter and her young is in its way.
 const bodiesOn = (sim, a) => !a.flies && sim.T.bodies > 0 && a.bodyR > 0;
-const NB = []; let nNB = 0, BX = 0, BY = 0, SLID = false, WAS_IN = true, SHORT = 0, STRANDED = false;   // (SHORT: seconds a step that slid along a trunk took, so it ends there and the next begins)   // (WAS_IN: it stood inside a trunk or boulder before this step began: then it may be pushed about in it, to work its way out)
+const NB = []; let nNB = 0, BX = 0, BY = 0, SLID = false, WAS_IN = true, SHORT = 0, STRANDED = false, PUSHED = false;   // (SHORT: seconds a step that slid along a trunk took, so it ends there and the next begins)   // (WAS_IN: it stood inside a trunk or boulder before this step began: then it may be pushed about in it, to work its way out)
 // (the bodies near it: those within `r` metres more than their own size, where each is right now)
 function near(sim, a, r) {
   const gr = sim.grid, A = sim.animals, tick = sim.tick, R = r + a.bodyS + a.bodyR + 14; nNB = 0;
@@ -1390,8 +1392,9 @@ function nowAt(sim, b) { let f = (sim.tick - b.last) * TICK, e = (b.next - b.las
 function bump(sim, a, nx, ny, h) {
   const w = sim.world, T = sim.T, O = w.obstacles, s = a.bodyS, r = a.bodyR; let pushed = false; SLID = false;
   // (round three: held fast for a few steps running, it pushes past the trunk, bending it: see steer)
-  const trees = O !== null && T.trees > 0 && !WAS_IN;   // (inside one already (squeezing past), it goes on through)
-  if (trees) { if (!outOfTrees(O, T, a, nx, ny, h)) { if (!WAS_IN) return false; } nx = BX; ny = BY; if (!(w.canWalk(nx, ny, a) || (STRANDED && w.canWalk(nx, ny, LIGHT)))) return false; }
+  // (inside a trunk already, or held fast and squeezing past, it goes on through the trunks, never through a boulder)
+  const trees = O !== null && T.trees > 0, squeeze = WAS_IN;
+  if (trees) { if (!outOfTrees(O, T, a, nx, ny, h, squeeze)) return false; if (squeeze) a.squeezeT = sim.tick; nx = BX; ny = BY; if (!(w.canWalk(nx, ny, a) || (STRANDED && w.canWalk(nx, ny, LIGHT)))) return false; }
   for (let i = 0; i < nNB; i++) {
     const b = NB[i]; if (!b.alive) continue; const f = nowAt(sim, b), bx = b.x0 + b.vx * f, by = b.y0 + b.vy * f;
     const d = overlap(nx, ny, h, s, r, bx, by, b.h, b.bodyS, b.bodyR); if (d <= 0) continue;
@@ -1407,23 +1410,27 @@ function bump(sim, a, nx, ny, h) {
   if (!(w.canWalk(nx, ny, a) || (STRANDED && w.canWalk(nx, ny, LIGHT)))) return false;
   // (round three: a body pushed by another toward a trunk is pushed out of the trunk again: trunks are hard, bodies give, so a few
   // big bodies crowding among trees work their way past each other and do not lock fast; still inside one, it stays where it was)
-  if (pushed && trees) { const sl = SLID; if (!outOfTrees(O, T, a, nx, ny, h) && !WAS_IN) return false; nx = BX; ny = BY; SLID = SLID || sl; if (!(w.canWalk(nx, ny, a) || (STRANDED && w.canWalk(nx, ny, LIGHT)))) return false; }
-  BX = nx; BY = ny; return true;
+  if (pushed && trees) { const sl = SLID; if (!outOfTrees(O, T, a, nx, ny, h, squeeze)) return false; nx = BX; ny = BY; SLID = SLID || sl; if (!(w.canWalk(nx, ny, a) || (STRANDED && w.canWalk(nx, ny, LIGHT)))) return false; }
+  BX = nx; BY = ny; PUSHED = pushed; return true;
 }
 // (round three: a body at nx, ny facing h pushed out of the trunks and boulders it cannot pass, in up to three passes (a push out
 // of one can push it into the next in a thick stand); BX, BY where it ends; false if it is still inside one)
-function outOfTrees(O, T, a, nx, ny, h) {
+function outOfTrees(O, T, a, nx, ny, h, squeeze = false) {
+  // (squeezing past (see steer), a body bends the trunks it is between but never passes through a boulder)
   const s = a.bodyS, r = a.bodyR, R = s + r + 10, i0 = Math.max(0, ((nx - R) / OB) | 0), i1 = Math.min(O.gw - 1, ((nx + R) / OB) | 0), j0 = Math.max(0, ((ny - R) / OB) | 0), j1 = Math.min(O.gw - 1, ((ny + R) / OB) | 0);
   let deep = false;
-  for (let pass = 0; pass < 3; pass++) { deep = false;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (!blocks(O, o, a.m, T)) continue;
-      const d = overlapCircle(nx, ny, h, s, r, O.x[o], O.y[o], O.r[o]); if (d > 0) { nx += PH.NX * (d + 0.01); ny += PH.NY * (d + 0.01); SLID = true; deep = true; } } }
+  for (let pass = 0; pass < 4; pass++) { deep = false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if ((squeeze && O.kind[o] === 0) || !blocks(O, o, a.m, T)) continue;
+      const d = overlapCircle(nx, ny, h, s, r, O.x[o], O.y[o], O.r[o]); if (d > 0.005) { nx += PH.NX * (d + 0.01); ny += PH.NY * (d + 0.01); SLID = true; deep = true; } } }
     if (!deep) break; }
   BX = nx; BY = ny;
-  return !(deep && PH.inObstacle(O, T, nx, ny, h, s, r, a.m));
+  return !deep;
 }
 // (after a step: a body standing still is kept apart from the bodies that came into it)
 function settle(sim, a) {
+  // (round three: a body that stopped inside a trunk (the end of a squeeze past) works itself out of it where it stands)
+  const O0 = sim.world.obstacles;
+  if (O0 !== null && sim.T.trees > 0 && !a.flies && PH.inObstacle(O0, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m) && outOfTrees(O0, sim.T, a, a.x, a.y, a.h, false) && sim.world.canWalk(BX, BY, a)) { a.x = BX; a.y = BY; const w = sim.world; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; }
   near(sim, a, 4); if (nNB === 0) return; STRANDED = false;
   const O = sim.world.obstacles; WAS_IN = O !== null && sim.T.trees > 0 ? PH.inObstacle(O, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m) : true;
   if (bump(sim, a, a.x, a.y, a.h)) { a.x = BX; a.y = BY; const w = sim.world; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; }
@@ -1441,6 +1448,9 @@ function goTo(sim, a, tx, ty, pace, dt) {
   // When the straight way is blocked within the next 120 m it follows a path from RMRF's path finder (world.js findPath), turn
   // by turn; a place it cannot reach at all it walks as near as it can get, and then thinks again)
   const w = sim.world;
+  // (round three, on the joined island: standing where it cannot stand (see steer), it first scrambles to the nearest ground it can:
+  // the way round starts only from ground its body may stand on, so a stranded three-horn asked for ways for ever and never moved)
+  if (w.island && !a.flies && !w.canWalk(a.x, a.y, a)) { const p = w.nearOpen(a.x, a.y, a.m); if (p !== null) { a.route = null; steer(sim, a, Math.atan2(p[1] - a.y, p[0] - a.x), pace, Math.hypot(p[0] - a.x, p[1] - a.y) + 0.5, dt); return d; } }
   if (w.island && !a.flies) {
     if (a.route !== null && (Math.abs(a.routeX - tx) > 15 || Math.abs(a.routeY - ty) > 15)) a.route = null;
     // (round two: where it has just found there is no way, from where it stands, it does not search again for a while)
