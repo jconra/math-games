@@ -1113,6 +1113,11 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
         if (v > fbest) { if (isl) { const p = w.reachIn(nc, a.x, a.y, a.m); if (p === null) continue; fpx = p[0]; fpy = p[1]; } fbest = v; fc = nc; fring = ring; }
       }
     }
+    // (round three: on its way to a patch, it keeps to it while that patch still holds most of what the best one now on offer does,
+    // rather than turning to another nearly as good each time it takes stock: among trees the ways to two such patches part round
+    // the trunks, and round three's first herds swung back and forth between them for half a day)
+    if (fc >= 0 && a.state === TO_FOOD && a.food === null && (prevWhy === 17 || prevWhy === WHY_WANDER_AWAY || prevWhy === WHY_DRIFT) && Math.hypot(a.tx - a.x, a.ty - a.y) > 3) {
+      const cur = foodAt(sim, a, w.cellAt(a.tx, a.ty)); if (cur >= 0.8 * fbest) { a.why = prevWhy; return; } }
     if (fc >= 0 && fring === 1) setOff(sim, a, herdN, myS);   // (a far patch: it is setting off, and herd mates may follow)
     if (fc >= 0) { a.state = TO_FOOD; a.tx = (fc % w.W + 0.25 + 0.5 * rng.next()) * CELL; a.ty = (((fc / w.W) | 0) + 0.25 + 0.5 * rng.next()) * CELL; a.why = 17; a.pace = TROT;
       if (isl && (!w.canWalk(a.tx, a.ty, a) || w.stretchAt(a.tx, a.ty, a.m) !== w.stretchAt(a.x, a.y, a.m))) { a.tx = fpx; a.ty = fpy; }
@@ -1315,7 +1320,11 @@ function steer(sim, a, want, pace, most, dt) {
   let dh = want - a.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
   const tr = a.turn * (a.state === FLEE ? 2.2 : pace > 1.5 ? 1 : 1.7) * dt;   // (an animal running for its life spins round faster than one running something down)
   const h0 = a.h; a.h += dh > tr ? tr : dh < -tr ? -tr : dh;
-  WAS_IN = w.obstacles !== null && sim.T.trees > 0 && !a.flies ? PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m) : true;
+  // (round three: and a body that has been held fast for a few steps running squeezes past: it may brush into a trunk to work its
+  // way out, so a long body among trunks it cannot turn between is never locked there: a tyrant family died of thirst 50 m from
+  // water so)
+  WAS_IN = w.obstacles !== null && sim.T.trees > 0 && !a.flies ? a.blockN >= 3 || PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m) : true;
+  const sx = a.x, sy = a.y;
   // (round three: a long body turning where it stands beside a trunk swings into it: it is pushed clear, or does not turn)
   if (w.obstacles !== null && sim.T.trees > 0 && !a.flies && a.bodyS > 0.3 && Math.abs(a.h - h0) > 0.05 && PH.inObstacle(w.obstacles, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m) && !PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m)) {
     nNB = 0; if (bump(sim, a, a.x, a.y, a.h) && !PH.inObstacle(w.obstacles, sim.T, BX, BY, a.h, a.bodyS, a.bodyR, a.m)) { a.x = BX; a.y = BY; } else a.h = h0; }
@@ -1349,6 +1358,7 @@ function steer(sim, a, want, pace, most, dt) {
   // (round three: whatever turned it on the way (a cliff edge, a body that would not give), it never ends a step inside a trunk or
   // boulder it was clear of when the step began: it keeps its old heading there, or stays where it was)
   if (!WAS_IN && !a.flies && PH.inObstacle(w.obstacles, sim.T, x, y, a.h, a.bodyS, a.bodyR, a.m)) { if (!PH.inObstacle(w.obstacles, sim.T, x, y, h0, a.bodyS, a.bodyR, a.m)) a.h = h0; else { x = a.x0; y = a.y0; a.h = h0; } }
+  { const want = Math.min(v * dt, most); if (want > 0.05 && Math.hypot(x - sx, y - sy) < 0.1 * want) a.blockN++; else a.blockN = 0; }
   a.x = x; a.y = y; a.v = v;
   a.cell = w.cellAt(x, y); a.bank = w.bank[a.cell];
 }
@@ -1372,18 +1382,9 @@ function nowAt(sim, b) { let f = (sim.tick - b.last) * TICK, e = (b.next - b.las
 // other body is shoved by its share, if it can stand where that puts it. BX, BY: where it ends up; false if it cannot go on)
 function bump(sim, a, nx, ny, h) {
   const w = sim.world, T = sim.T, O = w.obstacles, s = a.bodyS, r = a.bodyR; let pushed = false; SLID = false;
-  if (O !== null && T.trees > 0) {
-    const R = s + r + 10, i0 = Math.max(0, ((nx - R) / OB) | 0), i1 = Math.min(O.gw - 1, ((nx + R) / OB) | 0), j0 = Math.max(0, ((ny - R) / OB) | 0), j1 = Math.min(O.gw - 1, ((ny + R) / OB) | 0);
-    // (round three: three passes, since a push out of one trunk can push it into the next in a thick stand; still inside one after
-    // that, it does not take the piece)
-    let deep = false;
-    for (let pass = 0; pass < 3; pass++) { deep = false;
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (!blocks(O, o, a.m, T)) continue;
-        const d = overlapCircle(nx, ny, h, s, r, O.x[o], O.y[o], O.r[o]); if (d > 0) { nx += PH.NX * (d + 0.01); ny += PH.NY * (d + 0.01); SLID = true; deep = true; } } }
-      if (!deep) break; }
-    if (deep && PH.inObstacle(O, T, nx, ny, h, s, r, a.m) && !WAS_IN) return false;
-    if (!w.canWalk(nx, ny, a)) return false;
-  }
+  // (round three: held fast for a few steps running, it pushes past the trunk, bending it: see steer)
+  const trees = O !== null && T.trees > 0 && a.blockN < 3;
+  if (trees) { if (!outOfTrees(O, T, a, nx, ny, h)) { if (!WAS_IN) return false; } nx = BX; ny = BY; if (!w.canWalk(nx, ny, a)) return false; }
   for (let i = 0; i < nNB; i++) {
     const b = NB[i]; if (!b.alive) continue; const f = nowAt(sim, b), bx = b.x0 + b.vx * f, by = b.y0 + b.vy * f;
     const d = overlap(nx, ny, h, s, r, bx, by, b.h, b.bodyS, b.bodyR); if (d <= 0) continue;
@@ -1392,14 +1393,27 @@ function bump(sim, a, nx, ny, h) {
     // (round three: or into a trunk or boulder that stops it: round two's shove did not ask the trees, and a big body shoved by
     // another could end up inside a trunk)
     const bsx = -ux * d * (1 - share), bsy = -uy * d * (1 - share);
-    if (w.canWalk(bx + bsx, by + bsy, b) && !(O !== null && T.trees > 0 && PH.inObstacle(O, T, b.x + bsx, b.y + bsy, b.h, b.bodyS, b.bodyR, b.m) && !PH.inObstacle(O, T, b.x, b.y, b.h, b.bodyS, b.bodyR, b.m))) { b.x += bsx; b.y += bsy; b.x0 += bsx; b.y0 += bsy; nx += ux * d * share; ny += uy * d * share; }
+    if (w.canWalk(bx + bsx, by + bsy, b) && !(trees && PH.inObstacle(O, T, b.x + bsx, b.y + bsy, b.h, b.bodyS, b.bodyR, b.m) && !PH.inObstacle(O, T, b.x, b.y, b.h, b.bodyS, b.bodyR, b.m))) { b.x += bsx; b.y += bsy; b.x0 += bsx; b.y0 += bsy; nx += ux * d * share; ny += uy * d * share; }
     else { nx += ux * d; ny += uy * d; }
     sim.tally[a.k].shoves++; pushed = true;
   }
   if (!w.canWalk(nx, ny, a)) return false;
-  // (round three: nor is it pushed by another body into a trunk or boulder that stops it; then it stays where it was)
-  if (pushed && O !== null && T.trees > 0 && PH.inObstacle(O, T, nx, ny, h, s, r, a.m) && !WAS_IN) return false;
+  // (round three: a body pushed by another toward a trunk is pushed out of the trunk again: trunks are hard, bodies give, so a few
+  // big bodies crowding among trees work their way past each other and do not lock fast; still inside one, it stays where it was)
+  if (pushed && trees) { const sl = SLID; if (!outOfTrees(O, T, a, nx, ny, h) && !WAS_IN) return false; nx = BX; ny = BY; SLID = SLID || sl; if (!w.canWalk(nx, ny, a)) return false; }
   BX = nx; BY = ny; return true;
+}
+// (round three: a body at nx, ny facing h pushed out of the trunks and boulders it cannot pass, in up to three passes (a push out
+// of one can push it into the next in a thick stand); BX, BY where it ends; false if it is still inside one)
+function outOfTrees(O, T, a, nx, ny, h) {
+  const s = a.bodyS, r = a.bodyR, R = s + r + 10, i0 = Math.max(0, ((nx - R) / OB) | 0), i1 = Math.min(O.gw - 1, ((nx + R) / OB) | 0), j0 = Math.max(0, ((ny - R) / OB) | 0), j1 = Math.min(O.gw - 1, ((ny + R) / OB) | 0);
+  let deep = false;
+  for (let pass = 0; pass < 3; pass++) { deep = false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (!blocks(O, o, a.m, T)) continue;
+      const d = overlapCircle(nx, ny, h, s, r, O.x[o], O.y[o], O.r[o]); if (d > 0) { nx += PH.NX * (d + 0.01); ny += PH.NY * (d + 0.01); SLID = true; deep = true; } } }
+    if (!deep) break; }
+  BX = nx; BY = ny;
+  return !(deep && PH.inObstacle(O, T, nx, ny, h, s, r, a.m));
 }
 // (after a step: a body standing still is kept apart from the bodies that came into it)
 function settle(sim, a) {

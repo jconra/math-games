@@ -296,3 +296,10 @@ test('round three: on the island a herd setting out to feed goes only for plants
   assert.equal(wrong, 0, 'plants across ground it cannot climb, of ' + asked + ' looks');
   const moved = herd.filter((a, i) => Math.hypot(a.x - x0[i][0], a.y - x0[i][1]) > 40).length; assert.ok(moved >= 2, 'they got away from the foot of the band: ' + moved + ' of 4');
 });
+test('round three: among trees nobody is locked fast: four thirsty tyrants where a family once died of thirst 50 m from water reach it and drink', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
+  const L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 1006, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0, trees: 1 } }, { land: L2 });
+  const T = [[2534.9, 1593.6], [2531.3, 1591.9], [2566.6, 1572.8], [2563.7, 1576.1]].map(([x, y]) => put(sim, 'tyrant', x, y, 1, { water: 0.15, tired: 0 }));
+  for (const a of T) a.energy = a.eMax;
+  run(sim, 600);
+  assert.equal(T.filter((a) => a.alive && a.water > 0.5).length, 4, 'drank: ' + T.map((a) => a.water.toFixed(2)).join(' '));
+});
