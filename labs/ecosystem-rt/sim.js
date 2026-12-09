@@ -38,7 +38,9 @@ export function landOf(S) {
 function countKinds(sim) {
   const n = SPECIES.length; if (!sim.kindN) { sim.kindN = new Int32Array(n); sim.few = new Float32Array(n); sim.many = new Float32Array(n); sim.pMale = new Float32Array(n).fill(0.5); }
   const N = sim.kindN, M = new Int32Array(n), F = new Int32Array(n); N.fill(0);
-  for (const a of sim.animals) { N[a.k]++; if (a.grow >= 1) { if (a.sex) F[a.k]++; else M[a.k]++; } }
+  // (round two: "Babies balance the sexes" counts every one of its kind, the young growing up as well as the grown, so a kind whose
+  // grown are all one sex but whose young are not already balanced is not tipped the other way)
+  for (const a of sim.animals) { N[a.k]++; if (a.sex) F[a.k]++; else M[a.k]++; }
   const hs = sim.T.handSexes || 0;
   // (`many`: how far above its usual numbers, 0 at or below, 1 at twice, for "Many means fewer eggs")
   if (!sim.usualN) sim.usualN = new Float32Array(n);

@@ -53,6 +53,7 @@ export const SPECIES = [
     g: [kg(8000), .45, .60, .40, .45, .20, .45, .10, .55, .15, .50, .45, .15, .30, .40, .80, .30, .40, .20, .50, .50, .30, .65, .45, .30, .50, .50, .55, .55, .80, .50],
     eats: { low: 0.6, shrub: 1 }, stretch: { high: 0.4 }, weapon: 'horns',
     guard: 0.8,   // (round seven, "Blows by angle": its frill and horns turn this share of a blow that lands on its front)
+    healthT: 'hornHealth',   // (round two: its health a number in the cost table, "A three-horn's health")
     front: 0.8, frontArc: 100,   // (the real-time lab, his armour rule: its frill and horns stop 80% of a blow on its front 100 degrees, always)
     look: [.20, .35, .40, .85, .08, .52, .25], shape: { legs: 4, body: 0.46, frill: true, horns: 3 } },
   { id: 'raptor', name: 'Raptor', like: 'a pack hunter, like Deinonychus', on: true, start: 48, usual: 194, group: 8, meat: true,

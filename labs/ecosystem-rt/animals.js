@@ -135,7 +135,8 @@ export function fitMass(sim, a) {
   // much), a hatchling nothing, rising as it grows. A kind with a guarded front (the three-horn's frill: Species) stops its own
   // share on its front arc once grown (frontK: what is left of a front blow against what is left of any other))
   const gw0 = Math.min(1, a.grow), side = 1 - (1 - T.armourAll * gw0) / (1 + T.armourGene * ge[G.armour] * ge[G.armour] * gw0);
-  a.tough = Math.pow(m, 0.67) / (1 - side); a.frontK = 1; a.frontArc = 0;
+  // (round two, "A three-horn's health": a kind may carry a share of the usual health, through its toughness: a blow takes that much more of it)
+  a.tough = Math.pow(m, 0.67) / (1 - side) * (sp.healthT ? T[sp.healthT] : 1); a.frontK = 1; a.frontArc = 0;
   if (sp.front) { const fr = Math.max(side, sp.front * Math.min(1, a.grow * 1.5)); a.frontK = (1 - fr) / (1 - side); a.frontArc = sp.frontArc; }
   // (round eight, THE DOME AS THE GAME'S MAKER MEASURED IT: "the dome head has 80% armor from the front 60 degrees. The sides have
   // minimal armor... I'd still give like 15% armor for a small adult dinosaur, with a baby dino having 0%". A dome-head's body then

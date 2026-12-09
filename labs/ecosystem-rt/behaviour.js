@@ -485,7 +485,7 @@ function think(sim, a) {
     const alone = b.herdN === 0 && (mm === null || !mm.alive || Math.hypot(mm.x - b.x, mm.y - b.y) > 120);
     if (alone && hunger > 0.3) {
       // (with packs attacking from the sides and blows by angle: their blows land on the flanks, and only the one in front is struck)
-      const flankB = flankK > 0 && (b.eats & B_MEAT) === 0, myHitB = T.wound * a.strike / b.tough * (flankB ? 1 + (T.sideBlow - 1) * T.angles : 1), itsHitB = T.wound * b.strike / a.tough, steps = b.health / (n * myHitB / T.strikeEvery + 1e-9);
+      const flankB = flankK > 0 && (b.eats & B_MEAT) === 0, myHitB = T.wound * a.strike / b.tough * (flankB ? 1 + (T.sideBlow - 1) * T.angles : 1), itsHitB = T.wound * b.strike / a.tough * (1 - dodgeOf(T, a, b)), steps = b.health / (n * myHitB / T.strikeEvery + 1e-9);
       // (and the one in front holds just out of its reach: half the blows it would deal land on nobody)
       const per = steps / T.strikeEvery * Math.min(1, itsHitB) / n / (flankB ? n * 2 : 1), hk = Math.max(K, Math.min(1, (hunger - 0.3) / 0.5)), go = per <= T.takeDown * (0.2 + 0.4 * hk);
       const Y = sim.tally[a.k]; if (b !== prevT) { Y.tdWeighed++; if (!go) Y.tdDeclined++; }
@@ -1303,9 +1303,12 @@ function steer(sim, a, want, pace, most, dt) {
   const sl = w.slopeAt(a.x, a.y); a.climb = sl; if (sl > 0 && !a.flies) v *= Math.max(0.35, 1 - sl / 45);
   if (dh > 1.3 || dh < -1.3) v *= 0.45;
   let go = v * dt; if (go > most) go = most;
+  // (round two: on the island in pieces of half a fine cell (about 2 m), not half a 20 m cell: a 10 m piece could hop a band of
+  // cliff or lake shore a few metres wide, into a pocket of ground it could never walk out of; round one's tyrants were found so)
+  const piece = w.island ? w.islandInfo.fineCell * 0.5 : CELL / 2;
   let x = a.x, y = a.y, h = a.h;
   while (go > 1e-6) {
-    const s = go < CELL / 2 ? go : CELL / 2; let nx = x + Math.cos(h) * s, ny = y + Math.sin(h) * s;
+    const s = go < piece ? go : piece; let nx = x + Math.cos(h) * s, ny = y + Math.sin(h) * s;
     if (!w.canWalk(nx, ny, a)) {
       let ok = false, h2 = h;
       for (let k = 0; k < 6 && !ok; k++) { h2 = h + TURNS[k]; nx = x + Math.cos(h2) * s; ny = y + Math.sin(h2) * s; ok = w.canWalk(nx, ny, a); }
@@ -1462,6 +1465,10 @@ function act(sim, a, dt) {
     // (and with the food comes its water: meat from a hunter, plants from a plant eater)
     const wet = (m.eats & B_MEAT) !== 0 ? wetMeat : WET[0]; if (wet > 0 && a.water < 1) { a.water += t / a.restSec * a.wSec * wet; if (a.water > 1) a.water = 1; } } }
 }
+// (round two, "Raptors dodge": the chance a blow from a big plant eater `a` misses `b`: only when `b` is the one going for `a`
+// (stalking, chasing or fighting it), weighs under a quarter of it, and is quicker on its feet; all of "Raptors dodge" once it is
+// twice as fast. A hunter's bite is not dodged: a pack taking down a tyrant is as before)
+export const dodgeOf = (T, b, a) => T.dodge > 0 && (a.eats & B_MEAT) === 0 && b.target === a && (b.state === STALK || b.state === CHASE || b.state === FIGHT) && b.m < a.m * 0.25 && b.vtop > a.vtop ? T.dodge * Math.min(1, b.vtop / a.vtop - 1) : 0;
 // (filled in by health.js: what sharing water and carcasses passes on)
 let drinkAt = () => {}, feedAt = () => {}, onBlow = () => {}, dailyHealth = () => {}, lifeHealth = () => {};
 export function hookHealth(h) { drinkAt = h.drinkAt; feedAt = h.feedAt; onBlow = h.onBlow; dailyHealth = h.daily; lifeHealth = h.lifeDay; }
@@ -1471,6 +1478,9 @@ function strike(sim, a, b) {
   const T = sim.T, tick = sim.tick;
   if (tick < a.nextStrike) return;
   a.nextStrike = tick + secs(T.strikeEvery);
+  // (round two, DODGING: a small quick attacker watching a big slow animal it is going for steps out of its charge and its horn
+  // sweep: the blow misses)
+  const dg = dodgeOf(T, b, a); if (dg > 0 && sim.rng.next() < dg) { sim.tally[b.k].dodged++; if (b.state !== FIGHT && b.state !== FLEE) b.thinkAt = tick; wake(sim, b); return; }
   let dmg = T.wound * a.strike / b.tough * (0.6 + 0.8 * sim.rng.next());
   // (round eight, THE DOME AS THE GAME'S MAKER MEASURED IT: a grown dome-head stops "The dome stops" of a blow that lands within the
   // front arc, whatever "Blows by angle" says; its toughness already holds its all-round armour)
@@ -1586,7 +1596,8 @@ function mateWith(sim, a, m) {
 }
 function layNest(sim, a) {
   const T = sim.T, w = sim.world, t = w.type[a.cell];
-  if (t === DEEP || t === FORD || (t === POND && w.pondsFull) || !w.canWalk(a.x, a.y, a)) { a.gravid = sim.tick + DS(6); return; }
+  // (on the island the fine cells say where she can stand: a 20 m cell by a lake may count as water and still hold her spot)
+  if ((!w.island && (t === DEEP || t === FORD || (t === POND && w.pondsFull))) || !w.canWalk(a.x, a.y, a)) { a.gravid = sim.tick + DS(6); return; }
   // (BREEDING GROUNDS: she lays at her kind's breeding ground, waiting up to four days past her time to get there)
   let atGround = false;
   if (T.breedGrounds > 0 && sim.breeding.length) { const bg = groundOf(sim, a); if (bg !== null) { atGround = Math.hypot(bg.x - a.x, bg.y - a.y) <= GROUND_R; if (!atGround && sim.tick - a.lastBred < (T.gravidYears + 0.2) * TPY && !(T.groundsWay > 0 && Math.hypot(bg.x - a.x, bg.y - a.y) > GROUND_R * 2)) { a.gravid = sim.tick + DS(6); return; } } }
