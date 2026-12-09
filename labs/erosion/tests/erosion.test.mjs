@@ -593,3 +593,59 @@ test('island 2: only the grid squares with river water in or round them are draw
   const q = riverQuads(d, n, n + 1); assert.equal(q.length, 12, 'two squares, two triangles each');
   const q2 = riverQuads(d, n, n / 2 + 1); assert.equal(q2.length, 6, 'a coarser grid: the one square over both cells');
 });
+
+test('island 3: lakes up to 1.5 ha, a way up and springs never far, on Dinosaur island only; every other start as it was', () => {
+  const I = settingsFor('dino-island');
+  assert.equal(I.lakes.biggest, 1.5); assert.equal(I.rivers.wayUp, true); assert.equal(I.lakes.springFar, 600); assert.equal(I.rivers.time, 3.5, 'his "How long" kept');
+  assert.equal(DEFAULTS.rivers.wayUp, false); assert.equal(DEFAULTS.lakes.springFar, 0);
+  for (const p of PRESETS) { if (p.id === 'dino-island') continue; const S = settingsFor(p.id); assert.equal(S.rivers.wayUp, false, p.id); assert.equal(S.lakes.springFar, 0, p.id); assert.equal(S.lakes.biggest, 0, p.id); }
+  assert.ok(SH.WAY.includes('uWayRim') && SH.WAY.includes('uWayFan'), 'the way pass is there');
+});
+
+test('island 3: the way up: from the biggest stretch below onto the mesa top, its floor climbing at the slope asked, never over the sea', async () => {
+  const { pickWay, WAY_PROFILE } = await import('../way.js');
+  // an island 160 cells of 12.5 m: a round mesa 300 m high (a top 500 m across) on low ground 20 m up, the sea round it
+  const n = 160, cell = 12.5, world = n * cell, h = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * cell - world / 2, z = (j + 0.5) * cell - world / 2, r = Math.hypot(x, z), m = Math.hypot(x - 150, z + 100);
+    h[j * n + i] = r > 900 ? -20 : m < 250 ? 300 + 2 * Math.sin(x / 40) : m < 330 ? 300 - (m - 250) * 3.5 : 20 + 0.01 * (900 - r); }
+  const W = pickWay({ h, n, world, height: 320, sea: 0, slope: 18, wide: 50 });
+  assert.ok(W, 'a way is found');
+  const top = (p) => Math.hypot(p[0] - 150, p[1] + 100);
+  assert.ok(top(W.B) < 250, 'its head is on the top'); assert.ok(top(W.A) > 330 && Math.hypot(...W.A) < 880, 'its foot is on the ground below, not in the sea');
+  assert.ok(Math.abs(W.hi - 300) < 3, 'it climbs to the top\'s height: ' + W.hi);
+  const avg = Math.atan((W.hi - W.lo) / W.len) * 180 / Math.PI; assert.ok(avg > 12 && avg < 19, 'on average about the slope asked: ' + avg.toFixed(1));
+  const steepest = Math.atan((W.hi - W.lo) * WAY_PROFILE / W.len) * 180 / Math.PI; assert.ok(steepest < 25, 'nowhere much steeper (its head): ' + steepest.toFixed(1));
+  assert.ok(W.rim > 0 && W.rim <= 1, 'it passes the rim along the way');
+  // no top big enough, or no ground below: no way
+  assert.equal(pickWay({ h: new Float32Array(n * n).fill(30), n, world, height: 320, sea: 0 }), null);
+});
+
+test('island 3: the land file packed: readLand reads the gzipped bytes as the plain ones, at once in Node', async () => {
+  const { writeLand, readLand, packLand, unpackLand, isPacked, classify, drinkDistance } = await import('../landfile.js');
+  const n = 32, cell = 10, H = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) H[j * n + i] = 40 - Math.hypot(i - 16, j - 16) * 2.5;
+  const C = classify({ H, n, cell, sea: 0 }), D = drinkDistance(C.kind, C.walk, n, cell);
+  const buf = writeLand({ n, world: n * cell, height: 40, sea: 0, seed: 1, start: 't', H, kind: C.kind, slope: C.slope, walk: C.walk, water: C.water, drink: D, trees: new Float32Array(0), treeKinds: ['oak'], boulders: new Float32Array(0), rules: C.rules });
+  const gz = await packLand(buf);
+  assert.ok(isPacked(gz) && !isPacked(buf)); assert.ok(gz.byteLength < buf.byteLength / 2, 'packed smaller');
+  const A = readLand(buf), B = readLand(gz);
+  assert.ok(!(B instanceof Promise), 'in Node a packed file is read at once');
+  assert.deepEqual(B.header, A.header); for (let c = 0; c < n * n; c++) { assert.equal(B.height[c], A.height[c]); assert.equal(B.kind[c], A.kind[c]); assert.equal(B.drink[c], A.drink[c]); }
+  const U = await unpackLand(gz); assert.equal(U.byteLength, buf.byteLength); assert.equal(await unpackLand(buf), buf, 'plain bytes come back as they are');
+  assert.equal((await readLand(gz)).n, n, 'await reads either');
+});
+
+test('island 3: a lagoon too near the sea\'s level to be lowered silts up to the biggest size instead', async () => {
+  const { shrinkLakes } = await import('../rivers.js');
+  // a long hollow behind a bar, its floor under the sea's level, the bar just over it, the sea beyond: it cannot drain lower
+  const N = 80, cell = 10, h = new Float32Array(N * N), px = new Float32Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 6; if (x > 20 && x < 60 && y > 25 && y < 55) v = -2 + 0.05 * Math.abs(x - 40); if (x >= 60 && x < 62 && y > 25 && y < 55) v = 0.5; if (x >= 62) v = -5; h[y * N + x] = v; px[(y * N + x) * 4] = v; }
+  const fd = fillAndDrain(h, N, { eps: 1e-5, cellArea: cell * cell, sea: 0 });
+  const lag = (W) => [...Array(N * N).keys()].filter((c) => c % N < 62 && W[c] > h[c] + 1e-3).length, before = lag(fd.W);
+  assert.ok(before * cell * cell / 1e4 > 6, 'a lagoon of ' + (before * cell * cell / 1e4).toFixed(1) + ' ha');
+  const inSea = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) inSea[i] = i % N >= 62 ? 1 : 0;
+  const r = shrinkLakes({ hgt: h, px, N, cell, sea: 0, inSea, depth: 1, maxHa: 1.5, fd });
+  assert.equal(r.lowered, 1); assert.ok(r.lakes[0].silted, 'silted, not lowered');
+  const fd2 = fillAndDrain(h, N, { eps: 1e-5, cellArea: cell * cell, sea: 0 }), after = lag(fd2.W);
+  assert.ok(after * cell * cell / 1e4 <= 1.6, 'about 1.5 ha left: ' + (after * cell * cell / 1e4).toFixed(2));
+  for (let i = 0; i < N * N; i++) assert.ok(Math.abs(px[i * 4] + px[i * 4 + 1] - h[i]) < 1e-3, 'the land kept in step');
+});

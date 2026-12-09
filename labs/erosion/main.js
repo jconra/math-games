@@ -665,8 +665,13 @@ function draw() {
   const out = before ? PL.before() || PL.out() : PL.out();
   const L = S.world, aspect = canvas.width / canvas.height;
   const C4 = colourOn() && !before, F = C4 ? floorInfo() : null;
-  // (with the colour start's far plain the eye can stand at a person's height, so things a few metres off are not cut away)
-  const proj = perspective(50 * Math.PI / 180, aspect, C4 ? 0.4 : L * 0.0008, C4 ? 160000 : L * 20), view = lookDir(cam.pos, cam.yaw, cam.pitch);
+  // (with the colour start's far plain the eye can stand at a person's height, so things a few metres off are not cut away;
+  // and on any land, low over the ground, the nearest drawn distance comes in with the eye (island round three: walking
+  // up a slope at a person's height the ground a few metres ahead was cut away, and the land below showed through it))
+  let near = C4 ? 0.4 : L * 0.0008;
+  if (!C4) { const H7 = PL.K.hgt7, n = PL.K.n; if (H7 && H7.length === n * n) { const i = Math.floor((cam.pos[0] / L + 0.5) * n), j = Math.floor((cam.pos[2] / L + 0.5) * n);
+    if (i >= 0 && j >= 0 && i < n && j < n) { const above = cam.pos[1] - H7[j * n + i] * S.view.exag; if (above < near * 4) near = Math.max(0.3, Math.min(near, above * 0.35)); } } }
+  const proj = perspective(50 * Math.PI / 180, aspect, near, C4 ? 160000 : L * 20), view = lookDir(cam.pos, cam.yaw, cam.pitch);
   const colour = C4 ? { sky: !!S.view.sky, skyCloud: S.view.skyCloud, skyCloudSize: S.view.skyCloudSize, skyHaze: S.view.skyHaze, farHaze: S.view.farHaze || 0, horizon: !!S.view.horizon,
     sunShadow: S.view.sunShadow || 0, deepShade: S.view.deepShade || 0, bounce: S.view.bounce || 0, scrub: S.colour.on && S.colour.flora ? S.colour.scrub || 0 : 0, grass: S.colour.on && S.colour.flora && S.colour.scrub > 0 ? S.view.grass || 'off' : 'off', grassColour: S.view.grassColour === 'patches' ? 'patches' : 'even',
     floorAlb: F ? F.alb : null, floorY: F ? F.y : 0, dip: F ? Math.atan2(Math.max(0, cam.pos[1] - F.y * S.view.exag), 60000) * 180 / Math.PI : 0,
