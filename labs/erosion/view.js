@@ -4,8 +4,8 @@
 // gathers), Light (the baked sun and sky alone). While a run is going the land is drawn "live" from whatever the
 // current stage holds (its own quick colour and light), then with the baked colour and light when it is done.
 import { HEADER } from './gpu.js';
-import { NOISE } from './shaders.js?v=10';
-import { makeRiverWater } from './water.js?v=1';
+import { NOISE } from './shaders.js?v=11';
+import { makeRiverWater } from './water.js?v=2';
 import { GRASS_PATCH, GRASS_HUE, GRASS_MIX, grassRings, grassReach, GRASS_TINT_GOLD, GRASS_TINT_GREEN, GRASS_GROUND_GOLD, GRASS_GROUND_GREEN } from './grass.js?v=2';
 
 export const VIEWS = ['Shaded', 'Albedo', 'Height', 'Slope', 'Rivers', 'Light'];
