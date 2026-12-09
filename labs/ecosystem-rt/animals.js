@@ -149,7 +149,7 @@ export function fitMass(sim, a) {
   // dome stops" of a blow on its front arc (frontK: what is left of a front blow against what is left of any other)
   if (sp.dome && T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0) { const side = T.domeSide * Math.min(1, a.grow); a.tough = Math.pow(m, 0.67) / (1 - side); a.frontK = 1; if (a.grow >= 1) { a.frontK = (1 - T.domeFront) / (1 - side); a.frontArc = T.domeArc; } }
   a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
-  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower);
+  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower) * ((a.eats & 64) !== 0 && T.moveMeat > 0 ? T.restMeat : 1);   // (round two: "Hunters burn less" walking too, with "... and on the move")
   a.coldK = C.coldFood(m, gf, T, 1) / DAY_SECS;
   // (thick forest slows a big body more than a small one; insects only feed small bodies)
   a.forestK = T.forestSlow * Math.max(0, Math.min(1, Math.log10(Math.max(1, m) / 50) / 2.3));
