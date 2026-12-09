@@ -8,11 +8,12 @@
 //   PL.boulders(S)         the boulders picked again from the fallen-rock map (their sliders need no new run)
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
-import * as SH from './shaders.js?v=10';
-import { FLORA_HEIGHT } from './presets.js?v=23';
+import * as SH from './shaders.js?v=11';
+import { FLORA_HEIGHT } from './presets.js?v=24';
 import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=5';
-import { distanceTo } from './landfile.js?v=1';
-import { shrinkLakes, riverBeds } from './rivers.js?v=1';
+import { distanceTo, drinkDistance, classify } from './landfile.js?v=2';
+import { shrinkLakes, riverBeds } from './rivers.js?v=2';
+import { pickWay, WAY_PROFILE, WAY_WALL, WAY_FAN, WAY_WIDEN } from './way.js?v=1';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
 
@@ -21,7 +22,7 @@ const hex3 = (h) => { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 2
 export function makePipeline(G) {
   const gl = G.gl;
   const P = {
-    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), baseTiers: G.prog(SH.BASE_TIERS), baseBlocks: G.prog(SH.BASE_BLOCKS), baseCoast: G.prog(SH.BASE_COAST), baseBeach: G.prog(SH.BASE_BEACH), colourSand: G.prog(SH.COLOUR_SAND), height: G.prog(SH.HEIGHT), nospike: G.prog(SH.NOSPIKE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
+    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), baseTiers: G.prog(SH.BASE_TIERS), baseBlocks: G.prog(SH.BASE_BLOCKS), baseCoast: G.prog(SH.BASE_COAST), baseBeach: G.prog(SH.BASE_BEACH), way: G.prog(SH.WAY), colourSand: G.prog(SH.COLOUR_SAND), height: G.prog(SH.HEIGHT), nospike: G.prog(SH.NOSPIKE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
     dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
@@ -193,7 +194,21 @@ export function makePipeline(G) {
     G.copy(land, K.s3);
     live = null;
     for (const t of own) G.free(t);
+    // A WAY UP ("Way up"): the stream that drains the top has cut its valley back into the rim, the rubble lying as a fan
+    // below its mouth. Found on the rivers' finished land (way.js: the valleys below are as the rivers left them), then cut
+    // and laid into it; the raindrops, the weather, the crumbling and the lakes work on it like any other ground.
+    K.way = null;
+    if (R.wayUp && S.shapes.on) { placeWay(); yield N * N * 20; }
     yield N * N;
+  }
+  function placeWay() {
+    const R = S.rivers, N = K.n, n0 = Math.min(512, N), f = N / n0, px = G.read(K.s3), h0 = new Float32Array(n0 * n0);
+    for (let j = 0; j < n0; j++) for (let i = 0; i < n0; i++) { let s = 0; for (let b = 0; b < f; b++) for (let a = 0; a < f; a++) { const k = ((j * f + b) * N + i * f + a) * 4; s += px[k] + px[k + 1]; } h0[j * n0 + i] = s / (f * f); }
+    K.way = pickWay({ h: h0, n: n0, world: S.world, height: S.height, sea: S.shapes.island ? (S.lakes.on ? S.lakes.sea || 0 : 0) : null, slope: R.waySlope ?? 18, wide: (R.wayWide ?? 140) / 2 });
+    if (!K.way) return;
+    const w = K.way, T = G.tex(N, N);
+    G.run(P.way, [T], { ...common(N), uLand: K.s3, uWayA: w.A, uWayB: w.B, uWayLo: w.lo, uWayHi: w.hi, uWayWide: w.wide, uWayBend: w.bend, uWayRim: w.rim, uWayProfile: WAY_PROFILE, uWayWall: WAY_WALL, uWayFan: WAY_FAN, uWayWiden: WAY_WIDEN, uSeed: S.shapes.seed >>> 0 });
+    G.copy(T, K.s3); G.free(T);
   }
   // ---- STAGE 4: raindrops ----
   function* stage4() {
@@ -485,11 +500,14 @@ export function makePipeline(G) {
     }
     // SMALLER LAKES ("Biggest lake", hectares): a lake bigger than that drains through a cut in its rim down to a level
     // that leaves about that much under water (rivers.js, shrinkLakes). Off at 0, as every start but Dinosaur island.
+    // (island round three: up to three times over, a little under the size, since a lake lowered once can still be over it
+    // where its channel stopped short or two hollows met; a lagoon too near the sea's level to be lowered silts up instead)
     K.shrunk = null;
-    if (R.on && (R.biggest || 0) > 0) {
+    if (R.on && (R.biggest || 0) > 0) for (let pass = 0; pass < 3; pass++) {
       const fd0 = fillAndDrain(hgt, N, { eps: 1e-5, p: S.rivers.spread, cellArea: cell * cell, sea });
-      K.shrunk = shrinkLakes({ hgt, px, N, cell, sea, inSea: sea != null ? seaOf(hgt, N, sea) : null, depth: R.depth, maxHa: R.biggest, fd: fd0 });
-      stepped += K.shrunk.cells;
+      const r = shrinkLakes({ hgt, px, N, cell, sea, inSea: sea != null ? seaOf(hgt, N, sea) : null, depth: R.depth, maxHa: R.biggest * 0.92, fd: fd0 });
+      K.shrunk = K.shrunk ? { lowered: K.shrunk.lowered + r.lowered, cells: K.shrunk.cells + r.cells, lakes: K.shrunk.lakes.concat(r.lakes) } : r;
+      stepped += r.cells; if (!r.lowered) break;
     }
     const fd = fillAndDrain(hgt, N, { eps: 1e-5, p: S.rivers.spread, cellArea: cell * cell, sea });
     G.upload(K.area, fd.A);
@@ -565,6 +583,29 @@ export function makePipeline(G) {
             // (the pool dug where the ground stands higher than its water)
             const to = Math.min(hgt[q], lv - 0.3 - 0.7 * (1 - Math.hypot(dx, dy) / (r + 0.5))); if (to < hgt[q]) { const cut = hgt[q] - to, es = Math.min(px[q * 4 + 1], cut); px[q * 4 + 1] -= es; px[q * 4] -= cut - es; hgt[q] = to; stepped++; }
             lake[q] = lv; }
+          K.springs.push((bx + 0.5) * cell - S.world / 2, (by + 0.5) * cell - S.world / 2);
+        }
+        // AND NOWHERE FAR FROM A DRINK (island round three): a stretch with water at one end may still be a long walk
+        // from it at the other (a high top joined to the ground below by its way up, its own ponds lowered to the
+        // lakes' size). Wherever the walk to fresh water is longer than "Farthest from water", a spring where the water
+        // gathers most within 150 m of the farthest place (on foot, and clear of the sea), again until none is that far (ten
+        // at most).
+        // (the cells sorted and the walk worked out as the land file does it, landfile.js, so the bake agrees)
+        const far = R.springFar || 0, CL = far > 0 ? classify({ H: hgt, lake, river: rv, riverLvl: lvl, sand: K.sandMask, n: N, cell, sea }) : null;
+        for (let k = 0; far > 0 && k < 10; k++) {
+          const kind = CL.kind, walkF = CL.walk, D = drinkDistance(kind, walkF, N, cell);
+          let fc = -1; for (let i = 0; i < N * N; i++) if (walkF[i] && D[i] < Infinity && D[i] > far && (fc < 0 || D[i] > D[fc])) fc = i;
+          if (fc < 0) break;
+          // (the place reached on foot from the farthest one within 150 m, never across a cliff onto other ground)
+          const fx = fc % N, fy = (fc / N) | 0, rr = Math.round(150 / cell), seenF = new Map([[fc, 1]]), qf = [fc]; let best = fc;
+          for (let h0 = 0; h0 < qf.length; h0++) { const c = qf[h0], x = c % N, y = (c / N) | 0; if (fd.A[c] > fd.A[best] && (sea == null || hgt[c] > sea + 2.5)) best = c;
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 2 || yy < 2 || xx >= N - 2 || yy >= N - 2 || (xx - fx) ** 2 + (yy - fy) ** 2 > rr * rr) continue;
+              const q = yy * N + xx; if (walkF[q] && kind[q] !== 5 && !seenF.has(q)) { seenF.set(q, 1); qf.push(q); } } }
+          const bx = best % N, by = (best / N) | 0, lv = hgt[best] + 1, r = Math.max(1, Math.round(6 / cell));
+          for (let dy = -r - 1; dy <= r + 1; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) { if (dx * dx + dy * dy > (r + 0.5) * (r + 0.5)) continue; const xx = bx + dx, yy = by + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+            const q = yy * N + xx; if (!walkF[q] || kind[q] === 5) continue;
+            const to = Math.min(hgt[q], lv - 0.3 - 0.7 * (1 - Math.hypot(dx, dy) / (r + 0.5))); if (to < hgt[q]) { const cut = hgt[q] - to, es = Math.min(px[q * 4 + 1], cut); px[q * 4 + 1] -= es; px[q * 4] -= cut - es; hgt[q] = to; stepped++; }
+            lake[q] = lv; walkF[q] = 0; kind[q] = 6; }
           K.springs.push((bx + 0.5) * cell - S.world / 2, (by + 0.5) * cell - S.world / 2);
         }
       }
@@ -789,6 +830,8 @@ export function makePipeline(G) {
       return { land: K.base, n: K.n, lake: K.low, area: K.zero, wet: K.zero, ...K.before, baked: true };
     },
     read(name) { return G.read(K[name]); },
+    // (the way up onto the high mesa stage 1 found, or null: see way.js)
+    way() { return K.way; },
     boulders(settings) { if (settings) S = settings; pickBoulders(); version++; return K.boulders; },
     trees(settings) { if (settings) S = settings; pickTrees(); version++; return K.trees; },
     // WHAT LATER PASSES CAN READ (kept after a run; the round-two arches, caves and lips are to start from these):

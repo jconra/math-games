@@ -1,7 +1,7 @@
 // THE BAKE: the finished land on screen made into a land file (landfile.js), for the Real-time Ecosystem Lab and later
 // the game. Reads the kept results back from the graphics card once; the sorting and the file are plain JavaScript.
 //   bakeLand(PL, S, { start })  -> { buf (ArrayBuffer), land (what went in), name (a file name by start and seed) }
-import { classify, drinkDistance, writeLand } from './landfile.js?v=1';
+import { classify, drinkDistance, writeLand } from './landfile.js?v=2';
 
 export function bakeLand(PL, S, { start = '' } = {}) {
   const K = PL.K, n = K.n, N = n * n, cell = S.world / n;

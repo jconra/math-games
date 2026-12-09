@@ -254,6 +254,40 @@ vec3 blockOf(vec2 w) {
   return vec3(bs * uFormBlock, hash1(best, uSeed + 533u));
 }`).replace(BLOCK_M, 'vec3 bk = blockOf(w); float m = forms(bk.xy) * (1.0 - uFormBroken * bk.z), floorH');
 
+// A WAY UP ONTO THE HIGH MESA (stage 3's last pass, "Way up" in the Rivers window; way.js says what and why). On the
+// rivers' finished land (r: rock, g: loose ground), a side valley laid along a path from its foot (uWayA, on the ground
+// below) to its head (uWayB, inside the top), bending gently (uWayBend metres at its middle). Its floor climbs from
+// uWayLo to uWayHi (steeper toward the head, as a stream's bed), uWayWide metres either side of the path at the head and
+// wider toward the foot, where the rubble spreads in a fan. Where the land stands higher than the floor (the rim, the
+// mesa) the valley is cut into it, loose ground first, then rock, its walls steep; out from the rim (uWayRim: where along
+// the way, from its foot, it passes the rim) where the land lies lower, rubble (loose ground) is laid over it, falling
+// away at its own slope at the sides (inside the rim, a gully crossing the floor is choked with rubble too). Everywhere
+// else the land is left as it is.
+export const WAY = COMMON + `
+uniform sampler2D uLand; uniform vec2 uWayA, uWayB; uniform float uWayLo, uWayHi, uWayWide, uWayBend, uWayRim, uWayProfile, uWayWall, uWayFan, uWayWiden; uniform uint uSeed;
+out vec4 o;
+void main() {
+  vec4 l = texelFetch(uLand, ivec2(gl_FragCoord.xy), 0); vec2 w = worldOf(gl_FragCoord.xy);
+  float h = l.r + l.g;
+  // (the path's nearest point: forty steps along it, then finer round the best)
+  vec2 d = uWayB - uWayA, nr = normalize(vec2(-d.y, d.x));
+  float bt = 0.0, bd = 1e9;
+  for (int k = 0; k <= 40; k++) { float t = float(k) / 40.0; vec2 p = uWayA + d * t + nr * (uWayBend * sin(3.1415927 * t)); float e = length(w - p); if (e < bd) { bd = e; bt = t; } }
+  float t0 = bt;
+  for (int k = -8; k <= 8; k++) { float t = clamp(t0 + float(k) / 320.0, 0.0, 1.0); vec2 p = uWayA + d * t + nr * (uWayBend * sin(3.1415927 * t)); float e = length(w - p); if (e < bd) { bd = e; bt = t; } }
+  float z = mix(uWayLo, uWayHi, pow(bt, uWayProfile)) + 1.2 * fbm(w / 35.0, uSeed + 802u, 3, 0.5);
+  float hw = uWayWide * mix(uWayWiden, 1.0, bt) * (1.0 + 0.18 * fbm(vec2(bt * 9.0, 2.5), uSeed + 803u, 3, 0.5));
+  float side = max(0.0, bd - hw);
+  // (cut: the floor and its walls, from just past the foot on; rubble: the floor and the fan's slope, out from the rim only)
+  float to = mix(h, min(h, z + side * uWayWall), smoothstep(0.0, 0.04, bt));
+  // (and the rubble only beside the way, not round past its foot, where it would bury the ground it comes down to; inside
+  // the rim only where a gully crosses the floor, which fallen rock has choked, its sides as steep as the walls)
+  to = mix(to, max(to, z - side * mix(uWayFan, uWayWall, smoothstep(uWayRim, uWayRim + 0.05, bt))), smoothstep(0.0, 0.04, bt));
+  float rock = l.r, loose = l.g;
+  if (to < h) { float cut = h - to, e = min(loose, cut); loose -= e; rock -= cut - e; } else loose += to - h;
+  o = vec4(rock, loose, l.b, l.a);
+}`;
+
 // THE TALLEST SPIKE (stage 1, after the shapes; see limitSpikes in cpu.js for the rule). REACH: the lowest (uLo 1) or
 // highest of four cells, two from each of two textures (a cell off the land counts for nothing); with doubling steps it
 // gives the lowest or highest of a whole run of cells along a direction in a few passes. SPIKE: the ground round each cell (the higher of the two openings) and what is left of the

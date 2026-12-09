@@ -15,6 +15,7 @@
 //                           65535: a cell that is not walkable, or from which no water can be reached on foot
 //   trees   float32 x 6     x, z, ground height, height m, trunk radius m, kind (index into header.treeKinds)
 //   boulders float32 x 5    x, z, ground height, size m (across), a random number 0..1 (its shape)
+// The same file may be gzipped (`.land.gz`); readLand reads both (PACKED, below).
 export const MAGIC = 'LAND';
 export const FORMAT = 1;
 export const KINDS = ['sea', 'sand', 'soil', 'rock', 'cliff', 'river', 'lake'];
@@ -161,11 +162,35 @@ export function writeLand(L) {
   return buf;
 }
 
-// READING (all another page needs): give it the file's bytes (an ArrayBuffer, e.g. from fetch(...).arrayBuffer()).
-// Returns { header, n, cell, world, sea, height (Float32Array, metres), kind, slope, walk, water (Float32Array: level m,
-// or NaN), drink (Uint16Array, m; 65535 none), trees (Float32Array, 6 a tree), boulders (Float32Array, 5 a boulder),
-// cellAt(x, z) (the cell index under a point, or -1 off the map), heightAt(x, z) (smooth between cells) }
+// PACKED (island round three): a land file may also come gzipped, `<name>.land.gz`, about 5 MB instead of 13; the bytes
+// inside are the same file. readLand reads either: it looks at the bytes, not the name (a server that unpacks .gz on the
+// way hands it the plain file, and that reads too). Plain bytes are read at once, as always. Packed bytes are unpacked
+// first: in Node at once (its own zlib), in a browser or worker with the browser's own DecompressionStream, which takes a
+// moment, so readLand then returns a promise. `await readLand(buf)` reads both.
+//   isPacked(buf)      true for gzipped bytes
+//   unpackLand(buf)    a promise of the plain bytes (an ArrayBuffer), packed or not
+//   packLand(buf)      a promise of the gzipped bytes (Node: zlib at its best packing; a browser: CompressionStream)
+export const isPacked = (buf) => { const u = new Uint8Array(buf, 0, Math.min(2, buf.byteLength)); return u[0] === 0x1f && u[1] === 0x8b; };
+const nodeZlib = () => { try { const p = globalThis.process; return p && p.versions && p.versions.node && p.getBuiltinModule ? p.getBuiltinModule('node:zlib') : null; } catch (e) { return null; } };
+const own = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+async function viaStream(buf, Kind) { const s = new Blob([buf]).stream().pipeThrough(new Kind('gzip')); return new Response(s).arrayBuffer(); }
+export async function unpackLand(buf) {
+  if (!isPacked(buf)) return buf;
+  const z = nodeZlib(); if (z) return own(z.gunzipSync(new Uint8Array(buf)));
+  return viaStream(buf, DecompressionStream);
+}
+export async function packLand(buf) {
+  const z = nodeZlib(); if (z) return own(z.gzipSync(new Uint8Array(buf), { level: 9 }));
+  return viaStream(buf, CompressionStream);
+}
+
+// READING (all another page needs): give it the file's bytes (an ArrayBuffer, e.g. from fetch(...).arrayBuffer()), plain
+// or packed (above). Returns { header, n, cell, world, sea, height (Float32Array, metres), kind, slope, walk, water
+// (Float32Array: level m, or NaN), drink (Uint16Array, m; 65535 none), trees (Float32Array, 6 a tree), boulders
+// (Float32Array, 5 a boulder), cellAt(x, z) (the cell index under a point, or -1 off the map), heightAt(x, z) (smooth
+// between cells) }; for packed bytes in a browser, a promise of it.
 export function readLand(buf) {
+  if (isPacked(buf)) { const z = nodeZlib(); return z ? readLand(own(z.gunzipSync(new Uint8Array(buf)))) : unpackLand(buf).then(readLand); }
   const u8 = new Uint8Array(buf), dv = new DataView(buf);
   if (new TextDecoder().decode(u8.subarray(0, 4)) !== MAGIC) throw new Error('Not a land file (it does not start with LAND).');
   const len = dv.getUint32(4, true), header = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + len)));

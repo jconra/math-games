@@ -40,7 +40,14 @@ export function shrinkLakes({ hgt, px, N, cell, sea = null, inSea = null, depth 
     // the level that leaves maxCells under water
     const hs = Float32Array.from(part, (c) => hgt[c]).sort(), L0 = W[out];
     let L2 = hs[maxCells - 1]; if (sea != null) L2 = Math.max(L2, sea + 0.6);
-    if (L2 >= L0 - 0.1) continue;
+    // (a lagoon lying so near the sea's level that it cannot be lowered (island round three): it silts up instead, its
+    // shallowest part beyond the size built up just over its water, a marsh by the shore, so it is no bigger)
+    if (L2 >= L0 - 0.1) {
+      const sorted = part.slice().sort((a, b) => hgt[b] - hgt[a]);
+      for (let k = 0; k < sorted.length - maxCells; k++) { const c = sorted[k]; px[c * 4 + 1] += L0 + 0.15 - hgt[c]; hgt[c] = L0 + 0.15; cells++; }
+      lakes.push({ cells: part.length, from: +L0.toFixed(2), to: +L0.toFixed(2), silted: true }); lowered++;
+      continue;
+    }
     lakes.push({ cells: part.length, from: +L0.toFixed(2), to: +L2.toFixed(2) });
     lowered++;
     // (a floor under the sea's level: the shallowest of its cells under L2, past maxCells, silted up to just over it)

@@ -7,12 +7,13 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=18';
-import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=19';
+import { makePipeline, STAGES } from './pipeline.js?v=19';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=20';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=23';
-import { bakeLand } from './bake.js?v=1';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=24';
+import { bakeLand } from './bake.js?v=2';
+import { packLand } from './landfile.js?v=2';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -114,6 +115,9 @@ const WIN = {
     ['rivers.sedSoft', 'Silt softness', 1, 10, 0.1, 3, 'How much easier settled mud is to cut than rock.', x1],
     ['rivers.uneven', 'Uneven wear', 0, 1, 0.01, 3, '0%: every bit of rock of one kind wears alike, and on a steep smooth face the rivers cut gullies a couple of cells apart, evenly, like the teeth of a comb (as the first starts were made). Higher: some ground wears faster than its neighbours, in broad patches and fine ones, so gullies come in mixed sizes at uneven spacing.', pct],
     ['rivers.edgeWear', 'Edges wear down', 'toggle', null, null, 3, 'On: the map\'s outermost row follows the ground just inside it down, so high ground at the border wears away with the land behind it. Off: the outermost row keeps its first height and can stand as a wall round the map (the three starts tuned before this keep it off).'],
+    ['rivers.wayUp', 'Way up', 'toggle', null, null, 3, 'A way up onto the highest flat top, made as the land makes one: when the rivers are done, a side valley that the stream off the top has cut back into the rim, its floor climbing gently from the ground below onto the top, with the rubble it brought down lying as a fan below its mouth. Steep walls where it is cut into the top, the rubble\'s own slope at the sides of the fan; the rest of the cliffs stay as they are. It is put where it moves the least ground, with its foot on the biggest stretch of ground a big animal can walk below, so every seed has its own. The later stages work on it like any other slope: the rain cuts gullies in it, the cliffs crumble into it, a river runs down it.'],
+    ['rivers.waySlope', 'Way up slope', 10, 30, 1, 3, 'With a way up: how steeply its floor climbs on average (a little steeper toward the top, gentler at the foot). A big animal walks ground up to 35 degrees; the rivers and the rain roughen the floor, so keep it well under that.', deg],
+    ['rivers.wayWide', 'Way up width', 40, 250, 10, 3, 'With a way up: how wide its floor is at the top (wider toward the foot, where the rubble spreads), in metres.', m],
   ] },
   rain: { label: 'Raindrops', stage: 4, on: 'rain.on', items: [
     ['rain.drops', 'Drops per cell', 1, 12, 1, 4, 'How many raindrops fall on each cell (each runs downhill wearing a groove).'],
@@ -180,6 +184,7 @@ const WIN = {
     ['lakes.rivers', 'Rivers as water', 'toggle', null, null, 7, 'On: wherever enough of the land drains through a place (the next slider), a river runs there, drawn as water over its bed, wider and deeper the more land drains to it; each runs on down to the sea or a lake. The water is the lab\'s own count, the same that greens the valley floors (the Rivers view shows it). Off: only the lakes are water.'],
     ['lakes.riverArea', 'Smallest river', 0.02, 2, 0.01, 7, 'With rivers as water: how much land must drain through a place for a river to run there (square kilometres). Lower: more and longer rivers, reaching further up the valleys.', (v) => (+v).toFixed(2) + ' km²'],
     ['lakes.springs', 'Springs', 'toggle', null, null, 7, 'On: every stretch of ground a big animal can walk (gentler than 30 degrees, all joined up) of 2 hectares or more that has no river, pond or lake on it or beside it gets a spring: a small pool where its water gathers most. A high plateau ringed by cliffs, a bench or a ridge between gorges then has water of its own, so nothing that can walk there is cut off from a drink.'],
+    ['lakes.springFar', 'Farthest from water', 0, 1500, 50, 7, 'With springs: wherever an animal would have to walk further than this to fresh water (over ground a big animal can walk), a spring where the water gathers most nearby, again until nowhere is that far. 0: off (only the stretches with no water at all get one).', (v) => +v > 0 ? Math.round(v) + ' m' : 'off'],
     ['lakes.sand', 'Sand', 'toggle', null, null, 7, 'An island: low gentle shore by the sea is sand, with the shallows off it (Shapes: "Beaches" makes such shore). Close up it is mottled, with pale bits of shell, ripples from the wind and a darker band where the sea wets it. The wave-cut step leaves the sand as it is.'],
     ['lakes.sandTop', 'Sand up to', 1, 10, 0.5, 7, 'With sand: how high over the sea the sand reaches.', m],
     ['lakes.sandAll', 'Sand on shallow shores', 'toggle', null, null, 7, 'With sand, an island: beyond the bays, any stretch of coast where the land comes down low and gentle to the water and the sea off it stays shallow (no deeper than 3 m for 20 m out) is sand too. And no sand anywhere near a cliff (the next slider): a cliff stays rock down to the water.'],
@@ -372,7 +377,10 @@ function buildStarts(body) {
   bk.title = 'Saves the finished land on screen as one file for the Real-time Ecosystem Lab (and later the game): the heights, what each cell is (sea, sand, soil, rock, cliff, river, pond or lake), its slope, whether a big animal can walk it, how far it is to walk to fresh water, every tree (where, its kind, height and trunk) and every fallen boulder. Wait for the land to finish first. Best made on a computer at 1024 cells across.';
   bk.onclick = () => { if (PL.running) { bkSaid.textContent = 'Wait for the land to finish, then bake.'; return; }
     bkSaid.textContent = 'Baking…'; setTimeout(() => { try { const r = bakeLand(PL, S, { start: startId }); const a = el('a'); a.href = URL.createObjectURL(new Blob([r.buf])); a.download = r.name; document.body.append(a); a.click(); a.remove();
-      bkSaid.textContent = 'Saved ' + r.name + ' (' + (r.buf.byteLength / 1e6).toFixed(1) + ' MB, ' + (r.land.trees.length / 4).toLocaleString() + ' trees).'; } catch (e) { bkSaid.textContent = 'Could not bake: ' + e.message; } }, 30); };
+      bkSaid.textContent = 'Saved ' + r.name + ' (' + (r.buf.byteLength / 1e6).toFixed(1) + ' MB, ' + (r.land.trees.length / 4).toLocaleString() + ' trees).';
+      // (the same file packed, a link to save it too: one click saves one file, so the browser never asks about several)
+      packLand(r.buf).then((gz) => { const g = el('a'); g.href = URL.createObjectURL(new Blob([gz])); g.download = r.name + '.gz'; g.textContent = 'Save it packed too: ' + r.name + '.gz (' + (gz.byteLength / 1e6).toFixed(1) + ' MB)';
+        g.title = 'The same land file gzipped, about a third of the size: the Real-time Ecosystem Lab and the game read either.'; bkSaid.append(el('br'), g); }).catch(() => {}); } catch (e) { bkSaid.textContent = 'Could not bake: ' + e.message; } }, 30); };
   const r3 = el('div', 'cw-row'); r3.append(bk); sec3.append(r3, bkSaid);
   body.append(sec, secR, sec2, sec3);
   refreshers.starts = () => { sync(); ta.value = JSON.stringify(S); stars.sync(); syncLearn(); };
