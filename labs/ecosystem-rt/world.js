@@ -176,7 +176,7 @@ export function makeWorld(seed, S, land = null) {
     canWalk(x, y, a) { if (x < 2 || y < 2 || x > world.width - 2 || y > world.height - 2) return false; if (a.flies) return true; return isl ? isl.canWalk(x, y, a.m) : type[world.cellAt(x, y)] !== DEEP; },
     slopeAt: (x, y) => isl ? isl.slopeAt(x, y) : 0,
     // (on the island: metres to WALK to fresh water from here (the land file's drink map), and the water it leads to; a way round)
-    drinkD: (x, y) => isl ? isl.drinkD(x, y) : 0, waterFrom: (x, y) => isl ? isl.waterFrom(x, y) : null, waterRoute: (x, y) => isl ? isl.waterRoute(x, y) : null,
+    drinkD: (x, y, kg) => isl ? isl.drinkD(x, y, kg) : 0, waterFrom: (x, y, kg) => isl ? isl.waterFrom(x, y, kg) : null, waterRoute: (x, y, kg) => isl ? isl.waterRoute(x, y, kg) : null,
     findPath: (x0, y0, x1, y1, kg) => isl ? isl.findPath(x0, y0, x1, y1, kg) : null,
     onMain: (x, y, kg) => isl ? isl.onMain(x, y, kg) : true,
     isWater: (c) => { const t = type[c]; return !nod[c] && (t === DEEP || t === FORD || (t === POND && world.pondsFull)); },
@@ -276,23 +276,34 @@ function sampleIsland(L) {
   const slopeAt = (x, y) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); return i < 0 || j < 0 || i >= fn || j >= fn ? 90 : S[j * fn + i]; };
   const canWalk = (x, y, kg) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return false; const f = j * fn + i, k = K[f]; if (k === 0 || k === 6) return false; return S[f] <= (kg > 1000 ? 35 : kg > 100 ? 38 : 42); };
   const info = { start: L.header.start, seed: L.header.seed, world: L.world, fineCell: fc, n: fn, trees: L.trees.length / 6, boulders: L.boulders.length / 5 };
-  // (HOW FAR TO A DRINK, on foot: the land file's drink map; and the water it leads to, by walking always to the neighbour nearer
-  // to water: so a thirsty animal never sets out for water across a cliff it cannot climb)
-  const D = L.drink, NO = 65535;
-  const drinkD = (x, y) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return 1e9; let best = D[j * fn + i];
-    if (best === NO) for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < fn && jj < fn && D[jj * fn + ii] < best) best = D[jj * fn + ii] + Math.hypot(di, dj) * fc; }
-    return best === NO ? 1e9 : best; };
-  const waterFrom = (x, y) => {
-    let i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return null;
-    let d = D[j * fn + i]; if (d === NO) { let b = NO; for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < fn && jj < fn && D[jj * fn + ii] < b) { b = D[jj * fn + ii]; i = ii; j = jj; } } d = b; if (d === NO) return null; }
-    for (let k = 0; k < 4000 && d > 0; k++) { let bi = i, bj = j, bd = d; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const v = D[jj * fn + ii]; if (v < bd) { bd = v; bi = ii; bj = jj; } } if (bi === i && bj === j) break; i = bi; j = bj; d = bd; }
-    return d === 0 ? [(i + 0.5) * fc, (j + 0.5) * fc] : null; };
-  // (the way to that water on foot: the same walk down the drink map, as points every few metres, so it never needs a search)
-  const waterRoute = (x, y) => {
-    let i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return null; const pts = [];
-    let d = D[j * fn + i]; if (d === NO) { let b = NO; for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < fn && jj < fn && D[jj * fn + ii] < b) { b = D[jj * fn + ii]; i = ii; j = jj; } } d = b; if (d === NO) return null; pts.push([(i + 0.5) * fc, (j + 0.5) * fc]); }
+  // (HOW FAR TO A DRINK, on foot, for a body of its size: like the land file's drink map, the shortest walk eight ways over the
+  // fine cells it can stand on to a river, pond or lake, but by its own steepest ground (the land file's is for 30 degrees), so
+  // the way to water never asks it to climb what it cannot, and never leaves it on a ledge it can walk but the map says is cut
+  // off. Worked out once for each of the three sizes, when first asked for. And the way there, walking always to the neighbour
+  // nearer to water)
+  const NO = 1e9, drinkMaps = new Map(), lims = [42, 38, 35];
+  const drinkFor = (cls) => {
+    let D = drinkMaps.get(cls); if (D) return D;
+    const N = fn * fn, lim = lims[cls]; D = new Float32Array(N).fill(NO);
+    const hk = new Float32Array(N * 4), hv = new Int32Array(N * 4); let hn = 0;
+    const push = (k, v) => { let c = hn++; hk[c] = k; hv[c] = v; while (c > 0) { const p = (c - 1) >> 1; if (hk[p] <= hk[c]) break; const tk = hk[p], tv = hv[p]; hk[p] = hk[c]; hv[p] = hv[c]; hk[c] = tk; hv[c] = tv; c = p; } };
+    const pop = () => { const v = hv[0], k = hk[0]; hn--; hk[0] = hk[hn]; hv[0] = hv[hn]; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < hn && hk[l] < hk[m]) m = l; if (r < hn && hk[r] < hk[m]) m = r; if (m === c) break; const tk = hk[m], tv = hv[m]; hk[m] = hk[c]; hv[m] = hv[c]; hk[c] = tk; hv[c] = tv; c = m; } popK = k; return v; };
+    let popK = 0;
+    for (let f = 0; f < N; f++) if (K[f] === 5 || K[f] === 6) { D[f] = 0; push(0, f); }
+    const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1], DL = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142].map((v) => v * fc);
+    while (hn > 0 && hn < N * 4 - 8) { const f = pop(), d = popK; if (d > D[f]) continue; const i = f % fn, j = (f / fn) | 0;
+      for (let k = 0; k < 8; k++) { const ii = i + DI[k], jj = j + DJ[k]; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const q = jj * fn + ii, kq = K[q];
+        if (kq === 0 || kq === 6 || S[q] > lim) continue; const nd = d + DL[k]; if (nd < D[q]) { D[q] = nd; push(nd, q); } } }
+    drinkMaps.set(cls, D); return D; };
+  const clsOf = (kg) => kg > 1000 ? 2 : kg > 100 ? 1 : 0;
+  const nearestKnown = (D, i, j) => { let b = D[j * fn + i], bi = i, bj = j; if (b < NO) return [bi, bj, b]; for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < fn && jj < fn && D[jj * fn + ii] + Math.hypot(di, dj) * fc < b) { b = D[jj * fn + ii] + Math.hypot(di, dj) * fc; bi = ii; bj = jj; } } return b < NO ? [bi, bj, b] : null; };
+  const drinkD = (x, y, kg = 2000) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return 1e9; const r = nearestKnown(drinkFor(clsOf(kg)), i, j); return r ? r[2] : 1e9; };
+  const waterRoute = (x, y, kg = 2000) => {
+    const D = drinkFor(clsOf(kg)); let i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return null;
+    const st = nearestKnown(D, i, j); if (!st) return null; const pts = []; if (st[0] !== i || st[1] !== j) pts.push([(st[0] + 0.5) * fc, (st[1] + 0.5) * fc]); i = st[0]; j = st[1]; let d = D[j * fn + i];
     for (let k = 0; k < 4000 && d > 0; k++) { let bi = i, bj = j, bd = d; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const v = D[jj * fn + ii]; if (v < bd) { bd = v; bi = ii; bj = jj; } } if (bi === i && bj === j) break; i = bi; j = bj; d = bd; if (k % 2 === 1 || d === 0) pts.push([(i + 0.5) * fc, (j + 0.5) * fc]); }
     if (d !== 0) return null; pts.reached = true; return pts; };
+  const waterFrom = (x, y, kg) => { const r = waterRoute(x, y, kg); return r ? r[r.length - 1] : null; };
   // (A WAY ROUND: RMRF's path finder over cells of two fine cells (about 8 m), for three sizes of body, made when first asked for)
   const pn = Math.ceil(fn / 2), pc = fc * 2, masks = new Map();
   const maskFor = (cls) => { let m = masks.get(cls); if (m) return m; m = new Uint8Array(pn * pn); const lim = cls === 2 ? 35 : cls === 1 ? 38 : 42;
@@ -317,8 +328,13 @@ function sampleIsland(L) {
     const p = astarGrid({ start: { i: si, j: sj }, goal: { i: gi, j: gj }, goalR: 1.5, allowDiagonal: true, turnPenalty: 0.3, maxNodes: 6000, partial: true,
       inBounds: (i, j) => i >= 0 && j >= 0 && i < pn && j < pn, cost: (i, j) => m[j * pn + i] ? 1 : Infinity });
     if (!p) return null;
-    // (thinned to the turns, as points in metres)
-    const pts = []; for (let k = 1; k < p.length; k++) { const q = p[k], n2 = p[k + 1]; if (n2 && p[k - 1] && n2.i - q.i === q.i - p[k - 1].i && n2.j - q.j === q.j - p[k - 1].j) continue; pts.push([(q.i + 0.5) * pc, (q.j + 0.5) * pc]); }
+    // (thinned: from each point it keeps the farthest point of the path it could walk to in a straight line, over the fine cells,
+    // so it never cuts a corner through a cliff the coarser cells let past)
+    const P = p.map((q) => [(q.i + 0.5) * pc, (q.j + 0.5) * pc]), pts = [], body = { m: kg };
+    const clear = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / (fc * 0.7)); for (let k = 1; k <= n; k++) if (!canWalk(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, kg)) return false; return true; };
+    let at = [x0, y0], k = 0;
+    while (k < P.length - 1) { let far = k + 1; for (let j = Math.min(P.length - 1, k + 40); j > k + 1; j--) if (clear(at, P[j])) { far = j; break; } pts.push(P[far]); at = P[far]; k = far; }
+    if (!pts.length && P.length) pts.push(P[P.length - 1]);
     pts.reached = !!p.reached && reachable; return pts; };
   return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, onMain, info };
 }

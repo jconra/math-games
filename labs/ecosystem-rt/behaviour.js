@@ -511,7 +511,7 @@ function think(sim, a) {
 
   // -- weigh the needs --
   // (on the island: how far it must WALK to fresh water, from the land file, in cells; round cliffs and lakes, never the sea)
-  const wd = w.water(), cellsToWater = w.island ? w.drinkD(x, y) / CELL : wd.d[a.cell];
+  const wd = w.water(), cellsToWater = w.island ? (a.flies ? wd.d[a.cell] : w.drinkD(x, y, a.m) / CELL) : wd.d[a.cell];
   let uFear = threatU;
   let stand = false, whyFear = 6;
   if (threat !== null) {
@@ -713,7 +713,7 @@ function think(sim, a) {
     case 2:
       if (cellsToWater <= (w.island ? 0.4 : 1.5)) { a.state = DRINK; a.why = 2; a.memWx = x; a.memWy = y; a.memWt = tick; }
       // (on the island: down the land file's drink map, the way on foot to the nearest water, as its route)
-      else if (w.island && w.waterRoute(x, y) !== null) { const r = w.waterRoute(x, y), p = r[r.length - 1]; a.state = TO_WATER; a.tx = p[0]; a.ty = p[1]; a.why = 2; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; }
+      else if (w.island && !a.flies && w.waterRoute(x, y, a.m) !== null) { const r = w.waterRoute(x, y, a.m), p = r[r.length - 1]; a.state = TO_WATER; a.tx = p[0]; a.ty = p[1]; a.why = 2; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; }
       else {
         // (water it can sense, or water it remembers, or else it searches)
         const near = wd.near[a.cell], reach = (70 + see * 0.6 + nose) / CELL;
@@ -1296,7 +1296,10 @@ function goTo(sim, a, tx, ty, pace, dt) {
     if (a.route !== null && a.route.length) {
       const R = a.route; while (a.routeK < R.length && Math.hypot(R[a.routeK][0] - a.x, R[a.routeK][1] - a.y) < 6) a.routeK++;
       if (a.routeK >= R.length) { const reached = R.reached; a.route = null; if (!reached) { stop(a); return 0; } }
-      else { const p = R[a.routeK], pd = Math.hypot(p[0] - a.x, p[1] - a.y); steer(sim, a, Math.atan2(p[1] - a.y, p[0] - a.x), pace, Math.min(d, pd + 4), dt); return d; }
+      else { const p = R[a.routeK], pd = Math.hypot(p[0] - a.x, p[1] - a.y), x0 = a.x, y0 = a.y; steer(sim, a, Math.atan2(p[1] - a.y, p[0] - a.x), pace, Math.min(d, pd + 4), dt);
+        // (stuck on its way: after a few steps that got it nowhere it finds its way again from where it is, and then thinks again)
+        if (Math.hypot(a.x - x0, a.y - y0) < 0.05 * a.walk * dt) { if (++a.stuckN >= 4) { a.stuckN = 0; a.route = null; a.thinkAt = sim.tick; } } else a.stuckN = 0;
+        return d; }
     }
   }
   // (it walks round an animal it gives a wide berth to, when where it is going lies beyond that animal)
