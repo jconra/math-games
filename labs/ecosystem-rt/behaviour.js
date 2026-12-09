@@ -131,7 +131,7 @@ export function stepAnimals(sim) {
 }
 function stepOne(sim, a) {
   const tick = sim.tick, el = (tick - a.last) * TICK;
-  if (el > 0) live(sim, a, el);
+  if (el > 0) { live(sim, a, el); if (a.alive && a.grow < 1) growOn(sim, a, el); }
   if (!a.alive) return;
   if (tick >= a.thinkAt) { think(sim, a); a.thought = tick; }
   if (!a.alive) return;
@@ -144,6 +144,17 @@ function stepOne(sim, a) {
   if (a.gravid > 0 && tick >= a.gravid && a.grow >= 1) layNest(sim, a);
   if (tick >= a.dayAt) { a.dayAt += TPD; daily(sim, a); if (!a.alive) return; }
   if (tick >= a.lifeAt) { a.lifeAt += Math.round(TPY / 20); lifeHealth(sim, a); }
+}
+// (GROWING UP, a little at every step, for the seconds since its last: paid for in food ("Food to build a kg of body"), and it
+// stops while it is going hungry; its body is worked out again each hundredth of its growing)
+function growOn(sim, a, el) {
+  const T = sim.T, e = a.energy / a.eMax, fed = e < 0.45 ? 0 : e > 0.7 ? 1 : (e - 0.45) / 0.25; if (fed <= 0) return;
+  const g0 = a.grow, g1 = Math.min(1, g0 + el / (a.growSteps * TICK) * fed);
+  a.energy -= (massAt(a.hatch, a.adult, g1) - massAt(a.hatch, a.adult, g0)) * T.growFood; if (a.energy < 0) a.energy = 0;
+  a.grow = g1; a.growK += g1 - g0;
+  // (its reserves grow with it, as a share of what it can carry: the growth the young do not pay for comes free, reserves and all)
+  if (a.growK >= 0.01 || g1 >= 1) { a.growK = 0; const share = a.energy / a.eMax; fitMass(sim, a); a.energy = share * a.eMax; }
+  if (g1 >= 1) grownUp(sim, a);
 }
 // (WAKE IT AT ONCE: it was part way through a long step; it is where it would be by now, and steps at the next half-second)
 export function wake(sim, b) {
@@ -1638,11 +1649,8 @@ function daily(sim, a) {
     if ((a.eats & B_MEAT) === 0) { if (a.nearD >= 0) { Y.spacing += a.nearD; Y.spacingN++; } if (a.adult < 1000 && a.grow >= 1) { Y.smallDays++; if (a.gD >= 0 && a.gD < 60) Y.nearArmed++; } Y.alarm += a.alarm; Y.alarmN++; } }
   if (a.alarm > 0) { a.alarm *= 0.6; if (a.alarm < 0.005) a.alarm = 0; }
   if (a.grow < 1) {
-    // growing is paid for in food, and stops when it is going hungry
-    const fed = e < 0.45 ? 0 : e > 0.7 ? 1 : (e - 0.45) / 0.25, dg = TPD / a.growSteps * fed, g0 = a.grow, g1 = Math.min(1, g0 + dg);
-    a.energy -= (massAt(a.hatch, a.adult, g1) - massAt(a.hatch, a.adult, g0)) * T.growFood; if (a.energy < 0) a.energy = 0;
-    a.grow = g1;
-    if (g1 >= 1) grownUp(sim, a);
+    // (the real-time lab: it grows a little at every step (growOn), not once a day: on the life clock a day is a quarter of a
+    // year, and a once-a-day spurt doubled a hatchling's body overnight while its reserves stayed as they were)
   } else {
     // old age: the chance of dying each day climbs steeply as its lifespan runs out
     const age = tick - a.born, life = a.lifeSteps;

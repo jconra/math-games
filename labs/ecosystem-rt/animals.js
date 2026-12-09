@@ -24,7 +24,7 @@ export class Animal {
     this.state = IDLE; this.why = 0; this.tx = 0; this.ty = 0; this.target = null; this.thinkAt = 0; this.until = 0; this.pace = 0; this.dayAt = 0; this.lifeAt = 0;
     // (the real-time lab's STEPS: the tick of its last step, of its next, and where it stood when the last began; it moves on
     // only on its own steps, and the page draws it moving smoothly between them)
-    this.last = 0; this.next = 0; this.x0 = 0; this.y0 = 0; this.thought = 0; this.was = 0; this.climb = 0; this.route = null; this.routeX = 0; this.routeY = 0; this.routeK = 0; this.stuckN = 0;
+    this.last = 0; this.next = 0; this.x0 = 0; this.y0 = 0; this.thought = 0; this.was = 0; this.climb = 0; this.route = null; this.routeX = 0; this.routeY = 0; this.routeK = 0; this.stuckN = 0; this.growK = 0;
     // its body, worked out from its genes by the cost rules (fitGenes, fitMass). The real-time lab: rates a second of the run
     // on the day clock (restSec, wSec, coldK), speeds in metres a second, turning in radians a second, bites in kg a real minute
     this.restSec = 0; this.vtop = 1; this.walk = 0.5; this.load = 0; this.fatS = 0; this.turn = 0.5; this.bite = 0; this.meatBite = 0; this.digest = 0.5; this.attn = 1; this.wSec = 0; this.eff = null; this.meatEff = 0;
