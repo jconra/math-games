@@ -3,7 +3,7 @@
 // their story." Every animal gets a name (from its number, so the same animal always has the same name) and keeps a short
 // story: where it hatched, its mates, its clutches and young, its fights and contests, its kills, its grounds, and how it
 // died. behaviour.js tells the story as things happen; nothing here changes what any animal does.
-export const EV = { BORN: 0, MATED: 1, LAID: 2, HATCHED: 3, STRUCK: 4, HIT: 5, KILL: 6, CONTEST_WON: 7, CONTEST_LOST: 8, GROUND: 9, LOST_GROUND: 10, LEFT: 11, TAKEDOWN: 12, TD_JOIN: 13, DIED: 14, WARNED: 15, SPARED: 16, MOVED_OFF: 17, AMBUSHED: 18 };
+export const EV = { BORN: 0, MATED: 1, LAID: 2, HATCHED: 3, STRUCK: 4, HIT: 5, KILL: 6, CONTEST_WON: 7, CONTEST_LOST: 8, GROUND: 9, LOST_GROUND: 10, LEFT: 11, TAKEDOWN: 12, TD_JOIN: 13, DIED: 14, WARNED: 15, SPARED: 16, MOVED_OFF: 17, AMBUSHED: 18, TO_GROUND: 19, STOOD: 20, RAN: 21 };
 const MOST = 28;   // (a story keeps its first line and its latest ones)
 
 export function tell(sim, a, code, x = 0, y = 0, z = 0) {
@@ -38,6 +38,9 @@ export function storyLines(st, { kindName, causes, when }) {
       case EV.KILL: s = 'killed ' + (y & 1 ? 'a young ' : 'a ') + kindName(x) + ' (' + who(z) + ')' + (y & 2 ? ' by night' : ''); break;
       case EV.AMBUSHED: s = 'sprang from an ambush by the water on ' + who(z) + ', a ' + (y ? 'young ' : '') + kindName(x); break;
       case EV.MOVED_OFF: s = 'moved off with its herd after one of them was killed'; break;
+      case EV.TO_GROUND: s = x === 2 ? 'found no mate near, and set out for where it was born to find one' : x === 1 ? 'found no mate near, and set out for where it remembers seeing the most mates' : 'found no mate near, and set out for its kind\'s breeding ground'; break;
+      case EV.STOOD: s = (y ? 'stood with a mother of its herd against ' : 'stood at its young one\'s side and faced ') + who(z) + ', a ' + kindName(x); break;
+      case EV.RAN: s = 'sized up ' + who(z) + ', a ' + kindName(x) + ', after its young, saw no chance, and ran'; break;
       case EV.CONTEST_WON: s = 'won a contest with ' + who(z) + (x ? ' after a fight' : ' at the show'); break;
       case EV.CONTEST_LOST: s = 'lost a contest to ' + who(z) + (x ? ' after a fight' : ' at the show') + ', and gave way'; break;
       case EV.GROUND: s = 'took a ground of its own'; break;

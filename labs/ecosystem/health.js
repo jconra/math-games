@@ -12,11 +12,11 @@
 //   while. PARASITES build up on ground where animals crowd and stay, take a share of every meal and slow their host;
 //   immunity keeps them down, and moving on leaves them behind.
 // Every number is in the cost table (costs.js, "Injuries", "Sickness", "Parasites").
-import { G } from './traits.js?v=14';
-import { SPECIES, WEAPONS } from './species.js?v=14';
-import { TPD, TPY, DPY } from './world.js?v=14';
-import { fitMass } from './animals.js?v=14';
-import { die, hookHealth, SICKNESS, INFECTED } from './behaviour.js?v=14';
+import { G } from './traits.js?v=15';
+import { SPECIES, WEAPONS } from './species.js?v=15';
+import { TPD, TPY, DPY } from './world.js?v=15';
+import { fitMass } from './animals.js?v=15';
+import { die, hookHealth, SICKNESS, INFECTED } from './behaviour.js?v=15';
 
 const CONTACT = 20, BUCKET = 64;
 

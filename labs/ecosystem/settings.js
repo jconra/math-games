@@ -1,11 +1,11 @@
 // EVERY SETTING OF A RUN, in one object, with the words the lab shows for each. A run is fully described by its seed
 // and these settings (and the cost table, costs.js): the batch runner changes them by path ("world.plants=1.2").
 //   CONTROLS: [path, label, min, max, step, description, format, needs a new run]
-import { SPECIES, SPREAD } from './species.js?v=14';
+import { SPECIES, SPREAD } from './species.js?v=15';
 
 export const DEFAULTS = {
   seed: 1,
-  world: { scale: 1, w: 160, h: 100, river: true, fords: 2, lakes: 6, ponds: 16, plants: 1, growth: 1, waterBoost: 1, seasons: 0.7, dryGrowth: 0.3, rainMove: 0.5, forest: 0.5, bankDiff: 1, tall: false },
+  world: { scale: 1, smallLand: 1, w: 160, h: 100, river: true, fords: 2, lakes: 6, ponds: 16, plants: 1, growth: 1, waterBoost: 1, seasons: 0.7, dryGrowth: 0.3, rainMove: 0.5, forest: 0.5, bankDiff: 1, tall: false },
   // which species a run starts with, and how many of each on the standard map (a bigger map starts with more)
   species: Object.fromEntries(SPECIES.map((s) => [s.id, { on: !!s.on, n: s.start }])),
   genetics: { spread: SPREAD, mutation: 0.03, lookMutation: 1.5, splitDistance: 0.06, minGroup: 12 },
@@ -32,6 +32,7 @@ export const CONTROLS = {
   ] },
   world: { label: 'The land', items: [
     ['world.scale', 'Scale', 0.05, 1, 0.01, 'How many animals the land feeds, as a share of the full number (about 2,300 once settled). The plants hold less and grow back slower (at a quarter: half as much in a grown patch, growing back at half the speed), and a run starts with this share of half each kind\'s usual numbers (never fewer than 4), and grows into the land as a full run does. Every animal then has fewer of its own kind, prey, mates and enemies round it. A quarter (0.25) is land for about 570 animals; a twelfth (0.08) for about 180, with about 8 tyrants.', pct, true],
+    ['world.smallLand', 'A smaller land for a handful', 'toggle', null, null, 'Round eight. On land for fewer than a quarter of the animals, the land itself is smaller, so the animals are as crowded as at a quarter: a handful (8%) lives on land about 57% as wide and as tall, with as many animals to the square mile as a quarter has, so they meet their prey and their mates. Off: the same land as the full size, with the plants thinner. Not with Island time, where the land stays the island\'s size.', null, true],
     ['world.plants', 'Plants', 0.3, 3, 0.05, 'How much the land can grow. This is the limit on everything: plant eaters can only grow as far as the plants feed them, and hunters only as far as the plant eaters do.', pct],
     ['world.growth', 'Regrowth', 0.3, 3, 0.05, 'How fast eaten plants grow back.', pct],
     ['world.waterBoost', 'Greener by water', 0, 2, 0.05, 'How much faster plants grow near the river, lakes and ponds.', pct],

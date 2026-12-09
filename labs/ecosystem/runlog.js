@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=14';
-import { TRAITS, NT } from './traits.js?v=14';
-import { TPY } from './world.js?v=14';
-import { LINK } from './herds.js?v=14';
+import { SPECIES } from './species.js?v=15';
+import { TRAITS, NT } from './traits.js?v=15';
+import { TPY } from './world.js?v=15';
+import { LINK } from './herds.js?v=15';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -54,7 +54,10 @@ export function makeTally() {
     // (round seven: smarter hunters, breeding grounds the game's maker's way, herds and the hunted)
     huntsNight: 0, killsNight: 0, memGoals: 0, memSpots: 0, ambushes: 0, ambushHunts: 0, ambushKills: 0, keptHunting: 0, matingsOnWay: 0,
     movedOff: 0, wanderedAway: 0, spacing: 0, spacingN: 0, smallDays: 0, nearArmed: 0, alarm: 0, alarmN: 0,
-    sureMeat: 0, toMother: 0, between: 0, frontBlows: 0, sideBlows: 0, flanks: 0, waterGoals: 0, herdGoals: 0 };
+    sureMeat: 0, toMother: 0, between: 0, frontBlows: 0, sideBlows: 0, flanks: 0, waterGoals: 0, herdGoals: 0,
+    // (round eight: males that set off for their breeding ground; mothers that stood at their young one's side, and hunters that
+    // had to go round one)
+    toGroundM: 0, stoodBy: 0, blocked: 0, ranOff: 0, stoodWith: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -134,6 +137,10 @@ export function logColumns(kinds) {
     ['mother_between', 'Times a mother put herself between a hunter and her young.'], ['blows_on_guarded_front', 'Blows this kind struck on the guarded front of a three-horn or dome-head (Blows by angle).'],
     ['blows_from_side', 'Blows this kind struck from the side or behind (Blows by angle).'], ['flanking_moves', 'Times a pack mate circled to the prey\'s side (Packs attack from the sides).'],
     ['to_water_hole', 'Times a hunter set out for a water hole it had not been to lately (Head for water holes and herd grounds).'], ['to_herd_ground', 'Times a hunter set out for ground where it smelt the herds had been.']);
+  C.push(['males_to_breeding_ground', 'Of the times an animal set off for its breeding ground, those by a male (round eight).'],
+    ['mothers_stood_by_young', 'Times a mother stood at her young one\'s side facing a hunter (Mothers stand at the young one\'s side).'],
+    ['blocked_by_mother', 'Steps a hunter of this kind had to go round, or deal with, a mother standing guard over the young one it was after.'],
+    ['mothers_ran_no_chance', 'Times a mother sized up a hunter after her young, saw no chance, and ran (Mothers size up the hunter).'], ['stood_with_mother', 'Times a herd mate stood with a mother of its herd against a hunter.']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -172,6 +179,7 @@ export function logYear(sim) {
     row.push(Y.huntsNight, Y.killsNight, Y.memGoals, Y.memSpots, Y.ambushes, Y.ambushHunts, Y.ambushKills, Y.keptHunting, Y.matingsOnWay, Y.movedOff, Y.wanderedAway,
       Y.spacingN ? r3(Y.spacing / Y.spacingN) : 0, Y.smallDays ? r3(Y.nearArmed / Y.smallDays) : 0, Y.alarmN ? r3(Y.alarm / Y.alarmN) : 0,
       Y.sureMeat, Y.toMother, Y.between, Y.frontBlows, Y.sideBlows, Y.flanks, Y.waterGoals, Y.herdGoals);
+    row.push(Y.toGroundM, Y.stoodBy, Y.blocked, Y.ranOff, Y.stoodWith);
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }

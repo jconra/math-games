@@ -1,26 +1,36 @@
 // THE SIMULATION ITSELF: no page, no drawing, nothing but the rules, so the same file runs in the page's background
 // worker, in the tests and in the batch runner. One step moves the clock on by one fortieth of a day.
 // The same seed and settings always give the same run (the tests check it).
-import { makeRng } from './rng.js?v=14';
-import { makeWorld, TPD, TPY, lightAt, heatAt } from './world.js?v=14';
-import { settingsWith } from './settings.js?v=14';
-import { tableWith } from './costs.js?v=14';
-import { makeTally, logColumns, logYear } from './runlog.js?v=14';
-import { SPECIES, genesOf } from './species.js?v=14';
-import { G } from './traits.js?v=14';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=14';
-import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=14';
-import { healthDay } from './health.js?v=14';
-import { yearly } from './lineage.js?v=14';
-import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=14';
-import { placeBreeding, breedingDay } from './breeding.js?v=14';
+import { makeRng } from './rng.js?v=15';
+import { makeWorld, TPD, TPY, lightAt, heatAt } from './world.js?v=15';
+import { settingsWith } from './settings.js?v=15';
+import { tableWith } from './costs.js?v=15';
+import { makeTally, logColumns, logYear } from './runlog.js?v=15';
+import { SPECIES, genesOf } from './species.js?v=15';
+import { G } from './traits.js?v=15';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=15';
+import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=15';
+import { healthDay } from './health.js?v=15';
+import { yearly } from './lineage.js?v=15';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=15';
+import { placeBreeding, breedingDay } from './breeding.js?v=15';
 
 export const SAMPLE = 20;   // steps between the charts' samples: twice a day
 const GROW = 8;             // plants regrow every this many steps: five times a day
 
 // (once a day: each kind's numbers against its usual numbers at this scale, for the balancing hands: `few` 0 at or above its
 // usual numbers, rising to 1 as it nears none; and the chance a hatchling is male, leaning to the sex its grown are short of)
-export function usualOf(sim, k) { const sp = SPECIES[k]; return Math.max(1, (sp.usual || sp.start) * sim.world.scale * sim.S.world.w * sim.S.world.h / 16000); }
+export function usualOf(sim, k) { const sp = SPECIES[k]; return Math.max(1, (sp.usual || sp.start) * sim.world.scale * sim.world.W * sim.world.H / 16000); }
+// (round eight, "A smaller land for a handful": below a quarter, the land itself is smaller, so the animals on it are as crowded as
+// at a quarter (the game's maker: "the same crowding as a quarter, so they meet their prey and their mates"). The land's own scale
+// is then a quarter's, and its map smaller in both directions. Not with Island time, where the land stays the island's size)
+export const SMALL_AT = 0.25;
+export function landOf(S) {
+  const L = S.world, sc = L.scale > 0 ? L.scale : 1;
+  if (!(L.smallLand > 0) || sc >= SMALL_AT || (S.costs && S.costs.islandTime > 0)) return L;
+  const f = Math.sqrt(sc / SMALL_AT), w = Math.max(24, Math.round(L.w * f)), h = Math.max(16, Math.round(L.h * f));
+  return { ...L, w, h, scale: sc * L.w * L.h / (w * h) };
+}
 function countKinds(sim) {
   const n = SPECIES.length; if (!sim.kindN) { sim.kindN = new Int32Array(n); sim.few = new Float32Array(n); sim.pMale = new Float32Array(n).fill(0.5); }
   const N = sim.kindN, M = new Int32Array(n), F = new Int32Array(n); N.fill(0);
@@ -32,13 +42,13 @@ function countKinds(sim) {
 // dome-heads' "Dome-heads fight back")
 function buffed(sp, T) {
   const g = genesOf(sp); if (!sp.buff || !(T.domeTough > 0)) return g;
-  for (const key in sp.buff) g[G[key]] = Math.min(1, g[G[key]] + sp.buff[key] * T.domeTough);
+  for (const key in sp.buff) g[G[key]] = Math.min(1, g[G[key]] + (sp.buffT && sp.buffT[key] ? T[sp.buffT[key]] : sp.buff[key]) * T.domeTough);
   return g;
 }
 export function makeSim(over) {
   const S = settingsWith(over), seed = S.seed | 0;
   const sim = {
-    S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, S.world), T: tableWith(S.costs),
+    S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, landOf(S)), T: tableWith(S.costs),
     light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [], grounds: [], calls: [], callN: 0,
     // the last few things worth telling (the page shows them as they happen)
     events: [], eventN: 0,

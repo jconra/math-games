@@ -2,19 +2,19 @@
 // on their genes, and the experiment is whether plant eaters and meat eaters can stay in balance. It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=14';
-import { makeView, drawBody, skin } from './draw.js?v=14';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=14';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=14';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=14';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=14';
-import { WHY, CAUSES } from './behaviour.js?v=14';
-import { TPD, DPY, TPY } from './world.js?v=14';
-import { logCsv } from './runlog.js?v=14';
-import { TABLE, tableWith, bodyOf } from './costs.js?v=14';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=14';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=14';
-import { nameOf, storyLines } from './story.js?v=14';
+import { makeMenus } from './windows.js?v=15';
+import { makeView, drawBody, skin } from './draw.js?v=15';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=15';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=15';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=15';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=15';
+import { WHY, CAUSES } from './behaviour.js?v=15';
+import { TPD, DPY, TPY } from './world.js?v=15';
+import { logCsv } from './runlog.js?v=15';
+import { TABLE, tableWith, bodyOf } from './costs.js?v=15';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=15';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=15';
+import { nameOf, storyLines } from './story.js?v=15';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -34,11 +34,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=14');
+  const { makeEngine } = await import('./engine.js?v=15');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=14', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=15', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -168,7 +168,7 @@ builders.run = (body) => {
   const note = el('div', 'cw-note');
   // (THE SCALE, round six: how many animals the land feeds; a quarter is calmer to watch, a twelfth is "a handful of big dinosaurs")
   const scaleSync = controls(sec, CONTROLS.world.items.filter((i) => i[0] === 'world.scale'));
-  const sizes = row(...[[1, 'Full', 'The whole: about 2,300 animals once settled.'], [0.25, 'A quarter', 'Land for about 570 animals: calmer to watch.'], [0.08, 'A handful', 'Land for about 180 animals, with about 8 tyrants: few enough to follow each one.']].map(([v, t, tip]) => chip(t, tip + ' Starts a new run.', () => { S.world.scale = v; newRun(); sync(); refreshAll(); })));
+  const sizes = row(...[[1, 'Full', 'The whole: about 2,300 animals once settled.'], [0.25, 'A quarter', 'Land for about 570 animals: calmer to watch.'], [0.08, 'A handful', 'Land for about 180 animals, with about 8 tyrants: few enough to follow each one. With "A smaller land for a handful" on (the Land window), the land itself is smaller, about 1.8 by 1.1 km, so they are as crowded as at a quarter.']].map(([v, t, tip]) => chip(t, tip + ' Starts a new run.', () => { S.world.scale = v; newRun(); sync(); refreshAll(); })));
   sec.append(seedRow, sizes, row(again), note); body.append(sec);
   // ready-made starts: a few whole sets of settings to begin an experiment from
   const startsG = group('Ready-made starts', true, 'Each starts a new run with its own settings.');

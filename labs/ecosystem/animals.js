@@ -1,11 +1,11 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G } from './traits.js?v=14';
-import { SPECIES, WEAPONS } from './species.js?v=14';
-import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=14';
-import * as C from './costs.js?v=14';
-import { founder } from './genetics.js?v=14';
+import { G, NG } from './traits.js?v=15';
+import { SPECIES, WEAPONS } from './species.js?v=15';
+import { FOODS, TPD, TPY, LAND, POND, CELL } from './world.js?v=15';
+import * as C from './costs.js?v=15';
+import { founder } from './genetics.js?v=15';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 22;   // numbers sent to the page for each animal (see pack, below)
@@ -56,6 +56,12 @@ export class Animal {
     this.alarm = 0; this.offX = 0; this.offY = 0; this.offUntil = 0; this.offEv = null; this.hX = -1; this.hY = 0; this.hT = -1e9;
     this.gX = 0; this.gY = 0; this.gT = -1e9; this.gD = -1; this.nearD = -1; this.bgX = 0; this.bgY = 0; this.bgT = -1e9;
     this.flank = 0;   // (round seven: which side of the prey a pack mate circles to, -1 or 1; 0 straight in)
+    // (round eight: where it hatched (-1: one of the run's first animals), where it remembers seeing the most mates, how many and
+    // when, its own breeding ground when "Where the ground is" makes one, since when a fed male has had no ready female in reach,
+    // and when its story last told of setting out for its ground)
+    this.bornX = -1; this.bornY = 0; this.bornB = 0; this.mgN = 0; this.mgX = 0; this.mgY = 0; this.mgT = 0; this.mgB = 0; this.pg = null; this.noMateAt = -1; this.toldGround = -1e9;
+    // (round eight: the mother standing guard over it, and when; the hunter a mother last stood against)
+    this.guardBy = null; this.guardT = -1e9; this.standOf = null; this.sideStrike = 0; this.sideN = 1; this.frontK = 1;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -68,7 +74,7 @@ export function fitGenes(sim, a) {
   a.load = C.loadOf(g, T); a.fatS = C.fatShareOf(g, T);
   a.digest = C.digestOf(g, T); a.attn = C.attentionOf(g, T); a.wUse = C.waterUse(g, T) / TPD;
   // (round seven: "Runners grow up fast" shortens the growing of a kind whose defence is speed)
-  a.growSteps = C.growYears(a.adult, g, T) * TPY * (sp.growFast && T.fastYoung > 0 ? 1 - sp.growFast * T.fastYoung : 1); a.lifeSteps = C.lifeYears(a.adult, g, T) * TPY;
+  a.growSteps = C.growYears(a.adult, sp.buff && T.domeTough > 0 && T.domeWay > 0 ? domeGenes(T, sp, a, GE, 1) : g, T) * TPY * (sp.growFast && T.fastYoung > 0 ? 1 - sp.growFast * T.fastYoung : 1); a.lifeSteps = C.lifeYears(a.adult, g, T) * TPY;
   a.show = C.displayOf(g, T); a.careGive = C.careShare(g, T); a.careSteps = T.careDays * g[G.care] * a.growSteps;
   // what it gets from each food: its species' diet, widened (and thinned) by its diet range
   if (!a.eff) a.eff = new Float32Array(FOODS.length);
@@ -77,26 +83,52 @@ export function fitGenes(sim, a) {
   a.eats = eats;
   fitMass(sim, a);
 }
+// (round eight, THE DOME AT PUBERTY. The game's maker: "For the domes lets just start calculating the dome drawbacks once it hits
+// puberty and gets the benefit of the dome. Or we can just not have so many drawbacks... it can still run as fast. And if it's
+// just bone it doesn't really consume a bunch more calories." With "Dome-heads fight back" on and "The dome comes in" above 0, the
+// attack and armour it adds (the dome) are not there while it grows up, neither their good nor their cost: they come in when it
+// is grown, old enough to breed. At 2 the dome then costs no speed and only "Food for the dome" of its food. Boldness, which costs
+// nothing, is its temper from the egg)
+const GE = new Float32Array(NG), GF = new Float32Array(NG), GW = new Float32Array(NG);
+const buffOf = (T, sp, key) => (sp.buffT && sp.buffT[key] ? T[sp.buffT[key]] : sp.buff[key]) * T.domeTough;
+function domeGenes(T, sp, a, out, share) {
+  // (its genes less `share` of the dome's attack and armour: 1 none of it, 0 all of it)
+  const g = a.g; out.set(g); for (const key of ['attack', 'armour']) if (sp.buff[key]) out[G[key]] = Math.max(0, g[G[key]] - buffOf(T, sp, key) * share);
+  return out;
+}
+// (the genes its body is worked out from: `ge` what it has (the young without the dome), `gf` what it pays food for, `gw` what it carries)
+function bodyGenes(T, sp, a) {
+  const g = a.g; if (!sp.buff || !(T.domeTough > 0) || !(T.domeWay > 0)) return [g, g, g];
+  if (a.grow < 1) { const ge = domeGenes(T, sp, a, GE, 1); return [ge, ge, ge]; }
+  if (T.domeWay < 1.5) return [g, g, g];
+  return [g, domeGenes(T, sp, a, GF, 1 - T.domeBone), domeGenes(T, sp, a, GW, 1)];
+}
 // (what depends on its weight right now: done once a day as it grows)
 export function fitMass(sim, a) {
-  const g = a.g, T = sim.T, sp = SPECIES[a.k];
+  const g = a.g, T = sim.T, sp = SPECIES[a.k], [ge, gf, gw] = bodyGenes(T, sp, a);
   const m = C.massAt(a.hatch, a.adult, a.grow);
   a.m = m; a.eMax = C.reservesOf(m, g, T); if (a.energy > a.eMax) a.energy = a.eMax;
-  a.restStep = C.restFood(m, g, T) / TPD;
+  a.restStep = C.restFood(m, gf, T) / TPD;
   // (old age: from three-quarters of the way through its span it slows and weakens)
   const age = (sim.tick - a.born) / a.lifeSteps, old = age > 0.75 ? 1 - T.oldAge * Math.min(1, (age - 0.75) / 0.25) : 1;
-  a.vtop = C.topSpeed(m, g, T, a.fatS * (a.energy / a.eMax), a.grow) * old; a.walk = C.walkOf(m, T, a.vtop);
+  a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old; a.walk = C.walkOf(m, T, a.vtop);
   a.turn = C.turnRate(m, g, T); a.bite = C.biteRate(m, T);
   const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h);
   a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
   a.hear = C.hearingOf(g, T); a.nose = C.smellOf(g, T); a.seen = C.seenOf(m, g, T); a.heat = C.heatHold(m, g, T);
   a.windSteps = T.windSteps * (0.3 + 1.4 * g[G.stamina]);
   // (a blow's force and a body's toughness both go with weight to the two-thirds, as muscle and bone do; armour multiplies toughness, and grows in with age)
-  a.strike = (0.2 + g[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1) * old;
-  a.tough = Math.pow(m, 0.67) * (1 + T.armourBlock * g[G.armour] * (0.3 + 0.7 * Math.min(1, a.grow)));
+  a.strike = (0.2 + ge[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1) * old;
+  a.tough = Math.pow(m, 0.67) * (1 + T.armourBlock * ge[G.armour] * (0.3 + 0.7 * Math.min(1, a.grow)));
+  // (round eight, THE DOME AS THE GAME'S MAKER MEASURED IT: "the dome head has 80% armor from the front 60 degrees. The sides have
+  // minimal armor... I'd still give like 15% armor for a small adult dinosaur, with a baby dino having 0%". A dome-head's body then
+  // stops "Armour on the sides" of a blow from anywhere, nothing at hatching, rising as it grows; once grown the dome stops "The
+  // dome stops" of a blow on its front arc (frontK: what is left of a front blow against what is left of any other)
+  a.frontK = 1;
+  if (sp.dome && T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0) { const side = T.domeSide * Math.min(1, a.grow); a.tough = Math.pow(m, 0.67) / (1 - side); if (a.grow >= 1) a.frontK = (1 - T.domeFront) / (1 - side); }
   a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
-  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + a.load + a.fatS * (a.energy / a.eMax)), T.movePower);
-  a.coldK = C.coldFood(m, g, T, 1) / TPD;
+  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower);
+  a.coldK = C.coldFood(m, gf, T, 1) / TPD;
   // (thick forest slows a big body more than a small one; insects only feed small bodies)
   a.forestK = T.forestSlow * Math.max(0, Math.min(1, Math.log10(Math.max(1, m) / 50) / 2.3));
   a.smallK = Math.min(1, Math.pow(T.smallFood / Math.max(0.05, m), 0.7));
@@ -129,7 +161,7 @@ export function populate(sim) {
     // of any: at full scale a run starts at about a third of what the land settles at and grows into it; started at the full
     // usual numbers a small run's herds overran its land in the first years and crashed, and its hunters starved with them.
     // A kind with no usual number starts with that share of its start)
-    const sc = sim.world.scale, n = Math.round((sc < 1 && sp.usual && set.n === sp.start ? sp.usual * START_SHARE : set.n) * sim.S.world.w * sim.S.world.h / 16000 * sc);
+    const sc = sim.world.scale, n = Math.round((sc < 1 && sp.usual && set.n === sp.start ? sp.usual * START_SHARE : set.n) * sim.world.W * sim.world.H / 16000 * sc);
     addHerds(sim, k, lin, base, sc < 1 ? Math.max(START_FEWEST, n) : n);
   }
 }
