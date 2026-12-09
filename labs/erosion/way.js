@@ -363,9 +363,9 @@ export function pickWays({ h, n, world, height, sea = 0, slope = 18, wide = 30, 
   // ground over the straight way's floor there (it seeks the lower ground) or the higher over it (it keeps out of the
   // hollows it would have to fill), and dearer or cheaper by the rock's own grain (a seeded noise a hundred metres across,
   // the joints and soft beds a stream finds). The course smoothed a little, its floor worked out again along it.
-  function routeWay(w) {
+  function routeWay(w, tight = false, inP = null) {
     const len = w.len, ax = w.A[0], az = w.A[1], dx = w.B[0] - ax, dz = w.B[1] - az, L2 = dx * dx + dz * dz || 1;
-    const band = Math.max(80, 0.35 * len), i0 = Math.max(1, Math.floor((Math.min(ax, w.B[0]) - band + world / 2) / cell)), i1 = Math.min(n - 2, Math.ceil((Math.max(ax, w.B[0]) + band + world / 2) / cell));
+    const band = tight ? Math.max(50, 0.12 * len) : Math.max(80, 0.35 * len), i0 = Math.max(1, Math.floor((Math.min(ax, w.B[0]) - band + world / 2) / cell)), i1 = Math.min(n - 2, Math.ceil((Math.max(ax, w.B[0]) + band + world / 2) / cell));
     const j0 = Math.max(1, Math.floor((Math.min(az, w.B[1]) - band + world / 2) / cell)), j1 = Math.min(n - 2, Math.ceil((Math.max(az, w.B[1]) + band + world / 2) / cell));
     const bw = i1 - i0 + 1, bh = j1 - j0 + 1, M = bw * bh, cost = new Float32Array(M), dist = new Float32Array(M).fill(Infinity), prev = new Int32Array(M).fill(-1);
     const zAtT = (t) => { const f = Math.max(0, Math.min(1, t)) * (WAY_N - 1), i = Math.min(WAY_N - 2, Math.floor(f)), u = f - i; return w.prof[i] * (1 - u) + w.prof[i + 1] * u; };
@@ -374,8 +374,10 @@ export function pickWays({ h, n, world, height, sea = 0, slope = 18, wide = 30, 
       if (off > band || hh[c] < seaL + 1) { cost[j * bw + i] = Infinity; continue; }
       const zf = zAtT(t), above = Math.max(0, hh[c] - zf), below = Math.max(0, zf - hh[c]);
       // (and well clear of another way: its own cut, or within 40 m of one, is dear)
+      const nearEnd = Math.min(Math.hypot(x - ax, z - az), Math.hypot(x - w.B[0], z - w.B[1])) < 60;
+      if (used[c] && !nearEnd) { cost[j * bw + i] = Infinity; continue; }
       let near = 0; if (used[c]) near = 40; else for (let oy = -5; oy <= 5 && !near; oy++) for (let ox = -5; ox <= 5; ox++) { const q = c + oy * n + ox; if (q >= 0 && q < N && used[q]) { near = 12; break; } }
-      cost[j * bw + i] = near + 1 + Math.min(6, above / 12) + Math.min(8, 3 * below / 12) + 1.1 * (fbm(x / 140, z / 140, seed + 811) + 0.5) + 0.4 * (fbm(x / 45, z / 45, seed + 812) + 0.5); }
+      cost[j * bw + i] = near + 1 + (tight ? 2 : 1) * (Math.min(6, above / 12) + Math.min(8, 3 * below / 12)) + 1.1 * (fbm(x / 140, z / 140, seed + 811) + 0.5) + 0.4 * (fbm(x / 45, z / 45, seed + 812) + 0.5); }
     const at = (p) => { const i = Math.floor((p[0] + world / 2) / cell) - i0, j = Math.floor((p[1] + world / 2) / cell) - j0; return i < 0 || j < 0 || i >= bw || j >= bh ? -1 : j * bw + i; };
     const s0 = at(w.A), g0 = at(w.B); if (s0 < 0 || g0 < 0) return null;
     cost[s0] = Math.min(cost[s0], 1); cost[g0] = Math.min(cost[g0], 1);
@@ -392,9 +394,12 @@ export function pickWays({ h, n, world, height, sea = 0, slope = 18, wide = 30, 
     // (smoothed: twice cut at the corners, so the course bends rather than steps from cell to cell)
     for (let r = 0; r < 3; r++) { const q = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b2 = pts[i + 1]; q.push([0.75 * a[0] + 0.25 * b2[0], 0.75 * a[1] + 0.25 * b2[1]], [0.25 * a[0] + 0.75 * b2[0], 0.25 * a[1] + 0.75 * b2[1]]); } q.push(pts[pts.length - 1]); pts = q; }
     const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    const r = { pts, cum, len: cum[cum.length - 1] }, K = Math.max(4, Math.ceil(r.len / ds)), g = [0, 1, 2, 3, 4].map(() => new Float32Array(K + 1)), offs = [0, -half, half, -half - 40, half + 40];
+    let shelfR = 0; const r = { pts, cum, len: cum[cum.length - 1] }, K = Math.max(4, Math.ceil(r.len / ds)), g = [0, 1, 2, 3, 4].map(() => new Float32Array(K + 1)), offs = [0, -half, half, -half - 40, half + 40];
     for (let k = 0; k <= K; k++) { const t = k / K, p = wayPoint(r, t), p0 = wayPoint(r, Math.max(0, t - 0.5 / K)), p1 = wayPoint(r, Math.min(1, t + 0.5 / K)), dl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1, nx = -(p1[1] - p0[1]) / dl, nz = (p1[0] - p0[0]) / dl;
-      if (cellOf(p[0], p[1]) < 0) return null; for (let f = 0; f < 5; f++) g[f][k] = H(p[0] + nx * offs[f], p[1] + nz * offs[f]); }
+      if (cellOf(p[0], p[1]) < 0) return null; for (let f = 0; f < 5; f++) g[f][k] = H(p[0] + nx * offs[f], p[1] + nz * offs[f]);
+      // (where it runs on the top it has the top's ground on both sides: a gorge into it, not a shelf along its edge)
+      if (inP && inP(cellOf(p[0], p[1]))) { const ql = cellOf(p[0] + nx * offs[3], p[1] + nz * offs[3]), qr = cellOf(p[0] + nx * offs[4], p[1] + nz * offs[4]); if (!(ql >= 0 && inP(ql) && qr >= 0 && inP(qr))) shelfR += r.len / K; } }
+    if (shelfR > 80) return null;
     const f = bestFloor(g, r.len / K, tanA, { ...SO, tol: 3 });
     if (!f.z) return null;
     // (its floor kept as before: narrow where cut deep, wider where hardly cut)
@@ -405,19 +410,22 @@ export function pickWays({ h, n, world, height, sea = 0, slope = 18, wide = 30, 
       const sm = Math.min(1, Math.max(0, (d - 4) / 26)), gorge = sm * sm * (3 - 2 * sm); wid[i] = half * (WAY_OPEN + (1 - WAY_OPEN) * gorge); }
     return { ...w, pts, cum, len: r.len, bend: 0, wig: 0, prof, half: wid, lo: prof[0], hi: prof[WAY_N - 1], deep, fill, routed: true };
   }
-  function place(fin, up, joined) {
+  function place(fin, up, joined, inP = null) {
     for (const b of fin.slice(0, 12)) {
-      const w0 = makeWay(b, up), w = routeWay(w0);
+      // (if no course the land gives within the wide band meets the slope, one held closer to the line)
+      const w0 = makeWay(b, up), w = routeWay(w0, false, up ? inP : null) || routeWay(w0, true, up ? inP : null);
       if (!w) { if (why) why.noRoute = (why.noRoute || 0) + 1; continue; }
       // (rubble heaped higher than most of the climb is a causeway across a valley, not a fallen slope: none)
       if (w.fill > 40 && w.fill > 0.7 * (w.hi - w.lo)) { if (why) why.causeway = (why.causeway || 0) + 1; continue; }
       const keep = [Float32Array.from(px), Uint8Array.from(floor), Uint8Array.from(used)];
       layWay(px, n, world, w, seed, floor, used);
       // (and nothing already joined comes apart: the main stretch no smaller than before, give or take a little)
-      const st2 = stretches(), M0 = st.size[st.comp[mainSeed]] || 0, M1 = st2.size[st2.comp[mainSeed]] || 0;
-      if (joined(st2) && M1 >= 0.98 * M0) { st = st2; return w; }
+      // ((the ground the way itself takes up does not count as lost))
+      const st2 = stretches(), M0 = st.size[st.comp[mainSeed]] || 0, M1 = st2.size[st2.comp[mainSeed]] || 0, K0 = keep[0];
+      let took = 0; for (let c = 0; c < N; c++) if (st.comp[c] === st.comp[mainSeed] && Math.abs(px[c * 4] + px[c * 4 + 1] - K0[c * 4] - K0[c * 4 + 1]) > 1) took++;
+      if (joined(st2) && M1 >= M0 - took - 0.01 * M0) { st = st2; return w; }
       if (why && joined(st2)) why.broke = (why.broke || 0) + 1;
-      px.set(keep[0]); floor.set(keep[1]); used.set(keep[2]);
+      px.set(keep[0]); floor.set(keep[1]); used.set(keep[2]); for (let c = 0; c < N; c++) hh[c] = px[c * 4] + px[c * 4 + 1];
       if (why) why.notJoined = (why.notJoined || 0) + 1;
     }
     st = stretches();
@@ -490,7 +498,7 @@ export function pickWays({ h, n, world, height, sea = 0, slope = 18, wide = 30, 
     // gentle slope at its foot that the finished land may part from it)
     const isUp = meanH(st, P) > thr; let headOk = null;
     if (isUp) { const hs = pCells.map((c) => hh[c]).sort((a, b) => a - b), hTop = hs[Math.floor(hs.length * 0.6)] ?? -1e9; headOk = (c) => hh[c] >= hTop - 8; }
-    const w = place(bestWay((c) => pc[c] === P, (c) => pc[c] === T, null, null, isUp ? WAY_MAXFILL_UP : WAY_MAXFILL, headOk), isUp, (s2) => { const M = s2.comp[mainSeed]; let on = 0; for (const c of pCells) if (s2.comp[c] === M) on++; return on > 0.3 * pCells.length; });
+    const w = place(bestWay((c) => pc[c] === P, (c) => pc[c] === T, null, null, isUp ? WAY_MAXFILL_UP : WAY_MAXFILL, headOk), isUp, (s2) => { const M = s2.comp[mainSeed]; let on = 0; for (const c of pCells) if (s2.comp[c] === M) on++; return on > 0.3 * pCells.length; }, (c) => c >= 0 && pc[c] === P);
     if (!w) { if (why) (why.unjoined = why.unjoined || []).push({ ha: +(st.size[P] * cell * cell / 1e4).toFixed(1), h: Math.round(meanH(st, P)) }); continue; }
     w.ha = haP; ways.push(w);
     if (why) (why.log = why.log || []).push([w.ha, Math.round(w.lo), Math.round(w.hi), +(st.size[st.comp[mainSeed]] * cell * cell / 1e4).toFixed(1)]);
@@ -510,7 +518,7 @@ export function pickWays({ h, n, world, height, sea = 0, slope = 18, wide = 30, 
       const F = feet(), ok = (x, z) => { const a = Math.atan2(z - tz, x - tx); return F.every((f) => Math.abs(Math.atan2(Math.sin(a - f), Math.cos(a - f))) > 110 * D2R); };
       const score = (x, z) => { const q = cellOf(x, z); return q >= 0 && firstPiece >= 0 && first.comp[q] >= 0 && first.comp[q] !== firstPiece ? 0.5 : 1; };
       const pc = st.comp, tCells = []; for (let c = 0; c < N; c++) if (pc[c] === T && hh[c] > thr && (c % 7) === 0) tCells.push(c);
-      const w = place(bestWay((c) => pc[c] === T && hh[c] > thr, (c) => pc[c] === T && hh[c] < thr - 40, ok, score), true, (s2) => { const M = s2.comp[mainSeed]; let on = 0; for (const c of tCells) if (s2.comp[c] === M) on++; return on > 0.3 * tCells.length; });
+      const w = place(bestWay((c) => pc[c] === T && hh[c] > thr, (c) => pc[c] === T && hh[c] < thr - 40, ok, score), true, (s2) => { const M = s2.comp[mainSeed]; let on = 0; for (const c of tCells) if (s2.comp[c] === M) on++; return on > 0.3 * tCells.length; }, (c) => c >= 0 && pc[c] === T && hh[c] > thr);
       if (!w) { if (why) why.noSecondUp = true; break; }
       w.second = true; ways.push(w);
     }
