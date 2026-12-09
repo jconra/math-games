@@ -7,11 +7,11 @@
 // Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
 // pinch and slide.
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=19';
-import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=20';
+import { makePipeline, STAGES } from './pipeline.js?v=20';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=21';
 import { makeMenus } from './windows.js';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=24';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=25';
 import { bakeLand } from './bake.js?v=2';
 import { packLand } from './landfile.js?v=2';
 
@@ -115,9 +115,13 @@ const WIN = {
     ['rivers.sedSoft', 'Silt softness', 1, 10, 0.1, 3, 'How much easier settled mud is to cut than rock.', x1],
     ['rivers.uneven', 'Uneven wear', 0, 1, 0.01, 3, '0%: every bit of rock of one kind wears alike, and on a steep smooth face the rivers cut gullies a couple of cells apart, evenly, like the teeth of a comb (as the first starts were made). Higher: some ground wears faster than its neighbours, in broad patches and fine ones, so gullies come in mixed sizes at uneven spacing.', pct],
     ['rivers.edgeWear', 'Edges wear down', 'toggle', null, null, 3, 'On: the map\'s outermost row follows the ground just inside it down, so high ground at the border wears away with the land behind it. Off: the outermost row keeps its first height and can stand as a wall round the map (the three starts tuned before this keep it off).'],
-    ['rivers.wayUp', 'Way up', 'toggle', null, null, 3, 'A way up onto the highest flat top, made as the land makes one: when the rivers are done, a side valley that the stream off the top has cut back into the rim, its floor climbing gently from the ground below onto the top, with the rubble it brought down lying as a fan below its mouth. Steep walls where it is cut into the top, the rubble\'s own slope at the sides of the fan; the rest of the cliffs stay as they are. It is put where it moves the least ground, with its foot on the biggest stretch of ground a big animal can walk below, so every seed has its own. The later stages work on it like any other slope: the rain cuts gullies in it, the cliffs crumble into it, a river runs down it.'],
-    ['rivers.waySlope', 'Way up slope', 10, 30, 1, 3, 'With a way up: how steeply its floor climbs on average (a little steeper toward the top, gentler at the foot). A big animal walks ground up to 35 degrees; the rivers and the rain roughen the floor, so keep it well under that.', deg],
-    ['rivers.wayWide', 'Way up width', 40, 250, 10, 3, 'With a way up: how wide its floor is at the top (wider toward the foot, where the rubble spreads), in metres.', m],
+    ['rivers.wayUp', 'Way up', 'toggle', null, null, 3, 'A way up onto the highest flat top, made as the land makes one: when the rivers are done, a gorge that the stream off the top has cut back into the rim, steep rock walls close on either side, its floor climbing from the ground below onto the top, never steeper than "Way up slope", with the rubble it brought down lying as a fan below its mouth. It is put where it moves the least ground, so every seed has its own; with "Ways onto the top" at 2 there is a second from another side. The later stages work on it like any other ground: the rain cuts gullies in it, the cliffs crumble into it, a stream runs down it.'],
+    ['rivers.waySlope', 'Way up slope', 10, 30, 1, 3, 'With a way up or a way through: the steepest its floor climbs anywhere. A big animal walks ground up to 35 degrees; the rain and the crumbling roughen the floor, so keep it well under that.', deg],
+    ['rivers.wayWide', 'Way up width', 10, 150, 5, 3, 'With a way up or a way through: how wide its floor is where it is cut deep, a gorge, in metres (a big animal is about 3 m across, so 30 m lets a herd go up a few at a time). Where it is hardly cut, a fan or a saddle, the floor is twice as wide.', m],
+    ['rivers.wayWall', 'Gorge walls', 45, 85, 1, 3, 'With a way up or a way through: how steep the walls are where it is cut into the rock. The island\'s cliffs stand at 80 degrees and more; walls steeper than the rock holds crumble, and the rubble lies along the foot of the walls on the floor.', deg],
+    ['rivers.wayUps', 'Ways onto the top', 1, 3, 1, 3, 'With a way up: how many gorges lead up onto the highest top, each from another side of it (at least a third of the way round from the others), the second coming up from other ground than the first where there is some.'],
+    ['rivers.join', 'Join the pieces', 'toggle', null, null, 3, 'On: every stretch of ground a big animal can walk that is at least "Smallest piece joined" is joined to the biggest, so the animals can roam the whole island: between two stretches of low ground, a valley or a low pass cut through the thinnest band of cliff between them; onto a high top, a gorge. Each is put where it moves the least ground, the biggest piece first, and made like the way up (the rain, the weather and the crumbling then work on it). At the end, in the Lakes stage, the stream down each way works its floor into an even slope again, and where the rain or the crumbling has broken a narrow neck between a stretch and the biggest, a track is worked across it (never up a cliff).'],
+    ['rivers.joinHa', 'Smallest piece joined', 1, 20, 0.5, 3, 'With Join the pieces: a stretch of ground smaller than this is left as it is (a ledge, a small bench, a little top), in hectares (a hectare is 100 m by 100 m).', (v) => (+v).toFixed(1) + ' ha'],
   ] },
   rain: { label: 'Raindrops', stage: 4, on: 'rain.on', items: [
     ['rain.drops', 'Drops per cell', 1, 12, 1, 4, 'How many raindrops fall on each cell (each runs downhill wearing a groove).'],

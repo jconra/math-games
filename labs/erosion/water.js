@@ -14,7 +14,7 @@
 //     streaks that run downhill (world/valley.js WHITE WATER).
 // Raw WebGL2 on the lab's own context, like the rest of the view.
 import { HEADER } from './gpu.js';
-import { NOISE } from './shaders.js?v=11';
+import { NOISE } from './shaders.js?v=12';
 
 // ── the water sheet: a copy of the Water Wheel Lab's paintWater (ML/waterwheel/lib/paint.js), unchanged below, so the
 // lab needs nothing from another lab's files at run time. Four 256 x 256 pictures side by side, each repeating
