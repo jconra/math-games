@@ -1138,8 +1138,8 @@ export function makeView(G) {
     waterStats = { on: !!(d.river && d.baked), drawn: 0 };
     if (d.river && d.baked) {
       if (!riverWater) riverWater = makeRiverWater(G, setU);
-      gl.bindVertexArray(G.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
-      waterStats.drawn = riverWater(d, o, m, count);
+      gl.bindVertexArray(G.vao);
+      waterStats.drawn = riverWater(d, o, m);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); gl.bindVertexArray(null);
     }
     gl.disable(gl.DEPTH_TEST);

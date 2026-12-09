@@ -586,3 +586,10 @@ test('island 2: the rivers\' water picture is the Water Wheel Lab\'s, and the wa
   assert.notEqual(tile(0), tile(1)); assert.notEqual(tile(1), tile(2));
   assert.ok(W.RIVER_VS.includes('uRiv') && W.RIVER_FS.includes('skyAt') && W.RIVER_FS.includes('uTime'));
 });
+
+test('island 2: only the grid squares with river water in or round them are drawn', async () => {
+  const { riverQuads } = await import('../water.js');
+  const n = 8, d = new Float32Array(n * n * 4).fill(-1000); d[(3 * n + 4) * 4] = 5; d[(3 * n + 5) * 4] = 4.9;
+  const q = riverQuads(d, n, n + 1); assert.equal(q.length, 12, 'two squares, two triangles each');
+  const q2 = riverQuads(d, n, n / 2 + 1); assert.equal(q2.length, 6, 'a coarser grid: the one square over both cells');
+});

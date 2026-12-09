@@ -49,8 +49,18 @@ export function paintWater() {
   return { data: d, w: N * 4, h: N };
 }
 
+// (the ripples' heights as a small repeating picture, made with the same repeating noise: read four times a pixel it costs
+// far less than working out the noise there)
+export function paintRipples() {
+  const N = 256, d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N;
+    const n = 0.55 * pnoise(u * 6, v * 6, 6, 6, 21) + 0.3 * pnoise(u * 13, v * 13, 13, 13, 22) + 0.15 * pnoise(u * 29, v * 29, 29, 29, 23);
+    d[(y * N + x) * 4] = Math.round(n * 255); d[(y * N + x) * 4 + 3] = 255; }
+  return { data: d, w: N, h: N };
+}
+
 // the water's surface over every vertex of the land's grid: where any of the four cells round a corner holds river
-// water, their surface (averaged over those that do); elsewhere just under the ground, where it is never seen
+// water, their surface (averaged over those that do); elsewhere deep under the ground, where it is never seen
 export const RIVER_VS = HEADER + `
 uniform sampler2D uLand, uRiv; uniform float uM, uL, uExag; uniform mat4 uVP;
 out vec2 vUv; out vec3 vPos; out float vValid, vDepth, vSteep; out vec2 vFlow;
@@ -67,7 +77,9 @@ void main() {
     float w = max((o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y), 1e-3);
     if (r.r > -500.0) { ws += w; lv += w * r.r; fl += w * r.gb; st += w * abs(r.a); real += r.a >= 0.0 ? w : 0.0; }
   }
-  float y = ws > 0.0 ? lv / ws : h - 3.0;
+  // (no water here: the vertex goes well under the ground, where the land hides it before it is shaded; no fragment is
+  // thrown away in the shader, so the graphics card can skip hidden ones early)
+  float y = ws > 0.0 ? lv / ws : h - 40.0;
   vValid = ws > 0.0 ? 1.0 : 0.0; vDepth = y - h; vFlow = ws > 0.0 ? fl / ws : vec2(0.0); vSteep = ws > 0.0 ? st / ws : 0.0;
   vUv = uv; vPos = vec3((uv.x - 0.5) * uL, y * uExag, (uv.y - 0.5) * uL);
   // (falling water leaps out from the face it falls down, up to 3 m: on a cliff the water's surface and the rock are
@@ -78,16 +90,15 @@ void main() {
 }`;
 
 export const RIVER_FS = HEADER + NOISE + `
-uniform sampler2D uLgt, uWaterPic; uniform vec3 uSun, uEye, uSunCol, uHaze, uSkyTop, uSkyLow; uniform float uTime, uL, uExag, uWarm, uSat; uniform int uMode;
+uniform sampler2D uLgt, uWaterPic, uRip; uniform vec3 uSun, uEye, uSunCol, uHaze, uSkyTop, uSkyLow; uniform float uTime, uL, uExag, uWarm, uSat; uniform int uMode;
 in vec2 vUv; in vec3 vPos; in float vValid, vDepth, vSteep; in vec2 vFlow; out vec4 o;
 // (Mathwood's skyAt, cloudSky.js SKY_GLSL, as its LITE form draws it: from the horizon's colour up to the zenith's)
 vec3 skyAt(vec3 dir) { float up = pow(clamp(dir.y, 0.0, 1.0), 0.55); return mix(uSkyLow, uSkyTop, up); }
 // (a picture of the Water Wheel Lab's water sheet: tile 0 falling sheet, 1 foam, 2 ripples; x brightness, y solidness)
 vec2 pic(float tile, vec2 uv) { vec2 t = fract(uv); return texture(uWaterPic, vec2((tile + 0.004 + t.x * 0.992) * 0.25, t.y)).rg; }
 // (the ripples' height in metres: long low swells and finer wrinkles on them; the finest left out where a pixel is wider)
-float ripH(vec2 p, float fine) { return 0.03 * gnoise(p / 2.2, 851u) + 0.012 * gnoise(p / 0.8, 852u) + fine * 0.004 * gnoise(p / 0.3, 853u); }
+float ripH(vec2 p, float fine) { return 0.06 * texture(uRip, p / 9.0).r + fine * 0.012 * texture(uRip, p / 2.3 + 0.37).r; }
 void main() {
-  if (vValid < 0.5 || vDepth < 0.004) discard;
   vec3 P = vec3(vPos.x, vPos.y / uExag, vPos.z);
   float fp = length(fwidth(P)), d = vDepth;
   vec2 fl = vFlow; float fll = length(fl); fl = fll > 1e-3 ? fl / fll : vec2(0.0);
@@ -137,15 +148,31 @@ void main() {
   o = vec4(col, a);
 }`;
 
-// the water drawn: makeRiverWater(G, setU) once; then draw(d, o, m, count, ibo) after the land with its depth kept
+// (only the squares of the land's grid with river water in them or round them are drawn: drawing the whole grid a second
+// time cost as much as the land itself up close, nearly all of it hidden under the ground)
+export function riverQuads(data, n, m) {
+  const q = [], s = n / (m - 1);
+  for (let j = 0; j < m - 1; j++) for (let i = 0; i < m - 1; i++) {
+    let wet = false;
+    for (let y = Math.floor(j * s); y < Math.max(Math.floor(j * s) + 1, Math.floor((j + 1) * s)) && !wet; y++) for (let x = Math.floor(i * s); x < Math.max(Math.floor(i * s) + 1, Math.floor((i + 1) * s)); x++) if (data[(y * n + x) * 4] > -500) { wet = true; break; }
+    if (!wet) continue;
+    const a = j * m + i, b = a + 1, c = a + m, d = c + 1; q.push(a, c, b, b, c, d);
+  }
+  return new Uint32Array(q);
+}
+
+// the water drawn: makeRiverWater(G, setU) once; then draw(d, o, m) after the land with its depth kept
 export function makeRiverWater(G, setU) {
   const gl = G.gl, prog = G.prog(RIVER_FS, RIVER_VS);
-  let pic = null;
-  return function draw(d, o, m, count) {
-    if (!d.river || !(o.mode === 0 || o.mode === 1)) return 0;
-    if (!pic) { const p = paintWater(); pic = G.tex(p.w, p.h, 'rgba8', { linear: true, data: p.data, wrap: true }); }
+  let pic = null, rip = null, ibo = null, iboOf = null, iboM = 0, count = 0;
+  return function draw(d, o, m) {
+    if (!d.river || !d.riverData || !(o.mode === 0 || o.mode === 1)) return 0;
+    if (iboOf !== d.riverData || iboM !== m) { const idx = riverQuads(d.riverData, d.n, m); if (!ibo) ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); count = idx.length; iboOf = d.riverData; iboM = m; }
+    if (!count) return 0;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    if (!pic) { const p = paintWater(); pic = G.tex(p.w, p.h, 'rgba8', { linear: true, data: p.data, wrap: true }); const r = paintRipples(); rip = G.tex(r.w, r.h, 'rgba8', { linear: true, data: r.data, wrap: true }); }
     gl.useProgram(prog.p);
-    setU(prog, { uLand: d.land, uRiv: d.river, uLgt: d.lgt, uWaterPic: pic, uM: m, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: o.sun, uEye: o.cam.eye, uSunCol: o.sunCol || [1, 0.93, 0.84],
+    setU(prog, { uLand: d.land, uRiv: d.river, uLgt: d.lgt, uWaterPic: pic, uRip: rip, uM: m, uL: o.L, uExag: o.exag, uVP: o.cam.vp, uSun: o.sun, uEye: o.cam.eye, uSunCol: o.sunCol || [1, 0.93, 0.84],
       uHaze: o.haze || [0.68, 0.70, 0.86], uSkyTop: [0.66, 0.75, 0.84], uSkyLow: [0.83, 0.87, 0.90], uTime: o.time || 0, uWarm: o.warm === false ? 0 : 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1, uMode: o.mode });
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -2);

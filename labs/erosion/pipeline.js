@@ -775,7 +775,7 @@ export function makePipeline(G) {
     stop() { it = null; live = null; version++; },
     out() {
       if (live) return { land: live.land, n: live.n, baked: false, live };
-      return { sand: K.sandMask || K.riverOn ? K.sandTex : null, sandOn: !!K.sandMask, riverOn: !!K.riverOn, river: K.riverOn && K.riverData ? K.riverTex : null, sea: S && S.shapes.island && S.shapes.on ? S.lakes.sea || 0 : null, hgt: K.hgt7, hgtV: K.hgt7v, land: K.s7, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, cover: K.coverOn ? K.cover : null, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
+      return { sand: K.sandMask || K.riverOn ? K.sandTex : null, sandOn: !!K.sandMask, riverOn: !!K.riverOn, river: K.riverOn && K.riverData ? K.riverTex : null, riverData: K.riverOn ? K.riverData : null, sea: S && S.shapes.island && S.shapes.on ? S.lakes.sea || 0 : null, hgt: K.hgt7, hgtV: K.hgt7v, land: K.s7, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, cover: K.coverOn ? K.cover : null, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
     },
     // the land as stage 1 left it, with its own colour and light (the before of the before/after)
     before() {
