@@ -28,6 +28,7 @@ export const PLANT_KCAL = 1100;
 export const TABLE = [
   { id: 'rest', label: 'Food at rest', tip: 'What a body burns just staying alive, every day, whatever it does.', items: [
     ['restFood', 45, 20, 200, 1, 'Food at rest', 'DAY clock. Kcal a day for a plain animal, for each kg of its weight raised to the power below. Real mammals: 70 (Kleiber\'s law). The happy world (round one\'s defaults, the game\'s maker: "set the dinosaurs up so they are pretty happy and life is good"): 45, dinosaurs as warm-ish bodies between a reptile and a mammal at the low end of the real range, so a tyrant burns about 74,000 kcal (about 42 kg of meat) a day. Turning it up to 70 is a step on the ladder. Everything else is on top of this.'],
+    ['restMeat', 0.6, 0.3, 1, 0.05, 'Hunters burn less', 'Round two, the happy world. The game\'s maker: "Hunters burn less: meat eaters at the low, crocodile-like end of the real range (a tyrant eats about 25 kg of meat a day instead of 42); turned up again later as life gets harder... Just make them fat and happy and we\'ll slowly make it harder for them later." The share of "Food at rest" a meat eater burns: at 0.6 a grown tyrant burns about 44,000 kcal a day, about 25 kg of meat. At 1 as a plant eater does (round one: about 42 kg). Turning it up is a step on the ladder.'],
     ['restPower', 0.75, 0.5, 1, 0.01, 'Big bodies eat less per kg', 'How food at rest grows with weight. At 0.75 (what real animals show) an animal ten times heavier eats 5.6 times more, not ten times. At 1 a big body would cost its full weight in food.'],
     ['armourFood', 0.35, 0, 1.5, 0.05, 'Armour', 'Extra food at rest for full armour, as a share of a plain animal\'s.'],
     ['attackFood', 0.25, 0, 1.5, 0.05, 'Weapons', 'Extra food at rest for the biggest teeth, claws, horns or club.'],
@@ -79,7 +80,9 @@ export const TABLE = [
     ['lifePower', 0.12, 0, 0.4, 0.01, 'Big bodies live longer', 'How the grown life rises with adult weight.'],
   ] },
   { id: 'young', label: 'Eggs and young', tip: 'Every clutch is one budget shared out among its eggs.', items: [
-    ['clutchMost', 12, 2, 40, 1, 'Most eggs', 'The eggs in the biggest clutch.'],
+    ['clutchMost', 12, 2, 40, 1, 'Most eggs', 'With "A tonne\'s clutch" at 0 (the old lab\'s rule): the eggs in the biggest clutch.'],
+    ['clutchTonne', 18, 0, 40, 1, 'A tonne\'s clutch', 'Round two. Real dinosaurs laid many eggs: a Troodon nest held about 24, an oviraptor\'s 22, a Protoceratops nest 15 to 30, a Maiasaura nest 30 to 40, a sauropod\'s 25 to 40; bigger kinds a few more. The eggs in a clutch of a kind that weighs a tonne grown, with a middling Clutch size gene (each step of the gene from the middle adds or takes up to 40%). At 18, with the power below: a raptor lays about 11, a runner or dome-head about 15, a duck-bill 16, a tyrant or three-horn about 18. "Many means fewer eggs" still cuts a clutch to what the family has room for. At 0 the old rule ("Most eggs").'],
+    ['clutchPower', 0.1, 0, 0.5, 0.01, 'Big kinds lay more', 'Round two. How the clutch grows with adult weight (weight to this power): at 0.1 a 7-tonne tyrant lays a fifth more than a 1-tonne kind, a 75 kg raptor a fifth fewer.'],
     ['clutchWeight', 0.3, 0.05, 1, 0.01, 'Weight of a clutch', 'The whole clutch\'s weight in kg, for each kg of the mother\'s weight raised to the power 0.75 (so a big mother\'s clutch is smaller for her size).'],
     ['clutchSplit', 1, 0, 1, 0.05, 'Eggs share the clutch', 'At 1 the clutch\'s weight is shared evenly: twice the eggs, each half the size. At 0 every egg would get the whole budget, however many there were.'],
     ['brainClutch', 0.4, 0, 0.9, 0.05, 'Clever parents lay less', 'How much smaller the clutch of the most intelligent animal is.'],
@@ -88,7 +91,9 @@ export const TABLE = [
     ['carryBack', 0.1, 0.02, 100, 0.02, 'Food worth carrying back', 'A mother goes back to a young one out of her reach when she holds food for it worth this share of its full reserves. Set it very high and she never goes back: the young must keep up with her.'],
     ['careDays', 0.5, 0, 1, 0.05, 'How long young are cared for', 'At full parental care, the share of their growing up the young spend at the parent\'s side.'],
     ['breedReserve', 0.55, 0.2, 0.95, 0.05, 'Fed well enough to breed', 'A female only breeds while her reserves are above this share of full.'],
-    ['breedGap', 1, 0.2, 4, 0.1, 'Years between clutches', 'The least time between one clutch and the next.'],
+    ['breedGap', 0.5, 0.2, 4, 0.1, 'Years between clutches', 'LIFE clock. The least time between one mating and the next. Round two: 0.5 (round one: 1), so a female who mated late in one breeding season is ready again at the start of the next: a well-fed grown female lays every rainy season.'],
+    ['breedYoung', 1, 0, 1, 1, 'Breeds with young at her side', 'Round two. At 1 a mother whose last young are still in her care comes ready in the next breeding season all the same, as crocodiles and birds do: a well-fed grown female lays every rainy season. At 0 (round one) her young must be on their own first.'],
+    ['payLaid', 1, 0, 1, 1, 'She pays for the eggs she lays', 'Round two. At 1 a mother pays for the eggs she lays, each its share of the clutch, so a clutch cut short by "Many means fewer eggs" costs her less. At 0 (round one) she paid for the whole clutch however few she laid.'],
     ['breedSeason', 0.5, 0, 0.5, 0.05, 'A breeding season', 'LIFE clock. The year has a wet half and a dry half. Above 0, a female comes ready to breed only in the part of the year when her young would hatch within this share of a year of the start of the wet season, when the plants are coming lush (mating, carrying the eggs and the days to hatch all counted). At 0, as before: she breeds whenever she is fed and ready, any time of the year.'],
     ['breedGrounds', 1, 0, 1, 1, 'Breeding grounds', 'At 1, each kind has a breeding ground on each bank (shown in the Land window): by water that lasts the year, in cover for the small kinds, in the open on good feeding for the big herds. A ready female with no male in reach goes there and waits; a grown male fed well enough to call goes there and stays about it (with a breeding season, in the season and keenly; without one, in his free time). A female carrying eggs goes there to lay them, so the nests lie together; once the young hatch she goes back to her herd or home with them.'],
     ['groundsWay', 1, 0, 1, 1, 'Grounds only if no mate', 'With breeding grounds on, at 1 (the game\'s maker: "they found a mate wherever they could, but if they couldn\'t then they would head to the breeding grounds; they should still eat and live their lives too"): an animal mates wherever it meets a mate. A ready female heads for her kind\'s ground only after a day with no male in reach, and a fed male only when no ready female is in reach. On the way they eat, drink, rest and flee as usual: the trip only decides which way they drift as they feed and wander. A female that mated away from the ground lays where she is. At 0, round six\'s grounds: the trip comes before eating, and every clutch is laid at the ground.'],
@@ -110,7 +115,8 @@ export const TABLE = [
     ['rivalBlows', 1, 0, 2, 0.05, 'Rivals\' blows', 'When neither gives way at the show they fight: each blow lands with this share of the force of a real attack, from the weapon the kind carries (a tyrant\'s bite bleeds and breaks bones, a dome-head\'s butt breaks ribs and jaws), and each may give up as the blows tell; a blow can kill. A male also challenges another that a ready female is going to, if he reckons he could win. At 0 the old rule: one shove, the stronger and bolder usually wins, and nobody contests over a female.'],
     ['callsADay', 1, 0, 4, 0.25, 'Calls a day', 'How often a grown male fed well enough to breed calls: a male holding a ground calls to hold it and to draw females; in a kind that holds no ground every such male calls to draw females. Females of his kind hear it and a ready one with no male in reach goes toward it; rival males hear it (a weaker one keeps away, a stronger one comes to challenge); hunters hear it too and come to see, which is what calling costs. Herd animals also give a warning call when one notices a hunter, and the herd mates that hear it grow watchful. At 0 nobody calls.'],
     ['callFed', 0.55, 0.2, 0.95, 0.05, 'Fed well enough to call', 'Only a grown male whose reserves are above this share of full calls (0.55: as fed as a female must be to breed).'],
-    ['callReach', 400, 50, 1500, 25, 'A call carries', 'How far, in map units, the call of a 1,000 kg animal is heard by the keenest ears. Bigger animals call louder and lower and are heard farther (weight to the power 0.3: a 7-tonne tyrant about 1.8 times as far, a 75 kg raptor under half); an animal hears a call out to a quarter of this, plus its Hearing gene\'s share.'],
+    ['femaleCalls', 1, 0, 1, 1, 'A ready female calls', 'Round two. At 1 a female ready to breed with no male in reach calls for one (as often as a male calls), and grown males of her kind fed well enough to breed that hear it go to her, as an elephant cow\'s rumble brings bulls from kilometres off. At 0 only males call.'],
+    ['callReach', 1500, 50, 4000, 25, 'A call carries', 'How far, in metres, the call of a 1,000 kg animal is heard by the keenest ears (round two: 1,500 m, the real island\'s distances: an elephant\'s rumble is heard 2 to 4 km off, a lion\'s roar 5 to 8; round one 400). Bigger animals call louder and lower and are heard farther (weight to the power 0.3: a 7-tonne tyrant about 1.8 times as far, a 75 kg raptor under half); an animal hears a call out to a quarter of this, plus its Hearing gene\'s share.'],
     ['pairUp', 1, 0, 1, 1, 'Males without ground pair up', 'At 1, two grown males of a kind that holds ground, neither holding any, pair up when they meet: they keep together, hunt together (each joins the other\'s hunt, as a pack does) and never drive each other off; if one takes a ground the other shares it. At 0 they live alone.'],
     ['packStay', 0, 0, 1, 1, 'Packs like wolves', 'At 1, in a kind that hunts in packs (Herding above 0.4: the raptors), the young males born in a male\'s ground stay in it when grown, as wolves do, and its male lets them be: only males from outside are driven off. When he dies, one of them takes the ground. At 0, as before: one leading male, and the young males leave to find ground of their own.'],
   ] },
@@ -207,6 +213,7 @@ export const TABLE = [
     ['starveDays', 3, 0.5, 10, 0.5, 'Days to starve', 'How long an animal lasts once its reserves are gone.'],
     ['thirstDays', 2, 0.5, 6, 0.5, 'Days without water', 'How long an animal lasts once it is completely dry.'],
     ['sleepShare', 0.3, 0.1, 0.8, 0.01, 'Sleep', 'DAY clock. The share of each day a meat eater needs to rest (a lion rests about 20 hours; a well-fed hunter also lies up with "Full hunters rest").'],
+    ['rouse', 1, 0, 1, 1, 'Woken in the dark', 'Round two. The game\'s maker: they sleep the dark hours through, "Unless they are attacked in the night". At 1 a hunter breaking from its stalk into a charge at a sleeper, or a blow, wakes it at once with its senses full, and wakes its herd mates within 60 m and its mother: they run, stand with their young or fight back as by day. A slow, quiet stalk wakes nobody. At 0 (round one) a sleeper only woke to what its sleeping senses caught, or to a blow.'],
     ['sleepPlant', 0.15, 0, 0.6, 0.01, 'Sleep (plant eaters)', 'The real-time lab, DAY clock. The share of each day a plant eater needs to rest: real big grazers sleep 2 to 4 hours and eat for 16 (an elephant), so they can feed for most of the day. At 0, the same as "Sleep".'],
     ['restedToRise', 0.1, 0, 1.3, 0.05, 'A hunter sleeps till rested', 'A hunter that has lain down stays down until its tiredness has fallen to this (0 is fully rested, 1 a full day awake), unless danger or thirst moves it. At 1.3 hunger gets it up half rested, too tired to hunt.'],
   ] },
@@ -303,6 +310,8 @@ export const upkeepOf = (g, T) => 1 + T.armourFood * g[G.armour] + T.attackFood 
 // (extra weight carried on top of the body's own, as a share of it; the fat an animal is carrying right now is added to this)
 export const loadOf = (g, T) => T.armourWeight * g[G.armour] + T.weaponWeight * g[G.attack] + T.gutWeight * g[G.digestion] + T.reachWeight * g[G.reach];
 export const restFood = (kg, g, T) => T.restFood * Math.pow(kg, T.restPower) * upkeepOf(g, T) * paceOf(g, T);                       // a day
+// (round two: a meat eater burns "Hunters burn less" of it, the game's maker's fat and happy hunters)
+export const restFoodOf = (kg, g, T, meat) => restFood(kg, g, T) * (meat ? T.restMeat : 1);
 // (an easy walk in metres a second: about the same for every size, as real animals' are; never more than most of its top speed)
 export const walkOf = (kg, T, vtop) => Math.min(0.85 * vtop, T.walkSpeed * Math.pow(Math.max(0.05, kg) / 1000, -0.02));
 // (how hard it is running: 0 at a walk or slower, 1 flat out)
@@ -321,7 +330,8 @@ export const growYears = (adultKg, g, T) => T.growYears * Math.pow(adultKg, T.gr
 export const lifeYears = (adultKg, g, T) => T.lifeYears * Math.pow(adultKg, T.lifePower) * (0.6 + 0.8 * g[G.lifespan]);
 // (a clutch: how many eggs, the weight of the lot, what each hatchling weighs, what it costs the mother in food)
 export function clutchOf(adultKg, g, T) {
-  const n = Math.max(1, Math.round(1 + g[G.clutch] * (T.clutchMost - 1)));
+  // (round two, "A tonne's clutch": real numbers by body size, the gene moving it up to 40% either way; at 0 the old rule)
+  const n = T.clutchTonne > 0 ? Math.max(1, Math.round(T.clutchTonne * Math.pow(Math.max(0.05, adultKg) / 1000, T.clutchPower) * (0.6 + 0.8 * g[G.clutch]))) : Math.max(1, Math.round(1 + g[G.clutch] * (T.clutchMost - 1)));
   const kg = T.clutchWeight * Math.pow(adultKg, 0.75) * (1 - T.brainClutch * g[G.intelligence]);
   return { n, kg, each: Math.min(adultKg * 0.2, kg / Math.pow(n, T.clutchSplit)), food: kg * T.eggFood };
 }
@@ -360,10 +370,10 @@ export const leafWater = (wetNow, T) => T.dryLeaf + (T.wetLeaf - T.dryLeaf) * we
 export const browseWater = (wetNow, T) => T.dryBrowse + (T.wetLeaf - T.dryBrowse) * wetNow;
 
 // ---- everything about one body in one go (what the lab's species sheet shows; the simulation keeps the same numbers on each animal) ----
-export function bodyOf(g, T, kg) {
+export function bodyOf(g, T, kg, meat = false) {
   const adult = adultMass(g, T), m = kg == null ? adult : kg, vtop = topSpeed(m, g, T, fatShareOf(g, T) * 0.5), walk = walkOf(m, T, vtop), c = clutchOf(adult, g, T);
   return {
-    adult, kg: m, rest: restFood(m, g, T), walk, walkDay: moveFood(m, loadOf(g, T) + fatShareOf(g, T) * 0.5, walk, vtop, T, walk) * DAY_SECS, sprintSec: moveFood(m, loadOf(g, T) + fatShareOf(g, T) * 0.5, vtop, vtop, T, walk),
+    adult, kg: m, rest: restFoodOf(m, g, T, meat), walk, walkDay: moveFood(m, loadOf(g, T) + fatShareOf(g, T) * 0.5, walk, vtop, T, walk) * DAY_SECS, sprintSec: moveFood(m, loadOf(g, T) + fatShareOf(g, T) * 0.5, vtop, vtop, T, walk),
     vtop, kmh: vtop * 3.6, reserves: reservesOf(m, g, T), growYears: growYears(adult, g, T), lifeYears: growYears(adult, g, T) + lifeYears(adult, g, T), grownYears: lifeYears(adult, g, T), clutch: c, litres: litresDay(m, T),
     height: heightOf(m, g), attention: attentionOf(g, T), heat: heatHold(m, g, T), pace: paceOf(g, T), upkeep: upkeepOf(g, T),
   };

@@ -28,9 +28,9 @@ const YSOURCE_WORDS = ['passed on by its mother', 'eaten at kills made by its ow
 export const SRC_MOTHER = 0, SRC_KILLS = 1, SRC_CARCASS = 2, SRC_OWN = 3;
 export const bandOf = (grow) => (grow < 1 / 3 ? 0 : grow < 2 / 3 ? 1 : 2);
 // (why an animal called)
-export const CALL_KEYS = ['ground', 'mate', 'warning'];
-export const CALL_GROUND = 0, CALL_MATE = 1, CALL_WARNING = 2;
-const CALL_WORDS = ['by a male holding his ground (it also draws females)', 'by a male of a kind that holds no ground, to draw females', 'warning calls: a herd animal that has noticed a hunter'];
+export const CALL_KEYS = ['ground', 'mate', 'warning', 'female'];
+export const CALL_GROUND = 0, CALL_MATE = 1, CALL_WARNING = 2, CALL_FEMALE = 3;
+const CALL_WORDS = ['by a male holding his ground (it also draws females)', 'by a male of a kind that holds no ground, to draw females', 'warning calls: a herd animal that has noticed a hunter', 'by a female ready to breed with no male in reach (round two)'];
 
 export function makeTally() {
   return { eggs: 0, hatched: 0, deaths: new Int32Array(27), hunts: 0, ends: new Int32Array(5), hungry: new Int32Array(6), killsBy: new Int32Array(SPECIES.length * 2), food: 0, need: 0, meatOwn: 0, meatCarrion: 0,
@@ -57,7 +57,9 @@ export function makeTally() {
     sureMeat: 0, toMother: 0, between: 0, frontBlows: 0, sideBlows: 0, flanks: 0, waterGoals: 0, herdGoals: 0,
     // (round eight: males that set off for their breeding ground; mothers that stood at their young one's side, and hunters that
     // had to go round one)
-    toGroundM: 0, stoodBy: 0, blocked: 0, ranOff: 0, stoodWith: 0 };
+    toGroundM: 0, stoodBy: 0, blocked: 0, ranOff: 0, stoodWith: 0,
+    // (round two: males that went to a ready female's call; grown females that died, and their young that grew up in their lives)
+    maleToCall: 0, roused: 0, femDied: 0, femRaised: 0, femDiedBorn: 0, femRaisedBorn: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -141,6 +143,9 @@ export function logColumns(kinds) {
     ['mothers_stood_by_young', 'Times a mother stood at her young one\'s side facing a hunter (Mothers stand at the young one\'s side).'],
     ['blocked_by_mother', 'Steps a hunter of this kind had to go round, or deal with, a mother standing guard over the young one it was after.'],
     ['mothers_ran_no_chance', 'Times a mother sized up a hunter after her young, saw no chance, and ran (Mothers size up the hunter).'], ['stood_with_mother', 'Times a herd mate stood with a mother of its herd against a hunter.']);
+  C.push(['males_went_to_call', 'Times a grown male set off toward the call of a female of his kind ready to breed (round two).'], ['roused_from_sleep', 'Times a sleeper was woken by a hunter\'s charge or a blow, on itself or a herd mate near it (Woken in the dark).'],
+    ['females_died_grown', 'Grown females that died in the year (round two).'], ['their_young_grown', 'Young those females raised to grown in their lives: over a run, this against the one before is each female\'s young against the 2 she needs to replace herself and a mate.'],
+    ['females_died_hatched_in_run', 'Of the grown females that died, those that hatched in the run (the run\'s first animals start part way through their lives).'], ['their_young_grown_hatched_in_run', 'Young those raised to grown.']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -180,6 +185,7 @@ export function logYear(sim) {
       Y.spacingN ? r3(Y.spacing / Y.spacingN) : 0, Y.smallDays ? r3(Y.nearArmed / Y.smallDays) : 0, Y.alarmN ? r3(Y.alarm / Y.alarmN) : 0,
       Y.sureMeat, Y.toMother, Y.between, Y.frontBlows, Y.sideBlows, Y.flanks, Y.waterGoals, Y.herdGoals);
     row.push(Y.toGroundM, Y.stoodBy, Y.blocked, Y.ranOff, Y.stoodWith);
+    row.push(Y.maleToCall, Y.roused, Y.femDied, Y.femRaised, Y.femDiedBorn, Y.femRaisedBorn);
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }

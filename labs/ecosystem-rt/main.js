@@ -299,7 +299,7 @@ function span(years) { const s = years * DPY * DAY_SECS; return s >= 7200 ? (s /
 // (its length grown, in metres: animals.js's rule)
 function lenOf(sp, kg) { const g = genesOf(sp); return (sp.shape.legs === 4 ? 0.62 : 0.8) * 1.145 * Math.pow(kg, 0.29) * (0.85 + 0.2 * g[G.neck] + 0.15 * g[G.tail]); }
 function sheetOf(sp) {
-  const b = bodyOf(genesOf(sp), T), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
+  const b = bodyOf(genesOf(sp), T, undefined, !!sp.meat), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
   const eats = Object.keys(sp.eats).sort((a, c) => sp.eats[c] - sp.eats[a]).map((f) => foods[f]).join(', '), more = Object.keys(sp.stretch).map((f) => foods[f]).join(', ');
   return 'Grown, it weighs ' + num(b.adult) + ' kg and is about ' + num(lenOf(sp, b.adult)) + ' m long (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' kcal a day, and ' + num(b.walkDay) + ' more if it walks all day; running flat out it burns '
     + num(1 + b.sprintSec / (b.rest / DAY_SECS)) + ' times what it burns at rest. It walks at ' + b.walk.toFixed(2) + ' m a second (' + (b.walk * 3.6).toFixed(1) + ' km/h); top speed ' + Math.round(b.kmh) + ' km/h. It needs about ' + num(b.litres) + ' litres of water a day. It grows up in ' + b.growYears.toFixed(2) + ' years (' + span(b.growYears) + ') and lives about ' + b.lifeYears.toFixed(1) + ' (' + span(b.lifeYears) + '). It lays ' + b.clutch.n + ' eggs at a time. '

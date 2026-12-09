@@ -51,7 +51,7 @@ test('a resting tyrant burns its day\'s food at rest in one day, at 20, 30 and 4
     const sim = stage({ clock: { dayMin }, costs: { coldFood: 0 } }), [x, y] = landSpot(sim, 3), a = put(sim, 'tyrant', x, y, 1, { water: 1, energy: 1e9 });
     a.energy = a.eMax; a.state = REST; a.thinkAt = 1e15; const e0 = a.energy, t0 = a.last;
     sim.runTo(sim.tick + TPD); sim.runTo(a.next + 1);   // (to the end of the step it was on, so its body has caught up)
-    const burnt = (e0 - a.energy) * TPD / (a.last - t0), rest = C.restFood(a.m, a.g, sim.T);
+    const burnt = (e0 - a.energy) * TPD / (a.last - t0), rest = C.restFoodOf(a.m, a.g, sim.T, true);   // (round two: a meat eater burns "Hunters burn less" of it)
     assert.ok(Math.abs(burnt - rest) / rest < 0.01, dayMin + '-minute day: burnt ' + burnt.toFixed(0) + ' kcal a day against ' + rest.toFixed(0));
   }
   setClock(30, 4);

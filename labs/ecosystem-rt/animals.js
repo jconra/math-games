@@ -66,6 +66,10 @@ export class Animal {
     this.bornX = -1; this.bornY = 0; this.bornB = 0; this.mgN = 0; this.mgX = 0; this.mgY = 0; this.mgT = 0; this.mgB = 0; this.pg = null; this.noMateAt = -1; this.toldGround = -1e9;
     // (round eight: the mother standing guard over it, and when; the hunter a mother last stood against)
     this.guardBy = null; this.guardT = -1e9; this.standOf = null; this.sideStrike = 0; this.sideN = 1;
+    // (round two: the last ready female's call a male heard (where, when, who); a mother's young that grew up, and its mother)
+    this.fcallX = 0; this.fcallY = 0; this.fcallT = -1e9; this.fcaller = null; this.raised = 0; this.mother = null;
+    // (round two: when it was last roused from sleep by a hunter, and by which)
+    this.rouseT = -1e9; this.rouser = null;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -114,7 +118,7 @@ export function fitMass(sim, a) {
   const g = a.g, T = sim.T, sp = SPECIES[a.k], [ge, gf, gw] = bodyGenes(T, sp, a);
   const m = C.massAt(a.hatch, a.adult, a.grow);
   a.m = m; a.eMax = C.reservesOf(m, g, T); if (a.energy > a.eMax) a.energy = a.eMax;
-  a.restSec = C.restFood(m, gf, T) / DAY_SECS;
+  a.restSec = C.restFoodOf(m, gf, T, (a.eats & 64) !== 0) / DAY_SECS;   // (round two: "Hunters burn less"; 64 is meat in the diet bits)
   // (old age: from three-quarters of the way through its span it slows and weakens)
   const age = (sim.tick - a.born) / a.lifeSteps, old = age > 0.75 ? 1 - T.oldAge * Math.min(1, (age - 0.75) / 0.25) : 1;
   a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old; a.walk = C.walkOf(m, T, a.vtop);
