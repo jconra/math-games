@@ -3,17 +3,17 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=1';
-import { CELL } from './world.js?v=1';
-import { setPath } from './settings.js?v=1';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=1';
-import { SPECIES, genesOf } from './species.js?v=1';
-import { addHerds, fitGenes, STALK, CHASE } from './animals.js?v=1';
-import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=1';
-import { G } from './traits.js?v=1';
-import { sicken } from './health.js?v=1';
-import { groupsNow } from './herds.js?v=1';
-import { loadLand } from './island.js?v=1';
+import { makeSim } from './sim.js?v=2';
+import { CELL } from './world.js?v=2';
+import { setPath } from './settings.js?v=2';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=2';
+import { SPECIES, genesOf } from './species.js?v=2';
+import { addHerds, fitGenes, STALK, CHASE } from './animals.js?v=2';
+import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=2';
+import { G } from './traits.js?v=2';
+import { sicken } from './health.js?v=2';
+import { groupsNow } from './herds.js?v=2';
+import { loadLand } from './island.js?v=2';
 
 // (the real-time lab: ticks a second at 1x, real time: a tick is half a second. The speed choices: 1x, real time; 10x, a day in
 // 3 minutes; 60x, a day in 30 seconds; 600x, a year in about 12 seconds at the defaults; 0, as fast as the machine allows.
@@ -38,7 +38,9 @@ export function makeEngine(post, { budget = 14 } = {}) {
     sim = makeSim(settings, { land }); if (note) sim.note(note); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; last = now(); callSent = 0;
     const w = sim.world;
     post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T, breeding: sim.breeding.map((g) => ({ k: g.k, x: g.x, y: g.y, r: g.r, bank: g.bank })),
-      clock: { tick: TICK, tpd: TPD, dpy: DPY, tpy: TPY, daySecs: DAY_SECS }, island: w.island ? w.islandInfo : null });
+      clock: { tick: TICK, tpd: TPD, dpy: DPY, tpy: TPY, daySecs: DAY_SECS }, island: w.island ? w.islandInfo : null,
+      // (round two: the island's trees and boulders, for the page to draw close up: where, how big, tree or boulder, how tall)
+      obst: w.obstacles ? { n: w.obstacles.n, x: w.obstacles.x.slice(), y: w.obstacles.y.slice(), r: w.obstacles.r.slice(), kind: w.obstacles.kind.slice(), tall: w.obstacles.tall.slice() } : null });
     sendLand(); sendHist(); sendFrame();
     if (!running) { running = true; again(false); }
   }

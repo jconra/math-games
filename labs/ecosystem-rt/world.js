@@ -12,8 +12,8 @@
 // The first half of the year is the wet season, the second the dry one; each day has a night. The day's length and the
 // year's are settings of a run (setClock, from sim.js); every module reads them through these live bindings.
 // Nothing here knows about animals: they read and eat the amounts.
-import { hash2 } from './rng.js?v=1';
-import { astarGrid } from './astar.js?v=1';
+import { hash2 } from './rng.js?v=2';
+import { makeObstacles, blocks, findFine } from './physics.js?v=2';
 
 export const TICK = 0.5;                            // seconds in a tick: the seen clock's smallest step
 export let DAY_SECS = 1800, TPD = 3600, DPY = 4, TPY = 14400, DAYX = 48;   // a day in real seconds, ticks a day, days a year, ticks a year, the day clock's multiple
@@ -62,8 +62,8 @@ export function heatAt(tick, seasons = 1) {
 // rivers shallow water to wade and drink, sand and rock grow little. Where a body can walk is read from the fine cells
 // (canWalk): not the sea, not a lake, not ground too steep for its weight; slopes slow it and cost it (slopeAt).
 export const SEA_BLUE = [34, 70, 112];
-export function makeWorld(seed, S, land = null) {
-  const isl = land ? sampleIsland(land) : null;
+export function makeWorld(seed, S, land = null, T = null) {
+  const isl = land ? sampleIsland(land, T) : null;
   const W = isl ? isl.W : S.w, H = isl ? isl.H : S.h, N = W * H;
   // (THE SCALE, round six: the same land feeds this share of the animals. Its plants hold less and grow back slower, each by
   // the square root of the scale (at a quarter: half as much in a grown patch, regrowing at half the speed), and a run
@@ -178,6 +178,8 @@ export function makeWorld(seed, S, land = null) {
     // (on the island: metres to WALK to fresh water from here (the land file's drink map), and the water it leads to; a way round)
     drinkD: (x, y, kg) => isl ? isl.drinkD(x, y, kg) : 0, waterFrom: (x, y, kg) => isl ? isl.waterFrom(x, y, kg) : null, waterRoute: (x, y, kg) => isl ? isl.waterRoute(x, y, kg) : null,
     findPath: (x0, y0, x1, y1, kg) => isl ? isl.findPath(x0, y0, x1, y1, kg) : null,
+    // (round two: is the straight way open for a body of `kg`, trees and boulders too; the island's trees and boulders, filed)
+    clearLine: (x0, y0, x1, y1, kg) => isl ? isl.clearLine(x0, y0, x1, y1, kg) : true, obstacles: isl ? isl.obstacles : null,
     onMain: (x, y, kg) => isl ? isl.onMain(x, y, kg) : true,
     isWater: (c) => { const t = type[c]; return !nod[c] && (t === DEEP || t === FORD || (t === POND && world.pondsFull)); },
     // (the nearest water as things stand this season: .d[cell] how far in cells, .near[cell] which water cell)
@@ -244,7 +246,7 @@ export function makeWorld(seed, S, land = null) {
 }
 
 // (the island on the lab's 20 m cells: each sampled from the land file's fine cells under it)
-function sampleIsland(L) {
+function sampleIsland(L, TT) {
   const fc = L.cell, fn = L.n, W = Math.ceil(L.world / CELL), H = W, N = W * H, half = L.world / 2;
   const type = new Uint8Array(N), nod = new Uint8Array(N), soilQ = new Float32Array(N), soil = new Float32Array(N * 2), forest = new Float32Array(N), hgt = new Float32Array(N), shade = new Float32Array(N);
   const K = L.kind, S = L.slope;
@@ -304,37 +306,43 @@ function sampleIsland(L) {
     for (let k = 0; k < 4000 && d > 0; k++) { let bi = i, bj = j, bd = d; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const v = D[jj * fn + ii]; if (v < bd) { bd = v; bi = ii; bj = jj; } } if (bi === i && bj === j) break; i = bi; j = bj; d = bd; if (k % 2 === 1 || d === 0) pts.push([(i + 0.5) * fc, (j + 0.5) * fc]); }
     if (d !== 0) return null; pts.reached = true; return pts; };
   const waterFrom = (x, y, kg) => { const r = waterRoute(x, y, kg); return r ? r[r.length - 1] : null; };
-  // (A WAY ROUND: RMRF's path finder over cells of two fine cells (about 8 m), for three sizes of body, made when first asked for)
-  const pn = Math.ceil(fn / 2), pc = fc * 2, masks = new Map();
-  const maskFor = (cls) => { let m = masks.get(cls); if (m) return m; m = new Uint8Array(pn * pn); const lim = cls === 2 ? 35 : cls === 1 ? 38 : 42;
-    for (let j = 0; j < pn; j++) for (let i = 0; i < pn; i++) { let ok = 0, all = 0; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const ii = 2 * i + a, jj = 2 * j + b; if (ii >= fn || jj >= fn) continue; all++; const f = jj * fn + ii; if (K[f] !== 0 && K[f] !== 6 && S[f] <= lim) ok++; } m[j * pn + i] = all && ok >= Math.min(all, 3) ? 1 : 0; }
-    // (and which stretch of ground each cell is on: cells joined by walkable ground share a number, so a place on another stretch
+  // (A WAY ROUND, round two: on the land file's fine cells, for three sizes of body, with RMRF's path finder's rules (physics.js
+  // findFine). A cell is closed to a size of body where it cannot stand (the sea, a lake, ground too steep) and where a trunk it
+  // cannot walk through, or a boulder, comes nearer the cell's middle than the body's half width: a big body's way goes between
+  // the trunks where there is room for it, a small one's almost anywhere. Round one: cells of two fine cells, no trees)
+  const O = TT && TT.trees > 0 ? makeObstacles(L) : null, masks = new Map();
+  const CLS = [{ lim: 42, kg: 5, r: 0.3 }, { lim: 38, kg: 100, r: 0.55 }, { lim: 35, kg: 1000, r: 1.25 }];
+  const maskFor = (cls) => { let m = masks.get(cls); if (m) return m; const C = CLS[cls], N = fn * fn; m = new Uint8Array(N);
+    for (let f = 0; f < N; f++) m[f] = K[f] !== 0 && K[f] !== 6 && S[f] <= C.lim ? 1 : 0;
+    if (O) for (let i = 0; i < O.n; i++) { if (!blocks(O, i, C.kg, TT)) continue; const R = O.r[i] + C.r, i0 = Math.max(0, Math.floor((O.x[i] - R) / fc)), i1 = Math.min(fn - 1, Math.floor((O.x[i] + R) / fc)), j0 = Math.max(0, Math.floor((O.y[i] - R) / fc)), j1 = Math.min(fn - 1, Math.floor((O.y[i] + R) / fc));
+      for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) { const dx = (ii + 0.5) * fc - O.x[i], dy = (j + 0.5) * fc - O.y[i]; if (dx * dx + dy * dy < R * R) m[j * fn + ii] = 0; } }
+    // (and which stretch of ground each cell is on: cells joined by open ground share a number, so a place on another stretch
     // (across a cliff it cannot climb, an inlet of the sea) is never searched for: the nearest place on its own stretch is)
-    const comp = new Int32Array(pn * pn).fill(-1), st = new Int32Array(pn * pn); let nc = 0;
-    for (let s = 0; s < pn * pn; s++) { if (!m[s] || comp[s] >= 0) continue; let sp = 0; st[sp++] = s; comp[s] = nc;
-      while (sp) { const c = st[--sp], x = c % pn, y = (c / pn) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= pn || yy >= pn) continue; const q = yy * pn + xx; if (m[q] && comp[q] < 0) { comp[q] = nc; st[sp++] = q; } } }
-      nc++; }
-    // (the biggest stretch: where a run's families start)
-    const size = new Int32Array(nc); for (let s = 0; s < pn * pn; s++) if (comp[s] >= 0) size[comp[s]]++; let big = 0; for (let k = 1; k < nc; k++) if (size[k] > size[big]) big = k;
-    m.comp = comp; m.big = big; masks.set(cls, m); return m; };
-  const onMain = (x, y, kg) => { const m = maskFor(kg > 1000 ? 2 : kg > 100 ? 1 : 0), i = Math.floor(x / pc), j = Math.floor(y / pc); return i >= 0 && j >= 0 && i < pn && j < pn && m.comp[j * pn + i] === m.big; };
+    const comp = new Int32Array(N).fill(-1), st = new Int32Array(N); let nc = 0; const size = [];
+    for (let s0 = 0; s0 < N; s0++) { if (!m[s0] || comp[s0] >= 0) continue; let sp = 0, cnt = 0; st[sp++] = s0; comp[s0] = nc;
+      while (sp) { const c = st[--sp], x = c % fn, y = (c / fn) | 0; cnt++; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= fn || yy >= fn) continue; const q = yy * fn + xx; if (m[q] && comp[q] < 0) { comp[q] = nc; st[sp++] = q; } } }
+      size.push(cnt); nc++; }
+    let big = 0; for (let k = 1; k < nc; k++) if (size[k] > size[big]) big = k;
+    m.comp = comp; m.big = big; m.sizes = size; masks.set(cls, m); return m; };
+  const clsOfKg = (kg) => kg > 1000 ? 2 : kg > 100 ? 1 : 0;
+  const onMain = (x, y, kg) => { const m = maskFor(clsOfKg(kg)), i = Math.floor(x / fc), j = Math.floor(y / fc); return i >= 0 && j >= 0 && i < fn && j < fn && m.comp[j * fn + i] === m.big; };
+  // (is the straight way open on the fine cells for this size of body)
+  const lineOpen = (m, ax, ay, bx, by) => { const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / (fc * 0.5)); for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / Math.max(1, n), y = ay + (by - ay) * k / Math.max(1, n), i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn || !m[j * fn + i]) return false; } return true; };
+  const clearLine = (x0, y0, x1, y1, kg) => lineOpen(maskFor(clsOfKg(kg)), x0, y0, x1, y1);
   const findPath = (x0, y0, x1, y1, kg) => {
-    const m = maskFor(kg > 1000 ? 2 : kg > 100 ? 1 : 0), comp = m.comp, clampI = (v) => Math.max(0, Math.min(pn - 1, Math.floor(v / pc)));
-    let si = clampI(x0), sj = clampI(y0), gi = clampI(x1), gj = clampI(y1);
-    // (its own stretch: the walkable cell nearest where it stands; then the goal, or the nearest cell of that stretch to it)
-    const near = (i, j, want) => { for (let r = 0; r <= 24; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= pn || jj >= pn) continue; const q = jj * pn + ii; if (m[q] && (want < 0 || comp[q] === want)) return [ii, jj]; } return null; };
-    const s0 = near(si, sj, -1); if (!s0) return null; [si, sj] = s0; const own = comp[sj * pn + si];
-    let reachable = comp[gj * pn + gi] === own; if (!reachable) { const g0 = near(gi, gj, own); if (!g0) { const r = []; r.reached = false; return r; } [gi, gj] = g0; }
-    const p = astarGrid({ start: { i: si, j: sj }, goal: { i: gi, j: gj }, goalR: 1.5, allowDiagonal: true, turnPenalty: 0.3, maxNodes: 6000, partial: true,
-      inBounds: (i, j) => i >= 0 && j >= 0 && i < pn && j < pn, cost: (i, j) => m[j * pn + i] ? 1 : Infinity });
+    const m = maskFor(clsOfKg(kg)), comp = m.comp, ci = (v) => Math.max(0, Math.min(fn - 1, Math.floor(v / fc)));
+    let si = ci(x0), sj = ci(y0), gi = ci(x1), gj = ci(y1);
+    // (its own stretch: the open cell nearest where it stands; then the goal, or the nearest cell of that stretch to it)
+    const near = (i, j, want, most) => { for (let r = 0; r <= most; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const q = jj * fn + ii; if (m[q] && (want < 0 || comp[q] === want)) return [ii, jj]; } return null; };
+    const s0 = near(si, sj, -1, 12); if (!s0) return null; [si, sj] = s0; const own = comp[sj * fn + si];
+    const reachable = comp[gj * fn + gi] === own; if (!reachable) { const g0 = near(gi, gj, own, 60); if (!g0) { const r = []; r.reached = false; return r; } [gi, gj] = g0; }
+    const p = findFine(fn, (q) => m[q] === 1, si, sj, gi, gj, { goalR: 1.5, maxNodes: 60000 });
     if (!p) return null;
-    // (thinned: from each point it keeps the farthest point of the path it could walk to in a straight line, over the fine cells,
-    // so it never cuts a corner through a cliff the coarser cells let past)
-    const P = p.map((q) => [(q.i + 0.5) * pc, (q.j + 0.5) * pc]), pts = [], body = { m: kg };
-    const clear = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / (fc * 0.7)); for (let k = 1; k <= n; k++) if (!canWalk(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, kg)) return false; return true; };
+    // (thinned: from each point it keeps the farthest point of the path it could walk to in a straight line, over the fine cells)
+    const P = p.map((q) => [(q % fn + 0.5) * fc, (((q / fn) | 0) + 0.5) * fc]), pts = [];
     let at = [x0, y0], k = 0;
-    while (k < P.length - 1) { let far = k + 1; for (let j = Math.min(P.length - 1, k + 40); j > k + 1; j--) if (clear(at, P[j])) { far = j; break; } pts.push(P[far]); at = P[far]; k = far; }
+    while (k < P.length - 1) { let far = k + 1; for (let j = Math.min(P.length - 1, k + 60); j > k + 1; j--) if (lineOpen(m, at[0], at[1], P[j][0], P[j][1])) { far = j; break; } pts.push(P[far]); at = P[far]; k = far; }
     if (!pts.length && P.length) pts.push(P[P.length - 1]);
     pts.reached = !!p.reached && reachable; return pts; };
-  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, onMain, info };
+  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, onMain, clearLine, obstacles: O, info };
 }

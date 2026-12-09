@@ -1,11 +1,12 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=1';
-import { SPECIES, WEAPONS } from './species.js?v=1';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=1';
-import * as C from './costs.js?v=1';
-import { founder } from './genetics.js?v=1';
+import { G, NG } from './traits.js?v=2';
+import { SPECIES, WEAPONS } from './species.js?v=2';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=2';
+import * as C from './costs.js?v=2';
+import { founder } from './genetics.js?v=2';
+import { capsuleOf } from './physics.js?v=2';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
@@ -66,6 +67,14 @@ export class Animal {
     this.bornX = -1; this.bornY = 0; this.bornB = 0; this.mgN = 0; this.mgX = 0; this.mgY = 0; this.mgT = 0; this.mgB = 0; this.pg = null; this.noMateAt = -1; this.toldGround = -1e9;
     // (round eight: the mother standing guard over it, and when; the hunter a mother last stood against)
     this.guardBy = null; this.guardT = -1e9; this.standOf = null; this.sideStrike = 0; this.sideN = 1;
+    // (round two: the last ready female's call a male heard (where, when, who); a mother's young that grew up, and its mother)
+    this.fcallX = 0; this.fcallY = 0; this.fcallT = -1e9; this.fcaller = null; this.raised = 0; this.mother = null;
+    // (round two: when it was last roused from sleep by a hunter, and by which)
+    this.rouseT = -1e9; this.rouser = null;
+    // (round two: its body, a capsule (physics.js): half its straight part and its radius, metres)
+    this.bodyS = 0; this.bodyR = 0;
+    // (round two: where it last found no way to, from where, and when)
+    this.noWayT = -1e9; this.noWayX = 0; this.noWayY = 0; this.noWayAx = 0; this.noWayAy = 0;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -114,7 +123,7 @@ export function fitMass(sim, a) {
   const g = a.g, T = sim.T, sp = SPECIES[a.k], [ge, gf, gw] = bodyGenes(T, sp, a);
   const m = C.massAt(a.hatch, a.adult, a.grow);
   a.m = m; a.eMax = C.reservesOf(m, g, T); if (a.energy > a.eMax) a.energy = a.eMax;
-  a.restSec = C.restFood(m, gf, T) / DAY_SECS;
+  a.restSec = C.restFoodOf(m, gf, T, (a.eats & 64) !== 0) / DAY_SECS;   // (round two: "Hunters burn less"; 64 is meat in the diet bits)
   // (old age: from three-quarters of the way through its span it slows and weakens)
   const age = (sim.tick - a.born) / a.lifeSteps, old = age > 0.75 ? 1 - T.oldAge * Math.min(1, (age - 0.75) / 0.25) : 1;
   a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old; a.walk = C.walkOf(m, T, a.vtop);
@@ -131,7 +140,8 @@ export function fitMass(sim, a) {
   // much), a hatchling nothing, rising as it grows. A kind with a guarded front (the three-horn's frill: Species) stops its own
   // share on its front arc once grown (frontK: what is left of a front blow against what is left of any other))
   const gw0 = Math.min(1, a.grow), side = 1 - (1 - T.armourAll * gw0) / (1 + T.armourGene * ge[G.armour] * ge[G.armour] * gw0);
-  a.tough = Math.pow(m, 0.67) / (1 - side); a.frontK = 1; a.frontArc = 0;
+  // (round two, "A three-horn's health": a kind may carry a share of the usual health, through its toughness: a blow takes that much more of it)
+  a.tough = Math.pow(m, 0.67) / (1 - side) * (sp.healthT ? T[sp.healthT] : 1); a.frontK = 1; a.frontArc = 0;
   if (sp.front) { const fr = Math.max(side, sp.front * Math.min(1, a.grow * 1.5)); a.frontK = (1 - fr) / (1 - side); a.frontArc = sp.frontArc; }
   // (round eight, THE DOME AS THE GAME'S MAKER MEASURED IT: "the dome head has 80% armor from the front 60 degrees. The sides have
   // minimal armor... I'd still give like 15% armor for a small adult dinosaur, with a baby dino having 0%". A dome-head's body then
@@ -139,7 +149,7 @@ export function fitMass(sim, a) {
   // dome stops" of a blow on its front arc (frontK: what is left of a front blow against what is left of any other)
   if (sp.dome && T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0) { const side = T.domeSide * Math.min(1, a.grow); a.tough = Math.pow(m, 0.67) / (1 - side); a.frontK = 1; if (a.grow >= 1) { a.frontK = (1 - T.domeFront) / (1 - side); a.frontArc = T.domeArc; } }
   a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
-  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower);
+  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower) * ((a.eats & 64) !== 0 && T.moveMeat > 0 ? T.restMeat : 1);   // (round two: "Hunters burn less" walking too, with "... and on the move")
   a.coldK = C.coldFood(m, gf, T, 1) / DAY_SECS;
   // (thick forest slows a big body more than a small one; insects only feed small bodies)
   a.forestK = T.forestSlow * Math.max(0, Math.min(1, Math.log10(Math.max(1, m) / 50) / 2.3));
@@ -148,6 +158,8 @@ export function fitMass(sim, a) {
   // tyrant is a real 12 m (the old lab's weight to the one-third drew it 15.6), a raptor 3.3, a three-horn 9, a runner 5.8)
   a.len = (sp.shape.legs === 4 ? 0.62 : 0.8) * 1.145 * Math.pow(m, 0.29) * (0.85 + 0.2 * g[G.neck] + 0.15 * g[G.tail]);
   a.reachD = a.len * 0.55 + 2;
+  // (round two: its body, a capsule from hips to chest along its heading: half the straight part and the radius, physics.js)
+  [a.bodyS, a.bodyR] = capsuleOf(a.len, sp.shape.body);
   // (the scent it leaves in a fortieth of a day (the old lab's step): more from a big body)
   a.scentK = 0.03 * Math.pow(m / 400, 0.4);
 }

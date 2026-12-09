@@ -3,19 +3,19 @@
 // each animal moves on only on the ticks its own step ends (behaviour.js stepAnimals), and runTo skips the ticks on which
 // nothing happens, so fast-forward costs only what the animals do. The same seed and settings always give the same run,
 // stepped tick by tick at 1x or skipped through at the fastest, watched or not (the tests check it).
-import { makeRng } from './rng.js?v=1';
-import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=1';
-import { settingsWith } from './settings.js?v=1';
-import { tableWith, familyOf, adultMass } from './costs.js?v=1';
-import { makeTally, logColumns, logYear } from './runlog.js?v=1';
-import { SPECIES, genesOf } from './species.js?v=1';
-import { G } from './traits.js?v=1';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=1';
-import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=1';
-import { healthDay } from './health.js?v=1';
-import { yearly } from './lineage.js?v=1';
-import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=1';
-import { placeBreeding, breedingDay } from './breeding.js?v=1';
+import { makeRng } from './rng.js?v=2';
+import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=2';
+import { settingsWith } from './settings.js?v=2';
+import { tableWith, familyOf, adultMass } from './costs.js?v=2';
+import { makeTally, logColumns, logYear } from './runlog.js?v=2';
+import { SPECIES, genesOf } from './species.js?v=2';
+import { G } from './traits.js?v=2';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=2';
+import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=2';
+import { healthDay } from './health.js?v=2';
+import { yearly } from './lineage.js?v=2';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=2';
+import { placeBreeding, breedingDay } from './breeding.js?v=2';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
 const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () => TPD / 10, lifeDay = () => Math.round(TPY / 20);
@@ -38,7 +38,9 @@ export function landOf(S) {
 function countKinds(sim) {
   const n = SPECIES.length; if (!sim.kindN) { sim.kindN = new Int32Array(n); sim.few = new Float32Array(n); sim.many = new Float32Array(n); sim.pMale = new Float32Array(n).fill(0.5); }
   const N = sim.kindN, M = new Int32Array(n), F = new Int32Array(n); N.fill(0);
-  for (const a of sim.animals) { N[a.k]++; if (a.grow >= 1) { if (a.sex) F[a.k]++; else M[a.k]++; } }
+  // (round two: "Babies balance the sexes" counts every one of its kind, the young growing up as well as the grown, so a kind whose
+  // grown are all one sex but whose young are not already balanced is not tipped the other way)
+  for (const a of sim.animals) { N[a.k]++; if (a.sex) F[a.k]++; else M[a.k]++; }
   const hs = sim.T.handSexes || 0;
   // (`many`: how far above its usual numbers, 0 at or below, 1 at twice, for "Many means fewer eggs")
   if (!sim.usualN) sim.usualN = new Float32Array(n);
@@ -56,7 +58,7 @@ export function makeSim(over, { land = null } = {}) {
   const S = settingsWith(over), seed = S.seed | 0;
   setClock(S.clock.dayMin, S.clock.dpy);   // (the run's day and year: every module reads them from world.js)
   const sim = {
-    S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, landOf(S), S.world.land !== 'lab' ? land : null), T: tableWith(S.costs),
+    S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: null, T: tableWith(S.costs),
     light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [], grounds: [], calls: [], callN: 0,
     // the last few things worth telling (the page shows them as they happen)
     events: [], eventN: 0,
@@ -68,6 +70,7 @@ export function makeSim(over, { land = null } = {}) {
     // the run log (runlog.js): this year's counts for each kind, and a row a year for each kind
     tally: [], log: { kinds: [], cols: [], rows: [] }, mapLow: 0, mapShrub: 0, mapDays: 0, herdWatch: makeHerdWatch(),
   };
+  sim.world = makeWorld(seed, landOf(S), S.world.land !== 'lab' ? land : null, sim.T);   // (round two: the cost table says which trunks stop which bodies)
   sim.addLine = (k, parent, name, base) => {
     const id = sim.lines.length;
     // (deaths by cause, as behaviour.js's CAUSES; eggs laid, young hatched, young that died before growing up, eggs it has raided)

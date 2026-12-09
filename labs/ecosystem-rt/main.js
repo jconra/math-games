@@ -3,19 +3,19 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=1';
-import { makeView, drawBody, skin } from './draw.js?v=1';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=1';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=1';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=1';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=1';
-import { WHY, CAUSES } from './behaviour.js?v=1';
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=1';
-import { logCsv } from './runlog.js?v=1';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass } from './costs.js?v=1';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=1';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=1';
-import { nameOf, storyLines } from './story.js?v=1';
+import { makeMenus } from './windows.js?v=2';
+import { makeView, drawBody, skin } from './draw.js?v=2';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=2';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=2';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=2';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=2';
+import { WHY, CAUSES } from './behaviour.js?v=2';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=2';
+import { logCsv } from './runlog.js?v=2';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass } from './costs.js?v=2';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=2';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=2';
+import { nameOf, storyLines } from './story.js?v=2';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -36,11 +36,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=1');
+  const { makeEngine } = await import('./engine.js?v=2');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=1', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=2', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -54,7 +54,7 @@ function onMsg(m) {
   if (m.type === 'world') {
     // (the run's clocks: this page reads them from world.js too)
     if (m.clock) setClock(m.clock.daySecs / 60, m.clock.dpy);
-    view.setWorld(m); S = m.settings; T = m.table; card = null; following = false; st.breeding = m.breeding || []; st.bgCounts = null; st.big = []; st.groups = [];
+    view.setWorld(m); view.setObstacles(m.obst || null); S = m.settings; T = m.table; card = null; following = false; st.breeding = m.breeding || []; st.bgCounts = null; st.big = []; st.groups = [];
     H = { n: 0, every: TPD / 2, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0, log: { cols: [], rows: [] } };
     refreshAll();
   } else if (m.type === 'land') {
@@ -299,7 +299,7 @@ function span(years) { const s = years * DPY * DAY_SECS; return s >= 7200 ? (s /
 // (its length grown, in metres: animals.js's rule)
 function lenOf(sp, kg) { const g = genesOf(sp); return (sp.shape.legs === 4 ? 0.62 : 0.8) * 1.145 * Math.pow(kg, 0.29) * (0.85 + 0.2 * g[G.neck] + 0.15 * g[G.tail]); }
 function sheetOf(sp) {
-  const b = bodyOf(genesOf(sp), T), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
+  const b = bodyOf(genesOf(sp), T, undefined, !!sp.meat), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
   const eats = Object.keys(sp.eats).sort((a, c) => sp.eats[c] - sp.eats[a]).map((f) => foods[f]).join(', '), more = Object.keys(sp.stretch).map((f) => foods[f]).join(', ');
   return 'Grown, it weighs ' + num(b.adult) + ' kg and is about ' + num(lenOf(sp, b.adult)) + ' m long (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' kcal a day, and ' + num(b.walkDay) + ' more if it walks all day; running flat out it burns '
     + num(1 + b.sprintSec / (b.rest / DAY_SECS)) + ' times what it burns at rest. It walks at ' + b.walk.toFixed(2) + ' m a second (' + (b.walk * 3.6).toFixed(1) + ' km/h); top speed ' + Math.round(b.kmh) + ' km/h. It needs about ' + num(b.litres) + ' litres of water a day. It grows up in ' + b.growYears.toFixed(2) + ' years (' + span(b.growYears) + ') and lives about ' + b.lifeYears.toFixed(1) + ' (' + span(b.lifeYears) + '). It lays ' + b.clutch.n + ' eggs at a time. '
