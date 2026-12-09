@@ -1353,7 +1353,10 @@ function steer(sim, a, want, pace, most, dt) {
       if (!ok) { a.h += 2.6; if (a.h > Math.PI) a.h -= 2 * Math.PI; break; }
       h = h2; a.h = h;
     }
-    if (bodyOn) { a.x = x; a.y = y; if (!bump(sim, a, nx, ny, h)) break; nx = BX; ny = BY;
+    if (bodyOn) { a.x = x; a.y = y;
+      // (round three: a piece it cannot take for a trunk or a body, it tries turned a little either way first, as for a cliff edge)
+      if (!bump(sim, a, nx, ny, h)) { let ok = false; for (let k = 0; k < 4 && !ok; k++) { const h2 = h + TURNS[k], mx = x + Math.cos(h2) * s, my = y + Math.sin(h2) * s; if (can(mx, my) && bump(sim, a, mx, my, h2)) { ok = true; h = h2; a.h = h2; } } if (!ok) break; }
+      nx = BX; ny = BY;
       // (round three: a piece that slid along a trunk or boulder ends the step there, so the straight line the page draws it along,
       // from where the step began to where it ended, never cuts through the trunk it went round)
       if (SLID) { x = nx; y = ny; go -= s; SHORT = Math.max(TICK, (v * dt - go) / Math.max(0.01, v)); break; } }
@@ -1387,7 +1390,7 @@ function nowAt(sim, b) { let f = (sim.tick - b.last) * TICK, e = (b.next - b.las
 function bump(sim, a, nx, ny, h) {
   const w = sim.world, T = sim.T, O = w.obstacles, s = a.bodyS, r = a.bodyR; let pushed = false; SLID = false;
   // (round three: held fast for a few steps running, it pushes past the trunk, bending it: see steer)
-  const trees = O !== null && T.trees > 0 && a.blockN < 3;
+  const trees = O !== null && T.trees > 0 && !WAS_IN;   // (inside one already (squeezing past), it goes on through)
   if (trees) { if (!outOfTrees(O, T, a, nx, ny, h)) { if (!WAS_IN) return false; } nx = BX; ny = BY; if (!(w.canWalk(nx, ny, a) || (STRANDED && w.canWalk(nx, ny, LIGHT)))) return false; }
   for (let i = 0; i < nNB; i++) {
     const b = NB[i]; if (!b.alive) continue; const f = nowAt(sim, b), bx = b.x0 + b.vx * f, by = b.y0 + b.vy * f;
