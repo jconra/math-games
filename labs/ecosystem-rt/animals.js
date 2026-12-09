@@ -6,7 +6,7 @@ import { SPECIES, WEAPONS } from './species.js?v=2';
 import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=2';
 import * as C from './costs.js?v=2';
 import { founder } from './genetics.js?v=2';
-import { capsuleOf } from './physics.js?v=2';
+import { capsuleOf, inObstacle } from './physics.js?v=2';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
@@ -216,6 +216,12 @@ export function addHerds(sim, k, lin, base, n, at) {
       const pair = !at && i < 2 && count >= 2;
       const a = makeAnimal(sim, k, lin, founder(base, rng, sim.S.genetics.spread), x, y, pair || rng.next() < 0.55 ? 1 : 0.03 + 0.97 * rng.next());
       if (pair) a.sex = i === 0 ? 1 : 0;
+      // (with trees and boulders that block: a body never starts inside one it cannot pass; it is moved to open ground nearby. Only
+      // then are more random numbers drawn, so a run with them off is the same as before)
+      if (w.obstacles && sim.T.trees > 0 && inObstacle(w.obstacles, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m)) {
+        for (let tries = 0; tries < 60; tries++) { const nx = cx + rng.gauss() * spreadR, ny = cy + rng.gauss() * spreadR;
+          if (nx < 2 || ny < 2 || nx > w.width - 2 || ny > w.height - 2 || !w.canWalk(nx, ny, a) || inObstacle(w.obstacles, sim.T, nx, ny, a.h, a.bodyS, a.bodyR, a.m)) continue;
+          a.x = a.x0 = nx; a.y = a.y0 = ny; a.cell = w.cellAt(nx, ny); a.bank = w.bank[a.cell]; break; } }
       // (grown animals of every age up to nearly the end of their span, so the old die, and leave carcasses, from the first year on;
       // the pair between grown and three-fifths of their span)
       if (a.grow >= 1) a.born = sim.tick - Math.round(a.growSteps + rng.next() * ((pair ? 0.6 : 0.95) * a.lifeSteps - a.growSteps));
