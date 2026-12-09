@@ -11,7 +11,7 @@ import { makeTally, logColumns, logYear } from './runlog.js?v=2';
 import { SPECIES, genesOf } from './species.js?v=2';
 import { G } from './traits.js?v=2';
 import { populate, fitGenes, pack, STRIDE } from './animals.js?v=2';
-import { makeGrid, rates, stepAnimals, groundsDay } from './behaviour.js?v=2';
+import { makeGrid, rates, stepAnimals, groundsDay, roomDay } from './behaviour.js?v=2';
 import { healthDay } from './health.js?v=2';
 import { yearly } from './lineage.js?v=2';
 import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=2';
@@ -103,7 +103,7 @@ export function makeSim(over, { land = null } = {}) {
     if (t % se === 0) sim.world.fadeScent(Math.pow(0.5, se / (sim.T.scentHalf / 24 * TPD) * (1 + sim.T.scentRain * sim.world.wetNow)));
     stepAnimals(sim);
     if (t % ld === ld - 1) healthDay(sim);
-    if (t % TPD === 0) { groundsDay(sim); breedingDay(sim); countKinds(sim); sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
+    if (t % TPD === 0) { groundsDay(sim); breedingDay(sim); countKinds(sim); roomDay(sim); sim.mapLow += sim.world.share[0]; sim.mapShrub += sim.world.share[1]; sim.mapDays++; for (const n of sim.nests) if (n.alive) sim.tally[n.k].nestDays++; }
     if (t % he === he - 1) watchHerds(sim);
     if (t % TPY === TPY - 1) { yearly(sim); logYear(sim); }
     if (t % sampleEvery() === 0) sim.sample();
@@ -125,7 +125,7 @@ export function makeSim(over, { land = null } = {}) {
   makeGrid(sim); rates(sim);
   populate(sim);
   sim.breeding = placeBreeding(sim);   // (round six: each kind's breeding grounds, chosen from the land; used only with the switch on)
-  countKinds(sim);
+  countKinds(sim); roomDay(sim);
   // (the run log follows the kinds the run starts with)
   for (let k = 0; k < SPECIES.length; k++) sim.tally.push(makeTally());
   sim.log.kinds = sim.lines.map((l) => l.k); sim.log.cols = logColumns(sim.log.kinds);

@@ -181,6 +181,9 @@ export function makeWorld(seed, S, land = null, T = null) {
     // (round two: is the straight way open for a body of `kg`, trees and boulders too; the island's trees and boulders, filed)
     clearLine: (x0, y0, x1, y1, kg) => isl ? isl.clearLine(x0, y0, x1, y1, kg) : true, obstacles: isl ? isl.obstacles : null,
     onMain: (x, y, kg) => isl ? isl.onMain(x, y, kg) : true,
+    // (round three: a spot in the 20 m cell c that a body of `kg` at x, y can walk to, or null; on the lab's own land the middle)
+    stretchAt: (x, y, kg) => isl ? isl.stretchAt(x, y, kg) : 0,
+    reachIn: (c, x, y, kg) => isl ? isl.reachIn(c, x, y, kg) : [(c % W + 0.5) * CELL, (((c / W) | 0) + 0.5) * CELL],
     isWater: (c) => { const t = type[c]; return !nod[c] && (t === DEEP || t === FORD || (t === POND && world.pondsFull)); },
     // (the nearest water as things stand this season: .d[cell] how far in cells, .near[cell] which water cell)
     water: () => world.pondsFull ? wet : dry,
@@ -318,14 +321,30 @@ function sampleIsland(L, TT) {
       for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) { const dx = (ii + 0.5) * fc - O.x[i], dy = (j + 0.5) * fc - O.y[i]; if (dx * dx + dy * dy < R * R) m[j * fn + ii] = 0; } }
     // (and which stretch of ground each cell is on: cells joined by open ground share a number, so a place on another stretch
     // (across a cliff it cannot climb, an inlet of the sea) is never searched for: the nearest place on its own stretch is)
+    // (round three: joined as the path finder walks, never across a corner: two open cells that touch only at a corner, with
+    // both cells beside that corner closed, are not one stretch. Round two joined them, so a stretch could hold ground the path
+    // finder could never reach, and a herd that fed toward it stood at the pinch asking for a way that was not there)
     const comp = new Int32Array(N).fill(-1), st = new Int32Array(N); let nc = 0; const size = [];
     for (let s0 = 0; s0 < N; s0++) { if (!m[s0] || comp[s0] >= 0) continue; let sp = 0, cnt = 0; st[sp++] = s0; comp[s0] = nc;
-      while (sp) { const c = st[--sp], x = c % fn, y = (c / fn) | 0; cnt++; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= fn || yy >= fn) continue; const q = yy * fn + xx; if (m[q] && comp[q] < 0) { comp[q] = nc; st[sp++] = q; } } }
+      while (sp) { const c = st[--sp], x = c % fn, y = (c / fn) | 0; cnt++; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= fn || yy >= fn) continue; const q = yy * fn + xx; if (dx !== 0 && dy !== 0 && (!m[y * fn + xx] || !m[yy * fn + x])) continue; if (m[q] && comp[q] < 0) { comp[q] = nc; st[sp++] = q; } } }
       size.push(cnt); nc++; }
     let big = 0; for (let k = 1; k < nc; k++) if (size[k] > size[big]) big = k;
     m.comp = comp; m.big = big; m.sizes = size; masks.set(cls, m); return m; };
   const clsOfKg = (kg) => kg > 1000 ? 2 : kg > 100 ? 1 : 0;
   const onMain = (x, y, kg) => { const m = maskFor(clsOfKg(kg)), i = Math.floor(x / fc), j = Math.floor(y / fc); return i >= 0 && j >= 0 && i < fn && j < fn && m.comp[j * fn + i] === m.big; };
+  // (round three: the stretch a body of `kg` standing at x, y is on: its own fine cell's, else the nearest open cell's within
+  // three cells; -1 if none)
+  const stretchAt = (x, y, kg) => { const m = maskFor(clsOfKg(kg)), i0 = Math.floor(x / fc), j0 = Math.floor(y / fc);
+    for (let r = 0; r <= 3; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= fn || j >= fn) continue; const q = j * fn + i; if (m[q]) return m.comp[q]; }
+    return -1; };
+  // (round three: a spot inside the 20 m cell `c20` that a body of `kg` at x, y can walk to: the open fine cell nearest the
+  // cell's middle that is on its own stretch; null if the cell holds none. A herd choosing where to feed next asks it, so it
+  // never sets out for plants across a cliff it cannot climb: round two's duck-bills stood at the foot of a steep band for
+  // years, starving, asking for the way to the plants on the far side)
+  const reachIn = (c20, x, y, kg, W20) => { const own = stretchAt(x, y, kg); if (own < 0) return null; const m = maskFor(clsOfKg(kg)), comp = m.comp;
+    const cx = (c20 % W20 + 0.5) * CELL, cy = (((c20 / W20) | 0) + 0.5) * CELL, ci = Math.floor(cx / fc), cj = Math.floor(cy / fc), R = Math.ceil(CELL / fc / 2);
+    let best = null, bd = 1e9; for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= fn || j >= fn) continue; const px = (i + 0.5) * fc, py = (j + 0.5) * fc; if (Math.abs(px - cx) > CELL / 2 || Math.abs(py - cy) > CELL / 2) continue; if (comp[j * fn + i] !== own) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; best = [px, py]; } }
+    return best; };
   // (is the straight way open on the fine cells for this size of body)
   const lineOpen = (m, ax, ay, bx, by) => { const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / (fc * 0.5)); for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / Math.max(1, n), y = ay + (by - ay) * k / Math.max(1, n), i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn || !m[j * fn + i]) return false; } return true; };
   const clearLine = (x0, y0, x1, y1, kg) => lineOpen(maskFor(clsOfKg(kg)), x0, y0, x1, y1);
@@ -344,5 +363,5 @@ function sampleIsland(L, TT) {
     while (k < P.length - 1) { let far = k + 1; for (let j = Math.min(P.length - 1, k + 60); j > k + 1; j--) if (lineOpen(m, at[0], at[1], P[j][0], P[j][1])) { far = j; break; } pts.push(P[far]); at = P[far]; k = far; }
     if (!pts.length && P.length) pts.push(P[P.length - 1]);
     pts.reached = !!p.reached && reachable; return pts; };
-  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, onMain, clearLine, obstacles: O, info };
+  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, onMain, stretchAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), clearLine, obstacles: O, info };
 }

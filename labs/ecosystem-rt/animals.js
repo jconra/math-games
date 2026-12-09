@@ -75,6 +75,8 @@ export class Animal {
     this.bodyS = 0; this.bodyR = 0;
     // (round two: where it last found no way to, from where, and when)
     this.noWayT = -1e9; this.noWayX = 0; this.noWayY = 0; this.noWayAx = 0; this.noWayAy = 0;
+    // (round three: the last rival or mate it found no way to, and until when it leaves that one be)
+    this.nwRef = null; this.nwUntil = -1e9;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -216,6 +218,9 @@ export function addHerds(sim, k, lin, base, n, at) {
       const pair = !at && i < 2 && count >= 2;
       const a = makeAnimal(sim, k, lin, founder(base, rng, sim.S.genetics.spread), x, y, pair || rng.next() < 0.55 ? 1 : 0.03 + 0.97 * rng.next());
       if (pair) a.sex = i === 0 ? 1 : 0;
+      // (round three: and the rest of the family half females, half males, a female first: round two's coin toss started a
+      // duck-bill family with one female and four males, and when a hunter took her the kind was gone by its sixth year)
+      else if (!at && count >= 2) a.sex = i % 2 === 0 ? 1 : 0;
       // (with trees and boulders that block: a body never starts inside one it cannot pass; it is moved to open ground nearby. Only
       // then are more random numbers drawn, so a run with them off is the same as before)
       if (w.obstacles && sim.T.trees > 0 && inObstacle(w.obstacles, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m)) {

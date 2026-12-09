@@ -302,7 +302,9 @@ function think(sim, a) {
   // (a parent with young beside it, if it is one to defend them, counts as dangerous whatever could hurt THEM)
   const myTough = a.dependents > 0 && g[G.defence] > 0.3 ? a.tough * 0.06 : a.tough;
   // (round two, "Breeds with young at her side": at 1 a mother whose last young are still in her care comes ready in the next season all the same)
-  const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && (a.dependents === 0 || T.breedYoung > 0) && tick - a.lastBred > T.breedGap * TPY && e > T.breedReserve && inSeason(sim);
+  // (round three, the game's maker: "no mating ... if the population is at maximum": with "No mating when full" she does not come
+  // ready while her kind has no room for one more young; she stays ready to come in the moment room opens, in this season)
+  const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && (a.dependents === 0 || T.breedYoung > 0) && tick - a.lastBred > T.breedGap * TPY && e > T.breedReserve && inSeason(sim) && !(T.fullNoMate > 0 && sim.roomNow && sim.roomNow[a.k] < 1);
   const pal = a.partner !== null && a.partner.alive && Math.abs(a.partner.x - a.x) + Math.abs(a.partner.y - a.y) < HERD_R ? a.partner : null;
   const packK = (herds ? 1 + Math.min(3, a.herdN) * 0.7 * g[G.herding] * (0.5 + g[G.intelligence]) : 1) + (pal !== null ? 0.7 * (0.5 + g[G.intelligence]) : 0);   // (a partner hunts with it)
   let R = see * 1.8; if (hear > R) R = hear; if (nose > R) R = nose; if (R < 60) R = 60; if (R > MAXR * rk) R = MAXR * rk;
@@ -363,7 +365,7 @@ function think(sim, a) {
       if (sizeOn && b.grow >= 1 && d < 60 && b.state !== FLEE) { if (nSm < SM.length) SM[nSm++] = b; if (b.why === WHY_STAND && b.threat !== null && b.threat.alive && sizeUp(sim, b, b.threat, true) >= T.sizeBar) standMate = b; }
       if (memMates && b.sex !== a.sex && b.grow >= 1 && d < see + nose) { mN++; mX += b.x; mY += b.y; }
       if (gwMale && b.sex === 1 && b.grow >= 1 && b.gravid === 0 && b.nest === null && b.energy > T.breedReserve * b.eMax && d < see + nose) femNear = true;
-      if (ready && b.sex === 0 && b.grow >= 1 && b.state !== FLEE && b.energy > 0.3 * b.eMax && d < see + nose) {
+      if (ready && b.sex === 0 && b.grow >= 1 && b.state !== FLEE && b.energy > 0.3 * b.eMax && d < see + nose && !(b === a.nwRef && tick < a.nwUntil)) {
         // (mates chosen partly by display, and she prefers one whose genes are near her own: groups that have begun to
         // drift apart mix less and less, until the lab counts them as two species)
         const s = b.show + 0.5 * rng.next() + 0.3 * b.energy / b.eMax - d / 300 - 0.5 * distance(a.g, b.g) / sim.S.genetics.splitDistance;
@@ -380,7 +382,7 @@ function think(sim, a) {
       // it is his partner or is nearer the middle of its own ground than of his)
       if (groundsOn) {
         const gd = a.ground;
-        if (gd !== null && b.sex === 0 && b.grow >= 1 && b !== a.partner && d < rivalD && !(b.grp === gd && packMale(sim, b))) {
+        if (gd !== null && b.sex === 0 && b.grow >= 1 && b !== a.partner && d < rivalD && !(b.grp === gd && packMale(sim, b)) && !(b === a.nwRef && tick < a.nwUntil)) {
           const dIn = Math.hypot(b.x - gd.x, b.y - gd.y);
           if (dIn < gd.r && Math.hypot(x - gd.x, y - gd.y) < gd.r * 1.2 && (b.ground === null || Math.hypot(b.x - b.ground.x, b.y - b.ground.y) > dIn)) { rival = b; rivalD = d; }
         }
@@ -673,8 +675,9 @@ function think(sim, a) {
       }
     }
   }
+  if (rival !== null && rival === a.nwRef && tick < a.nwUntil) rival = null;
   let uRival = rival !== null && e > 0.3 ? 0.3 + 0.4 * g[G.territory] : 0, rivalWhy = rival !== null && a.ground === null && rival.ground !== null ? 41 : 19;
-  if (woo !== null && woo.state !== SHOW && woo.state !== BOUT) { const v = 0.35 + 0.3 * g[G.boldness]; if (v > uRival) { uRival = v; rival = woo; rivalWhy = 36; } }
+  if (woo !== null && woo.state !== SHOW && woo.state !== BOUT && !(woo === a.nwRef && tick < a.nwUntil)) { const v = 0.35 + 0.3 * g[G.boldness]; if (v > uRival) { uRival = v; rival = woo; rivalWhy = 36; } }
   // (THE HERD MOVES OFF AFTER A KILL, round seven: one of its own killed by a hunter within its sight or hearing; and its alarm rises)
   let uOff = 0, uMing = 0;
   if ((T.moveOff > 0 || T.herdCycle > 0) && !hunter && sim.kills7 !== undefined) {
@@ -1083,7 +1086,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     if (best >= Math.max(0.1, (0.4 + 0.4 * g[G.roaming] + 0.3 * awayK) * a.memFv)) { a.state = GRAZE; a.fc = bc; a.why = 1; return; }
     // (a herd animal leans toward the herd when it picks where to feed next; a roamer less so, a stayer more)
     const lean = sim.S.balance.herds && herdN > 0 ? g[G.herding] * 0.0012 * (1.5 - g[G.roaming]) / (T.herdCycle > 0 ? cycleOf(a.alarm, T.herdCycle) : 1) : 0, d0 = lean > 0 ? Math.hypot(hx - a.x, hy - a.y) : 0, far0 = Math.max(3, Math.min(15, Math.round(Math.max(see, nose) / CELL * 0.6 * roamK)));
-    let fbest = best * 1.25, fc = -1, fring = 0;
+    let fbest = best * 1.25, fc = -1, fring = 0, fpx = 0, fpy = 0; const isl = w.island && !a.flies;
     // (round seven, Young stay with the herd: a young one with its herd about does not set off alone for far feeding)
     const youngNoFar = T.youngStay > 0 && a.grow < 0.5 && herdN > 0;
     const drift = T.groundsWay > 0 && tick - a.bgT < TPD / 2, ming = T.mingle > 0 && a.adult < 1000 && tick - a.gT < TPD / 2, seven = drift || ming || awayK > 0;
@@ -1098,11 +1101,13 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
           if (drift) v += (Math.hypot(a.bgX - a.x, a.bgY - a.y) - Math.hypot(a.bgX - px, a.bgY - py)) * 0.0015;
           if (ming) v += (Math.hypot(a.gX - a.x, a.gY - a.y) - Math.hypot(a.gX - px, a.gY - py)) * 0.002 * T.mingle;
           if (awayK > 0) v -= T.wanderAway * best * 0.8 * Math.max(0, 1 - Math.hypot(a.hX - px, a.hY - py) / 500); }
-        if (v > fbest) { fbest = v; fc = nc; fring = ring; }
+        // (round three: on the island only a patch it can walk to, on its own stretch of ground: see world.js reachIn)
+        if (v > fbest) { if (isl) { const p = w.reachIn(nc, a.x, a.y, a.m); if (p === null) continue; fpx = p[0]; fpy = p[1]; } fbest = v; fc = nc; fring = ring; }
       }
     }
     if (fc >= 0 && fring === 1) setOff(sim, a, herdN, myS);   // (a far patch: it is setting off, and herd mates may follow)
     if (fc >= 0) { a.state = TO_FOOD; a.tx = (fc % w.W + 0.25 + 0.5 * rng.next()) * CELL; a.ty = (((fc / w.W) | 0) + 0.25 + 0.5 * rng.next()) * CELL; a.why = 17; a.pace = TROT;
+      if (isl && (!w.canWalk(a.tx, a.ty, a) || w.stretchAt(a.tx, a.ty, a.m) !== w.stretchAt(a.x, a.y, a.m))) { a.tx = fpx; a.ty = fpy; }
       if (awayK > 0 && fring === 1) { a.why = WHY_WANDER_AWAY; sim.tally[a.k].wanderedAway++; } else if (drift && fring === 1) a.why = WHY_DRIFT; return; }
     if (best > 0.03) { a.state = GRAZE; a.fc = bc; a.why = 1; return; }
     // nothing near: the best place it remembers, or strike out
@@ -1344,7 +1349,7 @@ function nowAt(sim, b) { let f = (sim.tick - b.last) * TICK, e = (b.next - b.las
 // (it would stand at nx, ny facing h: pushed out of the trunks and boulders in its way, and apart from the bodies it meets; the
 // other body is shoved by its share, if it can stand where that puts it. BX, BY: where it ends up; false if it cannot go on)
 function bump(sim, a, nx, ny, h) {
-  const w = sim.world, T = sim.T, O = w.obstacles, s = a.bodyS, r = a.bodyR;
+  const w = sim.world, T = sim.T, O = w.obstacles, s = a.bodyS, r = a.bodyR; let pushed = false;
   if (O !== null && T.trees > 0) {
     const R = s + r + 10, i0 = Math.max(0, ((nx - R) / OB) | 0), i1 = Math.min(O.gw - 1, ((nx + R) / OB) | 0), j0 = Math.max(0, ((ny - R) / OB) | 0), j1 = Math.min(O.gw - 1, ((ny + R) / OB) | 0);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (!blocks(O, o, a.m, T)) continue;
@@ -1356,12 +1361,16 @@ function bump(sim, a, nx, ny, h) {
     const d = overlap(nx, ny, h, s, r, bx, by, b.h, b.bodyS, b.bodyR); if (d <= 0) continue;
     const ux = PH.NX, uy = PH.NY, share = b.m / (a.m + b.m);
     // (it is pushed back by the other's share; the other is shoved by its own, unless that would put it where it cannot stand)
+    // (round three: or into a trunk or boulder that stops it: round two's shove did not ask the trees, and a big body shoved by
+    // another could end up inside a trunk)
     const bsx = -ux * d * (1 - share), bsy = -uy * d * (1 - share);
-    if (w.canWalk(bx + bsx, by + bsy, b)) { b.x += bsx; b.y += bsy; b.x0 += bsx; b.y0 += bsy; nx += ux * d * share; ny += uy * d * share; }
+    if (w.canWalk(bx + bsx, by + bsy, b) && !(O !== null && T.trees > 0 && PH.inObstacle(O, T, b.x + bsx, b.y + bsy, b.h, b.bodyS, b.bodyR, b.m) && !PH.inObstacle(O, T, b.x, b.y, b.h, b.bodyS, b.bodyR, b.m))) { b.x += bsx; b.y += bsy; b.x0 += bsx; b.y0 += bsy; nx += ux * d * share; ny += uy * d * share; }
     else { nx += ux * d; ny += uy * d; }
-    sim.tally[a.k].shoves++;
+    sim.tally[a.k].shoves++; pushed = true;
   }
   if (!w.canWalk(nx, ny, a)) return false;
+  // (round three: nor is it pushed by another body into a trunk or boulder that stops it; then it stays where it was)
+  if (pushed && O !== null && T.trees > 0 && PH.inObstacle(O, T, nx, ny, h, s, r, a.m) && !PH.inObstacle(O, T, a.x, a.y, a.h, s, r, a.m)) return false;
   BX = nx; BY = ny; return true;
 }
 // (after a step: a body standing still is kept apart from the bodies that came into it)
@@ -1387,10 +1396,12 @@ function goTo(sim, a, tx, ty, pace, dt) {
     // (round two: where it has just found there is no way, from where it stands, it does not search again for a while)
     if (a.route === null && sim.tick - a.noWayT < ST(12) && Math.abs(a.noWayX - tx) + Math.abs(a.noWayY - ty) < 10 && Math.abs(a.noWayAx - a.x) + Math.abs(a.noWayAy - a.y) < 5) { stop(a); return -1; }
     if (a.route === null && !clearWay(w, a, tx, ty, d)) { a.route = w.findPath(a.x, a.y, tx, ty, a.m) || []; a.routeX = tx; a.routeY = ty; a.routeK = 0; sim.paths = (sim.paths || 0) + 1; }
-    if (a.route !== null && a.route.length === 0) { noWay(sim, a, tx, ty); stop(a); return -1; }   // (nowhere to go from here that way: it thinks again)
+    // (round three: a way that ends short of the place, within its reach of it (a carcass on ground too steep for it, a trunk beside
+    // a mate), is as good as there: round two's big hunters stood a few metres from a carcass told "no way" and went hungry)
+    if (a.route !== null && a.route.length === 0) { stop(a); if (d <= a.reachD + 4) { a.route = null; return d; } noWay(sim, a, tx, ty); return -1; }   // (nowhere to go from here that way: it thinks again)
     if (a.route !== null && a.route.length) {
       const R = a.route; while (a.routeK < R.length && Math.hypot(R[a.routeK][0] - a.x, R[a.routeK][1] - a.y) < 6) a.routeK++;
-      if (a.routeK >= R.length) { const reached = R.reached; a.route = null; if (!reached) { noWay(sim, a, tx, ty); stop(a); return -1; } }
+      if (a.routeK >= R.length) { const reached = R.reached; a.route = null; if (!reached) { stop(a); if (d <= a.reachD + 4) return d; noWay(sim, a, tx, ty); return -1; } }
       else { const p = R[a.routeK], pd = Math.hypot(p[0] - a.x, p[1] - a.y), x0 = a.x, y0 = a.y; steer(sim, a, Math.atan2(p[1] - a.y, p[0] - a.x), pace, Math.min(d, pd + 4), dt);
         // (stuck on its way: after a few steps that got it nowhere it finds its way again from where it is, and then thinks again)
         if (Math.hypot(a.x - x0, a.y - y0) < 0.05 * a.walk * dt) { if (++a.stuckN >= 4) { a.stuckN = 0; a.route = null; a.thinkAt = sim.tick; } } else a.stuckN = 0;
@@ -1439,7 +1450,7 @@ function act(sim, a, dt) {
     case COURT: {
       const m = a.target; if (m === null || !m.alive) { a.thinkAt = tick; break; }
       if (m.state === SHOW || m.state === BOUT) { stop(a); break; }   // (she waits while he is in a contest)
-      { const g = goTo(sim, a, m.x, m.y, a.pace, dt); if (g < 0) { a.thinkAt = tick; break; } if (g < a.reachD + m.reachD) mateWith(sim, a, m); }
+      { const g = goTo(sim, a, m.x, m.y, a.pace, dt); if (g < 0) { a.nwRef = m; a.nwUntil = tick + TPD / 8; a.thinkAt = tick; break; } if (g < a.reachD + m.reachD) mateWith(sim, a, m); }
       break;
     }
     case FLEE: {
@@ -1501,7 +1512,9 @@ function act(sim, a, dt) {
     case RIVAL: {
       const p = a.target; if (p === null || !p.alive) { a.thinkAt = tick; break; }
       if (T.rivalBlows > 0 && p.state === FLEE && p.threat === a) { a.thinkAt = tick; break; }   // (it is already giving way)
-      { const g = goTo(sim, a, p.x, p.y, a.pace, dt); if (g >= 0 && g < a.reachD + p.reachD) contest(sim, a, p); else if (g < 0) a.thinkAt = tick; }
+      // (round three: a rival it finds no way to (across a cliff, or among trees too thick for it) it leaves be for a few hours of the
+      // day clock. Round two's holders asked again at once, and stood all day "driving off" a rival they could never reach)
+      { const g = goTo(sim, a, p.x, p.y, a.pace, dt); if (g >= 0 && g < a.reachD + p.reachD) contest(sim, a, p); else if (g < 0) { a.nwRef = p; a.nwUntil = tick + TPD / 8; a.thinkAt = tick; } }
       break;
     }
     case SHOW: case BOUT: {
@@ -1649,6 +1662,26 @@ function mateWith(sim, a, m) {
   { const Y = sim.tally[a.k]; Y.matings++; if (a.readyAt >= 0) Y.waited += (tick - a.readyAt) / TPD; a.readyAt = -1;
     if (T.breedGrounds > 0 && sim.breeding.length) { const bg = groundOf(sim, a); if (bg !== null && Math.hypot(bg.x - a.x, bg.y - a.y) <= GROUND_R) Y.matingsAtGround++; } }
   m.energy -= m.eMax * 0.02;
+  if (sim.roomNow) sim.roomNow[a.k] = Math.max(0, sim.roomNow[a.k] - 1);   // (round three: her nest's place kept, so two females do not mate for one place)
+}
+// (round three: a kind's numbers against its maximum, for "Many means fewer eggs" and the game's maker's "no mating if the
+// population is at maximum": every one of it alive (not the old, with "The old make room") and the eggs in its nests, and of
+// those how many are female and male (an egg whose sex is not chosen yet counts half each). `most`: its maximum, its family
+// times one and a half at "Many means fewer eggs" 2)
+export function crowdOf(sim, k) {
+  const T = sim.T, tk = sim.tick; let cnt = 0, cF = 0, cM = 0;
+  for (const b of sim.animals) if (b.k === k && b.alive && !(T.crowdOld > 0 && b.grow >= 1 && tk - b.born > 0.75 * b.lifeSteps)) { cnt++; if (b.sex) cF++; else cM++; }
+  for (const q of sim.nests) if (q.alive && q.k === k) { cnt += q.n; if (q.sexes) { for (let i = 0; i < q.n; i++) if (q.sexes[i]) cF++; else cM++; } else { cF += q.n / 2; cM += q.n / 2; } }
+  return { cnt, cF, cM, most: sim.usualN[k] * (1 + 1 / Math.max(0.01, T.handCrowd)) };
+}
+// (once a day: how many more young each kind has room for, less a place kept for each female carrying eggs not laid yet)
+export function roomDay(sim) {
+  const T = sim.T, n = SPECIES.length; if (!sim.roomNow) sim.roomNow = new Float32Array(n);
+  if (!(T.handCrowd > 0) || !sim.usualN) { sim.roomNow.fill(1e9); return; }
+  const carrying = new Int32Array(n); for (const b of sim.animals) if (b.alive && b.sex === 1 && b.gravid > 0) carrying[b.k]++;
+  for (let k = 0; k < n; k++) { const C = crowdOf(sim, k);
+    const r = T.crowdSex > 0 ? Math.max(0, Math.floor(C.most / 2 - C.cF)) + Math.max(0, Math.floor(C.most / 2 - C.cM)) : Math.max(0, Math.floor(C.most - C.cnt));
+    sim.roomNow[k] = Math.max(0, r - carrying[k]); }
 }
 function layNest(sim, a) {
   const T = sim.T, w = sim.world, t = w.type[a.cell];
@@ -1661,17 +1694,23 @@ function layNest(sim, a) {
   // ("Many means fewer eggs", the real-time lab: a kind above its usual numbers lays fewer; a clutch can come to nothing)
   // (its kind counted as it stands now, with the eggs already lying in its nests: never more eggs than would take it past the
   // point where the brake stops all laying)
-  let crowd = 1, room = 1e9;
+  let crowd = 1, room = 1e9, rF = 0, rM = 0;
   // (round two, "The old make room": an animal in the last quarter of its life is not counted, so the young that will replace the
   // old hatch while the old are still about: a kind that sits at its brake gets young every few seasons, not all at once when a
   // whole age group dies off, and never ages out all of one sex together)
-  if (T.handCrowd > 0 && sim.usualN) { let cnt = 0; const tk = sim.tick; for (const b of sim.animals) if (b.k === a.k && b.alive && !(T.crowdOld > 0 && b.grow >= 1 && tk - b.born > 0.75 * b.lifeSteps)) cnt++; for (const q of sim.nests) if (q.alive && q.k === a.k) cnt += q.n;
-    const u = sim.usualN[a.k]; crowd = Math.max(0, 1 - T.handCrowd * Math.max(0, cnt / u - 1)); room = Math.max(0, Math.floor(u * (1 + 1 / T.handCrowd) - cnt)); }
+  // (ROUND THREE, the game's maker: "no mating or egg hatching if the population is at maximum. And more eggs if the population is
+  // lower than the desired amount." With "Each sex its own half": each sex counted against half the kind's maximum, young and eggs
+  // too, and the eggs laid are of the sex with room, so a kind at its maximum with its males gone still lays males)
+  if (T.handCrowd > 0 && sim.usualN) { const C = crowdOf(sim, a.k), u = sim.usualN[a.k]; crowd = Math.max(0, 1 - T.handCrowd * Math.max(0, C.cnt / u - 1)); room = Math.max(0, Math.floor(C.most - C.cnt));
+    if (T.crowdSex > 0) { rF = Math.max(0, Math.floor(C.most / 2 - C.cF)); rM = Math.max(0, Math.floor(C.most / 2 - C.cM)); room = rF + rM; crowd = 1; } }
   const c = clutchOf(a.adult, a.g, T), can = Math.min(c.food, a.energy * 0.6), n = Math.min(room, Math.max(crowd < 1 ? 0 : 1, Math.round(c.n * can / c.food * (T.handEggs > 0 ? 1 + T.handEggs * sim.few[a.k] : 1) * crowd)));
   // (round two: she pays for the eggs she lays, each its share of the clutch: a clutch cut short by "Many means fewer eggs" costs her less)
   a.energy -= T.payLaid > 0 ? Math.min(can, c.food * n / c.n) : can; a.gravid = 0;
   if (n < 1) { a.mate = null; sim.tally[a.k].crowdNoClutch = (sim.tally[a.k].crowdNoClutch || 0) + 1; return; }
-  const nest = { x: a.x, y: a.y, cell: a.cell, bank: a.bank, lin: a.lin, k: a.k, n, each: c.each, momG: a.g, dadG: a.mate ? a.mate.g : a.g, mom: a, mother: a, momId: a.id, dadId: a.mate ? a.mate.id : 0,
+  // (round three: each egg's sex chosen as it is laid, to the sex with the more room; a tie a coin toss)
+  let sexes = null; if (T.crowdSex > 0 && T.handCrowd > 0 && sim.usualN) { sexes = []; for (let i = 0; i < n; i++) { const f = rF > rM || (rF === rM && sim.rng.next() < 0.5); sexes.push(f ? 1 : 0); if (f) rF--; else rM--; } }
+  if (sim.roomNow) sim.roomNow[a.k] = Math.max(0, sim.roomNow[a.k] - n + 1);   // (her place was kept for her from her mating: see mateWith)
+  const nest = { sexes, x: a.x, y: a.y, cell: a.cell, bank: a.bank, lin: a.lin, k: a.k, n, each: c.each, momG: a.g, dadG: a.mate ? a.mate.g : a.g, mom: a, mother: a, momId: a.id, dadId: a.mate ? a.mate.id : 0,
     laid: sim.tick, hatchAt: sim.tick + Math.round(T.incubateYears * TPY), lossAt: sim.tick + Math.round(TPY / 20), gen: a.gen + 1, alive: true, atGround };
   tell(sim, a, EV.LAID, n, atGround ? 1 : 0);
   a.mate = null; a.nest = nest; sim.nests.push(nest); sim.lines[a.lin].eggs += n; sim.tally[a.k].eggs += n; sim.tally[a.k].clutches++; if (atGround) sim.tally[a.k].nestsAtGround++;
@@ -1685,7 +1724,7 @@ function stepNests(sim) {
     if (tick >= nest.lossAt) {
       nest.lossAt += Math.round(TPY / 20);
       const guard = mom !== null && Math.abs(mom.x - nest.x) + Math.abs(mom.y - nest.y) < 90 ? T.guardBlock * mom.g[G.care] : 0, p = T.nestLoss / 20 * (1 - guard);
-      let left = 0; for (let k = 0; k < nest.n; k++) if (rng.next() >= p) left++;
+      let left = 0; for (let k = 0; k < nest.n; k++) if (rng.next() >= p) { if (nest.sexes) nest.sexes[left] = nest.sexes[k]; left++; }
       nest.n = left;
     }
     if (nest.n < 1) { nest.alive = false; if (mom !== null) mom.nest = null; dead++; continue; }
@@ -1693,6 +1732,7 @@ function stepNests(sim) {
       const G2 = sim.S.genetics, ln = sim.lines[nest.lin];
       for (let k = 0; k < nest.n; k++) {
         const a = makeAnimal(sim, nest.k, nest.lin, inherit(nest.momG, nest.dadG, rng, G2.mutation, G2.lookMutation), nest.x + (rng.next() - 0.5) * 8, nest.y + (rng.next() - 0.5) * 8, 0);
+        if (nest.sexes) a.sex = nest.sexes[k];
         a.gen = nest.gen; a.mom = nest.momId; a.dad = nest.dadId; a.mother = nest.mother; a.lastBred = -1e9; a.bornX = nest.x; a.bornY = nest.y; a.bornB = nest.bank; tell(sim, a, EV.BORN, 0, nest.atGround ? 1 : 0, nest.momId);
         if (mom !== null) { a.homeX = mom.homeX; a.homeY = mom.homeY; if (mom.careSteps > TPD) { a.momRef = mom; mom.dependents++; } if (T.familyYoung > 0) a.grp = mom.grp; }
         sim.animals.push(a);
