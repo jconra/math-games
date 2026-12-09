@@ -5,7 +5,7 @@
 //     meet they are pushed apart, the lighter moved more (each by the other's share of their two weights), so a walker that meets
 //     another slides past it or shoves it, by weight.
 //   - The island's trees and fallen boulders (the land file) are fixed circles a body cannot pass through; it slides along them.
-//     A trunk thin enough for its weight it walks through (saplings are nothing to a tyrant); boulders are always in the way.
+//     A trunk thin enough for its weight it walks through (saplings are nothing to a tyrant), and a rock small enough it steps over.
 //   - The way round: a path found on the land file's fine cells (about 4 m), for three sizes of body, with every cell that a
 //     trunk or a boulder leaves too narrow for that size closed (findFine, below: RMRF's path finder's rules, in typed arrays).
 
@@ -68,8 +68,10 @@ export function makeObstacles(L) {
 }
 // (the thickest trunk a body of `kg` walks straight through, in metres of radius: "Thin trunks" for a tonne, by weight to the third)
 export const trunkPass = (kg, T) => T.trunkPass * Math.cbrt(Math.max(0.05, kg) / 1000);
-// (does this obstacle stop a body of `kg`: every boulder; a trunk thicker than it can walk through)
-export const blocks = (O, i, kg, T) => O.kind[i] === 1 || O.r[i] > trunkPass(kg, T);
+// (the biggest rock, across, a body of `kg` steps over: "Rocks it steps over" for a tonne, by weight to the third)
+export const rockPass = (kg, T) => T.rockStep * Math.cbrt(Math.max(0.05, kg) / 1000);
+// (does this obstacle stop a body of `kg`: a boulder too big to step over; a trunk thicker than it can walk through)
+export const blocks = (O, i, kg, T) => O.kind[i] === 1 ? O.tall[i] > rockPass(kg, T) : O.r[i] > trunkPass(kg, T);
 
 // ---- the way round, on the fine cells ----
 // A* over a grid of `n` by `n` cells, eight ways, never cutting a corner, as RMRF's astarGrid does (its goalR, maxNodes and

@@ -1373,6 +1373,7 @@ function settle(sim, a) {
 function clearWay(w, a, tx, ty, d) { const n = Math.ceil(Math.min(d, 120) / 4), ux = (tx - a.x) / d, uy = (ty - a.y) / d; for (let k = 1; k <= n; k++) if (!w.canWalk(a.x + ux * k * 4, a.y + uy * k * 4, a)) return false;
   // (round two: on the island the fine cells say whether the trees and boulders leave its body room that way too)
   if (w.island && w.obstacles !== null) { const e = Math.min(d, 120); return w.clearLine(a.x, a.y, a.x + ux * e, a.y + uy * e, a.m); } return true; }
+function noWay(sim, a, tx, ty) { a.noWayT = sim.tick; a.noWayX = tx; a.noWayY = ty; a.noWayAx = a.x; a.noWayAy = a.y; a.route = null; }
 function goTo(sim, a, tx, ty, pace, dt) {
   const dx = tx - a.x, dy = ty - a.y, d = Math.sqrt(dx * dx + dy * dy);
   if (d < 1.5) { stop(a); a.route = null; return d; }
@@ -1383,11 +1384,13 @@ function goTo(sim, a, tx, ty, pace, dt) {
   const w = sim.world;
   if (w.island && !a.flies) {
     if (a.route !== null && (Math.abs(a.routeX - tx) > 15 || Math.abs(a.routeY - ty) > 15)) a.route = null;
+    // (round two: where it has just found there is no way, from where it stands, it does not search again for a while)
+    if (a.route === null && sim.tick - a.noWayT < ST(12) && Math.abs(a.noWayX - tx) + Math.abs(a.noWayY - ty) < 10 && Math.abs(a.noWayAx - a.x) + Math.abs(a.noWayAy - a.y) < 5) { stop(a); return -1; }
     if (a.route === null && !clearWay(w, a, tx, ty, d)) { a.route = w.findPath(a.x, a.y, tx, ty, a.m) || []; a.routeX = tx; a.routeY = ty; a.routeK = 0; sim.paths = (sim.paths || 0) + 1; }
-    if (a.route !== null && a.route.length === 0) { stop(a); return 0; }   // (nowhere to go from here that way: it thinks again)
+    if (a.route !== null && a.route.length === 0) { noWay(sim, a, tx, ty); stop(a); return -1; }   // (nowhere to go from here that way: it thinks again)
     if (a.route !== null && a.route.length) {
       const R = a.route; while (a.routeK < R.length && Math.hypot(R[a.routeK][0] - a.x, R[a.routeK][1] - a.y) < 6) a.routeK++;
-      if (a.routeK >= R.length) { const reached = R.reached; a.route = null; if (!reached) { stop(a); return 0; } }
+      if (a.routeK >= R.length) { const reached = R.reached; a.route = null; if (!reached) { noWay(sim, a, tx, ty); stop(a); return -1; } }
       else { const p = R[a.routeK], pd = Math.hypot(p[0] - a.x, p[1] - a.y), x0 = a.x, y0 = a.y; steer(sim, a, Math.atan2(p[1] - a.y, p[0] - a.x), pace, Math.min(d, pd + 4), dt);
         // (stuck on its way: after a few steps that got it nowhere it finds its way again from where it is, and then thinks again)
         if (Math.hypot(a.x - x0, a.y - y0) < 0.05 * a.walk * dt) { if (++a.stuckN >= 4) { a.stuckN = 0; a.route = null; a.thinkAt = sim.tick; } } else a.stuckN = 0;
@@ -1425,7 +1428,10 @@ function act(sim, a, dt) {
       break;
     case TO_FOOD: {
       const d = goTo(sim, a, a.tx, a.ty, a.pace, dt);
-      if (a.food !== null) { if (a.food.meat !== undefined && d < a.reachD + 4) a.state = FEED; else if (a.food.n !== undefined && d < a.reachD + 3) raidNest(sim, a, a.food, dt); }
+      // (round two: -1 from goTo is "no way there from here", never "arrived": round one's hunters fed on carcasses they could not reach)
+      // (and a carcass it has no way to reach is left alone for half a day, rather than sought again and again from where it stands)
+      if (a.food !== null && d < 0 && a.food.meat !== undefined) { a.shunC = a.food; a.shunCT = tick + TPD / 2; a.thinkAt = tick; }
+      if (a.food !== null && d >= 0) { if (a.food.meat !== undefined && d < a.reachD + 4) a.state = FEED; else if (a.food.n !== undefined && d < a.reachD + 3) raidNest(sim, a, a.food, dt); }
       if (d < 3) a.thinkAt = tick;
       break;
     }
@@ -1433,7 +1439,7 @@ function act(sim, a, dt) {
     case COURT: {
       const m = a.target; if (m === null || !m.alive) { a.thinkAt = tick; break; }
       if (m.state === SHOW || m.state === BOUT) { stop(a); break; }   // (she waits while he is in a contest)
-      if (goTo(sim, a, m.x, m.y, a.pace, dt) < a.reachD + m.reachD) mateWith(sim, a, m);
+      { const g = goTo(sim, a, m.x, m.y, a.pace, dt); if (g < 0) { a.thinkAt = tick; break; } if (g < a.reachD + m.reachD) mateWith(sim, a, m); }
       break;
     }
     case FLEE: {
@@ -1495,7 +1501,7 @@ function act(sim, a, dt) {
     case RIVAL: {
       const p = a.target; if (p === null || !p.alive) { a.thinkAt = tick; break; }
       if (T.rivalBlows > 0 && p.state === FLEE && p.threat === a) { a.thinkAt = tick; break; }   // (it is already giving way)
-      if (goTo(sim, a, p.x, p.y, a.pace, dt) < a.reachD + p.reachD) contest(sim, a, p);
+      { const g = goTo(sim, a, p.x, p.y, a.pace, dt); if (g >= 0 && g < a.reachD + p.reachD) contest(sim, a, p); else if (g < 0) a.thinkAt = tick; }
       break;
     }
     case SHOW: case BOUT: {
@@ -1515,10 +1521,10 @@ function act(sim, a, dt) {
     // (and with the food comes its water: meat from a hunter, plants from a plant eater)
     const wet = (m.eats & B_MEAT) !== 0 ? wetMeat : WET[0]; if (wet > 0 && a.water < 1) { a.water += t / a.restSec * a.wSec * wet; if (a.water > 1) a.water = 1; } } }
 }
-// (round two, "Raptors dodge": the chance a blow from a big plant eater `a` misses `b`: only when `b` is the one going for `a`
-// (stalking, chasing or fighting it), weighs under a quarter of it, and is quicker on its feet; all of "Raptors dodge" once it is
+// (round two, "Raptors dodge": the chance a blow from a big plant eater `a` misses `b`: only when `b` is a hunter going for `a`
+// (stalking, chasing or fighting it) or backing off from it after a blow, weighs under a quarter of it, and is quicker on its feet; all of "Raptors dodge" once it is
 // twice as fast. A hunter's bite is not dodged: a pack taking down a tyrant is as before)
-export const dodgeOf = (T, b, a) => T.dodge > 0 && (a.eats & B_MEAT) === 0 && b.target === a && (b.state === STALK || b.state === CHASE || b.state === FIGHT) && b.m < a.m * 0.25 && b.vtop > a.vtop ? T.dodge * Math.min(1, b.vtop / a.vtop - 1) : 0;
+export const dodgeOf = (T, b, a) => T.dodge > 0 && (a.eats & B_MEAT) === 0 && ((b.target === a && (b.state === STALK || b.state === CHASE || b.state === FIGHT)) || (b.state === FLEE && b.threat === a && (b.eats & B_MEAT) !== 0)) && b.m < a.m * 0.25 && b.vtop > a.vtop ? T.dodge * Math.min(1, b.vtop / a.vtop - 1) : 0;
 // (filled in by health.js: what sharing water and carcasses passes on)
 let drinkAt = () => {}, feedAt = () => {}, onBlow = () => {}, dailyHealth = () => {}, lifeHealth = () => {};
 export function hookHealth(h) { drinkAt = h.drinkAt; feedAt = h.feedAt; onBlow = h.onBlow; dailyHealth = h.daily; lifeHealth = h.lifeDay; }

@@ -73,6 +73,8 @@ export class Animal {
     this.rouseT = -1e9; this.rouser = null;
     // (round two: its body, a capsule (physics.js): half its straight part and its radius, metres)
     this.bodyS = 0; this.bodyR = 0;
+    // (round two: where it last found no way to, from where, and when)
+    this.noWayT = -1e9; this.noWayX = 0; this.noWayY = 0; this.noWayAx = 0; this.noWayAy = 0;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
