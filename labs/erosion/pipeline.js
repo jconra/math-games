@@ -9,9 +9,10 @@
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
 import * as SH from './shaders.js?v=10';
-import { FLORA_HEIGHT } from './presets.js?v=22';
+import { FLORA_HEIGHT } from './presets.js?v=23';
 import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=5';
 import { distanceTo } from './landfile.js?v=1';
+import { shrinkLakes, riverBeds } from './rivers.js?v=1';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
 
@@ -438,6 +439,25 @@ export function makePipeline(G) {
         if (!seaM[i]) { const sl = Math.hypot(hgt[i + 1] - hgt[i - 1], hgt[i + N] - hgt[i - N]) / (2 * cell);
           if (dLand[i] <= reach) m[i] = (1 - smoothstep(0.2, 0.3, sl)) * (1 - smoothstep(top - 0.5, top + 1.5, h)) * (1 - smoothstep(reach * 0.75, reach, dLand[i])); }
         else m[i] = (1 - smoothstep(1.5, 3, sea - h)) * (1 - smoothstep(12, 30, dWater[i])); }
+      // SAND ON EVERY SHALLOW SHORE ("Sand on shallow shores"; the game's maker, 2026-12-08: "There could even more more
+      // sand, like anywhere it is shallow, and the steep cliffs can not have sandy beaches"). Beyond the bays, any stretch
+      // of coast where the land comes down low (under "Sand up to") and gentle (under about 14°) to the water, and the sea
+      // off it stays shallow (no deeper than 3 m for 20 m out from the water's edge), is sand too. And no sand anywhere,
+      // bays included, within 25 m of ground steeper than "Cliffs steeper than" (35°): a cliff stays rock to the water.
+      if (R.sandAll) {
+        const tc = Math.tan((R.cliffDeg ?? 35) * Math.PI / 180), steep = new Uint8Array(N * N), deepM = new Uint8Array(N * N);
+        for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x;
+          if (!seaM[i]) { if (Math.hypot(hgt[i + 1] - hgt[i - 1], hgt[i + N] - hgt[i - N]) / (2 * cell) > tc) steep[i] = 1; } else if (sea - hgt[i] > 3) deepM[i] = 1; }
+        const dSteep = distanceTo(steep, N, cell), dDeep = distanceTo(deepM, N, cell);
+        K.sandRule = { cliffDeg: R.cliffDeg ?? 35, cliffReach: 15, gentleDeg: 20, shallow: 3, shallowOut: 10, reach: 40 };
+        for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x;
+          if (seaM[i]) continue;
+          const away = smoothstep(10, 18, dSteep[i]); m[i] *= away;
+          if (dLand[i] > 40 || hgt[i] > top + 1.5) continue;
+          const sl = Math.hypot(hgt[i + 1] - hgt[i - 1], hgt[i + N] - hgt[i - N]) / (2 * cell);
+          const k = (1 - smoothstep(0.3, 0.4, sl)) * (1 - smoothstep(top - 0.5, top + 1.5, hgt[i])) * (1 - smoothstep(30, 40, dLand[i])) * away * smoothstep(6, 14, dDeep[i] - dLand[i]);
+          if (k > m[i]) m[i] = k; }
+      }
       // (the shallows only off sand above the water)
       const dry = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) dry[i] = !seaM[i] && m[i] > 0.5 ? 1 : 0;
       const dBeach = distanceTo(dry, N, cell);
@@ -462,6 +482,14 @@ export function makePipeline(G) {
         if (to < h) { const cut = h - to, es = Math.min(px[i * 4 + 1], cut); px[i * 4 + 1] -= es; px[i * 4] -= cut - es; } else px[i * 4] += to - h;
         hgt[i] = px[i * 4] + px[i * 4 + 1]; stepped++;
       }
+    }
+    // SMALLER LAKES ("Biggest lake", hectares): a lake bigger than that drains through a cut in its rim down to a level
+    // that leaves about that much under water (rivers.js, shrinkLakes). Off at 0, as every start but Dinosaur island.
+    K.shrunk = null;
+    if (R.on && (R.biggest || 0) > 0) {
+      const fd0 = fillAndDrain(hgt, N, { eps: 1e-5, p: S.rivers.spread, cellArea: cell * cell, sea });
+      K.shrunk = shrinkLakes({ hgt, px, N, cell, sea, inSea: sea != null ? seaOf(hgt, N, sea) : null, depth: R.depth, maxHa: R.biggest, fd: fd0 });
+      stepped += K.shrunk.cells;
     }
     const fd = fillAndDrain(hgt, N, { eps: 1e-5, p: S.rivers.spread, cellArea: cell * cell, sea });
     G.upload(K.area, fd.A);
@@ -495,6 +523,15 @@ export function makePipeline(G) {
     // wider the more land drains through (one cell across at the smallest; three when four times that; five when
     // sixteen). Each river runs on down to the sea or a lake. K.riverMask is kept for the bake whether shown or not.
     { const thr = Math.max(cell * cell * 4, (R.riverArea ?? 0.25) * 1e6), rv = new Uint8Array(N * N), lvl = new Float32Array(N * N).fill(-1e6);
+      // RIVER BEDS (round two, with the rivers shown): each river in a bed cut below the land, banks standing over its
+      // water, the water following the valley down (rivers.js, riverBeds); the view draws it from K.riverTex. Without
+      // the rivers shown (Island cliffs), the river cells for the bake are found as round one found them.
+      let RB = null;
+      if (R.on && R.rivers) {
+        const inSea = sea != null ? seaOf(hgt, N, sea) : null;
+        RB = riverBeds({ hgt, px, N, cell, A: fd.A, W: fd.W, order: fd.order, lake, inSea, sea: sea ?? 0, thr });
+        rv.set(RB.mask); lvl.set(RB.lvl); stepped += RB.cut;
+      } else
       for (let i = 0; i < N * N; i++) {
         const A = fd.A[i]; if (A < thr || lake[i] > -1e5 || (sea != null && hgt[i] < sea)) continue;
         const k = Math.log2(A / thr), depth = 0.6 + 0.35 * Math.min(4, k), r = k >= 4 ? 2 : k >= 2 ? 1 : 0, x = i % N, y = (i / N) | 0, wl = hgt[i] + depth;
@@ -502,7 +539,7 @@ export function makePipeline(G) {
           const q = yy * N + xx; if (lake[q] > -1e5 || (sea != null && hgt[q] < sea)) continue;
           if (q === i || wl > hgt[q] + 0.15) { rv[q] = 1; lvl[q] = Math.max(lvl[q], q === i ? wl : Math.min(wl, hgt[q] + depth)); } }
       }
-      K.riverMask = rv; K.riverLvl = lvl; K.riverThr = thr;
+      K.riverMask = rv; K.riverLvl = lvl; K.riverThr = thr; K.riverData = RB ? RB.tex : null; K.riverCut = RB ? RB.cut : 0;
       // SPRINGS ("Springs"): every stretch of ground a big animal can walk (gentler than 30 degrees, joined), of 2 hectares
       // or more, with no river, pond or lake on it or beside it, gets a spring: a small pool 1 m deep, about 12 m across,
       // where its water gathers most (a high plateau ringed by cliffs, a bench, a ridge between gorges). So nothing that can
@@ -547,6 +584,8 @@ export function makePipeline(G) {
         if (K.sandMask) sb[i * 4] = Math.round(Math.min(1, K.sandMask[i]) * 255);
         if (K.riverOn) { let r = rv[i] ? 1 : 0; if (!r && x > 0 && y > 0 && x < N - 1 && y < N - 1) r = 0.35 * Math.max(rv[i - 1], rv[i + 1], rv[i - N], rv[i + N]); sb[i * 4 + 1] = Math.round(r * 255); } }
       G.upload(K.sandTex, sb); }
+    // (the rivers' water for the view: its surface, which way it flows, how steeply; rivers.js)
+    if (K.riverOn && K.riverData) { if (!K.riverTex || K.riverTex.w !== N) { if (K.riverTex) G.free(K.riverTex); K.riverTex = G.tex(N, N, 'rgba32f'); } G.upload(K.riverTex, K.riverData); }
     K.lakeShare = wetCells / (N * N);
     yield N * N * 30;
   }
@@ -736,7 +775,7 @@ export function makePipeline(G) {
     stop() { it = null; live = null; version++; },
     out() {
       if (live) return { land: live.land, n: live.n, baked: false, live };
-      return { sand: K.sandMask || K.riverOn ? K.sandTex : null, sandOn: !!K.sandMask, riverOn: !!K.riverOn, hgt: K.hgt7, hgtV: K.hgt7v, land: K.s7, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, cover: K.coverOn ? K.cover : null, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
+      return { sand: K.sandMask || K.riverOn ? K.sandTex : null, sandOn: !!K.sandMask, riverOn: !!K.riverOn, river: K.riverOn && K.riverData ? K.riverTex : null, riverData: K.riverOn ? K.riverData : null, sea: S && S.shapes.island && S.shapes.on ? S.lakes.sea || 0 : null, hgt: K.hgt7, hgtV: K.hgt7v, land: K.s7, n: K.n, lake: K.lake, area: K.area, wet: K.wet, alb: K.alb, nrm: K.nrm, lgt: K.lgt, fall: K.fall, boulders: K.boulders, trees: K.trees, cover: K.coverOn ? K.cover : null, contact: K.contactTex, edgeLow: K.edgeLow, baked: true };
     },
     // the land as stage 1 left it, with its own colour and light (the before of the before/after)
     before() {

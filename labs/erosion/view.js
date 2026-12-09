@@ -5,6 +5,7 @@
 // current stage holds (its own quick colour and light), then with the baked colour and light when it is done.
 import { HEADER } from './gpu.js';
 import { NOISE } from './shaders.js?v=10';
+import { makeRiverWater } from './water.js?v=1';
 import { GRASS_PATCH, GRASS_HUE, GRASS_MIX, grassRings, grassReach, GRASS_TINT_GOLD, GRASS_TINT_GREEN, GRASS_GROUND_GOLD, GRASS_GROUND_GREEN } from './grass.js?v=2';
 
 export const VIEWS = ['Shaded', 'Albedo', 'Height', 'Slope', 'Rivers', 'Light'];
@@ -39,7 +40,7 @@ void main() {
 const landFS = (albedo, more = '') => HEADER + NOISE + `
 uniform sampler2D uLand, uAlb, uNrm, uLgt, uArea, uWet, uLutC, uLutH, uRockf, uContact; uniform vec2 uLutZ;
 uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, uHmax, uCellArea, uJoints, uJointSize, uFaceBands, uBlocks, uExposure, uCapZ, uMist, uMistTop, uWarm, uSoftLines, uSideTex, uSat; uniform uint uRockSeed; uniform vec3 uSun, uEye, uSky, uHaze, uSunCol;${more}
-uniform sampler2D uSand; uniform float uSandOn, uSandSea, uRiverOn;
+uniform sampler2D uSand, uRiv; uniform float uSandOn, uSandSea, uRiverOn, uRivOn;
 in vec2 vUv; in float vH; in float vWater; in vec3 vPos;
 out vec4 o;
 // (green that lies over the rock, laid on after the faces have taken their bands' colour: how much, and what colour)
@@ -196,6 +197,20 @@ ${albedo}
       nrm = normalize(nrm + k * vec3(g1 * 0.05 + g2 * 0.04 + rd.x * rip * 0.09, 0.0, g2 * 0.05 - g1 * 0.03 + rd.y * rip * 0.09));
     }
   }
+  // RIVER BEDS AND WET BANKS (round two, Lakes: "Rivers as water"; the water itself is drawn over this as its own
+  // surface, water.js): under the river's water its bed, dark gravel and mud; out of it the ground wet and dark a little
+  // way up the bank, raggedly, as far as splashes and the water's rise reach
+  if (uRivOn > 0.5 && uBaked == 1) {
+    vec2 q = vUv * float(n) - 0.5; ivec2 b = ivec2(floor(q)); vec2 f = q - floor(q); float ws = 0.0, wl = 0.0;
+    for (int k = 0; k < 4; k++) { ivec2 o2 = ivec2(k & 1, k >> 1); float r = texelFetch(uRiv, clamp(b + o2, ivec2(0), ivec2(n - 1)), 0).r;
+      float w = max((o2.x == 1 ? f.x : 1.0 - f.x) * (o2.y == 1 ? f.y : 1.0 - f.y), 1e-3); if (r > -500.0) { ws += w; wl += w * r; } }
+    if (ws > 0.0) {
+      float above = hz - wl / ws, rag = 0.5 + 0.5 * gnoise(P3.xz / 1.7, 871u);
+      float bedK = 1.0 - smoothstep(-0.08, 0.02, above), wetK = (1.0 - smoothstep(0.05, 0.35 + 0.5 * rag, above)) * (1.0 - bedK);
+      alb = mix(alb, alb * vec3(0.52, 0.50, 0.46), wetK * 0.9);
+      alb = mix(alb, mix(vec3(0.19, 0.17, 0.13), vec3(0.25, 0.22, 0.17), smoothstep(-0.4, 0.4, gnoise(P3.xz / 0.9, 872u))), bedK * 0.85);
+    }
+  }
   if (gMoss > 0.0) alb = mix(alb, gMossC, gMoss);
   // (the boulders' contact shade on the ground under and round them)
   if (uContactOn == 1 && uBaked == 1) { float cs = texture(uContact, vUv).r; sky *= 1.0 - 0.9 * cs; sun *= 1.0 - 0.5 * cs; }
@@ -234,6 +249,9 @@ ${albedo}
   if (vWater > 0.0 && uMode != 2 && uMode != 3) {
     float d = vWater;
     vec3 shallow = vec3(0.30, 0.55, 0.62), deep = vec3(0.05, 0.20, 0.38);
+    // (with the rivers drawn as their own water, round two: a pond or lake over the sea's level is fresh water, the
+    // rivers' dark green-brown, so no lake reads as an inlet of the sea)
+    if (uRivOn > 0.5 && vH + vWater > uSandSea + 0.3) { shallow = vec3(0.20, 0.30, 0.25); deep = vec3(0.04, 0.11, 0.11); }
     vec3 wc = mix(shallow, deep, smoothstep(0.0, 12.0, d));
     vec3 v = normalize(uEye - vPos), hv = normalize(v + normalize(uSun));
     float spec = pow(max(hv.y, 0.0), 120.0) * 0.8;
@@ -244,8 +262,11 @@ ${albedo}
   // RIVERS PAINTED (Lakes: "Rivers as water"): running water drawn over the river's bed, following the ground down the
   // slopes (never a flat sheet raised over it): stream water darker and browner than the lakes', the sky in it at a low
   // angle, the sun's glint off fine ripples, soft at the banks; white where it falls down a steep face
+  // (with the rivers drawn as their own water, round two, only the falls down steep faces are still painted on the rock
+  // as well, white with streaks: up close the rough rock stands in front of the falling water's own sheet)
   if (uRiverOn > 0.5 && uBaked == 1 && uMode != 2 && uMode != 3) {
-    float rv = smoothstep(0.2, 0.7, texture(uSand, vUv).g);
+    float rv = smoothstep(0.2, 0.7, texture(uSand, vUv).g) * (uRivOn > 0.5 ? smoothstep(0.7, 0.45, ny) : 1.0);
+    if (uRivOn > 0.5) rv *= 0.75 + 0.25 * gnoise(vec2((P3.x + P3.z) * 0.6, P3.y * 0.15), 643u);
     if (rv > 0.0) {
       vec3 v = normalize(uEye - vPos), rn = normalize(vec3(gnoise(P3.xz / 1.3, 641u) * 0.08, 1.0, gnoise(P3.xz / 1.3 + 9.1, 642u) * 0.08) * (1.0 - smoothstep(0.1, 0.6, fp)) + vec3(0.0, 1e-3, 0.0));
       vec3 hv = normalize(v + normalize(uSun)); float spec = pow(max(dot(hv, rn), 0.0), 90.0) * 0.6 * sun;
@@ -989,7 +1010,7 @@ export function makeView(G) {
     if (key !== skyKey) pendingSky = true;
     return skyBake;
   }
-  let pendingSky = false;
+  let pendingSky = false, riverWater = null, waterStats = { on: false, drawn: 0 };
   function render(o) {
     const d = o.out; if (!d || !d.land) return;
     const n = d.n, m = Math.min(n, o.meshMax || 1024) + 1;
@@ -1017,7 +1038,7 @@ export function makeView(G) {
     const roughOn = !!(d.baked && d.hgt && (o.rough || 0) > 0 && (o.hard || 0) > 0);
     const landU = { uWallLight: o.snap || 0, uMoss: d.cover ? o.moss || 0 : 0, uCover: d.cover || dummy, uSlopeBeds: o.slopeBeds || 0, uBedUneven: o.bedUneven || 0, uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uContrast: o.contrast || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
       uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
-      uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1, uSand: d.sand || dummy, uSandOn: d.sand && d.baked && d.sandOn ? 1 : 0, uRiverOn: d.sand && d.baked && d.riverOn ? 1 : 0, uSandSea: o.sea ?? 0,
+      uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1, uSand: d.sand || dummy, uSandOn: d.sand && d.baked && d.sandOn ? 1 : 0, uRiverOn: d.sand && d.baked && d.riverOn ? 1 : 0, uRiv: d.river || dummy, uRivOn: d.river && d.baked ? 1 : 0, uSandSea: o.sea ?? 0,
       uLutZ: o.lutZ, uSnap: o.snap || 0, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
       uCellArea: (o.L / n) ** 2, uSun: sun, uEye: o.cam.eye, uSky: skyC };
     if (c4) Object.assign(landU, { uHgt: { t: heights(d) }, uHorizon: { t: horTex || heights(d) }, uCloudSh: { t: SK ? SK.shadow : heights(d) }, uSunShadow: c4.sunShadow || 0, uDeepShade: c4.deepShade || 0, uBounce: c4.bounce || 0,
@@ -1113,9 +1134,17 @@ export function makeView(G) {
       for (const sh of tshapes) if (sh.count) { gl.bindVertexArray(sh.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, sh.verts, sh.count); }
       gl.bindVertexArray(null);
     }
+    // the rivers' water (round two of the dinosaur island): its own surface over the land's grid, after everything solid
+    waterStats = { on: !!(d.river && d.baked), drawn: 0 };
+    if (d.river && d.baked) {
+      if (!riverWater) riverWater = makeRiverWater(G, setU);
+      gl.bindVertexArray(G.vao);
+      waterStats.drawn = riverWater(d, o, m);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); gl.bindVertexArray(null);
+    }
     gl.disable(gl.DEPTH_TEST);
   }
-  return { render, boulders, trees, rough: () => roughStats, flora: () => floraStats, sky: () => ({ ...skyStats, pending: pendingSky || skyStats.loading }) };
+  return { render, boulders, trees, water: () => waterStats, rough: () => roughStats, flora: () => floraStats, sky: () => ({ ...skyStats, pending: pendingSky || skyStats.loading }) };
 }
 
 // ---- small matrix helpers (column-major, as WebGL wants) ----

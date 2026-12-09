@@ -530,3 +530,66 @@ test('island 1: Dinosaur island beside Island cliffs; its controls off in every 
   assert.equal(beachWeight(C, 1500, 0), 0);
   assert.equal(typeof SH.BASE_BEACH, 'string'); assert.equal(typeof SH.COLOUR_SAND, 'string'); assert.ok(!SH.BASE_COAST.includes('uBeaches') && !SH.COLOUR.includes('cSand'));
 });
+
+test('island 2: the game\'s maker\'s river numbers, three beaches, smaller lakes and sand on shallow shores, on Dinosaur island only', () => {
+  const I = settingsFor('dino-island'), C = settingsFor('island-cliffs');
+  assert.equal(I.lakes.riverArea, 0.02); assert.equal(I.rivers.time, 3.5); assert.equal(I.shapes.beaches, 3); assert.ok(I.lakes.biggest > 0); assert.equal(I.lakes.sandAll, true);
+  assert.equal(C.rivers.time, 7); assert.equal(C.lakes.riverArea, 0.25);
+  assert.equal(DEFAULTS.lakes.biggest, 0); assert.equal(DEFAULTS.lakes.sandAll, false);
+  for (const p of PRESETS) { if (p.id === 'dino-island') continue; const S = settingsFor(p.id); assert.equal(S.lakes.biggest, 0, p.id); assert.equal(S.lakes.sandAll, false, p.id); }
+});
+
+test('island 2: a lake too big drains through a cut in its rim down to about the biggest size; a small one is left alone', async () => {
+  const { shrinkLakes } = await import('../rivers.js');
+  // a round bowl 600 m across, 12 m deep, its rim lowest toward +x, on land falling away outside; and a small pond
+  const N = 96, cell = 10, h = new Float32Array(N * N), px = new Float32Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x - 40, y - 48) * cell, rp = Math.hypot(x - 82, y - 20) * cell;
+    let v = 40 - 0.05 * x * cell + (r < 300 ? -12 * (1 - (r / 300) ** 2) : 0) + 4 * Math.exp(-(((r - 320) / 40) ** 2)) * (x < 40 ? 1.5 : 1);
+    if (rp < 40) v -= 3 * (1 - rp / 40); h[y * N + x] = v; }
+  for (let i = 0; i < N * N; i++) { px[i * 4] = h[i]; }
+  const lakeCells = (hh) => { const fd = fillAndDrain(hh, N, { eps: 1e-5, cellArea: cell * cell }); let a = 0, b = 0; for (let i = 0; i < N * N; i++) if (fd.W[i] > hh[i] + 0.5) { const x = i % N; if (x < 75) a++; else b++; } return [a, b, fd]; };
+  const [big0, small0, fd] = lakeCells(h);
+  assert.ok(big0 * cell * cell / 1e4 > 6, 'the bowl holds a lake over 6 ha: ' + big0);
+  const r = shrinkLakes({ hgt: h, px, N, cell, depth: 1, maxHa: 3, fd });
+  assert.equal(r.lowered, 1);
+  const [big1, small1] = lakeCells(h);
+  assert.ok(big1 * cell * cell / 1e4 <= 3 * 1.5, 'about 3 ha left: ' + (big1 * cell * cell / 1e4).toFixed(1) + ' ha');
+  assert.ok(big1 > 0, 'the lake shrinks but stays');
+  assert.equal(small1, small0, 'the small pond is left as it was');
+  for (let i = 0; i < N * N; i++) assert.ok(Math.abs(px[i * 4] + px[i * 4 + 1] - h[i]) < 1e-3, 'the land kept in step');
+});
+
+test('island 2: river beds: cut below the land, water over the bed, never running uphill, coming into a lake level with it', async () => {
+  const { riverBeds } = await import('../rivers.js');
+  // a valley falling 2 in 100 toward -x, into a lake at the low end
+  const N = 80, cell = 4, h = new Float32Array(N * N), px = new Float32Array(N * N * 4), lake = new Float32Array(N * N).fill(-1e6);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) h[y * N + x] = 0.02 * x * cell + 0.1 * Math.abs(y - 40) * cell + 3;
+  for (let y = 30; y < 50; y++) for (let x = 0; x < 6; x++) { h[y * N + x] = 2; lake[y * N + x] = 3.3; }
+  const h0 = Float32Array.from(h); for (let i = 0; i < N * N; i++) px[i * 4] = h[i];
+  const fd = fillAndDrain(h, N, { eps: 1e-5, cellArea: cell * cell });
+  const R = riverBeds({ hgt: h, px, N, cell, A: fd.A, W: fd.W, order: fd.order, lake, thr: 400, sea: 0 });
+  let n = 0, cut = 0;
+  for (let i = 0; i < N * N; i++) { if (!R.mask[i]) continue; n++; assert.ok(R.lvl[i] > h[i], 'water over the bed'); if (h[i] < h0[i] - 0.3) cut++; }
+  assert.ok(n > 40, n + ' river cells'); assert.ok(cut > n * 0.5, 'the bed cut below the land: ' + cut);
+  // along the valley's floor the water only falls toward the lake, and where it meets the lake it is at the lake's level
+  let prev = Infinity; for (let x = N - 1; x >= 6; x--) { const c = 40 * N + x; if (!R.mask[c]) continue; assert.ok(R.lvl[c] <= prev + 1e-4, 'no rise at x ' + x); prev = R.lvl[c]; }
+  assert.ok(Math.abs(R.lvl[40 * N + 6] - 3.3) < 0.05, 'level with the lake where it comes in: ' + R.lvl[40 * N + 6]);
+  // the view's picture: the surface on the river and two cells round it, a flow direction of length 1 pointing to the lake
+  const c = 40 * N + 40; assert.ok(R.tex[c * 4] > -500); assert.ok(Math.abs(Math.hypot(R.tex[c * 4 + 1], R.tex[c * 4 + 2]) - 1) < 1e-3); assert.ok(R.tex[c * 4 + 1] < -0.5, 'flows toward -x');
+  assert.ok(R.tex[(40 + 2) * N * 4 + 40 * 4] > -500 || R.mask[(40 + 2) * N + 40], 'the band round it'); assert.equal(R.tex[10 * N * 4 + 40 * 4], -1000, 'none far off');
+});
+
+test('island 2: the rivers\' water picture is the Water Wheel Lab\'s, and the water shaders are there', async () => {
+  const W = await import('../water.js');
+  const p = W.paintWater(); assert.equal(p.w, 1024); assert.equal(p.h, 256); assert.equal(p.data.length, 1024 * 256 * 4);
+  const tile = (t) => { let s = 0; for (let y = 0; y < 256; y += 8) for (let x = 0; x < 256; x += 8) s += p.data[(y * 1024 + t * 256 + x) * 4 + 1]; return s; };
+  assert.notEqual(tile(0), tile(1)); assert.notEqual(tile(1), tile(2));
+  assert.ok(W.RIVER_VS.includes('uRiv') && W.RIVER_FS.includes('skyAt') && W.RIVER_FS.includes('uTime'));
+});
+
+test('island 2: only the grid squares with river water in or round them are drawn', async () => {
+  const { riverQuads } = await import('../water.js');
+  const n = 8, d = new Float32Array(n * n * 4).fill(-1000); d[(3 * n + 4) * 4] = 5; d[(3 * n + 5) * 4] = 4.9;
+  const q = riverQuads(d, n, n + 1); assert.equal(q.length, 12, 'two squares, two triangles each');
+  const q2 = riverQuads(d, n, n / 2 + 1); assert.equal(q2.length, 6, 'a coarser grid: the one square over both cells');
+});
