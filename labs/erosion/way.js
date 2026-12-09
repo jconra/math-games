@@ -183,8 +183,9 @@ export function keepWay(px, n, world, w, { slope = 26, half = 7, side = 30, seed
   const prof = new Float32Array(WAY_N), wid = new Float32Array(WAY_N).fill(half);
   for (let i = 0; i < WAY_N; i++) { const q = i / (WAY_N - 1) * K, k = Math.min(K - 1, Math.floor(q)), u = q - k; prof[i] = f.z[k] * (1 - u) + f.z[k + 1] * u; }
   let deep = 0, fill = 0; for (let k = 0; k <= K; k++) { deep = Math.max(deep, g[0][k] - f.z[k]); fill = Math.max(fill, f.z[k] - g[0][k]); }
-  // (a bed of loose stones and gravel 1.5 m deep on it, where plants can root and the stream's water keeps them green)
-  return layWay(px, n, world, { A: w.A, B: w.B, bend: w.bend, wig: w.wig, pts: w.pts, cum: w.cum, len, prof, half: wid, deep, fill, wall: Math.tan(side * D2R), bed: 1.5, smooth: true }, seed);
+  // (the ground as it lies, so plants grow on it as on the ground round it: a bed of loose gravel laid on it drew as bare
+  // brown blocks from the air)
+  return layWay(px, n, world, { A: w.A, B: w.B, bend: w.bend, wig: w.wig, pts: w.pts, cum: w.cum, len, prof, half: wid, deep, fill, wall: Math.tan(side * D2R), bed: 0, smooth: true }, seed);
 }
 // THE PIECES KEPT JOINED (the Lakes stage, on the finished land, after keepWay): the rain and the crumbling can still
 // break a narrow neck the ways and the land's own slopes left between two stretches (a rill across it, a slip of rubble).
