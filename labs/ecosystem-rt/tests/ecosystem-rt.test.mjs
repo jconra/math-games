@@ -195,8 +195,8 @@ test('round two: clutches from real numbers by body size; hunters burn less (a t
   assert.ok(eggs('raptor') >= 8 && eggs('raptor') <= 14, 'a raptor lays ' + eggs('raptor'));
   assert.ok(eggs('tyrant') >= 15 && eggs('tyrant') <= 22 && eggs('tyrant') > eggs('raptor'), 'a tyrant lays ' + eggs('tyrant'));
   const g = genesOf(SPECIES[kindIndex('tyrant')]), kg = C.adultMass(g, T), meat = C.restFoodOf(kg, g, T, true) / (T.meatValue * C.PLANT_KCAL * 0.8);
-  // (round three: "Food at rest" 70 by default, so a tyrant eats about 39 kg; at round two's 45 about 25)
-  assert.ok(meat > 33 && meat < 45, 'a tyrant at rest eats ' + meat.toFixed(1) + ' kg of meat a day');
+  // (round three: "Food at rest" 55 by default, so a tyrant eats about 31 kg; at round two's 45 about 25)
+  assert.ok(meat > 27 && meat < 35, 'a tyrant at rest eats ' + meat.toFixed(1) + ' kg of meat a day');
   const T45 = C.tableWith({ restFood: 45 }), m45 = C.restFoodOf(kg, g, T45, true) / (T45.meatValue * C.PLANT_KCAL * 0.8); assert.ok(m45 > 21 && m45 < 29, 'at 45, ' + m45.toFixed(1) + ' kg');
   assert.ok(Math.abs(C.restFoodOf(kg, g, T, true) / C.restFoodOf(kg, g, T, false) - T.restMeat) < 1e-9);
 });
