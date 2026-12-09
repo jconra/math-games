@@ -1289,11 +1289,13 @@ function warnedNear(sim, a) {
 
 // ---------------------------------------------------------------- doing it ----
 function stop(a) { a.v = 0; a.vx = 0; a.vy = 0; }
+// (round three: it turns where it stands to face `h`, unless that would swing its body into a trunk or boulder it is clear of now)
+function turnTo(sim, a, h) { const O = sim.world.obstacles; if (O !== null && sim.T.trees > 0 && !a.flies && a.bodyS > 0.3 && PH.inObstacle(O, sim.T, a.x, a.y, h, a.bodyS, a.bodyR, a.m) && !PH.inObstacle(O, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m)) return; a.h = h; }
 // (turn to face a point: at once as before, or with "Blows by angle" as fast as its body turns; how far it still has to turn)
 function face(sim, a, dx, dy, dt = 0.5) {
   const want = Math.atan2(dy, dx); if (!(sim.T.angles > 0)) { a.h = want; return 0; }
   let dh = want - a.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; const tr = a.turn * 0.6 * dt;   // (a body standing its ground pivots slower than it turns on the move)
-  a.h += dh > tr ? tr : dh < -tr ? -tr : dh; return Math.abs(dh) > tr ? Math.abs(dh) - tr : 0;
+  turnTo(sim, a, a.h + (dh > tr ? tr : dh < -tr ? -tr : dh)); return Math.abs(dh) > tr ? Math.abs(dh) - tr : 0;
 }
 // (is b in a's front, within about fifty degrees of where a faces)
 function inFront(a, b) { let th = Math.atan2(b.y - a.y, b.x - a.x) - a.h; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI; return (th < 0 ? -th : th) < 0.87; }
@@ -1304,7 +1306,11 @@ function steer(sim, a, want, pace, most, dt) {
   const w = sim.world;
   let dh = want - a.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
   const tr = a.turn * (a.state === FLEE ? 2.2 : pace > 1.5 ? 1 : 1.7) * dt;   // (an animal running for its life spins round faster than one running something down)
-  a.h += dh > tr ? tr : dh < -tr ? -tr : dh;
+  const h0 = a.h; a.h += dh > tr ? tr : dh < -tr ? -tr : dh;
+  WAS_IN = w.obstacles !== null && sim.T.trees > 0 && !a.flies ? PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m) : true;
+  // (round three: a long body turning where it stands beside a trunk swings into it: it is pushed clear, or does not turn)
+  if (w.obstacles !== null && sim.T.trees > 0 && !a.flies && a.bodyS > 0.3 && Math.abs(a.h - h0) > 0.05 && PH.inObstacle(w.obstacles, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m) && !PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m)) {
+    nNB = 0; if (bump(sim, a, a.x, a.y, a.h) && !PH.inObstacle(w.obstacles, sim.T, BX, BY, a.h, a.bodyS, a.bodyR, a.m)) { a.x = BX; a.y = BY; } else a.h = h0; }
   let v = speedFor(sim, a, pace);
   if (sim.S.balance.refuges) v *= 1 - a.forestK * w.forest[a.cell];
   // (THE ISLAND'S SLOPES: uphill or down, a slope slows it (a third as fast at 30 degrees) and costs it more a metre (live))
@@ -1313,7 +1319,9 @@ function steer(sim, a, want, pace, most, dt) {
   let go = v * dt; if (go > most) go = most;
   // (round two: on the island in pieces of half a fine cell (about 2 m), not half a 20 m cell: a 10 m piece could hop a band of
   // cliff or lake shore a few metres wide, into a pocket of ground it could never walk out of; round one's tyrants were found so)
-  const piece = w.island ? w.islandInfo.fineCell * 0.5 : CELL / 2, bodyOn = bodiesOn(sim, a);
+  // (round three: with trees and boulders that block, pieces no longer than its half width and half a metre, so a body sliding round a
+  // trunk follows its curve, and the straight line the page draws for the step hardly cuts into it)
+  const bodyOn = bodiesOn(sim, a), piece = w.island ? (bodyOn && w.obstacles !== null && sim.T.trees > 0 ? Math.min(w.islandInfo.fineCell * 0.5, 0.5 + a.bodyR) : w.islandInfo.fineCell * 0.5) : CELL / 2;
   if (bodyOn) near(sim, a, v * dt + 20);
   let x = a.x, y = a.y, h = a.h;
   while (go > 1e-6) {
@@ -1324,9 +1332,15 @@ function steer(sim, a, want, pace, most, dt) {
       if (!ok) { a.h += 2.6; if (a.h > Math.PI) a.h -= 2 * Math.PI; break; }
       h = h2; a.h = h;
     }
-    if (bodyOn) { a.x = x; a.y = y; if (!bump(sim, a, nx, ny, h)) break; nx = BX; ny = BY; }
+    if (bodyOn) { a.x = x; a.y = y; if (!bump(sim, a, nx, ny, h)) break; nx = BX; ny = BY;
+      // (round three: a piece that slid along a trunk or boulder ends the step there, so the straight line the page draws it along,
+      // from where the step began to where it ended, never cuts through the trunk it went round)
+      if (SLID) { x = nx; y = ny; break; } }
     x = nx; y = ny; go -= s;
   }
+  // (round three: whatever turned it on the way (a cliff edge, a body that would not give), it never ends a step inside a trunk or
+  // boulder it was clear of when the step began: it keeps its old heading there, or stays where it was)
+  if (!WAS_IN && !a.flies && PH.inObstacle(w.obstacles, sim.T, x, y, a.h, a.bodyS, a.bodyR, a.m)) { if (!PH.inObstacle(w.obstacles, sim.T, x, y, h0, a.bodyS, a.bodyR, a.m)) a.h = h0; else { x = a.x0; y = a.y0; a.h = h0; } }
   a.x = x; a.y = y; a.v = v;
   a.cell = w.cellAt(x, y); a.bank = w.bank[a.cell];
 }
@@ -1335,7 +1349,7 @@ const TURNS = [0.7, -0.7, 1.4, -1.4, 2.2, -2.2];
 // slides along them) and the bodies round it: where two bodies meet they are pushed apart, the lighter moved more, so a walker
 // slides past another or shoves it, by weight; a mother standing between a hunter and her young is in its way.
 const bodiesOn = (sim, a) => !a.flies && sim.T.bodies > 0 && a.bodyR > 0;
-const NB = []; let nNB = 0, BX = 0, BY = 0;
+const NB = []; let nNB = 0, BX = 0, BY = 0, SLID = false, WAS_IN = true;   // (WAS_IN: it stood inside a trunk or boulder before this step began: then it may be pushed about in it, to work its way out)
 // (the bodies near it: those within `r` metres more than their own size, where each is right now)
 function near(sim, a, r) {
   const gr = sim.grid, A = sim.animals, tick = sim.tick, R = r + a.bodyS + a.bodyR + 14; nNB = 0;
@@ -1349,11 +1363,17 @@ function nowAt(sim, b) { let f = (sim.tick - b.last) * TICK, e = (b.next - b.las
 // (it would stand at nx, ny facing h: pushed out of the trunks and boulders in its way, and apart from the bodies it meets; the
 // other body is shoved by its share, if it can stand where that puts it. BX, BY: where it ends up; false if it cannot go on)
 function bump(sim, a, nx, ny, h) {
-  const w = sim.world, T = sim.T, O = w.obstacles, s = a.bodyS, r = a.bodyR; let pushed = false;
+  const w = sim.world, T = sim.T, O = w.obstacles, s = a.bodyS, r = a.bodyR; let pushed = false; SLID = false;
   if (O !== null && T.trees > 0) {
     const R = s + r + 10, i0 = Math.max(0, ((nx - R) / OB) | 0), i1 = Math.min(O.gw - 1, ((nx + R) / OB) | 0), j0 = Math.max(0, ((ny - R) / OB) | 0), j1 = Math.min(O.gw - 1, ((ny + R) / OB) | 0);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (!blocks(O, o, a.m, T)) continue;
-      const d = overlapCircle(nx, ny, h, s, r, O.x[o], O.y[o], O.r[o]); if (d > 0) { nx += PH.NX * (d + 0.01); ny += PH.NY * (d + 0.01); } } }
+    // (round three: three passes, since a push out of one trunk can push it into the next in a thick stand; still inside one after
+    // that, it does not take the piece)
+    let deep = false;
+    for (let pass = 0; pass < 3; pass++) { deep = false;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (!blocks(O, o, a.m, T)) continue;
+        const d = overlapCircle(nx, ny, h, s, r, O.x[o], O.y[o], O.r[o]); if (d > 0) { nx += PH.NX * (d + 0.01); ny += PH.NY * (d + 0.01); SLID = true; deep = true; } } }
+      if (!deep) break; }
+    if (deep && PH.inObstacle(O, T, nx, ny, h, s, r, a.m) && !WAS_IN) return false;
     if (!w.canWalk(nx, ny, a)) return false;
   }
   for (let i = 0; i < nNB; i++) {
@@ -1370,12 +1390,13 @@ function bump(sim, a, nx, ny, h) {
   }
   if (!w.canWalk(nx, ny, a)) return false;
   // (round three: nor is it pushed by another body into a trunk or boulder that stops it; then it stays where it was)
-  if (pushed && O !== null && T.trees > 0 && PH.inObstacle(O, T, nx, ny, h, s, r, a.m) && !PH.inObstacle(O, T, a.x, a.y, a.h, s, r, a.m)) return false;
+  if (pushed && O !== null && T.trees > 0 && PH.inObstacle(O, T, nx, ny, h, s, r, a.m) && !WAS_IN) return false;
   BX = nx; BY = ny; return true;
 }
 // (after a step: a body standing still is kept apart from the bodies that came into it)
 function settle(sim, a) {
   near(sim, a, 4); if (nNB === 0) return;
+  const O = sim.world.obstacles; WAS_IN = O !== null && sim.T.trees > 0 ? PH.inObstacle(O, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m) : true;
   if (bump(sim, a, a.x, a.y, a.h)) { a.x = BX; a.y = BY; const w = sim.world; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; }
 }
 // (is the straight way to a point walkable for the next 120 m)
@@ -1482,7 +1503,7 @@ function act(sim, a, dt) {
       if (a.state === CHASE && (a.wind < 0.04 || d > MAXR * 0.8 || tick > a.until)) { sim.tally[a.k].ends[a.wind < 0.04 ? END_BREATH : END_AWAY]++; a.state = REST; a.why = a.wind < 0.04 ? 26 : 27; a.cool = tick + ST(14); a.target = null; a.thinkAt = tick + ST(6); stop(a); break; }
       // (PACKS ATTACK FROM THE SIDES, round seven: a pack mate called in circles to the prey's side before it closes)
       // (the one that began it comes on in plain sight; against prey that stands and faces it, it holds just out of reach while the others strike)
-      if (T.packFlank > 0 && a.flank === 0 && p.state === FIGHT && p.target === a && a.herdN > 0 && d < reach + 14) { a.h = Math.atan2(dy, dx); stop(a); break; }
+      if (T.packFlank > 0 && a.flank === 0 && p.state === FIGHT && p.target === a && a.herdN > 0 && d < reach + 14) { turnTo(sim, a, Math.atan2(dy, dx)); stop(a); break; }
       if (T.packFlank > 0 && a.flank !== 0 && d > reach + 14) { const ang = p.h + a.flank * Math.PI / 2, r = Math.min(60, d * 0.7), fx = p.x + Math.cos(ang) * r - a.x, fy = p.y + Math.sin(ang) * r - a.y;
         if (Math.hypot(fx, fy) > 10) { if (a.why === 11) { a.why = WHY_FLANK; sim.tally[a.k].flanks++; } steer(sim, a, Math.atan2(fy, fx), a.state === CHASE ? FLAT : 1.2, 1e9, dt); break; } }
       steer(sim, a, Math.atan2(dy + p.vy * STEP_S * 2, dx + p.vx * STEP_S * 2), a.state === CHASE ? FLAT : 1.2, 1e9, dt);
@@ -1527,8 +1548,8 @@ function act(sim, a, dt) {
       // (a contest ends if the other has gone, or if something else strikes it)
       if (p === null || !p.alive || (p.state !== SHOW && p.state !== BOUT) || p.target !== a || (a.hitBy !== null && a.hitBy.lin !== a.lin && tick - a.hitAt < ST(2))) { a.state = IDLE; a.target = null; a.thinkAt = tick; break; }
       const dx = p.x - a.x, dy = p.y - a.y, d = Math.sqrt(dx * dx + dy * dy);
-      if (a.state === SHOW) { stop(a); a.h = Math.atan2(dy, dx); if (a.cBy && tick >= a.until) endShow(sim, a, p); break; }
-      if (d > a.reachD + p.reachD * 0.5 + 1) steer(sim, a, Math.atan2(dy, dx), 1.2, d, dt); else { stop(a); a.h = Math.atan2(dy, dx); if (tick >= a.nextStrike) rivalBlow(sim, a, p); }
+      if (a.state === SHOW) { stop(a); turnTo(sim, a, Math.atan2(dy, dx)); if (a.cBy && tick >= a.until) endShow(sim, a, p); break; }
+      if (d > a.reachD + p.reachD * 0.5 + 1) steer(sim, a, Math.atan2(dy, dx), 1.2, d, dt); else { stop(a); turnTo(sim, a, Math.atan2(dy, dx)); if (tick >= a.nextStrike) rivalBlow(sim, a, p); }
       if (a.alive && a.state === BOUT && a.cBy && tick >= a.until) { const pa = power(a), pp = power(p); if (pa >= pp) endContest(sim, a, p); else endContest(sim, p, a); }
       break;
     }
@@ -1606,7 +1627,7 @@ function contest(sim, a, b) {
 function startShow(sim, a, b) {
   const tick = sim.tick, Y = sim.tally[a.k];
   Y.contests++; a.contestAt = b.contestAt = tick;
-  for (const [p, q] of [[a, b], [b, a]]) { p.state = SHOW; p.target = q; p.until = tick + ST(SHOW_STEPS); p.thinkAt = tick + ST(SHOW_STEPS + BOUT_STEPS + 4); p.food = null; p.threat = null; stop(p); p.h = Math.atan2(q.y - p.y, q.x - p.x); }
+  for (const [p, q] of [[a, b], [b, a]]) { p.state = SHOW; p.target = q; p.until = tick + ST(SHOW_STEPS); p.thinkAt = tick + ST(SHOW_STEPS + BOUT_STEPS + 4); p.food = null; p.threat = null; stop(p); turnTo(sim, p, Math.atan2(q.y - p.y, q.x - p.x)); }
   wake(sim, b);
   a.cBy = 1; b.cBy = 0; a.cWhy = a.why === 36 ? 1 : 0; a.why = b.why = 34;
 }

@@ -321,12 +321,12 @@ function sampleIsland(L, TT) {
       for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) { const dx = (ii + 0.5) * fc - O.x[i], dy = (j + 0.5) * fc - O.y[i]; if (dx * dx + dy * dy < R * R) m[j * fn + ii] = 0; } }
     // (and which stretch of ground each cell is on: cells joined by open ground share a number, so a place on another stretch
     // (across a cliff it cannot climb, an inlet of the sea) is never searched for: the nearest place on its own stretch is)
-    // (round three: joined as the path finder walks, never across a corner: two open cells that touch only at a corner, with
-    // both cells beside that corner closed, are not one stretch. Round two joined them, so a stretch could hold ground the path
-    // finder could never reach, and a herd that fed toward it stood at the pinch asking for a way that was not there)
+    // (round three: joined eight ways, corners too, as the path finder now walks (findFine's `corners`) and as an animal's own walk
+    // does: round two's stretches joined at corners but its paths did not, so a herd fed toward ground the path finder could never
+    // reach, and stood at the pinch asking for a way that was not there)
     const comp = new Int32Array(N).fill(-1), st = new Int32Array(N); let nc = 0; const size = [];
     for (let s0 = 0; s0 < N; s0++) { if (!m[s0] || comp[s0] >= 0) continue; let sp = 0, cnt = 0; st[sp++] = s0; comp[s0] = nc;
-      while (sp) { const c = st[--sp], x = c % fn, y = (c / fn) | 0; cnt++; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= fn || yy >= fn) continue; const q = yy * fn + xx; if (dx !== 0 && dy !== 0 && (!m[y * fn + xx] || !m[yy * fn + x])) continue; if (m[q] && comp[q] < 0) { comp[q] = nc; st[sp++] = q; } } }
+      while (sp) { const c = st[--sp], x = c % fn, y = (c / fn) | 0; cnt++; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= fn || yy >= fn) continue; const q = yy * fn + xx; if (m[q] && comp[q] < 0) { comp[q] = nc; st[sp++] = q; } } }
       size.push(cnt); nc++; }
     let big = 0; for (let k = 1; k < nc; k++) if (size[k] > size[big]) big = k;
     m.comp = comp; m.big = big; m.sizes = size; masks.set(cls, m); return m; };
@@ -355,7 +355,7 @@ function sampleIsland(L, TT) {
     const near = (i, j, want, most) => { for (let r = 0; r <= most; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const q = jj * fn + ii; if (m[q] && (want < 0 || comp[q] === want)) return [ii, jj]; } return null; };
     const s0 = near(si, sj, -1, 12); if (!s0) return null; [si, sj] = s0; const own = comp[sj * fn + si];
     const reachable = comp[gj * fn + gi] === own; if (!reachable) { const g0 = near(gi, gj, own, 60); if (!g0) { const r = []; r.reached = false; return r; } [gi, gj] = g0; }
-    const p = findFine(fn, (q) => m[q] === 1, si, sj, gi, gj, { goalR: 1.5, maxNodes: 60000 });
+    const p = findFine(fn, (q) => m[q] === 1, si, sj, gi, gj, { goalR: 1.5, maxNodes: 60000, corners: true });
     if (!p) return null;
     // (thinned: from each point it keeps the farthest point of the path it could walk to in a straight line, over the fine cells)
     const P = p.map((q) => [(q % fn + 0.5) * fc, (((q / fn) | 0) + 0.5) * fc]), pts = [];
