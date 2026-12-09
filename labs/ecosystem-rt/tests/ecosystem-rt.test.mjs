@@ -253,3 +253,46 @@ test('round two: the packed land file (.land.gz) reads the same as the plain one
   assert.equal(A.n, B.n); assert.equal(A.trees.length, B.trees.length); assert.equal(A.height[12345], B.height[12345]);
   fs.rmSync(dir, { recursive: true });
 });
+
+// ---------------------------------------------------------------- round three ----
+test('round three: each sex its own half: a kind at its maximum with one male left lays males; counted as one it lays none', () => {
+  const laid = (crowdSex) => {
+    const sim = stage({ costs: { handCrowd: 2, crowdSex, fullNoMate: 0 } }), [x, y] = landSpot(sim, 3), k = kindIndex('runner');
+    sim.S.species.runner.n = 4;   // (a family of 4: a maximum of 6, 3 of each sex)
+    for (let i = 0; i < 4; i++) put(sim, 'runner', x + 50 + i * 20, y + 60, 1, { sex: 1, water: 1, born: sim.tick });
+    const mum = put(sim, 'runner', x, y, 1, { sex: 1, water: 1 }), dad = put(sim, 'runner', x + 10, y, 1, { sex: 0, water: 1 }); mum.lastBred = -1e9; mum.energy = mum.eMax; dad.energy = dad.eMax; mum.born = dad.born = sim.tick;
+    sim.runTo(sim.tick + 2);
+    run(sim, DAY_SECS * 3, () => sim.nests.some((n) => n.alive) || (mum.gravid === 0 && mum.lastBred > 0 && sim.tally[k].crowdNoClutch > 0));
+    const nest = sim.nests.find((n) => n.alive); return nest ? nest.sexes || [] : [];
+  };
+  const on = laid(1), off = laid(0);
+  assert.ok(on.length >= 1 && on.every((s) => s === 0), 'five females and one male at the maximum: the eggs are all males (' + on.join(',') + ')');
+  assert.equal(off.length, 0, 'counted as one, a kind at its maximum lays nothing');
+});
+test('round three: no mating when full: a female whose kind is at its maximum does not mate; with room she does', () => {
+  const mated = (full) => {
+    const sim = stage({ costs: { handCrowd: 2, crowdSex: 1, fullNoMate: 1 } }), [x, y] = landSpot(sim, 3), k = kindIndex('runner');
+    sim.S.species.runner.n = 4;
+    const extra = full ? 4 : 0; for (let i = 0; i < extra; i++) put(sim, 'runner', x + 50 + i * 20, y + 60, 1, { sex: i % 2, water: 1, born: sim.tick });
+    const mum = put(sim, 'runner', x, y, 1, { sex: 1, water: 1 }), dad = put(sim, 'runner', x + 10, y, 1, { sex: 0, water: 1 }); mum.lastBred = -1e9; mum.energy = mum.eMax; dad.energy = dad.eMax; mum.born = dad.born = sim.tick;
+    sim.runTo(sim.tick + TPD + 2);   // (a day: the room is counted once a day)
+    run(sim, DAY_SECS * 2, () => mum.lastBred > 0);
+    return mum.lastBred > 0;
+  };
+  assert.equal(mated(true), false, 'at the maximum (3 females and 3 males) she does not mate');
+  assert.equal(mated(false), true, 'with room she mates');
+});
+test('round three: on the island a herd setting out to feed goes only for plants on its own stretch of ground', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
+  // (round two's duck-bills on seed 2004 stood for years at the foot of a steep band at about 2050, 1696, asking for plants beyond it)
+  const L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 2004, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0 } }, { land: L2 }), w = sim.world;
+  const own = (a, x, y) => w.stretchAt(x, y, a.m) === w.stretchAt(a.x, a.y, a.m);
+  const herd = []; for (let i = 0; i < 4; i++) herd.push(put(sim, 'duckbill', 2049 + i, 1696, 1, { water: 1 }));
+  // (the plants where they stand eaten bare, so they set out)
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const c = w.cellAt(2049 + dx * 20, 1696 + dy * 20); for (let l = 0; l < 3; l++) w.amt[l][c] = 0; }
+  for (const a of herd) a.energy = a.eMax * 0.5;
+  let asked = 0, wrong = 0; const x0 = herd.map((a) => [a.x, a.y]);
+  for (let t = 0; t < 40; t++) { run(sim, 15); for (const a of herd) if (a.alive && a.state === 15 && a.food === null) { asked++; if (!own(a, a.tx, a.ty)) wrong++; } }
+  assert.ok(asked > 0, 'they set out for plants');
+  assert.equal(wrong, 0, 'plants across ground it cannot climb, of ' + asked + ' looks');
+  const moved = herd.filter((a, i) => Math.hypot(a.x - x0[i][0], a.y - x0[i][1]) > 40).length; assert.ok(moved >= 2, 'they got away from the foot of the band: ' + moved + ' of 4');
+});

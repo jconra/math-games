@@ -5,7 +5,7 @@
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
 import { SPECIES } from './species.js?v=2';
 import { TRAITS, NT } from './traits.js?v=2';
-import { TPY } from './world.js?v=2';
+import { TPY, TPD } from './world.js?v=2';
 import { LINK } from './herds.js?v=2';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
@@ -59,7 +59,9 @@ export function makeTally() {
     // had to go round one)
     toGroundM: 0, stoodBy: 0, blocked: 0, ranOff: 0, stoodWith: 0,
     // (round two: males that went to a ready female's call; grown females that died, and their young that grew up in their lives)
-    maleToCall: 0, roused: 0, dodged: 0, shoves: 0, femDied: 0, femRaised: 0, femDiedBorn: 0, femRaisedBorn: 0 };
+    maleToCall: 0, roused: 0, dodged: 0, shoves: 0, femDied: 0, femRaised: 0, femDiedBorn: 0, femRaisedBorn: 0,
+    // (round three: contests settled, over ground or over a female, at the show or come to blows)
+    groundShow: 0, groundBlows: 0, mateShow: 0, mateBlows: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -146,6 +148,14 @@ export function logColumns(kinds) {
   C.push(['males_went_to_call', 'Times a grown male set off toward the call of a female of his kind ready to breed (round two).'], ['blows_dodged', 'Blows from a bigger animal that this kind stepped out of while going for it (Raptors dodge).'], ['bodies_met', 'Pieces of a walk in which a body of this kind met another body and slid past it or shoved it (Bodies take up room).'], ['roused_from_sleep', 'Times a sleeper was woken by a hunter\'s charge or a blow, on itself or a herd mate near it (Woken in the dark).'],
     ['females_died_grown', 'Grown females that died in the year (round two).'], ['their_young_grown', 'Young those females raised to grown in their lives: over a run, this against the one before is each female\'s young against the 2 she needs to replace herself and a mate.'],
     ['females_died_hatched_in_run', 'Of the grown females that died, those that hatched in the run (the run\'s first animals start part way through their lives).'], ['their_young_grown_hatched_in_run', 'Young those raised to grown.']);
+  // (round three, the game's maker: "The goal is to make it so there is activity like hunting and fighting over territory and mates,
+  // but keep the balance": the action, each a day of the game for the whole kind)
+  C.push(['a_day_hunts', 'THE ACTION (round three), a day of the game, for the whole kind: hunts begun.'], ['a_day_hunt_kills', 'Hunts that ended in a kill, a day.'],
+    ['a_day_ground_won_at_show', 'Contests over ground (a male driving another off his ground, or challenging a holder for it) that the weaker gave up at the show, before a blow, a day.'],
+    ['a_day_ground_won_by_fighting', 'Contests over ground that came to blows, a day.'],
+    ['a_day_mate_won_at_show', 'Contests over a female (a male challenging another a ready female is going to) settled at the show, a day.'],
+    ['a_day_mate_won_by_fighting', 'Contests over a female that came to blows, a day.']);
+  for (let c = 0; c < 8; c++) C.push(['a_day_deaths_' + CAUSE_KEYS[c], 'Deaths from ' + CAUSE_WORDS[c] + ', young, grown and old together, a day.']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -186,6 +196,8 @@ export function logYear(sim) {
       Y.sureMeat, Y.toMother, Y.between, Y.frontBlows, Y.sideBlows, Y.flanks, Y.waterGoals, Y.herdGoals);
     row.push(Y.toGroundM, Y.stoodBy, Y.blocked, Y.ranOff, Y.stoodWith);
     row.push(Y.maleToCall, Y.dodged, Y.shoves, Y.roused, Y.femDied, Y.femRaised, Y.femDiedBorn, Y.femRaisedBorn);
+    { const per = TPY / TPD; row.push(r3(Y.hunts / per), r3(Y.ends[END_KILL] / per), r3(Y.groundShow / per), r3(Y.groundBlows / per), r3(Y.mateShow / per), r3(Y.mateBlows / per));
+      for (let c = 0; c < 8; c++) row.push(r3((Y.deaths[c * 3] + Y.deaths[c * 3 + 1] + Y.deaths[c * 3 + 2]) / per)); }
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }

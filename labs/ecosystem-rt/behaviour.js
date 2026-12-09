@@ -1612,8 +1612,10 @@ function startShow(sim, a, b) {
 }
 function endShow(sim, a, b) {
   const pa = power(a), pb = power(b), s = pa >= pb ? a : b, w = s === a ? b : a, Y = sim.tally[a.k];
-  if (Math.min(pa, pb) < Math.max(pa, pb) * (1 - gapOf(sim, w))) { Y.contestsShown++; endContest(sim, s, w); return; }
-  Y.contestsFought++;
+  // (round three, the action counted: over a female or over ground, settled at the show or come to blows)
+  const overMate = (a.cBy ? a.cWhy : b.cWhy) === 1;
+  if (Math.min(pa, pb) < Math.max(pa, pb) * (1 - gapOf(sim, w))) { Y.contestsShown++; if (overMate) Y.mateShow++; else Y.groundShow++; endContest(sim, s, w); return; }
+  Y.contestsFought++; if (overMate) Y.mateBlows++; else Y.groundBlows++;
   for (const p of [a, b]) { p.state = BOUT; p.until = sim.tick + ST(BOUT_STEPS); p.why = 35; p.nextStrike = sim.tick + (p === a ? 0 : secs(1)); }
 }
 function rivalBlow(sim, a, b) {
