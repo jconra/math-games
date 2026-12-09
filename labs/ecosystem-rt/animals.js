@@ -1,0 +1,242 @@
+// AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
+// out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
+// far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
+import { G, NG } from './traits.js?v=1';
+import { SPECIES, WEAPONS } from './species.js?v=1';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=1';
+import * as C from './costs.js?v=1';
+import { founder } from './genetics.js?v=1';
+
+export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
+export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
+// what an animal is doing (the page shows these words)
+export const DOING = ['idle', 'wandering', 'eating', 'going to water', 'drinking', 'resting', 'fleeing', 'stalking', 'chasing', 'fighting', 'eating a kill', 'looking for a mate', 'following its mother', 'staying with the herd', 'guarding its nest', 'heading for food', 'crossing the river', 'looking for food', 'driving off a rival', 'fishing', 'sizing up a rival', 'fighting a rival', 'calling'];
+export const IDLE = 0, WANDER = 1, GRAZE = 2, TO_WATER = 3, DRINK = 4, REST = 5, FLEE = 6, STALK = 7, CHASE = 8, FIGHT = 9, FEED = 10, COURT = 11, FOLLOW = 12, HERD = 13, GUARD = 14, TO_FOOD = 15, CROSS = 16, SEEK = 17, RIVAL = 18, FISHING = 19, SHOW = 20, BOUT = 21, CALLING = 22;
+
+export class Animal {
+  constructor() {
+    this.id = 0; this.k = 0; this.lin = 0; this.sex = 0; this.g = null; this.alive = true; this.gen = 0;
+    this.x = 0; this.y = 0; this.h = 0; this.vx = 0; this.vy = 0; this.v = 0; this.cell = 0; this.bank = 0;
+    this.born = 0; this.grow = 1; this.m = 1; this.adult = 1; this.hatch = 1;
+    // needs: reserves of food, water (0..1), tiredness (0..1), breath for running (0..1), the urge to mate (0..1), health (0..1)
+    this.energy = 0; this.eMax = 1; this.water = 1; this.tired = 0; this.wind = 1; this.urge = 0; this.health = 1; this.gut = 0;
+    // what it is doing, why, and where it is headed
+    this.state = IDLE; this.why = 0; this.tx = 0; this.ty = 0; this.target = null; this.thinkAt = 0; this.until = 0; this.pace = 0; this.dayAt = 0; this.lifeAt = 0;
+    // (the real-time lab's STEPS: the tick of its last step, of its next, and where it stood when the last began; it moves on
+    // only on its own steps, and the page draws it moving smoothly between them)
+    this.last = 0; this.next = 0; this.x0 = 0; this.y0 = 0; this.thought = 0; this.was = 0; this.climb = 0; this.route = null; this.routeX = 0; this.routeY = 0; this.routeK = 0; this.stuckN = 0; this.growK = 0;
+    // its body, worked out from its genes by the cost rules (fitGenes, fitMass). The real-time lab: rates a second of the run
+    // on the day clock (restSec, wSec, coldK), speeds in metres a second, turning in radians a second, bites in kg a real minute
+    this.restSec = 0; this.vtop = 1; this.walk = 0.5; this.load = 0; this.fatS = 0; this.turn = 0.5; this.bite = 0; this.meatBite = 0; this.digest = 0.5; this.attn = 1; this.wSec = 0; this.eff = null; this.meatEff = 0;
+    this.seeD = 0; this.seeN = 0; this.hear = 0; this.nose = 0; this.seen = 1; this.show = 0; this.strike = 0; this.tough = 1; this.heat = 0; this.hShrub = 0; this.hHigh = 0;
+    this.growSteps = 1; this.lifeSteps = 1; this.windSecs = 10; this.healDay = 0; this.len = 1; this.eats = 0; this.frontK = 1; this.frontArc = 0;
+    // family
+    this.mom = 0; this.dad = 0; this.momRef = null; this.kids = 0; this.nest = null; this.gravid = 0; this.mate = null; this.lastBred = -1e9; this.dependents = 0;
+    // injuries, sickness, parasites (health.js)
+    this.bleed = 0; this.leg = 0; this.jaw = 0; this.ribs = 0; this.limp = 0; this.lostWeapon = 0; this.wound = 0; this.sick = 0; this.immuneUntil = 0; this.worms = 0; this.scars = 0;
+    // memory and learning
+    this.memWx = -1; this.memWy = 0; this.memWt = 0; this.memFx = -1; this.memFy = 0; this.memFv = 0; this.memFt = 0; this.memDx = -1; this.memDy = 0; this.memDt = 0;
+    this.shyOf = -1; this.shyUntil = 0; this.likes = -1; this.hitBy = null; this.hitAt = -1e9; this.homeX = 0; this.homeY = 0; this.kills = 0; this.cause = 0;
+    // how its injuries and sickness hold it back right now (1: not at all): speed, eating, breath
+    this.slow = 1; this.eatK = 1; this.windK = 1;
+    this.scentK = 0; this.wary = 0;
+    // (round four: a male's ground, the male whose ground a female has settled in, a male's partner, its last contest and call)
+    this.ground = null; this.grp = null; this.partner = null; this.landless = false; this.contestAt = -1e9; this.calledAt = -1e9; this.famRef = null; this.left = false; this.cBy = 0; this.cWhy = 0;
+    // (calls: how many it still has to make today; the last male's call it heard, and the last call of another kind a hunter heard)
+    this.callsDue = 0; this.callX = 0; this.callY = 0; this.callT = -1e9; this.caller = null; this.callGo = -1; this.preyX = 0; this.preyY = 0; this.preyT = -1e9; this.preyGo = -1; this.rivalCaller = null; this.rivalT = -1e9;
+    // (round five: how its trips to carcasses have paid, 1 = in full; the trip it is on; how much hunger is driving it;
+    // a carcass it was driven off and keeps away from; the hunt its mother leads that it has joined)
+    this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
+    this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.wx = 0; this.wy = 0; this.way = 0;
+    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
+    // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
+    this.hitWalk = 0; this.hitDo = 0;
+    // (round six: the animal it is warning off with a show, and since when; a big hunter's pack takedown lasts until this step)
+    this.warnOf = null; this.warnT = 0; this.tdUntil = 0; this.huntT = -1e9; this.avoidC = null;
+    // (round seven: a hunter's memory of searched ground and of prey (Hunters remember); an ambush it is in; a plant eater's
+    // alarm, the herd's move off after a kill, where it last saw a hunter, the nearest big armed herd animal it saw, its
+    // distance to its nearest herd mate (for the log), and where its breeding ground lies while it drifts toward it)
+    this.hm = null; this.ambX = 0; this.ambY = 0; this.ambUntil = 0; this.ambFail = -1e9; this.huntAmb = false;
+    this.alarm = 0; this.offX = 0; this.offY = 0; this.offUntil = 0; this.offEv = null; this.hX = -1; this.hY = 0; this.hT = -1e9;
+    this.gX = 0; this.gY = 0; this.gT = -1e9; this.gD = -1; this.nearD = -1; this.bgX = 0; this.bgY = 0; this.bgT = -1e9;
+    this.flank = 0;   // (round seven: which side of the prey a pack mate circles to, -1 or 1; 0 straight in)
+    // (round eight: where it hatched (-1: one of the run's first animals), where it remembers seeing the most mates, how many and
+    // when, its own breeding ground when "Where the ground is" makes one, since when a fed male has had no ready female in reach,
+    // and when its story last told of setting out for its ground)
+    this.bornX = -1; this.bornY = 0; this.bornB = 0; this.mgN = 0; this.mgX = 0; this.mgY = 0; this.mgT = 0; this.mgB = 0; this.pg = null; this.noMateAt = -1; this.toldGround = -1e9;
+    // (round eight: the mother standing guard over it, and when; the hunter a mother last stood against)
+    this.guardBy = null; this.guardT = -1e9; this.standOf = null; this.sideStrike = 0; this.sideN = 1;
+    // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
+    this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
+  }
+}
+
+// (what depends only on its genes and the cost table: done at birth, and again for everyone when the table changes)
+export function fitGenes(sim, a) {
+  const g = a.g, T = sim.T, sp = SPECIES[a.k];
+  a.adult = C.adultMass(g, T); a.hatch = C.clutchOf(a.adult, g, T).each;
+  a.load = C.loadOf(g, T); a.fatS = C.fatShareOf(g, T);
+  a.digest = C.digestOf(g, T); a.attn = C.attentionOf(g, T); a.wSec = C.waterUse(g, T) / DAY_SECS;
+  // (round seven: "Runners grow up fast" shortens the growing of a kind whose defence is speed)
+  a.growSteps = C.growYears(a.adult, sp.buff && T.domeTough > 0 && T.domeWay > 0 ? domeGenes(T, sp, a, GE, 1) : g, T) * TPY * (sp.growFast && T.fastYoung > 0 ? 1 - sp.growFast * T.fastYoung : 1);
+  // (the real-time lab: its span is growing up and then its real breeding years, the game's maker's "about 10 wet seasons")
+  a.lifeSteps = a.growSteps + C.lifeYears(a.adult, g, T) * TPY;
+  a.show = C.displayOf(g, T); a.careGive = C.careShare(g, T); a.careSteps = T.careDays * g[G.care] * a.growSteps;
+  // what it gets from each food: its species' diet, widened (and thinned) by its diet range
+  if (!a.eff) a.eff = new Float32Array(FOODS.length);
+  let eats = 0;
+  for (let f = 0; f < FOODS.length; f++) { const e = C.dietOf(sp.eats[FOODS[f]] || 0, sp.stretch[FOODS[f]] || 0, g, T); a.eff[f] = e; if (e > 0.12) eats |= 1 << f; }
+  a.eats = eats;
+  fitMass(sim, a);
+}
+// (round eight, THE DOME AT PUBERTY. The game's maker: "For the domes lets just start calculating the dome drawbacks once it hits
+// puberty and gets the benefit of the dome. Or we can just not have so many drawbacks... it can still run as fast. And if it's
+// just bone it doesn't really consume a bunch more calories." With "Dome-heads fight back" on and "The dome comes in" above 0, the
+// attack and armour it adds (the dome) are not there while it grows up, neither their good nor their cost: they come in when it
+// is grown, old enough to breed. At 2 the dome then costs no speed and only "Food for the dome" of its food. Boldness, which costs
+// nothing, is its temper from the egg)
+const GE = new Float32Array(NG), GF = new Float32Array(NG), GW = new Float32Array(NG);
+const buffOf = (T, sp, key) => (sp.buffT && sp.buffT[key] ? T[sp.buffT[key]] : sp.buff[key]) * T.domeTough;
+function domeGenes(T, sp, a, out, share) {
+  // (its genes less `share` of the dome's attack and armour: 1 none of it, 0 all of it)
+  const g = a.g; out.set(g); for (const key of ['attack', 'armour']) if (sp.buff[key]) out[G[key]] = Math.max(0, g[G[key]] - buffOf(T, sp, key) * share);
+  return out;
+}
+// (the genes its body is worked out from: `ge` what it has (the young without the dome), `gf` what it pays food for, `gw` what it carries)
+function bodyGenes(T, sp, a) {
+  const g = a.g; if (!sp.buff || !(T.domeTough > 0) || !(T.domeWay > 0)) return [g, g, g];
+  if (a.grow < 1) { const ge = domeGenes(T, sp, a, GE, 1); return [ge, ge, ge]; }
+  if (T.domeWay < 1.5) return [g, g, g];
+  return [g, domeGenes(T, sp, a, GF, 1 - T.domeBone), domeGenes(T, sp, a, GW, 1)];
+}
+// (what depends on its weight right now: done once a day as it grows)
+export function fitMass(sim, a) {
+  const g = a.g, T = sim.T, sp = SPECIES[a.k], [ge, gf, gw] = bodyGenes(T, sp, a);
+  const m = C.massAt(a.hatch, a.adult, a.grow);
+  a.m = m; a.eMax = C.reservesOf(m, g, T); if (a.energy > a.eMax) a.energy = a.eMax;
+  a.restSec = C.restFood(m, gf, T) / DAY_SECS;
+  // (old age: from three-quarters of the way through its span it slows and weakens)
+  const age = (sim.tick - a.born) / a.lifeSteps, old = age > 0.75 ? 1 - T.oldAge * Math.min(1, (age - 0.75) / 0.25) : 1;
+  a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old; a.walk = C.walkOf(m, T, a.vtop);
+  a.turn = C.turnRate(m, g, T); a.bite = C.biteRate(m, T); a.meatBite = C.meatRate(m, T);
+  const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h);
+  a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
+  a.hear = C.hearingOf(g, T); a.nose = C.smellOf(g, T); a.seen = C.seenOf(m, g, T); a.heat = C.heatHold(m, g, T);
+  a.windSecs = T.windSecs * (0.3 + 1.4 * g[G.stamina]);
+  // (a blow's force and a body's toughness both go with weight to the two-thirds, as muscle and bone do)
+  a.strike = (0.2 + ge[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1) * old;
+  // (THE GAME'S MAKER'S ARMOUR RULE, the real-time lab: "I'd still give like 15% armor for a small adult dinosaur, with a baby dino
+  // having 0%... Only like an ankylosaurus will have good armor values all the way around." A grown body stops "A grown body stops"
+  // of a blow from any side, its Armour gene more on top ("Armour blocks", by the gene squared, so only the heavily armoured stop
+  // much), a hatchling nothing, rising as it grows. A kind with a guarded front (the three-horn's frill: Species) stops its own
+  // share on its front arc once grown (frontK: what is left of a front blow against what is left of any other))
+  const gw0 = Math.min(1, a.grow), side = 1 - (1 - T.armourAll * gw0) / (1 + T.armourGene * ge[G.armour] * ge[G.armour] * gw0);
+  a.tough = Math.pow(m, 0.67) / (1 - side); a.frontK = 1; a.frontArc = 0;
+  if (sp.front) { const fr = Math.max(side, sp.front * Math.min(1, a.grow * 1.5)); a.frontK = (1 - fr) / (1 - side); a.frontArc = sp.frontArc; }
+  // (round eight, THE DOME AS THE GAME'S MAKER MEASURED IT: "the dome head has 80% armor from the front 60 degrees. The sides have
+  // minimal armor... I'd still give like 15% armor for a small adult dinosaur, with a baby dino having 0%". A dome-head's body then
+  // stops "Armour on the sides" of a blow from anywhere, nothing at hatching, rising as it grows; once grown the dome stops "The
+  // dome stops" of a blow on its front arc (frontK: what is left of a front blow against what is left of any other)
+  if (sp.dome && T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0) { const side = T.domeSide * Math.min(1, a.grow); a.tough = Math.pow(m, 0.67) / (1 - side); a.frontK = 1; if (a.grow >= 1) { a.frontK = (1 - T.domeFront) / (1 - side); a.frontArc = T.domeArc; } }
+  a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
+  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower);
+  a.coldK = C.coldFood(m, gf, T, 1) / DAY_SECS;
+  // (thick forest slows a big body more than a small one; insects only feed small bodies)
+  a.forestK = T.forestSlow * Math.max(0, Math.min(1, Math.log10(Math.max(1, m) / 50) / 2.3));
+  a.smallK = Math.min(1, Math.pow(T.smallFood / Math.max(0.05, m), 0.7));
+  // (its length in metres, nose to tail: four-legged animals stockier. The real-time lab: weight to the power 0.29, so a grown
+  // tyrant is a real 12 m (the old lab's weight to the one-third drew it 15.6), a raptor 3.3, a three-horn 9, a runner 5.8)
+  a.len = (sp.shape.legs === 4 ? 0.62 : 0.8) * 1.145 * Math.pow(m, 0.29) * (0.85 + 0.2 * g[G.neck] + 0.15 * g[G.tail]);
+  a.reachD = a.len * 0.55 + 2;
+  // (the scent it leaves in a fortieth of a day (the old lab's step): more from a big body)
+  a.scentK = 0.03 * Math.pow(m / 400, 0.4);
+}
+
+export function makeAnimal(sim, k, lin, genes, x, y, grow) {
+  const a = new Animal(), rng = sim.rng;
+  // (a hatchling's sex is a coin toss, unless "Babies balance the sexes" tilts it toward the sex its kind is short of)
+  a.id = sim.nextId++; a.k = k; a.lin = lin; a.g = genes; a.sex = rng.next() < (grow === 0 && sim.pMale ? sim.pMale[k] : 0.5) ? 0 : 1;
+  a.x = x; a.y = y; a.h = rng.next() * 6.283; a.homeX = x; a.homeY = y; a.cell = sim.world.cellAt(x, y); a.bank = sim.world.bank[a.cell];
+  a.grow = grow; a.energy = 1e9; a.flies = !!SPECIES[k].flies; a.lastBred = sim.tick - Math.round(rng.next() * TPY);
+  fitGenes(sim, a);
+  a.born = sim.tick - Math.round(grow * a.growSteps); a.drankAt = sim.tick;
+  // (its first step comes within a few seconds; its once-a-day and once-a-twentieth-of-a-year turns at its own point of the day)
+  a.energy = a.eMax * (grow > 0 ? 0.7 : 1); a.water = grow > 0 ? 0.6 + 0.4 * rng.next() : 1; a.thinkAt = sim.tick + rng.int(secs(8));
+  a.last = sim.tick; a.next = sim.tick + 1 + rng.int(8); a.x0 = x; a.y0 = y; a.dayAt = sim.tick + 1 + rng.int(TPD); a.lifeAt = sim.tick + 1 + rng.int(Math.max(1, Math.round(TPY / 20)));
+  return a;
+}
+
+// ---- the animals a run starts with: each species in a few herds, on both banks, of all ages ----
+export function populate(sim) {
+  const w = sim.world, rng = sim.rng;
+  for (let k = 0; k < SPECIES.length; k++) {
+    const sp = SPECIES[k], set = sim.S.species[sp.id]; if (!set || !set.on) continue;
+    const lin = sim.addLine(k, -1), base = sim.lines[lin].base;
+    // (at a smaller scale the run starts with that share of half the kind's usual settled numbers, never fewer than START_FEWEST
+    // of any: at full scale a run starts at about a third of what the land settles at and grows into it; started at the full
+    // usual numbers a small run's herds overran its land in the first years and crashed, and its hunters starved with them.
+    // A kind with no usual number starts with that share of its start)
+    // (the real-time lab: the number set for it, else its family by the family rule, on any land)
+    addHerds(sim, k, lin, base, set.n > 0 ? Math.round(set.n) : C.familyOf(C.adultMass(base, sim.T), sim.T));
+  }
+}
+export function addHerds(sim, k, lin, base, n, at) {
+  // (big animals start in small groups spread over the map, small ones in big herds)
+  // (the real-time lab: on the island, a kind starts as one family; on the lab's own land with its river, one on each bank)
+  const w = sim.world, rng = sim.rng, sp = SPECIES[k], big = C.adultMass(base, sim.T) > 1000, herds = at ? 1 : sim.S.world.river && !w.island && n >= 4 ? 2 : 1;
+  // (a herd starts on land within reach of water that lasts the year; fish eaters right by it)
+  const landCell = (bank) => { for (let tries = 0; tries < 2000; tries++) { const c = rng.int(w.N); if ((w.type[c] === LAND) && (bank < 0 || w.bank[c] === bank) && w.dry.d[c] < (sp.eats.fish ? 4 : 10) && w.canWalk((c % w.W + 0.5) * CELL, (Math.floor(c / w.W) + 0.5) * CELL, { m: C.adultMass(base, sim.T) }) && (tries > 1500 || w.onMain((c % w.W + 0.5) * CELL, (Math.floor(c / w.W) + 0.5) * CELL, C.adultMass(base, sim.T)))) return c; } return -1; };
+  const made = [];
+  for (let hI = 0; hI < herds; hI++) {
+    let cx, cy;
+    if (at) { cx = at[0]; cy = at[1]; } else { const c = landCell(sim.S.world.river ? hI % 2 : -1); if (c < 0) continue; cx = (c % w.W + 0.5) * CELL; cy = (Math.floor(c / w.W) + 0.5) * CELL; }
+    const count = Math.floor(n / herds) + (hI < n % herds ? 1 : 0), spreadR = 30 + 7 * Math.sqrt(count);
+    for (let i = 0; i < count; i++) {
+      let x = cx, y = cy;
+      for (let tries = 0; tries < 12; tries++) {
+        x = cx + rng.gauss() * spreadR; y = cy + rng.gauss() * spreadR;
+        if (x < 2 || y < 2 || x > w.width - 2 || y > w.height - 2) continue;
+        const t = w.type[w.cellAt(x, y)]; if ((t === LAND || t === POND) && w.canWalk(x, y, { m: C.adultMass(base, sim.T) })) break;
+      }
+      if (x < 2 || y < 2 || x > w.width - 2 || y > w.height - 2) { x = cx; y = cy; }
+      // (the real-time lab, a SETUP (the game's maker: "set the dinosaurs up so they are pretty happy and life is good"): every family
+      // starts with a grown female and a grown male in the prime of life, so it can breed; the rest of any age)
+      const pair = !at && i < 2 && count >= 2;
+      const a = makeAnimal(sim, k, lin, founder(base, rng, sim.S.genetics.spread), x, y, pair || rng.next() < 0.55 ? 1 : 0.03 + 0.97 * rng.next());
+      if (pair) a.sex = i === 0 ? 1 : 0;
+      // (grown animals of every age up to nearly the end of their span, so the old die, and leave carcasses, from the first year on;
+      // the pair between grown and three-fifths of their span)
+      if (a.grow >= 1) a.born = sim.tick - Math.round(a.growSteps + rng.next() * ((pair ? 0.6 : 0.95) * a.lifeSteps - a.growSteps));
+      sim.animals.push(a); made.push(a);
+    }
+  }
+  // (the young of a caring kind start at the side of a grown female of their herd, as they would have been raised)
+  const mums = made.filter((a) => a.grow >= 1 && a.sex === 1 && a.careSteps > TPD);
+  // (the real-time lab: a family is a few of each age, so every family has its grown females and males to breed)
+  if (mums.length) for (const a of made) {
+    if (a.grow >= 1 || sim.tick - a.born > mums[0].careSteps) continue;
+    let best = null, bd = 1e9; for (const m of mums) { const d = Math.abs(m.x - a.x) + Math.abs(m.y - a.y) + m.dependents * 40; if (d < bd) { bd = d; best = m; } }
+    if (best && bd < 400) { a.momRef = best; best.dependents++; a.x = best.x + (rng.next() - 0.5) * 30; a.y = best.y + (rng.next() - 0.5) * 30; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; }
+  }
+  return made;
+}
+
+// ---- what the page gets for each animal, STRIDE numbers ----
+//   0 x  1 y  2 vx  3 vy  4 heading  5 length  6 species  7 lineage  8 skin colour  9 lightness  10 colourfulness  11 pattern
+//   12 neck  13 legs  14 tail  15 head  16 doing  17 id  18 bulk  19 health  20 marks (1 young, 2 hurt, 4 sick, 8 female, 16 resting)  21 hunger
+//   22 the tick its step began  23 the tick it ends. (The real-time lab: 0 and 1 are where it stood as its step began, 2 and 3
+//   its speed in metres a second, so the page draws it at 0 + 2 times the time since, smoothly, at any frame rate)
+export function pack(sim, out) {
+  const A = sim.animals, n = A.length;
+  for (let i = 0, o = 0; i < n; i++, o += STRIDE) {
+    const a = A[i], g = a.g;
+    out[o] = a.x0; out[o + 1] = a.y0; out[o + 2] = a.vx; out[o + 3] = a.vy; out[o + 22] = a.last; out[o + 23] = a.next; out[o + 4] = a.h; out[o + 5] = a.len; out[o + 6] = a.k; out[o + 7] = a.lin;
+    out[o + 8] = g[G.hue]; out[o + 9] = g[G.light]; out[o + 10] = 0.3 + 0.6 * g[G.display] - 0.25 * g[G.camouflage]; out[o + 11] = g[G.pattern];
+    out[o + 12] = Math.max(g[G.neck], g[G.reach] * 0.9); out[o + 13] = g[G.legs]; out[o + 14] = g[G.tail]; out[o + 15] = g[G.head];
+    out[o + 16] = a.state; out[o + 17] = a.id; out[o + 18] = 0.5 * g[G.armour] + 0.5 * g[G.fat] * (a.energy / a.eMax); out[o + 19] = a.health;
+    out[o + 20] = (a.grow < 1 ? 1 : 0) | (a.bleed > 0 || a.leg > 0 || a.jaw > 0 || a.ribs > 0 || a.wound > 0 ? 2 : 0) | (a.sick > 0 ? 4 : 0) | (a.sex ? 8 : 0) | (a.state === REST ? 16 : 0);
+    out[o + 21] = 1 - a.energy / a.eMax;
+  }
+  return n;
+}
+export { WEAPONS };

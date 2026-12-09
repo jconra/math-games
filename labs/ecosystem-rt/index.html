@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Real-time Ecosystem Lab</title>
+<meta name="description" content="A shared tool: the Ecosystem Lab's dinosaurs on three clocks, so the simulation can run inside the dinosaur game. What you see runs at real speed (walking, running, a strike, a bite), a day lasts 30 minutes, and the life cycle runs faster again.">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="ecosystem.css?v=1">
+<script>
+// the on-screen error box comes first, so a crash shows on screen instead of a blank page (a phone has no console)
+(() => {
+  const show = (msg) => { let b = document.getElementById('oops'); if (!b) { b = document.createElement('pre'); b.id = 'oops'; (document.body || document.documentElement).append(b); } b.textContent += msg + '\n'; };
+  addEventListener('error', (e) => show('Error: ' + (e.message || e.error) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
+  addEventListener('unhandledrejection', (e) => show('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+  window.__oops = show;
+})();
+</script>
+</head>
+<body>
+<canvas id="c" aria-label="The map, from above"></canvas>
+<div class="el-top">
+  <h1>Real-time Ecosystem Lab</h1><a href="../">All labs</a>
+  <div class="el-views" id="clock" role="toolbar" aria-label="Pause and speed"></div>
+  <div class="el-status" id="status" aria-live="polite"></div>
+</div>
+<div class="el-news" id="news" aria-live="polite"></div>
+<div class="el-hint">drag or W A S D to move · wheel or Q E to zoom · click an animal</div>
+<div class="el-loading" id="loading">Growing the land…</div>
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>
