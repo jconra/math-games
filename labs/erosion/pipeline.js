@@ -8,12 +8,12 @@
 //   PL.boulders(S)         the boulders picked again from the fallen-rock map (their sliders need no new run)
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
-import * as SH from './shaders.js?v=11';
-import { FLORA_HEIGHT } from './presets.js?v=24';
+import * as SH from './shaders.js?v=12';
+import { FLORA_HEIGHT } from './presets.js?v=25';
 import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=5';
 import { distanceTo, drinkDistance, classify } from './landfile.js?v=2';
 import { shrinkLakes, riverBeds } from './rivers.js?v=2';
-import { pickWay, WAY_PROFILE, WAY_WALL, WAY_FAN, WAY_WIDEN } from './way.js?v=1';
+import { pickWays, layWays, keepWay, mendPieces } from './way.js?v=2';
 
 export const STAGES = ['', 'Big shapes', 'Rock layers', 'Rivers', 'Raindrops', 'Weathering', 'Crumble', 'Lakes', 'Colour', 'Light'];
 
@@ -22,7 +22,7 @@ const hex3 = (h) => { const v = parseInt(h.slice(1), 16); return [((v >> 16) & 2
 export function makePipeline(G) {
   const gl = G.gl;
   const P = {
-    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), baseTiers: G.prog(SH.BASE_TIERS), baseBlocks: G.prog(SH.BASE_BLOCKS), baseCoast: G.prog(SH.BASE_COAST), baseBeach: G.prog(SH.BASE_BEACH), way: G.prog(SH.WAY), colourSand: G.prog(SH.COLOUR_SAND), height: G.prog(SH.HEIGHT), nospike: G.prog(SH.NOSPIKE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
+    base: G.prog(SH.BASE), baseWide: G.prog(SH.BASE_WIDE), baseTiers: G.prog(SH.BASE_TIERS), baseBlocks: G.prog(SH.BASE_BLOCKS), baseCoast: G.prog(SH.BASE_COAST), baseBeach: G.prog(SH.BASE_BEACH), colourSand: G.prog(SH.COLOUR_SAND), height: G.prog(SH.HEIGHT), nospike: G.prog(SH.NOSPIKE), rockf: G.prog(SH.ROCKF), flow: G.prog(SH.FLOW), erode: G.prog(SH.ERODE), erodeUneven: G.prog(SH.ERODE_UNEVEN), wear: G.prog(SH.WEAR), up: G.prog(SH.UP),
     dinit: G.prog(SH.DROP_INIT), dstep: G.prog(SH.DROP_STEP), splat: G.prog(SH.SPLAT_FS, SH.SPLAT_VS), apply: G.prog(SH.APPLY),
     crumble: G.prog(SH.CRUMBLE), colour: G.prog(SH.COLOUR), light: G.prog(SH.LIGHT), under: G.prog(SH.UNDERCUT),
     clean: G.prog(SH.CLEAN), weather: G.prog(SH.WEATHER), billow: G.prog(SH.BILLOW), fall: G.prog(SH.FALL),
@@ -194,21 +194,27 @@ export function makePipeline(G) {
     G.copy(land, K.s3);
     live = null;
     for (const t of own) G.free(t);
-    // A WAY UP ("Way up"): the stream that drains the top has cut its valley back into the rim, the rubble lying as a fan
-    // below its mouth. Found on the rivers' finished land (way.js: the valleys below are as the rivers left them), then cut
-    // and laid into it; the raindrops, the weather, the crumbling and the lakes work on it like any other ground.
-    K.way = null;
+    // WAYS UP AND WAYS THROUGH ("Way up", "Join the pieces"): a gorge the stream off the top has cut back into the rim,
+    // its rubble lying as a fan below its mouth; a valley or a saddle cut through the thinnest band of cliff between two
+    // stretches of ground. Found on the rivers' finished land (way.js: the valleys below are as the rivers left them),
+    // then cut and laid into it; the raindrops, the weather, the crumbling and the lakes work on them like any other ground.
+    K.way = null; K.ways = null;
     if (R.wayUp && S.shapes.on) { placeWay(); yield N * N * 20; }
     yield N * N;
   }
   function placeWay() {
     const R = S.rivers, N = K.n, n0 = Math.min(512, N), f = N / n0, px = G.read(K.s3), h0 = new Float32Array(n0 * n0);
     for (let j = 0; j < n0; j++) for (let i = 0; i < n0; i++) { let s = 0; for (let b = 0; b < f; b++) for (let a = 0; a < f; a++) { const k = ((j * f + b) * N + i * f + a) * 4; s += px[k] + px[k + 1]; } h0[j * n0 + i] = s / (f * f); }
-    K.way = pickWay({ h: h0, n: n0, world: S.world, height: S.height, sea: S.shapes.island ? (S.lakes.on ? S.lakes.sea || 0 : 0) : null, slope: R.waySlope ?? 18, wide: (R.wayWide ?? 140) / 2 });
-    if (!K.way) return;
-    const w = K.way, T = G.tex(N, N);
-    G.run(P.way, [T], { ...common(N), uLand: K.s3, uWayA: w.A, uWayB: w.B, uWayLo: w.lo, uWayHi: w.hi, uWayWide: w.wide, uWayBend: w.bend, uWayRim: w.rim, uWayProfile: WAY_PROFILE, uWayWall: WAY_WALL, uWayFan: WAY_FAN, uWayWiden: WAY_WIDEN, uSeed: S.shapes.seed >>> 0 });
-    G.copy(T, K.s3); G.free(T);
+    const r = pickWays({ h: h0, n: n0, world: S.world, height: S.height, sea: S.shapes.island ? (S.lakes.on ? S.lakes.sea || 0 : 0) : null, slope: R.waySlope ?? 18, wide: R.wayWide ?? 30, wallDeg: R.wayWall ?? 75,
+      minHa: R.join ? (R.joinHa ?? 3) : Infinity, ups: R.wayUps ?? 2, seed: S.shapes.seed >>> 0 });
+    K.ways = null;
+    if (!r || !r.ways.length) return;
+    K.ways = r.ways;
+    // (laid at the full size, as the plan laid them at its own: px holds rock in r, loose ground in g)
+    layWays(px, N, S.world, r.ways, S.shapes.seed >>> 0);
+    G.upload(K.s3, px);
+    K.way = { ways: r.ways.map((w) => ({ A: w.A, B: w.B, bend: w.bend, wig: w.wig, len: Math.round(w.len), lo: +w.lo.toFixed(1), hi: +w.hi.toFixed(1), deep: Math.round(w.deep), fill: Math.round(w.fill), up: w.up, second: !!w.second, ha: w.ha,
+      narrowest: Math.round(2 * Math.min(...w.half)), widest: Math.round(2 * Math.max(...w.half)) })), top: r.top, pieces: r.pieces };
   }
   // ---- STAGE 4: raindrops ----
   function* stage4() {
@@ -498,6 +504,17 @@ export function makePipeline(G) {
         hgt[i] = px[i * 4] + px[i * 4 + 1]; stepped++;
       }
     }
+    // THE STREAMS KEEP THE WAYS' BEDS (with the ways up and through the Rivers stage laid): down each, the rubble the
+    // crumbling dropped on its floor and the steps the rain cut are worked into one even slope again, a track 14 m wide
+    // never steeper than 26 degrees, as a mountain stream keeps its bed (way.js keepWay). After the beaches are laid
+    // again (a way may come down onto one), before the lakes and rivers.
+    let kept = 0;
+    K.mends = null;
+    if (K.ways && S.rivers.wayUp) { for (const w of K.ways) kept += keepWay(px, N, S.world, w, { seed: S.shapes.seed >>> 0 });
+      // AND THE PIECES KEPT JOINED ("Join the pieces"): where the rain or the crumbling has broken a narrow neck between a
+      // stretch and the biggest, a track across it worked into an even slope (way.js mendPieces); never up a cliff
+      if (S.rivers.join) { K.mends = mendPieces(px, N, S.world, { sea: sea ?? 0, minHa: S.rivers.joinHa ?? 3, seed: S.shapes.seed >>> 0 }); kept += K.mends.length; }
+      if (kept) for (let i = 0; i < N * N; i++) hgt[i] = px[i * 4] + px[i * 4 + 1]; }
     // SMALLER LAKES ("Biggest lake", hectares): a lake bigger than that drains through a cut in its rim down to a level
     // that leaves about that much under water (rivers.js, shrinkLakes). Off at 0, as every start but Dinosaur island.
     // (island round three: up to three times over, a little under the size, since a lake lowered once can still be over it
@@ -611,7 +628,7 @@ export function makePipeline(G) {
       }
       K.lakeLvl = Float32Array.from(lake);
     }
-    if (silted || stepped || built) G.upload(K.s7, px); else G.copy(K.s6, K.s7);
+    if (silted || stepped || built || kept) G.upload(K.s7, px); else G.copy(K.s6, K.s7);
     // (the finished heights kept: the rough-rock mesh on steep faces is cut from them, and bushes take root on them)
     { const h7 = K.hgt7 && K.hgt7.length === N * N ? K.hgt7 : new Float32Array(N * N); for (let i = 0; i < N * N; i++) h7[i] = px[i * 4] + px[i * 4 + 1]; K.hgt7 = h7; K.hgt7v = (K.hgt7v || 0) + 1; }
     K.silted = silted;
@@ -830,8 +847,8 @@ export function makePipeline(G) {
       return { land: K.base, n: K.n, lake: K.low, area: K.zero, wet: K.zero, ...K.before, baked: true };
     },
     read(name) { return G.read(K[name]); },
-    // (the way up onto the high mesa stage 1 found, or null: see way.js)
-    way() { return K.way; },
+    // (the ways up and through stage 3 laid, or null: see way.js)
+    way() { return K.way && { ...K.way, mends: K.mends }; },
     boulders(settings) { if (settings) S = settings; pickBoulders(); version++; return K.boulders; },
     trees(settings) { if (settings) S = settings; pickTrees(); version++; return K.trees; },
     // WHAT LATER PASSES CAN READ (kept after a run; the round-two arches, caves and lips are to start from these):

@@ -599,25 +599,56 @@ test('island 3: lakes up to 1.5 ha, a way up and springs never far, on Dinosaur 
   assert.equal(I.lakes.biggest, 1.5); assert.equal(I.rivers.wayUp, true); assert.equal(I.lakes.springFar, 600); assert.equal(I.rivers.time, 3.5, 'his "How long" kept');
   assert.equal(DEFAULTS.rivers.wayUp, false); assert.equal(DEFAULTS.lakes.springFar, 0);
   for (const p of PRESETS) { if (p.id === 'dino-island') continue; const S = settingsFor(p.id); assert.equal(S.rivers.wayUp, false, p.id); assert.equal(S.lakes.springFar, 0, p.id); assert.equal(S.lakes.biggest, 0, p.id); }
-  assert.ok(SH.WAY.includes('uWayRim') && SH.WAY.includes('uWayFan'), 'the way pass is there');
 });
 
-test('island 3: the way up: from the biggest stretch below onto the mesa top, its floor climbing at the slope asked, never over the sea', async () => {
-  const { pickWay, WAY_PROFILE } = await import('../way.js');
+test('island 4: the gorge onto the top and the pieces joined, on Dinosaur island only; every other start as it was', () => {
+  const I = settingsFor('dino-island');
+  assert.equal(I.rivers.wayUp, true); assert.equal(I.rivers.join, true); assert.equal(I.rivers.wayUps, 2, 'a way up from two sides');
+  assert.ok(I.rivers.wayWide <= 70, 'a gorge, narrower than round three\'s valley (140 m)'); assert.ok(I.rivers.waySlope < 25, 'its floor well under a big animal\'s 35 degrees');
+  assert.equal(DEFAULTS.rivers.join, false);
+  for (const p of PRESETS) { if (p.id === 'dino-island') continue; const S = settingsFor(p.id); assert.equal(S.rivers.wayUp, false, p.id); assert.equal(S.rivers.join, false, p.id); }
+});
+
+test('island 4: a gorge up onto a mesa top: its foot on the ground below, its head on the top, never steeper than asked, cut into the top with steep walls, never over the sea', async () => {
+  const { pickWays, layWay, wayPoint, WAY_N } = await import('../way.js');
   // an island 160 cells of 12.5 m: a round mesa 300 m high (a top 500 m across) on low ground 20 m up, the sea round it
   const n = 160, cell = 12.5, world = n * cell, h = new Float32Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * cell - world / 2, z = (j + 0.5) * cell - world / 2, r = Math.hypot(x, z), m = Math.hypot(x - 150, z + 100);
     h[j * n + i] = r > 900 ? -20 : m < 250 ? 300 + 2 * Math.sin(x / 40) : m < 330 ? 300 - (m - 250) * 3.5 : 20 + 0.01 * (900 - r); }
-  const W = pickWay({ h, n, world, height: 320, sea: 0, slope: 18, wide: 50 });
-  assert.ok(W, 'a way is found');
-  const top = (p) => Math.hypot(p[0] - 150, p[1] + 100);
-  assert.ok(top(W.B) < 250, 'its head is on the top'); assert.ok(top(W.A) > 330 && Math.hypot(...W.A) < 880, 'its foot is on the ground below, not in the sea');
-  assert.ok(Math.abs(W.hi - 300) < 3, 'it climbs to the top\'s height: ' + W.hi);
-  const avg = Math.atan((W.hi - W.lo) / W.len) * 180 / Math.PI; assert.ok(avg > 12 && avg < 19, 'on average about the slope asked: ' + avg.toFixed(1));
-  const steepest = Math.atan((W.hi - W.lo) * WAY_PROFILE / W.len) * 180 / Math.PI; assert.ok(steepest < 25, 'nowhere much steeper (its head): ' + steepest.toFixed(1));
-  assert.ok(W.rim > 0 && W.rim <= 1, 'it passes the rim along the way');
-  // no top big enough, or no ground below: no way
-  assert.equal(pickWay({ h: new Float32Array(n * n).fill(30), n, world, height: 320, sea: 0 }), null);
+  const R = pickWays({ h, n, world, height: 320, sea: 0, slope: 18, wide: 30, minHa: 3, ups: 1 });
+  assert.ok(R && R.ways.length === 1, 'one way: ' + (R && R.ways.length));
+  const W = R.ways[0], top = (p) => Math.hypot(p[0] - 150, p[1] + 100);
+  assert.ok(W.up, 'a way up');
+  assert.ok(top(W.B) < 250 && W.hi > 295, 'its head on the top: ' + W.hi.toFixed(0)); assert.ok(top(W.A) > 330 && Math.hypot(...W.A) < 880 && W.lo < 40, 'its foot on the ground below, not in the sea');
+  // the floor never climbs steeper than asked (a little for the steps it is worked out in)
+  let steep = 0; for (let i = 1; i < WAY_N; i++) { const a = wayPoint(W, (i - 1) / (WAY_N - 1)), b = wayPoint(W, i / (WAY_N - 1)); steep = Math.max(steep, Math.atan(Math.abs(W.prof[i] - W.prof[i - 1]) / Math.hypot(b[0] - a[0], b[1] - a[1])) * 180 / Math.PI); }
+  assert.ok(steep < 19.5, 'the floor never steeper than 18 degrees: ' + steep.toFixed(1));
+  assert.ok(W.deep > 60, 'cut back into the top, a gorge: ' + W.deep.toFixed(0)); assert.ok(Math.min(...W.half) * 2 <= 31, 'its floor 30 m across where it is cut deep');
+  // laid: the top is now reached at the floor's height, and the ground beside the floor in the gorge stands steep
+  const px = new Float32Array(n * n * 4); for (let c = 0; c < n * n; c++) px[c * 4] = h[c];
+  assert.ok(layWay(px, n, world, W, 1) > 50, 'it changes the land');
+  const H = (x, z) => { const i = Math.floor((x + world / 2) / cell), j = Math.floor((z + world / 2) / cell); return px[(j * n + i) * 4] + px[(j * n + i) * 4 + 1]; };
+  const t = 0.8, p = wayPoint(W, t), q = wayPoint(W, t + 0.01), d = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / d, nz = (q[0] - p[0]) / d;
+  const floorH = H(p[0], p[1]), side = H(p[0] + nx * 45, p[1] + nz * 45);
+  assert.ok(Math.abs(floorH - W.prof[Math.round(t * (WAY_N - 1))]) < 4, 'the floor where the plan put it'); assert.ok(side - floorH > 40, 'walls stand over it: ' + (side - floorH).toFixed(0));
+  // no top big enough, no ground below: no way
+  const flat = pickWays({ h: new Float32Array(n * n).fill(30), n, world, height: 320, sea: 0 }); assert.equal(flat.ways.length, 0);
+});
+
+test('island 4: two stretches of low ground parted by a ridge are joined through it, by a pass cut where it is thinnest', async () => {
+  const { pickWays } = await import('../way.js');
+  // land 40 m up, a ridge 120 m high across it from north to south, thinner toward the south; the sea round it
+  const n = 160, cell = 12.5, world = n * cell, h = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * cell - world / 2, z = (j + 0.5) * cell - world / 2, r = Math.max(Math.abs(x), Math.abs(z));
+    const half = 140 - 0.08 * (z + 1000), ridge = Math.abs(x) < half ? 160 : Math.abs(x) < half + 30 ? 160 - (Math.abs(x) - half) / 30 * 120 : 40;
+    h[j * n + i] = r > 900 ? -20 : ridge + 0.002 * z; }
+  const R = pickWays({ h, n, world, height: 200, sea: 0, slope: 18, wide: 30, minHa: 3, ups: 0 });
+  assert.equal(R.pieces.before[1] > 10, true, 'two big pieces before');
+  assert.ok(R.ways.length >= 1, 'joined');
+  // (the ridge's flat crest is a high top of its own and gets its way up first; the way through is the other)
+  const W = R.ways.find((w) => Math.sign(w.A[0]) !== Math.sign(w.B[0])); assert.ok(W, 'a way crosses the ridge');
+  assert.ok((W.A[1] + W.B[1]) / 2 > 200, 'where the ridge is thinnest (south): ' + ((W.A[1] + W.B[1]) / 2).toFixed(0));
+  assert.ok(R.pieces.after[1] == null || R.pieces.after[1] < 3, 'one main stretch after: ' + R.pieces.after.slice(0, 3));
 });
 
 test('island 3: the land file packed: readLand reads the gzipped bytes as the plain ones, at once in Node', async () => {

@@ -8,7 +8,7 @@ export const DEFAULTS = {
   shapes: { on: true, seed: 7, scale: 3000, rough: 0.5, detail: 1, ridge: 0.25, warp: 0.5, plateau: 0.95, levels: 1, high: 0.05, steep: 0.5, bumps: 10, bumpSize: 120, outlets: 0, floor: 0.05, forms: false, formSize: 400, formCount: 0.5, formSpread: 0.6, formSpires: 0.3, formFloor: 0.08, formStand: true, formTall: 4, formInside: false, formSkirt: 0, formLedge: 0, formTiers: 1, formHeights: 0, formBlock: 0, formBroken: 0.05, spikeOn: true, spike: 0, spikeWidth: 0, island: false, coast: 0.8, seaCliff: 0, beaches: 0, beachLong: 0.12, beachWide: 80, beachBack: 600 },
   rock: { on: true, band: 18, contrast: 0.8, hardShare: 0.45, wobble: 6, wobbleSize: 900, dip: 0, dipDir: 30, cap: 0.8, capHard: 25, capOn: true, patch: 0, patchSize: 300, joints: 0.3, jointSize: 40, trueBands: true,
     hardColour: '#c4703f', softColour: '#b0472a', stripeColour: '#8a3a27', capColour: '#bdae8f' },
-  rivers: { on: true, start: 64, time: 4, ramp: 1, m: 0.45, n: 1.3, spread: 10, deposit: 0.6, sedSoft: 3, edgeWear: true, uneven: 0.5, cfl: 1, refill: 24, wayUp: false, waySlope: 18, wayWide: 140 },
+  rivers: { on: true, start: 64, time: 4, ramp: 1, m: 0.45, n: 1.3, spread: 10, deposit: 0.6, sedSoft: 3, edgeWear: true, uneven: 0.5, cfl: 1, refill: 24, wayUp: false, waySlope: 18, wayWide: 40, wayWall: 70, wayUps: 2, join: false, joinHa: 3 },
   rain: { on: true, drops: 4, life: 300, inertia: 0.1, capacity: 8, erode: 0.3, deposit: 0.3, evap: 0.01, brush: 1, chutesOn: true, chuteSpacing: 40, chuteDepth: 25, chuteEven: 0.35 },
   weather: { on: true, rounds: 8, settle: 10, wearOn: true, wear: 0.6, fin: 60, frostOn: true, frost: 0.5, frostHigh: 0.6, lower: 0, slotsOn: false, slots: 30, slotReach: 25, slotsEverywhere: false, slotsGone: 0.5, slotsBelow: 1, slotsTall: 0, slotsTallSize: 500,
     billowOn: true, billow: 3, billowSize: 60 },
@@ -268,5 +268,5 @@ PRESETS.find((p) => p.id === 'buttes-colour').home = { world: 8000, pos: [0, 538
 // of the coast coming down low and gentle to the sea, with sand to the water and the shallows. The Seed under Shapes
 // makes other islands of the same kind. Its land file (Starts: "Bake land file") is what the Real-time Ecosystem Lab runs on.
 second('island-cliffs', 'dino-island', 'Dinosaur island', 'The jungle island of Island cliffs with fresh water and beaches: rivers wherever enough of the land drains, running down to the sea, ponds and lakes in the hollows, and sandy beaches in bays where the land comes down low to the water. Another island for every seed under Shapes.', {
-  shapes: { beaches: 3, beachLong: 0.1, beachWide: 90, beachBack: 700 }, rivers: { time: 3.5, wayUp: true },
+  shapes: { beaches: 3, beachLong: 0.1, beachWide: 90, beachBack: 700 }, rivers: { time: 3.5, wayUp: true, join: true },
   lakes: { rivers: true, riverArea: 0.02, springs: true, sand: true, sandTop: 4, smallest: 0.0003, depth: 1, fillDry: 0.5, biggest: 1.5, sandAll: true, springFar: 600 }, colour: { sand: '#eee0b8' } });
