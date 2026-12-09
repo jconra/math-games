@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=1';
-import { SPECIES } from './species.js?v=1';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=1';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=1';
-import { inherit, distance } from './genetics.js?v=1';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=1';
-import * as PH from './physics.js?v=1';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=1';
-import { groundOf, GROUND_R } from './breeding.js?v=1';
-import { tell, EV } from './story.js?v=1';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=1';
+import { G } from './traits.js?v=2';
+import { SPECIES } from './species.js?v=2';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=2';
+import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=2';
+import { inherit, distance } from './genetics.js?v=2';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=2';
+import * as PH from './physics.js?v=2';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=2';
+import { groundOf, GROUND_R } from './breeding.js?v=2';
+import { tell, EV } from './story.js?v=2';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=2';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -1656,7 +1656,10 @@ function layNest(sim, a) {
   // (its kind counted as it stands now, with the eggs already lying in its nests: never more eggs than would take it past the
   // point where the brake stops all laying)
   let crowd = 1, room = 1e9;
-  if (T.handCrowd > 0 && sim.usualN) { let cnt = 0; for (const b of sim.animals) if (b.k === a.k && b.alive) cnt++; for (const q of sim.nests) if (q.alive && q.k === a.k) cnt += q.n;
+  // (round two, "The old make room": an animal in the last quarter of its life is not counted, so the young that will replace the
+  // old hatch while the old are still about: a kind that sits at its brake gets young every few seasons, not all at once when a
+  // whole age group dies off, and never ages out all of one sex together)
+  if (T.handCrowd > 0 && sim.usualN) { let cnt = 0; const tk = sim.tick; for (const b of sim.animals) if (b.k === a.k && b.alive && !(T.crowdOld > 0 && b.grow >= 1 && tk - b.born > 0.75 * b.lifeSteps)) cnt++; for (const q of sim.nests) if (q.alive && q.k === a.k) cnt += q.n;
     const u = sim.usualN[a.k]; crowd = Math.max(0, 1 - T.handCrowd * Math.max(0, cnt / u - 1)); room = Math.max(0, Math.floor(u * (1 + 1 / T.handCrowd) - cnt)); }
   const c = clutchOf(a.adult, a.g, T), can = Math.min(c.food, a.energy * 0.6), n = Math.min(room, Math.max(crowd < 1 ? 0 : 1, Math.round(c.n * can / c.food * (T.handEggs > 0 ? 1 + T.handEggs * sim.few[a.k] : 1) * crowd)));
   // (round two: she pays for the eggs she lays, each its share of the clutch: a clutch cut short by "Many means fewer eggs" costs her less)

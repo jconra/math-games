@@ -1,12 +1,12 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=1';
-import { SPECIES, WEAPONS } from './species.js?v=1';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=1';
-import * as C from './costs.js?v=1';
-import { founder } from './genetics.js?v=1';
-import { capsuleOf } from './physics.js?v=1';
+import { G, NG } from './traits.js?v=2';
+import { SPECIES, WEAPONS } from './species.js?v=2';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=2';
+import * as C from './costs.js?v=2';
+import { founder } from './genetics.js?v=2';
+import { capsuleOf } from './physics.js?v=2';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)

@@ -17,8 +17,8 @@
 // counts in real units: food in kcal (one of the old lab's food units was about 700 kcal, PLANT_KCAL, so its balance
 // carries over), speeds in metres a second, breath and blows in seconds, bites and gulps in kg and litres a real minute.
 // Each number says which clock it is on (world.js): SEEN (real seconds), DAY (a day of the day clock) or LIFE (a year).
-import { G } from './traits.js?v=1';
-import { DAY_SECS, DAYX } from './world.js?v=1';
+import { G } from './traits.js?v=2';
+import { DAY_SECS, DAYX } from './world.js?v=2';
 
 // (kcal in a kg of fresh plain low plants before digestion: real fresh green plants hold about 1,000 to 1,200 (a quarter dry
 // matter at about 4,400 a kg), so a middling gut gets about 550 from a kg, the plan's figure. The old lab's food unit was about 700)
@@ -129,6 +129,7 @@ export const TABLE = [
     ['handEggs', 1, 0, 2, 0.1, 'Fewer means more eggs', 'Above 0, a kind below its usual numbers lays more eggs, more the further it has fallen: at 1, a kind at half its usual numbers lays half as many again, and one nearly gone nearly twice as many. The extra eggs cost the mother nothing more.'],
     ['handDeath', 1, 0, 1, 0.05, 'Fewer means less death', 'Above 0, a kind below its usual numbers dies less often: when one of its animals would die (of anything), it is spared with a chance of this times how far the kind has fallen (at 1, a kind at half its usual numbers is spared half its deaths). A spared animal is left weak but alive: a hunter loses its kill, a starving or parched one finds a little to keep it going, the old live another day.'],
     ['handFull', 1, 0, 1, 1, 'Less death on the full-size land too', 'With "Fewer means less death" on: at 1 it works at every size of land, as in round six; at 0 only on land smaller than the full size (the game\'s maker chose it off on the full-size land and on for a quarter and a handful).'],
+    ['crowdOld', 1, 0, 1, 1, 'The old make room', 'Round two. With "Many means fewer eggs": at 1 an animal in the last quarter of its life is not counted against its family, so young that will replace the old hatch while the old are still about. Without it (round one, 0) a kind at its brake laid no eggs until a whole age group died off together, and then often had only one sex left.'],
     ['handCrowd', 2, 0, 6, 0.1, 'Many means fewer eggs', 'The real-time lab, the mirror of "Fewer means more eggs": above 0, a kind above its usual numbers (its family, young and all) lays fewer eggs, the more so the further above it is: at 2, a kind a quarter above its usual numbers lays half its eggs, and one half above lays none until its numbers fall back by old age or a hunter. It never takes an animal away. At 0 it lays as many as ever.'],
   ] },
   { id: 'smart', label: 'Smarter hunters', tip: 'Round seven. The game\'s maker: "try to imagine yourself in the shoes of the starving dinosaur. What would you do?" On small land the hunters starved with food on the island: out of their reach, searched for over the same ground, hunts dropped to sleep, and the night, when the plant eaters sleep, unused. Each rule is its own number; 0 is as before.', items: [
