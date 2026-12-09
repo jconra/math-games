@@ -19,6 +19,8 @@ import { SPECIES } from './species.js?v=1';
 import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=1';
 import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=1';
 import { inherit, distance } from './genetics.js?v=1';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=1';
+import * as PH from './physics.js?v=1';
 import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=1';
 import { groundOf, GROUND_R } from './breeding.js?v=1';
 import { tell, EV } from './story.js?v=1';
@@ -141,6 +143,7 @@ function stepOne(sim, a) {
   a.x0 = a.x; a.y0 = a.y; a.last = tick; a.next = next;
   act(sim, a, dt);
   if (!a.alive) return;
+  if (a.v < 0.01 && bodiesOn(sim, a)) settle(sim, a);
   // (its speed over the step, in metres a second, for the page to draw it moving and for what the step burns)
   a.vx = (a.x - a.x0) / dt; a.vy = (a.y - a.y0) / dt; a.v = Math.hypot(a.vx, a.vy);
   if (a.gravid > 0 && tick >= a.gravid && a.grow >= 1) layNest(sim, a);
@@ -1305,7 +1308,8 @@ function steer(sim, a, want, pace, most, dt) {
   let go = v * dt; if (go > most) go = most;
   // (round two: on the island in pieces of half a fine cell (about 2 m), not half a 20 m cell: a 10 m piece could hop a band of
   // cliff or lake shore a few metres wide, into a pocket of ground it could never walk out of; round one's tyrants were found so)
-  const piece = w.island ? w.islandInfo.fineCell * 0.5 : CELL / 2;
+  const piece = w.island ? w.islandInfo.fineCell * 0.5 : CELL / 2, bodyOn = bodiesOn(sim, a);
+  if (bodyOn) near(sim, a, v * dt + 20);
   let x = a.x, y = a.y, h = a.h;
   while (go > 1e-6) {
     const s = go < piece ? go : piece; let nx = x + Math.cos(h) * s, ny = y + Math.sin(h) * s;
@@ -1315,14 +1319,60 @@ function steer(sim, a, want, pace, most, dt) {
       if (!ok) { a.h += 2.6; if (a.h > Math.PI) a.h -= 2 * Math.PI; break; }
       h = h2; a.h = h;
     }
+    if (bodyOn) { a.x = x; a.y = y; if (!bump(sim, a, nx, ny, h)) break; nx = BX; ny = BY; }
     x = nx; y = ny; go -= s;
   }
   a.x = x; a.y = y; a.v = v;
   a.cell = w.cellAt(x, y); a.bank = w.bank[a.cell];
 }
 const TURNS = [0.7, -0.7, 1.4, -1.4, 2.2, -2.2];
+// BODIES, TREES AND ROCKS (round two; physics.js). Each piece of a walk is checked against the trunks and boulders round it (it
+// slides along them) and the bodies round it: where two bodies meet they are pushed apart, the lighter moved more, so a walker
+// slides past another or shoves it, by weight; a mother standing between a hunter and her young is in its way.
+const bodiesOn = (sim, a) => !a.flies && sim.T.bodies > 0 && a.bodyR > 0;
+const NB = []; let nNB = 0, BX = 0, BY = 0;
+// (the bodies near it: those within `r` metres more than their own size, where each is right now)
+function near(sim, a, r) {
+  const gr = sim.grid, A = sim.animals, tick = sim.tick, R = r + a.bodyS + a.bodyR + 14; nNB = 0;
+  const bx0 = Math.max(0, ((a.x - R) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((a.x + R) / BUCKET) | 0), by0 = Math.max(0, ((a.y - R) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((a.y + R) / BUCKET) | 0);
+  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
+    const b = A[j]; if (b === undefined || b === a || !b.alive || b.flies || !(b.bodyR > 0)) continue;
+    if (Math.abs(b.x - a.x) > R + 40 || Math.abs(b.y - a.y) > R + 40) continue; NB[nNB++] = b; }
+}
+// (where a body is at this tick: where its step began, moved on along its step)
+function nowAt(sim, b) { let f = (sim.tick - b.last) * TICK, e = (b.next - b.last) * TICK; if (f > e) f = e; if (f < 0) f = 0; return f; }
+// (it would stand at nx, ny facing h: pushed out of the trunks and boulders in its way, and apart from the bodies it meets; the
+// other body is shoved by its share, if it can stand where that puts it. BX, BY: where it ends up; false if it cannot go on)
+function bump(sim, a, nx, ny, h) {
+  const w = sim.world, T = sim.T, O = w.obstacles, s = a.bodyS, r = a.bodyR;
+  if (O !== null && T.trees > 0) {
+    const R = s + r + 10, i0 = Math.max(0, ((nx - R) / OB) | 0), i1 = Math.min(O.gw - 1, ((nx + R) / OB) | 0), j0 = Math.max(0, ((ny - R) / OB) | 0), j1 = Math.min(O.gw - 1, ((ny + R) / OB) | 0);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (!blocks(O, o, a.m, T)) continue;
+      const d = overlapCircle(nx, ny, h, s, r, O.x[o], O.y[o], O.r[o]); if (d > 0) { nx += PH.NX * (d + 0.01); ny += PH.NY * (d + 0.01); } } }
+    if (!w.canWalk(nx, ny, a)) return false;
+  }
+  for (let i = 0; i < nNB; i++) {
+    const b = NB[i]; if (!b.alive) continue; const f = nowAt(sim, b), bx = b.x0 + b.vx * f, by = b.y0 + b.vy * f;
+    const d = overlap(nx, ny, h, s, r, bx, by, b.h, b.bodyS, b.bodyR); if (d <= 0) continue;
+    const ux = PH.NX, uy = PH.NY, share = b.m / (a.m + b.m);
+    // (it is pushed back by the other's share; the other is shoved by its own, unless that would put it where it cannot stand)
+    const bsx = -ux * d * (1 - share), bsy = -uy * d * (1 - share);
+    if (w.canWalk(bx + bsx, by + bsy, b)) { b.x += bsx; b.y += bsy; b.x0 += bsx; b.y0 += bsy; nx += ux * d * share; ny += uy * d * share; }
+    else { nx += ux * d; ny += uy * d; }
+    sim.tally[a.k].shoves++;
+  }
+  if (!w.canWalk(nx, ny, a)) return false;
+  BX = nx; BY = ny; return true;
+}
+// (after a step: a body standing still is kept apart from the bodies that came into it)
+function settle(sim, a) {
+  near(sim, a, 4); if (nNB === 0) return;
+  if (bump(sim, a, a.x, a.y, a.h)) { a.x = BX; a.y = BY; const w = sim.world; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; }
+}
 // (is the straight way to a point walkable for the next 120 m)
-function clearWay(w, a, tx, ty, d) { const n = Math.ceil(Math.min(d, 120) / 4), ux = (tx - a.x) / d, uy = (ty - a.y) / d; for (let k = 1; k <= n; k++) if (!w.canWalk(a.x + ux * k * 4, a.y + uy * k * 4, a)) return false; return true; }
+function clearWay(w, a, tx, ty, d) { const n = Math.ceil(Math.min(d, 120) / 4), ux = (tx - a.x) / d, uy = (ty - a.y) / d; for (let k = 1; k <= n; k++) if (!w.canWalk(a.x + ux * k * 4, a.y + uy * k * 4, a)) return false;
+  // (round two: on the island the fine cells say whether the trees and boulders leave its body room that way too)
+  if (w.island && w.obstacles !== null) { const e = Math.min(d, 120); return w.clearLine(a.x, a.y, a.x + ux * e, a.y + uy * e, a.m); } return true; }
 function goTo(sim, a, tx, ty, pace, dt) {
   const dx = tx - a.x, dy = ty - a.y, d = Math.sqrt(dx * dx + dy * dy);
   if (d < 1.5) { stop(a); a.route = null; return d; }

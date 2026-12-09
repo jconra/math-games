@@ -6,6 +6,7 @@ import { SPECIES, WEAPONS } from './species.js?v=1';
 import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=1';
 import * as C from './costs.js?v=1';
 import { founder } from './genetics.js?v=1';
+import { capsuleOf } from './physics.js?v=1';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
@@ -70,6 +71,8 @@ export class Animal {
     this.fcallX = 0; this.fcallY = 0; this.fcallT = -1e9; this.fcaller = null; this.raised = 0; this.mother = null;
     // (round two: when it was last roused from sleep by a hunter, and by which)
     this.rouseT = -1e9; this.rouser = null;
+    // (round two: its body, a capsule (physics.js): half its straight part and its radius, metres)
+    this.bodyS = 0; this.bodyR = 0;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }
@@ -153,6 +156,8 @@ export function fitMass(sim, a) {
   // tyrant is a real 12 m (the old lab's weight to the one-third drew it 15.6), a raptor 3.3, a three-horn 9, a runner 5.8)
   a.len = (sp.shape.legs === 4 ? 0.62 : 0.8) * 1.145 * Math.pow(m, 0.29) * (0.85 + 0.2 * g[G.neck] + 0.15 * g[G.tail]);
   a.reachD = a.len * 0.55 + 2;
+  // (round two: its body, a capsule from hips to chest along its heading: half the straight part and the radius, physics.js)
+  [a.bodyS, a.bodyR] = capsuleOf(a.len, sp.shape.body);
   // (the scent it leaves in a fortieth of a day (the old lab's step): more from a big body)
   a.scentK = 0.03 * Math.pow(m / 400, 0.4);
 }

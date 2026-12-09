@@ -38,7 +38,9 @@ export function makeEngine(post, { budget = 14 } = {}) {
     sim = makeSim(settings, { land }); if (note) sim.note(note); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; last = now(); callSent = 0;
     const w = sim.world;
     post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T, breeding: sim.breeding.map((g) => ({ k: g.k, x: g.x, y: g.y, r: g.r, bank: g.bank })),
-      clock: { tick: TICK, tpd: TPD, dpy: DPY, tpy: TPY, daySecs: DAY_SECS }, island: w.island ? w.islandInfo : null });
+      clock: { tick: TICK, tpd: TPD, dpy: DPY, tpy: TPY, daySecs: DAY_SECS }, island: w.island ? w.islandInfo : null,
+      // (round two: the island's trees and boulders, for the page to draw close up: where, how big, tree or boulder, how tall)
+      obst: w.obstacles ? { n: w.obstacles.n, x: w.obstacles.x.slice(), y: w.obstacles.y.slice(), r: w.obstacles.r.slice(), kind: w.obstacles.kind.slice(), tall: w.obstacles.tall.slice() } : null });
     sendLand(); sendHist(); sendFrame();
     if (!running) { running = true; again(false); }
   }

@@ -54,7 +54,7 @@ function onMsg(m) {
   if (m.type === 'world') {
     // (the run's clocks: this page reads them from world.js too)
     if (m.clock) setClock(m.clock.daySecs / 60, m.clock.dpy);
-    view.setWorld(m); S = m.settings; T = m.table; card = null; following = false; st.breeding = m.breeding || []; st.bgCounts = null; st.big = []; st.groups = [];
+    view.setWorld(m); view.setObstacles(m.obst || null); S = m.settings; T = m.table; card = null; following = false; st.breeding = m.breeding || []; st.bgCounts = null; st.big = []; st.groups = [];
     H = { n: 0, every: TPD / 2, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0, log: { cols: [], rows: [] } };
     refreshAll();
   } else if (m.type === 'land') {

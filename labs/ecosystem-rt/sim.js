@@ -58,7 +58,7 @@ export function makeSim(over, { land = null } = {}) {
   const S = settingsWith(over), seed = S.seed | 0;
   setClock(S.clock.dayMin, S.clock.dpy);   // (the run's day and year: every module reads them from world.js)
   const sim = {
-    S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: makeWorld(seed, landOf(S), S.world.land !== 'lab' ? land : null), T: tableWith(S.costs),
+    S, seed, tick: 0, rng: makeRng(Math.imul(seed, 2654435761) + 12345), world: null, T: tableWith(S.costs),
     light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [], grounds: [], calls: [], callN: 0,
     // the last few things worth telling (the page shows them as they happen)
     events: [], eventN: 0,
@@ -70,6 +70,7 @@ export function makeSim(over, { land = null } = {}) {
     // the run log (runlog.js): this year's counts for each kind, and a row a year for each kind
     tally: [], log: { kinds: [], cols: [], rows: [] }, mapLow: 0, mapShrub: 0, mapDays: 0, herdWatch: makeHerdWatch(),
   };
+  sim.world = makeWorld(seed, landOf(S), S.world.land !== 'lab' ? land : null, sim.T);   // (round two: the cost table says which trunks stop which bodies)
   sim.addLine = (k, parent, name, base) => {
     const id = sim.lines.length;
     // (deaths by cause, as behaviour.js's CAUSES; eggs laid, young hatched, young that died before growing up, eggs it has raided)

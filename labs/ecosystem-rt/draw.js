@@ -123,11 +123,34 @@ export function makeView(canvas) {
       }
       if (D) for (let o = 0; o < D.length; o += 4) {
         const sx = (D[o] - cam.x) * s + vw / 2, sy = (D[o + 1] - cam.y) * s + vh / 2; if (sx < -30 || sy < -30 || sx > vw + 30 || sy > vh + 30) continue;
-        const len = 0.8 * Math.pow(D[o + 3] / 0.6, 1 / 3), px = Math.max(3, len * s) * 0.5, left = Math.min(1, D[o + 2] / D[o + 3]);
+        // (round two, THE CARCASS IN STAGES: drawn whole, opened, half eaten, then bones, each stage held until the meat left falls
+        // below the next, so it never shrinks faster than the bites a player sees (each bite counts the day's multiple))
+        const len = 0.8 * Math.pow(D[o + 3] / 0.6, 1 / 3), px = Math.max(3, len * s) * 0.5, raw = Math.min(1, D[o + 2] / D[o + 3]), left = raw > 0.7 ? 1 : raw > 0.4 ? 0.6 : raw > 0.15 ? 0.3 : raw > 0.02 ? 0.12 : 0;
         if (px < 2.2 && left < 0.15) continue;
         ctx.strokeStyle = 'rgba(232,224,204,0.85)'; ctx.lineWidth = Math.max(1, px * 0.18); ctx.beginPath(); ctx.moveTo(sx - px, sy - px * 0.4); ctx.lineTo(sx + px, sy + px * 0.4); ctx.moveTo(sx - px * 0.5, sy + px * 0.5); ctx.lineTo(sx + px * 0.4, sy - px * 0.6); ctx.stroke();
         if (left > 0.1) { ctx.fillStyle = 'rgba(150,34,28,' + (0.35 + 0.5 * left).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(sx, sy, px * 0.8 * Math.sqrt(left), px * 0.5 * Math.sqrt(left), 0.4, 0, 6.283); ctx.fill(); }
       }
+    },
+    // (round two: the island's trees and boulders, close up only: a boulder a grey stone, a tree its crown's shade with its trunk
+    // in the middle, the trunks that stop a big body drawn darker. Filed in 32 m squares so only those in view are looked at)
+    obst: null, setObstacles(O) {
+      if (!O) { V.obst = null; return; } const G = 32, gw = Math.ceil(world.width / G), cnt = new Int32Array(gw * gw + 1), at = (i) => Math.max(0, Math.min(gw - 1, (O.y[i] / G) | 0)) * gw + Math.max(0, Math.min(gw - 1, (O.x[i] / G) | 0));
+      for (let i = 0; i < O.n; i++) cnt[at(i) + 1]++; for (let c = 0; c < gw * gw; c++) cnt[c + 1] += cnt[c];
+      const list = new Int32Array(O.n), f = cnt.slice(0, gw * gw); for (let i = 0; i < O.n; i++) list[f[at(i)]++] = i; V.obst = { ...O, G, gw, start: cnt, list };
+    },
+    obstacles() {
+      const O = V.obst, s = cam.s; if (!O || s < 0.9) return;
+      const [x0, y0] = V.toMap(0, 0), [x1, y1] = V.toMap(vw, vh), i0 = Math.max(0, Math.floor(x0 / O.G) - 1), i1 = Math.min(O.gw - 1, Math.floor(x1 / O.G) + 1), j0 = Math.max(0, Math.floor(y0 / O.G) - 1), j1 = Math.min(O.gw - 1, Math.floor(y1 / O.G) + 1);
+      const fade = Math.min(1, (s - 0.9) / 0.8);
+      ctx.globalAlpha = 0.28 * fade; ctx.fillStyle = '#1d3a1a'; ctx.beginPath();
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (O.kind[o] !== 0) continue; const cr = Math.max(0.6, O.tall[o] * 0.22) * s, sx = (O.x[o] - cam.x) * s + vw / 2, sy = (O.y[o] - cam.y) * s + vh / 2; ctx.moveTo(sx + cr, sy); ctx.arc(sx, sy, cr, 0, 6.283); } }
+      ctx.fill(); ctx.globalAlpha = fade;
+      ctx.fillStyle = '#3b2a1c'; ctx.beginPath();
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (O.kind[o] !== 0) continue; const r = Math.max(0.8, O.r[o] * s), sx = (O.x[o] - cam.x) * s + vw / 2, sy = (O.y[o] - cam.y) * s + vh / 2; ctx.moveTo(sx + r, sy); ctx.arc(sx, sy, r, 0, 6.283); } }
+      ctx.fill();
+      ctx.fillStyle = '#8d877d'; ctx.strokeStyle = 'rgba(40,36,30,0.7)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (O.kind[o] !== 1) continue; const r = Math.max(1, O.r[o] * s), sx = (O.x[o] - cam.x) * s + vw / 2, sy = (O.y[o] - cam.y) * s + vh / 2; ctx.moveTo(sx + r, sy); ctx.ellipse(sx, sy, r, r * 0.86, (o % 7) * 0.4, 0, 6.283); } }
+      ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
     },
     animals(st) {
       const b = st.buf; if (!b) return; const s = cam.s, t = V.simNow(st), mode = V.colourBy, crowd = V.drawn > 3500; let drawn = 0;
@@ -183,7 +206,7 @@ export function makeView(canvas) {
         ctx.globalAlpha = Math.min(0.5, (cam.s - 1.2) * 0.22); ctx.fillStyle = speckle; ctx.fillRect(Math.max(0, x0), Math.max(0, y0), Math.min(vw, x0 + w) - Math.max(0, x0), Math.min(vh, y0 + h) - Math.max(0, y0)); ctx.globalAlpha = 1;
       }
       if (st.layers) for (const f of st.layers) f(ctx, V, st);
-      V.ground(st); V.animals(st);
+      V.obstacles(); V.ground(st); V.animals(st);
       // the night: a blue shade, lighter the faster the clock runs so fast-forward doesn't flicker
       const dark = (1 - st.light) * (st.speed === 0 ? 0 : st.speed <= 10 ? 0.36 : st.speed <= 60 ? 0.24 : 0.1);
       if (dark > 0.01) { ctx.fillStyle = 'rgba(8, 14, 44, ' + dark.toFixed(3) + ')'; ctx.fillRect(x0, y0, w, h); }
