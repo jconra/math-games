@@ -141,11 +141,14 @@ function stepOne(sim, a) {
   if (!a.alive) return;
   const L = stepLen(sim, a), next = (Math.floor(tick / L) + 1) * L, dt = (next - tick) * TICK;
   a.x0 = a.x; a.y0 = a.y; a.last = tick; a.next = next;
-  act(sim, a, dt);
+  SHORT = 0; act(sim, a, dt);
   if (!a.alive) return;
+  // (round three: a step that ended where it slid along a trunk ends that soon: the next step goes on from there, so a body among
+  // trees walks at its pace, round the trunks, and is drawn along each straight piece)
+  let dd = dt; if (SHORT > 0) { const nt = Math.max(1, Math.ceil(SHORT / TICK - 1e-9)); if (tick + nt < a.next) { a.next = tick + nt; dd = nt * TICK; } SHORT = 0; }
   if (a.v < 0.01 && bodiesOn(sim, a)) settle(sim, a);
   // (its speed over the step, in metres a second, for the page to draw it moving and for what the step burns)
-  a.vx = (a.x - a.x0) / dt; a.vy = (a.y - a.y0) / dt; a.v = Math.hypot(a.vx, a.vy);
+  a.vx = (a.x - a.x0) / dd; a.vy = (a.y - a.y0) / dd; a.v = Math.hypot(a.vx, a.vy);
   if (a.gravid > 0 && tick >= a.gravid && a.grow >= 1) layNest(sim, a);
   if (tick >= a.dayAt) { a.dayAt += TPD; daily(sim, a); if (!a.alive) return; }
   if (tick >= a.lifeAt) { a.lifeAt += Math.round(TPY / 20); lifeHealth(sim, a); }
@@ -382,7 +385,7 @@ function think(sim, a) {
       // it is his partner or is nearer the middle of its own ground than of his)
       if (groundsOn) {
         const gd = a.ground;
-        if (gd !== null && b.sex === 0 && b.grow >= 1 && b !== a.partner && d < rivalD && !(b.grp === gd && packMale(sim, b)) && !(b === a.nwRef && tick < a.nwUntil)) {
+        if (gd !== null && b.sex === 0 && b.grow >= 1 && b !== a.partner && d < rivalD && !(b.grp === gd && packMale(sim, b)) && !(b === a.nwRef && tick < a.nwUntil) && !lettingGo(a, b, tick)) {
           const dIn = Math.hypot(b.x - gd.x, b.y - gd.y);
           if (dIn < gd.r && Math.hypot(x - gd.x, y - gd.y) < gd.r * 1.2 && (b.ground === null || Math.hypot(b.x - b.ground.x, b.y - b.ground.y) > dIn)) { rival = b; rivalD = d; }
         }
@@ -628,6 +631,11 @@ function think(sim, a) {
   // last half day, goes to her; a mate who calls is a mate found, so it comes before his breeding ground)
   const heardF = T.femaleCalls > 0 && a.sex === 0 && adult && e > T.callFed && a.dependents === 0 && tick - a.fcallT < TPD / 2 && a.fcaller !== null && a.fcaller.alive && a.fcaller.gravid === 0 && a.fcaller.nest === null && Math.abs(a.fcallX - x) + Math.abs(a.fcallY - y) > 20;
   if (heardF && uMate < 0.36) uMate = 0.36;
+  // (round three, the game's maker: "If both sexes want to breed at the same time and both head to the breeding ground, and mate at
+  // the first opportunity, then it should work." With "Mating comes first", while his kind has room for young, a male that has
+  // heard a ready female goes to her ahead of driving off rivals: round two's tyrant males spent the breeding season chasing one
+  // another about the east of the island while three ready females called from the west, and the family aged out)
+  if (heardF && T.mateFirst > 0 && sim.roomNow && sim.roomNow[a.k] >= 1) { const v = 0.36 + 0.4 * T.mateFirst; if (uMate < v) uMate = v; }
   // (the run log: a female fed and ready to breed: was there a male in reach, and was she kept from it by a nest too near)
   if (ready) { const Y = sim.tally[a.k]; Y.ready++; if (mate === null) Y.readyNoMale++; if (crowded) Y.readyBlocked++; if (a.readyAt < 0) a.readyAt = tick; if (bg !== null && bgD < GROUND_R) { Y.readyAtGround++; if (mate === null) Y.readyNoMaleAtGround++; } }
   let uKin = 0, kin = 0;
@@ -675,7 +683,7 @@ function think(sim, a) {
       }
     }
   }
-  if (rival !== null && rival === a.nwRef && tick < a.nwUntil) rival = null;
+  if (rival !== null && ((rival === a.nwRef && tick < a.nwUntil) || lettingGo(a, rival, tick))) rival = null;
   let uRival = rival !== null && e > 0.3 ? 0.3 + 0.4 * g[G.territory] : 0, rivalWhy = rival !== null && a.ground === null && rival.ground !== null ? 41 : 19;
   if (woo !== null && woo.state !== SHOW && woo.state !== BOUT && !(woo === a.nwRef && tick < a.nwUntil)) { const v = 0.35 + 0.3 * g[G.boldness]; if (v > uRival) { uRival = v; rival = woo; rivalWhy = 36; } }
   // (THE HERD MOVES OFF AFTER A KILL, round seven: one of its own killed by a hunter within its sight or hearing; and its alarm rises)
@@ -1335,7 +1343,7 @@ function steer(sim, a, want, pace, most, dt) {
     if (bodyOn) { a.x = x; a.y = y; if (!bump(sim, a, nx, ny, h)) break; nx = BX; ny = BY;
       // (round three: a piece that slid along a trunk or boulder ends the step there, so the straight line the page draws it along,
       // from where the step began to where it ended, never cuts through the trunk it went round)
-      if (SLID) { x = nx; y = ny; break; } }
+      if (SLID) { x = nx; y = ny; go -= s; SHORT = Math.max(TICK, (v * dt - go) / Math.max(0.01, v)); break; } }
     x = nx; y = ny; go -= s;
   }
   // (round three: whatever turned it on the way (a cliff edge, a body that would not give), it never ends a step inside a trunk or
@@ -1349,7 +1357,7 @@ const TURNS = [0.7, -0.7, 1.4, -1.4, 2.2, -2.2];
 // slides along them) and the bodies round it: where two bodies meet they are pushed apart, the lighter moved more, so a walker
 // slides past another or shoves it, by weight; a mother standing between a hunter and her young is in its way.
 const bodiesOn = (sim, a) => !a.flies && sim.T.bodies > 0 && a.bodyR > 0;
-const NB = []; let nNB = 0, BX = 0, BY = 0, SLID = false, WAS_IN = true;   // (WAS_IN: it stood inside a trunk or boulder before this step began: then it may be pushed about in it, to work its way out)
+const NB = []; let nNB = 0, BX = 0, BY = 0, SLID = false, WAS_IN = true, SHORT = 0;   // (SHORT: seconds a step that slid along a trunk took, so it ends there and the next begins)   // (WAS_IN: it stood inside a trunk or boulder before this step began: then it may be pushed about in it, to work its way out)
 // (the bodies near it: those within `r` metres more than their own size, where each is right now)
 function near(sim, a, r) {
   const gr = sim.grid, A = sim.animals, tick = sim.tick, R = r + a.bodyS + a.bodyR + 14; nNB = 0;
@@ -1649,10 +1657,17 @@ function rivalBlow(sim, a, b) {
   // (each blow that tells may make him give up)
   if (power(b) < power(a) * (1 - gapOf(sim, b))) endContest(sim, a, b);
 }
+// (round three: the males it has just settled with, each with the tick until which it lets that one be; a few at most)
+function letGo(a, b, until) { const L = a.letGo; for (let i = 0; i < L.length; i += 2) if (L[i] === b) { L[i + 1] = until; return; } L.push(b, until); if (L.length > 12) L.splice(0, 2); }
+const lettingGo = (a, b, tick) => { const L = a.letGo; for (let i = 0; i < L.length; i += 2) if (L[i] === b) return tick < L[i + 1]; return false; };
 function endContest(sim, win, lose) {
   { const fought = win.state === BOUT || lose.state === BOUT ? 1 : 0; tell(sim, win, EV.CONTEST_WON, fought, 0, lose.id); tell(sim, lose, EV.CONTEST_LOST, fought, 0, win.id); }
   const exile = !(win.cBy ? win.cWhy : lose.cWhy);   // (over a ground the loser must leave it; over a female he only runs off)
   win.cBy = lose.cBy = 0;
+  // (round three: a male that has just given way is left be while he goes, for "A loser is let go" of a day: round two's holders
+  // challenged the same beaten male again within the minute, as he crossed the ground on his way out, a hundred times a day)
+  // (and the beaten one, holding ground of his own beside the winner's, does not turn round and challenge him on it either)
+  if (sim.T.letGo > 0) { const until = sim.tick + Math.round(sim.T.letGo * TPD); letGo(win, lose, until); letGo(lose, win, until); }
   if (exile) driveOff(sim, win, lose); else { lose.state = FLEE; lose.threat = win; lose.target = null; lose.why = 20; lose.thinkAt = sim.tick + ST(14); }
   win.state = IDLE; win.target = null; win.thinkAt = sim.tick + ST(2); wake(sim, win); wake(sim, lose);
 }
@@ -1911,7 +1926,10 @@ export function die(sim, a, cause) {
   if (!a.alive) return null;
   // ("FEWER MEANS LESS DEATH": a kind below its usual numbers is spared some of its deaths; the animal is left weak but alive)
   // (round seven: "Less death on the full-size land too" at 0 keeps the hand to land smaller than the full size)
-  if (cause !== REMOVED && sim.T.handDeath > 0 && (sim.T.handFull > 0 || sim.world.scale < 0.999) && sim.few[a.k] > 0 && sim.rng.next() < Math.min(0.95, sim.T.handDeath * sim.few[a.k])) {
+  // (round three, "Fewer of one sex, less death": a sex below half its kind's family counts as few for its own deaths, so the last
+  // females or males of a kind are spared as a kind nearly gone is)
+  const fewK = sim.T.handDeathSex > 0 && sim.fewSex ? Math.max(sim.few[a.k], sim.T.handDeathSex * sim.fewSex[a.k * 2 + a.sex]) : sim.few[a.k];
+  if (cause !== REMOVED && sim.T.handDeath > 0 && (sim.T.handFull > 0 || sim.world.scale < 0.999) && fewK > 0 && sim.rng.next() < Math.min(0.95, sim.T.handDeath * fewK)) {
     if (a.health < 0.3) a.health = 0.3; if (a.energy < 0.3 * a.eMax) a.energy = 0.3 * a.eMax; if (a.water < 0.4) a.water = 0.4; a.bleed = 0; a.wound = 0; a.sick = 0;
     sim.tally[a.k].spared[cause]++; tell(sim, a, EV.SPARED, cause); return null;
   }

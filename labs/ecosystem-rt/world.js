@@ -289,7 +289,9 @@ function sampleIsland(L, TT) {
   const NO = 1e9, drinkMaps = new Map(), lims = [42, 38, 35];
   const drinkFor = (cls) => {
     let D = drinkMaps.get(cls); if (D) return D;
-    const N = fn * fn, lim = lims[cls]; D = new Float32Array(N).fill(NO);
+    // (round three: over the same open cells as the way round, trees and boulders too, so the walk to a drink never leads into a stand
+    // of trunks its body cannot pass: round two's three-horns and tyrants died of thirst a few hundred metres from water, among trees)
+    const N = fn * fn, MK = maskFor(cls); D = new Float32Array(N).fill(NO);
     const hk = new Float32Array(N * 4), hv = new Int32Array(N * 4); let hn = 0;
     const push = (k, v) => { let c = hn++; hk[c] = k; hv[c] = v; while (c > 0) { const p = (c - 1) >> 1; if (hk[p] <= hk[c]) break; const tk = hk[p], tv = hv[p]; hk[p] = hk[c]; hv[p] = hv[c]; hk[c] = tk; hv[c] = tv; c = p; } };
     const pop = () => { const v = hv[0], k = hk[0]; hn--; hk[0] = hk[hn]; hv[0] = hv[hn]; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < hn && hk[l] < hk[m]) m = l; if (r < hn && hk[r] < hk[m]) m = r; if (m === c) break; const tk = hk[m], tv = hv[m]; hk[m] = hk[c]; hv[m] = hv[c]; hk[c] = tk; hv[c] = tv; c = m; } popK = k; return v; };
@@ -298,7 +300,7 @@ function sampleIsland(L, TT) {
     const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1], DL = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142].map((v) => v * fc);
     while (hn > 0 && hn < N * 4 - 8) { const f = pop(), d = popK; if (d > D[f]) continue; const i = f % fn, j = (f / fn) | 0;
       for (let k = 0; k < 8; k++) { const ii = i + DI[k], jj = j + DJ[k]; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const q = jj * fn + ii, kq = K[q];
-        if (kq === 0 || kq === 6 || S[q] > lim) continue; const nd = d + DL[k]; if (nd < D[q]) { D[q] = nd; push(nd, q); } } }
+        if (!MK[q]) continue; const nd = d + DL[k]; if (nd < D[q]) { D[q] = nd; push(nd, q); } } }
     drinkMaps.set(cls, D); return D; };
   const clsOf = (kg) => kg > 1000 ? 2 : kg > 100 ? 1 : 0;
   const nearestKnown = (D, i, j) => { let b = D[j * fn + i], bi = i, bj = j; if (b < NO) return [bi, bj, b]; for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < fn && jj < fn && D[jj * fn + ii] + Math.hypot(di, dj) * fc < b) { b = D[jj * fn + ii] + Math.hypot(di, dj) * fc; bi = ii; bj = jj; } } return b < NO ? [bi, bj, b] : null; };
