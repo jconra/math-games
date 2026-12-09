@@ -623,6 +623,8 @@ test('island 4: a gorge up onto a mesa top: its foot on the ground below, its he
   // the floor never climbs steeper than asked (a little for the steps it is worked out in)
   let steep = 0; for (let i = 1; i < WAY_N; i++) { const a = wayPoint(W, (i - 1) / (WAY_N - 1)), b = wayPoint(W, i / (WAY_N - 1)); steep = Math.max(steep, Math.atan(Math.abs(W.prof[i] - W.prof[i - 1]) / Math.hypot(b[0] - a[0], b[1] - a[1])) * 180 / Math.PI); }
   assert.ok(steep < 19.5, 'the floor never steeper than 18 degrees: ' + steep.toFixed(1));
+  // (its course follows the lie of the land, not a ruled line: it strays off the straight line between its ends)
+  assert.ok(W.pts && W.pts.length > 10, 'a course through points'); { const l = Math.hypot(W.B[0] - W.A[0], W.B[1] - W.A[1]); let off = 0; for (const p of W.pts) off = Math.max(off, Math.abs((p[0] - W.A[0]) * (W.B[1] - W.A[1]) - (p[1] - W.A[1]) * (W.B[0] - W.A[0])) / l); assert.ok(off > 3, 'it bends: ' + off.toFixed(1) + ' m off the straight line'); }
   assert.ok(W.deep > 60, 'cut back into the top, a gorge: ' + W.deep.toFixed(0)); assert.ok(Math.min(...W.half) * 2 <= 31, 'its floor 30 m across where it is cut deep');
   // laid: the top is now reached at the floor's height, and the ground beside the floor in the gorge stands steep
   const px = new Float32Array(n * n * 4); for (let c = 0; c < n * n; c++) px[c * 4] = h[c];
@@ -646,7 +648,7 @@ test('island 4: two stretches of low ground parted by a ridge are joined through
   assert.equal(R.pieces.before[1] > 10, true, 'two big pieces before');
   assert.ok(R.ways.length >= 1, 'joined');
   // (the ridge's flat crest is a high top of its own and gets its way up first; the way through is the other)
-  const W = R.ways.find((w) => Math.sign(w.A[0]) !== Math.sign(w.B[0])); assert.ok(W, 'a way crosses the ridge');
+  const W = R.ways.find((w) => !w.up && Math.sign(w.A[0]) !== Math.sign(w.B[0])); assert.ok(W, "a way crosses the ridge");
   assert.ok((W.A[1] + W.B[1]) / 2 > 200, 'where the ridge is thinnest (south): ' + ((W.A[1] + W.B[1]) / 2).toFixed(0));
   assert.ok(R.pieces.after[1] == null || R.pieces.after[1] < 3, 'one main stretch after: ' + R.pieces.after.slice(0, 3));
 });

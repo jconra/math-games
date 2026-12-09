@@ -213,7 +213,7 @@ export function makePipeline(G) {
     // (laid at the full size, as the plan laid them at its own: px holds rock in r, loose ground in g)
     layWays(px, N, S.world, r.ways, S.shapes.seed >>> 0);
     G.upload(K.s3, px);
-    K.way = { ways: r.ways.map((w) => ({ A: w.A, B: w.B, bend: w.bend, wig: w.wig, len: Math.round(w.len), lo: +w.lo.toFixed(1), hi: +w.hi.toFixed(1), deep: Math.round(w.deep), fill: Math.round(w.fill), up: w.up, second: !!w.second, ha: w.ha,
+    K.way = { ways: r.ways.map((w) => ({ A: w.A, B: w.B, bend: w.bend, wig: w.wig, ...(w.pts ? { pts: w.pts.filter((_, i) => i % 4 === 0 || i === w.pts.length - 1).map((p) => p.map((v) => Math.round(v * 10) / 10)) } : {}), len: Math.round(w.len), lo: +w.lo.toFixed(1), hi: +w.hi.toFixed(1), deep: Math.round(w.deep), fill: Math.round(w.fill), up: w.up, second: !!w.second, ha: w.ha,
       narrowest: Math.round(2 * Math.min(...w.half)), widest: Math.round(2 * Math.max(...w.half)) })), top: r.top, pieces: r.pieces };
   }
   // ---- STAGE 4: raindrops ----
@@ -510,7 +510,8 @@ export function makePipeline(G) {
     // again (a way may come down onto one), before the lakes and rivers.
     let kept = 0;
     K.mends = null;
-    if (K.ways && S.rivers.wayUp) { for (const w of K.ways) kept += keepWay(px, N, S.world, w, { seed: S.shapes.seed >>> 0 });
+    K.keptBy = null;
+    if (K.ways && S.rivers.wayUp) { K.keptBy = K.ways.map((w) => keepWay(px, N, S.world, w, { seed: S.shapes.seed >>> 0 })); kept += K.keptBy.reduce((a, b) => a + b, 0);
       // AND THE PIECES KEPT JOINED ("Join the pieces"): where the rain or the crumbling has broken a narrow neck between a
       // stretch and the biggest, a track across it worked into an even slope (way.js mendPieces); never up a cliff
       if (S.rivers.join) { K.mends = mendPieces(px, N, S.world, { sea: sea ?? 0, minHa: S.rivers.joinHa ?? 3, seed: S.shapes.seed >>> 0 }); kept += K.mends.length; }
@@ -627,6 +628,13 @@ export function makePipeline(G) {
         }
       }
       K.lakeLvl = Float32Array.from(lake);
+    }
+    // (and once more when the lakes, the river beds and the springs are in: where one of them has broken a neck again,
+    // a track of a few metres at most, kept off the ponds, the lakes and the streams)
+    if (K.ways && S.rivers.wayUp && S.rivers.join) {
+      const wet = new Uint8Array(N * N); if (K.lakeLvl) for (let i = 0; i < N * N; i++) wet[i] = K.lakeLvl[i] > -1e5 || (K.riverMask && K.riverMask[i]) ? 1 : 0;
+      const late = mendPieces(px, N, S.world, { sea: sea ?? 0, minHa: S.rivers.joinHa ?? 3, seed: (S.shapes.seed >>> 0) + 1, block: wet, maxCut: 4, rounds: 2 });
+      if (late.length) { K.mends = (K.mends || []).concat(late.map((m) => ({ ...m, late: true }))); kept += late.length; for (let i = 0; i < N * N; i++) hgt[i] = px[i * 4] + px[i * 4 + 1]; }
     }
     if (silted || stepped || built || kept) G.upload(K.s7, px); else G.copy(K.s6, K.s7);
     // (the finished heights kept: the rough-rock mesh on steep faces is cut from them, and bushes take root on them)
@@ -848,7 +856,7 @@ export function makePipeline(G) {
     },
     read(name) { return G.read(K[name]); },
     // (the ways up and through stage 3 laid, or null: see way.js)
-    way() { return K.way && { ...K.way, mends: K.mends }; },
+    way() { return K.way && { ...K.way, mends: K.mends, keptBy: K.keptBy }; },
     boulders(settings) { if (settings) S = settings; pickBoulders(); version++; return K.boulders; },
     trees(settings) { if (settings) S = settings; pickTrees(); version++; return K.trees; },
     // WHAT LATER PASSES CAN READ (kept after a run; the round-two arches, caves and lips are to start from these):
