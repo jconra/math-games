@@ -1341,11 +1341,15 @@ function steer(sim, a, want, pace, most, dt) {
   const bodyOn = bodiesOn(sim, a), piece = w.island ? (bodyOn && w.obstacles !== null && sim.T.trees > 0 ? Math.min(w.islandInfo.fineCell * 0.5, 0.5 + a.bodyR) : w.islandInfo.fineCell * 0.5) : CELL / 2;
   if (bodyOn) near(sim, a, v * dt + 20);
   let x = a.x, y = a.y, h = a.h;
+  // (round three: an animal standing where it cannot stand (grown past a tonne on ground steep enough for a lighter body, so its
+  // limit fell from 38 degrees to 35) scrambles off: any ground a light body could stand on will do, until it is on its own ground
+  // again. A three-horn on the joined island stood eight years on one steep spot so, starving)
+  const stranded = STRANDED = w.island && !a.flies && !w.canWalk(x, y, a), can = (px, py) => w.canWalk(px, py, a) || (stranded && w.canWalk(px, py, LIGHT));
   while (go > 1e-6) {
     const s = go < piece ? go : piece; let nx = x + Math.cos(h) * s, ny = y + Math.sin(h) * s;
-    if (!w.canWalk(nx, ny, a)) {
+    if (!can(nx, ny)) {
       let ok = false, h2 = h;
-      for (let k = 0; k < 6 && !ok; k++) { h2 = h + TURNS[k]; nx = x + Math.cos(h2) * s; ny = y + Math.sin(h2) * s; ok = w.canWalk(nx, ny, a); }
+      for (let k = 0; k < 6 && !ok; k++) { h2 = h + TURNS[k]; nx = x + Math.cos(h2) * s; ny = y + Math.sin(h2) * s; ok = can(nx, ny); }
       if (!ok) { a.h += 2.6; if (a.h > Math.PI) a.h -= 2 * Math.PI; break; }
       h = h2; a.h = h;
     }
@@ -1362,12 +1366,12 @@ function steer(sim, a, want, pace, most, dt) {
   a.x = x; a.y = y; a.v = v;
   a.cell = w.cellAt(x, y); a.bank = w.bank[a.cell];
 }
-const TURNS = [0.7, -0.7, 1.4, -1.4, 2.2, -2.2];
+const TURNS = [0.7, -0.7, 1.4, -1.4, 2.2, -2.2], LIGHT = { m: 50, flies: false };
 // BODIES, TREES AND ROCKS (round two; physics.js). Each piece of a walk is checked against the trunks and boulders round it (it
 // slides along them) and the bodies round it: where two bodies meet they are pushed apart, the lighter moved more, so a walker
 // slides past another or shoves it, by weight; a mother standing between a hunter and her young is in its way.
 const bodiesOn = (sim, a) => !a.flies && sim.T.bodies > 0 && a.bodyR > 0;
-const NB = []; let nNB = 0, BX = 0, BY = 0, SLID = false, WAS_IN = true, SHORT = 0;   // (SHORT: seconds a step that slid along a trunk took, so it ends there and the next begins)   // (WAS_IN: it stood inside a trunk or boulder before this step began: then it may be pushed about in it, to work its way out)
+const NB = []; let nNB = 0, BX = 0, BY = 0, SLID = false, WAS_IN = true, SHORT = 0, STRANDED = false;   // (SHORT: seconds a step that slid along a trunk took, so it ends there and the next begins)   // (WAS_IN: it stood inside a trunk or boulder before this step began: then it may be pushed about in it, to work its way out)
 // (the bodies near it: those within `r` metres more than their own size, where each is right now)
 function near(sim, a, r) {
   const gr = sim.grid, A = sim.animals, tick = sim.tick, R = r + a.bodyS + a.bodyR + 14; nNB = 0;
@@ -1384,7 +1388,7 @@ function bump(sim, a, nx, ny, h) {
   const w = sim.world, T = sim.T, O = w.obstacles, s = a.bodyS, r = a.bodyR; let pushed = false; SLID = false;
   // (round three: held fast for a few steps running, it pushes past the trunk, bending it: see steer)
   const trees = O !== null && T.trees > 0 && a.blockN < 3;
-  if (trees) { if (!outOfTrees(O, T, a, nx, ny, h)) { if (!WAS_IN) return false; } nx = BX; ny = BY; if (!w.canWalk(nx, ny, a)) return false; }
+  if (trees) { if (!outOfTrees(O, T, a, nx, ny, h)) { if (!WAS_IN) return false; } nx = BX; ny = BY; if (!(w.canWalk(nx, ny, a) || (STRANDED && w.canWalk(nx, ny, LIGHT)))) return false; }
   for (let i = 0; i < nNB; i++) {
     const b = NB[i]; if (!b.alive) continue; const f = nowAt(sim, b), bx = b.x0 + b.vx * f, by = b.y0 + b.vy * f;
     const d = overlap(nx, ny, h, s, r, bx, by, b.h, b.bodyS, b.bodyR); if (d <= 0) continue;
@@ -1397,10 +1401,10 @@ function bump(sim, a, nx, ny, h) {
     else { nx += ux * d; ny += uy * d; }
     sim.tally[a.k].shoves++; pushed = true;
   }
-  if (!w.canWalk(nx, ny, a)) return false;
+  if (!(w.canWalk(nx, ny, a) || (STRANDED && w.canWalk(nx, ny, LIGHT)))) return false;
   // (round three: a body pushed by another toward a trunk is pushed out of the trunk again: trunks are hard, bodies give, so a few
   // big bodies crowding among trees work their way past each other and do not lock fast; still inside one, it stays where it was)
-  if (pushed && trees) { const sl = SLID; if (!outOfTrees(O, T, a, nx, ny, h) && !WAS_IN) return false; nx = BX; ny = BY; SLID = SLID || sl; if (!w.canWalk(nx, ny, a)) return false; }
+  if (pushed && trees) { const sl = SLID; if (!outOfTrees(O, T, a, nx, ny, h) && !WAS_IN) return false; nx = BX; ny = BY; SLID = SLID || sl; if (!(w.canWalk(nx, ny, a) || (STRANDED && w.canWalk(nx, ny, LIGHT)))) return false; }
   BX = nx; BY = ny; return true;
 }
 // (round three: a body at nx, ny facing h pushed out of the trunks and boulders it cannot pass, in up to three passes (a push out
@@ -1417,7 +1421,7 @@ function outOfTrees(O, T, a, nx, ny, h) {
 }
 // (after a step: a body standing still is kept apart from the bodies that came into it)
 function settle(sim, a) {
-  near(sim, a, 4); if (nNB === 0) return;
+  near(sim, a, 4); if (nNB === 0) return; STRANDED = false;
   const O = sim.world.obstacles; WAS_IN = O !== null && sim.T.trees > 0 ? PH.inObstacle(O, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m) : true;
   if (bump(sim, a, a.x, a.y, a.h)) { a.x = BX; a.y = BY; const w = sim.world; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; }
 }

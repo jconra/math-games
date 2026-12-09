@@ -303,3 +303,13 @@ test('round three: among trees nobody is locked fast: four thirsty tyrants where
   run(sim, 600);
   assert.equal(T.filter((a) => a.alive && a.water > 0.5).length, 4, 'drank: ' + T.map((a) => a.water.toFixed(2)).join(' '));
 });
+test('round three: a body standing on ground too steep for it (grown past a tonne on a lighter body\'s slope) scrambles off', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
+  const L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 5, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0 } }, { land: L2 }), w = sim.world;
+  // (a spot a 100 kg body may stand on and an 8-tonne one may not, with open ground for the big one within 30 m)
+  let spot = null; for (let i = 0; i < 200000 && !spot; i++) { const x = 400 + (i * 7919 % 2400), y = 400 + (i * 104729 % 2400); if (!w.canWalk(x, y, { m: 8000 }) && w.canWalk(x, y, { m: 100 }) && w.slopeAt(x, y) > 36 && w.slopeAt(x, y) <= 38 && w.canWalk(x + 30, y, { m: 8000 }) && w.onMain(x + 30, y, 8000)) spot = [x, y]; }
+  assert.ok(spot, 'such a spot');
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const c = w.cellAt(spot[0] + dx * 20, spot[1] + dy * 20); for (let l = 0; l < 3; l++) w.amt[l][c] = 0; }   // (nothing to eat there: it must walk)
+  const a = put(sim, 'horned', spot[0], spot[1], 1, { water: 1 }); a.energy = a.eMax * 0.4;
+  run(sim, 600);
+  assert.ok(w.canWalk(a.x, a.y, a), 'on its own ground again after ten minutes: at ' + a.x.toFixed(0) + ', ' + a.y.toFixed(0) + ' from ' + spot.map(Math.round));
+});
