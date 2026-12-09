@@ -44,8 +44,9 @@ function countKinds(sim) {
   const hs = sim.T.handSexes || 0;
   // (`many`: how far above its usual numbers, 0 at or below, 1 at twice, for "Many means fewer eggs")
   if (!sim.usualN) sim.usualN = new Float32Array(n);
+  // (round three: each sex's own `few` for "Fewer of one sex, less death": the last of a sex counts as all but gone)
   if (!sim.fewSex) sim.fewSex = new Float32Array(n * 2);
-  for (let k = 0; k < n; k++) { const u = usualOf(sim, k); sim.usualN[k] = u; sim.fewSex[k * 2] = Math.max(0, 1 - M[k] / (u / 2)); sim.fewSex[k * 2 + 1] = Math.max(0, 1 - F[k] / (u / 2)); sim.few[k] = Math.max(0, 1 - N[k] / u); sim.many[k] = Math.max(0, N[k] / u - 1); sim.pMale[k] = hs > 0 && M[k] + F[k] > 0 ? Math.max(0.15, Math.min(0.85, 0.5 + 0.5 * hs * (F[k] - M[k]) / (F[k] + M[k]))) : 0.5; }
+  for (let k = 0; k < n; k++) { const u = usualOf(sim, k); sim.usualN[k] = u; sim.fewSex[k * 2] = Math.max(0, 1 - (M[k] - 1) / (u / 2)); sim.fewSex[k * 2 + 1] = Math.max(0, 1 - (F[k] - 1) / (u / 2)); sim.few[k] = Math.max(0, 1 - N[k] / u); sim.many[k] = Math.max(0, N[k] / u - 1); sim.pMale[k] = hs > 0 && M[k] + F[k] > 0 ? Math.max(0.15, Math.min(0.85, 0.5 + 0.5 * hs * (F[k] - M[k]) / (F[k] + M[k]))) : 0.5; }
 }
 // (round seven: a kind's own genes, with its "fight back" buff added when the cost table's number for it is above 0: the
 // dome-heads' "Dome-heads fight back")
