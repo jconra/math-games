@@ -17,8 +17,8 @@
 // counts in real units: food in kcal (one of the old lab's food units was about 700 kcal, PLANT_KCAL, so its balance
 // carries over), speeds in metres a second, breath and blows in seconds, bites and gulps in kg and litres a real minute.
 // Each number says which clock it is on (world.js): SEEN (real seconds), DAY (a day of the day clock) or LIFE (a year).
-import { G } from './traits.js?v=4';
-import { DAY_SECS, DAYX } from './world.js?v=4';
+import { G } from './traits.js?v=5';
+import { DAY_SECS, DAYX } from './world.js?v=5';
 
 // (kcal in a kg of fresh plain low plants before digestion: real fresh green plants hold about 1,000 to 1,200 (a quarter dry
 // matter at about 4,400 a kg), so a middling gut gets about 550 from a kg, the plan's figure. The old lab's food unit was about 700)
