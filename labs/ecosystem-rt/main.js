@@ -429,6 +429,8 @@ function showCard() {
   if (!c) { cardEl.append(el('div', 'cw-note', 'Click an animal on the map to see its card: what it needs, what it is doing and why, what is wrong with it, its family and its genes.')); return; }
   const sp = SPECIES[c.k], yrs = (v) => v.toFixed(v < 1 ? 2 : 1) + ' years (' + span(v) + ')';
   const head = el('div', 'card-head'); head.append(el('b', '', nameOf(c.id) + ', ' + (/^[AEIOU]/.test(c.name) ? 'an ' : 'a ') + c.name), ' #' + c.id, ' · ' + (c.sex ? 'female' : 'male') + ' · ' + yrs(c.age) + ' old' + (c.grow < 1 ? ' (' + pc(c.grow) + '% grown)' : '') + ' · ' + (c.kg >= 100 ? Math.round(c.kg).toLocaleString('en-US') : c.kg.toFixed(1)) + ' kg'); cardEl.append(head);
+  // (round five, "The very old fail": an animal in its last days, failing; a hunter will usually take it first)
+  if (c.alive && c.fail > 0) cardEl.append(el('div', 'cw-sum', 'Very old: its body is failing (' + pc(c.fail) + '% of the way to its end). It runs, fights and lasts out a chase less and less, and a hunter will most likely take it before its time runs out.'));
   if (!c.alive) { cardEl.append(el('div', 'cw-sum', 'It has died, of ' + CAUSES[c.cause] + ', at ' + yrs(c.age) + ' old.')); cardEl.append(storyOf(c, true)); return; }
   const doing = el('div', 'cw-sum'); doing.append(el('b', '', DOING[c.state].replace(/^./, (m) => m.toUpperCase())), (c.target ? ' (' + (c.target.young ? 'a young ' : 'a ') + c.target.name + ', ' + Math.round(c.target.kg) + ' kg)' : '') + ', because ' + WHY[c.why] + '.'); cardEl.append(doing);
   const fol = chip(following ? 'Following' : 'Follow', 'Keep the map centred on this animal.', () => { following = !following; showCard(); }); fol.classList.toggle('on', following);

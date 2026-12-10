@@ -7,6 +7,7 @@ import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=
 import * as C from './costs.js?v=5';
 import { founder } from './genetics.js?v=5';
 import { capsuleOf, inObstacle } from './physics.js?v=5';
+import { hash2 } from './rng.js?v=5';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
@@ -30,7 +31,7 @@ export class Animal {
     // on the day clock (restSec, wSec, coldK), speeds in metres a second, turning in radians a second, bites in kg a real minute
     this.restSec = 0; this.vtop = 1; this.walk = 0.5; this.load = 0; this.fatS = 0; this.turn = 0.5; this.bite = 0; this.meatBite = 0; this.digest = 0.5; this.attn = 1; this.wSec = 0; this.eff = null; this.meatEff = 0;
     this.seeD = 0; this.seeN = 0; this.hear = 0; this.nose = 0; this.seen = 1; this.show = 0; this.strike = 0; this.tough = 1; this.heat = 0; this.hShrub = 0; this.hHigh = 0;
-    this.growSteps = 1; this.lifeSteps = 1; this.windSecs = 10; this.healDay = 0; this.len = 1; this.eats = 0; this.frontK = 1; this.frontArc = 0;
+    this.growSteps = 1; this.lifeSteps = 1; this.endK = 1; this.sureK = -1; this.windSecs = 10; this.healDay = 0; this.len = 1; this.eats = 0; this.frontK = 1; this.frontArc = 0;
     // family
     this.mom = 0; this.dad = 0; this.momRef = null; this.kids = 0; this.nest = null; this.gravid = 0; this.mate = null; this.lastBred = -1e9; this.dependents = 0;
     // injuries, sickness, parasites (health.js)
@@ -83,6 +84,16 @@ export class Animal {
   }
 }
 
+// (round five: the share of its span a body lasts, from a number u in 0..1. The old daily roll's death chance, rate 1/(0.1 span) times
+// e^((age - span)/(0.1 span)) from three-quarters of the span on, leaves alive at age t a share e^-(e^x - e^-2.5), x = (t - span)/(0.1 span):
+// so the age with u of them still alive is span (1 + 0.1 ln(e^-2.5 - ln u)). Half are gone by 0.97 of the span, nine in ten by 1.07)
+export const endShare = (u) => 1 + 0.1 * Math.log(Math.exp(-2.5) - Math.log(Math.max(1e-9, u)));
+// (round five: how far into its failing days an animal is, 0 none yet to 1 its time is up: the last "The very old fail" days before endK)
+export function failOf(sim, a) {
+  const T = sim.T; if (!(T.oldFail > 0) || a.grow < 1) return 0;
+  const W = T.oldFail * TPD, left = a.endK * a.lifeSteps - (sim.tick - a.born);
+  return left >= W ? 0 : left <= 0 ? 1 : 1 - left / W;
+}
 // (what depends only on its genes and the cost table: done at birth, and again for everyone when the table changes)
 export function fitGenes(sim, a) {
   const g = a.g, T = sim.T, sp = SPECIES[a.k];
@@ -93,6 +104,10 @@ export function fitGenes(sim, a) {
   a.growSteps = C.growYears(a.adult, sp.buff && T.domeTough > 0 && T.domeWay > 0 ? domeGenes(T, sp, a, GE, 1) : g, T) * TPY * (sp.growFast && T.fastYoung > 0 ? 1 - sp.growFast * T.fastYoung : 1);
   // (the real-time lab: its span is growing up and then its real breeding years, the game's maker's "about 10 wet seasons")
   a.lifeSteps = a.growSteps + C.lifeYears(a.adult, g, T) * TPY;
+  // (round five, "The very old fail": the share of its span at which its time runs out, its own, drawn from its number and the run's
+  // seed on the very odds of the old daily roll (a death chance that climbs steeply from three-quarters of the span: most go near
+  // the end, a few earlier, a few later), without touching the run's random numbers. Only used with "The very old fail" above 0)
+  a.endK = endShare(hash2(a.id, 7919, sim.seed));
   a.show = C.displayOf(g, T); a.careGive = C.careShare(g, T); a.careSteps = T.careDays * g[G.care] * a.growSteps;
   // what it gets from each food: its species' diet, widened (and thinned) by its diet range
   if (!a.eff) a.eff = new Float32Array(FOODS.length);
@@ -130,15 +145,17 @@ export function fitMass(sim, a) {
   // (old age: from three-quarters of the way through its span it slows and weakens)
   const age = (sim.tick - a.born) / a.lifeSteps, oldF = age > 0.75 ? Math.min(1, (age - 0.75) / 0.25) : 0, old = 1 - T.oldAge * oldF;
   // (round four, "The old are frail": its toughness and breath fall too, so a hunter weighing the herd picks it out)
-  const frail = 1 - T.oldFrail * oldF;
-  a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old; a.walk = C.walkOf(m, T, a.vtop);
+  // (round five, "The very old fail": in its last days its running, strength, breath and toughness fail on top of that)
+  const fail = 1 - T.oldFailBy * failOf(sim, a);
+  const frail = (1 - T.oldFrail * oldF) * fail;
+  a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old * fail; a.walk = C.walkOf(m, T, a.vtop);
   a.turn = C.turnRate(m, g, T); a.bite = C.biteRate(m, T); a.meatBite = C.meatRate(m, T);
   const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h);
   a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
   a.hear = C.hearingOf(g, T); a.nose = C.smellOf(g, T); a.seen = C.seenOf(m, g, T); a.heat = C.heatHold(m, g, T);
   a.windSecs = T.windSecs * (0.3 + 1.4 * g[G.stamina]) * frail;
   // (a blow's force and a body's toughness both go with weight to the two-thirds, as muscle and bone do)
-  a.strike = (0.2 + ge[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1) * old;
+  a.strike = (0.2 + ge[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1) * old * fail;
   // (THE GAME'S MAKER'S ARMOUR RULE, the real-time lab: "I'd still give like 15% armor for a small adult dinosaur, with a baby dino
   // having 0%... Only like an ankylosaurus will have good armor values all the way around." A grown body stops "A grown body stops"
   // of a blow from any side, its Armour gene more on top ("Armour blocks", by the gene squared, so only the heavily armoured stop

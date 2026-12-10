@@ -17,7 +17,7 @@
 import { G } from './traits.js?v=5';
 import { SPECIES } from './species.js?v=5';
 import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=5';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=5';
+import { makeAnimal, fitMass, failOf, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=5';
 import { inherit, distance } from './genetics.js?v=5';
 import { overlap, overlapCircle, blocks, OB } from './physics.js?v=5';
 import * as PH from './physics.js?v=5';
@@ -47,7 +47,7 @@ const OLD_DAY_STEP = () => DAY_SECS / 40;           // (seconds of the run in th
 let carcFill = 0, carcAvoid = false, carcRaw = null, prevWhy = 0;               // (the share of its hunger the carcass it picked would fill, and whether it passed one over for danger, for feed)
 const WARN_STEPS = 6;                               // (how long a show of warning lasts before one that keeps coming is struck)
 // (round six: the dangers an animal saw as it looked about, as places with a zone round each: what it weighs before setting out)
-const CB = new Array(6).fill(null), CS = new Float64Array(6), CE = new Float64Array(6); let preyEV = 0;   // (round seven: the chosen prey's chance times meal, for "Sure meat first")   // (round seven: the best few prey a hunter weighed, for "Keep near the three-horns")
+const CB = new Array(6).fill(null), CS = new Float64Array(6), CE = new Float64Array(6); let preyEV = 0, preySure = 0; const CP = new Float64Array(6);   // (round five: preySure, its chance to catch it and bring it down unhurt) (round seven: the chosen prey's chance times meal, for "Sure meat first")   // (round seven: the best few prey a hunter weighed, for "Keep near the three-horns")
 const DZX = new Float32Array(24), DZY = new Float32Array(24), DZR = new Float32Array(24); let nDz = 0;
 const dangerAt = (x, y) => { let z = 0; for (let i = 0; i < nDz; i++) { const d = Math.hypot(DZX[i] - x, DZY[i] - y); if (d < DZR[i]) { const v = 1 - d / DZR[i]; if (v > z) z = v; } } return z; };
 const addDanger = (x, y, r) => { if (nDz < 24) { DZX[nDz] = x; DZY[nDz] = y; DZR[nDz] = r; nDz++; } };
@@ -152,7 +152,10 @@ function stepOne(sim, a) {
   a.vx = (a.x - a.x0) / dd; a.vy = (a.y - a.y0) / dd; a.v = Math.hypot(a.vx, a.vy);
   if (a.gravid > 0 && tick >= a.gravid && a.grow >= 1) layNest(sim, a);
   if (tick >= a.dayAt) { a.dayAt += TPD; daily(sim, a); if (!a.alive) return; }
-  if (tick >= a.lifeAt) { a.lifeAt += Math.round(TPY / 20); lifeHealth(sim, a); }
+  if (tick >= a.lifeAt) { a.lifeAt += Math.round(TPY / 20); lifeHealth(sim, a);
+    // (round five: in its failing days its body is worked out again five times a day, not once, so it fails smoothly, and it dies
+    // of old age at the first of these looks after its time runs out, not up to a day later)
+    if (sim.T.oldFail > 0 && a.alive && a.grow >= 1) { const f = failOf(sim, a); if (f >= 1) { die(sim, a, OLD); return; } if (f > 0) fitMass(sim, a); } }
 }
 // (GROWING UP, a little at every step, for the seconds since its last: paid for in food ("Food to build a kg of body"), and it
 // stops while it is going hungry; its body is worked out again each hundredth of its growing)
@@ -338,7 +341,7 @@ function think(sim, a) {
   // (round seven: the nearest plant eater a remembering hunter noticed; a smaller plant eater's nearest big armed herd animal of
   // another kind; whether a ready female of its kind is in reach of a male, for "Grounds only if no mate"; the hunter it saw)
   const hmOn = (T.huntMemory > 0 || T.huntWater > 0) && hunter && sim.smart, smallPE = !hunter && a.adult < 1000, gwMale = T.groundsWay > 0 && T.breedGrounds > 0 && a.sex === 0 && adult, ambushing = T.ambush > 0 && st === IDLE && a.why === WHY_AMBUSH;
-  let peB = null, peD = 1e9, gB = null, gD = 1e9, femNear = false, sawH = null; preyEV = 0;
+  let peB = null, peD = 1e9, gB = null, gD = 1e9, femNear = false, sawH = null; preyEV = 0; preySure = 0;
   // (round seven: how much a pack counts on flank blows; a mother's young about her, for "Young stay with the herd")
   const flankK = T.packFlank > 0 && T.angles > 0 && packK > 1.4 ? 0.6 * (T.sideBlow - 1) * T.angles * T.packFlank : 0, momY = T.youngStay > 0 && a.dependents > 0 && !hunter; let yx = 0, yy = 0, yn = 0;
   const mingleOn = T.mingle > 0 && hunter; let nC = 0;
@@ -499,15 +502,16 @@ function think(sim, a) {
       // past "A lone giant when this hungry". Its young and its old are weighed as ever)
       if (choose && (b.eats & B_MEAT) === 0 && b.m > a.m * BIG_X && b.grow >= 1 && tick - b.born <= 0.75 * b.lifeSteps) { if (s > gS) { gS = s; gPrey = b; gEV = catchP * kill * meal; } }
       else {
-      if (mingleOn) { if (nC < 6) { CB[nC] = b; CS[nC] = s; CE[nC] = catchP * kill * meal; nC++; } else { let lo = 0; for (let i = 1; i < 6; i++) if (CS[i] < CS[lo]) lo = i; if (s > CS[lo]) { CB[lo] = b; CS[lo] = s; CE[lo] = catchP * kill * meal; } } }
-      if (s > preyS) { preyS = s; prey = b; preyEV = catchP * kill * meal; } }
+      const sureP = catchP * kill * Math.max(0, 1 - risk);
+      if (mingleOn) { if (nC < 6) { CB[nC] = b; CS[nC] = s; CE[nC] = catchP * kill * meal; CP[nC] = sureP; nC++; } else { let lo = 0; for (let i = 1; i < 6; i++) if (CS[i] < CS[lo]) lo = i; if (s > CS[lo]) { CB[lo] = b; CS[lo] = s; CE[lo] = catchP * kill * meal; CP[lo] = sureP; } } }
+      if (s > preyS) { preyS = s; prey = b; preyEV = catchP * kill * meal; preySure = sureP; } }
     }
     }
   }
   // (KEEP NEAR THE THREE-HORNS, round seven: the hunter weighs the armed animals round each prey it is weighing; prey among them
   // is hard to pick off)
-  if (mingleOn && nC > 0 && nDz > 0) { prey = null; preyS = -1e9; for (let i = 0; i < nC; i++) { const b = CB[i], s2 = CS[i] - T.mingle * 0.8 * dangerAt(b.x, b.y); if (s2 > preyS) { preyS = s2; prey = b; preyEV = CE[i]; } CB[i] = null; } }
-  if (gPrey !== null && hunger > T.bigHunger && (prey === null || preyS <= T.huntBar * (1 - 0.5 * K))) { prey = gPrey; preyS = gS; preyEV = gEV; }
+  if (mingleOn && nC > 0 && nDz > 0) { prey = null; preyS = -1e9; for (let i = 0; i < nC; i++) { const b = CB[i], s2 = CS[i] - T.mingle * 0.8 * dangerAt(b.x, b.y); if (s2 > preyS) { preyS = s2; prey = b; preyEV = CE[i]; preySure = CP[i]; } CB[i] = null; } }
+  if (gPrey !== null && hunger > T.bigHunger && (prey === null || preyS <= T.huntBar * (1 - 0.5 * K))) { prey = gPrey; preyS = gS; preyEV = gEV; preySure = 0; }
   a.herdN = herdN;
   if (memMates && mN >= 2) { const kept = a.mgN * Math.pow(0.5, (tick - a.mgT) / TPY); if (mN >= kept) { a.mgN = mN; a.mgX = mX / mN; a.mgY = mY / mN; a.mgT = tick; a.mgB = w.bank[w.cellAt(a.mgX, a.mgY)]; } }
   if (palB !== null) { a.partner = palB; palB.partner = a; }
@@ -533,7 +537,7 @@ function think(sim, a) {
         // hungry" to half when it is starving: staged, five or more raptors go just past half empty, three only when nearly starving)
         hg = giant ? Math.max(0, Math.min(1, (hunger - T.bigHunger) / Math.max(0.05, 1 - T.bigHunger))) : 0, go = per <= T.takeDown * (giant ? 0.05 + 0.45 * hg : 0.2 + 0.4 * hk);
       const Y = sim.tally[a.k]; if (b !== prevT) { Y.tdWeighed++; if (!go) Y.tdDeclined++; }
-      if (go || (b === prevT && hunting)) { const s2 = T.huntBar + 0.3 + 0.2 * hk; if (s2 > preyS) { preyS = s2; prey = b; tdPick = true; } }
+      if (go || (b === prevT && hunting)) { const s2 = T.huntBar + 0.3 + 0.2 * hk; if (s2 > preyS) { preyS = s2; prey = b; tdPick = true; preySure = 0; } }
     }
   }
   if (wantFoster) a.famRef = foster;
@@ -1069,7 +1073,12 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
   // (SURE MEAT FIRST, round seven: a carcass with no danger by it is taken when it is as much as the hunt is likely to bring:
   // the chance to catch and bring the prey down, times the meal)
   let sure = false;
-  if (over && T.riskFree > 0 && !sameHunt) { const z = nDz > 0 ? dangerAt(carc.x, carc.y) : 0; if (carcFill * (1 - z) >= T.riskFree * preyEV) { over = false; sure = true; if (prevWhy !== WHY_SURE_MEAT) sim.tally[a.k].sureMeat++; } }
+  // (round five, "A sure kill is sure meat": an animal it is all but sure to catch and bring down unhurt (a very old one in its failing
+  // days, mostly) is as risk-free as a carcass; the hunter takes whichever is the better meal for the walk, as it weighs one carcass
+  // against another: what it would eat, against how far off it is. At 0, as round four: a carcass in reach wins unless hunger drives it)
+  if (!over && carc !== null && prey !== null && preyS > bar && hunter && T.sureKill > 0 && preySure >= T.sureKill && !(T.dangerAhead > 0 && nDz > 0 && dangerAt(prey.x, prey.y) > 0)) {
+    const pd = Math.hypot(prey.x - a.x, prey.y - a.y); if (preyEV / (pd + 40) > carcFill / (carcD + 40)) { over = true; a.sureK = tick; } }
+  if (over && T.riskFree > 0 && !sameHunt && a.sureK !== tick) { const z = nDz > 0 ? dangerAt(carc.x, carc.y) : 0; if (carcFill * (1 - z) >= T.riskFree * preyEV) { over = false; sure = true; if (prevWhy !== WHY_SURE_MEAT) sim.tally[a.k].sureMeat++; } }
   if (carcAvoid && carc === null && prevWhy !== WHY_AVOID_CARC) sim.tally[a.k].avoidCarc++;
   if (carcAvoid) a.avoidC = carcRaw;   // (the carcass it passed over, for its card)
   if (carc !== null && !over && !(sameHunt && (a.state === CHASE || a.overCarc) && preyS > bar)) {   // (a hunt it chose over a carcass it sees through)
@@ -1952,7 +1961,10 @@ function daily(sim, a) {
   } else {
     // old age: the chance of dying each day climbs steeply as its lifespan runs out
     const age = tick - a.born, life = a.lifeSteps;
-    if (age > life * 0.75 && rng.next() < TPD / (0.1 * life) * Math.exp((age - life) / (0.1 * life))) { die(sim, a, OLD); return; }
+    // (round five, "The very old fail": its time runs out at its own age, drawn at birth on these same odds (animals.js endShare); in
+    // the days before that its body fails, so a hunter has usually taken it first)
+    if (T.oldFail > 0) { if (age >= a.endK * life) { die(sim, a, OLD); return; } }
+    else if (age > life * 0.75 && rng.next() < TPD / (0.1 * life) * Math.exp((age - life) / (0.1 * life))) { die(sim, a, OLD); return; }
   }
   if (a.health < 1 && e > 0.2) { a.health += a.healDay; if (a.health > 1) a.health = 1; }
   dailyHealth(sim, a);
@@ -2060,6 +2072,8 @@ export function die(sim, a, cause) {
   // (the run log: a grown male killed in a contest, or bleeding to death or dying of an infected wound soon after one)
   if (a.sex === 0 && a.grow >= 1 && sim.tick - a.contestAt < 4 * TPD && (cause === FOUGHT || cause === BLED || cause === INFECTED)) sim.tally[a.k].contestDeaths++;
   sim.tally[a.k].deaths[cause * 3 + (a.grow < 1 ? 0 : sim.tick - a.born > 0.75 * a.lifeSteps ? 2 : 1)]++;
+  // (round five, the run log: how the very old died, those in their failing days: of old age, to a hunter, or of anything else)
+  if (sim.T.oldFail > 0 && failOf(sim, a) > 0) sim.tally[a.k].veryOld[cause === OLD ? 0 : cause === CAUGHT ? 1 : 2]++;
   // (the run log: a WALK-BY DEATH, killed by a blow, or bleeding or infected within four days of one, from an animal of another
   // kind when neither was hunting the other: what it was doing when struck, and who struck it)
   if ((cause === FOUGHT || ((cause === BLED || cause === INFECTED) && sim.tick - a.hitAt < 4 * TPD)) && a.hitBy !== null && a.hitBy.k !== a.k && a.hitWalk) {
