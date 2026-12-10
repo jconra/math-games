@@ -598,7 +598,10 @@ void main() {
   vec3 base = pow(a, vec3(2.2)); vec3 s = normalize(uSun);
   float cs = 0.0; for (int k = 0; k < 7; k++) { float a = float(k) * 0.8975979; cs += texture(uCloudSh, vP.xz / 24000.0 + 0.5 + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * 0.0105)).r; }
   cs = mix(1.0, cs / 7.0, uCloudShOn);
-  vec3 col = tone(base * (uSunCol * (max(s.y, 0.0) + gw * max(0.0, 0.5 * length(s.xz) + 0.25 * s.y - s.y)) * cs * 1.3 + uFillCol * 0.40 + vec3(0.22, 0.14, 0.08) * 0.35 * 0.3) * uExposure);
+  // (lit by its own slope, EROSION 7: flat on the plain as before, the scree slope down from a high edge lit and shaded
+  // as the ground is, not one flat grey)
+  vec3 fn = normalize(cross(dFdx(vP), dFdy(vP))); if (fn.y < 0.0) fn = -fn; float sd = max(dot(fn, s), 0.0);
+  vec3 col = tone(base * (uSunCol * (sd + gw * max(0.0, 0.5 * length(s.xz) + 0.25 * s.y - s.y)) * cs * 1.3 + uFillCol * (0.25 + 0.15 * fn.y) + vec3(0.22, 0.14, 0.08) * 0.35 * 0.3) * uExposure);
   // (THE SEA round an island, EROSION 7: deep water in the colours the land's own sea is drawn in, the sky in it at a
   // low angle, the sun's glint, so it runs on from the island's water with no seam, out to the horizon)
   if (uSeaOn > 0.5) { vec3 v = normalize(uEye - vP), hv = normalize(v + s);
