@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=4';
-import { TRAITS, NT } from './traits.js?v=4';
-import { TPY, TPD } from './world.js?v=4';
-import { LINK } from './herds.js?v=4';
+import { SPECIES } from './species.js?v=5';
+import { TRAITS, NT } from './traits.js?v=5';
+import { TPY, TPD } from './world.js?v=5';
+import { LINK } from './herds.js?v=5';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -64,7 +64,9 @@ export function makeTally() {
     groundShow: 0, groundBlows: 0, mateShow: 0, mateBlows: 0,
     // (round four: hunts of a lone plant eater many times its weight that stands and fights (a grown three-horn for a raptor pack),
     // begun, and those that brought it down; carcasses gone bad before they were eaten up, and their meat in kg)
-    bigHunts: 0, bigKills: 0, rotted: 0, rottedKg: 0, meatMade: 0 };
+    bigHunts: 0, bigKills: 0, rotted: 0, rottedKg: 0, meatMade: 0,
+    // (round five: deaths of the very old, in their failing days ("The very old fail"): of old age, to a hunter, of anything else)
+    veryOld: new Int32Array(3) };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -166,6 +168,9 @@ export function logColumns(kinds) {
     ['own_kill_share', 'The share of the meat it ate that came from kills of its own kind, the rest from carcasses of animals that died otherwise or were killed by others (0 to 1).'],
     ['a_day_big_hunts', 'Hunts begun of a lone plant eater many times its weight that stands and fights (for a raptor pack, a grown three-horn), a day.'], ['a_day_big_kills', 'Of those, the ones that brought it down, a day.'],
     ['a_day_carcasses_rotted', 'Carcasses of this kind that went bad before they were eaten up, a day.'], ['rotted_share', 'Of the meat on the carcasses of this kind, the share that went bad uneaten (0 to 1).']);
+  // (round five, the game's maker: "The very old seldom die of old age, because the hunters get them first")
+  C.push(['very_old_died_old_age', 'THE VERY OLD (round five, with "The very old fail" on): deaths in the year of animals of this kind in their failing days, of old age (their time ran out).'],
+    ['very_old_died_hunter', 'Of those deaths, the ones caught by a hunter.'], ['very_old_died_other', 'Of those deaths, the ones from anything else (hunger, thirst, a fight, sickness, wounds).']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -210,6 +215,7 @@ export function logYear(sim) {
       for (let c = 0; c < 8; c++) row.push(r3((Y.deaths[c * 3] + Y.deaths[c * 3 + 1] + Y.deaths[c * 3 + 2]) / per));
       let kb = [0, 0, 0]; for (let p = 0; p < SPECIES.length; p++) for (let b = 0; b < 3; b++) kb[b] += Y.killsBy[p * 3 + b];
       const mt = Y.meatOwn + Y.meatCarrion; row.push(r3(kb[0] / per), r3(kb[1] / per), r3(kb[2] / per), mt > 0 ? r3(Y.meatOwn / mt) : 0, r3(Y.bigHunts / per), r3(Y.bigKills / per), r3(Y.rotted / per), Y.meatMade > 0 ? r3(Y.rottedKg / Y.meatMade) : 0); }
+    row.push(Y.veryOld[0], Y.veryOld[1], Y.veryOld[2]);
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }
