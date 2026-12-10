@@ -319,6 +319,7 @@ function think(sim, a) {
   // (its standing as one to follow to new ground: a roamer, the older and the better at remembering the more so)
   const myS = g[G.roaming] * (0.5 + Math.min(1, (tick - a.born) / a.lifeSteps)) * (0.5 + g[G.memory]); let lead = null, leadS = myS;
   nDz = 0; let keepClear = false, keepR = 0, tdB = null, tdS = 1e9, packN = 0;
+  let gPrey = null, gS = -1e9, gEV = 0;
   let turned = false, threat = null, threatD = 1e9, threatU = 0, prey = null, preyS = -1e9, mate = null, mateS = -1e9, herdN = 0, hx = 0, hy = 0, runner = null, rival = null, rivalD = 1e9, defend = null, nearD = 1e9, nearX = 0, nearY = 0;
   const bx0 = Math.max(0, ((x - R) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((x + R) / BUCKET) | 0), by0 = Math.max(0, ((y - R) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((y + R) / BUCKET) | 0);
   // (nearest first, ring by ring; only when the map is packed far beyond what the land can feed does it stop early,
@@ -486,14 +487,21 @@ function think(sim, a) {
       // (what it has learned: shy of a kind that hurt it, keener on a kind it has killed)
       if (b.lin === a.shyOf && tick < a.shyUntil) s -= 0.4; if (b.lin === a.likes) s += 0.1 * g[G.intelligence];
       if (b === prevT && hunting) s += d < 110 ? 0.4 : 0.2;   // (it sticks with the one it is after)
+      // (round four, "Easiest worth having", found by watching: a raptor pack ran down grown duck-bill females forty times its weight on
+      // seed 2004 and the island's duck-bills were gone by year 5. A grown plant eater twenty times its weight, not yet old, that runs
+      // rather than fights is weighed apart, and taken only as a lone giant is: nothing easier worth having in reach, and the hunter
+      // past "A lone giant when this hungry". Its young and its old are weighed as ever)
+      if (choose && (b.eats & B_MEAT) === 0 && b.m > a.m * BIG_X && b.grow >= 1 && tick - b.born <= 0.75 * b.lifeSteps) { if (s > gS) { gS = s; gPrey = b; gEV = catchP * kill * meal; } }
+      else {
       if (mingleOn) { if (nC < 6) { CB[nC] = b; CS[nC] = s; CE[nC] = catchP * kill * meal; nC++; } else { let lo = 0; for (let i = 1; i < 6; i++) if (CS[i] < CS[lo]) lo = i; if (s > CS[lo]) { CB[lo] = b; CS[lo] = s; CE[lo] = catchP * kill * meal; } } }
-      if (s > preyS) { preyS = s; prey = b; preyEV = catchP * kill * meal; }
+      if (s > preyS) { preyS = s; prey = b; preyEV = catchP * kill * meal; } }
     }
     }
   }
   // (KEEP NEAR THE THREE-HORNS, round seven: the hunter weighs the armed animals round each prey it is weighing; prey among them
   // is hard to pick off)
   if (mingleOn && nC > 0 && nDz > 0) { prey = null; preyS = -1e9; for (let i = 0; i < nC; i++) { const b = CB[i], s2 = CS[i] - T.mingle * 0.8 * dangerAt(b.x, b.y); if (s2 > preyS) { preyS = s2; prey = b; preyEV = CE[i]; } CB[i] = null; } }
+  if (gPrey !== null && hunger > T.bigHunger && (prey === null || preyS <= T.huntBar * (1 - 0.5 * K))) { prey = gPrey; preyS = gS; preyEV = gEV; }
   a.herdN = herdN;
   if (memMates && mN >= 2) { const kept = a.mgN * Math.pow(0.5, (tick - a.mgT) / TPY); if (mN >= kept) { a.mgN = mN; a.mgX = mX / mN; a.mgY = mY / mN; a.mgT = tick; a.mgB = w.bank[w.cellAt(a.mgX, a.mgY)]; } }
   if (palB !== null) { a.partner = palB; palB.partner = a; }
