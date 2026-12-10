@@ -1120,6 +1120,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     // (round seven, Young stay with the herd: a young one with its herd about does not set off alone for far feeding)
     const youngNoFar = T.youngStay > 0 && a.grow < 0.5 && herdN > 0;
     const drift = T.groundsWay > 0 && tick - a.bgT < TPD / 2, ming = T.mingle > 0 && a.adult < 1000 && tick - a.gT < TPD / 2, seven = drift || ming || awayK > 0;
+    const blockedGoal = isl && tick - a.noWayT < TPD / 4;
     for (let ring = 0; ring < 2; ring++) {
       const far = ring === 0 ? 3 : far0; if (ring === 1 && (far0 <= 3 || youngNoFar)) break;
       for (let k = 0; k < 16; k++) {
@@ -1132,6 +1133,9 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
           if (ming) v += (Math.hypot(a.gX - a.x, a.gY - a.y) - Math.hypot(a.gX - px, a.gY - py)) * 0.002 * T.mingle;
           if (awayK > 0) v -= T.wanderAway * best * 0.8 * Math.max(0, 1 - Math.hypot(a.hX - px, a.hY - py) / 500); }
         // (round three: on the island only a patch it can walk to, on its own stretch of ground: see world.js reachIn)
+        // (round four, found by watching: nor a patch it has just found no way to: a nine-tonne three-horn among trunks asked for the
+        // same patch again and again for most of a day, in round three as well)
+        if (v > fbest && blockedGoal) { const px = (nx + 0.5) * CELL, py = (ny + 0.5) * CELL; if (Math.abs(px - a.noWayX) < CELL * 1.5 && Math.abs(py - a.noWayY) < CELL * 1.5) continue; }
         if (v > fbest) { if (isl) { const p = w.reachIn(nc, a.x, a.y, a.m); if (p === null) continue; fpx = p[0]; fpy = p[1]; } fbest = v; fc = nc; fring = ring; }
       }
     }
@@ -1139,7 +1143,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     // rather than turning to another nearly as good each time it takes stock: among trees the ways to two such patches part round
     // the trunks, and round three's first herds swung back and forth between them for half a day)
     if (fc >= 0 && a.state === TO_FOOD && a.food === null && (prevWhy === 17 || prevWhy === WHY_WANDER_AWAY || prevWhy === WHY_DRIFT) && Math.hypot(a.tx - a.x, a.ty - a.y) > 3) {
-      const cur = foodAt(sim, a, w.cellAt(a.tx, a.ty)); if (cur >= 0.8 * fbest) { a.why = prevWhy; return; } }
+      const cur = foodAt(sim, a, w.cellAt(a.tx, a.ty)); if (cur >= 0.8 * fbest && !(blockedGoal && Math.abs(a.tx - a.noWayX) + Math.abs(a.ty - a.noWayY) < 10)) { a.why = prevWhy; return; } }
     if (fc >= 0 && fring === 1) setOff(sim, a, herdN, myS);   // (a far patch: it is setting off, and herd mates may follow)
     if (fc >= 0) { a.state = TO_FOOD; a.tx = (fc % w.W + 0.25 + 0.5 * rng.next()) * CELL; a.ty = (((fc / w.W) | 0) + 0.25 + 0.5 * rng.next()) * CELL; a.why = 17; a.pace = TROT;
       if (isl && (!w.canWalk(a.tx, a.ty, a) || w.stretchAt(a.tx, a.ty, a.m) !== w.stretchAt(a.x, a.y, a.m))) { a.tx = fpx; a.ty = fpy; }
@@ -1346,13 +1350,13 @@ function steer(sim, a, want, pace, most, dt) {
   // (round three: and a body that has been held fast for a few steps running squeezes past: it may brush into a trunk to work its
   // way out, so a long body among trunks it cannot turn between is never locked there: a tyrant family died of thirst 50 m from
   // water so)
-  WAS_IN = w.obstacles !== null && sim.T.trees > 0 && !a.flies ? a.blockN >= 3 || PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m) : true;
+  WAS_IN = w.obstacles !== null && sim.T.trees > 0 && !a.flies ? a.blockN >= 3 || sim.tick < a.squeezeT || PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m) : true;
   const sx = a.x, sy = a.y;
   // (round three: a long body turning where it stands beside a trunk or boulder would swing into it: it turns as far as it can
   // without (the turn tried in halves), and turns the rest as it walks on; held fast a few steps, it squeezes round. On the joined
   // island it was first kept from turning at all (a raptor against a great boulder, facing it, never turned to the water 50 m off),
   // then pushed clear in one go, which threw a raptor among close trunks back a few metres each time it turned, round and round)
-  if (w.obstacles !== null && sim.T.trees > 0 && !a.flies && a.bodyS > 0.3 && a.blockN < 3 && Math.abs(a.h - h0) > 0.05 && PH.inObstacle(w.obstacles, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m) && !PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m)) {
+  if (w.obstacles !== null && sim.T.trees > 0 && !a.flies && a.bodyS > 0.3 && a.blockN < 3 && !(sim.tick < a.squeezeT) && Math.abs(a.h - h0) > 0.05 && PH.inObstacle(w.obstacles, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m) && !PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0, a.bodyS, a.bodyR, a.m)) {
     let lo = 0, hi = 1; const full = a.h - h0;
     for (let k = 0; k < 6; k++) { const mid = (lo + hi) / 2; if (PH.inObstacle(w.obstacles, sim.T, a.x, a.y, h0 + full * mid, a.bodyS, a.bodyR, a.m)) hi = mid; else lo = mid; }
     // (where it can hardly turn at all, it turns fully and steps aside to make room, at most a metre (its step drawn from there):
@@ -1478,6 +1482,18 @@ function noWay(sim, a, tx, ty) { a.noWayT = sim.tick; a.noWayX = tx; a.noWayY = 
 function goTo(sim, a, tx, ty, pace, dt) {
   const dx = tx - a.x, dy = ty - a.y, d = Math.sqrt(dx * dx + dy * dy);
   if (d < 1.5) { stop(a); a.route = null; return d; }
+  // (round four, found by watching: a raptor heading for a carcass on a steep slope among trunks stepped half a metre forward and
+  // half a metre back for most of a day; it was never still, so "stuck on its way" never fired. Now one on its way to the same place
+  // that has not got 3 m from where it was half a minute ago is as good as there if within reach, and otherwise has no way from here)
+  if (!a.flies) {
+    // (and held so twice running wherever it was going, it is wedged among trunks and squeezes out for a while, brushing past them, as
+    // round three let a body held fast a few steps running: a nine-tonne three-horn swayed in place between trunks for half a day)
+    const t = sim.tick, moved = Math.hypot(a.x - a.progX, a.y - a.progY) > 3; if (moved) a.wedged = 0;
+    if (!(t - a.progLast <= secs(5)) || Math.abs(a.progTx - tx) + Math.abs(a.progTy - ty) > 10 || moved) { a.progT = t; a.progX = a.x; a.progY = a.y; a.progTx = tx; a.progTy = ty; }
+    a.progLast = t;
+    if (t - a.progT > secs(30) && a.v > 0.05) { a.progT = t; a.progX = a.x; a.progY = a.y; if (++a.wedged >= 2) { a.wedged = 0; a.squeezeT = t + secs(20); }
+      if (d <= a.reachD + 4) { stop(a); a.route = null; return d; } stop(a); noWay(sim, a, tx, ty); return -1; }
+  }
   let want = Math.atan2(dy, dx);
   // (A WAY ROUND, on the island: brought forward from round two, because animals walked into the cliffs and the shore and stayed.
   // When the straight way is blocked within the next 120 m it follows a path from RMRF's path finder (world.js findPath), turn
