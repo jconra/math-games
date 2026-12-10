@@ -320,6 +320,10 @@ function think(sim, a) {
   const myS = g[G.roaming] * (0.5 + Math.min(1, (tick - a.born) / a.lifeSteps)) * (0.5 + g[G.memory]); let lead = null, leadS = myS;
   nDz = 0; let keepClear = false, keepR = 0, tdB = null, tdS = 1e9, packN = 0;
   let gPrey = null, gS = -1e9, gEV = 0;
+  // (round four, found by a batch: a tyrant that found no way to one of a herd beyond a steep band turned to the next, found no way
+  // to it either, and back, two thousand hunts begun a day for a year. Animals near a place it has just found no way to, from where it
+  // stands, are not prey for it for a while)
+  const nwOn = sim.world.island && tick - a.noWayT < TPD / 8 && Math.abs(a.x - a.noWayAx) + Math.abs(a.y - a.noWayAy) < 20;
   let turned = false, threat = null, threatD = 1e9, threatU = 0, prey = null, preyS = -1e9, mate = null, mateS = -1e9, herdN = 0, hx = 0, hy = 0, runner = null, rival = null, rivalD = 1e9, defend = null, nearD = 1e9, nearX = 0, nearY = 0;
   const bx0 = Math.max(0, ((x - R) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((x + R) / BUCKET) | 0), by0 = Math.max(0, ((y - R) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((y + R) / BUCKET) | 0);
   // (nearest first, ring by ring; only when the map is packed far beyond what the land can feed does it stop early,
@@ -456,7 +460,7 @@ function think(sim, a) {
       if (canHunt && herds && g[G.herding] > 0.4 && b.grow > 0.15) { const steps = b.health / (myHit + 1e-9) * (b === prevT && hunting ? 0.5 : 1); if (steps < tdS) { tdS = steps; tdB = b; } }
     }
     // prey for it: can it catch it, can it bring it down, will it get hurt, is it worth it
-    else if (canHunt && myHit * packK > 0.015 && b.m > a.m * 0.004 && !(b === a.nwRef && tick < a.nwUntil)) {
+    else if (canHunt && myHit * packK > 0.015 && b.m > a.m * 0.004 && !(b === a.nwRef && tick < a.nwUntil) && !(nwOn && Math.abs(b.x - a.noWayX) + Math.abs(b.y - a.noWayY) < 40)) {
       const fights = (b.grow > 0.6 || b.m > a.m * 0.5) && b.g[G.boldness] > 0.45 && itsHit > 0.03;
       const vMe = a.vtop * a.slow, vIt = b.vtop * b.slow * (coverOn ? 1 - (b.forestK - a.forestK) * w.forest[b.cell] * 0.5 : 1);
       let catchP = 0.5 + 6 * (vMe - vIt) / (vMe + vIt) + 0.3 * (a.windSecs * a.wind - b.windSecs * b.wind) / (a.windSecs + b.windSecs) + (b.state === REST ? 0.4 : b.state === DRINK ? 0.2 : 0) - 0.3 * d / R;
@@ -2034,6 +2038,10 @@ export function die(sim, a, cause) {
   const fewK = sim.T.handDeathSex > 0 && sim.fewSex ? Math.max(sim.few[a.k], sim.T.handDeathSex * sim.fewSex[a.k * 2 + a.sex]) : sim.few[a.k];
   if (cause !== REMOVED && sim.T.handDeath > 0 && (sim.T.handFull > 0 || sim.world.scale < 0.999) && fewK > 0 && sim.rng.next() < Math.min(0.95, sim.T.handDeath * fewK)) {
     if (a.health < 0.3) a.health = 0.3; if (a.energy < 0.3 * a.eMax) a.energy = 0.3 * a.eMax; if (a.water < 0.4) a.water = 0.4; a.bleed = 0; a.wound = 0; a.sick = 0;
+    // (round four, found by a batch: a spared animal was struck again at once and spared again, until one roll went against it: the
+    // last duck-bill females on two seeds went so, and their kind with them. Now the hunters on it let it go, as the hand says, and
+    // leave it alone for a quarter of a day)
+    if (cause === CAUGHT || cause === FOUGHT) for (const h of sim.animals) if (h.alive && h.target === a && (h.state === STALK || h.state === CHASE || h.state === FIGHT)) { h.state = IDLE; h.target = null; h.nwRef = a; h.nwUntil = sim.tick + TPD / 4; h.thinkAt = sim.tick; stop(h); wake(sim, h); }
     sim.tally[a.k].spared[cause]++; tell(sim, a, EV.SPARED, cause); return null;
   }
   a.alive = false; a.cause = cause; stop(a);
