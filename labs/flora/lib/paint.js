@@ -853,7 +853,7 @@ function headsPaint(g, rand, w, h, low) {
     g.strokeStyle = G(0.4); g.lineWidth = W * 0.06; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, H * 0.3); g.stroke();
     const n = 34, list = []; for (let k = 0; k < n; k++) list.push({ t: k / (n - 1), z: rand() }); list.sort((a, b) => a.z - b.z);
     for (const b of list) { const y0 = H * (0.97 - 0.62 * b.t), a = (rand() - 0.5) * (1.5 - 0.7 * b.t), len = H * (0.26 + 0.14 * rand()) * (0.75 + 0.4 * b.t), ex = cx + Math.sin(a) * len * 0.75, ey = y0 - Math.cos(a) * len, mx = cx + Math.sin(a) * len * 0.5, my = y0 - len * 0.35, lum = 0.34 + 0.22 * b.z;
-      const pts = bez([cx, y0], [mx, my], [ex, ey], 9), green = Math.max(0, 0.42 - b.t * 0.8);
+      const pts = bez([cx, y0], [mx, my], [ex, ey], 9), green = Math.max(0, 0.56 - b.t * 0.8);
       g.fillStyle = enc(lum * 0.7, 0.2); ribbon(g, pts, (t) => W * 0.085 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)), 0.6) + 1);
       g.fillStyle = enc(lum, 0.55 + 0.45 * b.z); ribbon(g, pts, (t) => W * 0.07 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)), 0.6));
       if (green > 0.05) { g.fillStyle = G(0.42 + 0.1 * b.z, 0.95); ribbon(g, pts.slice(0, 2 + Math.round(green * 5)), (t) => W * 0.07 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.4)), 0.6)); }
@@ -867,7 +867,7 @@ function headsPaint(g, rand, w, h, low) {
       g.fillStyle = enc(0.3, 0.1); g.beginPath(); g.ellipse(x, y + s * 0.08, s * 0.82, s * 1.12, 0, 0, TAU); g.fill();
       const gr = g.createRadialGradient(x - s * 0.25, y - s * 0.3, s * 0.1, x, y, s * 1.1); gr.addColorStop(0, enc(0.6, 1)); gr.addColorStop(0.6, enc(0.48, 0.7)); gr.addColorStop(1, enc(0.3, 0.1)); g.fillStyle = gr;
       g.beginPath(); g.moveTo(x, y - s); g.bezierCurveTo(x + s * 1.0, y - s * 0.9, x + s * 0.95, y + s * 0.6, x, y + s * 1.12); g.bezierCurveTo(x - s * 0.95, y + s * 0.6, x - s * 1.0, y - s * 0.9, x, y - s); g.fill();
-      g.strokeStyle = enc(0.26, 0.2, 0, 0.75); g.lineWidth = 1.5; for (const q of [-0.4, 0.38]) { g.beginPath(); g.moveTo(x + q * s * 0.3, y - s * 0.9); g.quadraticCurveTo(x + q * s * 1.6, y, x + q * s * 0.2, y + s * 1.05); g.stroke(); } } });
+      g.strokeStyle = enc(0.3, 0.2, 0, 0.3); g.lineWidth = 1.2; for (const q of [-0.4, 0.38]) { g.beginPath(); g.moveTo(x + q * s * 0.3, y - s * 0.9); g.quadraticCurveTo(x + q * s * 1.6, y, x + q * s * 0.2, y + s * 1.05); g.stroke(); } } });
   // 4, top half: a flat-topped head from the side: packed florets over a fan of forked stalks
   inCell(4, 0, h / 2, (W, H) => { const cx = W / 2;
     for (let k = 0; k < 9; k++) { const u = k / 8 * 2 - 1, x = cx + u * W * 0.4, y = H * (0.3 + 0.07 * u * u); g.strokeStyle = G(0.42 + rand() * 0.1); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, H); g.quadraticCurveTo(cx + u * W * 0.1, H * 0.62, x, y); g.stroke(); }
