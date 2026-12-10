@@ -14,7 +14,7 @@ export const DEFAULTS = {
     billowOn: true, billow: 3, billowSize: 60 },
   crumble: { on: true, iters: 60, hard: 82, soft: 42, scree: 34, creep: 0.02, boulders: true, density: 0.5, size: 10, bigAtWall: true, facets: true, blocky: false, screeWear: 0, most: 60000, joints: 0, jointsTurn: 0, clefts: 0.6, wallLedges: 0.4, thumbs: 0.3, skirtSteps: 0, skirtRibs: 1, rubble: 0 },
   lakes: { on: true, depth: 1.5, smallest: 0.0003, sea: 0, fillDry: 0, waveStep: 0, rivers: false, riverArea: 0.25, springs: false, sand: false, sandTop: 4, biggest: 0, sandAll: false, cliffDeg: 35, springFar: 0 },
-  colour: { on: true, green: 0.9, screeAmt: 0.8, flatPale: 0.8, noise: 0.6, wetLo: 7, siltGreen: 0.5, floorDark: 0.6, faceBands: 1, clump: 25, bench: 0, capOnly: true, paleAt: 0, topGreen: 0, rockPlants: 0, patchWide: 0, mossUnder: 0, clingers: false, floraDeep: 0, scrub: 0, flora: false, floraDark: 0, floraKinds: 'oak,beech,scotsPine,birch,bracken', blocks: 6, trees: true, treeDensity: 0.5, treeSize: 12, treesMost: 90000, scree: '#c08050', soil: '#b89060', grass: '#5f7d3c', plain: '#a89880', sand: '#d6c39a' },
+  colour: { on: true, green: 0.9, screeAmt: 0.8, flatPale: 0.8, noise: 0.6, wetLo: 7, siltGreen: 0.5, floorDark: 0.6, faceBands: 1, clump: 25, bench: 0, capOnly: true, paleAt: 0, topGreen: 0, rockPlants: 0, patchWide: 0, mossUnder: 0, clingers: false, floraDeep: 0, scrub: 0, floraPatch: 0, flora: false, floraDark: 0, floraKinds: 'oak,beech,scotsPine,birch,bracken', blocks: 6, trees: true, treeDensity: 0.5, treeSize: 12, treesMost: 90000, scree: '#c08050', soil: '#b89060', grass: '#5f7d3c', plain: '#a89880', sand: '#d6c39a' },
   view: { mode: 0, sunAz: 150, sunEl: 40, exag: 1, strata: true, exposure: 1, sat: 1, mist: 0, mistTop: 0.4, warm: true, underCap: false, softLines: true, sideTex: true, softEdges: true, cracks: true, hardEdges: 0, bedSteps: 0, rough: 0, roughFine: 'normal', wetFoot: 0, streaks: 0, screeRough: 0, contrast: 0, slopeBeds: 0, bedUneven: 0, floraReach: 'normal', floraClose: 'potato',
     sky: false, skyCloud: 0.18, skyCloudSize: 0.8, skyHaze: 0.7, farHaze: 0, horizon: false, sunShadow: 0, deepShade: 0, bounce: 0, plantReach: 0, grass: 'off', grassColour: 'even' },
 };
@@ -270,3 +270,63 @@ PRESETS.find((p) => p.id === 'buttes-colour').home = { world: 8000, pos: [0, 538
 second('island-cliffs', 'dino-island', 'Dinosaur island', 'The jungle island of Island cliffs with fresh water and beaches: rivers wherever enough of the land drains, running down to the sea, ponds and lakes in the hollows, and sandy beaches in bays where the land comes down low to the water. Another island for every seed under Shapes.', {
   shapes: { beaches: 3, beachLong: 0.1, beachWide: 90, beachBack: 700 }, rivers: { time: 3.5, wayUp: true, join: true },
   lakes: { rivers: true, riverArea: 0.02, springs: true, sand: true, sandTop: 4, smallest: 0.0003, depth: 1, fillDry: 0.5, biggest: 1.5, sandAll: true, springFar: 600 }, colour: { sand: '#eee0b8' } });
+// EROSION 7 (2026-12-10). The game's maker, asked whether the plants, grass, sky and shadows of "Buttes in colour" should
+// come to every start, each with plants that suit it: "Yeah I think the erosion lab should bring in plants, grass, sky and
+// shadows." Earlier, on starts: "You can just replace, no need to maintain 2"; on plants: "in patches reaching up from the
+// forest. Having random dots looks bad. Although steeper should have a big effect"; on grass: "more grasses would help
+// too", patches of green and more yellow, some shorter. So every visible start now has, as "Buttes in colour" has them:
+// the Sky Lab's sky with white clouds, the far plain (the sea round an island), sharp sun shadows, deep shade in the
+// hollows, warm light thrown up from the floor, haze toward the sky's own colour far off, grass near and far in green and
+// gold patches with shorter patches among it, and the Flora Library's own plants: the desert's on the red rock (junipers
+// and sage, scrub on the flats, pines in Bryce's hollows), pines and the like in the stone forest and the fins, and the
+// islands' and the pillars' own kinds as they were. The red-rock and forest starts' plants stand in patches thinning on
+// steep ground ("Plants in patches"). Each start's land is untouched (stages 1 to 7); only its colour stage's plants and
+// its drawing change. Each start's look before this is kept, hidden, as "<name> (earlier)" (id "<id>-earlier"), so
+// nothing is lost: ?start=<id>-earlier brings it back. "Buttes in colour" itself is as it was.
+export const SKY_LOOK = { sky: true, skyCloud: 0.26, skyCloudSize: 1.5, skyHaze: 0.7, horizon: true, farHaze: 0.9, sunShadow: 1, deepShade: 0.45, bounce: 1, plantReach: 1200, grass: 'normal', grassColour: 'patches' };
+// (the plants: the desert's scrub rule with its kinds, or the forest's with its kinds; one plant to about every 8 m
+// tried, whatever the land's size (Tree size only sets that spacing for the library's plants), in patches)
+const DESERT = (kinds, scrub = 0.9) => ({ trees: true, flora: true, floraKinds: kinds, floraDark: 1, floraDeep: 1, treeDensity: 1, treeSize: 17, treesMost: 300000, scrub, floraPatch: 1 });
+const FOREST = (kinds, density = 1) => ({ trees: true, flora: true, floraKinds: kinds, floraDark: 0.6, floraDeep: 1, treeDensity: density, treesMost: 300000, floraPatch: 1 });
+export const NEW_LOOK = {
+  // (pinyon-and-juniper country: junipers in the washes and canyon floors, sage on the benches)
+  'red-canyons-2': { colour: DESERT('juniper,sagebrush') },
+  // (a pale dry wall where little grows: the scrub at its thickest so the few plants it has show)
+  'layered-wall': { colour: DESERT('juniper,sagebrush', 1) },
+  // (badlands hold little: sage and a few junipers, thinner)
+  badlands: { colour: DESERT('sagebrush,juniper', 0.6) },
+  'buttes-2': { colour: DESERT('juniper,sagebrush') },
+  'buttes-cut': { colour: DESERT('juniper,sagebrush') },
+  // (Bryce: ponderosa pines in the hollows below the rim, junipers and sage on the slopes)
+  hoodoos: { colour: DESERT('ponderosa,juniper,sagebrush') },
+  // (a cooler stone forest: pines, spruce, juniper bushes, bracken on the steeper ground, grass in the gaps)
+  'stone-forest-2': { colour: FOREST('scotsPine,spruce,juniper,bracken', 0.9) },
+  // (the Garden of the Gods: dense dark juniper with ponderosa pines; Tree size keeps its old spacing, about 6 m)
+  'upturned-fins': { colour: FOREST('juniper,ponderosa') },
+  // (the pillars and the two islands keep their own plants exactly: pines and broadleaf on the pillars; ferns, palms,
+  // cycads and broadleaf on the islands)
+  'stone-pillars': {}, 'island-cliffs': {}, 'dino-island': {},
+};
+// (an island's: no far mesas, the sea to the horizon; a little less warm light thrown up, the floor there being the island's
+// green and sand, not a red plain; the grass's patches in a wet land's greens, "lush")
+const LOOK_VIEW = { 'island-cliffs': { bounce: 0.5, grassColour: 'lush' }, 'dino-island': { bounce: 0.5, grassColour: 'lush' } };
+// (their home views: from over a corner, kilometres off, a land is a block on the far plain, its haze washing it out; so,
+// as "Buttes in colour" is, each is seen from inside, 80 m over open ground near a place a person could stand, looking
+// at the tallest rock nearby with the sun behind (found by rigs/erosion-7/shoot.cjs); the Buttes from the floor, as
+// "Buttes in colour"; the islands as before, from over a corner, the sea all round them)
+const HOMES = {
+  'red-canyons-2': { world: 8000, pos: [311.7, 345.5, -2491.2], yaw: 0.5236, pitch: -0.22 },
+  'layered-wall': { world: 2000, pos: [-162.1, 147.6, -107.2], yaw: 2.0944, pitch: -0.22 },
+  'badlands': { world: 8000, pos: [-2813.1, 392.7, -2515.0], yaw: 0.7854, pitch: -0.22 },
+  'hoodoos': { world: 2500, pos: [459.4, 211.4, -28.3], yaw: 1.3090, pitch: -0.22 },
+  'stone-forest-2': { world: 2000, pos: [160.1, 187.2, -429.9], yaw: 1.0472, pitch: -0.22 },
+  'stone-pillars': { world: 2000, pos: [59.2, 405.1, -401.6], yaw: 1.3090, pitch: -0.22 },
+  'upturned-fins': { world: 1500, pos: [264.9, 117.4, -276.4], yaw: 2.0944, pitch: -0.22 },
+  'buttes-2': PRESETS.find((p) => p.id === 'buttes-colour').home, 'buttes-cut': PRESETS.find((p) => p.id === 'buttes-colour').home,
+};
+for (const [id, add] of Object.entries(NEW_LOOK)) {
+  const p = PRESETS.find((q) => q.id === id);
+  PRESETS.push({ id: id + '-earlier', name: p.name + ' (earlier)', note: p.note, from: id, earlier: true, hidden: true, ...(p.home ? { home: p.home } : {}), set: JSON.parse(JSON.stringify(p.set)) });
+  merge(p.set, { colour: add.colour || {}, view: { ...SKY_LOOK, ...(LOOK_VIEW[id] || {}) } });
+  if (HOMES[id]) p.home = HOMES[id];
+}

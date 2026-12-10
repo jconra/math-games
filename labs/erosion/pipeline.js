@@ -9,7 +9,7 @@
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
 import * as SH from './shaders.js?v=12';
-import { FLORA_HEIGHT } from './presets.js?v=25';
+import { FLORA_HEIGHT } from './presets.js?v=26';
 import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=5';
 import { distanceTo, drinkDistance, classify } from './landfile.js?v=2';
 import { shrinkLakes, riverBeds } from './rivers.js?v=2';
@@ -683,7 +683,7 @@ export function makePipeline(G) {
     // evenly: every kind grows in its own patches; palms low by the sea on gentle ground, horsetails on wet flats by the
     // water, ferns and bracken on the steep rock, cycads and tree ferns on slopes, the big trees thinning out on cliffs.
     const kinds = T.flora ? String(T.floraKinds || '').split(',').filter(Boolean).slice(0, 16) : [], seaL = S.shapes.island && S.shapes.on ? (S.lakes.sea || 0) : -1e9, HH = K.hgt7 && K.hgt7.length === N * N ? K.hgt7 : null;
-    const WT = { oak: 4, beech: 4, poplar: 2, birch: 2, aspen: 2, spruce: 3, scotsPine: 3, ponderosa: 3, palm: 1, treeFern: 1.2, cycad: 0.7, horsetail: 0.3, groundFern: 0.6, bracken: 0.6, hazel: 1 };
+    const WT = { juniper: 4, oak: 4, beech: 4, poplar: 2, birch: 2, aspen: 2, spruce: 3, scotsPine: 3, ponderosa: 3, palm: 1, treeFern: 1.2, cycad: 0.7, horsetail: 0.3, groundFern: 0.6, bracken: 0.6, hazel: 1 };
     const floraAt = (i, j, x, y, patch = 0) => {
       const c = Math.max(1, Math.min(N - 2, y)) * N + Math.max(1, Math.min(N - 2, x)), h = HH ? HH[c] : 0, slope = HH ? Math.hypot(HH[c + 1] - HH[c - 1], HH[c + N] - HH[c - N]) / (2 * cell) : 0, low = h - seaL;
       let tot = 0; const w = kinds.map((id, k) => { const drift = hash(Math.floor(x * cell / 130), Math.floor(y * cell / 130), 40 + k); let v = (WT[id] ?? 1) * (0.35 + 1.6 * drift * drift);
@@ -704,11 +704,28 @@ export function makePipeline(G) {
     // the feet of the skirts, the low ground); fewer on the skirts, none on the walls. Junipers where it is wettest,
     // sage everywhere, dry grass tufts on the bare ground between. 0: as before.
     const SC = kinds.length && HH ? T.scrub || 0 : 0;
+    // (pines among the scrub, EROSION 7: like the junipers where it is wettest, fewer; a start without pines as before)
     const desertAt = (i, j, x, y, v, slope) => {
-      const w = kinds.map((id) => id === 'juniper' ? 0.3 + 3.5 * v * v : id === 'sagebrush' ? 2.2 + slope : id === 'tuftDry' || id === 'tuftShort' ? 1.6 * (1 - v) + 0.3 : 1);
+      const w = kinds.map((id) => id === 'juniper' ? 0.3 + 3.5 * v * v : id === 'ponderosa' || id === 'scotsPine' ? 0.1 + 2.2 * v * v : id === 'sagebrush' ? 2.2 + slope : id === 'tuftDry' || id === 'tuftShort' ? 1.6 * (1 - v) + 0.3 : 1);
       let r = hash(i, j, 41) * w.reduce((a, b) => a + b, 0), k = 0; for (; k < w.length - 1; k++) { r -= w[k]; if (r < 0) break; }
       const hh = FLORA_HEIGHT[kinds[k]] || [2, 5];
       return [(hh[0] + (hh[1] - hh[0]) * hash(i, j, 42) ** 1.5) * (kinds[k] === 'juniper' ? 0.55 + 0.45 * v : 1), k + 16 * Math.floor(hash(i, j, 17) * 60) + hash(i, j, 43)];
+    };
+    // PLANTS IN PATCHES ("Plants in patches", Colour, with real trees; EROSION 7). The game's maker: plants "should be
+    // placed with some kind of noise or something so they are in patches reaching up from the forest. Having random dots
+    // looks bad. Although steeper should have a big effect." So where a plant may stand is said by a patchy field (a noise
+    // of three sizes, about 220, 80 and 30 m, raised where things grow), and a plant stands only where the field clears a
+    // bar that climbs with the slope: on the flats most of the ground lies in a patch, on a slope a third, on steep ground
+    // only tongues of the thickest; inside a patch the plants stand closer, at its ragged edge fewer. 0: as before.
+    const FP = kinds.length && HH ? Math.min(1, T.floraPatch || 0) : 0;
+    const pn = (x, y, s) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      return (hash(ix, iy, s) * (1 - ux) + hash(ix + 1, iy, s) * ux) * (1 - uy) + (hash(ix, iy + 1, s) * (1 - ux) + hash(ix + 1, iy + 1, s) * ux) * uy; };
+    const slopeOf = (x, y) => { const c = Math.max(1, Math.min(N - 2, y)) * N + Math.max(1, Math.min(N - 2, x)); return Math.hypot(HH[c + 1] - HH[c - 1], HH[c + N] - HH[c - N]) / (2 * cell); };
+    const patchAt = (x, y, veg, slope) => {
+      const wx = x * cell, wz = y * cell, f = 0.5 * pn(wx / 220, wz / 220, 61) + 0.32 * pn(wx / 80, wz / 80, 62) + 0.18 * pn(wx / 30, wz / 30, 63);
+      const inside = f + 0.35 * Math.min(1, veg * 1.8) - (0.5 + 0.3 * Math.min(1, Math.max(0, (slope - 0.12) / 0.6)));
+      const k = Math.min(1, Math.max(0, (inside + 0.06) / 0.12));
+      return 1 - FP + FP * k * k * (3 - 2 * k) * 1.7;
     };
     // (with rivers as water: no tree in a river or within about 8 m of it, so the rivers show as lanes through the forest)
     let RB = null;
@@ -719,7 +736,7 @@ export function makePipeline(G) {
       if (SC > 0) {
         const c = Math.max(1, Math.min(N - 2, y)) * N + Math.max(1, Math.min(N - 2, x)), slope = Math.hypot(HH[c + 1] - HH[c - 1], HH[c + N] - HH[c - N]) / (2 * cell);
         if (slope > 0.75) continue;
-        const veg = V[(y * N + x) * 4 + 3] / 255, chance = SC * (0.1 + 0.9 * Math.min(1, veg * 1.8)) * (slope < 0.25 ? 1 : 1 - (slope - 0.25) / 0.5 * 0.85);
+        const veg = V[(y * N + x) * 4 + 3] / 255, chance = SC * (0.1 + 0.9 * Math.min(1, veg * 1.8)) * (slope < 0.25 ? 1 : 1 - (slope - 0.25) / 0.5 * 0.85) * (FP ? patchAt(x, y, veg, slope) : 1);
         if (hash(i, j, 13) > chance) continue;
         const [sz, kd] = desertAt(i, j, x, y, Math.min(1, veg * 1.8), slope);
         out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, sz, kd);
@@ -727,7 +744,7 @@ export function makePipeline(G) {
         continue;
       }
       const v = V[(y * N + x) * 4 + 3] / 255; if (v < 0.08) continue;
-      if (hash(i, j, 13) > v * 1.6) continue;
+      if (hash(i, j, 13) > v * 1.6 * (FP ? patchAt(x, y, v, slopeOf(x, y)) : 1)) continue;
       if (kinds.length && HH && HH[y * N + x] < seaL + 1.2) continue;          // (nothing stands in the sea)
       if ((K.sandMask && K.sandMask.length === N * N && K.sandMask[y * N + x] > 0.4) || (RB && RB[y * N + x])) continue;   // (nor on the sand, nor in a river or on its banks)
       if (kinds.length) { const [sz, kd] = floraAt(i, j, x, y); out.push((x + hash(i, j, 14)) * cell - S.world / 2, (y + hash(i, j, 15)) * cell - S.world / 2, sz, kd); }
