@@ -323,7 +323,9 @@ function think(sim, a) {
   // (round four, found by a batch: a tyrant that found no way to one of a herd beyond a steep band turned to the next, found no way
   // to it either, and back, two thousand hunts begun a day for a year. Animals near a place it has just found no way to, from where it
   // stands, are not prey for it for a while)
-  const nwOn = sim.world.island && tick - a.noWayT < TPD / 8 && Math.abs(a.x - a.noWayAx) + Math.abs(a.y - a.noWayAy) < 20;
+  // (and one whose hunt has just ended with no way to its quarry, as a spread herd wandered beyond a steep band (seed 5006, a
+  // thousand hunts begun a day), begins none from where it stands for a sixteenth of a day: it must move on first)
+  const nwOn = sim.world.island && tick - a.noWayT < TPD / 8 && Math.abs(a.x - a.noWayAx) + Math.abs(a.y - a.noWayAy) < 20, nwHunt = tick - a.nwHuntT < TPD / 16 && Math.abs(a.x - a.nwHuntX) + Math.abs(a.y - a.nwHuntY) < 20;
   let turned = false, threat = null, threatD = 1e9, threatU = 0, prey = null, preyS = -1e9, mate = null, mateS = -1e9, herdN = 0, hx = 0, hy = 0, runner = null, rival = null, rivalD = 1e9, defend = null, nearD = 1e9, nearX = 0, nearY = 0;
   const bx0 = Math.max(0, ((x - R) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((x + R) / BUCKET) | 0), by0 = Math.max(0, ((y - R) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((y + R) / BUCKET) | 0);
   // (nearest first, ring by ring; only when the map is packed far beyond what the land can feed does it stop early,
@@ -457,10 +459,10 @@ function think(sim, a) {
     // (round four, "Easiest worth having": a plant eater twenty times its weight that would stand and fight (a grown three-horn, for a
     // raptor) is weighed the same way by a pack, never as ordinary prey: see below)
     if (T.takeDown > 0 && b.k !== a.k && b.adult > a.adult * 4 && ((b.eats & B_MEAT) !== 0 || (flankK > 0 && b.grow >= 1 && b.g[G.boldness] > 0.5) || (bigOn && b.m > a.m * BIG_X && b.g[G.boldness] > 0.5))) {
-      if (canHunt && herds && g[G.herding] > 0.4 && b.grow > 0.15) { const steps = b.health / (myHit + 1e-9) * (b === prevT && hunting ? 0.5 : 1); if (steps < tdS) { tdS = steps; tdB = b; } }
+      if (canHunt && !nwHunt && herds && g[G.herding] > 0.4 && b.grow > 0.15) { const steps = b.health / (myHit + 1e-9) * (b === prevT && hunting ? 0.5 : 1); if (steps < tdS) { tdS = steps; tdB = b; } }
     }
     // prey for it: can it catch it, can it bring it down, will it get hurt, is it worth it
-    else if (canHunt && myHit * packK > 0.015 && b.m > a.m * 0.004 && !(b === a.nwRef && tick < a.nwUntil) && !(nwOn && Math.abs(b.x - a.noWayX) + Math.abs(b.y - a.noWayY) < 40)) {
+    else if (canHunt && myHit * packK > 0.015 && b.m > a.m * 0.004 && !(b === a.nwRef && tick < a.nwUntil) && !nwHunt && !(nwOn && Math.abs(b.x - a.noWayX) + Math.abs(b.y - a.noWayY) < 40)) {
       const fights = (b.grow > 0.6 || b.m > a.m * 0.5) && b.g[G.boldness] > 0.45 && itsHit > 0.03;
       const vMe = a.vtop * a.slow, vIt = b.vtop * b.slow * (coverOn ? 1 - (b.forestK - a.forestK) * w.forest[b.cell] * 0.5 : 1);
       let catchP = 0.5 + 6 * (vMe - vIt) / (vMe + vIt) + 0.3 * (a.windSecs * a.wind - b.windSecs * b.wind) / (a.windSecs + b.windSecs) + (b.state === REST ? 0.4 : b.state === DRINK ? 0.2 : 0) - 0.3 * d / R;
@@ -1613,7 +1615,7 @@ function act(sim, a, dt) {
       // lake), it takes the way round as any walk does; told there is no way, it gives the hunt up and leaves that one be for a while.
       // Round three's raptors stalked straight at prey across a steep band, walking in place 140 m off it for half a day)
       if (T.preyChoice > 0 && sim.world.island && !a.flies && d > reach + 8 && !clearWay(sim.world, a, p.x, p.y, d)) {
-        if (goTo(sim, a, p.x, p.y, a.state === CHASE ? FLAT : 1.2, dt) < 0) { sim.tally[a.k].ends[END_AWAY]++; a.nwRef = p; a.nwUntil = tick + TPD / 8; a.state = IDLE; a.target = null; a.thinkAt = tick; stop(a); }
+        if (goTo(sim, a, p.x, p.y, a.state === CHASE ? FLAT : 1.2, dt) < 0) { sim.tally[a.k].ends[END_AWAY]++; a.nwRef = p; a.nwUntil = tick + TPD / 8; a.nwHuntT = tick; a.nwHuntX = a.x; a.nwHuntY = a.y; a.state = IDLE; a.target = null; a.thinkAt = tick; stop(a); }
         break; }
       steer(sim, a, Math.atan2(dy + p.vy * STEP_S * 2, dx + p.vx * STEP_S * 2), a.state === CHASE ? FLAT : 1.2, 1e9, dt);
       break;
