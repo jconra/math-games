@@ -6,12 +6,12 @@
 //   ?plant=oak&growth=1&quality=normal|potato|gaming&tris=1200&seed=3&style=low    start with these
 //   ?page=atlas      the painted pictures as one sheet (for checking them)       ?studio=oak   the plant alone, two views, no menus
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=8';
-import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=8';
-import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=8';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=8';
-import { coverage } from './lib/mips.js?v=8';
-import { makeMenus } from './windows.js?v=8';
+import { Flora } from './lib/flora.js?v=9';
+import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=9';
+import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=9';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=9';
+import { coverage } from './lib/mips.js?v=9';
+import { makeMenus } from './windows.js?v=9';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
