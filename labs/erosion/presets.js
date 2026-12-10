@@ -308,8 +308,8 @@ export const NEW_LOOK = {
   'stone-pillars': {}, 'island-cliffs': {}, 'dino-island': {},
 };
 // (an island's: no far mesas, the sea to the horizon; a little less warm light thrown up, the floor there being the island's
-// green and sand, not a red plain)
-const LOOK_VIEW = { 'island-cliffs': { bounce: 0.5 }, 'dino-island': { bounce: 0.5 } };
+// green and sand, not a red plain; the grass's patches in a wet land's greens, "lush")
+const LOOK_VIEW = { 'island-cliffs': { bounce: 0.5, grassColour: 'lush' }, 'dino-island': { bounce: 0.5, grassColour: 'lush' } };
 // (their home views: from over a corner, kilometres off, a land is a block on the far plain, its haze washing it out; so,
 // as "Buttes in colour" is, each is seen from inside, 80 m over open ground near a place a person could stand, looking
 // at the tallest rock nearby with the sun behind (found by rigs/erosion-7/shoot.cjs); the Buttes from the floor, as

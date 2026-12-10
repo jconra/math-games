@@ -219,7 +219,7 @@ const WIN = {
     ['colour.floraPatch', 'Plants in patches', 0, 1, 0.05, 't', 'With real trees: the plants on the open ground stand in patches, by a patchy pattern a few hundred metres across and where the water gathers, thick inside a patch and thinning at its ragged edge, the steeper the fewer: on a slope a third of the ground in a patch, on steep ground only tongues of the thickest. 0%: as before, each plant on its own wherever things grow.', pct],
     ['view.plantReach', 'Plants reach', 0, 4000, 100, 0, 'With scrub: how far from the camera the real plants are drawn (all of them to half this, fewer beyond). Further costs more; beyond it the land\'s own dots carry the scrub. 0: as the trees, Tree reach.', (v) => v > 0 ? (v / 1000).toFixed(1) + ' km' : 'as trees'],
     ['view.grass', 'Grass', ['off', 'light', 'normal', 'full'], null, null, 0, 'With real trees: grass tufts all over the gentle ground round the camera, thick where the plants grow (the washes, the feet of the skirts, the low ground) and thin on the red sand between; past where the tufts end, the ground itself is drawn the olive and yellow of the grass. light: tufts to 150 m, fewer; normal: to 260 m; full: closer set, to 420 m, the heaviest. off: no grass.'],
-    ['view.grassColour', 'Grass colour', ['patches', 'even'], null, null, 0, 'With grass. patches: broad patches of greener grass on the low, wetter ground (the washes, the feet of the skirts, the low ground) and dry yellow-gold grass elsewhere, the same patches on the tufts near by and on the ground far off, so they read from above too; and patches of shorter grass among the taller. even: as before, the one olive and gold all over and every tuft its full height.'],
+    ['view.grassColour', 'Grass colour', ['patches', 'lush', 'even'], null, null, 0, 'With grass. patches: broad patches of greener grass on the low, wetter ground (the washes, the feet of the skirts, the low ground) and dry yellow-gold grass elsewhere, the same patches on the tufts near by and on the ground far off, so they read from above too; and patches of shorter grass among the taller. even: as before, the one olive and gold all over and every tuft its full height. lush: the same patches for a wet green land (the islands), fresh green and green-gold, a little darker, as grass under a jungle\'s shade.'],
     ['colour.flora', 'Real trees', 'toggle', null, null, 8, 'On: the trees are the Flora Library\'s own Map-tier trees (about 100 triangles each, with their leaf and bark pictures), each kind where it would grow: palms low by the sea, ferns and bracken on the rock, the big trees on gentler ground. Off: the lab\'s plain cones and blobs.'],
     ['colour.capOnly', 'Pale only on the cap', 'toggle', null, null, 8, 'On: only the cap rock on top is pale. Off: every bare hard flat is paled toward the cap colour.'],
     ['colour.paleAt', 'Pale above', 0, 1, 0.01, 8, 'With "Pale only on the cap": the height above which bare flat rock is pale (a share of the highest ground); 0: the cap rock\'s own height.', pct],
@@ -658,13 +658,17 @@ function floorInfo() {
   const A = PL.K.vegPx, H = PL.K.hgt7, N = PL.K.n;
   if (!A || !H || H.length !== N * N) return null;
   if (floorKey === A && floorOf && floorOf.v === PL.K.hgt7v) return floorOf;
-  let e = 0, ne = 0;
-  for (let i = 0; i < N; i += 4) { e += H[i] + H[(N - 1) * N + i] + H[i * N] + H[i * N + N - 1]; ne += 4; }
+  let e = 0, ne = 0; const rim = [];
+  for (let i = 0; i < N; i += 4) { e += H[i] + H[(N - 1) * N + i] + H[i * N] + H[i * N + N - 1]; ne += 4; rim.push(H[i], H[(N - 1) * N + i], H[i * N], H[i * N + N - 1]); }
+  // (the far plain's height, EROSION 7: low along the edge, where most of the edge stands at or above it (a sixth of it
+  // lower), not its mean: at the mean, wherever the floor at the edge lay lower than the rest the plain stood above it as
+  // a dark wall; the higher edge comes down to it in a slope of scree, view.js FAR_VS)
+  rim.sort((a, b) => a - b); const low = rim[Math.floor(rim.length * 0.16)];
   // (an island's floor is its own low gentle land over the sea (EROSION 7), not the sea's bed at the map's edge)
   const isl = S.shapes.island && S.shapes.on && S.lakes.on, sea = S.lakes.sea || 0, lo = isl ? sea + 1.5 : -1e9;
   const edge = e / ne, top = isl ? sea + 40 : edge + 40; let r = 0, g = 0, b = 0, c = 0;
   for (let j = 2; j < N - 2; j += 7) for (let i = 2; i < N - 2; i += 7) { const k = j * N + i; if (H[k] > top || H[k] < lo || Math.abs(H[k + 1] - H[k - 1]) > 0.5 * S.world / N) continue; r += (A[k * 4] / 255) ** 2.2; g += (A[k * 4 + 1] / 255) ** 2.2; b += (A[k * 4 + 2] / 255) ** 2.2; c++; }
-  floorKey = A; floorOf = { v: PL.K.hgt7v, y: edge, alb: c ? [r / c, g / c, b / c] : [0.2, 0.08, 0.04] };
+  floorKey = A; floorOf = { v: PL.K.hgt7v, y: isl ? edge : low, alb: c ? [r / c, g / c, b / c] : [0.2, 0.08, 0.04] };
   return floorOf;
 }
 function draw() {
@@ -680,7 +684,7 @@ function draw() {
     if (i >= 0 && j >= 0 && i < n && j < n) { const above = cam.pos[1] - H7[j * n + i] * S.view.exag; if (above < near * 4) near = Math.max(0.3, Math.min(near, above * 0.35)); } } }
   const proj = perspective(50 * Math.PI / 180, aspect, near, C4 ? 160000 : L * 20), view = lookDir(cam.pos, cam.yaw, cam.pitch);
   const colour = C4 ? { sky: !!S.view.sky, skyCloud: S.view.skyCloud, skyCloudSize: S.view.skyCloudSize, skyHaze: S.view.skyHaze, farHaze: S.view.farHaze || 0, horizon: !!S.view.horizon,
-    sunShadow: S.view.sunShadow || 0, deepShade: S.view.deepShade || 0, bounce: S.view.bounce || 0, scrub: S.colour.on && S.colour.flora ? S.colour.scrub || 0 : 0, grass: S.colour.on && S.colour.flora ? S.view.grass || 'off' : 'off', grassColour: S.view.grassColour === 'patches' ? 'patches' : 'even',
+    sunShadow: S.view.sunShadow || 0, deepShade: S.view.deepShade || 0, bounce: S.view.bounce || 0, scrub: S.colour.on && S.colour.flora ? S.colour.scrub || 0 : 0, grass: S.colour.on && S.colour.flora ? S.view.grass || 'off' : 'off', grassColour: S.view.grassColour === 'patches' || S.view.grassColour === 'lush' ? S.view.grassColour : 'even',
     floorAlb: F ? F.alb : null, floorY: F ? F.y : 0, seaY: isl && S.lakes.on ? S.lakes.sea || 0 : null, dip: F ? Math.atan2(Math.max(0, cam.pos[1] - F.y * S.view.exag), 60000) * 180 / Math.PI : 0,
     invRot: invert(mul(perspective(50 * Math.PI / 180, aspect, 1, 10), lookDir([0, 0, 0], cam.yaw, cam.pitch))) } : null;
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;

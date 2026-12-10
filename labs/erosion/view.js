@@ -529,8 +529,14 @@ function c4(src) {
   col = mix(col, uHaze, (uWarm > 0.5 ? 0.7 : 0.75) * hzF);`, C4_HAZE);
   return src;
 }
+// (the sun's march on a phone, EROSION 7: steps of at most 2 cells of its 512, about 31 m; at 4 (62 m) a thin column's
+// long shadow came out as a few loose dark squares on the floor)
 const CLOUD_SH = 0.45;   // (how dark the clouds' shadows are on the land: a share of the sun they take)
-const GRASS_BARE = 0.4, GRASS_TINT = [0.36, 0.3, 0.18], GRASS_AMOUNT = 1.5;   // (the grass's share on dry sand; the tufts' colour drawn down to the dry olive of his photo)
+const GRASS_BARE = 0.4, GRASS_TINT = [0.36, 0.3, 0.18], GRASS_AMOUNT = 1.5;
+// ("Grass colour: lush", EROSION 7: the same green and gold patches for a wet green land, the islands: the green end a
+// fresh green, the dry end a green-gold, both a little darker, as grass under a jungle's shade and rain is; the tufts' and
+// the ground's ends as GRASS_TINT_* and GRASS_GROUND_* in grass.js)
+export const GRASS_LUSH = { tint: { gold: [0.34, 0.33, 0.13], green: [0.2, 0.3, 0.1] }, ground: { gold: [0.42, 0.42, 0.2], green: [0.22, 0.34, 0.14] } };   // (the grass's share on dry sand; the tufts' colour drawn down to the dry olive of his photo)
 export const LAND_FS_COLOUR = c4(landFS(ALB_SOFT + HARD, HARD_U + C4_U));
 // THE SKY BEHIND (with "Sky"): the baked picture of the Sky Lab's sky, looked up by each pixel's direction; under the
 // horizon a band of far mesas and plain in the haze's blue, their tops flat, at uneven heights, standing on the line
@@ -554,7 +560,7 @@ void main() {
 // edge, in the floor's colour with broad patches of scrub and bare sand, lit by the same sun and sky, fading into the
 // haze; the block's sides end at it.
 const FAR_VS = HEADER + `
-uniform sampler2D uLand; uniform float uL, uR, uY, uM, uExag, uSeaOn; uniform int uSide; uniform mat4 uVP; out vec3 vP;
+uniform sampler2D uLand; uniform float uL, uR, uY, uM, uExag, uSeaOn; uniform int uSide, uPart; uniform mat4 uVP; out vec3 vP;
 void main() {
   // (one side of the land: a strip whose inner edge is the land's own outermost row, point for point, so the plain meets
   // the land with no step and no gap; its outer edge the same side of a square 2 x uR across, at the plain's height)
@@ -565,7 +571,13 @@ void main() {
   vec2 dir = uSide == 0 ? vec2(0.0, -1.0) : uSide == 1 ? vec2(1.0, 0.0) : uSide == 2 ? vec2(0.0, 1.0) : vec2(-1.0, 0.0);
   vec2 far = (uv - 0.5) * 2.0 * uR; far = dir * uR + (far - dir * dot(far, dir));
   // (round an island, EROSION 7: the sea's own level, which the land's water is drawn at, over the sea's bed at the edge)
-  vP = outer == 1 ? vec3(far.x, uY, far.y) : vec3(inner.x, uSeaOn > 0.5 ? max((l.r + l.g) * uExag, uY) : (l.r + l.g) * uExag, inner.y);
+  float h = uSeaOn > 0.5 ? max((l.r + l.g) * uExag, uY) : (l.r + l.g) * uExag;
+  // (EROSION 7: where the land's edge stands high (a mesa or a tableland at the border) the plain does not slope from it
+  // over 80 km, which from low down stood up as a dark wall the height of the rock: it comes down at 30 degrees, as a
+  // slope of scree would, to the plain's height within a short way of the edge (uPart 0), and the plain runs on flat
+  // from there (uPart 1). The foot is pushed out the same way at a corner from both sides, so the two meet.)
+  vec2 foot = inner + (uv - 0.5) * 2.0 * abs(h - uY) * 1.73;
+  vP = uPart == 0 ? (outer == 1 ? vec3(foot.x, uY, foot.y) : vec3(inner.x, h, inner.y)) : (outer == 1 ? vec3(far.x, uY, far.y) : vec3(foot.x, uY, foot.y));
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
 export const FAR_FS = HEADER + NOISE + `
@@ -1048,9 +1060,9 @@ export function makeView(G) {
       uLutZ: o.lutZ, uSnap: o.snap || 0, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
       uCellArea: (o.L / n) ** 2, uSun: sun, uEye: o.cam.eye, uSky: skyC };
     if (c4) Object.assign(landU, { uHgt: { t: heights(d) }, uHorizon: { t: horTex || heights(d) }, uCloudSh: { t: SK ? SK.shadow : heights(d) }, uSunShadow: c4.sunShadow || 0, uDeepShade: c4.deepShade || 0, uBounce: c4.bounce || 0,
-      uFarHaze: SK ? c4.farHaze || 0 : 0, uScrub: c4.scrub || 0, uCloudShOn: SK ? CLOUD_SH : 0, uStepMax: o.phone ? 4 : 1.8, uScrubNear: o.floraFar || 0, uTopY: (o.hmax ?? 1000) * o.exag * 1.02 + 2, uFillCol: SK ? SK.fillCol : [0.46, 0.56, 0.80], uFloorAlb: c4.floorAlb || [0.2, 0.08, 0.04],
+      uFarHaze: SK ? c4.farHaze || 0 : 0, uScrub: c4.scrub || 0, uCloudShOn: SK ? CLOUD_SH : 0, uStepMax: o.phone ? 2 : 1.8, uScrubNear: o.floraFar || 0, uTopY: (o.hmax ?? 1000) * o.exag * 1.02 + 2, uFillCol: SK ? SK.fillCol : [0.46, 0.56, 0.80], uFloorAlb: c4.floorAlb || [0.2, 0.08, 0.04],
       uSunCol: SK ? SK.sunCol : landU.uSunCol, uGrass: c4.grass && c4.grass !== 'off' ? 1 : 0, uGrassR: grassReach(c4.grass, o.phone), uGrassBare: GRASS_BARE,
-      uGrassPatch: c4.grassColour === 'patches' ? 1 : 0, uGrassGold: GRASS_GROUND_GOLD, uGrassGreen: GRASS_GROUND_GREEN });
+      uGrassPatch: c4.grassColour === 'patches' || c4.grassColour === 'lush' ? 1 : 0, uGrassGold: c4.grassColour === 'lush' ? GRASS_LUSH.ground.gold : GRASS_GROUND_GOLD, uGrassGreen: c4.grassColour === 'lush' ? GRASS_LUSH.ground.green : GRASS_GROUND_GREEN });
     setU(land, landU);
     gl.bindVertexArray(G.vao);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
@@ -1108,8 +1120,8 @@ export function makeView(G) {
       gl.useProgram(C4.far.p);
       const seaOn = c4.seaY != null ? 1 : 0;
       setU(C4.far, { uLand: d.land, uM: m, uExag: o.exag, uHorizon: { t: horTex }, uCloudSh: { t: SK.shadow }, uL: o.L, uR: 80000, uY: (seaOn ? c4.seaY : c4.floorY ?? 0) * o.exag, uSeaOn: seaOn, uSky: skyC, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSunCol: SK.sunCol, uFillCol: SK.fillCol, uFloorAlb: c4.floorAlb || [0.2, 0.08, 0.04],
-        uExposure: o.exposure ?? 1, uFarHaze: c4.farHaze || 0, uCloudShOn: CLOUD_SH, uSat: o.sat ?? 1, uScrub: c4.scrub || 0, uGrass: c4.grass && c4.grass !== 'off' ? 1 : 0, uGrassPatch: c4.grassColour === 'patches' ? 1 : 0 });
-      gl.bindVertexArray(G.vao); for (let s = 0; s < 4; s++) { gl.uniform1i(C4.far.u.uSide.loc, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m * 2); }
+        uExposure: o.exposure ?? 1, uFarHaze: c4.farHaze || 0, uCloudShOn: CLOUD_SH, uSat: o.sat ?? 1, uScrub: c4.scrub || 0, uGrass: c4.grass && c4.grass !== 'off' ? 1 : 0, uGrassPatch: c4.grassColour === 'patches' || c4.grassColour === 'lush' ? 1 : 0 });
+      gl.bindVertexArray(G.vao); for (let part = 0; part < 2; part++) { gl.uniform1i(C4.far.u.uPart.loc, part); for (let s = 0; s < 4; s++) { gl.uniform1i(C4.far.u.uSide.loc, s); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m * 2); } }
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     gl.bindVertexArray(null);
@@ -1132,7 +1144,7 @@ export function makeView(G) {
       if (c4 && c4.scrub > 0 && o.cover && o.cover.kinds.length) floraMod.cover(o.cover.kinds, o.cover.heights, d, o, sun, setU, { amount: c4.scrub, reach: o.phone ? 60 : 110 });
       // ("Grass", "Buttes in colour": the grass tufts in rings round the camera)
       if (c4 && c4.grass && c4.grass !== 'off' && floraMod.grass) floraMod.grass(GRASS_MIX.map((g) => g.id), GRASS_MIX.map((g) => g.share), GRASS_MIX.map((g) => g.h), d, o, sun, setU, { rings: grassRings(c4.grass, o.phone), bare: GRASS_BARE, tint: GRASS_TINT, amount: GRASS_AMOUNT,
-        patches: c4.grassColour === 'patches' ? { gold: GRASS_TINT_GOLD, green: GRASS_TINT_GREEN } : null });
+        patches: c4.grassColour === 'lush' ? GRASS_LUSH.tint : c4.grassColour === 'patches' ? { gold: GRASS_TINT_GOLD, green: GRASS_TINT_GREEN } : null });
       floraStats = { on: true, loading: false, ...floraMod.stats() }; }
     trees(d.baked && d.trees && o.showTrees && !real ? d.trees : null);
     if (treesOf && treesOf.length && (o.mode === 0 || o.mode === 1)) {

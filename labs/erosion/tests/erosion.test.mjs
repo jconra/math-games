@@ -8,7 +8,7 @@ import { PRESETS, settingsFor, DEFAULTS, AS_BEFORE, HIS_STARTS, asSaved, FLORA_H
 import { mapMesh } from '../trees.js';
 import { packCells } from '../../flora/lib/cells.js';
 import * as SH from '../shaders.js';
-import { cliffStrips, bedFoot, LAND_FS_COLOUR, FAR_FS, invert, mul, perspective, lookDir } from '../view.js';
+import { cliffStrips, bedFoot, LAND_FS_COLOUR, FAR_FS, GRASS_LUSH, invert, mul, perspective, lookDir } from '../view.js';
 import { skySettings } from '../skyview.js';
 import { GRASS_MIX, GRASS_LEVELS, grassRings, grassReach, GRASS_PATCH, GRASS_HUE, GRASS_SHORT, GRASS_TINT_GOLD, GRASS_TINT_GREEN, GRASS_GROUND_GOLD, GRASS_GROUND_GREEN } from '../grass.js';
 import { RECIPE } from '../../flora/lib/recipes.js';
@@ -484,7 +484,7 @@ test('erosion 5: grass on Buttes in colour only; the Flora Library\'s four tufts
 
 test('erosion 6: green and gold patches and shorter grass on Buttes in colour only; "even, as before" one click away', () => {
   assert.equal(DEFAULTS.view.grassColour, 'even');
-  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.grassColour, p.hidden ? 'even' : 'patches', p.id);
+  for (const p of PRESETS) assert.equal(settingsFor(p.id).view.grassColour, p.hidden ? 'even' : ['island-cliffs', 'dino-island'].includes(p.id) ? 'lush' : 'patches', p.id);
   // a land saved before this pass comes back as it was
   assert.equal(asSaved({ view: { grass: 'normal' } }).view.grassColour, 'even');
   // the thickness setting is untouched: Buttes in colour still starts at normal
@@ -505,7 +505,7 @@ test('erosion 7: sky, shadows, grass and the library\'s plants on every start in
   assert.equal(row.length, 12, 'twelve starts in the row');
   for (const p of row) { const S = settingsFor(p.id);
     assert.ok(S.view.sky && S.view.horizon && S.view.sunShadow === 1 && S.view.deepShade > 0 && S.view.farHaze > 0, p.id + ': sky, far plain, sharp shadows, deep shade, haze');
-    assert.equal(S.view.grass, 'normal', p.id); assert.equal(S.view.grassColour, 'patches', p.id);
+    assert.equal(S.view.grass, 'normal', p.id); assert.equal(S.view.grassColour, S.shapes.island ? 'lush' : 'patches', p.id);
     assert.ok(S.colour.trees && S.colour.flora && S.colour.floraKinds, p.id + ': the library\'s plants');
     for (const k of S.colour.floraKinds.split(',')) assert.ok(FLORA_HEIGHT[k], p.id + ': ' + k + ' has a height'); }
   // every start but Buttes in colour has its earlier copy, hidden, just after the row, on the very same land
@@ -534,6 +534,8 @@ test('erosion 7: sky, shadows, grass and the library\'s plants on every start in
   assert.ok(!settingsFor('buttes-colour').colour.floraPatch); assert.equal(DEFAULTS.colour.floraPatch, 0); assert.equal(asSaved({ rivers: { time: 3 } }).colour.floraPatch, 0);
   // round an island the far plain is the sea, its edge at the sea's level
   assert.ok(FAR_FS.includes('uSeaOn') && FAR_FS.includes('uSky'));
+  // (the islands' grass in a wet land's greens: greener than the dry land's at both ends)
+  const gr = (c) => c[1] / c[0]; assert.ok(gr(GRASS_LUSH.tint.gold) > gr(GRASS_TINT_GOLD) && gr(GRASS_LUSH.ground.green) > gr(GRASS_GROUND_GREEN));
 });
 
 // ISLAND 1 (2026-12-08): the dinosaur island's water and beaches, and the land file the Real-time Ecosystem Lab reads
