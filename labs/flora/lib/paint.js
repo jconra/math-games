@@ -809,10 +809,12 @@ function petals2Paint(g, rand, w, h) {
   // a five-petal flower from above, a rose from above, a pompom from above: one card of these is a whole head when it is small on the screen
   flowerTop(g, rand, cw * 3.5, ch * 0.5, cw * 0.46, { n: 5, notch: true, lum: 0.6, mid: 0.2, dots: 12, squash: 1 });
   roseTop(g, rand, cw * 0.5, ch * 1.5, cw * 0.47);
-  for (let ring = 0; ring < 5; ring++) { const n = 15 - ring * 3, rr = cw * 0.45 * (1 - 0.2 * ring), a0 = rand() * TAU;          // the pompom: rings of ruffled petal ends, deeper between them
-    for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU, x = cw * 3.5 + Math.cos(a) * rr * 0.72, y = ch * 1.5 + Math.sin(a) * rr * 0.72, pr = rr * (ring === 4 ? 0.5 : 0.36);
-      g.fillStyle = enc(0.3 + 0.03 * ring, 0.1); g.beginPath(); g.ellipse(x, y, pr * 1.12, pr * 0.92, a, 0, TAU); g.fill();
-      const gr = g.createRadialGradient(x, y, 0, x, y, pr); gr.addColorStop(0, enc(0.46 + 0.03 * ring, 0.35)); gr.addColorStop(1, enc(0.6 + rand() * 0.08, 1)); g.fillStyle = gr; g.beginPath(); g.ellipse(x + Math.cos(a) * pr * 0.12, y + Math.sin(a) * pr * 0.12, pr, pr * 0.78, a, 0, TAU); g.fill(); } }
+  for (let ring = 0; ring < 6; ring++) { const n = 22 - ring * 3, rr = cw * 0.46 * (1 - 0.16 * ring), a0 = rand() * TAU;          // the pompom: rings of crumpled, frilled petal ends, deep shade in the folds between them
+    for (let i = 0; i < n; i++) { const a = a0 + (i + rand() * 0.4) / n * TAU, x = cw * 3.5 + Math.cos(a) * rr * 0.74, y = ch * 1.5 + Math.sin(a) * rr * 0.74, pr = rr * (ring === 5 ? 0.42 : 0.3) * (0.85 + rand() * 0.3), ph = rand() * TAU, k1 = 5 + Math.floor(rand() * 4);
+      const frill = (sc, ox, oy) => { g.beginPath(); for (let q = 0; q <= 40; q++) { const th = q / 40 * TAU, r = pr * sc * (1 + 0.2 * Math.sin(k1 * th + ph) + 0.09 * Math.sin(13 * th + ph * 2)), px = Math.cos(th) * r * 1.1, py = Math.sin(th) * r * 0.8; g.lineTo(x + ox + px * Math.cos(a) - py * Math.sin(a), y + oy + px * Math.sin(a) + py * Math.cos(a)); } g.closePath(); };
+      g.fillStyle = enc(0.26 + 0.03 * ring, 0.05); frill(1.12, 0, 0); g.fill();
+      const gr = g.createRadialGradient(x, y, 0, x, y, pr); gr.addColorStop(0, enc(0.42 + 0.03 * ring, 0.3)); gr.addColorStop(0.7, enc(0.56 + rand() * 0.06, 0.85)); gr.addColorStop(1, enc(0.64 + rand() * 0.06, 1)); g.fillStyle = gr; frill(1, Math.cos(a) * pr * 0.14, Math.sin(a) * pr * 0.14); g.fill();
+      g.strokeStyle = enc(0.32, 0.15, 0, 0.6); g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - Math.sin(a) * pr * 0.5, y + Math.cos(a) * pr * 0.5); g.quadraticCurveTo(x + Math.cos(a) * pr * 0.3, y + Math.sin(a) * pr * 0.3, x + Math.sin(a) * pr * 0.45, y - Math.cos(a) * pr * 0.45); g.stroke(); } }
   // a plain tepal: broad, pointed, softly shaded (yucca, snowdrop's outer petals)
   cell(1, 1, { half: 0.4, edge: (t) => Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.9)), 0.62), stops: [[0, 0.46, 0], [0.5, 0.6, 0.6], [1, 0.66, 1]], veins: 0.22 });
   // an inner petal: short, notched, with a green mark near its tip (snowdrop)
@@ -842,16 +844,16 @@ function headsPaint(g, rand, w, h, low) {
     g.strokeStyle = G(0.42); g.lineWidth = W * 0.05; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, H * 0.03); g.stroke();
     const rows = 20; for (let r = 0; r < rows; r++) { const t = r / (rows - 1), y = H * (0.955 - 0.92 * t), half = W * 0.43 * Math.pow(1 - t, 0.62) + W * 0.03, per = Math.max(2, Math.round(7 * (1 - t * 0.7))), s = W * 0.1 * (1 - 0.55 * t), bud = t > 0.8;
       for (let k = 0; k < per; k++) { const u = per > 1 ? (k + (r % 2) * 0.5) / per * 2 - 1 + (rand() - 0.5) * 0.15 : 0, x = cx + clamp01(Math.abs(u)) * Math.sign(u) * half * 0.85, yy = y + (rand() - 0.5) * s * 0.6 - Math.abs(u) * s * 0.3, edge = Math.abs(u), lum = (0.44 + rand() * 0.16) * (1 - 0.22 * (1 - edge));
-        if (bud) { g.fillStyle = G(0.46 + rand() * 0.14); g.beginPath(); g.ellipse(x, yy, s * 0.55, s * 0.8, u * 0.5, 0, TAU); g.fill(); g.fillStyle = enc(lum, 1, 0, 0.8); g.beginPath(); g.ellipse(x, yy - s * 0.3, s * 0.35, s * 0.4, u * 0.5, 0, TAU); g.fill(); continue; }
+        if (bud) { g.fillStyle = enc(lum * 0.8, 0.55); g.beginPath(); g.ellipse(x, yy, s * 0.75, s * 0.95, u * 0.5, 0, TAU); g.fill(); g.fillStyle = enc(lum * 1.1, 0.2, 0, 0.85); g.beginPath(); g.ellipse(x, yy - s * 0.25, s * 0.5, s * 0.55, u * 0.5, 0, TAU); g.fill(); continue; }          // (the tip: a tight cone of pale buds, not green beads)
         g.fillStyle = enc(lum * 0.72, 1); g.beginPath(); g.ellipse(x + u * s * 0.5, yy + s * 0.5, s * 0.95, s * 0.62, u * 0.7, 0, TAU); g.fill();          // the keel and wings, lower and deeper
         g.fillStyle = enc(lum, 0.95); g.beginPath(); g.ellipse(x, yy - s * 0.25, s * 0.82, s * 0.86, 0, 0, TAU); g.fill();                      // the banner, standing up behind
-        g.fillStyle = enc(0.66, 0.0, 0, 0.9); g.beginPath(); g.ellipse(x + u * s * 0.15, yy - s * 0.2, s * 0.34, s * 0.42, 0, 0, TAU); g.fill(); } } });  // its pale patch
+        if (t > 0.3 + 0.35 * rand()) { g.fillStyle = enc(0.66, 0.0, 0, 0.9); g.beginPath(); g.ellipse(x + u * s * 0.12, yy - s * 0.45, s * 0.46, s * 0.3, 0, 0, TAU); g.fill(); } } } });  // its pale patch: the top of the banner, on the upper flowers only (the lower ones are all colour)
   // 2: an Indian paintbrush: one tight brush of pointed bracts, green at the foot, the colour at the tips, all angled up
   inCell(2, 0, h, (W, H) => { const cx = W / 2;
     g.strokeStyle = G(0.4); g.lineWidth = W * 0.06; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, H * 0.3); g.stroke();
     const n = 34, list = []; for (let k = 0; k < n; k++) list.push({ t: k / (n - 1), z: rand() }); list.sort((a, b) => a.z - b.z);
     for (const b of list) { const y0 = H * (0.97 - 0.62 * b.t), a = (rand() - 0.5) * (1.5 - 0.7 * b.t), len = H * (0.26 + 0.14 * rand()) * (0.75 + 0.4 * b.t), ex = cx + Math.sin(a) * len * 0.75, ey = y0 - Math.cos(a) * len, mx = cx + Math.sin(a) * len * 0.5, my = y0 - len * 0.35, lum = 0.34 + 0.22 * b.z;
-      const pts = bez([cx, y0], [mx, my], [ex, ey], 9), green = Math.max(0, 0.75 - b.t * 0.9);
+      const pts = bez([cx, y0], [mx, my], [ex, ey], 9), green = Math.max(0, 0.42 - b.t * 0.8);
       g.fillStyle = enc(lum * 0.7, 0.2); ribbon(g, pts, (t) => W * 0.085 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)), 0.6) + 1);
       g.fillStyle = enc(lum, 0.55 + 0.45 * b.z); ribbon(g, pts, (t) => W * 0.07 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86)), 0.6));
       if (green > 0.05) { g.fillStyle = G(0.42 + 0.1 * b.z, 0.95); ribbon(g, pts.slice(0, 2 + Math.round(green * 5)), (t) => W * 0.07 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.4)), 0.6)); }
@@ -859,8 +861,8 @@ function headsPaint(g, rand, w, h, low) {
   // 3: a column of yucca bells: fat globes hanging close, each shaded round, buds at the top
   inCell(3, 0, h, (W, H) => { const cx = W / 2;
     g.strokeStyle = G(0.46); g.lineWidth = W * 0.07; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, H * 0.02); g.stroke();
-    const list = []; for (let r = 0; r < 12; r++) { const t = r / 11, per = t > 0.85 ? 2 : 3; for (let k = 0; k < per; k++) list.push({ t, u: (k + (r % 2) * 0.5 + rand() * 0.3) / per * 2 - 1.15, z: rand() }); } list.sort((a, b) => Math.abs(b.u) - Math.abs(a.u) + (a.z - b.z) * 0.3);
-    for (const b of list) { const s = W * 0.19 * (1 - 0.5 * Math.pow(b.t, 2.2)), x = cx + b.u * W * 0.3 * (1 - 0.35 * b.t), y = H * (0.9 - 0.84 * b.t) + (rand() - 0.5) * 4;
+    const list = []; for (let r = 0; r < 12; r++) { const t = r / 11, per = t > 0.7 ? 2 : 3; for (let k = 0; k < per; k++) { if (t < 0.85 && rand() < 0.22) continue; list.push({ t, u: (k + (r % 2) * 0.5 + rand() * 0.3) / per * 2 - 1.15, z: rand() }); } } list.sort((a, b) => Math.abs(b.u) - Math.abs(a.u) + (a.z - b.z) * 0.3);          // (some gaps between the bells)
+    for (const b of list) { const s = W * 0.17 * (1 - 0.6 * Math.pow(b.t, 1.4)), x = cx + b.u * W * 0.32 * (1 - 0.62 * b.t), y = H * (0.9 - 0.84 * b.t) + (rand() - 0.5) * 4;          // (the spike tapers to small buds at its tip)
       g.strokeStyle = G(0.44); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, y - s * 1.3); g.lineTo(x, y - s * 0.9); g.stroke();
       g.fillStyle = enc(0.3, 0.1); g.beginPath(); g.ellipse(x, y + s * 0.08, s * 0.82, s * 1.12, 0, 0, TAU); g.fill();
       const gr = g.createRadialGradient(x - s * 0.25, y - s * 0.3, s * 0.1, x, y, s * 1.1); gr.addColorStop(0, enc(0.6, 1)); gr.addColorStop(0.6, enc(0.48, 0.7)); gr.addColorStop(1, enc(0.3, 0.1)); g.fillStyle = gr;
