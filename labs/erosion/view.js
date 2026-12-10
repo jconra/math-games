@@ -507,7 +507,9 @@ const C4_GRASS = `
 `;
 const C4_LIGHT = `
   if (uBaked == 1 && uMode == 0) {
-    if (uSunShadow > 0.0) sun = mix(sun, sunMarch(vPos, nrm), uSunShadow);
+    // (not under water deeper than the water's own edge (EROSION 7): the water drawn over it hides it, and round an island
+    // most of the view is sea)
+    if (uSunShadow > 0.0 && vWater < 1.2) sun = mix(sun, sunMarch(vPos, nrm), uSunShadow);
     if (uCloudShOn > 0.0) sun *= mix(1.0, cloudShade(P3.xz), uCloudShOn);
     if (uDeepShade > 0.0) { float cv = cavityAt(P3.xz, hz); sky *= 1.0 - uDeepShade * 0.8 * smoothstep(0.03, 0.55, cv); }
   }
