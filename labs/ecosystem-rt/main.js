@@ -3,19 +3,19 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=3';
-import { makeView, drawBody, skin } from './draw.js?v=3';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=3';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=3';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=3';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=3';
-import { WHY, CAUSES } from './behaviour.js?v=3';
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=3';
-import { logCsv } from './runlog.js?v=3';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass } from './costs.js?v=3';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=3';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=3';
-import { nameOf, storyLines } from './story.js?v=3';
+import { makeMenus } from './windows.js?v=4';
+import { makeView, drawBody, skin } from './draw.js?v=4';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=4';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=4';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=4';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=4';
+import { WHY, CAUSES } from './behaviour.js?v=4';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=4';
+import { logCsv } from './runlog.js?v=4';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass } from './costs.js?v=4';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=4';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=4';
+import { nameOf, storyLines } from './story.js?v=4';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -38,11 +38,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=3');
+  const { makeEngine } = await import('./engine.js?v=4');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=4', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -154,7 +154,7 @@ builders.pop = (body) => {
   const why = group('What they died of', false, 'Every death in this run so far, by cause, for each species.'); deathsEl = el('div', 'cw-sum'); why.append(deathsEl); body.append(why);
   // (round three, the game's maker: "The goal is to make it so there is activity like hunting and fighting over territory and mates,
   // but keep the balance": the action, a day, from the run log)
-  const act = group('The action, a day', true, 'For each kind, a day of the game on average over the last year and over the whole run so far: hunts begun and hunts that killed; contests over ground (a male driving another off his ground) and over a female, settled at the show (the weaker gave way before a blow) or by fighting; and deaths by cause. From the run log (Run log window), written at the end of each year.');
+  const act = group('The action, a day', true, 'For each kind, a day of the game on average over the last year and over the whole run so far: hunts begun and hunts that killed (every pack member counted), the kills it made of young, grown and old animals and how much of its meat came from its own kills; contests over ground (a male driving another off his ground) and over a female, settled at the show (the weaker gave way before a blow) or by fighting; and deaths by cause. From the run log (Run log window), written at the end of each year.');
   actionEl = el('div', 'cw-sum'); act.append(actionEl); body.append(act);
   act.addEventListener('toggle', showAction);
   refreshers.pop = () => { showCharts(); showAction(); };
@@ -172,6 +172,9 @@ function showAction() {
     const both = (k) => f(avg(now, k)) + ' (' + f(avg(rows, k)) + ')';
     const parts = [], any = (...ks) => ks.some((k) => avg(rows, k) > 0);
     if (sp.meat) parts.push('hunts ' + both('a_day_hunts') + ', kills ' + both('a_day_hunt_kills'));
+    // (round four: whose kills, by the prey's age, and how much of its meat it caught itself)
+    if (sp.meat && ix('a_day_kills_of_old') >= 0) { parts.push('kills it made of young ' + both('a_day_kills_of_young') + ', grown ' + both('a_day_kills_of_grown') + ', old ' + both('a_day_kills_of_old') + '; ' + Math.round(100 * avg(rows, 'own_kill_share')) + '% of its meat from its own kills');
+      if (any('a_day_big_hunts')) parts.push('after a lone giant ' + both('a_day_big_hunts') + ', brought down ' + both('a_day_big_kills')); }
     if (any('a_day_ground_won_at_show', 'a_day_ground_won_by_fighting')) parts.push('over ground: at the show ' + both('a_day_ground_won_at_show') + ', fighting ' + both('a_day_ground_won_by_fighting'));
     if (any('a_day_mate_won_at_show', 'a_day_mate_won_by_fighting')) parts.push('over a female: at the show ' + both('a_day_mate_won_at_show') + ', fighting ' + both('a_day_mate_won_by_fighting'));
     if (!any('a_day_ground_won_at_show', 'a_day_ground_won_by_fighting', 'a_day_mate_won_at_show', 'a_day_mate_won_by_fighting')) parts.push('no contests');

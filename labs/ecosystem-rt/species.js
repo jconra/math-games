@@ -22,8 +22,8 @@
 //   maker: "My list of family sizes was just examples. Big dinos get smaller families, smaller dinos get more.")
 //   front, frontArc: (the real-time lab, his armour rule) the share of a blow on its guarded front arc that it stops, and
 //   how wide that arc is in degrees: the three-horn's frill and horns (the dome-head's dome is in the cost table)
-import { NT, NG, G } from './traits.js?v=3';
-import { sizeFor } from './costs.js?v=3';
+import { NT, NG, G } from './traits.js?v=4';
+import { sizeFor } from './costs.js?v=4';
 
 // what each weapon does when it lands (shares of the hits that leave each injury), and whether it can be lost for good
 // (horns, spikes and claws never regrow; teeth do: dinosaurs replaced their teeth all their lives)

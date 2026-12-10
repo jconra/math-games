@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=3';
-import { TRAITS, NT } from './traits.js?v=3';
-import { TPY, TPD } from './world.js?v=3';
-import { LINK } from './herds.js?v=3';
+import { SPECIES } from './species.js?v=4';
+import { TRAITS, NT } from './traits.js?v=4';
+import { TPY, TPD } from './world.js?v=4';
+import { LINK } from './herds.js?v=4';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -33,7 +33,7 @@ export const CALL_GROUND = 0, CALL_MATE = 1, CALL_WARNING = 2, CALL_FEMALE = 3;
 const CALL_WORDS = ['by a male holding his ground (it also draws females)', 'by a male of a kind that holds no ground, to draw females', 'warning calls: a herd animal that has noticed a hunter', 'by a female ready to breed with no male in reach (round two)'];
 
 export function makeTally() {
-  return { eggs: 0, hatched: 0, deaths: new Int32Array(27), hunts: 0, ends: new Int32Array(5), hungry: new Int32Array(6), killsBy: new Int32Array(SPECIES.length * 2), food: 0, need: 0, meatOwn: 0, meatCarrion: 0,
+  return { eggs: 0, hatched: 0, deaths: new Int32Array(27), hunts: 0, ends: new Int32Array(5), hungry: new Int32Array(6), killsBy: new Int32Array(SPECIES.length * 3), food: 0, need: 0, meatOwn: 0, meatCarrion: 0,
     days: 0, hungryDays: 0, sinceDrink: 0, lowHere: 0, shrubHere: 0, waterD: 0, moved: 0, starving: 0, patchHere: 0, patchLook: 0, patchWalk: 0,
     ready: 0, readyNoMale: 0, readyBlocked: 0, matings: 0, waited: 0, nestDays: 0, setOffs: 0, follows: 0, herdSum: 0,
     // (round four: breeding, the young's food by where it came from and how far grown they were, contests, grounds, calls, herds as groups)
@@ -61,7 +61,10 @@ export function makeTally() {
     // (round two: males that went to a ready female's call; grown females that died, and their young that grew up in their lives)
     maleToCall: 0, roused: 0, dodged: 0, shoves: 0, femDied: 0, femRaised: 0, femDiedBorn: 0, femRaisedBorn: 0,
     // (round three: contests settled, over ground or over a female, at the show or come to blows)
-    groundShow: 0, groundBlows: 0, mateShow: 0, mateBlows: 0 };
+    groundShow: 0, groundBlows: 0, mateShow: 0, mateBlows: 0,
+    // (round four: hunts of a lone plant eater many times its weight that stands and fights (a grown three-horn for a raptor pack),
+    // begun, and those that brought it down; carcasses gone bad before they were eaten up, and their meat in kg)
+    bigHunts: 0, bigKills: 0, rotted: 0, rottedKg: 0, meatMade: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -73,7 +76,8 @@ export function logColumns(kinds) {
   C.push(['hunts', 'Hunts begun in the year.']);
   for (let e = 0; e < 5; e++) C.push(['hunts_' + END_KEYS[e], 'Hunts that ' + END_WORDS[e] + '.']);
   for (let h = 0; h < 6; h++) C.push(['hungry_' + HUNGRY_KEYS[h], 'Of the times a grown hunter with reserves under 60% took stock, the share when ' + HUNGRY_WORDS[h] + '.']);
-  for (const k of kinds) for (const age of ['young', 'grown']) C.push(['killed_' + SPECIES[k].id + '_' + age, 'Kills in the year of ' + age + ' ' + SPECIES[k].name + 's.']);
+  // (round four: the old counted apart from the grown: an animal in the last quarter of its life)
+  for (const k of kinds) for (const age of ['young', 'grown', 'old']) C.push(['killed_' + SPECIES[k].id + '_' + age, 'Kills in the year of ' + age + ' ' + SPECIES[k].name + 's' + (age === 'grown' ? ' (grown and not yet old; before round four the old were counted here too).' : age === 'old' ? ' (in the last quarter of their lives; round four).' : '.')]);
   C.push(['food_got', 'Food taken in over the year, as a share of what the bodies burn at rest (1 = just enough to lie still; growing and moving need more).'],
     ['meat_own_kills', 'Food from the kills of its own kind, on the same measure.'], ['meat_carcasses', 'Food from other carcasses, on the same measure.'],
     ['going_hungry', 'Share of animal-days spent with reserves under 30% of full.'], ['days_since_drink', 'On an average day, how many days since the animal last drank at water.'],
@@ -156,6 +160,12 @@ export function logColumns(kinds) {
     ['a_day_mate_won_at_show', 'Contests over a female (a male challenging another a ready female is going to) settled at the show, a day.'],
     ['a_day_mate_won_by_fighting', 'Contests over a female that came to blows, a day.']);
   for (let c = 0; c < 8; c++) C.push(['a_day_deaths_' + CAUSE_KEYS[c], 'Deaths from ' + CAUSE_WORDS[c] + ', young, grown and old together, a day.']);
+  // (round four, the game's maker: "They should hunt the old also" and "if its the only dino to eat then they can hunt it")
+  C.push(['a_day_kills_of_young', 'THE HUNTING (round four), a day, for the whole kind: kills it made of young animals (still growing).'], ['a_day_kills_of_grown', 'Kills it made of grown animals not yet old, a day.'],
+    ['a_day_kills_of_old', 'Kills it made of old animals (in the last quarter of their lives), a day.'],
+    ['own_kill_share', 'The share of the meat it ate that came from kills of its own kind, the rest from carcasses of animals that died otherwise or were killed by others (0 to 1).'],
+    ['a_day_big_hunts', 'Hunts begun of a lone plant eater many times its weight that stands and fights (for a raptor pack, a grown three-horn), a day.'], ['a_day_big_kills', 'Of those, the ones that brought it down, a day.'],
+    ['a_day_carcasses_rotted', 'Carcasses of this kind that went bad before they were eaten up, a day.'], ['rotted_share', 'Of the meat on the carcasses of this kind, the share that went bad uneaten (0 to 1).']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -176,7 +186,7 @@ export function logYear(sim) {
     for (let i = 0; i < 27; i++) row.push(Y.deaths[i]);
     row.push(Y.hunts); for (let e = 0; e < 5; e++) row.push(Y.ends[e]);
     let ht = 0; for (let h = 0; h < 6; h++) ht += Y.hungry[h]; for (let h = 0; h < 6; h++) row.push(ht ? r3(Y.hungry[h] / ht) : 0);
-    for (const p of kinds) { row.push(Y.killsBy[p * 2], Y.killsBy[p * 2 + 1]); }
+    for (const p of kinds) { row.push(Y.killsBy[p * 3], Y.killsBy[p * 3 + 1], Y.killsBy[p * 3 + 2]); }
     const d = Y.days || 1, need = Y.need || 1;
     row.push(r3(Y.food / need), r3(Y.meatOwn / need), r3(Y.meatCarrion / need), r3(Y.hungryDays / d), r3(Y.sinceDrink / d), r3(mapLow), r3(mapShrub), r3(Y.lowHere / d * 100), r3(Y.shrubHere / d * 100), r3(Y.waterD / d), r3(Y.moved / d),
       Y.starving ? r3(Y.patchHere / Y.starving * 100) : 0, Y.starving ? r3(Y.patchLook / Y.starving * 100) : 0, Y.starving ? r3(Y.patchWalk / Y.starving * 100) : 0,
@@ -197,7 +207,9 @@ export function logYear(sim) {
     row.push(Y.toGroundM, Y.stoodBy, Y.blocked, Y.ranOff, Y.stoodWith);
     row.push(Y.maleToCall, Y.dodged, Y.shoves, Y.roused, Y.femDied, Y.femRaised, Y.femDiedBorn, Y.femRaisedBorn);
     { const per = TPY / TPD; row.push(r3(Y.hunts / per), r3(Y.ends[END_KILL] / per), r3(Y.groundShow / per), r3(Y.groundBlows / per), r3(Y.mateShow / per), r3(Y.mateBlows / per));
-      for (let c = 0; c < 8; c++) row.push(r3((Y.deaths[c * 3] + Y.deaths[c * 3 + 1] + Y.deaths[c * 3 + 2]) / per)); }
+      for (let c = 0; c < 8; c++) row.push(r3((Y.deaths[c * 3] + Y.deaths[c * 3 + 1] + Y.deaths[c * 3 + 2]) / per));
+      let kb = [0, 0, 0]; for (let p = 0; p < SPECIES.length; p++) for (let b = 0; b < 3; b++) kb[b] += Y.killsBy[p * 3 + b];
+      const mt = Y.meatOwn + Y.meatCarrion; row.push(r3(kb[0] / per), r3(kb[1] / per), r3(kb[2] / per), mt > 0 ? r3(Y.meatOwn / mt) : 0, r3(Y.bigHunts / per), r3(Y.bigKills / per), r3(Y.rotted / per), Y.meatMade > 0 ? r3(Y.rottedKg / Y.meatMade) : 0); }
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }

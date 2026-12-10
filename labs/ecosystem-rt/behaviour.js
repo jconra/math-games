@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=3';
-import { SPECIES } from './species.js?v=3';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=3';
-import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=3';
-import { inherit, distance } from './genetics.js?v=3';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=3';
-import * as PH from './physics.js?v=3';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=3';
-import { groundOf, GROUND_R } from './breeding.js?v=3';
-import { tell, EV } from './story.js?v=3';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=3';
+import { G } from './traits.js?v=4';
+import { SPECIES } from './species.js?v=4';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=4';
+import { makeAnimal, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=4';
+import { inherit, distance } from './genetics.js?v=4';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=4';
+import * as PH from './physics.js?v=4';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=4';
+import { groundOf, GROUND_R } from './breeding.js?v=4';
+import { tell, EV } from './story.js?v=4';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=4';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -38,6 +38,7 @@ const STROLL = 0.7, WALK = 1, BRISK = 1.15, TROT = 1.3, FLAT = 2, EASY = 0.3;
 const B_INSECTS = 8, B_FISH = 16, B_CARRION = 32, B_MEAT = 64, B_EGGS = 128, B_GRID = 15;
 const QUAL = [1, 0.9, 0.8, 2, 2.5];                 // food in a kg of: low plants, shrubs, high leaves, insects, fish
 const ANIMAL_FOOD = 0.8;                            // the share of meat, fish, eggs and insects a gut turns into food
+const BIG_X = 20;                                   // (round four: a plant eater this many times a pack hunter's weight is a giant to it, its last choice of prey)
 const LEARN = 0.25;                                 // how far one trip to a carcass moves a hunter's tally of how they pay
 const WET_STARTS = 0.75;                            // the point of the year the wet season starts (its wetness rising through the middle)
 export const STEP_S = 1.6;                          // (the old lab's step, in seconds of a chase)
@@ -309,7 +310,7 @@ function think(sim, a) {
   // ready while her kind has no room for one more young; she stays ready to come in the moment room opens, in this season)
   const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && (a.dependents === 0 || T.breedYoung > 0) && tick - a.lastBred > T.breedGap * TPY && e > T.breedReserve && inSeason(sim) && !(T.fullNoMate > 0 && sim.roomNow && sim.roomNow[a.k] < 1);
   const pal = a.partner !== null && a.partner.alive && Math.abs(a.partner.x - a.x) + Math.abs(a.partner.y - a.y) < HERD_R ? a.partner : null;
-  const packK = (herds ? 1 + Math.min(3, a.herdN) * 0.7 * g[G.herding] * (0.5 + g[G.intelligence]) : 1) + (pal !== null ? 0.7 * (0.5 + g[G.intelligence]) : 0);   // (a partner hunts with it)
+  const herd0 = a.herdN, packK = (herds ? 1 + Math.min(3, a.herdN) * 0.7 * g[G.herding] * (0.5 + g[G.intelligence]) : 1) + (pal !== null ? 0.7 * (0.5 + g[G.intelligence]) : 0);   // (a partner hunts with it)
   let R = see * 1.8; if (hear > R) R = hear; if (nose > R) R = nose; if (R < 60) R = 60; if (R > MAXR * rk) R = MAXR * rk;
   const R2 = R * R, x = a.x, y = a.y, coverOn = Bal.refuges, groundsOn = T.groundSize > 0;
 
@@ -334,6 +335,8 @@ function think(sim, a) {
   // (round seven: how much a pack counts on flank blows; a mother's young about her, for "Young stay with the herd")
   const flankK = T.packFlank > 0 && T.angles > 0 && packK > 1.4 ? 0.6 * (T.sideBlow - 1) * T.angles * T.packFlank : 0, momY = T.youngStay > 0 && a.dependents > 0 && !hunter; let yx = 0, yy = 0, yn = 0;
   const mingleOn = T.mingle > 0 && hunter; let nC = 0;
+  // (round four, "Easiest worth having": a pack hunter weighs a lone giant plant eater as a takedown, last of all)
+  const choose = T.preyChoice > 0 && hunter, bigOn = choose && herds && g[G.herding] > 0.4;
   // (round eight, "Where the ground is" at 1: it remembers where it saw the most grown animals of the other sex of its kind)
   const memMates = T.breedGrounds > 0 && T.groundsAdapt > 0 && T.groundsAdapt < 1.5 && a.grow >= 0.5; let mN = 0, mX = 0, mY = 0;
   // (round eight, "Mothers stand at the young one's side": her young about her, and whether a hunter is after one of them)
@@ -399,7 +402,10 @@ function think(sim, a) {
     }
     // does it notice the other animal at all? (seen, less in forest and when it lies still; heard if it moves; smelt close by)
     const vis = b.seen * (coverOn ? 1 - T.coverHide * w.forest[b.cell] : 1) * (b.v < 0.03 ? (b.why === WHY_AMBUSH && b.state === IDLE && T.ambush > 0 ? 0.7 * (1 - 0.4 * T.ambush) : 0.7) : 1);
-    if (!(d < see * vis || (roused && b === a.rouser) || (b.v > 0.19 && d < hear * (0.4 + 0.6 * b.v / b.vtop)) || d < nose * 0.6 || d < 18)) continue;
+    // (round four: a hunter on a hunt keeps its eyes on the one it is after. Round three's packs noticed a grown duck-bill by the sound
+    // of it walking 250 m off, set out, and gave up a few seconds later when it stood still and they no longer noticed it: a raptor
+    // pack began 30 hunts a day that lasted 5 to 7 seconds each)
+    if (!(d < see * vis || (roused && b === a.rouser) || (hunting && b === prevT && T.preyChoice > 0) || (b.v > 0.19 && d < hear * (0.4 + 0.6 * b.v / b.vtop)) || d < nose * 0.6 || d < 18)) continue;
     if (hmOn && (b.eats & B_MEAT) === 0 && d < peD) { peD = d; peB = b; }
     if (smallPE && (b.eats & B_MEAT) === 0 && b.grow >= 1 && b.adult > 3000 && b.g[G.boldness] > 0.5 && d < gD) { gD = d; gB = b; }
     const itsHit = T.wound * b.strike / a.tough, myHit = T.wound * a.strike / b.tough;
@@ -443,11 +449,13 @@ function think(sim, a) {
     // (A PACK MAY TAKE DOWN A BIG HUNTER, with its number above 0: a hunter of another kind more than four times its weight is
     // never ordinary prey; a pack hunter weighs taking down the one it could bring down soonest, after it has looked about)
     // (round seven, Packs attack from the sides with Blows by angle: a big armed plant eater on its own is weighed the same way)
-    if (T.takeDown > 0 && b.k !== a.k && b.adult > a.adult * 4 && ((b.eats & B_MEAT) !== 0 || (flankK > 0 && b.grow >= 1 && b.g[G.boldness] > 0.5))) {
+    // (round four, "Easiest worth having": a plant eater twenty times its weight that would stand and fight (a grown three-horn, for a
+    // raptor) is weighed the same way by a pack, never as ordinary prey: see below)
+    if (T.takeDown > 0 && b.k !== a.k && b.adult > a.adult * 4 && ((b.eats & B_MEAT) !== 0 || (flankK > 0 && b.grow >= 1 && b.g[G.boldness] > 0.5) || (bigOn && b.m > a.m * BIG_X && b.g[G.boldness] > 0.5))) {
       if (canHunt && herds && g[G.herding] > 0.4 && b.grow > 0.15) { const steps = b.health / (myHit + 1e-9) * (b === prevT && hunting ? 0.5 : 1); if (steps < tdS) { tdS = steps; tdB = b; } }
     }
     // prey for it: can it catch it, can it bring it down, will it get hurt, is it worth it
-    else if (canHunt && myHit * packK > 0.015 && b.m > a.m * 0.004) {
+    else if (canHunt && myHit * packK > 0.015 && b.m > a.m * 0.004 && !(b === a.nwRef && tick < a.nwUntil)) {
       const fights = (b.grow > 0.6 || b.m > a.m * 0.5) && b.g[G.boldness] > 0.45 && itsHit > 0.03;
       const vMe = a.vtop * a.slow, vIt = b.vtop * b.slow * (coverOn ? 1 - (b.forestK - a.forestK) * w.forest[b.cell] * 0.5 : 1);
       let catchP = 0.5 + 6 * (vMe - vIt) / (vMe + vIt) + 0.3 * (a.windSecs * a.wind - b.windSecs * b.wind) / (a.windSecs + b.windSecs) + (b.state === REST ? 0.4 : b.state === DRINK ? 0.2 : 0) - 0.3 * d / R;
@@ -458,7 +466,12 @@ function think(sim, a) {
       const hp = b.health < 0.25 ? 0.25 : b.health; let kill = Math.min(1, myHit * packK * 5 / hp);
       // (PACKS ATTACK FROM THE SIDES, with Blows by angle, round seven: a pack counts on its blows landing on the flanks)
       if (flankK > 0) kill = Math.min(1, kill * (1 + flankK));
-      let risk = fights ? Math.min(1.5, itsHit * 5 / packK * hp) : 0;
+      // (round four, "Easiest worth having": one that stands and fights turns its guarded front (a grown dome-head's dome, a three-horn's
+      // frill) to whatever comes at it, so the blows land there: staged, five starving raptors went for a lone grown dome-head and lost
+      // nearly two of their number for one kill in ten. The hunter now counts the guard in how easily it could bring the animal down)
+      else if (choose && fights && b.frontK < 1) kill *= b.frontK;
+      // (round four, "Easiest worth having": a hunter quick enough to step out of a big plant eater's blows counts on it when it weighs the danger)
+      let risk = fights ? Math.min(1.5, itsHit * (choose ? 1 - dodgeP(T, a, b) : 1) * 5 / packK * hp) : 0;
       // (round eight: a mother standing guard over it, in her care or not, is weighed the same way)
       const mom = b.momRef !== null ? b.momRef : (T.standBy > 0 || T.sizeUp > 0) && b.guardBy !== null && b.guardBy.alive && tick - b.guardT < ST(8) ? b.guardBy : null;
       // (round eight, "Mothers size up the hunter": a hunter sizes up a mother standing guard, with those standing beside her)
@@ -491,11 +504,20 @@ function think(sim, a) {
   if (tdB !== null && packN >= 2) {
     const b = tdB, n = 1 + packN, mm = b.momRef !== null ? b.momRef : b.famRef;
     const alone = b.herdN === 0 && (mm === null || !mm.alive || Math.hypot(mm.x - b.x, mm.y - b.y) > 120);
-    if (alone && hunger > 0.3) {
+    // (round four, the game's maker: "They should make smart decisions. So if its the only dino to eat then they can hunt it. Be if there
+    // are easier ones then go for them." With "Easiest worth having", a lone giant plant eater is the pack's last choice: only when no
+    // easier prey worth having is in reach, and only once it is "A lone giant when this hungry" empty; then the hungrier the pack, the
+    // fewer of them it takes to go (the share each may lose, below, grows with hunger). They go in by the sides and dodge its blows)
+    // (and only when it weighed the others with its pack about it: the pack's strength counts in how easy the others look)
+    const giant = bigOn && (b.eats & B_MEAT) === 0 && flankK === 0, easier = prey !== null && preyS > T.huntBar * (1 - 0.5 * K);
+    if (alone && (giant ? hunger > T.bigHunger && herd0 >= 2 && (!easier || (b === prevT && hunting)) : hunger > 0.3)) {
       // (with packs attacking from the sides and blows by angle: their blows land on the flanks, and only the one in front is struck)
-      const flankB = flankK > 0 && (b.eats & B_MEAT) === 0, myHitB = T.wound * a.strike / b.tough * (flankB ? 1 + (T.sideBlow - 1) * T.angles : 1), itsHitB = T.wound * b.strike / a.tough * (1 - dodgeOf(T, a, b)), steps = b.health / (n * myHitB / T.strikeEvery + 1e-9);
+      const flankB = (flankK > 0 || giant) && (b.eats & B_MEAT) === 0, myHitB = T.wound * a.strike / b.tough * (flankB ? 1 + (T.sideBlow - 1) * (giant ? 1 : T.angles) : 1), itsHitB = T.wound * b.strike / a.tough * (1 - (giant ? dodgeP(T, a, b) : dodgeOf(T, a, b))), steps = b.health / (n * myHitB / T.strikeEvery + 1e-9);
       // (and the one in front holds just out of its reach: half the blows it would deal land on nobody)
-      const per = steps / T.strikeEvery * Math.min(1, itsHitB) / n / (flankB ? n * 2 : 1), hk = Math.max(K, Math.min(1, (hunger - 0.3) / 0.5)), go = per <= T.takeDown * (0.2 + 0.4 * hk);
+      const per = steps / T.strikeEvery * Math.min(1, itsHitB) / n / (flankB ? n * 2 : 1), hk = Math.max(K, Math.min(1, (hunger - 0.3) / 0.5)),
+        // (round four: for a giant, the share each may lose that the pack will bear rises from a twentieth just past "A lone giant when this
+        // hungry" to half when it is starving: staged, five or more raptors go just past half empty, three only when nearly starving)
+        hg = giant ? Math.max(0, Math.min(1, (hunger - T.bigHunger) / Math.max(0.05, 1 - T.bigHunger))) : 0, go = per <= T.takeDown * (giant ? 0.05 + 0.45 * hg : 0.2 + 0.4 * hk);
       const Y = sim.tally[a.k]; if (b !== prevT) { Y.tdWeighed++; if (!go) Y.tdDeclined++; }
       if (go || (b === prevT && hunting)) { const s2 = T.huntBar + 0.3 + 0.2 * hk; if (s2 > preyS) { preyS = s2; prey = b; tdPick = true; } }
     }
@@ -1043,13 +1065,13 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     return; }
   if (prey !== null && preyS > bar) {
     a.target = prey; a.thinkAt = tick + ST(3); a.overCarc = over;
-    if (tdChosen && sameHunt) a.why = WHY_TAKEDOWN;
+    if (tdChosen && sameHunt) { a.why = WHY_TAKEDOWN; if ((prey.eats & B_MEAT) === 0 && T.preyChoice > 0) prey.tdUntil = tick + ST(120); }   // (round four: a giant's takedown stays marked while the pack is at it)
     const whyOver = a.hungerK >= T.learnHunt * (1 - a.carcPay) ? 44 : 45;
     if (sameHunt) { if (over) a.why = whyOver; return; }   // (still after the same one: carry on as it was, stalking or chasing)
     a.state = STALK; a.why = over ? whyOver : 10; a.flank = 0; a.until = tick + ST(70 * (1 + 0.5 * a.hungerK)); sim.lines[a.lin].hunts++; sim.tally[a.k].hunts++;
     wake(sim, prey);   // (a hunter starting on it: it takes its next step at the next half-second)
     // (a pack's chosen takedown of a big hunter: marked on the big hunter while it lasts, so the pack mates called in know it)
-    if (tdChosen) { a.why = WHY_TAKEDOWN; prey.tdUntil = tick + ST(120); tell(sim, a, EV.TAKEDOWN, prey.k, prey.grow < 1 ? 1 : 0, prey.id); sim.tally[a.k].takedowns++; sim.note('A pack of ' + sim.lines[a.lin].name + 's set out to take down ' + (prey.grow < 1 ? 'a young ' : 'a ') + sim.lines[prey.lin].name); }
+    if (tdChosen) { a.why = WHY_TAKEDOWN; prey.tdUntil = tick + ST(120); tell(sim, a, EV.TAKEDOWN, prey.k, prey.grow < 1 ? 1 : 0, prey.id); sim.tally[a.k].takedowns++; if ((prey.eats & B_MEAT) === 0) sim.tally[a.k].bigHunts++; sim.note('A pack of ' + sim.lines[a.lin].name + 's set out to take down ' + (prey.grow < 1 ? 'a young ' : 'a ') + sim.lines[prey.lin].name); }
     { const Y = sim.tally[a.k]; if (over) Y.huntsOver++; if (a.energy < 0.5 * a.eMax && a.grow >= 1) Y.huntsHungry++; if (sim.light < 0.3) Y.huntsNight++;
       // (round seven: a hunt sprung from an ambush)
       a.huntAmb = prevWhy === WHY_AMBUSH; if (a.huntAmb) { Y.ambushHunts++; tell(sim, a, EV.AMBUSHED, prey.k, prey.grow < 1 ? 1 : 0, prey.id); a.ambUntil = 0; } }
@@ -1189,11 +1211,11 @@ function callPack(sim, a, prey) {
   const bx0 = Math.max(0, ((a.x - R) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((a.x + R) / BUCKET) | 0), by0 = Math.max(0, ((a.y - R) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((a.y + R) / BUCKET) | 0);
   for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
     const b = A[j]; if (b === a || !b.alive || b.lin !== a.lin || b.grow < 0.6 || b.g[G.herding] < 0.4) continue;
-    if (b.state === FLEE || b.state === DRINK || b.state === STALK || b.state === CHASE || b.state === FEED || b.state === FIGHT || b.energy > b.eMax * 0.85 || tick < b.cool) continue;
+    if (b.state === FLEE || b.state === DRINK || b.state === STALK || b.state === CHASE || b.state === FEED || b.state === FIGHT || b.energy > b.eMax * (T.preyChoice > 0 && sim.S.balance.fullRest ? T.huntBelow : 0.85) || tick < b.cool) continue;   // (round four: a pack mate too full to hunt ("Hungry enough to hunt") is not called in, only to drop out at its next look)
     if (Math.hypot(b.x - a.x, b.y - a.y) > R) continue;
     if (prey.tdUntil > tick) tell(sim, b, EV.TD_JOIN, prey.k, 0, prey.id);
     b.state = STALK; b.target = prey; b.food = null; b.why = prey.tdUntil > tick ? WHY_TD_JOIN : 11; b.thinkAt = tick + ST(4); b.until = tick + ST(70); sim.tally[b.k].hunts++; if (b.grow < 1) sim.tally[b.k].youngJoined++; wake(sim, b);
-    if (T.packFlank > 0) { b.flank = side; side = -side; }   // (round seven: to the prey's left and right, while the one that began it comes on in front)
+    if (T.packFlank > 0 || giantHunt(sim, prey)) { b.flank = side; side = -side; }   // (round seven: to the prey's left and right, while the one that began it comes on in front)
   }
 }
 
@@ -1223,7 +1245,7 @@ const busyFighting = (m) => m.state === STALK || m.state === CHASE || m.state ==
 // (a male's partner in earshot, if it is not busy and not full, joins his hunt)
 function callPartner(sim, a, prey) {
   const b = a.partner, tick = sim.tick; if (!b.alive || Math.hypot(b.x - a.x, b.y - a.y) > 50 + 110 * a.g[G.intelligence]) return;
-  if (b.state === FLEE || b.state === DRINK || b.state === STALK || b.state === CHASE || b.state === FEED || b.state === FIGHT || b.energy > b.eMax * 0.85 || tick < b.cool || b.wind < 0.5) return;
+  if (b.state === FLEE || b.state === DRINK || b.state === STALK || b.state === CHASE || b.state === FEED || b.state === FIGHT || b.energy > b.eMax * (sim.T.preyChoice > 0 && sim.S.balance.fullRest ? sim.T.huntBelow : 0.85) || tick < b.cool || b.wind < 0.5) return;
   b.state = STALK; b.target = prey; b.food = null; b.why = 11; b.thinkAt = tick + ST(4); b.until = tick + ST(70); b.flank = 0; sim.tally[b.k].hunts++; wake(sim, b);
 }
 // (THE YOUNG MAY HELP HUNT: her young past "Young help hunt from" grown, in earshot, not busy and not full, join her hunt)
@@ -1306,7 +1328,8 @@ function stop(a) { a.v = 0; a.vx = 0; a.vy = 0; }
 function turnTo(sim, a, h) { const O = sim.world.obstacles; if (O !== null && sim.T.trees > 0 && !a.flies && a.bodyS > 0.3 && PH.inObstacle(O, sim.T, a.x, a.y, h, a.bodyS, a.bodyR, a.m) && !PH.inObstacle(O, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m)) return; a.h = h; }
 // (turn to face a point: at once as before, or with "Blows by angle" as fast as its body turns; how far it still has to turn)
 function face(sim, a, dx, dy, dt = 0.5) {
-  const want = Math.atan2(dy, dx); if (!(sim.T.angles > 0)) { a.h = want; return 0; }
+  // (round four: and a giant plant eater a pack is taking down turns as fast as its body can too, so the pack can reach its sides)
+  const want = Math.atan2(dy, dx); if (!(sim.T.angles > 0) && !giantHunt(sim, a)) { a.h = want; return 0; }
   let dh = want - a.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; const tr = a.turn * 0.6 * dt;   // (a body standing its ground pivots slower than it turns on the move)
   turnTo(sim, a, a.h + (dh > tr ? tr : dh < -tr ? -tr : dh)); return Math.abs(dh) > tr ? Math.abs(dh) - tr : 0;
 }
@@ -1541,7 +1564,7 @@ function act(sim, a, dt) {
       const dx = p.x - a.x, dy = p.y - a.y, d = Math.sqrt(dx * dx + dy * dy), reach = a.reachD + p.reachD * 0.5;
       if (d < reach + (a.v > p.v ? (a.v - p.v) * dt : 0)) {
         // (PACKS ATTACK FROM THE SIDES, round seven: a pack mate in front of armed prey that faces it does not strike into the horns: it circles back to the side)
-        if (T.packFlank > 0 && T.angles > 0 && a.herdN > 0 && (guardOf(T, p.k) > 0 || p.state === FIGHT) && inFront(p, a)) { const sd = a.flank || ((a.id & 1) ? 1 : -1), ang = p.h + sd * Math.PI / 2; steer(sim, a, Math.atan2(p.y + Math.sin(ang) * (reach + 6) - a.y, p.x + Math.cos(ang) * (reach + 6) - a.x), p.state === FLEE ? FLAT : BRISK, 1e9, dt); a.state = CHASE; break; }
+        if (((T.packFlank > 0 && T.angles > 0) || giantHunt(sim, p)) && a.herdN > 0 && (guardOf(T, p.k) > 0 || p.state === FIGHT) && inFront(p, a)) { const sd = a.flank || ((a.id & 1) ? 1 : -1), ang = p.h + sd * Math.PI / 2; steer(sim, a, Math.atan2(p.y + Math.sin(ang) * (reach + 6) - a.y, p.x + Math.cos(ang) * (reach + 6) - a.x), p.state === FLEE ? FLAT : BRISK, 1e9, dt); a.state = CHASE; break; }
         // (round eight: a mother standing at its side and facing the hunter is in the way: it must go round her, in her reach)
         // (round eight, "Mothers size up the hunter": it may not slip round her: it deals with her, striking her when in reach)
         if (T.sizeUp > 0 && p.guardBy !== null && guarded(sim, a, p)) { const m = p.guardBy, mx = m.x - a.x, my = m.y - a.y, md = Math.hypot(mx, my); sim.tally[a.k].blocked++; a.state = CHASE;
@@ -1554,9 +1577,16 @@ function act(sim, a, dt) {
       if (a.state === CHASE && (a.wind < 0.04 || d > MAXR * 0.8 || tick > a.until)) { sim.tally[a.k].ends[a.wind < 0.04 ? END_BREATH : END_AWAY]++; a.state = REST; a.why = a.wind < 0.04 ? 26 : 27; a.cool = tick + ST(14); a.target = null; a.thinkAt = tick + ST(6); stop(a); break; }
       // (PACKS ATTACK FROM THE SIDES, round seven: a pack mate called in circles to the prey's side before it closes)
       // (the one that began it comes on in plain sight; against prey that stands and faces it, it holds just out of reach while the others strike)
-      if (T.packFlank > 0 && a.flank === 0 && p.state === FIGHT && p.target === a && a.herdN > 0 && d < reach + 14) { turnTo(sim, a, Math.atan2(dy, dx)); stop(a); break; }
-      if (T.packFlank > 0 && a.flank !== 0 && d > reach + 14) { const ang = p.h + a.flank * Math.PI / 2, r = Math.min(60, d * 0.7), fx = p.x + Math.cos(ang) * r - a.x, fy = p.y + Math.sin(ang) * r - a.y;
+      const sides = T.packFlank > 0 || giantHunt(sim, p);   // (round four: a giant's takedown goes by the sides too)
+      if (sides && a.flank === 0 && p.state === FIGHT && p.target === a && a.herdN > 0 && d < reach + 14) { turnTo(sim, a, Math.atan2(dy, dx)); stop(a); break; }
+      if (sides && a.flank !== 0 && d > reach + 14) { const ang = p.h + a.flank * Math.PI / 2, r = Math.min(60, d * 0.7), fx = p.x + Math.cos(ang) * r - a.x, fy = p.y + Math.sin(ang) * r - a.y;
         if (Math.hypot(fx, fy) > 10) { if (a.why === 11) { a.why = WHY_FLANK; sim.tally[a.k].flanks++; } steer(sim, a, Math.atan2(fy, fx), a.state === CHASE ? FLAT : 1.2, 1e9, dt); break; } }
+      // (round four, with "Easiest worth having": on the island, when the straight way to the one it is after is blocked (steep ground, a
+      // lake), it takes the way round as any walk does; told there is no way, it gives the hunt up and leaves that one be for a while.
+      // Round three's raptors stalked straight at prey across a steep band, walking in place 140 m off it for half a day)
+      if (T.preyChoice > 0 && sim.world.island && !a.flies && d > reach + 8 && !clearWay(sim.world, a, p.x, p.y, d)) {
+        if (goTo(sim, a, p.x, p.y, a.state === CHASE ? FLAT : 1.2, dt) < 0) { sim.tally[a.k].ends[END_AWAY]++; a.nwRef = p; a.nwUntil = tick + TPD / 8; a.state = IDLE; a.target = null; a.thinkAt = tick; stop(a); }
+        break; }
       steer(sim, a, Math.atan2(dy + p.vy * STEP_S * 2, dx + p.vx * STEP_S * 2), a.state === CHASE ? FLAT : 1.2, 1e9, dt);
       break;
     }
@@ -1614,6 +1644,10 @@ function act(sim, a, dt) {
 // (round two, "Raptors dodge": the chance a blow from a big plant eater `a` misses `b`: only when `b` is a hunter going for `a`
 // (stalking, chasing or fighting it) or backing off from it after a blow, weighs under a quarter of it, and is quicker on its feet; all of "Raptors dodge" once it is
 // twice as fast. A hunter's bite is not dodged: a pack taking down a tyrant is as before)
+// (round four: the same chance as the hunter weighs it before it sets out, whatever it is doing now)
+const dodgeP = (T, b, a) => T.dodge > 0 && (a.eats & B_MEAT) === 0 && b.m < a.m * 0.25 && b.vtop > a.vtop ? T.dodge * Math.min(1, b.vtop / a.vtop - 1) : 0;
+// (round four: a pack's takedown of a lone giant plant eater ("Easiest worth having"): they go in by its sides, and their blows count by where they land)
+const giantHunt = (sim, p) => sim.T.preyChoice > 0 && p.tdUntil > sim.tick && (p.eats & B_MEAT) === 0;
 export const dodgeOf = (T, b, a) => T.dodge > 0 && (a.eats & B_MEAT) === 0 && ((b.target === a && (b.state === STALK || b.state === CHASE || b.state === FIGHT)) || (b.state === FLEE && b.threat === a && (b.eats & B_MEAT) !== 0)) && b.m < a.m * 0.25 && b.vtop > a.vtop ? T.dodge * Math.min(1, b.vtop / a.vtop - 1) : 0;
 // (filled in by health.js: what sharing water and carcasses passes on)
 let drinkAt = () => {}, feedAt = () => {}, onBlow = () => {}, dailyHealth = () => {}, lifeHealth = () => {};
@@ -1633,8 +1667,10 @@ function strike(sim, a, b) {
   // (the real-time lab: the same for the guarded front of any kind that has one, the three-horn's frill, by the armour rule)
   if (b.frontK !== 1) { let th = Math.atan2(a.y - b.y, a.x - b.x) - b.h; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI; if ((th < 0 ? -th : th) < b.frontArc * Math.PI / 360) { dmg *= b.frontK; sim.tally[a.k].frontBlows++; } }
   // (BLOWS BY ANGLE, round seven: on a guarded front a blow is cut by the guard; from the side it does more, from behind a little more)
-  if (T.angles > 0) { let th = Math.atan2(a.y - b.y, a.x - b.x) - b.h; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI; const ad = th < 0 ? -th : th, gd = (guardOf(sim.T, b.k)) * Math.min(1, b.grow * 1.5), Y = sim.tally[a.k];
-    if (ad < 0.87) { dmg *= 1 - T.angles * gd; if (gd > 0) Y.frontBlows++; } else if (ad < 2.27) { dmg *= 1 + (T.sideBlow - 1) * T.angles; Y.sideBlows++; } else { dmg *= 1 + T.angles; Y.sideBlows++; } }
+  // (round four: and always for a pack's takedown of a lone giant plant eater, "Easiest worth having")
+  const ang = T.angles > 0 ? T.angles : giantHunt(sim, b) && a.target === b && (a.state === STALK || a.state === CHASE) ? 1 : 0;
+  if (ang > 0) { let th = Math.atan2(a.y - b.y, a.x - b.x) - b.h; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI; const ad = th < 0 ? -th : th, gd = (guardOf(sim.T, b.k)) * Math.min(1, b.grow * 1.5), Y = sim.tally[a.k];
+    if (ad < 0.87) { dmg *= 1 - ang * gd; if (gd > 0) Y.frontBlows++; } else if (ad < 2.27) { dmg *= 1 + (T.sideBlow - 1) * ang; Y.sideBlows++; } else { dmg *= 1 + ang; Y.sideBlows++; } }
   // (the run log: a WALK-BY blow is one where neither was hunting: the striker was not after it, it was not on a hunt itself,
   // and neither had been on a hunt in the last half day's hour or so (a parent fighting off a hunter after its young, and the
   // hunter fighting back, is part of a hunt, not a walk-by))
@@ -1647,8 +1683,8 @@ function strike(sim, a, b) {
     const c = die(sim, b, hunted ? CAUGHT : FOUGHT);
     if (b.alive) { b.state = FLEE; b.threat = a; b.thinkAt = tick + ST(10); wake(sim, b); a.target = null; a.thinkAt = tick; if (hunted) { a.state = REST; a.cool = tick + ST(14); sim.tally[a.k].ends[END_AWAY]++; } return; }   // (spared: it gets away, and the hunt is over)
     a.kills++; a.target = null; tell(sim, a, EV.KILL, b.k, (b.grow < 1 ? 1 : 0) | (sim.light < 0.3 ? 2 : 0), b.id);
-    if (hunted && b.tdUntil > tick) { sim.tally[a.k].tdKills++; sim.note('A pack of ' + sim.lines[a.lin].name + 's took down ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name); }
-    if (hunted) { const Y = sim.tally[a.k]; Y.ends[END_KILL]++; if (a.huntAmb) Y.ambushKills++; if (sim.light < 0.3) Y.killsNight++; Y.killsBy[b.k * 2 + (b.grow < 1 ? 0 : 1)]++; a.likes = b.lin; a.state = FEED; a.food = c; if (c !== null) c.by = a.lin; sim.lines[a.lin].kills++; sim.lines[a.lin].killKg += b.m; a.why = 10; a.thinkAt = tick + ST(3); if (b.m > 300 || sim.rng.next() < 0.04) sim.note(sim.lines[a.lin].name + ' brought down ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name); }
+    if (hunted && b.tdUntil > tick) { sim.tally[a.k].tdKills++; if ((b.eats & B_MEAT) === 0) sim.tally[a.k].bigKills++; sim.note('A pack of ' + sim.lines[a.lin].name + 's took down ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name); }
+    if (hunted) { const Y = sim.tally[a.k]; Y.ends[END_KILL]++; if (a.huntAmb) Y.ambushKills++; if (sim.light < 0.3) Y.killsNight++; Y.killsBy[b.k * 3 + (b.grow < 1 ? 0 : sim.tick - b.born > 0.75 * b.lifeSteps ? 2 : 1)]++; a.likes = b.lin; a.state = FEED; a.food = c; if (c !== null) c.by = a.lin; sim.lines[a.lin].kills++; sim.lines[a.lin].killKg += b.m; a.why = 10; a.thinkAt = tick + ST(3); if (b.m > 300 || sim.rng.next() < 0.04) sim.note(sim.lines[a.lin].name + ' brought down ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name); }
     else { a.thinkAt = tick; if (b.m > 300) sim.note(sim.lines[a.lin].name + ' killed an attacking ' + sim.lines[b.lin].name); }
     return;
   }
@@ -2001,13 +2037,14 @@ export function die(sim, a, cause) {
   if (cause === REMOVED) return null;
   // (round seven: a plant eater killed by a hunter, for its herd to notice: "The herd moves off after a kill", "Herds bunch up or spread out")
   if (cause === CAUGHT && (a.eats & B_MEAT) === 0 && (sim.T.moveOff > 0 || sim.T.herdCycle > 0)) { const K = sim.kills7 || (sim.kills7 = []); K.push({ x: a.x, y: a.y, lin: a.lin, k: a.k, tick: sim.tick }); while (K.length && sim.tick - K[0].tick > TPD) K.shift(); }
-  const meat = a.m * sim.T.meatShare * (cause === HUNGER ? 0.6 : 1);
+  const meat = a.m * sim.T.meatShare * (cause === HUNGER ? 0.6 : 1); sim.tally[a.k].meatMade += meat;
   const c = { x: a.x, y: a.y, bank: a.bank, meat, kg0: meat, lin: a.lin, k: a.k, born: sim.tick, sick: a.sick > 0, len: a.len, by: -1, open: false };
   sim.carcasses.push(c);
   return c;
 }
 function stepCarcasses(sim) {
   const C = sim.carcasses, tick = sim.tick, maxAge = sim.T.rotDays * 2 * TPD; let k = 0;
-  for (let i = 0; i < C.length; i++) { const c = C[i]; c.meat *= sim.rot10; if (c.meat >= 1 && tick - c.born < maxAge) C[k++] = c; else c.meat = 0; }
+  // (round four, the run log: the meat that went bad uneaten, and the carcasses that rotted before they were eaten up)
+  for (let i = 0; i < C.length; i++) { const c = C[i], Y = sim.tally[c.k], m0 = c.meat; c.meat *= sim.rot10; if (c.meat >= 1 && tick - c.born < maxAge) { C[k++] = c; Y.rottedKg += m0 - c.meat; } else { Y.rottedKg += m0; if (m0 > 0.1 * c.kg0) Y.rotted++; c.meat = 0; } }
   C.length = k;
 }

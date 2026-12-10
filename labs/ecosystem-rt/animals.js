@@ -1,12 +1,12 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=3';
-import { SPECIES, WEAPONS } from './species.js?v=3';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=3';
-import * as C from './costs.js?v=3';
-import { founder } from './genetics.js?v=3';
-import { capsuleOf, inObstacle } from './physics.js?v=3';
+import { G, NG } from './traits.js?v=4';
+import { SPECIES, WEAPONS } from './species.js?v=4';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=4';
+import * as C from './costs.js?v=4';
+import { founder } from './genetics.js?v=4';
+import { capsuleOf, inObstacle } from './physics.js?v=4';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
@@ -127,13 +127,15 @@ export function fitMass(sim, a) {
   a.m = m; a.eMax = C.reservesOf(m, g, T); if (a.energy > a.eMax) a.energy = a.eMax;
   a.restSec = C.restFoodOf(m, gf, T, (a.eats & 64) !== 0) / DAY_SECS;   // (round two: "Hunters burn less"; 64 is meat in the diet bits)
   // (old age: from three-quarters of the way through its span it slows and weakens)
-  const age = (sim.tick - a.born) / a.lifeSteps, old = age > 0.75 ? 1 - T.oldAge * Math.min(1, (age - 0.75) / 0.25) : 1;
+  const age = (sim.tick - a.born) / a.lifeSteps, oldF = age > 0.75 ? Math.min(1, (age - 0.75) / 0.25) : 0, old = 1 - T.oldAge * oldF;
+  // (round four, "The old are frail": its toughness and breath fall too, so a hunter weighing the herd picks it out)
+  const frail = 1 - T.oldFrail * oldF;
   a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old; a.walk = C.walkOf(m, T, a.vtop);
   a.turn = C.turnRate(m, g, T); a.bite = C.biteRate(m, T); a.meatBite = C.meatRate(m, T);
   const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h);
   a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
   a.hear = C.hearingOf(g, T); a.nose = C.smellOf(g, T); a.seen = C.seenOf(m, g, T); a.heat = C.heatHold(m, g, T);
-  a.windSecs = T.windSecs * (0.3 + 1.4 * g[G.stamina]);
+  a.windSecs = T.windSecs * (0.3 + 1.4 * g[G.stamina]) * frail;
   // (a blow's force and a body's toughness both go with weight to the two-thirds, as muscle and bone do)
   a.strike = (0.2 + ge[G.attack]) * Math.pow(m, 0.67) * (a.lostWeapon ? T.lostWeapon : 1) * old;
   // (THE GAME'S MAKER'S ARMOUR RULE, the real-time lab: "I'd still give like 15% armor for a small adult dinosaur, with a baby dino
@@ -143,13 +145,13 @@ export function fitMass(sim, a) {
   // share on its front arc once grown (frontK: what is left of a front blow against what is left of any other))
   const gw0 = Math.min(1, a.grow), side = 1 - (1 - T.armourAll * gw0) / (1 + T.armourGene * ge[G.armour] * ge[G.armour] * gw0);
   // (round two, "A three-horn's health": a kind may carry a share of the usual health, through its toughness: a blow takes that much more of it)
-  a.tough = Math.pow(m, 0.67) / (1 - side) * (sp.healthT ? T[sp.healthT] : 1); a.frontK = 1; a.frontArc = 0;
+  a.tough = Math.pow(m, 0.67) / (1 - side) * (sp.healthT ? T[sp.healthT] : 1) * frail; a.frontK = 1; a.frontArc = 0;
   if (sp.front) { const fr = Math.max(side, sp.front * Math.min(1, a.grow * 1.5)); a.frontK = (1 - fr) / (1 - side); a.frontArc = sp.frontArc; }
   // (round eight, THE DOME AS THE GAME'S MAKER MEASURED IT: "the dome head has 80% armor from the front 60 degrees. The sides have
   // minimal armor... I'd still give like 15% armor for a small adult dinosaur, with a baby dino having 0%". A dome-head's body then
   // stops "Armour on the sides" of a blow from anywhere, nothing at hatching, rising as it grows; once grown the dome stops "The
   // dome stops" of a blow on its front arc (frontK: what is left of a front blow against what is left of any other)
-  if (sp.dome && T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0) { const side = T.domeSide * Math.min(1, a.grow); a.tough = Math.pow(m, 0.67) / (1 - side); a.frontK = 1; if (a.grow >= 1) { a.frontK = (1 - T.domeFront) / (1 - side); a.frontArc = T.domeArc; } }
+  if (sp.dome && T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0) { const side = T.domeSide * Math.min(1, a.grow); a.tough = Math.pow(m, 0.67) / (1 - side) * frail; a.frontK = 1; if (a.grow >= 1) { a.frontK = (1 - T.domeFront) / (1 - side); a.frontArc = T.domeArc; } }
   a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
   a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower) * ((a.eats & 64) !== 0 && T.moveMeat > 0 ? T.restMeat : 1);   // (round two: "Hunters burn less" walking too, with "... and on the move")
   a.coldK = C.coldFood(m, gf, T, 1) / DAY_SECS;
@@ -210,9 +212,11 @@ export function addHerds(sim, k, lin, base, n, at) {
       for (let tries = 0; tries < 12; tries++) {
         x = cx + rng.gauss() * spreadR; y = cy + rng.gauss() * spreadR;
         if (x < 2 || y < 2 || x > w.width - 2 || y > w.height - 2) continue;
-        const t = w.type[w.cellAt(x, y)]; if ((t === LAND || t === POND) && w.canWalk(x, y, { m: C.adultMass(base, sim.T) })) break;
+        // (round four: on the island, on the same stretch of ground as the family's middle: round three's starts scattered a duck-bill
+        // pair of one family into a pocket of open ground ringed by slopes too steep for them, with no water, and they died of thirst there)
+        const t = w.type[w.cellAt(x, y)]; if ((t === LAND || t === POND) && w.canWalk(x, y, { m: C.adultMass(base, sim.T) }) && (!w.island || w.stretchAt(x, y, C.adultMass(base, sim.T)) === w.stretchAt(cx, cy, C.adultMass(base, sim.T)))) break;
       }
-      if (x < 2 || y < 2 || x > w.width - 2 || y > w.height - 2) { x = cx; y = cy; }
+      if (x < 2 || y < 2 || x > w.width - 2 || y > w.height - 2 || (w.island && w.stretchAt(x, y, C.adultMass(base, sim.T)) !== w.stretchAt(cx, cy, C.adultMass(base, sim.T)))) { x = cx; y = cy; }
       // (the real-time lab, a SETUP (the game's maker: "set the dinosaurs up so they are pretty happy and life is good"): every family
       // starts with a grown female and a grown male in the prime of life, so it can breed; the rest of any age)
       const pair = !at && i < 2 && count >= 2;
@@ -225,7 +229,7 @@ export function addHerds(sim, k, lin, base, n, at) {
       // then are more random numbers drawn, so a run with them off is the same as before)
       if (w.obstacles && sim.T.trees > 0 && inObstacle(w.obstacles, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m)) {
         for (let tries = 0; tries < 60; tries++) { const nx = cx + rng.gauss() * spreadR, ny = cy + rng.gauss() * spreadR;
-          if (nx < 2 || ny < 2 || nx > w.width - 2 || ny > w.height - 2 || !w.canWalk(nx, ny, a) || inObstacle(w.obstacles, sim.T, nx, ny, a.h, a.bodyS, a.bodyR, a.m)) continue;
+          if (nx < 2 || ny < 2 || nx > w.width - 2 || ny > w.height - 2 || !w.canWalk(nx, ny, a) || inObstacle(w.obstacles, sim.T, nx, ny, a.h, a.bodyS, a.bodyR, a.m) || (w.island && w.stretchAt(nx, ny, C.adultMass(base, sim.T)) !== w.stretchAt(cx, cy, C.adultMass(base, sim.T)))) continue;
           a.x = a.x0 = nx; a.y = a.y0 = ny; a.cell = w.cellAt(nx, ny); a.bank = w.bank[a.cell]; break; } }
       // (grown animals of every age up to nearly the end of their span, so the old die, and leave carcasses, from the first year on;
       // the pair between grown and three-fifths of their span)
