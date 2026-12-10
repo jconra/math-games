@@ -1224,6 +1224,7 @@ function scent(sim, a, nose) {
 }
 const DX = [1, 1, 0, -1, -1, -1, 0, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
 const DX16 = [], DY16 = []; for (let k = 0; k < 16; k++) { DX16.push(Math.cos(k * Math.PI / 8)); DY16.push(Math.sin(k * Math.PI / 8)); }
+const gaveUp = (b, prey, tick) => (b.nwRef === prey && tick < b.nwUntil) || (tick - b.nwHuntT < TPD / 16 && Math.abs(b.x - b.nwHuntX) + Math.abs(b.y - b.nwHuntY) < 20);
 function callPack(sim, a, prey) {
   const A = sim.animals, gr = sim.grid, R = 50 + 110 * a.g[G.intelligence], tick = sim.tick, T = sim.T; let side = 1;
   const bx0 = Math.max(0, ((a.x - R) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((a.x + R) / BUCKET) | 0), by0 = Math.max(0, ((a.y - R) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((a.y + R) / BUCKET) | 0);
@@ -1231,6 +1232,9 @@ function callPack(sim, a, prey) {
     const b = A[j]; if (b === a || !b.alive || b.lin !== a.lin || b.grow < 0.6 || b.g[G.herding] < 0.4) continue;
     if (b.state === FLEE || b.state === DRINK || b.state === STALK || b.state === CHASE || b.state === FEED || b.state === FIGHT || b.energy > b.eMax * (T.preyChoice > 0 && sim.S.balance.fullRest ? T.huntBelow : 0.85) || tick < b.cool) continue;   // (round four: a pack mate too full to hunt ("Hungry enough to hunt") is not called in, only to drop out at its next look)
     if (Math.hypot(b.x - a.x, b.y - a.y) > R) continue;
+    // (round four, found by a batch: nor one that has just found no way to this quarry or given up hunting where it stands; called
+    // back in at once, raptors on seed 1002 began seven hundred hunts a day for a year)
+    if (gaveUp(b, prey, tick)) continue;
     if (prey.tdUntil > tick) tell(sim, b, EV.TD_JOIN, prey.k, 0, prey.id);
     b.state = STALK; b.target = prey; b.food = null; b.why = prey.tdUntil > tick ? WHY_TD_JOIN : 11; b.thinkAt = tick + ST(4); b.until = tick + ST(70); sim.tally[b.k].hunts++; if (b.grow < 1) sim.tally[b.k].youngJoined++; wake(sim, b);
     if (T.packFlank > 0 || giantHunt(sim, prey)) { b.flank = side; side = -side; }   // (round seven: to the prey's left and right, while the one that began it comes on in front)
@@ -1262,7 +1266,7 @@ function saferWater(sim, a, r, k) {
 const busyFighting = (m) => m.state === STALK || m.state === CHASE || m.state === FIGHT || m.state === SHOW || m.state === BOUT;
 // (a male's partner in earshot, if it is not busy and not full, joins his hunt)
 function callPartner(sim, a, prey) {
-  const b = a.partner, tick = sim.tick; if (!b.alive || Math.hypot(b.x - a.x, b.y - a.y) > 50 + 110 * a.g[G.intelligence]) return;
+  const b = a.partner, tick = sim.tick; if (!b.alive || Math.hypot(b.x - a.x, b.y - a.y) > 50 + 110 * a.g[G.intelligence] || gaveUp(b, prey, tick)) return;
   if (b.state === FLEE || b.state === DRINK || b.state === STALK || b.state === CHASE || b.state === FEED || b.state === FIGHT || b.energy > b.eMax * (sim.T.preyChoice > 0 && sim.S.balance.fullRest ? sim.T.huntBelow : 0.85) || tick < b.cool || b.wind < 0.5) return;
   b.state = STALK; b.target = prey; b.food = null; b.why = 11; b.thinkAt = tick + ST(4); b.until = tick + ST(70); b.flank = 0; sim.tally[b.k].hunts++; wake(sim, b);
 }
@@ -1273,7 +1277,7 @@ function callYoung(sim, a, prey) {
   for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
     const b = A[j]; if (b === a || !b.alive || b.grow >= 1 || b.grow < T.youngHunt || (b.momRef !== a && b.famRef !== a)) continue;
     if (b.state === FLEE || b.state === DRINK || b.state === STALK || b.state === CHASE || b.state === FEED || b.state === FIGHT || b.energy > b.eMax * 0.85 || tick < b.cool) continue;
-    if (Math.hypot(b.x - a.x, b.y - a.y) > R) continue;
+    if (Math.hypot(b.x - a.x, b.y - a.y) > R || gaveUp(b, prey, tick)) continue;
     b.state = STALK; b.target = prey; b.food = null; b.why = 43; b.thinkAt = tick + ST(4); b.until = tick + ST(70); b.flank = 0; sim.tally[b.k].hunts++; sim.tally[b.k].youngJoined++; wake(sim, b);
   }
 }
