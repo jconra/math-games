@@ -501,7 +501,8 @@ export const RECIPES = [
       { tag: 'drip', on: 'sub', n: 3, even: true, t: [0.3, 1.0], el: [-1.52, -1.3], arrange: 'random', len: [2.6, 5.4], clear: 2.4, r0: 0.008, r1: 0.003, segs: 4, pull: 'down', strength: 0.6, wander: 0.04, level: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
     ],
     // (a dome of leaf masses over the limbs and the curtain of hanging strands from them, nearly to the ground)
-    foliage: [{ type: 'clumps', on: [{ tag: 'drip', t: 1, s: 0.75 }, { tag: 'drip', t: 0.62, s: 0.9 }, { tag: 'drip', t: 0.25, s: 0.95 }, { tag: 'sub', t: 1, s: 1.0 }], apart: 0.6,
+    foliage: [{ type: 'clumps', on: [{ tag: 'drip', t: 1, s: 0.75 }, { tag: 'drip', t: 0.55, s: 0.95 }, { tag: 'sub', t: 1, s: 1.0 }],          // (two masses down each strand, not three: the dome's own masses cover a strand's top, and the willow then costs no more than its kind)
+      apart: 0.6,
       r: [0.5, 0.75], count: 4, byRadius: 0.65, size: 0.72, aspect: 3.2, flat: 1.6, hang: true, cells: ['willow'], backSize: 1.4, backAo: 0.5 },
       { type: 'clumps', on: [{ tag: 'limb', t: 1, s: 1.1 }, { tag: 'limb', t: 0.6, s: 0.9 }], apart: 0.8,
       r: [0.8, 1.1], count: 4, byRadius: 0.9, size: 1.05, flat: 0.8, upBias: 0.3, cells: ['willow', 'narrow'], backing: false }] },

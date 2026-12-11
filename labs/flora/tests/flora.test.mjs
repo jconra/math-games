@@ -454,6 +454,8 @@ test('FLORA NEW 1 (critic rounds 2-4): spikes of separate hanging bells, every h
   for (const id of ['hosta', 'yucca', 'dandelion', 'wildStrawberry']) for (const q of ['normal', 'gaming']) { const c = growPlant(RECIPE[id], { quality: q, light: false, bloom: 1 }); assert.ok(c.triangles > 0, id); }
   // the columbine's heads are modelled from Normal up, as at Gaming (the same flower for every player but on the cheapest tier)
   assert.equal(flowerOf('columbine').modelFrom, 0.4); assert.ok(growPlant(RECIPE.columbine, { quality: 'normal', light: false }).triangles > 800, 'columbine modelled at Normal');
+  // a sapling leafs along its own stem (one build as it grows), never a bare stick under a lollipop
+  for (const id of ['cottonwood', 'oak']) assert.ok(growPlant(RECIPE[id], { growth: 0.2, light: false }).stats.cards >= 11, id + ' sapling leafs along its stem');
   // a conifer packs its seedling's needle whorl
   assert.ok(cellsOf(RECIPE.fir).includes('shoots'), 'a conifer packs its seedling\'s needle whorl');
   // a seedling conifer: one stem with a whorl of needles at its tip, never a little grown tree

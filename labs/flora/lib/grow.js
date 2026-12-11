@@ -354,9 +354,9 @@ function finishCrown(recipe, seed, ax, F, g = 1) {
   // (a young tree's limb that has grown out before its side shoots have come leafs along its length, as a young tree's
   // do: never a bare rod out of a young crown, FLORA GROW. The grown tree is unchanged)
   if (first && first.rule.leafTips !== false && first.rule.youngLeaf !== false && g < 1) for (const A of tubes) {          // (youngLeaf: false, a shrub whose stems carry leaf masses along them already: FLORA NEW 1)
-    if (A.level !== 1 || A.rule.bare) continue;
-    for (const t of [0.42, 0.7]) {
-      const p = pointOn(A, t), R = stream(hash(seed, 49, A.id, t * 100)), r = rng(first.rule.r ?? first.r, R) * 0.6 * (0.5 + 0.5 * A.cg);
+    if (A.level > 1 || A.rule.bare || (A.level === 0 && g >= 0.45)) continue;
+    for (const t of A.level === 0 ? [0.55, 0.72, 0.88] : [0.42, 0.7]) {          // (and a sapling's own stem leafs along its top half, so it grows as one leafy build, never a bare stick that turns into a lollipop: FLORA NEW 1 critic)
+      const p = pointOn(A, t), R = stream(hash(seed, 49, A.id, t * 100)), r = rng(first.rule.r ?? first.r, R) * (A.level === 0 ? 0.3 : 0.6) * (0.5 + 0.5 * A.cg);
       if (cs.some((c) => len(sub(c.p, p)) < Math.max(c.r, r) * 1.2)) continue;
       const n0 = F.cards.length; clump(R, F.cards, p, r, { ...first.rule, count: Math.max(3, Math.round(first.rule.count * 0.5)) }, first.cr);
       for (let i = n0; i < Math.min(n0 + 2, F.cards.length); i++) F.cards[i].order = Math.min(F.cards[i].order, 0.05);          // (two of its cards kept at every tier, as the limb is drawn at every tier)
