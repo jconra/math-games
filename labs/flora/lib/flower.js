@@ -114,30 +114,84 @@ function facing(geo, c, D, S, U, half, rect, cols, phase, cone, swing = 1) {
   geo.card = null;
 }
 
+// THE SEASON OF A HEAD (FLORA GROW), stage 0 bud .. 1 open .. 2 over, with no step anywhere in it:
+//   0 .. 0.6    a bud: a closed knob, green with the petals' colour showing at its tip, more as it swells
+//   0.1 .. 0.62 opening: the open head grows out of the bud and takes its full colour (the knob is gone by 0.6)
+//   1.05 .. 1.7 fading: the petals brown and drop, the head shrinks (from 1.3)
+//   1.5 .. 2    over: what the flower leaves, its SEED HEAD (seedOf): a dark domed disc (daisies, sunflowers, which nod as
+//               they ripen), a capsule or a hip (cups, bells, roses: red hips), a pale fluff (thistles), a spike of pods
+//               (lupine), dry brown heads (yarrow) - never a bare stalk where a flower was
+export const OPENS = [0.1, 0.62], RIPENS = [1.5, 1.92];          // (a plant in full flower, its heads 0.7 to 1.3, is exactly as it was before FLORA GROW)
+const opening = (st) => smooth(clamp((st - OPENS[0]) / (OPENS[1] - OPENS[0]), 0, 1)), ripening = (st) => smooth(clamp((st - RIPENS[0]) / (RIPENS[1] - RIPENS[0]), 0, 1));
+// a flower's seed head: { kind, a, b (its colours: shade and light), r, len (shares of the flower's radius), nod (how far it
+// hangs when ripe, radians), w, h (a card head's width and height when ripe, as shares) }. A flower's own `seed` overrides.
+export function seedOf(f) {
+  let o;
+  if (f.card && f.card.bulb) o = { kind: 'fluff', a: '#b8b0a2', b: '#f4f0e6' };
+  else if (f.card && f.carry && f.carry.how === 'spike') o = { kind: 'pods', a: '#4a4a2a', b: '#8a8256', w: 0.6, h: 0.92 };
+  else if (f.card) o = { kind: 'dry', a: '#4e3c26', b: '#8a7450', w: 0.9, h: 0.9 };
+  else if (f.shape === 'ring') o = { kind: 'disc', a: '#24180c', b: '#5a4026', r: Math.max(0.42, (f.centre && f.centre.size) || 0.35), nod: f.size > 0.2 ? 0.9 : 0 };
+  else if (f.shape === 'rose' || f.name === 'wildRose' || /rose/i.test(f.label || '')) o = { kind: 'hip', a: '#6a0e06', b: '#d0401a', r: 0.24, len: 0.46 };
+  else o = { kind: 'capsule', a: '#3e4a24', b: '#8a8450', r: 0.22, len: 0.5 };
+  return { ...o, ...(f.seed || {}) };
+}
+// a small solid along D from p (a bud, a capsule, a hip, a seed disc's back): a ring of `sides` round, closed at both ends;
+// cols: [foot, ring, tip], each three vertex colours; mid: where the ring is, as a share of the length
+function knob(geo, p, D, S, U, r, length, cols, uvPt, phase, sides = 5, mid = 0.45, flat = 0, foot = true) {          // (foot false: a cone from the ring, half the triangles, for the low tiers)
+  const V = (q, n, c, ao) => geo.vert(q, n, uvPt[0], uvPt[1], c[0], c[1], c[2], ao, 1, 0, 0.05, phase, 0, 4);
+  const a0 = V(p, mul(D, -1), cols[0], 0.72), a1 = V(mad(p, D, length * (1 - flat)), D, cols[2], 1), ring = [];
+  for (let i = 0; i < sides; i++) { const a = i / sides * TAU + phase * 6, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))); ring.push(V(add(mad(p, o, r), mul(D, length * mid)), norm(add(o, mul(D, 0.2))), cols[1], 0.9)); }
+  for (let i = 0; i < sides; i++) { if (foot) geo.tri(a0, ring[(i + 1) % sides], ring[i]); geo.tri(a1, ring[i], ring[(i + 1) % sides]); }
+}
+// the green of a flower's sepals and buds: its own `sepal` colour, else its petal backs' if those are green, else a leaf green
+const greenish = (h) => { const n = parseInt(h.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return g > r + 12 && g > b + 12; };
+export const sepalOf = (C) => C.sepal || (C.back && greenish(C.back) ? C.back : '#4e7030');
+// the bud of a flower drawn as pictures: a knob of green sepals, its tip the petals' colour, swelling until it opens
+function budKnob(geo, f, h, D, S, U, st, cols, uv, phase, sides = 5) {
+  const C = f.colours, k = clamp(st / 0.6, 0, 1), rad = h.size / 2, show = lerp(0.3, 0.85, k), rect = picRect(uv, 'sepal'), pt = [(rect[0] + rect[2]) / 2, lerp(rect[3], rect[1], 0.45)];
+  const bk = 1 - smooth(clamp((st - 0.38) / 0.22, 0, 1)), len = rad * lerp(0.75, 1.05, k) * (f.shape === 'bell' || f.shape === 'trumpet' ? 1.25 : 1) * lerp(0.3, 1, bk), r = rad * lerp(0.26, 0.38, k) * (f.shape === 'ring' ? 1.15 : 1) * lerp(0.6, 1, bk);          // (as it opens the knob sinks back into the head's foot)
+  const green = sepalOf(C), tipC = C.tip, baseC = C.base || C.tip;
+  knob(geo, mad(h.p, D, -len * 0.05), D, S, U, r, len, [cols(green, green, green), cols(mixHex(green, baseC, show * 0.5), mixHex(green, tipC, show * 0.6), green), cols(mixHex(green, baseC, show), mixHex(green, tipC, show), green)], pt, phase, sides, sides < 5 ? 0.25 : 0.42, 0, sides >= 5);
+}
+// what is left when a flower is over: drawn from `ripe` 0 (none) to 1 (all of it)
+function seedForm(geo, f, h, D, S, U, ripe, cols, uv, phase, sd, sides = 5) {
+  const rad = h.size / 2, rect = picRect(uv, 'sepal'), pt = [(rect[0] + rect[2]) / 2, lerp(rect[3], rect[1], 0.45)], A = sd.a, B = sd.b, g = lerp(0.55, 1, ripe);
+  if (sd.kind === 'disc') {          // a domed seed disc, its back a cup of dry bracts
+    const rc = rad * sd.r * lerp(1, 1.12, ripe) * g, k = sides < 5 ? sides + 1 : h.size > 0.15 ? 8 : 6;
+    knob(geo, mad(h.p, D, -rc * 0.35), D, S, U, rc, rc * 0.75, [cols(mixHex(A, '#4a5a2a', 0.4), mixHex(B, '#6a7040', 0.4), A), cols(A, B, A), cols(A, mixHex(A, B, 0.4), A)], pt, phase, k, 0.55, 0);
+  } else if (sd.kind === 'hip' || sd.kind === 'capsule') {          // a plump hip or a capsule, standing on the head's foot
+    const r = rad * sd.r * g, L = rad * sd.len * g * 2;
+    knob(geo, mad(h.p, D, -L * 0.2), D, S, U, r, L, [cols(mixHex(A, '#3e5a24', 0.5), mixHex(B, '#6a8a3a', 0.5), A), cols(A, B, A), cols(mixHex(A, '#2a1a10', 0.4), A, A)], pt, phase, sides, sides < 5 ? 0.3 : 0.5, 0, sides >= 5);
+  }
+}
+
 // One head. `T.tones(leafLike, shift)` gives the three vertex colours the plant's own material draws with.
 // h: { p (where the stalk ends), d (the way the flower faces), size, stage (0 bud .. 1 open .. 2 over), key, long (a
 // whole spike's length, when the head is a spike drawn as cards) }
 export function emitHead(geo, T, f, h, d, uv) {
   d = Math.min(1, d * (0.78 + 0.44 * ((h.key % 97) / 97)));          // (each head a little ahead of or behind the others, so a plant's flowers do not all change form at one step of the dial)
-  const R = rnd(h.key), D = norm(h.d), size = h.size, st = h.stage ?? 1, C = f.colours, phase = R(), rad = size / 2;
+  const R = rnd(h.key), st = h.stage ?? 1, C = f.colours, phase = R(), sd = seedOf(f), ripe = ripening(st), op = opening(st);
+  let D = norm(h.d); if (sd.nod && ripe > 0) D = norm(add(D, [0, -sd.nod * ripe, 0]));          // (a ripening head nods, as a sunflower's does)
+  const size = h.size * (f.card ? 1 : lerp(1, 0.8, smooth(clamp((st - 1.3) / 0.4, 0, 1)))), rad = size / 2;          // (a fading head shrinks as its petals fall)
   let S = side(D), U = cross(D, S);
   if (f.fixed) { const up = mad([0, 1, 0], D, -D[1]); if (Math.hypot(...up) > 0.05) { U = norm(up); S = cross(U, D); } }          // (a flower with a top and a bottom, as a violet: its own "up" is the world's)
-  const fade = clamp(st - 1.05, 0, 1), brown = '#7a5c38', tip = mixHex(C.tip, brown, fade * 0.65), base = mixHex(C.base, brown, fade * 0.65), bud = st < 0.4;
+  const fade = clamp(st - 1.05, 0, 1), brown = '#7a5c38', tip = mixHex(C.tip, brown, fade * 0.65), base = mixHex(C.base, brown, fade * 0.65), bud = st < 0.4, budK = 1 - smooth(clamp((st - 0.38) / 0.22, 0, 1));          // (budK: how much of a bud it still is: 1 to 0.38, as before FLORA GROW, then 0 by 0.6 with no step)
   const vary = f.vary ?? 0.5, shift = [R.range(-1, 1) * vary, R.range(-1, 1) * vary];          // (no two heads on a plant quite one colour: each a little deeper or paler)
   const cols = (a, b, c3) => T.tones({ a, b, c: c3, mute: 0 }, shift); let petalCols = cols(base, tip, C.streak); const backCols = cols(mixHex(C.back, '#20301a', 0.35), C.back, C.back), cenCols = cols(C.centre, C.centre2, C.centre2);
   if (f.card) {          // cards at every tier: the standard for small and busy heads
-    const k = f.card, n = d < 0.1 ? 1 : d < 0.4 ? Math.min(2, k.n ?? 3) : (k.n ?? 3), grow = bud ? 0.62 : 1, tall = (h.long ?? size * (k.h ?? 1)) * (h.long ? 1 : grow), wide = size * (k.w ?? 1) * grow * (h.long ? clamp(h.long / (size * (k.h ?? 4)), 0.6, 1.25) : 1);
-    const sideCols = bud && k.greenBud !== false ? cols(mixHex(C.back, base, 0.25), mixHex(C.back, tip, 0.35), C.back) : cols(base, tip, C.back), foot = mad(h.p, D, -tall * (k.foot ?? 0));
+    // (a bud swells into the head: no step at 0.4; over, the head dries to its seed form: pods, dry heads, a fluff)
+    const k = f.card, n = d < 0.1 ? 1 : d < 0.4 ? Math.min(2, k.n ?? 3) : (k.n ?? 3), grow = lerp(1, 0.62, budK) * lerp(1, sd.w ?? 1, ripe), tall = (h.long ?? size * (k.h ?? 1)) * (h.long ? 1 : lerp(1, 0.62, budK)) * lerp(1, sd.h ?? 1, ripe), wide = size * (k.w ?? 1) * grow * (h.long ? clamp(h.long / (size * (k.h ?? 4)), 0.6, 1.25) : 1);
+    const gb = k.greenBud !== false ? budK : 0, G = sepalOf(C), rp = (c) => mixHex(c, c === tip ? sd.b : sd.a, ripe), sideCols = cols(rp(mixHex(base, G, gb * 0.75)), rp(mixHex(tip, G, gb * 0.65)), C.back), foot = mad(h.p, D, -tall * (k.foot ?? 0));
     if (k.bulb) {          // a head in two parts at sizes of their own: a spiny ball (`bulb`: w, h in flower sizes) and the tuft standing out of its neck; a bud is the ball alone
-      const b = k.bulb, bw = size * b.w * (bud ? 0.78 : 1), bh = size * b.h * (bud ? 0.82 : 1), bf = mad(h.p, D, -bh * 0.06);
+      const b = k.bulb, bw = size * b.w * lerp(1, 0.78, budK), bh = size * b.h * lerp(1, 0.82, budK), bf = mad(h.p, D, -bh * 0.06);
       crossed(geo, bf, D, S, U, bw, bh, headRect(uv, b.pic || 'bulb'), cols(base, tip, C.back), phase, Math.min(n, b.n ?? 3), phase * 3.1 + 0.5, false);
-      const over = clamp((st - 1.05) / 0.25, 0, 1), ow = 1 - 0.45 * over, oc = (c) => mixHex(c, '#5e4a48', over * 0.8);          // (a head going over: its tuft shrinks and dulls to purple-brown, not a small pink card low in the leaves)
-      if (!bud) crossed(geo, mad(bf, D, bh * (b.neck ?? 0.78)), D, S, U, wide * ow, tall * ow, headRect(uv, k.pic), over > 0 ? cols(oc(base), oc(tip), C.back) : sideCols, phase, n, phase * 3.1, false);
+      const over = clamp((st - 1.05) / 0.25, 0, 1) * (1 - ripe), ow = (1 - 0.45 * over) * lerp(1, 1.35, ripe) * lerp(1, 0.25, budK), oc = (c) => mixHex(mixHex(c, '#5e4a48', over * 0.8), c === tip ? sd.b : sd.a, ripe);          // (a head going over: its tuft shrinks and dulls to purple-brown, not a small pink card low in the leaves; then it opens into its pale fluff of seeds)
+      if (budK < 0.98) crossed(geo, mad(bf, D, bh * (b.neck ?? 0.78)), D, S, U, wide * ow, tall * ow, headRect(uv, k.pic), cols(oc(base), oc(tip), C.back), phase, n, phase * 3.1, false);
       return;
     }
     crossed(geo, foot, D, S, U, wide, tall, headRect(uv, k.pic), sideCols, phase, n, phase * 3.1, false);
-    if (k.top && d >= 0.1 && !bud) {          // a flat-topped head: its plate of packed florets across the top, a low dome
-      const r = wide * (k.top.w ?? 1.0) * 0.5, c = mad(foot, D, tall * (k.top.at ?? 0.82)), rect = uv[k.top.pic || 'corymb'], cu = (rect[0] + rect[2]) / 2, cv = (rect[1] + rect[3]) / 2, ru = (rect[2] - rect[0]) / 2, rv = (rect[3] - rect[1]) / 2, tc = cols(base, tip, C.centre2), m = d < 0.4 ? 4 : 6, ring = [];
+    if (k.top && d >= 0.1 && budK < 0.7) {          // a flat-topped head: its plate of packed florets across the top, a low dome
+      const r = wide * (k.top.w ?? 1.0) * 0.5 * lerp(1, 0.5, budK), c = mad(foot, D, tall * (k.top.at ?? 0.82)), rect = uv[k.top.pic || 'corymb'], cu = (rect[0] + rect[2]) / 2, cv = (rect[1] + rect[3]) / 2, ru = (rect[2] - rect[0]) / 2, rv = (rect[3] - rect[1]) / 2, tc = cols(rp(mixHex(base, G, gb * 0.6)), rp(mixHex(tip, G, gb * 0.5)), C.centre2), m = d < 0.4 ? 4 : 6, ring = [];
       const top = geo.vert(mad(c, D, r * (k.top.dome ?? 0.22)), D, cu, cv, tc[0], tc[1], tc[2], 1, 1, 0, 0.1, phase, 0, 4);
       for (let i = 0; i < m; i++) { const a = i / m * TAU + phase, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))); ring.push(geo.vert(mad(c, o, r * 1.12), norm(add(D, mul(o, 0.6))), cu + Math.cos(a) * ru * 0.98, cv + Math.sin(a) * rv * 0.98, tc[0], tc[1], tc[2], 0.9, 1, 0, 0.15, phase, 0, 4)); }
       for (let i = 0; i < m; i++) geo.tri(top, ring[i], ring[(i + 1) % m]);
@@ -145,18 +199,23 @@ export function emitHead(geo, T, f, h, d, uv) {
     return;
   }
   if (d < MODELLED_FROM || f.modelled === false) {          // a painted picture of the whole head on a card or two (`modelled: false`: at every tier, where the cards look better than petals would)
-    if (f.shape === 'bell' || f.shape === 'trumpet') { const tall = size * (f.deep ?? 1.2) * 1.25; crossed(geo, mad(h.p, D, -tall * 0.14), D, S, U, tall * 0.8, tall, headRect(uv, 'bell'), cols(base, tip, C.back), phase, d < 0.1 ? 1 : 2, phase * 3.1, true); return; }
+    const disc = sd.kind === 'disc' && f.shape === 'ring', show = disc ? op : op * (1 - Math.min(1, ripe * 1.4));          // (how much of the open head is there: none in a tight bud or when it is over; a daisy's picture stays, ripening)
+    const sides = d < 0.4 ? 3 : 4;          // (a bud or a seed head drawn with pictures: three or four sides, six or eight triangles)
+    if (budK > 0.3 && d >= 0.1) budKnob(geo, f, { ...h, size }, D, S, U, st, (a, b, c3) => cols(a, b, c3), uv, phase, sides);
+    if (ripe > 0 && d >= 0.1 && !disc) seedForm(geo, f, { ...h, size }, D, S, U, ripe, (a, b, c3) => cols(a, b, c3), uv, phase, sd, sides);
+    if (show < 0.12) return;          // (and the picture only once it shows: a head is never paid for twice for long)
+    if (f.shape === 'bell' || f.shape === 'trumpet') { const tall = size * (f.deep ?? 1.2) * 1.25 * lerp(0.6, 1, show); crossed(geo, mad(h.p, D, -tall * 0.14), D, S, U, tall * 0.8 * lerp(0.5, 1, show), tall, headRect(uv, 'bell'), cols(base, tip, C.back), phase, d < 0.1 ? 1 : 2, phase * 3.1, true); return; }
     const ring = f.shape === 'ring', pic = f.top || (ring ? 'bloom' : f.shape === 'rose' ? 'roseTop' : f.shape === 'pompom' ? 'pompomTop' : 'cupTop'), rect = pic === 'bloom' ? uv.bloom : pic === 'head' ? uv.head : picRect(uv, pic);
-    const tc = pic === 'bloom' || pic === 'head' ? cols(C.centre, st > 1.6 ? brown : C.centre2, bud ? C.back : tip) : bud ? cols(mixHex(C.back, base, 0.4), mixHex(C.back, tip, 0.4), C.back) : cols(base, tip, C.centre2);
-    const half = size * (bud ? 0.3 : f.shape === 'cup' ? 0.46 : 0.54), deep = f.shape === 'goblet' ? 0.5 : f.shape === 'pompom' ? -0.3 : ring ? 0.12 : 0.22;
+    const gk = (1 - op) * 0.6, G = sepalOf(C), dry = disc ? ripe : 0, tc = pic === 'bloom' || pic === 'head' ? cols(mixHex(C.centre, sd.a, dry), mixHex(st > 1.6 ? brown : C.centre2, sd.b, dry), mixHex(mixHex(tip, G, gk), '#6a5434', dry)) : cols(mixHex(base, G, gk), mixHex(tip, G, gk), C.centre2);          // (a ring flower going over: its middle darkens to seed, its petals shrivel brown)          // (opening: the colour comes as it opens)
+    const half = size * (f.shape === 'cup' ? 0.46 : 0.54) * lerp(0.35, 1, show) * lerp(1, 0.62, dry), deep = f.shape === 'goblet' ? 0.5 : f.shape === 'pompom' ? -0.3 : ring ? 0.12 : 0.22;
     // (a cup's picture is a little smaller than its size: the modelled cup holds its petals up, so it shows less of itself than a flat face would: FLORA LOD)
-    const body = d >= 0.4 && f.shape === 'rose' && !bud;          // (a rose's face sits on top of its body of petals from the side, so the side cards never cut across the face)
+    const body = d >= 0.4 && f.shape === 'rose' && show > 0.5;          // (a rose's face sits on top of its body of petals from the side, so the side cards never cut across the face)
     facing(geo, mad(h.p, D, size * (body ? 0.5 : deep < 0 ? 0.18 : 0.05)), D, S, U, half, rect, tc, phase, d >= 0.16 ? size * deep : 0, ring || f.shape === 'cup' ? FACE_SWING : 1);          // (a flat or open head swings only a little; a goblet, a ball or a rose is round from every side, so its picture turns to the viewer)
-    if (d >= 0.4 && f.shape === 'pompom' && !bud) { crossed(geo, mad(h.p, D, -size * 0.12), D, S, U, size * 1.04, size * 0.78, picRect(uv, 'pompomTop'), tc, phase, 2, phase * 3.1, false); return; }          // (a pompom's body from the side is its own ruffled ball, not a fan of one petal)
-    if (d >= 0.4 && (f.shape === 'goblet' || f.shape === 'pompom' || f.shape === 'rose')) crossed(geo, h.p, D, S, U, size * (f.shape === 'goblet' ? 0.8 : 1), size * (f.shape === 'goblet' ? 0.9 : 0.5), picRect(uv, f.shape === 'goblet' ? 'spoon' : f.shape === 'rose' ? 'round' : 'ruffle'), petalCols, phase, 2, phase * 3.1, false);          // (a tall or a ball head keeps a body from the side)
+    if (d >= 0.4 && f.shape === 'pompom' && show > 0.5) { crossed(geo, mad(h.p, D, -size * 0.12), D, S, U, size * 1.04 * show, size * 0.78 * show, picRect(uv, 'pompomTop'), tc, phase, 2, phase * 3.1, false); return; }          // (a pompom's body from the side is its own ruffled ball, not a fan of one petal)
+    if (d >= 0.4 && show > 0.5 && (f.shape === 'goblet' || f.shape === 'pompom' || f.shape === 'rose')) crossed(geo, h.p, D, S, U, size * (f.shape === 'goblet' ? 0.8 : 1) * show, size * (f.shape === 'goblet' ? 0.9 : 0.5) * show, picRect(uv, f.shape === 'goblet' ? 'spoon' : f.shape === 'rose' ? 'round' : 'ruffle'), petalCols, phase, 2, phase * 3.1, false);          // (a tall or a ball head keeps a body from the side)
     return;
   }
-  if (bud && !f.card) petalCols = cols(mixHex(C.back, base, 0.35), mixHex(C.back, tip, 0.45), C.back);          // (a modelled bud is a small green-tinged knob, never a full-coloured closed cup)
+  if (budK > 0 && !f.card) { const G = sepalOf(C); petalCols = cols(mixHex(base, G, 0.65 * budK), mixHex(tip, G, 0.55 * budK), mixHex(C.streak || tip, G, budK)); }          // (a modelled bud is a small green-tinged knob, never a full-coloured closed cup)
   const fine = true, open = smooth(clamp((st - 0.15) / 0.85, 0, 1)), cs = f.centre.kind === 'none' ? 0.1 : f.centre.size, r0 = rad * cs * 0.8, c = mad(h.p, D, size * (f.shape === 'ring' ? 0.12 : 0.04));
   const layers = (f.layers || (SHAPES[f.shape] || SHAPES.ring)(f)).map((l) => ({ ...l, f })); for (const e of f.extra || []) for (const l of (e.layers || (SHAPES[e.shape] || SHAPES.cup)(e))) layers.push({ ...l, f: { ...f, ...e }, own: e });
   if (st < 1.75) for (const l of layers) {
@@ -184,8 +243,10 @@ export function emitHead(geo, T, f, h, d, uv) {
     for (let i = 0; i < n; i++) { const a = (h.key % 7) + (i + 0.5) / n * TAU, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))), t = cross(D, o), pts = [mad(c, o, rad * 0.2), add(mad(c, o, rad * 0.34), mul(D, -Ls * 0.55)), add(mad(c, o, rad * 0.2), mul(D, -Ls))], ws = [rad * 0.13, rad * 0.07, rad * 0.1], rows = pts.map((q, j) => [-1, 1].map((x) => geo.vert(mad(q, t, x * ws[j]), norm(add(o, mul(D, -0.3))), lerp(rect[0], rect[2], 0.5 + x * 0.3), lerp(rect[3], rect[1], 0.25 + j * 0.3), sc[0], sc[1], sc[2], 0.8, 1, 0, 0.1, phase, 0, 4)));
       for (let j = 0; j < 2; j++) { geo.tri(rows[j][0], rows[j][1], rows[j + 1][1]); geo.tri(rows[j][0], rows[j + 1][1], rows[j + 1][0]); } }
   }
+  if (ripe > 0 && sd.kind !== 'disc' && !f.cap) seedForm(geo, f, { ...h, size }, D, S, U, ripe, cols, uv, phase, sd);          // (over: its capsule or hip)
   if (f.cap) {          // a green cap behind the flower, where the seed will be (a snowdrop's, a rose's hip): a small solid of six faces
-    const cr = rad * (f.cap.r ?? 0.3), cl = rad * (f.cap.len ?? 0.6), rect = picRect(uv, 'sepal'), u0 = (rect[0] + rect[2]) / 2, v0 = lerp(rect[3], rect[1], 0.45), V = (q, n, ao) => geo.vert(q, n, u0, v0, backCols[0], backCols[1], backCols[2], ao, 1, 0, 0.05, phase, 0, 4);
+    const capCols = ripe > 0 ? cols(mixHex(mixHex(C.back, '#20301a', 0.35), sd.a, ripe), mixHex(C.back, sd.b, ripe), C.back) : backCols;          // (over: the cap swells into its capsule or hip)
+    const cr = rad * (f.cap.r ?? 0.3) * lerp(1, 1.35, ripe), cl = rad * (f.cap.len ?? 0.6) * lerp(1, 1.2, ripe), rect = picRect(uv, 'sepal'), u0 = (rect[0] + rect[2]) / 2, v0 = lerp(rect[3], rect[1], 0.45), V = (q, n, ao) => geo.vert(q, n, u0, v0, capCols[0], capCols[1], capCols[2], ao, 1, 0, 0.05, phase, 0, 4);
     const a0 = V(mad(h.p, D, -cl), mul(D, -1), 0.7), a1 = V(mad(h.p, D, cl * 0.12), D, 1), ring = [0, 1, 2, 3, 4].map((i) => { const a = i / 5 * TAU + phase * 6, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))); return V(add(mad(h.p, o, cr), mul(D, -cl * 0.4)), o, 0.9); });          // (five round: a plump bulb, not a three-sided diamond)
     for (let i = 0; i < 5; i++) { geo.tri(a0, ring[(i + 1) % 5], ring[i]); geo.tri(a1, ring[i], ring[(i + 1) % 5]); }
   }
@@ -251,7 +312,7 @@ export const FLOWERS = {
   daisy: { label: 'Oxeye daisy', shape: 'ring', size: 0.075, petals: 21, wide: 0.62, carry: { how: 'single', nod: 0.6 }, centre: { kind: 'disc', size: 0.42, high: 0.7 }, bracts: 1, colours: { tip: '#f4f4ee', base: '#d9d8c8', centre: '#c08a04', centre2: '#f2b814', back: '#4a7430' } },
   sunflower: { label: 'Sunflower', shape: 'ring', size: 0.44, petals: 26, rings: 2, petal: 'point', wide: 0.36, top: 'head', centre: { kind: 'disc', size: 0.5, high: 0.16 }, bracts: 2, colours: { tip: '#e6bc00', base: '#d09600', centre: '#2e1705', centre2: '#9a5a10', back: '#466e2a' }, carry: { how: 'single', nod: 1.25, toward: 0.97 } },
   balsamroot: { label: 'Arrowleaf balsamroot', shape: 'ring', size: 0.115, petals: 15, petal: 'point', wide: 0.52, centre: { kind: 'disc', size: 0.3, high: 0.6 }, bracts: 2, colours: { tip: '#dc9e00', base: '#bc7c00', centre: '#5a3a08', centre2: '#7a4a06', back: '#a3ad88' }, carry: { how: 'single', nod: 0.45 } },
-  marigold: { label: 'Marigold', shape: 'pompom', size: 0.06, modelled: false, petals: 12, rings: 6, vary: 0.9, sepals: 5, cap: { r: 0.34, len: 0.5 }, colours: { tip: '#d86400', base: '#b43204', streak: '#962606', centre2: '#f6a81c', back: '#48702c' }, carry: { how: 'single', nod: 0.3 } },
+  marigold: { label: 'Marigold', shape: 'pompom', size: 0.06, modelled: false, seed: { kind: 'capsule', a: '#4a3a20', b: '#8a6a3a', r: 0.32, len: 0.55 }, petals: 12, rings: 6, vary: 0.9, sepals: 5, cap: { r: 0.34, len: 0.5 }, colours: { tip: '#d86400', base: '#b43204', streak: '#962606', centre2: '#f6a81c', back: '#48702c' }, carry: { how: 'single', nod: 0.3 } },
   thistle: { label: 'Thistle (earlier)', shape: 'ring', size: 0.12, card: { pic: 'thistle', n: 3, w: 1.05, h: 1.9, foot: 0.06 }, colours: { tip: '#e268e0', base: '#a012a0', back: '#5f7f3a' }, carry: { how: 'single', nod: 0.12, buds: 0.3 } },
   // the thistle in four versions for the game's maker to choose from (FLORA 6): each a bigger spiny ball, fewer open heads,
   // a deeper pink, dark purple strands at the foot of the tuft and inside it; A to D in steps: the inside darker, fewer

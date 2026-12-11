@@ -77,3 +77,12 @@ test('nothing dances: a leaf turns only a little on its stalk, and a stem\'s own
   }
   assert.deepEqual(WIND_START.dir.length, 2);
 });
+
+test('connected at every age and every stage of the season: seedling, young, half-grown; buds, fading, over (FLORA GROW)', () => {
+  for (const r of RECIPES) for (const [g, b] of [[0.03], [0.2], [0.5], [1, 0], [1, 1.5], [1, 2]]) {
+    if (b != null && !r.flowers) continue;
+    const j = windJoints(r, 1, 'normal', g, b);
+    assert.ok(j.drift < 0.004, `${r.id} at ${g}${b != null ? ', bloom ' + b : ''}: a joint opens ${(j.drift * 1000).toFixed(1)} mm in a strong wind (${JSON.stringify(j.worst)})`);
+    for (const x of j.gaps) if (x.kind === 'part') assert.ok(x.g < 0.01, `${r.id} at ${g}${b != null ? ', bloom ' + b : ''}: a part sits ${(x.g * 100).toFixed(1)} cm off its wood (${JSON.stringify(x)})`);
+  }
+});

@@ -19,7 +19,7 @@
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
 import { hash, stream } from './rng.js?v=12';
-import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=12';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES } from './cells.js?v=12';
 import { skyField } from './light.js?v=12';
 import { flowerOf, carry, emitHead, FLOWER_CELLS, SHADE } from './flower.js?v=12';
 
@@ -197,8 +197,25 @@ function present(rule, level, g) {
   return g >= 1 ? 1 : smooth(at, full, g);
 }
 
+// ------------------------------------------------------------------ GROWING UP (FLORA GROW)
+// A young plant is not a shrunken grown one. Five rules, for every plant:
+//   SIZE    a seedling is a seedling's size, whatever it grows into: a tree starts about 20 cm tall, not at a share of
+//           its grown height (`seedling`, a share of the grown height, still sets it where a recipe gives one)
+//   GIRTH   wood thickens faster than it lengthens (a stem's thickness goes as its length to the power `girth`, 1.5 for
+//           woody plants, so a sapling is a thin whip and an old trunk stout; a saguaro, 0.35, is a fat stub when young)
+//   REACH   a young tree's branches are short beside its stem (`youngReach`, the share of their grown length they start
+//           at: 0.4 for a tree, 0.7 for a shrub), so it grows up as a narrow whip and spreads as it ages
+//   FIRST LEAVES  a woody seedling carries single leaves of its own kind up its stem (or a tuft of needles at its tip),
+//           life-size, before it has twigs for clumps; they give way to the clumps as the twigs come (`sprout`)
+//   STARTING  the first stem from the ground and the first leaves are there from the start, so nothing is ever empty
+const WOODY = new Set(['clumps', 'tiers', 'brush', 'heart']);
+export const isWoody = (recipe) => (recipe.foliage || []).some((f) => WOODY.has(f.type));
+export function sizeShare(recipe, g) { const H = recipe.height || 1, s0 = recipe.seedling ?? Math.min(0.06, 0.22 / H); return lerp(s0, 1, Math.pow(smooth(0, 1, clamp(g, 0, 1)), 0.9)); }
+const girthOf = (recipe) => recipe.girth ?? (isWoody(recipe) ? 1.5 : 1);
+const reachOf = (recipe, g) => { const r0 = recipe.youngReach ?? (isWoody(recipe) ? (recipe.height > 3 ? 0.4 : 0.7) : 1); return r0 >= 1 ? 1 : lerp(r0, 1, Math.pow(smooth(0, 1, clamp(g, 0, 1)), 0.6)); };
+
 function growAxes(recipe, seed, g) {
-  const tags = new Map(), all = [];
+  const tags = new Map(), all = [], rel = sizeShare(recipe, g), thick = Math.pow(rel, girthOf(recipe) - 1), rMin = 0.0009 / rel, reach = reachOf(recipe, g);
   (recipe.axes || []).forEach((rule, ri) => {
     const level = rule.level ?? (rule.on ? 1 : 0), share = present(rule, level, g), out = [];
     const parents = rule.on ? (tags.get(rule.on) || []) : [null];
@@ -207,10 +224,10 @@ function growAxes(recipe, seed, g) {
       const n = Math.round(rng(rule.n ?? 1, R0)), a0 = R0.range(0, TAU), per = rule.per || 1, groups = Math.ceil(n / per), turns = [];
       for (let w = 0; w < groups; w++) turns.push(R0.range(0, TAU));
       for (let k = 0; k < n; k++) {
-        const R = stream(hash(seed, 13, ri, P ? P.id : 0, k)), order = n === 1 || k < (rule.min ?? 0) ? 0 : P ? R() : (k + 0.5 * R()) / n;          // (of several stems from the ground, the first is there from the start)
-        if (order >= share && !(share > 0 && n === 1)) continue;
+        const R = stream(hash(seed, 13, ri, P ? P.id : 0, k)), order = n === 1 || k < (rule.min ?? 0) ? 0 : P ? R() : (k + 0.5 * R()) / n, first = !P && k === 0;          // (of several stems from the ground, the first is there from the start)
+        if (order >= share && !(share > 0 && (n === 1 || first))) continue;          // (STARTING: the first stem from the ground is there from the start)
         if (share <= 0) continue;
-        const cg = share >= 1 || n === 1 ? 1 : clamp((share - order) / 0.3, 0.3, 1);
+        const cg = share >= 1 || n === 1 ? 1 : first && order >= share ? clamp(share / 0.3, 0.3, 1) : clamp((share - order) / 0.3, 0.3, 1);
         if (rule.prob != null && R() > rule.prob) continue;
         const f = rule.place === 'random' ? R() : n === 1 ? (rule.f ?? 0.5) : (k + (rule.even ? 0.5 : R.range(0.1, 0.9))) / n;
         const w = Math.floor(k / per), i = k % per;
@@ -250,7 +267,10 @@ function growAxes(recipe, seed, g) {
         if (rule.lenRamp) length *= lerp(rule.lenRamp[0], rule.lenRamp[1], Math.pow(f, rule.lenRamp[2] ?? 1));
         if (rule.lenOf && P) length *= P.span;          // (lengths given as shares of the parent's own length)
         if (rule.lenProfile) length *= profileAt(rule.lenProfile, f);          // (the crown's outline: how long the limbs are from its foot to its tip)
-        const r0 = rule.rOf != null && P ? radiusOn(P, t) * rng(rule.rOf, R) : rng(rule.r0 ?? 0.05, R), r1 = rule.r1 ?? r0 * 0.3;
+        if (P && !rule.lenOf && !(n === 1 && (rule.t ?? 1) === 1)) length *= reach;          // (REACH: a young tree's branches are short beside its stem; its leader, the stem's own going on, is not)
+        // (GIRTH: thinner when young, but never under about a millimetre; a branch sized from its parent is thinned already)
+        const own = !(rule.rOf != null && P), rRaw = own ? rng(rule.r0 ?? 0.05, R) : radiusOn(P, t) * rng(rule.rOf, R);
+        const r0 = !own ? rRaw : thick >= 1 ? rRaw * thick : Math.min(rRaw, Math.max(rRaw * thick, rMin)), r1 = rule.r1 != null ? (thick === 1 ? rule.r1 : Math.max(rule.r1 * thick, Math.min(rule.r1, rMin * 0.6))) : r0 * 0.3;
         const pull = rule.pull === 'down' ? [0, -1, 0] : rule.pull === 'out' ? norm([dir[0], 0, dir[2]]) : rule.pull || UP;
         const L = limb(R, start, dir, length, r0 * (0.4 + 0.6 * cg), r1 * (0.4 + 0.6 * cg), { segs: rule.segs ?? 4, pull, strength: rng(rule.strength ?? 0.18, R), wander: rule.wander ?? 0.14, bulge: rule.bulge ?? 0, sag: rng(rule.sag ?? 0, R), elbow: rule.elbow ?? 0 });
         const ax = { ...L, span: length, lenK: lerp(rule.youngLen ?? 1, 1, g), level, tag: rule.tag, rule, id: (hash(ri, P ? P.id : 0, k) & 0x3fffffff) + 1, order, cg, parent: P, t, f, az, phase: R(), R };     // (its id comes from where it grows, so it is the same limb at every growth)
@@ -308,7 +328,7 @@ function backing(R, list, c, r, rule, cr) {          // (of: the clump it backs,
 }
 // Every clump grows from a twig, and every twig ends in leaves: a clump with no wood near it gets a thin twig from the
 // nearest limb; a limb whose tip stands in empty air gets a clump of its own (unless its rule says `bare`).
-function finishCrown(recipe, seed, ax, F) {
+function finishCrown(recipe, seed, ax, F, g = 1) {
   const cs = F.centres, tubes = ax.all.filter((A) => A.rule.tube !== false);
   if (!cs.length || !tubes.length) return;
   const first = cs.find((c) => c.rule.type === 'clumps');
@@ -317,9 +337,22 @@ function finishCrown(recipe, seed, ax, F) {
     const tip = A.pts[A.pts.length - 1];
     if (cs.some((c) => len(sub(c.p, tip)) < c.r * 0.9)) continue;
     const R = stream(hash(seed, 47, A.id)), r = rng(first.rule.r ?? first.r, R) * 0.75 * (0.5 + 0.5 * A.cg);
-    clump(R, F.cards, tip, r, { ...first.rule, count: Math.max(3, Math.round(first.rule.count * 0.7)) }, first.cr);
+    const n0 = F.cards.length; clump(R, F.cards, tip, r, { ...first.rule, count: Math.max(3, Math.round(first.rule.count * 0.7)) }, first.cr);
+    if (g < 1 && A.level === 1) for (let i = n0; i < Math.min(n0 + 2, F.cards.length); i++) F.cards[i].order = Math.min(F.cards[i].order, 0.05);          // (young: a limb's tip keeps its leaves at every tier, as the limb is drawn at every tier)
     if (first.rule.backing !== false) backing(R, F.cards, tip, r, first.rule, first.cr);
     cs.push({ p: tip, r, rule: first.rule, cr: first.cr, key: A.id, own: true, host: { ax: A, t: 1 } });
+  }
+  // (a young tree's limb that has grown out before its side shoots have come leafs along its length, as a young tree's
+  // do: never a bare rod out of a young crown, FLORA GROW. The grown tree is unchanged)
+  if (first && first.rule.leafTips !== false && g < 1) for (const A of tubes) {
+    if (A.level !== 1 || A.rule.bare) continue;
+    for (const t of [0.42, 0.7]) {
+      const p = pointOn(A, t), R = stream(hash(seed, 49, A.id, t * 100)), r = rng(first.rule.r ?? first.r, R) * 0.6 * (0.5 + 0.5 * A.cg);
+      if (cs.some((c) => len(sub(c.p, p)) < Math.max(c.r, r) * 1.2)) continue;
+      const n0 = F.cards.length; clump(R, F.cards, p, r, { ...first.rule, count: Math.max(3, Math.round(first.rule.count * 0.5)) }, first.cr);
+      for (let i = n0; i < Math.min(n0 + 2, F.cards.length); i++) F.cards[i].order = Math.min(F.cards[i].order, 0.05);          // (two of its cards kept at every tier, as the limb is drawn at every tier)
+      cs.push({ p, r, rule: first.rule, cr: first.cr, key: A.id + t, own: true, host: { ax: A, t } });
+    }
   }
   for (const c of cs) {
     if (c.own || c.rule.twigs === false) continue;
@@ -333,11 +366,61 @@ function finishCrown(recipe, seed, ax, F) {
   }
 }
 
+// a young tree's crown: as tall, but only as broad as its branches reach (REACH)
+// (and only as high as its wood: a sapling's crown is round its own stems, not where the grown tree's will be)
+function youngCrown(cr, k, ax) {
+  let top = 0; if (ax && k < 1) for (const A of ax.all) top = Math.max(top, A.pts[A.pts.length - 1][1]);
+  const ky = ax && k < 1 && top > 0 ? clamp(top / (cr.c[1] + cr.r[1] * 0.85), 0.2, 1) : 1;
+  return { ...cr, c: [cr.c[0] * k, cr.c[1] * ky, cr.c[2] * k], r: [cr.r[0] * k, cr.r[1] * ky, cr.r[2] * k] };
+}
+// FIRST LEAVES. What a woody plant's seedling carries before it has twigs: single leaves of its own shape up the top of each
+// main stem (the `sprouts` picture, one column a shape), or for a conifer, a sage or a juniper a tuft of its own needles,
+// sprigs or scales at the tip and down the stem. Life-size, so a 20 cm oak seedling has a few oak leaves 8 cm long, not a
+// 20 cm oak tree. They give way to the clumps as the twigs come (gone by about half grown). A recipe's `sprout`:
+// { col (the column of the sprouts picture), len (a leaf's length, metres), n (how many up a stem), cell (a tuft's picture
+// instead of single leaves) }
+const SPROUT_OF = { oak: [0, 0.09], oak2: [0, 0.09], beech: [1, 0.08], dense: [1, 0.07], bush: [1, 0.06], poplar: [2, 0.07], birch: [2, 0.05], bush2: [2, 0.05], round: [3, 0.055], narrow: [1, 0.08], roseLeaf: [4, 0.07],
+  spruce: 'spruceTop', spruce2: 'spruceTop', pine: 'pine', pine2: 'pine', ponderosa: 'ponderosa', scale: 'scale', sage: 'sage' };
+export const SPROUT_UNTIL = [0.15, 0.55];          // (growth over which the first leaves give way to the clumps)
+function sproutOf(recipe) {
+  if (!isWoody(recipe)) return null;
+  const f = recipe.foliage.find((r) => WOODY.has(r.type)), cell = (f.cells && f.cells[0]) || f.cell, o = SPROUT_OF[cell] ?? [1, 0.07], s = recipe.sprout || {};
+  return typeof o === 'string' && !s.col ? { cell: s.cell || o, n: s.n ?? 3, len: s.len } : { col: s.col ?? o[0], len: s.len ?? o[1], n: s.n ?? 9 };
+}
+function sprouts(recipe, seed, g, ax, F) {
+  const sp = sproutOf(recipe), fade = 1 - smooth(SPROUT_UNTIL[0], SPROUT_UNTIL[1], g); if (!sp || fade <= 0) return;
+  // (on the stems from the ground and on the leader each goes on into, so a seedling is never a bare stem above its leaves)
+  const rel = sizeShare(recipe, g), leaf = recipe.leaf, ground = ax.all.filter((A) => A.rule.tube !== false && !(A.parent && A.parent.pts)).slice(0, 3);
+  const onward = (A) => ax.all.find((B) => B.parent === A && B.rule.tube !== false && (B.rule.n ?? 1) === 1 && (B.rule.t ?? 1) === 1);
+  const stems = []; for (const A of ground) { const B = onward(A); stems.push({ A, top: !B }); if (B) stems.push({ A: B, top: true, on: true }); }
+  for (const { A, top, on } of stems) {
+    const R = stream(hash(seed, 151, A.id)), Lm = A.span * rel, a0 = R.range(0, TAU);          // (Lm: the stem's length now, in metres)
+    if (sp.cell) {          // a tuft of its own needles (or sprigs, or scales) at the tip, and smaller ones down the stem
+      if (!top) continue;          // (a tuft is at the very top, and down from it)
+      const n = Math.max(1, Math.round(sp.n * fade * clamp(Lm / 0.6, 1, 4))), step = Math.min(0.28, 0.85 / n);          // (more tufts down a taller stem: a young pine is never a bare pole)
+      for (let k = 0; k < n; k++) {
+        const t = 1 - k * step, p = pointOn(A, t), d = norm(add(dirOn(A, Math.min(t, 0.999)), k ? mul(unit(R), 0.5) : [0, 0.4, 0])), hM = sp.len ?? clamp(Lm * (sp.cell === 'spruceTop' ? 0.75 : sp.cell === 'scale' ? 0.8 : 0.4), 0.03, sp.cell === 'ponderosa' ? 0.2 : 0.12) * (k ? 0.7 : 1);
+        const h = hM / rel, col = [R.range(-1, 1), R.range(-1, 1)], ph = R(), yaw = R.range(0, TAU), sink = sp.cell === 'spruceTop' || sp.cell === 'scale' ? 0.7 : 0.1;
+        for (let q = 0; q < 2; q++) F.crosses.push({ p, d: k ? d : dirOn(A, 0.999), yaw: yaw + q * Math.PI / 2, w: h * (sp.cell === 'spruceTop' ? 0.55 : 0.8), h, lean: 0, cell: sp.cell, order: 0.1 * k + 0.05 * R(), phase: ph, root: 0, col, sink, leaf, up: 0.3, off: 0, brush: true, ax: A, t, sprout: true });
+      }
+      continue;
+    }
+    const n = Math.max(2, Math.round(sp.n * fade * clamp(Lm / 0.25, 0.5, 10))), lm = sp.len * lerp(0.65, 1, smooth(0, 0.25, g)) * clamp(Math.sqrt(Lm / 0.5), 1, 1.7);          // (more leaves up a taller stem, a sapling's a little bigger than a seedling's first ones)
+    for (let k = 0; k < n; k++) {
+      const f = (k + 0.5) / n, t = on ? lerp(0.05, 0.97, f) : lerp(Lm < 0.3 ? 0.3 : clamp(1 - 2.5 / Lm, 0.2, 0.8), top ? 0.97 : 1, f), az = a0 + k * GOLDEN;
+      const d = dirOn(A, t), s = sideOf(d), b = cross(d, s), out = norm(add(mul(s, Math.cos(az)), mul(b, Math.sin(az)))), el = R.range(0.0, 0.35) + 0.35 * f;          // (held out nearly level, face up, the newest at the tip more upright)
+      const size = lm * (top && k >= n - 2 ? 0.7 : 1) * R.range(0.85, 1.1) / rel;          // (the newest two at the tip, smaller)
+      F.leaves.push({ p: mad(pointOn(A, t), out, radiusOn(A, t) * 0.8), dir: norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el)))), w: size * 0.5, l: size, cell: 'sprouts', sub: [sp.col / SPROUT_SHAPES.length, 0, (sp.col + 1) / SPROUT_SHAPES.length, 1], droop: R.range(0.1, 0.3), order: R(), phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf, twist: R.range(-0.3, 0.3), ax: A, t, sprout: true });
+    }
+  }
+}
 function growFoliage(recipe, seed, g, ax) {
   const F = { cards: [], sprays: [], fronds: [], leaves: [], fans: [], crosses: [], faces: [], shingles: [], centres: [], flowers: [], blobs: [], cones: [], stars: [] };
-  const crown = recipe.crown ? { c: recipe.crown.c, r: recipe.crown.r, outer: recipe.crown.outer } : null;
+  const reach = reachOf(recipe, g), crown = recipe.crown ? youngCrown(recipe.crown, reach, ax) : null, woody = isWoody(recipe);
   (recipe.foliage || []).forEach((rule, ri) => {
-    const share = g >= 1 ? 1 : smooth(rule.at ?? 0.05, rule.full ?? 0.75, g);
+    // (STARTING: every kind of leaf is there from the first, a few and small; a woody plant's leaf clumps come as its twigs
+    // do, its first leaves standing in for them until then)
+    const share = g >= 1 ? 1 : smooth(rule.at ?? (woody && (rule.type === 'clumps' || rule.type === 'heart' || rule.type === 'tiers' || rule.type === 'brush') ? 0.08 : 0), rule.full ?? 0.75, g);
     if (share <= 0) return;
     const R0 = stream(hash(seed, 17, ri));
     const on = (tag) => ax.tags.get(tag) || [];
@@ -366,7 +449,7 @@ function growFoliage(recipe, seed, g, ax) {
         }
       }
       if (rule.column) {         // masses up a profile turned round the stem (a poplar's flame, a juniper's egg)
-        const s = rule.column, n = Math.round(s.n * share), a0 = R0.range(0, TAU);
+        const s = { ...rule.column, radius: rule.column.radius * reach }, n = Math.round(s.n * share), a0 = R0.range(0, TAU);
         for (let i = 0; i < n; i++) {
           const f = (i + R0.range(0.1, 0.9)) / n, y = lerp(s.y[0], s.y[1], f), az = i * GOLDEN + a0 + R0.range(-0.5, 0.5), Rr = profileAt(s.profile, s.pf ? lerp(s.pf[0], s.pf[1], f) : f) * s.radius * (1 + (s.lumps ?? 0) * Math.sin(az * 2 + f * 5 + a0) + (s.lumps ?? 0) * 0.7 * Math.sin(az * 3 - f * 9 + a0 * 2));
           const off = Rr * rng(s.reach ?? [0.3, 0.7], R0);
@@ -377,15 +460,15 @@ function growFoliage(recipe, seed, g, ax) {
       for (const c of centres) {
         if (rule.apart && kept.some((q) => len(sub(q.p, c.p)) < rule.apart)) continue;
         kept.push(c);
-        const R = stream(hash(seed, 23, ri, c.key)), r = (c.r ?? rng(rule.r, R)) * c.s * (rule.rScale ?? 1);
-        clump(R, F.cards, c.p, r, { ...rule, count: Math.max(1, Math.round((c.o.count ?? rule.count) * (c.o.byS ? c.s : 1))), size: rule.size * (c.o.sizeBy ? Math.min(1.1, c.s + 0.1) : 1) * (c.o.size ?? 1) }, cr);
-        if (rule.backing !== false && c.o.backing !== false) backing(R, F.cards, c.p, r, rule, cr);
+        const R = stream(hash(seed, 23, ri, c.key)), r = (c.r ?? rng(rule.r, R)) * c.s * (rule.rScale ?? 1) * lerp(0.55, 1, share);          // (a young twig's clump: smaller and fewer leaves, filling out as it grows)
+        clump(R, F.cards, c.p, r, { ...rule, count: Math.max(1, Math.round((c.o.count ?? rule.count) * (c.o.byS ? c.s : 1) * lerp(0.35, 1, share))), size: rule.size * (c.o.sizeBy ? Math.min(1.1, c.s + 0.1) : 1) * (c.o.size ?? 1) }, cr);
+        if (rule.backing !== false && c.o.backing !== false && share > 0.3) backing(R, F.cards, c.p, r, { ...rule, backSize: (rule.backSize ?? 2.1) * lerp(0.5, 1, smooth(0.3, 1, share)) }, cr);          // (a young crown is open: no dark layer behind its first clumps)
         F.centres.push({ p: c.p, r, rule, cr, key: c.key, host: c.host || null });
       }
     } else if (rule.type === 'heart') {       // the shaded heart of the crown, so the sky only shows through at the ragged edge
-      const cr = crown;
-      for (let i = 0; i < rule.n; i++) {
-        const a = i * GOLDEN, c = [cr.c[0] + Math.cos(a) * cr.r[0] * 0.28, cr.c[1] + (i / Math.max(1, rule.n - 1) - 0.5) * cr.r[1] * 0.9, cr.c[2] + Math.sin(a) * cr.r[2] * 0.28];
+      const cr = crown, n = Math.round(rule.n * smooth(0.6, 0.95, share));          // (a young crown is open: no shaded heart until it fills out, and its limbs reach where the heart is)
+      for (let i = 0; i < n; i++) {
+        const a = i * GOLDEN, c = [cr.c[0] + Math.cos(a) * cr.r[0] * 0.28, cr.c[1] + (i / Math.max(1, n - 1) - 0.5) * cr.r[1] * 0.9, cr.c[2] + Math.sin(a) * cr.r[2] * 0.28];
         let right = norm([Math.cos(a + 1.3), R0.range(-0.3, 0.3), Math.sin(a + 1.3)]); const up = norm([R0.range(-0.3, 0.3), 1, R0.range(-0.3, 0.3)]);
         right = norm(mad(right, up, -dot(right, up)));
         F.cards.push({ c, r: right, u: up, w: cr.r[0] * (rule.w ?? 0.62), h: cr.r[1] * (rule.h ?? 0.58), cell: rule.cell, clump: c, col: [R0.range(-1, 1), R0.range(-1, 1)], order: 0.05 * R0(), cup: 0.2, ao: rule.ao ?? 0.62, flutter: 0.3, phase: R0() });
@@ -432,7 +515,7 @@ function growFoliage(recipe, seed, g, ax) {
       for (const A of on(rule.on)) F.fronds.push({ ax: A, cell: rule.cell, width: rng(rule.width, A.R) * (0.45 + 0.55 * A.cg), fold: rule.fold ?? 0.25, order: A.order, roll: A.R.range(-1, 1) * (rule.roll ?? 0.15), gloss: rule.gloss ?? 0, col: [A.R.range(-1, 1), A.R.range(-1, 1)], curl: rule.curl ?? 0, leaf: rule.leaf, from: rule.from ?? 0, solid: !!rule.solid });
     } else if (rule.type === 'leaves') {      // single leaves up an axis, each a card from its stalk
       for (const A of on(rule.on)) {
-        const R = stream(hash(seed, 29, ri, A.id)), n = Math.round(rng(rule.n, R) * share), a0 = R.range(0, TAU);
+        const R = stream(hash(seed, 29, ri, A.id)), n0 = rng(rule.n, R), n = Math.max(Math.min(2, Math.round(n0)), Math.round(n0 * share)), a0 = R.range(0, TAU);          // (STARTING: at least its first two leaves)
         for (let k = 0; k < n; k++) {
           const f = (k + 0.5) / n, t = lerp(rule.t[0], rule.t[1], f), az = rule.arrange === 'opposite' ? a0 + Math.floor(k / 2) * 1.9 + (k % 2) * Math.PI : a0 + k * GOLDEN;
           const el = rng(rule.el ?? [0.2, 0.6], R), d = dirOn(A, t), s = sideOf(d), b = cross(d, s);
@@ -494,6 +577,7 @@ function growFoliage(recipe, seed, g, ax) {
       }
     }
   });
+  sprouts(recipe, seed, g, ax, F);
   return F;
 }
 // a crown's outline as a share of its widest, at f from its foot (0) to its tip (1)
@@ -801,6 +885,7 @@ function emitCone(geo, c, leaf) {
 // the same at any cost (FLORA 6: the Map tier drew every leaf mass green, so a magnolia was all leaves at a low budget
 // and all flowers from about a thousand triangles up).
 function leafShare(recipe, F) {
+  if (!F.cards.some((c) => c.blossom) && !(F.blooms && F.blooms.length)) return 1;          // (a tree too young to flower is in full leaf, not a tenth of it: FLORA GROW)
   return recipe.flowers && !Array.isArray(recipe.flowers) && recipe.flowers.leaves != null ? lerp(recipe.flowers.leaves, 1, clamp((F.bloom ?? 1) - 1, 0, 1)) : 1;
 }
 // Everything drawn at detail d (0..1). Counting only, when geo.counting.
@@ -832,7 +917,9 @@ function emitAll(geo, sk, d, uv) {
     const even = (k, cap) => (kept[k] > 0 ? clamp(Math.sqrt(all[k] / kept[k]), 1, cap) : 1) * sk.leafBoost;
     growLeaf = even(0, BLOSSOM_GROW.leaf); growBloom = even(1, BLOSSOM_GROW.bloom);
   }
-  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06) continue; if (!c.blossom && inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; emitCard(geo, c, crown, inBlossom ? (c.blossom ? growBloom : growLeaf) : c.order <= 0.06 ? Math.min(1.12, grow) : c.spray ? growSpray : grow, c.order < cupShare * 1.15 && (c.cup ?? 0) !== 0, uv, leaf); }
+  // (a young tree with only a few leaf clumps keeps at least eight cards at every tier, or its first limbs stand bare: FLORA GROW)
+  const cardsFrom = sk.g < 1 && F.cards.length > 0 ? F.cards.map((c) => c.order).sort((a, b) => a - b)[Math.min(F.cards.length, 8) - 1] : 0;
+  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06 && c.order > cardsFrom) continue; if (!c.blossom && inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; emitCard(geo, c, crown, inBlossom ? (c.blossom ? growBloom : growLeaf) : c.order <= 0.06 ? Math.min(1.12, grow) : c.spray ? growSpray : grow, c.order < cupShare * 1.15 && (c.cup ?? 0) !== 0, uv, leaf); }
   geo.part('cards');
   const keepSprays = lerp(low ? 0.85 : 0.3, 1, smooth(0, 0.55, d)), spraySegs = lerp(1, 3, smooth(0.3, 0.95, d));
   for (const s of F.sprays) { if (s.order >= keepSprays) continue; emitSpray(geo, s, crown, clamp(step(spraySegs, s.phase), 1, 3), lerp(1.45, 1, smooth(0.2, 0.8, d)), uv, leaf); }
@@ -887,8 +974,10 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
   const socks = recipe.flowers ? [].concat(recipe.flowers) : [], H = recipe.height || 1, leafMasses = F.centres.slice();
   socks.forEach((sock, si) => {
     const stage = bloom ?? sock.stage ?? 1; F.bloom = stage;
-    if (!sock || !sock.flower || g < (sock.from ?? 0.6) || stage >= 1.95) return;          // (flowering over: the plant in leaf only)
-    const fl = flowerOf(sock.flower), R = stream(hash(seed, 101, si)), k = (sock.size ?? 1), f = k === 1 ? fl : { ...fl, size: fl.size * k };
+    if (!sock || !sock.flower || g < (sock.from ?? 0.6)) return;
+    const fl = flowerOf(sock.flower), R = stream(hash(seed, 101, si)), k = (sock.size ?? 1), f = k === 1 ? fl : { ...fl, size: fl.size * k }, cloud = sock.as ? sock.as === 'cloud' : f.size < H * 0.03;
+    if (cloud && stage >= 1.95) return;          // (blossom over: the tree in leaf only; a flower of its own size leaves its seed head, FLORA GROW)
+    const firstYear = smooth(sock.from ?? 0.6, Math.min(1, (sock.from ?? 0.6) + 0.18), g);          // (a plant's first flowering: a few heads, more each year, not all at once)
     let ends = ax.all.filter((A) => A.tag !== '_twig' || !sock.on).filter((A) => (sock.on ? sock.on.includes(A.tag) : A.rule.tube !== false && !ax.all.some((B) => B.parent === A)));
     if (!ax.all.some((A) => A.rule.tube !== false)) {          // no stems at all (a grass tuft): it sends up its own flower stalks
       const n = sock.stalks ?? 5, wood = { bark: 'fibre', a: '#4f7a34', b: '#8fb058' }; ends = [];
@@ -897,14 +986,16 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
     }
     const cc = crown && crown.c ? crown.c : [0, H * 0.5, 0], cr = crown && crown.r ? crown : { c: cc, r: [H * 0.4, H * 0.4, H * 0.4] };
     const massAt = (p) => { let best = null; for (const c of leafMasses) if (c.r && len(sub(c.p, p)) < c.r * 0.7 && (!best || c.r > best.r)) best = c; return best; };
-    const picked = (A) => { const tip = A.pts[A.pts.length - 1], o = (hash(A.id, 107, si) >>> 0) / 4294967296; return o < (sock.share ?? 1) && !(sock.where === 'top' && tip[1] < H * 0.62) && !(sock.where === 'outer' && crown && len(inCrown(tip, crown)) < 0.7); };
+    const picked = (A) => { const tip = A.pts[A.pts.length - 1], o = (hash(A.id, 107, si) >>> 0) / 4294967296; return o < (sock.share ?? 1) * lerp(0.25, 1, firstYear) && !(sock.where === 'top' && tip[1] < H * 0.62) && !(sock.where === 'outer' && crown && len(inCrown(tip, crown)) < 0.7); };
     // BLOSSOM BY THE CARDFUL. Where the flower is small on its plant (a cherry's on a cherry tree, any flower in a socket
     // on an oak) it is drawn as the leaf masses are: lumps of cards, each card a painted bunch of many flowers, at the tip
     // of every chosen twig and back along it, standing out at the surface of any leaf mass it grows in. So a tree in
     // blossom is a cloud of it, seen from across a field, in the plant's own draw call, thinned by the detail like leaves.
-    if (sock.as ? sock.as === 'cloud' : f.size < H * 0.03) {
-      const C = f.colours, ring = f.shape === 'ring', puff = (sock.puff ?? 0.05) * H, open = stage < 0.4 ? 0.55 : clamp(2 - stage, 0, 1);
-      const rule = { type: 'blossom', count: Math.max(2, Math.round((sock.count ?? 5) * open)), size: (sock.card ?? 0.075) * H, q: [0.25, 0.5], cells: [ring ? 'corymb' : 'blossom'], leaf: { a: stage < 0.4 ? mixH(C.base, C.back, 0.35) : C.base, b: C.tip, c: ring ? C.centre2 : C.centre2, mute: 0 }, flat: 0.9, turn: 0.4, cup: 0.12, twigs: false };
+    if (cloud) {
+      // (the season with no step: buds are few small cards, green-tinged, swelling and whitening as they open; then the
+      // blossom thins as the petals fall, and the leaves come: FLORA GROW)
+      const C = f.colours, ring = f.shape === 'ring', puff = (sock.puff ?? 0.05) * H, bud = 1 - smooth(0, 0.9, stage), open = stage < 1 ? lerp(0.4, 1, 1 - bud) : clamp(2 - stage, 0, 1);
+      const rule = { type: 'blossom', count: Math.max(stage > 1.7 ? 1 : 2, Math.round((sock.count ?? 5) * open)), size: (sock.card ?? 0.075) * H * lerp(1, 0.55, bud) * (stage > 1 ? lerp(1, 0.75, clamp(stage - 1, 0, 1)) : 1), q: [0.25, 0.5], cells: [ring ? 'corymb' : 'blossom'], leaf: { a: mixH(C.base, C.back, 0.55 * bud), b: mixH(C.tip, mixH(C.base, C.back, 0.4), 0.7 * bud), c: ring ? C.centre2 : C.centre2, mute: 0 }, flat: 0.9, turn: 0.4, cup: 0.12, twigs: false };
       for (const A of ends) {
         if (!picked(A)) continue;
         const Rq = stream(hash(seed, 127, A.id, si)), n = sock.along ?? 2;
@@ -1013,8 +1104,8 @@ export function flowerCheck(recipe, seed = 1, bloom) {
 }
 function skeleton(recipe, seed, growth, bloom) {
   const g = clamp(growth, 0.02, 1), ax = growAxes(recipe, seed, g), F = growFoliage(recipe, seed, g, ax);
-  finishCrown(recipe, seed, ax, F);
-  let crown = recipe.crown ? { ...recipe.crown } : null;
+  finishCrown(recipe, seed, ax, F, g);
+  let crown = recipe.crown ? youngCrown(recipe.crown, reachOf(recipe, g), ax) : null;
   if (!crown) {          // no crown given: the box round the leaves
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], see = (p) => { for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); } };
     for (const c of F.cards) see(c.c);
@@ -1023,11 +1114,11 @@ function skeleton(recipe, seed, growth, bloom) {
     crown = { c: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], r: [Math.max(0.2, (hi[0] - lo[0]) * 0.55), Math.max(0.2, (hi[1] - lo[1]) * 0.55), Math.max(0.2, (hi[2] - lo[2]) * 0.55)] };
   }
   // size: a seedling is small; no two grown plants quite the same height
-  const R = stream(hash(seed, 3)), vary = 1 + R.range(-1, 1) * (recipe.vary ?? 0.12), size = vary * lerp(recipe.seedling ?? 0.06, 1, Math.pow(smooth(0, 1, g), 0.9));
+  const R = stream(hash(seed, 3)), vary = 1 + R.range(-1, 1) * (recipe.vary ?? 0.12), size = vary * sizeShare(recipe, g);
   growBlooms(recipe, seed, g, ax, F, crown, bloom);
   // (for the wind's chain: the plant's bendiness, its wood, and which leaf mass is where)
   const tubes = ax.all.filter((A) => A.rule.tube !== false);
-  return { recipe, ax, F, crown, size, g, seed, leafBoost: Math.min(2.6, Math.pow(size / vary, -0.4)),          // (a young plant's leaves are not as small as it is)
+  return { recipe, ax, F, crown, size, g, seed, leafBoost: Math.min(isWoody(recipe) ? 1.6 : 2.6, Math.pow(size / vary, -0.4)),          // (FLORA GROW: a sapling's clumps no bigger than that, or it is a ball on a stick)          // (a young plant's leaves are not as small as it is)
     windK: recipe.wind?.sway ?? 1, tubes, trunks: tubes.filter((A) => !(A.parent && A.parent.pts)), centreOf: new Map(F.centres.map((c) => [c.p, c])) };
 }
 
@@ -1048,8 +1139,8 @@ const ANY_UV = new Proxy({}, { get: () => [0, 0, 1, 1] });          // (counting
 // move there in the wind (the difference in lean, as a share of what the wood leans there). Both near nothing means no
 // joint can open. In a strong wind (a lean of a quarter, stems swaying a tenth): { joints, gap (metres, the worst), drift
 // (metres the two part, the worst), worst: what they were, gaps: the five worst gaps }
-export function windJoints(recipe, seed = 1, quality = 'normal') {
-  const sk = skeleton(recipe, seed, 1), geo = new Geo(false); geo.S = sk.size; geo.sk = sk; geo.track = new Map();
+export function windJoints(recipe, seed = 1, quality = 'normal', growth = 1, bloom) {          // (growth, bloom: at any age and stage, FLORA GROW)
+  const sk = skeleton(recipe, seed, growth, bloom), geo = new Geo(false); geo.S = sk.size; geo.sk = sk; geo.track = new Map();
   emitAll(geo, sk, TIERS[quality] ?? quality, ANY_UV);
   const S = sk.size, P = geo.pos, bw = geo.bw, gaps = []; let joints = 0, gap = 0, drift = 0, worst = null;
   for (const [N, verts] of geo.track) {
@@ -1270,6 +1361,7 @@ export function cellsOf(recipe) {
   const out = new Set();
   for (const f of recipe.foliage || []) for (const c of [...(f.cells || []), f.cell, f.coreCell, f.back && f.back.cell, f.type === 'clumps' && f.backing !== false ? f.backCell || 'dense' : null, f.type === 'flower' ? f.petalCell || 'cone' : null, f.type === 'flower' ? f.discCell || 'head' : null]) if (c) out.add(c);
   if ((recipe.foliage || []).some((f) => f.type === 'tiers') || (recipe.map && recipe.map.stars)) out.add('sprigs');
+  const sp = sproutOf(recipe); if (sp) out.add(sp.cell || 'sprouts');          // (a woody seedling's first leaves)
   if (recipe.flowers) for (const c of FLOWER_CELLS) out.add(c);          // (the flower socket's pictures)          // (the Map tier of a conifer in tiers)
   return [...out];
 }

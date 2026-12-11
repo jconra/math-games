@@ -50,6 +50,7 @@ export const CELLS = {
   lance:     { w: 128, h: 256, anchor: 'b', what: 'A plain lance-shaped leaf' },
   spiny:     { w: 128, h: 256, anchor: 'b', what: 'A thistle leaf: jagged lobes, each ending in a spine' },
   feather:   { w: 128, h: 256, anchor: 'b', what: 'A feathery leaf cut into fine threads (yarrow)' },
+  sprouts:   { w: 320, h: 128, anchor: 'b', what: 'Single tree and shrub leaves on their stalks, five to the cell (oak, oval, triangle, round, toothed): a seedling\'s first leaves, one at a time' },
   // fronds: the rib runs left to right through the middle
   cycad:     { w: 1024, h: 256, anchor: 'l', what: 'A cycad frond: stiff narrow leaflets like a comb' },
   palm:      { w: 1024, h: 256, anchor: 'l', what: 'A palm frond: long leaflets that sweep toward the tip' },
@@ -63,6 +64,8 @@ export const CELLS = {
   weed:       { w: 384, h: 192, anchor: 'b', what: 'A low weed: broad curly leaves from one root' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
+// the columns of the `sprouts` cell, left to right (a leaf's `sub` picks one)
+export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth'];
 const SIZES = [[1024, 1024], [2048, 1024], [2048, 2048], [4096, 2048], [4096, 4096]];
 // Pack the named pictures (all of them if none are named) into the smallest atlas that holds them: tallest first, each
 // into the first shelf with room. `scale` 1 is full size; 0.5 halves every picture (a quarter of the memory).
@@ -75,8 +78,12 @@ export function packCells(names = CELL_NAMES, scale = 1) {
     for (const n of list) {
       const c = CELLS[n];
       let s = shelves.find((q) => q.h >= c.h && q.x + c.w <= W);
+      if (!s && top + c.h > H) {          // (no room for another shelf: under a shorter picture in a tall shelf, if one leaves the room; FLORA GROW)
+        const slot = Object.values(at).find((q) => !q.under && q.w >= c.w && q.shelf.h - (Math.ceil(q.h / 64) * 64) >= c.h);
+        if (slot) { slot.under = true; at[n] = { x: slot.x, y: slot.y + Math.ceil(slot.h / 64) * 64, w: c.w, h: c.h, shelf: { h: 0 } }; continue; }
+      }
       if (!s) { s = { y: top, h: c.h, x: 0 }; top += c.h; if (top > H || c.w > W) { ok = false; break; } shelves.push(s); }
-      at[n] = { x: s.x, y: s.y, w: c.w, h: c.h }; s.x += c.w;
+      at[n] = { x: s.x, y: s.y, w: c.w, h: c.h, shelf: s }; s.x += c.w;
     }
     if (!ok) continue;
     const px = {}, uv = {}, w = Math.round(W * scale), h = Math.round(H * scale), inset = 1.5;

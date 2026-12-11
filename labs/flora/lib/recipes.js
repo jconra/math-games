@@ -76,7 +76,7 @@ const bush = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees and bu
   flowers: { flower: o.flower, on: ['twig', 'fork', 'stem'], share: o.share ?? 0.5, where: o.where || 'all', per: o.per ?? 2, bunch: o.bunch ?? 0.8, out: 1.0, stemWood: GREEN } });
 // a small tree in blossom: a short trunk, rising limbs, many long thin twigs, and blossom by the cardful on every one of
 // them (or, for a big flower like a magnolia's, the flowers themselves); few leaves while it flowers, small and fresh
-const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees and bushes', height: o.height, wood: o.wood, leaf: o.leaf,
+const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees and bushes', height: o.height, wood: o.wood, leaf: o.leaf, girth: 2.0, sprout: o.sprout || { col: 1, len: 0.08 },          // (FLORA GROW: a young fruit tree is a thin whip, its first leaves oval ones)
   crown: { c: [0, o.height * (o.crownY ?? 0.62), 0], r: [o.height * 0.5 * (o.spread ?? 1), o.height * (o.crownH ?? 0.34), o.height * 0.5 * (o.spread ?? 1)] },          // (FLORA 6: broad and spreading, wider than tall, on a clear thick trunk that holds the crown above head height)
   axes: [
     { tag: 'trunk', len: o.height * (o.trunk ?? 0.34), r0: o.height * 0.034, r1: o.height * 0.025, flare: 1.7, segs: 4, strength: 0.25, wander: 0.08, lean: [0, 0.12] },
@@ -301,7 +301,7 @@ export const RECIPES = [
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'twig', t: 0.5, prob: 0.4, s: 0.85 }], apart: 0.085, twigWood: { bark: 'fibre', a: '#5a5148', b: '#8f8576' },
       r: [0.1, 0.16], count: 9, size: 0.24, spray: true, flat: 0.8, upBias: 0.35, cells: ['sage'], backCell: 'sage', backSize: 1.9, backAo: 0.38 }] },          // (spray: each sprig's own painted stalk at its twig's end, the sprig reaching out from it; they were turned any way, so the stalks stuck out into the air)
-  { id: 'saguaro', label: 'Saguaro cactus', family: 'Desert', height: 9.2, seedling: 0.08, map: { stems: true },
+  { id: 'saguaro', label: 'Saguaro cactus', family: 'Desert', height: 9.2, seedling: 0.012, girth: 0.35, map: { stems: true },
     // a tall ribbed column with a rounded top, a few arms that leave level and turn straight up, spines down every rib
     wood: { bark: 'cactus', a: '#5b7650', b: '#e3dab6' },
     leaf: { a: '#3b2a14', b: '#f0c83a', c: '#f6f1dc' },
