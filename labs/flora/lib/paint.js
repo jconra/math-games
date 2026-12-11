@@ -8,7 +8,7 @@
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
 import { mulberry32 } from './rng.js?v=12';
-import { CELL_NAMES, BARK, BARKS, packCells } from './cells.js?v=12';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES } from './cells.js?v=12';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -495,10 +495,10 @@ function fernPaint(g, rand, w, h, low) {
 // Pointed blades from one root at the bottom middle, fanned and arching, the back ones darker, every blade dark at the
 // root and light at the tip. Seed stems and flowers carry the third colour.
 function tuftPaint(g, rand, w, h, o) {
-  const { blades, lo, hi, fan = 0.55, width = 7, droop = 0.35, yel = [0.25, 0.6], seeds = 0, stalks = 0, bent = 0, dry = 0.16, low = false } = o;
+  const { blades, lo, hi, fan = 0.55, width = 7, droop = 0.35, yel = [0.25, 0.6], seeds = 0, stalks = 0, bent = 0, dry = 0.16, thatchShare = 0.22, low = false } = o;
   const k = w / 384, rootY = h * 0.992, items = [], reach = w * 0.33;          // the feet stand right across a patch two thirds of the card wide
   const count = Math.round(blades * (low ? 0.32 : 0.5));
-  for (let i = 0; i < count + Math.round(count * 0.22); i++) {
+  for (let i = 0; i < count + Math.round(count * thatchShare); i++) {
     const thatch = i >= count;          // short dead blades splayed low round the foot
     const x0 = w / 2 + (rand() + rand() - 1) * reach * (thatch ? 1.1 : 1), side = (x0 - w / 2) / reach;
     const a = thatch ? (side >= 0 ? 1 : -1) * (0.9 + rand() * 0.55) : (rand() + rand() + rand() - 1.5) / 1.5 * fan * 1.25 + side * fan * 0.6;
@@ -771,6 +771,16 @@ function longLeafPaint(g, rand, w, h, low, o) {
     g.strokeStyle = enc(0.85, 1, 0, 0.95); g.lineWidth = 1.6; g.beginPath(); g.moveTo(len * 0.985, 0); g.lineTo(len * 1.02, 0); g.stroke(); }
   g.restore();
 }
+// A seedling's first leaves, one to a column (SPROUT_SHAPES, left to right), each from its stalk at the bottom edge, so a
+// young tree or shrub carries single leaves of its own shape before it has twigs for clumps of them (FLORA GROW)
+function sproutsPaint(g, rand, w, h, low) {
+  const n = SPROUT_SHAPES.length, cw = w / n;
+  SPROUT_SHAPES.forEach((shape, i) => {
+    const x = cw * (i + 0.5), stalk = h * (shape === 'round' ? 0.2 : 0.1), len = h * 0.97 - stalk, wid = cw * ({ oak: 0.78, oval: 0.72, delta: 0.86, round: 0.9, narrow: 0.4, tooth: 0.66 }[shape]);
+    g.strokeStyle = enc(0.46, 0.5); g.lineWidth = cw * 0.05; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, h * 0.995); g.lineTo(x, h * 0.99 - stalk); g.stroke();
+    drawLeaf(g, rand, x, h * 0.99 - stalk * 0.9, -Math.PI / 2, len, wid, shape, 0.46, 0.34, low);
+  });
+}
 // a leaf cut into fine threads: a rib, short side ribs in pairs, hairs off each (yarrow)
 function featherPaint(g, rand, w, h, low) {
   const x = w / 2, y0 = h * 0.99, y1 = h * 0.03, n = low ? 12 : 22; g.lineCap = 'round';
@@ -951,6 +961,7 @@ const PAINTERS = {
   strap: (g, r, w, h, low) => longLeafPaint(g, r, w, h, low, { shape: 'strap', line: true, lum: 0.54, yel: 0.4, wide: 0.7 }),
   lance: (g, r, w, h, low) => longLeafPaint(g, r, w, h, low, { shape: 'lance', lum: 0.54, yel: 0.4, wide: 0.86 }),
   spiny: (g, r, w, h, low) => longLeafPaint(g, r, w, h, low, { shape: 'thistle', spines: true, lum: 0.5, yel: 0.35, wide: 0.82 }),
+  sprouts: sproutsPaint,
   // (the leaf clumps' numbers are The Golden Line's: oak A and B, beech, poplar, the two bushes, the dense mass)
   oak: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oak', leaf: 0.118, aspect: 0.62, count: 235, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.32, low }),
   oak2: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oak', leaf: 0.112, aspect: 0.6, count: 175, blobs: 7, spread: 0.27, blobR: 0.12, yellowBias: 0.46, low }),
@@ -965,6 +976,7 @@ const PAINTERS = {
   pine: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0), pine2: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 1), ponderosa: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0, true),
   birch: birchPaint, bracken: brackenPaint, scale: scalePaint, sage: sagePaint, heart: heartPaint, whorl: whorlPaint, bloom: bloomPaint, head: headPaint, cone: conePaint,
   cycad: cycadPaint, palm: palmPaint, fern: fernPaint, weed: weedPaint, sprigs: sprigsPaint, petals: petalsPaint,
+  shoots: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 18, lo: 0.5, hi: 0.97, fan: 0.3, width: 6, droop: 0.12, yel: [0.12, 0.35], dry: 0, thatchShare: 0, low }),          // (a young grass: a few green blades, no seed, no thatch: FLORA GROW)
   tuftShort: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 95, lo: 0.42, hi: 0.93, fan: 0.62, width: 8, droop: 0.3, yel: [0.25, 0.55], low }),
   tuftTall: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 80, lo: 0.4, hi: 0.96, fan: 0.42, width: 7, droop: 0.5, yel: [0.2, 0.5], low }),
   tuftDry: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 70, lo: 0.35, hi: 0.93, fan: 0.48, width: 6, droop: 0.55, yel: [0.7, 1], bent: 0.22, seeds: 3, low }),

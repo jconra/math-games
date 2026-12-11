@@ -81,7 +81,7 @@ test('growth: a seedling is the same plant, smaller and simpler', () => {
   // the same plant: the trunk leans the same way at every age (its top stands over the same side of its foot)
   for (const id of ['birch', 'palm', 'oak']) {
     const lean = (g) => { const p = growPlant(RECIPE[id], { growth: g, seed: 5, detail: 0, ...quiet }); let top = 0; for (let i = 1; i < p.vertices; i++) if (p.position[i * 3 + 1] > p.position[top * 3 + 1]) top = i; return Math.atan2(p.position[top * 3 + 2], p.position[top * 3]); };
-    if (id !== 'oak') assert.ok(Math.abs(Math.sin(lean(0.3) - lean(1))) < 0.5, id + ' leans the same way young and grown');
+    if (id !== 'oak') assert.ok(Math.abs(Math.sin(lean(RECIPE[id].trunkLate ? 0.65 : 0.3) - lean(1))) < 0.5, id + ' leans the same way young and grown');          // (a palm has no trunk to lean until its fronds have grown: FLORA GROW)
   }
   // and growing never jumps: a small step in growth is a small step in height
   for (const id of ['oak', 'cycad', 'ponderosa', 'tuftTall', 'saguaro']) { let last = 0; for (let g = 0.05; g <= 1.0001; g += 0.05) { const h = growPlant(RECIPE[id], { growth: g, detail: 0.3, ...quiet }).height; assert.ok(h >= last * 0.97 && h - last < 0.2 * RECIPE[id].height, `${id} at ${g.toFixed(2)}: ${last.toFixed(2)} -> ${h.toFixed(2)}`); last = h; } }
@@ -254,7 +254,7 @@ test('head cards: a busy head is crossed cards at every tier; any head is a card
 test('blossom by the cardful: a tree in blossom is covered in blossom cards, few leaves; a socket on an oak shows; in leaf after', () => {
   const sk = (r, bloom) => growPlant(r, { detail: 1, bloom, light: false });
   for (const id of ['cherry', 'apple']) { const inBloom = sk(RECIPE[id], 1), after = sk(RECIPE[id], 2), bare = sk({ ...RECIPE[id], flowers: null }, 1);
-    assert.ok(inBloom.stats.cards > bare.stats.cards + 1000, `${id}: ${inBloom.stats.cards} cards in blossom, ${bare.stats.cards} of leaves`); assert.equal(after.stats.cards, bare.stats.cards, 'flowering over: the plant in leaf only'); }
+    assert.ok(inBloom.stats.cards > bare.stats.cards + 1000, `${id}: ${inBloom.stats.cards} cards in blossom, ${bare.stats.cards} of leaves`); if (RECIPE[id].flowers.fruit) assert.ok(after.stats.cards > bare.stats.cards && after.stats.cards < inBloom.stats.cards, 'flowering over: the plant in leaf, with its fruit (FLORA GROW)'); else assert.equal(after.stats.cards, bare.stats.cards, 'flowering over: the plant in leaf only'); }
   const oak = sk(RECIPE.oak, 1), oakFl = sk({ ...RECIPE.oak, flowers: { flower: 'apple', share: 0.6 } }, 1); assert.ok(oakFl.stats.cards > oak.stats.cards + 300, 'an oak with a socket: ' + (oakFl.stats.cards - oak.stats.cards) + ' blossom cards');
   const map = growPlant(RECIPE.cherry, { quality: 'map', light: false }); assert.ok(map.triangles <= 115, 'a cherry at the Map tier: ' + map.triangles);
 });
@@ -377,5 +377,27 @@ test('no tier or budget costs more than it did before FLORA LOD, nor more than a
   for (const [id, was] of Object.entries(before)) {
     ['gaming', 'normal', 'potato'].forEach((q, i) => { const n = growPlant(RECIPE[id], { ...quiet, quality: q }).triangles; assert.ok(n <= was[i] * 1.03, `${id} ${q}: ${n} triangles, was ${was[i]}`); });
     for (const t of [150, 300, 600, 1000, 2000, 4000]) { const p = growPlant(RECIPE[id], { ...quiet, triangles: t }), least = growPlant(RECIPE[id], { ...quiet, detail: 0 }).triangles; assert.ok(p.triangles <= Math.max(t * 1.05, least), `${id} at ${t}: ${p.triangles}`); }
+  }
+});
+
+test('growing up (FLORA GROW): a seedling has leaves, a young tree is a thin stem, and no age costs more than the grown plant at any tier', () => {
+  const tris = (r, g, quality) => growPlant(r, { growth: g, quality, ...quiet }).triangles;
+  for (const r of RECIPES) {
+    for (const q of ['potato', 'normal', 'gaming']) { const full = tris(r, 1, q); for (const g of [0.03, 0.12, 0.2, 0.35, 0.5, 0.75]) assert.ok(tris(r, g, q) <= full * (g > 0.2 ? 1.02 : 1), `${r.id} ${q} at ${g}: ${tris(r, g, q)} > grown ${full}`); }          // (strict to young; past that a budget wobbles by a few triangles, as it did before FLORA GROW)
+    const p = growPlant(r, { growth: 0.03, detail: 1, ...quiet });
+    assert.ok(p.stats.parts.foliage + p.stats.parts.cards + p.stats.parts.heads > 0 || r.id === 'saguaro', r.id + ': a seedling has leaves of some kind');
+  }
+  // a young tree is a whip: its stem is thin for its height, as a sapling's is, not a grown trunk shrunk down
+  const trunkAt = (id, g) => { const p = growPlant(RECIPE[id], { growth: g, detail: 1, ...quiet }); let r = 0; for (let i = 0; i < p.vertices; i++) if (p.wind[i * 4 + 3] >= 200 && p.position[i * 3 + 1] < p.height * 0.05) r = Math.max(r, Math.hypot(p.position[i * 3], p.position[i * 3 + 2])); return r / p.height; };
+  for (const id of ['oak', 'beech', 'cherry', 'hazel']) assert.ok(trunkAt(id, 0.2) < trunkAt(id, 1), `${id}: stem for its height young ${trunkAt(id, 0.2).toFixed(3)} vs grown ${trunkAt(id, 1).toFixed(3)}`);
+});
+
+test('the season (FLORA GROW): a flower is never a bare stalk when it is over, and no stage of it steps', () => {
+  for (const r of RECIPES.filter((r) => r.flowers && !r.hidden)) {
+    const at = (b) => growPlant(r, { bloom: b, quality: 'normal', ...quiet }).stats.parts.heads;
+    const cloud = ['cherry', 'apple', 'magnolia'].includes(r.id);
+    if (!cloud) assert.ok(at(2) > 0, r.id + ': something where its flowers were when over');
+    let last = at(0);
+    for (let b = 0.1; b <= 2.0001; b += 0.1) { const h = at(b); assert.ok(cloud || h === 0 || last === 0 || (h < last * 3 + 60 && h > last / 3 - 60), `${r.id} heads jump at ${b.toFixed(1)}: ${last} -> ${h}`); last = h; }
   }
 });

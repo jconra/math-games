@@ -217,7 +217,7 @@ const STEP_TINT = [new THREE.Color(1, 1, 1), new THREE.Color(0.75, 0.95, 1.5), n
 //   stand.on = false: every copy whole (to compare);  stand.force = 0 | 1 | 2: every copy at that step;  stand.tint: steps in colour
 class Stand {
   constructor(flora, id, count, opts = {}) {
-    const seed = opts.seed ?? 1, gN = flora.geometry(id, { quality: opts.quality || 'normal', seed }), gM = flora.geometry(id, { quality: opts.simple || 'potato', seed });
+    const seed = opts.seed ?? 1, vary = opts.vary ?? 0, gN = flora.geometry(id, { quality: opts.quality || 'normal', seed, vary }), gM = flora.geometry(id, { quality: opts.simple || 'potato', seed, vary });          // (vary 0: every copy gets its own shade from its tint below, not the one shade baked into the shared plant twice: FLORA GROW)
     this.flora = flora; this.count = count; this.plant = gN.userData.plant; this.H = this.plant.height; this.steps = opts.steps || [4.5, 11, 30];
     this.on = true; this.force = null; this.tint = false; this.stats = { whole: 0, simple: 0, standIn: 0, gone: 0, triangles: 0 };
     const tinted = (mesh, k) => { mesh.onBeforeRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(this.tint ? STEP_TINT[k] : WHITE); mat.uniformsNeedUpdate = true; }; mesh.onAfterRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(WHITE); mat.uniformsNeedUpdate = true; }; };
@@ -235,7 +235,7 @@ class Stand {
     _M.compose(_P.set(x, y, z), _Q.setFromAxisAngle(_Y, turn), _S.set(size, size, size)); this.M.set(_M.elements, i * 16);
     this.P[i * 4] = x; this.P[i * 4 + 1] = y; this.P[i * 4 + 2] = z; this.P[i * 4 + 3] = size;
     const h = (n) => { const v = Math.sin((tint + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
-    this.V[i * 3] = (h(1) - 0.5) * 0.3; this.V[i * 3 + 1] = (h(2) - 0.5) * 0.3; this.V[i * 3 + 2] = h(3) * h(3);
+    this.V[i * 3] = (h(1) - 0.5) * 0.3; this.V[i * 3 + 1] = (h(2) - 0.5) * 0.3; this.V[i * 3 + 2] = (h(3) - 0.5) * 0.6;          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW)
     if (this.shadow) this.shadow.setMatrixAt(i, _M.compose(_P.set(x, y, z), _ID, _S.set(size, 1, size)));
   }
   placed() { if (this.shadow) this.shadow.instanceMatrix.needsUpdate = true; this._at = null; }
@@ -339,7 +339,7 @@ export class Flora {
     return bloom;
   }
   _field(id, count, opts = {}) {
-    const g = this.geometry(id, opts), mesh = new THREE.InstancedMesh(g, this.material, count), vary = new Float32Array(count * 4);
+    const g = this.geometry(id, { ...opts, vary: opts.vary ?? 0 }), mesh = new THREE.InstancedMesh(g, this.material, count), vary = new Float32Array(count * 4);          // (the copies' shades come from their tints, not baked into the one shared plant: FLORA GROW)
     g.setAttribute('aVary', new THREE.InstancedBufferAttribute(vary, 4));
     mesh.userData.plant = g.userData.plant; mesh.frustumCulled = false;
     const sh = opts.shadow !== false ? this.shadowOf(g, count) : null; if (sh) { sh.frustumCulled = false; mesh.userData.shadow = sh; }
@@ -348,7 +348,7 @@ export class Flora {
     mesh.place = (i, x, y, z, turn = 0, size = 1, tint = Math.random()) => {
       mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, turn), S.set(size, size, size)));
       const h = (n) => { const v = Math.sin((tint + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
-      vary[i * 4] = (h(1) - 0.5) * 0.56; vary[i * 4 + 1] = (h(2) - 0.5) * 0.44; vary[i * 4 + 2] = h(3) * h(3); vary[i * 4 + 3] = 0;
+      vary[i * 4] = (h(1) - 0.5) * 0.56; vary[i * 4 + 1] = (h(2) - 0.5) * 0.44; vary[i * 4 + 2] = (h(3) - 0.5) * 0.6; vary[i * 4 + 3] = 0;          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW)
       if (sh) sh.setMatrixAt(i, M.compose(P.set(x, y, z), ID, S.set(size, 1, size)));
     };
     mesh.placed = () => { mesh.instanceMatrix.needsUpdate = true; g.attributes.aVary.needsUpdate = true; if (sh) sh.instanceMatrix.needsUpdate = true; };
