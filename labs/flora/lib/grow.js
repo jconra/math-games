@@ -21,7 +21,7 @@
 import { hash, stream } from './rng.js?v=9';
 import { BARK_SPAN, barkIndex, packCells } from './cells.js?v=9';
 import { skyField } from './light.js?v=9';
-import { flowerOf, carry, emitHead, FLOWER_CELLS } from './flower.js?v=9';
+import { flowerOf, carry, emitHead, FLOWER_CELLS, SHADE } from './flower.js?v=9';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -64,9 +64,10 @@ class Geo {
     if (!counting) { this.pos = []; this.nor = []; this.uv = []; this.a = []; this.b = []; this.c = []; this.w = []; this.idx = []; this.mode = []; this.cc = []; this.cf = []; }
   }
   // p: position (before the plant's scale); n: normal; A/B/C: colours as bytes; ao, outer, root 0..1; flutter, phase 0..1;
-  // bark: 1 for wood; mode: 0 lit already, 1 a leaf to be shaded by the sky it sees, 2 wood (shaded the same way)
+  // bark: 1 for wood; mode: 0 lit already, 1 a leaf to be shaded by the sky it sees, 2 wood (shaded the same way), 3 a crown card, 4 a flower head (as 1, with little light through)
   vert(p, n, u, v, A, B, C, ao, outer, root, flutter, phase, bark, mode) {
     if (this.counting) return this.n++;
+    if (mode === 4) outer *= SHADE.through;          // (mode 4: a flower head, shaded as a leaf by the sky it sees, but light hardly shines through it)
     const S = this.S;
     this.pos.push(p[0] * S, p[1] * S, p[2] * S); this.nor.push(n[0], n[1], n[2]); this.uv.push(u, v);
     // (a leaf card also carries its middle and the way it faces, so the shader can swing it to face the viewer when it would be seen edge-on)
@@ -763,7 +764,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
         const Rq = stream(hash(seed, 127, A.id, si)), n = sock.along ?? 2;
         for (let q = 0; q < n; q++) {
           const t = 1 - q * (sock.gap ?? 0.45) * Rq.range(0.7, 1.2), p0 = pointOn(A, Math.max(0.05, t)), m = massAt(p0);
-          let p = p0; if (m) { let out = norm(add(norm(sub(m.p, cc)), mul(unit(Rq), q ? 0.9 : 0.35))); p = [m.p[0] + out[0] * m.r * 0.95, m.p[1] + out[1] * m.r * 0.8, m.p[2] + out[2] * m.r * 0.95]; }
+          let p = p0; if (m) { let out = norm(add(norm(sub(m.p, cc)), mul(unit(Rq), q ? 0.9 : 0.35))); const deep = sock.deep ? Rq.range(1 - sock.deep, 1) : 1; p = [m.p[0] + out[0] * m.r * 0.95 * deep, m.p[1] + out[1] * m.r * 0.8 * deep, m.p[2] + out[2] * m.r * 0.95 * deep]; }          // (deep: blossom set in among the leaves as well as on them, so green shows between)
           const r = puff * Rq.range(0.8, 1.25) * (q ? 0.85 : 1), i0 = F.cards.length;
           clump(Rq, F.cards, p, r, rule, cr);
           let first = 2; for (let i = i0; i < F.cards.length; i++) { F.cards[i].blossom = true; F.cards[i].bright = sock.bright ?? 0.62; F.cards[i].col = [F.cards[i].col[0] * 0.5, F.cards[i].col[1] * 0.6]; first = Math.min(first, F.cards[i].order); }
@@ -866,6 +867,8 @@ function skeleton(recipe, seed, growth, bloom) {
 
 // For the tests and the lab: does every clump have wood to grow from, and every limb end its leaves?
 //   -> { clumps, floating (clumps with no wood within reach), bareTips (limb or twig ends with no clump), twigs (added to reach clumps) }
+// where a plant's flower heads are, in metres (for rigs that frame one head close): [{ p, d, size, stage }]
+export function headsOf(recipe, seed = 1, bloom) { const sk = skeleton(recipe, seed, 1, bloom); return sk.F.blooms.map((b) => ({ p: mul(b.p, sk.size), d: b.d, size: b.size * sk.size, stage: b.stage })); }
 export function crownCheck(recipe, seed = 1) {
   const sk = skeleton(recipe, seed, 1), tubes = sk.ax.all.filter((A) => A.rule.tube !== false), cs = sk.F.centres.filter((c) => !c.blossom);          // (the leaf masses; blossom lumps are the flower socket's)
   let floating = 0, bareTips = 0;
@@ -986,7 +989,7 @@ export function growPlant(recipe, opts = {}) {
         const v = norm([lerp(nx, out[1], L.mix), lerp(ny, out[2], L.mix), lerp(nz, out[3], L.mix)]);
         geo.nor[i * 3] = v[0]; geo.nor[i * 3 + 1] = v[1]; geo.nor[i * 3 + 2] = v[2];
         geo.a[i * 4 + 3] = geo.a[i * 4 + 3] * (1 - L.dark * shut);
-        geo.b[i * 4 + 3] = smooth(0.35, 0.9, out[0]) * 255;
+        geo.b[i * 4 + 3] = smooth(0.35, 0.9, out[0]) * 255 * (m === 4 ? SHADE.through : 1);
       }
     }
   }

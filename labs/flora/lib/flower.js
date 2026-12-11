@@ -38,13 +38,19 @@ const mixHex = (a, b, t) => { const p = hex(a), q = hex(b); return unhex([lerp(p
 const PIC = { ray: [0, 0], round: [1, 0], notch: [2, 0], point: [0, 1], stamens: [1, 1], sepal: [2, 1] };
 const PIC2 = { ruffle: [0, 0], spoon: [1, 0], lip: [2, 0], cupTop: [3, 0], roseTop: [0, 1], tepal: [1, 1], inner: [2, 1], pompomTop: [3, 1] };
 const picRect = (uv, name) => { const two = PIC2[name], rect = two ? uv.petals2 : uv.petals, [i, j] = two || PIC[name] || PIC.round, nx = two ? 4 : 3, w = (rect[2] - rect[0]) / nx, h = (rect[3] - rect[1]) / 2, m = 0.05; return [rect[0] + (i + m) * w, rect[1] + (j + m) * h, rect[0] + (i + 1 - m) * w, rect[1] + (j + 1 - m) * h]; };
-// whole heads from the side, six columns to the 'heads' cell: [column, top, bottom] (shares of the cell's height)
-const HEADS = { thistle: [0, 0, 1], lupine: [1, 0, 1], brush: [2, 0, 1], bells: [3, 0, 1], umbel: [4, 0, 0.5], bell: [4, 0.5, 1], ball: [5, 0, 0.5] };
-const headRect = (uv, name) => { const [i, t0, t1] = HEADS[name] || HEADS.ball, r = uv.heads, w = (r[2] - r[0]) / 6; return [r[0] + (i + 0.02) * w, lerp(r[1], r[3], t0 + 0.012), r[0] + (i + 0.98) * w, lerp(r[1], r[3], t1 - 0.012)]; };
+// whole heads from the side, seven columns to the 'heads' cell: [column, top, bottom] (shares of the cell's height)
+const HEADS = { thistle: [0, 0, 1], lupine: [1, 0, 1], brush: [2, 0, 1], bells: [3, 0, 1], umbel: [4, 0, 0.5], bell: [4, 0.5, 1], ball: [5, 0, 0.5], tuft: [6, 0, 0.5], bulb: [6, 0.5, 1] };
+const headRect = (uv, name) => { const [i, t0, t1] = HEADS[name] || HEADS.ball, r = uv.heads, w = (r[2] - r[0]) / 7; return [r[0] + (i + 0.02) * w, lerp(r[1], r[3], t0 + 0.012), r[0] + (i + 0.98) * w, lerp(r[1], r[3], t1 - 0.012)]; };
 export const FLOWER_CELLS = ['petals', 'petals2', 'heads', 'head', 'bloom', 'blossom', 'corymb'];
 // A head is MODELLED (petal by petal) only when it is big on its plant and the detail is high (the Gaming tier, close);
 // below this it is a card or two carrying a painted picture of the whole head. A flower with `card` is cards at every tier.
 export const MODELLED_FROM = 0.72;
+// NO GLOW: a head's shading is baked into its corners (a class default, so every flower has it). A real head is in its own
+// shade at its heart, at the foot of its petals and underneath, and light does not shine through it as through a thin
+// leaf: `heart` the light at a petal's foot (its tip is 1), `foot` at the bottom of a head drawn as crossed cards, `mouth`
+// at the open lower end of a hanging bell, `through` how much of a leaf's light-through a head keeps. (grow.js reads
+// `through` for every corner of a head, which it knows by its own kind, 4.)
+export const SHADE = { heart: 0.42, foot: 0.48, mouth: 0.62, through: 0.3 };
 
 // a head shape as layers of petals: how many, which picture, and the petal's profile (its angle from the flower's own
 // axis along each length of it: 0 straight up the axis, 1.57 flat out, more: bent back)
@@ -77,7 +83,7 @@ function petal(geo, c, D, S, U, a, o) {
     const th = o.prof[Math.min(m - 1, j)], thPrev = o.prof[Math.max(0, j - 1)], tm = (th + thPrev) / 2, inN = add(mul(D, Math.sin(tm)), mul(dir, -Math.cos(tm)));          // (the petal's inner face looks this way)
     if (j > 0) p = add(p, mul(add(mul(dir, Math.sin(thPrev)), mul(D, Math.cos(thPrev))), o.L / m));
     const rad = Math.hypot(...[0, 1, 2].map((q) => p[q] - c[q] - D[q] * ((p[0] - c[0]) * D[0] + (p[1] - c[1]) * D[1] + (p[2] - c[2]) * D[2]))), hw = o.joined ? Math.max(o.hw * 0.35, Math.PI * rad / o.n * 1.12) : o.hw, n = norm(add(add(mul(inN, 0.7), mul(D, 0.5)), mul(dir, 0.15))), row = [];
-    for (const k of across) { const q = add(mad(p, tan, k * hw), mul(inN, Math.abs(k) * o.cup * hw * Math.sin(Math.PI * (0.15 + 0.7 * j / m)))); row.push(geo.vert(q, n, lerp(o.rect[0], o.rect[2], k * 0.5 + 0.5), lerp(o.rect[3], o.rect[1], j / m), o.cols[0], o.cols[1], o.cols[2], 0.72 + 0.28 * j / m, 1, 0, 0.12 + 0.2 * j / m, o.phase, 0, 1)); }
+    for (const k of across) { const q = add(mad(p, tan, k * hw), mul(inN, Math.abs(k) * o.cup * hw * Math.sin(Math.PI * (0.15 + 0.7 * j / m)))); row.push(geo.vert(q, n, lerp(o.rect[0], o.rect[2], k * 0.5 + 0.5), lerp(o.rect[3], o.rect[1], j / m), o.cols[0], o.cols[1], o.cols[2], SHADE.heart + (1 - SHADE.heart) * Math.pow(j / m, 0.8), 1, 0, 0.12 + 0.2 * j / m, o.phase, 0, 4)); }
     rows.push(row);
   }
   for (let j = 0; j < m; j++) for (let k = 0; k + 1 < across.length; k++) { const q0 = rows[j][k], q1 = rows[j][k + 1], q2 = rows[j + 1][k + 1], q3 = rows[j + 1][k]; geo.tri(q0, q1, q2); geo.tri(q0, q2, q3); }
@@ -89,7 +95,7 @@ function crossed(geo, p, D, S, U, wide, tall, rect, cols, phase, n, turn, down) 
   for (let i = 0; i < n; i++) {
     const a = turn + i * Math.PI / n, r = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))), ids = [];
     if (n === 1) { geo.card = mad(p, D, tall * 0.5); geo.face = cross(r, D); }          // (a lone card swings to face the viewer when it would be seen edge-on)
-    for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) ids.push(geo.vert(add(mad(p, r, x * wide * 0.5), mul(D, y * tall)), norm(add(mul(r, x * 0.8), mul(D, down ? -0.5 : 0.6))), lerp(rect[0], rect[2], x * 0.5 + 0.5), lerp(rect[down ? 1 : 3], rect[down ? 3 : 1], y), cols[0], cols[1], cols[2], 0.8 + 0.2 * y, 1, 0, 0.1 + 0.15 * y, phase, 0, 1));
+    for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) ids.push(geo.vert(add(mad(p, r, x * wide * 0.5), mul(D, y * tall)), norm(add(mul(r, x * 0.8), mul(D, down ? -0.5 : 0.6))), lerp(rect[0], rect[2], x * 0.5 + 0.5), lerp(rect[down ? 1 : 3], rect[down ? 3 : 1], y), cols[0], cols[1], cols[2], down ? lerp(1, SHADE.mouth, y) : SHADE.foot + (1 - SHADE.foot) * Math.pow(y, 0.75), 1, 0, 0.1 + 0.15 * y, phase, 0, 4));
     geo.tri(ids[0], ids[1], ids[2]); geo.tri(ids[0], ids[2], ids[3]); geo.card = null;
   }
 }
@@ -97,9 +103,9 @@ function crossed(geo, p, D, S, U, wide, tall, rect, cols, phase, n, turn, down) 
 // triangles for it, so it still has a shape from the side); it swings to the viewer when seen edge-on
 function facing(geo, c, D, S, U, half, rect, cols, phase, cone) {
   const ids = []; geo.card = c; geo.face = D;
-  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ids.push(geo.vert(add(add(mad(c, S, x * half), mul(U, y * half)), mul(D, cone)), norm(add(D, mul(add(mul(S, x), mul(U, y)), 0.3))), lerp(rect[0], rect[2], x * 0.5 + 0.5), lerp(rect[1], rect[3], y * 0.5 + 0.5), cols[0], cols[1], cols[2], 1, 1, 0, 0.1, phase, 0, 1));
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ids.push(geo.vert(add(add(mad(c, S, x * half), mul(U, y * half)), mul(D, cone)), norm(add(D, mul(add(mul(S, x), mul(U, y)), 0.3))), lerp(rect[0], rect[2], x * 0.5 + 0.5), lerp(rect[1], rect[3], y * 0.5 + 0.5), cols[0], cols[1], cols[2], 1, 1, 0, 0.1, phase, 0, 4));
   if (!cone) { geo.tri(ids[0], ids[1], ids[2]); geo.tri(ids[0], ids[2], ids[3]); }
-  else { const mid = geo.vert(c, D, (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2, cols[0], cols[1], cols[2], 0.85, 1, 0, 0.05, phase, 0, 1); for (let i = 0; i < 4; i++) geo.tri(ids[i], ids[(i + 1) % 4], mid); }
+  else { const mid = geo.vert(c, D, (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2, cols[0], cols[1], cols[2], SHADE.heart + 0.1, 1, 0, 0.05, phase, 0, 4); for (let i = 0; i < 4; i++) geo.tri(ids[i], ids[(i + 1) % 4], mid); }
   geo.card = null;
 }
 
@@ -117,11 +123,17 @@ export function emitHead(geo, T, f, h, d, uv) {
   if (f.card) {          // cards at every tier: the standard for small and busy heads
     const k = f.card, n = d < 0.1 ? 1 : d < 0.4 ? Math.min(2, k.n ?? 3) : (k.n ?? 3), grow = bud ? 0.62 : 1, tall = (h.long ?? size * (k.h ?? 1)) * (h.long ? 1 : grow), wide = size * (k.w ?? 1) * grow * (h.long ? clamp(h.long / (size * (k.h ?? 4)), 0.6, 1.25) : 1);
     const sideCols = bud && k.greenBud !== false ? cols(mixHex(C.back, base, 0.25), mixHex(C.back, tip, 0.35), C.back) : cols(base, tip, C.back), foot = mad(h.p, D, -tall * (k.foot ?? 0));
+    if (k.bulb) {          // a head in two parts at sizes of their own: a spiny ball (`bulb`: w, h in flower sizes) and the tuft standing out of its neck; a bud is the ball alone
+      const b = k.bulb, bw = size * b.w * (bud ? 0.78 : 1), bh = size * b.h * (bud ? 0.82 : 1), bf = mad(h.p, D, -bh * 0.06);
+      crossed(geo, bf, D, S, U, bw, bh, headRect(uv, b.pic || 'bulb'), cols(base, tip, C.back), phase, Math.min(n, b.n ?? 3), phase * 3.1 + 0.5, false);
+      if (!bud) crossed(geo, mad(bf, D, bh * (b.neck ?? 0.78)), D, S, U, wide, tall, headRect(uv, k.pic), sideCols, phase, n, phase * 3.1, false);
+      return;
+    }
     crossed(geo, foot, D, S, U, wide, tall, headRect(uv, k.pic), sideCols, phase, n, phase * 3.1, false);
     if (k.top && d >= 0.1 && !bud) {          // a flat-topped head: its plate of packed florets across the top, a low dome
       const r = wide * (k.top.w ?? 1.0) * 0.5, c = mad(foot, D, tall * (k.top.at ?? 0.82)), rect = uv[k.top.pic || 'corymb'], cu = (rect[0] + rect[2]) / 2, cv = (rect[1] + rect[3]) / 2, ru = (rect[2] - rect[0]) / 2, rv = (rect[3] - rect[1]) / 2, tc = cols(base, tip, C.centre2), m = d < 0.4 ? 4 : 6, ring = [];
-      const top = geo.vert(mad(c, D, r * (k.top.dome ?? 0.22)), D, cu, cv, tc[0], tc[1], tc[2], 1, 1, 0, 0.1, phase, 0, 1);
-      for (let i = 0; i < m; i++) { const a = i / m * TAU + phase, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))); ring.push(geo.vert(mad(c, o, r * 1.12), norm(add(D, mul(o, 0.6))), cu + Math.cos(a) * ru * 0.98, cv + Math.sin(a) * rv * 0.98, tc[0], tc[1], tc[2], 0.9, 1, 0, 0.15, phase, 0, 1)); }
+      const top = geo.vert(mad(c, D, r * (k.top.dome ?? 0.22)), D, cu, cv, tc[0], tc[1], tc[2], 1, 1, 0, 0.1, phase, 0, 4);
+      for (let i = 0; i < m; i++) { const a = i / m * TAU + phase, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))); ring.push(geo.vert(mad(c, o, r * 1.12), norm(add(D, mul(o, 0.6))), cu + Math.cos(a) * ru * 0.98, cv + Math.sin(a) * rv * 0.98, tc[0], tc[1], tc[2], 0.9, 1, 0, 0.15, phase, 0, 4)); }
       for (let i = 0; i < m; i++) geo.tri(top, ring[i], ring[(i + 1) % m]);
     }
     return;
@@ -153,20 +165,20 @@ export function emitHead(geo, T, f, h, d, uv) {
   }
   if (f.centre.kind === 'disc') {          // the middle of a ring flower: a dome, darker when the flower is over
     const k = 8, rc = rad * cs, hr = uv.head, cu = (hr[0] + hr[2]) / 2, cv = (hr[1] + hr[3]) / 2, ru = (hr[2] - hr[0]) * 0.18, rv = (hr[3] - hr[1]) * 0.18, cc = st > 1.3 ? cols(mixHex(C.centre, '#2a1c10', 0.6), mixHex(C.centre2, '#4a3520', 0.6), C.centre) : cenCols;
-    const top = geo.vert(mad(c, D, rc * (f.centre.high ?? 0.35)), D, cu, cv, cc[0], cc[1], cc[2], 1, 1, 0, 0.05, phase, 0, 1), mid = [], ring = [];
-    for (let i = 0; i < k; i++) { const a = i / k * TAU, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))); mid.push(geo.vert(add(mad(c, o, rc * 0.62), mul(D, rc * (f.centre.high ?? 0.35) * 0.72)), norm(add(D, mul(o, 0.45))), cu + Math.cos(a) * ru * 0.62, cv + Math.sin(a) * rv * 0.62, cc[0], cc[1], cc[2], 0.9, 1, 0, 0.05, phase, 0, 1)); ring.push(geo.vert(mad(c, o, rc), norm(add(mul(D, 0.5), o)), cu + Math.cos(a) * ru, cv + Math.sin(a) * rv, cc[0], cc[1], cc[2], 0.62, 1, 0, 0.05, phase, 0, 1)); }
+    const top = geo.vert(mad(c, D, rc * (f.centre.high ?? 0.35)), D, cu, cv, cc[0], cc[1], cc[2], 1, 1, 0, 0.05, phase, 0, 4), mid = [], ring = [];
+    for (let i = 0; i < k; i++) { const a = i / k * TAU, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))); mid.push(geo.vert(add(mad(c, o, rc * 0.62), mul(D, rc * (f.centre.high ?? 0.35) * 0.72)), norm(add(D, mul(o, 0.45))), cu + Math.cos(a) * ru * 0.62, cv + Math.sin(a) * rv * 0.62, cc[0], cc[1], cc[2], 0.9, 1, 0, 0.05, phase, 0, 4)); ring.push(geo.vert(mad(c, o, rc), norm(add(mul(D, 0.5), o)), cu + Math.cos(a) * ru, cv + Math.sin(a) * rv, cc[0], cc[1], cc[2], 0.62, 1, 0, 0.05, phase, 0, 4)); }
     for (let i = 0; i < k; i++) { const j = (i + 1) % k; geo.tri(top, mid[i], mid[j]); geo.tri(mid[i], ring[i], ring[j]); geo.tri(mid[i], ring[j], mid[j]); }
   } else if (f.centre.kind === 'stamens' && st > 0.5 && st < 1.7) {          // a tuft of stamens: a card across the flower's mouth, and one standing in it
-    const w = rad * cs, r = picRect(uv, 'stamens'), quad = (o, a1, a2, n) => { const ids = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => geo.vert(add(mad(o, a1, x * w), mul(a2, y * w)), n, lerp(r[0], r[2], x * 0.5 + 0.5), lerp(r[1], r[3], y * 0.5 + 0.5), cenCols[0], cenCols[1], cenCols[2], 1, 1, 0, 0.1, phase, 0, 1)); geo.tri(ids[0], ids[1], ids[2]); geo.tri(ids[0], ids[2], ids[3]); };
+    const w = rad * cs, r = picRect(uv, 'stamens'), quad = (o, a1, a2, n) => { const ids = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => geo.vert(add(mad(o, a1, x * w), mul(a2, y * w)), n, lerp(r[0], r[2], x * 0.5 + 0.5), lerp(r[1], r[3], y * 0.5 + 0.5), cenCols[0], cenCols[1], cenCols[2], 1, 1, 0, 0.1, phase, 0, 4)); geo.tri(ids[0], ids[1], ids[2]); geo.tri(ids[0], ids[2], ids[3]); };
     quad(mad(c, D, size * (f.centre.lift ?? 0.1)), S, U, D); if (f.centre.flat !== true) quad(mad(c, D, w * 0.8), S, D, U);
   }
   if (f.spurs && st > 0.4) {          // spurs: thin tubes sweeping back from between the outer petals, each ending in a small knob (columbine)
     const n = f.spurs.n ?? 5, Ls = rad * (f.spurs.len ?? 1.3), sc = f.spurs.colours ? cols(f.spurs.colours.base, f.spurs.colours.tip, C.streak) : petalCols, rect = picRect(uv, 'sepal');
-    for (let i = 0; i < n; i++) { const a = (h.key % 7) + (i + 0.5) / n * TAU, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))), t = cross(D, o), pts = [mad(c, o, rad * 0.2), add(mad(c, o, rad * 0.34), mul(D, -Ls * 0.55)), add(mad(c, o, rad * 0.2), mul(D, -Ls))], ws = [rad * 0.13, rad * 0.07, rad * 0.1], rows = pts.map((q, j) => [-1, 1].map((x) => geo.vert(mad(q, t, x * ws[j]), norm(add(o, mul(D, -0.3))), lerp(rect[0], rect[2], 0.5 + x * 0.3), lerp(rect[3], rect[1], 0.25 + j * 0.3), sc[0], sc[1], sc[2], 0.8, 1, 0, 0.1, phase, 0, 1)));
+    for (let i = 0; i < n; i++) { const a = (h.key % 7) + (i + 0.5) / n * TAU, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))), t = cross(D, o), pts = [mad(c, o, rad * 0.2), add(mad(c, o, rad * 0.34), mul(D, -Ls * 0.55)), add(mad(c, o, rad * 0.2), mul(D, -Ls))], ws = [rad * 0.13, rad * 0.07, rad * 0.1], rows = pts.map((q, j) => [-1, 1].map((x) => geo.vert(mad(q, t, x * ws[j]), norm(add(o, mul(D, -0.3))), lerp(rect[0], rect[2], 0.5 + x * 0.3), lerp(rect[3], rect[1], 0.25 + j * 0.3), sc[0], sc[1], sc[2], 0.8, 1, 0, 0.1, phase, 0, 4)));
       for (let j = 0; j < 2; j++) { geo.tri(rows[j][0], rows[j][1], rows[j + 1][1]); geo.tri(rows[j][0], rows[j + 1][1], rows[j + 1][0]); } }
   }
   if (f.cap) {          // a green cap behind the flower, where the seed will be (a snowdrop's, a rose's hip): a small solid of six faces
-    const cr = rad * (f.cap.r ?? 0.3), cl = rad * (f.cap.len ?? 0.6), rect = picRect(uv, 'sepal'), u0 = (rect[0] + rect[2]) / 2, v0 = lerp(rect[3], rect[1], 0.45), V = (q, n, ao) => geo.vert(q, n, u0, v0, backCols[0], backCols[1], backCols[2], ao, 1, 0, 0.05, phase, 0, 1);
+    const cr = rad * (f.cap.r ?? 0.3), cl = rad * (f.cap.len ?? 0.6), rect = picRect(uv, 'sepal'), u0 = (rect[0] + rect[2]) / 2, v0 = lerp(rect[3], rect[1], 0.45), V = (q, n, ao) => geo.vert(q, n, u0, v0, backCols[0], backCols[1], backCols[2], ao, 1, 0, 0.05, phase, 0, 4);
     const a0 = V(mad(h.p, D, -cl), mul(D, -1), 0.7), a1 = V(mad(h.p, D, cl * 0.12), D, 1), ring = [0, 1, 2, 3, 4].map((i) => { const a = i / 5 * TAU + phase * 6, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))); return V(add(mad(h.p, o, cr), mul(D, -cl * 0.4)), o, 0.9); });          // (five round: a plump bulb, not a three-sided diamond)
     for (let i = 0; i < 5; i++) { geo.tri(a0, ring[(i + 1) % 5], ring[i]); geo.tri(a1, ring[i], ring[(i + 1) % 5]); }
   }
@@ -233,7 +245,12 @@ export const FLOWERS = {
   sunflower: { label: 'Sunflower', shape: 'ring', size: 0.44, petals: 26, rings: 2, petal: 'point', wide: 0.36, top: 'head', centre: { kind: 'disc', size: 0.5, high: 0.16 }, bracts: 2, colours: { tip: '#e6bc00', base: '#d09600', centre: '#2e1705', centre2: '#9a5a10', back: '#466e2a' }, carry: { how: 'single', nod: 1.25, toward: 0.97 } },
   balsamroot: { label: 'Arrowleaf balsamroot', shape: 'ring', size: 0.115, petals: 15, petal: 'point', wide: 0.52, centre: { kind: 'disc', size: 0.3, high: 0.6 }, bracts: 2, colours: { tip: '#dc9e00', base: '#bc7c00', centre: '#5a3a08', centre2: '#7a4a06', back: '#a3ad88' }, carry: { how: 'single', nod: 0.45 } },
   marigold: { label: 'Marigold', shape: 'pompom', size: 0.06, modelled: false, petals: 12, rings: 6, vary: 0.9, sepals: 5, cap: { r: 0.34, len: 0.5 }, colours: { tip: '#d86400', base: '#b43204', streak: '#962606', centre2: '#f6a81c', back: '#48702c' }, carry: { how: 'single', nod: 0.3 } },
-  thistle: { label: 'Thistle', shape: 'ring', size: 0.12, card: { pic: 'thistle', n: 3, w: 1.05, h: 1.9, foot: 0.06 }, colours: { tip: '#e268e0', base: '#a012a0', back: '#5f7f3a' }, carry: { how: 'single', nod: 0.12, buds: 0.3 } },
+  thistle: { label: 'Thistle (as before)', shape: 'ring', size: 0.12, card: { pic: 'thistle', n: 3, w: 1.05, h: 1.9, foot: 0.06 }, colours: { tip: '#e268e0', base: '#a012a0', back: '#5f7f3a' }, carry: { how: 'single', nod: 0.12, buds: 0.3 } },
+  // the thistle in four versions for the game's maker to choose from (FLORA 6): each a bigger spiny ball, fewer open heads,
+  // a deeper pink, dark purple strands at the foot of the tuft and inside it; A to D in steps: the inside darker, fewer
+  // heads open, the ball bigger. The tuft and the ball are separate cards, so the ball is any size.
+  ...Object.fromEntries([['A', '#c43cba', '#7a1278', 0.7, 0.5], ['B', '#bc32b2', '#5e0c5e', 0.8, 0.55], ['C', '#b42aa8', '#4a0848', 0.92, 0.75], ['D', '#a82098', '#360534', 1.05, 0.8]].map(([v, tip, base, ball, buds]) =>
+    ['thistle' + v, { label: 'Thistle ' + v, shape: 'ring', size: 0.11, vary: 0.35, card: { pic: 'tuft', n: 3, w: 1.0, h: 0.78, bulb: { pic: 'bulb', w: ball, h: ball * 1.02, neck: 0.8 } }, colours: { tip, base, back: '#5e7636' }, carry: { how: 'single', nod: 0.12, buds } }])),
   rose: { label: 'Garden rose', shape: 'rose', size: 0.115, modelled: false, vary: 0.8, petals: 7, rings: 6, sepals: 5, cap: { r: 0.3, len: 0.45 }, colours: { tip: '#c0182e', base: '#6a061c', streak: '#520414', centre2: '#e8c63a', back: '#3f6a2c' } },
   wildRose: { label: 'Wild rose', shape: 'cup', size: 0.065, vary: 0.95, petals: 5, petal: 'notch', layers: [{ n: 5, rings: 1, pic: 'notch', prof: [1.2, 1.5], wide: 1.22, cup: 0.18 }], centre: { kind: 'stamens', size: 0.44, flat: true }, colours: { tip: '#d646bc', base: '#eea6e2', streak: '#b0309a', centre: '#b88a12', centre2: '#f2c62c' } },
   cherry: { label: 'Cherry blossom', shape: 'cup', size: 0.045, petals: 5, petal: 'notch', layers: [{ n: 5, rings: 1, pic: 'notch', prof: [1.15, 1.45], wide: 1.08, cup: 0.2 }], centre: { kind: 'stamens', size: 0.5 }, colours: { tip: '#ffffff', base: '#f3ecee', streak: '#e6c4d0', centre: '#8a7a30', centre2: '#e2c060' }, carry: { how: 'spray', n: 5, len: 0.6 } },
@@ -245,7 +262,7 @@ export const FLOWERS = {
   // a columbine: five coloured sepals spread flat, five white petals in a cup inside them, five spurs sweeping back
   columbine: { label: 'Columbine', shape: 'cup', size: 0.075, petal: 'point', layers: [{ n: 5, rings: 1, pic: 'point', prof: [1.3, 1.55], wide: 1.0, cup: 0.18 }], extra: [{ size: 0.042, layers: [{ n: 5, rings: 1, pic: 'round', prof: [0.5, 0.3], wide: 1.0, cup: 0.35, turn: 0.63, r0: 0.6 }], colours: { tip: '#fbfbf2', base: '#e8ecd8', streak: '#c8ccb0' } }], spurs: { n: 5, len: 1.25 }, centre: { kind: 'stamens', size: 0.24, lift: 0.22 }, sepals: 0, colours: { tip: '#6a68cc', base: '#9494e0', streak: '#4a48b0', centre: '#d8a810', centre2: '#f6d040' }, carry: { how: 'single', nod: 0.85 } },
   lupine: { label: 'Lupine', shape: 'cup', size: 0.085, card: { pic: 'lupine', n: 3, w: 1.0, h: 3.4 }, colours: { tip: '#4a2cae', base: '#d4cef2', back: '#4c7a30' }, carry: { how: 'spike', len: 0.5 } },
-  paintbrush: { label: 'Indian paintbrush', shape: 'cup', size: 0.06, card: { pic: 'brush', n: 3, w: 1.05, h: 1.6, greenBud: false }, colours: { tip: '#be2814', base: '#86200e', back: '#3c6022' }, carry: { how: 'spike', len: 0.2 } },
+  paintbrush: { label: 'Indian paintbrush', shape: 'cup', size: 0.06, card: { pic: 'brush', n: 3, w: 1.75, h: 1.6, greenBud: false }, colours: { tip: '#be2814', base: '#86200e', back: '#3c6022' }, carry: { how: 'spike', len: 0.2 } },
   yarrow: { label: 'Yarrow', shape: 'ring', size: 0.09, card: { pic: 'umbel', n: 2, w: 1, h: 0.62, foot: 0.75, top: { pic: 'corymb', w: 1.0, at: 0.8, dome: 0.2 } }, colours: { tip: '#f6f4ea', base: '#cfcab4', centre2: '#b89858', back: '#5a7a34' }, carry: { how: 'single', nod: 0.06 } },
   yucca: { label: 'Yucca', shape: 'bell', size: 0.3, card: { pic: 'bells', n: 3, w: 0.95, h: 3.2, greenBud: false }, colours: { tip: '#a6b28e', base: '#66784a', back: '#64803e' }, carry: { how: 'spike', len: 0.62 } },
   // a snowdrop: a green cap, three long white petals hanging from it, a short green-marked cup inside

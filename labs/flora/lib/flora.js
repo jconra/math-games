@@ -19,7 +19,7 @@ import { packCells, BARK, BARKS } from './cells.js?v=9';
 import { paintAtlas, paintBark, paintGround } from './paint.js?v=9';
 import { mipChain } from './mips.js?v=9';
 import { growPlant, cellsOf } from './grow.js?v=9';
-import { RECIPE, RECIPES } from './recipes.js?v=9';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=9';
 
 const VERT = /* glsl */`
 attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4 aWind; attribute vec3 aCard; attribute vec3 aFace;
@@ -325,7 +325,20 @@ export class Flora {
     return mesh;
   }
   // many copies of one plant in one draw call (and one more for their shadows): place each with .place()
+  // `bloomShare` (or the recipe's own): of a flowering plant, only this share of the copies flower, the rest are the same
+  // plant without its flowers (a yucca seldom has its stalk up): two draw calls, one handle, placed and freed as one
   field(id, count, opts = {}) {
+    const r = this.recipeOf(id), share = opts.bloomShare ?? r.bloomShare ?? 1;
+    if (!r.flowers || share >= 1) return this._field(r, count, opts);
+    const bloom = this._field(r, count, opts), bare = this._field(outOfBloom(r), count, opts), n = [0, 0], slot = new Int32Array(count).fill(-1), kind = new Uint8Array(count);
+    bloom.add(bare); if (bloom.userData.shadow && bare.userData.shadow) bloom.userData.shadow.add(bare.userData.shadow);
+    const placeA = bloom.place, placeB = bare.place, placedA = bloom.placed, inBloom = (i) => { const v = Math.sin((i + 0.5) * 91.7 + 3.1) * 43758.5453; return v - Math.floor(v) < share; };
+    bloom.place = (i, ...a) => { if (slot[i] < 0) { kind[i] = inBloom(i) ? 0 : 1; slot[i] = n[kind[i]]++; } (kind[i] ? placeB : placeA)(slot[i], ...a); };
+    bloom.placed = () => { bloom.count = n[0]; bare.count = n[1]; if (bloom.userData.shadow) bloom.userData.shadow.count = n[0]; if (bare.userData.shadow) bare.userData.shadow.count = n[1]; placedA(); bare.placed(); };
+    bloom.userData.bloomShare = share; bloom.userData.inBloom = () => n[0];
+    return bloom;
+  }
+  _field(id, count, opts = {}) {
     const g = this.geometry(id, opts), mesh = new THREE.InstancedMesh(g, this.material, count), vary = new Float32Array(count * 4);
     g.setAttribute('aVary', new THREE.InstancedBufferAttribute(vary, 4));
     mesh.userData.plant = g.userData.plant; mesh.frustumCulled = false;
@@ -393,8 +406,9 @@ export class Flora {
   }
   // free a plant made by plant() or field()
   dispose(mesh) {
-    const kids = [...mesh.children, mesh.userData.shadow].filter(Boolean);
+    const kids = [...mesh.children, mesh.userData.shadow, ...(mesh.userData.shadow ? mesh.userData.shadow.children : [])].filter(Boolean);
     for (const k of kids) if (k.userData.flora && k.userData.flora.isShadow) { this._shadows.delete(k); k.userData.flora.tex.dispose(); k.geometry.dispose(); k.material.dispose(); }
+    else if (k.isInstancedMesh && k.userData.plant) { this.dispose(k); k.dispose(); }          // (the copies out of flower, of a field with a bloom share)
     mesh.geometry.dispose();
   }
   // many copies of one plant drawn by distance: whole, simple, a stand-in card, then the ground's colour (see Stand)

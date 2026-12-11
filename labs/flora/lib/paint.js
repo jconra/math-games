@@ -689,7 +689,7 @@ function blossomPaint(g, rand, w, h, low, o = {}) {
   for (let k = 0; k < (o.buds ?? 5); k++) { const a = rand() * TAU, d = S * (o.reach ?? 0.37) * (0.8 + rand() * 0.3), x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.92, rb = r * (0.3 + rand() * 0.16);
     g.strokeStyle = enc(0.4, 0.3, 1); g.lineWidth = Math.max(1, r * 0.07); g.beginPath(); g.moveTo(x, y); g.lineTo(w / 2 + (x - w / 2) * 0.55, h / 2 + (y - h / 2) * 0.55); g.stroke();
     g.fillStyle = enc(0.5 + rand() * 0.1, 0.02); g.beginPath(); g.ellipse(x, y, rb, rb * 1.25, a + 1.57, 0, TAU); g.fill(); g.fillStyle = enc(0.62, 0.3, 0, 0.5); g.beginPath(); g.ellipse(x - rb * 0.2, y - rb * 0.25, rb * 0.4, rb * 0.55, a + 1.57, 0, TAU); g.fill(); }
-  for (const f of list) flowerTop(g, rand, f.x, f.y, r * f.k * (low ? 1.2 : 1), { n: 5, notch: o.notch !== false, lum: (0.33 + 0.22 * Math.pow(f.depth, 0.8)) * (o.lum ?? 1), squash: 0.72 + 0.28 * rand(), mid: 0.2, dots: low ? 0 : 8 });
+  for (const f of list) flowerTop(g, rand, f.x, f.y, r * f.k * (low ? 1.2 : 1), { n: 5, notch: o.notch !== false, lum: ((o.back ?? 0.33) + (0.55 - (o.back ?? 0.33)) * Math.pow(f.depth, 0.8)) * (o.lum ?? 1), squash: 0.72 + 0.28 * rand(), mid: 0.2, dots: low ? 0 : 8 });
 }
 // a flat head of many tiny flowers packed edge to edge: a shaded layer below, a lit layer on top, each floret five round
 // rays and a pale middle
@@ -824,7 +824,7 @@ function petals2Paint(g, rand, w, h) {
 // WHOLE HEADS FROM THE SIDE, for crossed cards: six to the cell, each 1/6 of its width and standing on the middle of its
 // bottom edge. Petals in the two petal colours (green: toward the tip colour), green parts in the third colour.
 function headsPaint(g, rand, w, h, low) {
-  const cw = w / 6, G = (lum, a = 1) => enc(lum, 0.3, 1, a); g.lineCap = 'round';
+  const cw = w / 7, G = (lum, a = 1) => enc(lum, 0.3, 1, a); g.lineCap = 'round';
   const inCell = (i, y0, y1, fn) => { g.save(); g.beginPath(); g.rect(i * cw + 1, y0 + 1, cw - 2, y1 - y0 - 2); g.clip(); g.translate(i * cw, y0); fn(cw, y1 - y0); g.restore(); };
   // 0: a thistle: a round bulb of spiny green scales, and on it a brush of fine purple threads, wider than it is tall
   inCell(0, 0, h, (W, H) => { const cx = W / 2, by = H * 0.7, rx = W * 0.27, ry = H * 0.17;
@@ -883,9 +883,67 @@ function headsPaint(g, rand, w, h, low) {
   inCell(5, 0, h / 2, (W, H) => { const cx = W / 2, cy = H * 0.46, R = W * 0.4;
     g.strokeStyle = G(0.44); g.lineWidth = 3; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, cy); g.stroke();
     for (const [n, lum] of [[60, 0.36], [70, 0.58]]) for (let k = 0; k < n; k++) { const a = rand() * TAU, d = Math.sqrt(rand()) * R; flowerTop(g, rand, cx + Math.cos(a) * d, cy + Math.sin(a) * d, W * 0.06, { n: 5, wide: 1.2, lum: lum * (0.9 + rand() * 0.2) * (1 - 0.25 * d / R), mid: 0.3, dots: 0, squash: 1 - 0.5 * d / R }); } });
+  // (FLORA 6) painted last, with their own random numbers, so every picture above stays exactly as it was
+  const r6 = mulberry32(6061);
+  // 2 again: an Indian paintbrush as the photographs show it: bracts splayed out sideways (the low ones nearly flat out,
+  // curling up at their forked tips), shade deep in the head between their feet, the colour only where the light is
+  g.clearRect(2 * cw, 0, cw, h); inCell(2, 0, h, (W, H) => brushHead(g, r6, W, H, G));
+  // 6, top half: a thistle's tuft alone, a shaving brush of fine threads, dark purple at their feet and deep inside
+  inCell(6, 0, h / 2, (W, H) => thistleTuft(g, r6, W, H));
+  // 6, bottom half: the spiny ball under it, rows of spined scales, darker underneath
+  inCell(6, h / 2, h, (W, H) => thistleBall(g, r6, W, H, G));
+}
+// a paintbrush head from the side, drawn squeezed across (the card is wider than the cell): sx px across per unit
+function brushHead(g, rand, W, H, G) {
+  const sx = 0.52, Wv = W / sx, cx = Wv / 2; g.save(); g.scale(sx, 1); g.lineCap = 'round';
+  g.strokeStyle = G(0.36); g.lineWidth = Wv * 0.035; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, H * 0.36); g.stroke();
+  { const gr = g.createRadialGradient(cx, H * 0.66, 2, cx, H * 0.66, H * 0.3); gr.addColorStop(0, enc(0.1, 0.05, 0.2, 0.95)); gr.addColorStop(1, enc(0.16, 0.2, 0.1, 0)); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, H * 0.66, Wv * 0.2, H * 0.3, 0, 0, TAU); g.fill(); }          // (the shade down in the head)
+  const n = 30, list = []; for (let k = 0; k < n; k++) list.push({ t: Math.pow(k / (n - 1), 0.9), z: rand(), sd: k % 2 ? 1 : -1 }); list.sort((a, b) => a.z - b.z);
+  for (const b of list) {
+    const y0 = H * (0.94 - 0.5 * b.t), front = b.z > 0.5, a = b.sd * ((front ? 0.55 : 1.0) * (1.5 - 1.1 * b.t) + (rand() - 0.5) * 0.35), len = H * (0.3 + 0.12 * rand()) * (1.1 - 0.4 * b.t);
+    const dir = [Math.sin(a), -Math.cos(a)], up = [Math.sin(a * 0.5), -Math.cos(a * 0.5)], p0 = [cx + b.sd * Wv * 0.012, y0], p1 = [p0[0] + dir[0] * len * 0.6, p0[1] + dir[1] * len * 0.6], tip = [p1[0] + up[0] * len * 0.45, p1[1] + up[1] * len * 0.45];
+    const pts = bez(p0, p1, tip, 10), lum = front ? 0.66 + 0.18 * b.z : 0.3 + 0.2 * b.z, dark = front ? 0.13 : 0.07, half = (t) => Wv * 0.022 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.75)), 0.5) + 0.6, green = b.t < 0.2 ? 0.5 : 0;
+    const gr = g.createLinearGradient(p0[0], p0[1], tip[0], tip[1]); gr.addColorStop(0, enc(dark, 0.02, green)); gr.addColorStop(0.32, enc(lum * 0.68, 0.35, green * 0.3)); gr.addColorStop(1, enc(lum, 1));
+    g.fillStyle = gr; ribbon(g, pts.slice(0, 9), half);
+    for (const f of [-1, 0, 1]) { const q = pts[7], fa = a * 0.5 + f * 0.38, fl = len * (f ? 0.24 : 0.32) * (0.8 + rand() * 0.4), e = [q[0] + Math.sin(fa) * fl, q[1] - Math.cos(fa) * fl];          // its three fingers
+      g.fillStyle = enc(lum * (f ? 0.92 : 1.04), 1); ribbon(g, bez(q, [(q[0] + e[0]) / 2 + f * Wv * 0.01, (q[1] + e[1]) / 2], e, 5), (t) => Wv * (f ? 0.009 : 0.012) * (1 - t) + 0.3); }          // (each finger tapering to a point)
+  }
+  for (let k = 0; k < 7; k++) { const x = cx + (rand() - 0.5) * Wv * 0.14, y = H * (0.4 + rand() * 0.18); g.strokeStyle = enc(0.42, 0.4, 0.9); g.lineWidth = Wv * 0.016; g.beginPath(); g.moveTo(x, y + H * 0.05); g.lineTo(x + (rand() - 0.5) * Wv * 0.04, y - H * 0.03); g.stroke(); }          // (the green-yellow flower beaks among the upper bracts)
+  g.restore();
+}
+// a thistle's tuft from the side: hundreds of threads fanning up and out of a narrow neck at the bottom middle, in three
+// layers from the back: the back ones and the feet of all of them in deep shade (the head's own base colour, dark), the
+// lit tips the tip colour. Drawn squeezed across (the tuft is wider than tall; its card is a square cell stretched).
+function thistleTuft(g, rand, W, H) {
+  const sx = 0.8, Wv = W / sx, cx = Wv / 2, neck = Wv * 0.1; g.save(); g.scale(sx, 1); g.lineCap = 'round';
+  g.fillStyle = enc(0.08, 0.0, 0, 0.9); g.beginPath(); g.ellipse(cx, H * 0.9, Wv * 0.16, H * 0.12, 0, 0, TAU); g.fill();          // (the dark heart where the threads leave the ball)
+  for (const [layer, n] of [[0, 150], [1, 170], [2, 160]]) for (let k = 0; k < n; k++) {
+    const a = (rand() + rand() - 1) * 1.45, u = (rand() - 0.5) * 2, x0 = cx + u * neck, y0 = H * 0.97, len = H * (0.58 + 0.3 * rand()) * (1 - 0.22 * Math.abs(a) / 1.45), dark = layer === 2 && rand() < 0.18;          // (dark: a strand from deep in the head, among the lit ones)
+    const tx = x0 + Math.sin(a) * len, ty = y0 - Math.cos(a) * len, mx = x0 + Math.sin(a) * len * 0.35, my = y0 - len * 0.55;
+    const tipL = [0.32, 0.5, 0.74][layer] * (0.85 + rand() * 0.3) * (dark ? 0.55 : 1), footL = [0.05, 0.08, 0.12][layer];
+    const gr = g.createLinearGradient(x0, y0, tx, ty); gr.addColorStop(0, enc(footL, 0)); gr.addColorStop(0.45, enc(tipL * (dark ? 0.6 : 0.62), dark ? 0.15 : 0.45)); gr.addColorStop(1, enc(tipL, dark ? 0.5 : 1));
+    g.strokeStyle = gr; g.lineWidth = 0.9 + rand() * 0.9; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my, tx, ty); g.stroke();
+    if (layer === 2 && !dark && rand() < 0.5) { g.fillStyle = enc(Math.min(0.85, tipL * 1.2), 1); g.beginPath(); g.arc(tx, ty, 0.9, 0, TAU); g.fill(); }          // (the pale tip of a floret)
+  }
+  g.restore();
+}
+// the spiny ball under a thistle's tuft: an egg of scales in rows, each scale ending in a stiff spine pointing out and up,
+// the outline bristling; lit from above, darker round its sides and underneath. Its neck is at the top middle.
+function thistleBall(g, rand, W, H, G) {
+  const cx = W / 2, cy = H * 0.5, rx = W * 0.33, ry = H * 0.38; g.lineCap = 'round';
+  g.strokeStyle = G(0.3); g.lineWidth = W * 0.07; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, cy + ry * 0.7); g.stroke();          // (its stalk, up into the ball)
+  const wid = (v) => Math.pow(Math.sin(Math.PI * Math.min(1, 0.04 + v * 0.88)), 0.9) * (1 - 0.3 * smooth(0.62, 1, v));          // (v 0 bottom .. 1 neck: round below, drawn in to a neck at the top)
+  g.fillStyle = G(0.2); g.beginPath(); for (let i = 0; i <= 40; i++) { const v = i / 40; g.lineTo(cx + rx * wid(v), cy + ry - v * ry * 2); } for (let i = 40; i >= 0; i--) { const v = i / 40; g.lineTo(cx - rx * wid(v), cy + ry - v * ry * 2); } g.closePath(); g.fill();
+  const rows = 9; for (let r = 0; r < rows; r++) { const v = (r + 0.5) / rows, per = 11; for (let k = 0; k < per; k++) {
+    const u = ((k + (r % 2) * 0.5) / (per - 0.5)) * 2 - 1, wv = wid(v); if (wv < 0.05) continue;
+    const x = cx + u * rx * wv + (rand() - 0.5) * W * 0.02, y = cy + ry - v * ry * 2 + (rand() - 0.5) * H * 0.025, s = W * 0.06 * (1 - 0.3 * v) * (0.85 + rand() * 0.3), out = u * 0.9, lum = (0.24 + rand() * 0.16) * (1 - 0.5 * u * u) * (0.55 + 0.5 * v);
+    g.fillStyle = G(lum); g.beginPath(); g.moveTo(x - s, y + s * 0.5); g.lineTo(x + out * s * 0.9, y - s * 1.3); g.lineTo(x + s, y + s * 0.5); g.closePath(); g.fill();
+    g.fillStyle = G(lum * 0.55, 0.7); g.beginPath(); g.moveTo(x - s * 0.9, y + s * 0.55); g.lineTo(x + s * 0.9, y + s * 0.55); g.lineTo(x, y + s * 0.15); g.closePath(); g.fill();          // (the shade under each scale's lip)
+    if (Math.abs(u) > 0.45 || rand() < 0.55) { const sl = W * (0.09 + 0.07 * Math.abs(u)) * (0.8 + rand() * 0.4); g.strokeStyle = enc(0.7 + rand() * 0.14, 0.9, 1); g.lineWidth = 1.3; g.beginPath(); g.moveTo(x + out * s * 0.9, y - s * 1.3); g.lineTo(x + out * s * 0.9 + u * sl * 0.9, y - s * 1.3 - sl * (0.75 - 0.3 * Math.abs(u))); g.stroke(); } } }
+  for (let k = 0; k < 14; k++) { const a = rand() * TAU, x = cx + Math.cos(a) * rx * 0.6, y = cy + Math.sin(a) * ry * 0.6; g.strokeStyle = enc(0.85, 0.3, 1, 0.22); g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 4, y - 3, x + 8 * Math.cos(a + 1), y + 6 * Math.sin(a + 1)); g.stroke(); }          // (faint cobweb hairs)
 }
 const PAINTERS = {
-  blossom: (g, r, w, h, low) => blossomPaint(g, r, w, h, low, {}),
+  blossom: (g, r, w, h, low) => blossomPaint(g, r, w, h, low, { n: 12, apart: 1.32, reach: 0.4, back: 0.44 }),          // (FLORA 6: fewer flowers, each apart and open, the back ones less grey: blossom, not cotton)
   corymb: corymbPaint, heads: headsPaint, petals2: petals2Paint, palmate: palmatePaint, trefoil: trefoilPaint, pinnate: pinnatePaint, roseLeaf: roseLeafPaint, feather: featherPaint,
   cordate: (g, r, w, h, low) => roundLeafPaint(g, r, w, h, low, { cy: 0.46, R: 0.46, tip: 0.2, scallop: 0.028, teeth: 30, cleft: 0.85, lum: 0.52, yel: 0.4 }),
   kidney: (g, r, w, h, low) => roundLeafPaint(g, r, w, h, low, { cy: 0.5, R: 0.4, wide: 1.16, tip: 0, scallop: 0.02, teeth: 34, cleft: 1.0, lum: 0.52, yel: 0.5, gloss: 0.55 }),

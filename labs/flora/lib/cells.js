@@ -37,7 +37,7 @@ export const CELLS = {
   blossom:   { w: 256, h: 256, anchor: 'c', what: 'Blossom: a bunch of open five-petal flowers and a few buds, the sky showing between (a twig\'s worth, as a leaf clump is a twig\'s worth of leaves)' },
   corymb:    { w: 256, h: 256, anchor: 'c', what: 'A flat head of many tiny flowers packed edge to edge (yarrow, elder); also a bunch of daisy-like heads far off' },
   petals2:   { w: 512, h: 256, anchor: 'c', what: 'More parts for the Flower class: a ruffled petal, a spoon petal, a lip with honey lines, a five-petal flower from above; a rose from above, a plain tepal, a green-marked inner petal, a pompom from above' },
-  heads:     { w: 768, h: 256, anchor: 'b', what: 'Whole flower heads from the side, for crossed cards (as a grass tuft is crossed cards): a thistle on its spiny bulb, a lupine spike, a paintbrush, a column of yucca bells; a flat-topped head on its forked stalks and a hanging bell; a ball head' },
+  heads:     { w: 896, h: 256, anchor: 'b', what: 'Whole flower heads from the side, for crossed cards (as a grass tuft is crossed cards): a thistle on its spiny bulb, a lupine spike, a paintbrush, a column of yucca bells; a flat-topped head on its forked stalks and a hanging bell; a ball head; a thistle\'s tuft alone and its spiny ball alone (to be set one on the other at any size)' },
   // single leaves of the flowering plants, each from its stalk at the bottom edge
   palmate:   { w: 256, h: 256, anchor: 'b', what: 'A hand-shaped leaf: fingers spread from the top of its stalk (lupine)' },
   cordate:   { w: 256, h: 256, anchor: 'b', what: 'A heart-shaped leaf with a scalloped edge (violet)' },

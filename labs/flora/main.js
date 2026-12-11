@@ -97,6 +97,7 @@ function growNow() {
   if ((recipe.style || 'real') !== S.style && !Q.get('style')) { S.style = recipe.style || 'real'; makeFlora(); built.cells = null; }          // (a low-poly variety brings its own bold pictures)
   if (S.season > 0 && recipe.leaf && recipe.leaf.autumn) recipe = { ...recipe, leaf: { ...recipe.leaf, a: mixHex(recipe.leaf.a, recipe.leaf.autumn.a, S.season), b: mixHex(recipe.leaf.b, recipe.leaf.autumn.b, S.season) } };
   plant = flora.plant(recipe, opts); scene.add(plant);
+  if (fill && FILLS[fill].kinds === 'self' && fillMeshes.length && fillMeshes[0].userData.plant.id !== recipe.id) setFill(fill);          // (a patch is of the plant on show)
   info = { ...plant.userData.plant, ms: performance.now() - t0 };
   setSolo();
   refreshNumbers();
@@ -116,6 +117,7 @@ const MEADOW = MEADOW_FLOWERS[Q.get('meadow')] ? Q.get('meadow') : 'three';
 const FILLS = {
   meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes, and flowers in big sweeps of colour: blue-purple lupine, yellow balsamroot and scarlet paintbrush, each kind in long broad bands of its own. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.36], ['tuftSeed', 0.22], ['tuftShort', 0.2], ['weedBroad', 0.1], ['tuftTall', 0.12]], count: 4600, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14], ...MEADOW_FLOWERS[MEADOW] },          // (sweeps: each kind in long broad bands, thick in the middle and thinning to the edge; drifts: each in three small patches)
   forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each drawn by how far away it is: whole near you, a simple tree further off, a flat stand-in card far away, and beyond that only the ground wearing the forest\'s colour (the Distance window switches this off, to compare).', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
+  patch: { label: 'Patch', tip: 'Forty of this plant set about it, as a game would sow them, each of its own seed and size. A plant whose flowers are seldom up (a yucca) shows its flower stalk on only a share of them, as in the wild.', kinds: 'self', count: 40, reach: 7.5, clear: 1.4, quality: 'normal' },
   map: { label: 'Map', tip: 'A hundred thousand trees of eight kinds over six square kilometres, every one in its Map form (about 100 triangles). With the Distance window\'s stand-ins on, the far ones are one flat card each, and beyond that the ground wears the forest\'s colour.', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 100000, reach: 1400, clear: 14, quality: 'map', simple: 'map', far: [650, 3200] },
 };
 let fill = null, fillMeshes = [], stands = [], solo = null;
@@ -138,7 +140,7 @@ function setFill(kind) {
   // (a meadow is sparse and clumped, its tufts in a few sizes; a forest is scattered evenly)
   const spots = []; for (let i = 0; i < (F.clumps || 0); i++) { const a = rand() * 6.2832, d = F.reach * Math.sqrt(rand()); spots.push([Math.cos(a) * d, Math.sin(a) * d, 0.5 + rand() * 1.5]); }
   const SIZES = [0.6, 0.6, 0.95, 0.95, 0.95, 1.4];
-  for (const k of F.kinds) {
+  for (const k of F.kinds === 'self' ? [[S.plant, 1]] : F.kinds) {
     const [id, share] = Array.isArray(k) ? k : [k, 1 / F.kinds.length];
     put(id, Math.round((+(Q.get('fn') || 0) || F.count) * share), () => {
       if (spots.length) { for (;;) { const s = spots[Math.floor(rand() * spots.length)], a = rand() * 6.2832, d = s[2] * Math.sqrt(-2 * Math.log(1 - rand() * 0.98)) * 0.7, x = s[0] + Math.cos(a) * d, z = s[1] + Math.sin(a) * d; if (Math.hypot(x, z) > F.clear) return [x, z, SIZES[Math.floor(rand() * SIZES.length)] * (0.88 + rand() * 0.24)]; } }
