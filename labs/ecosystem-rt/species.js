@@ -96,6 +96,15 @@ export const SPECIES = [
     // (round eight: the dome's armour and its guard on the front are numbers in the cost table, "The dome")
     buffT: { armour: 'domeArmour' }, guardT: 'domeGuard', dome: true,
     look: [.35, .60, .55, .55, .93, .45, .30], shape: { legs: 2, body: 0.34, dome: true } },
+  // (round eight, THE FIRST NEW KIND, tried as a default and left off. Its numbers by the cost rules, as the other kinds': grown about
+  // 2.8 kg and 1.4 m nose to tail (a real Compsognathus 1 to 3 kg, about 1 to 1.3 m), burns about 150 kcal a day at rest (as a hunter,
+  // "Hunters burn less"), grown in a fifth of a year (most of a day), a grown life of about 3.3 years, 11 eggs of about 50 g, a family
+  // of 15 by the family rule. It eats carcasses (only one something bigger has opened, past "Opening a carcass": 30 times its weight),
+  // insects and eggs (round eight: a raider now eats at its own bite, raidNest), and now and then a hatchling. Switched on as written it
+  // lasted 50 years in 12 of 18 runs; the best of its own numbers tried (camouflage 0.85, nightSight 0.15) in 28 of 36; the six kinds
+  // alone keep every kind in 52 of 54 on the same seeds. Raptor packs run whole groups down: a 3 kg animal is as sure a catch as any and
+  // as good a meal for its trouble, and none of its own numbers (hiding colours, sleeping by night, caution, herding, more eggs) changed
+  // that enough. So it stays off until the game's maker chooses a way (SM/ECOSYSTEM_RT8.md); ?kind.scavenger=1 starts a run with it)
   { id: 'scavenger', name: 'Little scavenger', like: 'a tiny scavenger, like Compsognathus', on: false, start: 150, meat: true,
     way: 'Everywhere and tiny: carcasses, insects and eggs. Many young.',
     g: [kg(3), .0, .25, .70, .50, .05, .20, .60, .65, .40, .80, .60, .55, .40, .40, .30, .70, .45, .05, .60, .50, .70, .50, .40, .65, .15, .25, .30, .25, .10, .50],

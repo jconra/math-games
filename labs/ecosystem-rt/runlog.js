@@ -69,7 +69,10 @@ export function makeTally() {
     veryOld: new Int32Array(3),
     // (round six: how far grown animals roam: straight from one day's look to the next, the same after a look that found it under
     // half full, how far from its home ground; and for hunters, how often a plant eater, a very old one, was near at the look)
-    roamDay: 0, roamN: 0, roamHungry: 0, roamHungryN: 0, roamHome: 0, homeN: 0, nearPrey: 0, nearOld: 0, nearN: 0 };
+    roamDay: 0, roamN: 0, roamHungry: 0, roamHungryN: 0, roamHome: 0, homeN: 0, nearPrey: 0, nearOld: 0, nearN: 0,
+    // (round eight, the first new kind: kg of meat eaten (all of it, and from carcasses not of its own kind's kills), kg eaten of this
+    // kind's own bodies by anything, eggs it broke into and kg of egg eaten, and its own eggs broken into by raiders)
+    meatKg: 0, carrionKg: 0, meatEatenKg: 0, eggsRaided: 0, eggKg: 0, eggsLost: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -181,6 +184,10 @@ export function logColumns(kinds) {
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
+  C.push(['a_day_meat_eaten_kg', 'THE MEAT AND THE EGGS (round eight), a day, for the whole kind: kg of meat it ate, at its own kills and at carcasses.'],
+    ['a_day_carrion_eaten_kg', 'Of that, kg from carcasses that were not its own kind\'s kills (animals that died otherwise, or were killed by others).'],
+    ['a_day_meat_made_kg', 'Kg of meat on the bodies of this kind that died, a day.'], ['a_day_its_meat_eaten_kg', 'Kg of the meat on this kind\'s bodies that anything ate, a day.'],
+    ['a_day_eggs_raided', 'Eggs of other kinds it broke into, a day.'], ['a_day_egg_kg_eaten', 'Kg of egg it ate, a day.'], ['a_day_eggs_lost_to_raiders', 'Eggs of this kind that raiders broke into, a day.']);
   return C;
 }
 
@@ -227,6 +234,7 @@ export function logYear(sim) {
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }
+    { const per = TPY / TPD; row.push(r3(Y.meatKg / per), r3(Y.carrionKg / per), r3(Y.meatMade / per), r3(Y.meatEatenKg / per), r3(Y.eggsRaided / per), r3(Y.eggKg / per), r3(Y.eggsLost / per)); }
     L.rows.push(row);
     sim.tally[k] = makeTally();
   }

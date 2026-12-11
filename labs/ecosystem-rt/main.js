@@ -31,6 +31,8 @@ if (Q.get('scale')) over.world.scale = Math.max(0.001, Math.min(1, +Q.get('scale
 if (Q.get('day')) over.clock = { ...(over.clock || {}), dayMin: Math.max(20, Math.min(40, +Q.get('day'))) };
 // (round three: ?cost.trees=1 and the like set a cost-table number from the start of the run, for films and checks)
 for (const [k, v] of Q) if (k.startsWith('cost.') && isFinite(+v)) { over.costs = over.costs || {}; over.costs[k.slice(5)] = +v; }
+// (round eight: ?kind.scavenger=1 starts the run with that kind, =0 without it, for films and checks: the Species window does the same by hand)
+for (const [k, v] of Q) if (k.startsWith('kind.') && SPECIES.some((sp) => sp.id === k.slice(5))) { over.species = over.species || {}; over.species[k.slice(5)] = { on: v !== '0' }; }
 let S = settingsWith(over);
 const get = (k) => getPath(S, k);
 let stale = false;   // (a setting that needs a new run has been changed)

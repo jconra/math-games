@@ -503,3 +503,29 @@ test('round six: the run log says how far animals roam and what hunters have nea
   assert.ok(rap[col('roam_day')] > 0, 'raptors moved between their looks: ' + rap[col('roam_day')]);
   assert.ok(rap[col('near_prey_share')] >= 0 && rap[col('near_prey_share')] <= 1);
 });
+
+// ---------------------------------------------------------------- round eight: the Little scavenger ----
+test('round eight: a nest raider eats at its own rate: a little scavenger at a big nest breaks one egg at a time and eats only what it can bite', async () => {
+  const { DAYX } = await import('../world.js?v=8');
+  const sim = stage(), [x, y] = landSpot(sim, 6), a = put(sim, 'scavenger', x, y, 1, { water: 1 }); a.energy = 0.3 * a.eMax;
+  const each = 4.7, nest = { sexes: null, x: x + 2, y, cell: sim.world.cellAt(x + 2, y), bank: a.bank, lin: 99, k: kindIndex('duckbill'), n: 20, each, momG: a.g, dadG: a.g, mom: null, mother: null, momId: 0, dadId: 0, laid: sim.tick, hatchAt: sim.tick + TPY, lossAt: sim.tick + TPY, gen: 1, alive: true, atGround: false };
+  sim.nests.push(nest); const e0 = a.energy; let t0 = -1, t1 = -1;
+  // (looked at every half second: when it first took a mouthful, and when it was full)
+  const end = sim.tick + secs(300); while (sim.tick < end && t1 < 0) { sim.runTo(sim.tick + 1); if (t0 < 0 && a.energy > e0 + 1) t0 = sim.tick; if (a.energy >= a.eMax * 0.97) t1 = sim.tick; }
+  const ateKcal = a.energy - e0, per = sim.T.eggFood * a.eff[7] * 0.8, ateKg = ateKcal / per;
+  assert.ok(t0 >= 0 && t1 >= 0, 'it raided the nest and filled up');
+  // (filling up took at least as long as its bite allows: the old rule swallowed a whole egg in one step)
+  const need = ateKg * 0.9 / (a.meatBite / 60 * DAYX) - 20; assert.ok((t1 - t0) * TICK >= need, `full in ${((t1 - t0) * TICK).toFixed(1)} s, its bite needs about ${need.toFixed(0)} s or more`);
+  assert.ok(ateKcal > 0, 'it raided the nest');
+  assert.ok(20 - nest.n <= Math.ceil(ateKg / each) + 1, `eggs broken ${20 - nest.n} for ${ateKg.toFixed(2)} kg eaten (an egg is ${each} kg)`);
+  assert.ok(a.energy <= a.eMax + 1e-6, 'never past full');
+});
+test('round eight: the Little scavenger (off by default: it did not last), about 3 kg, a family by the family rule, a meat and egg eater that lives on carcasses and insects', () => {
+  const S = SPECIES[kindIndex('scavenger')]; assert.ok(!S.on, 'off by default');
+  const T = C.tableWith(), b = C.bodyOf(genesOf(S), T, null, true);
+  assert.ok(b.adult > 2 && b.adult < 4, 'about 3 kg grown, like Compsognathus: ' + b.adult.toFixed(2));
+  assert.ok(C.familyOf(b.adult, T) >= 10, 'small kinds have bigger families');
+  const sim = stage({ species: { ...nobody, scavenger: { on: true } } }), a = sim.animals.find((q) => q.k === kindIndex('scavenger'));
+  for (const f of [3, 5, 6, 7]) assert.ok((a.eats & (1 << f)) !== 0, 'eats food ' + f);
+  for (const f of [0, 1, 2]) assert.ok((a.eats & (1 << f)) === 0, 'no plants ' + f);
+});

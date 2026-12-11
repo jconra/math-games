@@ -1658,6 +1658,7 @@ function act(sim, a, dt) {
       if (a.trip !== null) a.tripFood += kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD;
       if (T.killRatio > 0) driveFromKill(sim, a, c);
       if (c.by === a.lin) sim.tally[a.k].meatOwn += kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD; else sim.tally[a.k].meatCarrion += kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD;
+      sim.tally[a.k].meatKg += kg; if (c.by !== a.lin) sim.tally[a.k].carrionKg += kg; sim.tally[c.k].meatEatenKg += kg;   // (round eight: kg of meat eaten, and of this kind's bodies)
       break;
     }
     case RIVAL: {
@@ -1911,12 +1912,22 @@ function stepNests(sim) {
   }
   if (dead > 16 || dead > N.length / 2) { let k = 0; for (let i = 0; i < N.length; i++) if (N[i].alive) N[k++] = N[i]; N.length = k; }
 }
+// (RAIDING A NEST, round eight: the raider eats at its own rate, its meat bite counted the day's multiple, as at a carcass, and stops
+// when full. The egg it breaks into is lost to the nest at once; what it leaves of it lies there for the next raider (nest.cut, kg).
+// The old lab took at least one whole egg a step, which there was a fortieth of a day: here a step is seconds, and a 3 kg scavenger
+// swallowed a 12 kg three-horn egg in each, so it now eats what it can bite)
 function raidNest(sim, a, nest, dt) {
-  if (!nest.alive || nest.n < 1) { a.thinkAt = sim.tick; return; }
-  const T = sim.T; let eggs = Math.max(1, Math.floor(a.meatBite * dt / 60 * DAYX / nest.each)); if (eggs > nest.n) eggs = nest.n;
-  nest.n -= eggs; gain(sim, a, eggs * nest.each * T.eggFood * a.eff[7] * ANIMAL_FOOD, wetMeat);
-  sim.lines[a.lin].raids += eggs;
-  if (a.energy >= a.eMax * 0.985) a.thinkAt = sim.tick;
+  if (!nest.alive || (nest.n < 1 && !(nest.cut > 0))) { a.thinkAt = sim.tick; return; }
+  const T = sim.T, per = T.eggFood * a.eff[7] * ANIMAL_FOOD, room = (a.eMax - a.energy) / per + 0.001;
+  let kg = a.meatBite * dt / 60 * DAYX * a.eatK; if (kg > room) kg = room;
+  let ate = 0, broke = 0;
+  while (kg > 1e-9) {
+    if (!(nest.cut > 0)) { if (nest.n < 1) break; nest.n--; nest.cut = nest.each; broke++; }
+    const t = kg < nest.cut ? kg : nest.cut; nest.cut -= t; kg -= t; ate += t;
+  }
+  if (ate > 0) gain(sim, a, ate * per, wetMeat);
+  sim.lines[a.lin].raids += broke; sim.tally[a.k].eggsRaided += broke; sim.tally[nest.k].eggsLost += broke; sim.tally[a.k].eggKg += ate;
+  if (a.energy >= a.eMax * 0.985 || (nest.n < 1 && !(nest.cut > 0))) a.thinkAt = sim.tick;
 }
 
 // (the run log: a plant eater going hungry: how full is the patch it stands on, and how full is the fullest patch
