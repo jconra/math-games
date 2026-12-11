@@ -10,14 +10,14 @@
 //   ?plant=oak&growth=1&quality=normal|potato|gaming&tris=1200&seed=3&style=low    start with these
 //   ?page=atlas      the painted pictures as one sheet (for checking them)       ?studio=oak   the plant alone, two views, no menus
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=13';
-import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=13';
-import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=13';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=13';
-import { coverage } from './lib/mips.js?v=13';
+import { Flora } from './lib/flora.js?v=14';
+import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=14';
+import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=14';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=14';
+import { coverage } from './lib/mips.js?v=14';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
-import { WIND_START } from './lib/wind.js?v=13';
+import { WIND_START } from './lib/wind.js?v=14';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -62,6 +62,13 @@ const groundMat = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.Uni
     + ' vec4 t = texture2D(tex, vW.xz / 3.6); vec4 t2 = texture2D(tex, vW.zx / 23.0 + 0.37); vec3 alb = mix(cA, cB, t.g) * (t.r * 1.55 + 0.14) * (0.8 + 0.4 * t2.r); vec3 c = mix(col, alb * lit, painted) * (1.0 - 0.12 * line * grid * far); vec4 cv = texture2D(canopy, vW.xz / (2.0 * canopyReach) + 0.5); c = mix(c, pow(cv.rgb, vec3(2.2)) * lit, cv.a * canopyOn * smoothstep(canopyFar * 0.8, canopyFar, length(vW - cameraPosition))); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n#include <fog_fragment>\n}' });
 groundMat.extensions = { derivatives: true };
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), groundMat); ground.renderOrder = -5; scene.add(ground); if (Q.get('key') === '1') ground.visible = false;
+// a pool of still water under a plant that grows in it (a recipe's `water: { r }`: the water lily, FLORA NEW 1): dark,
+// with the sky's colour faint in it, a little lighter at its rim where it is shallow
+const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ fog: true, transparent: true, depthWrite: false,
+  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) },
+  vertexShader: 'varying vec2 vP; varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main() { vP = position.xz; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+  fragmentShader: 'varying vec2 vP; varying vec3 vW;\n#include <fog_pars_fragment>\nvoid main() { float r = length(vP); vec3 V = normalize(cameraPosition - vW); float fr = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);\n vec3 deep = vec3(0.07, 0.11, 0.1), sky = vec3(0.42, 0.52, 0.62); vec3 c = mix(deep, sky, 0.18 + 0.6 * fr); c = mix(c, vec3(0.3, 0.3, 0.2), smoothstep(0.82, 1.0, r) * 0.6);\n gl_FragColor = vec4(c, smoothstep(1.0, 0.95, r));\n#include <fog_fragment>\n}' }));
+pool.position.y = 0.004; pool.renderOrder = -4; pool.visible = false; scene.add(pool);
 
 // ---- the library ----
 let flora = null, plant = null, info = null;
@@ -103,6 +110,7 @@ function growNow() {
   if ((recipe.style || 'real') !== S.style && !Q.get('style')) { S.style = recipe.style || 'real'; makeFlora(); built.cells = null; }          // (a low-poly variety brings its own bold pictures)
   if (S.season > 0 && recipe.leaf && recipe.leaf.autumn) recipe = { ...recipe, leaf: { ...recipe.leaf, a: mixHex(recipe.leaf.a, recipe.leaf.autumn.a, S.season), b: mixHex(recipe.leaf.b, recipe.leaf.autumn.b, S.season) } };
   plant = flora.plant(recipe, opts); scene.add(plant);
+  pool.visible = !!recipe.water; if (recipe.water) pool.scale.setScalar(recipe.water.r);          // (the water is the place's, not the plant's: it does not grow with it)          // (its pool, as wide as a grown plant's pads reach)
   if (fill && FILLS[fill].kinds === 'self' && fillMeshes.length && fillMeshes[0].userData.plant.id !== recipe.id) setFill(fill);          // (a patch is of the plant on show)
   info = { ...plant.userData.plant, ms: performance.now() - t0 };
   setSolo();

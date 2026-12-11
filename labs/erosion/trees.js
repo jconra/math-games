@@ -14,13 +14,13 @@
 // wants another wind than the library's start (WIND_START).
 //   const F = makeFlora(G);   F.draw(list, kinds, d, o, sun, sky)   list: 4 numbers a tree (x m, z m, height m, a number
 //   whose whole part mod 16 is its kind, an index into kinds); F.stats() -> { trees, drawn, triangles, calls, ready }
-import { growPlant } from '../flora/lib/grow.js?v=13';
-import { packCells, BARKS } from '../flora/lib/cells.js?v=13';
-import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=13';
-import { mipChain } from '../flora/lib/mips.js?v=13';
-import { RECIPE } from '../flora/lib/recipes.js?v=13';
+import { growPlant, cellsOf } from '../flora/lib/grow.js?v=14';
+import { packCells, BARKS } from '../flora/lib/cells.js?v=14';
+import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=14';
+import { mipChain } from '../flora/lib/mips.js?v=14';
+import { RECIPE } from '../flora/lib/recipes.js?v=14';
 import { GRASS_PATCH, GRASS_HUE, GRASS_SHORT } from './grass.js?v=2';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=13';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=14';
 
 // (how far the trees reach: all of them to `near`, thinning to one in five by `far`, none beyond; the kept ones drawn larger)
 export const FLORA_REACH = { near: { near: 500, far: 1400 }, normal: { near: 900, far: 2600 }, far: { near: 1500, far: 5000 } };
@@ -162,11 +162,29 @@ export function makeFlora(G) {
     return { t };
   }
   // (the pictures painted and the shader made the first time a land asks for these trees, not when the page opens)
+  // (only the pictures of the kinds the land asks for are painted: the whole library's no longer fits a 4096 x 2048
+  // atlas (FLORA NEW 1), and a land uses a few kinds. A kind that needs a picture not yet painted repaints the atlas
+  // with it, and every kind's mesh is grown again on the new layout)
+  const wanted = new Set();
+  function paintCells() {
+    const t0 = performance.now();
+    layout = packCells([...wanted]);
+    if (atlas) gl.deleteTexture(atlas.t);
+    const art = paintAtlas('real', layout); atlas = texFrom(mipChain(art.rgba, art.width, art.height, art.cells, { cutoff: 0.45 }), false);
+    counts.paint_ms = Math.round(performance.now() - t0); counts.atlas = [layout.width, layout.height];
+  }
+  function want(kinds) {
+    let more = false;
+    for (const id of kinds) { const r = RECIPE[id]; if (r) for (const c of cellsOf(r)) if (!wanted.has(c)) { wanted.add(c); more = true; } }
+    if (!more || !prog) return;
+    paintCells();
+    for (const m of meshes.values()) if (m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.inst); }
+    meshes.clear(); listOf = null; perKind = [];
+  }
   function ready() {
     if (prog) return;
     const t0 = performance.now();
-    prog = G.prog(FS, VS); layout = packCells();
-    const art = paintAtlas('real', layout); atlas = texFrom(mipChain(art.rgba, art.width, art.height, art.cells, { cutoff: 0.45 }), false);
+    prog = G.prog(FS, VS); paintCells();
     const bk = paintBark('real'); bark = texFrom(mipChain(bk.rgba, bk.width, bk.height, [], { keep: false }), true);
     counts.paint_ms = Math.round(performance.now() - t0);
   }
@@ -212,6 +230,7 @@ export function makeFlora(G) {
   // (the ground cover round the camera: each of `kinds` in the Potato tier, a spot every `sp` metres out to `reach`)
   function cover(kinds, heights, d, o, sun, setU, { sp = 2.6, reach = 110, amount = 0.6 } = {}) {
     if (!kinds.length || !prog) return;
+    want(kinds);
     if (!coverProg) coverProg = G.prog(FS, COVER_VS);
     gl.useProgram(coverProg.p); windU(coverProg, o);
     const grid = Math.ceil(2 * reach / sp);
@@ -230,6 +249,7 @@ export function makeFlora(G) {
   function grass(kinds, shares, heights, d, o, sun, setU, { rings = [], amount = 1, bare = 0.12, tint = [1, 1, 1], patches = null } = {}) {
     counts.grass = 0; counts.grassTriangles = 0;
     if (!kinds.length || !rings.length || !prog) return;
+    want(kinds);
     if (!grassProg) grassProg = G.prog(GRASS_FS, GRASS_VS);
     gl.useProgram(grassProg.p); windU(grassProg, o);
     for (const r of rings) {
@@ -249,7 +269,7 @@ export function makeFlora(G) {
   function draw(list, kinds, d, o, sun, setU) {
     counts.drawn = 0; counts.triangles = 0; counts.calls = 0; counts.cover = 0; counts.coverTriangles = 0;
     if (!list || !list.length || !kinds || !kinds.length) return;
-    ready(); fill(list, kinds); counts.ready = true;
+    want(kinds); ready(); fill(list, kinds); counts.ready = true;
     // (the reach grows with the land, so a big land keeps its trees when seen whole from the home view: the far limit is
     // at least 0.6, 1.6 or 2.5 land-widths for near, normal and far; without this an island 4 km wide showed no tree
     // at all from the air)

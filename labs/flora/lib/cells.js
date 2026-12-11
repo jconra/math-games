@@ -63,8 +63,23 @@ export const CELLS = {
   tuftDry:    { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: dry, some blades bent over' },
   tuftSeed:   { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: gone to seed' },
   weed:       { w: 384, h: 192, anchor: 'b', what: 'A low weed: broad curly leaves from one root' },
+  // (FLORA NEW 1: Mathwood's missing plants and the water plants. Added at the end, so every picture above keeps its own
+  // seed and is painted exactly as before)
+  tuftFeather: { w: 384, h: 448, anchor: 'b', what: 'Feather grass: a fountain of hair-fine blades and long silky awns, pale' },
+  tuftBroad:  { w: 384, h: 448, anchor: 'b', what: 'Broad-blade grass: fewer wide flat blades that arch over, a few seed spikes' },
+  tuftBunch:  { w: 384, h: 320, anchor: 'b', what: 'Bunchgrass: a dense round clump of fine blue-green blades, thin seed stalks above' },
+  reed:       { w: 256, h: 512, anchor: 'b', what: 'Reeds: tall stems, each with long leaves standing off it to alternate sides and a soft purple-brown plume' },
+  rush:       { w: 256, h: 384, anchor: 'b', what: 'Rushes: many straight round green stems, small brown flower tufts bursting from the side near the top' },
+  dandelion:  { w: 128, h: 256, anchor: 'b', what: 'A dandelion leaf: long, cut into backward-pointing teeth' },
+  strawberry: { w: 128, h: 128, anchor: 'b', what: 'A strawberry leaf: three toothed oval leaflets on a stalk, from above' },
+  hosta:      { w: 256, h: 256, anchor: 'b', what: 'A hosta leaf: broad, heart-shaped at the foot, deep curving veins, on a long stalk' },
+  lilypad:    { w: 256, h: 256, anchor: 'b', what: 'A water lily pad from above: round, a slit to the middle, fine veins from the middle, shiny' },
+  willow:     { w: 256, h: 512, anchor: 'c', what: 'Weeping willow: long thin strands hanging straight down, set with narrow pointed leaves' },
+  heads2:     { w: 384, h: 192, anchor: 'b', what: 'More whole heads: a cattail\'s brown spike with its thin spike above (side); a dandelion clock (a ball of seeds on fine threads); a columbine from the front, its white cup inside its coloured star (the third colour), for the tiers where a head is a picture' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
+// where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
+export const HEADS2 = { cattail: [0, 64 / 384, 0, 1], clock: [64 / 384, 224 / 384, 16 / 192, 176 / 192], columbineTop: [224 / 384, 1, 16 / 192, 176 / 192] };
 // the columns of the `sprouts` cell, left to right (a leaf's `sub` picks one)
 export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth'];
 const SIZES = [[1024, 1024], [2048, 1024], [2048, 2048], [4096, 2048], [4096, 4096]];

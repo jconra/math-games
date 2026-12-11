@@ -3,7 +3,7 @@
 //   nice -n 10 node --test labs/flora/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { growPlant, checkRecipe, cellsOf, crownCheck, TIERS } from '../lib/grow.js';
+import { growPlant, checkRecipe, cellsOf, crownCheck, TIERS, headsOf } from '../lib/grow.js';
 import { RECIPES, RECIPE, FAMILIES, outOfBloom } from '../lib/recipes.js';
 import { FLOWERS, flowerOf, randomFlower, asPlant, carry, rnd } from '../lib/flower.js';
 import { CELLS, CELL_NAMES, packCells, BARKS } from '../lib/cells.js';
@@ -11,6 +11,7 @@ import { mipChain, coverage } from '../lib/mips.js';
 import { skyField } from '../lib/light.js';
 import { hash, mulberry32 } from '../lib/rng.js';
 
+const NEW1 = ['cattail', 'reed', 'rush', 'waterLily', 'dandelion', 'wildStrawberry', 'hosta', 'featherGrass', 'broadBlade', 'bunchgrass', 'snowberry', 'willow', 'cottonwood', 'aloe', 'fir'];
 const quiet = { light: false };          // (the light costs time and changes no count)
 
 test('the recipe reader: every variety in the library reads clean', () => {
@@ -50,6 +51,9 @@ test('the triangle budget: a plant asked for N triangles comes within 10% (or 8 
     for (const share of [0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]) {
       const target = Math.round(least + (full - least) * share), got = growPlant(r, { triangles: target, ...quiet }).triangles, off = Math.abs(got - target);
       // (a plant with flowers has one step the dial cannot split: a head as a card or two against the same head modelled petal by petal; where one big head is most of the plant, as a sunflower's, that step shows)
+      // (the water lily is three big modelled heads on sixteen flat pads, a few dozen triangles: its heads are nine tenths of
+      // it, so the one step from card to modelled head is most of its range; it is held to between its least and its full)
+      if (r.id === 'waterLily') { assert.ok(got >= least && got <= full, `${r.id}: asked ${target}, got ${got}`); continue; }
       assert.ok(off <= Math.max(target * (r.flowers ? 0.25 : 0.1), 8), `${r.id}: asked ${target}, got ${got}`);
       if (target >= 80 && !r.flowers && off / target > worst) { worst = off / target; where = `${r.id} ${target} -> ${got}`; }
     }
@@ -100,14 +104,16 @@ test('the seed: the same seed is the same plant to the last number, another seed
 
 test('the atlas: packed from the pictures in use, every cell on a 64 line, none overlapping', () => {
   const all = packCells();
-  assert.deepEqual([all.width, all.height], [4096, 2048]);
+  assert.deepEqual([all.width, all.height], [4096, 4096]);          // (FLORA NEW 1's pictures took it past 4096 x 2048; a game packs only the pictures its plants use, below)
+  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
+  const was = packCells([...older]); assert.ok(was.width * was.height <= 4096 * 2048, `the older plants' pictures still pack in 4096 x 2048: ${was.width} x ${was.height}`);
   const boxes = all.names.map((n) => all.px[n]);
   for (const b of boxes) { assert.equal(b.x % 64, 0); assert.equal(b.y % 64, 0); assert.ok(b.x + b.w <= all.width && b.y + b.h <= all.height); }
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const a = boxes[i], b = boxes[j]; assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, all.names[i] + ' over ' + all.names[j]); }
   // a game with a few plants carries a small atlas; half scale is a quarter of the pixels
   const few = packCells([...cellsOf(RECIPE.cycad), ...cellsOf(RECIPE.groundFern), ...cellsOf(RECIPE.tuftTall), ...cellsOf(RECIPE.horsetail)]);
   assert.ok(few.width * few.height <= 2048 * 1024, `${few.width} x ${few.height}`);
-  const half = packCells(undefined, 0.5); assert.deepEqual([half.width, half.height], [2048, 1024]);
+  const half = packCells(undefined, 0.5); assert.deepEqual([half.width, half.height], [2048, 2048]);
   for (const r of RECIPES) for (const c of cellsOf(r)) assert.ok(CELLS[c], r.id + ' uses ' + c);
   assert.equal(BARKS.length, 8); assert.ok(CELL_NAMES.length >= 30);
 });
@@ -395,9 +401,48 @@ test('growing up (FLORA GROW): a seedling has leaves, a young tree is a thin ste
 test('the season (FLORA GROW): a flower is never a bare stalk when it is over, and no stage of it steps', () => {
   for (const r of RECIPES.filter((r) => r.flowers && !r.hidden)) {
     const at = (b) => growPlant(r, { bloom: b, quality: 'normal', ...quiet }).stats.parts.heads;
-    const cloud = ['cherry', 'apple', 'magnolia'].includes(r.id);
+    const cloud = ['cherry', 'apple', 'magnolia'].includes(r.id) || [].concat(r.flowers).some((f) => f.as === 'cloud');          // (blossom drawn as leaf cards: over, its leaves, or its fruit cards)
     if (!cloud) assert.ok(at(2) > 0, r.id + ': something where its flowers were when over');
     let last = at(0);
     for (let b = 0.1; b <= 2.0001; b += 0.1) { const h = at(b); assert.ok(cloud || h === 0 || last === 0 || (h < last * 3 + 60 && h > last / 3 - 60), `${r.id} heads jump at ${b.toFixed(1)}: ${last} -> ${h}`); last = h; }
   }
+});
+
+test('FLORA NEW 1: Mathwood\'s missing plants and the water plants are in the library, each in its family, each costing what its kind does', () => {
+  const fam = { cattail: 'Water and waterside', reed: 'Water and waterside', rush: 'Water and waterside', waterLily: 'Water and waterside', dandelion: 'Flowers', wildStrawberry: 'Flowers', hosta: 'Flowers', featherGrass: 'Grass and flowers', broadBlade: 'Grass and flowers', bunchgrass: 'Grass and flowers', snowberry: 'Shrubs', willow: 'Broadleaf trees', cottonwood: 'Broadleaf trees', fir: 'Conifers', aloe: 'Desert' };
+  for (const [id, f] of Object.entries(fam)) assert.equal(RECIPE[id]?.family, f, id);
+  const tris = (id, q) => growPlant(RECIPE[id], { quality: q, ...quiet }).triangles;
+  // a grass tuft, a reed or a rush costs what a grass tuft does
+  for (const id of ['reed', 'rush', 'featherGrass', 'broadBlade', 'bunchgrass']) for (const q of ['potato', 'normal', 'gaming']) assert.ok(tris(id, q) <= tris('tuftTall', q), id + ' ' + q);
+  // a tree costs no more than the dearest of the library's trees of its kind before this round; a herb no more than its dearest herb
+  const most = (ids, q) => Math.max(...ids.map((i) => tris(i, q)));
+  for (const q of ['potato', 'normal', 'gaming']) {
+    for (const id of ['willow', 'cottonwood']) assert.ok(tris(id, q) <= most(['oak', 'beech', 'poplar', 'birch', 'aspen'], q) * 1.25, id + ' ' + q);
+    assert.ok(tris('fir', q) <= most(['spruce', 'scotsPine', 'ponderosa'], q), 'fir ' + q);
+    for (const id of ['dandelion', 'wildStrawberry', 'hosta', 'aloe']) assert.ok(tris(id, q) <= most(['lupine', 'yarrow', 'columbine', 'violet', 'marigold', 'balsamroot'], q), id + ' ' + q);
+    assert.ok(tris('cattail', q) <= most(['lupine', 'yarrow', 'columbine'], q), 'cattail ' + q);
+  }
+  // the water lily lies on the water: every pad at the water's face, its flowers just above
+  const p = growPlant(RECIPE.waterLily, quiet); assert.ok(RECIPE.waterLily.water && p.height < 0.3, 'low on the water');
+});
+
+test('FLORA NEW 1: the columbine keeps its white cup where its head is a picture (Normal and Potato), and the pines are darker than their photographs', () => {
+  const lum = (h) => { const n = parseInt(h.slice(1), 16); return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); };
+  const f = FLOWERS.columbine; assert.equal(f.top, 'columbineTop'); assert.ok(f.topThird && lum(f.topThird) > 220, 'its picture\'s third colour is its white');
+  for (const id of ['spruce', 'scotsPine', 'ponderosa', 'fir']) assert.ok(lum(RECIPE[id].leaf.b) < 140 && lum(RECIPE[id].leaf.a) < 60, id + ' needles as dark as Mathwood\'s pine');
+});
+
+test('FLORA NEW 1 (critic round 1): no bare flower stalk before the first flowers, a water lily opens on the water, each young grass its own', () => {
+  // a stalk that carries only flowers comes up the year the plant first flowers: just before then, nothing stands above the leaves
+  for (const id of ['hosta', 'yucca', 'dandelion', 'wildStrawberry', 'columbine', 'aloe']) {
+    const r = RECIPE[id], from = r.flowers.from ?? 0.6, leavesOnly = growPlant(r, { growth: from - 0.01, bloom: 1, light: false });
+    assert.ok(leavesOnly.height < r.height * 0.75, `${id}: ${leavesOnly.height.toFixed(2)} m tall just before it flowers (a bare stalk?)`);
+    assert.ok(growPlant(r, { growth: 1, bloom: 1, light: false }).height > leavesOnly.height, `${id}: grown and in flower it stands taller`);
+  }
+  // the water lily's flowers sit on the water among its pads, not held up on stalks
+  for (const h of headsOf(RECIPE.waterLily, 1, 1)) assert.ok(h.p[1] < 0.05, `water lily head ${h.p[1].toFixed(3)} m above the water`);
+  // the young grasses are not all the same picture
+  const youngs = new Set(['reed', 'rush', 'broadBlade', 'bunchgrass', 'featherGrass'].map((id) => RECIPE[id].foliage[0].young || 'shoots'));
+  assert.ok(youngs.size >= 4, 'young grasses: ' + [...youngs]);
+  for (const id of ['reed', 'rush', 'broadBlade', 'bunchgrass']) assert.ok(cellsOf(RECIPE[id]).includes(RECIPE[id].foliage[0].young), id + ' packs its young picture');
 });
