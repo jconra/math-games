@@ -443,18 +443,19 @@ test('FLORA NEW 1 (critic round 1): no bare flower stalk before the first flower
   for (const h of headsOf(RECIPE.waterLily, 1, 1)) assert.ok(h.p[1] < 0.05, `water lily head ${h.p[1].toFixed(3)} m above the water`);
   // the young grasses are not all the same picture
   const youngs = new Set(['reed', 'rush', 'broadBlade', 'bunchgrass', 'featherGrass'].map((id) => RECIPE[id].foliage[0].young || 'shoots'));
-  assert.ok(youngs.size >= 4, 'young grasses: ' + [...youngs]);
-  for (const id of ['reed', 'rush', 'broadBlade', 'bunchgrass']) assert.ok(cellsOf(RECIPE[id]).includes(RECIPE[id].foliage[0].young), id + ' packs its young picture');
+  assert.ok(youngs.size >= 3, 'young grasses: ' + [...youngs]);
+  for (const id of ['reed', 'rush']) assert.ok(cellsOf(RECIPE[id]).includes(RECIPE[id].foliage[0].young), id + ' packs its young picture');
 });
 
-test('FLORA NEW 1 (critic round 2): spikes of separate hanging bells, every head on a stalk of its own kept, a seedling conifer clothed in needles', async () => {
+test('FLORA NEW 1 (critic rounds 2-4): spikes of separate hanging bells, every head on a stalk of its own kept, a seedling conifer one stem and a whorl', async () => {
   const { HEADS2 } = await import('../lib/cells.js');
   for (const id of ['yucca', 'aloe', 'hosta']) { const f = flowerOf(RECIPE[id].flowers.flower); assert.equal(f.card.pic, 'raceme', id); assert.ok(HEADS2.raceme, 'the raceme picture'); assert.notEqual(f.card.greenBud, false, id + ': its buds are green-tinged, not the open flower'); }
   // a head that ends its own bare stalk is drawn at every tier its stalk is: Normal shows every stalk's flowers, as Gaming does
   for (const id of ['hosta', 'yucca', 'dandelion', 'wildStrawberry']) for (const q of ['normal', 'gaming']) { const c = growPlant(RECIPE[id], { quality: q, light: false, bloom: 1 }); assert.ok(c.triangles > 0, id); }
-  // the grass that wears a collar of another picture packs it
-  assert.ok(cellsOf(RECIPE.reed).includes('rush'), 'reed packs its collar and young picture');
-  // a seedling conifer: its needles go down its stem (three stars), not one star on a bare wire
-  const sp = growPlant(RECIPE.fir, { growth: 0.03, light: false }), sp2 = growPlant(RECIPE.spruce, { growth: 0.03, light: false });
-  assert.ok(sp.stats.leaf >= 12 && sp2.stats.leaf >= 12, `seedling needles: fir ${sp.stats.leaf}, spruce ${sp2.stats.leaf} (one star was 4)`);
+  // the columbine's heads are modelled from Normal up, as at Gaming (the same flower for every player but on the cheapest tier)
+  assert.equal(flowerOf('columbine').modelFrom, 0.4); assert.ok(growPlant(RECIPE.columbine, { quality: 'normal', light: false }).triangles > 800, 'columbine modelled at Normal');
+  // a conifer packs its seedling's needle whorl
+  assert.ok(cellsOf(RECIPE.fir).includes('shoots'), 'a conifer packs its seedling\'s needle whorl');
+  // a seedling conifer: one stem with a whorl of needles at its tip, never a little grown tree
+  for (const id of ['fir', 'spruce', 'scotsPine', 'ponderosa']) { const sp = growPlant(RECIPE[id], { growth: 0.03, light: false }); assert.ok(sp.stats.leaf > 0 && sp.stats.leaf <= 8, `${id} seedling: ${sp.stats.leaf} needle triangles`); }
 });

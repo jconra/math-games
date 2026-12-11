@@ -46,7 +46,7 @@ const headRect = (uv, name) => { if (HEADS2[name]) { const [a, b, c, e] = HEADS2
 export const FLOWER_CELLS = ['petals', 'petals2', 'heads', 'head', 'bloom', 'blossom', 'corymb', 'heads2'];
 // A head is MODELLED (petal by petal) only when it is big on its plant and the detail is high (the Gaming tier, close);
 // below this it is a card or two carrying a painted picture of the whole head. A flower with `card` is cards at every tier.
-export const MODELLED_FROM = 0.72;
+export const MODELLED_FROM = 0.72;          // (a flower's `modelFrom` sets its own: the columbine's heads are modelled from Normal up, so Normal shows the flower Gaming does: FLORA NEW 1)
 // A flat or open head (ring, cup) drawn as one picture from above swings only this far towards the viewer when seen edge-on (the shader reads the
 // length of its facing: 1 swings all the way, as a leaf card; 0.5 not at all). All the way, a daisy seen from the side was a
 // big white disc where the modelled daisy above it is a thin ring of petals (FLORA LOD).
@@ -218,7 +218,7 @@ export function emitHead(geo, T, f, h, d, uv) {
     }
     return;
   }
-  if (d < MODELLED_FROM || f.modelled === false) {          // a painted picture of the whole head on a card or two (`modelled: false`: at every tier, where the cards look better than petals would)
+  if (d < (f.modelFrom ?? MODELLED_FROM) || f.modelled === false) {          // a painted picture of the whole head on a card or two (`modelled: false`: at every tier, where the cards look better than petals would)
     const disc = sd.kind === 'disc' && f.shape === 'ring', show = disc ? op * (1 - smooth(clamp((ripe - 0.2) / 0.5, 0, 1))) : op * (1 - Math.min(1, ripe * 1.4));          // (how much of the open head is there: none in a tight bud or when it is over, its petals gone from the seed head)
     const sides = d < 0.4 ? 4 : 6;          // (a bud or a seed head drawn with pictures: four or six sides)
     if (budK > 0.3 && d >= 0.1) budKnob(geo, f, { ...h, size }, D, S, U, st, (a, b, c3) => cols(a, b, c3), uv, phase, sides);
@@ -351,7 +351,7 @@ export const FLOWERS = {
   // a columbine: five coloured sepals spread flat, five white petals in a cup inside them, five spurs sweeping back.
   // Where it is a picture (Normal and Potato) the picture is its own, with the white cup (FLORA NEW 1: it had been the
   // plain five-petal picture all in the sepals' colour, so at Normal the white middle was lost)
-  columbine: { label: 'Columbine', shape: 'cup', size: 0.075, petal: 'point', layers: [{ n: 5, rings: 1, pic: 'point', prof: [1.3, 1.55], wide: 1.0, cup: 0.18 }], extra: [{ size: 0.042, layers: [{ n: 5, rings: 1, pic: 'round', prof: [0.5, 0.3], wide: 1.0, cup: 0.35, turn: 0.63, r0: 0.6 }], colours: { tip: '#fbfbf2', base: '#e8ecd8', streak: '#c8ccb0' } }], spurs: { n: 5, len: 1.25 }, centre: { kind: 'stamens', size: 0.24, lift: 0.22 }, sepals: 0, top: 'columbineTop', topThird: '#f4f4ea', topBase: '#e2bc2c', topScale: 1.3, colours: { tip: '#6a68cc', base: '#9494e0', streak: '#4a48b0', centre: '#d8a810', centre2: '#f6d040' }, carry: { how: 'single', nod: 0.85 } },
+  columbine: { label: 'Columbine', shape: 'cup', size: 0.075, petal: 'point', layers: [{ n: 5, rings: 1, pic: 'point', prof: [1.3, 1.55], wide: 1.0, cup: 0.18 }], extra: [{ size: 0.042, layers: [{ n: 5, rings: 1, pic: 'round', prof: [0.5, 0.3], wide: 1.0, cup: 0.35, turn: 0.63, r0: 0.6 }], colours: { tip: '#fbfbf2', base: '#e8ecd8', streak: '#c8ccb0' } }], spurs: { n: 5, len: 1.25 }, centre: { kind: 'stamens', size: 0.24, lift: 0.22 }, sepals: 0, top: 'columbineTop', topThird: '#f4f4ea', topBase: '#e2bc2c', topScale: 1.3, modelFrom: 0.4, colours: { tip: '#6a68cc', base: '#9494e0', streak: '#4a48b0', centre: '#d8a810', centre2: '#f6d040' }, carry: { how: 'single', nod: 0.85 } },
   lupine: { label: 'Lupine', shape: 'cup', size: 0.085, card: { pic: 'lupine', n: 3, w: 1.0, h: 3.4 }, colours: { tip: '#4a2cae', base: '#d4cef2', back: '#4c7a30' }, carry: { how: 'spike', len: 0.5 } },
   paintbrush: { label: 'Indian paintbrush', shape: 'cup', size: 0.06, card: { pic: 'brush', n: 3, w: 1.75, h: 1.6, greenBud: false }, colours: { tip: '#be2814', base: '#86200e', back: '#3c6022' }, carry: { how: 'spike', len: 0.2 } },
   yarrow: { label: 'Yarrow', shape: 'ring', size: 0.09, card: { pic: 'umbel', n: 2, w: 1, h: 0.62, foot: 0.75, top: { pic: 'corymb', w: 1.0, at: 0.8, dome: 0.2 } }, colours: { tip: '#f6f4ea', base: '#cfcab4', centre2: '#b89858', back: '#5a7a34' }, carry: { how: 'single', nod: 0.06 } },
@@ -367,9 +367,9 @@ export const FLOWERS = {
   cattail: { label: 'Cattail', shape: 'cup', size: 0.03, cardBuds: true, card: { pic: 'cattail', n: 3, w: 2.9, h: 13 }, seed: { kind: 'dry', a: '#8a7656', b: '#cfc2a4', w: 2.1, h: 1.0 }, colours: { tip: '#6e4626', base: '#3a2212', back: '#a88e5a', sepal: '#5e7a36' }, carry: { how: 'single', nod: 0.02 } },
   // a dandelion: a flat-domed head of many yellow strap florets in rings, deeper in the middle, green bracts curled back
   // under it; over, the clock: a white ball of seed parachutes
-  dandelion: { label: 'Dandelion', keepAll: true, shape: 'ring', size: 0.042, petals: 22, rings: 2, petal: 'ray', wide: 0.36, centre: { kind: 'disc', size: 0.2, high: 0.55 }, bracts: 2, seed: { kind: 'clock', a: '#c4beae', b: '#faf8f2', r: 1.35 }, colours: { tip: '#f2c400', base: '#e09a00', centre: '#c88400', centre2: '#eaa800', back: '#4a7228' }, carry: { how: 'single', nod: 0.22 } },
+  dandelion: { label: 'Dandelion', shape: 'ring', size: 0.042, petals: 22, rings: 2, petal: 'ray', wide: 0.36, centre: { kind: 'disc', size: 0.2, high: 0.55 }, bracts: 2, seed: { kind: 'clock', a: '#c4beae', b: '#faf8f2', r: 1.35 }, colours: { tip: '#f2c400', base: '#e09a00', centre: '#c88400', centre2: '#eaa800', back: '#4a7228' }, carry: { how: 'single', nod: 0.22 } },
   // wild strawberry: small white five-petal flowers with a yellow-green middle, a few to a stalk; over, the red berry, hanging
-  wildStrawberry: { label: 'Wild strawberry', keepAll: true, shape: 'cup', size: 0.019, petals: 5, petal: 'round', layers: [{ n: 5, rings: 1, pic: 'round', prof: [1.3, 1.52], wide: 1.05, cup: 0.15 }], centre: { kind: 'stamens', size: 0.44, flat: true }, sepals: 5, seed: { kind: 'hip', a: '#8a0c12', b: '#e2342a', r: 0.75, len: 1.0, nod: 2.7 }, colours: { tip: '#fbfbf4', base: '#eceedf', streak: '#d8dcc0', centre: '#b8a018', centre2: '#e8d040', back: '#4a7a30' }, carry: { how: 'cluster', n: 3, flat: 0.2, radius: 0.022, buds: 0.2 } },
+  wildStrawberry: { label: 'Wild strawberry', shape: 'cup', size: 0.019, petals: 5, petal: 'round', layers: [{ n: 5, rings: 1, pic: 'round', prof: [1.3, 1.52], wide: 1.05, cup: 0.15 }], centre: { kind: 'stamens', size: 0.44, flat: true }, sepals: 5, seed: { kind: 'hip', a: '#8a0c12', b: '#e2342a', r: 0.75, len: 1.0, nod: 2.7 }, colours: { tip: '#fbfbf4', base: '#eceedf', streak: '#d8dcc0', centre: '#b8a018', centre2: '#e8d040', back: '#4a7a30' }, carry: { how: 'cluster', n: 3, flat: 0.2, radius: 0.022, buds: 0.2 } },
   // hosta: pale lavender trumpets up a tall bare stalk, held out and nodding a little
   hosta: { label: 'Hosta', shape: 'trumpet', size: 0.032, deep: 1.4, petals: 6, centre: { kind: 'stamens', size: 0.3 }, card: { pic: 'raceme', n: 3, w: 3.2, h: 7.5 }, colours: { tip: '#c4b2e2', base: '#9682c6', streak: '#8a70b8', back: '#5a7a40' }, carry: { how: 'spike', n: 11, len: 0.38, out: 1.25, nod: 1.6 } },          // (FLORA NEW 1 critic: its trumpets hang out and down off one side of the stalk; at the card tiers a spike of bells)
   // snowberry (the sprig shrub): tiny pink bells in small bunches at the twig ends, then the white berries

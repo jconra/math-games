@@ -495,7 +495,7 @@ function fernPaint(g, rand, w, h, low) {
 // Pointed blades from one root at the bottom middle, fanned and arching, the back ones darker, every blade dark at the
 // root and light at the tip. Seed stems and flowers carry the third colour.
 function tuftPaint(g, rand, w, h, o) {
-  const { blades, lo, hi, fan = 0.55, width = 7, droop = 0.35, yel = [0.25, 0.6], seeds = 0, stalks = 0, bent = 0, dry = 0.16, thatchShare = 0.22, low = false } = o;
+  const { blades, lo, hi, fan = 0.55, width = 7, droop = 0.35, yel = [0.25, 0.6], seeds = 0, stalks = 0, bent = 0, dry = 0.16, thatchShare = 0.22, low = false, rootLight = 0.3 } = o;          // (rootLight: how dark the blades are at the foot; the FLORA NEW 1 grasses lighter, so their crossed cards leave no dark V on the ground)
   const k = w / 384, rootY = h * 0.992, items = [], reach = w * 0.33;          // the feet stand right across a patch two thirds of the card wide
   const count = Math.round(blades * (low ? 0.32 : 0.5));
   for (let i = 0; i < count + Math.round(count * thatchShare); i++) {
@@ -515,7 +515,7 @@ function tuftPaint(g, rand, w, h, o) {
     p2 = inside(p2);
     // each blade its own tone and its own green; the dead ones carry the third colour (straw); every foot dark, as it is down in the thatch
     const tone = 0.34 + 0.52 * b.depth * (0.75 + rand() * 0.5), y = yel[0] + (yel[1] - yel[0]) * rand(), third = b.dead ? 1 : 0, grad = g.createLinearGradient(0, rootY, 0, rootY - Math.max(b.len, h * 0.2));
-    grad.addColorStop(0, enc(tone * 0.3, y * 0.6, third)); grad.addColorStop(0.22, enc(tone * 0.75, y, third)); grad.addColorStop(1, enc(tone * 1.14, Math.min(1, y + 0.18), third));
+    grad.addColorStop(0, enc(tone * rootLight, y * 0.6, third)); grad.addColorStop(0.22, enc(tone * 0.75, y, third)); grad.addColorStop(1, enc(tone * 1.14, Math.min(1, y + 0.18), third));
     const wd = width * k * (low ? 2.6 : 1.75) * (0.6 + rand() * 0.8) * (b.kind === 'dead' ? 0.8 : 1), line = bez(p0, inside(p1), p2, 14), hw = (t) => wd * 0.5 * Math.pow(1 - t, 0.7) * Math.min(1, 0.35 + t * 5);
     g.fillStyle = low ? enc(tone * 0.36, y * 0.6, third) : enc(tone * 0.76, y, third); ribbon(g, line, (t) => hw(t) * (low ? 1.3 : 1.14) + (low ? 1.1 : 0.45) * k * (1 - t));
     g.fillStyle = grad; ribbon(g, line, hw);
@@ -957,7 +957,7 @@ function thistleBall(g, rand, W, H, G) {
 // Feather grass (needle-and-thread, Mexican feather grass): a fountain of hair-fine blades, and over it a haze of long
 // silky awns that arch out and hang, pale straw in the light (the third colour)
 function featherTuftPaint(g, rand, w, h, low) {
-  tuftPaint(g, rand, w, h, { blades: 260, lo: 0.3, hi: 0.7, fan: 0.6, width: 1.4, droop: 0.65, yel: [0.08, 0.45], dry: 0.22, thatchShare: 0.05, low });
+  tuftPaint(g, rand, w, h, { blades: 260, lo: 0.3, hi: 0.7, fan: 0.6, width: 1.4, droop: 0.65, yel: [0.08, 0.45], dry: 0.22, thatchShare: 0.05, rootLight: 0.7, low });
   const k = w / 384, rootY = h * 0.99, n = low ? 28 : 90; g.lineCap = 'round';
   for (let i = 0; i < n; i++) {
     const sd = rand() < 0.72 ? 1 : -1, x0 = w / 2 + (rand() + rand() - 1) * w * 0.16, top = rootY - h * (0.45 + rand() * 0.47), a = sd * (0.05 + rand() * 0.6);
@@ -970,7 +970,7 @@ function featherTuftPaint(g, rand, w, h, low) {
 // Bunchgrass (Idaho fescue, bluebunch wheatgrass): a dense round clump of fine blue-green blades, a few dry ones, and thin
 // straight seed stalks standing above it, each with a slender spike of spikelets
 function bunchTuftPaint(g, rand, w, h, low) {
-  tuftPaint(g, rand, w, h, { blades: 520, lo: 0.3, hi: 0.72, fan: 0.95, width: 1.1, droop: 0.55, yel: [0.12, 0.42], dry: 0.14, thatchShare: 0.08, low });
+  tuftPaint(g, rand, w, h, { blades: 520, lo: 0.3, hi: 0.72, fan: 0.95, width: 1.1, droop: 0.55, rootLight: 0.7, yel: [0.12, 0.42], dry: 0.14, thatchShare: 0.08, low });
   const k = w / 384, rootY = h * 0.99; g.lineCap = 'round';
   for (let i = 0; i < (low ? 3 : 6); i++) {
     const x0 = w / 2 + (rand() + rand() - 1) * w * 0.12, a = (rand() - 0.5) * 0.9, len = h * (0.74 + rand() * 0.2), tip = [Math.max(10 * k, Math.min(w - 10 * k, x0 + Math.sin(a) * len)), rootY - Math.cos(a) * len];
@@ -1071,8 +1071,8 @@ function dandelionLeafPaint(g, rand, w, h, low) {
 function strawberryLeafPaint(g, rand, w, h, low) {
   const cx = w / 2, cy = h * 0.5, L = h * 0.44; g.lineCap = 'round';
   g.strokeStyle = enc(0.5, 0.45); g.lineWidth = w * 0.035; g.beginPath(); g.moveTo(cx, h * 0.995); g.lineTo(cx, cy + h * 0.02); g.stroke();
-  for (const [a, k, lum] of [[-Math.PI / 2 - 1.05, 0.86, 0.5], [-Math.PI / 2 + 1.05, 0.86, 0.54], [-Math.PI / 2, 1, 0.58]]) {
-    drawLeaf(g, rand, cx + Math.cos(a) * L * 0.05, cy + Math.sin(a) * L * 0.05, a, L * k, L * k * 0.68, 'tooth', lum, 0.42, low);
+  for (const [a, k, lum] of [[-Math.PI / 2 - 1.25, 0.86, 0.5], [-Math.PI / 2 + 1.25, 0.86, 0.54], [-Math.PI / 2, 1, 0.58]]) {
+    drawLeaf(g, rand, cx + Math.cos(a) * L * 0.1, cy + Math.sin(a) * L * 0.1, a, L * k * 0.92, L * k * 0.5, 'tooth', lum, 0.42, low);          // (three leaflets apart on short stalks, each its own toothed oval: FLORA NEW 1 critic)
     if (low) continue;
     g.save(); g.translate(cx, cy); g.rotate(a); g.strokeStyle = enc(lum * 0.72, 0.4, 0, 0.55); g.lineWidth = 1;          // the deep straight side veins, pleated
     for (let i = 1; i < 8; i++) { const s = i / 8.5, hw = leafHalf('tooth', s) * L * k * 0.68 * 0.45; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(s * L * k, 0); g.lineTo((s + 0.07) * L * k, sd * hw); g.stroke(); } }
@@ -1195,7 +1195,7 @@ const PAINTERS = {
   tuftSeed: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 62, lo: 0.3, hi: 0.72, fan: 0.42, width: 6.5, droop: 0.45, yel: [0.3, 0.7], seeds: 9, low }),
   // (FLORA NEW 1)
   tuftFeather: featherTuftPaint, tuftBunch: bunchTuftPaint, reed: reedPaint, rush: rushPaint, willow: willowPaint, dandelion: dandelionLeafPaint, strawberry: strawberryLeafPaint, hosta: hostaLeafPaint, lilypad: lilyPadPaint, heads2: heads2Paint,
-  tuftBroad: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 110, lo: 0.45, hi: 0.9, fan: 0.75, width: 7, droop: 0.62, yel: [0.15, 0.5], dry: 0.05, thatchShare: 0.06, seeds: 3, low }),          // (broad-blade grass: wide flat blades that arch over, a few nodding seed heads)
+  tuftBroad: (g, r, w, h, low) => tuftPaint(g, r, w, h, { rootLight: 0.7, blades: 110, lo: 0.45, hi: 0.9, fan: 0.75, width: 7, droop: 0.62, yel: [0.15, 0.5], dry: 0.05, thatchShare: 0.06, seeds: 3, low }),          // (broad-blade grass: wide flat blades that arch over, a few nodding seed heads)
 };
 export const PAINTED = Object.keys(PAINTERS);
 

@@ -406,13 +406,13 @@ function sprouts(recipe, seed, g, ax, F) {
     A.sproutFade = fade;          // (a trunk drawn only partway up when grown is drawn to its tip while its first needles are on it, so they never float above it: FLORA NEW 1)
     const R = stream(hash(seed, 151, A.id)), Lm = A.span * rel, a0 = R.range(0, TAU);          // (Lm: the stem's length now, in metres)
     if (sp.cell) {          // a tuft of its own needles (or sprigs, or scales) at the tip, and smaller ones down the stem
-      const n = Lm < 0.45 && sp.cell !== 'scale' ? 3 : Math.max(1, Math.round(sp.n * fade * clamp(Lm / 0.5, 1, 6))), step = Lm < 0.45 && sp.cell !== 'scale' ? 0.37 : Math.min(0.28, (top ? 0.8 : 0.75) / n);          // (a seedling conifer: three stars of needles down its short stem, not one on a bare wire: FLORA NEW 1)          // (more tufts down a taller stem, on the leader and the stem under it: a young pine is never a bare pole)
+      const n = Lm < 0.45 && sp.cell !== 'scale' ? 1 : Math.max(1, Math.round(sp.n * fade * clamp(Lm / 0.5, 1, 6))), step = Lm < 0.45 && sp.cell !== 'scale' ? 0.37 : Math.min(0.28, (top ? 0.8 : 0.75) / n);          // (a seedling conifer: three stars of needles down its short stem, not one on a bare wire: FLORA NEW 1)          // (more tufts down a taller stem, on the leader and the stem under it: a young pine is never a bare pole)
       for (let k = 0; k < n; k++) {
         const t = (top ? 1 : 0.97) - k * step, p = pointOn(A, t), d = norm(add(dirOn(A, Math.min(t, 0.999)), k ? mul(unit(R), 0.5) : [0, 0.4, 0])), hM = sp.len ?? clamp(Lm * (sp.cell === 'spruceTop' ? 0.4 : sp.cell === 'scale' ? (Lm < 0.45 ? 0.3 : 0.8) : 0.4), 0.03, Math.max(sp.cell === 'ponderosa' ? 0.2 : 0.12, Lm * 0.12)) * (k ? 0.7 : 1);
-        const star = Lm < 0.45 && sp.cell !== 'scale', cell = star ? 'pine' : sp.cell, h = (star ? clamp(Lm * 0.45, 0.03, 0.09) * (1 - 0.18 * k) : hM) / rel, col = [R.range(-1, 1), R.range(-1, 1)], ph = R(), yaw = R.range(0, TAU), sink = star ? 0.45 : sp.cell === 'spruceTop' || sp.cell === 'scale' ? 0.7 : 0.1;          // (a conifer's first year: a star of needles on a short stem, not a little spire)
-        for (let q = 0; q < 2; q++) F.crosses.push({ p, d: k || !top ? d : dirOn(A, 0.999), yaw: yaw + q * Math.PI / 2, w: h * (star ? 1 : sp.cell === 'spruceTop' ? 0.55 : 0.8), h, lean: 0, cell, order: 0.1 * k + 0.05 * R(), phase: ph, root: 0, col, sink, leaf, up: 0.3, off: 0, brush: true, ax: A, t, sprout: true });
+        const star = Lm < 0.45 && sp.cell !== 'scale', cell = star ? (sp.cell === 'sage' ? 'pine' : 'shoots') : sp.cell, h = (star ? clamp(Lm * 0.4, 0.025, 0.07) : hM) / rel,          /* (a seedling conifer: one stem and a whorl of fine needles fanning from its tip, the young-grass picture in the needles' green; not a sprig that reads as a leafy twig: FLORA NEW 1 critic) */ col = [R.range(-1, 1), R.range(-1, 1)], ph = R(), yaw = R.range(0, TAU), sink = star ? 0.45 : sp.cell === 'spruceTop' || sp.cell === 'scale' ? 0.7 : 0.1;          // (a conifer's first year: a star of needles on a short stem, not a little spire)
+        for (let q = 0; q < 2; q++) F.crosses.push({ p, d: k || !top ? d : dirOn(A, 0.999), yaw: yaw + q * Math.PI / 2, w: h * (star ? 1.5 : sp.cell === 'spruceTop' ? 0.55 : 0.8), h, lean: 0, cell, order: 0.1 * k + 0.05 * R(), phase: ph, root: 0, col, sink, leaf, up: 0.3, off: 0, brush: true, ax: A, t, sprout: true });
       }
-      if (Lm < 0.45) continue;
+      if (Lm < 0.45 || (recipe.foliage || []).some((f) => f.type === 'tiers')) continue;          // (a fir's or spruce's own sprays clothe its young stem from the start; tufts of another picture on it read as lumps: FLORA NEW 1 critic)
       // (and whorls of needles all down its stem, the biggest lowest, a bushy young cone where the grown tree has a bare trunk)
       if (!on) { const nw = Math.round(clamp(Lm / 0.22, 3, 14) * fade);
         for (let w = 0; w < nw; w++) { const t = lerp(0.12, 0.82, (w + 0.5) / nw), hW = clamp(Lm * 0.36 * (1 - 0.7 * t), 0.06, 0.8) / rel, a1 = R.range(0, TAU);
@@ -959,6 +959,7 @@ function emitAll(geo, sk, d, uv) {
     const keep = A.level === 0 || A.rule.keep ? 1 : A.level === 1 ? smooth(0.05, 0.28, d) : smooth(0.3, 0.62, d);
     const carries = (A.flCard != null && (A.flCard < keepCards0 * 1.15 || A.flCard <= 0.06)) || (A.flHead != null && A.flHead < keepBlooms0);          // (nothing floats: wood that carries a flower being drawn is drawn, at every tier)
     if (A.order * 0.999 >= keep && A.level > 0 && !carries) continue;
+    if (A.flHead != null && !carries && !A.cardHead && keepBlooms0 < 0.55 && bareStalk(recipe, A.tag)) continue;          // (a stalk that only carries flowers goes with them, at the low tiers where they are left out: FLORA NEW 1)
     emitTube(geo, A, sidesFor(A), lerp(A.level === 0 ? 0.45 : 0.3, 1, d), recipe);
   }
   geo.part('wood');
@@ -1008,7 +1009,7 @@ function emitAll(geo, sk, d, uv) {
   // the flowers in the sockets: fewer of them as the detail drops, and each one simpler the smaller it is on its plant
   const keepBlooms = lerp(0.3, 1, smooth(0, 0.6, d)), T = { tones }, growB = F.blooms.length > 3 ? Math.min(1.5, Math.pow(keepBlooms, -0.4)) : 1,          // (the heads kept grow, a little less than the others are left out: a head drawn as a picture already shows more of itself than a modelled one)
     many = F.blooms.length > 36 ? clamp(36 / F.blooms.length, 0.1, 1) : 1;
-  for (const b of F.blooms) { if (b.order >= keepBlooms && F.blooms.length > 3 && !b.fl.keepAll && !b.bare) continue;          // (keepAll: a flower whose every head ends its own bare stalk, a dandelion's, keeps them all, never a bare stalk: FLORA NEW 1)
+  for (const b of F.blooms) { if (b.order >= keepBlooms && F.blooms.length > 3 && !b.fl.keepAll && !(b.bare && (keepBlooms >= 0.55 || b.fl.card))) continue;          // (a head on a stalk of its own stays from Normal up, as Gaming has it; lower, it goes with its stalk)          // (keepAll: a flower whose every head ends its own bare stalk, a dandelion's, keeps them all, never a bare stalk: FLORA NEW 1)
     const bd = d * clamp(b.size / (0.03 * recipe.height + 0.02), 0.25, 1); if (!geo.counting && !geo.noBend) geo.bend = headLink(sk, b); emitHead(geo, T, b.fl, growB > 1.01 ? { ...b, size: b.size * growB } : b, b.order / keepBlooms > many ? Math.min(bd, 0.55) : bd, uv); if (b.links) { geo.noFade = false; for (const st of b.links) emitTube(geo, st, 3, d > 0.5 ? 1 : 0.5, recipe); geo.noFade = true; } }          // (of a great many heads only some are modelled petal by petal; the rest are cards)
   geo.noFade = false; geo.part('heads');
   for (const s of F.stalks) { if (s.link && s.order >= keepCards * 1.15 && s.order > 0.06) continue; emitTube(geo, s, 3, s.link && d <= 0.5 ? 0.5 : 1, recipe); }          // (a blossom spur is drawn whenever any card of its lump is)
@@ -1141,6 +1142,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
     }
     const stemR = Math.max(0.0012, f.size * 0.022), joined = new Map();
     for (const b of mineB) {
+      if (b.bare && b.fl.card && b.axis) b.axis.cardHead = true;          // (its head a card, kept at every tier, and so its stalk)
       for (let P = b.axis; P && P.pts; P = P.parent) P.flHead = Math.min(P.flHead ?? 2, b.order);          // (the stem a head grows from is drawn whenever the head is)
       b.axis = null; b.links = [];
       // (in the wind each little stalk rides on what it grows from: the first on the stem, the next on the end of the first)
@@ -1443,7 +1445,7 @@ export function cellsOf(recipe) {
   const out = new Set();
   for (const f of recipe.foliage || []) for (const c of [...(f.cells || []), f.cell, f.young, f.collarCell, f.coreCell, f.back && f.back.cell, f.type === 'clumps' && f.backing !== false ? f.backCell || 'dense' : null, f.type === 'flower' ? f.petalCell || 'cone' : null, f.type === 'flower' ? f.discCell || 'head' : null]) if (c) out.add(c);
   if ((recipe.foliage || []).some((f) => f.type === 'tiers') || (recipe.map && recipe.map.stars)) out.add('sprigs');
-  const sp = sproutOf(recipe); if (sp) out.add(sp.cell || 'sprouts'); if (sp && sp.cell) out.add('pine'); if (seedLeafy(recipe)) out.add('sprouts');
+  const sp = sproutOf(recipe); if (sp) out.add(sp.cell || 'sprouts'); if (sp && sp.cell) { out.add('pine'); out.add('shoots'); } if (seedLeafy(recipe)) out.add('sprouts');
   if ((recipe.foliage || []).some((f) => f.type === 'cross' && !f.on && (f.cells || []).some((c) => GRASS_CELLS.has(c)))) out.add('shoots');          // (a young grass's own green blades)          // (a woody seedling's first leaves)
   if (recipe.flowers) for (const c of FLOWER_CELLS) out.add(c);          // (the flower socket's pictures)          // (the Map tier of a conifer in tiers)
   return [...out];
