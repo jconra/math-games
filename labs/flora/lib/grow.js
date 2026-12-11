@@ -442,7 +442,7 @@ function seedLeaves(recipe, seed, g, ax, F) {
   const Lm = A ? A.span * rel : 0.03, R = stream(hash(seed, 157, A ? A.id : 3)), t = A ? clamp(0.035 / Math.max(Lm, 0.01), 0.15, 0.6) : 0, az = R.range(0, TAU);
   const d = A ? dirOn(A, t) : UP, sd = sideOf(d), b = cross(d, sd), size = 0.026 * lerp(0.6, 1, k) * (recipe.seedLeaf ?? 1) / rel, col = 3, at = A ? pointOn(A, t) : [0, 0.012 / rel, 0], r0 = A ? radiusOn(A, t) * 0.8 : 0;
   for (let i = 0; i < 2; i++) {
-    const out = norm(add(mul(sd, Math.cos(az + i * Math.PI)), mul(b, Math.sin(az + i * Math.PI)))), el = 0.35;
+    const out = norm(add(mul(sd, Math.cos(az + i * Math.PI)), mul(b, Math.sin(az + i * Math.PI)))), el = A ? 0.75 : 0.6;          // (held up in a V, not lying flat on the ground)
     F.leaves.push({ p: mad(at, out, r0), dir: norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el)))), w: size * 0.62, l: size, cell: 'sprouts', sub: [col / SPROUT_SHAPES.length, 0, (col + 1) / SPROUT_SHAPES.length, 1], droop: 0.15, order: 0.01 * i, phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf: recipe.leaf, twist: 0, ax: A || null, t, sprout: true });
   }
 }

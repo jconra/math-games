@@ -406,14 +406,14 @@ export const RECIPES = [
 // in its photograph, and the recipe's two leaf colours scaled until they agree. Written by the measuring rig.
 // MEASURED-BEGIN
 const MEASURED = {
-  "beech": {"a": "#667a3c", "b": "#b9bd64"},
+  "beech": {"a": "#8aa551", "b": "#d5d973"},
   "birch": {"a": "#5c7140", "b": "#c8d781"},
   "bracken": {"a": "#36442a", "b": "#6f7a55"},
   "cycad": {"a": "#4a764d", "b": "#cbe178"},
   "grassWall": {"a": "#395d2c", "b": "#9bc151"},
   "groundFern": {"a": "#2d6a1e", "b": "#72b838"},
   "hazel": {"a": "#496f34", "b": "#a1e167"},
-  "juniper": {"a": "#4f6e3e", "b": "#a9ad68"},
+  "juniper": {"a": "#6f9a57", "b": "#c2c778"},
   "oak": {"a": "#53724a", "b": "#afdf8a"},
   "palm": {"a": "#1e3224", "b": "#56613d"},
   "ponderosa": {"a": "#526b5b", "b": "#ccd888"},

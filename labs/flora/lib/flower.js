@@ -131,7 +131,7 @@ export function seedOf(f) {
   else if (f.card && f.carry && f.carry.how === 'spike') o = { kind: 'pods', a: '#4a4a2a', b: '#8a8256', w: 0.6, h: 0.92 };
   else if (f.card) o = { kind: 'dry', a: '#4e3c26', b: '#8a7450', w: 0.9, h: 0.9 };
   else if (f.shape === 'ring') o = { kind: 'disc', a: '#24180c', b: '#5a4026', r: Math.max(0.42, (f.centre && f.centre.size) || 0.35), nod: f.size > 0.2 ? 0.9 : 0 };
-  else if (f.shape === 'rose' || f.name === 'wildRose' || /rose/i.test(f.label || '')) o = { kind: 'hip', a: '#7a1006', b: '#e04818', r: 0.34, len: 0.62 };
+  else if (f.shape === 'rose' || f.name === 'wildRose' || /rose/i.test(f.label || '')) o = { kind: 'hip', a: '#7a1006', b: '#d8301a', r: 0.46, len: 0.85 };          // (a hip as long as the flower was wide: seen from across the garden)
   else o = { kind: 'capsule', a: '#3e4a24', b: '#8a8450', r: 0.26, len: 0.75 };
   return { ...o, ...(f.seed || {}) };
 }
