@@ -2,12 +2,13 @@
 // glowing orange undersides, a sunrise mackerel sky with the sun bursting through, midday heaped clouds, a stormy deck),
 // the light that goes with them on a small piece of land, and the sky baked to a skybox. The sky itself is sky.js (one
 // module, for the Erosion Lab to take later); this page is its controls, a test land (scene.js), and the bake.
-// Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
-// pinch and slide. A phone starts with a cheaper sky (the clouds worked out at a quarter of the screen, fewer steps,
+// The camera (orbit.js): orbit by default (drag turns round a point, wheel or pinch zooms, right-drag or two fingers
+// slide, double-click a spot to orbit it), or fly (WASD, Space up, C down, Shift faster, drag to look). A phone starts with a cheaper sky (the clouds worked out at a quarter of the screen, fewer steps,
 // no rays).
 import { makeSky, sunPath, timeForHeight, NOON_HEIGHT, skyView, LAYERS } from './sky.js';
 import { makeScene, camera, groundAt } from './scene.js';
 import { makeMenus } from './windows.js';
+import { makeCamera } from './orbit.js?v=1';
 import { LAB_DEFAULTS, PRESETS, settingsFor, merge } from './presets.js';
 import { zip } from './zip.js';
 
@@ -257,38 +258,14 @@ function benchHtml(b) {
 const cam = { pos: [0, 60, 500], yaw: 0, pitch: 0.05, fov: 60 };
 function setView(v) { cam.pos = v.pos.slice(); cam.pos[1] = Math.max(cam.pos[1], groundAt(cam.pos[0], cam.pos[2]) + 3); cam.yaw = v.yaw * Math.PI / 180; cam.pitch = v.pitch * Math.PI / 180; cam.fov = v.fov; sky.resetHistory(); }
 setView((PRESETS.find((p) => p.id === skyId) || PRESETS[0]).view);
-const keys = new Set();
-const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' && t.type !== 'range' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
-addEventListener('keydown', (e) => { if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC', 'ShiftLeft', 'ShiftRight'].includes(k)) { keys.add(k); if (k === 'Space') e.preventDefault(); } });
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
-const ptrs = new Map(); let pinch = null;
-canvas.addEventListener('pointerdown', (e) => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); pinch = null; });
-canvas.addEventListener('pointermove', (e) => {
-  const p = ptrs.get(e.pointerId); if (!p) return;
-  const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-  const k = cam.fov / 60 * 0.0035;
-  if (ptrs.size === 1) { cam.yaw += dx * k; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy * k)); return; }
-  const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-  if (pinch != null) move3((d - pinch) * 3, -dx * 1.5, dy * 1.5);
-  pinch = d;
+// (the camera's controls: orbit by default, fly beside it, orbit.js, the labs' camera; the choice at the foot of the master
+// menu. Orbit turns round the ground under the middle of the view, or, looking up into the sky, round a point as far off
+// as the middle of the land)
+const CAM = makeCamera({
+  canvas, cam, axes: 'gl', fov: () => cam.fov * Math.PI / 180, ground: groundAt, clear: 2, store: 'skylab.camera', menus, hint: document.querySelector('.sl-hint'),
+  near: 15, far: 4000, reach: () => Math.max(150, Math.min(1500, Math.hypot(cam.pos[0], cam.pos[2]))), speed: 150,
+  fly: { fast: 5, wheel: 0.8, pinch: 3, slide: 1.5, look: () => cam.fov / 60 * 0.0035, lookY: 1, level: true, floor: true },
 });
-const up = (e) => { ptrs.delete(e.pointerId); pinch = null; };
-canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); move3(-e.deltaY * 0.8, 0, 0); }, { passive: false });
-function move3(fw, rt, upw) {
-  const f = [Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch)], r = [Math.cos(cam.yaw), 0, Math.sin(cam.yaw)];
-  for (let i = 0; i < 3; i++) cam.pos[i] += f[i] * fw + r[i] * rt;
-  cam.pos[1] = Math.max(groundAt(cam.pos[0], cam.pos[2]) + 2, cam.pos[1] + upw);
-}
-function fly(dt) {
-  if (!keys.size) return;
-  const sp = 150 * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 5 : 1) * dt;
-  const f = [Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)], r = [Math.cos(cam.yaw), 0, Math.sin(cam.yaw)];
-  const fw = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), rt = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), u = (keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0);
-  for (let i = 0; i < 3; i++) cam.pos[i] += (f[i] * fw + r[i] * rt) * sp;
-  cam.pos[1] = Math.max(groundAt(cam.pos[0], cam.pos[2]) + 2, cam.pos[1] + u * sp);
-}
 // turn to face the sun (keeping it a little above the middle)
 function lookAtSun() { const s = sky.sun; cam.yaw = s.az * Math.PI / 180; cam.pitch = Math.max(-0.3, s.el * Math.PI / 180 - 0.08); }
 
@@ -337,7 +314,7 @@ function render() {
 }
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  fly(dt);
+  CAM.update(dt);
   if (S.play.on) simT += dt * S.play.speed;
   const t0 = performance.now();
   render();
@@ -380,7 +357,7 @@ requestAnimationFrame(frame);
 
 // ---- for the rigs (pictures and checks): the lab driven from outside ----
 window.SKY = {
-  get S() { return S; }, sky, scene, cam, PRESETS, LAB_DEFAULTS,
+  get S() { return S; }, sky, scene, cam, CAM, PRESETS, LAB_DEFAULTS,
   use(id, withView = true) { useSky(id, withView); },
   set(patch) { merge(S, patch); if (patch.quality) sky.setQuality(S.quality); sky.resetHistory(); refreshAll(); },
   view(v) { setView(v); },

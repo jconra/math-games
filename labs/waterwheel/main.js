@@ -2,14 +2,15 @@
 // on a creek bank: the kind (overshot, breastshot, undershot), its size, arms, rims, buckets or paddles, its iron, what
 // it stands on, the trough, the water, the wood's wear, and the detail (a quality or a triangle budget). The wheel
 // itself is lib/ (lib/waterwheel.js makeWaterWheel; nothing in it knows about this page).
-// Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
-// pinch and slide.
+// The camera (orbit.js): orbit by default (drag turns round a point, wheel or pinch zooms, right-drag or two fingers
+// slide, double-click a spot to orbit it), or fly (WASD, Space up, C down, Shift faster, drag to look).
 //   ?preset=farm|mill|breast|survivors   ?view=three|side|buckets|hub|far|front   ?quality=potato|normal|gaming
 //   ?tris=4000 (a budget)   ?pause (stands still until __ww.advance(seconds): for pictures)   any setting by name
 import * as THREE from 'three';
 import { makeWaterWheel, shared, stoneReady } from './lib/waterwheel.js?v=3';
 import { settle, sizes, PRESETS, KINDS, RANGES, DEFAULTS } from './lib/rules.js?v=3';
 import { makeMenus } from './windows.js';
+import { makeCamera } from './orbit.js?v=1';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -130,8 +131,9 @@ function build() {
 }
 
 // ---- the camera: fly, and the ready-made views ----
-const cam = { pos: new THREE.Vector3(), yaw: 0, pitch: 0 }, keys = new Set();
-function lookFrom(from, at) { cam.pos.copy(from); const to = at.clone().sub(from); cam.yaw = Math.atan2(-to.x, -to.z); cam.pitch = Math.atan2(to.y, Math.hypot(to.x, to.z)); }
+const cam = { pos: new THREE.Vector3(), yaw: 0, pitch: 0 };
+let CAM = null;   // (the camera's controls, orbit.js: made once the menus are)
+function lookFrom(from, at) { cam.pos.copy(from); const to = at.clone().sub(from); cam.yaw = Math.atan2(-to.x, -to.z); cam.pitch = Math.atan2(to.y, Math.hypot(to.x, to.z)); if (CAM) CAM.lookFrom(from.toArray(), at.toArray()); }
 const VIEWS = {
   three: ['Three-quarter', 'From downstream and to one side, a little above'],
   side: ['Side-on', 'Square to the wheel, along the axle'],
@@ -155,31 +157,9 @@ function setView(v) {
 }
 { const bar = document.getElementById('views'); for (const [k, [label, tip]] of Object.entries(VIEWS)) { const b = el('button', 'chip', label); b.dataset.v = k; b.title = tip; b.onclick = () => setView(k); bar.append(b); } }
 function placeCamera() { camera.position.copy(cam.pos); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); }
-addEventListener('keydown', (e) => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return; if (e.ctrlKey || e.metaKey) return; keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
-{ const P = new Map(); let pinch = 0, mid = null;
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; hideTip(); });
-  canvas.addEventListener('pointermove', (e) => {
-    const p = P.get(e.pointerId); if (!p) return;
-    const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
-    if (P.size === 1) { cam.yaw -= dx * 0.0042; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch - dy * 0.0042)); }
-    else if (P.size === 2) {
-      const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], step = speed() * 0.012;
-      if (pinch) move((d - pinch) * step, 0, 0);
-      if (mid) move(0, -(m[0] - mid[0]) * step * 0.6, (m[1] - mid[1]) * step * 0.6);
-      pinch = d; mid = m;
-    }
-  });
-  const up = (e) => { P.delete(e.pointerId); pinch = 0; mid = null; };
-  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); move(-e.deltaY * speed() * 0.004, 0, 0); }, { passive: false });
-}
+// (the camera's controls are orbit.js, made below once the menus are: orbit by default, fly beside it)
+canvas.addEventListener('pointerdown', () => hideTip());
 const speed = () => Math.max(2, W ? W.Z.R * 1.4 : 4);
-function move(fwd, right, up) {
-  const f = new THREE.Vector3(-Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch)), r = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
-  cam.pos.addScaledVector(f, fwd).addScaledVector(r, right); cam.pos.y = Math.max(0.1, cam.pos.y + up);
-}
 
 // ---- the menus ----
 const m2 = (v) => (+v).toFixed(2) + ' m', ft = (v) => `${(+v).toFixed(1)} m (${Math.round(v / 0.3048)} ft)`, whole = (v) => String(Math.round(v)), pct = (v) => Math.round(v * 100) + '%', deg = (v) => Math.round(v) + '°';
@@ -234,6 +214,16 @@ const MENU = [
   { id: 'numbers', label: 'Counts', title: 'Triangles, draw calls, frame time, turns a minute' },
 ];
 const menus = Q.has('studio') ? null : makeMenus({ items: MENU, title: 'Water Wheel', store: 'waterwheellab.windows.v1', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.getElementById('top').getBoundingClientRect().bottom });
+// the camera's controls (orbit.js, the labs' camera; the choice at the foot of the master menu): orbit round the wheel,
+// or the point double-clicked on the wheel, the stand or the bank
+const ray3 = new THREE.Raycaster();
+CAM = makeCamera({
+  canvas, cam, axes: 'three', fov: () => camera.fov * Math.PI / 180, clear: 0.15, store: 'waterwheellab.camera', menus, hint: document.querySelector('.sl-hint'),
+  ground: (x, z) => (x < -52 || x > 88 || z < -70 || z > 70 ? null : ground(x, z)),
+  pick: (cx, cy, R) => { ray3.set(new THREE.Vector3(...R.o), new THREE.Vector3(...R.d)); ray3.far = 400; const hit = ray3.intersectObjects([W && W.group, groundMesh, rocks].filter(Boolean), true)[0]; return hit ? hit.point.toArray() : null; },
+  near: 0.6, far: 120, reach: () => (W ? Math.max(3, cam.pos.distanceTo(new THREE.Vector3(0, W.Z.axleY, 0))) : 10), speed,
+  fly: { fast: 3, wheel: () => speed() * 0.004, pinch: () => speed() * 0.012, slide: () => speed() * 0.0072, look: 0.0042, lookY: -1, level: false, floor: true },
+});
 const tipBox = document.getElementById('tip');
 let tipTimer = 0;
 function showTip(text) { tipBox.textContent = text; tipBox.hidden = false; clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 9000); }
@@ -309,9 +299,7 @@ function tick() {
   requestAnimationFrame(tick);
   const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (rebuildAt && now >= rebuildAt) { rebuildAt = 0; build(); }
-  const sp = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3 : 1) * speed() * dt;
-  if (keys.has('KeyW')) move(sp, 0, 0); if (keys.has('KeyS')) move(-sp, 0, 0); if (keys.has('KeyA')) move(0, -sp, 0); if (keys.has('KeyD')) move(0, sp, 0);
-  if (keys.has('Space')) move(0, 0, sp); if (keys.has('KeyC')) move(0, 0, -sp);
+  CAM.update(dt);
   if (!paused) W.update(dt);
   placeCamera();
   const t0 = performance.now();
@@ -326,7 +314,7 @@ resize();
 build();
 setView(view);
 window.__ww = {
-  ready: false, get S() { return S; }, get W() { return W; }, renderer, scene, camera, cam, THREE, setView,
+  ready: false, get S() { return S; }, get W() { return W; }, renderer, scene, camera, cam, CAM, THREE, setView,
   set(k, v) { if (typeof k === 'object') { S = settle({ ...S, ...k }); preset = null; } else { S[k] = v; S = settle(S); } for (const id of Object.keys(WIN)) syncWin(id); if (LOOK.has(k)) W.look(S); else build(); },
   preset(k) { preset = k; S = settle({ ...DEFAULTS, ...PRESETS[k].s, quality: S.quality, budget: S.budget }); build(); setView(view); },
   advance(sec, step = 1 / 30) { for (let t = 0; t < sec; t += step) W.update(step); },

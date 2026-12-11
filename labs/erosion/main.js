@@ -4,12 +4,13 @@
 //   cauliflower billows)   6 Crumble (talus fans, boulders)   7 Lakes   8 Colour   9 Light
 // A slider re-runs from its own stage on (what came before is kept). Views as in the reference pictures' toolbar:
 // Shaded, Albedo, Height, Slope, Rivers, Light; "Before" shows the land as stage 1 made it.
-// Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
-// pinch and slide.
+// The camera (orbit.js): orbit by default (drag turns round a point, wheel or pinch zooms, right-drag or two fingers
+// slide, double-click a spot to orbit it), or fly (WASD, Space up, C down, Shift faster, drag to look).
 import { makeGPU } from './gpu.js';
 import { makePipeline, STAGES } from './pipeline.js?v=21';
 import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=22';
 import { makeMenus } from './windows.js';
+import { makeCamera } from './orbit.js?v=1';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
 import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=26';
 import { bakeLand } from './bake.js?v=2';
@@ -568,38 +569,23 @@ function homeCam() {
   cam.yaw = Math.atan2(f[0], -f[2]); cam.pitch = Math.atan2(f[1], fl);
 }
 homeCam();
-const keys = new Set();
-const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
-addEventListener('keydown', (e) => { if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC', 'ShiftLeft', 'ShiftRight'].includes(k)) { keys.add(k); if (k === 'Space') e.preventDefault(); } });
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
-const ptrs = new Map(); let pinch = null;
-canvas.addEventListener('pointerdown', (e) => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); pinch = null; });
-canvas.addEventListener('pointermove', (e) => {
-  const p = ptrs.get(e.pointerId); if (!p) return;
-  const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-  if (ptrs.size === 1) { cam.yaw += dx * 0.004; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch - dy * 0.004)); return; }
-  // two fingers: pinch moves forward and back, sliding moves sideways and up
-  const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-  if (pinch != null) move3((d - pinch) * S.world * 0.0012, -dx * S.world * 0.0004, dy * S.world * 0.0004);
-  pinch = d;
+// ---- the camera's controls: orbit by default, fly beside it (orbit.js, the labs' camera; the choice at the foot of the
+// master menu). Orbit turns round the point under the middle of the view: from a start's home view, round the middle of
+// that view. The ground for it: the finished land's heights, drawn as tall as the view's height setting; past the land's
+// edge, the edge's own height carried out (the far plain lies about there); on an island, never under the sea's top.
+function groundAt(x, z) {
+  const H = PL.K.hgt7, n = PL.K.n, L = S.world; if (!H || H.length !== n * n) return null;
+  const u = Math.max(0, Math.min(n - 1, (x / L + 0.5) * n - 0.5)), v = Math.max(0, Math.min(n - 1, (z / L + 0.5) * n - 0.5));
+  const i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), a = u - i, b = v - j, k = j * n + i;
+  const h = (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + n] * (1 - a) + H[k + n + 1] * a) * b;
+  const sea = S.shapes.island && S.shapes.on && S.lakes.on ? S.lakes.sea || 0 : -Infinity;
+  return Math.max(h, sea) * S.view.exag;
+}
+const CAM = makeCamera({
+  canvas, cam, axes: 'gl', fov: () => 50 * Math.PI / 180, ground: groundAt, clear: 1.5, store: 'erosionlab.camera', menus, hint: document.querySelector('.el-hint'),
+  near: () => Math.max(3, S.world * 0.0004), far: () => S.world * 2.5, reach: () => Math.max(S.world * 0.3, Math.hypot(cam.pos[0], cam.pos[1], cam.pos[2])), speed: () => S.world * 0.12,
+  fly: { fast: 4, wheel: () => S.world * 0.0006, pinch: () => S.world * 0.0012, slide: () => S.world * 0.0004, look: 0.004, lookY: -1, level: true },
 });
-const up = (e) => { ptrs.delete(e.pointerId); pinch = null; };
-canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); move3(-e.deltaY * S.world * 0.0006, 0, 0); }, { passive: false });
-function move3(fw, rt, upw) {
-  const f = [Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch)], r = [Math.cos(cam.yaw), 0, Math.sin(cam.yaw)];
-  for (let i = 0; i < 3; i++) cam.pos[i] += f[i] * fw + r[i] * rt;
-  cam.pos[1] += upw;
-}
-function fly(dt) {
-  if (!keys.size) return;
-  const sp = S.world * 0.12 * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 4 : 1) * dt;
-  const f = [Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)], r = [Math.cos(cam.yaw), 0, Math.sin(cam.yaw)];
-  const fw = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), rt = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), u = (keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0);
-  for (let i = 0; i < 3; i++) cam.pos[i] += (f[i] * fw + r[i] * rt) * sp;
-  cam.pos[1] += u * sp;
-}
 
 // ---- the top strip: views, before/after ----
 let mode = S.view.mode | 0, before = false;
@@ -706,7 +692,7 @@ const waterMoving = () => !!(PL.K.riverOn && PL.K.riverTex && !PL.running && !be
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (waterMoving() && now - waterT > 33) { waterT = now; redraw = true; }
-  fly(dt);
+  CAM.update(dt);
   if (PL.running) {
     const N2 = S.res * S.res;
     if (dt > 0.075) budget *= 0.8; else if (dt < 0.05) budget *= 1.15;
@@ -749,7 +735,7 @@ requestAnimationFrame(frame);
 
 // ---- for the rigs (tests and pictures): the lab driven from outside ----
 window.ERO = {
-  get S() { return S; }, PL, G, cam, homeCam, STAGES, PRESETS, DEFAULTS,
+  get S() { return S; }, PL, G, cam, CAM, homeCam, STAGES, PRESETS, DEFAULTS,
   // settings changed (a patch laid over, or a start's id), run from `from`, resolved when done
   run(patch, from = 1) {
     if (typeof patch === 'string') { S = settingsFor(patch); startId = patch; } else if (patch) merge(S, patch);
