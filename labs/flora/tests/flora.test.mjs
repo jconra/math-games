@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { growPlant, checkRecipe, cellsOf, crownCheck, TIERS } from '../lib/grow.js';
-import { RECIPES, RECIPE, FAMILIES } from '../lib/recipes.js';
+import { RECIPES, RECIPE, FAMILIES, outOfBloom } from '../lib/recipes.js';
 import { FLOWERS, flowerOf, randomFlower, asPlant, carry, rnd } from '../lib/flower.js';
 import { CELLS, CELL_NAMES, packCells, BARKS } from '../lib/cells.js';
 import { mipChain, coverage } from '../lib/mips.js';
@@ -285,7 +285,7 @@ test('nothing floats, and no leaf goes through a flower: every head and blossom 
   const { growPlant: gp } = await import('../lib/grow.js'), m = gp(RECIPE.marigold, { detail: 1, light: false }); assert.ok(m.height > 0.2 && m.height < 0.5);
 });
 
-test('the thistle is kept exactly as it is (the game\'s maker: "Thistle looks great"): change it only on his word', async () => {
+test('the thistle as it was is kept, unchanged in shape, as an option beside the four new versions (FLORA 6)', async () => {
   const { createHash } = await import('node:crypto'), p = growPlant(RECIPE.thistle, { quality: 'gaming', seed: 1 });
   assert.equal(p.triangles, 1312); assert.equal(createHash('sha1').update(Buffer.from(p.position.buffer)).digest('hex'), '62166614edc6fdec7e602f5814d40fbc4d99c9f1');
 });
@@ -301,4 +301,39 @@ test('no two copies one colour: by its seed a plant is darker or lighter, bark a
   assert.ok(spread(1, true) > 0.1 && spread(1, false) > 0.1, `eight cycads: trunks differ by ${(spread(1, true) * 100).toFixed(0)}%, fronds by ${(spread(1, false) * 100).toFixed(0)}%`);
   assert.ok(spread(0, true) < spread(1, true) * 0.6 && spread(0, false) < spread(1, false) * 0.6, `with vary 0 only the plants' own make-up differs: trunks ${(spread(0, true) * 100).toFixed(0)}%, fronds ${(spread(0, false) * 100).toFixed(0)}%`);
   assert.ok(spread(2, true) > spread(1, true), 'more of it on asking');
+});
+
+test('no glow: a flower head is shaded at its heart and foot and lets little light through, light at the tips (a class default)', async () => {
+  const { SHADE } = await import('../lib/flower.js');
+  for (const name of ['daisy', 'lupine', 'thistleB', 'rose', 'columbine']) {
+    const p = growPlant(asPlant(name), { detail: 1, light: false }), through = Math.round(255 * SHADE.through), aos = [];
+    for (let i = 0; i < p.vertices; i++) if (Math.abs(p.colB[i * 4 + 3] - through) <= 1) aos.push(p.colA[i * 4 + 3] / 255);
+    assert.ok(aos.length >= 8, `${name}: ${aos.length} head corners with little light through`);
+    assert.ok(Math.min(...aos) < 0.6 && Math.max(...aos) > 0.95, `${name}: head shade from ${Math.min(...aos).toFixed(2)} to ${Math.max(...aos).toFixed(2)}`);
+  }
+});
+
+test('the thistle in four versions: A to D, fewer heads open and a bigger spiny ball at each step, a darker inside', async () => {
+  const { headsOf } = await import('../lib/grow.js'), open = (id) => headsOf(RECIPE[id], 1).filter((h) => h.stage > 0.4 && h.stage < 1.3).length, dark = (c) => parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16);
+  const ids = ['thistleA', 'thistleB', 'thistleC', 'thistleD'];
+  for (let i = 1; i < 4; i++) { const a = FLOWERS[ids[i - 1]], b = FLOWERS[ids[i]];
+    assert.ok(open(ids[i]) < open(ids[i - 1]), `${ids[i]} opens fewer heads: ${open(ids[i])} against ${open(ids[i - 1])}`);
+    assert.ok(b.card.bulb.w > a.card.bulb.w && dark(b.colours.base) < dark(a.colours.base)); }
+  assert.ok(open('thistleA') < open('thistle'), 'A has fewer heads open than the thistle as it was');
+  for (const id of ids) assert.ok(growPlant(RECIPE[id], { quality: 'gaming', light: false }).triangles > 500);
+});
+
+test('a yucca seldom has its flower stalk up: its share in a field is low, and the plant without it is only the rosette', () => {
+  assert.ok(RECIPE.yucca.bloomShare > 0 && RECIPE.yucca.bloomShare <= 0.3, 'yucca bloom share ' + RECIPE.yucca.bloomShare);
+  const all = growPlant(RECIPE.yucca, { quality: 'normal', light: false }), bare = growPlant(outOfBloom(RECIPE.yucca), { quality: 'normal', light: false });
+  assert.ok(bare.height < all.height * 0.75 && bare.radius > 0.5, `rosette ${bare.height.toFixed(2)} m tall, ${bare.radius.toFixed(2)} m out; with its stalk ${all.height.toFixed(2)} m`);
+});
+
+test('a tree in blossom keeps its flowers and its green leaves at every triangle budget (the Map form too): FLORA 6, the magnolia was all leaves below about 1000 triangles and all flowers above', async () => {
+  const { SHADE } = await import('../lib/flower.js'), through = Math.round(255 * SHADE.through);
+  for (const t of [300, 600, 1000, 3000]) {
+    const p = growPlant(RECIPE.magnolia, { triangles: t, light: false }); let heads = 0, green = 0;
+    for (let i = 0; i < p.vertices; i++) { if (Math.abs(p.colB[i * 4 + 3] - through) <= 1) heads++; const g = p.colA[i * 4 + 1], r = p.colA[i * 4], b = p.colA[i * 4 + 2]; if (g > r * 1.15 && g > b * 1.3) green++; }
+    assert.ok(heads > 0 && green > 0, `magnolia at ${t} triangles: ${heads} head corners, ${green} green corners`);
+  }
 });
