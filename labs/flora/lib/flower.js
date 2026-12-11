@@ -45,6 +45,10 @@ export const FLOWER_CELLS = ['petals', 'petals2', 'heads', 'head', 'bloom', 'blo
 // A head is MODELLED (petal by petal) only when it is big on its plant and the detail is high (the Gaming tier, close);
 // below this it is a card or two carrying a painted picture of the whole head. A flower with `card` is cards at every tier.
 export const MODELLED_FROM = 0.72;
+// A flat or open head (ring, cup) drawn as one picture from above swings only this far towards the viewer when seen edge-on (the shader reads the
+// length of its facing: 1 swings all the way, as a leaf card; 0.5 not at all). All the way, a daisy seen from the side was a
+// big white disc where the modelled daisy above it is a thin ring of petals (FLORA LOD).
+export const FACE_SWING = 0.62;
 // NO GLOW: a head's shading is baked into its corners (a class default, so every flower has it). A real head is in its own
 // shade at its heart, at the foot of its petals and underneath, and light does not shine through it as through a thin
 // leaf: `heart` the light at a petal's foot (its tip is 1), `foot` at the bottom of a head drawn as crossed cards, `mouth`
@@ -101,9 +105,10 @@ function crossed(geo, p, D, S, U, wide, tall, rect, cols, phase, n, turn, down) 
 }
 // a picture of the head from above on one card that faces the way the flower faces (a shallow cone when there are the
 // triangles for it, so it still has a shape from the side); it swings to the viewer when seen edge-on
-function facing(geo, c, D, S, U, half, rect, cols, phase, cone) {
-  const ids = []; geo.card = c; geo.face = D;
-  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ids.push(geo.vert(add(add(mad(c, S, x * half), mul(U, y * half)), mul(D, cone)), norm(add(D, mul(add(mul(S, x), mul(U, y)), 0.3))), lerp(rect[0], rect[2], x * 0.5 + 0.5), lerp(rect[1], rect[3], y * 0.5 + 0.5), cols[0], cols[1], cols[2], 1, 1, 0, 0.1, phase, 0, 4));
+function facing(geo, c, D, S, U, half, rect, cols, phase, cone, swing = 1) {
+  const ids = []; geo.card = c; geo.face = mul(D, swing);          // (a short face: the shader swings it only a little towards the viewer)
+  const ao = cone ? 1 : (SHADE.heart + 1) / 2 + 0.04;          // (flat, with no middle corner to darken: the shade of a modelled head's petals on the whole, so it is not brighter than the head it stands for: FLORA LOD)
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ids.push(geo.vert(add(add(mad(c, S, x * half), mul(U, y * half)), mul(D, cone)), norm(add(D, mul(add(mul(S, x), mul(U, y)), 0.3))), lerp(rect[0], rect[2], x * 0.5 + 0.5), lerp(rect[1], rect[3], y * 0.5 + 0.5), cols[0], cols[1], cols[2], ao, 1, 0, 0.1, phase, 0, 4));
   if (!cone) { geo.tri(ids[0], ids[1], ids[2]); geo.tri(ids[0], ids[2], ids[3]); }
   else { const mid = geo.vert(c, D, (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2, cols[0], cols[1], cols[2], SHADE.heart + 0.1, 1, 0, 0.05, phase, 0, 4); for (let i = 0; i < 4; i++) geo.tri(ids[i], ids[(i + 1) % 4], mid); }
   geo.card = null;
@@ -143,9 +148,10 @@ export function emitHead(geo, T, f, h, d, uv) {
     if (f.shape === 'bell' || f.shape === 'trumpet') { const tall = size * (f.deep ?? 1.2) * 1.25; crossed(geo, mad(h.p, D, -tall * 0.14), D, S, U, tall * 0.8, tall, headRect(uv, 'bell'), cols(base, tip, C.back), phase, d < 0.1 ? 1 : 2, phase * 3.1, true); return; }
     const ring = f.shape === 'ring', pic = f.top || (ring ? 'bloom' : f.shape === 'rose' ? 'roseTop' : f.shape === 'pompom' ? 'pompomTop' : 'cupTop'), rect = pic === 'bloom' ? uv.bloom : pic === 'head' ? uv.head : picRect(uv, pic);
     const tc = pic === 'bloom' || pic === 'head' ? cols(C.centre, st > 1.6 ? brown : C.centre2, bud ? C.back : tip) : bud ? cols(mixHex(C.back, base, 0.4), mixHex(C.back, tip, 0.4), C.back) : cols(base, tip, C.centre2);
-    const half = size * (bud ? 0.3 : 0.54), deep = f.shape === 'goblet' ? 0.5 : f.shape === 'pompom' ? -0.3 : ring ? 0.12 : 0.22;
+    const half = size * (bud ? 0.3 : f.shape === 'cup' ? 0.46 : 0.54), deep = f.shape === 'goblet' ? 0.5 : f.shape === 'pompom' ? -0.3 : ring ? 0.12 : 0.22;
+    // (a cup's picture is a little smaller than its size: the modelled cup holds its petals up, so it shows less of itself than a flat face would: FLORA LOD)
     const body = d >= 0.4 && f.shape === 'rose' && !bud;          // (a rose's face sits on top of its body of petals from the side, so the side cards never cut across the face)
-    facing(geo, mad(h.p, D, size * (body ? 0.5 : deep < 0 ? 0.18 : 0.05)), D, S, U, half, rect, tc, phase, d >= 0.16 ? size * deep : 0);
+    facing(geo, mad(h.p, D, size * (body ? 0.5 : deep < 0 ? 0.18 : 0.05)), D, S, U, half, rect, tc, phase, d >= 0.16 ? size * deep : 0, ring || f.shape === 'cup' ? FACE_SWING : 1);          // (a flat or open head swings only a little; a goblet, a ball or a rose is round from every side, so its picture turns to the viewer)
     if (d >= 0.4 && f.shape === 'pompom' && !bud) { crossed(geo, mad(h.p, D, -size * 0.12), D, S, U, size * 1.04, size * 0.78, picRect(uv, 'pompomTop'), tc, phase, 2, phase * 3.1, false); return; }          // (a pompom's body from the side is its own ruffled ball, not a fan of one petal)
     if (d >= 0.4 && (f.shape === 'goblet' || f.shape === 'pompom' || f.shape === 'rose')) crossed(geo, h.p, D, S, U, size * (f.shape === 'goblet' ? 0.8 : 1), size * (f.shape === 'goblet' ? 0.9 : 0.5), picRect(uv, f.shape === 'goblet' ? 'spoon' : f.shape === 'rose' ? 'round' : 'ruffle'), petalCols, phase, 2, phase * 3.1, false);          // (a tall or a ball head keeps a body from the side)
     return;

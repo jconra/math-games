@@ -337,3 +337,39 @@ test('a tree in blossom keeps its flowers and its green leaves at every triangle
     assert.ok(heads > 0 && green > 0, `magnolia at ${t} triangles: ${heads} head corners, ${green} green corners`);
   }
 });
+
+// FLORA LOD: the game's maker, "make sure that the basic shape and color stays the same" at every quality level
+const areas = (p) => {          // the area of green (leaf), of flower colour and of wood in a grown plant, from its own triangles
+  const out = { leaf: 0, flower: 0, wood: 0 }, P = p.position, I = p.index;
+  for (let t = 0; t < I.length; t += 3) {
+    const [a, b, c] = [I[t], I[t + 1], I[t + 2]], u = [0, 1, 2].map((k) => P[b * 3 + k] - P[a * 3 + k]), v = [0, 1, 2].map((k) => P[c * 3 + k] - P[a * 3 + k]);
+    const ar = 0.5 * Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+    if (p.wind[a * 4 + 3] === 255) { out.wood += ar; continue; }
+    const r = p.colA[a * 4], g = p.colA[a * 4 + 1], bl = p.colA[a * 4 + 2]; out[g > r + 4 && g > bl ? 'leaf' : 'flower'] += ar;
+  }
+  return out;
+};
+test('a tree in blossom keeps its green and its blossom in the same proportion at every tier and budget (the potato cherry was bare branches; the magnolia, whose heads are modelled at the top tier, is checked on screen by the FLORA LOD rig)', () => {
+  for (const id of ['cherry', 'apple']) {
+    const top = areas(growPlant(RECIPE[id], { ...quiet, quality: 'gaming' })), k0 = top.leaf / (top.leaf + top.flower);
+    for (const o of [{ quality: 'normal' }, { quality: 'potato' }, { triangles: 4000 }, { triangles: 2000 }]) {
+      const a = areas(growPlant(RECIPE[id], { ...quiet, ...o })), k = a.leaf / (a.leaf + a.flower), all = (a.leaf + a.flower) / (top.leaf + top.flower);
+      assert.ok(Math.abs(k - k0) < 0.15, `${id} ${JSON.stringify(o)}: green ${k.toFixed(2)} of the crown against ${k0.toFixed(2)} at the top tier`);
+      assert.ok(all > 0.6, `${id} ${JSON.stringify(o)}: the crown keeps its cover, ${all.toFixed(2)} of the top tier's`);
+    }
+  }
+});
+test('a flowering plant thinned by the dial keeps its heads spread over the whole plant, not side by side', () => {
+  for (const id of ['lupine', 'paintbrush', 'thistleB', 'yarrow']) {
+    const full = growPlant(RECIPE[id], { ...quiet, quality: 'gaming' }), low = growPlant(RECIPE[id], { ...quiet, quality: 'potato' });
+    const spread = (p) => { let lo = Infinity, hi = -Infinity; const P = p.position; for (let i = 0; i < p.vertices; i++) if (P[i * 3 + 1] > p.height * 0.6) { lo = Math.min(lo, P[i * 3]); hi = Math.max(hi, P[i * 3]); } return hi - lo; };
+    assert.ok(spread(low) > spread(full) * 0.6, `${id}: its top spreads ${spread(low).toFixed(2)} m at Potato against ${spread(full).toFixed(2)} m at Gaming`);
+  }
+});
+test('no tier or budget costs more than it did before FLORA LOD, nor more than a budget asked (beyond the plant\'s own least)', () => {
+  const before = { cherry: [25068, 10526, 2508], magnolia: [12868, 5404, 1486], lupine: [818, 344, 110], oak: [5948, 2500, 610], ponderosa: [3216, 1348, 322] };
+  for (const [id, was] of Object.entries(before)) {
+    ['gaming', 'normal', 'potato'].forEach((q, i) => { const n = growPlant(RECIPE[id], { ...quiet, quality: q }).triangles; assert.ok(n <= was[i] * 1.03, `${id} ${q}: ${n} triangles, was ${was[i]}`); });
+    for (const t of [150, 300, 600, 1000, 2000, 4000]) { const p = growPlant(RECIPE[id], { ...quiet, triangles: t }), least = growPlant(RECIPE[id], { ...quiet, detail: 0 }).triangles; assert.ok(p.triangles <= Math.max(t * 1.05, least), `${id} at ${t}: ${p.triangles}`); }
+  }
+});

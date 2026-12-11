@@ -56,11 +56,13 @@ const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a
 export const TIERS = { potato: 0.1, normal: 0.42, gaming: 1 };
 export const COLOUR_VARY = 0.3;          // how far one copy of a plant may be lighter or darker than the next (growPlant's `vary` scales it; a recipe's `colourVary` sets its own)
 export const MAP_TRIANGLES = 100;          // the Map tier (quality: 'map'): about this many triangles a tree, unless another number is asked
+export const MAP_FILL = 0.4;          // (the Map form's big cards cover at least this share of the leaf cards' area at full detail)
+export const BLOSSOM_GROW = { leaf: 3.6, bloom: 4.2 };          // (a tree in blossom thinned by the detail dial: how much bigger its kept leaf and blossom cards may grow, at most)
 
 // ------------------------------------------------------------------ the mesh being filled (or only counted)
 class Geo {
   constructor(counting) {
-    this.counting = counting; this.n = 0; this.tris = 0; this.woodTris = 0; this.S = 1;
+    this.counting = counting; this.n = 0; this.tris = 0; this.woodTris = 0; this.S = 1; this.parts = {}; this.at = 0;
     if (!counting) { this.pos = []; this.nor = []; this.uv = []; this.a = []; this.b = []; this.c = []; this.w = []; this.idx = []; this.mode = []; this.cc = []; this.cf = []; }
   }
   // p: position (before the plant's scale); n: normal; A/B/C: colours as bytes; ao, outer, root 0..1; flutter, phase 0..1;
@@ -76,6 +78,7 @@ class Geo {
     this.w.push(0, flutter * 255, phase * 255, bark ? 255 : this.noFade ? 128 : 0); this.mode.push(mode);          // (128: a card that keeps its edge-on parts: a frond, a single leaf)
     return this.n++;
   }
+  part(name) { this.parts[name] = (this.parts[name] || 0) + this.tris - this.at; this.at = this.tris; }          // (the triangles of each kind of part, for the rigs: stats.parts)
   tri(a, b, c, wood) { this.tris++; if (wood) this.woodTris++; if (!this.counting) this.idx.push(a, b, c); }
 }
 
@@ -181,7 +184,7 @@ function clump(R, list, centre, radius, o, crown) {
     if (o.spray) {      // a burst of sprays out of a branch end (a pine): each card stands along its own ray, its foot at the middle
       const up = norm([dir[0], dir[1] * (o.flat ?? 0.7) + (o.upBias ?? 0.25), dir[2]]); let right = cross(up, unit(R)); if (dot(right, right) < 1e-4) right = sideOf(up);
       right = norm(right); const sz = o.size * R.range(0.8, 1.2) * radius / (o.byRadius || radius);
-      list.push({ c: mad(centre, up, sz * 0.46), r: right, u: up, w: sz, h: sz, cell: R.pick(o.cells), clump: centre, col: [col[0] + R.range(-0.5, 0.5), col[1] + R.range(-0.5, 0.5)], order: R(), cup: 0, phase: R(), leaf: o.leaf, flip: R() < 0.5, lump: true });
+      list.push({ c: mad(centre, up, sz * 0.46), r: right, u: up, w: sz, h: sz, cell: R.pick(o.cells), clump: centre, col: [col[0] + R.range(-0.5, 0.5), col[1] + R.range(-0.5, 0.5)], order: R(), cup: 0, phase: R(), leaf: o.leaf, flip: R() < 0.5, lump: true, spray: true });
       continue;
     }
     // a lump: the cards lie on its surface, facing out of it, so the mass reads as a rounded lump with a top and an underside
@@ -696,19 +699,32 @@ function emitAll(geo, sk, d, uv) {
     if (A.order * 0.999 >= keep && A.level > 0 && !carries) continue;
     emitTube(geo, A, sidesFor(A), lerp(A.level === 0 ? 0.45 : 0.3, 1, d), recipe);
   }
+  geo.part('wood');
   // cards: fewer and bigger as the detail drops, the outer ones kept longest; cupped only near full detail
-  const keepCards = keepCards0, grow = Math.min(1.9, Math.pow(keepCards, -0.36)) * sk.leafBoost, growLeaf = inBlossom ? Math.min(3.2, Math.pow(keepCards, -0.62)) * sk.leafBoost : grow, growBloom = inBlossom ? Math.min(2.3, Math.pow(keepCards, -0.45)) * sk.leafBoost : grow,          // (its few leaves grow more as they thin, so the green holds its share)
-    cupShare = smooth(0.55, 0.92, d);
+  const keepCards = keepCards0, grow = Math.min(1.9, Math.pow(keepCards, -0.36)) * sk.leafBoost, cupShare = smooth(0.55, 0.92, d);
   const inLeaf = leafShare(recipe, F);          // (a tree in blossom carries few leaves; they come as the flowers go)
-  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06) continue; if (!c.blossom && inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; emitCard(geo, c, crown, c.order <= 0.06 ? Math.min(1.12, grow) : c.blossom ? growBloom : growLeaf, c.order < cupShare * 1.15 && (c.cup ?? 0) !== 0, uv, leaf); }
+  // A tree in blossom: its green and its blossom each keep the area they have at full detail, the cards kept growing by
+  // just as much as the others are left out (FLORA LOD: the potato cherry was bare branches with a few white flecks, the
+  // potato magnolia pink with hardly a leaf, and its Normal tier greener than its top tier)
+  let growLeaf = grow, growBloom = grow;
+  const growSpray = Math.min(2.5, Math.pow(keepCards, -0.5)) * sk.leafBoost;          // (a pine's spray cards, thinned, grow by as much as the others are left out: its crown was half as broad at Potato: FLORA LOD)
+  if (inBlossom) {
+    const all = [0, 0], kept = [0, 0];
+    for (const c of F.cards) { if (!c.blossom && inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; const k = c.blossom ? 1 : 0, a = c.w * c.h; all[k] += a; if (c.order < keepCards * 1.15 || c.order <= 0.06) kept[k] += a; }
+    const even = (k, cap) => (kept[k] > 0 ? clamp(Math.sqrt(all[k] / kept[k]), 1, cap) : 1) * sk.leafBoost;
+    growLeaf = even(0, BLOSSOM_GROW.leaf); growBloom = even(1, BLOSSOM_GROW.bloom);
+  }
+  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06) continue; if (!c.blossom && inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; emitCard(geo, c, crown, inBlossom ? (c.blossom ? growBloom : growLeaf) : c.order <= 0.06 ? Math.min(1.12, grow) : c.spray ? growSpray : grow, c.order < cupShare * 1.15 && (c.cup ?? 0) !== 0, uv, leaf); }
+  geo.part('cards');
   const keepSprays = lerp(low ? 0.85 : 0.3, 1, smooth(0, 0.55, d)), spraySegs = lerp(1, 3, smooth(0.3, 0.95, d));
   for (const s of F.sprays) { if (s.order >= keepSprays) continue; emitSpray(geo, s, crown, clamp(step(spraySegs, s.phase), 1, 3), lerp(1.45, 1, smooth(0.2, 0.8, d)), uv, leaf); }
   geo.noFade = true;
   const keepFronds = lerp(0.4, 1, smooth(0, 0.35, d)), foldShare = smooth(0.25, 0.55, d);
-  for (const f of F.fronds) { if (f.order >= keepFronds && F.fronds.length > 5) continue; emitFrond(geo, f, lerp(0.25, 1, d), f.order < foldShare, uv, leaf, step); }
-  const keepLeaves = lerp(0.25, 1, smooth(0, 0.6, d));
+  const wideF = F.fronds.length > 5 ? Math.min(1.5, Math.pow(keepFronds, -0.5)) : 1;          // (the fronds kept grow wider by as much as the others are left out)
+  for (const f of F.fronds) { if (f.order >= keepFronds && F.fronds.length > 5) continue; emitFrond(geo, wideF > 1.01 ? { ...f, width: f.width * wideF } : f, lerp(0.25, 1, d), f.order < foldShare, uv, leaf, step); }
+  const keepLeaves = lerp(0.25, 1, smooth(0, 0.6, d)), lw = Math.min(1.35, Math.pow(keepLeaves, -0.22)), ll = Math.min(1.12, Math.pow(keepLeaves, -0.08));          // (the leaves kept grow, wider more than longer, so the plant keeps its green and its spread: FLORA LOD)
   const bendShare = smooth(0.3, 0.8, d);
-  for (const l of F.leaves) { if (l.order >= keepLeaves) continue; emitLeaf(geo, l, frac(l.phase * 3.7) < bendShare, uv, leaf); }
+  for (const l of F.leaves) { if (l.order >= keepLeaves) continue; emitLeaf(geo, lw > 1.01 ? { ...l, w: l.w * lw, l: l.l * ll } : l, frac(l.phase * 3.7) < bendShare, uv, leaf); }
   const keepFans = lerp(0.2, 1, smooth(0, 0.7, d)), fanSides = lerp(3, 8, d);
   for (const f of F.fans) { if (f.order >= keepFans) continue; emitFan(geo, f, clamp(step(fanSides, f.phase), 3, 8), uv, leaf); }
   geo.noFade = false;
@@ -724,16 +740,19 @@ function emitAll(geo, sk, d, uv) {
   for (const f of F.faces) emitFace(geo, f, frac(f.phase * 3.1) < cupFaces, uv, leaf);
   for (const f of F.flowers) emitFlower(geo, f, d, uv, leaf, recipe);
   for (const s of F.stars) emitStars(geo, s, d, uv, leaf, recipe.height);
+  geo.part('foliage');
   // the flowers in the sockets: fewer of them as the detail drops, and each one simpler the smaller it is on its plant
-  const keepBlooms = lerp(0.3, 1, smooth(0, 0.6, d)), T = { tones }, growB = Math.min(1.5, Math.pow(keepBlooms, -0.35)), many = F.blooms.length > 36 ? clamp(36 / F.blooms.length, 0.1, 1) : 1;
+  const keepBlooms = lerp(0.3, 1, smooth(0, 0.6, d)), T = { tones }, growB = F.blooms.length > 3 ? Math.min(1.5, Math.pow(keepBlooms, -0.4)) : 1,          // (the heads kept grow, a little less than the others are left out: a head drawn as a picture already shows more of itself than a modelled one)
+    many = F.blooms.length > 36 ? clamp(36 / F.blooms.length, 0.1, 1) : 1;
   for (const b of F.blooms) { if (b.order >= keepBlooms && F.blooms.length > 3) continue; const bd = d * clamp(b.size / (0.03 * recipe.height + 0.02), 0.25, 1); emitHead(geo, T, b.fl, growB > 1.01 ? { ...b, size: b.size * growB } : b, b.order / keepBlooms > many ? Math.min(bd, 0.55) : bd, uv); if (b.links) { geo.noFade = false; for (const st of b.links) emitTube(geo, st, 3, d > 0.5 ? 1 : 0.5, recipe); geo.noFade = true; } }          // (of a great many heads only some are modelled petal by petal; the rest are cards)
-  geo.noFade = false;
+  geo.noFade = false; geo.part('heads');
   for (const s of F.stalks) { if (s.link && s.order >= keepCards * 1.15 && s.order > 0.06) continue; emitTube(geo, s, 3, s.link && d <= 0.5 ? 0.5 : 1, recipe); }          // (a blossom spur is drawn whenever any card of its lump is)
   for (const b of F.blobs) emitBlob(geo, b, leaf);
   for (const c of F.cones) emitCone(geo, c, leaf);
   const keepSh = smooth(0.15, 0.9, d);
   const cheekShare = smooth(0.4, 0.85, d);
   for (const s of F.shingles) { if (s.order >= keepSh) continue; emitShingle(geo, s, recipe, frac(s.tone * 5.3) < cheekShare); }
+  geo.part('stalks and the rest');
 }
 
 // ------------------------------------------------------------------ the plant
@@ -827,6 +846,18 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       }
       F.leaves = F.leaves.filter((lf) => !lf.gone);
     }
+    // THE HEADS GO EVENLY. As the detail drops, the heads are left out in an order that keeps those still drawn spread over
+    // the whole plant: the highest first, then each time the one farthest (seen from above) from those
+    // already taken (FLORA LOD: a lupine thinned at random kept three spikes side by side, and the plant lost its breadth)
+    if (mineB.length > 3) {
+      const n = mineB.length, far = new Float64Array(n).fill(Infinity), taken = new Uint8Array(n), flat = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]); let cur = 0;
+      for (let i = 1; i < n; i++) if (mineB[i].p[1] > mineB[cur].p[1]) cur = i;
+      for (let k = 0; k < n; k++) {
+        taken[cur] = 1; mineB[cur].order = (k + 0.5) / n; let next = -1;
+        for (let i = 0; i < n; i++) { if (taken[i]) continue; far[i] = Math.min(far[i], flat(mineB[i].p, mineB[cur].p)); if (next < 0 || far[i] > far[next]) next = i; }
+        if (next < 0) break; cur = next;
+      }
+    }
     const stemR = Math.max(0.0012, f.size * 0.022), joined = new Set();
     for (const b of mineB) {
       for (let P = b.axis; P && P.pts; P = P.parent) P.flHead = Math.min(P.flHead ?? 2, b.order);          // (the stem a head grows from is drawn whenever the head is)
@@ -888,6 +919,7 @@ export function crownCheck(recipe, seed = 1) {
 }
 const ANY_UV = new Proxy({}, { get: () => [0, 0, 1, 1] });          // (counting needs no real picture corners)
 export function countTriangles(sk, d) { const geo = new Geo(true); emitAll(geo, sk, d, ANY_UV); return geo.tris; }
+function woodShare(sk, d) { const geo = new Geo(true); emitAll(geo, sk, d, ANY_UV); return geo.woodTris / Math.max(1, geo.tris); }
 
 // the detail (0..1) at which the plant comes nearest to `target` triangles
 function detailFor(sk, target) {
@@ -915,50 +947,71 @@ function emitMap(geo, sk, want, uv) {
   const { recipe, ax, F, crown } = sk, leaf = recipe.leaf || {}, R = stream(hash(sk.seed, 97)), hint = recipe.map || {};
   const tubes = ax.all.filter((A) => A.rule.tube !== false && A.tag !== '_twig'), trunks = tubes.filter((A) => A.level === 0).sort((a, b) => b.rad[0] - a.rad[0]);
   const stars = F.sprays.length > 0 || !!hint.stars, cards = !stars && F.centres.length > 0, fronds = F.fronds.length > 0, bare = !!hint.stems || (!stars && !cards && !fronds);
-  const reach = (A) => len(sub(A.pts[A.pts.length - 1], A.pts[0])), left = () => want - geo.tris;
+  let reserve = 0, cardArea = 0;          // (reserve: triangles kept back for the flowers, drawn last; cardArea: of the crown's cards, to size the flowers by)
+  const reach = (A) => len(sub(A.pts[A.pts.length - 1], A.pts[0])), left = () => want - geo.tris - reserve;
   const tube = (A, sides, segs) => emitTube(geo, { ...A, rule: { ...A.rule, flare: 1, roots: 0, ribs: 0, stopAt: undefined } }, sides, segs / (A.pts.length - 1), recipe);
   // wood: the trunks first; then, where nothing else is to be drawn, the limbs
   // (a trunk that forks low is one length, and its biggest limbs follow it up into the crown; a tall trunk is two lengths)
   const woodMax = bare ? want : want * (stars ? 0.14 : 0.28), tall = trunks.length > 0 && reach(trunks[0]) > recipe.height * 0.45;
-  const tSides = bare ? (want >= 80 ? 6 : 4) : trunks.length <= 2 ? 4 : 3, tSegs = stars ? 1 : trunks.length <= 2 && want >= 60 && (tall || bare) ? 2 : 1;
+  const tSides = bare ? (want >= 150 ? 6 : 4) : trunks.length <= 2 ? 4 : 3, tSegs = stars ? 1 : trunks.length <= 2 && want >= 60 && (tall || bare) ? 2 : 1;
   trunks.forEach((A, i) => { if (i === 0 || geo.tris + 2 * tSides * tSegs <= woodMax) tube(A, tSides, Math.min(tSegs, A.pts.length - 1)); });
-  for (const A of tubes.filter((q) => q.level > 0 && (bare || q.level === 1)).sort((a, b) => b.rad[0] * reach(b) - a.rad[0] * reach(a))) { const sides = bare && want >= 80 ? 4 : 3, segs = bare ? Math.min(3, A.pts.length - 1) : 1; if (geo.tris + 2 * sides * segs > woodMax) break; tube(A, sides, segs); }
+  for (const A of tubes.filter((q) => q.level > 0 && (bare || q.level === 1)).sort((a, b) => b.rad[0] * reach(b) - a.rad[0] * reach(a))) { const sides = bare && want >= 150 ? 4 : 3, segs = bare ? Math.min(want >= 80 ? 4 : 2, A.pts.length - 1) : 1; if (geo.tris + 2 * sides * segs > woodMax) break; tube(A, sides, segs); }          // (three sides a limb at the fewest triangles, and lengths enough for its bend, so a saguaro keeps its arms and their elbows: FLORA LOD)
   const inLeaf = leafShare(recipe, F), cloud = F.centres.filter((c) => c.blossom);          // (blossom by the cardful has its own masses among the leaf masses)
-  if (F.blooms.length) { const n = Math.min(F.blooms.length, Math.max(2, Math.floor(want * (0.16 + (recipe.flowers && recipe.flowers.leaves != null ? 0.3 * (1 - inLeaf) : 0)) / 2))); geo.noFade = true; for (let i = 0; i < n; i++) { const b = F.blooms[Math.floor(i * F.blooms.length / n)]; emitHead(geo, { tones }, { ...b.fl, size: b.fl.size }, { ...b, size: Math.max(b.size * (inLeaf < 1 ? 1.3 : 1), recipe.height * 0.05) }, 0, uv); } geo.noFade = false; }          // (its flowers as a few specks of their colour)
+  // FLOWERS IN THE MAP FORM (FLORA LOD): a few heads, the evenly spread ones first, sized so the flowers cover the same share
+  // of the plant as at full detail (a rose bush was all green at the Map tier). A tree in blossom with big heads (a
+  // magnolia) shows its flowering masses as cards of a painted bunch of its flowers, as blossom by the cardful does, and
+  // only a few heads besides (it lost two thirds of its crown at the Map tier: those masses were left out).
+  const heads = F.blooms.slice().sort((a, b) => a.order - b.order), fl0 = heads.length ? heads[0].fl : null;
+  const bunch = cloud.length ? cloud[0].rule : fl0 && inLeaf < 1 ? { cells: [fl0.shape === 'ring' ? 'corymb' : 'blossom'], leaf: { a: fl0.colours.base, b: fl0.colours.tip, c: fl0.colours.centre2, mute: 0 } } : null;
+  const nHeads = heads.length ? Math.min(heads.length, Math.max(2, Math.floor(want * (bunch ? 0.06 : 0.16) / 2))) : 0;
+  reserve = nHeads * 2;
+  let hA = 0, lA = 0, bA = 0, bunchArea = 0; for (const b of F.blooms) hA += (b.size * 1.08) * (b.long ?? b.size * 1.08); for (const c of F.cards) { if (c.blossom) bA += c.w * c.h; else if (c.ao == null && (inLeaf >= 1 || (c.phase * 7.3) % 1 <= inLeaf)) lA += c.w * c.h; }          // (the heads', the blossom cards' and the leaf cards' areas at full detail)
+  const greenShare = !bunch ? null : cloud.length ? Math.pow(inLeaf, 0.75) : lA / Math.max(1e-6, lA + 2.5 * hA);          // (the share of a tree in blossom's masses that stay green. Blossom by the cardful: set by eye against the full tree's colours, measured (its blossom pictures are lacy and sit among the leaves, so their area says little). Big heads: a bunch picture is lacy, less than half of it flowers, so two and a half times the heads' area)
   if (stars) {          // folded star tiers, as wide as the plant's crown
     const H = recipe.height, n = left(), big = n >= 90;
     geo.noFade = true;
-    emitStars(geo, { rule: { cell: 'sprigs', tiers: clamp(Math.round(n / (big ? 11 : 9)), 3, 10), sides: big ? 7 : 6, sidesTop: big ? 4 : 3, droop: 1.3, droopTop: 2.3, spread: crown && crown.r ? crown.r[0] / H * 1.05 : 0.2, bare: 0.08, ...(hint.stars || {}) }, key: hash(sk.seed, 79) }, 1, uv, leaf, H);
+    emitStars(geo, { rule: { cell: 'sprigs', tiers: clamp(Math.round(n / (big ? 11 : 9)), 3, 10), sides: big ? 7 : 6, sidesTop: big ? 4 : 3, droop: 1.3, droopTop: 2.3, spread: crown && crown.r ? crown.r[0] / H * 1.3 : 0.25, bare: 0.08, ...(hint.stars || {}) }, key: hash(sk.seed, 79) }, 1, uv, leaf, H);
     geo.noFade = false;
   }
   if (cards) {          // one big card over each part of the crown: the highest mass first, then each time the one farthest from those taken
-    const bare = (c) => !c.blossom && inLeaf < 1 && (hash(c.key, 151) >>> 0) / 4294967296 >= Math.pow(inLeaf, 1.5);          // (^1.5: at the tiers above, the blossom lumps stand over part of the green too)          // (this mass is in flower, not in leaf)
+    const bare = (c) => !c.blossom && inLeaf < 1 && (hash(c.key, 151) >>> 0) / 4294967296 >= (greenShare ?? Math.pow(inLeaf, 1.5));          // (^1.5: at the tiers above, the blossom lumps stand over part of the green too)          // (this mass is in flower, not in leaf)
     // (a tree in blossom: its cards go over its leaf masses, the crown's own shape, a share of them green as at every other
     // tier and the rest blossom, or left out where its flowers are big heads drawn on their own)
-    const masses = cloud.length || inLeaf < 1 ? F.centres.filter((c) => !c.blossom) : F.centres, gone = cloud.length ? [] : masses.filter(bare);
-    const cs = masses.length ? (cloud.length ? masses : masses.filter((c) => !bare(c))) : F.centres, M = Math.min(cs.length, Math.max(4, Math.floor(left() / 2))), pick = [], dist = new Float32Array(cs.length).fill(Infinity);
+    const masses = cloud.length || inLeaf < 1 ? F.centres.filter((c) => !c.blossom) : F.centres, gone = bunch ? [] : masses.filter(bare);
+    const cs = masses.length ? (bunch ? masses : masses.filter((c) => !bare(c))) : F.centres, M = Math.min(cs.length, Math.max(4, Math.floor(left() / 2))), pick = [], dist = new Float32Array(cs.length).fill(Infinity);
     let cur = 0; for (let i = 1; i < cs.length; i++) if (cs[i].p[1] > cs[cur].p[1]) cur = i;
     for (let k = 0; k < M; k++) { pick.push(cur); let far = cur, fd = -1; for (let i = 0; i < cs.length; i++) { const dd = len(sub(cs[i].p, cs[cur].p)); if (dd < dist[i]) dist[i] = dd; if (dist[i] > fd) { fd = dist[i]; far = i; } } cur = far; }
     const cc = crown && crown.c ? crown.c : [0, recipe.height * 0.6, 0];
+    const sizeOf = (ci) => { const c = cs[ci], o = bunch && bare(c) ? bunch : c.rule; let near = Infinity; for (const cj of pick) if (cj !== ci) near = Math.min(near, len(sub(cs[cj].p, c.p))); for (const g of gone) near = Math.min(near, len(sub(g.p, c.p))); return Math.min(c.r * (o.spray ? 3.8 : 4.2), Math.max(c.r * (o.spray ? 2.8 : 2.3), near * (o.spray ? 1.7 : 1.4))) * (hint.cards ?? 1); };
+    // (THE CROWN KEEPS ITS FILL: the big cards together cover at least MAP_FILL of the leaf cards' area at full detail, as
+    // they do for the broadleaf trees (0.36 to 0.52). The pines and the sagebrush had a sixth to a quarter, and their Map
+    // form was half as broad as the tree: FLORA LOD)
+    const sizes = pick.map(sizeOf), fillNow = pick.reduce((t, ci, k) => t + (bunch && bare(cs[ci]) ? 0 : sizes[k] * sizes[k] * (cs[ci].rule.aspect ?? 1)), 0), fill = lA > 0 && fillNow > 0 ? clamp(Math.sqrt(MAP_FILL * lA / fillNow), 1, 1.7) : 1;
     pick.forEach((ci, k) => {
-      const c = cs[ci], o = cloud.length && bare(c) ? cloud[0].rule : c.rule, cells = o.cells || [o.cell]; let near = Infinity; for (const cj of pick) if (cj !== ci) near = Math.min(near, len(sub(cs[cj].p, c.p))); for (const g of gone) near = Math.min(near, len(sub(g.p, c.p)));
-      const size = Math.min(c.r * (o.spray ? 3.8 : 4.2), Math.max(c.r * (o.spray ? 2.8 : 2.3), near * (o.spray ? 1.7 : 1.4))) * (hint.cards ?? 1), out = norm(sub(c.p, cc)); let up, right, face;
+      const c = cs[ci], o = bunch && bare(c) ? bunch : c.rule, cells = o.cells || [o.cell];
+      const size = sizes[k] * fill, out = norm(sub(c.p, cc)); let up, right, face; if (o === c.rule) cardArea += size * size * (o.aspect ?? 1); else bunchArea += size * size * (o.aspect ?? 1);
       if (o.hang || o.upright || o.spray) { up = o.spray ? norm([out[0], Math.abs(out[1]) * 0.5 + 0.5, out[2]]) : UP; right = cross(up, norm([out[0] + R.range(-0.3, 0.3), 0.01, out[2] + R.range(-0.3, 0.3)])); if (dot(right, right) < 1e-4) right = sideOf(up); right = norm(right); }
       else { face = norm(add(out, mul(unit(R), 0.3))); right = cross(norm(mad(unit(R), UP, 1.2)), face); if (dot(right, right) < 1e-4) right = [1, 0, 0]; right = norm(right); up = norm(cross(face, right)); }
       emitCard(geo, { c: o.spray ? mad(c.p, up, size * 0.2) : c.p, r: right, u: up, w: size, h: size * (o.aspect ?? 1), cell: cells[k % cells.length], clump: cc, col: [R.range(-1, 1), R.range(-1, 1)], cup: 0, phase: R(), leaf: o.leaf, flip: R() < 0.5, lump: true, bright: o === c.rule ? undefined : (recipe.flowers.bright ?? 0.62) }, crown, 1, false, uv, leaf);
     });
     if (cloud.length && left() > 8) {          // (triangles to spare: the blossom's own lumps, spread over the crown, as at the tiers above)
-      const n = Math.min(cloud.length, Math.floor(left() / 2)), o = cloud[0].rule, cells = o.cells || [o.cell];
+      const sz0 = cloud.reduce((t, c) => t + (c.r * 2.6) ** 2, 0) / cloud.length, room = Math.max(0, Math.floor((cardArea * (1 - greenShare) / Math.max(0.05, greenShare) - bunchArea) / sz0));          // (no more blossom than keeps the green's share of the crown as at full detail: a cherry at a thousand triangles was blossom with a fifth of its green)
+      const n = Math.min(cloud.length, Math.floor(left() / 2), room), o = cloud[0].rule, cells = o.cells || [o.cell];
       for (let k = 0; k < n; k++) { const c = cloud[Math.floor(k * cloud.length / n)], out = norm(sub(c.p, cc)), face = norm(add(out, mul(unit(R), 0.4))); let right = cross(norm(mad(unit(R), UP, 1.2)), face); if (dot(right, right) < 1e-4) right = [1, 0, 0]; right = norm(right); const up = norm(cross(face, right)), size = c.r * 2.6;
         emitCard(geo, { c: c.p, r: right, u: up, w: size, h: size * (o.aspect ?? 1), cell: cells[k % cells.length], clump: cc, col: [R.range(-1, 1), R.range(-1, 1)], cup: 0, phase: R(), leaf: o.leaf, flip: R() < 0.5, lump: true, bright: recipe.flowers.bright ?? 0.62 }, crown, 1, false, uv, leaf); }
     }
   }
   if (fronds) {          // fewer fronds, wider, not folded
     // (those kept are spread evenly from the highest-reaching frond to the lowest, so the plant keeps its height and its skirt)
-    const tipY = (f) => f.ax.pts[f.ax.pts.length - 1][1], list = F.fronds.slice().sort((a, b) => tipY(b) - tipY(a)), segs = left() / list.length >= 6 ? 3 : 2, K = clamp(Math.floor(left() / (2 * segs)), Math.min(4, list.length), list.length), wide = Math.min(1.6, Math.sqrt(list.length / K));
+    const tipY = (f) => f.ax.pts[f.ax.pts.length - 1][1], list = F.fronds.slice().sort((a, b) => tipY(b) - tipY(a)), segs = left() / list.length >= 6 ? 3 : 2, K = clamp(Math.floor(left() / (2 * segs)), Math.min(4, list.length), list.length), wide = Math.min(2.2, Math.sqrt(list.length / K));
     geo.noFade = true;
     for (let i = 0; i < K; i++) { const f = list[K > 1 ? Math.round(i * (list.length - 1) / (K - 1)) : 0]; emitFrond(geo, { ...f, width: f.width * wide }, segs / (f.ax.pts.length - 1), false, uv, leaf); }
     geo.noFade = false;
+  }
+  if (nHeads) {          // the flowers, last, in what is left: as big together, against the crown's cards, as at full detail
+    reserve = 0; const n = Math.min(nHeads, Math.max(2, Math.floor(left() / 2)));
+    const k = !bunch && lA > 0 && cardArea > 0 ? clamp(Math.sqrt(hA / lA * cardArea / Math.max(1e-6, heads.slice(0, n).reduce((t, b) => t + (b.size * 1.08) * (b.long ?? b.size * 1.08), 0))), 1, 2.4) : inLeaf < 1 ? 1.3 : 1;
+    geo.noFade = true; for (let i = 0; i < n; i++) { const b = heads[i]; emitHead(geo, { tones }, b.fl, { ...b, size: Math.max(b.size * k, bunch ? 0 : recipe.height * 0.05) }, 0, uv); } geo.noFade = false;
   }
 }
 
@@ -966,11 +1019,13 @@ let FULL_UV = null;
 export function growPlant(recipe, opts = {}) {
   const seed = opts.seed ?? 1, growth = opts.growth ?? 1, uv = opts.uv || (FULL_UV = FULL_UV || packCells().uv);
   const sk = skeleton(recipe, seed, growth, opts.bloom), full = countTriangles(sk, 1);
-  let detail, asMap = null;          // (asMap: the triangles asked of the Map tier, when the plant is drawn that way)
+  let detail, asMap = null, bare = false;          // (asMap: the triangles asked of the Map tier, when the plant is drawn that way)
   if (opts.detail != null) detail = clamp(opts.detail, 0, 1);
-  else if (opts.quality === 'map' || (opts.triangles != null && opts.triangles < countTriangles(sk, 0) * 0.85)) {          // the Map tier, by name or because fewer triangles are asked than the plant's own least
+  // (the Map form also where the dial would strip the plant nearly bare: a few hundred triangles asked of a plant whose wood
+  // would take most of them, as a ponderosa at 150, which drew a trunk and a few tufts: FLORA LOD)
+  else if (opts.quality === 'map' || (opts.triangles != null && (opts.triangles < countTriangles(sk, 0) * 0.85 || (bare = opts.triangles < 400 && sk.F.centres.length > 0 && !sk.F.sprays.length && mapForm(sk) && opts.triangles < countTriangles(sk, 0.08) && woodShare(sk, 0.08) > 0.6)))) {          // the Map tier, by name or because fewer triangles are asked than the plant's own least
     const want = Math.max(12, opts.triangles ?? opts.mapTriangles ?? (recipe.map && recipe.map.triangles) ?? MAP_TRIANGLES); detail = 0;
-    if (mapForm(sk) && countTriangles(sk, 0) > want * 1.1) asMap = want;          // (a small plant that is already cheaper than that stays as its own least)
+    if (mapForm(sk) && (bare || countTriangles(sk, 0) > want * 1.1)) asMap = want;          // (a small plant that is already cheaper than that stays as its own least)
   }
   else if (opts.triangles != null) detail = detailFor(sk, opts.triangles);
   else { const q = opts.quality || 'normal', named = recipe.quality && recipe.quality[q]; detail = q === 'gaming' && !named ? 1 : detailFor(sk, named ?? full * (TIERS[q] ?? TIERS.normal));
@@ -994,7 +1049,10 @@ export function growPlant(recipe, opts = {}) {
   const L = { lump: 0.3, mix: 0.5, dark: 0.85, tip: 0.5, woodDark: 0.8, ...(recipe.light || {}) };
   let needs = false; for (let i = 0; i < n && !needs; i++) needs = geo.mode[i] > 0;
   if (needs && opts.light !== false) {
-    const pts = []; for (let i = 0; i < n; i++) if (geo.mode[i] !== 2) pts.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+    // (the sky each part sees is worked out from the plant at FULL detail, whatever is drawn: a thinned plant has fewer
+    // leaves in the way, and lit by those alone it came out lighter at every step down, a balsamroot by a fifth: FLORA LOD)
+    let src = geo; if (asMap || detail < 1) { src = new Geo(false); src.S = sk.size; emitAll(src, sk, 1, uv); }
+    const pts = []; for (let i = 0; i < src.n; i++) if (src.mode[i] !== 2) pts.push(src.pos[i * 3], src.pos[i * 3 + 1], src.pos[i * 3 + 2]);
     if (pts.length >= 9) {
       const field = skyField(pts, Math.max(0.05, L.lump * Math.max(rad, H * 0.5)));
       const out = [0, 0, 0, 0];
@@ -1019,7 +1077,7 @@ export function growPlant(recipe, opts = {}) {
     position: new Float32Array(pos), normal: nor, uv: new Float32Array(geo.uv), card: new Float32Array(geo.cc), face: new Int8Array(geo.cf.map((v) => Math.round(clamp(v, -1, 1) * 127))), colA: new Uint8Array(geo.a), colB: new Uint8Array(geo.b), colC: new Uint8Array(geo.c), wind: new Uint8Array(geo.w),
     index: n > 65535 ? new Uint32Array(geo.idx) : new Uint16Array(geo.idx), triangles: geo.tris, vertices: n, height: H, radius: rad, floor: yMin,
     crown: { c: mul(cr.c, S), r: mul(cr.r, S) }, detail, growth, seed, size: S,
-    stats: { full, wood: geo.woodTris, leaf: geo.tris - geo.woodTris, cards: sk.F.cards.length, axes: sk.ax.all.length },
+    stats: { full, parts: geo.parts, wood: geo.woodTris, leaf: geo.tris - geo.woodTris, cards: sk.F.cards.length, axes: sk.ax.all.length },
   };
 }
 

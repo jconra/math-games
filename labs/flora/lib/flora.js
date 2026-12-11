@@ -41,8 +41,8 @@ void main() {
   vec3 base = m[3].xyz; float sc = length(m[1].xyz);
   if (dot(aFace, aFace) > 0.25 && uTurn > 0.0) {          // a leaf card: seen edge-on it would be a streak, so it swings about its middle to face the viewer
     vec3 cw = (m * vec4(aCard, 1.0)).xyz, nw = normalize(mat3(m) * aFace), vw = normalize(cameraPosition - cw);
-    float f = dot(nw, vw); if (f < 0.0) { nw = -nw; f = -f; }
-    vec3 nt = normalize(mix(nw, vw, uTurn * (1.0 - smoothstep(0.3, 0.8, f)))), ax = cross(nw, nt), off = wp.xyz - cw;
+    float f = dot(nw, vw), k = clamp((length(aFace) - 0.5) * 2.0, 0.0, 1.0); if (f < 0.0) { nw = -nw; f = -f; }          // (k: how far it may swing; a flower head's face, a short aFace, only a little, so it shows as much of itself as the modelled head it stands for)
+    vec3 nt = normalize(mix(nw, vw, uTurn * k * (1.0 - smoothstep(0.3, 0.8, f)))), ax = cross(nw, nt), off = wp.xyz - cw;
     float sn = length(ax), cs = dot(nw, nt);
     if (sn > 0.0001) { ax /= sn; wp.xyz = cw + off * cs + cross(ax, off) * sn + ax * dot(ax, off) * (1.0 - cs); }
   }
