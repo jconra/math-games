@@ -467,3 +467,39 @@ test('round five: a sure kill is sure meat: with it on, hungry raptors take a ve
   };
   assert.equal(scene(0.85), 'kill', 'on: the sure kill'); assert.equal(scene(0), 'carcass', 'off (round four): the carcass');
 });
+
+// ---------------------------------------------------------------- round six: a tougher world, tried several ways ----
+test('round six: the very old live on: with "The very old live on" its end comes that many days later, and its failing with it', async () => {
+  const A = await import('../animals.js?v=6');
+  const sim = stage({ costs: { oldFail: 6, oldLate: 2 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'runner', x, y, 1, { water: 1 }); a.energy = a.eMax;
+  const drawn = a.endK * a.lifeSteps;
+  assert.equal(A.endTick(sim, a), drawn + 2 * TPD, 'two days after the end drawn at birth');
+  a.born = sim.tick - Math.round(drawn); assert.ok(Math.abs(A.failOf(sim, a) - 4 / 6) < 0.01, 'at the drawn end it is four of its six failing days in: ' + A.failOf(sim, a).toFixed(3));
+  a.born = sim.tick - Math.round(drawn - 3.5 * TPD); assert.ok(A.failOf(sim, a) > 0, 'its failing starts earlier: three and a half days before the drawn end');
+  a.born = sim.tick - Math.round(drawn + TPD * 0.5); A.fitMass(sim, a);
+  run(sim, DAY_SECS * 1.2); assert.ok(a.alive, 'alive past the drawn end, with half a day of its two left');
+  run(sim, DAY_SECS * 1.4); assert.ok(!a.alive, 'gone once the later end came'); assert.equal(a.cause, 0, 'of old age');
+});
+test('round six: no death of old age: past its end it lives on at its weakest, still walking at a walk, until something kills it', async () => {
+  const A = await import('../animals.js?v=6');
+  for (const k of ['runner', 'horned']) {
+    const sim = stage({ costs: { oldFail: 3, oldNever: 1 } }), [x, y] = landSpot(sim, 6), a = put(sim, k, x, y, 1, { water: 1 }); a.energy = a.eMax;
+    const walk0 = a.walk, v0 = a.vtop;
+    a.born = sim.tick - Math.round(A.endTick(sim, a) + TPD * 0.5); A.fitMass(sim, a);
+    assert.equal(A.failOf(sim, a), 1, 'at its weakest');
+    assert.ok(a.vtop < v0 * 0.6, k + ': much slower than in its prime: ' + (a.vtop / v0).toFixed(2));
+    assert.ok(a.walk >= walk0 * 0.97, k + ': still walks at a walk: ' + a.walk.toFixed(2) + ' against ' + walk0.toFixed(2));
+    run(sim, DAY_SECS * 3); assert.ok(a.alive, k + ': alive three days past its end'); assert.equal(sim.tally[a.k].veryOld[0], 0, 'none died of old age');
+  }
+  // (off: its time runs out as in round five)
+  const sim = stage({ costs: { oldFail: 3, oldNever: 0 } }), [x, y] = landSpot(sim, 6), b = put(sim, 'runner', x, y, 1, { water: 1 }); b.energy = b.eMax;
+  b.born = sim.tick - Math.round(A.endTick(sim, b) - TPD * 0.2); run(sim, DAY_SECS * 1.2); assert.ok(!b.alive && b.cause === 0, 'off: dies of old age');
+});
+test('round six: the run log says how far animals roam and what hunters have near them', () => {
+  const sim = stage({ species: { ...nobody, raptor: { on: true, n: 4 }, runner: { on: true, n: 8 } } }); run(sim, DAY_SECS * 4 + 5);
+  for (const r of sim.log.rows) assert.equal(r.length, sim.log.cols.length);
+  const col = (n) => sim.log.cols.findIndex((c) => c[0] === n), rap = sim.log.rows.find((r) => r[1] === 'raptor');
+  for (const n of ['roam_day', 'roam_day_hungry', 'roam_home', 'near_prey_share', 'near_very_old_share']) assert.ok(col(n) >= 0, n);
+  assert.ok(rap[col('roam_day')] > 0, 'raptors moved between their looks: ' + rap[col('roam_day')]);
+  assert.ok(rap[col('near_prey_share')] >= 0 && rap[col('near_prey_share')] <= 1);
+});

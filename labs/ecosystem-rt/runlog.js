@@ -66,7 +66,10 @@ export function makeTally() {
     // begun, and those that brought it down; carcasses gone bad before they were eaten up, and their meat in kg)
     bigHunts: 0, bigKills: 0, rotted: 0, rottedKg: 0, meatMade: 0,
     // (round five: deaths of the very old, in their failing days ("The very old fail"): of old age, to a hunter, of anything else)
-    veryOld: new Int32Array(3) };
+    veryOld: new Int32Array(3),
+    // (round six: how far grown animals roam: straight from one day's look to the next, the same after a look that found it under
+    // half full, how far from its home ground; and for hunters, how often a plant eater, a very old one, was near at the look)
+    roamDay: 0, roamN: 0, roamHungry: 0, roamHungryN: 0, roamHome: 0, homeN: 0, nearPrey: 0, nearOld: 0, nearN: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -171,6 +174,10 @@ export function logColumns(kinds) {
   // (round five, the game's maker: "The very old seldom die of old age, because the hunters get them first")
   C.push(['very_old_died_old_age', 'THE VERY OLD (round five, with "The very old fail" on): deaths in the year of animals of this kind in their failing days, of old age (their time ran out).'],
     ['very_old_died_hunter', 'Of those deaths, the ones caught by a hunter.'], ['very_old_died_other', 'Of those deaths, the ones from anything else (hunger, thirst, a fight, sickness, wounds).']);
+  // (round six, the game's maker: "I am hoping that the hungry hunters roaming will be a result once we get the balance right")
+  C.push(['roam_day', 'HOW FAR THEY ROAM (round six): metres in a straight line between one day\'s look and the next, grown animals, on average.'],
+    ['roam_day_hungry', 'The same, for days that began under half full (0 if none).'], ['roam_home', 'Metres from its home ground (where it has lived lately) at the day\'s look, grown animals.'],
+    ['near_prey_share', 'Hunters: the share of their days\' looks with a plant eater within 300 m (0 to 1).'], ['near_very_old_share', 'Hunters: the share of their days\' looks with a very old plant eater, in its failing days, within 500 m (0 to 1).']);
   for (let c = 0; c < 9; c++) for (let b = 0; b < 3; b++) C.push(['young_died_' + CAUSE_KEYS[c] + '_' + YBANDS[b], 'Young that died in the year of ' + CAUSE_WORDS[c] + ' ' + YBAND_WORDS[b] + '.']);
   for (const t of TRAITS) C.push(['avg_' + t[0], 'Average ' + t[1] + ' (0 to 1) among those alive at the end of the year.']);
   for (const t of TRAITS) C.push(['spread_' + t[0], 'Spread of ' + t[1] + ' (most animals fall within this much of the average).']);
@@ -216,6 +223,7 @@ export function logYear(sim) {
       let kb = [0, 0, 0]; for (let p = 0; p < SPECIES.length; p++) for (let b = 0; b < 3; b++) kb[b] += Y.killsBy[p * 3 + b];
       const mt = Y.meatOwn + Y.meatCarrion; row.push(r3(kb[0] / per), r3(kb[1] / per), r3(kb[2] / per), mt > 0 ? r3(Y.meatOwn / mt) : 0, r3(Y.bigHunts / per), r3(Y.bigKills / per), r3(Y.rotted / per), Y.meatMade > 0 ? r3(Y.rottedKg / Y.meatMade) : 0); }
     row.push(Y.veryOld[0], Y.veryOld[1], Y.veryOld[2]);
+    row.push(Y.roamN ? r3(Y.roamDay / Y.roamN) : 0, Y.roamHungryN ? r3(Y.roamHungry / Y.roamHungryN) : 0, Y.homeN ? r3(Y.roamHome / Y.homeN) : 0, Y.nearN ? r3(Y.nearPrey / Y.nearN) : 0, Y.nearN ? r3(Y.nearOld / Y.nearN) : 0);
     for (let i = 0; i < 27; i++) row.push(Y.yDeaths[i]);
     for (let i = 0; i < NT; i++) row.push(st.n ? r3(st.m[i] / st.n) : 0);
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }

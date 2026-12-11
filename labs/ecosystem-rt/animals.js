@@ -39,6 +39,8 @@ export class Animal {
     // memory and learning
     this.memWx = -1; this.memWy = 0; this.memWt = 0; this.memFx = -1; this.memFy = 0; this.memFv = 0; this.memFt = 0; this.memDx = -1; this.memDy = 0; this.memDt = 0;
     this.shyOf = -1; this.shyUntil = 0; this.likes = -1; this.hitBy = null; this.hitAt = -1e9; this.homeX = 0; this.homeY = 0; this.kills = 0; this.cause = 0;
+    // (round six, for the run log: where it stood at its last once-a-day look, and how full it was then)
+    this.dX = -1; this.dY = 0; this.dE = 1;
     // how its injuries and sickness hold it back right now (1: not at all): speed, eating, breath
     this.slow = 1; this.eatK = 1; this.windK = 1;
     this.scentK = 0; this.wary = 0;
@@ -88,10 +90,12 @@ export class Animal {
 // e^((age - span)/(0.1 span)) from three-quarters of the span on, leaves alive at age t a share e^-(e^x - e^-2.5), x = (t - span)/(0.1 span):
 // so the age with u of them still alive is span (1 + 0.1 ln(e^-2.5 - ln u)). Half are gone by 0.97 of the span, nine in ten by 1.07)
 export const endShare = (u) => 1 + 0.1 * Math.log(Math.exp(-2.5) - Math.log(Math.max(1e-9, u)));
-// (round five: how far into its failing days an animal is, 0 none yet to 1 its time is up: the last "The very old fail" days before endK)
+// (round five: how far into its failing days an animal is, 0 none yet to 1 its time is up: the last "The very old fail" days before
+// its end. Round six: its end is endK of its span and "The very old live on" days more; with "No death of old age" it holds at 1)
+export const endTick = (sim, a) => a.endK * a.lifeSteps + sim.T.oldLate * TPD;
 export function failOf(sim, a) {
   const T = sim.T; if (!(T.oldFail > 0) || a.grow < 1) return 0;
-  const W = T.oldFail * TPD, left = a.endK * a.lifeSteps - (sim.tick - a.born);
+  const W = T.oldFail * TPD, left = endTick(sim, a) - (sim.tick - a.born);
   return left >= W ? 0 : left <= 0 ? 1 : 1 - left / W;
 }
 // (what depends only on its genes and the cost table: done at birth, and again for everyone when the table changes)
@@ -149,6 +153,10 @@ export function fitMass(sim, a) {
   const fail = 1 - T.oldFailBy * failOf(sim, a);
   const frail = (1 - T.oldFrail * oldF) * fail;
   a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old * fail; a.walk = C.walkOf(m, T, a.vtop);
+  // (round six, "No death of old age": the game's maker's "they would never die of old age, but just get slower and weaker". Its
+  // body holds at its weakest once its failing days are through, with a floor: it still walks at "Walking speed" (its top speed at
+  // least that much above a walk), so it can still go to food and water)
+  if (T.oldNever > 0 && fail < 1) { const vw = C.walkOf(m, T, 1e9); if (a.vtop < vw / 0.85) { a.vtop = vw / 0.85; a.walk = C.walkOf(m, T, a.vtop); } }
   a.turn = C.turnRate(m, g, T); a.bite = C.biteRate(m, T); a.meatBite = C.meatRate(m, T);
   const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h);
   a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
