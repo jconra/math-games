@@ -93,7 +93,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
   }
   function cardOf(a) {
     const t = a.target, L = sim.lines;
-    return { id: a.id, lin: a.lin, k: a.k, name: L[a.lin].name, sex: a.sex, age: (sim.tick - a.born) / TPY, life: a.lifeSteps / TPY, grow: a.grow, kg: a.m, adultKg: a.adult, alive: a.alive, cause: a.cause, fail: a.alive ? failOf(sim, a) : 0,
+    return { id: a.id, lin: a.lin, k: a.k, name: L[a.lin].name, sex: a.sex, age: (sim.tick - a.born) / TPY, life: a.lifeSteps / TPY, grow: a.grow, kg: a.m, adultKg: a.adult, alive: a.alive, cause: a.cause, fail: a.alive ? failOf(sim, a) : 0, never: sim.T.oldNever > 0,
       energy: a.energy / a.eMax, water: a.water, tired: a.tired, wind: a.wind, health: a.health, state: a.state, why: a.why, u: [a.uFear, a.uThirst, a.uHunger, a.uRest, a.uMate],
       kmh: a.vtop * a.slow * 3.6, walkKmh: a.walk * a.slow * 3.6, restDay: a.restSec * DAY_SECS, reserveDays: a.energy / (a.restSec * DAY_SECS), len: a.len, step: (a.next - a.last) * TICK,
       hurt: { bleed: a.bleed > 0, leg: a.leg / 20, jaw: a.jaw / 20, ribs: a.ribs / 20, limp: a.limp, lost: a.lostWeapon, wound: a.wound, sick: a.sick / 20, immune: sim.tick < a.immuneUntil && a.sick === 0, worms: a.worms, scars: a.scars },

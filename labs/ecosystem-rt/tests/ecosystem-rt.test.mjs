@@ -417,7 +417,7 @@ test('round five: each animal\'s time runs out at its own age, on the old daily 
 test('round five: the very old fail: in its last days it grows slow, weak, short of breath and easy to hurt; at 0 nothing more fails', async () => {
   const A = await import('../animals.js?v=6');
   for (const days of [3, 0]) {
-    const sim = stage({ costs: { oldFail: days } }), [x, y] = landSpot(sim, 6), a = put(sim, 'duckbill', x, y), L = a.lifeSteps;
+    const sim = stage({ costs: { oldFail: days, oldLate: 0 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'duckbill', x, y), L = a.lifeSteps;
     const at = (left) => { a.born = sim.tick - Math.round(a.endK * L - left); A.fitMass(sim, a); return { v: a.vtop, s: a.strike, t: a.tough, w: a.windSecs }; };
     const before = at(TPD * 3.5), start = at(TPD * 3), end = at(1);
     if (days) {
@@ -428,7 +428,7 @@ test('round five: the very old fail: in its last days it grows slow, weak, short
   }
 });
 test('round five: one not taken dies of old age when its time runs out, not before', () => {
-  const sim = stage({ costs: { oldFail: 3 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'runner', x, y, 1, { water: 1 }); a.energy = a.eMax;
+  const sim = stage({ costs: { oldFail: 3, oldLate: 0 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'runner', x, y, 1, { water: 1 }); a.energy = a.eMax;
   a.born = sim.tick - Math.round(a.endK * a.lifeSteps - TPD * 1.5);
   run(sim, DAY_SECS * 1.2); assert.ok(a.alive, 'alive with half a day left');
   run(sim, DAY_SECS * 1.4); assert.ok(!a.alive, 'gone once its time ran out'); assert.equal(a.cause, 0, 'of old age');
@@ -437,7 +437,7 @@ test('round five: one not taken dies of old age when its time runs out, not befo
 test('round five: a hunter takes a very old plant eater in its failing days, and goes for it first', async () => {
   const A = await import('../animals.js?v=6'); let taken = 0, firstOld = 0;
   for (let seed = 1; seed <= 4; seed++) {
-    const sim = stage({ seed, costs: { oldFail: 3 } }), [x, y] = landSpot(sim, 6), herd = [];
+    const sim = stage({ seed, costs: { oldFail: 3, oldLate: 0 } }), [x, y] = landSpot(sim, 6), herd = [];
     for (let i = 0; i < 4; i++) { const b = put(sim, 'runner', x + (i % 2) * 8, y + Math.floor(i / 2) * 8, 1, { water: 1 }); b.energy = b.eMax; herd.push(b); }
     // (a day and a fifth before its time runs out: well into its failing days)
     const old = herd[3]; old.born = sim.tick - Math.round(old.endK * old.lifeSteps - TPD * 1.2); A.fitMass(sim, old);
@@ -456,7 +456,7 @@ test('round five: the run log counts how the very old died', () => {
 test('round five: a sure kill is sure meat: with it on, hungry raptors take a very old runner near them over a carcass farther off; off, the carcass', async () => {
   const A = await import('../animals.js?v=6'), { die } = await import('../behaviour.js?v=6');
   const scene = (sure) => {
-    const sim = stage({ seed: 4, costs: { oldFail: 3, sureKill: sure } }), [x, y] = landSpot(sim, 6);
+    const sim = stage({ seed: 4, costs: { oldFail: 3, oldLate: 0, sureKill: sure } }), [x, y] = landSpot(sim, 6);
     const body = put(sim, 'duckbill', x + 220, y); die(sim, body, 0);
     const old = put(sim, 'runner', x - 50, y, 1, { water: 1 }); old.energy = old.eMax; old.born = sim.tick - Math.round(old.endK * old.lifeSteps - TPD * 0.5); A.fitMass(sim, old);
     // (fed for their first looks, so they know each other as a pack; then hungry)
