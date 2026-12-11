@@ -144,7 +144,7 @@ const GRASS_VS = VS.replace('layout(location = 7) in vec4 iA;     // x m, z m, h
 // (the grass's own fragment program: the tint comes from the tuft's patch, not one for all)
 const GRASS_FS = FS.replace('uniform vec3 uSun, uEye, uHaze, uTint;', 'uniform vec3 uSun, uEye, uHaze; flat in vec3 vTint;').replace('leaf * uTint * vTone', 'leaf * vTint * vTone');
 // (a kind's Map-tier mesh as the library grows it: plain arrays, about 100 triangles; no page needed, so the tests grow them too)
-export function mapMesh(id, uv, seed = 1, quality = 'map') { const r = RECIPE[id]; return r ? growPlant(r, { seed, quality, uv }) : null; }
+export function mapMesh(id, uv, seed = 1, quality = 'map') { const r = RECIPE[id]; return r ? growPlant(r, { seed, quality, uv, vary: 0 }) : null; }          // (vary 0: one shared plant for every copy, in its own measured colours, not one copy's shade for all: FLORA GROW)
 // (nearer than this, metres, a tree is drawn in the library's fuller Potato tier, not as the Map tier's few big cards)
 export const FLORA_CLOSE = 110;
 // (and, with "Trees at arm's length: normal", nearer than this in its Normal tier)

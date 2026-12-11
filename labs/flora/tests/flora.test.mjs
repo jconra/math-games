@@ -81,7 +81,7 @@ test('growth: a seedling is the same plant, smaller and simpler', () => {
   // the same plant: the trunk leans the same way at every age (its top stands over the same side of its foot)
   for (const id of ['birch', 'palm', 'oak']) {
     const lean = (g) => { const p = growPlant(RECIPE[id], { growth: g, seed: 5, detail: 0, ...quiet }); let top = 0; for (let i = 1; i < p.vertices; i++) if (p.position[i * 3 + 1] > p.position[top * 3 + 1]) top = i; return Math.atan2(p.position[top * 3 + 2], p.position[top * 3]); };
-    if (id !== 'oak') assert.ok(Math.abs(Math.sin(lean(0.3) - lean(1))) < 0.5, id + ' leans the same way young and grown');
+    if (id !== 'oak') assert.ok(Math.abs(Math.sin(lean(RECIPE[id].trunkLate ? 0.65 : 0.3) - lean(1))) < 0.5, id + ' leans the same way young and grown');          // (a palm has no trunk to lean until its fronds have grown: FLORA GROW)
   }
   // and growing never jumps: a small step in growth is a small step in height
   for (const id of ['oak', 'cycad', 'ponderosa', 'tuftTall', 'saguaro']) { let last = 0; for (let g = 0.05; g <= 1.0001; g += 0.05) { const h = growPlant(RECIPE[id], { growth: g, detail: 0.3, ...quiet }).height; assert.ok(h >= last * 0.97 && h - last < 0.2 * RECIPE[id].height, `${id} at ${g.toFixed(2)}: ${last.toFixed(2)} -> ${h.toFixed(2)}`); last = h; } }
