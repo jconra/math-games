@@ -58,6 +58,7 @@ export const CELLS = {
   fern:      { w: 1024, h: 320, anchor: 'l', what: 'A fern frond: leaflets on leaflets' },
   // grass tufts, for three crossed cards
   tuftShort:  { w: 384, h: 256, anchor: 'b', what: 'Grass tuft: short and thick' },
+  shoots:     { w: 128, h: 192, anchor: 'b', what: 'A young grass: a few green blades, no seed heads and no dead ones' },
   tuftTall:   { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: tall, arching' },
   tuftDry:    { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: dry, some blades bent over' },
   tuftSeed:   { w: 384, h: 448, anchor: 'b', what: 'Grass tuft: gone to seed' },

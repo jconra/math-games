@@ -495,10 +495,10 @@ function fernPaint(g, rand, w, h, low) {
 // Pointed blades from one root at the bottom middle, fanned and arching, the back ones darker, every blade dark at the
 // root and light at the tip. Seed stems and flowers carry the third colour.
 function tuftPaint(g, rand, w, h, o) {
-  const { blades, lo, hi, fan = 0.55, width = 7, droop = 0.35, yel = [0.25, 0.6], seeds = 0, stalks = 0, bent = 0, dry = 0.16, low = false } = o;
+  const { blades, lo, hi, fan = 0.55, width = 7, droop = 0.35, yel = [0.25, 0.6], seeds = 0, stalks = 0, bent = 0, dry = 0.16, thatchShare = 0.22, low = false } = o;
   const k = w / 384, rootY = h * 0.992, items = [], reach = w * 0.33;          // the feet stand right across a patch two thirds of the card wide
   const count = Math.round(blades * (low ? 0.32 : 0.5));
-  for (let i = 0; i < count + Math.round(count * 0.22); i++) {
+  for (let i = 0; i < count + Math.round(count * thatchShare); i++) {
     const thatch = i >= count;          // short dead blades splayed low round the foot
     const x0 = w / 2 + (rand() + rand() - 1) * reach * (thatch ? 1.1 : 1), side = (x0 - w / 2) / reach;
     const a = thatch ? (side >= 0 ? 1 : -1) * (0.9 + rand() * 0.55) : (rand() + rand() + rand() - 1.5) / 1.5 * fan * 1.25 + side * fan * 0.6;
@@ -976,6 +976,7 @@ const PAINTERS = {
   pine: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0), pine2: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 1), ponderosa: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0, true),
   birch: birchPaint, bracken: brackenPaint, scale: scalePaint, sage: sagePaint, heart: heartPaint, whorl: whorlPaint, bloom: bloomPaint, head: headPaint, cone: conePaint,
   cycad: cycadPaint, palm: palmPaint, fern: fernPaint, weed: weedPaint, sprigs: sprigsPaint, petals: petalsPaint,
+  shoots: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 18, lo: 0.5, hi: 0.97, fan: 0.3, width: 6, droop: 0.12, yel: [0.12, 0.35], dry: 0, thatchShare: 0, low }),          // (a young grass: a few green blades, no seed, no thatch: FLORA GROW)
   tuftShort: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 95, lo: 0.42, hi: 0.93, fan: 0.62, width: 8, droop: 0.3, yel: [0.25, 0.55], low }),
   tuftTall: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 80, lo: 0.4, hi: 0.96, fan: 0.42, width: 7, droop: 0.5, yel: [0.2, 0.5], low }),
   tuftDry: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 70, lo: 0.35, hi: 0.93, fan: 0.48, width: 6, droop: 0.55, yel: [0.7, 1], bent: 0.22, seeds: 3, low }),

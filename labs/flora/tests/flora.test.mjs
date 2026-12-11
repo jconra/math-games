@@ -254,7 +254,7 @@ test('head cards: a busy head is crossed cards at every tier; any head is a card
 test('blossom by the cardful: a tree in blossom is covered in blossom cards, few leaves; a socket on an oak shows; in leaf after', () => {
   const sk = (r, bloom) => growPlant(r, { detail: 1, bloom, light: false });
   for (const id of ['cherry', 'apple']) { const inBloom = sk(RECIPE[id], 1), after = sk(RECIPE[id], 2), bare = sk({ ...RECIPE[id], flowers: null }, 1);
-    assert.ok(inBloom.stats.cards > bare.stats.cards + 1000, `${id}: ${inBloom.stats.cards} cards in blossom, ${bare.stats.cards} of leaves`); assert.equal(after.stats.cards, bare.stats.cards, 'flowering over: the plant in leaf only'); }
+    assert.ok(inBloom.stats.cards > bare.stats.cards + 1000, `${id}: ${inBloom.stats.cards} cards in blossom, ${bare.stats.cards} of leaves`); if (RECIPE[id].flowers.fruit) assert.ok(after.stats.cards > bare.stats.cards && after.stats.cards < inBloom.stats.cards, 'flowering over: the plant in leaf, with its fruit (FLORA GROW)'); else assert.equal(after.stats.cards, bare.stats.cards, 'flowering over: the plant in leaf only'); }
   const oak = sk(RECIPE.oak, 1), oakFl = sk({ ...RECIPE.oak, flowers: { flower: 'apple', share: 0.6 } }, 1); assert.ok(oakFl.stats.cards > oak.stats.cards + 300, 'an oak with a socket: ' + (oakFl.stats.cards - oak.stats.cards) + ' blossom cards');
   const map = growPlant(RECIPE.cherry, { quality: 'map', light: false }); assert.ok(map.triangles <= 115, 'a cherry at the Map tier: ' + map.triangles);
 });

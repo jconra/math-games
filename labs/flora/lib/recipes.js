@@ -86,7 +86,7 @@ const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees
     { tag: 'twig', on: 'sub', n: o.twigs ?? 3, even: true, t: [0.3, 1.0], spread: 0.95, lift: 0.25, len: [o.height * 0.08, o.height * 0.16], rOf: 0.6, r1: o.height * 0.001, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
   ],
   foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.9 }, { tag: 'sub', t: 1 }, { tag: 'limb', t: 1, s: 1.1 }], apart: 0.4 * o.height / 5, r: [o.height * 0.06, o.height * 0.09], count: 6, byRadius: o.height * 0.08, size: o.height * 0.07, flat: 0.8, cells: o.cells || ['round', 'round', 'bush2'], backing: false }],
-  flowers: { flower: o.flower, on: ['twig', 'sub', 'limb'], share: o.share ?? 1, leaves: o.leaves ?? 0.1, deep: o.deep ?? 0.35, along: o.along ?? 8, gap: o.gap ?? 0.12, count: o.count ?? 2, puff: o.puff ?? 0.02, card: o.card ?? 0.034, per: o.per ?? 2, bunch: o.bunch ?? 1.6, out: o.out, as: o.as, size: o.flowerSize ?? 1, stemWood: o.stemWood } });
+  flowers: { flower: o.flower, on: ['twig', 'sub', 'limb'], share: o.share ?? 1, leaves: o.leaves ?? 0.1, deep: o.deep ?? 0.35, along: o.along ?? 8, gap: o.gap ?? 0.12, count: o.count ?? 2, puff: o.puff ?? 0.02, card: o.card ?? 0.034, per: o.per ?? 2, bunch: o.bunch ?? 1.6, out: o.out, as: o.as, size: o.flowerSize ?? 1, stemWood: o.stemWood, fruit: o.fruit } });
 
 // a flowering plant out of flower, for the copies of a field that are not (`bloomShare`): no flowers, and no stalks that
 // only carry them (`bloomAxes`: a yucca's tall stalk goes with its bells), nor the leaves on those stalks
@@ -241,7 +241,7 @@ export const RECIPES = [
       { tag: 'frond', on: 'crown', n: 19, min: 5, t: 1, azJitter: 0.8, el: [-0.05, 0.3], elRamp: [0.2, 1.2], len: [0.6, 1.15], lenRamp: [1, 0.7, 2], tube: false, segs: 8, strength: 0, sag: [0.09, 0.18], wander: 0.05, level: 1, at: 0, full: 0.7 },
     ],
     foliage: [{ type: 'frond', on: 'frond', cell: 'fern', width: [0.3, 0.36], fold: 0.22, roll: 0.3 }] },
-  { id: 'treeFern', label: 'Tree fern', family: 'Palms, ferns and cycads', height: 4.6, seedling: 0.22, trunkLate: [0.2, 0.65],
+  { id: 'treeFern', label: 'Tree fern', family: 'Palms, ferns and cycads', height: 4.6, seedling: 0.22, trunkLate: [0.3, 0.8],
     // a dark fibrous trunk rough with old stalk stubs, a wide umbrella of big lacy fronds, a skirt of dead brown ones
     wood: { bark: 'fibre', a: '#1e1611', b: '#5a4330', scaleA: '#241a13', scaleB: '#5e4631', cut: '#7a6044', scaleBark: 'fibre' },
     leaf: { a: '#22501e', b: '#659436', c: '#4a3a22', through: 0.7 },
@@ -267,7 +267,7 @@ export const RECIPES = [
       { type: 'fans', on: 'stem', n: 19, t: [0.16, 0.97], radius: [0.27, 0.08], pow: 0.9, rise: 0.62, cell: 'whorl' },
       { type: 'cross', on: 'stem', t: 1, along: true, n: 2, cells: ['cone'], sub: [0.52, 0, 0.96, 1], w: 0.075, h: 0.2, lean: 0, root: 0, sink: 0.1, upNormals: 0.2, at: 0.75, leaf: { a: '#4f4028', b: '#8a6e42', c: '#8a6e42' } },
     ] },
-  { id: 'palm', label: 'Coconut palm', family: 'Palms, ferns and cycads', height: 9.5, seedling: 0.2, trunkLate: [0.15, 0.6],
+  { id: 'palm', label: 'Coconut palm', family: 'Palms, ferns and cycads', height: 9.5, nuts: { n: 8, r: 0.13, a: '#4a5a1c', b: '#8a8a32' }, seedling: 0.2, trunkLate: [0.3, 0.8],
     // a slender grey ringed trunk that leans and curves up, a swollen foot, a crown of long arching feather fronds
     wood: { bark: 'rings', a: '#8d8583', b: '#5e5654', scaleA: '#4a3a28', scaleB: '#8a6d48', cut: '#a58a60', scaleBark: 'fibre' },
     leaf: { a: '#2a5a20', b: '#7fae35', c: '#4a3a22', gloss: 0.4, through: 0.5 },
@@ -396,8 +396,8 @@ export const RECIPES = [
   herb({ id: 'marigold', label: 'Marigold bush', height: 0.36, leaf: { a: '#274f1e', b: '#4c8832', c: '#3d5a22' }, stalks: 12, ring: 0.075, out: [0.15, 0.95], stalk: [0.2, 0.27], r0: 0.004, sides: 1, sideAt: [0.5, 0.75], sideLen: [0.07, 0.1], cell: 'pinnate', leaves: 36, size: [0.085, 0.125], aspect: 0.5, el: [0.2, 1.0], droop: 0.25, stemLeaves: 9, stemAt: [0.08, 0.6], stemSize: [0.055, 0.085], stemAspect: 0.5, stemEl: [0.05, 0.5], flower: 'marigold', share: 0.8 }),
   bush({ id: 'roseBush', label: 'Rose bush', height: 1.3, leaf: { a: '#1d3a18', b: '#3f6c2e', c: TWIG }, cells: ['roseLeaf', 'roseLeaf', 'bush'], flower: 'rose', share: 0.45, per: 2, quality: { potato: 1164, normal: 2700 } }),          // (its roses are pictures at every tier now, so the tiers are held at the leaves they had when the top tier modelled them)
   bush({ id: 'wildRose', label: 'Wild rose', height: 1.6, spread: 1.15, sag: [0.05, 0.14], leaf: { a: '#2c4a1a', b: '#588030', c: TWIG }, cells: ['roseLeaf', 'bush', 'bush2'], wood: { bark: 'oak', a: '#3a2420', b: '#7a4a40' }, flower: 'wildRose', share: 0.8, per: 3 }),
-  blossomTree({ id: 'cherry', label: 'Cherry in blossom', height: 6.5, spread: 1.6, trunk: 0.42, crownY: 0.68, crownH: 0.3, el: [0.2, 0.75], wood: { bark: 'birch', a: '#3a322e', b: '#7a6e66' }, leaf: { a: '#3c6024', b: '#679236', c: TWIG }, flower: 'cherry', leaves: 0.45, puff: 0.024, card: 0.04 }),          // (dark bark with pale bands; white, with fresh green leaves showing among it; a tall clear trunk, the biggest of the three)
-  blossomTree({ id: 'apple', label: 'Apple in blossom', height: 4.6, spread: 1.7, el: [0.08, 0.7], wood: { bark: 'oak', a: '#3a302a', b: '#7a6a5c' }, leaf: { a: '#3e6626', b: '#6a9436', c: TWIG }, flower: 'apple', share: 1, along: 7, gap: 0.15, leaves: 0.6, stemWood: GREEN }),          // (pink and white among young leaves)
+  blossomTree({ id: 'cherry', label: 'Cherry in blossom', height: 6.5, spread: 1.6, trunk: 0.42, crownY: 0.68, crownH: 0.3, el: [0.2, 0.75], wood: { bark: 'birch', a: '#3a322e', b: '#7a6e66' }, leaf: { a: '#3c6024', b: '#679236', c: TWIG }, flower: 'cherry', fruit: { a: '#4a0410', b: '#c4182a', card: 0.028, count: 2 }, leaves: 0.45, puff: 0.024, card: 0.04 }),          // (dark bark with pale bands; white, with fresh green leaves showing among it; a tall clear trunk, the biggest of the three)
+  blossomTree({ id: 'apple', label: 'Apple in blossom', height: 4.6, spread: 1.7, el: [0.08, 0.7], wood: { bark: 'oak', a: '#3a302a', b: '#7a6a5c' }, leaf: { a: '#3e6626', b: '#6a9436', c: TWIG }, flower: 'apple', fruit: { a: '#7a2a14', b: '#d4642c', card: 0.04, count: 2 }, share: 1, along: 7, gap: 0.15, leaves: 0.6, stemWood: GREEN }),          // (pink and white among young leaves)
   blossomTree({ id: 'magnolia', label: 'Magnolia', height: 5.5, girth: 2.6, spread: 1.15, trunk: 0.1, limbs: 6, el: [0.75, 1.25], limbLen: [0.55, 0.78], crownY: 0.6, crownH: 0.4, risers: 2, wood: { bark: 'birch', a: '#56524b', b: '#3c3832' }, leaf: { a: '#2c5a20', b: '#5c8a38', c: TWIG }, cells: ['round', 'round', 'round'], flower: 'magnolia', share: 1, per: 1, out: 0.55, bunch: 1.0, twigs: 6, leaves: 0.35 }),          // (big pink goblets on grey branches, with the first green leaves showing: the game's maker, FLORA 6, "it seems like it should still have green leaves")
 ];
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
