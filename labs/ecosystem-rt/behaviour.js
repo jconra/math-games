@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=8';
-import { SPECIES } from './species.js?v=8';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=8';
-import { makeAnimal, fitMass, failOf, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=8';
-import { inherit, distance } from './genetics.js?v=8';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=8';
-import * as PH from './physics.js?v=8';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=8';
-import { groundOf, GROUND_R } from './breeding.js?v=8';
-import { tell, EV } from './story.js?v=8';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=8';
+import { G } from './traits.js?v=9';
+import { SPECIES, WEAPONS } from './species.js?v=9';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=9';
+import { makeAnimal, fitMass, failOf, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=9';
+import { inherit, distance } from './genetics.js?v=9';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=9';
+import * as PH from './physics.js?v=9';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=9';
+import { groundOf, GROUND_R } from './breeding.js?v=9';
+import { tell, EV } from './story.js?v=9';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=9';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -274,6 +274,7 @@ function eatHere(sim, a, dt) {
     else kg = amt;
   }
   w.amt[l][c] = amt - kg < 0 ? 0 : amt - kg;
+  if (l < 3) sim.tally[a.k].plantKg[l] += kg;   // (round nine: the plants shared out, for the run log)
   gain(sim, a, kg * QUAL[l] * PLANT_KCAL * a.eff[l] * (l === 1 ? a.hShrub : l === 2 ? a.hHigh : l === 3 ? a.smallK : 1) * (l < 3 ? a.digest : ANIMAL_FOOD), WET[l]);
   return v;
 }
@@ -1365,6 +1366,8 @@ function face(sim, a, dx, dy, dt = 0.5) {
   let dh = want - a.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; const tr = a.turn * 0.6 * dt;   // (a body standing its ground pivots slower than it turns on the move)
   turnTo(sim, a, a.h + (dh > tr ? tr : dh < -tr ? -tr : dh)); return Math.abs(dh) > tr ? Math.abs(dh) - tr : 0;
 }
+// (round nine, "Tail weapons strike behind": a kind whose weapon is on its tail (a club, spikes, a lash: species.js WEAPONS) fights tail first)
+const tailOf = (T, a) => T.tailBlow > 0 && WEAPONS[SPECIES[a.k].weapon].tail === true;
 // (is b in a's front, within about fifty degrees of where a faces)
 function inFront(a, b) { let th = Math.atan2(b.y - a.y, b.x - a.x) - a.h; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI; return (th < 0 ? -th : th) < 0.87; }
 // (turn toward a heading as fast as its body can, and move at `pace` of its top speed for `dt` seconds, never more than `most`
@@ -1637,14 +1640,18 @@ function act(sim, a, dt) {
     case FIGHT: {
       const p = a.target; if (p === null || !p.alive) { a.state = IDLE; a.thinkAt = tick; stop(a); break; }
       const dx = p.x - a.x, dy = p.y - a.y, d = Math.sqrt(dx * dx + dy * dy);
+      // (round nine, "Tail weapons strike behind": a club-tail or a plate-back turns its tail, not its head, to what it fights)
+      const tl = tailOf(T, a), fx = tl ? -dx : dx, fy = tl ? -dy : dy;
       // (it stands and faces the danger, striking when it comes in reach; for its young or a herd mate it charges)
       if (p.state === FLEE && p.threat === a) { stop(a); a.thinkAt = tick; }   // (it does not strike one that is running from it)
       // (A SHOW FIRST: it faces it and stands tall; it strikes only once it is struck, or its young or herd are hunted, or the
       // other still comes on at it, in reach, when the show has run its time)
-      else if (a.warnOf === p) { stop(a); face(sim, a, dx, dy, dt); if (provoked(sim, a, p) || (tick - a.warnT >= ST(WARN_STEPS) && d < a.reachD + p.reachD * 0.5 + 1 && comingAt(p, a, d))) { a.warnOf = null; sim.tally[a.k].warnStruck++; } }
+      else if (a.warnOf === p) { stop(a); face(sim, a, fx, fy, dt); if (provoked(sim, a, p) || (tick - a.warnT >= ST(WARN_STEPS) && d < a.reachD + p.reachD * 0.5 + 1 && comingAt(p, a, d))) { a.warnOf = null; sim.tally[a.k].warnStruck++; } }
       // (BLOWS BY ANGLE, round seven: it turns to face it as fast as its body can, and strikes only what is in front of it)
-      else if (d < a.reachD + p.reachD * 0.5 + 1) { stop(a); if (face(sim, a, dx, dy, dt) < 0.87) strike(sim, a, p); }
-      else if ((a.why === 9 && d < 20 + 80 * a.g[G.defence]) || (a.why === 21 && d < 70)) steer(sim, a, Math.atan2(dy, dx), 1.6, d, dt); else { stop(a); face(sim, a, dx, dy, dt); }
+      // (round nine, watched: a tail swung behind reaches whatever is biting at that end, so a bigger hunter cannot stand just past
+      // the club and bite it in safety)
+      else if (d < (tl && p.reachD > a.reachD ? p.reachD + a.reachD * 0.5 : a.reachD + p.reachD * 0.5) + 1) { stop(a); if (face(sim, a, fx, fy, dt) < 0.87) { strike(sim, a, p); if (tl) sim.tally[a.k].tailBlows++; } }
+      else if ((a.why === 9 && d < 20 + 80 * a.g[G.defence]) || (a.why === 21 && d < 70)) steer(sim, a, Math.atan2(dy, dx), 1.6, d, dt); else { stop(a); face(sim, a, fx, fy, dt); }
       break;
     }
     case FEED: {

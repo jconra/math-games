@@ -1,13 +1,13 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=8';
-import { SPECIES, WEAPONS } from './species.js?v=8';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=8';
-import * as C from './costs.js?v=8';
-import { founder } from './genetics.js?v=8';
-import { capsuleOf, inObstacle } from './physics.js?v=8';
-import { hash2 } from './rng.js?v=8';
+import { G, NG } from './traits.js?v=9';
+import { SPECIES, WEAPONS } from './species.js?v=9';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=9';
+import * as C from './costs.js?v=9';
+import { founder } from './genetics.js?v=9';
+import { capsuleOf, inObstacle } from './physics.js?v=9';
+import { hash2 } from './rng.js?v=9';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
@@ -145,7 +145,9 @@ export function fitMass(sim, a) {
   const g = a.g, T = sim.T, sp = SPECIES[a.k], [ge, gf, gw] = bodyGenes(T, sp, a);
   const m = C.massAt(a.hatch, a.adult, a.grow);
   a.m = m; a.eMax = C.reservesOf(m, g, T); if (a.energy > a.eMax) a.energy = a.eMax;
-  a.restSec = C.restFoodOf(m, gf, T, (a.eats & 64) !== 0) / DAY_SECS;   // (round two: "Hunters burn less"; 64 is meat in the diet bits)
+  // (round two: "Hunters burn less"; 64 is meat in the diet bits. Round nine: a hunter's own number, "Tyrants burn less", "Raptors burn less")
+  const meatK = (a.eats & 64) !== 0 ? C.meatShare(T, sp) : 0;
+  a.restSec = C.restFoodOf(m, gf, T, meatK) / DAY_SECS;
   // (old age: from three-quarters of the way through its span it slows and weakens)
   const age = (sim.tick - a.born) / a.lifeSteps, oldF = age > 0.75 ? Math.min(1, (age - 0.75) / 0.25) : 0, old = 1 - T.oldAge * oldF;
   // (round four, "The old are frail": its toughness and breath fall too, so a hunter weighing the herd picks it out)
@@ -179,7 +181,7 @@ export function fitMass(sim, a) {
   // dome stops" of a blow on its front arc (frontK: what is left of a front blow against what is left of any other)
   if (sp.dome && T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0) { const side = T.domeSide * Math.min(1, a.grow); a.tough = Math.pow(m, 0.67) / (1 - side) * frail; a.frontK = 1; if (a.grow >= 1) { a.frontK = (1 - T.domeFront) / (1 - side); a.frontArc = T.domeArc; } }
   a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
-  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower) * ((a.eats & 64) !== 0 && T.moveMeat > 0 ? T.restMeat : 1);   // (round two: "Hunters burn less" walking too, with "... and on the move")
+  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower) * (meatK > 0 && T.moveMeat > 0 ? meatK : 1);   // (round two: "Hunters burn less" walking too, with "... and on the move")
   a.coldK = C.coldFood(m, gf, T, 1) / DAY_SECS;
   // (thick forest slows a big body more than a small one; insects only feed small bodies)
   a.forestK = T.forestSlow * Math.max(0, Math.min(1, Math.log10(Math.max(1, m) / 50) / 2.3));
