@@ -22,8 +22,8 @@
 //   maker: "My list of family sizes was just examples. Big dinos get smaller families, smaller dinos get more.")
 //   front, frontArc: (the real-time lab, his armour rule) the share of a blow on its guarded front arc that it stops, and
 //   how wide that arc is in degrees: the three-horn's frill and horns (the dome-head's dome is in the cost table)
-import { NT, NG, G } from './traits.js?v=8';
-import { sizeFor } from './costs.js?v=8';
+import { NT, NG, G } from './traits.js?v=9';
+import { sizeFor } from './costs.js?v=9';
 
 // what each weapon does when it lands (shares of the hits that leave each injury), and whether it can be lost for good
 // (horns, spikes and claws never regrow; teeth do: dinosaurs replaced their teeth all their lives)
@@ -33,9 +33,10 @@ export const WEAPONS = {
   claws: { name: 'claws', deals: { bleed: 0.9 }, lost: true, one: 'claw' },
   teeth: { name: 'teeth', deals: { bleed: 0.8 }, lost: false },
   bigbite: { name: 'a huge bite', deals: { bleed: 0.5, leg: 0.2, ribs: 0.25, jaw: 0.05 }, lost: false },
-  club: { name: 'a tail club', deals: { leg: 0.55, jaw: 0.15, ribs: 0.25 }, lost: false },
-  spikes: { name: 'tail spikes', deals: { bleed: 0.7, leg: 0.2 }, lost: true, one: 'tail spike' },
-  tailwhip: { name: 'a tail lash', deals: { ribs: 0.6, leg: 0.2 }, lost: false },
+  // (round nine: `tail`, a weapon on the tail: with "Tail weapons strike behind" its owner turns its back on what it fights and swings)
+  club: { name: 'a tail club', deals: { leg: 0.55, jaw: 0.15, ribs: 0.25 }, lost: false, tail: true },
+  spikes: { name: 'tail spikes', deals: { bleed: 0.7, leg: 0.2 }, lost: true, one: 'tail spike', tail: true },
+  tailwhip: { name: 'a tail lash', deals: { ribs: 0.6, leg: 0.2 }, lost: false, tail: true },
   headbutt: { name: 'a head-butt', deals: { ribs: 0.5, jaw: 0.25 }, lost: false },
   beak: { name: 'a beak', deals: { bleed: 0.5 }, lost: false },
 };
@@ -60,25 +61,36 @@ export const SPECIES = [
     way: 'Hunts small and young animals in packs: fast and clever.',
     g: [kg(75), .05, .60, .75, .85, .10, .50, .55, .70, .45, .60, .60, .50, .65, .60, .60, .40, .80, .45, .45, .50, .25, .55, .40, .25, .55, .40, .45, .35, .50, .50],
     eats: { meat: 1, carrion: 0.3, insects: 0.2 }, stretch: { eggs: 0.6, fish: 0.3 }, weapon: 'claws',
+    restT: 'restRaptor',   // (round nine: its own share of food at rest, "Raptors burn less")
     look: [.40, .60, .70, .45, .01, .44, .60], shape: { legs: 2, body: 0.28, feathers: true } },
   { id: 'tyrant', name: 'Tyrant', like: 'a big predator, like T. rex', on: true, start: 24, usual: 100, group: 4, meat: true,
     way: 'Huge food need, few young, rare. Takes big animals and carcasses.',
     g: [kg(7000), .25, .90, .70, .40, .15, .40, .15, .70, .30, .85, .45, .20, .45, .50, .85, .15, .15, .70, .50, .55, .35, .60, .45, .25, .60, .60, .60, .30, .60, .50],
     eats: { meat: 1, carrion: 1, insects: 0.3 }, stretch: { fish: 0.3 }, weapon: 'bigbite',
+    restT: 'restTyrant',   // (round nine: its own share of food at rest, "Tyrants burn less": the game's maker, "just make the Rex more hungry")
     look: [.30, .55, .65, .90, .74, .24, .45], shape: { legs: 2, body: 0.36 } },
   { id: 'longneck', name: 'Long-neck', like: 'a long-necked browser, a sauropod', on: false, start: 30, meat: false,
     way: 'Browses the high leaves. Too big to hunt when grown; its young are prey.',
     g: [kg(30000), .25, .45, .25, .35, .95, .50, .05, .50, .15, .40, .35, .05, .15, .35, .50, .30, .70, .05, .50, .45, .25, .75, .50, .70, .05, .70, .75, .15, .20, .50],
     eats: { high: 1, shrub: 0.5 }, stretch: { low: 0.3 }, weapon: 'tailwhip',
     look: [1.0, .60, .95, .10, .55, .55, .10], shape: { legs: 4, body: 0.40 } },
-  { id: 'clubtail', name: 'Club-tail', like: 'an armoured tank, like Ankylosaurus', on: false, start: 60, meat: false,
+  // (round nine, THE NEXT NEW KINDS, the game's maker's order: "club-tail and plate-back". Real numbers, by the cost rules as the other
+  // kinds': the Club-tail grown about 6 tonnes and 8 m nose to tail (a real Ankylosaurus 4.8 to 8 t, 6 to 8 m), the Plate-back about 4
+  // tonnes and 8 m (a real Stegosaurus stenops 3.5 to 5 t, 6.5 to 9 m); food, growing up, life, eggs and family all by the rules (Species
+  // window). Armour by his rule, "Only like an ankylosaurus will have good armor values all the way around": the club-tail's Armour 0.95
+  // stops about 70% of a blow from any side once grown; the plate-back's plates guard its back, not its flanks, so Armour 0.3 stops about
+  // 28% (a three-horn's flank 40%, a tyrant's 25%, a small grown body 15%). Their weapons are on the tail: the club breaks bones, the
+  // spikes stab and can break off ("Tail weapons strike behind": they turn their backs on what they fight, as real ones must have)
+  // Measured (round nine, "Tyrants burn less" 0.7): all eight kinds kept in 53 of 54 fifty-year runs (the six alone: 54 of 54); the
+  // new browsers starve no one (every plant eater's food stays 1.09-1.13 of its need); the tyrants then eat more carrion, kill less
+  { id: 'clubtail', name: 'Club-tail', like: 'an armoured tank, like Ankylosaurus', on: true, start: 60, meat: false,
     way: 'Slow, armoured all over, with a tail club that breaks bones.',
-    g: [kg(5000), .95, .65, .20, .30, .05, .40, .10, .40, .15, .55, .40, .30, .15, .30, .70, .30, .20, .15, .50, .50, .30, .65, .50, .30, .20, .50, .55, .15, .50, .50],
+    g: [kg(6000), .95, .65, .20, .30, .05, .40, .10, .40, .15, .55, .40, .30, .15, .30, .70, .30, .20, .15, .50, .50, .30, .65, .50, .30, .20, .50, .55, .15, .50, .50],
     eats: { low: 1, shrub: 0.4 }, stretch: {}, weapon: 'club',
-    look: [.10, .25, .60, .50, .12, .45, .15], shape: { legs: 4, body: 0.56, club: true, studs: true } },
-  { id: 'plateback', name: 'Plate-back', like: 'a plated browser, like Stegosaurus', on: false, start: 60, meat: false,
+    look: [.10, .25, .45, .50, .12, .45, .15], shape: { legs: 4, body: 0.56, club: true, studs: true } },
+  { id: 'plateback', name: 'Plate-back', like: 'a plated browser, like Stegosaurus', on: true, start: 60, meat: false,
     way: 'Shrub browser with plates along its back and a spiked tail.',
-    g: [kg(4000), .50, .65, .25, .30, .25, .40, .10, .45, .15, .45, .35, .15, .10, .25, .65, .30, .35, .10, .45, .45, .30, .65, .45, .35, .15, .50, .50, .65, .40, .50],
+    g: [kg(4000), .30, .65, .25, .30, .25, .40, .10, .45, .15, .45, .35, .15, .10, .25, .65, .30, .35, .10, .45, .45, .30, .65, .45, .35, .15, .50, .50, .65, .40, .50],
     eats: { shrub: 1, low: 0.6 }, stretch: { high: 0.2 }, weapon: 'spikes',
     look: [.25, .35, .65, .15, .25, .45, .35], shape: { legs: 4, body: 0.44, plates: true, spikes: true } },
   { id: 'duckbill', name: 'Duck-bill', like: 'a duck-billed herd animal, a hadrosaur', on: true, start: 120, usual: 474, meat: false,

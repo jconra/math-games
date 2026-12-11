@@ -3,19 +3,19 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=8';
-import { makeView, drawBody, skin } from './draw.js?v=8';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=8';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=8';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=8';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=8';
-import { WHY, CAUSES } from './behaviour.js?v=8';
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=8';
-import { logCsv } from './runlog.js?v=8';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass } from './costs.js?v=8';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=8';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=8';
-import { nameOf, storyLines } from './story.js?v=8';
+import { makeMenus } from './windows.js?v=9';
+import { makeView, drawBody, skin } from './draw.js?v=9';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=9';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=9';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=9';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=9';
+import { WHY, CAUSES } from './behaviour.js?v=9';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=9';
+import { logCsv } from './runlog.js?v=9';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=9';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=9';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=9';
+import { nameOf, storyLines } from './story.js?v=9';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -40,11 +40,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=8');
+  const { makeEngine } = await import('./engine.js?v=9');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=8', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=9', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -333,7 +333,7 @@ function span(years) { const s = years * DPY * DAY_SECS; return s >= 7200 ? (s /
 // (its length grown, in metres: animals.js's rule)
 function lenOf(sp, kg) { const g = genesOf(sp); return (sp.shape.legs === 4 ? 0.62 : 0.8) * 1.145 * Math.pow(kg, 0.29) * (0.85 + 0.2 * g[G.neck] + 0.15 * g[G.tail]); }
 function sheetOf(sp) {
-  const b = bodyOf(genesOf(sp), T, undefined, !!sp.meat), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
+  const b = bodyOf(genesOf(sp), T, undefined, sp.meat ? meatShare(T, sp) : false), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
   const eats = Object.keys(sp.eats).sort((a, c) => sp.eats[c] - sp.eats[a]).map((f) => foods[f]).join(', '), more = Object.keys(sp.stretch).map((f) => foods[f]).join(', ');
   return 'Grown, it weighs ' + num(b.adult) + ' kg and is about ' + num(lenOf(sp, b.adult)) + ' m long (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' kcal a day, and ' + num(b.walkDay) + ' more if it walks all day; running flat out it burns '
     + num(1 + b.sprintSec / (b.rest / DAY_SECS)) + ' times what it burns at rest. It walks at ' + b.walk.toFixed(2) + ' m a second (' + (b.walk * 3.6).toFixed(1) + ' km/h); top speed ' + Math.round(b.kmh) + ' km/h. It needs about ' + num(b.litres) + ' litres of water a day. It grows up in ' + b.growYears.toFixed(2) + ' years (' + span(b.growYears) + ') and lives about ' + b.lifeYears.toFixed(1) + ' (' + span(b.lifeYears) + '). It lays ' + b.clutch.n + ' eggs at a time. '
