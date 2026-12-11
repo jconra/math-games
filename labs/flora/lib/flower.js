@@ -126,7 +126,8 @@ export function emitHead(geo, T, f, h, d, uv) {
     if (k.bulb) {          // a head in two parts at sizes of their own: a spiny ball (`bulb`: w, h in flower sizes) and the tuft standing out of its neck; a bud is the ball alone
       const b = k.bulb, bw = size * b.w * (bud ? 0.78 : 1), bh = size * b.h * (bud ? 0.82 : 1), bf = mad(h.p, D, -bh * 0.06);
       crossed(geo, bf, D, S, U, bw, bh, headRect(uv, b.pic || 'bulb'), cols(base, tip, C.back), phase, Math.min(n, b.n ?? 3), phase * 3.1 + 0.5, false);
-      if (!bud) crossed(geo, mad(bf, D, bh * (b.neck ?? 0.78)), D, S, U, wide, tall, headRect(uv, k.pic), sideCols, phase, n, phase * 3.1, false);
+      const over = clamp((st - 1.05) / 0.25, 0, 1), ow = 1 - 0.45 * over, oc = (c) => mixHex(c, '#8a7458', over * 0.85);          // (a head going over: its tuft shrinks and fades to buff, not a small pink card low in the leaves)
+      if (!bud) crossed(geo, mad(bf, D, bh * (b.neck ?? 0.78)), D, S, U, wide * ow, tall * ow, headRect(uv, k.pic), over > 0 ? cols(oc(base), oc(tip), C.back) : sideCols, phase, n, phase * 3.1, false);
       return;
     }
     crossed(geo, foot, D, S, U, wide, tall, headRect(uv, k.pic), sideCols, phase, n, phase * 3.1, false);
