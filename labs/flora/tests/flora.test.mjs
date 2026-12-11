@@ -328,3 +328,12 @@ test('a yucca seldom has its flower stalk up: its share in a field is low, and t
   const all = growPlant(RECIPE.yucca, { quality: 'normal', light: false }), bare = growPlant(outOfBloom(RECIPE.yucca), { quality: 'normal', light: false });
   assert.ok(bare.height < all.height * 0.75 && bare.radius > 0.5, `rosette ${bare.height.toFixed(2)} m tall, ${bare.radius.toFixed(2)} m out; with its stalk ${all.height.toFixed(2)} m`);
 });
+
+test('a tree in blossom keeps its flowers and its green leaves at every triangle budget (the Map form too): FLORA 6, the magnolia was all leaves below about 1000 triangles and all flowers above', async () => {
+  const { SHADE } = await import('../lib/flower.js'), through = Math.round(255 * SHADE.through);
+  for (const t of [300, 600, 1000, 3000]) {
+    const p = growPlant(RECIPE.magnolia, { triangles: t, light: false }); let heads = 0, green = 0;
+    for (let i = 0; i < p.vertices; i++) { if (Math.abs(p.colB[i * 4 + 3] - through) <= 1) heads++; const g = p.colA[i * 4 + 1], r = p.colA[i * 4], b = p.colA[i * 4 + 2]; if (g > r * 1.15 && g > b * 1.3) green++; }
+    assert.ok(heads > 0 && green > 0, `magnolia at ${t} triangles: ${heads} head corners, ${green} green corners`);
+  }
+});
