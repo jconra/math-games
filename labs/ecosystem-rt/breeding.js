@@ -7,9 +7,9 @@
 //   - the hunters' places are chosen first, and the plant eaters keep theirs away from them.
 // Ready males and females go there to meet and mate, the egg layers nest there together, and then they go off again.
 // behaviour.js does the going; this file only picks the places.
-import { CELL, LAND, LOW, SHRUB } from './world.js?v=7';
-import { SPECIES } from './species.js?v=7';
-import { adultMass } from './costs.js?v=7';
+import { CELL, LAND, LOW, SHRUB } from './world.js?v=8';
+import { SPECIES } from './species.js?v=8';
+import { adultMass } from './costs.js?v=8';
 
 export const GROUND_R = 120;        // (how far from the middle of a breeding ground counts as being at it, in map units)
 const SMALL = 600, KEEP_OFF = 500;  // (under this weight grown a kind looks for cover; plant eaters keep this far from the hunters' places)

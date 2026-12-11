@@ -3,19 +3,19 @@
 // each animal moves on only on the ticks its own step ends (behaviour.js stepAnimals), and runTo skips the ticks on which
 // nothing happens, so fast-forward costs only what the animals do. The same seed and settings always give the same run,
 // stepped tick by tick at 1x or skipped through at the fastest, watched or not (the tests check it).
-import { makeRng } from './rng.js?v=7';
-import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=7';
-import { settingsWith } from './settings.js?v=7';
-import { tableWith, familyOf, adultMass } from './costs.js?v=7';
-import { makeTally, logColumns, logYear } from './runlog.js?v=7';
-import { SPECIES, genesOf } from './species.js?v=7';
-import { G } from './traits.js?v=7';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=7';
-import { makeGrid, rates, stepAnimals, groundsDay, roomDay } from './behaviour.js?v=7';
-import { healthDay } from './health.js?v=7';
-import { yearly } from './lineage.js?v=7';
-import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=7';
-import { placeBreeding, breedingDay } from './breeding.js?v=7';
+import { makeRng } from './rng.js?v=8';
+import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=8';
+import { settingsWith } from './settings.js?v=8';
+import { tableWith, familyOf, adultMass } from './costs.js?v=8';
+import { makeTally, logColumns, logYear } from './runlog.js?v=8';
+import { SPECIES, genesOf } from './species.js?v=8';
+import { G } from './traits.js?v=8';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=8';
+import { makeGrid, rates, stepAnimals, groundsDay, roomDay } from './behaviour.js?v=8';
+import { healthDay } from './health.js?v=8';
+import { yearly } from './lineage.js?v=8';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=8';
+import { placeBreeding, breedingDay } from './breeding.js?v=8';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
 const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () => TPD / 10, lifeDay = () => Math.round(TPY / 20);
