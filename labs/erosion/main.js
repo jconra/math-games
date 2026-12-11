@@ -8,7 +8,7 @@
 // slide, double-click a spot to orbit it), or fly (WASD, Space up, C down, Shift faster, drag to look).
 import { makeGPU } from './gpu.js';
 import { makePipeline, STAGES } from './pipeline.js?v=21';
-import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=25';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=26';
 import { makeMenus } from './windows.js';
 import { makeCamera } from './orbit.js?v=1';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
