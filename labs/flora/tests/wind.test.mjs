@@ -35,11 +35,11 @@ test('one wind: it always blows the way it is set (never back), steady when not 
 });
 
 test('every plant leans downwind as one: each corner\'s lean is never against the wind, and grows from the foot up', () => {
-  for (const r of RECIPES) {
+  for (const r of RECIPES.filter((r) => !r.float)) {          // (a floating plant never leans: it bobs, below)
     const p = growPlant(r, { ...quiet, quality: 'normal' }), A = p.bendA; let low = 0, high = 0, nl = 0, nh = 0;
     for (let i = 0; i < p.vertices; i++) {
       assert.ok(A[i * 4 + 3] >= -1e-6, `${r.id}: a corner leans against the wind`);
-      const y = p.position[i * 3 + 1] / p.height; if (y < 0.15) { low += A[i * 4 + 3]; nl++; } else if (y > 0.7) { high += A[i * 4 + 3]; nh++; }
+      const y = p.position[i * 3 + 1] / p.height; if (y < 0.15 && (!r.weeps || Math.hypot(p.position[i * 3], p.position[i * 3 + 2]) < 0.1 * p.height)) { low += A[i * 4 + 3]; nl++; }          // (a weeping tree's foot is its trunk: its strands hanging round it to the ground are the ends of its longest chains) else if (y > 0.7) { high += A[i * 4 + 3]; nh++; }
     }
     if (nl && nh && r.wind?.sway !== 0.05) assert.ok(high / nh > low / nl, `${r.id}: its top leans further than its foot`);
   }
@@ -65,7 +65,7 @@ test('connected: every leaf, sprig, frond, head and branch moves with the wood i
 });
 
 test('nothing dances: a leaf turns only a little on its stalk, and a stem\'s own sway is small against the lean', () => {
-  for (const r of RECIPES) {
+  for (const r of RECIPES.filter((r) => !r.float)) {
     const p = growPlant(r, { ...quiet, quality: 'normal' }); let turn = 0, sway = 0, lean = 0;
     for (let i = 0; i < p.vertices; i++) {
       turn = Math.max(turn, p.wind[i * 4 + 1] / 255 * 2 * WIND_FEEL.flutter);
@@ -84,5 +84,24 @@ test('connected at every age and every stage of the season: seedling, young, hal
     const j = windJoints(r, 1, 'normal', g, b);
     assert.ok(j.drift < 0.004, `${r.id} at ${g}${b != null ? ', bloom ' + b : ''}: a joint opens ${(j.drift * 1000).toFixed(1)} mm in a strong wind (${JSON.stringify(j.worst)})`);
     for (const x of j.gaps) if (x.kind === 'part') assert.ok(x.g < 0.01, `${r.id} at ${g}${b != null ? ', bloom ' + b : ''}: a part sits ${(x.g * 100).toFixed(1)} cm off its wood (${JSON.stringify(x)})`);
+  }
+});
+
+test('a floating plant (a water lily, FLORA NEW 1) never leans in the wind: it only bobs up and down on the ripples, a centimetre or so, every part of it with its neighbours', () => {
+  const floats = RECIPES.filter((r) => r.float);
+  assert.ok(floats.length >= 1 && RECIPE.waterLily.float, 'the water lily floats');
+  for (const r of floats) for (const g of [0.2, 0.6, 1]) for (const bloom of [0.3, 1, 1.9]) {
+    const p = growPlant(r, { ...quiet, quality: 'normal', growth: g, bloom }), A = p.bendA, B = p.bendB; let up = 0;
+    for (let i = 0; i < p.vertices; i++) {
+      assert.equal(A[i * 4], 0, r.id + ': no lean'); assert.equal(A[i * 4 + 3], 0, r.id + ': no lean');
+      assert.equal(A[i * 4 + 2], 0, r.id + ': no sideways sway'); assert.equal(B[i * 4], 0); assert.equal(B[i * 4 + 2], 0);
+      up = Math.max(up, Math.hypot(A[i * 4 + 1], B[i * 4 + 1]));
+    }
+    assert.ok(up > 0.05 && up < 0.5, r.id + ' bobs a little: ' + up.toFixed(3));
+    // neighbours bob together: two corners a few centimetres apart move almost alike (a pad rocks; it does not tear)
+    for (let i = 0; i < p.vertices; i += 7) for (let j = i + 1; j < Math.min(p.vertices, i + 40); j++) {
+      const d = Math.hypot(p.position[i * 3] - p.position[j * 3], p.position[i * 3 + 2] - p.position[j * 3 + 2]);
+      if (d < 0.05) assert.ok(Math.hypot(A[i * 4 + 1] - A[j * 4 + 1], B[i * 4 + 1] - B[j * 4 + 1]) < 0.06, r.id + ': torn between neighbours');
+    }
   }
 });

@@ -179,13 +179,25 @@ export const RECIPES = [
     leaf: { a: '#213a2c', b: '#5b7649', c: '#4a3626' },
     light: { lump: 0.2, mix: 0.35, dark: 0.7 },
     axes: [
-      { tag: 'trunk', len: 15.0, r0: 0.31, r1: 0.08, flare: 1.6, segs: 9, strength: 0.2, wander: 0.07, lean: [0, 0.08] },
+      { tag: 'trunk', len: 15.0, r0: 0.42, r1: 0.09, flare: 1.6, segs: 9, strength: 0.2, wander: 0.07, lean: [0, 0.08] },
       { tag: 'stub', on: 'trunk', n: 4, place: 'random', arrange: 'random', t: [0.3, 0.5], el: [-0.15, 0.25], len: [0.3, 0.7], r0: 0.045, r1: 0.012, segs: 2, strength: 0.02, wander: 0.25, level: 2, at: 0.6, bare: true },
       { tag: 'limb', on: 'trunk', n: 11, place: 'random', t: [0.54, 0.95], young: 0.45, el: [0.1, 0.5], elRamp: [0, 0.3], len: [5.0, 7.0], lenRamp: [1, 0.5, 1.6], r0: 0.17, r1: 0.045, segs: 6, strength: 0.06, wander: 0.42, level: 1, wood: { a: '#3f2a1e', b: '#96684a' } },
       { tag: 'sub', on: 'limb', n: 5, place: 'random', t: [0.32, 1.0], spread: 0.95, lift: 0.2, len: [1.5, 2.9], rOf: 0.55, r1: 0.014, segs: 3, sides: 3, strength: 0.12, wander: 0.3, level: 2, wood: { a: '#3f2a1e', b: '#96684a' } },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'limb', t: 1, s: 1.15 }, { tag: 'limb', n: 2, t: [0.5, 0.9], jitter: 0.4, up: 0.3, s: 0.9 }, { tag: 'sub', t: 1 }, { tag: 'sub', t: 0.55, jitter: 0.25, s: 0.8, prob: 0.6 }, { tag: 'trunk', t: 1, s: 1.15 }, { tag: 'trunk', n: 2, t: [0.9, 0.98], ring: [0.5, 1.0], s: 0.9 }], apart: 0.6,
       r: [1.0, 1.5], count: 8, byRadius: 1.25, size: 2.0, spray: true, flat: 0.4, upBias: 0.35, cells: ['pine', 'pine2'], backing: false }] },
+  // FIR, Mathwood's "pine" (FLORA NEW 1: the game's maker liked Mathwood's pine and asked for the library's to be like it,
+  // and as dark): a tall narrow spire on a straight dark trunk bare at its foot; long thin limbs all the way up in loose
+  // whorls, the low ones long and sloping down, shorter and rising toward the top; along each limb and its side twigs,
+  // flat sprays of deep green needles, sky between them; a dense top
+  { id: 'fir', label: 'Fir (Mathwood\'s pine)', family: 'Conifers', height: 22,
+    crown: { c: [0, 12.6, 0], r: [4.6, 9.4, 4.6] },
+    wood: { bark: 'plates', a: '#1a1410', b: '#4c4038' },
+    leaf: { a: '#0e2a10', b: '#3e7628', c: '#2e2418' },
+    axes: [{ tag: 'trunk', len: 21.4, r0: 0.34, r1: 0.025, flare: 1.4, segs: 8, strength: 0.4, wander: 0.012, stopAt: 0.55 }],
+    // (rings of long drooping branch sprays, four or five to a ring, far apart, so sky and the trunk show between them;
+    // only the very top is a dense spire)
+    foliage: [{ type: 'tiers', y0: 5.0, top: 21.8, reach: 5.8, per: 5, step: [0.62, 0.9], stop: 0.6, gaps: 0.12, pitch: [-0.22, 0.3], droop: 1.15, wide: 0.85, curtain: false, cells: ['spruce', 'spruce2'], coreCell: 'spruceTop', cores: [[16.5, 22.0, 2.0, 2, 1], [7.0, 17.5, 2.6, 2, 0.35]] }] },
   { id: 'ponderosa', label: 'Ponderosa pine', family: 'Conifers', height: 24,
     // (measured, open-grown) tall and straight, big orange-brown plates of bark with dark cracks, the trunk bare for nearly
     // half its height with a few dead stubs; a broad rounded crown of long limbs, at every branch end a rounded bunch of
@@ -195,7 +207,7 @@ export const RECIPES = [
     leaf: { a: '#273f2a', b: '#62803f', c: '#4a3626' },
     light: { lump: 0.2, mix: 0.35, dark: 0.7 },
     axes: [
-      { tag: 'trunk', len: 23, r0: 0.44, r1: 0.07, flare: 1.6, segs: 10, strength: 0.4, wander: 0.025, lean: [0, 0.03] },
+      { tag: 'trunk', len: 23, r0: 0.62, r1: 0.09, flare: 1.6, segs: 10, strength: 0.4, wander: 0.025, lean: [0, 0.03] },
       { tag: 'stub', on: 'trunk', n: 6, place: 'random', arrange: 'random', t: [0.22, 0.42], el: [-0.2, 0.2], len: [0.3, 0.8], r0: 0.05, r1: 0.012, segs: 2, strength: 0.0, wander: 0.2, level: 2, at: 0.6, bare: true, wood: { bark: 'fibre', a: '#3a332c', b: '#6e665c' } },
       { tag: 'limb', on: 'trunk', n: 24, place: 'random', t: [0.46, 0.975], young: 0.4, el: [-0.22, 0.12], elRamp: [0, 0.75, 2], len: [5.6, 7.4], lenProfile: [0.85, 1, 0.97, 0.86, 0.72, 0.55, 0.36, 0.2], r0: 0.16, r1: 0.045, segs: 5, sides: 4, strength: 0.07, wander: 0.3, level: 1, wood: { a: '#30241c', b: '#74523a' } },
       { tag: 'sub', on: 'limb', n: 3, place: 'random', t: [0.45, 1.0], spread: 0.9, lift: 0.4, len: [1.6, 3.0], rOf: 0.6, r1: 0.02, segs: 2, sides: 3, strength: 0.25, wander: 0.25, level: 2, wood: { a: '#30241c', b: '#74523a' } },
@@ -388,7 +400,22 @@ export const RECIPES = [
   // in the Flowers window); the thistle as it was before is kept, hidden, as thistleEarlier.
   herb({ id: 'thistle', label: 'Thistle', height: 1.1, leaf: { a: '#2a4620', b: '#587a40', c: '#4a4a2a' }, stalks: 4, ring: 0.06, stalk: [0.8, 1.1], r0: 0.01, wander: 0.06, sides: 5, sideAt: [0.38, 0.95], sideLen: [0.16, 0.3], cell: 'spiny', leaves: 18, size: [0.36, 0.5], aspect: 0.4, el: [0.2, 0.6], stemLeaves: 16, stemAt: [0.05, 0.9], stemSize: [0.2, 0.32], stemAspect: 0.4, sideLeaves: 4, flower: 'thistleC' }),
   { ...herb({ id: 'thistleEarlier', label: 'Thistle (earlier)', height: 1.1, leaf: { a: '#2a4620', b: '#587a40', c: '#4a4a2a' }, stalks: 4, ring: 0.06, stalk: [0.8, 1.1], r0: 0.01, wander: 0.06, sides: 5, sideAt: [0.38, 0.95], sideLen: [0.16, 0.3], cell: 'spiny', leaves: 18, size: [0.36, 0.5], aspect: 0.4, el: [0.25, 0.9], stemLeaves: 16, stemAt: [0.05, 0.9], stemSize: [0.2, 0.32], stemAspect: 0.4, sideLeaves: 4, flower: 'thistle', clear: false }), hidden: true },          // (the thistle as it was before FLORA 7, kept exactly as it was but left out of the plant list (hidden): `clear: false` leaves its leaves uncut)
-  herb({ id: 'yucca', label: 'Yucca', height: 1.45, leaf: { a: '#425a4a', b: '#889a7c', c: '#6a6a4a' }, wood: { bark: 'fibre', a: '#5a7040', b: '#93a56c' }, stalks: 1, ring: 0.01, out: [0, 0.05], stalk: [1.3, 1.5], r0: 0.014, wander: 0.03, cell: 'strap', leaves: 120, size: [0.6, 0.8], aspect: 0.06, el: [0.22, 1.45], droop: 0.04, flower: 'yucca', bloomShare: 0.2, bloomAxes: ['stalk'] }),          // (leaves half the plant's height and a rosette nearly as wide as the plant is tall, as the photographs measure; in a field only one in five has its stalk up)
+  herb({ id: 'yucca', label: 'Yucca', height: 1.45, leaf: { a: '#1e4624', b: '#5e9446', c: '#6a6a4a' }, wood: { bark: 'fibre', a: '#5a7040', b: '#93a56c' }, stalks: 1, ring: 0.01, out: [0, 0.05], stalk: [1.3, 1.5], r0: 0.014, wander: 0.03, cell: 'strap', leaves: 88, size: [0.6, 0.8], aspect: 0.13, el: [0.4, 1.45], droop: 0.04, flower: 'yucca', bloomShare: 0.2, bloomAxes: ['stalk'] }),          // (FLORA NEW 1: a rich green, broad stiff leaves in a full rosette (none lying flat), toward the game's maker's Tripo yucca and his own photographs of green yuccas; fewer of them, so it costs what it did)          // (leaves half the plant's height and a rosette nearly as wide as the plant is tall, as the photographs measure; in a field only one in five has its stalk up)
+  // ALOE VERA (FLORA NEW 1: the game's maker asked for one beside the yucca, with deeper greens and broad thick leaves): a
+  // stemless rosette of thick fleshy leaves, broad at the foot, channelled down the middle and tapering to a point, the
+  // outer ones spreading and the inner ones upright; each leaf a solid V of green, not a picture; about one plant in
+  // three with its tall stalk of hanging yellow tubes
+  { id: 'aloe', label: 'Aloe vera', family: 'Desert', height: 0.62, seedling: 0.2, vary: 0.15, bloomShare: 0.35, bloomAxes: ['stalk'],
+    wood: { bark: 'fibre', a: '#3c5a2c', b: '#7a9a56' }, leaf: { a: '#163a1e', b: '#467a3a', c: '#7a9a70', gloss: 0.3 },
+    light: { lump: 0.15, mix: 0.4, dark: 0.6 }, wind: { sway: 0.2, flutter: 0 },          // (thick fleshy leaves: nearly still)
+    axes: [
+      { tag: 'base', len: 0.025, r0: 0.026, r1: 0.022, flare: 1, roots: 0, segs: 1, sides: 6, strength: 0.5, wander: 0, cap: 0.5 },
+      { tag: 'blade', on: 'base', n: 15, min: 4, t: [0.2, 1], surface: 0.4, azJitter: 0.5, el: [0.5, 0.8], elRamp: [0, 0.85, 1.2], len: [0.44, 0.56], lenRamp: [1, 0.72, 1.5], tube: false, segs: 5, strength: 0.05, sag: [0.02, 0.05], wander: 0.02, level: 1, at: 0, full: 0.6 },
+      { tag: 'stalk', on: 'base', n: 1, t: [1, 1], el: [1.45, 1.55], len: [0.8, 0.95], r0: 0.009, r1: 0.004, segs: 4, sides: 4, strength: 0.4, wander: 0.03, level: 1, keep: true, at: 0.72, full: 0.76,          // (the stalk only comes up on a plant old enough to flower)
+        wood: { bark: 'fibre', a: '#5a6a3a', b: '#9aa66a' } },
+    ],
+    foliage: [{ type: 'frond', on: 'blade', cell: 'strap', width: [0.13, 0.16], fold: 0.7, roll: 0.05, solid: true }],
+    flowers: { flower: 'aloe', on: ['stalk'], share: 1, from: 0.75 } },
   herb({ id: 'snowdrop', label: 'Snowdrops', height: 0.16, leaf: { a: '#3a5e48', b: '#6e9a7c', c: '#4a4a2a' }, stalks: 7, ring: 0.035, stalk: [0.1, 0.145], r0: 0.0011, sag: [0.3, 0.5], cell: 'strap', leaves: 14, size: [0.07, 0.11], aspect: 0.12, el: [0.95, 1.4], droop: 0.08, flower: 'snowdrop' }),
   herb({ id: 'violet', label: 'Violets', height: 0.12, leaf: { a: '#2b5a20', b: '#58923c', c: '#3d5a22' }, stalks: 10, ring: 0.035, out: [0.1, 0.7], stalk: [0.07, 0.1], r0: 0.0009, sag: [0.25, 0.45], cell: 'cordate', leaves: 36, size: [0.036, 0.055], aspect: 0.95, el: [0.4, 1.0], droop: 0.2, flower: 'violet' }),
   herb({ id: 'marshMarigold', label: 'Marsh marigold', height: 0.32, leaf: { a: '#2e6622', b: '#64ae3a', c: '#3d5a22' }, stalks: 13, ring: 0.07, out: [0.1, 0.7], stalk: [0.12, 0.18], r0: 0.003, sides: 1, sideAt: [0.6, 0.85], sideLen: [0.05, 0.08], cell: 'kidney', leaves: 28, size: [0.11, 0.17], aspect: 1.1, el: [0.4, 1.25], droop: 0.2, stemLeaves: 2, stemAt: [0.3, 0.7], stemSize: [0.05, 0.07], stemAspect: 1.1, flower: 'marshMarigold' }),
@@ -399,6 +426,91 @@ export const RECIPES = [
   blossomTree({ id: 'cherry', label: 'Cherry in blossom', height: 6.5, spread: 1.6, trunk: 0.42, crownY: 0.68, crownH: 0.3, el: [0.2, 0.75], wood: { bark: 'birch', a: '#3a322e', b: '#7a6e66' }, leaf: { a: '#3c6024', b: '#679236', c: TWIG }, flower: 'cherry', fruit: { a: '#4a0410', b: '#c4182a', card: 0.028, count: 2 }, leaves: 0.45, puff: 0.024, card: 0.04 }),          // (dark bark with pale bands; white, with fresh green leaves showing among it; a tall clear trunk, the biggest of the three)
   blossomTree({ id: 'apple', label: 'Apple in blossom', height: 4.6, spread: 1.7, el: [0.08, 0.7], wood: { bark: 'oak', a: '#3a302a', b: '#7a6a5c' }, leaf: { a: '#3e6626', b: '#6a9436', c: TWIG }, flower: 'apple', fruit: { a: '#7a2a14', b: '#d4642c', card: 0.04, count: 2 }, share: 1, along: 7, gap: 0.15, leaves: 0.6, stemWood: GREEN }),          // (pink and white among young leaves)
   blossomTree({ id: 'magnolia', label: 'Magnolia', height: 5.5, girth: 2.6, spread: 1.15, trunk: 0.1, limbs: 6, el: [0.75, 1.25], limbLen: [0.55, 0.78], crownY: 0.6, crownH: 0.4, risers: 2, wood: { bark: 'birch', a: '#56524b', b: '#3c3832' }, leaf: { a: '#2c5a20', b: '#5c8a38', c: TWIG }, cells: ['round', 'round', 'round'], flower: 'magnolia', share: 1, per: 1, out: 0.55, bunch: 1.0, twigs: 6, leaves: 0.35 }),          // (big pink goblets on grey branches, with the first green leaves showing: the game's maker, FLORA 6, "it seems like it should still have green leaves")
+  // ---------------------------------------------------------------- FLORA NEW 1: Mathwood's missing plants and the water plants
+  // (each set against its photographs, reference/flora-new1/<plant>/ with their sources, kept outside the repository)
+  // CATTAILS: a dense fan of long flat strap leaves, upright and arching over at their tips, taller than the flower stalks
+  // or as tall; two or three round stalks, each topped by the brown velvet spike and the thin spike above it
+  { id: 'cattail', label: 'Cattails', family: 'Water and waterside', height: 2.0, seedling: 0.1, vary: 0.15, noSeedLeaves: true,          // (a monocot: it comes up as a few blades, never two round seed leaves)
+    wood: { bark: 'fibre', a: '#4e6c30', b: '#8ea656' }, leaf: { a: '#2a4c20', b: '#74963e', c: '#8a7a4a' },
+    wind: { sway: 1, flutter: 0.45 }, light: { mix: 0.6, dark: 0.55 },
+    axes: [
+      { tag: 'crown', len: 0.012, r0: 0.03, r1: 0.025, segs: 1, tube: false, strength: 0.5, wander: 0 },
+      { tag: 'stalk', n: [3, 6], ring: 0.14, out: [0, 0.1], len: [1.45, 1.85], r0: 0.0075, r1: 0.005, segs: 5, sides: 4, plain: true, strength: 0.5, wander: 0.025, level: 1, keep: true, at: 0.45, flare: 1 },
+    ],
+    foliage: [{ type: 'leaves', on: 'crown', n: 64, at: 0, full: 0.6, t: [0, 1], cells: ['strap'], size: [1.4, 2.15], aspect: 0.05, el: [1.25, 1.52], droop: [0.08, 0.34] }],          // (FLORA NEW 1 critic: broad dense straps as tall as the spikes)
+    flowers: { flower: 'cattail', on: ['stalk'], share: 1, from: 0.55, as: 'head' } },          // (a head of its own, though small on so tall a plant: never blossom cards)
+  // REEDS (common reed) and RUSHES (soft rush): crossed cards as a grass tuft is, so a whole reed bed costs what a meadow does
+  { id: 'reed', label: 'Reeds', family: 'Water and waterside', height: 2.5, seedling: 0.2, vary: 0.18, quality: { potato: 6, normal: 16, gaming: 36 }, light: { mix: 0.9, dark: 0.35 },
+    leaf: { a: '#345a28', b: '#7c9a4c', c: '#8c7c5e' }, wind: { sway: 0.9, flutter: 0.6 },
+    foliage: [{ type: 'cross', n: 3, cells: ['reed'], young: 'reed', w: [1.5, 1.8], h: [2.3, 2.7], lean: [0.03, 0.1], sink: 0.11, root: 0.3, collar: 0}] },
+  { id: 'rush', label: 'Rushes', family: 'Water and waterside', height: 0.85, seedling: 0.25, vary: 0.2, quality: { potato: 6, normal: 16, gaming: 36 }, light: { mix: 0.9, dark: 0.35 },
+    leaf: { a: '#2a3c22', b: '#64784a', c: '#8e8466' }, wind: { sway: 0.8, flutter: 0.4 },
+    foliage: [{ type: 'cross', n: 3, cells: ['rush'], young: 'rush', w: [0.55, 0.65], h: [0.78, 0.92], lean: [0.03, 0.1], sink: 0.11, root: 0.3, collar: 0}] },
+  // WATER LILY: round pads lying on the water round a middle, a few flowers among them facing up; it floats, so it never
+  // leans in the wind, only bobs on the ripples (`float`); the lab shows it on a pool of water (`water`)
+  { id: 'waterLily', label: 'Water lily', family: 'Water and waterside', height: 0.08, seedling: 0.4, vary: 0.12, noSeedLeaves: true, float: { bob: 0.25, wave: 1.4 }, water: { r: 1.35 },
+    wood: { bark: 'fibre', a: '#4a5a2a', b: '#7a8a46' }, leaf: { a: '#2e5a20', b: '#7aa040', c: '#7a3a24' },
+    wind: { sway: 0, flutter: 0 }, light: { mix: 0.2, dark: 0.15 },
+    axes: [{ tag: 'bloom', n: 3, ring: 0.12, len: 0.02, r0: 0.004, r1: 0.003, segs: 1, sides: 3, plain: true, strength: 1, wander: 0, keep: true, at: 0 }],
+    foliage: [{ type: 'pads', n: 16, ring: [0.72, 1.15], size: [0.22, 0.32], y: 0.012, cell: 'lilypad' }],
+    flowers: { flower: 'waterLily', on: ['bloom'], share: 1, from: 0.6, clear: false } },          // (clear: false: it opens on the water among its pads, not lifted clear of them)
+  // DANDELION: a flat rosette of long toothed leaves, hollow pale stalks, each a yellow head, then its clock
+  herb({ id: 'dandelion', label: 'Dandelion', height: 0.28, leaf: { a: '#2c561c', b: '#669832', c: '#5a4a2a' }, wood: { bark: 'fibre', a: '#6a7a3a', b: '#aab274' }, stalks: 5, ring: 0.03, out: [0.15, 0.7], stalk: [0.13, 0.27], r0: 0.0026, sag: [0.04, 0.12], cell: 'dandelion', leaves: 15, size: [0.13, 0.23], aspect: 0.3, el: [0.06, 0.42], droop: 0.18, flower: 'dandelion' }),
+  // WILD STRAWBERRY: a low tuft of three-part toothed leaves on long stalks, small white flowers on thin stalks among them,
+  // then red berries that hang
+  herb({ id: 'wildStrawberry', label: 'Wild strawberry', height: 0.11, leaf: { a: '#346424', b: '#70a63e', c: '#3d5a22' }, stalks: 4, ring: 0.05, out: [0.3, 0.75], stalk: [0.05, 0.08], r0: 0.0012, sag: [0.3, 0.6], cell: 'strawberry', leaves: 13, size: [0.065, 0.09], aspect: 1, el: [0.75, 1.25], droop: 0.32, flower: 'wildStrawberry' }),
+  // HOSTA: a mound of big broad blue-green leaves on long stalks arching out from one crown, tall bare stalks of lavender
+  // trumpets above it in summer
+  herb({ id: 'hosta', label: 'Hosta', height: 0.78, leaf: { a: '#2e5a24', b: '#82b058', c: '#4a4a2a' }, stalks: 4, ring: 0.05, out: [0.05, 0.3], stalk: [0.55, 0.78], r0: 0.0042, cell: 'hosta', leaves: 42, size: [0.32, 0.42], aspect: 0.8, el: [0.75, 1.3], droop: 0.22, flower: 'hosta', quality: { potato: 104 } }),          // (Potato keeps more of its leaves: a few big ones grown to cover read as folded paper, not a hosta's mound)
+  // THREE MORE GRASSES, each its own picture on the grass tufts' three crossed cards
+  { id: 'featherGrass', label: 'Feather grass', family: 'Grass and flowers', height: 0.62, seedling: 0.3, vary: 0.25, quality: { potato: 6, normal: 16, gaming: 36 }, light: { mix: 0.9, dark: 0.3 },
+    leaf: { a: '#4a5a2e', b: '#a2a468', c: '#b4ac86' }, wind: { sway: 1.15, flutter: 0.8 },
+    foliage: [{ type: 'cross', n: 3, cells: ['tuftFeather'], w: [0.62, 0.74], h: [0.56, 0.68], lean: [0.1, 0.25], sink: 0.11, root: 0.3, collar: 4}] },
+  { id: 'broadBlade', label: 'Broad-blade grass', family: 'Grass and flowers', height: 0.8, seedling: 0.3, vary: 0.25, quality: { potato: 6, normal: 16, gaming: 36 }, light: { mix: 0.9, dark: 0.3 },
+    leaf: { a: '#36582a', b: '#7e9e48', c: '#b0a070' }, wind: { sway: 1, flutter: 0.6 },
+    foliage: [{ type: 'cross', n: 3, cells: ['tuftBroad'], w: [0.66, 0.78], h: [0.72, 0.86], lean: [0.1, 0.22], sink: 0.11, root: 0.3, collar: 4}] },
+  { id: 'bunchgrass', label: 'Bunchgrass', family: 'Grass and flowers', height: 0.45, seedling: 0.3, vary: 0.25, quality: { potato: 6, normal: 16, gaming: 36 }, light: { mix: 0.9, dark: 0.3 },
+    leaf: { a: '#3c5844', b: '#90a480', c: '#a08a68' }, wind: { sway: 1, flutter: 0.5 },
+    foliage: [{ type: 'cross', n: 3, cells: ['tuftBunch'], w: [0.5, 0.58], h: [0.4, 0.48], lean: [0.06, 0.16], sink: 0.11, root: 0.3, collar: 4}] },
+  // SNOWBERRY, Mathwood's "sprig shrub": a low thicket of thin arching red-brown stems from one root, small round
+  // blue-green leaves in pairs all along them, tiny pink bells at the twig ends, then bunches of white berries
+  { id: 'snowberry', label: 'Snowberry (sprig shrub)', family: 'Shrubs', height: 1.0, seedling: 0.15,
+    crown: { c: [0, 0.55, 0], r: [0.62, 0.45, 0.62] },
+    wood: { bark: 'fibre', a: '#4a3428', b: '#8a6a52' }, leaf: { a: '#34523a', b: '#7a9a6a', c: TWIG },
+    wind: { sway: 1, flutter: 0.6 },
+    axes: [
+      { tag: 'stem', n: 10, ring: 0.1, out: [0.35, 0.95], len: [0.72, 1.05], r0: [0.006, 0.009], r1: 0.003, segs: 4, strength: 0.06, wander: 0.15, sag: [0.08, 0.2], level: 1, keep: true, at: 0, flare: 1.1, sides: 4 },
+      { tag: 'twig', on: 'stem', n: 4, even: true, t: [0.12, 1.0], spread: 0.8, lift: 0.3, len: [0.13, 0.26], rOf: 0.6, r1: 0.0015, segs: 2, strength: 0.08, wander: 0.2, level: 2, sides: 3 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.55, s: 0.9 }, { tag: 'stem', t: 0.25, s: 0.8 }], apart: 0.07, r: [0.07, 0.11], count: 4, size: 0.13, flat: 0.8, cells: ['bush', 'bush'], backSize: 1.6, backAo: 0.45, youngLeaf: false }],          // (its leaves are along its stems already: a young one needs no extra leaf masses along them)
+    flowers: { flower: 'snowberry', on: ['twig', 'stem'], share: 0.8, as: 'cloud', along: 2, gap: 0.3, count: 3, puff: 0.03, card: 0.06, fruit: { a: '#d4d4cc', b: '#fbfbf6', card: 0.07, count: 2 } } },          // (FLORA NEW 1 critic: bunches big enough to read)
+  // WEEPING WILLOW: a short stout trunk forking into a few great limbs that rise and arch out, and from all of them long
+  // thin strands hanging straight down nearly to the ground, a curtain of narrow yellow-green leaves
+  { id: 'willow', label: 'Weeping willow', family: 'Broadleaf trees', height: 12, weeps: true, sprout: { col: 2, len: 0.05 }, seedLeaf: 0.5,          // (weeps: its strands hang to the ground, so its lowest leaves are the ends of its longest chains and swing the most)
+   
+    crown: { c: [0, 7.0, 0], r: [8.4, 4.8, 8.4], outer: 0.7 },
+    wood: { bark: 'oak', a: '#3a332c', b: '#7e7264' },
+    leaf: { a: '#5a7a2a', b: '#c2cc66', c: L(0.11, 0.09, 0.04, 2.2), mute: 0, autumn: { a: '#8a7a2a', b: '#d0c058' } },
+    wind: { sway: 1.2, flutter: 1.2 },          // (long thin hanging strands swing more than any other tree's)
+    axes: [
+      { tag: 'trunk', len: 4.2, r0: 0.42, r1: 0.3, flare: 1.8, flareH: 2.4, segs: 4, strength: 0.3, wander: 0.08, lean: [0.04, 0.16], young: 0.5 },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0, 0.2], len: 5.6, r0: 0.22, r1: 0.05, segs: 5, strength: 0.2, wander: 0.2, level: 1, keep: true, at: 0 },
+      { tag: 'limb', on: 'trunk', n: 6, place: 'random', t: [0.75, 1], el: [0.45, 0.85], len: [7.6, 9.0], r0: 0.2, r1: 0.05, segs: 6, strength: 0.12, sag: [0.32, 0.5], wander: 0.2, level: 1, keep: true },
+      { tag: 'sub', on: 'limb', n: 4, even: true, t: [0.3, 1.0], spread: 0.9, lift: 0.1, len: [1.9, 3.2], rOf: 0.55, r1: 0.015, segs: 3, strength: 0.05, wander: 0.2, level: 2 },
+      { tag: 'sub', on: 'leader', n: 4, even: true, t: [0.35, 1.0], spread: 1.0, lift: 0.1, len: [1.6, 2.6], rOf: 0.55, r1: 0.015, segs: 3, strength: 0.05, wander: 0.2, level: 2 },
+      { tag: 'drip', on: 'sub', n: 3, even: true, t: [0.3, 1.0], el: [-1.52, -1.3], arrange: 'random', len: [2.6, 5.4], clear: 2.4, r0: 0.008, r1: 0.003, segs: 4, pull: 'down', strength: 0.6, wander: 0.04, level: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
+    ],
+    // (a dome of leaf masses over the limbs and the curtain of hanging strands from them, nearly to the ground)
+    foliage: [{ type: 'clumps', on: [{ tag: 'drip', t: 1, s: 0.75 }, { tag: 'drip', t: 0.55, s: 0.95 }, { tag: 'sub', t: 1, s: 1.0 }],          // (two masses down each strand, not three: the dome's own masses cover a strand's top, and the willow then costs no more than its kind)
+      apart: 0.6,
+      r: [0.5, 0.75], count: 4, byRadius: 0.65, size: 0.72, aspect: 3.2, flat: 1.6, hang: true, cells: ['willow'], backSize: 1.4, backAo: 0.5 },
+      { type: 'clumps', on: [{ tag: 'limb', t: 1, s: 1.1 }, { tag: 'limb', t: 0.6, s: 0.9 }], apart: 0.8,
+      r: [0.8, 1.1], count: 4, byRadius: 0.9, size: 1.05, flat: 0.8, upBias: 0.3, cells: ['willow', 'narrow'], backing: false }] },
+  // PLAINS COTTONWOOD: a huge spreading tree of river bottoms: a massive grey trunk deeply furrowed, forking low into a few
+  // heavy limbs that rise and lean out, an open broad crown of big triangular leaves in loose lumps, sky between them
+  { id: 'cottonwood', label: 'Cottonwood', family: 'Broadleaf trees', height: 21, sprout: { col: 3, len: 0.065 },
+    ...oakLike({ cy: 14.0, r: [11.0, 6.0, 11.0], fork: 5.5, t0: 0.62, t1: 0.5, flare: 2.0, limbs: 4, el: [0.4, 0.8], len: [9.5, 12.0], risers: 2, riseEl: [1.0, 1.25], riseLen: [8.0, 10.0], leader: 7.0, up: 0.08, crook: 0.24, sub: [3.0, 4.6], rk: 1.25, size: 1.15, apart: 1.25,
+      cells: ['poplar', 'poplar', 'beech'], barkA: '#3e3a36', barkB: '#8e877e', a: '#46682a', b: '#a2c058', autumn: { a: L(0.3, 0.2, 0.01), b: L(0.62, 0.48, 0.03) } }) },
 ];
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
 // Leaf colours measured against the reference photographs (kept outside the repository; reference/flora/MEASURES.md):
@@ -428,5 +540,15 @@ const MEASURED = {
 };
 // MEASURED-END
 for (const r of RECIPES) if (MEASURED[r.id]) r.leaf = { ...r.leaf, ...MEASURED[r.id], mute: 0 };          // (a measured colour is used as measured)
+// The pines and the spruce darker than their photographs (FLORA NEW 1): the game's maker found them too light and pale
+// beside Mathwood's pine, and asked for them as dark as it; so their needles are set by eye against Mathwood's pine
+// (rigs/flora-new1, the pair pictures), deeper and greener than measured. The measured colours above are kept as the
+// measuring rig wrote them.
+const DARKER = {
+  spruce: { a: '#132a16', b: '#41702e' },
+  scotsPine: { a: '#163024', b: '#557446' },
+  ponderosa: { a: '#1a3424', b: '#608442' },
+};
+for (const r of RECIPES) if (DARKER[r.id]) r.leaf = { ...r.leaf, ...DARKER[r.id], mute: 0 };
 export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 export const FAMILIES = [...new Set(RECIPES.map((r) => r.family))];
