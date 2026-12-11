@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=5';
-import { SPECIES } from './species.js?v=5';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=5';
-import { makeAnimal, fitMass, failOf, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=5';
-import { inherit, distance } from './genetics.js?v=5';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=5';
-import * as PH from './physics.js?v=5';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=5';
-import { groundOf, GROUND_R } from './breeding.js?v=5';
-import { tell, EV } from './story.js?v=5';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=5';
+import { G } from './traits.js?v=6';
+import { SPECIES } from './species.js?v=6';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=6';
+import { makeAnimal, fitMass, failOf, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=6';
+import { inherit, distance } from './genetics.js?v=6';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=6';
+import * as PH from './physics.js?v=6';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=6';
+import { groundOf, GROUND_R } from './breeding.js?v=6';
+import { tell, EV } from './story.js?v=6';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=6';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -155,7 +155,8 @@ function stepOne(sim, a) {
   if (tick >= a.lifeAt) { a.lifeAt += Math.round(TPY / 20); lifeHealth(sim, a);
     // (round five: in its failing days its body is worked out again five times a day, not once, so it fails smoothly, and it dies
     // of old age at the first of these looks after its time runs out, not up to a day later)
-    if (sim.T.oldFail > 0 && a.alive && a.grow >= 1) { const f = failOf(sim, a); if (f >= 1) { die(sim, a, OLD); return; } if (f > 0) fitMass(sim, a); } }
+    // (round six: with "No death of old age" it lives on at its weakest, its body still worked out as it ages and its reserves change)
+    if (sim.T.oldFail > 0 && a.alive && a.grow >= 1) { const f = failOf(sim, a); if (f >= 1 && !(sim.T.oldNever > 0)) { die(sim, a, OLD); return; } if (f > 0) fitMass(sim, a); } }
 }
 // (GROWING UP, a little at every step, for the seconds since its last: paid for in food ("Food to build a kg of body"), and it
 // stops while it is going hungry; its body is worked out again each hundredth of its growing)
@@ -1954,6 +1955,12 @@ function daily(sim, a) {
     if (e < 0.3) { Y.hungryDays++; if ((a.eats & B_MEAT) === 0 && (a.id & 3) === 0) richNear(sim, a, Y); }
     // (round seven: how close it keeps to its herd, how near a big armed herd animal a smaller plant eater is, its alarm)
     if ((a.eats & B_MEAT) === 0) { if (a.nearD >= 0) { Y.spacing += a.nearD; Y.spacingN++; } if (a.adult < 1000 && a.grow >= 1) { Y.smallDays++; if (a.gD >= 0 && a.gD < 60) Y.nearArmed++; } Y.alarm += a.alarm; Y.alarmN++; } }
+  // (round six, the run log: how far grown animals roam, and what hunters have near them; watching only, no random numbers)
+  if (a.grow >= 1) { const Y = sim.tally[a.k];
+    if (a.dX >= 0) { const d = Math.hypot(a.x - a.dX, a.y - a.dY); Y.roamDay += d; Y.roamN++; if (a.dE < 0.5) { Y.roamHungry += d; Y.roamHungryN++; } }
+    a.dX = a.x; a.dY = a.y; a.dE = e; Y.roamHome += Math.hypot(a.x - a.homeX, a.y - a.homeY); Y.homeN++;
+    if ((a.eats & B_MEAT) !== 0) { let p = 0, o = 0; for (const b of sim.animals) { if (!b.alive || (b.eats & B_MEAT) !== 0) continue; const d = Math.hypot(b.x - a.x, b.y - a.y); if (d < 300) p = 1; if (d < 500 && failOf(sim, b) > 0) o = 1; if (p && o) break; }
+      Y.nearPrey += p; Y.nearOld += o; Y.nearN++; } }
   if (a.alarm > 0) { a.alarm *= 0.6; if (a.alarm < 0.005) a.alarm = 0; }
   if (a.grow < 1) {
     // (the real-time lab: it grows a little at every step (growOn), not once a day: on the life clock a day is a quarter of a
@@ -1963,7 +1970,8 @@ function daily(sim, a) {
     const age = tick - a.born, life = a.lifeSteps;
     // (round five, "The very old fail": its time runs out at its own age, drawn at birth on these same odds (animals.js endShare); in
     // the days before that its body fails, so a hunter has usually taken it first)
-    if (T.oldFail > 0) { if (age >= a.endK * life) { die(sim, a, OLD); return; } }
+    // (round six: its end is "The very old live on" days later than that, and never with "No death of old age")
+    if (T.oldFail > 0) { if (!(T.oldNever > 0) && age >= endTick(sim, a)) { die(sim, a, OLD); return; } }
     else if (age > life * 0.75 && rng.next() < TPD / (0.1 * life) * Math.exp((age - life) / (0.1 * life))) { die(sim, a, OLD); return; }
   }
   if (a.health < 1 && e > 0.2) { a.health += a.healDay; if (a.health > 1) a.health = 1; }

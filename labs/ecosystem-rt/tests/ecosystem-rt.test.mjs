@@ -5,13 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from '../sim.js?v=5';
-import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, setClock, secs } from '../world.js?v=5';
-import { SPECIES, genesOf, kindIndex } from '../species.js?v=5';
-import { G } from '../traits.js?v=5';
-import * as C from '../costs.js?v=5';
-import { makeAnimal, FLEE, FIGHT, STALK, CHASE, GRAZE, REST, DRINK, TO_WATER, IDLE } from '../animals.js?v=5';
-import { CAUSES, wake } from '../behaviour.js?v=5';
+import { makeSim } from '../sim.js?v=6';
+import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, setClock, secs } from '../world.js?v=6';
+import { SPECIES, genesOf, kindIndex } from '../species.js?v=6';
+import { G } from '../traits.js?v=6';
+import * as C from '../costs.js?v=6';
+import { makeAnimal, FLEE, FIGHT, STALK, CHASE, GRAZE, REST, DRINK, TO_WATER, IDLE } from '../animals.js?v=6';
+import { CAUSES, wake } from '../behaviour.js?v=6';
 import { readLand } from '../../erosion/landfile.js';
 
 const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false, n: 0 }]));
@@ -221,13 +221,13 @@ test('round two: a ready female with no male in reach calls, and a male a kilome
   run(sim, 300); assert.ok(Math.hypot(m.x - f.x, m.y - f.y) < d0 - 150, 'and walks to her');
 });
 test('round two: raptors dodge a big plant eater\'s blows while going for it, never a hunter\'s bite', async () => {
-  const { dodgeOf } = await import('../behaviour.js?v=5');
+  const { dodgeOf } = await import('../behaviour.js?v=6');
   const sim = stage(), T = sim.T, [x, y] = landSpot(sim, 4), horn = put(sim, 'horned', x, y), rap = put(sim, 'raptor', x + 8, y), rex = put(sim, 'tyrant', x - 20, y);
   rap.state = FIGHT; rap.target = horn; assert.ok(Math.abs(dodgeOf(T, rap, horn) - T.dodge) < 1e-9, 'it dodges the three-horn');
   rap.target = rex; assert.equal(dodgeOf(T, rap, rex), 0, 'never the tyrant'); rap.state = FLEE; rap.target = horn; assert.equal(dodgeOf(T, rap, horn), 0, 'nor while running from it');
 });
 test('round two: bodies take up room: two bodies put one inside the other are pushed apart, the lighter moved more', async () => {
-  const P = await import('../physics.js?v=5');
+  const P = await import('../physics.js?v=6');
   const sim = stage(), [x, y] = landSpot(sim, 4), big = put(sim, 'horned', x, y, 1, { water: 1, h: 0 }), small = put(sim, 'runner', x + 1, y + 0.5, 1, { water: 1, h: 0 }); big.energy = big.eMax; small.energy = small.eMax;
   big.state = small.state = REST; big.thinkAt = small.thinkAt = 1e15; const bx = big.x, sx = small.x;
   run(sim, 10);
@@ -237,7 +237,7 @@ test('round two: bodies take up room: two bodies put one inside the other are pu
   run(off, 10); assert.ok(P.overlap(b2.x, b2.y, b2.h, b2.bodyS, b2.bodyR, s2.x, s2.y, s2.h, s2.bodyS, s2.bodyR) > 0.5, 'with it off they stand in each other');
 });
 test('round two: on the island nothing stands inside a tree, a boulder or another body, and the way round is on the fine cells (round three: the shove asks the trees too)', { skip: !landFile('dino-island-seed7') && 'no land file here' }, async () => {
-  const P = await import('../physics.js?v=5'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 3, world: { land: 'dino-island-seed7' }, costs: { trees: 1 } }, { land: L2 }), O = sim.world.obstacles;
+  const P = await import('../physics.js?v=6'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 3, world: { land: 'dino-island-seed7' }, costs: { trees: 1 } }, { land: L2 }), O = sim.world.obstacles;
   assert.ok(O && O.n > 50000, 'the trees and boulders are there (switched on here: off by default for now)');
   // (round three, on the joined island: a body held fast for a few steps squeezes past a trunk, bending it (behaviour.js steer), and
   // is inside it for a moment; that is told apart from one stuck inside: a squeeze is marked on the body (a.squeezeT), only ever
@@ -260,7 +260,7 @@ test('round two: the packed land file (.land.gz) reads the same as the plain one
   const zlib = await import('node:zlib'), os = await import('node:os'), path = await import('node:path');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'land-')), src = fileURLToPath(new URL('../lands/dino-island-seed7.land', import.meta.url));
   fs.writeFileSync(path.join(dir, 'packed-test.land.gz'), zlib.gzipSync(fs.readFileSync(src)));
-  const { loadLand } = await import('../island.js?v=5'), A = await loadLand('packed-test', dir), B = landFile('dino-island-seed7');
+  const { loadLand } = await import('../island.js?v=6'), A = await loadLand('packed-test', dir), B = landFile('dino-island-seed7');
   assert.equal(A.n, B.n); assert.equal(A.trees.length, B.trees.length); assert.equal(A.height[12345], B.height[12345]);
   fs.rmSync(dir, { recursive: true });
 });
@@ -317,7 +317,7 @@ test('round three: on the island a herd setting out to feed goes only for plants
 test('round three: among trees nobody is locked fast: four thirsty tyrants in the thickest trees 40 to 90 m from water reach it and drink', { skip: !landFile('dino-island-seed7') && 'no land file here' }, async () => {
   // (a tyrant family once died of thirst 50 m from water, locked fast among trunks. The place is searched for on whatever island is
   // loaded: the 20 m square with the most trunks that stop a tyrant, on its main stretch, 40 to 90 m on foot from water)
-  const P = await import('../physics.js?v=5'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 1006, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0, trees: 1 } }, { land: L2 }), w = sim.world, O = w.obstacles, kg = 7000;
+  const P = await import('../physics.js?v=6'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 1006, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0, trees: 1 } }, { land: L2 }), w = sim.world, O = w.obstacles, kg = 7000;
   const cnt = new Map(); for (let i = 0; i < O.n; i++) if (O.kind[i] === 0 && P.blocks(O, i, kg, sim.T)) { const c = w.cellAt(O.x[i], O.y[i]); cnt.set(c, (cnt.get(c) || 0) + 1); }
   let spot = null, bn = 0; for (const [c, n] of cnt) { if (n <= bn) continue; const x = (c % w.W + 0.5) * CELL, y = (Math.floor(c / w.W) + 0.5) * CELL, d = w.drinkD(x, y, kg); if (d < 40 || d > 90 || !w.canWalk(x, y, { m: kg }) || !w.onMain(x, y, kg)) continue; bn = n; spot = [x, y]; }
   assert.ok(spot, 'such a place');
@@ -343,7 +343,7 @@ test('round three: a body standing on ground too steep for it (grown past a tonn
 
 // ---------------------------------------------------------------- round four: the hunters hunt ----
 test('round four: bodies rot sooner: about a third of a carcass\'s meat is still fit after "Days a carcass lasts", and by twice that it is gone', async () => {
-  const { die } = await import('../behaviour.js?v=5');
+  const { die } = await import('../behaviour.js?v=6');
   const sim = stage(), [x, y] = landSpot(sim, 6), a = put(sim, 'duckbill', x, y);
   assert.equal(sim.T.rotDays, 2, 'two days on a hot island');
   const c = die(sim, a, 0); assert.ok(c && c.meat > 1000, 'a carcass of ' + (c && c.meat.toFixed(0)) + ' kg');
@@ -351,7 +351,7 @@ test('round four: bodies rot sooner: about a third of a carcass\'s meat is still
   run(sim, DAY_SECS * sim.T.rotDays + 60); assert.equal(sim.carcasses.includes(c), false, 'gone');
 });
 test('round four: the old are frail: slower, weaker, easier to hurt and shorter of breath; at 0 only speed and strength fall', async () => {
-  const A = await import('../animals.js?v=5');
+  const A = await import('../animals.js?v=6');
   for (const frail of [0.5, 0]) {
     // (round five's failing days off, so only round four's rule is weighed here)
     const sim = stage({ costs: { oldFrail: frail, oldFail: 0 } }), [x, y] = landSpot(sim, 6), prime = put(sim, 'runner', x, y), old = put(sim, 'runner', x + 5, y);
@@ -363,7 +363,7 @@ test('round four: the old are frail: slower, weaker, easier to hurt and shorter 
   }
 });
 test('round four: a hunter weighing a herd picks out its old one', async () => {
-  const A = await import('../animals.js?v=5'); let oldFirst = 0;
+  const A = await import('../animals.js?v=6'); let oldFirst = 0;
   for (let seed = 1; seed <= 6; seed++) {
     const sim = stage({ seed }), [x, y] = landSpot(sim, 6), herd = [];
     for (let i = 0; i < 5; i++) { const b = put(sim, 'duckbill', x + (i % 3) * 8, y + Math.floor(i / 3) * 8, 1, { water: 1 }); b.energy = b.eMax; herd.push(b); }
@@ -403,7 +403,7 @@ test('round four: the run log\'s columns and rows line up, with the hunting coun
 
 // ---------------------------------------------------------------- round five: the very old fall to hunters ----
 test('round five: each animal\'s time runs out at its own age, on the old daily roll\'s odds', async () => {
-  const A = await import('../animals.js?v=5'), N = 20000, ends = [];
+  const A = await import('../animals.js?v=6'), N = 20000, ends = [];
   for (let i = 0; i < N; i++) ends.push(A.endShare((i + 0.5) / N));
   const by = (t) => ends.filter((e) => e <= t).length / N;
   // (the daily roll leaves alive at t a share e^-(e^((t-1)/0.1) - e^-2.5) of those that reached three-quarters of the span)
@@ -415,9 +415,9 @@ test('round five: each animal\'s time runs out at its own age, on the old daily 
   const again = stage(), a2 = put(again, 'runner', x, y); assert.equal(a2.endK, a.endK, 'same seed, same number, same end');
 });
 test('round five: the very old fail: in its last days it grows slow, weak, short of breath and easy to hurt; at 0 nothing more fails', async () => {
-  const A = await import('../animals.js?v=5');
+  const A = await import('../animals.js?v=6');
   for (const days of [3, 0]) {
-    const sim = stage({ costs: { oldFail: days } }), [x, y] = landSpot(sim, 6), a = put(sim, 'duckbill', x, y), L = a.lifeSteps;
+    const sim = stage({ costs: { oldFail: days, oldLate: 0 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'duckbill', x, y), L = a.lifeSteps;
     const at = (left) => { a.born = sim.tick - Math.round(a.endK * L - left); A.fitMass(sim, a); return { v: a.vtop, s: a.strike, t: a.tough, w: a.windSecs }; };
     const before = at(TPD * 3.5), start = at(TPD * 3), end = at(1);
     if (days) {
@@ -428,16 +428,16 @@ test('round five: the very old fail: in its last days it grows slow, weak, short
   }
 });
 test('round five: one not taken dies of old age when its time runs out, not before', () => {
-  const sim = stage({ costs: { oldFail: 3 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'runner', x, y, 1, { water: 1 }); a.energy = a.eMax;
+  const sim = stage({ costs: { oldFail: 3, oldLate: 0 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'runner', x, y, 1, { water: 1 }); a.energy = a.eMax;
   a.born = sim.tick - Math.round(a.endK * a.lifeSteps - TPD * 1.5);
   run(sim, DAY_SECS * 1.2); assert.ok(a.alive, 'alive with half a day left');
   run(sim, DAY_SECS * 1.4); assert.ok(!a.alive, 'gone once its time ran out'); assert.equal(a.cause, 0, 'of old age');
   assert.equal(sim.tally[a.k].veryOld[0], 1, 'counted as a very old one that died of old age');
 });
 test('round five: a hunter takes a very old plant eater in its failing days, and goes for it first', async () => {
-  const A = await import('../animals.js?v=5'); let taken = 0, firstOld = 0;
+  const A = await import('../animals.js?v=6'); let taken = 0, firstOld = 0;
   for (let seed = 1; seed <= 4; seed++) {
-    const sim = stage({ seed, costs: { oldFail: 3 } }), [x, y] = landSpot(sim, 6), herd = [];
+    const sim = stage({ seed, costs: { oldFail: 3, oldLate: 0 } }), [x, y] = landSpot(sim, 6), herd = [];
     for (let i = 0; i < 4; i++) { const b = put(sim, 'runner', x + (i % 2) * 8, y + Math.floor(i / 2) * 8, 1, { water: 1 }); b.energy = b.eMax; herd.push(b); }
     // (a day and a fifth before its time runs out: well into its failing days)
     const old = herd[3]; old.born = sim.tick - Math.round(old.endK * old.lifeSteps - TPD * 1.2); A.fitMass(sim, old);
@@ -454,9 +454,9 @@ test('round five: the run log counts how the very old died', () => {
   for (const k of ['very_old_died_old_age', 'very_old_died_hunter', 'very_old_died_other']) assert.ok(sim.log.cols.some((c) => c[0] === k), k);
 });
 test('round five: a sure kill is sure meat: with it on, hungry raptors take a very old runner near them over a carcass farther off; off, the carcass', async () => {
-  const A = await import('../animals.js?v=5'), { die } = await import('../behaviour.js?v=5');
+  const A = await import('../animals.js?v=6'), { die } = await import('../behaviour.js?v=6');
   const scene = (sure) => {
-    const sim = stage({ seed: 4, costs: { oldFail: 3, sureKill: sure } }), [x, y] = landSpot(sim, 6);
+    const sim = stage({ seed: 4, costs: { oldFail: 3, oldLate: 0, sureKill: sure } }), [x, y] = landSpot(sim, 6);
     const body = put(sim, 'duckbill', x + 220, y); die(sim, body, 0);
     const old = put(sim, 'runner', x - 50, y, 1, { water: 1 }); old.energy = old.eMax; old.born = sim.tick - Math.round(old.endK * old.lifeSteps - TPD * 0.5); A.fitMass(sim, old);
     // (fed for their first looks, so they know each other as a pack; then hungry)
@@ -466,4 +466,40 @@ test('round five: a sure kill is sure meat: with it on, hungry raptors take a ve
     return first;
   };
   assert.equal(scene(0.85), 'kill', 'on: the sure kill'); assert.equal(scene(0), 'carcass', 'off (round four): the carcass');
+});
+
+// ---------------------------------------------------------------- round six: a tougher world, tried several ways ----
+test('round six: the very old live on: with "The very old live on" its end comes that many days later, and its failing with it', async () => {
+  const A = await import('../animals.js?v=6');
+  const sim = stage({ costs: { oldFail: 6, oldLate: 2 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'runner', x, y, 1, { water: 1 }); a.energy = a.eMax;
+  const drawn = a.endK * a.lifeSteps;
+  assert.equal(A.endTick(sim, a), drawn + 2 * TPD, 'two days after the end drawn at birth');
+  a.born = sim.tick - Math.round(drawn); assert.ok(Math.abs(A.failOf(sim, a) - 4 / 6) < 0.01, 'at the drawn end it is four of its six failing days in: ' + A.failOf(sim, a).toFixed(3));
+  a.born = sim.tick - Math.round(drawn - 3.5 * TPD); assert.ok(A.failOf(sim, a) > 0, 'its failing starts earlier: three and a half days before the drawn end');
+  a.born = sim.tick - Math.round(drawn + TPD * 0.5); A.fitMass(sim, a);
+  run(sim, DAY_SECS * 1.2); assert.ok(a.alive, 'alive past the drawn end, with half a day of its two left');
+  run(sim, DAY_SECS * 1.4); assert.ok(!a.alive, 'gone once the later end came'); assert.equal(a.cause, 0, 'of old age');
+});
+test('round six: no death of old age: past its end it lives on at its weakest, still walking at a walk, until something kills it', async () => {
+  const A = await import('../animals.js?v=6');
+  for (const k of ['runner', 'horned']) {
+    const sim = stage({ costs: { oldFail: 3, oldNever: 1 } }), [x, y] = landSpot(sim, 6), a = put(sim, k, x, y, 1, { water: 1 }); a.energy = a.eMax;
+    const walk0 = a.walk, v0 = a.vtop;
+    a.born = sim.tick - Math.round(A.endTick(sim, a) + TPD * 0.5); A.fitMass(sim, a);
+    assert.equal(A.failOf(sim, a), 1, 'at its weakest');
+    assert.ok(a.vtop < v0 * 0.6, k + ': much slower than in its prime: ' + (a.vtop / v0).toFixed(2));
+    assert.ok(a.walk >= walk0 * 0.97, k + ': still walks at a walk: ' + a.walk.toFixed(2) + ' against ' + walk0.toFixed(2));
+    run(sim, DAY_SECS * 3); assert.ok(a.alive, k + ': alive three days past its end'); assert.equal(sim.tally[a.k].veryOld[0], 0, 'none died of old age');
+  }
+  // (off: its time runs out as in round five)
+  const sim = stage({ costs: { oldFail: 3, oldNever: 0 } }), [x, y] = landSpot(sim, 6), b = put(sim, 'runner', x, y, 1, { water: 1 }); b.energy = b.eMax;
+  b.born = sim.tick - Math.round(A.endTick(sim, b) - TPD * 0.2); run(sim, DAY_SECS * 1.2); assert.ok(!b.alive && b.cause === 0, 'off: dies of old age');
+});
+test('round six: the run log says how far animals roam and what hunters have near them', () => {
+  const sim = stage({ species: { ...nobody, raptor: { on: true, n: 4 }, runner: { on: true, n: 8 } } }); run(sim, DAY_SECS * 4 + 5);
+  for (const r of sim.log.rows) assert.equal(r.length, sim.log.cols.length);
+  const col = (n) => sim.log.cols.findIndex((c) => c[0] === n), rap = sim.log.rows.find((r) => r[1] === 'raptor');
+  for (const n of ['roam_day', 'roam_day_hungry', 'roam_home', 'near_prey_share', 'near_very_old_share']) assert.ok(col(n) >= 0, n);
+  assert.ok(rap[col('roam_day')] > 0, 'raptors moved between their looks: ' + rap[col('roam_day')]);
+  assert.ok(rap[col('near_prey_share')] >= 0 && rap[col('near_prey_share')] <= 1);
 });

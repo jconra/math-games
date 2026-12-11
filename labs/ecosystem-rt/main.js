@@ -3,19 +3,19 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=5';
-import { makeView, drawBody, skin } from './draw.js?v=5';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=5';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=5';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=5';
-import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=5';
-import { WHY, CAUSES } from './behaviour.js?v=5';
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=5';
-import { logCsv } from './runlog.js?v=5';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass } from './costs.js?v=5';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=5';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=5';
-import { nameOf, storyLines } from './story.js?v=5';
+import { makeMenus } from './windows.js?v=6';
+import { makeView, drawBody, skin } from './draw.js?v=6';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=6';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=6';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=6';
+import { DOING, STRIDE, CHASE, STALK, FIGHT } from './animals.js?v=6';
+import { WHY, CAUSES } from './behaviour.js?v=6';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=6';
+import { logCsv } from './runlog.js?v=6';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass } from './costs.js?v=6';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=6';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=6';
+import { nameOf, storyLines } from './story.js?v=6';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -38,11 +38,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=5');
+  const { makeEngine } = await import('./engine.js?v=6');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=5', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -430,7 +430,8 @@ function showCard() {
   const sp = SPECIES[c.k], yrs = (v) => v.toFixed(v < 1 ? 2 : 1) + ' years (' + span(v) + ')';
   const head = el('div', 'card-head'); head.append(el('b', '', nameOf(c.id) + ', ' + (/^[AEIOU]/.test(c.name) ? 'an ' : 'a ') + c.name), ' #' + c.id, ' · ' + (c.sex ? 'female' : 'male') + ' · ' + yrs(c.age) + ' old' + (c.grow < 1 ? ' (' + pc(c.grow) + '% grown)' : '') + ' · ' + (c.kg >= 100 ? Math.round(c.kg).toLocaleString('en-US') : c.kg.toFixed(1)) + ' kg'); cardEl.append(head);
   // (round five, "The very old fail": an animal in its last days, failing; a hunter will usually take it first)
-  if (c.alive && c.fail > 0) cardEl.append(el('div', 'cw-sum', 'Very old: its body is failing (' + pc(c.fail) + '% of the way to its end). It runs, fights and lasts out a chase less and less, and a hunter will most likely take it before its time runs out.'));
+  // (round six, "No death of old age": past its failing days it lives on at its weakest until something kills it)
+  if (c.alive && c.fail > 0) cardEl.append(el('div', 'cw-sum', c.never && c.fail >= 1 ? 'Very old: at its weakest. It will not die of old age: it walks, but can hardly run or fight, and lives on until something kills it.' : 'Very old: its body is failing (' + pc(c.fail) + '% of the way to its ' + (c.never ? 'weakest' : 'end') + '). It runs, fights and lasts out a chase less and less, and a hunter will most likely take it ' + (c.never ? 'soon.' : 'before its time runs out.')));
   if (!c.alive) { cardEl.append(el('div', 'cw-sum', 'It has died, of ' + CAUSES[c.cause] + ', at ' + yrs(c.age) + ' old.')); cardEl.append(storyOf(c, true)); return; }
   const doing = el('div', 'cw-sum'); doing.append(el('b', '', DOING[c.state].replace(/^./, (m) => m.toUpperCase())), (c.target ? ' (' + (c.target.young ? 'a young ' : 'a ') + c.target.name + ', ' + Math.round(c.target.kg) + ' kg)' : '') + ', because ' + WHY[c.why] + '.'); cardEl.append(doing);
   const fol = chip(following ? 'Following' : 'Follow', 'Keep the map centred on this animal.', () => { following = !following; showCard(); }); fol.classList.toggle('on', following);

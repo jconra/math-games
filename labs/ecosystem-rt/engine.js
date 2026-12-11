@@ -3,17 +3,17 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=5';
-import { CELL } from './world.js?v=5';
-import { setPath } from './settings.js?v=5';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=5';
-import { SPECIES, genesOf } from './species.js?v=5';
-import { addHerds, fitGenes, failOf, STALK, CHASE } from './animals.js?v=5';
-import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=5';
-import { G } from './traits.js?v=5';
-import { sicken } from './health.js?v=5';
-import { groupsNow } from './herds.js?v=5';
-import { loadLand } from './island.js?v=5';
+import { makeSim } from './sim.js?v=6';
+import { CELL } from './world.js?v=6';
+import { setPath } from './settings.js?v=6';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=6';
+import { SPECIES, genesOf } from './species.js?v=6';
+import { addHerds, fitGenes, failOf, STALK, CHASE } from './animals.js?v=6';
+import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=6';
+import { G } from './traits.js?v=6';
+import { sicken } from './health.js?v=6';
+import { groupsNow } from './herds.js?v=6';
+import { loadLand } from './island.js?v=6';
 
 // (the real-time lab: ticks a second at 1x, real time: a tick is half a second. The speed choices: 1x, real time; 10x, a day in
 // 3 minutes; 60x, a day in 30 seconds; 600x, a year in about 12 seconds at the defaults; 0, as fast as the machine allows.
@@ -93,7 +93,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
   }
   function cardOf(a) {
     const t = a.target, L = sim.lines;
-    return { id: a.id, lin: a.lin, k: a.k, name: L[a.lin].name, sex: a.sex, age: (sim.tick - a.born) / TPY, life: a.lifeSteps / TPY, grow: a.grow, kg: a.m, adultKg: a.adult, alive: a.alive, cause: a.cause, fail: a.alive ? failOf(sim, a) : 0,
+    return { id: a.id, lin: a.lin, k: a.k, name: L[a.lin].name, sex: a.sex, age: (sim.tick - a.born) / TPY, life: a.lifeSteps / TPY, grow: a.grow, kg: a.m, adultKg: a.adult, alive: a.alive, cause: a.cause, fail: a.alive ? failOf(sim, a) : 0, never: sim.T.oldNever > 0,
       energy: a.energy / a.eMax, water: a.water, tired: a.tired, wind: a.wind, health: a.health, state: a.state, why: a.why, u: [a.uFear, a.uThirst, a.uHunger, a.uRest, a.uMate],
       kmh: a.vtop * a.slow * 3.6, walkKmh: a.walk * a.slow * 3.6, restDay: a.restSec * DAY_SECS, reserveDays: a.energy / (a.restSec * DAY_SECS), len: a.len, step: (a.next - a.last) * TICK,
       hurt: { bleed: a.bleed > 0, leg: a.leg / 20, jaw: a.jaw / 20, ribs: a.ribs / 20, limp: a.limp, lost: a.lostWeapon, wound: a.wound, sick: a.sick / 20, immune: sim.tick < a.immuneUntil && a.sick === 0, worms: a.worms, scars: a.scars },
