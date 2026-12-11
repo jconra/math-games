@@ -15,11 +15,11 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS } from './cells.js?v=9';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=9';
-import { mipChain } from './mips.js?v=9';
-import { growPlant, cellsOf } from './grow.js?v=9';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=9';
+import { packCells, BARK, BARKS } from './cells.js?v=10';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=10';
+import { mipChain } from './mips.js?v=10';
+import { growPlant, cellsOf } from './grow.js?v=10';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=10';
 
 const VERT = /* glsl */`
 attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4 aWind; attribute vec3 aCard; attribute vec3 aFace;
