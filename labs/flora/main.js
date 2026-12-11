@@ -1,17 +1,23 @@
 // THE FLORA LAB (a shared tool, not part of either game): every plant the Flora Library can grow, one at a time on a
 // plain ground, with its growth, its quality or triangle budget, its seed, each lighting lesson on and off, the wind,
 // and the painted leaf pictures themselves. The library is lib/ (nothing in it knows about this page).
-// Fly: WASD (Space up, C down, Shift faster), drag to look, wheel forward and back; on a phone one finger looks, two
-// pinch and slide.
+// The camera (orbit.js, the labs' camera): orbit by default (drag turns round a point, wheel or pinch zooms, right-drag
+// or two fingers slide, double-click a spot to orbit it), or fly (WASD, Space up, C down, Shift faster, drag to look).
+// The wind (FLORA 7): the world's one wind (lib/wind.js, the same waves as the Grass Lab and Mathwood's grass) leans
+// every plant and tuft the same way at the same place, its gusts rolling across as waves; the Wind window sets its
+// way, strength and gusts, and the Field (top of the screen) is many kinds of plant and grass together in it.
+//   ?wind=1 (0 calm, 1 a breeze, 2 a strong wind)  &gusts=0.7  &windto=31 (the way it blows, degrees)
 //   ?plant=oak&growth=1&quality=normal|potato|gaming&tris=1200&seed=3&style=low    start with these
 //   ?page=atlas      the painted pictures as one sheet (for checking them)       ?studio=oak   the plant alone, two views, no menus
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=11';
-import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=11';
-import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=11';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=11';
-import { coverage } from './lib/mips.js?v=11';
+import { Flora } from './lib/flora.js?v=12';
+import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=12';
+import { FLOWERS, flowerOf, randomFlower, asPlant } from './lib/flower.js?v=12';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=12';
+import { coverage } from './lib/mips.js?v=12';
 import { makeMenus } from './windows.js?v=11';
+import { makeCamera } from './orbit.js?v=1';
+import { WIND_START } from './lib/wind.js?v=12';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -31,7 +37,7 @@ const S = {
   flower: Q.get('flower') || '', flowerShare: +(Q.get('fshare') || 0.6), bloom: +(Q.get('bloom') || 1), flowerHue: +(Q.get('fhue') || 0), flowerSeed: +(Q.get('fseed') || 1),          // (the Flowers window: which flower is in the plant's socket, how many ends carry it, bud to over, its colours turned, the other-world seed)
   painted: Q.get('ground') === 'plain' ? 0 : 1,
   lod: Q.get('lod') === '0' ? 0 : 1, lodScale: +(Q.get('lodscale') || 1), lodTint: Q.get('lodtint') === '1' ? 1 : 0, step: Q.get('step') || 'auto',
-  sunHeight: +(Q.get('sunh') || 46), sunTurn: +(Q.get('sunt') || 220), wind: Q.get('wind') != null ? +Q.get('wind') : 1, grid: Q.get('grid') !== '0',
+  sunHeight: +(Q.get('sunh') || 46), sunTurn: +(Q.get('sunt') || 220), wind: Q.get('wind') != null ? +Q.get('wind') : WIND_START.strength, gusts: Q.get('gusts') != null ? +Q.get('gusts') : WIND_START.gusts, windTo: Q.get('windto') != null ? +Q.get('windto') : Math.round(Math.atan2(WIND_START.dir[1], WIND_START.dir[0]) * 180 / Math.PI), grid: Q.get('grid') !== '0',
   crownNormals: 1, innerDark: 1, lightThrough: 1, tintPerCopy: 1, selfShade: 1, edgeFade: 1, turnCards: Q.get('turncards') === '0' ? 0 : 1, groundShadow: Q.get('key') === '1' ? 0 : 1,
 };
 for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'selfShade', 'edgeFade', 'groundShadow']) if (Q.get(k) != null) S[k] = +Q.get(k);
@@ -69,13 +75,13 @@ function applyLight() {
   const low = 1 - Math.min(1, S.sunHeight / 30);          // a low sun is warmer and weaker
   flora.setSun(dir, new THREE.Color(1.0, 0.95 - 0.2 * low, 0.86 - 0.42 * low).multiplyScalar(0.98 - 0.25 * low));
   // the ground: plain, or (under a meadow) painted with the same blades and colours as the tufts; tuft roots take its colour
-  const U = groundMat.uniforms, paintedNow = S.painted && fill === 'meadow';
+  const U = groundMat.uniforms, paintedNow = S.painted && (fill === 'meadow' || fill === 'field');
   U.painted.value = paintedNow ? 1 : 0; if (paintedNow) U.tex.value = flora.groundTexture();
   U.lit.value.copy(flora.groundLight());
   flora.setSky(new THREE.Color(0.36, 0.43, 0.55), new THREE.Color(0.2, 0.18, 0.13), paintedNow ? flora.groundColour(U.cA.value, U.cB.value) : new THREE.Color(GROUND));
   for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'tintPerCopy', 'selfShade', 'edgeFade', 'turnCards', 'groundShadow']) flora.lessons[k] = S[k];
   flora.lessons.tintPerCopy = S.tintPerCopy * S.vary;          // (the copies in a meadow or forest differ by the same amount)
-  flora.setWind(0.86, 0.51, S.wind, 1);
+  flora.setWind(Math.cos(S.windTo * Math.PI / 180), Math.sin(S.windTo * Math.PI / 180), S.wind, S.gusts);
 }
 // ---- the flower socket: the showing plant with the Flowers window's flower in it ----
 const recipeById = (id) => RECIPE[id] || (String(id).startsWith('flower-') && FLOWERS[String(id).slice(7)] ? asPlant(String(id).slice(7)) : RECIPES[0]);          // ('flower-<name>': that flower alone on its stalk)
@@ -116,6 +122,7 @@ const MEADOW_FLOWERS = {
 const MEADOW = MEADOW_FLOWERS[Q.get('meadow')] ? Q.get('meadow') : 'three';
 const FILLS = {
   meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes, and flowers in big sweeps of colour: blue-purple lupine, yellow balsamroot and scarlet paintbrush, each kind in long broad bands of its own. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.36], ['tuftSeed', 0.22], ['tuftShort', 0.2], ['weedBroad', 0.1], ['tuftTall', 0.12]], count: 4600, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14], ...MEADOW_FLOWERS[MEADOW] },          // (sweeps: each kind in long broad bands, thick in the middle and thinning to the edge; drifts: each in three small patches)
+  field: { label: 'Field', tip: 'Many kinds of plant and grass together in the one wind: tufts of every kind, paintbrush, lupine, yarrow, thistles, sunflowers and bracken in patches, sagebrush and hazel bushes, and a few aspens and birches. Every one leans the same way at the same place, and the gusts roll across as waves (the Wind window sets the wind).', kinds: [['tuftTall', 0.2], ['tuftDry', 0.16], ['tuftSeed', 0.12], ['tuftShort', 0.12], ['tuftFlower', 0.08], ['weedBroad', 0.06], ['paintbrush', 0.07], ['lupine', 0.06], ['yarrow', 0.05], ['thistle', 0.025], ['sunflower', 0.02], ['bracken', 0.025]], count: 3000, reach: 30, clear: 0.6, quality: 'normal', clumps: 170, more: [['sagebrush', 16, 0], ['hazel', 7, 2.4], ['aspen', 4, 7], ['birch', 3, 9]] },          // (FLORA 7)
   forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each drawn by how far away it is: whole near you, a simple tree further off, a flat stand-in card far away, and beyond that only the ground wearing the forest\'s colour (the Distance window switches this off, to compare).', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
   patch: { label: 'Patch', tip: 'Forty of this plant set about it, as a game would sow them, each of its own seed and size. A plant whose flowers are seldom up (a yucca) shows its flower stalk on only a share of them, as in the wild.', kinds: 'self', count: 40, reach: 7.5, clear: 1.4, quality: 'normal' },
   map: { label: 'Map', tip: 'A hundred thousand trees of eight kinds over six square kilometres, every one in its Map form (about 100 triangles). With the Distance window\'s stand-ins on, the far ones are one flat card each, and beyond that the ground wears the forest\'s colour.', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 100000, reach: 1400, clear: 14, quality: 'map', simple: 'map', far: [650, 3200] },
@@ -161,6 +168,7 @@ function setFill(kind) {
     if (Math.hypot(x, z) > F.clear + 0.4) return [x, z, 0.9 + rand() * 0.5]; } });
   if (F.wall) put(F.wall[0], F.wall[1], (i) => [...edge(i, F.wall[1], 0), 0.8 + rand() * 0.45]);
   if (F.bushes) put(F.bushes[0], F.bushes[1], (i) => [...edge(i, F.bushes[1], 2.6), 0.8 + rand() * 0.4]);
+  for (const [id, n, back] of F.more || []) put(id, n, (i) => [...edge(i, n, back), 0.8 + rand() * 0.4]);          // (the field's bushes and trees, along its far edge)
   if (stands.length) {          // the forest's colour laid on the ground from above, for the land beyond the last step
     const N = 128, d = new Uint8Array(N * N * 4), sum = new Float32Array(N * N * 4), reach = F.reach * 1.05;
     for (const st of stands) for (let i = 0; i < st.count; i++) {
@@ -185,39 +193,19 @@ function setSolo() {
 }
 
 // ---- the camera: fly, and frame the plant ----
-const cam = { pos: new THREE.Vector3(0, 4, 20), yaw: 0, pitch: 0 }, keys = new Set();
+const cam = { pos: new THREE.Vector3(0, 4, 20), yaw: 0, pitch: 0 };
+let CAM = null;   // (the camera's controls, orbit.js: made once the menus are)
 function frame(turn = 0.6, lift = 0.16, back = 1) {
   const h = info ? info.height : 5, r = info ? info.radius : 3, size = Math.max(h, r * 1.7), d = size * 1.75 * back / Math.tan(camera.fov * Math.PI / 360) * 0.5 + r;
   const target = new THREE.Vector3(0, h * 0.5, 0);
   cam.pos.set(Math.sin(turn) * d, h * 0.5 + d * lift, Math.cos(turn) * d);
   const to = target.clone().sub(cam.pos); cam.yaw = Math.atan2(-to.x, -to.z); cam.pitch = Math.atan2(to.y, Math.hypot(to.x, to.z));
+  if (CAM) CAM.lookFrom(cam.pos.toArray(), target.toArray());          // (orbit turns round the plant's middle)
 }
 function placeCamera(c = camera, p = cam) { c.position.copy(p.pos); c.rotation.set(p.pitch, p.yaw, 0, 'YXZ'); }
-addEventListener('keydown', (e) => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return; keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
-{ const P = new Map(); let pinch = 0, mid = null;
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; hideTip(); });
-  canvas.addEventListener('pointermove', (e) => {
-    const p = P.get(e.pointerId); if (!p) return;
-    const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
-    if (P.size === 1) { cam.yaw -= dx * 0.0042; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch - dy * 0.0042)); }
-    else if (P.size === 2) {          // two fingers: pinch moves forward and back, sliding moves sideways and up
-      const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], step = speed() * 0.012;
-      if (pinch) move((d - pinch) * step, 0, 0);
-      if (mid) move(0, -(m[0] - mid[0]) * step * 0.6, (m[1] - mid[1]) * step * 0.6);
-      pinch = d; mid = m;
-    }
-  });
-  const up = (e) => { P.delete(e.pointerId); pinch = 0; mid = null; };
-  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); move(-e.deltaY * speed() * 0.004, 0, 0); }, { passive: false });
-}
+// (the camera's controls are orbit.js, made below once the menus are: orbit by default, fly beside it)
 const speed = () => Math.max(1.5, (info ? Math.max(info.height, info.radius) : 5) * 0.9);
-function move(fwd, right, up) {
-  const f = new THREE.Vector3(-Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch)), r = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
-  cam.pos.addScaledVector(f, fwd).addScaledVector(r, right); cam.pos.y = Math.max(0.05, cam.pos.y + up);
-}
+canvas.addEventListener('pointerdown', () => hideTip());
 
 // ---- the menus ----
 const pct = (v) => Math.round(v * 100) + '%', deg = (v) => Math.round(v) + '°', x2 = (v) => (+v).toFixed(2);
@@ -257,7 +245,9 @@ const WIN = {
     ['step', 'This plant as', 'pick', [['auto', 'Itself'], ['whole', 'Whole'], ['simple', 'Simple'], ['standin', 'Stand-in']], null, 'See the plant in front of you as each distance step draws it, close up: whole, simple (its Potato tier), or the flat stand-in card (walk round it: it turns to face you and shows the nearest of 64 views).'],
   ] },
   wind: { label: 'Wind', items: [
-    ['wind', 'Wind', 0, 4, 0.01, 'How hard it blows: the whole plant leans, more the higher up, harder in the gusts, and each leaf shivers on its own.', x2],
+    ['wind', 'Strength', 0, 2.5, 0.01, 'How hard the world\'s wind blows: 0 calm, 1 a breeze, 2 a strong wind. Every plant leans the same way where it stands, a grass blade far, a flower stalk some, a shrub little, a tree\'s trunk hardly and its outer branches more; each stem sways a little of its own, and each leaf turns a little on its stalk.', x2],
+    ['gusts', 'Gusts', 0, 1, 0.01, 'How gusty: 0 a steady wind; 1 strong gusts that roll across the land as waves, so you see a gust cross a field, the plants leaning further as it passes.', pct],
+    ['windTo', 'Blows toward', 0, 359, 1, 'The way the wind blows, in degrees round from the red grid line. Every plant and tuft leans this way.', deg],
   ] },
 };
 const MENU = [
@@ -265,6 +255,15 @@ const MENU = [
   { id: 'wind', label: 'Wind', title: 'The wind' }, { id: 'distance', label: 'Distance', title: 'Far-away plants: simple trees, stand-in cards, the ground\'s colour' }, { id: 'pictures', label: 'Pictures', title: 'The leaf and bark pictures, all painted in code' }, { id: 'numbers', label: 'Counts', title: 'Triangles, draw calls, frame time, memory' },
 ];
 const menus = studio ? null : makeMenus({ items: MENU, title: 'Flora Lab', store: 'floralab.windows.v1', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.getElementById('top').getBoundingClientRect().bottom });
+// the camera's controls (orbit.js, the labs' camera; the choice at the foot of the master menu): orbit round the plant,
+// or fly
+const ray3 = new THREE.Raycaster();
+CAM = studio ? null : makeCamera({
+  canvas, cam, axes: 'three', fov: () => camera.fov * Math.PI / 180, ground: () => 0, clear: 0.05, store: 'floralab.camera', menus, hint: document.querySelector('.sl-hint'),
+  pick: (cx, cy, R) => { ray3.set(new THREE.Vector3(...R.o), new THREE.Vector3(...R.d)); ray3.far = 3000; const h = ray3.intersectObjects(scene.children, true).find((i) => i.object.visible && i.object !== dome); return h ? h.point.toArray() : null; },
+  near: 0.3, far: () => camera.far * 0.5, reach: () => Math.max(3, cam.pos.length()), speed,
+  fly: { fast: 4, wheel: () => speed() * 0.004, pinch: () => speed() * 0.012, slide: () => speed() * 0.0072, look: 0.0042, lookY: -1, level: false, floor: true },
+});
 const tipBox = document.getElementById('tip');
 let tipTimer = 0;
 // a control's plain description: on hover (its title) and, for a phone, on a tap of its name
@@ -311,7 +310,7 @@ function refresh(id) {
       built.plants = [];
       for (const fam of FAMILIES) {
         const sec = el('div', 'cw-sec'), row = el('div', 'cw-row'); sec.append(el('div', 'fl-fam', fam), row);
-        for (const r of RECIPES.filter((q) => q.family === fam)) { const c = el('button', 'chip', r.label); c.title = r.label + (r.from ? ' (after ' + r.from + ')' : ''); c.onclick = () => { S.plant = r.id; changed('plant'); frame(); refresh('plants'); }; row.append(c); built.plants.push([r.id, c]); }
+        for (const r of RECIPES.filter((q) => q.family === fam && !q.hidden)) { const c = el('button', 'chip', r.label); c.title = r.label + (r.from ? ' (after ' + r.from + ')' : ''); c.onclick = () => { S.plant = r.id; changed('plant'); frame(); refresh('plants'); }; row.append(c); built.plants.push([r.id, c]); }
         body.append(sec);
       }
       const sec = el('div', 'cw-sec'), row = el('div', 'cw-row'); sec.append(el('div', 'fl-fam', 'Style'), row);
@@ -444,8 +443,7 @@ else {
   function tick() {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
     resize();
-    const v = speed() * dt * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 4 : 1);
-    move(((keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0)) * v, ((keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)) * v, ((keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0)) * v);
+    if (CAM) CAM.update(dt);
     flora.update(Q.get('t') != null ? +Q.get('t') : clock.getElapsedTime());
     if (!studio) placeCamera();
     for (const st of stands) { st.on = !!S.lod; st.tint = !!S.lodTint; st.update(camera, S.lodScale); }
@@ -508,6 +506,6 @@ else {
     ts.sort((p, q) => p - q);
     return { median: +ts[n >> 1].toFixed(2), best: +ts[0].toFixed(2), worst: +ts[n - 1].toFixed(2), triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };
   };
-  window.__flora = { ready: false, S, setFill, measure, lod: () => stands.reduce((a, st) => ({ whole: a.whole + st.stats.whole, simple: a.simple + st.stats.simple, standIn: a.standIn + st.stats.standIn, gone: a.gone + st.stats.gone, triangles: a.triangles + st.stats.triangles }), { whole: 0, simple: 0, standIn: 0, gone: 0, triangles: 0 }), impBytes: () => stands.reduce((n, st) => n + st.imposter.bytes, 0), fps: () => ({ ms: frameMs, every: tick.every || 0 }), set(k, v) { S[k] = v; changed(k); if (k === 'plant') frame(); }, info: () => ({ ...info, calls, tris, frameMs, memory: flora.memory(), times: flora.times }), frame, cam, flora, scene, renderer, camera, THREE };
+  window.__flora = { ready: false, S, setFill, measure, lod: () => stands.reduce((a, st) => ({ whole: a.whole + st.stats.whole, simple: a.simple + st.stats.simple, standIn: a.standIn + st.stats.standIn, gone: a.gone + st.stats.gone, triangles: a.triangles + st.stats.triangles }), { whole: 0, simple: 0, standIn: 0, gone: 0, triangles: 0 }), impBytes: () => stands.reduce((n, st) => n + st.imposter.bytes, 0), fps: () => ({ ms: frameMs, every: tick.every || 0 }), CAM, set(k, v) { S[k] = v; changed(k); if (k === 'plant') frame(); }, info: () => ({ ...info, calls, tris, frameMs, memory: flora.memory(), times: flora.times }), frame, cam, flora, scene, renderer, camera, THREE };
   requestAnimationFrame(tick);
 }

@@ -1,0 +1,79 @@
+// THE WIND (FLORA 7): one wind for every plant and tuft, Mathwood's own waves; every plant leans the same way with it,
+// along its chain of stems, and no leaf, head or sprig leaves the wood it grows on.
+//   nice -n 10 node --test labs/flora/tests/*.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { WIND_GLSL, WIND_WAVES, WIND_START, WIND_FEEL, windAt, floraWind } from '../lib/wind.js';
+import { growPlant, windJoints, stiffness } from '../lib/grow.js';
+import { RECIPES, RECIPE } from '../lib/recipes.js';
+
+const quiet = { light: false };
+
+test('the waves are Mathwood\'s, letter for letter (the labs take nothing from the games: a copy, kept the same)', () => {
+  const src = readFileSync(new URL('../../../mathwood-valley/world/objects/wind.js', import.meta.url), 'utf8');
+  const m = src.match(/export const WIND_GLSL = `([\s\S]*?)`;/);
+  assert.ok(m, 'Mathwood\'s wind.js still has its WIND_GLSL');
+  assert.equal(WIND_GLSL, m[1]);
+  const u = src.match(/windAmp: \{ value: ([\d.]+) \}[\s\S]*?windFreq: \{ value: ([\d.]+) \}[\s\S]*?windSpeed: \{ value: ([\d.]+) \}/);
+  if (u) assert.deepEqual([+u[1], +u[2], +u[3]], [WIND_WAVES.amp, WIND_WAVES.freq, WIND_WAVES.speed], 'the same numbers as Mathwood\'s');
+});
+
+test('one wind: it always blows the way it is set (never back), steady when not gusty, calm at 0, and its gusts roll downwind', () => {
+  const dir = [0.6, 0.8];
+  for (let i = 0; i < 400; i++) {
+    const p = [(i * 37.1) % 300 - 150, (i * 53.7) % 300 - 150], t = i * 0.37, w = floraWind(p, t, { dir, strength: 1, gusts: 1 });
+    assert.ok(w[0] * dir[0] + w[1] * dir[1] > 0.005, 'along the wind at ' + p);
+    assert.deepEqual(floraWind(p, t, { dir, strength: 0, gusts: 1 }).slice(0, 2).map(Math.abs), [0, 0]);
+    const s = floraWind(p, t, { dir, strength: 1, gusts: 0 }); assert.ok(Math.abs(s[0] - dir[0] * WIND_WAVES.amp * WIND_FEEL.steady) < 1e-9 && Math.abs(s[1] - dir[1] * WIND_WAVES.amp * WIND_FEEL.steady) < 1e-9, 'steady');
+  }
+  // (a gust's crest found along a line downwind, a second later, is further downwind)
+  const crest = (t) => { let best = -1, at = 0; for (let x = -12; x <= 12; x += 0.05) { const g = floraWind([dir[0] * x, dir[1] * x], t, { dir, gusts: 1 })[2]; if (g > best) { best = g; at = x; } } return at; };
+  let ahead = 0; for (let t = 0; t < 20; t += 0.5) if (crest(t + 0.5) > crest(t)) ahead++;
+  assert.ok(ahead >= 30, `the crest moved downwind in ${ahead} of 40 half-seconds`);
+  assert.deepEqual(windAt([0, 0], 0), [0, WIND_WAVES.amp * 0.8 * 1]);
+});
+
+test('every plant leans downwind as one: each corner\'s lean is never against the wind, and grows from the foot up', () => {
+  for (const r of RECIPES) {
+    const p = growPlant(r, { ...quiet, quality: 'normal' }), A = p.bendA; let low = 0, high = 0, nl = 0, nh = 0;
+    for (let i = 0; i < p.vertices; i++) {
+      assert.ok(A[i * 4 + 3] >= -1e-6, `${r.id}: a corner leans against the wind`);
+      const y = p.position[i * 3 + 1] / p.height; if (y < 0.15) { low += A[i * 4 + 3]; nl++; } else if (y > 0.7) { high += A[i * 4 + 3]; nh++; }
+    }
+    if (nl && nh && r.wind?.sway !== 0.05) assert.ok(high / nh > low / nl, `${r.id}: its top leans further than its foot`);
+  }
+});
+
+test('stiff by what it is: a grass blade bends far, a flower stalk some, a shrub little, a tree\'s trunk hardly and its outer branches more', () => {
+  const top = (id) => { const p = growPlant(RECIPE[id], { ...quiet, quality: 'normal' }); let m = 0; for (let i = 0; i < p.vertices; i++) m = Math.max(m, p.bendA[i * 4 + 3]); return m / p.height; };
+  const grass = top('tuftTall'), flower = top('paintbrush'), shrub = top('sagebrush'), tree = top('oak'), cactus = top('saguaro');
+  assert.ok(grass > flower && flower > shrub && shrub > tree && tree > cactus, `lean at the top for its height: grass ${grass.toFixed(3)}, flower ${flower.toFixed(3)}, shrub ${shrub.toFixed(3)}, tree ${tree.toFixed(3)}, cactus ${cactus.toFixed(4)}`);
+  // (an oak: the top of its trunk against the ends of its leafy twigs)
+  const p = growPlant(RECIPE.oak, { ...quiet, quality: 'normal' }); let trunk = 0, outer = 0;
+  for (let i = 0; i < p.vertices; i++) { const r = Math.hypot(p.position[i * 3], p.position[i * 3 + 2]), w = p.bendA[i * 4 + 3]; if (p.wind[i * 4 + 3] === 255 && r < 0.5) trunk = Math.max(trunk, w); if (r > p.radius * 0.7) outer = Math.max(outer, w); }
+  assert.ok(outer > trunk * 2, `oak: trunk ${trunk.toFixed(3)}, outer branches ${outer.toFixed(3)}`);
+  assert.ok(stiffness(0.002) > 0.5 && stiffness(0.02) < 0.25 && stiffness(0.3) < 0.02);
+});
+
+test('connected: every leaf, sprig, frond, head and branch moves with the wood it sits on, for every plant', () => {
+  for (const r of RECIPES) for (const q of ['potato', 'normal']) {
+    const j = windJoints(r, 1, q);
+    assert.ok(j.drift < 0.004, `${r.id} ${q}: a joint opens ${(j.drift * 1000).toFixed(1)} mm in a strong wind (${JSON.stringify(j.worst)})`);
+    for (const g of j.gaps) if (g.kind === 'part') assert.ok(g.g < 0.01, `${r.id} ${q}: a part sits ${(g.g * 100).toFixed(1)} cm off its wood (${JSON.stringify(g)})`);
+  }
+});
+
+test('nothing dances: a leaf turns only a little on its stalk, and a stem\'s own sway is small against the lean', () => {
+  for (const r of RECIPES) {
+    const p = growPlant(r, { ...quiet, quality: 'normal' }); let turn = 0, sway = 0, lean = 0;
+    for (let i = 0; i < p.vertices; i++) {
+      turn = Math.max(turn, p.wind[i * 4 + 1] / 255 * 2 * WIND_FEEL.flutter);
+      sway = Math.max(sway, Math.hypot(p.bendA[i * 4], p.bendA[i * 4 + 1], p.bendA[i * 4 + 2], p.bendB[i * 4], p.bendB[i * 4 + 1], p.bendB[i * 4 + 2]));
+      lean = Math.max(lean, p.bendA[i * 4 + 3]);
+    }
+    assert.ok(turn <= 0.2, `${r.id}: a leaf turns up to ${turn.toFixed(2)} radians in a breeze`);
+    assert.ok(sway * WIND_FEEL.own * 1.3 <= lean * WIND_FEEL.steady + 1e-6, `${r.id}: its own sway ${sway.toFixed(3)} against its lean ${lean.toFixed(3)}`);
+  }
+  assert.deepEqual(WIND_START.dir.length, 2);
+});

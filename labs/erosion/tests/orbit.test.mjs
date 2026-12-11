@@ -106,7 +106,7 @@ test('three.js axes: the point is in front as three.js draws it', () => {
 
 test('the same camera file in every lab that has it', () => {
   const here = readFileSync(new URL('../orbit.js', import.meta.url), 'utf8');
-  for (const lab of ['sky', 'waterwheel']) assert.equal(readFileSync(new URL('../../' + lab + '/orbit.js', import.meta.url), 'utf8'), here, lab);
+  for (const lab of ['sky', 'waterwheel', 'flora']) assert.equal(readFileSync(new URL('../../' + lab + '/orbit.js', import.meta.url), 'utf8'), here, lab);
 });
 
 test('looking low past the model to ground far off, the point is kept at the usual distance on the line of sight', () => {

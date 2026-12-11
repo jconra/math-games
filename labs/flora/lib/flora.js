@@ -15,18 +15,21 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS } from './cells.js?v=11';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=11';
-import { mipChain } from './mips.js?v=11';
-import { growPlant, cellsOf } from './grow.js?v=11';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=11';
+import { packCells, BARK, BARKS } from './cells.js?v=12';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=12';
+import { mipChain } from './mips.js?v=12';
+import { growPlant, cellsOf } from './grow.js?v=12';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=12';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=12';
 
 const VERT = /* glsl */`
-attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4 aWind; attribute vec3 aCard; attribute vec3 aFace;
+attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4 aWind; attribute vec3 aCard; attribute vec3 aFace; attribute vec4 aBendA; attribute vec4 aBendB;
 #ifdef USE_INSTANCING
 attribute vec4 aVary;
 #endif
-uniform float uTime; uniform vec4 uWind; uniform float uTurn;
+uniform float uTime; uniform float uTurn;
+${WIND_ALL_GLSL}
+${SWAY_GLSL}
 varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying float vH;
 #include <common>
 #include <fog_pars_vertex>
@@ -47,13 +50,9 @@ void main() {
     if (sn > 0.0001) { ax /= sn; wp.xyz = cw + off * cs + cross(ax, off) * sn + ax * dot(ax, off) * (1.0 - cs); }
   }
   vH = (wp.y - base.y) / sc;          // how far above its own foot (for a tuft's roots)
-  // wind: the whole plant leans, more the higher up, harder in a gust; each leaf shivers on its own
-  float phase = base.x * 0.13 + base.z * 0.17;
-  float gust = 0.5 + 0.5 * sin(uTime * 0.43 - dot(base.xz, uWind.xy) * 0.09) * sin(uTime * 0.17 + phase * 0.3);
-  float lean = (sin(uTime * 1.12 + phase) * 0.5 + sin(uTime * 2.37 + phase * 1.7) * 0.2 + gust * 0.9) * 0.0075 * uWind.z;
-  float push = lean * aWind.x * aWind.x * 32.0 * sc;
-  float shiver = sin(uTime * 5.1 + phase + dot(wp.xyz, vec3(2.7, 1.9, 3.1)) + aWind.z * 6.2832) * aWind.y * 2.0 * (gust * 0.05 + 0.016) * uWind.z * min(1.0, sc);
-  wp.xyz += vec3(uWind.x * push + shiver * 0.6, shiver, uWind.y * push + shiver * 0.5);
+  // the wind: the world's one wind leans the whole plant along its chain of stems; each stem sways a little of its own
+  // and each leaf turns a little on its stalk (SWAY_GLSL)
+  if (uWind.z > 0.0) wp.xyz += floraSway(wp.xyz, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime);
   vW = wp.xyz; vN = normalize(mat3(m) * normal); vUv = uv;
   vA = pow(aColA.rgb, vec3(2.2)); vB = pow(aColB.rgb, vec3(2.2)); vC = pow(aColC.rgb, vec3(2.2));
   vData = vec4(aColA.a, aColB.a, aColC.a, aWind.w);
@@ -285,7 +284,8 @@ export class Flora {
     this.bark = dataTexture(this.barkChain, anisotropy, true);
     this.times = { paint: t1 - t0, mips: t2 - t1, bark: performance.now() - t2 };
     this.uniforms = {
-      uAtlas: { value: this.atlas }, uBark: { value: this.bark }, uTime: { value: 0 }, uWind: { value: new THREE.Vector4(0.86, 0.51, 1, 1) },
+      uAtlas: { value: this.atlas }, uBark: { value: this.bark }, uTime: { value: 0 }, uWind: { value: new THREE.Vector4(...WIND_START.dir, WIND_START.strength, WIND_START.gusts) },
+      windTime: { value: 0 }, windAmp: { value: WIND_WAVES.amp }, windFreq: { value: WIND_WAVES.freq }, windSpeed: { value: WIND_WAVES.speed }, windShift: { value: new THREE.Vector2() },
       uSunDir: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.95, 0.86).multiplyScalar(0.98) },
       uSkyCol: { value: new THREE.Color(0.36, 0.43, 0.55) }, uGroundCol: { value: new THREE.Color(0.2, 0.18, 0.13) }, uSoil: { value: new THREE.Color(0.1, 0.085, 0.055) },
       uTint: { value: new THREE.Color(1, 1, 1) }, uTurn: { value: 0.9 }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
@@ -311,7 +311,7 @@ export class Flora {
   geometry(id, opts = {}) {
     const p = this.grow(id, opts), g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
-    g.setAttribute('aCard', new THREE.BufferAttribute(p.card, 3)); g.setAttribute('aFace', new THREE.BufferAttribute(p.face, 3, true)); g.setAttribute('aColA', new THREE.BufferAttribute(p.colA, 4, true)); g.setAttribute('aColB', new THREE.BufferAttribute(p.colB, 4, true)); g.setAttribute('aColC', new THREE.BufferAttribute(p.colC, 4, true)); g.setAttribute('aWind', new THREE.BufferAttribute(p.wind, 4, true));
+    g.setAttribute('aCard', new THREE.BufferAttribute(p.card, 3)); g.setAttribute('aFace', new THREE.BufferAttribute(p.face, 3, true)); g.setAttribute('aColA', new THREE.BufferAttribute(p.colA, 4, true)); g.setAttribute('aColB', new THREE.BufferAttribute(p.colB, 4, true)); g.setAttribute('aColC', new THREE.BufferAttribute(p.colC, 4, true)); g.setAttribute('aWind', new THREE.BufferAttribute(p.wind, 4, true)); g.setAttribute('aBendA', new THREE.BufferAttribute(p.bendA, 4)); g.setAttribute('aBendB', new THREE.BufferAttribute(p.bendB, 4));
     g.setIndex(new THREE.BufferAttribute(p.index, 1));
     const r = Math.max(p.radius, p.height) * 1.1;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, p.height / 2, 0), r); g.boundingBox = new THREE.Box3(new THREE.Vector3(-p.radius, p.floor, -p.radius), new THREE.Vector3(p.radius, p.height, p.radius));
@@ -452,8 +452,10 @@ export class Flora {
   groundLight() { const u = this.uniforms; return new THREE.Color().copy(u.uSunCol.value).multiplyScalar(Math.min(1, Math.max(0, (u.uSunDir.value.y + 0.3) / 1.3))).add(u.uSkyCol.value); }
   // the colour the painted ground shows on the whole with leaf colours a and b: tuft roots take it (setSky's soil)
   groundColour(a, b) { const m = this.groundTexture().userData.mean; return new THREE.Color().copy(a).lerp(b, m[1]).multiplyScalar(m[0] * 1.55 + 0.14).multiply(this.groundLight()); }
-  setWind(x, z, strength, gusts = 1) { const l = Math.hypot(x, z) || 1; this.uniforms.uWind.value.set(x / l, z / l, strength, gusts); }
-  update(time) { this.uniforms.uTime.value = time; }
+  // the world's wind for every plant this library draws: the way it blows (x, z), how hard (0 calm, 1 a breeze, 2 a strong
+  // wind) and how gusty (0 steady, 1 strong gusts that roll across the land as waves); lib/wind.js
+  setWind(x, z, strength, gusts = WIND_START.gusts) { const l = Math.hypot(x, z) || 1; this.uniforms.uWind.value.set(x / l, z / l, strength, gusts); }
+  update(time) { this.uniforms.uTime.value = time; this.uniforms.windTime.value = time; }
   // bytes of texture on the graphics card (every level of both pictures)
   memory() { const sum = (chain) => chain.reduce((n, l) => n + l.width * l.height * 4, 0); return { atlas: sum(this.atlasChain), bark: sum(this.barkChain), total: sum(this.atlasChain) + sum(this.barkChain), size: [this.layout.width, this.layout.height] }; }
 }

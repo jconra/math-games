@@ -8,7 +8,7 @@
 // slide, double-click a spot to orbit it), or fly (WASD, Space up, C down, Shift faster, drag to look).
 import { makeGPU } from './gpu.js';
 import { makePipeline, STAGES } from './pipeline.js?v=21';
-import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=24';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=25';
 import { makeMenus } from './windows.js';
 import { makeCamera } from './orbit.js?v=1';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
@@ -689,9 +689,12 @@ function draw() {
 // nothing is drawn, as before. fixedTime: the rigs hold the water still at one moment for their pictures)
 let waterT = 0, fixedTime = null;
 const waterMoving = () => !!(PL.K.riverOn && PL.K.riverTex && !PL.running && !before && (mode === 0 || mode === 1) && fixedTime == null && cam.pos[1] < (S.height * 1.6 + 300) * S.view.exag);
+// (the wind, FLORA 7: while trees or grass are drawn and the eye is low enough to see them move, the land is drawn again
+// about thirty times a second, as for the water; trees.js moves them)
+const windMoving = () => !!(VW.flora().on && !PL.running && !before && (mode === 0 || mode === 1) && fixedTime == null && cam.pos[1] < (S.height * 1.6 + 300) * S.view.exag);
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (waterMoving() && now - waterT > 33) { waterT = now; redraw = true; }
+  if ((waterMoving() || windMoving()) && now - waterT > 33) { waterT = now; redraw = true; }
   CAM.update(dt);
   if (PL.running) {
     const N2 = S.res * S.res;

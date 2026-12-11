@@ -154,7 +154,10 @@ test('a crown is branches with leaves: every clump has wood to grow from, no lim
     assert.equal(c.bareTips, 0, `${r.id} seed ${seed}: ${c.bareTips} limb ends carry no leaves`);
   }
   assert.ok(withClumps >= 20, 'the leafy plants were looked at');
-  assert.ok(crownCheck(RECIPE.sagebrush).twigs > 5, 'a bush whose clumps are laid over its outline gets twigs out to them');
+  assert.ok(crownCheck(RECIPE.juniper).twigs > 5, 'a plant whose clumps are laid over its outline gets twigs out to them');
+  // (FLORA 7: the sagebrush's sprigs were half laid over a shell, with a stick drawn out to each, which poked out of the
+  // bush; now every sprig is at the end of a twig of its own and none needs a stick)
+  const sage = crownCheck(RECIPE.sagebrush); assert.ok(sage.clumps > 50 && sage.twigs === 0 && sage.floating === 0, 'sagebrush: ' + JSON.stringify(sage));
 });
 
 test('a trunk widens into the ground and goes a little under it: no pipe', () => {
@@ -277,7 +280,7 @@ test('nothing floats, and no leaf goes through a flower: every head and blossom 
   for (const [id, r] of all) for (const seed of [1, 2]) {
     const c = flowerCheck(r, seed);
     assert.equal(c.floating, 0, `${id} seed ${seed}: ${c.floating} of ${c.heads} heads float`); assert.equal(c.blossomOff, 0, `${id} seed ${seed}: ${c.blossomOff} blossom cards do not reach their twig`); assert.equal(c.cardsThrough, 0, `${id} seed ${seed}: ${c.cardsThrough} heads sit in a leaf card`);
-    if (id !== 'thistle') assert.equal(c.leavesThrough, 0, `${id} seed ${seed}: ${c.leavesThrough} leaves pass through a head`);          // (the thistle is kept exactly as it is, below)
+    if (id !== 'thistleEarlier') assert.equal(c.leavesThrough, 0, `${id} seed ${seed}: ${c.leavesThrough} leaves pass through a head`);          // (the earlier thistle is kept exactly as it was, below)
   }
   // a head that stands off its stem has its own stalk at every tier it is drawn at: an apple's bunch of five is five stalks
   const apple = asPlant('apple'); for (const q of ['potato', 'normal', 'gaming']) { const withFl = growPlant(apple, { quality: q, light: false }), heads = flowerCheck(apple, 1); assert.ok(heads.stalks >= heads.heads && withFl.stats.wood >= 6, `apple blossom at ${q}: ${withFl.stats.wood} stalk triangles`); }
@@ -285,8 +288,9 @@ test('nothing floats, and no leaf goes through a flower: every head and blossom 
   const { growPlant: gp } = await import('../lib/grow.js'), m = gp(RECIPE.marigold, { detail: 1, light: false }); assert.ok(m.height > 0.2 && m.height < 0.5);
 });
 
-test('the thistle as it was is kept, unchanged in shape, as an option beside the four new versions (FLORA 6)', async () => {
-  const { createHash } = await import('node:crypto'), p = growPlant(RECIPE.thistle, { quality: 'gaming', seed: 1 });
+test('the thistle as it was before is kept, unchanged in shape, hidden from the plant list (FLORA 7)', async () => {
+  const { createHash } = await import('node:crypto'), p = growPlant(RECIPE.thistleEarlier, { quality: 'gaming', seed: 1 });
+  assert.equal(RECIPE.thistleEarlier.hidden, true);
   assert.equal(p.triangles, 1312); assert.equal(createHash('sha1').update(Buffer.from(p.position.buffer)).digest('hex'), '62166614edc6fdec7e602f5814d40fbc4d99c9f1');
 });
 
@@ -313,14 +317,16 @@ test('no glow: a flower head is shaded at its heart and foot and lets little lig
   }
 });
 
-test('the thistle in four versions: A to D, fewer heads open and a bigger spiny ball at each step, a darker inside', async () => {
-  const { headsOf } = await import('../lib/grow.js'), open = (id) => headsOf(RECIPE[id], 1).filter((h) => h.stage > 0.4 && h.stage < 1.3).length, dark = (c) => parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16);
-  const ids = ['thistleA', 'thistleB', 'thistleC', 'thistleD'];
+test('the thistle is version C (the game\'s maker\'s choice, FLORA 7): A, B and D gone from the plants; the four heads still step A to D', async () => {
+  const { headsOf } = await import('../lib/grow.js'), open = (r) => headsOf(r, 1).filter((h) => h.stage > 0.4 && h.stage < 1.3).length, dark = (c) => parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16);
+  assert.equal(RECIPE.thistle.flowers.flower, 'thistleC'); assert.equal(RECIPE.thistle.label, 'Thistle');
+  for (const v of ['A', 'B', 'C', 'D']) assert.equal(RECIPE['thistle' + v], undefined, 'no thistle' + v + ' in the plant list');
+  const ids = ['thistleA', 'thistleB', 'thistleC', 'thistleD'], withHead = (v) => ({ ...RECIPE.thistle, flowers: { ...RECIPE.thistle.flowers, flower: v } });
   for (let i = 1; i < 4; i++) { const a = FLOWERS[ids[i - 1]], b = FLOWERS[ids[i]];
-    assert.ok(open(ids[i]) < open(ids[i - 1]), `${ids[i]} opens fewer heads: ${open(ids[i])} against ${open(ids[i - 1])}`);
+    assert.ok(open(withHead(ids[i])) < open(withHead(ids[i - 1])), `${ids[i]} opens fewer heads`);
     assert.ok(b.card.bulb.w > a.card.bulb.w && dark(b.colours.base) < dark(a.colours.base)); }
-  assert.ok(open('thistleA') < open('thistle'), 'A has fewer heads open than the thistle as it was');
-  for (const id of ids) assert.ok(growPlant(RECIPE[id], { quality: 'gaming', light: false }).triangles > 500);
+  assert.ok(open(RECIPE.thistle) < open(RECIPE.thistleEarlier), 'the thistle has fewer heads open than the earlier one');
+  assert.ok(growPlant(RECIPE.thistle, { quality: 'gaming', light: false }).triangles > 500);
 });
 
 test('a yucca seldom has its flower stalk up: its share in a field is low, and the plant without it is only the rosette', () => {
@@ -360,7 +366,7 @@ test('a tree in blossom keeps its green and its blossom in the same proportion a
   }
 });
 test('a flowering plant thinned by the dial keeps its heads spread over the whole plant, not side by side', () => {
-  for (const id of ['lupine', 'paintbrush', 'thistleB', 'yarrow']) {
+  for (const id of ['lupine', 'paintbrush', 'thistle', 'yarrow']) {
     const full = growPlant(RECIPE[id], { ...quiet, quality: 'gaming' }), low = growPlant(RECIPE[id], { ...quiet, quality: 'potato' });
     const spread = (p) => { let lo = Infinity, hi = -Infinity; const P = p.position; for (let i = 0; i < p.vertices; i++) if (P[i * 3 + 1] > p.height * 0.6) { lo = Math.min(lo, P[i * 3]); hi = Math.max(hi, P[i * 3]); } return hi - lo; };
     assert.ok(spread(low) > spread(full) * 0.6, `${id}: its top spreads ${spread(low).toFixed(2)} m at Potato against ${spread(full).toFixed(2)} m at Gaming`);

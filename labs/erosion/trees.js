@@ -6,15 +6,21 @@
 // three.js. What is written again here, and only this: the upload of the arrays, and a short shader that reads them the
 // way the library's does (leaf: the picture's red is light and dark, green mixes the two leaf colours, blue brings in the
 // third; bark: its strip of the bark picture; the corner's own shade) and lights them with the lab's sun, sky, baked
-// shadow and haze. Left out against the library's shader: wind, cards turning to face the viewer, light through leaves.
+// shadow and haze. Left out against the library's shader: cards turning to face the viewer, light through leaves.
+// THE WIND (FLORA 7): the library's own, lib/wind.js: the world's one wind (the Grass Lab's and Mathwood's waves) leans
+// every tree, bush and grass tuft here the same way at the same place, along each plant's chain of stems as the library
+// grows it (its bendA and bendB arrays), each stem swaying a little of its own and each leaf turning a little on its
+// stalk; the gusts roll across the land as waves. o.time is the clock; o.wind = { dir, strength, gusts } if a page
+// wants another wind than the library's start (WIND_START).
 //   const F = makeFlora(G);   F.draw(list, kinds, d, o, sun, sky)   list: 4 numbers a tree (x m, z m, height m, a number
 //   whose whole part mod 16 is its kind, an index into kinds); F.stats() -> { trees, drawn, triangles, calls, ready }
-import { growPlant } from '../flora/lib/grow.js?v=11';
-import { packCells, BARKS } from '../flora/lib/cells.js?v=11';
-import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=11';
-import { mipChain } from '../flora/lib/mips.js?v=11';
-import { RECIPE } from '../flora/lib/recipes.js?v=11';
+import { growPlant } from '../flora/lib/grow.js?v=12';
+import { packCells, BARKS } from '../flora/lib/cells.js?v=12';
+import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=12';
+import { mipChain } from '../flora/lib/mips.js?v=12';
+import { RECIPE } from '../flora/lib/recipes.js?v=12';
 import { GRASS_PATCH, GRASS_HUE, GRASS_SHORT } from './grass.js?v=2';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=12';
 
 // (how far the trees reach: all of them to `near`, thinning to one in five by `far`, none beyond; the kept ones drawn larger)
 export const FLORA_REACH = { near: { near: 500, far: 1400 }, normal: { near: 900, far: 2600 }, far: { near: 1500, far: 5000 } };
@@ -25,6 +31,9 @@ layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(loc
 layout(location = 3) in vec4 aColA; layout(location = 4) in vec4 aColB; layout(location = 5) in vec4 aColC; layout(location = 6) in vec4 aWind;
 layout(location = 7) in vec4 iA;     // x m, z m, height m, its number
 uniform sampler2D uLand, uLgt, uNrm; uniform float uL, uExag, uPerMetre, uNear, uFar, uDeep, uSit; uniform vec2 uBand; uniform mat4 uVP; uniform vec3 uEye, uSun;
+layout(location = 8) in vec4 aBendA; layout(location = 9) in vec4 aBendB; layout(location = 10) in vec3 aCard;          // (the wind's chain and each leaf's middle, lib/grow.js)
+${WIND_ALL_GLSL}
+${SWAY_GLSL}
 out vec3 vA; out vec3 vB; out vec3 vC; out vec4 vData; out vec2 vUv; out vec3 vN; out vec3 vW; out vec2 vSky; out float vSd; out float vTone; out float vUp;
 void main() {
   float sd = fract(iA.w * 0.137) + fract(iA.w), a = sd * 6.2831, ca = cos(a), sa = sin(a);
@@ -56,6 +65,8 @@ void main() {
   vN = normalize(vec3(ca * aNrm.x - sa * aNrm.z, aNrm.y, sa * aNrm.x + ca * aNrm.z));
   vA = pow(aColA.rgb, vec3(2.2)); vB = pow(aColB.rgb, vec3(2.2)); vC = pow(aColC.rgb, vec3(2.2)); vData = vec4(aColA.a, aColB.a, aColC.a, aWind.w);
   vUv = aUv; vSky = texture(uLgt, uv).rg; vSd = sd; vW = base + p;
+  // (the wind: the world's one wind leans the plant along its chain of stems, each stem sways a little, each leaf turns)
+  if (uWind.z > 0.0) { mat3 tw = mat3(ca, 0.0, sa, 0.0, 1.0, 0.0, -sa, 0.0, ca) * s; vW += floraSway(vW, base, tw, s, aBendA, aBendB, aWind, aCard, vec3(0.0), aNrm, windTime); }
   gl_Position = uVP * vec4(vW, 1.0);
 }`;
 const FS = `#version 300 es
@@ -159,6 +170,17 @@ export function makeFlora(G) {
     const bk = paintBark('real'); bark = texFrom(mipChain(bk.rgba, bk.width, bk.height, [], { keep: false }), true);
     counts.paint_ms = Math.round(performance.now() - t0);
   }
+  // (the wind's numbers for a program in use: the clock, Mathwood's waves, and the way, strength and gusts; the vec4 set
+  // here, as the page's setU sets no vec4)
+  function windU(P, o) {
+    const w = o.wind || WIND_START, l = Math.hypot(w.dir[0], w.dir[1]) || 1, U = P.u;
+    if (U.windTime) gl.uniform1f(U.windTime.loc, o.time ?? performance.now() / 1000);
+    if (U.windAmp) gl.uniform1f(U.windAmp.loc, WIND_WAVES.amp);
+    if (U.windFreq) gl.uniform1f(U.windFreq.loc, WIND_WAVES.freq);
+    if (U.windSpeed) gl.uniform1f(U.windSpeed.loc, WIND_WAVES.speed);
+    if (U.windShift) gl.uniform2f(U.windShift.loc, 0, 0);
+    if (U.uWind) gl.uniform4f(U.uWind.loc, w.dir[0] / l, w.dir[1] / l, w.strength ?? 1, w.gusts ?? WIND_START.gusts);
+  }
   function meshOf(id, quality = 'map') {
     const key = quality === 'map' ? id : id + ':' + quality;
     if (meshes.has(key)) return meshes.get(key);
@@ -169,6 +191,7 @@ export function makeFlora(G) {
       const buf = (loc, data, size, type, norm) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, type, norm, 0, 0); };
       buf(0, p.position, 3, gl.FLOAT, false); buf(1, p.normal, 3, p.normal instanceof Int8Array ? gl.BYTE : gl.FLOAT, p.normal instanceof Int8Array); buf(2, p.uv, 2, gl.FLOAT, false);
       buf(3, p.colA, 4, gl.UNSIGNED_BYTE, true); buf(4, p.colB, 4, gl.UNSIGNED_BYTE, true); buf(5, p.colC, 4, gl.UNSIGNED_BYTE, true); buf(6, p.wind, 4, gl.UNSIGNED_BYTE, true);
+      buf(8, p.bendA, 4, gl.FLOAT, false); buf(9, p.bendB, 4, gl.FLOAT, false); buf(10, p.card, 3, gl.FLOAT, false);          // (the wind's chain and each leaf's middle)
       gl.bindBuffer(gl.ARRAY_BUFFER, m.inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(4), gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(7, 1);
       const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.index, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
@@ -190,7 +213,7 @@ export function makeFlora(G) {
   function cover(kinds, heights, d, o, sun, setU, { sp = 2.6, reach = 110, amount = 0.6 } = {}) {
     if (!kinds.length || !prog) return;
     if (!coverProg) coverProg = G.prog(FS, COVER_VS);
-    gl.useProgram(coverProg.p);
+    gl.useProgram(coverProg.p); windU(coverProg, o);
     const grid = Math.ceil(2 * reach / sp);
     kinds.forEach((id, k) => {
       const f = meshOf(id, 'potato'); if (!f) return; const hh = heights[k] || [0.4, 0.9];
@@ -208,7 +231,7 @@ export function makeFlora(G) {
     counts.grass = 0; counts.grassTriangles = 0;
     if (!kinds.length || !rings.length || !prog) return;
     if (!grassProg) grassProg = G.prog(GRASS_FS, GRASS_VS);
-    gl.useProgram(grassProg.p);
+    gl.useProgram(grassProg.p); windU(grassProg, o);
     for (const r of rings) {
       const grid = Math.ceil(r.r1 / r.sp) + 1;
       kinds.forEach((id, k) => {
@@ -234,7 +257,7 @@ export function makeFlora(G) {
     // ("Plants reach", "Buttes in colour": small desert plants drawn only to this many metres, all of them to half of it;
     // beyond, the land's own shading carries them as dots and tint)
     const far = o.floraFar > 0 ? o.floraFar : Math.max(Rb.far, widths * (o.L || 0)), R = o.floraFar > 0 ? { near: far * 0.5, far } : { near: far * Rb.near / Rb.far, far };
-    gl.useProgram(prog.p);
+    gl.useProgram(prog.p); windU(prog, o);
     // (the few trees near the camera in the fuller tier: picked each frame from each kind's list by where the camera is)
     const eye = o.cam.eye, CL = FLORA_CLOSE; counts.close = 0; counts.arm = 0; counts.closeTriangles = 0;
     const more = { uNrm: d.nrm || d.land, uDeep: o.floraDeep || 0, uSit: o.floraSit ? 1 : 0 }, ARM = o.floraArm ? FLORA_ARM : 0;
