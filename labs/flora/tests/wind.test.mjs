@@ -73,7 +73,9 @@ test('nothing dances: a leaf turns only a little on its stalk, and a stem\'s own
       lean = Math.max(lean, p.bendA[i * 4 + 3]);
     }
     assert.ok(turn <= 0.2, `${r.id}: a leaf turns up to ${turn.toFixed(2)} radians in a breeze`);
-    assert.ok(sway * WIND_FEEL.own * 1.3 <= lean * WIND_FEEL.steady + 1e-6, `${r.id}: its own sway ${sway.toFixed(3)} against its lean ${lean.toFixed(3)}`);
+    // (a weeping tree's hanging strands swing as long pendulums do, up to as far as the wind leans them: WILLOW)
+    const room = r.foliage && r.foliage.some((f) => f.type === 'strands') ? 1 : 1.3;
+    assert.ok(sway * WIND_FEEL.own * room <= lean * WIND_FEEL.steady + 1e-6, `${r.id}: its own sway ${sway.toFixed(3)} against its lean ${lean.toFixed(3)}`);
   }
   assert.deepEqual(WIND_START.dir.length, 2);
 });

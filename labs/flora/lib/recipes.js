@@ -505,18 +505,18 @@ export const RECIPES = [
     light: { dark: 1 },
     wind: { sway: 1, flutter: 0, beat: 1.25 },          // (no leaf flutters on its own: the strands swing, about once in five seconds, as long pendulums do)
     axes: [
-      { tag: 'trunk', len: 4.5, r0: 0.55, r1: 0.3, flare: 1.8, flareH: 2.4, segs: 4, strength: 0.3, wander: 0.08, lean: [0.04, 0.16], young: 0.5 },
+      { tag: 'trunk', len: 4.5, r0: 0.55, r1: 0.3, flare: 1.8, flareH: 2.4, segs: 4, strength: 0.3, wander: 0.08, lean: [0.1, 0.22], young: 0.5 },
       { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.05, 0.2], len: 5.0, r0: 0.22, r1: 0.06, segs: 5, strength: 0.2, wander: 0.2, level: 1, keep: true, at: 0, bend: 0.03 },
       // (the great limbs: up and out, then arching over and down at their ends; they sway a little)
-      { tag: 'limb', on: 'trunk', n: 10, place: 'random', t: [0.62, 1], el: [0.5, 1.2], len: [8.0, 10.5], r0: 0.2, r1: 0.04, segs: 6, strength: 0.08, sag: [0.5, 0.8], wander: 0.16, level: 1, at: 0.04, full: 0.5, min: 2, keep: true, bend: 0.05, together: 0.2, sides: 5 },
+      { tag: 'limb', on: 'trunk', n: 10, place: 'random', t: [0.55, 1], el: [0.75, 1.3], len: [8.0, 10.5], r0: 0.2, r1: 0.04, segs: 6, strength: 0.08, sag: [0.9, 1.3], wander: 0.16, level: 1, at: 0.04, full: 0.5, min: 2, keep: true, bend: 0.05, together: 0.2, sides: 5 },
       // (twigs off them that reach out and arch over, so their strands hang over the limbs too; a young yellow-olive, not
       // bark-grey, so in summer they hide among the leaves)
       { tag: 'sub', on: 'limb', n: 4, even: true, t: [0.28, 1.0], spread: 1.0, lift: 0.2, len: [1.8, 3.0], rOf: 0.5, r1: 0.012, segs: 1, strength: 0.05, wander: 0.2, level: 2, at: 0.15, together: 0.15, sides: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
-      { tag: 'sub', on: 'leader', n: 5, even: true, t: [0.2, 1.0], spread: 1.3, lift: 0.3, len: [1.6, 2.8], rOf: 0.55, r1: 0.012, segs: 1, strength: 0.05, wander: 0.2, level: 2, together: 0.15, sides: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
+      { tag: 'sub', on: 'leader', n: 7, even: true, t: [0.15, 1.0], spread: 1.3, lift: 0.5, len: [1.6, 2.8], rOf: 0.55, r1: 0.012, segs: 1, strength: 0.05, wander: 0.2, level: 2, together: 0.15, sides: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
       // (the strands: out a little from their twig, then hanging, long and thin; drawn as the picture of the strand with its
       // leaves, hung row by row down the strand's own line; from the twigs and from along the limbs themselves)
-      { tag: 'drip', on: 'sub', n: 7, even: true, t: [0.1, 1.08], spread: 0.3, lift: 0, pull: 'down', strength: 0.9, len: [2.4, 6.4], clear: 0.9, r0: 0.007, r1: 0.003, segs: 6, wander: 0.03, level: 3, at: 0.15, full: 0.6, hang: true, tube: false, bend: 0.8, swing: 2.2 },
-      { tag: 'drip', on: 'limb', n: 8, even: true, t: [0.15, 1.04], spread: 0.3, lift: 0, pull: 'down', strength: 0.85, len: [2.8, 6.4], clear: 0.9, r0: 0.008, r1: 0.003, segs: 6, wander: 0.03, level: 3, at: 0.02, full: 0.45, min: 2, hang: true, tube: false, bend: 0.8, swing: 2.2 },
+      { tag: 'drip', on: 'sub', n: 7, even: true, t: [0.1, 1.08], spread: 0.3, lift: 0, pull: 'down', strength: 0.9, len: [2.4, 6.4], clear: 0.9, r0: 0.007, r1: 0.003, segs: 6, wander: 0.03, level: 3, at: 0.15, full: 0.6, hang: true, tube: false, bend: 0.8, swing: 3.2 },
+      { tag: 'drip', on: 'limb', n: 8, even: true, t: [0.15, 1.04], spread: 0.3, lift: 0, pull: 'down', strength: 0.85, len: [2.8, 6.4], clear: 0.9, r0: 0.008, r1: 0.003, segs: 6, wander: 0.03, level: 3, at: 0.02, full: 0.45, min: 2, hang: true, tube: false, bend: 0.8, swing: 3.2 },
     ],
     // (every leaf on a strand: one kind of leaf, the willow's narrow one; no clumps standing on the limbs, no filler)
     foliage: [{ type: 'strands', on: 'drip', cell: 'willow', width: [1.0, 1.3], turn: 0.5 }] },

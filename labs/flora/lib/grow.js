@@ -850,7 +850,10 @@ function emitStrand(geo, st, n, wide, uv, leaf) {
   const nrm = norm(add(faceN, [0, 0.35, 0])), rows = [];
   for (const t of ts) {
     const p = pointOn(ax, t); geo.bendS = t; geo.card = p; geo.face = faceN;
-    rows.push([-1, 1].map((j) => geo.vert(mad(p, S, j * w * 0.5), nrm, lerp(u0, u1, 0.5 + j * 0.5), lerp(r0[1], r0[3], t), A, B, C, 1, 1, 0, 0, ax.phase, 0, 1)));
+    // (shade: a strand deep inside the curtain, near the trunk, is darker, and a strand's tip lighter than its top, as a
+    // real willow is bright at its outer curtain and dark and bluish within)
+    const cr = geo.sk && geo.sk.crown, deep = cr ? smooth(0.15, 0.95, Math.hypot(p[0] - cr.c[0], p[2] - cr.c[2]) / Math.max(0.1, cr.r[0])) : 1, ao = clamp(0.15 + 0.7 * deep + 0.15 * t, 0, 1);
+    rows.push([-1, 1].map((j) => geo.vert(mad(p, S, j * w * 0.5), nrm, lerp(u0, u1, 0.5 + j * 0.5), lerp(r0[1], r0[3], t), A, B, C, ao, 1, 0, 0, ax.phase, 0, 1)));
   }
   geo.bendS = null; geo.card = null;
   for (let i = 0; i < rows.length - 1; i++) { const a = rows[i], b = rows[i + 1]; geo.tri(a[0], b[0], a[1]); geo.tri(a[1], b[0], b[1]); }
