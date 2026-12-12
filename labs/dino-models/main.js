@@ -154,6 +154,9 @@ class Animal {
 }
 
 // ---- what is shown: the gallery, one animal, or the line-up ----
+// (what is shown in One animal; declared first, as the windows and the camera ask about it as they start)
+const lineup = { group: null, root: new THREE.Group(), items: [], people: [], labels: new Set(), token: 0, box: new THREE.Box3() };
+const shown = { animal: null, person: null, measures: null, labels: new Set(), token: 0 };
 const view = { mode: 'gallery', kind: null, file: null, clip: 'Idle', loop: true, speed: 1, paused: false, group: 'all', names: true, squares: true, person: true, measures: true, shadows: true };
 if (Q.get('m') && KIND.has(Q.get('m'))) { view.mode = 'one'; view.kind = Q.get('m'); view.file = FILES.has(Q.get('v')) && FILES.get(Q.get('v')).kind === view.kind ? Q.get('v') : KIND.get(view.kind).file; }
 if (Q.get('clip')) view.clip = Q.get('clip');
@@ -225,14 +228,23 @@ builders.clips = (body) => {
   body.append(list, play);
   const sync = () => { pause.textContent = view.paused ? 'Play' : 'Pause'; pause.classList.toggle('on', view.paused); loopC.classList.toggle('on', view.loop); spSync(); };
   refreshers.clips = () => {
-    const names = INFO[view.file].clips.map((c) => c[0]), order = [...SHARED_CLIPS.filter((c) => names.includes(c)), ...names.filter((c) => !SHARED_CLIPS.includes(c))];
-    clipChips = order.map((n) => { const [p, d] = CLIP_NAMES[n] || [n, '']; const len = INFO[view.file].clips.find((c) => c[0] === n)[1]; const c = chip(p, d + (d ? '. ' : '') + len.toFixed(1) + ' s long.', () => pickClip(n)); c.dataset.clip = n; return c; });
+    const names = view.mode === 'lineup' || !view.file ? SHARED_CLIPS.slice() : INFO[view.file].clips.map((c) => c[0]), order = [...SHARED_CLIPS.filter((c) => names.includes(c)), ...names.filter((c) => !SHARED_CLIPS.includes(c))];
+    clipChips = order.map((n) => { const [p, d] = CLIP_NAMES[n] || [n, '']; const f = view.mode === 'lineup' || !view.file ? null : INFO[view.file].clips.find((c) => c[0] === n), len = f ? f[1] : null; const c = chip(p, d + (d ? '. ' : '') + (len != null ? len.toFixed(1) + ' s long.' : 'Every animal in the line-up that has it.'), () => pickClip(n)); c.dataset.clip = n; return c; });
     lrow.replaceChildren(...clipChips); markClip(); sync();
   };
   refreshers.clipsTime = () => { const a = shown.animal && shown.animal.cur; if (!a) { tnow.textContent = '–'; return; } const d = a.getClip().duration; tnow.textContent = (CLIP_NAMES[a.getClip().name] || [a.getClip().name])[0] + ': ' + (a.time % (d + 1e-6)).toFixed(1) + ' of ' + d.toFixed(1) + ' s'; };
 };
 const markClip = () => { for (const c of clipChips) c.classList.toggle('on', c.dataset.clip === view.clip); };
-function pickClip(n) { view.clip = n; if (shown.animal) shown.animal.play(n, { loop: view.loop }); markClip(); status(); }
+function pickClip(n) {
+  view.clip = n;
+  if (view.mode === 'lineup') playLineup(); else if (shown.animal) shown.animal.play(n, { loop: view.loop });
+  markClip(); status();
+}
+// (the line-up plays the picked clip too, each animal from its own start point at its own pace, so none are ever in step;
+// one without that clip keeps to its idle)
+function playLineup() {
+  for (const it of lineup.items) if (it.A) it.A.play(it.A.M.clips.has(view.clip) ? view.clip : 'Idle', { at: Math.random(), pace: it.pace || (it.pace = 0.9 + Math.random() * 0.2), loop: view.loop });
+}
 // THE LINE-UP
 builders.lineup = (body) => {
   const g = group('Who', true, 'Which animals stand in the line-up. All: one row a group, the smallest at the front.'), grow = el('div', 'cw-row'); g.append(grow);
@@ -291,7 +303,6 @@ const C = TILES ? null : makeCamera({
 });
 
 // ---- ONE ANIMAL ----
-const shown = { animal: null, person: null, measures: null, labels: new Set(), token: 0 };
 function clearOne() { if (shown.animal) shown.animal.dispose(); shown.animal = null; if (shown.person) shown.person.removeFromParent(); if (shown.measures) shown.measures.removeFromParent(); shown.person = shown.measures = null; dropLabels(shown.labels); }
 async function showOne(kind, file, { frame = true } = {}) {
   view.kind = kind; view.file = file || KIND.get(kind).file;
@@ -330,7 +341,6 @@ function frameOne() {
 function step(dir) { const i = KINDS.findIndex((k) => k.id === view.kind), K = KINDS[(i + dir + KINDS.length) % KINDS.length]; showOne(K.id, K.file); }
 
 // ---- THE LINE-UP: rows by group (the smallest at the front), each row the smallest on the left; all at their real sizes ----
-const lineup = { group: null, root: new THREE.Group(), items: [], people: [], labels: new Set(), token: 0, box: new THREE.Box3() };
 scene.add(lineup.root);
 function rowsFor(g) {
   const order = ['baby', 'small', 'armour', 'plant', 'meat', 'longneck'];
@@ -378,7 +388,7 @@ async function buildLineup() {
       const M = await load(it.K.file); if (me !== lineup.token) return;
       const A = new Animal(M, it.K.file); A.pivot.rotation.y = Math.PI / 2; A.pivot.position.set(it.x, 0, it.z); lineup.root.add(A.pivot); it.A = A;
       // (never in step: its own start point in the clip and its own pace)
-      A.play('Idle', { fade: 0, at: Math.random(), pace: 0.9 + Math.random() * 0.2 });
+      it.pace = 0.9 + Math.random() * 0.2; A.play(view.clip && M.clips.has(view.clip) ? view.clip : 'Idle', { fade: 0, at: Math.random(), pace: it.pace, loop: view.loop });
       got++; if (view.mode === 'lineup') say('Line-up: ' + (view.group === 'all' ? 'every animal' : groupName(view.group).toLowerCase()) + ', ' + got + ' of ' + n + ' here' + (got < n ? '…' : ''));
     }
   };
@@ -437,7 +447,7 @@ function frame() {
   const dt = Math.min(0.1, clock.getDelta());
   if (view.mode === 'gallery' || TILES) return;
   if (shown.animal && view.mode === 'one') shown.animal.mixer.update(view.paused ? 0 : dt * view.speed);
-  if (view.mode === 'lineup') for (const it of lineup.items) if (it.A) it.A.mixer.update(dt);
+  if (view.mode === 'lineup') for (const it of lineup.items) if (it.A) it.A.mixer.update(view.paused ? 0 : dt * view.speed);
   C.update(dt); placeCamera(); applyShift(dt); renderer.render(scene, camera); placeLabels();
   const t = performance.now(); if (t - last > 200) { last = t; measureShift(); if (refreshers.clipsTime && menus.isOpen('clips')) refreshers.clipsTime(); }
 }
