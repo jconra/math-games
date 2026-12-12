@@ -746,9 +746,17 @@ const subRect = (rect, sub) => (sub ? [lerp(rect[0], rect[2], sub[0]), lerp(rect
 
 // (FLORA JOINS: the points a stem will be drawn through at this share of its pieces, as emitTube picks them, before its
 // foot is moved onto its parent: so what it will cross can be known before it is drawn)
+// (a neck is drawn in all its short pieces at the best tier, fewer step by step below, NECK.few from the `fine` share of a stem's pieces down, one in the far Map form: THE NECK)
+const neckT = (i, n) => 1 - Math.pow(1 - i / n, NECK.tail);          // (the pieces shorter towards the head, so the last meets it nearly as the curve does)
+const neckSegs = (geo, A, segShare) => {
+  const m = A.pts.length - 1; let n = geo.isMap || segShare < NECK.least ? 1 : Math.min(m, Math.round(lerp(NECK.few, m, clamp((segShare - NECK.fine) / (1 - NECK.fine), 0, 1))));
+  while (n < m && A.neckBase + A.neckTurn * 0.5 * Math.pow(1 / n, NECK.tail) > NECK.meet) n++;          // (more pieces only where the last would come at the head too far from behind)
+  return n;
+};
 function drawnLine(geo, A, segShare) {
-  const end = (geo.cutTo && geo.cutTo.get(A)) ?? A.drawTo ?? A.rule.tubeTo ?? 1, want = (A.pts.length - 1) * (A.rule.allSegs ? 1 : segShare) * end, n = Math.max(1, A.level === 0 ? Math.round(want) : Math.floor(want + ((A.phase * 7.13 + 0.37) % 1)));
+  const end = (geo.cutTo && geo.cutTo.get(A)) ?? A.drawTo ?? A.rule.tubeTo ?? 1, want = (A.pts.length - 1) * (A.rule.allSegs ? 1 : segShare) * end, n = A.rule.neck && end >= 1 ? neckSegs(geo, A, segShare) : Math.max(1, A.level === 0 ? Math.round(want) : Math.floor(want + ((A.phase * 7.13 + 0.37) % 1)));
   if (n >= A.pts.length - 1 && end >= 1) { const out = A.pts.slice(); out.ts = A.pts.map((_, i) => i / (A.pts.length - 1)); return out; }
+  if (A.rule.neck && end >= 1) { const out = []; out.ts = []; for (let i = 0; i <= n; i++) { const t = neckT(i, n); out.push(pointOn(A, t)); out.ts.push(t); } return out; }
   const tEnd = (geo.cutTo && geo.cutTo.get(A)) ?? A.drawTo ?? 1, out = []; out.ts = []; for (let i = 0; i <= n; i++) { out.push(pointOn(A, i / n * tEnd)); out.ts.push(i / n * tEnd); } return out;
 }
 // (and with its foot moved onto its parent as that will be drawn, as emitTube does it: lines, a Map of the lines so far)
@@ -761,9 +769,9 @@ function drawnLineMoved(geo, A, share, lines) {
 function emitTube(geo, ax, sides, segShare, recipe) {
   const rule = ax.rule, wood = { ...recipe.wood, ...(rule.wood || {}) }, bark = wood.bark || 'oak', bi = barkIndex(bark);
   let { pts, rad } = ax;
-  const want = (pts.length - 1) * (rule.allSegs ? 1 : segShare) * ((geo.cutTo && geo.cutTo.get(ax)) ?? ax.drawTo ?? rule.tubeTo ?? 1), nseg = Math.max(1, ax.level === 0 ? Math.round(want) : Math.floor(want + ((ax.phase * 7.13 + 0.37) % 1))), tEnd = geo.cutTo && geo.cutTo.has(ax) ? geo.cutTo.get(ax) : ax.drawTo != null ? ax.drawTo : rule.tubeTo != null ? rule.tubeTo : rule.stopAt != null ? lerp(rule.stopAt, 1, ax.sproutFade ?? 0) : 1;          // (stopAt: the trunk is drawn only this far up; above it the foliage hides where it would be)          // (tubeTo: a hanging strand is wood only this far down; its picture carries it on below, WILLOW)          // (allSegs: a twig drawn with all its bends at every tier, so what hangs from it sits on it: WILLOW)
+  const want = (pts.length - 1) * (rule.allSegs ? 1 : segShare) * ((geo.cutTo && geo.cutTo.get(ax)) ?? ax.drawTo ?? rule.tubeTo ?? 1), nseg = rule.neck && !(geo.cutTo && geo.cutTo.has(ax)) ? neckSegs(geo, ax, segShare) : Math.max(1, ax.level === 0 ? Math.round(want) : Math.floor(want + ((ax.phase * 7.13 + 0.37) % 1))), tEnd = geo.cutTo && geo.cutTo.has(ax) ? geo.cutTo.get(ax) : ax.drawTo != null ? ax.drawTo : rule.tubeTo != null ? rule.tubeTo : rule.stopAt != null ? lerp(rule.stopAt, 1, ax.sproutFade ?? 0) : 1;          // (stopAt: the trunk is drawn only this far up; above it the foliage hides where it would be)          // (tubeTo: a hanging strand is wood only this far down; its picture carries it on below, WILLOW)          // (allSegs: a twig drawn with all its bends at every tier, so what hangs from it sits on it: WILLOW)
   let ts = pts.map((_, i) => i / (pts.length - 1));          // (how far along the stem each drawn ring is, 0..1, as pointOn counts)
-  if (nseg < pts.length - 1 || tEnd < 1) { const P = [], Rr = []; ts = []; for (let i = 0; i <= nseg; i++) { const t = i / nseg * tEnd; P.push(pointOn(ax, t)); Rr.push(radiusOn(ax, t)); ts.push(t); } pts = P; rad = Rr; }
+  if (nseg < pts.length - 1 || tEnd < 1) { const P = [], Rr = []; ts = []; for (let i = 0; i <= nseg; i++) { const t = rule.neck && tEnd >= 1 ? neckT(i, nseg) : i / nseg * tEnd; P.push(pointOn(ax, t)); Rr.push(radiusOn(ax, t)); ts.push(t); } pts = P; rad = Rr; }
   // the root flare: a stem that stands on the ground widens into it over its bottom few hand-widths, with root bumps on a
   // thick one, and goes a little way under, so no trunk meets the ground like a pipe
   let flareRings = 0; const roots = rule.roots ?? (rule.ribs ? 0 : 5), flare = rule.flare ?? (ax.level === 0 ? 1.7 : 1.25);
@@ -1521,9 +1529,13 @@ function clearLeaf(lf, segs0, at) {
 // THE NECK (FLORA JOINS). A head that faces well away from the way its stem grows (a sunflower nodding, a snowdrop's or a
 // bluebell's hanging bell, a poppy's hooked bud) used to sit on the stem's straight end, and the stem went on through it.
 // Now the stem's top arches over into the head's back: the stem is drawn up to past the last thing it carries, and from
-// there a neck of the same wood curves, as a real stalk does, until it runs the way the head faces; the head sits on the
-// neck's end. In the wind the neck is the stem's own top: it leans as far at its end as the stem's tip did.
-export const NECK = { min: 0.6, r: 0.32, step: 0.8 };          // (from what turn (radians) between stem and head a neck is made; how tight it curves, its radius as a share of the head's size; at most this turn a piece)
+// there a neck of the same wood curves gently, as a real stalk does, and runs into the head's back; the head sits on the
+// neck's end, facing as it always did. The neck turns only part of the way (a blooming sunflower's 30 to 60 degrees over
+// its top 20 to 30 cm), enough that it meets the back of the head within `enter` of the head's own axis, so the stem
+// stays behind the face; a head that droops further, gone to seed, pulls the neck further over. It is drawn in short
+// pieces, so no elbow shows (about 11 degrees a piece, at most seven, at the best tier, three or four at Normal, two at Potato and below). In the wind the neck is the stem's own
+// top: it leans as far at its end as the stem's tip did.
+export const NECK = { min: 0.6, r: 0.8, step: 0.2, most: 7, turn: 0.85, share: 0.5, enter: 1.0, few: 2, fine: 0.4, least: 0.33, tail: 1.6, meet: 1.2 };          // (from what turn (radians) between stem and head a neck is made; how gently it curves, its radius as a share of the head's size; at most this turn a piece; how far it turns at most of itself (the share of the whole turn), unless the head needs it nearer than `enter` (radians) from its axis; at most this many pieces; fewest pieces drawn, and from what share of a stem's pieces down only those; below `least` (the lowest detail, as the Map tier draws herbs) one piece; how much shorter the pieces grow towards the head; the steepest angle (radians) from the head's axis the last piece may meet it at)
 function neckFor(A, h, f, F, ax) {
   const D = headDir(f, h), u0 = dirOn(A, 0.999), th = Math.acos(clamp(dot(u0, D), -1, 1));
   if (th < NECK.min) return null;
@@ -1532,16 +1544,17 @@ function neckFor(A, h, f, F, ax) {
   for (const l of F.leaves) if (l.ax === A) guard = Math.max(guard, l.t);
   for (const l of [...F.fans, ...F.crosses, ...F.shingles]) if (l.ax === A) guard = Math.max(guard, l.t);
   for (const c of F.centres) if (c.host && c.host.ax === A) guard = Math.max(guard, c.host.t);
-  const span = polyLen(A.pts), want = th * Math.max(h.size * NECK.r, radiusOn(A, 1) * 6), t0 = clamp(1 - want / span, Math.min(0.97, guard + 0.03), 0.97);
+  const phi = Math.max(th - NECK.enter, Math.min(th * NECK.share, NECK.turn));          // (how far the neck turns: gently, the rest the angle at which it meets the head's back)
+  const span = polyLen(A.pts), want = phi * Math.max(h.size * NECK.r, radiusOn(A, 1) * 6), t0 = clamp(1 - want / span, Math.min(0.97, guard + 0.03), 0.97);
   if (t0 >= 0.97 && want / span > 0.05) return null;
-  const P0 = pointOn(A, t0), u = dirOn(A, t0), Lr = span * (1 - t0), th0 = Math.acos(clamp(dot(u, D), -1, 1)), m = Math.max(2, Math.ceil(th0 / NECK.step));
+  const P0 = pointOn(A, t0), u = dirOn(A, t0), Lr = span * (1 - t0), th1 = Math.acos(clamp(dot(u, D), -1, 1)), th0 = Math.max(th1 - NECK.enter, Math.min(th1 * NECK.share, NECK.turn)), m = clamp(Math.ceil(th0 / NECK.step), 2, NECK.most);
   let k = cross(u, D); if (len(k) < 1e-4) k = sideOf(u); k = norm(k);
   const turn = (v, a) => add(add(mul(v, Math.cos(a)), mul(cross(k, v), Math.sin(a))), mul(k, dot(k, v) * (1 - Math.cos(a))));          // (v turned by a about k)
   const pts = [P0], rad = [radiusOn(A, t0)], r1 = radiusOn(A, 1);
   for (let j = 1; j <= m; j++) { pts.push(mad(pts[j - 1], turn(u, th0 * (j - 0.5) / m), Lr / m)); rad.push(lerp(rad[0], r1, j / m)); }
   A.drawTo = t0;
   const rA = (A.rad[0] + A.rad[A.rad.length - 1]) / 2, bend = (A.rule.bend ?? stiffness(rA)) * span * (1 - t0 * t0) / Math.max(1e-4, Lr);
-  const neck = { pts, rad, span: Lr, level: A.level, tag: A.tag, rule: { ...A.rule, tubeTo: undefined, stopAt: undefined, cap: undefined, allSegs: false, flare: 1, roots: 0, bend, hang: false }, id: (A.id * 7 + 1) & 0x3fffffff, order: A.order, cg: A.cg, phase: A.phase, parent: A, t: t0, host: { ax: A, t: t0 }, neckOf: A, R: A.R };
+  const neck = { pts, rad, span: Lr, level: A.level, tag: A.tag, rule: { ...A.rule, tubeTo: undefined, stopAt: undefined, cap: undefined, allSegs: false, neck: true, flare: 1, roots: 0, bend, hang: false }, id: (A.id * 7 + 1) & 0x3fffffff, order: A.order, cg: A.cg, phase: A.phase, parent: A, t: t0, host: { ax: A, t: t0 }, neckOf: A, R: A.R, neckBase: th1 - th0, neckTurn: th0 };
   h.p = pts[m].slice(); h.d = D; h.dFinal = true;
   return neck;
 }
