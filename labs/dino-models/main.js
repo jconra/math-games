@@ -19,20 +19,21 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 import { makeMenus } from '../ecosystem-rt/windows.js?v=10';
 import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=10';
 import { makeCamera } from './orbit.js?v=1';
-import { KINDS, GROUPS, CLIP_NAMES, SHARED_CLIPS, allModels } from './kinds.js?v=2';
+import { KINDS, GROUPS, CLIP_NAMES, SHARED_CLIPS, allModels } from './kinds.js?v=3';
+import { SIZES, scaleFor } from './sizes.js?v=1';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
 const TILES = Q.get('tiles') === '1';   // (the rig that makes the gallery's pictures: no windows, no gallery)
 const canvas = document.getElementById('c'), statusEl = document.getElementById('status'), galleryEl = document.getElementById('gallery');
 const say = (t) => { statusEl.textContent = t; };
-const INFO = await (await fetch(new URL('models.json?v=1', import.meta.url))).json();
+const INFO = await (await fetch(new URL('models.json?v=2', import.meta.url))).json();
 const FILES = new Map(allModels().map((m) => [m.file, m]));
 const KIND = new Map(KINDS.map((k) => [k.id, k]));
 const groupName = (g) => (GROUPS.find((x) => x[0] === g) || [g, g])[1];
 const mb = (b) => (b / 1e6).toFixed(b < 1e6 ? 2 : 1) + ' MB';
 const m1 = (v) => (v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, '') + ' m';
-const sizeWords = (how) => (how === 'span' ? 'wingtip to wingtip' : how === 'tall' ? 'standing tall' : 'nose to tail');
+const sizeWords = (how) => (how === 'span' ? 'wingtip to wingtip' : how === 'tall' ? 'to its head, standing' : 'nose to tail');
 
 // ---- the renderer (three r0.158, as the Dino Lab; WebGL2, else WebGL1, else a plain message) ----
 function cannot(why) { const d = document.getElementById('cannot'); d.hidden = false; d.querySelector('p').textContent = why; return new Promise(() => {}); }
@@ -127,14 +128,15 @@ function load(file, url) {
 }
 // (the model's box as modelled, in its own units: measured by the rig into models.json, else from the loaded model)
 const boxOf = (file, M) => (INFO[file].box ? new THREE.Box3(new THREE.Vector3(...INFO[file].box.slice(0, 3)), new THREE.Vector3(...INFO[file].box.slice(3))) : M.box);
-// how much to scale a model so it is its real size: its length (the model faces +z), wingspan (x) or height (y)
+// how much to scale a model so it is its real size: sizes.js's rule, from the real animal's figures (its hip and head
+// heights, its length; a flying model its wingspan) and the model's own (its box, and its hip and head as the rig measured
+// them, models.json). (The models are chunkier than the animals were, so grown to the real length they stood far too
+// tall, as the game's maker saw: "The Utah raptor and dilophosaurus look huge"; they are grown by their heights instead.)
 function scaleOf(file, box) {
-  const [m, how, tall] = FILES.get(file).size, s = box.getSize(new THREE.Vector3());
-  // (a real length and a real height: the models are drawn chunkier than the animals were (short tails, big heads, held
-  // high), so grown to the real length they stood far too tall, as the game's maker saw: "The Utah raptor and dilophosaurus
-  // look huge". Grown by the middle way between the two, the model is off by the same share in length and in height.)
-  if (how === 'len' && tall) return Math.sqrt((m / s.z) * (tall / s.y));
-  return m / (how === 'span' ? s.x : how === 'tall' ? s.y : s.z);
+  const F = FILES.get(file), [fig, how] = F.size, s = box.getSize(new THREE.Vector3()), I = INFO[file];
+  // (a version measured another way than its kind (the flying Quetzalcoatlus, the standing Archaeopteryx) has its own figure)
+  const r = { ...SIZES[F.kind] }; if (how === 'span') r.span = fig; else if (how === 'len') r.len = fig;
+  return scaleFor({ len: s.z, span: s.x, tall: s.y, hip: I.hip, head: I.head }, r, how);
 }
 // one animal: the model's copy, set on the ground at its real size, centred, with its own mixer
 class Animal {
@@ -191,7 +193,7 @@ const refreshOpen = () => { if (menus) for (const it of MENU) if (menus.isOpen(i
 builders.animal = (body) => {
   const head = el('div', 'dm-big'), about = el('div', 'cw-note'), vers = group('Version', true, 'Other models of the same animal: the newest is shown first; the older ones are kept so they can be compared.'), vrow = el('div', 'cw-row');
   vers.append(vrow);
-  const sz = group('Size', true, 'Its real size: the model is made 1 m long and grown to the length (or wingspan) a grown animal had. The height follows from the model as it stands.'), facts = el('dl', 'dm-facts'); sz.append(facts);
+  const sz = group('Size', true, 'Its real size: the real animal\'s length, hip and head heights (with where each figure is from: hover it). The model is grown by its heights, so it stands as tall as the animal beside the person; its length is what its shape then gives.'), facts = el('dl', 'dm-facts'); sz.append(facts);
   const file = group('The file', true, 'The model as the page downloads it.'), ff = el('dl', 'dm-facts'); file.append(ff);
   const nav = row(chip('◀ Previous', 'The animal before this one in the gallery.', () => step(-1)), chip('Next ▶', 'The next animal in the gallery.', () => step(1)), chip('Gallery', 'Back to all the pictures.', () => setMode('gallery')));
   body.append(head, about, vers, sz, file, nav);
@@ -204,10 +206,12 @@ builders.animal = (body) => {
     vrow.replaceChildren(...all.map((f) => { const c = chip(FILES.get(f).label.replace(/ \(.*\)$/, ''), FILES.get(f).label + '. File: ' + f + '.glb.', () => showOne(view.kind, f)); c.classList.toggle('on', f === view.file); return c; }));
     facts.replaceChildren();
     const [m, how] = F.size;
-    dd(facts, how === 'span' ? 'Wings' : how === 'tall' ? 'Standing' : 'Length', m1(m) + ' ' + sizeWords(how) + (K.baby ? ' (a young one; size picked)' : ''));
-    if (F.size[2]) dd(facts, 'Head height', m1(F.size[2]) + ' (the real animal)', 'How high its head was, standing as it usually did. The model is drawn chunkier than the real animal, so it is grown to the middle way between the real length and this height: the bar and pole round it show what the model comes to.');
+    const R = SIZES[K.id] || {};
+    dd(facts, how === 'span' ? 'Wings' : how === 'tall' ? 'Standing' : 'Length', m1(m) + ' ' + sizeWords(how) + (K.baby ? ' (' + (R.young && R.young !== 'picked' ? R.young : 'a young one; size picked') + ')' : ''), R.src ? 'Where the figure is from: ' + R.src + '.' : '');
+    if (R.hip && how === 'len') dd(facts, 'Hip height', m1(R.hip) + ' (the real animal)', 'How high its hips were, standing.' + (R.src ? ' From: ' + R.src + '.' : ''));
+    if (R.head && how === 'len') dd(facts, 'Head height', m1(R.head) + ' (the real animal)', 'How high its head was, standing as it usually did. The model is drawn chunkier than the real animal, so it is grown by its heights: the middle way between making its hips right and making its head right. Its length is what its shape then gives: the bar and pole round it show what the model comes to.');
     if (A) {
-      if (how !== 'len') dd(facts, 'Length', m1(A.len) + ' nose to tail, as it stands', 'Front to back as the model stands.');
+      if (how !== 'len' || Math.abs(A.len / m - 1) > 0.05) dd(facts, how === 'len' ? 'As drawn' : 'Length', m1(A.len) + ' nose to tail, as it stands', 'Front to back as the model stands.' + (how === 'len' && A.len < m * 0.9 ? ' Shorter than the real animal: the model is chunkier than it was (a shorter tail, a bigger head), and it is grown so its hips and head stand as high as the real animal\'s.' : ''));
       dd(facts, 'Height', m1(A.tall) + ' as it stands in the model', 'From the ground to its highest point (head, back, crest or wing tip) in the model\'s own standing pose.');
       dd(facts, 'Beside a person', (A.len / 1.75 >= 1 ? (A.len / 1.75).toFixed(1) + ' people long' : Math.round(A.len / 1.75 * 100) + '% of a person\'s height long') + ', ' + (A.tall / 1.75 >= 1 ? (A.tall / 1.75).toFixed(1) + ' people tall' : Math.round(A.tall / 1.75 * 100) + '% of a person\'s height tall'), 'Against a person 1.75 m tall.');
     } else dd(facts, 'Height', 'loading…');
