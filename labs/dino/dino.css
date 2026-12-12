@@ -13,3 +13,6 @@
 .el-top .el-status { min-height: 1.4em; }
 /* (a herd's button takes the row, its Go button beside it) */
 .cw-row > .chip.long { flex: 1 1 0; min-width: 0; }
+/* (the menu a little wider than the Real-time lab's, so "Highlight" and "Numbers" are never cut short on a phone) */
+.cm { width: 252px; }
+@media (max-width: 520px) { .cm { width: 236px; } .cm-b { font-size: 11.5px; letter-spacing: -0.01em; } }
