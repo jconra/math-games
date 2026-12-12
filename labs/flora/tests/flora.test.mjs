@@ -12,6 +12,7 @@ import { skyField } from '../lib/light.js';
 import { hash, mulberry32 } from '../lib/rng.js';
 
 const NEW1 = ['cattail', 'reed', 'rush', 'waterLily', 'dandelion', 'wildStrawberry', 'hosta', 'featherGrass', 'broadBlade', 'bunchgrass', 'snowberry', 'willow', 'cottonwood', 'aloe', 'fir'];
+const CONIFERS = ['sequoia', 'cypress', 'cedar', 'pinyon', 'larch', 'roundCrown'];          // (FLORA CONIFERS' new plants: like FLORA NEW 1's, a game packs their pictures only when it grows them)
 const quiet = { light: false };          // (the light costs time and changes no count)
 
 test('the recipe reader: every variety in the library reads clean', () => {
@@ -108,7 +109,7 @@ test('the seed: the same seed is the same plant to the last number, another seed
 test('the atlas: packed from the pictures in use, every cell on a 64 line, none overlapping', () => {
   const all = packCells();
   assert.deepEqual([all.width, all.height], [4096, 4096]);          // (FLORA NEW 1's pictures took it past 4096 x 2048; a game packs only the pictures its plants use, below)
-  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
+  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
   const was = packCells([...older]); assert.ok(was.width * was.height <= 4096 * 2048, `the older plants' pictures still pack in 4096 x 2048: ${was.width} x ${was.height}`);
   const boxes = all.names.map((n) => all.px[n]);
   for (const b of boxes) { assert.equal(b.x % 64, 0); assert.equal(b.y % 64, 0); assert.ok(b.x + b.w <= all.width && b.y + b.h <= all.height); }
@@ -178,10 +179,11 @@ test('a trunk widens into the ground and goes a little under it: no pipe', () =>
   }
 });
 
-test('pine needles: a burst of needle sprays out of each branch end, on real limbs, with no broad leaf among them', () => {
-  for (const id of ['scotsPine', 'ponderosa']) {
-    const r = RECIPE[id], f = r.foliage.find((q) => q.type === 'clumps');
-    assert.ok(f && f.spray && f.backing === false && f.cells.every((c) => ['pine', 'pine2', 'ponderosa'].includes(c)), id + ' carries only needle pictures, as sprays out of the branch ends');
+test('pine needles: a burst of needle shoots out of each branch end, on real limbs, with no broad leaf among them', () => {
+  for (const id of ['scotsPine', 'ponderosa', 'pinyon']) {          // (FLORA CONIFERS: each shoot a crossed pair of pictures of one real shoot, its needles all along its end, as TreeGen Studio grows them)
+    const r = RECIPE[id], f = r.foliage.find((q) => q.type === 'brush');
+    assert.ok(f && f.cells.every((c) => ['needles', 'needlesShort'].includes(c)) && f.mapCells.every((c) => ['pine', 'ponderosa'].includes(c)), id + ' carries only needle pictures, as shoots out of the branch ends');
+    for (const c of f.mapCells) assert.ok(cellsOf(r).includes(c), id + ' packs its Map picture ' + c);
     const full = growPlant(r, { detail: 1, light: false }), cheap = growPlant(r, { quality: 'potato', light: false });
     assert.ok(full.stats.leaf >= 600, id + ': ' + full.stats.leaf + ' triangles of needles'); assert.ok(cheap.stats.leaf >= 80 && cheap.triangles < full.triangles * 0.2, id + ' potato keeps some');
   }
@@ -382,7 +384,7 @@ test('a flowering plant thinned by the dial keeps its heads spread over the whol
   }
 });
 test('no tier or budget costs more than it did before FLORA LOD, nor more than a budget asked (beyond the plant\'s own least)', () => {
-  const before = { cherry: [25068, 10526, 2508], magnolia: [12868, 5404, 1486], lupine: [818, 344, 110], oak: [5948, 2500, 610], ponderosa: [3216, 1348, 322] };
+  const before = { cherry: [25068, 10526, 2508], magnolia: [12868, 5404, 1486], lupine: [818, 344, 110], oak: [5948, 2500, 610], ponderosa: [6814, 2862, 682] };          // (the ponderosa rebuilt in FLORA CONIFERS: held to what the dearest broadleaf tree, the birch, cost)
   for (const [id, was] of Object.entries(before)) {
     ['gaming', 'normal', 'potato'].forEach((q, i) => { const n = growPlant(RECIPE[id], { ...quiet, quality: q }).triangles; assert.ok(n <= was[i] * 1.03, `${id} ${q}: ${n} triangles, was ${was[i]}`); });
     for (const t of [150, 300, 600, 1000, 2000, 4000]) { const p = growPlant(RECIPE[id], { ...quiet, triangles: t }), least = growPlant(RECIPE[id], { ...quiet, detail: 0 }).triangles; assert.ok(p.triangles <= Math.max(t * 1.05, least), `${id} at ${t}: ${p.triangles}`); }
@@ -463,4 +465,22 @@ test('FLORA NEW 1 (critic rounds 2-4): spikes of separate hanging bells, every h
   assert.ok(cellsOf(RECIPE.fir).includes('shoots'), 'a conifer packs its seedling\'s needle whorl');
   // a seedling conifer: one stem with a whorl of needles at its tip, never a little grown tree
   for (const id of ['fir', 'spruce', 'scotsPine', 'ponderosa']) { const sp = growPlant(RECIPE[id], { growth: 0.03, light: false }); assert.ok(sp.stats.leaf > 0 && sp.stats.leaf <= 8, `${id} seedling: ${sp.stats.leaf} needle triangles`); }
+});
+
+test('FLORA CONIFERS: the new trees are whole, cost no more than the dearest broadleaf tree at any tier, and the round-crowned tree is its own', () => {
+  const dear = { potato: 682, normal: 2862, gaming: 6814 };          // (the birch's, before this round)
+  for (const id of ['ponderosa', 'scotsPine', 'roundCrown', 'sequoia', 'cypress', 'cedar', 'pinyon', 'larch', 'snowberry']) {
+    const r = RECIPE[id]; assert.ok(r, id); assert.deepEqual(checkRecipe(r), [], id);
+    for (const q of ['potato', 'normal', 'gaming']) { const t = growPlant(r, { quality: q, light: false }).triangles; assert.ok(t <= dear[q], `${id} ${q}: ${t} triangles`); }
+    const map = growPlant(r, { quality: 'map', light: false }); assert.ok(map.triangles <= 130 && map.stats.leaf > 0, `${id} map: ${map.triangles} triangles, ${map.stats.leaf} of leaf`);
+  }
+  assert.equal(RECIPE.roundCrown.family, 'Broadleaf trees'); assert.ok(RECIPE.roundCrown.foliage.some((f) => f.type === 'clumps' && f.cells.includes('leafBough')), 'the old ponderosa crown, now in broad leaves');
+});
+test('FLORA CONIFERS: the autumn (inAutumn): a plant with autumn colours turns toward them; only the larch drops its needles, over the end of the season', async () => {
+  const { inAutumn } = await import('../lib/recipes.js');
+  const larch = RECIPE.larch; assert.equal(inAutumn(larch, 0), larch); assert.equal(inAutumn(larch, 0.3).leafDrop, 0); assert.ok(inAutumn(larch, 0.8).leafDrop > 0.4); assert.equal(inAutumn(larch, 1).leafDrop, 1);
+  const gold = inAutumn(larch, 1).leaf.b, hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); assert.deepEqual(gold, hex(larch.leaf.autumn.b));
+  for (const r of RECIPES) if (r.id !== 'larch') assert.ok(!(inAutumn(r, 1).leafDrop > 0), r.id + ' keeps its leaves');
+  const full = growPlant(larch, { quality: 'normal', light: false }).stats.leaf, bare = growPlant(inAutumn(larch, 1), { quality: 'normal', light: false }).stats.leaf;
+  assert.ok(full > 500 && bare === 0, `larch: ${full} triangles of needles in summer, ${bare} once they have fallen`);
 });
