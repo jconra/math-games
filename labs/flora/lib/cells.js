@@ -77,6 +77,14 @@ export const CELLS = {
   willow:     { w: 256, h: 1024, anchor: 'b', what: 'Weeping willow: one long hanging strand from the top middle, parting into a few shoots, each set all along with narrow pointed hanging leaves (WILLOW: laid down a strand by the grower)' },
   heads2:     { w: 512, h: 192, anchor: 'b', what: 'More whole heads: a cattail\'s brown spike with its thin spike above (side); a dandelion clock (a ball of seeds on fine threads); a loose spike of hanging bells on short stalks with air between them, buds at its tip (a yucca\'s, an aloe\'s, a hosta\'s); a columbine from the front, its white cup inside its coloured star (the third colour), for the tiers where a head is a picture' },
   oakDense:  { w: 512, h: 512, anchor: 'c', what: 'The shaded inside of an oak\'s crown: a thick mass of small lobed oak leaves' },          // (last, so every older picture keeps its own random numbers)
+  // (FLORA CONIFERS: the pines' tufts, the round-crowned tree's bough, the larch, cypress and sequoia, the snowberry's berries; at the end again)
+  needles:   { w: 256, h: 512, anchor: 'b', what: 'One pine shoot from the side: a short brown shoot, its bud, and long needles in threes fanning up and out (ponderosa), for crossed cards along the shoot' },
+  needlesShort: { w: 256, h: 512, anchor: 'b', what: 'One pine shoot from the side: short needles in pairs all along its end, a bottle brush (Scots pine, pinyon)' },
+  leafBough: { w: 512, h: 512, anchor: 'b', what: 'A bough that forks and forks again, a fan of broad five-lobed leaves at every twig end (the round-crowned tree)' },
+  larch:     { w: 256, h: 512, anchor: 'b', what: 'A larch twig hanging from the top middle with side twiglets angled down, all set with soft rosettes of short needles (laid down a strand by the grower)' },
+  cypress:   { w: 512, h: 512, anchor: 'b', what: 'Italian cypress: fine cord-like scale sprays standing up in a narrow flame, dense, no berries' },
+  sequoia:   { w: 512, h: 512, anchor: 'b', what: 'Giant sequoia: cord-like scale sprays in a rounded clump' },
+  berries:   { w: 128, h: 128, anchor: 'c', what: 'A tight bunch of round berries on short stalks, lit balls with a dark eye (fruit: `flowers.fruit.cell`)' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)

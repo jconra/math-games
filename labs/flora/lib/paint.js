@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=18';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=18';
+import { mulberry32 } from './rng.js?v=20';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=20';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -290,24 +290,27 @@ function brackenPaint(g, rand, w, h, low) {
   }
 }
 // juniper: twigs fanning up from the bottom middle, crowded with short cord-like sprigs over a dark solid heart
-function scalePaint(g, rand, w, h, low) {
+// (FLORA CONIFERS: `o` makes the cypress's and the sequoia's own sprays from the same painter: o.n sprigs, o.fan how wide
+// they spread (radians), o.reach their lengths, o.heart the dark heart's width, o.sprig the sprig lengths, o.berries; the
+// juniper's `scale` passes none and is painted exactly as before)
+function scalePaint(g, rand, w, h, low, o = {}) {
   const k = w / 512, root = [w * 0.5, h * 0.97];
   g.lineCap = 'round';
-  const twigs = [], n = low ? 8 : 13;
+  const twigs = [], n = low ? Math.round((o.n ?? 13) * 0.62) : o.n ?? 13, fan = o.fan ?? 2.3, reach = o.reach || [0.56, 0.34];
   for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + ((i + 0.5) / n - 0.5) * 2.3 + (rand() - 0.5) * 0.18, len = h * (0.56 + rand() * 0.34) * (1 - 0.32 * Math.abs((i + 0.5) / n - 0.5));
+    const a = -Math.PI / 2 + ((i + 0.5) / n - 0.5) * fan + (rand() - 0.5) * 0.18, len = h * (reach[0] + rand() * reach[1]) * (1 - 0.32 * Math.abs((i + 0.5) / n - 0.5));
     twigs.push({ a, len, layer: rand(), bow: (rand() - 0.5) * 0.24 });
   }
   twigs.sort((p, q) => p.layer - q.layer);
   const lines = twigs.map((t) => { const end = [root[0] + Math.cos(t.a) * t.len, root[1] + Math.sin(t.a) * t.len]; return bez(root, [(root[0] + end[0]) / 2 + Math.cos(t.a + 1.57) * t.len * t.bow, (root[1] + end[1]) / 2 + Math.sin(t.a + 1.57) * t.len * t.bow], end, 18); });
   // the dark heart: a fat stroke along the inner two thirds of every twig, so the sprigs sit on shaded foliage, not on sky
-  for (const pts of lines) { g.strokeStyle = enc(0.2, 0.2); g.lineWidth = 46 * k; g.beginPath(); g.moveTo(pts[2][0], pts[2][1]); for (let i = 3; i < 13; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke(); }
+  for (const pts of lines) { g.strokeStyle = enc(0.2, 0.2); g.lineWidth = (o.heart ?? 46) * k; g.beginPath(); g.moveTo(pts[2][0], pts[2][1]); for (let i = 3; i < 13; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke(); }
   lines.forEach((pts, ti) => {
     const t = twigs[ti], tone = 0.36 + t.layer * 0.36;
     for (let i = 2; i < pts.length; i++) {
       const [x, y] = pts[i], dir = Math.atan2(y - pts[i - 1][1], x - pts[i - 1][0]), f = i / (pts.length - 1);
       for (const side of [-1, 1, side2(rand)]) {
-        const sa = dir + side * (0.4 + rand() * 0.55), sl = h * (0.055 + rand() * 0.075) * (1.15 - f * 0.55), sx = x + Math.cos(sa) * sl, sy = y + Math.sin(sa) * sl;
+        const sa = dir + side * (0.4 + rand() * 0.55), sl = h * ((o.sprig ? o.sprig[0] : 0.055) + rand() * (o.sprig ? o.sprig[1] : 0.075)) * (1.15 - f * 0.55), sx = x + Math.cos(sa) * sl, sy = y + Math.sin(sa) * sl;
         if (sx < 8 * k || sx > w - 8 * k || sy < 8 * k || sy > h - 8 * k) continue;
         const lum = tone * (0.75 + rand() * 0.5) + f * 0.16, yel = 0.2 + rand() * 0.3 + f * 0.2;
         g.strokeStyle = enc(lum, yel); g.lineWidth = (low ? 10 : 5.6) * k * (0.8 + rand() * 0.4);
@@ -319,7 +322,7 @@ function scalePaint(g, rand, w, h, low) {
         }
       }
     }
-    if (!low && rand() < 0.6) for (let q = 0; q < 2; q++) {   // a few dusty-blue berries (the third colour)
+    if (!low && o.berries !== false && rand() < 0.6) for (let q = 0; q < 2; q++) {   // a few dusty-blue berries (the third colour)
       const p = pts[6 + Math.floor(rand() * 9)], bx = p[0] + (rand() - 0.5) * 26 * k, by = p[1] + (rand() - 0.5) * 26 * k;
       g.fillStyle = enc(0.55, 0, 1); g.beginPath(); g.arc(bx, by, 5 * k, 0, TAU); g.fill();
       g.fillStyle = enc(0.8, 0, 1); g.beginPath(); g.arc(bx - 1.5 * k, by - 1.5 * k, 1.8 * k, 0, TAU); g.fill();
@@ -1188,6 +1191,121 @@ function heads2Paint(g, rand, w, h, low) {
     } }
 }
 
+// ------------------------------------------------------------------ FLORA CONIFERS
+// ONE PINE SHOOT and its tuft of needles, from the side (for crossed cards along the shoot: the `brush` foliage): a short
+// brown shoot from the bottom middle, its bud at the tip, and from along its last part needles in bundles fanning up and
+// out, the top ones straight up, the low ones arching out and a little down, a dark heart under them so the tuft is solid
+// when small. After TreeGen Studio's pine spray (MIT): needles that spring from a real twig, a bud between the last ones.
+//   o: shoot (its share of the height), from (where on it the needles start), n (bundles), per (needles to a bundle),
+//      len (a needle's length, a share of the height), spread (how far they fan, radians), droop, wd (needle width), bud
+function needleTuftPaint(g, rand, w, h, low, o) {
+  const k = w / 256, m = 3 * k, inside = (x, y) => x > m && x < w - m && y > m && y < h - m, foot = [w * 0.5, h * 0.995], N = o.tufts ?? 1;
+  g.lineCap = 'round';
+  // the shoots: one from the bottom middle, or a short twig forking into N shoots fanning up (the middle one tallest)
+  const shoots = [], fork = N > 1 ? [w * (0.5 + (rand() - 0.5) * 0.04), h * (1 - o.fork)] : foot;
+  if (N > 1) twig(g, [foot, [w * 0.5, (foot[1] + fork[1]) / 2], fork], 10 * k, 8 * k, 0.36);
+  for (let s = 0; s < N; s++) {
+    const f = N > 1 ? s / (N - 1) - 0.5 : 0, a = -Math.PI / 2 + f * (o.fan ?? 1.3) + (rand() - 0.5) * 0.15, L = h * o.shoot * (1 - 0.35 * Math.abs(f) * 2) * (0.9 + rand() * 0.15);
+    const top = [fork[0] + Math.cos(a) * L, fork[1] + Math.sin(a) * L], mid = [(fork[0] + top[0]) / 2 + Math.cos(a + 1.57) * L * 0.06, (fork[1] + top[1]) / 2 + L * 0.06 * Math.abs(f)];
+    shoots.push({ pts: bez(fork, mid, top, 12), k: 1 - 0.3 * Math.abs(f) * 2, layer: N > 1 ? (s === Math.floor(N / 2) ? 1 : rand() * 0.8) : 1 });
+  }
+  shoots.sort((p, q) => p.layer - q.layer);
+  const at = (pts, t) => { const f = t * (pts.length - 1), q = Math.min(pts.length - 2, Math.floor(f)), v = f - q; return [pts[q][0] + (pts[q + 1][0] - pts[q][0]) * v, pts[q][1] + (pts[q + 1][1] - pts[q][1]) * v]; };
+  // a needle: a gentle curve from its foot, cut short where it would leave the picture
+  const path = (it, da, l) => { const a = it.a + da, b = a + it.bend, pts = [[it.x, it.y]]; let x = it.x, y = it.y;
+    for (let s = 1; s <= 8; s++) { const t = s / 8, aa = a + (b - a) * t * t; x += Math.cos(aa) * l / 8; y += Math.sin(aa) * l / 8; if (!inside(x, y)) break; pts.push([x, y]); } return pts; };
+  for (const sh of shoots) {
+    twig(g, sh.pts, 8 * k * sh.k, 4.5 * k * sh.k, 0.36);
+    const e = sh.pts[sh.pts.length - 1], b0 = sh.pts[sh.pts.length - 4], dir = Math.atan2(e[1] - b0[1], e[0] - b0[0]);
+    const n = Math.round((low ? 0.4 : 1) * o.n * sh.k), items = [];
+    for (let i = 0; i < n; i++) {
+      const u = o.from + (1 - o.from) * Math.pow(rand(), o.bias ?? 0.7), p = at(sh.pts, u), side = rand() + rand() - 1;
+      items.push({ x: p[0], y: p[1], a: dir + side * o.spread * (1.2 - 0.45 * u) + (rand() - 0.5) * 0.15, L: h * o.len * sh.k * (0.7 + 0.3 * rand()) * (0.75 + 0.25 * u), depth: rand(), bend: (o.droop ?? 0.3) * side });
+    }
+    items.sort((p, q) => p.depth - q.depth);
+    // the dark heart: short thick dark strokes in among the needles, so a small tuft is solid, not lace
+    g.strokeStyle = enc(0.18, 0.22); for (let i = 0; i < items.length; i += 3) { const it = items[i], pts = path(it, 0, it.L * 0.45); g.lineWidth = (low ? 11 : 7) * k; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts) g.lineTo(q[0], q[1]); g.stroke(); }
+    for (const it of items) {
+      const lum = (0.26 + 0.52 * it.depth) * (0.88 + rand() * 0.24) * (0.85 + 0.15 * sh.layer), yel = 0.15 + rand() * 0.35 + 0.25 * it.depth, wd = (low ? 6 : o.wd ?? 2.4) * k;
+      for (let j = 0; j < (low ? 1 : o.per); j++) {
+        const da = o.per > 1 ? (j - (o.per - 1) / 2) * 0.07 + (rand() - 0.5) * 0.04 : 0, pts = path(it, da, it.L * (0.9 + rand() * 0.2)); if (pts.length < 2) continue;
+        const q = pts[pts.length - 1], grad = g.createLinearGradient(it.x, it.y, q[0], q[1]);
+        grad.addColorStop(0, enc(lum * 0.55, yel * 0.6)); grad.addColorStop(0.5, enc(lum, yel)); grad.addColorStop(1, enc(Math.min(1, lum * 1.25), Math.min(1, yel + 0.3)));
+        g.strokeStyle = grad; g.lineWidth = wd; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const v of pts) g.lineTo(v[0], v[1]); g.stroke();
+      }
+    }
+    if (o.bud) { const bh = o.bud * h * sh.k; g.fillStyle = enc(0.42, 0.3, 1); g.beginPath(); g.ellipse(e[0], e[1] - bh * 0.4, bh * 0.28, bh * 0.6, dir + Math.PI / 2, 0, TAU); g.fill(); }
+  }
+}
+// a palmate leaf (a maple's): five pointed lobes from the top of its stalk, the middle one longest
+function palmLeaf(g, rand, x, y, ang, size, lum, yel, low) {
+  const sx = x + Math.cos(ang) * size * 0.3, sy = y + Math.sin(ang) * size * 0.3;
+  g.strokeStyle = enc(lum * 0.8, yel, 0.5); g.lineWidth = Math.max(1, size * 0.04); g.beginPath(); g.moveTo(x, y); g.lineTo(sx, sy); g.stroke();
+  for (const [da, l] of [[-1.35, 0.42], [1.35, 0.42], [-0.7, 0.78], [0.7, 0.78], [0, 1]]) drawLeaf(g, rand, sx, sy, ang + da + (rand() - 0.5) * 0.1, size * 0.72 * l, size * 0.5 * l, 'lance', lum * (0.95 + rand() * 0.1), yel, low);
+}
+// THE ROUND-CROWNED TREE's bough: the ponderosa's old bough (a twig that forks and forks again, sky between), with a fan
+// of broad palmate leaves at every twig end and a few along it, so the crown built of it is the old curled, irregular one
+function leafBoughPaint(g, rand, w, h, low) {
+  const S = w, k = S / 512, m = S * 0.1, lim = (v, mm, hi) => Math.max(mm, Math.min(hi - mm, v)); g.lineCap = 'round';
+  const at = (pts, t) => { const f = t * (pts.length - 1), q = Math.min(pts.length - 2, Math.floor(f)), v = f - q; return [pts[q][0] + (pts[q + 1][0] - pts[q][0]) * v, pts[q][1] + (pts[q + 1][1] - pts[q][1]) * v]; };
+  const root = [S * 0.5, h * 0.985], top = [S * (0.5 + (rand() - 0.5) * 0.14), h * (0.17 + rand() * 0.05)];
+  const main = bez(root, [S * (0.5 + (rand() - 0.5) * 0.16), h * 0.6], top, 14), twigs = [{ pts: main, w: 7 }], forks = low ? 3 : 6;
+  for (let i = 0; i < forks; i++) {
+    const t = 0.1 + 0.74 * (i + rand() * 0.7) / forks, p = at(main, t), side = i % 2 ? 1 : -1;
+    const len = S * (0.22 + rand() * 0.2) * (1 - 0.35 * t), a = -Math.PI / 2 + side * (0.6 + rand() * 0.6), e = [lim(p[0] + Math.cos(a) * len, m, S), lim(p[1] + Math.sin(a) * len, m, h)];
+    const tw = bez(p, [(p[0] + e[0]) / 2, (p[1] + e[1]) / 2 + S * 0.04], e, 8); twigs.push({ pts: tw, w: 4.5 });
+    if (!low && rand() < 0.7) { const q = at(tw, 0.3 + 0.45 * rand()), a2 = a - side * (0.45 + rand() * 0.5), l2 = len * (0.35 + rand() * 0.3), e2 = [lim(q[0] + Math.cos(a2) * l2, m, S), lim(q[1] + Math.sin(a2) * l2 - S * 0.035, m, h)];
+      twigs.push({ pts: bez(q, [(q[0] + e2[0]) / 2, (q[1] + e2[1]) / 2 + S * 0.015], e2, 6), w: 3 }); }
+  }
+  for (const t of twigs) twig(g, t.pts, t.w * k, 2.4 * k, 0.34);
+  const leaves = [];
+  for (const t of twigs) { const pts = t.pts, n = pts.length, e = pts[n - 1], dir = Math.atan2(e[1] - pts[n - 3][1], e[0] - pts[n - 3][0]);
+    const count = low ? 3 : 6;
+    for (let i = 0; i < count; i++) { const u = i < 3 ? 1 : 0.45 + 0.4 * rand(), q = at(pts, u), a = dir + (i < 3 ? (i - 1) * 0.9 : (rand() < 0.5 ? -1 : 1) * (0.9 + rand() * 0.5)) + (rand() - 0.5) * 0.3;
+      leaves.push({ x: q[0], y: q[1], a, size: S * (0.09 + rand() * 0.035) * (low ? 1.3 : 1), depth: rand() }); } }
+  leaves.sort((p, q) => p.depth - q.depth);
+  for (const l of leaves) palmLeaf(g, rand, l.x, l.y, l.a, l.size, 0.3 + 0.42 * l.depth, 0.22 + 0.5 * rand(), low);
+}
+// THE LARCH's hanging twig (laid down a strand by the grower, as the willow's is): a thin twig from the top middle, down
+// it every few centimetres a spur with its soft rosette of short bright needles fanning out, the twig showing between
+function larchPaint(g, rand, w, h, low) {
+  const k = w / 256, ph = rand() * TAU, pts = [], lines = [];
+  for (let i = 0; i <= 40; i++) { const f = i / 40; pts.push([w / 2 + Math.sin(f * 3.3 + ph) * w * 0.04 * smooth(0, 0.3, f), 2 * k + f * (h - 4 * k)]); }
+  lines.push({ pts, w0: 4.5, w1: 2 });
+  // (side twiglets off the hanging twig, angled down and out, shorter toward its tip, so a strand is a narrow hanging spray)
+  for (let y = h * 0.06, side = rand() < 0.5 ? 1 : -1; y < h * 0.88; y += h * (0.05 + rand() * 0.035), side = -side) {
+    const f = y / h, i = Math.min(39, Math.floor(f * 40)), x = pts[i][0], L = w * (0.38 + rand() * 0.1) * (1 - 0.35 * f), a = Math.PI / 2 - side * (0.85 + rand() * 0.35);
+    const e = [x + Math.cos(a) * L, y + Math.sin(a) * L]; lines.push({ pts: bez([x, y], [(x + e[0]) / 2, (y + e[1]) / 2 - L * 0.08], e, 6), w0: 2.6, w1: 1.2 });
+  }
+  for (const l of lines) twig(g, l.pts, l.w0 * k, l.w1 * k, 0.36);
+  const ros = [], step = (low ? 34 : 24) * k;
+  for (const l of lines) for (let q = 1; q < l.pts.length; q++) { const [x0, y0] = l.pts[q - 1], [x1, y1] = l.pts[q], Ls = Math.hypot(x1 - x0, y1 - y0); for (let u = rand() * step; u < Ls; u += step * (0.8 + rand() * 0.4)) { const t = u / Ls; ros.push({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t, depth: rand(), f: (y0 + (y1 - y0) * t) / h }); } }
+  ros.sort((p, q) => p.depth - q.depth);
+  for (const r of ros) {
+    const nn = low ? 10 : 20, R = w * (0.11 + rand() * 0.04) * (low ? 1.25 : 1), lum0 = 0.3 + 0.44 * r.depth;
+    g.strokeStyle = enc(0.2, 0.3); g.lineWidth = (low ? 10 : 6) * k; g.beginPath(); g.moveTo(r.x, r.y); g.lineTo(r.x, r.y + R * 0.4); g.stroke();          // (its dark heart)
+    for (let j = 0; j < nn; j++) { const a = Math.PI / 2 + (rand() + rand() - 1) * 2.2, l = R * (0.55 + rand() * 0.45), ex = r.x + Math.cos(a) * l, ey = r.y + Math.sin(a) * l;
+      if (ex < 3 * k || ex > w - 3 * k || ey > h - 3 * k || ey < 3 * k) continue;
+      needle(g, r.x, r.y, a, l, (low ? 4.5 : 2.4) * k, lum0 * (0.85 + rand() * 0.35), 0.3 + rand() * 0.5); }
+  }
+}
+
+// a tight bunch of round berries on short stalks, each a lit ball with a small dark eye (a snowberry's, as fruit: the
+// blossom bunch picture read as flowers, FLORA CONIFERS)
+function berriesPaint(g, rand, w, h, low) {
+  const S = Math.min(w, h), n = 7 + Math.floor(rand() * 4), balls = [];
+  for (let i = 0, tries = 0; i < n && tries < 400; tries++) { const a = rand() * TAU, d = S * 0.26 * Math.sqrt(rand()), r = S * (0.1 + rand() * 0.035), x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.9;
+    if (balls.some((b) => Math.hypot(b.x - x, b.y - y) < (b.r + r) * 0.78)) continue; balls.push({ x, y, r }); i++; }
+  g.lineCap = 'round'; g.strokeStyle = enc(0.22, 0.4, 1); g.lineWidth = Math.max(1, S * 0.018);
+  for (const b of balls) { g.beginPath(); g.moveTo(w / 2, h * 0.08); g.lineTo(b.x, b.y - b.r * 0.6); g.stroke(); }          // (their stalks, from the twig above)
+  balls.sort((p, q) => p.y - q.y);
+  for (const b of balls) {
+    const gr = g.createRadialGradient(b.x - b.r * 0.35, b.y - b.r * 0.4, b.r * 0.05, b.x, b.y, b.r * 1.05);
+    gr.addColorStop(0, enc(1, 0.25)); gr.addColorStop(0.55, enc(0.86, 0.3)); gr.addColorStop(1, enc(0.5, 0.45));
+    g.fillStyle = gr; g.beginPath(); g.arc(b.x, b.y, b.r * (low ? 1.15 : 1), 0, TAU); g.fill();
+    if (!low) { g.fillStyle = enc(0.25, 0.6, 1); g.beginPath(); g.arc(b.x + b.r * 0.15, b.y + b.r * 0.55, b.r * 0.12, 0, TAU); g.fill(); }
+  }
+}
 const PAINTERS = {
   blossom: (g, r, w, h, low) => blossomPaint(g, r, w, h, low, { n: 12, apart: 1.32, reach: 0.4, back: 0.44 }),          // (FLORA 6: fewer flowers, each apart and open, the back ones less grey: blossom, not cotton)
   corymb: corymbPaint, heads: headsPaint, petals2: petals2Paint, palmate: palmatePaint, trefoil: trefoilPaint, pinnate: pinnatePaint, roseLeaf: roseLeafPaint, feather: featherPaint,
@@ -1223,6 +1341,13 @@ const PAINTERS = {
   // (FLORA NEW 1)
   tuftFeather: featherTuftPaint, tuftBunch: bunchTuftPaint, reed: reedPaint, rush: rushPaint, willow: willowPaint, dandelion: dandelionLeafPaint, strawberry: strawberryLeafPaint, hosta: hostaLeafPaint, lilypad: lilyPadPaint, heads2: heads2Paint,
   tuftBroad: (g, r, w, h, low) => tuftPaint(g, r, w, h, { rootLight: 0.7, blades: 110, lo: 0.45, hi: 0.9, fan: 0.75, width: 7, droop: 0.62, yel: [0.15, 0.5], dry: 0.05, thatchShare: 0.06, seeds: 3, low }),          // (broad-blade grass: wide flat blades that arch over, a few nodding seed heads)
+  // (FLORA CONIFERS)
+  needles: (g, r, w, h, low) => needleTuftPaint(g, r, w, h, low, { tufts: 3, fork: 0.14, fan: 1.15, shoot: 0.4, from: 0.5, n: 40, per: 3, len: 0.36, spread: 0.95, droop: 0.4, wd: 2.4, bud: 0.025 }),          // (ponderosa: three shoots off a twig, each an open foxtail of long needles in threes)
+  needlesShort: (g, r, w, h, low) => needleTuftPaint(g, r, w, h, low, { tufts: 4, fork: 0.1, fan: 1.4, shoot: 0.68, from: 0.2, n: 70, per: 2, len: 0.15, spread: 1.2, droop: 0.25, wd: 2.2, bias: 0.85, bud: 0.018 }),          // (Scots pine, pinyon: four shoots off a twig, short needles in pairs all along their ends, bottle brushes)
+  leafBough: leafBoughPaint, larch: larchPaint,
+  cypress: (g, r, w, h, low) => scalePaint(g, r, w, h, low, { n: 19, fan: 1.05, reach: [0.66, 0.3], heart: 54, sprig: [0.04, 0.05], berries: false }),          // (upright flame sprays, fine and dense)
+  sequoia: (g, r, w, h, low) => scalePaint(g, r, w, h, low, { n: 15, fan: 2.9, reach: [0.5, 0.36], heart: 50, sprig: [0.05, 0.06], berries: false }),
+  berries: berriesPaint,          // (rounded clumps of cord-like scale sprays)
 };
 export const PAINTED = Object.keys(PAINTERS);
 

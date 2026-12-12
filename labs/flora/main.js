@@ -14,14 +14,14 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=18';
-import { RECIPES, RECIPE, FAMILIES } from './lib/recipes.js?v=18';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=18';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=18';
-import { coverage } from './lib/mips.js?v=18';
+import { Flora } from './lib/flora.js?v=20';
+import { RECIPES, RECIPE, FAMILIES, inAutumn } from './lib/recipes.js?v=20';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=20';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=20';
+import { coverage } from './lib/mips.js?v=20';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
-import { WIND_START } from './lib/wind.js?v=18';
+import { WIND_START } from './lib/wind.js?v=20';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -119,7 +119,7 @@ function growNow() {
   if (S.budget > 0) opts.triangles = S.budget; else opts.quality = S.quality;
   let recipe = withFlower(recipeById(S.plant));
   if ((recipe.style || 'real') !== S.style && !Q.get('style')) { S.style = recipe.style || 'real'; makeFlora(); built.cells = null; }          // (a low-poly variety brings its own bold pictures)
-  if (S.season > 0 && recipe.leaf && recipe.leaf.autumn) recipe = { ...recipe, leaf: { ...recipe.leaf, a: mixHex(recipe.leaf.a, recipe.leaf.autumn.a, S.season), b: mixHex(recipe.leaf.b, recipe.leaf.autumn.b, S.season) } };
+  recipe = inAutumn(recipe, S.season);          // (its autumn colours, and a larch's needles falling late in the season: FLORA CONIFERS)
   if (S.dust > 0) recipe = { ...recipe, dust: S.dust };          // (the Looks window: the whole plant dusty, baked into it)
   shown = recipe;
   plant = flora.plant(recipe, opts); scene.add(plant);
@@ -254,7 +254,7 @@ const WIN = {
     ['seed', 'Seed', 'seed', null, null, 'Another plant of the same kind: a different seed, a different shape.'],
     ['quality', 'Quality', 'pick', [['map', 'Map'], ['potato', 'Potato'], ['normal', 'Normal'], ['gaming', 'Gaming']], null, 'How much detail. Map: the cheapest form, about 100 triangles a tree, for a map of a hundred thousand of them (for another number, set the triangle budget below to a few dozen or more). Potato for weak phones, Gaming for the full plant. The outline is kept and the fine detail goes first.'],
     ['budget', 'Triangle budget', 0, 8000, 10, 'Or ask for a number of triangles and the plant is built to it (0: use the quality above). Fewer, bigger leaf cards first; then fewer sides on the wood; then the thinnest twigs are left out. Below the least a plant can be made that way, it is built in its Map form: a plain trunk and a few big leaf cards.', (v) => (v > 0 ? Math.round(v) + ' triangles' : 'off')],
-    ['season', 'Autumn', 0, 1, 0.01, 'Turns the leaves toward their autumn colours (for plants that have them). The leaf pictures hold only light and shade: the colour comes from the plant.', pct],
+    ['season', 'Autumn', 0, 1, 0.01, 'Turns the leaves toward their autumn colours (for plants that have them); a larch\'s needles fall late in it, bare at the far right. The leaf pictures hold only light and shade: the colour comes from the plant.', pct],
   ] },
   light: { label: 'Light', items: [
     ['crownNormals', 'Light from the crown\'s middle', 'toggle', null, null, 'On: every leaf card is lit as part of one round crown, so the tree has a sunny side and a shaded side. Off: each card is lit by its own facing, and the tree flickers like a pile of flat pictures.'],
