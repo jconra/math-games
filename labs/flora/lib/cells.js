@@ -50,7 +50,7 @@ export const CELLS = {
   lance:     { w: 128, h: 256, anchor: 'b', what: 'A plain lance-shaped leaf' },
   spiny:     { w: 128, h: 256, anchor: 'b', what: 'A thistle leaf: jagged lobes, each ending in a spine' },
   feather:   { w: 128, h: 256, anchor: 'b', what: 'A feathery leaf cut into fine threads (yarrow)' },
-  sprouts:   { w: 320, h: 128, anchor: 'b', what: 'Single tree and shrub leaves on their stalks, five to the cell (oak, oval, triangle, round, toothed): a seedling\'s first leaves, one at a time' },
+  sprouts:   { w: 384, h: 128, anchor: 'b', what: 'Single tree and shrub leaves on their stalks, six to the cell (oak, oval, triangle, round, toothed, narrow): a seedling\'s first leaves, one at a time' },
   // fronds: the rib runs left to right through the middle
   cycad:     { w: 1024, h: 256, anchor: 'l', what: 'A cycad frond: stiff narrow leaflets like a comb' },
   palm:      { w: 1024, h: 256, anchor: 'l', what: 'A palm frond: long leaflets that sweep toward the tip' },
@@ -74,7 +74,7 @@ export const CELLS = {
   strawberry: { w: 128, h: 128, anchor: 'b', what: 'A strawberry leaf: three toothed oval leaflets on a stalk, from above' },
   hosta:      { w: 256, h: 256, anchor: 'b', what: 'A hosta leaf: broad, heart-shaped at the foot, deep curving veins, on a long stalk' },
   lilypad:    { w: 256, h: 256, anchor: 'b', what: 'A water lily pad from above: round, a slit to the middle, fine veins from the middle, shiny' },
-  willow:     { w: 256, h: 512, anchor: 'c', what: 'Weeping willow: long thin strands hanging straight down, set with narrow pointed leaves' },
+  willow:     { w: 256, h: 1024, anchor: 'b', what: 'Weeping willow: one long hanging strand from the top middle, parting into a few shoots, each set all along with narrow pointed hanging leaves (WILLOW: laid down a strand by the grower)' },
   heads2:     { w: 512, h: 192, anchor: 'b', what: 'More whole heads: a cattail\'s brown spike with its thin spike above (side); a dandelion clock (a ball of seeds on fine threads); a loose spike of hanging bells on short stalks with air between them, buds at its tip (a yucca\'s, an aloe\'s, a hosta\'s); a columbine from the front, its white cup inside its coloured star (the third colour), for the tiers where a head is a picture' },
   oakDense:  { w: 512, h: 512, anchor: 'c', what: 'The shaded inside of an oak\'s crown: a thick mass of small lobed oak leaves' },          // (last, so every older picture keeps its own random numbers)
 };
@@ -82,7 +82,7 @@ export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
 export const HEADS2 = { cattail: [0, 64 / 512, 0, 1], clock: [64 / 512, 224 / 512, 16 / 192, 176 / 192], columbineTop: [224 / 512, 384 / 512, 16 / 192, 176 / 192], raceme: [384 / 512, 1, 0, 1] };
 // the columns of the `sprouts` cell, left to right (a leaf's `sub` picks one)
-export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth'];
+export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth', 'narrow'];          // (narrow: a willow's, WILLOW)
 const SIZES = [[1024, 1024], [2048, 1024], [2048, 2048], [4096, 2048], [4096, 4096]];
 // Pack the named pictures (all of them if none are named) into the smallest atlas that holds them: tallest first, each
 // into the first shelf with room. `scale` 1 is full size; 0.5 halves every picture (a quarter of the memory).

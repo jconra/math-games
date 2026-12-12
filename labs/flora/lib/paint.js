@@ -1039,19 +1039,28 @@ function rushPaint(g, rand, w, h, low) {
       g.strokeStyle = enc(0.3 + rand() * 0.25, 0.4, 1); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(at[0], at[1]); g.lineTo(ex, ey); g.stroke(); g.fillStyle = enc(0.2 + rand() * 0.2, 0.3, 1); g.beginPath(); g.arc(ex, ey, (low ? 3.2 : 2.4) * k, 0, TAU); g.fill(); }
   }
 }
-// Weeping willow: strands hanging straight from the top, each set with narrow pointed leaves that hang off it
+// Weeping willow (WILLOW): ONE long hanging strand down the whole cell (the grower's emitStrand lays the cell down a strand,
+// top to tip). From the twig at the top middle a few thin shoots part a little and hang, each set all along with narrow
+// pointed leaves that hang from it at a narrow angle, mostly left and right in turn, smaller and yellower toward the tips.
+// No twig across the top: the strand hangs from the tree's own wood. (About 230 pixels a metre each way on a strand a
+// little over a metre wide and four and a half long, so a leaf is its real shape on it.)
 function willowPaint(g, rand, w, h, low) {
-  const S = w, k = S / 256, strands = []; g.lineCap = 'round';
-  for (let i = 0; i < (low ? 9 : 13); i++) strands.push({ x: S * (0.12 + 0.76 * ((i + rand()) / 13)), y: h * (0.02 + rand() * 0.12), len: h * (0.62 + rand() * 0.3), sway: (rand() - 0.5) * 0.12, layer: rand() });
-  strands.sort((a, b) => a.layer - b.layer);
-  twig(g, [[S * 0.08, h * 0.03], [S * 0.5, h * 0.015], [S * 0.92, h * 0.04]], 3 * k, 2 * k, 0.32);
-  for (const s of strands) {
-    const end = [s.x + s.sway * S, Math.min(h * 0.97, s.y + s.len)], pts = bez([s.x, s.y], [s.x + s.sway * S * 0.3, s.y + s.len * 0.5], end, 16);
-    twig(g, pts, 1.6 * k, 0.8 * k, 0.4);
-    for (let i = 1; i < pts.length; i++) for (let q = 0; q < (low ? 1 : 2); q++) {
-      const [x, y] = pts[i], side = (i + q) % 2 ? 1 : -1, a = Math.PI / 2 - side * (0.25 + rand() * 0.45), len = h * (0.055 + rand() * 0.03) * (low ? 1.4 : 1) * (1 - 0.3 * i / pts.length);
-      if (x < 8 * k || x > S - 8 * k || y + len > h - 4 * k) continue;
-      drawLeaf(g, rand, x, y, a, len, len * 0.2, 'narrow', 0.42 + s.layer * 0.34 + rand() * 0.2, 0.35 + rand() * 0.55, low);
+  const W = w, L = h, k = W / 256, shoots = [], n = low ? 4 : 7;
+  for (let i = 0; i < n; i++) shoots.push({ x: W * (0.5 + (i - (n - 1) / 2) / (n - 1) * 0.66 + (rand() - 0.5) * 0.05), len: L * (0.74 + 0.26 * Math.sin(Math.PI * (i + 0.5) / n)) * (0.95 + rand() * 0.05), ph: rand() * TAU, layer: [0.25, 0.7, 1, 0.45, 0.15, 0.85, 0.55][i % 7] });          // (the middle ones longest, as a bunch of strands hangs)
+  shoots.sort((a, b) => a.layer - b.layer);
+  for (const s of shoots) {
+    const N = 48, pts = [];
+    for (let i = 0; i <= N; i++) { const f = i / N, y = 2 * k + f * (s.len - 4 * k); pts.push([W / 2 + (s.x - W / 2) * smooth(0, 0.14, f) + Math.sin(f * 4.1 + s.ph) * W * 0.03 * smooth(0.05, 0.3, f), y]); }
+    twig(g, pts, 3 * k, 1.3 * k, 0.36 + 0.1 * s.layer, 1);
+    const step = (low ? 14 : 8) * k;
+    let side = rand() < 0.5 ? 1 : -1;
+    for (let y = 9 * k; y < s.len - 6 * k; y += step * (0.6 + rand() * 0.8)) {
+      const f = y / s.len, i = Math.min(N - 1, Math.floor(f * N)), q = f * N - i, x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * q;
+      if (rand() < 0.65) side = -side;          // (one side then the other as often as not, never a strict herringbone, the stem showing between)
+      const tip = smooth(0.78, 1, f), len = (low ? 36 : 31) * k * (0.75 + rand() * 0.5) * (1 - 0.45 * tip) * (0.6 + 0.4 * smooth(0, 0.08, f)), a = Math.PI / 2 - side * (0.14 + rand() * 0.42);          // (long narrow leaves hanging close to the strand)
+      const lum = 0.3 + 0.28 * s.layer + rand() * 0.16 + 0.08 * tip, yel = 0.3 + rand() * 0.4 + 0.25 * tip;
+      if (x + Math.cos(a) * len < 5 * k || x + Math.cos(a) * len > W - 5 * k) continue;
+      drawLeaf(g, rand, x, y, a, len, len * 0.17, 'narrow', lum, yel, low);
     }
   }
 }
