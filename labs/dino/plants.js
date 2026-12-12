@@ -4,7 +4,7 @@
 // eye. Every copy is drawn by the library's own steps by distance (a Stand): whole near, simple (its Map form) further,
 // a flat stand-in card further still, then nothing (the ground beyond wears the wood's colour: land.js darkens it).
 // Real placement by wetness comes later; this is the land file's placing, as the Erosion Lab baked it.
-import { Flora } from '../flora/lib/flora.js?v=14';
+import { Flora } from '../flora/lib/flora.js?v=15';
 import { treesNear, grassSpots } from './land.js';
 
 // for each quality: the whole and simple forms, how far the steps reach (the library's own steps stretched), how far
