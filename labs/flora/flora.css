@@ -86,3 +86,7 @@ body.studio .sl-top, body.studio .sl-status, body.studio .sl-hint, body.studio .
 body.touch .sl-hint { display: none; }
 @media (min-width: 900px) { .sl-top { max-width: calc(100vw - 262px); } }          /* (the top strip stops short of the master menu's corner, so the counts are never under it) */
 @media (max-width: 899px) { .sl-counts { flex-basis: 100%; white-space: normal; } .sl-counts:empty { display: block; min-height: 22px; visibility: hidden; } }          /* (on a phone the counts take a line of their own, under the buttons, clear of the master menu) */
+/* the Flower Maker (FLORA MAKER): a pick list, a setting written as text (red when it does not read) */
+.mk-sel { flex: 1 1 120px; min-width: 110px; max-width: 100%; border: 1px solid #435043; border-radius: 8px; padding: 3px 6px; background: #0f150f; color: var(--ink); font-size: 13px; }
+.mk-text { flex: 1 1 140px; min-width: 120px; max-width: 100%; border: 1px solid #435043; border-radius: 8px; padding: 3px 6px; background: #0f150f; color: var(--ink); font: 12px ui-monospace, monospace; }
+.mk-text.bad { border-color: #d85a4a; }
