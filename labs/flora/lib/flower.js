@@ -362,6 +362,16 @@ function seedForm(geo, f, h, D, S, U, ripe, cols, uv, phase, sd, sides = 5, foot
 // One head. `T.tones(leafLike, shift)` gives the three vertex colours the plant's own material draws with.
 // h: { p (where the stalk ends), d (the way the flower faces), size, stage (0 bud .. 1 open .. 2 over), key, long (a
 // whole spike's length, when the head is a spike drawn as cards) }
+// the way a head faces once its season has turned it: a ripening head nods (a sunflower's), a bud hangs on a hooked stalk
+// until it opens (a poppy's). The grower bends the stem's end to this same way, so the stem meets the head's back
+// (FLORA JOINS); `h.dFinal` marks a head already turned.
+export function headDir(f, h) {
+  let D = norm(h.d); if (h.dFinal) return D;
+  const st = f.always ? 1 : h.stage ?? 1, sd = seedOf(f), ripe = ripening(st);
+  if (sd.nod && ripe > 0) D = norm(add(D, [0, -sd.nod * ripe, 0]));          // (a ripening head nods, as a sunflower's does)
+  if (f.carry.budNod && st < 0.6) D = norm(add(D, [0, -f.carry.budNod * (1 - smooth(clamp((st - 0.38) / 0.22, 0, 1))), 0]));          // (a bud that hangs on a hooked stalk until it opens, as a poppy's: FLORA MAKER)
+  return D;
+}
 export function emitHead(geo, T, f, h, d, uv) {
   SH = f.shade || SHADE; partOf(geo, f, PART.petals); geo.through = SH.through;
   try { headParts(geo, T, f, h, d, uv); } finally { SH = SHADE; geo.tag = 0; geo.glow = 0; geo.through = null; }
@@ -369,8 +379,7 @@ export function emitHead(geo, T, f, h, d, uv) {
 function headParts(geo, T, f, h, d, uv) {
   d = Math.min(1, d * (0.78 + 0.44 * ((h.key % 97) / 97)));          // (each head a little ahead of or behind the others, so a plant's flowers do not all change form at one step of the dial)
   const R = rnd(h.key), st = f.always ? 1 : h.stage ?? 1, C = f.colours, phase = R(), sd = seedOf(f), ripe = ripening(st), op = opening(st);          // (always: a head that stays open all season, as a trap: FLORA MAKER)
-  let D = norm(h.d); if (sd.nod && ripe > 0) D = norm(add(D, [0, -sd.nod * ripe, 0]));
-  if (f.carry.budNod && st < 0.6) D = norm(add(D, [0, -f.carry.budNod * (1 - smooth(clamp((st - 0.38) / 0.22, 0, 1))), 0]));          // (a bud that hangs on a hooked stalk until it opens, as a poppy's: FLORA MAKER)          // (a ripening head nods, as a sunflower's does)
+  let D = headDir(f, h);
   const size = h.size * (f.card ? 1 : lerp(1, f.fade.shrink, smooth(clamp((st - 1.3) / 0.4, 0, 1)))), rad = size / 2;          // (a fading head shrinks as its petals fall)
   let S = side(D), U = cross(D, S);
   if (f.fixed) { const up = mad([0, 1, 0], D, -D[1]); if (Math.hypot(...up) > 0.05) { U = norm(up); S = cross(U, D); } }          // (a flower with a top and a bottom, as a violet: its own "up" is the world's)
