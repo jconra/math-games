@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=9';
-import { TRAITS, NT } from './traits.js?v=9';
-import { TPY, TPD } from './world.js?v=9';
-import { LINK } from './herds.js?v=9';
+import { SPECIES } from './species.js?v=10';
+import { TRAITS, NT } from './traits.js?v=10';
+import { TPY, TPD } from './world.js?v=10';
+import { LINK } from './herds.js?v=10';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -74,7 +74,9 @@ export function makeTally() {
     // kind's own bodies by anything, eggs it broke into and kg of egg eaten, and its own eggs broken into by raiders)
     meatKg: 0, carrionKg: 0, meatEatenKg: 0, eggsRaided: 0, eggKg: 0, eggsLost: 0,
     // (round nine, the next new kinds: kg of plants it ate from each layer (low, shrubs, high leaves), and blows struck tail first)
-    plantKg: new Float64Array(3), tailBlows: 0 };
+    plantKg: new Float64Array(3), tailBlows: 0,
+    // (round ten: bodies lying about)
+    bodies: 0, bodyLooks: 0, toCover: 0, layLow: 0, lostHidden: 0, bodyFirst: 0, hardPassed: 0, backedOff: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -193,6 +195,12 @@ export function logColumns(kinds) {
   C.push(['a_day_low_plants_kg', 'THE PLANTS SHARED OUT (round nine), a day, for the whole kind: kg of low plants it ate (fresh weight, before digestion).'],
     ['a_day_shrubs_kg', 'Kg of shrubs it ate, a day.'], ['a_day_high_leaves_kg', 'Kg of high leaves it ate, a day.'],
     ['a_day_tail_blows', 'Blows it struck tail first, a day (a club or tail spikes: Tail weapons strike behind).']);
+  C.push(['bodies_lying', 'BODIES (round ten): how many bodies of this kind lie about on the island at a time, with a tenth or more of their meat still on them (the average of ten looks a day).'],
+    ['a_day_ran_to_cover', 'HIDING (round ten), a day: times one of this kind ran for cover from a hunter ("Run for cover").'], ['a_day_lay_low', 'Times one of this kind lay low in cover from a hunter, a day.'],
+    ['a_day_lost_hidden', 'Hunters: times a hunter lost the one it was after because it lay low in cover, a day.'],
+    ['a_day_body_before_hunt', 'Hunters: times a hunter went to a body rather than hunt, by "Free meat first" (it would have hunted), a day.'],
+    ['a_day_hard_passed', 'Hunters: times a hunter passed over hard prey it would have chosen, for easier prey ("Hard prey last"), a day.'],
+    ['a_day_backed_off', 'Hunters: times a hunter backed off from the one it was after when that stood its ground, a day.']);
   return C;
 }
 
@@ -241,6 +249,7 @@ export function logYear(sim) {
     for (let i = 0; i < NT; i++) { const m = st.n ? st.m[i] / st.n : 0; row.push(st.n ? r3(Math.sqrt(Math.max(0, st.s[i] / st.n - m * m))) : 0); }
     { const per = TPY / TPD; row.push(r3(Y.meatKg / per), r3(Y.carrionKg / per), r3(Y.meatMade / per), r3(Y.meatEatenKg / per), r3(Y.eggsRaided / per), r3(Y.eggKg / per), r3(Y.eggsLost / per));
       row.push(r3(Y.plantKg[0] / per), r3(Y.plantKg[1] / per), r3(Y.plantKg[2] / per), r3(Y.tailBlows / per)); }
+    { const per = TPY / TPD; row.push(Y.bodyLooks ? r3(Y.bodies / Y.bodyLooks) : 0, r3(Y.toCover / per), r3(Y.layLow / per), r3(Y.lostHidden / per), r3(Y.bodyFirst / per), r3(Y.hardPassed / per), r3(Y.backedOff / per)); }
     L.rows.push(row);
     sim.tally[k] = makeTally();
   }

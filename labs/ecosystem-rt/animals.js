@@ -1,13 +1,13 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=9';
-import { SPECIES, WEAPONS } from './species.js?v=9';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=9';
-import * as C from './costs.js?v=9';
-import { founder } from './genetics.js?v=9';
-import { capsuleOf, inObstacle } from './physics.js?v=9';
-import { hash2 } from './rng.js?v=9';
+import { G, NG } from './traits.js?v=10';
+import { SPECIES, WEAPONS } from './species.js?v=10';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=10';
+import * as C from './costs.js?v=10';
+import { founder } from './genetics.js?v=10';
+import { capsuleOf, inObstacle } from './physics.js?v=10';
+import { hash2 } from './rng.js?v=10';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
@@ -31,6 +31,7 @@ export class Animal {
     // on the day clock (restSec, wSec, coldK), speeds in metres a second, turning in radians a second, bites in kg a real minute
     this.restSec = 0; this.vtop = 1; this.walk = 0.5; this.load = 0; this.fatS = 0; this.turn = 0.5; this.bite = 0; this.meatBite = 0; this.digest = 0.5; this.attn = 1; this.wSec = 0; this.eff = null; this.meatEff = 0;
     this.seeD = 0; this.seeN = 0; this.hear = 0; this.nose = 0; this.seen = 1; this.show = 0; this.strike = 0; this.tough = 1; this.heat = 0; this.hShrub = 0; this.hHigh = 0;
+    this.ht = 1; this.findK = 1; this.boffRef = null; this.boffT = -1e9;   // (round ten: its height in metres; how near it must be smelt, heard or come on, against a 100 kg body; the prey it last backed off from, and when)
     this.growSteps = 1; this.lifeSteps = 1; this.endK = 1; this.sureK = -1; this.windSecs = 10; this.healDay = 0; this.len = 1; this.eats = 0; this.frontK = 1; this.frontArc = 0;
     // family
     this.mom = 0; this.dad = 0; this.momRef = null; this.kids = 0; this.nest = null; this.gravid = 0; this.mate = null; this.lastBred = -1e9; this.dependents = 0;
@@ -93,9 +94,14 @@ export const endShare = (u) => 1 + 0.1 * Math.log(Math.exp(-2.5) - Math.log(Math
 // (round five: how far into its failing days an animal is, 0 none yet to 1 its time is up: the last "The very old fail" days before
 // its end. Round six: its end is endK of its span and "The very old live on" days more; with "No death of old age" it holds at 1)
 export const endTick = (sim, a) => a.endK * a.lifeSteps + sim.T.oldLate * TPD;
+// (round ten, "Old age, a share of life": the game's maker, "Old age as a share of each kind's life, for example its last half ... It
+// should probably be a percentage." Above 0, its failing days are that share of its own life (hatching to its end), not a fixed
+// number of days for every kind: a runner of 7 years and a tyrant of 13 both fail through the same share of their lives, a short-lived
+// kind no longer fails from its first year. How far into its old age it is runs from 0 to 1 evenly, and its body fails with it)
+export const failOn = (T) => T.oldShare > 0 || T.oldFail > 0;
 export function failOf(sim, a) {
-  const T = sim.T; if (!(T.oldFail > 0) || a.grow < 1) return 0;
-  const W = T.oldFail * TPD, left = endTick(sim, a) - (sim.tick - a.born);
+  const T = sim.T; if (!failOn(T) || a.grow < 1) return 0;
+  const end = endTick(sim, a), W = T.oldShare > 0 ? T.oldShare * end : T.oldFail * TPD, left = end - (sim.tick - a.born);
   return left >= W ? 0 : left <= 0 ? 1 : 1 - left / W;
 }
 // (what depends only on its genes and the cost table: done at birth, and again for everyone when the table changes)
@@ -160,7 +166,9 @@ export function fitMass(sim, a) {
   // least that much above a walk), so it can still go to food and water)
   if (T.oldNever > 0 && fail < 1) { const vw = C.walkOf(m, T, 1e9); if (a.vtop < vw / 0.85) { a.vtop = vw / 0.85; a.walk = C.walkOf(m, T, a.vtop); } }
   a.turn = C.turnRate(m, g, T); a.bite = C.biteRate(m, T); a.meatBite = C.meatRate(m, T);
-  const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h);
+  const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h); a.ht = h;
+  // (round ten, "Small bodies are hard to find": a body under 100 kg is smelt, heard and come upon from nearer, by its weight to this power)
+  a.findK = T.smallFind > 0 ? Math.min(1, Math.pow(Math.max(0.01, m) / 100, T.smallFind)) : 1;
   a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
   a.hear = C.hearingOf(g, T); a.nose = C.smellOf(g, T); a.seen = C.seenOf(m, g, T); a.heat = C.heatHold(m, g, T);
   a.windSecs = T.windSecs * (0.3 + 1.4 * g[G.stamina]) * frail;
