@@ -178,7 +178,7 @@ export const RECIPES = [
     leaf: { a: mixL([0.011, 0.026, 0.017], [0.016, 0.032, 0.015], 0.3), b: mixL([0.034, 0.061, 0.031], [0.052, 0.076, 0.029], 0.3), c: TWIG },
     axes: [{ tag: 'trunk', len: 16.1, r0: 0.32, r1: 0.025, flare: 1.35, segs: 7, strength: 0.4, wander: 0.012, stopAt: 0.42 }],
     foliage: [{ type: 'tiers', y0: 1.6, top: 16.5, reach: 3.25, per: 5, step: [0.4, 0.56], stop: 0.55, cells: ['spruce', 'spruce2'], coreCell: 'spruceTop', cores: [[14.0, 16.75, 1.2, 3, 1], [2.0, 14.7, 3.74, 3, 0.45]] }] },
-  { id: 'scotsPine', label: 'Scots pine', family: 'Conifers', height: 16.5, from: 'The Golden Line',
+  { id: 'scotsPine', youngReach: 0.7, label: 'Scots pine', family: 'Conifers', height: 16.5, from: 'The Golden Line',
     // (measured) a flat umbrella four fifths as wide as the tree is tall on a trunk bare for half its height: a grey plated
     // butt, warm orange flaking bark above, a few heavy crooked limbs sweeping out and up, the needles in level plates
     crown: { c: [0, 12.9, 0], r: [6.6, 4.0, 6.6], outer: 0.42 },
@@ -191,8 +191,11 @@ export const RECIPES = [
       { tag: 'limb', on: 'trunk', n: 11, place: 'random', t: [0.54, 0.95], young: 0.45, el: [0.1, 0.5], elRamp: [0, 0.3], len: [5.0, 7.0], lenRamp: [1, 0.5, 1.6], r0: 0.17, r1: 0.045, segs: 6, strength: 0.06, wander: 0.42, level: 1, wood: { a: '#3f2a1e', b: '#96684a' } },
       { tag: 'sub', on: 'limb', n: 5, place: 'random', t: [0.32, 1.0], spread: 0.95, lift: 0.2, len: [1.5, 2.9], rOf: 0.55, r1: 0.014, segs: 3, sides: 3, strength: 0.12, wander: 0.3, level: 2, wood: { a: '#3f2a1e', b: '#96684a' } },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'limb', t: 1, s: 1.15 }, { tag: 'limb', n: 2, t: [0.5, 0.9], jitter: 0.4, up: 0.3, s: 0.9 }, { tag: 'sub', t: 1 }, { tag: 'sub', t: 0.55, jitter: 0.25, s: 0.8, prob: 0.6 }, { tag: 'trunk', t: 1, s: 1.15 }, { tag: 'trunk', n: 2, t: [0.9, 0.98], ring: [0.5, 1.0], s: 0.9 }], apart: 0.6,
-      r: [1.0, 1.5], count: 8, byRadius: 1.25, size: 2.0, spray: true, flat: 0.4, upBias: 0.35, cells: ['pine', 'pine2'], backing: false }] },
+    // (FLORA CONIFERS: the game's maker asked for the pines' crowns rebuilt as needles (his FL-9); every limb, side branch and the
+    // leader's top ends in tufts of short shoots, each shoot a bottle-brush of short blue-green needles on its own twig, the
+    // tufts turned up, sky between them. After TreeGen Studio's pine sprays (MIT): needles sit on real shoots, nothing floats)
+    foliage: [{ type: 'brush', on: [{ tag: 'limb', t: 1, s: 1.2, shoots: 5 }, { tag: 'limb', n: 3, t: [0.4, 0.9], s: 1.0 }, { tag: 'sub', t: 1, s: 1.15, shoots: 5 }, { tag: 'sub', t: 0.55, s: 0.9 }, { tag: 'sub', t: 0.3, s: 0.8, prob: 0.6 }, { tag: 'trunk', t: 1, s: 1.25, shoots: 5 }, { tag: 'trunk', n: 2, t: [0.9, 0.98], s: 1.0 }],
+      shoots: 4, len: [1.0, 1.4], spread: 0.75, up: 0.75, wide: 0.95, cross: 2, sink: 0.12, first: [0.04, 0.3], full: 0.35, cells: ['needlesShort'], mapCells: ['pine'] }] },
   // FIR, Mathwood's "pine" (FLORA NEW 1: the game's maker liked Mathwood's pine and asked for the library's to be like it,
   // and as dark): a tall narrow spire on a straight dark trunk bare at its foot; long thin limbs all the way up in loose
   // whorls, the low ones long and sloping down, shorter and rising toward the top; along each limb and its side twigs,
@@ -205,22 +208,27 @@ export const RECIPES = [
     // (rings of long drooping branch sprays, four or five to a ring, far apart, so sky and the trunk show between them;
     // only the very top is a dense spire)
     foliage: [{ type: 'tiers', y0: 5.0, top: 21.8, reach: 5.8, per: 5, step: [0.62, 0.9], stop: 0.6, gaps: 0.12, pitch: [-0.22, 0.3], droop: 1.15, wide: 0.85, curtain: false, cells: ['spruce', 'spruce2'], coreCell: 'spruceTop', cores: [[16.5, 22.0, 2.0, 2, 1], [7.0, 17.5, 2.6, 2, 0.35]] }] },
-  { id: 'ponderosa', label: 'Ponderosa pine', family: 'Conifers', height: 24,
-    // (measured, open-grown) tall and straight, big orange-brown plates of bark with dark cracks, the trunk bare for nearly
-    // half its height with a few dead stubs; a broad rounded crown of long limbs, at every branch end a rounded bunch of
-    // long needles in bundles of three, sky between the bunches
-    crown: { c: [0, 17.2, 0], r: [7.6, 7.4, 7.6], outer: 0.45 },
-    wood: { bark: 'plates', a: '#251611', b: '#814d3f' },
-    leaf: { a: '#273f2a', b: '#62803f', c: '#4a3626' },
-    light: { lump: 0.2, mix: 0.35, dark: 0.7 },
+  // PONDEROSA PINE, rebuilt (FLORA CONIFERS) to the game's maker's illustration (reference/flora/ponderosa_his): a tall straight
+  // trunk bare for nearly half its height, in big orange plates of bark; open, uneven tiers of limbs that leave the trunk a
+  // little below level and turn up at their ends, each ending in long needle tufts; a rounded top. The old crown (spray
+  // cards of curled boughs) is kept as its own tree, the round-crowned tree, as the game's maker suggested.
+  { id: 'ponderosa', label: 'Ponderosa pine', family: 'Conifers', height: 26, quality: { potato: 660, normal: 2750 }, youngReach: 0.7,
+    crown: { c: [0, 17.6, 0], r: [7.4, 8.4, 7.4], outer: 0.5 },
+    wood: { bark: 'plates', a: '#2e1a12', b: '#b4703f' },
+    leaf: { a: '#1d3a22', b: '#6e9440', c: '#5a3a26' },
+    light: { lump: 0.25, mix: 0.35, dark: 0.75 },
     axes: [
-      { tag: 'trunk', len: 23, r0: 0.62, r1: 0.09, flare: 1.6, segs: 10, strength: 0.4, wander: 0.025, lean: [0, 0.03] },
-      { tag: 'stub', on: 'trunk', n: 6, place: 'random', arrange: 'random', t: [0.22, 0.42], el: [-0.2, 0.2], len: [0.3, 0.8], r0: 0.05, r1: 0.012, segs: 2, strength: 0.0, wander: 0.2, level: 2, at: 0.6, bare: true, wood: { bark: 'fibre', a: '#3a332c', b: '#6e665c' } },
-      { tag: 'limb', on: 'trunk', n: 24, place: 'random', t: [0.46, 0.975], young: 0.4, el: [-0.22, 0.12], elRamp: [0, 0.75, 2], len: [5.6, 7.4], lenProfile: [0.85, 1, 0.97, 0.86, 0.72, 0.55, 0.36, 0.2], r0: 0.16, r1: 0.045, segs: 5, sides: 4, strength: 0.07, wander: 0.3, level: 1, wood: { a: '#30241c', b: '#74523a' } },
-      { tag: 'sub', on: 'limb', n: 3, place: 'random', t: [0.45, 1.0], spread: 0.9, lift: 0.4, len: [1.6, 3.0], rOf: 0.6, r1: 0.02, segs: 2, sides: 3, strength: 0.25, wander: 0.25, level: 2, wood: { a: '#30241c', b: '#74523a' } },
+      { tag: 'trunk', len: 25.5, r0: 0.5, r1: 0.06, flare: 1.5, segs: 10, strength: 0.4, wander: 0.02, lean: [0, 0.03] },
+      { tag: 'stub', on: 'trunk', n: 6, place: 'random', arrange: 'random', t: [0.2, 0.4], el: [-0.2, 0.2], len: [0.3, 0.8], r0: 0.05, r1: 0.012, segs: 2, strength: 0.0, wander: 0.2, level: 2, at: 0.6, bare: true, wood: { bark: 'fibre', a: '#3a332c', b: '#6e665c' } },
+      // (the limbs in loose whorls, four or so to a tier, a tier every metre or two: below level at their foot, their ends
+      // turning up; long low down, short toward the rounded top)
+      { tag: 'limb', on: 'trunk', n: 28, arrange: 'whorl', per: 3, tJitter: 0.6, azJitter: 0.9, t: [0.4, 0.985], young: 0.4, el: [-0.3, 0.0], elRamp: [0, 0.75, 2], len: [5.6, 8.0], lenProfile: [0.9, 1, 1, 0.92, 0.8, 0.64, 0.46, 0.28], r0: 0.11, r1: 0.03, segs: 5, sides: 4, strength: 0.11, wander: 0.18, level: 1, wood: { a: '#3a2418', b: '#8a5a3a' } },
+      { tag: 'sub', on: 'limb', n: 4, place: 'random', t: [0.3, 1.0], spread: 0.75, lift: 0.4, len: [0.9, 1.9], rOf: 0.6, r1: 0.015, segs: 2, sides: 3, strength: 0.3, wander: 0.2, level: 2, wood: { a: '#3a2418', b: '#8a5a3a' } },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'limb', t: 1, s: 1.15 }, { tag: 'limb', t: [0.6, 0.85], jitter: 0.3, up: 0.3, s: 0.9 }, { tag: 'sub', t: 1 }, { tag: 'trunk', t: 1, s: 1.15 }, { tag: 'trunk', t: 0.95, ring: [0.5, 1.0], s: 0.9 }], apart: 0.8,
-      r: [0.85, 1.25], count: 5, byRadius: 1.05, size: 2.1, spray: true, flat: 0.6, upBias: 0.55, cells: ['ponderosa'], backing: false }] },
+    // (every limb and side branch ends in a bunch of upturned shoots, each an open foxtail of long needles in threes
+    // (the `needles` picture: three shoots off a twig), so a tier reads as rounded pads of tufts with sky between)
+    foliage: [{ type: 'brush', on: [{ tag: 'sub', t: 1 }, { tag: 'limb', t: 1, s: 1.25, shoots: 5 }, { tag: 'limb', n: 2, t: [0.45, 0.85], s: 1.0 }, { tag: 'trunk', t: 1, s: 1.3, shoots: 5 }],
+      shoots: 4, len: [1.5, 2.0], spread: 0.4, up: 0.95, wide: 0.9, full: 0.35, cross: 2, sink: 0.15, first: [0.04, 0.3], cells: ['needles'], mapCells: ['ponderosa'] }] },
   { id: 'juniper', label: 'Rocky Mountain juniper', family: 'Conifers', height: 4.6,
     // a dense ragged egg of cord-like scale leaves down nearly to the ground, shreddy red-brown bark glimpsed at the foot
     crown: { c: [0, 2.45, 0], r: [1.5, 2.35, 1.5], outer: 0.75 },
@@ -236,6 +244,88 @@ export const RECIPES = [
       { type: 'clumps', on: [{ tag: 'trunk', t: 1, up: 0.5 }], r: 0.3, count: 6, size: 0.5, aspect: 1.5, upright: true, flat: 1.8, cells: ['scale'], backing: false },
       { type: 'heart', n: 8, cell: 'scale', w: 0.9, h: 0.8, ao: 0.5 },
     ] },
+  // ---------------------------------------------------------------- more conifers (FLORA CONIFERS, from the game's maker's Plant list)
+  // GIANT SEQUOIA: a huge red-brown trunk, fluted and buttressed at its foot, bare for a third of its height; short limbs
+  // high up that droop and turn up at their ends, a few heavy elbowed ones; dense rounded clumps of cord-like scale
+  // foliage, a narrow spire when young, rounder when old
+  { id: 'sequoia', label: 'Giant sequoia', family: 'Conifers', height: 44, girth: 1.8, youngReach: 0.8, quality: { potato: 640 },
+    crown: { c: [0, 29, 0], r: [7.0, 15.0, 7.0], outer: 0.6 },
+    wood: { bark: 'oak', a: '#4a1e12', b: '#b4643c' },
+    leaf: { a: '#24401e', b: '#88a258', c: '#5a3a26' },
+    light: { lump: 0.18, mix: 0.4, dark: 0.75 },
+    axes: [
+      { tag: 'trunk', len: 43, r0: 2.3, r1: 0.14, flare: 1.7, flareH: 7, segs: 12, strength: 0.4, wander: 0.012, ribs: 12, ribDepth: 0.07, roots: 6, sides: 14 },
+      { tag: 'limb', on: 'trunk', n: 40, place: 'random', t: [0.36, 0.985], young: 0.08, el: [-0.55, -0.2], elRamp: [0, 0.75, 1.6], len: [4.2, 6.0], lenProfile: [0.8, 1, 1, 0.95, 0.85, 0.68, 0.48, 0.26], r0: 0.16, r1: 0.04, segs: 4, sides: 4, strength: 0.16, wander: 0.18, level: 1, wood: { a: '#4a2418', b: '#9a5a3a' } },
+      { tag: 'limb', on: 'trunk', n: 3, place: 'random', t: [0.45, 0.7], el: [-0.1, 0.25], len: [5.0, 6.5], r0: 0.38, r1: 0.08, segs: 5, sides: 5, strength: 0.18, elbow: 0.45, wander: 0.15, level: 1, keep: true, wood: { a: '#4a2418', b: '#9a5a3a' } },
+      { tag: 'sub', on: 'limb', n: 3, place: 'random', t: [0.35, 1.0], spread: 0.8, lift: 0.4, len: [1.0, 1.9], rOf: 0.55, r1: 0.015, segs: 2, sides: 3, strength: 0.25, wander: 0.2, level: 2, wood: { a: '#4a2418', b: '#9a5a3a' } },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'limb', t: 1, s: 1.2 }, { tag: 'limb', t: 0.6, s: 0.9, prob: 0.7 }, { tag: 'sub', t: 1 }, { tag: 'trunk', t: 1, s: 1.4 }, { tag: 'trunk', n: 3, t: [0.9, 0.98], s: 1.1 }], apart: 0.9,
+      r: [0.9, 1.3], count: 7, byRadius: 1.1, size: 1.7, flat: 0.8, upBias: 0.15, full: 0.3, cells: ['sequoia'], backCell: 'sequoia', backSize: 1.6, backAo: 0.45 }] },
+  // ITALIAN CYPRESS: a narrow dark-green column four or five times as tall as wide, dense to the ground, pointed at the
+  // top; its branches all turn straight up beside the trunk, so nothing shows but fine scale-leaf sprays
+  { id: 'cypress', label: 'Italian cypress', family: 'Conifers', height: 16,
+    crown: { c: [0, 8.2, 0], r: [1.3, 8.0, 1.3], outer: 0.8 },
+    wood: { bark: 'fibre', a: '#2e2620', b: '#7a6e62' },
+    leaf: { a: '#162e1a', b: '#557a40', c: '#2e2418' },
+    light: { lump: 0.1, mix: 0.4, dark: 0.7 },
+    axes: [
+      { tag: 'trunk', len: 15.2, r0: 0.22, r1: 0.03, flare: 1.4, segs: 8, strength: 0.4, wander: 0.01 },
+      { tag: 'limb', on: 'trunk', n: 30, t: [0.05, 0.94], el: [1.05, 1.35], len: [1.2, 2.4], lenRamp: [1, 0.45], r0: 0.035, r1: 0.008, segs: 3, strength: 0.3, wander: 0.1, level: 2 },
+    ],
+    foliage: [
+      { type: 'clumps', column: { n: 130, y: [0.7, 15.9], profile: [0.62, 0.86, 0.97, 1, 0.97, 0.88, 0.74, 0.56, 0.37, 0.18, 0.04], radius: 1.25, reach: [0.25, 0.6], rBy: [0.44, 0.28, 0.5], lumps: 0.05 }, count: 8, size: 0.62, aspect: 1.5, upright: true, flat: 1.45, cells: ['cypress'], backCell: 'cypress', backAo: 0.4 },
+      { type: 'clumps', on: [{ tag: 'trunk', t: 1, up: 0.1 }], r: 0.12, count: 3, size: 0.4, aspect: 2.2, upright: true, flat: 1.8, cells: ['cypress'], backing: false },
+      { type: 'heart', n: 18, cell: 'cypress', w: 0.8, h: 0.3, ao: 0.55 },          // (short heart cards: a tall one, leaning, stood out of the narrow column as a dark sliver)
+    ] },
+  // CEDAR OF LEBANON: a massive trunk and great level limbs in wide flat tiers, the crown broader than tall when old, its
+  // top flat; the needles in tufts on short spurs, so each tier is a flat blue-green plate seen from the side as a shelf
+  // (its foliage is the spruce's needle sprays laid flat: a picture of its own, a spray with leafy edges, read as oak or holly)
+  { id: 'cedar', label: 'Cedar of Lebanon', family: 'Conifers', height: 24, youngReach: 0.75, quality: { potato: 640 }, floor: { cards: 0.07 },
+    crown: { c: [0, 13, 0], r: [8.5, 10.5, 8.5], outer: 0.5 },
+    wood: { bark: 'plates', a: '#2a2622', b: '#6e665e' },
+    leaf: { a: '#30503e', b: '#8aaa8c', c: '#3a2e24' },
+    light: { lump: 0.25, mix: 0.4, dark: 0.75 },
+    axes: [
+      { tag: 'trunk', len: 23, r0: 0.8, r1: 0.06, flare: 1.8, segs: 9, strength: 0.3, wander: 0.04, lean: [0, 0.05] },
+      { tag: 'limb', on: 'trunk', n: 18, arrange: 'whorl', per: 3, tJitter: 0.35, azJitter: 0.7, t: [0.12, 0.97], young: 0.2, el: [-0.04, 0.1], len: [8.0, 10.0], lenProfile: [1, 0.92, 0.8, 0.66, 0.5, 0.36, 0.22, 0.1], r0: 0.28, r1: 0.05, segs: 4, sides: 4, strength: 0.02, wander: 0.14, sag: [0.05, 0.15], level: 1, keep: true, wood: { a: '#2e2824', b: '#6a6058' } },
+      { tag: 'sub', on: 'limb', n: 6, even: true, t: [0.2, 1.0], spread: 0.7, lift: 0.05, len: [1.6, 3.0], rOf: 0.5, r1: 0.012, segs: 2, sides: 3, strength: 0.02, wander: 0.15, level: 2, wood: { a: '#2e2824', b: '#6a6058' } },
+    ],
+    // (plates: flat lumps of cards turned up, so a tier is a level shelf from the side and a mat from above)
+    foliage: [{ type: 'clumps', on: [{ tag: 'limb', t: 1, s: 1.2 }, { tag: 'limb', n: 3, t: [0.3, 0.9], s: 1.0 }, { tag: 'sub', t: 1 }, { tag: 'sub', t: 0.5, s: 0.85, prob: 0.6 }, { tag: 'trunk', t: 1, s: 0.7 }], apart: 1.0,
+      r: [1.2, 1.7], count: 7, byRadius: 1.3, size: 1.9, flat: 0.16, upBias: 2.5, turn: 0.35, full: 0.35, cells: ['spruce', 'spruce2'], backCell: 'spruce', backSize: 1.1, backAo: 0.55 }] },
+  // PINYON PINE: a short, round desert pine, often several trunks from the ground, crooked grey-brown limbs low down and a
+  // dense dark-green crown of short stiff needles to near the ground
+  { id: 'pinyon', label: 'Pinyon pine', family: 'Conifers', height: 6.5, girth: 1.6, youngReach: 0.85,
+    crown: { c: [0, 3.3, 0], r: [3.8, 2.8, 3.8], outer: 0.6 },
+    wood: { bark: 'plates', a: '#3e2e22', b: '#8a6c52' },
+    leaf: { a: '#1c3020', b: '#5e7848', c: '#4a3626' },
+    light: { lump: 0.22, mix: 0.4, dark: 0.75 },
+    axes: [
+      { tag: 'stem', n: [2, 3], ring: 0.2, out: [0.3, 0.6], len: [3.4, 4.6], r0: [0.2, 0.28], r1: 0.04, segs: 6, strength: 0.08, wander: 0.42, level: 0, keep: true, at: 0, flare: 1.4 },
+      { tag: 'limb', on: 'stem', n: 8, place: 'random', t: [0.15, 1.0], young: 0.3, el: [-0.1, 0.4], len: [2.2, 3.4], lenRamp: [1, 0.5], r0: 0.06, r1: 0.014, segs: 4, sides: 4, strength: 0.15, wander: 0.3, level: 1 },
+      { tag: 'sub', on: 'limb', n: 3, place: 'random', t: [0.35, 1.0], spread: 0.8, lift: 0.4, len: [0.5, 1.0], rOf: 0.6, r1: 0.008, segs: 2, sides: 3, strength: 0.25, wander: 0.25, level: 2 },
+    ],
+    foliage: [{ type: 'brush', on: [{ tag: 'sub', t: 1 }, { tag: 'sub', t: 0.5, s: 0.85, prob: 0.6 }, { tag: 'limb', t: 1, s: 1.15, shoots: 6 }, { tag: 'limb', n: 2, t: [0.4, 0.85], s: 0.95 }, { tag: 'stem', t: 1, s: 1.2, shoots: 6 }],
+      shoots: 5, len: [0.75, 1.0], spread: 0.85, up: 0.6, wide: 0.95, cross: 2, sink: 0.12, first: [0.04, 0.3], full: 0.35, cells: ['needlesShort'], mapCells: ['pine'] }] },
+  // EUROPEAN LARCH: a cone of level limbs on a straight trunk, their ends turning up and their side twigs hanging, each twig
+  // set with soft rosettes of short bright needles; gold in autumn, and then the needles fall (the only conifer here that
+  // loses them: `leaf.autumn.drop`, see inAutumn below)
+  { id: 'larch', label: 'European larch', family: 'Conifers', height: 24, quality: { potato: 640, normal: 2700, gaming: 6400 }, floor: { strands: 0.12 },          // (its many strands held to what a broadleaf tree costs)
+    crown: { c: [0, 12.5, 0], r: [7.0, 11.0, 7.0], outer: 0.6 },
+    wood: { bark: 'plates', a: '#3a2218', b: '#8e5c44' },
+    leaf: { a: '#3a6a24', b: '#b0d060', c: '#5a3a26', autumn: { turn: 0.5, a: '#b8720e', b: '#f8c838', drop: [0.55, 1] } },
+    light: { lump: 0.15, mix: 0.4, dark: 0.7 },
+    wind: { sway: 1, flutter: 0, beat: 1.4 },
+    axes: [
+      { tag: 'trunk', len: 23.5, r0: 0.4, r1: 0.03, flare: 1.5, segs: 10, strength: 0.4, wander: 0.03 },
+      { tag: 'limb', on: 'trunk', n: 32, place: 'random', t: [0.16, 0.985], young: 0.4, el: [-0.4, -0.05], elRamp: [0, 0.8, 1.5], len: [5.6, 7.4], lenProfile: [1, 0.97, 0.9, 0.78, 0.64, 0.48, 0.32, 0.16], r0: 0.07, r1: 0.015, segs: 4, sides: 4, strength: 0.12, wander: 0.2, level: 1, wood: { a: '#3a2a20', b: '#7a6050' } },
+      { tag: 'sub', on: 'limb', n: 3, place: 'random', t: [0.3, 0.9], spread: 0.8, lift: 0.25, len: [1.0, 2.0], rOf: 0.55, r1: 0.008, segs: 2, sides: 3, strength: 0.2, wander: 0.2, level: 2, wood: { a: '#3a2a20', b: '#7a6050' } },
+      // (the hanging twigs, from along the limbs and their side branches, each set with its rosettes of soft needles)
+      { tag: 'drip', on: 'limb', n: 8, even: true, t: [0.1, 1.02], spread: 0.35, lift: 0, pull: 'down', strength: 0.7, len: [1.4, 2.6], clear: 0.5, r0: 0.006, r1: 0.002, segs: 3, wander: 0.05, level: 3, at: 0.02, full: 0.45, min: 2, hang: true, tube: false, bend: 0.7, swing: 1.6 },
+      { tag: 'drip', on: 'sub', n: 4, even: true, t: [0.2, 1.05], spread: 0.35, lift: 0, pull: 'down', strength: 0.7, len: [1.0, 1.8], clear: 0.5, r0: 0.005, r1: 0.002, segs: 3, wander: 0.05, level: 3, at: 0.15, full: 0.6, hang: true, tube: false, bend: 0.7, swing: 1.6 },
+    ],
+    map: { stars: { droop: 1.0, droopTop: 1.8 } },          // (far off, its soft cone as folded star tiers, as a fir's: its short strands, a few and wide, left it a bare pole)
+    foliage: [{ type: 'strands', on: 'drip', cell: 'larch', width: [1.2, 1.6], turn: 0.8 }] },
   // ---------------------------------------------------------------- palms, ferns and cycads
   { id: 'cycad', label: 'Sago cycad', family: 'Palms, ferns and cycads', height: 1.9, seedling: 0.3, trunkLate: [0.15, 0.6],
     // a stout barrel armoured with a spiral of old leaf bases, a rosette of stiff comb-like fronds, the young ones upright
@@ -483,16 +573,20 @@ export const RECIPES = [
     foliage: [{ type: 'cross', n: 3, cells: ['tuftBunch'], w: [0.5, 0.58], h: [0.4, 0.48], lean: [0.06, 0.16], sink: 0.11, root: 0.3, collar: 4}] },
   // SNOWBERRY, Mathwood's "sprig shrub": a low thicket of thin arching red-brown stems from one root, small round
   // blue-green leaves in pairs all along them, tiny pink bells at the twig ends, then bunches of white berries
-  { id: 'snowberry', label: 'Snowberry (sprig shrub)', family: 'Shrubs', height: 1.0, seedling: 0.15,
+  { id: 'snowberry', label: 'Snowberry (sprig shrub)', family: 'Shrubs', height: 1.0, seedling: 0.15, quality: { potato: 640 }, floor: { cards: 0.05, leaves: 0.0 },          // (FLORA CONIFERS: its new leaves mostly left out at Potato, where a clump reads for them)
     crown: { c: [0, 0.55, 0], r: [0.62, 0.45, 0.62] },
-    wood: { bark: 'fibre', a: '#4a3428', b: '#8a6a52' }, leaf: { a: '#34523a', b: '#7a9a6a', c: TWIG },
+    wood: { bark: 'fibre', a: '#4a3428', b: '#8a6a52' }, leaf: { a: '#365a2c', b: '#88b064', c: TWIG },
     wind: { sway: 1, flutter: 0.6 },
     axes: [
       { tag: 'stem', n: 10, ring: 0.1, out: [0.35, 0.95], len: [0.72, 1.05], r0: [0.006, 0.009], r1: 0.003, segs: 4, strength: 0.06, wander: 0.15, sag: [0.08, 0.2], level: 1, keep: true, at: 0, flare: 1.1, sides: 4 },
       { tag: 'twig', on: 'stem', n: 4, even: true, t: [0.12, 1.0], spread: 0.8, lift: 0.3, len: [0.13, 0.26], rOf: 0.6, r1: 0.0015, segs: 2, strength: 0.08, wander: 0.2, level: 2, sides: 3 },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.55, s: 0.9 }, { tag: 'stem', t: 0.25, s: 0.8 }], apart: 0.07, r: [0.07, 0.11], count: 4, size: 0.13, flat: 0.8, cells: ['bush', 'bush'], backSize: 1.6, backAo: 0.45, youngLeaf: false }],          // (its leaves are along its stems already: a young one needs no extra leaf masses along them)
-    flowers: { flower: 'snowberry', on: ['twig', 'stem'], share: 0.8, as: 'cloud', along: 2, gap: 0.3, count: 3, puff: 0.03, card: 0.06, fruit: { a: '#d4d4cc', b: '#fbfbf6', card: 0.07, count: 2 } } },          // (FLORA NEW 1 critic: bunches big enough to read)
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'twig', t: 0.5, s: 0.8 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.7, s: 0.9 }, { tag: 'stem', t: 0.4, s: 0.85 }, { tag: 'stem', t: 0.15, s: 0.75 }], apart: 0.06, r: [0.07, 0.11], count: 4, size: 0.13, flat: 0.8, cells: ['bush', 'bush'], backSize: 1.6, backAo: 0.45, youngLeaf: false },
+      // (FLORA CONIFERS: the game's maker found some branches "a bit naked": its small oval leaves in pairs all along its twigs
+      // and the upper stems too, as the real shrub has them, so no stretch of stem stands bare)
+      { type: 'leaves', on: 'twig', n: [4, 6], t: [0.15, 0.95], arrange: 'opposite', cells: ['sprouts'], sub: [1 / 6, 0, 2 / 6, 1], size: [0.035, 0.05], aspect: 0.62, el: [0.35, 0.8], droop: 0.25 },
+      { type: 'leaves', on: 'stem', n: [10, 14], t: [0.08, 0.98], arrange: 'opposite', cells: ['sprouts'], sub: [1 / 6, 0, 2 / 6, 1], size: [0.035, 0.05], aspect: 0.62, el: [0.35, 0.8], droop: 0.25 }],          // (its leaves are along its stems already: a young one needs no extra leaf masses along them)
+    flowers: { flower: 'snowberry', on: ['twig', 'stem'], share: 0.8, as: 'cloud', along: 2, gap: 0.3, count: 3, puff: 0.03, card: 0.06, fruit: { a: '#c8ccc4', b: '#fbfbf6', card: 0.1, count: 3, cell: 'berries' } } },          // (FLORA NEW 1 critic: bunches big enough to read)
   // WEEPING WILLOW: a short stout trunk forking into many great limbs that rise and arch out, and from all of them, along
   // their length and from the twigs off them, long thin strands hanging straight down nearly to the ground, a curtain of
   // narrow yellow-green leaves (WILLOW, after TreeGen Studio's willow (MIT): every leaf hangs on a strand, every strand on a
@@ -525,6 +619,23 @@ export const RECIPES = [
   { id: 'cottonwood', label: 'Cottonwood', family: 'Broadleaf trees', height: 21, sprout: { col: 3, len: 0.065 },
     ...oakLike({ cy: 14.0, r: [11.0, 6.0, 11.0], fork: 5.5, t0: 0.62, t1: 0.5, flare: 2.0, limbs: 4, el: [0.4, 0.8], len: [9.5, 12.0], risers: 2, riseEl: [1.0, 1.25], riseLen: [8.0, 10.0], leader: 7.0, up: 0.08, crook: 0.24, sub: [3.0, 4.6], rk: 1.25, size: 1.15, apart: 1.25,
       cells: ['poplar', 'poplar', 'beech'], barkA: '#3e3a36', barkB: '#8e877e', a: '#46682a', b: '#a2c058', autumn: { a: L(0.3, 0.2, 0.01), b: L(0.62, 0.48, 0.03) } }) },
+  // THE ROUND-CROWNED TREE (FLORA CONIFERS): the ponderosa's old crown kept as a broadleaf, as the game's maker suggested
+  // ("the current model looks more irregular and curled, which could be good for certain types of trees (deciduous)"):
+  // the same limbs, side branches and bursts of curled boughs, now of broad five-lobed leaves (a maple's), on a short broad
+  // trunk; a rounded, uneven crown with sky through it, the limbs showing between the bursts
+  { id: 'roundCrown', label: 'Round-crowned tree (maple)', family: 'Broadleaf trees', height: 16, sprout: { col: 4, len: 0.07 }, quality: { potato: 560 },
+    crown: { c: [0, 9.0, 0], r: [8.0, 5.4, 8.0], outer: 0.45 },
+    wood: { bark: 'oak', a: '#2a2622', b: '#6a625a' },
+    leaf: { a: '#2a4c1e', b: '#80aa44', c: TWIG, autumn: { turn: 0.7, a: '#c88a12', b: '#ffdc48' } },
+    light: { lump: 0.2, mix: 0.35, dark: 0.7 },
+    axes: [
+      { tag: 'trunk', len: 11.5, r0: 0.66, r1: 0.12, flare: 1.8, segs: 8, strength: 0.3, wander: 0.05, lean: [0, 0.05] },
+      { tag: 'limb', on: 'trunk', n: 4, place: 'random', t: [0.24, 0.32], el: [0.4, 0.7], len: [7.0, 8.5], r0: 0.3, r1: 0.06, segs: 5, sides: 5, strength: 0.12, wander: 0.2, level: 1, keep: true, at: 0.12 },          // (heavy limbs forking low off the trunk)
+      { tag: 'limb', on: 'trunk', n: 20, place: 'random', t: [0.36, 0.97], young: 0.4, el: [-0.1, 0.3], elRamp: [0, 0.6, 2], len: [5.6, 7.4], lenProfile: [1, 1, 0.97, 0.88, 0.76, 0.6, 0.42, 0.25], r0: 0.17, r1: 0.04, segs: 5, sides: 4, strength: 0.07, wander: 0.3, level: 1 },
+      { tag: 'sub', on: 'limb', n: 3, place: 'random', t: [0.45, 1.0], spread: 0.9, lift: 0.4, len: [1.4, 2.6], rOf: 0.6, r1: 0.02, segs: 2, sides: 3, strength: 0.25, wander: 0.25, level: 2 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'limb', t: 1, s: 1.15 }, { tag: 'limb', t: [0.6, 0.85], jitter: 0.3, up: 0.3, s: 0.9 }, { tag: 'sub', t: 1 }, { tag: 'trunk', t: 1, s: 1.15 }, { tag: 'trunk', t: 0.95, ring: [0.5, 1.0], s: 0.9 }], apart: 0.75,
+      r: [0.8, 1.15], count: 7, byRadius: 1.0, size: 2.0, spray: true, flat: 0.6, upBias: 0.55, cells: ['leafBough'], backing: false }] },
   // FLORA MAKER: three new flowers and two plants for another world, from settings alone (flower.js FLOWERS: tulip,
   // tulipYellow, shastaDaisy, fieldPoppy, flytrap, moonbell; each plant the `herb` rule's settings)
   herb({ id: 'tulip', label: 'Tulips', quality: { potato: 48 }, height: 0.48, leaf: { a: '#4a6a52', b: '#9ab49a', c: '#4a5a3a' }, stalks: 5, ring: 0.05, out: [0, 0.18], stalk: [0.38, 0.46], r0: 0.0035, strength: 0.4, wander: 0.04, cell: 'strap', leaves: 6, size: [0.24, 0.3], aspect: 0.24, el: [0.75, 1.35], droop: 0.22, flower: 'tulip' }),
@@ -568,9 +679,19 @@ for (const r of RECIPES) if (MEASURED[r.id]) r.leaf = { ...r.leaf, ...MEASURED[r
 // measuring rig wrote them.
 const DARKER = {
   spruce: { a: '#132a16', b: '#41702e' },
-  scotsPine: { a: '#163024', b: '#557446' },
-  ponderosa: { a: '#1a3424', b: '#608442' },
+  scotsPine: { a: '#1e3426', b: '#6a8460' },          // (FLORA CONIFERS)          // (FLORA CONIFERS: blue-green, as the game's maker's list has it, beside the ponderosa's yellower green)
+  ponderosa: { a: '#182a1a', b: '#5e7440' },
 };
 for (const r of RECIPES) if (DARKER[r.id]) r.leaf = { ...r.leaf, ...DARKER[r.id], mute: 0 };
 export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
+// AUTUMN (FLORA CONIFERS): a plant in its autumn, `season` 0 (summer) .. 1 (late autumn): its leaves turned toward its autumn
+// colours (`leaf.autumn.a`, `.b`), and, for a plant whose `leaf.autumn.drop` is [from, to], its leaves or needles falling
+// over that span of the season (growPlant's `leafDrop`: the larch, the one conifer here that loses its needles; bare by 1).
+// Plants with no autumn colours come back as they are.
+export function inAutumn(recipe, season) {
+  const au = recipe.leaf && recipe.leaf.autumn; if (!au || !(season > 0)) return recipe;
+  const hex = (c) => (Array.isArray(c) ? c : [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))), mix = (a, b, t) => { const p = hex(a), q = hex(b); return p.map((v, i) => Math.round(v + (q[i] - v) * t)); };
+  const t = Math.min(1, season / (au.turn ?? 1)), drop = au.drop ? Math.max(0, Math.min(1, (t - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0;
+  return { ...recipe, leaf: { ...recipe.leaf, a: mix(recipe.leaf.a, au.a, t), b: mix(recipe.leaf.b, au.b, t) }, leafDrop: au.drop ? Math.max(0, Math.min(1, (Math.min(1, season) - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0 };          // (`turn`: the season by which its colours have fully turned, 1 if not given; the fall goes by the season itself)
+}
 export const FAMILIES = [...new Set(RECIPES.map((r) => r.family))];

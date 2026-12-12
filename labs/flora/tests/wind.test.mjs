@@ -127,3 +127,17 @@ test('leaves turn with their neighbours (WILLOW): a leaf\'s moment in its turn i
   assert.ok(/dot\(cw\.xz, uWind\.xy\)/.test(fl), 'the turn\'s moment follows the place along the wind');
   assert.ok(!/fract\(wind\.z/.test(fl), 'no beat of its own for each leaf');
 });
+
+test('a larch (FLORA CONIFERS): its hanging twigs hang from wood that is drawn at every detail and age, swing more at the tip than the top, and fall in late autumn', async () => {
+  const { strandCheck } = await import('../lib/grow.js'); const { inAutumn } = await import('../lib/recipes.js');
+  const r = RECIPE.larch;
+  for (const d of [0, 0.1, 0.42, 1]) for (const g of [0.3, 0.6, 1]) {          // (its hanging twigs come from about a quarter grown; before that its shoots carry its first needle tufts)
+    const c = strandCheck(r, d, 1, g);
+    assert.ok(c.strands > 0, `larch ${d} at ${g}: no strands`);
+    assert.equal(c.floating, 0, `larch ${d} at ${g}: ${c.floating} strands hang from wood that is not drawn`);
+    assert.equal(c.swingsMoreAtTop, 0, `larch ${d} at ${g}: ${c.swingsMoreAtTop} strands swing as much at the top as the tip`);
+    assert.deepEqual(c.cells, ['larch']);
+  }
+  const n = (s) => strandCheck(inAutumn(r, s), 'normal').strands, summer = n(0), late = n(0.8), bare = n(1);
+  assert.ok(late < summer * 0.7 && late > 0, `half way through its fall: ${late} of ${summer}`); assert.equal(bare, 0, 'bare when the autumn is over');
+});
