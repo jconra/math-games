@@ -19,7 +19,7 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 import { makeMenus } from '../ecosystem-rt/windows.js?v=10';
 import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=10';
 import { makeCamera } from './orbit.js?v=1';
-import { KINDS, GROUPS, CLIP_NAMES, SHARED_CLIPS, allModels } from './kinds.js?v=1';
+import { KINDS, GROUPS, CLIP_NAMES, SHARED_CLIPS, allModels } from './kinds.js?v=2';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -129,7 +129,11 @@ function load(file, url) {
 const boxOf = (file, M) => (INFO[file].box ? new THREE.Box3(new THREE.Vector3(...INFO[file].box.slice(0, 3)), new THREE.Vector3(...INFO[file].box.slice(3))) : M.box);
 // how much to scale a model so it is its real size: its length (the model faces +z), wingspan (x) or height (y)
 function scaleOf(file, box) {
-  const [m, how] = FILES.get(file).size, s = box.getSize(new THREE.Vector3());
+  const [m, how, tall] = FILES.get(file).size, s = box.getSize(new THREE.Vector3());
+  // (a real length and a real height: the models are drawn chunkier than the animals were (short tails, big heads, held
+  // high), so grown to the real length they stood far too tall, as the game's maker saw: "The Utah raptor and dilophosaurus
+  // look huge". Grown by the middle way between the two, the model is off by the same share in length and in height.)
+  if (how === 'len' && tall) return Math.sqrt((m / s.z) * (tall / s.y));
   return m / (how === 'span' ? s.x : how === 'tall' ? s.y : s.z);
 }
 // one animal: the model's copy, set on the ground at its real size, centred, with its own mixer
@@ -201,6 +205,7 @@ builders.animal = (body) => {
     facts.replaceChildren();
     const [m, how] = F.size;
     dd(facts, how === 'span' ? 'Wings' : how === 'tall' ? 'Standing' : 'Length', m1(m) + ' ' + sizeWords(how) + (K.baby ? ' (a young one; size picked)' : ''));
+    if (F.size[2]) dd(facts, 'Head height', m1(F.size[2]) + ' (the real animal)', 'How high its head was, standing as it usually did. The model is drawn chunkier than the real animal, so it is grown to the middle way between the real length and this height: the bar and pole round it show what the model comes to.');
     if (A) {
       if (how !== 'len') dd(facts, 'Length', m1(A.len) + ' nose to tail, as it stands', 'Front to back as the model stands.');
       dd(facts, 'Height', m1(A.tall) + ' as it stands in the model', 'From the ground to its highest point (head, back, crest or wing tip) in the model\'s own standing pose.');
