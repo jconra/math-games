@@ -180,10 +180,10 @@ test('the land reader: the island as pieces of ground at its own heights, with w
   // (coarser steps for far off: fewer triangles, same corners)
   const c4 = chunkArrays(L, 7, 8, 4, C, F); assert.ok(c4.tris < a.tris / 8); assert.equal(c4.pos[0], a.pos[0]); assert.equal(c4.pos[2], a.pos[2]);
   for (let i = 0; i < a.col.length; i++) assert.ok(a.col[i] >= 0 && a.col[i] <= 1.2);
-  // (the rivers and lakes: a surface over the water cells and one cell round them, every water cell's corners at a water level)
+  // (the rivers and lakes: a sheet over the water cells and one cell round them, its corners at the cells' middles)
   const w = waterArrays(L), wet = L.header.counts.cells.river + L.header.counts.cells.lake;
   assert.ok(w.cells > wet * 0.95 && w.cells <= wet, w.cells + ' water cells of ' + wet);
-  assert.ok(w.tris > wet * 2 && w.tris < wet * 6, w.tris + ' triangles');
+  assert.ok(w.tris > wet * 1.9 && w.tris < wet * 6, w.tris + ' triangles');
   for (let v = 1; v < w.pos.length; v += 3) assert.ok(isFinite(w.pos[v]) && w.pos[v] > -50 && w.pos[v] < 900);
   // (trees by kind near a point, all within reach)
   const T = treesNear(L, 0, 0, 300); let nT = 0;

@@ -137,7 +137,7 @@ void main() {
 }`;
 const GLOW_FS = /* glsl */`
 varying vec2 vUv; varying vec3 vCol;
-void main() { float d = length(vUv - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 2.2) * 0.75; if (a < 0.01) discard; gl_FragColor = vec4(vCol * a, a); }`;
+void main() { float d = length(vUv - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 1.6) * 1.1 + smoothstep(0.62, 0.55, d) * smoothstep(0.42, 0.5, d) * 0.6; if (a < 0.01) discard; gl_FragColor = vec4(vCol * a, a); }`;
 export function makeMarks(cap = 400) {
   const ringGeo = new THREE.RingGeometry(0.88, 1, 48); ringGeo.rotateX(-Math.PI / 2);
   const rings = new THREE.InstancedMesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, fog: false }), cap);

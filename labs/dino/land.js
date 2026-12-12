@@ -107,16 +107,17 @@ export function waterArrays(L) {
     let s = 0, m = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= n || b >= n) continue; const q = b * n + a; if (isW(q)) { s += W[q]; m++; } }
     if (m) lv[k] = s / m;
   }
-  const corner = new Int32Array((n + 1) * (n + 1)).fill(-1), pos = [], idx = [];
-  const cornerAt = (ci, cj) => {
-    const c = cj * (n + 1) + ci; if (corner[c] >= 0) return corner[c];
-    let s = 0, m = 0, sw = 0, mw = 0; for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= n || j >= n) continue; const k = j * n + i; if (isW(k)) { sw += W[k]; mw++; } if (isFinite(lv[k])) { s += lv[k]; m++; } }
-    corner[c] = pos.length / 3; pos.push(ci * cell - half, mw ? sw / mw : m ? s / m : 0, cj * cell - half); return corner[c];
-  };
+  // (the sheet's corners at the cells' middles, as the ground's are, so the two meet in a smooth shore: a water cell's
+  // corner at its water's level, a bank cell's a hand under its neighbours' water: the banks stand about 0.7 m over the
+  // water, so the shore falls about half way to the bank's middle, where the ground itself crosses the water)
+  const at = new Int32Array(n * n).fill(-1), pos = [], idx = [];
+  const vert = (i, j) => { const k = j * n + i; if (at[k] < 0) { at[k] = pos.length / 3; pos.push((i + 0.5) * cell - half, isW(k) ? W[k] : lv[k] - 0.15, (j + 0.5) * cell - half); } return at[k]; };
   let cells = 0;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const k = j * n + i; if (!isFinite(lv[k])) continue; if (isW(k)) cells++;
-    const a = cornerAt(i, j), b = cornerAt(i + 1, j), c = cornerAt(i, j + 1), d = cornerAt(i + 1, j + 1);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (isW(j * n + i)) cells++;
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+    const k = j * n + i, q = [k, k + 1, k + n, k + n + 1];
+    if (!q.every((c) => isFinite(lv[c])) || !q.some((c) => isW(c))) continue;
+    const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1);
     idx.push(a, c, b, b, c, d);
   }
   return { pos: new Float32Array(pos), index: new Uint32Array(idx), tris: idx.length / 3, cells };
