@@ -10,7 +10,7 @@ import { makeGPU } from './gpu.js';
 import { makePipeline, STAGES } from './pipeline.js?v=21';
 import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=29';
 import { makeMenus } from './windows.js';
-import { makeCamera } from './orbit.js?v=1';
+import { makeCamera } from './orbit.js?v=2';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
 import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=26';
 import { bakeLand } from './bake.js?v=2';
@@ -582,7 +582,7 @@ function groundAt(x, z) {
   return Math.max(h, sea) * S.view.exag;
 }
 const CAM = makeCamera({
-  canvas, cam, axes: 'gl', fov: () => 50 * Math.PI / 180, ground: groundAt, clear: 1.5, store: 'erosionlab.camera', menus, hint: document.querySelector('.el-hint'),
+  canvas, cam, axes: 'gl', fov: () => 50 * Math.PI / 180, ground: groundAt, clear: 1.5, follow: false, store: 'erosionlab.camera', menus, hint: document.querySelector('.el-hint'),
   near: () => Math.max(3, S.world * 0.0004), far: () => S.world * 2.5, reach: () => Math.max(S.world * 0.3, Math.hypot(cam.pos[0], cam.pos[1], cam.pos[2])), speed: () => S.world * 0.12,
   fly: { fast: 4, wheel: () => S.world * 0.0006, pinch: () => S.world * 0.0012, slide: () => S.world * 0.0004, look: 0.004, lookY: -1, level: true },
 });

@@ -124,3 +124,17 @@ test('from under the ground (flown into it), orbit finds the ground where the li
   assert.ok(C.dist > 1, 'not at the camera: ' + C.dist);
   assert.ok(C.target[2] < -60, 'past the ridge: ' + C.target);
 });
+
+test('follow false: zooming in and back out over bumpy land comes back to the same view (the Erosion Lab)', () => {
+  // (the game's maker, 2026-12-12: "can you make it so that the camera doesn't try to follow the terrain? when I zoom in and
+  // out it gets super bumpy". The old way kept every tilt the ground forced on it while zooming in, so zooming back out
+  // left the view looking down a different way each time.)
+  const bumps = (x, z) => 40 + 35 * Math.sin(x * 0.08) * Math.cos(z * 0.07);
+  for (const follow of [true, false]) {
+    const { canvas, cam, C } = rig({ ground: bumps, opts: { follow, far: 4000 } });
+    C.lookFrom([0, 120, 1500], [0, 40, 0]); const tilt0 = cam.pitch, y0 = cam.pos[1];
+    for (let i = 0; i < 60; i++) canvas.dispatchEvent(Object.assign(new Event('wheel', { cancelable: true }), { deltaY: i < 30 ? -120 : 120, clientX: 400, clientY: 300 }));
+    if (!follow) { near(cam.pitch, tilt0, 1e-6); near(cam.pos[1], y0, 1e-3); }
+    else assert.ok(Math.abs(cam.pitch - tilt0) > 0.1, 'the old way came back tilted: ' + cam.pitch + ' from ' + tilt0);
+  }
+});

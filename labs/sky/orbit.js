@@ -34,6 +34,7 @@ export function makeCamera(o) {
   const { canvas, cam } = o, three = o.axes === 'three', S = three ? -1 : 1;
   const fov = fnOf(o.fov, 50 * Math.PI / 180), near = fnOf(o.near, 1), far = fnOf(o.far, 1000), reach = fnOf(o.reach, 100), speed = fnOf(o.speed, 10);
   const ground = o.ground || (() => null), clear = o.clear ?? 1;
+  const followGround = o.follow !== false; let want = null, lastPitch = null;   // (o.follow: see place())
   const F = { fast: 4, lookY: -1, level: true, floor: false, ...(o.fly || {}) };
   const fwheel = fnOf(F.wheel, 0.5), fpinch = fnOf(F.pinch, 1), fslide = fnOf(F.slide, 0.5), flook = fnOf(F.look, 0.004);
   const win = o.win || globalThis;
@@ -97,6 +98,16 @@ export function makeCamera(o) {
   // the camera from the point, the distance and the turn; lifted over the ground by looking down more
   function place() {
     const at = (p) => { const f = fwd(cam.yaw, p); return [T[0] - f[0] * d, T[1] - f[1] * d, T[2] - f[2] * d]; };
+    if (!followGround) {
+      // (o.follow false: the camera does not follow the land's bumps. It keeps the tilt the viewer gave it (want), and the
+      // one floor is the ground under the orbit's point: the camera may not look up at the point from under that height.
+      // Zooming in and out then runs along one straight line, whatever the hills between.)
+      if (want == null || cam.pitch !== lastPitch) want = cam.pitch;
+      want = clamp(want, -1.55, 1.25);
+      let p = want; const gT = gAt(T[0], T[2]);
+      if (gT != null) { const s = (T[1] - gT - clear) / Math.max(d, 1e-6); if (Math.sin(p) > s) p = Math.asin(clamp(s, -1, 1)); }
+      cam.pitch = lastPitch = clamp(p, -1.55, 1.25); setP(at(cam.pitch)); mark(); return;
+    }
     const low = (P) => { const g = gAt(P[0], P[2]); return g != null && P[1] < g + clear; };
     cam.pitch = clamp(cam.pitch, -1.55, 1.25);
     if (low(at(cam.pitch))) {
@@ -120,7 +131,7 @@ export function makeCamera(o) {
   const touched = () => { if (mode !== 'orbit') return; if (moved()) follow(); anim = null; loose = false; };
 
   // ---- the two modes' moves ----
-  function orbitTurn(dx, dy) { touched(); cam.yaw += S * dx * 0.0055; cam.pitch -= dy * 0.0055; place(); }
+  function orbitTurn(dx, dy) { touched(); cam.yaw += S * dx * 0.0055; if (!followGround && want != null && cam.pitch === lastPitch) cam.pitch = want; cam.pitch -= dy * 0.0055; place(); }
   function orbitZoom(k) { touched(); d = clamp(d * k, near(), Math.max(near(), far())); place(); }
   function orbitSlide(dx, dy) {
     touched();
