@@ -15,17 +15,17 @@
 //   the ground (land.js, terrain.js) in the Erosion Lab's colours; Mathwood's sky and daylight (cloudSky.js, daylight.js,
 //   copied unchanged); the Flora Library's plants (plants.js)
 import * as THREE from 'three';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=9';
-import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=9';
-import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=9';
-import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=9';
-import { STRIDE, DOING } from '../ecosystem-rt/animals.js?v=9';
-import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=9';
-import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=9';
-import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=9';
-import { G } from '../ecosystem-rt/traits.js?v=9';
-import { LINK } from '../ecosystem-rt/herds.js?v=9';
-import { nameOf } from '../ecosystem-rt/story.js?v=9';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=10';
+import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=10';
+import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=10';
+import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=10';
+import { STRIDE, DOING } from '../ecosystem-rt/animals.js?v=10';
+import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=10';
+import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=10';
+import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=10';
+import { G } from '../ecosystem-rt/traits.js?v=10';
+import { LINK } from '../ecosystem-rt/herds.js?v=10';
+import { nameOf } from '../ecosystem-rt/story.js?v=10';
 import { loadLand } from '../ecosystem-rt/island.js';
 import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
@@ -37,7 +37,7 @@ import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } fro
 import { makeCrowd, STILL } from './driver.js?v=1';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR } from './models.js?v=1';
-import { showCard, groupWord } from './card.js?v=1';
+import { showCard, groupWord } from './card.js?v=2';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -88,10 +88,10 @@ for (const [k, v] of Q) if (k.startsWith('kind.') && SPECIES.some((sp) => sp.id 
 let S = settingsWith(over);
 let post, engineHere = null;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=9');
+  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=10');
   const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=9', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=10', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
 }

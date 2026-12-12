@@ -9,8 +9,8 @@ import { makeCrowd, ST, MOOD, CYCLES, ONCE, TRAVEL, GAP, travelClip, travelScale
 import { pickTiers, pxOf, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from '../lod.js';
 import { chunkArrays, waterArrays, treesNear, grassSpots, forestCount, looks, CHUNK } from '../land.js';
 import { MODELS, modelFor } from '../models.js';
-import { DOING } from '../../ecosystem-rt/animals.js?v=9';
-import { SPECIES } from '../../ecosystem-rt/species.js?v=9';
+import { DOING } from '../../ecosystem-rt/animals.js?v=10';
+import { SPECIES } from '../../ecosystem-rt/species.js?v=10';
 import { loadLand } from '../../ecosystem-rt/island.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
