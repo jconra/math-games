@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=15';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=15';
+import { mulberry32 } from './rng.js?v=16';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=16';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -1197,6 +1197,9 @@ const PAINTERS = {
   bush: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oval', leaf: 0.066, aspect: 0.62, count: 470, blobs: 8, spread: 0.25, blobR: 0.13, yellowBias: 0.34, low }),
   bush2: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'delta', leaf: 0.062, aspect: 0.7, count: 390, blobs: 8, spread: 0.27, blobR: 0.12, yellowBias: 0.55, low }),
   dense: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oval', leaf: 0.075, aspect: 0.7, count: 520, blobs: 7, spread: 0.23, blobR: 0.17, yellowBias: 0.38, twigs: false, low }),
+  // the oak's own shaded mass, behind its clumps and in the heart of its crown: the same lobed leaf as its clumps, painted
+  // smaller, so on the bigger cards it is drawn on (a backing card is about 1.6 m) each leaf comes out the clumps' size
+  oakDense: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oak', leaf: 0.066, aspect: 0.62, count: 760, blobs: 7, spread: 0.23, blobR: 0.17, yellowBias: 0.32, twigs: false, low }),
   round: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'round', leaf: 0.06, aspect: 0.98, count: 260, blobs: 7, spread: 0.25, blobR: 0.13, yellowBias: 0.45, squash: 1.1, stalk: 0.55, low }),
   narrow: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'narrow', leaf: 0.17, aspect: 0.2, count: 260, blobs: 6, spread: 0.25, blobR: 0.14, yellowBias: 0.4, low }),
   spruce: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 0), spruce2: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 1), spruceTop: spruceTopPaint,

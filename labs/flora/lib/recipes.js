@@ -41,10 +41,17 @@ const oakLike = (o) => ({
   ],
   foliage: [
     { type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.8 }, { tag: 'sub', t: 1 }, { tag: 'sub', t: 0.5, jitter: 0.3, s: 0.75, prob: 0.6 }, { tag: 'limb', t: 1, s: 1.15 }, { tag: 'limb', t: 0.7, jitter: 0.5, up: 0.5, s: 0.9 }, { tag: 'lsub', t: 1 }, { tag: 'leader', t: 1, s: 1.1 }], apart: o.apart ?? 1.0,
-      r: [0.85 * o.rk, 1.25 * o.rk], count: 8, byRadius: 1.05, size: o.size, cells: o.cells, flat: o.flat, backSize: 1.7, backAt: 0.85, backAo: 0.45 },
-    { type: 'heart', n: 12, cell: 'dense' },
+      r: [0.85 * o.rk, 1.25 * o.rk], count: 8, byRadius: 1.05, size: o.size, cells: o.cells, flat: o.flat, backSize: 1.7, backAt: 0.85, backAo: 0.45, backCell: o.inner },
+    heartOf(o),
   ],
 });
+// The shaded heart, in cards the size of a clump's backing card (about 1.6 m, more on a bigger tree), as many as cover what
+// twelve crown-sized cards did: a 4 m card stretched its painted leaves three times the size of the clumps' leaves, so
+// the crown seemed to carry two kinds of leaf (the game's maker, of the oak).
+const heartOf = (o) => {
+  const side = 1.8 * o.rk, w = 0.62 * o.r[0], h = 0.58 * o.r[1];
+  return { type: 'heart', n: Math.round(12 * w * h / (side * side)), kept: 12, w: side / o.r[0], h: side / o.r[1], cell: o.inner || 'dense' };          // (twelve of them at every tier, as before; the rest thin out with the detail)
+};
 
 // ---- three ways to build a flowering plant round the Flower class's socket (lib/flower.js)
 const STEM = { bark: 'fibre', a: '#35601f', b: '#6f9a40' }, GREEN = { bark: 'fibre', a: '#3f5f26', b: '#7c9a48' };          // (GREEN: a flower's own short stalk on a bush or a tree)
@@ -97,7 +104,7 @@ export function outOfBloom(r) {
 export const RECIPES = [
   // ---------------------------------------------------------------- broadleaf trees
   { id: 'oak', label: 'English oak', family: 'Broadleaf trees', height: 12.6, from: 'The Golden Line',
-    ...oakLike({ cy: 7.9, r: [6.85, 4.7, 6.6], fork: 2.8, t0: 0.38, t1: 0.32, flare: 2.2, limbs: 5, el: [0.08, 0.55], len: [4.8, 6.4], risers: 4, riseEl: [0.75, 1.05], riseLen: [5.0, 5.8], leader: 4.6, rk: 1.0, size: 0.9, cells: ['oak', 'oak', 'oak2'], barkA: '#40342d', barkB: '#9c8883',
+    ...oakLike({ cy: 7.9, r: [6.85, 4.7, 6.6], fork: 2.8, t0: 0.38, t1: 0.32, flare: 2.2, limbs: 5, el: [0.08, 0.55], len: [4.8, 6.4], risers: 4, riseEl: [0.75, 1.05], riseLen: [5.0, 5.8], leader: 4.6, rk: 1.0, size: 0.9, cells: ['oak', 'oak', 'oak2'], inner: 'oakDense', barkA: '#40342d', barkB: '#9c8883',
       a: '#2a3a1e', b: '#5a7238', autumn: { a: L(0.14, 0.055, 0.007), b: L(0.37, 0.16, 0.018) } }) },
   { id: 'beech', label: 'Beech', family: 'Broadleaf trees', height: 14.6, from: 'The Golden Line',
     // (measured) a full dome a little taller than wide, down nearly to the ground; a smooth pale grey trunk; leaves in level layers
@@ -505,7 +512,7 @@ export const RECIPES = [
     // (a dome of leaf masses over the limbs and the curtain of hanging strands from them, nearly to the ground)
     foliage: [{ type: 'clumps', on: [{ tag: 'drip', t: 1, s: 0.75 }, { tag: 'drip', t: 0.55, s: 0.95 }, { tag: 'sub', t: 1, s: 1.0 }],          // (two masses down each strand, not three: the dome's own masses cover a strand's top, and the willow then costs no more than its kind)
       apart: 0.6,
-      r: [0.5, 0.75], count: 4, byRadius: 0.65, size: 0.72, aspect: 3.2, flat: 1.6, hang: true, cells: ['willow'], backSize: 1.4, backAo: 0.5 },
+      r: [0.5, 0.75], count: 4, byRadius: 0.65, size: 0.72, aspect: 3.2, flat: 1.6, hang: true, cells: ['willow'], backSize: 1.4, backAo: 0.5, backCell: 'narrow' },          // (the shaded layer behind a strand in the willow's own narrow leaves: the broad ovals there read as a second kind of leaf)
       { type: 'clumps', on: [{ tag: 'limb', t: 1, s: 1.1 }, { tag: 'limb', t: 0.6, s: 0.9 }], apart: 0.8,
       r: [0.8, 1.1], count: 4, byRadius: 0.9, size: 1.05, flat: 0.8, upBias: 0.3, cells: ['willow', 'narrow'], backing: false }] },
   // PLAINS COTTONWOOD: a huge spreading tree of river bottoms: a massive grey trunk deeply furrowed, forking low into a few

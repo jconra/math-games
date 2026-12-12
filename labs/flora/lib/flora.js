@@ -15,12 +15,12 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS } from './cells.js?v=15';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=15';
-import { mipChain } from './mips.js?v=15';
-import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=15';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=15';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=15';
+import { packCells, BARK, BARKS } from './cells.js?v=16';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=16';
+import { mipChain } from './mips.js?v=16';
+import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=16';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=16';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=16';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:

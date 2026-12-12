@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=15';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES } from './cells.js?v=15';
-import { skyField } from './light.js?v=15';
-import { flowerOf, carry, emitHead, FLOWER_CELLS, SHADE } from './flower.js?v=15';
+import { hash, stream } from './rng.js?v=16';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES } from './cells.js?v=16';
+import { skyField } from './light.js?v=16';
+import { flowerOf, carry, emitHead, FLOWER_CELLS, SHADE } from './flower.js?v=16';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -523,7 +523,9 @@ function growFoliage(recipe, seed, g, ax) {
         const a = i * GOLDEN, c = [cr.c[0] + Math.cos(a) * cr.r[0] * 0.28, cr.c[1] + (i / Math.max(1, n - 1) - 0.5) * cr.r[1] * 0.9, cr.c[2] + Math.sin(a) * cr.r[2] * 0.28];
         let right = norm([Math.cos(a + 1.3), R0.range(-0.3, 0.3), Math.sin(a + 1.3)]); const up = norm([R0.range(-0.3, 0.3), 1, R0.range(-0.3, 0.3)]);
         right = norm(mad(right, up, -dot(right, up)));
-        F.cards.push({ c, r: right, u: up, w: cr.r[0] * (rule.w ?? 0.62), h: cr.r[1] * (rule.h ?? 0.58), cell: rule.cell, clump: c, col: [R0.range(-1, 1), R0.range(-1, 1)], order: 0.05 * R0(), cup: 0.2, ao: rule.ao ?? 0.62, flutter: 0.3, phase: R0() });
+        let order = 0.05 * R0();          // (kept at every tier; with `kept`, only that many, spread through, and the rest thin out and grow as the clumps' cards do)
+        if (rule.kept && Math.floor((i + 1) * rule.kept / n) === Math.floor(i * rule.kept / n)) order = 0.07 + 0.9 * ((i * 0.6180339887) % 1);
+        F.cards.push({ c, r: right, u: up, w: cr.r[0] * (rule.w ?? 0.62), h: cr.r[1] * (rule.h ?? 0.58), cell: rule.cell, clump: c, col: [R0.range(-1, 1), R0.range(-1, 1)], order, cup: 0.2, ao: rule.ao ?? 0.62, flutter: 0.3, phase: R0() });
       }
     } else if (rule.type === 'tiers') {       // a conifer: rings of roof-shaped sprays up the stem, each branch at its own height
       const cr = crown, H = rule.top, y0 = lerp(rule.y0 * 0.4, rule.y0, g), cells = rule.cells;
