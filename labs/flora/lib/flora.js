@@ -15,12 +15,64 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS } from './cells.js?v=14';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=14';
-import { mipChain } from './mips.js?v=14';
-import { growPlant, cellsOf } from './grow.js?v=14';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=14';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=14';
+import { packCells, BARK, BARKS } from './cells.js?v=15';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=15';
+import { mipChain } from './mips.js?v=15';
+import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=15';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=15';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=15';
+
+// A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
+// dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
+// none can be added), packed into whole numbers a float holds exactly: x = 2^23 + shade (8 bits) + warmth (8) * 256 +
+// dust (6) * 65536; y = green shift (5) + 32 * (leaf amount (3) + 8 * leaf colour (5 bits a channel)); z = flower amount
+// (3) + 8 * flower colour (6 bits a channel). A copy with no look keeps aVary exactly as before (packLook).
+// A tint takes the part to its colour keeping its own light and dark: the lighter of the part's two colours becomes the
+// tint, the darker the tint as much darker. Leaves and sepals (part 0, not wood) take the leaf tint and the dust; petals
+// (parts 1, 4) the flower tint; the middle, fruit and wood keep their own.
+const LUM = '0.2126, 0.7152, 0.0722';
+const LOOK_GLSL = `
+${DUST_GLSL()}
+#ifdef USE_INSTANCING
+vec3 floraRecol(vec3 c, vec3 ref, vec3 T, float k) { return mix(c, T * min(dot(c, vec3(${LUM})) / max(dot(ref, vec3(${LUM})), 0.0005), 1.25), k); }
+void floraLook(vec4 v, float part, float bark) {
+  float X = v.x - 8388608.0, d6 = floor(X / 65536.0); X -= d6 * 65536.0; float w8 = floor(X / 256.0), s8 = X - w8 * 256.0;
+  float lp = floor(v.y / 32.0), g5 = v.y - lp * 32.0, la = lp - 8.0 * floor(lp / 8.0), lc = floor(lp / 8.0);
+  vec3 lt = vec3(lc - 32.0 * floor(lc / 32.0), floor(lc / 32.0) - 32.0 * floor(lc / 1024.0), floor(lc / 1024.0)) / 31.0;
+  float fa = v.z - 8.0 * floor(v.z / 8.0), fc = floor(v.z / 8.0);
+  vec3 ft = vec3(fc - 64.0 * floor(fc / 64.0), floor(fc / 64.0) - 64.0 * floor(fc / 4096.0), floor(fc / 4096.0)) / 63.0;
+  vVary = vec4(s8 / 255.0 - 0.5, g5 / 31.0 - 0.5, w8 / 255.0 - 0.5, v.w);
+  float green = (1.0 - step(0.5, part)) * (1.0 - bark), petals = 1.0 - step(0.5, abs(part - 1.0)), petalsC = 1.0 - step(0.5, abs(part - 4.0));
+  float kl = la / 7.0 * green, kf = fa / 7.0;
+  if (kl > 0.0) { vec3 T = pow(lt, vec3(2.2)); vec3 a = floraRecol(vA, vB, T, kl); vB = floraRecol(vB, vB, T, kl); vA = a; }
+  if (kf > 0.0 && petals > 0.5) { vec3 T = pow(ft, vec3(2.2)); vec3 a = floraRecol(vA, vB, T, kf); vB = floraRecol(vB, vB, T, kf); vA = a; }
+  if (kf > 0.0 && petalsC > 0.5) vC = mix(vC, pow(ft, vec3(2.2)), kf);
+  if (d6 > 0.0 && green > 0.5) { float d = d6 / 63.0; vA = floraDust(vA, d); vB = floraDust(vB, d); vC = floraDust(vC, d); }
+}
+#endif`;
+const LOOK_FLAG = 8388608;
+const toBytes = (c) => (Array.isArray(c) ? c : [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
+// a copy's three shade numbers (x shade, y green shift, z warmth) and its look { leaf, flower (colours), dust 0..1,
+// leafAmount, flowerAmount (0..1, else 1) } into V[o..o+2]
+export function packLook(V, o, x, y, z, look) {
+  const has = look && (look.leaf || look.flower || look.dust > 0);
+  if (!has) { V[o] = x; V[o + 1] = y; V[o + 2] = z; return; }
+  const q = (v, n) => Math.max(0, Math.min(n, Math.round((v + 0.5) * n))), cl = (v) => Math.max(0, Math.min(1, v));
+  const L = look.leaf ? toBytes(look.leaf).map((v) => Math.round(cl(v / 255) * 31)) : null, F = look.flower ? toBytes(look.flower).map((v) => Math.round(cl(v / 255) * 63)) : null;
+  const la = L ? Math.round(cl(look.leafAmount ?? 1) * 7) : 0, fa = F ? Math.round(cl(look.flowerAmount ?? 1) * 7) : 0;
+  V[o] = LOOK_FLAG + q(x, 255) + 256 * q(z, 255) + 65536 * Math.round(cl(look.dust ?? 0) * 63);
+  V[o + 1] = q(y, 31) + 32 * (la + 8 * (L ? L[0] + 32 * L[1] + 1024 * L[2] : 0));
+  V[o + 2] = fa + 8 * (F ? F[0] + 64 * F[1] + 4096 * F[2] : 0);
+}
+// the look a copy gets when its place() is given none: a recipe's `looks` ([{ share, leaf, flower, dust }]: the violet,
+// some purple, some yellow), picked by the copy's tint number; else none
+function lookFor(recipe, tint, look) {
+  if (look !== undefined || !recipe.looks || !recipe.looks.length) return look;
+  const v = Math.sin((tint + 7.3) * 91.3) * 43758.5453; let u = v - Math.floor(v);
+  const tot = recipe.looks.reduce((t, l) => t + (l.share ?? 1), 0); u *= tot;
+  for (const l of recipe.looks) { if (u < (l.share ?? 1)) return l; u -= l.share ?? 1; }
+  return recipe.looks[recipe.looks.length - 1];
+}
 
 const VERT = /* glsl */`
 attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4 aWind; attribute vec3 aCard; attribute vec3 aFace; attribute vec4 aBendA; attribute vec4 aBendB;
@@ -30,9 +82,10 @@ attribute vec4 aVary;
 uniform float uTime; uniform float uTurn;
 ${WIND_ALL_GLSL}
 ${SWAY_GLSL}
-varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying float vH;
+varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying vec2 vH;
 #include <common>
 #include <fog_pars_vertex>
+${LOOK_GLSL}
 void main() {
   mat4 m = modelMatrix;
   #ifdef USE_INSTANCING
@@ -49,13 +102,17 @@ void main() {
     float sn = length(ax), cs = dot(nw, nt);
     if (sn > 0.0001) { ax /= sn; wp.xyz = cw + off * cs + cross(ax, off) * sn + ax * dot(ax, off) * (1.0 - cs); }
   }
-  vH = (wp.y - base.y) / sc;          // how far above its own foot (for a tuft's roots)
+  vH.x = (wp.y - base.y) / sc;          // how far above its own foot (for a tuft's roots)
   // the wind: the world's one wind leans the whole plant along its chain of stems; each stem sways a little of its own
   // and each leaf turns a little on its stalk (SWAY_GLSL)
   if (uWind.z > 0.0) wp.xyz += floraSway(wp.xyz, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime);
   vW = wp.xyz; vN = normalize(mat3(m) * normal); vUv = uv;
   vA = pow(aColA.rgb, vec3(2.2)); vB = pow(aColB.rgb, vec3(2.2)); vC = pow(aColC.rgb, vec3(2.2));
   vData = vec4(aColA.a, aColB.a, aColC.a, aWind.w);
+  float pv = floor(aWind.x * 255.0 + 0.5), part = floor(pv / 32.0); vH.y = (pv - part * 32.0) / 31.0;          // (which part this corner is, and how much it glows: grow.js)
+  #ifdef USE_INSTANCING
+    if (aVary.x > 8000000.0) floraLook(aVary, part, step(0.9, aWind.w));          // (this copy's own leaf tint, flower tint and dustiness)
+  #endif
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -66,8 +123,8 @@ uniform sampler2D uAtlas; uniform sampler2D uBark;
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uSoil;
 uniform vec4 uLessons;      // crown normals, darker inside, light through leaves, a tint per copy
 uniform vec4 uMore;         // self-shade, edge-on fade, cut-off, (spare)
-uniform vec3 uTint; uniform float uFlat;
-varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying float vH;
+uniform vec3 uTint; uniform float uFlat; uniform float uGlow;
+varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying vec2 vH;
 #include <common>
 #include <fog_pars_fragment>
 void main() {
@@ -113,13 +170,14 @@ void main() {
   vec3 barkCol = mix(vA, vB, t.g) * (t.r * 1.25 + 0.22);
   vec3 alb = mix(leafCol, barkCol, bark) * mix(0.5, 1.0, ao) * (1.0 + vary.x) * mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);
   float root = vData.z * (1.0 - bark);
-  float low = 1.0 - clamp(vH / 0.22, 0.0, 1.0);
+  float low = 1.0 - clamp(vH.x / 0.22, 0.0, 1.0);
   alb *= 1.0 - 0.3 * root * low * low;                                           // a tuft is darker in its bottom hand's-breadth
   vec3 sky = mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * (ao * 0.7 + 0.3);
   float toSun = clamp(dot(-V, uSunDir), 0.0, 1.0);
   float through = (pow(toSun, 3.0) + clamp(-ndl * 0.7 + 0.3, 0.0, 1.0) * 0.22) * (vData.y * 0.65 + 0.35) * 0.42 + pow(toSun, 5.0) * vData.y * 0.25;
   vec3 col = alb * (uSunCol * diff + sky) + alb * vec3(1.5, 1.2, 0.42) * uSunCol * through * (1.0 - bark) * uLessons.z * ao;
-  col = mix(col, uSoil * 0.5, root * (1.0 - smoothstep(0.0, 0.07, vH)) * 0.9);          // a tuft's feet are sunk and dark, down in the thatch (never a pale line)                             // and takes the ground's own colour at the very foot, so no card shows a straight bottom edge
+  col = mix(col, uSoil * 0.5, root * (1.0 - smoothstep(0.0, 0.07, vH.x)) * 0.9);
+  if (vH.y > 0.0) col += mix(mix(vA, vB, clamp(t.g, 0.0, 1.0)), vC, smoothstep(0.3, 0.7, t.b)) * (0.35 + 0.65 * smoothstep(0.35, 0.7, t.r)) * vH.y * uGlow * 2.5 * (1.0 - bark);          // GLOW (FLORA MAKER): the part's own colours, of themselves, brightest along a leaf's light veins (a recipe's glow, a flower's glow)          // a tuft's feet are sunk and dark, down in the thatch (never a pale line)                             // and takes the ground's own colour at the very foot, so no card shows a straight bottom edge
   #ifdef FLORA_BAKE
     #if FLORA_BAKE == 1
       gl_FragColor = vec4(alb, a);
@@ -177,13 +235,16 @@ void main() {
   vF = clamp(g - c0, 0.0, 1.0); vCell = vec4(c0, min(c0 + 1.0, uImp.z - 1.0));
   dL = normalize(dL); vec3 d = r0 * dL.x + r1 * dL.y + r2 * dL.z, x = normalize(cross(vec3(0.0, 1.0, 0.0), d)), y = cross(d, x);
   vec3 wp = centre + (x * position.x + y * position.y) * uImp.x * sc;
-  vQ = position.xy * 0.5 + 0.5; vVary = aVary; vR0 = r0; vR1 = r1; vR2 = r2;
+  vQ = position.xy * 0.5 + 0.5; vR0 = r0; vR1 = r1; vR2 = r2;
+  if (aVary.x > 8000000.0) { float X = aVary.x - 8388608.0, d6 = floor(X / 65536.0); X -= d6 * 65536.0; float w8 = floor(X / 256.0); vVary = vec4((X - w8 * 256.0) / 255.0 - 0.5, d6 / 63.0, w8 / 255.0 - 0.5, aVary.w); }          // (a copy with a look: its shade, warmth and dustiness (y))
+  else vVary = vec4(aVary.x, 0.0, aVary.z, aVary.w);
   vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 const IMP_FRAG = /* glsl */`
 uniform sampler2D uCol; uniform sampler2D uNor; uniform vec4 uImp; uniform vec4 uLessons;
+${DUST_GLSL()}
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uTint;
 varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2;
 #include <common>
@@ -200,6 +261,7 @@ void main() {
   vec3 nl = normalize(q.rgb / max(q.a, 0.05) * 2.0 - 1.0), N = normalize(vR0 * nl.x + vR1 * nl.y + vR2 * nl.z);
   vec4 vary = vVary * uLessons.w;
   vec3 alb = c.rgb / max(c.a, 0.05) * (1.0 + vary.x) * mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);
+  if (vVary.y > 0.0) alb = mix(alb, floraDust(alb, vVary.y), smoothstep(0.0, 0.04, alb.g - max(alb.r, alb.b) * 0.9));          // (a dusty copy far off: the green of its picture dusted, its flowers not)
   float ndl = dot(N, uSunDir), diff = clamp((ndl + 0.3) / 1.3, 0.0, 1.0) * smoothstep(-0.75, 0.25, ndl);
   vec3 col = alb * (uSunCol * diff + mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * 0.85) * uTint;
   gl_FragColor = vec4(col, 1.0);
@@ -227,15 +289,15 @@ class Stand {
     this.shadow = opts.shadow === false ? null : flora.shadowOf(gN, count); if (this.shadow) this.shadow.frustumCulled = false;
     this.group = new THREE.Group(); this.group.add(this.whole, this.simple, this.standIn); if (this.shadow) this.group.add(this.shadow);
     this.M = new Float32Array(count * 16); this.V = new Float32Array(count * 3); this.P = new Float32Array(count * 4);
-    const r = flora.recipeOf(id), a = new THREE.Color().setRGB(...toRGB(r.leaf.a).map((v) => v / 255), THREE.SRGBColorSpace), b = new THREE.Color().setRGB(...toRGB(r.leaf.b).map((v) => v / 255), THREE.SRGBColorSpace);
+    const r = flora.recipeOf(id); this.recipe = r; const a = new THREE.Color().setRGB(...toRGB(r.leaf.a).map((v) => v / 255), THREE.SRGBColorSpace), b = new THREE.Color().setRGB(...toRGB(r.leaf.b).map((v) => v / 255), THREE.SRGBColorSpace);
     this.cover = a.lerp(b, 0.4).multiplyScalar(0.8);          // the colour its leaves show on the whole (for the land beyond the last step)
     this.simpleTriangles = gM.userData.plant.triangles;
   }
-  place(i, x, y, z, turn = 0, size = 1, tint = Math.random()) {
+  place(i, x, y, z, turn = 0, size = 1, tint = Math.random(), look) {
     _M.compose(_P.set(x, y, z), _Q.setFromAxisAngle(_Y, turn), _S.set(size, size, size)); this.M.set(_M.elements, i * 16);
     this.P[i * 4] = x; this.P[i * 4 + 1] = y; this.P[i * 4 + 2] = z; this.P[i * 4 + 3] = size;
     const h = (n) => { const v = Math.sin((tint + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
-    this.V[i * 3] = (h(1) - 0.5) * 0.3; this.V[i * 3 + 1] = (h(2) - 0.5) * 0.3; this.V[i * 3 + 2] = (h(3) - 0.5) * 0.6;          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW)
+    packLook(this.V, i * 3, (h(1) - 0.5) * 0.3, (h(2) - 0.5) * 0.3, (h(3) - 0.5) * 0.6, lookFor(this.recipe, tint, look));          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW; and its own look, FLORA MAKER)
     if (this.shadow) this.shadow.setMatrixAt(i, _M.compose(_P.set(x, y, z), _ID, _S.set(size, 1, size)));
   }
   placed() { if (this.shadow) this.shadow.instanceMatrix.needsUpdate = true; this._at = null; }
@@ -288,7 +350,7 @@ export class Flora {
       windTime: { value: 0 }, windAmp: { value: WIND_WAVES.amp }, windFreq: { value: WIND_WAVES.freq }, windSpeed: { value: WIND_WAVES.speed }, windShift: { value: new THREE.Vector2() },
       uSunDir: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.95, 0.86).multiplyScalar(0.98) },
       uSkyCol: { value: new THREE.Color(0.36, 0.43, 0.55) }, uGroundCol: { value: new THREE.Color(0.2, 0.18, 0.13) }, uSoil: { value: new THREE.Color(0.1, 0.085, 0.055) },
-      uTint: { value: new THREE.Color(1, 1, 1) }, uTurn: { value: 0.9 }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
+      uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 1 }, uTurn: { value: 0.9 }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
     this.coverage = coverage;
@@ -344,11 +406,14 @@ export class Flora {
     mesh.userData.plant = g.userData.plant; mesh.frustumCulled = false;
     const sh = opts.shadow !== false ? this.shadowOf(g, count) : null; if (sh) { sh.frustumCulled = false; mesh.userData.shadow = sh; }
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), ID = new THREE.Quaternion();
-    // turn: radians round the stem; size: 1 = the plant as grown; tint: a number 0..1 that picks this copy's own shade
-    mesh.place = (i, x, y, z, turn = 0, size = 1, tint = Math.random()) => {
+    // turn: radians round the stem; size: 1 = the plant as grown; tint: a number 0..1 that picks this copy's own shade;
+    // look (FLORA MAKER): this copy's own { leaf, flower (colours), dust (0 lush .. 1 dusty), leafAmount, flowerAmount }
+    // (else the recipe's `looks`, picked by the tint), all still one draw call
+    const rec = this.recipeOf(id);
+    mesh.place = (i, x, y, z, turn = 0, size = 1, tint = Math.random(), look) => {
       mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, turn), S.set(size, size, size)));
       const h = (n) => { const v = Math.sin((tint + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
-      vary[i * 4] = (h(1) - 0.5) * 0.56; vary[i * 4 + 1] = (h(2) - 0.5) * 0.44; vary[i * 4 + 2] = (h(3) - 0.5) * 0.6; vary[i * 4 + 3] = 0;          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW)
+      packLook(vary, i * 4, (h(1) - 0.5) * 0.56, (h(2) - 0.5) * 0.44, (h(3) - 0.5) * 0.6, lookFor(rec, tint, look)); vary[i * 4 + 3] = 0;          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW)
       if (sh) sh.setMatrixAt(i, M.compose(P.set(x, y, z), ID, S.set(size, 1, size)));
     };
     mesh.placed = () => { mesh.instanceMatrix.needsUpdate = true; g.attributes.aVary.needsUpdate = true; if (sh) sh.instanceMatrix.needsUpdate = true; };
@@ -456,6 +521,8 @@ export class Flora {
   // wind) and how gusty (0 steady, 1 strong gusts that roll across the land as waves); lib/wind.js
   setWind(x, z, strength, gusts = WIND_START.gusts) { const l = Math.hypot(x, z) || 1; this.uniforms.uWind.value.set(x / l, z / l, strength, gusts); }
   update(time) { this.uniforms.uTime.value = time; this.uniforms.windTime.value = time; }
+  // how strongly the glowing parts glow (a recipe's `glow`, a flower's `glow`): 1 as set, 0 none (a game may raise it at night)
+  setGlow(k) { this.uniforms.uGlow.value = k; }
   // bytes of texture on the graphics card (every level of both pictures)
   memory() { const sum = (chain) => chain.reduce((n, l) => n + l.width * l.height * 4, 0); return { atlas: sum(this.atlasChain), bark: sum(this.barkChain), total: sum(this.atlasChain) + sum(this.barkChain), size: [this.layout.width, this.layout.height] }; }
 }

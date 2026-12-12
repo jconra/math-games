@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=14';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=14';
+import { mulberry32 } from './rng.js?v=15';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=15';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -606,23 +606,38 @@ function sprigsPaint(g, rand, w, h, low) {
 // pointed petal, a tuft of stamens seen from above, a sepal. Each petal stands on its foot at the bottom of its square.
 // Light in the first channel (fine veins); the second runs from the petal's foot (the flower's throat colour) to its
 // tip (its own colour); the third marks streaks fanning from the foot (the flower's streak colour).
+// FLORA MAKER: the numbers that shape these petal pictures, by name (half: the petal's half-width in its square; tip:
+// 'ray' straight with a squared end, 'round', 'notch' a cleft tip, 'point'; streaks: the dark lines fanning from the foot;
+// veins: how many fine light veins, and how far they fan). These are the LIBRARY's pictures, one each in the atlas shared
+// by every flower: change one here and every flower drawn with it changes. A flower's own petal is chosen by its `petal`
+// setting and made wider or longer by its `wide` and `petalLen` (lib/flower.js FLOWER_SETTINGS).
+export const PETAL_PICS = {
+  ray: { half: 0.19, tip: 'ray', streaks: false, veins: 15, fan: 0.25 },
+  round: { half: 0.42, tip: 'round', streaks: true, veins: 15, fan: 1.1 },
+  notch: { half: 0.44, tip: 'notch', streaks: true, veins: 15, fan: 1.1 },
+  point: { half: 0.3, tip: 'point', streaks: true, veins: 15, fan: 1.1 },
+  sepal: { half: 0.24, tip: 'point', streaks: false, veins: 15, fan: 1.1 },
+  stamens: { n: 46, from: 0.12, spread: 0.3 },          // (the tuft of stamens from above: threads, reaching out from..from+spread of the square)
+  streak: { n: 7, fan: 0.9, len: 0.3, spread: 0.2 },
+};
 function petalsPaint(g, rand, w, h) {
-  const cw = w / 3, ch = h / 2;
-  const shape = (i, j, half, tipKind, streaks) => {
+  const cw = w / 3, ch = h / 2, P = PETAL_PICS;
+  const shape = (i, j, key) => {
+    const V = P[key], half = V.half, tipKind = V.tip, streaks = V.streaks;
     const x0 = i * cw, y0 = j * ch, cx = x0 + cw / 2, foot = y0 + ch * 0.95, top = y0 + ch * 0.06, L = foot - top, hw = cw * half;
     const edge = (t) => { const b = Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.84)), tipKind === 'point' ? 0.9 : 0.55); return hw * (tipKind === 'ray' ? Math.min(1, 0.45 + t * 2.2) * (t > 0.9 ? 1 - (t - 0.9) * 4 : 1) : b); };
     const path = () => { g.beginPath(); g.moveTo(cx, foot); for (let k = 1; k <= 24; k++) { const t = k / 24; g.lineTo(cx - edge(t), foot - L * t); } if (tipKind === 'notch') g.lineTo(cx, foot - L * 0.86); for (let k = 24; k >= 1; k--) { const t = k / 24; g.lineTo(cx + edge(t), foot - L * t); } g.closePath(); };
     g.save(); path(); g.clip();
     const grad = g.createLinearGradient(0, foot, 0, top); grad.addColorStop(0, enc(0.33, 0)); grad.addColorStop(0.35, enc(0.5, 0.45)); grad.addColorStop(1, enc(0.59, 1)); g.fillStyle = grad; g.fillRect(x0, y0, cw, ch);          // (deeper at the foot; at the tip its own colour, never a glare)
     g.lineCap = 'round';
-    for (let k = 0; k < 15; k++) { const a = (k / 14 - 0.5) * (tipKind === 'ray' ? 0.25 : 1.1), len = L * (0.55 + rand() * 0.4); g.strokeStyle = enc(0.46 + rand() * 0.12, 0.5 + rand() * 0.3, 0, 0.5); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx, foot); g.quadraticCurveTo(cx + Math.sin(a) * len * 0.3, foot - len * 0.5, cx + Math.sin(a) * len * 0.9, foot - len); g.stroke(); }
-    if (streaks) for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 0.9, len = L * (0.3 + rand() * 0.2); g.strokeStyle = enc(0.5, 0.2, 1, 0.6); g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx + Math.sin(a) * len * 0.8, foot - len); g.stroke(); }
+    for (let k = 0; k < V.veins; k++) { const a = (k / Math.max(1, V.veins - 1) - 0.5) * V.fan, len = L * (0.55 + rand() * 0.4); g.strokeStyle = enc(0.46 + rand() * 0.12, 0.5 + rand() * 0.3, 0, 0.5); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx, foot); g.quadraticCurveTo(cx + Math.sin(a) * len * 0.3, foot - len * 0.5, cx + Math.sin(a) * len * 0.9, foot - len); g.stroke(); }
+    if (streaks) for (let k = 0; k < P.streak.n; k++) { const a = (k / Math.max(1, P.streak.n - 1) - 0.5) * P.streak.fan, len = L * (P.streak.len + rand() * P.streak.spread); g.strokeStyle = enc(0.5, 0.2, 1, 0.6); g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx + Math.sin(a) * len * 0.8, foot - len); g.stroke(); }
     g.restore();
   };
-  shape(0, 0, 0.19, 'ray', false); shape(1, 0, 0.42, 'round', true); shape(2, 0, 0.44, 'notch', true); shape(0, 1, 0.3, 'point', true); shape(2, 1, 0.24, 'point', false);
+  for (const [i, j, k] of [[0, 0, 'ray'], [1, 0, 'round'], [2, 0, 'notch'], [0, 1, 'point'], [2, 1, 'sepal']]) shape(i, j, k);
   // the stamens: fine threads from the middle, each ending in a dot
   const cx = cw * 1.5, cy = ch * 1.5; g.lineCap = 'round';
-  for (let k = 0; k < 46; k++) { const a = rand() * TAU, r = cw * (0.12 + rand() * 0.3), ex = cx + Math.cos(a) * r, ey = cy + Math.sin(a) * r; g.strokeStyle = enc(0.5, 0.2); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke(); g.fillStyle = enc(0.85 + rand() * 0.15, 1); g.beginPath(); g.arc(ex, ey, cw * 0.035, 0, TAU); g.fill(); }
+  for (let k = 0; k < P.stamens.n; k++) { const a = rand() * TAU, r = cw * (P.stamens.from + rand() * P.stamens.spread), ex = cx + Math.cos(a) * r, ey = cy + Math.sin(a) * r; g.strokeStyle = enc(0.5, 0.2); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke(); g.fillStyle = enc(0.85 + rand() * 0.15, 1); g.beginPath(); g.arc(ex, ey, cw * 0.035, 0, TAU); g.fill(); }
   g.fillStyle = enc(0.6, 0.5); g.beginPath(); g.arc(cx, cy, cw * 0.09, 0, TAU); g.fill();
 }
 // ------------------------------------------------------------------ flowers by the cardful, and the leaves of the flowering plants

@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=14';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES } from './cells.js?v=14';
-import { skyField } from './light.js?v=14';
-import { flowerOf, carry, emitHead, FLOWER_CELLS, SHADE } from './flower.js?v=14';
+import { hash, stream } from './rng.js?v=15';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES } from './cells.js?v=15';
+import { skyField } from './light.js?v=15';
+import { flowerOf, carry, emitHead, FLOWER_CELLS, SHADE } from './flower.js?v=15';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -52,6 +52,15 @@ export function rgb(c) {
 }
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+// DUSTY (FLORA MAKER): how sun and dust grey and pale a plant's green, 0 lush .. 1 dusty, in light (linear) colour: first
+// toward its own grey (a little warm), then toward the pale grey-buff of dust. A recipe's `dust` is baked into its corners
+// (growPlant); a copy's own dustiness (flora.field's place) runs the same sum in the shader (DUST_GLSL). Matched to
+// photographs of the same plant lush and dusty (yucca, sagebrush; SM/FLORA_MAKER.md).
+export const DUST = { grey: 0.62, pale: 0.4, warm: [1.04, 1, 0.88], col: [0.3, 0.29, 0.23] };
+export function dustLinear(c, d) { const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; return c.map((v, i) => { const g = l * DUST.warm[i], v1 = v + (g - v) * d * DUST.grey; return v1 + (DUST.col[i] - v1) * d * DUST.pale; }); }
+export const dustBytes = (b, d) => dustLinear(b.map((v) => Math.pow(v / 255, 2.2)), d).map((v) => clamp(Math.round(Math.pow(Math.max(0, v), 1 / 2.2) * 255), 0, 255));
+export const DUST_GLSL = () => `vec3 floraDust(vec3 c, float d) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(c, l * vec3(${DUST.warm.map((v) => v.toFixed(4)).join(', ')}), d * ${DUST.grey.toFixed(4)}); return mix(c, vec3(${DUST.col.map((v) => v.toFixed(4)).join(', ')}), d * ${DUST.pale.toFixed(4)}); }`;
+
 // The quality tiers, as shares of the plant's full triangle count (a recipe may name its own counts in `quality`).
 export const TIERS = { potato: 0.1, normal: 0.42, gaming: 1 };
 export const COLOUR_VARY = 0.3;          // how far one copy of a plant may be lighter or darker than the next (growPlant's `vary` scales it; a recipe's `colourVary` sets its own)
@@ -63,20 +72,22 @@ export const BLOSSOM_GROW = { leaf: 3.6, bloom: 4.2 };          // (a tree in bl
 class Geo {
   constructor(counting) {
     this.counting = counting; this.n = 0; this.tris = 0; this.woodTris = 0; this.S = 1; this.parts = {}; this.at = 0;
-    if (!counting) { this.pos = []; this.nor = []; this.uv = []; this.a = []; this.b = []; this.c = []; this.w = []; this.idx = []; this.mode = []; this.cc = []; this.cf = []; this.bw = []; }
+    if (!counting) { this.pos = []; this.nor = []; this.uv = []; this.a = []; this.b = []; this.c = []; this.w = []; this.idx = []; this.mode = []; this.cc = []; this.cf = []; this.bw = []; this.th = []; }
+    this.tag = 0; this.glow = 0; this.through = null;          // (FLORA MAKER: what the corners now made are, for a tint (flower.js PART), how much they glow, and a flower head's own light-through)
     this.bend = null; this.bendS = null;          // (the wind's chain: the link the corners now made hang from, and how far along it they are, if not by distance)
   }
   // p: position (before the plant's scale); n: normal; A/B/C: colours as bytes; ao, outer, root 0..1; flutter, phase 0..1;
   // bark: 1 for wood; mode: 0 lit already, 1 a leaf to be shaded by the sky it sees, 2 wood (shaded the same way), 3 a crown card, 4 a flower head (as 1, with little light through)
   vert(p, n, u, v, A, B, C, ao, outer, root, flutter, phase, bark, mode) {
     if (this.counting) return this.n++;
-    if (mode === 4) outer *= SHADE.through;          // (mode 4: a flower head, shaded as a leaf by the sky it sees, but light hardly shines through it)
+    const thr = mode === 4 ? this.through ?? SHADE.through : 1;
+    if (mode === 4) outer *= thr;          // (mode 4: a flower head, shaded as a leaf by the sky it sees, but light hardly shines through it: its flower's own `shade.through`)
     const S = this.S;
     this.pos.push(p[0] * S, p[1] * S, p[2] * S); this.nor.push(n[0], n[1], n[2]); this.uv.push(u, v);
     // (a leaf card also carries its middle and the way it faces, so the shader can swing it to face the viewer when it would be seen edge-on)
     const cd = this.card; if (cd) { this.cc.push(cd[0] * S, cd[1] * S, cd[2] * S); this.cf.push(this.face[0], this.face[1], this.face[2]); } else { this.cc.push(p[0] * S, p[1] * S, p[2] * S); this.cf.push(0, 0, 0); }
     this.a.push(A[0], A[1], A[2], ao * 255); this.b.push(B[0], B[1], B[2], outer * 255); this.c.push(C[0], C[1], C[2], root * 255);
-    this.w.push(0, flutter * 255, phase * 255, bark ? 255 : this.noFade ? 128 : 0); this.mode.push(mode);          // (128: a card that keeps its edge-on parts: a frond, a single leaf)
+    this.w.push(this.tag * 32 + Math.round(clamp(this.glow, 0, 1) * 31), flutter * 255, phase * 255, bark ? 255 : this.noFade ? 128 : 0); this.mode.push(mode); this.th.push(thr);          // (the first: the part (flower.js PART) times 32, and its glow 0..31)          // (128: a card that keeps its edge-on parts: a frond, a single leaf)
     if (this.track && this.bend) { const L = this.track.get(this.bend) || []; L.push([this.n, this.bendS]); this.track.set(this.bend, L); }
     // (on a stem drawn as rings, as the drawn stem moves: a frond picture laid along it too)
     if (!this.noBend) { const b = this.bend && this.bend.rings ? hostBend(this.bend, p, this.bendS) : bendAt(this.bend, p, this.bendS); this.bw.push(b[0] * S, b[1] * S, b[2] * S, b[3] * S, b[4] * S, b[5] * S, b[6] * S); }
@@ -632,7 +643,7 @@ function growFoliage(recipe, seed, g, ax) {
     const T0 = ax.all.find((A) => A.level === 0 && A.rule.tube !== false), nu = recipe.nuts, R = stream(hash(seed, 161));
     if (T0) { const n = Math.round((nu.n ?? 7) * smooth(0.7, 1, g)), t = 0.985, c = pointOn(T0, t), d = dirOn(T0, t), sd = sideOf(d), bb = cross(d, sd), r0 = radiusOn(T0, t);
       for (let i = 0; i < n; i++) { const az = i / n * TAU * 1.1 + R.range(-0.3, 0.3), out = norm(add(mul(sd, Math.cos(az)), mul(bb, Math.sin(az)))), r = nu.r * R.range(0.85, 1.1);
-        F.blobs.push({ p: add(mad(c, out, r0 + r * 0.8), mul(d, -r * R.range(0.4, 1.6))), r, flat: 1.12, key: hash(seed, 163, i), leaf: { a: nu.a, b: nu.b, c: nu.a }, ax: T0, t }); } }
+        F.blobs.push({ p: add(mad(c, out, r0 + r * 0.8), mul(d, -r * R.range(0.4, 1.6))), r, flat: 1.12, key: hash(seed, 163, i), fruit: true, leaf: { a: nu.a, b: nu.b, c: nu.a }, ax: T0, t }); } }
   }
   return F;
 }
@@ -737,11 +748,12 @@ function emitCard(geo, card, crown, scale, cupped, uv, leaf) {
     return geo.vert(p, n, lerp(rect[0], rect[2], cx * 0.5 + 0.5), lerp(rect[1], rect[3], 0.5 - cy * 0.5), A, B, C, (card.bright != null ? lerp(card.bright, 1, ao) : ao) * (card.ao ?? 1), outer, 0, card.flutter ?? (0.55 + 0.45 * Math.abs(cx * cy)), card.phase, 0, 3);
   };
   geo.card = c; geo.face = faceN; if (!geo.counting && !geo.noBend) geo.bend = cardLink(geo.sk, card);
+  const was = [geo.tag, geo.glow]; if (card.fruit) { geo.tag = 3; geo.glow = card.glow ?? 0; } else if (card.blossom) { geo.tag = 1; geo.glow = card.glow ?? 0; }          // (blossom by the cardful is flower, its fruit fruit: for a tint and a glow)
   for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ids.push(addV(cx, cy, 0));
   const cup = cupped ? (card.cup ?? 0) * Math.min(w, h) : 0;
   if (cup === 0) { geo.tri(ids[0], ids[1], ids[2]); geo.tri(ids[0], ids[2], ids[3]); }
   else { const mid = addV(0, 0, cup); for (let i = 0; i < 4; i++) geo.tri(ids[i], ids[(i + 1) % 4], mid); }
-  geo.card = null;
+  geo.card = null; geo.tag = was[0]; geo.glow = was[1];
 }
 
 // a conifer branch spray: a drooping roof-shaped strip from the trunk outwards
@@ -1013,7 +1025,7 @@ function emitAll(geo, sk, d, uv) {
     const bd = d * clamp(b.size / (0.03 * recipe.height + 0.02), 0.25, 1); if (!geo.counting && !geo.noBend) geo.bend = headLink(sk, b); emitHead(geo, T, b.fl, growB > 1.01 ? { ...b, size: b.size * growB } : b, b.order / keepBlooms > many ? Math.min(bd, 0.55) : bd, uv); if (b.links) { geo.noFade = false; for (const st of b.links) emitTube(geo, st, 3, d > 0.5 ? 1 : 0.5, recipe); geo.noFade = true; } }          // (of a great many heads only some are modelled petal by petal; the rest are cards)
   geo.noFade = false; geo.part('heads');
   for (const s of F.stalks) { if (s.link && s.order >= keepCards * 1.15 && s.order > 0.06) continue; emitTube(geo, s, 3, s.link && d <= 0.5 ? 0.5 : 1, recipe); }          // (a blossom spur is drawn whenever any card of its lump is)
-  for (const b of F.blobs) emitBlob(geo, b, leaf);
+  for (const b of F.blobs) { geo.tag = b.fruit ? 3 : 0; emitBlob(geo, b, leaf); } geo.tag = 0;          // (a palm's nuts are fruit, for a tint)
   for (const c of F.cones) emitCone(geo, c, leaf);
   const keepSh = smooth(0.15, 0.9, d);
   const cheekShare = smooth(0.4, 0.85, d);
@@ -1311,13 +1323,13 @@ function emitMap(geo, sk, want, uv) {
       const size = sizes[k] * fill, out = norm(sub(c.p, cc)); let up, right, face; if (o === c.rule) cardArea += size * size * (o.aspect ?? 1); else bunchArea += size * size * (o.aspect ?? 1);
       if (o.hang || o.upright || o.spray) { up = o.spray ? norm([out[0], Math.abs(out[1]) * 0.5 + 0.5, out[2]]) : UP; right = cross(up, norm([out[0] + R.range(-0.3, 0.3), 0.01, out[2] + R.range(-0.3, 0.3)])); if (dot(right, right) < 1e-4) right = sideOf(up); right = norm(right); }
       else { face = norm(add(out, mul(unit(R), 0.3))); right = cross(norm(mad(unit(R), UP, 1.2)), face); if (dot(right, right) < 1e-4) right = [1, 0, 0]; right = norm(right); up = norm(cross(face, right)); }
-      emitCard(geo, { c: o.spray ? mad(c.p, up, size * 0.2) : c.p, r: right, u: up, w: size, h: size * (o.aspect ?? 1), cell: cells[k % cells.length], clump: cc, of: c.p, col: [R.range(-1, 1), R.range(-1, 1)], cup: 0, phase: R(), leaf: o.leaf, flip: R() < 0.5, lump: true, bright: o === c.rule ? undefined : (recipe.flowers.bright ?? 0.62) }, crown, 1, false, uv, leaf);
+      emitCard(geo, { c: o.spray ? mad(c.p, up, size * 0.2) : c.p, r: right, u: up, w: size, h: size * (o.aspect ?? 1), cell: cells[k % cells.length], clump: cc, of: c.p, col: [R.range(-1, 1), R.range(-1, 1)], cup: 0, phase: R(), leaf: o.leaf, flip: R() < 0.5, lump: true, bright: o === c.rule ? undefined : (recipe.flowers.bright ?? 0.62), blossom: o !== c.rule }, crown, 1, false, uv, leaf);
     });
     if (cloud.length && left() > 8) {          // (triangles to spare: the blossom's own lumps, spread over the crown, as at the tiers above)
       const sz0 = cloud.reduce((t, c) => t + (c.r * 2.6) ** 2, 0) / cloud.length, room = Math.max(0, Math.floor((cardArea * (1 - greenShare) / Math.max(0.05, greenShare) - bunchArea) / sz0));          // (no more blossom than keeps the green's share of the crown as at full detail: a cherry at a thousand triangles was blossom with a fifth of its green)
       const n = Math.min(cloud.length, Math.floor(left() / 2), room), o = cloud[0].rule, cells = o.cells || [o.cell];
       for (let k = 0; k < n; k++) { const c = cloud[Math.floor(k * cloud.length / n)], out = norm(sub(c.p, cc)), face = norm(add(out, mul(unit(R), 0.4))); let right = cross(norm(mad(unit(R), UP, 1.2)), face); if (dot(right, right) < 1e-4) right = [1, 0, 0]; right = norm(right); const up = norm(cross(face, right)), size = c.r * 2.6;
-        emitCard(geo, { c: c.p, r: right, u: up, w: size, h: size * (o.aspect ?? 1), cell: cells[k % cells.length], clump: cc, of: c.p, col: [R.range(-1, 1), R.range(-1, 1)], cup: 0, phase: R(), leaf: o.leaf, flip: R() < 0.5, lump: true, bright: recipe.flowers.bright ?? 0.62 }, crown, 1, false, uv, leaf); }
+        emitCard(geo, { c: c.p, r: right, u: up, w: size, h: size * (o.aspect ?? 1), cell: cells[k % cells.length], clump: cc, of: c.p, col: [R.range(-1, 1), R.range(-1, 1)], cup: 0, phase: R(), leaf: o.leaf, flip: R() < 0.5, lump: true, bright: recipe.flowers.bright ?? 0.62, blossom: true }, crown, 1, false, uv, leaf); }
     }
   }
   if (fronds) {          // fewer fronds, wider, not folded
@@ -1361,13 +1373,19 @@ export function growPlant(recipe, opts = {}) {
     const Rc = stream(hash(seed, 211)), draw = (m) => ({ k: 1 + cv * m * Rc.range(-1, 1), w: cv * 0.35 * Rc.range(-1, 1), g: cv * 0.8 * Rc() * Rc() }), leafS = draw(1), barkS = draw(1.3);          // (bark differs more from tree to tree than leaves do)
     for (let i = 0; i < geo.n; i++) { const s = geo.w[i * 4 + 3] >= 200 ? barkS : leafS, o = i * 4; for (const arr of [geo.a, geo.b, geo.c]) { const pale = 1 - smooth(150, 225, Math.min(arr[o], arr[o + 1], arr[o + 2])), ch = [arr[o] * (1 + s.w * pale), arr[o + 1], arr[o + 2] * (1 - s.w * pale)], lum = 0.3 * ch[0] + 0.59 * ch[1] + 0.11 * ch[2]; for (let q = 0; q < 3; q++) arr[o + q] = clamp(Math.round((ch[q] + (lum - ch[q]) * s.g) * s.k), 0, 255); } }
   }
+  // ---- DUSTY (FLORA MAKER): a recipe's `dust` 0 (lush) .. 1 (dusty) greys and pales its green parts as sun and dust do
+  // (leaves, needles, fronds, tufts, a flower's sepals; never its flowers, fruit or wood): the same sum as a copy's own
+  // dustiness in the shader (DUST_GLSL), baked into the corners' colours here
+  const dust = clamp(recipe.dust ?? 0, 0, 1);
+  if (dust > 0) for (let i = 0; i < geo.n; i++) { if (geo.w[i * 4 + 3] >= 200 || geo.w[i * 4] >= 32) continue; const o = i * 4; for (const arr of [geo.a, geo.b, geo.c]) { const d = dustBytes([arr[o], arr[o + 1], arr[o + 2]], dust); arr[o] = d[0]; arr[o + 1] = d[1]; arr[o + 2] = d[2]; } }
   // ---- bounds; the wind's chain (each corner's lean and sway, bendA, bendB) and each leaf's flutter (wind[1])
   const n = geo.n, pos = geo.pos; let H = 0.001, rad = 0.001, yMin = 0;
   for (let i = 0; i < n; i++) { H = Math.max(H, pos[i * 3 + 1]); yMin = Math.min(yMin, pos[i * 3 + 1]); rad = Math.max(rad, Math.hypot(pos[i * 3], pos[i * 3 + 2])); }
-  const flutterK = recipe.wind?.flutter ?? 1, beat = swayBeat(H);
+  const flutterK = recipe.wind?.flutter ?? 1, beat = swayBeat(H), leafGlow = clamp(recipe.glow?.leaves ?? 0, 0, 1);
   const bendA = new Float32Array(n * 4), bendB = new Float32Array(n * 4), bw = geo.bw;
   for (let i = 0; i < n; i++) {
-    geo.w[i * 4] = 0; geo.w[i * 4 + 1] = clamp(geo.w[i * 4 + 1] * flutterK * 0.5, 0, 255);
+    if (leafGlow > 0 && geo.w[i * 4] === 0 && geo.w[i * 4 + 3] < 200) geo.w[i * 4] = Math.round(leafGlow * 31);          // (a recipe's `glow.leaves`: its leaves glow (most along their veins: the shader))
+    geo.w[i * 4 + 1] = clamp(geo.w[i * 4 + 1] * flutterK * 0.5, 0, 255);
     bendA[i * 4] = bw[i * 7 + 1]; bendA[i * 4 + 1] = bw[i * 7 + 2]; bendA[i * 4 + 2] = bw[i * 7 + 3]; bendA[i * 4 + 3] = bw[i * 7];
     bendB[i * 4] = bw[i * 7 + 4]; bendB[i * 4 + 1] = bw[i * 7 + 5]; bendB[i * 4 + 2] = bw[i * 7 + 6]; bendB[i * 4 + 3] = beat;
   }
@@ -1401,7 +1419,7 @@ export function growPlant(recipe, opts = {}) {
         const v = norm([lerp(nx, out[1], L.mix), lerp(ny, out[2], L.mix), lerp(nz, out[3], L.mix)]);
         geo.nor[i * 3] = v[0]; geo.nor[i * 3 + 1] = v[1]; geo.nor[i * 3 + 2] = v[2];
         geo.a[i * 4 + 3] = geo.a[i * 4 + 3] * (1 - L.dark * shut);
-        geo.b[i * 4 + 3] = smooth(0.35, 0.9, out[0]) * 255 * (m === 4 ? SHADE.through : 1);
+        geo.b[i * 4 + 3] = smooth(0.35, 0.9, out[0]) * 255 * (m === 4 ? geo.th[i] : 1);
       }
     }
   }
