@@ -1475,7 +1475,10 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
 // flower stalks rising among them, a stalk's leaf and its neighbour stalk) is turned on its own stalk, a little either
 // way and then more, until no stem crosses it; if no way round is clear it is turned the way the stem crosses latest and
 // cut short before it, as a gardener would see it grow. Its foot stays where it grows.
-export const LEAF_CLEAR = { turns: [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, Math.PI], lift: [0, -0.3, 0.3, -0.6], from: 0.14, to: 0.92, across: 0.6 };
+export const LEAF_CLEAR = { turns: [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, Math.PI], lift: [0, -0.3, 0.3, -0.6], from: 0.14, to: 0.92, across: 0.6, rosette: { turn: 0.5, lift: 0.3, cut: 0.75 } };
+// (a leaf from the ground in a crowded rosette, a balsamroot's, that the stalks rising among its fellows pass through
+// wherever it turns: it is turned or shortened only a little, by `rosette`; if that does not clear it, it is left as it grew
+// (`behind`), and the stalk reads as standing behind it. Turning it right round or cutting it to a stub lost the rosette.)
 function leafHit(lf, segs) {
   const d = lf.dir; let S = sideOf(d); const N0 = norm(cross(S, d)); if (N0[1] < 0) S = mul(S, -1);
   const ct = Math.cos(lf.twist || 0), st = Math.sin(lf.twist || 0); S = add(mul(S, ct), mul(N0[1] < 0 ? mul(N0, -1) : N0, st));
@@ -1499,8 +1502,10 @@ function clearLeaf(lf, segs0, at) {
     const segs = nearSegs(segs0, at || lf.p, lf.l * 1.3 + lf.w + (lf.droop || 0) * lf.l);
     let hit = leafHit(lf, segs); if (hit == null) return false;
     const k = lf.ax ? dirOn(lf.ax, Math.min(0.999, lf.t)) : UP, base = at || (lf.ax ? pointOn(lf.ax, lf.t) : lf.p);
+    const ros = !lf.ax || lf.ax.rule.tube === false, R = LEAF_CLEAR.rosette, was = { dir: lf.dir, p: lf.p, l: lf.l, w: lf.w, cut: lf.cut };
     let best = { hit, dir: lf.dir, p: lf.p };
     search: for (const e of LEAF_CLEAR.lift) for (const a of LEAF_CLEAR.turns) {          // (turned round its stem, and raised or lowered a little)
+      if (ros && (Math.abs(a) > R.turn + 1e-6 || Math.abs(e) > R.lift + 1e-6)) continue;
       let dir = about(k, lf.dir, a), p = add(base, about(k, sub(lf.p, base), a));
       if (e) { let x = cross(k, dir); if (len(x) < 1e-4) x = sideOf(dir); dir = norm(about(norm(x), dir, -e)); }
       const h = leafHit({ ...lf, dir, p }, segs);
@@ -1508,7 +1513,8 @@ function clearLeaf(lf, segs0, at) {
       if (h > best.hit) best = { hit: h, dir, p };
     }
     lf.dir = best.dir; lf.p = best.p;
-    for (let n = 0; n < 4 && best.hit != null; n++) { const cut = Math.max(0.15, best.hit - 0.05); lf.l *= cut; lf.w *= cut; lf.cut = (lf.cut ?? 1) * cut; best.hit = leafHit(lf, segs); }          // (no way clear: the leaf smaller, its shape kept, short of the stem)
+    for (let n = 0; n < 4 && best.hit != null; n++) { const cut = Math.max(ros ? R.cut : 0.15, best.hit - 0.05); if (ros && (lf.cut ?? 1) * cut < R.cut - 1e-6) break; lf.l *= cut; lf.w *= cut; lf.cut = (lf.cut ?? 1) * cut; best.hit = leafHit(lf, segs); }
+    if (ros && best.hit != null) { Object.assign(lf, was); lf.behind = true; }          // (no way clear: the leaf smaller, its shape kept, short of the stem)
     return true;
   }
 }
@@ -1769,7 +1775,7 @@ export function joinCheck(recipe, opts = {}) {
       const lf = J.leaf, rows = []; for (let i = 0; i <= lf.steps; i++) { const t = i / lf.steps; rows.push(add(mad(lf.p, lf.dir, lf.l * t), [0, -lf.droop * lf.l * t * t, 0])); }
       let hit = null;
       for (const sg of segs) { for (let i = 0; i < lf.steps && !hit; i++) { const x = crossQuad(sg.a, sg.b, rows[i], rows[i + 1], lf.S, lf.w * 0.5); if (x) { const t = (i + x[0]) / lf.steps; if (t > 0.14 && t < 0.92 && Math.abs(x[1]) < 0.55) hit = { by: sg.A.tag, t }; } } if (hit) break; }
-      if (hit) through.push({ what: 'leaf', tag: J.host.ax.tag, by: hit.by, depth: +hit.t.toFixed(2), cut: lf.cut ?? null });
+      if (hit && !lf.behind) through.push({ what: 'leaf', tag: J.host.ax.tag, by: hit.by, depth: +hit.t.toFixed(2), cut: lf.cut ?? null });          // (a rosette leaf left as it grew, a stalk behind it: LEAF_CLEAR.rosette)
     }
     if (J.ball) {
       let deep = 0, by = null; for (const sg of segs) for (let k = 0; k <= 8; k++) { const q = lerp3(sg.a, sg.b, k / 8), d = J.ball.r * 0.6 - len(sub(q, J.ball.p)); if (d > deep) { deep = d; by = sg.A.tag; } }

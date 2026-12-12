@@ -302,9 +302,10 @@ test('nothing floats, and no leaf goes through a flower: every head and blossom 
 test('the thistle as it was before is kept, unchanged in shape, hidden from the plant list (FLORA 7)', async () => {
   const { createHash } = await import('node:crypto'), p = growPlant(RECIPE.thistleEarlier, { quality: 'gaming', seed: 1 });
   assert.equal(RECIPE.thistleEarlier.hidden, true);
-  // (FLORA JOINS joined its parts as every plant's: its leaves turned off the stalks they crossed, its heads on short
-  // necks; its shape otherwise as it was. Before: 1312 triangles, 62166614edc6fdec7e602f5814d40fbc4d99c9f1)
-  assert.equal(p.triangles, 1364); assert.equal(createHash('sha1').update(Buffer.from(p.position.buffer)).digest('hex'), '8bdf6af693161a8d279f569e1a7f04cf98fc7874');
+  // (FLORA JOINS joined its parts as every plant's: its heads on short necks, its stem leaves turned off the stalks they
+  // crossed (its leaves from the ground as they grew); its shape otherwise as it was. Before: 1312 triangles,
+  // 62166614edc6fdec7e602f5814d40fbc4d99c9f1)
+  assert.equal(p.triangles, 1364); assert.equal(createHash('sha1').update(Buffer.from(p.position.buffer)).digest('hex'), '5cddb63b031f844bb3d9b26fdcecbc4a4de525ab');
 });
 
 test('another world: a random flower is a whole flower recipe, the same for the same seed', () => {
