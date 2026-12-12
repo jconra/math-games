@@ -76,6 +76,7 @@ export const CELLS = {
   lilypad:    { w: 256, h: 256, anchor: 'b', what: 'A water lily pad from above: round, a slit to the middle, fine veins from the middle, shiny' },
   willow:     { w: 256, h: 512, anchor: 'c', what: 'Weeping willow: long thin strands hanging straight down, set with narrow pointed leaves' },
   heads2:     { w: 512, h: 192, anchor: 'b', what: 'More whole heads: a cattail\'s brown spike with its thin spike above (side); a dandelion clock (a ball of seeds on fine threads); a loose spike of hanging bells on short stalks with air between them, buds at its tip (a yucca\'s, an aloe\'s, a hosta\'s); a columbine from the front, its white cup inside its coloured star (the third colour), for the tiers where a head is a picture' },
+  oakDense:  { w: 512, h: 512, anchor: 'c', what: 'The shaded inside of an oak\'s crown: a thick mass of small lobed oak leaves' },          // (last, so every older picture keeps its own random numbers)
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
