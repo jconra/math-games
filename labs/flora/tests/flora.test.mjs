@@ -43,6 +43,7 @@ test('every variety grows: whole numbers, corners inside the picture, a sensible
   }
 });
 
+const headShare = (r) => { const fl = r.flowers && !Array.isArray(r.flowers) && r.flowers.flower; if (!fl || (flowerOf(fl).modelFrom ?? 1) > 0.2) return 0; const g = growPlant(r, { detail: 1, ...quiet }); return (g.stats.parts.heads || 0) / g.triangles; };          // (only for a flower modelled from Normal up)
 test('the triangle budget: a plant asked for N triangles comes within 10% (or 8 triangles, one part, on plants of under 80)', () => {
   let worst = 0, where = '';
   for (const r of RECIPES) {
@@ -53,7 +54,9 @@ test('the triangle budget: a plant asked for N triangles comes within 10% (or 8 
       // (a plant with flowers has one step the dial cannot split: a head as a card or two against the same head modelled petal by petal; where one big head is most of the plant, as a sunflower's, that step shows)
       // (the water lily is three big modelled heads on sixteen flat pads, a few dozen triangles: its heads are nine tenths of
       // it, so the one step from card to modelled head is most of its range; it is held to between its least and its full)
-      if (r.id === 'waterLily') { assert.ok(got >= least && got <= full, `${r.id}: asked ${target}, got ${got}`); continue; }
+      // (FLORA MAKER: so is a plant whose heads are modelled from Normal up and are half or more of it, as the tulips, the
+      // daisy and the poppy now are: the game's maker's rule that a quality step never changes the flower comes first)
+      if (r.id === 'waterLily' || (headShare(r) >= 0.5)) { assert.ok(got >= least && got <= full, `${r.id}: asked ${target}, got ${got}`); continue; }
       assert.ok(off <= Math.max(target * (r.flowers ? 0.25 : 0.1), 8), `${r.id}: asked ${target}, got ${got}`);
       if (target >= 80 && !r.flowers && off / target > worst) { worst = off / target; where = `${r.id} ${target} -> ${got}`; }
     }

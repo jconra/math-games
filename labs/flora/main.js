@@ -88,7 +88,7 @@ function applyLight() {
   const low = 1 - Math.min(1, S.sunHeight / 30);          // a low sun is warmer and weaker
   flora.setSun(dir, S.night ? new THREE.Color(0.05, 0.065, 0.11) : new THREE.Color(1.0, 0.95 - 0.2 * low, 0.86 - 0.42 * low).multiplyScalar(0.98 - 0.25 * low));          // (night: a faint blue moon where the sun was)
   dome.material.uniforms.top.value = S.night ? NIGHT_TOP : SKY_TOP; dome.material.uniforms.low.value = S.night ? NIGHT_LOW : SKY_LOW; if (scene.fog && !KEYED) scene.fog.color.copy(S.night ? NIGHT_LOW : SKY_LOW);
-  flora.setGlow(S.glow);
+  flora.setGlow(S.night ? S.glow : S.glow * 0.25);          // (a glow shows at night; by day a quarter of it)
   // the ground: plain, or (under a meadow) painted with the same blades and colours as the tufts; tuft roots take its colour
   const U = groundMat.uniforms, paintedNow = S.painted && (fill === 'meadow' || fill === 'field');
   U.painted.value = paintedNow ? 1 : 0; if (paintedNow) U.tex.value = flora.groundTexture();
@@ -285,7 +285,7 @@ const WIN = {
     ['leafTint', 'Leaf colour', 'colour', null, null, 'The leaf tint.'],
     ['leafAmount', 'Tint strength', 0, 1, 0.05, 'How far the tinted copies\' leaves go to that colour.', pct],
     ['night', 'Night', 'toggle', null, null, 'A dark night with a faint moon, to see what glows (a plant\'s or a flower\'s glow: the Moonbell).'],
-    ['glow', 'Glow', 0, 2, 0.05, 'How strongly the glowing parts glow (a game might raise it as night falls).', pct],
+    ['glow', 'Glow', 0, 2, 0.05, 'How strongly the glowing parts glow at night (by day a quarter of it: a game might raise it as night falls).', pct],
   ] },
   wind: { label: 'Wind', items: [
     ['wind', 'Strength', 0, 2.5, 0.01, 'How hard the world\'s wind blows: 0 calm, 1 a breeze, 2 a strong wind. Every plant leans the same way where it stands, a grass blade far, a flower stalk some, a shrub little, a tree\'s trunk hardly and its outer branches more; each stem sways a little of its own, and each leaf turns a little on its stalk.', x2],
@@ -402,22 +402,22 @@ const SECTION = (k) => (/^(colours|vary)/.test(k) ? 'Colours' : /^(centre|filame
   : /^(stageVary|bud|fade|seed)/.test(k) ? 'Its season: bud, fading, seed head' : /^(shade|glow|jitter)/.test(k) ? 'Shading, glow, unevenness' : /^carry/.test(k) ? 'How the stem carries the heads' : /^card/.test(k) ? 'Heads drawn as crossed cards' : 'Shape and size');
 const SETTING_DEFAULT = Object.fromEntries(FLOWER_SETTINGS.map((q) => [q[0], q[1]]));
 function makerValue(key) { const own = settingOf(MK.f, key); if (own !== undefined && own !== null) return own; const full = flowerOf(MK.f), v = settingOf(full, key); if (v !== undefined && v !== null) return v; const d = shapeDefault(full, key); return d ?? SETTING_DEFAULT[key]; }
-function makerSet(key, v) { MK.f = withSetting(MK.f, key, v); if (S.plant !== 'maker') { S.plant = 'maker'; } clearTimeout(MK.t); MK.t = setTimeout(() => { growNow(); if (MK.text) MK.text.value = recipeText(); }, 40); }
+function makerSet(key, v, reframe = false) { MK.f = withSetting(MK.f, key, v); if (S.plant !== 'maker') { S.plant = 'maker'; reframe = true; } MK.reframe = MK.reframe || reframe; clearTimeout(MK.t); MK.t = setTimeout(() => { growNow(); if (MK.reframe) frame(); MK.reframe = false; if (MK.text) MK.text.value = recipeText(); }, 40); }
 const recipeText = () => MK.from + ': ' + JSON.stringify(MK.f, (k, v) => (typeof v === 'number' ? +v.toFixed(4) : v)).replace(/"(\w+)":/g, '$1: ').replace(/,(?=\S)/g, ', ');
 function makerWindow(body) {
   if (built.maker) { for (const r of MK.rows) r.sync(); return; }
   built.maker = true; body.textContent = '';
   const top = el('div', 'cw-sec'), row1 = el('div', 'cw-slider'), sel = el('select', 'mk-sel'); sel.title = 'The named flower to start from: every setting below starts at its value.';
   for (const k of Object.keys(FLOWERS)) { const o = el('option', null, FLOWERS[k].label || k); o.value = k; sel.append(o); } sel.value = MK.from;
-  sel.onchange = () => { MK.from = sel.value; MK.f = structuredClone(FLOWERS[MK.from]); for (const r of MK.rows) r.sync(); makerSet('name', undefined); };
+  sel.onchange = () => { MK.from = sel.value; MK.f = structuredClone(FLOWERS[MK.from]); for (const r of MK.rows) r.sync(); makerSet('name', MK.from, true); };
   row1.append(el('span', 'kl-label', 'Start from'), sel);
   const row2 = el('div', 'cw-row'), alone = el('button', 'chip', 'On its own stalk'), inP = el('button', 'chip', 'In ' + (RECIPE[MK.host].label || MK.host));
   alone.title = 'The flower alone on a stalk with two leaves.'; inP.title = 'The flower in the plant that was showing when the Maker opened, at its own stems\' ends.';
   const syncA = () => { alone.classList.toggle('on', !!MK.alone); inP.classList.toggle('on', !MK.alone); };
-  alone.onclick = () => { MK.alone = 1; syncA(); makerSet('name', undefined); frame(); }; inP.onclick = () => { MK.alone = 0; syncA(); makerSet('name', undefined); frame(); }; syncA();
+  alone.onclick = () => { MK.alone = 1; syncA(); makerSet('name', MK.f.name, true); }; inP.onclick = () => { MK.alone = 0; syncA(); makerSet('name', MK.f.name, true); }; syncA();
   const copy = el('button', 'chip', 'Copy recipe'), reset = el('button', 'chip sub', 'Start again'); copy.title = 'The flower\'s recipe as text (onto the clipboard, and in the box below): give it to flowerOf(), or a plant\'s flowers socket.'; reset.title = 'Back to the named flower as it is.';
   copy.onclick = () => { MK.text.value = recipeText(); MK.text.hidden = false; MK.text.select(); try { navigator.clipboard.writeText(MK.text.value).catch(() => {}); } catch (_) { /* no clipboard: the box is selected */ } };
-  reset.onclick = () => { MK.f = structuredClone(FLOWERS[MK.from]); for (const r of MK.rows) r.sync(); makerSet('name', undefined); };
+  reset.onclick = () => { MK.f = structuredClone(FLOWERS[MK.from]); for (const r of MK.rows) r.sync(); makerSet('name', MK.from, true); };
   const show = el('button', 'chip', 'Show it'); show.title = 'Show the flower being made (any change shows it too).'; show.onclick = () => { S.plant = 'maker'; growNow(); frame(); };
   row2.append(show, alone, inP, copy, reset);
   MK.text = el('textarea'); MK.text.rows = 4; MK.text.readOnly = true; MK.text.hidden = true;

@@ -78,7 +78,7 @@ const GROUPS = {
   filaments: { n: 0, len: 0.55, width: 0.035, anther: 0.07, spread: 0.55, lean: 0.5 },
   pistil: { len: 0, width: 0.05, stigma: 0.12, lobes: 3 },
   fade: { brown: 0.85, shrink: 0.8, drop: 2 },
-  bud: { width: 1, len: 1 },
+  bud: { width: 1, len: 1, green: 1, sides: null },
   jitter: { len: [0.92, 1.06], prof: 0.07, turn: 0.12 },
   glow: { petals: 0, centre: 0, fruit: 0, green: 0 },
 };
@@ -160,9 +160,14 @@ export const FLOWER_SETTINGS = [
   ['cap', null, 'x', null, null, 'A green cap behind the flower where the seed will be, { r, len } as shares of the radius (a snowdrop, a rose).', ['daisy', { r: 0.4, len: 0.7 }, G]],
   ['spurs', null, 'x', null, null, 'Spurs sweeping back between the petals, { n, len, colours } (a columbine).', ['daisy', { n: 5, len: 1.3 }, G]],
   // the season
+  ['sideCard', false, 'b', null, null, 'Where the head is a picture (the lower tiers), draw it from the side only, its own petal picture on crossed cards, not a face from above (a tulip\'s closed goblet).', ['tulip', true, { quality: 'potato' }, { sideCard: false }]],
+  ['keepAll', false, 'b', null, null, 'Every head is kept at every tier (else fewer heads, each a little bigger, at the lower tiers): a plant whose heads are its leaves, as a flytrap\'s.', ['apple', true, { quality: 'potato' }]],
+  ['always', false, 'b', null, null, 'The head stays open all season: no bud, no fading, no seed head (a trap that is a leaf, not a flower).', ['daisy', true, { quality: 'gaming', bloom: 1.7 }]],
   ['stageVary', null, 'n', 0, 1, 'How far each head\'s season differs from the plant\'s (0.3: some half open).', ['daisy', 0, G]],
   ['bud.width', 1, 'n', 0.3, 3, 'A bud\'s width, times this.', ['daisy', 2, { quality: 'normal', bloom: 0.15 }]],
   ['bud.len', 1, 'n', 0.3, 3, 'A bud\'s length, times this.', ['daisy', 2, { quality: 'normal', bloom: 0.15 }]],
+  ['bud.sides', null, 'i', 3, 10, 'How many sides a bud or a seed head has (where the head is a picture 4, a diamond, or 6; a modelled capsule 5; more is rounder).', ['daisy', 8, { quality: 'normal', bloom: 0.15 }]],
+  ['bud.green', 1, 'n', 0, 2, 'How green a modelled bud is (1: its foot two thirds green, its tip half; 1.6: all green, as a poppy\'s).', ['daisy', 1.6, { quality: 'gaming', bloom: 0.15 }]],
   ['fade.brown', 0.85, 'n', 0, 1, 'How brown the petals go as they fade.', ['daisy', 0.2, { quality: 'potato', bloom: 1.3 }]],
   ['fade.shrink', 0.8, 'n', 0.2, 1, 'How small a fading head shrinks to.', ['daisy', 0.4, { quality: 'gaming', bloom: 1.5 }]],
   ['fade.drop', 2, 'n', 0, 6, 'How fast the petals fall as it fades.', ['daisy', 5, { quality: 'gaming', bloom: 1.3 }]],
@@ -183,6 +188,7 @@ export const FLOWER_SETTINGS = [
   ['carry.len', 0.4, 'n', 0.05, 0.95, 'How much of the stem a spike or spray covers.', ['bluebell', 0.8, G]],
   ['carry.radius', null, 'n', 0.005, 0.5, 'A cluster\'s or ball\'s radius, in metres (from the heads\' size and number).', ['apple', 0.08, G]],
   ['carry.nod', 0.25, 'n', 0, 3, 'How far a head hangs over (radians: 0 facing up, 1.57 sideways, 3 straight down).', ['daisy', 1.4, G]],
+  ['carry.budNod', 0, 'n', 0, 4, 'How far a head hangs down while it is a bud, standing up as it opens (a poppy 2.5).', ['daisy', 2, { quality: 'gaming', bloom: 0.15 }]],
   ['carry.flat', 0.35, 'n', 0, 1, 'How flat a cluster is.', ['apple', 1, G]],
   ['carry.toward', null, 'n', 0, 6.3, 'The compass bearing nodding heads turn to (else each its own way, at random).', ['daisy', 1, G]],
   ['carry.buds', 0, 'n', 0, 1, 'The share of heads still in tight bud when the plant is in flower.', ['daisy', 0.8, G]],
@@ -362,8 +368,9 @@ export function emitHead(geo, T, f, h, d, uv) {
 }
 function headParts(geo, T, f, h, d, uv) {
   d = Math.min(1, d * (0.78 + 0.44 * ((h.key % 97) / 97)));          // (each head a little ahead of or behind the others, so a plant's flowers do not all change form at one step of the dial)
-  const R = rnd(h.key), st = h.stage ?? 1, C = f.colours, phase = R(), sd = seedOf(f), ripe = ripening(st), op = opening(st);
-  let D = norm(h.d); if (sd.nod && ripe > 0) D = norm(add(D, [0, -sd.nod * ripe, 0]));          // (a ripening head nods, as a sunflower's does)
+  const R = rnd(h.key), st = f.always ? 1 : h.stage ?? 1, C = f.colours, phase = R(), sd = seedOf(f), ripe = ripening(st), op = opening(st);          // (always: a head that stays open all season, as a trap: FLORA MAKER)
+  let D = norm(h.d); if (sd.nod && ripe > 0) D = norm(add(D, [0, -sd.nod * ripe, 0]));
+  if (f.carry.budNod && st < 0.6) D = norm(add(D, [0, -f.carry.budNod * (1 - smooth(clamp((st - 0.38) / 0.22, 0, 1))), 0]));          // (a bud that hangs on a hooked stalk until it opens, as a poppy's: FLORA MAKER)          // (a ripening head nods, as a sunflower's does)
   const size = h.size * (f.card ? 1 : lerp(1, f.fade.shrink, smooth(clamp((st - 1.3) / 0.4, 0, 1)))), rad = size / 2;          // (a fading head shrinks as its petals fall)
   let S = side(D), U = cross(D, S);
   if (f.fixed) { const up = mad([0, 1, 0], D, -D[1]); if (Math.hypot(...up) > 0.05) { U = norm(up); S = cross(U, D); } }          // (a flower with a top and a bottom, as a violet: its own "up" is the world's)
@@ -383,7 +390,7 @@ function headParts(geo, T, f, h, d, uv) {
       return;
     }
     if (!(f.carry && f.carry.how === 'spike') && !f.cardBuds && d >= 0.1 && (budK > 0.3 || (sd.kind === 'dry' && ripe > 0.55))) {          // (a bud is a round green knob, not a small green card; what is left when it is over, a dry domed button, not a brown card: FLORA GROW)
-      const hs = { ...h, size: size * (k.w ?? 1) * 0.85 }, sides6 = d < 0.4 ? 5 : 6;
+      const hs = { ...h, size: size * (k.w ?? 1) * 0.85 }, sides6 = f.bud.sides ?? (d < 0.4 ? 5 : 6);
       if (budK > 0.3) { partOf(geo, f, PART.green); budKnob(geo, { ...f, shape: 'ring' }, hs, D, S, U, st, cols, uv, phase, sides6); }
       else { partOf(geo, f, PART.fruit); seedForm(geo, f, hs, D, S, U, ripe, cols, uv, phase, { kind: 'disc', a: sd.a, b: sd.b, r: 0.5 }, sides6, true); }
       return;
@@ -400,11 +407,12 @@ function headParts(geo, T, f, h, d, uv) {
   }
   if (d < (f.modelFrom ?? MODELLED_FROM) || f.modelled === false) {          // a painted picture of the whole head on a card or two (`modelled: false`: at every tier, where the cards look better than petals would)
     const disc = sd.kind === 'disc' && f.shape === 'ring', show = disc ? op * (1 - smooth(clamp((ripe - 0.2) / 0.5, 0, 1))) : op * (1 - Math.min(1, ripe * 1.4));          // (how much of the open head is there: none in a tight bud or when it is over, its petals gone from the seed head)
-    const sides = d < 0.4 ? 4 : 6;          // (a bud or a seed head drawn with pictures: four or six sides)
+    const sides = f.bud.sides ?? (d < 0.4 ? 4 : 6);          // (a bud or a seed head drawn with pictures: four or six sides; a flower's `bud.sides` its own)
     if (budK > 0.3 && d >= 0.1) { partOf(geo, f, PART.green); budKnob(geo, f, { ...h, size }, D, S, U, st, (a, b, c3) => cols(a, b, c3), uv, phase, sides); }
     if (ripe > 0 && d >= 0.1) { partOf(geo, f, PART.fruit); seedForm(geo, f, { ...h, size }, D, S, U, ripe, (a, b, c3) => cols(a, b, c3), uv, phase, sd, sides, !disc); }
     partOf(geo, f, PART.petals);
     if (show < 0.12) return;          // (and the picture only once it shows: a head is never paid for twice for long)
+    if (f.sideCard) { crossed(geo, h.p, D, S, U, size * 0.8 * lerp(0.6, 1, show), size * (f.deep ?? 1.2) * 0.8 * lerp(0.6, 1, show), picRect(uv, f.petal || 'spoon'), petalCols, phase, d < 0.1 ? 1 : 2, phase * 3.1, false); return; }          // (sideCard: the head from the side alone, its own petal picture crossed, no face from above: a tulip's goblet)
     if (f.shape === 'bell' || f.shape === 'trumpet') { const tall = size * (f.deep ?? 1.2) * 1.25 * lerp(0.6, 1, show); crossed(geo, mad(h.p, D, -tall * 0.14), D, S, U, tall * 0.8 * lerp(0.5, 1, show), tall, headRect(uv, 'bell'), cols(base, tip, C.back), phase, d < 0.1 ? 1 : 2, phase * 3.1, true); return; }
     const ring = f.shape === 'ring', pic = f.top || (ring ? 'bloom' : f.shape === 'rose' ? 'roseTop' : f.shape === 'pompom' ? 'pompomTop' : 'cupTop'), rect = pic === 'bloom' ? uv.bloom : pic === 'head' ? uv.head : HEADS2[pic] ? headRect(uv, pic) : picRect(uv, pic);
     const gk = (1 - op) * 0.6, G = sepalOf(C), dry = disc ? ripe : 0, tc = pic === 'bloom' || pic === 'head' ? cols(mixHex(C.centre, sd.a, dry), mixHex(st > 1.6 ? brown : C.centre2, sd.b, dry), mixHex(mixHex(tip, G, gk), '#6a5434', dry)) : cols(mixHex(f.topBase || base, G, gk), mixHex(tip, G, gk), f.topThird || C.centre2);          // (topThird: the picture's third colour, where it is not the middle's: the columbine's white cup)          // (a ring flower going over: its middle darkens to seed, its petals shrivel brown)          // (opening: the colour comes as it opens)
@@ -419,7 +427,7 @@ function headParts(geo, T, f, h, d, uv) {
     return;
   }
   if (sd.kind === 'disc' && ripe > 0.55) { partOf(geo, f, PART.fruit); seedForm(geo, f, { ...h, size }, D, S, U, ripe, cols, uv, phase, sd, 8, true); return; }          // (a ring flower gone over, close to: its seed head, the petals fallen: FLORA GROW)
-  if (budK > 0 && !f.card) { const G = sepalOf(C); petalCols = cols(mixHex(base, G, 0.65 * budK), mixHex(tip, G, 0.55 * budK), mixHex(C.streak || tip, G, budK)); }          // (a modelled bud is a small green-tinged knob, never a full-coloured closed cup)
+  if (budK > 0 && !f.card) { const G = sepalOf(C), gk = f.bud.green; petalCols = cols(mixHex(base, G, Math.min(1, 0.65 * budK * gk)), mixHex(tip, G, Math.min(1, 0.55 * budK * gk)), mixHex(C.streak || tip, G, budK)); }          // (a modelled bud is a small green-tinged knob, never a full-coloured closed cup)
   const fine = true, open = smooth(clamp((st - 0.15) / 0.85, 0, 1)), cs = f.centre.kind === 'none' ? 0.1 : f.centre.size, r0 = rad * cs * 0.8, c = mad(h.p, D, size * (f.shape === 'ring' ? 0.12 : 0.04));
   const layers = (f.layers || (SHAPES[f.shape] || SHAPES.ring)(f)).map((l, i) => ({ ...l, f, ...(f.cup != null ? { cup: f.cup } : {}), ...(f.roll != null ? { roll: f.roll } : {}), ...(f.profile && i === 0 ? { prof: f.profile } : {}), ...(f.petalLen !== 1 && f.petalLen != null ? { len: (l.len ?? 1) * f.petalLen } : {}) }));          // (the settings cup, roll, profile and petalLen over the shape's own)
   for (const e of f.extra || []) for (const l of (e.layers || (SHAPES[e.shape] || SHAPES.cup)(e))) layers.push({ ...l, f: { ...f, ...e }, own: e });
@@ -471,7 +479,7 @@ function headParts(geo, T, f, h, d, uv) {
       for (let j = 0; j < 2; j++) { geo.tri(rows[j][0], rows[j][1], rows[j + 1][1]); geo.tri(rows[j][0], rows[j + 1][1], rows[j + 1][0]); } }
   }
   partOf(geo, f, PART.fruit);
-  if (ripe > 0 && sd.kind !== 'disc' && !f.cap) seedForm(geo, f, { ...h, size }, D, S, U, ripe, cols, uv, phase, sd);          // (over: its capsule or hip)
+  if (ripe > 0 && sd.kind !== 'disc' && !f.cap) seedForm(geo, f, { ...h, size }, D, S, U, ripe, cols, uv, phase, sd, f.bud.sides ?? 5);          // (over: its capsule or hip)
   partOf(geo, f, ripe > 0.5 ? PART.fruit : PART.green);
   if (f.cap) {          // a green cap behind the flower, where the seed will be (a snowdrop's, a rose's hip): a small solid of six faces
     const capCols = ripe > 0 ? cols(mixHex(mixHex(C.back, '#20301a', 0.35), sd.a, ripe), mixHex(C.back, sd.b, ripe), C.back) : backCols;          // (over: the cap swells into its capsule or hip)
@@ -592,17 +600,17 @@ export const FLOWERS = {
   allium: { label: 'Allium', shape: 'cup', size: 0.09, card: { pic: 'ball', n: 3, w: 1, h: 1.15, foot: 0.2 }, colours: { tip: '#9a4ec8', base: '#6a2a9a', back: '#5a7a34' }, carry: { how: 'single', nod: 0 } },
   // FLORA MAKER: new flowers made from settings alone (no new code), each from its photographs (reference/flora-maker/<id>/).
   // a garden tulip: three outer and three inner broad petals in a deep goblet, six dark stamens and a pale pistil inside
-  tulip: { label: 'Tulip', shape: 'goblet', size: 0.062, petals: 3, petal: 'spoon', wide: 0.92, centre: { kind: 'none' }, sepals: 0, filaments: { n: 6, len: 0.5, width: 0.05, anther: 0.16, spread: 0.6, lean: 0.25 }, pistil: { len: 0.45, width: 0.16, stigma: 0.16, lobes: 3 }, seed: { kind: 'capsule', a: '#4a5a2a', b: '#8a9a5a', r: 0.3, len: 0.85 }, colours: { tip: '#d0181e', base: '#900c18', streak: '#6a0812', filament: '#2a1a22', anther: '#1a1216', pistil: '#c8c890', stigma: '#e0d8a0', back: '#4a6e3a', sepal: '#5a8a44' }, carry: { how: 'single', nod: 0.05 } },
-  tulipYellow: { label: 'Tulip (yellow)', shape: 'goblet', size: 0.062, petals: 3, petal: 'spoon', wide: 0.92, centre: { kind: 'none' }, sepals: 0, filaments: { n: 6, len: 0.5, width: 0.05, anther: 0.16, spread: 0.6, lean: 0.25 }, pistil: { len: 0.45, width: 0.16, stigma: 0.16, lobes: 3 }, seed: { kind: 'capsule', a: '#4a5a2a', b: '#8a9a5a', r: 0.3, len: 0.85 }, colours: { tip: '#f4cc14', base: '#d89a08', streak: '#c08008', filament: '#4a3a14', anther: '#3a2a10', pistil: '#d8d890', stigma: '#f0e0a0', back: '#4a6e3a', sepal: '#5a8a44' }, carry: { how: 'single', nod: 0.05 } },
+  tulip: { label: 'Tulip', shape: 'goblet', size: 0.062, petals: 3, petal: 'spoon', wide: 0.92, modelFrom: 0.15, sideCard: true, keepAll: true, centre: { kind: 'none' }, sepals: 0, jitter: { len: [0.97, 1.02], prof: 0.03, turn: 0.05 }, bud: { width: 2.3, len: 1.5, green: 1.3, sides: 8 }, fade: { brown: 0.6, shrink: 1, drop: 3 }, seed: { kind: 'capsule', a: '#4a5a2a', b: '#8a9a5a', r: 0.56, len: 0.72 }, colours: { tip: '#e42a2e', base: '#5e0812', streak: '#2a0a10', back: '#b0141c', sepal: '#5a8a44' }, carry: { how: 'single', nod: 0.05 } },          // (critic 1: a closed goblet at Normal too, not an open cup; deep at the foot; a big egg of a bud; petals fall rather than brown)
+  tulipYellow: { label: 'Tulip (yellow)', shape: 'goblet', size: 0.062, petals: 3, petal: 'spoon', wide: 0.92, modelFrom: 0.15, sideCard: true, keepAll: true, centre: { kind: 'none' }, sepals: 0, jitter: { len: [0.97, 1.02], prof: 0.03, turn: 0.05 }, bud: { width: 2.3, len: 1.5, green: 1.3, sides: 8 }, fade: { brown: 0.6, shrink: 1, drop: 3 }, seed: { kind: 'capsule', a: '#4a5a2a', b: '#8a9a5a', r: 0.56, len: 0.72 }, colours: { tip: '#f8d43a', base: '#9a9a26', streak: '#7a8a2a', back: '#e2b416', sepal: '#5a8a44' }, carry: { how: 'single', nod: 0.05 } },          // (green at the foot, as a yellow tulip is)
   // a Shasta daisy: the big garden daisy, many broad white rays notched at their tips round a flat golden disc
-  shastaDaisy: { label: 'Shasta daisy', shape: 'ring', size: 0.09, petals: 30, petal: 'notch', wide: 0.3, centre: { kind: 'disc', size: 0.3, high: 0.42 }, bracts: 1, colours: { tip: '#fbfbf5', base: '#e6e5d8', streak: '#e2e0cc', centre: '#c08a06', centre2: '#f0c21a', back: '#3e6a2a' }, carry: { how: 'single', nod: 0.35 } },
+  shastaDaisy: { label: 'Shasta daisy', shape: 'ring', size: 0.09, petals: 22, petal: 'notch', wide: 0.36, petalLen: 1.5, top: 'head', modelFrom: 0.15, keepAll: true, centre: { kind: 'disc', size: 0.36, high: 0.55 }, bracts: 1, bud: { width: 1.3, sides: 6 }, seed: { kind: 'disc', a: '#5a4a24', b: '#8a7a46', r: 0.42 }, colours: { tip: '#f6f5ee', base: '#c8c6b6', streak: '#d8d6c4', centre: '#c8960e', centre2: '#f0c21a', back: '#3e6a2a' }, carry: { how: 'single', nod: 0.6 } },          // (critic 1: long rays round a big domed disc, grey at their feet; at the card tiers the many-rayed head picture)
   // a field poppy: four broad silky scarlet petals with a black blotch at the foot, a ring of dark stamens round a green
   // seed capsule topped with its star of stigma rays; over, the pepper-pot capsule
-  fieldPoppy: { label: 'Field poppy', shape: 'cup', size: 0.075, petals: 4, petal: 'round', wide: 1.35, cup: 0.22, profile: [1.0, 1.38], top: 'cupTop', topThird: '#2a2430', topBase: '#a01208', centre: { kind: 'none' }, sepals: 0, filaments: { n: 24, len: 0.36, width: 0.03, anther: 0.08, spread: 0.85, lean: 0.95 }, pistil: { len: 0.3, width: 0.34, stigma: 0.24, lobes: 8 }, seed: { kind: 'capsule', a: '#4e5a3c', b: '#98a07a', r: 0.3, len: 0.6 }, colours: { tip: '#e2240e', base: '#24080a', streak: '#b81a0a', filament: '#2a1a26', anther: '#1e1628', pistil: '#7a9a4a', stigma: '#3a2c44', back: '#4a7030' }, carry: { how: 'single', nod: 0.12 } },
+  fieldPoppy: { label: 'Field poppy', shape: 'cup', size: 0.075, petals: 4, petal: 'round', wide: 1.35, cup: 0.22, profile: [1.0, 1.38], modelFrom: 0.15, keepAll: true, top: 'cupTop', topThird: '#2a2430', topBase: '#a01208', centre: { kind: 'none' }, sepals: 0, shade: { through: 0.6 }, filaments: { n: 24, len: 0.36, width: 0.03, anther: 0.08, spread: 0.85, lean: 0.95 }, pistil: { len: 0.3, width: 0.34, stigma: 0.24, lobes: 8 }, bud: { green: 1.6, sides: 8 }, fade: { brown: 0.2, shrink: 1, drop: 6 }, seed: { kind: 'capsule', a: '#5e6a4a', b: '#a8b08a', r: 0.55, len: 0.55 }, colours: { tip: '#e2240e', base: '#24080a', streak: '#b81a0a', filament: '#2a1a26', anther: '#1e1628', pistil: '#7a9a4a', stigma: '#3a2c44', back: '#4a7030' }, carry: { how: 'single', nod: 0.12, budNod: 2.5 } },          // (critic 1: modelled from Normal, so its middle is the same at both; buds hang until they open; petals fall in a day, leaving the urn)
   // FANTASY: a giant flytrap's head: two red-mouthed lobes hinged at the stalk, cupped and opening like a clam, a fringe of
   // long green teeth round their rims (the teeth are thin rays under each lobe, longer than it); all settings
-  flytrap: { label: 'Giant flytrap', shape: 'cup', size: 0.2, modelFrom: 0, fixed: true, layers: [{ at: [0, Math.PI], pic: 'round', prof: [0.38, 0.72], wide: 1.35, cup: 0.55 }, { at: [-0.62, -0.46, -0.31, -0.15, 0, 0.15, 0.31, 0.46, 0.62].flatMap((a) => [a, a + Math.PI]), pic: 'ray', prof: [0.39, 0.74], wide: 0.05, len: 1.24, cup: 0 }], jitter: { len: [0.97, 1.03], prof: 0.03, turn: 0 }, centre: { kind: 'none' }, sepals: 0, seed: { kind: 'capsule', a: '#3a4a24', b: '#6a7a3a', r: 0.2, len: 0.4 }, colours: { tip: '#7aa03a', base: '#b01020', streak: '#6a0e16', back: '#4a7a30' }, carry: { how: 'single', nod: 0.75 } },
+  flytrap: { label: 'Giant flytrap', shape: 'cup', size: 0.2, modelFrom: 0.05, fixed: true, always: true, keepAll: true, topThird: '#c81e24', layers: [{ at: [0, Math.PI], pic: 'round', prof: [0.5, 0.62], wide: 1.3, cup: 0.22 }], extra: [{ size: 0.2, layers: [{ at: [0, Math.PI], pic: 'round', prof: [0.53, 0.65], wide: 1.32, cup: 0.22 }], colours: { tip: '#6e9a34', base: '#4a7a2a', streak: '#4a7a2a', back: '#4a7a2a' } }, { size: 0.2, layers: [{ at: [-0.84, -0.63, -0.42, -0.21, 0, 0.21, 0.42, 0.63, 0.84].flatMap((a) => [a, a + Math.PI]), pic: 'ray', prof: [0.51, 0.66], wide: 0.05, len: 1.24, cup: 0 }], colours: { tip: '#c4d870', base: '#7aa034', streak: '#7aa034', back: '#7aa034' } }], jitter: { len: [0.97, 1.03], prof: 0.03, turn: 0 }, centre: { kind: 'none' }, sepals: 0, colours: { tip: '#c81e24', base: '#6a0812', streak: '#4a0610', back: '#5e8e2e' }, carry: { how: 'single', nod: 0.55 } },          // (critic 1: two flat lobes open like a clam, red inside and green outside (a green lobe just behind each red one), pale green teeth along their rims; a trap all season)
   // FANTASY: a moonbell: pale blue bells hanging down a stalk, glowing a little of themselves, their pistil and anthers
   // glowing bright, their seed pods glowing as they ripen (glow per part)
-  moonbell: { label: 'Moonbell', shape: 'bell', size: 0.05, deep: 1.25, petals: 5, wide: 0.95, modelFrom: 0.4, filaments: { n: 5, len: 0.95, width: 0.03, anther: 0.12, spread: 0.4, lean: 0.12 }, pistil: { len: 1.25, width: 0.07, stigma: 0.2, lobes: 3 }, glow: { petals: 0.3, centre: 1, fruit: 0.8, green: 0.15 }, seed: { kind: 'capsule', a: '#2a6a7a', b: '#8ae8e0', r: 0.28, len: 0.7 }, colours: { tip: '#d4e6ff', base: '#7c98e0', streak: '#5a78c8', filament: '#c8f4ff', anther: '#eafff4', pistil: '#bafff0', stigma: '#eaffff', back: '#2e5a64' }, carry: { how: 'spike', n: 7, len: 0.4, out: 1.3, nod: 2.2 } },
+  moonbell: { label: 'Moonbell', shape: 'bell', size: 0.045, deep: 1.25, petals: 5, wide: 1.15, cup: 0.55, profile: [0.26, 0.5], modelFrom: 0.15, bud: { sides: 6 }, filaments: { n: 5, len: 0.95, width: 0.03, anther: 0.12, spread: 0.4, lean: 0.12 }, pistil: { len: 1.25, width: 0.07, stigma: 0.2, lobes: 3 }, glow: { petals: 0.6, centre: 1, fruit: 0.35, green: 0.1 }, fade: { brown: 0.6, shrink: 0.8, drop: 7 }, seed: { kind: 'capsule', a: '#3a5a6a', b: '#6a9aa0', r: 0.28, len: 0.7 }, colours: { tip: '#a8c4ff', base: '#4a66c8', streak: '#5a78c8', filament: '#c8f4ff', anther: '#eafff4', pistil: '#bafff0', stigma: '#eaffff', back: '#8aa6e6' }, carry: { how: 'spike', n: 6, len: 0.7, out: 0.7, nod: 2.6, stand: 0.45 } },          // (critic 1: closed bells with a flared mouth, pale blue inside and out, hanging from arched stalks along the stem; they glow more)
 };
