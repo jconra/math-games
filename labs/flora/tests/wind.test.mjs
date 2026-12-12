@@ -73,7 +73,9 @@ test('nothing dances: a leaf turns only a little on its stalk, and a stem\'s own
       lean = Math.max(lean, p.bendA[i * 4 + 3]);
     }
     assert.ok(turn <= 0.2, `${r.id}: a leaf turns up to ${turn.toFixed(2)} radians in a breeze`);
-    assert.ok(sway * WIND_FEEL.own * 1.3 <= lean * WIND_FEEL.steady + 1e-6, `${r.id}: its own sway ${sway.toFixed(3)} against its lean ${lean.toFixed(3)}`);
+    // (a weeping tree's hanging strands swing as long pendulums do, up to as far as the wind leans them: WILLOW)
+    const room = r.foliage && r.foliage.some((f) => f.type === 'strands') ? 1 : 1.3;
+    assert.ok(sway * WIND_FEEL.own * room <= lean * WIND_FEEL.steady + 1e-6, `${r.id}: its own sway ${sway.toFixed(3)} against its lean ${lean.toFixed(3)}`);
   }
   assert.deepEqual(WIND_START.dir.length, 2);
 });
@@ -104,4 +106,24 @@ test('a floating plant (a water lily, FLORA NEW 1) never leans in the wind: it o
       if (d < 0.05) assert.ok(Math.hypot(A[i * 4 + 1] - A[j * 4 + 1], B[i * 4 + 1] - B[j * 4 + 1]) < 0.06, r.id + ': torn between neighbours');
     }
   }
+});
+
+test('a weeping willow (WILLOW): every strand hangs from wood that is drawn, at every tier and age; it carries one kind of leaf; and it swings as a chain hung from its top, the tip far more than the top', async () => {
+  const { strandCheck } = await import('../lib/grow.js');
+  const r = RECIPE.willow;
+  assert.deepEqual(r.foliage.map((f) => f.type), ['strands']);
+  for (const q of ['potato', 'normal', 'gaming']) for (const g of [0.3, 0.6, 1]) {
+    const c = strandCheck(r, q, 1, g);
+    assert.ok(c.strands > 0, `willow ${q} at ${g}: no strands`);
+    assert.equal(c.floating, 0, `willow ${q} at ${g}: ${c.floating} strands hang from wood that is not drawn`);
+    assert.equal(c.swingsMoreAtTop, 0, `willow ${q} at ${g}: ${c.swingsMoreAtTop} strands swing as much at the top as the tip`);
+    assert.deepEqual(c.cells, ['willow'], `willow ${q} at ${g}: leaf pictures ${c.cells}`);
+  }
+});
+
+test('leaves turn with their neighbours (WILLOW): a leaf\'s moment in its turn is set by where it stands along the wind, give or take a little, never a beat and a moment all its own', () => {
+  const src = readFileSync(new URL('../lib/wind.js', import.meta.url), 'utf8'), sway = src.slice(src.indexOf('export const SWAY_GLSL'));
+  const fl = sway.slice(sway.indexOf('float fl ='), sway.indexOf(';', sway.indexOf('float fl =')));
+  assert.ok(/dot\(cw\.xz, uWind\.xy\)/.test(fl), 'the turn\'s moment follows the place along the wind');
+  assert.ok(!/fract\(wind\.z/.test(fl), 'no beat of its own for each leaf');
 });

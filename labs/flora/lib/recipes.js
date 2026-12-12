@@ -493,28 +493,33 @@ export const RECIPES = [
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.55, s: 0.9 }, { tag: 'stem', t: 0.25, s: 0.8 }], apart: 0.07, r: [0.07, 0.11], count: 4, size: 0.13, flat: 0.8, cells: ['bush', 'bush'], backSize: 1.6, backAo: 0.45, youngLeaf: false }],          // (its leaves are along its stems already: a young one needs no extra leaf masses along them)
     flowers: { flower: 'snowberry', on: ['twig', 'stem'], share: 0.8, as: 'cloud', along: 2, gap: 0.3, count: 3, puff: 0.03, card: 0.06, fruit: { a: '#d4d4cc', b: '#fbfbf6', card: 0.07, count: 2 } } },          // (FLORA NEW 1 critic: bunches big enough to read)
-  // WEEPING WILLOW: a short stout trunk forking into a few great limbs that rise and arch out, and from all of them long
-  // thin strands hanging straight down nearly to the ground, a curtain of narrow yellow-green leaves
-  { id: 'willow', label: 'Weeping willow', family: 'Broadleaf trees', height: 12, weeps: true, sprout: { col: 2, len: 0.05 }, seedLeaf: 0.5,          // (weeps: its strands hang to the ground, so its lowest leaves are the ends of its longest chains and swing the most)
-   
-    crown: { c: [0, 7.0, 0], r: [8.4, 4.8, 8.4], outer: 0.7 },
-    wood: { bark: 'oak', a: '#3a332c', b: '#7e7264' },
-    leaf: { a: '#5a7a2a', b: '#c2cc66', c: L(0.11, 0.09, 0.04, 2.2), mute: 0, autumn: { a: '#8a7a2a', b: '#d0c058' } },
-    wind: { sway: 1.2, flutter: 1.2 },          // (long thin hanging strands swing more than any other tree's)
+  // WEEPING WILLOW: a short stout trunk forking into many great limbs that rise and arch out, and from all of them, along
+  // their length and from the twigs off them, long thin strands hanging straight down nearly to the ground, a curtain of
+  // narrow yellow-green leaves (WILLOW, after TreeGen Studio's willow (MIT): every leaf hangs on a strand, every strand on a
+  // twig or a limb, and the strands swing in the wind as chains hung from their tops)
+  { id: 'willow', label: 'Weeping willow', family: 'Broadleaf trees', height: 12, weeps: true, quality: { normal: 2150, potato: 600 },          // (Normal and Potato cost what the willow did before WILLOW)
+    sprout: { col: 5, len: 0.05 }, seedLeaf: 0.5,          // (weeps: its strands hang to the ground, so its lowest leaves are the ends of its longest chains and swing the most)
+    crown: { c: [0, 6.6, 0], r: [8.4, 5.4, 8.4], outer: 0.7 },
+    wood: { bark: 'oak', a: '#4a443c', b: '#8e8476' },
+    leaf: { a: '#46661f', b: '#c2cc66', c: L(0.11, 0.09, 0.04, 2.2), mute: 0, autumn: { a: '#8a7a2a', b: '#d0c058' } },
+    light: { dark: 1 },
+    wind: { sway: 1, flutter: 0, beat: 1.25 },          // (no leaf flutters on its own: the strands swing, about once in five seconds, as long pendulums do)
     axes: [
-      { tag: 'trunk', len: 4.2, r0: 0.42, r1: 0.3, flare: 1.8, flareH: 2.4, segs: 4, strength: 0.3, wander: 0.08, lean: [0.04, 0.16], young: 0.5 },
-      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0, 0.2], len: 5.6, r0: 0.22, r1: 0.05, segs: 5, strength: 0.2, wander: 0.2, level: 1, keep: true, at: 0 },
-      { tag: 'limb', on: 'trunk', n: 6, place: 'random', t: [0.75, 1], el: [0.45, 0.85], len: [7.6, 9.0], r0: 0.2, r1: 0.05, segs: 6, strength: 0.12, sag: [0.32, 0.5], wander: 0.2, level: 1, keep: true },
-      { tag: 'sub', on: 'limb', n: 4, even: true, t: [0.3, 1.0], spread: 0.9, lift: 0.1, len: [1.9, 3.2], rOf: 0.55, r1: 0.015, segs: 3, strength: 0.05, wander: 0.2, level: 2 },
-      { tag: 'sub', on: 'leader', n: 4, even: true, t: [0.35, 1.0], spread: 1.0, lift: 0.1, len: [1.6, 2.6], rOf: 0.55, r1: 0.015, segs: 3, strength: 0.05, wander: 0.2, level: 2 },
-      { tag: 'drip', on: 'sub', n: 3, even: true, t: [0.3, 1.0], el: [-1.52, -1.3], arrange: 'random', len: [2.6, 5.4], clear: 2.4, r0: 0.008, r1: 0.003, segs: 4, pull: 'down', strength: 0.6, wander: 0.04, level: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
+      { tag: 'trunk', len: 4.5, r0: 0.55, r1: 0.3, flare: 1.8, flareH: 2.4, segs: 4, strength: 0.3, wander: 0.08, lean: [0.1, 0.22], young: 0.5 },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.05, 0.2], len: 5.0, r0: 0.22, r1: 0.06, segs: 5, strength: 0.2, wander: 0.2, level: 1, keep: true, at: 0, bend: 0.03 },
+      // (the great limbs: up and out, then arching over and down at their ends; they sway a little)
+      { tag: 'limb', on: 'trunk', n: 10, place: 'random', t: [0.55, 1], el: [0.75, 1.3], len: [8.0, 10.5], r0: 0.2, r1: 0.04, segs: 6, strength: 0.08, sag: [0.9, 1.3], wander: 0.16, level: 1, at: 0.04, full: 0.5, min: 2, keep: true, bend: 0.05, together: 0.2, sides: 5 },
+      // (twigs off them that reach out and arch over, so their strands hang over the limbs too; a young yellow-olive, not
+      // bark-grey, so in summer they hide among the leaves)
+      { tag: 'sub', on: 'limb', n: 4, even: true, t: [0.28, 1.0], spread: 1.0, lift: 0.2, len: [1.8, 3.0], rOf: 0.5, r1: 0.012, segs: 1, strength: 0.05, wander: 0.2, level: 2, at: 0.15, together: 0.15, sides: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
+      { tag: 'sub', on: 'leader', n: 7, even: true, t: [0.15, 1.0], spread: 1.3, lift: 0.5, len: [1.6, 2.8], rOf: 0.55, r1: 0.012, segs: 1, strength: 0.05, wander: 0.2, level: 2, together: 0.15, sides: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
+      // (the strands: out a little from their twig, then hanging, long and thin; drawn as the picture of the strand with its
+      // leaves, hung row by row down the strand's own line; from the twigs and from along the limbs themselves)
+      { tag: 'drip', on: 'sub', n: 7, even: true, t: [0.1, 1.08], spread: 0.3, lift: 0, pull: 'down', strength: 0.9, len: [2.4, 6.4], clear: 0.9, r0: 0.007, r1: 0.003, segs: 6, wander: 0.03, level: 3, at: 0.15, full: 0.6, hang: true, tube: false, bend: 0.8, swing: 3.2 },
+      { tag: 'drip', on: 'limb', n: 8, even: true, t: [0.15, 1.04], spread: 0.3, lift: 0, pull: 'down', strength: 0.85, len: [2.8, 6.4], clear: 0.9, r0: 0.008, r1: 0.003, segs: 6, wander: 0.03, level: 3, at: 0.02, full: 0.45, min: 2, hang: true, tube: false, bend: 0.8, swing: 3.2 },
     ],
-    // (a dome of leaf masses over the limbs and the curtain of hanging strands from them, nearly to the ground)
-    foliage: [{ type: 'clumps', on: [{ tag: 'drip', t: 1, s: 0.75 }, { tag: 'drip', t: 0.55, s: 0.95 }, { tag: 'sub', t: 1, s: 1.0 }],          // (two masses down each strand, not three: the dome's own masses cover a strand's top, and the willow then costs no more than its kind)
-      apart: 0.6,
-      r: [0.5, 0.75], count: 4, byRadius: 0.65, size: 0.72, aspect: 3.2, flat: 1.6, hang: true, cells: ['willow'], backSize: 1.4, backAo: 0.5, backCell: 'narrow' },          // (the shaded layer behind a strand in the willow's own narrow leaves: the broad ovals there read as a second kind of leaf)
-      { type: 'clumps', on: [{ tag: 'limb', t: 1, s: 1.1 }, { tag: 'limb', t: 0.6, s: 0.9 }], apart: 0.8,
-      r: [0.8, 1.1], count: 4, byRadius: 0.9, size: 1.05, flat: 0.8, upBias: 0.3, cells: ['willow', 'narrow'], backing: false }] },
+    // (every leaf on a strand: one kind of leaf, the willow's narrow one; no clumps standing on the limbs, no filler)
+    foliage: [{ type: 'strands', on: 'drip', cell: 'willow', width: [1.0, 1.3], turn: 0.5 }] },
   // PLAINS COTTONWOOD: a huge spreading tree of river bottoms: a massive grey trunk deeply furrowed, forking low into a few
   // heavy limbs that rise and lean out, an open broad crown of big triangular leaves in loose lumps, sky between them
   { id: 'cottonwood', label: 'Cottonwood', family: 'Broadleaf trees', height: 21, sprout: { col: 3, len: 0.065 },

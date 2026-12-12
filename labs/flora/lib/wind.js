@@ -37,6 +37,10 @@ export const WIND_START = { dir: [0.86, 0.51], strength: 1, gusts: 0.7 };
 //   steady: the push in a lull at gusts 0 (a share of amp); gust: how much a crest adds over the steady push at gusts 1;
 //   across: the sway across the wind; own: a stem's sway of its own against the lean; flutter: a leaf's turn on its stalk
 export const WIND_FEEL = { steady: 0.8, gust: 0.85, across: 0.22, own: 0.5, flutter: 0.14 };
+// (the idea of a leaf's phase set by where it stands, so neighbours move together, is from TreeGen Studio's wind (MIT))
+// a leaf's turn (WILLOW): its beat (radians a second), how fast its moment changes along the wind (radians a metre: a
+// ripple rolls downwind at FLUTTER_BEAT / FLUTTER_WAVE metres a second), and how far any one leaf is off its neighbours
+export const FLUTTER_BEAT = 3.3, FLUTTER_WAVE = 0.5, FLUTTER_OWN = 1.3;
 
 // (the waves' own way: their crests run against (1, 0.85); turned so they run with the wind)
 const E = [0.7619, 0.6476];
@@ -67,7 +71,10 @@ vec3 floraSway(vec3 wp, vec3 base, mat3 toWorld, float sc, vec4 bendA, vec4 bend
   move += (toWorld * bendA.xyz * sin(ph) + toWorld * bendB.xyz * cos(ph)) * own;
   move += (toWorld * bendA.xyz * sin(ph * 2.31 + 1.7) + toWorld * bendB.xyz * cos(ph * 2.31 + 1.7)) * own * 0.3;          // (a second, quicker beat of the same sways, so no stem swings like a clock)
   vec3 cw = (toWorld * card) + base, fd = dot(face, face) > 0.04 ? face : nrm;
-  float fl = wind.y * 2.0 * ${WIND_FEEL.flutter.toFixed(3)} * uWind.z * (0.35 + 0.65 * wf.z) * sin(t * (4.1 + 1.6 * fract(wind.z * 7.31)) + wind.z * 6.2832 + ph * 0.5);
+  // (WILLOW: a leaf's turn keeps step with its neighbours: its beat is set by where it stands along the wind, so a ripple
+  // rolls downwind through a crown, give or take a little of its own; before, every leaf turned at a beat and a moment of
+  // its own, and a crown looked to bounce at random)
+  float fl = wind.y * 2.0 * ${WIND_FEEL.flutter.toFixed(3)} * uWind.z * (0.35 + 0.65 * wf.z) * sin(t * ${FLUTTER_BEAT.toFixed(3)} - dot(cw.xz, uWind.xy) * ${FLUTTER_WAVE.toFixed(3)} - cw.y * 0.2 + wind.z * ${FLUTTER_OWN.toFixed(3)} + ph * 0.5);
   move += normalize(toWorld * fd) * fl * length(wp - cw);
   float up = max((wp.y - base.y), 0.05 * sc);
   move.y -= min(dot(move.xz, move.xz) / (2.0 * up), 0.5 * up);

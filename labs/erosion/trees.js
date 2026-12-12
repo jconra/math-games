@@ -14,13 +14,13 @@
 // wants another wind than the library's start (WIND_START).
 //   const F = makeFlora(G);   F.draw(list, kinds, d, o, sun, sky)   list: 4 numbers a tree (x m, z m, height m, a number
 //   whose whole part mod 16 is its kind, an index into kinds); F.stats() -> { trees, drawn, triangles, calls, ready }
-import { growPlant, cellsOf } from '../flora/lib/grow.js?v=17';
-import { packCells, BARKS } from '../flora/lib/cells.js?v=17';
-import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=17';
-import { mipChain } from '../flora/lib/mips.js?v=17';
-import { RECIPE } from '../flora/lib/recipes.js?v=17';
+import { growPlant, cellsOf } from '../flora/lib/grow.js?v=18';
+import { packCells, BARKS } from '../flora/lib/cells.js?v=18';
+import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=18';
+import { mipChain } from '../flora/lib/mips.js?v=18';
+import { RECIPE } from '../flora/lib/recipes.js?v=18';
 import { GRASS_PATCH, GRASS_HUE, GRASS_SHORT } from './grass.js?v=2';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=17';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=18';
 
 // (how far the trees reach: all of them to `near`, thinning to one in five by `far`, none beyond; the kept ones drawn larger)
 export const FLORA_REACH = { near: { near: 500, far: 1400 }, normal: { near: 900, far: 2600 }, far: { near: 1500, far: 5000 } };
