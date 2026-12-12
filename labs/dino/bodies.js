@@ -1,0 +1,156 @@
+// THE ANIMALS IN three.js: the game's maker's rigged models (models/, his rigs with 22 shared clips), one clone and
+// one animation mixer an animal near the eye; flat pictures of each model from eight sides for the middle distance (all
+// in one draw); coloured dots far off; rings and glows for the Highlight window. The driver (driver.js) says which clip
+// at what time and weight; this only puts that pose on the model, when the level of detail says it is worth posing.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+// ---- the models ----
+export async function loadModels(names, base, { lambert = false, onEach = () => {} } = {}) {
+  const loader = new GLTFLoader(), out = new Map();
+  await Promise.all(names.map(async (name) => {
+    const g = await loader.loadAsync(base + name + '.glb'), m = g.scene; let tris = 0;
+    m.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
+      tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      // (a phone's cheaper light: the same picture, lit without the shine)
+      if (lambert && o.material && o.material.map) { const old = o.material; o.material = new THREE.MeshLambertMaterial({ map: old.map, color: old.color, side: old.side }); old.dispose(); }
+    });
+    m.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(m), sz = box.getSize(new THREE.Vector3());
+    out.set(name, { name, scene: m, clips: Object.fromEntries(g.animations.map((a) => [a.name, a])), len: Math.max(sz.x, sz.z), height: sz.y, box, tris });
+    onEach(name);
+  }));
+  return out;
+}
+
+// ---- one animal's rig ----
+export class Body {
+  constructor(M, size) {
+    this.M = M; this.o = SkeletonUtils.clone(M.scene); this.s = size / M.len; this.o.scale.setScalar(this.s);
+    this.mixer = new THREE.AnimationMixer(this.o); this.actions = new Map(); this.meshes = [];
+    this.o.traverse((c) => { if (c.isMesh) this.meshes.push(c); });
+    this.yaw = null; this.shadow = true;
+  }
+  action(name) {
+    let a = this.actions.get(name);
+    if (!a) { const clip = this.M.clips[name] || this.M.clips.Idle; a = this.mixer.clipAction(clip); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); a.enabled = false; this.actions.set(name, a); }
+    return a;
+  }
+  // the driver's pose: clip a at its time and weight, fading out of clip b; every other clip off
+  pose(o) {
+    const A = this.action(o.a.clip); A.enabled = true; A.time = o.a.t; A.setEffectiveWeight(o.a.w); A.setEffectiveTimeScale(1);
+    let B = null; if (o.b && o.b.clip !== o.a.clip) { B = this.action(o.b.clip); B.enabled = true; B.time = o.b.t; B.setEffectiveWeight(o.b.w); B.setEffectiveTimeScale(1); }
+    for (const a of this.actions.values()) if (a !== A && a !== B) a.enabled = false;
+    this.mixer.update(0);
+  }
+  castShadow(on) { if (on === this.shadow) return; this.shadow = on; for (const m of this.meshes) m.castShadow = on; }
+  dispose() { this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.o); }
+}
+
+// ---- the flat pictures: each model from 8 sides, drawn once into one picture; far animals are one draw ----
+const FLAT_VS = /* glsl */`
+attribute vec3 aInfo;   // the model's turn (radians, as the rig's rotation.y), its row in the picture, how bright
+uniform float uRows; varying vec2 vUv; varying float vLit;
+#include <common>
+#include <fog_pars_vertex>
+void main() {
+  vec3 C = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  float sz = length(instanceMatrix[0].xyz);
+  vec3 toCam = cameraPosition - C;
+  float rel = atan(toCam.x, toCam.z) - aInfo.x;
+  float k = mod(floor(rel / (PI / 4.0) + 0.5), 8.0);
+  vec3 right = normalize(vec3(toCam.z, 0.0, -toCam.x) + vec3(1e-5, 0.0, 0.0));
+  vec3 p = C + right * position.x * sz + vec3(0.0, 1.0, 0.0) * position.y * sz;
+  vUv = vec2((k + uv.x) / 8.0, (aInfo.y + uv.y) / uRows); vLit = aInfo.z;
+  vec4 mvPosition = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+const FLAT_FS = /* glsl */`
+uniform sampler2D uMap; uniform vec3 uLight; varying vec2 vUv; varying float vLit;
+#include <common>
+#include <fog_pars_fragment>
+void main() {
+  vec4 c = texture2D(uMap, vUv); if (c.a < 0.5) discard;
+  gl_FragColor = vec4(c.rgb / max(c.a, 0.001) * uLight * vLit, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+export function makeFlats(renderer, models, { cell = 64, cap = 600 } = {}) {
+  const names = [...models.keys()], rows = names.length, W = cell * 8, H = cell * rows;
+  const rt = new THREE.WebGLRenderTarget(W, H, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xdde8ff, 0x4a3f30, 1.3)); const key = new THREE.DirectionalLight(0xfff2dc, 2.2); key.position.set(0.4, 1, 0.3); scene.add(key);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100), info = new Map();
+  const oldT = renderer.getRenderTarget(), oldC = renderer.getClearColor(new THREE.Color()), oldA = renderer.getClearAlpha(), oldTM = renderer.toneMapping;
+  renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear();
+  names.forEach((name, row) => {
+    const M = models.get(name), body = new Body(M, M.len); body.pose({ a: { clip: 'Idle', t: 0.3, w: 1 } }); scene.add(body.o); body.o.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(body.o), c = box.getCenter(new THREE.Vector3()), R = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z) * 0.56;
+    cam.left = -R; cam.right = R; cam.top = R; cam.bottom = -R; cam.near = 0.01; cam.far = R * 8; cam.updateProjectionMatrix();
+    for (let k = 0; k < 8; k++) {
+      const th = k * Math.PI / 4; cam.position.set(c.x + Math.sin(th) * R * 3, c.y, c.z + Math.cos(th) * R * 3); cam.lookAt(c); cam.updateMatrixWorld();
+      rt.viewport.set(k * cell, row * cell, cell, cell); rt.scissor.set(k * cell, row * cell, cell, cell); rt.scissorTest = true; renderer.setRenderTarget(rt); renderer.render(scene, cam);
+    }
+    rt.scissorTest = false; scene.remove(body.o); body.dispose();
+    info.set(name, { row, R: R / M.len, cy: c.y / M.len });   // (the picture's half-size and middle's height, as shares of the model's length)
+  });
+  renderer.setRenderTarget(oldT); renderer.setClearColor(oldC, oldA); renderer.toneMapping = oldTM;
+  const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, fog: true, uniforms: { uMap: { value: rt.texture }, uRows: { value: rows }, uLight: { value: new THREE.Color(1, 1, 1) }, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) } });
+  const geo = new THREE.PlaneGeometry(2, 2), aInfo = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); geo.setAttribute('aInfo', aInfo);
+  const mesh = new THREE.InstancedMesh(geo, mat, cap); mesh.count = 0; mesh.frustumCulled = false;
+  const m4 = new THREE.Matrix4(); let n = 0;
+  return {
+    mesh, info, texture: rt.texture,
+    begin() { n = 0; },
+    add(name, x, y, z, len, rotY, lit = 1) {
+      const f = info.get(name); if (!f || n >= cap) return; const R = f.R * len;
+      m4.makeScale(R, R, R).setPosition(x, y + f.cy * len, z); mesh.setMatrixAt(n, m4); aInfo.setXYZ(n, rotY, f.row, lit); n++;
+    },
+    end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; aInfo.needsUpdate = true; return n; },
+    setLight(c) { mat.uniforms.uLight.value.copy(c); },
+  };
+}
+
+// ---- dots, rings and glows (one draw each) ----
+export function makeDots(cap = 2000) {
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), cap);
+  mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2;
+  const m4 = new THREE.Matrix4(), col = new THREE.Color(); let n = 0;
+  mesh.setColorAt(0, col.set(1, 1, 1));
+  return { mesh, begin() { n = 0; }, add(x, y, z, r, c, k = 1) { if (n >= cap) return; m4.makeScale(r, r, r).setPosition(x, y + r, z); mesh.setMatrixAt(n, m4); mesh.setColorAt(n, col.set(c).multiplyScalar(k)); n++; }, end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; return n; } };
+}
+const GLOW_VS = /* glsl */`
+varying vec2 vUv; varying vec3 vCol;
+void main() {
+  vec3 C = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float sz = length(instanceMatrix[0].xyz);
+  vec4 mv = viewMatrix * vec4(C, 1.0); mv.xy += position.xy * sz; vUv = uv;
+  #ifdef USE_INSTANCING_COLOR
+    vCol = instanceColor;
+  #else
+    vCol = vec3(1.0);
+  #endif
+  gl_Position = projectionMatrix * mv;
+}`;
+const GLOW_FS = /* glsl */`
+varying vec2 vUv; varying vec3 vCol;
+void main() { float d = length(vUv - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 1.6) * 1.1 + smoothstep(0.62, 0.55, d) * smoothstep(0.42, 0.5, d) * 0.6; if (a < 0.01) discard; gl_FragColor = vec4(vCol * a, a); }`;
+export function makeMarks(cap = 400) {
+  const ringGeo = new THREE.RingGeometry(0.88, 1, 48); ringGeo.rotateX(-Math.PI / 2);
+  const rings = new THREE.InstancedMesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, fog: false }), cap);
+  const glows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ vertexShader: GLOW_VS, fragmentShader: GLOW_FS, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }), cap);
+  for (const m of [rings, glows]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 3; m.setColorAt(0, new THREE.Color(1, 1, 1)); }
+  const m4 = new THREE.Matrix4(), col = new THREE.Color(); let nr = 0, ng = 0;
+  return {
+    rings, glows,
+    begin() { nr = 0; ng = 0; },
+    ring(x, y, z, r, c) { if (nr >= cap) return; m4.makeScale(r, 1, r).setPosition(x, y + 0.25, z); rings.setMatrixAt(nr, m4); rings.setColorAt(nr, col.set(c)); nr++; },
+    glow(x, y, z, r, c) { if (ng >= cap) return; m4.makeScale(r, r, r).setPosition(x, y, z); glows.setMatrixAt(ng, m4); glows.setColorAt(ng, col.set(c)); ng++; },
+    end() { for (const [m, n] of [[rings, nr], [glows, ng]]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } },
+  };
+}
+// a plain stand-in for a kind with no model of his yet: a rounded box its length, at its size
+export function standInGeometry() { const g = new THREE.CapsuleGeometry(0.18, 0.6, 3, 8); g.rotateX(Math.PI / 2); g.translate(0, 0.25, 0); return g; }

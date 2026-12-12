@@ -1,0 +1,18 @@
+/* THE DINO LAB: the Real-time Ecosystem Lab's look (ecosystem.css), with what a 3D page needs on top */
+#c { cursor: grab; }
+#c:active { cursor: grabbing; }
+.el-top { background: rgba(24, 18, 15, 0.72); border-radius: 0 0 10px 0; }
+.card .chip.on { color: #1b1411; }
+.chip.long { white-space: normal; text-align: left; max-width: 100%; }
+.dl-cannot { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: #1b1411; color: var(--ink, #eee); }
+.dl-cannot[hidden] { display: none; }
+.dl-cannot h2 { margin: 0; color: var(--acc-hi, #f3c06b); font: 700 20px system-ui, sans-serif; }
+.dl-cannot p { max-width: 520px; margin: 0; line-height: 1.5; }
+.dl-cannot a { color: var(--acc-hi, #f3c06b); }
+/* (the status line keeps its room before it has words, so the menu placed under the strip never covers it) */
+.el-top .el-status { min-height: 1.4em; }
+/* (a herd's button takes the row, its Go button beside it) */
+.cw-row > .chip.long { flex: 1 1 0; min-width: 0; }
+/* (the menu a little wider than the Real-time lab's, so "Highlight" and "Numbers" are never cut short on a phone) */
+.cm { width: 252px; }
+@media (max-width: 520px) { .cm { width: 236px; } .cm-b { font-size: 11.5px; letter-spacing: -0.01em; } }

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Dino Lab</title>
+<meta name="description" content="A shared tool: the dinosaur island in 3D. The Real-time Ecosystem Lab's simulation runs underneath, and the game's maker's own rigged dinosaurs walk, graze, drink, sleep, hunt and call where it says, each in its own time.">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="../ecosystem-rt/ecosystem.css?v=9">
+<link rel="stylesheet" href="dino.css?v=1">
+<script>
+// the on-screen error box comes first, so a crash shows on screen instead of a blank page (a phone has no console)
+(() => {
+  const show = (msg) => { let b = document.getElementById('oops'); if (!b) { b = document.createElement('pre'); b.id = 'oops'; (document.body || document.documentElement).append(b); } b.textContent += msg + '\n'; };
+  addEventListener('error', (e) => { show('Error: ' + (e.message || e.error) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); });
+  addEventListener('unhandledrejection', (e) => show('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+  window.__oops = show;
+})();
+</script>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.158.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c" aria-label="The dinosaur island, in 3D"></canvas>
+<div class="el-top">
+  <h1>Dino Lab</h1><a href="../">All labs</a>
+  <div class="el-views" id="clock" role="toolbar" aria-label="Pause and speed"></div>
+  <div class="el-status" id="status" aria-live="polite">Starting the run…</div>
+</div>
+<div class="el-hint">drag to turn · wheel or pinch to zoom · click an animal to follow it · Fly in the menu for W A S D</div>
+<div class="el-loading" id="loading">Reading the island…</div>
+<div class="dl-cannot" id="cannot" hidden><h2>The Dino Lab cannot run here</h2><p></p><a href="../">All labs</a></div>
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>

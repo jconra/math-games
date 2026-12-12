@@ -1,0 +1,102 @@
+// THE ANIMAL CARD: the Real-time Ecosystem Lab's own card, word for word (labs/ecosystem-rt/main.js showCard, storyOf,
+// meter, traitBars, span: copied here because that file is the lab's page and cannot be imported; the engine sends the
+// same card to both pages). Only the buttons differ: Follow keeps the 3D camera on the animal, and Let go stops.
+import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=9';
+import { DOING } from '../ecosystem-rt/animals.js?v=9';
+import { WHY, CAUSES } from '../ecosystem-rt/behaviour.js?v=9';
+import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=9';
+import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=9';
+import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=9';
+import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=9';
+
+const pc = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
+// (a span of the life clock, in years, as real time at this run's clocks)
+export function span(years) { const s = years * DPY * DAY_SECS; return s >= 7200 ? (s / 3600).toFixed(1) + ' hours' : Math.round(s / 60) + ' minutes'; }
+function meter(name, v, tip, bad) { const r = el('div', 'tb-row'); r.title = tip; const bar = el('span', 'tb-bar' + (bad ? ' bad' : '')), f = el('i'); f.style.width = pc(v) + '%'; bar.append(f); r.append(el('span', 'tb-name', name), bar, el('span', 'tb-v', String(pc(v)))); return r; }
+function traitBars(g) {
+  const box = el('div', 'tb');
+  for (const kind of KINDS) {
+    box.append(el('div', 'tb-kind', kind));
+    TRAITS.forEach((t, i) => { if (t[2] !== kind) return; const r = el('div', 'tb-row'); r.title = t[1] + '. Gives: ' + t[3] + ' Costs: ' + t[4]; const bar = el('span', 'tb-bar'), fill = el('i'); fill.style.width = Math.round(g[i] * 100) + '%'; bar.append(fill); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(Math.round(g[i] * 100)))); box.append(r); });
+  }
+  return box;
+}
+export const groupWord = (k) => SPECIES[k].meat ? (SPECIES[k].g[G.herding] > 0.4 ? 'pack' : 'group') : 'herd';
+let genesOpen = false, storyOpen = true;
+function storyOf(c, open) {
+  const d = group('Its story', open, 'The main things that have happened to it, newest last: hatching, mates, clutches and young, fights with other kinds, contests with its own, kills, grounds, and how it died. Each animal keeps its first line and its latest 27.');
+  const kindName = (k) => SPECIES[k] ? SPECIES[k].name.toLowerCase() : 'animal', when = (t) => 'year ' + Math.floor(t / TPY + 1) + ', day ' + (Math.floor(t / TPD) % DPY + 1);
+  const lines = storyLines(c.story, { kindName, causes: CAUSES, when });
+  if (!lines.length) d.append(el('div', 'cw-note', c.fam && c.fam.gen === 0 ? 'One of the animals the run began with; nothing much has happened to it yet.' : 'Nothing yet.'));
+  else { const ul = el('div', 'story'); for (const t of lines) ul.append(el('div', 'story-line', t)); d.append(ul); }
+  d.addEventListener('toggle', () => { if (c.alive !== false) storyOpen = d.open; });
+  return d;
+}
+// fill `cardEl` with card `c` (the engine's cardOf); `ui`: { following, follow(), letGo(), zoom(), watch(id) }
+export function showCard(cardEl, c, ui) {
+  cardEl.replaceChildren();
+  if (!c) { cardEl.append(el('div', 'cw-note', 'Click or tap an animal to follow it and see its card: what it needs, what it is doing and why, what is wrong with it, its family and its genes.')); return; }
+  const sp = SPECIES[c.k], yrs = (v) => v.toFixed(v < 1 ? 2 : 1) + ' years (' + span(v) + ')';
+  const head = el('div', 'card-head'); head.append(el('b', '', nameOf(c.id) + ', ' + (/^[AEIOU]/.test(c.name) ? 'an ' : 'a ') + c.name), ' #' + c.id, ' · ' + (c.sex ? 'female' : 'male') + ' · ' + yrs(c.age) + ' old' + (c.grow < 1 ? ' (' + pc(c.grow) + '% grown)' : '') + ' · ' + (c.kg >= 100 ? Math.round(c.kg).toLocaleString('en-US') : c.kg.toFixed(1)) + ' kg'); cardEl.append(head);
+  if (c.alive && c.fail > 0) cardEl.append(el('div', 'cw-sum', c.never && c.fail >= 1 ? 'Very old: at its weakest. It will not die of old age: it walks, but can hardly run or fight, and lives on until something kills it.' : 'Very old: its body is failing (' + pc(c.fail) + '% of the way to its ' + (c.never ? 'weakest' : 'end') + '). It runs, fights and lasts out a chase less and less, and a hunter will most likely take it ' + (c.never ? 'soon.' : 'before its time runs out.')));
+  if (!c.alive) { cardEl.append(el('div', 'cw-sum', 'It has died, of ' + CAUSES[c.cause] + ', at ' + yrs(c.age) + ' old.')); cardEl.append(storyOf(c, true)); cardEl.append(row(chip('Let go', 'Stop watching this animal.', ui.letGo))); return; }
+  const doing = el('div', 'cw-sum'); doing.append(el('b', '', DOING[c.state].replace(/^./, (m) => m.toUpperCase())), (c.target ? ' (' + (c.target.young ? 'a young ' : 'a ') + c.target.name + ', ' + Math.round(c.target.kg) + ' kg)' : '') + ', because ' + WHY[c.why] + '.'); cardEl.append(doing);
+  const fol = chip(ui.following ? 'Following' : 'Follow', 'Keep the camera on this animal: drag to turn round it, the wheel or a pinch to come closer or go further.', ui.follow); fol.classList.toggle('on', ui.following);
+  cardEl.append(row(fol, chip('Close up', 'Go close to it.', ui.zoom), chip('Let go', 'Stop watching this animal.', ui.letGo)));
+  const needs = group('Needs', true, 'Each from 0 to 100. The pull of each need when it last chose what to do is in brackets: the strongest wins.');
+  const pull = (i) => ' (pull ' + Math.round(Math.min(1.5, c.u[i]) * 100) + ')';
+  needs.append(meter('Hunger', 1 - c.energy, 'How empty its reserves are. Full reserves would last it ' + (c.reserveDays / Math.max(0.01, c.energy)).toFixed(1) + ' days at rest.' + pull(2), true), meter('Thirst', 1 - c.water, 'How long since it drank.' + pull(1), true),
+    meter('Tiredness', c.tired, 'It needs to rest about a third of each day, most of it when it sees worst.' + pull(3), true), meter('Breath', c.wind, 'What it has left for running.'), meter('Health', c.health, 'Blows, hunger, thirst and sickness take it down; rest and food bring it back.'),
+    el('div', 'cw-note', 'Fear' + pull(0).replace(/[()]/g, '') + ' · urge to mate' + pull(4).replace(/[()]/g, '') + ' · ' + c.len.toFixed(1) + ' m long · walks ' + c.walkKmh.toFixed(1) + ' km/h, top speed now ' + Math.round(c.kmh) + ' km/h · burns ' + Math.round(c.restDay).toLocaleString('en-US') + ' kcal a day at rest · its step now ' + (c.step >= 1 ? Math.round(c.step) : c.step) + ' s' + (c.herd ? ' · ' + c.herd + ' of its kind near' : ' · alone')));
+  cardEl.append(needs);
+  const h = c.hurt, ills = [];
+  if (h.bleed) ills.push('a bleeding wound'); if (h.leg > 0) ills.push('a broken leg (about ' + span(h.leg) + ' to mend): it limps'); if (h.jaw > 0) ills.push('a broken jaw (about ' + span(h.jaw) + '): it can hardly eat');
+  if (h.ribs > 0) ills.push('broken ribs (about ' + span(h.ribs) + '): short of breath'); if (h.wound > 0) ills.push('an infected wound (' + (h.wound > 0.6 ? 'bad' : h.wound > 0.3 ? 'worsening' : 'mild') + ')');
+  if (h.sick > 0) ills.push('the sickness (about ' + span(h.sick) + ' more)'); if (h.limp) ills.push('a limp for life from a leg that mended badly'); if (h.lost) ills.push('a broken ' + (WEAPONS[sp.weapon].one || 'weapon') + ' that will not regrow');
+  if (h.worms > 0.15) ills.push('parasites (' + (h.worms > 0.6 ? 'a heavy load' : h.worms > 0.35 ? 'a middling load' : 'a light load') + ')');
+  const ill = el('div', 'cw-note'); ill.textContent = (ills.length ? 'Wrong with it: ' + ills.join('; ') + '.' : 'Nothing wrong with it.') + (h.immune ? ' It has had the sickness and cannot catch it again for a while.' : '') + (h.scars ? ' Old injuries: ' + h.scars + '.' : ''); cardEl.append(ill);
+  const f = c.fam, fam = el('div', 'cw-note'); fam.textContent = 'Family: ' + (f.gen === 0 ? 'one of the first of this run' : 'generation ' + f.gen + ', mother #' + f.mom + ', father #' + f.dad) + (f.withMom ? '; still at its mother\'s side' : '')
+    + (c.sex ? '; ' + f.kids + ' young hatched' + (f.young ? ', ' + f.young + ' still at her side' : '') + (f.eggs ? '; a nest of ' + f.eggs + ' eggs' : '') + (f.gravid ? '; carrying eggs' : '') : '') + (sp.meat ? '; ' + f.kills + ' kills' : '') + '.'; cardEl.append(fam);
+  if (f.mom && f.gen > 0) cardEl.append(row(chip('Its mother', 'Watch its mother instead, if she is alive.', () => ui.watch(f.mom))));
+  const q = c.grp, place = [], go = [];
+  if (q.holds) { place.push('A leading male: he holds a ground reaching ' + Math.round(q.holds.r) + ' map units from its middle, with ' + q.holds.females + ' female' + (q.holds.females === 1 ? '' : 's') + ' and ' + q.holds.young + ' young in it'); }
+  else if (c.grow >= 1 && !c.sex && q.inGround) { place.push('A pack male: born in the ground of ' + (q.inGround.male ? 'male #' + q.inGround.male : 'a male who has died') + ', he lives in it and hunts with it (packs like wolves)'); if (q.inGround.male) go.push(['Its leading male', q.inGround.male]); }
+  else if (c.grow >= 1 && !c.sex && q.kindHolds) place.push(q.landless ? 'A male without a ground' : 'A male looking for ground of his own');
+  if (q.partner) { place.push('paired with male #' + q.partner + (q.holds ? ', who shares his ground' : ': they keep together and hunt together')); go.push(['Its partner', q.partner]); }
+  if (c.sex && c.grow >= 1 && q.inGround) { place.push(q.inGround.male ? 'A female in the group of male #' + q.inGround.male + ' (' + q.inGround.females + ' females in his ground)' : 'A female in a ground whose male has died'); if (q.inGround.male) go.push(['Her male', q.inGround.male]); }
+  if (c.grow < 1 && q.fam) place.push('Young of a family group: it stays with ' + (q.fam === f.mom ? 'its mother' : 'a female of the group (#' + q.fam + ')') + ' and feeds where she feeds until ' + pc(q.until) + '% grown');
+  else if (c.grow < 1 && q.inGround) place.push('Young of the group of ' + (q.inGround.male ? 'male #' + q.inGround.male : 'a ground whose male has died'));
+  if (q.left && c.grow < 1) place.push('A young male that has left his family to find ground of his own');
+  if (!place.length) place.push(c.grow < 1 ? 'Young, on its own' : q.kindHolds || c.sex ? 'Not in any male\'s ground' : 'Its kind holds no ground (its Territory is too low): it lives with the herd');
+  const calls = (q.calledAgo >= 0 ? ' It last called ' + (q.calledAgo < 1 ? Math.round(q.calledAgo * 24) + ' hours' : q.calledAgo.toFixed(1) + ' days') + ' ago.' : '') + (q.contestAgo >= 0 && q.contestAgo < 5 ? ' It was in a contest ' + (q.contestAgo < 1 ? Math.round(q.contestAgo * 24) + ' hours' : q.contestAgo.toFixed(1) + ' days') + ' ago.' : '');
+  const grpEl = el('div', 'cw-note'); grpEl.title = 'Who it lives with. Grown males whose Territory is above 0.3 hold grounds; the females that mate with one settle in his ground. In a kind that hunts, the young stay with their mother till nearly grown; the young males then leave, and males without ground pair up.';
+  grpEl.textContent = 'Group: ' + place.join('; ') + '.' + calls; cardEl.append(grpEl);
+  if (go.length) cardEl.append(row(...go.map(([t, id]) => chip(t, 'Watch it instead.', () => ui.watch(id)))));
+  if (c.group) { const gp = c.group, kind = SPECIES[gp.k], word = groupWord(gp.k), lead = gp.lead === c.id;
+    const hEl = el('div', 'cw-note'); hEl.title = 'A herd or pack is three or more of a kind within reach of one another (or of one another\'s neighbours), as last seen. It is named after its longest-lived member.';
+    hEl.textContent = (lead ? 'It leads ' : 'It is in ') + nameOf(gp.lead) + '\'s ' + word + ': ' + gp.n + ' ' + kind.name.toLowerCase() + 's, ' + gp.young + ' of them young.'; cardEl.append(hEl);
+    if (!lead) cardEl.append(row(chip('Its ' + word + '\'s leader', 'Watch ' + nameOf(gp.lead) + ' instead.', () => ui.watch(gp.lead)))); }
+  cardEl.append(storyOf(c, storyOpen));
+  if (sp.meat && c.hunt) {
+    const hu = c.hunt, hEl = el('div', 'cw-note'); hEl.title = 'Every hunter keeps a tally of how its trips to carcasses paid: the food it got against the walk (1 = each filled half its hunger or more after the walk). With "A hunter learns from carcasses" on, the worse they pay, the more it hunts instead. With "Hunger drives the hunt" on, the hungrier it is the readier it is to hunt and the more it risks. Both are in the Costs window, Hunting and fighting.';
+    hEl.textContent = 'Hunting: its carcass trips have paid ' + Math.round(hu.pay * 100) + ' of 100 lately' + (hu.trips ? ' (' + hu.trips + ' trip' + (hu.trips === 1 ? '' : 's') + ')' : ' (no trips yet)') + (hu.onTrip ? '; it is on a trip to a carcass now' : '') + (hu.learn > 0 ? '' : ' (it does not lean on it: the rule is off)')
+      + '. ' + (hu.hunger > 0 ? (hu.k > 0.02 ? 'Hunger is driving it at ' + Math.round(hu.k * 100) + ' of 100: it settles for slimmer chances, risks more and chases longer' : 'Hunger is not driving it: it is fed enough to rest or scavenge') : 'Hunger driving the hunt is off')
+      + (hu.over ? '. It left a carcass to hunt this one' : '') + (c.grow < 1 && hu.help < 1 ? '. Young help hunt from ' + pc(hu.help) + '% grown' + (c.grow >= hu.help ? ': it goes with its mother on her hunts' : ': it is too young yet, and stays back') : '') + '.';
+    const s7 = [];
+    if (hu.mem) s7.push('it remembers ' + hu.mem.spots + ' place' + (hu.mem.spots === 1 ? '' : 's') + ' where it saw prey' + (hu.mem.water ? ' (' + hu.mem.water + ' by the water)' : '') + ', and has searched ' + hu.mem.searched + ' of the land\'s ' + hu.mem.squares + ' squares in the last 20 days');
+    if (hu.ambush) s7.push('it is lying in wait where the plant eaters come to drink');
+    if (hu.night) s7.push('it hunts by night, when the plant eaters sleep, and sleeps by day');
+    if (hu.reach > 1.01) s7.push('on this smaller land it sees, smells and roams ' + hu.reach.toFixed(1) + ' times as far');
+    if (s7.length) { const m7 = el('div', 'cw-note'); m7.title = 'Round seven\'s smarter hunters (Costs, "Smarter hunters"): each is its own number there.'; m7.textContent = s7.join('; ').replace(/^./, (m) => m.toUpperCase()) + '.'; cardEl.append(m7); }
+    cardEl.append(hEl);
+  }
+  if (!sp.meat && c.herd7) { const h7 = c.herd7, s7 = [];
+    if (h7.off) s7.push('the herd moves off after a kill, and it goes with them');
+    if (h7.cycle > 0) s7.push(h7.alarm > 0.33 ? 'hunters have been about: it is alarmed (' + Math.round(Math.min(1, h7.alarm) * 100) + ' of 100) and keeps close to the herd' : 'it has seen few hunters lately: it is calm (alarm ' + Math.round(h7.alarm * 100) + ' of 100) and feeds spread out');
+    if (h7.mingle) s7.push(h7.nearArmed ? 'it keeps near the three-horns, who stand and fight' : 'it keeps near the three-horns when it sees them');
+    if (s7.length) { const m7 = el('div', 'cw-note'); m7.title = 'Round seven\'s herds and the hunted (Costs, "Herds and the hunted").'; m7.textContent = s7.join('; ').replace(/^./, (m) => m.toUpperCase()) + '.'; cardEl.append(m7); } }
+  const genes = group('Its genes', false, 'Its own ' + NT + ' traits and 7 looks, each from 0 to 100. Hover a name for what the trait gives and costs.');
+  genes.append(traitBars(c.genes)); const looks = el('div', 'tb'); looks.append(el('div', 'tb-kind', 'Looks'));
+  LOOKS.forEach((t, i) => { const r = el('div', 'tb-row'); r.title = t[1] + ': ' + t[2]; const bar = el('span', 'tb-bar'), fl = el('i'); fl.style.width = pc(c.genes[NT + i]) + '%'; bar.append(fl); r.append(el('span', 'tb-name', t[1]), bar, el('span', 'tb-v', String(pc(c.genes[NT + i])))); looks.append(r); });
+  genes.append(looks); genes.open = genesOpen; genes.addEventListener('toggle', () => { genesOpen = genes.open; }); cardEl.append(genes);
+}
