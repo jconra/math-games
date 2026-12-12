@@ -5,7 +5,8 @@ The Golden Line
   Adapted here: the mipmaps that keep thin shapes (lib/mips.js, after its makeCoverageTexture in
   src/vegetation/atlas.js); the way a leaf picture stores light, yellowness and a twig mask to be coloured per plant, and
   the painters for leaf clumps, the fir spray and the pine brush (lib/paint.js, after src/vegetation/textures.js); the
-  crown normal and the darkening by depth and height (lib/grow.js, after src/vegetation/treegen.js).
+  crown normal and the darkening by depth and height (lib/grow.js, after src/vegetation/treegen.js); the
+  birch and aspen bark (lib/paint.js birchBark, after the birch strip of createBarkTexture in src/vegetation/textures.js).
 
   MIT License
 

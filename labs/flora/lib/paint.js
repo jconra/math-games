@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=16';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=16';
+import { mulberry32 } from './rng.js?v=17';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=17';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -1281,6 +1281,25 @@ function loopPlates(seed, cols, rows) {
   };
 }
 // Bark strips: red = how light, green = how far toward the bark's second colour (cracks, marks, spines).
+// birch and aspen bark: pale, with thin dark lenticels pinched at their ends and soft-edged dark patches flecked inside
+// (after createBarkTexture's birch strip in The Golden Line (MIT, (c) 2026 Prasenjit (StarKnightt)): see ../NOTICE; its
+// strip is twice as many texels to a metre as ours, so the marks are half the size here; and our mark colour is the
+// wood's darker one, so the marks blend toward it rather than going all the way). The game's maker, 2026-12-12: "I thought we used some
+// of the bark drawing from the golden line project? I feel like our aspen textures aren't as good."
+function birchBark(SW, H) {
+  const n2 = loopNoise(9, 32, 64), n3 = loopNoise(13, 64, 256), n4 = loopNoise(21, 8, 32), n5 = loopNoise(23, 12, 24), rand = mulberry32(41);
+  const marks = [], patches = [];
+  for (let i = 0; i < 240; i++) marks.push({ x: rand() * SW, y: rand() * H, w: (6 + rand() * 34) / 2, h: (1.5 + rand() * 4) / 2 });
+  for (let i = 0; i < 13; i++) patches.push({ x: rand() * SW, y: rand() * H, w: (16 + rand() * 46) / 2, h: (18 + rand() * 60) / 2 });
+  const wrap = (a, b, p) => { let d = Math.abs(a - b) % p; return d > p / 2 ? p - d : d; };
+  return (u, v) => {
+    const lx = u * SW, y = v * H;
+    let lum = 0.86 + (n2(u * 32, v * 64) - 0.5) * 0.16 + (n4(u * 8, v * 32) - 0.5) * 0.18, mark = 0;
+    for (const m of marks) { if (Math.abs(y - m.y) > m.h) continue; if (wrap(lx, m.x, SW) < m.w * 0.5 * (1 - Math.abs(y - m.y) / m.h)) { mark = 0.45; lum *= 0.55; break; } }
+    for (const q of patches) { const dx = wrap(lx, q.x, SW) / q.w, dy = wrap(y, q.y, H) / q.h; if (dx * dx + dy * dy < 0.25 + n5(u * 12, v * 24) * 0.7 + (n3(u * 64, v * 256) - 0.5) * 0.6 + (n2(u * 32, v * 64) - 0.5) * 0.4) { mark = 0.6; lum = 0.2 + n3(u * 64, v * 256) * 0.3; break; } }
+    return [lum, mark];
+  };
+}
 export function paintBark(style = 'real') {
   const W = BARK.w, H = BARK.h, SW = BARK.strip, { g } = canvasOf(W, H), img = g.createImageData(W, H), d = img.data, low = style === 'low';
   const n1 = loopNoise(5, 4, 16), n2 = loopNoise(9, 8, 8), n3 = loopNoise(13, 32, 128), n4 = loopNoise(21, 16, 4), n5 = loopNoise(23, 8, 32), n6 = loopNoise(29, 64, 16);
@@ -1291,7 +1310,7 @@ export function paintBark(style = 'real') {
       return [0.2 + Math.pow(Math.min(1, ridge * 2.3), 0.7) * 0.56 + fine * 0.24, smooth(0.04, 0.3, ridge)]; },          // (green: 1 on the ridges, 0 down in the furrows)
     plates: (u, v) => { const [edge, id] = pine(u + (n1(u * 4, v * 16) - 0.5) * 0.12, v + (n5(u * 8, v * 32) - 0.5) * 0.03), plate = smooth(0.03, 0.2, edge);
       return [0.22 + plate * (0.42 + id * 0.22) + (n3(u * 32, v * 128) - 0.5) * 0.22 * plate + (n6(u * 64, v * 16) - 0.5) * 0.1, plate * (0.75 + 0.25 * id)]; },
-    birch: (u, v) => [0.8 + (n3(u * 32, v * 128) - 0.5) * 0.1 + (n1(u * 4, v * 16) - 0.5) * 0.16 + (n4(u * 16, v * 4) - 0.5) * 0.06, 0],
+    birch: birchBark(SW, H),
     fibre: (u, v) => { const s = Math.abs(n4(u * 16 + (n1(u * 4, v * 16) - 0.5) * 2, v * 4) - 0.5) * 2, f = n6(u * 64, v * 16) - 0.5;
       return [0.3 + Math.pow(s, 0.6) * 0.42 + f * 0.22, n5(u * 8, v * 32) * 0.8]; },
     rings: (u, v) => { const q = v * 21 + (n1(u * 4, v * 16) - 0.5) * 0.7 + (n5(u * 8 * 0 + 0.5, v * 32) - 0.5) * 2.2, f = q - Math.floor(q), line = smooth(0.1, 0, f) + smooth(0.92, 1, f), lip = smooth(0.1, 0.2, f) * smooth(0.42, 0.2, f);          // uneven scars: a thin shaded line with a paler lip above it, not a painted stripe
@@ -1321,16 +1340,6 @@ export function paintBark(style = 'real') {
     for (const ox of [-SW, 0, SW]) for (const oy of [-H, 0, H]) { g.save(); g.translate(si * SW + ox, oy); for (const m of list) m(); g.restore(); }
     g.restore();
   };
-  marks('birch', (r) => {
-    const out = [];
-    for (let i = 0; i < 70; i++) { const x = r() * SW, y = r() * H, w = 4 + r() * 22, lw = 1.2 + r() * 2; out.push(() => { g.strokeStyle = enc(0.3, 1, 0, 0.85); g.lineWidth = lw; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x + w / 2, y); g.stroke(); }); }
-    for (let i = 0; i < 7; i++) {          // the dark "eyes" where branches fell: a brow over a scar
-      const x = r() * SW, y = r() * H, w = 16 + r() * 22, hh = 9 + r() * 12;
-      out.push(() => { g.fillStyle = enc(0.14, 1); g.beginPath(); g.ellipse(x, y, w * 0.34, hh * 0.5, 0, 0, TAU); g.fill();
-        g.strokeStyle = enc(0.12, 1); g.lineWidth = 3.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - w * 0.75, y + hh * 0.75); g.quadraticCurveTo(x, y - hh * 1.5, x + w * 0.75, y + hh * 0.75); g.stroke(); });
-    }
-    return out;
-  });
   marks('cactus', (r) => {
     const out = [];
     for (let i = 0; i < 14; i++) {
