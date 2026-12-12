@@ -1,0 +1,147 @@
+// THE ISLAND AS GROUND: the Real-time Ecosystem Lab's land file (labs/erosion/landfile.js reads it, labs/ecosystem-rt/
+// island.js fetches it) turned into pieces of ground the page can draw, in the Erosion Lab's own colours for "Dinosaur
+// island" (presets.js, settingsFor('dino-island'): soil, grass, scree, the dark rock's hard and soft beds, sand). Plain
+// JavaScript, no three.js (tested headless): it hands back arrays; terrain.js makes meshes of them.
+//
+// The ground is cut into square pieces (CHUNK cells a side, 64 cells = 250 m). Each piece can be made at every second,
+// fourth or eighth cell for far off; a skirt hangs from each piece's edge so two pieces made at different steps never
+// show a crack between them. Normals come from the whole land's heights, so the light runs on across the seams.
+//   chunkArrays(L, ci, cj, step, look) -> { pos, nor, col, index, tris }
+//   waterArrays(L) -> { pos, index } the rivers and lakes at their own water level (the sea is one big plane)
+//   forestCount(L) -> Uint16Array trees in each cell (the ground under a wood is darker: far off it wears the wood's colour)
+//   treesNear(L, x, z, r, kinds) -> by kind, the trees within r of a point: [x, y, z, size] ...
+//   grassSpots(L, x, z, r, every, seed) -> tufts on soil within r: [x, y, z, turn, size, kind 0..2] ...
+export const CHUNK = 64;
+// the Erosion Lab's colours for Dinosaur island (settingsFor('dino-island').colour and .rock)
+export const LOOK = { soil: '#34501f', grass: '#3a6a24', scree: '#3f5a2a', hard: '#3b3733', soft: '#2e2b28', stripe: '#22201e', cap: '#45413b', sand: '#eee0b8', plain: '#6f7f52', band: 14, forest: '#22381a', seabed: '#6d6a52', sea: '#1f5a74' };
+const rgb = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const lin = (c) => c.map((v) => Math.pow(v, 2.2));   // (vertex colours are in the working, linear colour space)
+export function looks(look = LOOK) { const o = {}; for (const k in look) o[k] = typeof look[k] === 'string' ? lin(rgb(look[k])) : look[k]; return o; }
+const hash2 = (i, j) => { const v = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return v - Math.floor(v); };
+// a smooth noise over cells (for broad patches of colour)
+function vnoise(x, y) { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, s = (t) => t * t * (3 - 2 * t); return (hash2(i, j) * (1 - s(u)) + hash2(i + 1, j) * s(u)) * (1 - s(v)) + (hash2(i, j + 1) * (1 - s(u)) + hash2(i + 1, j + 1) * s(u)) * s(v); }
+
+export function forestCount(L) {
+  const n = L.n, c = new Uint16Array(n * n), T = L.trees, half = L.world / 2;
+  if (T) for (let t = 0; t < T.length; t += 6) { const i = Math.floor((T[t] + half) / L.cell), j = Math.floor((T[t + 1] + half) / L.cell); if (i >= 0 && j >= 0 && i < n && j < n && T[t + 3] > 2.5) c[j * n + i]++; }
+  return c;
+}
+// THE GROUND'S COLOUR at a cell (linear RGB into out[o..o+2]): by its kind (sea, sand, soil, rock, cliff, river, lake),
+// greener near fresh water, darker under a wood, the rock in its beds as the Erosion Lab bands it
+export function cellColour(L, k, C, forest, out, o) {
+  const n = L.n, i = k % n, j = (k / n) | 0, kind = L.kind[k], h = L.height[k], sl = L.slope[k];
+  const r = hash2(i, j), big = vnoise(i / 22, j / 22), mid = vnoise(i / 6 + 40, j / 6 + 40);
+  let a;
+  const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const rock = () => { const z = h / C.band, f = z - Math.floor(z), bed = Math.floor(z) % 2 === 0 ? C.hard : C.soft; let c = mix(bed, C.cap, 0.25 * big); if (f < 0.12) c = mix(c, C.stripe, 0.6); return c; };
+  // (the sea floor goes over to the sea's own colour with depth, so the shallows show and the deep water is one colour)
+  if (kind === 0) a = mix(mix(C.seabed, C.sand, Math.max(0, Math.min(1, (h + 6) / 6)) * 0.6), C.sea, Math.max(0, Math.min(1, (-h - 3) / 17)));
+  else if (kind === 1) a = C.sand;
+  else if (kind === 3 || kind === 4) { a = rock(); if (kind === 3 && sl < 40) a = mix(a, C.scree, 0.45 + 0.3 * mid); }
+  else {
+    // soil: grass on the wet ground near water, the plain's olive higher and drier, scree on the steeper
+    const dr = L.drink ? L.drink[k] : 65535, wet = dr === 65535 ? 0 : Math.max(0, 1 - dr / 250);
+    a = mix(C.soil, C.grass, Math.min(1, wet * 0.9 + 0.35 * big));
+    if (h > 160) a = mix(a, C.plain, Math.min(0.6, (h - 160) / 200));
+    if (sl > 18) a = mix(a, C.scree, Math.min(0.7, (sl - 18) / 20));
+    if (kind === 5 || kind === 6) a = [a[0] * 0.55, a[1] * 0.6, a[2] * 0.55];
+  }
+  const f = forest ? Math.min(1, forest[k] / 3) : 0;
+  if (f > 0 && kind !== 0) a = mix(a, C.forest, f * 0.75);
+  const sh = 1 + (r - 0.5) * 0.1 + (mid - 0.5) * 0.12;
+  out[o] = a[0] * sh; out[o + 1] = a[1] * sh; out[o + 2] = a[2] * sh;
+}
+// one piece of ground: cells [ci*CHUNK .. (ci+1)*CHUNK] each `step` cells (its last row shared with the next piece),
+// its heights, normals (from the whole land, so seams light alike), colours, triangles, and a skirt round it
+export function chunkArrays(L, ci, cj, step, C, forest = null, skirt = true) {
+  const n = L.n, cell = L.cell, half = L.world / 2, H = L.height;
+  const i0 = ci * CHUNK, j0 = cj * CHUNK, i1 = Math.min(n - 1, i0 + CHUNK), j1 = Math.min(n - 1, j0 + CHUNK);
+  const is = [], js = [];
+  for (let i = i0; i < i1; i += step) is.push(i); is.push(i1);
+  for (let j = j0; j < j1; j += step) js.push(j); js.push(j1);
+  const ni = is.length, nj = js.length, grid = ni * nj, rim = skirt ? 2 * (ni + nj) - 4 : 0, V = grid + rim;
+  const pos = new Float32Array(V * 3), nor = new Float32Array(V * 3), col = new Float32Array(V * 3), idx = [];
+  const hAt = (i, j) => H[Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
+  for (let b = 0; b < nj; b++) for (let a = 0; a < ni; a++) {
+    const i = is[a], j = js[b], k = j * n + i, v = b * ni + a;
+    // (a coarse piece never dips into a river bed: a corner on water stands at the water's level, so the fine water surface
+    // drawn over every bed never shows through in bands where the coarse ground cuts below it)
+    const wl = step > 1 && L.water ? L.water[k] : NaN;
+    pos[v * 3] = (i + 0.5) * cell - half; pos[v * 3 + 1] = wl > H[k] ? wl : H[k]; pos[v * 3 + 2] = (j + 0.5) * cell - half;
+    const s = Math.max(1, step), gx = (hAt(i + s, j) - hAt(i - s, j)) / (2 * s * cell), gz = (hAt(i, j + s) - hAt(i, j - s)) / (2 * s * cell), l = Math.hypot(gx, 1, gz);
+    nor[v * 3] = -gx / l; nor[v * 3 + 1] = 1 / l; nor[v * 3 + 2] = -gz / l;
+    cellColour(L, k, C, forest, col, v * 3);
+  }
+  for (let b = 0; b < nj - 1; b++) for (let a = 0; a < ni - 1; a++) {
+    const v = b * ni + a;
+    // (each square split along the diagonal that follows the ground better)
+    const h00 = pos[v * 3 + 1], h11 = pos[(v + ni + 1) * 3 + 1], h10 = pos[(v + 1) * 3 + 1], h01 = pos[(v + ni) * 3 + 1];
+    if (Math.abs(h00 - h11) < Math.abs(h10 - h01)) idx.push(v, v + ni, v + ni + 1, v, v + ni + 1, v + 1);
+    else idx.push(v, v + ni, v + 1, v + 1, v + ni, v + ni + 1);
+  }
+  if (skirt) {
+    // (the rim of the piece, in order round it, and a copy of it hanging below: a wall nobody sees unless a neighbour
+    // made at another step leaves a crack, which it then fills)
+    const ring = [];
+    for (let a = 0; a < ni; a++) ring.push(a);
+    for (let b = 1; b < nj; b++) ring.push(b * ni + ni - 1);
+    for (let a = ni - 2; a >= 0; a--) ring.push((nj - 1) * ni + a);
+    for (let b = nj - 2; b >= 1; b--) ring.push(b * ni);
+    const drop = Math.max(2, step * cell * 0.9);
+    ring.forEach((v, r) => { const w = grid + r; pos[w * 3] = pos[v * 3]; pos[w * 3 + 1] = pos[v * 3 + 1] - drop; pos[w * 3 + 2] = pos[v * 3 + 2]; for (let q = 0; q < 3; q++) { nor[w * 3 + q] = nor[v * 3 + q]; col[w * 3 + q] = col[v * 3 + q] * 0.8; } });
+    for (let r = 0; r < ring.length; r++) { const a = ring[r], b = ring[(r + 1) % ring.length], a2 = grid + r, b2 = grid + (r + 1) % ring.length; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); }
+  }
+  let lo = Infinity, hi = -Infinity; for (let v = 0; v < grid; v++) { const y = pos[v * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
+  return { pos, nor, col, index: V > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), tris: idx.length / 3, lo, hi, centre: [((i0 + i1) / 2 + 0.5) * cell - half, (lo + hi) / 2, ((j0 + j1) / 2 + 0.5) * cell - half], radius: Math.hypot((i1 - i0) * cell, (j1 - j0) * cell, hi - lo) / 2 };
+}
+// the rivers and lakes: one surface over every water cell at its water's level (the corners shared, each the mean of
+// the water cells round it, so a river runs down smoothly instead of in steps)
+export function waterArrays(L) {
+  const n = L.n, cell = L.cell, half = L.world / 2, W = L.water, K = L.kind;
+  const isW = (k) => (K[k] === 5 || K[k] === 6) && isFinite(W[k]);
+  // (each water cell at its own level, and one cell more round it at its neighbours' level: the surface runs on under the
+  // bank, and the bank's own slope cuts the shore, smooth, where the two meet, instead of the cells' stair steps)
+  const lv = new Float32Array(n * n).fill(NaN);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; if (isW(k)) { lv[k] = W[k]; continue; }
+    let s = 0, m = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= n || b >= n) continue; const q = b * n + a; if (isW(q)) { s += W[q]; m++; } }
+    if (m) lv[k] = s / m;
+  }
+  const corner = new Int32Array((n + 1) * (n + 1)).fill(-1), pos = [], idx = [];
+  const cornerAt = (ci, cj) => {
+    const c = cj * (n + 1) + ci; if (corner[c] >= 0) return corner[c];
+    let s = 0, m = 0, sw = 0, mw = 0; for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= n || j >= n) continue; const k = j * n + i; if (isW(k)) { sw += W[k]; mw++; } if (isFinite(lv[k])) { s += lv[k]; m++; } }
+    corner[c] = pos.length / 3; pos.push(ci * cell - half, mw ? sw / mw : m ? s / m : 0, cj * cell - half); return corner[c];
+  };
+  let cells = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; if (!isFinite(lv[k])) continue; if (isW(k)) cells++;
+    const a = cornerAt(i, j), b = cornerAt(i + 1, j), c = cornerAt(i, j + 1), d = cornerAt(i + 1, j + 1);
+    idx.push(a, c, b, b, c, d);
+  }
+  return { pos: new Float32Array(pos), index: new Uint32Array(idx), tris: idx.length / 3, cells };
+}
+// the land file's trees within r of (x, z), by kind: { kind: [x, y, z, height, ...] } (heights in metres)
+export function treesNear(L, x, z, r, out = {}) {
+  const T = L.trees, kinds = L.header.treeKinds, r2 = r * r;
+  for (const k of kinds) (out[k] = out[k] || []).length = 0;
+  if (!T) return out;
+  for (let t = 0; t < T.length; t += 6) { const dx = T[t] - x, dz = T[t + 1] - z; if (dx * dx + dz * dz > r2) continue; out[kinds[T[t + 5]]].push(T[t], T[t + 2], T[t + 1], T[t + 3]); }
+  return out;
+}
+// grass tufts on soil within r of (x, z), one tried every `every` metres (jittered, steady for a place: the same tufts
+// come back when the camera returns), none on sand, rock, cliff, water or the steep: [x, y, z, turn, size, kind] ...
+export function grassSpots(L, x, z, r, every = 1.6, kinds = 3) {
+  const out = [], i0 = Math.floor((x - r) / every), i1 = Math.ceil((x + r) / every), j0 = Math.floor((z - r) / every), j1 = Math.ceil((z + r) / every), r2 = r * r;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const h1 = hash2(i, j), h2 = hash2(i + 71, j - 13), px = (i + h1) * every, pz = (j + h2) * every, dx = px - x, dz = pz - z;
+    if (dx * dx + dz * dz > r2) continue;
+    const k = L.cellAt(px, pz); if (k < 0 || L.kind[k] !== 2 || L.slope[k] > 32) continue;
+    // (thick on the wet green floors, thinner up the dry slopes, in patches)
+    const dr = L.drink ? L.drink[k] : 0, wet = dr === 65535 ? 0.2 : Math.max(0.25, 1 - dr / 400), patch = vnoise(px / 9, pz / 9);
+    if (hash2(i - 5, j + 9) > wet * (0.45 + 0.75 * patch)) continue;
+    const h3 = hash2(i + 3, j + 7);
+    out.push(px, L.heightAt(px, pz), pz, h3 * 6.283, 0.7 + 0.6 * hash2(i - 2, j + 2), Math.floor(hash2(i + 9, j - 4) * kinds));
+  }
+  return out;
+}

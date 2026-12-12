@@ -1,0 +1,205 @@
+// The Dino Lab's rules, checked without a browser:   nice -n 10 node --test labs/dino/tests/*.test.mjs
+// The animal driver (which clip for which state, its speed, never in step), the level-of-detail picker, the land reader
+// and the copies this lab keeps of other labs' files.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { makeCrowd, ST, MOOD, CYCLES, ONCE, TRAVEL, GAP, travelClip, travelScale, phaseGap, ownSpeed, pickFrom } from '../driver.js';
+import { pickTiers, pxOf, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from '../lod.js';
+import { chunkArrays, waterArrays, treesNear, grassSpots, forestCount, looks, CHUNK } from '../land.js';
+import { MODELS, modelFor } from '../models.js';
+import { DOING } from '../../ecosystem-rt/animals.js?v=9';
+import { SPECIES } from '../../ecosystem-rt/species.js?v=9';
+import { loadLand } from '../../ecosystem-rt/island.js';
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const CLIPS = JSON.parse(fs.readFileSync(here('../models/clips.json'), 'utf8'));
+const info = (m) => CLIPS[m].clips;
+const FPS = 30, DT = 1 / FPS;
+
+// ---------- the driver ----------
+test('the driver knows every state of the Real-time lab, by the same numbers', () => {
+  assert.equal(MOOD.length, DOING.length);
+  assert.equal(ST.CALLING, DOING.length - 1);
+  assert.equal(DOING[ST.DRINK], 'drinking'); assert.equal(DOING[ST.REST], 'resting'); assert.equal(DOING[ST.STALK], 'stalking'); assert.equal(DOING[ST.CHASE], 'chasing'); assert.equal(DOING[ST.FIGHT], 'fighting'); assert.equal(DOING[ST.CALLING], 'calling');
+  for (const m of MOOD) assert.ok(CYCLES[m], 'a cycle for ' + m);
+});
+
+test('every kind that is on has a grown and a baby model, and every model file is in the repo with its clips', () => {
+  for (const sp of SPECIES) {
+    if (!sp.on) continue;
+    const m = MODELS[sp.id]; assert.ok(m, sp.id + ' has models');
+    for (const f of [m.grown, m.baby]) { assert.ok(fs.existsSync(here('../models/' + f + '.glb')), f + '.glb'); assert.ok(CLIPS[f], f + ' in clips.json'); for (const c of ['Idle', 'Walk', 'Run', 'Eat', 'Drink', 'Sleep', 'LookAround', 'Sniff', 'LieDown', 'Attack', 'Roar']) assert.ok(CLIPS[f].clips[c], f + ' has ' + c); }
+  }
+  assert.equal(modelFor('runner', 0.3), MODELS.runner.baby); assert.equal(modelFor('runner', 0.9), MODELS.runner.grown);
+  assert.equal(modelFor('nobody', 1), null);
+});
+
+// one animal through one state for a while: the clips it played
+function playFor(state, v, secs, { model = 'Pachycephalosaurus', id = 7, hurt = false, s = 1 } = {}) {
+  const crowd = makeCrowd({ info }), seen = new Map();
+  for (let f = 0; f < secs * FPS; f++) { const o = crowd.step(DT, [{ id, kind: 'k', model, state: typeof state === 'function' ? state(f / FPS) : state, v, x: 0, z: 0, s, hurt }]).get(id); seen.set(o.a.clip, (seen.get(o.a.clip) || 0) + 1); }
+  return seen;
+}
+test('the clip fits what it is doing', () => {
+  const only = (m, clips) => { for (const k of m.keys()) assert.ok(clips.includes(k), k + ' not in ' + clips); };
+  only(playFor(ST.DRINK, 0, 60), Object.keys(CYCLES.drink));
+  assert.ok(playFor(ST.DRINK, 0, 60).get('Drink') > 60 * FPS * 0.5, 'mostly drinking');
+  only(playFor(ST.GRAZE, 0, 60), Object.keys(CYCLES.graze));
+  assert.ok(playFor(ST.GRAZE, 0, 120).get('Eat') > 120 * FPS * 0.4, 'mostly eating');
+  const rest = playFor((t) => (t < 5 ? ST.IDLE : ST.REST), 0, 65); assert.ok(rest.get('LieDown') > 0, 'lies down first');
+  const asleep = playFor(ST.REST, 0, 20); assert.ok(!asleep.get('LieDown'), 'first seen resting: already lying'); assert.ok((rest.get('Sleep') || 0) + (rest.get('Curl') || 0) > 50 * FPS, 'then sleeps or curls');
+  const fight = playFor(ST.FIGHT, 0, 30, { model: 'Tyrannosaurus-Smart' }); assert.ok(fight.get('Attack') > 15 * FPS);
+  const call = playFor(ST.CALLING, 0, 30, { model: 'Parasaurolophus' }); assert.ok(call.get('Roar') > 0);
+  // (moving: Walk at a walk, Run at a run, Stalk for a stalking hunter, Limp when hurt)
+  const wk = CLIPS.Deinonychus.clips.Walk[1], rn = CLIPS.Deinonychus.clips.Run[1];
+  assert.ok(playFor(ST.WANDER, wk, 10, { model: 'Deinonychus' }).get('Walk') > 9 * FPS);
+  assert.ok(playFor(ST.CHASE, rn, 10, { model: 'Deinonychus' }).get('Run') > 9 * FPS);
+  assert.ok(playFor(ST.STALK, 0.4, 10, { model: 'Deinonychus' }).get('Stalk') > 9 * FPS);
+  assert.ok(playFor(ST.WANDER, wk, 10, { model: 'Deinonychus', hurt: true }).get('Limp') > 9 * FPS);
+  // (a plant eater has no Stalk: it walks)
+  assert.equal(travelClip('stalk', CLIPS.Triceratops.clips.Walk[1], CLIPS.Triceratops.clips, 1), 'Walk');
+  // (a grazer drifting slowly sniffs along)
+  assert.equal(travelClip('graze', CLIPS.Triceratops.clips.Walk[1] * 0.3, CLIPS.Triceratops.clips, 1), 'Sniff');
+});
+
+test('standing about, an animal cycles through many clips by chance, not one loop', () => {
+  const idle = playFor(ST.IDLE, 0, 240);
+  assert.ok(idle.size >= 6, 'six or more clips in four minutes standing: ' + [...idle.keys()]);
+  for (const c of ['Idle', 'LookAround', 'Sniff']) assert.ok(idle.get(c) > 0, c);
+  const herd = playFor(ST.HERD, 0, 240, { model: 'Triceratops', id: 3 });
+  assert.ok(herd.size >= 5, [...herd.keys()].join());
+});
+
+test('walking and running play at the animal\'s own speed on the ground', () => {
+  const sp = CLIPS.Triceratops.clips, s = 2.2;
+  assert.ok(Math.abs(travelScale('Walk', sp.Walk[1] * s, sp, s) - 1) < 1e-9);
+  assert.ok(Math.abs(travelScale('Walk', sp.Walk[1] * s * 1.5, sp, s) - 1.5) < 1e-9);
+  assert.equal(travelScale('Walk', 100, sp, s), 2.6);   // (clamped)
+  // (walk to run and back with a margin: never flicking between them at one speed)
+  const mid = Math.sqrt(sp.Walk[1] * sp.Run[1]) * s;
+  assert.equal(travelClip('idle', mid, sp, s, 'Walk'), 'Walk'); assert.equal(travelClip('idle', mid, sp, s, 'Run'), 'Run');
+  for (const id of [1, 2, 3, 99]) { const w = ownSpeed(id, 'Walk'); assert.ok(w >= 0.96 && w <= 1.04); const i = ownSpeed(id, 'Idle'); assert.ok(i >= 0.88 && i <= 1.12); }
+  assert.notEqual(ownSpeed(1, 'Idle'), ownSpeed(2, 'Idle'));
+});
+
+// THE GAME'S MAKER'S RULE: a herd started on the same tick, in the same state, at the same speed, is never on the same
+// frame of the same clip (two neighbours on one clip are always more than a frame apart in it)
+function herdRun({ n = 8, state, v = 0, secs = 120, model = 'Pachycephalosaurus', vary = 0, change = null }) {
+  const crowd = makeCrowd({ info }), ids = Array.from({ length: n }, (_, i) => 40 + i);
+  let worst = Infinity, sameFrame = 0, pairsSeen = 0, firstFrame = null, held = 0; const clips = new Set(), streak = new Map();
+  for (let f = 0; f < secs * FPS; f++) {
+    const st = change ? change(f / FPS) : { state, v };
+    const list = ids.map((id, i) => ({ id, kind: 'domehead', model, state: st.state, v: st.v * (1 + vary * Math.sin(i * 1.7 + f / 90)), x: (i % 3) * 4, z: Math.floor(i / 3) * 4, s: 1 }));
+    const out = crowd.step(DT, list), o = ids.map((id) => out.get(id));
+    if (f === 0) firstFrame = o.map((p) => p.a.clip + '@' + Math.round(p.a.t * FPS));
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const a = o[i].a, b = o[j].a; if (a.clip !== b.clip) continue; clips.add(a.clip);
+      const dur = CLIPS[model].clips[a.clip][0], g = a.loop && b.loop ? Math.abs(phaseGap(a.t, b.t, dur)) : Math.abs(a.t - b.t);
+      pairsSeen++; if (g < worst) worst = g; const key = i * 64 + j;
+      if (g < 1 / FPS) { sameFrame++; const k = (streak.get(key) || 0) + 1; streak.set(key, k); if (k > held) held = k; } else streak.set(key, 0);
+    }
+  }
+  return { worst, sameFrame, pairsSeen, firstFrame, clips, held };
+}
+test('never in step: a herd started on the same tick is never on the same frame of the same clip', () => {
+  // (the first frame: eight animals, eight different frames)
+  const r0 = herdRun({ state: ST.GRAZE, secs: 1 });
+  assert.equal(new Set(r0.firstFrame).size, 8, r0.firstFrame.join(' '));
+  for (const [state, v, model] of [[ST.GRAZE, 0, 'Pachycephalosaurus'], [ST.IDLE, 0, 'Triceratops'], [ST.HERD, 0, 'Parasaurolophus'], [ST.DRINK, 0, 'Gallimimus'], [ST.REST, 0, 'Pachycephalosaurus']]) {
+    const r = herdRun({ state, v, model });
+    assert.equal(r.sameFrame, 0, model + ' ' + MOOD[state] + ': ' + r.sameFrame + ' frames in step, closest ' + r.worst.toFixed(3) + ' s');
+  }
+  // (walking together at one speed: their own speeds and the push apart keep them out of step)
+  const walk = CLIPS.Pachycephalosaurus.clips.Walk[1];
+  const rw = herdRun({ state: ST.WANDER, v: walk, secs: 120 });
+  assert.ok(rw.pairsSeen > 1000);
+  assert.equal(rw.sameFrame, 0, 'walking: ' + rw.sameFrame + ' in step, closest ' + rw.worst.toFixed(3));
+  // (standing, grazing, walking off and running, all together on the same ticks)
+  const mixed = herdRun({ secs: 180, change: (t) => (t % 60 < 20 ? { state: ST.GRAZE, v: 0 } : t % 60 < 40 ? { state: ST.WANDER, v: walk } : { state: ST.FLEE, v: walk * 4 }) });
+  assert.equal(mixed.sameFrame, 0, 'mixed: ' + mixed.sameFrame + ' in step, closest ' + mixed.worst.toFixed(3));
+  // (twelve walking at speeds that differ by up to a quarter and keep changing: two at different speeds over the
+  // ground must pass through each other in the clip (holding one back would slide its feet), so they are helped through:
+  // never together for more than a quarter of a second)
+  const rv = herdRun({ n: 12, state: ST.WANDER, v: walk, vary: 0.25, secs: 120 });
+  assert.ok(rv.sameFrame / rv.pairsSeen < 0.03 && rv.held <= 8, 'varied walking: ' + rv.sameFrame + ' of ' + rv.pairsSeen + ', held ' + rv.held + ' frames');
+  // (lying down together, sleeping, getting up together and walking off)
+  const beds = herdRun({ secs: 160, change: (t) => (t % 40 < 12 ? { state: ST.IDLE, v: 0 } : t % 40 < 32 ? { state: ST.REST, v: 0 } : { state: ST.WANDER, v: walk }) });
+  assert.ok(beds.clips.has('LieDown') && beds.clips.has('Sleep') || beds.clips.has('Curl'));
+  assert.equal(beds.sameFrame, 0, 'lying down and getting up: ' + beds.sameFrame + ' in step, closest ' + beds.worst.toFixed(3));
+});
+
+test('when a herd changes what it does on one tick, each animal answers at its own moment', () => {
+  const crowd = makeCrowd({ info }), ids = [1, 2, 3, 4, 5, 6], when = new Map();
+  for (let f = 0; f < 90; f++) {
+    const state = f < 30 ? ST.GRAZE : ST.FLEE, v = f < 30 ? 0 : 5;
+    const out = crowd.step(DT, ids.map((id) => ({ id, kind: 'k', model: 'Gallimimus', state, v, x: id, z: 0, s: 1 })));
+    for (const id of ids) if (!when.has(id) && out.get(id).a.clip === 'Run') when.set(id, f);
+  }
+  assert.equal(when.size, ids.length, 'all run off');
+  assert.ok(new Set(when.values()).size >= 4, 'at four or more different moments: ' + [...when.values()]);
+  for (const f of when.values()) assert.ok(f - 30 <= 8, 'none later than a quarter of a second');
+});
+
+test('a weighted pick never gives a clip the model lacks', () => {
+  const sp = { Idle: [4], Eat: [3] };
+  for (let i = 0; i < 50; i++) assert.ok(['Idle', 'Eat'].includes(pickFrom(CYCLES.idle, sp, i / 50)));
+  for (const c of ONCE) assert.ok(!TRAVEL.has(c));
+  assert.ok(GAP >= 1 / FPS);
+});
+
+// ---------- level of detail ----------
+test('level of detail: full rigs near, fewer further, flat pictures, dots far off, nothing off the screen', () => {
+  const list = []; for (let i = 0; i < 200; i++) list.push({ size: 6, d: 10 + i * 20, seen: i % 10 !== 9 });
+  const t = pickTiers(list, { fovY: 0.8, h: 800, budget: BUDGET.normal }), n = (k) => t.filter((x) => x === k).length;
+  assert.ok(n(FULL) <= BUDGET.normal.full && n(FULL) > 0); assert.ok(n(MID) <= BUDGET.normal.mid);
+  assert.equal(n(OFF), 20); assert.ok(n(DOT) > 0 && n(FLAT) > 0);
+  // (nearer is never drawn worse than further)
+  let worst = -1; for (let i = 0; i < 200; i++) { if (t[i] === OFF) continue; assert.ok(t[i] >= worst, 'tier rises with distance'); worst = t[i]; }
+  // (the edge is sticky: an animal just under the line keeps the tier it had)
+  const one = [{ size: 6, d: 0, seen: true }], fullPx = BUDGET.normal.fullPx;
+  const dAt = (px) => 6 / px * 400 / Math.tan(0.4);
+  one[0].d = dAt(fullPx * 0.93);
+  assert.equal(pickTiers(one, { fovY: 0.8, h: 800 })[0], MID);
+  assert.equal(pickTiers(one, { fovY: 0.8, h: 800, prev: [FULL] })[0], FULL);
+  assert.ok(Math.abs(pxOf(6, dAt(50), 0.8, 800) - 50) < 1e-6);
+  assert.ok(dotRadius(1, 3000, 0.8, 800) > 5);
+});
+
+// ---------- the land ----------
+const LAND = here('../../ecosystem-rt/lands');
+test('the land reader: the island as pieces of ground at its own heights, with water, trees and grass', async () => {
+  const L = await loadLand('dino-island-seed7', LAND), C = looks(), F = forestCount(L);
+  assert.equal(L.n, 1024); assert.equal(L.world, 4000);
+  const per = Math.ceil(L.n / CHUNK); assert.equal(per, 16);
+  // (a piece's grid points sit on the land file's heights; its neighbour shares its edge exactly)
+  const a = chunkArrays(L, 7, 8, 1, C, F), b = chunkArrays(L, 8, 8, 1, C, F);
+  for (let v = 0; v < 65 * 65; v += 97) { const x = a.pos[v * 3], z = a.pos[v * 3 + 2]; assert.ok(Math.abs(L.heightAt(x, z) - a.pos[v * 3 + 1]) < 1e-3, 'on the land'); }
+  for (let r = 0; r < 65; r++) { const va = r * 65 + 64, vb = r * 65; for (let q = 0; q < 3; q++) assert.equal(a.pos[va * 3 + q], b.pos[vb * 3 + q]); for (let q = 0; q < 3; q++) assert.equal(a.nor[va * 3 + q], b.nor[vb * 3 + q]); }
+  // (coarser steps for far off: fewer triangles, same corners)
+  const c4 = chunkArrays(L, 7, 8, 4, C, F); assert.ok(c4.tris < a.tris / 8); assert.equal(c4.pos[0], a.pos[0]); assert.equal(c4.pos[2], a.pos[2]);
+  for (let i = 0; i < a.col.length; i++) assert.ok(a.col[i] >= 0 && a.col[i] <= 1.2);
+  // (the rivers and lakes: a surface over the water cells and one cell round them, every water cell's corners at a water level)
+  const w = waterArrays(L), wet = L.header.counts.cells.river + L.header.counts.cells.lake;
+  assert.ok(w.cells > wet * 0.95 && w.cells <= wet, w.cells + ' water cells of ' + wet);
+  assert.ok(w.tris > wet * 2 && w.tris < wet * 6, w.tris + ' triangles');
+  for (let v = 1; v < w.pos.length; v += 3) assert.ok(isFinite(w.pos[v]) && w.pos[v] > -50 && w.pos[v] < 900);
+  // (trees by kind near a point, all within reach)
+  const T = treesNear(L, 0, 0, 300); let nT = 0;
+  for (const k in T) for (let i = 0; i < T[k].length; i += 4) { nT++; assert.ok(Math.hypot(T[k][i], T[k][i + 2]) <= 300); }
+  assert.ok(nT > 100, nT + ' trees within 300 m of the middle');
+  // (grass only on soil, at the ground's height, the same tufts each time for the same place)
+  const g = grassSpots(L, 0, 0, 40), g2 = grassSpots(L, 0, 0, 40);
+  assert.deepEqual(g, g2);
+  for (let i = 0; i < g.length; i += 6) { const k = L.cellAt(g[i], g[i + 2]); assert.equal(L.kind[k], 2); assert.ok(Math.abs(L.heightAt(g[i], g[i + 2]) - g[i + 1]) < 1e-6); }
+});
+
+// ---------- the copies ----------
+test('the copies this lab keeps are letter for letter their originals', () => {
+  const same = (mine, theirs) => assert.equal(fs.readFileSync(here('../' + mine), 'utf8'), fs.readFileSync(here('../../../' + theirs), 'utf8'), mine);
+  same('orbit.js', 'labs/erosion/orbit.js');
+  same('cloudSky.js', 'mathwood-valley/world/objects/cloudSky.js');
+  same('ends.js', 'mathwood-valley/world/objects/ends.js');
+  same('daylight.js', 'mathwood-valley/world/objects/daylight.js');
+});
