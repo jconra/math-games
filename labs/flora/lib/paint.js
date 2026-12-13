@@ -1483,7 +1483,7 @@ function bambooPaint(g, rand, w, h, low) {
       const out = t.a + (j / (m - 1) - 0.5) * 2.6 + (rand() - 0.5) * 0.3, droop = 0.9 + rand() * 0.6, a = out + (Math.cos(out) > 0 ? droop : -droop) * 0.55;          // (each leaf turned out from the twiglet, then down)
       const len = h * (0.24 + rand() * 0.1) * (low ? 1.1 : 1), x = t.p[0], y = t.p[1];
       if (x + Math.cos(a) * len < 3 || x + Math.cos(a) * len > w - 3 || y + Math.sin(a) * len > h - 3 || y + Math.sin(a) * len < 3) continue;
-      drawLeaf(g, rand, x, y, a, len, len * 0.11 * (low ? 1.4 : 1), 'lance', 0.48 + rand() * 0.2, 0.35 + rand() * 0.35, low);
+      drawLeaf(g, rand, x, y, a, len, len * 0.11 * (low ? 1.4 : 1), 'lance', 0.62 + rand() * 0.2, 0.35 + rand() * 0.35, low);
     }
   }
 }
