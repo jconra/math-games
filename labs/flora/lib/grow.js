@@ -474,7 +474,7 @@ const SPROUT_OF = { oak: [0, 0.09], oak2: [0, 0.09], beech: [1, 0.08], dense: [1
   spruce: 'spruceTop', spruce2: 'spruceTop', pine: 'pine', pine2: 'pine', ponderosa: 'ponderosa', scale: 'scale', sage: 'sage',
   needles: 'needles', needlesShort: 'needlesShort', larch: 'needlesShort', cypress: 'cypress', sequoia: 'sequoia', leafBough: [4, 0.07],          // (FLORA CONIFERS)
   creosote: 'creosote', broom: 'broom',          // (FLORA DESERT: a young creosote or rabbitbrush is a little tuft of its own twigs, never a broad first leaf)
-  spikes: 'spikes' };          // (FLORA PALMS: a young Joshua tree or dragon tree is a burst of its own stiff leaves)
+  spikes: 'spikes', tumble: 'tumble' };          // (FLORA PALMS: a young Joshua tree or dragon tree is a burst of its own stiff leaves, a young tumbleweed a little tangle)
 export const SPROUT_UNTIL = [0.15, 0.55];          // (growth over which the first leaves give way to the clumps)
 function sproutOf(recipe) {
   if (!isWoody(recipe)) return null;

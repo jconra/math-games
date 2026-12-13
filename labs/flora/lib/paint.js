@@ -1459,11 +1459,11 @@ function bananaLeafPaint(g, rand, w, h, low, torn) {
   g.fillStyle = enc(0.82, 0.75); ribbon(g, [[x0, cy], [(x0 + x1) / 2, cy], [x1 - 6 * k, cy]], (t) => (6.5 - 5 * t) * k);          // (the pale midrib)
   if (torn) {          // tears along the side veins, from the edge nearly to the midrib, wider at the edge; ragged bites; a brown edge
     g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,1)';
-    for (const sd of [-1, 1]) for (let x = x0 + (30 + rand() * 30) * k; x < x1 - 30 * k; x += (22 + rand() * 46) * k) {
-      const hw = half(x + 0.3 * half(x)), deep = 0.35 + rand() * 0.6, gap = (3 + rand() * 7) * k, a = [x + hw * 0.32 * (1 - deep), cy + sd * hw * (1 - deep) * 0.98 + sd * 7 * k], b = [x + hw * 0.32, cy + sd * (hw + 4)];
+    for (const sd of [-1, 1]) for (let x = x0 + (30 + rand() * 30) * k; x < x1 - 30 * k; x += (55 + rand() * 120) * k) {          // (a few tears at odd spacings, some nearly to the midrib, some shallow: a torn paddle, never a feather)
+      const hw = half(x + 0.3 * half(x)), deep = 0.2 + rand() * 0.78, gap = (2 + rand() * 9) * k, a = [x + hw * 0.32 * (1 - deep), cy + sd * hw * (1 - deep) * 0.98 + sd * 7 * k], b = [x + hw * 0.32, cy + sd * (hw + 4)];
       g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0] - gap, b[1]); g.lineTo(b[0] + gap, b[1]); g.closePath(); g.fill();
     }
-    for (let i = 0; i < 70; i++) { const x = x0 + rand() * (x1 - x0), sd = rand() < 0.5 ? -1 : 1, r = (2 + rand() * 6) * k; g.beginPath(); g.arc(x, cy + sd * half(x), r, 0, TAU); g.fill(); }
+    for (let i = 0; i < 30; i++) { const x = x0 + rand() * (x1 - x0), sd = rand() < 0.5 ? -1 : 1, r = (2 + rand() * 6) * k; g.beginPath(); g.arc(x, cy + sd * half(x), r, 0, TAU); g.fill(); }
     g.restore();
     g.save(); g.globalCompositeOperation = 'source-atop'; g.strokeStyle = enc(0.42, 0.9, 0.7, 0.6); g.lineWidth = 5 * k;
     for (const sd of [-1, 1]) { g.beginPath(); for (let i = 0; i <= 90; i++) { const x = x0 + (x1 - x0) * i / 90; g.lineTo(x, cy + sd * half(x)); } g.stroke(); }
@@ -1481,9 +1481,9 @@ function bambooPaint(g, rand, w, h, low) {
     const m = low ? 3 : 5 + Math.floor(rand() * 3);
     for (let j = 0; j < m; j++) {
       const out = t.a + (j / (m - 1) - 0.5) * 2.6 + (rand() - 0.5) * 0.3, droop = 0.9 + rand() * 0.6, a = out + (Math.cos(out) > 0 ? droop : -droop) * 0.55;          // (each leaf turned out from the twiglet, then down)
-      const len = h * (0.3 + rand() * 0.12) * (low ? 1.1 : 1), x = t.p[0], y = t.p[1];
+      const len = h * (0.24 + rand() * 0.1) * (low ? 1.1 : 1), x = t.p[0], y = t.p[1];
       if (x + Math.cos(a) * len < 3 || x + Math.cos(a) * len > w - 3 || y + Math.sin(a) * len > h - 3 || y + Math.sin(a) * len < 3) continue;
-      drawLeaf(g, rand, x, y, a, len, len * 0.15 * (low ? 1.4 : 1), 'lance', 0.48 + rand() * 0.2, 0.35 + rand() * 0.35, low);
+      drawLeaf(g, rand, x, y, a, len, len * 0.11 * (low ? 1.4 : 1), 'lance', 0.48 + rand() * 0.2, 0.35 + rand() * 0.35, low);
     }
   }
 }
