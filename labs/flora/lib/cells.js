@@ -92,6 +92,14 @@ export const CELLS = {
   creosote:  { w: 256, h: 256, anchor: 'b', what: 'Creosote bush: thin grey zigzag twigs, small dark olive leaves in pairs bunched at their joints, much air between' },
   // (CHOLLA OCOTILLO: at the end again)
   ocotillo:  { w: 128, h: 1024, anchor: 'b', what: 'An ocotillo cane in leaf, foot at the top, tip at the bottom: dense bunches of small bright green leaves close along its whole length, on both sides, a little of the cane showing between (laid up a cane by the grower as a strand)' },
+  // (FLORA PALMS: the palms and odd trees from the Plant list; at the end again)
+  fanLeaf:   { w: 1024, h: 512, anchor: 'l', what: 'A fan palm leaf from foot to tip: a long toothed stalk, then a round fan of stiff pleated segments spreading from its top, their ends split and hung with fine threads (a frond picture)' },
+  bananaLeaf: { w: 1024, h: 256, anchor: 'l', what: 'A banana leaf from foot to tip: a short stalk, then a huge smooth paddle with a pale midrib and fine side veins running out to the edge (a frond picture)' },
+  bananaTorn: { w: 1024, h: 256, anchor: 'l', what: 'An old banana leaf: the same paddle torn by the wind into strips along its side veins, the strips hanging apart, the edges ragged and a little brown (a frond picture)' },
+  bamboo:    { w: 256, h: 256, anchor: 'b', what: 'Bamboo: a thin twig forking from the foot, each twiglet ending in a fan of long narrow pointed leaves that droop' },
+  tumble:    { w: 256, h: 256, anchor: 'c', what: 'Tumbleweed: a tangle of thin wiry stems curving every way, set with tiny spiny leaves, the sky showing through' },
+  spikes:    { w: 256, h: 256, anchor: 'b', what: 'A burst of stiff narrow spiky leaves fanning out from one point at the bottom middle, each a pale-edged blade with a sharp dark tip (a Joshua tree\'s leaf ball, set round an arm\'s end as sprays)' },
+  banana:    { w: 512, h: 256, anchor: 'b', what: 'A banana bunch from its stalk (left: tiers of green bananas curving up, the stalk at the bottom edge) and the purple bud on its stalk end (right: a long teardrop of overlapping bracts, one lifted); both drawn foot down, to hang from the stalk' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)

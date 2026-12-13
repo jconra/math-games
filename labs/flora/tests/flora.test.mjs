@@ -14,6 +14,7 @@ import { hash, mulberry32 } from '../lib/rng.js';
 const NEW1 = ['cattail', 'reed', 'rush', 'waterLily', 'dandelion', 'wildStrawberry', 'hosta', 'featherGrass', 'broadBlade', 'bunchgrass', 'snowberry', 'willow', 'cottonwood', 'aloe', 'fir'];
 const CONIFERS = ['sequoia', 'cypress', 'cedar', 'pinyon', 'larch', 'roundCrown'];          // (FLORA CONIFERS' new plants: like FLORA NEW 1's, a game packs their pictures only when it grows them)
 const DESERT = ['yuccaCane', 'redYucca', 'pricklyPear', 'barrelCactus', 'cholla', 'ocotillo', 'agave', 'creosote', 'rabbitbrush'];          // (FLORA DESERT's new plants: the same)
+const PALMS = ['joshuaTree', 'fanPalm', 'dragonTree', 'bamboo', 'banana', 'tumbleweed', 'tumbleweedLoose'];          // (FLORA PALMS' new plants: the same)
 const quiet = { light: false };          // (the light costs time and changes no count)
 
 test('the recipe reader: every variety in the library reads clean', () => {
@@ -111,7 +112,7 @@ test('the seed: the same seed is the same plant to the last number, another seed
 test('the atlas: packed from the pictures in use, every cell on a 64 line, none overlapping', () => {
   const all = packCells();
   assert.deepEqual([all.width, all.height], [4096, 4096]);          // (FLORA NEW 1's pictures took it past 4096 x 2048; a game packs only the pictures its plants use, below)
-  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
+  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
   const was = packCells([...older]); assert.ok(was.width * was.height <= 4096 * 2048, `the older plants' pictures still pack in 4096 x 2048: ${was.width} x ${was.height}`);
   const boxes = all.names.map((n) => all.px[n]);
   for (const b of boxes) { assert.equal(b.x % 64, 0); assert.equal(b.y % 64, 0); assert.ok(b.x + b.w <= all.width && b.y + b.h <= all.height); }
