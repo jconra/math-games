@@ -704,7 +704,7 @@ export const RECIPES = [
   // out past it: `chollaJoint`)
   { id: 'cholla', label: 'Teddy-bear cholla', family: 'Desert', height: 1.2, seedling: 0.1, girth: 1.2, youngReach: 1,          // (youngReach 1: a joint is a joint's size at any age)
     vary: 0.12, noSeedLeaves: true, map: { stems: true, segs: 1 },
-    wood: { bark: 'cholla', a: '#1c1610', b: '#4a3c2c', a2: '#a09c6c', b2: '#ece0b0', blend: [0.35, 0.6], blendGrows: true, keepYoung: true }, leaf: { a: '#a8965e', b: '#eed8a0', c: '#6a5a40' },
+    wood: { bark: 'cholla', a: '#3c3024', b: '#6e5a40', a2: '#a09c6c', b2: '#ece0b0', blend: [0.28, 0.55], blendGrows: true, keepYoung: true }, leaf: { a: '#a8965e', b: '#eed8a0', c: '#6a5a40' },
     light: { dark: 0.2, through: 0.55, cardDark: 0.2 }, wind: { sway: 0.03, flutter: 0 },
     axes: [
       { tag: 'trunk', len: 0.4, r0: 0.05, r1: 0.045, segs: 3, sides: 8, minSides: 6, strength: 0.35, wander: 0.1, lean: [0, 0.12], flare: 1.05, roots: 0 },

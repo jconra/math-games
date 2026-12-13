@@ -14,14 +14,14 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=21';
-import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom } from './lib/recipes.js?v=21';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=21';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=21';
-import { coverage } from './lib/mips.js?v=21';
+import { Flora } from './lib/flora.js?v=22';
+import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom } from './lib/recipes.js?v=22';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=22';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=22';
+import { coverage } from './lib/mips.js?v=22';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
-import { WIND_START } from './lib/wind.js?v=21';
+import { WIND_START } from './lib/wind.js?v=22';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
