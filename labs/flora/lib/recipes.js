@@ -938,6 +938,9 @@ export const RECIPES = [
   // LIVE OAK (southern live oak): a short massive trunk, enormous long limbs that reach out level and bow down at their ends,
   // some nearly to the ground, under a low wide dark evergreen dome far wider than tall, small leathery leaves; Spanish moss
   // hanging in grey beards from the limbs
+  // (TreeGen Studio, MIT, github.com/SamG-Coder/ProcThreeTree, gave two ideas used here, as WILLOW.md's LESSONS FROM TREEGEN
+  // set out: a few scaffold limbs that set the crown's spread, and shoots hung as thin axes from real branches, here the
+  // moss; no code of theirs is copied)
   { id: 'liveOak', label: 'Live oak', family: 'Broadleaf trees', height: 12, quality: { potato: 600, normal: 2540, gaming: 6050 }, floor: { cards: 0.02, strands: 0.04 }, girth: 2.3, sprout: { col: 3, len: 0.05 },
     crown: { c: [0, 8.6, 0], r: [12.5, 4.8, 12.5], outer: 0.6 },
     wood: { bark: 'oak', a: '#36312c', b: '#6e665c' }, leaf: { a: '#46642f', b: '#74904a', c: TWIG }, light: { mix: 0.5, dark: 0.35 }, wind: { sway: 0.6, flutter: 0.8 },
