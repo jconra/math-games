@@ -33,10 +33,11 @@ test('a flat stem is flat: a prickly pear pad is far wider than it is thick, wit
   }
 });
 
-test('the ocotillo\'s leaves come with the rain: bare in the dry season, in leaf after rain', () => {
-  assert.equal(leafShareAt(RECIPE.ocotillo, 1.2), 0); assert.equal(leafShareAt(RECIPE.ocotillo, 1.85), 1); assert.ok(leafShareAt(RECIPE.ocotillo, 0.3) > 0.4);
-  const leaves = (b) => growPlant(RECIPE.ocotillo, { quality: 'normal', bloom: b, ...quiet }).stats.parts.foliage;
-  assert.ok(leaves(1.85) > leaves(0.3) && leaves(0.3) > leaves(1.2), `${leaves(1.85)} ${leaves(0.3)} ${leaves(1.2)}`);
+test('the ocotillo\'s leaves come with the rain: in leaf in flower (the lab\'s own season), bare in the dry as the flowers fade, in leaf again after rain', () => {
+  assert.equal(leafShareAt(RECIPE.ocotillo, 1), 1); assert.equal(leafShareAt(RECIPE.ocotillo, 1.45), 0); assert.equal(leafShareAt(RECIPE.ocotillo, 1.85), 1); assert.equal(leafShareAt(RECIPE.ocotillo, 0.3), 1);
+  const leaves = (b, q = 'normal') => growPlant(RECIPE.ocotillo, { quality: q, bloom: b, ...quiet }).stats.parts.strands || 0;          // (CHOLLA OCOTILLO: its leaves a strip up each cane)
+  for (const q of ['potato', 'normal', 'gaming']) assert.ok(leaves(1, q) > 0 && leaves(1.85, q) > 0 && leaves(1.45, q) === 0, `${q}: ${leaves(1, q)} ${leaves(1.85, q)} ${leaves(1.45, q)}`);
+  assert.ok(growPlant(RECIPE.ocotillo, { quality: 'map', ...quiet }).triangles <= 110);
 });
 
 test('the agave\'s pole towers over its rosette, and out of flower it is the rosette alone', () => {

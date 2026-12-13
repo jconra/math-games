@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=22';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=22';
+import { mulberry32 } from './rng.js?v=23';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=23';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -1323,6 +1323,27 @@ function chollaJointPaint(g, rand, w, h, low) {
     g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
   }
 }
+// ---- CHOLLA OCOTILLO
+// an ocotillo cane in leaf, as the game's maker's photograph shows it after rain: at every spine along the cane a little
+// bunch of small, rounded, bright green leaves held up and out close to it, the bunches so close the cane is clothed from
+// near its foot to just under its flowering tip, a little dark cane showing between. Foot at the top of the picture (a
+// strand's top is where it starts), the cane down the middle. Painted in square units of the strip's width and squeezed
+// down the long way, as the strip is far longer than the picture is tall, so the leaves come out round on the plant.
+function ocotilloPaint(g, rand, w, h, low) {
+  const cx = w / 2, sq = 0.56, H = h / sq, cane = w * 0.13;          // (sq: the picture's height over the strip's length, in its width's units; cane: half the cane's width)
+  g.save(); g.scale(1, sq);
+  const y0 = H * 0.025, y1 = H * 0.93, step = low ? 14 : 7;
+  for (let y = y0; y < y1; y += step * (0.7 + rand() * 0.6)) {
+    const f = (y - y0) / (y1 - y0), n = (low ? 2 : 3) + Math.floor(rand() * (low ? 2 : 3)), small = 1 - 0.35 * smooth(0.8, 1, f) - 0.2 * (1 - smooth(0, 0.08, f));
+    for (let k = 0; k < n; k++) {
+      const side = rand() < 0.5 ? -1 : 1, a = Math.PI / 2 - side * (0.35 + rand() * 0.85), len = w * (0.11 + rand() * 0.11) * small * (low ? 1.2 : 1);          // (up the cane is down the picture: the leaves lean toward the tip)
+      const x = cx + side * cane * (0.4 + 0.6 * rand()), yy = y + (rand() - 0.5) * step * 0.5;          // (from the cane's sides, over its front a little)
+      if (x + Math.cos(a) * len < 3 || x + Math.cos(a) * len > w - 3) continue;
+      drawLeaf(g, rand, x, yy, a, len, len * 0.6, 'oval', 0.5 + rand() * 0.42, 0.25 + rand() * 0.6, low);
+    }
+  }
+  g.restore();
+}
 // an agave leaf, foot at the left, tip at the right, its width across the cell: thick and broad at the foot, a long taper
 // to a dark spine; hooked teeth down both edges (the third colour, the plant's brown), and the pale wavy prints the next
 // leaf's teeth left on it while they were still folded together in the bud
@@ -1422,6 +1443,7 @@ const PAINTERS = {
   sequoia: (g, r, w, h, low) => scalePaint(g, r, w, h, low, { n: 15, fan: 2.9, reach: [0.5, 0.36], heart: 50, sprig: [0.05, 0.06], berries: false }),
   berries: berriesPaint,          // (rounded clumps of cord-like scale sprays)
   chollaJoint: chollaJointPaint, agave: agavePaint, broom: broomPaint, creosote: creosotePaint,          // (FLORA DESERT)
+  ocotillo: ocotilloPaint,          // (CHOLLA OCOTILLO)
 };
 export const PAINTED = Object.keys(PAINTERS);
 
