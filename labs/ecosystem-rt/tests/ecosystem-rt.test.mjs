@@ -525,8 +525,8 @@ test('round eight: a nest raider eats at its own rate: a little scavenger at a b
   assert.ok(20 - nest.n <= Math.ceil(ateKg / each) + 1, `eggs broken ${20 - nest.n} for ${ateKg.toFixed(2)} kg eaten (an egg is ${each} kg)`);
   assert.ok(a.energy <= a.eMax + 1e-6, 'never past full');
 });
-test('round eight: the Little scavenger, about 3 kg, a family by the family rule, a meat eater that lives on insects and carcasses (round eleven: on by default, and no nest raider)', () => {
-  const S = SPECIES[kindIndex('scavenger')]; assert.ok(S.on, 'on by default (round eleven)');
+test('round eight: the Little scavenger, about 3 kg, a family by the family rule, a meat eater that lives on insects and carcasses (round eleven: no nest raider, still off by default: it died out in most runs)', () => {
+  const S = SPECIES[kindIndex('scavenger')]; assert.ok(!S.on, 'off by default (round eleven: still lost in most runs)');
   const T = C.tableWith(), b = C.bodyOf(genesOf(S), T, null, true);
   assert.ok(b.adult > 2 && b.adult < 4, 'about 3 kg grown, like Compsognathus: ' + b.adult.toFixed(2));
   assert.ok(C.familyOf(b.adult, T) >= 10, 'small kinds have bigger families');

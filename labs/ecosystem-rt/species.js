@@ -128,19 +128,23 @@ export const SPECIES = [
   // as good a meal for its trouble, and none of its own numbers (hiding colours, sleeping by night, caution, herding, more eggs) changed
   // that enough. So it stays off until the game's maker chooses a way (SM/ECOSYSTEM_RT8.md); ?kind.scavenger=1 starts a run with it)
   // (round eleven, the game's maker: "And putting some more species in the dino lab?": the seven kinds below and the long-neck
-  // ON by default, at their real sizes. Changed to keep them: the scavenger eats insects and carcasses but no longer raids
+  // switched on, at their real sizes. Changed to keep them: the scavenger eats insects and carcasses but no longer raids
   // nests (scavengers broke a family of small mammals' every egg), is harder to see (Camouflage 0.8, was 0.55), warier
   // (Caution 0.85, was 0.7) and lays smaller clutches (Clutch 0.45, was 0.65: one season's young all one age died together);
   // the egg thief eats low plants and shrubs too (it went hungry on eggs and insects) and is harder to see and warier (0.6
   // and 0.7, were 0.4 and 0.55); the fisher lives on fish, carcasses and hunting only when hungry (it lived on carcasses and
-  // died fighting tyrants over them). ECOSYSTEM_RT11.md has the runs)
-  { id: 'scavenger', name: 'Little scavenger', like: 'a tiny scavenger, like Compsognathus', on: true, start: 150, meat: true,
+  // died fighting tyrants over them); the mid hunter hunts first and eats carcasses when hungry (it lived on carcasses and
+  // fought the tyrants over them: kept in 3 of 18 runs, now 11 of 18). The little scavenger and the egg thief still died out
+  // in most runs (raptors take them, and they breed too slowly to make it up), so these two start OFF: the Real-time lab's
+  // switch "whether a new run starts with this species", or ?kind.scavenger=1&kind.eggthief=1 on either lab, puts them back.
+  // ECOSYSTEM_RT11.md has the runs)
+  { id: 'scavenger', name: 'Little scavenger', like: 'a tiny scavenger, like Compsognathus', on: false, start: 150, meat: true,
     way: 'Everywhere and tiny: insects and carcasses. Hard to see, quick to run.',
     real: 'Compsognathus', forms: [['Compsognathus', 1]],
     g: [kg(weightOf('Compsognathus')), .0, .25, .70, .50, .05, .20, .60, .65, .40, .80, .60, .80, .40, .40, .30, .85, .45, .05, .60, .50, .70, .50, .40, .45, .15, .25, .30, .25, .10, .50],
     eats: { insects: 1, carrion: 0.6 }, stretch: { meat: 0.3 }, weapon: 'teeth',
     look: [.50, .65, .75, .30, .17, .50, .45], shape: { legs: 2, body: 0.26 } },
-  { id: 'eggthief', name: 'Egg thief', like: 'a nest raider, like Oviraptor', on: true, start: 60, meat: true,
+  { id: 'eggthief', name: 'Egg thief', like: 'a nest raider, like Oviraptor', on: false, start: 60, meat: true,
     way: 'Raids nests: a check on big clutches. Also plants and insects.',
     real: 'Oviraptor', forms: [['Oviraptor', 1]],
     g: [kg(weightOf('Oviraptor')), .05, .30, .70, .55, .15, .25, .60, .65, .45, .65, .55, .60, .55, .55, .40, .70, .35, .15, .50, .50, .65, .50, .40, .50, .75, .35, .40, .55, .70, .50],
@@ -156,7 +160,7 @@ export const SPECIES = [
     way: 'Between the raptors and the tyrant: takes middle-sized animals.',
     real: 'Allosaurus', forms: [['Allosaurus', 0.4], ['Albertosaurus', 0.2], ['Carnotaurus', 0.2], ['Ceratosaurus', 0.2]],
     g: [kg(weightOf('Allosaurus')), .10, .80, .60, .50, .15, .30, .15, .70, .30, .70, .50, .30, .45, .45, .75, .25, .40, .50, .50, .55, .30, .60, .40, .30, .30, .50, .50, .35, .50, .50],
-    eats: { meat: 1, carrion: 0.7, insects: 0.3 }, stretch: { fish: 0.2 }, weapon: 'bigbite',
+    eats: { meat: 1 }, stretch: { carrion: 0.7, insects: 0.3, fish: 0.2 }, weapon: 'bigbite',
     look: [.35, .55, .65, .75, .0, .36, .50], shape: { legs: 2, body: 0.33 } },
   { id: 'flyer', name: 'Flyer', like: 'a flying fish eater, a pterosaur', on: true, start: 40, meat: true, flies: true,
     way: 'Fishes the river and lakes, and crosses the map by air.',

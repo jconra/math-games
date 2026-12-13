@@ -1559,11 +1559,12 @@ const TURNS = [0.7, -0.7, 1.4, -1.4, 2.2, -2.2], LIGHT = { m: 50, flies: false }
 // (round eleven: a body under TINY kg (the small mammals, the little scavengers) neither shoves nor is shoved: two small mammals
 // that met on their way to water pushed each other back and forth on one spot for half a day; small things scamper past)
 const TINY = 5;
-const bodiesOn = (sim, a) => !a.flies && sim.T.bodies > 0 && a.bodyR > 0 && a.m >= TINY;
+const bodiesOn = (sim, a) => !a.flies && sim.T.bodies > 0 && a.bodyR > 0;   // (a tiny body still goes round the trunks and boulders: only the bodies it meets are left out, in near)
 const NB = []; let nNB = 0, BX = 0, BY = 0, SLID = false, WAS_IN = true, SHORT = 0, STRANDED = false, PUSHED = false, CLIFF = false, SLOPE0 = 0;   // (SHORT: seconds a step that slid along a trunk took, so it ends there and the next begins)   // (WAS_IN: it stood inside a trunk or boulder before this step began: then it may be pushed about in it, to work its way out)
 // (the bodies near it: those within `r` metres more than their own size, where each is right now)
 function near(sim, a, r) {
   const gr = sim.grid, A = sim.animals, tick = sim.tick, R = r + a.bodyS + a.bodyR + 14; nNB = 0;
+  if (a.m < TINY) return;   // (round eleven: a tiny body meets no bodies)
   const bx0 = Math.max(0, ((a.x - R) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((a.x + R) / BUCKET) | 0), by0 = Math.max(0, ((a.y - R) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((a.y + R) / BUCKET) | 0);
   for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
     const b = A[j]; if (b === undefined || b === a || !b.alive || b.flies || !(b.bodyR > 0) || b.m < TINY) continue;
