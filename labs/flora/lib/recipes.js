@@ -376,19 +376,19 @@ export const RECIPES = [
       { type: 'fans', on: 'stem', n: 19, t: [0.16, 0.97], radius: [0.27, 0.08], pow: 0.9, rise: 0.62, cell: 'whorl' },
       { type: 'cross', on: 'stem', t: 1, along: true, n: 2, cells: ['cone'], sub: [0.52, 0, 0.96, 1], w: 0.075, h: 0.2, lean: 0, root: 0, sink: 0.1, upNormals: 0.2, at: 0.75, leaf: { a: '#4f4028', b: '#8a6e42', c: '#8a6e42' } },
     ] },
-  { id: 'palm', label: 'Coconut palm', family: 'Palms, ferns and cycads', height: 9.5, nuts: { n: 8, r: 0.13, a: '#4a5a1c', b: '#8a8a32' }, seedling: 0.2, trunkLate: [0.3, 0.8],
+  { id: 'palm', label: 'Coconut palm', family: 'Palms, ferns and cycads', height: 9.5, quality: { normal: 673, gaming: 1607 }, nuts: { n: 8, r: 0.18, a: '#4e6a1c', b: '#a8a83a' }, seedling: 0.2, trunkLate: [0.3, 0.8],
     // a slender grey ringed trunk that leans and curves up, a swollen foot, a crown of long arching feather fronds
-    wood: { bark: 'rings', a: '#8d8583', b: '#5e5654', scaleA: '#4a3a28', scaleB: '#8a6d48', cut: '#a58a60', scaleBark: 'fibre' },
+    wood: { bark: 'rings', a: '#8e7e68', b: '#bcad94', scaleA: '#4a3a28', scaleB: '#8a6d48', cut: '#a58a60', scaleBark: 'fibre' },
     leaf: { a: '#2a5a20', b: '#7fae35', c: '#4a3a22', gloss: 0.4, through: 0.5 },
     light: { lump: 0.25, mix: 0.4, dark: 0.7 },
     wind: { sway: 1, flutter: 0.7 },
     axes: [
-      { tag: 'trunk', len: 7.4, youngLen: 0.1, r0: 0.17, r1: 0.12, flare: 1.75, flareH: 4.5, roots: 0, segs: 9, sides: 9, strength: 0.14, wander: 0.02, lean: [0.22, 0.4], cap: 0.6 },
-      { tag: 'frond', on: 'trunk', n: 26, min: 5, t: [0.985, 1], surface: 0.7, azJitter: 0.5, el: [0.0, 0.2], elRamp: [-0.45, 1.2, 1.3], len: [2.9, 4.7], lenRamp: [1, 0.75, 2], tube: false, segs: 10, strength: 0, sag: [0.09, 0.17], wander: 0.02, level: 1, at: 0, full: 0.7 },
-      { tag: 'dead', on: 'trunk', n: 5, t: [0.95, 0.985], surface: 0.8, el: [-1.15, -0.7], len: [2.2, 3.0], tube: false, segs: 6, strength: 0, sag: [0.08, 0.14], wander: 0.04, level: 1, at: 0.6 },
+      { tag: 'trunk', len: 7.4, youngLen: 0.1, r0: 0.22, r1: 0.13, flare: 1.9, flareH: 4.5, roots: 0, segs: 9, sides: 9, strength: 0.03, wander: 0.02, lean: [0.4, 0.62], cap: 0.6 },          // (FLORA PALMS: thicker at the foot, warmer, and leaning: a coconut palm almost always leans)
+      { tag: 'frond', on: 'trunk', n: 28, min: 5, t: [0.985, 1], surface: 0.7, azJitter: 0.5, el: [0.0, 0.2], elRamp: [-0.5, 1.25, 1.3], len: [3.8, 5.4], lenRamp: [1, 0.8, 2], tube: false, segs: 10, strength: 0, sag: [0.15, 0.24], wander: 0.02, level: 1, at: 0, full: 0.7 },
+      { tag: 'dead', on: 'trunk', n: 7, t: [0.95, 0.985], surface: 0.8, azJitter: 1.5, el: [-1.15, -0.7], len: [2.2, 3.0], tube: false, segs: 6, strength: 0, sag: [0.08, 0.14], wander: 0.04, level: 1, at: 0.6 },
     ],
     foliage: [
-      { type: 'frond', on: 'frond', cell: 'palm', width: [1.35, 1.6], fold: 0.45, roll: 0.3 },
+      { type: 'frond', on: 'frond', cell: 'palm', width: [1.2, 1.4], fold: 0.85, roll: 0.3 },
       { type: 'frond', on: 'dead', cell: 'palm', width: [0.8, 1.1], fold: 0.7, roll: 0.5, leaf: { a: '#57432a', b: '#9a7e4c', c: '#4a3a22' } },
       { type: 'armour', on: 'trunk', n: 22, t: [0.9, 1.0], w: [0.1, 0.13], h: [0.22, 0.32], lift: [0.05, 0.08], tilt: [0.25, 0.2], topGrow: 0.2, topLift: 0.3 },
     ] },
@@ -781,7 +781,121 @@ export const RECIPES = [
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.6, prob: 0.7, s: 0.9 }, { tag: 'stem', t: 0.32, prob: 0.6, s: 0.8 }], apart: 0.08, r: [0.1, 0.14], count: 5, size: 0.22, spray: true, flat: 0.8, upBias: 0.8, cells: ['broom'], backCell: 'broom', backSize: 1.6, backAo: 0.45 }],
     flowers: { flower: 'rabbitbrush', on: ['twig', 'stem'], share: 1, as: 'cloud', along: 2, gap: 0.2, count: 4, puff: 0.026, card: 0.04, from: 0.4, fruit: { a: '#bdb49a', b: '#f2ecd8', card: 0.06, count: 3, cell: 'corymb' } } },
+  // ---------------------------------------------------------------- FLORA PALMS: the palms and odd trees from the Plant list
+  // Each held against photographs (reference/flora/<id>/, kept outside the repository) and kept apart from the palm (the
+  // coconut palm), the cycad, the tree fern, the trunked yucca, the yucca, the agave, the reeds and rushes, the sagebrush and
+  // the creosote, and from each other (SM/FLORA_PALMS.md).
+  // After TreeGen Studio's presets (MIT, rigs/treegen-trial): the dragon tree's fork in two again and again with a rosette at
+  // each last tip and none along the limbs; the Joshua tree's crooked forks, each arm ending in its own ball; the fan palm's
+  // round head of pleated fans over a skirt of dead ones; their starting colours (leaf, leaf tip, bark). Ideas only, no code.
+  // JOSHUA TREE: a short trunk, grey-brown and corky low down, shaggy higher up with dead leaves hanging down it, forking into
+  // thick crooked arms that fork again, every arm ending in a dense ball of stiff spiky blue-green leaves pointing every way,
+  // dead leaves hanging under each ball; dense cream-green flower clusters at some arm ends in spring
+  { id: 'joshuaTree', label: 'Joshua tree', family: 'Desert', height: 6, floor: { cards: 0.08, leaves: 0 }, sprout: { n: 3, len: 0.32 },          // (a young one a burst of its own stiff leaves, never broad first leaves)
+    quality: { potato: 680, normal: 2300, gaming: 5500 }, seedling: 0.06, vary: 0.12, noSeedLeaves: true, youngReach: 0.7, bloomShare: 0.35,
+    wood: { bark: 'fibre', a: '#776a58', b: '#ae9f84', keepYoung: true }, leaf: { a: '#36483a', b: '#8ea072', c: '#6a5a40', gloss: 0.15 },
+    light: { mix: 0.5, dark: 0.55 }, wind: { sway: 0.12, flutter: 0.08 },          // (stiff: it barely moves)
+    axes: [          // (each limb forks at its end, in two or three, after a flowering: one thick crooked limb a branch, never two side by side)
+      { tag: 'trunk', len: 2.1, r0: 0.32, r1: 0.25, segs: 4, sides: 9, strength: 0.3, wander: 0.06, lean: [0, 0.12], flare: 1.4, flareH: 1.4, roots: 4, bare: true },
+      { tag: 'arm', on: 'trunk', n: [3, 4], t: [1, 1], frame: 'parent', el: [0.25, 0.75], len: [0.95, 1.25], rOf: 0.82, r1: 0.13, segs: 3, sides: 7, minSides: 4, strength: 0.3, wander: 0.22, at: 0.22, full: 0.5, bare: true, level: 1, keep: true },
+      { tag: 'arm2', on: 'arm', n: [2, 2.8], t: [1, 1], frame: 'parent', el: [0.35, 0.85], len: [0.65, 0.9], rOf: 0.82, r1: 0.1, segs: 3, sides: 6, minSides: 3, strength: 0.32, wander: 0.24, at: 0.3, full: 0.6, bare: true, level: 2, keep: true },
+      { tag: 'arm3', on: 'arm2', n: [1.6, 2.4], t: [1, 1], frame: 'parent', el: [0.4, 0.9], len: [0.45, 0.65], rOf: 0.82, r1: 0.075, segs: 2, sides: 5, minSides: 3, strength: 0.32, wander: 0.24, at: 0.36, full: 0.68, level: 3, keep: true },
+      { tag: 'arm4', on: 'arm3', n: [1.2, 2.4], t: [1, 1], frame: 'parent', el: [0.4, 0.9], len: [0.35, 0.5], rOf: 0.85, r1: 0.06, segs: 1, sides: 4, minSides: 3, strength: 0.32, wander: 0.2, at: 0.42, full: 0.78, level: 4, keep: true },
+    ],
+    foliage: [
+      { type: 'clumps', on: [{ tag: 'arm3', t: 1 }, { tag: 'arm4', t: 1 }], r: [0.11, 0.14], count: 12, size: 0.34, spray: true, flat: 0.25, upBias: 0.1, cells: ['spikes'], backing: false },          // (the leaf ball: a few sprays of stiff leaves round each arm's end, and single leaves for its spikes)
+      { type: 'leaves', on: 'arm3', n: 14, t: [0.88, 1], cells: ['strap'], size: [0.22, 0.28], aspect: 0.07, el: [-1.0, 1.5], droop: 0.02 },
+      { type: 'leaves', on: 'arm4', n: 14, t: [0.86, 1], cells: ['strap'], size: [0.22, 0.28], aspect: 0.07, el: [-1.0, 1.5], droop: 0.02 },
+      { type: 'leaves', on: 'arm4', n: 10, t: [0.35, 0.82], cells: ['lance'], size: [0.2, 0.25], aspect: 0.09, el: [-1.45, -1.1], droop: 0, leaf: { a: '#5e4a32', b: '#a08a62', c: '#6a5a40' } },          // (a brown skirt of dead leaves under each ball)
+      { type: 'leaves', on: 'arm3', n: 10, t: [0.3, 0.86], cells: ['lance'], size: [0.2, 0.25], aspect: 0.09, el: [-1.45, -1.1], droop: 0, leaf: { a: '#5e4a32', b: '#a08a62', c: '#6a5a40' } },
+      { type: 'leaves', on: 'arm', n: 10, t: [0.4, 0.95], cells: ['lance'], size: [0.18, 0.24], aspect: 0.09, el: [-1.45, -1.1], droop: 0, leaf: { a: '#6a5a44', b: '#aa9a78', c: '#6a5a40' } },          // (the shaggy coat of dead leaves down the limbs and the trunk)
+      { type: 'leaves', on: 'trunk', n: 24, t: [0.25, 1], cells: ['lance'], size: [0.2, 0.28], aspect: 0.09, el: [-1.45, -1.15], droop: 0, leaf: { a: '#6a5a44', b: '#aa9a78', c: '#6a5a40' } },
+    ],
+    flowers: { flower: 'joshua', on: ['arm3', 'arm4'], share: 0.35, where: 'top', from: 0.75, as: 'cloud', count: 2, card: 0.085, puff: 0.015, fruit: { a: '#56622c', b: '#a2aa5c', card: 0.035, count: 2, cell: 'berries' } } },          // (a dense cream cluster at an arm's end in spring, then a bunch of fat green fruit)
+  // CALIFORNIA FAN PALM (Washingtonia filifera): a thick straight grey column, a round head of stiff fan leaves on long
+  // stalks, and below it a thick skirt of dead leaves hanging down the trunk; not the coconut palm (`palm`: a slender
+  // leaning trunk and long feather fronds)
+  { id: 'fanPalm', label: 'California fan palm', family: 'Palms, ferns and cycads', height: 15, girth: 1.8, quality: { potato: 300, normal: 670, gaming: 1600 }, seedling: 0.1, trunkLate: [0.35, 0.85], vary: 0.12, noSeedLeaves: true,
+    wood: { bark: 'rings', a: '#8e8070', b: '#bcae98', scaleA: '#4a3a28', scaleB: '#8a6d48', cut: '#a58a60', scaleBark: 'fibre' },
+    leaf: { a: '#42603a', b: '#a6b47a', c: '#6a5a3a', gloss: 0.25, through: 0.45 },
+    light: { lump: 0.25, mix: 0.4, dark: 0.7 }, wind: { sway: 0.7, flutter: 0.5 },
+    axes: [
+      { tag: 'trunk', len: 12.6, youngLen: 0.08, r0: 0.46, r1: 0.26, flare: 1.45, flareH: 1.6, roots: 0, segs: 6, sides: 10, strength: 0.5, wander: 0.008, lean: [0, 0.04], cap: 0.6 },
+      { tag: 'frond', on: 'trunk', n: 56, min: 6, t: [0.95, 1], surface: 0.3, azJitter: 0.6, el: [-0.85, -0.65], elRamp: [-0.35, 2.15, 1.0], len: [3.6, 4.0], lenRamp: [1, 0.85, 2], tube: false, segs: 6, strength: 0, sag: [0.05, 0.1], wander: 0.02, level: 1, at: 0, full: 0.7 },
+      { tag: 'dead', on: 'trunk', n: 96, t: [0.32, 0.97], surface: 1.0, el: [-1.54, -1.46], elRamp: [0, 0.3, 3], len: [2.7, 3.2], tube: false, segs: 2, strength: 0, sag: 0, wander: 0.01, level: 1, at: 0.55 },
+    ],
+    foliage: [
+      { type: 'frond', on: 'frond', cell: 'fanLeaf', width: [2.0, 2.3], fold: 0.4, roll: 0.8 },
+      { type: 'frond', on: 'dead', cell: 'fanLeaf', width: [1.6, 1.85], fold: 1.25, roll: 0.2, leaf: { a: '#8e7650', b: '#dcc490', c: '#5a4a32' } },
+    ] },
+  // DRAGON'S BLOOD TREE (Dracaena cinnabari): a thick pale trunk that forks and forks again, every fork in two, into a dense
+  // upturned umbrella, flat on top; stiff sword leaves only in rosettes at the very ends of the last branches
+  { id: 'dragonTree', label: "Dragon's blood tree", family: 'Desert', height: 7, sprout: { n: 1, len: 0.45 },
+    quality: { potato: 660, normal: 2700, gaming: 6500 }, seedling: 0.06, vary: 0.1, noSeedLeaves: true, girth: 2, youngReach: 0.8,
+    wood: { bark: 'oak', a: '#968a76', b: '#bcb09a', keepYoung: true, fade: [[0, '#948a78', '#c2b8a4'], [2.5, '#8e7e68', '#b8a68a'], [4.2, '#7a5a40', '#ac845a']] }, leaf: { a: '#36502a', b: '#86a64e', c: '#5a5a3a', gloss: 0.2 },
+    light: { mix: 0.5, dark: 0.6 }, wind: { sway: 0.15, flutter: 0.15 },
+    axes: [
+      { tag: 'trunk', len: 2.3, r0: 0.5, r1: 0.4, bulge: 0.12, flare: 1.35, flareH: 1, roots: 0, segs: 4, sides: 10, strength: 0.5, wander: 0.03, lean: [0, 0.06] },
+      { tag: 'b1', on: 'trunk', n: [5, 6.4], t: [1, 1], el: [0.08, 0.26], len: [1.75, 1.95], rOf: 0.55, r1: 0.17, segs: 4, sides: 8, minSides: 5, strength: 0.25, wander: 0.04, bare: true, at: 0.28, full: 0.55, level: 1, keep: true },
+      { tag: 'b2', on: 'b1', n: 2, t: [1, 1], frame: 'parent', el: [0.8, 0.95], len: [0.95, 1.1], rOf: 0.72, r1: 0.12, segs: 3, sides: 7, minSides: 3, strength: 0.22, wander: 0.04, bare: true, at: 0.3, full: 0.6, level: 2, keep: true },
+      { tag: 'b3', on: 'b2', n: 2, t: [1, 1], frame: 'parent', el: [0.8, 0.95], len: [0.6, 0.72], rOf: 0.72, r1: 0.085, segs: 1, sides: 6, minSides: 4, strength: 0.22, wander: 0.04, bare: true, at: 0.32, full: 0.62, level: 3 },
+      { tag: 'b4', on: 'b3', n: 2, t: [1, 1], frame: 'parent', el: [0.8, 0.95], len: [0.45, 0.52], rOf: 0.72, r1: 0.05, segs: 1, sides: 5, minSides: 3, strength: 0.22, wander: 0.04, at: 0.34, full: 0.65, bare: true, level: 4 },
+      { tag: 'b5', on: 'b4', n: 2, t: [1, 1], frame: 'parent', el: [0.8, 0.95], len: [0.3, 0.36], rOf: 0.72, r1: 0.035, segs: 1, sides: 4, minSides: 3, strength: 0.22, wander: 0.04, at: 0.36, full: 0.7, level: 5 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'b5', t: 1 }], r: [0.36, 0.44], count: 14, size: 1.05, spray: true, flat: 0.5, upBias: 0.65, cells: ['spikes'], backing: false }] },          // (each rosette a burst of sword leaves, mostly up)
+  // BAMBOO: a clump of tall smooth green canes ringed at every joint, rising close together and arching out at the top,
+  // thin side twigs from the upper joints with fans of long narrow leaves; a cane comes up at its full thickness and shoots
+  // up in a season, so a young clump is a few short canes, not thin whips (girth 1)
+  { id: 'bamboo', label: 'Bamboo', family: 'Palms, ferns and cycads', height: 10, floor: { cards: 0.07 }, quality: { potato: 680, normal: 2350, gaming: 5600 }, seedling: 0.08, vary: 0.12, noSeedLeaves: true, girth: 1, youngReach: 1, sprout: { col: 5, len: 0.12 },
+    crown: { c: [0, 7, 0], r: [2.2, 3.2, 2.2] },
+    wood: { bark: 'stem', a: '#8ab854', b: '#5a5a32', keepYoung: true }, leaf: { a: '#6c9c40', b: '#cce47e', c: '#6a7a3a' },
+    light: { mix: 0.4, dark: 0.1 }, wind: { sway: 1, flutter: 0.8 },
+    axes: [
+      { tag: 'culm', n: [20, 24], ring: 1.1, out: [0.06, 0.24], len: [7.5, 10], r0: [0.035, 0.06], r1: 0.016, segs: 4, sides: 6, minSides: 3, strength: 0.0, wander: 0.015, sag: [0.09, 0.17], joints: 28, keep: true, level: 1, at: 0, full: 0.85 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'culm', t: [0.5, 0.97], n: 7 }, { tag: 'culm', t: 1, s: 0.9 }], apart: 0.2, r: [0.25, 0.32], count: 4, size: 0.56, spray: true, flat: 0.3, upBias: -0.3, cells: ['bamboo'], backing: false, leafTips: false }] },
+  // BANANA: a false trunk of rolled leaf bases, green-brown and streaked, a crown of huge paddle leaves arching out, the
+  // older lower ones torn into strips along their veins and the oldest hanging dead and brown; a grown plant hangs one stalk
+  // from its crown with a bunch of green bananas and the dark purple bud at its end
+  { id: 'banana', label: 'Banana', family: 'Palms, ferns and cycads', height: 5, quality: { potato: 300, normal: 620 }, seedling: 0.12, trunkLate: [0.2, 0.7], vary: 0.12, noSeedLeaves: true, girth: 1,
+    wood: { bark: 'stem', a: '#6e8e46', b: '#6a5434', keepYoung: true }, leaf: { a: '#3c6a2a', b: '#a6c45c', c: '#7a7a3a', gloss: 0.3, through: 0.6 },
+    light: { lump: 0.25, mix: 0.4, dark: 0.7 }, wind: { sway: 1, flutter: 0.9 },
+    axes: [
+      { tag: 'trunk', len: 2.9, youngLen: 0.15, r0: 0.3, r1: 0.2, flare: 1.3, flareH: 0.8, roots: 0, segs: 4, sides: 14, strength: 0.4, wander: 0.02, lean: [0, 0.06], cap: 0.5 },
+      { tag: 'leaf', on: 'trunk', n: 14, min: 3, t: [0.97, 1], surface: 0.4, azJitter: 0.6, el: [0.55, 1.05], len: [2.7, 3.2], tube: false, segs: 7, strength: 0, sag: [0.14, 0.22], wander: 0.02, level: 1, at: 0, full: 0.6 },
+      { tag: 'old', on: 'trunk', n: 4, t: [0.9, 0.96], surface: 0.5, el: [0.1, 0.35], len: [2.4, 2.8], tube: false, segs: 7, strength: 0, sag: [0.16, 0.22], wander: 0.03, level: 1, at: 0.3 },
+      { tag: 'dead', on: 'trunk', n: 3, t: [0.72, 0.88], surface: 0.8, el: [-1.3, -1.0], len: [1.4, 1.9], tube: false, segs: 3, strength: 0, sag: 0.04, wander: 0.04, level: 1, at: 0.6 },
+      { tag: 'sucker', n: 2, ring: [0.45, 0.6], len: 0.55, youngLen: 0.3, r0: 0.08, r1: 0.06, segs: 2, sides: 6, strength: 0.3, wander: 0.05, lean: [0.1, 0.25], level: 1, keep: true, at: 0.5, full: 0.9 },          // (young shoots round its foot)
+      { tag: 'sleaf', on: 'sucker', n: 3, t: [0.95, 1], surface: 0.4, el: [0.7, 1.2], len: [0.8, 1.1], tube: false, segs: 4, strength: 0, sag: [0.08, 0.14], wander: 0.03, level: 2 },
+      { tag: 'stalk', on: 'trunk', n: 1, t: [1, 1], el: [0.3, 0.45], len: [2.3, 2.5], r0: 0.055, r1: 0.04, segs: 6, sides: 6, pull: 'down', strength: 0.4, wander: 0.02, level: 1, keep: true, at: 0.8, full: 0.95 },
+    ],
+    foliage: [
+      { type: 'frond', on: 'leaf', cell: 'bananaLeaf', width: [1.2, 1.35], fold: 0.1, roll: 0.3 },
+      { type: 'frond', on: 'old', cell: 'bananaTorn', width: [1.2, 1.35], fold: 0.12, roll: 0.4 },
+      { type: 'frond', on: 'dead', cell: 'bananaLeaf', width: [0.45, 0.55], fold: 1.1, roll: 0.5, leaf: { a: '#4a3a24', b: '#9a7a48', c: '#4a3a22' } },          // (dead leaves hang folded against the stem)
+      { type: 'frond', on: 'sleaf', cell: 'bananaLeaf', width: [0.3, 0.36], fold: 0.2, roll: 0.4 },
+      { type: 'cross', on: 'stalk', t: 0.6, along: true, n: 3, cells: ['banana'], sub: [0, 0, 0.5, 1], w: 1.25, h: 1.2, lean: 0, root: 0, sink: 0, upNormals: 0.3, leaf: { a: '#46681e', b: '#b0c85a', c: '#5a4a2a' } },
+      { type: 'cross', on: 'stalk', t: 0.93, along: true, n: 2, cells: ['banana'], sub: [0.5, 0, 1, 1], w: 0.7, h: 0.85, lean: 0, root: 0, sink: 0, upNormals: 0.3, leaf: { a: '#4a0e22', b: '#a8284e', c: '#6a6a3a' } },
+    ] },
+  // TUMBLEWEED (Russian thistle): a round airy ball of thin wiry stems branching from one short root stem, set with tiny
+  // spiny leaves; green in summer, dry straw-tan in autumn when it breaks off and rolls (the loose one, below)
+  { id: 'tumbleweed', label: 'Tumbleweed', family: 'Desert', height: 0.75, quality: { potato: 550, normal: 1350, gaming: 3200 }, seedling: 0.1, vary: 0.15, noSeedLeaves: true,
+    crown: { c: [0, 0.38, 0], r: [0.42, 0.38, 0.42] },
+    wood: { bark: 'fibre', a: '#6e7c44', b: '#aab26e', autumn: { a: '#9e8252', b: '#dcc08a' } }, leaf: { a: '#66903e', b: '#b6d476', c: '#6a5a3a', autumn: { a: '#9a7c4a', b: '#e2c48a', turn: 0.6 } },
+    light: { mix: 0.5, dark: 0.25, through: 0.6 }, wind: { sway: 0.5, flutter: 0.3 },
+    axes: [
+      { tag: 'main', len: 0.24, r0: 0.02, r1: 0.012, segs: 2, sides: 4, minSides: 3, strength: 0, wander: 0.05, flare: 1, roots: 0 },
+      { tag: 'stem', on: 'main', n: 26, t: [0.55, 1], el: [-0.4, 1.3], len: [0.35, 0.39], rOf: 0.6, r1: 0.003, segs: 4, sides: 4, minSides: 3, strength: 0.12, wander: 0.15, level: 1, keep: true, at: 0 },
+      { tag: 'fork', on: 'stem', n: 6, even: true, t: [0.2, 1], spread: 1.1, lift: 0.25, len: [0.16, 0.26], rOf: 0.6, r1: 0.0015, segs: 3, sides: 3, strength: 0.3, wander: 0.25, level: 2 },
+      { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.3, 1], spread: 1.2, lift: 0.1, len: [0.07, 0.12], rOf: 0.6, r1: 0.001, segs: 2, sides: 3, strength: 0.2, wander: 0.3, bare: true, level: 3 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'fork', t: 1 }, { tag: 'stem', t: 1 }], apart: 0.05, r: [0.06, 0.09], count: 1, size: 0.24, flat: 0.9, cells: ['tumble'], backing: false, leafTips: false }] },
 ];
+// THE TUMBLEWEED BLOWN LOOSE (FLORA PALMS): the same ball, dry straw-tan, broken off at its foot, so it lies on the ground on
+// its own: a separate plant a game can set down anywhere (no rolling yet)
+{ const tw = RECIPES.find((r) => r.id === 'tumbleweed');
+  RECIPES.push({ ...tw, id: 'tumbleweedLoose', label: 'Tumbleweed, blown loose', wood: { ...tw.wood, a: tw.wood.autumn.a, b: tw.wood.autumn.b }, leaf: { ...tw.leaf, a: tw.leaf.autumn.a, b: tw.leaf.autumn.b },
+    axes: tw.axes.map((a) => (a.tag === 'main' ? { ...a, len: 0.47, r0: 0.004, r1: 0.003, lean: [0, 0.1] } : a.tag === 'stem' ? { ...a, el: [-0.8, 1.5], strength: 0, len: [0.22, 0.27] } : a.tag === 'fork' ? { ...a, len: [0.12, 0.19] } : a)) }); }          // (a whole ball, tipped on its side, its stub of a stem lying low)
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
 // Leaf colours measured against the reference photographs (kept outside the repository; reference/flora/MEASURES.md):
 // each plant drawn alone, the middle colour of its leaves compared by number with the middle colour of the real plant's
@@ -820,6 +934,10 @@ const DARKER = {
   ponderosa: { a: '#182a1a', b: '#5e7440' },
 };
 for (const r of RECIPES) if (DARKER[r.id]) r.leaf = { ...r.leaf, ...DARKER[r.id], mute: 0 };
+// The coconut palm greener and yellower than its old measure (FLORA PALMS): that photograph was a dark palm under a grey sky;
+// held now against green, healthy coconut palms in sun (reference/flora/palm/), as the game's maker asked for green ones.
+const GREENER = { palm: { a: '#3a5a2c', b: '#a4b466' } };
+for (const r of RECIPES) if (GREENER[r.id]) r.leaf = { ...r.leaf, ...GREENER[r.id], mute: 0 };
 export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 // AUTUMN (FLORA CONIFERS): a plant in its autumn, `season` 0 (summer) .. 1 (late autumn): its leaves turned toward its autumn
 // colours (`leaf.autumn.a`, `.b`), and, for a plant whose `leaf.autumn.drop` is [from, to], its leaves or needles falling
@@ -829,6 +947,7 @@ export function inAutumn(recipe, season) {
   const au = recipe.leaf && recipe.leaf.autumn; if (!au || !(season > 0)) return recipe;
   const hex = (c) => (Array.isArray(c) ? c : [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))), mix = (a, b, t) => { const p = hex(a), q = hex(b); return p.map((v, i) => Math.round(v + (q[i] - v) * t)); };
   const t = Math.min(1, season / (au.turn ?? 1)), drop = au.drop ? Math.max(0, Math.min(1, (t - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0;
-  return { ...recipe, leaf: { ...recipe.leaf, a: mix(recipe.leaf.a, au.a, t), b: mix(recipe.leaf.b, au.b, t) }, leafDrop: au.drop ? Math.max(0, Math.min(1, (Math.min(1, season) - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0 };          // (`turn`: the season by which its colours have fully turned, 1 if not given; the fall goes by the season itself)
+  const wa = recipe.wood && recipe.wood.autumn;          // (wood.autumn: wood that turns with the leaves, a tumbleweed's stems drying to straw: FLORA PALMS)
+  return { ...recipe, wood: wa ? { ...recipe.wood, a: mix(recipe.wood.a, wa.a, t), b: mix(recipe.wood.b, wa.b, t) } : recipe.wood, leaf: { ...recipe.leaf, a: mix(recipe.leaf.a, au.a, t), b: mix(recipe.leaf.b, au.b, t) }, leafDrop: au.drop ? Math.max(0, Math.min(1, (Math.min(1, season) - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0 };          // (`turn`: the season by which its colours have fully turned, 1 if not given; the fall goes by the season itself)
 }
 export const FAMILIES = [...new Set(RECIPES.map((r) => r.family))];

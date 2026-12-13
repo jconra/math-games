@@ -32,7 +32,7 @@
 //            the head hangs over), flat }
 // Every petal bends along its length (its profile) and the broad ones are cupped across; a head has a bud, an open and a
 // faded form (stage 0..2), and behind it sepals or bracts, so its back reads as a flower too.
-import { HEADS2 } from './cells.js?v=23';
+import { HEADS2 } from './cells.js?v=24';
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -638,6 +638,7 @@ export const FLOWERS = {
   agave: { label: 'Century plant', shape: 'ring', size: 0.42, card: { pic: 'umbel', n: 2, w: 1, h: 0.62, foot: 0.75, top: { pic: 'corymb', w: 1.0, at: 0.8, dome: 0.35 } }, colours: { tip: '#ecc83c', base: '#b8962c', centre2: '#d0a020', back: '#6a7a3a' }, carry: { how: 'single', nod: 0.05 }, seed: { kind: 'dry', a: '#4e3e24', b: '#8a7450', w: 0.9, h: 0.6 } },
   // creosote bush: small yellow flowers of five twisted petals; over, a fuzzy white seed ball
   creosote: { label: 'Creosote bush', shape: 'cup', size: 0.022, petals: 5, petal: 'round', layers: [{ n: 5, rings: 1, pic: 'round', prof: [1.15, 1.45], wide: 0.85, cup: 0.15 }], centre: { kind: 'stamens', size: 0.4 }, sepals: 5, colours: { tip: '#f2d020', base: '#e0b412', streak: '#c89a10', centre: '#c8a020', centre2: '#ecc840', back: '#5a6a2a' }, carry: { how: 'single', nod: 0.3 }, seed: { kind: 'clock', a: '#c8c2b2', b: '#faf8f2', r: 0.6 } },
+  joshua: { label: 'Joshua tree', shape: 'bell', size: 0.08, card: { pic: 'bells', n: 3, w: 1.5, h: 2.5 }, colours: { tip: '#ecead0', base: '#cfcc9a', back: '#7a8a4a' }, carry: { how: 'single', nod: 0.05 }, seed: { kind: 'dry', a: '#5a5a32', b: '#9e9c62', w: 0.9, h: 0.7 } },          // (FLORA PALMS: a dense cream-green cluster of waxy bells at an arm's end)
   // rabbitbrush: flat-topped heads of tiny golden flowers at every twig's end (drawn by the cardful, as a cloud)
   rabbitbrush: { label: 'Rabbitbrush', shape: 'ring', size: 0.012, petals: 5, colours: { tip: '#f0c818', base: '#d8a810', centre: '#c89010', centre2: '#e8b820', back: '#7a8a5a' }, carry: { how: 'cluster', n: 8 }, seed: { kind: 'dry', a: '#a89a7a', b: '#e8e0cc', w: 0.9, h: 0.9 } },
 };
