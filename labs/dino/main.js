@@ -15,17 +15,17 @@
 //   the ground (land.js, terrain.js) in the Erosion Lab's colours; Mathwood's sky and daylight (cloudSky.js, daylight.js,
 //   copied unchanged); the Flora Library's plants (plants.js)
 import * as THREE from 'three';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=10';
-import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=10';
-import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=10';
-import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=10';
-import { STRIDE, DOING } from '../ecosystem-rt/animals.js?v=10';
-import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=10';
-import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=10';
-import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=10';
-import { G } from '../ecosystem-rt/traits.js?v=10';
-import { LINK } from '../ecosystem-rt/herds.js?v=10';
-import { nameOf } from '../ecosystem-rt/story.js?v=10';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=11';
+import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=11';
+import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=11';
+import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=11';
+import { STRIDE, DOING, kindLen, kindAdult } from '../ecosystem-rt/animals.js?v=11';
+import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=11';
+import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=11';
+import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=11';
+import { G } from '../ecosystem-rt/traits.js?v=11';
+import { LINK } from '../ecosystem-rt/herds.js?v=11';
+import { nameOf } from '../ecosystem-rt/story.js?v=11';
 import { loadLand } from '../ecosystem-rt/island.js';
 import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
@@ -33,11 +33,11 @@ import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } fro
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeGround, groundAt } from './terrain.js?v=1';
 import { makePlants } from './plants.js?v=13';
-import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=1';
-import { makeCrowd, STILL } from './driver.js?v=1';
+import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=2';
+import { makeCrowd, STILL } from './driver.js?v=2';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
-import { MODELS, modelFor, KIND_COLOUR } from './models.js?v=1';
-import { showCard, groupWord } from './card.js?v=2';
+import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS } from './models.js?v=2';
+import { showCard, groupWord } from './card.js?v=3';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -88,10 +88,10 @@ for (const [k, v] of Q) if (k.startsWith('kind.') && SPECIES.some((sp) => sp.id 
 let S = settingsWith(over);
 let post, engineHere = null;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=10');
+  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=11');
   const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=10', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=11', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
 }
@@ -102,7 +102,8 @@ function onMsg(m) {
   if (m.type === 'world') {
     if (m.clock) setClock(m.clock.daySecs / 60, m.clock.dpy);
     S = m.settings; T = m.table; card = null;
-    for (const sp of SPECIES) { const g = genesOf(sp), kg = bodyOf(g, T).adult; adultLen[sp.id] = (sp.shape.legs === 4 ? 0.62 : 0.8) * 1.145 * Math.pow(kg, 0.29) * (0.85 + 0.2 * g[G.neck] + 0.15 * g[G.tail]); }
+    // (round eleven: each kind's grown length the engine's own, from the real sizes: animals.js kindLen)
+    for (const sp of SPECIES) adultLen[sp.id] = kindLen(sp, kindAdult(sp, T), T);
     H = { n: 0, every: TPD / 2, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0 };
     refreshAll();
   } else if (m.type === 'hist') {
@@ -313,7 +314,8 @@ function startFollow(dist = 0) {
   else { const d = Math.min(C.dist || 60, 120), v = new THREE.Vector3().subVectors(cam.pos, new THREE.Vector3(p[0], p[1], p[2])); if (v.length() > 400 || v.length() < 1) v.set(30, 18, 40); v.setLength(Math.max(12, Math.min(d, 90))); C.lookFrom([p[0] + v.x, p[1] + v.y, p[2] + v.z], [p[0], p[1] + 1, p[2]]); }
   followAt = p;
 }
-function posOf(id) { const b = st.buf; if (!b || !id) return null; const t = simNow(); for (let i = 0, o = 0; i < st.n; i++, o += STRIDE) if (b[o + 17] === id) { const [x, z] = at(b, o, t); return [x, ground(x, z), z]; } return null; }
+// (round eleven: where it was last drawn, so a flyer in the air is followed up there; else from the run)
+function posOf(id) { const b = st.buf; if (!b || !id) return null; for (const d of drawn) if (d.id === id) return [d.x, d.y, d.z]; const t = simNow(); for (let i = 0, o = 0; i < st.n; i++, o += STRIDE) if (b[o + 17] === id) { const [x, z] = at(b, o, t); return [x, ground(x, z), z]; } return null; }
 // a click or a tap (not a drag): the animal under it
 let down = null;
 canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, performance.now()]; });
@@ -341,10 +343,12 @@ const standIns = new THREE.InstancedMesh(standInGeometry(), new THREE.MeshLamber
 const bodies = new Map();   // id -> { body, model, used, yaw }
 const tierOf = new Map(), drawn = [], counts = {}, young = {}, nowDoing = new Map();
 const corpses = [];
+// (a model's own measures, as the Models Lab measured them: clips.json m)
+const meas = (name) => (clipInfo && clipInfo[name] ? clipInfo[name].m : null);
 (async () => {
   say('Bringing in the dinosaurs…');
   clipInfo = await (await fetch(BASE + 'clips.json')).json();
-  const names = [...new Set(Object.values(MODELS).flatMap((m) => [m.grown, m.baby]))];
+  const names = allModelNames();
   let got = 0;
   const M = await loadModels(names, BASE, { lambert: tier !== 'gaming', onEach: () => say('Bringing in the dinosaurs… ' + (++got) + ' of ' + names.length) });
   flats = makeFlats(renderer, M); scene.add(flats.mesh); models = M;
@@ -403,12 +407,15 @@ function frame(now = performance.now(), fixedDt = null) {
   const list = [], items = [];
   for (let i = 0, o = 0; i < n; i++, o += STRIDE) {
     const k = b[o + 6], sp = SPECIES[k], id = b[o + 17], len = b[o + 5], state = b[o + 16], marks20 = b[o + 20];
-    const [x, z] = at(b, o, t), y = ground(x, z), v = Math.hypot(b[o + 2], b[o + 3]) * (t < b[o + 23] ? 1 : 0);
+    const [x, z] = at(b, o, t), y = ground(x, z), v = Math.hypot(b[o + 2], b[o + 3]) * (t < b[o + 23] + 1 ? 1 : 0);   // (round eleven: a tick's grace: one stepping every tick is due at the run's own tick, and read as standing a small mammal ran in its Idle)
     counts[sp.id] = (counts[sp.id] || 0) + 1; if (marks20 & 1) young[sp.id] = (young[sp.id] || 0) + 1; nowDoing.set(state, (nowDoing.get(state) || 0) + 1);
-    const share = len / (adultLen[sp.id] || len), model = modelFor(sp.id, (marks20 & 1) ? share : 1);
+    // (round eleven: which species of its kind it is (the engine's slot 24), drawn as itself at its real size times its share of
+    // its kind's grown length: models.js drawScale)
+    const share = len / (adultLen[sp.id] || len), form = sp.forms ? (sp.forms[b[o + 24] | 0] || sp.forms[0])[0] : '', model = modelFor(sp.id, (marks20 & 1) ? share : 1, form);
+    const scale = model ? drawScale(sp.id, form, model, share, meas) : 0, fly = !!model && FLYERS.has(model);
     sphere.center.set(x, y + len * 0.2, z); sphere.radius = len * 0.7;
     const d = eye.distanceTo(sphere.center), seen = frustum.intersectsSphere(sphere);
-    items.push({ i, o, id, k, sp, len, state, x, y, z, v, model, h: b[o + 4], hurt: !!(marks20 & 2) });
+    items.push({ i, o, id, k, sp, len, state, x, y, z, v, model, form, scale, fly, h: b[o + 4], hurt: !!(marks20 & 2) });
     list.push({ size: len * 0.6, d, seen });
     drawn.push({ id, x, y, z, len });
   }
@@ -416,7 +423,9 @@ function frame(now = performance.now(), fixedDt = null) {
   const tiers = pickTiers(list, { fovY: camera.fov * Math.PI / 180, h: renderer.domElement.height, budget: BUDGET[tier], prev: prev.some((p) => p !== undefined) ? prev.map((p) => (p === undefined ? DOT : p)) : null });
   // (the driver: every animal, in view or not, so its clip keeps its own time and comes back in its own place)
   const simDt = filmT != null ? dt : st.paused ? 0 : dt * Math.min(4, Math.max(1, st.speed || 4));
-  const pose = crowd.step(simDt, items.filter((a) => a.model).map((a) => ({ id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.len / (models && models.get(a.model) ? models.get(a.model).len : a.len), hurt: a.hurt })));
+  const pose = crowd.step(simDt, items.filter((a) => a.model).map((a) => ({ id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
+  // (a flyer's height in the air from the driver, and the circle it skims as it fishes)
+  items.forEach((a, j) => { if (!a.fly) return; const p = pose.get(a.id); if (!p) return; if (p.ox || p.oz) { a.x += p.ox; a.z += p.oz; drawn[j].x = a.x; drawn[j].z = a.z; a.y = ground(a.x, a.z); } if (p.hd != null) a.h = p.hd; if (p.alt) a.y += p.alt; drawn[j].y = a.y; });
   lastPose = pose; lastTiers = tierOf;
   // highlight sets
   if (HL.group && now - hlAt > 400) { HL.members = groupMembers(HL.group); hlAt = now; } else if (!HL.group) HL.members.clear();
@@ -437,9 +446,9 @@ function frame(now = performance.now(), fixedDt = null) {
       m4.compose(p3.set(a.x, a.y, a.z), q4.setFromAxisAngle(yAxis, yaw), sc3.setScalar(a.len)); standIns.setMatrixAt(si, m4); standIns.setColorAt(si, new THREE.Color(KIND_COLOUR[a.sp.id] || '#ccc')); si++;
       if (!rec) bodies.set(a.id, rec = { body: null, yaw }); rec.yaw = yaw; stats.flat++;
     } else if (tr === FULL || tr === MID) {
-      if (!rec || !rec.body || rec.model !== a.model) { if (rec && rec.body) { scene.remove(rec.body.o); rec.body.dispose(); } rec = { body: new Body(M, a.len), model: a.model, yaw }; bodies.set(a.id, rec); scene.add(rec.body.o); rec.posed = -99; }
+      if (!rec || !rec.body || rec.model !== a.model) { if (rec && rec.body) { scene.remove(rec.body.o); rec.body.dispose(); } rec = { body: new Body(M, a.scale), model: a.model, yaw }; bodies.set(a.id, rec); scene.add(rec.body.o); rec.posed = -99; }
       const B = rec.body; rec.used = now; rec.yaw = yaw; B.o.visible = true;
-      B.o.position.set(a.x, a.y, a.z); B.o.rotation.y = yaw; const sc = a.len / M.len; if (B.s !== sc) { B.s = sc; B.o.scale.setScalar(sc); }
+      B.o.position.set(a.x, a.y, a.z); B.o.rotation.y = yaw; const sc = a.scale; if (B.s !== sc) { B.s = sc; B.o.scale.setScalar(sc); }
       const p = pose.get(a.id);
       if (p && (tr === FULL || (frameNo + a.id) % every === 0 || frameNo - rec.posed > every)) { B.pose(p); rec.posed = frameNo; }
       B.castShadow(tr === FULL && VIEW.shadows);
@@ -448,7 +457,7 @@ function frame(now = performance.now(), fixedDt = null) {
     } else {
       if (rec && rec.body) rec.body.o.visible = false;
       if (rec) rec.yaw = yaw; else bodies.set(a.id, { body: null, yaw });
-      if (tr === FLAT && flats) { flats.add(a.model, a.x, a.y, a.z, a.len, yaw, VIEW.steps ? 1.7 : 1); stats.flat++; }
+      if (tr === FLAT && flats) { flats.add(a.model, a.x, a.y, a.z, a.scale * M.len, yaw, VIEW.steps ? 1.7 : 1); stats.flat++; }
       else if (tr === DOT) { const r = VIEW.markers ? dotRadius(a.len, list[idx].d, camera.fov * Math.PI / 180, renderer.domElement.height / dpr(), hl ? 9 : 5) : a.len * 0.35; dots.add(a.x, a.y, a.z, r, hl || KIND_COLOUR[a.sp.id] || '#fff', anyHL && !hl ? 0.35 : 1); stats.dot++; }
       else stats.off++;
     }

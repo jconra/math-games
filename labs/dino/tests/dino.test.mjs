@@ -5,12 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { makeCrowd, ST, MOOD, CYCLES, ONCE, TRAVEL, GAP, travelClip, travelScale, phaseGap, ownSpeed, pickFrom } from '../driver.js';
+import { makeCrowd, ST, MOOD, CYCLES, ONCE, TRAVEL, GAP, travelClip, travelScale, phaseGap, ownSpeed, pickFrom, cruiseOf } from '../driver.js';
 import { pickTiers, pxOf, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from '../lod.js';
 import { chunkArrays, waterArrays, treesNear, grassSpots, forestCount, looks, CHUNK } from '../land.js';
-import { MODELS, modelFor } from '../models.js';
-import { DOING } from '../../ecosystem-rt/animals.js?v=10';
-import { SPECIES } from '../../ecosystem-rt/species.js?v=10';
+import { MODELS, modelFor, drawScale, allModelNames, FLYERS, RIGS_AS_THEY_WERE } from '../models.js';
+import { SIZES } from '../../dino-models/sizes.js?v=1';
+import { DOING } from '../../ecosystem-rt/animals.js?v=11';
+import { SPECIES } from '../../ecosystem-rt/species.js?v=11';
 import { loadLand } from '../../ecosystem-rt/island.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -26,14 +27,45 @@ test('the driver knows every state of the Real-time lab, by the same numbers', (
   for (const m of MOOD) assert.ok(CYCLES[m], 'a cycle for ' + m);
 });
 
-test('every kind that is on has a grown and a baby model, and every model file is in the repo with its clips', () => {
+test('every kind has a grown and a baby model for each of its species, and every model file is in the repo with its clips and measures', () => {
   for (const sp of SPECIES) {
-    if (!sp.on) continue;
-    const m = MODELS[sp.id]; assert.ok(m, sp.id + ' has models');
-    for (const f of [m.grown, m.baby]) { assert.ok(fs.existsSync(here('../models/' + f + '.glb')), f + '.glb'); assert.ok(CLIPS[f], f + ' in clips.json'); for (const c of ['Idle', 'Walk', 'Run', 'Eat', 'Drink', 'Sleep', 'LookAround', 'Sniff', 'LieDown', 'Attack', 'Roar']) assert.ok(CLIPS[f].clips[c], f + ' has ' + c); }
+    const F = MODELS[sp.id]; assert.ok(F, sp.id + ' has models');
+    // (round eleven: every species the engine can make of this kind has its models, and each is in the real-size table)
+    for (const [form] of sp.forms) { assert.ok(F[form], sp.id + ': ' + form + ' has models'); assert.ok(SIZES[form], form + ' in sizes.js'); }
+    for (const m of Object.values(F)) for (const f of [m.grown, m.baby]) {
+      assert.ok(fs.existsSync(here('../models/' + f + '.glb')), f + '.glb'); assert.ok(CLIPS[f], f + ' in clips.json'); assert.ok(CLIPS[f].m && CLIPS[f].m.len > 0, f + ' has its measures');
+      const need = FLYERS.has(f) ? ['Idle', 'Walk', 'Fly', 'Glide', 'TakeOff', 'Land', 'Perch'] : ['Idle', 'Walk', 'Run', 'Eat', 'Drink', 'Sleep', 'LookAround', 'Sniff', 'LieDown', 'Attack', 'Roar'];
+      for (const c of need) assert.ok(CLIPS[f].clips[c], f + ' has ' + c);
+    }
   }
-  assert.equal(modelFor('runner', 0.3), MODELS.runner.baby); assert.equal(modelFor('runner', 0.9), MODELS.runner.grown);
+  assert.equal(modelFor('runner', 0.3), MODELS.runner.Gallimimus.baby); assert.equal(modelFor('runner', 0.9), MODELS.runner.Gallimimus.grown);
+  assert.equal(modelFor('duckbill', 1, 'Corythosaurus'), 'Corythosaurus'); assert.equal(modelFor('duckbill', 0.3, 'Corythosaurus'), 'ParasaurolophusBaby');
+  assert.equal(modelFor('duckbill', 1, 'nobody'), 'Parasaurolophus', 'an unknown species: the kind\'s first');
   assert.equal(modelFor('nobody', 1), null);
+  // (the packed copies are the Models Lab's, byte for byte; round one's rigs are as they were)
+  for (const f of allModelNames()) if (!RIGS_AS_THEY_WERE.includes(f)) assert.ok(fs.readFileSync(here('../models/' + f + '.glb')).equals(fs.readFileSync(here('../../dino-models/models/' + f + '.glb'))), f + ' is the Models Lab\'s copy');
+});
+
+test('real sizes: each species drawn as tall as the real animal (hips and head, sizes.js), a young one by its share, a baby model about the grown one\'s size at that share', () => {
+  const meas = (n) => CLIPS[n].m;
+  const grown = (kind, form) => { const g = MODELS[kind][form].grown, s = drawScale(kind, form, g, 1, meas), m = meas(g); return { len: m.len * s, hip: m.hip * s, head: m.head * s }; };
+  // (the rule's own output for every grown model: hips and head within a third of the real ones; the rearing long-neck's head excepted, sizes.js)
+  for (const [kind, F] of Object.entries(MODELS)) for (const form of Object.keys(F)) {
+    const r = SIZES[form], d = grown(kind, form);
+    if (r.span) { const g = MODELS[kind][form].grown; assert.ok(Math.abs(meas(g).span * drawScale(kind, form, g, 1, meas) / r.span - 1) < 0.02, form + ' span'); continue; }
+    if (r.hip) assert.ok(Math.abs(d.hip / r.hip - 1) < 0.34, form + ' hips ' + d.hip.toFixed(2) + ' against ' + r.hip);
+    if (r.head && form !== 'Diplodocus') assert.ok(Math.abs(d.head / r.head - 1) < 0.34, form + ' head ' + d.head.toFixed(2) + ' against ' + r.head);
+    if (!r.hip && !r.head) assert.ok(Math.abs(d.len / r.len - 1) < 0.02, form + ' length');
+  }
+  // the order he would check by eye: a T. rex's hips over a Spinosaurus's, a Brachiosaurus's head the highest, a Compsognathus small
+  assert.ok(grown('tyrant', 'Tyrannosaurus').hip > grown('fisher', 'Spinosaurus').hip);
+  for (const [kind, F] of Object.entries(MODELS)) for (const form of Object.keys(F)) if (form !== 'Brachiosaurus') assert.ok(grown('longneck', 'Brachiosaurus').head > grown(kind, form).head, 'Brachiosaurus over ' + form);
+  assert.ok(grown('scavenger', 'Compsognathus').hip < 0.35);
+  // a young one: half its kind's length is drawn at half the scale; a baby model at about the grown model's length at that share
+  const s1 = drawScale('tyrant', 'Tyrannosaurus', 'Tyrannosaurus-Smart', 1, meas), s5 = drawScale('tyrant', 'Tyrannosaurus', 'Tyrannosaurus-Smart', 0.5, meas);
+  assert.ok(Math.abs(s5 / s1 - 0.5) < 1e-9);
+  const b = drawScale('tyrant', 'Tyrannosaurus', 'TrexBaby', 0.3, meas) * meas('TrexBaby').len, g = s1 * 0.3 * meas('Tyrannosaurus-Smart').len;
+  assert.ok(b / g > 0.6 && b / g < 1.6, 'a baby at 30% is drawn ' + b.toFixed(2) + ' m long against ' + g.toFixed(2));
 });
 
 // one animal through one state for a while: the clips it played
@@ -202,4 +234,18 @@ test('the copies this lab keeps are letter for letter their originals', () => {
   same('cloudSky.js', 'mathwood-valley/world/objects/cloudSky.js');
   same('ends.js', 'mathwood-valley/world/objects/ends.js');
   same('daylight.js', 'mathwood-valley/world/objects/daylight.js');
+  same('meshopt_decoder.module.js', 'labs/dino-models/meshopt_decoder.module.js');
+});
+
+// ---------- round eleven: the flyers ----------
+test('a flyer takes off when it travels, flies and glides at its own height, comes down, lands and perches when it stops', () => {
+  const crowd = makeCrowd({ info }), id = 31, seen = new Map(); let alt = 0, top = 0, landed = false;
+  const at = (v, secs, f) => { for (let i = 0; i < secs * FPS; i++) { const o = crowd.step(DT, [{ id, kind: 'flyer', model: 'Pteranodon2', state: v > 0 ? ST.WANDER : ST.IDLE, v, x: 0, z: 0, s: 5, fly: true }]).get(id); alt = o.alt; top = Math.max(top, alt); seen.set(o.a.clip, (seen.get(o.a.clip) || 0) + 1); if (f) f(o); } };
+  at(0, 6); assert.equal(alt, 0, 'standing: on the ground'); assert.ok(seen.has('Perch') || seen.has('Idle'), 'perched: ' + [...seen.keys()]);
+  seen.clear(); at(6, 40); assert.ok(seen.has('TakeOff') && seen.has('Fly') && seen.has('Glide'), 'flying: ' + [...seen.keys()]); assert.ok(alt > 10 && Math.abs(alt - cruiseOf(id)) < 0.5, 'at its cruising height: ' + alt.toFixed(1));
+  seen.clear(); at(0, 30, (o) => { if (o.a.clip === 'Land') landed = true; }); assert.ok(landed, 'it lands'); assert.equal(alt, 0, 'down again'); assert.ok(seen.has('Perch') || seen.has('Idle'));
+  // slow steps on the ground are a walk, not a flight
+  seen.clear(); at(0.6, 6); assert.equal(alt, 0); assert.ok(seen.has('Walk'), 'walks: ' + [...seen.keys()]);
+  // two flyers never cruise at one height (each its own)
+  assert.ok(Math.abs(cruiseOf(1) - cruiseOf(2)) > 0.01);
 });

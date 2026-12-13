@@ -5,10 +5,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from './meshopt_decoder.module.js';
 
 // ---- the models ----
 export async function loadModels(names, base, { lambert = false, onEach = () => {} } = {}) {
-  const loader = new GLTFLoader(), out = new Map();
+  // (round eleven: the Models Lab's small copies are meshopt-packed; three r0.158's own decoder, copied beside the page)
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), out = new Map();
   await Promise.all(names.map(async (name) => {
     const g = await loader.loadAsync(base + name + '.glb'), m = g.scene; let tris = 0;
     m.traverse((o) => {
@@ -27,9 +29,10 @@ export async function loadModels(names, base, { lambert = false, onEach = () => 
 }
 
 // ---- one animal's rig ----
+// (round eleven: `scale` is how many times the model's own size it is drawn: models.js drawScale, by the real sizes)
 export class Body {
-  constructor(M, size) {
-    this.M = M; this.o = SkeletonUtils.clone(M.scene); this.s = size / M.len; this.o.scale.setScalar(this.s);
+  constructor(M, scale) {
+    this.M = M; this.o = SkeletonUtils.clone(M.scene); this.s = scale; this.o.scale.setScalar(this.s);
     this.mixer = new THREE.AnimationMixer(this.o); this.actions = new Map(); this.meshes = [];
     this.o.traverse((c) => { if (c.isMesh) this.meshes.push(c); });
     this.yaw = null; this.shadow = true;
@@ -88,7 +91,7 @@ export function makeFlats(renderer, models, { cell = 64, cap = 600 } = {}) {
   const oldT = renderer.getRenderTarget(), oldC = renderer.getClearColor(new THREE.Color()), oldA = renderer.getClearAlpha(), oldTM = renderer.toneMapping;
   renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear();
   names.forEach((name, row) => {
-    const M = models.get(name), body = new Body(M, M.len); body.pose({ a: { clip: 'Idle', t: 0.3, w: 1 } }); scene.add(body.o); body.o.updateMatrixWorld(true);
+    const M = models.get(name), body = new Body(M, 1); body.pose({ a: { clip: 'Idle', t: 0.3, w: 1 } }); scene.add(body.o); body.o.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(body.o), c = box.getCenter(new THREE.Vector3()), R = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z) * 0.56;
     cam.left = -R; cam.right = R; cam.top = R; cam.bottom = -R; cam.near = 0.01; cam.far = R * 8; cam.updateProjectionMatrix();
     for (let k = 0; k < 8; k++) {
