@@ -85,6 +85,11 @@ export const CELLS = {
   cypress:   { w: 512, h: 512, anchor: 'b', what: 'Italian cypress: fine cord-like scale sprays standing up in a narrow flame, dense, no berries' },
   sequoia:   { w: 512, h: 512, anchor: 'b', what: 'Giant sequoia: cord-like scale sprays in a rounded clump' },
   berries:   { w: 128, h: 128, anchor: 'c', what: 'A tight bunch of round berries on short stalks, lit balls with a dark eye (fruit: `flowers.fruit.cell`)' },
+  // (FLORA DESERT: the desert plants from the Plant list; at the end again)
+  chollaJoint: { w: 128, h: 256, anchor: 'b', what: 'A cholla joint from the side: a short fat sausage under a dense coat of pale crossing spines that stand out past its outline (for crossed cards along each joint)' },
+  agave:     { w: 1024, h: 256, anchor: 'l', what: 'An agave leaf from foot to tip: broad and thick at the foot, tapering to a dark terminal spine, hooked brown teeth along both edges, the pale prints of its neighbours (a frond picture)' },
+  broom:     { w: 256, h: 256, anchor: 'b', what: 'Rabbitbrush: a sheaf of upright felted grey-green twigs set with thread-thin leaves' },
+  creosote:  { w: 256, h: 256, anchor: 'b', what: 'Creosote bush: thin grey zigzag twigs, small dark olive leaves in pairs bunched at their joints, much air between' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
@@ -121,13 +126,17 @@ export function packCells(names = CELL_NAMES, scale = 1) {
   throw new Error('Flora: too many leaf pictures for one atlas');
 }
 // THE BARK: its own picture, strips side by side, each 128 wide, repeating top to bottom and round the trunk.
-export const BARK = { w: 1024, h: 1024, strip: 128 };
-export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus'];
+// (FLORA DESERT: room for sixteen strips, so new barks can be added at the end; the first eight are where they always were,
+// and every strip keeps its own size, so every older bark draws exactly as before. The shaders divide by BARK_SLOTS.)
+export const BARK_SLOTS = 16;
+export const BARK = { w: 128 * BARK_SLOTS, h: 1024, strip: 128 };
+export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel'];
 export const BARK_WHAT = {
   oak: 'Oak: long ridges and deep furrows', plates: 'Pine: big flat plates with dark cracks', birch: 'Birch and aspen: pale, with dark marks',
   fibre: 'Stringy bark (juniper, cedar, tree fern)', rings: 'Palm: rings where old fronds fell', scales: 'Cycad: diamond-shaped leaf bases',
   stem: 'A green jointed stem (horsetail, bamboo)', cactus: 'Cactus skin: one rib, with its spines',
+  pad: 'A prickly pear pad: smooth skin with tufted spine spots in a diamond grid', cholla: 'Cholla: skin hidden under a dense coat of crossing pale spines', barrel: 'Barrel cactus: one rib, with long hooked spines that reach across to the next',
 };
 // how much bark, in metres, one strip's width covers round a trunk (a thick trunk wraps the strip round more than once)
-export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9 };
+export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9 };
 export function barkIndex(name) { const i = BARKS.indexOf(name); if (i < 0) throw new Error('Flora: no bark called "' + name + '"'); return i; }

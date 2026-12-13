@@ -14,14 +14,14 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=20';
-import { RECIPES, RECIPE, FAMILIES, inAutumn } from './lib/recipes.js?v=20';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=20';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=20';
-import { coverage } from './lib/mips.js?v=20';
+import { Flora } from './lib/flora.js?v=21';
+import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom } from './lib/recipes.js?v=21';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=21';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=21';
+import { coverage } from './lib/mips.js?v=21';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
-import { WIND_START } from './lib/wind.js?v=20';
+import { WIND_START } from './lib/wind.js?v=21';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -119,6 +119,7 @@ function growNow() {
   if (S.budget > 0) opts.triangles = S.budget; else opts.quality = S.quality;
   let recipe = withFlower(recipeById(S.plant));
   if ((recipe.style || 'real') !== S.style && !Q.get('style')) { S.style = recipe.style || 'real'; makeFlora(); built.cells = null; }          // (a low-poly variety brings its own bold pictures)
+  if (Q.get('rest') === '1') recipe = outOfBloom(recipe);          // (?rest=1: the plant out of flower, as most copies of a field stand: an agave without its pole; FLORA DESERT)
   recipe = inAutumn(recipe, S.season);          // (its autumn colours, and a larch's needles falling late in the season: FLORA CONIFERS)
   if (S.dust > 0) recipe = { ...recipe, dust: S.dust };          // (the Looks window: the whole plant dusty, baked into it)
   shown = recipe;

@@ -14,13 +14,13 @@
 // wants another wind than the library's start (WIND_START).
 //   const F = makeFlora(G);   F.draw(list, kinds, d, o, sun, sky)   list: 4 numbers a tree (x m, z m, height m, a number
 //   whose whole part mod 16 is its kind, an index into kinds); F.stats() -> { trees, drawn, triangles, calls, ready }
-import { growPlant, cellsOf } from '../flora/lib/grow.js?v=20';
-import { packCells, BARKS } from '../flora/lib/cells.js?v=20';
-import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=20';
-import { mipChain } from '../flora/lib/mips.js?v=20';
-import { RECIPE } from '../flora/lib/recipes.js?v=20';
+import { growPlant, cellsOf } from '../flora/lib/grow.js?v=21';
+import { packCells, BARKS, BARK_SLOTS } from '../flora/lib/cells.js?v=21';
+import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=21';
+import { mipChain } from '../flora/lib/mips.js?v=21';
+import { RECIPE } from '../flora/lib/recipes.js?v=21';
 import { GRASS_PATCH, GRASS_HUE, GRASS_SHORT } from './grass.js?v=2';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=20';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=21';
 
 // (how far the trees reach: all of them to `near`, thinning to one in five by `far`, none beyond; the kept ones drawn larger)
 export const FLORA_REACH = { near: { near: 500, far: 1400 }, normal: { near: 900, far: 2600 }, far: { near: 1500, far: 5000 } };
@@ -77,7 +77,7 @@ out vec4 o;
 vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
 void main() {
   float bark = step(0.75, vData.w); vec4 t;
-  if (bark > 0.5) { float strip = floor(vUv.x / 16.0); vec2 q = vec2(vUv.x - strip * 16.0, vUv.y); t = texture(uBark, vec2((strip + 0.03 + 0.94 * fract(q.x)) / ${BARKS.length}.0, q.y)); }
+  if (bark > 0.5) { float strip = floor(vUv.x / 16.0); vec2 q = vec2(vUv.x - strip * 16.0, vUv.y); t = texture(uBark, vec2((strip + 0.03 + 0.94 * fract(q.x)) / ${BARK_SLOTS}.0, q.y)); }
   else { t = texture(uAtlas, vUv); if (t.a < 0.42) discard; }
   vec3 leaf = mix(vA, vB, clamp(t.g + 0.3 * (vSd - 0.5), 0.0, 1.0)) * (t.r * 1.55 + 0.14); leaf = mix(leaf, vC * (t.r * 1.4 + 0.2), smoothstep(0.3, 0.7, t.b));
   // (uDeep: deep greens, not lime: the pale leaf colour pulled most of the way to the dark one, less yellow, and each
