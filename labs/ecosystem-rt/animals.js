@@ -1,16 +1,17 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=10';
-import { SPECIES, WEAPONS } from './species.js?v=10';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=10';
-import * as C from './costs.js?v=10';
-import { founder } from './genetics.js?v=10';
-import { capsuleOf, inObstacle } from './physics.js?v=10';
-import { hash2 } from './rng.js?v=10';
+import { G, NG } from './traits.js?v=11';
+import { SPECIES, WEAPONS } from './species.js?v=11';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=11';
+import * as C from './costs.js?v=11';
+import { founder } from './genetics.js?v=11';
+import { capsuleOf, inObstacle } from './physics.js?v=11';
+import { hash2 } from './rng.js?v=11';
+import { lengthOf } from './real.js?v=11';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
-export const STRIDE = 24;   // numbers sent to the page for each animal (see pack, below)
+export const STRIDE = 25;   // numbers sent to the page for each animal (see pack, below)
 // what an animal is doing (the page shows these words)
 export const DOING = ['idle', 'wandering', 'eating', 'going to water', 'drinking', 'resting', 'fleeing', 'stalking', 'chasing', 'fighting', 'eating a kill', 'looking for a mate', 'following its mother', 'staying with the herd', 'guarding its nest', 'heading for food', 'crossing the river', 'looking for food', 'driving off a rival', 'fishing', 'sizing up a rival', 'fighting a rival', 'calling'];
 export const IDLE = 0, WANDER = 1, GRAZE = 2, TO_WATER = 3, DRINK = 4, REST = 5, FLEE = 6, STALK = 7, CHASE = 8, FIGHT = 9, FEED = 10, COURT = 11, FOLLOW = 12, HERD = 13, GUARD = 14, TO_FOOD = 15, CROSS = 16, SEEK = 17, RIVAL = 18, FISHING = 19, SHOW = 20, BOUT = 21, CALLING = 22;
@@ -52,7 +53,7 @@ export class Animal {
     // (round five: how its trips to carcasses have paid, 1 = in full; the trip it is on; how much hunger is driving it;
     // a carcass it was driven off and keeps away from; the hunt its mother leads that it has joined)
     this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
-    this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.wx = 0; this.wy = 0; this.way = 0;
+    this.form = 0; this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.soar = false; this.fishC = -1; this.fishShun = -1; this.fishShunT = 0; this.wx = 0; this.wy = 0; this.way = 0;
     this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
     this.hitWalk = 0; this.hitDo = 0;
@@ -194,9 +195,10 @@ export function fitMass(sim, a) {
   // (thick forest slows a big body more than a small one; insects only feed small bodies)
   a.forestK = T.forestSlow * Math.max(0, Math.min(1, Math.log10(Math.max(1, m) / 50) / 2.3));
   a.smallK = Math.min(1, Math.pow(T.smallFood / Math.max(0.05, m), 0.7));
-  // (its length in metres, nose to tail: four-legged animals stockier. The real-time lab: weight to the power 0.29, so a grown
-  // tyrant is a real 12 m (the old lab's weight to the one-third drew it 15.6), a raptor 3.3, a three-horn 9, a runner 5.8)
-  a.len = (sp.shape.legs === 4 ? 0.62 : 0.8) * 1.145 * Math.pow(m, 0.29) * (0.85 + 0.2 * g[G.neck] + 0.15 * g[G.tail]);
+  // (its length in metres, nose to tail. Round eleven, real sizes: its kind's real grown length (the size table, real.js), by its own
+  // weight against its kind's usual grown weight to the one-third. Before, one power law of weight for every kind drew a club-tail
+  // 8.3 m long (a real Ankylosaurus 6.25) and a long-neck 17 m (a real Brachiosaurus 21))
+  a.len = kindLen(sp, m, T);
   a.reachD = a.len * 0.55 + 2;
   // (round two: its body, a capsule from hips to chest along its heading: half the straight part and the radius, physics.js)
   [a.bodyS, a.bodyR] = capsuleOf(a.len, sp.shape.body);
@@ -204,12 +206,27 @@ export function fitMass(sim, a) {
   a.scentK = 0.03 * Math.pow(m / 400, 0.4);
 }
 
+// (round eleven: an animal's length from its kind's real length; `kindAdult` the kind's usual grown weight in this run, from its
+// own size and growing-time genes as costs.js adultMass weighs them)
+export const kindAdult = (sp, T) => C.MASS_SMALL * Math.pow(C.MASS_BIG / C.MASS_SMALL, sp.g[G.size]) * (1 + T.growBonus * (sp.g[G.growTime] - 0.5));
+export const kindLen = (sp, kg, T) => lengthOf(sp.real, kg, kindAdult(sp, T));
+
+export function formFor(sp, id) {
+  const F = sp.forms; if (!F || F.length < 2) return 0;
+  let tot = 0; for (const f of F) tot += f[1];
+  let x = hash2(id, 7177, 31) * tot; for (let i = 0; i < F.length; i++) { x -= F[i][1]; if (x < 0) return i; }
+  return F.length - 1;
+}
 export function makeAnimal(sim, k, lin, genes, x, y, grow) {
   const a = new Animal(), rng = sim.rng;
   // (a hatchling's sex is a coin toss, unless "Babies balance the sexes" tilts it toward the sex its kind is short of)
   a.id = sim.nextId++; a.k = k; a.lin = lin; a.g = genes; a.sex = rng.next() < (grow === 0 && sim.pMale ? sim.pMale[k] : 0.5) ? 0 : 1;
   a.x = x; a.y = y; a.h = rng.next() * 6.283; a.homeX = x; a.homeY = y; a.cell = sim.world.cellAt(x, y); a.bank = sim.world.bank[a.cell];
   a.grow = grow; a.energy = 1e9; a.flies = !!SPECIES[k].flies; a.lastBred = sim.tick - Math.round(rng.next() * TPY);
+  // (round eleven, MORE SPECIES IN A KIND: which of its kind's species it is drawn as (species.js forms), a look and a size inside
+  // its kind that the engine does not weigh. A starting animal's by its own number, not the run's dice, so every run's rolls are as
+  // before; a hatchling takes its mother's (breeding: the nest's))
+  a.form = formFor(SPECIES[k], a.id);
   fitGenes(sim, a);
   a.born = sim.tick - Math.round(grow * a.growSteps); a.drankAt = sim.tick;
   // (its first step comes within a few seconds; its once-a-day and once-a-twentieth-of-a-year turns at its own point of the day)
@@ -287,7 +304,7 @@ export function addHerds(sim, k, lin, base, n, at) {
 // ---- what the page gets for each animal, STRIDE numbers ----
 //   0 x  1 y  2 vx  3 vy  4 heading  5 length  6 species  7 lineage  8 skin colour  9 lightness  10 colourfulness  11 pattern
 //   12 neck  13 legs  14 tail  15 head  16 doing  17 id  18 bulk  19 health  20 marks (1 young, 2 hurt, 4 sick, 8 female, 16 resting)  21 hunger
-//   22 the tick its step began  23 the tick it ends. (The real-time lab: 0 and 1 are where it stood as its step began, 2 and 3
+//   22 the tick its step began  23 the tick it ends  24 which of its kind's species it is (round eleven: species.js forms). (The real-time lab: 0 and 1 are where it stood as its step began, 2 and 3
 //   its speed in metres a second, so the page draws it at 0 + 2 times the time since, smoothly, at any frame rate)
 export function pack(sim, out) {
   const A = sim.animals, n = A.length;
@@ -298,7 +315,7 @@ export function pack(sim, out) {
     out[o + 12] = Math.max(g[G.neck], g[G.reach] * 0.9); out[o + 13] = g[G.legs]; out[o + 14] = g[G.tail]; out[o + 15] = g[G.head];
     out[o + 16] = a.state; out[o + 17] = a.id; out[o + 18] = 0.5 * g[G.armour] + 0.5 * g[G.fat] * (a.energy / a.eMax); out[o + 19] = a.health;
     out[o + 20] = (a.grow < 1 ? 1 : 0) | (a.bleed > 0 || a.leg > 0 || a.jaw > 0 || a.ribs > 0 || a.wound > 0 ? 2 : 0) | (a.sick > 0 ? 4 : 0) | (a.sex ? 8 : 0) | (a.state === REST ? 16 : 0);
-    out[o + 21] = 1 - a.energy / a.eMax;
+    out[o + 21] = 1 - a.energy / a.eMax; out[o + 24] = a.form;
   }
   return n;
 }

@@ -1,13 +1,14 @@
 // THE ANIMAL CARD: the Real-time Ecosystem Lab's own card, word for word (labs/ecosystem-rt/main.js showCard, storyOf,
 // meter, traitBars, span: copied here because that file is the lab's page and cannot be imported; the engine sends the
 // same card to both pages). Only the buttons differ: Follow keeps the 3D camera on the animal, and Let go stops.
-import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=10';
-import { DOING } from '../ecosystem-rt/animals.js?v=10';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from '../ecosystem-rt/behaviour.js?v=10';
-import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=10';
-import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=10';
-import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=10';
-import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=10';
+import { formName } from '../ecosystem-rt/real.js?v=11';
+import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=11';
+import { DOING } from '../ecosystem-rt/animals.js?v=11';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from '../ecosystem-rt/behaviour.js?v=11';
+import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=11';
+import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=11';
+import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=11';
+import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=11';
 
 const pc = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
 // (a span of the life clock, in years, as real time at this run's clocks)
@@ -37,7 +38,7 @@ export function showCard(cardEl, c, ui) {
   cardEl.replaceChildren();
   if (!c) { cardEl.append(el('div', 'cw-note', 'Click or tap an animal to follow it and see its card: what it needs, what it is doing and why, what is wrong with it, its family and its genes.')); return; }
   const sp = SPECIES[c.k], yrs = (v) => v.toFixed(v < 1 ? 2 : 1) + ' years (' + span(v) + ')';
-  const head = el('div', 'card-head'); head.append(el('b', '', nameOf(c.id) + ', ' + (/^[AEIOU]/.test(c.name) ? 'an ' : 'a ') + c.name), ' #' + c.id, ' · ' + (c.sex ? 'female' : 'male') + ' · ' + yrs(c.age) + ' old' + (c.grow < 1 ? ' (' + pc(c.grow) + '% grown)' : '') + ' · ' + (c.kg >= 100 ? Math.round(c.kg).toLocaleString('en-US') : c.kg.toFixed(1)) + ' kg'); cardEl.append(head);
+  const head = el('div', 'card-head'); head.append(el('b', '', nameOf(c.id) + ', ' + (/^[AEIOU]/.test(c.name) ? 'an ' : 'a ') + c.name + (c.form ? ' (' + formName(c.form) + ')' : '')), ' #' + c.id, ' · ' + (c.sex ? 'female' : 'male') + ' · ' + yrs(c.age) + ' old' + (c.grow < 1 ? ' (' + pc(c.grow) + '% grown)' : '') + ' · ' + (c.kg >= 100 ? Math.round(c.kg).toLocaleString('en-US') : c.kg.toFixed(1)) + ' kg'); cardEl.append(head);
   if (c.alive && c.fail > 0) cardEl.append(el('div', 'cw-sum', c.never && c.fail >= 1 ? 'Very old: at its weakest. It will not die of old age: it walks, but can hardly run or fight, and lives on until something kills it.' : 'Very old: its body is failing (' + pc(c.fail) + '% of the way to its ' + (c.never ? 'weakest' : 'end') + '). It runs, fights and lasts out a chase less and less, and a hunter will most likely take it ' + (c.never ? 'soon.' : 'before its time runs out.')));
   if (!c.alive) { cardEl.append(el('div', 'cw-sum', 'It has died, of ' + CAUSES[c.cause] + ', at ' + yrs(c.age) + ' old.')); cardEl.append(storyOf(c, true)); cardEl.append(row(chip('Let go', 'Stop watching this animal.', ui.letGo))); return; }
   const doing = el('div', 'cw-sum'); doing.append(el('b', '', (c.why === WHY_TO_COVER ? 'running for cover' : c.why === WHY_LIE_LOW ? 'lying low' : DOING[c.state]).replace(/^./, (m) => m.toUpperCase())), (c.target ? ' (' + (c.target.young ? 'a young ' : 'a ') + c.target.name + ', ' + Math.round(c.target.kg) + ' kg)' : '') + ', because ' + WHY[c.why] + '.'); cardEl.append(doing);

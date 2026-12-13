@@ -17,7 +17,8 @@
 //     Sniff, Scratch, Shake, RubLeft/RubRight, Eat, Curl ...), each for its own number of loops, never on a shared timer.
 //
 //   const crowd = makeCrowd({ info: (model) => ({ Idle: [seconds], Walk: [seconds, speed m/s], ... }) })
-//   each frame: const out = crowd.step(dt, list)   list: [{ id, kind, model, state, v, x, z, s, hurt, meat }]
+//   each frame: const out = crowd.step(dt, list)   list: [{ id, kind, model, state, v, x, z, s, hurt, meat, fly }]
+//     (fly: a flying model: it takes off, flies, lands and perches by its speed; its answer's alt is its height)
 //     (v: speed in m/s on the ground; s: the model's scale, so a clip's speed in metres is its speed times s)
 //   out.get(id) -> { a: { clip, t, w, loop }, b: { clip, t, w, loop } | null, mood }
 // Clip lists and speeds come from models/clips.json (the rig's own numbers: seconds of each clip, metres a second of
@@ -28,7 +29,7 @@ export const ST = { IDLE: 0, WANDER: 1, GRAZE: 2, TO_WATER: 3, DRINK: 4, REST: 5
   TO_FOOD: 15, CROSS: 16, SEEK: 17, RIVAL: 18, FISHING: 19, SHOW: 20, BOUT: 21, CALLING: 22 };
 // what each state looks like (its "mood"): what it plays standing still, and how it travels when it moves
 export const MOOD = ['idle', 'idle', 'graze', 'idle', 'drink', 'rest', 'flee', 'stalk', 'chase', 'fight', 'feed', 'idle', 'idle', 'idle', 'guard',
-  'idle', 'idle', 'idle', 'show', 'graze', 'show', 'fight', 'call'];
+  'idle', 'idle', 'idle', 'show', 'fish', 'show', 'fight', 'call'];
 
 // standing still in a mood: each clip [weight, fewest loops, most loops]. A one-off clip (ONCE) plays once through.
 export const CYCLES = {
@@ -36,6 +37,8 @@ export const CYCLES = {
   graze: { Eat: [6, 1.5, 4], LookAround: [1.5, 1, 1], Sniff: [0.8, 1, 2], Idle: [0.8, 1, 2], Shake: [0.25, 1, 1], Scratch: [0.25, 1, 1] },
   feed: { Eat: [8, 2, 5], LookAround: [1.2, 1, 1], Idle: [0.5, 1, 1.5], Roar: [0.15, 1, 1] },
   drink: { Drink: [6, 1.5, 4], LookAround: [1, 1, 1], Idle: [0.4, 1, 1] },
+  // (round eleven: fishing at the water's edge: the head dips to the water (Drink) and snaps (Eat), and it watches the water)
+  fish: { Drink: [4, 1, 2.5], Eat: [3, 1, 2.5], LookAround: [1.2, 1, 1], Sniff: [0.6, 1, 1], Idle: [0.6, 1, 1.5] },
   rest: { Sleep: [3, 2, 5], Curl: [2, 2, 5] },
   fight: { Attack: [6, 1, 2.5], Threat: [1, 1, 1], Roar: [0.6, 1, 1] },
   show: { Threat: [4, 1, 1], Roar: [2, 1, 1], Idle: [1, 1, 1.5], LookAround: [0.5, 1, 1] },
@@ -44,9 +47,12 @@ export const CYCLES = {
   flee: { LookAround: [1, 1, 1], Idle: [1, 1, 1.5] },
   chase: { Idle: [1, 1, 1.5], Threat: [1, 1, 1], Roar: [0.5, 1, 1] },
   stalk: { Stalk: [1, 1, 3] },
+  // (round eleven, a flyer on the ground: perched, looking about; in the air: mostly gliding, a few beats now and then)
+  perch: { Perch: [3, 1, 2], Idle: [2, 1, 2] },
+  air: { Glide: [3, 1, 2], Fly: [1.2, 3, 8] },
 };
 // the clips that play once through and are then followed by the next pick (the rest loop)
-export const ONCE = new Set(['LookAround', 'Scratch', 'Shake', 'RubLeft', 'RubRight', 'Threat', 'Roar', 'Startle', 'Hurt', 'LieDown', 'Death']);
+export const ONCE = new Set(['LookAround', 'Scratch', 'Shake', 'RubLeft', 'RubRight', 'Threat', 'Roar', 'Startle', 'Hurt', 'LieDown', 'Death', 'TakeOff', 'Land']);
 // the clips that go along the ground, and so play at the animal's own speed
 export const TRAVEL = new Set(['Walk', 'Run', 'Sniff', 'Stalk', 'Limp']);
 export const STILL = 0.15;   // m/s: slower than this, an animal stands (its step's drift is not a walk)
@@ -92,10 +98,24 @@ export function pickFrom(table, sp, r, avoid = '') {
 // (the circular difference of two times in a looping clip, -dur/2 .. dur/2)
 export const phaseGap = (ta, tb, dur) => { let d = (ta - tb) % dur; if (d > dur / 2) d -= dur; if (d < -dur / 2) d += dur; return d; };
 
+// THE FLYERS (round eleven): the engine moves a flyer over land and water alike but knows no height, so the driver gives it
+// one. Travelling faster than FLY_V it takes off (TakeOff), climbs to its own cruising height and goes on mostly gliding with
+// a few beats; when it slows to land it comes down, plays Land and stands perched (Perch, Idle) where it stopped, at a feeding
+// spot or a resting place. Slow steps on the ground are a walk. `alt` in each animal's answer is its height above the ground.
+// Fishing (the engine keeps a fishing flyer over the water, standing still) it skims: it stays up, low over the water, and
+// circles where it is fishing, mostly gliding; `ox`, `oz` in its answer are how far the circle has taken it from where the
+// engine has it, and `hd` the way it faces along the circle.
+export const FLY_V = 2.2, LAND_V = 1.0;   // m/s: faster than FLY_V it flies; in the air, slower than LAND_V it comes down
+export const CLIMB = 3.5, SINK = 2.6;     // m/s up and down
+export const cruiseOf = (id) => 14 + 22 * hash01(id, 4242, 7);   // m: its own height in the air
+export const skimOf = (id) => 2.2 + 2 * hash01(id, 4243, 7);     // m: its height skimming the water when it fishes
+export const RING = 7, RING_V = 6;        // m round, m/s along: its circle as it fishes
+export const FAST_FOR = 0.25, SLOW_FOR = 1.5;   // s: fast this long and it takes off; slow this long in the air and it comes down
+
 // ONE ANIMAL
 function makeDriver(id, model, sp) {
   const rnd = stream(id * 2654435761 + 12345);
-  return { id, model, sp, rnd, cur: null, prev: null, fade: 0, fadeT: 0, mood: '', want: '', pending: null, left: 0, lying: false, rising: false, seen: 0 };
+  return { id, model, sp, rnd, cur: null, prev: null, fade: 0, fadeT: 0, mood: '', want: '', pending: null, left: 0, lying: false, rising: false, seen: 0, alt: 0, air: false, phase: '', ang: hash01(id, 4244, 7) * 6.283, ox: 0, oz: 0, hd: null, flipT: 0 };
 }
 
 export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
@@ -173,6 +193,35 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
       else if (cc.loop) cc.end = cc.ran + cc.dur;
     }
   }
+  // A FLYER'S STEP: on the ground, taking off, in the air, coming down
+  function stepFly(d, a, dt, nb) {
+    d.seen = frame; d.mood = MOOD[a.state] || 'idle';
+    // (it goes up after a moment fast, and comes down only after a while slow: the engine's speed drops to nothing between its
+    // steps, and a flyer that landed at every such gap would hop)
+    const fishing = a.state === ST.FISHING, fast = fishing || (d.air ? a.v >= LAND_V : a.v >= FLY_V), height = fishing ? skimOf(d.id) : cruiseOf(d.id), c = d.cur;
+    d.flipT = fast === d.air ? 0 : d.flipT + dt;
+    const up = d.air ? !(d.flipT > SLOW_FOR) : d.flipT > FAST_FOR;
+    if (up && !d.air) { d.air = true; d.phase = 'takeoff'; start(d, d.sp.TakeOff ? 'TakeOff' : 'Fly', nb, { once: true, at: 0, fade: 0.2 }); }
+    else if (!up && d.air && d.phase !== 'landing') { d.phase = 'down'; if (!c || c.clip !== 'Glide') start(d, d.sp.Glide ? 'Glide' : 'Fly', nb, { loops: 99 }); }
+    // (fishing in the air: round its circle; otherwise the circle eases back to where the engine has it)
+    const ring = fishing && d.air && d.phase !== 'takeoff' ? RING : 0, ease = Math.min(1, dt * 1.5);
+    if (ring) d.ang += RING_V / RING * dt;
+    d.ox += (ring * Math.cos(d.ang) - d.ox) * ease; d.oz += (ring * Math.sin(d.ang) - d.oz) * ease; d.hd = ring ? d.ang + Math.PI / 2 : null;
+    if (d.air) {
+      if (d.phase === 'takeoff') { d.alt += CLIMB * 0.5 * dt; if (d.cur.ran >= d.cur.end) { d.phase = 'climb'; start(d, 'Fly', nb, { loops: 99 }); } }
+      else if (d.phase === 'climb') { d.alt = d.alt < height ? Math.min(height, d.alt + CLIMB * dt) : Math.max(height, d.alt - SINK * dt); if (d.alt === height) { d.phase = 'cruise'; pickAir(d, nb); } }
+      else if (d.phase === 'cruise') { if (Math.abs(d.alt - height) > 0.5) d.phase = 'climb'; else if (d.cur.ran >= d.cur.end) pickAir(d, nb); }
+      else if (d.phase === 'down') { d.alt = Math.max(0, d.alt - SINK * dt); if (d.alt < 3) { d.phase = 'landing'; start(d, d.sp.Land ? 'Land' : 'Idle', nb, { once: true, at: 0, fade: 0.3 }); } }
+      else if (d.phase === 'landing') { d.alt = Math.max(0, d.alt - SINK * 0.6 * dt); if (d.cur.ran >= d.cur.end) { d.air = false; d.alt = 0; d.phase = ''; d.want = ''; } }
+      if (up && (d.phase === 'down' || d.phase === 'landing')) { d.phase = 'climb'; start(d, 'Fly', nb, { loops: 99 }); }
+      return;
+    }
+    // on the ground: a walk when it steps along, else perched
+    if (a.v >= STILL) { if (!c || c.clip !== 'Walk') start(d, d.sp.Walk ? 'Walk' : 'Idle', nb, { loops: 1 }); d.cur.ts = travelScale(d.cur.clip, Math.max(a.v, STILL), d.sp, a.s); if (d.cur.ran >= d.cur.end) d.cur.end = d.cur.ran + d.cur.dur; return; }
+    if (!c || c.clip === 'Walk' || c.clip === 'Land' || c.ran >= c.end) pickPerch(d, nb);
+  }
+  function pickAir(d, nb) { const w = CYCLES.air, clip = pickFrom(w, d.sp, d.rnd(), d.cur ? d.cur.clip : ''), t = w[clip] || [1, 1, 1]; start(d, clip, nb, { loops: t[1] + (t[2] - t[1]) * d.rnd() }); }
+  function pickPerch(d, nb) { const w = CYCLES.perch, clip = pickFrom(w, d.sp, d.rnd(), d.cur && d.cur.clip !== 'Land' ? d.cur.clip : ''), t = w[clip] || [1, 1, 1]; start(d, clip, nb, { loops: t[1] + (t[2] - t[1]) * d.rnd() }); }
   // (would this change begin lying down, or getting up, within a few frames of a neighbour doing the same?)
   function clashes(d, to, nb) {
     const ld = d.sp.LieDown; if (!ld) return false;
@@ -234,7 +283,7 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const g = grid.get(a.kind + ':' + (cx + i) + ':' + (cz + j)); if (g) for (const [o, b] of g) if (o !== d && (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= nn) nb.push(o); }
       near2.push([d, nb]);
     }
-    for (let i = 0; i < mine.length; i++) stepOne(mine[i][0], mine[i][1], dt, near2[i][1]);
+    for (let i = 0; i < mine.length; i++) (mine[i][1].fly ? stepFly : stepOne)(mine[i][0], mine[i][1], dt, near2[i][1]);
     const nudge = spread(mine, near2);
     // (on through time: each its own speed, the push apart, and the fade from the clip before)
     out.clear();
@@ -247,7 +296,7 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
       else c.t = Math.min(c.dur, c.t + adv);
       if (d.prev) { d.fade += dt / Math.max(0.01, d.fadeT); const p = d.prev; if (p.loop) p.t = (p.t + dt * p.ts * p.own) % p.dur; else p.t = Math.max(0, Math.min(p.dur, p.t + dt * p.ts * p.own * (p.rev ? -1 : 1))); if (d.fade >= 1) { d.prev = null; d.fade = 1; } }
       const f = d.prev ? d.fade * d.fade * (3 - 2 * d.fade) : 1;
-      out.set(d.id, { a: { clip: c.clip, t: c.t, w: f, loop: c.loop }, b: d.prev ? { clip: d.prev.clip, t: d.prev.t, w: 1 - f, loop: d.prev.loop } : null, mood: d.mood, lying: d.lying });
+      out.set(d.id, { a: { clip: c.clip, t: c.t, w: f, loop: c.loop }, b: d.prev ? { clip: d.prev.clip, t: d.prev.t, w: 1 - f, loop: d.prev.loop } : null, mood: d.mood, lying: d.lying, alt: d.alt, ox: d.ox, oz: d.oz, hd: d.hd });
     }
     // (an animal no longer in the list is let go after a while: it may be back next frame, out of view and in again)
     if (frame % 120 === 0) for (const [id, d] of D) if (frame - d.seen > 600) D.delete(id);
