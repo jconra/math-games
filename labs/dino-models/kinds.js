@@ -9,12 +9,15 @@
 //     hip and head height; the tests keep the two the same). How big the model is drawn is sizes.js's scaleFor, from those
 //     real heights; the babies' are the youngest one found where one is published, else picked, see `baby`;
 //   fly: the model lives in the flyers' folder (work/fly/out) rather than out/
+//   swim: a swimmer: the model lives in the swimmers' folder (SM/rigs/dino-swim/out, rigged by SM/rigs/dino-1/swim.py, with
+//     the swimmers' own clips) and is shown in water
 export const GROUPS = [
   ['meat', 'Meat eaters', 'Hunters and scavengers, biggest first.'],
   ['plant', 'Plant eaters', 'Duck-bills, dome-heads, the ostrich-like runner and the long-clawed Therizinosaurus.'],
   ['armour', 'Armoured and horned', 'Plates, spikes, clubs, horns and frills.'],
   ['longneck', 'Long-necks', 'The sauropods.'],
   ['small', 'Flyers and small animals', 'Pterosaurs, the giant dragonfly, the feathered gliders and the mammals of the time.'],
+  ['swim', 'Swimmers', 'The sea reptiles and the shark of the Cretaceous seas, shown in water: the mosasaur, the plesiosaur, the giant sea turtle and the ginsu shark.'],
   ['baby', 'Babies', 'The young ones: each the size of the youngest one found where one is published (a hatchling T. rex, a year-old Parasaurolophus), else picked.'],
 ];
 
@@ -77,6 +80,11 @@ export const KINDS = [
   { id: 'Meganeura', name: 'Meganeura', group: 'small', file: 'Meganeura_fly', size: [0.4, 'len'], about: 'A giant dragonfly from long before the dinosaurs, its wings 70 cm across (this model holds them folded back, so it is measured by its length, about 40 cm: a wing and its head and thorax).' },
   { id: 'Repenomamus', name: 'Repenomamus', group: 'small', file: 'Repenomamus', size: [1, 'len'], about: 'A badger-like mammal big enough to eat baby dinosaurs.' },
   { id: 'Mammal', name: 'Little mammal', group: 'small', file: 'Mammal', size: [0.4, 'len'], about: 'A small furry mammal of the dinosaurs\' time.' },
+  // ---- swimmers (their own clips: SWIM_CLIPS) ----
+  { id: 'Mosasaurus', name: 'Mosasaurus', group: 'swim', file: 'Mosasaurus', swim: true, size: [11, 'len'], about: 'A giant sea lizard, a cousin of today\'s monitor lizards, with paddles for legs and a shark-like tail fluke.' },
+  { id: 'Plesiosaurus', name: 'Plesiosaurus', group: 'swim', file: 'Plesiosaur', swim: true, size: [3.2, 'len'], about: 'A long-necked sea reptile that "flew" through the water on four big flippers.' },
+  { id: 'Archelon', name: 'Archelon', group: 'swim', file: 'Archelon', swim: true, size: [4, 'len'], about: 'The biggest sea turtle ever found, as long as a car, its front flippers beating like wings.' },
+  { id: 'Cretoxyrhina', name: 'Cretoxyrhina', group: 'swim', file: 'Cretoxyrhina', swim: true, size: [6, 'len'], about: 'The "ginsu shark", a fast hunter as big as a great white.' },
   // ---- babies (the youngest one found where one is published, else picked: sizes.js says which) ----
   { id: 'LongNeckBaby', name: 'Baby long-neck', group: 'baby', file: 'LongNeckBaby', size: [2, 'len'], baby: 'Brachiosaurus', about: 'A young long-neck.' },
   { id: 'SpinosaurusBaby', name: 'Baby Spinosaurus', group: 'baby', file: 'SpinosaurusBaby', size: [1.78, 'len'], baby: 'Spinosaurus', about: 'A young Spinosaurus.' },
@@ -96,7 +104,7 @@ export const KINDS = [
 export function allModels() {
   const out = [];
   for (const k of KINDS) {
-    out.push({ file: k.file, kind: k.id, label: 'Newest (shown first)', fly: !!k.fly, size: k.size, main: true });
+    out.push({ file: k.file, kind: k.id, label: 'Newest (shown first)', fly: !!k.fly, swim: !!k.swim, size: k.size, main: true });
     for (const [file, label, o = {}] of k.versions || []) out.push({ file, kind: k.id, label, fly: !!o.fly, size: o.size || k.size, main: false });
   }
   return out;
@@ -115,5 +123,12 @@ export const CLIP_NAMES = {
   Scratch: ['Scratch', 'A hind foot up to scratch (two legs), or rubbing its head on the ground (four legs)'],
   Fly: ['Fly', 'Flapping flight'], Glide: ['Glide', 'Wings held out, banking'], TakeOff: ['Take off', 'A crouch and a spring into the air'], Land: ['Land', 'Braking beats and touch down'],
   Perch: ['Perch', 'Wings folded, quick head glances'], Hop: ['Hop', 'Hopping'], Cruise: ['Cruise', 'A few beats, then a long glide'], Strike: ['Strike', 'A quick strike'],
+  // (the swimmers': Glide and Idle are named for them in SWIM_NAMES, as the same names mean other things on land and in the air)
+  Swim: ['Swim', 'Swimming at its cruising pace (in place: the sea floor would slide back at the clip\'s speed)'], SwimFast: ['Swim fast', 'Swimming flat out'],
+  TurnLeft: ['Turn left', 'Swimming round to its left'], TurnRight: ['Turn right', 'Swimming round to its right'], Bite: ['Bite', 'A lunge with the jaws open, then a snap shut'],
+  Hit: ['Hit', 'A flinch, as if struck'], Die: ['Die', 'Goes limp, rolls belly up and sinks slowly'], Surface: ['Surface', 'Up to the top for a breath, then back down'], Dive: ['Dive', 'From the top, tips its head down and dives'],
 };
+// the swimmers' clips, in the order the page lists them, with their own plain names where a name means other things on land
+export const SWIM_CLIPS = ['Swim', 'SwimFast', 'Glide', 'TurnLeft', 'TurnRight', 'Idle', 'Bite', 'Hit', 'Die', 'Surface', 'Dive'];
+export const SWIM_NAMES = { Idle: ['Hover', 'Holding its place in the water, sculling gently (the shark cannot stop: it swims slowly)'], Glide: ['Glide', 'Coasting with its fins or flippers held still'] };
 export const SHARED_CLIPS = ['Idle', 'Walk', 'Run', 'Eat', 'Drink', 'Attack', 'Roar', 'Hurt', 'LieDown', 'Sleep', 'Death', 'Sniff', 'LookAround', 'RubLeft', 'RubRight', 'Curl', 'Threat', 'Startle', 'Limp', 'Stalk', 'Shake', 'Scratch'];

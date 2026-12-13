@@ -5,6 +5,7 @@
 //     stood (a four-legged one in its usual carriage, a long-neck as the mainstream current reconstructions show it);
 //   top: the highest point standing, where a sail, plates, crest, frill or back stands above the head (else top = head);
 //   span: wingtip to wingtip (flyers);
+//   depth: a swimmer's body depth, back to belly at its deepest (not counting fins or flippers);
 //   young: for a baby, which young one the size is of; est: the figures that are worked out (see the notes), not read off;
 //   src: where the figures come from (en = English Wikipedia's page on the animal, and the paper it names).
 export const SIZES = {
@@ -53,6 +54,11 @@ export const SIZES = {
   Meganeura: { len: 0.4, span: 0.7, est: 'len', src: 'en Meganeura: wings 32 cm each, 65-75 cm across; folded back, its length is a wing and the head and thorax' },
   Repenomamus: { len: 1.0, src: 'en Repenomamus: R. giganticus over 1 m long, 12-14 kg (Hu et al. 2005)' },
   Mammal: { len: 0.4, est: 'len', src: 'picked: no one species; most mammals of the time were mouse- to cat-sized' },
+  // ---- swimmers (no published body depths: each depth is worked out from the animal's shape, see the notes) ----
+  Mosasaurus: { len: 11, depth: 1.3, est: 'depth', src: 'en Mosasaurus: M. hoffmannii about 11 m (Fanti et al. 2014: over 11 m from a 1.45 m skull; Gayford et al. 2024: 12 m), older estimates up to 17 m now thought too long; depth about an eighth of its length (reconstructions)' },
+  Plesiosaurus: { len: 3.2, depth: 0.4, est: 'depth', src: 'en Plesiosaurus: P. dolichodeirus 2.87-3.5 m (Sollas 1881; Storrs 1997); depth from its broad flat body' },
+  Archelon: { len: 4.0, depth: 0.9, est: 'depth', src: 'en Archelon: the holotype 3.52 m long (Wieland 1896), the biggest ("Brigitta") 4.6 m, flippers 4 m across (Hoganson & Woodward 2004); shell height about a third of its length, as in sea turtles today' },
+  Cretoxyrhina: { len: 6, depth: 1.2, est: 'depth', src: 'en Cretoxyrhina: about 5 m at 15 years and over 7 m at its oldest (Shimada 2008), up to 8 m (Newbrey et al. 2013); depth about a fifth of its length, as a great white' },
   // ---- babies: the youngest one found where one is published, else picked ----
   LongNeckBaby: { len: 2.0, young: 'a young juvenile, "Toni"', src: 'en Brachiosaurus: Toni (SMA 0009), a young juvenile about 2 m long (Carballido et al. 2012)' },
   SpinosaurusBaby: { len: 1.78, young: 'the smallest one found', src: 'en Spinosaurus: the smallest specimen, about 1.78 m (Maganuco & Dal Sasso 2018)' },
@@ -80,9 +86,12 @@ export const SIZES = {
 //   m: the model's own measures in its units (the lab's models.json): len (nose to tail, z), span (x), tall (its top),
 //     hip (the hip joint), head (the middle of its head), both standing as the lab shows it;
 //   r: the real figures (SIZES[kind]); how: 'span' to fit the wingspan (a flying model), else by the rule
+//   A swimmer has no hips or head height to stand by: the middle way between the scale that makes its length right and the
+// one that makes its body depth right (m.depth: the model's body depth, fins and flippers left out, from swim.py).
 export const POSE_LIMIT = 1.8;
 export function scaleFor(m, r, how) {
   if (how === 'span') return r.span / m.span;
+  if (r.depth && m.depth && r.len && m.len) return Math.sqrt((r.len / m.len) * (r.depth / m.depth));
   const sHip = r.hip && m.hip ? r.hip / m.hip : 0, sHead = r.head && m.head ? r.head / m.head : 0, sLen = r.len && m.len ? r.len / m.len : 0;
   if (sHip && sHead) {
     const q = (m.head / m.hip) / (r.head / r.hip);

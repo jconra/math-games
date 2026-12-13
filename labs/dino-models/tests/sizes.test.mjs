@@ -10,10 +10,10 @@ const INFO = JSON.parse(readFileSync(new URL('../models.json', import.meta.url),
 // the model as the lab draws it: its scale, and its length, head and hip heights in metres (as scaleOf in main.js)
 function drawn(file) {
   const F = allModels().find((m) => m.file === file), I = INFO[file], b = I.box, [fig, how] = F.size;
-  const m = { len: b[5] - b[2], span: b[3] - b[0], tall: b[4] - b[1], hip: I.hip, head: I.head };
+  const m = { len: b[5] - b[2], span: b[3] - b[0], tall: b[4] - b[1], hip: I.hip, head: I.head, depth: I.swim ? I.swim.depth * (b[5] - b[2]) : 0 };
   const r = { ...SIZES[F.kind] }; if (how === 'span') r.span = fig; else if (how === 'len') r.len = fig;
   const s = scaleFor(m, r, how);
-  return { s, len: m.len * s, tall: m.tall * s, hip: m.hip * s, head: m.head * s };
+  return { s, len: m.len * s, tall: m.tall * s, hip: m.hip * s, head: m.head * s, depth: m.depth * s };
 }
 
 test('every kind has its real figures and where they are from; the gallery\'s figure is the same', () => {
@@ -31,7 +31,7 @@ test('every kind has its real figures and where they are from; the gallery\'s fi
 test('every model has its measured hip and head, and grows to a sensible size', () => {
   for (const m of allModels()) {
     const I = INFO[m.file], d = drawn(m.file);
-    if (!/^(Pteranodon|Pteranodon_v1|Meganeura_fly)$/.test(m.file)) assert.ok(I.hip > 0 && I.head > 0, m.file + ' hip and head measured');
+    if (!/^(Pteranodon|Pteranodon_v1|Meganeura_fly)$/.test(m.file) && !m.swim) assert.ok(I.hip > 0 && I.head > 0, m.file + ' hip and head measured');
     assert.ok(d.s > 0 && Number.isFinite(d.s), m.file + ' scale');
   }
 });
@@ -60,4 +60,13 @@ test('the order by size makes sense against the real animals', () => {
   // the long-necks: Brachiosaurus the tallest of all; Diplodocus the longest of all
   for (const k of KINDS) if (k.id !== 'Brachiosaurus') assert.ok(D[k.id].tall < D.Brachiosaurus.tall, k.id + ' under Brachiosaurus');
   for (const k of KINDS) if (k.id !== 'Diplodocus') assert.ok(D[k.id].len < D.Diplodocus.len, k.id + ' shorter than Diplodocus');
+});
+
+test('the swimmers: grown by their length and body depth, each within a third of the real animal\'s', () => {
+  for (const k of KINDS.filter((x) => x.group === 'swim')) {
+    const r = SIZES[k.id], d = drawn(k.file);
+    assert.ok(r.len && r.depth, k.id + ' has a real length and depth');
+    assert.ok(Math.abs(d.len / r.len - 1) < 0.34, k.id + ' length ' + d.len.toFixed(2) + ' against ' + r.len);
+    assert.ok(Math.abs(d.depth / r.depth - 1) < 0.34, k.id + ' depth ' + d.depth.toFixed(2) + ' against ' + r.depth);
+  }
 });
