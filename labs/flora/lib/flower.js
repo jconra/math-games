@@ -32,7 +32,7 @@
 //            the head hangs over), flat }
 // Every petal bends along its length (its profile) and the broad ones are cupped across; a head has a bud, an open and a
 // faded form (stage 0..2), and behind it sepals or bracts, so its back reads as a flower too.
-import { HEADS2 } from './cells.js?v=20';
+import { HEADS2 } from './cells.js?v=21';
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -622,4 +622,22 @@ export const FLOWERS = {
   // FANTASY: a moonbell: pale blue bells hanging down a stalk, glowing a little of themselves, their pistil and anthers
   // glowing bright, their seed pods glowing as they ripen (glow per part)
   moonbell: { label: 'Moonbell', shape: 'bell', size: 0.045, deep: 1.25, petals: 5, wide: 1.15, cup: 0.55, profile: [0.26, 0.5], modelFrom: 0.15, bud: { sides: 6 }, filaments: { n: 5, len: 0.95, width: 0.03, anther: 0.12, spread: 0.4, lean: 0.12 }, pistil: { len: 1.25, width: 0.07, stigma: 0.2, lobes: 3 }, glow: { petals: 0.6, centre: 1, fruit: 0.35, green: 0.1 }, fade: { brown: 0.6, shrink: 0.8, drop: 7 }, seed: { kind: 'capsule', a: '#3a5a6a', b: '#6a9aa0', r: 0.28, len: 0.7 }, colours: { tip: '#a8c4ff', base: '#4a66c8', streak: '#5a78c8', filament: '#c8f4ff', anther: '#eafff4', pistil: '#bafff0', stigma: '#eaffff', back: '#8aa6e6' }, carry: { how: 'spike', n: 6, len: 0.7, out: 0.7, nod: 2.6, stand: 0.45 } },          // (critic 1: closed bells with a flared mouth, pale blue inside and out, hanging from arched stalks along the stem; they glow more)
+  // (FLORA DESERT) the desert plants' flowers, each held against photographs (reference/flora/<plant>/flower.jpg)
+  // prickly pear: a wide cup of waxy lemon-yellow petals round a boss of yellow-green stamens, sitting on the pad's rim;
+  // over, the fruit (a tuna): a red-purple barrel as long as the flower was wide
+  opuntia: { label: 'Prickly pear', shape: 'cup', size: 0.075, petals: 13, petal: 'round', layers: [{ n: 6, rings: 1, pic: 'round', prof: [1.05, 1.38], wide: 1.1, cup: 0.3 }, { n: 5, rings: 1, pic: 'round', prof: [0.75, 1.05], wide: 1.0, cup: 0.35, turn: 0.5 }], centre: { kind: 'stamens', size: 0.5 }, sepals: 0, colours: { tip: '#f4d82c', base: '#e6b41a', streak: '#cfa012', centre: '#c4c45a', centre2: '#e6e470', back: '#6a8a3a' }, carry: { how: 'single', nod: 0.15 }, seed: { kind: 'hip', a: '#5e0a30', b: '#c22458', r: 0.75, len: 1.5 } },
+  // barrel cactus: a ring of orange-red cups round the woolly crown; over, a crown of yellow fruits like little pineapples
+  barrel: { label: 'Barrel cactus', shape: 'cup', size: 0.06, petals: 14, petal: 'point', layers: [{ n: 14, rings: 1, pic: 'point', prof: [0.95, 1.25], wide: 0.5, cup: 0.25 }], centre: { kind: 'stamens', size: 0.42 }, sepals: 0, colours: { tip: '#ec6a1c', base: '#c63c12', streak: '#a82a0c', centre: '#d4ac2c', centre2: '#f2d040', back: '#8a8a3a' }, carry: { how: 'single', nod: 0.1 }, seed: { kind: 'hip', a: '#a8820e', b: '#f4d64c', r: 0.8, len: 1.2 } },
+  // teddy-bear cholla: small pale green-yellow cups at the joint tips; over, knobbly yellow fruit
+  cholla: { label: 'Cholla', shape: 'cup', size: 0.035, petals: 8, petal: 'round', layers: [{ n: 8, rings: 1, pic: 'round', prof: [1.0, 1.3], wide: 0.95, cup: 0.3 }], centre: { kind: 'stamens', size: 0.45 }, sepals: 0, colours: { tip: '#d4dc50', base: '#a8b830', streak: '#909a28', centre: '#d0b040', centre2: '#ecd060', back: '#7a9a3a' }, carry: { how: 'single', nod: 0.2 }, seed: { kind: 'hip', a: '#8a8a28', b: '#d8d060', r: 0.5, len: 0.8 } },
+  // ocotillo: a dense upright spike of scarlet tubes at every whip's tip (a paintbrush-like head card)
+  ocotillo: { label: 'Ocotillo', shape: 'trumpet', size: 0.13, deep: 1.6, petals: 5, centre: { kind: 'none' }, card: { pic: 'brush', n: 3, w: 1.15, h: 3.6 }, colours: { tip: '#ec3a1c', base: '#b81c10', streak: '#9a1408', back: '#7a3a22' }, carry: { how: 'single', nod: 0.05 }, seed: { kind: 'dry', a: '#5a3a22', b: '#9a7a52', w: 0.6, h: 2.6 } },
+  // red yucca: coral-pink tubes hanging loosely all down a long thin arching stalk
+  redYucca: { label: 'Red yucca', shape: 'trumpet', size: 0.03, deep: 1.4, petals: 6, centre: { kind: 'none' }, card: { pic: 'raceme', n: 3, w: 3.6, h: 10 }, colours: { tip: '#ec6a5a', base: '#c42c46', streak: '#a42038', back: '#8a3a40' }, carry: { how: 'spike', n: 26, len: 0.5, out: 1.0, nod: 1.7, taper: 0.75 }, seed: { kind: 'capsule', a: '#3e3a24', b: '#7e6e44', r: 0.4, len: 0.9 } },
+  // century plant: dense upturned clusters of yellow tubes at the ends of the pole's short branches, a candelabra
+  agave: { label: 'Century plant', shape: 'ring', size: 0.42, card: { pic: 'umbel', n: 2, w: 1, h: 0.62, foot: 0.75, top: { pic: 'corymb', w: 1.0, at: 0.8, dome: 0.35 } }, colours: { tip: '#ecc83c', base: '#b8962c', centre2: '#d0a020', back: '#6a7a3a' }, carry: { how: 'single', nod: 0.05 }, seed: { kind: 'dry', a: '#4e3e24', b: '#8a7450', w: 0.9, h: 0.6 } },
+  // creosote bush: small yellow flowers of five twisted petals; over, a fuzzy white seed ball
+  creosote: { label: 'Creosote bush', shape: 'cup', size: 0.022, petals: 5, petal: 'round', layers: [{ n: 5, rings: 1, pic: 'round', prof: [1.15, 1.45], wide: 0.85, cup: 0.15 }], centre: { kind: 'stamens', size: 0.4 }, sepals: 5, colours: { tip: '#f2d020', base: '#e0b412', streak: '#c89a10', centre: '#c8a020', centre2: '#ecc840', back: '#5a6a2a' }, carry: { how: 'single', nod: 0.3 }, seed: { kind: 'clock', a: '#c8c2b2', b: '#faf8f2', r: 0.6 } },
+  // rabbitbrush: flat-topped heads of tiny golden flowers at every twig's end (drawn by the cardful, as a cloud)
+  rabbitbrush: { label: 'Rabbitbrush', shape: 'ring', size: 0.012, petals: 5, colours: { tip: '#f0c818', base: '#d8a810', centre: '#c89010', centre2: '#e8b820', back: '#7a8a5a' }, carry: { how: 'cluster', n: 8 }, seed: { kind: 'dry', a: '#a89a7a', b: '#e8e0cc', w: 0.9, h: 0.9 } },
 };

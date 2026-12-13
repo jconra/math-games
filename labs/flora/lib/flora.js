@@ -15,12 +15,12 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS } from './cells.js?v=20';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=20';
-import { mipChain } from './mips.js?v=20';
-import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=20';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=20';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=20';
+import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=21';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=21';
+import { mipChain } from './mips.js?v=21';
+import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=21';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=21';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=21';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -132,9 +132,9 @@ void main() {
   vec4 t;
   if (bark > 0.5) {          // the bark strip: repeats round the trunk and along it
     float strip = floor(vUv.x / 16.0); vec2 q = vec2(vUv.x - strip * 16.0, vUv.y);
-    vec2 uvb = vec2((strip + 0.03 + 0.94 * fract(q.x)) / ${BARKS.length}.0, q.y);
+    vec2 uvb = vec2((strip + 0.03 + 0.94 * fract(q.x)) / ${BARK_SLOTS}.0, q.y);
     #if __VERSION__ >= 300
-      t = textureGrad(uBark, uvb, dFdx(vec2(q.x / ${BARKS.length}.0, q.y)), dFdy(vec2(q.x / ${BARKS.length}.0, q.y)));
+      t = textureGrad(uBark, uvb, dFdx(vec2(q.x / ${BARK_SLOTS}.0, q.y)), dFdy(vec2(q.x / ${BARK_SLOTS}.0, q.y)));
     #else
       t = texture2D(uBark, uvb);
     #endif

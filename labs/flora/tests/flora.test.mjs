@@ -13,6 +13,7 @@ import { hash, mulberry32 } from '../lib/rng.js';
 
 const NEW1 = ['cattail', 'reed', 'rush', 'waterLily', 'dandelion', 'wildStrawberry', 'hosta', 'featherGrass', 'broadBlade', 'bunchgrass', 'snowberry', 'willow', 'cottonwood', 'aloe', 'fir'];
 const CONIFERS = ['sequoia', 'cypress', 'cedar', 'pinyon', 'larch', 'roundCrown'];          // (FLORA CONIFERS' new plants: like FLORA NEW 1's, a game packs their pictures only when it grows them)
+const DESERT = ['yuccaCane', 'redYucca', 'pricklyPear', 'barrelCactus', 'cholla', 'ocotillo', 'agave', 'creosote', 'rabbitbrush'];          // (FLORA DESERT's new plants: the same)
 const quiet = { light: false };          // (the light costs time and changes no count)
 
 test('the recipe reader: every variety in the library reads clean', () => {
@@ -34,11 +35,12 @@ test('the recipe reader: says in plain words what is wrong with a bad recipe, an
 test('every variety grows: whole numbers, corners inside the picture, a sensible size', () => {
   const uv = packCells().uv;
   for (const r of RECIPES) {
-    const p = growPlant(r, { quality: 'normal', uv });
+    const p = growPlant(r, { quality: 'normal', uv }), q = r.towers ? growPlant(outOfBloom(r), { quality: 'normal', uv }) : p;          // (towers: a flower pole that stands far over the plant, a century plant's; its size is the plant's out of flower: FLORA DESERT)
     assert.ok(p.triangles > 0 && p.index.length === p.triangles * 3, r.id);
     for (const v of p.position) assert.ok(Number.isFinite(v), r.id + ' position');
     for (let i = 0; i < p.index.length; i++) assert.ok(p.index[i] < p.vertices, r.id + ' index');
-    assert.ok(p.height > r.height * 0.6 && p.height < r.height * 1.5, `${r.id}: ${p.height.toFixed(2)} m for a ${r.height} m plant`);
+    assert.ok(q.height > r.height * 0.6 && q.height < r.height * 1.5, `${r.id}: ${q.height.toFixed(2)} m for a ${r.height} m plant`);
+    if (r.towers) assert.ok(p.height > r.height * 2.5 && p.height < r.height * 7, `${r.id}: its pole ${p.height.toFixed(2)} m over a ${r.height} m plant`);
     assert.ok(p.floor > -0.2 * r.height, r.id + ' stands on the ground');
     for (let i = 0; i < p.vertices; i++) if (p.wind[i * 4 + 3] < 200) assert.ok(p.uv[i * 2] >= 0 && p.uv[i * 2] <= 1 && p.uv[i * 2 + 1] >= 0 && p.uv[i * 2 + 1] <= 1, r.id + ' leaf corner on its picture');
   }
@@ -109,7 +111,7 @@ test('the seed: the same seed is the same plant to the last number, another seed
 test('the atlas: packed from the pictures in use, every cell on a 64 line, none overlapping', () => {
   const all = packCells();
   assert.deepEqual([all.width, all.height], [4096, 4096]);          // (FLORA NEW 1's pictures took it past 4096 x 2048; a game packs only the pictures its plants use, below)
-  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
+  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
   const was = packCells([...older]); assert.ok(was.width * was.height <= 4096 * 2048, `the older plants' pictures still pack in 4096 x 2048: ${was.width} x ${was.height}`);
   const boxes = all.names.map((n) => all.px[n]);
   for (const b of boxes) { assert.equal(b.x % 64, 0); assert.equal(b.y % 64, 0); assert.ok(b.x + b.w <= all.width && b.y + b.h <= all.height); }
@@ -119,7 +121,7 @@ test('the atlas: packed from the pictures in use, every cell on a 64 line, none 
   assert.ok(few.width * few.height <= 2048 * 1024, `${few.width} x ${few.height}`);
   const half = packCells(undefined, 0.5); assert.deepEqual([half.width, half.height], [2048, 2048]);
   for (const r of RECIPES) for (const c of cellsOf(r)) assert.ok(CELLS[c], r.id + ' uses ' + c);
-  assert.equal(BARKS.length, 8); assert.ok(CELL_NAMES.length >= 30);
+  assert.equal(BARKS.length, 11); assert.ok(CELL_NAMES.length >= 30);          // (FLORA DESERT: three more cactus skins, pad, cholla and barrel, made it eleven)
 });
 
 test('the small copies keep thin shapes: thin needles stay about as solid as they were, where the ordinary way loses them', () => {
@@ -398,8 +400,8 @@ test('growing up (FLORA GROW): a seedling has leaves, a young tree is a thin ste
   const tris = (r, g, quality) => growPlant(r, { growth: g, quality, ...quiet }).triangles;
   for (const r of RECIPES) {
     for (const q of ['potato', 'normal', 'gaming']) { const full = tris(r, 1, q); for (const g of [0.03, 0.12, 0.2, 0.35, 0.5, 0.75]) assert.ok(tris(r, g, q) <= full * (g > 0.2 ? 1.02 : 1), `${r.id} ${q} at ${g}: ${tris(r, g, q)} > grown ${full}`); }          // (strict to young; past that a budget wobbles by a few triangles, as it did before FLORA GROW)
-    const p = growPlant(r, { growth: 0.03, detail: 1, ...quiet });
-    assert.ok(p.stats.parts.foliage + p.stats.parts.cards + p.stats.parts.heads > 0 || r.id === 'saguaro', r.id + ': a seedling has leaves of some kind');
+    const p = growPlant(r, { growth: 0.03, detail: 1, ...quiet, ...(r.leafSeason ? { bloom: 1.8 } : {}) });          // (a plant whose leaves come with the rain, the ocotillo's, in leaf: FLORA DESERT)
+    assert.ok(p.stats.parts.foliage + p.stats.parts.cards + p.stats.parts.heads > 0 || ['saguaro', 'pricklyPear', 'barrelCactus', 'cholla'].includes(r.id), r.id + ': a seedling has leaves of some kind');          // (a cactus seedling is a little green knob, its skin its leaves)
   }
   // a young tree is a whip: its stem is thin for its height, as a sapling's is, not a grown trunk shrunk down
   const trunkAt = (id, g) => { const p = growPlant(RECIPE[id], { growth: g, detail: 1, ...quiet }); let r = 0; for (let i = 0; i < p.vertices; i++) if (p.wind[i * 4 + 3] >= 200 && p.position[i * 3 + 1] < p.height * 0.05) r = Math.max(r, Math.hypot(p.position[i * 3], p.position[i * 3 + 2])); return r / p.height; };

@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=20';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=20';
+import { mulberry32 } from './rng.js?v=21';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=21';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -1306,6 +1306,79 @@ function berriesPaint(g, rand, w, h, low) {
     if (!low) { g.fillStyle = enc(0.25, 0.6, 1); g.beginPath(); g.arc(b.x + b.r * 0.15, b.y + b.r * 0.55, b.r * 0.12, 0, TAU); g.fill(); }
   }
 }
+// ---- FLORA DESERT
+// a cholla joint from the side, its foot at the bottom middle: a pale body under a coat of crossing spines that stand out
+// past its outline, so crossed along the joint they give it the fuzzy glow of the real plant against the light
+function chollaJointPaint(g, rand, w, h, low) {
+  const cx = w / 2, y0 = h * 0.97, y1 = h * 0.06, rw = w * 0.2, half = (t) => rw * Math.pow(Math.sin(Math.PI * (0.08 + 0.84 * t)), 0.45);
+  g.fillStyle = enc(0.72, 0.9); g.beginPath();
+  for (let i = 0; i <= 20; i++) { const t = i / 20; g.lineTo(cx - half(t), y0 + (y1 - y0) * t); } for (let i = 20; i >= 0; i--) { const t = i / 20; g.lineTo(cx + half(t), y0 + (y1 - y0) * t); } g.fill();
+  g.lineCap = 'round';
+  const n = low ? 200 : 700;
+  for (let i = 0; i < n; i++) {
+    const t = rand(), y = y0 + (y1 - y0) * t, hw = half(t), x = cx + (rand() * 2 - 1) * hw * 0.95, a = rand() * TAU, l = (0.45 + rand() * 0.7) * rw;
+    const front = rand(), ex = x + Math.cos(a) * l, ey = y + Math.sin(a) * l * 0.8;
+    if (ex < 2 || ex > w - 2 || ey < 2 || ey > h - 1) continue;
+    g.strokeStyle = enc(0.7 + 0.3 * front, 0.9 + 0.1 * front, 0, 0.92); g.lineWidth = low ? 2.4 : 1.15 + rand() * 0.5;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
+  }
+}
+// an agave leaf, foot at the left, tip at the right, its width across the cell: thick and broad at the foot, a long taper
+// to a dark spine; hooked teeth down both edges (the third colour, the plant's brown), and the pale wavy prints the next
+// leaf's teeth left on it while they were still folded together in the bud
+function agavePaint(g, rand, w, h, low) {
+  const cy = h / 2, L = w * 0.93, half = (s) => h * 0.44 * Math.pow(1 - s, 0.82) * Math.min(1, 0.72 + s * 2.2);
+  const edge = (sd) => { const pts = []; for (let i = 0; i <= 60; i++) { const s = i / 60; pts.push([s * L, cy + sd * half(s)]); } return pts; };
+  const top = edge(-1), bot = edge(1);
+  const grad = g.createLinearGradient(0, cy - h * 0.44, 0, cy + h * 0.44);
+  grad.addColorStop(0, enc(0.5, 0.35)); grad.addColorStop(0.5, enc(0.66, 0.5)); grad.addColorStop(1, enc(0.44, 0.3));
+  g.fillStyle = grad; g.beginPath(); top.forEach((p) => g.lineTo(p[0], p[1])); bot.slice().reverse().forEach((p) => g.lineTo(p[0], p[1])); g.fill();
+  if (!low) {
+    g.save(); g.beginPath(); top.forEach((p) => g.lineTo(p[0], p[1])); bot.slice().reverse().forEach((p) => g.lineTo(p[0], p[1])); g.clip();
+    for (const sd of [-1, 1]) for (let k = 0; k < 2; k++) {          // (the prints: pale scalloped lines in from each edge)
+      g.strokeStyle = enc(0.8, 0.25, 0, 0.32); g.lineWidth = 3; g.beginPath();
+      for (let i = 0; i <= 80; i++) { const s = 0.05 + i / 80 * 0.8, d = half(s) * (0.62 - k * 0.22) + Math.abs(Math.sin(s * 42 + k)) * h * 0.025; g.lineTo(s * L, cy + sd * d); }
+      g.stroke();
+    }
+    for (let i = 0; i < 140; i++) { const x = rand() * L, y = cy + (rand() * 2 - 1) * half(x / L) * 0.9; g.strokeStyle = enc(0.6 + rand() * 0.15, 0.4, 0, 0.12); g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 40 + rand() * 60, y); g.stroke(); }
+    g.restore();
+  }
+  // teeth: every 34-50 px, small hooks pointing toward the tip; and the terminal spine
+  g.fillStyle = enc(0.3, 0.2, 1);
+  for (const sd of [-1, 1]) for (let x = 40 + rand() * 20; x < L * 0.9; x += 34 + rand() * 16) { const s = x / L, y = cy + sd * half(s), t = (low ? 12 : 9) * (1 - s * 0.5);
+    g.beginPath(); g.moveTo(x - t * 0.7, y - sd * 2); g.lineTo(x + t * 0.4, y + sd * t * 1.1); g.lineTo(x + t * 0.6, y - sd * 2); g.fill(); }
+  g.beginPath(); g.moveTo(L * 0.93, cy - half(0.93) * 0.8); g.lineTo(w * 0.995, cy); g.lineTo(L * 0.93, cy + half(0.93) * 0.8); g.fill();          // (a slim dark needle, a few percent of the leaf)
+}
+// rabbitbrush: a sheaf of upright felted twigs from the foot, each set with thread-thin leaves angled up
+function broomPaint(g, rand, w, h, low) {
+  const n = low ? 9 : 16, root = [w / 2, h * 0.99]; g.lineCap = 'round';
+  const tw = []; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + ((i + 0.5) / n - 0.5) * 1.5 + (rand() - 0.5) * 0.2, l = h * (0.62 + rand() * 0.34); tw.push({ a, l, layer: rand() }); }
+  tw.sort((p, q) => p.layer - q.layer);
+  for (const t of tw) {
+    const end = [root[0] + Math.cos(t.a) * t.l * 0.85, root[1] + Math.sin(t.a) * t.l], pts = bez(root, [(root[0] + end[0]) / 2 + (rand() - 0.5) * 14, (root[1] + end[1]) / 2], end, 10), k = 0.75 + 0.35 * t.layer;
+    twig(g, pts, 3.2, 1.2, 0.6 * k, 1);
+    for (let q = 0; q < (low ? 10 : 26); q++) {
+      const s = 0.2 + rand() * 0.8, i = Math.min(pts.length - 2, Math.floor(s * (pts.length - 1))), p = pts[i], dir = Math.atan2(pts[i + 1][1] - p[1], pts[i + 1][0] - p[0]), a = dir + (rand() < 0.5 ? -1 : 1) * (0.25 + rand() * 0.35), l = (12 + rand() * 16) * (low ? 1.5 : 1);
+      g.strokeStyle = enc((0.45 + rand() * 0.25) * k, 0.55 + rand() * 0.35); g.lineWidth = low ? 3 : 1.6; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l); g.stroke();
+    }
+  }
+}
+// creosote bush: a few thin grey twigs that zigzag up from the foot, forking, with little dark olive leaves in pairs (each
+// two leaflets joined at the foot) bunched at every joint; open, the sky between
+function creosotePaint(g, rand, w, h, low) {
+  g.lineCap = 'round';
+  const grow = (x, y, a, l, depth) => {
+    let px = x, py = y; const steps = 5;
+    for (let i = 0; i < steps; i++) {
+      const za = a + (i % 2 ? 0.28 : -0.28), nx = px + Math.cos(za) * l / steps, ny = py + Math.sin(za) * l / steps;
+      g.strokeStyle = enc(0.5, 0.2, 1); g.lineWidth = Math.max(1, 3.2 - depth - i * 0.3); g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
+      px = nx; py = ny;
+      if (i > 0 || depth > 0) for (let q = 0; q < (low ? 2 : 3); q++) { const la = za + (rand() - 0.5) * 2.6, ll = (8 + rand() * 6) * (low ? 1.4 : 1); for (const sd of [-0.32, 0.32]) drawLeaf(g, rand, px, py, la + sd, ll, ll * 0.5, 'oval', 0.4 + rand() * 0.2, 0.5 + rand() * 0.3, low); }
+      if (depth < 2 && i === 2 && rand() < 0.8) grow(px, py, a + (rand() < 0.5 ? -1 : 1) * (0.45 + rand() * 0.3), l * 0.55, depth + 1);
+    }
+  };
+  for (let k = 0; k < 3; k++) grow(w / 2 + (k - 1) * 6, h * 0.99, -Math.PI / 2 + (k - 1) * 0.42 + (rand() - 0.5) * 0.2, h * (0.72 + rand() * 0.2), 0);
+}
 const PAINTERS = {
   blossom: (g, r, w, h, low) => blossomPaint(g, r, w, h, low, { n: 12, apart: 1.32, reach: 0.4, back: 0.44 }),          // (FLORA 6: fewer flowers, each apart and open, the back ones less grey: blossom, not cotton)
   corymb: corymbPaint, heads: headsPaint, petals2: petals2Paint, palmate: palmatePaint, trefoil: trefoilPaint, pinnate: pinnatePaint, roseLeaf: roseLeafPaint, feather: featherPaint,
@@ -1348,6 +1421,7 @@ const PAINTERS = {
   cypress: (g, r, w, h, low) => scalePaint(g, r, w, h, low, { n: 19, fan: 1.05, reach: [0.66, 0.3], heart: 54, sprig: [0.04, 0.05], berries: false }),          // (upright flame sprays, fine and dense)
   sequoia: (g, r, w, h, low) => scalePaint(g, r, w, h, low, { n: 15, fan: 2.9, reach: [0.5, 0.36], heart: 50, sprig: [0.05, 0.06], berries: false }),
   berries: berriesPaint,          // (rounded clumps of cord-like scale sprays)
+  chollaJoint: chollaJointPaint, agave: agavePaint, broom: broomPaint, creosote: creosotePaint,          // (FLORA DESERT)
 };
 export const PAINTED = Object.keys(PAINTERS);
 
@@ -1456,6 +1530,14 @@ export function paintBark(style = 'real') {
       return [(0.6 + (n6(u * 64, v * 16) - 0.5) * 0.12 + 0.08 * Math.sin(u * Math.PI * 2 * 14)) * (1 - 0.5 * tooth) * (1 - 0.18 * smooth(0.4, 0, Math.abs(f - 0.16) * 6)), tooth]; },
     cactus: (u, v) => { const ridge = 1 - Math.abs(2 * u - 1);
       return [0.3 + 0.36 * Math.pow(ridge, 1.3) + (n3(u * 32, v * 128) - 0.5) * 0.08 + (n1(u * 4, v * 16) - 0.5) * 0.08, 0]; },
+    // (FLORA DESERT) a prickly pear pad's skin: smooth, a little mottled, faintly paler round each spine spot
+    pad: (u, v) => [0.5 + (n1(u * 4, v * 16) - 0.5) * 0.12 + (n3(u * 32, v * 128) - 0.5) * 0.05, 0],
+    // a cholla's skin: knobbly tubercles in a diamond grid, all but hidden by the spine coat drawn over it
+    cholla: (u, v) => { const a = u * 3 + v * 24, b = u * 3 - v * 24, fa = a - Math.floor(a), fb = b - Math.floor(b), e = Math.min(fa, 1 - fa, fb, 1 - fb);
+      return [0.34 + smooth(0, 0.3, e) * 0.22 + (n3(u * 32, v * 128) - 0.5) * 0.08, 0.55]; },
+    // a barrel cactus's rib: a ridge, a little woolly along its crest, the spines drawn over it
+    barrel: (u, v) => { const ridge = 1 - Math.abs(2 * u - 1);
+      return [0.24 + 0.4 * Math.pow(ridge, 1.6) + (n3(u * 32, v * 128) - 0.5) * 0.07 + (n1(u * 4, v * 16) - 0.5) * 0.07, 0]; },
   };
   BARKS.forEach((name, si) => {
     const f = F[name];
@@ -1481,6 +1563,49 @@ export function paintBark(style = 'real') {
       out.push(() => { g.fillStyle = enc(0.7, 0.8); g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill();
         g.lineCap = 'round'; g.lineWidth = 1.6;
         for (let q = 0; q < 9; q++) { const a = q / 9 * TAU + 0.3, l = 15 + ((q * 7) % 5) * 3; g.strokeStyle = enc(0.86, 1, 0, 0.95); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l * 1.15); g.stroke(); } });
+    }
+    return out;
+  });
+  // (FLORA DESERT) the pad's spine spots: a diamond grid, each a small brown felt spot with its tuft of fine bristles and two
+  // to four pale spines, angled down and out (their colour is the wood's second colour)
+  // (the grid of spots bent by a slow wave before they are placed, so the rows wander as on a real pad: the idea of warping
+  // the coordinates by coarse layers before the fine ones read them is TreeGen's bark painter's, MIT, rigs/treegen-trial)
+  const warp = (x, y) => [x + 7 * Math.sin(TAU * (y / H * 3 + 0.3)) + 4 * Math.sin(TAU * (y / H * 7 + x / SW)), y + 6 * Math.sin(TAU * (x / SW + y / H * 2))];
+  marks('pad', (r) => {
+    const out = [], cols = 3, rows = 24;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const [x0, y0] = warp((i + 0.5 + (j % 2) * 0.5) / cols * SW, (j + 0.5) / rows * H), x = x0 + (r() - 0.5) * 6, y = y0 + (r() - 0.5) * 8, ns = 1 + Math.floor(r() * 3.2), sp = [];
+      for (let q = 0; q < ns; q++) sp.push([Math.PI / 2 + (r() - 0.5) * 2.2, 10 + r() * 20]);
+      out.push(() => { g.fillStyle = enc(0.62, 0, 0, 0.35); g.beginPath(); g.arc(x, y, 7, 0, TAU); g.fill();          // (the paler ring round the spot)
+        g.fillStyle = enc(0.2, 0.35); g.beginPath(); g.arc(x, y, 3.2, 0, TAU); g.fill();
+        g.lineCap = 'round'; g.lineWidth = 0.8; for (let q = 0; q < 7; q++) { const a = q / 7 * TAU; g.strokeStyle = enc(0.5, 0.8, 0, 0.8); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 4.5, y + Math.sin(a) * 4.5); g.stroke(); }
+        g.lineWidth = 1.5; for (const [a, l] of sp) { g.strokeStyle = enc(0.92, 1, 0, 0.95); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l * 0.55, y + Math.sin(a) * l); g.stroke(); } });
+    }
+    return out;
+  });
+  // the cholla's coat: from every tubercle a star of stiff spines, so many that they cross and hide the skin
+  marks('cholla', (r) => {
+    const out = [];
+    for (let j = 0; j < 48; j++) for (let i = 0; i < 3; i++) {
+      const [x, y] = warp((i + 0.5 + (j % 2) * 0.5) / 3 * SW, (j + 0.5) / 48 * H), sp = [];
+      for (let q = 0; q < 11; q++) sp.push([r() * TAU, 14 + r() * 26, 0.75 + r() * 0.25]);
+      out.push(() => { g.lineCap = 'round'; g.lineWidth = 1.3; for (const [a, l, k] of sp) { g.strokeStyle = enc(0.9 * k, 1, 0, 0.9); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l * 0.7, y + Math.sin(a) * l); g.stroke(); }
+        g.fillStyle = enc(0.75, 0.9); g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill(); });
+    }
+    return out;
+  });
+  // the barrel's spines: down the rib's crest, each spot a grey felt pad, a ring of thin radial spines and one stout hooked
+  // central spine curving down, long enough to reach across to the next rib, as the real plant's cage of spines
+  marks('barrel', (r) => {
+    const out = [];
+    for (let i = 0; i < 16; i++) {
+      const y = (i + 0.5) / 16 * H, x = SW / 2, rad = [], hook = (r() - 0.5) * 0.8;
+      for (let q = 0; q < 14; q++) rad.push([q / 14 * TAU + r() * 0.4, 30 + r() * 34]);
+      out.push(() => { g.fillStyle = enc(0.62, 0.4); g.beginPath(); g.ellipse(x, y, 7, 10, 0, 0, TAU); g.fill();
+        g.lineCap = 'round'; g.lineWidth = 3; for (const [a, l] of rad) { g.strokeStyle = enc(0.12, 0.2, 0, 0.45); g.beginPath(); g.moveTo(x + 3, y + 5); g.lineTo(x + 3 + Math.cos(a) * l * 1.5, y + 5 + Math.sin(a) * l); g.stroke(); }          // (each spine's shadow on the skin below it, so the spines seem to stand off it)
+        g.lineWidth = 2.6; for (const [a, l] of rad) { g.strokeStyle = enc(0.88, 1, 0, 0.95); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l * 1.5, y + Math.sin(a) * l); g.stroke(); }
+        g.lineWidth = 4.2; g.strokeStyle = enc(0.62, 1); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + hook * 40, y + 60, x + hook * 30 - 14, y + 84); g.stroke();
+        g.lineWidth = 2.2; g.strokeStyle = enc(0.95, 1); g.beginPath(); g.moveTo(x - 1, y); g.quadraticCurveTo(x + hook * 40 - 1, y + 58, x + hook * 30 - 14, y + 82); g.stroke(); });
     }
     return out;
   });

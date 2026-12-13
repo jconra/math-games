@@ -644,6 +644,136 @@ export const RECIPES = [
   herb({ id: 'fieldPoppy', label: 'Field poppy', height: 0.6, leaf: { a: '#36561e', b: '#749a46', c: '#4a5a2a' }, stalks: 6, ring: 0.06, out: [0.1, 0.5], stalk: [0.42, 0.6], r0: 0.0022, wander: 0.14, cell: 'dandelion', leaves: 12, size: [0.12, 0.17], aspect: 0.32, el: [0.4, 1.0], droop: 0.3, stemLeaves: 3, stemAt: [0.1, 0.45], stemSize: [0.06, 0.09], stemAspect: 0.3, flower: 'fieldPoppy' }),
   { ...herb({ id: 'flytrap', label: 'Giant flytrap', height: 0.42, leaf: { a: '#3a6a22', b: '#8ab448', c: '#a8242a' }, stalks: 5, ring: 0.05, out: [0.9, 1.3], stalk: [0.24, 0.32], r0: 0.01, strength: 0.3, wander: 0.08, cell: 'lance', leaves: 14, size: [0.14, 0.2], aspect: 0.35, el: [0.15, 0.5], droop: 0.1, flower: 'flytrap' }), family: 'Fantasy' },
   { ...herb({ id: 'moonbell', label: 'Moonbell', height: 0.55, leaf: { a: '#1c3a3a', b: '#3e7a6e', c: '#8ef4ff' }, stalks: 5, ring: 0.06, out: [0.05, 0.4], stalk: [0.4, 0.55], r0: 0.0028, sag: [0.1, 0.25], cell: 'cordate', leaves: 16, size: [0.1, 0.15], aspect: 0.95, el: [0.4, 1.1], droop: 0.25, flower: 'moonbell' }), family: 'Fantasy', glow: { leaves: 0.45 } },
+  // ---------------------------------------------------------------- FLORA DESERT: the desert plants from the Plant list
+  // Each held against photographs (reference/flora/<id>/, kept outside the repository) and kept apart from the yucca (a
+  // stemless rosette with a cream bell stalk), the aloe, the saguaro, the sagebrush and from each other (SM/FLORA_DESERT.md).
+  // TRUNKED YUCCA (yucca cane, the game's maker's house plant): two to four bare grey-brown canes of different heights, a
+  // few with a side branch, each topped with a green rosette of long glossy blade leaves arching out every way, and under
+  // each rosette a skirt of dead straw leaves hanging down the cane; green and healthy, not dusty
+  { id: 'yuccaCane', label: 'Trunked yucca (yucca cane)', family: 'Desert', height: 2.4, seedling: 0.12, vary: 0.12, noSeedLeaves: true, bloomShare: 0.25, bloomAxes: ['panicle'],
+    wood: { bark: 'rings', a: '#86705a', b: '#c8b292', keepYoung: true }, leaf: { a: '#18421e', b: '#4f8e36', c: '#6a6a4a', gloss: 0.25 },
+    light: { mix: 0.5, dark: 0.6 }, wind: { sway: 0.5, flutter: 0.35 },
+    axes: [
+      { tag: 'cane', n: [2, 4], ring: 0.1, out: [0.05, 0.3], len: [0.7, 2.0], r0: [0.07, 0.1], r1: 0.06, segs: 4, sides: 8, minSides: 6, strength: 0.35, wander: 0.07, flare: 1.35, flareH: 2, roots: 4, level: 0, keep: true },
+      { tag: 'branch', on: 'cane', n: [0, 1.4], place: 'random', t: [0.4, 0.7], el: [0.45, 0.85], len: [0.3, 0.5], rOf: 0.75, r1: 0.035, segs: 3, sides: 6, strength: 0.5, wander: 0.05, level: 1, keep: true, at: 0.5 },
+      { tag: 'panicle', on: 'cane', n: [0, 1.3], t: [1, 1], el: [1.45, 1.57], len: [1.3, 1.45], r0: 0.016, r1: 0.008, segs: 3, sides: 5, strength: 0.6, wander: 0.03, level: 1, keep: true, at: 0.9, full: 1, wood: { bark: 'fibre', a: '#5a7040', b: '#93a56c' } },          // (outdoors an old cane sends up a stalk of cream bells from its rosette; a houseplant hardly ever)
+    ],
+    foliage: [
+      { type: 'leaves', on: 'cane', n: 50, t: [0.94, 1], cells: ['lance'], size: [0.46, 0.66], aspect: 0.12, el: [-0.55, 1.3], droop: 0.12 },
+      { type: 'leaves', on: 'branch', n: 30, t: [0.93, 1], cells: ['lance'], size: [0.4, 0.58], aspect: 0.12, el: [-0.55, 1.3], droop: 0.12 },
+      { type: 'leaves', on: 'cane', n: 34, t: [0.84, 0.93], cells: ['strap'], size: [0.38, 0.52], aspect: 0.09, el: [-1.35, -0.9], droop: 0, at: 0.25, leaf: { a: '#5e4a2e', b: '#b49a62', c: '#6a5a40' } },          // (the skirt of dead leaves)
+      { type: 'leaves', on: 'branch', n: 14, t: [0.82, 0.92], cells: ['strap'], size: [0.3, 0.42], aspect: 0.08, el: [-1.3, -0.95], droop: 0, at: 0.25, leaf: { a: '#5e4a2e', b: '#b49a62', c: '#6a5a40' } },
+    ],
+    flowers: { flower: 'yucca', on: ['panicle'], share: 1, where: 'top', from: 0.9, size: 1.6 } },
+  // RED YUCCA (Hesperaloe): a grass-like fountain of narrow arching grey-green leaves, and tall thin arching red stalks hung
+  // loosely all along their upper half with coral-pink tubes
+  { ...((h) => ({ ...h, foliage: [...h.foliage, { type: 'cross', n: 4, cells: ['rush'], w: [0.9, 1.0], h: [0.85, 0.95], lean: [0.2, 0.4], sink: 0.05, root: 0.4 }] }))(herb({ id: 'redYucca', label: 'Red yucca', height: 1.45, leaf: { a: '#4a6036', b: '#96aa74', c: '#6a6a4a' }, wood: { bark: 'fibre', a: '#7a3036', b: '#c06a64' }, stalks: 6, ring: 0.06, out: [0.2, 0.5], stalk: [1.2, 1.6], r0: 0.0065, sag: [0.18, 0.32], strength: 0.12, cell: 'strap', leaves: 80, size: [0.7, 1.05], aspect: 0.02, el: [0.8, 1.52], droop: 1.0, flower: 'redYucca', bloomShare: 0.6, bloomAxes: ['stalk'] })), family: 'Desert', noSeedLeaves: true, flowers: { flower: 'redYucca', on: ['stalk'], share: 1, from: 0.5, as: 'head' } },
+  // PRICKLY PEAR: flat oval pads standing on pads, each in or near the plane of the one it grows from, three or four tiers
+  // high; pale spines in tufts in a diamond grid over every pad (painted on its skin, the `pad` bark); waxy yellow cups
+  // along the top rims in spring, red-purple fruit there after (each flower on its own short green ovary, the fruit to be)
+  { id: 'pricklyPear', label: 'Prickly pear', family: 'Desert', height: 1.2, seedling: 0.18, girth: 1,          // (girth 1: a young pad has a grown pad's shape, only smaller)
+    vary: 0.12, noSeedLeaves: true, map: { stems: true, segs: 2 },
+    wood: { bark: 'pad', a: '#9aaa70', b: '#f6eed2', keepYoung: true }, leaf: { a: '#3b2a14', b: '#f0c83a', c: '#f6f1dc' },
+    light: { dark: 0.3 }, wind: { sway: 0.04, flutter: 0 },          // (a cactus hardly moves)
+    axes: [
+      { tag: 'pad0', n: [2.5, 3.6], ring: 0.14, lean: [0.05, 0.35], out: [0.2, 0.55], len: [0.26, 0.32], r0: [0.14, 0.155], r1: 0.05, flat: 0.22, twist: 0.6, outline: [0.3, 0.66, 0.88, 0.98, 1, 0.88, 0.58], segs: 5, sides: 8, cap: 0.4, flare: 1, roots: 0, strength: 0.02, wander: 0.03, level: 0, keep: true },
+      { tag: 'pad1', on: 'pad0', n: [1.2, 2.6], t: [0.72, 0.95], surface: 0.45, el: [0.2, 0.95], plane: 0.65, twist: 0.9, len: [0.22, 0.29], r0: [0.125, 0.14], r1: 0.045, flat: 0.22, outline: [0.3, 0.66, 0.88, 0.98, 1, 0.88, 0.58], segs: 5, sides: 8, cap: 0.4, strength: 0.03, wander: 0.04, level: 1, keep: true },
+      { tag: 'pad2', on: 'pad1', n: [0.6, 2.2], t: [0.72, 0.95], surface: 0.45, el: [0.2, 0.95], plane: 0.65, twist: 0.9, len: [0.2, 0.27], r0: [0.11, 0.125], r1: 0.04, flat: 0.22, outline: [0.3, 0.66, 0.88, 0.98, 1, 0.88, 0.58], segs: 5, sides: 8, cap: 0.4, strength: 0.03, wander: 0.04, level: 2, keep: true },
+      { tag: 'pad3', on: 'pad2', n: [0, 1.4], t: [0.75, 0.95], surface: 0.45, el: [0.25, 0.95], plane: 0.65, twist: 0.9, len: [0.17, 0.23], r0: [0.095, 0.11], r1: 0.035, flat: 0.22, outline: [0.3, 0.66, 0.88, 0.98, 1, 0.88, 0.58], segs: 5, sides: 8, cap: 0.4, strength: 0.03, wander: 0.04, level: 3, keep: true },
+      { tag: 'rim', on: 'pad1', n: [0, 1.4], t: [0.93, 1], surface: 0.5, plane: 1, el: [0.6, 1.2], len: 0.06, r0: 0.009, r1: 0.007, segs: 1, sides: 5, strength: 0, wander: 0, level: 2, keep: true, wood: { bark: 'pad', a: '#5a8a40', b: '#e8dcb0' } },
+      { tag: 'rim', on: 'pad2', n: [0.5, 2.2], t: [0.93, 1], surface: 0.5, plane: 1, el: [0.6, 1.2], len: 0.06, r0: 0.009, r1: 0.007, segs: 1, sides: 5, strength: 0, wander: 0, level: 3, keep: true, wood: { bark: 'pad', a: '#5a8a40', b: '#e8dcb0' } },
+      { tag: 'rim', on: 'pad3', n: [0.5, 2.2], t: [0.93, 1], surface: 0.5, plane: 1, el: [0.6, 1.2], len: 0.06, r0: 0.009, r1: 0.007, segs: 1, sides: 5, strength: 0, wander: 0, level: 4, keep: true, wood: { bark: 'pad', a: '#5a8a40', b: '#e8dcb0' } },
+    ],
+    foliage: [],
+    flowers: { flower: 'opuntia', on: ['rim'], share: 0.75, from: 0.55 } },
+  // BARREL CACTUS: a squat round-topped barrel, a little taller than wide when old, leaning a little; twenty-odd deep ribs,
+  // a cage of long hooked red-tan spines down every crest (the `barrel` bark); a ring of orange-red cups round the crown,
+  // then a crown of yellow fruit
+  { id: 'barrelCactus', label: 'Barrel cactus', family: 'Desert', height: 0.95, seedling: 0.08, girth: 0.7, vary: 0.15, noSeedLeaves: true, map: { stems: true },
+    wood: { bark: 'barrel', a: '#86966a', b: '#dcae8a', keepYoung: true }, leaf: { a: '#3b2a14', b: '#f0c83a', c: '#f6f1dc' },
+    light: { dark: 0.45 }, wind: { sway: 0.02, flutter: 0 },
+    axes: [
+      { tag: 'body', len: 0.62, r0: 0.31, r1: 0.1, outline: [0.9, 1.0, 1.04, 1.05, 1.04, 1.0, 0.9, 0.68], flare: 1, flareH: 0.6, segs: 8, ribs: 22, ribDepth: 0.2, sides: 11, strength: 0.4, wander: 0.01, lean: [0.04, 0.16], cap: 0.32 },
+      { tag: 'crown', on: 'body', n: 13, t: [0.97, 0.99], surface: 0.62, el: [1.0, 1.2], len: 0.06, r0: 0.013, r1: 0.011, segs: 1, sides: 5, strength: 0, wander: 0, level: 1, keep: true, at: 0.6, wood: { bark: 'fibre', a: '#8a8a52', b: '#c8c09a' } },
+    ],
+    foliage: [],
+    flowers: { flower: 'barrel', on: ['crown'], share: 0.9, from: 0.6 } },
+  // TEDDY-BEAR CHOLLA: a short trunk, dark and shaggy below with old dead spines, carrying near its top a dense head of short
+  // stubby branches made of joints; every joint wears a coat of pale gold-silver spines so thick it looks fuzzy and glows
+  // against the light (spines painted on the skin, the `cholla` bark, and on crossed cards along each joint that stand
+  // out past it: `chollaJoint`)
+  { id: 'cholla', label: 'Teddy-bear cholla', family: 'Desert', height: 1.2, seedling: 0.1, girth: 1.2, youngReach: 1,          // (youngReach 1: a joint is a joint's size at any age)
+    vary: 0.12, noSeedLeaves: true, map: { stems: true, segs: 1 },
+    wood: { bark: 'cholla', a: '#1c1610', b: '#4a3c2c', a2: '#a09c6c', b2: '#ece0b0', blend: [0.35, 0.6], blendGrows: true, keepYoung: true }, leaf: { a: '#a8965e', b: '#eed8a0', c: '#6a5a40' },
+    light: { dark: 0.2, through: 0.55, cardDark: 0.2 }, wind: { sway: 0.03, flutter: 0 },
+    axes: [
+      { tag: 'trunk', len: 0.4, r0: 0.05, r1: 0.045, segs: 3, sides: 8, minSides: 6, strength: 0.35, wander: 0.1, lean: [0, 0.12], flare: 1.05, roots: 0 },
+      { tag: 'upper', on: 'trunk', n: 1, t: [1, 1], el: [1.42, 1.57], len: [0.42, 0.5], rOf: 0.92, r1: 0.04, segs: 3, sides: 8, minSides: 6, strength: 0.35, wander: 0.1, level: 1, keep: true, at: 0.3, full: 0.75 },          // (the trunk goes on up as the plant ages: a young cholla is a stub with a few joints)
+      { tag: 'branch', on: 'trunk', n: [5, 6], place: 'random', t: [0.45, 1], at: 0, full: 0.3, el: [0.2, 1.1], len: [0.12, 0.16], rOf: 0.85, r1: 0.036, segs: 2, sides: 7, minSides: 4, strength: 0.25, wander: 0.2, level: 1, keep: true, cap: 0.7 },
+      { tag: 'branch', on: 'upper', n: [6, 8], place: 'random', t: [0.1, 1], el: [0.2, 1.1], len: [0.12, 0.16], rOf: 0.85, r1: 0.036, segs: 2, sides: 7, minSides: 4, strength: 0.25, wander: 0.2, level: 1, keep: true, cap: 0.7 },
+      { tag: 'j1', on: 'branch', n: [1.2, 2.5], t: [0.9, 1], spread: 1.0, lift: 0.4, len: [0.1, 0.14], rOf: 0.95, r1: 0.038, segs: 2, sides: 6, minSides: 4, strength: 0.2, wander: 0.15, level: 2, cap: 0.7, at: 0.05, full: 0.45 },
+      { tag: 'j2', on: 'j1', n: [0.4, 1.7], t: [0.9, 1], spread: 1.0, lift: 0.35, len: [0.09, 0.12], rOf: 0.95, r1: 0.034, segs: 1, sides: 6, minSides: 4, strength: 0.2, wander: 0.15, level: 3, cap: 0.7, at: 0.15, full: 0.6 },
+    ],
+    foliage: [
+      { type: 'cross', on: 'branch', t: 0, along: true, n: 2, w: [0.13, 0.14], h: [0.15, 0.18], lean: 0, root: 0, cells: ['chollaJoint'] },
+      { type: 'cross', on: 'j1', t: 0, along: true, n: 2, w: [0.12, 0.13], h: [0.13, 0.16], lean: 0, root: 0, cells: ['chollaJoint'] },
+      { type: 'cross', on: 'j2', t: 0, along: true, n: 2, w: [0.11, 0.12], h: [0.11, 0.14], lean: 0, root: 0, cells: ['chollaJoint'] },
+    ],
+    flowers: { flower: 'cholla', on: ['j2', 'j1'], share: 0.35, from: 0.6, as: 'head' } },
+  // OCOTILLO: a vase of many long thin grey spiny whips straight up from one root, a little out at the top; bare most of
+  // the year, a dense spike of scarlet tubes at every tip in spring; small green leaves all up the whips after rain, gone
+  // again in the dry (`leafSeason`: in leaf from the spring rains as it buds, mostly bare in flower, bare through the dry
+  // early summer, then in full leaf after the summer rains at the season's end)
+  { id: 'ocotillo', label: 'Ocotillo', family: 'Desert', quality: { potato: 540 }, height: 4.6, seedling: 0.06, vary: 0.15, noSeedLeaves: true, map: { stems: true, segs: 2 },
+    wood: { bark: 'fibre', a: '#8a8470', b: '#cec8ae' }, leaf: { a: '#3e7224', b: '#86b444', c: '#4a4a3a' },
+    leafSeason: [[0, 0.75], [0.6, 0.45], [0.95, 0], [1.4, 0], [1.7, 1], [2, 1]], floor: { leaves: 0.15 },
+    light: { mix: 0.5, dark: 0.55 }, wind: { sway: 0.9, flutter: 0.5 },          // (long thin whips: they sway)
+    axes: [
+      { tag: 'cane', n: [15, 20], ring: 0.3, out: [0.35, 0.8], len: [2.6, 4.4], r0: [0.03, 0.042], r1: 0.012, segs: 5, sides: 5, strength: 0.05, wander: 0.14, sag: [0.02, 0.12], flare: 1.25, flareH: 3, roots: 0, level: 1, keep: true, at: 0, full: 0.15 },
+    ],
+    foliage: [{ type: 'leaves', on: 'cane', n: [60, 72], t: [0.04, 0.97], cells: ['sprouts'], sub: [1 / 6, 0, 2 / 6, 1], size: [0.13, 0.18], aspect: 0.8, el: [0.35, 0.95], droop: 0.2 }],          // (each card a little bunch of leaves round a spine, the way they come after rain)
+    flowers: { flower: 'ocotillo', on: ['cane'], share: 0.85, from: 0.5, as: 'head' } },
+  // AGAVE (century plant): a wide rosette, twice as wide as tall, of thick blue-grey leaves, the outer ones spreading and
+  // curving down, the inner ones upright; hooked brown teeth down both edges and a long dark spine at the tip (painted on
+  // the `agave` leaf picture); an old plant sends up one giant pole, branched near the top into a candelabra of yellow
+  // flower clusters (one plant in ten in a field)
+  { id: 'agave', label: 'Agave (century plant)', towers: true, family: 'Desert', height: 1.4, seedling: 0.12, vary: 0.12, noSeedLeaves: true, bloomShare: 0.1, bloomAxes: ['pole', 'arm'],
+    wood: { bark: 'fibre', a: '#5a6a40', b: '#a0aa70' }, leaf: { a: '#566e68', b: '#9aaea0', c: '#3c2a1c', gloss: 0.2 },
+    light: { lump: 0.15, mix: 0.4, dark: 0.55, through: 0.4 }, wind: { sway: 0.15, flutter: 0 },          // (thick stiff leaves: nearly still)
+    axes: [
+      { tag: 'base', len: 0.05, r0: 0.08, r1: 0.07, flare: 1, roots: 0, segs: 1, sides: 8, strength: 0.5, wander: 0, cap: 0.5 },
+      { tag: 'blade', on: 'base', n: 24, min: 6, t: [0.1, 1], surface: 0.55, azJitter: 0.4, el: [0.32, 0.62], elRamp: [0, 0.95, 1.2], len: [1.35, 1.6], lenRamp: [1, 0.62, 1.4], tube: false, segs: 4, strength: 0.12, sag: [0.03, 0.1], wander: 0.02, level: 1, at: 0, full: 0.6 },
+      { tag: 'pole', on: 'base', n: 1, t: [1, 1], el: [1.5, 1.56], len: [5.0, 6.2], r0: 0.07, r1: 0.022, segs: 6, sides: 7, strength: 0.4, wander: 0.025, level: 1, keep: true, at: 0.94, full: 0.98 },
+      { tag: 'arm', on: 'pole', n: [11, 15], t: [0.52, 0.96], el: [0.15, 0.45], len: [0.4, 0.65], lenRamp: [1, 0.45, 1], rOf: 0.45, r1: 0.012, segs: 3, sides: 4, strength: 0.55, wander: 0.05, level: 2, keep: true },
+    ],
+    foliage: [{ type: 'frond', on: 'blade', cell: 'agave', width: [0.55, 0.62], fold: 0.6, roll: 0.05 }],
+    flowers: { flower: 'agave', on: ['arm'], share: 1, from: 0.95 } },
+  // CREOSOTE BUSH: an open vase of many thin grey stems from the ground, forking near their ends, small dark olive leaves in
+  // sparse bunches at the twig ends with much air between (no dark layer behind them: the sky shows through), small yellow
+  // flowers scattered over it, then fuzzy white seed balls
+  { id: 'creosote', label: 'Creosote bush', family: 'Desert', height: 1.8, seedling: 0.1, vary: 0.15, noSeedLeaves: true, youngLeaves: 1, quality: { potato: 550, normal: 1340, gaming: 3200 },
+    crown: { c: [0, 1.15, 0], r: [0.95, 0.7, 0.95] },
+    wood: { bark: 'fibre', a: '#3a3630', b: '#7e786c' }, leaf: { a: '#646e3a', b: '#b0b676', c: '#5a564a' },
+    wind: { sway: 1, flutter: 0.45 },
+    axes: [
+      { tag: 'stem', n: 11, ring: 0.2, out: [0.45, 1.0], len: [1.15, 1.6], r0: [0.012, 0.018], r1: 0.005, segs: 4, sides: 4, strength: 0.08, wander: 0.12, level: 1, keep: true, at: 0, flare: 1.15 },
+      { tag: 'fork', on: 'stem', n: 4, even: true, t: [0.25, 1.0], spread: 0.6, lift: 0.6, len: [0.3, 0.5], rOf: 0.6, r1: 0.003, segs: 3, sides: 3, strength: 0.08, wander: 0.2, level: 2 },
+      { tag: 'twig', on: 'fork', n: 2, even: true, t: [0.4, 1.0], spread: 0.8, lift: 0.4, len: [0.12, 0.22], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.08, wander: 0.2, level: 3 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'fork', t: 0.5, prob: 0.5, s: 0.85 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.35, prob: 0.5, s: 0.8 }], apart: 0.13, r: [0.1, 0.15], count: 4, size: 0.26, spray: true, flat: 0.7, upBias: 0.5, cells: ['creosote'], backing: false }],
+    flowers: { flower: 'creosote', on: ['twig', 'fork'], share: 0.3, as: 'cloud', along: 2, gap: 0.2, count: 2, puff: 0.018, card: 0.032, from: 0.5, fruit: { a: '#cbc4b4', b: '#fbf9f4', card: 0.045, count: 2, cell: 'berries' } } },
+  // RABBITBRUSH: a rounded broom of many upright felted grey-green stems from the ground, thread-thin leaves, and in late
+  // season flat golden heads at every twig's end, so many the bush turns yellow (drawn by the cardful)
+  { id: 'rabbitbrush', label: 'Rabbitbrush', family: 'Desert', height: 1.1, seedling: 0.12, vary: 0.15, quality: { potato: 420, normal: 1340, gaming: 3200 },
+    crown: { c: [0, 0.58, 0], r: [0.6, 0.5, 0.6] },
+    wood: { bark: 'fibre', a: '#6e705e', b: '#b8bca4' }, leaf: { a: '#6e8060', b: '#c2ccaa', c: '#8a947a' }, youngLeaves: 1.1,
+    wind: { sway: 1, flutter: 0.45 },
+    axes: [
+      { tag: 'stem', n: 12, ring: 0.12, out: [0.45, 1.0], len: [0.58, 0.85], r0: [0.008, 0.012], r1: 0.004, segs: 4, sides: 4, strength: 0.14, wander: 0.08, level: 1, keep: true, at: 0, flare: 1.15 },
+      { tag: 'twig', on: 'stem', n: 3, even: true, t: [0.45, 1.0], spread: 0.4, lift: 0.8, len: [0.15, 0.28], rOf: 0.6, r1: 0.002, segs: 2, sides: 3, strength: 0.1, wander: 0.12, level: 2 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.6, prob: 0.7, s: 0.9 }, { tag: 'stem', t: 0.32, prob: 0.6, s: 0.8 }], apart: 0.08, r: [0.1, 0.14], count: 5, size: 0.22, spray: true, flat: 0.8, upBias: 0.8, cells: ['broom'], backCell: 'broom', backSize: 1.6, backAo: 0.45 }],
+    flowers: { flower: 'rabbitbrush', on: ['twig', 'stem'], share: 1, as: 'cloud', along: 2, gap: 0.2, count: 4, puff: 0.026, card: 0.04, from: 0.4, fruit: { a: '#bdb49a', b: '#f2ecd8', card: 0.06, count: 3, cell: 'corymb' } } },
 ];
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
 // Leaf colours measured against the reference photographs (kept outside the repository; reference/flora/MEASURES.md):
