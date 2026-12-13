@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { KINDS, GROUPS, SHARED_CLIPS, CLIP_NAMES, allModels } from '../kinds.js';
+import { KINDS, GROUPS, SHARED_CLIPS, CLIP_NAMES, SWIM_CLIPS, allModels } from '../kinds.js';
 
 const here = (p) => new URL('../' + p, import.meta.url);
 const INFO = JSON.parse(readFileSync(here('models.json'), 'utf8'));
@@ -40,8 +40,9 @@ test('every listed model is in models.json, is a GLB, and has the clips models.j
 });
 
 test('every model has the shared clips (22; a plant eater 21, no Stalk), except the ones named', () => {
-  const short = {};
+  const short = {}, swim = new Set(allModels().filter((m) => m.swim).map((m) => m.file));
   for (const f of Object.keys(INFO)) {
+    if (swim.has(f)) continue;   // (the swimmers have their own clips: the next test)
     const names = INFO[f].clips.map((c) => c[0]), missing = SHARED_CLIPS.filter((c) => !names.includes(c));
     if (missing.length === 0) continue;
     if (missing.length === 1 && missing[0] === 'Stalk') { assert.equal(names.length, 21, f); continue; }
@@ -49,6 +50,17 @@ test('every model has the shared clips (22; a plant eater 21, no Stalk), except 
   }
   assert.deepEqual(short, SHORT);
   for (const f of Object.keys(INFO)) for (const [n, t] of INFO[f].clips) { assert.ok(CLIP_NAMES[n], f + ': clip ' + n + ' has a plain name'); assert.ok(t > 0, f + ' ' + n + ' has a length'); }
+});
+
+test('the swimmers have their own clips (the shark no Surface), their body depth, and where their clips take them', () => {
+  const sw = allModels().filter((m) => m.swim);
+  assert.equal(sw.length, 4);
+  for (const m of sw) {
+    const I = INFO[m.file], names = I.clips.map((c) => c[0]), want = SWIM_CLIPS.filter((c) => !(m.file === 'Cretoxyrhina' && c === 'Surface'));
+    assert.deepEqual([...names].sort(), [...want].sort(), m.file + ' clips');
+    assert.ok(I.swim && I.swim.depth > 0.05 && I.swim.depth < 0.5, m.file + ' body depth measured');
+    assert.ok(I.swim.water > I.box[4] * 0.5 && I.swim.sink > 0, m.file + ' water line and sinking depth');
+  }
 });
 
 test('every dinosaur and prehistoric animal, no pets or today\'s animals; each kind a picture, a size and a group', () => {

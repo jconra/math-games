@@ -10,6 +10,8 @@
 //   every model is downloaded only when it is shown; the shrunk copies (models/, meshopt) are read by three's own meshopt
 //   decoder (meshopt_decoder.module.js, three r0.158's, kept here); the Dino Lab's sixteen are used from labs/dino/models/
 //   the camera: orbit.js (the labs' camera, copied unchanged): orbit by default, fly beside it
+//   the swimmers: shown in water, a see-through surface above and the sea floor below (a person standing on it); each
+//     hangs where its Surface clip just reaches the top, and none sinks through the floor as it dies
 //   the windows: the labs' movable windows (windows.js, as the Real-time lab and the Dino Lab have them): Animal, Clips,
 //     Line-up, View
 import * as THREE from 'three';
@@ -19,20 +21,22 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 import { makeMenus } from '../ecosystem-rt/windows.js?v=10';
 import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=10';
 import { makeCamera } from './orbit.js?v=1';
-import { KINDS, GROUPS, CLIP_NAMES, SHARED_CLIPS, allModels } from './kinds.js?v=3';
-import { SIZES, scaleFor } from './sizes.js?v=1';
+import { KINDS, GROUPS, CLIP_NAMES, SHARED_CLIPS, SWIM_CLIPS, SWIM_NAMES, allModels } from './kinds.js?v=4';
+import { SIZES, scaleFor } from './sizes.js?v=2';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
 const TILES = Q.get('tiles') === '1';   // (the rig that makes the gallery's pictures: no windows, no gallery)
 const canvas = document.getElementById('c'), statusEl = document.getElementById('status'), galleryEl = document.getElementById('gallery');
 const say = (t) => { statusEl.textContent = t; };
-const INFO = await (await fetch(new URL('models.json?v=2', import.meta.url))).json();
+const INFO = await (await fetch(new URL('models.json?v=3', import.meta.url))).json();
 const FILES = new Map(allModels().map((m) => [m.file, m]));
 const KIND = new Map(KINDS.map((k) => [k.id, k]));
 const groupName = (g) => (GROUPS.find((x) => x[0] === g) || [g, g])[1];
 const mb = (b) => (b / 1e6).toFixed(b < 1e6 ? 2 : 1) + ' MB';
 const m1 = (v) => (v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, '') + ' m';
+const clipName = (n, swim) => (swim && SWIM_NAMES[n]) || CLIP_NAMES[n] || [n, ''];
+const isSwim = (file) => !!(FILES.get(file) && FILES.get(file).swim);
 const sizeWords = (how) => (how === 'span' ? 'wingtip to wingtip' : how === 'tall' ? 'to its head, standing' : 'nose to tail');
 
 // ---- the renderer (three r0.158, as the Dino Lab; WebGL2, else WebGL1, else a plain message) ----
@@ -70,6 +74,30 @@ const groundTex = (() => {
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const plainGround = new THREE.MeshStandardMaterial({ color: 0xbfae8f, roughness: 0.95 });
+
+// ---- the water, where swimmers are shown: a see-through surface above them, the sea floor's colour under them ----
+// (a region: the whole view for one swimmer, the swimmers' row in the line-up; a person stands on the floor)
+const water = new THREE.Group(); water.visible = false; scene.add(water);
+const seaFloor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x6f8f8a, roughness: 1 }));
+seaFloor.rotation.x = -Math.PI / 2; seaFloor.position.y = 0.01; seaFloor.receiveShadow = true;
+const surfaceMat = new THREE.MeshStandardMaterial({ color: 0x4f93b8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+const seaTop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), surfaceMat); seaTop.rotation.x = -Math.PI / 2; seaTop.renderOrder = 2;
+const sideMat = new THREE.MeshBasicMaterial({ color: 0x3f7fa3, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false });
+const seaBox = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), sideMat); seaBox.renderOrder = 1;
+water.add(seaFloor, seaTop, seaBox);
+function showWater(on, cx = 0, cz = 0, w = 1, d = 1, top = 1) {
+  water.visible = on; if (!on) return;
+  seaFloor.position.set(cx, 0.01, cz); seaFloor.scale.set(w, d, 1);
+  seaTop.position.set(cx, top, cz); seaTop.scale.set(w, d, 1);
+  seaBox.position.set(cx, top / 2, cz); seaBox.scale.set(w, top, d);
+}
+// where a swimmer hangs: its Surface clip's water line (models.json water, in its units) just reaches the top, and as it
+// dies it sinks no lower than half a metre over the floor. depth(A): how far its rest is under the top.
+const swimOf = (file) => INFO[file] && INFO[file].swim;
+function swimNeeds(file, s) {   // [the lift over the floor it needs, the water line over its rest] in metres
+  const W = swimOf(file); if (!W) return [0, 0];
+  return [(W.sink || 0) * s + 0.5, W.water * s];
+}
 
 // ---- a person, 1.75 m tall, for scale (simple shapes: the shared labs take nothing from either game) ----
 function makePerson() {
@@ -136,7 +164,7 @@ function scaleOf(file, box) {
   const F = FILES.get(file), [fig, how] = F.size, s = box.getSize(new THREE.Vector3()), I = INFO[file];
   // (a version measured another way than its kind (the flying Quetzalcoatlus, the standing Archaeopteryx) has its own figure)
   const r = { ...SIZES[F.kind] }; if (how === 'span') r.span = fig; else if (how === 'len') r.len = fig;
-  return scaleFor({ len: s.z, span: s.x, tall: s.y, hip: I.hip, head: I.head }, r, how);
+  return scaleFor({ len: s.z, span: s.x, tall: s.y, hip: I.hip, head: I.head, depth: I.swim ? I.swim.depth * s.z : 0 }, r, how);
 }
 // one animal: the model's copy, set on the ground at its real size, centred, with its own mixer
 class Animal {
@@ -209,17 +237,19 @@ builders.animal = (body) => {
     const R = SIZES[K.id] || {};
     dd(facts, how === 'span' ? 'Wings' : how === 'tall' ? 'Standing' : 'Length', m1(m) + ' ' + sizeWords(how) + (K.baby ? ' (' + (R.young && R.young !== 'picked' ? R.young : 'a young one; size picked') + ')' : ''), R.src ? 'Where the figure is from: ' + R.src + '.' : '');
     if (R.hip && how === 'len') dd(facts, 'Hip height', m1(R.hip) + ' (the real animal)', 'How high its hips were, standing.' + (R.src ? ' From: ' + R.src + '.' : ''));
+    if (R.depth) dd(facts, 'Body depth', m1(R.depth) + ' back to belly (the real animal, worked out)', 'How deep its body was, back to belly, fins and flippers left out. No one has published this: it is worked out from the animal\'s shape (' + R.src + '). A swimmer is grown by the middle way between making its length right and making its body depth right.');
     if (R.head && how === 'len') dd(facts, 'Head height', m1(R.head) + ' (the real animal)', 'How high its head was, standing as it usually did. The model is drawn chunkier than the real animal, so it is grown by its heights: the middle way between making its hips right and making its head right. Its length is what its shape then gives: the bar and pole round it show what the model comes to.');
     if (A) {
-      if (how !== 'len' || Math.abs(A.len / m - 1) > 0.05) dd(facts, how === 'len' ? 'As drawn' : 'Length', m1(A.len) + ' nose to tail, as it stands', 'Front to back as the model stands.' + (how === 'len' && A.len < m * 0.9 ? ' Shorter than the real animal: the model is chunkier than it was (a shorter tail, a bigger head), and it is grown so its hips and head stand as high as the real animal\'s.' : ''));
-      dd(facts, 'Height', m1(A.tall) + ' as it stands in the model', 'From the ground to its highest point (head, back, crest or wing tip) in the model\'s own standing pose.');
+      if (how !== 'len' || Math.abs(A.len / m - 1) > 0.05) dd(facts, how === 'len' ? 'As drawn' : 'Length', m1(A.len) + ' nose to tail, as it stands', 'Front to back as the model stands.' + (how === 'len' && A.len < m * 0.9 ? (swimOf(view.file) ? ' Shorter than the real animal: the model is deeper-bodied than it was, and it is grown by the middle way between its length and its body depth.' : ' Shorter than the real animal: the model is chunkier than it was (a shorter tail, a bigger head), and it is grown so its hips and head stand as high as the real animal\'s.') : ''));
+      if (swimOf(view.file)) dd(facts, 'Height', m1(A.tall) + ' as it swims, fins and flippers too', 'From the lowest flipper tip to the top of its back or fin in the model\'s resting pose. It hangs in the water so its Surface clip just reaches the top and it never sinks through the floor as it dies.');
+      else dd(facts, 'Height', m1(A.tall) + ' as it stands in the model', 'From the ground to its highest point (head, back, crest or wing tip) in the model\'s own standing pose.');
       dd(facts, 'Beside a person', (A.len / 1.75 >= 1 ? (A.len / 1.75).toFixed(1) + ' people long' : Math.round(A.len / 1.75 * 100) + '% of a person\'s height long') + ', ' + (A.tall / 1.75 >= 1 ? (A.tall / 1.75).toFixed(1) + ' people tall' : Math.round(A.tall / 1.75 * 100) + '% of a person\'s height tall'), 'Against a person 1.75 m tall.');
     } else dd(facts, 'Height', 'loading…');
     ff.replaceChildren();
     dd(ff, 'Triangles', I.tris.toLocaleString('en'));
     dd(ff, 'File size', mb(I.bytes) + (I.where.startsWith('../dino/') ? ' (the Dino Lab\'s own copy, as rigged)' : ' (shrunk from ' + mb(I.orig) + ', the same to the eye)'), 'Shrunk: the shape and animation numbers packed tighter (meshopt) and still clip keys dropped; the picture on the skin is kept as it was.');
     const names = I.clips.map((c) => c[0]), missing = SHARED_CLIPS.filter((c) => !names.includes(c));
-    dd(ff, 'Clips', names.length + (missing.length === 0 ? ': all 22' : missing.length === 1 && missing[0] === 'Stalk' ? ': all 21 a plant eater has (Stalk is for meat eaters)' : names.includes('Fly') ? ': a flyer\'s own' : ': ' + missing.length + ' of the shared 22 missing'));
+    dd(ff, 'Clips', names.length + (missing.length === 0 ? ': all 22' : missing.length === 1 && missing[0] === 'Stalk' ? ': all 21 a plant eater has (Stalk is for meat eaters)' : names.includes('Swim') ? ': a swimmer\'s own' : names.includes('Fly') ? ': a flyer\'s own' : ': ' + missing.length + ' of the shared 22 missing'));
     dd(ff, 'File', view.file + '.glb', 'Where it came from: ' + I.src);
   };
 };
@@ -237,11 +267,12 @@ builders.clips = (body) => {
   body.append(list, play);
   const sync = () => { pause.textContent = view.paused ? 'Play' : 'Pause'; pause.classList.toggle('on', view.paused); loopC.classList.toggle('on', view.loop); spSync(); };
   refreshers.clips = () => {
-    const names = view.mode === 'lineup' || !view.file ? SHARED_CLIPS.slice() : INFO[view.file].clips.map((c) => c[0]), order = [...SHARED_CLIPS.filter((c) => names.includes(c)), ...names.filter((c) => !SHARED_CLIPS.includes(c))];
-    clipChips = order.map((n) => { const [p, d] = CLIP_NAMES[n] || [n, '']; const f = view.mode === 'lineup' || !view.file ? null : INFO[view.file].clips.find((c) => c[0] === n), len = f ? f[1] : null; const c = chip(p, d + (d ? '. ' : '') + (len != null ? len.toFixed(1) + ' s long.' : 'Every animal in the line-up that has it.'), () => pickClip(n)); c.dataset.clip = n; return c; });
+    const lu = view.mode === 'lineup' || !view.file, sw = lu ? view.group === 'swim' : isSwim(view.file), base = sw ? SWIM_CLIPS : SHARED_CLIPS;
+    const names = lu ? base.slice() : INFO[view.file].clips.map((c) => c[0]), order = [...base.filter((c) => names.includes(c)), ...names.filter((c) => !base.includes(c))];
+    clipChips = order.map((n) => { const [p, d] = clipName(n, sw); const f = view.mode === 'lineup' || !view.file ? null : INFO[view.file].clips.find((c) => c[0] === n), len = f ? f[1] : null; const c = chip(p, d + (d ? '. ' : '') + (len != null ? len.toFixed(1) + ' s long.' : 'Every animal in the line-up that has it.'), () => pickClip(n)); c.dataset.clip = n; return c; });
     lrow.replaceChildren(...clipChips); markClip(); sync();
   };
-  refreshers.clipsTime = () => { const a = shown.animal && shown.animal.cur; if (!a) { tnow.textContent = '–'; return; } const d = a.getClip().duration; tnow.textContent = (CLIP_NAMES[a.getClip().name] || [a.getClip().name])[0] + ': ' + (a.time % (d + 1e-6)).toFixed(1) + ' of ' + d.toFixed(1) + ' s'; };
+  refreshers.clipsTime = () => { const a = shown.animal && shown.animal.cur; if (!a) { tnow.textContent = '–'; return; } const d = a.getClip().duration; tnow.textContent = clipName(a.getClip().name, isSwim(view.file))[0] + ': ' + (a.time % (d + 1e-6)).toFixed(1) + ' of ' + d.toFixed(1) + ' s'; };
 };
 const markClip = () => { for (const c of clipChips) c.classList.toggle('on', c.dataset.clip === view.clip); };
 function pickClip(n) {
@@ -251,8 +282,9 @@ function pickClip(n) {
 }
 // (the line-up plays the picked clip too, each animal from its own start point at its own pace, so none are ever in step;
 // one without that clip keeps to its idle)
+const idleOf = (M) => (M.clips.has('Swim') ? 'Swim' : 'Idle');   // (a swimmer without the picked clip swims; a land animal stands)
 function playLineup() {
-  for (const it of lineup.items) if (it.A) it.A.play(it.A.M.clips.has(view.clip) ? view.clip : 'Idle', { at: Math.random(), pace: it.pace || (it.pace = 0.9 + Math.random() * 0.2), loop: view.loop });
+  for (const it of lineup.items) if (it.A) it.A.play(it.A.M.clips.has(view.clip) ? view.clip : idleOf(it.A.M), { at: Math.random(), pace: it.pace || (it.pace = 0.9 + Math.random() * 0.2), loop: view.loop });
 }
 // THE LINE-UP
 builders.lineup = (body) => {
@@ -312,14 +344,16 @@ const C = TILES ? null : makeCamera({
 });
 
 // ---- ONE ANIMAL ----
-function clearOne() { if (shown.animal) shown.animal.dispose(); shown.animal = null; if (shown.person) shown.person.removeFromParent(); if (shown.measures) shown.measures.removeFromParent(); shown.person = shown.measures = null; dropLabels(shown.labels); }
+function clearOne() { if (shown.animal) shown.animal.dispose(); shown.animal = null; shown.water = null; if (shown.person) shown.person.removeFromParent(); if (shown.measures) shown.measures.removeFromParent(); shown.person = shown.measures = null; dropLabels(shown.labels); }
 async function showOne(kind, file, { frame = true } = {}) {
   view.kind = kind; view.file = file || KIND.get(kind).file;
   const me = ++shown.token; say('Bringing in ' + KIND.get(kind).name + ' (' + mb(INFO[view.file].bytes) + ')…'); refreshOpen();
   const M = await load(view.file); if (me !== shown.token || view.mode !== 'one') return;
   clearOne();
   const A = new Animal(M, view.file); shown.animal = A; scene.add(A.pivot);
-  if (!M.clips.has(view.clip)) view.clip = M.clips.has('Idle') ? 'Idle' : [...M.clips.keys()][0];
+  // (a swimmer hangs in the water: lifted so it never sinks through the floor, the surface where its Surface clip reaches)
+  const [lift, wline] = swimNeeds(view.file, A.s), swim = !!swimOf(view.file); A.lift = lift; A.pivot.position.y = lift;
+  if (!M.clips.has(view.clip)) view.clip = M.clips.has(swim ? 'Swim' : 'Idle') ? (swim ? 'Swim' : 'Idle') : [...M.clips.keys()][0];
   A.play(view.clip, { loop: view.loop, fade: 0 });
   // the person beside it, the measures along its near side
   const hw = A.wide / 2, k = Math.max(A.len, A.wide, A.tall), w = Math.max(0.006, k * 0.004);
@@ -338,21 +372,23 @@ async function showOne(kind, file, { frame = true } = {}) {
   shown.labels.add(label(m1(A.tall) + ' tall', 'measure', new THREE.Vector3(0, A.tall + w * 3, zb), 'Its height as it stands in the model: the pole behind it.'));
   shown.labels.add(label('1.75 m person', 'person', new THREE.Vector3(P.position.x, 1.85, P.position.z), '', 900));
   scene.add(g); shown.measures = g;
-  applyView(); sunOver(0, 0, Math.max(3, k * 0.8));
+  if (swim) { g.position.y = lift; for (const L of shown.labels) if (L.e.classList.contains('measure')) L.pos.y += lift; }
+  const top = lift + wline - A.box.min.y * A.s; shown.water = [swim, 0, 0, Math.max(40, k * 6), Math.max(40, k * 6), top]; showWater(...shown.water);
+  applyView(); sunOver(0, 0, Math.max(3, k * 0.8, swim ? top * 0.7 : 0));
   if (frame) frameOne();
   status(); refreshOpen();
 }
 function frameOne() {
   const A = shown.animal; if (!A) return; measureShift(); const free = 1 - 2 * shift.want / innerWidth, k = Math.max(A.len, A.wide, A.tall * 1.3, 0.6), t = Math.tan(camera.fov * Math.PI / 360),
     d = Math.max(k * 1.2 + 0.5, (Math.max(A.len, A.wide) * 0.62 + 0.9) / (t * camera.aspect), A.tall * 0.8 / t) / Math.max(0.55, Math.min(1, free * 1.25));
-  reach = d; C && C.lookFrom([d * 0.72, A.tall * 0.55 + d * 0.32, d * 0.82], [A.wide * 0.25, A.tall * 0.42, 0]);
+  const y = A.lift || 0; reach = d; C && C.lookFrom([d * 0.72, y + A.tall * 0.55 + d * 0.32, d * 0.82], [A.wide * 0.25, y + A.tall * 0.42, 0]);
 }
 function step(dir) { const i = KINDS.findIndex((k) => k.id === view.kind), K = KINDS[(i + dir + KINDS.length) % KINDS.length]; showOne(K.id, K.file); }
 
 // ---- THE LINE-UP: rows by group (the smallest at the front), each row the smallest on the left; all at their real sizes ----
 scene.add(lineup.root);
 function rowsFor(g) {
-  const order = ['baby', 'small', 'armour', 'plant', 'meat', 'longneck'];
+  const order = ['baby', 'small', 'armour', 'plant', 'meat', 'longneck', 'swim'];
   const by = (gid) => KINDS.filter((k) => k.group === gid).sort((a, b) => a.size[0] - b.size[0]);
   return g === 'all' ? order.map((gid) => [gid, by(gid)]) : [[g, by(g)]];
 }
@@ -360,13 +396,17 @@ function rowsFor(g) {
 function layout(g) {
   const rows = rowsFor(g), spots = []; let z = 0;
   for (const [gid, kinds] of rows) {
-    const items = kinds.map((K) => { const box = boxOf(K.file, null), s = scaleOf(K.file, box), sz = box.getSize(new THREE.Vector3()).multiplyScalar(s); return { K, along: sz.z, deep: sz.x, tall: sz.y }; });
+    const items = kinds.map((K) => { const box = boxOf(K.file, null), s = scaleOf(K.file, box), sz = box.getSize(new THREE.Vector3()).multiplyScalar(s), [need, wl] = swimNeeds(K.file, s); return { K, along: sz.z, deep: sz.x, tall: sz.y, need, wl: wl - box.min.y * s }; });
     const deep = Math.max(...items.map((i) => i.deep)); z -= deep / 2;
+    // (swimmers: one water top for the row, high enough for each; each hangs so its Surface clip just reaches it)
+    const top = Math.max(0, ...items.map((i) => (i.wl ? i.need + i.wl : 0)));
+    for (const it of items) it.lift = it.wl ? top - it.wl : 0;
     // (each row centred, so the rows line up under one another; the person at the left end of each)
     const gapOf = (it) => 0.6 + Math.min(3, it.along * 0.12), long = items.reduce((t, it) => t + it.along + gapOf(it), 0);
     let x = -long / 2; const x0 = x;
     for (const it of items) { x += it.along / 2; spots.push({ ...it, x, z, gid }); x += it.along / 2 + gapOf(it); }
     spots.push({ person: true, x: x0 - 1.2, z, gid, end: x });
+    if (top > 0) spots.push({ water: true, x: (x0 - 2.5 + x) / 2, z, w: x - x0 + 6, d: deep + 4, top });
     z -= deep / 2 + 3;
   }
   return spots;
@@ -376,7 +416,9 @@ async function buildLineup() {
   if (lineup.group === view.group) { status(); return; }
   clearLineup(); lineup.group = view.group; const me = ++lineup.token;
   const spots = layout(view.group); lineup.box.makeEmpty();
+  lineup.water = null; showWater(false);
   for (const s of spots) {
+    if (s.water) { lineup.water = [true, s.x, s.z, s.w, s.d, s.top]; showWater(...lineup.water); lineup.box.expandByPoint(new THREE.Vector3(s.x, s.top, s.z)); continue; }
     if (s.person) {
       const P = makePerson(); P.position.set(s.x, 0, s.z); P.rotation.y = 0.5; P.visible = view.person; lineup.root.add(P); lineup.people.push(P);
       lineup.labels.add(label(groupName(s.gid), 'person', new THREE.Vector3(s.x, 2.1, s.z), GROUPS.find((x) => x[0] === s.gid)[2] + ' With a person 1.75 m tall.', 900));
@@ -384,8 +426,8 @@ async function buildLineup() {
       continue;
     }
     const it = { ...s, A: null }; lineup.items.push(it);
-    const L = label(s.K.name, '', new THREE.Vector3(s.x, s.tall + 0.15, s.z), s.K.about + ' ' + m1(s.K.size[0]) + ' ' + sizeWords(s.K.size[1]) + '.', s.tall); L.e.hidden = !view.names; lineup.labels.add(L);
-    lineup.box.expandByPoint(new THREE.Vector3(s.x, s.tall, s.z - s.deep / 2)); lineup.box.expandByPoint(new THREE.Vector3(s.x, 0, s.z + s.deep / 2));
+    const L = label(s.K.name, '', new THREE.Vector3(s.x, s.lift + s.tall + 0.15, s.z), s.K.about + ' ' + m1(s.K.size[0]) + ' ' + sizeWords(s.K.size[1]) + '.', s.tall); L.e.hidden = !view.names; lineup.labels.add(L);
+    lineup.box.expandByPoint(new THREE.Vector3(s.x, s.lift + s.tall, s.z - s.deep / 2)); lineup.box.expandByPoint(new THREE.Vector3(s.x, 0, s.z + s.deep / 2));
   }
   const c = lineup.box.getCenter(new THREE.Vector3()), r = lineup.box.getSize(new THREE.Vector3()).length() / 2;
   sunOver(c.x, c.z, Math.max(5, r)); frameLineup();
@@ -395,9 +437,9 @@ async function buildLineup() {
     while (next < n) {
       const it = lineup.items[next++];
       const M = await load(it.K.file); if (me !== lineup.token) return;
-      const A = new Animal(M, it.K.file); A.pivot.rotation.y = Math.PI / 2; A.pivot.position.set(it.x, 0, it.z); lineup.root.add(A.pivot); it.A = A;
+      const A = new Animal(M, it.K.file); A.pivot.rotation.y = Math.PI / 2; A.pivot.position.set(it.x, it.lift, it.z); A.lift = it.lift; lineup.root.add(A.pivot); it.A = A;
       // (never in step: its own start point in the clip and its own pace)
-      it.pace = 0.9 + Math.random() * 0.2; A.play(view.clip && M.clips.has(view.clip) ? view.clip : 'Idle', { fade: 0, at: Math.random(), pace: it.pace, loop: view.loop });
+      it.pace = 0.9 + Math.random() * 0.2; A.play(view.clip && M.clips.has(view.clip) ? view.clip : idleOf(M), { fade: 0, at: Math.random(), pace: it.pace, loop: view.loop });
       got++; if (view.mode === 'lineup') say('Line-up: ' + (view.group === 'all' ? 'every animal' : groupName(view.group).toLowerCase()) + ', ' + got + ' of ' + n + ' here' + (got < n ? '…' : ''));
     }
   };
@@ -433,6 +475,7 @@ function buildGallery() {
 // ---- switching ----
 function setMode(m, rebuild = false) {
   view.mode = m;
+  if (m === 'one') showWater(...(shown.water || [false])); else if (m === 'lineup') showWater(...(lineup.water || [false])); else showWater(false);
   for (const [id, c] of modeChips) c.classList.toggle('on', id === m);
   galleryEl.hidden = m !== 'gallery'; document.body.classList.toggle('in-gallery', m === 'gallery');
   if (m === 'one') { lineup.root.visible = false; for (const L of lineup.labels) L.e.style.visibility = 'hidden'; for (const L of shown.labels) L.e.style.visibility = '';
@@ -444,7 +487,7 @@ function setMode(m, rebuild = false) {
 }
 function status() {
   if (view.mode === 'gallery') say('Pick an animal, or Line-up to see them side by side.');
-  else if (view.mode === 'one') { const A = shown.animal, K = KIND.get(view.kind); say(A ? K.name + ': ' + m1(A.len) + ' long, ' + m1(A.tall) + ' tall · ' + (CLIP_NAMES[view.clip] || [view.clip])[0] : 'Bringing in ' + K.name + '…'); }
+  else if (view.mode === 'one') { const A = shown.animal, K = KIND.get(view.kind); say(A ? K.name + ': ' + m1(A.len) + ' long, ' + m1(A.tall) + ' tall · ' + clipName(view.clip, isSwim(view.file))[0] : 'Bringing in ' + K.name + '…'); }
   else say('Line-up: ' + (view.group === 'all' ? 'every animal' : groupName(view.group).toLowerCase()) + ' at real size, ' + lineup.items.filter((i) => i.A).length + ' of ' + lineup.items.length + ' here');
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -465,12 +508,12 @@ function frame() {
 window.DM = {
   view, INFO, KINDS, load, Animal, renderer, scene, camera,
   // a picture of one model alone on the ground, three-quarter from the front: the gallery's tile
-  async tile(file, { w = 480, h = 360, clip = 'Idle', t = 0.35, url = null, squares = false } = {}) {
+  async tile(file, { w = 480, h = 360, clip = 'Idle', t = 0.35, url = null, squares = false, zoom = 1 } = {}) {
     renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     const M = await load(file, url), A = new Animal(M, file); scene.add(A.pivot);
     const keep = ground.material; ground.material = squares ? groundMatSquares : plainGround;
     if (M.clips.has(clip)) { const a = A.play(clip, { fade: 0 }); a.time = t * a.getClip().duration; A.mixer.update(0); }
-    const k = Math.max(A.len, A.wide * 0.9), d = k * 0.66 + A.tall * 0.62;
+    const k = Math.max(A.len, A.wide * 0.9), d = (k * 0.66 + A.tall * 0.62) * zoom;
     camera.position.set(d * 0.62, A.tall * 0.5 + d * 0.42, d * 0.78); camera.lookAt(0, A.tall * 0.4, A.len * 0.03); camera.updateMatrixWorld();
     sunOver(0, 0, Math.max(A.len, A.wide, A.tall) * 0.8);
     renderer.render(scene, camera); const png = canvas.toDataURL('image/jpeg', 0.86);
