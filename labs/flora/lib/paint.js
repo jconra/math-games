@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=23';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=23';
+import { mulberry32 } from './rng.js?v=24';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=24';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -1508,9 +1508,9 @@ function bananaPaint(g, rand, w, h, low) {
   twig(g, [[W / 2, h], [W / 2, h * 0.06]], 9, 6, 0.42, 1);          // (the bunch's stalk)
   const tiers = low ? 5 : 7;
   for (let t = tiers - 1; t >= 0; t--) {
-    const y = h * (0.9 - t * 0.78 / tiers), spread = W * (0.95 - t * 0.05), m = low ? 6 : 9;
+    const y = h * (0.9 - t * 0.8 / tiers), spread = W * (0.95 - t * 0.09), m = low ? 6 : 9;
     for (let j = 0; j < m; j++) {
-      const f = (j + 0.5) / m, x0 = W / 2 + (f - 0.5) * spread * 0.5, dir = (f - 0.5) * 1.4, len = h * (0.16 + rand() * 0.03), lum = (j % 2 ? 0.5 : 0.58) + rand() * 0.08 - t * 0.012, yel = 0.45 + rand() * 0.2;
+      const f = (j + 0.5) / m, x0 = W / 2 + (f - 0.5) * spread * 0.5, dir = (f - 0.5) * 1.4, len = h * (0.11 + rand() * 0.02), lum = (j % 2 ? 0.5 : 0.58) + rand() * 0.08 - t * 0.012, yel = 0.45 + rand() * 0.2;
       const p0 = [x0, y], p2 = [x0 + Math.sin(dir) * len * 0.75, y + len * 0.85], p1 = [x0 + Math.sin(dir) * len * 0.6, y + len * 0.2];          // (out from the stalk, then curving toward the foot)
       const grad = g.createLinearGradient(p0[0] - 10, p0[1], p0[0] + 10, p0[1]); grad.addColorStop(0, enc(lum * 0.8, yel)); grad.addColorStop(0.5, enc(lum * 1.1, yel)); grad.addColorStop(1, enc(lum * 0.85, yel));
       g.fillStyle = grad; ribbon(g, bez(p0, p1, p2, 8), (s) => W * 0.045 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + s * 0.92)), 0.5) * (low ? 1.3 : 1));
@@ -1532,14 +1532,14 @@ function bananaPaint(g, rand, w, h, low) {
 }
 // a burst of stiff narrow spiky leaves from one point (bottom middle), back ones darker: a Joshua tree's leaf ball, a card at a time
 function spikesPaint(g, rand, w, h, low) {
-  const root = [w / 2, h * 0.99], n = low ? 14 : 30, items = [];
-  for (let i = 0; i < n; i++) items.push({ a: -Math.PI / 2 + ((i + rand()) / n - 0.5) * 2.5, l: h * (0.55 + rand() * 0.33), back: rand() });
+  const root = [w / 2, h * 0.99], n = low ? 12 : 24, items = [];
+  for (let i = 0; i < n; i++) items.push({ a: -Math.PI / 2 + ((i + rand()) / n - 0.5) * 2.5, l: h * (0.48 + rand() * 0.3), back: rand() });
   items.sort((p, q) => p.back - q.back);
   for (const it of items) {
-    const lum = 0.42 + 0.28 * it.back + rand() * 0.06, yel = 0.3 + rand() * 0.35, end = [root[0] + Math.cos(it.a) * it.l * 0.98, root[1] + Math.sin(it.a) * it.l], wd = (low ? 10 : 8) * (0.85 + rand() * 0.3);
+    const lum = 0.42 + 0.28 * it.back + rand() * 0.06, yel = 0.3 + rand() * 0.35, end = [root[0] + Math.cos(it.a) * it.l * 0.98, root[1] + Math.sin(it.a) * it.l], wd = (low ? 13 : 11) * (0.85 + rand() * 0.3);
     if (end[0] < 3 || end[0] > w - 3 || end[1] < 3) continue;
     const grad = g.createLinearGradient(root[0], root[1], end[0], end[1]); grad.addColorStop(0, enc(lum * 0.92, yel * 0.8)); grad.addColorStop(0.7, enc(lum, yel)); grad.addColorStop(1, enc(lum * 1.1, yel + 0.1));
-    g.fillStyle = grad; ribbon(g, [root, [(root[0] + end[0]) / 2, (root[1] + end[1]) / 2], end], (t) => wd * 0.5 * Math.pow(1 - t, 0.7) * Math.min(1, 0.15 + t * 3));
+    g.fillStyle = grad; ribbon(g, [root, [(root[0] + end[0]) / 2, (root[1] + end[1]) / 2], end], (t) => wd * 0.5 * Math.min(1, (1 - t) * 3) * Math.min(1, 0.25 + t * 3));          // (a stiff dagger: full width most of its length, then a short sharp point)
   }
 }
 const PAINTERS = {
