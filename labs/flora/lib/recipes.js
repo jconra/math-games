@@ -379,7 +379,7 @@ export const RECIPES = [
   { id: 'palm', label: 'Coconut palm', family: 'Palms, ferns and cycads', height: 9.5, quality: { normal: 673, gaming: 1607 }, nuts: { n: 8, r: 0.18, a: '#4e6a1c', b: '#a8a83a' }, seedling: 0.2, trunkLate: [0.3, 0.8],
     // a slender grey ringed trunk that leans and curves up, a swollen foot, a crown of long arching feather fronds
     wood: { bark: 'rings', a: '#8e7e68', b: '#bcad94', scaleA: '#4a3a28', scaleB: '#8a6d48', cut: '#a58a60', scaleBark: 'fibre' },
-    leaf: { a: '#2a5a20', b: '#7fae35', c: '#4a3a22', gloss: 0.4, through: 0.5 },
+    leaf: { a: '#2a5a20', b: '#7fae35', c: '#4a3a22', gloss: 0.4, through: 0.35 },
     light: { lump: 0.25, mix: 0.4, dark: 0.7 },
     wind: { sway: 1, flutter: 0.7 },
     axes: [
@@ -848,8 +848,8 @@ export const RECIPES = [
   // up in a season, so a young clump is a few short canes, not thin whips (girth 1)
   { id: 'bamboo', label: 'Bamboo', family: 'Palms, ferns and cycads', height: 10, floor: { cards: 0.07 }, quality: { potato: 680, normal: 2350, gaming: 5600 }, seedling: 0.08, vary: 0.12, noSeedLeaves: true, girth: 1, youngReach: 1, sprout: { col: 5, len: 0.12 },
     crown: { c: [0, 7, 0], r: [2.2, 3.2, 2.2] },
-    wood: { bark: 'stem', a: '#8ab854', b: '#5a5a32', keepYoung: true }, leaf: { a: '#6c9c40', b: '#cce47e', c: '#6a7a3a' },
-    light: { mix: 0.4, dark: 0.1 }, wind: { sway: 1, flutter: 0.8 },
+    wood: { bark: 'stem', a: '#6e9a44', b: '#5a5a32', keepYoung: true }, leaf: { a: '#264e1e', b: '#5a8634', c: '#5a6a32' },
+    light: { mix: 0.4, dark: 0.6 }, wind: { sway: 1, flutter: 0.8 },
     axes: [
       { tag: 'culm', n: [20, 24], ring: 1.1, out: [0.06, 0.24], len: [7.5, 10], r0: [0.035, 0.06], r1: 0.016, segs: 4, sides: 6, minSides: 3, strength: 0.0, wander: 0.015, sag: [0.09, 0.17], joints: 28, keep: true, level: 1, at: 0, full: 0.85 },
     ],
@@ -858,7 +858,7 @@ export const RECIPES = [
   // older lower ones torn into strips along their veins and the oldest hanging dead and brown; a grown plant hangs one stalk
   // from its crown with a bunch of green bananas and the dark purple bud at its end
   { id: 'banana', label: 'Banana', family: 'Palms, ferns and cycads', height: 5, quality: { potato: 300, normal: 620 }, seedling: 0.12, trunkLate: [0.2, 0.7], vary: 0.12, noSeedLeaves: true, girth: 1,
-    wood: { bark: 'stem', a: '#6e8e46', b: '#6a5434', keepYoung: true }, leaf: { a: '#3c6a2a', b: '#a6c45c', c: '#7a7a3a', gloss: 0.3, through: 0.6 },
+    wood: { bark: 'stem', a: '#526e36', b: '#6a5434', keepYoung: true }, leaf: { a: '#1c461c', b: '#4e7a2e', c: '#6a6a34', gloss: 0.3, through: 0.4 },
     light: { lump: 0.25, mix: 0.4, dark: 0.7 }, wind: { sway: 1, flutter: 0.9 },
     axes: [
       { tag: 'trunk', len: 2.9, youngLen: 0.15, r0: 0.3, r1: 0.2, flare: 1.3, flareH: 0.8, roots: 0, segs: 4, sides: 14, strength: 0.4, wander: 0.02, lean: [0, 0.06], cap: 0.5 },
@@ -881,8 +881,8 @@ export const RECIPES = [
   // spiny leaves; green in summer, dry straw-tan in autumn when it breaks off and rolls (the loose one, below)
   { id: 'tumbleweed', label: 'Tumbleweed', family: 'Desert', height: 0.75, quality: { potato: 550, normal: 1350, gaming: 3200 }, seedling: 0.1, vary: 0.15, noSeedLeaves: true,
     crown: { c: [0, 0.38, 0], r: [0.42, 0.38, 0.42] },
-    wood: { bark: 'fibre', a: '#6e7c44', b: '#aab26e', autumn: { a: '#9e8252', b: '#dcc08a' } }, leaf: { a: '#66903e', b: '#b6d476', c: '#6a5a3a', autumn: { a: '#9a7c4a', b: '#e2c48a', turn: 0.6 } },
-    light: { mix: 0.5, dark: 0.25, through: 0.6 }, wind: { sway: 0.5, flutter: 0.3 },
+    wood: { bark: 'fibre', a: '#566238', b: '#8a9458', autumn: { a: '#9e8252', b: '#dcc08a' } }, leaf: { a: '#36562a', b: '#68884a', c: '#6a5a3a', autumn: { a: '#9a7c4a', b: '#e2c48a', turn: 0.6 } },
+    light: { mix: 0.5, dark: 0.45, through: 0.4 }, wind: { sway: 0.5, flutter: 0.3 },
     axes: [
       { tag: 'main', len: 0.24, r0: 0.02, r1: 0.012, segs: 2, sides: 4, minSides: 3, strength: 0, wander: 0.05, flare: 1, roots: 0 },
       { tag: 'stem', on: 'main', n: 26, t: [0.55, 1], el: [-0.4, 1.3], len: [0.35, 0.39], rOf: 0.6, r1: 0.003, segs: 4, sides: 4, minSides: 3, strength: 0.12, wander: 0.15, level: 1, keep: true, at: 0 },
@@ -936,7 +936,7 @@ const DARKER = {
 for (const r of RECIPES) if (DARKER[r.id]) r.leaf = { ...r.leaf, ...DARKER[r.id], mute: 0 };
 // The coconut palm greener and yellower than its old measure (FLORA PALMS): that photograph was a dark palm under a grey sky;
 // held now against green, healthy coconut palms in sun (reference/flora/palm/), as the game's maker asked for green ones.
-const GREENER = { palm: { a: '#3a5a2c', b: '#a4b466' } };
+const GREENER = { palm: { a: '#22461c', b: '#5e8a34' } };          // (then darker again: the game's maker found it a glowing lime, 2026-12-13)
 for (const r of RECIPES) if (GREENER[r.id]) r.leaf = { ...r.leaf, ...GREENER[r.id], mute: 0 };
 export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 // AUTUMN (FLORA CONIFERS): a plant in its autumn, `season` 0 (summer) .. 1 (late autumn): its leaves turned toward its autumn
