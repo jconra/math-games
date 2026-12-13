@@ -738,7 +738,7 @@ export const RECIPES = [
     axes: [
       { tag: 'cane', n: [15, 20], ring: 0.3, out: [0.35, 0.8], len: [2.6, 4.4], r0: [0.03, 0.042], r1: 0.012, segs: 5, sides: 5, strength: 0.05, wander: 0.14, sag: [0.02, 0.12], flare: 1.25, flareH: 3, roots: 0, level: 1, keep: true, at: 0, full: 0.15 },
     ],
-    foliage: [{ type: 'strands', on: 'cane', cell: 'ocotillo', width: [0.22, 0.25], turn: 0.5, woody: false }],          // (woody: false: canes, not a tree's limbs, so it grows as before)
+    foliage: [{ type: 'strands', on: 'cane', cell: 'ocotillo', width: [0.32, 0.36], turn: 0.5, woody: false }],          // (woody: false: canes, not a tree's limbs, so it grows as before)
     flowers: { flower: 'ocotillo', on: ['cane'], share: 0.85, from: 0.5, as: 'head' } },
   // AGAVE (century plant): a wide rosette, twice as wide as tall, of thick blue-grey leaves, the outer ones spreading and
   // curving down, the inner ones upright; hooked brown teeth down both edges and a long dark spine at the tip (painted on

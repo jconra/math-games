@@ -1330,16 +1330,18 @@ function chollaJointPaint(g, rand, w, h, low) {
 // strand's top is where it starts), the cane down the middle. Painted in square units of the strip's width and squeezed
 // down the long way, as the strip is far longer than the picture is tall, so the leaves come out round on the plant.
 function ocotilloPaint(g, rand, w, h, low) {
-  const cx = w / 2, sq = 0.56, H = h / sq, cane = w * 0.13;          // (sq: the picture's height over the strip's length, in its width's units; cane: half the cane's width)
+  const cx = w / 2, sq = 0.56, H = h / sq, cane = w * 0.14;          // (sq: the picture's height over the strip's length, in its width's units; cane: half the cane's width)
   g.save(); g.scale(1, sq);
-  const y0 = H * 0.025, y1 = H * 0.93, step = low ? 14 : 7;
-  for (let y = y0; y < y1; y += step * (0.7 + rand() * 0.6)) {
-    const f = (y - y0) / (y1 - y0), n = (low ? 2 : 3) + Math.floor(rand() * (low ? 2 : 3)), small = 1 - 0.35 * smooth(0.8, 1, f) - 0.2 * (1 - smooth(0, 0.08, f));
+  const y0 = H * 0.03, y1 = H * 0.93, step = low ? 30 : 20;          // (a little bunch of leaves at each spine, with clear sky between: the cane shows through)
+  let side = rand() < 0.5 ? -1 : 1;
+  for (let y = y0; y < y1; y += step * (0.75 + rand() * 0.5)) {
+    const f = (y - y0) / (y1 - y0), small = 1 - 0.3 * smooth(0.82, 1, f) - 0.2 * (1 - smooth(0, 0.06, f)), n = 4 + Math.floor(rand() * 3), tone = rand();          // (each bunch its own green)
+    if (rand() < 0.7) side = -side;
+    const bx = cx + side * cane * (0.8 + 0.25 * rand()), by = y + (rand() - 0.5) * step * 0.3;          // (the bunch springs from the cane's side)
     for (let k = 0; k < n; k++) {
-      const side = rand() < 0.5 ? -1 : 1, a = Math.PI / 2 - side * (0.35 + rand() * 0.85), len = w * (0.11 + rand() * 0.11) * small * (low ? 1.2 : 1);          // (up the cane is down the picture: the leaves lean toward the tip)
-      const x = cx + side * cane * (0.4 + 0.6 * rand()), yy = y + (rand() - 0.5) * step * 0.5;          // (from the cane's sides, over its front a little)
-      if (x + Math.cos(a) * len < 3 || x + Math.cos(a) * len > w - 3) continue;
-      drawLeaf(g, rand, x, yy, a, len, len * 0.6, 'oval', 0.5 + rand() * 0.42, 0.25 + rand() * 0.6, low);
+      const a = Math.PI / 2 - side * (0.25 + (k + rand() * 0.6) / n * 1.15), len = w * (0.15 + rand() * 0.09) * small * (low ? 1.2 : 1);          // (fanned up and out toward the tip, which is down the picture)
+      if (bx + Math.cos(a) * len < 3 || bx + Math.cos(a) * len > w - 3) continue;
+      drawLeaf(g, rand, bx, by, a, len, len * 0.72, 'oval', 0.46 + 0.3 * tone + rand() * 0.18, 0.2 + 0.55 * tone + rand() * 0.2, low);
     }
   }
   g.restore();
