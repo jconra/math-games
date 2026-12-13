@@ -277,7 +277,7 @@ const reachOf = (recipe, g) => { const r0 = recipe.youngReach ?? (isWoody(recipe
 const tagsOf = (on) => (on == null ? [] : (Array.isArray(on) ? on : [on]).map((o) => (typeof o === 'string' ? o : o.tag)));
 function bareStalk(recipe, tag) {
   const fl = recipe.flowers; if (!fl || !tag || !tagsOf(fl.on).includes(tag)) return false;
-  return !(recipe.foliage || []).some((f) => tagsOf(f.on).includes(tag)) && !(recipe.axes || []).some((r) => r.on === tag && (recipe.foliage || []).some((f) => tagsOf(f.on).includes(r.tag)));
+  return !(recipe.foliage || []).some((f) => tagsOf(f.on).includes(tag)) && !(recipe.axes || []).some((r) => tagsOf(r.on).includes(tag) && (recipe.foliage || []).some((f) => tagsOf(f.on).includes(r.tag)));
 }
 // (a hanging strand, a weeping willow's: its swing keeps step with its neighbours on the same twig, give or take a little,
 // so a curtain swings together and never strand by strand: WILLOW)
@@ -302,7 +302,7 @@ function growAxes(recipe, seed, g) {
   const tags = new Map(), all = [], rel = sizeShare(recipe, g), thick = Math.pow(rel, girthOf(recipe) - 1), rMin = 0.0009 / rel, reach = reachOf(recipe, g);
   (recipe.axes || []).forEach((rule, ri) => {
     const level = rule.level ?? (rule.on ? 1 : 0), from = recipe.flowers ? recipe.flowers.from ?? 0.6 : 0, share = bareStalk(recipe, rule.tag) && g < 1 ? Math.min(present(rule, level, g), smooth(from, from + 0.12, g)) : present(rule, level, g), out = [];
-    const parents = rule.on ? (tags.get(rule.on) || []) : [null];
+    const parents = rule.on ? [].concat(rule.on).flatMap((o) => tags.get(o) || []) : [null];          // (on: a tag, or a list of them: side shoots on the limbs and on the leader alike, FLORA BROADLEAF 1)
     for (const P of parents) {
       const R0 = stream(hash(seed, 11, ri, P ? P.id : 0));
       const n = Math.round(rng(rule.n ?? 1, R0)), a0 = R0.range(0, TAU), per = rule.per || 1, groups = Math.ceil(n / per), turns = [];
@@ -474,7 +474,8 @@ const SPROUT_OF = { oak: [0, 0.09], oak2: [0, 0.09], beech: [1, 0.08], dense: [1
   spruce: 'spruceTop', spruce2: 'spruceTop', pine: 'pine', pine2: 'pine', ponderosa: 'ponderosa', scale: 'scale', sage: 'sage',
   needles: 'needles', needlesShort: 'needlesShort', larch: 'needlesShort', cypress: 'cypress', sequoia: 'sequoia', leafBough: [4, 0.07],          // (FLORA CONIFERS)
   creosote: 'creosote', broom: 'broom',          // (FLORA DESERT: a young creosote or rabbitbrush is a little tuft of its own twigs, never a broad first leaf)
-  spikes: 'spikes', tumble: 'tumble' };          // (FLORA PALMS: a young Joshua tree or dragon tree is a burst of its own stiff leaves, a young tumbleweed a little tangle)
+  spikes: 'spikes', tumble: 'tumble',
+  maple: [4, 0.09], japMaple: [4, 0.05], baobab: [1, 0.07], olive: [5, 0.05], acacia: [1, 0.035] };          // (FLORA BROADLEAF 1: a maple's first leaves toothed, an olive's narrow)          // (FLORA PALMS: a young Joshua tree or dragon tree is a burst of its own stiff leaves, a young tumbleweed a little tangle)
 export const SPROUT_UNTIL = [0.15, 0.55];          // (growth over which the first leaves give way to the clumps)
 function sproutOf(recipe) {
   if (!isWoody(recipe)) return null;
@@ -769,6 +770,16 @@ function tones(leaf, col) {
   const cl = (v) => clamp(Math.round(v), 0, 255), d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
   return [[cl((A[0] + d[0] * sh) * k), cl((A[1] + d[1] * sh) * k), cl((A[2] + d[2] * sh) * k)], [cl((B[0] + d[0] * sh) * k), cl((B[1] + d[1] * sh) * k), cl((B[2] + d[2] * sh) * k)], C];
 }
+// (AUTUMN MIXED, FLORA BROADLEAF 1: a leaf with `mixes` (inAutumn, a recipe's `autumn.mix`) gives each leaf mass one of its
+// colours, picked by where the mass stands, so the cards of one mass agree and the tree is patched red, orange and yellow
+// as a sugar maple is; the top and the outside a little more often the first (red), as in the sun)
+function mixedLeaf(L, at) {
+  if (!L || !L.mixes || !at) return L;
+  const h = Math.sin(at[0] * 12.9898 + at[1] * 78.233 + at[2] * 37.719) * 43758.5453, u = clamp(h - Math.floor(h) - 0.12 * Math.tanh(at[1] * 0.08 - 0.6), 0, 0.9999);
+  const W = L.mixes.reduce((s, m) => s + m[2], 0); let q = u * W;
+  for (const m of L.mixes) { if (q < m[2]) return { ...L, a: m[0], b: m[1] }; q -= m[2]; }
+  const m = L.mixes[L.mixes.length - 1]; return { ...L, a: m[0], b: m[1] };
+}
 const subRect = (rect, sub) => (sub ? [lerp(rect[0], rect[2], sub[0]), lerp(rect[1], rect[3], sub[1]), lerp(rect[0], rect[2], sub[2]), lerp(rect[1], rect[3], sub[3])] : rect);
 
 // (FLORA JOINS: the points a stem will be drawn through at this share of its pieces, as emitTube picks them, before its
@@ -835,13 +846,14 @@ function emitTube(geo, ax, sides, segShare, recipe) {
     const tt = length / total, ring = [], v = rule.plain ? 0.37 + tt * 0.012 : rule.joints ? (tt + 0.03 * Math.sin(tt * 11 + ax.phase * 20) + 0.014 * Math.sin(tt * 29 + ax.phase * 7)) * rule.joints / 8 : length / vSpan;          // (joints at uneven gaps)
     geo.bendS = geo.bend && !geo.counting && !geo.noBend ? paramOn(ax, pts0[i]).t : tt * tEnd; if (geo.bend && geo.bend.rings && !geo.counting && !geo.noBend) geo.bend.rings.push(geo.bendS);          // (how far along the stem a ring is, counted as a joint on it is, so the two agree)
     for (let k = 0; k <= around; k++) {
-      const ang = k / around * TAU, dir = flat ? norm(add(mul(frame, Math.cos(ang) * flat), mul(side, Math.sin(ang)))) : add(mul(frame, Math.cos(ang)), mul(side, Math.sin(ang))), at = flat ? add(mul(frame, Math.cos(ang)), mul(side, Math.sin(ang) * flat)) : dir;          // (flat: an ellipse, its normal square to its rim)
+      const ang = k / around * TAU + (rule.spin ? rule.spin * tt * TAU : 0), dir = flat ? norm(add(mul(frame, Math.cos(ang) * flat), mul(side, Math.sin(ang)))) : add(mul(frame, Math.cos(ang)), mul(side, Math.sin(ang))), at = flat ? add(mul(frame, Math.cos(ang)), mul(side, Math.sin(ang) * flat)) : dir;          // (flat: an ellipse, its normal square to its rim)
       const rj = ribs ? Math.sin(k * 12.9898 + ax.phase * 78.233) * 43758.5453 : 0; let r = rad[i] * (ribs ? 1 - (rule.ribDepth ?? 0.16) * (k % 2 ? 0 : 0.7 + 0.6 * (rj - Math.floor(rj))) : 1);          // (ribs of uneven depth)
       if (i < flareRings && roots && around >= 7) r *= 1 + [0.75, 0.34, 0.1][i] * Math.pow(Math.max(0, Math.cos(roots * 0.5 * (ang + ax.phase * TAU))), 3) * (0.6 + 0.4 * Math.sin(ang * 3.1 + ax.phase * 9));          // (root bumps)
       ring.push(geo.vert(mad(pts[i], at, r), dir, bI * 16 + k / around * wraps, v + (ribs ? 0.05 * Math.sin(k * 2.4 + ax.phase * 9) : 0), A, B, C, i < flareRings ? (rule.footShade || [0.5, 0.72, 0.9])[i] : 1, 0, 0, 0, ax.phase, 1, 2));          // (darker where it meets the soil)
     }
     rings.push(ring);
   }
+  // (spin: turns of the stem's ribs and bark about it from foot to top, a twisted olive trunk: FLORA BROADLEAF 1)
   for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < around; k++) { const a = rings[i][k], b = rings[i][k + 1], c = rings[i + 1][k], d = rings[i + 1][k + 1]; geo.tri(a, b, c, true); geo.tri(b, d, c, true); }
   geo.wood.set(ax, { pts, rad, ts, sides: around, ribs: !!ribs, bend: geo.bend && geo.bend.rings ? geo.bend : null });
   if (geo.joins) { const h = hostOf(ax); if (h) geo.joins.push({ kind: ax.tag === '_spur' ? 'stalk' : 'stem', tag: ax.tag, ax, host: h, foot: pts[0], own: rad[0] }); }
@@ -862,7 +874,7 @@ function emitTube(geo, ax, sides, segShare, recipe) {
 function emitCard(geo, card, crown, scale, cupped, uv, leaf) {
   const cm = geo.sk && geo.sk.centreOf && geo.sk.centreOf.get(card.of || card.clump), off = cm && cm.host && !geo.isMap ? shiftAt(geo, cm.host.ax, cm.host.t) : null;          // (not in the Map form: its cards stand for the crown, not for twigs, and its wood is a line or two)          // (a leaf mass grown along a stem rides on the stem as drawn: FLORA JOINS)
   const sn = geo.snap && geo.snap.get(card.of || card.clump), off2 = sn ? (off ? add(off, sn) : sn) : off;
-  const { r, u } = card, c = off2 ? add(card.c, off2) : card.c, w = card.w * scale, h = card.h * scale, r0 = uv[card.cell], rect = card.flip ? [r0[2], r0[1], r0[0], r0[3]] : r0, faceN = norm(cross(r, u)), L0 = card.leaf || leaf, [A, B, C] = tones(L0.fade ? fadeLeaf(L0, fadeY(c[1], fadeK(geo.sk))) : L0, card.col), ids = [];
+  const { r, u } = card, c = off2 ? add(card.c, off2) : card.c, w = card.w * scale, h = card.h * scale, r0 = uv[card.cell], rect = card.flip ? [r0[2], r0[1], r0[0], r0[3]] : r0, faceN = norm(cross(r, u)), L0 = mixedLeaf(card.leaf || leaf, card.clump || card.c), [A, B, C] = tones(L0.fade ? fadeLeaf(L0, fadeY(c[1], fadeK(geo.sk))) : L0, card.col), ids = [];
   const addV = (cx, cy, lift) => {
     const p = add(add(mad(c, r, cx * w * 0.5), mul(u, cy * h * 0.5)), mul(faceN, lift));
     const n = card.conifer ? norm([p[0] * 0.75 / (len([p[0], 0, p[2]]) || 1), 0.62, p[2] * 0.75 / (len([p[0], 0, p[2]]) || 1)]) : crownNormal(p, crown, card.clump, faceN, card.lump);
@@ -1203,6 +1215,7 @@ function emitAll(geo, sk, d, uv) {
     const masses = new Map();
     for (const c of F.cards) {
       if (c.order >= keepCards0 * 1.15 && c.order > 0.06 && c.order > from) continue; if (!c.blossom && inL < 1 && (c.phase * 7.3) % 1 > inL) continue;
+      if (!c.blossom && fallen(recipe, c.phase)) continue;          // (a fallen leaf is not drawn, so it holds no mass up: the few left late in the year are each held, FLORA BROADLEAF 1)
       const key = c.of || c.clump; if (!key) continue; const m = masses.get(key) || { c: key, key, reach: 0, host: (sk.centreOf.get(key) || {}).host || null }; m.reach = Math.max(m.reach, len(sub(c.c, key)) + 0.5 * Math.max(c.w, c.h) * (inBlossom || c.order <= 0.06 ? Math.min(1.12, gr) : gr)); masses.set(key, m);          // (as far as its cards reach as drawn; a tree in blossom's, a little short of it)
     }
     const M = [...masses.values()].filter((m) => m.host && m.host.ax.pts && m.host.ax.rule.tube !== false);
@@ -2144,7 +2157,7 @@ export function checkRecipe(recipe, cells = packCells().uv) {
   if (!Array.isArray(recipe.axes) && !Array.isArray(recipe.foliage)) bad.push('It has neither axes (stems) nor foliage.');
   for (const [i, a] of (recipe.axes || []).entries()) {
     if (!a.tag) bad.push('Axis ' + (i + 1) + ' has no tag (a name for what grows on it).');
-    if (a.on && !tags.has(a.on)) bad.push('Axis "' + a.tag + '" grows on "' + a.on + '", which is not an earlier axis.');
+    for (const o of a.on ? [].concat(a.on) : []) if (!tags.has(o)) bad.push('Axis "' + a.tag + '" grows on "' + o + '", which is not an earlier axis.');
     const bark = (a.wood && a.wood.bark) || (recipe.wood && recipe.wood.bark);
     if (a.tube !== false) { if (!bark) bad.push('Axis "' + a.tag + '" has no bark.'); else try { barkIndex(bark); } catch (e) { bad.push(e.message + '.'); } }
     tags.add(a.tag);

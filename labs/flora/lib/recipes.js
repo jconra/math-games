@@ -28,11 +28,11 @@ const TWIG = L(0.075, 0.05, 0.03, 2.2);
 // crown's outline is a dozen bulges with dark hollows between and the limbs show through the gaps.
 const oakLike = (o) => ({
   crown: { c: [0, o.cy, 0], r: o.r },
-  wood: { bark: 'oak', a: o.barkA || '#352b24', b: o.barkB || '#77675a' },
+  wood: { bark: o.bark || 'oak', a: o.barkA || '#352b24', b: o.barkB || '#77675a' },          // (bark: FLORA BROADLEAF 1, a beech's smooth)
   leaf: { a: o.a, b: o.b, c: TWIG, autumn: o.autumn },
   axes: [
     { tag: 'trunk', len: o.fork, r0: o.t0, r1: o.t1, flare: o.flare ?? 2.0, flareH: 3.4, segs: 4, strength: 0.4, wander: 0.05, lean: [0, 0.08], young: 0.5 },
-    { tag: 'limb', on: 'trunk', n: o.limbs, place: 'random', t: [0.75, 1], el: o.el, len: o.len, r0: o.t1 * 0.6, r1: 0.1, segs: 6, strength: o.up ?? 0.1, wander: o.crook ?? 0.3, level: 1, keep: true },
+    { tag: 'limb', on: 'trunk', n: o.limbs, place: 'random', t: [0.75, 1], el: o.el, len: o.len, r0: o.t1 * 0.6, r1: 0.1, segs: 6, strength: o.up ?? 0.1, wander: o.crook ?? 0.3, sag: o.sag ?? 0, level: 1, keep: true },          // (sag: limbs whose ends bow down, a beech's skirt: FLORA BROADLEAF 1)
     { tag: 'limb', on: 'trunk', n: o.risers ?? 3, place: 'random', t: [0.9, 1], el: o.riseEl || [0.8, 1.25], len: o.riseLen || [5.5, 7.5], r0: o.t1 * 0.6, r1: 0.09, segs: 6, strength: 0.15, wander: o.crook ?? 0.26, level: 1, keep: true },          // (and a few that go up, to carry the top of the crown)
     { tag: 'sub', on: 'limb', n: 5, even: true, t: [0.25, 1.0], spread: 0.95, lift: 0.3, len: o.sub || [2.0, 3.4], rOf: 0.6, r1: 0.035, segs: 4, strength: 0.15, wander: 0.28, level: 2 },
     { tag: 'twig', on: 'sub', n: 3, even: true, t: [0.3, 1.0], spread: 1.0, lift: 0.25, len: [0.9, 1.7], rOf: 0.55, r1: 0.012, segs: 2, strength: 0.15, wander: 0.2, level: 3 },
@@ -106,10 +106,12 @@ export const RECIPES = [
   { id: 'oak', label: 'English oak', family: 'Broadleaf trees', height: 12.6, from: 'The Golden Line',
     ...oakLike({ cy: 7.9, r: [6.85, 4.7, 6.6], fork: 2.8, t0: 0.38, t1: 0.32, flare: 2.2, limbs: 5, el: [0.08, 0.55], len: [4.8, 6.4], risers: 4, riseEl: [0.75, 1.05], riseLen: [5.0, 5.8], leader: 4.6, rk: 1.0, size: 0.9, cells: ['oak', 'oak', 'oak2'], inner: 'oakDense', barkA: '#40342d', barkB: '#9c8883',
       a: '#2a3a1e', b: '#5a7238', autumn: { a: L(0.14, 0.055, 0.007), b: L(0.37, 0.16, 0.018) } }) },
-  { id: 'beech', label: 'Beech', family: 'Broadleaf trees', height: 14.6, from: 'The Golden Line',
+  { id: 'beech', label: 'Beech', family: 'Broadleaf trees', height: 14.6, quality: { potato: 674, normal: 2834, gaming: 6742 }, floor: { cards: 0.03 }, from: 'The Golden Line',
     // (measured) a full dome a little taller than wide, down nearly to the ground; a smooth pale grey trunk; leaves in level layers
-    ...oakLike({ cy: 8.2, r: [6.3, 6.6, 6.3], fork: 2.0, t0: 0.33, t1: 0.29, flare: 1.8, limbs: 6, el: [0.2, 0.7], len: [5.0, 6.6], risers: 4, riseEl: [0.9, 1.15], riseLen: [7.4, 8.6], leader: 6.6, up: 0.14, crook: 0.2, rk: 1.0, size: 0.9, flat: 0.55,
-      cells: ['beech', 'beech', 'dense'], barkA: '#504f4c', barkB: '#787776', a: '#3c4a20', b: '#748438', autumn: { a: L(0.22, 0.115, 0.009), b: L(0.52, 0.28, 0.02) } }) },
+    // (FLORA BROADLEAF 1: told apart from the oak and the hazel: its smooth silver-grey bark, a lower fork and limbs bowing
+    // down so the dome skirts nearly to the ground; the oak is wide on crooked limbs over a bare trunk, the hazel a bush of stems)
+    ...oakLike({ cy: 7.6, r: [6.5, 7.2, 6.5], fork: 1.6, t0: 0.33, t1: 0.29, flare: 1.8, limbs: 6, el: [0.1, 0.6], len: [5.4, 7.0], sag: [0.08, 0.2], bark: 'smooth', risers: 4, riseEl: [0.9, 1.15], riseLen: [7.4, 8.6], leader: 6.6, up: 0.14, crook: 0.2, rk: 1.0, size: 0.9, flat: 0.55,
+      cells: ['beech', 'beech', 'dense'], barkA: '#66665f', barkB: '#a9a79f', a: '#3c4a20', b: '#748438', autumn: { a: L(0.22, 0.115, 0.009), b: L(0.52, 0.28, 0.02) } }) },
   { id: 'poplar', label: 'Lombardy poplar', family: 'Broadleaf trees', height: 19.5, from: 'The Golden Line',
     // (measured) a flame three times as tall as wide, widest a little over a quarter of the way up, leafy to the ground:
     // many limbs leave the trunk and turn straight up beside it, every one ending in upright sprays
@@ -159,14 +161,14 @@ export const RECIPES = [
       { type: 'clumps', twigWood: { bark: 'fibre', a: '#2b2a25', b: '#66645a' }, on: [{ tag: 'limb', t: 1 }, { tag: 'sub', t: 1, s: 0.9 }, { tag: 'trunk', t: 1 }], apart: 0.4,
         r: [0.42, 0.66], count: 7, byRadius: 0.55, size: 0.55, cells: ['round', 'round', 'poplar'], backSize: 1.5, backAo: 0.55 },
     ] },
-  { id: 'hazel', label: 'Hazel bush', family: 'Shrubs', height: 4.0, from: 'The Golden Line',
+  { id: 'hazel', label: 'Hazel bush', family: 'Shrubs', height: 4.0, quality: { potato: 428, normal: 1358, gaming: 3232 }, from: 'The Golden Line',
     // (measured) a round mass about as wide as tall, leafy nearly to the ground, on many stems that fan from one root and
     // fork inside the crown
     crown: { c: [0, 2.2, 0], r: [1.95, 1.9, 1.95] },
     wood: { bark: 'oak', a: '#2e2720', b: '#6c5d4c' },
     leaf: { a: '#324620', b: '#6e9040', c: TWIG },
     axes: [
-      { tag: 'stem', n: 9, ring: 0.28, out: [0.3, 0.85], len: [2.2, 3.3], r0: [0.04, 0.06], r1: 0.018, segs: 4, strength: 0.12, wander: 0.2, level: 1, keep: true, at: 0, flare: 1.3 },
+      { tag: 'stem', n: 9, ring: 0.32, out: [0.55, 1.15], len: [2.2, 3.4], r0: [0.035, 0.055], r1: 0.016, segs: 3, strength: 0.12, wander: 0.2, sag: [0.04, 0.12], level: 1, keep: true, at: 0, flare: 1.3 },          // (FLORA BROADLEAF 1: many straight stems fanning out wide from one root and arching over, a vase of a bush, never a little round tree on a trunk)
       { tag: 'fork', on: 'stem', n: 4, even: true, t: [0.3, 1.0], spread: 0.95, lift: 0.3, len: [0.7, 1.3], rOf: 0.6, r1: 0.008, segs: 3, strength: 0.1, wander: 0.22, level: 2 },
       { tag: 'twig', on: 'fork', n: 2, even: true, t: [0.4, 1.0], spread: 1.0, lift: 0.2, len: [0.35, 0.7], rOf: 0.6, r1: 0.004, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
     ],
@@ -623,7 +625,7 @@ export const RECIPES = [
   // ("the current model looks more irregular and curled, which could be good for certain types of trees (deciduous)"):
   // the same limbs, side branches and bursts of curled boughs, now of broad five-lobed leaves (a maple's), on a short broad
   // trunk; a rounded, uneven crown with sky through it, the limbs showing between the bursts
-  { id: 'roundCrown', label: 'Round-crowned tree (maple)', family: 'Broadleaf trees', height: 16, sprout: { col: 4, len: 0.07 }, quality: { potato: 560 },
+  { id: 'roundCrown', label: 'Round-crowned tree', family: 'Broadleaf trees', height: 16, sprout: { col: 4, len: 0.07 }, quality: { potato: 560 },
     crown: { c: [0, 9.0, 0], r: [8.0, 5.4, 8.0], outer: 0.45 },
     wood: { bark: 'oak', a: '#2a2622', b: '#6a625a' },
     leaf: { a: '#2a4c1e', b: '#80aa44', c: TWIG, autumn: { turn: 0.7, a: '#c88a12', b: '#ffdc48' } },
@@ -890,6 +892,98 @@ export const RECIPES = [
       { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.3, 1], spread: 1.2, lift: 0.1, len: [0.07, 0.12], rOf: 0.6, r1: 0.001, segs: 2, sides: 3, strength: 0.2, wander: 0.3, bare: true, level: 3 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'fork', t: 1 }, { tag: 'stem', t: 1 }], apart: 0.05, r: [0.06, 0.09], count: 1, size: 0.24, flat: 0.9, cells: ['tumble'], backing: false, leafTips: false }] },
+  // ---------------------------------------------------------------- FLORA BROADLEAF 1: the broadleaf trees from the Plant list
+  // Each held against photographs (reference/flora/<id>/, kept outside the repository) and kept apart from the oak, beech,
+  // birch, aspen, poplar, cherry, apple, magnolia, willow, cottonwood and round-crowned tree, the dragon's blood tree and
+  // the Joshua tree, and from each other (SM/FLORA_BROADLEAF1.md).
+  // SUGAR MAPLE: a tall straight grey trunk carrying a dense oval to round crown of big five-lobed leaves on upswept limbs,
+  // taller than wide (not the oak's wide crooked spread, nor the beech's dome to the ground); famous in autumn, red, orange and
+  // yellow together on one tree, mass by mass
+  { id: 'sugarMaple', label: 'Sugar maple', family: 'Broadleaf trees', height: 21, light: { mix: 0.45, dark: 0.3 }, quality: { potato: 680, normal: 2850, gaming: 6800 }, floor: { cards: 0.025 }, sprout: { col: 4, len: 0.09 },
+    ...oakLike({ cy: 12.2, r: [6.8, 8.6, 6.8], fork: 3.6, t0: 0.6, t1: 0.44, flare: 1.9, limbs: 8, el: [0.45, 0.9], len: [6.0, 7.6], risers: 4, riseEl: [1.0, 1.3], riseLen: [7.4, 9.0], leader: 9.0, up: 0.16, crook: 0.18, sub: [2.4, 3.6], rk: 1.3, size: 1.1, apart: 1.1,
+      cells: ['maple', 'maple'], inner: 'maple', barkA: '#4c443e', barkB: '#8c8074', a: '#5a8e3e', b: '#6c9842',
+      autumn: { turn: 0.65, a: '#d8701a', b: '#ffa834', mix: [['#cc3418', '#ff5a2c', 0.36], ['#d8701a', '#ffa834', 0.4], ['#d4aa2a', '#ffe258', 0.24]] } }) },
+  // JAPANESE MAPLE: a small tree on a short trunk dividing low into several sinuous stems, its branches spreading in level
+  // layers into a wide open dome, fine star leaves cut nearly to the middle; the red-leaved one (a purple-red all summer,
+  // scarlet in autumn) and the green one (gold and orange in autumn)
+  // (the red one lower and wider, its layers drooping at their ends, an umbrella; the green one taller, a vase of level layers)
+  ...[['japaneseMaple', 'Japanese maple (red)', { a: '#7e1c26', b: '#de4a48', c: '#4a2a22', autumn: { turn: 0.8, a: '#a8180e', b: '#ff5a2c' } }, { bark: 'smooth', a: '#4a3c38', b: '#7a6a62' },
+       { h: 4.2, crown: [0, 2.4, 0, 3.4, 1.9], trunk: 1.3, lead: 0.55, stemEl: [0.45, 0.85], stemLen: [2.4, 3.0], tierEl: [-0.35, 0.0], sag: [0.3, 0.5], count: 9, apart: 0.3, twigs: 6 }],          // (the red one: a dense dome of drooping layers down nearly to the ground)
+      ['japaneseMapleGreen', 'Japanese maple (green)', { a: '#5a8e3a', b: '#76983e', c: TWIG, autumn: { turn: 0.8, a: '#9a3a0a', b: '#ffa42a', mix: [['#9a3a0a', '#ffa42a', 0.5], ['#8a1a0c', '#f04a24', 0.25], ['#a07a12', '#f8cc3a', 0.25]] } }, { bark: 'smooth', a: '#4e4842', b: '#857c72' },
+       { h: 6.0, crown: [0, 3.5, 0, 3.0, 2.6], stemEl: [0.75, 1.15], stemLen: [3.2, 4.2], tierEl: [-0.05, 0.3], sag: [0.02, 0.1], count: 7, apart: 0.36, twigs: 6, trunk: 1.0, lead: 0.8 }]].map(([id, label, leaf, wood, v]) => (
+    { id, label, family: 'Broadleaf trees', height: v.h, girth: 1.8, youngReach: 0.6, sprout: { col: 4, len: 0.05 }, floor: { cards: 0.1 }, quality: { potato: 640, normal: 2400, gaming: 5600 },
+      crown: { c: v.crown.slice(0, 3), r: [v.crown[3], v.crown[4], v.crown[3]], outer: 0.75 }, wood, leaf, light: { mix: 0.45, dark: 0.2, through: 0.6 }, wind: { sway: 1, flutter: 1.1 },
+      axes: [
+        { tag: 'trunk', len: v.trunk, r0: 0.16, r1: 0.12, flare: 1.6, flareH: 2, segs: 3, sides: 9, strength: 0.3, wander: 0.08, lean: [0, 0.1] },
+        { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.05, 0.2], len: v.stemLen[1] * v.lead, rOf: 0.7, r1: 0.025, segs: 5, sides: 6, strength: 0.1, wander: 0.25, level: 1, keep: true, at: 0 },          // (the sapling's own stem going on: a young one is a whip, never a stub)
+        { tag: 'stem', on: 'trunk', n: [4, 5], t: [0.8, 1], el: v.stemEl, len: v.stemLen, rOf: 0.62, r1: 0.03, segs: 5, sides: 6, strength: 0.04, wander: 0.3, level: 1, keep: true, at: 0.05 },
+        { tag: 'tier', on: ['stem', 'leader'], n: 5, even: true, t: [0.3, 1.0], el: v.tierEl, arrange: 'random', len: [1.1, 1.9], lenRamp: [1, 0.55], rOf: 0.55, r1: 0.008, segs: 4, sides: 4, strength: 0.0, sag: v.sag, wander: 0.3, level: 2 },          // (crooked, short enough that their leaves reach their ends)
+        { tag: 'twig', on: 'tier', n: v.twigs, even: true, t: [0.25, 1.0], spread: 0.8, lift: 0.02, len: [0.4, 0.8], rOf: 0.6, r1: 0.004, segs: 2, sides: 3, strength: 0.0, wander: 0.15, level: 3 },
+      ],
+      foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.85 }, { tag: 'tier', t: 1 }, { tag: 'leader', t: 1 }], apart: v.apart,          // (layers of fine leaves, the limbs showing between them)
+        r: [0.32, 0.45], count: v.count, byRadius: 0.4, size: 0.44, flat: 0.32, upBias: 0.2, cells: ['japMaple'], backSize: 1.2, backAo: 0.2, backCell: 'japMaple' }] })),
+  // OLIVE: a short gnarled grey trunk, twisted and fluted, split low into two or three that lean apart, carrying a rounded
+  // open crown of small narrow leaves, grey-green above and silver beneath, the sky through it
+  { id: 'olive', label: 'Olive', family: 'Broadleaf trees', height: 7, quality: { potato: 660, normal: 2800, gaming: 6700 }, girth: 2.1, youngReach: 0.6, sprout: { col: 1, len: 0.04 }, floor: { cards: 0.03 },
+    crown: { c: [0.5, 4.2, 0], r: [4.8, 2.5, 4.4], outer: 0.6 },
+    wood: { bark: 'oak', a: '#4a443c', b: '#8c8272' }, leaf: { a: '#6a765a', b: '#c4ccaa', c: TWIG }, light: { mix: 0.45, dark: 0.35 }, wind: { sway: 0.8, flutter: 1.1 },
+    axes: [
+      { tag: 'trunk', n: [2, 3], ring: 0.22, out: [0.2, 0.4], len: [1.8, 2.3], r0: [0.38, 0.46], r1: 0.2, ribs: 7, ribDepth: 0.42, spin: 0.3, flare: 2.8, flareH: 2.4, segs: 3, sides: 10, strength: 0.05, wander: 0.26, level: 0, keep: true, at: 0 },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.1, 0.3], len: 2.6, rOf: 0.65, r1: 0.03, segs: 4, sides: 6, strength: 0.1, wander: 0.3, level: 1, keep: true, at: 0 },          // (a sapling's stem going on)
+      { tag: 'limb', on: 'trunk', n: [2, 3], t: [0.8, 1], el: [0.35, 0.85], len: [2.3, 3.2], rOf: 0.72, r1: 0.04, segs: 5, sides: 7, strength: 0.08, wander: 0.3, level: 1, keep: true, at: 0.05 },
+      { tag: 'sub', on: ['limb', 'leader'], n: 5, even: true, t: [0.3, 1.0], spread: 0.95, lift: 0.25, len: [1.0, 1.7], rOf: 0.6, r1: 0.012, segs: 3, sides: 4, strength: 0.1, wander: 0.25, level: 2 },
+      { tag: 'twig', on: 'sub', n: 3, even: true, t: [0.35, 1.0], spread: 1.0, lift: 0.1, len: [0.4, 0.8], rOf: 0.6, r1: 0.005, segs: 2, sides: 3, strength: 0.05, wander: 0.2, level: 3 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.85 }, { tag: 'sub', t: 1 }, { tag: 'limb', t: 1, s: 1.1 }, { tag: 'leader', t: 1, s: 1.1 }], apart: 0.6, r: [0.6, 0.8], count: 5, byRadius: 0.55, size: 0.72, cells: ['olive'], backCell: 'olive', backSize: 1.4, backAo: 0.35 }] },          // (a dense rounded silvery mass, the sky through its edges only)
+  // LIVE OAK (southern live oak): a short massive trunk, enormous long limbs that reach out level and bow down at their ends,
+  // some nearly to the ground, under a low wide dark evergreen dome far wider than tall, small leathery leaves; Spanish moss
+  // hanging in grey beards from the limbs
+  { id: 'liveOak', label: 'Live oak', family: 'Broadleaf trees', height: 12, quality: { potato: 600, normal: 2540, gaming: 6050 }, floor: { cards: 0.02, strands: 0.04 }, girth: 2.3, sprout: { col: 3, len: 0.05 },
+    crown: { c: [0, 8.6, 0], r: [12.5, 4.8, 12.5], outer: 0.6 },
+    wood: { bark: 'oak', a: '#36312c', b: '#6e665c' }, leaf: { a: '#46642f', b: '#74904a', c: TWIG }, light: { mix: 0.5, dark: 0.35 }, wind: { sway: 0.6, flutter: 0.8 },
+    axes: [
+      { tag: 'trunk', len: 3.8, r0: 1.5, r1: 1.15, flare: 1.9, flareH: 2.4, segs: 3, sides: 12, strength: 0.3, wander: 0.06, lean: [0, 0.06] },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.05, 0.2], len: 4.6, rOf: 0.5, r1: 0.06, segs: 4, sides: 6, minSides: 4, strength: 0.15, wander: 0.3, level: 1, keep: true, at: 0 },          // (the sapling's stem going on; grown, the middle of the dome)
+      { tag: 'limb', on: 'trunk', n: 7, even: true, t: [0.65, 1], el: [0.42, 0.68], len: [12.0, 14.0], rOf: 0.62, r1: 0.12, segs: 6, sides: 6, minSides: 4, strength: 0.05, sag: [0.1, 0.2], wander: 0.32, level: 1, keep: true, at: 0.05 },          // (all round, evenly: each rises, arcs out and droops at its end)
+      { tag: 'limb', on: 'trunk', n: 3, t: [0.9, 1], el: [0.5, 0.8], len: [6.0, 7.0], rOf: 0.5, r1: 0.06, segs: 4, sides: 6, minSides: 4, strength: 0.08, wander: 0.22, level: 1, keep: true },          // (a couple up the middle to carry the top of the dome)
+      { tag: 'sub', on: ['limb', 'leader'], n: 5, even: true, t: [0.25, 1.0], spread: 0.8, lift: 0.85, len: [3.0, 4.6], rOf: 0.55, r1: 0.025, segs: 3, sides: 4, strength: 0.15, wander: 0.25, level: 2 },
+      { tag: 'twig', on: 'sub', n: 3, even: true, t: [0.35, 1.0], spread: 1.0, lift: 0.3, len: [1.0, 1.7], rOf: 0.55, r1: 0.01, segs: 2, sides: 3, strength: 0.1, wander: 0.2, level: 3 },
+      { tag: 'moss', on: 'sub', n: 4, t: [0.1, 0.8], spread: 0.2, lift: 0, pull: 'down', strength: 1.0, len: [1.8, 3.4], clear: 0.4, r0: 0.006, r1: 0.003, segs: 3, wander: 0.04, level: 3, at: 0.5, full: 0.9, hang: true, tube: false, bend: 0.8, swing: 1.5 },
+    ],
+    foliage: [
+      { type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.85 }, { tag: 'sub', t: 1 }, { tag: 'sub', t: 0.5, s: 0.8, prob: 0.6 }, { tag: 'limb', t: 1, s: 1.1 }, { tag: 'leader', t: 1, s: 1.1 }], apart: 1.5,
+        r: [1.3, 1.8], count: 8, byRadius: 1.3, size: 1.2, flat: 0.6, cells: ['bush', 'bush', 'dense'], backSize: 1.7, backAt: 0.85, backAo: 0.45 },
+      { type: 'strands', on: 'moss', cell: 'moss', width: [1.0, 1.4], turn: 0.6, leaf: { a: '#6e7664', b: '#b8bea6', c: '#4a4a3a' } },          // (soft grey-green beards hanging straight down from the branches, not a fringe along the limbs)
+    ] },
+  // BAOBAB: a huge bottle of a trunk, smooth grey-pink, carrying a small crown of short stubby branches like roots in the air;
+  // bare most of the year (in leaf in the wet season: `leafSeason` along the season, bare again late in the year)
+  { id: 'baobab', label: 'Baobab', family: 'Broadleaf trees', height: 15, floor: { cards: 0.12 }, girth: 2.2, youngReach: 0.6, sprout: { col: 4, len: 0.07 },
+    crown: { c: [0, 11.0, 0], r: [8.0, 2.8, 8.0], outer: 0.5 },
+    wood: { bark: 'smooth', a: '#76665e', b: '#b4a294' }, leaf: { a: '#4e7a32', b: '#72983f', c: TWIG, autumn: { turn: 0.5, a: '#7a6a20', b: '#d0b444', drop: [0.45, 0.9] } },
+    light: { mix: 0.45, dark: 0.3 }, wind: { sway: 0.5, flutter: 1 },
+    leafSeason: [[0, 0], [0.45, 0], [0.9, 1], [2, 1]],
+    axes: [
+      { tag: 'trunk', len: 8.6, r0: 2.0, outline: [1.1, 1.12, 1.08, 1.0, 0.9, 0.78, 0.7], cap: 0.6, flare: 1.25, flareH: 1, roots: 0, segs: 6, sides: 16, strength: 0.4, wander: 0.02, lean: [0, 0.03] },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.05, 0.2], len: 3.0, rOf: 0.35, r1: 0.1, segs: 3, sides: 8, minSides: 5, strength: 0.1, wander: 0.3, level: 1, keep: true, at: 0 },          // (a sapling's stem going on; grown, one more stub up the middle)
+      { tag: 'b1', on: 'trunk', n: [10, 12], t: [0.8, 1], el: [-0.05, 0.4], len: [4.4, 5.8], rOf: 0.62, r1: 0.18, segs: 4, sides: 8, minSides: 5, strength: 0.06, wander: 0.4, level: 1, keep: true, at: 0.05 },          // (many short thick limbs all round the top, roots in the air, thick at the foot where the trunk is still swelling so it runs up into them)
+      { tag: 'b2', on: ['b1', 'leader'], n: 3, even: true, t: [0.5, 1.0], spread: 0.95, lift: 0.15, len: [1.2, 2.0], rOf: 0.6, r1: 0.06, segs: 3, sides: 5, strength: 0.15, wander: 0.3, level: 2 },
+      { tag: 'b3', on: 'b2', n: 3, even: true, t: [0.4, 1.0], spread: 1.0, lift: 0.3, len: [0.6, 1.1], rOf: 0.6, r1: 0.012, segs: 2, sides: 3, strength: 0.1, wander: 0.3, level: 3 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'b3', t: 1 }, { tag: 'b2', t: 1, s: 1.1 }], apart: 0.55, r: [0.55, 0.75], count: 5, byRadius: 0.6, size: 0.75, cells: ['baobab'], backing: false }] },
+  // UMBRELLA ACACIA (umbrella thorn): a thin trunk forking into a few slender limbs that climb and spread, each forking again,
+  // into one flat wide top, a thin layer of fine feathery leaves with the sky through it; the savanna tree (not the dragon's
+  // blood tree's thick trunk and dense upturned tufts, nor the Joshua tree's crooked arms)
+  { id: 'umbrellaAcacia', label: 'Umbrella acacia', family: 'Broadleaf trees', height: 8, floor: { cards: 0.2 }, girth: 2.1, youngReach: 0.55, sprout: { col: 2, len: 0.03 },
+    crown: { c: [0, 7.0, 0], r: [8.5, 0.4, 8.5], outer: 0.4 },
+    wood: { bark: 'oak', a: '#2c2622', b: '#5e544a' }, leaf: { a: '#4e6e30', b: '#849848', c: TWIG }, light: { mix: 0.4, dark: 0.25, through: 0.6 }, wind: { sway: 0.7, flutter: 1 },
+    axes: [
+      { tag: 'trunk', len: 2.6, r0: 0.26, r1: 0.2, flare: 1.4, segs: 3, sides: 9, strength: 0.2, wander: 0.08, lean: [0.08, 0.22] },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.1, 0.3], len: 3.0, rOf: 0.6, r1: 0.04, segs: 3, sides: 6, minSides: 4, strength: 0.05, wander: 0.3, level: 1, keep: true, at: 0 },          // (a sapling's stem going on; grown, one more limb up into the plate)
+      { tag: 'b1', on: 'trunk', n: [3, 4], t: [0.6, 1], el: [0.45, 0.8], len: [3.8, 4.6], rOf: 0.7, r1: 0.08, segs: 4, sides: 7, minSides: 4, strength: 0.05, wander: 0.3, level: 1, keep: true, at: 0.05 },          // (several long limbs splitting low and fanning out into a vase)
+      { tag: 'b2', on: ['b1', 'leader'], n: [2, 3], t: [0.8, 1], el: [0.0, 0.22], len: [3.4, 4.4], rOf: 0.7, r1: 0.04, segs: 3, sides: 5, strength: 0.0, wander: 0.12, level: 2, keep: true },
+      { tag: 'b3', on: 'b2', n: 4, even: true, t: [0.4, 1], el: [-0.05, 0.15], arrange: 'random', len: [1.8, 2.8], rOf: 0.6, r1: 0.012, segs: 2, sides: 3, strength: 0.0, wander: 0.15, level: 3 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'b3', t: 1 }, { tag: 'b3', t: 0.5, s: 0.85 }, { tag: 'b2', t: 1, s: 1.1 }], apart: 0.55, r: [0.55, 0.75], count: 7, byRadius: 0.6, size: 0.8, flat: 0.06, upBias: 2.0, cells: ['acacia'], backing: false }] },          // (a thin flat plate, the cards lying level)
 ];
 // THE TUMBLEWEED BLOWN LOOSE (FLORA PALMS): the same ball, dry straw-tan, broken off at its foot, so it lies on the ground on
 // its own: a separate plant a game can set down anywhere (no rolling yet)
@@ -942,12 +1036,14 @@ export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 // AUTUMN (FLORA CONIFERS): a plant in its autumn, `season` 0 (summer) .. 1 (late autumn): its leaves turned toward its autumn
 // colours (`leaf.autumn.a`, `.b`), and, for a plant whose `leaf.autumn.drop` is [from, to], its leaves or needles falling
 // over that span of the season (growPlant's `leafDrop`: the larch, the one conifer here that loses its needles; bare by 1).
-// Plants with no autumn colours come back as they are.
+// Plants with no autumn colours come back as they are. `autumn.mix: [[a, b, share], ...]`: colours mixed on one tree, each
+// leaf mass turning to one of them (a sugar maple's red, orange and yellow together: FLORA BROADLEAF 1), the plant's own
+// a and b standing for all of them where one colour is wanted (its far stand-in, a game's tint).
 export function inAutumn(recipe, season) {
   const au = recipe.leaf && recipe.leaf.autumn; if (!au || !(season > 0)) return recipe;
   const hex = (c) => (Array.isArray(c) ? c : [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))), mix = (a, b, t) => { const p = hex(a), q = hex(b); return p.map((v, i) => Math.round(v + (q[i] - v) * t)); };
   const t = Math.min(1, season / (au.turn ?? 1)), drop = au.drop ? Math.max(0, Math.min(1, (t - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0;
   const wa = recipe.wood && recipe.wood.autumn;          // (wood.autumn: wood that turns with the leaves, a tumbleweed's stems drying to straw: FLORA PALMS)
-  return { ...recipe, wood: wa ? { ...recipe.wood, a: mix(recipe.wood.a, wa.a, t), b: mix(recipe.wood.b, wa.b, t) } : recipe.wood, leaf: { ...recipe.leaf, a: mix(recipe.leaf.a, au.a, t), b: mix(recipe.leaf.b, au.b, t) }, leafDrop: au.drop ? Math.max(0, Math.min(1, (Math.min(1, season) - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0 };          // (`turn`: the season by which its colours have fully turned, 1 if not given; the fall goes by the season itself)
+  return { ...recipe, wood: wa ? { ...recipe.wood, a: mix(recipe.wood.a, wa.a, t), b: mix(recipe.wood.b, wa.b, t) } : recipe.wood, leaf: { ...recipe.leaf, a: mix(recipe.leaf.a, au.a, t), b: mix(recipe.leaf.b, au.b, t), ...(au.mix ? { mixes: au.mix.map(([a, b, w]) => [mix(recipe.leaf.a, a, t), mix(recipe.leaf.b, b, t), w ?? 1]) } : {}) }, leafDrop: au.drop ? Math.max(0, Math.min(1, (Math.min(1, season) - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0 };          // (`turn`: the season by which its colours have fully turned, 1 if not given; the fall goes by the season itself)
 }
 export const FAMILIES = [...new Set(RECIPES.map((r) => r.family))];
