@@ -15,6 +15,7 @@ const NEW1 = ['cattail', 'reed', 'rush', 'waterLily', 'dandelion', 'wildStrawber
 const CONIFERS = ['sequoia', 'cypress', 'cedar', 'pinyon', 'larch', 'roundCrown'];          // (FLORA CONIFERS' new plants: like FLORA NEW 1's, a game packs their pictures only when it grows them)
 const DESERT = ['yuccaCane', 'redYucca', 'pricklyPear', 'barrelCactus', 'cholla', 'ocotillo', 'agave', 'creosote', 'rabbitbrush'];          // (FLORA DESERT's new plants: the same)
 const PALMS = ['joshuaTree', 'fanPalm', 'dragonTree', 'bamboo', 'banana', 'tumbleweed', 'tumbleweedLoose'];          // (FLORA PALMS' new plants: the same)
+const BROADLEAF = ['sugarMaple', 'japaneseMaple', 'japaneseMapleGreen', 'olive', 'liveOak', 'baobab', 'umbrellaAcacia'];          // (FLORA BROADLEAF 1's new plants: the same)
 const quiet = { light: false };          // (the light costs time and changes no count)
 
 test('the recipe reader: every variety in the library reads clean', () => {
@@ -112,7 +113,7 @@ test('the seed: the same seed is the same plant to the last number, another seed
 test('the atlas: packed from the pictures in use, every cell on a 64 line, none overlapping', () => {
   const all = packCells();
   assert.deepEqual([all.width, all.height], [4096, 4096]);          // (FLORA NEW 1's pictures took it past 4096 x 2048; a game packs only the pictures its plants use, below)
-  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
+  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id) && !BROADLEAF.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
   const was = packCells([...older]); assert.ok(was.width * was.height <= 4096 * 2048, `the older plants' pictures still pack in 4096 x 2048: ${was.width} x ${was.height}`);
   const boxes = all.names.map((n) => all.px[n]);
   for (const b of boxes) { assert.equal(b.x % 64, 0); assert.equal(b.y % 64, 0); assert.ok(b.x + b.w <= all.width && b.y + b.h <= all.height); }
@@ -122,7 +123,7 @@ test('the atlas: packed from the pictures in use, every cell on a 64 line, none 
   assert.ok(few.width * few.height <= 2048 * 1024, `${few.width} x ${few.height}`);
   const half = packCells(undefined, 0.5); assert.deepEqual([half.width, half.height], [2048, 2048]);
   for (const r of RECIPES) for (const c of cellsOf(r)) assert.ok(CELLS[c], r.id + ' uses ' + c);
-  assert.equal(BARKS.length, 11); assert.ok(CELL_NAMES.length >= 30);          // (FLORA DESERT: three more cactus skins, pad, cholla and barrel, made it eleven)
+  assert.equal(BARKS.length, 12); assert.ok(CELL_NAMES.length >= 30);          // (FLORA DESERT: three more cactus skins, pad, cholla and barrel, made it eleven; FLORA BROADLEAF 1's smooth bark twelve)
 });
 
 test('the small copies keep thin shapes: thin needles stay about as solid as they were, where the ordinary way loses them', () => {
@@ -486,7 +487,7 @@ test('FLORA CONIFERS: the autumn (inAutumn): a plant with autumn colours turns t
   const { inAutumn } = await import('../lib/recipes.js');
   const larch = RECIPE.larch; assert.equal(inAutumn(larch, 0), larch); assert.equal(inAutumn(larch, 0.3).leafDrop, 0); assert.ok(inAutumn(larch, 0.8).leafDrop > 0.4); assert.equal(inAutumn(larch, 1).leafDrop, 1);
   const gold = inAutumn(larch, 1).leaf.b, hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); assert.deepEqual(gold, hex(larch.leaf.autumn.b));
-  for (const r of RECIPES) if (r.id !== 'larch') assert.ok(!(inAutumn(r, 1).leafDrop > 0), r.id + ' keeps its leaves');
+  for (const r of RECIPES) if (r.id !== 'larch' && r.id !== 'baobab') assert.ok(!(inAutumn(r, 1).leafDrop > 0), r.id + ' keeps its leaves');          // (FLORA BROADLEAF 1: and the baobab, bare late in the dry year)
   const full = growPlant(larch, { quality: 'normal', light: false }).stats.leaf, bare = growPlant(inAutumn(larch, 1), { quality: 'normal', light: false }).stats.leaf;
   assert.ok(full > 500 && bare === 0, `larch: ${full} triangles of needles in summer, ${bare} once they have fallen`);
 });

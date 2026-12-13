@@ -100,6 +100,13 @@ export const CELLS = {
   tumble:    { w: 256, h: 256, anchor: 'c', what: 'Tumbleweed: a tangle of thin wiry stems curving every way, set with tiny spiny leaves, the sky showing through' },
   spikes:    { w: 256, h: 256, anchor: 'b', what: 'A burst of stiff narrow spiky leaves fanning out from one point at the bottom middle, each a pale-edged blade with a sharp dark tip (a Joshua tree\'s leaf ball, set round an arm\'s end as sprays)' },
   banana:    { w: 512, h: 256, anchor: 'b', what: 'A banana bunch from its stalk (left: tiers of green bananas curving up, the stalk at the bottom edge) and the purple bud on its stalk end (right: a long teardrop of overlapping bracts, one lifted); both drawn foot down, to hang from the stalk' },
+  // (FLORA BROADLEAF 1: the broadleaf trees from the Plant list; at the end again)
+  maple:     { w: 512, h: 512, anchor: 'c', what: 'Sugar maple: big five-lobed leaves with round bays and a few big teeth, on long stalks, in a clump on its twigs' },
+  japMaple:  { w: 512, h: 512, anchor: 'c', what: 'Japanese maple: small seven-lobed star leaves cut nearly to the middle, finely toothed, in a lacy clump' },
+  baobab:    { w: 512, h: 512, anchor: 'c', what: 'Baobab: hand-shaped leaves of five leaflets spread from a long stalk, a few in a clump' },
+  olive:     { w: 512, h: 512, anchor: 'c', what: 'Olive: small narrow leaves in a clump, many turned to show their silvery undersides' },
+  acacia:    { w: 512, h: 512, anchor: 'c', what: 'Umbrella acacia from above: thin twigs set with tiny feathery leaves twice divided, a lace with the sky through it' },
+  moss:      { w: 256, h: 1024, anchor: 'b', what: 'Spanish moss: a tangle of thin curling grey threads hanging from the top middle, thinning to wisps (laid down a strand by the grower)' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
@@ -140,13 +147,14 @@ export function packCells(names = CELL_NAMES, scale = 1) {
 // and every strip keeps its own size, so every older bark draws exactly as before. The shaders divide by BARK_SLOTS.)
 export const BARK_SLOTS = 16;
 export const BARK = { w: 128 * BARK_SLOTS, h: 1024, strip: 128 };
-export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel'];
+export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel', 'smooth'];
 export const BARK_WHAT = {
   oak: 'Oak: long ridges and deep furrows', plates: 'Pine: big flat plates with dark cracks', birch: 'Birch and aspen: pale, with dark marks',
   fibre: 'Stringy bark (juniper, cedar, tree fern)', rings: 'Palm: rings where old fronds fell', scales: 'Cycad: diamond-shaped leaf bases',
   stem: 'A green jointed stem (horsetail, bamboo)', cactus: 'Cactus skin: one rib, with its spines',
   pad: 'A prickly pear pad: smooth skin with tufted spine spots in a diamond grid', cholla: 'Cholla: skin hidden under a dense coat of crossing pale spines', barrel: 'Barrel cactus: one rib, with long hooked spines that reach across to the next',
+  smooth: 'Smooth thin bark, faintly mottled, with soft creases across it (beech, baobab)',
 };
 // how much bark, in metres, one strip's width covers round a trunk (a thick trunk wraps the strip round more than once)
-export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9 };
+export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9, smooth: 1.1 };
 export function barkIndex(name) { const i = BARKS.indexOf(name); if (i < 0) throw new Error('Flora: no bark called "' + name + '"'); return i; }
