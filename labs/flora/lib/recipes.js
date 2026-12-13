@@ -704,10 +704,14 @@ export const RECIPES = [
   // out past it: `chollaJoint`)
   { id: 'cholla', label: 'Teddy-bear cholla', family: 'Desert', height: 1.2, seedling: 0.1, girth: 1.2, youngReach: 1,          // (youngReach 1: a joint is a joint's size at any age)
     vary: 0.12, noSeedLeaves: true, map: { stems: true, segs: 1 },
-    wood: { bark: 'cholla', a: '#3c3024', b: '#6e5a40', a2: '#a09c6c', b2: '#ece0b0', blend: [0.28, 0.55], blendGrows: true, keepYoung: true }, leaf: { a: '#a8965e', b: '#eed8a0', c: '#6a5a40' },
+    // (its colours fade up the plant, wood and joint cards alike, from a dark rusty brown at the very foot, through the rusty
+    // orange-brown of old dead spines, to the pale joints: never black, and no band where one colour meets the next, as in the
+    // game's maker's photographs; a young plant pale, its fade at the same share of its height: CHOLLA)
+    wood: { bark: 'cholla', a: '#3c3024', b: '#6e5a40', fade: [[0, '#4a2c1a', '#82543a'], [0.22, '#6c4228', '#b07648'], [0.55, '#8c7448', '#d2ac76'], [0.95, '#a09c6c', '#ece0b0']], blendGrows: true, keepYoung: true },
+    leaf: { a: '#a8965e', b: '#eed8a0', c: '#6a5a40', fade: [[0, '#563620', '#9a6640'], [0.22, '#74482a', '#bc824e'], [0.55, '#968050', '#dab47a'], [0.95, '#a8965e', '#eed8a0']] },
     light: { dark: 0.2, through: 0.55, cardDark: 0.2 }, wind: { sway: 0.03, flutter: 0 },
     axes: [
-      { tag: 'trunk', len: 0.4, r0: 0.05, r1: 0.045, segs: 3, sides: 8, minSides: 6, strength: 0.35, wander: 0.1, lean: [0, 0.12], flare: 1.05, roots: 0 },
+      { tag: 'trunk', len: 0.4, r0: 0.05, r1: 0.045, segs: 3, sides: 8, minSides: 6, strength: 0.35, wander: 0.1, lean: [0, 0.12], flare: 1.05, roots: 0, footShade: [0.82, 0.92, 0.97] },          // (footShade: only a little darker where it meets the soil, its colours already dark there, so no black band at the foot: CHOLLA)
       { tag: 'upper', on: 'trunk', n: 1, t: [1, 1], el: [1.42, 1.57], len: [0.42, 0.5], rOf: 0.92, r1: 0.04, segs: 3, sides: 8, minSides: 6, strength: 0.35, wander: 0.1, level: 1, keep: true, at: 0.3, full: 0.75 },          // (the trunk goes on up as the plant ages: a young cholla is a stub with a few joints)
       { tag: 'branch', on: 'trunk', n: [5, 6], place: 'random', t: [0.45, 1], at: 0, full: 0.3, el: [0.2, 1.1], len: [0.12, 0.16], rOf: 0.85, r1: 0.036, segs: 2, sides: 7, minSides: 4, strength: 0.25, wander: 0.2, level: 1, keep: true, cap: 0.7 },
       { tag: 'branch', on: 'upper', n: [6, 8], place: 'random', t: [0.1, 1], el: [0.2, 1.1], len: [0.12, 0.16], rOf: 0.85, r1: 0.036, segs: 2, sides: 7, minSides: 4, strength: 0.25, wander: 0.2, level: 1, keep: true, cap: 0.7 },
@@ -722,16 +726,19 @@ export const RECIPES = [
     flowers: { flower: 'cholla', on: ['j2', 'j1'], share: 0.35, from: 0.6, as: 'head' } },
   // OCOTILLO: a vase of many long thin grey spiny whips straight up from one root, a little out at the top; bare most of
   // the year, a dense spike of scarlet tubes at every tip in spring; small green leaves all up the whips after rain, gone
-  // again in the dry (`leafSeason`: in leaf from the spring rains as it buds, mostly bare in flower, bare through the dry
-  // early summer, then in full leaf after the summer rains at the season's end)
+  // again in the dry (`leafSeason`: in leaf from the spring rains through its flowering, the red tips over a leafy plant as
+  // in the game's maker's photograph, bare through the dry early summer as the flowers fade, then in full leaf again after
+  // the summer rains at the season's end). In leaf every cane is clothed nearly its whole length in small bright green
+  // leaves close to it: a strip up each cane carrying their picture (the `ocotillo` cell, laid up the cane as a willow's
+  // strand is down its own), so the dense leaves cost a few triangles a cane: CHOLLA OCOTILLO
   { id: 'ocotillo', label: 'Ocotillo', family: 'Desert', quality: { potato: 540 }, height: 4.6, seedling: 0.06, vary: 0.15, noSeedLeaves: true, map: { stems: true, segs: 2 },
-    wood: { bark: 'fibre', a: '#8a8470', b: '#cec8ae' }, leaf: { a: '#3e7224', b: '#86b444', c: '#4a4a3a' },
-    leafSeason: [[0, 0.75], [0.6, 0.45], [0.95, 0], [1.4, 0], [1.7, 1], [2, 1]], floor: { leaves: 0.15 },
+    wood: { bark: 'fibre', a: '#5e5446', b: '#9a8e7a', keepYoung: true }, leaf: { a: '#2e6a1e', b: '#78b03e', c: '#4a4438' },          // (canes a darker grey-brown between the leaves)
+    leafSeason: [[0, 1], [1.15, 1], [1.35, 0], [1.6, 0], [1.8, 1], [2, 1]], floor: { strands: 0.7 },
     light: { mix: 0.5, dark: 0.55 }, wind: { sway: 0.9, flutter: 0.5 },          // (long thin whips: they sway)
     axes: [
       { tag: 'cane', n: [15, 20], ring: 0.3, out: [0.35, 0.8], len: [2.6, 4.4], r0: [0.03, 0.042], r1: 0.012, segs: 5, sides: 5, strength: 0.05, wander: 0.14, sag: [0.02, 0.12], flare: 1.25, flareH: 3, roots: 0, level: 1, keep: true, at: 0, full: 0.15 },
     ],
-    foliage: [{ type: 'leaves', on: 'cane', n: [60, 72], t: [0.04, 0.97], cells: ['sprouts'], sub: [1 / 6, 0, 2 / 6, 1], size: [0.13, 0.18], aspect: 0.8, el: [0.35, 0.95], droop: 0.2 }],          // (each card a little bunch of leaves round a spine, the way they come after rain)
+    foliage: [{ type: 'strands', on: 'cane', cell: 'ocotillo', width: [0.32, 0.36], turn: 0.5, woody: false }],          // (woody: false: canes, not a tree's limbs, so it grows as before)
     flowers: { flower: 'ocotillo', on: ['cane'], share: 0.85, from: 0.5, as: 'head' } },
   // AGAVE (century plant): a wide rosette, twice as wide as tall, of thick blue-grey leaves, the outer ones spreading and
   // curving down, the inner ones upright; hooked brown teeth down both edges and a long dark spine at the tip (painted on

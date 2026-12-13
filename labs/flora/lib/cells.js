@@ -90,6 +90,8 @@ export const CELLS = {
   agave:     { w: 1024, h: 256, anchor: 'l', what: 'An agave leaf from foot to tip: broad and thick at the foot, tapering to a dark terminal spine, hooked brown teeth along both edges, the pale prints of its neighbours (a frond picture)' },
   broom:     { w: 256, h: 256, anchor: 'b', what: 'Rabbitbrush: a sheaf of upright felted grey-green twigs set with thread-thin leaves' },
   creosote:  { w: 256, h: 256, anchor: 'b', what: 'Creosote bush: thin grey zigzag twigs, small dark olive leaves in pairs bunched at their joints, much air between' },
+  // (CHOLLA OCOTILLO: at the end again)
+  ocotillo:  { w: 128, h: 1024, anchor: 'b', what: 'An ocotillo cane in leaf, foot at the top, tip at the bottom: dense bunches of small bright green leaves close along its whole length, on both sides, a little of the cane showing between (laid up a cane by the grower as a strand)' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
