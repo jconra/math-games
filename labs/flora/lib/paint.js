@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height, stats }   (bark: red light, green mark, blue height, alpha how open; FLORA BARK)
-import { mulberry32 } from './rng.js?v=43';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=43';
+import { mulberry32 } from './rng.js?v=44';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=44';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -3025,10 +3025,10 @@ function loopCells(seed, cols, rows, tall = 1, jx = 0.8) {
 const BARK_IN = 0.03, BARK_USE = 0.94;
 // (each new strip's light and mark shifted so that its average colour, with any two bark colours, is the old strip's to a
 // few per cent, shaded and unshaded: measured by rigs/flora-bark/colour.mjs) [red added, mark times]
-const BARK_CAL = { oak: [-0.008, 1.0], plates: [-0.118, 0.846], fibre: [-0.109, 0.99] };
+const BARK_CAL = { oak: [-0.008, 1.0], plates: [-0.128, 0.82], fibre: [-0.109, 0.99], rings: [-0.016, 0.93], gum: [0.004, 0.95] };          // (FLORA BARK FIX: plates, rings, gum set again for their new painting)
 // (how strongly each strip's cavity is written: the shader darkens by it, and a strip whose light and cavity go together
 // would come out lighter on the whole if it were strong, so a few are written gentler)
-const OPEN_GAIN = { oak: 0.45, plates: 0.55, scales: 0.18, rings: 0.3 };
+const OPEN_GAIN = { oak: 0.45, plates: 0.55, scales: 0.18, rings: 0.3, gum: 0.4 };          // (FLORA BARK FIX: gum gentle, its patches' steps are shallow)
 function barkPainters(SW, H, before) {
   const n1 = loopNoise(5, 4, 16), n2 = loopNoise(9, 8, 8), n3 = loopNoise(13, 32, 128), n4 = loopNoise(21, 16, 4), n5 = loopNoise(23, 8, 32), n6 = loopNoise(29, 64, 16);
   const pine = loopPlates(3, 3, 7);
@@ -3058,16 +3058,20 @@ function barkPainters(SW, H, before) {
   // PLATES (ponderosa and Scots pine, fir, larch, apple, dogwood): big flat plates (four across a strip, twelve down it:
   // about a hand and a half wide and two hands tall on a grown pine) parted by deep dark cracks, each plate built of thin
   // scales that flake off in layers, each scale a step up or down from the next
-  const pC = loopCells(121, 4, 12), pF = loopCells(123, 15, 56), pDrift = loopNoise(125, 3, 6), pGrain = loopNoise(127, 11, 40), pFine = loopNoise(129, 64, 160), pFace = loopNoise(131, 8, 24);
+  // (FLORA BARK FIX: the cracks narrower and the same width whichever way they run (measured on the bark, not in cell
+  // units, which made a crack across the trunk nearly three times as thick as one up it), their floor dark brown, not black;
+  // the scale edges wider and fainter and each scale's step faded out toward its edge, so close up they no longer show
+  // stair-stepped pixels)
+  const pC = loopCells(121, 4, 12, (1024 / 12) / (128 / 4)), pF = loopCells(123, 15, 56, (1024 / 56) / (128 / 15)), pDrift = loopNoise(125, 3, 6), pGrain = loopNoise(127, 11, 40), pFine = loopNoise(129, 64, 160), pFace = loopNoise(131, 8, 24);
   const plates = (u, v) => {
     const drift = pDrift(u * 3, v * 6) - 0.5, grain = pGrain(u * 11, v * 40) - 0.5, fine = pFine(u * 64, v * 160) - 0.5;
     const x = u + 0.07 * drift + 0.015 * grain, y = v + 0.008 * grain;
-    const c = pC(x, y), edge = c.f2 - c.f1, pid = c.id;
-    const f = pF(x + 0.006 * grain, y + 0.002 * fine), fe = f.f2 - f.f1, fid = f.id, face = pFace(x * 8, y * 24) - 0.5;
-    const plate = smooth(0.02, 0.09 + 0.04 * grain, edge + 0.07 * fine + 0.05 * grain), lip = (1 - smooth(0.03, 0.2, fe)) * smooth(-0.1, 0.25, face + 0.3 * grain);          // (scale edges in patches, not a net all over)
-    const h = clamp01(plate * (0.5 + 0.16 * pid + 0.18 * (fid - 0.5) - 0.12 * lip + 0.08 * face) + 0.05 * fine * plate);
-    const lum = 0.3 + plate * (0.32 + 0.2 * pid + 0.14 * (fid - 0.5) - 0.12 * lip + 0.06 * face) + 0.16 * fine * plate + 0.04 * grain;
-    return [lum, plate * (0.72 + 0.22 * pid + 0.14 * (fid - 0.5)), h];
+    const c = pC(x, y), edge = c.edge, pid = c.id;
+    const f = pF(x + 0.006 * grain, y + 0.002 * fine), fe = f.edge, fid = f.id, face = pFace(x * 8, y * 24) - 0.5;
+    const plate = smooth(0.03, 0.16 + 0.05 * grain, edge + 0.05 * fine + 0.03 * grain), lip = (1 - smooth(0.04, 0.34, fe)) * smooth(-0.1, 0.25, face + 0.3 * grain), step = (fid - 0.5) * smooth(0.0, 0.4, fe);          // (scale edges in patches, not a net all over)
+    const h = clamp01(0.12 * (1 - plate) + plate * (0.5 + 0.16 * pid + 0.14 * step - 0.09 * lip + 0.08 * face) + 0.05 * fine * plate);
+    const lum = 0.3 + 0.12 * (1 - plate) + plate * (0.32 + 0.2 * pid + 0.12 * step - 0.09 * lip + 0.06 * face) + 0.16 * fine * plate + 0.04 * grain;
+    return [lum, 0.4 * (1 - plate) + plate * (0.72 + 0.22 * pid + 0.12 * step), h];
   };
   // FIBRE (juniper, cedar, cypress, tree fern; most stalks): long stringy strips that braid and part, drifting a little
   // round the trunk as they climb (a strip's width over its height: a few degrees), the strips' edges shredded
@@ -3078,13 +3082,46 @@ function barkPainters(SW, H, before) {
     const h = clamp01(0.06 + 0.8 * Math.pow(str, 0.8) + 0.1 * fine);
     return [0.28 + Math.pow(str, 0.6) * 0.44 + fine * 0.22, n5(u * 8, v * 32) * 0.8, h];
   };
+  // RINGS (FLORA BARK FIX: the palm's rings were half a metre apart on a palm; now 112 to a strip, about 10 cm on a palm,
+  // as in the photographs in reference/flora/bark/rings): each ring a low shelf, sunk at its scar with a paler lip above,
+  // the rings uneven and wavy; short splits running up the trunk from the scars, a few to a ring; fine fibres along it
+  const RN = 112, rCr = mulberry32(151), rCracks = [];
+  for (let k = 0; k < RN; k++) { const l = []; for (let j = 0; j < 5; j++) l.push([rCr(), 0.45 + 0.5 * rCr(), 0.45 + 0.4 * rCr()]); rCracks.push(l); }
+  const rWav = loopNoise(153, 4, 48), rFib = loopNoise(155, 48, 64);
+  const ringsNow = (u, v) => {
+    const q = v * RN + 0.5 + (rWav(u * 4, v * 48) - 0.5) * 0.9 + (n5(0.5, v * 32) - 0.5) * 1.6, k = Math.floor(q), f = q - k;
+    const line = smooth(0.13, 0, f) + smooth(0.9, 1, f), lip = smooth(0.12, 0.22, f) * smooth(0.5, 0.22, f);
+    let crack = 0;
+    for (const [cu, len, w] of rCracks[((k % RN) + RN) % RN]) {          // (a split starts at the scar and runs up part of the ring, tapering)
+      let d = Math.abs(u - cu); d = Math.min(d, 1 - d); const t = (1 - f) / len;
+      if (t < 1) crack = Math.max(crack, (1 - smooth(0.25 * w, 0.9 * w, d * 128 / (1 - 0.6 * t))) * smooth(1, 0.6, t));
+    }
+    const fib = rFib(u * 48, v * 64) - 0.5;
+    return [0.52 + 0.1 * lip - 0.14 * line - 0.11 * crack + fib * 0.1 + (n3(u * 32, v * 128) - 0.5) * 0.1, clamp01(line * 0.55 + crack * 0.35), clamp01(0.42 + 0.12 * lip + 0.22 * smooth(0.12, 0.95, f) - 0.34 * line - 0.3 * crack + 0.07 * fib)];
+  };
+  // GUM (FLORA BARK FIX: it read as vertical stripes; real gum bark, as in reference/flora/bark/gum, is smooth fresh skin
+  // with blotchy patches of the older layer still on it, each patch its own shade, their edges thin and lifting): the
+  // patches are where a rounded noise passes a level (a little taller than wide, as the bark splits along the trunk); a
+  // second level inside some patches is a still older layer; at a patch's edge the old layer's lip stands up, lit, with a
+  // thin shadow on the fresh skin beside it
+  const gA = loopNoise(161, 5, 26), gB = loopNoise(163, 11, 60), gC = loopNoise(165, 23, 130), gT = loopNoise(167, 4, 20), gT2 = loopNoise(169, 9, 50), gS = loopNoise(171, 40, 90);
+  const gumNow = (u, v) => {
+    const a = 0.55 * gA(u * 5, v * 26) + 0.3 * gB(u * 11, v * 60) + 0.15 * gC(u * 23, v * 130), tone = gT(u * 4, v * 20), t2 = gT2(u * 9, v * 50) - 0.5, sk = gS(u * 40, v * 90) - 0.5;
+    const L1 = 0.5, L2 = 0.62, old = smooth(L1 - 0.01, L1 + 0.01, a), older = smooth(L2 - 0.01, L2 + 0.01, a);          // (edges a pixel or two soft, so close up they are not stair-stepped)
+    const lip = smooth(0.03, 0, Math.abs(a - L1 - 0.008)), shade = smooth(0.04, 0, L1 - a) * (1 - old), lip2 = smooth(0.024, 0, Math.abs(a - L2));
+    const fresh = 0.67 + 0.06 * t2 + 0.03 * sk, oldL = 0.64 + 0.16 * (tone - 0.5) + 0.07 * t2 + 0.03 * sk, olderL = 0.54 + 0.1 * t2;
+    const lum = fresh + (oldL - fresh) * old + (olderL - oldL) * older + 0.04 * lip + 0.03 * lip2 - 0.16 * shade;          // (round 2: the lips no brighter than a shade, no pale outline)
+    const mark = clamp01(0.05 + 0.08 * t2 + old * (0.4 + 0.5 * tone) + older * 0.25 + 0.15 * lip);
+    return [lum, mark, clamp01(0.42 + 0.14 * old + 0.08 * older + 0.12 * lip + 0.05 * lip2 - 0.06 * shade + 0.02 * sk)];
+  };
   const F = {
     oak, plates, fibre,
     birch: (u, v) => {          // (the marks exactly as the Golden Line round made them; only a shallow relief of their own: the dark
       const [lum, mark] = birch(u, v), b = bn(u * 64, v * 256) - 0.5;          //  lenticels stand a little proud, the dark patches are sunk and rough)
       return [lum, mark, mark > 0.55 ? 0.3 + 0.3 * b : mark > 0.4 ? 0.74 : 0.56 + 0.06 * (bn2(u * 24, v * 96) - 0.5) + 0.03 * b];
     },
-    rings: (u, v) => { const q = v * 21 + (n1(u * 4, v * 16) - 0.5) * 0.7 + (n5(0.5, v * 32) - 0.5) * 2.2, f = q - Math.floor(q), line = smooth(0.1, 0, f) + smooth(0.92, 1, f), lip = smooth(0.1, 0.2, f) * smooth(0.42, 0.2, f);          // uneven scars: a thin shaded line with a paler lip above it, not a painted stripe
+    rings: (u, v) => ringsNow(u, v),
+    ringsOld: (u, v) => { const q = v * 21 + (n1(u * 4, v * 16) - 0.5) * 0.7 + (n5(0.5, v * 32) - 0.5) * 2.2, f = q - Math.floor(q), line = smooth(0.1, 0, f) + smooth(0.92, 1, f), lip = smooth(0.1, 0.2, f) * smooth(0.42, 0.2, f);          // uneven scars: a thin shaded line with a paler lip above it, not a painted stripe
       const fib = n6(u * 64, v * 16) - 0.5;
       return [0.5 + 0.1 * lip - 0.12 * line + fib * 0.14 + (n3(u * 32, v * 128) - 0.5) * 0.1, line * 0.55, clamp01(0.5 + 0.12 * lip + 0.2 * smooth(0.1, 0.9, f) - 0.4 * line + 0.1 * fib)]; },          // (height: each ring a shelf, sunk at its scar, rising to the next; fine splits along the grain)
     scales: (u, v) => { const a = u * 4 + v * 20, b = u * 4 - v * 20, fa = a - Math.floor(a), fb = b - Math.floor(b), e = Math.min(fa, 1 - fa, fb, 1 - fb);
@@ -3110,7 +3147,8 @@ function barkPainters(SW, H, before) {
     // (FLORA BROADLEAF 2) a gum's bark: smooth and pale, shed in long patches and strips that run up the trunk, each patch its own
     // shade between cream and grey-tan (green: the patch, toward the second colour), a thin dark rim where an old layer
     // still clings, faint streaks along the grain
-    gum: (u, v) => { const wu = u * 16 + (n1(u * 4, v * 16) - 0.5) * 3, p = n4(wu, v * 4), patch = smooth(0.42, 0.58, p), rim = smooth(0.05, 0, Math.abs(p - 0.5)) * 0.8, streak = n6(u * 64, v * 16) - 0.5;
+    gum: (u, v) => gumNow(u, v),
+    gumOld: (u, v) => { const wu = u * 16 + (n1(u * 4, v * 16) - 0.5) * 3, p = n4(wu, v * 4), patch = smooth(0.42, 0.58, p), rim = smooth(0.05, 0, Math.abs(p - 0.5)) * 0.8, streak = n6(u * 64, v * 16) - 0.5;
       return [0.66 + (n1(u * 4, v * 16) - 0.5) * 0.12 - 0.07 * patch + streak * 0.06 - 0.2 * rim + (n3(u * 32, v * 128) - 0.5) * 0.03, clamp01(patch * (0.55 + 0.45 * n2(u * 8, v * 8)) + rim * 0.5),
         clamp01(0.5 + 0.12 * (1 - patch) - 0.12 * rim + 0.04 * streak)]; },          // (the old layer that still clings a step proud of the fresh skin, its edge a small lip)
     // (FLORA GROUND) a mushroom cap's skin, laid round the cap (u) and out from its middle (v): smooth, faintly streaked
@@ -3123,8 +3161,8 @@ function barkPainters(SW, H, before) {
     flesh: (u, v) => [0.6 + (n6(u * 64, v * 2) - 0.5) * 0.04 + (n3(u * 32, v * 128) - 0.5) * 0.03, smooth(0.3, 0.75, n2(u * 8, v * 8)), 0.5 + (n6(u * 64, v * 2) - 0.5) * 0.06],
   };
   if (!before) return F;
-  // the three strips as they were before FLORA BARK (only for showing old beside new)
-  return { ...F,
+  // the strips as they were before FLORA BARK (only for showing old beside new; FLORA BARK FIX: the gum and the rings too)
+  return { ...F, gum: F.gumOld, rings: F.ringsOld,
     oak: (u, v) => { const warp = (n1(u * 4, v * 16) - 0.5) * 1.6, ridge = Math.abs(n2(u * 8 + warp, v * 8) - 0.5) * 2, fine = n3(u * 32, v * 128) - 0.5;
       return [0.2 + Math.pow(Math.min(1, ridge * 2.3), 0.7) * 0.56 + fine * 0.24, smooth(0.04, 0.3, ridge)]; },
     plates: (u, v) => { const [edge, id] = pine(u + (n1(u * 4, v * 16) - 0.5) * 0.12, v + (n5(u * 8, v * 32) - 0.5) * 0.03), plate = smooth(0.03, 0.2, edge);
@@ -3135,6 +3173,18 @@ function barkPainters(SW, H, before) {
 }
 // the strips' red and green (and, from this round, each pixel's height), without the marks drawn over them: plain numbers,
 // no canvas (so a test can paint them). -> { rgba (blue 0, alpha 255), heights (0..1 a pixel, NaN outside a strip) }
+// (FLORA BARK FIX) strips whose height is softened after painting: the birch's marks sit a little low or proud, and a sharp
+// step there lit by the relief drew a hard bright rim on one side of every mark; blurred (passes of a 3 x 3 box, wrapping
+// round the strip's repeat) the step becomes a slope and the rim a soft shading. The marks' colours are not touched.
+const SOFT = { birch: 3 };
+function softHeights(heights, si, passes) {
+  const W = BARK.w, H = BARK.h, SW = BARK.strip, P = Math.round(SW * BARK_USE), x0 = si * SW, tmp = new Float32Array(SW * H);
+  const at = (x, y) => { if (x < 0) x += P; else if (x >= SW) x -= P; return heights[((y + H) % H) * W + x0 + x]; };
+  for (let n = 0; n < passes; n++) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) { let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += at(x + dx, y + dy); tmp[y * SW + x] = s / 9; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) heights[y * W + x0 + x] = tmp[y * SW + x];
+  }
+}
 export function barkStrips(style = 'real', { before = false } = {}) {
   const W = BARK.w, H = BARK.h, SW = BARK.strip, low = style === 'low', F = barkPainters(SW, H, before), rgba = new Uint8Array(W * H * 4), heights = new Float32Array(W * H).fill(NaN);
   const in0 = before ? 0 : BARK_IN, use = before ? 1 : BARK_USE;
@@ -3146,6 +3196,7 @@ export function barkStrips(style = 'real', { before = false } = {}) {
       const i = y * W + si * SW + x, o = i * 4;
       rgba[o] = c8(low ? 0.25 + Math.round(lum * 4) / 4 * 0.75 : lum); rgba[o + 1] = c8(gr); rgba[o + 2] = 0; rgba[o + 3] = 255; heights[i] = h;
     }
+    if (!before && SOFT[name]) softHeights(heights, si, SOFT[name]);
   });
   return { rgba, heights, width: W, height: H };
 }
