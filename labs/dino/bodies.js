@@ -8,11 +8,15 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
 
 // ---- the models ----
+// A model re-made since it was first served carries a version on its address, so a returning visitor's browser fetches
+// the new file (2026-12-13: the Ankylosaurus's knees and elbows, the runners' long-necked reach to the ground).
+export const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 2, GallimimusBaby: 2 };
+export const modelVersion = (name) => (MODEL_VERSION[name] ? '?v=' + MODEL_VERSION[name] : '');
 export async function loadModels(names, base, { lambert = false, onEach = () => {} } = {}) {
   // (round eleven: the Models Lab's small copies are meshopt-packed; three r0.158's own decoder, copied beside the page)
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), out = new Map();
   await Promise.all(names.map(async (name) => {
-    const g = await loader.loadAsync(base + name + '.glb'), m = g.scene; let tris = 0;
+    const g = await loader.loadAsync(base + name + '.glb' + modelVersion(name)), m = g.scene; let tris = 0;
     m.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
