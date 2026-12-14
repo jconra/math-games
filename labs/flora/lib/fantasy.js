@@ -177,7 +177,7 @@ const FRAG_TWO = /* glsl */`#ifdef FX_TWO
     float back = pow(clamp(dot(-V, uSunDir), 0.0, 1.0), 3.0);
     vec3 tint = pow(body, vec3(mix(1.6, 0.6, th)));          // (light through it takes its colour: deep where it is thick, pale where it is thin)
     vec3 inner = min(tint * (envT * (0.15 + 0.45 * th) + uSunCol * (0.1 + 1.1 * back) * (0.3 + 0.6 * th)) * (0.55 + 0.9 * h) * uFxK.w, vec3(0.85));          // (and each facet a little brighter or darker within: the light bounced inside)
-    col = body * (uSunCol * clamp(dot(G, uSunDir), 0.0, 1.0) * 0.4 + sky * 0.3) * ao * (0.7 + 0.6 * h) + inner + envR * fr * 0.45 + uSunCol * (spec + tw) * mix(vec3(1.0), vC, 0.35);
+    col = body * (uSunCol * clamp(dot(G, uSunDir), 0.0, 1.0) * 0.4 + sky * 0.3) * ao * (0.7 + 0.6 * h) + inner + envR * fr * 0.45 + uSunCol * (spec + tw) * mix(vec3(1.0), vC, 0.35) * (0.25 + 0.75 * smoothstep(0.35, 0.9, th));          // (brightest at the thin edges: a glint runs along an edge, a face never goes flat white)
     alb = body;
   }
 #endif

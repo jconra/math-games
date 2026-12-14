@@ -926,7 +926,7 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
         for (const A of on(rule.on)) { const R = stream(hash(seed, 181, ri, A.id)), t = rule.t ?? 1, d0 = dirOn(A, t), sz = size(R) * (0.55 + 0.45 * A.cg);
           if (rule.hang) { const h = sz * rng(rule.squash ?? 1, R), topY = Math.max(...rule.top.map((q) => q[1])), p = pointOn(A, t);          // (hang: the fruit under its stalk's tip, its top at the tip, sitting on the ground: a pumpkin on its vine, FLORA CROPS)
             F.domes.push({ ...base, p: [p[0], Math.max(p[1] - h * topY * 0.94, h * -Math.min(0, ...(rule.under || rule.top).map((q) => q[1])) - h * (rule.sink ?? 0)), p[2]], hangTip: p, up: UP, r: sz, h, turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); continue; }
-          let own = null; if (rule.openVary) { const Rv = stream(hash(seed, 187, ri, A.id)), o2 = open * (1 - rule.openVary * Rv() * Rv()), sh = (P, Q) => (Q ? P.map((q, i) => [lerp(Q[i][0], q[0], o2), lerp(Q[i][1], q[1], o2)]) : P); own = { top: sh(rule.top, rule.youngTop), under: rule.under ? sh(rule.under, rule.youngUnder) : null, open: o2 }; }          // (FLORA FANTASY 2: openVary, each its own way open: a few half-furled in a grove)
+          let own = null; if (rule.openVary) { const Rv = stream(hash(seed, 187, ri, A.id)), o2 = open * (1 - rule.openVary * Math.pow(Rv(), 1.4)), sh = (P, Q) => (Q ? P.map((q, i) => [lerp(Q[i][0], q[0], o2), lerp(Q[i][1], q[1], o2)]) : P); own = { top: sh(rule.top, rule.youngTop), under: rule.under ? sh(rule.under, rule.youngUnder) : null, open: o2 }; }          // (FLORA FANTASY 2: openVary, each its own way open: a few half-furled in a grove)
           F.domes.push({ ...base, ...(own || {}), p: mad(pointOn(A, t), d0, -sz * (rule.sink ?? 0.1)), up: norm(add(d0, mul(UP, rule.lift ?? 1))), r: sz, h: sz * rng(rule.squash ?? 1, R), turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); }
       } else {          // (on the ground: mounds over a patch, the first in the middle, more and wider as it grows)
         const n = Math.max(1, Math.round(rng(rule.n ?? 1, R0) * lerp(0.25, 1, share))), a0 = R0.range(0, TAU);
@@ -1463,10 +1463,13 @@ function emitDome(geo, dm, d, leaf) {
   };
   const [A, B] = tones(dm.leaf || leaf, [R.range(-1, 1), 0]);
   fxMark(geo, 'dome', dm.ax, 1, dm.key);
+  const tuck = geo.fxR && geo.fxR.visit && geo.fxR.visit.how === 'tuck' && fxHas(geo.fxR.visit, 'dome', dm.ax), card0 = geo.card, face0 = geo.face;
+  if (tuck && !geo.counting) { geo.card = dm.p; geo.face = [0, 0, 0]; }          // (FLORA FANTASY 2: a tucking dome's corners know its foot, so it can draw in toward it)
   surface(thin(dm.top), dm.bark, A, B, 1, false);
   if (dm.under && dm.underside && dm.open >= 0.3) {          // (a closed button's gills are hidden: its plain underside until it opens)
     const [GA, GB] = tones(dm.gills || dm.leaf || leaf, [R.range(-1, 1), 0]); fxEnd(geo); fxMark(geo, 'gills', dm.ax, 1, dm.key); undersideOf(geo, dm, d, { S, Bv, U, sides, wob, a0, span, ribUp }, GA, GB, surface, thin); }
   else if (dm.under) { const [GA, GB] = tones(dm.gills || dm.leaf || leaf, [R.range(-1, 1), 0]); surface(thin(dm.under, true), dm.underBark || 'flesh', GA, GB, 0.8, true); }
+  if (tuck && !geo.counting) { geo.card = card0; geo.face = face0; }
   fxDisc(geo, mad(dm.p, dm.up, dm.h * 0.3), dm.r); fxEnd(geo);          // (FLORA FANTASY 1: a hovering dome's shadow under it)
 }
 // FLORA FANTASY 2: A CAP WITH AN UNDERSIDE OF ITS OWN. A domes rule's `underside: { kind, n, depth, a, b, rib, width }`
@@ -1490,7 +1493,7 @@ function undersideOf(geo, dm, d, F, GA, GB, surface, thin) {
     const skinAt = (q, a) => { const f = ((a - a0) / span) * sides, j = clamp(Math.floor(f), 0, sides - 1), w = f - j, pt = (jj) => { const b = a0 + jj / sides * span, ob = add(mul(S, Math.cos(b)), mul(Bv, Math.sin(b))), rr = q[0] * dm.r * (1 + dm.wavy * wob[jj] * q[0]) * (dm.ribs ? 1 - dm.ribDepth * (1 - Math.pow(Math.abs(Math.sin(b * dm.ribs / 2)), dm.ribPow ?? 0.3)) * Math.min(1, q[0] * 1.3) : 1); return add(mad(dm.p, ob, rr), mul(U, q[1] * dm.h + (dm.ribLift ? ribUp(b, q[0]) : 0))); }; return lerp3(pt(j), pt(j + 1), w); };
     for (let k = 0; k < n; k++) {
       const a = a0 + (2 * k + 1) * Math.PI / (dm.ribs || n), o = add(mul(S, Math.cos(a)), mul(Bv, Math.sin(a))), t = add(mul(S, -Math.sin(a)), mul(Bv, Math.cos(a))), L = [], C = [], Rr = [];
-      const PP = u.tips ? [[1 + u.tips, P[0][1] - u.tips * 1.6 * dm.r / Math.max(1e-3, dm.h)], ...P] : P;          // (tips: each rib runs on past the rim, a thin point that hangs)
+      const PP = u.tips ? [[1 + u.tips * 0.3, P[0][1] - u.tips * 3.5 * dm.r / Math.max(1e-3, dm.h)], ...P] : P;          // (tips: each rib runs on past the rim, a thin point that hangs)
       PP.forEach((q, i) => {
         const c0 = q[0] > 1 ? mad(add(mad(skinAt([1, P[0][1]], a), o, (q[0] - 1) * dm.r), mul(U, (q[1] - P[0][1]) * dm.h)), U, 0) : mad(skinAt(q, a), U, -0.004 * dm.r), ek = q[0] > 1 ? 0.25 : u.tips && q[0] > 1 - 1e-6 ? 0.55 : 1, w = (u.width ?? 0.03) * dm.r * (ek < 1 ? ek : (0.5 + 0.5 * (1 - q[0])) * Math.min(1, (1 - q[0]) * 8)), hh = (u.depth ?? 0.04) * dm.r * (ek < 1 ? ek * 0.6 : (0.35 + 0.65 * (1 - q[0])) * Math.min(1, (1 - q[0]) * 5)), down = mul(U, -1);
         geo.glow = g0;
@@ -1567,9 +1570,9 @@ function emitCrystal(geo, cr, d) {
 // `mouths` (its middle, which way is up, how wide, how deep, where the liquid stands), so something can fall in, sit in
 // it or drink from it; the library does nothing to a visitor itself.
 function emitVessel(geo, v, d0, leaf) {
-  const d = clamp(d0 + (((v.key >>> 3) % 997) / 997 - 0.5) * 0.3 - (1 - Math.sqrt(v.h / (v.full || v.h))) * 0.25, 0, 1);          // (each its own steps, the small ones a little behind: a pitcher's rings and sides do not all change at once)
+  const d = clamp(d0 + (((v.key >>> 3) % 997) / 997 - 0.5) * 0.3 - (1 - Math.sqrt(v.h / (v.full || v.h))) * 0.5, 0, 1);          // (each its own steps, the small ones a little behind: a pitcher's rings and sides do not all change at once)
   const U = v.U, Bk = norm(sub(v.back, mul(U, dot(v.back, U)))), T = cross(U, Bk), S = Bk, Bv = T, H = v.h, Rm = v.r, lw = v.lip.r * Rm, wall = v.wall * Rm, R = stream(v.key);
-  const sides = Math.max(5, Math.round(lerp(v.sides[0], v.sides[1], d) * clamp(Math.sqrt(v.h / (v.full || v.h)), 0.55, 1))), bi = barkIndex(v.bark), [OA, OB] = tones(v.leaf || leaf, v.col), I = v.inside, inA = rgb(I.a || '#e8d0a0'), inB = rgb(I.b || '#3a0a10'), vein = rgb(I.vein || '#8a1020'), lipA = rgb(v.lip.a || '#6a1020'), lipB = rgb(v.lip.b || '#c8606a');
+  const sides = Math.max(5, Math.round(lerp(v.sides[0], v.sides[1], d) * clamp(Math.sqrt(v.h / (v.full || v.h)), 0.45, 1))), bi = barkIndex(v.bark), [OA, OB] = tones(v.leaf || leaf, v.col), I = v.inside, inA = rgb(I.a || '#e8d0a0'), inB = rgb(I.b || '#3a0a10'), vein = rgb(I.vein || '#8a1020'), lipA = rgb(v.lip.a || '#6a1020'), lipB = rgb(v.lip.b || '#c8606a');
   if (!geo.counting && !geo.noBend) { geo.bend = partLink(geo.sk, null, v.p, H, BEND.leaf * 0.05, U, v.phase); geo.card = v.p; geo.face = [0, 0, 0]; }
   const slim = lerp(0.62, 1, v.open), at = (r, y, a) => add(add(v.p, mul(U, y)), add(mul(S, Math.cos(a) * r), mul(Bv, Math.sin(a) * r)));
   const pick = (P, M) => (M >= P.length ? P : M <= 2 ? [P[0], P[P.length - 1]] : Array.from({ length: M }, (_, i) => P[Math.round(i * (P.length - 1) / (M - 1))]));          // (M of a profile's rings, its first and last kept)
