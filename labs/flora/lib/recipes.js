@@ -860,6 +860,93 @@ export const RECIPES = [
     ],
     fx: { glow: [{ what: 'dome', on: ['thread', 'drift'], amount: 0.9, pulse: true }, { what: 'cross', amount: 0.45, pulse: true }], pulse: { beat: 6, depth: 0.35 }, glowColour: '#c8b4ff', glowMix: 0.5, day: 0.12,
       hover: [{ on: 'thread', what: 'wood', thread: true, bend: 1.5 }, { on: 'thread', what: ['cross', 'dome'] }, { on: 'drift', what: ['cross', 'dome'], free: true }], float: { bob: 0.05, drift: 0.035, wind: 1.0, beat: 4.5, shadow: 0.22, shadowSize: 1.3 } } },
+  // ---------------------------------------------------------------- FLORA FANTASY 2: the last five plants for other worlds (SM/FLORA_FANTASY2.md)
+  // Each uses the round's three new functions (glassy facets, hollow vessels, caps with an underside: lib/grow.js FX2,
+  // 'crystals', 'vessels', a dome's `underside`) with round one's (glow, noticing a visitor). Original designs, from real
+  // crystals, pitcher plants, parasol and bracket fungi, stony corals and umbrella-shaped seed heads.
+  // CRYSTAL SHRUB: a low shrub of dark wiry stems whose leaves are flat crystals; the old ones low on the stems big and
+  // deep violet, the young ones at the tips small and clear as ice; each facet flashes as the sun or the viewer moves,
+  // and a glint now and then; at night they catch the moon and glow faintly from inside
+  { id: 'crystalShrub', label: 'Crystal shrub', family: 'Fantasy', height: 1.1, seedling: 0.22, vary: 0.12, noSeedLeaves: true, quality: { potato: 500, normal: 1100, gaming: 2000 },
+    wood: { bark: 'smooth', a: '#2a2430', b: '#5e5466' }, leaf: { a: '#480c74', b: '#d4ecff', c: '#fff4e8' }, wind: { sway: 0.5, flutter: 0 }, light: { mix: 0.4, dark: 0.5 },
+    axes: [
+      { tag: 'stem', n: [5, 7], ring: 0.08, out: [0.75, 1.25], len: [0.75, 1.0], lenRamp: [1, 0.75, 1], r0: 0.017, r1: 0.006, segs: 5, sides: 5, minSides: 3, strength: 0.1, wander: 0.3, level: 0, keep: true },
+      { tag: 'twig', on: 'stem', n: 3, place: 'random', t: [0.3, 0.85], el: [0.35, 0.75], len: [0.22, 0.4], rOf: 0.6, r1: 0.003, segs: 3, sides: 3, strength: 0.12, wander: 0.25, level: 1 },
+    ],
+    foliage: [
+      { type: 'crystals', on: 'stem', n: 14, t: [0.2, 1], size: [0.17, 0.22], sizeRamp: [1, 0.35], aspect: [0.34, 0.46], flat: [0.5, 0.7], el: [0.35, 0.95], sides: [4, 6] },
+      { type: 'crystals', on: 'twig', n: 6, t: [0.2, 1], size: [0.13, 0.17], sizeRamp: [0.9, 0.35], aspect: [0.34, 0.46], flat: [0.5, 0.7], el: [0.35, 0.95], sides: [4, 6] },
+    ],
+    fx: { glass: [{ what: 'crystal' }], glassLook: { sharp: 80, flash: 6, twinkle: 4, clear: 1 }, glow: [{ what: 'crystal', amount: 0.12, pulse: true }], pulse: { beat: 8, depth: 0.5 }, glowColour: '#a080ff', glowMix: 0.6, day: 0 } },
+  // PITCHER GIANT: a low rosette of dark straps with a few huge standing pitchers round it, each wider than a person at
+  // the mouth, a ribbed rolled rim, a lid held up over the mouth, pale inside with dark veins that darken to the bottom,
+  // and a pool of liquid down in it that glows faintly at night; smaller pitchers still growing beside the big ones, their
+  // lids still shut (after the ground pitchers of real pitcher plants)
+  { id: 'pitcherGiant', label: 'Pitcher giant', family: 'Fantasy', height: 2.2, seedling: 0.2, vary: 0.1, noSeedLeaves: true, quality: { potato: 1020, normal: 1500, gaming: 3200 },
+    wood: { bark: 'flesh', a: '#2e3a26', b: '#5a6a44' }, leaf: { a: '#6a1a34', b: '#b05470', c: '#3a4a2a', mute: 0 }, wind: { sway: 0.2, flutter: 0.3 }, light: { mix: 0.45, dark: 0.5 },
+    axes: [{ tag: 'crown', len: 0.05, r0: 0.08, r1: 0.06, segs: 1, tube: false, strength: 0.5, wander: 0 }],
+    foliage: [
+      { type: 'leaves', on: 'crown', n: 12, t: [0, 1], cells: ['strap'], size: [1.1, 1.5], aspect: 0.18, el: [0.25, 0.7], droop: 0.35, leaf: { a: '#1e3a2e', b: '#4c6c4a', c: '#3a4a2a' } },
+      { type: 'vessels', n: [5, 6], big: 3, ring: [0.75, 1.05], size: [1.15, 1.35], mouth: [0.38, 0.42], lean: [0.08, 0.2], sides: [14, 24], wall: 0.07, floor: 0.16, youngSize: 0.3, foot: '#56702e', wings: { n: 2, w: 0.13, apart: 0.42 }, bark: 'flesh',
+        profile: [[0.4, 0], [0.86, 0.06], [1.2, 0.22], [1.26, 0.4], [1.08, 0.6], [0.86, 0.76], [0.84, 0.88], [1, 1]],
+        lip: { r: 0.09, ribs: 22, a: '#5a1626', b: '#ead09a' }, inside: { a: '#d6dea4', b: '#4a0a1a', vein: '#9a1a30', veins: 0.7 }, liquid: { level: 0.35, a: '#0a3634', b: '#2a9a96' }, lid: { size: 0.8, open: 0.6, cup: 0.2, a: '#6a1e3a', b: '#b06a84' } },
+    ],
+    fx: { glow: [{ what: 'liquid', amount: 0.7, pulse: true }, { what: 'lip', amount: 0.16, pulse: true }], pulse: { beat: 9, depth: 0.3 }, glowColour: '#40e0d0', glowMix: 0.85, day: 0 } },
+  // MUSHROOM TREE: a pale stalk as thick as a trunk, tall enough to walk under, flared at its foot and ringed with a hanging
+  // skirt, under one great dusk-violet cap flecked paler, with one or two smaller caps in tiers below on side stalks; under
+  // each cap fine pale gills from the stalk to the rim that glow sea-green at night; young, a round button that opens
+  { id: 'mushroomTree', label: 'Mushroom tree', family: 'Fantasy', height: 5.6, seedling: 0.12, vary: 0.1, noSeedLeaves: true, quality: { potato: 450, normal: 1100, gaming: 2700 },
+    wood: { bark: 'flesh', a: '#b4aab8', b: '#e6dfe8' }, leaf: { a: '#3a2e5c', b: '#6e5e96', mute: 0 }, wind: { sway: 0.25, flutter: 0 }, light: { mix: 0.4, dark: 0.4 },
+    axes: [
+      { tag: 'stalk', len: 4.7, youngLen: 0.35, r0: 0.36, r1: 0.26, flare: 1.7, flareH: 2, segs: 6, sides: 14, minSides: 8, strength: 0.35, wander: 0.06, lean: [0.02, 0.08], keep: true },
+      { tag: 'tier', on: 'stalk', n: [1, 2.4], t: [0.3, 0.5], el: [0.15, 0.35], len: [2.2, 2.7], rOf: 0.42, r1: 0.1, segs: 5, sides: 10, minSides: 6, strength: 0.18, wander: 0.05, level: 1, keep: true, at: 0.35, full: 0.9 },
+    ],
+    foliage: [
+      { type: 'domes', on: 'stalk', t: 0.84, size: [0.5, 0.56], squash: [0.9, 1], sink: 0, lift: 2, bark: 'flesh', leaf: { a: '#c8c0cc', b: '#ece6ee', mute: 0 }, openAt: 0.4, openFull: 0.85, youngSize: 0.3, sides: [8, 16], wavy: 0.12, top: [[0.95, -0.55], [0.82, -0.25], [0.62, 0]], youngTop: [[0.62, -0.05], [0.62, -0.02], [0.62, 0]] },          // (the hanging skirt on the stalk, once the cap has opened)
+      { type: 'domes', on: 'stalk', size: [2.6, 3.0], squash: [0.34, 0.4], sink: 0.02, lift: 3, bark: 'cap', sides: [10, 22], wavy: 0.05, openAt: 0.15, openFull: 0.8, youngSize: 0.32,
+        top: [[1, 0], [0.93, 0.14], [0.78, 0.32], [0.55, 0.47], [0.28, 0.56], [0, 0.6]], youngTop: [[0.42, -1.1], [0.55, -0.55], [0.56, 0.05], [0.47, 0.55], [0.27, 0.86], [0, 0.95]],
+        under: [[1, 0], [0.6, -0.09], [0.12, -0.12]], youngUnder: [[0.42, -1.1], [0.27, -1.12], [0.12, -1.14]], underBark: 'flesh', gills: { a: '#5a4a6a', b: '#d6efe4' },
+        underside: { kind: 'gills', n: 44, depth: 0.1, a: '#3e3050', b: '#d8f2e6' } },
+      { type: 'domes', on: 'tier', size: [0.95, 1.2], squash: [0.36, 0.42], sink: 0.03, lift: 3, bark: 'cap', sides: [8, 18], wavy: 0.06, openAt: 0.15, openFull: 0.85, youngSize: 0.3,
+        top: [[1, 0], [0.93, 0.14], [0.78, 0.32], [0.55, 0.47], [0.28, 0.56], [0, 0.6]], youngTop: [[0.42, -1.1], [0.55, -0.55], [0.56, 0.05], [0.47, 0.55], [0.27, 0.86], [0, 0.95]],
+        under: [[1, 0], [0.6, -0.09], [0.14, -0.12]], youngUnder: [[0.42, -1.1], [0.27, -1.12], [0.14, -1.14]], underBark: 'flesh', gills: { a: '#5a4a6a', b: '#d6efe4' },
+        underside: { kind: 'gills', n: 30, depth: 0.1, a: '#3e3050', b: '#d8f2e6' } },
+    ],
+    fx: { glow: [{ what: 'gills', amount: 0.5, pulse: true }], pulse: { beat: 10, depth: 0.25 }, glowColour: '#5affc8', glowMix: 0.8, day: 0.02 } },
+  // CORAL BUSH: a leafless bush of stony branches forking again and again, smooth and rounded at their ends, chalky pale
+  // low down and bright toward the growing tips (red, or the blue variety), with a few knobbly fingers among them; a fuzz
+  // of tiny pale polyps on the tips that pull in when a visitor comes near and come out again slowly, glowing at night
+  ...[['coralBush', 'Coral bush (red)', '#7a1418', '#e0383a', '#ffd6cc', '#ff8a7a'], ['coralBushBlue', 'Coral bush (blue)', '#14266e', '#3a7ae6', '#d6ecff', '#7ac8ff']].map(([id, label, deep, bright, polyp, glow]) => ({
+    id, label, family: 'Fantasy', height: 1.25, seedling: 0.2, vary: 0.12, noSeedLeaves: true, quality: { potato: 460, normal: 1150, gaming: 2400 },
+    wood: { bark: 'smooth', a: '#a49a88', b: '#dcd4c2', blendGrows: true, fade: [[0, '#9c9282', '#d4ccba'], [0.35, '#aaa08e', '#e2dac8'], [0.8, deep, bright], [1.2, bright, polyp]] }, leaf: { a: bright, b: polyp, mute: 0 }, wind: { sway: 0.05, flutter: 0 }, light: { mix: 0.4, dark: 0.45 },
+    axes: [
+      { tag: 'base', n: [3, 4], ring: 0.1, out: [0.55, 0.9], len: [0.3, 0.4], r0: 0.055, r1: 0.04, flare: 1.4, segs: 3, sides: 8, minSides: 5, strength: 0.2, wander: 0.15, level: 0, keep: true },
+      { tag: 'fork1', on: 'base', n: 2, t: 1, arrange: 'opposite', frame: 'parent', el: [0.85, 1.15], len: [0.3, 0.4], rOf: 0.78, r1: 0.03, segs: 3, sides: 7, minSides: 4, strength: 0.25, wander: 0.15, level: 1, keep: true, cap: true },
+      { tag: 'fork2', on: 'fork1', n: 2, t: 1, arrange: 'opposite', frame: 'parent', el: [0.8, 1.05], len: [0.24, 0.32], rOf: 0.8, r1: 0.022, segs: 3, sides: 6, minSides: 4, strength: 0.3, wander: 0.15, level: 2, keep: true, cap: true, at: 0.25, full: 0.7 },
+      { tag: 'fork3', on: 'fork2', n: 2, t: 1, arrange: 'opposite', frame: 'parent', el: [0.85, 1.1], len: [0.14, 0.2], rOf: 0.82, r1: 0.016, segs: 2, sides: 5, minSides: 4, strength: 0.35, wander: 0.15, level: 1, cap: true, at: 0.5, full: 0.95 },          // (level 1: its tips go one by one from the Normal tier down, not all at once)
+      { tag: 'finger', on: 'base', n: [2, 4], place: 'random', t: [0.35, 0.8], el: [0.55, 0.9], len: [0.18, 0.3], rOf: 0.6, r1: 0.022, bulge: 0.35, segs: 4, sides: 6, minSides: 4, strength: 0.4, wander: 0.25, level: 1, cap: true, at: 0.2, full: 0.8 },
+    ],
+    foliage: [
+      { type: 'domes', on: 'fork3', t: 1, withAxis: true, size: [0.026, 0.032], squash: [0.7, 0.9], sink: 0.35, lift: 1, bark: 'moss', leaf: { a: polyp, b: '#ffffff', mute: 0 }, sides: [5, 8], wavy: 0.15, youngSize: 0.5, openAt: 0, openFull: 0.01, top: [[1, 0], [0.8, 0.5], [0.4, 0.85], [0, 1]] },          // (a fuzz of polyps on each tip)
+      { type: 'domes', on: 'finger', t: 1, withAxis: true, size: [0.03, 0.036], squash: [0.7, 0.9], sink: 0.35, lift: 1, bark: 'moss', leaf: { a: polyp, b: '#ffffff', mute: 0 }, sides: [5, 8], wavy: 0.15, youngSize: 0.5, openAt: 0, openFull: 0.01, top: [[1, 0], [0.8, 0.5], [0.4, 0.85], [0, 1]] },
+    ],
+    fx: { visit: { how: 'tuck', on: ['fork3', 'finger'], what: 'dome', near: 1.8, recover: 7, hold: 1.5, squash: 0.92 }, glow: [{ what: 'dome', amount: 0.8, pulse: true }, { what: 'wood', on: ['fork3', 'finger'], amount: 0, tips: 0.35, tipPow: 3 }], pulse: { beat: 6, depth: 0.45 }, glowColour: glow, glowMix: 0.7, day: 0.03 } })),
+  // SKY-REED: a grove of very tall thin stalks, many times a person's height and thin as a wrist, smooth and unjointed,
+  // each topped by one drooping umbrella: a thin saffron skin stretched between dark ribs, scalloped at its rim, that the
+  // sun shines through from above; the stalks sway slowly in the wind; young, the umbrella is a furled bud that opens
+  { id: 'skyReed', label: 'Sky-reed', family: 'Fantasy', height: 7.6, seedling: 0.1, vary: 0.12, noSeedLeaves: true, quality: { potato: 520, normal: 800, gaming: 1400 },
+    wood: { bark: 'smooth', a: '#4a4a5e', b: '#8a8aa0' }, leaf: { a: '#e8a046', b: '#f4bc62', mute: 0 }, wind: { sway: 1.6, flutter: 0 }, light: { mix: 0.4, dark: 0.3 },
+    axes: [
+      { tag: 'stalk', n: [4, 6], ring: 0.7, out: [0.06, 0.16], len: [5.4, 7.0], lenRamp: [1, 0.75, 1], youngLen: 0.25, r0: 0.045, r1: 0.028, flare: 1.3, segs: 9, sides: 6, minSides: 4, strength: 0.4, wander: 0.035, level: 0, keep: true },
+    ],
+    foliage: [
+      { type: 'domes', on: 'stalk', t: 1, size: [1.0, 1.25], squash: [0.5, 0.58], sink: 0.06, lift: 0.4, bark: 'moss', underBark: 'flesh', sides: [9, 18], wavy: 0.02, openAt: 0.3, openFull: 0.85, youngSize: 0.4,
+        ribs: 9, ribDepth: 0.16, ribPow: 1, ribLift: 0.1,
+        top: [[1, -0.62], [0.86, -0.26], [0.62, 0.02], [0.32, 0.18], [0, 0.22]], youngTop: [[0.16, -1.7], [0.2, -1.05], [0.18, -0.45], [0.11, 0.02], [0, 0.22]],
+        under: [[1, -0.62], [0.86, -0.3], [0.62, -0.03], [0.32, 0.12], [0.04, 0.15]], youngUnder: [[0.16, -1.7], [0.17, -1.07], [0.15, -0.5], [0.09, 0.0], [0.04, 0.15]], gills: { a: '#d08a3a', b: '#f6cc7a' },
+        underside: { kind: 'ribs', n: 9, depth: 0.04, width: 0.022, rib: '#4a2416', from: 0.2 } },
+    ],
+    fx: { skin: [{ what: ['dome', 'gills'] }], glassLook: { skin: 1.2 }, glow: [{ what: 'gills', amount: 0.22, pulse: true }], pulse: { beat: 11, depth: 0.35 }, glowColour: '#ffc070', glowMix: 0.6, day: 0 } },
   // ---------------------------------------------------------------- FLORA DESERT: the desert plants from the Plant list
   // Each held against photographs (reference/flora/<id>/, kept outside the repository) and kept apart from the yucca (a
   // stemless rosette with a cream bell stalk), the aloe, the saguaro, the sagebrush and from each other (SM/FLORA_DESERT.md).
