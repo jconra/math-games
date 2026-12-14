@@ -2724,7 +2724,7 @@ function lobedLeaf(g, rand, cx, foot, S, o) {
 function grapeLeafPaint(g, rand, w, h, low) {
   const cx = w / 2, foot = h * 0.5, S = h * 0.47; g.lineCap = 'round';
   g.strokeStyle = enc(0.45, 0.5, 1); g.lineWidth = w * 0.025; g.beginPath(); g.moveTo(cx, h * 0.995); g.quadraticCurveTo(cx + w * 0.03, h * 0.75, cx, foot); g.stroke();
-  lobedLeaf(g, rand, cx, foot, S, { body: 0.66, lobes: [[0, 1, 0.75], [-1.1, 0.9, 0.7], [1.1, 0.9, 0.7], [-2.25, 0.7, 0.65], [2.25, 0.7, 0.65]], teeth: [38, 0.07], sinus: 0.34, lobePow: 1.8, low });
+  lobedLeaf(g, rand, cx, foot, S, { body: 0.5, lobes: [[0, 1, 0.62], [-1.1, 0.92, 0.58], [1.1, 0.92, 0.58], [-2.2, 0.72, 0.55], [2.2, 0.72, 0.55]], teeth: [44, 0.08], sinus: 0.5, lobePow: 1.25, low });          // (the bays between the lobes cut about half way in, the notch at the stalk deep: a grape's, not a pumpkin's shallow-lobed round leaf)
 }
 // A wisteria leaf: a long midrib with eleven to fifteen narrow pointed oval leaflets in pairs and one at its tip, a little
 // drooping (feathery, not a lilac's heart leaf)

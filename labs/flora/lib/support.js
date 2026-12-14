@@ -76,8 +76,8 @@ export function pergola({ w = 3, d = 2.4, h = 2.4, postR = 0.075, beam = [0.08, 
   parts.push({ box: [x0 - 0.2, yt - 0.02, z0 - d - 0.35, x0 + w + 0.2, yt, z0 + 0.35], ghost: true });
   return { kind: 'pergola', w, d, h, parts, top: yt,
     guides: { up: [{ pts: [[x0, 0, z0], [x0, yb - beam[1], z0]], r: postR }],
-      over: [0, 1, 2].map((i) => { const zf = z0 + beam[0] / 2 + 0.02, up = [[x0, yb - beam[1], zf], [x0, yb, zf], [x0, yt + 0.005, zf - 0.02]];          // (up the beam's face between two rafters, then over the top: along the front, back along the side, across the middle)
-        return { pts: [...up, ...[[[x0 + w * 0.5, yt, z0 - 0.04], [x0 + w, yt, z0]], [[x0 + 0.08, yt, z0 - d * 0.5], [x0, yt, z0 - d]], [[x0 + w * 0.5, yt, z0 - d * 0.5], [x0 + w * 0.95, yt, z0 - d * 0.95]]][i]], r: 0 }; }) },
+      over: [0, 1, 2, 3, 4, 5].map((i) => { const zf = z0 + beam[0] / 2 + 0.02, up = [[x0, yb - beam[1], zf], [x0, yb, zf], [x0, yt + 0.005, zf - 0.02]], a = (i + 0.5) / 6 * Math.PI / 2, reach = Math.min(w / Math.max(1e-3, Math.cos(a)), d / Math.max(1e-3, Math.sin(a))) * 0.97;          // (up the beam's face between two rafters, then out over the top in a fan, from along the front to back along the side)
+        return { pts: [...up, [x0 + Math.cos(a) * reach * 0.5, yt, z0 - Math.sin(a) * reach * 0.5], [x0 + Math.cos(a) * reach, yt, z0 - Math.sin(a) * reach]], r: 0 }; }) },
     feet: [{ p: [x0, 0, z0 + postR], n: [0, 0, 1], round: { c: [x0, 0, z0], r: postR } }] };
 }
 // A HANG: rope stems up from the vine's foot to `a` (a point up high: the top of a limb), looping down by `sag` and up
