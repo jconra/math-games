@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=32';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS6 } from './cells.js?v=32';
-import { skyField } from './light.js?v=32';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=32';
+import { hash, stream } from './rng.js?v=34';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=34';
+import { skyField } from './light.js?v=34';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=34';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -662,13 +662,15 @@ function growFoliage(recipe, seed, g, ax) {
     } else if (rule.type === 'leaves') {      // single leaves up an axis, each a card from its stalk
       for (const A of on(rule.on)) {
         const R = stream(hash(seed, 29, ri, A.id)), n0 = rng(rule.n, R), n = Math.max(Math.min(2, Math.round(n0)), Math.round(n0 * (woody ? share : Math.max(share, Math.pow(clamp(g / 0.5, 0, 1), 0.8))))), a0 = R.range(0, TAU);          // (STARTING: at least its first two leaves; a herb has all its leaves by half grown, so a young one is a rosette, not its seedling again: FLORA GROW)
+        const fan = rule.arrange === 'fan', fans = fan ? Math.max(1, Math.round(rule.fans ?? 1)) : 1;          // (fan: FLORA FLOWERS 2, an iris's: the leaves in flat fans, each fan's leaves two-ranked in one upright plane, their faces in it, the middle ones tallest)
         for (let k = 0; k < n; k++) {
-          const f = (k + 0.5) / n, t = lerp(rule.t[0], rule.t[1], f), az = rule.arrange === 'opposite' ? a0 + Math.floor(k / 2) * 1.9 + (k % 2) * Math.PI : a0 + k * GOLDEN;
-          const el = rng(rule.el ?? [0.2, 0.6], R), d = dirOn(A, t), s = sideOf(d), b = cross(d, s);
+          const f = (k + 0.5) / n, t = lerp(rule.t[0], rule.t[1], f), gi = k % fans, m = Math.floor(k / fans), per = Math.ceil(n / fans), fa = a0 + gi * TAU / fans + (gi ? R.range(-0.5, 0.5) : 0), az = fan ? fa + (m % 2) * Math.PI + R.range(-0.08, 0.08) : rule.arrange === 'opposite' ? a0 + Math.floor(k / 2) * 1.9 + (k % 2) * Math.PI : a0 + k * GOLDEN;
+          const mid = fan ? 1 - Math.min(1, m / Math.max(1, per - 1)) : 0, el = fan ? lerp(rule.el[0], rule.el[1], Math.min(1, mid * 1.2 + R.range(-0.1, 0.1))) : rng(rule.el ?? [0.2, 0.6], R), d = dirOn(A, t), s = sideOf(d), b = cross(d, s);
           let out = norm(add(mul(s, Math.cos(az)), mul(b, Math.sin(az)))); if (rule.rise) out = norm(add(out, [0, rule.rise, 0]));          // (rise: leaves along a runner on the ground turned up off it, never down into the soil: FLORA GROUND)
           const dir = norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el))));
-          const size = rng(rule.size, R) * (rule.sizeRamp ? lerp(rule.sizeRamp[0], rule.sizeRamp[1], f) : 1) * (0.5 + 0.5 * A.cg);
-          F.leaves.push({ p: mad(pointOn(A, t), out, radiusOn(A, t) * 0.8), dir, w: size * (rule.aspect ?? 0.9), l: size, cell: R.pick(rule.cells), droop: rng(rule.droop ?? 0.3, R), order: R(), phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], sub: rule.sub, leaf: rule.leaf, twist: R.range(-0.3, 0.3), ax: A, t, ...(rule.arch ? { arch: rng(rule.arch, R) } : {}) });          // (arch: FLORA GROUND FIX, leafAt)
+          const size = rng(rule.size, R) * (rule.sizeRamp ? lerp(rule.sizeRamp[0], rule.sizeRamp[1], f) : 1) * (0.5 + 0.5 * A.cg) * (fan ? lerp(0.6, 1, mid) : 1);
+          const foot = fan ? mad(pointOn(A, t), [Math.cos(fa), 0, Math.sin(fa)], fans > 1 ? Math.min(rule.spread ?? 0.05, radiusOn(A, t) * 0.8) : 0) : mad(pointOn(A, t), out, radiusOn(A, t) * 0.8);
+          F.leaves.push({ p: foot, dir, w: size * (rule.aspect ?? 0.9), l: size, cell: R.pick(rule.cells), droop: rng(rule.droop ?? 0.3, R), order: R(), phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], sub: rule.sub, leaf: rule.leaf, twist: fan ? Math.PI / 2 + R.range(-0.15, 0.15) : R.range(-0.3, 0.3), ax: A, t, ...(rule.arch ? { arch: rng(rule.arch, R) } : {}) });          // (arch: FLORA GROUND FIX, leafAt)
         }
       }
     } else if (rule.type === 'pads') {        // leaves lying flat on the water round the plant's middle, each from its own stalk under the water (a water lily's; FLORA NEW 1)
@@ -1279,7 +1281,7 @@ function emitAll(geo, sk, d, uv) {
     smooth(0.3, 0.62, d)), needs = new Set();
   for (const st of F.strands) if (st.order < keepStr) for (let P = st.ax.parent; P && P.pts; P = P.parent) needs.add(P);
   // (which heads are drawn at this detail, as the heads below are: the stems that carry them are drawn with them)
-  const keepB = lerp(0.3, 1, smooth(0, 0.6, d)), keepL = lerp(0.25, 1, smooth(0, 0.6, d)), shownHead = (b) => !(b.order >= keepB && F.blooms.length > 3 && !b.fl.keepAll && !(b.bare && (keepB >= 0.55 || b.fl.card)));
+  const keepB = lerp(0.3, 1, smooth(0, 0.6, d)), keepL = lerp(0.25, 1, smooth(0, 0.6, d)), shownHead = (b) => !(b.order >= (b.fl.thinTo != null ? lerp(b.fl.thinTo, 1, smooth(0, 0.6, d)) : keepB) && F.blooms.length > 3 && !b.fl.keepAll && !(b.bare && (keepB >= 0.55 || b.fl.card)));
   const headHosts = new Set(), shownOn = new Set(); for (const b of F.blooms) if (b.hostAx) { headHosts.add(b.hostAx); if (shownHead(b)) shownOn.add(b.hostAx); }
   for (const A of ax.all) if (A.pinched) headHosts.add(A);          // (a stem whose head was pinched off: as one whose head is left out)
   const draw = new Set(), keepLeaves0 = lerp(recipe.floor?.leaves ?? 0.25, 1, smooth(0, 0.6, d)), leafOn = new Set(); for (const l of F.leaves) if (!l.pad && l.ax && l.order < keepLeaves0 && !fallen(recipe, l.phase)) leafOn.add(l.ax);          // (a single leaf drawn: the stem it grows on is drawn, FLORA JOINS)
@@ -1451,7 +1453,7 @@ function emitAll(geo, sk, d, uv) {
   // the flowers in the sockets: fewer of them as the detail drops, and each one simpler the smaller it is on its plant
   const keepBlooms = lerp(0.3, 1, smooth(0, 0.6, d)), T = { tones }, growB = F.blooms.length > 3 ? Math.min(1.5, Math.pow(keepBlooms, -0.4)) : 1,          // (the heads kept grow, a little less than the others are left out: a head drawn as a picture already shows more of itself than a modelled one)
     many = F.blooms.length > 36 ? clamp(36 / F.blooms.length, 0.1, 1) : 1;
-  for (const b of F.blooms) { if (b.order >= keepBlooms && F.blooms.length > 3 && !b.fl.keepAll && !(b.bare && (keepBlooms >= 0.55 || b.fl.card))) continue; if (geo.pinchEnd.has(b)) continue;          // (a head on a stalk of its own stays from Normal up, as Gaming has it; lower, it goes with its stalk)          // (keepAll: a flower whose every head ends its own bare stalk, a dandelion's, keeps them all, never a bare stalk: FLORA NEW 1)
+  for (const b of F.blooms) { if (b.order >= (b.fl.thinTo != null ? lerp(b.fl.thinTo, 1, smooth(0, 0.6, d)) : keepBlooms) && F.blooms.length > 3 && !b.fl.keepAll && !(b.bare && (keepBlooms >= 0.55 || b.fl.card))) continue; if (geo.pinchEnd.has(b)) continue;          // (a head on a stalk of its own stays from Normal up, as Gaming has it; lower, it goes with its stalk)          // (keepAll: a flower whose every head ends its own bare stalk, a dandelion's, keeps them all, never a bare stalk: FLORA NEW 1)
     const bd = d * clamp(b.size / (0.03 * recipe.height + 0.02), 0.25, 1); let g = growB; const off = !b.on && b.hostAx ? shiftAt(geo, b.hostAx, paramOn(b.hostAx, b.p).t) : null, bp = off ? add(b.p, off) : b.p; if (!geo.counting && !geo.noBend) geo.bend = headLink(sk, b, off); { const D = headDir(b.fl, b), mine = new Set(b.long ? [b.hostAx, ...(b.links || [])] : b.links || []),          /* (a spike is carried up its own stalk) */ segs = nearSegs(drawnSegs(), bp, headReach(b, headBody(b.fl, b.size, b.long)) * Math.max(1.2, growB * 1.2)).filter((sg) => !mine.has(sg[2])), at = (g) => headHit(bp, D, b.size * g, headBody(b.fl, b.size * g, b.long), segs, null); if (at(g)) { const g0 = g; for (const k of growB > 1.01 ? [growB * 0.67 + 0.33, growB * 0.34 + 0.66, 1, ...HEAD_SQUEEZE] : HEAD_SQUEEZE) { g = k; if (!at(g)) break; } if (at(g)) { if (b.on && !b.neck) continue; g = g0; } } }          // (still crossed at the smallest: a head on a little stalk of its own is left out with it, pinched off)          // (a head grown to stand for those left out grows only as far as no drawn stem then passes through it; one a stem drawn in fewer pieces now crosses is drawn a little smaller: FLORA JOINS)
     let hb = Math.abs(g - 1) > 0.01 ? { ...b, size: b.size * g } : b; if (off) hb = { ...hb, p: bp };
     emitHead(geo, T, b.fl, hb, b.order / keepBlooms > many ? Math.min(bd, 0.55) : bd, uv); if (geo.joins) geo.joins.push(headJoin(hb, hb.size)); if (b.links) { geo.noFade = false; for (const st of b.links) emitTube(geo, st, st.neckOf ? sidesFor(st.neckOf) : 3, st.neckOf ? lerp(0.3, 1, d) : d > 0.5 ? 1 : 0.5, recipe); geo.noFade = true; } }          // (of a great many heads only some are modelled petal by petal; the rest are cards)
@@ -2281,6 +2283,8 @@ export function checkRecipe(recipe, cells = packCells().uv) {
   }
   return bad;
 }
+// does a flower use a picture of the fifth heads sheet (FLORA FLOWERS 2): its card, its bell, its face from above, a petal
+const usesHeads5 = (fl) => [fl.card && fl.card.pic, fl.bellPic, fl.top, fl.petal, ...(fl.layers || []).map((l) => l.pic), ...(fl.extra || []).flatMap((e) => (e.layers || []).map((l) => l.pic))].some((n) => n && HEADS5[n]);
 // the leaf pictures a recipe uses (so a page can pack an atlas of only what it needs)
 export function cellsOf(recipe) {
   const out = new Set();
@@ -2289,7 +2293,7 @@ export function cellsOf(recipe) {
   const sp = sproutOf(recipe); if (sp) out.add(sp.cell || 'sprouts'); if (sp && sp.cell) { out.add('pine'); out.add('shoots'); } if (seedLeafy(recipe)) out.add('sprouts');
   if ((recipe.foliage || []).some((f) => f.type === 'cross' && !f.on && (f.cells || []).some((c) => GRASS_CELLS.has(c)))) out.add('shoots');          // (a young grass's own green blades)          // (a woody seedling's first leaves)
   if (recipe.flowers) for (const c of FLOWER_CELLS) out.add(c);
-  if (recipe.flowers) for (const so of [].concat(recipe.flowers)) { const fl = so && so.flower ? flowerOf(so.flower) : null; if (fl && fl.card && HEADS3[fl.card.pic]) out.add('heads3'); if (fl && fl.card && HEADS4[fl.card.pic]) out.add('heads4'); if (fl && fl.card && HEADS6[fl.card.pic]) out.add('heads6'); }          // (FLORA SHRUBS: the third heads sheet only where a flower uses it, so no other plant's atlas grows)
+  if (recipe.flowers) for (const so of [].concat(recipe.flowers)) { const fl = so && so.flower ? flowerOf(so.flower) : null; if (fl && fl.card && HEADS3[fl.card.pic]) out.add('heads3'); if (fl && fl.card && HEADS4[fl.card.pic]) out.add('heads4'); if (fl && usesHeads5(fl)) out.add('heads5'); if (fl && fl.card && HEADS6[fl.card.pic]) out.add('heads6'); }          // (FLORA SHRUBS: the third heads sheet only where a flower uses it, so no other plant's atlas grows)
   if (recipe.flowers && recipe.flowers.fruit && recipe.flowers.fruit.cell) out.add(recipe.flowers.fruit.cell);
   if (recipe.flowers) for (const so of [].concat(recipe.flowers)) if (so && so.cell) out.add(so.cell);          // (a blossom picture of its own: FLORA BROADLEAF 2)          // (a fruit's own picture: FLORA CONIFERS)          // (the flower socket's pictures)          // (the Map tier of a conifer in tiers)
   return [...out];

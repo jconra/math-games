@@ -58,18 +58,18 @@ const STEM = { bark: 'fibre', a: '#35601f', b: '#6f9a40' }, GREEN = { bark: 'fib
 // a herb: a full mound of its own leaves from the ground, and slender plain flower stalks that taper and stand only as
 // far above the leaves as the real plant's do (a few small leaves of their own, side shoots for more heads)
 const deeper = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-const herb = (o) => ({ id: o.id, label: o.label, family: 'Flowers', height: o.height, seedling: 0.25, vary: 0.2, bloomShare: o.bloomShare, bloomAxes: o.bloomAxes, wood: o.wood || STEM, leaf: { ...o.leaf, a: deeper(o.leaf.a, 0.84), b: deeper(o.leaf.b, 0.76) }, wind: { sway: 1, flutter: 0.8 }, light: { mix: 0.6, dark: 0.62 }, quality: o.quality,          // (leaves a deep green with shade down in the mound, so the flowers stand out against them)
+const herb = (o) => ({ id: o.id, label: o.label, family: 'Flowers', height: o.height, seedling: 0.25, vary: 0.2, ...(o.noSeedLeaves ? { noSeedLeaves: true } : {}), bloomShare: o.bloomShare, bloomAxes: o.bloomAxes, wood: o.wood || STEM, leaf: { ...o.leaf, a: deeper(o.leaf.a, 0.84), b: deeper(o.leaf.b, 0.76) }, wind: { sway: 1, flutter: 0.8 }, light: { mix: 0.6, dark: 0.62 }, quality: o.quality,          // (leaves a deep green with shade down in the mound, so the flowers stand out against them)
   axes: [
     { tag: 'crown', len: 0.012, r0: 0.01, r1: 0.008, segs: 1, tube: false, strength: 0.5, wander: 0 },
-    { tag: 'stalk', n: o.stalks ?? 5, ring: o.ring ?? o.height * 0.12, out: o.out || [0.1, 0.55], len: o.stalk, r0: o.r0 ?? 0.003, r1: (o.r0 ?? 0.003) * 0.42, segs: 5, sides: 4, plain: true, strength: o.strength ?? 0.2, wander: o.wander ?? 0.1, sag: o.sag ?? 0, level: 1, keep: true, at: 0.3, flare: 1 },
+    { tag: 'stalk', n: o.stalks ?? 5, ring: o.ring ?? o.height * 0.12, out: o.out || [0.1, 0.55], len: o.stalk, r0: o.r0 ?? 0.003, r1: (o.r0 ?? 0.003) * 0.42, segs: o.segs ?? 5, sides: 4, plain: true, strength: o.strength ?? 0.2, wander: o.wander ?? 0.1, sag: o.sag ?? 0, level: 1, keep: true, at: o.stalkAt ?? 0.3, flare: 1, ...(o.allSegs ? { allSegs: true } : {}) },          // (allSegs: an arching stalk drawn bend for bend at every tier, so what hangs from it stays on it: FLORA FLOWERS 2)
     ...(o.sides ? [{ tag: 'side', on: 'stalk', n: o.sides, t: o.sideAt || [0.45, 0.88], spread: 0.8, lift: 0.5, len: o.sideLen, rOf: 0.65, r1: (o.r0 ?? 0.003) * 0.3, segs: 3, sides: 3, plain: true, strength: 0.3, wander: 0.12, level: 2, keep: true }] : []),
   ],
   foliage: [
-    { type: 'leaves', on: 'crown', n: o.leaves ?? 9, at: 0, full: 0.6, t: [0, 1], cells: [o.cell || 'heart'], size: o.size, aspect: o.aspect ?? 0.7, el: o.el || [0.35, 1.1], droop: o.droop ?? 0.35 },
+    { type: 'leaves', on: 'crown', n: o.leaves ?? 9, at: 0, full: 0.6, t: [0, 1], cells: [o.cell || 'heart'], size: o.size, aspect: o.aspect ?? 0.7, el: o.el || [0.35, 1.1], droop: o.droop ?? 0.35, ...(o.fans ? { arrange: 'fan', fans: o.fans, spread: o.fanSpread } : {}) },          // (fans: an iris's leaves in flat fans: FLORA FLOWERS 2)
     ...(o.stemLeaves ? [{ type: 'leaves', on: 'stalk', n: o.stemLeaves, t: o.stemAt || [0.08, 0.7], cells: [o.stemCell || o.cell || 'lance'], size: o.stemSize || [o.size[0] * 0.45, o.size[1] * 0.5], aspect: o.stemAspect ?? o.aspect ?? 0.4, el: o.stemEl || [0.3, 0.9], droop: 0.25 }] : []),
     ...(o.sideLeaves ? [{ type: 'leaves', on: 'side', n: o.sideLeaves, t: [0.1, 0.8], cells: [o.stemCell || o.cell || 'lance'], size: o.stemSize || [o.size[0] * 0.4, o.size[1] * 0.45], aspect: o.stemAspect ?? o.aspect ?? 0.4, el: [0.3, 0.9], droop: 0.25 }] : []),
   ],
-  flowers: { flower: o.flower, on: o.sides ? ['side', 'stalk'] : ['stalk'], share: o.share ?? 1, from: 0.5, clear: o.clear } });
+  flowers: { flower: o.flower, on: o.sides ? ['side', 'stalk'] : ['stalk'], share: o.share ?? 1, from: 0.5, clear: o.clear, ...(o.as ? { as: o.as } : {}) } });          // (as: 'head', small heads on a tall plant drawn as heads, never blossom cards: FLORA FLOWERS 2)
 // a flowering bush: many stems from one root that fork and fork again, leafy to the ground, flowers in bunches on the
 // outside of its leaf masses
 const bush = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees and bushes', height: o.height, seedling: 0.15, quality: o.quality, wood: o.wood || { bark: 'oak', a: '#2e2720', b: '#6c5d4c' }, leaf: o.leaf,
@@ -147,7 +147,7 @@ const lotusOf = (o) => ({ id: o.id, label: o.label, family: 'Water and waterside
   axes: [
     { tag: 'crown', len: 0.01, r0: 0.01, r1: 0.008, segs: 1, tube: false, strength: 0.5, wander: 0 },
     { tag: 'stalk', n: 9, ring: 0.75, out: [0, 0.3], len: [0.5, 1.3], youngLen: 0.3, r0: 0.009, r1: 0.006, segs: 4, sides: 4, plain: true, strength: 0.35, wander: 0.08, level: 1, keep: true, at: 0.12, full: 0.75 },
-    { tag: 'bloom', n: 4, ring: 0.5, out: [0, 0.15], len: [1.15, 1.5], r0: 0.008, r1: 0.006, segs: 4, sides: 4, plain: true, strength: 0.4, wander: 0.05, level: 1, keep: true, at: 0.45 },
+    { tag: 'bloom', n: 3, ring: 0.5, out: [0, 0.15], len: [1.15, 1.5], r0: 0.008, r1: 0.006, segs: 4, sides: 4, plain: true, strength: 0.4, wander: 0.05, level: 1, keep: true, at: 0.45 },
   ],
   foliage: [
     { type: 'bowls', on: 'stalk', size: [0.42, 0.62], deep: [0.3, 0.42], wave: [0.05, 0.08], waves: 7, tilt: [0.05, 0.3], lean: 0.2, sides: [5, 14], youngSize: 0.5, cell: 'lotusLeaf' },
@@ -162,7 +162,8 @@ const heliconiaOf = (o) => ({ id: o.id, label: o.label, family: 'Jungle and trop
   axes: [
     { tag: 'stem', n: 5, min: 2, ring: 0.28, out: [0.03, 0.18], len: [1.3, 1.9], youngLen: 0.3, r0: 0.024, r1: 0.016, segs: 4, sides: 6, strength: 0.45, wander: 0.04, level: 1, keep: true, at: 0, full: 0.7 },
     { tag: 'leaf', on: 'stem', n: 4, min: 1, t: [0.3, 1], arrange: 'ranks', frame: 'parent', el: [0.85, 1.2], len: [1.0, 1.3], youngLen: 0.4, tube: false, segs: 6, strength: 0, sag: [0.1, 0.16], wander: 0.02, level: 2, at: 0, full: 0.4 },
-    { tag: 'chain', on: 'stem', n: 1, t: [1, 1], el: o.hang ? [0, 0.3] : [1.0, 1.25], ...(o.hang ? { pull: 'down' } : {}), len: o.hang ? [0.22, 0.28] : [0.12, 0.18], r0: 0.007, r1: 0.005, segs: 3, sides: 4, strength: o.hang ? 0.6 : 0.4, wander: 0.04, level: 2, keep: true, at: 0.55, full: 0.85 },
+    { tag: 'chain', on: 'stem', n: 1, t: [1, 1], el: o.hang ? [0.2, 0.5] : [1.3, 1.5], ...(o.hang ? { pull: 'down' } : {}), len: o.hang ? [0.38, 0.48] : [0.55, 0.7],          // (out past the leaves: hanging from an arching stalk, or held up over them)
+      r0: 0.007, r1: 0.005, segs: 3, sides: 4, strength: o.hang ? 0.6 : 0.4, wander: 0.04, level: 2, keep: true, at: 0.55, full: 0.85 },
   ],
   foliage: [
     { type: 'frond', on: 'leaf', cell: 'bananaLeaf', width: [0.58, 0.68], youngWide: true, fold: 0.16, roll: 0.25 },
@@ -182,7 +183,7 @@ const orchidOf = (o) => ({ id: o.id, label: o.label, family: 'Jungle and tropica
   flowers: { flower: o.flower, on: ['spike'], share: 1, from: 0.45 } });
 // A BROMELIAD: a vase of stiff glossy strap leaves arching out from a tight heart, red at their feet; out of the heart a
 // tall star of red bracts (out all year); `branch`: a smaller one in the fork of a mossy branch, its spike pink
-const bromeliadOf = (o) => ({ id: o.id, label: o.label, family: 'Jungle and tropical', height: o.branch ? 0.6 : 0.55, seedling: 0.3, vary: 0.15, noSeedLeaves: true, quality: { potato: 199, normal: 399 },
+const bromeliadOf = (o) => ({ id: o.id, label: o.label, family: 'Jungle and tropical', height: o.branch ? 0.7 : 0.36, seedling: 0.3, vary: 0.15, noSeedLeaves: true, quality: { potato: 199, normal: 399 },
   wood: { bark: 'fibre', a: '#4a5a2a', b: '#7a7a4a' }, leaf: { a: '#1e4a1c', b: '#6a9a3a', c: '#6e2a26', gloss: 0.45 }, light: { mix: 0.5, dark: 0.55 }, wind: { sway: 0.3, flutter: 0.2 },
   axes: [
     ...(o.branch ? BRANCH : []),
@@ -652,7 +653,7 @@ export const RECIPES = [
   lotusOf({ id: 'lotusWhite', label: 'Lotus (white)', flower: 'lotusWhite' }),
   // DUCKWEED: a ragged skin of tiny round green fronds on still water, laid as overlapping patches flat on it (each patch a
   // picture of hundreds of fronds), thinning to open water at its edge; a young one a few small patches
-  { id: 'duckweed', label: 'Duckweed', family: 'Water and waterside', height: 0.012, floor: { leaves: 0.5 }, quality: { potato: 24, normal: 40 }, seedling: 1,          // (seedling 1: it spreads, it does not grow taller, so a young patch floats as high as a grown one)
+  { id: 'duckweed', label: 'Duckweed', family: 'Water and waterside', height: 0.012, floor: { leaves: 0.5 }, quality: { potato: 24, normal: 40 }, seedling: 0.7,          // (seedling 0.7: it spreads more than it grows, and a young patch still floats over its pool's water)
     vary: 0.15, noSeedLeaves: true, float: { bob: 0.12, wave: 1.2 }, water: { r: 1.7 },
     wood: { bark: 'fibre', a: '#4a6a2a', b: '#7a9a46' }, leaf: { a: '#467a20', b: '#9ec04a', c: '#5a6a2a', gloss: 0.25 }, wind: { sway: 0, flutter: 0 }, light: { mix: 0.15, dark: 0.1 },
     axes: [{ tag: 'crown', len: 0.01, r0: 0.004, r1: 0.003, segs: 1, tube: false, strength: 0.5, wander: 0 }],
@@ -1040,7 +1041,7 @@ export const RECIPES = [
     foliage: [{ type: 'frond', on: 'blade', cell: 'elephantEar', width: [0.74, 0.84], youngWide: 0.6, fold: 0.14, roll: 0.18 }] },
   // BIRD OF PARADISE: a stiff upright fan of grey-green paddle leaves on long stalks, in one plane; crane-head flowers on
   // stalks of their own as tall as the leaves, an orange crest and a blue arrow out of a green-and-purple beak (all year)
-  { id: 'birdOfParadise', label: 'Bird of paradise', family: 'Jungle and tropical', height: 1.5, seedling: 0.15, vary: 0.15, noSeedLeaves: true, quality: { potato: 300, normal: 620 },
+  { id: 'birdOfParadise', label: 'Bird of paradise', family: 'Jungle and tropical', height: 1.5, seedling: 0.15, vary: 0.15, noSeedLeaves: true, quality: { potato: 290, normal: 620 },
     wood: { bark: 'flesh', a: '#4e6a44', b: '#8a9a7a', keepYoung: true }, leaf: { a: '#2a4e30', b: '#7a9e78', c: '#6a6a3a', gloss: 0.25 }, light: { lump: 0.2, mix: 0.45, dark: 0.5 }, wind: { sway: 0.5, flutter: 0.3 },
     axes: [
       { tag: 'stalk', n: 9, min: 3, ring: 0.08, arrange: 'ranks', el: [0.85, 1.45], len: [0.45, 1.0], youngLen: 0.35, r0: 0.012, r1: 0.008, segs: 3, sides: 5, strength: 0.6, sag: [0.02, 0.1], wander: 0.03, level: 1, keep: true, at: 0, full: 0.7 },
@@ -1523,6 +1524,33 @@ export const RECIPES = [
     axes: [{ tag: 'stump', len: 0.62, r0: 0.19, r1: 0.17, flare: 1.5, segs: 2, sides: 10, strength: 0.5, wander: 0.04, lean: [0, 0.08], cap: 0.12, footShade: [0.95, 1, 1] }],
     foliage: [{ type: 'domes', on: 'stump', side: true, n: [10, 14], t: [0.1, 0.72], spread: 1.0, size: [0.12, 0.18], squash: [0.3, 0.42], wavy: 0.2, arc: 0.5, bark: 'rings', youngSize: 0.5, openAt: 0, sides: [8, 16], gills: { a: '#d8ccb0', b: '#eee4cc' },
       top: [[1, 0], [0.92, 0.5], [0.62, 0.86], [0, 1]], under: [[1, 0], [0.6, -0.05], [0, -0.05]] }] },
+  // ---------------------------------------------------------------- FLORA FLOWERS 2: the ten flowers still on the Plant list
+  // (each set against its photographs, reference/flora/<id>/ with their sources, kept outside the repository; each grows
+  // up as its own rosette or tuft of leaves before its flower stalks come)
+  // FOXGLOVE: a rosette of big soft grey-green leaves (all it is in its first year), then one to three tall spires, each
+  // hung down one side with purple-pink tubes that open from the bottom up
+  herb({ id: 'foxglove', noSeedLeaves: true, quality: { potato: 92, normal: 330, gaming: 790 }, label: 'Foxglove', height: 1.35, leaf: { a: '#405c2c', b: '#8aa45c', c: '#4a5a3a' }, stalks: 1, ring: 0.02, out: [0, 0.12], stalk: [1.05, 1.35], r0: 0.0065, strength: 0.45, wander: 0.04, cell: 'lance', leaves: 16, size: [0.26, 0.36], aspect: 0.42, el: [0.08, 0.45], droop: 0.2, stemLeaves: 9, stemAt: [0.04, 0.42], stemSize: [0.09, 0.17], stemAspect: 0.38, stemEl: [0.3, 0.8], flower: 'foxglove', as: 'head' }),
+  // LILIES: no rosette: one stem from the bulb, crowded with narrow leaves all the way up, a few big flowers at its top
+  herb({ id: 'tigerLily', noSeedLeaves: true, quality: { potato: 180, gaming: 1700 }, label: 'Tiger lily', height: 1.2, leaf: { a: '#38582a', b: '#729848', c: '#4a4a2a' }, stalks: 2, ring: 0.05, out: [0, 0.14], stalk: [0.95, 1.2], r0: 0.006, strength: 0.4, wander: 0.04, cell: 'lance', leaves: 4, size: [0.08, 0.11], aspect: 0.16, el: [0.6, 1.1], droop: 0.25, stemLeaves: 70, stemAt: [0.03, 0.82], stemCell: 'lance', stemSize: [0.06, 0.09], stemAspect: 0.15, stemEl: [0.35, 0.8], flower: 'tigerLily' }),
+  herb({ id: 'regalLily', noSeedLeaves: true, label: 'Regal lily (white)', height: 1.25, leaf: { a: '#345226', b: '#6a8c40', c: '#4a4a2a' }, stalks: 2, ring: 0.05, out: [0, 0.14], stalk: [1.0, 1.25], r0: 0.006, strength: 0.4, wander: 0.04, cell: 'lance', leaves: 4, size: [0.08, 0.11], aspect: 0.12, el: [0.6, 1.1], droop: 0.25, stemLeaves: 40, stemAt: [0.03, 0.7], stemCell: 'lance', stemSize: [0.1, 0.14], stemAspect: 0.09, stemEl: [0.35, 0.8], flower: 'regalLily' }),
+  // IRIS: flat fans of sword leaves, stems a little taller carrying the flowers (a second bud lower on each)
+  herb({ id: 'iris', noSeedLeaves: true, label: 'Iris', height: 0.85, leaf: { a: '#3a5a36', b: '#7c9e68', c: '#4a5a3a' }, stalks: 3, ring: 0.07, out: [0, 0.12], stalk: [0.65, 0.85], r0: 0.0045, strength: 0.5, wander: 0.03, sides: 1, sideAt: [0.6, 0.75], sideLen: [0.05, 0.08], cell: 'strap', leaves: 21, size: [0.48, 0.66], aspect: 0.07, el: [1.0, 1.5], droop: 0.04, stemLeaves: 2, stemAt: [0.2, 0.5], stemCell: 'strap', stemSize: [0.12, 0.18], stemAspect: 0.08, stemEl: [1.1, 1.4], flower: 'iris', fans: 3, fanSpread: 0.07 }),
+  { ...herb({ id: 'irisYellow', noSeedLeaves: true, label: 'Yellow flag iris', height: 1.05, leaf: { a: '#3a5e2c', b: '#80a654', c: '#4a5a3a' }, stalks: 3, ring: 0.08, out: [0, 0.12], stalk: [0.8, 1.05], r0: 0.005, strength: 0.5, wander: 0.03, sides: 2, sideAt: [0.6, 0.8], sideLen: [0.06, 0.1], cell: 'strap', leaves: 28, size: [0.6, 0.85], aspect: 0.06, el: [1.05, 1.5], droop: 0.05, stemLeaves: 2, stemAt: [0.2, 0.5], stemCell: 'strap', stemSize: [0.14, 0.2], stemAspect: 0.07, stemEl: [1.1, 1.4], flower: 'irisYellow', fans: 4, fanSpread: 0.08 }), family: 'Water and waterside' },
+  // BLUEBELL: a low tuft of glossy strap leaves, the stalks arching over at their tips, every bell hung from one side
+  herb({ id: 'bluebell', noSeedLeaves: true, allSegs: true, quality: { potato: 160, normal: 380, gaming: 1000 }, label: 'Bluebell', height: 0.36, leaf: { a: '#305c2a', b: '#66944a', c: '#4a5a3a', autumn: { a: '#8a7a3a', b: '#c8b45a', turn: 0.5, drop: [0.3, 0.6] } }, stalks: 4, ring: 0.025, out: [0, 0.16], stalk: [0.27, 0.36], r0: 0.0019, sag: [0.5, 0.65], strength: 0.32, wander: 0.05, cell: 'strap', leaves: 14, size: [0.24, 0.34], aspect: 0.08, el: [0.8, 1.3], droop: [0.2, 0.35], flower: 'bluebell', as: 'head' }),
+  // FIREWEED: tall straight stems clothed in narrow willow-like leaves, ending in a long spike of magenta flowers
+  herb({ id: 'fireweed', noSeedLeaves: true, quality: { potato: 100, normal: 330, gaming: 790 }, label: 'Fireweed', height: 1.45, leaf: { a: '#3e602e', b: '#7ea454', c: '#5a4a3a' }, stalks: 5, ring: 0.14, out: [0, 0.12], stalk: [1.15, 1.45], r0: 0.0055, strength: 0.45, wander: 0.04, cell: 'lance', leaves: 4, size: [0.1, 0.14], aspect: 0.18, el: [0.6, 1.0], droop: 0.2, stemLeaves: 30, stemAt: [0.04, 0.62], stemCell: 'lance', stemSize: [0.1, 0.15], stemAspect: 0.16, stemEl: [0.55, 1.0], flower: 'fireweed', as: 'head' }),
+  // PURPLE CONEFLOWER: a few sturdy stems, each one big flower of drooping rays round a raised cone
+  herb({ id: 'coneflower', noSeedLeaves: true, quality: { potato: 180, normal: 730, gaming: 1720 }, label: 'Purple coneflower', height: 0.9, leaf: { a: '#304e24', b: '#628440', c: '#4a4a2a' }, stalks: 7, sides: 1, sideAt: [0.45, 0.75], sideLen: [0.12, 0.22], ring: 0.07, out: [0.05, 0.4], stalk: [0.68, 0.9], r0: 0.0042, strength: 0.4, wander: 0.05, cell: 'lance', leaves: 14, size: [0.15, 0.22], aspect: 0.36, el: [0.4, 1.0], droop: 0.2, stemLeaves: 16, stemAt: [0.08, 0.6], stemSize: [0.08, 0.12], stemAspect: 0.3, flower: 'coneflower' }),
+  // BLACK-EYED SUSAN: a bushy clump, many golden daisies with dark domes
+  herb({ id: 'blackEyedSusan', noSeedLeaves: true, quality: { potato: 186, normal: 730, gaming: 1720 }, label: 'Black-eyed Susan', height: 0.55, leaf: { a: '#3a5c28', b: '#76a044', c: '#4a4a2a' }, stalks: 9, ring: 0.1, out: [0.1, 0.6], stalk: [0.36, 0.52], r0: 0.003, sides: 1, sideAt: [0.55, 0.85], sideLen: [0.08, 0.14], cell: 'lance', leaves: 24, size: [0.13, 0.2], aspect: 0.4, el: [0.35, 1.0], droop: 0.22, stemLeaves: 12, stemAt: [0.08, 0.7], stemSize: [0.08, 0.13], stemAspect: 0.32, flower: 'blackEyedSusan', share: 0.9 }),
+  // BUTTERCUP: a low tuft of deeply cut leaves, thin branching stalks well above it, small glossy yellow cups
+  herb({ id: 'buttercup', noSeedLeaves: true, label: 'Buttercup', height: 0.4, leaf: { a: '#305e22', b: '#64923c', c: '#3d5a22' }, stalks: 6, ring: 0.05, out: [0.1, 0.6], stalk: [0.26, 0.38], r0: 0.0016, sides: 4, sideAt: [0.35, 0.8], sideLen: [0.12, 0.22], wander: 0.12, cell: 'cutLeaf', leaves: 24, size: [0.11, 0.16], aspect: 1, el: [0.5, 1.1], droop: 0.3, stemLeaves: 6, stemAt: [0.3, 0.6], stemCell: 'cutLeaf', stemSize: [0.03, 0.05], stemAspect: 1, flower: 'buttercup', as: 'head' }),
+  // BLEEDING HEART: a rounded clump of soft divided leaves, arching stems hung underneath with a row of pink hearts
+  herb({ id: 'bleedingHeart', noSeedLeaves: true, allSegs: true, segs: 6, quality: { potato: 176, normal: 730, gaming: 1720 }, label: 'Bleeding heart', height: 0.75, leaf: { a: '#3e6234', b: '#8aae66', c: '#4a5a3a', autumn: { a: '#8a7a3a', b: '#c8b45a', turn: 0.5, drop: [0.3, 0.6] } }, wood: { bark: 'fibre', a: '#7a3a3a', b: '#b86a62' }, stalks: 4, ring: 0.06, out: [0.45, 0.6], stalk: [0.5, 0.62], r0: 0.0038, sag: [0.5, 0.75], strength: 0.16, wander: 0.05, cell: 'cutLeaf', leaves: 20, size: [0.36, 0.5], aspect: 1, el: [0.9, 1.35], droop: 0.18, stemLeaves: 10, stemAt: [0.08, 0.6], stemCell: 'cutLeaf', stemSize: [0.16, 0.24], stemAspect: 1, flower: 'bleedingHeart', as: 'head' }),          // (its arching stems a dull red, as in the photographs)
+  // COSMOS: tall and airy, feathery thread leaves, open flowers on long thin stems (a field mixes pink, white and deep
+  // magenta: each copy its own flower colour, as the violets are purple and yellow)
+  { ...herb({ id: 'cosmos', noSeedLeaves: true, quality: { potato: 176, normal: 730, gaming: 1720 }, label: 'Cosmos', height: 1.2, leaf: { a: '#36622a', b: '#6a9a40', c: '#3d5a22' }, stalks: 6, ring: 0.08, out: [0.05, 0.45], stalk: [0.9, 1.2], r0: 0.0028, sides: 3, sideAt: [0.45, 0.9], sideLen: [0.14, 0.28], wander: 0.08, cell: 'threadLeaf', leaves: 20, size: [0.18, 0.26], aspect: 0.85, el: [0.4, 1.0], droop: 0.25, stemLeaves: 24, stemAt: [0.05, 0.7], stemCell: 'threadLeaf', stemSize: [0.15, 0.21], stemAspect: 0.85, sideLeaves: 3, flower: 'cosmos' }), looks: [{ share: 1 }, { share: 1, flower: '#f4f0ee' }, { share: 1, flower: '#b0186a' }] },
 ];
 // THE TUMBLEWEED BLOWN LOOSE (FLORA PALMS): the same ball, dry straw-tan, broken off at its foot, so it lies on the ground on
 // its own: a separate plant a game can set down anywhere (no rolling yet)
@@ -1542,6 +1570,8 @@ export const RECIPES = [
   RECIPES.push({ ...cl, id: 'cloverRed', label: 'Red clover', height: 0.3, leaf: { a: '#2a4e1e', b: '#64923c', c: '#c8c8b0' },
     axes: cl.axes.map((a) => (a.tag === 'runner' ? { ...a, el: [0.35, 0.9], len: [0.14, 0.24], strength: 0.1 } : a.tag === 'stalk' ? { ...a, len: [0.12, 0.2] } : a)),
     foliage: cl.foliage.map((f) => ({ ...f, size: [0.075, 0.095], aspect: 0.9 })), flowers: { ...cl.flowers, flower: 'cloverRed' } }); }
+// THE WHITE FOXGLOVE (FLORA FLOWERS 2): the same plant with its white flowers
+{ const fx = RECIPES.find((r) => r.id === 'foxglove'); RECIPES.push({ ...fx, id: 'foxgloveWhite', label: 'Foxglove (white)', flowers: { ...fx.flowers, flower: 'foxgloveWhite' } }); }
 // THE PINK DOGWOOD (FLORA BROADLEAF 2): the same tree with pink bracts (the game's maker's list: "one variety pink")
 { const dw = RECIPES.find((r) => r.id === 'dogwood'); RECIPES.push({ ...dw, id: 'dogwoodPink', label: 'Flowering dogwood (pink)', flowers: { ...dw.flowers, flower: 'dogwoodPink' } }); }
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
