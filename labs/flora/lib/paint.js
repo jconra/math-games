@@ -2059,6 +2059,209 @@ function ivyMatPaint(g, rand, w, h, low) {
     g.save(); g.translate(ex, ey); g.rotate(L.a + Math.PI / 2); ivyLeaf(g, 0, 0, L.S, low, 0.82 + 0.3 * L.z, L.five); g.restore(); }
 }
 
+// ------------------------------------------------------------------ FLORA JUNGLE: the water and jungle plants (page two)
+// a smooth closed outline through the given points (Catmull-Rom), n points between each pair
+function smoothPts(P, n = 6) {
+  const out = [];
+  for (let i = 0; i + 1 < P.length; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+    for (let j = 0; j < n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t; out.push([0, 1].map((k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3))); }
+  }
+  out.push(P[P.length - 1]); return out;
+}
+// a frond-style leaf: its midrib along the middle of the cell from left (the foot) to right (the tip); `half` the upper
+// outline as [s along (0..1), y across (0..1 of the half height)] from the foot round to the tip; mirrored below
+function bladeOutline(g, w, h, half, x0 = 0, x1 = 1, wob = 0, rand = null) {
+  const cy = h / 2, H = h * 0.48, up = smoothPts(half, 7), X = (s) => w * (x0 + (x1 - x0) * s);
+  const jig = up.map((_, i) => (wob && rand ? 1 + wob * Math.sin(i * 0.9 + 1.3) * (0.6 + 0.4 * Math.sin(i * 0.31)) : 1));
+  g.beginPath(); up.forEach(([s, y], i) => (i ? g.lineTo(X(s), cy - y * H * jig[i]) : g.moveTo(X(s), cy - y * H * jig[i])));
+  for (let i = up.length - 1; i >= 0; i--) { const [s, y] = up[i]; g.lineTo(X(s), cy + y * H * jig[(i + 7) % jig.length]); }
+  g.closePath();
+}
+// A LOTUS LEAF from above: round, no slit; a pale navel over the stalk; veins out from it, each forking toward a wavy rim;
+// blue-green under a waxy grey bloom, a soft shine
+function lotusLeafPaint(g, rand, w, h, low) {
+  const cx = w / 2, cy = h / 2, R = w * 0.475, k = w / 256;
+  const rim = (a) => R * (1 - 0.03 + 0.03 * Math.sin(a * 9 + 0.7) + 0.012 * Math.sin(a * 23 + 2.1));
+  const path = () => { g.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * TAU, r = rim(a), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (i) g.lineTo(x, y); else g.moveTo(x, y); } g.closePath(); };
+  const gr = g.createRadialGradient(cx, cy, R * 0.02, cx, cy, R); gr.addColorStop(0, enc(0.74, 0.8)); gr.addColorStop(0.1, enc(0.6, 0.55)); gr.addColorStop(0.6, enc(0.52, 0.42)); gr.addColorStop(1, enc(0.46, 0.34));
+  g.fillStyle = gr; path(); g.fill();
+  if (low) return;
+  g.save(); path(); g.clip(); g.lineCap = 'round';
+  for (let i = 0; i < 9; i++) { const a = rand() * TAU, d = Math.sqrt(rand()) * R * 0.85, r = R * (0.12 + rand() * 0.2); g.fillStyle = enc(0.62 + rand() * 0.1, 0.2 + rand() * 0.35, 0, 0.2); g.beginPath(); g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d, r, r * 0.7, rand() * 3, 0, TAU); g.fill(); }          // (the waxy bloom, in patches)
+  const n = 19;
+  for (let i = 0; i < n; i++) {
+    const a = (i + 0.35 * (rand() - 0.5)) / n * TAU, fork = 0.45 + rand() * 0.2, line = (pts, wd, lum, al) => { g.strokeStyle = enc(lum, 0.6, 0, al); g.lineWidth = wd; g.beginPath(); pts.forEach((p, j) => (j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); };
+    const at = (aa, t) => [cx + Math.cos(aa) * R * t, cy + Math.sin(aa) * R * t], stem = [at(a, 0.04), at(a, fork * 0.5), at(a + 0.02, fork)];
+    line(stem.map((p) => [p[0] + k, p[1] + k]), 2.6 * k, 0.36, 0.35); line(stem, 1.9 * k, 0.78, 0.6);          // (a dark groove beside each pale vein)
+    for (const sd of [-1, 1]) { const b = a + sd * (0.11 + rand() * 0.06), br = [at(a + 0.02, fork), at(b, (fork + 0.93) / 2), at(b + sd * 0.03, 0.93)]; line(br, 1.2 * k, 0.74, 0.45); }
+  }
+  for (let i = 0; i < 60; i++) { const a = rand() * TAU, d = R * (0.2 + rand() * 0.7); g.strokeStyle = enc(0.7, 0.5, 0, 0.22); g.lineWidth = 0.7 * k; g.beginPath(); g.moveTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); g.lineTo(cx + Math.cos(a + 0.12) * (d + R * 0.08), cy + Math.sin(a + 0.12) * (d + R * 0.08)); g.stroke(); }          // (fine cross veins)
+  const sh = g.createRadialGradient(cx - R * 0.35, cy - R * 0.35, 0, cx - R * 0.35, cy - R * 0.35, R * 0.55); sh.addColorStop(0, enc(0.84, 0.4, 0, 0.3)); sh.addColorStop(1, enc(0.84, 0.4, 0, 0)); g.fillStyle = sh; g.fillRect(0, 0, w, h);
+  g.fillStyle = enc(0.82, 0.85, 0, 0.9); g.beginPath(); g.arc(cx, cy, R * 0.05, 0, TAU); g.fill();          // (the navel)
+  g.strokeStyle = enc(0.36, 0.3, 0, 0.7); g.lineWidth = 2.2 * k; path(); g.stroke();
+  g.restore();
+}
+// DUCKWEED from above: a patch of tiny oval fronds, most with a daughter budding from one side, packed close with the
+// odd chink of water, thinning out to a ragged edge; each frond lighter at its top, a fleck of shine
+function duckweedPaint(g, rand, w, h, low) {
+  const cx = w / 2, cy = h / 2, k = w / 256, R0 = w * 0.45, E = 18, edge = Array.from({ length: E }, () => 0.72 + rand() * 0.28);
+  const rEdge = (a) => { const f = ((a / TAU) * E + E) % E, i = Math.floor(f), t = f - i, u = t * t * (3 - 2 * t); return R0 * (edge[i] + (edge[(i + 1) % E] - edge[i]) * u); };
+  const N = low ? 520 : 1500, fronds = [];
+  for (let i = 0; i < N; i++) { const a = rand() * TAU, d = Math.sqrt(rand()), rr = rEdge(a); if (d > 0.6 && rand() < (d - 0.6) * 2.4) continue; /* (thinning out to the edge, so patches merge into one skin) */ fronds.push({ x: cx + Math.cos(a) * d * rr, y: cy + Math.sin(a) * d * rr, s: (low ? 6 : 3.4 + rand() * 2.6) * k, rot: rand() * TAU, lum: 0.46 + rand() * 0.3, yel: 0.45 + rand() * 0.5, kid: rand() < 0.6, z: rand() }); }
+  fronds.sort((p, q) => p.z - q.z);
+  for (const f of fronds) {
+    const lim = Math.hypot(f.x - cx, f.y - cy) + f.s * 2.2; if (lim > w * 0.495) continue;
+    g.fillStyle = enc(f.lum * 0.55, f.yel * 0.7); g.beginPath(); g.ellipse(f.x, f.y, f.s * 1.12, f.s * 0.82, f.rot, 0, TAU); g.fill();          // (a darker rim, so frond stands off frond)
+    const gr = g.createLinearGradient(f.x - f.s, f.y - f.s, f.x + f.s, f.y + f.s); gr.addColorStop(0, enc(Math.min(1, f.lum * 1.15), Math.min(1, f.yel + 0.12))); gr.addColorStop(1, enc(f.lum * 0.88, f.yel));
+    g.fillStyle = gr; g.beginPath(); g.ellipse(f.x, f.y, f.s, f.s * 0.72, f.rot, 0, TAU); g.fill();
+    if (f.kid) { const b = f.rot + (rand() < 0.5 ? 1 : -1) * 1.1, bx = f.x + Math.cos(b) * f.s * 1.15, by = f.y + Math.sin(b) * f.s * 1.15; g.fillStyle = enc(f.lum * 0.6, f.yel * 0.7); g.beginPath(); g.ellipse(bx, by, f.s * 0.72, f.s * 0.55, b, 0, TAU); g.fill(); g.fillStyle = enc(Math.min(1, f.lum * 1.08), Math.min(1, f.yel + 0.15)); g.beginPath(); g.ellipse(bx, by, f.s * 0.62, f.s * 0.46, b, 0, TAU); g.fill(); }
+    if (!low) { g.fillStyle = enc(Math.min(1, f.lum * 1.45), f.yel * 0.8, 0, 0.55); g.beginPath(); g.arc(f.x - f.s * 0.3, f.y - f.s * 0.22, f.s * 0.22, 0, TAU); g.fill(); }
+  }
+}
+// A WATER HYACINTH LEAF from its foot: a short stalk swollen into a pale spongy float a third of the way up, narrowing to a
+// neck, then a round glossy blade, a little wider than tall, its fine veins curving up from its foot round to its tip
+function hyacinthLeafPaint(g, rand, w, h, low) {
+  const cx = w / 2, k = w / 128, yF = h * 0.995, yN = h * 0.52, bulb = (y) => { const t = (yF - y) / (yF - yN); return w * (0.05 + 0.13 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.pow(t, 0.75)))), 1.3)) * (t > 0.85 ? 0.7 + 0.3 * (1 - t) / 0.15 : 1); };
+  const sp = []; for (let i = 0; i <= 30; i++) { const y = yF + (yN - yF) * i / 30; sp.push([cx + (rand() - 0.5) * 0.6 * k, y]); }
+  g.fillStyle = enc(0.6, 0.72); ribbon(g, sp, (t) => bulb(yF + (yN - yF) * t));
+  if (!low) { g.save(); g.fillStyle = enc(0.6, 0.72); ribbon(g, sp, (t) => bulb(yF + (yN - yF) * t)); g.clip();
+    for (let i = 0; i < 70; i++) { const y = yN + rand() * (yF - yN), x = cx + (rand() - 0.5) * 2 * bulb(y); g.fillStyle = enc(0.75 + rand() * 0.15, 0.6, 0, 0.35); g.beginPath(); g.arc(x, y, (0.8 + rand() * 1.2) * k, 0, TAU); g.fill(); }          // (spongy)
+    const sg = g.createLinearGradient(cx - w * 0.25, 0, cx + w * 0.25, 0); sg.addColorStop(0, enc(0.42, 0.5, 0, 0.5)); sg.addColorStop(0.4, enc(0.75, 0.75, 0, 0)); sg.addColorStop(1, enc(0.4, 0.5, 0, 0.5)); g.fillStyle = sg; g.fillRect(0, yN, w, yF - yN); g.restore(); }
+  const bc = [cx, h * 0.28], RX = w * 0.47, RY = h * 0.25, blade = () => { g.beginPath(); for (let i = 0; i <= 80; i++) { const a = i / 80 * TAU, notch = Math.exp(-Math.pow((a - Math.PI / 2) / 0.22, 2)) * 0.18, r = 1 - notch; g.lineTo(bc[0] + Math.cos(a) * RX * r, bc[1] + Math.sin(a) * RY * r * (Math.sin(a) > 0 ? 1.05 : 0.95)); } g.closePath(); };
+  const gr = g.createRadialGradient(bc[0] - RX * 0.3, bc[1] - RY * 0.3, 2, bc[0], bc[1], RX * 1.05); gr.addColorStop(0, enc(0.66, 0.6)); gr.addColorStop(0.6, enc(0.5, 0.45)); gr.addColorStop(1, enc(0.44, 0.38));
+  g.fillStyle = gr; blade(); g.fill();
+  g.strokeStyle = enc(0.5, 0.6); g.lineWidth = 4 * k; g.beginPath(); g.moveTo(cx, yN + 4 * k); g.lineTo(cx, bc[1] + RY * 0.8); g.stroke();
+  if (low) return;
+  g.save(); blade(); g.clip(); g.lineCap = 'round';
+  for (let i = -5; i <= 5; i++) { if (!i) continue; const q = i / 5.5; g.strokeStyle = enc(0.7, 0.55, 0, 0.35); g.lineWidth = 0.9 * k; g.beginPath(); g.moveTo(cx, bc[1] + RY * 0.82); g.bezierCurveTo(cx + q * RX * 1.3, bc[1] + RY * 0.3, cx + q * RX * 1.1, bc[1] - RY * 0.6, cx, bc[1] - RY * 0.96); g.stroke(); }
+  const sh = g.createRadialGradient(bc[0] - RX * 0.3, bc[1] - RY * 0.35, 0, bc[0] - RX * 0.3, bc[1] - RY * 0.35, RX * 0.55); sh.addColorStop(0, enc(0.95, 0.5, 0, 0.5)); sh.addColorStop(1, enc(0.95, 0.5, 0, 0)); g.fillStyle = sh; g.fillRect(0, 0, w, h);          // (glossy)
+  g.strokeStyle = enc(0.34, 0.3, 0, 0.7); g.lineWidth = 1.6 * k; blade(); g.stroke();
+  g.restore();
+}
+// A MONSTERA LEAF along the middle of the cell, foot (left) to tip (right): a piece of stalk in the notch between the two
+// round lobes, a glossy dark heart-shaped blade, primary veins from the midrib out toward the tip; grown, the blade is cut
+// by deep slits from the edge between the veins and has a row of oval holes each side of the midrib (`young`: whole)
+function monsteraPaint(g, rand, w, h, low, young) {
+  const cy = h / 2, H = h * 0.48, J = 0.07, X = (s) => w * s, Y = (y) => y * H;
+  const half = [[J, 0], [0.03, 0.25], [0.012, 0.5], [0.04, 0.74], [0.12, 0.92], [0.26, 1.0], [0.44, 0.99], [0.62, 0.9], [0.78, 0.72], [0.9, 0.46], [0.97, 0.2], [0.99, 0.04]];          // (a broad, blunt heart)
+  g.fillStyle = enc(0.52, 0.55); ribbon(g, [[0, cy], [X(J * 0.6), cy], [X(J + 0.03), cy]], () => h * 0.045);          // (the stalk's end in the notch)
+  const grad = g.createLinearGradient(0, cy - H, 0, cy + H); grad.addColorStop(0, enc(0.5, 0.4)); grad.addColorStop(0.5, enc(0.44, 0.34)); grad.addColorStop(1, enc(0.38, 0.3));
+  g.fillStyle = grad; bladeOutline(g, w, h, half, 0, 1, 0.012, rand); g.fill();
+  const veins = 7, vs = (i) => 0.12 + 0.78 * (i + 0.5) / veins, hwAt = (s) => { let best = 0; for (let i = 0; i + 1 < half.length; i++) { const [a, ya] = half[i], [b, yb] = half[i + 1]; if (s >= Math.min(a, b) && s <= Math.max(a, b) && b !== a) best = Math.max(best, ya + (yb - ya) * (s - a) / (b - a)); } return best; };
+  const veinEnd = (s0, sd) => { const hw = hwAt(Math.min(0.98, s0 + 0.16)); return [X(Math.min(0.97, s0 + 0.16 + 0.05 * hw)), cy + sd * Y(hw * 0.98)]; };
+  if (!low) {
+    g.save(); bladeOutline(g, w, h, half, 0, 1, 0.012, rand); g.clip(); g.lineCap = 'round';
+    for (let i = 0; i < 16; i++) { const x = rand() * w, r = h * (0.08 + rand() * 0.14); g.fillStyle = enc(0.44 + rand() * 0.14, 0.25 + rand() * 0.3, 0, 0.18); g.beginPath(); g.ellipse(x, cy + (rand() - 0.5) * H * 1.4, r * 1.6, r, rand() * 3, 0, TAU); g.fill(); }
+    for (let i = 0; i < veins; i++) for (const sd of [-1, 1]) { const s0 = vs(i), e = veinEnd(s0, sd); g.strokeStyle = enc(0.66, 0.6, 0, 0.55); g.lineWidth = 2.2 * w / 512; g.beginPath(); g.moveTo(X(s0), cy); g.quadraticCurveTo(X(s0 + 0.05), cy + sd * Y(hwAt(s0) * 0.5), e[0], e[1]); g.stroke(); }
+    const sh = g.createLinearGradient(0, cy - H, 0, cy + H * 0.2); sh.addColorStop(0, enc(0.9, 0.45, 0, 0)); sh.addColorStop(0.45, enc(0.9, 0.45, 0, 0.22)); sh.addColorStop(0.7, enc(0.9, 0.45, 0, 0)); g.fillStyle = sh; g.fillRect(0, 0, w, h);          // (a glossy sheen across it)
+    g.restore();
+  }
+  g.fillStyle = enc(0.6, 0.62); ribbon(g, [[X(J), cy], [X(0.5), cy], [X(0.95), cy]], (t) => (h * 0.022) * (1 - 0.75 * t));          // (the pale midrib)
+  if (!young) {          // the slits: from the edge in toward the midrib between two veins, and the holes beside the midrib
+    g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,1)';
+    for (let i = 0; i < veins - 1; i++) for (const sd of [-1, 1]) {
+      const s0 = (vs(i) + vs(i + 1)) / 2 + (rand() - 0.5) * 0.015, e = veinEnd(s0, sd), deep = 0.62 + rand() * 0.22, ins = [X(s0) + (e[0] - X(s0)) * deep, cy + (e[1] - cy) * deep], gap = (7 + rand() * 4) * w / 512;          // (wide enough to stay open in the smaller mip pictures)
+      if (s0 > 0.85) continue;
+      const o = [e[0] + (e[0] - ins[0]) * 0.4, e[1] + (e[1] - cy) * 0.4], nx = -(o[1] - ins[1]), ny = o[0] - ins[0], nl = Math.hypot(nx, ny) || 1;
+      g.beginPath(); g.moveTo(ins[0], ins[1]); g.lineTo(o[0] + nx / nl * gap * 2, o[1] + ny / nl * gap * 2); g.lineTo(o[0] - nx / nl * gap * 2, o[1] - ny / nl * gap * 2); g.closePath(); g.fill();
+      if (s0 < 0.7 && rand() < 0.8) { const hs = s0 + 0.01, hy = cy + sd * Y(hwAt(hs) * (0.22 + rand() * 0.08)), hl = w * (0.024 + rand() * 0.014); g.beginPath(); g.ellipse(X(hs) + hl * 0.3, hy, hl, hl * 0.42, sd * 0.6, 0, TAU); g.fill(); }
+    }
+    g.restore();
+  }
+  g.save(); g.globalCompositeOperation = 'source-atop'; g.strokeStyle = enc(0.3, 0.25, 0, 0.6); g.lineWidth = 2.5 * w / 512; bladeOutline(g, w, h, half, 0, 1, 0.012, rand); g.stroke(); g.restore();
+}
+// AN ELEPHANT EAR (taro) LEAF along the middle of the cell, foot (left) to tip (right): a piece of stalk in the notch, two
+// round lobes back beside it, a huge matte arrow-heart blade drawn out to a long point; pale veins: the midrib, two back
+// into the lobes, six each side curving out to the edge; a faint velvety mottle, no shine
+function elephantEarPaint(g, rand, w, h, low) {
+  const cy = h / 2, H = h * 0.48, J = 0.11, X = (s) => w * s, Y = (y) => y * H;
+  const half = [[J, 0], [0.06, 0.16], [0.012, 0.36], [0.015, 0.6], [0.07, 0.86], [0.17, 0.98], [0.3, 0.94], [0.48, 0.78], [0.66, 0.56], [0.83, 0.3], [0.99, 0.02]];
+  g.fillStyle = enc(0.55, 0.6); ribbon(g, [[0, cy], [X(J * 0.6), cy], [X(J + 0.03), cy]], () => h * 0.04);
+  const grad = g.createLinearGradient(0, 0, w, 0); grad.addColorStop(0, enc(0.5, 0.42)); grad.addColorStop(0.5, enc(0.52, 0.45)); grad.addColorStop(1, enc(0.5, 0.5));
+  g.fillStyle = grad; bladeOutline(g, w, h, half, 0, 1, 0.01, rand); g.fill();
+  if (!low) {
+    g.save(); bladeOutline(g, w, h, half, 0, 1, 0.01, rand); g.clip(); g.lineCap = 'round';
+    for (let i = 0; i < 40; i++) { const x = rand() * w, r = h * (0.04 + rand() * 0.1); g.fillStyle = enc(0.46 + rand() * 0.12, 0.3 + rand() * 0.3, 0, 0.14); g.beginPath(); g.ellipse(x, cy + (rand() - 0.5) * H * 1.6, r * 1.5, r, rand() * 3, 0, TAU); g.fill(); }
+    const vein = (pts, wd, al) => { g.strokeStyle = enc(0.36, 0.3, 0, al * 0.5); g.lineWidth = wd * 1.8; g.beginPath(); pts.forEach((p, j) => (j ? g.lineTo(p[0], p[1] + 1.2) : g.moveTo(p[0], p[1] + 1.2))); g.stroke(); g.strokeStyle = enc(0.74, 0.62, 0, al); g.lineWidth = wd; g.beginPath(); pts.forEach((p, j) => (j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); };
+    const S = w / 512;
+    for (const sd of [-1, 1]) {
+      vein(bez([X(J), cy], [X(0.05), cy + sd * Y(0.3)], [X(0.035), cy + sd * Y(0.62)], 10), 2.6 * S, 0.7);          // (back into each lobe)
+      for (let i = 0; i < 6; i++) { const s0 = J + 0.04 + i * 0.12, reach = 0.95 - i * 0.06; vein(bez([X(s0), cy], [X(s0 + 0.04), cy + sd * Y(0.45 * reach)], [X(s0 + 0.14), cy + sd * Y(0.9 * reach * (1 - (s0 - 0.2) * 0.9))], 10), 1.7 * S, 0.55); }
+    }
+    g.restore();
+  }
+  g.fillStyle = enc(0.74, 0.65); ribbon(g, [[X(J), cy], [X(0.55), cy], [X(0.97), cy]], (t) => (h * 0.024) * (1 - 0.8 * t));
+  g.save(); g.globalCompositeOperation = 'source-atop'; g.strokeStyle = enc(0.36, 0.32, 0, 0.6); g.lineWidth = 2 * w / 512; bladeOutline(g, w, h, half, 0, 1, 0.01, rand); g.stroke(); g.restore();
+}
+// A BIRD OF PARADISE LEAF (a frond picture): a stiff oblong paddle, grey-green under a faint bloom, rounded into its stalk
+// at the foot and to a short point at the tip, a pale yellow midrib, fine parallel side veins, a few small tears at the edge
+function paddlePaint(g, rand, w, h, low) {
+  const cy = h / 2, H = h * 0.48, X = (s) => w * s;
+  const half = [[0, 0.06], [0.02, 0.3], [0.07, 0.72], [0.17, 0.95], [0.4, 1], [0.62, 0.98], [0.8, 0.86], [0.92, 0.55], [0.99, 0.04]];
+  const grad = g.createLinearGradient(0, cy - H, 0, cy + H); grad.addColorStop(0, enc(0.56, 0.42)); grad.addColorStop(0.5, enc(0.5, 0.38)); grad.addColorStop(1, enc(0.44, 0.34));
+  g.fillStyle = grad; bladeOutline(g, w, h, half, 0, 1, 0.008, rand); g.fill();
+  if (!low) {
+    g.save(); bladeOutline(g, w, h, half, 0, 1, 0.008, rand); g.clip();
+    for (let x = 6; x < w - 6; x += 3.2 * w / 512) for (const sd of [-1, 1]) { g.strokeStyle = enc(0.62 + rand() * 0.08, 0.45, 0, 0.18); g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, cy); g.lineTo(x + H * 0.45, cy + sd * H); g.stroke(); }
+    for (let i = 0; i < 10; i++) { const x = rand() * w, r = h * (0.15 + rand() * 0.2); g.fillStyle = enc(0.62, 0.2, 0, 0.16); g.beginPath(); g.ellipse(x, cy + (rand() - 0.5) * H, r * 2, r * 0.6, 0, 0, TAU); g.fill(); }          // (the grey bloom)
+    g.restore();
+    g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,1)';
+    for (let i = 0; i < 7; i++) { const s = 0.25 + rand() * 0.6, sd = rand() < 0.5 ? -1 : 1, d = H * (0.25 + rand() * 0.45), x = X(s); g.beginPath(); g.moveTo(x, cy + sd * (H - d)); g.lineTo(x + d * 0.45 + 2, cy + sd * (H + 2)); g.lineTo(x + d * 0.45 - 2, cy + sd * (H + 2)); g.closePath(); g.fill(); }          // (small tears along the side veins)
+    g.restore();
+  }
+  g.fillStyle = enc(0.66, 0.7); ribbon(g, [[0, cy], [X(0.5), cy], [X(0.97), cy]], (t) => h * 0.02 * (1 - 0.7 * t));
+}
+// A BROMELIAD LEAF from its foot (bottom middle) up: a stiff strap, its sides nearly parallel, drawn to a point; the foot
+// in the third colour (the red heart of the vase) fading up into the green; faint pale bands across it
+function bromeliadPaint(g, rand, w, h, low) {
+  const cx = w / 2, k = w / 128, yF = h * 0.995, yT = h * 0.01, pts = []; for (let i = 0; i <= 40; i++) pts.push([cx, yF + (yT - yF) * i / 40]);
+  const half = (t) => w * 0.36 * Math.pow(Math.min(1, t * 12), 0.4) * (1 - 0.18 * t) * (t > 0.72 ? Math.pow((1 - t) / 0.28, 0.75) : 1);
+  const grad = g.createLinearGradient(0, yF, 0, yT); grad.addColorStop(0, enc(0.4, 0.45, 1)); grad.addColorStop(0.1, enc(0.45, 0.45, 0.6)); grad.addColorStop(0.22, enc(0.5, 0.45, 0)); grad.addColorStop(1, enc(0.56, 0.55, 0));
+  g.fillStyle = grad; ribbon(g, pts, half);
+  if (low) return;
+  g.save(); ribbon(g, pts, half); g.clip();
+  for (let y = yF - 10 * k; y > yT; y -= (7 + rand() * 6) * k) { g.fillStyle = enc(0.7, 0.3, 0, 0.18 + rand() * 0.12); g.fillRect(0, y, w, (1.5 + rand() * 2) * k); }          // (faint pale bands)
+  const sg = g.createLinearGradient(cx - w * 0.36, 0, cx + w * 0.36, 0); sg.addColorStop(0, enc(0.3, 0.3, 0, 0.45)); sg.addColorStop(0.45, enc(0.7, 0.5, 0, 0.12)); sg.addColorStop(0.55, enc(0.3, 0.4, 0, 0.25)); sg.addColorStop(1, enc(0.72, 0.5, 0, 0.3)); g.fillStyle = sg; g.fillRect(0, 0, w, h);          // (the channel down its middle, lit on one side)
+  g.restore();
+}
+// THE SIXTH SHEET OF HEADS: a heliconia's chain (left half, the whole height): boat-shaped bracts alternating either side
+// of a zigzag stalk, the biggest at the foot (the bottom, where it joins its stem), each red (the first colour) going yellow
+// (the second) toward its tip, its upper lip edged green (the third); a water hyacinth's spike (top of the right half):
+// lilac flowers in a dense spike, their six petals paler at the tips (the second colour), the top petal of each with a
+// purple blotch and a yellow eye (the third), no stalk
+function heads6Paint(g, rand, w, h, low) {
+  const k = w / 256; g.lineCap = 'round'; g.lineJoin = 'round';
+  const inCell = (x0, x1, y0, y1, fn) => { g.save(); g.beginPath(); g.rect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2); g.clip(); g.translate(x0, y0); fn(x1 - x0, y1 - y0); g.restore(); };
+  inCell(0, w / 2, 0, h, (W, H) => {
+    const cx = W / 2, n = 8, nodes = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, y = H * (0.995 - 0.93 * Math.pow(t, 0.92)); nodes.push([cx + (i % 2 ? 1 : -1) * W * 0.05 * (1 - t * 0.6), y]); }
+    g.strokeStyle = enc(0.42, 0.05); g.lineWidth = 5 * k; g.beginPath(); nodes.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke();
+    for (let i = n - 1; i >= 0; i--) {
+      const [x, y] = nodes[i], sd = i % 2 ? 1 : -1, sz = (1 - 0.45 * i / n), L = W * 0.42 * sz, D = H * 0.15 * sz, tip = [x + sd * L, y - D * 1.15], top = [x + sd * L * 0.3, y - D * 1.25], bot = [x + sd * L * 0.6, y + D * 0.62];
+      const boat = () => { g.beginPath(); g.moveTo(x, y - D * 0.15); g.quadraticCurveTo(top[0], top[1], tip[0], tip[1]); g.quadraticCurveTo(bot[0], bot[1], x, y + D * 0.2); g.closePath(); };
+      const gr = g.createLinearGradient(x, y, tip[0], tip[1]); gr.addColorStop(0, enc(0.5, 0)); gr.addColorStop(0.55, enc(0.56, 0.05)); gr.addColorStop(0.8, enc(0.6, 0.75)); gr.addColorStop(1, enc(0.6, 1));
+      g.fillStyle = gr; boat(); g.fill();
+      if (!low) { g.save(); boat(); g.clip(); const sh = g.createLinearGradient(x, y + D * 0.2, x, y - D); sh.addColorStop(0, enc(0.3, 0, 0, 0.5)); sh.addColorStop(1, enc(0.8, 0.2, 0, 0)); g.fillStyle = sh; g.fillRect(-W, y - D * 2, W * 3, D * 3); g.restore();
+        g.strokeStyle = enc(0.55, 0.5, 1); g.lineWidth = 2.6 * k; g.beginPath(); g.moveTo(x + sd * L * 0.08, y - D * 0.3); g.quadraticCurveTo(top[0], top[1], tip[0] - sd * L * 0.06, tip[1] + D * 0.04); g.stroke();
+        g.fillStyle = enc(0.55, 0.7, 1); for (let j = 0; j < 3; j++) { g.beginPath(); g.ellipse(x + sd * L * (0.18 + 0.08 * j), y - D * (0.55 + 0.1 * j), 2.2 * k, 4 * k, sd * 0.6, 0, TAU); g.fill(); } }          // (the small flowers peeping out of the bract)
+    }
+  });
+  inCell(w / 2, w, 0, h / 2, (W, H) => {
+    const cx = W / 2, list = [];          // (the spike in a square: W = H)
+    g.strokeStyle = enc(0.34, 0.1); g.lineWidth = 3 * k; g.beginPath(); g.moveTo(cx, H * 0.995); g.lineTo(cx, H * 0.2); g.stroke();          // (its own little stalk, the 3D one stopping where the spike begins)
+    for (let i = 0; i < (low ? 5 : 7); i++) { const t = i / (low ? 4 : 6), y = H * (0.78 - 0.56 * t) + (rand() - 0.5) * 6 * k, sd = i % 2 ? 1 : -1; list.push({ x: cx + sd * W * (0.18 + rand() * 0.1) * (1 - 0.4 * t), y, s: W * (0.46 - 0.14 * t), a: (rand() - 0.5) * 0.6 + sd * 0.3, z: rand() }); }
+    list.sort((p, q) => p.y - q.y);
+    for (const f of list.reverse()) {
+      for (let p = 0; p < 6; p++) { const a = f.a - Math.PI / 2 + (p - 2.5) / 6 * TAU, top = p === 2 || p === 3, L = f.s * (top ? 0.55 : 0.5); g.save(); g.translate(f.x, f.y); g.rotate(a + Math.PI / 2);
+        const gr = g.createLinearGradient(0, 0, 0, -L); gr.addColorStop(0, enc(0.5, 0.2)); gr.addColorStop(1, enc(0.8, 0.95)); g.fillStyle = gr; g.beginPath(); g.ellipse(0, -L * 0.52, L * 0.25, L * 0.5, 0, 0, TAU); g.fill(); g.restore(); }
+      const ex = f.x + Math.cos(f.a - Math.PI / 2) * f.s * 0.28, ey = f.y + Math.sin(f.a - Math.PI / 2) * f.s * 0.28;
+      g.fillStyle = enc(0.3, 0); g.beginPath(); g.ellipse(ex, ey, f.s * 0.13, f.s * 0.1, f.a, 0, TAU); g.fill();
+      g.fillStyle = enc(0.8, 0.5, 1); g.beginPath(); g.ellipse(ex, ey, f.s * 0.06, f.s * 0.045, f.a, 0, TAU); g.fill();
+    }
+  });
+}
+
 const PAINTERS = {
   // (FLORA BROADLEAF 1)
   maple: (g, r, w, h, low) => palmClump(g, r, w, h, { shape: 'maple', leaf: 0.075, count: 150, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.38, stalk: 0.5, rim: low ? null : [0.3, 1.35], low }),
@@ -2122,6 +2325,9 @@ const PAINTERS = {
     if (!low) { const T = g.getTransform(); for (let i = 0; i < 90; i++) { const x = w * (0.25 + r() * 0.5), y = h * (0.06 + r() * 0.84); if (g.getImageData(Math.round(T.e + x), Math.round(T.f + y), 1, 1).data[3] < 200) continue; g.fillStyle = enc(0.95, 0.15, 0, 0.8); g.beginPath(); g.arc(x, y, 0.9 * w / 256, 0, TAU); g.fill(); } } },          // (the white resin flecks on its needles, only where a needle is)
   araucaria: araucariaPaint, yew: yewPaint, pampas: pampasPaint, fescue: fescuePaint, heads4: heads4Paint, papyrus: papyrusPaint, clover: cloverPaint, ivy: ivyPaint, ivyMat: ivyMatPaint,
   lavSpikes: lavSpikesPaint,          // (FLORA SHRUBS FIX)
+  // (FLORA JUNGLE)
+  lotusLeaf: lotusLeafPaint, duckweed: duckweedPaint, hyacinthLeaf: hyacinthLeafPaint, monstera: (g, r, w, h, low) => monsteraPaint(g, r, w, h, low, false), monsteraYoung: (g, r, w, h, low) => monsteraPaint(g, r, w, h, low, true),
+  elephantEar: elephantEarPaint, paddle: paddlePaint, bromeliad: bromeliadPaint, heads6: heads6Paint,
 };
 export const PAINTED = Object.keys(PAINTERS);
 

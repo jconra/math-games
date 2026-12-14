@@ -19,6 +19,7 @@ const BROADLEAF = ['sugarMaple', 'japaneseMaple', 'japaneseMapleGreen', 'olive',
 const BROADLEAF2 = ['eucalyptus', 'banyan', 'redbud', 'dogwood', 'dogwoodPink', 'jacaranda'];          // (FLORA BROADLEAF 2's: the same)
 const SHRUBS = ['lilac', 'lilacWhite', 'hydrangea', 'hydrangeaPink', 'rhododendron', 'holly', 'boxwood', 'boxwoodHedge', 'lavender', 'heather', 'gorse', 'blueberry', 'elderberry', 'manzanita'];          // (FLORA SHRUBS': the same)
 const GROUND = ['bristlecone', 'monkeyPuzzle', 'yew', 'pampas', 'blueFescue', 'papyrus', 'moss', 'clover', 'cloverRed', 'ivy', 'flyAgaric', 'bolete', 'paleMushrooms', 'shelfFungus'];          // (FLORA GROUND: their pictures are on the atlas's second page)
+const JUNGLE = ['lotus', 'lotusWhite', 'duckweed', 'waterHyacinth', 'mangrove', 'monstera', 'bromeliad', 'bromeliadBranch', 'heliconia', 'heliconiaUp', 'orchid', 'orchidPink', 'orchidBranch', 'elephantEar', 'birdOfParadise'];          // (FLORA JUNGLE: the same, their pictures on the second page)
 const quiet = { light: false };          // (the light costs time and changes no count)
 
 test('the recipe reader: every variety in the library reads clean', () => {
@@ -116,7 +117,7 @@ test('the seed: the same seed is the same plant to the last number, another seed
 test('the atlas: packed from the pictures in use, every cell on a 64 line, none overlapping', () => {
   const all = packCells();
   assert.deepEqual([all.width, all.height], [4096, 4096]);          // (FLORA NEW 1's pictures took it past 4096 x 2048; a game packs only the pictures its plants use, below)
-  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id) && !BROADLEAF.includes(r.id) && !BROADLEAF2.includes(r.id) && !SHRUBS.includes(r.id) && !GROUND.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
+  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id) && !BROADLEAF.includes(r.id) && !BROADLEAF2.includes(r.id) && !SHRUBS.includes(r.id) && !GROUND.includes(r.id) && !JUNGLE.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
   const was = packCells([...older]); assert.ok(was.width * was.height <= 4096 * 2048, `the older plants' pictures still pack in 4096 x 2048: ${was.width} x ${was.height}`);
   const boxes = all.names.map((n) => all.px[n]);
   for (const b of boxes) { assert.equal(b.x % 64, 0); assert.equal(b.y % 64, 0); assert.ok(b.x + b.w <= all.width && b.y + b.h <= all.height); }
