@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=27';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES } from './cells.js?v=27';
-import { skyField } from './light.js?v=27';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=27';
+import { hash, stream } from './rng.js?v=28';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES } from './cells.js?v=28';
+import { skyField } from './light.js?v=28';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=28';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -1398,7 +1398,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       // (the season with no step: buds are few small cards, green-tinged, swelling and whitening as they open; then the
       // blossom thins as the petals fall, and the leaves come: FLORA GROW)
       const C = f.colours, ring = f.shape === 'ring', puff = (sock.puff ?? 0.05) * H, bud = 1 - smooth(0, 0.9, stage), open = stage < 1 ? lerp(0.4, 1, 1 - bud) : clamp(2 - stage, 0, 1);
-      const rule = { type: 'blossom', count: Math.max(stage > 1.7 ? 1 : 2, Math.round((sock.count ?? 5) * open)), size: (sock.card ?? 0.075) * H * lerp(1, 0.55, bud) * (stage > 1 ? lerp(1, 0.75, clamp(stage - 1, 0, 1)) : 1), q: [0.25, 0.5], cells: [ring ? 'corymb' : 'blossom'], leaf: { a: mixH(C.base, mixH(C.back, '#a8506a', 0.6), 0.6 * bud), b: mixH(C.tip, mixH(C.base, '#c87890', 0.5), 0.75 * bud), c: ring ? C.centre2 : C.centre2, mute: 0 }, flat: 0.9, turn: 0.4, cup: 0.12, twigs: false };
+      const rule = { type: 'blossom', count: Math.max(stage > 1.7 ? 1 : 2, Math.round((sock.count ?? 5) * open)), size: (sock.card ?? 0.075) * H * lerp(1, 0.55, bud) * (stage > 1 ? lerp(1, 0.75, clamp(stage - 1, 0, 1)) : 1), q: [0.25, 0.5], cells: [sock.cell || (ring ? 'corymb' : 'blossom')], leaf: { a: mixH(C.base, mixH(C.back, '#a8506a', 0.6), 0.6 * bud), b: mixH(C.tip, mixH(C.base, '#c87890', 0.5), 0.75 * bud), c: ring ? C.centre2 : C.centre2, mute: 0 }, flat: sock.flat ?? 0.9, turn: 0.4, cup: 0.12, twigs: false, ...(sock.upBias != null ? { upBias: sock.upBias } : {}) };          // (cell: a blossom picture of its own, a redbud's or a jacaranda's; upBias: blossom that faces up, a dogwood's: FLORA BROADLEAF 2)
       // FRUIT: as the blossom goes, bunches of fruit swell where it was, green and then their own colour (`flowers.fruit`:
       // { a, b (shade and light when ripe), card (a bunch's size, a share of the height), count (cards to a bunch) }: FLORA GROW)
       const fr = sock.fruit, ripeF = fr ? smooth(1.3, 1.95, stage) : 0, fruitRule = fr && ripeF > 0 ? { type: 'blossom', count: Math.max(1, Math.round((fr.count ?? 2) * lerp(0.5, 1, ripeF))), size: (fr.card ?? 0.03) * H * lerp(0.6, 1, ripeF), q: [0.25, 0.5], cells: [fr.cell || 'corymb'], leaf: { a: mixH('#3e5a1c', fr.a, ripeF), b: mixH('#7a9a3a', fr.b, ripeF), c: mixH('#5a7a2a', fr.a, ripeF), mute: 0 } } : null;
@@ -1415,12 +1415,13 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
         }
         const Rq = stream(hash(seed, 127, A.id, si)), n = Math.max(1, Math.round((sock.along ?? 2) * lerp(1, 0.45, bud) * (stage > 1 ? lerp(1, 0.3, clamp(stage - 1, 0, 1)) : 1)));          // (buds: fewer lumps, tight and pink, before the cloud opens)
         for (let q = 0; q < n; q++) {
-          const t = 1 - q * (sock.gap ?? 0.45) * Rq.range(0.7, 1.2), p0 = pointOn(A, Math.max(0.05, t)), m = massAt(p0);
+          const t = 1 - q * (sock.gap ?? 0.45) * Rq.range(0.7, 1.2), m0 = pointOn(A, Math.max(0.05, t)), sr = sock.surface && A.rad ? radiusOn(A, Math.max(0.05, t)) : 0;
+          const p0 = sr > 0.004 ? (() => { const dd = dirOn(A, Math.max(0.05, t)), sd = sideOf(dd), bd = cross(dd, sd), az = Rq.range(0, TAU); return mad(m0, add(mul(sd, Math.cos(az)), mul(bd, Math.sin(az))), sr * 0.85); })() : m0, m = sock.onWood ? null : massAt(p0);          // (onWood: blossom on the bare wood itself, never set out on a leaf mass, a redbud's before its leaves: FLORA BROADLEAF 2)          // (surface: on a thick limb or the trunk the blossom sits on its bark, not inside it, a redbud's: FLORA BROADLEAF 2)
           let p = p0; if (m) { let out = norm(add(norm(sub(m.p, cc)), mul(unit(Rq), q ? 0.9 : 0.35))); const deep = sock.deep ? Rq.range(1 - sock.deep, 1) : 1; p = [m.p[0] + out[0] * m.r * 0.95 * deep, m.p[1] + out[1] * m.r * 0.8 * deep, m.p[2] + out[2] * m.r * 0.95 * deep]; }          // (deep: blossom set in among the leaves as well as on them, so green shows between)
           const r = puff * Rq.range(0.8, 1.25) * (q ? 0.85 : 1), i0 = F.cards.length;
           clump(Rq, F.cards, p, r, rule, cr);
           if (F.cards.length > i0) F.cards[i0].order = 0.061 + 0.2 * F.cards[i0].order;          // (one card of every lump is among the last to go, so a thinned tree is still in blossom all over, not here and there)
-          let first = 2; for (let i = i0; i < F.cards.length; i++) { F.cards[i].blossom = true; F.cards[i].bright = sock.bright ?? 0.62; F.cards[i].col = [F.cards[i].col[0] * 0.5, F.cards[i].col[1] * 0.6]; first = Math.min(first, F.cards[i].order); }
+          let first = 2; for (let i = i0; i < F.cards.length; i++) { if (sr > 0.004 && !m) F.cards[i].onBark = true; F.cards[i].blossom = true; F.cards[i].bright = sock.bright ?? 0.62; F.cards[i].col = [F.cards[i].col[0] * 0.5, F.cards[i].col[1] * 0.6]; first = Math.min(first, F.cards[i].order); }
           let host = { ax: A, t: Math.max(0.05, t) };          // (in the wind it rides on its twig, or on the end of its spur)
           if (m) { const sp = spur(p0, p, Math.max(0.003, H * 0.0012), A.rule.wood, hash(A.id, 137, q), first); sp.host = host; F.stalks.push(sp); host = { ax: sp, t: 1 }; }
           for (let P = A; P && P.pts; P = P.parent) P.flCard = Math.min(P.flCard ?? 2, first);          // (the twig, and the wood it grows from, is drawn whenever its blossom is)          // (set out on a leaf mass, it is joined to its twig by a spur, drawn whenever any of its cards is)
@@ -1628,6 +1629,7 @@ function spur(a, b, r, wood, key, order) {
 export function flowerCheck(recipe, seed = 1, bloom) {
   const sk = skeleton(recipe, seed, 1, bloom), F = sk.F, tubes = sk.ax.all.filter((A) => A.rule.tube !== false).concat(F.stalks), near = (p) => { let bd = Infinity; for (const A of tubes) for (let i = 0; i + 1 < A.pts.length; i++) { const a = A.pts[i], ab = sub(A.pts[i + 1], a), t = clamp(dot(sub(p, a), ab) / (dot(ab, ab) || 1), 0, 1), r = A.rule && A.rule.cap && A.rad ? lerp(A.rad[i], A.rad[i + 1], t) : 0; bd = Math.min(bd, Math.max(0, len(sub(p, mad(a, ab, t))) - r)); } return bd; };          // (from a capped stem's surface, not its middle: a cactus joint's flower sits on its rounded end, FLORA DESERT)
   let floating = 0, leavesThrough = 0, cardsThrough = 0, blossomOff = 0;
+  const nearBark = (p) => { let bd = Infinity; for (const A of tubes) for (let i = 0; i + 1 < A.pts.length; i++) { const a = A.pts[i], ab = sub(A.pts[i + 1], a), t = clamp(dot(sub(p, a), ab) / (dot(ab, ab) || 1), 0, 1), r = A.rad ? lerp(A.rad[i], A.rad[i + 1], t) : 0; bd = Math.min(bd, Math.max(0, len(sub(p, mad(a, ab, t))) - r)); } return bd; };          // (blossom set on the bark (`surface`) is measured from the bark, not the wood's middle: FLORA BROADLEAF 2)
   const sock = recipe.flowers && !Array.isArray(recipe.flowers) ? recipe.flowers : {}, inLeaf = sock.leaves != null ? lerp(sock.leaves, 1, clamp((F.bloom ?? 1) - 1, 0, 1)) : 1;
   for (const b of F.blooms) {
     const ends = (b.links || []).map((s) => s.pts[s.pts.length - 1]); if (!ends.some((e) => len(sub(e, b.p)) < 1e-6) && near(b.p) > Math.max(0.004, b.size * 0.2) + (b.fl.card ? b.size * 0.3 : 0)) floating++;
@@ -1635,7 +1637,7 @@ export function flowerCheck(recipe, seed = 1, bloom) {
     for (const lf of F.leaves) for (let k = 2; k <= 8; k++) { const t = k / 8, pt = add(mad(lf.p, lf.dir, lf.l * t), [0, -lf.droop * lf.l * t * t, 0]); if (len(sub(pt, c)) < r * 0.8) { leavesThrough++; break; } }
     for (const k of F.cards) { if (k.blossom || (inLeaf < 1 && (k.phase * 7.3) % 1 > inLeaf)) continue; const v = sub(c, k.c), n = norm(cross(k.r, k.u)); if (Math.abs(dot(v, n)) < r * 0.8 && Math.abs(dot(v, k.r)) < k.w * 0.4 && Math.abs(dot(v, k.u)) < k.h * 0.4) { cardsThrough++; break; } }
   }
-  for (const k of F.cards) if (k.blossom && (len(sub(k.c, k.clump)) > k.w * 0.52 || near(k.clump) > 1e-4 + k.w * 0.02)) blossomOff++;
+  for (const k of F.cards) if (k.blossom && (len(sub(k.c, k.clump)) > k.w * 0.52 || (k.onBark ? nearBark(k.clump) : near(k.clump)) > 1e-4 + k.w * 0.02)) blossomOff++;
   return { heads: F.blooms.length, floating, leavesThrough, cardsThrough, blossomOff, blossomCards: F.cards.filter((k) => k.blossom).length, stalks: F.stalks.length + F.blooms.reduce((n, b) => n + (b.links ? b.links.length : 0), 0) };
 }
 // LEAVES BY THE SEASON (FLORA DESERT): a plant that leafs out after rain and drops its leaves in the dry, an ocotillo's:
@@ -2181,6 +2183,7 @@ export function cellsOf(recipe) {
   const sp = sproutOf(recipe); if (sp) out.add(sp.cell || 'sprouts'); if (sp && sp.cell) { out.add('pine'); out.add('shoots'); } if (seedLeafy(recipe)) out.add('sprouts');
   if ((recipe.foliage || []).some((f) => f.type === 'cross' && !f.on && (f.cells || []).some((c) => GRASS_CELLS.has(c)))) out.add('shoots');          // (a young grass's own green blades)          // (a woody seedling's first leaves)
   if (recipe.flowers) for (const c of FLOWER_CELLS) out.add(c);
-  if (recipe.flowers && recipe.flowers.fruit && recipe.flowers.fruit.cell) out.add(recipe.flowers.fruit.cell);          // (a fruit's own picture: FLORA CONIFERS)          // (the flower socket's pictures)          // (the Map tier of a conifer in tiers)
+  if (recipe.flowers && recipe.flowers.fruit && recipe.flowers.fruit.cell) out.add(recipe.flowers.fruit.cell);
+  if (recipe.flowers) for (const so of [].concat(recipe.flowers)) if (so && so.cell) out.add(so.cell);          // (a blossom picture of its own: FLORA BROADLEAF 2)          // (a fruit's own picture: FLORA CONIFERS)          // (the flower socket's pictures)          // (the Map tier of a conifer in tiers)
   return [...out];
 }
