@@ -221,7 +221,8 @@ function setSolo() {
   if (solo) { scene.remove(solo.group); solo.dispose(); solo = null; }
   if (plant) plant.visible = S.step === 'auto';
   if (S.step === 'auto' || !plant) return;
-  solo = flora.stand(RECIPE[S.plant] || RECIPES[0], 1, { quality: S.budget > 0 ? 'normal' : S.quality, seed: S.seed, vary: S.vary });          // (one plant: its seed's own shade, as asked; seed 1 is its measured colours) solo.place(0, 0, 0, 0, 0, 1, 0.5); solo.placed(); solo.force = Math.max(0, STEPS.indexOf(S.step)); scene.add(solo.group);
+  solo = flora.stand(RECIPE[S.plant] || RECIPES[0], 1, { quality: S.budget > 0 ? 'normal' : S.quality, seed: S.seed, vary: S.vary });          // (one plant: its seed's own shade, as asked; seed 1 is its measured colours)
+  solo.place(0, 0, 0, 0, 0, 1, 0.5); solo.placed(); solo.force = Math.max(0, STEPS.indexOf(S.step)); scene.add(solo.group);          // (FLORA GROUND: these were left inside the comment above since FLORA GROW, so "This plant as" drew nothing for any plant)
 }
 
 // ---- the camera: fly, and frame the plant ----

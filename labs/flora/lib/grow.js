@@ -19,7 +19,7 @@
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
 import { hash, stream } from './rng.js?v=29';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3 } from './cells.js?v=29';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4 } from './cells.js?v=29';
 import { skyField } from './light.js?v=29';
 import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=29';
 
@@ -477,7 +477,8 @@ const SPROUT_OF = { oak: [0, 0.09], oak2: [0, 0.09], beech: [1, 0.08], dense: [1
   needles: 'needles', needlesShort: 'needlesShort', larch: 'needlesShort', cypress: 'cypress', sequoia: 'sequoia', leafBough: [4, 0.07],          // (FLORA CONIFERS)
   creosote: 'creosote', broom: 'broom',          // (FLORA DESERT: a young creosote or rabbitbrush is a little tuft of its own twigs, never a broad first leaf)
   spikes: 'spikes', tumble: 'tumble',
-  maple: [4, 0.09], japMaple: [4, 0.05], baobab: [1, 0.07], olive: [5, 0.05], acacia: [1, 0.035] };          // (FLORA BROADLEAF 1: a maple's first leaves toothed, an olive's narrow)          // (FLORA PALMS: a young Joshua tree or dragon tree is a burst of its own stiff leaves, a young tumbleweed a little tangle)
+  maple: [4, 0.09], japMaple: [4, 0.05], baobab: [1, 0.07], olive: [5, 0.05], acacia: [1, 0.035],
+  foxtail: 'foxtail', yew: 'yew' };          // (FLORA GROUND: a young bristlecone a tuft of its own bottle-brushes, a young yew of its own flat sprays)          // (FLORA BROADLEAF 1: a maple's first leaves toothed, an olive's narrow)          // (FLORA PALMS: a young Joshua tree or dragon tree is a burst of its own stiff leaves, a young tumbleweed a little tangle)
 export const SPROUT_UNTIL = [0.15, 0.55];          // (growth over which the first leaves give way to the clumps)
 function sproutOf(recipe) {
   if (!isWoody(recipe)) return null;
@@ -544,7 +545,7 @@ function seedLeaves(recipe, seed, g, ax, F) {
   }
 }
 function growFoliage(recipe, seed, g, ax) {
-  const F = { cards: [], sprays: [], fronds: [], leaves: [], fans: [], crosses: [], faces: [], shingles: [], centres: [], flowers: [], blobs: [], cones: [], stars: [], strands: [] };
+  const F = { cards: [], sprays: [], fronds: [], leaves: [], fans: [], crosses: [], faces: [], shingles: [], centres: [], flowers: [], blobs: [], cones: [], stars: [], strands: [], domes: [] };
   const reach = reachOf(recipe, g), crown = recipe.crown ? youngCrown(recipe.crown, reach, ax) : null, woody = isWoody(recipe);
   (recipe.foliage || []).forEach((rule, ri) => {
     // (STARTING: every kind of leaf is there from the first, a few and small; a woody plant's leaf clumps come as its twigs
@@ -717,6 +718,24 @@ function growFoliage(recipe, seed, g, ax) {
     } else if (rule.type === 'cones') {       // low-poly conifer: faceted skirts stacked up the trunk, each over the top of the one below
       const n = Math.max(2, Math.round(rule.n * lerp(0.5, 1, share)));
       for (let i = 0; i < n; i++) { const f = i / (n - 1); F.cones.push({ y: lerp(rule.y[0], rule.y[1], f), r: lerp(rule.radius[0], rule.radius[1], f) * R0.range(0.92, 1.08), h: lerp(rule.h[0], rule.h[1], f), sides: rule.sides ?? 7, turn: R0.range(0, TAU), key: hash(seed, 73, i), leaf: rule.leaf }); }
+    } else if (rule.type === 'domes') {       // FLORA GROUND: solid domes, turned on a lathe: a mushroom's cap on its stalk's tip, a bracket on a trunk, moss mounds on the ground
+      // (the cap's outline, `top`, from its rim (0) in to its middle, each point [radius, height] as shares of its size; a
+      // young cap's own outline, `youngTop`, as it opens; `under`, the gills from the rim in to the stalk)
+      const open = smooth(rule.openAt ?? 0.15, rule.openFull ?? 0.85, g), shape = (A, B) => (B ? A.map((q, i) => [lerp(B[i][0], q[0], open), lerp(B[i][1], q[1], open)]) : A);
+      const top = shape(rule.top, rule.youngTop), under = rule.under ? shape(rule.under, rule.youngUnder) : null, size = (R) => rng(rule.size, R) * lerp(rule.youngSize ?? 0.35, 1, smooth(0, 0.85, g));
+      const base = { top, under, bark: rule.bark || 'cap', leaf: rule.leaf, gills: rule.gills, sides: rule.sides ?? [5, 12], arc: rule.arc ?? 1, thin: !!rule.thin, planar: !!rule.planar, wavy: rule.wavy ?? 0.06 };          // (planar: its skin laid on from above, not round it, so a mound's top has no lines meeting in the middle: moss)
+      if (rule.on && rule.side) {          // (brackets: half domes out of the side of a trunk, each facing out of it, a little tilted up)
+        for (const A of on(rule.on)) { const R = stream(hash(seed, 181, ri, A.id)), n = Math.max(1, Math.round(rng(rule.n ?? 3, R) * lerp(0.4, 1, share)));
+          for (let k = 0; k < n; k++) { const t = clamp(lerp(rule.t[0], rule.t[1], (k + R.range(0.1, 0.9)) / n), 0, 1), d0 = dirOn(A, t), sd = sideOf(d0), bb = cross(d0, sd), az = (rule.face ?? R.range(0, TAU)) + R.range(-1, 1) * (rule.spread ?? 1.2), out = norm(add(mul(sd, Math.cos(az)), mul(bb, Math.sin(az)))), sz = size(R);
+            F.domes.push({ ...base, p: mad(pointOn(A, t), out, radiusOn(A, t) * 0.92), up: d0, out, r: sz, h: sz * rng(rule.squash ?? 1, R), turn: Math.atan2(out[2], out[0]), order: R(), key: hash(seed, 183, ri, A.id, k), ax: A, t }); } }
+      } else if (rule.on) {          // (a cap on the tip of each stalk, turned with it)
+        for (const A of on(rule.on)) { const R = stream(hash(seed, 181, ri, A.id)), t = rule.t ?? 1, d0 = dirOn(A, t), sz = size(R) * (0.55 + 0.45 * A.cg);
+          F.domes.push({ ...base, p: mad(pointOn(A, t), d0, -sz * (rule.sink ?? 0.1)), up: norm(add(d0, mul(UP, rule.lift ?? 1))), r: sz, h: sz * rng(rule.squash ?? 1, R), turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); }
+      } else {          // (on the ground: mounds over a patch, the first in the middle, more and wider as it grows)
+        const n = Math.max(1, Math.round(rng(rule.n ?? 1, R0) * lerp(0.25, 1, share))), a0 = R0.range(0, TAU);
+        for (let k = 0; k < n; k++) { const R = stream(hash(seed, 185, ri, k)), az = a0 + k * GOLDEN + R.range(-0.4, 0.4), dd = rng(rule.ring ?? 0, R) * Math.sqrt((k + R.range(0.1, 0.9)) / n) * lerp(0.4, 1, share), sz = size(R) * (k === 0 ? 1 : R.range(0.6, 1));
+          F.domes.push({ ...base, p: [Math.cos(az) * dd, -sz * (rule.sink ?? 0), Math.sin(az) * dd], up: norm([R.range(-1, 1) * (rule.tilt ?? 0), 1, R.range(-1, 1) * (rule.tilt ?? 0)]), r: sz * R.range(0.85, 1.15), h: sz * rng(rule.squash ?? 1, R), turn: R.range(0, TAU), order: k === 0 ? 0 : R(), key: hash(seed, 183, ri, k), ax: null, t: 0 }); }
+      }
     } else if (rule.type === 'armour') {      // old leaf bases round a trunk, placed by the golden angle, each a raised wedge
       for (const A of on(rule.on)) {
         const R = stream(hash(seed, 43, ri, A.id)), n = Math.round(rule.n * (0.25 + 0.75 * A.lenK)), a0 = R.range(0, TAU), yk = Math.sqrt(0.3 + 0.7 * A.lenK);          // (a young trunk: fewer, smaller bases)
@@ -1148,6 +1167,43 @@ function emitBlob(geo, b, leaf) {
   const R = stream(b.key), V = ICO_V.map((v) => { const k = b.r * R.range(0.8, 1.2); return [b.p[0] + v[0] * k, b.p[1] + v[1] * k * b.flat, b.p[2] + v[2] * k]; });
   ICO_F.forEach((f, i) => facet(geo, [V[f[0]], V[f[1]], V[f[2]]], b.leaf || leaf, hash(b.key, i)));
 }
+// FLORA GROUND: a solid dome turned on a lathe round `up`: its top from the rim in to the middle, in its own bark strip (a cap's
+// skin, moss), and under it the gills from the rim in to the stalk (the plain 'stem' strip, its lines run out from the
+// middle as gills do); `arc` < 1 turns only that share of the way round, facing `out` (a bracket on a trunk). Fewer sides and
+// rings as the detail drops. It rides on its stalk or trunk in the wind; on the ground it is still.
+function emitDome(geo, dm, d, leaf) {
+  if (dm.ax) { const q = moved(geo, dm.p, dm.ax, dm.t); if (q !== dm.p) dm = { ...dm, p: q }; }
+  if (!geo.counting && !geo.noBend) geo.bend = dm.ax ? hostLink(geo.sk, { ax: dm.ax, t: dm.t }, dm.p) : null;
+  if (geo.joins && dm.ax) geo.joins.push({ kind: 'blob', host: { ax: dm.ax, t: dm.t }, foot: dm.p, own: dm.r * 0.5, ball: { p: dm.p, r: dm.r * 0.5 } });
+  const R = stream(dm.key), sides = Math.max(dm.arc < 1 ? 3 : 4, Math.round(lerp(dm.sides[0], dm.sides[1], d) * (dm.arc < 1 ? Math.max(0.5, dm.arc) : 1))), U = dm.up;
+  let S = dm.out ? norm(sub(dm.out, mul(U, dot(dm.out, U)))) : sideOf(U); if (!dm.out) { const c = Math.cos(dm.turn), s = Math.sin(dm.turn), B0 = cross(U, S); S = norm(add(mul(S, c), mul(B0, s))); }
+  const Bv = cross(U, S), a0 = dm.arc < 1 ? -dm.arc * Math.PI : 0, span = dm.arc * TAU, wob = Array.from({ length: sides + 1 }, (_, i) => (i === sides && dm.arc >= 1 ? 0 : R.range(-1, 1)));
+  if (dm.arc >= 1) wob[sides] = wob[0];
+  const thin = (prof, under) => (under && d < 0.3 ? [prof[0], prof[prof.length - 1]] : d >= 0.45 || prof.length <= 3 ? prof : prof.filter((_, i) => i === 0 || i === prof.length - 1 || i % 2 === 0));          // (every other ring at the low tiers; the gills one ring)
+  const surface = (prof, barkName, A, B, ao, down) => {
+    const bi = barkIndex(barkName), circ = TAU * dm.r * dm.arc, wraps = clamp(Math.round(circ / (BARK_SPAN[barkName] || 1)), 1, 8), vSpan = 8 * circ / wraps, rows = [];
+    let along = 0;
+    prof.forEach((q, i) => {
+      if (i > 0) along += Math.hypot((q[0] - prof[i - 1][0]) * dm.r, (q[1] - prof[i - 1][1]) * dm.h);
+      const nb = prof[Math.min(prof.length - 1, i + 1)], pb = prof[Math.max(0, i - 1)], dr = (nb[0] - pb[0]) * dm.r, dh = (nb[1] - pb[1]) * dm.h, row = [];
+      const nr = down ? -dh : dh, nu = down ? dr : -dr, nl = Math.hypot(nr, nu) || 1;
+      for (let j = 0; j <= sides; j++) {
+        const a = a0 + j / sides * span, o = add(mul(S, Math.cos(a)), mul(Bv, Math.sin(a))), rr = q[0] * dm.r * (1 + dm.wavy * wob[j] * q[0]);
+        const p = add(mad(dm.p, o, rr), mul(U, q[1] * dm.h)), n = norm(add(mul(o, nr / nl), mul(U, nu / nl))), span0 = BARK_SPAN[barkName] || 1;
+        const uu = dm.planar ? bi * 16 + 8 + clamp(Math.cos(a) * rr / span0, -7.5, 7.5) : bi * 16 + j / sides * wraps * dm.arc + 0.0001, vv = dm.planar ? Math.sin(a) * rr / span0 / 8 : along / vSpan;
+        row.push(geo.vert(p, q[0] < 1e-4 ? (down ? mul(U, -1) : U) : n, uu, vv, A, B, [0, 0, 0], ao, 0, 0, 0, 0.5, 1, 2));
+      }
+      rows.push(row);
+    });
+    for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < sides; j++) {
+      const a = rows[i][j], b = rows[i][j + 1], c = rows[i + 1][j], e = rows[i + 1][j + 1], tip = prof[i + 1][0] < 1e-4;
+      if (down) { geo.tri(a, c, b, true); if (!tip) geo.tri(b, c, e, true); } else { geo.tri(a, b, c, true); if (!tip) geo.tri(b, e, c, true); }
+    }
+  };
+  const [A, B] = tones(dm.leaf || leaf, [R.range(-1, 1), 0]);
+  surface(thin(dm.top), dm.bark, A, B, 1, false);
+  if (dm.under) { const [GA, GB] = tones(dm.gills || dm.leaf || leaf, [R.range(-1, 1), 0]); surface(thin(dm.under, true), 'stem', GA, GB, 0.65, true); }
+}
 function emitCone(geo, c, leaf) {
   if (!geo.counting && !geo.noBend) { const h = nearestHost(geo.sk, [0, c.y, 0], true); geo.bend = partLink(geo.sk, h, [0, c.y, 0], c.r, stiffness(0.012 + 0.012 * c.r), [1, 0, 0], (c.key % 997) / 997); }          // (a skirt bends from the trunk)
   const R = stream(c.key), apex = [R.range(-0.05, 0.05) * c.r, c.y + c.h, R.range(-0.05, 0.05) * c.r], ring = [];
@@ -1360,6 +1416,8 @@ function emitAll(geo, sk, d, uv) {
   for (const s of F.stalks) { if (s.link && s.order >= keepCards * 1.15 && s.order > 0.06) continue; if (!s.link && headHosts.has(s) && !shownOn.has(s)) continue; /* (a grass's own flower stalk goes with its heads: FLORA JOINS) */ emitTube(geo, s, 3, s.link && d <= 0.5 ? 0.5 : 1, recipe); }          // (a blossom spur is drawn whenever any card of its lump is)
   for (const b of F.blobs) { geo.tag = b.fruit ? 3 : 0; emitBlob(geo, b, leaf); } geo.tag = 0;          // (a palm's nuts are fruit, for a tint)
   for (const c of F.cones) emitCone(geo, c, leaf);
+  { const keepD = lerp(0.3, 1, smooth(0, 0.6, d)), growD = Math.min(1.45, Math.pow(keepD, -0.35));          // (moss mounds: fewer and wider as the detail drops; a cap on a stalk, never left out)
+    for (const dm of F.domes) { if (dm.thin && dm.order >= keepD) continue; emitDome(geo, dm.thin && growD > 1.01 ? { ...dm, r: dm.r * growD } : dm, d, leaf); } geo.bend = null; }
   const keepSh = smooth(0.15, 0.9, d);
   const cheekShare = smooth(0.4, 0.85, d);
   for (const s of F.shingles) { if (s.order >= keepSh) continue; emitShingle(geo, s, recipe, frac(s.tone * 5.3) < cheekShare); }
@@ -1924,7 +1982,7 @@ function detailFor(sk, target) {
 // star tiers (emitStars). Fronds become fewer, wider, unfolded fronds. A plant of stems only (a cactus) keeps its stems.
 // The bar for look and cost is the textured few-triangle trees of the game's maker's other projects: RMRF's leaf-card
 // tree and frond palm, and the star pine of his map pages.
-const mapForm = (sk) => { const F = sk.F; return F.sprays.length > 0 || F.centres.length > 0 || F.fronds.length > 0 || F.strands.length > 0 || F.crosses.length + F.leaves.length + F.fans.length + F.faces.length + F.flowers.length === 0 || !!(sk.recipe.map && sk.recipe.map.stems); };          // (map: { stems: true }: a plant of stems, as a cactus, keeps only them)
+const mapForm = (sk) => { const F = sk.F; return F.sprays.length > 0 || F.centres.length > 0 || F.fronds.length > 0 || F.strands.length > 0 || F.crosses.length + F.leaves.length + F.fans.length + F.faces.length + F.flowers.length + F.domes.length === 0 || !!(sk.recipe.map && sk.recipe.map.stems); };          // (map: { stems: true }: a plant of stems, as a cactus, keeps only them)
 // THE MAP FORM, NOTHING IN THE AIR (FLORA JOINS): the Map form draws a few big cards where the crown's leaf masses are and
 // only the trunk and great limbs; a card that then touches neither the wood nor a card that does (a light-green blob
 // above an apple's crown, a pink one over a magnolia's) is moved in toward the nearest one that holds until it overlaps
@@ -2168,7 +2226,7 @@ export function checkRecipe(recipe, cells = packCells().uv) {
     if (a.tube !== false) { if (!bark) bad.push('Axis "' + a.tag + '" has no bark.'); else try { barkIndex(bark); } catch (e) { bad.push(e.message + '.'); } }
     tags.add(a.tag);
   }
-  const TYPES = ['clumps', 'heart', 'tiers', 'brush', 'frond', 'leaves', 'fans', 'cross', 'face', 'flower', 'stars', 'blobs', 'cones', 'armour', 'pads', 'strands'];
+  const TYPES = ['clumps', 'heart', 'tiers', 'brush', 'frond', 'leaves', 'fans', 'cross', 'face', 'flower', 'stars', 'blobs', 'cones', 'armour', 'pads', 'strands', 'domes'];
   for (const [i, f] of (recipe.foliage || []).entries()) {
     if (!TYPES.includes(f.type)) { bad.push('Foliage ' + (i + 1) + ' has an unknown type "' + f.type + '".'); continue; }
     const used = [...(f.cells || []), f.cell, f.coreCell, f.back && f.back.cell, f.type === 'clumps' && f.backing !== false ? f.backCell || 'dense' : null, f.type === 'flower' ? f.petalCell || 'cone' : null, f.type === 'flower' ? f.discCell || 'head' : null].filter(Boolean);
@@ -2187,7 +2245,7 @@ export function cellsOf(recipe) {
   const sp = sproutOf(recipe); if (sp) out.add(sp.cell || 'sprouts'); if (sp && sp.cell) { out.add('pine'); out.add('shoots'); } if (seedLeafy(recipe)) out.add('sprouts');
   if ((recipe.foliage || []).some((f) => f.type === 'cross' && !f.on && (f.cells || []).some((c) => GRASS_CELLS.has(c)))) out.add('shoots');          // (a young grass's own green blades)          // (a woody seedling's first leaves)
   if (recipe.flowers) for (const c of FLOWER_CELLS) out.add(c);
-  if (recipe.flowers) for (const so of [].concat(recipe.flowers)) { const fl = so && so.flower ? flowerOf(so.flower) : null; if (fl && fl.card && HEADS3[fl.card.pic]) out.add('heads3'); }          // (FLORA SHRUBS: the third heads sheet only where a flower uses it, so no other plant's atlas grows)
+  if (recipe.flowers) for (const so of [].concat(recipe.flowers)) { const fl = so && so.flower ? flowerOf(so.flower) : null; if (fl && fl.card && HEADS3[fl.card.pic]) out.add('heads3'); if (fl && fl.card && HEADS4[fl.card.pic]) out.add('heads4'); }          // (FLORA SHRUBS: the third heads sheet only where a flower uses it, so no other plant's atlas grows)
   if (recipe.flowers && recipe.flowers.fruit && recipe.flowers.fruit.cell) out.add(recipe.flowers.fruit.cell);
   if (recipe.flowers) for (const so of [].concat(recipe.flowers)) if (so && so.cell) out.add(so.cell);          // (a blossom picture of its own: FLORA BROADLEAF 2)          // (a fruit's own picture: FLORA CONIFERS)          // (the flower socket's pictures)          // (the Map tier of a conifer in tiers)
   return [...out];

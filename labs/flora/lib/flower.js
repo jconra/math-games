@@ -32,7 +32,7 @@
 //            the head hangs over), flat }
 // Every petal bends along its length (its profile) and the broad ones are cupped across; a head has a bud, an open and a
 // faded form (stage 0..2), and behind it sepals or bracts, so its back reads as a flower too.
-import { HEADS2, HEADS3 } from './cells.js?v=29';
+import { HEADS2, HEADS3, HEADS4 } from './cells.js?v=29';
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -48,7 +48,8 @@ const PIC2 = { ruffle: [0, 0], spoon: [1, 0], lip: [2, 0], cupTop: [3, 0], roseT
 const picRect = (uv, name) => { const two = PIC2[name], rect = two ? uv.petals2 : uv.petals, [i, j] = two || PIC[name] || PIC.round, nx = two ? 4 : 3, w = (rect[2] - rect[0]) / nx, h = (rect[3] - rect[1]) / 2, m = 0.05; return [rect[0] + (i + m) * w, rect[1] + (j + m) * h, rect[0] + (i + 1 - m) * w, rect[1] + (j + 1 - m) * h]; };
 // whole heads from the side, seven columns to the 'heads' cell: [column, top, bottom] (shares of the cell's height)
 const HEADS = { thistle: [0, 0, 1], lupine: [1, 0, 1], brush: [2, 0, 1], bells: [3, 0, 1], umbel: [4, 0, 0.5], bell: [4, 0.5, 1], ball: [5, 0, 0.5], tuft: [6, 0, 0.5], bulb: [6, 0.5, 1] };
-const headRect = (uv, name) => { if (HEADS3[name]) { const [a, b, c, e] = HEADS3[name], r = uv.heads3; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA SHRUBS: the third sheet, `heads3`)
+const headRect = (uv, name) => { if (HEADS4[name]) { const [a, b, c, e] = HEADS4[name], r = uv.heads4; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA GROUND: the fourth sheet, `heads4`, on the atlas's second page)
+  if (HEADS3[name]) { const [a, b, c, e] = HEADS3[name], r = uv.heads3; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA SHRUBS: the third sheet, `heads3`)
   if (HEADS2[name]) { const [a, b, c, e] = HEADS2[name], r = uv.heads2; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA NEW 1: the second sheet of heads, `heads2`)
   const [i, t0, t1] = HEADS[name] || HEADS.ball, r = uv.heads, w = (r[2] - r[0]) / 7; return [r[0] + (i + 0.02) * w, lerp(r[1], r[3], t0 + 0.012), r[0] + (i + 0.98) * w, lerp(r[1], r[3], t1 - 0.012)]; };
 export const FLOWER_CELLS = ['petals', 'petals2', 'heads', 'head', 'bloom', 'blossom', 'corymb', 'heads2'];
@@ -593,6 +594,16 @@ export const FLOWERS = {
   // FLORA NEW 1 (each from its photographs, reference/flora-new1/<plant>/):
   // a cattail: the fat velvety brown female spike, a bare gap, the thin male spike above (cards at every tier); a green
   // sheathed spike in bud; over, it bursts into pale cottony fluff, wider and paler
+  // FLORA GROUND (each from its photographs, reference/flora/<plant>/):
+  // a pampas grass plume: a tall silky feather on a long bare stalk, creamy white, a little pink-tinged when new; in bud a
+  // narrow pale sheath; over, it goes a duller buff and thinner, and stays all winter
+  pampas: { label: 'Pampas grass', shape: 'cup', size: 0.05, cardBuds: true, card: { pic: 'plume', n: 3, w: 3.4, h: 11 }, seed: { kind: 'dry', a: '#a89a7a', b: '#d4c6a6', w: 1.15, h: 1.0 }, colours: { tip: '#ecdfc2', base: '#cdbd9a', back: '#a09068', sepal: '#8a9a62' }, carry: { how: 'single', nod: 0.12 } },
+  // a blue fescue's seed panicle: a slim spike of small spikelets on a thin stalk, blue-green at first, soon tan
+  fescue: { label: 'Blue fescue', shape: 'cup', size: 0.012, cardBuds: true, card: { pic: 'panicle', n: 2, w: 2.4, h: 9 }, seed: { kind: 'dry', a: '#a89060', b: '#d4c08e', w: 1.0, h: 1.0 }, colours: { tip: '#d0bc88', base: '#a8946a', back: '#8a8a62', sepal: '#8aa0a0' }, carry: { how: 'single', nod: 0.15 } },
+  // a clover head: a round ball of tiny pea florets, white (pink-tinged at the foot) or a red clover's pinkish red; the
+  // lowest florets turn down and brown as it ages
+  clover: { label: 'White clover', shape: 'cup', size: 0.017, card: { pic: 'cloverHead', n: 2, w: 2.0, h: 2.0, foot: 0.25 }, colours: { tip: '#f6f4ec', base: '#e6dcc8', back: '#8a7a5a', faded: '#8a6a4a' }, carry: { how: 'single', nod: 0.05 } },
+  cloverRed: { label: 'Red clover', shape: 'cup', size: 0.022, card: { pic: 'cloverHead', n: 2, w: 2.0, h: 2.1, foot: 0.25 }, colours: { tip: '#c25a92', base: '#963c72', back: '#6a5a3a', faded: '#7a4a3a' }, carry: { how: 'single', nod: 0.05 } },
   cattail: { label: 'Cattail', shape: 'cup', size: 0.03, cardBuds: true, card: { pic: 'cattail', n: 3, w: 2.9, h: 13 }, seed: { kind: 'dry', a: '#8a7656', b: '#cfc2a4', w: 2.1, h: 1.0 }, colours: { tip: '#6e4626', base: '#3a2212', back: '#a88e5a', sepal: '#5e7a36' }, carry: { how: 'single', nod: 0.02 } },
   // a dandelion: a flat-domed head of many yellow strap florets in rings, deeper in the middle, green bracts curled back
   // under it; over, the clock: a white ball of seed parachutes
@@ -661,6 +672,7 @@ export const FLOWERS = {
   lavender: { label: 'Lavender', shape: 'cup', size: 0.02, card: { pic: 'lupine', n: 2, w: 0.75, h: 4.4, foot: 0.02 }, colours: { tip: '#8a6ac8', base: '#5e4aa0', back: '#6a7a5a', faded: '#7a6a5a' }, carry: { how: 'single', nod: 0.04 } },
   heather: { label: 'Heather', shape: 'bell', size: 0.02, card: { pic: 'heathSpike', n: 2, w: 1.0, h: 4.0, foot: 0.02 }, colours: { tip: '#d896c8', base: '#b072a6', streak: '#9a6090', centre2: '#8a5a7a', back: '#4a5a32', faded: '#7a4a3a' }, carry: { how: 'single', nod: 0.08 } },
   gorse: { label: 'Gorse', shape: 'cup', size: 0.018, petals: 5, petal: 'round', centre: { kind: 'none' }, colours: { tip: '#f6d424', base: '#e0aa10', streak: '#c88a08', centre2: '#3a3a1e', back: '#4a5a2a' }, carry: { how: 'cluster', n: 6 } },
+  yew: { label: 'Yew', shape: 'cup', size: 0.004, petals: 4, petal: 'round', centre: { kind: 'none' }, colours: { tip: '#8a8a4e', base: '#6a6a3a', streak: '#5a5a32', centre2: '#4a5a32', back: '#2a3a22' }, carry: { how: 'cluster', n: 4 } },          // (FLORA GROUND: tiny, hardly seen; the red berry cups follow)
   holly: { label: 'Holly', shape: 'cup', size: 0.007, petals: 4, petal: 'round', centre: { kind: 'none' }, colours: { tip: '#f4f2e8', base: '#dcdcc8', streak: '#c8c8b0', centre2: '#5a6a3a', back: '#3a5a2a' }, carry: { how: 'cluster', n: 6 } },
   blueberry: { label: 'Blueberry', shape: 'bell', size: 0.009, deep: 1.3, petals: 5, colours: { tip: '#f6f2ea', base: '#e8d8d0', streak: '#d0b0b0', centre2: '#c8d0a0', back: '#5a7a40' }, carry: { how: 'cluster', n: 8 } },
   elderberry: { label: 'Elderberry', shape: 'ring', size: 0.006, petals: 5, colours: { tip: '#f4f0dc', base: '#e2dcbc', centre: '#d8c880', centre2: '#e8dca0', back: '#5a7a3a' }, carry: { how: 'cluster', n: 40 } },

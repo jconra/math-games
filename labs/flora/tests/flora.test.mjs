@@ -125,7 +125,7 @@ test('the atlas: packed from the pictures in use, every cell on a 64 line, none 
   assert.ok(few.width * few.height <= 2048 * 1024, `${few.width} x ${few.height}`);
   const half = packCells(undefined, 0.5); assert.deepEqual([half.width, half.height], [2048, 2048]);
   for (const r of RECIPES) for (const c of cellsOf(r)) assert.ok(CELLS[c], r.id + ' uses ' + c);
-  assert.equal(BARKS.length, 13); assert.ok(CELL_NAMES.length >= 30);          // (FLORA DESERT: three more cactus skins, pad, cholla and barrel, made it eleven; FLORA BROADLEAF 1's smooth bark twelve; FLORA BROADLEAF 2's gum bark thirteen)
+  assert.equal(BARKS.length, 15); assert.ok(CELL_NAMES.length >= 30);          // (FLORA GROUND's cap and moss made it fifteen; FLORA DESERT: three more cactus skins, pad, cholla and barrel, made it eleven; FLORA BROADLEAF 1's smooth bark twelve; FLORA BROADLEAF 2's gum bark thirteen)
 });
 
 test('the small copies keep thin shapes: thin needles stay about as solid as they were, where the ordinary way loses them', () => {
