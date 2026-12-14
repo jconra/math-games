@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=31';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=31';
+import { mulberry32 } from './rng.js?v=32';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=32';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -2022,7 +2022,7 @@ function ivyLeaf(g, cx, foot, S, low, tone = 1, five = true) {
   const rAt = (a) => { let r = body * (0.7 + 0.3 * Math.cos(a * 0.5)); for (const [la, ll, lw] of lobes) { const d = Math.abs(a - la); if (d < lw) r = Math.max(r, ll - (ll - body) * Math.pow(d / lw, 0.85)); } return r; };          // (each lobe a triangle from its point down to the blade's body: shallow notches between, as an ivy's, not a maple's)
   const outline = () => { g.beginPath(); const pts = []; for (let i = 0; i <= 140; i++) { const a = -2.6 + i / 140 * 5.2, r = rAt(a); pts.push([cx + Math.sin(a) * r * S, foot - S * 0.05 - Math.cos(a) * r * S]); }
     pts.push([cx + S * 0.08, foot + S * 0.02], [cx, foot - S * 0.06], [cx - S * 0.08, foot + S * 0.02]); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); g.closePath(); };
-  const gr = g.createRadialGradient(cx - S * 0.12, foot - S * 0.4, S * 0.05, cx, foot - S * 0.3, S * 0.95); gr.addColorStop(0, enc(0.6 * tone, 0.3)); gr.addColorStop(0.65, enc(0.46 * tone, 0.24)); gr.addColorStop(1, enc(0.56 * tone, 0.5));
+  const gr = g.createRadialGradient(cx - S * 0.12, foot - S * 0.4, S * 0.05, cx, foot - S * 0.3, S * 0.95); gr.addColorStop(0, enc(0.56 * tone, 0.26)); gr.addColorStop(0.65, enc(0.42 * tone, 0.2)); gr.addColorStop(1, enc(0.52 * tone, 0.42));
   g.fillStyle = gr; outline(); g.fill();
   if (low) return;
   g.save(); outline(); g.clip();

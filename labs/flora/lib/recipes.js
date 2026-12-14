@@ -123,7 +123,7 @@ export function ivyParts(o) {
     axes: [
       { tag: 'crown', len: 0.008, r0: 0.006, r1: 0.005, segs: 1, tube: false, strength: 0.5, wander: 0 },
       { tag: 'runner', n: o.n, ring: o.ring ?? 0.05, el: o.el, len: o.len, r0: o.r0 ?? 0.0028, r1: 0.0016, segs: 4, sides: 3, strength: o.strength ?? 0, pull: o.pull, wander: o.wander ?? 0.4, level: 1, keep: true, at: 0, full: 0.6, ground: o.ground },
-      { tag: 'branch', on: 'runner', n: [1.2, 2.4], place: 'random', t: [0.3, 0.8], spread: 0.9, lift: 0, len: [0.2, 0.35], lenOf: false, rOf: 0.75, r1: 0.0014, segs: 2, sides: 3, strength: 0, wander: 0.4, level: 2, ground: o.ground },
+      { tag: 'branch', on: 'runner', n: o.branches ?? [1.2, 2.4], place: 'random', t: [0.3, 0.8], spread: 0.9, lift: 0, len: [0.2, 0.35], lenOf: false, rOf: 0.75, r1: 0.0014, segs: 2, sides: 3, strength: 0, wander: 0.4, level: 2, ground: o.ground },
     ],
     foliage: [leaves('runner', o.tip ? Math.round(o.leaves * 0.72) : o.leaves, o.tip ? [0.04, 0.74] : [0.04, 1], o.size, { arrange: 'alternate', sizeRamp: [1, o.tip ? 0.8 : 0.6] }),
       ...(o.tip ? [leaves('runner', Math.round(o.leaves * 0.4), [0.74, 1], o.size.map((v) => v * 0.72), { arrange: 'alternate', sizeRamp: [1, 0.6], leaf: o.tip })] : []),
@@ -1301,14 +1301,14 @@ export const RECIPES = [
   // feather plumes rise from inside it on stalks standing only a little above, spread over the clump at different heights
   // and leaning outward; in winter the blades go part straw, the plumes still on (FLORA GROUND FIX: arching blades, `arch`)
   { id: 'pampas', label: 'Pampas grass', family: 'Grass and flowers', height: 3.0, floor: { leaves: 0.2, cards: 0.12 }, seedling: 0.12, vary: 0.15, noSeedLeaves: true,
-    wood: { bark: 'fibre', a: '#8a8a5a', b: '#c4bc8a' }, leaf: { a: '#2e5222', b: '#7aa04e', c: '#b8a878', autumn: { turn: 1, a: '#5a5a2e', b: '#b0a468' } },
+    wood: { bark: 'fibre', a: '#8a8a5a', b: '#c4bc8a' }, leaf: { a: '#2e5222', b: '#7aa04e', c: '#b8a878', autumn: { turn: 1.6, a: '#5a5a2e', b: '#b0a468' } },
     wind: { sway: 1, flutter: 0.55 }, light: { mix: 0.6, dark: 0.5 },
     axes: [
       { tag: 'crown', len: 0.012, r0: 0.3, r1: 0.28, segs: 1, tube: false, strength: 0.5, wander: 0 },
-      { tag: 'stalk', n: [16, 22], ring: 0.5, out: [0.25, 0.9], len: [1.2, 2.1], r0: 0.009, r1: 0.006, segs: 3, sides: 3, plain: true, strength: 0.3, wander: 0.03, level: 1, keep: true, at: 0.5, flare: 1 },
+      { tag: 'stalk', n: [16, 22], ring: 0.5, out: [0.25, 0.9], len: [1.4, 2.3], r0: 0.009, r1: 0.006, segs: 3, sides: 3, plain: true, strength: 0.3, wander: 0.03, level: 1, keep: true, at: 0.5, flare: 1 },
     ],
-    foliage: [{ type: 'leaves', on: 'crown', at: 0, full: 0.6, t: [0, 1], cells: ['pampas'], size: [2.8, 3.5], aspect: 0.2, el: [1.3, 1.57], arch: [1.1, 2.4], droop: 0, n: 110 },          // (the tall middle of the fountain)
-      { type: 'leaves', on: 'crown', n: 110, at: 0, full: 0.6, t: [0, 1], cells: ['pampas'], size: [2.6, 3.2], aspect: 0.2, el: [0.9, 1.3], arch: [2.9, 3.9], droop: 0 }],          // (its skirt: the outer blades curling over till their tips nearly reach the ground)
+    foliage: [{ type: 'leaves', on: 'crown', at: 0, full: 0.6, t: [0, 1], cells: ['pampas'], size: [2.8, 3.5], aspect: 0.2, el: [1.3, 1.57], arch: [1.1, 2.4], droop: 0, n: 96 },          // (the tall middle of the fountain)
+      { type: 'leaves', on: 'crown', n: 130, at: 0, full: 0.6, t: [0, 1], cells: ['pampas'], size: [2.6, 3.2], aspect: 0.14, el: [0.9, 1.3], arch: [2.9, 3.9], droop: 0 }],          // (its skirt: the outer blades curling over till their tips nearly reach the ground)
     flowers: { flower: 'pampas', on: ['stalk'], share: 1, from: 0.55, as: 'head' } },
   // BLUE FESCUE: a small neat round pincushion of fine steel-blue blades radiating from one point, and in summer a few
   // thin stalks above it with slim seed heads that soon go tan
@@ -1351,10 +1351,10 @@ export const RECIPES = [
     flowers: { flower: 'clover', on: ['stalk'], share: 1, from: 0.5, as: 'head' } },
   // IVY ON THE GROUND: a trailing carpet of dark glossy lobed leaves on thin runners. Its runners and leaves are `ivyParts`
   // (below), so a later climbing ivy can grow the same runners up a trunk or a wall (steep `el`, `pull` toward the surface)
-  { id: 'ivy', label: 'Ivy (on the ground)', family: 'Ground cover and mushrooms', height: 0.2, floor: { leaves: 0.12, cards: 0.12 }, seedling: 0.25, vary: 0.2, noSeedLeaves: true, quality: { potato: 160, normal: 400, gaming: 900 },
-    wood: { bark: 'fibre', a: '#4a3a26', b: '#76643e' }, leaf: { a: '#284a2e', b: '#5e8c50', c: '#6a5a3a', mute: 0 }, wind: { sway: 0.3, flutter: 0.5 }, light: { mix: 0.5, dark: 0.3 },
-    ...ivyParts({ n: [9, 11], len: [1.0, 1.5], el: [-0.02, 0.02], strength: 0.04, pull: 'down', wander: 0.25, leaves: 18, size: [0.11, 0.14], leafEl: [0.35, 0.75], droop: 0.32, crownEl: [0.1, 0.3], ground: true, rise: 1.5,
-      tip: { a: '#3e6a34', b: '#8ab868', c: '#6a5a3a', mute: 0 }, mat: { n: 46, ring: [0.1, 1.1], size: [0.4, 0.55], lift: [0.015, 0.075], tilt: [0.04, 0.26] } }) },
+  { id: 'ivy', label: 'Ivy (on the ground)', family: 'Ground cover and mushrooms', height: 0.2, floor: { leaves: 0.14, cards: 0.12 }, seedling: 0.25, vary: 0.2, noSeedLeaves: true, quality: { potato: 160, normal: 400, gaming: 900 },
+    wood: { bark: 'fibre', a: '#4a3a26', b: '#76643e' }, leaf: { a: '#24442a', b: '#56824a', c: '#6a5a3a', mute: 0 }, wind: { sway: 0.3, flutter: 0.5 }, light: { mix: 0.5, dark: 0.3 },
+    ...ivyParts({ n: [9, 11], len: [1.3, 1.9], el: [-0.02, 0.02], strength: 0.04, pull: 'down', wander: 0.25, leaves: 18, branches: [0.8, 1.6], size: [0.11, 0.14], leafEl: [0.5, 0.9], droop: 0.12, crownEl: [0.1, 0.3], ground: true, rise: 2.5,
+      tip: { a: '#34603a', b: '#72a05c', c: '#6a5a3a', mute: 0 }, mat: { n: 53, ring: [0.1, 1.4], size: [0.45, 0.62], lift: [0.03, 0.12], tilt: [0.06, 0.32] } }) },
   // MUSHROOMS: a few kinds, each a small group on its own stalks (solid caps turned on a lathe, gills under them); a young
   // one a closed button, opening as it grows
   // the fly agaric: a red cap flecked with white warts on a white stalk swollen at its foot; a round red button when young
