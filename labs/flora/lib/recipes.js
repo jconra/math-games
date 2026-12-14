@@ -107,7 +107,7 @@ const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees
 
 // a flowering plant out of flower, for the copies of a field that are not (`bloomShare`): no flowers, and no stalks that
 // only carry them (`bloomAxes`: a yucca's tall stalk goes with its bells), nor the leaves on those stalks
-import { vineRecipes } from './vines.js?v=44';
+import { vineRecipes } from './vines.js?v=45';
 export function outOfBloom(r) {
   const gone = new Set(r.bloomAxes || []), keep = (on) => !(typeof on === 'string' ? gone.has(on) : Array.isArray(on) && on.length && on.every((o) => gone.has(typeof o === 'string' ? o : o.tag)));
   return { ...r, flowers: null, ...(r.axes ? { axes: r.axes.filter((a) => !gone.has(a.tag) && !gone.has(a.on)) } : {}), foliage: (r.foliage || []).filter((f) => keep(f.on)) };          // (a plant of crossed cards alone has no axes: a grass tuft, wheat: FLORA CROPS)
@@ -731,28 +731,31 @@ export const RECIPES = [
     sprout: { col: 5, len: 0.05 }, seedLeaf: 0.5,          // (weeps: its strands hang to the ground, so its lowest leaves are the ends of its longest chains and swing the most)
     crown: { c: [0, 6.6, 0], r: [8.4, 5.4, 8.4], outer: 0.7 },
     wood: { bark: 'oak', a: '#4a443c', b: '#8e8476' },
-    leaf: { a: '#44642a', b: '#b6c47a', c: L(0.11, 0.09, 0.04, 2.2), mute: 0, autumn: { a: '#8a7a2a', b: '#d0c058' } },          // (FLORA WILLOW 2: a little greyer and less yellow, the silvery grey-green of the summer photographs: their foliage measured hue 81, saturation 0.33 to 0.43 against ours 70 to 73 and 0.46 to 0.52)
+    leaf: { a: '#486830', b: '#bac882', c: L(0.11, 0.09, 0.04, 2.2), mute: 0, autumn: { a: '#8a7a2a', b: '#d0c058' } },          // (FLORA WILLOW 2: a little greyer and less yellow, the silvery grey-green of the summer photographs: their foliage measured hue 81, saturation 0.33 to 0.43 against ours 70 to 73 and 0.46 to 0.52)
     light: { dark: 1 },
     wind: { sway: 1, flutter: 0, beat: 1.25 },          // (no leaf flutters on its own: the strands swing, about once in five seconds, as long pendulums do)
     axes: [
       { tag: 'trunk', len: 3.2, r0: 0.55, r1: 0.34, flare: 1.8, flareH: 2.4, segs: 4, strength: 0.3, wander: 0.08, lean: [0.1, 0.22], young: 0.5 },
-      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.05, 0.2], len: 6.4, r0: 0.27, r1: 0.06, segs: 6, strength: 0.2, wander: 0.16, level: 1, keep: true, at: 0, bend: 0.03 },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.05, 0.2], len: 5.8, r0: 0.27, r1: 0.06, segs: 6, strength: 0.2, wander: 0.16, level: 1, keep: true, at: 0, bend: 0.03 },
       // (FLORA WILLOW 2: the great limbs, many, all round and up the stem, each rising and bowing over in one smooth arc:
       // grown in many short pieces and drawn, at the cheaper tiers, in fewer pieces set where each bends most
       // (`bendPlace`), so no limb is a coat-hanger of straight pieces; the low ones long and spreading, the higher ones
       // shorter and steeper, so their ends make one dome. Many scaffold limbs arching all round and up the stem is TreeGen
       // Studio's willow's way (ThreeJSTreeGen, MIT); none of its code is copied here. They sway, slowly, and the curtain
       // rides on them)
-      { tag: 'limb', on: 'leader', n: 14, even: true, t: [0.0, 0.78], el: [0.7, 0.9], elRamp: [0, 0.42], len: [9.0, 10.2], lenRamp: [1, 0.5], r0: 0.19, r1: 0.032, segs: 8, allSegs: 0.5, strength: 0.06, sag: [0.5, 0.66], wander: 0.06, level: 1, at: 0.04, full: 0.5, min: 2, keep: true, bend: 0.3, sway: 3, together: 0.2, sides: 4, bendPlace: true, wood: { a2: '#5c5638', b2: '#98906a', blend: [6.2, 9.6] } },          // (their thin high ends a paler olive-grey, as young willow wood is, so seen from above they sit in the leaves and are not dark ribs laid over them)
+      { tag: 'limb', on: 'leader', n: 14, even: true, t: [0.0, 0.84], el: [0.7, 0.9], elRamp: [0, 0.42], len: [9.0, 10.2], lenRamp: [1, 0.5], r0: 0.17, r1: 0.026, segs: 8, allSegs: 0.5, strength: 0.06, sag: [0.5, 0.66], wander: 0.06, level: 1, at: 0.1, full: 0.5, min: 2, keep: true, bend: 0.3, sway: 3, together: 0.2, sides: 4, bendPlace: true, wood: { a2: '#5c5638', b2: '#98906a', blend: [4.8, 8.6] } },          // (their thin high ends a paler olive-grey, as young willow wood is, so seen from above they sit in the leaves and are not dark ribs laid over them)
       // (twigs off them that reach out and arch over, so their strands hang over the limbs too; a young yellow-olive, not
       // bark-grey, so in summer they hide among the leaves; FLORA WILLOW 2: out and a little down, never up above the crown
       // as bare wires)
       { tag: 'sub', on: 'limb', n: 4, even: true, t: [0.34, 1.0], spread: 1.0, lift: -0.15, len: [1.6, 2.8], rOf: 0.5, r1: 0.012, segs: 1, strength: 0.05, wander: 0.2, level: 2, at: 0.15, together: 0.15, sides: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
-      { tag: 'sub', on: 'leader', n: 3, even: true, t: [0.7, 1.0], spread: 1.3, lift: 0.1, len: [1.6, 2.6], rOf: 0.55, r1: 0.012, segs: 1, strength: 0.05, wander: 0.2, level: 2, together: 0.15, sides: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
+      { tag: 'sub', on: 'leader', n: 3, even: true, t: [0.8, 1.0], spread: 1.3, lift: -0.2, len: [1.4, 2.2], rOf: 0.55, r1: 0.012, segs: 1, strength: 0.05, wander: 0.2, level: 2, together: 0.15, sides: 3, wood: { bark: 'fibre', a: '#5a5228', b: '#9a9058' } },
       // (the strands: out a little from their twig, then hanging, long and thin; drawn as the picture of the strand with its
-      // leaves, hung row by row down the strand's own line; from the twigs and from along the limbs themselves)
-      { tag: 'drip', on: 'sub', n: 7, t: [0.1, 1.08], spread: 0.3, lift: 0, pull: 'down', strength: 0.9, len: [1.6, 6.6], clear: 0.9, r0: 0.007, r1: 0.003, segs: 6, wander: 0.03, level: 3, at: 0.15, full: 0.6, hang: true, tube: false, bend: 0.8, swing: 3.2 },
-      { tag: 'drip', on: 'limb', n: 8, t: [0.15, 1.04], spread: 0.3, lift: 0, pull: 'down', strength: 0.85, len: [1.8, 6.6], clear: 0.9, r0: 0.008, r1: 0.003, segs: 6, wander: 0.03, level: 3, at: 0.02, full: 0.45, min: 2, hang: true, tube: false, bend: 0.8, swing: 3.2 },
+      // leaves, hung row by row down the strand's own line; from the twigs and from along the limbs themselves; FLORA WILLOW
+      // 2: each first rises a little off the top of its limb and arches over it, so the curtain hides its limb, as a real
+      // willow's shoots do, and lengths from short to near the ground, so the hem is ragged and light comes through; none
+      // on the limbs of a seedling, whose own first leaves are on its stem)
+      { tag: 'drip', on: 'sub', n: 7, t: [0.1, 1.08], spread: 0.3, lift: 0.3, pull: 'down', strength: 0.9, len: [1.6, 6.6], clear: 0.9, r0: 0.007, r1: 0.003, segs: 6, wander: 0.03, level: 3, at: 0.15, full: 0.6, hang: true, tube: false, bend: 0.8, swing: 3.2 },
+      { tag: 'drip', on: 'limb', n: 8, t: [0.15, 1.04], spread: 0.3, lift: 0.55, pull: 'down', strength: 0.85, len: [1.8, 6.6], clear: 0.9, r0: 0.008, r1: 0.003, segs: 6, wander: 0.03, level: 3, at: 0.1, full: 0.45, min: 2, hang: true, tube: false, bend: 0.8, swing: 3.2 },
     ],
     foliage: [{ type: 'strands', on: 'drip', cell: 'willow', width: [0.85, 1.25], turn: 0.5 }] },
   // PLAINS COTTONWOOD: a huge spreading tree of river bottoms: a massive grey trunk deeply furrowed, forking low into a few
