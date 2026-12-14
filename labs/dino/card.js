@@ -73,14 +73,14 @@ export function showCard(cardEl, c, ui) {
   if (!place.length) place.push(c.grow < 1 ? 'Young, on its own' : q.kindHolds || c.sex ? 'Not in any male\'s ground' : 'Its kind holds no ground (its Territory is too low): it lives with the herd');
   const calls = (q.calledAgo >= 0 ? ' It last called ' + (q.calledAgo < 1 ? Math.round(q.calledAgo * 24) + ' hours' : q.calledAgo.toFixed(1) + ' days') + ' ago.' : '') + (q.contestAgo >= 0 && q.contestAgo < 5 ? ' It was in a contest ' + (q.contestAgo < 1 ? Math.round(q.contestAgo * 24) + ' hours' : q.contestAgo.toFixed(1) + ' days') + ' ago.' : '');
   const grpEl = el('div', 'cw-note'); grpEl.title = 'Who it lives with. Grown males whose Territory is above 0.3 hold grounds; the females that mate with one settle in his ground. In a kind that hunts, the young stay with their mother till nearly grown; the young males then leave, and males without ground pair up.';
-  grpEl.textContent = 'Group: ' + place.join('; ') + '.' + calls; cardEl.append(grpEl);
+  grpEl.textContent = 'Group: ' + place.join('; ') + '.' + calls; if (!c.sea) cardEl.append(grpEl);   // (round twelve: the sea's kinds hold no grounds)
   if (go.length) cardEl.append(row(...go.map(([t, id]) => chip(t, 'Watch it instead.', () => ui.watch(id)))));
   if (c.group) { const gp = c.group, kind = SPECIES[gp.k], word = groupWord(gp.k), lead = gp.lead === c.id;
     const hEl = el('div', 'cw-note'); hEl.title = 'A herd or pack is three or more of a kind within reach of one another (or of one another\'s neighbours), as last seen. It is named after its longest-lived member.';
     hEl.textContent = (lead ? 'It leads ' : 'It is in ') + nameOf(gp.lead) + '\'s ' + word + ': ' + gp.n + ' ' + kind.name.toLowerCase() + 's, ' + gp.young + ' of them young.'; cardEl.append(hEl);
     if (!lead) cardEl.append(row(chip('Its ' + word + '\'s leader', 'Watch ' + nameOf(gp.lead) + ' instead.', () => ui.watch(gp.lead)))); }
   cardEl.append(storyOf(c, storyOpen));
-  if (sp.meat && c.hunt) {
+  if (sp.meat && c.hunt && !c.sea) {
     const hu = c.hunt, hEl = el('div', 'cw-note'); hEl.title = 'Every hunter keeps a tally of how its trips to carcasses paid: the food it got against the walk (1 = each filled half its hunger or more after the walk). With "A hunter learns from carcasses" on, the worse they pay, the more it hunts instead. With "Hunger drives the hunt" on, the hungrier it is the readier it is to hunt and the more it risks. Both are in the Costs window, Hunting and fighting.';
     hEl.textContent = 'Hunting: its carcass trips have paid ' + Math.round(hu.pay * 100) + ' of 100 lately' + (hu.trips ? ' (' + hu.trips + ' trip' + (hu.trips === 1 ? '' : 's') + ')' : ' (no trips yet)') + (hu.onTrip ? '; it is on a trip to a carcass now' : '') + (hu.learn > 0 ? '' : ' (it does not lean on it: the rule is off)')
       + '. ' + (hu.hunger > 0 ? (hu.k > 0.02 ? 'Hunger is driving it at ' + Math.round(hu.k * 100) + ' of 100: it settles for slimmer chances, risks more and chases longer' : 'Hunger is not driving it: it is fed enough to rest or scavenge') : 'Hunger driving the hunt is off')

@@ -781,6 +781,16 @@ test('round twelve: whom a sea hunter may take: the mosasaur any other swimmer u
   assert.ok(!canTake(mosa, { k: k('turtle'), m: 6000, grow: 1, health: 1, alive: true }), 'nothing over half its weight');
   assert.ok(!canTake(ples, { ...ples, k: k('turtle'), grow: 0.1, m: 1 }), 'the plesiosaur hunts no swimmer');
   assert.ok(!canTake(mosa, { ...mosa, grow: 0.2, m: 500, alive: true }), 'never its own kind');
+  // (the giant turtle's shell: a grown one, whole, is too hard; its young, or a hurt or failing one, is not)
+  const tg = genesOf(SPECIES[k('turtle')]), turt = { k: k('turtle'), g: tg, m: 2200, grow: 1, health: 1, failing: 0, alive: true };
+  assert.ok(tg[G.armour] >= 0.8, 'the turtle is in a shell');
+  assert.ok(!canTake({ ...mosa, m: 10000 }, turt), 'a whole grown turtle is too hard for the mosasaur');
+  assert.ok(canTake(mosa, { ...turt, grow: 0.2, m: 100 }), 'its young is not'); assert.ok(canTake(mosa, { ...turt, health: 0.4 }), 'nor a hurt one');
+});
+test('round twelve: the giant turtle\'s own usual family, and every land kind still by the weight rule', async () => {
+  const { DEFAULTS } = await import('../settings.js?v=12');
+  assert.equal(DEFAULTS.species.turtle.n, 10);
+  for (const sp of SPECIES) if (!sp.sea) assert.equal(DEFAULTS.species[sp.id].n, 0, sp.id);
 });
 test('round twelve: the sea runs the same stepped every tick or skipped through, and a swimmer\'s depth goes to the page', { skip: !LSEA && 'no land file here' }, () => {
   const a = makeSim({ seed: 21 }, { land: LSEA }), b = makeSim({ seed: 21 }, { land: LSEA }), end = a.tick + 1500;

@@ -14,7 +14,9 @@ export const DEFAULTS = {
   world: { land: 'dino-island-seed7', scale: 0.3, smallLand: 0, w: 160, h: 100, river: true, fords: 2, lakes: 6, ponds: 16, plants: 1, growth: 1, waterBoost: 1, seasons: 0, dryGrowth: 0.3, rainMove: 0.5, forest: 0.5, bankDiff: 1, tall: false },
   // which species a run starts with, and how many of each on the standard map (a bigger map starts with more)
   // (the real-time lab: n 0 is a family of each by the family rule (costs.js familyOf, by adult weight); a number set here comes first)
-  species: Object.fromEntries(SPECIES.map((s) => [s.id, { on: !!s.on, n: 0 }])),
+  // (round twelve: a kind may carry its own usual family, `family` in species.js: the giant turtle, a plant and jellyfish eater
+  // as heavy as the shark, would otherwise be given the hunters' small family by the weight rule)
+  species: Object.fromEntries(SPECIES.map((s) => [s.id, { on: !!s.on, n: s.family || 0 }])),
   genetics: { spread: SPREAD, mutation: 0.03, lookMutation: 1.5, splitDistance: 0.06, minGroup: 12 },
   // the known steadiers, each a switch or a slider (the plants and the seasons are with the land, above)
   balance: { refuges: true, fullRest: true, herds: true, scent: true, wetFood: true, crossing: 0.02 },

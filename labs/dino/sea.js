@@ -11,7 +11,7 @@ import * as THREE from 'three';
 // the water's colours (sRGB): near the surface, and deep down; how many metres of water take half the light (from above the
 // light crosses the water twice, down to the animal and back up; under the surface the fog does the distance)
 export const WATER = { shallow: 0x2f8ea3, deep: 0x05202b };
-export const FADE_ABOVE = 7, FADE_UNDER = 28;
+export const FADE_ABOVE = 9, FADE_UNDER = 28;
 // (how far the camera sees under water, by quality)
 export const SEE = { potato: 45, normal: 70, gaming: 90 };
 
@@ -38,6 +38,7 @@ export function makeSeaLook({ scene, sky, land, sea, tier = 'normal' }) {
     // (the water's colour where the camera is: lighter near the top, darker down, dimmer at night)
     col.copy(shallow).lerp(deep, Math.min(1, Math.max(0, d) / 60)).multiplyScalar(0.25 + 0.75 * lightK);
     U.uDeep.value.copy(deep).multiplyScalar(0.3 + 0.7 * lightK);
+    if (land.abyss) land.abyss.material.color.copy(U.uDeep.value);
     if (under) {
       U.uFade.value = FADE_UNDER;
       fog.color.copy(col); fog.near = 1; fog.far = see * (0.55 + 0.45 * Math.min(1, lightK + 0.3));

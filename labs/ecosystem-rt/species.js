@@ -20,6 +20,8 @@
 //   starts with that share of half of this, and the balancing hands measure "few" against it
 //   (the real-time lab: how many of each kind a run starts with is its family, by its adult weight: costs.js familyOf. The game's
 //   maker: "My list of family sizes was just examples. Big dinos get smaller families, smaller dinos get more.")
+//   family: (round twelve) a usual family of its own, in place of the weight rule's (the lab's "Starts with" shows it):
+//   only the giant turtle has one, a plant and jellyfish eater kept as many as a mid-size plant eater, not as few as a hunter
 //   front, frontArc: (the real-time lab, his armour rule) the share of a blow on its guarded front arc that it stops, and
 //   how wide that arc is in degrees: the three-horn's frill and horns (the dome-head's dome is in the cost table)
 import { NT, NG, G } from './traits.js?v=12';
@@ -199,7 +201,7 @@ SPECIES.push(
     eats: { fish: 1 }, stretch: {}, weapon: 'teeth',
     swim: { cruise: 1.5, burst: 4, turn: 40, dive: 600, band: [2, 20], young: 1, born: 22, live: true, takes: 'none' },
     look: [.90, .20, .20, .30, .55, .45, .20], shape: { legs: 4, body: 0.3 } },
-  { id: 'turtle', name: 'Giant turtle', like: 'a giant sea turtle, Archelon', on: true, sea: true, start: 5, meat: false,
+  { id: 'turtle', name: 'Giant turtle', like: 'a giant sea turtle, Archelon', on: true, sea: true, start: 5, family: 10, meat: false,
     way: 'Slow and armoured: jellyfish in open water and the plants and shellfish of the shallow sea floor; comes up to breathe.',
     real: 'Archelon', forms: [['Archelon', 1]], g: like('clubtail', { armour: 0.9, care: 0, clutch: 0.9, herding: 0.2, speed: 0.2 }),
     eats: {}, stretch: {}, seaEats: { jelly: 1, weed: 0.7 }, weapon: 'beak',

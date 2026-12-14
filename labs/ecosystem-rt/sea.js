@@ -71,7 +71,7 @@ export function makeSea(sim, land) {
     if (sand) beach.push(c); }
   const S = { animals: [], carcasses: [], nests: [], rng: makeRng(Math.imul(sim.seed | 0, 2246822519) + 99991), nextId: SEA_ID0, due: 0,
     W, H, N, d20, weedCap, weed, jellyCap, jelly, beach, floorAt, fc, fn, mid: new Map(), n: new Int32Array(SPECIES.length), few: new Float32Array(SPECIES.length),
-    room: new Float32Array(SPECIES.length).fill(1e9), noAir: 0, beached: 0, kinds: [] };
+    room: new Float32Array(SPECIES.length).fill(1e9), fewSex: new Float32Array(SPECIES.length * 2), noAir: 0, beached: 0, kinds: [] };
   for (let k = 0; k < SPECIES.length; k++) if (SPECIES[k].sea) S.kinds.push(k);
   // (each kind on, one family: a grown female and male in their prime and the rest of any age, in water of their own depth)
   for (const k of S.kinds) {
@@ -121,7 +121,8 @@ export function fitSwimmer(sim, a, genes = false) {
   if (genes) { fitGenes(sim, a); a.hatch = sw.born; }
   fitMass(sim, a);
   const L0 = realLen(sp.real), f = Math.sqrt(Math.max(0.05, Math.min(1, a.len / L0)));
-  const age = (sim.tick - a.born) / a.lifeSteps, old = 1 - T.oldAge * (age > 0.75 ? Math.min(1, (age - 0.75) / 0.25) : 0), fail = 1 - T.oldFailBy * failOf(sim, a);
+  a.failing = failOf(sim, a);
+  const age = (sim.tick - a.born) / a.lifeSteps, old = 1 - T.oldAge * (age > 0.75 ? Math.min(1, (age - 0.75) / 0.25) : 0), fail = 1 - T.oldFailBy * a.failing;
   a.walk = sw.cruise * (0.45 + 0.55 * f) * Math.max(0.5, old); a.vtop = Math.max(a.walk * 1.4, sw.burst * f * old * fail);
   a.turnR = sw.turn * Math.PI / 180 * (1.6 - 0.6 * f);
   a.bodyD = (SIZES[sp.real] ? SIZES[sp.real].depth : 0.1 * L0) * a.len / L0;
@@ -158,10 +159,14 @@ function seaDay(sim, S) {
   const T = sim.T, n = S.n.fill(0), F = new Int32Array(SPECIES.length), M = new Int32Array(SPECIES.length), mid = new Map(), tk = sim.tick;
   for (const a of S.animals) { if (!a.alive) continue; n[a.k]++; const old = T.crowdOld > 0 && a.grow >= 1 && tk - a.born > 0.75 * a.lifeSteps; if (!old) { if (a.sex) F[a.k]++; else M[a.k]++; }
     if (a.grow >= 1) { let m = mid.get(a.k); if (!m) mid.set(a.k, m = [0, 0, 0]); m[0] += a.x; m[1] += a.y; m[2]++; } }
-  for (const q of S.nests) if (q.alive) { F[q.k] += q.n / 2; M[q.k] += q.n / 2; }
+  const nF = new Int32Array(SPECIES.length), nM = new Int32Array(SPECIES.length);
+  for (const a of S.animals) if (a.alive) { if (a.sex) nF[a.k]++; else nM[a.k]++; }
+  for (const q of S.nests) if (q.alive) for (let i = 0; i < q.n; i++) { if (q.sexes[i]) F[q.k]++; else M[q.k]++; }
   for (const k of S.kinds) {
     const u = usualOf(sim, k), most = u * (1 + 1 / Math.max(0.01, T.handCrowd));
     S.few[k] = Math.max(0, 1 - n[k] / u);
+    // ("Fewer of one sex, less death", as on land: the last of a sex counts as all but gone)
+    S.fewSex[k * 2] = Math.max(0, 1 - (nM[k] - 1) / (u / 2)); S.fewSex[k * 2 + 1] = Math.max(0, 1 - (nF[k] - 1) / (u / 2));
     S.room[k] = !(T.handCrowd > 0) ? 1e9 : T.crowdSex > 0 ? Math.max(0, Math.floor(most / 2 - F[k])) + Math.max(0, Math.floor(most / 2 - M[k])) : Math.max(0, Math.floor(most - F[k] - M[k]));
     S.roomF = S.roomF || new Float32Array(SPECIES.length); S.roomM = S.roomM || new Float32Array(SPECIES.length);
     S.roomF[k] = Math.max(0, Math.floor(most / 2 - F[k])); S.roomM[k] = Math.max(0, Math.floor(most / 2 - M[k]));
@@ -282,10 +287,13 @@ function threat(S, a) {
   return best;
 }
 // (whom a hunter may take: the mosasaur any swimmer of another kind up to half its weight; the shark only the young, the hurt
-// and the very old of the others, up to half its weight; the others none)
+// and the very old of the others, up to half its weight; the others none. A grown swimmer in a shell (armour gene SHELL or
+// more: the giant turtle) is too hard for either while it is whole: only its young, or a hurt or very old one)
+const SHELL = 0.8;
+const weak = (b) => b.grow < 1 || b.health < 0.6 || b.failing > 0;
 export function canTake(h, b) {
   const tk = SPECIES[h.k].swim.takes; if (tk === 'none' || b.k === h.k || !b.alive || b.m > h.m * 0.5) return false;
-  if (tk === 'weak') return b.grow < 1 || b.health < 0.6 || b.failing > 0;
+  if (tk === 'weak' || (b.g && b.g[G.armour] >= SHELL)) return weak(b);
   return true;
 }
 // THE EASIER MEAL: what each food near it would bring in a second, all told (getting there, catching it, eating it), and its chance
@@ -503,7 +511,7 @@ function young(sim, S, a) {
   const sw = SPECIES[a.k].swim;
   if (!sw.live) { a.gravid = 0; a.laying = true; a.layAt = null; a.thinkAt = sim.tick; return; }
   a.gravid = 0; const kids = brood(sim, S, a); if (!kids) return;
-  for (let i = 0; i < kids.n; i++) { const b = baby(sim, S, a, kids, i, a.x + (S.rng.next() - 0.5) * a.len, a.y + (S.rng.next() - 0.5) * a.len, a.z); if (a.careSteps > TPD) { b.momRef = a; a.dependents++; } }
+  for (let i = 0; i < kids.n; i++) { const b = baby(sim, S, a, kids, i, a.x + (S.rng.next() - 0.5) * a.len, a.y + (S.rng.next() - 0.5) * a.len, a.z, a.x, a.y); if (a.careSteps > TPD) { b.momRef = a; a.dependents++; } }
   sim.lines[a.lin].hatched += kids.n; sim.tally[a.k].hatched += kids.n; a.kids += kids.n; tell(sim, a, EV.HATCHED, kids.n);
 }
 // (how many: her kind's number, cut to the room her kind has (each sex its own half), paid for from her reserves)
@@ -518,7 +526,9 @@ function brood(sim, S, a) {
   sim.lines[a.lin].eggs += n; sim.tally[a.k].eggs += n; sim.tally[a.k].clutches++;
   return { n, sexes, momG: a.g, dadG: mate ? mate.g : a.g, momId: a.id, dadId: mate ? mate.id : 0, gen: a.gen + 1, form: a.form, mother: a };
 }
-function baby(sim, S, mom, kids, i, x, y, z) {
+function baby(sim, S, mom, kids, i, x, y, z, sx, sy) {
+  // (born or hatched where the water is deep enough for it; else at the safe spot given, its mother's or its nest's)
+  if (S.floorAt(x, y) < 1.2) { x = sx; y = sy; }
   const G2 = sim.S.genetics, b = makeSwimmer(sim, S, mom ? mom.k : kids.k, mom ? mom.lin : kids.lin, inherit(kids.momG, kids.dadG, S.rng, G2.mutation, G2.lookMutation), x, y, z, 0);
   b.sex = kids.sexes[i]; b.form = kids.form | 0; b.gen = kids.gen; b.mom = kids.momId; b.dad = kids.dadId; b.mother = kids.mother; b.lastBred = -1e9; b.bornX = x; b.bornY = y;
   tell(sim, b, EV.BORN, 0, 0, kids.momId); S.animals.push(b); S.due = Math.min(S.due, b.next); return b;
@@ -537,7 +547,7 @@ function hatchSea(sim, S) {
     if (tick >= q.lossAt) { q.lossAt += Math.round(TPY / 20); const p = T.nestLoss / 20; let left = 0; for (let i = 0; i < q.n; i++) if (S.rng.next() >= p) { q.sexes[left] = q.sexes[i]; left++; } q.n = left; }
     if (q.n < 1) { q.alive = false; continue; }
     if (tick >= q.hatchAt) { const mom = q.mother && q.mother.alive ? q.mother : null;
-      for (let i = 0; i < q.n; i++) baby(sim, S, mom, q, i, q.x + (S.rng.next() - 0.5) * 10, q.y + (S.rng.next() - 0.5) * 10, 0.5);
+      for (let i = 0; i < q.n; i++) baby(sim, S, mom, q, i, q.x + (S.rng.next() - 0.5) * 10, q.y + (S.rng.next() - 0.5) * 10, 0.5, q.x, q.y);
       sim.lines[q.lin].hatched += q.n; sim.tally[q.k].hatched += q.n; if (mom) { mom.kids += q.n; tell(sim, mom, EV.HATCHED, q.n); } q.alive = false; } }
   S.nests = S.nests.filter((q) => q.alive);
 }
@@ -547,7 +557,8 @@ export function seaDie(sim, S, a, cause) {
   if (!a.alive) return null;
   const T = sim.T;
   // ("Fewer means less death", as on land, with the sea's own dice: a kind below its family is spared some of its deaths)
-  if (cause !== REMOVED && T.handDeath > 0 && S.few[a.k] > 0 && S.rng.next() < Math.min(0.95, T.handDeath * S.few[a.k])) {
+  const fewK = T.handDeathSex > 0 ? Math.max(S.few[a.k], T.handDeathSex * S.fewSex[a.k * 2 + a.sex]) : S.few[a.k];
+  if (cause !== REMOVED && T.handDeath > 0 && fewK > 0 && S.rng.next() < Math.min(0.95, T.handDeath * fewK)) {
     if (a.health < 0.3) a.health = 0.3; if (a.energy < 0.3 * a.eMax) a.energy = 0.3 * a.eMax; a.bleed = 0;
     for (const h of S.animals) if (h.target === a) { h.target = null; h.state = WANDER; h.thinkAt = sim.tick; }
     sim.tally[a.k].spared[cause]++; tell(sim, a, EV.SPARED, cause); return null;

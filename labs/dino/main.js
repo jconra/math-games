@@ -592,4 +592,6 @@ window.DINO = {
   frameTimes(n = 120) { return new Promise((res) => { const out = []; let p = performance.now(); const f = (t) => { out.push(t - p); p = t; if (out.length < n) requestAnimationFrame(f); else res(out); }; requestAnimationFrame(f); }); },
   bench: (n, ms) => new Promise((res) => { benchDone = (m) => { benchDone = null; res(m); }; post({ type: 'bench', n, ms }); }),
   lookFrom: (p, t) => C.lookFrom(p, t), ground,
+  // (round twelve: for the sea's films)
+  seabed, kindOf: (k) => (SPECIES[k] ? SPECIES[k].id : ''), lenOf: (id) => { for (const d of drawn) if (d.id === id) return d.len; return 0; }, seaLook, swimmers,
 };

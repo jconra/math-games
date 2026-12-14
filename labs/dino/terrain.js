@@ -6,8 +6,11 @@ import * as THREE from 'three';
 import { CHUNK, chunkArrays, waterArrays, forestCount, looks } from './land.js';
 
 // (round twelve: the sea floor's colour fades to the deep water's, by half every FLOOR_FADE metres of water over it (linear
-// colour); the sea sheet is never more solid than SEA_MOST, so what swims just under it shows through)
-const DEEP = [0.0017, 0.0144, 0.0242], FLOOR_FADE = 14, SEA_MOST = 0.66;
+// colour); over water shallower than CLEAR_TO metres the sea sheet is no more solid than SEA_MOST, so near the shore what
+// swims under it shows through; over deeper water no more solid than DEEP_MOST, so a swimmer just under the surface shows
+// there too, faintly. Pieces of sea floor deeper than HIDE_UNDER are drawn only when the camera is under the water; from
+// above, one plain sheet of the deep water's colour lies ABYSS metres down instead, out to the horizon (sea.js colours it))
+const DEEP = [0.0017, 0.0144, 0.0242], FLOOR_FADE = 14, SEA_MOST = 0.58, DEEP_MOST = 0.82, CLEAR_TO = 30, HIDE_UNDER = 60, ABYSS = 45;
 // the steps by distance (m from the eye to the piece's nearest point), for each quality
 const STEPS = { potato: [[220, 2], [700, 4], [1e9, 8]], normal: [[260, 1], [700, 2], [1600, 4], [1e9, 8]], gaming: [[420, 1], [1000, 2], [2200, 4], [1e9, 8]] };
 
@@ -37,7 +40,10 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true } = {}) {
   function update(eye) {
     let made = 0, tris = 0;
     const want = pieces.map((p) => { v.set(...p.centre); const d = Math.max(0, Math.hypot(v.x - eye.x, v.z - eye.z) - p.radius * 0.75); let s = 8; for (const [dd, st] of steps) if (d < dd) { s = st; break; } return [d, p, s]; }).sort((a, b) => a[0] - b[0]);
+    const above = eye.y > L.sea; abyss.visible = above;
     for (const [, p, s] of want) {
+      if (above && p.hi < L.sea - HIDE_UNDER) { if (p.mesh) p.mesh.visible = false; continue; }
+      if (p.mesh) p.mesh.visible = true;
       let st = s;
       if (!p.made.has(s)) { if (made < budget || !p.mesh) { made++; } else st = p.step || 8; }
       if (st !== p.step || !p.mesh) { const m = meshOf(p, st); if (p.mesh) group.remove(p.mesh); group.add(m); p.mesh = m; p.step = st; }
@@ -55,17 +61,19 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true } = {}) {
   for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
     const v = b * N + a, x = xs[a], z = xs[b], inside = Math.abs(x) <= L.world / 2 && Math.abs(z) <= L.world / 2;
     const d = inside ? L.sea - L.heightAt(Math.max(-L.world / 2 + 1, Math.min(L.world / 2 - 1, x)), Math.max(-L.world / 2 + 1, Math.min(L.world / 2 - 1, z))) : 1e9;
-    sp[v * 3] = x; sp[v * 3 + 1] = L.sea; sp[v * 3 + 2] = z; sc[v * 4] = sc[v * 4 + 1] = sc[v * 4 + 2] = 1; sc[v * 4 + 3] = Math.max(0.45, Math.min(SEA_MOST, 0.45 + d / 22));
+    sp[v * 3] = x; sp[v * 3 + 1] = L.sea; sp[v * 3 + 2] = z; sc[v * 4] = sc[v * 4 + 1] = sc[v * 4 + 2] = 1; sc[v * 4 + 3] = d < CLEAR_TO ? 0.45 + (SEA_MOST - 0.45) * d / CLEAR_TO : Math.min(DEEP_MOST, SEA_MOST + (DEEP_MOST - SEA_MOST) * (d - CLEAR_TO) / CLEAR_TO);
   }
   for (let b = 0; b < N - 1; b++) for (let a = 0; a < N - 1; a++) { const v = b * N + a; si.push(v, v + N, v + 1, v + 1, v + N, v + N + 1); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 4)); sg.setIndex(si); sg.computeVertexNormals();
   const seaMat = new THREE.MeshPhongMaterial({ color: 0x1f5a74, specular: 0x6d8a99, shininess: 60, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const sea = new THREE.Mesh(sg, seaMat); sea.renderOrder = 1; sea.receiveShadow = false; sea.frustumCulled = false; scene.add(sea);
+  const abyss = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x05202b }));
+  abyss.position.y = L.sea - ABYSS; abyss.frustumCulled = false; scene.add(abyss);
   const w = waterArrays(L), wg = new THREE.BufferGeometry();
   wg.setAttribute('position', new THREE.BufferAttribute(w.pos, 3)); wg.setIndex(new THREE.BufferAttribute(w.index, 1)); wg.computeVertexNormals();
   const fresh = new THREE.Mesh(wg, new THREE.MeshPhongMaterial({ color: 0x2f6a72, specular: 0x8aa0a0, shininess: 80, transparent: true, opacity: 0.82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   fresh.position.y = 0.15; fresh.renderOrder = 1; scene.add(fresh);
-  return { update, group, sea, fresh, pieces, setTier(t) { steps = STEPS[t] || STEPS.normal; }, setShadows(on) { for (const p of pieces) for (const m of p.made.values()) m.receiveShadow = on; } };
+  return { update, group, sea, abyss, fresh, pieces, setTier(t) { steps = STEPS[t] || STEPS.normal; }, setShadows(on) { for (const p of pieces) for (const m of p.made.values()) m.receiveShadow = on; } };
 }
 // the ground's height under a point (the sea's level over the sea), for the camera and the animals
 // (for the camera: over a river or a lake, its water's surface)

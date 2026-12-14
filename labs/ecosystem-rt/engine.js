@@ -75,8 +75,9 @@ export function makeEngine(post, { budget = 14 } = {}) {
     for (let i = 0; i < newCalls; i++) { const c = sim.calls[sim.calls.length - newCalls + i], o = i * 5; calls[o] = c.x; calls[o + 1] = c.y; calls[o + 2] = c.k; calls[o + 3] = c.why; calls[o + 4] = c.r; }
     callSent = sim.callN;
     // (round twelve: the sea's bodies, sinking or on the sea floor [x, y, depth, kg of meat left, kg it started with, species])
-    const SC = sim.sea ? sim.sea.carcasses : [], seaDead = new Float32Array(SC.length * 6);
-    for (let i = 0; i < SC.length; i++) { const c = SC[i], o = i * 6; seaDead[o] = c.x; seaDead[o + 1] = c.y; seaDead[o + 2] = c.z; seaDead[o + 3] = c.meat; seaDead[o + 4] = c.kg0; seaDead[o + 5] = c.k; }
+    const SC = sim.sea ? sim.sea.carcasses : [], seaDead = new Float32Array(SC.length * 7);
+    // (seven numbers each: x, y, depth, the floor's depth there, meat left, its weight when it died, its kind)
+    for (let i = 0; i < SC.length; i++) { const c = SC[i], o = i * 7; seaDead[o] = c.x; seaDead[o + 1] = c.y; seaDead[o + 2] = c.z; seaDead[o + 3] = c.floor; seaDead[o + 4] = c.meat; seaDead[o + 5] = c.kg0; seaDead[o + 6] = c.k; }
     // (the animal being watched: everything its card shows, a few times a second)
     let card = null; if (watch && now() - lastCard > 120) { card = cardOf(watch); lastCard = now(); }
     post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length + (sim.sea ? sim.sea.animals.length : 0), buf, dead, seaDead, nests, news, card, tps: speed * BASE, grounds, calls, behind: acc }, [buf.buffer, dead.buffer, seaDead.buffer, nests.buffer, grounds.buffer, calls.buffer]);
