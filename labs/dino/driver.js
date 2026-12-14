@@ -26,10 +26,10 @@
 
 // the Real-time Ecosystem Lab's states (labs/ecosystem-rt/animals.js; a test checks these match its DOING list)
 export const ST = { IDLE: 0, WANDER: 1, GRAZE: 2, TO_WATER: 3, DRINK: 4, REST: 5, FLEE: 6, STALK: 7, CHASE: 8, FIGHT: 9, FEED: 10, COURT: 11, FOLLOW: 12, HERD: 13, GUARD: 14,
-  TO_FOOD: 15, CROSS: 16, SEEK: 17, RIVAL: 18, FISHING: 19, SHOW: 20, BOUT: 21, CALLING: 22 };
+  TO_FOOD: 15, CROSS: 16, SEEK: 17, RIVAL: 18, FISHING: 19, SHOW: 20, BOUT: 21, CALLING: 22, BREATHE: 23 };
 // what each state looks like (its "mood"): what it plays standing still, and how it travels when it moves
 export const MOOD = ['idle', 'idle', 'graze', 'idle', 'drink', 'rest', 'flee', 'stalk', 'chase', 'fight', 'feed', 'idle', 'idle', 'idle', 'guard',
-  'idle', 'idle', 'idle', 'show', 'fish', 'show', 'fight', 'call'];
+  'idle', 'idle', 'idle', 'show', 'fish', 'show', 'fight', 'call', 'breathe'];
 
 // standing still in a mood: each clip [weight, fewest loops, most loops]. A one-off clip (ONCE) plays once through.
 export const CYCLES = {
@@ -50,6 +50,8 @@ export const CYCLES = {
   // (round eleven, a flyer on the ground: perched, looking about; in the air: mostly gliding, a few beats now and then)
   perch: { Perch: [3, 1, 2], Idle: [2, 1, 2] },
   air: { Glide: [3, 1, 2], Fly: [1.2, 3, 8] },
+  // (round twelve: a swimmer at the top for air plays Surface (stepSwim); a land animal is never in this state)
+  breathe: { Idle: [1, 1, 2] },
 };
 // the clips that play once through and are then followed by the next pick (the rest loop)
 export const ONCE = new Set(['LookAround', 'Scratch', 'Shake', 'RubLeft', 'RubRight', 'Threat', 'Roar', 'Startle', 'Hurt', 'LieDown', 'Death', 'TakeOff', 'Land']);
@@ -111,6 +113,30 @@ export const cruiseOf = (id) => 14 + 22 * hash01(id, 4242, 7);   // m: its own h
 export const skimOf = (id) => 2.2 + 2 * hash01(id, 4243, 7);     // m: its height skimming the water when it fishes
 export const RING = 7, RING_V = 6;        // m round, m/s along: its circle as it fishes
 export const FAST_FOR = 0.25, SLOW_FOR = 1.5;   // s: fast this long and it takes off; slow this long in the air and it comes down
+
+// THE SWIMMERS (round twelve): the sea's four kinds have their own clips (Swim, SwimFast, Glide, TurnLeft, TurnRight, Idle,
+// Bite, Hit, Die, Surface, Dive). Moving, the clip is by its speed (Swim or SwimFast, by the clips' own speeds at its size,
+// played so its strokes keep pace with the water) and by its turn: turning faster than TURN_ON it plays TurnLeft or TurnRight
+// (the body curves into the turn) until it is turning slower than TURN_OFF; now and then, cruising, it coasts a while (Glide).
+// Slower than SWIM_STILL it hangs in the water (Idle: a shark's Idle is a slow swim, as a shark must keep moving). Up at the
+// top for air (`surf`) a reptile plays Surface; leaving the top, or heading steeply down faster than 0.3 m/s (`dive`), it
+// plays Dive once (no oftener than DIVE_GAP: a turtle grazing up and down near the top would otherwise dive all the time). Struck, it plays Hit once; biting (a kill, a meal of fish or the sea floor's
+// food), Bite once now and then.
+//   in the list: { swim: true, v, turn (radians a second, left +), surf, dive, hit, bite }
+export const TURN_ON = 0.11, TURN_OFF = 0.05, SWIM_STILL = 0.12, DIVE_GAP = 20;
+export const GLIDE_EVERY = [10, 26], GLIDE_FOR = [2.5, 6];   // s: a cruising swimmer coasts this often, for this long
+export const BITE_EVERY = { feed: [1.8, 4], fish: [3, 9], graze: [3, 9] };   // s: between bites as it eats
+export function swimClip(d, a) {
+  const sp = d.sp, s = a.s, was = d.cur ? d.cur.clip : '';
+  if (a.surf && sp.Surface) return 'Surface';
+  if (a.v < SWIM_STILL) return sp.Idle ? 'Idle' : 'Glide';
+  const sw = sp.Swim && sp.Swim[1] ? sp.Swim[1] * s : 1, fast = sp.SwimFast && sp.SwimFast[1] ? sp.SwimFast[1] * s : sw * 2.5, mid = Math.sqrt(sw * fast);
+  if (was === 'SwimFast' ? a.v > mid * 0.85 : a.v > mid * 1.1) return 'SwimFast';
+  const turning = was === 'TurnLeft' || was === 'TurnRight' ? Math.abs(a.turn) > TURN_OFF : Math.abs(a.turn) > TURN_ON;
+  if (turning && sp.TurnLeft && sp.TurnRight) return a.turn > 0 ? 'TurnLeft' : 'TurnRight';
+  if (d.gliding > 0 && sp.Glide && a.v < sw * 1.3) return 'Glide';
+  return 'Swim';
+}
 
 // ONE ANIMAL
 function makeDriver(id, model, sp) {
@@ -220,6 +246,30 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
     if (a.v >= STILL) { if (!c || c.clip !== 'Walk') start(d, d.sp.Walk ? 'Walk' : 'Idle', nb, { loops: 1 }); d.cur.ts = travelScale(d.cur.clip, Math.max(a.v, STILL), d.sp, a.s); if (d.cur.ran >= d.cur.end) d.cur.end = d.cur.ran + d.cur.dur; return; }
     if (!c || c.clip === 'Walk' || c.clip === 'Land' || c.ran >= c.end) pickPerch(d, nb);
   }
+  // A SWIMMER'S STEP
+  function stepSwim(d, a, dt, nb) {
+    d.seen = frame; d.mood = MOOD[a.state] || 'idle';
+    const c = d.cur, sp = d.sp;
+    // (its glides: a timer of its own)
+    if (d.gliding > 0) d.gliding -= dt; else { d.glideIn = (d.glideIn ?? GLIDE_EVERY[0] + (GLIDE_EVERY[1] - GLIDE_EVERY[0]) * d.rnd()) - dt; if (d.glideIn <= 0) { d.glideIn = undefined; d.gliding = GLIDE_FOR[0] + (GLIDE_FOR[1] - GLIDE_FOR[0]) * d.rnd(); } }
+    // (struck: Hit once, at once; biting: Bite once, unless it is in the middle of one)
+    const hit = !!a.hit && !d.wasHit; d.wasHit = !!a.hit;
+    if (hit && sp.Hit) { start(d, 'Hit', nb, { once: true, at: 0, fade: 0.1 }); return; }
+    const eatEvery = BITE_EVERY[d.mood];
+    if (eatEvery && !a.surf) { d.biteIn = (d.biteIn ?? eatEvery[0] + (eatEvery[1] - eatEvery[0]) * d.rnd()) - dt; }
+    const bite = (!!a.bite && !d.wasBite) || (eatEvery && d.biteIn <= 0); d.wasBite = !!a.bite;
+    if (bite && sp.Bite && !(c && !c.loop && c.ran < c.end)) { d.biteIn = undefined; start(d, 'Bite', nb, { once: true, at: 0, fade: 0.15 }); return; }
+    // (going down: off the top, or a steep dive begun)
+    const dive = (d.wasSurf && !a.surf) || (!!a.dive && !d.wasDive); d.wasSurf = !!a.surf; d.wasDive = !!a.dive; d.sinceDive = (d.sinceDive ?? DIVE_GAP) + dt;
+    if (dive && sp.Dive && d.sinceDive >= DIVE_GAP && !(c && !c.loop && c.ran < c.end)) { d.sinceDive = 0; start(d, 'Dive', nb, { once: true, at: 0, fade: 0.5 }); return; }
+    // (a one-off runs to its end; then the swimming clip for its speed and turn, held at least a moment so it never flickers)
+    if (c && !c.loop && c.ran < c.end) return;
+    const w = swimClip(d, a);
+    if (!c || !c.loop || (c.clip !== w && (c.ran > 0.6 || w === 'SwimFast' || w === 'Surface' || c.clip === 'Surface'))) start(d, w, nb, { loops: 99, fade: w === 'Surface' || (c && c.clip === 'Surface') ? 0.8 : 0.25 + 0.2 * d.rnd() });
+    const k = d.cur, own = sp[k.clip];
+    k.ts = (k.clip === 'Swim' || k.clip === 'SwimFast' || k.clip === 'TurnLeft' || k.clip === 'TurnRight') && own && own[1] > 0 ? Math.max(0.5, Math.min(2.2, Math.max(a.v, SWIM_STILL) / (own[1] * a.s))) : 1;
+    if (k.ran >= k.end) k.end = k.ran + k.dur * 99;
+  }
   function pickAir(d, nb) { const w = CYCLES.air, clip = pickFrom(w, d.sp, d.rnd(), d.cur ? d.cur.clip : ''), t = w[clip] || [1, 1, 1]; start(d, clip, nb, { loops: t[1] + (t[2] - t[1]) * d.rnd() }); }
   function pickPerch(d, nb) { const w = CYCLES.perch, clip = pickFrom(w, d.sp, d.rnd(), d.cur && d.cur.clip !== 'Land' ? d.cur.clip : ''), t = w[clip] || [1, 1, 1]; start(d, clip, nb, { loops: t[1] + (t[2] - t[1]) * d.rnd() }); }
   // (would this change begin lying down, or getting up, within a few frames of a neighbour doing the same?)
@@ -283,7 +333,7 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const g = grid.get(a.kind + ':' + (cx + i) + ':' + (cz + j)); if (g) for (const [o, b] of g) if (o !== d && (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= nn) nb.push(o); }
       near2.push([d, nb]);
     }
-    for (let i = 0; i < mine.length; i++) (mine[i][1].fly ? stepFly : stepOne)(mine[i][0], mine[i][1], dt, near2[i][1]);
+    for (let i = 0; i < mine.length; i++) (mine[i][1].swim ? stepSwim : mine[i][1].fly ? stepFly : stepOne)(mine[i][0], mine[i][1], dt, near2[i][1]);
     const nudge = spread(mine, near2);
     // (on through time: each its own speed, the push apart, and the fade from the clip before)
     out.clear();

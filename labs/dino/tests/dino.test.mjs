@@ -8,10 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { makeCrowd, ST, MOOD, CYCLES, ONCE, TRAVEL, GAP, travelClip, travelScale, phaseGap, ownSpeed, pickFrom, cruiseOf } from '../driver.js';
 import { pickTiers, pxOf, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from '../lod.js';
 import { chunkArrays, waterArrays, treesNear, grassSpots, forestCount, looks, CHUNK } from '../land.js';
-import { MODELS, modelFor, drawScale, allModelNames, FLYERS, RIGS_AS_THEY_WERE } from '../models.js';
+import { MODELS, modelFor, drawScale, allModelNames, FLYERS, SWIMMERS, RIGS_AS_THEY_WERE } from '../models.js';
 import { SIZES } from '../../dino-models/sizes.js?v=1';
-import { DOING } from '../../ecosystem-rt/animals.js?v=11';
-import { SPECIES } from '../../ecosystem-rt/species.js?v=11';
+import { DOING } from '../../ecosystem-rt/animals.js?v=12';
+import { SPECIES } from '../../ecosystem-rt/species.js?v=12';
 import { loadLand } from '../../ecosystem-rt/island.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -22,7 +22,7 @@ const FPS = 30, DT = 1 / FPS;
 // ---------- the driver ----------
 test('the driver knows every state of the Real-time lab, by the same numbers', () => {
   assert.equal(MOOD.length, DOING.length);
-  assert.equal(ST.CALLING, DOING.length - 1);
+  assert.equal(ST.BREATHE, DOING.length - 1); assert.equal(DOING[ST.BREATHE], 'breathing at the surface');
   assert.equal(DOING[ST.DRINK], 'drinking'); assert.equal(DOING[ST.REST], 'resting'); assert.equal(DOING[ST.STALK], 'stalking'); assert.equal(DOING[ST.CHASE], 'chasing'); assert.equal(DOING[ST.FIGHT], 'fighting'); assert.equal(DOING[ST.CALLING], 'calling');
   for (const m of MOOD) assert.ok(CYCLES[m], 'a cycle for ' + m);
 });
@@ -34,7 +34,7 @@ test('every kind has a grown and a baby model for each of its species, and every
     for (const [form] of sp.forms) { assert.ok(F[form], sp.id + ': ' + form + ' has models'); assert.ok(SIZES[form], form + ' in sizes.js'); }
     for (const m of Object.values(F)) for (const f of [m.grown, m.baby]) {
       assert.ok(fs.existsSync(here('../models/' + f + '.glb')), f + '.glb'); assert.ok(CLIPS[f], f + ' in clips.json'); assert.ok(CLIPS[f].m && CLIPS[f].m.len > 0, f + ' has its measures');
-      const need = FLYERS.has(f) ? ['Idle', 'Walk', 'Fly', 'Glide', 'TakeOff', 'Land', 'Perch'] : ['Idle', 'Walk', 'Run', 'Eat', 'Drink', 'Sleep', 'LookAround', 'Sniff', 'LieDown', 'Attack', 'Roar'];
+      const need = SWIMMERS.has(f) ? ['Idle', 'Swim', 'SwimFast', 'Glide', 'TurnLeft', 'TurnRight', 'Bite', 'Hit', 'Die'] : FLYERS.has(f) ? ['Idle', 'Walk', 'Fly', 'Glide', 'TakeOff', 'Land', 'Perch'] : ['Idle', 'Walk', 'Run', 'Eat', 'Drink', 'Sleep', 'LookAround', 'Sniff', 'LieDown', 'Attack', 'Roar'];
       for (const c of need) assert.ok(CLIPS[f].clips[c], f + ' has ' + c);
     }
   }
@@ -55,6 +55,7 @@ test('real sizes: each species drawn as tall as the real animal (hips and head, 
     if (r.span) { const g = MODELS[kind][form].grown; assert.ok(Math.abs(meas(g).span * drawScale(kind, form, g, 1, meas) / r.span - 1) < 0.02, form + ' span'); continue; }
     if (r.hip) assert.ok(Math.abs(d.hip / r.hip - 1) < 0.34, form + ' hips ' + d.hip.toFixed(2) + ' against ' + r.hip);
     if (r.head && form !== 'Diplodocus') assert.ok(Math.abs(d.head / r.head - 1) < 0.34, form + ' head ' + d.head.toFixed(2) + ' against ' + r.head);
+    if (r.depth) { const g = MODELS[kind][form].grown, s = drawScale(kind, form, g, 1, meas); assert.ok(Math.abs(Math.sqrt(meas(g).len * s / r.len * meas(g).depth * s / r.depth) - 1) < 0.02, form + ' length and depth'); continue; }
     if (!r.hip && !r.head) assert.ok(Math.abs(d.len / r.len - 1) < 0.02, form + ' length');
   }
   // the order he would check by eye: a T. rex's hips over a Spinosaurus's, a Brachiosaurus's head the highest, a Compsognathus small
@@ -248,4 +249,30 @@ test('a flyer takes off when it travels, flies and glides at its own height, com
   seen.clear(); at(0.6, 6); assert.equal(alt, 0); assert.ok(seen.has('Walk'), 'walks: ' + [...seen.keys()]);
   // two flyers never cruise at one height (each its own)
   assert.ok(Math.abs(cruiseOf(1) - cruiseOf(2)) > 0.01);
+});
+
+// ---- round twelve: the swimmers ----
+test('round twelve: a swimmer\'s clip is by its speed and its turn, it comes up with Surface, bites and is struck once, and never in step', () => {
+  const info = (m) => CLIPS[m].clips, crowd = makeCrowd({ info });
+  const one = (o) => ({ id: 1, kind: 'mosasaur', model: 'Mosasaurus', state: 1, v: 1, x: 0, z: 0, s: 7.6, swim: true, turn: 0, surf: false, hit: false, bite: false, ...o });
+  const run = (o, secs = 2) => { let p = null; for (let i = 0; i < secs * 30; i++) p = crowd.step(1 / 30, [one(o)]).get(1); return p.a.clip; };
+  const sw = CLIPS.Mosasaurus.clips.Swim[1] * 7.6, fast = CLIPS.Mosasaurus.clips.SwimFast[1] * 7.6;
+  assert.equal(run({ v: sw }), 'Swim'); assert.equal(run({ v: fast * 1.1 }), 'SwimFast'); assert.equal(run({ v: 0.02 }), 'Idle');
+  assert.equal(run({ v: sw, turn: 0.3 }), 'TurnLeft'); assert.equal(run({ v: sw, turn: -0.3 }), 'TurnRight');
+  assert.equal(run({ state: 23, v: 0.3, surf: true }), 'Surface');
+  // (off the top it dives: Dive once, then back to swimming; a steep dive begun plays it too, but not again within DIVE_GAP)
+  assert.equal(crowd.step(1 / 30, [one({ v: sw })]).get(1).a.clip, 'Dive', 'leaving the top: Dive');
+  assert.ok(['Swim', 'Glide'].includes(run({ v: sw }, 21)), 'then it swims on (or coasts)');
+  assert.equal(crowd.step(1 / 30, [one({ v: sw, dive: true })]).get(1).a.clip, 'Dive', 'a steep dive begun: Dive');
+  run({ v: sw }, 4); assert.notEqual(crowd.step(1 / 30, [one({ v: sw, dive: true })]).get(1).a.clip, 'Dive', 'not again so soon');
+  crowd.step(1 / 30, [one({ v: sw })]); assert.equal(crowd.step(1 / 30, [one({ v: sw, hit: true })]).get(1).a.clip, 'Hit', 'struck: Hit at once');
+  run({ v: sw, hit: true }, 3); assert.notEqual(run({ v: sw, hit: true }, 1), 'Hit', 'once, not again while the mark stays');
+  let bit = 0; for (let i = 0; i < 30 * 30; i++) if (crowd.step(1 / 30, [one({ state: 19, v: sw * 0.5 })]).get(1).a.clip === 'Bite') bit++;
+  assert.ok(bit > 0 && bit < 30 * 30 * 0.6, 'fishing, it bites now and then (' + bit + ' frames of 900)');
+  // a shark's Idle is a slow swim; it has no Surface clip, so it never plays one
+  assert.ok(!CLIPS.Cretoxyrhina.clips.Surface && CLIPS.Cretoxyrhina.clips.Idle[1] > 0);
+  // a family swimming together: never two on the same frame of the same clip
+  const c2 = makeCrowd({ info }), fam = Array.from({ length: 6 }, (_, i) => ({ id: 100 + i, kind: 'plesio', model: 'Plesiosaur', state: 1, v: 1, x: i * 3, z: 0, s: 2.6, swim: true, turn: 0 }));
+  let same = 0; for (let f = 0; f < 300; f++) { const P = c2.step(1 / 30, fam), ps = fam.map((a) => P.get(a.id)); for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) if (ps[i].a.clip === ps[j].a.clip && Math.abs(ps[i].a.t - ps[j].a.t) < 1 / 30) same++; }
+  assert.equal(same, 0, 'never in step');
 });

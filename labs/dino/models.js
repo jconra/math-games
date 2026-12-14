@@ -27,11 +27,19 @@ export const MODELS = {
     Carnotaurus: { grown: 'Carnotaurus', baby: 'TrexBaby' }, Ceratosaurus: { grown: 'Ceratosaurus', baby: 'TrexBaby' } },
   flyer: { Pteranodon: { grown: 'Pteranodon2', baby: 'Pteranodon2' } },
   mammal: { Mammal: { grown: 'Mammal', baby: 'Mammal' } },
+  // (round twelve, the sea: his four swimmers (rigs/dino-swim, the Models Lab's packed copies); no baby models, so a young one
+  // is the grown model drawn small)
+  mosasaur: { Mosasaurus: { grown: 'Mosasaurus', baby: 'Mosasaurus' } },
+  plesio: { Plesiosaurus: { grown: 'Plesiosaur', baby: 'Plesiosaur' } },
+  turtle: { Archelon: { grown: 'Archelon', baby: 'Archelon' } },
+  shark: { Cretoxyrhina: { grown: 'Cretoxyrhina', baby: 'Cretoxyrhina' } },
 };
 // the models of round one, kept as his rigs were (the rest are the Models Lab's packed copies)
 export const RIGS_AS_THEY_WERE = ['Ankylosaurus', 'AnkylosaurusBaby', 'Deinonychus', 'Gallimimus', 'GallimimusBaby', 'Pachycephalosaurus', 'PachycephalosaurusBaby', 'Parasaurolophus', 'ParasaurolophusBaby', 'Stegosaurus', 'StegosaurusBaby', 'TrexBaby', 'Triceratops', 'TriceratopsBaby', 'Tyrannosaurus-Smart', 'VelociraptorBaby'];
 // the flying models: drawn in the air when they travel, on the ground when they stand (driver.js flyer mode)
 export const FLYERS = new Set(['Pteranodon2']);
+// the swimming models: drawn in the sea at their depth, with their own clips (driver.js stepSwim)
+export const SWIMMERS = new Set(['Mosasaurus', 'Plesiosaur', 'Archelon', 'Cretoxyrhina']);
 // the size the real-size table measures each flyer by
 const HOW = { Pteranodon2: 'span' };
 
@@ -64,4 +72,5 @@ export function drawScale(kind, form, model, share, meas) {
 }
 // each kind's colour for dots, rings and the charts' legend (picked to tell apart on green ground)
 export const KIND_COLOUR = { runner: '#e8d27a', horned: '#8fd06a', raptor: '#ff8a4a', tyrant: '#ff3b30', duckbill: '#6fc0ff', domehead: '#c79bff', clubtail: '#d9d9d9', plateback: '#ffb36b',
-  longneck: '#ffffff', scavenger: '#bfa', eggthief: '#fc8', fisher: '#4ff', midhunter: '#f6a', flyer: '#aaf', mammal: '#a86' };
+  longneck: '#ffffff', scavenger: '#bfa', eggthief: '#fc8', fisher: '#4ff', midhunter: '#f6a', flyer: '#aaf', mammal: '#a86',
+  mosasaur: '#3b7dff', plesio: '#7fe0c8', turtle: '#b7e05a', shark: '#c0c8d8' };

@@ -32,6 +32,18 @@ export const WEIGHTS = {
   Allosaurus: { kg: 1800, src: 'kept: en Allosaurus, 1.7-2.3 t' },
   Pteranodon: { kg: 30, src: 'kept: the lab\'s 30 kg (published estimates for a 5-6 m span run about 20-50 kg)' },
   Mammal: { kg: 0.3, src: 'kept: the lab\'s small night mammal, mouse- to rat-sized' },
+  // (round twelve, the sea's four kinds, for the lengths the size table picked: Mosasaurus 11 m, Plesiosaurus 3.2, Archelon 4.0, Cretoxyrhina 6)
+  Mosasaurus: { kg: 10000, src: 'en Mosasaurus: M. hoffmannii about 11 m and 10 t (Fanti et al. 2014)' },
+  Plesiosaurus: { kg: 350, src: 'worked out: no weight is published; its broad flat body (about 1.5 m of trunk, 0.9 m wide, 0.4 m deep) with neck, tail and flippers, at the density of water' },
+  Archelon: { kg: 2200, src: 'en Archelon: "weighed around 2.2-3.2 t" (Black Hills Institute); the low end, as the table\'s 4.0 m is the middle of its lengths' },
+  Cretoxyrhina: { kg: 2100, src: 'worked out from en Cretoxyrhina: Shimada 2008, 3,400 kg for a 7 m animal, by the cube of the length to the table\'s 6 m' },
+};
+// (round twelve: where the sea kinds' swimming numbers in species.js come from)
+export const SWIM = {
+  Mosasaurus: 'cruising 1.2 m/s: worked out. Massare 1988 (Paleobiology 14) put the sustained speeds of the sea reptiles at 1.8-2.7 m/s, "probably too high by as much as a factor of two", mosasaurs the slowest; flat out 7 m/s, worked out: a long-bodied ambush hunter built to accelerate (Massare 1994; en Mosasaurus: Lingham-Soliar 1995). Between breaths 15 minutes: worked out, as large crocodiles today. Live young (fossil mothers with young inside): 4 a litter, 160 kg each, worked out',
+  Plesiosaurus: 'cruising 1.5 m/s, a little faster than mosasaurs (Massare 1988, halved as above); flat out 4 m/s, worked out. Between breaths 10 minutes, worked out. Live young: en Plesiosaurus "gave live birth"; one big young at a time, as the Polycotylus mother (O\'Keefe & Chiappe 2011), about 40% of her length: 22 kg',
+  Archelon: 'cruising 0.7 m/s and flat out 2.5 m/s, as today\'s leatherback; en Archelon: "probably could not have sustained high speeds" (Wieland 1906). Between breaths 10 minutes, worked out from sea turtles today. Eggs: "several dozens", 80 here, about 50 g each as a leatherback\'s hatchling',
+  Cretoxyrhina: 'cruising 12 km/h (3.3 m/s) and bursts of about 70 km/h (19 m/s): Ferron 2017, en Cretoxyrhina. Live young (ovoviviparous, as mackerel sharks today): 2-9 a litter in such sharks, 6 here; 16.3 kg at birth (Shimada 2008)',
 };
 export const weightOf = (name) => WEIGHTS[name].kg;
 

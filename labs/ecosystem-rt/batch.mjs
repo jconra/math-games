@@ -10,38 +10,39 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from './sim.js?v=11';
-import { TPY } from './world.js?v=11';
-import { setPath } from './settings.js?v=11';
-import { SPECIES } from './species.js?v=11';
-import { CAUSES } from './behaviour.js?v=11';
-import { logCsv } from './runlog.js?v=11';
-import { loadLand } from './island.js?v=11';
-import { settingsWith } from './settings.js?v=11';
+import { makeSim } from './sim.js?v=12';
+import { TPY } from './world.js?v=12';
+import { setPath } from './settings.js?v=12';
+import { SPECIES } from './species.js?v=12';
+import { CAUSES } from './behaviour.js?v=12';
+import { logCsv } from './runlog.js?v=12';
+import { loadLand } from './island.js?v=12';
+import { settingsWith } from './settings.js?v=12';
 
 // ---- one run: what is alive at each mark, how wide each species swung, what they died of ----
 // (the real-time lab: `land`, the island's land file read once by each worker (island.js))
 export function runOne(over, years, marks, land = null) {
   const sim = makeSim(over, { land }), starters = sim.lines.map((l) => l.id), n0 = starters.length, t0 = Date.now();
   const rootOf = (l) => { while (sim.lines[l].parent >= 0) l = sim.lines[l].parent; return l; };
-  const alive = () => { const a = new Array(n0).fill(0); for (const x of sim.animals) a[rootOf(x.lin)]++; for (const nest of sim.nests) if (nest.alive && nest.n > 0) a[rootOf(nest.lin)] += 0.001; return a; };
+  const alive = () => { const a = new Array(n0).fill(0); for (const x of sim.animals) a[rootOf(x.lin)]++; if (sim.sea) { for (const x of sim.sea.animals) a[rootOf(x.lin)]++; for (const q of sim.sea.nests) if (q.alive && q.n > 0) a[rootOf(q.lin)] += 0.001; } for (const nest of sim.nests) if (nest.alive && nest.n > 0) a[rootOf(nest.lin)] += 0.001; return a; };
   const out = { seed: sim.seed, marks: {}, yearly: starters.map(() => []), species: starters.map((id) => SPECIES[sim.lines[id].k].id) };
   for (let y = 1; y <= years; y++) {
     sim.runTo(sim.tick + TPY);   // (a year of the life clock; the real-time lab skips the ticks where nothing happens)
     const a = alive(); a.forEach((v, i) => out.yearly[i].push(Math.floor(v)));
     if (marks.includes(y)) out.marks[y] = { alive: a.map((v) => v > 0), lines: sim.lines.filter((l) => l.ended < 0 && l.n > 0).length, animals: sim.animals.length };
-    if (!sim.animals.length && !sim.nests.length) { for (const m of marks) if (m > y) out.marks[m] = { alive: a.map(() => false), lines: 0, animals: 0 }; break; }
+    if (!sim.animals.length && !sim.nests.length && !(sim.sea && sim.sea.animals.length)) { for (const m of marks) if (m > y) out.marks[m] = { alive: a.map(() => false), lines: 0, animals: 0 }; break; }
   }
   // (how wide each starter swung once settled: the spread of its yearly numbers from year 10 on, as a share of their average)
   out.swing = out.yearly.map((ys) => { const v = ys.slice(10).filter((x) => x > 0); if (v.length < 5) return null; const m = v.reduce((s, x) => s + x, 0) / v.length; return Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / v.length) / m; });
   out.mean = out.yearly.map((ys) => { const v = ys.slice(10); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : 0; });
   out.gone = out.yearly.map((ys) => { const i = ys.findIndex((x) => x === 0); return i < 0 ? null : i + 1; });
   // (each starter's average genes at the end, to see what the run bred for)
-  out.genes = starters.map((id) => { const M = sim.animals.filter((x) => rootOf(x.lin) === id); if (!M.length) return null; const m = new Array(M[0].g.length).fill(0); for (const x of M) for (let i = 0; i < m.length; i++) m[i] += x.g[i] / M.length; return m.map((v) => Math.round(v * 1000) / 1000); });
+  out.genes = starters.map((id) => { const M = (sim.sea ? sim.animals.concat(sim.sea.animals) : sim.animals).filter((x) => rootOf(x.lin) === id); if (!M.length) return null; const m = new Array(M[0].g.length).fill(0); for (const x of M) for (let i = 0; i < m.length; i++) m[i] += x.g[i] / M.length; return m.map((v) => Math.round(v * 1000) / 1000); });
   out.newSpecies = sim.lines.length - n0;
   out.deaths = starters.map((id) => { const d = new Array(CAUSES.length).fill(0); for (const l of sim.lines) if (rootOf(l.id) === id) l.deaths.forEach((v, c) => { d[c] += v; }); return d; });
   out.femLives = sim.femLives || [];   // (round two: each grown female that died: [kind, her young that grew up, hatched in the run, cause])
   out.log = sim.log;   // (the run log: one row a year for each kind; runlog.js)
+  if (sim.sea) out.sea = { noAir: sim.sea.noAir, beached: sim.sea.beached };   // (round twelve: the sea's alarms, both 0 when all is well)
   out.secs = (Date.now() - t0) / 1000;
   return out;
 }
