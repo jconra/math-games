@@ -1174,7 +1174,7 @@ export const RECIPES = [
       { tag: 'shoot', on: 'stem', n: 5, even: true, t: [0.25, 1.0], el: [1.15, 1.5], len: [0.08, 0.14], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.15, wander: 0.15, level: 2 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'shoot', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.5, s: 0.85 }], apart: 0.04, r: [0.06, 0.08], count: 6, size: 0.07, flat: 0.6, upBias: 0.6, cells: ['needlesShort'], backCell: 'broom', backSize: 1.6, backAo: 0.2 }],
-    flowers: { flower: 'heather', cell: 'redbudBloom', as: 'cloud', on: ['shoot', 'stem'], share: 1, leaves: 0.6, along: 3, gap: 0.05, count: 4, puff: 0.13, card: 0.24, onWood: true, upBias: 0.6, from: 0.3 } }),
+    flowers: { flower: 'heather', cell: 'redbudBloom', as: 'cloud', on: ['shoot', 'stem'], share: 1, along: 3, gap: 0.05, count: 4, puff: 0.13, card: 0.24, onWood: true, upBias: 0.6, from: 0.3 } }),
   // GORSE: a dense spiny dark green bush of many stems, its shoots all spines, covered in spring in bright yellow pea flowers
   shrubYoung({ id: 'gorse', label: 'Gorse', family: 'Flowering trees and bushes', height: 2.0, seedling: 0.12, quality: { potato: 1436, normal: 2900, gaming: 6900 },
     crown: { c: [0, 1.0, 0], r: [1.1, 0.95, 1.1] },
