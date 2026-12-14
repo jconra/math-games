@@ -144,9 +144,9 @@ function placeLabels() {
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 // (a model re-made since it was first served carries a version on its address, so a returning visitor gets the new file)
-const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 3, GallimimusBaby: 3, 'Tyrannosaurus-Smart': 2, Giganotosaurus: 2, TrexBaby: 2,
+const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 4, GallimimusBaby: 4, 'Tyrannosaurus-Smart': 2, Giganotosaurus: 2, TrexBaby: 2,
   Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 2, Repenomamus: 2, Therizinosaurus: 2,
-  TherizinosaursBaby: 2, Microraptor: 2 };
+  TherizinosaursBaby: 3, Microraptor: 3 };
 const urlOf = (file) => new URL(INFO[file].where + file + '.glb' + (MODEL_VERSION[file] ? '?v=' + MODEL_VERSION[file] : ''), import.meta.url).href;
 function load(file, url) {
   const key = url || file;
