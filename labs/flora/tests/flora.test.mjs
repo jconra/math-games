@@ -46,7 +46,7 @@ test('every variety grows: whole numbers, corners inside the picture, a sensible
     assert.ok(q.height > r.height * 0.6 && q.height < r.height * 1.5, `${r.id}: ${q.height.toFixed(2)} m for a ${r.height} m plant`);
     if (r.towers) assert.ok(p.height > r.height * 2.5 && p.height < r.height * 7, `${r.id}: its pole ${p.height.toFixed(2)} m over a ${r.height} m plant`);
     assert.ok(p.floor > -0.2 * r.height, r.id + ' stands on the ground');
-    for (let i = 0; i < p.vertices; i++) if (p.wind[i * 4 + 3] < 200) assert.ok(p.uv[i * 2] >= 0 && p.uv[i * 2] <= 1 && p.uv[i * 2 + 1] >= 0 && p.uv[i * 2 + 1] <= 1, r.id + ' leaf corner on its picture');
+    for (let i = 0; i < p.vertices; i++) if (p.wind[i * 4 + 3] < 200) assert.ok(p.uv[i * 2] >= 0 && p.uv[i * 2] <= 2 && p.uv[i * 2 + 1] >= 0 && p.uv[i * 2 + 1] <= 1, r.id + ' leaf corner on its picture');          // (u from 1 to 2: on the atlas's second page, FLORA GROUND)
   }
 });
 

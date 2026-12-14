@@ -169,6 +169,7 @@ export function makeFlora(G) {
   function paintCells() {
     const t0 = performance.now();
     layout = packCells([...wanted]);
+    if (layout.next) throw new Error('Erosion Lab: the plant kinds asked for need a second atlas page, which this lab\'s tree shader does not read (labs/flora/lib/cells.js PAGE_ONE_LAST)');          // (a land asks for a few kinds; FLORA GROUND)
     if (atlas) gl.deleteTexture(atlas.t);
     const art = paintAtlas('real', layout); atlas = texFrom(mipChain(art.rgba, art.width, art.height, art.cells, { cutoff: 0.45 }), false);
     counts.paint_ms = Math.round(performance.now() - t0); counts.atlas = [layout.width, layout.height];

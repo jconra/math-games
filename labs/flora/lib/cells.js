@@ -131,12 +131,33 @@ export const HEADS2 = { cattail: [0, 64 / 512, 0, 1], clock: [64 / 512, 224 / 51
 // the columns of the `sprouts` cell, left to right (a leaf's `sub` picks one)
 export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth', 'narrow'];          // (narrow: a willow's, WILLOW)
 const SIZES = [[1024, 1024], [2048, 1024], [2048, 2048], [4096, 2048], [4096, 4096]];
-// Pack the named pictures (all of them if none are named) into the smallest atlas that holds them: tallest first, each
-// into the first shelf with room. `scale` 1 is full size; 0.5 halves every picture (a quarter of the memory).
-//   -> { width, height, scale, names, px: { name: { x, y, w, h } }, uv: { name: [u0, v0, u1, v1] } }   (v grows down the picture)
+// THE SECOND PAGE (FLORA GROUND). The first page holds every picture up to and including PAGE_ONE_LAST, laid out
+// exactly as it was when it filled; the pictures after it go on a second page of their own, as small as they need, only
+// when the pictures asked for do not all fit on one. A game or a lab that asks for a few plants still gets one page (and
+// a shader with one picture in it), whichever pictures they are. A second-page picture's corners have 1 added to their
+// across number (u from 1 to 2), so the plant's arrays say which page each card is on and one material draws both.
+export const PAGE_ONE_LAST = 'heads3';
+// Pack the named pictures (all of them if none are named) into the smallest atlas that holds them, on one page if they
+// fit, else on two (above). `scale` 1 is full size; 0.5 halves every picture (a quarter of the memory).
+//   -> { width, height, scale, names, px, uv, next }: names and px are the first page's ({ name: { x, y, w, h } });
+//   uv every picture's corners, [u0, v0, u1, v1] (v grows down the picture; u + 1 on the second page); next: the second
+//   page ({ width, height, scale, names, px, uv } with its own uv from 0 to 1) or null
 export function packCells(names = CELL_NAMES, scale = 1) {
-  const list = [...new Set(names)].map((n) => { if (!CELLS[n]) throw new Error('Flora: no leaf picture called "' + n + '"'); return n; })
-    .sort((a, b) => CELLS[b].h - CELLS[a].h || CELLS[b].w - CELLS[a].w || (a < b ? -1 : 1));
+  const list = [...new Set(names)].map((n) => { if (!CELLS[n]) throw new Error('Flora: no leaf picture called "' + n + '"'); return n; });
+  const last = CELL_NAMES.indexOf(PAGE_ONE_LAST), one = list.filter((n) => CELL_NAMES.indexOf(n) <= last), two = list.filter((n) => CELL_NAMES.indexOf(n) > last);
+  const alone = (p) => { delete p.grid; p.next = null; return p; };
+  if (!two.length) { const p = packPage(one, scale); if (!p) throw new Error('Flora: too many leaf pictures for one atlas'); return alone(p); }
+  const first = packPage(one, scale);
+  if (!first || !first.grid) { const p = packPage(list, scale); if (p) return alone(p); }          // (all on one page, as before)
+  if (!first) throw new Error('Flora: too many leaf pictures for one atlas');
+  const second = packPage(two, scale); if (!second) throw new Error('Flora: too many leaf pictures for two atlas pages');
+  delete first.grid; delete second.grid;
+  const uv = { ...first.uv }; for (const n of second.names) { const q = second.uv[n]; uv[n] = [q[0] + 1, q[1], q[2] + 1, q[3]]; }
+  return { width: first.width, height: first.height, scale, names: first.names, px: first.px, uv, next: second };
+}
+// one page: tallest first, each into the first shelf with room; null if they do not fit the largest size
+function packPage(names, scale) {
+  const list = [...names].sort((a, b) => CELLS[b].h - CELLS[a].h || CELLS[b].w - CELLS[a].w || (a < b ? -1 : 1));
   for (const [W, H] of SIZES) {
     const shelves = [], at = {}; let top = 0, ok = true;
     for (const n of list) {
@@ -177,10 +198,10 @@ export function packCells(names = CELL_NAMES, scale = 1) {
         const q = px[n] = { x: Math.round(at[n].x * scale), y: Math.round(at[n].y * scale), w: Math.round(CELLS[n].w * scale), h: Math.round(CELLS[n].h * scale) };
         uv[n] = [(q.x + inset) / w, (q.y + inset) / h, (q.x + q.w - inset) / w, (q.y + q.h - inset) / h];
       }
-      return { width: w, height: h, scale, names: list, px, uv };
+      return { width: w, height: h, scale, names: list, px, uv, grid: true };          // (grid: the page is as full as the shelves allow)
     }
   }
-  throw new Error('Flora: too many leaf pictures for one atlas');
+  return null;
 }
 // THE BARK: its own picture, strips side by side, each 128 wide, repeating top to bottom and round the trunk.
 // (FLORA DESERT: room for sixteen strips, so new barks can be added at the end; the first eight are where they always were,
