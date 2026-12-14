@@ -1131,7 +1131,7 @@ export const RECIPES = [
   // flowers in spring, bright red berries along the twigs into the winter
   shrubYoung({ id: 'holly', label: 'Holly', family: 'Shrubs', height: 6, seedling: 0.05, sprout: { col: 1, len: 0.05 }, quality: { potato: 430, normal: 1350, gaming: 3100 },
     crown: { c: [0, 3.1, 0], r: [1.8, 3.0, 1.8], outer: 0.8 },
-    wood: { bark: 'smooth', a: '#55524c', b: '#9a958c' }, leaf: { a: '#467634', b: '#6e9844', c: TWIG }, light: { lump: 0.12 }, wind: { sway: 0.7, flutter: 0.35 },
+    wood: { bark: 'smooth', a: '#55524c', b: '#9a958c' }, leaf: { a: '#3e6c2e', b: '#6e9844', c: TWIG }, light: { lump: 0.12 }, wind: { sway: 0.7, flutter: 0.35 },
     axes: [
       { tag: 'trunk', len: 5.5, r0: 0.13, r1: 0.025, flare: 1.4, segs: 6, strength: 0.4, wander: 0.05, lean: [0, 0.06] },
       { tag: 'limb', on: 'trunk', n: 26, t: [0.0, 0.95], el: [0.0, 0.45], len: [1.5, 2.1], lenRamp: [1, 0.08, 0.85], at: 0, full: 0.25, r0: 0.04, r1: 0.008, segs: 3, strength: 0.15, wander: 0.2, level: 2 },
@@ -1174,7 +1174,7 @@ export const RECIPES = [
       { tag: 'shoot', on: 'stem', n: 5, even: true, t: [0.25, 1.0], el: [1.15, 1.5], len: [0.08, 0.14], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.15, wander: 0.15, level: 2 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'shoot', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.5, s: 0.85 }], apart: 0.04, r: [0.06, 0.08], count: 6, size: 0.07, flat: 0.6, upBias: 0.6, cells: ['needlesShort'], backCell: 'broom', backSize: 1.6, backAo: 0.2 }],
-    flowers: { flower: 'heather', cell: 'redbudBloom', as: 'cloud', on: ['shoot', 'stem'], share: 1, along: 3, gap: 0.05, count: 4, puff: 0.13, card: 0.24, onWood: true, upBias: 0.6, from: 0.3 } }),
+    flowers: { flower: 'heather', cell: 'redbudBloom', as: 'cloud', on: ['shoot', 'stem'], share: 1, leaves: 0.6, along: 3, gap: 0.05, count: 4, puff: 0.13, card: 0.24, onWood: true, upBias: 0.6, from: 0.3 } }),
   // GORSE: a dense spiny dark green bush of many stems, its shoots all spines, covered in spring in bright yellow pea flowers
   shrubYoung({ id: 'gorse', label: 'Gorse', family: 'Flowering trees and bushes', height: 2.0, seedling: 0.12, quality: { potato: 1436, normal: 2900, gaming: 6900 },
     crown: { c: [0, 1.0, 0], r: [1.1, 0.95, 1.1] },
@@ -1185,7 +1185,7 @@ export const RECIPES = [
       { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.3, 1.0], spread: 0.9, lift: 0.4, len: [0.15, 0.28], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.1, wander: 0.2, level: 3 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'fork', t: 0.5, s: 0.9 }, { tag: 'stem', t: 0.55, s: 0.9 }, { tag: 'stem', t: 0.3, s: 0.8 }], apart: 0.09, r: [0.14, 0.2], count: 6, size: 0.24, spray: true, flat: 0.8, upBias: 0.5, cells: ['broom'], backCell: 'broom', backSize: 1.6, backAo: 0.45 }],
-    flowers: { flower: 'gorse', cell: 'redbudBloom', as: 'cloud', on: ['fork', 'stem'], share: 1, along: 4, gap: 0.1, count: 3, puff: 0.11, card: 0.2, onWood: true, from: 0.3 } }),
+    flowers: { flower: 'gorse', cell: 'redbudBloom', as: 'cloud', on: ['fork', 'stem'], share: 1, leaves: 0.55, along: 4, gap: 0.1, count: 3, puff: 0.11, card: 0.2, onWood: true, from: 0.3 } }),
   // BLUEBERRY (highbush): a low twiggy bush of many thin upright red-brown stems, small oval leaves; hanging white bells in
   // spring, blue berries in summer, bright red leaves in autumn
   shrubYoung({ id: 'blueberry', label: 'Blueberry', family: 'Shrubs', height: 1.6, seedling: 0.15, quality: { potato: 564, normal: 1350, gaming: 3200 },
@@ -1209,7 +1209,7 @@ export const RECIPES = [
       { tag: 'twig', on: 'fork', n: 2, even: true, t: [0.5, 1.0], spread: 0.9, lift: 0.3, len: [0.3, 0.5], rOf: 0.6, r1: 0.003, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.5, s: 0.9 }, { tag: 'stem', t: 0.25, s: 0.85 }, { tag: 'stem', t: 0.1, s: 0.75 }], apart: 0.34, r: [0.32, 0.42], count: 6, size: 0.36, flat: 0.8, cells: ['roseLeaf', 'roseLeaf', 'bush'], backSize: 1.6, backAo: 0.45 }],
-    flowers: { flower: 'elderberry', cell: 'corymb', as: 'cloud', on: ['twig', 'fork'], share: 0.8, along: 1, gap: 0.2, count: 1, puff: 0.01, card: 0.12, upBias: 1, flat: 1, onWood: true, from: 0.35, fruit: { a: '#0c060c', b: '#3a1a3a', card: 0.1, count: 3, cell: 'berries', over: 1.6, fall: 0.6 } } }),
+    flowers: { flower: 'elderberry', cell: 'corymb', as: 'cloud', on: ['twig', 'fork'], share: 0.8, leaves: 0.75, along: 1, gap: 0.2, count: 1, puff: 0.01, card: 0.12, upBias: 1, flat: 1, onWood: true, from: 0.35, fruit: { a: '#0c060c', b: '#3a1a3a', card: 0.1, count: 3, cell: 'berries', over: 1.6, fall: 0.6 } } }),
   // MANZANITA: a shrub of the dry West: a few smooth, twisting, dark red-mahogany stems, small stiff round grey-green
   // leaves held edge-up; tiny pink urn flowers hanging in clusters in late winter, then small red-brown berries
   shrubYoung({ id: 'manzanita', label: 'Manzanita', family: 'Shrubs', height: 2.5, seedling: 0.12, quality: { potato: 440, normal: 1350, gaming: 3100 },
