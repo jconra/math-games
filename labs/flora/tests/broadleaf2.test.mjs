@@ -48,14 +48,14 @@ test('each costs no more than its kind: the eucalyptus the birch, the banyan the
 
 test('no glowing lime greens; the eucalyptus a grey-blue green, the jacaranda violet-blue, the redbud magenta-pink', () => {
   for (const id of NEW) { const [r, g, b] = rgb(RECIPE[id].leaf.b); if (!(g > r * 1.15 && g > b * 1.4)) continue; assert.ok(g <= 152, `${id} ${RECIPE[id].leaf.b}`); }
-  const [er, eg, eb] = rgb(RECIPE.eucalyptus.leaf.b); assert.ok(eb > eg * 0.8 && eg - er < 30, 'a grey-blue green, not a fresh green');
+  const [er, eg, eb] = rgb(RECIPE.eucalyptus.leaf.b); assert.ok(eb > eg * 0.7 && eg - er < 30, 'a soft grey-green, not a fresh green');
   const [jr, jg, jb] = rgb(FLOWERS.jacaranda.colours.tip); assert.ok(jb > jr && jb > jg * 1.3, 'violet-blue');
   const [rr, rg, rb] = rgb(FLOWERS.redbud.colours.tip); assert.ok(rr > rg * 2 && rb > rg * 1.4, 'magenta-pink');
 });
 
-test('the shapes: a eucalyptus tall on a long clear trunk, a banyan and a jacaranda far wider than tall, a dogwood wider than tall, the cherry taller and narrower than the apple', () => {
+test('the shapes: a eucalyptus tall on a long clear trunk under an open dome about as wide as it is tall, a banyan and a jacaranda far wider than tall, a dogwood wider than tall, the cherry taller and narrower than the apple', () => {
   const eu = span('eucalyptus'), ba = span('banyan'), ja = span('jacaranda'), dw = span('dogwood'), ch = span('cherry'), ap = span('apple');
-  assert.ok(eu.h > eu.w * 1.05, `eucalyptus ${eu.w.toFixed(1)} wide, ${eu.h.toFixed(1)} tall`);
+  assert.ok(eu.h > eu.w * 0.9, `eucalyptus ${eu.w.toFixed(1)} wide, ${eu.h.toFixed(1)} tall`);
   assert.ok(RECIPE.eucalyptus.axes[0].len > eu.h * 0.4, 'a long clear trunk');
   assert.ok(ba.w > ba.h * 1.6, `banyan ${ba.w.toFixed(1)} wide, ${ba.h.toFixed(1)} tall`);
   assert.ok(ja.w > ja.h * 1.3, `jacaranda ${ja.w.toFixed(1)} wide, ${ja.h.toFixed(1)} tall`);

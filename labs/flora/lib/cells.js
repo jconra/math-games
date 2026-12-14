@@ -117,6 +117,7 @@ export const CELLS = {
   dogwoodBloom: { w: 256, h: 256, anchor: 'c', what: 'Dogwood in flower from above: open flowers of four broad notched bracts round a small green knob, spaced apart, facing up (blossom, in the flower\'s colours)' },
   panicle:   { w: 256, h: 256, anchor: 'c', what: 'Jacaranda in flower: loose cone-shaped clusters of small trumpet flowers on thin stalks, the sky between (blossom, in the flower\'s colours)' },
   jacaranda: { w: 512, h: 512, anchor: 'c', what: 'Jacaranda: fern-like leaves twice divided into many tiny leaflets, from the side, spreading from thin twigs, airy' },
+  pods:      { w: 128, h: 128, anchor: 'c', what: 'A bunch of flat seed pods hanging from one point (a redbud\'s, as fruit: `flowers.fruit.cell`)' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)

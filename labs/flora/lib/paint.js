@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=27';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=27';
+import { mulberry32 } from './rng.js?v=28';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=28';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -1729,10 +1729,10 @@ function redbudBloomPaint(g, rand, w, h, low) {
 // DOGWOOD in flower from above: open flowers of four broad bracts, each notched at its tip, round a small green knob of the
 // true flowers, spaced apart; the back ones in shade
 function dogwoodBloomPaint(g, rand, w, h, low) {
-  const S = Math.min(w, h), r = S * 0.13, list = [];
-  for (let i = 0, tries = 0; i < 6 && tries < 600; tries++) { const a = rand() * TAU, d = Math.pow(rand(), 0.6) * S * 0.33, x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.9; if (list.some((q) => Math.hypot(q.x - x, q.y - y) < r * 1.5)) continue; list.push({ x, y, depth: rand(), k: 0.85 + rand() * 0.3 }); i++; }
+  const S = Math.min(w, h), r = S * 0.17, list = [];          // (four flowers, each four bracts with clear gaps between them, so a flower reads as a cross, not a ball: FLORA BROADLEAF 2 critic)
+  for (let i = 0, tries = 0; i < 4 && tries < 600; tries++) { const a = rand() * TAU, d = Math.pow(rand(), 0.6) * S * 0.3, x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.9; if (list.some((q) => Math.hypot(q.x - x, q.y - y) < r * 1.5)) continue; list.push({ x, y, depth: rand(), k: 0.85 + rand() * 0.3 }); i++; }
   list.sort((p, q) => p.depth - q.depth);
-  for (const f of list) flowerTop(g, rand, f.x, f.y, r * f.k * (low ? 1.15 : 1), { n: 4, notch: true, wide: 1.02, lum: 0.36 + 0.24 * Math.pow(f.depth, 0.8), squash: 0.65 + 0.35 * rand(), mid: 0.16, dots: low ? 0 : 7 });
+  for (const f of list) flowerTop(g, rand, f.x, f.y, r * f.k * (low ? 1.15 : 1), { n: 4, notch: true, wide: low ? 0.62 : 0.52, lum: 0.4 + 0.22 * Math.pow(f.depth, 0.8), squash: 0.8 + 0.2 * rand(), mid: 0.17, dots: low ? 0 : 7 });
 }
 // JACARANDA in flower: loose cones of small trumpet flowers, each on its thin stalk off a branched stem, nodding out and
 // down, open mouths paler, the sky between
@@ -1740,9 +1740,9 @@ function paniclePaint(g, rand, w, h, low) {
   const S = Math.min(w, h), k = S / 256; g.lineCap = 'round';
   const fl = [];
   for (let c = 0; c < 3; c++) {
-    const bx = w * (0.26 + 0.24 * c + (rand() - 0.5) * 0.08), by = h * (0.84 - rand() * 0.06), tx = bx + (rand() - 0.5) * w * 0.12, ty = h * (0.16 + rand() * 0.1);
+    const bx = w * (0.26 + 0.24 * c + (rand() - 0.5) * 0.08), by = h * (0.12 + rand() * 0.06), tx = bx + (rand() - 0.5) * w * 0.14, ty = h * (0.74 + rand() * 0.14);          // (hanging: the cluster's foot at the top, drooping down: FLORA BROADLEAF 2 critic)
     g.strokeStyle = enc(0.3, 0.4, 1); g.lineWidth = 2.2 * k; g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke();
-    for (let j = 0; j < (low ? 10 : 18); j++) { const f = j / 17, px = bx + (tx - bx) * f, py = by + (ty - by) * f, wd = S * 0.2 * (1 - f * 0.7) * (0.5 + rand() * 0.6); for (const sd of [-1, 1, 0]) { if (rand() < 0.15) continue; const ex = px + sd * wd, ey = py + (rand() - 0.2) * 10 * k; g.strokeStyle = enc(0.3, 0.4, 1); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(px, py); g.lineTo(ex, ey); g.stroke(); fl.push({ x: sd ? ex : px + (rand() - 0.5) * 8 * k, y: ey, a: Math.PI / 2 + (sd || (rand() - 0.5)) * (0.4 + rand() * 0.7), r: S * (0.042 + rand() * 0.015) * (low ? 1.3 : 1), depth: rand() }); } }
+    for (let j = 0; j < (low ? 10 : 18); j++) { const f = j / 17, px = bx + (tx - bx) * f, py = by + (ty - by) * f, wd = S * 0.22 * (1 - f * 0.55) * (0.5 + rand() * 0.6); for (const sd of [-1, 1, 0]) { if (rand() < 0.15) continue; const ex = px + sd * wd, ey = py + (rand() - 0.2) * 10 * k; g.strokeStyle = enc(0.3, 0.4, 1); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(px, py); g.lineTo(ex, ey); g.stroke(); fl.push({ x: sd ? ex : px + (rand() - 0.5) * 8 * k, y: ey, a: Math.PI / 2 + (sd || (rand() - 0.5)) * (0.4 + rand() * 0.7), r: S * (0.042 + rand() * 0.015) * (low ? 1.3 : 1), depth: rand() }); } }
   }
   fl.sort((p, q) => p.depth - q.depth);
   for (const f of fl) {
@@ -1758,7 +1758,7 @@ function paniclePaint(g, rand, w, h, low) {
 // JACARANDA leaves: fern-like, twice divided: a stalk, pairs of side stalks along it, each set with a row of tiny leaflets,
 // several leaves spreading from thin twigs, airy, seen from the side (finer and more leafy than the acacia's lace)
 function jacarandaPaint(g, rand, w, h, low) {
-  const S = w, k = S / 512, c = [w / 2, h * 0.55]; g.lineCap = 'round';
+  const S = w, k = S / 512, c = [w / 2, h * 0.42]; g.lineCap = 'round';
   const fern = (x, y, a, L, lum, yel) => {
     const pairs = low ? 6 : 12;
     g.strokeStyle = enc(lum * 0.75, yel * 0.6, 0.4); g.lineWidth = 1.4 * k; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
@@ -1773,9 +1773,23 @@ function jacarandaPaint(g, rand, w, h, low) {
   for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i / 4 - 0.5) * 2.6 + (rand() - 0.5) * 0.4, L = S * (0.18 + rand() * 0.1); twigs.push(bez(c, [c[0] + Math.cos(a) * L * 0.5, c[1] + Math.sin(a) * L * 0.5 + 6 * k], [c[0] + Math.cos(a) * L, c[1] + Math.sin(a) * L], 6)); }
   for (const t of twigs) twig(g, t, 4.5 * k, 1.5 * k, 0.38);
   const leaves = [];
-  for (const t of twigs) for (let j = 2; j <= 6; j += 2) for (const sd of [-1, 1]) { if (rand() < 0.2) continue; const p = t[j], q = t[j - 1], dir = Math.atan2(p[1] - q[1], p[0] - q[0]); leaves.push({ x: p[0], y: p[1], a: dir + sd * (0.5 + rand() * 0.6) + 0.25, L: S * (0.19 + rand() * 0.08), depth: rand() }); }
+  for (const t of twigs) for (let j = 2; j <= 6; j += 1) for (const sd of [-1, 1]) { if (rand() < 0.35) continue; const p = t[j], q = t[j - 1], dir = Math.atan2(p[1] - q[1], p[0] - q[0]), a0 = dir + sd * (0.5 + rand() * 0.6) + 0.25, dn = Math.PI / 2 + Math.sign(Math.cos(a0)) * 0.9; leaves.push({ x: p[0], y: p[1], a: a0 + Math.atan2(Math.sin(dn - a0), Math.cos(dn - a0)) * 0.5,          // (the fronds droop, half way toward hanging: a lacy fall, not a star: FLORA BROADLEAF 2 critic)
+ L: S * (0.15 + rand() * 0.07), depth: rand() }); }
   leaves.sort((p, q) => p.depth - q.depth);
   for (const l of leaves) { const e = [l.x + Math.cos(l.a) * l.L * 1.15, l.y + Math.sin(l.a) * l.L * 1.15]; if (e[0] < 10 * k || e[0] > w - 10 * k || e[1] < 10 * k || e[1] > h - 10 * k) continue; fern(l.x, l.y, l.a, l.L, 0.34 + 0.4 * l.depth, 0.3 + 0.4 * rand()); }
+}
+// a bunch of flat seed pods hanging from one point, each a long thin oblong with the seeds showing as bumps along it
+// (a redbud's, as fruit after the flowers: FLORA BROADLEAF 2)
+function podsPaint(g, rand, w, h, low) {
+  const S = Math.min(w, h), n = low ? 4 : 6; g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI / 2 + (i / (n - 1) - 0.5) * 1.1 + (rand() - 0.5) * 0.2, L = S * (0.55 + rand() * 0.2), x0 = w / 2, y0 = h * 0.1, x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L, wd = S * (low ? 0.11 : 0.085), lum = 0.55 + rand() * 0.35;
+    g.strokeStyle = enc(0.3, 0.5, 1); g.lineWidth = Math.max(1, S * 0.015); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(a) * S * 0.08, y0 + Math.sin(a) * S * 0.08); g.stroke();
+    const nx = -Math.sin(a), ny = Math.cos(a), sx = x0 + Math.cos(a) * S * 0.08, sy = y0 + Math.sin(a) * S * 0.08;
+    g.fillStyle = enc(lum, 0.35); g.beginPath(); g.moveTo(sx, sy);
+    g.quadraticCurveTo(sx + (x1 - sx) * 0.5 + nx * wd, sy + (y1 - sy) * 0.5 + ny * wd, x1, y1); g.quadraticCurveTo(sx + (x1 - sx) * 0.5 - nx * wd * 0.8, sy + (y1 - sy) * 0.5 - ny * wd * 0.8, sx, sy); g.fill();
+    if (!low) for (let k = 1; k < 6; k++) { const t = k / 6.2; g.fillStyle = enc(lum * 0.78, 0.6); g.beginPath(); g.ellipse(sx + (x1 - sx) * t + nx * wd * 0.12, sy + (y1 - sy) * t + ny * wd * 0.12, wd * 0.26, wd * 0.2, a, 0, TAU); g.fill(); }
+  }
 }
 const PAINTERS = {
   // (FLORA BROADLEAF 1)
@@ -1785,7 +1799,7 @@ const PAINTERS = {
   olive: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'narrow', leaf: 0.11, aspect: 0.2, count: 330, blobs: 7, spread: 0.26, blobR: 0.13, yellowBias: 0.3, silver: 0.38, low }),
   acacia: acaciaPaint, moss: mossPaint,
   // (FLORA BROADLEAF 2)
-  gum: gumPaint, peel: peelPaint, fig: figPaint, aerialRoots: aerialRootsPaint, redbudBloom: redbudBloomPaint, dogwoodBloom: dogwoodBloomPaint, panicle: paniclePaint, jacaranda: jacarandaPaint,
+  gum: gumPaint, peel: peelPaint, fig: figPaint, aerialRoots: aerialRootsPaint, redbudBloom: redbudBloomPaint, dogwoodBloom: dogwoodBloomPaint, panicle: paniclePaint, jacaranda: jacarandaPaint, pods: podsPaint,
   redbud: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'heart', leaf: 0.11, aspect: 0.92, count: 120, blobs: 6, spread: 0.25, blobR: 0.15, yellowBias: 0.38, stalk: 0.5, rim: low ? null : [0.3, 1.35], low }),
   spikes: spikesPaint,
   fanLeaf: fanLeafPaint, bananaLeaf: (g, r, w, h, low) => bananaLeafPaint(g, r, w, h, low, false), bananaTorn: (g, r, w, h, low) => bananaLeafPaint(g, r, w, h, low, true), bamboo: bambooPaint, tumble: tumblePaint, banana: bananaPaint,          // (FLORA PALMS)

@@ -16,6 +16,7 @@ const CONIFERS = ['sequoia', 'cypress', 'cedar', 'pinyon', 'larch', 'roundCrown'
 const DESERT = ['yuccaCane', 'redYucca', 'pricklyPear', 'barrelCactus', 'cholla', 'ocotillo', 'agave', 'creosote', 'rabbitbrush'];          // (FLORA DESERT's new plants: the same)
 const PALMS = ['joshuaTree', 'fanPalm', 'dragonTree', 'bamboo', 'banana', 'tumbleweed', 'tumbleweedLoose'];          // (FLORA PALMS' new plants: the same)
 const BROADLEAF = ['sugarMaple', 'japaneseMaple', 'japaneseMapleGreen', 'olive', 'liveOak', 'baobab', 'umbrellaAcacia'];          // (FLORA BROADLEAF 1's new plants: the same)
+const BROADLEAF2 = ['eucalyptus', 'banyan', 'redbud', 'dogwood', 'dogwoodPink', 'jacaranda'];          // (FLORA BROADLEAF 2's: the same)
 const quiet = { light: false };          // (the light costs time and changes no count)
 
 test('the recipe reader: every variety in the library reads clean', () => {
@@ -113,7 +114,7 @@ test('the seed: the same seed is the same plant to the last number, another seed
 test('the atlas: packed from the pictures in use, every cell on a 64 line, none overlapping', () => {
   const all = packCells();
   assert.deepEqual([all.width, all.height], [4096, 4096]);          // (FLORA NEW 1's pictures took it past 4096 x 2048; a game packs only the pictures its plants use, below)
-  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id) && !BROADLEAF.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
+  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id) && !BROADLEAF.includes(r.id) && !BROADLEAF2.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
   const was = packCells([...older]); assert.ok(was.width * was.height <= 4096 * 2048, `the older plants' pictures still pack in 4096 x 2048: ${was.width} x ${was.height}`);
   const boxes = all.names.map((n) => all.px[n]);
   for (const b of boxes) { assert.equal(b.x % 64, 0); assert.equal(b.y % 64, 0); assert.ok(b.x + b.w <= all.width && b.y + b.h <= all.height); }
@@ -123,7 +124,7 @@ test('the atlas: packed from the pictures in use, every cell on a 64 line, none 
   assert.ok(few.width * few.height <= 2048 * 1024, `${few.width} x ${few.height}`);
   const half = packCells(undefined, 0.5); assert.deepEqual([half.width, half.height], [2048, 2048]);
   for (const r of RECIPES) for (const c of cellsOf(r)) assert.ok(CELLS[c], r.id + ' uses ' + c);
-  assert.equal(BARKS.length, 12); assert.ok(CELL_NAMES.length >= 30);          // (FLORA DESERT: three more cactus skins, pad, cholla and barrel, made it eleven; FLORA BROADLEAF 1's smooth bark twelve)
+  assert.equal(BARKS.length, 13); assert.ok(CELL_NAMES.length >= 30);          // (FLORA DESERT: three more cactus skins, pad, cholla and barrel, made it eleven; FLORA BROADLEAF 1's smooth bark twelve; FLORA BROADLEAF 2's gum bark thirteen)
 });
 
 test('the small copies keep thin shapes: thin needles stay about as solid as they were, where the ordinary way loses them', () => {
@@ -413,7 +414,7 @@ test('growing up (FLORA GROW): a seedling has leaves, a young tree is a thin ste
 test('the season (FLORA GROW): a flower is never a bare stalk when it is over, and no stage of it steps', () => {
   for (const r of RECIPES.filter((r) => r.flowers && !r.hidden)) {
     const at = (b) => growPlant(r, { bloom: b, quality: 'normal', ...quiet }).stats.parts.heads;
-    const cloud = ['cherry', 'apple', 'magnolia'].includes(r.id) || [].concat(r.flowers).some((f) => f.as === 'cloud');          // (blossom drawn as leaf cards: over, its leaves, or its fruit cards)
+    const cloud = ['cherry', 'apple', 'magnolia'].includes(r.id) || [].concat(r.flowers).some((f) => f.as === 'cloud' || f.cell);          // (blossom drawn as leaf cards: over, its leaves, or its fruit cards; a blossom picture of its own is such a cloud, FLORA BROADLEAF 2)
     if (!cloud) assert.ok(at(2) > 0, r.id + ': something where its flowers were when over');
     let last = at(0);
     for (let b = 0.1; b <= 2.0001; b += 0.1) { const h = at(b); assert.ok(cloud || h === 0 || last === 0 || (h < last * 3 + 60 && h > last / 3 - 60), `${r.id} heads jump at ${b.toFixed(1)}: ${last} -> ${h}`); last = h; }
