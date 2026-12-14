@@ -780,7 +780,7 @@ export const FLOWERS = {
   wisteriaWhite: { label: 'Wisteria (white)', shape: 'cup', size: 0.17, card: { pic: 'wisteria', n: 2, w: 1.1, h: 4.6, greenBud: false }, fade: { brown: 0.5, shrink: 0.35, drop: 6, cards: true }, colours: { tip: '#f6f4ec', base: '#d6d0d8', back: '#6a7a4a', sepal: '#6a7a3a', faded: '#a09a86' }, carry: { how: 'spike', beyond: 0.36 } },
   // GRAPES: a bunch hanging from its stalk, green and small after the vine flowers, swelling and turning purple as it ripens
   // (the bloom's stage: buds 0, green 1, ripe purple 2: the `faded` colour is the ripe one)
-  grapes: { label: 'Grapes', shape: 'cup', size: 0.13, stageVary: 0.15, card: { pic: 'grapes', n: 2, w: 1.25, h: 2, greenBud: false }, fade: { brown: 0.92, shrink: 1, drop: 0, cards: false }, colours: { tip: '#c2d27a', base: '#4e6a24', back: '#4e6a24', sepal: '#4e6a24', faded: '#3a2244' }, carry: { how: 'spike', beyond: 0.17 } },
+  grapes: { label: 'Grapes', shape: 'cup', size: 0.2, stageVary: 0.15, card: { pic: 'grapes', n: 2, w: 1.25, h: 2, greenBud: false }, fade: { brown: 0.92, shrink: 1, drop: 0, cards: false }, colours: { tip: '#c2d27a', base: '#4e6a24', back: '#4e6a24', sepal: '#4e6a24', faded: '#3a2244' }, carry: { how: 'spike', beyond: 0.17 } },
   // MORNING GLORY: wide blue-violet funnels, the throat white, five pale bands to the rim, opening up and out from the vine
-  morningGlory: { label: 'Morning glory', shape: 'trumpet', size: 0.1, deep: 0.7, petals: 5, wide: 1.45, centre: { kind: 'none' }, colours: { tip: '#3f7ce6', base: '#f4f4ea', streak: '#7aa0ee', back: '#6a8ad8', sepal: '#4e7a34', faded: '#7a5a8a' }, carry: { how: 'single', nod: 0.35 } },
+  morningGlory: { label: 'Morning glory', shape: 'trumpet', size: 0.14, deep: 0.7, petals: 5, wide: 1.45, centre: { kind: 'none' }, colours: { tip: '#3f7ce6', base: '#f4f4ea', streak: '#7aa0ee', back: '#6a8ad8', sepal: '#4e7a34', faded: '#7a5a8a' }, carry: { how: 'single', nod: 0.35 } },
 };

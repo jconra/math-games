@@ -1675,6 +1675,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
         }
         // (root: the wood this head grows from; via: the point its own little stalk leaves from, where the carry sets it off the stem)
         const hs = carry(f, end, stage, stream(hash(seed, 109, A.id, si, q))), single = !off && q === 0 && per === 1 && hs.length === 1 && (f.carry.how || 'single') === 'single' && clear === tip && A.pts && A.span;
+        if (sock.sizeK && recipe.support) for (const h of hs) h.size *= sock.sizeK;          // (FLORA VINES sizeK: the same flower bigger on one support, as a wisteria's chains are longest hung under a pergola)
         if (sock.hang && recipe.support) for (const h of hs) h.d = norm(add(mul(norm(h.d), 1 - sock.hang), [0, -sock.hang, 0]));          // (FLORA VINES hang: chains that hang straight down under their stem, as a wisteria's do, whichever way the stem runs)
         for (const h of hs) clearHead(h, f, A, stemSegs, off);
         if (single) hs[0].neck = neckFor(A, hs[0], f, F, ax);          // (a nodding head: the stem's top arches over into its back, FLORA JOINS)

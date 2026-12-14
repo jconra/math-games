@@ -112,7 +112,7 @@ export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.
   for (let i = 1; i < path.length; i++) { if (held.includes(i)) continue; for (let n = 0; n < 6; n++) { const h = nearest(solid, path[i]); if (!h || h.d >= clear) break; path[i] = add(h.q, mul(h.n, clear)); } }
   guides.rope = [{ pts: path, r: 0, held }];          // (held: the points where the rope lies on a limb, which do not swing)
   // (more ropes: hanging free from points along the loop, as the liana's own long dropped stems)
-  const hangs = []; if (B) for (const t of [0.3, 0.55, 0.78]) { const p = lerp3(A, B, t); p[1] -= Math.min(sag * len(sub(B, A)), Math.max(0.3, Math.min(A[1], B[1]) - 1.8)) * 4 * t * (1 - t); hangs.push({ pts: [p, [p[0], p[1] * 0.55, p[2]], [p[0], Math.max(0.3, p[1] - 3.5), p[2]]], r: 0 }); }
+  const hangs = []; if (B) for (const t of [0.3, 0.55, 0.78]) { const p = lerp3(A, B, t); p[1] -= Math.min(sag * len(sub(B, A)), Math.max(0.3, Math.min(A[1], B[1]) - 1.8)) * 4 * t * (1 - t); const sw = (t - 0.5) * 0.5; hangs.push({ pts: [p, [p[0] + sw * 0.4, p[1] * 0.6, p[2] + sw * 0.3], [p[0] + sw, 0.12, p[2] + sw * 0.6]], r: 0 }); }          // (down to the ground in a slight curve, as hanging lianas root where they touch)
   guides.drops = hangs.length ? hangs : [{ pts: [A, [A[0], Math.max(0.3, A[1] - 3), A[2]]], r: 0 }];
   return { kind: 'hang', a, b, sag, parts, guides, feet: [{ p: [0, 0, 0], n: [0, 1, 0] }], hanging: true };
 }

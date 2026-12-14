@@ -42,7 +42,7 @@ function ivy(ivyParts) {
       const n = { wall: 10, post: 4, tree: 8, heap: 7 }[k], arc = k === 'post' ? 1.3 : k === 'tree' ? 2.4 : 1.1, round = k === 'post' || k === 'tree', low = k === 'tree' ? { potato: { stemN: 0.6, keepN: 0.5, leafN: 0.4 } } : undefined;
       const ground = ivyParts({ n: [5, 6], len: [0.5, 0.9], el: [-0.02, 0.02], strength: 0.04, pull: 'down', wander: 0.25, leaves: 9, branches: [0.5, 1], size: [0.1, 0.13], leafEl: [0.5, 0.9], droop: 0.12, crownEl: [0.1, 0.3], ground: true, rise: 2.5, tip });
       const runner = (a) => (a.tag === 'runner' || a.tag === 'branch' ? { ...a, dodge: true, tag: 'g' + a.tag, ...(a.on ? { on: 'g' + a.on } : {}) } : a.tag === 'crown' ? { ...a, tag: 'gcrown' } : a);
-      const leafOn = (on, n, size, more) => ({ type: 'leaves', on, n, t: [0.05, 1], cells: ['ivy'], size, aspect: 1, el: [0.35, 0.85], fan: 0.9, droop: 0.08, face: 'out', arrange: 'alternate', sizeRamp: [1, 0.7], ...more });
+      const leafOn = (on, n, size, more) => ({ type: 'leaves', on, n, t: [0.05, 1], cells: ['ivy'], size, aspect: 1, el: [0.2, 0.6], fan: 0.9, droop: 0.08, face: 'out', arrange: 'alternate', sizeRamp: [1, 0.7], ...more });
       const mat = (on, n, size) => ({ type: 'leaves', on, n, t: [0.04, 0.96], cells: ['ivyMat'], size, aspect: 1, el: [0.04, 0.16], fan: Math.PI, droop: 0, face: 'out' });
       return {
         axes: [
@@ -69,20 +69,18 @@ function wisteria(id, label, flower) {
     wood: { bark: 'smooth', a: '#5a564e', b: '#9e988a' }, leaf: { a: '#2e4a22', b: '#6a8a44', c: '#6a5a44', mute: 0, autumn: { turn: 0.8, a: '#8a7a2a', b: '#d6c25a', drop: [0.55, 1] } },
     wind: { sway: 0.4, flutter: 0.7 }, light: { mix: 0.5, dark: 0.4 },
     vine: { on: ['pergola', 'wall', 'post'], heapH: 0.75, grow: (S) => {
-      const k = S.kind, trunk = { tag: 'trunk', n: 3, min: 1, r0: [0.035, 0.05], r1: 0.026, youngR: 0.15, sides: 7, minSides: 3, level: 0, keep: true, at: 0, full: 0.6, allSegs: true, ...NOBEND };
+      const k = S.kind, trunk = { tag: 'trunk', n: 3, min: 1, r0: [0.035, 0.05], r1: 0.026, youngR: 0.15, sides: 5, minSides: 3, level: 0, keep: true, at: 0, full: 0.6, allSegs: true, ...NOBEND };
       const racemes = (on) => ({ tag: 'raceme', on, dodge: true, away: 0.6, n: [3, 5], t: [0.15, 1], el: [-1.25, -0.9], pull: 'down', strength: 0.5, len: [0.002, 0.003], r0: 0.004, r1: 0.003, segs: 1, sides: 3, wander: 0, tube: false, bend: 0, level: 3, at: 0.45, full: 0.9 });          // (its own stalk too short to draw: the chain hangs from the cane
       const leaves = (on, n) => ({ type: 'leaves', on, n, t: [0.1, 1], cells: ['wisteriaLeaf'], size: [0.22, 0.3], aspect: 0.42, el: [0.25, 0.7], fan: 1.2, droop: 0.3, face: 'out', arrange: 'alternate' });
       const flowers = { flower, on: ['raceme'], share: 1, leaves: 0.25, from: 0.4, hang: 0.8, fruit: { a: '#6e7a52', b: '#aab08a', card: 0.2, count: 2, cell: 'pods', over: 1.6, fall: 0.85 } };
       if (k === 'pergola') return {
         axes: [
           { ...trunk, guide: 'up', twine: { turns: 0.5, jitter: 0.6 }, len: [2.4, 2.6], segs: 12 },
-          { tag: 'over', on: 'trunk', guide: 'over', cling: true, n: 2, t: [1, 1], rOf: 0.6, r1: 0.012, len: [2.6, 3.6], segs: 10, sides: 5, minSides: 3, wander: 0.12, level: 1, keep: true, at: 0.25, full: 0.75, allSegs: true, ...NOBEND },
+          { tag: 'over', on: 'trunk', guide: 'over', cling: true, n: 2, t: [1, 1], rOf: 0.6, r1: 0.012, len: [2.6, 3.6], segs: 10, sides: 4, minSides: 3, wander: 0.12, level: 1, keep: true, at: 0.25, full: 0.75, allSegs: true, ...NOBEND },
           { tag: 'cane', on: 'over', cling: true, n: [5, 7], t: [0.2, 0.97], spread: 1.3, lift: 0, len: [0.5, 1.0], rOf: 0.6, r1: 0.005, segs: 5, sides: 3, strength: 0, wander: 0.3, level: 2, at: 0.4, full: 0.9, ...NOBEND },
-          { ...racemes('cane'), n: [9, 12] }, { ...racemes('over'), n: [14, 18], t: [0.2, 1] },
-          { tag: 'drape', on: 'over', n: [4, 5], t: [0.25, 1], el: [-1.45, -0.95], pull: 'down', strength: 0.5, len: [0.5, 1.0], rOf: 0.5, r1: 0.004, segs: 4, sides: 3, wander: 0.25, level: 2, at: 0.4, full: 0.9, dodge: true, free: true, ...NOBEND },          // (shoots hanging down over the edges and through the gaps, with chains and leaves: the pergola hung with it, seen from the side)
-          { ...racemes('drape'), n: [4, 6], t: [0.15, 1], el: [-0.3, 0.3] },
+          { ...racemes('cane'), n: [5, 6] }, { ...racemes('over'), n: [12, 14], t: [0.15, 1] },
         ],
-        foliage: [leaves('cane', 12), leaves('over', 14), { ...leaves('drape', 12), face: undefined }, { ...leaves('trunk', 4), t: [0.6, 1] }], flowers };
+        foliage: [leaves('cane', 12), leaves('over', 16), { ...leaves('trunk', 4), t: [0.6, 1] }], flowers: { ...flowers, sizeK: 2.4 }, low: { potato: { keepN: 0.55 } } };
       if (k === 'wall') return {
         axes: [
           { ...trunk, climb: true, n: 2, footSpread: 0.08, el: [1.45, 1.55], len: [S.h * 0.9, S.h * 0.95], segs: 12, strength: 0.4, wander: 0.05 },
@@ -114,10 +112,10 @@ function grapevine() {
     vine: { on: ['wires', 'pergola'], heapH: 0.55, grow: (S) => {
       const k = S.kind, cane = { tag: 'cane', n: [4, 6], t: [0.1, 0.95], r0: 0.008, r1: 0.004, segs: 5, sides: 3, wander: 0.12, level: 2, at: 0.3, full: 0.85, wood: { bark: 'flesh', a: '#5a6a2c', b: '#8a8a4a' } };
       const tendril = { tag: 'tendril', on: 'cane', n: 1, t: [0.45, 0.9], el: [-0.2, 0.5], len: [0.06, 0.1], r0: 0.0016, r1: 0.001, segs: 3, sides: 3, strength: 0, wander: 0.2, sag: [2.6, 3.4], sagPow: 1.4, level: 3, at: 0.5, full: 0.95, wood: { bark: 'flesh', a: '#6a7a34', b: '#9a9a5a' } };
-      const bunch = { tag: 'bunch', on: 'cane', dodge: true, away: 0.5, n: [1, 2], t: [0.08, 0.25], el: [-0.9, -0.5], pull: 'down', strength: 0.7, len: [0.035, 0.05], r0: 0.004, r1: 0.003, segs: 1, sides: 3, wander: 0, level: 3, at: 0.45, full: 0.85 };          // (its short stalk, out from the cane and over, so the bunch hangs beside the cane, not round it)
+      const bunch = { tag: 'bunch', on: 'cane', dodge: true, away: 0.5, n: [2, 3], t: [0.2, 0.4], el: [-0.9, -0.5], pull: 'down', strength: 0.7, len: [0.07, 0.1], r0: 0.004, r1: 0.003, segs: 1, sides: 3, wander: 0, level: 3, at: 0.45, full: 0.85 };          // (its short stalk, out from the cane and over, so the bunch hangs beside the cane, not round it)
       const leaves = (more) => ({ type: 'leaves', on: 'cane', n: 22, t: [0.04, 1], cells: ['grapeLeaf'], size: [0.22, 0.3], aspect: 1, el: [0.3, 0.9], droop: 0.25, arrange: 'alternate', ...more });
-      const flowers = { flower: 'grapes', on: ['bunch'], share: 1, from: 0.5 }, mapTop = 2, low = { potato: { leafN: 0.7, leafS: 1.2, keepN: 0.8 }, map: { leafN: 0.3, leafS: 1.6, keepN: 0.6 } };          // (far off a vineyard row is still its leafy canes)
-      const wood = { tag: 'trunk', n: 1, r0: [0.035, 0.05], r1: 0.028, youngR: 0.18, sides: 7, minSides: 4, level: 0, keep: true, at: 0, full: 0.5, bulge: 0.15, ...NOBEND };
+      const flowers = { flower: 'grapes', on: ['bunch'], share: 1, from: 0.5, hang: 0.4, sizeK: 1.8 }, mapTop = 2, low = { potato: { leafN: 0.7, leafS: 1.2, keepN: 0.8 }, map: { leafN: 0.3, leafS: 1.6, keepN: 0.6 } };          // (far off a vineyard row is still its leafy canes)
+      const wood = { tag: 'trunk', n: 1, r0: [0.05, 0.065], r1: 0.034, youngR: 0.18, sides: 7, minSides: 4, level: 0, keep: true, at: 0, full: 0.5, bulge: 0.15, ...NOBEND };
       if (k === 'wires') return {
         axes: [
           { ...wood, guide: 'trunk', twine: { r: 0.024, turns: 0.15 }, len: [2, 2], segs: 6, wander: 0.03 },
@@ -136,9 +134,9 @@ function grapevine() {
         ],
         foliage: [leaves({ face: 'out', fan: Math.PI, el: [0.05, 0.4], droop: 0.1 }), leaves({ on: 'drape', n: 10, t: [0.1, 1], el: [0.2, 0.8], droop: 0.3 }), leaves({ on: 'trunk', n: 3, t: [0.6, 1], size: [0.14, 0.2] })], flowers, mapTop, low };
       return {          // (nothing to climb: a sprawl of canes over a low heap)
-        axes: [{ ...wood, climb: true, pull: 'out', n: 2, el: [0.2, 0.4], len: [0.8, 1.1], segs: 6, strength: 0.3, wander: 0.2 },
-          { ...cane, on: 'trunk', cling: true, spread: 1.2, lift: 0, len: [0.6, 1.0], strength: 0, wander: 0.3, lowSegs: 4, ...NOBEND }, tendril, { ...bunch, away: 0 }],
-        foliage: [leaves({ face: 'out', fan: Math.PI, el: [0.1, 0.5], droop: 0.1 }), leaves({ on: 'trunk', n: 4, t: [0.4, 1], size: [0.14, 0.2], face: 'out', fan: Math.PI, el: [0.1, 0.5], droop: 0.1 })], flowers, mapTop, low: { ...low, potato: { keepN: 1, leafN: 0.55, leafS: 1.15 } } };          // (a few on the old wood too: a cutting's first leaves; at Potato a heap keeps all its canes, so it keeps its height)
+        axes: [{ ...wood, r0: [0.035, 0.05], r1: 0.028, climb: true, pull: 'out', n: 2, el: [0.2, 0.4], len: [0.8, 1.1], segs: 6, strength: 0.3, wander: 0.2 },
+          { ...cane, on: 'trunk', cling: true, spread: 1.2, lift: 0, len: [0.6, 1.0], strength: 0, wander: 0.3, lowSegs: 4, ...NOBEND }, tendril, { ...bunch, away: 0, el: [0.1, 0.5] }],
+        foliage: [leaves({ face: 'out', fan: Math.PI, el: [0.1, 0.5], droop: 0.1 }), leaves({ on: 'trunk', n: 4, t: [0.4, 1], size: [0.14, 0.2], face: 'out', fan: Math.PI, el: [0.1, 0.5], droop: 0.1 })], flowers: { ...flowers, hang: 0, sizeK: 1 }, mapTop, low: { ...low, potato: { keepN: 1, leafN: 0.55, leafS: 1.15 } } };          // (a few on the old wood too: a cutting's first leaves; at Potato a heap keeps all its canes, so it keeps its height)
     } } }));
 }
 
@@ -147,18 +145,18 @@ function grapevine() {
 // the ground; a few big heart leaves along them and thin aerial roots hanging (for the dinosaur game's jungle)
 function liana() {
   return finish(base({ id: 'liana', label: 'Jungle liana', height: 8, quality: { potato: 560, normal: 2200, gaming: 5000 }, floor: { leaves: 0.4 },
-    wood: { bark: 'oak', a: '#4a3e30', b: '#867460' }, leaf: { a: '#1e3e1c', b: '#4e7a36', c: '#5a5a34', mute: 0 },
+    wood: { bark: 'oak', a: '#6a5e48', b: '#a89a7c' }, leaf: { a: '#1e3e1c', b: '#4e7a36', c: '#5a5a34', mute: 0 },
     wind: { sway: 0.6, flutter: 0.4 }, light: { mix: 0.5, dark: 0.45 },
     vine: { on: ['hang'], heapH: 0.55, grow: (S) => {
       const hangs = S.kind === 'hang';
-      const rope = { tag: 'rope', n: 3, min: 1, r0: [0.045, 0.065], r1: 0.03, youngR: 0.2, sides: 6, minSides: 3, stagger: true, level: 0, keep: true, at: 0, full: 0.7, allSegs: true };
+      const rope = { tag: 'rope', n: 3, min: 1, r0: [0.07, 0.095], r1: 0.05, youngR: 0.2, sides: 6, minSides: 3, stagger: true, level: 0, keep: true, at: 0, full: 0.7, allSegs: true };
       return {
         axes: hangs ? [
           { ...rope, guide: 'rope', twine: { r: 0.06, turns: 0.3, jitter: 0.3 }, len: [60, 60], youngLen: 0.12, segs: 24, hang: true, swing: 0.25, bend: 0.1 },
           { tag: 'drop', on: 'rope', guide: 'drops', t: 'guide', n: 3, min: 1, rOf: 0.45, r1: 0.008, len: [6, 6], segs: 6, sides: 4, minSides: 3, wander: 0.15, hang: true, swing: 0.6, level: 1, keep: true, at: 0.4, full: 0.9, allSegs: true },
           { tag: 'root', on: 'rope', noMap: true, n: 10, t: [0.35, 0.8], el: [-1.55, -1.4], pull: 'down', strength: 0.6, len: [0.6, 2.2], r0: 0.003, r1: 0.0018, segs: 5, sides: 3, wander: 0.04, hang: true, swing: 1.5, level: 1, at: 0.5, full: 1, dodge: true },
         ] : [
-          { ...rope, climb: true, pull: 'out', el: [0.1, 0.3], len: [1.6, 2.4], segs: 10, mapSegs: 5, strength: 0.3, wander: 0.15 },
+          { ...rope, r0: [0.045, 0.065], r1: 0.03, climb: true, pull: 'out', el: [0.1, 0.3], len: [1.6, 2.4], segs: 10, mapSegs: 5, strength: 0.3, wander: 0.15 },
         ],
         foliage: [
           { type: 'leaves', on: 'rope', n: 9, t: [0.3, 1], cells: ['heartLeaf'], size: [0.2, 0.3], aspect: 0.85, el: [-0.2, 0.6], droop: 0.35, arrange: 'alternate', leaf: { a: '#1e3e1c', b: '#4e7a36', c: '#5a5a34', mute: 0 } },
@@ -173,7 +171,7 @@ function liana() {
 // one twines), covered in heart-shaped leaves on long stalks and wide blue-violet funnels with white throats facing up and
 // out; an annual: frost browns its leaves and leaves the dead stems on their support
 function morningGlory() {
-  return finish(base({ id: 'morningGlory', label: 'Morning glory', height: 1.9, quality: { potato: 340, normal: 1500, gaming: 3400 }, floor: { leaves: 0.2 },
+  return finish(base({ id: 'morningGlory', label: 'Morning glory', height: 1.9, quality: { potato: 340, normal: 2000, gaming: 3400 }, floor: { leaves: 0.2 },
     wood: { bark: 'flesh', a: '#4e6a2a', b: '#7a8a44', autumn: { a: '#5a4a30', b: '#8a7a5a' } }, leaf: { a: '#2a4c20', b: '#64903e', c: '#5a6a2a', mute: 0, autumn: { turn: 0.6, a: '#5a5428', b: '#9a8a4a', drop: [0.5, 1] } },
     wind: { sway: 0.6, flutter: 0.9 }, light: { mix: 0.5, dark: 0.4 },
     vine: { on: ['wires', 'post'], heapH: 0.4, grow: (S) => {
@@ -189,7 +187,7 @@ function morningGlory() {
       axes.push(...stems.map((on) => ({ tag: 'stalk' + on, on, n: [4, 6], t: [0.3, 1], el: [0.5, 1.1], len: [0.05, 0.08], r0: 0.0016, r1: 0.0012, segs: 2, sides: 3, strength: 0.6, wander: 0, dodge: true, level: 1, at: 0.5, full: 0.9 })));          // (each flower on its own stalk standing out from the leaves)
       return {
         axes,
-        foliage: stems.map((on) => ({ type: 'leaves', on, n: 56, t: [0.04, 1], cells: ['heartLeaf'], size: [0.15, 0.21], aspect: 0.95, el: [0.4, 0.9], droop: 0.2, arrange: 'alternate', sizeRamp: [1, 0.75] })),
+        foliage: stems.map((on) => ({ type: 'leaves', on, n: 70, t: [0.04, 1], cells: ['heartLeaf'], size: [0.16, 0.22], aspect: 0.95, el: [0.4, 0.9], droop: 0.2, arrange: 'alternate', sizeRamp: [1, 0.75] })),
         flowers: { flower: 'morningGlory', on: stems.map((on) => 'stalk' + on), share: 1, from: 0.45 } };
     } } }));
 }
