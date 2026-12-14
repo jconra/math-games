@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=37';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=37';
+import { mulberry32 } from './rng.js?v=38';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=38';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -2696,6 +2696,98 @@ function cottonBollPaint(g, rand, w, h, low) {
         gr.addColorStop(0, enc(1, 0.85)); gr.addColorStop(0.7, enc(0.82, 0.6)); gr.addColorStop(1, enc(0.6, 0.4, 0, 0.8)); g.fillStyle = gr; g.beginPath(); g.arc(px, py, pr, 0, TAU); g.fill(); } }
   }
 }
+// ------------------------------------------------------------------ FLORA VINES (on the second page)
+// Each painted from its own seed (never the shared stream's place in the list), so a picture added before them in a merge
+// leaves them as they are, and they leave the others as they are.
+// A palmate leaf from its foot: the outline r(a) round the point where the stalk meets the blade, five main veins
+// out into the lobes; `lobes` [[angle, reach, width]], `body` the blade between them, `teeth` how many and how deep
+function lobedLeaf(g, rand, cx, foot, S, o) {
+  const { lobes, body, teeth = [0, 0], sinus = 0.2 } = o;
+  const rAt = (a) => { let r = body * (0.78 + 0.22 * Math.cos(a * 0.5)); for (const [la, ll, lw] of lobes) { const d = Math.abs(a - la); if (d < lw) r = Math.max(r, ll - (ll - body) * Math.pow(d / lw, o.lobePow ?? 1.4)); } return r * (1 - teeth[1] * Math.pow(Math.abs(Math.sin(a * teeth[0] * 0.5)), 3)); };
+  const span = Math.PI - sinus, pts = []; for (let i = 0; i <= 220; i++) { const a = -span + i / 220 * 2 * span, r = rAt(a); pts.push([cx + Math.sin(a) * r * S, foot - Math.cos(a) * r * S]); }
+  const outline = () => { g.beginPath(); g.moveTo(cx, foot); for (const p of pts) g.lineTo(p[0], p[1]); g.closePath(); };
+  const gr = g.createRadialGradient(cx - S * 0.15, foot - S * 0.45, S * 0.05, cx, foot - S * 0.3, S * 1.0); gr.addColorStop(0, enc(0.62, 0.42)); gr.addColorStop(0.6, enc(0.5, 0.3)); gr.addColorStop(1, enc(0.56, 0.5));
+  g.fillStyle = gr; outline(); g.fill();
+  if (o.low) return;
+  g.save(); outline(); g.clip();
+  for (let i = 0; i < 260; i++) { const a = (rand() * 2 - 1) * span, r = Math.sqrt(rand()) * rAt(a) * S; g.fillStyle = enc(0.4 + rand() * 0.25, 0.25 + rand() * 0.3, 0, 0.12); g.beginPath(); g.arc(cx + Math.sin(a) * r, foot - Math.cos(a) * r, S * (0.02 + rand() * 0.04), 0, TAU); g.fill(); }          // (a soft mottle)
+  g.strokeStyle = enc(0.74, 0.55, 0, 0.55); g.lineCap = 'round';
+  for (const [la, ll] of lobes) { const ux = Math.sin(la), uy = -Math.cos(la), L = ll * S * 0.95; g.lineWidth = Math.max(0.8, S * 0.022); g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx + ux * L, foot + uy * L); g.stroke();
+    for (const sd of [-1, 1]) for (let q = 1; q <= 4; q++) { const u = q / 5, bx = cx + ux * L * u, by = foot + uy * L * u, a2 = la + sd * 0.9, l2 = S * 0.2 * (1 - u * 0.6); g.lineWidth = Math.max(0.5, S * 0.01); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.sin(a2) * l2, by - Math.cos(a2) * l2); g.stroke(); } }
+  const sh = g.createLinearGradient(cx - S, foot - S, cx + S, foot); sh.addColorStop(0, enc(0.9, 0.5, 0, 0.12)); sh.addColorStop(1, enc(0.2, 0.2, 0, 0.18)); g.fillStyle = sh; g.fillRect(cx - S * 2, foot - S * 2, S * 4, S * 4);
+  g.strokeStyle = enc(0.32, 0.25, 0, 0.55); g.lineWidth = Math.max(0.6, S * 0.012); outline(); g.stroke();
+  g.restore();
+}
+// A grape leaf: big, roundish, three main lobes and two small ones with shallow bays between, a deep heart-shaped notch
+// where the stalk joins, coarse teeth all round, five pale veins from the foot (not a maple's: broader, rounder lobes, the
+// bays shallow; not a fig's: lobes cut only a third of the way in)
+function grapeLeafPaint(g, rand, w, h, low) {
+  const cx = w / 2, foot = h * 0.5, S = h * 0.47; g.lineCap = 'round';
+  g.strokeStyle = enc(0.45, 0.5, 1); g.lineWidth = w * 0.025; g.beginPath(); g.moveTo(cx, h * 0.995); g.quadraticCurveTo(cx + w * 0.03, h * 0.75, cx, foot); g.stroke();
+  lobedLeaf(g, rand, cx, foot, S, { body: 0.5, lobes: [[0, 1, 0.62], [-1.1, 0.92, 0.58], [1.1, 0.92, 0.58], [-2.2, 0.72, 0.55], [2.2, 0.72, 0.55]], teeth: [44, 0.08], sinus: 0.5, lobePow: 1.25, low });          // (the bays between the lobes cut about half way in, the notch at the stalk deep: a grape's, not a pumpkin's shallow-lobed round leaf)
+}
+// A wisteria leaf: a long midrib with eleven to fifteen narrow pointed oval leaflets in pairs and one at its tip, a little
+// drooping (feathery, not a lilac's heart leaf)
+function wisteriaLeafPaint(g, rand, w, h, low) {
+  const cx = w / 2, y0 = h * 0.97, y1 = h * 0.05, n = low ? 5 : 7; g.lineCap = 'round';
+  const mid = (t) => [cx + Math.sin(t * 2.2) * w * 0.03, lerp2(y0, y1, t)];
+  g.strokeStyle = enc(0.45, 0.5, 1); g.lineWidth = w * 0.025; g.beginPath(); for (let i = 0; i <= 20; i++) { const p = mid(i / 20); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke();
+  const leaflet = (x, y, a, L, Wd, tone) => { g.save(); g.translate(x, y); g.rotate(a); const gr = g.createLinearGradient(0, 0, 0, -L); gr.addColorStop(0, enc(0.5 * tone, 0.3)); gr.addColorStop(1, enc(0.62 * tone, 0.5)); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(Wd, -L * 0.25, Wd * 0.8, -L * 0.75, 0, -L); g.bezierCurveTo(-Wd * 0.8, -L * 0.75, -Wd, -L * 0.25, 0, 0); g.fill();
+    if (!low) { g.strokeStyle = enc(0.7, 0.5, 0, 0.5); g.lineWidth = Math.max(0.5, Wd * 0.12); g.beginPath(); g.moveTo(0, -L * 0.05); g.lineTo(0, -L * 0.9); g.stroke(); } g.restore(); };
+  for (let i = 0; i < n; i++) { const t = 0.16 + i / n * 0.78, [x, y] = mid(t), L = h * 0.2 * (1 - t * 0.35), Wd = L * 0.24;
+    for (const sd of [-1, 1]) leaflet(x, y, sd * (1.15 - t * 0.35) + (rand() - 0.5) * 0.12, L, Wd, 0.9 + rand() * 0.2); }
+  const [tx, ty] = mid(0.95); leaflet(tx, ty + h * 0.02, (rand() - 0.5) * 0.1, h * 0.14, h * 0.035, 1.05);
+}
+// A heart-shaped leaf: a broad heart, a pointed tip, a deep notch at its foot, curved veins from the foot; on its stalk at
+// the bottom middle (a morning glory's; drawn bigger and darker, a liana's)
+function heartLeafPaint(g, rand, w, h, low) {
+  const cx = w / 2, foot = h * 0.56, S = h * 0.52; g.lineCap = 'round';
+  g.strokeStyle = enc(0.42, 0.5, 1); g.lineWidth = w * 0.03; g.beginPath(); g.moveTo(cx, h * 0.995); g.lineTo(cx, foot); g.stroke();
+  const outline = () => { g.beginPath(); g.moveTo(cx, foot - S * 0.02); g.bezierCurveTo(cx + S * 0.25, foot + S * 0.12, cx + S * 0.62, foot - S * 0.05, cx + S * 0.5, foot - S * 0.45); g.bezierCurveTo(cx + S * 0.4, foot - S * 0.72, cx + S * 0.1, foot - S * 0.85, cx, foot - S * 1.02);
+    g.bezierCurveTo(cx - S * 0.1, foot - S * 0.85, cx - S * 0.4, foot - S * 0.72, cx - S * 0.5, foot - S * 0.45); g.bezierCurveTo(cx - S * 0.62, foot - S * 0.05, cx - S * 0.25, foot + S * 0.12, cx, foot - S * 0.02); g.closePath(); };
+  const gr = g.createRadialGradient(cx - S * 0.1, foot - S * 0.5, S * 0.05, cx, foot - S * 0.4, S * 0.8); gr.addColorStop(0, enc(0.62, 0.45)); gr.addColorStop(0.7, enc(0.5, 0.32)); gr.addColorStop(1, enc(0.56, 0.52));
+  g.fillStyle = gr; outline(); g.fill(); if (low) return;
+  g.save(); outline(); g.clip(); g.strokeStyle = enc(0.75, 0.55, 0, 0.5);
+  g.lineWidth = Math.max(0.7, S * 0.022); g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx, foot - S * 0.98); g.stroke();
+  for (const sd of [-1, 1]) for (let q = 0; q < 4; q++) { const y = foot - S * (0.02 + q * 0.2), l = S * (0.55 - q * 0.1); g.lineWidth = Math.max(0.5, S * 0.012); g.beginPath(); g.moveTo(cx, y); g.quadraticCurveTo(cx + sd * l * 0.6, y - l * 0.05, cx + sd * l * 0.85, y - l * 0.55); g.stroke(); }
+  const sh = g.createRadialGradient(cx - S * 0.2, foot - S * 0.6, 0, cx - S * 0.2, foot - S * 0.6, S * 0.4); sh.addColorStop(0, enc(0.95, 0.45, 0, 0.3)); sh.addColorStop(1, enc(0.95, 0.45, 0, 0)); g.fillStyle = sh; g.fillRect(0, 0, w, h);
+  g.strokeStyle = enc(0.3, 0.25, 0, 0.55); g.lineWidth = Math.max(0.6, S * 0.014); outline(); g.stroke(); g.restore();
+}
+// HEADS7 in cells.js: a wisteria's hanging chain (left quarter, the whole height: its stalk at the top middle, many small pea
+// flowers on short stalks all round it, biggest and most open at the top, narrowing to a tip of closed buds, darker); a
+// grape bunch (second quarter, top: its stalk at the top middle, a hanging cone of round berries, shoulders at the top, each
+// berry lit from the upper left with a bloom; the two colours run from the berry's shade (0) to its light (1))
+function heads7Paint(g, rand, w, h, low) {
+  const k = w / 512; g.lineCap = 'round';
+  const inCell = (x0, x1, y0, y1, fn) => { g.save(); g.beginPath(); g.rect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2); g.clip(); g.translate(x0, y1); g.scale(1, -1); fn(x1 - x0, y1 - y0); g.restore(); };          // (painted hanging, then turned over: in the cell each stands on its stalk at the bottom middle, as every head does, and a hanging stem carries it down past its end)
+  inCell(0, w * 0.25, 0, h, (W, H) => {          // the wisteria chain
+    const cx = W / 2, n = low ? 26 : 70, list = [];
+    g.strokeStyle = enc(0.32, 0.2, 1); g.lineWidth = 3 * k; g.beginPath(); g.moveTo(cx, 0); g.quadraticCurveTo(cx + W * 0.04, H * 0.5, cx - W * 0.02, H * 0.97); g.stroke();
+    for (let i = 0; i < n; i++) { const t = Math.pow(i / n, 0.9), y = H * (0.03 + 0.93 * t), sp = W * 0.42 * (1 - 0.75 * t) * (0.55 + 0.45 * rand()), a = rand() * TAU; list.push({ x: cx + Math.cos(a) * sp, y: y + rand() * H * 0.012, z: Math.sin(a), t, s: W * (0.17 - 0.1 * t) * (0.85 + 0.3 * rand()) }); }
+    list.sort((p, q) => p.z - q.z);
+    for (const f of list) {
+      const lit = 0.55 + 0.35 * (f.z * 0.5 + 0.5), bud = f.t > 0.72;
+      g.strokeStyle = enc(0.35, 0.3, 1, 0.8); g.lineWidth = 1.2 * k; g.beginPath(); g.moveTo(cx, f.y - f.s * 0.3); g.lineTo(f.x, f.y); g.stroke();
+      if (bud) { g.fillStyle = enc(lit * 0.8, 0.05); g.beginPath(); g.ellipse(f.x, f.y, f.s * 0.32, f.s * 0.42, 0, 0, TAU); g.fill(); continue; }
+      g.fillStyle = enc(lit, 0.75); g.beginPath(); g.ellipse(f.x, f.y - f.s * 0.12, f.s * 0.55, f.s * 0.5, 0, 0, TAU); g.fill();          // (the standard: the big upper petal, palest)
+      g.fillStyle = enc(lit * 0.85, 0.15); g.beginPath(); g.ellipse(f.x, f.y + f.s * 0.2, f.s * 0.34, f.s * 0.3, 0, 0, TAU); g.fill();          // (the keel and wings under it, deeper)
+      if (!low) { g.fillStyle = enc(0.95, 0.9, 0, 0.9); g.beginPath(); g.ellipse(f.x, f.y - f.s * 0.05, f.s * 0.09, f.s * 0.12, 0, 0, TAU); g.fill(); }          // (the pale yellow-white blotch at its heart)
+    }
+  });
+  inCell(w * 0.25, w * 0.5, 0, h * 0.6, (W, H) => {          // the grape bunch
+    const cx = W / 2, n = low ? 30 : 64, list = [], top = H * 0.08;
+    g.strokeStyle = enc(0.35, 0.4, 1); g.lineWidth = 3.4 * k; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, top + H * 0.08); g.stroke();
+    for (let i = 0; i < n; i++) { const t = rand(), y = top + H * 0.82 * Math.pow(t, 0.85), half = W * 0.44 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)), 0.75) * (1 - 0.55 * t), a = rand() * TAU; list.push({ x: cx + Math.cos(a) * half * Math.sqrt(rand()), y, z: Math.sin(a), r: W * 0.075 * (0.85 + 0.3 * rand()) }); }
+    list.sort((p, q) => p.z - q.z);
+    for (const b of list) {
+      const lit = 0.5 + 0.3 * (b.z * 0.5 + 0.5), gr = g.createRadialGradient(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.1, b.x, b.y, b.r * 1.05);
+      gr.addColorStop(0, enc(Math.min(1, lit + 0.3), 1)); gr.addColorStop(0.55, enc(lit, 0.55)); gr.addColorStop(1, enc(lit * 0.55, 0)); g.fillStyle = gr; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill();
+      if (!low) { g.fillStyle = enc(0.95, 1, 0, 0.35); g.beginPath(); g.arc(b.x - b.r * 0.38, b.y - b.r * 0.38, b.r * 0.18, 0, TAU); g.fill(); }
+    }
+  });
+}
+
 const PAINTERS = {
   // (FLORA BROADLEAF 1)
   maple: (g, r, w, h, low) => palmClump(g, r, w, h, { shape: 'maple', leaf: 0.075, count: 150, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.38, stalk: 0.5, rim: low ? null : [0.3, 1.35], low }),
@@ -2768,6 +2860,8 @@ const PAINTERS = {
   pumpkinLeaf: (g, r, w, h, low) => lobedLeafPaint(g, r, w, h, low, { lobes: 5, cut: 0.4, span: 1.65, lobeW: 0.4, teeth: 0.05, nTeeth: 60, mottle: 1, rough: 1, lum: 0.5, yel: 0.38, vein: 0.014, stalkW: 0.06, cy: 0.38, R: 0.46 }),
   cottonLeaf: (g, r, w, h, low) => lobedLeafPaint(g, r, w, h, low, { lobes: 5, cut: 0.5, span: 1.5, lobeW: 0.34, teeth: 0.01, nTeeth: 40, lum: 0.52, yel: 0.42, vein: 0.012 }),
   cabbageLeaf: cabbageLeafPaint, carrotLeaf: carrotLeafPaint, tomatoLeaf: tomatoLeafPaint, tomatoTruss: tomatoTrussPaint, cottonBoll: cottonBollPaint,
+  // (FLORA VINES: each from its own seed)
+  grapeLeaf: (g, r, w, h, low) => grapeLeafPaint(g, mulberry32(9101), w, h, low), wisteriaLeaf: (g, r, w, h, low) => wisteriaLeafPaint(g, mulberry32(9102), w, h, low), heartLeaf: (g, r, w, h, low) => heartLeafPaint(g, mulberry32(9103), w, h, low), heads7: (g, r, w, h, low) => heads7Paint(g, mulberry32(9104), w, h, low),
 };
 export const PAINTED = Object.keys(PAINTERS);
 

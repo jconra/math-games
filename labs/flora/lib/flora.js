@@ -15,12 +15,13 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=37';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=37';
-import { mipChain } from './mips.js?v=37';
-import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=37';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=37';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=37';
+import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=38';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=38';
+import { mipChain } from './mips.js?v=38';
+import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=38';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=38';
+import { onSupport } from './support.js?v=38';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=38';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -391,7 +392,9 @@ export class Flora {
   }
   recipeOf(id) { const r = typeof id === 'string' ? this.recipes[id] : id; if (!r) throw new Error('Flora: no plant called "' + id + '"'); return r; }
   // the plant as plain arrays (grow.js), with this atlas's picture corners
-  grow(id, opts = {}) { return growPlant(this.recipeOf(id), { ...opts, uv: this.layout.uv }); }
+  grow(id, opts = {}) { return growPlant(this.onIts(id, opts), { ...opts, uv: this.layout.uv }); }
+  // a vine on the support it is handed (`opts.support`, from support.js: a wall, a post, a tree, wires, a pergola, a hang), else as it is
+  onIts(id, opts) { const r = this.recipeOf(id); return opts && opts.support && r.vine ? onSupport(r, opts.support) : r; }
   geometry(id, opts = {}) {
     const p = this.grow(id, opts), g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
@@ -412,7 +415,7 @@ export class Flora {
   // `bloomShare` (or the recipe's own): of a flowering plant, only this share of the copies flower, the rest are the same
   // plant without its flowers (a yucca seldom has its stalk up): two draw calls, one handle, placed and freed as one
   field(id, count, opts = {}) {
-    const r = this.recipeOf(id), share = opts.bloomShare ?? r.bloomShare ?? 1;
+    const r = this.onIts(id, opts), share = opts.bloomShare ?? r.bloomShare ?? 1;
     if (!r.flowers || share >= 1) return this._field(r, count, opts);
     const bloom = this._field(r, count, opts), bare = this._field(outOfBloom(r), count, opts), n = [0, 0], slot = new Int32Array(count).fill(-1), kind = new Uint8Array(count);
     bloom.add(bare); if (bloom.userData.shadow && bare.userData.shadow) bloom.userData.shadow.add(bare.userData.shadow);
