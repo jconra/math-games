@@ -140,6 +140,19 @@ export const CELLS = {
   heads5:    { w: 640, h: 256, anchor: 'b', what: 'Flower heads and petals, for the flowers of FLORA FLOWERS 2 (HEADS5 says where each is): a foxglove\'s long tube and a bluebell\'s slim bell from the side, hanging; a bleeding heart\'s locket; a lily\'s trumpet from the side; a fireweed\'s spike; a tiger lily from above (a ball of curled-back spotted petals) and from the side, hanging; an iris from above; a cosmos flower from above; a spotted lily petal; an iris fall' },
   cutLeaf:   { w: 128, h: 128, anchor: 'b', what: 'A buttercup leaf from above: cut deep into three to five lobes, each lobe cut again and toothed, on its stalk at the bottom middle' },
   threadLeaf: { w: 128, h: 128, anchor: 'b', what: 'A leaf cut into threads (a cosmos\'s): a thin midrib with fine thread-like lobes in pairs, each lobe forked again (FLORA FLOWERS 2).' },
+  // (FLORA CROPS: the eight crops, on the second page too)
+  wheat:       { w: 256, h: 512, anchor: 'b', what: 'A clump of wheat from the side, for crossed cards: straight stalks standing close, long narrow blades arching off their lower half, and a bearded ear on top of each, two rows of plump spikelets with long fine awns (the ears in the third colour, so they ripen gold apart from the stalks)' },
+  cerealYoung: { w: 128, h: 256, anchor: 'b', what: 'A young cereal (wheat, rice) from the side: a few broad soft blades from one point, the outer ones arching over' },
+  stubble:     { w: 256, h: 128, anchor: 'b', what: 'Stubble after the harvest, for crossed cards: short cut straw stalks standing in a tuft, a few broken over, loose straw lying at their feet' },
+  rice:        { w: 256, h: 512, anchor: 'b', what: 'A clump (hill) of rice from the side: a dense fountain of long fine blades arching out, and slim stalks whose loose panicles hook over and hang, strung with small grains (the grains in the third colour)' },
+  cornBits:    { w: 256, h: 256, anchor: 'b', what: 'Corn\'s parts, for crossed cards (CORN_BITS says where): the tassel, a stiff spike with a dozen side branches hung with pale florets (left half); an ear\'s silk spilling from the husk tip (top right)' },
+  pumpkinLeaf: { w: 256, h: 512, anchor: 'b', what: 'A pumpkin leaf from above on its long hollow stalk (the stalk the lower part of the picture, so one bent card is stalk and blade): a broad heart with five shallow pointed lobes and a toothed edge, veins out into each lobe with silvery flecks along them, rough with tiny hairs' },
+  cottonLeaf:  { w: 128, h: 128, anchor: 'b', what: 'A cotton leaf from above on its stalk: a hand of three to five pointed lobes cut half way in, smooth, veins out into each lobe' },
+  cabbageLeaf: { w: 256, h: 256, anchor: 'b', what: 'A cabbage leaf from above: broad and round, a waved edge, waxy, a thick pale midrib widening to its foot and pale veins forking from it' },
+  carrotLeaf:  { w: 128, h: 256, anchor: 'b', what: 'A carrot leaf from the side: a long bare stalk, then a triangular blade cut three times over into fine narrow segments, a fine fern' },
+  tomatoLeaf:  { w: 256, h: 256, anchor: 'b', what: 'A tomato leaf: a stalk with three pairs of big cut and toothed leaflets, small ones between, one at the tip' },
+  tomatoTruss: { w: 128, h: 128, anchor: 'c', what: 'A tomato truss: a zigzag stalk hung with five round fruits, each with a green star of a calyx on top (the fruit in the fruit colours, the calyx and stalk in the third)' },
+  cottonBoll:  { w: 128, h: 128, anchor: 'c', what: 'Cotton bolls on a twig, each burst open into three or four fat locks of white fluff held in the brown pointed husk (the fluff in the fruit colours, the husks in the third)' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
@@ -151,6 +164,8 @@ export const HEADS3 = { thyrse: [0, 1 / 3, 0, 1], mophead: [1 / 3, 2 / 3, 0, 0.5
 export const HEADS5 = { tube: [0, 1 / 10, 0, 0.5], bellNarrow: [1 / 10, 2 / 10, 0, 0.5], locket: [0, 1 / 10, 0.5, 1], trumpetSide: [1 / 10, 2 / 10, 0.5, 1], fireSpike: [2 / 10, 3 / 10, 0, 1],
   turkTop: [3 / 10, 5 / 10, 0, 0.5], irisTop: [3 / 10, 5 / 10, 0.5, 1], cosmosTop: [5 / 10, 7 / 10, 0.5, 1], spotted: [5 / 10, 6 / 10, 0, 0.5], fall: [6 / 10, 7 / 10, 0, 0.5], susanTop: [8 / 10, 1, 0, 0.5], turkSide: [8 / 10, 1, 0.5, 1] };          // (turkSide: FLORA FLOWERS 2 FIX, a tiger lily hanging, from the side)
 export const HEADS4 = { plume: [0, 0.5, 0, 1], panicle: [0.5, 0.75, 0, 1], cloverHead: [0.75, 1, 0, 0.25] };
+// where each part sits in the `cornBits` cell (FLORA CROPS), [left, right, top, bottom]
+export const CORN_BITS = { tassel: [0, 0.5, 0, 1], silk: [0.5, 1, 0, 0.5] };
 export const HEADS2 = { cattail: [0, 64 / 512, 0, 1], clock: [64 / 512, 224 / 512, 16 / 192, 176 / 192], columbineTop: [224 / 512, 384 / 512, 16 / 192, 176 / 192], raceme: [384 / 512, 1, 0, 1] };
 // the columns of the `sprouts` cell, left to right (a leaf's `sub` picks one)
 export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth', 'narrow'];          // (narrow: a willow's, WILLOW)

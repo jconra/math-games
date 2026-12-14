@@ -15,7 +15,7 @@
 //   ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
 import { Flora } from './lib/flora.js?v=34';
-import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom } from './lib/recipes.js?v=34';
+import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=34';
 import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=34';
 import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=34';
 import { coverage } from './lib/mips.js?v=34';
@@ -36,7 +36,7 @@ const KEYED = Q.get('key') === '1', ONE = Q.get('one') === '1';          // (for
 // ---- the settings ----
 const S = {
   plant: (sheetIds ? sheetIds[0] : studio) || Q.get('plant') || 'oak', growth: +(Q.get('growth') || 1), quality: Q.get('quality') || 'normal', budget: Q.get('tris') ? +Q.get('tris') : 0, seed: +(Q.get('seed') || 1),
-  style: Q.get('style') || 'real', season: +(Q.get('season') || 0),
+  style: Q.get('style') || 'real', season: +(Q.get('season') || 0), harvest: Q.get('harvest') === '1' ? 1 : 0,          // (harvest: a crop after it is reaped, picked or cut: FLORA CROPS)
   vary: Q.get('vary') != null ? +Q.get('vary') : 1,          // (how much one copy's colour differs from the next: 0 none, 1 the usual)
   flower: Q.get('flower') || '', flowerShare: +(Q.get('fshare') || 0.6), bloom: +(Q.get('bloom') || 1), flowerHue: +(Q.get('fhue') || 0), flowerSeed: +(Q.get('fseed') || 1),          // (the Flowers window: which flower is in the plant's socket, how many ends carry it, bud to over, its colours turned, the other-world seed)
   painted: Q.get('ground') === 'plain' ? 0 : 1,
@@ -75,6 +75,11 @@ const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2
   vertexShader: 'varying vec2 vP; varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main() { vP = position.xz; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
   fragmentShader: 'varying vec2 vP; varying vec3 vW;\n#include <fog_pars_fragment>\nvoid main() { float r = length(vP); vec3 V = normalize(cameraPosition - vW); float fr = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);\n vec3 deep = vec3(0.07, 0.11, 0.1), sky = vec3(0.42, 0.52, 0.62); vec3 c = mix(deep, sky, 0.18 + 0.6 * fr); c = mix(c, vec3(0.3, 0.3, 0.2), smoothstep(0.82, 1.0, r) * 0.6);\n gl_FragColor = vec4(c, smoothstep(1.0, 0.95, r));\n#include <fog_fragment>\n}' }));
 pool.position.y = 0.004; pool.renderOrder = -4; pool.visible = false; scene.add(pool);
+// a paddy (FLORA CROPS): the same still water as a rectangle under a crop field of a plant that grows in water (rice), with
+// a low earth bank round it; shallow, so the soil shows through it a little
+const paddy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pool.material.clone());
+paddy.material.fragmentShader = pool.material.fragmentShader.replace('float r = length(vP);', 'float r = max(abs(vP.x), abs(vP.y));').replace('vec3 deep = vec3(0.07, 0.11, 0.1)', 'vec3 deep = vec3(0.13, 0.14, 0.1)');
+paddy.position.y = 0.006; paddy.renderOrder = -4; paddy.visible = false; scene.add(paddy);
 
 // ---- the library ----
 let flora = null, plant = null, info = null;
@@ -120,6 +125,7 @@ function growNow() {
   let recipe = withFlower(recipeById(S.plant));
   if ((recipe.style || 'real') !== S.style && !Q.get('style')) { S.style = recipe.style || 'real'; makeFlora(); built.cells = null; }          // (a low-poly variety brings its own bold pictures)
   if (Q.get('rest') === '1') recipe = outOfBloom(recipe);          // (?rest=1: the plant out of flower, as most copies of a field stand: an agave without its pole; FLORA DESERT)
+  if (S.harvest) recipe = harvested(recipe);          // (?harvest=1: a crop after its harvest, its stubble or dry stalks or pumpkins on bare ground: FLORA CROPS)
   recipe = inAutumn(recipe, S.season);          // (its autumn colours, and a larch's needles falling late in the season: FLORA CONIFERS)
   if (S.dust > 0) recipe = { ...recipe, dust: S.dust };          // (the Looks window: the whole plant dusty, baked into it)
   shown = recipe;
@@ -146,6 +152,8 @@ const FILLS = {
   meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes, and flowers in big sweeps of colour: blue-purple lupine, yellow balsamroot and scarlet paintbrush, each kind in long broad bands of its own. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.36], ['tuftSeed', 0.22], ['tuftShort', 0.2], ['weedBroad', 0.1], ['tuftTall', 0.12]], count: 4600, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14], ...MEADOW_FLOWERS[MEADOW] },          // (sweeps: each kind in long broad bands, thick in the middle and thinning to the edge; drifts: each in three small patches)
   field: { label: 'Field', tip: 'Many kinds of plant and grass together in the one wind: tufts of every kind, paintbrush, lupine, yarrow, thistles, sunflowers and bracken in patches, sagebrush and hazel bushes, and a few aspens and birches. Every one leans the same way at the same place, and the gusts roll across as waves (the Wind window sets the wind).', kinds: [['tuftTall', 0.2], ['tuftDry', 0.16], ['tuftSeed', 0.12], ['tuftShort', 0.12], ['tuftFlower', 0.08], ['weedBroad', 0.06], ['paintbrush', 0.07], ['lupine', 0.06], ['yarrow', 0.05], ['thistle', 0.025], ['sunflower', 0.02], ['bracken', 0.025]], count: 3000, reach: 30, clear: 0.6, quality: 'normal', clumps: 170, more: [['sagebrush', 16, 0], ['hazel', 7, 2.4], ['aspen', 4, 7], ['birch', 3, 9]] },          // (FLORA 7)
   forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each drawn by how far away it is: whole near you, a simple tree further off, a flat stand-in card far away, and beyond that only the ground wearing the forest\'s colour (the Distance window switches this off, to compare).', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
+  row: { label: 'Row', tip: 'Sixteen of this plant in one straight row, as a farmer plants a crop, each its own seed and a little different in size, as it is now (its growth, its season, after its harvest).', kinds: 'self', rows: 1, count: +(Q.get('fn') || 16), quality: 'normal' },
+  crop: { label: 'Crop', tip: 'A field of this plant in straight rows, as a farmer sows a crop (a wheat field, a corn field, a rice paddy), as it is now: young, green, ripe or harvested, all together. Its rows are as far apart as the crop\'s own (a recipe\'s crop spacing); a water crop stands in a flooded paddy.', kinds: 'self', rows: true, count: +(Q.get('fn') || 0), quality: 'normal' },
   patch: { label: 'Patch', tip: 'Forty of this plant set about it, as a game would sow them, each of its own seed and size. A plant whose flowers are seldom up (a yucca) shows its flower stalk on only a share of them, as in the wild. The Looks window gives the copies their own flower colours, leaf tints and dust.', kinds: 'self', count: +(Q.get('pn') || 40), reach: +(Q.get('pr') || 7.5), clear: Q.get('pr') ? Math.min(1.4, +Q.get('pr') * 0.15) : 1.4, quality: 'normal' },
   map: { label: 'Map', tip: 'A hundred thousand trees of eight kinds over six square kilometres, every one in its Map form (about 100 triangles). With the Distance window\'s stand-ins on, the far ones are one flat card each, and beyond that the ground wears the forest\'s colour.', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 100000, reach: 1400, clear: 14, quality: 'map', simple: 'map', far: [650, 3200] },
 };
@@ -175,10 +183,20 @@ function setFill(kind) {
       for (let i = 0; i < n; i++) { const [x, z, size] = where(i); st.place(i, x, 0, z, rand() * 6.2832, size, rand()); }
       st.placed(); scene.add(st.group); stands.push(st); return;
     }
-    const m = flora.field(id, n, { quality: Q.get('fq') || F.quality, seed: 3 }); for (let i = 0; i < n; i++) { const [x, z, size] = where(i); m.place(i, x, 0, z, rand() * 6.2832, size, rand(), F.kinds === 'self' ? lookOf(i, x, F.reach) : undefined); } m.placed(); scene.add(m); if (m.userData.shadow) scene.add(m.userData.shadow); fillMeshes.push(m); };
+    // (a patch, a row or a crop of the plant on show takes its season and growth too, so a drift of fireweed can be shown in seed and a field young or ripe: FLORA CROPS)
+    const m = flora.field(id, n, { quality: Q.get('fq') || F.quality, seed: 3, ...(F.kinds === 'self' ? { bloom: S.bloom, growth: S.growth } : {}) }); for (let i = 0; i < n; i++) { const [x, z, size] = where(i); m.place(i, x, 0, z, rand() * 6.2832, size, rand(), F.kinds === 'self' ? lookOf(i, x, F.reach) : undefined); } m.placed(); scene.add(m); if (m.userData.shadow) scene.add(m.userData.shadow); fillMeshes.push(m); };
   // (a meadow is sparse and clumped, its tufts in a few sizes; a forest is scattered evenly)
   const spots = []; for (let i = 0; i < (F.clumps || 0); i++) { const a = rand() * 6.2832, d = F.reach * Math.sqrt(rand()); spots.push([Math.cos(a) * d, Math.sin(a) * d, 0.5 + rand() * 1.5]); }
   const SIZES = [0.6, 0.6, 0.95, 0.95, 0.95, 1.4];
+  paddy.visible = false;
+  if (F.rows) {          // a crop in straight rows: one row, or a field about square, the shown plant one of them (FLORA CROPS)
+    const r = shown || RECIPE[S.plant] || RECIPES[0], sp = r.crop || { along: 0.4, apart: 0.8, field: 400 }, n = F.rows === 1 ? F.count : F.count || sp.field || 400;
+    const nr = F.rows === 1 ? 1 : Math.max(1, Math.round(Math.sqrt(n * sp.along / sp.apart))), per = Math.ceil(n / nr), x0 = -(per - 1) * sp.along / 2, z0 = F.rows === 1 ? 0 : -(nr - 1) * sp.apart * 0.85;
+    const spots = []; for (let j = 0; j < nr; j++) for (let i = 0; i < per && spots.length < n; i++) { const x = x0 + i * sp.along + (rand() - 0.5) * sp.along * 0.35, z = z0 + j * sp.apart + (rand() - 0.5) * sp.apart * 0.12; if (Math.hypot(x, z) < sp.along * 0.6) continue; spots.push([x, z, 0.88 + rand() * 0.24]); }
+    put(r, spots.length, (i) => spots[i]);
+    if (r.water) { paddy.visible = true; paddy.scale.set(per * sp.along / 2 + sp.along, 1, (nr * sp.apart) / 2 + sp.apart * 0.6); paddy.position.set(0, 0.006, z0 + (nr - 1) * sp.apart / 2); }
+    applyLight(); return;
+  }
   for (const k of F.kinds === 'self' ? [[shown || S.plant, 1]] : F.kinds) {
     const [id, share] = Array.isArray(k) ? k : [k, 1 / F.kinds.length];
     put(id, Math.round((+(Q.get('fn') || 0) || F.count) * share), () => {
@@ -257,6 +275,7 @@ const WIN = {
     ['quality', 'Quality', 'pick', [['map', 'Map'], ['potato', 'Potato'], ['normal', 'Normal'], ['gaming', 'Gaming']], null, 'How much detail. Map: the cheapest form, about 100 triangles a tree, for a map of a hundred thousand of them (for another number, set the triangle budget below to a few dozen or more). Potato for weak phones, Gaming for the full plant. The outline is kept and the fine detail goes first.'],
     ['budget', 'Triangle budget', 0, 8000, 10, 'Or ask for a number of triangles and the plant is built to it (0: use the quality above). Fewer, bigger leaf cards first; then fewer sides on the wood; then the thinnest twigs are left out. Below the least a plant can be made that way, it is built in its Map form: a plain trunk and a few big leaf cards.', (v) => (v > 0 ? Math.round(v) + ' triangles' : 'off')],
     ['season', 'Autumn', 0, 1, 0.01, 'Turns the leaves toward their autumn colours (for plants that have them); a larch\'s needles fall late in it, bare at the far right. The leaf pictures hold only light and shade: the colour comes from the plant.', pct],
+    ['harvest', 'After harvest', 'toggle', null, null, 'A crop after its harvest: wheat and rice cut to stubble, corn picked and left as dry stalks, pumpkins cut and lying on bare ground, cabbages cut to their stumps, cotton picked. Plants that are not crops do not change.'],
   ] },
   light: { label: 'Light', items: [
     ['crownNormals', 'Light from the crown\'s middle', 'toggle', null, null, 'On: every leaf card is lit as part of one round crown, so the tree has a sunny side and a shaded side. Off: each card is lit by its own facing, and the tree flickers like a pile of flat pictures.'],
@@ -378,7 +397,7 @@ function changed(k) {
   if (k === 'flowerSeed') { S.flower = 'other'; refresh('flowers'); }          // ("Another world": the showing plant takes a flower made at random)
   if (['dust', 'copyDust', 'dustSpread', 'flower2Share', 'flower2', 'leafShare', 'leafTint', 'leafAmount'].includes(k)) { growNow(); return; }
   if (k === 'night' || k === 'glow') { applyLight(); return; }
-  if (['plant', 'growth', 'seed', 'quality', 'budget', 'season', 'flower', 'flowerShare', 'bloom', 'flowerHue', 'flowerSeed', 'vary'].includes(k)) { if (k === 'vary') applyLight(); growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
+  if (['plant', 'growth', 'seed', 'quality', 'budget', 'season', 'harvest', 'flower', 'flowerShare', 'bloom', 'flowerHue', 'flowerSeed', 'vary'].includes(k)) { if (k === 'vary') applyLight(); growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
   else if (k === 'step') setSolo();
   else applyLight();
   groundMat.uniforms.grid.value = S.grid ? 1 : 0;
@@ -537,7 +556,7 @@ makeFlora();
 if (Q.get('page') === 'atlas') { atlasPage(); document.getElementById('loading').remove(); }
 else {
   growNow(); syncTop(); frame();
-  if (Q.get('fill')) { setFill(Q.get('fill')); if (Q.get('fill') === 'forest') { cam.pos.set(0, 42, 96); cam.pitch = -0.32; cam.yaw = 0; } else if (Q.get('fill') === 'map') { if (Q.get('cam') === 'near') { cam.pos.set(0, 70, 190); cam.pitch = -0.3; } else { cam.pos.set(0, 480, 1560); cam.pitch = -0.3; } cam.yaw = 0; } else if (Q.get('cam') === 'low') { cam.pos.set(1.2, 0.62, 6.2); cam.pitch = -0.05; cam.yaw = 0.12; } else { cam.pos.set(0, 5.5, 17); cam.pitch = -0.26; cam.yaw = 0; } }
+  if (Q.get('fill')) { setFill(Q.get('fill')); if ((Q.get('cam') || '').includes(',')) { const c = Q.get('cam').split(',').map(Number); cam.pos.set(c[0], c[1], c[2]); cam.pitch = c[3] || 0; cam.yaw = c[4] || 0; } else if (Q.get('fill') === 'forest') { cam.pos.set(0, 42, 96); cam.pitch = -0.32; cam.yaw = 0; } else if (Q.get('fill') === 'map') { if (Q.get('cam') === 'near') { cam.pos.set(0, 70, 190); cam.pitch = -0.3; } else { cam.pos.set(0, 480, 1560); cam.pitch = -0.3; } cam.yaw = 0; } else if (Q.get('cam') === 'low') { cam.pos.set(1.2, 0.62, 6.2); cam.pitch = -0.05; cam.yaw = 0.12; } else { cam.pos.set(0, 5.5, 17); cam.pitch = -0.26; cam.yaw = 0; } }
   const sheet = [], group = [];
   // ?compare=url : another model (a .glb) stood beside the plant at the same height, under the same sun, for a side-by-side
   let other = null;
