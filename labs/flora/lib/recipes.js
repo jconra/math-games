@@ -1221,7 +1221,7 @@ export const RECIPES = [
     crown: { c: [0, 1.35, 0], r: [1.45, 0.85, 1.45] },
     wood: { bark: 'smooth', a: '#4a1410', b: '#9a3a26' }, leaf: { a: '#99b187', b: '#b8caa1', c: '#6a2a1a' }, light: { cardDark: 0.35 }, wind: { sway: 0.7, flutter: 0.4 },
     axes: [
-      { tag: 'stem', n: 8, even: true, ring: 0.22, out: [0.3, 0.95], len: [1.3, 1.75], r0: [0.03, 0.045], r1: 0.012, segs: 4, strength: 0.08, wander: 0.5, level: 1, keep: true, flare: 1.3 },
+      { tag: 'stem', n: 8, even: true, ring: 0.22, out: [0.4, 1.0], len: [1.3, 1.75], r0: [0.03, 0.045], r1: 0.012, segs: 4, strength: 0.1, wander: 0.45, level: 1, keep: true, flare: 1.3 },
       { tag: 'fork', on: 'stem', n: 3, even: true, t: [0.45, 1.0], spread: 0.9, lift: 0.45, len: [0.45, 0.8], rOf: 0.65, r1: 0.008, segs: 3, strength: 0.06, wander: 0.5, level: 2 },
       { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.4, 1.0], spread: 0.9, lift: 0.3, len: [0.2, 0.35], rOf: 0.6, r1: 0.003, segs: 2, strength: 0.08, wander: 0.3, level: 3 },
     ],
