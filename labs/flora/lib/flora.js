@@ -21,6 +21,7 @@ import { mipChain } from './mips.js?v=37';
 import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=37';
 import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=37';
 import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=37';
+import { fxShaders, fxNumbers, Visitors } from './fantasy.js?v=37';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -30,6 +31,10 @@ import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=37
 // A tint takes the part to its colour keeping its own light and dark: the lighter of the part's two colours becomes the
 // tint, the darker the tint as much darker. Leaves and sepals (part 0, not wood) take the leaf tint and the dust; petals
 // (parts 1, 4) the flower tint; the middle, fruit and wood keep their own.
+// FLORA FANTASY 1: a fantasy plant's wind numbers as plain floats, its corner's code (grow.js FX) above its part-and-glow
+// byte in the first (a whole number a float holds exactly), the rest as the library's own shader reads them
+const FX_DISC = 8192, FX_HOVER_BITS = 64 * 15, VIS_SLOTS = 4 * 9;
+function fxWind(p) { const w = p.wind, f = new Float32Array(w.length); for (let i = 0; i < w.length; i += 4) { f[i] = w[i] + 256 * p.fx[i / 4]; f[i + 1] = w[i + 1] / 255; f[i + 2] = w[i + 2] / 255; f[i + 3] = w[i + 3] / 255; } return new THREE.BufferAttribute(f, 4); }
 const LUM = '0.2126, 0.7152, 0.0722';
 const LOOK_GLSL = `
 ${DUST_GLSL()}
@@ -300,7 +305,7 @@ class Stand {
     const tinted = (mesh, k) => { mesh.onBeforeRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(this.tint ? STEP_TINT[k] : WHITE); mat.uniformsNeedUpdate = true; }; mesh.onAfterRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(WHITE); mat.uniformsNeedUpdate = true; }; };
     const mk = (g, mat, k) => { g.setAttribute('aVary', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)); const m = new THREE.InstancedMesh(g, mat, count); m.frustumCulled = false; m.count = 0; tinted(m, k); return m; };
     this.imposter = flora._imposter(gN);
-    this.whole = mk(gN, flora.material, 0); this.simple = mk(gM, flora.material, 1); this.standIn = mk(new THREE.PlaneGeometry(2, 2), this.imposter.material, 2);
+    this.whole = mk(gN, flora.materialOf(gN), 0); this.simple = mk(gM, flora.materialOf(gM), 1); this.standIn = mk(new THREE.PlaneGeometry(2, 2), this.imposter.material, 2);
     this.shadow = opts.shadow === false || flora.recipeOf(id).shadow === false ? null : flora.shadowOf(gN, count); if (this.shadow) this.shadow.frustumCulled = false;
     this.group = new THREE.Group(); this.group.add(this.whole, this.simple, this.standIn); if (this.shadow) this.group.add(this.shadow);
     this.M = new Float32Array(count * 16); this.V = new Float32Array(count * 3); this.P = new Float32Array(count * 4);
@@ -378,6 +383,7 @@ export class Flora {
     this.coverage = coverage;
     this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, fog: true, defines: { ...(coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}) } });
     this.material.alphaToCoverage = !!coverage; this.material.extensions = { derivatives: true };
+    this.fxUniforms = { uVis: { value: Array.from({ length: VIS_SLOTS }, () => new THREE.Vector4(1e6, 0, 1e6, -1)) }, uVisN: { value: 0 }, uNight: { value: 0 } }; this._fxMats = new Map(); this._visitors = null;          // (FLORA FANTASY 1: made only when a plant asks)
     this.shadowUniforms = { uDark: { value: 0.5 }, uTint: { value: new THREE.Color(0.03, 0.035, 0.05) } };
     this._shadows = new Set(); this._sunBaked = new THREE.Vector3();
     // the lighting lessons, each a switch (1 on, 0 off) a lab or a game can turn
@@ -395,15 +401,16 @@ export class Flora {
   geometry(id, opts = {}) {
     const p = this.grow(id, opts), g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.normal, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
-    g.setAttribute('aCard', new THREE.BufferAttribute(p.card, 3)); g.setAttribute('aFace', new THREE.BufferAttribute(p.face, 3, true)); g.setAttribute('aColA', new THREE.BufferAttribute(p.colA, 4, true)); g.setAttribute('aColB', new THREE.BufferAttribute(p.colB, 4, true)); g.setAttribute('aColC', new THREE.BufferAttribute(p.colC, 4, true)); g.setAttribute('aWind', new THREE.BufferAttribute(p.wind, 4, true)); g.setAttribute('aBendA', new THREE.BufferAttribute(p.bendA, 4)); g.setAttribute('aBendB', new THREE.BufferAttribute(p.bendB, 4));
+    g.setAttribute('aCard', new THREE.BufferAttribute(p.card, 3)); g.setAttribute('aFace', new THREE.BufferAttribute(p.face, 3, true)); g.setAttribute('aColA', new THREE.BufferAttribute(p.colA, 4, true)); g.setAttribute('aColB', new THREE.BufferAttribute(p.colB, 4, true)); g.setAttribute('aColC', new THREE.BufferAttribute(p.colC, 4, true)); g.setAttribute('aWind', p.fx ? fxWind(p) : new THREE.BufferAttribute(p.wind, 4, true)); g.setAttribute('aBendA', new THREE.BufferAttribute(p.bendA, 4)); g.setAttribute('aBendB', new THREE.BufferAttribute(p.bendB, 4));
     g.setIndex(new THREE.BufferAttribute(p.index, 1));
     const r = Math.max(p.radius, p.height) * 1.1;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, p.height / 2, 0), r); g.boundingBox = new THREE.Box3(new THREE.Vector3(-p.radius, p.floor, -p.radius), new THREE.Vector3(p.radius, p.height, p.radius));
+    if (p.fx) { const r = this.recipeOf(id), skip = new Uint8Array(p.vertices); for (let i = 0; i < p.vertices; i++) skip[i] = p.fx[i] & (FX_HOVER_BITS | FX_DISC) ? 1 : 0; g.userData.fx = { recipe: r, windBytes: p.wind, noShadow: skip, codes: p.fx }; }          // (FLORA FANTASY 1: a plant that does more than a real one is drawn by the fantasy shader; its hovering parts cast their own moving shadows, not the baked one)
     g.userData.plant = { id: this.recipeOf(id).id, triangles: p.triangles, vertices: p.vertices, height: p.height, radius: p.radius, detail: p.detail, stats: p.stats, crown: p.crown };
     return g;
   }
   plant(id, opts = {}) {
-    const g = this.geometry(id, opts), mesh = new THREE.Mesh(g, this.material);
+    const g = this.geometry(id, opts), mesh = new THREE.Mesh(g, this.materialOf(g));
     mesh.userData.plant = g.userData.plant; mesh.frustumCulled = true;
     if (opts.shadow !== false && this.recipeOf(id).shadow !== false) { const s = this.shadowOf(g); if (s) mesh.add(s); }          // (and a lone one too: a duckweed patch's shadow card darkened it from above, FLORA JUNGLE FIX)
     return mesh;
@@ -423,7 +430,7 @@ export class Flora {
     return bloom;
   }
   _field(id, count, opts = {}) {
-    const g = this.geometry(id, { ...opts, vary: opts.vary ?? 0 }), mesh = new THREE.InstancedMesh(g, this.material, count), vary = new Float32Array(count * 4);          // (the copies' shades come from their tints, not baked into the one shared plant: FLORA GROW)
+    const g = this.geometry(id, { ...opts, vary: opts.vary ?? 0 }), mesh = new THREE.InstancedMesh(g, this.materialOf(g), count), vary = new Float32Array(count * 4);          // (the copies' shades come from their tints, not baked into the one shared plant: FLORA GROW)
     g.setAttribute('aVary', new THREE.InstancedBufferAttribute(vary, 4));
     mesh.userData.plant = g.userData.plant; mesh.frustumCulled = false;
     const sh = opts.shadow !== false && this.recipeOf(id).shadow !== false ? this.shadowOf(g, count) : null; if (sh) { sh.frustumCulled = false; mesh.userData.shadow = sh; }          // (a recipe's `shadow: false`: no soft shadow card under its copies, for a skin a few millimetres thick on the water, which the card darkened from above: FLORA JUNGLE)
@@ -456,15 +463,16 @@ export class Flora {
   }
   _bakeShadow(mesh) {
     const { geometry, tex, plane } = mesh.userData.flora, L = this.uniforms.uSunDir.value, ly = Math.max(0.2, L.y), sx = -L.x / ly, sz = -L.z / ly;
-    const pos = geometry.attributes.position.array, idx = geometry.index.array, kind = geometry.attributes.aWind.array, uvs = geometry.attributes.uv.array, A = new Float32Array(SH * SH);
+    const fxg = geometry.userData.fx, skip = fxg ? fxg.noShadow : null, pos = geometry.attributes.position.array, idx = geometry.index.array, kind = fxg ? fxg.windBytes : geometry.attributes.aWind.array, uvs = geometry.attributes.uv.array, A = new Float32Array(SH * SH);
     const lv = this.atlasChain[Math.min(1, this.atlasChain.length - 1)], la = lv.data, lw = lv.width, lh = lv.height;      // (a small copy of the atlas: is this spot of the card leaf or sky?)
     const lv2 = this.atlasChain2 && this.atlasChain2[Math.min(1, this.atlasChain2.length - 1)];          // (and of its second page)
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (let i = 0; i < pos.length; i += 3) { const y = Math.max(0, pos[i + 1]), x = pos[i] + sx * y, z = pos[i + 2] + sz * y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    for (let i = 0; i < pos.length; i += 3) { if (skip && skip[i / 3]) continue; const y = Math.max(0, pos[i + 1]), x = pos[i] + sx * y, z = pos[i + 2] + sz * y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const pad = Math.max(x1 - x0, z1 - z0) * 0.1 + 0.05; x0 -= pad; z0 -= pad; x1 += pad; z1 += pad;
     const w = x1 - x0, h = z1 - z0, px = Math.max(w, h) / SH, cell = px * px;
     for (let t = 0; t < idx.length; t += 3) {
       const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3, P = [];
+      if (skip && (skip[idx[t]] || skip[idx[t + 1]] || skip[idx[t + 2]])) continue;          // (a hovering part's shadow is its own, and moves with it: FLORA FANTASY 1)
       for (const o of [a, b, c]) { const y = Math.max(0, pos[o + 1]); P.push((pos[o] + sx * y - x0) / w * SH, (pos[o + 2] + sz * y - z0) / h * SH); }
       const area = Math.abs((P[2] - P[0]) * (P[5] - P[1]) - (P[4] - P[0]) * (P[3] - P[1])) * 0.5, wood = kind[idx[t] * 4 + 3] > 200;
       const ia = idx[t] * 2, ib = idx[t + 1] * 2, ic = idx[t + 2] * 2;
@@ -511,11 +519,12 @@ export class Flora {
     if (!this._bake) this._bake = [1, 2].map((mode) => { const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { FLORA_COVERAGE: 1, FLORA_BAKE: mode, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}) } }); m.alphaToCoverage = true; m.extensions = { derivatives: true }; return m; });
     const P = g.userData.plant, G = 8, C = 96, size = G * C, R = Math.hypot(P.radius, P.height / 2) * 1.03, cy = P.height / 2;
     const mk = () => new THREE.WebGLRenderTarget(size, size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
-    const col = mk(), nor = mk(), scene = new THREE.Scene(), mesh = new THREE.Mesh(g, this._bake[0]), cam = new THREE.OrthographicCamera(-R, R, R, -R, 0.01, R * 4);
+    const bake = g.userData.fx ? [1, 2].map((mode) => this._fxMaterial(g.userData.fx.recipe, mode)) : this._bake;
+    const col = mk(), nor = mk(), scene = new THREE.Scene(), mesh = new THREE.Mesh(g, bake[0]), cam = new THREE.OrthographicCamera(-R, R, R, -R, 0.01, R * 4);
     mesh.frustumCulled = false; scene.add(mesh);
     const oldT = r.getRenderTarget(), oldC = r.getClearColor(new THREE.Color()), oldA = r.getClearAlpha(), wind = this.uniforms.uWind.value.z;
     this.uniforms.uWind.value.z = 0;
-    for (const [rt, mat] of [[col, this._bake[0]], [nor, this._bake[1]]]) {
+    for (const [rt, mat] of [[col, bake[0]], [nor, bake[1]]]) {
       mesh.material = mat; rt.scissorTest = false; rt.viewport.set(0, 0, size, size); r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear();
       for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
         const a = (i + 0.5) / G * 2 - 1, b = (j + 0.5) / G * 2 - 1, x = (a - b) * 0.5, z = (a + b) * 0.5, y = 1 - Math.abs(x) - Math.abs(z), l = Math.hypot(x, y, z);
@@ -547,7 +556,24 @@ export class Flora {
   // the world's wind for every plant this library draws: the way it blows (x, z), how hard (0 calm, 1 a breeze, 2 a strong
   // wind) and how gusty (0 steady, 1 strong gusts that roll across the land as waves); lib/wind.js
   setWind(x, z, strength, gusts = WIND_START.gusts) { const l = Math.hypot(x, z) || 1; this.uniforms.uWind.value.set(x / l, z / l, strength, gusts); }
-  update(time) { this.uniforms.uTime.value = time; this.uniforms.windTime.value = time; }
+  update(time) { this.uniforms.uTime.value = time; this.uniforms.windTime.value = time; if (this._visitors) { this._visitors.update(time); this.fxUniforms.uVisN.value = this._visitors.count.value; } }
+  // FLORA FANTASY 1 (lib/fantasy.js): the few points a plant may notice (the player, an animal: up to four, [x, y, z] in
+  // the world), handed over each frame before update(); and night (0 day .. 1 night) for flowers that close in the dark
+  setVisitors(points) { this._vis().set(points); }
+  setNight(k) { this.fxUniforms.uNight.value = Math.max(0, Math.min(1, +k || 0)); }
+  _vis() { return this._visitors || (this._visitors = new Visitors(THREE), this.fxUniforms.uVis.value = this._visitors.uniform, this._visitors); }
+  // the material a geometry is drawn with: the library's own, or (a plant with `fx`) the fantasy one made for its recipe
+  materialOf(g) { return g.userData.fx ? this._fxMaterial(g.userData.fx.recipe) : this.material; }
+  _fxMaterial(recipe, bake = 0) {
+    const key = (recipe.id || '') + '|' + JSON.stringify(recipe.fx) + '|' + (recipe.height || 0) + '|' + bake;
+    if (this._fxMats.has(key)) return this._fxMats.get(key);
+    if (!this._fxGLSL) this._fxGLSL = fxShaders(VERT, FRAG);
+    const N = fxNumbers(recipe), V4 = (a) => ({ value: new THREE.Vector4(...a) });
+    const m = new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...this.fxUniforms, uFxA: V4(N.A), uFxB: V4(N.B), uFxC: V4(N.C), uFxD: V4(N.D), uFxE: V4(N.E), uFxG: V4(N.G), uFxH: V4(N.H) }, ...this._fxGLSL, side: THREE.DoubleSide, fog: !bake,
+      defines: bake ? { FLORA_COVERAGE: 1, FLORA_BAKE: bake, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}) } : { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}) } });
+    m.alphaToCoverage = bake ? true : !!this.coverage; m.extensions = { derivatives: true };
+    this._fxMats.set(key, m); return m;
+  }
   // how strongly the glowing parts glow (a recipe's `glow`, a flower's `glow`): 1 as set, 0 none (a game may raise it at night)
   setGlow(k) { this.uniforms.uGlow.value = k; }
   // bytes of texture on the graphics card (every level of both pictures)

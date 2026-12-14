@@ -249,7 +249,7 @@ export function shapeDefault(f, key) {
 // the current head's shading (emitHead sets it from the flower; every part drawn for that head reads it)
 let SH = SHADE;
 // what each corner of a head is, for a tint and a glow (grow.js reads geo.tag and geo.glow in vert)
-const partOf = (geo, f, part) => { const g = f.glow || GROUPS.glow; geo.tag = part; geo.glow = part === PART.green ? g.green : part === PART.centre ? g.centre : part === PART.fruit ? g.fruit : g.petals; };
+const partOf = (geo, f, part) => { const g = f.glow || GROUPS.glow; geo.tag = part; geo.glow = part === PART.green ? g.green : part === PART.centre ? g.centre : part === PART.fruit ? g.fruit : g.petals; if (geo.fxHead && part !== PART.green) geo.glow = Math.max(geo.glow, geo.fxHead); };          // (fxHead: a recipe's own glow on its heads, FLORA FANTASY 1)
 
 // a head shape as layers of petals: how many, which picture, and the petal's profile (its angle from the flower's own
 // axis along each length of it: 0 straight up the axis, 1.57 flat out, more: bent back)
@@ -700,6 +700,10 @@ export const FLOWERS = {
   // FANTASY: a moonbell: pale blue bells hanging down a stalk, glowing a little of themselves, their pistil and anthers
   // glowing bright, their seed pods glowing as they ripen (glow per part)
   moonbell: { label: 'Moonbell', shape: 'bell', size: 0.045, deep: 1.25, petals: 5, wide: 1.15, cup: 0.55, profile: [0.26, 0.5], modelFrom: 0.15, bud: { sides: 6 }, filaments: { n: 5, len: 0.95, width: 0.03, anther: 0.12, spread: 0.4, lean: 0.12 }, pistil: { len: 1.25, width: 0.07, stigma: 0.2, lobes: 3 }, glow: { petals: 0.6, centre: 1, fruit: 0.35, green: 0.1 }, fade: { brown: 0.6, shrink: 0.8, drop: 7 }, seed: { kind: 'capsule', a: '#3a5a6a', b: '#6a9aa0', r: 0.28, len: 0.7 }, colours: { tip: '#a8c4ff', base: '#4a66c8', streak: '#5a78c8', filament: '#c8f4ff', anther: '#eafff4', pistil: '#bafff0', stigma: '#eaffff', back: '#8aa6e6' }, carry: { how: 'spike', n: 6, len: 0.7, out: 0.7, nod: 2.6, stand: 0.45 } },          // (critic 1: closed bells with a flared mouth, pale blue inside and out, hanging from arched stalks along the stem; they glow more)
+  // FLORA FANTASY 1: the eye flower's head: one big flat head, ivory petals round a ring of deep teal flecked with amber
+  // and a large dark middle (after a gazania's ring and an anemone's dark eye), facing out from a stout stalk; it turns to
+  // follow a visitor and folds its petals up over its middle at night (the recipe's fx)
+  eyeFlower: { label: 'Eye flower', shape: 'ring', size: 0.56, petals: 11, rings: 1, petal: 'round', wide: 0.72, petalLen: 0.9, profile: [0.95, 1.3], modelFrom: 0.05, always: true, keepAll: true, top: 'head', centre: { kind: 'disc', size: 0.2, high: 0.5 }, bracts: 1, extra: [{ size: 0.3, layers: [{ n: 16, pic: 'round', prof: [1.35, 1.52], wide: 0.75, cup: 0.12 }], colours: { tip: '#f4b23a', base: '#b8500e', streak: '#ffd878', back: '#5a2008' } }], colours: { tip: '#6a3058', base: '#2c1026', streak: '#8a4a74', centre: '#030204', centre2: '#140a18', back: '#3a1a30' }, carry: { how: 'single', nod: 0.95 } },
   // (FLORA DESERT) the desert plants' flowers, each held against photographs (reference/flora/<plant>/flower.jpg)
   // prickly pear: a wide cup of waxy lemon-yellow petals round a boss of yellow-green stamens, sitting on the pad's rim;
   // over, the fruit (a tuna): a red-purple barrel as long as the flower was wide

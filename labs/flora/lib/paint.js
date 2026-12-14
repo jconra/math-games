@@ -499,6 +499,36 @@ function fernPaint(g, rand, w, h, low) {
   g.fillStyle = enc(0.66, 0.75); ribbon(g, [[w * 0.004, cy], [w * 0.4, cy], [x1, cy]], (t) => (5.5 - 4.3 * t) * k);
 }
 
+// FLORA FANTASY 1: a glow fern's frond: widest at its foot (a fern of another world, not the lady fern's, widest a third
+// up), its side branches sweeping toward the tip, each crowded with rounded leaflets; its ribs and veins painted pale and
+// the last leaflets of each side branch paler (the glow fern glows where the picture is palest), and under each leaflet
+// two small round spore dots in the third colour (the plant shows them only from underneath)
+function glowFernPaint(g, rand, w, h, low) {
+  const cy = h / 2, k = w / 1024, n = low ? 12 : 26, x0 = w * 0.06, x1 = w * 0.985, H = h * 0.485, dots = [], veins = [];
+  for (const side of [-1, 1]) for (let i = 0; i < n; i++) {
+    const s = (i + (side > 0 ? 0.5 : 0)) / n, x = x0 + (x1 - x0) * s;
+    const len = H * Math.pow(Math.max(0, 1 - s), 0.55) * Math.min(1, 0.6 + s * 5) * (0.94 + rand() * 0.08);
+    const ang = side * (1.0 - 0.45 * s + (rand() - 0.5) * 0.05), sweep = 0.22 * side;
+    const tone = 0.42 + rand() * 0.12 + (side > 0 ? 0.03 : -0.03), yel = 0.25 + rand() * 0.25;
+    const m = Math.max(3, Math.round(len / ((low ? 17 : 9) * k))), P = (t) => { const a = ang - sweep * t * t; return [x + Math.cos(ang) * len * t + Math.cos(a) * 0, cy + Math.sin(a) * len * t]; };
+    const pts = []; for (let j = 0; j <= 8; j++) pts.push(P(j / 8));
+    for (let j = 1; j <= m; j++) {
+      const t = j / (m + 0.5), [px, py] = P(t), tip = j >= m - 1, pl = (low ? 22 : 15) * k * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.75 + 0.25)), 0.6) * Math.min(1, len / (h * 0.16));
+      for (const sd of [-1, 1]) {
+        const pa = ang - sweep * t * t + sd * (1.15 - 0.35 * t), ex = px + Math.cos(pa) * pl, ey = py + Math.sin(pa) * pl;
+        g.fillStyle = enc(tip ? 0.86 : tone * (0.88 + rand() * 0.22) * (sd * side > 0 ? 1.05 : 0.92), tip ? yel + 0.2 : yel);
+        ribbon(g, [[px, py], [px + Math.cos(pa) * pl * 0.5, py + Math.sin(pa) * pl * 0.5], [ex, ey]], (u) => pl * (low ? 0.46 : 0.4) * Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.85 + 0.1)), 0.5));
+        if (!low) veins.push([px, py, px + Math.cos(pa) * pl * 0.8, py + Math.sin(pa) * pl * 0.8]);
+        if (!low && !tip && j % 2 === 0) dots.push([px + Math.cos(pa) * pl * 0.5 + Math.cos(pa + 1.57) * pl * 0.17, py + Math.sin(pa) * pl * 0.5 + Math.sin(pa + 1.57) * pl * 0.17], [px + Math.cos(pa) * pl * 0.5 - Math.cos(pa + 1.57) * pl * 0.17, py + Math.sin(pa) * pl * 0.5 - Math.sin(pa + 1.57) * pl * 0.17]);
+      }
+    }
+    g.strokeStyle = enc(0.9, 0.7); g.lineWidth = (low ? 3 : 2.2) * k; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts) g.lineTo(q[0], q[1]); g.stroke();
+  }
+  g.strokeStyle = enc(0.8, 0.65); g.lineWidth = 1.1 * k; for (const [a, b, c, d] of veins) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); }
+  for (const [dx, dy] of dots) { g.fillStyle = enc(0.6, 0.5, 1); g.beginPath(); g.arc(dx, dy, 2.2 * k, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = enc(0.9, 0.75); ribbon(g, [[w * 0.004, cy], [w * 0.4, cy], [x1, cy]], (t) => (7 - 5.5 * t) * k);
+}
+
 // ------------------------------------------------------------------ grass tufts (for three crossed cards)
 // Pointed blades from one root at the bottom middle, fanned and arching, the back ones darker, every blade dark at the
 // root and light at the tip. Seed stems and flowers carry the third colour.
@@ -2736,7 +2766,7 @@ const PAINTERS = {
   spruce: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 0), spruce2: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 1), spruceTop: spruceTopPaint,
   pine: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0), pine2: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 1), ponderosa: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0, true),
   birch: birchPaint, bracken: brackenPaint, scale: scalePaint, sage: sagePaint, heart: heartPaint, whorl: whorlPaint, bloom: bloomPaint, head: headPaint, cone: conePaint,
-  cycad: cycadPaint, palm: palmPaint, fern: fernPaint, weed: weedPaint, sprigs: sprigsPaint, petals: petalsPaint,
+  cycad: cycadPaint, palm: palmPaint, fern: fernPaint, glowFern: (g, r, w, h, low) => { const H = w * 320 / 1024; g.save(); g.scale(1, h / H); glowFernPaint(g, r, w, H, low); g.restore(); }, weed: weedPaint, sprigs: sprigsPaint, petals: petalsPaint,
   shoots: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 18, lo: 0.5, hi: 0.97, fan: 0.3, width: 6, droop: 0.12, yel: [0.12, 0.35], dry: 0, thatchShare: 0, low }),          // (a young grass: a few green blades, no seed, no thatch: FLORA GROW)
   tuftShort: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 95, lo: 0.42, hi: 0.93, fan: 0.62, width: 8, droop: 0.3, yel: [0.25, 0.55], low }),
   tuftTall: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 80, lo: 0.4, hi: 0.96, fan: 0.42, width: 7, droop: 0.5, yel: [0.2, 0.5], low }),

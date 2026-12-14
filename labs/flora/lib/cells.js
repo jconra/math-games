@@ -163,6 +163,8 @@ export const CELLS = {
   tomatoLeaf:  { w: 256, h: 256, anchor: 'b', what: 'A tomato leaf: a stalk with three pairs of big cut and toothed leaflets, small ones between, one at the tip' },
   tomatoTruss: { w: 128, h: 128, anchor: 'c', what: 'A tomato truss: a zigzag stalk hung with five round fruits, each with a green star of a calyx on top (the fruit in the fruit colours, the calyx and stalk in the third)' },
   cottonBoll:  { w: 128, h: 128, anchor: 'c', what: 'Cotton bolls on a twig, each burst open into three or four fat locks of white fluff held in the brown pointed husk (the fluff in the fruit colours, the husks in the third)' },
+  // (FLORA FANTASY 1)
+  glowFern:    { w: 1024, h: 120, anchor: 'l', what: 'A glow fern frond (painted squashed to a low strip, so it packs after every other picture and moves none; the card stretches it back): widest at its foot and narrowing to a long tip, its side branches sweeping forward, rounded leaflets; pale ribs and veins and pale tips (where it glows), two rows of round spore dots under each leaflet (the dots in the third colour)' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)

@@ -22,6 +22,7 @@ const GROUND = ['bristlecone', 'monkeyPuzzle', 'yew', 'pampas', 'blueFescue', 'p
 const FLOWERS2 = ['foxglove', 'foxgloveWhite', 'tigerLily', 'regalLily', 'iris', 'irisYellow', 'bluebell', 'fireweed', 'coneflower', 'blackEyedSusan', 'buttercup', 'bleedingHeart', 'cosmos'];          // (FLORA FLOWERS 2: they use page two)
 const JUNGLE = ['lotus', 'lotusWhite', 'duckweed', 'waterHyacinth', 'mangrove', 'monstera', 'bromeliad', 'bromeliadBranch', 'heliconia', 'heliconiaUp', 'orchid', 'orchidPink', 'orchidBranch', 'elephantEar', 'birdOfParadise'];          // (FLORA JUNGLE: the same, their pictures on the second page)
 const CROPS = ['wheat', 'rice', 'corn', 'pumpkin', 'cabbage', 'tomato', 'carrot', 'cotton'];          // (FLORA CROPS: the field crops, family Crops, pictures on page two)
+const FANTASY = ['glowFern', 'lanternTree', 'shySpiral', 'eyeFlower', 'tentacleVine', 'floatingPuffball'];          // (FLORA FANTASY 1: the same, the glow fern's picture last on the second page)
 const quiet = { light: false };          // (the light costs time and changes no count)
 
 test('the recipe reader: every variety in the library reads clean', () => {
@@ -119,7 +120,7 @@ test('the seed: the same seed is the same plant to the last number, another seed
 test('the atlas: packed from the pictures in use, every cell on a 64 line, none overlapping', () => {
   const all = packCells();
   assert.deepEqual([all.width, all.height], [4096, 4096]);          // (FLORA NEW 1's pictures took it past 4096 x 2048; a game packs only the pictures its plants use, below)
-  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id) && !BROADLEAF.includes(r.id) && !BROADLEAF2.includes(r.id) && !SHRUBS.includes(r.id) && !GROUND.includes(r.id) && !FLOWERS2.includes(r.id) && !JUNGLE.includes(r.id) && !CROPS.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
+  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id) && !BROADLEAF.includes(r.id) && !BROADLEAF2.includes(r.id) && !SHRUBS.includes(r.id) && !GROUND.includes(r.id) && !FLOWERS2.includes(r.id) && !JUNGLE.includes(r.id) && !CROPS.includes(r.id) && !FANTASY.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
   const was = packCells([...older]); assert.ok(was.width * was.height <= 4096 * 2048, `the older plants' pictures still pack in 4096 x 2048: ${was.width} x ${was.height}`);
   const boxes = all.names.map((n) => all.px[n]);
   for (const b of boxes) { assert.equal(b.x % 64, 0); assert.equal(b.y % 64, 0); assert.ok(b.x + b.w <= all.width && b.y + b.h <= all.height); }
@@ -409,7 +410,7 @@ test('growing up (FLORA GROW): a seedling has leaves, a young tree is a thin ste
   for (const r of RECIPES) {
     for (const q of ['potato', 'normal', 'gaming']) { const full = tris(r, 1, q); for (const g of [0.03, 0.12, 0.2, 0.35, 0.5, 0.75]) assert.ok(tris(r, g, q) <= full * (g > 0.2 ? 1.02 : 1), `${r.id} ${q} at ${g}: ${tris(r, g, q)} > grown ${full}`); }          // (strict to young; past that a budget wobbles by a few triangles, as it did before FLORA GROW)
     const p = growPlant(r, { growth: 0.03, detail: 1, ...quiet, ...(r.leafSeason ? { bloom: 1.8 } : {}) });          // (a plant whose leaves come with the rain, the ocotillo's, in leaf: FLORA DESERT)
-    assert.ok(p.stats.parts.foliage + p.stats.parts.cards + p.stats.parts.heads + (p.stats.parts.strands || 0) > 0 || ['saguaro', 'pricklyPear', 'barrelCactus', 'cholla'].includes(r.id), r.id + ': a seedling has leaves of some kind');          // (a cactus seedling is a little green knob, its skin its leaves)
+    assert.ok(p.stats.parts.foliage + p.stats.parts.cards + p.stats.parts.heads + (p.stats.parts.strands || 0) > 0 || ['saguaro', 'pricklyPear', 'barrelCactus', 'cholla', 'tentacleVine'].includes(r.id), r.id + ': a seedling has leaves of some kind');          // (a cactus seedling is a little green knob, its skin its leaves; the tentacle vine's arms are its leaves: FLORA FANTASY 1)
   }
   // a young tree is a whip: its stem is thin for its height, as a sapling's is, not a grown trunk shrunk down
   const trunkAt = (id, g) => { const p = growPlant(RECIPE[id], { growth: g, detail: 1, ...quiet }); let r = 0; for (let i = 0; i < p.vertices; i++) if (p.wind[i * 4 + 3] >= 200 && p.position[i * 3 + 1] < p.height * 0.05) r = Math.max(r, Math.hypot(p.position[i * 3], p.position[i * 3 + 2])); return r / p.height; };
