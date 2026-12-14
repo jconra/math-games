@@ -16,7 +16,7 @@
 //      thread to its parent or free; its shadow on the ground follows it (a soft round card under it, laid where the
 //      sun throws it).
 // A flower whose petals close at night (fx.close) takes flora.setNight(0 day .. 1 night).
-import { FX } from './grow.js?v=38';
+import { FX } from './grow.js?v=39';
 
 export const VIS_MAX = 4, VIS_TRAIL = 6, VIS_STRIDE = 3 + VIS_TRAIL;          // (each visitor: now, a quick and a slow follower, and the path it walked)
 export const VIS_STEP = 1.5;          // (seconds between the points kept of a visitor's path: six cover the nine seconds a shy plant takes to come back)

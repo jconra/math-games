@@ -107,6 +107,7 @@ const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees
 
 // a flowering plant out of flower, for the copies of a field that are not (`bloomShare`): no flowers, and no stalks that
 // only carry them (`bloomAxes`: a yucca's tall stalk goes with its bells), nor the leaves on those stalks
+import { vineRecipes } from './vines.js?v=39';
 export function outOfBloom(r) {
   const gone = new Set(r.bloomAxes || []), keep = (on) => !(typeof on === 'string' ? gone.has(on) : Array.isArray(on) && on.length && on.every((o) => gone.has(typeof o === 'string' ? o : o.tag)));
   return { ...r, flowers: null, ...(r.axes ? { axes: r.axes.filter((a) => !gone.has(a.tag) && !gone.has(a.on)) } : {}), foliage: (r.foliage || []).filter((f) => keep(f.on)) };          // (a plant of crossed cards alone has no axes: a grass tuft, wheat: FLORA CROPS)
@@ -1802,6 +1803,9 @@ RECIPES.push(
 );
 // (after the pumpkin harvest: the dead main vines and the pumpkins on them, the side runners and flower stalks gone to nothing)
 { const p = RECIPES.find((r) => r.id === 'pumpkin'); p.harvest.axes = p.axes.filter((A) => A.tag !== 'branch' && A.tag !== 'fl'); }
+// THE VINES (FLORA VINES): climbing ivy, wisteria (and white), grapevine, jungle liana, morning glory; each grows on what it
+// is handed (lib/support.js), here as it grows with nothing to climb (lib/vines.js)
+RECIPES.push(...vineRecipes({ ivyParts }));
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
 // Leaf colours measured against the reference photographs (kept outside the repository; reference/flora/MEASURES.md):
 // each plant drawn alone, the middle colour of its leaves compared by number with the middle colour of the real plant's

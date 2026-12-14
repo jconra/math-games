@@ -163,6 +163,11 @@ export const CELLS = {
   tomatoLeaf:  { w: 256, h: 256, anchor: 'b', what: 'A tomato leaf: a stalk with three pairs of big cut and toothed leaflets, small ones between, one at the tip' },
   tomatoTruss: { w: 128, h: 128, anchor: 'c', what: 'A tomato truss: a zigzag stalk hung with five round fruits, each with a green star of a calyx on top (the fruit in the fruit colours, the calyx and stalk in the third)' },
   cottonBoll:  { w: 128, h: 128, anchor: 'c', what: 'Cotton bolls on a twig, each burst open into three or four fat locks of white fluff held in the brown pointed husk (the fluff in the fruit colours, the husks in the third)' },
+  // (FLORA VINES: the five vines from the Plant list, on the second page too)
+  grapeLeaf:   { w: 256, h: 256, anchor: 'b', what: 'A grape leaf: big and roundish, three main lobes and two small ones with shallow bays, a deep heart notch at the stalk, coarse teeth all round, five pale veins from its foot' },
+  wisteriaLeaf: { w: 128, h: 256, anchor: 'b', what: 'A wisteria leaf: a long midrib with narrow pointed leaflets in pairs and one at its tip, a little drooping (feathery)' },
+  heartLeaf:   { w: 128, h: 128, anchor: 'b', what: 'A heart-shaped leaf: broad, pointed tip, a deep notch at its foot, curved veins (a morning glory\'s; bigger and darker, a liana\'s)' },
+  heads7:      { w: 512, h: 512, anchor: 'b', what: 'More whole heads, for crossed cards: a wisteria\'s chain of pea flowers, palest and most open at its foot, buds at its tip (left quarter, the whole height); a grape bunch, a cone of round berries widest at its foot (second quarter, bottom); both stand on their stalk at the bottom middle, to be carried hanging' },
   // (FLORA FANTASY 1)
   glowFern:    { w: 1024, h: 120, anchor: 'l', what: 'A glow fern frond (painted squashed to a low strip, so it packs after every other picture and moves none; the card stretches it back): widest at its foot and narrowing to a long tip, its side branches sweeping forward, rounded leaflets; pale ribs and veins and pale tips (where it glows), two rows of round spore dots under each leaflet (the dots in the third colour)' },
 };
@@ -178,6 +183,8 @@ export const HEADS5 = { tube: [0, 1 / 10, 0, 0.5], bellNarrow: [1 / 10, 2 / 10, 
 export const HEADS4 = { plume: [0, 0.5, 0, 1], panicle: [0.5, 0.75, 0, 1], cloverHead: [0.75, 1, 0, 0.25] };
 // where each head sits in the `heads6` cell (FLORA JUNGLE), as HEADS2's
 export const HEADS6 = { lobster: [0, 0.5, 0, 1], hyaSpike: [0.5, 1, 0, 0.5] };
+// where each head sits in the `heads7` cell (FLORA VINES), as HEADS2's (painted hanging and turned over, so each stands on its stalk at the bottom middle)
+export const HEADS7 = { wisteria: [0, 0.25, 0, 1], grapes: [0.25, 0.5, 0.4, 1] };
 export const HEADS2 = { cattail: [0, 64 / 512, 0, 1], clock: [64 / 512, 224 / 512, 16 / 192, 176 / 192], columbineTop: [224 / 512, 384 / 512, 16 / 192, 176 / 192], raceme: [384 / 512, 1, 0, 1] };
 // the columns of the `sprouts` cell, left to right (a leaf's `sub` picks one)
 export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth', 'narrow'];          // (narrow: a willow's, WILLOW)
