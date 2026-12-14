@@ -32,7 +32,7 @@
 //            the head hangs over), flat }
 // Every petal bends along its length (its profile) and the broad ones are cupped across; a head has a bud, an open and a
 // faded form (stage 0..2), and behind it sepals or bracts, so its back reads as a flower too.
-import { HEADS2, HEADS3, HEADS4 } from './cells.js?v=30';
+import { HEADS2, HEADS3, HEADS4 } from './cells.js?v=31';
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -599,7 +599,7 @@ export const FLOWERS = {
   // narrow pale sheath; over, it goes a duller buff and thinner, and stays all winter
   pampas: { label: 'Pampas grass', shape: 'cup', size: 0.065, cardBuds: true, card: { pic: 'plume', n: 3, w: 3.2, h: 14 }, seed: { kind: 'dry', a: '#a89a7a', b: '#d4c6a6', w: 1.15, h: 1.0 }, colours: { tip: '#ecdfc2', base: '#cdbd9a', back: '#a09068', sepal: '#8a9a62' }, carry: { how: 'single', nod: 0.12 } },
   // a blue fescue's seed panicle: a slim spike of small spikelets on a thin stalk, blue-green at first, soon tan
-  fescue: { label: 'Blue fescue', shape: 'cup', size: 0.012, cardBuds: true, card: { pic: 'panicle', n: 2, w: 2.4, h: 9 }, seed: { kind: 'dry', a: '#a89060', b: '#d4c08e', w: 1.0, h: 1.0 }, colours: { tip: '#d0bc88', base: '#a8946a', back: '#8a8a62', sepal: '#8aa0a0' }, carry: { how: 'single', nod: 0.15 } },
+  fescue: { label: 'Blue fescue', shape: 'cup', size: 0.012, cardBuds: true, card: { pic: 'panicle', n: 2, w: 1.6, h: 7 }, seed: { kind: 'dry', a: '#a89060', b: '#d4c08e', w: 1.0, h: 1.0 }, colours: { tip: '#d0bc88', base: '#a8946a', back: '#8a8a62', sepal: '#8aa0a0' }, carry: { how: 'single', nod: 0.15 } },
   // a clover head: a round ball of tiny pea florets, white (pink-tinged at the foot) or a red clover's pinkish red; the
   // lowest florets turn down and brown as it ages
   clover: { label: 'White clover', shape: 'cup', size: 0.017, card: { pic: 'cloverHead', n: 2, w: 2.0, h: 2.0, foot: 0.25 }, colours: { tip: '#f6f4ec', base: '#e6dcc8', back: '#8a7a5a', faded: '#8a6a4a' }, carry: { how: 'single', nod: 0.05 } },

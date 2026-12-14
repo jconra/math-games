@@ -1254,7 +1254,7 @@ export const RECIPES = [
     wood: { bark: 'gum', a: '#e6cc9c', b: '#5a3220' }, leaf: { a: '#1e3622', b: '#4e6c46', c: '#5a3a26' },
     light: { lump: 0.2, mix: 0.4, dark: 0.6 }, wind: { sway: 0.4, flutter: 0.4 },
     axes: [
-      { tag: 'trunk', len: 3.4, r0: 0.55, r1: 0.12, flare: 2.0, roots: 7, segs: 8, strength: 0.12, wander: 0.36, lean: [0.25, 0.45], elbow: 0.3, spin: 0.5, ribs: 9, ribDepth: 0.22 },
+      { tag: 'trunk', len: 2.8, r0: 0.72, r1: 0.16, flare: 2.0, roots: 7, segs: 8, strength: 0.12, wander: 0.36, lean: [0.25, 0.45], elbow: 0.3, spin: 0.5, ribs: 9, ribDepth: 0.22 },
       { tag: 'spire', on: 'trunk', n: 1, t: [1, 1], el: [1.1, 1.45], len: [1.6, 2.4], rOf: 0.9, r1: 0.02, segs: 4, strength: 0.05, wander: 0.4, level: 1, at: 0.5, full: 0.9, bare: true, wood: { bark: 'smooth', a: '#d4bc90', b: '#9a8666' } },
       { tag: 'snag', on: ['trunk', 'spire'], n: 6, place: 'random', arrange: 'random', t: [0.3, 1.0], el: [0.2, 1.1], len: [1.4, 2.6], r0: 0.17, r1: 0.025, segs: 5, strength: 0.1, wander: 0.85, spin: 0.4, level: 2, at: 0.5, full: 0.9, bare: true, wood: { bark: 'smooth', a: '#dcc496', b: '#a89070' } },
       { tag: 'limb', on: 'trunk', n: 4, place: 'random', t: [0.3, 0.95], young: 0.1, at: 0, full: 0.4, el: [-0.05, 0.55], len: [1.8, 2.8], lenRamp: [1, 0.6], r0: 0.11, r1: 0.025, segs: 5, strength: 0.08, wander: 0.4, level: 1, wood: { bark: 'plates', a: '#3a2418', b: '#7a4e34' } },
@@ -1267,16 +1267,16 @@ export const RECIPES = [
   // drooping then turning up at their ends, side ropes off them, every rope covered in overlapping stiff dark-green
   // triangular leaves (crossed strips of its own picture up each rope, the rope itself in scale bark beneath). Young: a
   // cone of whorls to the ground; old: a dome of them on a tall bare trunk.
-  { id: 'monkeyPuzzle', label: 'Monkey puzzle', family: 'Conifers', height: 15, youngReach: 0.9, floor: { strands: 0.1 }, quality: { potato: 600, normal: 2500, gaming: 5800 },
+  { id: 'monkeyPuzzle', label: 'Monkey puzzle', family: 'Conifers', height: 15, youngReach: 0.9, floor: { strands: 0.04 }, quality: { potato: 600, normal: 2500, gaming: 5800 },
     crown: { c: [0, 11, 0], r: [4.5, 4.0, 4.5], outer: 0.5 },
     wood: { bark: 'rings', a: '#6a5a4a', b: '#a08a72' }, leaf: { a: '#264a22', b: '#62883e', c: '#8a6a3c' },
     light: { mix: 0.5, dark: 0.5 }, wind: { sway: 0.5, flutter: 0.15 },
     axes: [
-      { tag: 'trunk', len: 14.6, r0: 0.47, r1: 0.1, flare: 1.3, segs: 7, strength: 0.4, wander: 0.015 },
-      { tag: 'limb', on: 'trunk', n: 36, per: 6, arrange: 'whorl', t: [0.64, 0.985], young: 0.0, tJitter: 0.15, at: 0, full: 0.35, el: [-0.3, -0.05], elRamp: [0, 0.6, 1.6], len: [5.6, 6.6], lenRamp: [1, 0.5, 2.6], r0: 0.11, r1: 0.08, segs: 5, sides: 5, strength: 0.16, wander: 0.04, level: 1, wood: { bark: 'scales', a: '#2a4426', b: '#5a7e3e' } },
+      { tag: 'trunk', len: 14.6, r0: 0.6, r1: 0.12, flare: 1.3, segs: 7, strength: 0.4, wander: 0.015 },
+      { tag: 'limb', on: 'trunk', n: 48, per: 6, arrange: 'whorl', t: [0.64, 0.985], young: 0.0, tJitter: 0.15, at: 0, full: 0.35, el: [-0.3, -0.05], elRamp: [0, 0.6, 1.6], len: [5.6, 6.6], lenRamp: [1, 0.5, 2.6], r0: 0.11, r1: 0.08, segs: 5, sides: 5, strength: 0.16, wander: 0.04, level: 1, wood: { bark: 'scales', a: '#2a4426', b: '#5a7e3e' } },
       { tag: 'sub', on: 'limb', n: 3, place: 'random', t: [0.35, 0.95], spread: 0.6, lift: 0.3, len: [0.8, 1.5], rOf: 0.8, r1: 0.04, segs: 2, sides: 3, strength: 0.12, wander: 0.05, level: 2, wood: { bark: 'scales', a: '#2a4426', b: '#5a7e3e' } },
     ],
-    foliage: [{ type: 'strands', on: ['limb', 'sub'], cell: 'araucaria', width: [0.26, 0.3], turn: 0.4, woody: false },
+    foliage: [{ type: 'strands', on: ['limb', 'sub'], cell: 'araucaria', width: [0.32, 0.38], turn: 0.4, woody: false },
       { type: 'cross', on: 'trunk', t: 1, n: 3, w: [0.9, 1.0], h: [1.0, 1.2], lean: 0, root: 0, sink: 0.4, cells: ['araucaria'] }] },
   // YEW: a dense, very dark, wide evergreen, often of several stems from the ground with red-brown flaking bark; its twigs
   // carry flat sprays of soft needles in two rows, glossy dark above, paler under; a few small red berry cups in autumn
@@ -1300,16 +1300,16 @@ export const RECIPES = [
       { tag: 'crown', len: 0.012, r0: 0.06, r1: 0.05, segs: 1, tube: false, strength: 0.5, wander: 0 },
       { tag: 'stalk', n: [24, 32], ring: 0.24, out: [0.08, 0.42], len: [2.3, 2.8], r0: 0.009, r1: 0.006, segs: 5, sides: 4, plain: true, strength: 0.3, wander: 0.03, level: 1, keep: true, at: 0.5, flare: 1 },
     ],
-    foliage: [{ type: 'leaves', on: 'crown', n: 260, at: 0, full: 0.6, t: [0, 1], cells: ['pampas'], size: [2.2, 2.8], aspect: 0.24, el: [0.6, 1.52], droop: [0.3, 0.6] }],
+    foliage: [{ type: 'leaves', on: 'crown', n: 260, at: 0, full: 0.6, t: [0, 1], cells: ['pampas'], size: [2.5, 3.1], aspect: 0.22, el: [0.95, 1.55], droop: [0.35, 0.6] }],
     flowers: { flower: 'pampas', on: ['stalk'], share: 1, from: 0.55, as: 'head' } },
   // BLUE FESCUE: a small neat round pincushion of fine steel-blue blades radiating from one point, and in summer a few
   // thin stalks above it with slim seed heads that soon go tan
   { id: 'blueFescue', label: 'Blue fescue', family: 'Grass and flowers', height: 0.32, seedling: 0.3, vary: 0.2, noSeedLeaves: true, quality: { potato: 50, normal: 120, gaming: 240 },
-    wood: { bark: 'fibre', a: '#7a8a6a', b: '#b8b08a' }, leaf: { a: '#4a6c74', b: '#a2c0c2', c: '#c4b080', mute: 0 },
+    wood: { bark: 'fibre', a: '#7a8a6a', b: '#b8b08a' }, leaf: { a: '#56707a', b: '#aec2c4', c: '#c4b080', mute: 0 },
     wind: { sway: 0.7, flutter: 0.4 }, light: { mix: 0.7, dark: 0.45 },
     axes: [
       { tag: 'crown', len: 0.01, r0: 0.01, r1: 0.008, segs: 1, tube: false, strength: 0.5, wander: 0 },
-      { tag: 'stalk', n: [5, 9], ring: 0.03, out: [0.05, 0.35], len: [0.15, 0.2], r0: 0.0011, r1: 0.0008, segs: 3, sides: 3, plain: true, strength: 0.1, sag: [0.1, 0.25], wander: 0.08, level: 1, keep: true, at: 0.6, flare: 1 },
+      { tag: 'stalk', n: [5, 9], ring: 0.03, out: [0.05, 0.35], len: [0.1, 0.14], r0: 0.0011, r1: 0.0008, segs: 3, sides: 3, plain: true, strength: 0.1, sag: [0.1, 0.25], wander: 0.08, level: 1, keep: true, at: 0.6, flare: 1 },
     ],
     foliage: [{ type: 'leaves', on: 'crown', n: 120, at: 0, full: 0.55, t: [0, 1], cells: ['fescue'], size: [0.17, 0.21], aspect: 0.55, el: [0.7, 1.57], droop: [0.06, 0.14] }],
     flowers: { flower: 'fescue', on: ['stalk'], share: 1, from: 0.6, as: 'head' } },
@@ -1319,15 +1319,15 @@ export const RECIPES = [
     wind: { sway: 0.9, flutter: 0.5 }, light: { mix: 0.6, dark: 0.45 },
     axes: [
       { tag: 'crown', len: 0.012, r0: 0.04, r1: 0.03, segs: 1, tube: false, strength: 0.5, wander: 0 },
-      { tag: 'stalk', n: [18, 24], ring: 0.3, out: [0.05, 0.45], len: [2.0, 2.8], lenRamp: [1, 0.85], r0: 0.024, r1: 0.011, segs: 3, sides: 3, minSides: 3, plain: true, strength: 0.4, wander: 0.02, sag: [0.0, 0.06], level: 1, keep: true, at: 0, full: 0.7, flare: 1.3 },
+      { tag: 'stalk', n: [18, 24], ring: 0.3, out: [0.1, 0.6], len: [1.6, 2.9], lenRamp: [1, 0.8], r0: 0.024, r1: 0.011, segs: 3, sides: 3, minSides: 3, plain: true, strength: 0.4, wander: 0.02, sag: [0.0, 0.06], level: 1, keep: true, at: 0, full: 0.7, flare: 1.3 },
     ],
-    foliage: [{ type: 'cross', on: 'stalk', t: 1, n: 3, w: [1.1, 1.3], h: [0.95, 1.1], lean: 0, root: 0, sink: 0.33, up: 0.4, cells: ['papyrus'] }] },
+    foliage: [{ type: 'cross', on: 'stalk', t: 1, n: 3, w: [0.9, 1.05], h: [0.85, 1.0], lean: 0, root: 0, sink: 0.33, up: 0.4, cells: ['papyrus'] }] },
   // MOSS: a patch of soft cushions laid on the ground, bright to deep green, mounds overlapping into a carpet (solid domes
   // in a fuzz of their own, so it sits on anything it is laid on; cheap: a game lays many)
   { id: 'moss', label: 'Moss', family: 'Ground cover and mushrooms', height: 0.09, seedling: 0.4, vary: 0.2, noSeedLeaves: true,
-    wood: { bark: 'moss', a: '#3e6e1c', b: '#76a430' }, leaf: { a: '#3e6e1c', b: '#76a430', mute: 0 }, wind: { sway: 0, flutter: 0 },
+    wood: { bark: 'moss', a: '#3a6620', b: '#649434' }, leaf: { a: '#3a6620', b: '#649434', mute: 0 }, wind: { sway: 0, flutter: 0 },
     axes: [{ tag: 'crown', len: 0.01, r0: 0.01, r1: 0.008, segs: 1, tube: false, strength: 0.5, wander: 0 }],
-    foliage: [{ type: 'domes', n: [10, 12], ring: 0.26, size: [0.13, 0.2], squash: [0.45, 0.7], sink: 0, tilt: 0.04, bark: 'moss', thin: true, planar: true, wavy: 0.12, sides: [6, 9], youngSize: 0.6,
+    foliage: [{ type: 'domes', n: [10, 12], ring: 0.26, size: [0.13, 0.2], squash: [0.32, 0.5], sink: 0, tilt: 0.04, bark: 'moss', thin: true, planar: true, wavy: 0.12, sides: [6, 9], youngSize: 0.6,
       top: [[1.3, -0.03], [1.06, 0.2], [0.72, 0.62], [0.36, 0.9], [0, 1]] }] },
   // CLOVER: a low carpet of three-part round leaves with a pale chevron, on creeping stems, and small round white flower
   // heads on their own stalks a little above the leaves; RED CLOVER taller, its heads a pinkish red
@@ -1344,29 +1344,29 @@ export const RECIPES = [
   // IVY ON THE GROUND: a trailing carpet of dark glossy lobed leaves on thin runners. Its runners and leaves are `ivyParts`
   // (below), so a later climbing ivy can grow the same runners up a trunk or a wall (steep `el`, `pull` toward the surface)
   { id: 'ivy', label: 'Ivy (on the ground)', family: 'Ground cover and mushrooms', height: 0.2, floor: { leaves: 0.12, cards: 0.12 }, seedling: 0.25, vary: 0.2, noSeedLeaves: true, quality: { potato: 160, normal: 400, gaming: 900 },
-    wood: { bark: 'fibre', a: '#4a3a26', b: '#76643e' }, leaf: { a: '#36603a', b: '#78a85a', c: '#6a5a3a', mute: 0 }, wind: { sway: 0.3, flutter: 0.5 }, light: { mix: 0.5, dark: 0.3 },
-    ...ivyParts({ n: [9, 11], len: [1.0, 1.5], el: [-0.02, 0.02], strength: 0.04, pull: 'down', wander: 0.25, leaves: 18, size: [0.11, 0.14], leafEl: [0.05, 0.25], crownEl: [0.1, 0.3], ground: true, rise: 1.5, mat: { n: 30, ring: [0.15, 1.25], size: [0.5, 0.66] } }) },
+    wood: { bark: 'fibre', a: '#4a3a26', b: '#76643e' }, leaf: { a: '#2c5232', b: '#64904c', c: '#6a5a3a', mute: 0 }, wind: { sway: 0.3, flutter: 0.5 }, light: { mix: 0.5, dark: 0.3 },
+    ...ivyParts({ n: [9, 11], len: [1.0, 1.5], el: [-0.02, 0.02], strength: 0.04, pull: 'down', wander: 0.25, leaves: 18, size: [0.11, 0.14], leafEl: [0.05, 0.25], crownEl: [0.1, 0.3], ground: true, rise: 1.5, mat: { n: 40, ring: [0.1, 1.15], size: [0.55, 0.7] } }) },
   // MUSHROOMS: a few kinds, each a small group on its own stalks (solid caps turned on a lathe, gills under them); a young
   // one a closed button, opening as it grows
   // the fly agaric: a red cap flecked with white warts on a white stalk swollen at its foot; a round red button when young
   { id: 'flyAgaric', label: 'Fly agaric', family: 'Ground cover and mushrooms', height: 0.2, seedling: 0.45, vary: 0.2, noSeedLeaves: true,
     wood: { bark: 'flesh', a: '#e2dccc', b: '#f6f2ea' }, leaf: { a: '#c0241a', b: '#f2ece0', mute: 0 }, wind: { sway: 0, flutter: 0 },
-    axes: [{ tag: 'stipe', n: [2, 4], ring: 0.14, out: [0, 0.12], len: [0.08, 0.12], youngLen: 0.5, r0: 0.013, r1: 0.011, segs: 4, sides: 8, minSides: 5, strength: 0.4, wander: 0.04, level: 1, keep: true, at: 0, full: 0.5, flare: 1, outline: [1.45, 1.75, 1.1, 0.92, 0.86] }],          // (a slim white stalk swelling to a round bulb at its foot)
+    axes: [{ tag: 'stipe', n: [2, 4], ring: 0.2, out: [0, 0.12], len: [0.08, 0.12], youngLen: 0.5, r0: 0.013, r1: 0.011, segs: 4, sides: 9, minSides: 7, strength: 0.4, wander: 0.04, level: 1, keep: true, at: 0, full: 0.5, flare: 1, outline: [1.45, 1.75, 1.1, 0.92, 0.86] }],          // (a slim white stalk swelling to a round bulb at its foot)
     foliage: [{ type: 'domes', on: 'stipe', t: 0.8, size: [0.02, 0.024], squash: [0.9, 1.1], sink: 0, lift: 2, bark: 'flesh', leaf: { a: '#eee8da', b: '#f6f2e8' }, openAt: 0.5, openFull: 0.9, youngSize: 0.3, sides: [5, 9], wavy: 0.15, top: [[0.9, -0.6], [0.82, -0.3], [0.62, 0]], youngTop: [[0.62, -0.05], [0.62, -0.02], [0.62, 0]] },          // (the hanging ring on the stalk, once the cap has opened)
       { type: 'domes', on: 'stipe', size: [0.05, 0.075], squash: [0.9, 1.1], sink: 0.05, lift: 0.6, bark: 'cap', sides: [6, 16], wavy: 0.03, youngSize: 0.55, gills: { a: '#e2dccc', b: '#f6f2e8' },
       top: [[1, 0], [0.97, 0.17], [0.87, 0.36], [0.66, 0.52], [0.36, 0.61], [0, 0.63]], youngTop: [[0.62, -0.3], [0.76, 0.05], [0.74, 0.38], [0.56, 0.64], [0.28, 0.79], [0, 0.82]],
       under: [[1, 0], [0.6, -0.05], [0.22, -0.06]], youngUnder: [[0.62, -0.3], [0.4, -0.28], [0.22, -0.26]] }] },
   // a bolete (penny bun): a fat round brown cap like a bun on a thick pale stalk, spongy yellowish pores under it
   { id: 'bolete', label: 'Bolete (brown cap)', family: 'Ground cover and mushrooms', height: 0.18, seedling: 0.45, vary: 0.2, noSeedLeaves: true,
-    wood: { bark: 'flesh', a: '#d4c6a6', b: '#ece4cc' }, leaf: { a: '#7a4a26', b: '#8a5a32', mute: 0 }, wind: { sway: 0, flutter: 0 },
-    axes: [{ tag: 'stipe', n: [2, 3], ring: 0.1, out: [0, 0.15], len: [0.07, 0.11], r0: 0.034, r1: 0.024, segs: 4, sides: 8, minSides: 5, strength: 0.4, wander: 0.04, level: 1, keep: true, at: 0, full: 0.5, flare: 1, outline: [1.0, 1.32, 1.22, 0.98, 0.8] }],          // (a fat club, widest just above the ground, rounded at its foot)
+    wood: { bark: 'flesh', a: '#cbb894', b: '#e6dac0' }, leaf: { a: '#6e4222', b: '#8a5a32', mute: 0 }, wind: { sway: 0, flutter: 0 },
+    axes: [{ tag: 'stipe', n: [2, 3], ring: 0.16, out: [0, 0.15], len: [0.07, 0.11], r0: 0.034, r1: 0.024, segs: 4, sides: 9, minSides: 7, strength: 0.4, wander: 0.04, level: 1, keep: true, at: 0, full: 0.5, flare: 1, outline: [1.0, 1.32, 1.22, 0.98, 0.8] }],          // (a fat club, widest just above the ground, rounded at its foot)
     foliage: [{ type: 'domes', on: 'stipe', size: [0.06, 0.085], squash: [0.9, 1.1], sink: 0.05, lift: 0.8, bark: 'flesh', sides: [6, 16], wavy: 0.02, youngSize: 0.42, gills: { a: '#c8b874', b: '#e0d49a' },
       top: [[1, 0], [0.97, 0.2], [0.85, 0.4], [0.6, 0.56], [0.3, 0.64], [0, 0.66]], youngTop: [[0.7, -0.1], [0.78, 0.2], [0.72, 0.45], [0.52, 0.62], [0.26, 0.71], [0, 0.73]],
       under: [[1, 0], [0.7, -0.1], [0.3, -0.12]], youngUnder: [[0.7, -0.1], [0.5, -0.14], [0.3, -0.14]] }] },
   // a cluster of small pale mushrooms: thin stalks crowded from one spot, small cream bell caps
   { id: 'paleMushrooms', label: 'Small bonnet mushrooms', family: 'Ground cover and mushrooms', height: 0.1, seedling: 0.7, vary: 0.2, noSeedLeaves: true,
-    wood: { bark: 'flesh', a: '#c4b8a2', b: '#e2dacb' }, leaf: { a: '#8a7862', b: '#ada08a', mute: 0 }, wind: { sway: 0, flutter: 0 },
-    axes: [{ tag: 'stipe', n: [6, 9], ring: 0.04, out: [0.25, 0.65], len: [0.05, 0.095], youngLen: 0.45, r0: 0.0016, r1: 0.0014, segs: 3, sides: 4, minSides: 3, strength: 0.35, wander: 0.12, level: 1, keep: true, at: 0, full: 0.2, flare: 1 }],
+    wood: { bark: 'flesh', a: '#c4b8a2', b: '#e2dacb' }, leaf: { a: '#7a6248', b: '#ad9474', mute: 0 }, wind: { sway: 0, flutter: 0 },
+    axes: [{ tag: 'stipe', n: [6, 9], ring: 0.03, out: [0.2, 0.55], len: [0.05, 0.095], youngLen: 0.45, r0: 0.0016, r1: 0.0014, segs: 3, sides: 4, minSides: 3, strength: 0.35, wander: 0.18, level: 1, keep: true, at: 0, full: 0.2, flare: 1 }],
     foliage: [{ type: 'domes', on: 'stipe', size: [0.008, 0.012], squash: [1.0, 1.3], sink: 0.1, lift: 0.8, bark: 'flesh', youngSize: 0.7, sides: [4, 9], wavy: 0.02, gills: { a: '#d4c8b4', b: '#ebe3d4' },
       top: [[1, 0], [0.9, 0.3], [0.7, 0.62], [0.42, 0.88], [0, 1.0]], youngTop: [[0.62, -0.25], [0.66, 0.22], [0.54, 0.6], [0.3, 0.86], [0, 0.96]],
       under: [[1, 0], [0.55, -0.02], [0.2, -0.02]], youngUnder: [[0.62, -0.25], [0.42, -0.2], [0.2, -0.15]] }] },
@@ -1374,8 +1374,8 @@ export const RECIPES = [
   // `side: true` on a trunk's tag), banded brown in rings, a pale rim, pale pores under
   { id: 'shelfFungus', label: 'Shelf fungus (on a stump)', family: 'Ground cover and mushrooms', height: 0.7, seedling: 0.5, vary: 0.15, noSeedLeaves: true,
     wood: { bark: 'plates', a: '#4a3c30', b: '#8a7660' }, leaf: { a: '#4a3626', b: '#e0b67a', mute: 0 }, wind: { sway: 0, flutter: 0 },
-    axes: [{ tag: 'stump', len: 0.62, r0: 0.19, r1: 0.17, flare: 1.5, segs: 2, sides: 10, strength: 0.5, wander: 0.04, lean: [0, 0.08], cap: 0.12, footShade: [0.8, 0.9, 1] }],
-    foliage: [{ type: 'domes', on: 'stump', side: true, n: [10, 14], t: [0.1, 0.8], spread: 1.0, size: [0.12, 0.18], squash: [0.42, 0.6], wavy: 0.16, arc: 0.5, bark: 'rings', youngSize: 0.5, openAt: 0, sides: [8, 16], gills: { a: '#d8ccb0', b: '#eee4cc' },
+    axes: [{ tag: 'stump', len: 0.62, r0: 0.19, r1: 0.17, flare: 1.5, segs: 2, sides: 10, strength: 0.5, wander: 0.04, lean: [0, 0.08], cap: 0.12, footShade: [0.95, 1, 1] }],
+    foliage: [{ type: 'domes', on: 'stump', side: true, n: [10, 14], t: [0.1, 0.72], spread: 1.0, size: [0.12, 0.18], squash: [0.3, 0.42], wavy: 0.2, arc: 0.5, bark: 'rings', youngSize: 0.5, openAt: 0, sides: [8, 16], gills: { a: '#d8ccb0', b: '#eee4cc' },
       top: [[1, 0], [0.92, 0.5], [0.62, 0.86], [0, 1]], under: [[1, 0], [0.6, -0.05], [0, -0.05]] }] },
 ];
 // THE TUMBLEWEED BLOWN LOOSE (FLORA PALMS): the same ball, dry straw-tan, broken off at its foot, so it lies on the ground on

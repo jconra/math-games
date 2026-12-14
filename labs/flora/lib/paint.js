@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=30';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=30';
+import { mulberry32 } from './rng.js?v=31';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=31';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -2241,7 +2241,7 @@ export function paintBark(style = 'real') {
     cap: (u, v) => [0.52 + (n6(u * 64, v * 16) - 0.5) * 0.1 + (n1(u * 4, v * 16) - 0.5) * 0.12 + (n3(u * 32, v * 128) - 0.5) * 0.04, 0.04 * n2(u * 8, v * 8)],
     // moss: a close fuzz of tiny shoot tips (the finest noise), patches a little lighter and yellower, darker hollows
     moss: (u, v) => { const fine = n3(u * 32, v * 128), tip = smooth(0.58, 0.8, fine), patch = n5(u * 8, v * 32);
-      return [0.46 + 0.14 * fine + 0.16 * tip + (patch - 0.5) * 0.06, clamp01(0.4 + 0.25 * smooth(0.3, 0.75, patch) + 0.3 * tip)]; },          // (FLORA GROUND round 2: an even velvet, only fine speckle)
+      return [0.46 + 0.14 * fine + 0.16 * tip + (patch - 0.5) * 0.06, clamp01(0.45 + 0.12 * smooth(0.3, 0.75, patch) + 0.3 * tip)]; },          // (FLORA GROUND round 2: an even velvet, only fine speckle)
     // (FLORA GROUND) a mushroom's plain flesh: smooth, fine faint lines along it, soft patches toward the second colour
     flesh: (u, v) => [0.6 + (n6(u * 64, v * 2) - 0.5) * 0.04 + (n3(u * 32, v * 128) - 0.5) * 0.03, smooth(0.3, 0.75, n2(u * 8, v * 8))],
   };
