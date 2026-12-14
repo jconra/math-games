@@ -12,16 +12,16 @@
 // The Flower Maker (FLORA MAKER): every setting of a flower (lib/flower.js FLOWER_SETTINGS) as a slider or a colour, the
 // flower changing as you go, its recipe copied as text (?plant=maker&mfrom=tulip). The Looks window: a plant dusty or
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
-//   ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
+//   ?pool=8 (a water plant's pool that wide, for a patch of them)  ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=34';
-import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom } from './lib/recipes.js?v=34';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=34';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=34';
-import { coverage } from './lib/mips.js?v=34';
+import { Flora } from './lib/flora.js?v=35';
+import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom } from './lib/recipes.js?v=35';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=35';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=35';
+import { coverage } from './lib/mips.js?v=35';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
-import { WIND_START } from './lib/wind.js?v=34';
+import { WIND_START } from './lib/wind.js?v=35';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -124,7 +124,7 @@ function growNow() {
   if (S.dust > 0) recipe = { ...recipe, dust: S.dust };          // (the Looks window: the whole plant dusty, baked into it)
   shown = recipe;
   plant = flora.plant(recipe, opts); scene.add(plant);
-  pool.visible = !!recipe.water; if (recipe.water) pool.scale.setScalar(recipe.water.r);          // (the water is the place's, not the plant's: it does not grow with it)          // (its pool, as wide as a grown plant's pads reach)
+  pool.visible = !!recipe.water; if (recipe.water) pool.scale.setScalar(+Q.get('pool') || recipe.water.r);          // (?pool=8: a wider pool, for a raft or a skin of them, FLORA JUNGLE)          // (the water is the place's, not the plant's: it does not grow with it)          // (its pool, as wide as a grown plant's pads reach)
   if (fill && FILLS[fill].kinds === 'self') setFill(fill);          // (a patch is of the plant on show, as it is now: its flower, its dust, its copies' looks)
   info = { ...plant.userData.plant, ms: performance.now() - t0 };
   setSolo();

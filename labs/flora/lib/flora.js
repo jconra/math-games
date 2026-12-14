@@ -15,12 +15,12 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=34';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=34';
-import { mipChain } from './mips.js?v=34';
-import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=34';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=34';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=34';
+import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=35';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=35';
+import { mipChain } from './mips.js?v=35';
+import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=35';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=35';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=35';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -426,7 +426,7 @@ export class Flora {
     const g = this.geometry(id, { ...opts, vary: opts.vary ?? 0 }), mesh = new THREE.InstancedMesh(g, this.material, count), vary = new Float32Array(count * 4);          // (the copies' shades come from their tints, not baked into the one shared plant: FLORA GROW)
     g.setAttribute('aVary', new THREE.InstancedBufferAttribute(vary, 4));
     mesh.userData.plant = g.userData.plant; mesh.frustumCulled = false;
-    const sh = opts.shadow !== false ? this.shadowOf(g, count) : null; if (sh) { sh.frustumCulled = false; mesh.userData.shadow = sh; }
+    const sh = opts.shadow !== false && this.recipeOf(id).shadow !== false ? this.shadowOf(g, count) : null; if (sh) { sh.frustumCulled = false; mesh.userData.shadow = sh; }          // (a recipe's `shadow: false`: no soft shadow card under its copies, for a skin a few millimetres thick on the water, which the card darkened from above: FLORA JUNGLE)
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), ID = new THREE.Quaternion();
     // turn: radians round the stem; size: 1 = the plant as grown; tint: a number 0..1 that picks this copy's own shade;
     // look (FLORA MAKER): this copy's own { leaf, flower (colours), dust (0 lush .. 1 dusty), leafAmount, flowerAmount }

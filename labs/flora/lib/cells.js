@@ -140,6 +140,16 @@ export const CELLS = {
   heads5:    { w: 640, h: 256, anchor: 'b', what: 'Flower heads and petals, for the flowers of FLORA FLOWERS 2 (HEADS5 says where each is): a foxglove\'s long tube and a bluebell\'s slim bell from the side, hanging; a bleeding heart\'s locket; a lily\'s trumpet from the side; a fireweed\'s spike; a tiger lily from above (a ball of curled-back spotted petals) and from the side, hanging; an iris from above; a cosmos flower from above; a spotted lily petal; an iris fall' },
   cutLeaf:   { w: 128, h: 128, anchor: 'b', what: 'A buttercup leaf from above: cut deep into three to five lobes, each lobe cut again and toothed, on its stalk at the bottom middle' },
   threadLeaf: { w: 128, h: 128, anchor: 'b', what: 'A leaf cut into threads (a cosmos\'s): a thin midrib with fine thread-like lobes in pairs, each lobe forked again (FLORA FLOWERS 2).' },
+  // (FLORA JUNGLE: the water and jungle plants, on the second page too)
+  lotusLeaf:   { w: 256, h: 256, anchor: 'c', what: 'A lotus leaf from above: round with no slit, a wavy rim, veins out from a pale middle forking toward the rim, blue-green with a waxy bloom (laid across a bowl on its stalk\'s tip)' },
+  duckweed:    { w: 256, h: 256, anchor: 'c', what: 'Duckweed from above: a patch of tiny round floating fronds in twos and threes, packed close, its edge ragged with water between the last ones (cards laid on the water make the skin)' },
+  hyacinthLeaf: { w: 128, h: 256, anchor: 'b', what: 'A water hyacinth leaf: a short stalk swollen into a pale spongy float, a neck, then a round glossy blade with fine curved veins' },
+  monstera:    { w: 512, h: 256, anchor: 'l', what: 'A monstera leaf, foot to tip along the middle (a frond picture): a short piece of stalk, a big glossy heart-shaped blade cut by deep slits from the edge and rows of holes beside the midrib' },
+  monsteraYoung: { w: 512, h: 256, anchor: 'l', what: 'A young monstera leaf (a frond picture): a whole glossy heart, no slits or holes yet' },
+  elephantEar: { w: 512, h: 256, anchor: 'l', what: 'An elephant ear (taro) leaf, foot to tip (a frond picture): a short piece of stalk in the notch between two round lobes, a huge matte arrow-heart blade with pale veins, the tip a long point' },
+  paddle:      { w: 512, h: 128, anchor: 'l', what: 'A bird of paradise leaf (a frond picture): a stiff grey-green oblong paddle with a pale yellow midrib, fine side veins, a few small tears at the edge' },
+  bromeliad:   { w: 128, h: 256, anchor: 'b', what: 'A bromeliad leaf from its foot: a stiff strap with a pointed tip, the foot in the third colour (red at the heart of the vase), faint pale bands across it' },
+  heads6:      { w: 512, h: 512, anchor: 'b', what: 'More whole heads from the side, for crossed cards: a heliconia\'s chain of boat-shaped bracts on a zigzag stalk, red with yellow tips and green edges, biggest at the foot (left half, the whole height); a water hyacinth\'s spike of lilac flowers, each with a purple and yellow eye on its top petal (top of the right half)' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
@@ -151,6 +161,8 @@ export const HEADS3 = { thyrse: [0, 1 / 3, 0, 1], mophead: [1 / 3, 2 / 3, 0, 0.5
 export const HEADS5 = { tube: [0, 1 / 10, 0, 0.5], bellNarrow: [1 / 10, 2 / 10, 0, 0.5], locket: [0, 1 / 10, 0.5, 1], trumpetSide: [1 / 10, 2 / 10, 0.5, 1], fireSpike: [2 / 10, 3 / 10, 0, 1],
   turkTop: [3 / 10, 5 / 10, 0, 0.5], irisTop: [3 / 10, 5 / 10, 0.5, 1], cosmosTop: [5 / 10, 7 / 10, 0.5, 1], spotted: [5 / 10, 6 / 10, 0, 0.5], fall: [6 / 10, 7 / 10, 0, 0.5], susanTop: [8 / 10, 1, 0, 0.5], turkSide: [8 / 10, 1, 0.5, 1] };          // (turkSide: FLORA FLOWERS 2 FIX, a tiger lily hanging, from the side)
 export const HEADS4 = { plume: [0, 0.5, 0, 1], panicle: [0.5, 0.75, 0, 1], cloverHead: [0.75, 1, 0, 0.25] };
+// where each head sits in the `heads6` cell (FLORA JUNGLE), as HEADS2's
+export const HEADS6 = { lobster: [0, 0.5, 0, 1], hyaSpike: [0.5, 1, 0, 0.5] };
 export const HEADS2 = { cattail: [0, 64 / 512, 0, 1], clock: [64 / 512, 224 / 512, 16 / 192, 176 / 192], columbineTop: [224 / 512, 384 / 512, 16 / 192, 176 / 192], raceme: [384 / 512, 1, 0, 1] };
 // the columns of the `sprouts` cell, left to right (a leaf's `sub` picks one)
 export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth', 'narrow'];          // (narrow: a willow's, WILLOW)
