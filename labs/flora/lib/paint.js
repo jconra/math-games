@@ -3025,10 +3025,10 @@ function loopCells(seed, cols, rows, tall = 1, jx = 0.8) {
 const BARK_IN = 0.03, BARK_USE = 0.94;
 // (each new strip's light and mark shifted so that its average colour, with any two bark colours, is the old strip's to a
 // few per cent, shaded and unshaded: measured by rigs/flora-bark/colour.mjs) [red added, mark times]
-const BARK_CAL = { oak: [0.045, 1], plates: [-0.078, 0.842], fibre: [-0.109, 0.99] };
+const BARK_CAL = { oak: [-0.008, 1.0], plates: [-0.118, 0.846], fibre: [-0.109, 0.99] };
 // (how strongly each strip's cavity is written: the shader darkens by it, and a strip whose light and cavity go together
 // would come out lighter on the whole if it were strong, so a few are written gentler)
-const OPEN_GAIN = { oak: 0.55, plates: 0.8, scales: 0.18 };
+const OPEN_GAIN = { oak: 0.45, plates: 0.55, scales: 0.18, rings: 0.3 };
 function barkPainters(SW, H, before) {
   const n1 = loopNoise(5, 4, 16), n2 = loopNoise(9, 8, 8), n3 = loopNoise(13, 32, 128), n4 = loopNoise(21, 16, 4), n5 = loopNoise(23, 8, 32), n6 = loopNoise(29, 64, 16);
   const pine = loopPlates(3, 3, 7);
@@ -3046,14 +3046,14 @@ function barkPainters(SW, H, before) {
     const c = oC(x, y), edge = c.edge, id = c.id;
     const face = oFace(x * 14, y * 36) - 0.5, stri = oStri(x * 24, y * 10) - 0.5, grit = oGrit(u * 96, v * 256) - 0.5, mot = oMot(u * 5, v * 14) - 0.5, bump = oBump(x * 28, y * 90) - 0.5, wid = oWid(x * 6, y * 20) - 0.5;
     const deep = 0.3 + 0.7 * smooth(-0.3, 0.12, oDeep(x * 6, y * 15) - 0.5);          // (some furrows shallow out, so ridges meet and part again)
-    const groove = (1 - smooth(0.1 + 0.08 * wid, 0.6 + 0.2 * wid + 0.1 * face, edge + 0.1 * chip)) * deep;          // the furrow: wide and V-shaped, wider in places
+    const groove = (1 - smooth(0.12 + 0.12 * wid, 0.66 + 0.24 * wid + 0.1 * face, edge + 0.1 * chip)) * deep;          // the furrow: wide and V-shaped, wider in places
     const back = 1 - groove;
     const s = oS(x + 0.012 * grain, y), cut = (1 - smooth(0.02, 0.22, s.edge)) * smooth(0.0, 0.2, face + 0.12 * grain);          // (a ridge cut across here and there)
     const f = oF(x + 0.006 * chip, y), fault = (1 - smooth(0.03, 0.26, f.edge)) * smooth(-0.15, 0.15, oBreak(x * 7, y * 26) - 0.5 + 0.6 * chip), flake = f.id - 0.5;          // (the ridges broken into scales in places, each scale a little proud of or sunk below the next)
     const splinter = Math.max(1 - smooth(0.0, 0.08, Math.abs(stri + 0.3 * grain)), 0.7 * (1 - smooth(0.0, 0.06, Math.abs(oSplit(x * 40, y * 12) - 0.5))));          // (fine splits along the grain)
-    const h = clamp01(0.06 + 0.66 * Math.pow(back, 0.8) + back * (0.08 * face + 0.14 * bump + 0.14 * flake - 0.26 * fault - 0.14 * splinter - 0.24 * cut) + 0.03 * grit);
-    const lum = 0.2 + 0.52 * Math.pow(back, 0.85) + back * (0.08 * face + 0.12 * bump + 0.14 * flake - 0.16 * fault - 0.1 * splinter - 0.14 * cut) + 0.1 * grit + 0.08 * mot + 0.05 * (id - 0.5);
-    return [lum, clamp01(smooth(0.25, 0.75, back) * (0.92 + 0.3 * face + 0.5 * mot + 0.3 * flake)), h];
+    const h = clamp01(0.06 + 0.66 * Math.pow(back, 0.8) + back * (0.08 * face + 0.14 * bump + 0.14 * flake - 0.26 * fault - 0.14 * splinter - 0.12 * cut) + 0.03 * grit);
+    const lum = 0.33 + 0.4 * Math.pow(back, 0.85) + back * (0.08 * face + 0.12 * bump + 0.14 * flake - 0.16 * fault - 0.1 * splinter - 0.07 * cut) + 0.1 * grit + 0.12 * mot + 0.05 * (id - 0.5);
+    return [lum, clamp01((0.25 + 0.75 * smooth(0.25, 0.75, back)) * (0.92 + 0.3 * face + 0.9 * mot + 0.3 * flake)), h];          // (the furrow floor a quarter of the way to the ridge colour: deep brown, not black; slow patches of the two colours)
   };
   // PLATES (ponderosa and Scots pine, fir, larch, apple, dogwood): big flat plates (four across a strip, twelve down it:
   // about a hand and a half wide and two hands tall on a grown pine) parted by deep dark cracks, each plate built of thin
@@ -3064,9 +3064,9 @@ function barkPainters(SW, H, before) {
     const x = u + 0.07 * drift + 0.015 * grain, y = v + 0.008 * grain;
     const c = pC(x, y), edge = c.f2 - c.f1, pid = c.id;
     const f = pF(x + 0.006 * grain, y + 0.002 * fine), fe = f.f2 - f.f1, fid = f.id, face = pFace(x * 8, y * 24) - 0.5;
-    const plate = smooth(0.02, 0.09 + 0.04 * grain, edge + 0.07 * fine + 0.05 * grain), lip = 1 - smooth(0.03, 0.2, fe);
+    const plate = smooth(0.02, 0.09 + 0.04 * grain, edge + 0.07 * fine + 0.05 * grain), lip = (1 - smooth(0.03, 0.2, fe)) * smooth(-0.1, 0.25, face + 0.3 * grain);          // (scale edges in patches, not a net all over)
     const h = clamp01(plate * (0.5 + 0.16 * pid + 0.18 * (fid - 0.5) - 0.12 * lip + 0.08 * face) + 0.05 * fine * plate);
-    const lum = 0.22 + plate * (0.38 + 0.2 * pid + 0.14 * (fid - 0.5) - 0.12 * lip + 0.06 * face) + 0.16 * fine * plate + 0.04 * grain;
+    const lum = 0.3 + plate * (0.32 + 0.2 * pid + 0.14 * (fid - 0.5) - 0.12 * lip + 0.06 * face) + 0.16 * fine * plate + 0.04 * grain;
     return [lum, plate * (0.72 + 0.22 * pid + 0.14 * (fid - 0.5)), h];
   };
   // FIBRE (juniper, cedar, cypress, tree fern; most stalks): long stringy strips that braid and part, drifting a little
