@@ -65,8 +65,9 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true } = {}) {
   }
   for (let b = 0; b < N - 1; b++) for (let a = 0; a < N - 1; a++) { const v = b * N + a; si.push(v, v + N, v + 1, v + 1, v + N, v + N + 1); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 4)); sg.setIndex(si); sg.computeVertexNormals();
-  // (round twelve: a small sharp sun glint, as on flat water, so a high sun no longer whitens a wide patch of sea from above)
-  const seaMat = new THREE.MeshPhongMaterial({ color: 0x1f5a74, specular: 0x6d8a99, shininess: 5000, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  // (round twelve: the shine is a soft path of light under a low sun or the moon; sea.js fades it out as the sun climbs, since a
+  // flat sea mirrors a high sun as one pale disc)
+  const seaMat = new THREE.MeshPhongMaterial({ color: 0x1f5a74, specular: 0x6d8a99, shininess: 60, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const sea = new THREE.Mesh(sg, seaMat); sea.renderOrder = 1; sea.receiveShadow = false; sea.frustumCulled = false; scene.add(sea);
   const abyss = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x05202b }));
   abyss.position.y = L.sea - ABYSS; abyss.frustumCulled = false; scene.add(abyss);

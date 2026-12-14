@@ -4,7 +4,8 @@
 //     so from above one near the surface shows clearly through the see-through sea and one deep down only as a shadow.
 //   - Under the surface: the camera sees a few dozen metres through blue-green water (the fog, its colour darker the deeper
 //     the camera is), the sky is gone, and the surface overhead is bright with the light coming down through it.
-//   - The surface itself is terrain.js's sea sheet, see-through enough to show what swims just under it.
+//   - The surface itself is terrain.js's sea sheet, see-through enough to show what swims just under it; it shines only
+//     under a low sun.
 // One `makeSeaLook` a page: patch(material) on each swimmer's material once; update(...) each frame.
 import * as THREE from 'three';
 
@@ -14,6 +15,10 @@ export const WATER = { shallow: 0x2f8ea3, deep: 0x05202b };
 export const FADE_ABOVE = 9, FADE_UNDER = 28;
 // (how far the camera sees under water, by quality)
 export const SEE = { potato: 45, normal: 70, gaming: 90 };
+// the sea sheet's shine: a flat sea mirrors a high sun as one pale disc, so it shines only under a low sun (and the moon), when
+// the light lies along the water as a soft path; it fades out gradually as the sun climbs (`sunY` the light's height, 0 at the
+// horizon, 1 overhead: full shine below SHEEN_FULL, none above SHEEN_FROM)
+export const SHEEN = 0x6d8a99, SHEEN_FROM = 0.42, SHEEN_FULL = 0.12;
 
 export function makeSeaLook({ scene, sky, land, sea, tier = 'normal' }) {
   const U = { uSeaY: { value: sea }, uDeep: { value: new THREE.Color(WATER.deep) }, uFade: { value: FADE_ABOVE } };
@@ -33,8 +38,9 @@ export function makeSeaLook({ scene, sky, land, sea, tier = 'normal' }) {
     m.needsUpdate = true;
   }
   // each frame, after the day's light is set: `eye` the camera, `lightK` how bright the day is (0 night .. 1 noon)
-  function update(eye, lightK, fog) {
+  function update(eye, lightK, fog, sunY = 1) {
     const d = sea - eye.y; under = d > 0.05;
+    land.sea.material.specular.setHex(SHEEN).multiplyScalar(Math.min(1, Math.max(0, (SHEEN_FROM - sunY) / (SHEEN_FROM - SHEEN_FULL))));
     // (the water's colour where the camera is: lighter near the top, darker down, dimmer at night)
     col.copy(shallow).lerp(deep, Math.min(1, Math.max(0, d) / 60)).multiplyScalar(0.25 + 0.75 * lightK);
     U.uDeep.value.copy(deep).multiplyScalar(0.3 + 0.7 * lightK);
