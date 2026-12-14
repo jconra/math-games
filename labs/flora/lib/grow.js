@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=37';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=37';
-import { skyField } from './light.js?v=37';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=37';
+import { hash, stream } from './rng.js?v=38';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=38';
+import { skyField } from './light.js?v=38';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=38';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -107,7 +107,8 @@ function fxMark(geo, kind, A, t = 1, key) {
   for (const r of fx.glow || []) if (fxHas(r, kind, A)) { geo.glow = clamp((r.amount ?? 0.6) + (r.tips ?? 0) * Math.pow(clamp(t, 0, 1), r.tipPow ?? 2), 0, 1); if (r.pulse) code |= FX.pulse; if (r.under) code |= FX.under; }
   for (const r of fx.hover || []) if (fxHas(r, kind, A)) { const w = r.thread && kind === 'wood' ? Math.pow(clamp(t, 0, 1), r.bend ?? 1) : 1; code |= Math.round(w * 15) * FX.hover; if (r.free) code |= FX.free; }
   const v = fx.visit; if (v) { if (v.how === 'look') { if (kind === 'head') code |= FX.look; } else if (fxHas(v, kind, A)) code |= FX.visit; }
-  const k = A && (code & (FX.hover * 15)) ? A.id : key ?? (A ? A.id : 0); code |= Math.floor(          // (a floating part keeps its stem's beat, so all on one stem float as one)
+  const k = fx.pulse && fx.pulse.together ? 0 : A && (code & (FX.hover * 15)) ? A.id : key ?? (A ? A.id : 0); code |= Math.floor(          // (pulse.together: the whole plant swells as one, each copy on its own beat)
+              // (a floating part keeps its stem's beat, so all on one stem float as one)
     (((k * 0.6180339887) % 1) + 1) % 1 * 32) * FX.phase;
   geo.fx = code; return back;
 }

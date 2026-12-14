@@ -16,7 +16,7 @@
 //      thread to its parent or free; its shadow on the ground follows it (a soft round card under it, laid where the
 //      sun throws it).
 // A flower whose petals close at night (fx.close) takes flora.setNight(0 day .. 1 night).
-import { FX } from './grow.js?v=37';
+import { FX } from './grow.js?v=38';
 
 export const VIS_MAX = 4, VIS_TRAIL = 6, VIS_STRIDE = 3 + VIS_TRAIL;          // (each visitor: now, a quick and a slow follower, and the path it walked)
 export const VIS_STEP = 1.5;          // (seconds between the points kept of a visitor's path: six cover the nine seconds a shy plant takes to come back)
@@ -119,8 +119,8 @@ const VERT_MOVE = /* glsl */`
     float fr = fxBit(fxC, ${FX.free}.0), ph = (fxPh + fxH1) * 6.2832, r = uFxC.w * (0.85 + 0.3 * fract(fxPh * 7.0 + fxH2));
     vec3 wf = floraWind(base.xz), off = vec3(sin(uTime * r * 0.37 + ph * 1.3), 0.0, cos(uTime * r * 0.29 + ph * 0.7)) * uFxC.y * (1.0 + 1.5 * fr);
     off.y = sin(uTime * r + ph) * uFxC.x * (1.0 + 0.5 * fr); off.xz += wf.xy * uFxC.z * (1.0 + fr); off *= sc;
-    if (fxBit(fxC, ${FX.disc}.0) > 0.5) {          // its shadow: laid where the sun throws the part as it is now
-      vec3 g = (m * vec4(aCard, 1.0)).xyz + off * fxHw, L = uSunDir; float ly = max(L.y, 0.25), hh = max(g.y - base.y, 0.0);
+    if (fxBit(fxC, ${FX.disc}.0) > 0.5) {          // its shadow: laid under the part as it is now, a little toward where the sun throws it (straight down it reads as the part's own)
+      vec3 g = (m * vec4(aCard, 1.0)).xyz + off * fxHw, L = normalize(mix(uSunDir, vec3(0.0, 1.0, 0.0), 0.65)); float ly = max(L.y, 0.5), hh = max(g.y - base.y, 0.0);
       vec3 mid = (m * vec4(aCard.x, fxPos.y, aCard.z, 1.0)).xyz;
       wp.xyz = vec3(g.x - L.x / ly * hh, mid.y, g.z - L.z / ly * hh) + (wp.xyz - mid); fxMove = vec3(0.0);
       vFx.x = mod(fxPv, 32.0) / 31.0 / (1.0 + hh / max(0.35 * uFxD.w * sc, 0.05)); vFx.zw = sign(fxPos.xz - aCard.xz);          // (its corners: -1 or 1 across, so the middle of the card is 0)
@@ -147,7 +147,7 @@ export function fxShaders(VERT, FRAG) {
   f = once(f, 'varying vec2 vH;\n#include <common>', 'varying vec2 vH; varying vec4 vFx; uniform vec4 uFxG; uniform vec4 uFxH;\n#include <common>', 'the varyings');
   f = once(f, 'void main() {\n  float bark', `void main() {
   if (vFx.x > 0.0) {          // a floating part's shadow: soft and round, dark as its height lets it be
-    float sa = vFx.x * (1.0 - smoothstep(0.1, 1.0, length(vFx.zw))); if (sa < 0.02) discard;
+    float sa = vFx.x * (1.0 - smoothstep(0.0, 0.9, length(vFx.zw))); sa *= sa > 0.0 ? 1.0 : 0.0; if (sa < 0.02) discard;
     #ifndef FLORA_COVERAGE
       if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > sa) discard; sa = 1.0;          // (no smooth edges to fade with: a fine dither)
     #endif
@@ -158,7 +158,7 @@ export function fxShaders(VERT, FRAG) {
   float bark`, 'main');
   f = once(f, '  vec3 V = normalize(cameraPosition - vW);\n', '  vec3 V = normalize(cameraPosition - vW);\n  if (vFx.y > 0.5) { float up = step(0.0, dot(vN, V)), dot3 = smoothstep(0.3, 0.7, t.b) * up; t.r = mix(t.r, 1.0, dot3); t.g = mix(t.g, 0.4, dot3); t.b *= 1.0 - up; }          // (spots in the third colour seen only from underneath: a fern\'s spore dots)\n', 'the view');
   f = once(f, 'if (vH.y > 0.0) col += mix(mix(vA, vB, clamp(t.g, 0.0, 1.0)), vC, smoothstep(0.3, 0.7, t.b)) * (0.35 + 0.65 * smoothstep(0.35, 0.7, t.r)) * vH.y * uGlow * 2.5 * (1.0 - bark);',
-    'if (vH.y > 0.0) col += mix(mix(mix(vA, vB, clamp(t.g, 0.0, 1.0)), vC, smoothstep(0.3, 0.7, t.b) * (1.0 - bark)), uFxG.rgb, uFxG.w) * (uFxH.y > 0.0 ? smoothstep(uFxH.x, uFxH.y, t.r) : 0.35 + 0.65 * smoothstep(0.35, 0.7, t.r)) * vH.y * uGlow * 2.5 * mix(1.0, 0.55 + 0.45 * facing, bark);          // (any part glows, wood and solid shapes too: lit from inside, brightest where it faces you)', 'the glow');
+    'if (vH.y > 0.0) col += mix(mix(mix(vA, vB, clamp(t.g, 0.0, 1.0)), vC, smoothstep(0.3, 0.7, t.b) * (1.0 - bark)), uFxG.rgb, uFxG.w) * (uFxH.y > 0.0 && bark < 0.5 ? smoothstep(uFxH.x, uFxH.y, t.r) : 0.35 + 0.65 * smoothstep(0.35, 0.7, t.r)) * vH.y * uGlow * 2.5 * mix(1.0, 0.55 + 0.45 * facing, bark);          // (any part glows, wood and solid shapes too: lit from inside, brightest where it faces you)', 'the glow');
   return { vertexShader: v, fragmentShader: f };
 }
 

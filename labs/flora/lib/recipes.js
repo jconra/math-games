@@ -779,19 +779,21 @@ export const RECIPES = [
   // floating parts. Each its own design, kept apart from the flytrap and the moonbell and from each other.
   // EYE FLOWER: one big head on a stout bare stalk over a low rosette of broad dark leaves; ivory petals round a teal ring
   // and a big dark middle; the head turns to follow the nearest visitor, and folds shut at night
-  { ...herb({ id: 'eyeFlower', label: 'Eye flower', height: 0.9, leaf: { a: '#1e3c30', b: '#44664c', c: '#5a2c4a' }, stalks: 1, ring: 0, out: [0, 0.06], stalk: [0.8, 0.86], r0: 0.042, strength: 0.75, wander: 0.03, sag: 0.03, cell: 'cordate', leaves: 8, size: [0.26, 0.34], aspect: 0.8, el: [0.55, 1.05], droop: 0.35, stemLeaves: 0, stemAt: [0.08, 0.3], stemSize: [0.16, 0.2], stemAspect: 0.7, stemCell: 'cordate', flower: 'eyeFlower', stalkAt: 0.45, quality: { potato: 150, normal: 210 } }), family: 'Fantasy', fx: { visit: { how: 'look', near: 3.5 }, close: { angle: 1.0, hinge: 0.06 }, glow: [{ what: 'head', amount: 0.5, pulse: true }], pulse: { beat: 8, depth: 0.3 }, glowMix: 0, day: 0.05 } },
+  { ...herb({ id: 'eyeFlower', label: 'Eye flower', height: 0.9, leaf: { a: '#1e3c30', b: '#44664c', c: '#5a2c4a' }, stalks: 1, ring: 0, out: [0, 0.06], stalk: [0.8, 0.86], r0: 0.06, strength: 0.75, wander: 0.03, sag: 0.03, cell: 'cordate', leaves: 8, size: [0.26, 0.34], aspect: 0.8, el: [0.55, 1.05], droop: 0.35, stemLeaves: 0, stemAt: [0.08, 0.3], stemSize: [0.16, 0.2], stemAspect: 0.7, stemCell: 'cordate', flower: 'eyeFlower', stalkAt: 0.45, quality: { potato: 150, normal: 210 } }), family: 'Fantasy', fx: { visit: { how: 'look', near: 3.5 }, close: { angle: 1.0, hinge: 0.06 }, glow: [{ what: 'head', amount: 0.5, pulse: true }], pulse: { beat: 8, depth: 0.3 }, glowMix: 0, day: 0.05 } },
   // GLOW FERN: a low clump of dark blue-green fronds, each widest at its foot, that by day is a plain dark fern; at night
   // its ribs, veins and frond tips glow blue-green, swelling and fading slowly, and under the fronds glow rows of spore dots
-  { id: 'glowFern', label: 'Glow fern', family: 'Fantasy', height: 0.6, seedling: 0.2, vary: 0.15,
+  { id: 'glowFern', label: 'Glow fern', family: 'Fantasy', height: 0.7, seedling: 0.2, vary: 0.15, quality: { potato: 125, normal: 260, gaming: 620 },
     leaf: { a: '#14241c', b: '#2e4636', c: '#3e5a4c', through: 0.6 },
     wood: { bark: 'fibre', a: '#1e2620', b: '#3a4638' },
     light: { lump: 0.25, mix: 0.45, dark: 0.8 },
     axes: [
       { tag: 'crown', len: 0.015, r0: 0.035, r1: 0.025, segs: 1, tube: false, strength: 0.5, wander: 0 },
+      { tag: 'spore', on: 'crown', n: [2, 3], min: 1, t: 1, azJitter: 1, el: [1.25, 1.5], len: [0.55, 0.75], r0: 0.007, r1: 0.003, segs: 6, sides: 4, minSides: 3, strength: 0.25, wander: 0.12, sag: 0.25, level: 1, keep: true, at: 0.35, full: 0.95 },          // (a few tall spore stalks from the heart of the clump, each ending in a bead that glows)
       { tag: 'frond', on: 'crown', n: 15, min: 4, t: 1, azJitter: 0.8, el: [0.1, 0.5], elRamp: [0.2, 1.15], len: [0.6, 0.9], lenRamp: [1, 0.7, 2], tube: false, segs: 10, strength: 0, sag: [0.15, 0.26], wander: 0.05, level: 1, at: 0, full: 0.7 },
     ],
-    foliage: [{ type: 'frond', on: 'frond', cell: 'glowFern', width: [0.4, 0.46], fold: 0.15, roll: 0.3 }],
-    fx: { glow: [{ what: 'frond', amount: 0.85, tips: 0.15, tipPow: 2.5, pulse: true, under: true }], pulse: { beat: 6, depth: 0.6 }, glowColour: '#3ee6cc', glowMix: 0.85, glowLines: [0.66, 0.8], day: 0.05 } },
+    foliage: [{ type: 'frond', on: 'frond', cell: 'glowFern', width: [0.4, 0.46], fold: 0.15, roll: 0.3 },
+      { type: 'domes', on: 'spore', t: 1, size: [0.02, 0.026], squash: [1.1, 1.3], sink: 0.3, lift: 1, bark: 'flesh', leaf: { a: '#1e5a50', b: '#7ad8c4', mute: 0 }, sides: [5, 8], wavy: 0, youngSize: 0.5, openAt: 0, openFull: 0.01, top: [[1, 0], [0.85, 0.5], [0.45, 0.88], [0, 1]], under: [[1, 0], [0.8, -0.4], [0, -0.55]] }],
+    fx: { glow: [{ what: 'frond', amount: 0.6, tips: 0.15, tipPow: 2.5, pulse: true, under: true }, { what: 'dome', on: 'spore', amount: 1, pulse: true }, { what: 'wood', on: 'spore', amount: 0, tips: 0.6, tipPow: 4, pulse: true }], pulse: { beat: 5, depth: 0.85, together: true }, glowColour: '#3ee6cc', glowMix: 0.85, glowLines: [0.66, 0.8], day: 0.05 } },
   // LANTERN TREE: a small crooked tree, its dark twisting limbs thinly leaved in dusky purple, hung all over with papery
   // orange lanterns, five-ribbed and pointed below (a Chinese lantern's husk grown to a tree's), each on its own thin
   // stalk, swinging in the wind; at night each lantern glows warm from inside, every one on its own slow beat
@@ -803,60 +805,60 @@ export const RECIPES = [
       { tag: 'stem', on: 'trunk', n: 3, even: true, t: [0.75, 1], el: [0.45, 0.8], len: [1.2, 1.5], rOf: 0.7, r1: 0.02, segs: 5, sides: 6, strength: 0.1, wander: 0.4, level: 1, keep: true, at: 0.05 },          // (a few twisting limbs from the top of a short leaning trunk)
       { tag: 'sub', on: 'stem', n: 3, even: true, t: [0.3, 1.0], spread: 1.0, lift: 0.05, len: [0.8, 1.3], rOf: 0.55, r1: 0.008, segs: 3, sides: 4, strength: 0.06, wander: 0.35, level: 2, keep: true },          // (kept at every tier: the lanterns hang from them)
       { tag: 'twig', on: 'sub', n: 2, even: true, t: [0.4, 1.0], spread: 0.9, lift: 0.1, len: [0.35, 0.6], rOf: 0.6, r1: 0.004, segs: 2, sides: 3, strength: 0.05, wander: 0.3, level: 3 },
-      { tag: 'lstalk', on: 'sub', n: 3, even: true, t: [0.3, 0.95], spread: 0.6, lift: 0, pull: 'down', strength: 1.4, len: [0.38, 0.6], r0: 0.004, r1: 0.003, segs: 3, sides: 3, wander: 0.04, level: 3, keep: true, at: 0.35, full: 0.8, clear: 0.6 },          // (each lantern's own thin stalk, hanging, limp, so the wind swings it)
+      { tag: 'lstalk', on: 'sub', n: 3, even: true, t: [0.3, 0.95], spread: 0.6, lift: 0, pull: 'down', strength: 1.4, len: [0.5, 0.75], r0: 0.004, r1: 0.003, segs: 3, sides: 3, wander: 0.04, level: 3, keep: true, at: 0.35, full: 0.8, clear: 0.6 },          // (each lantern's own thin stalk, hanging, limp, so the wind swings it)
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.9 }, { tag: 'sub', t: 1 }], apart: 0.45, r: [0.22, 0.3], count: 2, byRadius: 0.4, size: 0.42, flat: 0.6, cells: ['round'], backing: false },          // (thin: the lanterns hang clear of it)
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.9 }, { tag: 'sub', t: 1 }], apart: 0.45, r: [0.18, 0.24], count: 2, byRadius: 0.4, size: 0.36, flat: 0.6, cells: ['round'], backing: false },          // (thin: the lanterns hang clear of it)
       { type: 'domes', on: 'lstalk', hang: true, t: 1, size: [0.085, 0.11], squash: [1.25, 1.45], sink: 0, ribs: 5, ribDepth: 0.2, bark: 'flesh', underBark: 'flesh', sides: [5, 9], wavy: 0.03, youngSize: 0.5, openAt: 0, openFull: 0.01,
         leaf: { a: '#d0682a', b: '#f4b266', mute: 0 }, gills: { a: '#d0682a', b: '#f4b266', mute: 0 },
         top: [[1, 0], [0.92, 0.3], [0.66, 0.56], [0.3, 0.7], [0, 0.72]], under: [[1, 0], [0.82, -0.36], [0.5, -0.68], [0.16, -0.9], [0, -0.95]] }],          // (a five-ribbed papery husk, round above and drawn to a point below)
-    fx: { glow: [{ what: 'dome', amount: 0.85, pulse: true }], pulse: { beat: 5, depth: 0.35 }, glowColour: '#ffa040', glowMix: 0.6, day: 0.22, writhe: { amount: 0.35, beat: 5 } } },
+    fx: { glow: [{ what: 'dome', amount: 0.85, pulse: true }], pulse: { beat: 5, depth: 0.35 }, glowColour: '#ffa040', glowMix: 0.6, day: 0.22, writhe: { amount: 0.9, beat: 5 } } },
   // TENTACLE VINE: a low clump of thick soft arms, dusky plum mottled paler, each tapering from a fat foot to a fine tip
   // that curls over into a hook; in still air every arm sways slowly on its own beat, and the arms lean and curl toward a
   // visitor who comes near; at night their tips glow faintly pink
-  { id: 'tentacleVine', label: 'Tentacle vine', family: 'Fantasy', height: 1.0, seedling: 0.25, vary: 0.15, noSeedLeaves: true, quality: { potato: 360, normal: 640, gaming: 1000 },
+  { id: 'tentacleVine', label: 'Tentacle vine', family: 'Fantasy', height: 0.8, seedling: 0.25, vary: 0.15, noSeedLeaves: true, quality: { potato: 460, normal: 650, gaming: 1000 },
     wood: { bark: 'smooth', a: '#3e1a2a', b: '#8a5468' }, leaf: { a: '#3e1a2a', b: '#8a5468', c: '#f0a8c8' }, wind: { sway: 1.4, flutter: 0 },
     axes: [
-      { tag: 'crown', len: 0.03, r0: 0.05, r1: 0.045, segs: 1, sides: 9, strength: 0.5, wander: 0 },
-      { tag: 'arm', on: 'crown', n: [5, 7], min: 3, t: [0.3, 1], azJitter: 0.6, el: [0.35, 1.2], elRamp: [0.6, 1.0], len: [0.8, 1.2], lenRamp: [1, 0.75, 2], r0: 0.05, r1: 0.005, bulge: 0.25, segs: 20, allSegs: 0.3, sides: 5, minSides: 3, strength: 0.1, wander: 0.06, sag: [1.2, 2.0], sagPow: 1.5, curl: { from: 0.45, turns: 0.75 }, level: 1, keep: true, at: 0, full: 0.8 },          // (each tapering to a fine tip curled over into a hook, this way or that)
+      { tag: 'crown', len: 0.03, r0: 0.05, r1: 0.045, segs: 1, tube: false, strength: 0.5, wander: 0 },
+      { tag: 'arm', on: 'crown', n: [7, 9], min: 3, t: [0.3, 1], even: true, azJitter: 0.25, el: [0.35, 1.2], elRamp: [0.6, 1.0], len: [0.8, 1.2], lenRamp: [1, 0.75, 2], r0: 0.05, r1: 0.011, bulge: 0.25, segs: 24, allSegs: 0.3, sides: 6, minSides: 3, strength: 0.1, wander: 0.06, sag: [1.2, 2.0], sagPow: 1.5, curl: { from: 0.45, turns: 0.62 }, level: 1, keep: true, at: 0, full: 0.8 },          // (each tapering to a fine tip curled over into a hook, this way or that)
     ],
     foliage: [],
-    fx: { glow: [{ what: 'wood', on: 'arm', amount: 0, tips: 1, tipPow: 3, pulse: true }], pulse: { beat: 9, depth: 0.4 }, glowColour: '#ff7ab4', glowMix: 0.85, day: 0.05, writhe: { amount: 2.4, beat: 9 }, visit: { how: 'reach', near: 3, strength: 3 } } },
+    fx: { glow: [{ what: 'wood', on: 'arm', amount: 0, tips: 0.9, tipPow: 7, pulse: true }], pulse: { beat: 9, depth: 0.4 }, glowColour: '#ff7ab4', glowMix: 0.85, day: 0.05, writhe: { amount: 2.4, beat: 9 }, visit: { how: 'reach', near: 3.5, strength: 3.5 } } },
   // SHY SPIRAL: from a squat scaly bulb, three to five tall stalks each wound into a slender spring, wine-red, frilled
   // along every turn with fine blue-grey leaflets and tipped with a copper bud (after a fern's crosier and a fan worm's
   // spiral plume, a plant's own: no ribbon, no single cone); when a visitor comes near, every spring winds down into the
   // bulb in a blink, and long after the visitor has gone it slowly winds back up
-  { id: 'shySpiral', label: 'Shy spiral', family: 'Fantasy', height: 1.5, seedling: 0.25, vary: 0.12, noSeedLeaves: true, quality: { potato: 430, normal: 800, gaming: 1200 },
-    wood: { bark: 'smooth', a: '#4a1420', b: '#86343a' }, leaf: { a: '#5a4a2a', b: '#d8b878', c: '#c8783a' }, wind: { sway: 1, flutter: 0.8 }, light: { mix: 0.5, dark: 0.5 },
+  { id: 'shySpiral', label: 'Shy spiral', family: 'Fantasy', height: 1.5, seedling: 0.25, vary: 0.12, noSeedLeaves: true, quality: { potato: 430, normal: 840, gaming: 1200 },
+    wood: { bark: 'smooth', a: '#6a1a2a', b: '#c0484e' }, leaf: { a: '#1e4a52', b: '#6ac0b8', c: '#b890e0' }, wind: { sway: 1, flutter: 0.8 }, light: { mix: 0.5, dark: 0.5 },
     axes: [
       { tag: 'bulb', len: 0.02, r0: 0.03, r1: 0.03, segs: 1, tube: false, strength: 0.5, wander: 0 },
-      { tag: 'coil', n: [2, 3], ring: 0.07, out: [0.12, 0.3], azJitter: 0.5, len: [1.05, 1.45], lenRamp: [1, 0.7, 2], r0: 0.012, r1: 0.005, segs: 38, allSegs: 0.4, sides: 4, minSides: 3, strength: 0.3, wander: 0.01, level: 1, keep: true, at: 0, full: 0.75, helix: { turns: 4.2, r: 0.085, taper: 0.5, foot: 0.12, full: 1.25 } },          // (each stalk a slender spring)
+      { tag: 'coil', n: [2, 3], ring: 0.07, out: [0.12, 0.3], azJitter: 0.5, len: [1.05, 1.45], lenRamp: [1, 0.7, 2], r0: 0.017, r1: 0.007, segs: 40, allSegs: 0.5, sides: 4, minSides: 3, strength: 0.3, wander: 0.01, level: 1, keep: true, at: 0, full: 0.75, helix: { turns: 4.2, r: 0.085, taper: 0.5, foot: 0.12, full: 1.25 } },          // (each stalk a slender spring)
     ],
     foliage: [
       { type: 'leaves', on: 'coil', n: 22, t: [0.12, 0.94], cells: ['carrotLeaf'], size: [0.12, 0.16], aspect: 0.6, el: [0.2, 0.7], droop: 0.25 },          // (a frill of fine leaflets all along the turns)
-      { type: 'domes', on: 'coil', t: 1, size: [0.022, 0.03], squash: [1.4, 1.7], sink: 0.2, lift: 1, bark: 'flesh', leaf: { a: '#8a4a1e', b: '#d08a42', mute: 0 }, sides: [5, 8], wavy: 0.02, youngSize: 0.6, openAt: 0, openFull: 0.01, top: [[1, 0], [0.8, 0.5], [0.4, 0.85], [0, 1]], under: [[1, 0], [0.5, -0.3], [0, -0.35]] },          // (a copper bud on each tip)
-      { type: 'domes', n: 1, size: [0.13, 0.15], squash: [0.55, 0.7], sink: 0.15, bark: 'scales', leaf: { a: '#4a2a2a', b: '#8a6a5a', mute: 0 }, sides: [6, 11], wavy: 0.08, youngSize: 0.5, top: [[1, 0], [0.9, 0.4], [0.6, 0.8], [0, 1]] },          // (the squat scaly bulb the springs grow from and wind down into)
+      { type: 'domes', on: 'coil', t: 1, size: [0.026, 0.032], squash: [0.9, 1.05], sink: 0.4, lift: 1, bark: 'flesh', leaf: { a: '#6a3aa0', b: '#c8a0f0', mute: 0 }, sides: [5, 8], wavy: 0.02, youngSize: 0.6, openAt: 0, openFull: 0.01, top: [[1, 0], [0.8, 0.5], [0.4, 0.85], [0, 1]], under: [[1, 0], [0.5, -0.3], [0, -0.35]] },          // (a copper bud on each tip)
+      { type: 'domes', n: 1, size: [0.17, 0.2], squash: [0.6, 0.72], sink: 0.15, bark: 'scales', leaf: { a: '#4a2a2a', b: '#8a6a5a', mute: 0 }, sides: [6, 11], wavy: 0.08, youngSize: 0.5, top: [[1, 0], [0.9, 0.4], [0.6, 0.8], [0, 1]] },          // (the squat scaly bulb the springs grow from and wind down into)
     ],
-    fx: { visit: { how: 'shy', near: 2.6, recover: 8, hold: 1.5, squash: 0.92, twist: 9, pull: 0.7 }, glow: [{ what: 'dome', on: 'coil', amount: 0.9, pulse: true }, { what: 'leaves', on: 'coil', amount: 0, tips: 0.5, tipPow: 3, pulse: true }], pulse: { beat: 4, depth: 0.4 }, glowColour: '#ffb060', glowMix: 0.7, day: 0.08 } },
+    fx: { visit: { how: 'shy', near: 2.6, recover: 10, hold: 3, squash: 0.92, twist: 9, pull: 0.7 }, glow: [{ what: 'dome', on: 'coil', amount: 0.9, pulse: true }, { what: 'leaves', on: 'coil', amount: 0.25, tips: 0.25, tipPow: 2, pulse: true }], pulse: { beat: 4, depth: 0.4 }, glowColour: '#b898ff', glowMix: 0.6, day: 0.06 } },
   // FLOATING PUFFBALL: a low rosette of round silver-grey leaves, and over it pale seed globes, soft balls of fine seeds
   // that glow faintly by day and more at night: some held on long threads from the heart of the rosette, some drifting
   // free; all bob and drift a little in the wind, each on its own beat, and each casts its own soft shadow that follows it
-  { id: 'floatingPuffball', label: 'Floating puffball', family: 'Fantasy', height: 0.9, seedling: 0.25, vary: 0.15, noSeedLeaves: true, quality: { potato: 310, normal: 420, gaming: 650 },
+  { id: 'floatingPuffball', label: 'Floating puffball', family: 'Fantasy', height: 0.9, seedling: 0.25, vary: 0.15, noSeedLeaves: true, quality: { potato: 310, normal: 450, gaming: 650 },
     wood: { bark: 'flesh', a: '#b8b4a4', b: '#e6e2d6' }, leaf: { a: '#4a5a58', b: '#a8b4ac', c: '#e8eedc' }, wind: { sway: 1, flutter: 0.8 }, light: { mix: 0.5, dark: 0.5 },
     axes: [
       { tag: 'crown', len: 0.05, r0: 0.012, r1: 0.01, segs: 1, tube: false, strength: 0.5, wander: 0 },
-      { tag: 'thread', on: 'crown', n: [3, 4], min: 1, t: 1, even: true, azJitter: 0.4, el: [1.0, 1.35], len: [0.45, 0.8], r0: 0.003, r1: 0.002, segs: 5, sides: 3, minSides: 3, strength: 0.4, wander: 0.08, level: 1, keep: true, at: 0.3, full: 0.85 },          // (fine threads up to the held globes)
-      { tag: 'drift', on: 'crown', n: [2, 3], min: 1, t: 1, azJitter: 1, el: [0.9, 1.3], len: [0.55, 0.95], tube: false, floats: true, segs: 1, strength: 0.3, wander: 0.1, level: 1, at: 0.5, full: 0.9 },          // (free globes: no stalk at all)
+      { tag: 'thread', on: 'crown', n: [2, 3], min: 1, t: 1, even: true, azJitter: 0.4, el: [1.0, 1.35], len: [0.45, 0.8], r0: 0.003, r1: 0.002, segs: 5, sides: 3, minSides: 3, strength: 0.4, wander: 0.08, level: 1, keep: true, at: 0.3, full: 0.85 },          // (fine threads up to the held globes)
+      { tag: 'drift', on: 'crown', n: [3, 4], min: 1, t: 1, azJitter: 1, el: [0.9, 1.3], len: [0.55, 0.95], tube: false, floats: true, segs: 1, strength: 0.3, wander: 0.1, level: 1, at: 0.5, full: 0.9 },          // (free globes: no stalk at all)
     ],
     foliage: [
       { type: 'domes', n: 1, size: [0.065, 0.08], squash: [0.7, 0.8], sink: 0.3, bark: 'flesh', leaf: { a: '#5a4e6a', b: '#a296b4', mute: 0 }, sides: [7, 10], wavy: 0.06, youngSize: 0.5, top: [[1, 0], [0.9, 0.4], [0.6, 0.8], [0.2, 0.98], [0, 1]] },          // (the squat puffball body the threads come out of)
       { type: 'leaves', on: 'crown', n: 9, at: 0, full: 0.6, t: [0, 1], cells: ['cordate'], size: [0.16, 0.22], aspect: 0.95, el: [0.12, 0.45], droop: 0.25 },
       { type: 'domes', on: 'thread', t: 1, size: [0.045, 0.06], squash: [0.92, 1.05], sink: 0.5, bark: 'flesh', underBark: 'flesh', leaf: { a: '#9a88c8', b: '#e6defa', mute: 0 }, gills: { a: '#9a88c8', b: '#e6defa', mute: 0 }, sides: [8, 11], wavy: 0.02, youngSize: 0.5, openAt: 0, openFull: 0.01, top: [[1, 0], [0.92, 0.4], [0.7, 0.72], [0.38, 0.93], [0, 1]], under: [[1, 0], [0.92, -0.4], [0.7, -0.72], [0.38, -0.93], [0, -1]] },          // (each globe's soft round core, lit from inside)
-      { type: 'cross', on: 'thread', t: 1, n: 3, cells: ['heads2'], sub: [80 / 512, 25.6 / 192, 208 / 512, 153.6 / 192], w: [0.15, 0.2], h: [0.15, 0.2], sink: 0.5, lean: 0, root: 0, spread: 0, stagger: true, flat: true, leaf: { a: '#a898c8', b: '#e4dcf4', c: '#d8d0ec', mute: 0 } },          // (its fuzz: three crossed cards of a ball of fine hairs round the core)
+      { type: 'cross', on: 'thread', t: 1, n: 3, cells: ['heads2'], sub: [80 / 512, 25.6 / 192, 208 / 512, 153.6 / 192], w: [0.12, 0.15], h: [0.12, 0.15], sink: 0.5, lean: 0, root: 0, spread: 0, stagger: true, flat: true, leaf: { a: '#a898c8', b: '#e4dcf4', c: '#d8d0ec', mute: 0 } },          // (its fuzz: three crossed cards of a ball of fine hairs round the core)
       { type: 'domes', on: 'drift', t: 1, size: [0.045, 0.06], squash: [0.92, 1.05], sink: 0.5, bark: 'flesh', underBark: 'flesh', leaf: { a: '#9a88c8', b: '#e6defa', mute: 0 }, gills: { a: '#9a88c8', b: '#e6defa', mute: 0 }, sides: [8, 11], wavy: 0.02, youngSize: 0.5, openAt: 0, openFull: 0.01, top: [[1, 0], [0.92, 0.4], [0.7, 0.72], [0.38, 0.93], [0, 1]], under: [[1, 0], [0.92, -0.4], [0.7, -0.72], [0.38, -0.93], [0, -1]] },          // (the free ones too)
-      { type: 'cross', on: 'drift', t: 1, n: 3, cells: ['heads2'], sub: [80 / 512, 25.6 / 192, 208 / 512, 153.6 / 192], w: [0.15, 0.2], h: [0.15, 0.2], sink: 0.5, lean: 0, root: 0, spread: 0, stagger: true, flat: true, leaf: { a: '#a898c8', b: '#e4dcf4', c: '#d8d0ec', mute: 0 } },          // (and the free ones)
+      { type: 'cross', on: 'drift', t: 1, n: 3, cells: ['heads2'], sub: [80 / 512, 25.6 / 192, 208 / 512, 153.6 / 192], w: [0.12, 0.15], h: [0.12, 0.15], sink: 0.5, lean: 0, root: 0, spread: 0, stagger: true, flat: true, leaf: { a: '#a898c8', b: '#e4dcf4', c: '#d8d0ec', mute: 0 } },          // (and the free ones)
     ],
     fx: { glow: [{ what: 'dome', on: ['thread', 'drift'], amount: 0.9, pulse: true }, { what: 'cross', amount: 0.45, pulse: true }], pulse: { beat: 6, depth: 0.35 }, glowColour: '#c8b4ff', glowMix: 0.5, day: 0.12,
-      hover: [{ on: 'thread', what: 'wood', thread: true, bend: 1.5 }, { on: 'thread', what: ['cross', 'dome'] }, { on: 'drift', what: ['cross', 'dome'], free: true }], float: { bob: 0.05, drift: 0.035, wind: 0.35, beat: 4.5, shadow: 0.28, shadowSize: 1.5 } } },
+      hover: [{ on: 'thread', what: 'wood', thread: true, bend: 1.5 }, { on: 'thread', what: ['cross', 'dome'] }, { on: 'drift', what: ['cross', 'dome'], free: true }], float: { bob: 0.05, drift: 0.035, wind: 1.0, beat: 4.5, shadow: 0.22, shadowSize: 1.3 } } },
   // ---------------------------------------------------------------- FLORA DESERT: the desert plants from the Plant list
   // Each held against photographs (reference/flora/<id>/, kept outside the repository) and kept apart from the yucca (a
   // stemless rosette with a cream bell stalk), the aloe, the saguaro, the sagebrush and from each other (SM/FLORA_DESERT.md).
