@@ -67,7 +67,7 @@ test('no glowing lime greens; the monstera dark and glossy, the lotus blue-green
   { const [r, g, b] = tip('bromeliadPink'); assert.ok(r > g * 1.6 && b > g, 'the branch one pink'); }
 });
 
-test('the shapes: lotus leaves held up off the water, as a water lily\'s never are; duckweed and the hyacinth float; an elephant ear as tall as a person; a bird of paradise a flat fan', () => {
+test('the shapes: lotus leaves held up off the water, as a water lily\'s never are; duckweed and the hyacinth float; an elephant ear as tall as a person; a bird of paradise a dense clump', () => {
   const lotus = growPlant(RECIPE.lotus, { quality: 'normal', ...quiet }), lily = growPlant(RECIPE.waterLily, { quality: 'normal', ...quiet });
   assert.ok(box(lotus).mx[1] > 1.0 && box(lily).mx[1] < 0.3, `lotus ${box(lotus).mx[1].toFixed(2)} m, water lily ${box(lily).mx[1].toFixed(2)} m`);
   for (const id of ['lotus', 'duckweed', 'waterHyacinth', 'mangrove']) assert.ok(RECIPE[id].water, id + ' stands in water');
@@ -75,7 +75,7 @@ test('the shapes: lotus leaves held up off the water, as a water lily\'s never a
   const ear = box(growPlant(RECIPE.elephantEar, { quality: 'normal', ...quiet })); assert.ok(ear.mx[1] > 1.5, `elephant ear ${ear.mx[1].toFixed(2)} m`);
   const hosta = box(growPlant(RECIPE.hosta, { quality: 'normal', ...quiet })); assert.ok(ear.mx[1] > hosta.mx[1] * 1.8, 'far taller than a hosta');
   const bird = box(growPlant(RECIPE.birdOfParadise, { quality: 'normal', ...quiet })), wx = bird.mx[0] - bird.mn[0], wz = bird.mx[2] - bird.mn[2];
-  assert.ok(Math.max(wx, wz) > Math.min(wx, wz) * 1.4, `a fan in one plane (its crane heads stand out of it) ${wx.toFixed(2)} x ${wz.toFixed(2)}`);
+  assert.ok(Math.min(wx, wz) > 0.7 && bird.mx[1] > 1.1, `a dense clump of upright paddles, as wide one way as the other (FLORA JUNGLE FIX: it was a flat fan of bare stalks) ${wx.toFixed(2)} x ${wz.toFixed(2)} x ${bird.mx[1].toFixed(2)}`);
   const man = growPlant(RECIPE.mangrove, { quality: 'normal', ...quiet }); assert.ok(man.height > 4 && man.height < 8, 'a small tree');
 });
 
