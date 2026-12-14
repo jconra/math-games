@@ -748,7 +748,7 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
       } else if (rule.on) {          // (a cap on the tip of each stalk, turned with it)
         for (const A of on(rule.on)) { const R = stream(hash(seed, 181, ri, A.id)), t = rule.t ?? 1, d0 = dirOn(A, t), sz = size(R) * (0.55 + 0.45 * A.cg);
           if (rule.hang) { const h = sz * rng(rule.squash ?? 1, R), topY = Math.max(...rule.top.map((q) => q[1])), p = pointOn(A, t);          // (hang: the fruit under its stalk's tip, its top at the tip, sitting on the ground: a pumpkin on its vine, FLORA CROPS)
-            F.domes.push({ ...base, p: [p[0], Math.max(p[1] - h * topY * 0.94, h * -Math.min(0, ...(rule.under || rule.top).map((q) => q[1])) - h * (rule.sink ?? 0)), p[2]], up: UP, r: sz, h, turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); continue; }
+            F.domes.push({ ...base, p: [p[0], Math.max(p[1] - h * topY * 0.94, h * -Math.min(0, ...(rule.under || rule.top).map((q) => q[1])) - h * (rule.sink ?? 0)), p[2]], hangTip: p, up: UP, r: sz, h, turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); continue; }
           F.domes.push({ ...base, p: mad(pointOn(A, t), d0, -sz * (rule.sink ?? 0.1)), up: norm(add(d0, mul(UP, rule.lift ?? 1))), r: sz, h: sz * rng(rule.squash ?? 1, R), turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); }
       } else {          // (on the ground: mounds over a patch, the first in the middle, more and wider as it grows)
         const n = Math.max(1, Math.round(rng(rule.n ?? 1, R0) * lerp(0.25, 1, share))), a0 = R0.range(0, TAU);
@@ -1228,7 +1228,7 @@ function emitBlob(geo, b, leaf) {
 function emitDome(geo, dm, d, leaf) {
   if (dm.ax) { const q = moved(geo, dm.p, dm.ax, dm.t); if (q !== dm.p) dm = { ...dm, p: q }; }
   if (!geo.counting && !geo.noBend) geo.bend = dm.ax ? hostLink(geo.sk, { ax: dm.ax, t: dm.t }, dm.p) : null;
-  if (geo.joins && dm.ax) geo.joins.push({ kind: 'cap', host: { ax: dm.ax, t: dm.t }, foot: dm.p, own: dm.r * 0.5, ball: { p: mad(dm.p, dm.up, dm.h * 0.25), r: dm.r * 0.7 }, ballSkip: dm.ax });          // (its own stalk ends inside it, as it should; any other stem through it is a fault)
+  if (geo.joins && dm.ax) geo.joins.push({ kind: 'cap', host: { ax: dm.ax, t: dm.t }, foot: dm.hangTip ? [dm.p[0], clamp(dm.hangTip[1], dm.p[1] - dm.h * 0.7, dm.p[1] + dm.h * 0.7), dm.p[2]] : dm.p,          /* (a hanging fruit: its stalk ends in it, on its axis, wherever the fruit came to rest: FLORA CROPS) */ own: dm.r * 0.5, ball: { p: mad(dm.p, dm.up, dm.h * 0.25), r: dm.r * 0.7 }, ballSkip: dm.ax });          // (its own stalk ends inside it, as it should; any other stem through it is a fault)
   const R = stream(dm.key), sides = Math.max(dm.arc < 1 ? 3 : 4, Math.round(lerp(dm.sides[0], dm.sides[1], d * (dm.grown ?? 1)) * (dm.arc < 1 ? Math.max(0.5, dm.arc) : 1) + ((dm.key >>> 3) % 997) / 997 - 0.5)), U = dm.up;          // (each its own step: the sides of many domes do not all step up at once, so a triangle budget is met closely; a young one, small, has fewer)
   let S = dm.out ? norm(sub(dm.out, mul(U, dot(dm.out, U)))) : sideOf(U); if (!dm.out) { const c = Math.cos(dm.turn), s = Math.sin(dm.turn), B0 = cross(U, S); S = norm(add(mul(S, c), mul(B0, s))); }
   const Bv = cross(U, S), a0 = dm.arc < 1 ? -dm.arc * Math.PI : 0, span = dm.arc * TAU, wob = Array.from({ length: sides + 1 }, (_, i) => (i === sides && dm.arc >= 1 ? 0 : R.range(-1, 1)));

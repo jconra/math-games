@@ -2500,8 +2500,8 @@ function cerealYoungPaint(g, rand, w, h, low) {
 // and loose straw lying at their feet (in the plant's two colours: the harvested recipe gives them straw)
 function stubblePaint(g, rand, w, h, low) {
   const k = w / 256, rootY = h * 0.99, n = low ? 26 : 60; g.lineCap = 'round';
-  for (let i = 0; i < (low ? 8 : 22); i++) {          // straw on the ground
-    const x = w * (0.1 + rand() * 0.8), y = h * (0.82 + rand() * 0.15), a = (rand() - 0.5) * 0.7, L = w * (0.08 + rand() * 0.16);
+  for (let i = 0; i < (low ? 5 : 12); i++) {          // a little loose straw at their feet (short: the card stands upright, so long straw would hang in the air)
+    const x = w * (0.3 + rand() * 0.4), y = h * (0.93 + rand() * 0.05), a = (rand() - 0.5) * 0.9, L = w * (0.03 + rand() * 0.05);
     g.strokeStyle = enc(0.45 + rand() * 0.35, 0.5 + rand() * 0.4); g.lineWidth = (low ? 3 : 1.8) * k; g.beginPath(); g.moveTo(x - Math.cos(a) * L / 2, y - Math.sin(a) * L / 2); g.lineTo(x + Math.cos(a) * L / 2, y + Math.sin(a) * L / 2); g.stroke();
   }
   const items = []; for (let i = 0; i < n; i++) items.push({ x: w / 2 + (rand() + rand() - 1) * w * 0.33, a: (rand() + rand() - 1) * 0.3, len: h * (0.35 + rand() * 0.5), depth: rand(), broken: rand() < 0.15 });

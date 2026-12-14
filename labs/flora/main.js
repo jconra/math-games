@@ -190,7 +190,8 @@ function setFill(kind) {
   const SIZES = [0.6, 0.6, 0.95, 0.95, 0.95, 1.4];
   paddy.visible = false;
   if (F.rows) {          // a crop in straight rows: one row, or a field about square, the shown plant one of them (FLORA CROPS)
-    const r = shown || RECIPE[S.plant] || RECIPES[0], sp = r.crop || { along: 0.4, apart: 0.8, field: 400 }, n = F.rows === 1 ? F.count : F.count || sp.field || 400;
+    const r = shown || RECIPE[S.plant] || RECIPES[0], sq = (Q.get('sp') || '').split(',').map(Number), sp = sq.length === 2 && sq[0] > 0 ? { along: sq[0], apart: sq[1] } : r.crop || { along: 0.4, apart: 0.8, field: 400 },          // (?sp=along,apart: another spacing, so a grass can be laid out as a crop's field to compare their costs)
+    n = F.rows === 1 ? F.count : F.count || sp.field || 400;
     const nr = F.rows === 1 ? 1 : Math.max(1, Math.round(Math.sqrt(n * sp.along / sp.apart))), per = Math.ceil(n / nr), x0 = -(per - 1) * sp.along / 2, z0 = F.rows === 1 ? 0 : -(nr - 1) * sp.apart * 0.85;
     const spots = []; for (let j = 0; j < nr; j++) for (let i = 0; i < per && spots.length < n; i++) { const x = x0 + i * sp.along + (rand() - 0.5) * sp.along * 0.35, z = z0 + j * sp.apart + (rand() - 0.5) * sp.apart * 0.12; if (Math.hypot(x, z) < sp.along * 0.6) continue; spots.push([x, z, 0.88 + rand() * 0.24]); }
     put(r, spots.length, (i) => spots[i]);
