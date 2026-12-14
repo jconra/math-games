@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=11';
-import { TRAITS, NT } from './traits.js?v=11';
-import { TPY, TPD } from './world.js?v=11';
-import { LINK } from './herds.js?v=11';
+import { SPECIES } from './species.js?v=12';
+import { TRAITS, NT } from './traits.js?v=12';
+import { TPY, TPD } from './world.js?v=12';
+import { LINK } from './herds.js?v=12';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -209,7 +209,7 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 export function logYear(sim) {
   const L = sim.log, kinds = L.kinds, year = Math.round((sim.tick + 1) / TPY);
   const stats = new Map(); for (const k of kinds) stats.set(k, { n: 0, young: 0, grown: 0, old: 0, females: 0, inGround: 0, grounds: 0, landless: 0, paired: 0, pay: 0, payN: 0, pack: 0, m: new Float64Array(NT), s: new Float64Array(NT) });
-  for (const a of sim.animals) { const st = stats.get(a.k); if (!st) continue; st.n++; if (a.grow < 1) st.young++; else if (sim.tick - a.born > 0.75 * a.lifeSteps) st.old++; else st.grown++; for (let i = 0; i < NT; i++) { st.m[i] += a.g[i]; st.s[i] += a.g[i] * a.g[i]; }
+  for (const a of (sim.sea ? sim.animals.concat(sim.sea.animals) : sim.animals)) { const st = stats.get(a.k); if (!st) continue; st.n++; if (a.grow < 1) st.young++; else if (sim.tick - a.born > 0.75 * a.lifeSteps) st.old++; else st.grown++; for (let i = 0; i < NT; i++) { st.m[i] += a.g[i]; st.s[i] += a.g[i] * a.g[i]; }
     if (a.grow >= 1) { if (a.sex === 1) { st.females++; if (a.grp !== null) st.inGround++; } else { if (a.ground !== null) st.grounds++; else if (a.landless) st.landless++; if (a.partner !== null && a.partner.alive) st.paired++; if (a.ground === null && a.grp !== null && (a.eats & 64) !== 0) st.pack++; }
       if ((a.eats & 64) !== 0) { st.pay += a.carcPay; st.payN++; } } }
   const mapLow = sim.mapDays ? sim.mapLow / sim.mapDays * 100 : 0, mapShrub = sim.mapDays ? sim.mapShrub / sim.mapDays * 100 : 0;

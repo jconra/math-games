@@ -20,11 +20,13 @@
 //   starts with that share of half of this, and the balancing hands measure "few" against it
 //   (the real-time lab: how many of each kind a run starts with is its family, by its adult weight: costs.js familyOf. The game's
 //   maker: "My list of family sizes was just examples. Big dinos get smaller families, smaller dinos get more.")
+//   family: (round twelve) a usual family of its own, in place of the weight rule's (the lab's "Starts with" shows it):
+//   only the giant turtle has one, a plant and jellyfish eater kept as many as a mid-size plant eater, not as few as a hunter
 //   front, frontArc: (the real-time lab, his armour rule) the share of a blow on its guarded front arc that it stops, and
 //   how wide that arc is in degrees: the three-horn's frill and horns (the dome-head's dome is in the cost table)
-import { NT, NG, G } from './traits.js?v=11';
-import { sizeFor, tableWith } from './costs.js?v=11';
-import { weightOf } from './real.js?v=11';
+import { NT, NG, G } from './traits.js?v=12';
+import { sizeFor, tableWith } from './costs.js?v=12';
+import { weightOf } from './real.js?v=12';
 
 // what each weapon does when it lands (shares of the hits that leave each injury), and whether it can be lost for good
 // (horns, spikes and claws never regrow; teeth do: dinosaurs replaced their teeth all their lives)
@@ -175,6 +177,43 @@ export const SPECIES = [
     eats: { insects: 1, low: 0.5 }, stretch: { eggs: 0.4 }, weapon: 'teeth',
     look: [.15, .25, .60, .45, .07, .30, .10], shape: { legs: 4, body: 0.40, fur: true } },
 ];
+// (round twelve, THE SEA. The game's maker: "Let's do them all", of putting his four swimmers into the Dino Lab's water. Four
+// kinds that live only in the sea round the island (`sea`: sea.js moves them; nothing on land sees them, and they see nothing on
+// land, so who lives on land is as before). Their genes start from the land kind nearest each in its way of life (a big hunter,
+// a fish eater, an armoured slow plant eater, a middle hunter), with the few that differ in water set here; their weight is the
+// real one (real.js WEIGHTS, each with its source) like every kind's. `swim`: how each swims, from real numbers where any are
+// published (the sources are in real.js SWIM):
+//   cruise, burst: metres a second at its cruising pace and flat out; turn: degrees a second it turns at cruising pace; dive:
+//   seconds between breaths (0: a shark, which never breathes air); band: the depths it keeps to, metres under the surface;
+//   young: how many young a mother has at once (a turtle's eggs, which she lays at the sea's edge); born: kg of one newborn;
+//   live: born alive in the water (else hatched from eggs); takes: whom it hunts ('weak': only the young, the hurt and the very old)
+const like = (id, set) => { const s = SPECIES.find((x) => x.id === id), g = s.g.slice(); for (const k in set) g[G[k]] = set[k]; return g; };
+SPECIES.push(
+  { id: 'mosasaur', name: 'Mosasaur', like: 'the sea\'s big hunter, Mosasaurus', on: true, sea: true, start: 4, meat: true,
+    way: 'The sea\'s big hunter: fish, and now and then a young or weak swimmer. Lies in wait near the surface; comes up to breathe.',
+    real: 'Mosasaurus', forms: [['Mosasaurus', 1]], g: like('tyrant', { herding: 0.1, territory: 0.3, care: 0.1, clutch: 0.3 }),
+    eats: { fish: 1, meat: 0.8 }, stretch: { carrion: 0.4 }, weapon: 'bigbite',
+    swim: { cruise: 1.2, burst: 7, turn: 25, dive: 900, band: [2, 25], young: 4, born: 160, live: true, takes: 'any' },
+    look: [.30, .10, .80, .80, .58, .34, .30], shape: { legs: 0, body: 0.2 } },
+  { id: 'plesio', name: 'Plesiosaur', like: 'a long-necked fish eater, Plesiosaurus', on: true, sea: true, start: 7, meat: true,
+    way: 'Flies through the water on four flippers after fish; comes up to breathe.',
+    real: 'Plesiosaurus', forms: [['Plesiosaurus', 1]], g: like('fisher', { herding: 0.55, care: 0.4, boldness: 0.3, caution: 0.6 }),
+    eats: { fish: 1 }, stretch: {}, weapon: 'teeth',
+    swim: { cruise: 1.5, burst: 4, turn: 40, dive: 600, band: [2, 20], young: 1, born: 22, live: true, takes: 'none' },
+    look: [.90, .20, .20, .30, .55, .45, .20], shape: { legs: 4, body: 0.3 } },
+  { id: 'turtle', name: 'Giant turtle', like: 'a giant sea turtle, Archelon', on: true, sea: true, start: 5, family: 10, meat: false,
+    way: 'Slow and armoured: jellyfish in open water and the plants and shellfish of the shallow sea floor; comes up to breathe.',
+    real: 'Archelon', forms: [['Archelon', 1]], g: like('clubtail', { armour: 0.9, care: 0, clutch: 0.9, herding: 0.2, speed: 0.2 }),
+    eats: {}, stretch: {}, seaEats: { jelly: 1, weed: 0.7 }, weapon: 'beak',
+    swim: { cruise: 0.7, burst: 2.5, turn: 35, dive: 600, band: [1, 15], young: 80, born: 0.05, live: false, takes: 'none' },
+    look: [.20, .30, .10, .40, .30, .40, .40], shape: { legs: 4, body: 0.5 } },
+  { id: 'shark', name: 'Shark', like: 'a big fast shark, Cretoxyrhina', on: true, sea: true, start: 5, meat: true,
+    way: 'Never still: fish, and the young or weak of the others. Very fast in a short dash.',
+    real: 'Cretoxyrhina', forms: [['Cretoxyrhina', 1]], g: like('midhunter', { herding: 0.1, care: 0, clutch: 0.5 }),
+    eats: { fish: 1, meat: 0.8 }, stretch: { carrion: 0.5 }, weapon: 'teeth',
+    swim: { cruise: 3.3, burst: 19, turn: 45, dive: 0, band: [2, 40], young: 6, born: 16.3, live: true, takes: 'weak' },
+    look: [.10, .10, .60, .60, .60, .55, .10], shape: { legs: 0, body: 0.24 } },
+);
 // (round eleven, REAL SIZES: each kind's grown weight is the real animal's (real.js WEIGHTS, each with its source, for the length
 // the size table picked), set through its size gene so that the grown weight (costs.js adultMass, which a slow grower's extra
 // adds to) comes out at that weight with the cost table's own numbers; its length is then the real length (real.js lengthOf))

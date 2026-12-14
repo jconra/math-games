@@ -1,20 +1,20 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=11';
-import { SPECIES, WEAPONS } from './species.js?v=11';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=11';
-import * as C from './costs.js?v=11';
-import { founder } from './genetics.js?v=11';
-import { capsuleOf, inObstacle } from './physics.js?v=11';
-import { hash2 } from './rng.js?v=11';
-import { lengthOf } from './real.js?v=11';
+import { G, NG } from './traits.js?v=12';
+import { SPECIES, WEAPONS } from './species.js?v=12';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=12';
+import * as C from './costs.js?v=12';
+import { founder } from './genetics.js?v=12';
+import { capsuleOf, inObstacle } from './physics.js?v=12';
+import { hash2 } from './rng.js?v=12';
+import { lengthOf } from './real.js?v=12';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
-export const STRIDE = 25;   // numbers sent to the page for each animal (see pack, below)
+export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
 // what an animal is doing (the page shows these words)
-export const DOING = ['idle', 'wandering', 'eating', 'going to water', 'drinking', 'resting', 'fleeing', 'stalking', 'chasing', 'fighting', 'eating a kill', 'looking for a mate', 'following its mother', 'staying with the herd', 'guarding its nest', 'heading for food', 'crossing the river', 'looking for food', 'driving off a rival', 'fishing', 'sizing up a rival', 'fighting a rival', 'calling'];
-export const IDLE = 0, WANDER = 1, GRAZE = 2, TO_WATER = 3, DRINK = 4, REST = 5, FLEE = 6, STALK = 7, CHASE = 8, FIGHT = 9, FEED = 10, COURT = 11, FOLLOW = 12, HERD = 13, GUARD = 14, TO_FOOD = 15, CROSS = 16, SEEK = 17, RIVAL = 18, FISHING = 19, SHOW = 20, BOUT = 21, CALLING = 22;
+export const DOING = ['idle', 'wandering', 'eating', 'going to water', 'drinking', 'resting', 'fleeing', 'stalking', 'chasing', 'fighting', 'eating a kill', 'looking for a mate', 'following its mother', 'staying with the herd', 'guarding its nest', 'heading for food', 'crossing the river', 'looking for food', 'driving off a rival', 'fishing', 'sizing up a rival', 'fighting a rival', 'calling', 'breathing at the surface'];
+export const IDLE = 0, WANDER = 1, GRAZE = 2, TO_WATER = 3, DRINK = 4, REST = 5, FLEE = 6, STALK = 7, CHASE = 8, FIGHT = 9, FEED = 10, COURT = 11, FOLLOW = 12, HERD = 13, GUARD = 14, TO_FOOD = 15, CROSS = 16, SEEK = 17, RIVAL = 18, FISHING = 19, SHOW = 20, BOUT = 21, CALLING = 22, BREATHE = 23;   // (round twelve: BREATHE, a swimmer at the surface for air)
 
 export class Animal {
   constructor() {
@@ -239,7 +239,8 @@ export function makeAnimal(sim, k, lin, genes, x, y, grow) {
 export function populate(sim) {
   const w = sim.world, rng = sim.rng;
   for (let k = 0; k < SPECIES.length; k++) {
-    const sp = SPECIES[k], set = sim.S.species[sp.id]; if (!set || !set.on) continue;
+    // (round twelve: the sea's kinds are put in the sea by sea.js, after every land kind, with the sea's own dice)
+    const sp = SPECIES[k], set = sim.S.species[sp.id]; if (!set || !set.on || sp.sea) continue;
     const lin = sim.addLine(k, -1), base = sim.lines[lin].base;
     // (at a smaller scale the run starts with that share of half the kind's usual settled numbers, never fewer than START_FEWEST
     // of any: at full scale a run starts at about a third of what the land settles at and grows into it; started at the full
@@ -306,15 +307,20 @@ export function addHerds(sim, k, lin, base, n, at) {
 //   12 neck  13 legs  14 tail  15 head  16 doing  17 id  18 bulk  19 health  20 marks (1 young, 2 hurt, 4 sick, 8 female, 16 resting)  21 hunger
 //   22 the tick its step began  23 the tick it ends  24 which of its kind's species it is (round eleven: species.js forms). (The real-time lab: 0 and 1 are where it stood as its step began, 2 and 3
 //   its speed in metres a second, so the page draws it at 0 + 2 times the time since, smoothly, at any frame rate)
+//   25 (round twelve) its depth under the sea's surface in metres as its step began (0 on land), 26 how fast that changes (m/s, down +)
+// (the land's animals first, then the sea's: sea.js)
 export function pack(sim, out) {
-  const A = sim.animals, n = A.length;
+  const A = sim.sea ? sim.animals.concat(sim.sea.animals) : sim.animals, n = A.length;
   for (let i = 0, o = 0; i < n; i++, o += STRIDE) {
     const a = A[i], g = a.g;
+    out[o + 25] = a.sea ? a.z0 : 0; out[o + 26] = a.sea ? a.vz : 0;
     out[o] = a.x0; out[o + 1] = a.y0; out[o + 2] = a.vx; out[o + 3] = a.vy; out[o + 22] = a.last; out[o + 23] = a.next; out[o + 4] = a.h; out[o + 5] = a.len; out[o + 6] = a.k; out[o + 7] = a.lin;
     out[o + 8] = g[G.hue]; out[o + 9] = g[G.light]; out[o + 10] = 0.3 + 0.6 * g[G.display] - 0.25 * g[G.camouflage]; out[o + 11] = g[G.pattern];
     out[o + 12] = Math.max(g[G.neck], g[G.reach] * 0.9); out[o + 13] = g[G.legs]; out[o + 14] = g[G.tail]; out[o + 15] = g[G.head];
     out[o + 16] = a.state; out[o + 17] = a.id; out[o + 18] = 0.5 * g[G.armour] + 0.5 * g[G.fat] * (a.energy / a.eMax); out[o + 19] = a.health;
-    out[o + 20] = (a.grow < 1 ? 1 : 0) | (a.bleed > 0 || a.leg > 0 || a.jaw > 0 || a.ribs > 0 || a.wound > 0 ? 2 : 0) | (a.sick > 0 ? 4 : 0) | (a.sex ? 8 : 0) | (a.state === REST ? 16 : 0);
+    out[o + 20] = (a.grow < 1 ? 1 : 0) | (a.bleed > 0 || a.leg > 0 || a.jaw > 0 || a.ribs > 0 || a.wound > 0 ? 2 : 0) | (a.sick > 0 ? 4 : 0) | (a.sex ? 8 : 0) | (a.state === REST ? 16 : 0)
+      // (round twelve, a swimmer: 32 struck in the last three seconds, 64 biting now, for its Hit and Bite clips)
+      | (a.sea && sim.tick - a.hitAt < 6 ? 32 : 0) | (a.sea && sim.tick - a.biteAt < 3 ? 64 : 0);
     out[o + 21] = 1 - a.energy / a.eMax; out[o + 24] = a.form;
   }
   return n;

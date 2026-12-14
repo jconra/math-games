@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=11';
-import { SPECIES, WEAPONS } from './species.js?v=11';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=11';
-import { makeAnimal, fitMass, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=11';
-import { inherit, distance } from './genetics.js?v=11';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=11';
-import * as PH from './physics.js?v=11';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=11';
-import { groundOf, GROUND_R } from './breeding.js?v=11';
-import { tell, EV } from './story.js?v=11';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=11';
+import { G } from './traits.js?v=12';
+import { SPECIES, WEAPONS } from './species.js?v=12';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=12';
+import { makeAnimal, fitMass, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=12';
+import { inherit, distance } from './genetics.js?v=12';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=12';
+import * as PH from './physics.js?v=12';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=12';
+import { groundOf, GROUND_R } from './breeding.js?v=12';
+import { tell, EV } from './story.js?v=12';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=12';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -76,7 +76,9 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'it stands at its young one\'s side and faces the hunter', 'it keeps behind its mother, who faces the hunter',
   'it sizes up the hunter, sees no chance, and runs to live and breed again', 'it stands with a mother of its herd against the hunter',
   'it heard a female of its kind calling, ready to breed, and goes to her', 'she is ready to breed with no male in reach, and calls for one',
-  'it runs for cover from a hunter', 'it lies low in cover while a hunter is near'];
+  'it runs for cover from a hunter', 'it lies low in cover while a hunter is near',
+  // (round twelve, the sea's swimmers: sea.js WHY_BREATHE, WHY_LAY_EDGE)
+  'it needs air, so it swims up to breathe', 'she carries eggs and swims to the sea\'s edge by a beach to lay them'];
 export const WHY_TO_COVER = 85, WHY_LIE_LOW = 86;   // (round ten)
 export const WHY_TO_FEMALE = 83, WHY_CALL_FEMALE = 84;
 export const WHY_TO_GROUND = 53, WHY_LAY_GROUND = 54, WHY_MALE_GROUND = 55, WHY_AT_GROUND_F = 56, WHY_AT_GROUND_M = 57;
