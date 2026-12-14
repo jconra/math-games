@@ -1675,6 +1675,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
         }
         // (root: the wood this head grows from; via: the point its own little stalk leaves from, where the carry sets it off the stem)
         const hs = carry(f, end, stage, stream(hash(seed, 109, A.id, si, q))), single = !off && q === 0 && per === 1 && hs.length === 1 && (f.carry.how || 'single') === 'single' && clear === tip && A.pts && A.span;
+        if (sock.hang && recipe.support) for (const h of hs) h.d = norm(add(mul(norm(h.d), 1 - sock.hang), [0, -sock.hang, 0]));          // (FLORA VINES hang: chains that hang straight down under their stem, as a wisteria's do, whichever way the stem runs)
         for (const h of hs) clearHead(h, f, A, stemSegs, off);
         if (single) hs[0].neck = neckFor(A, hs[0], f, F, ax);          // (a nodding head: the stem's top arches over into its back, FLORA JOINS)
         for (const h of hs) F.blooms.push({ ...h, fl: f, order: (hash(h.key, 113) >>> 0) / 4294967296, root: off ? tip : null, via: h.from ? (off ? end.p : h.from) : null, endKey: end.key, out: end.d, wood: A.rule.wood, axis: A, hostAx: A, bare: bareStalk(recipe, A.tag) });          // (bare: a head that ends a stalk of its own: it is never left out while its stalk is drawn, or the stalk stands bare)          // (its own place in the queue: as the detail drops, flowers go one by one, not a stem at a time)

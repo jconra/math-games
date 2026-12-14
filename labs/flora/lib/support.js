@@ -85,7 +85,7 @@ export function pergola({ w = 3, d = 2.4, h = 2.4, postR = 0.075, beam = [0.08, 
 // again to `b`, then hanging free from there toward the ground. `over`: the limbs the rope lies over at a and b, as
 // round rods ({ a, b, r }: perch() gives them), so the rope rests on them and never passes through. Without b: up to a and
 // hanging from it.
-export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.16, more = [] } = {}) {
+export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.2, more = [] } = {}) {
   const parts = [...over.map((o) => ({ ...o, look: o.look || 'limb', hidden: true })), ...more.map((o) => ({ ...o, hidden: true }))], guides = {};
   const A = add(a, [0, lift, 0]), B = b ? add(b, [0, lift, 0]) : null;          // (the line the ropes wind round, lifted off the limb by about a rope's thickness, so the ropes lie on it)
   // (round a limb: the rope comes up beside it on the side it comes from, over its top, and down the side it goes on to,
@@ -99,7 +99,7 @@ export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.
   const path = [[0, 0, 0], [A[0] * 0.15, A[1] * 0.35, A[2] * 0.15], [A[0] * 0.55, A[1] * 0.72, A[2] * 0.55]], held = [];
   const dnOf = (P) => (drop == null ? Math.min(1.2, P[1] * 0.25) : Math.max(0.5, P[1] - drop));
   if (B) {
-    const span = len(sub(B, A)), dip = sag * span, n = 10, mid = []; for (let i = 2; i <= n - 2; i++) { const t = i / n, p = lerp3(A, B, t); p[1] -= dip * 4 * t * (1 - t); mid.push(p); }
+    const span = len(sub(B, A)), dip = Math.min(sag * span, Math.max(0.3, Math.min(A[1], B[1]) - 1.8)), n = 10,          /* (the loop's lowest point head-high or more, never on the ground) */ mid = []; for (let i = 2; i <= n - 2; i++) { const t = i / n, p = lerp3(A, B, t); p[1] -= dip * 4 * t * (1 - t); mid.push(p); }
     const out = norm([B[0] - A[0], 0, B[2] - A[2]]), dn = dnOf(B), down = [[B[0] + out[0] * 0.3, (B[1] + dn) * 0.5, B[2] + out[2] * 0.3], [B[0] + out[0] * 0.35, dn, B[2] + out[2] * 0.35]];
     const wa = wrap(A, over[0], path[path.length - 1], mid[0]); held.push(path.length + (over[0] ? 2 : 0)); path.push(...wa, ...mid);
     const wb = wrap(B, over[1], mid[mid.length - 1], down[0]); held.push(path.length + (over[1] ? 2 : 0)); path.push(...wb, ...down);
@@ -112,14 +112,14 @@ export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.
   for (let i = 1; i < path.length; i++) { if (held.includes(i)) continue; for (let n = 0; n < 6; n++) { const h = nearest(solid, path[i]); if (!h || h.d >= clear) break; path[i] = add(h.q, mul(h.n, clear)); } }
   guides.rope = [{ pts: path, r: 0, held }];          // (held: the points where the rope lies on a limb, which do not swing)
   // (more ropes: hanging free from points along the loop, as the liana's own long dropped stems)
-  const hangs = []; if (B) for (const t of [0.3, 0.55, 0.78]) { const p = lerp3(A, B, t); p[1] -= sag * len(sub(B, A)) * 4 * t * (1 - t); hangs.push({ pts: [p, [p[0], p[1] * 0.55, p[2]], [p[0], Math.max(0.3, p[1] - 3.5), p[2]]], r: 0 }); }
+  const hangs = []; if (B) for (const t of [0.3, 0.55, 0.78]) { const p = lerp3(A, B, t); p[1] -= Math.min(sag * len(sub(B, A)), Math.max(0.3, Math.min(A[1], B[1]) - 1.8)) * 4 * t * (1 - t); hangs.push({ pts: [p, [p[0], p[1] * 0.55, p[2]], [p[0], Math.max(0.3, p[1] - 3.5), p[2]]], r: 0 }); }
   guides.drops = hangs.length ? hangs : [{ pts: [A, [A[0], Math.max(0.3, A[1] - 3), A[2]]], r: 0 }];
   return { kind: 'hang', a, b, sag, parts, guides, feet: [{ p: [0, 0, 0], n: [0, 1, 0] }], hanging: true };
 }
 // TWO LIBRARY TREES A ROPE LOOPS BETWEEN (a liana's): `woodA`, `woodB` from grow.js woodOf(); tree A stands just behind
 // the vine's foot, tree B `gap` metres on along +x. -> { support (a hang over a limb of each, the trunks and great limbs
 // of both in it so nothing is grown through them), trees: [{ at: [x, 0, z] }, { at }] (where to plant the two trees) }
-export function betweenTrees(woodA, woodB, { gap = 9, sag = 0.28, drop = null, at = 0.55, minY = 4 } = {}) {
+export function betweenTrees(woodA, woodB, { gap = 9, sag = 0.5, drop = null, at = 0.55, minY = 3 } = {}) {
   const tA = treeSupport(woodA), tB = treeSupport(woodB), pa = perch(woodA, [0.5, 1], { at, minY }), pb = perch(woodB, [-0.5, 1], { at, minY });
   const out = norm([pa.p[0] - tA.foot[0], 0, pa.p[2] - tA.foot[2]]), atA = [-(tA.foot[0] + out[0] * (tA.trunkR + 0.12)), 0, -(tA.foot[2] + out[2] * (tA.trunkR + 0.12))], atB = [atA[0] + gap, 0, atA[2]];          // (the vine's foot beside tree A's trunk, on the side its limb reaches out to)
   const mv = (o, at) => ({ ...o, a: add(o.a, at), b: add(o.b, at) });
