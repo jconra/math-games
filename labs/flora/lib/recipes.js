@@ -942,7 +942,7 @@ export const RECIPES = [
       { tag: 'stalk', n: [4, 6], ring: 0.7, out: [0.06, 0.16], len: [5.4, 7.0], lenRamp: [1, 0.75, 1], youngLen: 0.25, r0: 0.045, r1: 0.028, flare: 1.3, segs: 9, sides: 6, minSides: 4, strength: 0.4, wander: 0.06, level: 0, keep: true },
     ],
     foliage: [
-      { type: 'domes', on: 'stalk', t: 1, size: [1.0, 1.25], squash: [0.44, 0.52], sink: 0.16, lift: 0.4, bark: 'smooth', underBark: 'smooth', sides: [9, 18], wavy: 0.02, openAt: 0.3, openFull: 0.85, openVary: 0.6, youngSize: 0.4,
+      { type: 'domes', on: 'stalk', t: 1, size: [1.0, 1.25], squash: [0.44, 0.52], sink: 0.08, lift: 0.4, bark: 'smooth', underBark: 'smooth', sides: [9, 18], wavy: 0.02, openAt: 0.3, openFull: 0.85, openVary: 0.6, youngSize: 0.4,
         ribs: 9, ribDepth: 0.16, ribPow: 1, ribLift: 0.1,
         top: [[0.94, -1.0], [0.86, -0.52], [0.64, -0.12], [0.34, 0.12], [0, 0.2]], youngTop: [[0.16, -1.7], [0.2, -1.05], [0.18, -0.45], [0.11, 0.02], [0, 0.22]],
         under: [[0.94, -1.0], [0.86, -0.54], [0.64, -0.14], [0.34, 0.09], [0.04, 0.17]], youngUnder: [[0.16, -1.7], [0.17, -1.07], [0.15, -0.5], [0.09, 0.0], [0.04, 0.15]], gills: { a: '#d08a3a', b: '#f6cc7a' },
