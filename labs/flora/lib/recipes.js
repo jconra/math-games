@@ -524,8 +524,10 @@ export const RECIPES = [
   herb({ id: 'marigold', label: 'Marigold bush', height: 0.36, leaf: { a: '#274f1e', b: '#4c8832', c: '#3d5a22' }, stalks: 12, ring: 0.075, out: [0.15, 0.95], stalk: [0.2, 0.27], r0: 0.004, sides: 1, sideAt: [0.5, 0.75], sideLen: [0.07, 0.1], cell: 'pinnate', leaves: 36, size: [0.085, 0.125], aspect: 0.5, el: [0.2, 1.0], droop: 0.25, stemLeaves: 9, stemAt: [0.08, 0.6], stemSize: [0.055, 0.085], stemAspect: 0.5, stemEl: [0.05, 0.5], flower: 'marigold', share: 0.8 }),
   bush({ id: 'roseBush', label: 'Rose bush', height: 1.3, leaf: { a: '#1d3a18', b: '#3f6c2e', c: TWIG }, cells: ['roseLeaf', 'roseLeaf', 'bush'], flower: 'rose', share: 0.45, per: 2, quality: { potato: 1164, normal: 2700 } }),          // (its roses are pictures at every tier now, so the tiers are held at the leaves they had when the top tier modelled them)
   bush({ id: 'wildRose', label: 'Wild rose', height: 1.6, spread: 1.15, sag: [0.05, 0.14], leaf: { a: '#2c4a1a', b: '#588030', c: TWIG }, cells: ['roseLeaf', 'bush', 'bush2'], wood: { bark: 'oak', a: '#3a2420', b: '#7a4a40' }, flower: 'wildRose', share: 0.8, per: 3 }),
-  blossomTree({ id: 'cherry', label: 'Cherry in blossom', height: 6.5, spread: 1.6, trunk: 0.42, crownY: 0.68, crownH: 0.3, el: [0.2, 0.75], wood: { bark: 'birch', a: '#3a322e', b: '#7a6e66' }, leaf: { a: '#3c6024', b: '#679236', c: TWIG }, flower: 'cherry', fruit: { a: '#4a0410', b: '#c4182a', card: 0.028, count: 2 }, leaves: 0.45, puff: 0.024, card: 0.04 }),          // (dark bark with pale bands; white, with fresh green leaves showing among it; a tall clear trunk, the biggest of the three)
-  blossomTree({ id: 'apple', label: 'Apple in blossom', height: 4.6, spread: 1.7, el: [0.08, 0.7], wood: { bark: 'oak', a: '#3a302a', b: '#7a6a5c' }, leaf: { a: '#3e6626', b: '#6a9436', c: TWIG }, flower: 'apple', fruit: { a: '#7a2a14', b: '#d4642c', card: 0.04, count: 2 }, share: 1, along: 7, gap: 0.15, leaves: 0.6, stemWood: GREEN }),          // (pink and white among young leaves)
+  blossomTree({ id: 'cherry', label: 'Cherry in blossom', height: 7.4, spread: 1.15, trunk: 0.38, crownY: 0.66, crownH: 0.36, el: [0.55, 1.05], limbLen: [0.42, 0.6], limbs: 7, risers: 3, wood: { bark: 'birch', a: '#5e4238', b: '#2a1c18' }, leaf: { a: '#3c6024', b: '#679236', c: TWIG }, flower: 'cherry', fruit: { a: '#4a0410', b: '#c4182a', card: 0.028, count: 2 }, leaves: 0.45, puff: 0.024, card: 0.04 }),          // (dark bark with pale bands; white, with fresh green leaves showing among it; a tall clear trunk, the biggest of the three)
+          // (FLORA BROADLEAF 2: told apart from the apple: taller, an upright oval crown on climbing limbs, glossy red-brown bark
+          // banded across; the apple is low and wide on a short crooked trunk with grey scaly bark)
+  blossomTree({ id: 'apple', label: 'Apple in blossom', height: 4.3, spread: 2.0, trunk: 0.26, crownY: 0.6, crownH: 0.27, el: [-0.05, 0.42], limbLen: [0.55, 0.78], risers: 2, wood: { bark: 'plates', a: '#3e3630', b: '#86786a' }, leaf: { a: '#3e6626', b: '#6a9436', c: TWIG }, flower: 'apple', fruit: { a: '#7a2a14', b: '#d4642c', card: 0.04, count: 2 }, share: 1, along: 7, gap: 0.15, leaves: 0.6, stemWood: GREEN }),          // (pink and white among young leaves)
   blossomTree({ id: 'magnolia', label: 'Magnolia', height: 5.5, girth: 2.6, spread: 1.15, trunk: 0.1, limbs: 6, el: [0.75, 1.25], limbLen: [0.55, 0.78], crownY: 0.6, crownH: 0.4, risers: 2, wood: { bark: 'birch', a: '#56524b', b: '#3c3832' }, leaf: { a: '#2c5a20', b: '#5c8a38', c: TWIG }, cells: ['round', 'round', 'round'], flower: 'magnolia', share: 1, per: 1, out: 0.55, bunch: 1.0, twigs: 6, leaves: 0.35 }),          // (big pink goblets on grey branches, with the first green leaves showing: the game's maker, FLORA 6, "it seems like it should still have green leaves")
   // ---------------------------------------------------------------- FLORA NEW 1: Mathwood's missing plants and the water plants
   // (each set against its photographs, reference/flora-new1/<plant>/ with their sources, kept outside the repository)
@@ -986,13 +988,101 @@ export const RECIPES = [
       { tag: 'b2', on: ['b1', 'leader'], n: [2, 3], t: [0.8, 1], el: [0.0, 0.22], len: [3.4, 4.4], rOf: 0.7, r1: 0.04, segs: 3, sides: 5, strength: 0.0, wander: 0.12, level: 2, keep: true },
       { tag: 'b3', on: 'b2', n: 4, even: true, t: [0.4, 1], el: [-0.05, 0.15], arrange: 'random', len: [1.8, 2.8], rOf: 0.6, r1: 0.012, segs: 2, sides: 3, strength: 0.0, wander: 0.15, level: 3 },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'b3', t: 1 }, { tag: 'b3', t: 0.5, s: 0.85 }, { tag: 'b2', t: 1, s: 1.1 }], apart: 0.55, r: [0.55, 0.75], count: 7, byRadius: 0.6, size: 0.8, flat: 0.06, upBias: 2.0, cells: ['acacia'], backing: false }] },          // (a thin flat plate, the cards lying level)
+    foliage: [{ type: 'clumps', on: [{ tag: 'b3', t: 1 }, { tag: 'b3', t: 0.5, s: 0.85 }, { tag: 'b2', t: 1, s: 1.1 }], apart: 0.55, r: [0.55, 0.75], count: 7, byRadius: 0.6, size: 0.8, flat: 0.06, upBias: 2.0, cells: ['acacia'], backing: false }] },          // (a thin flat plate, the cards lying level)  // ---------------------------------------------------------------- FLORA BROADLEAF 2: the last five broadleaf trees from the Plant list
+  // Each held against photographs (reference/flora/<id>/, kept outside the repository) and kept apart from every broadleaf
+  // tree in the library and from each other (SM/FLORA_BROADLEAF2.md).
+  // EUCALYPTUS (blue gum): a tall straight pale trunk, smooth, shedding its bark in long patches (cream, grey and tan in
+  // streaks) and in ribbons that hang at the forks; a few long limbs climbing steeply into a high open crown with the sky
+  // through it, the long narrow blue-green leaves hanging straight down in sparse curtains (not the birch's or the aspen's
+  // fine twigs and small leaves, nor the poplar's dense flame)
+  { id: 'eucalyptus', label: 'Eucalyptus (gum tree)', family: 'Broadleaf trees', height: 24, quality: { potato: 670, normal: 2800, gaming: 6700 }, girth: 1.7, youngReach: 0.6, sprout: { col: 5, len: 0.06 },
+    crown: { c: [0, 18.5, 0], r: [7.5, 5.5, 7.5], outer: 0.5 },
+    wood: { bark: 'gum', a: '#dcd4c4', b: '#8e8474' }, leaf: { a: '#4a6252', b: '#9cae94', c: TWIG }, light: { mix: 0.45, dark: 0.25, through: 0.6 }, wind: { sway: 1, flutter: 1.2 },
+    axes: [
+      { tag: 'trunk', len: 12.5, r0: 0.46, r1: 0.32, flare: 1.7, flareH: 2.2, segs: 5, sides: 10, strength: 0.4, wander: 0.05, lean: [0, 0.07] },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.05, 0.2], len: 10.5, rOf: 0.7, r1: 0.05, segs: 5, sides: 7, strength: 0.2, wander: 0.18, level: 1, keep: true, at: 0 },
+      { tag: 'limb', on: 'trunk', n: 7, place: 'random', t: [0.5, 1], el: [0.55, 1.05], len: [7.5, 11], rOf: 0.62, r1: 0.05, segs: 5, sides: 7, strength: 0.12, wander: 0.3, level: 1, keep: true, at: 0.05 },          // (a few long limbs climbing steeply out of the trunk, crooked)
+      { tag: 'sub', on: ['limb', 'leader'], n: 4, even: true, t: [0.4, 1.0], spread: 0.9, lift: 0.15, len: [3.4, 5.0], rOf: 0.55, r1: 0.018, segs: 3, sides: 4, strength: 0.1, sag: [0.05, 0.15], wander: 0.25, level: 2 },
+      { tag: 'twig', on: 'sub', n: 3, even: true, t: [0.35, 1.0], spread: 1.0, lift: 0.0, len: [1.2, 2.0], rOf: 0.55, r1: 0.006, segs: 2, sides: 3, strength: 0.1, sag: [0.15, 0.3], wander: 0.2, level: 3 },
+      { tag: 'peel', on: ['limb', 'leader'], n: 2, t: [0.04, 0.22], spread: 0.15, lift: 0, pull: 'down', strength: 1.0, len: [1.4, 2.6], clear: 1, r0: 0.01, r1: 0.006, segs: 3, wander: 0.04, level: 2, at: 0.5, full: 0.9, hang: true, tube: false, bend: 0.6, swing: 1.0 },          // (ribbons of shed bark hanging at the forks)
+    ],
+    foliage: [
+      { type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'sub', t: 1, s: 1.1 }, { tag: 'limb', t: 1, s: 1.15 }, { tag: 'leader', t: 1, s: 1.15 }], apart: 1.2, r: [1.0, 1.45], count: 5, byRadius: 1.0, size: 1.7, aspect: 1.15, hang: true, cells: ['gum'], backing: false },          // (sparse curtains of hanging leaves, the sky through them)
+      { type: 'strands', on: 'peel', cell: 'peel', width: [0.28, 0.42], turn: 0.6, leaf: { a: '#d8ccb0', b: '#6e5038', c: '#4a3a2a' } },
+    ] },
+  // BANYAN FIG: one enormous spreading tree: a fluted main trunk, very long heavy limbs reaching out nearly level, aerial
+  // roots hanging from them in curtains, the older ones grown down into the ground as pillars that hold the limbs up, under a
+  // broad dark glossy dome (not the live oak's moss and drooping limbs without pillars, nor the baobab's bottle)
+  { id: 'banyan', label: 'Banyan fig', family: 'Broadleaf trees', height: 16, quality: { potato: 600, normal: 2540, gaming: 6050 }, floor: { cards: 0.02, strands: 0.04 }, girth: 2.3, youngReach: 0.6, sprout: { col: 1, len: 0.06 },
+    crown: { c: [0, 10.5, 0], r: [14, 5.5, 14], outer: 0.6 },
+    wood: { bark: 'smooth', a: '#5e5a52', b: '#a29c90' }, leaf: { a: '#2e4a26', b: '#5c7a3c', c: TWIG }, light: { mix: 0.5, dark: 0.35 }, wind: { sway: 0.5, flutter: 0.8 },
+    axes: [
+      { tag: 'trunk', len: 4.6, r0: 1.35, r1: 1.0, ribs: 9, ribDepth: 0.35, flare: 2.2, flareH: 2.6, segs: 3, sides: 14, strength: 0.3, wander: 0.05, lean: [0, 0.05] },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.05, 0.2], len: 6.5, rOf: 0.5, r1: 0.06, segs: 4, sides: 6, minSides: 4, strength: 0.15, wander: 0.3, level: 1, keep: true, at: 0 },
+      { tag: 'limb', on: 'trunk', n: 7, even: true, t: [0.7, 1], el: [0.22, 0.42], len: [12, 14.5], rOf: 0.55, r1: 0.14, segs: 6, sides: 7, minSides: 4, strength: 0.03, sag: [0.0, 0.03], wander: 0.25, level: 1, keep: true, at: 0.05 },          // (heavy limbs all round, reaching out nearly level)
+      { tag: 'limb', on: 'trunk', n: 2, t: [0.9, 1], el: [0.6, 0.9], len: [6.5, 8.0], rOf: 0.5, r1: 0.06, segs: 4, sides: 6, minSides: 4, strength: 0.08, wander: 0.22, level: 1, keep: true },
+      { tag: 'sub', on: ['limb', 'leader'], n: 4, even: true, t: [0.2, 1.0], spread: 0.8, lift: 0.7, len: [3.4, 4.8], rOf: 0.55, r1: 0.025, segs: 3, sides: 4, strength: 0.15, wander: 0.25, level: 2 },
+      { tag: 'twig', on: 'sub', n: 2, even: true, t: [0.35, 1.0], spread: 1.0, lift: 0.3, len: [1.2, 2.0], rOf: 0.55, r1: 0.01, segs: 2, sides: 3, strength: 0.1, wander: 0.2, level: 3 },
+      { tag: 'pillar', on: 'limb', n: [1, 2], t: [0.35, 0.85], el: [-1.57, -1.5], arrange: 'random', len: 30, clear: -0.25, r0: [0.18, 0.32], r1: 0.17, segs: 2, sides: 7, minSides: 3, pull: 'down', strength: 1.0, wander: 0.03, level: 2, keep: true, at: 0.6, full: 0.95 },          // (old aerial roots grown down into the ground: pillars that hold the limbs up)
+      { tag: 'aroot', on: 'limb', n: 5, t: [0.15, 1.0], spread: 0.15, lift: 0, pull: 'down', strength: 1.0, len: [2.0, 5.5], clear: 0.6, r0: 0.01, r1: 0.006, segs: 3, wander: 0.04, level: 2, at: 0.4, full: 0.9, hang: true, tube: false, bend: 0.6, swing: 0.8 },          // (young aerial roots hanging in curtains)
+    ],
+    foliage: [
+      { type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.9 }, { tag: 'sub', t: 1, s: 1.05 }, { tag: 'sub', t: 0.5, s: 0.85, prob: 0.5 }, { tag: 'limb', t: 1, s: 1.15 }, { tag: 'leader', t: 1, s: 1.15 }], apart: 1.6,
+        r: [1.7, 2.2], count: 8, byRadius: 1.5, size: 1.4, flat: 0.6, cells: ['fig', 'fig', 'dense'], backSize: 1.7, backAt: 0.85, backAo: 0.45, backCell: 'fig' },
+      { type: 'strands', on: 'aroot', cell: 'aerialRoots', width: [0.5, 0.8], turn: 0.6, leaf: { a: '#4e4236', b: '#8c7c64', c: '#3a3028' } },
+    ] },
+  // REDBUD (eastern redbud): a small spreading tree, its short dark trunk dividing low into crooked stems; in spring, before
+  // a leaf shows, its bare twigs, its limbs and even its trunk are crowded with small bright magenta-pink flowers; then
+  // round heart-shaped leaves, green all summer and yellow in autumn (not the cherry's or the apple's pale blossom with leaves)
+  { id: 'redbud', label: 'Redbud', family: 'Flowering trees and bushes', height: 7, quality: { potato: 640, normal: 2400, gaming: 5600 }, girth: 1.8, youngReach: 0.6, sprout: { col: 3, len: 0.05 },
+    crown: { c: [0, 4.5, 0], r: [4.4, 2.6, 4.4], outer: 0.7 },
+    wood: { bark: 'oak', a: '#2c2420', b: '#5c4e46' }, leaf: { a: '#3c6a2c', b: '#76984a', c: TWIG, autumn: { turn: 0.7, a: '#9a7a14', b: '#e8c234', drop: [0.8, 1] } }, light: { mix: 0.45, dark: 0.25 }, wind: { sway: 1, flutter: 1.1 },
+    axes: [
+      { tag: 'trunk', len: 1.1, r0: 0.19, r1: 0.15, flare: 1.6, flareH: 2, segs: 3, sides: 9, strength: 0.3, wander: 0.1, lean: [0, 0.12] },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.1, 0.3], len: 4.0, rOf: 0.7, r1: 0.025, segs: 5, sides: 6, strength: 0.1, wander: 0.3, level: 1, keep: true, at: 0 },
+      { tag: 'stem', on: 'trunk', n: [3, 4], t: [0.8, 1], el: [0.55, 0.95], len: [3.6, 4.6], rOf: 0.66, r1: 0.03, segs: 5, sides: 6, strength: 0.06, wander: 0.32, level: 1, keep: true, at: 0.05 },          // (crooked stems spreading from low on the trunk into a wide vase)
+      { tag: 'sub', on: ['stem', 'leader'], n: 4, even: true, t: [0.3, 1.0], spread: 0.9, lift: 0.2, len: [1.5, 2.3], rOf: 0.55, r1: 0.01, segs: 3, sides: 4, strength: 0.08, wander: 0.3, level: 2 },
+      { tag: 'twig', on: 'sub', n: 3, even: true, t: [0.25, 1.0], spread: 0.9, lift: 0.1, len: [0.55, 1.0], rOf: 0.6, r1: 0.004, segs: 2, sides: 3, strength: 0.05, wander: 0.25, level: 3 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.9 }, { tag: 'sub', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'leader', t: 1, s: 1.1 }], apart: 0.4, r: [0.45, 0.6], count: 7, byRadius: 0.5, size: 0.62, flat: 0.7, cells: ['redbud'], backing: false }],
+    flowers: { flower: 'redbud', cell: 'redbudBloom', on: ['twig', 'sub', 'stem', 'leader', 'trunk'], share: 1, along: 7, gap: 0.14, count: 3, puff: 0.024, card: 0.05, surface: true, onWood: true, leaves: 0.02 } },
+  // FLOWERING DOGWOOD: a small tree whose branches spread in flat, level tiers one above the next; in spring covered in
+  // flowers of four broad white bracts, notched at the tips, that face up along the tiers, as the first leaves open; red
+  // berries and deep red-purple leaves in autumn
+  { id: 'dogwood', label: 'Flowering dogwood', family: 'Flowering trees and bushes', height: 6.5, quality: { potato: 640, normal: 2400, gaming: 5600 }, girth: 1.8, youngReach: 0.6, sprout: { col: 1, len: 0.05 }, floor: { cards: 0.08 },
+    crown: { c: [0, 3.5, 0], r: [4.2, 2.3, 4.2], outer: 0.7 },
+    wood: { bark: 'plates', a: '#38322e', b: '#787068' }, leaf: { a: '#38602a', b: '#6e9040', c: TWIG, autumn: { turn: 0.7, a: '#5e1020', b: '#c03838', drop: [0.85, 1] } }, light: { mix: 0.45, dark: 0.25 }, wind: { sway: 1, flutter: 1 },
+    axes: [
+      { tag: 'trunk', len: 0.9, r0: 0.18, r1: 0.14, flare: 1.6, flareH: 2, segs: 3, sides: 9, strength: 0.3, wander: 0.08, lean: [0, 0.08] },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.02, 0.1], len: 3.5, rOf: 0.75, r1: 0.03, segs: 5, sides: 6, strength: 0.3, wander: 0.12, level: 1, keep: true, at: 0 },
+      { tag: 'stem', on: 'trunk', n: [3, 4], t: [0.8, 1], el: [0.62, 0.95], len: [3.0, 4.0], rOf: 0.62, r1: 0.03, segs: 5, sides: 6, strength: 0.05, wander: 0.22, level: 1, keep: true, at: 0.05 },          // (a few stems from low on the trunk, rising at a slant)
+      { tag: 'tier', on: ['stem', 'leader'], n: 4, even: true, t: [0.25, 1.0], el: [-0.08, 0.1], arrange: 'random', len: [1.5, 2.3], lenRamp: [1, 0.55], rOf: 0.55, r1: 0.01, segs: 4, sides: 4, strength: 0.0, sag: [0.02, 0.06], wander: 0.2, level: 2 },          // (and off them, level branches in flat layers one above the next)
+      { tag: 'twig', on: 'tier', n: 5, even: true, t: [0.2, 1.0], spread: 0.55, lift: 0.06, len: [0.45, 0.85], rOf: 0.6, r1: 0.004, segs: 2, sides: 3, strength: 0.05, wander: 0.2, level: 3 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.9 }, { tag: 'tier', t: 1 }, { tag: 'leader', t: 1 }], apart: 0.36, r: [0.38, 0.52], count: 7, byRadius: 0.45, size: 0.55, flat: 0.3, upBias: 0.5, cells: ['beech', 'beech', 'bush'], backSize: 1.2, backAo: 0.25, backCell: 'beech' }],          // (flat layers of leaves along the tiers, the sky between)
+    flowers: { flower: 'dogwood', cell: 'dogwoodBloom', on: ['twig', 'tier'], share: 1, gap: 0.28, count: 3, along: 3, puff: 0.03, card: 0.055, upBias: 0.7, flat: 0.35, leaves: 0.15, onWood: true, fruit: { a: '#7a0a10', b: '#dc2228', card: 0.022, count: 2, cell: 'berries' } } },
+  // JACARANDA: a wide open umbrella of a crown on a short, often leaning trunk forking into a few spreading limbs; fine
+  // fern-like leaves; in bloom the whole crown violet-blue with clusters of trumpet flowers, a few leaves among them
+  { id: 'jacaranda', label: 'Jacaranda', family: 'Flowering trees and bushes', height: 12, quality: { potato: 670, normal: 2800, gaming: 6700 }, girth: 1.9, youngReach: 0.6, sprout: { col: 5, len: 0.05 }, floor: { cards: 0.06 },
+    crown: { c: [0, 8.4, 0], r: [8.2, 3.2, 8.2], outer: 0.6 },
+    wood: { bark: 'oak', a: '#3a342e', b: '#7c7268' }, leaf: { a: '#38582a', b: '#76983e', c: TWIG }, light: { mix: 0.45, dark: 0.25, through: 0.6 }, wind: { sway: 0.9, flutter: 1.2 },
+    axes: [
+      { tag: 'trunk', len: 3.4, r0: 0.34, r1: 0.26, flare: 1.7, flareH: 2.2, segs: 4, sides: 9, strength: 0.25, wander: 0.08, lean: [0.06, 0.16] },
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.1, 0.3], len: 5.0, rOf: 0.65, r1: 0.04, segs: 4, sides: 6, strength: 0.1, wander: 0.3, level: 1, keep: true, at: 0 },
+      { tag: 'limb', on: 'trunk', n: 5, t: [0.7, 1], el: [0.42, 0.8], len: [6.8, 8.4], rOf: 0.66, r1: 0.05, segs: 5, sides: 7, strength: 0.06, wander: 0.3, level: 1, keep: true, at: 0.05 },
+      { tag: 'sub', on: ['limb', 'leader'], n: 5, even: true, t: [0.35, 1.0], spread: 0.9, lift: 0.18, len: [2.4, 3.4], rOf: 0.55, r1: 0.016, segs: 3, sides: 4, strength: 0.1, wander: 0.25, level: 2 },
+      { tag: 'twig', on: 'sub', n: 3, even: true, t: [0.35, 1.0], spread: 1.0, lift: 0.15, len: [0.9, 1.5], rOf: 0.55, r1: 0.006, segs: 2, sides: 3, strength: 0.08, wander: 0.2, level: 3 },
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.9 }, { tag: 'sub', t: 1 }, { tag: 'limb', t: 1, s: 1.1 }, { tag: 'leader', t: 1, s: 1.1 }], apart: 0.7, r: [0.7, 0.95], count: 6, byRadius: 0.75, size: 1.0, flat: 0.6, cells: ['jacaranda'], backing: false }],
+    flowers: { flower: 'jacaranda', cell: 'panicle', on: ['twig', 'sub', 'limb'], share: 1, along: 4, gap: 0.25, count: 5, puff: 0.034, card: 0.06, onWood: true, leaves: 0.18 } },
 ];
 // THE TUMBLEWEED BLOWN LOOSE (FLORA PALMS): the same ball, dry straw-tan, broken off at its foot, so it lies on the ground on
 // its own: a separate plant a game can set down anywhere (no rolling yet)
 { const tw = RECIPES.find((r) => r.id === 'tumbleweed');
   RECIPES.push({ ...tw, id: 'tumbleweedLoose', label: 'Tumbleweed, blown loose', wood: { ...tw.wood, a: tw.wood.autumn.a, b: tw.wood.autumn.b }, leaf: { ...tw.leaf, a: tw.leaf.autumn.a, b: tw.leaf.autumn.b },
     axes: tw.axes.map((a) => (a.tag === 'main' ? { ...a, len: 0.47, r0: 0.004, r1: 0.003, lean: [0, 0.1] } : a.tag === 'stem' ? { ...a, el: [-0.8, 1.5], strength: 0, len: [0.22, 0.27] } : a.tag === 'fork' ? { ...a, len: [0.12, 0.19] } : a)) }); }          // (a whole ball, tipped on its side, its stub of a stem lying low)
+// THE PINK DOGWOOD (FLORA BROADLEAF 2): the same tree with pink bracts (the game's maker's list: "one variety pink")
+{ const dw = RECIPES.find((r) => r.id === 'dogwood'); RECIPES.push({ ...dw, id: 'dogwoodPink', label: 'Flowering dogwood (pink)', flowers: { ...dw.flowers, flower: 'dogwoodPink' } }); }
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
 // Leaf colours measured against the reference photographs (kept outside the repository; reference/flora/MEASURES.md):
 // each plant drawn alone, the middle colour of its leaves compared by number with the middle colour of the real plant's

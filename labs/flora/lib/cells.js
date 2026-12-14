@@ -107,6 +107,16 @@ export const CELLS = {
   olive:     { w: 512, h: 512, anchor: 'c', what: 'Olive: small narrow leaves in a clump, many turned to show their silvery undersides' },
   acacia:    { w: 512, h: 512, anchor: 'c', what: 'Umbrella acacia from above: thin twigs set with tiny feathery leaves twice divided, a lace with the sky through it' },
   moss:      { w: 256, h: 1024, anchor: 'b', what: 'Spanish moss: a tangle of thin curling grey threads hanging from the top middle, thinning to wisps (laid down a strand by the grower)' },
+  // (FLORA BROADLEAF 2: the last five broadleaf trees from the Plant list; at the end again)
+  gum:       { w: 512, h: 512, anchor: 'c', what: 'Eucalyptus: long narrow sickle-shaped leaves hanging straight down from thin drooping twigs, few to a twig, the sky between them' },
+  peel:      { w: 128, h: 512, anchor: 'b', what: 'Peeling eucalyptus bark: long curling ribbons of shed bark hanging from the top middle, pale inside, brown outside (laid down a strand by the grower)' },
+  fig:       { w: 512, h: 512, anchor: 'c', what: 'Banyan fig: big oval leathery leaves with a pale midrib, glossy, in a dense clump' },
+  aerialRoots: { w: 128, h: 1024, anchor: 'b', what: 'A banyan\'s aerial roots: a bundle of thin cords hanging from the top middle, a few splitting, thinning to wisps at the bottom (laid down a strand by the grower)' },
+  redbud:    { w: 512, h: 512, anchor: 'c', what: 'Redbud: round heart-shaped leaves on long stalks, a little pointed at the tip, in a clump on its twigs' },
+  redbudBloom: { w: 256, h: 256, anchor: 'c', what: 'Redbud in flower: a bare dark twig crossing the picture, crowded all along with tight clusters of small pea-like flowers (blossom, in the flower\'s colours, the twig in the third)' },
+  dogwoodBloom: { w: 256, h: 256, anchor: 'c', what: 'Dogwood in flower from above: open flowers of four broad notched bracts round a small green knob, spaced apart, facing up (blossom, in the flower\'s colours)' },
+  panicle:   { w: 256, h: 256, anchor: 'c', what: 'Jacaranda in flower: loose cone-shaped clusters of small trumpet flowers on thin stalks, the sky between (blossom, in the flower\'s colours)' },
+  jacaranda: { w: 512, h: 512, anchor: 'c', what: 'Jacaranda: fern-like leaves twice divided into many tiny leaflets, from the side, spreading from thin twigs, airy' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
@@ -140,6 +150,29 @@ export function packCells(names = CELL_NAMES, scale = 1) {
     }
     return { width: w, height: h, scale, names: list, px, uv };
   }
+  // (FLORA BROADLEAF 2: every picture at once, the lab's whole atlas, no longer fits in shelves: then each picture, the
+  // biggest first, goes into the first free place on a 64-pixel grid of the largest size, top to bottom, left to right.
+  // Only an atlas the shelves cannot hold is packed so, so every smaller atlas, a game's, is laid out as before)
+  { const [W, H] = SIZES[SIZES.length - 1], G = 64, gw = W / G, gh = H / G, occ = new Uint8Array(gw * gh), at = {};
+    const byArea = [...list].sort((a, b) => CELLS[b].w * CELLS[b].h - CELLS[a].w * CELLS[a].h || CELLS[b].h - CELLS[a].h || (a < b ? -1 : 1));
+    let ok = true;
+    for (const n of byArea) {
+      const w = Math.ceil(CELLS[n].w / G), h = Math.ceil(CELLS[n].h / G); let done = false;
+      for (let y = 0; y <= gh - h && !done; y++) for (let x = 0; x <= gw - w && !done; x++) {
+        let free = true; for (let j = 0; j < h && free; j++) for (let i = 0; i < w; i++) if (occ[(y + j) * gw + x + i]) { free = false; break; }
+        if (free) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) occ[(y + j) * gw + x + i] = 1; at[n] = { x: x * G, y: y * G }; done = true; }
+      }
+      if (!done) { ok = false; break; }
+    }
+    if (ok) {
+      const px = {}, uv = {}, w = Math.round(W * scale), h = Math.round(H * scale), inset = 1.5;
+      for (const n of list) {
+        const q = px[n] = { x: Math.round(at[n].x * scale), y: Math.round(at[n].y * scale), w: Math.round(CELLS[n].w * scale), h: Math.round(CELLS[n].h * scale) };
+        uv[n] = [(q.x + inset) / w, (q.y + inset) / h, (q.x + q.w - inset) / w, (q.y + q.h - inset) / h];
+      }
+      return { width: w, height: h, scale, names: list, px, uv };
+    }
+  }
   throw new Error('Flora: too many leaf pictures for one atlas');
 }
 // THE BARK: its own picture, strips side by side, each 128 wide, repeating top to bottom and round the trunk.
@@ -147,14 +180,15 @@ export function packCells(names = CELL_NAMES, scale = 1) {
 // and every strip keeps its own size, so every older bark draws exactly as before. The shaders divide by BARK_SLOTS.)
 export const BARK_SLOTS = 16;
 export const BARK = { w: 128 * BARK_SLOTS, h: 1024, strip: 128 };
-export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel', 'smooth'];
+export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel', 'smooth', 'gum'];
 export const BARK_WHAT = {
   oak: 'Oak: long ridges and deep furrows', plates: 'Pine: big flat plates with dark cracks', birch: 'Birch and aspen: pale, with dark marks',
   fibre: 'Stringy bark (juniper, cedar, tree fern)', rings: 'Palm: rings where old fronds fell', scales: 'Cycad: diamond-shaped leaf bases',
   stem: 'A green jointed stem (horsetail, bamboo)', cactus: 'Cactus skin: one rib, with its spines',
   pad: 'A prickly pear pad: smooth skin with tufted spine spots in a diamond grid', cholla: 'Cholla: skin hidden under a dense coat of crossing pale spines', barrel: 'Barrel cactus: one rib, with long hooked spines that reach across to the next',
   smooth: 'Smooth thin bark, faintly mottled, with soft creases across it (beech, baobab)',
+  gum: 'Gum bark: smooth and pale, shedding in long patches and strips that leave grey, cream and tan in streaks up the trunk (eucalyptus)',
 };
 // how much bark, in metres, one strip's width covers round a trunk (a thick trunk wraps the strip round more than once)
-export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9, smooth: 1.1 };
+export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9, smooth: 1.1, gum: 1.4 };
 export function barkIndex(name) { const i = BARKS.indexOf(name); if (i < 0) throw new Error('Flora: no bark called "' + name + '"'); return i; }

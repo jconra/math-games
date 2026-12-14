@@ -641,4 +641,11 @@ export const FLOWERS = {
   joshua: { label: 'Joshua tree', shape: 'bell', size: 0.08, card: { pic: 'bells', n: 3, w: 1.5, h: 2.5 }, colours: { tip: '#ecead0', base: '#cfcc9a', back: '#7a8a4a' }, carry: { how: 'single', nod: 0.05 }, seed: { kind: 'dry', a: '#5a5a32', b: '#9e9c62', w: 0.9, h: 0.7 } },          // (FLORA PALMS: a dense cream-green cluster of waxy bells at an arm's end)
   // rabbitbrush: flat-topped heads of tiny golden flowers at every twig's end (drawn by the cardful, as a cloud)
   rabbitbrush: { label: 'Rabbitbrush', shape: 'ring', size: 0.012, petals: 5, colours: { tip: '#f0c818', base: '#d8a810', centre: '#c89010', centre2: '#e8b820', back: '#7a8a5a' }, carry: { how: 'cluster', n: 8 }, seed: { kind: 'dry', a: '#a89a7a', b: '#e8e0cc', w: 0.9, h: 0.9 } },
+  // (FLORA BROADLEAF 2) the flowering trees' flowers, drawn by the cardful (each with a blossom picture of its own, `cell`
+  // on the recipe's socket): a redbud's small magenta pea flowers crowding the bare twigs; a dogwood's four broad white
+  // bracts round a green knob, facing up (and its pink one); a jacaranda's violet-blue trumpets in loose cones
+  redbud: { label: 'Redbud', shape: 'cup', size: 0.012, petals: 5, petal: 'round', centre: { kind: 'none' }, colours: { tip: '#ec5cb0', base: '#b82a80', streak: '#9a1a6a', centre2: '#3a2a26', back: '#5a2a3a' }, carry: { how: 'cluster', n: 6 } },
+  dogwood: { label: 'Flowering dogwood', shape: 'cup', size: 0.09, petals: 4, petal: 'notch', centre: { kind: 'stamens', size: 0.22 }, colours: { tip: '#f6f4ec', base: '#dcdcc4', streak: '#c8c8a8', centre: '#7a8a2a', centre2: '#a8b048', back: '#6a8a3a' }, carry: { how: 'single', nod: 0 } },
+  dogwoodPink: { label: 'Pink dogwood', shape: 'cup', size: 0.09, petals: 4, petal: 'notch', centre: { kind: 'stamens', size: 0.22 }, colours: { tip: '#ec9ab8', base: '#c85a86', streak: '#b04a74', centre: '#7a8a2a', centre2: '#a8b048', back: '#6a8a3a' }, carry: { how: 'single', nod: 0 } },
+  jacaranda: { label: 'Jacaranda', shape: 'trumpet', size: 0.04, deep: 1.3, petals: 5, centre: { kind: 'none' }, colours: { tip: '#a898ea', base: '#7c68cc', streak: '#6a56b4', centre2: '#5a4a3a', back: '#5a6a3a' }, carry: { how: 'cluster', n: 12 } },
 };

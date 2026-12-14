@@ -136,14 +136,17 @@ function broadClump(g, rand, w, h, o) {
       if (o.silver && rand() < o.silver) { const L = leaves[leaves.length - 1]; L.lum = Math.min(0.95, L.lum * 1.3 + 0.08); L.yellow *= 0.15; }          // (silver: a share of the leaves turned to show their pale silvery undersides, an olive's: FLORA BROADLEAF 1)
     }
   }
-  leaves.sort((p, q) => p.depth - q.depth);
+  const rimAt = o.rim ? o.rim[0] * S : Infinity, rimOf = (l) => Math.hypot(l.x - cx, l.y - cy) > rimAt;          // (rim: as palmClump's, FLORA BROADLEAF 2)
+  leaves.sort((p, q) => (rimOf(p) - rimOf(q)) || p.depth - q.depth);
   const m = 10 * S / 512;
   for (const l of leaves) {
-    const len = leaf * S * (0.74 + rand() * 0.5), sx = l.x + Math.cos(l.a) * len * stalk, sy = l.y + Math.sin(l.a) * len * stalk;
+    const rimK = rimOf(l) ? o.rim[1] : 1; if (rimK > 1) { l.lum = Math.max(l.lum, 0.55 + 0.25 * l.depth); }
+    const len = leaf * S * (0.74 + rand() * 0.5) * rimK, sx = l.x + Math.cos(l.a) * len * stalk, sy = l.y + Math.sin(l.a) * len * stalk;
     const tx = sx + Math.cos(l.a) * len, ty = sy + Math.sin(l.a) * len;
     if (tx < m || tx > w - m || ty < m || ty > h - m || l.x < m || l.x > w - m || l.y < m || l.y > h - m) continue;
     if (stalk) { g.strokeStyle = enc(l.lum * 0.9, 0.55); g.lineWidth = Math.max(1, len * 0.03); g.beginPath(); g.moveTo(l.x, l.y); g.lineTo(sx, sy); g.stroke(); }
     drawLeaf(g, rand, sx, sy, l.a, len, len * aspect * (0.85 + rand() * 0.3), shape, l.lum, l.yellow, low);
+    if (o.gloss && !low && l.depth > 0.35) { g.save(); g.translate(sx, sy); g.rotate(l.a); g.fillStyle = enc(Math.min(1, l.lum * 1.6 + 0.1), l.yellow * 0.5, 0, o.gloss * l.depth); g.beginPath(); g.ellipse(len * 0.45, -len * aspect * 0.12, len * 0.26, len * aspect * 0.1, 0.08, 0, TAU); g.fill(); g.restore(); }          // (a leathery leaf's shine: FLORA BROADLEAF 2, the banyan)
   }
 }
 
@@ -1598,10 +1601,12 @@ function palmClump(g, rand, w, h, o) {
     for (let k = 0; k < n; k++) { const a = rand() * TAU, q = Math.pow(rand(), 0.55), depth = rand();
       leaves.push({ x: m.x + Math.cos(a) * q * m.r, y: m.y + Math.sin(a) * q * m.r, a: rand() * TAU, depth, lum: (0.3 + 0.58 * Math.pow(depth, 1.15)) * tone + (rand() - 0.5) * 0.14, yellow: clamp01(mYellow + (rand() - 0.5) * 0.5 + depth * 0.18 - 0.08) }); }
   }
-  leaves.sort((p, q) => p.depth - q.depth);
+  const rimAt = o.rim ? o.rim[0] * S : Infinity, rimOf = (l) => Math.hypot(l.x - cx, l.y - cy) > rimAt;          // (rim: the leaves round the clump's edge drawn last, bigger and lit, so the edge shows single leaves, not a lump: FLORA BROADLEAF 2)
+  leaves.sort((p, q) => (rimOf(p) - rimOf(q)) || p.depth - q.depth);
   const mg = 8 * S / 512;
   for (const l of leaves) {
-    const sz = size * (0.75 + rand() * 0.45), R = sz * 1.05;
+    const rimK = rimOf(l) ? o.rim[1] : 1; if (rimK > 1) { l.lum = Math.max(l.lum, 0.55 + 0.25 * l.depth); }
+    const sz = size * (0.75 + rand() * 0.45) * rimK, R = sz * 1.05;
     if (l.x - R < mg || l.x + R > w - mg || l.y - R < mg || l.y + R > h - mg) continue;
     if (o.stalk) { const sx = l.x - Math.cos(l.a) * sz * o.stalk, sy = l.y - Math.sin(l.a) * sz * o.stalk; g.strokeStyle = enc(l.lum * 0.8, 0.4, 0.5); g.lineWidth = Math.max(1, sz * 0.05); g.beginPath(); g.moveTo(sx, sy); g.lineTo(l.x, l.y); g.stroke(); }
     if (shape === 'palm5') palmLeaf(g, rand, l.x, l.y, l.a, sz * 1.3, l.lum, l.yellow, low);
@@ -1641,13 +1646,147 @@ function mossPaint(g, rand, w, h, low) {
     if (!low) for (let j = 4; j < N; j += 3) if (rand() < 0.6) { const p = pts[j], a = Math.PI / 2 + (rand() - 0.5) * 2.2, l = (8 + rand() * 18) * k; g.strokeStyle = enc(lum * 1.05, 0.2); g.lineWidth = 1.1 * k; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[0] + Math.cos(a) * l * 0.5 + 3 * k, p[1] + Math.sin(a) * l * 0.5, p[0] + Math.cos(a) * l, p[1] + Math.abs(Math.sin(a)) * l); g.stroke(); }
   }
 }
+// ------------------------------------------------------------------ FLORA BROADLEAF 2
+// a sickle leaf: a long narrow blade along a curve (a eucalyptus's), the stalk at p0; drawn as a ribbon, a lighter and a
+// darker half, a pale midrib
+function sickle(g, p0, p1, p2, wd, lum, yel, low) {
+  const pts = bez(p0, p1, p2, 12), half = (t) => wd * 0.5 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.7))), 0.9) * (t < 0.04 ? 0.3 : 1);
+  g.fillStyle = enc(lum, yel); ribbon(g, pts, half);
+  if (low) return;
+  g.fillStyle = enc(lum * 0.8, yel * 0.85, 0, 0.6); ribbon(g, pts.map(([x, y], i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [x + dy / l * half(i / (pts.length - 1)) * 0.5, y - dx / l * half(i / (pts.length - 1)) * 0.5]; }), (t) => half(t) * 0.5);          // (the far half in shade)
+  g.strokeStyle = enc(lum * 1.25, Math.min(1, yel + 0.2), 0, 0.7); g.lineWidth = Math.max(0.8, wd * 0.09); g.lineCap = 'round'; g.beginPath(); g.moveTo(pts[1][0], pts[1][1]); for (let i = 2; i < pts.length - 1; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke();
+}
+// EUCALYPTUS: a few thin twigs drooping from near the top, long narrow sickle leaves hanging straight down from them,
+// edge-on as often as not (a gum's leaves hang to dodge the sun), so a clump is a sparse curtain with sky between
+function gumPaint(g, rand, w, h, low) {
+  const S = w, k = S / 512; g.lineCap = 'round';
+  const twigs = [];
+  for (let i = 0; i < (low ? 4 : 6); i++) {
+    const x0 = w * (0.5 + (rand() - 0.5) * 0.2), y0 = h * (0.05 + rand() * 0.08), a = (i / ((low ? 4 : 6) - 1) - 0.5) * 2.4 + (rand() - 0.5) * 0.3, L = S * (0.3 + rand() * 0.14);
+    const p1 = [x0 + Math.sin(a) * L * 0.6, y0 + L * 0.1], p2 = [x0 + Math.sin(a) * L * 0.95, y0 + L * (0.6 + rand() * 0.3)];
+    const pts = bez([x0, y0], p1, p2, 8); twigs.push(pts); twig(g, pts, 4.5 * k, 1.4 * k, 0.4);
+  }
+  const leaves = [];
+  for (const pts of twigs) for (let j = 2; j <= 8; j++) { const n = j === 8 ? 3 : rand() < 0.7 ? 1 : 2; for (let q = 0; q < n; q++) leaves.push({ x: pts[j][0], y: pts[j][1], L: S * (0.2 + rand() * 0.1) * (j === 8 ? 0.9 : 1), a: Math.PI / 2 + (rand() - 0.5) * 0.7, bend: (rand() - 0.5) * 0.5, wd: S * (0.017 + rand() * 0.009), depth: rand() }); }
+  leaves.sort((p, q) => p.depth - q.depth);
+  for (const l of leaves) {
+    const e = [l.x + Math.cos(l.a) * l.L, l.y + Math.sin(l.a) * l.L], m = [l.x + Math.cos(l.a + l.bend) * l.L * 0.55, l.y + Math.sin(l.a + l.bend) * l.L * 0.55];
+    if (e[0] < 6 * k || e[0] > w - 6 * k || e[1] > h - 6 * k || m[0] < 6 * k || m[0] > w - 6 * k) continue;
+    const edge = rand() < 0.4 ? 0.45 : 1;          // (one in three or so seen edge-on, a sliver)
+    sickle(g, [l.x, l.y], m, e, l.wd * edge * (low ? 1.5 : 1), 0.34 + 0.42 * l.depth + (rand() - 0.5) * 0.08, 0.25 + 0.5 * rand(), low);
+  }
+}
+// PEELING BARK hanging from a gum's forks (laid down a strand by the grower): long ribbons of shed bark from the top middle,
+// each curling as it hangs, so it shows its pale inside and its brown outside by turns (green: the outside's share)
+function peelPaint(g, rand, w, h, low) {
+  const k = w / 128;
+  for (let i = 0; i < (low ? 4 : 7); i++) {
+    const x0 = w / 2 + (rand() - 0.5) * w * 0.3, L = h * (0.5 + 0.48 * rand()), wd = (7 + rand() * 9) * k * (low ? 1.3 : 1), ph = rand() * TAU, turns = 2 + rand() * 3, sway = (rand() - 0.5) * w * 0.3, N = 40;
+    for (let j = 0; j < N; j++) {
+      const f0 = j / N, f1 = (j + 1) / N, y0 = 2 * k + f0 * L, y1 = 2 * k + f1 * L, x0j = x0 + sway * Math.sin(f0 * 2) , x1j = x0 + sway * Math.sin(f1 * 2);
+      const c = Math.cos(f0 * turns * TAU + ph), hw = wd * 0.5 * (0.25 + 0.75 * Math.abs(c)) * (1 - 0.6 * f0), out = c > 0 ? 1 : 0;
+      g.fillStyle = enc((out ? 0.42 : 0.66) * (0.85 + 0.3 * Math.abs(c)) + (rand() - 0.5) * 0.04, out ? 0.85 : 0.1);
+      g.beginPath(); g.moveTo(x0j - hw, y0); g.lineTo(x1j - hw, y1 + 0.6); g.lineTo(x1j + hw, y1 + 0.6); g.lineTo(x0j + hw, y0); g.closePath(); g.fill();
+    }
+  }
+}
+// THE BANYAN's leaves: big oval leathery leaves, glossy (a soft light streak on each), dark, close together
+function figPaint(g, rand, w, h, low) { broadClump(g, rand, w, h, { shape: 'oval', leaf: 0.14, aspect: 0.56, count: 190, blobs: 7, spread: 0.25, blobR: 0.15, yellowBias: 0.3, stalk: 0.12, gloss: 0.45, low }); }
+// A BANYAN's AERIAL ROOTS (laid down a strand by the grower): a bundle of thin brown cords hanging from the top middle,
+// nearly straight, a few splitting into two, thinning to wisps toward the bottom
+function aerialRootsPaint(g, rand, w, h, low) {
+  const k = w / 128; g.lineCap = 'round';
+  for (let i = 0; i < (low ? 8 : 14); i++) {
+    const x0 = w / 2 + (rand() - 0.5) * w * 0.36, L = h * (0.55 + 0.43 * rand()), lean = (rand() - 0.5) * w * 0.3, lum = 0.32 + rand() * 0.3, wd = (low ? 9 : 6.5) * k * (0.7 + rand() * 0.6), N = 30;
+    const at = (f) => [x0 + lean * f * f + Math.sin(f * 9 + i) * 1.5 * k, 2 * k + f * (L - 4 * k)];
+    for (let j = 0; j < N; j++) { const f = j / N, a = at(f), b = at((j + 1) / N); g.strokeStyle = enc(lum * (0.9 + 0.2 * f), 0.3 + 0.4 * f); g.lineWidth = Math.max(0.8 * k, wd * (1 - 0.65 * f)); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+    if (rand() < 0.5) { const f0 = 0.4 + rand() * 0.3, a = at(f0), dx = (rand() - 0.5) * w * 0.3; g.strokeStyle = enc(lum, 0.5); g.lineWidth = Math.max(0.8 * k, wd * 0.45); g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(a[0] + dx * 0.3, a[1] + (L - a[1]) * 0.4, a[0] + dx, a[1] + (L - a[1]) * 0.85); g.stroke(); }
+  }
+}
+// REDBUD in flower: a bare dark twig crossing the picture and forking, crowded all along with tight clusters of small
+// pea-like flowers on short stalks, a few buds (the twig in the third colour, the flowers between the shade and light)
+function redbudBloomPaint(g, rand, w, h, low) {
+  const S = Math.min(w, h), k = S / 256; g.lineCap = 'round';
+  const main = bez([w * 0.04, h * (0.6 + rand() * 0.2)], [w * 0.5, h * (0.4 + (rand() - 0.5) * 0.2)], [w * 0.96, h * (0.3 + rand() * 0.2)], 10), forks = [main];
+  for (let i = 0; i < 3; i++) { const p = main[3 + i * 2], a = -0.8 - rand() * 0.9 + (i % 2) * 1.9, L = S * (0.18 + rand() * 0.12); forks.push(bez(p, [p[0] + Math.cos(a) * L * 0.5 + 4 * k, p[1] + Math.sin(a) * L * 0.5], [p[0] + Math.cos(a) * L, p[1] + Math.sin(a) * L], 6)); }
+  forks.forEach((f, i) => twig(g, f, (i ? 4 : 7) * k, (i ? 1.6 : 3) * k, 0.3));
+  const fl = [];
+  for (const f of forks) for (let j = 1; j < f.length; j++) { if (rand() < 0.15) continue; const n = low ? 3 : 4 + Math.floor(rand() * 4); for (let q = 0; q < n; q++) { const a = rand() * TAU, d = (3 + rand() * 9) * k; fl.push({ x: f[j][0] + Math.cos(a) * d, y: f[j][1] + Math.sin(a) * d * 0.8, a: a + (rand() - 0.5) * 1.2, r: (5 + rand() * 3) * k * (low ? 1.3 : 1), depth: rand(), bud: rand() < 0.18 }); } }
+  fl.sort((p, q) => p.depth - q.depth);
+  for (const f of fl) {
+    if (f.x < 4 * k || f.x > w - 4 * k || f.y < 4 * k || f.y > h - 4 * k) continue;
+    const lum = 0.32 + 0.36 * f.depth;
+    g.save(); g.translate(f.x, f.y); g.rotate(f.a);
+    if (f.bud) { g.fillStyle = enc(lum * 0.8, 0.15); g.beginPath(); g.ellipse(0, 0, f.r * 0.55, f.r * 0.32, 0, 0, TAU); g.fill(); }
+    else {          // a pea flower seen any way: the upright banner behind, two wings and the keel in front
+      g.fillStyle = enc(lum * 0.78, 0.45); g.beginPath(); g.ellipse(f.r * 0.1, 0, f.r * 0.62, f.r * 0.5, 0, 0, TAU); g.fill();
+      g.fillStyle = enc(lum, 0.95); g.beginPath(); g.ellipse(f.r * 0.32, -f.r * 0.18, f.r * 0.42, f.r * 0.26, -0.4, 0, TAU); g.fill(); g.beginPath(); g.ellipse(f.r * 0.32, f.r * 0.18, f.r * 0.42, f.r * 0.26, 0.4, 0, TAU); g.fill();
+      g.fillStyle = enc(lum * 1.15, 0.7); g.beginPath(); g.ellipse(f.r * 0.45, 0, f.r * 0.22, f.r * 0.12, 0, 0, TAU); g.fill();
+    }
+    g.restore();
+  }
+}
+// DOGWOOD in flower from above: open flowers of four broad bracts, each notched at its tip, round a small green knob of the
+// true flowers, spaced apart; the back ones in shade
+function dogwoodBloomPaint(g, rand, w, h, low) {
+  const S = Math.min(w, h), r = S * 0.13, list = [];
+  for (let i = 0, tries = 0; i < 6 && tries < 600; tries++) { const a = rand() * TAU, d = Math.pow(rand(), 0.6) * S * 0.33, x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.9; if (list.some((q) => Math.hypot(q.x - x, q.y - y) < r * 1.5)) continue; list.push({ x, y, depth: rand(), k: 0.85 + rand() * 0.3 }); i++; }
+  list.sort((p, q) => p.depth - q.depth);
+  for (const f of list) flowerTop(g, rand, f.x, f.y, r * f.k * (low ? 1.15 : 1), { n: 4, notch: true, wide: 1.02, lum: 0.36 + 0.24 * Math.pow(f.depth, 0.8), squash: 0.65 + 0.35 * rand(), mid: 0.16, dots: low ? 0 : 7 });
+}
+// JACARANDA in flower: loose cones of small trumpet flowers, each on its thin stalk off a branched stem, nodding out and
+// down, open mouths paler, the sky between
+function paniclePaint(g, rand, w, h, low) {
+  const S = Math.min(w, h), k = S / 256; g.lineCap = 'round';
+  const fl = [];
+  for (let c = 0; c < 3; c++) {
+    const bx = w * (0.26 + 0.24 * c + (rand() - 0.5) * 0.08), by = h * (0.84 - rand() * 0.06), tx = bx + (rand() - 0.5) * w * 0.12, ty = h * (0.16 + rand() * 0.1);
+    g.strokeStyle = enc(0.3, 0.4, 1); g.lineWidth = 2.2 * k; g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke();
+    for (let j = 0; j < (low ? 10 : 18); j++) { const f = j / 17, px = bx + (tx - bx) * f, py = by + (ty - by) * f, wd = S * 0.2 * (1 - f * 0.7) * (0.5 + rand() * 0.6); for (const sd of [-1, 1, 0]) { if (rand() < 0.15) continue; const ex = px + sd * wd, ey = py + (rand() - 0.2) * 10 * k; g.strokeStyle = enc(0.3, 0.4, 1); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(px, py); g.lineTo(ex, ey); g.stroke(); fl.push({ x: sd ? ex : px + (rand() - 0.5) * 8 * k, y: ey, a: Math.PI / 2 + (sd || (rand() - 0.5)) * (0.4 + rand() * 0.7), r: S * (0.042 + rand() * 0.015) * (low ? 1.3 : 1), depth: rand() }); } }
+  }
+  fl.sort((p, q) => p.depth - q.depth);
+  for (const f of fl) {
+    if (f.x < 5 * k || f.x > w - 5 * k || f.y < 5 * k || f.y > h - 5 * k) continue;
+    const lum = 0.34 + 0.34 * f.depth, L = f.r * 1.6;
+    g.save(); g.translate(f.x, f.y); g.rotate(f.a);
+    g.fillStyle = enc(lum * 0.8, 0.35); g.beginPath(); g.moveTo(0, -f.r * 0.12); g.quadraticCurveTo(L * 0.6, -f.r * 0.18, L, -f.r * 0.5); g.lineTo(L, f.r * 0.5); g.quadraticCurveTo(L * 0.6, f.r * 0.18, 0, f.r * 0.12); g.closePath(); g.fill();          // (the tube, flaring)
+    g.fillStyle = enc(lum * 1.05, 0.95); g.beginPath(); g.ellipse(L, 0, f.r * 0.24, f.r * 0.56, 0, 0, TAU); g.fill();          // (its open mouth, five lobes in one soft round)
+    if (!low) { g.fillStyle = enc(lum * 1.35, 0.6, 0, 0.6); g.beginPath(); g.ellipse(L, 0, f.r * 0.1, f.r * 0.22, 0, 0, TAU); g.fill(); }
+    g.restore();
+  }
+}
+// JACARANDA leaves: fern-like, twice divided: a stalk, pairs of side stalks along it, each set with a row of tiny leaflets,
+// several leaves spreading from thin twigs, airy, seen from the side (finer and more leafy than the acacia's lace)
+function jacarandaPaint(g, rand, w, h, low) {
+  const S = w, k = S / 512, c = [w / 2, h * 0.55]; g.lineCap = 'round';
+  const fern = (x, y, a, L, lum, yel) => {
+    const pairs = low ? 6 : 12;
+    g.strokeStyle = enc(lum * 0.75, yel * 0.6, 0.4); g.lineWidth = 1.4 * k; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
+    for (let i = 1; i <= pairs; i++) for (const sd of [-1, 1]) {
+      const t = i / (pairs + 0.5), px = x + Math.cos(a) * L * t, py = y + Math.sin(a) * L * t, b = a + sd * (0.95 + rand() * 0.2), l = L * 0.3 * (1 - 0.55 * t) * (0.8 + 0.4 * rand());
+      if (low) { g.strokeStyle = enc(lum, yel); g.lineWidth = 4.2 * k; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * l, py + Math.sin(b) * l); g.stroke(); continue; }
+      g.strokeStyle = enc(lum * 0.85, yel); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * l, py + Math.sin(b) * l); g.stroke();
+      for (let j = 1; j <= 9; j++) { const u = j / 9.5, qx = px + Math.cos(b) * l * u, qy = py + Math.sin(b) * l * u; for (const s2 of [-1, 1]) { const e = b + s2 * 1.05, ll = (6.5 - 2.5 * u) * k; g.strokeStyle = enc(lum * (0.88 + rand() * 0.28), clamp01(yel + (rand() - 0.5) * 0.2)); g.lineWidth = 1.7 * k; g.beginPath(); g.moveTo(qx, qy); g.lineTo(qx + Math.cos(e) * ll, qy + Math.sin(e) * ll); g.stroke(); } }
+    }
+  };
+  const twigs = [];
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i / 4 - 0.5) * 2.6 + (rand() - 0.5) * 0.4, L = S * (0.18 + rand() * 0.1); twigs.push(bez(c, [c[0] + Math.cos(a) * L * 0.5, c[1] + Math.sin(a) * L * 0.5 + 6 * k], [c[0] + Math.cos(a) * L, c[1] + Math.sin(a) * L], 6)); }
+  for (const t of twigs) twig(g, t, 4.5 * k, 1.5 * k, 0.38);
+  const leaves = [];
+  for (const t of twigs) for (let j = 2; j <= 6; j += 2) for (const sd of [-1, 1]) { if (rand() < 0.2) continue; const p = t[j], q = t[j - 1], dir = Math.atan2(p[1] - q[1], p[0] - q[0]); leaves.push({ x: p[0], y: p[1], a: dir + sd * (0.5 + rand() * 0.6) + 0.25, L: S * (0.19 + rand() * 0.08), depth: rand() }); }
+  leaves.sort((p, q) => p.depth - q.depth);
+  for (const l of leaves) { const e = [l.x + Math.cos(l.a) * l.L * 1.15, l.y + Math.sin(l.a) * l.L * 1.15]; if (e[0] < 10 * k || e[0] > w - 10 * k || e[1] < 10 * k || e[1] > h - 10 * k) continue; fern(l.x, l.y, l.a, l.L, 0.34 + 0.4 * l.depth, 0.3 + 0.4 * rand()); }
+}
 const PAINTERS = {
   // (FLORA BROADLEAF 1)
-  maple: (g, r, w, h, low) => palmClump(g, r, w, h, { shape: 'maple', leaf: 0.075, count: 150, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.38, stalk: 0.5, low }),
-  japMaple: (g, r, w, h, low) => palmClump(g, r, w, h, { shape: 'japMaple', leaf: 0.06, count: 200, blobs: 7, spread: 0.25, blobR: 0.14, yellowBias: 0.4, stalk: 0.45, twig: 4, low }),
+  maple: (g, r, w, h, low) => palmClump(g, r, w, h, { shape: 'maple', leaf: 0.075, count: 150, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.38, stalk: 0.5, rim: low ? null : [0.3, 1.35], low }),
+  japMaple: (g, r, w, h, low) => palmClump(g, r, w, h, { shape: 'japMaple', leaf: 0.06, count: 200, blobs: 7, spread: 0.25, blobR: 0.14, yellowBias: 0.4, stalk: 0.45, twig: 4, rim: low ? null : [0.3, 1.4], low }),
   baobab: (g, r, w, h, low) => palmClump(g, r, w, h, { shape: 'palm5', leaf: 0.075, count: 90, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.45, low }),
   olive: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'narrow', leaf: 0.11, aspect: 0.2, count: 330, blobs: 7, spread: 0.26, blobR: 0.13, yellowBias: 0.3, silver: 0.38, low }),
   acacia: acaciaPaint, moss: mossPaint,
+  // (FLORA BROADLEAF 2)
+  gum: gumPaint, peel: peelPaint, fig: figPaint, aerialRoots: aerialRootsPaint, redbudBloom: redbudBloomPaint, dogwoodBloom: dogwoodBloomPaint, panicle: paniclePaint, jacaranda: jacarandaPaint,
+  redbud: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'heart', leaf: 0.11, aspect: 0.92, count: 120, blobs: 6, spread: 0.25, blobR: 0.15, yellowBias: 0.38, stalk: 0.5, rim: low ? null : [0.3, 1.35], low }),
   spikes: spikesPaint,
   fanLeaf: fanLeafPaint, bananaLeaf: (g, r, w, h, low) => bananaLeafPaint(g, r, w, h, low, false), bananaTorn: (g, r, w, h, low) => bananaLeafPaint(g, r, w, h, low, true), bamboo: bambooPaint, tumble: tumblePaint, banana: bananaPaint,          // (FLORA PALMS)
   blossom: (g, r, w, h, low) => blossomPaint(g, r, w, h, low, { n: 12, apart: 1.32, reach: 0.4, back: 0.44 }),          // (FLORA 6: fewer flowers, each apart and open, the back ones less grey: blossom, not cotton)
@@ -1812,7 +1951,11 @@ export function paintBark(style = 'real') {
     // (FLORA BROADLEAF 1) smooth thin bark: faintly mottled in soft patches, with fine creases across it here and there, as
     // a beech's silver skin or a baobab's grey-pink hide (green: the mottling, between the bark's two colours)
     smooth: (u, v) => { const q = v * 34 + (n1(u * 4, v * 16) - 0.5) * 2.4 + (n4(u * 16, v * 4) - 0.5) * 1.6, f = q - Math.floor(q), line = smooth(0.07, 0, f) + smooth(0.93, 1, f), k = smooth(0.48, 0.7, n5(u * 8, v * 32));
-      return [0.56 + (n1(u * 4, v * 16) - 0.5) * 0.14 + (n3(u * 32, v * 128) - 0.5) * 0.05 - 0.17 * line * k + 0.04 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k, smooth(0.3, 0.75, n2(u * 8, v * 8))]; },
+      return [0.56 + (n1(u * 4, v * 16) - 0.5) * 0.14 + (n3(u * 32, v * 128) - 0.5) * 0.05 - 0.17 * line * k + 0.04 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k, smooth(0.3, 0.75, n2(u * 8, v * 8))]; },    // (FLORA BROADLEAF 2) a gum's bark: smooth and pale, shed in long patches and strips that run up the trunk, each patch its own
+    // shade between cream and grey-tan (green: the patch, toward the second colour), a thin dark rim where an old layer
+    // still clings, faint streaks along the grain
+    gum: (u, v) => { const wu = u * 16 + (n1(u * 4, v * 16) - 0.5) * 3, p = n4(wu, v * 4), patch = smooth(0.42, 0.58, p), rim = smooth(0.05, 0, Math.abs(p - 0.5)) * 0.8, streak = n6(u * 64, v * 16) - 0.5;
+      return [0.66 + (n1(u * 4, v * 16) - 0.5) * 0.12 - 0.07 * patch + streak * 0.06 - 0.2 * rim + (n3(u * 32, v * 128) - 0.5) * 0.03, clamp01(patch * (0.55 + 0.45 * n2(u * 8, v * 8)) + rim * 0.5)]; },
   };
   BARKS.forEach((name, si) => {
     const f = F[name];
