@@ -1152,18 +1152,20 @@ export const RECIPES = [
       { tag: 'twig', on: 'fork', n: 2, even: true, t: [0.4, 1.0], spread: 1.0, lift: 0.3, len: [0.12, 0.2], rOf: 0.6, r1: 0.002, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1 }], shell: { n: 18, reach: [0.76, 0.86], top: 0.94, span: 1.75 }, inside: 0.76, apart: 0.09, r: [0.18, 0.24], count: 7, size: 0.22, flat: 0.3, cells: ['box'], backCell: 'box', backSize: 2.1, backAo: 0.3 }] }),
-  // LAVENDER: a low grey-green mound of narrow leaves on woody stems, bristling in summer with slim purple spikes held well
-  // above it on bare stalks
-  shrubYoung({ id: 'lavender', label: 'Lavender', family: 'Flowering trees and bushes', height: 0.65, seedling: 0.25, quality: { potato: 564, normal: 1350, gaming: 3200 },
-    crown: { c: [0, 0.22, 0], r: [0.45, 0.22, 0.45] },
-    wood: { bark: 'fibre', a: '#4a4438', b: '#8a8270' }, leaf: { a: '#56684c', b: '#94a67e', c: '#5a5a4a' }, wind: { sway: 1, flutter: 0.5 },
+  // LAVENDER: a tidy low dome: a cushion of fine narrow grey-green leaves on many short woody stems, and above it in summer
+  // a haze of thin upright stalks, each ending in a small purple spike, all over the dome (FLORA SHRUBS FIX: the spikes
+  // drawn many to a card, `lavSpikes`, as blossom, so the bush carries hundreds; after flowering the spent stalks stay a
+  // while as a thin tan haze, its `fruit`, then go)
+  shrubYoung({ id: 'lavender', label: 'Lavender', family: 'Flowering trees and bushes', height: 0.65, seedling: 0.25, sprout: { col: 5, len: 0.03, n: 14 }, quality: { potato: 564, normal: 1350, gaming: 1680 },
+    crown: { c: [0, 0.22, 0], r: [0.46, 0.22, 0.46] },
+    wood: { bark: 'fibre', a: '#4a4438', b: '#8a8270' }, leaf: { a: '#5a6c58', b: '#9aac8e', c: '#5a5a4a', autumn: { turn: 1, a: '#58685a', b: '#94a48a' } }, light: { cardDark: 0.3 }, wind: { sway: 1, flutter: 0.5 },
     axes: [
-      { tag: 'stem', n: 10, ring: 0.07, out: [1.0, 1.7], len: [0.18, 0.26], r0: [0.007, 0.011], r1: 0.003, segs: 3, sides: 3, strength: 0.12, wander: 0.2, level: 1, keep: true, flare: 1.1 },
-      { tag: 'stalk', on: 'stem', n: [4, 5], t: [0.55, 1.0], spread: 0.2, lift: 1.6, len: [0.2, 0.28], rOf: 0.45, r1: 0.0009, segs: 2, sides: 3, plain: true, strength: 0.3, wander: 0.06, level: 2, keep: true },
+      { tag: 'stem', n: 12, ring: 0.06, out: [0.7, 1.45], len: [0.2, 0.27], r0: [0.006, 0.01], r1: 0.003, segs: 3, sides: 3, strength: 0.15, wander: 0.2, level: 1, keep: true, flare: 1.1 },
+      { tag: 'shoot', on: 'stem', n: 4, even: true, t: [0.35, 1.0], spread: 0.5, lift: 1.0, len: [0.07, 0.12], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.2, wander: 0.15, level: 2 },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'stem', t: 1 }, { tag: 'stem', t: 0.7, s: 0.95 }, { tag: 'stem', t: 0.4, s: 0.85 }], apart: 0.04, r: [0.06, 0.08], count: 8, size: 0.11, flat: 0.1, upBias: 0.9, cells: ['tuftBunch'], backing: false },
-      { type: 'leaves', on: 'stalk', n: 2, t: [0.12, 0.3], arrange: 'opposite', cells: ['lance'], size: [0.025, 0.035], aspect: 0.25, el: [0.4, 0.8], droop: 0.2 }],
-    flowers: { flower: 'lavender', as: 'heads', on: ['stalk'], share: 1, from: 0.3 } }),
+    foliage: [{ type: 'clumps', on: [{ tag: 'shoot', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.5, s: 0.9 }], apart: 0.05, r: [0.06, 0.08], count: 7, size: 0.085, flat: 0.75, upBias: 0.3, cells: ['narrow'], backing: false }],
+    flowers: { flower: 'lavender', cell: 'lavSpikes', as: 'cloud', on: ['shoot', 'stem'], share: 1, onWood: true, upright: true, leaves: 0.7, along: 1, gap: 0.1, count: 1, puff: 0.04, card: 0.4, from: 0.3,
+      fruit: { a: '#5e5442', b: '#9a8a6a', card: 0.28, count: 1, cell: 'lavSpikes', over: 1.75, fall: 0.5 } } }),
   // HEATHER: a low spreading mat of wiry stems set with tiny scale-like leaves, covered in late summer in spikes of small
   // pink-purple bells; russet in winter
   shrubYoung({ id: 'heather', label: 'Heather', family: 'Flowering trees and bushes', height: 0.45, seedling: 0.25, youngLeaves: 1, quality: { potato: 568, normal: 1350, gaming: 3200 },
@@ -1210,18 +1212,21 @@ export const RECIPES = [
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.5, s: 0.9 }, { tag: 'stem', t: 0.25, s: 0.85 }, { tag: 'stem', t: 0.1, s: 0.75 }], apart: 0.34, r: [0.32, 0.42], count: 6, size: 0.36, flat: 0.8, cells: ['roseLeaf', 'roseLeaf', 'bush'], backSize: 1.6, backAo: 0.45 }],
     flowers: { flower: 'elderberry', cell: 'corymb', as: 'cloud', on: ['twig', 'fork'], share: 0.8, leaves: 0.75, along: 1, gap: 0.2, count: 1, puff: 0.01, card: 0.12, upBias: 1, flat: 1, onWood: true, from: 0.35, fruit: { a: '#0c060c', b: '#3a1a3a', card: 0.1, count: 3, cell: 'berries', over: 1.6, fall: 0.6 } } }),
-  // MANZANITA: a shrub of the dry West: a few smooth, twisting, dark red-mahogany stems, small stiff round grey-green
-  // leaves held edge-up; tiny pink urn flowers hanging in clusters in late winter, then small red-brown berries
-  shrubYoung({ id: 'manzanita', label: 'Manzanita', family: 'Shrubs', height: 2.5, seedling: 0.12, quality: { potato: 440, normal: 1350, gaming: 3100 },
-    crown: { c: [0, 1.4, 0], r: [1.4, 1.0, 1.4] },
-    wood: { bark: 'smooth', a: '#4a1410', b: '#9a3a26' }, leaf: { a: '#99b187', b: '#b8caa1', c: '#6a2a1a' }, wind: { sway: 0.7, flutter: 0.4 },
+  // MANZANITA: a shrub of the dry West: a wide rounded dome, as wide as tall or wider, on many smooth, crooked, dark
+  // red-mahogany stems forking from the ground, plain to see under the leaves and through their gaps; small stiff round
+  // grey-green leaves, one kind all over; tiny pink urn flowers hanging in bunches in late winter, then small red-brown
+  // berries (FLORA SHRUBS FIX: more stems, spread evenly round, the leaves only from a third of the way up, no darker
+  // filler behind them, the flowers and berries in small hanging bunches)
+  shrubYoung({ id: 'manzanita', label: 'Manzanita', family: 'Shrubs', height: 2.2, seedling: 0.12, sprout: { col: 3, len: 0.035, n: 10 }, youngLeaves: 1, quality: { potato: 440, normal: 1350, gaming: 3100 },
+    crown: { c: [0, 1.35, 0], r: [1.45, 0.85, 1.45] },
+    wood: { bark: 'smooth', a: '#4a1410', b: '#9a3a26' }, leaf: { a: '#99b187', b: '#b8caa1', c: '#6a2a1a' }, light: { cardDark: 0.35 }, wind: { sway: 0.7, flutter: 0.4 },
     axes: [
-      { tag: 'stem', n: 6, even: true, ring: 0.2, out: [0.6, 1.05], len: [1.4, 1.8], r0: [0.03, 0.045], r1: 0.012, segs: 4, strength: 0.1, wander: 0.45, level: 1, keep: true, flare: 1.3 },
-      { tag: 'fork', on: 'stem', n: 3, even: true, t: [0.3, 1.0], spread: 0.9, lift: 0.3, len: [0.5, 0.9], rOf: 0.65, r1: 0.008, segs: 4, strength: 0.06, wander: 0.55, level: 2 },
-      { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.4, 1.0], spread: 0.9, lift: 0.3, len: [0.25, 0.4], rOf: 0.6, r1: 0.003, segs: 2, strength: 0.08, wander: 0.3, level: 3 },
+      { tag: 'stem', n: 8, even: true, ring: 0.22, out: [0.3, 0.95], len: [1.3, 1.75], r0: [0.03, 0.045], r1: 0.012, segs: 4, strength: 0.08, wander: 0.5, level: 1, keep: true, flare: 1.3 },
+      { tag: 'fork', on: 'stem', n: 3, even: true, t: [0.45, 1.0], spread: 0.9, lift: 0.45, len: [0.45, 0.8], rOf: 0.65, r1: 0.008, segs: 3, strength: 0.06, wander: 0.5, level: 2 },
+      { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.4, 1.0], spread: 0.9, lift: 0.3, len: [0.2, 0.35], rOf: 0.6, r1: 0.003, segs: 2, strength: 0.08, wander: 0.3, level: 3 },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'fork', t: 0.5, s: 0.9 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.6, s: 0.9 }], apart: 0.18, r: [0.2, 0.28], count: 5, size: 0.14, flat: 0.7, cells: ['kidney'], backSize: 1.6, backAo: 0.3 }],
-    flowers: { flower: 'manzanita', as: 'cloud', on: ['fork', 'twig'], share: 0.3, onWood: true, along: 2, gap: 0.1, count: 2, puff: 0.02, card: 0.05, from: 0.35, fruit: { a: '#4a2016', b: '#8a4430', card: 0.06, count: 2, cell: 'berries' } } }),
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'fork', t: 0.55, s: 0.9 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.72, s: 0.9 }], apart: 0.16, r: [0.24, 0.32], count: 7, size: 0.33, flat: 0.75, cells: ['round'], backing: false }],
+    flowers: { flower: 'manzanita', cell: 'berries', as: 'cloud', on: ['fork', 'twig'], share: 0.7, along: 1, gap: 0.1, count: 2, puff: 0.018, card: 0.034, from: 0.35, fruit: { a: '#5a2014', b: '#a04a30', card: 0.032, count: 2, cell: 'berries' } } }),
 ];
 // THE TUMBLEWEED BLOWN LOOSE (FLORA PALMS): the same ball, dry straw-tan, broken off at its foot, so it lies on the ground on
 // its own: a separate plant a game can set down anywhere (no rolling yet)

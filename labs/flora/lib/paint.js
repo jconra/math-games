@@ -1340,6 +1340,36 @@ function larchPaint(g, rand, w, h, low) {
 
 // a tight bunch of round berries on short stalks, each a lit ball with a small dark eye (a snowberry's, as fruit: the
 // blossom bunch picture read as flowers, FLORA CONIFERS)
+// LAVENDER IN FLOWER (FLORA SHRUBS FIX): a sheaf of thin stalks rising from the bottom middle and fanning a little, each
+// ending in a slim spike of small florets in rings (whorls), the rings set apart low on the spike and crowding to a
+// pointed tip of buds. Florets in the flower's colours (darker at the foot of a spike, lighter toward its tip), stalks
+// in the third. Many spikes to a card, so a bush can carry hundreds within a low shrub's triangles. The lower half of
+// the picture is only the stalks' feet: it sits down in the leaves.
+function lavSpikesPaint(g, rand, w, h, low) {
+  const k = w / 256, list = []; g.lineCap = 'round';
+  const n = low ? 12 : 21;
+  for (let i = 0; i < n; i++) {
+    const x0 = w / 2 + (rand() + rand() - 1) * w * 0.12, a = ((i + 0.5) / n - 0.5) * 0.62 + (rand() - 0.5) * 0.2, len = h * (0.66 + rand() * 0.3);
+    list.push({ x0, a, len, depth: rand(), bend: (rand() - 0.5) * 0.12 });
+  }
+  list.sort((p, q) => p.depth - q.depth);
+  for (const s of list) {
+    const top = [Math.max(9 * k, Math.min(w - 9 * k, s.x0 + Math.sin(s.a) * s.len)), h * 0.995 - Math.cos(s.a) * s.len], mid = [s.x0 + Math.sin(s.a + s.bend) * s.len * 0.5, h * 0.995 - s.len * 0.5];
+    const stalk = bez([s.x0, h * 0.995], mid, top, 10), tone = 0.34 + 0.4 * s.depth;
+    const fadeIn = g.createLinearGradient(0, h, 0, h * 0.5); fadeIn.addColorStop(0, enc(tone, 0.35, 1, 0)); fadeIn.addColorStop(1, enc(tone, 0.35, 1, 1));          // (the stalks' feet fade out: down in the leaves they are not seen, and below the leaves' edge they would stand bare)
+    g.strokeStyle = fadeIn; g.lineWidth = (low ? 2.6 : 1.5) * k;
+    g.beginPath(); g.moveTo(stalk[0][0], stalk[0][1]); for (const p of stalk) g.lineTo(p[0], p[1]); g.stroke();
+    // the spike: the top fifth of the stalk, rings of florets
+    const sl = s.len * (0.2 + rand() * 0.06), dx = (top[0] - stalk[7][0]), dy = (top[1] - stalk[7][1]), dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl, rings = low ? 6 : 9;
+    for (let q = 0; q < rings; q++) {
+      const u = Math.pow(q / (rings - 1), 0.8), cx = top[0] - ux * sl * (1 - u), cy = top[1] - uy * sl * (1 - u), half = (low ? 4.6 : 3.4) * k * (1 - 0.55 * u), m = low ? 3 : 4;
+      for (let j = 0; j < m; j++) {
+        const sd = (j / (m - 1)) * 2 - 1, x = cx + (-uy) * sd * half * 0.8, y = cy + ux * sd * half * 0.8, lum = tone * (0.85 + 0.3 * (1 - Math.abs(sd))) * (0.9 + rand() * 0.2);
+        g.fillStyle = enc(Math.min(1, lum + 0.08), clamp01(0.15 + 0.85 * u + (rand() - 0.5) * 0.2)); g.beginPath(); g.ellipse(x, y, half * 0.62, half * (u > 0.8 ? 0.8 : 0.62), Math.atan2(uy, ux), 0, TAU); g.fill();
+      }
+    }
+  }
+}
 function berriesPaint(g, rand, w, h, low) {
   const S = Math.min(w, h), n = 7 + Math.floor(rand() * 4), balls = [];
   for (let i = 0, tries = 0; i < n && tries < 400; tries++) { const a = rand() * TAU, d = S * 0.26 * Math.sqrt(rand()), r = S * (0.1 + rand() * 0.035), x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.9;
@@ -1893,6 +1923,7 @@ const PAINTERS = {
   berries: berriesPaint,          // (rounded clumps of cord-like scale sprays)
   chollaJoint: chollaJointPaint, agave: agavePaint, broom: broomPaint, creosote: creosotePaint,          // (FLORA DESERT)
   ocotillo: ocotilloPaint,          // (CHOLLA OCOTILLO)
+  lavSpikes: lavSpikesPaint,          // (FLORA SHRUBS FIX)
 };
 export const PAINTED = Object.keys(PAINTERS);
 
