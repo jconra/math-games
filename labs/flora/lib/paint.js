@@ -2117,15 +2117,15 @@ function heads5Paint(g, rand, w, h, low) {
   box(2 / 10, 3 / 10, 0, 1, (W, H) => { const cx = W / 2;
     g.strokeStyle = enc(0.42, 0.4, 1); g.lineWidth = 2.6 * k; g.beginPath(); g.moveTo(cx, H); g.quadraticCurveTo(cx, H * 0.2, cx + W * 0.06, H * 0.02); g.stroke();
     for (let y = H * 0.97; y > H * 0.8; y -= H * 0.025) { const sd = rand() < 0.5 ? -1 : 1; g.strokeStyle = enc(0.4, 0.5, 1, 0.9); g.lineWidth = 1.4 * k; g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + sd * W * 0.12, y - H * 0.1); g.stroke(); }          // young pods, slim and upright
-    const fl = []; for (let i = 0; i < (low ? 9 : 15); i++) { const t = i / (low ? 8 : 14), y = H * (0.8 - 0.36 * t), sd = i % 2 ? -1 : 1, x = cx + sd * W * (0.22 + 0.12 * rand()) * (1 - 0.3 * t); fl.push({ x, y, t, sd, r: W * (0.17 - 0.04 * t) * (low ? 1.15 : 1), z: rand() }); }
+    const fl = []; for (let i = 0; i < (low ? 7 : 10); i++) { const t = i / (low ? 6 : 9), y = H * (0.84 - 0.48 * t), sd = i % 2 ? -1 : 1, x = cx + sd * W * (0.24 + 0.1 * rand()) * (1 - 0.25 * t); fl.push({ x, y, t, sd, r: W * (0.2 - 0.05 * t) * (low ? 1.1 : 1), z: rand() }); }          // (spaced loosely up the spike, the stem showing between them: FLORA FLOWERS 2 critics)
     for (const f of fl) { g.strokeStyle = enc(0.4, 0.4, 1); g.lineWidth = 1.2 * k; g.beginPath(); g.moveTo(cx, f.y + H * 0.02); g.lineTo(f.x, f.y); g.stroke(); }
     fl.sort((a, b) => a.z - b.z);
     for (const f of fl) { g.save(); g.translate(f.x, f.y); g.rotate(f.sd * 0.3 + (rand() - 0.5) * 0.5); g.scale(1, 0.8);
       for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.785; g.fillStyle = enc((0.52 + 0.25 * f.z) * (i === 1 || i === 2 ? 0.86 : 1), 0.7 + 0.3 * f.z); g.beginPath(); g.ellipse(Math.cos(a) * f.r * 0.52, Math.sin(a) * f.r * 0.52, f.r * 0.52, f.r * 0.42, a, 0, TAU); g.fill(); }
       g.fillStyle = enc(0.85, 0.05); g.beginPath(); g.arc(0, 0, f.r * 0.14, 0, TAU); g.fill(); g.restore(); }
-    for (let i = 0; i < (low ? 10 : 22); i++) { const t = i / (low ? 9 : 21), y = H * (0.45 - 0.42 * t), sd = i % 2 ? -1 : 1, x = cx + W * 0.06 * t * t + sd * W * (0.1 + 0.08 * (1 - t)), r = W * (0.07 - 0.035 * t) * (low ? 1.3 : 1);
+    for (let i = 0; i < (low ? 7 : 12); i++) { const t = i / (low ? 6 : 11), y = H * (0.33 - 0.3 * t), sd = i % 2 ? -1 : 1, x = cx + W * 0.06 * t * t + sd * W * (0.08 + 0.07 * (1 - t)), r = W * (0.06 - 0.03 * t) * (low ? 1.3 : 1);
       g.strokeStyle = enc(0.4, 0.3, 1); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(cx + W * 0.06 * t * t, y + H * 0.01); g.lineTo(x, y); g.stroke();
-      g.fillStyle = enc(0.42 + 0.15 * rand(), 0.15 + 0.2 * (1 - t)); g.beginPath(); g.ellipse(x, y, r * 0.65, r * 1.25, sd * 0.45, 0, TAU); g.fill(); } });
+      g.fillStyle = enc(0.3 + 0.12 * rand(), 0.1 + 0.15 * (1 - t)); g.beginPath(); g.ellipse(x, y, r * 0.45, r * 1.5, sd * 0.4, 0, TAU); g.fill(); } });
   // 6. a tiger lily's face: six petals curled right back (so from the front each is short, its tip turned under),
   // spotted dark, and six long stamens with dark anthers standing out past them
   box(3 / 10, 5 / 10, 0, 0.5, (W, H) => { const cx = W / 2, cy = H / 2, R0 = W * 0.42;
@@ -2176,7 +2176,7 @@ function heads5Paint(g, rand, w, h, low) {
   box(6 / 10, 7 / 10, 0, 0.5, (W, H) => { const cx = W / 2, foot = H * 0.98, top = H * 0.03, L = foot - top;
     const half = (t) => W * (0.07 + 0.38 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.05 + t * 0.62)), 1.6)) * (t > 0.9 ? Math.sqrt(1 - (t - 0.9) / 0.1 * 0.7) : 1);
     g.beginPath(); g.moveTo(cx, foot); for (let i = 1; i <= 28; i++) { const t = i / 28; g.lineTo(cx - half(t), foot - L * t); } for (let i = 28; i >= 1; i--) { const t = i / 28; g.lineTo(cx + half(t), foot - L * t); } g.closePath();
-    g.save(); g.clip(); const gr = g.createLinearGradient(0, foot, 0, top); gr.addColorStop(0, enc(0.6, 0)); gr.addColorStop(0.45, enc(0.55, 0.55)); gr.addColorStop(1, enc(0.6, 1)); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.save(); g.clip(); const gr = g.createLinearGradient(0, foot, 0, top); gr.addColorStop(0, enc(0.5, 0)); gr.addColorStop(0.45, enc(0.42, 0.55)); gr.addColorStop(1, enc(0.44, 1)); g.fillStyle = gr; g.fillRect(0, 0, W, H);          // (the falls darker than the standards, as in the photographs: FLORA FLOWERS 2 critics)
     if (!low) for (let j = -5; j <= 5; j++) { g.strokeStyle = enc(0.85, 0, 0, 0.4); g.lineWidth = 0.9 * k; g.beginPath(); g.moveTo(cx, foot - L * 0.1); g.quadraticCurveTo(cx + j * W * 0.02, foot - L * 0.35, cx + j * W * 0.06, foot - L * 0.55); g.stroke(); }
     g.strokeStyle = enc(0.85, 0.5, 1); g.lineWidth = (low ? 7 : 5) * k; g.beginPath(); g.moveTo(cx, foot - L * 0.04); g.lineTo(cx, foot - L * 0.45); g.stroke();
     g.restore(); });
