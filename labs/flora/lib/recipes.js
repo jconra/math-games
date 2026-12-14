@@ -132,6 +132,66 @@ export function ivyParts(o) {
       ...(o.mat ? [{ type: 'pads', n: o.mat.n, ring: o.mat.ring, size: o.mat.size, y: 0.012, cell: 'ivyMat', lift: o.mat.lift, tilt: o.mat.tilt }] : [])],          // (the carpet itself: patches of leaves over the ground, cheap, with the single leaves on the runners round and over them)
   };
 }
+// FLORA JUNGLE: the water and jungle plants' kinds, each with a variety (the recipes are in RECIPES, after the water lily
+// and after the banana). Each from its photographs (reference/flora/<id>/).
+// A LOTUS: round blue-green leaves held up on stalks well clear of the water, each a shallow bowl with a wavy rim and its
+// stalk under its middle (`bowls`), a few young ones still floating flat; big pink cups of flowers on stalks of their own,
+// higher still; then the flat-topped pods
+// the piece of branch an orchid or a bromeliad sits on, in its variety `on a branch`: a stub of an old limb with a smaller
+// limb forking off near its top, the plant in the fork
+const BARKY = { bark: 'oak', a: '#4a3a2c', b: '#8a7a5e' }, BRANCH = [
+  { tag: 'log', len: 0.56, r0: 0.075, r1: 0.06, flare: 1, roots: 0, segs: 2, sides: 8, strength: 0.5, wander: 0.04, lean: [0.08, 0.16], cap: 0.3, wood: BARKY },
+  { tag: 'limb', on: 'log', n: 1, t: [0.78, 0.78], el: [0.4, 0.6], len: [0.45, 0.55], rOf: 0.72, r1: 0.032, segs: 2, sides: 7, strength: 0.2, wander: 0.05, level: 1, keep: true, wood: BARKY }];
+const lotusOf = (o) => ({ id: o.id, label: o.label, family: 'Water and waterside', height: 1.5, seedling: 0.3, vary: 0.15, noSeedLeaves: true, water: { r: 1.7 }, quality: { potato: 270, normal: 600, gaming: 1060 },
+  wood: { bark: 'fibre', a: '#4e6e34', b: '#8aa25a' }, leaf: { a: '#245a3c', b: '#72aa88', c: '#6a7a3a', through: 0.3 }, light: { mix: 0.35, dark: 0.3 }, wind: { sway: 0.8, flutter: 0.25 },
+  axes: [
+    { tag: 'crown', len: 0.01, r0: 0.01, r1: 0.008, segs: 1, tube: false, strength: 0.5, wander: 0 },
+    { tag: 'stalk', n: 9, ring: 0.75, out: [0, 0.3], len: [0.5, 1.3], youngLen: 0.3, r0: 0.009, r1: 0.006, segs: 4, sides: 4, plain: true, strength: 0.35, wander: 0.08, level: 1, keep: true, at: 0.12, full: 0.75 },
+    { tag: 'bloom', n: 3, ring: 0.5, out: [0, 0.15], len: [1.15, 1.5], r0: 0.008, r1: 0.006, segs: 4, sides: 4, plain: true, strength: 0.4, wander: 0.05, level: 1, keep: true, at: 0.45 },
+  ],
+  foliage: [
+    { type: 'bowls', on: 'stalk', size: [0.42, 0.62], deep: [0.3, 0.42], wave: [0.05, 0.08], waves: 7, tilt: [0.05, 0.3], lean: 0.2, sides: [5, 14], youngSize: 0.5, cell: 'lotusLeaf' },
+    { type: 'pads', n: 4, ring: [0.7, 1.3], size: [0.28, 0.4], y: 0.012, cell: 'lotusLeaf' },          // (young leaves still floating)
+  ],
+  flowers: { flower: o.flower, on: ['bloom'], share: 1, from: 0.55 } });
+// A HELICONIA (lobster claw): a clump of upright green stems, each with long paddle leaves in two ranks on stalks, narrower
+// than a banana's and torn less; from the top of a grown stem its chain of red-and-yellow boat bracts, hanging (`hang`) or
+// standing up
+const heliconiaOf = (o) => ({ id: o.id, label: o.label, family: 'Jungle and tropical', height: 2.6, seedling: 0.15, vary: 0.15, noSeedLeaves: true, quality: { potato: 300, normal: 620, gaming: 1080 },
+  wood: { bark: 'flesh', a: '#4e7a34', b: '#7a8a4a', keepYoung: true }, leaf: { a: '#244e1c', b: '#6a9a3e', c: '#6a6a34', gloss: 0.35, through: 0.4 }, light: { lump: 0.25, mix: 0.4, dark: 0.6 }, wind: { sway: 0.9, flutter: 0.7 },
+  axes: [
+    { tag: 'stem', n: 5, min: 2, ring: 0.28, out: [0.03, 0.18], len: [1.3, 1.9], youngLen: 0.3, r0: 0.024, r1: 0.016, segs: 4, sides: 6, strength: 0.45, wander: 0.04, level: 1, keep: true, at: 0, full: 0.7 },
+    { tag: 'leaf', on: 'stem', n: 4, min: 1, t: [0.3, 1], arrange: 'ranks', frame: 'parent', el: [0.85, 1.2], len: [1.0, 1.3], youngLen: 0.4, tube: false, segs: 6, strength: 0, sag: [0.1, 0.16], wander: 0.02, level: 2, at: 0, full: 0.4 },
+    { tag: 'chain', on: 'stem', n: 1, t: [1, 1], el: o.hang ? [0.2, 0.5] : [1.3, 1.5], ...(o.hang ? { pull: 'down' } : {}), len: o.hang ? [0.38, 0.48] : [0.55, 0.7],          // (out past the leaves: hanging from an arching stalk, or held up over them)
+      r0: 0.007, r1: 0.005, segs: 3, sides: 4, strength: o.hang ? 0.6 : 0.4, wander: 0.04, level: 2, keep: true, at: 0.55, full: 0.85 },
+  ],
+  foliage: [
+    { type: 'frond', on: 'leaf', cell: 'bananaLeaf', width: [0.58, 0.68], youngWide: true, fold: 0.16, roll: 0.25 },
+  ],
+  flowers: { flower: o.hang ? 'heliconia' : 'heliconiaUp', on: ['chain'], share: 1, from: 0.55 } });
+// A MOTH ORCHID: two to four thick, broad, glossy strap leaves low round its foot, and an arching stem of big flat flowers,
+// the last few still buds; `branch`: the same plant on a mossy branch, its grey roots over the bark
+const orchidOf = (o) => ({ id: o.id, label: o.label, family: 'Jungle and tropical', height: o.branch ? 0.75 : 0.42, seedling: 0.3, vary: 0.15, noSeedLeaves: true, quality: { potato: 236, normal: 1160 },
+  wood: { bark: 'fibre', a: '#4a5a2a', b: '#7a7a4a' }, leaf: { a: '#224e1e', b: '#689a40', c: '#5a6a2a', gloss: 0.5 }, light: { mix: 0.5, dark: 0.5 }, wind: { sway: 0.6, flutter: 0.4 },
+  axes: [
+    ...(o.branch ? BRANCH : []),
+    { tag: 'crown', ...(o.branch ? { on: 'log', n: 1, t: [0.86, 0.86], el: [1.2, 1.3], at: 0 } : {}), len: 0.02, r0: 0.01, r1: 0.008, segs: 1, tube: false, strength: 0.5, wander: 0, level: o.branch ? 1 : 0 },
+    { tag: 'spike', on: 'crown', n: 1, t: [1, 1], el: [1.3, 1.45], len: [0.5, 0.6], r0: 0.0042, r1: 0.003, segs: 6, sides: 3, minSides: 3, plain: true, strength: 0, sag: [0.32, 0.42], wander: 0.05, level: o.branch ? 2 : 1, keep: true, at: 0.4, full: 0.8 },
+    { tag: 'root', on: 'crown', n: 3, t: [0, 0.4], el: [-0.9, -0.4], len: [0.06, 0.11], r0: 0.003, r1: 0.002, segs: 2, sides: 3, minSides: 3, strength: 0.1, wander: 0.4, level: o.branch ? 2 : 1, wood: { bark: 'fibre', a: '#8a9a86', b: '#c4ccbc' } },
+  ],
+  foliage: [{ type: 'leaves', on: 'crown', n: 5, t: [0, 1], arrange: 'opposite', cells: ['paddle'], size: [0.18, 0.25], aspect: 0.5, el: [0.3, 0.6], droop: 0.3 }],
+  flowers: { flower: o.flower, on: ['spike'], share: 1, from: 0.45 } });
+// A BROMELIAD: a vase of stiff glossy strap leaves arching out from a tight heart, red at their feet; out of the heart a
+// tall star of red bracts (out all year); `branch`: a smaller one in the fork of a mossy branch, its spike pink
+const bromeliadOf = (o) => ({ id: o.id, label: o.label, family: 'Jungle and tropical', height: o.branch ? 0.7 : 0.36, seedling: 0.3, vary: 0.15, noSeedLeaves: true, quality: { potato: 199, normal: 399 },
+  wood: { bark: 'fibre', a: '#4a5a2a', b: '#7a7a4a' }, leaf: { a: '#1e4a1c', b: '#6a9a3a', c: '#6e2a26', gloss: 0.45 }, light: { mix: 0.5, dark: 0.55 }, wind: { sway: 0.3, flutter: 0.2 },
+  axes: [
+    ...(o.branch ? BRANCH : []),
+    { tag: 'crown', ...(o.branch ? { on: 'log', n: 1, t: [0.84, 0.84], el: [1.4, 1.5], at: 0 } : {}), len: 0.06, r0: 0.02, r1: 0.018, segs: 1, tube: false, strength: 0.5, wander: 0, level: o.branch ? 1 : 0 },
+    { tag: 'spike', on: 'crown', n: 1, t: [0.5, 0.5], el: [1.45, 1.57], len: o.branch ? [0.11, 0.13] : [0.15, 0.18], r0: 0.006, r1: 0.005, segs: 2, sides: 4, plain: true, strength: 0.6, wander: 0.02, level: o.branch ? 2 : 1, keep: true, at: 0.55, full: 0.85 },
+  ],
+  foliage: [{ type: 'leaves', on: 'crown', n: o.branch ? 12 : 16, t: [0, 1], cells: ['bromeliad'], size: o.branch ? [0.22, 0.3] : [0.32, 0.42], aspect: 0.36, el: [0.4, 0.85], droop: 0.3, arch: [0.3, 0.5] }],
+  flowers: { flower: o.flower, on: ['spike'], share: 1, from: 0.5 } });
 export const RECIPES = [
   // ---------------------------------------------------------------- broadleaf trees
   { id: 'oak', label: 'English oak', family: 'Broadleaf trees', height: 12.6, from: 'The Golden Line',
@@ -588,6 +648,41 @@ export const RECIPES = [
     axes: [{ tag: 'bloom', n: 3, ring: 0.12, len: 0.02, r0: 0.004, r1: 0.003, segs: 1, sides: 3, plain: true, strength: 1, wander: 0, keep: true, at: 0 }],
     foliage: [{ type: 'pads', n: 16, ring: [0.72, 1.15], size: [0.22, 0.32], y: 0.012, cell: 'lilypad' }],
     flowers: { flower: 'waterLily', on: ['bloom'], share: 1, from: 0.6, clear: false } },          // (clear: false: it opens on the water among its pads, not lifted clear of them)
+  // FLORA JUNGLE, the water plants. LOTUS (pink, and a white variety): see lotusOf
+  lotusOf({ id: 'lotus', label: 'Lotus', flower: 'lotus' }),
+  lotusOf({ id: 'lotusWhite', label: 'Lotus (white)', flower: 'lotusWhite' }),
+  // DUCKWEED: a ragged skin of tiny round green fronds on still water, laid as overlapping patches flat on it (each patch a
+  // picture of hundreds of fronds), thinning to open water at its edge; a young one a few small patches
+  { id: 'duckweed', label: 'Duckweed', family: 'Water and waterside', height: 0.012, floor: { leaves: 0.5 }, quality: { potato: 24, normal: 40 }, seedling: 0.7,          // (seedling 0.7: it spreads more than it grows, and a young patch still floats over its pool's water)
+    vary: 0.15, noSeedLeaves: true, float: { bob: 0.12, wave: 1.2 }, water: { r: 1.7 }, shadow: false,
+    wood: { bark: 'fibre', a: '#4a6a2a', b: '#7a9a46' }, leaf: { a: '#467a20', b: '#9ec04a', c: '#5a6a2a', gloss: 0.25 }, wind: { sway: 0, flutter: 0 }, light: { mix: 0.15, dark: 0.1 },
+    axes: [{ tag: 'crown', len: 0.01, r0: 0.004, r1: 0.003, segs: 1, tube: false, strength: 0.5, wander: 0 }],
+    foliage: [{ type: 'pads', n: 20, ring: [1.25, 1.55], size: [0.85, 1.15], y: 0.008, layer: 0.0003, cell: 'duckweed', thin: true }] },
+  // WATER HYACINTH: a floating rosette of glossy round leaves, each on a stalk swollen into a pale spongy float, and a short
+  // spike of lilac flowers with a yellow eye from its heart; many together make a raft
+  { id: 'waterHyacinth', label: 'Water hyacinth', family: 'Water and waterside', height: 0.42, seedling: 0.3, vary: 0.15, noSeedLeaves: true, float: { bob: 0.2, wave: 1.3 }, water: { r: 0.9 },
+    wood: { bark: 'fibre', a: '#5a7a32', b: '#9ab050' }, leaf: { a: '#2e6222', b: '#88b84a', c: '#5a6a2a', gloss: 0.35 }, wind: { sway: 0.4, flutter: 0.3 }, light: { mix: 0.4, dark: 0.2 },
+    axes: [
+      { tag: 'crown', len: 0.02, r0: 0.01, r1: 0.008, segs: 1, tube: false, strength: 0.5, wander: 0 },
+      { tag: 'spike', on: 'crown', n: 1, t: [1, 1], el: [1.4, 1.55], len: [0.2, 0.26], r0: 0.006, r1: 0.004, segs: 2, sides: 3, minSides: 3, plain: true, strength: 0.5, wander: 0.04, level: 1, keep: true, at: 0.5, full: 0.85 },
+    ],
+    foliage: [{ type: 'leaves', on: 'crown', n: 12, t: [0, 1], cells: ['hyacinthLeaf'], size: [0.2, 0.29], aspect: 0.5, el: [0.5, 1.0], droop: 0.12 }],
+    flowers: { flower: 'waterHyacinth', on: ['spike'], share: 1, from: 0.55 } },
+  // MANGROVE: a small tree standing in the water on arching stilt roots from low on its trunk, a dense rounded crown of
+  // leathery oval leaves, and thin breathing roots poking up out of the water all round it
+  { id: 'mangrove', label: 'Mangrove', family: 'Water and waterside', height: 6, quality: { potato: 640, normal: 2400, gaming: 5600 }, girth: 1.8, youngReach: 0.6, sprout: { col: 3, len: 0.05 }, water: { r: 3.6 },
+    crown: { c: [0, 4.0, 0], r: [3.4, 1.9, 3.4], outer: 0.7 },
+    wood: { bark: 'oak', a: '#4a4038', b: '#8a7a66', keepYoung: true }, leaf: { a: '#2a4e1e', b: '#78983a', c: TWIG, gloss: 0.4 }, light: { mix: 0.45, dark: 0.25 }, wind: { sway: 0.8, flutter: 0.8 },
+    axes: [
+      { tag: 'trunk', len: 2.2, r0: 0.15, r1: 0.11, flare: 1.1, flareH: 0.4, roots: 0, segs: 3, sides: 8, strength: 0.3, wander: 0.08, lean: [0, 0.1] },
+      { tag: 'prop', on: 'trunk', n: 22, t: [0.1, 1], el: [0.0, 0.5], len: [2.6, 4.2], clear: -0.3, rOf: 0.55, r1: 0.05, segs: 4, sides: 5, minSides: 3, wood: { bark: 'smooth', a: '#6a5040', b: '#b8987a' }, pull: 'down', strength: [0.22, 0.38], wander: 0.06, level: 1, keep: true, bare: true, at: 0.3, full: 0.8 },          // (stilt roots arching out and down into the water)
+      { tag: 'leader', on: 'trunk', n: 1, t: 1, lean: [0.1, 0.3], len: 2.2, rOf: 0.7, r1: 0.02, segs: 4, sides: 5, strength: 0.1, wander: 0.3, level: 1, keep: true, at: 0.22 },          // (a seedling first, a leafy stem with a small crown: its spreading branches after)
+      { tag: 'stem', on: 'trunk', n: 5, even: true, t: [0.6, 1], el: [0.2, 0.6], len: [2.6, 3.2], rOf: 0.65, r1: 0.025, segs: 4, sides: 6, strength: 0.08, wander: 0.3, level: 1, keep: true, at: 0.25 },
+      { tag: 'sub', on: ['stem', 'leader'], n: 3, even: true, t: [0.3, 1.0], spread: 0.9, lift: 0.3, len: [1.2, 1.8], rOf: 0.55, r1: 0.01, segs: 3, sides: 4, strength: 0.08, wander: 0.3, level: 2 },
+      { tag: 'twig', on: 'sub', n: 3, even: true, t: [0.25, 1.0], spread: 0.9, lift: 0.15, len: [0.45, 0.8], rOf: 0.6, r1: 0.004, segs: 2, sides: 3, strength: 0.05, wander: 0.25, level: 3 },
+      { tag: 'breath', n: 26, ring: [1.3, 3.0], len: [0.2, 0.4], r0: 0.018, r1: 0.008, segs: 1, sides: 3, minSides: 3, strength: 1, wander: 0.05, lean: [0, 0.15], level: 1, bare: true, at: 0.4, full: 0.9 },          // (breathing roots)
+    ],
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1, s: 0.9 }, { tag: 'sub', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'leader', t: 1, s: 1.1 }, { tag: 'stem', t: 0.55, s: 0.9 }, { tag: 'sub', t: 0.5, s: 0.85, prob: 0.6 }], apart: 0.35, r: [0.55, 0.72], count: 8, byRadius: 0.5, size: 0.72, flat: 0.6, cells: ['fig', 'fig', 'dense'], backing: false }] },
   // DANDELION: a flat rosette of long toothed leaves, hollow pale stalks, each a yellow head, then its clock
   herb({ id: 'dandelion', label: 'Dandelion', height: 0.28, leaf: { a: '#2c561c', b: '#669832', c: '#5a4a2a' }, wood: { bark: 'fibre', a: '#6a7a3a', b: '#aab274' }, stalks: 5, ring: 0.03, out: [0.15, 0.7], stalk: [0.13, 0.27], r0: 0.0026, sag: [0.04, 0.12], cell: 'dandelion', leaves: 15, size: [0.13, 0.23], aspect: 0.3, el: [0.06, 0.42], droop: 0.18, flower: 'dandelion' }),
   // WILD STRAWBERRY: a low tuft of three-part toothed leaves on long stalks, small white flowers on thin stalks among them,
@@ -912,6 +1007,49 @@ export const RECIPES = [
       { type: 'cross', on: 'stalk', t: 0.6, along: true, n: 3, cells: ['banana'], sub: [0, 0, 0.5, 1], w: 1.25, h: 1.2, lean: 0, root: 0, sink: 0, upNormals: 0.3, leaf: { a: '#46681e', b: '#b0c85a', c: '#5a4a2a' } },
       { type: 'cross', on: 'stalk', t: 0.93, along: true, n: 2, cells: ['banana'], sub: [0.5, 0, 1, 1], w: 0.7, h: 0.85, lean: 0, root: 0, sink: 0, upNormals: 0.3, leaf: { a: '#4a0e22', b: '#a8284e', c: '#6a6a3a' } },
     ] },
+  // ---------------------------------------------------------------- FLORA JUNGLE: the jungle plants
+  // MONSTERA: a thick green stem sprawling over the ground, thick stalks rising from it, each holding out one huge glossy
+  // dark heart-shaped leaf cut by slits and holes (a young plant's leaves whole hearts), brown aerial roots hanging down
+  { id: 'monstera', label: 'Monstera', family: 'Jungle and tropical', height: 1.9, seedling: 0.15, vary: 0.15, noSeedLeaves: true, quality: { potato: 300, normal: 620 },
+    wood: { bark: 'flesh', a: '#4a6a2a', b: '#7a8a4a', keepYoung: true }, leaf: { a: '#24501c', b: '#5e9038', c: '#5a6a2a', gloss: 0.6, through: 0.3 }, light: { lump: 0.25, mix: 0.4, dark: 0.6 }, wind: { sway: 0.6, flutter: 0.4 },
+    axes: [
+      { tag: 'stem', n: 3, min: 1, ring: 0.08, el: [0.75, 1.1], len: [0.3, 0.5], youngLen: 0.3, r0: 0.035, r1: 0.028, segs: 4, sides: 6, strength: 0.05, wander: 0.15, level: 1, keep: true, at: 0, flare: 1 },
+      { tag: 'stalk', on: 'stem', n: 4, min: 2, t: [0.15, 1], el: [0.9, 1.35], len: [0.6, 1.0], youngLen: 0.45, r0: 0.014, r1: 0.01, segs: 3, sides: 4, strength: 0.2, sag: [0.12, 0.22], wander: 0.06, level: 1, keep: true, at: 0, full: 0.6 },
+      { tag: 'blade', on: 'stalk', n: 1, t: [1, 1], follow: true, el: [-0.8, -0.25], len: [0.85, 1.1], youngLen: 0.3, tube: false, segs: 5, strength: 0, sag: [0.02, 0.06], wander: 0.02, level: 2, at: 0, full: 0.15 },
+      { tag: 'aerial', on: 'stem', n: 3, t: [0.3, 0.95], el: [-1.45, -1.2], len: [0.25, 0.5], clear: 0.01, r0: 0.006, r1: 0.004, segs: 2, sides: 3, minSides: 3, strength: 0.5, pull: 'down', wander: 0.1, level: 2, bare: true, at: 0.5, wood: { bark: 'fibre', a: '#4a3a26', b: '#8a7454' } },
+    ],
+    foliage: [{ type: 'frond', on: 'blade', cell: 'monstera', youngCell: 'monsteraYoung', adultAt: 0.5, youngShare: 0.15, width: [0.88, 1.0], fold: 0.08, roll: 0.2 }] },
+  // BROMELIAD (a red guzmania), and a smaller pink one on a branch: see bromeliadOf
+  bromeliadOf({ id: 'bromeliad', label: 'Bromeliad', flower: 'bromeliad' }),
+  bromeliadOf({ id: 'bromeliadBranch', label: 'Bromeliad (on a branch)', flower: 'bromeliadPink', branch: true }),
+  // HELICONIA (lobster claw), hanging and standing: see heliconiaOf
+  heliconiaOf({ id: 'heliconia', label: 'Heliconia (hanging)', hang: true }),
+  heliconiaOf({ id: 'heliconiaUp', label: 'Heliconia (upright)', hang: false }),
+  // MOTH ORCHID, white and pink, and the white one on a branch: see orchidOf
+  orchidOf({ id: 'orchid', label: 'Orchid', flower: 'orchid' }),
+  orchidOf({ id: 'orchidPink', label: 'Orchid (pink)', flower: 'orchidPink' }),
+  orchidOf({ id: 'orchidBranch', label: 'Orchid (on a branch)', flower: 'orchid', branch: true }),
+  // ELEPHANT EAR (taro): tall stalks from one crown, as tall as a person, each hanging a huge matte arrow-shaped leaf point
+  // down from its top, the stalk joined near the notch; pale veins
+  { id: 'elephantEar', label: 'Elephant ear', family: 'Jungle and tropical', height: 1.9, seedling: 0.15, vary: 0.15, noSeedLeaves: true, quality: { potato: 300, normal: 620 },
+    wood: { bark: 'flesh', a: '#5a7a3a', b: '#8a9a5a', keepYoung: true }, leaf: { a: '#305c26', b: '#86b058', c: '#6a6a3a', gloss: 0, through: 0.35 }, light: { lump: 0.2, mix: 0.45, dark: 0.55 }, wind: { sway: 0.8, flutter: 0.5 },
+    axes: [
+      { tag: 'crown', len: 0.05, r0: 0.05, r1: 0.04, segs: 1, tube: false, strength: 0.5, wander: 0 },
+      { tag: 'stalk', n: 8, min: 2, ring: 0.16, out: [0.3, 0.8], len: [1.05, 1.7], youngLen: 0.3, r0: 0.022, r1: 0.011, segs: 4, sides: 4, strength: 0.25, sag: [0.04, 0.1], wander: 0.05, level: 1, keep: true, at: 0, full: 0.7 },
+      { tag: 'blade', on: 'stalk', n: 1, t: [1, 1], follow: true, el: [-0.8, -0.45], len: [0.8, 1.05], youngLen: 0.4, tube: false, segs: 5, strength: 0, sag: [0.04, 0.08], wander: 0.02, level: 2, at: 0, full: 0.15 },
+    ],
+    foliage: [{ type: 'frond', on: 'blade', cell: 'elephantEar', width: [0.74, 0.84], youngWide: 0.6, fold: 0.14, roll: 0.18 }] },
+  // BIRD OF PARADISE: a stiff upright fan of grey-green paddle leaves on long stalks, in one plane; crane-head flowers on
+  // stalks of their own as tall as the leaves, an orange crest and a blue arrow out of a green-and-purple beak (all year)
+  { id: 'birdOfParadise', label: 'Bird of paradise', family: 'Jungle and tropical', height: 1.5, seedling: 0.15, vary: 0.15, noSeedLeaves: true, quality: { potato: 290, normal: 620 },
+    wood: { bark: 'flesh', a: '#4e6a44', b: '#8a9a7a', keepYoung: true }, leaf: { a: '#2a4e30', b: '#7a9e78', c: '#6a6a3a', gloss: 0.25 }, light: { lump: 0.2, mix: 0.45, dark: 0.5 }, wind: { sway: 0.5, flutter: 0.3 },
+    axes: [
+      { tag: 'stalk', n: 9, min: 3, ring: 0.08, arrange: 'ranks', el: [0.85, 1.45], len: [0.45, 1.0], youngLen: 0.35, r0: 0.012, r1: 0.008, segs: 3, sides: 5, strength: 0.6, sag: [0.02, 0.1], wander: 0.03, level: 1, keep: true, at: 0, full: 0.7 },
+      { tag: 'blade', on: 'stalk', n: 1, t: [1, 1], follow: true, el: [0.55, 1.25], len: [0.45, 0.65], youngLen: 0.5, tube: false, segs: 3, strength: 0.2, sag: [0.02, 0.05], wander: 0.02, level: 2, at: 0, full: 0.15 },
+      { tag: 'scape', n: 3, ring: 0.06, arrange: 'ranks', el: [1.2, 1.45], len: [1.15, 1.4], r0: 0.009, r1: 0.007, segs: 3, sides: 5, strength: 0.6, wander: 0.03, level: 1, keep: true, at: 0.5, full: 0.9 },
+    ],
+    foliage: [{ type: 'frond', on: 'blade', cell: 'paddle', width: [0.24, 0.3], youngWide: 0.5, fold: 0.22, roll: 0.12 }],
+    flowers: { flower: 'birdOfParadise', on: ['scape'], share: 1, from: 0.5 } },
   // TUMBLEWEED (Russian thistle): a round airy ball of thin wiry stems branching from one short root stem, set with tiny
   // spiny leaves; green in summer, dry straw-tan in autumn when it breaks off and rolls (the loose one, below)
   { id: 'tumbleweed', label: 'Tumbleweed', family: 'Desert', height: 0.75, quality: { potato: 550, normal: 1350, gaming: 3200 }, seedling: 0.1, vary: 0.15, noSeedLeaves: true,
