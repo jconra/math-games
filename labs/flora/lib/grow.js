@@ -19,9 +19,10 @@
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
 import { hash, stream } from './rng.js?v=36';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=36';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=36';
 import { skyField } from './light.js?v=36';
 import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=36';
+import { nearest as supNearest, onto as supOnto } from './support.js?v=36';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -132,6 +133,66 @@ function limb(R, start, dir, length, r0, r1, { segs = 4, pull = UP, strength = 0
   return { pts, rad };
 }
 
+// ------------------------------------------------------------------ on a support (FLORA VINES)
+// where a vine's k-th of n stems from the ground starts: spread along a wall's foot, or round a post's or trunk's foot on
+// the vine's side (`arc`: how far round, radians each way; `footSpread`: metres each way along a wall)
+function footOn(SUP, k, n, R, rule) {
+  const F = SUP.feet[k % SUP.feet.length], f = n > 1 ? (k + 0.5) / n * 2 - 1 : 0, j = R.range(-0.4, 0.4) / Math.max(1, n);
+  if (F.round) { const a0 = Math.atan2(F.n[2], F.n[0]), a = a0 + (f + j) * (rule.arc ?? 1.1); return [F.round.c[0] + Math.cos(a) * F.round.r, 0, F.round.c[2] + Math.sin(a) * F.round.r]; }
+  const sp = F.spread || [0, 0]; return [F.p[0] + (f + j) * (rule.footSpread ?? sp[0]), F.p[1], F.p[2] + (f + j) * sp[1]];
+}
+const guideFor = (SUP, rule, k) => { const G = SUP.guides[rule.guide]; if (!G || !G.length) throw new Error('Flora: a ' + SUP.kind + ' has no "' + rule.guide + '" line to grow along'); return G[(k + (rule.guideFrom ?? 0)) % G.length]; };
+// a stem along a guide line: from where it starts on it (the nearest point to `from`, or its start), `length` along it;
+// `twine` { r, turns (a metre), phase }: wound round the line, `r` out from it (round a post or a wire: its radius and the
+// stem's own; several stems a phase apart make a rope); `wander` metres of slow sway off the line; on a face, laid back onto
+// it (`cling`). Each stem keeps which points of the line are held (`held`, a rope over a limb) as shares of its own length.
+function followGuide(R, G, from, length, r0, r1, rule, k, n, SUP) {
+  const gp = G.pts, cum = [0]; for (let i = 1; i < gp.length; i++) cum.push(cum[i - 1] + len(sub(gp[i], gp[i - 1])));
+  const total = cum[cum.length - 1], at = (s) => { s = clamp(s, 0, total); let i = 0; while (i < gp.length - 2 && cum[i + 1] < s) i++; const f = (s - cum[i]) / ((cum[i + 1] - cum[i]) || 1); return [lerp3(gp[i], gp[i + 1], clamp(f, 0, 1)), norm(sub(gp[i + 1], gp[i]))]; };
+  let s0 = 0; if (from) { let bd = Infinity; for (let i = 0; i + 1 < gp.length; i++) { const ab = sub(gp[i + 1], gp[i]), f = clamp(dot(sub(from, gp[i]), ab) / (dot(ab, ab) || 1), 0, 1), d = len(sub(from, mad(gp[i], ab, f))); if (d < bd) { bd = d; s0 = cum[i] + f * (cum[i + 1] - cum[i]); } } }
+  const segs = rule.segs ?? 8, L = Math.max(1e-3, Math.min(length, total - s0)), tw = rule.twine || {}, ph = (tw.phase ?? 0) + (k / Math.max(1, n)) * TAU + R.range(-0.4, 0.4) * (tw.jitter ?? 1), turns = tw.turns ?? 0, wd = rule.wander ?? 0;
+  const wf = [R.range(1.2, 2.6), R.range(1.2, 2.6), R.range(0, TAU), R.range(0, TAU)], pts = [], rad = [];
+  for (let i = 0; i <= segs; i++) {
+    const s = s0 + L * i / segs, [c, d] = at(s), r = lerp(r0, r1, i / segs), u = sideOf(d), v = cross(d, u), ring = G.r > 0 ? G.r + r : (tw.r ?? 0), a = ph + TAU * turns * (s - s0), fade = from && i === 0 ? 0 : Math.min(1, (s - s0) / 0.25 + (from ? 0 : 1));
+    let q = add(c, add(mul(u, Math.cos(a) * ring), mul(v, Math.sin(a) * ring)));
+    if (wd && !(G.r > 0)) q = add(q, mul(add(mul(u, Math.sin(s * wf[0] + wf[2])), mul(v, Math.sin(s * wf[1] + wf[3]) * 0.5)), wd * fade));
+    if (i === 0 && from) q = from.slice();
+    else if (rule.cling && !(G.r > 0)) q = supOnto(SUP, q, r).p;
+    pts.push(q); rad.push(r);
+  }
+  const held = (G.held || []).map((j) => (cum[j] - s0) / L).filter((u) => u > 0.02 && u < 0.98);
+  return { pts, rad, held: from ? held : [0, ...held] };
+}
+// a stem creeping over the support: each step as a limb's, then laid back onto the surface its own radius out, so it bends
+// round a post, up a wall and over its top (pull 'out': away from the middle, as stems sprawl over a heap)
+function creep(R, start, dir, length, r0, r1, o, rule, SUP) {
+  const o0 = supOnto(SUP, start, r0); let p = o0.p, d = norm(dir), nPrev = o0.n; const pts = [p], rad = [r0], step = length / o.segs;
+  for (let i = 1; i <= o.segs; i++) {
+    const f = i / o.segs, r = lerp(r0, r1, f), pull = rule.pull === 'out' ? norm([p[0] + 1e-4, 0, p[2]]) : o.pull;
+    d = norm(add(add(d, mul(pull, o.strength)), mul(unit(R), o.wander)));
+    const o2 = supOnto(SUP, mad(p, d, step), r), q = o2.p, m = sub(q, p), l = len(m);
+    if (rule.stayOn !== false && i > 1 && nPrev && dot(nPrev, o2.n) < 0.62) break;          // (an edge: the wall's top, a fork: it stops there rather than cut the corner)
+    nPrev = o2.n;
+    if (l > 1e-6) d = norm(m);
+    p = q; pts.push(p); rad.push(r);
+  }
+  if (pts.length < 2) { pts.push(mad(p, d, step * 0.3)); rad.push(r1); }
+  return { pts, rad };
+}
+// does a stem pass through the support's drawn parts (deeper than half its own thickness)?
+function cutsSupport(SUP, pts, rad) {
+  for (let i = 0; i < pts.length; i++) { const h = supNearest(SUP, pts[i], true); if (h.d < -0.5 * rad[i]) return true; if (i + 1 < pts.length) { const m = lerp3(pts[i], pts[i + 1], 0.5), hm = supNearest(SUP, m, true); if (hm.d < -0.5 * (rad[i] + rad[i + 1]) * 0.5) return true; } }
+  return false;
+}
+function dodge(SUP, L, P, t) {
+  if (!cutsSupport(SUP, L.pts, L.rad)) return { L, t };
+  for (const dt of [0.03, -0.03, 0.06, -0.06, 0.1, -0.1, 0.15, -0.15]) {
+    const t2 = clamp(t + dt, 0, 1), mv = sub(pointOn(P, t2), pointOn(P, t)), pts = L.pts.map((p) => add(p, mv));
+    if (!cutsSupport(SUP, pts, L.rad)) return { L: { ...L, pts }, t: t2 };
+  }
+  return null;
+}
+
 // ------------------------------------------------------------------ the wind's chain (FLORA 7)
 // Every plant moves as one connected thing. Each stem, branch and twig bends about where it leaves its parent, and
 // everything it carries (its own branches, twigs, leaf clumps, flowers) moves with it, adding its own smaller bend on
@@ -155,7 +216,7 @@ function bendAt(N, q, s) {
   if (!N) return NOBEND;
   if (!N.k && !N.amp) return N.C;
   if (N.hang) {          // a hanging strand (WILLOW): it swings as a chain hung from its top, the tip most, and the swing runs down it as a ripple
-    const u = s != null ? clamp(s, 0, 1.4) : clamp(len(sub(q, N.p)) / N.len, 0, 1.4), f = N.len * Math.pow(u, N.pow), C = N.C, o = N.amp * f, a = N.a - N.lag * u, oc = o * Math.cos(a), os = o * Math.sin(a), d = N.d;
+    const u = s != null ? clamp(s, 0, 1.4) : clamp(len(sub(q, N.p)) / N.len, 0, 1.4), f = N.held ? N.len * heldSwing(N.held, u) : N.len * Math.pow(u, N.pow), C = N.C, o = N.amp * f, a = N.a - N.lag * u, oc = o * Math.cos(a), os = o * Math.sin(a), d = N.d;
     return [C[0] + N.k * f, C[1] + d[0] * oc, C[2] + d[1] * oc, C[3] + d[2] * oc, C[4] + d[0] * os, C[5] + d[1] * os, C[6] + d[2] * os];
   }
   const u = s != null ? clamp(s, 0, 1.4) : clamp(len(sub(q, N.p)) / N.len, 0, 1.4), f = N.len * u * u, C = N.C, o = N.amp * f, oc = o * N.c, os = o * N.s, d = N.d;
@@ -165,6 +226,9 @@ function bendAt(N, q, s) {
 // with stiffness k (0: it only rides on its parent), and sways a little of its own, across `along`, at its own phase
 // (a stem is drawn as straight pieces between its rings, and in the wind each piece stays straight: a part that sits
 // between two rings takes the share of the two rings' moves that the drawn wood there has, so it stays on it)
+// (FLORA VINES: a rope held at points along it, a liana over two limbs: still where it is held and at its foot, swinging
+// most half way between, and its free end as a strand hung from the last hold)
+function heldSwing(H, u) { let d = u; for (const h of H) d = Math.min(d, Math.abs(u - h)); const last = H.length ? H[H.length - 1] : 0, free = u > last ? Math.pow((u - last) / Math.max(0.05, 1 - last), 1.25) * 0.6 : 0; return Math.max(0.35 * Math.sin(Math.min(1, d * 4) * Math.PI / 2), free); }
 function hostBend(N, q, s) {
   const R = N.rings; if (!R || s == null || R.length < 2) return bendAt(N, q, s);
   if (N.hang && s > R[R.length - 1] + 1e-6) return bendAt(N, q, s);          // (a hanging strand drawn as wood only near its top: below that its leaves follow the strand itself)
@@ -204,7 +268,7 @@ function axisNode(sk, A) {
     // far as a stem of its thickness would, across the way its twig sends it (neighbours on one twig together), and the
     // swing reaches its tip `lag` (radians) after its top)
     const B = A.bn, a = A.phase * TAU;
-    B.hang = true; B.pow = A.rule.leanPow ?? 1.25; B.lag = A.rule.lag ?? 2.2; B.a = a; B.amp = k * BEND.own * (A.rule.swing ?? 2); B.d = [Math.cos(a), 0, Math.sin(a)];
+    B.hang = true; if (A.held) B.held = A.held; B.pow = A.rule.leanPow ?? 1.25; B.lag = A.rule.lag ?? 2.2; B.a = a; B.amp = k * BEND.own * (A.rule.swing ?? 2); B.d = [Math.cos(a), 0, Math.sin(a)];
   }
   return A.bn;
 }
@@ -304,6 +368,7 @@ function wideOf(P, dir, az, rule, R) {
   return norm(add(mul(w, c), mul(cross(dir, w), s)));
 }
 function growAxes(recipe, seed, g) {
+  const SUP = recipe.support || null;          // (FLORA VINES: what a vine grows on, lib/support.js)
   const tags = new Map(), all = [], rel = sizeShare(recipe, g), thick = Math.pow(rel, girthOf(recipe) - 1), rMin = 0.0009 / rel, reach = reachOf(recipe, g);
   (recipe.axes || []).forEach((rule, ri) => {
     const level = rule.level ?? (rule.on ? 1 : 0), from = recipe.flowers ? recipe.flowers.from ?? 0.6 : 0, share = bareStalk(recipe, rule.tag) && g < 1 ? Math.min(present(rule, level, g), smooth(from, from + 0.12, g)) : present(rule, level, g), out = [];
@@ -323,9 +388,10 @@ function growAxes(recipe, seed, g) {
         // where on the parent
         let t = 1, start = [0, 0, 0], pdir = UP;
         if (P) {
-          const tr = rule.t ?? [1, 1], t0 = Array.isArray(tr) ? tr[0] : tr, t1 = Array.isArray(tr) ? tr[1] : tr;
+          const tr = rule.t === 'guide' ? [1, 1] : rule.t ?? [1, 1], t0 = Array.isArray(tr) ? tr[0] : tr, t1 = Array.isArray(tr) ? tr[1] : tr;
           const lo = lerp(t0 * (rule.young ?? 1), t0, g);          // (a young plant's crown starts lower)
           t = rule.per ? lerp(lo, t1, (w + 0.5) / groups) + R.range(-1, 1) * (rule.tJitter ?? 0.5) * (t1 - lo) / groups : lerp(lo, t1, f);
+          if (rule.t === 'guide' && SUP && rule.guide) t = paramOn(P, guideFor(SUP, rule, k).pts[0]).t;          // (t 'guide': where its guide line starts, a rope's dropped stem: FLORA VINES)
           t = clamp(t, 0, 1); start = pointOn(P, t); pdir = dirOn(P, t);
         } else if (rule.row) {          // (row: stems from the ground along a line, a hedge's planting, `row` metres each side of the middle: FLORA SHRUBS)
           start = [lerp(-rule.row, rule.row, (k + 0.5) / n) + R.range(-0.4, 0.4) * rule.row / n, 0, R.range(-1, 1) * (rule.rowDeep ?? 0.05)];
@@ -333,6 +399,7 @@ function growAxes(recipe, seed, g) {
           const az = a0 + k * GOLDEN, d = rng(rule.ring, R) * Math.sqrt((k + 0.5) / n);
           start = [Math.cos(az) * d, 0, Math.sin(az) * d];
         }
+        if (SUP && !P && (rule.climb || rule.guide)) start = footOn(SUP, k, n, R, rule);          // (FLORA VINES: a vine's stems start at its support's foot)
         // which way it heads
         let az;
         if (rule.arrange === 'whorl') az = turns[w] + i / per * TAU + R.range(-1, 1) * (rule.azJitter ?? 0.35);
@@ -358,6 +425,7 @@ function growAxes(recipe, seed, g) {
         if (P && rule.plane && P.wide) { const fn = norm(cross(P.wide, dirOn(P, t))); dir = norm(mad(dir, fn, -dot(dir, fn) * rule.plane)); }
         if (P && rule.surface) start = mad(start, norm([dir[0], 0, dir[2]]), radiusOn(P, t) * rule.surface);
         if (!P && rule.out) { const o = norm([start[0], 0, start[2]]); dir = norm(add(dir, mul(o, rng(rule.out, R)))); }
+        if (SUP && rule.away) dir = norm(mad(dir, supNearest(SUP, start).n, rule.away));          // (away: a stem hanging from a vine on a wall set off from it first: FLORA VINES)
         let length = rng(rule.len ?? 1, R) * cg * lerp(rule.youngLen ?? 1, 1, g);          // (youngLen: a trunk that is short on a young plant, as a palm's is)
         if (rule.lenRamp) length *= lerp(rule.lenRamp[0], rule.lenRamp[1], Math.pow(f, rule.lenRamp[2] ?? 1));
         if (rule.lenOf && P) length *= P.span;          // (lengths given as shares of the parent's own length)
@@ -369,7 +437,13 @@ function growAxes(recipe, seed, g) {
         const own = !(rule.rOf != null && P), rRaw = own ? rng(rule.r0 ?? 0.05, R) : radiusOn(P, t) * rng(rule.rOf, R);
         const r0 = !own ? rRaw : thick >= 1 ? rRaw * thick : Math.min(rRaw, Math.max(rRaw * thick, rMin)), r1 = rule.r1 != null ? (thick === 1 ? rule.r1 : Math.max(rule.r1 * thick, Math.min(rule.r1, rMin * 0.6))) : r0 * 0.3;
         const pull = rule.pull === 'down' ? [0, -1, 0] : rule.pull === 'out' ? norm([dir[0], 0, dir[2]]) : rule.pull || UP;
-        const L = limb(R, start, dir, length, r0 * (0.4 + 0.6 * cg), r1 * (0.4 + 0.6 * cg), { segs: rule.segs ?? 4, pull, strength: rng(rule.strength ?? 0.18, R), wander: rule.wander ?? 0.14, bulge: rule.bulge ?? 0, sag: rng(rule.sag ?? 0, R), elbow: rule.elbow ?? 0, sagPow: rule.sagPow });
+        const lo = { segs: rule.segs ?? 4, pull, strength: rng(rule.strength ?? 0.18, R), wander: rule.wander ?? 0.14, bulge: rule.bulge ?? 0, sag: rng(rule.sag ?? 0, R), elbow: rule.elbow ?? 0, sagPow: rule.sagPow }, yr = lerp(rule.youngR ?? 1, 1, g), ra = r0 * (0.4 + 0.6 * cg) * yr, rb = r1 * (0.4 + 0.6 * cg) * yr;          // (youngR: a vine's stems thinner when young, its size never changing: FLORA VINES)
+        // (FLORA VINES: on a support, a stem follows one of its guide lines (`guide`: up a post, along a wire, over a
+        // pergola, a rope's path), or creeps over its surface (`climb` from the ground, `cling` from a stem), each step laid
+        // back onto it, so it touches the support all the way and never floats off it or cuts into it)
+        let L = SUP && rule.guide ? followGuide(R, guideFor(SUP, rule, k), P ? start : null, length, ra, rb, rule, k, n, SUP) : SUP && (rule.climb || rule.cling) ? creep(R, start, dir, length, ra, rb, lo, rule, SUP) : limb(R, start, dir, length, ra, rb, lo);
+        if (SUP && rule.dodge && P) { const fix = dodge(SUP, L, P, t); if (!fix) continue; L = fix.L; t = fix.t; }
+        else if (SUP && rule.dodge && cutsSupport(SUP, L.pts, L.rad)) continue;          // (a runner from the vine's foot that would go into the support is left out)          // (dodge: a stem hanging from the vine, a raceme, a bunch, moved along its parent until it hangs clear of the support, or left out)
         if (rule.outline) { const rr = r0 * (0.4 + 0.6 * cg); L.rad = L.rad.map((_, i) => rr * profileAt(rule.outline, i / (L.rad.length - 1))); }
         if (rule.ground) for (let i = 0; i < L.pts.length; i++) L.pts[i][1] = Math.max(L.pts[i][1], L.rad[i] ?? 0);          // (FLORA GROUND: a runner on the ground wanders over it, never into it)          // (FLORA DESERT: a stem's own outline from foot to tip, as shares of r0: a pad's oval)
         const ax = { ...L, span: length, lenK: lerp(rule.youngLen ?? 1, 1, g), level, tag: rule.tag, rule, id: (hash(ri, P ? P.id : 0, k) & 0x3fffffff) + 1, order, cg, parent: P, t, f, az, phase: hangPhase(rule, P, R(), R), R };     // (its id comes from where it grows, so it is the same limb at every growth)
@@ -672,10 +746,17 @@ function growFoliage(recipe, seed, g, ax) {
           const f = (k + 0.5) / n, t = lerp(rule.t[0], rule.t[1], f), gi = k % fans, m = Math.floor(k / fans), per = Math.ceil(n / fans), fa = a0 + gi * TAU / fans + (gi ? R.range(-0.5, 0.5) : 0), az = fan ? fa + (m % 2) * Math.PI + R.range(-0.08, 0.08) : rule.arrange === 'opposite' ? a0 + Math.floor(k / 2) * 1.9 + (k % 2) * Math.PI : a0 + k * GOLDEN;
           const mid = fan ? 1 - Math.min(1, m / Math.max(1, per - 1)) : 0, el = fan ? lerp(rule.el[0], rule.el[1], Math.min(1, mid * 1.2 + R.range(-0.1, 0.1))) : rng(rule.el ?? [0.2, 0.6], R), d = dirOn(A, t), s = sideOf(d), b = cross(d, s);
           let out = norm(add(mul(s, Math.cos(az)), mul(b, Math.sin(az)))); if (rule.rise) out = norm(add(out, [0, rule.rise, 0]));          // (rise: leaves along a runner on the ground turned up off it, never down into the soil: FLORA GROUND)
-          const dir = norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el))));
+          let dir = norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el)))), N0 = null;
+          // (FLORA VINES, face 'out': a leaf of a vine on a support stands out from it on its stalk, `el` off its surface, and
+          // hangs down along it, turned up to `fan` radians either way, its face looking out of the support: ivy's shingles
+          // on a wall, round a trunk; on a flat top, it lies looking up)
+          if (rule.face === 'out' && recipe.support && !recipe.support.hanging) {
+            const h = supNearest(recipe.support, pointOn(A, t)), n = h.n, dn = sub([0, -1, 0], mul(n, -n[1])), dl = len(dn), down = dl > 0.2 ? mul(dn, 1 / dl) : norm(sub(d, mul(n, dot(d, n)))), sd = cross(n, down), spin = R.range(-1, 1) * (rule.fan ?? 0.9) + (rule.tilt ?? 0);
+            const along = add(mul(down, Math.cos(spin)), mul(sd, Math.sin(spin))); dir = norm(add(mul(n, Math.sin(el)), mul(along, Math.cos(el)))); N0 = n; out = n;
+          }
           const size = rng(rule.size, R) * (rule.sizeRamp ? lerp(rule.sizeRamp[0], rule.sizeRamp[1], f) : 1) * (0.5 + 0.5 * A.cg) * (fan ? lerp(0.6, 1, mid) : 1);
           const foot = fan ? mad(pointOn(A, t), [Math.cos(fa), 0, Math.sin(fa)], fans > 1 ? Math.min(rule.spread ?? 0.05, radiusOn(A, t) * 0.8) : 0) : mad(pointOn(A, t), out, radiusOn(A, t) * 0.8);
-          F.leaves.push({ p: foot, dir, w: size * (rule.aspect ?? 0.9), l: size, cell: R.pick(rule.cells), droop: rng(rule.droop ?? 0.3, R), order: R(), phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], sub: rule.sub, leaf: rule.leaf, twist: fan ? Math.PI / 2 + R.range(-0.15, 0.15) : R.range(-0.3, 0.3), ax: A, t, ...(rule.arch ? { arch: rng(rule.arch, R) } : {}) });          // (arch: FLORA GROUND FIX, leafAt)
+          F.leaves.push({ p: foot, dir, w: size * (rule.aspect ?? 0.9), l: size, cell: R.pick(rule.cells), droop: rng(rule.droop ?? 0.3, R), order: R(), phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], sub: rule.sub, leaf: rule.leaf, twist: fan ? Math.PI / 2 + R.range(-0.15, 0.15) : R.range(-0.3, 0.3), ax: A, t, ...(rule.arch ? { arch: rng(rule.arch, R) } : {}), ...(N0 ? { N0, twist: R.range(-0.2, 0.2) } : {}) });          // (arch: FLORA GROUND FIX, leafAt)
         }
       }
     } else if (rule.type === 'pads') {        // leaves lying flat on the water round the plant's middle, each from its own stalk under the water (a water lily's; FLORA NEW 1)
@@ -1049,7 +1130,8 @@ function emitLeaf(geo, lf, bent, uv, leaf) {
   if (lf.ax && !lf.pad) { const q = moved(geo, lf.p, lf.ax, lf.t); if (q !== lf.p) lf = { ...lf, p: q }; }          // (on its stem as drawn: FLORA JOINS)
   const rect = subRect(uv[lf.cell], lf.sub), [A, B, C] = tones(lf.leaf || leaf, lf.col), d = lf.dir;
   let S = sideOf(d); let N = norm(cross(S, d)); if (N[1] < 0) { N = mul(N, -1); S = mul(S, -1); }
-  const ct = Math.cos(lf.twist), st = Math.sin(lf.twist); S = add(mul(S, ct), mul(N, st)); N = norm(cross(S, d)); if (N[1] < 0) N = mul(N, -1);
+  if (lf.N0) { const c = cross(d, lf.N0); S = len(c) > 1e-4 ? norm(c) : sideOf(d); N = norm(cross(S, d)); if (dot(N, lf.N0) < 0) { N = mul(N, -1); S = mul(S, -1); } }          // (FLORA VINES: a leaf facing out of its support)
+  const ct = Math.cos(lf.twist), st = Math.sin(lf.twist); S = add(mul(S, ct), mul(N, st)); N = norm(cross(S, d)); if (lf.N0 ? dot(N, lf.N0) < 0 : N[1] < 0) N = mul(N, -1);
   const steps = lf.arch ? (bent ? 4 : 2) : bent ? 2 : 1, rows = [], sg = lf.arch && dot(cross(S, d), N) < 0 ? -1 : 1;          // (an arching blade in two pieces at the least, so it always curls over)
   if (geo.joins && lf.ax) geo.joins.push({ kind: 'leaf', host: { ax: lf.ax, t: lf.t }, foot: lf.p, leaf: { ...lf, S, steps } });
   if (!geo.counting && !geo.noBend) { geo.bend = partLink(geo.sk, lf.ax ? { ax: lf.ax, t: lf.t } : null, lf.p, lf.l, BEND.leaf, d, lf.phase); geo.card = lf.p; geo.face = [0, 0, 0]; }          // (in the wind: on its stem where it grows, bending a little on its stalk, fluttering about it)
@@ -1806,6 +1888,9 @@ function skeleton(recipe, seed, growth, bloom) {
 //   -> { clumps, floating (clumps with no wood within reach), bareTips (limb or twig ends with no clump), twigs (added to reach clumps) }
 // where a plant's flower heads are, in metres (for rigs that frame one head close): [{ p, d, size, stage }]
 export function headsOf(recipe, seed = 1, bloom) { const sk = skeleton(recipe, seed, 1, bloom); return sk.F.blooms.map((b) => ({ p: mul(b.p, sk.size), d: b.d, size: b.size * sk.size, stage: b.stage })); }
+// A plant's wood as grown, in metres: each stem's line and thickness along it ({ tag, level, pts, rad, flare }), so a vine
+// can be handed the trunk and limbs of a library tree to climb or hang from (support.js treeSupport, perch: FLORA VINES)
+export function woodOf(recipe, opts = {}) { const sk = skeleton(recipe, opts.seed ?? 1, opts.growth ?? 1, opts.bloom), S = sk.size; return sk.ax.all.filter((A) => A.rule.tube !== false).map((A) => ({ tag: A.tag, level: A.level, pts: A.pts.map((p) => mul(p, S)), rad: A.rad.map((r) => r * S), flare: !A.parent ? (A.rule.flare ?? (A.level === 0 ? 1.7 : 1.25)) : 1, flareH: (A.rule.flareH ?? 3.6) * A.rad[0] * S })); }
 export function crownCheck(recipe, seed = 1) {
   const sk = skeleton(recipe, seed, 1), tubes = sk.ax.all.filter((A) => A.rule.tube !== false), cs = sk.F.centres.filter((c) => !c.blossom);          // (the leaf masses; blossom lumps are the flower socket's)
   let floating = 0, bareTips = 0;
@@ -1997,12 +2082,32 @@ export function joinCheck(recipe, opts = {}) {
       if (deep > 0) through.push({ what: 'fruit', tag: J.kind, by, depth: +(deep * S).toFixed(4) });
     }
   }
+  // ON THE SUPPORT (FLORA VINES): a vine's stems that lie on its support touch it all the way (none floating off a wall,
+  // none cutting through a post); nothing it carries (a hanging stem, a leaf, a flower head, a bunch) passes into it.
+  // Thin wires and strings are left out: a bunch hangs through a vineyard's wire, as real ones do.
+  const support = [], SUP = recipe.support;
+  if (SUP) {
+    const solid = { ...SUP, parts: SUP.parts.filter((P) => !P.ghost && !(P.r != null && P.r < 0.01)) };
+    for (const w of wood) {
+      const ru = w.A.rule || {}; if (!ru.climb && !ru.cling && !ru.guide && !ru.dodge) continue;
+      const lies = (ru.climb || ru.cling || (ru.guide && !SUP.hanging)) && !ru.free;
+      for (let i = 0; i < w.pts.length; i++) for (const p of i + 1 < w.pts.length ? [w.pts[i], lerp3(w.pts[i], w.pts[i + 1], 0.5)] : [w.pts[i]]) {
+        const r = w.rad[Math.min(i, w.rad.length - 1)], h = supNearest(solid, p);
+        if (h.d * S < -(0.5 * r * S + JOIN_TOL.abs)) support.push({ what: 'cuts', tag: w.A.tag, mm: +(-h.d * S * 1000).toFixed(1) });
+        if (lies) { const off = (supNearest(SUP, p).d - r) * S; if (off > JOIN_TOL.abs + JOIN_TOL.rel * r * S) support.push({ what: 'floats', tag: w.A.tag, mm: +(off * 1000).toFixed(1) }); }
+      }
+    }
+    for (const J of geo.joins) {
+      if (J.leaf) { const lf = J.leaf; for (let i = 1; i <= lf.steps; i++) { const h = supNearest(solid, leafAt(lf, i / lf.steps)); if (h.d * S < -0.004) { support.push({ what: 'leaf in', tag: J.host.ax.tag, mm: +(-h.d * S * 1000).toFixed(1) }); break; } } }
+      if (J.head) { const h = supNearest(solid, J.head.p); if (h.d < -J.head.size * 0.3) support.push({ what: 'head in', tag: J.tag || '', mm: +(-h.d * S * 1000).toFixed(1) }); }
+    }
+  }
   // a stem drawn that carries flower heads, none of them drawn: a cut stalk
   const hosts = new Set(sk.F.blooms.map((b) => b.hostAx).filter(Boolean)), shown = new Set(geo.joins.filter((J) => J.head && J.head.stem).map((J) => J.head.stem));
   const bareStalks = [...hosts].filter((A) => byAx.has(A) && !shown.has(A) && (!(isWoody(recipe) || (recipe.map && recipe.map.stems)) || bareStalk(recipe, A.tag)) &&          /* (a woody twig ending without its flower is a twig, as one out of flower is; so is a cactus's or an ocotillo's stem: FLORA DESERT) */ !(geo.cutTo && geo.cutTo.has(A)) && !(recipe.foliage || []).some((f) => f.type === 'face' || f.type === 'flower')).length;
   gaps.sort((a, b) => b.gap - a.gap);
   const real = gaps.filter((g) => !g.laid);
-  return { detail, map: !!asMap, parts: gaps.length, gaps: real.slice(0, 8), over, viaMasses: gaps.filter((g) => g.viaMasses).length, overAll: Object.values(over).reduce((a, b) => a + b, 0), worst: real[0] || null, through, bareStalks, laid: gaps.filter((g) => g.laid).length, triangles: geo.tris };
+  return { detail, map: !!asMap, parts: gaps.length, gaps: real.slice(0, 8), support, over, viaMasses: gaps.filter((g) => g.viaMasses).length, overAll: Object.values(over).reduce((a, b) => a + b, 0), worst: real[0] || null, through, bareStalks, laid: gaps.filter((g) => g.laid).length, triangles: geo.tris };
 }
 // (the drawn stem's radius nearest a point)
 function radiusAt(w, q) { let best = Infinity, r = 0; for (let i = 0; i + 1 < w.pts.length; i++) { const a = w.pts[i], ab = sub(w.pts[i + 1], a), t = clamp(dot(sub(q, a), ab) / (dot(ab, ab) || 1), 0, 1), d = len(sub(q, mad(a, ab, t))); if (d < best) { best = d; r = lerp(w.rad[i], w.rad[i + 1], t); } } return r; }
@@ -2320,7 +2425,7 @@ export function cellsOf(recipe) {
   const sp = sproutOf(recipe); if (sp) out.add(sp.cell || 'sprouts'); if (sp && sp.cell) { out.add('pine'); out.add('shoots'); } if (seedLeafy(recipe)) out.add('sprouts');
   if ((recipe.foliage || []).some((f) => f.type === 'cross' && !f.on && (f.cells || []).some((c) => GRASS_CELLS.has(c)))) out.add('shoots');          // (a young grass's own green blades)          // (a woody seedling's first leaves)
   if (recipe.flowers) for (const c of FLOWER_CELLS) out.add(c);
-  if (recipe.flowers) for (const so of [].concat(recipe.flowers)) { const fl = so && so.flower ? flowerOf(so.flower) : null; if (fl && fl.card && HEADS3[fl.card.pic]) out.add('heads3'); if (fl && fl.card && HEADS4[fl.card.pic]) out.add('heads4'); if (fl && usesHeads5(fl)) out.add('heads5'); if (fl && fl.card && HEADS6[fl.card.pic]) out.add('heads6'); }          // (FLORA SHRUBS: the third heads sheet only where a flower uses it, so no other plant's atlas grows)
+  if (recipe.flowers) for (const so of [].concat(recipe.flowers)) { const fl = so && so.flower ? flowerOf(so.flower) : null; if (fl && fl.card && HEADS3[fl.card.pic]) out.add('heads3'); if (fl && fl.card && HEADS4[fl.card.pic]) out.add('heads4'); if (fl && usesHeads5(fl)) out.add('heads5'); if (fl && fl.card && HEADS6[fl.card.pic]) out.add('heads6'); if (fl && fl.card && HEADS7[fl.card.pic]) out.add('heads7'); }          // (FLORA SHRUBS: the third heads sheet only where a flower uses it, so no other plant's atlas grows)
   if (recipe.flowers && recipe.flowers.fruit && recipe.flowers.fruit.cell) out.add(recipe.flowers.fruit.cell);
   if (recipe.flowers) for (const so of [].concat(recipe.flowers)) if (so && so.cell) out.add(so.cell);          // (a blossom picture of its own: FLORA BROADLEAF 2)          // (a fruit's own picture: FLORA CONIFERS)          // (the flower socket's pictures)          // (the Map tier of a conifer in tiers)
   return [...out];

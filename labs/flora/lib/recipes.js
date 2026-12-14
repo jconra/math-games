@@ -107,6 +107,7 @@ const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees
 
 // a flowering plant out of flower, for the copies of a field that are not (`bloomShare`): no flowers, and no stalks that
 // only carry them (`bloomAxes`: a yucca's tall stalk goes with its bells), nor the leaves on those stalks
+import { vineRecipes } from './vines.js?v=36';
 export function outOfBloom(r) {
   const gone = new Set(r.bloomAxes || []), keep = (on) => !(typeof on === 'string' ? gone.has(on) : Array.isArray(on) && on.length && on.every((o) => gone.has(typeof o === 'string' ? o : o.tag)));
   return { ...r, flowers: null, axes: r.axes.filter((a) => !gone.has(a.tag) && !gone.has(a.on)), foliage: (r.foliage || []).filter((f) => keep(f.on)) };
@@ -1579,6 +1580,9 @@ export const RECIPES = [
 { const fx = RECIPES.find((r) => r.id === 'foxglove'); RECIPES.push({ ...fx, id: 'foxgloveWhite', label: 'Foxglove (white)', flowers: { ...fx.flowers, flower: 'foxgloveWhite' } }); }
 // THE PINK DOGWOOD (FLORA BROADLEAF 2): the same tree with pink bracts (the game's maker's list: "one variety pink")
 { const dw = RECIPES.find((r) => r.id === 'dogwood'); RECIPES.push({ ...dw, id: 'dogwoodPink', label: 'Flowering dogwood (pink)', flowers: { ...dw.flowers, flower: 'dogwoodPink' } }); }
+// THE VINES (FLORA VINES): climbing ivy, wisteria (and white), grapevine, jungle liana, morning glory; each grows on what it
+// is handed (lib/support.js), here as it grows with nothing to climb (lib/vines.js)
+RECIPES.push(...vineRecipes({ ivyParts }));
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
 // Leaf colours measured against the reference photographs (kept outside the repository; reference/flora/MEASURES.md):
 // each plant drawn alone, the middle colour of its leaves compared by number with the middle colour of the real plant's

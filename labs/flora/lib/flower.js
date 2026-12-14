@@ -32,7 +32,7 @@
 //            the head hangs over), flat }
 // Every petal bends along its length (its profile) and the broad ones are cupped across; a head has a bud, an open and a
 // faded form (stage 0..2), and behind it sepals or bracts, so its back reads as a flower too.
-import { HEADS2, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=36';
+import { HEADS2, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=36';
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -48,7 +48,8 @@ const PIC2 = { ruffle: [0, 0], spoon: [1, 0], lip: [2, 0], cupTop: [3, 0], roseT
 const picRect = (uv, name) => { if (HEADS5[name]) return headRect(uv, name); const two = PIC2[name], rect = two ? uv.petals2 : uv.petals, [i, j] = two || PIC[name] || PIC.round, nx = two ? 4 : 3, w = (rect[2] - rect[0]) / nx, h = (rect[3] - rect[1]) / 2, m = 0.05; return [rect[0] + (i + m) * w, rect[1] + (j + m) * h, rect[0] + (i + 1 - m) * w, rect[1] + (j + 1 - m) * h]; };
 // whole heads from the side, seven columns to the 'heads' cell: [column, top, bottom] (shares of the cell's height)
 const HEADS = { thistle: [0, 0, 1], lupine: [1, 0, 1], brush: [2, 0, 1], bells: [3, 0, 1], umbel: [4, 0, 0.5], bell: [4, 0.5, 1], ball: [5, 0, 0.5], tuft: [6, 0, 0.5], bulb: [6, 0.5, 1] };
-const headRect = (uv, name) => { if (HEADS5[name]) { const [a, b, c, e] = HEADS5[name], r = uv.heads5; return [lerp(r[0], r[2], a + 0.006), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.006), lerp(r[1], r[3], e - 0.006)]; } if (HEADS6[name]) { const [a, b, c, e] = HEADS6[name], r = uv.heads6; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA FLOWERS 2: the fifth sheet, `heads5`, on the atlas's second page); (FLORA JUNGLE: the sixth sheet, `heads6`)
+const headRect = (uv, name) => { if (HEADS7[name]) { const [a, b, c, e] = HEADS7[name], r = uv.heads7; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.004), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.004)]; }          // (FLORA VINES: the seventh sheet)
+  if (HEADS5[name]) { const [a, b, c, e] = HEADS5[name], r = uv.heads5; return [lerp(r[0], r[2], a + 0.006), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.006), lerp(r[1], r[3], e - 0.006)]; } if (HEADS6[name]) { const [a, b, c, e] = HEADS6[name], r = uv.heads6; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA FLOWERS 2: the fifth sheet, `heads5`, on the atlas's second page); (FLORA JUNGLE: the sixth sheet, `heads6`)
   if (HEADS4[name]) { const [a, b, c, e] = HEADS4[name], r = uv.heads4; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA GROUND: the fourth sheet, `heads4`, on the atlas's second page)
   if (HEADS3[name]) { const [a, b, c, e] = HEADS3[name], r = uv.heads3; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA SHRUBS: the third sheet, `heads3`)
   if (HEADS2[name]) { const [a, b, c, e] = HEADS2[name], r = uv.heads2; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA NEW 1: the second sheet of heads, `heads2`)
@@ -91,7 +92,7 @@ const GROUPS = {
 // the setting changes the flower's shape or colour.
 const PICS = ['ray', 'round', 'notch', 'point', 'ruffle', 'spoon', 'lip', 'tepal', 'inner', 'spotted', 'fall'];
 const TOPS = ['bloom', 'head', 'cupTop', 'roseTop', 'pompomTop', 'columbineTop', 'turkTop', 'irisTop', 'cosmosTop', 'susanTop'];
-const HEADPICS = ['thistle', 'lupine', 'brush', 'bells', 'umbel', 'bell', 'ball', 'tuft', 'raceme', 'cattail', 'clock', 'thyrse', 'mophead', 'truss', 'heathSpike', 'fireSpike', 'lobster', 'hyaSpike'];
+const HEADPICS = ['thistle', 'lupine', 'brush', 'bells', 'umbel', 'bell', 'ball', 'tuft', 'raceme', 'cattail', 'clock', 'thyrse', 'mophead', 'truss', 'heathSpike', 'fireSpike', 'lobster', 'hyaSpike', 'wisteria', 'grapes'];
 const BELLPICS = ['bell', 'tube', 'bellNarrow', 'locket', 'trumpetSide'];          // (FLORA FLOWERS 2: a bell's or a trumpet's picture from the side)
 const G = { quality: 'gaming' }, N = { quality: 'normal' };
 export const FLOWER_SETTINGS = [
@@ -768,4 +769,13 @@ export const FLOWERS = {
   // COSMOS: open flowers of eight broad toothed petals round a small yellow middle (pink; a field mixes in white and deep
   // magenta, by each copy's own flower colour)
   cosmos: { label: 'Cosmos', shape: 'ring', size: 0.1, petals: 8, petal: 'notch', wide: 0.6, profile: [1.56, 1.6], top: 'cosmosTop', topScale: 0.95, topBase: '#c4508e', topThird: '#e2b41a', centre: { kind: 'disc', size: 0.22, high: 0.5 }, bracts: 1, colours: { tip: '#e47cbc', base: '#c4509c', streak: '#b44a84', centre: '#c88a10', centre2: '#e8b820', back: '#4a7a30' }, seed: { kind: 'disc', a: '#2a2a14', b: '#5a4a24', r: 0.3 }, carry: { how: 'single', nod: 0.35 } },
+  // (FLORA VINES) WISTERIA: long drooping chains of lilac-purple pea flowers, palest and open at the top, buds at the tip,
+  // hanging from short stalks under the vine (a white variety); after flowering they drop, leaving the stalks
+  wisteria: { label: 'Wisteria', shape: 'cup', size: 0.085, card: { pic: 'wisteria', n: 2, w: 1.15, h: 4, greenBud: false }, fade: { brown: 0.5, shrink: 0.35, drop: 6, cards: true }, colours: { tip: '#c6b4ea', base: '#8466c4', back: '#5a6a3a', sepal: '#6a7a3a', faded: '#8a7a6a' }, carry: { how: 'spike', beyond: 0.3 } },
+  wisteriaWhite: { label: 'Wisteria (white)', shape: 'cup', size: 0.085, card: { pic: 'wisteria', n: 2, w: 1.15, h: 4, greenBud: false }, fade: { brown: 0.5, shrink: 0.35, drop: 6, cards: true }, colours: { tip: '#f6f4ec', base: '#d6d0d8', back: '#6a7a4a', sepal: '#6a7a3a', faded: '#a09a86' }, carry: { how: 'spike', beyond: 0.3 } },
+  // GRAPES: a bunch hanging from its stalk, green and small after the vine flowers, swelling and turning purple as it ripens
+  // (the bloom's stage: buds 0, green 1, ripe purple 2: the `faded` colour is the ripe one)
+  grapes: { label: 'Grapes', shape: 'cup', size: 0.1, stageVary: 0.15, card: { pic: 'grapes', n: 2, w: 1.25, h: 2, greenBud: false }, fade: { brown: 0.92, shrink: 1, drop: 0, cards: false }, colours: { tip: '#c2d27a', base: '#4e6a24', back: '#4e6a24', sepal: '#4e6a24', faded: '#3a2244' }, carry: { how: 'spike', beyond: 0.17 } },
+  // MORNING GLORY: wide blue-violet funnels, the throat white, five pale bands to the rim, opening up and out from the vine
+  morningGlory: { label: 'Morning glory', shape: 'trumpet', size: 0.08, deep: 0.75, petals: 5, wide: 1.3, centre: { kind: 'none' }, colours: { tip: '#5874de', base: '#f4f2ea', streak: '#9aa4e8', back: '#8a9ad8', sepal: '#4e7a34', faded: '#7a5a8a' }, carry: { how: 'single', nod: 0.35 } },
 };

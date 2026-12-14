@@ -22,6 +22,9 @@ import { coverage } from './lib/mips.js?v=36';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
 import { WIND_START } from './lib/wind.js?v=36';
+import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=36';
+import { woodOf } from './lib/grow.js?v=36';
+import { standOf, disposeStand } from './stands.js?v=1';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -43,6 +46,7 @@ const S = {
   lod: Q.get('lod') === '0' ? 0 : 1, lodScale: +(Q.get('lodscale') || 1), lodTint: Q.get('lodtint') === '1' ? 1 : 0, step: Q.get('step') || 'auto',
   sunHeight: +(Q.get('sunh') || 46), sunTurn: +(Q.get('sunt') || 220), wind: Q.get('wind') != null ? +Q.get('wind') : WIND_START.strength, gusts: Q.get('gusts') != null ? +Q.get('gusts') : WIND_START.gusts, windTo: Q.get('windto') != null ? +Q.get('windto') : Math.round(Math.atan2(WIND_START.dir[1], WIND_START.dir[0]) * 180 / Math.PI), grid: Q.get('grid') !== '0',
   dust: +(Q.get('dust') || 0), copyDust: +(Q.get('cdust') || 0), dustSpread: Q.get('dspread') === '1' ? 1 : 0, flower2: Q.get('f2') || '#e8c018', flower2Share: +(Q.get('f2share') || 0), leafTint: Q.get('lt') || '#7a9a3a', leafShare: +(Q.get('ltshare') || 0), leafAmount: +(Q.get('ltamount') || 1),          // (the Looks window, FLORA MAKER)
+  on: Q.get('on') || '',          // (FLORA VINES: what a vine grows on, ?on=wall|planks|post|tree|wires|fence|strings|pergola|hang|heap; none: its first)
   night: Q.get('night') === '1' ? 1 : 0, glow: Q.get('glow') != null ? +Q.get('glow') : 1,
   crownNormals: 1, innerDark: 1, lightThrough: 1, tintPerCopy: 1, selfShade: 1, edgeFade: 1, turnCards: Q.get('turncards') === '0' ? 0 : 1, groundShadow: Q.get('key') === '1' ? 0 : 1,
 };
@@ -113,6 +117,18 @@ function withFlower(r) {
   if (S.flowerHue) f = { ...f, colours: { ...f.colours, tip: turnHue(f.colours.tip, S.flowerHue), base: turnHue(f.colours.base, S.flowerHue), streak: turnHue(f.colours.streak, S.flowerHue) } };
   return { ...r, flowers: { ...(own || {}), flower: f, share: S.flower ? S.flowerShare : own ? own.share : S.flowerShare } };
 }
+// ---- what a vine grows on (FLORA VINES): the Plants window's "Grows on", each a plain stand-in (stands.js) ----
+const ON_LIST = [['wall', 'Stone wall', 'wall'], ['planks', 'Plank wall', 'wall'], ['post', 'Post', 'post'], ['tree', 'An oak', 'tree'], ['wires', 'Vineyard wires', 'wires'], ['fence', 'Rail fence', 'wires'], ['strings', 'Strings', 'wires'], ['pergola', 'Pergola', 'pergola'], ['hang', 'Between two trees', 'hang'], ['heap', 'Nothing (a heap)', 'heap']];
+const ON_TREE = { tree: 'oak', hang: Q.get('trees') || 'beech' };
+const onChoices = (r) => (r && r.vine ? ON_LIST.filter(([, , k]) => k === 'heap' || r.vine.on.includes(k)) : []);
+let extras = [];
+function supportFor(name) {
+  for (const o of extras) { scene.remove(o); if (o.userData.plant) flora.dispose(o); else disposeStand(o); } extras = [];
+  if (name === 'tree') { const t = flora.plant(ON_TREE.tree, { seed: 1, quality: S.quality }); extras.push(t); return treeSupport(woodOf(RECIPE[ON_TREE.tree], { seed: 1 })); }
+  if (name === 'hang') { const w = woodOf(RECIPE[ON_TREE.hang], { seed: 1 }), w2 = woodOf(RECIPE[ON_TREE.hang], { seed: 2 }), B = betweenTrees(w, w2, { gap: +(Q.get('gap') || 9) });
+    B.trees.forEach((tr, i) => { const t = flora.plant(ON_TREE.hang, { seed: i + 1, quality: S.quality }); t.position.set(...tr.at); extras.push(t); }); return B.support; }
+  return exampleSupport(name);
+}
 function growNow() {
   if (plant) { scene.remove(plant); flora.dispose(plant); }
   const t0 = performance.now(), opts = { seed: S.seed, growth: S.growth, bloom: S.bloom, vary: S.vary };
@@ -122,11 +138,14 @@ function growNow() {
   if (Q.get('rest') === '1') recipe = outOfBloom(recipe);          // (?rest=1: the plant out of flower, as most copies of a field stand: an agave without its pole; FLORA DESERT)
   recipe = inAutumn(recipe, S.season);          // (its autumn colours, and a larch's needles falling late in the season: FLORA CONIFERS)
   if (S.dust > 0) recipe = { ...recipe, dust: S.dust };          // (the Looks window: the whole plant dusty, baked into it)
+  if (recipe.vine) { const ch = onChoices(recipe), name = ch.some((c) => c[0] === S.on) ? S.on : ch[0][0], sup = supportFor(name); S.onShown = name; recipe = onSupport(recipe, sup); const st = standOf(sup); extras.push(st); for (const o of extras) scene.add(o); }
+  else supportFor('heap');
   shown = recipe;
   plant = flora.plant(recipe, opts); scene.add(plant);
   pool.visible = !!recipe.water; if (recipe.water) pool.scale.setScalar(+Q.get('pool') || recipe.water.r);          // (?pool=8: a wider pool, for a raft or a skin of them, FLORA JUNGLE)          // (the water is the place's, not the plant's: it does not grow with it)          // (its pool, as wide as a grown plant's pads reach)
   if (fill && FILLS[fill].kinds === 'self') setFill(fill);          // (a patch is of the plant on show, as it is now: its flower, its dust, its copies' looks)
   info = { ...plant.userData.plant, ms: performance.now() - t0 };
+  if (extras.length) { const box = new THREE.Box3(); for (const o of [plant, ...extras]) box.expandByObject(o); info.height = Math.max(info.height, box.max.y); info.cx = (box.min.x + box.max.x) / 2; info.cz = (box.min.z + box.max.z) / 2; info.radius = Math.max(info.radius, (box.max.x - box.min.x) / 2, (box.max.z - box.min.z) / 2); }          // (a vine is framed with what it grows on)
   setSolo();
   refreshNumbers();
 }
@@ -368,6 +387,8 @@ function refresh(id) {
       body.append(sec);
     }
     for (const [id2, c] of built.plants) c.classList.toggle('on', id2 === S.plant || id2 === 'style:' + S.style);
+    if (!built.onSec) { built.onSec = el('div', 'cw-sec'); built.onRow = el('div', 'cw-row'); built.onSec.append(el('div', 'fl-fam', 'Grows on'), built.onRow); body.prepend(built.onSec); }          // (FLORA VINES: what the vine on show climbs)
+    const ch = onChoices(RECIPE[S.plant]); built.onSec.hidden = !ch.length; built.onRow.replaceChildren(...ch.map(([v, text]) => { const c = el('button', 'chip' + (v === S.onShown ? ' on' : ''), text); c.title = 'Grow the vine on ' + text.toLowerCase() + ' (a plain stand-in; a game hands the vine its own)'; c.onclick = () => { S.on = v; growNow(); refresh('plants'); }; return c; }));
   } else if (id === 'maker') makerWindow(body);
   else if (id === 'pictures') picturesWindow(body);
   else if (id === 'numbers') { if (!built.numbers) { built.numbers = el('div', 'cw-sum'); body.append(built.numbers); } refreshNumbers(); }
@@ -593,7 +614,7 @@ else {
       const H = info.height, R = info.radius, size = Math.max(H, R * 1.9);
       const view = (c, x0, turn, lift, dist, look, fov) => {
         const vw = ONE ? w : w / 2; c.fov = fov; c.aspect = vw / h; c.updateProjectionMatrix();
-        const d = size * dist / Math.tan(fov * Math.PI / 360) * 0.5 + R * 0.6; c.position.set(Math.sin(turn) * d, H * look + d * lift, Math.cos(turn) * d); c.lookAt(0, H * look, 0);
+        const d = size * dist / Math.tan(fov * Math.PI / 360) * 0.5 + R * 0.6, cx = info.cx || 0, cz = info.cz || 0; c.position.set(cx + Math.sin(turn) * d, H * look + d * lift, cz + Math.cos(turn) * d); c.lookAt(cx, H * look, cz);          // (about the middle of a vine and what it grows on: FLORA VINES)
         renderer.setViewport(x0, 0, vw, h); renderer.setScissor(x0, 0, vw, h); renderer.render(scene, c);
       };
       if (ONE) { if (Q.get('v') === 'b') view(cam2, 0, -2.2, 0.42, 0.62, 0.66, 36); else view(camera, 0, +(Q.get('turn') || 0.5), +(Q.get('lift') || 0.2), +(Q.get('dist') || 1.25), +(Q.get('look') || 0.47), 36); }
