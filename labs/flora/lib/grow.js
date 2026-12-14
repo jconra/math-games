@@ -37,6 +37,9 @@ const UP = [0, 1, 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const mixH = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + [0, 1, 2].map((i) => Math.round(lerp(p[i], q[i], t)).toString(16).padStart(2, '0')).join(''); };
+// a fruit's colour as it ripens, green to ripe, through a fruit's own `mid` colour when it has one (a tomato goes green, orange,
+// red: mixed straight, green and red make brown) (FLORA CROPS)
+const ripen = (green, mid, ripe, t) => (mid ? (t < 0.5 ? mixH(green, mid, t * 2) : mixH(mid, ripe, t * 2 - 1)) : mixH(green, ripe, t));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2, GOLDEN = 2.39996323;
 const unit = (R) => { const z = R.range(-1, 1), a = R.range(0, TAU), r = Math.sqrt(1 - z * z); return [r * Math.cos(a), z, r * Math.sin(a)]; };
@@ -549,7 +552,7 @@ function seedLeaves(recipe, seed, g, ax, F) {
   const d = A ? dirOn(A, t) : UP, sd = sideOf(d), b = cross(d, sd), size = 0.026 * lerp(0.6, 1, k) * (recipe.seedLeaf ?? 1) / rel, col = 3, at = A ? pointOn(A, t) : [0, 0.012 / rel, 0], r0 = A ? radiusOn(A, t) * 0.8 : 0;
   for (let i = 0; i < 2; i++) {
     const out = norm(add(mul(sd, Math.cos(az + i * Math.PI)), mul(b, Math.sin(az + i * Math.PI)))), el = A ? 0.75 : 0.6;          // (held up in a V, not lying flat on the ground)
-    F.leaves.push({ p: mad(at, out, r0), dir: norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el)))), w: size * 0.62, l: size, cell: 'sprouts', sub: [col / SPROUT_SHAPES.length, 0, (col + 1) / SPROUT_SHAPES.length, 1], droop: 0.15, order: 0.01 * i, phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf: recipe.leaf, twist: 0, ax: A || null, t, sprout: true });
+    F.leaves.push({ p: mad(at, out, r0), dir: norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el)))), w: size * (recipe.seedLeafW ?? 0.62), l: size, cell: 'sprouts',          /* (seedLeafW: narrow grassy seed leaves, a carrot's: FLORA CROPS) */ sub: [col / SPROUT_SHAPES.length, 0, (col + 1) / SPROUT_SHAPES.length, 1], droop: 0.15, order: 0.01 * i, phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf: recipe.leaf, twist: 0, ax: A || null, t, sprout: true });
   }
 }
 function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the season, for a fruit that swells after the flowers: FLORA CROPS)
@@ -1527,7 +1530,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       // FRUIT: as the blossom goes, bunches of fruit swell where it was, green and then their own colour (`flowers.fruit`:
       // { a, b (shade and light when ripe), card (a bunch's size, a share of the height), count (cards to a bunch) }: FLORA GROW;
       // c: the third colour when ripe, a tomato's green calyx or a cotton boll's brown husk, FLORA CROPS)
-      const fr = sock.fruit, ripeF = fr ? smooth(1.3, 1.95, stage) : 0, fruitRule = fr && ripeF > 0 ? { type: 'blossom', count: Math.max(1, Math.round((fr.count ?? 2) * lerp(0.5, 1, ripeF))), size: (fr.card ?? 0.03) * H * lerp(0.6, 1, ripeF), q: [0.25, 0.5], cells: [fr.cell || 'corymb'], leaf: { a: mixH('#3e5a1c', fr.a, ripeF), b: mixH('#7a9a3a', fr.b, ripeF), c: mixH('#5a7a2a', fr.c || fr.a, ripeF), mute: 0 }, ...(sock.upright ? { upright: true } : {}) } : null;          // (upright: blossom and fruit cards stood up, a lavender's spikes and its spent stalks: FLORA SHRUBS FIX)
+      const fr = sock.fruit, ripeF = fr ? smooth(1.3, 1.95, stage) : 0, fruitRule = fr && ripeF > 0 ? { type: 'blossom', count: Math.max(1, Math.round((fr.count ?? 2) * lerp(0.5, 1, ripeF))), size: (fr.card ?? 0.03) * H * lerp(0.6, 1, ripeF), q: [0.25, 0.5], cells: [fr.cell || 'corymb'], leaf: { a: ripen('#3e5a1c', fr.mid && fr.mid.a, fr.a, ripeF), b: ripen('#7a9a3a', fr.mid && fr.mid.b, fr.b, ripeF), c: mixH('#5a7a2a', fr.c || fr.a, ripeF), mute: 0 }, ...(sock.upright ? { upright: true } : {}) } : null;          // (upright: blossom and fruit cards stood up, a lavender's spikes and its spent stalks: FLORA SHRUBS FIX)
       for (const A of ends) {
         if (!picked(A)) continue;
         if (fruitRule) {          // (one bunch on each twig that flowered, set out on its leaf mass where it is seen)

@@ -1587,80 +1587,81 @@ RECIPES.push(
   // WHEAT: a stool of upright stalks from one seed, blue-green, each carrying a bearded ear; the ears and then the whole
   // stalk ripen to gold. Three crossed cards, as cheap as a grass tuft. Harvest: a field of short pale stubble.
   { id: 'wheat', label: 'Wheat', family: 'Crops', height: 0.9, seedling: 0.3, vary: 0.1, quality: { potato: 6, normal: 16, gaming: 36 }, light: { mix: 0.9, dark: 0.3 },
-    leaf: { a: '#263f1e', b: '#58783c', c: '#6e8850', autumn: { a: '#6e5e38', b: '#b8a068', c: '#b49458' } }, wind: { sway: 1, flutter: 0.5 },
+    leaf: { a: '#263f1e', b: '#58783c', c: '#7a9458', autumn: { a: '#6e5e38', b: '#b8a068', c: '#b49458' } }, wind: { sway: 1, flutter: 0.5 },
     crop: { along: 0.24, apart: 0.3, field: 2000 },
-    foliage: [{ type: 'cross', n: 3, cells: ['wheat'], young: 'cerealYoung', w: [0.42, 0.5], h: [0.84, 0.94], lean: [0.12, 0.24], sink: 0.05, root: 0.3, collar: 0 }],
+    foliage: [{ type: 'cross', n: 3, cells: ['wheat'], young: 'cerealYoung', w: [0.42, 0.5], h: [0.84, 0.94], lean: [0.04, 0.1], sink: 0.05, root: 0.3, collar: 0 }],
     harvest: { height: 0.18, leaf: STRAW, foliage: [{ type: 'cross', n: 3, cells: ['stubble'], w: [0.42, 0.5], h: [0.15, 0.19], lean: 0.04, sink: 0.05, root: 0.3, collar: 0 }] } },
   // RICE: a fountain of bright green leaves from the flooded paddy, its grain heads (panicles) nodding over on thin stalks
   // as they fill and ripen to gold. Three crossed cards. Harvest: stubble in the drained paddy.
   { id: 'rice', label: 'Rice', family: 'Crops', height: 0.95, seedling: 0.3, vary: 0.1, quality: { potato: 6, normal: 16, gaming: 36 }, light: { mix: 0.9, dark: 0.3 },
-    leaf: { a: '#284e20', b: '#64903c', c: '#7e9048', autumn: { turn: 1, a: '#6a663a', b: '#b8a462', c: '#c09a50' } }, wind: { sway: 1, flutter: 0.6 },
-    water: { r: 0.45 }, crop: { along: 0.26, apart: 0.3, field: 2000 },
-    foliage: [{ type: 'cross', n: 3, cells: ['rice'], young: 'cerealYoung', w: [0.5, 0.58], h: [0.88, 0.98], lean: [0.1, 0.2], sink: 0.05, root: 0.3, collar: 0 }],
+    leaf: { a: '#284e20', b: '#64903c', c: '#6c843c', autumn: { turn: 1, a: '#6a663a', b: '#b8a462', c: '#c09a50' } }, wind: { sway: 1, flutter: 0.6 },
+    water: { r: 0.45 }, crop: { along: 0.26, apart: 0.36, field: 2000 },
+    foliage: [{ type: 'cross', n: 3, cells: ['rice'], young: 'cerealYoung', w: [0.5, 0.58], h: [0.88, 0.98], lean: [0.05, 0.12], sink: 0.05, root: 0.3, collar: 0 }],
     harvest: { height: 0.2, water: null, leaf: STRAW, foliage: [{ type: 'cross', n: 3, cells: ['stubble'], w: [0.46, 0.54], h: [0.17, 0.21], lean: 0.04, sink: 0.05, root: 0.3, collar: 0 }] } },
   // CORN (maize): one tall stalk, long arching strap leaves two-ranked up it, a branched tassel at the top, an ear or two
   // in their husks out of the leaf joints half way up, silk at their tips. Autumn dries it tan. Harvest: the ears picked,
   // the dry stalks left standing.
-  { id: 'corn', label: 'Corn (maize)', family: 'Crops', height: 2.4, seedling: 0.06, vary: 0.1, noSeedLeaves: true, quality: { potato: 110, normal: 186, gaming: 480 },
+  { id: 'corn', label: 'Corn (maize)', family: 'Crops', height: 2.4, seedling: 0.06, vary: 0.1, noSeedLeaves: true, quality: { potato: 114, normal: 186, gaming: 480 },
     wood: { ...CROP_WOOD, a: '#4e7430', b: '#9ab664', autumn: { a: '#8a7650', b: '#d0bc8a' } },
     leaf: { a: '#2e5a20', b: '#6e9c3c', c: '#a8b878', autumn: { a: '#8a7448', b: '#d4be86', c: '#c4aa72' } },
     light: { lump: 0.3, mix: 0.4, dark: 0.5 }, wind: { sway: 0.8, flutter: 1 },
     crop: { along: 0.3, apart: 0.76, field: 400 },
-    axes: [{ tag: 'stalk', len: 2.05, r0: 0.014, r1: 0.008, flare: 1.4, roots: 0, segs: 6, sides: 6, plain: true, strength: 0.35, wander: 0.025, lean: [0, 0.04], youngLen: 0.25 },
-      { tag: 'ear', on: 'stalk', n: [1, 2], t: [0.4, 0.52], spread: 0.3, lift: 0.7, len: [0.24, 0.28], lenOf: false, r0: 0.03, r1: 0.014, segs: 2, sides: 6, plain: true, strength: 0.1, wander: 0.05, level: 1, keep: true, at: 0.72, full: 0.9, outline: [0.75, 1, 0.95, 0.75, 0.35], wood: { bark: 'fibre', a: '#6a8a40', b: '#b4c87c', autumn: { a: '#9a8456', b: '#e0cc98' } } }],
+    axes: [{ tag: 'stalk', len: 2.05, r0: 0.022, r1: 0.01, flare: 1.5, roots: 0, segs: 6, sides: 6, plain: true, strength: 0.35, wander: 0.025, lean: [0, 0.04], youngLen: 0.25 },
+      { tag: 'ear', on: 'stalk', n: [1, 2], t: [0.4, 0.52], el: [0.45, 0.7], len: [0.28, 0.32], lenOf: false, r0: 0.038, r1: 0.016, segs: 2, sides: 6, plain: true, strength: 0.1, wander: 0.05, level: 1, keep: true, at: 0.72, full: 0.9, outline: [0.75, 1, 0.95, 0.75, 0.35], wood: { bark: 'fibre', a: '#7a9a48', b: '#ccd894', autumn: { a: '#9a8456', b: '#e0cc98' } } }],
     foliage: [
-      { type: 'leaves', on: 'stalk', n: 14, t: [0.04, 0.86], arrange: 'alternate', cells: ['strap'], size: [1.0, 1.15], sizeRamp: [0.8, 0.85], aspect: 0.15, el: [0.5, 0.85], arch: [1.4, 2.0], droop: 0 },
-      { type: 'cross', on: 'stalk', t: 1, along: true, n: 2, cells: ['cornBits'], sub: [0, 0, 0.5, 1], w: 0.2, h: 0.36, lean: 0, root: 0, sink: 0.04, upNormals: 0.3, at: 0.7, full: 0.8, leaf: { a: '#7a7038', b: '#d4c47e', c: '#b49250', mute: 0, autumn: { a: '#7a6440', b: '#c4aa74', c: '#9a7a48' } } },
+      { type: 'leaves', on: 'stalk', n: 14, t: [0.04, 0.86], arrange: 'alternate', cells: ['strap'], size: [1.15, 1.32], sizeRamp: [0.8, 0.85], aspect: 0.13, el: [0.5, 0.85], arch: [1.8, 2.4], droop: 0 },
+      { type: 'cross', on: 'stalk', t: 1, along: true, n: 2, cells: ['cornBits'], sub: [0, 0, 0.5, 1], w: 0.2, h: 0.36, lean: 0, root: 0, sink: 0.04, upNormals: 0.3, at: 0.7, full: 0.8, leaf: { a: '#6a5c30', b: '#b8a462', c: '#9a7a46', mute: 0, autumn: { a: '#5a4428', b: '#9a7a4a', c: '#7a5a36' } } },
       { type: 'cross', on: 'ear', t: 1, along: true, n: 2, cells: ['cornBits'], sub: [0.5, 0, 1, 0.5], w: 0.07, h: 0.07, lean: 0, root: 0, sink: 0.1, upNormals: 0.3, leaf: { a: '#8a6a2a', b: '#d8bc68', c: '#a07c3a', mute: 0, autumn: { a: '#5a3e22', b: '#8a6a3a', c: '#6a4a2a' } } },
     ],
     harvest: { leaf: { a: '#86704a', b: '#d0ba86', c: '#c0a670', mute: 0 }, wood: { bark: 'fibre', a: '#8a7650', b: '#d0bc8a' },          // (the ears picked: the stalk, its leaves and its dry tassel left)
-      axes: [{ tag: 'stalk', len: 2.05, r0: 0.014, r1: 0.008, flare: 1.4, roots: 0, segs: 6, sides: 6, plain: true, strength: 0.35, wander: 0.025, lean: [0, 0.04], youngLen: 0.25 }] } },
+      axes: [{ tag: 'stalk', len: 0.32, r0: 0.022, r1: 0.016, flare: 1.5, roots: 0, segs: 2, sides: 6, plain: true, strength: 0.6, wander: 0.02, lean: [0, 0.06] }],          // (cut low with a corn knife and carried off to the shocks: stubble and a few dead leaves)
+      foliage: [{ type: 'leaves', on: 'stalk', n: 3, t: [0.2, 0.9], arrange: 'alternate', cells: ['strap'], size: [0.7, 0.9], aspect: 0.13, el: [-0.1, 0.15], arch: [0.6, 1.0], droop: 0.3 }] } },
   // PUMPKIN: long vines running over the ground, big rough five-lobed leaves held up on their own stalks, golden trumpet
   // flowers, and the fruit set behind them, swelling green on the ground and ripening orange as the season goes (bloom
   // 1.3 to 1.95, as every fruit). Autumn: the leaves yellow and die back. Harvest: the vines dead, the pumpkins left lying.
-  { id: 'pumpkin', label: 'Pumpkin', family: 'Crops', height: 0.5, seedling: 0.12, vary: 0.15, quality: { potato: 300, normal: 700, gaming: 1600 },
+  { id: 'pumpkin', label: 'Pumpkin', family: 'Crops', height: 0.6, seedling: 0.12, vary: 0.15, quality: { potato: 400, normal: 1000, gaming: 2000 },
     wood: { ...CROP_WOOD, a: '#4a6c2c', b: '#92aa62', autumn: { a: '#6a6040', b: '#a89a6a' } },
     leaf: { a: '#2a5220', b: '#66983c', c: '#3d5a22', autumn: { turn: 0.7, a: '#6a6a34', b: '#b4a860', drop: [0.55, 1] } },
     light: { mix: 0.5, dark: 0.55 }, wind: { sway: 0.4, flutter: 0.8 },
     crop: { along: 1.6, apart: 2.4, field: 60 },
     axes: [
       { tag: 'crown', len: 0.01, r0: 0.012, r1: 0.01, segs: 1, tube: false, strength: 0.5, wander: 0 },
-      { tag: 'vine', n: [3, 4], ring: 0.04, el: [-0.02, 0.02], len: [1.5, 2.1], r0: 0.011, r1: 0.006, segs: 6, sides: 4, strength: 0.05, pull: 'down', wander: 0.22, level: 1, keep: true, at: 0.05, full: 0.7, ground: true },
+      { tag: 'vine', n: [3, 4], ring: 0.04, arrange: 'opposite', el: [-0.02, 0.02], len: [1.5, 2.1], r0: 0.011, r1: 0.006, segs: 6, sides: 4, strength: 0.05, pull: 'down', wander: 0.16, level: 1, keep: true, at: 0.05, full: 0.7, ground: true },
       { tag: 'branch', on: 'vine', n: [1, 2], place: 'random', t: [0.25, 0.6], el: [-0.02, 0.02], len: [0.7, 1.1], lenOf: false, r0: 0.007, r1: 0.005, segs: 4, sides: 3, strength: 0.05, pull: 'down', wander: 0.25, level: 2, keep: true, at: 0.35, full: 0.8, ground: true },
       { tag: 'fstalk', on: 'vine', n: 1, t: [0.4, 0.62], el: [-0.1, 0.05], pull: 'down', len: 0.28, lenOf: false, r0: 0.012, r1: 0.009, segs: 1, sides: 5, plain: true, strength: 0, wander: 0.05, level: 2, keep: true, at: 0.6, ground: true },
       { tag: 'fl', on: 'vine', n: [1, 2], place: 'random', t: [0.6, 0.95], el: [0.9, 1.2], len: 0.14, lenOf: false, r0: 0.004, r1: 0.003, segs: 2, sides: 3, plain: true, strength: 0.3, wander: 0.05, level: 2, keep: true, at: 0.6 },
     ],
     foliage: [
-      { type: 'leaves', on: 'vine', n: 15, t: [0.03, 0.97], cells: ['pumpkinLeaf'], size: [0.8, 1.0], sizeRamp: [1, 0.7], aspect: 0.5, el: [0.0, 0.25], rise: 3, arch: [1.4, 1.8], droop: 0 },          // (each leaf one bent card, its long stalk painted on the lower part: up off the vine and over, the blade facing the sky)
-      { type: 'leaves', on: 'branch', n: 7, t: [0.05, 0.97], cells: ['pumpkinLeaf'], size: [0.7, 0.9], sizeRamp: [1, 0.7], aspect: 0.5, el: [0.0, 0.25], rise: 3, arch: [1.4, 1.8], droop: 0 },
+      { type: 'leaves', on: 'vine', n: 18, t: [0.03, 0.97], cells: ['pumpkinLeaf'], size: [0.72, 0.9], sizeRamp: [1, 0.7], aspect: 0.5, el: [0.0, 0.25], rise: 3, arch: [1.1, 1.5], droop: 0 },          // (each leaf one bent card, its long stalk painted on the lower part: up off the vine and over, the blade facing the sky)
+      { type: 'leaves', on: 'branch', n: 7, t: [0.05, 0.97], cells: ['pumpkinLeaf'], size: [0.7, 0.9], sizeRamp: [1, 0.7], aspect: 0.5, el: [0.0, 0.25], rise: 3, arch: [1.1, 1.5], droop: 0 },
       { type: 'leaves', on: 'crown', n: 3, t: [0, 1], cells: ['pumpkinLeaf'], size: [0.5, 0.6], aspect: 0.5, el: [1.3, 1.5], arch: [1.4, 1.8], droop: 0 },
-      { type: 'domes', on: 'fstalk', hang: true, t: 1, size: [0.13, 0.17], squash: [0.72, 0.86], sink: 0.02, ribs: 10, ribDepth: 0.09, bark: 'flesh', sides: [6, 14], wavy: 0.02, youngSize: 0.6, openAt: 0, openFull: 0.01, swell: [0.95, 1.6, 0.2],
-        top: [[1, 0], [0.94, 0.32], [0.74, 0.62], [0.4, 0.84], [0.1, 0.8], [0, 0.74]], under: [[1, 0], [0.9, -0.36], [0.6, -0.64], [0, -0.74]],
+      { type: 'domes', on: 'fstalk', hang: true, t: 1, size: [0.17, 0.22], squash: [0.72, 0.86], sink: 0.02, ribs: 10, ribDepth: 0.09, bark: 'flesh', sides: [6, 12], wavy: 0.02, youngSize: 0.6, openAt: 0, openFull: 0.01, swell: [0.95, 1.6, 0.2],
+        top: [[1, 0], [0.9, 0.42], [0.55, 0.78], [0.12, 0.8], [0, 0.74]], under: [[1, 0], [0.78, -0.5], [0, -0.74]],
         leaf: { a: '#36541e', b: '#7a9a48', mute: 0 }, ripe: { a: '#b05008', b: '#f2902a' } },
     ],
     flowers: { flower: 'squash', on: ['fl'], share: 1, from: 0.6 },
     harvest: { leaf: { ...STRAW, a: '#5a4e30', b: '#9a8858' }, wood: { bark: 'fibre', a: '#5e5236', b: '#9a8a62' }, flowers: null,
-      foliage: [{ type: 'domes', on: 'fstalk', hang: true, t: 1, size: [0.13, 0.17], squash: [0.72, 0.86], sink: 0.02, ribs: 10, ribDepth: 0.09, bark: 'flesh', sides: [6, 14], wavy: 0.02, youngSize: 0.6, openAt: 0, openFull: 0.01,
-        top: [[1, 0], [0.94, 0.32], [0.74, 0.62], [0.4, 0.84], [0.1, 0.8], [0, 0.74]], under: [[1, 0], [0.9, -0.36], [0.6, -0.64], [0, -0.74]], leaf: { a: '#b05008', b: '#f2902a', mute: 0 } }] } },
+      foliage: [{ type: 'domes', on: 'fstalk', hang: true, t: 1, size: [0.17, 0.22], squash: [0.72, 0.86], sink: 0.02, ribs: 10, ribDepth: 0.09, bark: 'flesh', sides: [6, 12], wavy: 0.02, youngSize: 0.6, openAt: 0, openFull: 0.01,
+        top: [[1, 0], [0.9, 0.42], [0.55, 0.78], [0.12, 0.8], [0, 0.74]], under: [[1, 0], [0.78, -0.5], [0, -0.74]], leaf: { a: '#b05008', b: '#f2902a', mute: 0 } }] } },
   // CABBAGE: a rosette of broad, wavy, blue-green outer leaves with pale ribs, cupped round a tight pale head. Harvest: the
   // head cut, the outer leaves left yellowing on the ground.
-  { id: 'cabbage', label: 'Cabbage', family: 'Crops', height: 0.34, seedling: 0.15, vary: 0.12, quality: { potato: 80, normal: 146, gaming: 346 },
-    wood: CROP_WOOD, leaf: { a: '#386250', b: '#86ac96', c: '#c8d8b4', autumn: { turn: 1, a: '#5a6a3a', b: '#a8a868' } },
+  { id: 'cabbage', label: 'Cabbage', family: 'Crops', height: 0.26, seedling: 0.15, vary: 0.12, quality: { potato: 80, normal: 146, gaming: 346 },
+    wood: CROP_WOOD, leaf: { a: '#355c42', b: '#7aa482', c: '#c8d8b0', autumn: { turn: 1, a: '#5a6a3a', b: '#a8a868' } },
     light: { mix: 0.5, dark: 0.5 }, wind: { sway: 0.2, flutter: 0.4 },
     crop: { along: 0.5, apart: 0.65, field: 200 },
     axes: [{ tag: 'crown', len: 0.05, r0: 0.02, r1: 0.016, segs: 1, tube: false, strength: 0.5, wander: 0 }],
     foliage: [
-      { type: 'leaves', on: 'crown', n: 11, t: [0, 1], cells: ['cabbageLeaf'], size: [0.26, 0.34], sizeRamp: [1.1, 0.85], aspect: 0.95, el: [0.15, 0.55], droop: [0.25, 0.4] },
-      { type: 'leaves', on: 'crown', n: 6, t: [0.6, 1], cells: ['cabbageLeaf'], size: [0.2, 0.24], aspect: 0.95, el: [1.0, 1.3], droop: 0.05, at: 0.45, full: 0.85 },
-      { type: 'domes', n: 1, ring: 0, size: [0.1, 0.12], squash: [0.85, 0.95], sink: -0.4, sides: [7, 16], wavy: 0.05, youngSize: 0.15, openAt: 0, openFull: 0.01, at: 0.4,
-        top: [[1, 0], [0.92, 0.4], [0.7, 0.72], [0.36, 0.94], [0, 1]], under: [[1, 0], [0.8, -0.5], [0.3, -0.8], [0, -0.85]], bark: 'smooth', leaf: { a: '#8aa874', b: '#c6d8a0', mute: 0 } },
+      { type: 'leaves', on: 'crown', n: 11, t: [0, 1], cells: ['cabbageLeaf'], size: [0.26, 0.34], sizeRamp: [1.1, 0.85], aspect: 0.95, el: [0.2, 0.55], droop: [0.18, 0.3] },
+      { type: 'leaves', on: 'crown', n: 5, t: [0.6, 1], cells: ['cabbageLeaf'], size: [0.17, 0.21], aspect: 0.95, el: [0.7, 0.95], droop: 0.2, at: 0.45, full: 0.85 },          // (wrapper leaves, cupped low round the head, not standing up like petals)
+      { type: 'domes', n: 1, ring: 0, size: [0.13, 0.15], squash: [0.8, 0.88], sink: -0.35, sides: [7, 16], wavy: 0.04, youngSize: 0.15, openAt: 0, openFull: 0.01, at: 0.4, swell: [0.3, 1.5, 0.6],          // (the head fills out through the summer)
+        top: [[1, 0], [0.92, 0.45], [0.6, 0.86], [0, 1]], under: [[1, 0], [0.7, -0.62], [0, -0.85]], bark: 'smooth', leaf: { a: '#8aa874', b: '#c6d8a0', mute: 0 } },
     ],
     harvest: { leaf: { a: '#5e6c3a', b: '#b0ae6a', c: '#c8c48a' }, foliage: [
       { type: 'leaves', on: 'crown', n: 9, t: [0, 1], cells: ['cabbageLeaf'], size: [0.26, 0.34], aspect: 0.95, el: [-0.05, 0.2], droop: [0.3, 0.45] }] } },
   // TOMATO (staked, as in the 1880s): a sprawling stem tied with twine to a wooden stake, side shoots, cut leaves, bunches
   // of small yellow star flowers and trusses of round fruit ripening green to red (with green calyxes). Frost: the plant
   // dead and brown on its stake. Harvest: the stake and the dead vine.
-  { id: 'tomato', label: 'Tomato (staked)', family: 'Crops', height: 1.4, seedling: 0.12, vary: 0.12, quality: { potato: 160, normal: 380, gaming: 900 },
+  { id: 'tomato', label: 'Tomato (staked)', family: 'Crops', height: 1.4, seedling: 0.12, vary: 0.12, quality: { potato: 160, normal: 380, gaming: 900 }, map: { triangles: 150 },
     wood: { ...CROP_WOOD, a: '#4a6a2a', b: '#8aa458', autumn: { a: '#4a4030', b: '#7a6a4a' } },
     leaf: { a: '#2c5422', b: '#6a9a40', c: '#3d5a22', autumn: { turn: 0.6, a: '#4a4228', b: '#867a4c', drop: [0.7, 1] } },
     light: { mix: 0.5, dark: 0.55 }, wind: { sway: 0.5, flutter: 0.8 },
@@ -1672,21 +1673,21 @@ RECIPES.push(
       { tag: 'side', on: 'stem', n: [6, 8], t: [0.1, 0.9], spread: 0.7, lift: 0.15, len: [0.3, 0.5], lenOf: false, rOf: 0.6, r1: 0.003, segs: 3, sides: 4, strength: 0.05, wander: 0.18, sag: [0.1, 0.25], level: 2, keep: true },
     ],
     foliage: [
-      { type: 'leaves', on: 'stem', n: 12, t: [0.05, 0.98], cells: ['tomatoLeaf'], size: [0.38, 0.48], sizeRamp: [1, 0.7], aspect: 0.8, el: [0.2, 0.6], droop: [0.3, 0.5] },
-      { type: 'leaves', on: 'side', n: 5, t: [0.15, 1], cells: ['tomatoLeaf'], size: [0.3, 0.4], aspect: 0.8, el: [0.2, 0.6], droop: [0.3, 0.5] },
+      { type: 'leaves', on: 'stem', n: 12, t: [0.05, 0.98], cells: ['tomatoLeaf'], size: [0.5, 0.62], sizeRamp: [1, 0.7], aspect: 0.8, el: [0.2, 0.6], droop: [0.3, 0.5] },
+      { type: 'leaves', on: 'side', n: 5, t: [0.15, 1], cells: ['tomatoLeaf'], size: [0.42, 0.52], aspect: 0.8, el: [0.2, 0.6], droop: [0.3, 0.5] },
     ],
     flowers: { flower: 'tomato', on: ['side'], share: 0.5, as: 'cloud', along: 2, gap: 0.3, count: 2, puff: 0.02, card: 0.03, from: 0.5,
-      fruit: { a: '#9a1a10', b: '#e8402a', c: '#3e6a22', card: 0.11, count: 1, cell: 'tomatoTruss' } },
+      fruit: { a: '#b02414', b: '#f04a2c', c: '#3e6a22', mid: { a: '#b86a1a', b: '#f0aa3a' }, card: 0.14, count: 1, cell: 'tomatoTruss' } },
     harvest: { flowers: null, leaf: { a: '#3e3624', b: '#76684a', c: '#4a4028' }, wood: { bark: 'fibre', a: '#4a4030', b: '#7a6a4a' } } },
   // CARROT: a crown of fine feathery leaves on long stalks, the orange shoulder of the root just showing at the soil, in
   // close rows. Harvest: the roots pulled, nothing but the trodden tops left.
-  { id: 'carrot', label: 'Carrot', family: 'Crops', height: 0.38, seedling: 0.2, vary: 0.15, quality: { potato: 40, normal: 90, gaming: 220 },
-    wood: CROP_WOOD, leaf: { a: '#24481c', b: '#5a8a34', c: '#3d5a22', autumn: { turn: 1, a: '#6a6a30', b: '#a8a058' } },
+  { id: 'carrot', label: 'Carrot', family: 'Crops', height: 0.28, seedling: 0.2, vary: 0.15, seedLeafW: 0.2, seedLeaf: 1.3, quality: { potato: 40, normal: 90, gaming: 220 },
+    wood: CROP_WOOD, leaf: { a: '#24481c', b: '#5a8a34', c: '#3d5a22', autumn: { turn: 0.55, a: '#6a6a30', b: '#a8a058' } },
     light: { mix: 0.6, dark: 0.5 }, wind: { sway: 0.8, flutter: 0.9 },
-    crop: { along: 0.07, apart: 0.35, field: 600 },
+    crop: { along: 0.1, apart: 0.42, field: 600 },
     axes: [{ tag: 'crown', len: 0.01, r0: 0.008, r1: 0.006, segs: 1, tube: false, strength: 0.5, wander: 0 }],
     foliage: [
-      { type: 'leaves', on: 'crown', n: 12, t: [0, 1], cells: ['carrotLeaf'], size: [0.3, 0.38], aspect: 0.5, el: [0.9, 1.4], droop: [0.2, 0.35] },
+      { type: 'leaves', on: 'crown', n: 12, t: [0, 1], cells: ['carrotLeaf'], size: [0.24, 0.31], aspect: 0.55, el: [0.75, 1.3], droop: [0.25, 0.4] },
       { type: 'domes', n: 1, ring: 0, size: [0.016, 0.02], squash: [1.4, 1.8], sink: 0.55, bark: 'flesh', sides: [5, 9], wavy: 0.08, youngSize: 0.3, openAt: 0, openFull: 0.01, at: 0.4,
         top: [[1, 0], [0.9, 0.5], [0.55, 0.85], [0, 0.95]], leaf: { a: '#b85a10', b: '#e8862a', mute: 0 } },
     ],
@@ -1695,23 +1696,25 @@ RECIPES.push(
   // COTTON: a bushy plant about a metre tall, maple-like leaves, cream cup flowers that turn pink as they fade, then green
   // bolls that split open white (bloom 1.3 to 1.95). Autumn: the leaves redden and fall, a white field of open bolls on
   // bare brown stalks. Harvest: the bolls picked, the bare stalks left.
-  { id: 'cotton', label: 'Cotton', family: 'Crops', height: 1.05, seedling: 0.12, vary: 0.12, quality: { potato: 200, normal: 460, gaming: 1100 },
+  { id: 'cotton', label: 'Cotton', family: 'Crops', height: 1.05, seedling: 0.12, vary: 0.12, quality: { potato: 200, normal: 460, gaming: 1100 }, map: { triangles: 150 },
     wood: { bark: 'fibre', a: '#4a5430', b: '#8a8a58', autumn: { a: '#4a3a2a', b: '#7a6248' } },
     leaf: { a: '#2c5424', b: '#6a9842', c: '#3d5a22', autumn: { turn: 0.6, a: '#6a2a1a', b: '#a8582a', drop: [0.55, 0.95] } },
     light: { mix: 0.5, dark: 0.55 }, wind: { sway: 0.4, flutter: 0.8 },
     crop: { along: 0.3, apart: 0.9, field: 300 },
     axes: [
-      { tag: 'stem', len: 0.85, r0: 0.011, r1: 0.004, flare: 1.2, segs: 5, sides: 5, strength: 0.4, wander: 0.06, lean: [0, 0.05], youngLen: 0.3 },
-      { tag: 'branch', on: 'stem', n: [9, 11], t: [0.12, 0.92], el: [0.35, 0.75], len: [0.32, 0.46], lenOf: false, lenRamp: [1.2, 0.4], rOf: 0.55, r1: 0.002, segs: 3, sides: 4, strength: 0.1, wander: 0.18, sag: [0.05, 0.15], level: 2, keep: true, at: 0.12, full: 0.55 },          // (branches early, so a young cotton is a small bush, not a bare stalk)
+      { tag: 'stem', len: 0.72, r0: 0.011, r1: 0.004, flare: 1.2, segs: 5, sides: 5, strength: 0.4, wander: 0.06, lean: [0, 0.05], youngLen: 0.3 },
+      { tag: 'branch', on: 'stem', n: [10, 12], t: [0.08, 0.92], el: [0.3, 0.65], len: [0.26, 0.38], lenOf: false, lenRamp: [1.25, 0.5], rOf: 0.55, r1: 0.002, segs: 3, sides: 4, strength: 0.1, wander: 0.18, sag: [0.05, 0.15], level: 2, keep: true, at: 0.12, full: 0.55 },          // (branches early, so a young cotton is a small bush, not a bare stalk)
     ],
     foliage: [
-      { type: 'leaves', on: 'stem', n: 12, t: [0.1, 1], cells: ['cottonLeaf'], size: [0.14, 0.18], sizeRamp: [1, 0.7], aspect: 1, el: [0.2, 0.6], droop: [0.2, 0.35] },
-      { type: 'leaves', on: 'branch', n: 6, t: [0.1, 1], cells: ['cottonLeaf'], size: [0.12, 0.16], aspect: 1, el: [0.2, 0.6], droop: [0.2, 0.35] },
+      { type: 'leaves', on: 'stem', n: 12, t: [0.1, 1], cells: ['cottonLeaf'], size: [0.16, 0.2], sizeRamp: [1, 0.7], aspect: 1, el: [0.2, 0.6], droop: [0.2, 0.35] },
+      { type: 'leaves', on: 'branch', n: 8, t: [0.05, 1], cells: ['cottonLeaf'], size: [0.14, 0.18], aspect: 1, el: [0.2, 0.6], droop: [0.2, 0.35] },
     ],
-    flowers: { flower: 'cotton', on: ['branch'], share: 0.7, as: 'cloud', along: 2, gap: 0.3, count: 1, puff: 0.03, card: 0.06, from: 0.55,
-      fruit: { a: '#d6d2c4', b: '#fbfaf4', c: '#5a3a1e', card: 0.07, count: 2, cell: 'cottonBoll' } },
+    flowers: { flower: 'cotton', on: ['branch'], share: 0.9, as: 'cloud', along: 2, gap: 0.3, count: 1, puff: 0.03, card: 0.05, from: 0.5,
+      fruit: { a: '#d6d2c4', b: '#fbfaf4', c: '#5a3a1e', card: 0.095, count: 3, cell: 'cottonBoll' } },
     harvest: { flowers: null, foliage: [], leaf: { a: '#4a3a2a', b: '#7a6248', c: '#3d3020' }, wood: { bark: 'fibre', a: '#4a3a2a', b: '#7a6248' } } },
 );
+// (after the pumpkin harvest: the dead main vines and the pumpkins on them, the side runners and flower stalks gone to nothing)
+{ const p = RECIPES.find((r) => r.id === 'pumpkin'); p.harvest.axes = p.axes.filter((A) => A.tag !== 'branch' && A.tag !== 'fl'); }
 // (There are no separate low-poly plants: the cheapest form of every plant is its Map tier, quality: 'map', in grow.js.)
 // Leaf colours measured against the reference photographs (kept outside the repository; reference/flora/MEASURES.md):
 // each plant drawn alone, the middle colour of its leaves compared by number with the middle colour of the real plant's

@@ -2453,8 +2453,8 @@ const inBox = (w, h, m) => (p) => [Math.max(m, Math.min(w - m, p[0])), Math.max(
 // plant's own season turns them gold apart from the stalks; a few ears nod a little.
 function wheatPaint(g, rand, w, h, low) {
   const k = w / 256, rootY = h * 0.995, stalks = [], fit = inBox(w, h, 4 * k); g.lineCap = 'round';
-  const n = low ? 12 : 26;
-  for (let i = 0; i < n; i++) stalks.push({ x: w / 2 + (rand() + rand() - 1) * w * 0.2, a: (rand() + rand() - 1) * 0.16, len: h * (0.7 + rand() * 0.18), depth: rand(), nod: (rand() - 0.5) * 0.5 });
+  const n = low ? 9 : 17;          // (each ear on its own stalk, spaced so the stalks show between them)
+  for (let i = 0; i < n; i++) stalks.push({ x: w / 2 + (rand() + rand() - 1) * w * 0.2, a: (rand() + rand() - 1) * 0.24, len: h * (0.7 + rand() * 0.18), depth: rand(), nod: (rand() - 0.5) * 0.5 });
   stalks.sort((p, q) => p.depth - q.depth);
   const blade = (at, sd, L, up, lum, yel) => {          // a leaf: off the stalk, arching out and over
     const mid = [at[0] + sd * L * 0.3, at[1] - L * up * 0.7], end = fit([at[0] + sd * L * (0.55 + rand() * 0.2), at[1] - L * up * 0.55 + L * (0.05 + rand() * 0.2)]);
@@ -2470,14 +2470,14 @@ function wheatPaint(g, rand, w, h, low) {
     g.fillStyle = enc(tone * 0.95, yel + 0.1); ribbon(g, stem, (t) => (low ? 3.2 : 2.1) * k * (1 - 0.35 * t));
     if (!low) { g.fillStyle = enc(Math.min(1, tone * 1.3), yel + 0.2, 0, 0.5); ribbon(g, stem.map((p) => [p[0] - 0.5 * k, p[1]]), (t) => 0.6 * k * (1 - 0.3 * t)); }
     // the ear: along the stalk's own line, nodding a little
-    const ang = s.a + s.nod * 0.35, L = h * (0.1 + rand() * 0.03), dx = Math.sin(ang), dy = -Math.cos(ang), nx = -dy, ny = dx, ns = low ? 8 : 13, el = tone * 1.18;
+    const ang = s.a + s.nod * 0.35, L = h * (0.115 + rand() * 0.03), dx = Math.sin(ang), dy = -Math.cos(ang), nx = -dy, ny = dx, ns = low ? 8 : 13, el = Math.min(1, tone * 1.12);
     for (let j = 0; j < ns; j++) {          // the awns first, behind the spikelets: fine whiskers up and out
-      const u = (j + 0.5) / ns, sd = j % 2 ? 1 : -1, cx = top[0] + dx * L * u + nx * sd * 2.4 * k, cy = top[1] + dy * L * u + ny * sd * 2.4 * k, aa = ang + sd * (0.16 + 0.08 * (1 - u)), AL = h * (0.07 + rand() * 0.03);
+      const u = (j + 0.5) / ns, sd = j % 2 ? 1 : -1, cx = top[0] + dx * L * u + nx * sd * 1.5 * k, cy = top[1] + dy * L * u + ny * sd * 1.5 * k, aa = ang + sd * (0.16 + 0.08 * (1 - u)), AL = h * (0.07 + rand() * 0.03);
       const e = fit([cx + Math.sin(aa) * AL, cy - Math.cos(aa) * AL]); g.strokeStyle = enc(Math.min(1, el * 1.05), 0.6, 1, low ? 0.9 : 0.75); g.lineWidth = (low ? 1.6 : 0.8) * k; g.beginPath(); g.moveTo(cx, cy); g.lineTo(e[0], e[1]); g.stroke();
     }
     g.strokeStyle = enc(el * 0.8, 0.5, 1); g.lineWidth = 2 * k; g.beginPath(); g.moveTo(top[0], top[1]); g.lineTo(top[0] + dx * L, top[1] + dy * L); g.stroke();
     for (let j = 0; j < ns; j++) {          // the spikelets: plump, alternate, lit on one side
-      const u = (j + 0.5) / ns, sd = j % 2 ? 1 : -1, cx = top[0] + dx * L * u + nx * sd * 2.2 * k, cy = top[1] + dy * L * u + ny * sd * 2.2 * k, r = (low ? 4.2 : 3.4) * k * (1 - 0.35 * u);
+      const u = (j + 0.5) / ns, sd = j % 2 ? 1 : -1, cx = top[0] + dx * L * u + nx * sd * 1.4 * k, cy = top[1] + dy * L * u + ny * sd * 1.4 * k, r = (low ? 3.4 : 2.5) * k * (1 - 0.35 * u);
       g.fillStyle = enc(el * (sd > 0 ? 0.82 : 1.05), 0.55, 1); g.beginPath(); g.ellipse(cx, cy, r * 0.75, r * 1.25, ang + sd * 0.35, 0, TAU); g.fill();
       if (!low) { g.fillStyle = enc(Math.min(1, el * 1.3), 0.7, 1, 0.6); g.beginPath(); g.ellipse(cx - nx * r * 0.25, cy - ny * r * 0.25, r * 0.3, r * 0.7, ang + sd * 0.35, 0, TAU); g.fill(); }
     }
@@ -2533,12 +2533,12 @@ function ricePaint(g, rand, w, h, low) {
     // a culm up, its panicle hooking over and hanging, side branches drooping from it with grains along them
     const top = [x0 + Math.sin(b.a) * b.len, rootY - Math.cos(b.a) * b.len], stem = bez(p0, [x0 + Math.sin(b.a) * b.len * 0.5, rootY - b.len * 0.5], top, 10);
     g.fillStyle = enc(tone * 0.9, 0.55); ribbon(g, stem, (t) => (low ? 2.6 : 1.6) * k);
-    const PL = h * (0.2 + rand() * 0.06), hook = bez(top, [top[0] + b.sd * PL * 0.45, top[1] - PL * 0.25], fit([top[0] + b.sd * PL * 0.7, top[1] + PL * 0.45]), 10), gl = Math.min(1, tone * 1.15);
+    const PL = h * (0.2 + rand() * 0.06), hook = bez(top, [top[0] + b.sd * PL * 0.32, top[1] - PL * 0.1], fit([top[0] + b.sd * PL * 0.42, top[1] + PL * 0.72]), 10), gl = Math.min(1, tone * 0.98);          // (bent over at the top and hanging, as the grain fills)
     g.strokeStyle = enc(gl * 0.8, 0.6, 1); g.lineWidth = (low ? 2.4 : 1.3) * k; g.beginPath(); hook.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke();
     for (let j = 2; j < hook.length; j++) {
       const p = hook[j], m = low ? 1 : 2;
       for (let e = 0; e < m; e++) {
-        const bl = PL * (0.18 + rand() * 0.22), ba = Math.PI / 2 + b.sd * (0.15 + rand() * 0.5) * -1, end = fit([p[0] + Math.cos(ba) * bl * 0.6 * b.sd + b.sd * bl * 0.15, p[1] + Math.sin(ba) * bl]);
+        const bl = PL * (0.14 + rand() * 0.16), ba = Math.PI / 2 + (rand() - 0.5) * 0.35, end = fit([p[0] + Math.cos(ba) * bl + b.sd * bl * 0.12, p[1] + Math.sin(ba) * bl]);          // (the side branches hang close along it)
         g.strokeStyle = enc(gl * 0.75, 0.55, 1, 0.9); g.lineWidth = (low ? 1.6 : 0.8) * k; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(end[0], end[1]); g.stroke();
         for (let z = 0; z < (low ? 3 : 6); z++) { const u = 0.15 + 0.85 * z / 5, gx = p[0] + (end[0] - p[0]) * u, gy = p[1] + (end[1] - p[1]) * u, gr = (low ? 2.8 : 2.0) * k;
           g.fillStyle = enc(gl * (0.85 + rand() * 0.3), 0.6 + rand() * 0.3, 1); g.beginPath(); g.ellipse(gx + (rand() - 0.5) * 2 * k, gy, gr * 0.55, gr, Math.atan2(end[1] - p[1], end[0] - p[0]) - Math.PI / 2, 0, TAU); g.fill(); }
@@ -2617,17 +2617,17 @@ function cabbageLeafPaint(g, rand, w, h, low) {
       const f = [cx + (e[0] - cx) * 0.55, y + (e[1] - y) * 0.55 - R * 0.06]; g.lineWidth = w * 0.006; g.beginPath(); g.moveTo(f[0], f[1]); g.lineTo(f[0] + (e[0] - cx) * 0.3, f[1] - R * 0.18); g.stroke(); } }
     // the cupping: lit across the near half, shaded at the foot
     const sh = g.createLinearGradient(0, cy - R, 0, cy + R); sh.addColorStop(0, enc(lum * 1.25, yel, 0, 0.18)); sh.addColorStop(0.6, enc(lum, yel, 0, 0)); sh.addColorStop(1, enc(lum * 0.6, yel, 0, 0.3)); g.fillStyle = sh; g.fillRect(0, 0, w, h);
-    g.strokeStyle = enc(lum * 0.8, yel, 0, 0.55); g.lineWidth = Math.max(1.5, w * 0.012); path(); g.stroke();
+    g.strokeStyle = enc(lum * 0.85, yel, 0, 0.3); g.lineWidth = Math.max(1.5, w * 0.01); path(); g.stroke();
   }
   g.restore();
   // the midrib: thick and pale, out from the foot, thinning toward the tip
   const mid = bez([cx, h * 0.995], [cx + w * 0.02, cy + R * 0.2], [cx, cy - R * 0.85], 12);
-  g.fillStyle = enc(Math.min(1, lum * 1.45), yel * 0.55); ribbon(g, mid, (t) => w * (0.03 * Math.pow(1 - t, 1.5) + 0.005));
+  g.fillStyle = enc(Math.min(1, lum * 1.45), yel * 0.55); ribbon(g, mid, (t) => w * (0.048 * Math.pow(1 - t, 1.3) + 0.008));
 }
 // CARROT LEAF: a long bare stalk, then a triangular blade cut three times over into fine narrow segments (a fine fern),
 // bright, the segments a little apart so the sky shows through
 function carrotLeafPaint(g, rand, w, h, low) {
-  const k = w / 128, x = w / 2, y0 = h * 0.995, y1 = h * 0.04, bladeFrom = 0.42; g.lineCap = 'round';
+  const k = w / 128, x = w / 2, y0 = h * 0.995, y1 = h * 0.04, bladeFrom = 0.2; g.lineCap = 'round';          // (the blade starts low: the tops are a feathery tuft, not leaves on bare stalks)
   g.strokeStyle = enc(0.5, 0.5); g.lineWidth = (low ? 3.4 : 2.4) * k; g.beginPath(); g.moveTo(x, y0); g.quadraticCurveTo(x + 3 * k, (y0 + y1) / 2, x, y1); g.stroke();
   const seg = (sx, sy, a, L, lum, yel) => { const e = [sx + Math.cos(a) * L, sy + Math.sin(a) * L]; g.strokeStyle = enc(lum, yel); g.lineWidth = (low ? 3.2 : 2.0) * k; g.beginPath(); g.moveTo(sx, sy); g.lineTo(e[0], e[1]); g.stroke(); };
   const pinna = (sx, sy, a, L, d) => {          // a side branch with its own side branches, each ending in fine segments
@@ -2754,7 +2754,7 @@ const PAINTERS = {
   elephantEar: elephantEarPaint, paddle: paddlePaint, bromeliad: bromeliadPaint, heads6: heads6Paint,
   // (FLORA CROPS)
   wheat: wheatPaint, cerealYoung: cerealYoungPaint, stubble: stubblePaint, rice: ricePaint, cornBits: cornBitsPaint,
-  pumpkinLeaf: (g, r, w, h, low) => lobedLeafPaint(g, r, w, h, low, { lobes: 5, cut: 0.22, span: 1.65, lobeW: 0.5, teeth: 0.035, nTeeth: 52, mottle: 1, rough: 1, lum: 0.5, yel: 0.38, vein: 0.014, stalkW: 0.05, cy: 0.27, R: 0.46 }),
+  pumpkinLeaf: (g, r, w, h, low) => lobedLeafPaint(g, r, w, h, low, { lobes: 5, cut: 0.4, span: 1.65, lobeW: 0.4, teeth: 0.05, nTeeth: 60, mottle: 1, rough: 1, lum: 0.5, yel: 0.38, vein: 0.014, stalkW: 0.05, cy: 0.27, R: 0.46 }),
   cottonLeaf: (g, r, w, h, low) => lobedLeafPaint(g, r, w, h, low, { lobes: 5, cut: 0.5, span: 1.5, lobeW: 0.34, teeth: 0.01, nTeeth: 40, lum: 0.52, yel: 0.42, vein: 0.012 }),
   cabbageLeaf: cabbageLeafPaint, carrotLeaf: carrotLeafPaint, tomatoLeaf: tomatoLeafPaint, tomatoTruss: tomatoTrussPaint, cottonBoll: cottonBollPaint,
 };
