@@ -33,7 +33,7 @@ import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } fro
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeGround, groundAt } from './terrain.js?v=1';
 import { makePlants } from './plants.js?v=15';
-import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=2';
+import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=3';
 import { makeCrowd, STILL } from './driver.js?v=2';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS } from './models.js?v=2';

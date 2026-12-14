@@ -143,7 +143,9 @@ function placeLabels() {
 // ---- the models: each downloaded the first time it is shown, then kept ----
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
-const urlOf = (file) => new URL(INFO[file].where + file + '.glb', import.meta.url).href;
+// (a model re-made since it was first served carries a version on its address, so a returning visitor gets the new file)
+const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 2, GallimimusBaby: 2 };
+const urlOf = (file) => new URL(INFO[file].where + file + '.glb' + (MODEL_VERSION[file] ? '?v=' + MODEL_VERSION[file] : ''), import.meta.url).href;
 function load(file, url) {
   const key = url || file;
   if (!cache.has(key)) cache.set(key, loader.loadAsync(url || urlOf(file)).then((g) => {
