@@ -18,11 +18,11 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=37';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=37';
-import { skyField } from './light.js?v=37';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=37';
-import { nearest as supNearest, onto as supOnto } from './support.js?v=37';
+import { hash, stream } from './rng.js?v=38';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=38';
+import { skyField } from './light.js?v=38';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=38';
+import { nearest as supNearest, onto as supOnto } from './support.js?v=38';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -177,8 +177,10 @@ function creep(R, start, dir, length, r0, r1, o, rule, SUP, fromParent) {
   for (let i = 1; i <= o.segs; i++) {
     const f = i / o.segs, r = lerp(r0, r1, f), pull = rule.pull === 'out' ? norm([p[0] + 1e-4, 0, p[2]]) : o.pull;
     d = norm(add(add(d, mul(pull, o.strength)), mul(unit(R), o.wander)));
-    const o2 = supOnto(SUP, mad(p, d, step), r), q = o2.p, m = sub(q, p), l = len(m);
-    if (rule.stayOn !== false && i > 1 && nPrev && dot(nPrev, o2.n) < 0.62) break;          // (an edge: the wall's top, a fork: it stops there rather than cut the corner)
+    let o2 = supOnto(SUP, mad(p, d, step), r);
+    if (supNearest(SUP, lerp3(p, o2.p, 0.5), true).d < -r) { const dt = sub(d, mul(o2.n, dot(d, o2.n))); if (len(dt) > 1e-4) o2 = supOnto(SUP, mad(p, norm(dt), step), r); }          // (a step that went into a thin wall came out on its far face: taken along the face instead)
+    const q = o2.p, m = sub(q, p), l = len(m);
+    if (rule.stayOn !== false && SUP.kind !== 'heap' && i > 1 && nPrev && dot(nPrev, o2.n) < 0.62) break;          // (on a heap there is no edge: it sprawls on over the ground)          // (an edge: the wall's top, a fork: it stops there rather than cut the corner)
     nPrev = o2.n;
     if (l > 1e-6) d = norm(m);
     p = q; pts.push(p); rad.push(r);
@@ -1731,7 +1733,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       }
     }
   });
-  if (recipe.support) F.blooms = F.blooms.filter((b) => { const D = headDir(b.fl, b), reach = b.size * (b.fl.card ? b.fl.card.h : 1); return b.p[1] + Math.min(0, D[1]) * reach > 0.01; });          // (FLORA VINES: a chain or a bunch that would hang into the ground, off a vine sprawled on it, is not grown)
+ if (recipe.support) F.blooms = F.blooms.filter((b) => { const D = headDir(b.fl, b), reach = b.size * (b.fl.card ? b.fl.card.h : 1); return b.p[1] + Math.min(0, D[1]) * reach > 0.01; });          // (FLORA VINES: a chain or a bunch that would hang into the ground, off a vine sprawled on it, is not grown)
   // (and no head's little stalk, nor any stem, through a neighbour head, of its own bunch or another's: a head still
   // crossed is stood further out along the way it faces, its own little stalk drawn out to it; FLORA JOINS)
   const stemSegs = []; for (const B of ax.all) if (B.rule.tube !== false) { const n = B.pts.length - 1; for (let i = 0; i < n; i++) stemSegs.push([B.pts[i], B.pts[i + 1], B]); for (let m = 1; m <= Math.max(n - 1, 6); m++) if (m !== n) for (let i = 0; i < m; i++) stemSegs.push([pointOn(B, i / m), pointOn(B, (i + 1) / m), B]); }          // (as grown, and as drawn in fewer pieces at the lower tiers)
@@ -1954,7 +1956,7 @@ export function windJoints(recipe, seed = 1, quality = 'normal', growth = 1, blo
   const S = sk.size, P = geo.pos, bw = geo.bw, gaps = []; let joints = 0, gap = 0, drift = 0, worst = null;
   for (const [N, verts] of geo.track) {
     if (!N.host || !N.foot) continue;
-    const H = N.host.ax, at = moved(geo, pointOn(H, N.host.t), H, N.host.t), hn = axisNode(sk, H), wood = geo.track.get(hn);          // (the wood where it is drawn: FLORA JOINS sits parts on that)
+    const H = N.host.ax, fs = H.rule && H.rule.tube === false && sk.recipe && sk.recipe.support ? footShift(geo, H) : null, at = fs ? add(pointOn(H, N.host.t), fs) : moved(geo, pointOn(H, N.host.t), H, N.host.t), hn = axisNode(sk, H), wood = geo.track.get(hn);          // (FLORA VINES: a head on a stalk too short to draw moves with its cane as drawn, as it is emitted)          // (the wood where it is drawn: FLORA JOINS sits parts on that)
     joints++;
     const g = Math.max(0, len(sub(N.foot, at)) - radiusOn(H, N.host.t) * 1.2) * S;
     if (g > 0.005 && !N.snapped) gaps.push({ g: +g.toFixed(3), kind: N.kind, on: H.tag, at: +N.host.t.toFixed(2) });          // (a part snapped in at the far tiers is a mass of the crown: joinCheck holds it by overlap)

@@ -32,7 +32,7 @@
 //            the head hangs over), flat }
 // Every petal bends along its length (its profile) and the broad ones are cupped across; a head has a bud, an open and a
 // faded form (stage 0..2), and behind it sepals or bracts, so its back reads as a flower too.
-import { HEADS2, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=37';
+import { HEADS2, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=38';
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -776,11 +776,11 @@ export const FLOWERS = {
   cotton: { label: 'Cotton flower', shape: 'cup', size: 0.042, petals: 5, petal: 'round', layers: [{ n: 5, rings: 1, pic: 'round', prof: [1.1, 1.5], wide: 1.25, cup: 0.5 }], centre: { kind: 'stamens', size: 0.32, flat: true }, sepals: 3, colours: { tip: '#f4e6a2', base: '#e6d07a', streak: '#c89a7a', centre: '#e0c860', centre2: '#f0dc80', back: '#4a6a2a', faded: '#b8386a' }, fade: { brown: 0.85, shrink: 0.9, drop: 0.6 }, carry: { how: 'single', nod: 0.1 } },
   // (FLORA VINES) WISTERIA: long drooping chains of lilac-purple pea flowers, palest and open at the top, buds at the tip,
   // hanging from short stalks under the vine (a white variety); after flowering they drop, leaving the stalks
-  wisteria: { label: 'Wisteria', shape: 'cup', size: 0.1, card: { pic: 'wisteria', n: 2, w: 1.1, h: 4, greenBud: false }, fade: { brown: 0.5, shrink: 0.35, drop: 6, cards: true }, colours: { tip: '#c6b4ea', base: '#8466c4', back: '#5a6a3a', sepal: '#6a7a3a', faded: '#8a7a6a' }, carry: { how: 'spike', beyond: 0.36 } },
-  wisteriaWhite: { label: 'Wisteria (white)', shape: 'cup', size: 0.1, card: { pic: 'wisteria', n: 2, w: 1.1, h: 4, greenBud: false }, fade: { brown: 0.5, shrink: 0.35, drop: 6, cards: true }, colours: { tip: '#f6f4ec', base: '#d6d0d8', back: '#6a7a4a', sepal: '#6a7a3a', faded: '#a09a86' }, carry: { how: 'spike', beyond: 0.36 } },
+  wisteria: { label: 'Wisteria', shape: 'cup', size: 0.1, card: { pic: 'wisteria', n: 2, w: 1.1, h: 4.6, greenBud: false }, fade: { brown: 0.5, shrink: 0.35, drop: 6, cards: true }, colours: { tip: '#c6b4ea', base: '#8466c4', back: '#5a6a3a', sepal: '#6a7a3a', faded: '#8a7a6a' }, carry: { how: 'spike', beyond: 0.36 } },
+  wisteriaWhite: { label: 'Wisteria (white)', shape: 'cup', size: 0.1, card: { pic: 'wisteria', n: 2, w: 1.1, h: 4.6, greenBud: false }, fade: { brown: 0.5, shrink: 0.35, drop: 6, cards: true }, colours: { tip: '#f6f4ec', base: '#d6d0d8', back: '#6a7a4a', sepal: '#6a7a3a', faded: '#a09a86' }, carry: { how: 'spike', beyond: 0.36 } },
   // GRAPES: a bunch hanging from its stalk, green and small after the vine flowers, swelling and turning purple as it ripens
   // (the bloom's stage: buds 0, green 1, ripe purple 2: the `faded` colour is the ripe one)
-  grapes: { label: 'Grapes', shape: 'cup', size: 0.1, stageVary: 0.15, card: { pic: 'grapes', n: 2, w: 1.25, h: 2, greenBud: false }, fade: { brown: 0.92, shrink: 1, drop: 0, cards: false }, colours: { tip: '#c2d27a', base: '#4e6a24', back: '#4e6a24', sepal: '#4e6a24', faded: '#3a2244' }, carry: { how: 'spike', beyond: 0.17 } },
+  grapes: { label: 'Grapes', shape: 'cup', size: 0.13, stageVary: 0.15, card: { pic: 'grapes', n: 2, w: 1.25, h: 2, greenBud: false }, fade: { brown: 0.92, shrink: 1, drop: 0, cards: false }, colours: { tip: '#c2d27a', base: '#4e6a24', back: '#4e6a24', sepal: '#4e6a24', faded: '#3a2244' }, carry: { how: 'spike', beyond: 0.17 } },
   // MORNING GLORY: wide blue-violet funnels, the throat white, five pale bands to the rim, opening up and out from the vine
-  morningGlory: { label: 'Morning glory', shape: 'trumpet', size: 0.1, deep: 0.75, petals: 5, wide: 1.3, centre: { kind: 'none' }, colours: { tip: '#5c86e2', base: '#f6f2e0', streak: '#8eacec', back: '#8a9ad8', sepal: '#4e7a34', faded: '#7a5a8a' }, carry: { how: 'single', nod: 0.35 } },
+  morningGlory: { label: 'Morning glory', shape: 'trumpet', size: 0.09, deep: 0.75, petals: 5, wide: 1.3, centre: { kind: 'none' }, colours: { tip: '#5c86e2', base: '#f6f2e0', streak: '#8eacec', back: '#8a9ad8', sepal: '#4e7a34', faded: '#7a5a8a' }, carry: { how: 'single', nod: 0.35 } },
 };

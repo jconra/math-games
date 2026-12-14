@@ -72,11 +72,12 @@ export function pergola({ w = 3, d = 2.4, h = 2.4, postR = 0.075, beam = [0.08, 
   const z0 = -(postR + 0.05), x0 = 0, parts = [], yb = h - rafter[1], yt = h;
   for (const [x, z] of [[x0, z0], [x0 + w, z0], [x0, z0 - d], [x0 + w, z0 - d]]) parts.push({ a: [x, -0.02, z], b: [x, yb, z], r: postR, look: 'wood', flat: true });
   for (const z of [z0, z0 - d]) parts.push({ box: [x0 - 0.3, yb - beam[1], z - beam[0] / 2, x0 + w + 0.3, yb, z + beam[0] / 2], look: 'wood' });
-  const n = Math.max(2, Math.round((w + 0.4) / every)); for (let i = 0; i <= n; i++) { const x = x0 - 0.2 + (w + 0.4) * i / n; parts.push({ box: [x - rafter[0] / 2, yb, z0 - d - 0.35, x + rafter[0] / 2, yt, z0 + 0.35], look: 'wood' }); }
+  const n = Math.max(2, Math.round((w + 0.4) / every)), side = x0 - 0.2 + (w + 0.4) * Math.ceil(0.2 * n / (w + 0.4) + 1e-6) / n - rafter[0] / 2;          // (side: the near side of the first rafter past the vine's post, which its stems go up over the beam)
+  for (let i = 0; i <= n; i++) { const x = x0 - 0.2 + (w + 0.4) * i / n; parts.push({ box: [x - rafter[0] / 2, yb, z0 - d - 0.35, x + rafter[0] / 2, yt, z0 + 0.35], look: 'wood' }); }
   parts.push({ box: [x0 - 0.2, yt - 0.02, z0 - d - 0.35, x0 + w + 0.2, yt, z0 + 0.35], ghost: true });
   return { kind: 'pergola', w, d, h, z0, parts, top: yt,
     guides: { up: [{ pts: [[x0, 0, z0], [x0, yb - beam[1], z0]], r: postR }],
-      over: [0, 1, 2, 3, 4, 5].map((i) => { const zf = z0 + beam[0] / 2 + 0.02, up = [[x0, yb - beam[1], zf], [x0, yb, zf], [x0, yt + 0.03, zf]], a = (i + 0.5) / 6 * Math.PI / 2, reach = Math.min(w / Math.max(1e-3, Math.cos(a)), d / Math.max(1e-3, Math.sin(a))) * 0.97;          // (up the beam's face between two rafters, then out over the top in a fan, from along the front to back along the side)
+      over: [0, 1, 2, 3, 4, 5].map((i) => { const zf = z0 + beam[0] / 2 + 0.02, xs = side - 0.022, up = [[x0, yb - beam[1], zf], [xs, yb - 0.03, zf], [xs, yb + 0.05, zf], [xs, yt + 0.03, zf]], a = (i + 0.5) / 6 * Math.PI / 2, reach = Math.min(w / Math.max(1e-3, Math.cos(a)), d / Math.max(1e-3, Math.sin(a))) * 0.97;          // (up the beam's face between two rafters, then out over the top in a fan, from along the front to back along the side)
         return { pts: [...up, [x0 + Math.cos(a) * reach * 0.5, yt + 0.03, z0 - Math.sin(a) * reach * 0.5], [x0 + Math.cos(a) * reach, yt + 0.03, z0 - Math.sin(a) * reach]], r: 0 }; }) },
     feet: [{ p: [x0, 0, z0 + postR], n: [0, 0, 1], round: { c: [x0, 0, z0], r: postR } }] };
 }
@@ -187,7 +188,7 @@ function nearPart(P, p) {
 }
 // p moved onto the support's surface, `off` out from it (a stem's radius): -> { p, n }
 export function onto(S, p, off = 0) {
-  if (S.kind === 'pergola' && p[1] > S.top - 0.06 && p[0] > -0.2 && p[0] < S.w + 0.2 && p[2] < S.z0 + 0.35 && p[2] > S.z0 - S.d - 0.35) return { p: [p[0], S.top + off, p[2]], n: [0, 1, 0], d: p[1] - S.top };          // (over a pergola's top: laid on the rafters, never down the side of one into the gap between)
+  if (S.kind === 'pergola' && p[1] > S.top - 0.15 && p[0] > -0.2 && p[0] < S.w + 0.2 && p[2] < S.z0 + 0.35 && p[2] > S.z0 - S.d - 0.35) return { p: [p[0], S.top + off, p[2]], n: [0, 1, 0], d: p[1] - S.top };          // (over a pergola's top: laid on the rafters, never down the side of one into the gap between)
   const h = nearest(S, p); return { p: add(h.q, mul(h.n, off)), n: h.n, d: h.d };
 }
 
