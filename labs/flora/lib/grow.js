@@ -18,11 +18,11 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=39';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=39';
-import { skyField } from './light.js?v=39';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=39';
-import { nearest as supNearest, onto as supOnto } from './support.js?v=39';
+import { hash, stream } from './rng.js?v=40';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=40';
+import { skyField } from './light.js?v=40';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=40';
+import { nearest as supNearest, onto as supOnto } from './support.js?v=40';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -201,7 +201,7 @@ function followGuide(R, G, from, length, r0, r1, rule, k, n, SUP) {
   const segs = rule.segs ?? 8, L = Math.max(1e-3, Math.min(length, total - s0)), tw = rule.twine || {}, ph = (tw.phase ?? 0) + (k / Math.max(1, n)) * TAU + R.range(-0.4, 0.4) * (tw.jitter ?? 1), turns = tw.turns ?? 0, wd = rule.wander ?? 0;
   const wf = [R.range(1.2, 2.6), R.range(1.2, 2.6), R.range(0, TAU), R.range(0, TAU)], pts = [], rad = [];
   const ss = []; for (let i = 0; i <= segs; i++) ss.push(s0 + L * i / segs);
-  if (G.held) for (let j = 1; j + 1 < gp.length; j++) if (cum[j] > s0 + 0.02 && cum[j] < s0 + L - 0.02 && !ss.some((v) => Math.abs(v - cum[j]) < 0.04)) ss.push(cum[j]);          // (round a limb: a ring at each corner of the line too, so the rope keeps its way over it)
+  if (G.held && rule.corners !== false) for (let j = 1; j + 1 < gp.length; j++) if ((G.rings !== 'held' || G.held.some((h) => Math.abs(h - j) <= 2) || (G.ringAt && G.ringAt.includes(j))) && cum[j] > s0 + 0.02 && cum[j] < s0 + L - 0.02 && !ss.some((v) => Math.abs(v - cum[j]) < 0.04)) ss.push(cum[j]);          // (round a limb: a ring at each corner of the line too, so the rope keeps its way over it; `rings: 'held'`, only at its corners round a limb; a rule's `corners: false`, none: FLORA VINES FIX)
   ss.sort((p, q) => p - q);
   for (let i = 0; i < ss.length; i++) {
     const s = ss[i], [c, d] = at(s), r = lerp(r0, r1, (s - s0) / L), u = sideOf(d), v = cross(d, u), ring = G.r > 0 ? G.r + r : (tw.r ?? 0), a = ph + TAU * turns * (s - s0), fade = from && i === 0 ? 0 : Math.min(1, (s - s0) / 0.25 + (from ? 0 : 1));
@@ -1681,6 +1681,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
   socks.forEach((sock, si) => {
     const stage = bloom ?? sock.stage ?? 1; F.bloom = stage;
     if (!sock || !sock.flower || g < (sock.from ?? 0.6)) return;
+    if (sock.picked != null && (recipe.leafDrop ?? 0) >= sock.picked) return;          // (picked: gone once that share of its leaves has fallen, a vineyard's grapes picked before winter: FLORA VINES FIX)
     const fl = flowerOf(sock.flower), R = stream(hash(seed, 101, si)), k = (sock.size ?? 1), f = k === 1 ? fl : { ...fl, size: fl.size * k }, cloud = sock.as ? sock.as === 'cloud' : f.size < H * 0.03;
     if (cloud && stage >= 1.95 && !sock.fruit) return;          // (blossom over: the tree in leaf only; a flower of its own size leaves its seed head, FLORA GROW)
     const spent = f.card && f.fade && f.fade.cards && f.fade.shrink < 0.3 ? lerp(1, 0.1, smooth(1.55, 1.95, stage)) : 1;          // (a card head that withers away, a lilac's cone: going over, fewer and fewer, a tenth keep their dry heads, the rest's triangles back to the leaves, FLORA SHRUBS)
@@ -1752,7 +1753,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
         }
         // (root: the wood this head grows from; via: the point its own little stalk leaves from, where the carry sets it off the stem)
         const hs = carry(f, end, stage, stream(hash(seed, 109, A.id, si, q))), single = !off && q === 0 && per === 1 && hs.length === 1 && (f.carry.how || 'single') === 'single' && clear === tip && A.pts && A.span;
-        if (sock.sizeK && recipe.support) for (const h of hs) h.size *= sock.sizeK;          // (FLORA VINES sizeK: the same flower bigger on one support, as a wisteria's chains are longest hung under a pergola)
+        if (sock.sizeK && recipe.support) for (const h of hs) h.size *= Array.isArray(sock.sizeK) ? lerp(sock.sizeK[0], sock.sizeK[1], (hash(h.key, 157) >>> 0) / 4294967296) : sock.sizeK;          // (FLORA VINES sizeK: the same flower bigger on one support, as a wisteria's chains are longest hung under a pergola; [a, b]: each its own size in that range, FLORA VINES FIX)
         if (sock.longK && recipe.support) for (const h of hs) if (h.long) h.long *= Array.isArray(sock.longK) ? lerp(sock.longK[0], sock.longK[1], Math.pow((hash(h.key, 151) >>> 0) / 4294967296, 0.8)) : sock.longK;          // (FLORA VINES FIX longK: a chain of cards that long times its own, each its own length within the range: an old wisteria's chains, long and uneven, hanging from a pergola)
         if (sock.hang && recipe.support) for (const h of hs) h.d = norm(add(mul(norm(h.d), 1 - sock.hang), [0, -sock.hang, 0]));          // (FLORA VINES hang: chains that hang straight down under their stem, as a wisteria's do, whichever way the stem runs)
         for (const h of hs) clearHead(h, f, A, stemSegs, off);
@@ -1813,7 +1814,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       }
     }
   });
- if (recipe.support) F.blooms = F.blooms.filter((b) => { const D = headDir(b.fl, b), reach = b.size * (b.fl.card ? b.fl.card.h : 1); return b.p[1] + Math.min(0, D[1]) * reach > 0.01; });          // (FLORA VINES: a chain or a bunch that would hang into the ground, off a vine sprawled on it, is not grown)
+ if (recipe.support) F.blooms = F.blooms.filter((b) => { const D = headDir(b.fl, b), reach = b.long ?? b.size * (b.fl.card ? b.fl.card.h : 1); return b.p[1] + Math.min(0, D[1]) * reach > 0.01; });          // (FLORA VINES: a chain or a bunch that would hang into the ground, off a vine sprawled on it, is not grown; a chain of cards as long as it is drawn: FLORA VINES FIX)
   // (and no head's little stalk, nor any stem, through a neighbour head, of its own bunch or another's: a head still
   // crossed is stood further out along the way it faces, its own little stalk drawn out to it; FLORA JOINS)
   const stemSegs = []; for (const B of ax.all) if (B.rule.tube !== false) { const n = B.pts.length - 1; for (let i = 0; i < n; i++) stemSegs.push([B.pts[i], B.pts[i + 1], B]); if (!B.rule.whole) for (let m = 1; m <= Math.max(n - 1, 6); m++) if (m !== n) for (let i = 0; i < m; i++) stemSegs.push([pointOn(B, i / m), pointOn(B, (i + 1) / m), B]); }          // (as grown, and as drawn in fewer pieces at the lower tiers; `whole`: a stem always drawn in all its pieces, with `allSegs`, a wisteria's limb along a beam: FLORA VINES FIX)
