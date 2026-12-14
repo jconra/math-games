@@ -7,10 +7,10 @@ import { CHUNK, chunkArrays, waterArrays, forestCount, looks } from './land.js';
 
 // (round twelve: the sea floor's colour fades to the deep water's, by half every FLOOR_FADE metres of water over it (linear
 // colour); over water shallower than CLEAR_TO metres the sea sheet is no more solid than SEA_MOST, so near the shore what
-// swims under it shows through; over deeper water no more solid than DEEP_MOST, so a swimmer just under the surface shows
-// there too, faintly. Pieces of sea floor deeper than HIDE_UNDER are drawn only when the camera is under the water; from
+// swims under it shows through; over deeper water no more solid than DEEP_MOST, so a swimmer near the surface shows
+// there too (the swimmers and the floor darken with their own depth, sea.js `patch`, so the sheet need not hide them). Pieces of sea floor deeper than HIDE_UNDER are drawn only when the camera is under the water; from
 // above, one plain sheet of the deep water's colour lies ABYSS metres down instead, out to the horizon (sea.js colours it))
-const DEEP = [0.0017, 0.0144, 0.0242], FLOOR_FADE = 14, SEA_MOST = 0.58, DEEP_MOST = 0.82, CLEAR_TO = 30, HIDE_UNDER = 60, ABYSS = 45;
+const DEEP = [0.0017, 0.0144, 0.0242], FLOOR_FADE = 14, SHORE_MOST = 0.32, SEA_MOST = 0.42, DEEP_MOST = 0.55, CLEAR_TO = 30, HIDE_UNDER = 60, ABYSS = 45;
 // the steps by distance (m from the eye to the piece's nearest point), for each quality
 const STEPS = { potato: [[220, 2], [700, 4], [1e9, 8]], normal: [[260, 1], [700, 2], [1600, 4], [1e9, 8]], gaming: [[420, 1], [1000, 2], [2200, 4], [1e9, 8]] };
 
@@ -61,11 +61,12 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true } = {}) {
   for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
     const v = b * N + a, x = xs[a], z = xs[b], inside = Math.abs(x) <= L.world / 2 && Math.abs(z) <= L.world / 2;
     const d = inside ? L.sea - L.heightAt(Math.max(-L.world / 2 + 1, Math.min(L.world / 2 - 1, x)), Math.max(-L.world / 2 + 1, Math.min(L.world / 2 - 1, z))) : 1e9;
-    sp[v * 3] = x; sp[v * 3 + 1] = L.sea; sp[v * 3 + 2] = z; sc[v * 4] = sc[v * 4 + 1] = sc[v * 4 + 2] = 1; sc[v * 4 + 3] = d < CLEAR_TO ? 0.45 + (SEA_MOST - 0.45) * d / CLEAR_TO : Math.min(DEEP_MOST, SEA_MOST + (DEEP_MOST - SEA_MOST) * (d - CLEAR_TO) / CLEAR_TO);
+    sp[v * 3] = x; sp[v * 3 + 1] = L.sea; sp[v * 3 + 2] = z; sc[v * 4] = sc[v * 4 + 1] = sc[v * 4 + 2] = 1; sc[v * 4 + 3] = d < CLEAR_TO ? SHORE_MOST + (SEA_MOST - SHORE_MOST) * d / CLEAR_TO : Math.min(DEEP_MOST, SEA_MOST + (DEEP_MOST - SEA_MOST) * (d - CLEAR_TO) / CLEAR_TO);
   }
   for (let b = 0; b < N - 1; b++) for (let a = 0; a < N - 1; a++) { const v = b * N + a; si.push(v, v + N, v + 1, v + 1, v + N, v + N + 1); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 4)); sg.setIndex(si); sg.computeVertexNormals();
-  const seaMat = new THREE.MeshPhongMaterial({ color: 0x1f5a74, specular: 0x6d8a99, shininess: 60, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  // (round twelve: a small sharp sun glint, as on flat water, so a high sun no longer whitens a wide patch of sea from above)
+  const seaMat = new THREE.MeshPhongMaterial({ color: 0x1f5a74, specular: 0x6d8a99, shininess: 5000, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const sea = new THREE.Mesh(sg, seaMat); sea.renderOrder = 1; sea.receiveShadow = false; sea.frustumCulled = false; scene.add(sea);
   const abyss = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x05202b }));
   abyss.position.y = L.sea - ABYSS; abyss.frustumCulled = false; scene.add(abyss);

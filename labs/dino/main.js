@@ -432,7 +432,7 @@ function swimAlong(a, b, o, t, marks20) {
   const depth = Math.max(F.d, top), floor = seabed(F.x, F.z);
   a.x = F.x; a.z = F.z; a.v = F.v;
   a.y = Math.max(floor + 0.2, L.sea - depth - tall / 2);
-  a.swim = { yaw: F.yaw, turn: F.turn, pitch: surf ? 0 : F.pitch, roll: Math.max(-0.35, Math.min(0.35, -F.turn * 0.6)), surf, hit: !!(marks20 & 32), bite: !!(marks20 & 64), sink: sw ? (sw.sink || 0) * s : 0 };
+  a.swim = { yaw: F.yaw, turn: F.turn, pitch: surf ? 0 : F.pitch, roll: Math.max(-0.35, Math.min(0.35, -F.turn * 0.6)), surf, dive: !surf && F.pitch > 0.3, hit: !!(marks20 & 32), bite: !!(marks20 & 64), sink: sw ? (sw.sink || 0) * s : 0 };
 }
 
 // ---- each frame ----
@@ -473,7 +473,7 @@ function frame(now = performance.now(), fixedDt = null) {
   const tiers = pickTiers(list, { fovY: camera.fov * Math.PI / 180, h: renderer.domElement.height, budget: BUDGET[tier], prev: prev.some((p) => p !== undefined) ? prev.map((p) => (p === undefined ? DOT : p)) : null });
   // (the driver: every animal, in view or not, so its clip keeps its own time and comes back in its own place)
   const simDt = filmT != null ? dt : st.paused ? 0 : dt * Math.min(4, Math.max(1, st.speed || 4));
-  const pose = crowd.step(simDt, items.filter((a) => a.model).map((a) => (a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, hit: a.swim.hit, bite: a.swim.bite }
+  const pose = crowd.step(simDt, items.filter((a) => a.model).map((a) => (a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
     : { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
   // (a flyer's height in the air from the driver, and the circle it skims as it fishes)
   items.forEach((a, j) => { if (!a.fly) return; const p = pose.get(a.id); if (!p) return; if (p.ox || p.oz) { a.x += p.ox; a.z += p.oz; drawn[j].x = a.x; drawn[j].z = a.z; a.y = ground(a.x, a.z); } if (p.hd != null) a.h = p.hd; if (p.alt) a.y += p.alt; drawn[j].y = a.y; });
@@ -593,5 +593,5 @@ window.DINO = {
   bench: (n, ms) => new Promise((res) => { benchDone = (m) => { benchDone = null; res(m); }; post({ type: 'bench', n, ms }); }),
   lookFrom: (p, t) => C.lookFrom(p, t), ground,
   // (round twelve: for the sea's films)
-  seabed, kindOf: (k) => (SPECIES[k] ? SPECIES[k].id : ''), lenOf: (id) => { for (const d of drawn) if (d.id === id) return d.len; return 0; }, seaLook, swimmers,
+  land, scene, seabed, kindOf: (k) => (SPECIES[k] ? SPECIES[k].id : ''), lenOf: (id) => { for (const d of drawn) if (d.id === id) return d.len; return 0; }, seaLook, swimmers,
 };

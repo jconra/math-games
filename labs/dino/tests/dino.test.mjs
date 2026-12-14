@@ -260,6 +260,11 @@ test('round twelve: a swimmer\'s clip is by its speed and its turn, it comes up 
   assert.equal(run({ v: sw }), 'Swim'); assert.equal(run({ v: fast * 1.1 }), 'SwimFast'); assert.equal(run({ v: 0.02 }), 'Idle');
   assert.equal(run({ v: sw, turn: 0.3 }), 'TurnLeft'); assert.equal(run({ v: sw, turn: -0.3 }), 'TurnRight');
   assert.equal(run({ state: 23, v: 0.3, surf: true }), 'Surface');
+  // (off the top it dives: Dive once, then back to swimming; a steep dive begun plays it too, but not again within DIVE_GAP)
+  assert.equal(crowd.step(1 / 30, [one({ v: sw })]).get(1).a.clip, 'Dive', 'leaving the top: Dive');
+  assert.equal(run({ v: sw }, 9), 'Swim', 'then it swims on');
+  assert.equal(crowd.step(1 / 30, [one({ v: sw, dive: true })]).get(1).a.clip, 'Dive', 'a steep dive begun: Dive');
+  run({ v: sw }, 4); assert.notEqual(crowd.step(1 / 30, [one({ v: sw, dive: true })]).get(1).a.clip, 'Dive', 'not again so soon');
   crowd.step(1 / 30, [one({ v: sw })]); assert.equal(crowd.step(1 / 30, [one({ v: sw, hit: true })]).get(1).a.clip, 'Hit', 'struck: Hit at once');
   run({ v: sw, hit: true }, 3); assert.notEqual(run({ v: sw, hit: true }, 1), 'Hit', 'once, not again while the mark stays');
   let bit = 0; for (let i = 0; i < 30 * 30; i++) if (crowd.step(1 / 30, [one({ state: 19, v: sw * 0.5 })]).get(1).a.clip === 'Bite') bit++;

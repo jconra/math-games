@@ -119,10 +119,11 @@ export const FAST_FOR = 0.25, SLOW_FOR = 1.5;   // s: fast this long and it take
 // played so its strokes keep pace with the water) and by its turn: turning faster than TURN_ON it plays TurnLeft or TurnRight
 // (the body curves into the turn) until it is turning slower than TURN_OFF; now and then, cruising, it coasts a while (Glide).
 // Slower than SWIM_STILL it hangs in the water (Idle: a shark's Idle is a slow swim, as a shark must keep moving). Up at the
-// top for air (`surf`) a reptile plays Surface. Struck, it plays Hit once; biting (a kill, a meal of fish or the sea floor's
+// top for air (`surf`) a reptile plays Surface; leaving the top, or heading steeply down (`dive`), it plays Dive once (no
+// oftener than DIVE_GAP). Struck, it plays Hit once; biting (a kill, a meal of fish or the sea floor's
 // food), Bite once now and then.
-//   in the list: { swim: true, v, turn (radians a second, left +), surf, hit, bite }
-export const TURN_ON = 0.11, TURN_OFF = 0.05, SWIM_STILL = 0.12;
+//   in the list: { swim: true, v, turn (radians a second, left +), surf, dive, hit, bite }
+export const TURN_ON = 0.11, TURN_OFF = 0.05, SWIM_STILL = 0.12, DIVE_GAP = 8;
 export const GLIDE_EVERY = [10, 26], GLIDE_FOR = [2.5, 6];   // s: a cruising swimmer coasts this often, for this long
 export const BITE_EVERY = { feed: [1.8, 4], fish: [3, 9], graze: [3, 9] };   // s: between bites as it eats
 export function swimClip(d, a) {
@@ -258,6 +259,9 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
     if (eatEvery && !a.surf) { d.biteIn = (d.biteIn ?? eatEvery[0] + (eatEvery[1] - eatEvery[0]) * d.rnd()) - dt; }
     const bite = (!!a.bite && !d.wasBite) || (eatEvery && d.biteIn <= 0); d.wasBite = !!a.bite;
     if (bite && sp.Bite && !(c && !c.loop && c.ran < c.end)) { d.biteIn = undefined; start(d, 'Bite', nb, { once: true, at: 0, fade: 0.15 }); return; }
+    // (going down: off the top, or a steep dive begun)
+    const dive = (d.wasSurf && !a.surf) || (!!a.dive && !d.wasDive); d.wasSurf = !!a.surf; d.wasDive = !!a.dive; d.sinceDive = (d.sinceDive ?? DIVE_GAP) + dt;
+    if (dive && sp.Dive && d.sinceDive >= DIVE_GAP && !(c && !c.loop && c.ran < c.end)) { d.sinceDive = 0; start(d, 'Dive', nb, { once: true, at: 0, fade: 0.5 }); return; }
     // (a one-off runs to its end; then the swimming clip for its speed and turn, held at least a moment so it never flickers)
     if (c && !c.loop && c.ran < c.end) return;
     const w = swimClip(d, a);
