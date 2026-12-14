@@ -7,7 +7,7 @@
 // swelling, so a young one is a few stems starting up its support from the ground and an old one covers it. Its stems lie
 // on the support and do not move in the wind (`bend: 0`); its leaves flutter, its hanging chains, bunches and ropes swing.
 // Each set against its photographs (reference/flora/<id>/, kept outside the repository).
-import { HEAP } from './support.js?v=38';
+import { HEAP } from './support.js?v=39';
 
 const NOBEND = { bend: 0 };
 // the parts every vine has, whatever it grows on

@@ -72,7 +72,7 @@ test('the parts: leaves, petals, the middle and fruit are told apart in every co
 
 test('glow: a flower\'s glow per part lands in its corners, and none glows unasked', () => {
   const glow = (r) => { const g = growPlant(r, { seed: 3, quality: 'gaming', ...quiet }); let n = 0; for (let i = 0; i < g.wind.length; i += 4) if (g.wind[i] & 31) n++; return n; };
-  for (const r of RECIPES) if (r.id !== 'moonbell') assert.equal(glow(r), 0, r.id + ' glows');
+  for (const r of RECIPES) if (r.id !== 'moonbell' && !(r.fx && r.fx.glow)) assert.equal(glow(r), 0, r.id + ' glows');          // (a fantasy plant's own glow: tests/fantasy.test.mjs)
   assert.ok(glow(RECIPE.moonbell) > 100, 'the moonbell glows');
 });
 

@@ -14,16 +14,16 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?pool=8 (a water plant's pool that wide, for a patch of them)  ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=38';
-import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=38';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=38';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=38';
-import { coverage } from './lib/mips.js?v=38';
+import { Flora } from './lib/flora.js?v=39';
+import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=39';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=39';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=39';
+import { coverage } from './lib/mips.js?v=39';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
-import { WIND_START } from './lib/wind.js?v=38';
-import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=38';
-import { woodOf } from './lib/grow.js?v=38';
+import { WIND_START } from './lib/wind.js?v=39';
+import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=39';
+import { woodOf } from './lib/grow.js?v=39';
 import { standOf, disposeStand } from './stands.js?v=1';
 
 const Q = new URLSearchParams(location.search);
@@ -46,6 +46,7 @@ const S = {
   lod: Q.get('lod') === '0' ? 0 : 1, lodScale: +(Q.get('lodscale') || 1), lodTint: Q.get('lodtint') === '1' ? 1 : 0, step: Q.get('step') || 'auto',
   sunHeight: +(Q.get('sunh') || 46), sunTurn: +(Q.get('sunt') || 220), wind: Q.get('wind') != null ? +Q.get('wind') : WIND_START.strength, gusts: Q.get('gusts') != null ? +Q.get('gusts') : WIND_START.gusts, windTo: Q.get('windto') != null ? +Q.get('windto') : Math.round(Math.atan2(WIND_START.dir[1], WIND_START.dir[0]) * 180 / Math.PI), grid: Q.get('grid') !== '0',
   dust: +(Q.get('dust') || 0), copyDust: +(Q.get('cdust') || 0), dustSpread: Q.get('dspread') === '1' ? 1 : 0, flower2: Q.get('f2') || '#e8c018', flower2Share: +(Q.get('f2share') || 0), leafTint: Q.get('lt') || '#7a9a3a', leafShare: +(Q.get('ltshare') || 0), leafAmount: +(Q.get('ltamount') || 1),          // (the Looks window, FLORA MAKER)
+  visitor: Q.get('visitor') || '', visitNear: Q.get('vnear') != null ? +Q.get('vnear') : 0,          // (FLORA FANTASY 1: a visitor the fantasy plants notice)
   on: Q.get('on') || '',          // (FLORA VINES: what a vine grows on, ?on=wall|planks|post|tree|wires|fence|strings|pergola|hang|heap; none: its first)
   night: Q.get('night') === '1' ? 1 : 0, glow: Q.get('glow') != null ? +Q.get('glow') : 1,
   crownNormals: 1, innerDark: 1, lightThrough: 1, tintPerCopy: 1, selfShade: 1, edgeFade: 1, turnCards: Q.get('turncards') === '0' ? 0 : 1, groundShadow: Q.get('key') === '1' ? 0 : 1,
@@ -99,7 +100,7 @@ function applyLight() {
   const low = 1 - Math.min(1, S.sunHeight / 30);          // a low sun is warmer and weaker
   flora.setSun(dir, S.night ? new THREE.Color(0.05, 0.065, 0.11) : new THREE.Color(1.0, 0.95 - 0.2 * low, 0.86 - 0.42 * low).multiplyScalar(0.98 - 0.25 * low));          // (night: a faint blue moon where the sun was)
   dome.material.uniforms.top.value = S.night ? NIGHT_TOP : SKY_TOP; dome.material.uniforms.low.value = S.night ? NIGHT_LOW : SKY_LOW; if (scene.fog && !KEYED) scene.fog.color.copy(S.night ? NIGHT_LOW : SKY_LOW);
-  flora.setGlow(S.night ? S.glow : S.glow * 0.25);          // (a glow shows at night; by day a quarter of it)
+  flora.setGlow(S.night ? S.glow : S.glow * 0.25); flora.setNight(S.night ? 1 : 0);          // (night: a flower that closes in the dark closes: FLORA FANTASY 1)          // (a glow shows at night; by day a quarter of it)
   // the ground: plain, or (under a meadow) painted with the same blades and colours as the tufts; tuft roots take its colour
   const U = groundMat.uniforms, paintedNow = S.painted && (fill === 'meadow' || fill === 'field');
   U.painted.value = paintedNow ? 1 : 0; if (paintedNow) U.tex.value = flora.groundTexture();
@@ -338,6 +339,10 @@ const WIN = {
     ['night', 'Night', 'toggle', null, null, 'A dark night with a faint moon, to see what glows (a plant\'s or a flower\'s glow: the Moonbell).'],
     ['glow', 'Glow', 0, 2, 0.05, 'How strongly the glowing parts glow at night (by day a quarter of it: a game might raise it as night falls).', pct],
   ] },
+  visit: { label: 'Visitors', items: [
+    ['visitor', 'Visitor', 'pick', [['', 'None'], ['drag', 'One you move'], ['walk', 'One that walks by']], null, 'Some of the Fantasy plants notice someone coming: the Shy spiral winds down into its base and comes back slowly after they have gone, the Eye flower turns its head to follow them, the Tentacle vine reaches toward them. One you move: a figure on the ground; drag it about. One that walks by: a figure that walks past the plant and away, again and again. A game hands the library the places of up to four (the player, animals).'],
+    ['visitNear', 'Noticed from', 0, 6, 0.1, 'How near a visitor must come to be noticed, in metres (0: what each plant\'s own recipe says).', (v) => (+v ? (+v).toFixed(1) + ' m' : 'its own')],
+  ] },
   wind: { label: 'Wind', items: [
     ['wind', 'Strength', 0, 2.5, 0.01, 'How hard the world\'s wind blows: 0 calm, 1 a breeze, 2 a strong wind. Every plant leans the same way where it stands, a grass blade far, a flower stalk some, a shrub little, a tree\'s trunk hardly and its outer branches more; each stem sways a little of its own, and each leaf turns a little on its stalk.', x2],
     ['gusts', 'Gusts', 0, 1, 0.01, 'How gusty: 0 a steady wind; 1 strong gusts that roll across the land as waves, so you see a gust cross a field, the plants leaning further as it passes.', pct],
@@ -347,7 +352,7 @@ const WIN = {
 const MENU = [
   { id: 'plants', label: 'Plants', title: 'Pick a plant, by kind' }, { id: 'grow', label: 'Grow', title: 'Growth, seed, quality or a triangle budget' }, { id: 'flowers', label: 'Flowers', title: 'The flower in the plant\'s socket: which, how many, its season and colours; and a random one for another world' }, { id: 'light', label: 'Light', title: 'The lighting lessons, each on and off; the sun' },
   { id: 'maker', label: 'Maker', title: 'The Flower Maker: start from a named flower and change any of its settings' }, { id: 'looks', label: 'Looks', title: 'Dusty or lush; each copy its own flower colour and leaf tint; night and glow' },
-  { id: 'wind', label: 'Wind', title: 'The wind' }, { id: 'distance', label: 'Distance', title: 'Far-away plants: simple trees, stand-in cards, the ground\'s colour' }, { id: 'pictures', label: 'Pictures', title: 'The leaf and bark pictures, all painted in code' }, { id: 'numbers', label: 'Counts', title: 'Triangles, draw calls, frame time, memory' },
+  { id: 'wind', label: 'Wind', title: 'The wind' }, { id: 'visit', label: 'Visitors', title: 'Someone the Fantasy plants notice: drag one about, or let one walk by' }, { id: 'distance', label: 'Distance', title: 'Far-away plants: simple trees, stand-in cards, the ground\'s colour' }, { id: 'pictures', label: 'Pictures', title: 'The leaf and bark pictures, all painted in code' }, { id: 'numbers', label: 'Counts', title: 'Triangles, draw calls, frame time, memory' },
 ];
 const menus = studio ? null : makeMenus({ items: MENU, title: 'Flora Lab', store: 'floralab.windows.v1', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.getElementById('top').getBoundingClientRect().bottom });
 // the camera's controls (orbit.js, the labs' camera; the choice at the foot of the master menu): orbit round the plant,
@@ -359,6 +364,28 @@ CAM = studio ? null : makeCamera({
   near: 0.3, far: () => camera.far * 0.5, reach: () => Math.max(3, cam.pos.length()), speed,
   fly: { fast: 4, wheel: () => speed() * 0.004, pinch: () => speed() * 0.012, slide: () => speed() * 0.0072, look: 0.0042, lookY: -1, level: false, floor: true },
 });
+// THE VISITOR (FLORA FANTASY 1): a figure the Fantasy plants notice (flora.setVisitors), dragged about on the ground, or
+// walking past the plant and away again and again. ?visitor=drag|walk, ?vx=&vz= (where it stands), ?vnear= (metres)
+const visitor = new THREE.Group(); visitor.visible = false; scene.add(visitor);
+{ const m = new THREE.MeshBasicMaterial({ color: 0x4a5468 }), skin = new THREE.MeshBasicMaterial({ color: 0xb08870 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.75, 10), m); body.position.y = 0.42; const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), skin); head.position.y = 0.92;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.27, 24), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01; visitor.add(body, head, ring); }
+const vis = { x: Q.get('vx') != null ? +Q.get('vx') : 1.6, z: Q.get('vz') != null ? +Q.get('vz') : 1.2, drag: null };
+function setVisitor() { visitor.visible = !!S.visitor; for (const m of flora._fxMats ? flora._fxMats.values() : []) { const n = m.uniforms.uFxB.value; if (n.userNear == null) n.userNear = n.x; n.x = S.visitNear > 0 ? S.visitNear : n.userNear; } }
+function moveVisitor(t, dt) {
+  setVisitor();
+  if (!S.visitor) { flora.setVisitors([]); return; }
+  if (S.visitor === 'walk') {          // past the plant at a walk, 7 m out to 7 m out the other side, a pause, and back the other way
+    const R = Math.max(2.5, (info ? info.radius : 1) + 2), leg = 2 * R / 1.1 + 4, k = (t % (2 * leg)) / leg, dir = k < 1 ? 1 : -1, f = Math.min(1, (k % 1) * leg / (2 * R / 1.1));
+    vis.x = dir * (-R + 2 * R * f); vis.z = (Q.get('vz') != null ? +Q.get('vz') : 0.45) + 0.25 * Math.sin(t * 0.3);
+  }
+  visitor.position.set(vis.x, 0, vis.z); visitor.rotation.y = Math.atan2(-vis.x, -vis.z);
+  flora.setVisitors([[vis.x, 0.9, vis.z]]);
+}
+{ const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at = (e) => { const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera); return ray; };
+  canvas.addEventListener('pointerdown', (e) => { if (S.visitor !== 'drag' || !visitor.visible) return; const hit = at(e).intersectObject(visitor, true)[0]; if (!hit) return; vis.drag = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic pointer */ } e.stopImmediatePropagation(); e.preventDefault(); }, { capture: true });
+  canvas.addEventListener('pointermove', (e) => { if (vis.drag !== e.pointerId) return; const p = at(e).ray.intersectPlane(plane, new THREE.Vector3()); if (p) { vis.x = p.x; vis.z = p.z; } e.stopImmediatePropagation(); }, { capture: true });
+  const up = (e) => { if (vis.drag !== e.pointerId) return; vis.drag = null; e.stopImmediatePropagation(); }; canvas.addEventListener('pointerup', up, { capture: true }); canvas.addEventListener('pointercancel', up, { capture: true }); }
 const tipBox = document.getElementById('tip');
 let tipTimer = 0;
 // a control's plain description: on hover (its title) and, for a phone, on a tap of its name
@@ -429,6 +456,7 @@ function changed(k) {
   if (k === 'flowerSeed') { S.flower = 'other'; refresh('flowers'); }          // ("Another world": the showing plant takes a flower made at random)
   if (['dust', 'copyDust', 'dustSpread', 'flower2Share', 'flower2', 'leafShare', 'leafTint', 'leafAmount'].includes(k)) { growNow(); return; }
   if (k === 'night' || k === 'glow') { applyLight(); return; }
+  if (k === 'visitor' || k === 'visitNear') return;          // (taken up next frame)
   if (['plant', 'growth', 'seed', 'quality', 'budget', 'season', 'harvest', 'flower', 'flowerShare', 'bloom', 'flowerHue', 'flowerSeed', 'vary'].includes(k)) { if (k === 'vary') applyLight(); growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
   else if (k === 'step') setSolo();
   else applyLight();
@@ -613,7 +641,7 @@ else {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
     resize();
     if (CAM) CAM.update(dt);
-    flora.update(Q.get('t') != null ? +Q.get('t') : clock.getElapsedTime());
+    { const tNow = Q.get('t') != null ? +Q.get('t') : clock.getElapsedTime(); moveVisitor(tNow, dt); flora.update(tNow); }
     if (!studio) placeCamera();
     for (const st of stands) { st.on = !!S.lod; st.tint = !!S.lodTint; st.update(camera, S.lodScale); }
     if (solo) { solo.tint = !!S.lodTint; solo.update(camera, 1); }

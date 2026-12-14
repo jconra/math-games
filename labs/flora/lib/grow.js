@@ -18,11 +18,11 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=38';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=38';
-import { skyField } from './light.js?v=38';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=38';
-import { nearest as supNearest, onto as supOnto } from './support.js?v=38';
+import { hash, stream } from './rng.js?v=39';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=39';
+import { skyField } from './light.js?v=39';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=39';
+import { nearest as supNearest, onto as supOnto } from './support.js?v=39';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -83,11 +83,55 @@ export const MAP_TRIANGLES = 100;          // the Map tier (quality: 'map'): abo
 export const MAP_FILL = 0.4;          // (the Map form's big cards cover at least this share of the leaf cards' area at full detail)
 export const BLOSSOM_GROW = { leaf: 3.6, bloom: 4.2 };          // (a tree in blossom thinned by the detail dial: how much bigger its kept leaf and blossom cards may grow, at most)
 
+// ------------------------------------------------------------------ FANTASY (FLORA FANTASY 1): what a part can do that no
+// real plant's needed, each asked for in a recipe's `fx` and costing nothing to a plant that does not ask:
+//   fx.glow:  [{ on: axis tag(s), what: 'wood' | 'frond' | 'dome' | 'leaves' | 'leaf' | 'cross' | 'head' (or a list; none:
+//             any), amount 0..1, tips (more toward the part's tip: amount at its foot, amount + tips at its tip), tipPow,
+//             pulse (true: it swells and fades slowly, each copy and each part on its own beat) }]
+//   fx.pulse: { beat (seconds from one swell to the next), depth (0 steady .. 1 out between swells) }
+//   fx.visit: { how: 'shy' | 'look' | 'reach', near (metres: a visitor closer than this is noticed), on (tags that answer;
+//             none: all), ...how's own numbers (flora.js FX_DEFAULTS) }: the game hands flora.setVisitors() a few points
+//   fx.hover: [{ on: tag(s), what, thread (a stalk to its parent: it follows the part more toward its tip), free (no stalk:
+//             it drifts further) }], fx.float: { bob, drift, wind, beat }: parts that hover over their base; each leaves a
+//             soft shadow on the ground under it that follows it (`shadow`: its darkness)
+//   fx.writhe: { amount, beat }: every stem sways slowly of its own in still air, each on its own beat
+//   fx.close:  { angle, hinge }: a flower's petals fold up over its middle at night (flora.setNight)
+// Each corner carries a code of what it does, packed above its part-and-glow byte (flora.js reads it; a plant with no
+// `fx` has no code and is drawn by the library's own shader, unchanged).
+export const FX = { pulse: 1, phase: 2, hover: 64, free: 1024, look: 2048, close: 4096, disc: 8192, visit: 16384, under: 32768 };
+const fxHas = (r, kind, A) => (!r.what || [].concat(r.what).includes(kind)) && (!r.on || (!!A && [].concat(r.on).includes(A.tag)));
+// set the corners about to be made: their glow (where an fx glow asks) and their code; `t` how far along the part (0 its
+// foot, 1 its tip), `key` its own number (else its axis's), for its beat. Returns what to put back after (fxEnd).
+function fxMark(geo, kind, A, t = 1, key) {
+  const fx = geo.fxR; if (!fx) return null;          // (counting too: a shadow card is counted)
+  const back = geo.fxBack || (geo.fxBack = { glow: geo.glow }); let code = 0;
+  for (const r of fx.glow || []) if (fxHas(r, kind, A)) { geo.glow = clamp((r.amount ?? 0.6) + (r.tips ?? 0) * Math.pow(clamp(t, 0, 1), r.tipPow ?? 2), 0, 1); if (r.pulse) code |= FX.pulse; if (r.under) code |= FX.under; }
+  for (const r of fx.hover || []) if (fxHas(r, kind, A)) { const w = r.thread && kind === 'wood' ? Math.pow(clamp(t, 0, 1), r.bend ?? 1) : 1; code |= Math.round(w * 15) * FX.hover; if (r.free) code |= FX.free; }
+  const v = fx.visit; if (v) { if (v.how === 'look') { if (kind === 'head') code |= FX.look; } else if (fxHas(v, kind, A)) code |= FX.visit; }
+  const k = fx.pulse && fx.pulse.together ? 0 : A && (code & (FX.hover * 15)) ? A.id : key ?? (A ? A.id : 0); code |= Math.floor(          // (pulse.together: the whole plant swells as one, each copy on its own beat)
+              // (a floating part keeps its stem's beat, so all on one stem float as one)
+    (((k * 0.6180339887) % 1) + 1) % 1 * 32) * FX.phase;
+  geo.fx = code; return back;
+}
+function fxEnd(geo) { if (!geo.fxBack) return; geo.glow = geo.fxBack.glow; geo.fxBack = null; geo.fx = 0; }
+// a hovering part's soft shadow: a small round card flat on the ground under it (its corners' card point is the part's
+// middle, so the shader lays it where the sun throws the part's shadow and moves it as the part moves)
+function fxDisc(geo, centre, r, A, key) {
+  const fx = geo.fxR; if (!fx || !(geo.fx & (FX.hover * 15))) return;
+  const code = geo.fx, was = [geo.card, geo.face, geo.bend], dark = fx.float?.shadow ?? 0.45, rr = r * (fx.float?.shadowSize ?? 1.6), y = 0.004 / (geo.S || 1), ids = [];
+  geo.fx = (code & ~(FX.pulse | FX.look | FX.visit | FX.close | FX.under)) | FX.disc; geo.card = centre; geo.face = [0, 0, 0]; geo.bend = null;
+  const glow = geo.glow; geo.glow = dark;          // (the disc's darkness rides in its glow, which it has no other use for)
+  for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ids.push(geo.vert([centre[0] + cx * rr, y, centre[2] + cz * rr], UP, (cx + 1) / 2, (cz + 1) / 2, [0, 0, 0], [0, 0, 0], [0, 0, 0], 1, 0, 0, 0, 0, 0, 0));
+  geo.tri(ids[0], ids[2], ids[1]); geo.tri(ids[0], ids[3], ids[2]);
+  geo.fx = code; geo.glow = glow; [geo.card, geo.face, geo.bend] = was;
+}
+
 // ------------------------------------------------------------------ the mesh being filled (or only counted)
 class Geo {
   constructor(counting) {
     this.counting = counting; this.n = 0; this.tris = 0; this.woodTris = 0; this.S = 1; this.parts = {}; this.at = 0;
-    if (!counting) { this.pos = []; this.nor = []; this.uv = []; this.a = []; this.b = []; this.c = []; this.w = []; this.idx = []; this.mode = []; this.cc = []; this.cf = []; this.bw = []; this.th = []; }
+    if (!counting) { this.pos = []; this.nor = []; this.uv = []; this.a = []; this.b = []; this.c = []; this.w = []; this.idx = []; this.mode = []; this.cc = []; this.cf = []; this.bw = []; this.th = []; this.fxs = []; }
+    this.fx = 0; this.fxPivot = null; this.fxAxis = null; this.fxClose = false;          // (FLORA FANTASY 1: what the corners now made do beyond a real plant (FX below); a head that turns: its foot and the way it faces)
     this.tag = 0; this.glow = 0; this.through = null;          // (FLORA MAKER: what the corners now made are, for a tint (flower.js PART), how much they glow, and a flower head's own light-through)
     this.bend = null; this.bendS = null;          // (the wind's chain: the link the corners now made hang from, and how far along it they are, if not by distance)
     this.wood = new Map(); this.joins = null;          // (FLORA JOINS: each stem as it is drawn, its rings and where along it they are; and, when checking, every part with the wood it grows from)
@@ -101,9 +145,10 @@ class Geo {
     const S = this.S;
     this.pos.push(p[0] * S, p[1] * S, p[2] * S); this.nor.push(n[0], n[1], n[2]); this.uv.push(u, v);
     // (a leaf card also carries its middle and the way it faces, so the shader can swing it to face the viewer when it would be seen edge-on)
-    const cd = this.card; if (cd) { this.cc.push(cd[0] * S, cd[1] * S, cd[2] * S); this.cf.push(this.face[0], this.face[1], this.face[2]); } else { this.cc.push(p[0] * S, p[1] * S, p[2] * S); this.cf.push(0, 0, 0); }
+    const pv = this.fxPivot; if (pv) { this.cc.push(pv[0] * S, pv[1] * S, pv[2] * S); this.cf.push(this.fxAxis[0] * 0.48, this.fxAxis[1] * 0.48, this.fxAxis[2] * 0.48); } else {          // (a head that turns to a visitor turns about its foot, the way it faces kept short so it never swings to the viewer: FLORA FANTASY 1)
+    const cd = this.card; if (cd) { this.cc.push(cd[0] * S, cd[1] * S, cd[2] * S); this.cf.push(this.face[0], this.face[1], this.face[2]); } else { this.cc.push(p[0] * S, p[1] * S, p[2] * S); this.cf.push(0, 0, 0); } }
     this.a.push(A[0], A[1], A[2], ao * 255); this.b.push(B[0], B[1], B[2], outer * 255); this.c.push(C[0], C[1], C[2], root * 255);
-    this.w.push(this.tag * 32 + Math.round(clamp(this.glow, 0, 1) * 31), flutter * 255, phase * 255, bark ? 255 : this.noFade ? 128 : 0); this.mode.push(mode); this.th.push(thr);          // (the first: the part (flower.js PART) times 32, and its glow 0..31)          // (128: a card that keeps its edge-on parts: a frond, a single leaf)
+    this.w.push(this.tag * 32 + Math.round(clamp(this.glow, 0, 1) * 31), flutter * 255, phase * 255, bark ? 255 : this.noFade ? 128 : 0); this.mode.push(mode); this.th.push(thr); this.fxs.push(this.fx | (this.fxClose && (this.tag === 1 || this.tag === 2 || this.tag === 4) ? FX.close : 0));          // (the first: the part (flower.js PART) times 32, and its glow 0..31)          // (128: a card that keeps its edge-on parts: a frond, a single leaf)
     if (this.track && this.bend) { const L = this.track.get(this.bend) || []; L.push([this.n, this.bendS]); this.track.set(this.bend, L); }
     // (on a stem drawn as rings, as the drawn stem moves: a frond picture laid along it too)
     if (!this.noBend) { const b = this.bend && this.bend.rings ? hostBend(this.bend, p, this.bendS) : bendAt(this.bend, p, this.bendS); this.bw.push(b[0] * S, b[1] * S, b[2] * S, b[3] * S, b[4] * S, b[5] * S, b[6] * S); }
@@ -453,6 +498,8 @@ function growAxes(recipe, seed, g) {
         // pergola, a rope's path), or creeps over its surface (`climb` from the ground, `cling` from a stem), each step laid
         // back onto it, so it touches the support all the way and never floats off it or cuts into it)
         let L = SUP && rule.guide ? followGuide(R, guideFor(SUP, rule, gk++), P ? start : null, length, ra, rb, rule, k, n, SUP) : SUP && (rule.climb || rule.cling) ? creep(R, start, dir, length, ra, rb, lo, rule, SUP, !!P) : limb(R, start, dir, length, ra, rb, lo);
+        if (rule.helix) helixOf(L, rule.helix, R, length);          // (FLORA FANTASY 1: a stem wound into a spiral round its own line)
+        if (rule.curl) curlOf(L, rule.curl, R);          // (FLORA FANTASY 1: its tip rolled over into a hook)
         if (SUP && rule.dodge && P) { const fix = dodge(SUP, L, P, t); if (!fix) continue; L = fix.L; t = fix.t; }
         else if (SUP && rule.dodge && cutsSupport(SUP, L.pts, L.rad)) continue;          // (a runner from the vine's foot that would go into the support is left out)          // (dodge: a stem hanging from the vine, a raceme, a bunch, moved along its parent until it hangs clear of the support, or left out)
         if (rule.outline) { const rr = r0 * (0.4 + 0.6 * cg); L.rad = L.rad.map((_, i) => rr * profileAt(rule.outline, i / (L.rad.length - 1))); }
@@ -466,6 +513,30 @@ function growAxes(recipe, seed, g) {
     tags.set(rule.tag, (tags.get(rule.tag) || []).concat(out));
   });
   return { tags, all };
+}
+
+// A SPIRAL STEM (FLORA FANTASY 1): a stem's points wound round the line from its foot to its tip, `helix: { turns, r
+// (metres round the line), taper (the radius at the tip, as a share), foot (how far up it takes to swing out from the
+// line, as a share of its length), hand (1 or -1: which way it turns) }`; the stem is grown with more pieces (its `segs`)
+// so the turns are round
+// FLORA FANTASY 1: an axis's tip rolled over and under into a hook, as a tentacle's or a fiddlehead's: from `from` (a
+// share of its length) each segment turns a little more than the one before, `turns` of a whole turn in all at the tip,
+// about the line across the stem at that point, so the stem keeps its length and curls down and back toward its foot
+function curlOf(L, c, R) {
+  const P = L.pts, n = P.length - 1, k0 = Math.max(1, Math.floor(n * (c.from ?? 0.6))); if (k0 >= n) return;
+  const D0 = norm(sub(P[k0], P[k0 - 1])), K = norm(cross(D0, UP).every((v) => Math.abs(v) < 1e-4) ? sideOf(D0) : cross(D0, UP)), total = (c.turns ?? 0.6) * TAU * R.range(0.8, 1.2);
+  const segs = []; for (let i = k0; i < n; i++) segs.push(sub(P[i + 1], P[i]));
+  const m = segs.length, rot = (v, a) => { const cs = Math.cos(a), sn = Math.sin(a); return add(add(mul(v, cs), mul(cross(K, v), sn)), mul(K, dot(K, v) * (1 - cs))); };
+  let at = P[k0], sum = 0;
+  for (let j = 0; j < m; j++) { const f = (j + 1) / m; sum = total * f * f; at = add(at, rot(segs[j], -sum)); P[k0 + j + 1] = at; }
+}
+
+function helixOf(L, h, R, length) {
+  const P = L.pts, n = P.length - 1, D = norm(sub(P[n], P[0])), S = sideOf(D), Bv = cross(D, S), a0 = R.range(0, TAU), hand = h.hand ?? (R() < 0.5 ? 1 : -1);
+  for (let i = 1; i <= n; i++) {
+    const f = i / n, r = (h.r ?? 0.1) * lerp(1, h.taper ?? 0.4, f) * smooth(0, h.foot ?? 0.15, f) * Math.min(1, length / (h.full ?? length)), a = a0 + hand * (h.turns ?? 3) * TAU * f;
+    P[i] = add(P[i], add(mul(S, Math.cos(a) * r), mul(Bv, Math.sin(a) * r)));
+  }
 }
 
 // ------------------------------------------------------------------ foliage rules -> things to draw
@@ -796,7 +867,7 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
       if (weedy && g < 0.12) return;          // (a low weed is its two seed leaves first)
       for (const s of spots) {
         const R = s.R, n = grassy ? Math.max(1, Math.round((rule.n ?? 3) * lerp(0.34, 1, smooth(0.03, 0.5, g)))) : weedy ? Math.max(1, Math.round((rule.n ?? 3) * smooth(0.1, 0.45, g))) : rule.n ?? 3, a0 = R.range(0, TAU), cells = grassy ? Array.from({ length: n }, (_, k) => ((k + 0.5) / n <= adult ? rule.cells[k % rule.cells.length] : rule.young || 'shoots'))          /* (young: a grass's own young picture, so not every young grass is the same few blades: FLORA NEW 1) */ : rule.cells;          // (its grown tuft, seed heads and dead blades and all, comes one card at a time from half grown)
-        for (let k = 0; k < n; k++) F.crosses.push({ p: s.p, d: s.d, yaw: a0 + k * Math.PI / n + R.range(-0.12, 0.12), w: rng(rule.w, R) * (0.4 + 0.6 * s.cg), h: rng(rule.h, R) * s.cg, lean: rng(rule.lean ?? 0.1, R), cell: cells[k % cells.length], order: k / n, phase: R(), sub: rule.sub, root: rule.root ?? 1, col: [R.range(-1, 1), R.range(-1, 1)], sink: rule.sink ?? 0, leaf: rule.leaf, up: rule.upNormals ?? 1, off: (rule.spread ?? (rule.on ? 0 : 0.11)) * rng(rule.w, R), ax: s.ax, t: s.t, along: !!rule.along });
+        for (let k = 0; k < n; k++) F.crosses.push({ p: s.p, d: s.d, yaw: a0 + k * Math.PI / n + R.range(-0.12, 0.12), w: rng(rule.w, R) * (0.4 + 0.6 * s.cg), h: rng(rule.h, R) * s.cg, lean: rng(rule.lean ?? 0.1, R), cell: cells[k % cells.length], order: k / n + (rule.stagger && k ? R.range(0, 0.3) : 0), ...(rule.stagger ? { stagger: true } : {}), ...(rule.flat ? { flat: true } : {}), phase: R(), sub: rule.sub, root: rule.root ?? 1, col: [R.range(-1, 1), R.range(-1, 1)], sink: rule.sink ?? 0, leaf: rule.leaf, up: rule.upNormals ?? 1, off: (rule.spread ?? (rule.on ? 0 : 0.11)) * rng(rule.w, R), ax: s.ax, t: s.t, along: !!rule.along });
         // a ring of short dead blades leaning out round a tuft's foot, so its cards never meet the ground in a clean V
         const collar = rule.on ? 0 : Math.round((rule.collar ?? 5) * (grassy || weedy ? smooth(0.45, 0.85, g) : 1)), cw = rng(rule.w, R), ch = rng(rule.h, R) * s.cg;
         for (let k = 0; k < collar; k++) {
@@ -832,7 +903,7 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
       // young cap's own outline, `youngTop`, as it opens; `under`, the gills from the rim in to the stalk)
       const open = smooth(rule.openAt ?? 0.15, rule.openFull ?? 0.85, g), shape = (A, B) => (B ? A.map((q, i) => [lerp(B[i][0], q[0], open), lerp(B[i][1], q[1], open)]) : A);
       const top = shape(rule.top, rule.youngTop), under = rule.under ? shape(rule.under, rule.youngUnder) : null; let size = (R) => rng(rule.size, R) * lerp(rule.youngSize ?? 0.35, 1, smooth(0, 0.85, g));
-      const base = { grown: smooth(0, 0.85, g), top, under, bark: rule.bark || 'cap', leaf: rule.leaf, gills: rule.gills, sides: rule.sides ?? [5, 12], arc: rule.arc ?? 1, thin: !!rule.thin, planar: !!rule.planar, wavy: rule.wavy ?? 0.06, ribs: rule.ribs || 0, ribDepth: rule.ribDepth ?? 0.08, fruit: !!rule.swell };          // (FLORA CROPS: ribs, a pumpkin's furrows round it)
+      const base = { grown: smooth(0, 0.85, g), top, under, bark: rule.bark || 'cap', leaf: rule.leaf, gills: rule.gills, sides: rule.sides ?? [5, 12], arc: rule.arc ?? 1, thin: !!rule.thin, planar: !!rule.planar, wavy: rule.wavy ?? 0.06, ribs: rule.ribs || 0, ribDepth: rule.ribDepth ?? 0.08, fruit: !!rule.swell, ...(rule.underBark ? { underBark: rule.underBark } : {}) };          // (underBark: the underside in a bark of its own, a lantern's papery skin all round: FLORA FANTASY 1)          // (FLORA CROPS: ribs, a pumpkin's furrows round it)
       if (rule.swell) { const sw = smooth(rule.swell[0], rule.swell[1], bloom ?? 1); if (sw <= 0) return; const sz0 = size; size = (R) => sz0(R) * lerp(rule.swell[2] ?? 0.25, 1, sw); }
       if (rule.ripe) { const rf = smooth(1.3, 1.95, bloom ?? 1), L = rule.leaf || recipe.leaf; base.leaf = { ...L, a: mixH(L.a, rule.ripe.a, rf), b: mixH(L.b, rule.ripe.b, rf), mute: 0 }; base.gills = base.leaf; }          // (ripe: the fruit's colours ripening over the same span of the season as a plant's fruit, bloom 1.3 to 1.95: a pumpkin green to orange, FLORA CROPS)          // (swell: [bloom from, to, size at first]: a fruit set after the flowers, small, swelling to full size by the end of the season: a pumpkin, FLORA CROPS)          // (planar: its skin laid on from above, not round it, so a mound's top has no lines meeting in the middle: moss)
       if (rule.on && rule.side) {          // (brackets: half domes out of the side of a trunk, each facing out of it, a little tilted up)
@@ -935,7 +1006,7 @@ const neckSegs = (geo, A, segShare) => {
   return n;
 };
 function drawnLine(geo, A, segShare) {
-  const end = (geo.cutTo && geo.cutTo.get(A)) ?? A.drawTo ?? A.rule.tubeTo ?? 1, want = (A.pts.length - 1) * (A.rule.allSegs ? 1 : segShare) * end, n = A.rule.neck && end >= 1 ? neckSegs(geo, A, segShare) : Math.max(1, A.level === 0 ? Math.round(want) : Math.floor(want + ((A.phase * 7.13 + 0.37) % 1)));
+  const end = (geo.cutTo && geo.cutTo.get(A)) ?? A.drawTo ?? A.rule.tubeTo ?? 1, want = (A.pts.length - 1) * segsKept(A.rule, segShare) * end, n = A.rule.neck && end >= 1 ? neckSegs(geo, A, segShare) : Math.max(1, A.level === 0 ? Math.round(want) : Math.floor(want + ((A.phase * 7.13 + 0.37) % 1)));
   if (n >= A.pts.length - 1 && end >= 1) { const out = A.pts.slice(); out.ts = A.pts.map((_, i) => i / (A.pts.length - 1)); return out; }
   if (A.rule.neck && end >= 1) { const out = []; out.ts = []; for (let i = 0; i <= n; i++) { const t = neckT(i, n); out.push(pointOn(A, t)); out.ts.push(t); } return out; }
   const tEnd = (geo.cutTo && geo.cutTo.get(A)) ?? A.drawTo ?? 1, out = []; out.ts = []; for (let i = 0; i <= n; i++) { out.push(pointOn(A, i / n * tEnd)); out.ts.push(i / n * tEnd); } return out;
@@ -950,7 +1021,7 @@ function drawnLineMoved(geo, A, share, lines) {
 function emitTube(geo, ax, sides, segShare, recipe) {
   const rule = ax.rule, wood = { ...recipe.wood, ...(rule.wood || {}) }, bark = wood.bark || 'oak', bi = barkIndex(bark);
   let { pts, rad } = ax;
-  const want = (pts.length - 1) * (rule.allSegs ? 1 : segShare) * ((geo.cutTo && geo.cutTo.get(ax)) ?? ax.drawTo ?? rule.tubeTo ?? 1), nseg = rule.neck && !(geo.cutTo && geo.cutTo.has(ax)) ? neckSegs(geo, ax, segShare) : Math.max(1, ax.level === 0 ? Math.round(want) : Math.floor(want + ((ax.phase * 7.13 + 0.37) % 1))), tEnd = geo.cutTo && geo.cutTo.has(ax) ? geo.cutTo.get(ax) : ax.drawTo != null ? ax.drawTo : rule.tubeTo != null ? rule.tubeTo : rule.stopAt != null ? lerp(rule.stopAt, 1, ax.sproutFade ?? 0) : 1;          // (stopAt: the trunk is drawn only this far up; above it the foliage hides where it would be)          // (tubeTo: a hanging strand is wood only this far down; its picture carries it on below, WILLOW)          // (allSegs: a twig drawn with all its bends at every tier, so what hangs from it sits on it: WILLOW)
+  const want = (pts.length - 1) * segsKept(rule, segShare) * ((geo.cutTo && geo.cutTo.get(ax)) ?? ax.drawTo ?? rule.tubeTo ?? 1), nseg = rule.neck && !(geo.cutTo && geo.cutTo.has(ax)) ? neckSegs(geo, ax, segShare) : Math.max(1, ax.level === 0 ? Math.round(want) : Math.floor(want + ((ax.phase * 7.13 + 0.37) % 1))), tEnd = geo.cutTo && geo.cutTo.has(ax) ? geo.cutTo.get(ax) : ax.drawTo != null ? ax.drawTo : rule.tubeTo != null ? rule.tubeTo : rule.stopAt != null ? lerp(rule.stopAt, 1, ax.sproutFade ?? 0) : 1;          // (stopAt: the trunk is drawn only this far up; above it the foliage hides where it would be)          // (tubeTo: a hanging strand is wood only this far down; its picture carries it on below, WILLOW)          // (allSegs: a twig drawn with all its bends at every tier, so what hangs from it sits on it: WILLOW)
   let ts = pts.map((_, i) => i / (pts.length - 1));          // (how far along the stem each drawn ring is, 0..1, as pointOn counts)
   if (nseg < pts.length - 1 || tEnd < 1) { const P = [], Rr = []; ts = []; for (let i = 0; i <= nseg; i++) { const t = rule.neck && tEnd >= 1 ? neckT(i, nseg) : i / nseg * tEnd; P.push(pointOn(ax, t)); Rr.push(radiusOn(ax, t)); ts.push(t); } pts = P; rad = Rr; }
   // the root flare: a stem that stands on the ground widens into it over its bottom few hand-widths, with root bumps on a
@@ -988,6 +1059,7 @@ function emitTube(geo, ax, sides, segShare, recipe) {
     if (wood.fade) [A, B] = fadeAt(wood.fade, fadeY(pts[i][1], blendK));
     const tt = length / total, ring = [], v = rule.plain ? 0.37 + tt * 0.012 : rule.joints ? (tt + 0.03 * Math.sin(tt * 11 + ax.phase * 20) + 0.014 * Math.sin(tt * 29 + ax.phase * 7)) * rule.joints / 8 : length / vSpan;          // (joints at uneven gaps)
     geo.bendS = geo.bend && !geo.counting && !geo.noBend ? paramOn(ax, pts0[i]).t : tt * tEnd; if (geo.bend && geo.bend.rings && !geo.counting && !geo.noBend) geo.bend.rings.push(geo.bendS);          // (how far along the stem a ring is, counted as a joint on it is, so the two agree)
+    fxMark(geo, 'wood', ax, tt * tEnd);          // (FLORA FANTASY 1: a stem's glow and what it does, ring by ring, so a glow can grow toward its tip)
     for (let k = 0; k <= around; k++) {
       const ang = k / around * TAU + (rule.spin ? rule.spin * tt * TAU : 0), dir = flat ? norm(add(mul(frame, Math.cos(ang) * flat), mul(side, Math.sin(ang)))) : add(mul(frame, Math.cos(ang)), mul(side, Math.sin(ang))), at = flat ? add(mul(frame, Math.cos(ang)), mul(side, Math.sin(ang) * flat)) : dir;          // (flat: an ellipse, its normal square to its rim)
       const rj = ribs ? Math.sin(k * 12.9898 + ax.phase * 78.233) * 43758.5453 : 0; let r = rad[i] * (ribs ? 1 - (rule.ribDepth ?? 0.16) * (k % 2 ? 0 : 0.7 + 0.6 * (rj - Math.floor(rj))) : 1);          // (ribs of uneven depth)
@@ -1011,7 +1083,7 @@ function emitTube(geo, ax, sides, segShare, recipe) {
     if (around <= 4 && rule.flat == null) for (let k = 0; k < around; k++) geo.tri(ring[k], ring[k + 1], top, true);          // (a thin stem drawn in four sides or fewer: its cap one cone, a cholla's many joints at the cheap tiers: FLORA DESERT)
     else for (let k = 0; k < around; k++) { geo.tri(ring[k], ring[k + 1], mid[k], true); geo.tri(ring[k + 1], mid[k + 1], mid[k], true); geo.tri(mid[k], mid[k + 1], top, true); }
   }
-  geo.bendS = null;
+  geo.bendS = null; fxEnd(geo);
 }
 
 function emitCard(geo, card, crown, scale, cupped, uv, leaf) {
@@ -1027,12 +1099,12 @@ function emitCard(geo, card, crown, scale, cupped, uv, leaf) {
   };
   geo.card = c; geo.face = faceN; if (!geo.counting && !geo.noBend) geo.bend = cardLink(geo.sk, card);
   if (geo.joins) geo.joins.push({ kind: card.fruit ? 'fruit' : card.blossom ? 'blossom' : 'leaves', card, w, h });
-  const was = [geo.tag, geo.glow]; if (card.fruit) { geo.tag = 3; geo.glow = card.glow ?? 0; } else if (card.blossom) { geo.tag = 1; geo.glow = card.glow ?? 0; }          // (blossom by the cardful is flower, its fruit fruit: for a tint and a glow)
+  fxMark(geo, 'leaves', cm && cm.host ? cm.host.ax : null, 1); const was = [geo.tag, geo.glow]; if (card.fruit) { geo.tag = 3; geo.glow = card.glow ?? 0; } else if (card.blossom) { geo.tag = 1; geo.glow = card.glow ?? 0; }          // (blossom by the cardful is flower, its fruit fruit: for a tint and a glow)
   for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ids.push(addV(cx, cy, 0));
   const cup = cupped ? (card.cup ?? 0) * Math.min(w, h) : 0;
   if (cup === 0) { geo.tri(ids[0], ids[1], ids[2]); geo.tri(ids[0], ids[2], ids[3]); }
   else { const mid = addV(0, 0, cup); for (let i = 0; i < 4; i++) geo.tri(ids[i], ids[(i + 1) % 4], mid); }
-  geo.card = null; geo.tag = was[0]; geo.glow = was[1];
+  geo.card = null; geo.tag = was[0]; geo.glow = was[1]; fxEnd(geo);
 }
 
 // a conifer branch spray: a drooping roof-shaped strip from the trunk outwards
@@ -1075,7 +1147,7 @@ function emitFrond(geo, fr, segShare, folded, uv, leaf, step) {
   let ownRows = false; if (!geo.counting && !geo.noBend) { geo.bend = nodeFor(geo, ax); if (!geo.bend.rings) { geo.bend.rings = []; ownRows = true; } }          // (in the wind it bends along its rib; its leaflets ruffle about the rib; its rows are its rings, as a stem's, unless it is drawn along a stem that has its own)
   for (let i = 0; i <= n; i++) {
     const u01 = i / n, t = (fr.from || 0) + (1 - (fr.from || 0)) * u01, p = moved(geo, pointOn(ax, t), ax, t), T = dirOn(ax, Math.min(0.999, t));
-    geo.bendS = t; geo.card = p; geo.face = [0, 0, 0]; if (ownRows) geo.bend.rings.push(t);
+    geo.bendS = t; geo.card = p; geo.face = [0, 0, 0]; if (ownRows) geo.bend.rings.push(t); fxMark(geo, 'frond', ax, u01);
     let S = sideOf(T), N = norm(cross(S, T)); if (N[1] < 0) { N = mul(N, -1); S = mul(S, -1); }
     const ca = Math.cos(fr.roll * (0.4 + t)), sa = Math.sin(fr.roll * (0.4 + t)), S2 = add(mul(S, ca), mul(N, sa)), N2 = add(mul(N, ca), mul(S, -sa));
     const hw = fr.width * 0.5 * (fr.solid ? Math.pow(Math.sin(Math.PI * (0.06 + 0.94 * u01)), 0.6) : 1), fold = folded ? fr.fold : 0, cf = Math.cos(fold), sf = Math.sin(fold), row = [];
@@ -1088,7 +1160,7 @@ function emitFrond(geo, fr, segShare, folded, uv, leaf, step) {
     }
     rows.push(row);
   }
-  geo.bendS = null; geo.card = null;
+  geo.bendS = null; geo.card = null; fxEnd(geo);
   const m = folded ? 2 : 1;
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = rows[i][j], b = rows[i][j + 1], c = rows[i + 1][j], d = rows[i + 1][j + 1]; geo.tri(a, c, b); geo.tri(b, c, d); }
 }
@@ -1153,12 +1225,12 @@ function emitLeaf(geo, lf, bent, uv, leaf) {
   if (!geo.counting && !geo.noBend) { geo.bend = partLink(geo.sk, lf.ax ? { ax: lf.ax, t: lf.t } : null, lf.p, lf.l, BEND.leaf, d, lf.phase); geo.card = lf.p; geo.face = [0, 0, 0]; }          // (in the wind: on its stem where it grows, bending a little on its stalk, fluttering about it)
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, p = leafAt(lf, t), row = [];
-    geo.bendS = t;
+    geo.bendS = t; fxMark(geo, 'leaf', lf.ax, t);
     const nr = lf.arch ? norm(mul(cross(S, norm(sub(leafAt(lf, Math.min(1, t + 0.02)), leafAt(lf, Math.max(0, t - 0.02))))), sg)) : lf.even ? N : norm(add(N, mul(d, 0.3 * t)));          // (an even pad lies flat and is lit flat: FLORA JUNGLE FIX)
     for (const j of [-1, 1]) row.push(geo.vert(mad(p, S, j * lf.w * 0.5), nr, lerp(rect[0], rect[2], 0.5 + j * 0.5), lerp(rect[3], rect[1], t), A, B, C, 1, 1, 0, t, lf.phase, 0, 1));
     rows.push(row);
   }
-  geo.bendS = null; geo.card = null;
+  geo.bendS = null; geo.card = null; fxEnd(geo);
   for (let i = 0; i < steps; i++) { const a = rows[i][0], b = rows[i][1], c = rows[i + 1][0], e = rows[i + 1][1]; geo.tri(a, b, c); geo.tri(b, e, c); }
 }
 
@@ -1192,13 +1264,13 @@ function emitCross(geo, cr, steps, uv, leaf) {
   if (geo.joins && cr.ax) geo.joins.push({ kind: cr.brush ? 'needles' : 'cross', host: { ax: cr.ax, t: cr.t }, foot: cr.p, reachUp: cr.h * 0.5, tuft: cr.brush ? { key, centre: mad(cr.p, d, cr.h * (0.5 - cr.sink)), reach: 0.5 * Math.max(cr.w, cr.h) } : null });
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, p = add(mad(cr.p, d, cr.h * t - cr.sink * cr.h), mul(fwd, (cr.off || 0) + cr.lean * cr.h * t * t)), row = [];
-    geo.bendS = Math.max(0, t - cr.sink);
+    geo.bendS = Math.max(0, t - cr.sink); fxMark(geo, 'cross', cr.ax, t);
     const nn = cr.nrm || norm(add(mul(d, cr.up), mul(fwd, (1 - cr.up) * (1 + 0.25 * t))));          // (up: 1 = lit like the ground it stands on)
     for (const j of [-1, 1]) row.push(geo.vert(mad(p, right, j * cr.w * 0.5), nn, lerp(rect[0], rect[2], 0.5 + j * 0.5), lerp(rect[3], rect[1], t), A, B, C, 1, 1, cr.root, t * t, cr.phase, 0, 1));
     rows.push(row);
   }
   for (let i = 0; i < steps; i++) { const a = rows[i][0], b = rows[i][1], c = rows[i + 1][0], e = rows[i + 1][1]; geo.tri(a, b, c); geo.tri(b, e, c); }
-  geo.card = null; geo.bendS = null;
+  geo.card = null; geo.bendS = null; if (cr.order === 0) fxDisc(geo, mad(cr.p, d, cr.h * (0.5 - cr.sink)), cr.w * 0.45); fxEnd(geo);          // (a hovering head of crossed cards: one shadow, under its first card)
 }
 
 // a flower head: a slightly cupped card facing along `d`, and a second picture behind it
@@ -1350,8 +1422,10 @@ function emitDome(geo, dm, d, leaf) {
     }
   };
   const [A, B] = tones(dm.leaf || leaf, [R.range(-1, 1), 0]);
+  fxMark(geo, 'dome', dm.ax, 1, dm.key);
   surface(thin(dm.top), dm.bark, A, B, 1, false);
-  if (dm.under) { const [GA, GB] = tones(dm.gills || dm.leaf || leaf, [R.range(-1, 1), 0]); surface(thin(dm.under, true), 'flesh', GA, GB, 0.8, true); }
+  if (dm.under) { const [GA, GB] = tones(dm.gills || dm.leaf || leaf, [R.range(-1, 1), 0]); surface(thin(dm.under, true), dm.underBark || 'flesh', GA, GB, 0.8, true); }
+  fxDisc(geo, mad(dm.p, dm.up, dm.h * 0.3), dm.r); fxEnd(geo);          // (FLORA FANTASY 1: a hovering dome's shadow under it)
 }
 function emitCone(geo, c, leaf) {
   if (!geo.counting && !geo.noBend) { const h = nearestHost(geo.sk, [0, c.y, 0], true); geo.bend = partLink(geo.sk, h, [0, c.y, 0], c.r, stiffness(0.012 + 0.012 * c.r), [1, 0, 0], (c.key % 997) / 997); }          // (a skirt bends from the trunk)
@@ -1374,6 +1448,7 @@ function leafShare(recipe, F) {
 const fallen = (recipe, ph) => (recipe.leafDrop || 0) > 0 && ((ph * 5.31 + 0.17) % 1) < recipe.leafDrop;
 function emitAll(geo, sk, d, uv) {
   const { recipe, ax, F, crown } = sk, leaf = recipe.leaf || {}, low = recipe.low;
+  if (recipe.fx) geo.fxR = recipe.fx;          // (FLORA FANTASY 1: what the plant does beyond a real one, for the marks below; set while counting too)
   geo.youngWood = isWoody(recipe) && !recipe.trunkLate && sk.g < 1 ? 1 - smooth(0.04, 0.42, sk.g ?? 1) : 0;
   const frac = (v) => v - Math.floor(v), step = (x, key) => Math.floor(x + frac(key * 7.13 + 0.37));          // (rounded up for some and down for others, so the count moves in small steps)
   const sidesFor = (A) => { const base = A.rule.sides ?? (A.level === 0 ? 10 : A.level === 1 ? 6 : A.rad[0] > 0.05 ? 4 : 3); if (A.rule.flat) return 2 * Math.max(2, Math.round(base * lerp(0.36, 1, d) / 2)); return A.level === 0 && !A.rule.stagger ?          // (stagger: stems from the ground that lose their sides one by one, not all at once, a liana's ropes: FLORA VINES)          // (a flat stem: an even number of sides, at least four, so its broad edges are always drawn: FLORA DESERT)
@@ -1559,8 +1634,8 @@ function emitAll(geo, sk, d, uv) {
   for (const c of F.crosses) {
     if (c.brush) { if (c.order >= keepX || fallen(recipe, c.phase)) continue; emitCross(geo, growX > 1.01 ? { ...c, w: c.w * growX, h: c.h * growX, of: c.p } : c, 1, uv, leaf); continue; }
     if (c.along && c.ax && c.ax.pts && c.ax.rule.tube !== false && !draw.has(c.ax)) continue;          // (crossed cards on a stem that is not drawn at this detail go with it, a cholla's joint coat: FLORA DESERT)
-    if (c.collar ? d < 0.42 : c.order > 0.5 && d < 0.2 && F.crosses.length > 2) continue;
-    emitCross(geo, c, clamp(step(crossSteps, c.order * 0.31 + 0.2), 1, 3), uv, leaf);
+    if (c.collar ? d < 0.42 : c.order > 0.5 && (c.stagger ? d < 0.6 * (c.order - 0.5) : d < 0.2) && F.crosses.length > 2) continue;          // (stagger: each head's last card goes at its own detail, so many heads do not all lose one at once: FLORA FANTASY 1)
+    emitCross(geo, c, c.flat ? 1 : clamp(step(crossSteps, c.order * 0.31 + 0.2), 1, 3), uv, leaf);          // (flat: a card that never bends, one piece at every detail: a floating globe's, FLORA FANTASY 1)
   }
   geo.noFade = true;
   const cupFaces = smooth(0.25, 0.8, d);
@@ -1575,14 +1650,16 @@ function emitAll(geo, sk, d, uv) {
   for (const b of F.blooms) { if (b.order >= keepTo(b, keepBlooms) && F.blooms.length > 3 && !b.fl.keepAll && !(b.bare && (keepBlooms >= 0.55 || b.fl.card))) continue; if (geo.pinchEnd.has(b)) continue;          // (a head on a stalk of its own stays from Normal up, as Gaming has it; lower, it goes with its stalk)          // (keepAll: a flower whose every head ends its own bare stalk, a dandelion's, keeps them all, never a bare stalk: FLORA NEW 1)
     const bd = d * clamp(b.size / (0.03 * recipe.height + 0.02), 0.25, 1); let g = growB; const off = !b.on && b.hostAx ? (recipe.support && b.hostAx.rule.tube === false ? footShift(geo, b.hostAx) : shiftAt(geo, b.hostAx, paramOn(b.hostAx, b.p).t)) : null, bp = off ? add(b.p, off) : b.p;          /* (FLORA VINES: a head on a stalk too short to draw moves with its cane as drawn) */ if (!geo.counting && !geo.noBend) geo.bend = headLink(sk, b, off); { const D = headDir(b.fl, b), mine = new Set(b.long ? [b.hostAx, ...(b.links || [])] : b.links || []),          /* (a spike is carried up its own stalk) */ segs = nearSegs(drawnSegs(), bp, headReach(b, headBody(b.fl, b.size, b.long)) * Math.max(1.2, growB * 1.2)).filter((sg) => !mine.has(sg[2])), at = (g) => headHit(bp, D, b.size * g, headBody(b.fl, b.size * g, b.long), segs, null); if (at(g)) { const g0 = g; for (const k of growB > 1.01 ? [growB * 0.67 + 0.33, growB * 0.34 + 0.66, 1, ...HEAD_SQUEEZE] : HEAD_SQUEEZE) { g = k; if (!at(g)) break; } if (at(g)) { if (b.on && !b.neck) continue; g = g0; } } }          // (still crossed at the smallest: a head on a little stalk of its own is left out with it, pinched off)          // (a head grown to stand for those left out grows only as far as no drawn stem then passes through it; one a stem drawn in fewer pieces now crosses is drawn a little smaller: FLORA JOINS)
     let hb = Math.abs(g - 1) > 0.01 ? { ...b, size: b.size * g } : b; if (off) hb = { ...hb, p: bp };
-    emitHead(geo, T, b.fl, hb, b.order / keepBlooms > many ? Math.min(bd, 0.55) : bd, uv); if (geo.joins) geo.joins.push(headJoin(hb, hb.size)); if (b.links) { geo.noFade = false; for (const st of b.links) emitTube(geo, st, st.neckOf ? sidesFor(st.neckOf) : 3, st.neckOf ? lerp(0.3, 1, d) : d > 0.5 ? 1 : st.lead && d < 0.1 ? 0.25 : 0.5, recipe)          /* (an arched lily stalk: one straight piece at the lowest detail, FLORA FLOWERS 2 FIX) */; geo.noFade = true; } }          // (of a great many heads only some are modelled petal by petal; the rest are cards)
+    const fxh = recipe.fx ? fxMark(geo, 'head', b.hostAx, 1, b.key) : null; if (fxh && ((recipe.fx.visit && recipe.fx.visit.how === 'look') || recipe.fx.close)) { geo.fxPivot = hb.p; geo.fxAxis = headDir(b.fl, hb); } if (fxh) { geo.fxClose = !!recipe.fx.close; geo.fxHead = geo.glow; }          // (FLORA FANTASY 1: a head that turns to a visitor, about its foot; its petals that close at night)
+    emitHead(geo, T, b.fl, hb, b.order / keepBlooms > many ? Math.min(bd, 0.55) : bd, uv); if (fxh) { geo.fxPivot = null; geo.fxClose = false; geo.fxHead = 0; fxEnd(geo); } if (geo.joins) geo.joins.push(headJoin(hb, hb.size)); if (b.links) { geo.noFade = false; for (const st of b.links) emitTube(geo, st, st.neckOf ? sidesFor(st.neckOf) : 3, st.neckOf ? lerp(0.3, 1, d) : d > 0.5 ? 1 : st.lead && d < 0.1 ? 0.25 : 0.5, recipe)          /* (an arched lily stalk: one straight piece at the lowest detail, FLORA FLOWERS 2 FIX) */; geo.noFade = true; } }          // (of a great many heads only some are modelled petal by petal; the rest are cards)
   geo.noFade = false; geo.part('heads');
   for (const s of F.stalks) { if (s.link && s.order >= keepCards * 1.15 && s.order > 0.06) continue; if (!s.link && headHosts.has(s) && !shownOn.has(s)) continue; /* (a grass's own flower stalk goes with its heads: FLORA JOINS) */ emitTube(geo, s, 3, s.link && d <= 0.5 ? 0.5 : 1, recipe); }          // (a blossom spur is drawn whenever any card of its lump is)
   for (const b of F.blobs) { geo.tag = b.fruit ? 3 : 0; emitBlob(geo, b, leaf); } geo.tag = 0;          // (a palm's nuts are fruit, for a tint)
   for (const c of F.cones) emitCone(geo, c, leaf);
   if (F.domes.length) { geo.part('stalks and the rest');          // (domes count as the plant's foliage: a moss's mounds, a mushroom's caps)
     const keepD = lerp(0.3, 1, smooth(0, 0.6, d)), growD = Math.min(1.45, Math.pow(keepD, -0.35));          // (moss mounds: fewer and wider as the detail drops; a cap on a stalk, never left out)
-    for (const dm of F.domes) { if (dm.thin && dm.order >= keepD) continue; emitDome(geo, dm.thin && growD > 1.01 ? { ...dm, r: dm.r * growD } : dm, d, leaf); } geo.bend = null; geo.part('foliage'); }
+    const pierced = (dm) => { const c = mad(dm.p, dm.up, dm.h * 0.25), r = dm.r * 0.7 * 0.6 + 0.004; return nearSegs(drawnSegs(), c, r).some((sg) => sg[2] !== dm.ax); };          // (FLORA FANTASY 1: a hanging fruit a drawn branch passes through is left off, a lantern's)
+    for (const dm of F.domes) { if (dm.thin && dm.order >= keepD) continue; if (dm.hangTip && recipe.fx && pierced(dm)) continue; emitDome(geo, dm.thin && growD > 1.01 ? { ...dm, r: dm.r * growD } : dm, d, leaf); } geo.bend = null; geo.part('foliage'); }
   const keepSh = smooth(0.15, 0.9, d);
   const cheekShare = smooth(0.4, 0.85, d);
   for (const s of F.shingles) { if (s.order >= keepSh) continue; emitShingle(geo, s, recipe, frac(s.tone * 5.3) < cheekShare); }
@@ -2047,6 +2124,9 @@ function clearHead(h, f, A, segs0, push) {
   if (best) { h.d = best.d; h.dFinal = true; }
   if (best && best.dd && push) for (let k = 1; k <= 6; k++) { const p = mad(h.p, best.d, h.size * 0.2 * k); if (!headHit(p, best.d, h.size, body, segs, null)) { h.p = p; break; } }          // (a head set out on a leaf mass: stood further out on its own stalk, clear of the twigs)
 }
+// the share of a tube's segments drawn at a detail: the detail's own share, or all of them (`allSegs: true`), or at least
+// the given share (`allSegs: 0.5`: a coiled stem keeps its turns round at every tier)
+function segsKept(rule, segShare) { return rule.allSegs === true ? 1 : rule.allSegs ? Math.max(segShare, rule.allSegs) : segShare; }
 // (FLORA VINES) a vine's cheap tier: its fewer stems and leaves (`lowForms`, vines.js), with everything else the recipe on
 // show has now (its season's colours, its flower, its dust)
 function lowOf(recipe, q) {
@@ -2094,6 +2174,7 @@ export function joinCheck(recipe, opts = {}) {
       const key = J.card.of || J.card.clump, c = clumps.get(key) || ((cm) => { const host = (cm || {}).host || null, off = host && !geo.isMap ? shiftAt(geo, host.ax, host.t) : null, sn = geo.snap && geo.snap.get(key); let centre = key; if (off) centre = add(centre, off); if (sn) centre = add(centre, sn); return { kind: J.kind, centre, reach: 0, host, key }; })(sk.centreOf.get(key)); c.reach = Math.max(c.reach, len(sub(J.card.c, key)) + 0.5 * Math.max(J.w, J.h)); clumps.set(key, c); continue;          // (where it is drawn: moved with its wood as drawn, and snapped in if it was)
     }
     if (J.kind === 'head' && !J.host) continue;
+    if (J.host && J.host.ax.rule.floats) { gaps.push({ kind: J.kind, tag: J.tag || J.host.ax.tag, on: J.host.ax.tag, gap: 0, tol: JOIN_TOL.abs, wind: false, undrawn: true, floats: true }); continue; }          // (FLORA FANTASY 1: a part its recipe marks as floating free, on a stem that is not drawn (`floats`): meant to be in the air)
     if (J.host && J.host.ax.rule.tube === false && !(J.host.ax.parent && J.host.ax.parent.pts)) continue;          // (on a stem that is not drawn and stands on the ground, a rosette's heart: it springs from the soil)
     const H = J.host && J.host.ax, w = H ? byAx.get(H) : null;
     if (asMap && J.kind === 'head' && (!w || J.head.laid) && onCards(J.foot, J.head.size)) { gaps.push({ kind: J.kind, tag: J.tag, on: H ? H.tag : '', gap: 0, tol: JOIN_TOL.abs, wind: false, undrawn: true, laid: true }); continue; }          // (the Map form's flowers are laid on its crown's cards, as its leaves are: held if they are on them)
@@ -2443,6 +2524,7 @@ export function growPlant(recipe, opts = {}) {
   const S = sk.size, cr = sk.crown;
   return {
     position: new Float32Array(pos), normal: nor, uv: new Float32Array(geo.uv), card: new Float32Array(geo.cc), face: new Int8Array(geo.cf.map((v) => Math.round(clamp(v, -1, 1) * 127))), colA: new Uint8Array(geo.a), colB: new Uint8Array(geo.b), colC: new Uint8Array(geo.c), wind: new Uint8Array(geo.w), bendA, bendB,
+    ...(recipe.fx ? { fx: new Uint16Array(geo.fxs) } : {}),          // (FLORA FANTASY 1: what each corner does beyond a real plant, only for a plant that asks: flora.js)
     index: n > 65535 ? new Uint32Array(geo.idx) : new Uint16Array(geo.idx), triangles: geo.tris, vertices: n, height: H, radius: rad, floor: yMin,
     crown: { c: mul(cr.c, S), r: mul(cr.r, S) }, detail, growth, seed, size: S,
     stats: { full, parts: geo.parts, wood: geo.woodTris, leaf: geo.tris - geo.woodTris, cards: sk.F.cards.length, axes: sk.ax.all.length },

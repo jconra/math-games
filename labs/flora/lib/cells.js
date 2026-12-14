@@ -168,6 +168,8 @@ export const CELLS = {
   wisteriaLeaf: { w: 128, h: 256, anchor: 'b', what: 'A wisteria leaf: a long midrib with narrow pointed leaflets in pairs and one at its tip, a little drooping (feathery)' },
   heartLeaf:   { w: 128, h: 128, anchor: 'b', what: 'A heart-shaped leaf: broad, pointed tip, a deep notch at its foot, curved veins (a morning glory\'s; bigger and darker, a liana\'s)' },
   heads7:      { w: 512, h: 512, anchor: 'b', what: 'More whole heads, for crossed cards: a wisteria\'s chain of pea flowers, palest and most open at its foot, buds at its tip (left quarter, the whole height); a grape bunch, a cone of round berries widest at its foot (second quarter, bottom); both stand on their stalk at the bottom middle, to be carried hanging' },
+  // (FLORA FANTASY 1)
+  glowFern:    { w: 1024, h: 120, anchor: 'l', what: 'A glow fern frond (painted squashed to a low strip, so it packs after every other picture and moves none; the card stretches it back): widest at its foot and narrowing to a long tip, its side branches sweeping forward, rounded leaflets; pale ribs and veins and pale tips (where it glows), two rows of round spore dots under each leaflet (the dots in the third colour)' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
