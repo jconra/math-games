@@ -2049,6 +2049,139 @@ function ivyMatPaint(g, rand, w, h, low) {
     g.save(); g.translate(ex, ey); g.rotate(L.a + Math.PI / 2); ivyLeaf(g, 0, 0, L.S, low, 0.75 + 0.35 * L.z); g.restore(); }
 }
 
+// HEADS5 in cells.js (FLORA FLOWERS 2): the ten flowers of the Plant list. Each in its own box of the 512 x 256 cell:
+// bells hang (stalk at the top middle, mouth at the bottom); petals stand on their foot (bottom middle); faces from above
+// are centred. The two colours run from the flower's inner colour (0) to its outer (1); the third is its green (bells,
+// spike) or its middle (faces).
+function heads5Paint(g, rand, w, h, low) {
+  const k = w / 512; g.lineCap = 'round'; g.lineJoin = 'round';
+  const box = (a, b, c, e, fn) => { const x0 = a * w, x1 = b * w, y0 = c * h, y1 = e * h; g.save(); g.beginPath(); g.rect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2); g.clip(); g.translate(x0, y0); fn(x1 - x0, y1 - y0); g.restore(); };
+  const stalk = (x0, y0, x1, y1, wd, lum = 0.45) => { g.strokeStyle = enc(lum, 0.45, 1); g.lineWidth = wd; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  // a body of revolution from the side, hanging: its half width at each height (t 0 top .. 1 mouth), lit from the left
+  const hang = (W, H, top, bot, half, o = {}) => {
+    const cx = W / 2, N = 28, L = [], R = [];
+    for (let i = 0; i <= N; i++) { const t = i / N, y = top + (bot - top) * t, hw = half(t), bend = (o.bend ?? 0) * W * t * t; L.push([cx - hw + bend, y]); R.push([cx + hw + bend, y]); }
+    const gr = g.createLinearGradient(cx - W * 0.45, 0, cx + W * 0.45, 0); gr.addColorStop(0, enc(o.lum * 0.7, o.yel)); gr.addColorStop(0.35, enc(o.lum * 1.08, o.yel)); gr.addColorStop(0.75, enc(o.lum * 0.85, o.yel)); gr.addColorStop(1, enc(o.lum * 0.55, o.yel));
+    g.fillStyle = gr; g.beginPath(); g.moveTo(L[0][0], L[0][1]); for (const q of L) g.lineTo(q[0], q[1]); for (let i = R.length - 1; i >= 0; i--) g.lineTo(R[i][0], R[i][1]); g.closePath(); g.fill();
+    // faint lengthwise ribs, the joins of the petals
+    if (!low) for (let j = -2; j <= 2; j++) { g.strokeStyle = enc(o.lum * 0.72, o.yel, 0, 0.35); g.lineWidth = 0.9 * k; g.beginPath(); for (let i = 2; i <= N; i++) { const q = L[i], r = R[i], x = q[0] + (r[0] - q[0]) * (0.5 + j * 0.19); i === 2 ? g.moveTo(x, q[1]) : g.lineTo(x, q[1]); } g.stroke(); }
+    return { L, R, cx };
+  };
+  // 1. a foxglove's tube: long, swelling to a wide mouth whose lower lip juts out; inside the mouth the pale throat,
+  // spotted dark (seen as the bell hangs and turns)
+  box(0, 1 / 8, 0, 0.5, (W, H) => { stalk(W / 2, 0, W / 2, H * 0.1, 2.2 * k);
+    g.fillStyle = enc(0.4, 0.4, 1); for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(W / 2 + sd * W * 0.08, H * 0.12, W * 0.06, H * 0.035, sd * 0.6, 0, TAU); g.fill(); }          // (the green calyx)
+    const { L, R } = hang(W, H, H * 0.1, H * 0.86, (t) => W * (0.13 + 0.27 * Math.pow(t, 1.4)), { lum: 0.62, yel: 1, bend: 0.04 });
+    const ml = L[L.length - 1], mr = R[R.length - 1], mx = (ml[0] + mr[0]) / 2, mw = (mr[0] - ml[0]) / 2;
+    g.fillStyle = enc(0.85, 0.05); g.beginPath(); g.ellipse(mx, ml[1] + H * 0.02, mw * 0.92, H * 0.07, 0, 0, TAU); g.fill();          // the throat
+    g.fillStyle = enc(0.55, 1); g.beginPath(); g.ellipse(mx + mw * 0.15, ml[1] + H * 0.075, mw * 0.95, H * 0.05, 0.1, 0, Math.PI); g.fill();          // the jutting lower lip
+    for (let i = 0; i < (low ? 6 : 16); i++) { const a = rand() * Math.PI, r = Math.sqrt(rand()); g.fillStyle = enc(0.16, 0.2); g.beginPath(); g.arc(mx + Math.cos(a) * mw * 0.75 * r, ml[1] + H * 0.02 + Math.sin(a) * H * 0.055 * r, (low ? 1.8 : 1.2) * k, 0, TAU); g.fill(); }
+    g.strokeStyle = enc(0.5, 1, 0, 0.8); g.lineWidth = 1.2 * k; g.beginPath(); g.ellipse(mx, ml[1] + H * 0.02, mw * 0.95, H * 0.07, 0, Math.PI, TAU); g.stroke(); });
+  // 2. a bluebell's slim bell: a narrow tube a little waisted, its six tips curled back at the mouth
+  box(1 / 8, 2 / 8, 0, 0.5, (W, H) => { stalk(W / 2, 0, W / 2, H * 0.14, 2 * k);
+    const { L, R } = hang(W, H, H * 0.12, H * 0.84, (t) => W * (0.12 + 0.08 * Math.sin(Math.PI * t * 0.9) + 0.06 * t), { lum: 0.6, yel: 0.85 });
+    const y = L[L.length - 1][1], xl = L[L.length - 1][0], xr = R[R.length - 1][0];
+    for (let i = 0; i < 4; i++) { const x = xl + (xr - xl) * (i + 0.5) / 4, sd = x < W / 2 ? -1 : 1; g.fillStyle = enc(0.66, 1); g.beginPath(); g.moveTo(x - W * 0.07, y - H * 0.02); g.quadraticCurveTo(x + sd * W * 0.12, y + H * 0.04, x + sd * W * 0.16, y - H * 0.04); g.quadraticCurveTo(x + sd * W * 0.05, y + H * 0.02, x + W * 0.07, y - H * 0.02); g.fill(); }
+    g.fillStyle = enc(0.9, 0.1, 0); g.beginPath(); g.ellipse(W / 2, y + H * 0.015, W * 0.05, H * 0.02, 0, 0, TAU); g.fill(); });          // (a glimpse of the cream anthers)
+  // 3. a bleeding heart's locket: two puffed outer petals making a heart, broad at the top, a point below, a white drop
+  // hanging from the point; on an arched thread of a stalk
+  box(0, 1 / 8, 0.5, 1, (W, H) => { stalk(W / 2, 0, W / 2, H * 0.12, 1.6 * k, 0.4);
+    const cx = W / 2, top = H * 0.14, bot = H * 0.68, R0 = W * 0.36;
+    const heart = () => { g.beginPath(); g.moveTo(cx, top + H * 0.08); g.bezierCurveTo(cx - R0 * 0.2, top - H * 0.02, cx - R0 * 1.25, top + H * 0.02, cx - R0 * 1.05, top + H * 0.26); g.bezierCurveTo(cx - R0 * 0.9, top + H * 0.42, cx - R0 * 0.3, bot - H * 0.1, cx, bot); g.bezierCurveTo(cx + R0 * 0.3, bot - H * 0.1, cx + R0 * 0.9, top + H * 0.42, cx + R0 * 1.05, top + H * 0.26); g.bezierCurveTo(cx + R0 * 1.25, top + H * 0.02, cx + R0 * 0.2, top - H * 0.02, cx, top + H * 0.08); g.closePath(); };
+    const gr = g.createRadialGradient(cx - R0 * 0.4, top + H * 0.15, R0 * 0.1, cx, top + H * 0.25, R0 * 1.3); gr.addColorStop(0, enc(0.8, 1)); gr.addColorStop(0.6, enc(0.62, 1)); gr.addColorStop(1, enc(0.4, 0.9)); g.fillStyle = gr; heart(); g.fill();
+    g.strokeStyle = enc(0.42, 0.9, 0, 0.7); g.lineWidth = 1.3 * k; g.beginPath(); g.moveTo(cx, top + H * 0.1); g.quadraticCurveTo(cx + W * 0.02, top + H * 0.3, cx, bot - H * 0.04); g.stroke();
+    for (const sd of [-1, 1]) { g.fillStyle = enc(0.72, 1); g.beginPath(); g.ellipse(cx + sd * R0 * 1.02, top + H * 0.28, W * 0.06, H * 0.04, sd * 0.8, 0, TAU); g.fill(); }          // (the outer petals' tips turned out)
+    g.fillStyle = enc(0.92, 0); g.beginPath(); g.moveTo(cx - W * 0.09, bot - H * 0.06); g.quadraticCurveTo(cx - W * 0.13, bot + H * 0.12, cx, bot + H * 0.2); g.quadraticCurveTo(cx + W * 0.13, bot + H * 0.12, cx + W * 0.09, bot - H * 0.06); g.closePath(); g.fill();          // the white drop
+    g.strokeStyle = enc(0.6, 0, 0, 0.6); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(cx, bot - H * 0.02); g.lineTo(cx, bot + H * 0.17); g.stroke(); });
+  // 4. a lily's trumpet from the side, hanging from its stalk: a narrow green-throated tube flaring to six petal tips
+  // curling back at the mouth, the anthers just out of it
+  box(1 / 8, 2 / 8, 0.5, 1, (W, H) => { stalk(W / 2, 0, W / 2, H * 0.08, 2.4 * k);
+    const { L, R } = hang(W, H, H * 0.07, H * 0.8, (t) => W * (0.07 + 0.38 * Math.pow(t, 2.2)), { lum: 0.8, yel: 1 });
+    const y = L[L.length - 1][1];
+    const gr = g.createLinearGradient(0, H * 0.07, 0, y); gr.addColorStop(0, enc(0.6, 0, 0, 0.9)); gr.addColorStop(0.45, enc(0.75, 0.2, 0, 0.5)); gr.addColorStop(1, enc(0.8, 1, 0, 0)); g.fillStyle = gr; g.beginPath(); g.moveTo(L[0][0], L[0][1]); for (const q of L) g.lineTo(q[0], q[1]); for (let i = R.length - 1; i >= 0; i--) g.lineTo(R[i][0], R[i][1]); g.fill();          // (the throat: the inner colour, deeper down)
+    for (const sd of [-1, 1]) for (let j = 0; j < 2; j++) { const x0 = W / 2 + sd * W * (0.16 + j * 0.2); g.fillStyle = enc(0.86 - j * 0.1, 1); g.beginPath(); g.moveTo(x0 - W * 0.1, y - H * 0.04); g.quadraticCurveTo(x0 + sd * W * 0.2, y + H * 0.04, x0 + sd * W * 0.26, y - H * 0.08); g.quadraticCurveTo(x0 + sd * W * 0.05, y + H * 0.01, x0 + W * 0.1, y - H * 0.04); g.fill(); }
+    for (let i = 0; i < 5; i++) { const x = W * (0.34 + 0.08 * i); g.strokeStyle = enc(0.55, 0.3, 1, 0.9); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(x, y - H * 0.06); g.lineTo(x + (i - 2) * W * 0.03, y + H * 0.08); g.stroke(); g.fillStyle = enc(0.35, 0.2); g.beginPath(); g.ellipse(x + (i - 2) * W * 0.03, y + H * 0.09, 2 * k, 3.4 * k, 0, 0, TAU); g.fill(); } });
+  // 5. a fireweed spike: the stem up the middle (green), its lowest part bare but for young seed pods held up close to it,
+  // then open flowers of four broad petals held out on short stalks, then ever smaller buds to a nodding tip; the open
+  // flowers in the outer colour, the buds in the inner (deeper) one
+  box(2 / 8, 3 / 8, 0, 1, (W, H) => { const cx = W / 2;
+    g.strokeStyle = enc(0.42, 0.4, 1); g.lineWidth = 2.6 * k; g.beginPath(); g.moveTo(cx, H); g.quadraticCurveTo(cx, H * 0.2, cx + W * 0.06, H * 0.02); g.stroke();
+    for (let y = H * 0.97; y > H * 0.8; y -= H * 0.025) { const sd = rand() < 0.5 ? -1 : 1; g.strokeStyle = enc(0.4, 0.5, 1, 0.9); g.lineWidth = 1.4 * k; g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + sd * W * 0.12, y - H * 0.1); g.stroke(); }          // young pods, slim and upright
+    const fl = []; for (let i = 0; i < (low ? 9 : 15); i++) { const t = i / (low ? 8 : 14), y = H * (0.8 - 0.36 * t), sd = i % 2 ? -1 : 1, x = cx + sd * W * (0.22 + 0.12 * rand()) * (1 - 0.3 * t); fl.push({ x, y, t, sd, r: W * (0.17 - 0.04 * t) * (low ? 1.15 : 1), z: rand() }); }
+    for (const f of fl) { g.strokeStyle = enc(0.4, 0.4, 1); g.lineWidth = 1.2 * k; g.beginPath(); g.moveTo(cx, f.y + H * 0.02); g.lineTo(f.x, f.y); g.stroke(); }
+    fl.sort((a, b) => a.z - b.z);
+    for (const f of fl) { g.save(); g.translate(f.x, f.y); g.rotate(f.sd * 0.3 + (rand() - 0.5) * 0.5); g.scale(1, 0.8);
+      for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.785; g.fillStyle = enc((0.52 + 0.25 * f.z) * (i === 1 || i === 2 ? 0.86 : 1), 0.7 + 0.3 * f.z); g.beginPath(); g.ellipse(Math.cos(a) * f.r * 0.52, Math.sin(a) * f.r * 0.52, f.r * 0.52, f.r * 0.42, a, 0, TAU); g.fill(); }
+      g.fillStyle = enc(0.85, 0.05); g.beginPath(); g.arc(0, 0, f.r * 0.14, 0, TAU); g.fill(); g.restore(); }
+    for (let i = 0; i < (low ? 10 : 22); i++) { const t = i / (low ? 9 : 21), y = H * (0.45 - 0.42 * t), sd = i % 2 ? -1 : 1, x = cx + W * 0.06 * t * t + sd * W * (0.1 + 0.08 * (1 - t)), r = W * (0.07 - 0.035 * t) * (low ? 1.3 : 1);
+      g.strokeStyle = enc(0.4, 0.3, 1); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(cx + W * 0.06 * t * t, y + H * 0.01); g.lineTo(x, y); g.stroke();
+      g.fillStyle = enc(0.42 + 0.15 * rand(), 0.15 + 0.2 * (1 - t)); g.beginPath(); g.ellipse(x, y, r * 0.65, r * 1.25, sd * 0.45, 0, TAU); g.fill(); } });
+  // 6. a tiger lily's face: six petals curled right back (so from the front each is short, its tip turned under),
+  // spotted dark, and six long stamens with dark anthers standing out past them
+  box(3 / 8, 5 / 8, 0, 0.5, (W, H) => { const cx = W / 2, cy = H / 2, R0 = W * 0.42;
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3 + (rand() - 0.5) * 0.15, L = R0 * (i % 2 ? 0.88 : 1), hw = W * 0.09;
+      g.save(); g.translate(cx, cy); g.rotate(a);
+      const gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, enc(0.5, 0.2)); gr.addColorStop(0.5, enc(0.7, 0.75)); gr.addColorStop(0.85, enc(0.62, 1)); gr.addColorStop(1, enc(0.42, 1)); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(L * 0.3, -hw * 1.3, L * 0.8, -hw * 1.2, L, -hw * 0.2); g.quadraticCurveTo(L * 1.03, 0, L, hw * 0.2); g.bezierCurveTo(L * 0.8, hw * 1.2, L * 0.3, hw * 1.3, 0, 0); g.fill();
+      g.strokeStyle = enc(0.45, 0.4, 0, 0.5); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(L * 0.08, 0); g.lineTo(L * 0.9, 0); g.stroke();
+      for (let j = 0; j < (low ? 5 : 11); j++) { const x = L * (0.15 + 0.6 * rand()), y = (rand() - 0.5) * hw * 1.4 * Math.sin(Math.PI * x / L); g.fillStyle = enc(0.1, 0.2); g.beginPath(); g.ellipse(x, y, (low ? 2.4 : 1.8) * k, (low ? 1.8 : 1.3) * k, 0, 0, TAU); g.fill(); }
+      g.restore(); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.8 + (rand() - 0.5) * 0.3, L = R0 * (0.75 + rand() * 0.2), ex = cx + Math.cos(a) * L, ey = cy + Math.sin(a) * L;
+      g.strokeStyle = enc(0.55, 0.5, 0); g.lineWidth = 1.3 * k; g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke(); g.fillStyle = enc(0.35, 0, 1); g.beginPath(); g.ellipse(ex, ey, 4 * k, 2.2 * k, a + 1.57, 0, TAU); g.fill(); }
+    g.fillStyle = enc(0.4, 0.3, 0); g.beginPath(); g.arc(cx, cy, W * 0.04, 0, TAU); g.fill(); });
+  // 7. an iris from above: three broad falls hanging out, each with its beard (the third colour) down its middle and
+  // fine pale veins from its foot; three narrower standards between them cupped up over the middle (paler, lit)
+  box(3 / 8, 5 / 8, 0.5, 1, (W, H) => { const cx = W / 2, cy = H / 2, R0 = W * 0.47;
+    const petal = (a, L, hw, lum, yel, beard) => { g.save(); g.translate(cx, cy); g.rotate(a);
+      const gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, enc(lum * 0.65, 0.1)); gr.addColorStop(0.4, enc(lum * 0.9, yel * 0.7)); gr.addColorStop(1, enc(lum, yel)); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(L * 0.2, -hw * 0.5, L * 0.5, -hw * 1.2, L * 0.88, -hw * 0.9); g.quadraticCurveTo(L * 1.04, 0, L * 0.88, hw * 0.9); g.bezierCurveTo(L * 0.5, hw * 1.2, L * 0.2, hw * 0.5, 0, 0); g.fill();
+      if (beard) { if (!low) for (let j = -3; j <= 3; j++) { g.strokeStyle = enc(0.9, 0.0, 0, 0.45); g.lineWidth = 0.9 * k; g.beginPath(); g.moveTo(L * 0.1, 0); g.quadraticCurveTo(L * 0.3, j * hw * 0.12, L * 0.5, j * hw * 0.22); g.stroke(); }
+        g.strokeStyle = enc(0.85, 0.5, 1); g.lineWidth = (low ? 6 : 4.5) * k; g.beginPath(); g.moveTo(L * 0.1, 0); g.lineTo(L * 0.48, 0); g.stroke(); }
+      g.restore(); };
+    for (let i = 0; i < 3; i++) petal(i / 3 * TAU + Math.PI / 2, R0, W * 0.21, 0.58, 1, true);
+    for (let i = 0; i < 3; i++) petal(i / 3 * TAU + Math.PI / 2 + Math.PI / 3, R0 * 0.52, W * 0.13, 0.78, 0.8, false);
+    g.fillStyle = enc(0.6, 0.6); g.beginPath(); g.arc(cx, cy, W * 0.05, 0, TAU); g.fill(); });
+  // 8. a cosmos flower from above: eight broad wedge petals, each with three small teeth at its end and fine lines down
+  // it, round a small middle of tiny florets (the third colour)
+  box(5 / 8, 7 / 8, 0.5, 1, (W, H) => { const cx = W / 2, cy = H / 2, R0 = W * 0.47, n = 8;
+    for (let i = 0; i < n; i++) { const a = i / n * TAU + (rand() - 0.5) * 0.08, hw = R0 * 0.33, L = R0 * (0.94 + rand() * 0.06);
+      g.save(); g.translate(cx, cy); g.rotate(a);
+      const gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, enc(0.42, 0)); gr.addColorStop(0.3, enc(0.66, 0.6)); gr.addColorStop(1, enc(0.72 + rand() * 0.06, 1)); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(L * 0.1, 0); g.lineTo(L * 0.92, -hw); g.lineTo(L * 0.97, -hw * 0.55); g.lineTo(L * 1.0, -hw * 0.3); g.lineTo(L * 0.97, 0); g.lineTo(L * 1.0, hw * 0.3); g.lineTo(L * 0.97, hw * 0.55); g.lineTo(L * 0.92, hw); g.closePath(); g.fill();
+      if (!low) for (let j = -2; j <= 2; j++) { g.strokeStyle = enc(0.5, 0.6, 0, 0.3); g.lineWidth = 0.8 * k; g.beginPath(); g.moveTo(L * 0.2, 0); g.lineTo(L * 0.9, j * hw * 0.32); g.stroke(); }
+      g.restore(); }
+    g.fillStyle = enc(0.62, 0.8, 1); g.beginPath(); g.arc(cx, cy, R0 * 0.2, 0, TAU); g.fill();
+    for (let i = 0; i < (low ? 10 : 30); i++) { const a = rand() * TAU, r = Math.sqrt(rand()) * R0 * 0.18; g.fillStyle = enc(0.4 + 0.4 * rand(), 0.6, 1); g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.5 * k, 0, TAU); g.fill(); } });
+  // 9. a spotted lily petal (a tepal): long and pointed, its foot narrow, a groove down its middle, dark spots (the third
+  // colour) thick on its lower two thirds
+  box(5 / 8, 6 / 8, 0, 0.5, (W, H) => { const cx = W / 2, foot = H * 0.98, top = H * 0.03, L = foot - top, hw = W * 0.4;
+    const half = (t) => hw * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.9)), 0.8) * (0.55 + 0.45 * Math.min(1, t * 2.5));
+    g.beginPath(); g.moveTo(cx, foot); for (let i = 1; i <= 24; i++) { const t = i / 24; g.lineTo(cx - half(t), foot - L * t); } for (let i = 24; i >= 1; i--) { const t = i / 24; g.lineTo(cx + half(t), foot - L * t); } g.closePath();
+    g.save(); g.clip(); const gr = g.createLinearGradient(0, foot, 0, top); gr.addColorStop(0, enc(0.42, 0)); gr.addColorStop(0.4, enc(0.56, 0.5)); gr.addColorStop(1, enc(0.62, 1)); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.strokeStyle = enc(0.46, 0.3, 0, 0.6); g.lineWidth = 1.4 * k; g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx, top + L * 0.1); g.stroke();
+    for (let i = 0; i < (low ? 14 : 34); i++) { const t = 0.1 + 0.55 * Math.pow(rand(), 0.8), x = cx + (rand() * 2 - 1) * half(t) * 0.8, y = foot - L * t; g.fillStyle = enc(0.3, 0.2, 1); g.beginPath(); g.ellipse(x, y, (low ? 2.6 : 1.8) * k, (low ? 3.2 : 2.4) * k, 0, 0, TAU); g.fill(); }
+    g.restore(); });
+  // 10. an iris fall: a narrow claw at its foot widening to a broad round blade that hangs; its beard (the third colour)
+  // a fuzzy line up the claw, fine pale veins fanning from it
+  box(6 / 8, 7 / 8, 0, 0.5, (W, H) => { const cx = W / 2, foot = H * 0.98, top = H * 0.03, L = foot - top;
+    const half = (t) => W * (0.07 + 0.38 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.05 + t * 0.62)), 1.6)) * (t > 0.9 ? Math.sqrt(1 - (t - 0.9) / 0.1 * 0.7) : 1);
+    g.beginPath(); g.moveTo(cx, foot); for (let i = 1; i <= 28; i++) { const t = i / 28; g.lineTo(cx - half(t), foot - L * t); } for (let i = 28; i >= 1; i--) { const t = i / 28; g.lineTo(cx + half(t), foot - L * t); } g.closePath();
+    g.save(); g.clip(); const gr = g.createLinearGradient(0, foot, 0, top); gr.addColorStop(0, enc(0.6, 0)); gr.addColorStop(0.45, enc(0.55, 0.55)); gr.addColorStop(1, enc(0.6, 1)); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    if (!low) for (let j = -5; j <= 5; j++) { g.strokeStyle = enc(0.85, 0, 0, 0.4); g.lineWidth = 0.9 * k; g.beginPath(); g.moveTo(cx, foot - L * 0.1); g.quadraticCurveTo(cx + j * W * 0.02, foot - L * 0.35, cx + j * W * 0.06, foot - L * 0.55); g.stroke(); }
+    g.strokeStyle = enc(0.85, 0.5, 1); g.lineWidth = (low ? 7 : 5) * k; g.beginPath(); g.moveTo(cx, foot - L * 0.04); g.lineTo(cx, foot - L * 0.45); g.stroke();
+    g.restore(); });
+}
+// A buttercup leaf from above (FLORA FLOWERS 2): on its stalk at the bottom middle, cut almost to the middle into three
+// parts, each cut again into narrow toothed lobes
+function cutLeafPaint(g, rand, w, h, low) {
+  const fx = w / 2, fy = h * 0.6;
+  g.strokeStyle = enc(0.5, 0.5); g.lineWidth = w * 0.022; g.lineCap = 'round'; g.beginPath(); g.moveTo(w / 2, h * 0.995); g.lineTo(fx, fy); g.stroke();
+  for (const da of [-1.25, 1.25, -0.6, 0.6, 0]) { const a = -Math.PI / 2 + da, main = da === 0 || Math.abs(da) === 0.6, sl = w * (main ? 0.06 : 0.03), bx = fx + Math.cos(a) * sl, by = fy + Math.sin(a) * sl;
+    if (!main && rand() < 0.2) continue;
+    for (const db of [-0.42, 0.42, 0]) { const len = w * (main ? 0.33 : 0.26) * (db ? 0.8 : 1) * (0.92 + rand() * 0.14); drawLeaf(g, rand, bx, by, a + db, len, len * 0.36, 'tooth', 0.5 + rand() * 0.14, 0.35 + rand() * 0.25, low); } }
+  g.fillStyle = enc(0.5, 0.5); g.beginPath(); g.arc(fx, fy, w * 0.03, 0, TAU); g.fill();
+}
+
 const PAINTERS = {
   // (FLORA BROADLEAF 1)
   maple: (g, r, w, h, low) => palmClump(g, r, w, h, { shape: 'maple', leaf: 0.075, count: 150, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.38, stalk: 0.5, rim: low ? null : [0.3, 1.35], low }),
@@ -2112,6 +2245,7 @@ const PAINTERS = {
     if (!low) { const T = g.getTransform(); for (let i = 0; i < 90; i++) { const x = w * (0.25 + r() * 0.5), y = h * (0.06 + r() * 0.84); if (g.getImageData(Math.round(T.e + x), Math.round(T.f + y), 1, 1).data[3] < 200) continue; g.fillStyle = enc(0.95, 0.15, 0, 0.8); g.beginPath(); g.arc(x, y, 0.9 * w / 256, 0, TAU); g.fill(); } } },          // (the white resin flecks on its needles, only where a needle is)
   araucaria: araucariaPaint, yew: yewPaint, pampas: pampasPaint, fescue: fescuePaint, heads4: heads4Paint, papyrus: papyrusPaint, clover: cloverPaint, ivy: ivyPaint, ivyMat: ivyMatPaint,
   lavSpikes: lavSpikesPaint,          // (FLORA SHRUBS FIX)
+  heads5: heads5Paint, cutLeaf: cutLeafPaint,          // (FLORA FLOWERS 2)
 };
 export const PAINTED = Object.keys(PAINTERS);
 
