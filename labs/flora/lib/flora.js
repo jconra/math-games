@@ -15,12 +15,12 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=30';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=30';
-import { mipChain } from './mips.js?v=30';
-import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=30';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=30';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=30';
+import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=31';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=31';
+import { mipChain } from './mips.js?v=31';
+import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=31';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=31';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=31';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -120,6 +120,9 @@ void main() {
 
 const FRAG = /* glsl */`
 uniform sampler2D uAtlas; uniform sampler2D uBark;
+#ifdef FLORA_PAGE2
+  uniform sampler2D uAtlas2;          // (the atlas's second page: a card whose corners have u from 1 to 2 is on it; FLORA GROUND)
+#endif
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uSoil;
 uniform vec4 uLessons;      // crown normals, darker inside, light through leaves, a tint per copy
 uniform vec4 uMore;         // self-shade, edge-on fade, cut-off, (spare)
@@ -139,7 +142,19 @@ void main() {
       t = texture2D(uBark, uvb);
     #endif
     t.a = 1.0;
-  } else t = texture2D(uAtlas, vUv);
+  } else {
+    #ifdef FLORA_PAGE2
+      // (a card is all on one page, so a triangle never mixes the two; the slopes are taken once, outside the choice)
+      vec2 gx = dFdx(vUv), gy = dFdy(vUv);
+      #if __VERSION__ >= 300
+        t = vUv.x >= 1.0 ? textureGrad(uAtlas2, vUv - vec2(1.0, 0.0), gx, gy) : textureGrad(uAtlas, vUv, gx, gy);
+      #else
+        t = vUv.x >= 1.0 ? texture2D(uAtlas2, vUv - vec2(1.0, 0.0)) : texture2D(uAtlas, vUv);
+      #endif
+    #else
+      t = texture2D(uAtlas, vUv);
+    #endif
+  }
   vec3 V = normalize(cameraPosition - vW);
   vec3 fn = normalize(cross(dFdx(vW), dFdy(vW)));
   float facing = abs(dot(fn, V));
@@ -342,11 +357,18 @@ export class Flora {
     this.atlasCells = art.cells; this.atlasChain = mipChain(art.rgba, art.width, art.height, art.cells, { cutoff: 0.45 });
     const t2 = performance.now();
     this.atlas = dataTexture(this.atlasChain, anisotropy, false);
+    // (the second page, only when the pictures asked for do not fit on one: FLORA GROUND)
+    this.atlas2 = null; this.atlasChain2 = null;
+    if (this.layout.next) {
+      const art2 = paintAtlas(style, this.layout.next); this.atlasChain2 = mipChain(art2.rgba, art2.width, art2.height, art2.cells, { cutoff: 0.45 });
+      this.atlas2 = dataTexture(this.atlasChain2, anisotropy, false); this.atlasCells = this.atlasCells.concat(art2.cells.map((c) => ({ ...c, page: 1 })));
+    }
+    this.pages = this.atlas2 ? 2 : 1;
     const bark = paintBark(style); this.barkChain = mipChain(bark.rgba, bark.width, bark.height, [], { keep: false });
     this.bark = dataTexture(this.barkChain, anisotropy, true);
     this.times = { paint: t1 - t0, mips: t2 - t1, bark: performance.now() - t2 };
     this.uniforms = {
-      uAtlas: { value: this.atlas }, uBark: { value: this.bark }, uTime: { value: 0 }, uWind: { value: new THREE.Vector4(...WIND_START.dir, WIND_START.strength, WIND_START.gusts) },
+      uAtlas: { value: this.atlas }, uAtlas2: { value: this.atlas2 || this.atlas }, uBark: { value: this.bark }, uTime: { value: 0 }, uWind: { value: new THREE.Vector4(...WIND_START.dir, WIND_START.strength, WIND_START.gusts) },
       windTime: { value: 0 }, windAmp: { value: WIND_WAVES.amp }, windFreq: { value: WIND_WAVES.freq }, windSpeed: { value: WIND_WAVES.speed }, windShift: { value: new THREE.Vector2() },
       uSunDir: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.95, 0.86).multiplyScalar(0.98) },
       uSkyCol: { value: new THREE.Color(0.36, 0.43, 0.55) }, uGroundCol: { value: new THREE.Color(0.2, 0.18, 0.13) }, uSoil: { value: new THREE.Color(0.1, 0.085, 0.055) },
@@ -354,7 +376,7 @@ export class Flora {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
     this.coverage = coverage;
-    this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, fog: true, defines: coverage ? { FLORA_COVERAGE: 1 } : {} });
+    this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, fog: true, defines: { ...(coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}) } });
     this.material.alphaToCoverage = !!coverage; this.material.extensions = { derivatives: true };
     this.shadowUniforms = { uDark: { value: 0.5 }, uTint: { value: new THREE.Color(0.03, 0.035, 0.05) } };
     this._shadows = new Set(); this._sunBaked = new THREE.Vector3();
@@ -436,6 +458,7 @@ export class Flora {
     const { geometry, tex, plane } = mesh.userData.flora, L = this.uniforms.uSunDir.value, ly = Math.max(0.2, L.y), sx = -L.x / ly, sz = -L.z / ly;
     const pos = geometry.attributes.position.array, idx = geometry.index.array, kind = geometry.attributes.aWind.array, uvs = geometry.attributes.uv.array, A = new Float32Array(SH * SH);
     const lv = this.atlasChain[Math.min(1, this.atlasChain.length - 1)], la = lv.data, lw = lv.width, lh = lv.height;      // (a small copy of the atlas: is this spot of the card leaf or sky?)
+    const lv2 = this.atlasChain2 && this.atlasChain2[Math.min(1, this.atlasChain2.length - 1)];          // (and of its second page)
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (let i = 0; i < pos.length; i += 3) { const y = Math.max(0, pos[i + 1]), x = pos[i] + sx * y, z = pos[i + 2] + sz * y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const pad = Math.max(x1 - x0, z1 - z0) * 0.1 + 0.05; x0 -= pad; z0 -= pad; x1 += pad; z1 += pad;
@@ -451,7 +474,7 @@ export class Flora {
         const u = (i + 1 / 3) / n, v = (j + 1 / 3) / n, x = P[0] + (P[2] - P[0]) * u + (P[4] - P[0]) * v - 0.5, y = P[1] + (P[3] - P[1]) * u + (P[5] - P[1]) * v - 0.5, xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
         if (xi < 0 || yi < 0 || xi >= SH - 1 || yi >= SH - 1) continue;
         let k = 1;
-        if (!wood) { const tu = uvs[ia] + (uvs[ib] - uvs[ia]) * u + (uvs[ic] - uvs[ia]) * v, tv = uvs[ia + 1] + (uvs[ib + 1] - uvs[ia + 1]) * u + (uvs[ic + 1] - uvs[ia + 1]) * v; k = la[(Math.min(lh - 1, Math.max(0, Math.floor(tv * lh))) * lw + Math.min(lw - 1, Math.max(0, Math.floor(tu * lw)))) * 4 + 3] / 255 * 0.8; if (k < 0.05) continue; }
+        if (!wood) { const tu = uvs[ia] + (uvs[ib] - uvs[ia]) * u + (uvs[ic] - uvs[ia]) * v, tv = uvs[ia + 1] + (uvs[ib + 1] - uvs[ia + 1]) * u + (uvs[ic + 1] - uvs[ia + 1]) * v; k = lv2 && tu >= 1 ? lv2.data[(Math.min(lv2.height - 1, Math.max(0, Math.floor(tv * lv2.height))) * lv2.width + Math.min(lv2.width - 1, Math.max(0, Math.floor((tu - 1) * lv2.width)))) * 4 + 3] / 255 * 0.8 : la[(Math.min(lh - 1, Math.max(0, Math.floor(tv * lh))) * lw + Math.min(lw - 1, Math.max(0, Math.floor(tu * lw)))) * 4 + 3] / 255 * 0.8; if (k < 0.05) continue; }
         k *= each;
         A[yi * SH + xi] += k * (1 - fx) * (1 - fy); A[yi * SH + xi + 1] += k * fx * (1 - fy); A[(yi + 1) * SH + xi] += k * (1 - fx) * fy; A[(yi + 1) * SH + xi + 1] += k * fx * fy;
       }
@@ -465,7 +488,11 @@ export class Flora {
     for (let i = 0; i < SH * SH; i++) { const v = Math.round(255 * (1 - Math.exp(-A[i] * 1.6))); d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
     tex.needsUpdate = true;
     const p = plane.attributes.position, uv = plane.attributes.uv, C = [[x0, z0, 0, 0], [x1, z0, 1, 0], [x0, z1, 0, 1], [x1, z1, 1, 1]];
-    for (let i = 0; i < 4; i++) { p.setXYZ(i, C[i][0], 0.012, C[i][1]); uv.setXY(i, C[i][2], C[i][3]); }
+    // (lifted a little off the ground so it never fights it; a plant under a hand high, a mushroom's, is lifted less, as
+    // a stalk's foot seen through the lifted shadow showed as a dark band round it: FLORA GROUND)
+    let top = 0; for (let i = 1; i < pos.length; i += 3) if (pos[i] > top) top = pos[i];
+    const lift = Math.min(0.012, Math.max(0.002, top * 0.02));
+    for (let i = 0; i < 4; i++) { p.setXYZ(i, C[i][0], lift, C[i][1]); uv.setXY(i, C[i][2], C[i][3]); }
     p.needsUpdate = true; uv.needsUpdate = true; plane.computeBoundingSphere(); plane.computeBoundingBox();
     void cell;
   }
@@ -481,7 +508,7 @@ export class Flora {
   // the stand-in's two pictures for a plant's geometry: its colour unlit and its normals, from 8 x 8 directions
   _imposter(g) {
     const r = this.renderer; if (!r) throw new Error('Flora: give the renderer (new Flora({ renderer })) before asking for a stand: the stand-ins are drawn with it');
-    if (!this._bake) this._bake = [1, 2].map((mode) => { const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { FLORA_COVERAGE: 1, FLORA_BAKE: mode } }); m.alphaToCoverage = true; m.extensions = { derivatives: true }; return m; });
+    if (!this._bake) this._bake = [1, 2].map((mode) => { const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { FLORA_COVERAGE: 1, FLORA_BAKE: mode, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}) } }); m.alphaToCoverage = true; m.extensions = { derivatives: true }; return m; });
     const P = g.userData.plant, G = 8, C = 96, size = G * C, R = Math.hypot(P.radius, P.height / 2) * 1.03, cy = P.height / 2;
     const mk = () => new THREE.WebGLRenderTarget(size, size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
     const col = mk(), nor = mk(), scene = new THREE.Scene(), mesh = new THREE.Mesh(g, this._bake[0]), cam = new THREE.OrthographicCamera(-R, R, R, -R, 0.01, R * 4);
@@ -524,7 +551,10 @@ export class Flora {
   // how strongly the glowing parts glow (a recipe's `glow`, a flower's `glow`): 1 as set, 0 none (a game may raise it at night)
   setGlow(k) { this.uniforms.uGlow.value = k; }
   // bytes of texture on the graphics card (every level of both pictures)
-  memory() { const sum = (chain) => chain.reduce((n, l) => n + l.width * l.height * 4, 0); return { atlas: sum(this.atlasChain), bark: sum(this.barkChain), total: sum(this.atlasChain) + sum(this.barkChain), size: [this.layout.width, this.layout.height] }; }
+  // (atlas: both pages; size: the first page's, size2: the second's or null)
+  memory() { const sum = (chain) => (chain ? chain.reduce((n, l) => n + l.width * l.height * 4, 0) : 0), atlas = sum(this.atlasChain) + sum(this.atlasChain2); return { atlas, bark: sum(this.barkChain), total: atlas + sum(this.barkChain), size: [this.layout.width, this.layout.height], size2: this.layout.next ? [this.layout.next.width, this.layout.next.height] : null, pages: this.pages }; }
+  // the small copies of the page a picture is on (0 the first, 1 the second)
+  chainOf(page = 0) { return page ? this.atlasChain2 : this.atlasChain; }
 }
 const SH = 128;
 

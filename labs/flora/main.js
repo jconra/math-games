@@ -14,14 +14,14 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=30';
-import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom } from './lib/recipes.js?v=30';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=30';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=30';
-import { coverage } from './lib/mips.js?v=30';
+import { Flora } from './lib/flora.js?v=31';
+import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom } from './lib/recipes.js?v=31';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=31';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=31';
+import { coverage } from './lib/mips.js?v=31';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
-import { WIND_START } from './lib/wind.js?v=30';
+import { WIND_START } from './lib/wind.js?v=31';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -79,7 +79,7 @@ pool.position.y = 0.004; pool.renderOrder = -4; pool.visible = false; scene.add(
 // ---- the library ----
 let flora = null, plant = null, info = null;
 function makeFlora() {
-  if (flora) { if (plant) { scene.remove(plant); flora.dispose(plant); plant = null; } flora.atlas.dispose(); flora.bark.dispose(); flora.material.dispose(); }
+  if (flora) { if (plant) { scene.remove(plant); flora.dispose(plant); plant = null; } flora.atlas.dispose(); if (flora.atlas2) flora.atlas2.dispose(); flora.bark.dispose(); flora.material.dispose(); }
   flora = new Flora({ style: S.style, scale: phone ? 0.5 : 1, coverage: true, renderer });
   applyLight();
 }
@@ -221,7 +221,8 @@ function setSolo() {
   if (solo) { scene.remove(solo.group); solo.dispose(); solo = null; }
   if (plant) plant.visible = S.step === 'auto';
   if (S.step === 'auto' || !plant) return;
-  solo = flora.stand(RECIPE[S.plant] || RECIPES[0], 1, { quality: S.budget > 0 ? 'normal' : S.quality, seed: S.seed, vary: S.vary });          // (one plant: its seed's own shade, as asked; seed 1 is its measured colours) solo.place(0, 0, 0, 0, 0, 1, 0.5); solo.placed(); solo.force = Math.max(0, STEPS.indexOf(S.step)); scene.add(solo.group);
+  solo = flora.stand(RECIPE[S.plant] || RECIPES[0], 1, { quality: S.budget > 0 ? 'normal' : S.quality, seed: S.seed, vary: S.vary });          // (one plant: its seed's own shade, as asked; seed 1 is its measured colours)
+  solo.place(0, 0, 0, 0, 0, 1, 0.5); solo.placed(); solo.force = Math.max(0, STEPS.indexOf(S.step)); scene.add(solo.group);          // (FLORA GROUND: these were left inside the comment above since FLORA GROW, so "This plant as" drew nothing for any plant)
 }
 
 // ---- the camera: fly, and frame the plant ----
@@ -466,7 +467,7 @@ function tinted(level, x0, y0, w, h, out, bg) {          // one cell of one mip 
   }
 }
 function cellCanvas(name, level = 0, bg = null, px = null) {
-  const c = flora.atlasCells.find((q) => q.name === name), lv = flora.atlasChain[level], x = c.x >> level, y = c.y >> level, w = Math.max(1, c.w >> level), h = Math.max(1, c.h >> level);
+  const c = flora.atlasCells.find((q) => q.name === name), lv = flora.chainOf(c.page)[level], x = c.x >> level, y = c.y >> level, w = Math.max(1, c.w >> level), h = Math.max(1, c.h >> level);
   const cv = el('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), img = g.createImageData(w, h); tinted(lv, x, y, w, h, img.data, bg); g.putImageData(img, 0, 0);
   if (!px) return cv;
   const big = el('canvas'); big.width = px; big.height = Math.round(px * h / w); const bgx = big.getContext('2d'); bgx.imageSmoothingEnabled = false; bgx.drawImage(cv, 0, 0, big.width, big.height); return big;
@@ -475,7 +476,7 @@ function mipStrip(name) {          // the picture at full size and at 1/4, 1/16,
   const c = flora.atlasCells.find((q) => q.name === name), S0 = 150, H0 = Math.round(S0 * c.h / c.w), cv = el('canvas'); cv.width = 4 * (S0 + 6) + 6; cv.height = 2 * (H0 + 6) + 28; cv.className = 'fl-mips';
   const g = cv.getContext('2d'); g.fillStyle = '#111a12'; g.fillRect(0, 0, cv.width, cv.height); g.font = '11px system-ui, sans-serif'; g.imageSmoothingEnabled = false;
   [0, 2, 4, 6].forEach((lv, i) => {
-    const L = Math.min(lv, flora.atlasChain.length - 1), cov = coverage(flora.atlasChain[L], c, 0.45, L);
+    const ch = flora.chainOf(c.page), L = Math.min(lv, ch.length - 1), cov = coverage(ch[L], c, 0.45, L);
     [[183, 205, 228], [26, 34, 28]].forEach((bg, j) => g.drawImage(cellCanvas(name, L, bg), 6 + i * (S0 + 6), 6 + j * (H0 + 6), S0, H0));
     g.fillStyle = '#cdeb9a'; g.fillText((lv ? '1/' + (1 << lv) + ' size: ' : 'full size: ') + Math.round(cov * 100) + '% solid', 8 + i * (S0 + 6), cv.height - 9);
   });
@@ -484,7 +485,7 @@ function mipStrip(name) {          // the picture at full size and at 1/4, 1/16,
 function picturesWindow(body) {
   if (built.cells) return;
   body.textContent = ''; built.cells = true;
-  const m = flora.memory(), note = el('div', 'cw-note', `Every picture is painted by code when the page loads (${Math.round(flora.times.paint + flora.times.mips + flora.times.bark)} ms). One atlas of ${m.size[0]} × ${m.size[1]} holds them all; it stores light and shade, and each plant brings its own colours. Tap one to see it shrink: the small copies keep the same share solid, so thin needles and blades do not vanish far away.`);
+  const m = flora.memory(), note = el('div', 'cw-note', `Every picture is painted by code when the page loads (${Math.round(flora.times.paint + flora.times.mips + flora.times.bark)} ms). ${m.size2 ? `Two atlas pages, ${m.size[0]} × ${m.size[1]} and ${m.size2[0]} × ${m.size2[1]}, hold them all` : `One atlas of ${m.size[0]} × ${m.size[1]} holds them all`}; it stores light and shade, and each plant brings its own colours. Tap one to see it shrink: the small copies keep the same share solid, so thin needles and blades do not vanish far away.`);
   const grid = el('div', 'fl-cells'), strip = el('div', 'cw-sec'), what = el('div', 'cw-note');
   const pick = (name, btn) => { for (const b of grid.children) b.classList.remove('on'); btn.classList.add('on'); strip.textContent = ''; what.textContent = CELLS[name].what; strip.append(what, mipStrip(name)); };
   for (const c of flora.atlasCells) { const b = el('button', 'fl-cell'); b.title = CELLS[c.name].what; b.append(cellCanvas(c.name, 2, [183, 205, 228]), el('span', null, c.name)); b.onclick = () => pick(c.name, b); grid.append(b); }
@@ -502,21 +503,23 @@ function barkCanvas(px) {
 // the whole atlas as a page (?page=atlas): every cell on a checked ground, its name, then the bark
 function atlasPage() {
   const cv = document.getElementById('sheet'); cv.hidden = false; canvas.hidden = true; document.body.classList.add('studio'); for (const e of [document.documentElement, document.body]) { e.style.overflow = 'auto'; e.style.height = 'auto'; }
-  const L = flora.layout, k = Math.min(1, (innerWidth - 16) / L.width), W = Math.round(L.width * k), H = Math.round(L.height * k), barkH = 260;
+  const L = flora.layout, L2 = L.next, k = Math.min(1, (innerWidth - 16) / L.width), W = Math.round(L.width * k), H1 = Math.round(L.height * k), H = H1 + (L2 ? 24 + Math.round(L2.height * k) : 0), barkH = 260;          // (the second page under the first: FLORA GROUND)
   cv.style.position = 'static'; cv.style.width = W + 'px'; cv.style.height = (H + barkH + 150) + 'px'; cv.width = W; cv.height = H + barkH + 150;
   const g = cv.getContext('2d'); g.fillStyle = '#20281f'; g.fillRect(0, 0, cv.width, cv.height);
-  for (let y = 0; y < H; y += 16) for (let x = 0; x < W; x += 16) { g.fillStyle = ((x + y) / 16) % 2 ? '#8fa9c2' : '#a9bfd4'; g.fillRect(x, y, 16, 16); }
+  const top2 = H1 + 24, chk = (y0, w, h) => { for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) { g.fillStyle = ((x + y) / 16) % 2 ? '#8fa9c2' : '#a9bfd4'; g.fillRect(x, y0 + y, Math.min(16, w - x), Math.min(16, h - y)); } };
+  chk(0, W, H1); if (L2) chk(top2, Math.round(L2.width * k), Math.round(L2.height * k));
   const lv = k <= 0.5 ? 1 : 0;
   g.font = '12px system-ui, sans-serif';
-  for (const c of flora.atlasCells) { g.drawImage(cellCanvas(c.name, lv), c.x * k, c.y * k, c.w * k, c.h * k); g.fillStyle = 'rgba(15,21,16,.75)'; g.fillRect(c.x * k + 2, c.y * k + 2, g.measureText(c.name).width + 8, 16); g.fillStyle = '#cdeb9a'; g.fillText(c.name, c.x * k + 6, c.y * k + 14); }
+  for (const c of flora.atlasCells) { const y0 = c.page ? top2 : 0; g.drawImage(cellCanvas(c.name, lv), c.x * k, y0 + c.y * k, c.w * k, c.h * k); g.fillStyle = 'rgba(15,21,16,.75)'; g.fillRect(c.x * k + 2, y0 + c.y * k + 2, g.measureText(c.name).width + 8, 16); g.fillStyle = '#cdeb9a'; g.fillText(c.name, c.x * k + 6, y0 + c.y * k + 14); }
+  if (L2) { g.fillStyle = '#cdeb9a'; g.font = '14px system-ui, sans-serif'; g.fillText(`Second page, ${L2.width} × ${L2.height}:`, 8, H1 + 17); g.font = '12px system-ui, sans-serif'; }
   g.drawImage(barkCanvas(), 0, H + 8, W, barkH);
   BARKS.forEach((b, i) => { g.fillStyle = 'rgba(15,21,16,.75)'; g.fillRect(i * W / 8 + 2, H + 10, g.measureText(b).width + 8, 16); g.fillStyle = '#cdeb9a'; g.fillText(b, i * W / 8 + 6, H + 22); });
   const m = flora.memory();
   g.fillStyle = '#cdeb9a'; g.font = '14px system-ui, sans-serif';
-  g.fillText(`Leaf atlas ${L.width} × ${L.height} (${(m.atlas / 1048576).toFixed(1)} MB with its small copies), bark ${BARK.w} × ${BARK.h} (${(m.bark / 1048576).toFixed(1)} MB). Painted in ${Math.round(flora.times.paint)} ms, small copies in ${Math.round(flora.times.mips)} ms, bark ${Math.round(flora.times.bark)} ms. Style: ${S.style}.`, 8, H + barkH + 34);
+  g.fillText(`Leaf atlas ${L.width} × ${L.height}${L2 ? ' and a second page ' + L2.width + ' × ' + L2.height : ''} (${(m.atlas / 1048576).toFixed(1)} MB with its small copies), bark ${BARK.w} × ${BARK.h} (${(m.bark / 1048576).toFixed(1)} MB). Painted in ${Math.round(flora.times.paint)} ms, small copies in ${Math.round(flora.times.mips)} ms, bark ${Math.round(flora.times.bark)} ms. Style: ${S.style}.`, 8, H + barkH + 34);
   const names = (Q.get('cells') || 'cycad,fern,tuftTall,ponderosa').split(',').filter((n) => CELLS[n]);
   g.fillText('Shrunk to 1/4, 1/16 and 1/64 size, against sky and dark: ' + names.join(', ') + ' (open Pictures in the lab for any other).', 8, H + barkH + 58);
-  window.__flora = { ready: true, layout: L, memory: m, times: flora.times, coverage: Object.fromEntries(flora.atlasCells.map((c) => [c.name, [0, 2, 4, 6].map((l) => +coverage(flora.atlasChain[l], c, 0.45, l).toFixed(3))])) };
+  window.__flora = { ready: true, layout: L, memory: m, times: flora.times, coverage: Object.fromEntries(flora.atlasCells.map((c) => [c.name, [0, 2, 4, 6].map((l) => +coverage(flora.chainOf(c.page)[l], c, 0.45, l).toFixed(3))])) };
   const more = el('div'); more.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:#20281f'; for (const n of names) { const s = mipStrip(n); s.style.width = 'auto'; s.style.maxWidth = '100%'; more.append(s); } document.body.append(more);
 }
 
@@ -525,7 +528,7 @@ let frameMs = 0, calls = 0, tris = 0;
 function refreshNumbers() {
   if (!built.numbers || !info) return;
   const m = flora.memory();
-  built.numbers.innerHTML = `<b>${RECIPE[S.plant] ? RECIPE[S.plant].label : S.plant}</b><br>${info.triangles.toLocaleString()} triangles, ${info.vertices.toLocaleString()} corners<br>drawn: ${tris.toLocaleString()} triangles in ${calls} draw calls<br>frame: ${frameMs.toFixed(1)} ms<br>textures: ${(m.total / 1048576).toFixed(1)} MB (leaf atlas ${m.size[0]} × ${m.size[1]}, bark 1024 × 1024)`;
+  built.numbers.innerHTML = `<b>${RECIPE[S.plant] ? RECIPE[S.plant].label : S.plant}</b><br>${info.triangles.toLocaleString()} triangles, ${info.vertices.toLocaleString()} corners<br>drawn: ${tris.toLocaleString()} triangles in ${calls} draw calls<br>frame: ${frameMs.toFixed(1)} ms<br>textures: ${(m.total / 1048576).toFixed(1)} MB (leaf atlas ${m.size[0]} × ${m.size[1]}${m.size2 ? ' + ' + m.size2[0] + ' × ' + m.size2[1] : ''}, bark 1024 × 1024)`;
 }
 const status = document.getElementById('status');
 

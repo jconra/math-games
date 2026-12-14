@@ -14,13 +14,13 @@
 // wants another wind than the library's start (WIND_START).
 //   const F = makeFlora(G);   F.draw(list, kinds, d, o, sun, sky)   list: 4 numbers a tree (x m, z m, height m, a number
 //   whose whole part mod 16 is its kind, an index into kinds); F.stats() -> { trees, drawn, triangles, calls, ready }
-import { growPlant, cellsOf } from '../flora/lib/grow.js?v=30';
-import { packCells, BARKS, BARK_SLOTS } from '../flora/lib/cells.js?v=30';
-import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=30';
-import { mipChain } from '../flora/lib/mips.js?v=30';
-import { RECIPE } from '../flora/lib/recipes.js?v=30';
+import { growPlant, cellsOf } from '../flora/lib/grow.js?v=31';
+import { packCells, BARKS, BARK_SLOTS } from '../flora/lib/cells.js?v=31';
+import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=31';
+import { mipChain } from '../flora/lib/mips.js?v=31';
+import { RECIPE } from '../flora/lib/recipes.js?v=31';
 import { GRASS_PATCH, GRASS_HUE, GRASS_SHORT } from './grass.js?v=2';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=30';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=31';
 
 // (how far the trees reach: all of them to `near`, thinning to one in five by `far`, none beyond; the kept ones drawn larger)
 export const FLORA_REACH = { near: { near: 500, far: 1400 }, normal: { near: 900, far: 2600 }, far: { near: 1500, far: 5000 } };
@@ -169,6 +169,7 @@ export function makeFlora(G) {
   function paintCells() {
     const t0 = performance.now();
     layout = packCells([...wanted]);
+    if (layout.next) throw new Error('Erosion Lab: the plant kinds asked for need a second atlas page, which this lab\'s tree shader does not read (labs/flora/lib/cells.js PAGE_ONE_LAST)');          // (a land asks for a few kinds; FLORA GROUND)
     if (atlas) gl.deleteTexture(atlas.t);
     const art = paintAtlas('real', layout); atlas = texFrom(mipChain(art.rgba, art.width, art.height, art.cells, { cutoff: 0.45 }), false);
     counts.paint_ms = Math.round(performance.now() - t0); counts.atlas = [layout.width, layout.height];

@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=30';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=30';
+import { mulberry32 } from './rng.js?v=31';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=31';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -1865,6 +1865,190 @@ function podsPaint(g, rand, w, h, low) {
     if (!low) for (let k = 1; k < 6; k++) { const t = k / 6.2; g.fillStyle = enc(lum * 0.78, 0.6); g.beginPath(); g.ellipse(sx + (x1 - sx) * t + nx * wd * 0.12, sy + (y1 - sy) * t + ny * wd * 0.12, wd * 0.26, wd * 0.2, a, 0, TAU); g.fill(); }
   }
 }
+// ------------------------------------------------------------------ FLORA GROUND: the atlas's second page
+// A monkey puzzle shoot from the side: a thick rope, its leaves stiff overlapping triangles in a close spiral, each pointing
+// up and out, lit along one edge, the tips standing out past the rope's outline (crossed cards along every branch)
+function araucariaPaint(g, rand, w, h, low) {
+  const k = w / 128, cx = w / 2, R = w * 0.2, items = [], rows = low ? 14 : 24;
+  for (let i = 0; i < rows; i++) for (let j = 0; j < 5; j++) {
+    const y = h * (0.98 - 0.94 * (i + (j % 2) * 0.5) / rows), a = (j / 5) * TAU + i * 0.9 + (rand() - 0.5) * 0.3, s = Math.sin(a), c = Math.cos(a);
+    items.push({ y, x: cx + s * R * 0.8, z: c, s, len: h / rows * (2.2 + rand() * 0.5) * (i > rows - 3 ? 0.7 : 1), wid: R * (0.75 + rand() * 0.2) * (i > rows - 3 ? 0.7 : 1) });
+  }
+  items.sort((p, q) => p.z - q.z);
+  g.fillStyle = enc(0.18, 0.2); g.beginPath(); g.ellipse(cx, h * 0.5, R * 0.95, h * 0.5, 0, 0, TAU); g.fill();          // (the rope's dark heart, so the leaves never show sky between them)
+  for (const it of items) {
+    const tilt = it.s * 0.55, tip = [it.x + Math.sin(tilt) * it.len * 0.9 + it.s * R * 0.5, it.y - Math.cos(tilt) * it.len], lum = (0.24 + 0.42 * (it.z * 0.5 + 0.5)) * (0.88 + rand() * 0.24), yel = 0.25 + 0.4 * (it.z * 0.5 + 0.5) * rand();
+    const L = [it.x - it.wid * 0.5, it.y], Rr = [it.x + it.wid * 0.5, it.y + it.len * 0.08];
+    g.fillStyle = enc(lum, yel); g.beginPath(); g.moveTo(L[0], L[1]); g.quadraticCurveTo((L[0] + tip[0]) / 2 - it.wid * 0.06, (L[1] + tip[1]) / 2, tip[0], tip[1]); g.quadraticCurveTo((Rr[0] + tip[0]) / 2 + it.wid * 0.08, (Rr[1] + tip[1]) / 2, Rr[0], Rr[1]); g.closePath(); g.fill();
+    if (low) continue;
+    g.strokeStyle = enc(Math.min(1, lum * 1.45), Math.min(1, yel + 0.25), 0, 0.7); g.lineWidth = 1.1 * k; g.beginPath(); g.moveTo(it.x - it.wid * 0.2, it.y - it.len * 0.05); g.lineTo(tip[0], tip[1]); g.stroke();          // (the lit keel)
+    g.strokeStyle = enc(lum * 0.55, yel * 0.6, 0, 0.6); g.lineWidth = 0.9 * k; g.beginPath(); g.moveTo(Rr[0], Rr[1]); g.lineTo(tip[0], tip[1]); g.stroke();
+    g.fillStyle = enc(0.62, 0.55, 1); g.beginPath(); g.arc(tip[0], tip[1], 0.9 * k, 0, TAU); g.fill();          // (the sharp brown tip, the third colour)
+  }
+}
+// Yew: flat sprays of soft needles in two rows along thin green twigs, the sprays overlapping round the middle with the sky
+// between them at the edge; most needles dark and glossy from above, a few sprays turned to show the paler two-banded
+// underside; the twigs in the third colour
+function yewPaint(g, rand, w, h, low) {
+  const S = Math.min(w, h), k = S / 512, cx = w / 2, cy = h / 2, sprays = [], n = low ? 9 : 17;
+  for (let i = 0; i < n; i++) { const a = rand() * TAU, d = Math.sqrt(rand()) * S * 0.18; sprays.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, a: a + (rand() - 0.5) * 1.2, L: S * (0.26 + rand() * 0.14), depth: rand(), turned: rand() < 0.15 }); }
+  sprays.sort((p, q) => p.depth - q.depth);
+  g.lineCap = 'round';
+  const inside = (x, y, m) => x > m && x < w - m && y > m && y < h - m;
+  for (const sp of sprays) {
+    const twigs = [{ x: sp.x, y: sp.y, a: sp.a, L: sp.L, w: 3.2 }];
+    for (let j = 0; j < (low ? 2 : 4); j++) { const u = 0.2 + 0.6 * (j + rand() * 0.5) / 4, sd = j % 2 ? 1 : -1; twigs.push({ x: sp.x + Math.cos(sp.a) * sp.L * u, y: sp.y + Math.sin(sp.a) * sp.L * u, a: sp.a + sd * (0.55 + rand() * 0.3), L: sp.L * (0.45 - 0.2 * u) * (0.8 + rand() * 0.4), w: 2.2 }); }
+    const lum0 = (0.24 + 0.36 * sp.depth) * (sp.turned ? 1.45 : 1), yel0 = sp.turned ? 0.62 : 0.18 + 0.25 * sp.depth;
+    for (const t of twigs) {
+      const steps = Math.max(4, Math.round(t.L / (6.5 * k * (low ? 1.6 : 1))));
+      for (let s = 1; s <= steps; s++) {
+        const u = s / steps, x = t.x + Math.cos(t.a) * t.L * u, y = t.y + Math.sin(t.a) * t.L * u, nl = S * 0.045 * (1 - 0.45 * Math.pow(u, 3)) * (0.85 + rand() * 0.3) * (low ? 1.3 : 1);
+        for (const sd of [-1, 1]) {
+          const na = t.a + sd * (1.25 + (rand() - 0.5) * 0.25) - sd * 0.25 * u, ex = x + Math.cos(na) * nl, ey = y + Math.sin(na) * nl; if (!inside(ex, ey, 4 * k)) continue;
+          const lum = lum0 * (0.85 + rand() * 0.3), mid = [x + Math.cos(na + sd * -0.15) * nl * 0.5, y + Math.sin(na + sd * -0.15) * nl * 0.5];
+          g.fillStyle = enc(lum, yel0 + (rand() - 0.5) * 0.12); ribbon(g, bez([x, y], mid, [ex, ey], 6), (q) => (low ? 3.4 : 2.3) * k * Math.pow(Math.sin(Math.PI * Math.min(1, 0.15 + q * 0.9)), 0.5));
+          if (!low && !sp.turned) { g.strokeStyle = enc(Math.min(1, lum * 1.5), yel0 + 0.2, 0, 0.45); g.lineWidth = 0.8 * k; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mid[0], mid[1], ex, ey); g.stroke(); }          // (the gloss along each needle)
+        }
+      }
+      if (inside(t.x + Math.cos(t.a) * t.L, t.y + Math.sin(t.a) * t.L, 4 * k)) twig(g, [[t.x, t.y], [t.x + Math.cos(t.a) * t.L, t.y + Math.sin(t.a) * t.L]], t.w * k, 1.2 * k, 0.4);
+    }
+  }
+}
+// Pampas grass: a bundle of long narrow blades from its foot, fanning a little and each curving its own way, a pale
+// midrib, the tips fine (a card the grower lays up from the crown and bends over into the fountain)
+function pampasPaint(g, rand, w, h, low) {
+  const k = w / 128, n = low ? 6 : 11, items = [];
+  for (let i = 0; i < n; i++) items.push({ a: ((i + 0.5) / n - 0.5) * 0.34 + (rand() - 0.5) * 0.06, len: h * (0.8 + rand() * 0.19), bow: (rand() - 0.5) * 0.25, depth: rand(), wd: (low ? 9 : 6.5) * k * (0.75 + rand() * 0.4) });
+  items.sort((p, q) => p.depth - q.depth);
+  for (const b of items) {
+    const x0 = w / 2 + (rand() - 0.5) * w * 0.08, p0 = [x0, h * 0.998], p2 = [Math.max(3 * k, Math.min(w - 3 * k, x0 + Math.sin(b.a) * b.len)), h - Math.cos(b.a) * b.len], p1 = [(p0[0] + p2[0]) / 2 + b.bow * w * 0.3, (p0[1] + p2[1]) / 2];
+    const line = bez(p0, p1, p2, 18), tone = 0.34 + 0.5 * b.depth, yel = 0.25 + rand() * 0.35, hw = (t) => b.wd * 0.5 * Math.pow(1 - t, 0.85) * Math.min(1, 0.6 + t * 4);
+    const grad = g.createLinearGradient(0, h, 0, p2[1]); grad.addColorStop(0, enc(tone * 0.7, yel * 0.7)); grad.addColorStop(0.5, enc(tone, yel)); grad.addColorStop(1, enc(Math.min(1, tone * 1.15), Math.min(1, yel + 0.15)));
+    g.fillStyle = enc(tone * 0.72, yel); ribbon(g, line, (t) => hw(t) + 0.6 * k * (1 - t));
+    g.fillStyle = grad; ribbon(g, line, hw);
+    if (!low) { g.fillStyle = enc(Math.min(1, tone * 1.4), Math.min(1, yel + 0.3), 0, 0.6); ribbon(g, line, (t) => hw(t) * 0.18); }
+  }
+}
+// Blue fescue: a narrow fan of hair-fine stiff blades from one foot, each a little curved, rolled so it shows a lit edge
+// and a shaded one; a few blades a little paler and drier at the tip
+function fescuePaint(g, rand, w, h, low) {
+  const k = w / 128, n = low ? 18 : 48, items = [];
+  for (let i = 0; i < n; i++) items.push({ a: (rand() + rand() - 1) * 0.36, len: h * (0.72 + rand() * 0.27), bow: (rand() - 0.5) * 0.35, depth: rand(), dry: rand() < 0.15 });
+  items.sort((p, q) => p.depth - q.depth); g.lineCap = 'round';
+  for (const b of items) {
+    const p0 = [w / 2 + (rand() - 0.5) * 4 * k, h * 0.995], p2 = [Math.max(3 * k, Math.min(w - 3 * k, w / 2 + Math.sin(b.a) * b.len)), h - Math.cos(b.a) * b.len], p1 = [(p0[0] + p2[0]) / 2 + b.bow * w * 0.2, (p0[1] + p2[1]) / 2];
+    const tone = 0.36 + 0.5 * b.depth, line = bez(p0, p1, p2, 12), hw = (t) => (low ? 1.8 : 0.8) * k * Math.pow(1 - t, 0.5) * Math.min(1, 0.7 + t * 3);
+    g.fillStyle = enc(tone * 0.6, 0.2); ribbon(g, line, (t) => hw(t) + 0.35 * k);
+    const grad = g.createLinearGradient(0, h, 0, p2[1]); grad.addColorStop(0, enc(tone * 0.75, 0.15)); grad.addColorStop(0.6, enc(tone, 0.3)); grad.addColorStop(1, enc(Math.min(1, tone * 1.1), b.dry ? 0.5 : 0.35, b.dry ? 0.8 : 0));
+    g.fillStyle = grad; ribbon(g, line, hw);
+  }
+}
+// HEADS4 in cells.js: a pampas plume (left half: a tall soft feather of silky florets round a stiff rachis, widest a third
+// of the way up, drawn to a point, the side branches drooping a little; lit on one side), a fescue's seed panicle (the
+// third quarter: short branches pressed to the stalk, small tan spikelets) and a clover head (the last quarter's top: a
+// round ball of tiny pea florets, the lowest turned down and browning). Florets in the flower's colours, stalks in the third.
+function heads4Paint(g, rand, w, h, low) {
+  const k = w / 256; g.lineCap = 'round';
+  const inCell = (x0, x1, y0, y1, fn) => { g.save(); g.beginPath(); g.rect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2); g.clip(); g.translate(x0, y0); fn(x1 - x0, y1 - y0); g.restore(); };
+  inCell(0, w / 2, 0, h, (W, H) => { const cx = W / 2, foot = H * 0.995, base = H * 0.86, top = H * 0.02;
+    g.strokeStyle = enc(0.5, 0.4, 1); g.lineWidth = 3.2 * k; g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx, top + H * 0.08); g.stroke();
+    const half = (y) => { const t = (base - y) / (base - top); return W * 0.45 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(t, 0.75))), 0.85) * (t > 0.92 ? (1 - t) / 0.08 * 0.6 + 0.4 : 1); };
+    const N = low ? 260 : 900, list = [];
+    for (let i = 0; i < N; i++) { const y = top + Math.pow(rand(), 0.9) * (base - top), hw = half(y), u = rand() * 2 - 1; list.push({ y, u, hw, z: rand() }); }
+    list.sort((p, q) => p.z - q.z);
+    for (const f of list) { const sd = f.u >= 0 ? 1 : -1, x0 = cx + f.u * f.hw * 0.25, l = f.hw * (0.5 + 0.6 * Math.abs(f.u)) + 4 * k, a = -Math.PI / 2 + sd * (0.35 + 0.6 * Math.abs(f.u)), ex = x0 + Math.cos(a) * l, ey = f.y + Math.sin(a) * l * 0.6 + l * 0.25 * Math.abs(f.u);
+      const lum = (0.45 + 0.45 * f.z) * (1 - 0.18 * (sd < 0 ? 1 : 0)) * (1 - 0.15 * Math.abs(f.u)); g.strokeStyle = enc(lum, 0.3 + 0.7 * f.z * (sd > 0 ? 1 : 0.6), 0, low ? 1 : 0.55 + 0.4 * f.z); g.lineWidth = (low ? 3.4 : 1.6 + rand() * 1.2) * k;
+      g.beginPath(); g.moveTo(x0, f.y); g.quadraticCurveTo(x0 + (ex - x0) * 0.5, f.y - l * 0.3, ex, ey); g.stroke(); }
+  });
+  inCell(w / 2, w * 0.75, 0, h, (W, H) => { const cx = W / 2, foot = H * 0.995, top = H * 0.04;
+    g.strokeStyle = enc(0.5, 0.5, 1); g.lineWidth = 1.8 * k; g.beginPath(); g.moveTo(cx, foot); g.lineTo(cx, top); g.stroke();
+    for (let y = top + H * 0.02; y < H * 0.62; y += H * (low ? 0.05 : 0.028)) for (const sd of [-1, 1]) { if (rand() < 0.25) continue; const l = W * (0.12 + rand() * 0.18), ex = cx + sd * l, ey = y - l * 1.4;
+      g.strokeStyle = enc(0.48, 0.6, 1); g.lineWidth = 1.1 * k; g.beginPath(); g.moveTo(cx, y); g.lineTo(ex, Math.max(2 * k, ey)); g.stroke();
+      g.fillStyle = enc(0.42 + rand() * 0.3, 0.5 + rand() * 0.5); g.beginPath(); g.ellipse(ex, Math.max(4 * k, ey), 2.4 * k * (low ? 1.5 : 1), 5.5 * k * (low ? 1.3 : 1), sd * 0.35, 0, TAU); g.fill(); }
+  });
+  inCell(w * 0.75, w, 0, h * 0.25, (W, H) => { const cx = W / 2, cy = H * 0.48, R = W * 0.4;
+    g.strokeStyle = enc(0.45, 0.5, 1); g.lineWidth = 3 * k; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, cy); g.stroke();
+    const list = []; for (let i = 0; i < (low ? 40 : 130); i++) { const a = rand() * TAU, d = Math.sqrt(rand()); list.push({ a, d, x: cx + Math.cos(a) * d * R, y: cy + Math.sin(a) * d * R * 0.95, low: Math.sin(a) * d }); }
+    list.sort((p, q) => q.d - p.d);
+    for (const f of list) { const old = f.low > 0.55, lum = (0.5 + 0.35 * (1 - f.d) - 0.15 * f.low) * (0.9 + rand() * 0.2), a = f.a + (old ? 0.6 : 0) + (rand() - 0.5) * 0.5;
+      g.fillStyle = old ? enc(lum * 0.75, 0.15, 1) : enc(lum, 0.4 + 0.6 * (1 - f.d)); g.save(); g.translate(f.x, f.y); g.rotate(a); g.beginPath(); g.ellipse(R * 0.12, 0, R * (low ? 0.2 : 0.15), R * (low ? 0.09 : 0.06), 0, 0, TAU); g.fill(); g.restore(); }
+  });
+}
+// A papyrus head from the side: fine green rays burst from one point a third of the way up the picture, more up and out
+// than down, each drooping under its own weight the further out it reaches, and ending in a small fork of thread-like
+// bracts; the near rays lit, the far ones and those under the mop shaded (the burst's point at 0.33 of the height: a cross
+// rule's `sink` of 0.33 sets it on the stalk's tip)
+function papyrusPaint(g, rand, w, h, low) {
+  const k = w / 256, P = [w / 2, h * 0.67], items = [], n = low ? 60 : 150; g.lineCap = 'round';
+  for (let i = 0; i < n; i++) { const up = rand(), a = -Math.PI / 2 + (rand() * 2 - 1) * (0.45 + 2.0 * Math.pow(up, 1.2)), z = rand(); items.push({ a, z, len: h * (0.4 + rand() * 0.16) * (1 - 0.25 * Math.max(0, Math.sin(a))) }); }
+  items.sort((p, q) => p.z - q.z);
+  for (const r of items) {
+    const out = Math.abs(Math.cos(r.a)), droop = r.len * (0.18 + 0.42 * out), mid = [P[0] + Math.cos(r.a) * r.len * 0.55, P[1] + Math.sin(r.a) * r.len * 0.55 + droop * 0.2];
+    let end = [P[0] + Math.cos(r.a) * r.len, P[1] + Math.sin(r.a) * r.len + droop]; end = [Math.max(4 * k, Math.min(w - 4 * k, end[0])), Math.max(4 * k, Math.min(h - 3 * k, end[1]))];
+    const lum = (0.3 + 0.5 * r.z) * (Math.sin(r.a) > 0.2 ? 0.75 : 1), yel = 0.35 + 0.5 * r.z;
+    g.strokeStyle = enc(lum, yel); g.lineWidth = (low ? 2.2 : 0.8) * k; g.beginPath(); g.moveTo(P[0], P[1]); g.quadraticCurveTo(mid[0], mid[1], end[0], end[1]); g.stroke();
+    const ea = Math.atan2(end[1] - mid[1], end[0] - mid[0]);
+    for (let j = 0; j < (low ? 2 : 3); j++) { const ba = ea + (j - 1) * 0.5 + (rand() - 0.5) * 0.3, bl = (low ? 9 : 7 + rand() * 6) * k; g.strokeStyle = enc(Math.min(1, lum * 1.15), Math.min(1, yel + 0.15)); g.lineWidth = (low ? 2.2 : 1) * k;
+      g.beginPath(); g.moveTo(end[0], end[1]); g.lineTo(Math.max(2 * k, Math.min(w - 2 * k, end[0] + Math.cos(ba) * bl)), Math.max(2 * k, Math.min(h - 2 * k, end[1] + Math.sin(ba) * bl))); g.stroke(); }
+  }
+  g.fillStyle = enc(0.3, 0.3); g.beginPath(); g.arc(P[0], P[1], 4 * k, 0, TAU); g.fill();
+}
+// A white clover leaf from above: three round leaflets from the top of a short stalk, each finely toothed, with the pale
+// chevron across it and fine veins out to the edge
+function cloverPaint(g, rand, w, h, low) {
+  const cx = w / 2, cy = h * 0.5, L = h * 0.24; g.lineCap = 'round';
+  g.strokeStyle = enc(0.45, 0.45); g.lineWidth = w * 0.035; g.beginPath(); g.moveTo(cx, h * 0.995); g.lineTo(cx, cy); g.stroke();
+  for (const [a, lum] of [[-Math.PI / 2 - 2.1, 0.5], [-Math.PI / 2 + 2.1, 0.54], [-Math.PI / 2, 0.58]]) {
+    g.save(); g.translate(cx, cy); g.rotate(a);
+    const leaflet = () => { g.beginPath(); for (let i = 0; i <= 40; i++) { const t = i / 40 * TAU, r = L * (1 + 0.025 * Math.sin(t * 22)), x = L * 0.95 + Math.cos(t) * r, y = Math.sin(t) * r * 0.86; if (x < L * 0.05) { if (i === 0) g.moveTo(L * 0.05, 0); else g.lineTo(L * 0.05 + (x - L * 0.05) * 0.2, y * 0.3); } else if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); } g.closePath(); };
+    const gr = g.createLinearGradient(0, 0, L * 1.9, 0); gr.addColorStop(0, enc(lum * 0.75, 0.35)); gr.addColorStop(1, enc(lum * 1.08, 0.55));
+    g.fillStyle = gr; leaflet(); g.fill();
+    if (!low) {
+      g.save(); leaflet(); g.clip();
+      g.strokeStyle = enc(Math.min(1, lum * 1.6), 0.2, 0, 0.55); g.lineWidth = L * 0.16; g.beginPath(); g.moveTo(L * 0.95 - L * 0.12, -L * 0.62); g.lineTo(L * 1.25, 0); g.lineTo(L * 0.95 - L * 0.12, L * 0.62); g.stroke();          // (the pale chevron)
+      g.strokeStyle = enc(lum * 0.78, 0.3, 0, 0.45); g.lineWidth = 0.8; for (let i = -4; i <= 4; i++) { g.beginPath(); g.moveTo(L * 0.1, 0); g.lineTo(L * 0.95 + Math.cos(i * 0.36) * L * 0.95, Math.sin(i * 0.36) * L * 0.86); g.stroke(); }
+      g.restore();
+    }
+    g.restore();
+  }
+}
+// An ivy leaf: dark and glossy, three to five pointed lobes (the middle one longest), pale veins running from the foot of
+// the blade out into each lobe, on its stalk from the bottom middle; a little lighter and yellower at the lobe tips
+// one ivy leaf, its stalk's top at (cx, foot), the blade up the page, S its length; `tone` a little lighter or darker
+function ivyLeaf(g, cx, foot, S, low, tone = 1) {
+  const lobes = [[0, 1], [-0.95, 0.72], [0.95, 0.72], [-1.75, 0.45], [1.75, 0.45]];
+  const outline = () => { g.beginPath(); const pts = []; for (let i = 0; i <= 120; i++) { const a = -Math.PI / 2 - 2.2 + i / 120 * 4.4; let r = 0.4; for (const [la, ll] of lobes) { const d = a - (-Math.PI / 2 + la); r = Math.max(r, ll * Math.pow(Math.max(0, Math.cos(d * 1.7)), 1.6)); } pts.push([cx + Math.cos(a) * r * S, foot + Math.sin(a) * r * S]); }
+    pts.push([cx + S * 0.12, foot + S * 0.06], [cx, foot - S * 0.08], [cx - S * 0.12, foot + S * 0.06]); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); g.closePath(); };
+  const gr = g.createRadialGradient(cx - S * 0.15, foot - S * 0.45, S * 0.05, cx, foot - S * 0.3, S * 0.95); gr.addColorStop(0, enc(0.56 * tone, 0.32)); gr.addColorStop(0.7, enc(0.42 * tone, 0.25)); gr.addColorStop(1, enc(0.5 * tone, 0.55));
+  g.fillStyle = gr; outline(); g.fill();
+  if (low) return;
+  g.save(); outline(); g.clip();
+  for (const [la, ll] of lobes) { const a = -Math.PI / 2 + la; g.strokeStyle = enc(0.78, 0.45, 0, 0.7); g.lineWidth = Math.max(0.7, S * 0.022); g.beginPath(); g.moveTo(cx, foot - S * 0.02); g.lineTo(cx + Math.cos(a) * ll * S * 0.9, foot + Math.sin(a) * ll * S * 0.9); g.stroke();
+    for (const sd of [-1, 1]) for (let q = 1; q <= 2; q++) { const u = q / 3, bx = cx + Math.cos(a) * ll * S * u, by = foot + Math.sin(a) * ll * S * u; g.lineWidth = Math.max(0.5, S * 0.014); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a + sd * 0.8) * S * 0.16, by + Math.sin(a + sd * 0.8) * S * 0.16); g.stroke(); } }
+  const sh = g.createRadialGradient(cx - S * 0.2, foot - S * 0.5, 0, cx - S * 0.2, foot - S * 0.5, S * 0.45); sh.addColorStop(0, enc(0.85, 0.35, 0, 0.35)); sh.addColorStop(1, enc(0.85, 0.35, 0, 0)); g.fillStyle = sh; g.fillRect(cx - S * 2, foot - S * 2, S * 4, S * 4);          // (the gloss)
+  g.restore();
+}
+// An ivy leaf: dark, glossy, three to five pointed lobes (the middle one longest), pale veins running from the foot of
+// the blade out into each lobe, on its stalk from the bottom middle; a little lighter and yellower at the lobe tips
+function ivyPaint(g, rand, w, h, low) {
+  const cx = w / 2, foot = h * 0.66; g.lineCap = 'round';
+  g.strokeStyle = enc(0.4, 0.35, 1); g.lineWidth = w * 0.03; g.beginPath(); g.moveTo(cx, h * 0.995); g.lineTo(cx, foot); g.stroke();
+  ivyLeaf(g, cx, foot, h * 0.52, low);
+}
+// A patch of ivy on the ground from above: thin runners crossing it, and leaves overlapping all along them, each turned its
+// own way on its stalk, a few darker ones underneath (cards laid flat over the ground make the carpet: FLORA GROUND)
+function ivyMatPaint(g, rand, w, h, low) {
+  const S = Math.min(w, h), k = S / 256, runs = [], leaves = []; g.lineCap = 'round';
+  for (let r = 0; r < 3; r++) { const a = rand() * Math.PI, c = [w / 2 + (rand() - 0.5) * S * 0.3, h / 2 + (rand() - 0.5) * S * 0.3], L = S * 0.42; runs.push(bez([c[0] - Math.cos(a) * L, c[1] - Math.sin(a) * L], [c[0] + (rand() - 0.5) * S * 0.3, c[1] + (rand() - 0.5) * S * 0.3], [c[0] + Math.cos(a) * L, c[1] + Math.sin(a) * L], 16)); }
+  for (const pts of runs) { g.strokeStyle = enc(0.35, 0.4, 1); g.lineWidth = 2.2 * k; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts) g.lineTo(q[0], q[1]); g.stroke();
+    for (let i = 1; i < pts.length - 1; i += 1) for (const sd of [-1, 1]) { if (rand() < 0.3) continue; const t = Math.atan2(pts[i + 1][1] - pts[i - 1][1], pts[i + 1][0] - pts[i - 1][0]) + sd * (1.1 + rand() * 0.6); leaves.push({ x: pts[i][0], y: pts[i][1], a: t, S: S * (0.1 + rand() * 0.06), z: rand() }); } }
+  leaves.sort((p, q) => p.z - q.z);
+  const m = S * 0.12;
+  for (const L of leaves) { const ex = L.x + Math.cos(L.a) * L.S * 0.45, ey = L.y + Math.sin(L.a) * L.S * 0.45; if (ex < m || ex > w - m || ey < m || ey > h - m) continue;
+    g.strokeStyle = enc(0.38, 0.4, 1); g.lineWidth = 1.2 * k; g.beginPath(); g.moveTo(L.x, L.y); g.lineTo(ex, ey); g.stroke();
+    g.save(); g.translate(ex, ey); g.rotate(L.a + Math.PI / 2); ivyLeaf(g, 0, 0, L.S, low, 0.75 + 0.35 * L.z); g.restore(); }
+}
+
 const PAINTERS = {
   // (FLORA BROADLEAF 1)
   maple: (g, r, w, h, low) => palmClump(g, r, w, h, { shape: 'maple', leaf: 0.075, count: 150, blobs: 6, spread: 0.24, blobR: 0.15, yellowBias: 0.38, stalk: 0.5, rim: low ? null : [0.3, 1.35], low }),
@@ -1923,6 +2107,10 @@ const PAINTERS = {
   berries: berriesPaint,          // (rounded clumps of cord-like scale sprays)
   chollaJoint: chollaJointPaint, agave: agavePaint, broom: broomPaint, creosote: creosotePaint,          // (FLORA DESERT)
   ocotillo: ocotilloPaint,          // (CHOLLA OCOTILLO)
+  // (FLORA GROUND: the atlas's second page)
+  foxtail: (g, r, w, h, low) => { needleTuftPaint(g, r, w, h, low, { tufts: 2, fork: 0.05, fan: 0.36, shoot: 0.92, from: 0.03, n: 300, per: 3, len: 0.095, spread: 1.15, droop: 0.25, wd: 2.6, bias: 0.9, bud: 0.012 });          // (bristlecone: long dense bottle-brushes of short needles in fives, pressed forward along the shoot)
+    if (!low) { const T = g.getTransform(); for (let i = 0; i < 90; i++) { const x = w * (0.25 + r() * 0.5), y = h * (0.06 + r() * 0.84); if (g.getImageData(Math.round(T.e + x), Math.round(T.f + y), 1, 1).data[3] < 200) continue; g.fillStyle = enc(0.95, 0.15, 0, 0.8); g.beginPath(); g.arc(x, y, 0.9 * w / 256, 0, TAU); g.fill(); } } },          // (the white resin flecks on its needles, only where a needle is)
+  araucaria: araucariaPaint, yew: yewPaint, pampas: pampasPaint, fescue: fescuePaint, heads4: heads4Paint, papyrus: papyrusPaint, clover: cloverPaint, ivy: ivyPaint, ivyMat: ivyMatPaint,
   lavSpikes: lavSpikesPaint,          // (FLORA SHRUBS FIX)
 };
 export const PAINTED = Object.keys(PAINTERS);
@@ -2048,6 +2236,14 @@ export function paintBark(style = 'real') {
     // still clings, faint streaks along the grain
     gum: (u, v) => { const wu = u * 16 + (n1(u * 4, v * 16) - 0.5) * 3, p = n4(wu, v * 4), patch = smooth(0.42, 0.58, p), rim = smooth(0.05, 0, Math.abs(p - 0.5)) * 0.8, streak = n6(u * 64, v * 16) - 0.5;
       return [0.66 + (n1(u * 4, v * 16) - 0.5) * 0.12 - 0.07 * patch + streak * 0.06 - 0.2 * rim + (n3(u * 32, v * 128) - 0.5) * 0.03, clamp01(patch * (0.55 + 0.45 * n2(u * 8, v * 8)) + rim * 0.5)]; },
+    // (FLORA GROUND) a mushroom cap's skin, laid round the cap (u) and out from its middle (v): smooth, faintly streaked
+    // out from the middle, a soft sheen; its raised flecks (the second colour) are drawn over it below
+    cap: (u, v) => [0.52 + (n6(u * 64, v * 16) - 0.5) * 0.1 + (n1(u * 4, v * 16) - 0.5) * 0.12 + (n3(u * 32, v * 128) - 0.5) * 0.04, 0.04 * n2(u * 8, v * 8)],
+    // moss: a close fuzz of tiny shoot tips (the finest noise), patches a little lighter and yellower, darker hollows
+    moss: (u, v) => { const fine = n3(u * 32, v * 128), tip = smooth(0.58, 0.8, fine), patch = n5(u * 8, v * 32);
+      return [0.46 + 0.14 * fine + 0.16 * tip + (patch - 0.5) * 0.06, clamp01(0.45 + 0.12 * smooth(0.3, 0.75, patch) + 0.3 * tip)]; },          // (FLORA GROUND round 2: an even velvet, only fine speckle)
+    // (FLORA GROUND) a mushroom's plain flesh: smooth, fine faint lines along it, soft patches toward the second colour
+    flesh: (u, v) => [0.6 + (n6(u * 64, v * 2) - 0.5) * 0.04 + (n3(u * 32, v * 128) - 0.5) * 0.03, smooth(0.3, 0.75, n2(u * 8, v * 8))],
   };
   BARKS.forEach((name, si) => {
     const f = F[name];
@@ -2066,6 +2262,12 @@ export function paintBark(style = 'real') {
     for (const ox of [-SW, 0, SW]) for (const oy of [-H, 0, H]) { g.save(); g.translate(si * SW + ox, oy); for (const m of list) m(); g.restore(); }
     g.restore();
   };
+  // (FLORA GROUND) the cap's flecks: small round raised warts of the second colour, lit on one side, scattered all over the
+  // strip (a fly agaric's white spots; a cap given two alike colours shows them only as a faint bloom)
+  marks('cap', (r) => { const out = [];
+    for (let i = 0; i < 560; i++) { const x = r() * SW, y = r() * H, rad = (1.3 + Math.pow(r(), 2.2) * 3.8) * (low ? 1.4 : 1), sq = 0.5 + r() * 0.6, rot = r() * 3;
+      out.push(() => { g.fillStyle = enc(0.6, 1); g.beginPath(); g.ellipse(x, y, rad, rad * sq, rot, 0, TAU); g.fill(); g.fillStyle = enc(0.78, 1); g.beginPath(); g.ellipse(x - rad * 0.25, y - rad * 0.2, rad * 0.5, rad * sq * 0.5, 0, 0, TAU); g.fill(); }); }
+    return out; });
   marks('cactus', (r) => {
     const out = [];
     for (let i = 0; i < 14; i++) {

@@ -124,21 +124,56 @@ export const CELLS = {
   heads3:    { w: 384, h: 256, anchor: 'b', what: 'More whole heads from the side, for crossed cards: a lilac\'s cone of tiny four-petal florets; a hydrangea\'s dome of four-petal florets (top) over a rhododendron\'s round truss of trumpets (bottom); a heather\'s spike of tiny bells up a leafy shoot' },
   // (FLORA SHRUBS FIX: at the end again)
   lavSpikes: { w: 256, h: 256, anchor: 'b', what: 'Lavender in flower: a sheaf of thin upright stalks from the bottom middle, each ending in a slim spike of small florets in rings, the rings apart low on the spike (blossom, in the flower\'s colours, the stalks in the third)' },
+  // (FLORA GROUND: the atlas's second page. Every picture from here on goes on it when the whole library is packed; see
+  // PAGE_ONE_LAST below)
+  foxtail:   { w: 256, h: 512, anchor: 'b', what: 'A bristlecone pine shoot from the side: two long dense bottle-brushes of short dark needles in fives clasping the twig all along, flecked with pale resin (a foxtail)' },
+  araucaria: { w: 128, h: 256, anchor: 'b', what: 'A monkey puzzle shoot from the side: a thick rope densely set with overlapping stiff triangular leaves pointing forward, their sharp tips standing out past its outline (for crossed cards along each branch)' },
+  yew:       { w: 512, h: 512, anchor: 'c', what: 'Yew: flat sprays of soft dark needles set in two rows along green twigs, glossy above, paler beneath, the sky between the sprays' },
+  pampas:    { w: 128, h: 512, anchor: 'b', what: 'Pampas grass: a bundle of long narrow blades from the bottom middle, rising and fanning a little, each with a pale midrib (laid up from the crown as a leaf and bent over)' },
+  fescue:    { w: 128, h: 256, anchor: 'b', what: 'Blue fescue: a narrow fan of hair-fine stiff blades from the bottom middle, each a little curved (cards set all round a point make the pincushion)' },
+  heads4:    { w: 256, h: 256, anchor: 'b', what: 'More whole heads from the side, for crossed cards: a pampas plume, a tall soft feather of silky florets on its stalk (left half); a blue fescue\'s slim seed panicle of tan spikelets (third quarter); a clover head, a round ball of tiny pea florets (top of the last quarter)' },
+  papyrus:   { w: 256, h: 256, anchor: 'b', what: 'A papyrus head from the side: hundreds of fine green threads bursting from one point a third of the way up, each ending in a tiny fork of bracts, the lower ones drooping (a round mop; crossed cards on the stalk\'s tip)' },
+  clover:    { w: 128, h: 128, anchor: 'b', what: 'A white clover leaf from above: three round leaflets on a short stalk, each with a pale chevron' },
+  ivyMat:    { w: 256, h: 256, anchor: 'c', what: 'Ivy on the ground from above: thin runners crossing, glossy lobed leaves overlapping all along them, each turned its own way (cards laid flat make the carpet)' },
+  ivy:       { w: 128, h: 128, anchor: 'b', what: 'An ivy leaf: dark, glossy, three to five pointed lobes, pale veins from the stalk, on its stalk at the bottom middle' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
 // where each head sits in the `heads3` cell (FLORA SHRUBS), as HEADS2's
 export const HEADS3 = { thyrse: [0, 1 / 3, 0, 1], mophead: [1 / 3, 2 / 3, 0, 0.5], truss: [1 / 3, 2 / 3, 0.5, 1], heathSpike: [2 / 3, 1, 0, 1] };
+// where each head sits in the `heads4` cell (FLORA GROUND), as HEADS2's
+export const HEADS4 = { plume: [0, 0.5, 0, 1], panicle: [0.5, 0.75, 0, 1], cloverHead: [0.75, 1, 0, 0.25] };
 export const HEADS2 = { cattail: [0, 64 / 512, 0, 1], clock: [64 / 512, 224 / 512, 16 / 192, 176 / 192], columbineTop: [224 / 512, 384 / 512, 16 / 192, 176 / 192], raceme: [384 / 512, 1, 0, 1] };
 // the columns of the `sprouts` cell, left to right (a leaf's `sub` picks one)
 export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth', 'narrow'];          // (narrow: a willow's, WILLOW)
 const SIZES = [[1024, 1024], [2048, 1024], [2048, 2048], [4096, 2048], [4096, 4096]];
-// Pack the named pictures (all of them if none are named) into the smallest atlas that holds them: tallest first, each
-// into the first shelf with room. `scale` 1 is full size; 0.5 halves every picture (a quarter of the memory).
-//   -> { width, height, scale, names, px: { name: { x, y, w, h } }, uv: { name: [u0, v0, u1, v1] } }   (v grows down the picture)
+// THE SECOND PAGE (FLORA GROUND). The first page holds every picture up to and including PAGE_ONE_LAST, laid out
+// exactly as it was when it filled; the pictures after it go on a second page of their own, as small as they need, only
+// when the pictures asked for do not all fit on one. A game or a lab that asks for a few plants still gets one page (and
+// a shader with one picture in it), whichever pictures they are. A second-page picture's corners have 1 added to their
+// across number (u from 1 to 2), so the plant's arrays say which page each card is on and one material draws both.
+export const PAGE_ONE_LAST = 'lavSpikes';
+// Pack the named pictures (all of them if none are named) into the smallest atlas that holds them, on one page if they
+// fit, else on two (above). `scale` 1 is full size; 0.5 halves every picture (a quarter of the memory).
+//   -> { width, height, scale, names, px, uv, next }: names and px are the first page's ({ name: { x, y, w, h } });
+//   uv every picture's corners, [u0, v0, u1, v1] (v grows down the picture; u + 1 on the second page); next: the second
+//   page ({ width, height, scale, names, px, uv } with its own uv from 0 to 1) or null
 export function packCells(names = CELL_NAMES, scale = 1) {
-  const list = [...new Set(names)].map((n) => { if (!CELLS[n]) throw new Error('Flora: no leaf picture called "' + n + '"'); return n; })
-    .sort((a, b) => CELLS[b].h - CELLS[a].h || CELLS[b].w - CELLS[a].w || (a < b ? -1 : 1));
+  const list = [...new Set(names)].map((n) => { if (!CELLS[n]) throw new Error('Flora: no leaf picture called "' + n + '"'); return n; });
+  const last = CELL_NAMES.indexOf(PAGE_ONE_LAST), one = list.filter((n) => CELL_NAMES.indexOf(n) <= last), two = list.filter((n) => CELL_NAMES.indexOf(n) > last);
+  const alone = (p) => { delete p.grid; p.next = null; return p; };
+  if (!two.length) { const p = packPage(one, scale); if (!p) throw new Error('Flora: too many leaf pictures for one atlas'); return alone(p); }
+  const first = packPage(one, scale);
+  if (!first || !first.grid) { const p = packPage(list, scale); if (p) return alone(p); }          // (all on one page, as before)
+  if (!first) throw new Error('Flora: too many leaf pictures for one atlas');
+  const second = packPage(two, scale); if (!second) throw new Error('Flora: too many leaf pictures for two atlas pages');
+  delete first.grid; delete second.grid;
+  const uv = { ...first.uv }; for (const n of second.names) { const q = second.uv[n]; uv[n] = [q[0] + 1, q[1], q[2] + 1, q[3]]; }
+  return { width: first.width, height: first.height, scale, names: first.names, px: first.px, uv, next: second };
+}
+// one page: tallest first, each into the first shelf with room; null if they do not fit the largest size
+function packPage(names, scale) {
+  const list = [...names].sort((a, b) => CELLS[b].h - CELLS[a].h || CELLS[b].w - CELLS[a].w || (a < b ? -1 : 1));
   for (const [W, H] of SIZES) {
     const shelves = [], at = {}; let top = 0, ok = true;
     for (const n of list) {
@@ -179,17 +214,17 @@ export function packCells(names = CELL_NAMES, scale = 1) {
         const q = px[n] = { x: Math.round(at[n].x * scale), y: Math.round(at[n].y * scale), w: Math.round(CELLS[n].w * scale), h: Math.round(CELLS[n].h * scale) };
         uv[n] = [(q.x + inset) / w, (q.y + inset) / h, (q.x + q.w - inset) / w, (q.y + q.h - inset) / h];
       }
-      return { width: w, height: h, scale, names: list, px, uv };
+      return { width: w, height: h, scale, names: list, px, uv, grid: true };          // (grid: the page is as full as the shelves allow)
     }
   }
-  throw new Error('Flora: too many leaf pictures for one atlas');
+  return null;
 }
 // THE BARK: its own picture, strips side by side, each 128 wide, repeating top to bottom and round the trunk.
 // (FLORA DESERT: room for sixteen strips, so new barks can be added at the end; the first eight are where they always were,
 // and every strip keeps its own size, so every older bark draws exactly as before. The shaders divide by BARK_SLOTS.)
 export const BARK_SLOTS = 16;
 export const BARK = { w: 128 * BARK_SLOTS, h: 1024, strip: 128 };
-export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel', 'smooth', 'gum'];
+export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel', 'smooth', 'gum', 'cap', 'moss', 'flesh'];
 export const BARK_WHAT = {
   oak: 'Oak: long ridges and deep furrows', plates: 'Pine: big flat plates with dark cracks', birch: 'Birch and aspen: pale, with dark marks',
   fibre: 'Stringy bark (juniper, cedar, tree fern)', rings: 'Palm: rings where old fronds fell', scales: 'Cycad: diamond-shaped leaf bases',
@@ -197,7 +232,10 @@ export const BARK_WHAT = {
   pad: 'A prickly pear pad: smooth skin with tufted spine spots in a diamond grid', cholla: 'Cholla: skin hidden under a dense coat of crossing pale spines', barrel: 'Barrel cactus: one rib, with long hooked spines that reach across to the next',
   smooth: 'Smooth thin bark, faintly mottled, with soft creases across it (beech, baobab)',
   gum: 'Gum bark: smooth and pale, shedding in long patches and strips that leave grey, cream and tan in streaks up the trunk (eucalyptus)',
+  cap: 'A mushroom cap\'s skin: smooth, faintly streaked out from the middle, with raised round flecks in the second colour (a fly agaric\'s white spots; give both colours alike for a plain cap)',
+  moss: 'Moss: a close fuzz of tiny shoot tips, lighter and darker in patches, with a few brighter tufts',
+  flesh: 'A mushroom\'s flesh: smooth and plain, fine faint lines along it (a stalk\'s fibres; round a cap, the grooves out from its middle), soft patches toward the second colour',
 };
 // how much bark, in metres, one strip's width covers round a trunk (a thick trunk wraps the strip round more than once)
-export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9, smooth: 1.1, gum: 1.4 };
+export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9, smooth: 1.1, gum: 1.4, cap: 0.07, moss: 0.09, flesh: 0.4 };
 export function barkIndex(name) { const i = BARKS.indexOf(name); if (i < 0) throw new Error('Flora: no bark called "' + name + '"'); return i; }

@@ -30,10 +30,10 @@ test('the shrubs are in the library in the right groups; their pictures and flow
   for (const id of ALL) if (RECIPE[id].flowers) assert.ok(FLOWERS[RECIPE[id].flowers.flower], id + ' ' + RECIPE[id].flowers.flower);
 });
 
-test('every picture the library has still packs into one atlas', () => {
+test('every picture the library has still packs into the atlas (its two pages since FLORA GROUND)', () => {
   const names = Object.keys(CELLS), pk = packCells(names);
   assert.ok(pk.width <= 4096 && pk.height <= 4096, `${pk.width}x${pk.height}`);
-  for (const n of names) assert.ok(pk.px[n], n);
+  for (const n of names) assert.ok(pk.px[n] || (pk.next && pk.next.px[n]), n);
 });
 
 test('each costs no more than its kind (a wild rose, a hazel or a sagebrush), in bud, in flower and after', () => {
