@@ -15,14 +15,14 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=40';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=40';
-import { mipChain } from './mips.js?v=40';
-import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=40';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=40';
-import { onSupport } from './support.js?v=40';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=40';
-import { fxShaders, fxNumbers, Visitors } from './fantasy.js?v=40';
+import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=41';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=41';
+import { mipChain } from './mips.js?v=41';
+import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=41';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=41';
+import { onSupport } from './support.js?v=41';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=41';
+import { fxShaders, fxNumbers, Visitors } from './fantasy.js?v=41';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -35,7 +35,8 @@ import { fxShaders, fxNumbers, Visitors } from './fantasy.js?v=40';
 // FLORA FANTASY 1: a fantasy plant's wind numbers as plain floats, its corner's code (grow.js FX) above its part-and-glow
 // byte in the first (a whole number a float holds exactly), the rest as the library's own shader reads them
 const FX_DISC = 8192, FX_HOVER_BITS = 64 * 15, VIS_SLOTS = 4 * 9;
-function fxWind(p) { const w = p.wind, f = new Float32Array(w.length); for (let i = 0; i < w.length; i += 4) { f[i] = w[i] + 256 * p.fx[i / 4]; f[i + 1] = w[i + 1] / 255; f[i + 2] = w[i + 2] / 255; f[i + 3] = w[i + 3] / 255; } return new THREE.BufferAttribute(f, 4); }
+// (FLORA FANTASY 2: a second code, grow.js FX2, rides in the second number beside the leaf's flutter, as 2 x code + flutter)
+function fxWind(p) { const w = p.wind, f = new Float32Array(w.length), c2 = p.fx2; for (let i = 0; i < w.length; i += 4) { f[i] = w[i] + 256 * p.fx[i / 4]; f[i + 1] = c2 ? w[i + 1] / 255 + 2 * c2[i / 4] : w[i + 1] / 255; f[i + 2] = w[i + 2] / 255; f[i + 3] = w[i + 3] / 255; } return new THREE.BufferAttribute(f, 4); }
 const LUM = '0.2126, 0.7152, 0.0722';
 const LOOK_GLSL = `
 ${DUST_GLSL()}
@@ -409,7 +410,7 @@ export class Flora {
     const r = Math.max(p.radius, p.height) * 1.1;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, p.height / 2, 0), r); g.boundingBox = new THREE.Box3(new THREE.Vector3(-p.radius, p.floor, -p.radius), new THREE.Vector3(p.radius, p.height, p.radius));
     if (p.fx) { const r = this.recipeOf(id), skip = new Uint8Array(p.vertices); for (let i = 0; i < p.vertices; i++) skip[i] = p.fx[i] & (FX_HOVER_BITS | FX_DISC) ? 1 : 0; g.userData.fx = { recipe: r, windBytes: p.wind, noShadow: skip, codes: p.fx }; }          // (FLORA FANTASY 1: a plant that does more than a real one is drawn by the fantasy shader; its hovering parts cast their own moving shadows, not the baked one)
-    g.userData.plant = { id: this.recipeOf(id).id, triangles: p.triangles, vertices: p.vertices, height: p.height, radius: p.radius, detail: p.detail, stats: p.stats, crown: p.crown };
+    g.userData.plant = { id: this.recipeOf(id).id, triangles: p.triangles, vertices: p.vertices, height: p.height, radius: p.radius, detail: p.detail, stats: p.stats, crown: p.crown, ...(p.mouths ? { mouths: p.mouths } : {}) };          // (FLORA FANTASY 2: a vessel's mouths, in the plant's own frame: mouthsOf() in fantasy.js puts them where a copy stands)
     return g;
   }
   plant(id, opts = {}) {
@@ -572,8 +573,9 @@ export class Flora {
     if (this._fxMats.has(key)) return this._fxMats.get(key);
     if (!this._fxGLSL) this._fxGLSL = fxShaders(VERT, FRAG);
     const N = fxNumbers(recipe), V4 = (a) => ({ value: new THREE.Vector4(...a) });
-    const m = new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...this.fxUniforms, uFxA: V4(N.A), uFxB: V4(N.B), uFxC: V4(N.C), uFxD: V4(N.D), uFxE: V4(N.E), uFxG: V4(N.G), uFxH: V4(N.H) }, ...this._fxGLSL, side: THREE.DoubleSide, fog: !bake,
-      defines: bake ? { FLORA_COVERAGE: 1, FLORA_BAKE: bake, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}) } : { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}) } });
+    const two = fxTwo(recipe) ? { FX_TWO: 1 } : {}, tuck = recipe.fx && recipe.fx.visit && recipe.fx.visit.how === 'tuck' ? { FX_TUCK: 1 } : {};          // (FLORA FANTASY 2: their lines only in the materials of the recipes that ask)
+    const m = new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...this.fxUniforms, uFxA: V4(N.A), uFxB: V4(N.B), uFxC: V4(N.C), uFxD: V4(N.D), uFxE: V4(N.E), uFxG: V4(N.G), uFxH: V4(N.H), ...(two.FX_TWO ? { uFxK: V4(N.K), uFxL: V4(N.L) } : {}) }, ...this._fxGLSL, side: THREE.DoubleSide, fog: !bake,
+      defines: bake ? { FLORA_COVERAGE: 1, FLORA_BAKE: bake, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...two, ...tuck } : { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...two, ...tuck } });
     m.alphaToCoverage = bake ? true : !!this.coverage; m.extensions = { derivatives: true };
     this._fxMats.set(key, m); return m;
   }

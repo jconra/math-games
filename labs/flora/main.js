@@ -14,16 +14,16 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?pool=8 (a water plant's pool that wide, for a patch of them)  ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=40';
-import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=40';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=40';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=40';
-import { coverage } from './lib/mips.js?v=40';
+import { Flora } from './lib/flora.js?v=41';
+import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=41';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=41';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=41';
+import { coverage } from './lib/mips.js?v=41';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
-import { WIND_START } from './lib/wind.js?v=40';
-import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=40';
-import { woodOf } from './lib/grow.js?v=40';
+import { WIND_START } from './lib/wind.js?v=41';
+import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=41';
+import { woodOf } from './lib/grow.js?v=41';
 import { standOf, disposeStand } from './stands.js?v=1';
 
 const Q = new URLSearchParams(location.search);
@@ -34,7 +34,7 @@ const groupIds = Q.get('group') ? Q.get('group').split(',') : null;
 if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');          // (no WASD on a touch screen: its hint is hidden)
 const studio = Q.get('studio') || (groupIds ? groupIds[0] : null), sheetIds = studio && studio.includes(',') ? studio.split(',') : null;
 if (studio) document.body.classList.add('studio');
-const KEYED = Q.get('key') === '1', ONE = Q.get('one') === '1';          // (for the rigs: the plant alone on flat magenta, to measure its colours; one studio view instead of two)
+const KEYED = Q.get('key') === '1', ONE = Q.get('one') === '1', EYE = Q.get('eye') && Q.get('at') ? [Q.get('eye').split(',').map(Number), Q.get('at').split(',').map(Number)] : null;          // (for the rigs: the plant alone on flat magenta, to measure its colours; one studio view instead of two)
 
 // ---- the settings ----
 const S = {
@@ -340,7 +340,7 @@ const WIN = {
     ['glow', 'Glow', 0, 2, 0.05, 'How strongly the glowing parts glow at night (by day a quarter of it: a game might raise it as night falls).', pct],
   ] },
   visit: { label: 'Visitors', items: [
-    ['visitor', 'Visitor', 'pick', [['', 'None'], ['drag', 'One you move'], ['walk', 'One that walks by']], null, 'Some of the Fantasy plants notice someone coming: the Shy spiral winds down into its base and comes back slowly after they have gone, the Eye flower turns its head to follow them, the Tentacle vine reaches toward them. One you move: a figure on the ground; drag it about. One that walks by: a figure that walks past the plant and away, again and again. A game hands the library the places of up to four (the player, animals).'],
+    ['visitor', 'Visitor', 'pick', [['', 'None'], ['drag', 'One you move'], ['walk', 'One that walks by']], null, 'Some of the Fantasy plants notice someone coming: the Shy spiral winds down into its base and comes back slowly after they have gone, the Eye flower turns its head to follow them, the Tentacle vine reaches toward them, the Coral bush pulls its glowing polyps into its tips. One you move: a figure on the ground; drag it about. One that walks by: a figure that walks past the plant and away, again and again. A game hands the library the places of up to four (the player, animals).'],
     ['visitNear', 'Noticed from', 0, 6, 0.1, 'How near a visitor must come to be noticed, in metres (0: what each plant\'s own recipe says).', (v) => (+v ? (+v).toFixed(1) + ' m' : 'its own')],
   ] },
   wind: { label: 'Wind', items: [
@@ -675,7 +675,8 @@ else {
         const d = size * dist / Math.tan(fov * Math.PI / 360) * 0.5 + R * 0.6, cx = info.cx || 0, cz = info.cz || 0; c.position.set(cx + Math.sin(turn) * d, H * look + d * lift, cz + Math.cos(turn) * d); c.lookAt(cx, H * look, cz);          // (about the middle of a vine and what it grows on: FLORA VINES)
         renderer.setViewport(x0, 0, vw, h); renderer.setScissor(x0, 0, vw, h); renderer.render(scene, c);
       };
-      if (ONE) { if (Q.get('v') === 'b') view(cam2, 0, -2.2, 0.42, 0.62, 0.66, 36); else view(camera, 0, +(Q.get('turn') || 0.5), +(Q.get('lift') || 0.2), +(Q.get('dist') || 1.25), +(Q.get('look') || 0.47), 36); }
+      if (ONE && EYE) { camera.fov = +(Q.get('fov') || 50); camera.aspect = w / h; camera.updateProjectionMatrix(); camera.position.set(...EYE[0]); camera.lookAt(...EYE[1]); renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.render(scene, camera); }          // (?eye=x,y,z&at=x,y,z: one view from exactly there, in metres, for the rigs: from below a cap, FLORA FANTASY 2)
+      else if (ONE) { if (Q.get('v') === 'b') view(cam2, 0, -2.2, 0.42, 0.62, 0.66, 36); else view(camera, 0, +(Q.get('turn') || 0.5), +(Q.get('lift') || 0.2), +(Q.get('dist') || 1.25), +(Q.get('look') || 0.47), 36); }
       else { view(camera, 0, 0.5, 0.2, 1.25, 0.47, 36); view(cam2, w / 2, -2.2, 0.42, 0.62, 0.66, 36); }
       renderer.setScissorTest(false);
     } else {

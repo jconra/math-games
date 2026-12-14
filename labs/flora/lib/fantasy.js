@@ -16,7 +16,16 @@
 //      thread to its parent or free; its shadow on the ground follows it (a soft round card under it, laid where the
 //      sun throws it).
 // A flower whose petals close at night (fx.close) takes flora.setNight(0 day .. 1 night).
-import { FX } from './grow.js?v=40';
+// FLORA FANTASY 2 adds three more, each only in the material of a recipe that asks (by its own #define, so the shader
+// of every other plant, fantasy or not, is the one it was):
+//   4. GLASS (fx.glass, FX_TWO): flat facets that each flash as the sun or the viewer moves, what is behind showing
+//      through a little, tinted, more where the part is thin, a hard glint now and then; by night the moon's faint glint
+//   5. A THIN SKIN (fx.skin, FX_TWO): the sun shows through it from behind (an umbrella's skin seen from below)
+//   6. TUCK (fx.visit how 'tuck', FX_TUCK): small parts draw in toward their own foot when a visitor comes near (a
+//      polyp into its branch), each at its own distance and coming out again at its own pace
+// Hollow vessels and caps with an underside are shapes (lib/grow.js 'vessels', a dome's `underside`): they need nothing
+// here but the glass of a vessel's liquid.
+import { FX } from './grow.js?v=41';
 
 export const VIS_MAX = 4, VIS_TRAIL = 6, VIS_STRIDE = 3 + VIS_TRAIL;          // (each visitor: now, a quick and a slow follower, and the path it walked)
 export const VIS_STEP = 1.5;          // (seconds between the points kept of a visitor's path: six cover the nine seconds a shy plant takes to come back)
@@ -29,8 +38,9 @@ export const FX_DEFAULTS = {
   float: { bob: 0.05, drift: 0.04, wind: 0.5, beat: 4, shadow: 0.45, shadowSize: 1.6 },          // bob, drift: metres; wind: how far it drifts in the wind's lean; beat: seconds a bob
   writhe: { amount: 0, beat: 8 },          // how far the stems sway of their own in still air (times their own sway in a breeze), seconds a sway
   close: { angle: 1.25, hinge: 0.03 },          // how far the petals fold up at night (radians), where they hinge (metres from the head's middle)
+  glassLook: { sharp: 90, flash: 5, twinkle: 3, clear: 1, skin: 1, ripple: 1 },          // (FLORA FANTASY 2) sharp: how tight a facet's flash is; flash: how bright; twinkle: the glint now and then; clear: how much shows through; skin: the sun through a thin skin; ripple: a liquid's
 };
-const KIND = { shy: 1, look: 2, reach: 3 };
+const KIND = { shy: 1, look: 2, reach: 3, tuck: 4 };
 // the five numbers a recipe's fx gives its material (the uniforms below), from the recipe
 export function fxNumbers(recipe) {
   const fx = recipe.fx || {}, P = { ...FX_DEFAULTS.pulse, ...fx.pulse }, V = { ...FX_DEFAULTS.visit, ...fx.visit }, F = { ...FX_DEFAULTS.float, ...fx.float }, W = { ...FX_DEFAULTS.writhe, ...fx.writhe }, C = { ...FX_DEFAULTS.close, ...fx.close };
@@ -42,6 +52,8 @@ export function fxNumbers(recipe) {
     D: [V.squash, V.twist, V.pull, recipe.height || 1],
     E: [fx.close ? C.angle : 0, C.hinge, V.look, V.hold],
     H: [...(fx.glowLines || [0, 0]), fx.day ?? 1, 0],          // (day: the share of its night glow it keeps by day, with flora.setNight; 1: the library's own rule, setGlow alone)          // (glowLines: [from, to]: only the palest of its picture glows, its veins and ribs; else the library's own rule)
+    K: (() => { const L = { ...FX_DEFAULTS.glassLook, ...fx.glassLook }; return [L.sharp, L.flash, L.twinkle, L.clear]; })(),
+    L: (() => { const L = { ...FX_DEFAULTS.glassLook, ...fx.glassLook }; return [L.skin, L.ripple, 0, 0]; })(),
     G: fx.glowColour ? [...[1, 3, 5].map((i) => Math.pow(parseInt(fx.glowColour.slice(i, i + 2), 16) / 255, 2.2)), fx.glowMix ?? 0.85] : [0, 0, 0, 0],          // (glowColour: the colour it glows, whatever its own colours by day; glowMix how far)
   };
 }
@@ -51,6 +63,9 @@ const VERT_HEAD = /* glsl */`
 uniform vec4 uVis[${VIS_MAX * VIS_STRIDE}]; uniform float uVisN; uniform float uNight; uniform vec3 uSunDir;
 uniform vec4 uFxA; uniform vec4 uFxB; uniform vec4 uFxH; uniform vec4 uFxC; uniform vec4 uFxD; uniform vec4 uFxE;
 varying vec4 vFx;
+#ifdef FX_TWO
+  varying vec4 vFx2;
+#endif
 float fxBit(float c, float b) { return mod(floor(c / b), 2.0); }
 float fxHash(vec2 p, float k) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + k * 37.719) * 43758.5453); }
 vec3 fxRot(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c); }
@@ -80,6 +95,12 @@ float fxShut(vec3 base, float near, float rec, float hold) {
 
 // before the corner is placed: what it is, and a closing flower's petals folded up in the plant's own frame
 const VERT_START = /* glsl */`
+#ifdef FX_TWO
+  float fxC2 = floor(aWind.y / 2.0 + 0.001); vec4 fxW = vec4(aWind.x, aWind.y - 2.0 * fxC2, aWind.zw);          // (FLORA FANTASY 2: the second code rides beside a leaf's flutter)
+  vFx2 = vec4(fxBit(fxC2, 1.0), fxBit(fxC2, 2.0), fxBit(fxC2, 4.0), 0.0);
+#else
+  vec4 fxW = aWind;
+#endif
   float fxC = floor(aWind.x / 256.0 + 0.001), fxPv = aWind.x - fxC * 256.0, fxPh = mod(floor(fxC / 2.0), 32.0) / 32.0;
   vec3 fxB0 = m[3].xyz; float fxH1 = fxHash(fxB0.xz, 1.0), fxH2 = fxHash(fxB0.xz, 2.0), fxH3 = fxHash(fxB0.xz, 3.0);
   vec3 fxPos = position, fxNrm = normal, fxK = vec3(0.0, 1.0, 0.0); float fxA = 0.0; vFx = vec4(0.0, fxBit(fxC, ${FX.under}.0), 0.0, 0.0);
@@ -92,7 +113,7 @@ const VERT_START = /* glsl */`
 
 // in place of the wind's one line: the wind, then what the part does
 const VERT_MOVE = /* glsl */`
-  vec3 fxMove = uWind.z > 0.0 ? floraSway(wp.xyz, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime) : vec3(0.0);
+  vec3 fxMove = uWind.z > 0.0 ? floraSway(wp.xyz, base, mat3(m), sc, aBendA, aBendB, fxW, aCard, aFace, normal, uTime) : vec3(0.0);
   float fxVisit = fxBit(fxC, ${FX.visit}.0);
   if (uVisN > 0.0 && uFxB.y > 1.5 && uFxB.y < 2.5 && fxBit(fxC, ${FX.look}.0) > 0.5) {          // LOOK: the head turns about its foot to the nearest visitor
     vec4 tg = fxTarget(base, fxH3); float w = 1.0 - smoothstep(uFxB.x * 0.75, uFxB.x, tg.w);
@@ -105,7 +126,13 @@ const VERT_MOVE = /* glsl */`
       q.xz = vec2(q.x * cs - q.z * s2, q.x * s2 + q.z * cs); q.xz *= 1.0 - sh * uFxD.z * min(f, 1.0); q.y *= 1.0 - sh * uFxD.x;
       wp.xyz = base + q; fxK = vec3(0.0, 1.0, 0.0); fxA = -a; fxMove *= 1.0 - 0.85 * sh; }
   }
-  if (uVisN > 0.0 && fxVisit > 0.5 && uFxB.y > 2.5) {          // REACH: the tips lean and curl toward it, along the plant's own chain of stems
+#ifdef FX_TUCK
+  if (uVisN > 0.0 && fxVisit > 0.5) {          // TUCK (FLORA FANTASY 2): the part draws in toward its own foot (a polyp into its branch), each at its own distance, coming out again at its own pace
+    float sh = fxShut(base, uFxB.x * (0.8 + 0.4 * fxH1) * (0.85 + 0.3 * fxPh), uFxB.w * (0.6 + 0.8 * fract(fxPh * 5.3 + fxH2)), uFxE.w * (0.5 + fract(fxPh * 3.7)));
+    if (sh > 0.0) { sh = sh * sh * (3.0 - 2.0 * sh); vec3 cw = (m * vec4(aCard, 1.0)).xyz; wp.xyz = cw + (wp.xyz - cw) * (1.0 - uFxD.x * sh); }
+  }
+#endif
+  if (uVisN > 0.0 && fxVisit > 0.5 && uFxB.y > 2.5 && uFxB.y < 3.5) {          // REACH: the tips lean and curl toward it, along the plant's own chain of stems
     vec4 tg = fxTarget(base, fxH3); float w = 1.0 - smoothstep(uFxB.x * 0.55, uFxB.x, tg.w);
     if (w > 0.0) { vec3 d = tg.xyz - base; d.y = (tg.y - wp.y) * 0.6; d = normalize(d + vec3(0.0, 1e-4, 0.0));
       vec3 mv = d * uFxB.z * w * (0.8 + 0.4 * fxH1) * aBendA.w * sc; float up = max(wp.y - base.y, 0.05 * sc); mv.y -= min(dot(mv.xz, mv.xz) / (2.0 * up), 0.5 * up); fxMove += mv; }
@@ -134,6 +161,27 @@ const VERT_GLOW = /* glsl */`
   vH.y *= mix(uFxH.z, 1.0, uNight);
   if (vFx.x > 0.0) vH.y = 0.0;`;
 
+// FLORA FANTASY 2: a thin skin lit through from behind; glass (and a vessel's liquid, glass with a slow ripple)
+const FRAG_TWO = /* glsl */`#ifdef FX_TWO
+  if (vFx2.y > 0.5) col += alb * uSunCol * (pow(toSun, 2.0) * 0.8 + clamp(-ndl, 0.0, 1.0) * 0.45) * uFxL.x * ao;          // a THIN SKIN: the sun shows through it from behind
+  if (vFx2.x > 0.5) {          // GLASS: each flat facet flashes as the sun or the viewer moves; what is behind shows through, tinted, more where it is thin
+    vec3 G = fn; float th = vData.z;
+    if (vFx2.z > 0.5) G = normalize(G + vec3(sin(vW.x * 7.0 + uTime * 1.3) + sin(vW.z * 5.3 - uTime * 0.9), 0.0, sin(vW.z * 6.1 + uTime * 1.1) + sin(vW.x * 4.7 - uTime * 0.7)) * 0.03 * uFxL.y);          // (a liquid's slow ripple)
+    float cv = clamp(dot(G, V), 0.0, 1.0), fr = 0.04 + 0.96 * pow(1.0 - cv, 4.0);
+    float h = fract(sin(dot(floor(G * 17.0 + 0.5), vec3(12.9898, 78.233, 37.719))) * 43758.5453);          // (the facet's own number, from the way it faces)
+    vec3 body = mix(vA, vB, th);
+    vec3 Rf = reflect(-V, G), Tr = refract(-V, G, 0.67);
+    vec3 envR = mix(uGroundCol, uSkyCol * 1.8, smoothstep(-0.25, 0.45, Rf.y)), envT = mix(uGroundCol, uSkyCol * 1.8, smoothstep(-0.25, 0.45, Tr.y));
+    float nh = max(dot(G, normalize(uSunDir + V)), 0.0), spec = pow(nh, uFxK.x) * uFxK.y * smoothstep(0.55, 0.8, h) * (vFx2.z > 0.5 ? 0.25 : 1.0);          // (a liquid: a soft shine, never a white sheet)          // (only some facets can flash at all: a few bright faces, never the whole bush)
+    float tw = pow(max(sin(uTime * (0.5 + 1.2 * h) + h * 61.0), 0.0), 48.0) * smoothstep(0.6, 0.95, nh) * uFxK.z;          // (a hard glint now and then)
+    float back = pow(clamp(dot(-V, uSunDir), 0.0, 1.0), 3.0);
+    vec3 tint = pow(body, vec3(mix(1.6, 0.6, th)));          // (light through it takes its colour: deep where it is thick, pale where it is thin)
+    vec3 inner = min(tint * (envT * (0.15 + 0.45 * th) + uSunCol * (0.1 + 1.1 * back) * (0.3 + 0.6 * th)) * (0.55 + 0.9 * h) * uFxK.w, vec3(0.85));          // (and each facet a little brighter or darker within: the light bounced inside)
+    col = body * (uSunCol * clamp(dot(G, uSunDir), 0.0, 1.0) * 0.4 + sky * 0.3) * ao * (0.7 + 0.6 * h) + inner + envR * fr * 0.45 + uSunCol * (spec + tw) * mix(vec3(1.0), vC, 0.35) * (0.25 + 0.75 * smoothstep(0.35, 0.9, th));          // (brightest at the thin edges: a glint runs along an edge, a face never goes flat white)
+    alb = body;
+  }
+#endif
+`;
 const once = (s, a, b, what) => { const n = s.split(a).length - 1; if (n !== 1) throw new Error('Flora fantasy: the library\'s shader changed (' + what + ' found ' + n + ' times): update lib/fantasy.js'); return s.replace(a, b); };
 // the library's two shaders with the fantasy lines in (made once; a loud error if the library's shader has moved under them)
 export function fxShaders(VERT, FRAG) {
@@ -144,7 +192,8 @@ export function fxShaders(VERT, FRAG) {
   v = once(v, 'vN = normalize(mat3(m) * normal);', 'vN = normalize(fxRot(mat3(m) * fxNrm, fxK, fxA));', 'the normal');
   v = once(v, 'float pv = floor(aWind.x * 255.0 + 0.5), part = floor(pv / 32.0); vH.y = (pv - part * 32.0) / 31.0;', 'float pv = fxPv, part = floor(pv / 32.0); vH.y = (pv - part * 32.0) / 31.0;' + VERT_GLOW, 'the glow');
   let f = FRAG;
-  f = once(f, 'varying vec2 vH;\n#include <common>', 'varying vec2 vH; varying vec4 vFx; uniform vec4 uFxG; uniform vec4 uFxH;\n#include <common>', 'the varyings');
+  f = once(f, 'varying vec2 vH;\n#include <common>', 'varying vec2 vH; varying vec4 vFx; uniform vec4 uFxG; uniform vec4 uFxH;\n#ifdef FX_TWO\n  varying vec4 vFx2; uniform vec4 uFxK; uniform vec4 uFxL; uniform float uTime;\n#endif\n#include <common>', 'the varyings');
+  f = once(f, '  col = mix(col, uSoil * 0.5, root * (1.0 - smoothstep(0.0, 0.07, vH.x)) * 0.9);\n', '  col = mix(col, uSoil * 0.5, root * (1.0 - smoothstep(0.0, 0.07, vH.x)) * 0.9);\n' + FRAG_TWO, 'the light');
   f = once(f, 'void main() {\n  float bark', `void main() {
   if (vFx.x > 0.0) {          // a floating part's shadow: soft and round, dark as its height lets it be
     float sa = vFx.x * (1.0 - smoothstep(0.0, 0.9, length(vFx.zw))); sa *= sa > 0.0 ? 1.0 : 0.0; if (sa < 0.02) discard;
@@ -196,6 +245,15 @@ export class Visitors {
       for (let k = 0; k < VIS_TRAIL; k++) { const q = s.trail[k]; if (q) U[o + 3 + k].set(q[0], q[1], q[2], q[3]); else U[o + 3 + k].set(0, 0, 0, -1); }
     }
   }
+}
+
+// FLORA FANTASY 2: where the mouths of a copy's vessels are in the world (a game: what could fall in, sit in it, drink
+// from it). plant: a geometry's or mesh's userData.plant (its `mouths`, in its own frame); the copy as placed: x, y, z,
+// turn (radians about up) and size, as flora.field's place(). Each: { p: [x, y, z] the middle of the mouth, up, r (how
+// wide, metres), depth (rim down to the liquid or the floor), liquid (the height the liquid stands at, or null) }.
+export function mouthsOf(plant, x = 0, y = 0, z = 0, turn = 0, size = 1) {
+  const c = Math.cos(turn), s = Math.sin(turn), rot = (v) => [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c];          // (as three.js turns about up: a quaternion from the axis (0, 1, 0))
+  return (plant && plant.mouths ? plant.mouths : []).map((m) => { const q = rot(m.p); return { p: [x + q[0] * size, y + q[1] * size, z + q[2] * size], up: rot(m.up), r: m.r * size, depth: m.depth * size, liquid: m.liquid == null ? null : y + m.liquid * size }; });
 }
 
 // THE SAME SUMS ON THE MAIN THREAD, for the tests and for a game that wants to know (is this plant shut now?)
