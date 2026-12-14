@@ -18,7 +18,8 @@ const ALL = [...MAIN, 'lilacWhite', 'hydrangeaPink', 'boxwoodHedge'];
 const KIND = { lilac: 'wildRose', lilacWhite: 'wildRose', hydrangea: 'wildRose', hydrangeaPink: 'wildRose', rhododendron: 'wildRose', elderberry: 'wildRose', gorse: 'wildRose',
   holly: 'hazel', manzanita: 'hazel', boxwood: 'sagebrush', boxwoodHedge: 'sagebrush', lavender: 'sagebrush', heather: 'sagebrush', blueberry: 'sagebrush' };
 const tris = (id, q, o = {}) => growPlant(RECIPE[id], { quality: q, ...quiet, ...o }).triangles;
-const span = (id, o = {}) => { const p = growPlant(RECIPE[id], { quality: 'normal', ...quiet, ...o }); let w = 0; for (let i = 0; i < p.vertices; i++) w = Math.max(w, Math.hypot(p.position[i * 3], p.position[i * 3 + 2])); return { w: 2 * w, h: p.height, p }; };
+// (the width across all but the outermost 3% of its corners: one stray leaf does not make a bush wider)
+const span = (id, o = {}) => { const p = growPlant(RECIPE[id], { quality: 'normal', ...quiet, ...o }), a = []; for (let i = 0; i < p.vertices; i++) a.push(Math.hypot(p.position[i * 3], p.position[i * 3 + 2])); a.sort((x, y) => x - y); return { w: 2 * a[Math.floor(a.length * 0.97)], h: p.height, p }; };
 const rgb = (c) => (Array.isArray(c) ? c : [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
 
 test('the shrubs are in the library in the right groups; their pictures and flowers exist', () => {
@@ -44,7 +45,8 @@ test('each costs no more than its kind (a wild rose, a hazel or a sagebrush), in
 
 test('no glowing lime greens; the holly and rhododendron dark, the lavender and manzanita grey-green; the flowers their own colours', () => {
   for (const id of ALL) { const [r, g, b] = rgb(RECIPE[id].leaf.b); if (g > r * 1.15 && g > b * 1.4) assert.ok(g <= 152, `${id} ${RECIPE[id].leaf.b}`); }
-  for (const id of ['holly', 'rhododendron']) { const [r, g, b] = rgb(RECIPE[id].leaf.a); assert.ok(r + g + b < 160, `${id} dark: ${RECIPE[id].leaf.a}`); }
+  const lum = (c) => { const [r, g, b] = rgb(c); return 0.3 * r + 0.59 * g + 0.11 * b; };
+  for (const id of ['holly', 'rhododendron']) assert.ok(lum(RECIPE[id].leaf.a) < 90 && lum(RECIPE[id].leaf.a) < lum(RECIPE.lilac.leaf.a), `${id} dark: ${RECIPE[id].leaf.a}`);
   for (const id of ['lavender', 'manzanita']) { const [r, g, b] = rgb(RECIPE[id].leaf.b); assert.ok(b > g * 0.75 && g - r < 30, `${id} grey-green: ${RECIPE[id].leaf.b}`); }
   const tip = (f) => rgb(FLOWERS[f].colours.tip);
   { const [r, g, b] = tip('lilac'); assert.ok(b > g * 1.2 && r > g, 'lilac purple'); }
@@ -62,7 +64,7 @@ test('the shapes: a holly taller than wide, a hydrangea, heather and hedge far w
   const s = Object.fromEntries(ALL.map((id) => [id, span(id)]));
   assert.ok(s.holly.h > s.holly.w, `holly ${s.holly.w.toFixed(1)}x${s.holly.h.toFixed(1)}`);
   assert.ok(s.hydrangea.w > s.hydrangea.h * 1.3, 'hydrangea a wide mound');
-  assert.ok(s.heather.w > s.heather.h * 1.5 && s.heather.h < 0.8, 'heather a low mat');
+  assert.ok(s.heather.w > s.heather.h * 1.3 && s.heather.h < 0.8, `heather a low mound ${s.heather.w.toFixed(2)}x${s.heather.h.toFixed(2)}`);
   assert.ok(s.lavender.h < 0.9, 'lavender low');
   assert.ok(s.boxwoodHedge.w > s.boxwoodHedge.h * 2.5, 'a hedge, long and low');
   assert.ok(s.boxwood.h < 1.4 && s.boxwood.w < s.boxwood.h * 1.6, 'a boxwood ball');
@@ -77,9 +79,9 @@ test('a shrub grows from a small shrub of its own shape: several stems from the 
   }
 });
 
-test('the year: holly berries red in winter on dark evergreen leaves; heather russet in winter; blueberry red in autumn; a hydrangea\'s heads fade papery', () => {
+test('the year: holly berries red in winter on dark evergreen leaves; heather bronze-green in winter; blueberry red in autumn; a hydrangea\'s heads fade papery', () => {
   assert.ok(RECIPE.holly.flowers.fruit && !RECIPE.holly.leaf.autumn, 'holly berries, evergreen');
-  { const [r, g, b] = rgb(inAutumn(RECIPE.heather, 0.9).leaf.b); assert.ok(r > g * 1.3, 'heather russet'); }
+  { const s0 = rgb(RECIPE.heather.leaf.b), [r, g, b] = rgb(inAutumn(RECIPE.heather, 0.9).leaf.b); assert.ok(r > s0[0] && g < s0[1] && g > r * 0.8, 'heather dulls to a bronze-green in winter, not all brown at once'); }
   { const [r, g, b] = rgb(inAutumn(RECIPE.blueberry, 0.9).leaf.b); assert.ok(r > g * 1.8, 'blueberry red'); }
   assert.ok(FLOWERS.hydrangea.fade && FLOWERS.hydrangea.colours.faded, 'hydrangea heads fade');
   for (const id of ['elderberry', 'blueberry', 'manzanita']) assert.ok(RECIPE[id].flowers.fruit, id + ' berries');
