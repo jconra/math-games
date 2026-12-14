@@ -1161,9 +1161,9 @@ export const RECIPES = [
     wood: { bark: 'fibre', a: '#4a4438', b: '#8a8270' }, leaf: { a: '#5a6c58', b: '#9aac8e', c: '#5a5a4a', autumn: { turn: 1, a: '#58685a', b: '#94a48a' } }, light: { cardDark: 0.3 }, wind: { sway: 1, flutter: 0.5 },
     axes: [
       { tag: 'stem', n: 12, ring: 0.06, out: [0.7, 1.45], len: [0.2, 0.27], r0: [0.006, 0.01], r1: 0.003, segs: 3, sides: 3, strength: 0.15, wander: 0.2, level: 1, keep: true, flare: 1.1 },
-      { tag: 'shoot', on: 'stem', n: 4, even: true, t: [0.35, 1.0], spread: 0.5, lift: 1.0, len: [0.07, 0.12], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.2, wander: 0.15, level: 2 },
+      { tag: 'shoot', on: 'stem', n: 4, even: true, t: [0.35, 1.0], spread: 0.4, lift: 1.2, len: [0.1, 0.16], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.2, wander: 0.15, level: 2 },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'shoot', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.5, s: 0.9 }], apart: 0.05, r: [0.06, 0.08], count: 7, size: 0.085, flat: 0.75, upBias: 0.3, cells: ['narrow'], backing: false }],
+    foliage: [{ type: 'clumps', on: [{ tag: 'shoot', t: 0.5 }, { tag: 'stem', t: 0.75 }, { tag: 'stem', t: 0.45, s: 0.9 }], apart: 0.045, r: [0.05, 0.07], count: 8, size: 0.068, flat: 0.75, upBias: 0.3, cells: ['narrow'], backing: false }],
     flowers: { flower: 'lavender', cell: 'lavSpikes', as: 'cloud', on: ['shoot', 'stem'], share: 1, onWood: true, upright: true, leaves: 0.7, along: 1, gap: 0.1, count: 1, puff: 0.04, card: 0.4, from: 0.3,
       fruit: { a: '#5e5442', b: '#9a8a6a', card: 0.28, count: 1, cell: 'lavSpikes', over: 1.75, fall: 0.5 } } }),
   // HEATHER: a low spreading mat of wiry stems set with tiny scale-like leaves, covered in late summer in spikes of small
@@ -1217,11 +1217,11 @@ export const RECIPES = [
   // grey-green leaves, one kind all over; tiny pink urn flowers hanging in bunches in late winter, then small red-brown
   // berries (FLORA SHRUBS FIX: more stems, spread evenly round, the leaves only from a third of the way up, no darker
   // filler behind them, the flowers and berries in small hanging bunches)
-  shrubYoung({ id: 'manzanita', label: 'Manzanita', family: 'Shrubs', height: 2.2, seedling: 0.12, sprout: { col: 3, len: 0.035, n: 10 }, youngLeaves: 1, quality: { potato: 440, normal: 1350, gaming: 3100 },
+  shrubYoung({ id: 'manzanita', label: 'Manzanita', family: 'Shrubs', height: 2.2, seedling: 0.12, sprout: { col: 3, len: 0.035, n: 10 }, youngLeaves: 0.8, quality: { potato: 440, normal: 1350, gaming: 3100 },
     crown: { c: [0, 1.35, 0], r: [1.45, 0.85, 1.45] },
     wood: { bark: 'smooth', a: '#4a1410', b: '#9a3a26' }, leaf: { a: '#99b187', b: '#b8caa1', c: '#6a2a1a' }, light: { cardDark: 0.35 }, wind: { sway: 0.7, flutter: 0.4 },
     axes: [
-      { tag: 'stem', n: 8, even: true, ring: 0.22, out: [0.4, 1.0], len: [1.3, 1.75], r0: [0.03, 0.045], r1: 0.012, segs: 4, strength: 0.1, wander: 0.45, level: 1, keep: true, flare: 1.3 },
+      { tag: 'stem', n: 8, even: true, ring: 0.22, out: [0.4, 1.0], len: [1.3, 1.75], r0: [0.045, 0.065], r1: 0.016, segs: 4, strength: 0.1, wander: 0.6, level: 1, keep: true, flare: 1.3 },
       { tag: 'fork', on: 'stem', n: 3, even: true, t: [0.45, 1.0], spread: 0.9, lift: 0.45, len: [0.45, 0.8], rOf: 0.65, r1: 0.008, segs: 3, strength: 0.06, wander: 0.5, level: 2 },
       { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.4, 1.0], spread: 0.9, lift: 0.3, len: [0.2, 0.35], rOf: 0.6, r1: 0.003, segs: 2, strength: 0.08, wander: 0.3, level: 3 },
     ],
