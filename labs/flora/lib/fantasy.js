@@ -172,12 +172,12 @@ const FRAG_TWO = /* glsl */`#ifdef FX_TWO
     vec3 body = mix(vA, vB, th);
     vec3 Rf = reflect(-V, G), Tr = refract(-V, G, 0.67);
     vec3 envR = mix(uGroundCol, uSkyCol * 1.8, smoothstep(-0.25, 0.45, Rf.y)), envT = mix(uGroundCol, uSkyCol * 1.8, smoothstep(-0.25, 0.45, Tr.y));
-    float nh = max(dot(G, normalize(uSunDir + V)), 0.0), spec = pow(nh, uFxK.x) * uFxK.y;
+    float nh = max(dot(G, normalize(uSunDir + V)), 0.0), spec = pow(nh, uFxK.x) * uFxK.y * smoothstep(0.55, 0.8, h);          // (only some facets can flash at all: a few bright faces, never the whole bush)
     float tw = pow(max(sin(uTime * (0.5 + 1.2 * h) + h * 61.0), 0.0), 48.0) * smoothstep(0.6, 0.95, nh) * uFxK.z;          // (a hard glint now and then)
     float back = pow(clamp(dot(-V, uSunDir), 0.0, 1.0), 3.0);
     vec3 tint = pow(body, vec3(mix(1.6, 0.6, th)));          // (light through it takes its colour: deep where it is thick, pale where it is thin)
-    vec3 inner = tint * (envT * (0.25 + 0.8 * th) + uSunCol * (0.2 + 1.6 * back) * (0.35 + 0.9 * th)) * (0.55 + 0.9 * h) * uFxK.w;          // (and each facet a little brighter or darker within: the light bounced inside)
-    col = body * (uSunCol * clamp(dot(G, uSunDir), 0.0, 1.0) * 0.4 + sky * 0.3) * ao * (0.7 + 0.6 * h) + inner + envR * fr * 0.6 + uSunCol * (spec + tw) * mix(vec3(1.0), vC, 0.35);
+    vec3 inner = min(tint * (envT * (0.15 + 0.45 * th) + uSunCol * (0.1 + 1.1 * back) * (0.3 + 0.6 * th)) * (0.55 + 0.9 * h) * uFxK.w, vec3(0.85));          // (and each facet a little brighter or darker within: the light bounced inside)
+    col = body * (uSunCol * clamp(dot(G, uSunDir), 0.0, 1.0) * 0.4 + sky * 0.3) * ao * (0.7 + 0.6 * h) + inner + envR * fr * 0.45 + uSunCol * (spec + tw) * mix(vec3(1.0), vC, 0.35);
     alb = body;
   }
 #endif

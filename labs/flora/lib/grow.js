@@ -926,7 +926,8 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
         for (const A of on(rule.on)) { const R = stream(hash(seed, 181, ri, A.id)), t = rule.t ?? 1, d0 = dirOn(A, t), sz = size(R) * (0.55 + 0.45 * A.cg);
           if (rule.hang) { const h = sz * rng(rule.squash ?? 1, R), topY = Math.max(...rule.top.map((q) => q[1])), p = pointOn(A, t);          // (hang: the fruit under its stalk's tip, its top at the tip, sitting on the ground: a pumpkin on its vine, FLORA CROPS)
             F.domes.push({ ...base, p: [p[0], Math.max(p[1] - h * topY * 0.94, h * -Math.min(0, ...(rule.under || rule.top).map((q) => q[1])) - h * (rule.sink ?? 0)), p[2]], hangTip: p, up: UP, r: sz, h, turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); continue; }
-          F.domes.push({ ...base, p: mad(pointOn(A, t), d0, -sz * (rule.sink ?? 0.1)), up: norm(add(d0, mul(UP, rule.lift ?? 1))), r: sz, h: sz * rng(rule.squash ?? 1, R), turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); }
+          let own = null; if (rule.openVary) { const Rv = stream(hash(seed, 187, ri, A.id)), o2 = open * (1 - rule.openVary * Rv() * Rv()), sh = (P, Q) => (Q ? P.map((q, i) => [lerp(Q[i][0], q[0], o2), lerp(Q[i][1], q[1], o2)]) : P); own = { top: sh(rule.top, rule.youngTop), under: rule.under ? sh(rule.under, rule.youngUnder) : null, open: o2 }; }          // (FLORA FANTASY 2: openVary, each its own way open: a few half-furled in a grove)
+          F.domes.push({ ...base, ...(own || {}), p: mad(pointOn(A, t), d0, -sz * (rule.sink ?? 0.1)), up: norm(add(d0, mul(UP, rule.lift ?? 1))), r: sz, h: sz * rng(rule.squash ?? 1, R), turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); }
       } else {          // (on the ground: mounds over a patch, the first in the middle, more and wider as it grows)
         const n = Math.max(1, Math.round(rng(rule.n ?? 1, R0) * lerp(0.25, 1, share))), a0 = R0.range(0, TAU);
         for (let k = 0; k < n; k++) { const R = stream(hash(seed, 185, ri, k)), az = a0 + k * GOLDEN + R.range(-0.4, 0.4), dd = rng(rule.ring ?? 0, R) * Math.sqrt((k + R.range(0.1, 0.9)) / n) * lerp(0.4, 1, share), sz = size(R) * (k === 0 ? 1 : R.range(0.6, 1));
@@ -947,7 +948,7 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
           const f = n > 1 ? (k + R.range(0.2, 0.8)) / n : R.range(0.6, 1), t = lerp(rule.t[0], rule.t[1], f), az = a0 + k * GOLDEN + R.range(-0.3, 0.3), el = rng(rule.el ?? [0.3, 0.9], R), dd = dirOn(A, t), sd = sideOf(dd), bb = cross(dd, sd);
           const out = norm(add(mul(sd, Math.cos(az)), mul(bb, Math.sin(az)))), dir = norm(add(add(mul(out, Math.cos(el)), mul(dd, Math.sin(el))), [0, rule.rise ?? 0, 0])), age = clamp((1 - f) * lerp(0.55, 1, smooth(0, 1, g)), 0, 1);
           const l = rng(rule.size, R) * lerp(ramp[1], ramp[0], age) * (0.6 + 0.4 * A.cg);
-          F.crystals.push({ p: mad(pointOn(A, t), out, radiusOn(A, t) * 0.5), dir, l, w: l * rng(rule.aspect ?? 0.35, R), flat: rng(rule.flat ?? 0.4, R), twist: R.range(0, TAU), age, sides: rule.sides ?? [4, 6], leaf: rule.leaf, waist: rule.waist ?? 0.22, order: R(), phase: R(), key: hash(seed, 195, ri, A.id, k), ax: A, t });
+          F.crystals.push({ p: mad(pointOn(A, t), out, radiusOn(A, t) * 0.5), dir, l, w: l * rng(rule.aspect ?? 0.35, R), flat: rng(rule.flat ?? 0.4, R), twist: R.range(0, TAU), age, sides: rule.sides ?? [4, 6], leaf: rule.leaf, waist: rule.waist ?? 0.22, column: rule.column, order: R(), phase: R(), key: hash(seed, 195, ri, A.id, k), ax: A, t });
         }
       }
     } else if (rule.type === 'vessels') {     // FLORA FANTASY 2: hollow vessels standing round the plant's middle (pitchers): a wall with an inside, a rolled rim, liquid part-way down, a lid held over the mouth
@@ -959,6 +960,12 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
         F.vessels.push({ p: [out[0] * dd, -size * (rule.sink ?? 0.02), out[2] * dd], U, back: mul(out, -1), h: size, r: size * rng(rule.mouth ?? 0.3, R) * lerp(0.75, 1, age), prof: rule.profile || [[0.3, 0], [0.62, 0.1], [0.84, 0.3], [0.86, 0.55], [0.74, 0.78], [0.82, 0.92], [1, 1]],
           wall: rule.wall ?? 0.07, lip: { r: 0.08, ribs: 18, ...(rule.lip || {}) }, sides: rule.sides ?? [7, 20], leaf: rule.leaf, inside: rule.inside || {}, liquid: rule.liquid || null, lid: rule.lid ? { size: 0.8, open: 1.15, cup: 0.12, ...rule.lid } : null, floor: rule.floor ?? 0.18,
           open, age, order: k === 0 ? 0 : R(), phase: R(), key: hash(seed, 199, ri, k), col: [R.range(-1, 1), R.range(-1, 1)], bark: rule.bark || 'flesh', foot: rule.foot, wings: rule.wings, full: Math.max(...[].concat(rule.size)) });
+      }
+      // (none inside another: each smaller one moved out from the bigger ones until their bellies only touch)
+      const mine = F.vessels.slice(F.vessels.length - n).sort((a, b) => b.h - a.h), belly = (v) => v.r * Math.max(...v.prof.map((q) => q[0])) * lerp(0.62, 1, v.open) * 1.05 + v.r * 0.1;
+      for (let pass = 0; pass < 3; pass++) for (let i = 1; i < mine.length; i++) for (let j = 0; j < i; j++) {
+        const a = mine[i], b = mine[j], dx = a.p[0] - b.p[0], dz = a.p[2] - b.p[2], dd = Math.hypot(dx, dz) || 1e-3, need = belly(a) + belly(b);
+        if (dd < need) { const k = (need - dd) / dd; a.p = [a.p[0] + dx * k, a.p[1], a.p[2] + dz * k]; }
       }
     } else if (rule.type === 'armour') {      // old leaf bases round a trunk, placed by the golden angle, each a raised wedge
       for (const A of on(rule.on)) {
@@ -1483,14 +1490,15 @@ function undersideOf(geo, dm, d, F, GA, GB, surface, thin) {
     const skinAt = (q, a) => { const f = ((a - a0) / span) * sides, j = clamp(Math.floor(f), 0, sides - 1), w = f - j, pt = (jj) => { const b = a0 + jj / sides * span, ob = add(mul(S, Math.cos(b)), mul(Bv, Math.sin(b))), rr = q[0] * dm.r * (1 + dm.wavy * wob[jj] * q[0]) * (dm.ribs ? 1 - dm.ribDepth * (1 - Math.pow(Math.abs(Math.sin(b * dm.ribs / 2)), dm.ribPow ?? 0.3)) * Math.min(1, q[0] * 1.3) : 1); return add(mad(dm.p, ob, rr), mul(U, q[1] * dm.h + (dm.ribLift ? ribUp(b, q[0]) : 0))); }; return lerp3(pt(j), pt(j + 1), w); };
     for (let k = 0; k < n; k++) {
       const a = a0 + (2 * k + 1) * Math.PI / (dm.ribs || n), o = add(mul(S, Math.cos(a)), mul(Bv, Math.sin(a))), t = add(mul(S, -Math.sin(a)), mul(Bv, Math.cos(a))), L = [], C = [], Rr = [];
-      P.forEach((q, i) => {
-        const c0 = mad(skinAt(q, a), U, -0.004 * dm.r), w = (u.width ?? 0.03) * dm.r * (0.5 + 0.5 * (1 - q[0])) * Math.min(1, (1 - q[0]) * 8), hh = (u.depth ?? 0.04) * dm.r * (0.35 + 0.65 * (1 - q[0])) * Math.min(1, (1 - q[0]) * 5), down = mul(U, -1);
+      const PP = u.tips ? [[1 + u.tips, P[0][1] - u.tips * 1.6 * dm.r / Math.max(1e-3, dm.h)], ...P] : P;          // (tips: each rib runs on past the rim, a thin point that hangs)
+      PP.forEach((q, i) => {
+        const c0 = q[0] > 1 ? mad(add(mad(skinAt([1, P[0][1]], a), o, (q[0] - 1) * dm.r), mul(U, (q[1] - P[0][1]) * dm.h)), U, 0) : mad(skinAt(q, a), U, -0.004 * dm.r), ek = q[0] > 1 ? 0.25 : u.tips && q[0] > 1 - 1e-6 ? 0.55 : 1, w = (u.width ?? 0.03) * dm.r * (ek < 1 ? ek : (0.5 + 0.5 * (1 - q[0])) * Math.min(1, (1 - q[0]) * 8)), hh = (u.depth ?? 0.04) * dm.r * (ek < 1 ? ek * 0.6 : (0.35 + 0.65 * (1 - q[0])) * Math.min(1, (1 - q[0]) * 5)), down = mul(U, -1);
         geo.glow = g0;
         L.push(geo.vert(mad(c0, t, -w), norm(add(down, mul(t, -0.6))), bi * 16 + 0.2, i * 0.3, RC, RC, [0, 0, 0], 0.7, 0, 0, 0, 0.5, 1, 2));
         C.push(geo.vert(mad(c0, U, -hh), down, bi * 16 + 0.25, i * 0.3, RC, RC, [0, 0, 0], 0.9, 0, 0, 0, 0.5, 1, 2));
         Rr.push(geo.vert(mad(c0, t, w), norm(add(down, mul(t, 0.6))), bi * 16 + 0.3, i * 0.3, RC, RC, [0, 0, 0], 0.7, 0, 0, 0, 0.5, 1, 2));
       });
-      for (let i = 0; i + 1 < P.length; i++) { geo.tri(L[i], L[i + 1], C[i], true); geo.tri(C[i], L[i + 1], C[i + 1], true); geo.tri(C[i], C[i + 1], Rr[i], true); geo.tri(Rr[i], C[i + 1], Rr[i + 1], true); }
+      for (let i = 0; i + 1 < PP.length; i++) { geo.tri(L[i], L[i + 1], C[i], true); geo.tri(C[i], L[i + 1], C[i + 1], true); geo.tri(C[i], C[i + 1], Rr[i], true); geo.tri(Rr[i], C[i + 1], Rr[i + 1], true); }
     }
     geo.glow = g0; return;
   }
@@ -1544,7 +1552,7 @@ function emitCrystal(geo, cr, d) {
     out.push(geo.vert(q, n, bi * 16 + j / sides, along, A, B, C, 1, 0, clamp(clear + thinK * Math.pow(Math.abs(ca), 4), 0, 1), 0, cr.phase, 1, 2)); } return out; };
   fxMark(geo, 'crystal', cr.ax, cr.t, cr.key);
   const foot = geo.vert(mad(cr.p, D, -cr.l * 0.04), mul(D, -1), bi * 16, 0, A, B, C, 0.8, 0, clear * 0.5, 0, cr.phase, 1, 2);
-  const r1 = ring(cr.waist, 1, 0.35), r2 = mid ? ring(cr.waist + (1 - cr.waist) * 0.5, 0.82, 0.45) : null;
+  const r1 = ring(cr.waist, 1, 0.35), r2 = mid ? ring(cr.waist + (1 - cr.waist) * (cr.column ?? 0.5), cr.column ? 0.94 : 0.82, 0.45) : null;          // (column: a straight prism to its point, as a quartz grows)
   const tip = geo.vert(mad(cr.p, D, cr.l), D, bi * 16 + 0.5, 1, A, B, C, 1, 0, 1, 0, cr.phase, 1, 2);
   for (let j = 0; j < sides; j++) { const j1 = (j + 1) % sides; geo.tri(foot, r1[j1], r1[j], true);
     if (r2) { geo.tri(r1[j], r1[j1], r2[j], true); geo.tri(r1[j1], r2[j1], r2[j], true); geo.tri(r2[j], r2[j1], tip, true); } else geo.tri(r1[j], r1[j1], tip, true); }
@@ -1595,7 +1603,8 @@ function emitVessel(geo, v, d0, leaf) {
   // the inside: from the rim's inner edge down the wall to the floor, darker the deeper, veined
   fxMark(geo, 'inside', null, 1, v.key);
   const floorY = H * v.floor, depth = H + lw - floorY, inR = (y) => { for (let i = 0; i + 1 < OP.length; i++) if (y <= OP[i + 1][1]) { const f = (y - OP[i][1]) / ((OP[i + 1][1] - OP[i][1]) || 1); return Math.max(wall * 0.5, lerp(OP[i][0], OP[i + 1][0], f) - wall); } return Math.max(wall * 0.5, OP[OP.length - 1][0] - wall); };
-  const IP = [[Rr - lw, H + lw]], inAll = OP.filter((q) => q[1] > floorY + 1e-6 && q[1] < H - 1e-6).reverse(), inN = Math.round(inAll.length * smooth(0.1, 0.75, d)), inPts = inN <= 0 ? [] : inN >= inAll.length ? inAll : Array.from({ length: inN }, (_, i) => inAll[Math.round((i + 0.5) * inAll.length / inN - 0.5)]);
+  const IP = [[Rr - lw, H + lw]], inAll = OP.filter((q) => q[1] > floorY + 1e-6 && q[1] < H - 1e-6).reverse(), neck = inAll.reduce((m, q, i) => (i <= inAll.length / 2 && (m < 0 || q[0] < inAll[m][0]) ? i : m), -1), inN = Math.max(neck >= 0 ? 1 : 0, Math.round(inAll.length * smooth(0.1, 0.75, d))), inPts = inN >= inAll.length ? inAll : Array.from({ length: inN }, (_, i) => inAll[Math.round((i + 0.5) * inAll.length / inN - 0.5)]);
+  if (neck >= 0 && inPts.length < inAll.length && !inPts.includes(inAll[neck])) { let best = 0; inPts.forEach((q, i) => { if (Math.abs(inAll.indexOf(q) - neck) < Math.abs(inAll.indexOf(inPts[best]) - neck)) best = i; }); inPts[best] = inAll[neck]; }          // (the inside always keeps the neck's ring, or a straight inner wall would come out through the waist)
   for (const q of inPts) IP.push([inR(q[1]), q[1]]); IP.push([inR(floorY), floorY]);
   const deepOf = (i) => clamp((H + lw - IP[i][1]) / depth, 0, 1);
   const inCol = (i, j) => { const k = deepOf(i), c = mix3(inA, inB, Math.pow(k, 0.6)).map((x) => x * (1 - 0.55 * k)), vv = (j % 2) * (1 - k * 0.7) * (I.veins ?? 0.6); const cv = mix3(c, vein, vv); return [cv, mix3(cv, inA, 0.25 * (1 - k))]; };
@@ -1867,7 +1876,7 @@ function emitAll(geo, sk, d, uv) {
   if (F.domes.length) { geo.part('stalks and the rest');          // (domes count as the plant's foliage: a moss's mounds, a mushroom's caps)
     const keepD = lerp(0.3, 1, smooth(0, 0.6, d)), growD = Math.min(1.45, Math.pow(keepD, -0.35));          // (moss mounds: fewer and wider as the detail drops; a cap on a stalk, never left out)
     const pierced = (dm) => { const c = mad(dm.p, dm.up, dm.h * 0.25), r = dm.r * 0.7 * 0.6 + 0.004; return nearSegs(drawnSegs(), c, r).some((sg) => sg[2] !== dm.ax); };          // (FLORA FANTASY 1: a hanging fruit a drawn branch passes through is left off, a lantern's)
-    for (const dm of F.domes) { if (dm.thin && dm.order >= keepD) continue; if (dm.withAxis && dm.ax && !draw.has(dm.ax)) continue; if (dm.hangTip && recipe.fx && pierced(dm)) continue; emitDome(geo, dm.thin && growD > 1.01 ? { ...dm, r: dm.r * growD } : dm, dm.underside ? clamp(d + (((dm.key >>> 7) % 997) / 997 - 0.5) * 1.2 * d * (1 - d), 0, 1) : d, leaf); }          /* (FLORA FANTASY 2: a cap with an underside of its own takes its own steps, so the few big caps of a plant do not all change at once) */ geo.bend = null; geo.part('foliage'); }
+    for (const dm of F.domes) { if (dm.thin && dm.order >= keepD) continue; if (dm.withAxis && dm.ax && !draw.has(dm.ax)) continue; if ((dm.hangTip || dm.withAxis) && recipe.fx && pierced(dm)) continue; emitDome(geo, dm.thin && growD > 1.01 ? { ...dm, r: dm.r * growD } : dm, dm.underside ? clamp(d + (((dm.key >>> 7) % 997) / 997 - 0.5) * 1.2 * d * (1 - d), 0, 1) : d, leaf); }          /* (FLORA FANTASY 2: a cap with an underside of its own takes its own steps, so the few big caps of a plant do not all change at once) */ geo.bend = null; geo.part('foliage'); }
   if (F.crystals.length) { const keepC = lerp(recipe.floor?.crystals ?? 0.4, 1, smooth(0, 0.6, d)), growC = Math.min(1.3, Math.pow(keepC, -0.2));          // (FLORA FANTASY 2: fewer crystals as the detail drops, those kept a little bigger, the old big ones kept longest)
     for (const c of F.crystals) { if (c.order * (1.15 - 0.3 * c.age) >= keepC || (c.ax && !draw.has(c.ax))) continue; emitCrystal(geo, growC > 1.01 ? { ...c, l: c.l * growC, w: c.w * growC } : c, d); } geo.bend = null; geo.part('foliage'); }
   for (const v of F.vessels) emitVessel(geo, v, d, leaf);          // (FLORA FANTASY 2: every vessel at every tier: few, big, and each the plant's reason)
