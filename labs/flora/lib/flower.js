@@ -32,7 +32,7 @@
 //            the head hangs over), flat }
 // Every petal bends along its length (its profile) and the broad ones are cupped across; a head has a bud, an open and a
 // faded form (stage 0..2), and behind it sepals or bracts, so its back reads as a flower too.
-import { HEADS2 } from './cells.js?v=28';
+import { HEADS2, HEADS3 } from './cells.js?v=28';
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -48,7 +48,8 @@ const PIC2 = { ruffle: [0, 0], spoon: [1, 0], lip: [2, 0], cupTop: [3, 0], roseT
 const picRect = (uv, name) => { const two = PIC2[name], rect = two ? uv.petals2 : uv.petals, [i, j] = two || PIC[name] || PIC.round, nx = two ? 4 : 3, w = (rect[2] - rect[0]) / nx, h = (rect[3] - rect[1]) / 2, m = 0.05; return [rect[0] + (i + m) * w, rect[1] + (j + m) * h, rect[0] + (i + 1 - m) * w, rect[1] + (j + 1 - m) * h]; };
 // whole heads from the side, seven columns to the 'heads' cell: [column, top, bottom] (shares of the cell's height)
 const HEADS = { thistle: [0, 0, 1], lupine: [1, 0, 1], brush: [2, 0, 1], bells: [3, 0, 1], umbel: [4, 0, 0.5], bell: [4, 0.5, 1], ball: [5, 0, 0.5], tuft: [6, 0, 0.5], bulb: [6, 0.5, 1] };
-const headRect = (uv, name) => { if (HEADS2[name]) { const [a, b, c, e] = HEADS2[name], r = uv.heads2; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA NEW 1: the second sheet of heads, `heads2`)
+const headRect = (uv, name) => { if (HEADS3[name]) { const [a, b, c, e] = HEADS3[name], r = uv.heads3; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA SHRUBS: the third sheet, `heads3`)
+  if (HEADS2[name]) { const [a, b, c, e] = HEADS2[name], r = uv.heads2; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA NEW 1: the second sheet of heads, `heads2`)
   const [i, t0, t1] = HEADS[name] || HEADS.ball, r = uv.heads, w = (r[2] - r[0]) / 7; return [r[0] + (i + 0.02) * w, lerp(r[1], r[3], t0 + 0.012), r[0] + (i + 0.98) * w, lerp(r[1], r[3], t1 - 0.012)]; };
 export const FLOWER_CELLS = ['petals', 'petals2', 'heads', 'head', 'bloom', 'blossom', 'corymb', 'heads2'];
 // A head is MODELLED (petal by petal) only when it is big on its plant and the detail is high (the Gaming tier, close);
@@ -88,7 +89,7 @@ const GROUPS = {
 // the setting changes the flower's shape or colour.
 const PICS = ['ray', 'round', 'notch', 'point', 'ruffle', 'spoon', 'lip', 'tepal', 'inner'];
 const TOPS = ['bloom', 'head', 'cupTop', 'roseTop', 'pompomTop', 'columbineTop'];
-const HEADPICS = ['thistle', 'lupine', 'brush', 'bells', 'umbel', 'bell', 'ball', 'tuft', 'raceme', 'cattail', 'clock'];
+const HEADPICS = ['thistle', 'lupine', 'brush', 'bells', 'umbel', 'bell', 'ball', 'tuft', 'raceme', 'cattail', 'clock', 'thyrse', 'mophead', 'truss', 'heathSpike'];
 const G = { quality: 'gaming' }, N = { quality: 'normal' };
 export const FLOWER_SETTINGS = [
   // the head's shape and size
@@ -200,7 +201,7 @@ export const FLOWER_SETTINGS = [
   ['carry.open', [0.35, -0.75], 'x', null, null, 'How far ahead in the season a spike\'s bottom head is, and behind its top one.', ['bluebell', [0, 0], G]],
   // heads drawn as crossed cards of a whole-head picture (small and busy heads)
   ['card', null, 'x', null, null, 'Draw the head as crossed cards of a picture of the whole head from the side, at every tier: { pic, n, w, h, foot, top, bulb, greenBud }.', ['daisy', { pic: 'ball', n: 3, w: 1, h: 1 }, G]],
-  ['card.pic', null, 'p', HEADPICS, null, 'The whole-head picture: thistle, lupine, brush, bells, umbel, bell, ball, tuft, raceme, cattail, clock.', ['lupine', 'brush', G]],
+  ['card.pic', null, 'p', HEADPICS, null, 'The whole-head picture: thistle, lupine, brush, bells, umbel, bell, ball, tuft, raceme, cattail, clock, thyrse (a lilac\'s cone), mophead (a hydrangea\'s dome), truss (a rhododendron\'s), heathSpike (heather).', ['lupine', 'brush', G]],
   ['card.n', 3, 'i', 1, 6, 'Number of cards crossed through the head.', ['lupine', 6, G]],
   ['card.w', 1, 'n', 0.1, 6, 'The cards\' width, in head sizes.', ['lupine', 2, G]],
   ['card.h', 1, 'n', 0.1, 15, 'The cards\' height, in head sizes.', ['lupine', 5, G]],
@@ -648,4 +649,19 @@ export const FLOWERS = {
   dogwood: { label: 'Flowering dogwood', shape: 'cup', size: 0.09, petals: 4, petal: 'notch', centre: { kind: 'stamens', size: 0.22 }, colours: { tip: '#f6f4ec', base: '#dcdcc4', streak: '#c8c8a8', centre: '#7a8a2a', centre2: '#a8b048', back: '#6a8a3a' }, carry: { how: 'single', nod: 0 } },
   dogwoodPink: { label: 'Pink dogwood', shape: 'cup', size: 0.09, petals: 4, petal: 'notch', centre: { kind: 'stamens', size: 0.22 }, colours: { tip: '#ec9ab8', base: '#c85a86', streak: '#b04a74', centre: '#7a8a2a', centre2: '#a8b048', back: '#6a8a3a' }, carry: { how: 'single', nod: 0 } },
   jacaranda: { label: 'Jacaranda', shape: 'trumpet', size: 0.04, deep: 1.3, petals: 5, centre: { kind: 'none' }, colours: { tip: '#a898ea', base: '#7c68cc', streak: '#6a56b4', centre2: '#5a4a3a', back: '#5a6a3a' }, carry: { how: 'cluster', n: 12 } },
+  // (FLORA SHRUBS) the shrubs' flowers. Heads big enough to read one by one are crossed cards of a whole head from the side
+  // (the `heads` sheet's pictures, tinted): a lilac's upright cone of tiny florets, a lavender's slim spike, a hydrangea's
+  // and a rhododendron's round head; the rest are drawn by the cardful (each recipe names its blossom picture)
+  lilac: { label: 'Lilac', shape: 'cup', size: 0.17, card: { pic: 'thyrse', n: 3, w: 1.05, h: 1.75, foot: 0.05 }, colours: { tip: '#b89ad8', base: '#8a62b8', back: '#4c6a30', faded: '#7a6248' }, carry: { how: 'single', nod: 0.12 } },
+  lilacWhite: { label: 'White lilac', shape: 'cup', size: 0.17, card: { pic: 'thyrse', n: 3, w: 1.05, h: 1.75, foot: 0.05 }, colours: { tip: '#f4f2ea', base: '#d8d8c4', back: '#5a7a3a', faded: '#8a7a5a' }, carry: { how: 'single', nod: 0.12 } },
+  hydrangea: { label: 'Hydrangea', shape: 'cup', size: 0.2, card: { pic: 'mophead', n: 3, w: 1, h: 0.9, foot: 0.08, top: { pic: 'corymb', w: 0.92, at: 0.55, dome: 0.55 } }, fade: { brown: 0.9, shrink: 0.95, drop: 9 }, colours: { tip: '#8aa2e4', base: '#5a6cc0', back: '#5a7a3a', faded: '#b49c78' }, carry: { how: 'single', nod: 0.15 } },          // (fading to papery tan and staying on the bush, as the real heads do)
+  hydrangeaPink: { label: 'Hydrangea (pink)', shape: 'cup', size: 0.2, card: { pic: 'mophead', n: 3, w: 1, h: 0.9, foot: 0.08, top: { pic: 'corymb', w: 0.92, at: 0.55, dome: 0.55 } }, fade: { brown: 0.9, shrink: 0.95, drop: 9 }, colours: { tip: '#ec9ec4', base: '#c8648e', back: '#5a7a3a', faded: '#b49c78' }, carry: { how: 'single', nod: 0.15 } },
+  rhododendron: { label: 'Rhododendron', shape: 'cup', size: 0.19, card: { pic: 'truss', n: 3, w: 1.1, h: 0.95, foot: 0.12, top: { pic: 'blossom', w: 0.95, at: 0.5, dome: 0.5 } }, colours: { tip: '#e0609e', base: '#a8306e', back: '#4a6a30', faded: '#6a4a3a' }, carry: { how: 'single', nod: 0.05 } },
+  lavender: { label: 'Lavender', shape: 'cup', size: 0.02, card: { pic: 'lupine', n: 2, w: 1.0, h: 4.0, foot: 0.02 }, colours: { tip: '#8a6ac8', base: '#5e4aa0', back: '#6a7a5a', faded: '#7a6a5a' }, carry: { how: 'single', nod: 0.04 } },
+  heather: { label: 'Heather', shape: 'bell', size: 0.02, card: { pic: 'heathSpike', n: 2, w: 1.0, h: 4.0, foot: 0.02 }, colours: { tip: '#d47ac0', base: '#a04a94', streak: '#8a3a80', centre2: '#6a2a5a', back: '#4a5a32', faded: '#7a4a3a' }, carry: { how: 'single', nod: 0.08 } },
+  gorse: { label: 'Gorse', shape: 'cup', size: 0.018, petals: 5, petal: 'round', centre: { kind: 'none' }, colours: { tip: '#f6d424', base: '#e0aa10', streak: '#c88a08', centre2: '#3a3a1e', back: '#4a5a2a' }, carry: { how: 'cluster', n: 6 } },
+  holly: { label: 'Holly', shape: 'cup', size: 0.007, petals: 4, petal: 'round', centre: { kind: 'none' }, colours: { tip: '#f4f2e8', base: '#dcdcc8', streak: '#c8c8b0', centre2: '#5a6a3a', back: '#3a5a2a' }, carry: { how: 'cluster', n: 6 } },
+  blueberry: { label: 'Blueberry', shape: 'bell', size: 0.009, deep: 1.3, petals: 5, colours: { tip: '#f6f2ea', base: '#e8d8d0', streak: '#d0b0b0', centre2: '#c8d0a0', back: '#5a7a40' }, carry: { how: 'cluster', n: 8 } },
+  elderberry: { label: 'Elderberry', shape: 'ring', size: 0.006, petals: 5, colours: { tip: '#f4f0dc', base: '#e2dcbc', centre: '#d8c880', centre2: '#e8dca0', back: '#5a7a3a' }, carry: { how: 'cluster', n: 40 } },
+  manzanita: { label: 'Manzanita', shape: 'bell', size: 0.007, deep: 1.2, petals: 5, colours: { tip: '#f6dcdc', base: '#e4a8b4', streak: '#c87a8a', centre2: '#8a4a4a', back: '#6a4a3a' }, carry: { how: 'cluster', n: 8 } },
 };
