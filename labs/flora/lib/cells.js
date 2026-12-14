@@ -122,6 +122,8 @@ export const CELLS = {
   holly:     { w: 256, h: 256, anchor: 'c', what: 'Holly: glossy oval leaves with wavy edges set with sharp spines, crowded in a clump' },
   box:       { w: 256, h: 256, anchor: 'c', what: 'Boxwood: a tight carpet of tiny round glossy leaves, no sky between (a clipped surface)' },
   heads3:    { w: 384, h: 256, anchor: 'b', what: 'More whole heads from the side, for crossed cards: a lilac\'s cone of tiny four-petal florets; a hydrangea\'s dome of four-petal florets (top) over a rhododendron\'s round truss of trumpets (bottom); a heather\'s spike of tiny bells up a leafy shoot' },
+  // (FLORA SHRUBS FIX: at the end again)
+  lavSpikes: { w: 256, h: 256, anchor: 'b', what: 'Lavender in flower: a sheaf of thin upright stalks from the bottom middle, each ending in a slim spike of small florets in rings, the rings apart low on the spike (blossom, in the flower\'s colours, the stalks in the third)' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
