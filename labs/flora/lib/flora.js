@@ -195,6 +195,9 @@ void main() {
           }
         #endif
         float bl = length(bSlope); if (bl > 2.5) bSlope *= 2.5 / bl;
+        // (a surface tilted every which way catches less light on the whole than a flat one: given back here, so a trunk
+        // at ten metres is as bright as before, within a few per cent; measured, rigs/flora-bark/c10.py)
+        bShade *= 1.0 + 0.18 * min(dot(bSlope, bSlope), 1.5);
       #endif
     #endif
     t.a = 1.0; t.b = 0.0;
