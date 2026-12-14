@@ -15,14 +15,14 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=42';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=42';
-import { mipChain } from './mips.js?v=42';
-import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=42';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=42';
-import { onSupport } from './support.js?v=42';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=42';
-import { fxShaders, fxNumbers, Visitors } from './fantasy.js?v=42';
+import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL } from './cells.js?v=43';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=43';
+import { mipChain } from './mips.js?v=43';
+import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=43';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=43';
+import { onSupport } from './support.js?v=43';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=43';
+import { fxShaders, fxNumbers, Visitors } from './fantasy.js?v=43';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -126,7 +126,12 @@ void main() {
 }`;
 
 const FRAG = /* glsl */`
+#ifndef FLORA_BARK_DEPTH
+  #define FLORA_BARK_DEPTH 0
+#endif
 uniform sampler2D uAtlas; uniform sampler2D uBark;
+uniform vec4 uBarkK;        // BARK DEPTH (FLORA BARK): how much the furrows darken, how deep the relief, (spare), (spare)
+uniform float uBarkFull[${BARK_SLOTS}];          // (each strip's size round a stem, in metres, from which it shows its full relief: a twig is smooth)
 #ifdef FLORA_PAGE2
   uniform sampler2D uAtlas2;          // (the atlas's second page: a card whose corners have u from 1 to 2 is on it; FLORA GROUND)
 #endif
@@ -140,15 +145,59 @@ varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying v
 void main() {
   float bark = step(0.75, vData.w), fade = uMore.y * (1.0 - step(0.25, vData.w));
   vec4 t;
+  #if FLORA_BARK_DEPTH > 0
+    float bShade = 1.0, bSun = 1.0; vec3 bSlope = vec3(0.0);
+  #endif
   if (bark > 0.5) {          // the bark strip: repeats round the trunk and along it
     float strip = floor(vUv.x / 16.0); vec2 q = vec2(vUv.x - strip * 16.0, vUv.y);
     vec2 uvb = vec2((strip + 0.03 + 0.94 * fract(q.x)) / ${BARK_SLOTS}.0, q.y);
     #if __VERSION__ >= 300
-      t = textureGrad(uBark, uvb, dFdx(vec2(q.x / ${BARK_SLOTS}.0, q.y)), dFdy(vec2(q.x / ${BARK_SLOTS}.0, q.y)));
+      vec2 bgx = dFdx(vec2(q.x / ${BARK_SLOTS}.0, q.y)), bgy = dFdy(vec2(q.x / ${BARK_SLOTS}.0, q.y));
+      t = textureGrad(uBark, uvb, bgx, bgy);
     #else
       t = texture2D(uBark, uvb);
     #endif
-    t.a = 1.0;
+    #if FLORA_BARK_DEPTH > 0
+      // BARK DEPTH (FLORA BARK): blue is the bark's height, alpha how open it is (0.5 on the whole). How big a strip is
+      // here, in metres round the stem, from how fast the texture runs against the surface (no vertex value needed);
+      // below the strip's own full size the relief fades, so a twig is smooth.
+      vec3 bpx = dFdx(vW), bpy = dFdy(vW), bN = normalize(vN), br1 = cross(bpy, bN), br2 = cross(bN, bpx);
+      float bdet = dot(bpx, br1); bdet = abs(bdet) < 1e-12 ? 1e-12 : bdet;
+      vec2 bqx = dFdx(q), bqy = dFdy(q);
+      vec3 gU = (bqx.x * br1 + bqy.x * br2) / bdet, gV = (bqx.y * br1 + bqy.y * br2) / bdet;          // (how fast q.x and q.y change along the bark, a metre)
+      float mPer = 1.0 / max(length(gU), 1e-4), full = 0.3;
+      for (int i = 0; i < ${BARK_SLOTS}; i++) if (float(i) == strip) full = uBarkFull[i];
+      float thin = smoothstep(0.3 * full, full, mPer);
+      bShade = 1.0 + uBarkK.x * (2.0 * t.a - 1.0) * thin;          // (the furrows darker, the ridges a little lighter: on the whole as before)
+      #if FLORA_BARK_DEPTH >= 2 && __VERSION__ >= 300
+        // the slope of the height, from two more reads a step across and a step along (the step: this pixel's own
+        // footprint, at least a texel, toward the middle of the strip so it never reads past its edge)
+        float ex = max(1.0 / ${BARK.w}.0, max(abs(bgx.x), abs(bgy.x))) * (fract(q.x) > 0.5 ? -1.0 : 1.0), ey = max(1.0 / ${BARK.h}.0, max(abs(bgx.y), abs(bgy.y)));
+        float hx = textureGrad(uBark, uvb + vec2(ex, 0.0), bgx, bgy).b, hy = textureGrad(uBark, uvb + vec2(0.0, ey), bgx, bgy).b;
+        vec2 dH = vec2((hx - t.b) / ex * (0.94 / ${BARK_SLOTS}.0), (hy - t.b) / ey);          // (per unit of q: a strip across, a sheet along)
+        bSlope = (dH.x * gU + dH.y * gV) * (uBarkK.y * mPer * thin);
+        #if FLORA_BARK_DEPTH >= 3
+          // GAMING, close up only (faded out by the time a texel is two screen pixels): the furrows shade themselves (four
+          // reads stepping toward the sun over the height; TreeGen's bark shader walks toward its key light the same way,
+          // MIT, rigs/treegen-trial/ptt/src/bark-shader.js)
+          float fp = max(length(bgx * vec2(${BARK.w}.0, ${BARK.h}.0)), length(bgy * vec2(${BARK.w}.0, ${BARK.h}.0))), close = (1.0 - smoothstep(0.6, 2.0, fp)) * thin;
+          if (close > 0.0) {
+            vec3 L = normalize(uSunDir), Lp = L - bN * dot(L, bN); float lp = length(Lp), up = dot(L, bN);
+            if (up > 0.0 && lp > 0.001) {
+              vec2 dq = vec2(dot(Lp, gU), dot(Lp, gV)) / lp; float tanE = up / lp, dm = uBarkK.y * mPer, blocked = 0.0;
+              for (int i = 1; i <= 4; i++) {
+                float sM = float(i * i) * 0.0065 * mPer; vec2 qs = q + dq * sM;
+                float hs = textureGrad(uBark, vec2((strip + 0.03 + 0.94 * fract(qs.x)) / ${BARK_SLOTS}.0, qs.y), bgx, bgy).b;
+                blocked = max(blocked, ((hs - t.b) * dm - sM * tanE) / (dm * 0.12));
+              }
+              bSun = 1.0 - 0.8 * close * smoothstep(0.0, 1.0, blocked);
+            }
+          }
+        #endif
+        float bl = length(bSlope); if (bl > 2.5) bSlope *= 2.5 / bl;
+      #endif
+    #endif
+    t.a = 1.0; t.b = 0.0;
   } else {
     #ifdef FLORA_PAGE2
       // (a card is all on one page, so a triangle never mixes the two; the slopes are taken once, outside the choice)
@@ -182,14 +231,23 @@ void main() {
   }
   vec3 Nc = normalize(vN);
   vec3 N = normalize(mix(fn, Nc, uLessons.x * (1.0 - uFlat)));          // (the low-poly style: every face lit flat, by its own facing)
+  #if FLORA_BARK_DEPTH >= 2
+    if (bark > 0.5) N = normalize(N - bSlope * (1.0 - uFlat));          // (the bark's own relief tilts the light)
+  #endif
   float ndl = dot(N, uSunDir);
   float ao = mix(1.0, vData.x, uLessons.y);
   float diff = clamp((ndl + 0.3) / 1.3, 0.0, 1.0);
   diff *= mix(1.0, smoothstep(-0.75, 0.25, dot(Nc, uSunDir)), uMore.x);          // the far side of the crown is in the crown's own shade
+  #if FLORA_BARK_DEPTH >= 3
+    diff *= mix(1.0, bSun, bark);          // (a furrow in its own shadow)
+  #endif
   vec4 vary = vVary * uLessons.w;
   vec3 leafCol = mix(vA, vB, clamp(t.g + vary.y, 0.0, 1.0)) * (t.r * 1.55 + 0.14);
   leafCol = mix(leafCol, vC * (t.r * 1.4 + 0.2), smoothstep(0.3, 0.7, t.b));
   vec3 barkCol = mix(vA, vB, t.g) * (t.r * 1.25 + 0.22);
+  #if FLORA_BARK_DEPTH > 0
+    barkCol *= bShade;
+  #endif
   vec3 alb = mix(leafCol, barkCol, bark) * mix(0.5, 1.0, ao) * (1.0 + vary.x) * mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);
   float root = vData.z * (1.0 - bark);
   float low = 1.0 - clamp(vH.x / 0.22, 0.0, 1.0);
@@ -354,7 +412,7 @@ const _M = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _P = new THREE.Vect
 const toRGB = (c) => (Array.isArray(c) ? c : [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
 
 export class Flora {
-  constructor({ style = 'real', plants = null, scale = 1, coverage = true, anisotropy = 4, recipes = null, renderer = null } = {}) {
+  constructor({ style = 'real', plants = null, scale = 1, coverage = true, anisotropy = 4, recipes = null, renderer = null, barkDepth = 2 } = {}) {
     this.style = style; this.renderer = renderer; this.recipes = { ...RECIPE, ...(recipes || {}) };
     const ids = plants || Object.keys(this.recipes), names = new Set();
     for (const id of ids) for (const c of cellsOf(this.recipeOf(id))) names.add(c);
@@ -371,7 +429,8 @@ export class Flora {
       this.atlas2 = dataTexture(this.atlasChain2, anisotropy, false); this.atlasCells = this.atlasCells.concat(art2.cells.map((c) => ({ ...c, page: 1 })));
     }
     this.pages = this.atlas2 ? 2 : 1;
-    const bark = paintBark(style); this.barkChain = mipChain(bark.rgba, bark.width, bark.height, [], { keep: false });
+    this.barkDepth = Math.max(0, Math.min(3, Math.round(barkDepth))); this._anis = anisotropy;
+    const bark = paintBark(style, { before: !this.barkDepth }); this.barkChain = mipChain(bark.rgba, bark.width, bark.height, [], { keep: false, plain: true });
     this.bark = dataTexture(this.barkChain, anisotropy, true);
     this.times = { paint: t1 - t0, mips: t2 - t1, bark: performance.now() - t2 };
     this.uniforms = {
@@ -379,11 +438,11 @@ export class Flora {
       windTime: { value: 0 }, windAmp: { value: WIND_WAVES.amp }, windFreq: { value: WIND_WAVES.freq }, windSpeed: { value: WIND_WAVES.speed }, windShift: { value: new THREE.Vector2() },
       uSunDir: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.95, 0.86).multiplyScalar(0.98) },
       uSkyCol: { value: new THREE.Color(0.36, 0.43, 0.55) }, uGroundCol: { value: new THREE.Color(0.2, 0.18, 0.13) }, uSoil: { value: new THREE.Color(0.1, 0.085, 0.055) },
-      uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 1 }, uTurn: { value: 0.9 }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
+      uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 1 }, uBarkK: { value: new THREE.Vector4(0.4, 0.1, 0, 0) }, uBarkFull: { value: BARKS.map((b) => BARK_FULL[b] ?? 0.3).concat(new Array(BARK_SLOTS - BARKS.length).fill(0.3)) }, uTurn: { value: 0.9 }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
     this.coverage = coverage;
-    this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, fog: true, defines: { ...(coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}) } });
+    this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, fog: true, defines: { ...(coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), FLORA_BARK_DEPTH: this.barkDepth } });
     this.material.alphaToCoverage = !!coverage; this.material.extensions = { derivatives: true };
     this.fxUniforms = { uVis: { value: Array.from({ length: VIS_SLOTS }, () => new THREE.Vector4(1e6, 0, 1e6, -1)) }, uVisN: { value: 0 }, uNight: { value: 0 } }; this._fxMats = new Map(); this._visitors = null;          // (FLORA FANTASY 1: made only when a plant asks)
     this.shadowUniforms = { uDark: { value: 0.5 }, uTint: { value: new THREE.Color(0.03, 0.035, 0.05) } };
@@ -520,7 +579,7 @@ export class Flora {
   // the stand-in's two pictures for a plant's geometry: its colour unlit and its normals, from 8 x 8 directions
   _imposter(g) {
     const r = this.renderer; if (!r) throw new Error('Flora: give the renderer (new Flora({ renderer })) before asking for a stand: the stand-ins are drawn with it');
-    if (!this._bake) this._bake = [1, 2].map((mode) => { const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { FLORA_COVERAGE: 1, FLORA_BAKE: mode, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}) } }); m.alphaToCoverage = true; m.extensions = { derivatives: true }; return m; });
+    if (!this._bake) this._bake = [1, 2].map((mode) => { const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { FLORA_COVERAGE: 1, FLORA_BAKE: mode, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), FLORA_BARK_DEPTH: Math.min(1, this.barkDepth) } }); m.alphaToCoverage = true; m.extensions = { derivatives: true }; return m; });
     const P = g.userData.plant, G = 8, C = 96, size = G * C, R = Math.hypot(P.radius, P.height / 2) * 1.03, cy = P.height / 2;
     const mk = () => new THREE.WebGLRenderTarget(size, size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
     const bake = g.userData.fx ? [1, 2].map((mode) => this._fxMaterial(g.userData.fx.recipe, mode)) : this._bake;
@@ -575,12 +634,27 @@ export class Flora {
     const N = fxNumbers(recipe), V4 = (a) => ({ value: new THREE.Vector4(...a) });
     const two = fxTwo(recipe) ? { FX_TWO: 1 } : {}, tuck = recipe.fx && recipe.fx.visit && recipe.fx.visit.how === 'tuck' ? { FX_TUCK: 1 } : {};          // (FLORA FANTASY 2: their lines only in the materials of the recipes that ask)
     const m = new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...this.fxUniforms, uFxA: V4(N.A), uFxB: V4(N.B), uFxC: V4(N.C), uFxD: V4(N.D), uFxE: V4(N.E), uFxG: V4(N.G), uFxH: V4(N.H), ...(two.FX_TWO ? { uFxK: V4(N.K), uFxL: V4(N.L) } : {}) }, ...this._fxGLSL, side: THREE.DoubleSide, fog: !bake,
-      defines: bake ? { FLORA_COVERAGE: 1, FLORA_BAKE: bake, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...two, ...tuck } : { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...two, ...tuck } });
+      defines: bake ? { FLORA_COVERAGE: 1, FLORA_BAKE: bake, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...two, ...tuck, FLORA_BARK_DEPTH: Math.min(1, this.barkDepth) } : { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...two, ...tuck, FLORA_BARK_DEPTH: this.barkDepth } });
     m.alphaToCoverage = bake ? true : !!this.coverage; m.extensions = { derivatives: true };
     this._fxMats.set(key, m); return m;
   }
   // how strongly the glowing parts glow (a recipe's `glow`, a flower's `glow`): 1 as set, 0 none (a game may raise it at night)
   setGlow(k) { this.uniforms.uGlow.value = k; }
+  // BARK DEPTH (FLORA BARK), by the labs' quality tiers: 1 (Potato) the furrows shaded only, free; 2 (Normal) and the light
+  // tilted by the bark's own relief, two more reads of the bark a bark pixel; 3 (Gaming) the same and, close up, the
+  // furrows shading themselves. 0: the bark exactly as it was before FLORA BARK (its old painting, flat), for a lab to
+  // show old against new. Changing to or from 0 paints the bark again; any change rebuilds the plant shaders once.
+  setBarkDepth(n) {
+    n = Math.max(0, Math.min(3, Math.round(+n || 0))); if (n === this.barkDepth) return;
+    if (!n !== !this.barkDepth) {
+      const bark = paintBark(this.style, { before: !n }); this.barkChain = mipChain(bark.rgba, bark.width, bark.height, [], { keep: false, plain: true });
+      const old = this.bark; this.bark = dataTexture(this.barkChain, this._anis, true); this.uniforms.uBark.value = this.bark; old.dispose();
+    }
+    this.barkDepth = n;
+    const mats = [this.material, ...this._fxMats.values()];
+    for (const m of mats) { m.defines.FLORA_BARK_DEPTH = m.defines.FLORA_BAKE ? Math.min(1, n) : n; m.needsUpdate = true; }
+    for (const m of this._bake || []) { m.defines.FLORA_BARK_DEPTH = Math.min(1, n); m.needsUpdate = true; }
+  }
   // bytes of texture on the graphics card (every level of both pictures)
   // (atlas: both pages; size: the first page's, size2: the second's or null)
   memory() { const sum = (chain) => (chain ? chain.reduce((n, l) => n + l.width * l.height * 4, 0) : 0), atlas = sum(this.atlasChain) + sum(this.atlasChain2); return { atlas, bark: sum(this.barkChain), total: atlas + sum(this.barkChain), size: [this.layout.width, this.layout.height], size2: this.layout.next ? [this.layout.next.width, this.layout.next.height] : null, pages: this.pages }; }

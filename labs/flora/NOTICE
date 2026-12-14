@@ -29,3 +29,13 @@ The Golden Line
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+TreeGen Studio (ThreeJSTreeGen)
+  https://github.com/SamG-Coder/ProcThreeTree
+  Ideas only, our own code (no file of it copied): the bark's height and cavity painted into the same picture and the
+  cavity found by comparing a pixel with the mean round it at three distances (lib/paint.js bakeDepth, after its
+  bakeCavities); the oak's furrows as a cell network warped along the grain (lib/paint.js, after its bark painter and
+  noise); the close-up furrows shading themselves by stepping toward the sun over the height (lib/flora.js, after its
+  bark shader); a willow's hanging shoots and a leaf's wind phase set by where it stands (lib/grow.js, lib/wind.js).
+
+  MIT License, Copyright (c) 2026 SamG-Coder and contributors (the same terms as above).

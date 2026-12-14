@@ -14,16 +14,16 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?pool=8 (a water plant's pool that wide, for a patch of them)  ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=42';
-import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=42';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=42';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=42';
-import { coverage } from './lib/mips.js?v=42';
+import { Flora } from './lib/flora.js?v=43';
+import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=43';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=43';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=43';
+import { coverage } from './lib/mips.js?v=43';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
-import { WIND_START } from './lib/wind.js?v=42';
-import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=42';
-import { woodOf } from './lib/grow.js?v=42';
+import { WIND_START } from './lib/wind.js?v=43';
+import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=43';
+import { woodOf } from './lib/grow.js?v=43';
 import { standOf, disposeStand } from './stands.js?v=1';
 
 const Q = new URLSearchParams(location.search);
@@ -50,7 +50,9 @@ const S = {
   on: Q.get('on') || '',          // (FLORA VINES: what a vine grows on, ?on=wall|planks|post|tree|wires|fence|strings|pergola|hang|heap; none: its first)
   night: Q.get('night') === '1' ? 1 : 0, glow: Q.get('glow') != null ? +Q.get('glow') : 1,
   crownNormals: 1, innerDark: 1, lightThrough: 1, tintPerCopy: 1, selfShade: 1, edgeFade: 1, turnCards: Q.get('turncards') === '0' ? 0 : 1, groundShadow: Q.get('key') === '1' ? 0 : 1,
+  barkDepth: Q.get('barkdepth') === '0' ? 0 : 1,          // (FLORA BARK: off, the bark as it was before; on, with its depth at the level the Quality pick asks; ?barklevel=1|2|3 a level whatever the quality)
 };
+const BARK_AT = { map: 1, potato: 1, normal: 2, gaming: 3 }, barkLevel = () => (!S.barkDepth ? 0 : +Q.get('barklevel') || BARK_AT[S.quality] || 2);
 for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'selfShade', 'edgeFade', 'groundShadow']) if (Q.get(k) != null) S[k] = +Q.get(k);
 
 // ---- three.js: the renderer, the sky, the ground ----
@@ -92,7 +94,7 @@ paddy.position.y = 0.006; paddy.renderOrder = -4; paddy.visible = false; scene.a
 let flora = null, plant = null, info = null;
 function makeFlora() {
   if (flora) { if (plant) { scene.remove(plant); flora.dispose(plant); plant = null; } flora.atlas.dispose(); if (flora.atlas2) flora.atlas2.dispose(); flora.bark.dispose(); flora.material.dispose(); }
-  flora = new Flora({ style: S.style, scale: phone ? 0.5 : 1, coverage: true, renderer });
+  flora = new Flora({ style: S.style, scale: phone ? 0.5 : 1, coverage: true, renderer, barkDepth: barkLevel() });
   applyLight();
 }
 function applyLight() {
@@ -111,6 +113,7 @@ function applyLight() {
   flora.setSky(S.night ? new THREE.Color(0.025, 0.035, 0.06) : new THREE.Color(0.36, 0.43, 0.55), S.night ? new THREE.Color(0.01, 0.01, 0.012) : new THREE.Color(0.2, 0.18, 0.13), paintedNow ? flora.groundColour(U.cA.value, U.cB.value) : new THREE.Color(GROUND).multiplyScalar(S.night ? 0.08 : 1));
   for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'tintPerCopy', 'selfShade', 'edgeFade', 'turnCards', 'groundShadow']) flora.lessons[k] = S[k];
   flora.lessons.tintPerCopy = S.tintPerCopy * S.vary;          // (the copies in a meadow or forest differ by the same amount)
+  flora.setBarkDepth(barkLevel());
   flora.setWind(Math.cos(S.windTo * Math.PI / 180), Math.sin(S.windTo * Math.PI / 180), S.wind, S.gusts);
 }
 // ---- the flower socket: the showing plant with the Flowers window's flower in it ----
@@ -316,6 +319,7 @@ const WIN = {
     ['lightThrough', 'Light through the leaves', 'toggle', null, null, 'On: looking toward the sun, the outer leaves glow yellow-green with the light coming through them. Off: leaves are solid.'],
     ['turnCards', 'Turn edge cards to face you', 'toggle', null, null, 'On: a leaf card at the rim of a crown, which you would see edge-on as a dark streak, swings about its middle to face you, so the outline is made of leaves. Off: the streaks.'],
     ['edgeFade', 'Fade cards seen edge-on', 'toggle', null, null, 'On: a leaf card turned edge-on to you fades away instead of showing as a thin line (what gives flat cards away). Off: you see the lines.'],
+    ['barkDepth', 'Bark depth', 'toggle', null, null, 'On: the bark has depth. Its furrows and cracks are darker where little light gets in, and the light falls across its ridges, plates and strings as on real bark (painted from the shapes of the real trees). How much depends on the Quality above: Potato and Map shade the furrows only; Normal also lights the ridges; Gaming also lets the furrows shade themselves close up. A twig stays smooth. Off: the bark as it was before, flat paint on a tube, to compare.'],
     ['sunHeight', 'Sun height', 4, 88, 0.5, 'How high the sun stands. Low: long shadows, warm light.', deg],
     ['sunTurn', 'Sun direction', 0, 360, 1, 'Where the sun stands round the compass. Put it behind the plant to see the light come through the leaves.', deg],
     ['grid', 'Metre squares', 'toggle', null, null, 'Faint lines on the ground a metre apart, to judge a plant\'s size.'],
@@ -457,6 +461,7 @@ function changed(k) {
   if (['dust', 'copyDust', 'dustSpread', 'flower2Share', 'flower2', 'leafShare', 'leafTint', 'leafAmount'].includes(k)) { growNow(); return; }
   if (k === 'night' || k === 'glow') { applyLight(); return; }
   if (k === 'visitor' || k === 'visitNear') return;          // (taken up next frame)
+  if (k === 'quality') flora.setBarkDepth(barkLevel());
   if (['plant', 'growth', 'seed', 'quality', 'budget', 'season', 'harvest', 'flower', 'flowerShare', 'bloom', 'flowerHue', 'flowerSeed', 'vary'].includes(k)) { if (k === 'vary') applyLight(); growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
   else if (k === 'step') setSolo();
   else applyLight();

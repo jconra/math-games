@@ -5,7 +5,9 @@
 // After `makeCoverageTexture` in The Golden Line (MIT, (c) 2026 Prasenjit (StarKnightt)): see ../NOTICE.
 //   mipChain(rgba, width, height, cells, { cutoff }) -> [{ data, width, height }, ...] from full size down to 1 x 1
 //   cells: [{ x, y, w, h }] in full-size pixels;  coverage(level, cell, cutoff) -> share of the cell that is solid
-export function mipChain(rgba, width, height, cells, { cutoff = 0.5, maxScale = 3.2, keep = true } = {}) {
+// plain: true averages all four numbers alike (a picture whose alpha is not see-through, as the bark's, where alpha is how
+// open the bark is: FLORA BARK)
+export function mipChain(rgba, width, height, cells, { cutoff = 0.5, maxScale = 3.2, keep = true, plain = false } = {}) {
   const cut = cutoff * 255;
   const chain = [{ data: rgba, width, height }];
   const target = cells.map((c) => coverage(chain[0], c, cutoff, 0));
@@ -16,17 +18,18 @@ export function mipChain(rgba, width, height, cells, { cutoff = 0.5, maxScale = 
       let r = 0, g = 0, b = 0, a = 0, pr = 0, pg = 0, pb = 0;
       for (let k = 0; k < 4; k++) {
         const sx = Math.min(prev.width - 1, x * 2 + (k & 1)), sy = Math.min(prev.height - 1, y * 2 + (k >> 1)), o = (sy * sw + sx) * 4, al = src[o + 3];
+        if (plain) { r += src[o]; g += src[o + 1]; b += src[o + 2]; a += al; continue; }
         r += src[o] * al; g += src[o + 1] * al; b += src[o + 2] * al; a += al; pr += src[o]; pg += src[o + 1]; pb += src[o + 2];
       }
       const o = (y * w + x) * 4;
-      if (a > 0) { out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; } else { out[o] = pr / 4; out[o + 1] = pg / 4; out[o + 2] = pb / 4; }
+      if (plain) { out[o] = r / 4; out[o + 1] = g / 4; out[o + 2] = b / 4; } else if (a > 0) { out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; } else { out[o] = pr / 4; out[o + 1] = pg / 4; out[o + 2] = pb / 4; }
       out[o + 3] = a / 4;
     }
     prev = { data: out, width: w, height: h }; chain.push(prev);
   }
   // colour spread into the clear pixels from the next smaller copy, coarse to fine (no dark or white fringe when a card is
   // drawn smoothed)
-  for (let l = chain.length - 2; l >= 0; l--) {
+  for (let l = chain.length - 2; l >= 0 && !plain; l--) {
     const lv = chain[l], co = chain[l + 1], d = lv.data;
     for (let y = 0; y < lv.height; y++) for (let x = 0; x < lv.width; x++) {
       const o = (y * lv.width + x) * 4;
