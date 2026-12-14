@@ -15,12 +15,12 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=35';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=35';
-import { mipChain } from './mips.js?v=35';
-import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=35';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=35';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=35';
+import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=36';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=36';
+import { mipChain } from './mips.js?v=36';
+import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=36';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=36';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=36';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -301,7 +301,7 @@ class Stand {
     const mk = (g, mat, k) => { g.setAttribute('aVary', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)); const m = new THREE.InstancedMesh(g, mat, count); m.frustumCulled = false; m.count = 0; tinted(m, k); return m; };
     this.imposter = flora._imposter(gN);
     this.whole = mk(gN, flora.material, 0); this.simple = mk(gM, flora.material, 1); this.standIn = mk(new THREE.PlaneGeometry(2, 2), this.imposter.material, 2);
-    this.shadow = opts.shadow === false ? null : flora.shadowOf(gN, count); if (this.shadow) this.shadow.frustumCulled = false;
+    this.shadow = opts.shadow === false || flora.recipeOf(id).shadow === false ? null : flora.shadowOf(gN, count); if (this.shadow) this.shadow.frustumCulled = false;
     this.group = new THREE.Group(); this.group.add(this.whole, this.simple, this.standIn); if (this.shadow) this.group.add(this.shadow);
     this.M = new Float32Array(count * 16); this.V = new Float32Array(count * 3); this.P = new Float32Array(count * 4);
     const r = flora.recipeOf(id); this.recipe = r; const a = new THREE.Color().setRGB(...toRGB(r.leaf.a).map((v) => v / 255), THREE.SRGBColorSpace), b = new THREE.Color().setRGB(...toRGB(r.leaf.b).map((v) => v / 255), THREE.SRGBColorSpace);
@@ -312,7 +312,7 @@ class Stand {
     _M.compose(_P.set(x, y, z), _Q.setFromAxisAngle(_Y, turn), _S.set(size, size, size)); this.M.set(_M.elements, i * 16);
     this.P[i * 4] = x; this.P[i * 4 + 1] = y; this.P[i * 4 + 2] = z; this.P[i * 4 + 3] = size;
     const h = (n) => { const v = Math.sin((tint + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
-    packLook(this.V, i * 3, (h(1) - 0.5) * 0.3, (h(2) - 0.5) * 0.3, (h(3) - 0.5) * 0.6, lookFor(this.recipe, tint, look));          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW; and its own look, FLORA MAKER)
+    const cv = this.recipe.copyVary ?? 1; packLook(this.V, i * 3, (h(1) - 0.5) * 0.3 * cv, (h(2) - 0.5) * 0.3 * cv, (h(3) - 0.5) * 0.6 * cv, lookFor(this.recipe, tint, look));          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW; and its own look, FLORA MAKER)
     if (this.shadow) this.shadow.setMatrixAt(i, _M.compose(_P.set(x, y, z), _ID, _S.set(size, 1, size)));
   }
   placed() { if (this.shadow) this.shadow.instanceMatrix.needsUpdate = true; this._at = null; }
@@ -405,7 +405,7 @@ export class Flora {
   plant(id, opts = {}) {
     const g = this.geometry(id, opts), mesh = new THREE.Mesh(g, this.material);
     mesh.userData.plant = g.userData.plant; mesh.frustumCulled = true;
-    if (opts.shadow !== false) { const s = this.shadowOf(g); if (s) mesh.add(s); }
+    if (opts.shadow !== false && this.recipeOf(id).shadow !== false) { const s = this.shadowOf(g); if (s) mesh.add(s); }          // (and a lone one too: a duckweed patch's shadow card darkened it from above, FLORA JUNGLE FIX)
     return mesh;
   }
   // many copies of one plant in one draw call (and one more for their shadows): place each with .place()
@@ -435,7 +435,7 @@ export class Flora {
     mesh.place = (i, x, y, z, turn = 0, size = 1, tint = Math.random(), look) => {
       mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, turn), S.set(size, size, size)));
       const h = (n) => { const v = Math.sin((tint + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
-      packLook(vary, i * 4, (h(1) - 0.5) * 0.56, (h(2) - 0.5) * 0.44, (h(3) - 0.5) * 0.6, lookFor(rec, tint, look)); vary[i * 4 + 3] = 0;          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW)
+      const cv = rec.copyVary ?? 1; packLook(vary, i * 4, (h(1) - 0.5) * 0.56 * cv, (h(2) - 0.5) * 0.44 * cv, (h(3) - 0.5) * 0.6 * cv, lookFor(rec, tint, look)); vary[i * 4 + 3] = 0;          // (a recipe's `copyVary`: how far its copies differ in shade, 1 as every plant; a skin of duckweed laid as many copies, 0.1, so it is one even green: FLORA JUNGLE FIX)          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW)
       if (sh) sh.setMatrixAt(i, M.compose(P.set(x, y, z), ID, S.set(size, 1, size)));
     };
     mesh.placed = () => { mesh.instanceMatrix.needsUpdate = true; g.attributes.aVary.needsUpdate = true; if (sh) sh.instanceMatrix.needsUpdate = true; };
