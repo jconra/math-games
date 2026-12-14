@@ -18,11 +18,11 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=44';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=44';
-import { skyField } from './light.js?v=44';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=44';
-import { nearest as supNearest, onto as supOnto } from './support.js?v=44';
+import { hash, stream } from './rng.js?v=45';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=45';
+import { skyField } from './light.js?v=45';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=45';
+import { nearest as supNearest, onto as supOnto } from './support.js?v=45';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -330,6 +330,7 @@ function axisNode(sk, A) {
   A.bn = bendNode(pn, at, null, A.pts[0], polyLen(A.pts), k, norm(sub(A.pts[A.pts.length - 1], A.pts[0])), A.phase);
   if (P) A.bn.host = { ax: P, t: at };
   A.bn.foot = A.pts[0]; A.bn.kind = A.tag;
+  if (A.rule.sway != null && !A.rule.hang) A.bn.amp *= A.rule.sway;          // (sway: a stem's own sway this many times what its thickness gives, a weeping willow's long outer limbs, so the curtain rides on limbs that move: FLORA WILLOW 2)
   if (A.rule.hang) {          // (WILLOW: a hanging strand leans by more the further down it (a chain, not a rod: `leanPow`), swings `swing` times as
     // far as a stem of its thickness would, across the way its twig sends it (neighbours on one twig together), and the
     // swing reaches its tip `lag` (radians) after its top)
@@ -1054,10 +1055,25 @@ const neckSegs = (geo, A, segShare) => {
   while (n < m && A.neckBase + A.neckTurn * 0.5 * Math.pow(1 / n, NECK.tail) > NECK.meet) n++;          // (more pieces only where the last would come at the head too far from behind)
   return n;
 };
+// BENT WHERE IT BENDS (FLORA WILLOW 2): a stem drawn in fewer pieces than it was grown in keeps, of its grown points,
+// those where it turns most (the fewest-pieces line nearest the grown one: the least sum of squared distances of the
+// grown points left out from the pieces drawn), not points evenly along it, which cut a long arching limb into a
+// "coat-hanger" of a few straight pieces with sharp corners. A rule's `bendPlace: true`; only the weeping willow's great
+// limbs have it. -> the drawn points' places along the stem (0..1, as pointOn counts), foot and tip always kept
+function bentTs(A, n) {
+  const P = A.pts, m = P.length - 1; if (n >= m || n < 1) return null;
+  const memo = A.bentMemo || (A.bentMemo = new Map()); if (memo.has(n)) return memo.get(n);
+  const err = (a, b) => { const ab = sub(P[b], P[a]), L = dot(ab, ab) || 1; let e = 0; for (let k = a + 1; k < b; k++) { const ap = sub(P[k], P[a]), d = mad(ap, ab, -clamp(dot(ap, ab) / L, 0, 1)); e += dot(d, d); } return e; };
+  const best = [new Float64Array(m + 1).fill(Infinity)], from = [new Int32Array(m + 1).fill(-1)]; best[0][0] = 0;          // (best[j][i]: the least error drawing points 0..i in j pieces, the last ending at i)
+  for (let j = 1; j <= n; j++) { best.push(new Float64Array(m + 1).fill(Infinity)); from.push(new Int32Array(m + 1).fill(-1)); for (let i = j; i <= m; i++) for (let a = j - 1; a < i; a++) { const e = best[j - 1][a] + err(a, i); if (e < best[j][i] - 1e-12) { best[j][i] = e; from[j][i] = a; } } }
+  const ids = [m]; for (let j = n, i = m; j > 0; j--) { i = from[j][i]; ids.unshift(i); }
+  const ts = ids.map((i) => i / m); memo.set(n, ts); return ts;
+}
 function drawnLine(geo, A, segShare) {
   const end = (geo.cutTo && geo.cutTo.get(A)) ?? A.drawTo ?? A.rule.tubeTo ?? 1, want = (A.pts.length - 1) * segsKept(A.rule, segShare, geo, A) * end, n = A.rule.neck && end >= 1 ? neckSegs(geo, A, segShare) : Math.max(1, A.level === 0 ? Math.round(want) : Math.floor(want + ((A.phase * 7.13 + 0.37) % 1)));
   if (n >= A.pts.length - 1 && end >= 1) { const out = A.pts.slice(); out.ts = A.pts.map((_, i) => i / (A.pts.length - 1)); return out; }
   if (A.rule.neck && end >= 1) { const out = []; out.ts = []; for (let i = 0; i <= n; i++) { const t = neckT(i, n); out.push(pointOn(A, t)); out.ts.push(t); } return out; }
+  if (A.rule.bendPlace && end >= 1) { const ts = bentTs(A, n), out = ts.map((t) => pointOn(A, t)); out.ts = ts.slice(); return out; }          // (FLORA WILLOW 2: its points where it bends most)
   const tEnd = (geo.cutTo && geo.cutTo.get(A)) ?? A.drawTo ?? 1, out = []; out.ts = []; for (let i = 0; i <= n; i++) { out.push(pointOn(A, i / n * tEnd)); out.ts.push(i / n * tEnd); } return out;
 }
 // (and with its foot moved onto its parent as that will be drawn, as emitTube does it: lines, a Map of the lines so far)
@@ -1072,7 +1088,7 @@ function emitTube(geo, ax, sides, segShare, recipe) {
   let { pts, rad } = ax;
   const want = (pts.length - 1) * segsKept(rule, segShare, geo, ax) * ((geo.cutTo && geo.cutTo.get(ax)) ?? ax.drawTo ?? rule.tubeTo ?? 1), nseg = rule.neck && !(geo.cutTo && geo.cutTo.has(ax)) ? neckSegs(geo, ax, segShare) : Math.max(1, ax.level === 0 ? Math.round(want) : Math.floor(want + ((ax.phase * 7.13 + 0.37) % 1))), tEnd = geo.cutTo && geo.cutTo.has(ax) ? geo.cutTo.get(ax) : ax.drawTo != null ? ax.drawTo : rule.tubeTo != null ? rule.tubeTo : rule.stopAt != null ? lerp(rule.stopAt, 1, ax.sproutFade ?? 0) : 1;          // (stopAt: the trunk is drawn only this far up; above it the foliage hides where it would be)          // (tubeTo: a hanging strand is wood only this far down; its picture carries it on below, WILLOW)          // (allSegs: a twig drawn with all its bends at every tier, so what hangs from it sits on it: WILLOW)
   let ts = pts.map((_, i) => i / (pts.length - 1));          // (how far along the stem each drawn ring is, 0..1, as pointOn counts)
-  if (nseg < pts.length - 1 || tEnd < 1) { const P = [], Rr = []; ts = []; for (let i = 0; i <= nseg; i++) { const t = rule.neck && tEnd >= 1 ? neckT(i, nseg) : i / nseg * tEnd; P.push(pointOn(ax, t)); Rr.push(radiusOn(ax, t)); ts.push(t); } pts = P; rad = Rr; }
+  if (nseg < pts.length - 1 || tEnd < 1) { const P = [], Rr = [], bt = rule.bendPlace && !rule.neck && tEnd >= 1 ? bentTs(ax, nseg) : null; ts = []; for (let i = 0; i <= nseg; i++) { const t = bt ? bt[i] : rule.neck && tEnd >= 1 ? neckT(i, nseg) : i / nseg * tEnd; P.push(pointOn(ax, t)); Rr.push(radiusOn(ax, t)); ts.push(t); } pts = P; rad = Rr; }
   // the root flare: a stem that stands on the ground widens into it over its bottom few hand-widths, with root bumps on a
   // thick one, and goes a little way under, so no trunk meets the ground like a pipe
   let flareRings = 0; const roots = rule.roots ?? (rule.ribs ? 0 : 5), flare = rule.flare ?? (ax.level === 0 ? 1.7 : 1.25);
@@ -2324,6 +2340,12 @@ export function windJoints(recipe, seed = 1, quality = 'normal', growth = 1, blo
   gaps.sort((a, b) => b.g - a.g);
   return { joints, gap, drift, worst, gaps: gaps.slice(0, 5) };
 }
+// the wood as drawn for these options (FLORA WILLOW 2, for the tests): [{ tag, pts (metres) }], the Map form's too
+export function drawnWood(recipe, opts = {}) {
+  const sk = skeleton(recipe, opts.seed ?? 1, opts.growth ?? 1), { detail, asMap } = chooseDetail(sk, recipe, opts), geo = new Geo(true); geo.S = sk.size; geo.sk = sk;
+  if (asMap) drawMap(geo, sk, asMap, ANY_UV); else emitAll(geo, sk, detail, ANY_UV);
+  return [...geo.wood].map(([A, w]) => ({ tag: A.tag, pts: w.pts.map((p) => mul(p, sk.size)) }));
+}
 // a weeping willow's strands at a tier (WILLOW): how many are drawn, how many hang from wood that is not drawn (a strand
 // floating in the air), the pictures they carry, and how far each swings at its top and at its tip in its own sway
 export function strandCheck(recipe, quality = 'normal', seed = 1, growth = 1) {
@@ -2614,10 +2636,10 @@ function emitMap(geo, sk, want, uv) {
   const stars = F.sprays.length > 0 || !!hint.stars, cards = !stars && F.centres.length > 0, fronds = F.fronds.length > 0, bare = !!hint.stems || (!stars && !cards && !fronds && !F.strands.length);
   let reserve = 0, cardArea = 0;          // (reserve: triangles kept back for the flowers, drawn last; cardArea: of the crown's cards, to size the flowers by)
   const reach = (A) => len(sub(A.pts[A.pts.length - 1], A.pts[0])), left = () => want - geo.tris - reserve;
-  const tube = (A, sides, segs) => { if (geo.sk && !geo.noBend) axisNode(geo.sk, A); const T = { ...A, rule: { ...A.rule, flare: 1, roots: 0, ribs: 0, stopAt: undefined } }; emitTube(geo, T, sides, segs / (A.pts.length - 1), recipe); if (geo.wood.has(T)) { geo.wood.set(A, geo.wood.get(T)); geo.wood.delete(T); } };          // (kept under the stem itself, so what hangs on it is welded to it as drawn: FLORA JOINS)
+  const tube = (A, sides, segs, to) => { if (geo.sk && !geo.noBend) axisNode(geo.sk, A); const T = { ...A, ...(to != null ? { drawTo: to } : {}), rule: { ...A.rule, flare: 1, roots: 0, ribs: 0, stopAt: undefined, ...(hint.dome ? { allSegs: undefined } : {}) } };          /* (map.dome: a limb kept in more pieces at the cheap tiers is drawn here in just the pieces asked, FLORA WILLOW 2) */ emitTube(geo, T, sides, segs / (A.pts.length - 1), recipe); if (geo.wood.has(T)) { geo.wood.set(A, geo.wood.get(T)); geo.wood.delete(T); } };          // (kept under the stem itself, so what hangs on it is welded to it as drawn: FLORA JOINS)
   // wood: the trunks first; then, where nothing else is to be drawn, the limbs
   // (a trunk that forks low is one length, and its biggest limbs follow it up into the crown; a tall trunk is two lengths)
-  const weep = F.strands.length > 0 && !cards && isWoody(recipe), sleeves = F.strands.some((st) => st.open) && (recipe.leafDrop || 0) < 0.5, woodMax = bare ? want * (sleeves ? 0.6 : 1) : want * (stars ? 0.14 : weep ? 0.56 : F.fronds.some((f) => f.stalk) ? 0.45 : 0.28), tall = trunks.length > 0 && reach(trunks[0]) > recipe.height * 0.45;
+  const weep = F.strands.length > 0 && !cards && isWoody(recipe), sleeves = F.strands.some((st) => st.open) && (recipe.leafDrop || 0) < 0.5, woodMax = bare ? want * (sleeves ? 0.6 : 1) : want * (stars ? 0.14 : weep ? (hint.dome ? 0.44 : 0.56) : F.fronds.some((f) => f.stalk) ? 0.45 : 0.28), tall = trunks.length > 0 && reach(trunks[0]) > recipe.height * 0.45;
   const tSides = bare ? (want >= 150 ? 6 : 4) : trunks.length <= 2 && !weep ? 4 : 3, tSegs = stars || weep ? 1 : trunks.length <= 2 && want >= 60 && (tall || bare) ? 2 : 1;
   trunks.forEach((A, i) => { if (i === 0 || geo.tris + 2 * tSides * tSegs <= woodMax) tube(A, tSides, Math.min(tSegs, A.pts.length - 1)); });
   // (a weeping willow: its trunk in one piece and as many of its great limbs as half the triangles allow, each in two
@@ -2632,6 +2654,19 @@ function emitMap(geo, sk, want, uv) {
     while (rest.length) { let bi = 0, bd = -1; rest.forEach((q, i) => { const d = Math.min(...out.map((o) => gap(az(o), az(q)))); if (d > bd) { bd = d; bi = i; } }); out.push(rest.splice(bi, 1)[0]); }
     limbs = out;
   }
+  // (map.dome (FLORA WILLOW 2): a weeping tree whose great limbs grow up its leader: the leader drawn, in one piece, under
+  // the first limb taken from it, so no limb stands in the air where the Map form draws no leader)
+  const domeTo = new Map();          // (map.dome: how far along each limb is drawn)
+  const under = (A) => { const L = []; for (let P = A.parent; P && P.pts && P.level > 0 && P.rule.tube !== false && !geo.wood.has(P); P = P.parent) L.push(P); return L; };
+  if (hint.dome && weep) {          // (map.dome: the limbs that fit, and under them the leader drawn only as high as the highest of them, so no bare pole stands above the crown)
+    const pick = [], need = new Map(); let cost = geo.tris;
+    for (const A of limbs) { const fresh = under(A).filter((P) => !need.has(P)); if (cost + 6 + 6 * fresh.length > woodMax) break; cost += 6 + 6 * fresh.length; pick.push(A); let c = A; for (const P of under(A)) { need.set(P, Math.max(need.get(P) ?? 0, Math.min(1, c.t + 0.03))); c = P; } }
+    for (const [P, to] of [...need].reverse()) tube(P, 3, 1, to);
+    // (each limb drawn in one piece from its foot to the top of its arch, its highest point, and only the strands from
+    // its outer half up to there hung on it: a straight piece out to its drooping end would cut the arch's corner and stick out of the
+    // curtain as a spoke, while from afar the curtain falling from the arches' tops is the dome)
+    for (const A of pick) { let hi = 0; A.pts.forEach((p, i) => { if (p[1] > A.pts[hi][1]) hi = i; }); const ta = clamp(hi / (A.pts.length - 1), 0.35, 1); domeTo.set(A, ta); tube(A, 3, 1, ta); mapWood.add(A); }
+  } else
   for (const A of limbs) { const sides = bare && want >= 150 ? 4 : 3, segs = bare ? Math.min(sleeves ? 1 : hint.segs ?? (want >= 80 ? 4 : 2), A.pts.length - 1) : weep ? Math.min(2, A.pts.length - 1) : 1; if (geo.tris + 2 * sides * segs > woodMax) break; tube(A, sides, segs); mapWood.add(A); }          // (three sides a limb at the fewest triangles, and lengths enough for its bend, so a saguaro keeps its arms and their elbows: FLORA LOD; a recipe's map.segs: fewer lengths a limb, so a plant of many short straight parts, pads, joints or canes, keeps more of them: FLORA DESERT)
   const inLeaf = leafShare(recipe, F), cloud = F.centres.filter((c) => c.blossom);          // (blossom by the cardful has its own masses among the leaf masses)
   // FLOWERS IN THE MAP FORM (FLORA LOD): a few heads, the evenly spread ones first, sized so the flowers cover the same share
@@ -2685,7 +2720,12 @@ function emitMap(geo, sk, want, uv) {
     for (let i = 0; i < K; i++) { if (fallen(recipe, (list[i].col[0] + 1) * 0.37 + (list[i].col[1] + 1) * 0.29)) continue; emitStrand(geo, list[i], 1, 1.3, uv, leaf); }
   }
   else if (F.strands.length && !cards) {          // a weeping willow (WILLOW): fewer strands, wider, the longest-reaching and the outermost first, each still hung on its wood
-    const list = F.strands.filter((st) => mapWood.has(st.ax.parent)).sort((a, b) => b.ax.t - a.ax.t), K = clamp(Math.floor(left() / 2), Math.min(4, list.length), list.length), wide = Math.min(2.6, Math.max(2.2, Math.sqrt(F.strands.length / K) * 0.6));
+    let list = F.strands.filter((st) => mapWood.has(st.ax.parent) && (!domeTo.has(st.ax.parent) || (st.ax.t <= domeTo.get(st.ax.parent) + 0.02 && st.ax.t >= domeTo.get(st.ax.parent) * 0.45))).sort((a, b) => b.ax.t - a.ax.t); const K = clamp(Math.floor(left() / 2), Math.min(4, list.length), list.length), wide = hint.dome ? Math.min(3.4, Math.max(2.6, Math.sqrt(F.strands.length / K) * 0.7)) : Math.min(2.6, Math.max(2.2, Math.sqrt(F.strands.length / K) * 0.6));
+    if (hint.dome) {          // (map.dome, FLORA WILLOW 2: from each limb drawn, strands spread evenly along it, its tip's first, not only those at the ends: so from afar the curtain is one dome from its top to its hem, not a few hanging bunches)
+      const by = new Map(); for (const st of list) { const l = by.get(st.ax.parent) || []; l.push(st); by.set(st.ax.parent, l); }
+      const L = [...by.values()], out = []; L.forEach((l, i) => { const m = Math.min(l.length, Math.floor(K / L.length) + (i < K % L.length ? 1 : 0)); for (let j = 0; j < m; j++) out.push(l[m > 1 ? Math.round(j * (l.length - 1) / (m - 1)) : 0]); });
+      list = [...out, ...list.filter((st) => !out.includes(st))];
+    }
     for (let i = 0; i < K; i++) { if (fallen(recipe, i * 0.618034)) continue; emitStrand(geo, list[i], left() - 2 >= 2 * (K - i) ? 2 : 1, wide, uv, leaf); }          // (only those on the limbs drawn, the outer ones first: the Map form draws no smaller wood)
   }
   if (fronds) {          // fewer fronds, wider, not folded
