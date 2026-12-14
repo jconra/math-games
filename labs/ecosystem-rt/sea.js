@@ -449,9 +449,11 @@ function swim(sim, S, a, dt, v, route = false) {
     if (!open(S, a, a.x + Math.cos(h) * look * 0.5, a.y + Math.sin(h) * look * 0.5, w)) v = Math.min(v, a.walk * 0.3);
   }
   a.h = wrap(h);
-  const nx = a.x + Math.cos(a.h) * v * dt, ny = a.y + Math.sin(a.h) * v * dt;
-  if (open(S, a, nx, ny, w)) { a.x = nx; a.y = ny; a.stuckN = 0; }
-  else if (v > 0.05 && ++a.stuckN > 2) {
+  // (a long step that would end on a shallow is cut to half, then a quarter: in a small deep pocket among shallows it
+  // swims on in shorter strokes rather than stopping)
+  let moved = false;
+  for (const f of [1, 0.5, 0.25]) { const nx = a.x + Math.cos(a.h) * v * dt * f, ny = a.y + Math.sin(a.h) * v * dt * f; if (open(S, a, nx, ny, w)) { a.x = nx; a.y = ny; a.stuckN = 0; moved = true; break; } }
+  if (!moved && v > 0.05 && ++a.stuckN > 2) {
     // (hemmed in on a shallow patch: it turns toward the deepest water close round it and edges out that way)
     let bh = a.h + Math.PI, bd = -1;
     for (let k = 0; k < 16; k++) { const hh = k * Math.PI / 8; for (const r of [1, 3, 6, 12]) { const x = a.x + Math.cos(hh) * r, y = a.y + Math.sin(hh) * r; if (!open(S, a, x, y, w)) break; const f = S.floorAt(x, y) + r * 0.05; if (f > bd) { bd = f; bh = hh; } } }
