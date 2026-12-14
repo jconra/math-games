@@ -24,6 +24,7 @@
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => Math.hypot(a[0], a[1], a[2]), norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
@@ -78,14 +79,29 @@ export function pergola({ w = 3, d = 2.4, h = 2.4, postR = 0.075, beam = [0.08, 
   return { kind: 'pergola', w, d, h, z0, parts, top: yt,
     guides: { up: [{ pts: [[x0, 0, z0], [x0, yb - beam[1], z0]], r: postR }],
       over: [0, 1, 2, 3, 4, 5].map((i) => { const zf = z0 + beam[0] / 2 + 0.02, xs = side - 0.022, up = [[x0, yb - beam[1], zf], [xs, yb - 0.03, zf], [xs, yb + 0.05, zf], [xs, yt + 0.03, zf]], a = (i + 0.5) / 6 * Math.PI / 2, reach = Math.min(w / Math.max(1e-3, Math.cos(a)), d / Math.max(1e-3, Math.sin(a))) * 0.97;          // (up the beam's face between two rafters, then out over the top in a fan, from along the front to back along the side)
-        return { pts: [...up, [x0 + Math.cos(a) * reach * 0.5, yt + 0.03, z0 - Math.sin(a) * reach * 0.5], [x0 + Math.cos(a) * reach, yt + 0.03, z0 - Math.sin(a) * reach]], r: 0 }; }) },
+        return { pts: [...up, [x0 + Math.cos(a) * reach * 0.5, yt + 0.03, z0 - Math.sin(a) * reach * 0.5], [x0 + Math.cos(a) * reach, yt + 0.03, z0 - Math.sin(a) * reach]], r: 0 }; }),
+      ...frameLines({ x0, z0, w, d, yb, yt, beam, rafter, xs: Array.from({ length: n + 1 }, (_, i) => x0 - 0.2 + (w + 0.4) * i / n), side }) },
     feet: [{ p: [x0, 0, z0 + postR], n: [0, 0, 1], round: { c: [x0, 0, z0], r: postR } }] };
+}
+// THE WHOLE FRAME OF A PERGOLA, for a vine that covers it (FLORA VINES FIX: an old wisteria's or a pergola grape's wood runs
+// along every beam and rafter): `beams`, along the outer face of the front beam from the planted post to its far end, and
+// up through the gap beside the post, back over the top and down to the outer face of the back beam and along it;
+// `rafters`, one up through the gap beside each rafter from the front beam's face and back along its top to its far end
+// (each starts where the front beam's line passes it, so a stem along the beam sends one up each rafter: t 'guide')
+function frameLines({ x0, z0, w, d, yb, yt, beam, rafter, xs, side }) {
+  const fy = yb - beam[1] + 0.035, zf = z0 + beam[0] / 2, zb = z0 - d - beam[0] / 2, top = yt + 0.02, gap = side - 0.03, far = x0 + w + 0.26, back = z0 - d - 0.33;
+  return {
+    beams: [{ pts: [[x0 + 0.02, fy, zf], [x0 + 0.4, fy, zf], [far, fy, zf]], r: 0, held: [] },
+      { pts: [[x0 + 0.02, fy, zf], [gap, yb - 0.02, zf], [gap, top, zf - 0.05], [gap, top, zb + 0.06], [gap, yb - 0.02, zb], [gap + 0.3, fy, zb], [far, fy, zb]], r: 0, held: [] }],          // (held: a ring at each corner of the line, so a stem keeps its way round the beam's edge)
+    rafters: xs.filter((x) => x > side && x < far).map((x) => { const o = x + rafter[0] / 2 + 0.035, s = x + rafter[0] / 2 + 0.02;
+      return { pts: [[o, fy, zf], [o, yb - 0.02, zf], [s, top, zf - 0.1], [s, top, (zf + zb) / 2], [s, top, back]], r: 0, held: [] }; }),
+  };
 }
 // A HANG: rope stems up from the vine's foot to `a` (a point up high: the top of a limb), looping down by `sag` and up
 // again to `b`, then hanging free from there toward the ground. `over`: the limbs the rope lies over at a and b, as
 // round rods ({ a, b, r }: perch() gives them), so the rope rests on them and never passes through. Without b: up to a and
 // hanging from it.
-export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.2, more = [] } = {}) {
+export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.2, more = [], climb = null, ropes = [] } = {}) {
   const parts = [...over.map((o) => ({ ...o, look: o.look || 'limb', hidden: true })), ...more.map((o) => ({ ...o, hidden: true }))], guides = {};
   const A = add(a, [0, lift, 0]), B = b ? add(b, [0, lift, 0]) : null;          // (the line the ropes wind round, lifted off the limb by about a rope's thickness, so the ropes lie on it)
   // (round a limb: the rope comes up beside it on the side it comes from, over its top, and down the side it goes on to,
@@ -96,7 +112,7 @@ export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.
     const side = (q) => (dot(sub(q, C), X) >= 0 ? X : mul(X, -1)), si = side(from), so = side(to), k = Math.SQRT1_2, top = add(C, mul(U, R0));
     return [add(C, add(mul(si, R0 * 1.05), mul(U, -R0 * 0.35))), add(C, add(mul(si, R0 * k), mul(U, R0 * k))), top, add(C, add(mul(so, R0 * k), mul(U, R0 * k))), add(C, add(mul(so, R0 * 1.05), mul(U, -R0 * 0.35)))];
   };
-  const path = [[0, 0, 0], [A[0] * 0.15, A[1] * 0.35, A[2] * 0.15], [A[0] * 0.55, A[1] * 0.72, A[2] * 0.55]], held = [];
+  const path = climb ? climb.map((p) => p.slice()) : [[0, 0, 0], [A[0] * 0.15, A[1] * 0.35, A[2] * 0.15], [A[0] * 0.55, A[1] * 0.72, A[2] * 0.55]], held = [];          // (climb: its own way up from the foot, wound round a trunk: FLORA VINES FIX)
   const dnOf = (P) => (drop == null ? Math.min(1.2, P[1] * 0.25) : Math.max(0.5, P[1] - drop));
   if (B) {
     const span = len(sub(B, A)), dip = Math.min(sag * span, Math.max(0.3, Math.min(A[1], B[1]) - 1.8)), n = 10,          /* (the loop's lowest point head-high or more, never on the ground) */ mid = []; for (let i = 2; i <= n - 2; i++) { const t = i / n, p = lerp3(A, B, t); p[1] -= dip * 4 * t * (1 - t); mid.push(p); }
@@ -114,17 +130,62 @@ export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.
   // (more ropes: hanging free from points along the loop, as the liana's own long dropped stems)
   const hangs = []; if (B) for (const t of [0.3, 0.55, 0.78]) { const p = lerp3(A, B, t); p[1] -= Math.min(sag * len(sub(B, A)), Math.max(0.3, Math.min(A[1], B[1]) - 1.8)) * 4 * t * (1 - t); const sw = (t - 0.5) * 0.5; hangs.push({ pts: [p, [p[0] + sw * 0.4, p[1] * 0.6, p[2] + sw * 0.3], [p[0] + sw, 0.12, p[2] + sw * 0.6]], r: 0 }); }          // (down to the ground in a slight curve, as hanging lianas root where they touch)
   guides.drops = hangs.length ? hangs : [{ pts: [A, [A[0], Math.max(0.3, A[1] - 3), A[2]]], r: 0 }];
+  // MORE ROPES (FLORA VINES FIX): an old liana is several ropes of different thickness: more loops between the trees, ropes
+  // fallen from a limb straight to the ground and lying on it in a coil. Each `ropes` entry is a line of its own, under its
+  // `name` in the guides: { name, from (its foot on the ground, or `climb`: its way up), a, b (the high points; without b
+  // it falls from a), over: [the limb at a, at b], sag, coil (metres across, a coil on the ground at its end, or none) },
+  // lying over its limbs and pushed clear of the trees as the first is
+  for (const Q of ropes) {
+    const qA = add(Q.a, [0, lift, 0]), qB = Q.b ? add(Q.b, [0, lift, 0]) : null, f = Q.from || [0, 0, 0], ov = Q.over || [];
+    const pts = Q.climb ? Q.climb.map((p) => p.slice()) : [f.slice(), [lerp(f[0], qA[0], 0.15), qA[1] * 0.35, lerp(f[2], qA[2], 0.15)], [lerp(f[0], qA[0], 0.55), qA[1] * 0.72, lerp(f[2], qA[2], 0.55)]], hold = [];
+    let end = qA;
+    if (qB) {
+      const span = len(sub(qB, qA)), dip = Math.min((Q.sag ?? sag) * span, Math.max(0.3, Math.min(qA[1], qB[1]) - 1.9)), mid = []; for (let i = 2; i <= 8; i++) { const t = i / 10, p = lerp3(qA, qB, t); p[1] -= dip * 4 * t * (1 - t); mid.push(p); }
+      const wa = wrap(qA, ov[0], pts[pts.length - 1], mid[0]); hold.push(pts.length + (ov[0] ? 2 : 0)); pts.push(...wa, ...mid); end = qB;
+      const out = norm([qB[0] - qA[0], 0, qB[2] - qA[2]]), nx = [qB[0] + out[0] * 0.4, qB[1] * 0.6, qB[2] + out[2] * 0.4];
+      const wb = wrap(qB, ov[1], mid[mid.length - 1], nx); hold.push(pts.length + (ov[1] ? 2 : 0)); pts.push(...wb);
+    } else { const wa = wrap(qA, ov[0], pts[pts.length - 1], add(qA, [Q.out ? Q.out[0] : 0.3, -1, Q.out ? Q.out[1] : 0])); hold.push(pts.length + (ov[0] ? 2 : 0)); pts.push(...wa); }
+    // (down from its last limb to the ground, a little out from it, and there a loose coil lying on the ground)
+    const o = Q.out ? norm([Q.out[0], 0, Q.out[1]]) : norm([end[0] - (Q.b ? Q.a[0] : f[0]), 0, end[2] - (Q.b ? Q.a[2] : f[2])]), last = pts[pts.length - 1], foot = [last[0] + o[0] * 0.35, 0.09, last[2] + o[2] * 0.35];
+    pts.push([lerp(last[0], foot[0], 0.5), lerp(last[1], 0.09, 0.45), lerp(last[2], foot[2], 0.5)], [lerp(last[0], foot[0], 0.9), lerp(last[1], 0.09, 0.85), lerp(last[2], foot[2], 0.9)], foot);
+    if (Q.coil) { const c = Q.coil / 2, side = [-o[2], 0, o[0]], C = add(foot, mul(o, c)); for (let i = 1; i <= 9; i++) { const a = Math.PI + i / 9 * Math.PI * 1.7; hold.push(pts.length); pts.push([C[0] + (o[0] * Math.cos(a) + side[0] * Math.sin(a)) * c * (1 - i * 0.03), 0.09, C[2] + (o[2] * Math.cos(a) + side[2] * Math.sin(a)) * c * (1 - i * 0.03)]); } }
+    else hold.push(pts.length - 1);
+    for (let i = 1; i < pts.length; i++) { if (hold.includes(i)) continue; for (let n = 0; n < 6; n++) { const h = nearest(solid, pts[i]); if (!h || h.d >= clear) break; pts[i] = add(h.q, mul(h.n, clear)); } }
+    (guides[Q.name] ||= []).push({ pts, r: 0, held: hold });
+  }
   return { kind: 'hang', a, b, sag, parts, guides, feet: [{ p: [0, 0, 0], n: [0, 1, 0] }], hanging: true };
 }
 // TWO LIBRARY TREES A ROPE LOOPS BETWEEN (a liana's): `woodA`, `woodB` from grow.js woodOf(); tree A stands just behind
 // the vine's foot, tree B `gap` metres on along +x. -> { support (a hang over a limb of each, the trunks and great limbs
 // of both in it so nothing is grown through them), trees: [{ at: [x, 0, z] }, { at }] (where to plant the two trees) }
-export function betweenTrees(woodA, woodB, { gap = 9, sag = 0.5, drop = null, at = 0.55, minY = 3 } = {}) {
+export function betweenTrees(woodA, woodB, { gap = 9, sag = 0.5, drop = null, at = 0.55, minY = 3, more: many = true } = {}) {
   const tA = treeSupport(woodA), tB = treeSupport(woodB), pa = perch(woodA, [0.5, 1], { at, minY }), pb = perch(woodB, [-0.5, 1], { at, minY });
   const out = norm([pa.p[0] - tA.foot[0], 0, pa.p[2] - tA.foot[2]]), atA = [-(tA.foot[0] + out[0] * (tA.trunkR + 0.12)), 0, -(tA.foot[2] + out[2] * (tA.trunkR + 0.12))], atB = [atA[0] + gap, 0, atA[2]];          // (the vine's foot beside tree A's trunk, on the side its limb reaches out to)
   const mv = (o, at) => ({ ...o, a: add(o.a, at), b: add(o.b, at) });
   const more = [...tA.parts.map((o) => mv(o, atA)), ...tB.parts.map((o) => mv(o, atB))];
-  return { support: hang({ a: add(pa.p, atA), b: add(pb.p, atB), over: [mv(pa.over, atA), mv(pb.over, atB)], sag, drop, more }), trees: [{ at: atA }, { at: atB }] };
+  if (!many) return { support: hang({ a: add(pa.p, atA), b: add(pb.p, atB), over: [mv(pa.over, atA), mv(pb.over, atB)], sag, drop, more }), trees: [{ at: atA }, { at: atB }] };
+  // (FLORA VINES FIX, `more`: an old liana's other ropes: the first winds once round tree A's trunk on its way up; a second
+  // loop the other way, from tree B's foot over one of its limbs and across to another of A's, deeper; and two ropes
+  // fallen straight from high limbs of each tree to the ground, lying there in a coil)
+  const cA = add(tA.foot, atA), cB = add(tB.foot, atB), up = Math.min(pa.p[1] * 0.7, (tA.fork ?? 3) * 0.9);
+  const climb = windUp(woodA, atA, [0, 0, 0], up, 1.1, 0.11), pa2 = perch(woodA, [0.9, -0.6], { at: 0.72, minY }), pb2 = perch(woodB, [-0.9, -0.6], { at: 0.4, minY }), fa = perch(woodA, [-0.7, -0.7], { at: 0.78, minY: minY + 1 }), fb = perch(woodB, [0.6, 0.8], { at: 0.82, minY: minY + 1 });
+  const footB = add(cB, mul(norm([-0.3, 0, -1]), tB.trunkR + 0.14));
+  const ropes = [
+    { name: 'loops', from: footB, climb: windUp(woodB, atB, footB, Math.min(pb2.p[1] * 0.65, (tB.fork ?? 3) * 0.85), -0.8, 0.09), a: add(pb2.p, atB), b: add(pa2.p, atA), over: [mv(pb2.over, atB), mv(pa2.over, atA)], sag: Math.max(0.5, sag) * 1.4, coil: 0 },
+    { name: 'falls', a: add(fa.p, atA), over: [mv(fa.over, atA)], out: [-0.6, -0.5], coil: 0.9 },
+    { name: 'falls', a: add(fb.p, atB), over: [mv(fb.over, atB)], out: [0.5, 0.6], coil: 0.7 },
+  ];
+  return { support: hang({ a: add(pa.p, atA), b: add(pb.p, atB), over: [mv(pa.over, atA), mv(pb.over, atB)], sag, drop, more, climb, ropes }), trees: [{ at: atA }, { at: atB }] };
+}
+// a rope's way up a library tree's trunk, wound round it `turns` times (less than 0: the other way), from `from` on the
+// ground beside it to `top` metres up, `off` metres out from its bark (the trunk's own radius at each height, its root
+// flare at its foot); in the vine's frame, the tree planted at `at`
+function windUp(wood, at, from, top, turns, off) {
+  const trunk = wood.filter((A) => A.level === 0).sort((p, q) => q.rad[0] - p.rad[0])[0], P = trunk.pts.map((p) => add(p, at)), c0 = P[0];
+  const rAt = (y) => { let i = 0; while (i < P.length - 2 && P[i + 1][1] < y) i++; const f = clamp((y - P[i][1]) / ((P[i + 1][1] - P[i][1]) || 1), 0, 1); return { c: lerp3(P[i], P[i + 1], f), r: lerp(trunk.rad[i], trunk.rad[i + 1], f) * (1 + Math.max(0, 1 - y / Math.max(0.3, (trunk.flareH || 1))) * 0.9) }; };
+  const a0 = Math.atan2(from[2] - c0[2], from[0] - c0[0]), n = Math.max(8, Math.round(Math.abs(turns) * 12)), pts = [from.slice()];
+  for (let i = 1; i <= n; i++) { const t = i / n, y = lerp(0.25, top, Math.pow(t, 0.9)), { c, r } = rAt(y), a = a0 + turns * TAU * t; pts.push([c[0] + Math.cos(a) * (r + off), y, c[2] + Math.sin(a) * (r + off)]); }
+  return pts;
 }
 // NOTHING TO CLIMB: a low heap on the ground, a mound `r` wide and `h` high the stems sprawl over
 export function heap({ r = 0.8, h = 0.35 } = {}) {

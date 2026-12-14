@@ -72,15 +72,24 @@ function wisteria(id, label, flower) {
       const k = S.kind, trunk = { tag: 'trunk', n: 3, min: 1, r0: [0.035, 0.05], r1: 0.026, youngR: 0.15, sides: 5, minSides: 3, level: 0, keep: true, at: 0, full: 0.6, allSegs: true, ...NOBEND };
       const racemes = (on) => ({ tag: 'raceme', on, dodge: true, away: 0.6, n: [3, 5], t: [0.15, 1], el: [-1.25, -0.9], pull: 'down', strength: 0.5, len: [0.002, 0.003], r0: 0.004, r1: 0.003, segs: 1, sides: 3, wander: 0, tube: false, bend: 0, level: 3, at: 0.45, full: 0.9 });          // (its own stalk too short to draw: the chain hangs from the cane
       const leaves = (on, n) => ({ type: 'leaves', on, n, t: [0.1, 1], cells: ['wisteriaLeaf'], size: [0.22, 0.3], aspect: 0.42, el: [0.25, 0.7], fan: 1.2, droop: 0.3, face: 'out', arrange: 'alternate' });
-      const flowers = { flower, on: ['raceme'], share: 1, leaves: 0.25, from: 0.4, hang: 0.8, fruit: { a: '#6e7a52', b: '#aab08a', card: 0.2, count: 2, cell: 'pods', over: 1.6, fall: 0.85 } };
-      if (k === 'pergola') return {
-        axes: [
-          { ...trunk, guide: 'up', twine: { turns: 0.5, jitter: 0.6 }, len: [2.4, 2.6], segs: 12 },
-          { tag: 'over', on: 'trunk', guide: 'over', cling: true, n: 2, t: [1, 1], rOf: 0.6, r1: 0.012, len: [2.6, 3.6], segs: 10, sides: 4, minSides: 3, wander: 0.12, level: 1, keep: true, at: 0.25, full: 0.75, allSegs: true, ...NOBEND },
-          { tag: 'cane', on: 'over', cling: true, n: [5, 7], t: [0.2, 0.97], spread: 1.3, lift: 0, len: [0.5, 1.0], rOf: 0.6, r1: 0.005, segs: 5, sides: 3, strength: 0, wander: 0.3, level: 2, at: 0.4, full: 0.9, ...NOBEND },
-          { ...racemes('cane'), n: [5, 6] }, { ...racemes('over'), n: [12, 14], t: [0.15, 1] },
-        ],
-        foliage: [leaves('cane', 12), leaves('over', 16), { ...leaves('trunk', 4), t: [0.6, 1] }], flowers: { ...flowers, sizeK: 2.4 }, low: { potato: { keepN: 0.55 } } };
+      const flowers = { flower, on: ['raceme'], share: 1, leaves: 0.25, from: 0.4, hang: 1, fruit: { a: '#6e7a52', b: '#aab08a', card: 0.2, count: 2, cell: 'pods', over: 1.6, fall: 0.85 } };
+      if (k === 'pergola') {          // (FLORA VINES FIX: its wood along the whole frame, its chains mostly along the outer beams, hanging free below them)
+        const every = Math.ceil(S.guides.rafters.length / 2);          // (along every other rafter, its spurs reaching across the gaps between)
+        return {
+          axes: [
+            { ...trunk, n: 1, guide: 'up', twine: { r: 0.03, turns: 0.55, jitter: 0.3 }, len: [2.4, 2.6], r0: [0.05, 0.06], r1: 0.034, segs: 12 },
+            { ...trunk, tag: 'strand', n: 2, guide: 'up', twine: { turns: 0.55, phase: Math.PI * 0.6, jitter: 0.4 }, len: [1.9, 2.3], r0: [0.028, 0.034], r1: 0.014, segs: 10, at: 0.1 },
+            { tag: 'limb', on: 'trunk', guide: 'beams', n: 1, min: 1, t: [1, 1], r0: [0.034, 0.04], r1: 0.018, len: [4, 4], segs: 12, sides: 5, minSides: 3, cling: true, wander: 0.02, level: 1, keep: true, at: 0.2, full: 0.65, allSegs: true, whole: true, ...NOBEND },
+            { tag: 'back', on: 'trunk', guide: 'beams', guideFrom: 1, n: 1, min: 1, t: [1, 1], r0: [0.03, 0.034], r1: 0.016, len: [6.5, 6.5], segs: 14, sides: 4, minSides: 3, cling: true, wander: 0.02, level: 1, keep: true, at: 0.25, full: 0.7, allSegs: true, whole: true, ...NOBEND },
+            { tag: 'rafter', on: 'limb', guide: 'rafters', guideStep: 2, t: 'guide', n: every, min: every, rOf: 0.55, r1: 0.008, len: [2.5, 2.7], segs: 5, sides: 3, minSides: 3, cling: true, wander: 0.02, level: 2, keep: true, at: 0.35, full: 0.8, allSegs: true, ...NOBEND },
+            { tag: 'spur', on: 'rafter', cling: true, n: [4, 5], t: [0.2, 0.95], arrange: 'ranks', frame: 'parent', el: [0.1, 0.4], len: [0.35, 0.55], rOf: 0.7, r1: 0.005, segs: 2, sides: 3, strength: 0, wander: 0.2, level: 3, at: 0.4, full: 0.9, ...NOBEND },
+            { ...racemes('limb'), n: [38, 42], t: [0.04, 1], even: true, away: 0.9, el: [-1.0, -0.6] },          // (shoulder to shoulder along the outer beams)
+            { ...racemes('back'), n: [30, 34], t: [0.56, 1], even: true, away: 0.9, el: [-1.0, -0.6] },
+            { ...racemes('spur'), n: [2, 3], t: [0.25, 1] },
+          ],
+          foliage: [leaves('rafter', 12), leaves('spur', 4), { ...leaves(['limb', 'back'], 18), face: 'out', fan: 0.9, el: [0.1, 0.4], droop: 0.35 }, { ...leaves('trunk', 3), t: [0.6, 1] }],          // (along the beams' faces the leaves hang down them: summer's ragged green edge)
+          flowers: { ...flowers, sizeK: 1.5, longK: [1.0, 2.2] }, leafSeason: [[0.2, 0.12], [1, 0.3], [1.5, 1], [2, 1]], low: { potato: { keepN: 0.55 } } };
+      }
       if (k === 'wall') return {
         axes: [
           { ...trunk, climb: true, n: 2, footSpread: 0.08, el: [1.45, 1.55], len: [S.h * 0.9, S.h * 0.95], segs: 12, strength: 0.4, wander: 0.05 },
@@ -144,25 +153,39 @@ function grapevine() {
 // over it, looping down and up to a limb of the next, over that and hanging down; thinner stems hanging from the loop toward
 // the ground; a few big heart leaves along them and thin aerial roots hanging (for the dinosaur game's jungle)
 function liana() {
-  return finish(base({ id: 'liana', label: 'Jungle liana', height: 8, quality: { potato: 560, normal: 2200, gaming: 5000 }, floor: { leaves: 0.4 },
-    wood: { bark: 'oak', a: '#6a5e48', b: '#a89a7c' }, leaf: { a: '#1e3e1c', b: '#4e7a36', c: '#5a5a34', mute: 0 },
+  return finish(base({ id: 'liana', label: 'Jungle liana', height: 8, quality: { potato: 600, normal: 2300, gaming: 5000 }, floor: { leaves: 0.4 },
+    wood: { bark: 'oak', a: '#4a3826', b: '#8e6e4c' }, leaf: { a: '#1e3e1c', b: '#4e7a36', c: '#5a5a34', mute: 0 },
     wind: { sway: 0.6, flutter: 0.4 }, light: { mix: 0.5, dark: 0.45 },
     vine: { on: ['hang'], heapH: 0.55, grow: (S) => {
-      const hangs = S.kind === 'hang';
+      const hangs = S.kind === 'hang', G = S.guides;
       const rope = { tag: 'rope', n: 3, min: 1, r0: [0.07, 0.095], r1: 0.05, youngR: 0.2, sides: 6, minSides: 3, stagger: true, level: 0, keep: true, at: 0, full: 0.7, allSegs: true };
+      if (!hangs) return {          // (nothing to climb: a coil of rope lying on the ground)
+        axes: [{ ...rope, r0: [0.045, 0.065], r1: 0.03, climb: true, pull: 'out', el: [0.1, 0.3], len: [1.6, 2.4], segs: 10, mapSegs: 5, strength: 0.3, wander: 0.15 }],
+        foliage: [{ type: 'leaves', on: 'rope', n: 9, t: [0.3, 1], cells: ['heartLeaf'], size: [0.2, 0.3], aspect: 0.85, el: [-0.2, 0.6], droop: 0.35, arrange: 'alternate' }],
+        low: { potato: { stemN: 0.67 }, map: { stemN: 0.34 } } };
+      // (FLORA VINES FIX: an old liana between two trees is several brown ropes, thick as a leg down to an arm: the first,
+      // three strands twisted together, winds once round tree A's trunk, runs out over a limb and loops across to tree B,
+      // over a limb there and down; a second of two strands loops back the other way, deeper; two single ropes fall
+      // straight from high limbs to the ground and lie there in a coil. Its few big leaves are up where the light is, by
+      // the limbs; thin roots hang from the loops)
+      const at = (g, k) => { const L = g[k][0], P = L.pts, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2])); return (L.held || []).filter((h) => P[h][1] > 2.5).map((h) => cum[h] / cum[cum.length - 1]); };          // (where along its line a rope lies over a limb: high up, in the light)
+      const leafAt = (on, ts, n, w) => ts.map((t) => ({ type: 'leaves', on, n, t: [Math.max(0, t - w), Math.min(1, t + w)], cells: ['heartLeaf'], size: [0.26, 0.38], aspect: 0.85, el: [-0.3, 0.6], droop: 0.4, arrange: 'random' }));
+      const twist = (r, turns) => ({ r, turns, jitter: 0.25 });
       return {
-        axes: hangs ? [
-          { ...rope, guide: 'rope', twine: { r: 0.06, turns: 0.3, jitter: 0.3 }, len: [60, 60], youngLen: 0.12, segs: 24, hang: true, swing: 0.25, bend: 0.1 },
-          { tag: 'drop', on: 'rope', guide: 'drops', t: 'guide', n: 3, min: 1, rOf: 0.45, r1: 0.008, len: [6, 6], segs: 6, sides: 4, minSides: 3, wander: 0.15, hang: true, swing: 0.6, level: 1, keep: true, at: 0.4, full: 0.9, allSegs: true },
-          { tag: 'root', on: 'rope', noMap: true, n: 10, t: [0.35, 0.8], el: [-1.55, -1.4], pull: 'down', strength: 0.6, len: [0.6, 2.2], r0: 0.003, r1: 0.0018, segs: 5, sides: 3, wander: 0.04, hang: true, swing: 1.5, level: 1, at: 0.5, full: 1, dodge: true },
-        ] : [
-          { ...rope, r0: [0.045, 0.065], r1: 0.03, climb: true, pull: 'out', el: [0.1, 0.3], len: [1.6, 2.4], segs: 10, mapSegs: 5, strength: 0.3, wander: 0.15 },
+        axes: [
+          { ...rope, guide: 'rope', twine: twist(0.05, 0.28), r0: [0.055, 0.065], r1: 0.04, len: [80, 80], youngLen: 0.12, segs: 40, hang: true, swing: 0.2, bend: 0.1 },
+          ...(G.loops ? [{ ...rope, tag: 'loop', guide: 'loops', guideStep: 0, n: 2, twine: twist(0.04, 0.3), r0: [0.042, 0.05], r1: 0.032, len: [80, 80], youngLen: 0.1, segs: 34, hang: true, swing: 0.25, bend: 0.1, at: 0.25, full: 0.8 }] : []),
+          ...(G.falls ? [{ ...rope, tag: 'fall', guide: 'falls', n: G.falls.length, min: 1, r0: [0.03, 0.048], r1: 0.026, len: [40, 40], youngLen: 0.1, segs: 20, wander: 0.06, hang: true, swing: 0.3, bend: 0.1, at: 0.4, full: 0.9 }] : []),
+          { tag: 'drop', on: 'rope', guide: 'drops', t: 'guide', n: 1, min: 1, rOf: 0.45, r1: 0.01, len: [6, 6], segs: 6, sides: 4, minSides: 3, wander: 0.15, hang: true, swing: 0.6, level: 1, keep: true, at: 0.4, full: 0.9, allSegs: true },
+          { tag: 'root', on: ['rope', 'loop'], noMap: true, n: 3, t: [0.45, 0.75], el: [-1.55, -1.4], pull: 'down', strength: 0.6, len: [0.8, 2.4], r0: 0.004, r1: 0.002, segs: 5, sides: 3, wander: 0.04, hang: true, swing: 1.5, level: 1, at: 0.5, full: 1, dodge: true },
         ],
         foliage: [
-          { type: 'leaves', on: 'rope', n: 9, t: [0.3, 1], cells: ['heartLeaf'], size: [0.2, 0.3], aspect: 0.85, el: [-0.2, 0.6], droop: 0.35, arrange: 'alternate', leaf: { a: '#1e3e1c', b: '#4e7a36', c: '#5a5a34', mute: 0 } },
-          ...(hangs ? [{ type: 'leaves', on: 'drop', n: 5, t: [0.1, 1], cells: ['heartLeaf'], size: [0.18, 0.26], aspect: 0.85, el: [-0.2, 0.5], droop: 0.35, arrange: 'alternate' }] : []),
+          ...leafAt('rope', at(G, 'rope').slice(0, 2), 4, 0.05),
+          ...(G.loops ? leafAt('loop', at(G, 'loops').slice(0, 2), 3, 0.05) : []),
+          ...(G.falls ? [{ type: 'leaves', on: 'fall', n: 4, t: [0.02, 0.2], cells: ['heartLeaf'], size: [0.26, 0.36], aspect: 0.85, el: [-0.3, 0.6], droop: 0.4, arrange: 'random' }] : []),
+          { type: 'leaves', on: 'drop', n: 3, t: [0.05, 0.5], cells: ['heartLeaf'], size: [0.2, 0.28], aspect: 0.85, el: [-0.2, 0.5], droop: 0.35, arrange: 'alternate' },
         ],
-        low: { potato: { stemN: 0.67 }, map: { stemN: 0.34 } },          // (far off, two ropes and then one: its loop between the trees is what reads)
+        low: { potato: { stemN: 0.67 }, map: { stemN: 0.34 } },          // (far off, two strands of each rope and then one: its loops between the trees are what read)
       };
     } } }));
 }

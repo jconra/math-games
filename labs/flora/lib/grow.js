@@ -144,7 +144,7 @@ function footOn(SUP, k, n, R, rule) {
   if (F.round) { const a0 = Math.atan2(F.n[2], F.n[0]), a = a0 + (f + j) * (rule.arc ?? 1.1); return [F.round.c[0] + Math.cos(a) * F.round.r, 0, F.round.c[2] + Math.sin(a) * F.round.r]; }
   const sp = F.spread || [0, 0]; return [F.p[0] + (f + j) * (rule.footSpread ?? sp[0]), F.p[1], F.p[2] + (f + j) * sp[1]];
 }
-const guideFor = (SUP, rule, k) => { const G = SUP.guides[rule.guide]; if (!G || !G.length) throw new Error('Flora: a ' + SUP.kind + ' has no "' + rule.guide + '" line to grow along'); return G[(k + (rule.guideFrom ?? 0)) % G.length]; };
+const guideFor = (SUP, rule, k) => { const G = SUP.guides[rule.guide]; if (!G || !G.length) throw new Error('Flora: a ' + SUP.kind + ' has no "' + rule.guide + '" line to grow along'); return G[(k * (rule.guideStep ?? 1) + (rule.guideFrom ?? 0)) % G.length]; };          // (guideStep: every second line, a wisteria's limbs along every other rafter: FLORA VINES FIX)
 // a stem along a guide line: from where it starts on it (the nearest point to `from`, or its start), `length` along it;
 // `twine` { r, turns (a metre), phase }: wound round the line, `r` out from it (round a post or a wire: its radius and the
 // stem's own; several stems a phase apart make a rope); `wander` metres of slow sway off the line; on a face, laid back onto
@@ -1676,6 +1676,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
         // (root: the wood this head grows from; via: the point its own little stalk leaves from, where the carry sets it off the stem)
         const hs = carry(f, end, stage, stream(hash(seed, 109, A.id, si, q))), single = !off && q === 0 && per === 1 && hs.length === 1 && (f.carry.how || 'single') === 'single' && clear === tip && A.pts && A.span;
         if (sock.sizeK && recipe.support) for (const h of hs) h.size *= sock.sizeK;          // (FLORA VINES sizeK: the same flower bigger on one support, as a wisteria's chains are longest hung under a pergola)
+        if (sock.longK && recipe.support) for (const h of hs) if (h.long) h.long *= Array.isArray(sock.longK) ? lerp(sock.longK[0], sock.longK[1], Math.pow((hash(h.key, 151) >>> 0) / 4294967296, 0.8)) : sock.longK;          // (FLORA VINES FIX longK: a chain of cards that long times its own, each its own length within the range: an old wisteria's chains, long and uneven, hanging from a pergola)
         if (sock.hang && recipe.support) for (const h of hs) h.d = norm(add(mul(norm(h.d), 1 - sock.hang), [0, -sock.hang, 0]));          // (FLORA VINES hang: chains that hang straight down under their stem, as a wisteria's do, whichever way the stem runs)
         for (const h of hs) clearHead(h, f, A, stemSegs, off);
         if (single) hs[0].neck = neckFor(A, hs[0], f, F, ax);          // (a nodding head: the stem's top arches over into its back, FLORA JOINS)
@@ -1738,7 +1739,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
  if (recipe.support) F.blooms = F.blooms.filter((b) => { const D = headDir(b.fl, b), reach = b.size * (b.fl.card ? b.fl.card.h : 1); return b.p[1] + Math.min(0, D[1]) * reach > 0.01; });          // (FLORA VINES: a chain or a bunch that would hang into the ground, off a vine sprawled on it, is not grown)
   // (and no head's little stalk, nor any stem, through a neighbour head, of its own bunch or another's: a head still
   // crossed is stood further out along the way it faces, its own little stalk drawn out to it; FLORA JOINS)
-  const stemSegs = []; for (const B of ax.all) if (B.rule.tube !== false) { const n = B.pts.length - 1; for (let i = 0; i < n; i++) stemSegs.push([B.pts[i], B.pts[i + 1], B]); for (let m = 1; m <= Math.max(n - 1, 6); m++) if (m !== n) for (let i = 0; i < m; i++) stemSegs.push([pointOn(B, i / m), pointOn(B, (i + 1) / m), B]); }          // (as grown, and as drawn in fewer pieces at the lower tiers)
+  const stemSegs = []; for (const B of ax.all) if (B.rule.tube !== false) { const n = B.pts.length - 1; for (let i = 0; i < n; i++) stemSegs.push([B.pts[i], B.pts[i + 1], B]); if (!B.rule.whole) for (let m = 1; m <= Math.max(n - 1, 6); m++) if (m !== n) for (let i = 0; i < m; i++) stemSegs.push([pointOn(B, i / m), pointOn(B, (i + 1) / m), B]); }          // (as grown, and as drawn in fewer pieces at the lower tiers; `whole`: a stem always drawn in all its pieces, with `allSegs`, a wisteria's limb along a beam: FLORA VINES FIX)
   const leafCards = F.cards.filter((k) => !k.blossom), inLeafCard = (b, p) => { const c = mad(p, b.d, b.size * 0.2), r = b.size * 0.45; return leafCards.some((k) => { const v = sub(c, k.c), n = norm(cross(k.r, k.u)); return Math.abs(dot(v, n)) < r && Math.abs(dot(v, k.r)) < k.w * 0.42 && Math.abs(dot(v, k.u)) < k.h * 0.42; }); };          // (and not into a leaf card: the heads were stood clear of those first)
   for (let pass = 0; pass < 3; pass++) {
     const allSegs = stemSegs.slice(); for (const st of F.stalks) for (let i = 0; i + 1 < st.pts.length; i++) allSegs.push([st.pts[i], st.pts[i + 1], st]); for (const b of F.blooms) for (const st of b.links) allSegs.push([st.pts[0], st.pts[st.pts.length - 1], st]);
