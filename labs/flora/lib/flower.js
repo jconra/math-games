@@ -32,7 +32,7 @@
 //            the head hangs over), flat }
 // Every petal bends along its length (its profile) and the broad ones are cupped across; a head has a bud, an open and a
 // faded form (stage 0..2), and behind it sepals or bracts, so its back reads as a flower too.
-import { HEADS2, HEADS3, HEADS4 } from './cells.js?v=29';
+import { HEADS2, HEADS3, HEADS4 } from './cells.js?v=30';
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -597,7 +597,7 @@ export const FLOWERS = {
   // FLORA GROUND (each from its photographs, reference/flora/<plant>/):
   // a pampas grass plume: a tall silky feather on a long bare stalk, creamy white, a little pink-tinged when new; in bud a
   // narrow pale sheath; over, it goes a duller buff and thinner, and stays all winter
-  pampas: { label: 'Pampas grass', shape: 'cup', size: 0.05, cardBuds: true, card: { pic: 'plume', n: 3, w: 3.4, h: 11 }, seed: { kind: 'dry', a: '#a89a7a', b: '#d4c6a6', w: 1.15, h: 1.0 }, colours: { tip: '#ecdfc2', base: '#cdbd9a', back: '#a09068', sepal: '#8a9a62' }, carry: { how: 'single', nod: 0.12 } },
+  pampas: { label: 'Pampas grass', shape: 'cup', size: 0.065, cardBuds: true, card: { pic: 'plume', n: 3, w: 3.2, h: 14 }, seed: { kind: 'dry', a: '#a89a7a', b: '#d4c6a6', w: 1.15, h: 1.0 }, colours: { tip: '#ecdfc2', base: '#cdbd9a', back: '#a09068', sepal: '#8a9a62' }, carry: { how: 'single', nod: 0.12 } },
   // a blue fescue's seed panicle: a slim spike of small spikelets on a thin stalk, blue-green at first, soon tan
   fescue: { label: 'Blue fescue', shape: 'cup', size: 0.012, cardBuds: true, card: { pic: 'panicle', n: 2, w: 2.4, h: 9 }, seed: { kind: 'dry', a: '#a89060', b: '#d4c08e', w: 1.0, h: 1.0 }, colours: { tip: '#d0bc88', base: '#a8946a', back: '#8a8a62', sepal: '#8aa0a0' }, carry: { how: 'single', nod: 0.15 } },
   // a clover head: a round ball of tiny pea florets, white (pink-tinged at the foot) or a red clover's pinkish red; the
@@ -669,7 +669,7 @@ export const FLOWERS = {
   hydrangea: { label: 'Hydrangea', shape: 'cup', size: 0.28, card: { pic: 'mophead', n: 3, w: 1, h: 0.9, foot: 0.08, top: { pic: 'mophead', w: 0.9, at: 0.45, dome: 0.45 } }, fade: { brown: 0.9, shrink: 0.95, drop: 9 }, colours: { tip: '#9eaae6', base: '#7a6cc0', centre2: '#7a6cc0', back: '#5a7a3a', faded: '#b49c78' }, carry: { how: 'single', nod: 0.15 } },          // (fading to papery tan and staying on the bush, as the real heads do)
   hydrangeaPink: { label: 'Hydrangea (pink)', shape: 'cup', size: 0.28, card: { pic: 'mophead', n: 3, w: 1, h: 0.9, foot: 0.08, top: { pic: 'mophead', w: 0.9, at: 0.45, dome: 0.45 } }, fade: { brown: 0.9, shrink: 0.95, drop: 9 }, colours: { tip: '#ec9ec4', base: '#c8648e', centre2: '#c8648e', back: '#5a7a3a', faded: '#b49c78' }, carry: { how: 'single', nod: 0.15 } },
   rhododendron: { label: 'Rhododendron', shape: 'cup', size: 0.22, fade: { brown: 0.85, shrink: 0.12, drop: 5, cards: true }, card: { pic: 'truss', n: 3, w: 1.1, h: 0.95, foot: 0.12, top: { pic: 'truss', w: 1.0, at: 0.5, dome: 0.6 } }, colours: { tip: '#e0609e', base: '#a8306e', centre2: '#a8306e', back: '#4a6a30', faded: '#6a4a3a' }, carry: { how: 'single', nod: 0.05 } },
-  lavender: { label: 'Lavender', shape: 'cup', size: 0.02, card: { pic: 'lupine', n: 2, w: 0.75, h: 4.4, foot: 0.02 }, colours: { tip: '#8a6ac8', base: '#5e4aa0', back: '#6a7a5a', faded: '#7a6a5a' }, carry: { how: 'single', nod: 0.04 } },
+  lavender: { label: 'Lavender', shape: 'cup', size: 0.02, card: { pic: 'lupine', n: 2, w: 0.75, h: 4.4, foot: 0.02 }, colours: { tip: '#7058b8', base: '#4a3696', back: '#6a7a5a', faded: '#7a6a5a', centre2: '#5e6e50' }, carry: { how: 'single', nod: 0.04 } },
   heather: { label: 'Heather', shape: 'bell', size: 0.02, card: { pic: 'heathSpike', n: 2, w: 1.0, h: 4.0, foot: 0.02 }, colours: { tip: '#d896c8', base: '#b072a6', streak: '#9a6090', centre2: '#8a5a7a', back: '#4a5a32', faded: '#7a4a3a' }, carry: { how: 'single', nod: 0.08 } },
   gorse: { label: 'Gorse', shape: 'cup', size: 0.018, petals: 5, petal: 'round', centre: { kind: 'none' }, colours: { tip: '#f6d424', base: '#e0aa10', streak: '#c88a08', centre2: '#3a3a1e', back: '#4a5a2a' }, carry: { how: 'cluster', n: 6 } },
   yew: { label: 'Yew', shape: 'cup', size: 0.004, petals: 4, petal: 'round', centre: { kind: 'none' }, colours: { tip: '#8a8a4e', base: '#6a6a3a', streak: '#5a5a32', centre2: '#4a5a32', back: '#2a3a22' }, carry: { how: 'cluster', n: 4 } },          // (FLORA GROUND: tiny, hardly seen; the red berry cups follow)

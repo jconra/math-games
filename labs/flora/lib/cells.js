@@ -122,6 +122,8 @@ export const CELLS = {
   holly:     { w: 256, h: 256, anchor: 'c', what: 'Holly: glossy oval leaves with wavy edges set with sharp spines, crowded in a clump' },
   box:       { w: 256, h: 256, anchor: 'c', what: 'Boxwood: a tight carpet of tiny round glossy leaves, no sky between (a clipped surface)' },
   heads3:    { w: 384, h: 256, anchor: 'b', what: 'More whole heads from the side, for crossed cards: a lilac\'s cone of tiny four-petal florets; a hydrangea\'s dome of four-petal florets (top) over a rhododendron\'s round truss of trumpets (bottom); a heather\'s spike of tiny bells up a leafy shoot' },
+  // (FLORA SHRUBS FIX: at the end again)
+  lavSpikes: { w: 256, h: 256, anchor: 'b', what: 'Lavender in flower: a sheaf of thin upright stalks from the bottom middle, each ending in a slim spike of small florets in rings, the rings apart low on the spike (blossom, in the flower\'s colours, the stalks in the third)' },
   // (FLORA GROUND: the atlas's second page. Every picture from here on goes on it when the whole library is packed; see
   // PAGE_ONE_LAST below)
   foxtail:   { w: 256, h: 512, anchor: 'b', what: 'A bristlecone pine shoot from the side: two long dense bottle-brushes of short dark needles in fives clasping the twig all along, flecked with pale resin (a foxtail)' },
@@ -150,7 +152,7 @@ const SIZES = [[1024, 1024], [2048, 1024], [2048, 2048], [4096, 2048], [4096, 40
 // when the pictures asked for do not all fit on one. A game or a lab that asks for a few plants still gets one page (and
 // a shader with one picture in it), whichever pictures they are. A second-page picture's corners have 1 added to their
 // across number (u from 1 to 2), so the plant's arrays say which page each card is on and one material draws both.
-export const PAGE_ONE_LAST = 'heads3';
+export const PAGE_ONE_LAST = 'lavSpikes';
 // Pack the named pictures (all of them if none are named) into the smallest atlas that holds them, on one page if they
 // fit, else on two (above). `scale` 1 is full size; 0.5 halves every picture (a quarter of the memory).
 //   -> { width, height, scale, names, px, uv, next }: names and px are the first page's ({ name: { x, y, w, h } });
@@ -222,7 +224,7 @@ function packPage(names, scale) {
 // and every strip keeps its own size, so every older bark draws exactly as before. The shaders divide by BARK_SLOTS.)
 export const BARK_SLOTS = 16;
 export const BARK = { w: 128 * BARK_SLOTS, h: 1024, strip: 128 };
-export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel', 'smooth', 'gum', 'cap', 'moss'];
+export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel', 'smooth', 'gum', 'cap', 'moss', 'flesh'];
 export const BARK_WHAT = {
   oak: 'Oak: long ridges and deep furrows', plates: 'Pine: big flat plates with dark cracks', birch: 'Birch and aspen: pale, with dark marks',
   fibre: 'Stringy bark (juniper, cedar, tree fern)', rings: 'Palm: rings where old fronds fell', scales: 'Cycad: diamond-shaped leaf bases',
@@ -232,7 +234,8 @@ export const BARK_WHAT = {
   gum: 'Gum bark: smooth and pale, shedding in long patches and strips that leave grey, cream and tan in streaks up the trunk (eucalyptus)',
   cap: 'A mushroom cap\'s skin: smooth, faintly streaked out from the middle, with raised round flecks in the second colour (a fly agaric\'s white spots; give both colours alike for a plain cap)',
   moss: 'Moss: a close fuzz of tiny shoot tips, lighter and darker in patches, with a few brighter tufts',
+  flesh: 'A mushroom\'s flesh: smooth and plain, fine faint lines along it (a stalk\'s fibres; round a cap, the grooves out from its middle), soft patches toward the second colour',
 };
 // how much bark, in metres, one strip's width covers round a trunk (a thick trunk wraps the strip round more than once)
-export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9, smooth: 1.1, gum: 1.4, cap: 0.07, moss: 0.09 };
+export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9, smooth: 1.1, gum: 1.4, cap: 0.07, moss: 0.09, flesh: 0.4 };
 export function barkIndex(name) { const i = BARKS.indexOf(name); if (i < 0) throw new Error('Flora: no bark called "' + name + '"'); return i; }

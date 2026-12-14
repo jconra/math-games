@@ -15,12 +15,12 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=29';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=29';
-import { mipChain } from './mips.js?v=29';
-import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=29';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=29';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=29';
+import { packCells, BARK, BARKS, BARK_SLOTS } from './cells.js?v=30';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=30';
+import { mipChain } from './mips.js?v=30';
+import { growPlant, cellsOf, DUST_GLSL } from './grow.js?v=30';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=30';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=30';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -488,7 +488,11 @@ export class Flora {
     for (let i = 0; i < SH * SH; i++) { const v = Math.round(255 * (1 - Math.exp(-A[i] * 1.6))); d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
     tex.needsUpdate = true;
     const p = plane.attributes.position, uv = plane.attributes.uv, C = [[x0, z0, 0, 0], [x1, z0, 1, 0], [x0, z1, 0, 1], [x1, z1, 1, 1]];
-    for (let i = 0; i < 4; i++) { p.setXYZ(i, C[i][0], 0.012, C[i][1]); uv.setXY(i, C[i][2], C[i][3]); }
+    // (lifted a little off the ground so it never fights it; a plant under a hand high, a mushroom's, is lifted less, as
+    // a stalk's foot seen through the lifted shadow showed as a dark band round it: FLORA GROUND)
+    let top = 0; for (let i = 1; i < pos.length; i += 3) if (pos[i] > top) top = pos[i];
+    const lift = Math.min(0.012, Math.max(0.002, top * 0.02));
+    for (let i = 0; i < 4; i++) { p.setXYZ(i, C[i][0], lift, C[i][1]); uv.setXY(i, C[i][2], C[i][3]); }
     p.needsUpdate = true; uv.needsUpdate = true; plane.computeBoundingSphere(); plane.computeBoundingBox();
     void cell;
   }

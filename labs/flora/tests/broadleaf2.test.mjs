@@ -25,12 +25,14 @@ test('the new ones are in the library, two as broadleaf trees and the flowering 
   assert.ok(BARKS.includes('gum') && BARKS.length <= 16, 'the gum bark, and the bark atlas still has room');
 });
 
-test('every picture the library has still packs into one atlas (the grid fallback when shelves run out)', () => {
+test('every picture the library has still packs into the atlas, none overlapping on its page (the grid fallback when shelves run out; two pages since FLORA GROUND)', () => {
   const names = Object.keys(CELLS), pk = packCells(names);
   assert.ok(pk.width <= 4096 && pk.height <= 4096, `${pk.width}x${pk.height}`);
-  for (const n of names) assert.ok(pk.px[n], n);
-  const rs = names.map((n) => pk.px[n]);
-  for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${names[i]} overlaps ${names[j]}`); }
+  for (const n of names) assert.ok(pk.px[n] || (pk.next && pk.next.px[n]), n);
+  for (const page of [pk, pk.next].filter(Boolean)) {
+    const ns = Object.keys(page.px), rs = ns.map((n) => page.px[n]);
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${ns[i]} overlaps ${ns[j]}`); }
+  }
 });
 
 test('each costs no more than its kind: the eucalyptus the birch, the banyan the oak; the flowering ones the magnolia in flower and the birch out of it; the cherry and apple no dearer for their changes', () => {
