@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=36';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=36';
+import { mulberry32 } from './rng.js?v=37';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=37';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -2282,21 +2282,32 @@ function lotusLeafPaint(g, rand, w, h, low) {
   g.strokeStyle = enc(0.36, 0.3, 0, 0.7); g.lineWidth = 2.2 * k; path(); g.stroke();
   g.restore();
 }
-// DUCKWEED from above: a patch of tiny oval fronds, most with a daughter budding from one side, packed close with the
-// odd chink of water, thinning out to a ragged edge; each frond lighter at its top, a fleck of shine
+// DUCKWEED from above: a patch of tiny oval fronds, most with a daughter budding from one side, packed edge to edge over
+// an even green so no water shows inside, all one mid green within a narrow range (many patches laid over one another read
+// as one even skin, with no step in shade where they meet), the edge breaking up into scattered fronds and specks with
+// water between, a chink or two of open water near it (FLORA JUNGLE FIX: was hundreds of fronds of mixed greens with dark
+// rims, lime at the edges, which a pond of many patches showed as blotches)
 function duckweedPaint(g, rand, w, h, low) {
-  const cx = w / 2, cy = h / 2, k = w / 256, R0 = w * 0.45, E = 18, edge = Array.from({ length: E }, () => 0.72 + rand() * 0.28);
+  const cx = w / 2, cy = h / 2, k = w / 256, R0 = w * 0.46, E = 22, edge = Array.from({ length: E }, () => 0.8 + rand() * 0.2);
   const rEdge = (a) => { const f = ((a / TAU) * E + E) % E, i = Math.floor(f), t = f - i, u = t * t * (3 - 2 * t); return R0 * (edge[i] + (edge[(i + 1) % E] - edge[i]) * u); };
-  const N = low ? 520 : 1500, fronds = [];
-  for (let i = 0; i < N; i++) { const a = rand() * TAU, d = Math.sqrt(rand()), rr = rEdge(a); if (d > 0.6 && rand() < (d - 0.6) * 2.4) continue; /* (thinning out to the edge, so patches merge into one skin) */ fronds.push({ x: cx + Math.cos(a) * d * rr, y: cy + Math.sin(a) * d * rr, s: (low ? 6 : 3.4 + rand() * 2.6) * k, rot: rand() * TAU, lum: 0.46 + rand() * 0.3, yel: 0.45 + rand() * 0.5, kid: rand() < 0.6, z: rand() }); }
+  const solid = 0.74, inside = (x, y, m) => { const a = Math.atan2(y - cy, x - cx); return Math.hypot(x - cx, y - cy) < rEdge(a) * m; };
+  g.fillStyle = enc(0.4, 0.5); g.beginPath(); for (let i = 0; i <= 90; i++) { const a = i / 90 * TAU, r = rEdge(a) * solid; i ? g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.closePath(); g.fill();          // (the even green under the fronds)
+  const gaps = []; for (let i = 0; i < 5; i++) { const a = rand() * TAU, d = solid * (0.55 + rand() * 0.35); gaps.push([cx + Math.cos(a) * rEdge(a) * d, cy + Math.sin(a) * rEdge(a) * d, (5 + rand() * 6) * k]); }
+  const N = low ? 900 : 2600, fronds = [];
+  for (let i = 0; i < N; i++) {
+    const a = rand() * TAU, d = Math.sqrt(rand()) * 1.04, rr = rEdge(a), s = (low ? 5.2 : 3.2 + rand() * 1.4) * k, x = cx + Math.cos(a) * d * rr, y = cy + Math.sin(a) * d * rr, lum = (0.5 + rand() * 0.18) * (rand() < 0.18 ? 0.84 : 1), yel = 0.5 + rand() * 0.16, kid = rand() < 0.55, rot = rand() * TAU, z = rand(), keep = rand();
+    if (d > solid && keep < Math.pow((d - solid) / (1.04 - solid), 0.7) * 0.92) continue;          // (thinning out past the solid middle to scattered fronds and specks at the edge)
+    if (gaps.some(([gx, gy, gr]) => Math.hypot(x - gx, y - gy) < gr)) continue;
+    fronds.push({ x, y, s: d > solid + 0.12 && keep < 0.5 ? s * 0.6 : s, rot, lum, yel, kid, z });
+  }
+  if (gaps.length) { g.save(); g.globalCompositeOperation = 'destination-out'; for (const [gx, gy, gr] of gaps) { g.beginPath(); g.arc(gx, gy, gr * 0.85, 0, TAU); g.fill(); } g.restore(); }          // (open water in the chinks)
   fronds.sort((p, q) => p.z - q.z);
   for (const f of fronds) {
-    const lim = Math.hypot(f.x - cx, f.y - cy) + f.s * 2.2; if (lim > w * 0.495) continue;
-    g.fillStyle = enc(f.lum * 0.55, f.yel * 0.7); g.beginPath(); g.ellipse(f.x, f.y, f.s * 1.12, f.s * 0.82, f.rot, 0, TAU); g.fill();          // (a darker rim, so frond stands off frond)
-    const gr = g.createLinearGradient(f.x - f.s, f.y - f.s, f.x + f.s, f.y + f.s); gr.addColorStop(0, enc(Math.min(1, f.lum * 1.15), Math.min(1, f.yel + 0.12))); gr.addColorStop(1, enc(f.lum * 0.88, f.yel));
-    g.fillStyle = gr; g.beginPath(); g.ellipse(f.x, f.y, f.s, f.s * 0.72, f.rot, 0, TAU); g.fill();
-    if (f.kid) { const b = f.rot + (rand() < 0.5 ? 1 : -1) * 1.1, bx = f.x + Math.cos(b) * f.s * 1.15, by = f.y + Math.sin(b) * f.s * 1.15; g.fillStyle = enc(f.lum * 0.6, f.yel * 0.7); g.beginPath(); g.ellipse(bx, by, f.s * 0.72, f.s * 0.55, b, 0, TAU); g.fill(); g.fillStyle = enc(Math.min(1, f.lum * 1.08), Math.min(1, f.yel + 0.15)); g.beginPath(); g.ellipse(bx, by, f.s * 0.62, f.s * 0.46, b, 0, TAU); g.fill(); }
-    if (!low) { g.fillStyle = enc(Math.min(1, f.lum * 1.45), f.yel * 0.8, 0, 0.55); g.beginPath(); g.arc(f.x - f.s * 0.3, f.y - f.s * 0.22, f.s * 0.22, 0, TAU); g.fill(); }
+    if (Math.hypot(f.x - cx, f.y - cy) + f.s * 2.2 > w * 0.495) continue;
+    g.fillStyle = enc(f.lum * 0.78, f.yel * 0.92); g.beginPath(); g.ellipse(f.x, f.y, f.s * 1.08, f.s * 0.8, f.rot, 0, TAU); g.fill();          // (a faint rim, so frond stands off frond up close)
+    g.fillStyle = enc(f.lum, f.yel); g.beginPath(); g.ellipse(f.x, f.y, f.s, f.s * 0.72, f.rot, 0, TAU); g.fill();
+    if (f.kid) { const b = f.rot + (f.z < 0.5 ? 1 : -1) * 1.1, bx = f.x + Math.cos(b) * f.s * 1.1, by = f.y + Math.sin(b) * f.s * 1.1; g.fillStyle = enc(f.lum * 1.03, f.yel + 0.04); g.beginPath(); g.ellipse(bx, by, f.s * 0.62, f.s * 0.46, b, 0, TAU); g.fill(); }
+    if (!low) { g.fillStyle = enc(Math.min(1, f.lum * 1.18), f.yel * 0.9, 0, 0.35); g.beginPath(); g.arc(f.x - f.s * 0.3, f.y - f.s * 0.22, f.s * 0.2, 0, TAU); g.fill(); }
   }
 }
 // A WATER HYACINTH LEAF from its foot: a short stalk swollen into a pale spongy float a third of the way up, narrowing to a

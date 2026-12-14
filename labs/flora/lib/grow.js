@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=36';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=36';
-import { skyField } from './light.js?v=36';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=36';
+import { hash, stream } from './rng.js?v=37';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=37';
+import { skyField } from './light.js?v=37';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=37';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -658,7 +658,7 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
     } else if (rule.type === 'frond') {
       // (FLORA JUNGLE: `youngCell` a young leaf's own picture until `adultAt`, and on `youngShare` of the grown plant's leaves; `youngWide`:
       // a young blade as narrow as it is short (true), or part way (a power below 1), so a young monstera's is a heart, an elephant ear's an arrow)
-      for (const A of on(rule.on)) F.fronds.push({ ax: A, cell: rule.youngCell && (g < (rule.adultAt ?? 0.55) || ((A.id * 0.6180339) % 1) < (rule.youngShare ?? 0)) ? rule.youngCell : rule.cell, width: rng(rule.width, A.R) * (0.45 + 0.55 * A.cg) * (rule.youngWide ? A.lenK ** (rule.youngWide === true ? 1 : rule.youngWide) : 1), fold: rule.fold ?? 0.25, order: A.order, roll: A.R.range(-1, 1) * (rule.roll ?? 0.15), gloss: rule.gloss ?? 0, col: [A.R.range(-1, 1), A.R.range(-1, 1)], curl: rule.curl ?? 0, leaf: rule.leaf, from: rule.from ?? 0, solid: !!rule.solid });
+      for (const A of on(rule.on)) F.fronds.push({ ax: A, cell: rule.youngCell && (g < (rule.adultAt ?? 0.55) || ((A.id * 0.6180339) % 1) < (rule.youngShare ?? 0)) ? rule.youngCell : rule.cell, width: rng(rule.width, A.R) * (0.45 + 0.55 * A.cg) * (rule.youngWide ? A.lenK ** (rule.youngWide === true ? 1 : rule.youngWide) : 1), fold: rule.fold ?? 0.25, order: rule.stalk && A.parent ? A.parent.order : A.order, roll: A.R.range(-1, 1) * (rule.roll ?? 0.15), gloss: rule.gloss ?? 0, col: [A.R.range(-1, 1), A.R.range(-1, 1)], curl: rule.curl ?? 0, leaf: rule.leaf, from: rule.from ?? 0, solid: !!rule.solid, ...(rule.stalk ? { stalk: true } : {}) });
     } else if (rule.type === 'strands') {      // WILLOW: a weeping willow's hanging strands, each a long narrow picture of its leaves hung down a real strand
       const last = new Map(); for (const tag of [].concat(rule.on)) for (const A of on(tag)) if (A.parent && (!last.get(A.parent) || last.get(A.parent).t < A.t)) last.set(A.parent, A);          // (the strand at the end of each twig or limb: kept at every tier, so no twig ends bare)
       for (const tag of [].concat(rule.on)) for (const A of on(tag)) {
@@ -689,7 +689,9 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
         const c = [Math.cos(az) * d, (rule.y ?? 0.01) + (rule.layer ? k * rule.layer : R.range(0, 0.004)), Math.sin(az) * d];          // (layer: each pad that far over the one before, so overlapping pads never fight for the same depth: duckweed's, FLORA JUNGLE)
         let dir = [Math.cos(turn), 0, Math.sin(turn)];
         if (rule.lift) { const tl = rng(rule.tilt ?? 0, R), up = rng(rule.lift, R) * lerp(0.4, 1, young) * (1 - 0.5 * q); dir = [dir[0] * Math.cos(tl), Math.sin(tl), dir[2] * Math.cos(tl)]; c[1] += up + Math.abs(Math.sin(tl)) * size * 0.5; }          // (lift, tilt: a carpet in layers, each patch held up off the ground and tipped a little, higher toward the middle: an ivy's, FLORA GROUND FIX)
-        F.leaves.push({ p: mad(c, dir, -size / 2), dir, w: size * (rule.aspect ?? 1), l: size, cell: rule.cell, droop: 0, order: R(), phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf: rule.leaf, twist: 0, ax: null, t: 0, pad: true, ...(rule.thin ? { thin: true, order: (k + 0.5) / n } : {}) });
+        const lp = { p: mad(c, dir, -size / 2), dir, w: size * (rule.aspect ?? 1), l: size, cell: rule.cell, droop: 0, order: R(), phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf: rule.leaf, twist: 0, ax: null, t: 0, pad: true, ...(rule.thin ? { thin: true, order: (k + 0.5) / n } : {}) };
+        if (rule.even) { lp.col = [0, 0]; lp.even = true; }          // (even: every pad the one colour, so a skin of them has no step in shade where they meet: duckweed's, FLORA JUNGLE FIX)
+        F.leaves.push(lp);
       }
     } else if (rule.type === 'fans') {        // rings of thin branchlets up a jointed stem, each ring a shallow funnel
       for (const A of on(rule.on)) {
@@ -1062,7 +1064,7 @@ function emitLeaf(geo, lf, bent, uv, leaf) {
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, p = leafAt(lf, t), row = [];
     geo.bendS = t;
-    const nr = lf.arch ? norm(mul(cross(S, norm(sub(leafAt(lf, Math.min(1, t + 0.02)), leafAt(lf, Math.max(0, t - 0.02))))), sg)) : norm(add(N, mul(d, 0.3 * t)));
+    const nr = lf.arch ? norm(mul(cross(S, norm(sub(leafAt(lf, Math.min(1, t + 0.02)), leafAt(lf, Math.max(0, t - 0.02))))), sg)) : lf.even ? N : norm(add(N, mul(d, 0.3 * t)));          // (an even pad lies flat and is lit flat: FLORA JUNGLE FIX)
     for (const j of [-1, 1]) row.push(geo.vert(mad(p, S, j * lf.w * 0.5), nr, lerp(rect[0], rect[2], 0.5 + j * 0.5), lerp(rect[3], rect[1], t), A, B, C, 1, 1, 0, t, lf.phase, 0, 1));
     rows.push(row);
   }
@@ -1293,6 +1295,7 @@ function emitAll(geo, sk, d, uv) {
   const keepStr = Math.max(lerp(recipe.floor?.strands ?? 0.3, 1, smooth(0, 0.75, d)),          // (a recipe's `floor`: the share of its strands, leaves kept at the least detail, FLORA CONIFERS)
     smooth(0.3, 0.62, d)), needs = new Set();
   for (const st of F.strands) if (st.order < keepStr) for (let P = st.ax.parent; P && P.pts; P = P.parent) needs.add(P);
+  const ownStalk = new Map(); for (const f of F.fronds) if (f.stalk && f.ax.parent) ownStalk.set(f.ax.parent, !(f.order >= lerp(0.4, 1, smooth(0, 0.35, d)) && F.fronds.length > 5));          // (a frond's `stalk`: the stalk its blade grows from is drawn just while the blade is, so no stalk stands bare and no blade floats: FLORA JUNGLE FIX)
   // (which heads are drawn at this detail, as the heads below are: the stems that carry them are drawn with them)
   // (openFirst: at the lowest detail, where a closed bud is not drawn, a spike keeps as many heads as it would keep in all,
   // but only open ones, and every so many up the spike, so a foxglove's cheapest spire is a dozen open bells set evenly up it,
@@ -1307,6 +1310,7 @@ function emitAll(geo, sk, d, uv) {
   const draw = new Set(), keepLeaves0 = lerp(recipe.floor?.leaves ?? 0.25, 1, smooth(0, 0.6, d)), leafOn = new Set(); for (const l of F.leaves) if (!l.pad && l.ax && l.order < keepLeaves0 && !fallen(recipe, l.phase)) leafOn.add(l.ax);          // (a single leaf drawn: the stem it grows on is drawn, FLORA JOINS)
   for (const A of ax.all) {
     if (A.rule.tube === false) continue;
+    if (ownStalk.has(A)) { if (ownStalk.get(A)) draw.add(A); continue; }
     const keep = A.level === 0 || A.rule.keep || needs.has(A) ? 1 : A.rule.hang ? smooth(0.5, 0.85, d) : A.level === 1 ? smooth(0.05, 0.28, d) : smooth(0.3, 0.62, d);          // (a strand's own wood only near full detail: below that its picture is the strand)
     const carries = (A.flCard != null && (A.flCard < keepCards0 * 1.15 || A.flCard <= 0.06)) || (A.flHead != null && A.flHead < keepBlooms0) || shownOn.has(A) || leafOn.has(A);          // (shownOn: a head kept at every tier, `keepAll`, keeps its stalk: FLORA JOINS)          // (nothing floats: wood that carries a flower being drawn is drawn, at every tier)
     if (A.order * 0.999 >= keep && A.level > 0 && !carries) continue;
@@ -2109,7 +2113,7 @@ function emitMap(geo, sk, want, uv) {
   const tube = (A, sides, segs) => { if (geo.sk && !geo.noBend) axisNode(geo.sk, A); const T = { ...A, rule: { ...A.rule, flare: 1, roots: 0, ribs: 0, stopAt: undefined } }; emitTube(geo, T, sides, segs / (A.pts.length - 1), recipe); if (geo.wood.has(T)) { geo.wood.set(A, geo.wood.get(T)); geo.wood.delete(T); } };          // (kept under the stem itself, so what hangs on it is welded to it as drawn: FLORA JOINS)
   // wood: the trunks first; then, where nothing else is to be drawn, the limbs
   // (a trunk that forks low is one length, and its biggest limbs follow it up into the crown; a tall trunk is two lengths)
-  const weep = F.strands.length > 0 && !cards && isWoody(recipe), sleeves = F.strands.some((st) => st.open) && (recipe.leafDrop || 0) < 0.5, woodMax = bare ? want * (sleeves ? 0.6 : 1) : want * (stars ? 0.14 : weep ? 0.56 : 0.28), tall = trunks.length > 0 && reach(trunks[0]) > recipe.height * 0.45;
+  const weep = F.strands.length > 0 && !cards && isWoody(recipe), sleeves = F.strands.some((st) => st.open) && (recipe.leafDrop || 0) < 0.5, woodMax = bare ? want * (sleeves ? 0.6 : 1) : want * (stars ? 0.14 : weep ? 0.56 : F.fronds.some((f) => f.stalk) ? 0.45 : 0.28), tall = trunks.length > 0 && reach(trunks[0]) > recipe.height * 0.45;
   const tSides = bare ? (want >= 150 ? 6 : 4) : trunks.length <= 2 && !weep ? 4 : 3, tSegs = stars || weep ? 1 : trunks.length <= 2 && want >= 60 && (tall || bare) ? 2 : 1;
   trunks.forEach((A, i) => { if (i === 0 || geo.tris + 2 * tSides * tSegs <= woodMax) tube(A, tSides, Math.min(tSegs, A.pts.length - 1)); });
   // (a weeping willow: its trunk in one piece and as many of its great limbs as half the triangles allow, each in two
@@ -2117,6 +2121,7 @@ function emitMap(geo, sk, want, uv) {
   const mapWood = new Set();
   const stub = (q) => q.span < recipe.height * 0.1 && F.blooms.some((b) => b.hostAx === q || b.on === q);          // (a flower's own short stub, a prickly pear's ovary or a barrel's crown bud: not wood for the Map form; its head, if drawn, is set on the wood: FLORA DESERT)
   let limbs = tubes.filter((q) => q.level > 0 && (bare || q.level === 1) && !(weep && q.rule.keep && q.tag !== 'limb') && !stub(q)).sort((a, b) => b.rad[0] * reach(b) - a.rad[0] * reach(a));
+  { const own = new Set(F.fronds.filter((f) => f.stalk).map((f) => f.ax.parent)); if (own.size) { const a = limbs.filter((q) => own.has(q)), b = limbs.filter((q) => !own.has(q)); limbs = []; for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) limbs.push(a[i]); if (b[i]) limbs.push(b[i]); } } }          // (a frond's own `stalk` taken turn about with the rest, so the blades kept stand on their stalks, never in the air, and the flowers keep theirs: FLORA JUNGLE FIX)
   if (weep && limbs.length > 2) {          // (the limbs taken all round the tree, each the farthest round from those taken, so its curtain is all round)
     const az = (A) => { const e = A.pts[A.pts.length - 1]; return Math.atan2(e[2], e[0]); }, gap = (a, b) => Math.abs(((a - b + 3 * Math.PI) % TAU) - Math.PI);
     const out = [limbs[0]], rest = limbs.slice(1);
