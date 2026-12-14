@@ -12,9 +12,9 @@ function mats() {
   if (MATS) return MATS;
   const rock = makeRubbleTexture(), board = boardTexture(11, [150, 132, 110]), planks = plankTexture(7, [128, 108, 84]);
   MATS = {
-    stone: new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normalMap, color: 0xc8beb0, roughness: 0.95 }),
+    stone: new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normalMap, color: 0xffffff, roughness: 0.95 }),
     planks: new THREE.MeshStandardMaterial({ map: planks, roughness: 0.9 }),
-    wood: new THREE.MeshStandardMaterial({ map: board, color: 0xb0a490, roughness: 0.9 }),
+    wood: new THREE.MeshStandardMaterial({ map: board, color: 0xd8ccb8, roughness: 0.9 }),
     wire: new THREE.MeshStandardMaterial({ color: 0x3a3a38, roughness: 0.6, metalness: 0.5 }),
     string: new THREE.MeshStandardMaterial({ color: 0xc8b890, roughness: 1 }),
   };

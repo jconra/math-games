@@ -21,6 +21,8 @@ const SHRUBS = ['lilac', 'lilacWhite', 'hydrangea', 'hydrangeaPink', 'rhododendr
 const GROUND = ['bristlecone', 'monkeyPuzzle', 'yew', 'pampas', 'blueFescue', 'papyrus', 'moss', 'clover', 'cloverRed', 'ivy', 'flyAgaric', 'bolete', 'paleMushrooms', 'shelfFungus'];          // (FLORA GROUND: their pictures are on the atlas's second page)
 const FLOWERS2 = ['foxglove', 'foxgloveWhite', 'tigerLily', 'regalLily', 'iris', 'irisYellow', 'bluebell', 'fireweed', 'coneflower', 'blackEyedSusan', 'buttercup', 'bleedingHeart', 'cosmos'];          // (FLORA FLOWERS 2: they use page two)
 const JUNGLE = ['lotus', 'lotusWhite', 'duckweed', 'waterHyacinth', 'mangrove', 'monstera', 'bromeliad', 'bromeliadBranch', 'heliconia', 'heliconiaUp', 'orchid', 'orchidPink', 'orchidBranch', 'elephantEar', 'birdOfParadise'];          // (FLORA JUNGLE: the same, their pictures on the second page)
+const VINES = ['ivyClimbing', 'wisteria', 'wisteriaWhite', 'grapevine', 'liana', 'morningGlory'];          // (FLORA VINES: the climbers, family Vines and climbers: the same)
+const CROPS = ['wheat', 'rice', 'corn', 'pumpkin', 'cabbage', 'tomato', 'carrot', 'cotton'];          // (FLORA CROPS: the field crops, family Crops, pictures on page two)
 const quiet = { light: false };          // (the light costs time and changes no count)
 
 test('the recipe reader: every variety in the library reads clean', () => {
@@ -92,7 +94,7 @@ test('growth: a seedling is the same plant, smaller and simpler', () => {
     const young = growPlant(r, { growth: 0.12, detail: 1, ...quiet }), mid = growPlant(r, { growth: 0.5, detail: 1, ...quiet }), grown = growPlant(r, { growth: 1, detail: 1, ...quiet });
     assert.ok(young.triangles > 0, r.id + ' is something at 12%');
     assert.ok(young.height < mid.height && mid.height <= grown.height * 1.001, `${r.id} heights ${young.height.toFixed(2)} < ${mid.height.toFixed(2)} <= ${grown.height.toFixed(2)}`);
-    assert.ok(young.height < 0.6 * grown.height, r.id + ' seedling is small');
+    assert.ok(young.height < 0.6 * grown.height || VINES.includes(r.id), r.id + ' seedling is small');          // (FLORA VINES: a vine with nothing to climb lies on the ground, a hand-width or two high young or old; vines.test.mjs checks that a young vine on its support is low on it)
     assert.ok(young.triangles <= grown.triangles, `${r.id} simpler: ${young.triangles} vs ${grown.triangles}`);
   }
   // the same plant: the trunk leans the same way at every age (its top stands over the same side of its foot)
@@ -118,7 +120,7 @@ test('the seed: the same seed is the same plant to the last number, another seed
 test('the atlas: packed from the pictures in use, every cell on a 64 line, none overlapping', () => {
   const all = packCells();
   assert.deepEqual([all.width, all.height], [4096, 4096]);          // (FLORA NEW 1's pictures took it past 4096 x 2048; a game packs only the pictures its plants use, below)
-  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id) && !BROADLEAF.includes(r.id) && !BROADLEAF2.includes(r.id) && !SHRUBS.includes(r.id) && !GROUND.includes(r.id) && !FLOWERS2.includes(r.id) && !JUNGLE.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
+  const older = new Set(); for (const r of RECIPES) if (!NEW1.includes(r.id) && !CONIFERS.includes(r.id) && !DESERT.includes(r.id) && !PALMS.includes(r.id) && !BROADLEAF.includes(r.id) && !BROADLEAF2.includes(r.id) && !SHRUBS.includes(r.id) && !GROUND.includes(r.id) && !FLOWERS2.includes(r.id) && !JUNGLE.includes(r.id) && !CROPS.includes(r.id) && !VINES.includes(r.id)) for (const c of cellsOf(r)) older.add(c);
   const was = packCells([...older]); assert.ok(was.width * was.height <= 4096 * 2048, `the older plants' pictures still pack in 4096 x 2048: ${was.width} x ${was.height}`);
   const boxes = all.names.map((n) => all.px[n]);
   for (const b of boxes) { assert.equal(b.x % 64, 0); assert.equal(b.y % 64, 0); assert.ok(b.x + b.w <= all.width && b.y + b.h <= all.height); }
@@ -492,7 +494,7 @@ test('FLORA CONIFERS: the autumn (inAutumn): a plant with autumn colours turns t
   const { inAutumn } = await import('../lib/recipes.js');
   const larch = RECIPE.larch; assert.equal(inAutumn(larch, 0), larch); assert.equal(inAutumn(larch, 0.3).leafDrop, 0); assert.ok(inAutumn(larch, 0.8).leafDrop > 0.4); assert.equal(inAutumn(larch, 1).leafDrop, 1);
   const gold = inAutumn(larch, 1).leaf.b, hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); assert.deepEqual(gold, hex(larch.leaf.autumn.b));
-  for (const r of RECIPES) if (r.id !== 'larch' && r.id !== 'baobab' && r.id !== 'elderberry' && r.id !== 'bluebell' && r.id !== 'bleedingHeart') assert.ok(!(inAutumn(r, 1).leafDrop > 0), r.id + ' keeps its leaves');          // (FLORA FLOWERS 2: and the bluebell and bleeding heart, gone back underground after flowering)          // (FLORA BROADLEAF 1: and the baobab, bare late in the dry year; FLORA SHRUBS: and the elderberry, thinning as it yellows)
+  for (const r of RECIPES) if (r.id !== 'larch' && r.id !== 'baobab' && r.id !== 'elderberry' && r.id !== 'bluebell' && r.id !== 'bleedingHeart' && !CROPS.includes(r.id) && !['wisteria', 'wisteriaWhite', 'grapevine', 'morningGlory'].includes(r.id)) assert.ok(!(inAutumn(r, 1).leafDrop > 0), r.id + ' keeps its leaves');          // (FLORA VINES: and the vines that lose their leaves: wisteria and the grapevine, bare in winter; the morning glory, killed by the frost)          // (FLORA CROPS: and the crops whose leaves the frost kills: pumpkin, tomato, cotton)          // (FLORA FLOWERS 2: and the bluebell and bleeding heart, gone back underground after flowering)          // (FLORA BROADLEAF 1: and the baobab, bare late in the dry year; FLORA SHRUBS: and the elderberry, thinning as it yellows)
   const full = growPlant(larch, { quality: 'normal', light: false }).stats.leaf, bare = growPlant(inAutumn(larch, 1), { quality: 'normal', light: false }).stats.leaf;
   assert.ok(full > 500 && bare === 0, `larch: ${full} triangles of needles in summer, ${bare} once they have fallen`);
 });
