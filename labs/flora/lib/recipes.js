@@ -139,7 +139,7 @@ export function ivyParts(o) {
 // higher still; then the flat-topped pods
 // the piece of branch an orchid or a bromeliad sits on, in its variety `on a branch`: a stub of an old limb with a smaller
 // limb forking off near its top, the plant in the fork
-const BARKY = { bark: 'moss', a: '#3e4a2a', b: '#7e8a56' }, BRANCH = [
+const BARKY = { bark: 'oak', a: '#4a3a2c', b: '#8a7a5e' }, BRANCH = [
   { tag: 'log', len: 0.56, r0: 0.075, r1: 0.06, flare: 1, roots: 0, segs: 2, sides: 8, strength: 0.5, wander: 0.04, lean: [0.08, 0.16], cap: 0.3, wood: BARKY },
   { tag: 'limb', on: 'log', n: 1, t: [0.78, 0.78], el: [0.4, 0.6], len: [0.45, 0.55], rOf: 0.72, r1: 0.032, segs: 2, sides: 7, strength: 0.2, wander: 0.05, level: 1, keep: true, wood: BARKY }];
 const lotusOf = (o) => ({ id: o.id, label: o.label, family: 'Water and waterside', height: 1.5, seedling: 0.3, vary: 0.15, noSeedLeaves: true, water: { r: 1.7 }, quality: { potato: 270, normal: 600, gaming: 1060 },
@@ -654,7 +654,7 @@ export const RECIPES = [
   // DUCKWEED: a ragged skin of tiny round green fronds on still water, laid as overlapping patches flat on it (each patch a
   // picture of hundreds of fronds), thinning to open water at its edge; a young one a few small patches
   { id: 'duckweed', label: 'Duckweed', family: 'Water and waterside', height: 0.012, floor: { leaves: 0.5 }, quality: { potato: 24, normal: 40 }, seedling: 0.7,          // (seedling 0.7: it spreads more than it grows, and a young patch still floats over its pool's water)
-    vary: 0.15, noSeedLeaves: true, float: { bob: 0.12, wave: 1.2 }, water: { r: 1.7 },
+    vary: 0.15, noSeedLeaves: true, float: { bob: 0.12, wave: 1.2 }, water: { r: 1.7 }, shadow: false,
     wood: { bark: 'fibre', a: '#4a6a2a', b: '#7a9a46' }, leaf: { a: '#467a20', b: '#9ec04a', c: '#5a6a2a', gloss: 0.25 }, wind: { sway: 0, flutter: 0 }, light: { mix: 0.15, dark: 0.1 },
     axes: [{ tag: 'crown', len: 0.01, r0: 0.004, r1: 0.003, segs: 1, tube: false, strength: 0.5, wander: 0 }],
     foliage: [{ type: 'pads', n: 20, ring: [1.25, 1.55], size: [0.85, 1.15], y: 0.008, layer: 0.0003, cell: 'duckweed', thin: true }] },
@@ -666,7 +666,7 @@ export const RECIPES = [
       { tag: 'crown', len: 0.02, r0: 0.01, r1: 0.008, segs: 1, tube: false, strength: 0.5, wander: 0 },
       { tag: 'spike', on: 'crown', n: 1, t: [1, 1], el: [1.4, 1.55], len: [0.2, 0.26], r0: 0.006, r1: 0.004, segs: 2, sides: 3, minSides: 3, plain: true, strength: 0.5, wander: 0.04, level: 1, keep: true, at: 0.5, full: 0.85 },
     ],
-    foliage: [{ type: 'leaves', on: 'crown', n: 12, t: [0, 1], cells: ['hyacinthLeaf'], size: [0.2, 0.29], aspect: 0.5, el: [0.8, 1.3], droop: 0.12 }],
+    foliage: [{ type: 'leaves', on: 'crown', n: 12, t: [0, 1], cells: ['hyacinthLeaf'], size: [0.2, 0.29], aspect: 0.5, el: [0.5, 1.0], droop: 0.12 }],
     flowers: { flower: 'waterHyacinth', on: ['spike'], share: 1, from: 0.55 } },
   // MANGROVE: a small tree standing in the water on arching stilt roots from low on its trunk, a dense rounded crown of
   // leathery oval leaves, and thin breathing roots poking up out of the water all round it
