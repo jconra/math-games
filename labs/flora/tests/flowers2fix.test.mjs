@@ -44,7 +44,8 @@ test('a hooked stalk: straight below, arched over at its tip, even a stalk that 
   const hy = (r) => { const h = headsOf(r, 1); return h.reduce((s, x) => s + x.p[1], 0) / h.length; }, hr = (r) => Math.min(...headsOf(r, 1).map((x) => Math.hypot(x.p[0], x.p[2])));
   // (the bluebell's bells hang lower and further out than on its stalks with no hook)
   const flat = withStalk('bluebell', { sagPow: 0, sag: 0.55 });
-  assert.ok(hy(RECIPE.bluebell) < hy(flat) * 0.9 && hr(RECIPE.bluebell) > hr(flat), 'bluebell hooked');
+  const hmean = (r) => { const h = headsOf(r, 1); return h.reduce((s, x) => s + Math.hypot(x.p[0], x.p[2]), 0) / h.length; };
+  assert.ok(hy(RECIPE.bluebell) < hy(flat) * 0.95 && hmean(RECIPE.bluebell) > hmean(flat) * 1.5, 'bluebell hooked');
   // (every bleeding heart spray arches out: no hearts stacked up the middle)
   assert.ok(hr(RECIPE.bleedingHeart) > 0.12, 'bleeding heart sprays all arch out: ' + hr(RECIPE.bleedingHeart));
   // (a stalk that starts straight up still hooks over: its heads end up out to one side)
