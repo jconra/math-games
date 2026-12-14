@@ -1094,7 +1094,7 @@ export const RECIPES = [
   // are new.
   // LILAC: a tall bush of many upright stems from the ground, grey bark, heart-shaped leaves in pairs; upright cones of
   // small lilac-purple flowers at the branch tips in spring, often two together
-  shrubYoung({ id: 'lilac', label: 'Lilac', family: 'Flowering trees and bushes', height: 4.0, seedling: 0.1, quality: { potato: 1390, normal: 2900, gaming: 6900 },
+  shrubYoung({ id: 'lilac', label: 'Lilac', family: 'Flowering trees and bushes', height: 4.0, seedling: 0.1, quality: { potato: 1396, normal: 2900, gaming: 6900 },
     crown: { c: [0, 2.4, 0], r: [1.6, 1.7, 1.6] },
     wood: { bark: 'smooth', a: '#3e3a36', b: '#86807a' }, leaf: { a: '#4b7839', b: '#709647', c: TWIG }, wind: { sway: 1, flutter: 1 },
     axes: [
@@ -1103,7 +1103,7 @@ export const RECIPES = [
       { tag: 'twig', on: 'fork', n: 2, even: true, t: [0.5, 1.0], spread: 0.7, lift: 0.5, len: [0.25, 0.45], rOf: 0.6, r1: 0.0025, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.55, s: 0.85 }, { tag: 'stem', t: 0.3, s: 0.85 }, { tag: 'stem', t: 0.15, s: 0.75, prob: 0.7 }], apart: 0.32, r: [0.3, 0.42], count: 7, size: 0.36, flat: 0.8, cells: ['redbud'], backSize: 1.6, backAo: 0.45 }],
-    flowers: { flower: 'lilac', as: 'heads', on: ['twig', 'fork', 'stem'], share: 0.5, per: 2, bunch: 0.6, out: 1.0, stemWood: GREEN, from: 0.35 } }),
+    flowers: { flower: 'lilac', as: 'heads', on: ['twig', 'fork', 'stem'], share: 0.85, per: 2, bunch: 0.6, out: 1.0, stemWood: GREEN, from: 0.35 } }),
   // HYDRANGEA: a rounded bush of many soft stems arching out from the ground, big broad toothed leaves in pairs, and a big
   // ball of flowers at the end of nearly every stem (blue, or pink), fading to papery tan in autumn and staying on
   shrubYoung({ id: 'hydrangea', label: 'Hydrangea', family: 'Flowering trees and bushes', height: 1.5, seedling: 0.18, quality: { potato: 1400, normal: 2900, gaming: 6900 },
@@ -1125,8 +1125,8 @@ export const RECIPES = [
       { tag: 'fork', on: 'stem', n: 4, even: true, t: [0.35, 1.0], spread: 0.8, lift: 0.4, len: [0.6, 1.0], rOf: 0.6, r1: 0.008, segs: 3, strength: 0.12, wander: 0.25, level: 2 },
       { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.5, 1.0], spread: 0.9, lift: 0.4, len: [0.25, 0.4], rOf: 0.6, r1: 0.004, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.55, s: 0.9 }, { tag: 'stem', t: 0.3, s: 0.85 }], apart: 0.26, r: [0.28, 0.36], count: 7, size: 0.34, flat: 0.75, cells: ['fig'], backSize: 1.6, backAo: 0.45 }],
-    flowers: { flower: 'rhododendron', on: ['twig', 'fork'], share: 1, per: 1, out: 0.6, stemWood: GREEN, from: 0.35 } }),
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.55, s: 0.9 }, { tag: 'stem', t: 0.3, s: 0.85 }], apart: 0.26, r: [0.28, 0.36], count: 8, size: 0.36, flat: 0.75, cells: ['fig', 'lance'], backSize: 1.8, backAo: 0.45 }],
+    flowers: { flower: 'rhododendron', on: ['twig', 'fork'], share: 1, per: 1, out: 0.8, stemWood: GREEN, from: 0.35 } }),
   // HOLLY: a dense cone of a small tree, leafy to the ground, very dark glossy spiny leaves, smooth grey bark; tiny white
   // flowers in spring, bright red berries along the twigs into the winter
   shrubYoung({ id: 'holly', label: 'Holly', family: 'Shrubs', height: 6, seedling: 0.05, sprout: { col: 1, len: 0.05 }, quality: { potato: 430, normal: 1350, gaming: 3100 },
@@ -1141,9 +1141,9 @@ export const RECIPES = [
       { type: 'clumps', column: { n: 42, y: [0.35, 5.85], profile: [0.92, 1, 0.9, 0.76, 0.62, 0.48, 0.34, 0.21, 0.08], radius: 1.9, reach: [0.45, 0.9], rBy: [0.4, 0.3, 0.58], lumps: 0.14 }, count: 8, size: 0.4, flat: 0.95, cells: ['holly'], backCell: 'holly', backSize: 1.7, backAo: 0.3 },
       { type: 'heart', n: 8, cell: 'holly', w: 0.8, h: 0.8, ao: 0.5 },
     ],
-    flowers: { flower: 'holly', on: ['twig'], share: 0.55, as: 'cloud', onWood: true, along: 2, gap: 0.1, count: 2, puff: 0.008, card: 0.016, from: 0.4, fruit: { a: '#8a0a0e', b: '#f0302a', card: 0.05, count: 5, cell: 'berries' } } }),
+    flowers: { flower: 'holly', on: ['twig'], share: 0.55, as: 'cloud', onWood: true, along: 2, gap: 0.1, count: 2, puff: 0.008, card: 0.016, from: 0.4, fruit: { a: '#8a0a0e', b: '#f0302a', card: 0.042, count: 7, cell: 'berries' } } }),
   // BOXWOOD: a tight clipped ball of tiny glossy leaves, no sky through it; under the clipped skin a thicket of thin stems
-  shrubYoung({ id: 'boxwood', label: 'Boxwood, clipped ball', family: 'Shrubs', height: 1.0, seedling: 0.2, quality: { potato: 560, normal: 1350, gaming: 3200 },
+  shrubYoung({ id: 'boxwood', label: 'Boxwood, clipped ball', family: 'Shrubs', height: 1.0, seedling: 0.2, quality: { potato: 568, normal: 1350, gaming: 3200 },
     crown: { c: [0, 0.52, 0], r: [0.55, 0.5, 0.55] },
     wood: { bark: 'fibre', a: '#4a3e32', b: '#8a7a64' }, leaf: { a: '#3e6a2a', b: '#70963e', c: TWIG }, wind: { sway: 0.25, flutter: 0.12 },
     axes: [
@@ -1151,26 +1151,26 @@ export const RECIPES = [
       { tag: 'fork', on: 'stem', n: 3, even: true, t: [0.35, 1.0], spread: 0.9, lift: 0.4, len: [0.2, 0.3], rOf: 0.6, r1: 0.004, segs: 2, strength: 0.1, wander: 0.2, level: 2 },
       { tag: 'twig', on: 'fork', n: 2, even: true, t: [0.4, 1.0], spread: 1.0, lift: 0.3, len: [0.12, 0.2], rOf: 0.6, r1: 0.002, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.35, s: 0.9 }], shell: { n: 26, reach: [0.78, 0.88], top: 0.94, span: 1.75 }, inside: 0.92, apart: 0.07, r: [0.12, 0.16], count: 6, size: 0.2, flat: 0.3, cells: ['box'], backCell: 'box', backSize: 2.1, backAo: 0.3 }] }),
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1 }], shell: { n: 18, reach: [0.76, 0.86], top: 0.94, span: 1.75 }, inside: 0.84, apart: 0.09, r: [0.18, 0.24], count: 7, size: 0.22, flat: 0.3, cells: ['box'], backCell: 'box', backSize: 2.1, backAo: 0.3 }] }),
   // LAVENDER: a low grey-green mound of narrow leaves on woody stems, bristling in summer with slim purple spikes held well
   // above it on bare stalks
   shrubYoung({ id: 'lavender', label: 'Lavender', family: 'Flowering trees and bushes', height: 0.65, seedling: 0.25, quality: { potato: 550, normal: 1350, gaming: 3200 },
     crown: { c: [0, 0.22, 0], r: [0.45, 0.22, 0.45] },
-    wood: { bark: 'fibre', a: '#4a4438', b: '#8a8270' }, leaf: { a: '#56664e', b: '#9aaa8c', c: '#5a5a4a' }, wind: { sway: 1, flutter: 0.5 },
+    wood: { bark: 'fibre', a: '#4a4438', b: '#8a8270' }, leaf: { a: '#66766a', b: '#b0bea0', c: '#5a5a4a' }, wind: { sway: 1, flutter: 0.5 },
     axes: [
       { tag: 'stem', n: 10, ring: 0.07, out: [0.8, 1.6], len: [0.2, 0.3], r0: [0.007, 0.011], r1: 0.003, segs: 3, sides: 3, strength: 0.12, wander: 0.2, level: 1, keep: true, flare: 1.1 },
       { tag: 'stalk', on: 'stem', n: [4, 5], t: [0.55, 1.0], spread: 0.2, lift: 1.6, len: [0.2, 0.28], rOf: 0.45, r1: 0.0009, segs: 2, sides: 3, plain: true, strength: 0.3, wander: 0.06, level: 2, keep: true },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'stem', t: 1 }, { tag: 'stem', t: 0.7, s: 0.95 }, { tag: 'stem', t: 0.4, s: 0.85 }], apart: 0.04, r: [0.06, 0.08], count: 8, size: 0.1, flat: 0.75, upBias: 0.4, cells: ['needlesShort'], backCell: 'broom', backSize: 1.5, backAo: 0.35 },
+    foliage: [{ type: 'clumps', on: [{ tag: 'stem', t: 1 }, { tag: 'stem', t: 0.7, s: 0.95 }, { tag: 'stem', t: 0.4, s: 0.85 }], apart: 0.04, r: [0.06, 0.08], count: 8, size: 0.1, flat: 0.75, upBias: 0.4, cells: ['broom'], backCell: 'broom', backSize: 1.4, backAo: 0.2 },
       { type: 'leaves', on: 'stalk', n: 2, t: [0.12, 0.3], arrange: 'opposite', cells: ['lance'], size: [0.025, 0.035], aspect: 0.25, el: [0.4, 0.8], droop: 0.2 }],
     flowers: { flower: 'lavender', as: 'heads', on: ['stalk'], share: 1, from: 0.3 } }),
   // HEATHER: a low spreading mat of wiry stems set with tiny scale-like leaves, covered in late summer in spikes of small
   // pink-purple bells; russet in winter
   shrubYoung({ id: 'heather', label: 'Heather', family: 'Flowering trees and bushes', height: 0.45, seedling: 0.25, youngLeaves: 1, quality: { potato: 552, normal: 1350, gaming: 3200 },
     crown: { c: [0, 0.2, 0], r: [0.7, 0.2, 0.7] },
-    wood: { bark: 'fibre', a: '#3a2e26', b: '#7a6a5a' }, leaf: { a: '#34552a', b: '#678c43', c: '#4a3a2a', autumn: { turn: 1.0, a: '#3a3a1e', b: '#7a6a38' } }, wind: { sway: 1, flutter: 0.4 },
+    wood: { bark: 'fibre', a: '#3a3a26', b: '#5a5a3a' }, leaf: { a: '#34552a', b: '#678c43', c: '#4a3a2a', autumn: { turn: 1.0, a: '#3a3a1e', b: '#7a6a38' } }, wind: { sway: 1, flutter: 0.4 },
     axes: [
-      { tag: 'stem', n: 11, ring: 0.12, out: [1.0, 1.9], len: [0.32, 0.5], r0: [0.005, 0.008], r1: 0.002, segs: 3, sides: 3, strength: 0.25, wander: 0.25, level: 1, keep: true, flare: 1.1 },
+      { tag: 'stem', n: 11, ring: 0.12, out: [1.15, 1.85], len: [0.26, 0.4], r0: [0.005, 0.008], r1: 0.002, segs: 3, sides: 3, strength: 0.25, wander: 0.25, level: 1, keep: true, flare: 1.1 },
       { tag: 'shoot', on: 'stem', n: 5, even: true, t: [0.25, 1.0], el: [1.15, 1.5], len: [0.08, 0.14], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.15, wander: 0.15, level: 2 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'shoot', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.5, s: 0.85 }], apart: 0.04, r: [0.06, 0.08], count: 6, size: 0.07, flat: 0.6, upBias: 0.6, cells: ['needlesShort'], backCell: 'broom', backSize: 1.6, backAo: 0.35 }],
@@ -1185,10 +1185,10 @@ export const RECIPES = [
       { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.3, 1.0], spread: 0.9, lift: 0.4, len: [0.15, 0.28], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.1, wander: 0.2, level: 3 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'fork', t: 0.5, s: 0.9 }, { tag: 'stem', t: 0.55, s: 0.9 }, { tag: 'stem', t: 0.3, s: 0.8 }], apart: 0.09, r: [0.14, 0.2], count: 6, size: 0.24, spray: true, flat: 0.8, upBias: 0.5, cells: ['broom'], backCell: 'broom', backSize: 1.6, backAo: 0.45 }],
-    flowers: { flower: 'gorse', cell: 'redbudBloom', as: 'cloud', on: ['fork', 'stem'], share: 1, along: 6, gap: 0.08, count: 3, puff: 0.08, card: 0.12, onWood: true, from: 0.3 } }),
+    flowers: { flower: 'gorse', cell: 'redbudBloom', as: 'cloud', on: ['fork', 'stem'], share: 1, along: 6, gap: 0.08, count: 3, puff: 0.09, card: 0.15, onWood: true, from: 0.3 } }),
   // BLUEBERRY (highbush): a low twiggy bush of many thin upright red-brown stems, small oval leaves; hanging white bells in
   // spring, blue berries in summer, bright red leaves in autumn
-  shrubYoung({ id: 'blueberry', label: 'Blueberry', family: 'Shrubs', height: 1.6, seedling: 0.15, quality: { potato: 556, normal: 1350, gaming: 3200 },
+  shrubYoung({ id: 'blueberry', label: 'Blueberry', family: 'Shrubs', height: 1.6, seedling: 0.15, quality: { potato: 564, normal: 1350, gaming: 3200 },
     crown: { c: [0, 0.85, 0], r: [0.8, 0.75, 0.8] },
     wood: { bark: 'fibre', a: '#4a2a20', b: '#8a5a40' }, leaf: { a: '#498239', b: '#6f9648', c: TWIG, autumn: { turn: 0.7, a: '#7a1410', b: '#d8402a' } }, wind: { sway: 1, flutter: 0.9 },
     axes: [
@@ -1196,32 +1196,32 @@ export const RECIPES = [
       { tag: 'fork', on: 'stem', n: 3, even: true, t: [0.35, 1.0], spread: 0.8, lift: 0.4, len: [0.3, 0.5], rOf: 0.6, r1: 0.003, segs: 3, sides: 3, strength: 0.1, wander: 0.22, level: 2 },
       { tag: 'twig', on: 'fork', n: 2, even: true, t: [0.4, 1.0], spread: 0.9, lift: 0.3, len: [0.14, 0.24], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.1, wander: 0.2, level: 3 },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.45, s: 0.9 }], apart: 0.12, r: [0.13, 0.18], count: 6, size: 0.17, flat: 0.8, cells: ['bush', 'bush'], backSize: 1.6, backAo: 0.45 }],
-    flowers: { flower: 'blueberry', as: 'cloud', on: ['fork', 'twig'], share: 0.6, onWood: true, along: 2, gap: 0.1, count: 2, puff: 0.02, card: 0.04, from: 0.3, fruit: { a: '#1a2450', b: '#6a7ab8', card: 0.08, count: 4, cell: 'berries' } } }),
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.45, s: 0.9 }, { tag: 'stem', t: 0.2, s: 0.8 }], apart: 0.12, r: [0.13, 0.18], count: 6, size: 0.17, flat: 0.8, cells: ['bush', 'bush'], backSize: 1.6, backAo: 0.45 }],
+    flowers: { flower: 'blueberry', as: 'cloud', on: ['fork', 'twig'], share: 0.6, onWood: true, along: 2, gap: 0.1, count: 2, puff: 0.02, card: 0.04, from: 0.3, fruit: { a: '#1e2a52', b: '#7484b8', card: 0.035, count: 4, cell: 'berries', fall: 0.45 } } }),
   // ELDERBERRY: a tall loose bush of a few arching stems from the ground, corky grey bark, big compound leaves; wide flat
   // plates of tiny cream flowers facing the sky in early summer, then heavy hanging clusters of dark purple berries
   shrubYoung({ id: 'elderberry', label: 'Elderberry', family: 'Flowering trees and bushes', height: 4.0, seedling: 0.1, quality: { potato: 1412, normal: 2900, gaming: 6900 },
     crown: { c: [0, 2.4, 0], r: [1.9, 1.7, 1.9] },
-    wood: { bark: 'oak', a: '#4a4036', b: '#8a7e6c' }, leaf: { a: '#2e5024', b: '#608941', c: TWIG, autumn: { turn: 0.8, a: '#6a6a22', b: '#c0b040', drop: [0.6, 1] } }, wind: { sway: 1, flutter: 1 },
+    wood: { bark: 'oak', a: '#4a4036', b: '#8a7e6c' }, leaf: { a: '#2e5024', b: '#608941', c: TWIG, autumn: { turn: 0.8, a: '#7a6a24', b: '#d0b448', drop: [0.6, 1] } }, wind: { sway: 1, flutter: 1 },
     axes: [
       { tag: 'stem', n: 12, ring: 0.3, out: [0.35, 0.85], len: [2.8, 3.6], r0: [0.03, 0.05], r1: 0.012, segs: 4, strength: 0.1, wander: 0.2, sag: [0.06, 0.16], level: 1, keep: true, flare: 1.2 },
       { tag: 'fork', on: 'stem', n: 4, even: true, t: [0.35, 1.0], spread: 0.9, lift: 0.3, len: [0.8, 1.3], rOf: 0.6, r1: 0.006, segs: 3, strength: 0.1, wander: 0.2, level: 2 },
       { tag: 'twig', on: 'fork', n: 2, even: true, t: [0.5, 1.0], spread: 0.9, lift: 0.3, len: [0.3, 0.5], rOf: 0.6, r1: 0.003, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.5, s: 0.9 }, { tag: 'stem', t: 0.25, s: 0.85 }, { tag: 'stem', t: 0.1, s: 0.75 }], apart: 0.34, r: [0.32, 0.42], count: 6, size: 0.36, flat: 0.8, cells: ['roseLeaf', 'roseLeaf', 'bush'], backSize: 1.6, backAo: 0.45 }],
-    flowers: { flower: 'elderberry', cell: 'corymb', as: 'cloud', on: ['twig', 'fork'], share: 0.8, along: 1, gap: 0.2, count: 1, puff: 0.01, card: 0.12, upBias: 1, flat: 1, onWood: true, from: 0.35, fruit: { a: '#140814', b: '#4a2250', card: 0.08, count: 3, cell: 'berries' } } }),
+    flowers: { flower: 'elderberry', cell: 'corymb', as: 'cloud', on: ['twig', 'fork'], share: 0.8, along: 1, gap: 0.2, count: 1, puff: 0.01, card: 0.12, upBias: 1, flat: 1, onWood: true, from: 0.35, fruit: { a: '#140814', b: '#4a2250', card: 0.08, count: 3, cell: 'berries', over: 1.6, fall: 0.6 } } }),
   // MANZANITA: a shrub of the dry West: a few smooth, twisting, dark red-mahogany stems, small stiff round grey-green
   // leaves held edge-up; tiny pink urn flowers hanging in clusters in late winter, then small red-brown berries
-  shrubYoung({ id: 'manzanita', label: 'Manzanita', family: 'Shrubs', height: 2.5, seedling: 0.12, quality: { potato: 426, normal: 1350, gaming: 3100 },
+  shrubYoung({ id: 'manzanita', label: 'Manzanita', family: 'Shrubs', height: 2.5, seedling: 0.12, quality: { potato: 436, normal: 1350, gaming: 3100 },
     crown: { c: [0, 1.4, 0], r: [1.4, 1.0, 1.4] },
     wood: { bark: 'smooth', a: '#4a1410', b: '#9a3a26' }, leaf: { a: '#99b187', b: '#b8caa1', c: '#6a2a1a' }, wind: { sway: 0.7, flutter: 0.4 },
     axes: [
-      { tag: 'stem', n: 6, ring: 0.15, out: [0.4, 0.9], len: [1.5, 2.0], r0: [0.03, 0.045], r1: 0.012, segs: 5, strength: 0.06, wander: 0.6, level: 1, keep: true, flare: 1.3 },
+      { tag: 'stem', n: 6, even: true, ring: 0.15, out: [0.45, 0.85], len: [1.4, 1.8], r0: [0.03, 0.045], r1: 0.012, segs: 5, strength: 0.1, wander: 0.45, level: 1, keep: true, flare: 1.3 },
       { tag: 'fork', on: 'stem', n: 3, even: true, t: [0.3, 1.0], spread: 0.9, lift: 0.3, len: [0.5, 0.9], rOf: 0.65, r1: 0.008, segs: 4, strength: 0.06, wander: 0.55, level: 2 },
       { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.4, 1.0], spread: 0.9, lift: 0.3, len: [0.25, 0.4], rOf: 0.6, r1: 0.003, segs: 2, strength: 0.08, wander: 0.3, level: 3 },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'fork', t: 0.5, s: 0.9 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.6, s: 0.9 }], apart: 0.2, r: [0.22, 0.3], count: 6, size: 0.2, flat: 0.7, cells: ['round'], backSize: 1.6, backAo: 0.3 }],
-    flowers: { flower: 'manzanita', as: 'cloud', on: ['fork', 'twig'], share: 0.45, onWood: true, along: 2, gap: 0.1, count: 2, puff: 0.02, card: 0.05, from: 0.35, fruit: { a: '#6a2a1a', b: '#c0603a', card: 0.06, count: 2, cell: 'berries' } } }),
+    foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'fork', t: 0.5, s: 0.9 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.6, s: 0.9 }], apart: 0.2, r: [0.22, 0.3], count: 5, size: 0.22, flat: 0.7, cells: ['kidney'], backSize: 1.6, backAo: 0.3 }],
+    flowers: { flower: 'manzanita', as: 'cloud', on: ['fork', 'twig'], share: 0.45, onWood: true, along: 2, gap: 0.1, count: 2, puff: 0.02, card: 0.05, from: 0.35, fruit: { a: '#4a2016', b: '#8a4430', card: 0.06, count: 2, cell: 'berries' } } }),
 ];
 // THE TUMBLEWEED BLOWN LOOSE (FLORA PALMS): the same ball, dry straw-tan, broken off at its foot, so it lies on the ground on
 // its own: a separate plant a game can set down anywhere (no rolling yet)
@@ -1292,6 +1292,7 @@ export function inAutumn(recipe, season) {
   const hex = (c) => (Array.isArray(c) ? c : [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))), mix = (a, b, t) => { const p = hex(a), q = hex(b); return p.map((v, i) => Math.round(v + (q[i] - v) * t)); };
   const t = Math.min(1, season / (au.turn ?? 1)), drop = au.drop ? Math.max(0, Math.min(1, (t - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0;
   const wa = recipe.wood && recipe.wood.autumn;          // (wood.autumn: wood that turns with the leaves, a tumbleweed's stems drying to straw: FLORA PALMS)
-  return { ...recipe, wood: wa ? { ...recipe.wood, a: mix(recipe.wood.a, wa.a, t), b: mix(recipe.wood.b, wa.b, t) } : recipe.wood, leaf: { ...recipe.leaf, a: mix(recipe.leaf.a, au.a, t), b: mix(recipe.leaf.b, au.b, t), ...(au.mix ? { mixes: au.mix.map(([a, b, w]) => [mix(recipe.leaf.a, a, t), mix(recipe.leaf.b, b, t), w ?? 1]) } : {}) }, leafDrop: au.drop ? Math.max(0, Math.min(1, (Math.min(1, season) - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0 };          // (`turn`: the season by which its colours have fully turned, 1 if not given; the fall goes by the season itself)
+  const fr = recipe.flowers && !Array.isArray(recipe.flowers) && recipe.flowers.fruit, gone = fr && fr.fall != null && t >= fr.fall;          // (`fruit.fall`: the berries eaten or fallen by then in the autumn, a blueberry's: FLORA SHRUBS)
+  return { ...recipe, ...(gone ? { flowers: { ...recipe.flowers, fruit: undefined } } : {}), wood: wa ? { ...recipe.wood, a: mix(recipe.wood.a, wa.a, t), b: mix(recipe.wood.b, wa.b, t) } : recipe.wood, leaf: { ...recipe.leaf, a: mix(recipe.leaf.a, au.a, t), b: mix(recipe.leaf.b, au.b, t), ...(au.mix ? { mixes: au.mix.map(([a, b, w]) => [mix(recipe.leaf.a, a, t), mix(recipe.leaf.b, b, t), w ?? 1]) } : {}) }, leafDrop: au.drop ? Math.max(0, Math.min(1, (Math.min(1, season) - au.drop[0]) / (au.drop[1] - au.drop[0]))) : 0 };          // (`turn`: the season by which its colours have fully turned, 1 if not given; the fall goes by the season itself)
 }
 export const FAMILIES = [...new Set(RECIPES.map((r) => r.family))];

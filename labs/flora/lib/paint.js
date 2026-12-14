@@ -1178,7 +1178,7 @@ function heads3Paint(g, rand, w, h, low) {
     const list = []; for (let k = 0; k < (low ? 14 : 24); k++) { const a = rand() * TAU, d = Math.sqrt(rand()) * R * 0.82; list.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * 0.85, d: d / R, a }); }
     list.sort((p, q) => q.d - p.d);
     for (const p of list) { const r = W * 0.15 * (1 - 0.2 * p.d); flowerTop(g, rand, p.x, p.y, r, { n: 5, wide: 1.25, lum: (0.5 + 0.3 * (1 - p.d)) * (0.9 + rand() * 0.2), mid: 0.3, dots: 0, squash: 0.75 + 0.25 * (1 - p.d) });
-      g.fillStyle = enc(0.3, 0.1, 0, 0.7); g.beginPath(); g.arc(p.x, p.y, r * 0.2, 0, TAU); g.fill(); } });
+      g.fillStyle = enc(0.42, 0.25, 0, 0.5); g.beginPath(); g.arc(p.x, p.y, r * 0.12, 0, TAU); g.fill(); } });
   // 2: a heather spike: a thin leafy shoot (tiny scale leaves along it), crowded from a little above its foot to near its
   // tip with tiny nodding bells on all sides, the top ones still buds
   inCell(2, 0, h, (W, H) => { const cx = W / 2;
@@ -1845,7 +1845,7 @@ const PAINTERS = {
   // (FLORA BROADLEAF 2)
   gum: gumPaint, peel: peelPaint, fig: figPaint, aerialRoots: aerialRootsPaint, redbudBloom: redbudBloomPaint, dogwoodBloom: dogwoodBloomPaint, panicle: paniclePaint, jacaranda: jacarandaPaint, pods: podsPaint,
   redbud: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'heart', leaf: 0.11, aspect: 0.92, count: 120, blobs: 6, spread: 0.25, blobR: 0.15, yellowBias: 0.38, stalk: 0.5, rim: low ? null : [0.3, 1.35], low }),
-  holly: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'holly', leaf: 0.17, aspect: 0.6, count: 120, blobs: 6, spread: 0.24, blobR: 0.16, yellowBias: 0.22, stalk: 0.08, gloss: 0.55, low }),          // (FLORA SHRUBS)
+  holly: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'holly', leaf: 0.21, aspect: 0.6, count: 90, blobs: 6, spread: 0.24, blobR: 0.16, yellowBias: 0.22, stalk: 0.08, gloss: 0.9, low }),          // (FLORA SHRUBS)
   box: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oval', leaf: 0.06, aspect: 0.68, count: 900, blobs: 8, spread: 0.28, blobR: 0.2, yellowBias: 0.3, twigs: false, gloss: 0.35, low }),
   heads3: heads3Paint,
   spikes: spikesPaint,

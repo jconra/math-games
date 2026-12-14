@@ -1414,7 +1414,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
           let firstF = 2; for (let i = i0; i < F.cards.length; i++) { F.cards[i].blossom = true; F.cards[i].fruit = true; F.cards[i].bright = 0.5; F.cards[i].order = 0.05 + 0.5 * F.cards[i].order; firstF = Math.min(firstF, F.cards[i].order); }
           let hostF = { ax: A, t: 1 }; if (m && len(sub(p, p0)) > puff * 0.3) { const sp = spur(p0, p, Math.max(0.003, H * 0.0012), A.rule.wood, hash(A.id, 143), firstF); sp.host = hostF; F.stalks.push(sp); hostF = { ax: sp, t: 1 }; }          // (set out on its leaf mass, it hangs from its twig on a stalk of its own, as the blossom lumps do: FLORA JOINS)
           F.centres.push({ p, r: puff * 0.8, rule: fruitRule, cr, key: hash(A.id, 141), own: true, blossom: true, host: hostF });
-          if (stage >= 1.97) continue;          // (the blossom all gone)
+          if (stage >= Math.min(1.97, fr.over ?? 9)) continue;          // (the blossom all gone; `fruit.over`: gone by then where the berries replace it, an elder's plates: FLORA SHRUBS)
         }
         const Rq = stream(hash(seed, 127, A.id, si)), n = Math.max(1, Math.round((sock.along ?? 2) * lerp(1, 0.45, bud) * (stage > 1 ? lerp(1, 0.3, clamp(stage - 1, 0, 1)) : 1)));          // (buds: fewer lumps, tight and pink, before the cloud opens)
         for (let q = 0; q < n; q++) {
