@@ -90,7 +90,7 @@ const GROUPS = {
 // shape's own" (shapeDefault gives it). `test`: [a named flower, a value, { quality, bloom }] that the tests grow to show
 // the setting changes the flower's shape or colour.
 const PICS = ['ray', 'round', 'notch', 'point', 'ruffle', 'spoon', 'lip', 'tepal', 'inner', 'spotted', 'fall'];
-const TOPS = ['bloom', 'head', 'cupTop', 'roseTop', 'pompomTop', 'columbineTop', 'turkTop', 'irisTop', 'cosmosTop'];
+const TOPS = ['bloom', 'head', 'cupTop', 'roseTop', 'pompomTop', 'columbineTop', 'turkTop', 'irisTop', 'cosmosTop', 'susanTop'];
 const HEADPICS = ['thistle', 'lupine', 'brush', 'bells', 'umbel', 'bell', 'ball', 'tuft', 'raceme', 'cattail', 'clock', 'thyrse', 'mophead', 'truss', 'heathSpike', 'fireSpike'];
 const BELLPICS = ['bell', 'tube', 'bellNarrow', 'locket', 'trumpetSide'];          // (FLORA FLOWERS 2: a bell's or a trumpet's picture from the side)
 const G = { quality: 'gaming' }, N = { quality: 'normal' };
@@ -707,7 +707,7 @@ export const FLOWERS = {
   // PURPLE CONEFLOWER: drooping pink-purple rays round a raised, spiny, orange-brown cone
   coneflower: { label: 'Purple coneflower', shape: 'ring', size: 0.11, petals: 15, petal: 'notch', wide: 0.3, profile: [1.75, 2.2], modelFrom: 0.15, keepAll: true, topDeep: 0.45, centre: { kind: 'disc', size: 0.42, high: 1.1 }, bracts: 1, colours: { tip: '#dc7aa8', base: '#bc5688', streak: '#c25e92', centre: '#5a2008', centre2: '#c8641a', back: '#3e5a2a' }, seed: { kind: 'disc', a: '#2a1a0c', b: '#5a3a1a', r: 0.46 }, carry: { how: 'single', nod: 0.25 } },
   // BLACK-EYED SUSAN: golden rays round a dark brown-black dome, many heads to a clump
-  blackEyedSusan: { label: 'Black-eyed Susan', shape: 'ring', size: 0.07, petals: 13, petal: 'notch', wide: 0.42, profile: [1.5, 1.72], topDeep: 0.3, centre: { kind: 'disc', size: 0.32, high: 0.9 }, bracts: 1, colours: { tip: '#f0b000', base: '#de8c00', streak: '#c87a00', centre: '#1a0e06', centre2: '#3a2210', back: '#3e5a28' }, seed: { kind: 'disc', a: '#1a120a', b: '#3a2a1a', r: 0.42 }, carry: { how: 'single', nod: 0.3 } },
+  blackEyedSusan: { label: 'Black-eyed Susan', shape: 'ring', size: 0.07, petals: 13, petal: 'round', wide: 0.4, profile: [1.5, 1.78], top: 'susanTop', topThird: '#1e1008', topDeep: 0.3, centre: { kind: 'disc', size: 0.32, high: 0.9 }, bracts: 1, colours: { tip: '#f0b000', base: '#de8c00', streak: '#c87a00', centre: '#1a0e06', centre2: '#3a2210', back: '#3e5a28' }, seed: { kind: 'disc', a: '#1a120a', b: '#3a2a1a', r: 0.42 }, carry: { how: 'single', nod: 0.3 } },
   // BUTTERCUP: small glossy bright-yellow cups of five round petals on thin branching stems
   buttercup: { label: 'Buttercup', shape: 'cup', size: 0.022, petals: 5, petal: 'round', layers: [{ n: 5, rings: 1, pic: 'round', prof: [0.8, 1.2], wide: 1.25, cup: 0.42 }], centre: { kind: 'stamens', size: 0.42, flat: true }, sepals: 5, shade: { heart: 0.55, through: 0.45 }, colours: { tip: '#f6d200', base: '#eab400', streak: '#d49c00', centre: '#c8a020', centre2: '#ecc830', back: '#5a7a30' }, seed: { kind: 'capsule', a: '#3e5a24', b: '#7a9a46', r: 0.36, len: 0.5 }, carry: { how: 'single', nod: 0.2 } },
   // BLEEDING HEART: rows of pink hearts, each with a white drop, hanging under arching stems
