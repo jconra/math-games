@@ -2126,19 +2126,22 @@ function heads5Paint(g, rand, w, h, low) {
     for (let i = 0; i < (low ? 7 : 12); i++) { const t = i / (low ? 6 : 11), y = H * (0.33 - 0.3 * t), sd = i % 2 ? -1 : 1, x = cx + W * 0.06 * t * t + sd * W * (0.08 + 0.07 * (1 - t)), r = W * (0.06 - 0.03 * t) * (low ? 1.3 : 1);
       g.strokeStyle = enc(0.4, 0.3, 1); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(cx + W * 0.06 * t * t, y + H * 0.01); g.lineTo(x, y); g.stroke();
       g.fillStyle = enc(0.3 + 0.12 * rand(), 0.1 + 0.15 * (1 - t)); g.beginPath(); g.ellipse(x, y, r * 0.45, r * 1.5, sd * 0.4, 0, TAU); g.fill(); } });
-  // 6. a tiger lily's face: six petals curled right back (so from the front each is short, its tip turned under),
-  // spotted dark, and six long stamens with dark anthers standing out past them
-  box(3 / 10, 5 / 10, 0, 0.5, (W, H) => { const cx = W / 2, cy = H / 2, R0 = W * 0.42;
-    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3 + (rand() - 0.5) * 0.15, L = R0 * (i % 2 ? 0.88 : 1), hw = W * 0.09;
-      g.save(); g.translate(cx, cy); g.rotate(a);
-      const gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, enc(0.5, 0.2)); gr.addColorStop(0.5, enc(0.7, 0.75)); gr.addColorStop(0.85, enc(0.62, 1)); gr.addColorStop(1, enc(0.42, 1)); g.fillStyle = gr;
-      g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(L * 0.3, -hw * 1.3, L * 0.8, -hw * 1.2, L, -hw * 0.2); g.quadraticCurveTo(L * 1.03, 0, L, hw * 0.2); g.bezierCurveTo(L * 0.8, hw * 1.2, L * 0.3, hw * 1.3, 0, 0); g.fill();
-      g.strokeStyle = enc(0.45, 0.4, 0, 0.5); g.lineWidth = 1 * k; g.beginPath(); g.moveTo(L * 0.08, 0); g.lineTo(L * 0.9, 0); g.stroke();
-      for (let j = 0; j < (low ? 5 : 11); j++) { const x = L * (0.15 + 0.6 * rand()), y = (rand() - 0.5) * hw * 1.4 * Math.sin(Math.PI * x / L); g.fillStyle = enc(0.1, 0.2); g.beginPath(); g.ellipse(x, y, (low ? 2.4 : 1.8) * k, (low ? 1.8 : 1.3) * k, 0, 0, TAU); g.fill(); }
+  // 6. a tiger lily from above (FLORA FLOWERS 2 FIX: was its face, a star): a ball of six broad petals curled right back,
+  // each lit where it rolls over, its spotted tip turned up and in toward the stalk in the middle; painted from its own
+  // stream, and the shared one drawn on as many times as the old face drew it, so every picture after it is as it was
+  box(3 / 10, 5 / 10, 0, 0.5, (W, H) => { const cx = W / 2, cy = H / 2, R0 = W * 0.47, r6 = mulberry32(6066);
+    for (let i = 0; i < 6 * (1 + 2 * (low ? 5 : 11)) + 12; i++) rand();
+    const lobe = (a, r0, r1, hw, fill) => { g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = fill(r0, r1); g.beginPath(); g.moveTo(r0, 0); g.bezierCurveTo(r0 + (r1 - r0) * 0.25, -hw * 1.1, r1 - (r1 - r0) * 0.1, -hw * 1.05, r1, 0); g.bezierCurveTo(r1 - (r1 - r0) * 0.1, hw * 1.05, r0 + (r1 - r0) * 0.25, hw * 1.1, r0, 0); g.fill(); g.restore(); };
+    const radial = (stops) => (r0, r1) => { const gr = g.createLinearGradient(r0, 0, r1, 0); for (const [t, c] of stops) gr.addColorStop(t, c); return gr; };
+    const turns = []; for (let i = 0; i < 6; i++) turns.push(i / 6 * TAU + 0.3 + (r6() - 0.5) * 0.2);
+    g.fillStyle = enc(0.2, 0.3); g.beginPath(); g.arc(cx, cy, R0 * 0.9, 0, TAU); g.fill();          // (the shade down in the ball between the petals)
+    for (const a of turns) lobe(a, R0 * 0.05, R0, R0 * 0.36, radial([[0, enc(0.28, 0.2)], [0.45, enc(0.55, 0.6)], [0.8, enc(0.72, 0.9)], [1, enc(0.5, 1)]]));          // the petals' backs rolling over, lit at their shoulders
+    for (const a of turns) { lobe(a + 0.04, R0 * 0.3, R0 * 0.84, R0 * 0.2, radial([[0, enc(0.82, 1)], [0.5, enc(0.7, 0.85)], [1, enc(0.4, 0.7)]]));          // the tips turned up and back in toward the middle, lit, their inner spotted face up
+      g.save(); g.translate(cx, cy); g.rotate(a + 0.04); g.strokeStyle = enc(0.35, 0.5, 0, 0.6); g.lineWidth = 1.2 * k; g.beginPath(); g.moveTo(R0 * 0.34, 0); g.lineTo(R0 * 0.8, 0); g.stroke();
+      for (let j = 0; j < (low ? 6 : 14); j++) { const x = R0 * (0.35 + 0.6 * r6()), y = (r6() - 0.5) * R0 * (x < R0 * 0.82 ? 0.34 : 0.5); g.fillStyle = enc(0.1, 0.2, 1); g.beginPath(); g.ellipse(x, y, (low ? 2.6 : 1.9) * k, (low ? 2 : 1.4) * k, 0, 0, TAU); g.fill(); }
       g.restore(); }
-    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.8 + (rand() - 0.5) * 0.3, L = R0 * (0.75 + rand() * 0.2), ex = cx + Math.cos(a) * L, ey = cy + Math.sin(a) * L;
-      g.strokeStyle = enc(0.55, 0.5, 0); g.lineWidth = 1.3 * k; g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke(); g.fillStyle = enc(0.35, 0, 1); g.beginPath(); g.ellipse(ex, ey, 4 * k, 2.2 * k, a + 1.57, 0, TAU); g.fill(); }
-    g.fillStyle = enc(0.4, 0.3, 0); g.beginPath(); g.arc(cx, cy, W * 0.04, 0, TAU); g.fill(); });
+    g.fillStyle = enc(0.32, 0.2); g.beginPath(); g.arc(cx, cy, R0 * 0.16, 0, TAU); g.fill();          // (down in the middle, where the stalk goes in)
+    g.fillStyle = enc(0.4, 0.5, 0); g.beginPath(); g.arc(cx, cy, R0 * 0.07, 0, TAU); g.fill(); });
   // 7. an iris from above: three broad falls hanging out, each with its beard (the third colour) down its middle and
   // fine pale veins from its foot; three narrower standards between them cupped up over the middle (paler, lit)
   box(3 / 10, 5 / 10, 0.5, 1, (W, H) => { const cx = W / 2, cy = H / 2, R0 = W * 0.47;
@@ -2192,6 +2195,25 @@ function heads5Paint(g, rand, w, h, low) {
     const gr = g.createRadialGradient(cx - R0 * 0.08, cy - R0 * 0.08, R0 * 0.02, cx, cy, R0 * 0.3); gr.addColorStop(0, enc(0.7, 0.5, 1)); gr.addColorStop(0.6, enc(0.45, 0.5, 1)); gr.addColorStop(1, enc(0.22, 0.5, 1));
     g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R0 * 0.3, 0, TAU); g.fill();
     if (!low) for (let i = 0; i < 40; i++) { const a = rand() * TAU, r = Math.sqrt(rand()) * R0 * 0.27; g.fillStyle = enc(0.3 + 0.3 * rand(), 0.5, 1); g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.3 * k, 0, TAU); g.fill(); } });
+  // 12. a tiger lily from the side, hanging (FLORA FLOWERS 2 FIX): its stalk in at the top middle; six petals curled right
+  // back up over it into a ball (the two at the sides seen as rolled crescents, the front one as a tongue turning up),
+  // spotted dark; six long stamens and the pistil hanging below, splayed, dark anthers at their ends. Its own stream.
+  box(8 / 10, 1, 0.5, 1, (W, H) => { const cx = W / 2, top = H * 0.3, R0 = W * 0.33, r6 = mulberry32(6067);
+    g.strokeStyle = enc(0.42, 0.4, 0); g.lineWidth = 2.6 * k; g.beginPath(); g.moveTo(cx, 0); g.quadraticCurveTo(cx + W * 0.02, top * 0.5, cx, top); g.stroke();          // its stalk
+    for (let i = 0; i < 5; i++) { const sx = cx + (i - 2) * W * 0.04, ex = cx + (i - 2) * W * 0.11 + (r6() - 0.5) * W * 0.04, ey = H * (0.8 + 0.08 * r6()) * (i === 2 ? 1.06 : 1);          // stamens and the pistil, behind the petals' fronts
+      g.strokeStyle = enc(0.62, 0.3, 0, 0.95); g.lineWidth = (i === 2 ? 1.8 : 1.3) * k; g.beginPath(); g.moveTo(sx, top + H * 0.06); g.quadraticCurveTo(sx + (ex - sx) * 0.3, H * 0.62, ex, ey); g.stroke();
+      g.fillStyle = enc(i === 2 ? 0.4 : 0.22, 0.4, 1); g.beginPath(); g.ellipse(ex, ey + H * 0.02, (i === 2 ? 2.6 : 2.2) * k, 4.6 * k, 0, 0, TAU); g.fill(); }
+    const crescent = (sd, out, up, wd, lum) => {          // a petal seen from the side: out from the foot and down a little, then rolled back up, its tip in over the top
+      const x0 = cx + sd * W * 0.03, y0 = top + H * 0.04, xm = cx + sd * out, ym = top + H * 0.17, xt = cx + sd * out * 0.72, yt = top - up;
+      const gr = g.createLinearGradient(cx, ym, cx, yt); gr.addColorStop(0, enc(lum * 0.6, 0.5)); gr.addColorStop(0.55, enc(lum, 0.85)); gr.addColorStop(1, enc(lum * 0.78, 1)); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(x0, y0); g.bezierCurveTo(cx + sd * out * 0.55, ym + wd * 0.5, xm + sd * wd * 0.9, ym, xm + sd * wd * 0.55, (ym + yt) / 2); g.quadraticCurveTo(xm + sd * wd * 0.2, yt - wd * 0.2, xt, yt);
+      g.quadraticCurveTo(xt + sd * wd * 0.1, yt + wd * 0.6, xm - sd * wd * 0.3, (ym + yt) / 2 + wd * 0.2); g.bezierCurveTo(xm - sd * wd * 0.3, ym - wd * 0.2, cx + sd * out * 0.5, ym - wd * 0.2, x0, y0 - H * 0.02); g.fill();
+      for (let j = 0; j < (low ? 5 : 11); j++) { const t = r6(), x = lerp2(xm - sd * wd * 0.1, xt, t * 0.8) + sd * (r6() - 0.5) * wd * 0.5, y = lerp2(ym, yt + wd * 0.4, t * 0.85); g.fillStyle = enc(0.1, 0.2, 1); g.beginPath(); g.ellipse(x, y, (low ? 2.4 : 1.7) * k, (low ? 1.9 : 1.3) * k, 0, 0, TAU); g.fill(); } };
+    crescent(-1, R0 * 0.62, H * 0.1, W * 0.13, 0.5); crescent(1, R0 * 0.62, H * 0.12, W * 0.13, 0.48);          // the two behind, in shade
+    crescent(-1, R0 * 1.02, H * 0.06, W * 0.16, 0.8); crescent(1, R0 * 1.0, H * 0.08, W * 0.16, 0.72);          // the two at the sides
+    { const gr = g.createLinearGradient(cx, top + H * 0.2, cx, top - H * 0.1); gr.addColorStop(0, enc(0.6, 0.6)); gr.addColorStop(0.6, enc(0.82, 0.9)); gr.addColorStop(1, enc(0.7, 1)); g.fillStyle = gr;          // the front one, rolled toward the viewer: a broad tongue whose tip turns up and back
+      g.beginPath(); g.moveTo(cx - W * 0.1, top); g.bezierCurveTo(cx - W * 0.16, top + H * 0.2, cx + W * 0.16, top + H * 0.2, cx + W * 0.1, top); g.quadraticCurveTo(cx + W * 0.12, top - H * 0.12, cx, top - H * 0.14); g.quadraticCurveTo(cx - W * 0.12, top - H * 0.12, cx - W * 0.1, top); g.fill();
+      for (let j = 0; j < (low ? 6 : 14); j++) { const x = cx + (r6() - 0.5) * W * 0.2, y = top + (r6() - 0.6) * H * 0.26; g.fillStyle = enc(0.1, 0.2, 1); g.beginPath(); g.ellipse(x, y, (low ? 2.4 : 1.7) * k, (low ? 1.9 : 1.3) * k, 0, 0, TAU); g.fill(); } } });
 }
 // A buttercup leaf from above (FLORA FLOWERS 2): on its stalk at the bottom middle, cut almost to the middle into three
 // parts, each cut again into narrow toothed lobes
