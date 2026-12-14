@@ -3,17 +3,18 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=11';
-import { CELL } from './world.js?v=11';
-import { setPath } from './settings.js?v=11';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=11';
-import { SPECIES, genesOf } from './species.js?v=11';
-import { addHerds, fitGenes, failOf, STALK, CHASE } from './animals.js?v=11';
-import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=11';
-import { G } from './traits.js?v=11';
-import { sicken } from './health.js?v=11';
-import { groupsNow } from './herds.js?v=11';
-import { loadLand } from './island.js?v=11';
+import { makeSim } from './sim.js?v=12';
+import { CELL } from './world.js?v=12';
+import { setPath } from './settings.js?v=12';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=12';
+import { SPECIES, genesOf } from './species.js?v=12';
+import { addHerds, fitGenes, failOf, STALK, CHASE } from './animals.js?v=12';
+import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=12';
+import { G } from './traits.js?v=12';
+import { sicken } from './health.js?v=12';
+import { groupsNow } from './herds.js?v=12';
+import { loadLand } from './island.js?v=12';
+import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=12';
 
 // (the real-time lab: ticks a second at 1x, real time: a tick is half a second. The speed choices: 1x, real time; 10x, a day in
 // 3 minutes; 60x, a day in 30 seconds; 600x, a year in about 12 seconds at the defaults; 0, as fast as the machine allows.
@@ -73,9 +74,12 @@ export function makeEngine(post, { budget = 14 } = {}) {
     const newCalls = Math.min(120, sim.callN - callSent, sim.calls.length), calls = new Float32Array(newCalls * 5);
     for (let i = 0; i < newCalls; i++) { const c = sim.calls[sim.calls.length - newCalls + i], o = i * 5; calls[o] = c.x; calls[o + 1] = c.y; calls[o + 2] = c.k; calls[o + 3] = c.why; calls[o + 4] = c.r; }
     callSent = sim.callN;
+    // (round twelve: the sea's bodies, sinking or on the sea floor [x, y, depth, kg of meat left, kg it started with, species])
+    const SC = sim.sea ? sim.sea.carcasses : [], seaDead = new Float32Array(SC.length * 6);
+    for (let i = 0; i < SC.length; i++) { const c = SC[i], o = i * 6; seaDead[o] = c.x; seaDead[o + 1] = c.y; seaDead[o + 2] = c.z; seaDead[o + 3] = c.meat; seaDead[o + 4] = c.kg0; seaDead[o + 5] = c.k; }
     // (the animal being watched: everything its card shows, a few times a second)
     let card = null; if (watch && now() - lastCard > 120) { card = cardOf(watch); lastCard = now(); }
-    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length, buf, dead, nests, news, card, tps: speed * BASE, grounds, calls, behind: acc }, [buf.buffer, dead.buffer, nests.buffer, grounds.buffer, calls.buffer]);
+    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length + (sim.sea ? sim.sea.animals.length : 0), buf, dead, seaDead, nests, news, card, tps: speed * BASE, grounds, calls, behind: acc }, [buf.buffer, dead.buffer, seaDead.buffer, nests.buffer, grounds.buffer, calls.buffer]);
     lastFrame = now();
   }
   // (round six: the big animals and the herds and packs, about once a second, for the Stories window. A big animal is a grown
@@ -112,13 +116,24 @@ export function makeEngine(post, { budget = 14 } = {}) {
         mem: a.hm !== null ? { spots: a.hm.spots.length, water: a.hm.spots.filter((q) => q.water).length, searched: a.hm.vis.reduce((n, v) => n + (v > 0 && sim.tick - v < 20 * TPD ? 1 : 0), 0), squares: a.hm.vis.length } : null,
         ambush: sim.T.ambush > 0 && sim.tick < a.ambUntil, night: sim.T.nightHunt > 0 && a.seeN > 0.6 * a.seeD, reach: sim.reachK },
       // (round seven: a plant eater's alarm, whether it keeps near a three-horn, and the herd's move off after a kill)
+      sea: a.sea ? seaCard(sim.sea, a) : null,   // (round twelve: a swimmer's depth, the floor under it, its breath)
       herd7: { alarm: a.alarm, cycle: sim.T.herdCycle, nearArmed: a.gD >= 0 && a.gD < 60, mingle: sim.T.mingle > 0 && a.adult < 1000, off: sim.T.moveOff > 0 && sim.tick < a.offUntil } };
   }
   // (a species brought in by hand: a herd of it at a place, or spread over the map; a species that had died out comes back as a new line)
   function addSpecies(k, n, at) {
+    if (SPECIES[k].sea) return addSwimmers(k, n, at);
     let lin = -1; for (const l of sim.lines) if (l.k === k && l.ended < 0 && l.parent < 0) lin = l.id;
     if (lin < 0) { const again = sim.lines.some((l) => l.k === k); lin = sim.addLine(k, -1, SPECIES[k].name + (again ? ' (brought back)' : '')); }
     const made = addHerds(sim, k, lin, sim.lines[lin].base, n, at); sim.lines[lin].n += made.length; sim.nextDue = sim.tick;
+    sim.note(made.length + ' ' + sim.lines[lin].name + (made.length === 1 ? '' : 's') + ' added by hand');
+  }
+  // (round twelve: a sea kind brought in by hand: a family of it in open water at the place asked, or where the sea is deep enough)
+  function addSwimmers(k, n, at) {
+    const S = sim.sea; if (!S) return;
+    let lin = -1; for (const l of sim.lines) if (l.k === k && l.ended < 0 && l.parent < 0) lin = l.id;
+    if (lin < 0) { const again = sim.lines.some((l) => l.k === k); lin = sim.addLine(k, -1, SPECIES[k].name + (again ? ' (brought back)' : '')); }
+    const spot = at && S.floorAt(at[0], at[1]) > 6 ? at : null;
+    const made = addFamily(sim, S, k, lin, sim.lines[lin].base, Math.max(1, n | 0), spot);
     sim.note(made.length + ' ' + sim.lines[lin].name + (made.length === 1 ? '' : 's') + ' added by hand');
   }
   function loop() {
@@ -148,11 +163,11 @@ export function makeEngine(post, { budget = 14 } = {}) {
     else if (!sim) return;
     else if (m.type === 'set') { setPath(sim.S, m.path, m.value); }
     else if (m.type === 'view') { showScent = !!m.scent; sendLand(); }
-    else if (m.type === 'watch') { watch = m.id ? sim.animals.find((a) => a.id === m.id) || null : null; lastCard = 0; sendFrame(); }
+    else if (m.type === 'watch') { watch = m.id ? findAny(sim, m.id) : null; lastCard = 0; sendFrame(); }
     else if (m.type === 'add') { addSpecies(m.k, m.n, m.at); sendHist(true); sendFrame(); }
     else if (m.type === 'remove') {
-      if (m.id) { const a = sim.animals.find((x) => x.id === m.id); if (a) die(sim, a, REMOVED); }
-      else { let n = 0; for (const a of sim.animals) if (a.k === m.k) { die(sim, a, REMOVED); n++; } for (const nest of sim.nests) if (nest.k === m.k) nest.n = 0; sim.note(n + ' ' + SPECIES[m.k].name + (n === 1 ? '' : 's') + ' removed by hand'); }
+      if (m.id) { const a = findAny(sim, m.id); if (a) { if (a.sea) seaDie(sim, sim.sea, a, REMOVED); else die(sim, a, REMOVED); } }
+      else { let n = 0; for (const a of sim.animals) if (a.k === m.k) { die(sim, a, REMOVED); n++; } if (sim.sea) { for (const a of sim.sea.animals) if (a.k === m.k) { seaDie(sim, sim.sea, a, REMOVED); n++; } for (const q of sim.sea.nests) if (q.k === m.k) q.n = 0; sim.sea.animals = sim.sea.animals.filter((a) => a.alive); } for (const nest of sim.nests) if (nest.k === m.k) nest.n = 0; sim.note(n + ' ' + SPECIES[m.k].name + (n === 1 ? '' : 's') + ' removed by hand'); }
       sim.animals = sim.animals.filter((a) => a.alive); sendFrame();
     }
     else if (m.type === 'feed') {

@@ -15,29 +15,30 @@
 //   the ground (land.js, terrain.js) in the Erosion Lab's colours; Mathwood's sky and daylight (cloudSky.js, daylight.js,
 //   copied unchanged); the Flora Library's plants (plants.js)
 import * as THREE from 'three';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=11';
-import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=11';
-import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=11';
-import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=11';
-import { STRIDE, DOING, kindLen, kindAdult } from '../ecosystem-rt/animals.js?v=11';
-import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=11';
-import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=11';
-import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=11';
-import { G } from '../ecosystem-rt/traits.js?v=11';
-import { LINK } from '../ecosystem-rt/herds.js?v=11';
-import { nameOf } from '../ecosystem-rt/story.js?v=11';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=12';
+import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=12';
+import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=12';
+import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=12';
+import { STRIDE, DOING, kindLen, kindAdult } from '../ecosystem-rt/animals.js?v=12';
+import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=12';
+import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=12';
+import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=12';
+import { G } from '../ecosystem-rt/traits.js?v=12';
+import { LINK } from '../ecosystem-rt/herds.js?v=12';
+import { nameOf } from '../ecosystem-rt/story.js?v=12';
 import { loadLand } from '../ecosystem-rt/island.js';
 import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { makeGround, groundAt } from './terrain.js?v=1';
+import { makeGround, groundAt, seabedAt } from './terrain.js?v=2';
 import { makePlants } from './plants.js?v=14';
 import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=2';
-import { makeCrowd, STILL } from './driver.js?v=2';
+import { makeCrowd, STILL } from './driver.js?v=3';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
-import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS } from './models.js?v=2';
-import { showCard, groupWord } from './card.js?v=3';
+import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
+import { makeSeaLook } from './sea.js?v=1';
+import { showCard, groupWord } from './card.js?v=4';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -88,10 +89,10 @@ for (const [k, v] of Q) if (k.startsWith('kind.') && SPECIES.some((sp) => sp.id 
 let S = settingsWith(over);
 let post, engineHere = null;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=11');
+  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=12');
   const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=11', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=12', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
 }
@@ -117,7 +118,7 @@ function onMsg(m) {
   } else if (m.type === 'bench') { if (benchDone) benchDone(m);
   } else if (m.type === 'frame') {
     const was = st.paused !== m.paused || st.speed !== m.speed;
-    st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.tps = m.tps; st.at = performance.now();
+    st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.seaDead = m.seaDead || null; st.tps = m.tps; st.at = performance.now();
     if (was) syncClock();
     if (fillTo && st.n) { const need = fillTo - st.n; fillTo = 0; if (need > 0) fill(need); }
     if (m.card) { card = m.card; if (menus.isOpen('animal')) showCard(cardEl, card, cardUi()); }
@@ -244,7 +245,7 @@ function showNumbers() {
 }
 
 // THE VIEW WINDOW
-const VIEW = { plants: Q.get('plants') !== '0', grass: Q.get('grass') !== '0', shadows: renderer.shadowMap.enabled, markers: true, steps: false };
+const VIEW = { plants: Q.get('plants') !== '0', grass: Q.get('grass') !== '0', shadows: renderer.shadowMap.enabled, markers: true, steps: false, under: Q.get('under') !== '0' };
 let countsEl = null;
 builders.view = (body) => {
   const qg = group('Quality', true, 'How much this page asks of the machine. Picked for it at the start (' + choice.why + '); a choice here is kept for this browser. Potato: for a weak computer or phone (fewer full models, no shadows, the simplest plants, no grass). Normal: a phone or an everyday computer. Gaming: a strong graphics card.');
@@ -257,6 +258,7 @@ builders.view = (body) => {
     tog('grass', 'Grass', 'The Flora Library\'s grass tufts on the soil near you (only when you are low enough to see them).', (v) => plants && plants.setGrass(v)),
     tog('shadows', 'Shadows', 'The sun\'s shadows from the animals near you, on the ground.', (v) => { sun.castShadow = v && renderer.shadowMap.enabled; }),
     tog('markers', 'Big markers far off', 'On: an animal too far off to see is a coloured dot made big enough to see, so the whole island shows where everyone is (the game\'s maker\'s "views like D"). Off: dots at the animal\'s own size.', () => {}),
+    tog('under', 'Under the sea', 'On: the camera can go down under the sea\'s surface, to watch the sea\'s animals swim (zoom in on one, or follow one and come down). Under water the light fades and turns blue-green with depth, and you see only a few dozen metres. Off: the camera stays above the water.', () => {}),
     tog('steps', 'Show the steps in colour', 'Tint each animal by how it is drawn: full model (as it is), model posed every few frames (blue), flat picture (orange). For checking the drawing by distance.', () => {}),
   ];
   sh.append(row(...togs.map((p) => p[1])));
@@ -291,10 +293,12 @@ hoverTips();
 // ---- the camera: orbit by default, fly beside it (orbit.js); click or tap an animal to follow it ----
 const cam = { pos: new THREE.Vector3(0, 2600, 3400), yaw: 0, pitch: -0.6 };
 const placeCamera = () => { camera.position.copy(cam.pos); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); camera.updateMatrixWorld(); };
+// (round twelve: the camera may go under the sea's surface (View, "Under the sea"): its floor there is the sea floor)
+const seabed = seabedAt(L), camGround = (x, z) => (VIEW.under ? seabed(x, z) : ground(x, z));
 const C = makeCamera({
-  canvas, cam, axes: 'three', fov: () => camera.fov * Math.PI / 180, ground, clear: 0.6, store: 'dinolab.camera', menus, hint: document.querySelector('.el-hint'),
-  near: () => 1.5, far: () => 9000, reach: () => Math.max(60, cam.pos.y - ground(cam.pos.x, cam.pos.z)), speed: () => Math.max(8, (cam.pos.y - ground(cam.pos.x, cam.pos.z)) * 0.8),
-  fly: { fast: 4, wheel: () => Math.max(0.05, (cam.pos.y - ground(cam.pos.x, cam.pos.z)) * 0.002), pinch: () => 0.05, slide: () => 0.05, look: 0.004, lookY: -1, level: true, floor: true },
+  canvas, cam, axes: 'three', fov: () => camera.fov * Math.PI / 180, ground: camGround, clear: 0.6, store: 'dinolab.camera', menus, hint: document.querySelector('.el-hint'),
+  near: () => 1.5, far: () => 9000, reach: () => Math.max(60, cam.pos.y - camGround(cam.pos.x, cam.pos.z)), speed: () => Math.max(8, (cam.pos.y - camGround(cam.pos.x, cam.pos.z)) * 0.8),
+  fly: { fast: 4, wheel: () => Math.max(0.05, (cam.pos.y - camGround(cam.pos.x, cam.pos.z)) * 0.002), pinch: () => 0.05, slide: () => 0.05, look: 0.004, lookY: -1, level: true, floor: true },
 });
 let placed = false;
 function wholeIsland() { C.lookFrom([0, 2700, 3300], [0, 60, 200]); }
@@ -343,6 +347,9 @@ const standIns = new THREE.InstancedMesh(standInGeometry(), new THREE.MeshLamber
 const bodies = new Map();   // id -> { body, model, used, yaw }
 const tierOf = new Map(), drawn = [], counts = {}, young = {}, nowDoing = new Map();
 const corpses = [];
+// (round twelve, the sea's animals: how the water looks (sea.js), and each swimmer's drawn place and turn (swimAlong, below))
+const seaLook = makeSeaLook({ scene, sky: sky.mesh, land, sea: L.sea, tier });
+const swimmers = new Map();
 // (a model's own measures, as the Models Lab measured them: clips.json m)
 const meas = (name) => (clipInfo && clipInfo[name] ? clipInfo[name].m : null);
 (async () => {
@@ -352,6 +359,7 @@ const meas = (name) => (clipInfo && clipInfo[name] ? clipInfo[name].m : null);
   let got = 0;
   const M = await loadModels(names, BASE, { lambert: tier !== 'gaming', onEach: () => say('Bringing in the dinosaurs… ' + (++got) + ' of ' + names.length) });
   flats = makeFlats(renderer, M); scene.add(flats.mesh); models = M;
+  for (const name of SWIMMERS) { const S = M.get(name); if (S) S.scene.traverse((o) => { if (o.isMesh) seaLook.patch(o.material); }); }
   if (loading) loading.remove();
 })().catch((e) => window.__oops('The models could not be loaded: ' + (e.message || e)));
 let plants = null;
@@ -387,6 +395,46 @@ function applyLight(t) {
   if (plants) { plants.flora.setSun(L0, new THREE.Color().copy(sun.color).multiplyScalar(sun.intensity / 2.4)); plants.flora.setSky(new THREE.Color().copy(hemi.color).multiplyScalar(hemi.intensity * 0.4), new THREE.Color().copy(hemi.groundColor).multiplyScalar(hemi.intensity * 0.4)); }
 }
 
+// ---- a swimmer's drawn place (round twelve) ----
+// The engine moves a swimmer in straight steps of a few seconds, turning between them no faster than its body can. Drawn
+// along those straight lines it would pivot at each step's end, so it is drawn as a boat is steered: it heads for where the
+// engine will have it a second and a half on, turning no faster than its kind turns, and goes at the engine's speed plus a
+// pull that closes any gap along its way (so it never slides sideways and never falls behind). Far behind (the clock at 600x,
+// or just come into view), it is put where the engine has it. Its depth: the engine's, eased; a reptile breathing at the
+// top is drawn where its Surface clip lifts its snout just out of the water; its body tips up or down as it climbs or dives.
+const SEA_TURN = { mosasaur: 25, plesio: 40, turtle: 35, shark: 45 };   // (degrees a second: species.js swim.turn)
+const wrapA = (x) => ((x + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+function swimAlong(a, b, o, t, marks20) {
+  const info = clipInfo && clipInfo[a.model], m = info ? info.m : null, sw = info ? info.swim : null, s = a.scale;
+  let f = t - b[o + 22], e = b[o + 23] - b[o + 22]; if (f < 0) f = 0; if (f > e) f = e; f *= TICK;
+  const zE = Math.max(0, b[o + 25] + b[o + 26] * f), vE = a.v, yawE = Math.PI / 2 - b[o + 4];
+  let F = swimmers.get(a.id);
+  if (!F || Math.hypot(F.x - a.x, F.z - a.z) > Math.max(25, 4 * a.len) || t - F.t > 40) F = { x: a.x, z: a.z, yaw: yawE, d: zE, t, turn: 0, v: vE, pitch: 0, roll: 0 };
+  else {
+    const sdt = Math.max(0, (t - F.t) * TICK); F.t = t;
+    if (sdt > 0) {
+      const [tx, tz] = at(b, o, t + 1.5 / TICK), dx = tx - F.x, dz = tz - F.z, dist = Math.hypot(dx, dz);
+      const want = dist > 0.25 + 0.04 * a.len ? Math.atan2(dx, dz) : yawE, rate = (SEA_TURN[a.sp.id] || 30) * Math.PI / 180 * 1.8;
+      const turn = Math.max(-rate * sdt, Math.min(rate * sdt, wrapA(want - F.yaw)));
+      F.yaw = wrapA(F.yaw + turn); F.turn += (turn / sdt - F.turn) * Math.min(1, sdt * 3);
+      const along = dx * Math.sin(F.yaw) + dz * Math.cos(F.yaw), spd = Math.max(0, vE + (along - vE * 1.5) * 0.8);
+      F.v += (spd - F.v) * Math.min(1, sdt * 4);
+      F.x += Math.sin(F.yaw) * F.v * sdt; F.z += Math.cos(F.yaw) * F.v * sdt;
+      F.d += (zE - F.d) * Math.min(1, sdt * 1.5);
+      const climb = Math.atan2(b[o + 26], Math.max(0.3, vE)); F.pitch += (Math.max(-0.45, Math.min(0.45, climb)) - F.pitch) * Math.min(1, sdt * 2);
+    }
+  }
+  swimmers.set(a.id, F);
+  // (how deep it is drawn: a reptile at the top for air (breathing, or resting there) where its Surface clip starts; any other
+  // never shallower than that, nor through the sea floor)
+  const tall = (m ? m.tall : 0.4) * s, top = sw && sw.water ? sw.water * s - tall / 2 : tall / 2 + 0.2;
+  const surf = !!(sw && sw.water && info.clips.Surface) && (a.state === 23 || a.state === 5) && zE < 1.6;
+  const depth = Math.max(F.d, top), floor = seabed(F.x, F.z);
+  a.x = F.x; a.z = F.z; a.v = F.v;
+  a.y = Math.max(floor + 0.2, L.sea - depth - tall / 2);
+  a.swim = { yaw: F.yaw, turn: F.turn, pitch: surf ? 0 : F.pitch, roll: Math.max(-0.35, Math.min(0.35, -F.turn * 0.6)), surf, hit: !!(marks20 & 32), bite: !!(marks20 & 64), sink: sw ? (sw.sink || 0) * s : 0 };
+}
+
 // ---- each frame ----
 const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sphere = new THREE.Sphere();
 let last = performance.now(), frameNo = 0, fpsT = 0, fpsN = 0, fps = 0, ms = 0, stats = { full: 0, mid: 0, flat: 0, dot: 0, off: 0 }, pStats = null, landTris = 0;
@@ -413,17 +461,20 @@ function frame(now = performance.now(), fixedDt = null) {
     // its kind's grown length: models.js drawScale)
     const share = len / (adultLen[sp.id] || len), form = sp.forms ? (sp.forms[b[o + 24] | 0] || sp.forms[0])[0] : '', model = modelFor(sp.id, (marks20 & 1) ? share : 1, form);
     const scale = model ? drawScale(sp.id, form, model, share, meas) : 0, fly = !!model && FLYERS.has(model);
-    sphere.center.set(x, y + len * 0.2, z); sphere.radius = len * 0.7;
+    const it = { i, o, id, k, sp, len, state, x, y, z, v, model, form, scale, fly, h: b[o + 4], hurt: !!(marks20 & 2) };
+    if (model && SWIMMERS.has(model)) swimAlong(it, b, o, t, marks20);
+    sphere.center.set(it.x, it.y + len * 0.2, it.z); sphere.radius = len * 0.7;
     const d = eye.distanceTo(sphere.center), seen = frustum.intersectsSphere(sphere);
-    items.push({ i, o, id, k, sp, len, state, x, y, z, v, model, form, scale, fly, h: b[o + 4], hurt: !!(marks20 & 2) });
+    items.push(it);
     list.push({ size: len * 0.6, d, seen });
-    drawn.push({ id, x, y, z, len });
+    drawn.push({ id, x: it.x, y: it.y, z: it.z, len });
   }
   const prev = items.map((a) => tierOf.get(a.id));
   const tiers = pickTiers(list, { fovY: camera.fov * Math.PI / 180, h: renderer.domElement.height, budget: BUDGET[tier], prev: prev.some((p) => p !== undefined) ? prev.map((p) => (p === undefined ? DOT : p)) : null });
   // (the driver: every animal, in view or not, so its clip keeps its own time and comes back in its own place)
   const simDt = filmT != null ? dt : st.paused ? 0 : dt * Math.min(4, Math.max(1, st.speed || 4));
-  const pose = crowd.step(simDt, items.filter((a) => a.model).map((a) => ({ id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
+  const pose = crowd.step(simDt, items.filter((a) => a.model).map((a) => (a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, hit: a.swim.hit, bite: a.swim.bite }
+    : { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
   // (a flyer's height in the air from the driver, and the circle it skims as it fishes)
   items.forEach((a, j) => { if (!a.fly) return; const p = pose.get(a.id); if (!p) return; if (p.ox || p.oz) { a.x += p.ox; a.z += p.oz; drawn[j].x = a.x; drawn[j].z = a.z; a.y = ground(a.x, a.z); } if (p.hd != null) a.h = p.hd; if (p.alt) a.y += p.alt; drawn[j].y = a.y; });
   lastPose = pose; lastTiers = tierOf;
@@ -440,15 +491,15 @@ function frame(now = performance.now(), fixedDt = null) {
     const want = Math.PI / 2 - a.h, hl = HL.kinds.has(a.sp.id) ? KIND_COLOUR[a.sp.id] : HL.members.has(a.id) ? '#ffd23a' : null, me = a.id === watchId;
     let rec = bodies.get(a.id);
     // (the turn: smoothly toward the way it is heading)
-    const yaw0 = rec ? rec.yaw : want, yaw = yaw0 + (((want - yaw0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 4);
+    const yaw0 = rec ? rec.yaw : want, yaw = a.swim ? a.swim.yaw : yaw0 + (((want - yaw0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 4);
     if (!a.model && tr !== OFF && tr !== DOT) {
       // (a kind with no model of his yet: a plain stand-in at its size)
       m4.compose(p3.set(a.x, a.y, a.z), q4.setFromAxisAngle(yAxis, yaw), sc3.setScalar(a.len)); standIns.setMatrixAt(si, m4); standIns.setColorAt(si, new THREE.Color(KIND_COLOUR[a.sp.id] || '#ccc')); si++;
       if (!rec) bodies.set(a.id, rec = { body: null, yaw }); rec.yaw = yaw; stats.flat++;
     } else if (tr === FULL || tr === MID) {
       if (!rec || !rec.body || rec.model !== a.model) { if (rec && rec.body) { scene.remove(rec.body.o); rec.body.dispose(); } rec = { body: new Body(M, a.scale), model: a.model, yaw }; bodies.set(a.id, rec); scene.add(rec.body.o); rec.posed = -99; }
-      const B = rec.body; rec.used = now; rec.yaw = yaw; B.o.visible = true;
-      B.o.position.set(a.x, a.y, a.z); B.o.rotation.y = yaw; const sc = a.scale; if (B.s !== sc) { B.s = sc; B.o.scale.setScalar(sc); }
+      const B = rec.body; rec.used = now; rec.yaw = yaw; B.o.visible = true; if (a.swim) { rec.swim = true; rec.sink = a.swim.sink; }
+      B.o.position.set(a.x, a.y, a.z); if (a.swim) { B.o.rotation.order = 'YXZ'; B.o.rotation.set(a.swim.pitch, yaw, a.swim.roll); } else B.o.rotation.y = yaw; const sc = a.scale; if (B.s !== sc) { B.s = sc; B.o.scale.setScalar(sc); }
       const p = pose.get(a.id);
       if (p && (tr === FULL || (frameNo + a.id) % every === 0 || frameNo - rec.posed > every)) { B.pose(p); rec.posed = frameNo; }
       B.castShadow(tr === FULL && VIEW.shadows);
@@ -474,19 +525,24 @@ function frame(now = performance.now(), fixedDt = null) {
   const alive = new Set(items.map((a) => a.id));
   for (const [id, rec] of bodies) {
     if (alive.has(id)) continue;
+    if (rec.body && rec.body.o.visible && rec.swim && st.seaDead) { const p = rec.body.o.position; let near = -1; for (let c = 0; c < st.seaDead.length; c += 7) if (Math.hypot(st.seaDead[c] - L.world / 2 - p.x, st.seaDead[c + 1] - L.world / 2 - p.z) < 10) near = c; if (near >= 0) { corpses.push({ rec, from: t, at: [p.x, p.z], sea: true, y0: p.y, floor: seabed(p.x, p.z) + (rec.sink || 0) }); bodies.delete(id); swimmers.delete(id); continue; } }
     if (rec.body && rec.body.o.visible && st.dead) { let near = false; const p = rec.body.o.position; for (let c = 0; c < st.dead.length; c += 4) if (Math.hypot(st.dead[c] - L.world / 2 - p.x, st.dead[c + 1] - L.world / 2 - p.z) < 6) near = true; if (near) { corpses.push({ rec, from: t, at: [p.x, p.z] }); bodies.delete(id); continue; } }
-    if (rec.body) { scene.remove(rec.body.o); rec.body.dispose(); } bodies.delete(id);
+    if (rec.body) { scene.remove(rec.body.o); rec.body.dispose(); } bodies.delete(id); swimmers.delete(id);
   }
   for (const [id, rec] of bodies) if (rec.body && !rec.body.o.visible && now - (rec.used || 0) > 8000) { scene.remove(rec.body.o); rec.body.dispose(); rec.body = null; }
   for (let i = corpses.length - 1; i >= 0; i--) {
-    const c = corpses[i], dur = c.rec.body.M.clips.Death ? c.rec.body.M.clips.Death.duration : 2; let near = false;
-    if (st.dead) for (let k = 0; k < st.dead.length; k += 4) if (st.dead[k + 2] > 0 && Math.hypot(st.dead[k] - L.world / 2 - c.at[0], st.dead[k + 1] - L.world / 2 - c.at[1]) < 6) near = true;
+    const c = corpses[i], die = c.sea ? 'Die' : 'Death', dur = c.rec.body.M.clips[die] ? c.rec.body.M.clips[die].duration : 2; let near = false;
+    if (c.sea) { if (st.seaDead) for (let k = 0; k < st.seaDead.length; k += 7) if (st.seaDead[k + 4] > 0 && Math.hypot(st.seaDead[k] - L.world / 2 - c.at[0], st.seaDead[k + 1] - L.world / 2 - c.at[1]) < 10) near = true; }
+    else if (st.dead) for (let k = 0; k < st.dead.length; k += 4) if (st.dead[k + 2] > 0 && Math.hypot(st.dead[k] - L.world / 2 - c.at[0], st.dead[k + 1] - L.world / 2 - c.at[1]) < 6) near = true;
     if (!near || corpses.length > 30) { scene.remove(c.rec.body.o); c.rec.body.dispose(); corpses.splice(i, 1); continue; }
-    c.rec.body.pose({ a: { clip: 'Death', t: Math.min(dur - 0.01, (t - c.from) * TICK), w: 1 } });
+    // (a swimmer's body: its Die clip (it rolls over and sinks a little), then down at a slow drift to the sea floor)
+    if (c.sea) c.rec.body.o.position.y = Math.max(Math.min(c.y0, c.floor), c.y0 - 0.3 * Math.max(0, (t - c.from) * TICK - dur));
+    c.rec.body.pose({ a: { clip: die, t: Math.min(dur - 0.01, (t - c.from) * TICK), w: 1 } });
   }
   dots.end(); marks.end(); if (flats) flats.end();
   // the light, the sky, the ground, the plants
   applyLight(t); sky.update(camera, dt);
+  seaLook.update(eye, Math.min(1, (lightK.r + lightK.g + lightK.b) / 3 / 1.4), scene.fog);
   landTris = land.update(eye);
   if (plants) pStats = plants.update(camera, now / 1000, ground);
   renderer.render(scene, camera);

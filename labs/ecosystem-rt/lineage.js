@@ -7,9 +7,9 @@
 // one gets its own name (from what most sets it apart), its own line in the charts and its own branch in the family
 // tree. Before that, a female already prefers mates whose genes are near her own.
 // The same yearly look records each species' average and spread for every gene (the trait charts draw them).
-import { NG, G, geneName } from './traits.js?v=11';
-import { SPECIES } from './species.js?v=11';
-import { TPY } from './world.js?v=11';
+import { NG, G, geneName } from './traits.js?v=12';
+import { SPECIES } from './species.js?v=12';
+import { TPY } from './world.js?v=12';
 
 const SAMPLE_MOST = 260;
 // what a gene's change is called in a name: [gene, when it is higher, when it is lower]
@@ -85,6 +85,7 @@ export function nameFor(base, mine, other, taken) {
 export function yearly(sim) {
   const L = sim.lines, by = L.map(() => []);
   for (const a of sim.animals) by[a.lin].push(a);
+  if (sim.sea) for (const a of sim.sea.animals) by[a.lin].push(a);   // (round twelve: the sea's animals, for their kinds' genes and any split)
   const count = L.length;
   for (let li = 0; li < count; li++) {
     const ln = L[li], M = by[li]; if (ln.ended >= 0 && !M.length) continue;
@@ -98,6 +99,7 @@ export function yearly(sim) {
       const stay = [];
       for (const a of M) { if (d2(a.g, small) < d2(a.g, big)) { a.lin = id; by[id].push(a); } else stay.push(a); }
       for (const nest of sim.nests) if (nest.alive && nest.lin === ln.id && d2(nest.momG, small) < d2(nest.momG, big)) nest.lin = id;
+      if (sim.sea) for (const nest of sim.sea.nests) if (nest.alive && nest.lin === ln.id && d2(nest.momG, small) < d2(nest.momG, big)) nest.lin = id;
       by[li] = stay; ln.n = stay.length; L[id].n = by[id].length;
       sim.note('A new species: the ' + name + ' has split from the ' + ln.name + ', ' + hit.why + ' (' + by[id].length + ' animals)');
     }

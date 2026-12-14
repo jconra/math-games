@@ -8,7 +8,7 @@
 //   a JOIN is a group that holds at least PART animals from each of two groups that were apart at the last look.
 // What it writes down (runlog.js): how many groups of three or more there were, how big they were on average and at
 // most, how many split and how big they were when they did, and how many joined.
-import { TPD } from './world.js?v=11';
+import { TPD } from './world.js?v=12';
 
 export const LINK = 60, PART = 3, SPLIT_MOST = 6, EVERY = 2 * TPD;
 const BUCKET = 64;
