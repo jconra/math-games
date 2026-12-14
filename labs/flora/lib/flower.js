@@ -597,7 +597,7 @@ export const FLOWERS = {
   // FLORA GROUND (each from its photographs, reference/flora/<plant>/):
   // a pampas grass plume: a tall silky feather on a long bare stalk, creamy white, a little pink-tinged when new; in bud a
   // narrow pale sheath; over, it goes a duller buff and thinner, and stays all winter
-  pampas: { label: 'Pampas grass', shape: 'cup', size: 0.065, cardBuds: true, card: { pic: 'plume', n: 3, w: 3.2, h: 14 }, seed: { kind: 'dry', a: '#a89a7a', b: '#d4c6a6', w: 1.15, h: 1.0 }, colours: { tip: '#ecdfc2', base: '#cdbd9a', back: '#a09068', sepal: '#8a9a62' }, carry: { how: 'single', nod: 0.12 } },
+  pampas: { label: 'Pampas grass', shape: 'cup', size: 0.065, cardBuds: true, card: { pic: 'plume', n: 3, w: 2.6, h: 14 }, seed: { kind: 'dry', a: '#a89a7a', b: '#d4c6a6', w: 1.15, h: 1.0 }, colours: { tip: '#ecdfc2', base: '#cdbd9a', back: '#a09068', sepal: '#8a9a62' }, carry: { how: 'single', nod: 0.12 } },
   // a blue fescue's seed panicle: a slim spike of small spikelets on a thin stalk, blue-green at first, soon tan
   fescue: { label: 'Blue fescue', shape: 'cup', size: 0.012, cardBuds: true, card: { pic: 'panicle', n: 2, w: 1.6, h: 7 }, seed: { kind: 'dry', a: '#a89060', b: '#d4c08e', w: 1.0, h: 1.0 }, colours: { tip: '#d0bc88', base: '#a8946a', back: '#8a8a62', sepal: '#8aa0a0' }, carry: { how: 'single', nod: 0.15 } },
   // a clover head: a round ball of tiny pea florets, white (pink-tinged at the foot) or a red clover's pinkish red; the

@@ -1914,19 +1914,20 @@ function yewPaint(g, rand, w, h, low) {
     }
   }
 }
-// Pampas grass: a bundle of long narrow blades from its foot, fanning a little and each curving its own way, a pale
-// midrib, the tips fine (a card the grower lays up from the crown and bends over into the fountain)
+// Pampas grass: a bundle of many long thin blades from its foot, nearly parallel, each curving its own way a little, of
+// uneven lengths, a pale midrib, the tips fine; a few dry straw ones among them (the third colour), as a real clump keeps
+// its old blades (a card the grower lays up from the crown and curls over into the fountain: `arch`, FLORA GROUND FIX)
 function pampasPaint(g, rand, w, h, low) {
-  const k = w / 128, n = low ? 6 : 11, items = [];
-  for (let i = 0; i < n; i++) items.push({ a: ((i + 0.5) / n - 0.5) * 0.34 + (rand() - 0.5) * 0.06, len: h * (0.8 + rand() * 0.19), bow: (rand() - 0.5) * 0.25, depth: rand(), wd: (low ? 9 : 6.5) * k * (0.75 + rand() * 0.4) });
+  const k = w / 128, n = low ? 9 : 22, items = [];
+  for (let i = 0; i < n; i++) items.push({ a: ((i + 0.5) / n - 0.5) * 0.3 + (rand() - 0.5) * 0.06, len: h * (0.62 + rand() * 0.37), bow: (rand() - 0.5) * 0.22, depth: rand(), dry: rand() < 0.16 ? 0.55 + rand() * 0.4 : 0, wd: (low ? 8 : 4.2) * k * (0.75 + rand() * 0.45) });
   items.sort((p, q) => p.depth - q.depth);
   for (const b of items) {
-    const x0 = w / 2 + (rand() - 0.5) * w * 0.08, p0 = [x0, h * 0.998], p2 = [Math.max(3 * k, Math.min(w - 3 * k, x0 + Math.sin(b.a) * b.len)), h - Math.cos(b.a) * b.len], p1 = [(p0[0] + p2[0]) / 2 + b.bow * w * 0.3, (p0[1] + p2[1]) / 2];
-    const line = bez(p0, p1, p2, 18), tone = 0.34 + 0.5 * b.depth, yel = 0.25 + rand() * 0.35, hw = (t) => b.wd * 0.5 * Math.pow(1 - t, 0.85) * Math.min(1, 0.6 + t * 4);
-    const grad = g.createLinearGradient(0, h, 0, p2[1]); grad.addColorStop(0, enc(tone * 0.7, yel * 0.7)); grad.addColorStop(0.5, enc(tone, yel)); grad.addColorStop(1, enc(Math.min(1, tone * 1.15), Math.min(1, yel + 0.15)));
-    g.fillStyle = enc(tone * 0.72, yel); ribbon(g, line, (t) => hw(t) + 0.6 * k * (1 - t));
+    const x0 = w / 2 + (rand() - 0.5) * w * 0.16, p0 = [x0, h * 0.998], p2 = [Math.max(3 * k, Math.min(w - 3 * k, x0 + Math.sin(b.a) * b.len)), h - Math.cos(b.a) * b.len], p1 = [(p0[0] + p2[0]) / 2 + b.bow * w * 0.3, (p0[1] + p2[1]) / 2];
+    const line = bez(p0, p1, p2, 18), tone = 0.36 + 0.5 * b.depth, yel = 0.2 + rand() * 0.4, hw = (t) => b.wd * 0.5 * Math.pow(1 - t, 0.85) * Math.min(1, 0.6 + t * 4);
+    const grad = g.createLinearGradient(0, h, 0, p2[1]); grad.addColorStop(0, enc(tone * 0.7, yel * 0.7, b.dry)); grad.addColorStop(0.5, enc(tone, yel, b.dry)); grad.addColorStop(1, enc(Math.min(1, tone * 1.15), Math.min(1, yel + 0.15), Math.min(1, b.dry + 0.25)));
+    g.fillStyle = enc(tone * 0.72, yel, b.dry); ribbon(g, line, (t) => hw(t) + 0.5 * k * (1 - t));
     g.fillStyle = grad; ribbon(g, line, hw);
-    if (!low) { g.fillStyle = enc(Math.min(1, tone * 1.4), Math.min(1, yel + 0.3), 0, 0.6); ribbon(g, line, (t) => hw(t) * 0.18); }
+    if (!low) { g.fillStyle = enc(Math.min(1, tone * 1.35), Math.min(1, yel + 0.3), b.dry, 0.55); ribbon(g, line, (t) => hw(t) * 0.18); }
   }
 }
 // Blue fescue: a narrow fan of hair-fine stiff blades from one foot, each a little curved, rolled so it shows a lit edge
@@ -2012,41 +2013,50 @@ function cloverPaint(g, rand, w, h, low) {
     g.restore();
   }
 }
-// An ivy leaf: dark and glossy, three to five pointed lobes (the middle one longest), pale veins running from the foot of
-// the blade out into each lobe, on its stalk from the bottom middle; a little lighter and yellower at the lobe tips
-// one ivy leaf, its stalk's top at (cx, foot), the blade up the page, S its length; `tone` a little lighter or darker
-function ivyLeaf(g, cx, foot, S, low, tone = 1) {
-  const lobes = [[0, 1], [-0.95, 0.72], [0.95, 0.72], [-1.75, 0.45], [1.75, 0.45]];
-  const outline = () => { g.beginPath(); const pts = []; for (let i = 0; i <= 120; i++) { const a = -Math.PI / 2 - 2.2 + i / 120 * 4.4; let r = 0.4; for (const [la, ll] of lobes) { const d = a - (-Math.PI / 2 + la); r = Math.max(r, ll * Math.pow(Math.max(0, Math.cos(d * 1.7)), 1.6)); } pts.push([cx + Math.cos(a) * r * S, foot + Math.sin(a) * r * S]); }
-    pts.push([cx + S * 0.12, foot + S * 0.06], [cx, foot - S * 0.08], [cx - S * 0.12, foot + S * 0.06]); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); g.closePath(); };
-  const gr = g.createRadialGradient(cx - S * 0.15, foot - S * 0.45, S * 0.05, cx, foot - S * 0.3, S * 0.95); gr.addColorStop(0, enc(0.56 * tone, 0.32)); gr.addColorStop(0.7, enc(0.42 * tone, 0.25)); gr.addColorStop(1, enc(0.5 * tone, 0.55));
+// An ivy leaf: dark and glossy, three to five pointed triangular lobes (the middle one longest), a heart-shaped foot round
+// the stalk, pale veins running from the foot of the blade out into each lobe, a little lighter at the rim, a glint
+// one ivy leaf, its stalk's top at (cx, foot), the blade up the page, S its length; `tone` a little lighter or darker;
+// `five`: five lobes, else three (the two at the foot only small shoulders)   (FLORA GROUND FIX: pointed lobes, not an oak's)
+function ivyLeaf(g, cx, foot, S, low, tone = 1, five = true) {
+  const body = 0.46, lobes = five ? [[0, 1, 0.9], [-1.05, 0.76, 0.72], [1.05, 0.76, 0.72], [-2.05, 0.54, 0.6], [2.05, 0.54, 0.6]] : [[0, 1, 0.95], [-1.1, 0.7, 0.8], [1.1, 0.7, 0.8], [-2.1, 0.44, 0.6], [2.1, 0.44, 0.6]];
+  const rAt = (a) => { let r = body * (0.7 + 0.3 * Math.cos(a * 0.5)); for (const [la, ll, lw] of lobes) { const d = Math.abs(a - la); if (d < lw) r = Math.max(r, ll - (ll - body) * Math.pow(d / lw, 0.85)); } return r; };          // (each lobe a triangle from its point down to the blade's body: shallow notches between, as an ivy's, not a maple's)
+  const outline = () => { g.beginPath(); const pts = []; for (let i = 0; i <= 140; i++) { const a = -2.6 + i / 140 * 5.2, r = rAt(a); pts.push([cx + Math.sin(a) * r * S, foot - S * 0.05 - Math.cos(a) * r * S]); }
+    pts.push([cx + S * 0.08, foot + S * 0.02], [cx, foot - S * 0.06], [cx - S * 0.08, foot + S * 0.02]); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); g.closePath(); };
+  const gr = g.createRadialGradient(cx - S * 0.12, foot - S * 0.4, S * 0.05, cx, foot - S * 0.3, S * 0.95); gr.addColorStop(0, enc(0.6 * tone, 0.3)); gr.addColorStop(0.65, enc(0.46 * tone, 0.24)); gr.addColorStop(1, enc(0.56 * tone, 0.5));
   g.fillStyle = gr; outline(); g.fill();
   if (low) return;
   g.save(); outline(); g.clip();
-  for (const [la, ll] of lobes) { const a = -Math.PI / 2 + la; g.strokeStyle = enc(0.78, 0.45, 0, 0.7); g.lineWidth = Math.max(0.7, S * 0.022); g.beginPath(); g.moveTo(cx, foot - S * 0.02); g.lineTo(cx + Math.cos(a) * ll * S * 0.9, foot + Math.sin(a) * ll * S * 0.9); g.stroke();
-    for (const sd of [-1, 1]) for (let q = 1; q <= 2; q++) { const u = q / 3, bx = cx + Math.cos(a) * ll * S * u, by = foot + Math.sin(a) * ll * S * u; g.lineWidth = Math.max(0.5, S * 0.014); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a + sd * 0.8) * S * 0.16, by + Math.sin(a + sd * 0.8) * S * 0.16); g.stroke(); } }
-  const sh = g.createRadialGradient(cx - S * 0.2, foot - S * 0.5, 0, cx - S * 0.2, foot - S * 0.5, S * 0.45); sh.addColorStop(0, enc(0.85, 0.35, 0, 0.35)); sh.addColorStop(1, enc(0.85, 0.35, 0, 0)); g.fillStyle = sh; g.fillRect(cx - S * 2, foot - S * 2, S * 4, S * 4);          // (the gloss)
+  g.strokeStyle = enc(0.74, 0.45, 0, 0.6); g.lineCap = 'round';
+  for (const [la, ll] of lobes) { const ux = Math.sin(la), uy = -Math.cos(la), L = (ll + 0.25) * S * 0.92; g.lineWidth = Math.max(0.8, S * 0.03); g.beginPath(); g.moveTo(cx, foot - S * 0.05); g.lineTo(cx + ux * L, foot - S * 0.05 + uy * L); g.stroke();
+    for (const sd of [-1, 1]) for (let q = 1; q <= 2; q++) { const u = q / 3.2, bx = cx + ux * L * u, by = foot - S * 0.05 + uy * L * u, a2 = la + sd * 0.75; g.lineWidth = Math.max(0.5, S * 0.016); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.sin(a2) * S * 0.15, by - Math.cos(a2) * S * 0.15); g.stroke(); } }
+  const sh = g.createRadialGradient(cx - S * 0.18, foot - S * 0.5, 0, cx - S * 0.18, foot - S * 0.5, S * 0.42); sh.addColorStop(0, enc(0.95, 0.35, 0, 0.4)); sh.addColorStop(1, enc(0.95, 0.35, 0, 0)); g.fillStyle = sh; g.fillRect(cx - S * 2, foot - S * 2, S * 4, S * 4);          // (the gloss)
+  g.strokeStyle = enc(0.3 * tone, 0.2, 0, 0.6); g.lineWidth = Math.max(0.6, S * 0.018); outline(); g.stroke();          // (a dark rim, so leaf stands off leaf where they overlap)
   g.restore();
 }
 // An ivy leaf: dark, glossy, three to five pointed lobes (the middle one longest), pale veins running from the foot of
-// the blade out into each lobe, on its stalk from the bottom middle; a little lighter and yellower at the lobe tips
+// the blade out into each lobe, on its stalk from the bottom middle
 function ivyPaint(g, rand, w, h, low) {
   const cx = w / 2, foot = h * 0.66; g.lineCap = 'round';
   g.strokeStyle = enc(0.4, 0.35, 1); g.lineWidth = w * 0.03; g.beginPath(); g.moveTo(cx, h * 0.995); g.lineTo(cx, foot); g.stroke();
-  ivyLeaf(g, cx, foot, h * 0.52, low);
+  ivyLeaf(g, cx, foot, h * 0.56, low);
 }
-// A patch of ivy on the ground from above: thin runners crossing it, and leaves overlapping all along them, each turned its
-// own way on its stalk, a few darker ones underneath (cards laid flat over the ground make the carpet: FLORA GROUND)
+// A patch of ivy on the ground from above: a dark under-layer of older leaves in shade, thin runners crossing it, and on
+// top separate glossy lobed leaves, each on its own stalk turned its own way, overlapping a little, each casting a soft
+// shadow on what is under it; the patch's edge broken, clear between the outer leaves (cards held up off the ground in
+// layers make the carpet: FLORA GROUND FIX)
 function ivyMatPaint(g, rand, w, h, low) {
-  const S = Math.min(w, h), k = S / 256, runs = [], leaves = []; g.lineCap = 'round';
-  for (let r = 0; r < 3; r++) { const a = rand() * Math.PI, c = [w / 2 + (rand() - 0.5) * S * 0.3, h / 2 + (rand() - 0.5) * S * 0.3], L = S * 0.42; runs.push(bez([c[0] - Math.cos(a) * L, c[1] - Math.sin(a) * L], [c[0] + (rand() - 0.5) * S * 0.3, c[1] + (rand() - 0.5) * S * 0.3], [c[0] + Math.cos(a) * L, c[1] + Math.sin(a) * L], 16)); }
-  for (const pts of runs) { g.strokeStyle = enc(0.35, 0.4, 1); g.lineWidth = 2.2 * k; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts) g.lineTo(q[0], q[1]); g.stroke();
-    for (let i = 1; i < pts.length - 1; i += 1) for (const sd of [-1, 1]) { if (rand() < 0.3) continue; const t = Math.atan2(pts[i + 1][1] - pts[i - 1][1], pts[i + 1][0] - pts[i - 1][0]) + sd * (1.1 + rand() * 0.6); leaves.push({ x: pts[i][0], y: pts[i][1], a: t, S: S * (0.1 + rand() * 0.06), z: rand() }); } }
-  leaves.sort((p, q) => p.z - q.z);
-  const m = S * 0.12;
-  for (const L of leaves) { const ex = L.x + Math.cos(L.a) * L.S * 0.45, ey = L.y + Math.sin(L.a) * L.S * 0.45; if (ex < m || ex > w - m || ey < m || ey > h - m) continue;
-    g.strokeStyle = enc(0.38, 0.4, 1); g.lineWidth = 1.2 * k; g.beginPath(); g.moveTo(L.x, L.y); g.lineTo(ex, ey); g.stroke();
-    g.save(); g.translate(ex, ey); g.rotate(L.a + Math.PI / 2); ivyLeaf(g, 0, 0, L.S, low, 0.75 + 0.35 * L.z); g.restore(); }
+  const S = Math.min(w, h), k = S / 256, runs = [], top = [], under = []; g.lineCap = 'round';
+  const inside = (x, y, m) => Math.hypot(x - w / 2, y - h / 2) < S * 0.5 - 4 * k - m;
+  for (let i = 0; i < 26; i++) { const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * S * 0.34; under.push({ x: w / 2 + Math.cos(a) * r, y: h / 2 + Math.sin(a) * r, a: rand() * Math.PI * 2, S: S * (0.13 + rand() * 0.06), five: rand() < 0.6 }); }
+  for (const L of under) { if (!inside(L.x, L.y, L.S * 0.75)) continue; g.save(); g.translate(L.x, L.y); g.rotate(L.a); ivyLeaf(g, 0, L.S * 0.4, L.S, true, 0.5 + rand() * 0.15, L.five); g.restore(); }          // (the shaded layer under: darker, flat, no veins)
+  for (let r = 0; r < 3; r++) { const a = rand() * Math.PI, c = [w / 2 + (rand() - 0.5) * S * 0.25, h / 2 + (rand() - 0.5) * S * 0.25], L = S * 0.4; runs.push(bez([c[0] - Math.cos(a) * L, c[1] - Math.sin(a) * L], [c[0] + (rand() - 0.5) * S * 0.3, c[1] + (rand() - 0.5) * S * 0.3], [c[0] + Math.cos(a) * L, c[1] + Math.sin(a) * L], 10)); }
+  for (const pts of runs) { g.strokeStyle = enc(0.34, 0.4, 1); g.lineWidth = 2 * k; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts) g.lineTo(q[0], q[1]); g.stroke();
+    for (let i = 1; i < pts.length - 1; i += 2) { const sd = (i >> 1) % 2 ? 1 : -1, t = Math.atan2(pts[i + 1][1] - pts[i - 1][1], pts[i + 1][0] - pts[i - 1][0]) + sd * (1.0 + rand() * 0.7); top.push({ x: pts[i][0], y: pts[i][1], a: t, S: S * (0.15 + rand() * 0.07), z: rand(), five: rand() < 0.65 }); } }
+  top.sort((p, q) => p.z - q.z);
+  for (const L of top) { const st = L.S * 0.35, ex = L.x + Math.cos(L.a) * st, ey = L.y + Math.sin(L.a) * st; if (!inside(ex + Math.cos(L.a) * L.S * 0.5, ey + Math.sin(L.a) * L.S * 0.5, L.S * 0.68)) continue;
+    g.save(); g.translate(ex + 2.5 * k, ey + 3 * k); g.rotate(L.a + Math.PI / 2); g.globalAlpha = 0.45; ivyLeaf(g, 0, 0, L.S, true, 0.12, L.five); g.restore();          // (its shadow on the layer under)
+    g.strokeStyle = enc(0.4, 0.45, 1); g.lineWidth = 1.3 * k; g.beginPath(); g.moveTo(L.x, L.y); g.lineTo(ex, ey); g.stroke();
+    g.save(); g.translate(ex, ey); g.rotate(L.a + Math.PI / 2); ivyLeaf(g, 0, 0, L.S, low, 0.82 + 0.3 * L.z, L.five); g.restore(); }
 }
 
 const PAINTERS = {

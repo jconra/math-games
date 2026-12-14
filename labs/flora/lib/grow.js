@@ -665,14 +665,16 @@ function growFoliage(recipe, seed, g, ax) {
           let out = norm(add(mul(s, Math.cos(az)), mul(b, Math.sin(az)))); if (rule.rise) out = norm(add(out, [0, rule.rise, 0]));          // (rise: leaves along a runner on the ground turned up off it, never down into the soil: FLORA GROUND)
           const dir = norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el))));
           const size = rng(rule.size, R) * (rule.sizeRamp ? lerp(rule.sizeRamp[0], rule.sizeRamp[1], f) : 1) * (0.5 + 0.5 * A.cg);
-          F.leaves.push({ p: mad(pointOn(A, t), out, radiusOn(A, t) * 0.8), dir, w: size * (rule.aspect ?? 0.9), l: size, cell: R.pick(rule.cells), droop: rng(rule.droop ?? 0.3, R), order: R(), phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], sub: rule.sub, leaf: rule.leaf, twist: R.range(-0.3, 0.3), ax: A, t });
+          F.leaves.push({ p: mad(pointOn(A, t), out, radiusOn(A, t) * 0.8), dir, w: size * (rule.aspect ?? 0.9), l: size, cell: R.pick(rule.cells), droop: rng(rule.droop ?? 0.3, R), order: R(), phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], sub: rule.sub, leaf: rule.leaf, twist: R.range(-0.3, 0.3), ax: A, t, ...(rule.arch ? { arch: rng(rule.arch, R) } : {}) });          // (arch: FLORA GROUND FIX, leafAt)
         }
       }
     } else if (rule.type === 'pads') {        // leaves lying flat on the water round the plant's middle, each from its own stalk under the water (a water lily's; FLORA NEW 1)
       const n0 = rule.n ?? 9, young = smooth(0, 0.8, g), n = Math.max(1, Math.round(n0 * Math.max(share, Math.pow(young, 0.7)))), a0 = R0.range(0, TAU);          // (young: a few small pads close in, more and bigger as it grows)
       for (let k = 0; k < n; k++) {
-        const R = stream(hash(seed, 167, ri, k)), q = Math.sqrt((k + R.range(0.2, 0.9)) / n0), az = a0 + k * GOLDEN + R.range(-0.35, 0.35), d = rng(rule.ring, R) * q * lerp(0.35, 1, young), size = rng(rule.size, R) * lerp(0.3, 1, young), turn = R.range(0, TAU), dir = [Math.cos(turn), 0, Math.sin(turn)];
+        const R = stream(hash(seed, 167, ri, k)), q = Math.sqrt((k + R.range(0.2, 0.9)) / n0), az = a0 + k * GOLDEN + R.range(-0.35, 0.35), d = rng(rule.ring, R) * q * lerp(0.35, 1, young), size = rng(rule.size, R) * lerp(0.3, 1, young), turn = R.range(0, TAU);
         const c = [Math.cos(az) * d, (rule.y ?? 0.01) + R.range(0, 0.004), Math.sin(az) * d];
+        let dir = [Math.cos(turn), 0, Math.sin(turn)];
+        if (rule.lift) { const tl = rng(rule.tilt ?? 0, R), up = rng(rule.lift, R) * lerp(0.4, 1, young) * (1 - 0.5 * q); dir = [dir[0] * Math.cos(tl), Math.sin(tl), dir[2] * Math.cos(tl)]; c[1] += up + Math.abs(Math.sin(tl)) * size * 0.5; }          // (lift, tilt: a carpet in layers, each patch held up off the ground and tipped a little, higher toward the middle: an ivy's, FLORA GROUND FIX)
         F.leaves.push({ p: mad(c, dir, -size / 2), dir, w: size * (rule.aspect ?? 1), l: size, cell: rule.cell, droop: 0, order: R(), phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf: rule.leaf, twist: 0, ax: null, t: 0, pad: true });
       }
     } else if (rule.type === 'fans') {        // rings of thin branchlets up a jointed stem, each ring a shallow funnel
@@ -1013,19 +1015,29 @@ function emitOpenStrand(geo, st, ts, w, u0, u1, r0, A, B, C) {
   geo.bendS = null; geo.card = null;
 }
 
+// where a leaf's midline is, t along it: out along its direction, drooping (a parabola); or, for an arching blade
+// (`arch`, radians: a pampas grass blade that rises steeply and curls over, the bend gathering toward its tip: FLORA
+// GROUND FIX), turned down in its own upright plane by arch * t * t
+function leafAt(lf, t) {
+  if (!lf.arch) return add(mad(lf.p, lf.dir, lf.l * t), [0, -lf.droop * lf.l * t * t, 0]);
+  const d = lf.dir, hz = Math.hypot(d[0], d[2]), h = hz > 1e-6 ? [d[0] / hz, 0, d[2] / hz] : [1, 0, 0], e0 = Math.atan2(d[1], hz), n = 8;
+  let x = 0, y = 0; for (let i = 0; i < n; i++) { const s = (i + 0.5) / n * t, th = e0 - lf.arch * s * s; x += Math.cos(th); y += Math.sin(th); }
+  const k = lf.l * t / n; return [lf.p[0] + h[0] * x * k, Math.max(lf.p[1] + y * k, Math.min(lf.p[1], 0.02)), lf.p[2] + h[2] * x * k];          // (a tip that curls down to the ground lies on it, never under it)
+}
 // one leaf from its stalk: a card that droops along its length
 function emitLeaf(geo, lf, bent, uv, leaf) {
   if (lf.ax && !lf.pad) { const q = moved(geo, lf.p, lf.ax, lf.t); if (q !== lf.p) lf = { ...lf, p: q }; }          // (on its stem as drawn: FLORA JOINS)
   const rect = subRect(uv[lf.cell], lf.sub), [A, B, C] = tones(lf.leaf || leaf, lf.col), d = lf.dir;
   let S = sideOf(d); let N = norm(cross(S, d)); if (N[1] < 0) { N = mul(N, -1); S = mul(S, -1); }
   const ct = Math.cos(lf.twist), st = Math.sin(lf.twist); S = add(mul(S, ct), mul(N, st)); N = norm(cross(S, d)); if (N[1] < 0) N = mul(N, -1);
-  const steps = bent ? 2 : 1, rows = [];
+  const steps = lf.arch ? (bent ? 4 : 2) : bent ? 2 : 1, rows = [], sg = lf.arch && dot(cross(S, d), N) < 0 ? -1 : 1;          // (an arching blade in two pieces at the least, so it always curls over)
   if (geo.joins && lf.ax) geo.joins.push({ kind: 'leaf', host: { ax: lf.ax, t: lf.t }, foot: lf.p, leaf: { ...lf, S, steps } });
   if (!geo.counting && !geo.noBend) { geo.bend = partLink(geo.sk, lf.ax ? { ax: lf.ax, t: lf.t } : null, lf.p, lf.l, BEND.leaf, d, lf.phase); geo.card = lf.p; geo.face = [0, 0, 0]; }          // (in the wind: on its stem where it grows, bending a little on its stalk, fluttering about it)
   for (let i = 0; i <= steps; i++) {
-    const t = i / steps, p = add(mad(lf.p, d, lf.l * t), [0, -lf.droop * lf.l * t * t, 0]), row = [];
+    const t = i / steps, p = leafAt(lf, t), row = [];
     geo.bendS = t;
-    for (const j of [-1, 1]) row.push(geo.vert(mad(p, S, j * lf.w * 0.5), norm(add(N, mul(d, 0.3 * t))), lerp(rect[0], rect[2], 0.5 + j * 0.5), lerp(rect[3], rect[1], t), A, B, C, 1, 1, 0, t, lf.phase, 0, 1));
+    const nr = lf.arch ? norm(mul(cross(S, norm(sub(leafAt(lf, Math.min(1, t + 0.02)), leafAt(lf, Math.max(0, t - 0.02))))), sg)) : norm(add(N, mul(d, 0.3 * t)));
+    for (const j of [-1, 1]) row.push(geo.vert(mad(p, S, j * lf.w * 0.5), nr, lerp(rect[0], rect[2], 0.5 + j * 0.5), lerp(rect[3], rect[1], t), A, B, C, 1, 1, 0, t, lf.phase, 0, 1));
     rows.push(row);
   }
   geo.bendS = null; geo.card = null;
@@ -1536,7 +1548,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       const balls = []; for (const b of mineB) { const r = b.size * 0.5; if (b.long) for (let t = r * 0.6; t < b.long; t += r) balls.push([ball(b, t), r * 0.8]); else balls.push([ball(b, 0), r]); }
       for (const lf of F.leaves) {
         let cut = 1;
-        for (let k = 2; k <= 8 && cut === 1; k++) { const t = k / 8, pt = add(mad(lf.p, lf.dir, lf.l * t), [0, -lf.droop * lf.l * t * t, 0]); for (const [c, r] of balls) if (len(sub(pt, c)) < r + Math.min(lf.w * 0.25, r * 0.5)) { cut = (k - 1) / 8; break; } }
+        for (let k = 2; k <= 8 && cut === 1; k++) { const t = k / 8, pt = leafAt(lf, t); for (const [c, r] of balls) if (len(sub(pt, c)) < r + Math.min(lf.w * 0.25, r * 0.5)) { cut = (k - 1) / 8; break; } }
         if (cut < 1) { if (cut < 0.34) lf.gone = true; else { lf.l *= cut * 0.94; lf.w *= Math.max(0.6, cut); } }
       }
       F.leaves = F.leaves.filter((lf) => !lf.gone);
@@ -1617,7 +1629,7 @@ function leafHit(lf, segs) {
   const ct = Math.cos(lf.twist || 0), st = Math.sin(lf.twist || 0); S = add(mul(S, ct), mul(N0[1] < 0 ? mul(N0, -1) : N0, st));
   let first = 2;
   for (const n of [1, 2, 3, 4, 6]) {          // (the blade as drawn in one piece down it, or two, three, four or six: every tier's)
-    const rows = []; for (let k = 0; k <= n; k++) { const t = k / n; rows.push(add(mad(lf.p, d, lf.l * t), [0, -lf.droop * lf.l * t * t, 0])); }
+    const rows = []; for (let k = 0; k <= n; k++) { const t = k / n; rows.push(leafAt(lf, t)); }
     for (const [a, b] of segs) for (let i = 0; i < n; i++) { const x = crossQuad(a, b, rows[i], rows[i + 1], S, lf.w * 0.5); if (x) { const t = (i + x[0]) / n; if (t > LEAF_CLEAR.from && t < LEAF_CLEAR.to && Math.abs(x[1]) < LEAF_CLEAR.across) first = Math.min(first, t); } }
   }
   return first < 2 ? first : null;
@@ -1700,7 +1712,7 @@ export function flowerCheck(recipe, seed = 1, bloom) {
   for (const b of F.blooms) {
     const ends = (b.links || []).map((s) => s.pts[s.pts.length - 1]); if (!ends.some((e) => len(sub(e, b.p)) < 1e-6) && near(b.p) > Math.max(0.004, b.size * 0.2) + (b.fl.card ? b.size * 0.3 : 0)) floating++;
     const c = mad(b.p, b.d, b.long ? b.size * 0.5 : b.size * 0.2), r = b.size * 0.5;
-    for (const lf of F.leaves) for (let k = 2; k <= 8; k++) { const t = k / 8, pt = add(mad(lf.p, lf.dir, lf.l * t), [0, -lf.droop * lf.l * t * t, 0]); if (len(sub(pt, c)) < r * 0.8) { leavesThrough++; break; } }
+    for (const lf of F.leaves) for (let k = 2; k <= 8; k++) { const t = k / 8, pt = leafAt(lf, t); if (len(sub(pt, c)) < r * 0.8) { leavesThrough++; break; } }
     for (const k of F.cards) { if (k.blossom || (inLeaf < 1 && (k.phase * 7.3) % 1 > inLeaf)) continue; const v = sub(c, k.c), n = norm(cross(k.r, k.u)); if (Math.abs(dot(v, n)) < r * 0.8 && Math.abs(dot(v, k.r)) < k.w * 0.4 && Math.abs(dot(v, k.u)) < k.h * 0.4) { cardsThrough++; break; } }
   }
   for (const k of F.cards) if (k.blossom && (len(sub(k.c, k.clump)) > k.w * 0.52 || (k.onBark ? nearBark(k.clump) : near(k.clump)) > 1e-4 + k.w * 0.02)) blossomOff++;
@@ -1919,7 +1931,7 @@ export function joinCheck(recipe, opts = {}) {
       if (deep > 0) through.push({ what: 'head', tag: J.tag, sits: h.on ? h.on.tag : h.stem ? h.stem.tag + ' end' : '', by, own, depth: +(deep * S).toFixed(4), size: +(h.size * S).toFixed(3) });
     }
     if (J.leaf) {
-      const lf = J.leaf, rows = []; for (let i = 0; i <= lf.steps; i++) { const t = i / lf.steps; rows.push(add(mad(lf.p, lf.dir, lf.l * t), [0, -lf.droop * lf.l * t * t, 0])); }
+      const lf = J.leaf, rows = []; for (let i = 0; i <= lf.steps; i++) { const t = i / lf.steps; rows.push(leafAt(lf, t)); }
       let hit = null;
       for (const sg of segs) { for (let i = 0; i < lf.steps && !hit; i++) { const x = crossQuad(sg.a, sg.b, rows[i], rows[i + 1], lf.S, lf.w * 0.5); if (x) { const t = (i + x[0]) / lf.steps; if (t > 0.14 && t < 0.92 && Math.abs(x[1]) < 0.55) hit = { by: sg.A.tag, t }; } } if (hit) break; }
       if (hit && !lf.behind) through.push({ what: 'leaf', tag: J.host.ax.tag, by: hit.by, depth: +hit.t.toFixed(2), cut: lf.cut ?? null });          // (a rosette leaf left as it grew, a stalk behind it: LEAF_CLEAR.rosette)
