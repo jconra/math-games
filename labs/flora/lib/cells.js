@@ -184,7 +184,7 @@ export const HEADS4 = { plume: [0, 0.5, 0, 1], panicle: [0.5, 0.75, 0, 1], clove
 // where each head sits in the `heads6` cell (FLORA JUNGLE), as HEADS2's
 export const HEADS6 = { lobster: [0, 0.5, 0, 1], hyaSpike: [0.5, 1, 0, 0.5] };
 // where each head sits in the `heads7` cell (FLORA VINES), as HEADS2's (painted hanging and turned over, so each stands on its stalk at the bottom middle)
-export const HEADS7 = { wisteria: [0, 0.25, 0, 1], grapes: [0.25, 0.5, 0.4, 1] };
+export const HEADS7 = { wisteria: [0, 0.25, 0, 1], grapes: [0.25, 0.5, 0, 0.6] };          // (FLORA VINES FIX: the bunch is the cell's lower part, as it is painted; it read [0.4, 1], so only the bunch's lowest berries showed, far below their stalk)
 export const HEADS2 = { cattail: [0, 64 / 512, 0, 1], clock: [64 / 512, 224 / 512, 16 / 192, 176 / 192], columbineTop: [224 / 512, 384 / 512, 16 / 192, 176 / 192], raceme: [384 / 512, 1, 0, 1] };
 // the columns of the `sprouts` cell, left to right (a leaf's `sub` picks one)
 export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth', 'narrow'];          // (narrow: a willow's, WILLOW)
