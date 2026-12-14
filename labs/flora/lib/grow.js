@@ -1383,6 +1383,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
     if (!sock || !sock.flower || g < (sock.from ?? 0.6)) return;
     const fl = flowerOf(sock.flower), R = stream(hash(seed, 101, si)), k = (sock.size ?? 1), f = k === 1 ? fl : { ...fl, size: fl.size * k }, cloud = sock.as ? sock.as === 'cloud' : f.size < H * 0.03;
     if (cloud && stage >= 1.95 && !sock.fruit) return;          // (blossom over: the tree in leaf only; a flower of its own size leaves its seed head, FLORA GROW)
+    if (f.card && f.fade && f.fade.cards && f.fade.shrink < 0.3 && stage >= 1.75) return;          // (a card head that withers away, a lilac's cone: gone once over, its triangles back to the leaves, FLORA SHRUBS)
     const firstYear = smooth(sock.from ?? 0.6, Math.min(1, (sock.from ?? 0.6) + 0.18), g);          // (a plant's first flowering: a few heads, more each year, not all at once)
     let ends = ax.all.filter((A) => A.tag !== '_twig' || !sock.on).filter((A) => (sock.on ? sock.on.includes(A.tag) : A.rule.tube !== false && !ax.all.some((B) => B.parent === A)));
     if (!ax.all.some((A) => A.rule.tube !== false) && !(sock.on && (ends.length || (recipe.axes || []).some((r) => sock.on.includes(r.tag))))) {          // no stems at all (a grass tuft): it sends up its own flower stalks (unless it names stemless places of its own, as a water lily's on the water: FLORA NEW 1)

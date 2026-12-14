@@ -1161,7 +1161,7 @@ export const RECIPES = [
       { tag: 'stem', n: 10, ring: 0.07, out: [1.0, 1.7], len: [0.18, 0.26], r0: [0.007, 0.011], r1: 0.003, segs: 3, sides: 3, strength: 0.12, wander: 0.2, level: 1, keep: true, flare: 1.1 },
       { tag: 'stalk', on: 'stem', n: [4, 5], t: [0.55, 1.0], spread: 0.2, lift: 1.6, len: [0.2, 0.28], rOf: 0.45, r1: 0.0009, segs: 2, sides: 3, plain: true, strength: 0.3, wander: 0.06, level: 2, keep: true },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'stem', t: 1 }, { tag: 'stem', t: 0.7, s: 0.95 }, { tag: 'stem', t: 0.4, s: 0.85 }], apart: 0.04, r: [0.06, 0.08], count: 8, size: 0.1, flat: 0.75, upBias: 0.4, cells: ['broom'], backing: false },
+    foliage: [{ type: 'clumps', on: [{ tag: 'stem', t: 1 }, { tag: 'stem', t: 0.7, s: 0.95 }, { tag: 'stem', t: 0.4, s: 0.85 }], apart: 0.04, r: [0.06, 0.08], count: 8, size: 0.11, flat: 0.1, upBias: 0.9, cells: ['tuftBunch'], backing: false },
       { type: 'leaves', on: 'stalk', n: 2, t: [0.12, 0.3], arrange: 'opposite', cells: ['lance'], size: [0.025, 0.035], aspect: 0.25, el: [0.4, 0.8], droop: 0.2 }],
     flowers: { flower: 'lavender', as: 'heads', on: ['stalk'], share: 1, from: 0.3 } }),
   // HEATHER: a low spreading mat of wiry stems set with tiny scale-like leaves, covered in late summer in spikes of small
