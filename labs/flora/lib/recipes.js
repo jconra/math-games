@@ -1226,7 +1226,7 @@ export const RECIPES = [
       { tag: 'twig', on: 'fork', n: 3, even: true, t: [0.4, 1.0], spread: 0.9, lift: 0.3, len: [0.2, 0.35], rOf: 0.6, r1: 0.003, segs: 2, strength: 0.08, wander: 0.3, level: 3 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'fork', t: 1 }, { tag: 'fork', t: 0.55, s: 0.9 }, { tag: 'stem', t: 1, s: 1.1 }, { tag: 'stem', t: 0.72, s: 0.9 }], apart: 0.16, r: [0.24, 0.32], count: 7, size: 0.33, flat: 0.75, cells: ['round'], backing: false }],
-    flowers: { flower: 'manzanita', cell: 'berries', as: 'cloud', on: ['fork', 'twig'], share: 0.7, along: 1, gap: 0.1, count: 2, puff: 0.018, card: 0.034, from: 0.35, fruit: { a: '#5a2014', b: '#a04a30', card: 0.032, count: 2, cell: 'berries' } } }),
+    flowers: { flower: 'manzanita', cell: 'berries', as: 'cloud', on: ['fork', 'twig'], share: 0.7, along: 1, gap: 0.1, count: 2, puff: 0.018, card: 0.034, from: 0.35, fruit: { a: '#6a2414', b: '#c0583a', card: 0.05, count: 3, cell: 'berries' } } }),
 ];
 // THE TUMBLEWEED BLOWN LOOSE (FLORA PALMS): the same ball, dry straw-tan, broken off at its foot, so it lies on the ground on
 // its own: a separate plant a game can set down anywhere (no rolling yet)
