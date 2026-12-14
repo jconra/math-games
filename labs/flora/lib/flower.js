@@ -32,7 +32,7 @@
 //            the head hangs over), flat }
 // Every petal bends along its length (its profile) and the broad ones are cupped across; a head has a bud, an open and a
 // faded form (stage 0..2), and behind it sepals or bracts, so its back reads as a flower too.
-import { HEADS2, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=36';
+import { HEADS2, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=37';
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -768,4 +768,9 @@ export const FLOWERS = {
   // COSMOS: open flowers of eight broad toothed petals round a small yellow middle (pink; a field mixes in white and deep
   // magenta, by each copy's own flower colour)
   cosmos: { label: 'Cosmos', shape: 'ring', size: 0.1, petals: 8, petal: 'notch', wide: 0.6, profile: [1.56, 1.6], top: 'cosmosTop', topScale: 0.95, topBase: '#c4508e', topThird: '#e2b41a', centre: { kind: 'disc', size: 0.22, high: 0.5 }, bracts: 1, colours: { tip: '#e47cbc', base: '#c4509c', streak: '#b44a84', centre: '#c88a10', centre2: '#e8b820', back: '#4a7a30' }, seed: { kind: 'disc', a: '#2a2a14', b: '#5a4a24', r: 0.3 }, carry: { how: 'single', nod: 0.35 } },
+  // (FLORA CROPS: the crops' own flowers) a squash's big golden trumpet, open for a morning; a tomato's small yellow stars,
+  // nodding in a bunch; a cotton's cream cup that turns pink and red on its second day as it fades
+  squash: { label: 'Squash flower', shape: 'trumpet', size: 0.14, deep: 1.0, petals: 5, wide: 1.15, colours: { tip: '#f6b21a', base: '#e88a0c', streak: '#d27a0a', back: '#5a7a30', faded: '#9a7a3a' }, centre: { kind: 'stamens', size: 0.32 }, carry: { how: 'single', nod: 0.5 } },
+  tomato: { label: 'Tomato flower', shape: 'cup', size: 0.014, petals: 5, petal: 'round', layers: [{ n: 5, rings: 1, pic: 'round', prof: [0.9, 1.3], wide: 0.8, cup: -0.25 }], centre: { kind: 'disc', size: 0.34, high: 1.2 }, sepals: 5, colours: { tip: '#f4d81c', base: '#e8c010', streak: '#d0a40a', centre: '#d8b414', centre2: '#ecd040', back: '#4a6a2a' }, carry: { how: 'cluster', n: 5, nod: 1.1 } },
+  cotton: { label: 'Cotton flower', shape: 'cup', size: 0.042, petals: 5, petal: 'round', layers: [{ n: 5, rings: 1, pic: 'round', prof: [1.1, 1.5], wide: 1.25, cup: 0.5 }], centre: { kind: 'stamens', size: 0.32, flat: true }, sepals: 3, colours: { tip: '#f4e6a2', base: '#e6d07a', streak: '#c89a7a', centre: '#e0c860', centre2: '#f0dc80', back: '#4a6a2a', faded: '#b8386a' }, fade: { brown: 0.85, shrink: 0.9, drop: 0.6 }, carry: { how: 'single', nod: 0.1 } },
 };

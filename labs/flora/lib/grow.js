@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=36';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=36';
-import { skyField } from './light.js?v=36';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=36';
+import { hash, stream } from './rng.js?v=37';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=37';
+import { skyField } from './light.js?v=37';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=37';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -37,6 +37,9 @@ const UP = [0, 1, 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const mixH = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + [0, 1, 2].map((i) => Math.round(lerp(p[i], q[i], t)).toString(16).padStart(2, '0')).join(''); };
+// a fruit's colour as it ripens, green to ripe, through a fruit's own `mid` colour when it has one (a tomato goes green, orange,
+// red: mixed straight, green and red make brown) (FLORA CROPS)
+const ripen = (green, mid, ripe, t) => (mid ? (t < 0.5 ? mixH(green, mid, t * 2) : mixH(mid, ripe, t * 2 - 1)) : mixH(green, ripe, t));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2, GOLDEN = 2.39996323;
 const unit = (R) => { const z = R.range(-1, 1), a = R.range(0, TAU), r = Math.sqrt(1 - z * z); return [r * Math.cos(a), z, r * Math.sin(a)]; };
@@ -343,6 +346,7 @@ function growAxes(recipe, seed, g) {
         else az = a0 + k * GOLDEN + R.range(-1, 1) * (rule.azJitter ?? 0.35);
         if (rule.oppose && tags.get(rule.oppose) && tags.get(rule.oppose)[0]) az = tags.get(rule.oppose)[0].az + Math.PI;      // a second stem leaning the other way
         if (P && rule.follow) { const pd = dirOn(P, t), hz = Math.hypot(pd[0], pd[2]); az = (hz > 0.12 ? Math.atan2(pd[2], pd[0]) : P.az) + R.range(-1, 1) * (rule.followJitter ?? 0.12); }          // (follow: it heads on the way its parent heads there, a leaf blade out from the end of its stalk: FLORA JUNGLE)
+        if (P && rule.toMiddle) az = Math.atan2(-start[2], -start[0]);          // (toward the plant's middle: twine from a stake to the stem tied to it, a tomato's: FLORA CROPS)
         let dir;
         if (rule.el != null) {
           const el = rng(rule.el, R) + (rule.elRamp ? lerp(rule.elRamp[0], rule.elRamp[1], Math.pow(f, rule.elRamp[2] ?? 1)) : 0);
@@ -539,7 +543,7 @@ function sprouts(recipe, seed, g, ax, F) {
 // SEED LEAVES: every plant that grows from a seed with leaves (not a grass, a conifer, a fern, a palm or a cactus) first
 // shows a pair of round seed leaves low on its stem, as its photographs do; they go as its own leaves come (FLORA GROW)
 export const SEED_LEAVES_UNTIL = [0.05, 0.2];
-const GRASS_CELLS = new Set(['tuftShort', 'tuftTall', 'tuftDry', 'tuftSeed', 'tuftFeather', 'tuftBroad', 'tuftBunch', 'reed', 'rush']);          // (FLORA NEW 1: feather grass, broad-blade grass, bunchgrass, reeds and rushes grow as grasses do)
+const GRASS_CELLS = new Set(['tuftShort', 'tuftTall', 'tuftDry', 'tuftSeed', 'tuftFeather', 'tuftBroad', 'tuftBunch', 'reed', 'rush', 'wheat', 'rice']);          // (FLORA CROPS: wheat and rice come up as a grass does)          // (FLORA NEW 1: feather grass, broad-blade grass, bunchgrass, reeds and rushes grow as grasses do)
 const seedLeafy = (recipe) => { const fo = recipe.foliage || []; if (recipe.noSeedLeaves || fo.some((f) => f.type === 'frond')) return false; const spr = sproutOf(recipe); if (spr && spr.cell) return false; const own = fo.some((f) => f.type === 'leaves' || f.type === 'clumps'), weed = fo.some((f) => f.type === 'cross' && !f.on && !f.cells.some((c) => GRASS_CELLS.has(c)) && f.cells.some((c) => c === 'weed')); return own || weed; };          // (a grass or a sedge comes up as blades; a herb, a weed or a broadleaf woody plant from a pair of seed leaves; a conifer's first leaves are its needles)
 function seedLeaves(recipe, seed, g, ax, F) {
   const k = 1 - smooth(SEED_LEAVES_UNTIL[0], SEED_LEAVES_UNTIL[1], g); if (k <= 0 || !seedLeafy(recipe)) return;
@@ -548,10 +552,10 @@ function seedLeaves(recipe, seed, g, ax, F) {
   const d = A ? dirOn(A, t) : UP, sd = sideOf(d), b = cross(d, sd), size = 0.026 * lerp(0.6, 1, k) * (recipe.seedLeaf ?? 1) / rel, col = 3, at = A ? pointOn(A, t) : [0, 0.012 / rel, 0], r0 = A ? radiusOn(A, t) * 0.8 : 0;
   for (let i = 0; i < 2; i++) {
     const out = norm(add(mul(sd, Math.cos(az + i * Math.PI)), mul(b, Math.sin(az + i * Math.PI)))), el = A ? 0.75 : 0.6;          // (held up in a V, not lying flat on the ground)
-    F.leaves.push({ p: mad(at, out, r0), dir: norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el)))), w: size * 0.62, l: size, cell: 'sprouts', sub: [col / SPROUT_SHAPES.length, 0, (col + 1) / SPROUT_SHAPES.length, 1], droop: 0.15, order: 0.01 * i, phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf: recipe.leaf, twist: 0, ax: A || null, t, sprout: true });
+    F.leaves.push({ p: mad(at, out, r0), dir: norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el)))), w: size * (recipe.seedLeafW ?? 0.62), l: size, cell: 'sprouts',          /* (seedLeafW: narrow grassy seed leaves, a carrot's: FLORA CROPS) */ sub: [col / SPROUT_SHAPES.length, 0, (col + 1) / SPROUT_SHAPES.length, 1], droop: 0.15, order: 0.01 * i, phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf: recipe.leaf, twist: 0, ax: A || null, t, sprout: true });
   }
 }
-function growFoliage(recipe, seed, g, ax) {
+function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the season, for a fruit that swells after the flowers: FLORA CROPS)
   const F = { cards: [], sprays: [], fronds: [], leaves: [], fans: [], crosses: [], faces: [], shingles: [], centres: [], flowers: [], blobs: [], cones: [], stars: [], strands: [], domes: [], bowls: [] };
   const reach = reachOf(recipe, g), crown = recipe.crown ? youngCrown(recipe.crown, reach, ax) : null, woody = isWoody(recipe);
   (recipe.foliage || []).forEach((rule, ri) => {
@@ -738,14 +742,18 @@ function growFoliage(recipe, seed, g, ax) {
       // (the cap's outline, `top`, from its rim (0) in to its middle, each point [radius, height] as shares of its size; a
       // young cap's own outline, `youngTop`, as it opens; `under`, the gills from the rim in to the stalk)
       const open = smooth(rule.openAt ?? 0.15, rule.openFull ?? 0.85, g), shape = (A, B) => (B ? A.map((q, i) => [lerp(B[i][0], q[0], open), lerp(B[i][1], q[1], open)]) : A);
-      const top = shape(rule.top, rule.youngTop), under = rule.under ? shape(rule.under, rule.youngUnder) : null, size = (R) => rng(rule.size, R) * lerp(rule.youngSize ?? 0.35, 1, smooth(0, 0.85, g));
-      const base = { grown: smooth(0, 0.85, g), top, under, bark: rule.bark || 'cap', leaf: rule.leaf, gills: rule.gills, sides: rule.sides ?? [5, 12], arc: rule.arc ?? 1, thin: !!rule.thin, planar: !!rule.planar, wavy: rule.wavy ?? 0.06 };          // (planar: its skin laid on from above, not round it, so a mound's top has no lines meeting in the middle: moss)
+      const top = shape(rule.top, rule.youngTop), under = rule.under ? shape(rule.under, rule.youngUnder) : null; let size = (R) => rng(rule.size, R) * lerp(rule.youngSize ?? 0.35, 1, smooth(0, 0.85, g));
+      const base = { grown: smooth(0, 0.85, g), top, under, bark: rule.bark || 'cap', leaf: rule.leaf, gills: rule.gills, sides: rule.sides ?? [5, 12], arc: rule.arc ?? 1, thin: !!rule.thin, planar: !!rule.planar, wavy: rule.wavy ?? 0.06, ribs: rule.ribs || 0, ribDepth: rule.ribDepth ?? 0.08, fruit: !!rule.swell };          // (FLORA CROPS: ribs, a pumpkin's furrows round it)
+      if (rule.swell) { const sw = smooth(rule.swell[0], rule.swell[1], bloom ?? 1); if (sw <= 0) return; const sz0 = size; size = (R) => sz0(R) * lerp(rule.swell[2] ?? 0.25, 1, sw); }
+      if (rule.ripe) { const rf = smooth(1.3, 1.95, bloom ?? 1), L = rule.leaf || recipe.leaf; base.leaf = { ...L, a: mixH(L.a, rule.ripe.a, rf), b: mixH(L.b, rule.ripe.b, rf), mute: 0 }; base.gills = base.leaf; }          // (ripe: the fruit's colours ripening over the same span of the season as a plant's fruit, bloom 1.3 to 1.95: a pumpkin green to orange, FLORA CROPS)          // (swell: [bloom from, to, size at first]: a fruit set after the flowers, small, swelling to full size by the end of the season: a pumpkin, FLORA CROPS)          // (planar: its skin laid on from above, not round it, so a mound's top has no lines meeting in the middle: moss)
       if (rule.on && rule.side) {          // (brackets: half domes out of the side of a trunk, each facing out of it, a little tilted up)
         for (const A of on(rule.on)) { const R = stream(hash(seed, 181, ri, A.id)), n = Math.max(1, Math.round(rng(rule.n ?? 3, R) * lerp(0.4, 1, share)));
           for (let k = 0; k < n; k++) { const t = clamp(lerp(rule.t[0], rule.t[1], (k + R.range(0.1, 0.9)) / n), 0, 1), d0 = dirOn(A, t), sd = sideOf(d0), bb = cross(d0, sd), az = (rule.face ?? R.range(0, TAU)) + R.range(-1, 1) * (rule.spread ?? 1.2), out = norm(add(mul(sd, Math.cos(az)), mul(bb, Math.sin(az)))), sz = size(R);
             F.domes.push({ ...base, p: mad(pointOn(A, t), out, radiusOn(A, t) * 0.92), up: d0, out, r: sz, h: sz * rng(rule.squash ?? 1, R), turn: Math.atan2(out[2], out[0]), order: R(), key: hash(seed, 183, ri, A.id, k), ax: A, t }); } }
       } else if (rule.on) {          // (a cap on the tip of each stalk, turned with it)
         for (const A of on(rule.on)) { const R = stream(hash(seed, 181, ri, A.id)), t = rule.t ?? 1, d0 = dirOn(A, t), sz = size(R) * (0.55 + 0.45 * A.cg);
+          if (rule.hang) { const h = sz * rng(rule.squash ?? 1, R), topY = Math.max(...rule.top.map((q) => q[1])), p = pointOn(A, t);          // (hang: the fruit under its stalk's tip, its top at the tip, sitting on the ground: a pumpkin on its vine, FLORA CROPS)
+            F.domes.push({ ...base, p: [p[0], Math.max(p[1] - h * topY * 0.94, h * -Math.min(0, ...(rule.under || rule.top).map((q) => q[1])) - h * (rule.sink ?? 0)), p[2]], hangTip: p, up: UP, r: sz, h, turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); continue; }
           F.domes.push({ ...base, p: mad(pointOn(A, t), d0, -sz * (rule.sink ?? 0.1)), up: norm(add(d0, mul(UP, rule.lift ?? 1))), r: sz, h: sz * rng(rule.squash ?? 1, R), turn: R.range(0, TAU), order: R(), key: hash(seed, 183, ri, A.id), ax: A, t }); }
       } else {          // (on the ground: mounds over a patch, the first in the middle, more and wider as it grows)
         const n = Math.max(1, Math.round(rng(rule.n ?? 1, R0) * lerp(0.25, 1, share))), a0 = R0.range(0, TAU);
@@ -1225,7 +1233,7 @@ function emitBlob(geo, b, leaf) {
 function emitDome(geo, dm, d, leaf) {
   if (dm.ax) { const q = moved(geo, dm.p, dm.ax, dm.t); if (q !== dm.p) dm = { ...dm, p: q }; }
   if (!geo.counting && !geo.noBend) geo.bend = dm.ax ? hostLink(geo.sk, { ax: dm.ax, t: dm.t }, dm.p) : null;
-  if (geo.joins && dm.ax) geo.joins.push({ kind: 'cap', host: { ax: dm.ax, t: dm.t }, foot: dm.p, own: dm.r * 0.5, ball: { p: mad(dm.p, dm.up, dm.h * 0.25), r: dm.r * 0.7 }, ballSkip: dm.ax });          // (its own stalk ends inside it, as it should; any other stem through it is a fault)
+  if (geo.joins && dm.ax) geo.joins.push({ kind: 'cap', host: { ax: dm.ax, t: dm.t }, foot: dm.hangTip ? [dm.p[0], clamp(dm.hangTip[1], dm.p[1] - dm.h * 0.7, dm.p[1] + dm.h * 0.7), dm.p[2]] : dm.p,          /* (a hanging fruit: its stalk ends in it, on its axis, wherever the fruit came to rest: FLORA CROPS) */ own: dm.r * 0.5, ball: { p: mad(dm.p, dm.up, dm.h * 0.25), r: dm.r * 0.7 }, ballSkip: dm.ax });          // (its own stalk ends inside it, as it should; any other stem through it is a fault)
   const R = stream(dm.key), sides = Math.max(dm.arc < 1 ? 3 : 4, Math.round(lerp(dm.sides[0], dm.sides[1], d * (dm.grown ?? 1)) * (dm.arc < 1 ? Math.max(0.5, dm.arc) : 1) + ((dm.key >>> 3) % 997) / 997 - 0.5)), U = dm.up;          // (each its own step: the sides of many domes do not all step up at once, so a triangle budget is met closely; a young one, small, has fewer)
   let S = dm.out ? norm(sub(dm.out, mul(U, dot(dm.out, U)))) : sideOf(U); if (!dm.out) { const c = Math.cos(dm.turn), s = Math.sin(dm.turn), B0 = cross(U, S); S = norm(add(mul(S, c), mul(B0, s))); }
   const Bv = cross(U, S), a0 = dm.arc < 1 ? -dm.arc * Math.PI : 0, span = dm.arc * TAU, wob = Array.from({ length: sides + 1 }, (_, i) => (i === sides && dm.arc >= 1 ? 0 : R.range(-1, 1)));
@@ -1239,7 +1247,7 @@ function emitDome(geo, dm, d, leaf) {
       const nb = prof[Math.min(prof.length - 1, i + 1)], pb = prof[Math.max(0, i - 1)], dr = (nb[0] - pb[0]) * dm.r, dh = (nb[1] - pb[1]) * dm.h, row = [];
       const nr = down ? -dh : dh, nu = down ? dr : -dr, nl = Math.hypot(nr, nu) || 1;
       for (let j = 0; j <= sides; j++) {
-        const a = a0 + j / sides * span, o = add(mul(S, Math.cos(a)), mul(Bv, Math.sin(a))), rr = q[0] * dm.r * (1 + dm.wavy * wob[j] * q[0]);
+        const a = a0 + j / sides * span, o = add(mul(S, Math.cos(a)), mul(Bv, Math.sin(a))), rr = q[0] * dm.r * (1 + dm.wavy * wob[j] * q[0]) * (dm.ribs ? 1 - dm.ribDepth * (1 - Math.pow(Math.abs(Math.sin(a * dm.ribs / 2)), 0.3)) * Math.min(1, q[0] * 1.3) : 1);
         const p = add(mad(dm.p, o, rr), mul(U, q[1] * dm.h)), n = norm(add(mul(o, nr / nl + (down ? 0.7 : 0)), mul(U, nu / nl))), span0 = BARK_SPAN[barkName] || 1;
         const uu = dm.planar ? bi * 16 + 8 + clamp(Math.cos(a) * rr / span0, -7.5, 7.5) : bi * 16 + j / sides * wraps * dm.arc + 0.0001, vv = dm.planar ? Math.sin(a) * rr / span0 / 8 : along / vSpan;
         row.push(geo.vert(p, q[0] < 1e-4 ? (down ? mul(U, -1) : U) : n, uu, vv, A, B, [0, 0, 0], ao, 0, 0, 0, 0.5, 1, 2));
@@ -1524,8 +1532,9 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       const C = f.colours, ring = f.shape === 'ring', puff = (sock.puff ?? 0.05) * H, bud = 1 - smooth(0, 0.9, stage), open = stage < 1 ? lerp(0.4, 1, 1 - bud) : clamp(2 - stage, 0, 1);
       const rule = { type: 'blossom', count: Math.max(stage > 1.7 ? 1 : 2, Math.round((sock.count ?? 5) * open)), size: (sock.card ?? 0.075) * H * lerp(1, 0.55, bud) * (stage > 1 ? lerp(1, 0.75, clamp(stage - 1, 0, 1)) : 1), q: [0.25, 0.5], cells: [sock.cell || (ring ? 'corymb' : 'blossom')], leaf: { a: mixH(C.base, mixH(C.back, '#a8506a', 0.6), 0.6 * bud), b: mixH(C.tip, mixH(C.base, '#c87890', 0.5), 0.75 * bud), c: ring ? C.centre2 : C.centre2, mute: 0 }, flat: sock.flat ?? 0.9, turn: 0.4, cup: 0.12, twigs: false, ...(sock.upBias != null ? { upBias: sock.upBias } : {}), ...(sock.upright ? { upright: true } : {}) };          // (cell: a blossom picture of its own, a redbud's or a jacaranda's; upBias: blossom that faces up, a dogwood's: FLORA BROADLEAF 2)
       // FRUIT: as the blossom goes, bunches of fruit swell where it was, green and then their own colour (`flowers.fruit`:
-      // { a, b (shade and light when ripe), card (a bunch's size, a share of the height), count (cards to a bunch) }: FLORA GROW)
-      const fr = sock.fruit, ripeF = fr ? smooth(1.3, 1.95, stage) : 0, fruitRule = fr && ripeF > 0 ? { type: 'blossom', count: Math.max(1, Math.round((fr.count ?? 2) * lerp(0.5, 1, ripeF))), size: (fr.card ?? 0.03) * H * lerp(0.6, 1, ripeF), q: [0.25, 0.5], cells: [fr.cell || 'corymb'], leaf: { a: mixH('#3e5a1c', fr.a, ripeF), b: mixH('#7a9a3a', fr.b, ripeF), c: mixH('#5a7a2a', fr.a, ripeF), mute: 0 }, ...(sock.upright ? { upright: true } : {}) } : null;          // (upright: blossom and fruit cards stood up, a lavender's spikes and its spent stalks: FLORA SHRUBS FIX)
+      // { a, b (shade and light when ripe), card (a bunch's size, a share of the height), count (cards to a bunch) }: FLORA GROW;
+      // c: the third colour when ripe, a tomato's green calyx or a cotton boll's brown husk, FLORA CROPS)
+      const fr = sock.fruit, ripeF = fr ? smooth(1.3, 1.95, stage) : 0, fruitRule = fr && ripeF > 0 ? { type: 'blossom', count: Math.max(1, Math.round((fr.count ?? 2) * lerp(0.5, 1, ripeF))), size: (fr.card ?? 0.03) * H * lerp(0.6, 1, ripeF), q: [0.25, 0.5], cells: [fr.cell || 'corymb'], leaf: { a: ripen('#3e5a1c', fr.mid && fr.mid.a, fr.a, ripeF), b: ripen('#7a9a3a', fr.mid && fr.mid.b, fr.b, ripeF), c: mixH('#5a7a2a', fr.c || fr.a, ripeF), mute: 0 }, ...(sock.upright ? { upright: true } : {}) } : null;          // (upright: blossom and fruit cards stood up, a lavender's spikes and its spent stalks: FLORA SHRUBS FIX)
       for (const A of ends) {
         if (!picked(A)) continue;
         if (fruitRule) {          // (one bunch on each twig that flowered, set out on its leaf mass where it is seen)
@@ -1782,7 +1791,7 @@ export function leafShareAt(recipe, bloom) {
 }
 function skeleton(recipe, seed, growth, bloom) {
   if (recipe.leafSeason && recipe.leafDrop == null) recipe = { ...recipe, leafDrop: 1 - leafShareAt(recipe, bloom) };
-  const g = clamp(growth, 0.02, 1), ax = growAxes(recipe, seed, g), F = growFoliage(recipe, seed, g, ax);
+  const g = clamp(growth, 0.02, 1), ax = growAxes(recipe, seed, g), F = growFoliage(recipe, seed, g, ax, bloom);
   clearLeaves(F, ax);
   finishCrown(recipe, seed, ax, F, g);
   let crown = recipe.crown ? youngCrown(recipe.crown, reachOf(recipe, g), ax) : null;
