@@ -1361,7 +1361,7 @@ export const RECIPES = [
   // a cluster of small pale mushrooms: thin stalks crowded from one spot, small cream bell caps
   { id: 'paleMushrooms', label: 'Small bonnet mushrooms', family: 'Ground cover and mushrooms', height: 0.1, seedling: 0.7, vary: 0.2, noSeedLeaves: true, quality: { potato: 90, normal: 220, gaming: 480 },
     wood: { bark: 'stem', a: '#a89478', b: '#d2c4aa' }, leaf: { a: '#8a6a48', b: '#b09070', mute: 0 }, wind: { sway: 0, flutter: 0 },
-    axes: [{ tag: 'stipe', n: [7, 11], ring: 0.025, out: [0.1, 0.5], len: [0.05, 0.095], r0: 0.0018, r1: 0.0015, segs: 3, sides: 4, minSides: 3, strength: 0.35, wander: 0.35, level: 1, keep: true, at: 0, full: 0.2, flare: 1.1, footShade: [0.9, 0.95, 1] }],
+    axes: [{ tag: 'stipe', n: [7, 11], ring: 0.04, out: [0.25, 0.65], len: [0.05, 0.095], r0: 0.0018, r1: 0.0015, segs: 3, sides: 4, minSides: 3, strength: 0.35, wander: 0.12, level: 1, keep: true, at: 0, full: 0.2, flare: 1.1, footShade: [0.9, 0.95, 1] }],
     foliage: [{ type: 'domes', on: 'stipe', size: [0.012, 0.02], squash: [0.9, 1.2], sink: 0.1, lift: 0.8, bark: 'cap', youngSize: 0.6, sides: [4, 8], gills: { a: '#a89a84', b: '#c4b8a2' },
       top: [[1, 0], [0.86, 0.34], [0.6, 0.68], [0.3, 0.92], [0, 1.02]], youngTop: [[0.6, -0.2], [0.62, 0.25], [0.52, 0.6], [0.3, 0.86], [0, 0.98]],
       under: [[1, 0], [0.5, 0.1], [0.24, 0.12]], youngUnder: [[0.6, -0.2], [0.4, -0.1], [0.24, -0.05]] }] },

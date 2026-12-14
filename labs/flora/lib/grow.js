@@ -1174,7 +1174,7 @@ function emitBlob(geo, b, leaf) {
 function emitDome(geo, dm, d, leaf) {
   if (dm.ax) { const q = moved(geo, dm.p, dm.ax, dm.t); if (q !== dm.p) dm = { ...dm, p: q }; }
   if (!geo.counting && !geo.noBend) geo.bend = dm.ax ? hostLink(geo.sk, { ax: dm.ax, t: dm.t }, dm.p) : null;
-  if (geo.joins && dm.ax) geo.joins.push({ kind: 'blob', host: { ax: dm.ax, t: dm.t }, foot: dm.p, own: dm.r * 0.5, ball: { p: dm.p, r: dm.r * 0.5 } });
+  if (geo.joins && dm.ax) geo.joins.push({ kind: 'cap', host: { ax: dm.ax, t: dm.t }, foot: dm.p, own: dm.r * 0.5, ball: { p: mad(dm.p, dm.up, dm.h * 0.25), r: dm.r * 0.7 }, ballSkip: dm.ax });          // (its own stalk ends inside it, as it should; any other stem through it is a fault)
   const R = stream(dm.key), sides = Math.max(dm.arc < 1 ? 3 : 4, Math.round(lerp(dm.sides[0], dm.sides[1], d) * (dm.arc < 1 ? Math.max(0.5, dm.arc) : 1))), U = dm.up;
   let S = dm.out ? norm(sub(dm.out, mul(U, dot(dm.out, U)))) : sideOf(U); if (!dm.out) { const c = Math.cos(dm.turn), s = Math.sin(dm.turn), B0 = cross(U, S); S = norm(add(mul(S, c), mul(B0, s))); }
   const Bv = cross(U, S), a0 = dm.arc < 1 ? -dm.arc * Math.PI : 0, span = dm.arc * TAU, wob = Array.from({ length: sides + 1 }, (_, i) => (i === sides && dm.arc >= 1 ? 0 : R.range(-1, 1)));
@@ -1921,7 +1921,7 @@ export function joinCheck(recipe, opts = {}) {
       if (hit && !lf.behind) through.push({ what: 'leaf', tag: J.host.ax.tag, by: hit.by, depth: +hit.t.toFixed(2), cut: lf.cut ?? null });          // (a rosette leaf left as it grew, a stalk behind it: LEAF_CLEAR.rosette)
     }
     if (J.ball) {
-      let deep = 0, by = null; for (const sg of segs) for (let k = 0; k <= 8; k++) { const q = lerp3(sg.a, sg.b, k / 8), d = J.ball.r * 0.6 - len(sub(q, J.ball.p)); if (d > deep) { deep = d; by = sg.A.tag; } }
+      let deep = 0, by = null; for (const sg of segs) { if (J.ballSkip && sg.A === J.ballSkip) continue; for (let k = 0; k <= 8; k++) { const q = lerp3(sg.a, sg.b, k / 8), d = J.ball.r * 0.6 - len(sub(q, J.ball.p)); if (d > deep) { deep = d; by = sg.A.tag; } } }
       if (deep > 0) through.push({ what: 'fruit', tag: J.kind, by, depth: +(deep * S).toFixed(4) });
     }
   }
