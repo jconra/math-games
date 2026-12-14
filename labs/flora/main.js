@@ -14,14 +14,14 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?pool=8 (a water plant's pool that wide, for a patch of them)  ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=35';
-import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=35';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=35';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=35';
-import { coverage } from './lib/mips.js?v=35';
+import { Flora } from './lib/flora.js?v=36';
+import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=36';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=36';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=36';
+import { coverage } from './lib/mips.js?v=36';
 import { makeMenus } from './windows.js?v=11';
 import { makeCamera } from './orbit.js?v=1';
-import { WIND_START } from './lib/wind.js?v=35';
+import { WIND_START } from './lib/wind.js?v=36';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -78,7 +78,9 @@ pool.position.y = 0.004; pool.renderOrder = -4; pool.visible = false; scene.add(
 // a paddy (FLORA CROPS): the same still water as a rectangle under a crop field of a plant that grows in water (rice), with
 // a low earth bank round it; shallow, so the soil shows through it a little
 const paddy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pool.material.clone());
-paddy.material.fragmentShader = pool.material.fragmentShader.replace('float r = length(vP);', 'float r = max(abs(vP.x), abs(vP.y));').replace('vec3 deep = vec3(0.07, 0.11, 0.1)', 'vec3 deep = vec3(0.13, 0.14, 0.1)');
+const MUD = (f) => f.replace('vec3 deep = vec3(0.07, 0.11, 0.1)', 'vec3 deep = vec3(0.2, 0.21, 0.15)').replace('vec3 c = mix(deep, sky, 0.18 + 0.6 * fr);', 'vec3 c = mix(deep, sky * 1.15, 0.35 + 0.55 * fr);');          // (a paddy's water: shallow and muddy, olive-brown with the sky in it, not a dark pool)
+paddy.material.fragmentShader = MUD(pool.material.fragmentShader.replace('float r = length(vP);', 'float r = max(abs(vP.x), abs(vP.y));'));
+const pondMat = pool.material, mudMat = pool.material.clone(); mudMat.fragmentShader = MUD(pool.material.fragmentShader);          // (one rice plant stands in the same muddy water)
 paddy.position.y = 0.006; paddy.renderOrder = -4; paddy.visible = false; scene.add(paddy);
 
 // ---- the library ----
@@ -130,7 +132,7 @@ function growNow() {
   if (S.dust > 0) recipe = { ...recipe, dust: S.dust };          // (the Looks window: the whole plant dusty, baked into it)
   shown = recipe;
   plant = flora.plant(recipe, opts); scene.add(plant);
-  pool.visible = !!recipe.water; if (recipe.water) pool.scale.setScalar(+Q.get('pool') || recipe.water.r);          // (?pool=8: a wider pool, for a raft or a skin of them, FLORA JUNGLE)          // (the water is the place's, not the plant's: it does not grow with it)          // (its pool, as wide as a grown plant's pads reach)
+  pool.visible = !!recipe.water; pool.material = recipe.crop ? mudMat : pondMat; if (recipe.water) pool.scale.setScalar(+Q.get('pool') || recipe.water.r);          // (?pool=8: a wider pool, for a raft or a skin of them, FLORA JUNGLE)          // (the water is the place's, not the plant's: it does not grow with it)          // (its pool, as wide as a grown plant's pads reach)
   if (fill && FILLS[fill].kinds === 'self') setFill(fill);          // (a patch is of the plant on show, as it is now: its flower, its dust, its copies' looks)
   info = { ...plant.userData.plant, ms: performance.now() - t0 };
   setSolo();
