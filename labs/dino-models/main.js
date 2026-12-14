@@ -144,9 +144,12 @@ function placeLabels() {
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 // (a model re-made since it was first served carries a version on its address, so a returning visitor gets the new file)
-const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 4, GallimimusBaby: 4, 'Tyrannosaurus-Smart': 2, Giganotosaurus: 2, TrexBaby: 2,
-  Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 2, Repenomamus: 2, Therizinosaurus: 2,
-  TherizinosaursBaby: 3, Microraptor: 3 };
+const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 4, GallimimusBaby: 4, 'Tyrannosaurus-Smart': 3, Giganotosaurus: 3, TrexBaby: 3,
+  Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 3, Repenomamus: 2,
+  Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 2, OviraptorBaby: 2,
+  Pachycephalosaurus: 2, PachycephalosaurusBaby: 2, Deinonychus: 2, SpinosaurusBaby: 2, Coelophysis: 2,
+  Compsognathus: 2, Spinosaurus: 2, Carnotaurus: 2, Ceratosaurus: 2, Albertosaurus: 2, Troodon: 2,
+  Velociraptor: 2, Dilophosaurus: 2, 'Tyrannosaurus-HD3.5': 2 };
 const urlOf = (file) => new URL(INFO[file].where + file + '.glb' + (MODEL_VERSION[file] ? '?v=' + MODEL_VERSION[file] : ''), import.meta.url).href;
 function load(file, url) {
   const key = url || file;

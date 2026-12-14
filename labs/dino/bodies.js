@@ -10,10 +10,14 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 // ---- the models ----
 // A model re-made since it was first served carries a version on its address, so a returning visitor's browser fetches
 // the new file (2026-12-13: the Ankylosaurus's knees and elbows, the runners' long-necked reach to the ground; then the
-// tyrants' eating, the duck-bills' heads ahead of their feet, the Gallimimus's drinking, the deaths kept out of the ground).
-export const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 4, GallimimusBaby: 4, 'Tyrannosaurus-Smart': 2, Giganotosaurus: 2, TrexBaby: 2,
-  Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 2, Repenomamus: 2, Therizinosaurus: 2,
-  TherizinosaursBaby: 3, Microraptor: 3 };
+// tyrants' eating, the duck-bills' heads ahead of their feet, the Gallimimus's drinking, the deaths kept out of the ground;
+// 2026-12-14: the other two-legged animals reach the ground with the neck and a crouch instead of folding over at the hips).
+export const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 4, GallimimusBaby: 4, 'Tyrannosaurus-Smart': 3, Giganotosaurus: 3, TrexBaby: 3,
+  Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 3, Repenomamus: 2,
+  Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 2, OviraptorBaby: 2,
+  Pachycephalosaurus: 2, PachycephalosaurusBaby: 2, Deinonychus: 2, SpinosaurusBaby: 2, Coelophysis: 2,
+  Compsognathus: 2, Spinosaurus: 2, Carnotaurus: 2, Ceratosaurus: 2, Albertosaurus: 2, Troodon: 2,
+  Velociraptor: 2, Dilophosaurus: 2, 'Tyrannosaurus-HD3.5': 2 };
 export const modelVersion = (name) => (MODEL_VERSION[name] ? '?v=' + MODEL_VERSION[name] : '');
 export async function loadModels(names, base, { lambert = false, onEach = () => {} } = {}) {
   // (round eleven: the Models Lab's small copies are meshopt-packed; three r0.158's own decoder, copied beside the page)
