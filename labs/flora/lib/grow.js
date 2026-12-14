@@ -1549,13 +1549,13 @@ function emitCrystal(geo, cr, d) {
   if (!geo.counting && !geo.noBend) { geo.bend = partLink(geo.sk, cr.ax ? { ax: cr.ax, t: cr.t } : null, cr.p, cr.l, BEND.leaf * 0.12, D, cr.phase); geo.card = cr.p; geo.face = [0, 0, 0]; }
   if (geo.joins && cr.ax) geo.joins.push({ kind: 'leaf', host: { ax: cr.ax, t: cr.t }, foot: cr.p });
   const L = cr.leaf || {}, old = rgb(L.a || '#2a1a6a'), young = rgb(L.b || '#a8d8ff'), A = mix3(young, old, Math.pow(cr.age, 0.7)).map(Math.round), B = mix3(young, old, cr.age * 0.75).map(Math.round), C = rgb(L.c || '#ffffff');
-  const e = ((cr.key >>> 3) % 997) / 997, sides = Math.max(3, Math.round(lerp(cr.sides[0], cr.sides[1], smooth(0.2, 0.8, d)) + e - 0.5)), mid = d >= 0.3 + 0.4 * e,          // (each its own step: the crystals of a shrub do not all gain a side, or their middle, at once, so a triangle budget is met closely)
+  const e = ((cr.key >>> 3) % 997) / 997, sides = Math.max(3, Math.round(lerp(cr.sides[0], cr.sides[1], smooth(0.2, 0.8, d)) + e - 0.5)), mid = d >= (cr.column ? 0.12 + 0.3 * e : 0.3 + 0.4 * e),          // (each its own step: the crystals of a shrub do not all gain a side, or their middle, at once, so a triangle budget is met closely)
     clear = lerp(0.55, 0.12, cr.age), bi = barkIndex('flesh');
   const ring = (along, k, thinK) => { const c0 = mad(cr.p, D, cr.l * along), out = []; for (let j = 0; j < sides; j++) { const a = (j + 0.5 * (sides % 2)) / sides * TAU, ca = Math.cos(a), sa = Math.sin(a), q = add(mad(c0, X, ca * cr.w * 0.5 * k), mul(Y, sa * cr.w * 0.5 * k * cr.flat)), n = norm(add(mul(X, ca), mul(Y, sa / Math.max(0.2, cr.flat))));
     out.push(geo.vert(q, n, bi * 16 + j / sides, along, A, B, C, 1, 0, clamp(clear + thinK * Math.pow(Math.abs(ca), 4), 0, 1), 0, cr.phase, 1, 2)); } return out; };
   fxMark(geo, 'crystal', cr.ax, cr.t, cr.key);
   const foot = geo.vert(mad(cr.p, D, -cr.l * 0.04), mul(D, -1), bi * 16, 0, A, B, C, 0.8, 0, clear * 0.5, 0, cr.phase, 1, 2);
-  const r1 = ring(cr.waist, 1, 0.35), r2 = mid ? ring(cr.waist + (1 - cr.waist) * (cr.column ?? 0.5), cr.column ? 0.94 : 0.82, 0.45) : null;          // (column: a straight prism to its point, as a quartz grows)
+  const r1 = ring(cr.column && !mid ? 0.42 : cr.waist, 1, 0.35), r2 = mid ? ring(cr.waist + (1 - cr.waist) * (cr.column ?? 0.5), cr.column ? 0.94 : 0.82, 0.45) : null;          // (column: a straight prism to its point, as a quartz grows)
   const tip = geo.vert(mad(cr.p, D, cr.l), D, bi * 16 + 0.5, 1, A, B, C, 1, 0, 1, 0, cr.phase, 1, 2);
   for (let j = 0; j < sides; j++) { const j1 = (j + 1) % sides; geo.tri(foot, r1[j1], r1[j], true);
     if (r2) { geo.tri(r1[j], r1[j1], r2[j], true); geo.tri(r1[j1], r2[j1], r2[j], true); geo.tri(r2[j], r2[j1], tip, true); } else geo.tri(r1[j], r1[j1], tip, true); }

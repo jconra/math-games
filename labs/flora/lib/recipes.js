@@ -887,7 +887,7 @@ export const RECIPES = [
     axes: [{ tag: 'crown', len: 0.05, r0: 0.08, r1: 0.06, segs: 1, tube: false, strength: 0.5, wander: 0 }],
     foliage: [
       { type: 'leaves', on: 'crown', n: 14, t: [0, 1], cells: ['strap'], size: [1.4, 1.9], aspect: 0.18, el: [0.25, 0.7], droop: 0.35, leaf: { a: '#1e3a2e', b: '#4c6c4a', c: '#3a4a2a' } },
-      { type: 'vessels', n: [5, 6], big: 3, ring: [0.75, 1.05], size: [1.15, 1.35], mouth: [0.38, 0.42], lean: [0.08, 0.2], sides: [11, 24], wall: 0.07, floor: 0.16, youngSize: 0.3, foot: '#56702e', wings: { n: 2, w: 0.13, apart: 0.42 }, bark: 'smooth',
+      { type: 'vessels', n: [5, 6], big: 3, ring: [0.75, 1.05], size: [1.15, 1.35], mouth: [0.38, 0.42], lean: [0.08, 0.2], sides: [11, 24], wall: 0.07, floor: 0.16, youngSize: 0.3, foot: '#56702e', bark: 'smooth',
         profile: [[0.3, 0], [0.56, 0.07], [0.8, 0.24], [0.9, 0.44], [0.84, 0.64], [0.76, 0.8], [0.8, 0.92], [1, 1]],
         lip: { r: 0.09, ribs: 22, a: '#5a1626', b: '#ead09a' }, inside: { a: '#d6dea4', b: '#4a0a1a', vein: '#9a1a30', veins: 0.7 }, liquid: { level: 0.35, a: '#1a0c06', b: '#5a3214' }, lid: { size: 0.7, open: 0.85, cup: 0.45, a: '#8a2a48', b: '#c87894' } },
     ],
@@ -903,11 +903,11 @@ export const RECIPES = [
       { tag: 'tier', on: 'stalk', n: [1, 2.4], t: [0.3, 0.5], el: [0.15, 0.35], len: [2.2, 2.7], rOf: 0.42, r1: 0.1, segs: 5, sides: 10, minSides: 6, strength: 0.18, wander: 0.05, level: 1, keep: true, at: 0.35, full: 0.9 },
     ],
     foliage: [
-      { type: 'domes', on: 'stalk', size: [2.6, 3.0], squash: [0.34, 0.4], sink: 0.02, lift: 3, bark: 'cap', sides: [12, 24], wavy: 0.22, ribs: 7, ribDepth: 0.1, openAt: 0.45, openFull: 0.9, youngSize: 0.32,
+      { type: 'domes', on: 'stalk', size: [2.6, 3.0], squash: [0.34, 0.4], sink: 0.02, lift: 3, bark: 'cap', sides: [12, 24], wavy: 0.12, ribs: 7, ribDepth: 0.08, openAt: 0.45, openFull: 0.9, youngSize: 0.32,
         top: [[1, 0.22], [0.9, 0.26], [0.74, 0.34], [0.52, 0.45], [0.26, 0.53], [0, 0.57]], youngTop: [[0.42, -1.1], [0.55, -0.55], [0.56, 0.05], [0.47, 0.55], [0.27, 0.86], [0, 0.95]],
         under: [[1, 0.22], [0.6, 0.0], [0.12, -0.1]], youngUnder: [[0.42, -1.1], [0.27, -1.12], [0.12, -1.14]], underBark: 'flesh', gills: { a: '#4a4a1a', b: '#d8e8a0' },
         underside: { kind: 'gills', n: 96, depth: 0.045, a: '#3a3a14', b: '#e4f0a8' } },
-      { type: 'domes', on: 'tier', size: [0.95, 1.2], squash: [0.36, 0.42], sink: 0.03, lift: 3, bark: 'cap', sides: [8, 18], wavy: 0.25, ribs: 5, ribDepth: 0.12, openAt: 0.45, openFull: 0.9, youngSize: 0.3,
+      { type: 'domes', on: 'tier', size: [0.95, 1.2], squash: [0.36, 0.42], sink: 0.03, lift: 3, bark: 'cap', sides: [8, 18], wavy: 0.14, ribs: 5, ribDepth: 0.1, openAt: 0.45, openFull: 0.9, youngSize: 0.3,
         top: [[1, 0.22], [0.9, 0.26], [0.74, 0.34], [0.52, 0.45], [0.26, 0.53], [0, 0.57]], youngTop: [[0.42, -1.1], [0.55, -0.55], [0.56, 0.05], [0.47, 0.55], [0.27, 0.86], [0, 0.95]],
         under: [[1, 0.22], [0.6, 0.0], [0.14, -0.1]], youngUnder: [[0.42, -1.1], [0.27, -1.12], [0.14, -1.14]], underBark: 'flesh', gills: { a: '#4a4a1a', b: '#d8e8a0' },
         underside: { kind: 'gills', n: 64, depth: 0.045, a: '#3a3a14', b: '#e4f0a8' } },
@@ -918,7 +918,7 @@ export const RECIPES = [
   // polyps on every tip that pull right in when a visitor comes near and come out again slowly, glowing at night. Two
   // varieties: the red, upright, with pale polyps; the blue, lower and wider, turquoise-tipped with golden polyps
   ...[['coralBush', 'Coral bush (red)', '#7a1418', '#e0383a', '#ffd6cc', '#ff8a7a', 0], ['coralBushBlue', 'Coral bush (blue)', '#0e2a5a', '#22c4c8', '#ffd27a', '#ffc860', 1]].map(([id, label, deep, bright, polyp, glow, wide]) => ({
-    id, label, family: 'Fantasy', height: wide ? 1.0 : 1.25, seedling: 0.2, vary: 0.12, noSeedLeaves: true, quality: { potato: wide ? 560 : 460, normal: 1150, gaming: 2400 },
+    id, label, family: 'Fantasy', height: wide ? 1.0 : 1.25, seedling: 0.2, vary: 0.12, noSeedLeaves: true, quality: { potato: wide ? 560 : 440, normal: 1150, gaming: 2400 },
     wood: { bark: 'smooth', a: '#a49a88', b: '#dcd4c2', blendGrows: true, fade: [[0, '#9c9282', '#d4ccba'], [wide ? 0.25 : 0.35, '#aaa08e', '#e2dac8'], [wide ? 0.6 : 0.8, deep, bright], [wide ? 0.95 : 1.2, bright, polyp]] }, leaf: { a: bright, b: polyp, mute: 0 }, wind: { sway: 0.25, flutter: 0 }, light: { mix: 0.4, dark: 0.45 },
     axes: [
       { tag: 'base', n: wide ? [4, 5] : [3, 4], ring: wide ? 0.16 : 0.1, out: wide ? [0.9, 1.25] : [0.55, 0.9], len: wide ? [0.24, 0.32] : [0.3, 0.4], r0: 0.055, r1: 0.04, flare: 1.4, bulge: 0.2, segs: 3, sides: 8, minSides: 5, strength: wide ? 0.1 : 0.2, wander: 0.2, level: 0, keep: true },
@@ -936,13 +936,13 @@ export const RECIPES = [
   // each topped by one drooping umbrella: a thin apricot skin stretched between dark plum ribs that run on past the rim
   // as hanging points, scalloped at its rim, that the sun shines through from above, glowing faintly at night; the stalks
   // sway slowly in the wind; young, the umbrella is a furled bud that opens, and in a grove some are still half furled
-  { id: 'skyReed', label: 'Sky-reed', family: 'Fantasy', height: 7.6, seedling: 0.1, vary: 0.12, noSeedLeaves: true, quality: { potato: 520, normal: 800, gaming: 1400 },
+  { id: 'skyReed', label: 'Sky-reed', family: 'Fantasy', height: 7.6, seedling: 0.1, vary: 0.12, noSeedLeaves: true, quality: { potato: 520, normal: 800, gaming: 1380 },
     wood: { bark: 'smooth', a: '#56603e', b: '#a4ae7a' }, leaf: { a: '#d9925a', b: '#f6d08a', mute: 0 }, wind: { sway: 2.4, flutter: 0 }, light: { mix: 0.4, dark: 0.3 },
     axes: [
       { tag: 'stalk', n: [4, 6], ring: 0.7, out: [0.06, 0.16], len: [5.4, 7.0], lenRamp: [1, 0.75, 1], youngLen: 0.25, r0: 0.045, r1: 0.028, flare: 1.3, segs: 9, sides: 6, minSides: 4, strength: 0.4, wander: 0.06, level: 0, keep: true },
     ],
     foliage: [
-      { type: 'domes', on: 'stalk', t: 1, size: [1.0, 1.25], squash: [0.44, 0.52], sink: 0.06, lift: 0.4, bark: 'smooth', underBark: 'smooth', sides: [9, 18], wavy: 0.02, openAt: 0.3, openFull: 0.85, openVary: 0.6, youngSize: 0.4,
+      { type: 'domes', on: 'stalk', t: 1, size: [1.0, 1.25], squash: [0.44, 0.52], sink: 0.16, lift: 0.4, bark: 'smooth', underBark: 'smooth', sides: [9, 18], wavy: 0.02, openAt: 0.3, openFull: 0.85, openVary: 0.6, youngSize: 0.4,
         ribs: 9, ribDepth: 0.16, ribPow: 1, ribLift: 0.1,
         top: [[0.94, -1.0], [0.86, -0.52], [0.64, -0.12], [0.34, 0.12], [0, 0.2]], youngTop: [[0.16, -1.7], [0.2, -1.05], [0.18, -0.45], [0.11, 0.02], [0, 0.22]],
         under: [[0.94, -1.0], [0.86, -0.54], [0.64, -0.14], [0.34, 0.09], [0.04, 0.17]], youngUnder: [[0.16, -1.7], [0.17, -1.07], [0.15, -0.5], [0.09, 0.0], [0.04, 0.15]], gills: { a: '#d08a3a', b: '#f6cc7a' },
