@@ -114,17 +114,22 @@ export function outOfBloom(r) {
 // IVY'S PARTS (FLORA GROUND): trailing runners and the leaves along them, alternate, each on its own stalk turned up to the
 // light. The ground ivy lays them flat; a climbing ivy can use the same parts with its runners turned up a trunk or a wall
 // (`el` near upright, `pull` toward the surface) and its leaves facing out of it.
+// (FLORA GROUND FIX: the leaves stand up off the runner on their stalks and level out (`droop`), the last of each runner
+// smaller and lighter (`tip`: the new growth's colours); `mat` the carpet under them in layers, held up and tipped a
+// little (`lift`, `tilt`), so it has depth from the side)
 export function ivyParts(o) {
+  const leaves = (on, n, t, size, more) => ({ type: 'leaves', on, n, t, cells: ['ivy'], size, aspect: 1, el: o.leafEl || [0.4, 0.75], droop: o.droop ?? 0.08, rise: o.rise, ...more });
   return {
     axes: [
       { tag: 'crown', len: 0.008, r0: 0.006, r1: 0.005, segs: 1, tube: false, strength: 0.5, wander: 0 },
       { tag: 'runner', n: o.n, ring: o.ring ?? 0.05, el: o.el, len: o.len, r0: o.r0 ?? 0.0028, r1: 0.0016, segs: 4, sides: 3, strength: o.strength ?? 0, pull: o.pull, wander: o.wander ?? 0.4, level: 1, keep: true, at: 0, full: 0.6, ground: o.ground },
-      { tag: 'branch', on: 'runner', n: [1.2, 2.4], place: 'random', t: [0.3, 0.8], spread: 0.9, lift: 0, len: [0.2, 0.35], lenOf: false, rOf: 0.75, r1: 0.0014, segs: 2, sides: 3, strength: 0, wander: 0.4, level: 2, ground: o.ground },
+      { tag: 'branch', on: 'runner', n: o.branches ?? [1.2, 2.4], place: 'random', t: [0.3, 0.8], spread: 0.9, lift: 0, len: [0.2, 0.35], lenOf: false, rOf: 0.75, r1: 0.0014, segs: 2, sides: 3, strength: 0, wander: 0.4, level: 2, ground: o.ground },
     ],
-    foliage: [{ type: 'leaves', on: 'runner', n: o.leaves, t: [0.04, 1], arrange: 'alternate', cells: ['ivy'], size: o.size, sizeRamp: [1, 0.6], aspect: 1, el: o.leafEl || [0.4, 0.75], droop: 0.08, rise: o.rise },
-      { type: 'leaves', on: 'branch', n: Math.round(o.leaves * 0.45), t: [0.1, 1], cells: ['ivy'], size: o.size, sizeRamp: [1, 0.65], aspect: 1, el: o.leafEl || [0.4, 0.75], droop: 0.08, rise: o.rise },
-      { type: 'leaves', on: 'crown', n: 4, t: [0, 1], cells: ['ivy'], size: o.size, aspect: 1, el: o.crownEl || [0.6, 1.0], droop: 0.05 },
-      ...(o.mat ? [{ type: 'pads', n: o.mat.n, ring: o.mat.ring, size: o.mat.size, y: 0.012, cell: 'ivyMat' }] : [])],          // (the carpet itself: patches of leaves laid flat over the ground, cheap, with the single leaves on the runners round and over them)
+    foliage: [leaves('runner', o.tip ? Math.round(o.leaves * 0.72) : o.leaves, o.tip ? [0.04, 0.74] : [0.04, 1], o.size, { arrange: 'alternate', sizeRamp: [1, o.tip ? 0.8 : 0.6] }),
+      ...(o.tip ? [leaves('runner', Math.round(o.leaves * 0.4), [0.74, 1], o.size.map((v) => v * 0.72), { arrange: 'alternate', sizeRamp: [1, 0.6], leaf: o.tip })] : []),
+      leaves('branch', Math.round(o.leaves * 0.45), [0.1, 1], o.size, { sizeRamp: [1, 0.65] }),
+      leaves('crown', 4, [0, 1], o.size, { el: o.crownEl || [0.6, 1.0], droop: 0.05, rise: undefined }),
+      ...(o.mat ? [{ type: 'pads', n: o.mat.n, ring: o.mat.ring, size: o.mat.size, y: 0.012, cell: 'ivyMat', lift: o.mat.lift, tilt: o.mat.tilt }] : [])],          // (the carpet itself: patches of leaves over the ground, cheap, with the single leaves on the runners round and over them)
   };
 }
 export const RECIPES = [
@@ -1249,7 +1254,7 @@ export const RECIPES = [
   // pale golden and silver, a few living strips of dark red-brown bark running up it (the gum strip's long streaks, the
   // bark its second colour); dead bare limbs and snags; a few living limbs, each ending in long dense bottle-brushes of
   // short dark needles (foxtails). A young one is a small dense living pine; the dead wood comes with age.
-  { id: 'bristlecone', label: 'Bristlecone pine', family: 'Conifers', height: 6.5, girth: 2.4, youngReach: 0.8, quality: { potato: 600, normal: 2400, gaming: 5600 },
+  { id: 'bristlecone', label: 'Bristlecone pine', family: 'Conifers', height: 6.5, girth: 2.0, youngReach: 0.6, quality: { potato: 600, normal: 2400, gaming: 5600 },
     crown: { c: [0, 3.6, 0], r: [2.6, 1.9, 2.6], outer: 0.5 },
     wood: { bark: 'gum', a: '#e6cc9c', b: '#5a3220' }, leaf: { a: '#1e3622', b: '#4e6c46', c: '#5a3a26' },
     light: { lump: 0.2, mix: 0.4, dark: 0.6 }, wind: { sway: 0.4, flutter: 0.4 },
@@ -1257,12 +1262,12 @@ export const RECIPES = [
       { tag: 'trunk', len: 2.8, r0: 0.72, r1: 0.16, flare: 2.0, roots: 7, segs: 8, strength: 0.12, wander: 0.36, lean: [0.25, 0.45], elbow: 0.3, spin: 0.5, ribs: 9, ribDepth: 0.22 },
       { tag: 'spire', on: 'trunk', n: 1, t: [1, 1], el: [1.1, 1.45], len: [1.6, 2.4], rOf: 0.9, r1: 0.02, segs: 4, strength: 0.05, wander: 0.4, level: 1, at: 0.5, full: 0.9, bare: true, wood: { bark: 'smooth', a: '#d4bc90', b: '#9a8666' } },
       { tag: 'snag', on: ['trunk', 'spire'], n: 6, place: 'random', arrange: 'random', t: [0.3, 1.0], el: [0.2, 1.1], len: [1.4, 2.6], r0: 0.17, r1: 0.025, segs: 5, strength: 0.1, wander: 0.85, spin: 0.4, level: 2, at: 0.5, full: 0.9, bare: true, wood: { bark: 'smooth', a: '#dcc496', b: '#a89070' } },
-      { tag: 'limb', on: 'trunk', n: 4, place: 'random', t: [0.3, 0.95], young: 0.1, at: 0, full: 0.4, el: [-0.05, 0.55], len: [1.8, 2.8], lenRamp: [1, 0.6], r0: 0.11, r1: 0.025, segs: 5, strength: 0.08, wander: 0.4, level: 1, wood: { bark: 'plates', a: '#3a2418', b: '#7a4e34' } },
-      { tag: 'sub', on: 'limb', n: 5, place: 'random', t: [0.3, 1.0], spread: 0.9, lift: 0.35, len: [0.6, 1.2], rOf: 0.55, r1: 0.012, segs: 3, sides: 3, strength: 0.12, wander: 0.3, level: 2, wood: { bark: 'plates', a: '#3a2418', b: '#7a4e34' } },
+      { tag: 'limb', on: 'trunk', n: 4, place: 'random', t: [0.3, 0.95], young: 0.1, at: 0, full: 0.12, el: [-0.05, 0.55], len: [1.8, 2.8], lenRamp: [1, 0.6], r0: 0.11, r1: 0.025, segs: 5, strength: 0.08, wander: 0.4, level: 1, wood: { bark: 'plates', a: '#3a2418', b: '#7a4e34' } },
+      { tag: 'sub', on: 'limb', n: 5, at: 0.02, full: 0.25, place: 'random', t: [0.3, 1.0], spread: 0.9, lift: 0.35, len: [0.6, 1.2], rOf: 0.55, r1: 0.012, segs: 3, sides: 3, strength: 0.12, wander: 0.3, level: 2, wood: { bark: 'plates', a: '#3a2418', b: '#7a4e34' } },
       { tag: 'twig', on: 'sub', n: 3, place: 'random', t: [0.3, 1.0], spread: 0.9, lift: 0.4, len: [0.3, 0.5], rOf: 0.6, r1: 0.006, segs: 2, sides: 3, strength: 0.12, wander: 0.3, level: 3, wood: { bark: 'plates', a: '#3a2418', b: '#7a4e34' } },
     ],
     foliage: [{ type: 'brush', on: [{ tag: 'limb', t: 1, s: 0.9, shoots: 5 }, { tag: 'limb', n: 3, t: [0.4, 0.9], s: 0.75 }, { tag: 'sub', t: 1, s: 0.85, shoots: 5 }, { tag: 'sub', t: 0.5, s: 0.75 }, { tag: 'twig', t: 1, s: 0.75, shoots: 4 }],
-      shoots: 4, len: [0.42, 0.58], spread: 0.45, up: 0.85, wide: 0.55, cross: 2, sink: 0.1, first: [0.04, 0.3], full: 0.35, cells: ['foxtail'], mapCells: ['pine'] }] },
+      shoots: 4, len: [0.42, 0.58], spread: 0.45, up: 0.85, wide: 0.55, cross: 2, sink: 0.1, first: [0.04, 0.3], at: 0, full: 0.2, cells: ['foxtail'], mapCells: ['pine'] }] },
   // MONKEY PUZZLE: a straight trunk in grey rings of old leaf scars; neat whorls of long thick rope-like branches,
   // drooping then turning up at their ends, side ropes off them, every rope covered in overlapping stiff dark-green
   // triangular leaves (crossed strips of its own picture up each rope, the rope itself in scale bark beneath). Young: a
@@ -1280,27 +1285,30 @@ export const RECIPES = [
       { type: 'cross', on: 'trunk', t: 1, n: 3, w: [0.9, 1.0], h: [1.0, 1.2], lean: 0, root: 0, sink: 0.4, cells: ['araucaria'] }] },
   // YEW: a dense, very dark, wide evergreen, often of several stems from the ground with red-brown flaking bark; its twigs
   // carry flat sprays of soft needles in two rows, glossy dark above, paler under; a few small red berry cups in autumn
-  shrubYoung({ id: 'yew', label: 'Yew', family: 'Conifers', height: 9, seedling: 0.06, girth: 1.6, quality: { potato: 620, normal: 1500, gaming: 3400 },
+  shrubYoung({ id: 'yew', label: 'Yew', family: 'Conifers', height: 9, seedling: 0.06, girth: 1.6, youngReach: 1, quality: { potato: 620, normal: 1500, gaming: 3400 },
     crown: { c: [0, 5.6, 0], r: [4.4, 3.4, 4.4], outer: 0.7 },
     wood: { bark: 'fibre', a: '#5a2c1c', b: '#b06440' }, leaf: { a: '#244a26', b: '#5e8c46', c: '#4a2e1c' }, light: { lump: 0.15, dark: 0.25 }, wind: { sway: 0.6, flutter: 0.35 },
     axes: [
-      { tag: 'stem', n: 3, ring: 0.3, out: [0.2, 0.5], len: [5.5, 7.5], r0: [0.32, 0.38], r1: 0.05, segs: 5, strength: 0.15, wander: 0.18, level: 1, keep: true, flare: 1.5, ribs: 9, ribDepth: 0.12 },
-      { tag: 'limb', on: 'stem', n: 7, place: 'random', t: [0.35, 1.0], spread: 0.9, lift: 0.15, len: [2.4, 3.6], lenRamp: [1, 0.55], rOf: 0.5, r1: 0.01, segs: 4, strength: 0.08, wander: 0.25, level: 2 },
-      { tag: 'twig', on: 'limb', n: 3, even: true, t: [0.35, 1.0], spread: 0.9, lift: 0.2, len: [0.6, 1.0], rOf: 0.6, r1: 0.004, segs: 2, sides: 3, strength: 0.1, wander: 0.2, level: 3 },
+      { tag: 'stem', n: 3, at: 0, full: 0.05, ring: 0.3, out: [0.2, 0.5], len: [5.5, 7.5], r0: [0.32, 0.38], r1: 0.05, segs: 5, strength: 0.15, wander: 0.18, level: 1, keep: true, flare: 1.5, ribs: 9, ribDepth: 0.12 },
+      { tag: 'limb', on: 'stem', n: 7, at: 0, full: 0.1, young: 0.15, place: 'random', t: [0.35, 1.0], spread: 0.9, lift: 0.15, len: [2.4, 3.6], lenRamp: [1, 0.55], rOf: 0.5, r1: 0.01, segs: 4, strength: 0.08, wander: 0.25, level: 2 },
+      { tag: 'twig', on: 'limb', n: 3, at: 0, full: 0.3, even: true, t: [0.35, 1.0], spread: 0.9, lift: 0.2, len: [0.6, 1.0], rOf: 0.6, r1: 0.004, segs: 2, sides: 3, strength: 0.1, wander: 0.2, level: 3 },
     ],
     foliage: [{ type: 'clumps', on: [{ tag: 'twig', t: 1 }, { tag: 'limb', t: 1, s: 1.1 }, { tag: 'limb', t: 0.55, s: 0.95 }, { tag: 'stem', t: 1, s: 1.15 }, { tag: 'stem', t: 0.65, s: 1.0 }], apart: 0.55, r: [0.55, 0.75], count: 7, byRadius: 0.6, size: 0.85, flat: 0.75, cells: ['yew'], backCell: 'yew', backSize: 1.5, backAo: 0.55 },
       { type: 'heart', n: 10, cell: 'yew', w: 1.6, h: 1.4, ao: 0.65 }],
     flowers: { flower: 'yew', on: ['twig', 'limb'], share: 0.7, as: 'cloud', onWood: true, along: 3, gap: 0.12, count: 1, puff: 0.008, card: 0.014, from: 0.5, fruit: { a: '#a01812', b: '#ee4632', card: 0.02, count: 1, cell: 'berries' } } }),
-  // PAMPAS GRASS: a big fountain of long narrow arching blades from one crown, and above it in late summer tall bare
-  // stalks, each with a big creamy-white feather plume
-  { id: 'pampas', label: 'Pampas grass', family: 'Grass and flowers', height: 3.0, floor: { leaves: 0.12, cards: 0.12 }, seedling: 0.12, vary: 0.15, noSeedLeaves: true,
-    wood: { bark: 'fibre', a: '#8a8a5a', b: '#c4bc8a' }, leaf: { a: '#2e5222', b: '#7aa04e', c: '#b8b088' },
+  // PAMPAS GRASS: a big dense fountain of hundreds of long thin blades from one crown, rising steeply and arching over
+  // until the outer ones' tips nearly reach the ground, the leaf mound itself as tall as a person; in late summer creamy
+  // feather plumes rise from inside it on stalks standing only a little above, spread over the clump at different heights
+  // and leaning outward; in winter the blades go part straw, the plumes still on (FLORA GROUND FIX: arching blades, `arch`)
+  { id: 'pampas', label: 'Pampas grass', family: 'Grass and flowers', height: 3.0, floor: { leaves: 0.2, cards: 0.12 }, seedling: 0.12, vary: 0.15, noSeedLeaves: true,
+    wood: { bark: 'fibre', a: '#8a8a5a', b: '#c4bc8a' }, leaf: { a: '#2e5222', b: '#7aa04e', c: '#b8a878', autumn: { turn: 1.6, a: '#5a5a2e', b: '#b0a468' } },
     wind: { sway: 1, flutter: 0.55 }, light: { mix: 0.6, dark: 0.5 },
     axes: [
-      { tag: 'crown', len: 0.012, r0: 0.06, r1: 0.05, segs: 1, tube: false, strength: 0.5, wander: 0 },
-      { tag: 'stalk', n: [24, 32], ring: 0.24, out: [0.08, 0.42], len: [2.3, 2.8], r0: 0.009, r1: 0.006, segs: 5, sides: 4, plain: true, strength: 0.3, wander: 0.03, level: 1, keep: true, at: 0.5, flare: 1 },
+      { tag: 'crown', len: 0.012, r0: 0.3, r1: 0.28, segs: 1, tube: false, strength: 0.5, wander: 0 },
+      { tag: 'stalk', n: [16, 22], ring: 0.5, out: [0.25, 0.9], len: [1.4, 2.3], r0: 0.009, r1: 0.006, segs: 3, sides: 3, plain: true, strength: 0.3, wander: 0.03, level: 1, keep: true, at: 0.5, flare: 1 },
     ],
-    foliage: [{ type: 'leaves', on: 'crown', n: 260, at: 0, full: 0.6, t: [0, 1], cells: ['pampas'], size: [2.5, 3.1], aspect: 0.22, el: [0.95, 1.55], droop: [0.35, 0.6] }],
+    foliage: [{ type: 'leaves', on: 'crown', at: 0, full: 0.6, t: [0, 1], cells: ['pampas'], size: [2.8, 3.5], aspect: 0.2, el: [1.3, 1.57], arch: [1.1, 2.4], droop: 0, n: 96 },          // (the tall middle of the fountain)
+      { type: 'leaves', on: 'crown', n: 130, at: 0, full: 0.6, t: [0, 1], cells: ['pampas'], size: [2.6, 3.2], aspect: 0.14, el: [0.9, 1.3], arch: [2.9, 3.9], droop: 0 }],          // (its skirt: the outer blades curling over till their tips nearly reach the ground)
     flowers: { flower: 'pampas', on: ['stalk'], share: 1, from: 0.55, as: 'head' } },
   // BLUE FESCUE: a small neat round pincushion of fine steel-blue blades radiating from one point, and in summer a few
   // thin stalks above it with slim seed heads that soon go tan
@@ -1343,9 +1351,10 @@ export const RECIPES = [
     flowers: { flower: 'clover', on: ['stalk'], share: 1, from: 0.5, as: 'head' } },
   // IVY ON THE GROUND: a trailing carpet of dark glossy lobed leaves on thin runners. Its runners and leaves are `ivyParts`
   // (below), so a later climbing ivy can grow the same runners up a trunk or a wall (steep `el`, `pull` toward the surface)
-  { id: 'ivy', label: 'Ivy (on the ground)', family: 'Ground cover and mushrooms', height: 0.2, floor: { leaves: 0.12, cards: 0.12 }, seedling: 0.25, vary: 0.2, noSeedLeaves: true, quality: { potato: 160, normal: 400, gaming: 900 },
-    wood: { bark: 'fibre', a: '#4a3a26', b: '#76643e' }, leaf: { a: '#2c5232', b: '#64904c', c: '#6a5a3a', mute: 0 }, wind: { sway: 0.3, flutter: 0.5 }, light: { mix: 0.5, dark: 0.3 },
-    ...ivyParts({ n: [9, 11], len: [1.0, 1.5], el: [-0.02, 0.02], strength: 0.04, pull: 'down', wander: 0.25, leaves: 18, size: [0.11, 0.14], leafEl: [0.05, 0.25], crownEl: [0.1, 0.3], ground: true, rise: 1.5, mat: { n: 40, ring: [0.1, 1.15], size: [0.55, 0.7] } }) },
+  { id: 'ivy', label: 'Ivy (on the ground)', family: 'Ground cover and mushrooms', height: 0.2, floor: { leaves: 0.14, cards: 0.12 }, seedling: 0.25, vary: 0.2, noSeedLeaves: true, quality: { potato: 160, normal: 400, gaming: 900 },
+    wood: { bark: 'fibre', a: '#4a3a26', b: '#76643e' }, leaf: { a: '#24442a', b: '#56824a', c: '#6a5a3a', mute: 0 }, wind: { sway: 0.3, flutter: 0.5 }, light: { mix: 0.5, dark: 0.3 },
+    ...ivyParts({ n: [9, 11], len: [1.3, 1.9], el: [-0.02, 0.02], strength: 0.04, pull: 'down', wander: 0.25, leaves: 18, branches: [0.8, 1.6], size: [0.11, 0.14], leafEl: [0.5, 0.9], droop: 0.12, crownEl: [0.1, 0.3], ground: true, rise: 2.5,
+      tip: { a: '#34603a', b: '#72a05c', c: '#6a5a3a', mute: 0 }, mat: { n: 53, ring: [0.1, 1.4], size: [0.45, 0.62], lift: [0.03, 0.12], tilt: [0.06, 0.32] } }) },
   // MUSHROOMS: a few kinds, each a small group on its own stalks (solid caps turned on a lathe, gills under them); a young
   // one a closed button, opening as it grows
   // the fly agaric: a red cap flecked with white warts on a white stalk swollen at its foot; a round red button when young
