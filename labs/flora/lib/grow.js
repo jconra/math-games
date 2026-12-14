@@ -18,10 +18,10 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=34';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=34';
-import { skyField } from './light.js?v=34';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=34';
+import { hash, stream } from './rng.js?v=35';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6 } from './cells.js?v=35';
+import { skyField } from './light.js?v=35';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=35';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -115,12 +115,17 @@ const radiusOn = (ax, t) => { const f = clamp(t, 0, 1) * (ax.rad.length - 1), i 
 const dirOn = (ax, t) => { const f = clamp(t, 0, 1) * (ax.pts.length - 1), i = Math.min(ax.pts.length - 2, Math.floor(f)); return norm(sub(ax.pts[i + 1], ax.pts[i])); };
 
 // a bending limb from `start` heading `dir`, pulled toward `pull` and wandering a little at each step
-function limb(R, start, dir, length, r0, r1, { segs = 4, pull = UP, strength = 0.18, wander = 0.14, bulge = 0, sag = 0, elbow = 0 }) {
+// (sagPow: a HOOK, the bend gathered toward the tip: the stalk turns over, by `sag` radians in all, toward the way it leans
+// (a stalk standing straight up, its own way at random), each piece by the share of the hook its stretch of f^sagPow
+// gives, so it is straight below and arches over near its top: a bluebell's, a bleeding heart's spray: FLORA FLOWERS 2 FIX)
+function limb(R, start, dir, length, r0, r1, { segs = 4, pull = UP, strength = 0.18, wander = 0.14, bulge = 0, sag = 0, elbow = 0, sagPow = 0 }) {
   const pts = [start.slice()], rad = [r0];
-  let d = norm(dir), p = start.slice();
+  let d = norm(dir), p = start.slice(), hk = null;
+  if (sagPow) { let h = [d[0], 0, d[2]]; if (Math.hypot(h[0], h[2]) < 0.05) { const az = R() * TAU; h = [Math.cos(az), 0, Math.sin(az)]; } hk = norm(cross(UP, norm(h))); }
   for (let i = 1; i <= segs; i++) {
     const f = i / segs, turn = elbow ? (f <= elbow ? 0.2 : 2.4) : 1;          // (an elbow: nearly level at first, then round and up, as a saguaro's arm)
-    d = norm(add(add(d, mul(pull, strength * turn)), add(mul(unit(R), wander), [0, -sag * f, 0])));
+    d = norm(add(add(d, mul(pull, strength * turn)), add(mul(unit(R), wander), [0, hk ? 0 : -sag * f, 0])));
+    if (hk) d = norm(about(hk, d, sag * (Math.pow(f, sagPow) - Math.pow((i - 1) / segs, sagPow))));
     p = mad(p, d, length / segs);
     pts.push(p.slice()); rad.push((r0 + (r1 - r0) * f) * (1 + bulge * Math.sin(Math.PI * Math.min(1, f * 1.05))));
   }
@@ -364,7 +369,7 @@ function growAxes(recipe, seed, g) {
         const own = !(rule.rOf != null && P), rRaw = own ? rng(rule.r0 ?? 0.05, R) : radiusOn(P, t) * rng(rule.rOf, R);
         const r0 = !own ? rRaw : thick >= 1 ? rRaw * thick : Math.min(rRaw, Math.max(rRaw * thick, rMin)), r1 = rule.r1 != null ? (thick === 1 ? rule.r1 : Math.max(rule.r1 * thick, Math.min(rule.r1, rMin * 0.6))) : r0 * 0.3;
         const pull = rule.pull === 'down' ? [0, -1, 0] : rule.pull === 'out' ? norm([dir[0], 0, dir[2]]) : rule.pull || UP;
-        const L = limb(R, start, dir, length, r0 * (0.4 + 0.6 * cg), r1 * (0.4 + 0.6 * cg), { segs: rule.segs ?? 4, pull, strength: rng(rule.strength ?? 0.18, R), wander: rule.wander ?? 0.14, bulge: rule.bulge ?? 0, sag: rng(rule.sag ?? 0, R), elbow: rule.elbow ?? 0 });
+        const L = limb(R, start, dir, length, r0 * (0.4 + 0.6 * cg), r1 * (0.4 + 0.6 * cg), { segs: rule.segs ?? 4, pull, strength: rng(rule.strength ?? 0.18, R), wander: rule.wander ?? 0.14, bulge: rule.bulge ?? 0, sag: rng(rule.sag ?? 0, R), elbow: rule.elbow ?? 0, sagPow: rule.sagPow });
         if (rule.outline) { const rr = r0 * (0.4 + 0.6 * cg); L.rad = L.rad.map((_, i) => rr * profileAt(rule.outline, i / (L.rad.length - 1))); }
         if (rule.ground) for (let i = 0; i < L.pts.length; i++) L.pts[i][1] = Math.max(L.pts[i][1], L.rad[i] ?? 0);          // (FLORA GROUND: a runner on the ground wanders over it, never into it)          // (FLORA DESERT: a stem's own outline from foot to tip, as shares of r0: a pad's oval)
         const ax = { ...L, span: length, lenK: lerp(rule.youngLen ?? 1, 1, g), level, tag: rule.tag, rule, id: (hash(ri, P ? P.id : 0, k) & 0x3fffffff) + 1, order, cg, parent: P, t, f, az, phase: hangPhase(rule, P, R(), R), R };     // (its id comes from where it grows, so it is the same limb at every growth)
@@ -1281,7 +1286,14 @@ function emitAll(geo, sk, d, uv) {
     smooth(0.3, 0.62, d)), needs = new Set();
   for (const st of F.strands) if (st.order < keepStr) for (let P = st.ax.parent; P && P.pts; P = P.parent) needs.add(P);
   // (which heads are drawn at this detail, as the heads below are: the stems that carry them are drawn with them)
-  const keepB = lerp(0.3, 1, smooth(0, 0.6, d)), keepL = lerp(0.25, 1, smooth(0, 0.6, d)), shownHead = (b) => !(b.order >= (b.fl.thinTo != null ? lerp(b.fl.thinTo, 1, smooth(0, 0.6, d)) : keepB) && F.blooms.length > 3 && !b.fl.keepAll && !(b.bare && (keepB >= 0.55 || b.fl.card)));
+  // (openFirst: at the lowest detail, where a closed bud is not drawn, a spike keeps as many heads as it would keep in all,
+  // but only open ones, and every so many up the spike, so a foxglove's cheapest spire is a dozen open bells set evenly up it,
+  // not a few here and there with closed buds unseen among them: FLORA FLOWERS 2 FIX)
+  const spire = new Map(); if (d < 0.1) { const by = new Map(); for (const b of F.blooms || []) if (b.fl.openFirst) { const l = by.get(b.endKey) || []; l.push(b); by.set(b.endKey, l); }
+    for (const l of by.values()) { const open = l.filter((b) => b.stage >= OPEN_AT).sort((p, q) => p.p[1] - q.p[1]), m = Math.min(open.length, Math.round(l.length * lerp(l[0].fl.thinTo ?? 0.3, 1, smooth(0, 0.6, d))));
+      for (const b of l) spire.set(b, -1); open.forEach((b, i) => { if (Math.floor((i + 1) * m / open.length) > Math.floor(i * m / open.length)) spire.set(b, 2); }); } }
+  const keepTo = (b, k) => spire.has(b) ? spire.get(b) : b.fl.thinTo != null ? lerp(b.fl.thinTo, 1, smooth(0, 0.6, d)) : k;
+  const keepB = lerp(0.3, 1, smooth(0, 0.6, d)), keepL = lerp(0.25, 1, smooth(0, 0.6, d)), shownHead = (b) => !(b.order >= keepTo(b, keepB) && F.blooms.length > 3 && !b.fl.keepAll && !(b.bare && (keepB >= 0.55 || b.fl.card)));
   const headHosts = new Set(), shownOn = new Set(); for (const b of F.blooms) if (b.hostAx) { headHosts.add(b.hostAx); if (shownHead(b)) shownOn.add(b.hostAx); }
   for (const A of ax.all) if (A.pinched) headHosts.add(A);          // (a stem whose head was pinched off: as one whose head is left out)
   const draw = new Set(), keepLeaves0 = lerp(recipe.floor?.leaves ?? 0.25, 1, smooth(0, 0.6, d)), leafOn = new Set(); for (const l of F.leaves) if (!l.pad && l.ax && l.order < keepLeaves0 && !fallen(recipe, l.phase)) leafOn.add(l.ax);          // (a single leaf drawn: the stem it grows on is drawn, FLORA JOINS)
@@ -1453,10 +1465,10 @@ function emitAll(geo, sk, d, uv) {
   // the flowers in the sockets: fewer of them as the detail drops, and each one simpler the smaller it is on its plant
   const keepBlooms = lerp(0.3, 1, smooth(0, 0.6, d)), T = { tones }, growB = F.blooms.length > 3 ? Math.min(1.5, Math.pow(keepBlooms, -0.4)) : 1,          // (the heads kept grow, a little less than the others are left out: a head drawn as a picture already shows more of itself than a modelled one)
     many = F.blooms.length > 36 ? clamp(36 / F.blooms.length, 0.1, 1) : 1;
-  for (const b of F.blooms) { if (b.order >= (b.fl.thinTo != null ? lerp(b.fl.thinTo, 1, smooth(0, 0.6, d)) : keepBlooms) && F.blooms.length > 3 && !b.fl.keepAll && !(b.bare && (keepBlooms >= 0.55 || b.fl.card))) continue; if (geo.pinchEnd.has(b)) continue;          // (a head on a stalk of its own stays from Normal up, as Gaming has it; lower, it goes with its stalk)          // (keepAll: a flower whose every head ends its own bare stalk, a dandelion's, keeps them all, never a bare stalk: FLORA NEW 1)
+  for (const b of F.blooms) { if (b.order >= keepTo(b, keepBlooms) && F.blooms.length > 3 && !b.fl.keepAll && !(b.bare && (keepBlooms >= 0.55 || b.fl.card))) continue; if (geo.pinchEnd.has(b)) continue;          // (a head on a stalk of its own stays from Normal up, as Gaming has it; lower, it goes with its stalk)          // (keepAll: a flower whose every head ends its own bare stalk, a dandelion's, keeps them all, never a bare stalk: FLORA NEW 1)
     const bd = d * clamp(b.size / (0.03 * recipe.height + 0.02), 0.25, 1); let g = growB; const off = !b.on && b.hostAx ? shiftAt(geo, b.hostAx, paramOn(b.hostAx, b.p).t) : null, bp = off ? add(b.p, off) : b.p; if (!geo.counting && !geo.noBend) geo.bend = headLink(sk, b, off); { const D = headDir(b.fl, b), mine = new Set(b.long ? [b.hostAx, ...(b.links || [])] : b.links || []),          /* (a spike is carried up its own stalk) */ segs = nearSegs(drawnSegs(), bp, headReach(b, headBody(b.fl, b.size, b.long)) * Math.max(1.2, growB * 1.2)).filter((sg) => !mine.has(sg[2])), at = (g) => headHit(bp, D, b.size * g, headBody(b.fl, b.size * g, b.long), segs, null); if (at(g)) { const g0 = g; for (const k of growB > 1.01 ? [growB * 0.67 + 0.33, growB * 0.34 + 0.66, 1, ...HEAD_SQUEEZE] : HEAD_SQUEEZE) { g = k; if (!at(g)) break; } if (at(g)) { if (b.on && !b.neck) continue; g = g0; } } }          // (still crossed at the smallest: a head on a little stalk of its own is left out with it, pinched off)          // (a head grown to stand for those left out grows only as far as no drawn stem then passes through it; one a stem drawn in fewer pieces now crosses is drawn a little smaller: FLORA JOINS)
     let hb = Math.abs(g - 1) > 0.01 ? { ...b, size: b.size * g } : b; if (off) hb = { ...hb, p: bp };
-    emitHead(geo, T, b.fl, hb, b.order / keepBlooms > many ? Math.min(bd, 0.55) : bd, uv); if (geo.joins) geo.joins.push(headJoin(hb, hb.size)); if (b.links) { geo.noFade = false; for (const st of b.links) emitTube(geo, st, st.neckOf ? sidesFor(st.neckOf) : 3, st.neckOf ? lerp(0.3, 1, d) : d > 0.5 ? 1 : 0.5, recipe); geo.noFade = true; } }          // (of a great many heads only some are modelled petal by petal; the rest are cards)
+    emitHead(geo, T, b.fl, hb, b.order / keepBlooms > many ? Math.min(bd, 0.55) : bd, uv); if (geo.joins) geo.joins.push(headJoin(hb, hb.size)); if (b.links) { geo.noFade = false; for (const st of b.links) emitTube(geo, st, st.neckOf ? sidesFor(st.neckOf) : 3, st.neckOf ? lerp(0.3, 1, d) : d > 0.5 ? 1 : st.lead && d < 0.1 ? 0.25 : 0.5, recipe)          /* (an arched lily stalk: one straight piece at the lowest detail, FLORA FLOWERS 2 FIX) */; geo.noFade = true; } }          // (of a great many heads only some are modelled petal by petal; the rest are cards)
   geo.noFade = false; geo.part('heads');
   for (const s of F.stalks) { if (s.link && s.order >= keepCards * 1.15 && s.order > 0.06) continue; if (!s.link && headHosts.has(s) && !shownOn.has(s)) continue; /* (a grass's own flower stalk goes with its heads: FLORA JOINS) */ emitTube(geo, s, 3, s.link && d <= 0.5 ? 0.5 : 1, recipe); }          // (a blossom spur is drawn whenever any card of its lump is)
   for (const b of F.blobs) { geo.tag = b.fruit ? 3 : 0; emitBlob(geo, b, leaf); } geo.tag = 0;          // (a palm's nuts are fruit, for a tint)
@@ -1604,7 +1616,8 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       const A = b.hostAx; let first = joined.get(b.endKey);
       if (b.root && A && A.pts) { const tr = paramOn(A, b.root).t; b.root = pointOn(A, tr); }          // (the first little stalk starts ON the stem, where the head stood before it was set out, never in the air beside it: FLORA JOINS)
       if (!first && b.via && b.root && len(sub(b.via, b.root)) > f.size * 0.1) { first = spur(b.root, b.via, stemR * 1.4, sock.stemWood || b.wood, b.key, 0); first.host = { ax: A, t: paramOn(A, b.root).t }; joined.set(b.endKey, first); b.links.push(first); }
-      const from = b.via || b.root; if (from && len(sub(b.p, from)) > f.size * 0.06) { const sp = spur(from, b.p, stemR, sock.stemWood || b.wood, b.key + 1, 0); sp.host = first && b.via ? { ax: first, t: 1 } : { ax: A, t: paramOn(A, from).t }; b.links.push(sp); }
+      const from = b.via || b.root; if (from && len(sub(b.p, from)) > f.size * 0.06) { const sp = spur(from, b.p, stemR, sock.stemWood || b.wood, b.key + 1, 0); if (b.lead) Object.assign(sp, arcPts(from, b.p, b.lead, headDir(b.fl, b), stemR));          // (lead: a lily's flower stalk arches from the stem into the head's back, FLORA FLOWERS 2 FIX)
+      sp.host = first && b.via ? { ax: first, t: 1 } : { ax: A, t: paramOn(A, from).t }; b.links.push(sp); }
       b.on = b.links.length ? b.links[b.links.length - 1] : first && b.via ? first : null;          // (the stalk whose end the head sits on)
       if (b.on && !b.neck && !b.long) {          // (a head on a little stalk of its own faces no further from the way that stalk runs than SPUR_TURN: else the stalk ran on into it, FLORA JOINS)
         const P = b.on.pts, u = norm(sub(P[P.length - 1], P[P.length - 2])), D = headDir(b.fl, b), a = Math.acos(clamp(dot(u, D), -1, 1));
@@ -1625,7 +1638,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       const near = nearSegs(segs, b.p, headReach(b, body) * 2.8); if (!headHit(b.p, D, b.size, body, near, null)) continue;
       const S0 = sideOf(D), B0 = cross(D, S0), ways = [D]; for (const a of [0.6, 1.2]) for (let k = 0; k < 8; k++) { const c = (k / 8) * TAU; ways.push(norm(add(mul(D, Math.cos(a)), mul(add(mul(S0, Math.cos(c)), mul(B0, Math.sin(c))), Math.sin(a))))); }
       let to = null; for (let k = 1; k <= 8 && !to; k++) for (const w of ways) { const p = mad(b.p, w, b.size * 0.2 * k); if (!headHit(p, D, b.size, body, near, null) && !inLeafCard(b, p)) { to = p; break; } }          // (the nearest clear place, out along its face first, then out and to a side)
-      if (to) { b.p = to; const P = b.on.pts; P[P.length - 1] = to.slice(); b.on.span = len(sub(to, P[0])); moved++; }
+      if (to) { b.p = to; const P = b.on.pts; P[P.length - 1] = to.slice(); b.on.span = len(sub(to, P[0])); if (b.on.lead) Object.assign(b.on, arcPts(P[0], to, b.on.lead, b.on.D, b.on.rad[0])); moved++; }
     }
     if (!moved) break;
   }
@@ -1726,6 +1739,14 @@ function neckFor(A, h, f, F, ax) {
   return neck;
 }
 // a thin plain stalk between two points (a flower's own stalk, a blossom spur), as an axis the tube drawer takes
+// a flower stalk that leaves its stem along `lead` and curves over into the back of a head facing D (a lily's): four
+// pieces, so it is drawn in four at the best tier and two below, an arch at every tier (FLORA FLOWERS 2 FIX)
+function arcPts(a, b, lead, D, r) {
+  const k = len(sub(b, a)), e = mad(b, D, -k * 0.2), c1 = mad(a, lead, k * 0.55), c2 = mad(e, D, -k * 0.25), pts = [];          // (its last piece runs straight into the head's back: e, the curve's end, is a piece back from the head along the way it faces)
+  for (let i = 0; i <= 3; i++) { const t = i / 3, u = 1 - t; pts.push([0, 1, 2].map((j) => u * u * u * a[j] + 3 * u * u * t * c1[j] + 3 * u * t * t * c2[j] + t * t * t * e[j])); }
+  pts.push(b.slice());
+  return { pts, rad: pts.map((_, i) => r * lerp(1, 0.7, i / 4)), span: polyLen(pts), lead, D };
+}
 function spur(a, b, r, wood, key, order) {
   const d = len(sub(b, a));          // (one straight length, three sides: six triangles)
   return { pts: [a.slice(), b.slice()], rad: [r, r * 0.7], span: d, level: 2, tag: '_spur', rule: { tag: '_spur', flare: 1, roots: 0, wood, plain: true }, id: key & 0x3fffffff, order, cg: 1, phase: ((key >>> 0) % 997) / 997, parent: true, link: true };
@@ -1878,6 +1899,7 @@ function headHit(p, D, size, body, segs, skip) {
 // under its stalk's own head) is tilted, a little and then more, the nearest way that is clear; the neck then carries its
 // stem round into it if the tilt is large
 export const SPUR_TURN = 1.0;
+export const OPEN_AT = 0.3;          // (from what stage a head counts as open, for `openFirst`: FLORA FLOWERS 2 FIX)
 export const HEAD_SQUEEZE = [0.85, 0.7, 0.55];
 export const HEAD_CLEAR = { tilts: [0.3, 0.6, 0.9, 1.2], around: 8 };
 function clearHead(h, f, A, segs0, push) {
