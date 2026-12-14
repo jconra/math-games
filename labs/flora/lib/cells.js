@@ -280,4 +280,7 @@ export const BARK_WHAT = {
 };
 // how much bark, in metres, one strip's width covers round a trunk (a thick trunk wraps the strip round more than once)
 export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9, smooth: 1.1, gum: 1.4, cap: 0.07, moss: 0.09, flesh: 0.4 };
+// (FLORA BARK) from how many metres round a stem a strip shows its full relief: on a thinner stem (where the strip is
+// squeezed round it) the relief fades to none at a third of that, so a twig carries no trunk's furrows
+export const BARK_FULL = { oak: 0.3, plates: 0.35, birch: 0.25, fibre: 0.15, rings: 0.4, scales: 0.2, stem: 0.1, cactus: 0.06, pad: 0.06, cholla: 0.06, barrel: 0.06, smooth: 0.3, gum: 0.4, cap: 0.03, moss: 0.04, flesh: 0.1 };
 export function barkIndex(name) { const i = BARKS.indexOf(name); if (i < 0) throw new Error('Flora: no bark called "' + name + '"'); return i; }

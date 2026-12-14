@@ -4,7 +4,7 @@
 // eye. Every copy is drawn by the library's own steps by distance (a Stand): whole near, simple (its Map form) further,
 // a flat stand-in card further still, then nothing (the ground beyond wears the wood's colour: land.js darkens it).
 // Real placement by wetness comes later; this is the land file's placing, as the Erosion Lab baked it.
-import { Flora } from '../flora/lib/flora.js?v=42';
+import { Flora } from '../flora/lib/flora.js?v=43';
 import { treesNear, grassSpots } from './land.js';
 
 // for each quality: the whole and simple forms, how far the steps reach (the library's own steps stretched), how far
@@ -15,9 +15,11 @@ const Q = {
   gaming: { whole: 'normal', simple: 'potato', scale: 1, reach: 560, grass: 45, every: 1.1 },
 };
 const TUFTS = ['tuftShort', 'tuftTall', 'tuftDry'];
+// (FLORA BARK: the bark's depth by tier: Potato its furrows shaded only, Normal lit by its relief, Gaming its furrows shading themselves close up)
+const BARK_DEPTH = { potato: 1, normal: 2, gaming: 3 };
 
 export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
-  const kinds = L.header.treeKinds.slice(), flora = new Flora({ plants: [...kinds, ...TUFTS], renderer, scale: tier === 'gaming' ? 1 : 0.5 });
+  const kinds = L.header.treeKinds.slice(), flora = new Flora({ plants: [...kinds, ...TUFTS], renderer, scale: tier === 'gaming' ? 1 : 0.5, barkDepth: BARK_DEPTH[tier] || 2 });
   let q = Q[tier] || Q.normal;
   const stands = new Map(), lists = {}, heights = {};
   for (const k of kinds) heights[k] = flora.recipeOf(k).height;
@@ -70,6 +72,6 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
     flora, update, stats,
     setOn(v) { on = v; if (on) at = null; },
     setGrass(v) { grassOn = v; gAt = null; if (!v) fields.forEach((f) => { f.count = 0; }); },
-    setTier(t) { q = Q[t] || Q.normal; at = null; gAt = null; },
+    setTier(t) { q = Q[t] || Q.normal; at = null; gAt = null; flora.setBarkDepth(BARK_DEPTH[t] || 2); },
   };
 }

@@ -6,9 +6,9 @@
 // Clear pixels are truly clear: the sky shows between the leaflets of a frond, which is the whole point.
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
-//   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=42';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=42';
+//   paintBark(style) -> { rgba, width, height, stats }   (bark: red light, green mark, blue height, alpha how open; FLORA BARK)
+import { mulberry32 } from './rng.js?v=43';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=43';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -2978,68 +2978,221 @@ function birchBark(SW, H) {
     return [lum, mark];
   };
 }
-export function paintBark(style = 'real') {
-  const W = BARK.w, H = BARK.h, SW = BARK.strip, { g } = canvasOf(W, H), img = g.createImageData(W, H), d = img.data, low = style === 'low';
+// cell noise that repeats (Worley): one site in each of cols x rows cells; f1, f2 = the nearest and second-nearest
+// distances in cell widths, id = the nearest site's own number (0..1). Where f2 - f1 is small is the edge between two
+// cells: drawn as a crack, the edges make a network that splits and rejoins. (FLORA BARK: cell noise for the fissures,
+// and warping the coordinates by coarse noise before it is read, so the ridges wander, are ideas from TreeGen's bark
+// painter, ThreeJSTreeGen, MIT: rigs/treegen-trial/ptt/src/bark.js and noise.js. This is our own code.)
+// (tall: a cell's height over its width on the bark. Which site is nearest is judged in cell units, so the cells stand tall
+// and narrow, and `edge` is the true distance on the bark, in cell widths, to the nearest side of its cell, doubled, so a
+// crack between cells one above the other is as fine as one between cells side by side; jx: how far a site may stray
+// across its cell, 0 none, 1 all the way)
+function loopCells(seed, cols, rows, tall = 1, jx = 0.8) {
+  const r = mulberry32(seed), P = new Float32Array(cols * rows * 3);
+  for (let i = 0; i < P.length; i++) P[i] = r();
+  const out = { f1: 0, f2: 0, edge: 0, id: 0 }, sx = new Float32Array(9), sy = new Float32Array(9);
+  return (u, v) => {
+    const x = u * cols, y = v * rows, ix = Math.floor(x), iy = Math.floor(y);
+    let f1 = 9, f2 = 9, id = 0, best = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const cx = (((ix + dx) % cols) + cols) % cols, cy = (((iy + dy) % rows) + rows) % rows, k = (cy * cols + cx) * 3;
+      const ex = ix + dx + 0.5 + jx * (P[k] - 0.5) - x, ey = iy + dy + 0.1 + 0.8 * P[k + 1] - y, d = Math.sqrt(ex * ex + ey * ey);
+      sx[n] = ex; sy[n] = ey;
+      if (d < f1) { f2 = f1; f1 = d; id = P[k + 2]; best = n; } else if (d < f2) f2 = d;
+      n++;
+    }
+    let edge = 9;
+    for (let j = 0; j < n; j++) {
+      if (j === best) continue;
+      const Dx = sx[j] - sx[best], Dy = sy[j] - sy[best], Mx = (sx[j] + sx[best]) / 2, My = (sy[j] + sy[best]) / 2;
+      const nx = Dx, ny = Dy / tall, l = Math.hypot(nx, ny); if (l < 1e-6) continue;
+      const e = Math.abs(nx * Mx + ny * My * tall) / l;          // (the point is at the origin: its distance on the bark to the line half way between the two sites)
+      if (e < edge) edge = e;
+    }
+    out.f1 = f1; out.f2 = f2; out.edge = 2 * edge; out.id = id; return out;
+  };
+}
+// THE BARK (FLORA BARK): every strip holds four numbers a pixel:
+//   red   = how light            green = how far toward the bark's second colour (cracks, marks, spines), as before
+//   blue  = how high the bark stands there (0 the bottom of a furrow, 1 the back of a ridge)
+//   alpha = how open it is: 0.5 on the whole; lower down in a furrow or a crack where little light reaches, higher on
+//           the ridges (the strip's own average is 0.5, so shading by it adds light and shade but no overall darkening)
+// A strip is painted so that it joins up round the trunk: the shader reads 94 % of its width (0.03 to 0.97, so a far
+// small copy never takes in the next strip), and the picture repeats over exactly that part, the edges carrying on past
+// it. (Before this round the whole width held one repeat, so a strip jumped where it wrapped round a trunk.)
+// paintBark(style, { before: true }) paints the sheet as it was before FLORA BARK (no height, no cavity, the old oak, pine
+// and stringy strips, the old wrap), only so a lab can show the old beside the new.
+const BARK_IN = 0.03, BARK_USE = 0.94;
+// (each new strip's light and mark shifted so that its average colour, with any two bark colours, is the old strip's to a
+// few per cent, shaded and unshaded: measured by rigs/flora-bark/colour.mjs) [red added, mark times]
+const BARK_CAL = { oak: [-0.008, 1.0], plates: [-0.118, 0.846], fibre: [-0.109, 0.99] };
+// (how strongly each strip's cavity is written: the shader darkens by it, and a strip whose light and cavity go together
+// would come out lighter on the whole if it were strong, so a few are written gentler)
+const OPEN_GAIN = { oak: 0.45, plates: 0.55, scales: 0.18, rings: 0.3 };
+function barkPainters(SW, H, before) {
   const n1 = loopNoise(5, 4, 16), n2 = loopNoise(9, 8, 8), n3 = loopNoise(13, 32, 128), n4 = loopNoise(21, 16, 4), n5 = loopNoise(23, 8, 32), n6 = loopNoise(29, 64, 16);
   const pine = loopPlates(3, 3, 7);
   const rr = mulberry32(77), dia = []; for (let i = 0; i < 16 * 64; i++) dia.push(rr());
+  const birch = birchBark(SW, H), bn = loopNoise(43, 64, 256), bn2 = loopNoise(47, 24, 96);
+  // OAK (Quercus robur, alba; and the willow and cottonwood, poplar, olive...): long ridges and deep furrows that split
+  // and rejoin. The furrows are the edges of tall narrow cells (11 across a strip, 13 down it: on a grown trunk a cell is
+  // about 7 cm wide and half a metre long), the coordinates bent first by slow noise so each ridge wanders about one
+  // ridge's width; finer cells cut some ridges across into blocks; fine streaks along the grain and grit on top.
+  const oC = loopCells(101, 11, 13, (1024 / 13) / (128 / 11), 0.6), oS = loopCells(103, 23, 54, (1024 / 54) / (128 / 23)), oDrift = loopNoise(105, 3, 8), oGrain = loopNoise(107, 9, 30), oStri = loopNoise(109, 24, 10), oFace = loopNoise(111, 14, 36), oGrit = loopNoise(113, 96, 256), oMot = loopNoise(115, 5, 14);
+  const oChip = loopNoise(117, 23, 64), oF = loopCells(119, 17, 48, (1024 / 48) / (128 / 17), 0.8), oWid = loopNoise(133, 6, 20), oBump = loopNoise(135, 28, 90), oBreak = loopNoise(137, 7, 26), oDeep = loopNoise(139, 6, 15), oSplit = loopNoise(141, 40, 12);
+  const oak = (u, v) => {
+    const drift = oDrift(u * 3, v * 8) - 0.5, grain = oGrain(u * 9, v * 30) - 0.5, chip = oChip(u * 23, v * 64) - 0.5;
+    const x = u + 0.08 * drift + 0.03 * grain + 0.014 * chip, y = v + 0.01 * grain;
+    const c = oC(x, y), edge = c.edge, id = c.id;
+    const face = oFace(x * 14, y * 36) - 0.5, stri = oStri(x * 24, y * 10) - 0.5, grit = oGrit(u * 96, v * 256) - 0.5, mot = oMot(u * 5, v * 14) - 0.5, bump = oBump(x * 28, y * 90) - 0.5, wid = oWid(x * 6, y * 20) - 0.5;
+    const deep = 0.3 + 0.7 * smooth(-0.3, 0.12, oDeep(x * 6, y * 15) - 0.5);          // (some furrows shallow out, so ridges meet and part again)
+    const groove = (1 - smooth(0.12 + 0.12 * wid, 0.66 + 0.24 * wid + 0.1 * face, edge + 0.1 * chip)) * deep;          // the furrow: wide and V-shaped, wider in places
+    const back = 1 - groove;
+    const s = oS(x + 0.012 * grain, y), cut = (1 - smooth(0.02, 0.22, s.edge)) * smooth(0.0, 0.2, face + 0.12 * grain);          // (a ridge cut across here and there)
+    const f = oF(x + 0.006 * chip, y), fault = (1 - smooth(0.03, 0.26, f.edge)) * smooth(-0.15, 0.15, oBreak(x * 7, y * 26) - 0.5 + 0.6 * chip), flake = f.id - 0.5;          // (the ridges broken into scales in places, each scale a little proud of or sunk below the next)
+    const splinter = Math.max(1 - smooth(0.0, 0.08, Math.abs(stri + 0.3 * grain)), 0.7 * (1 - smooth(0.0, 0.06, Math.abs(oSplit(x * 40, y * 12) - 0.5))));          // (fine splits along the grain)
+    const h = clamp01(0.06 + 0.66 * Math.pow(back, 0.8) + back * (0.08 * face + 0.14 * bump + 0.14 * flake - 0.26 * fault - 0.14 * splinter - 0.12 * cut) + 0.03 * grit);
+    const lum = 0.33 + 0.4 * Math.pow(back, 0.85) + back * (0.08 * face + 0.12 * bump + 0.14 * flake - 0.16 * fault - 0.1 * splinter - 0.07 * cut) + 0.1 * grit + 0.12 * mot + 0.05 * (id - 0.5);
+    return [lum, clamp01((0.25 + 0.75 * smooth(0.25, 0.75, back)) * (0.92 + 0.3 * face + 0.9 * mot + 0.3 * flake)), h];          // (the furrow floor a quarter of the way to the ridge colour: deep brown, not black; slow patches of the two colours)
+  };
+  // PLATES (ponderosa and Scots pine, fir, larch, apple, dogwood): big flat plates (four across a strip, twelve down it:
+  // about a hand and a half wide and two hands tall on a grown pine) parted by deep dark cracks, each plate built of thin
+  // scales that flake off in layers, each scale a step up or down from the next
+  const pC = loopCells(121, 4, 12), pF = loopCells(123, 15, 56), pDrift = loopNoise(125, 3, 6), pGrain = loopNoise(127, 11, 40), pFine = loopNoise(129, 64, 160), pFace = loopNoise(131, 8, 24);
+  const plates = (u, v) => {
+    const drift = pDrift(u * 3, v * 6) - 0.5, grain = pGrain(u * 11, v * 40) - 0.5, fine = pFine(u * 64, v * 160) - 0.5;
+    const x = u + 0.07 * drift + 0.015 * grain, y = v + 0.008 * grain;
+    const c = pC(x, y), edge = c.f2 - c.f1, pid = c.id;
+    const f = pF(x + 0.006 * grain, y + 0.002 * fine), fe = f.f2 - f.f1, fid = f.id, face = pFace(x * 8, y * 24) - 0.5;
+    const plate = smooth(0.02, 0.09 + 0.04 * grain, edge + 0.07 * fine + 0.05 * grain), lip = (1 - smooth(0.03, 0.2, fe)) * smooth(-0.1, 0.25, face + 0.3 * grain);          // (scale edges in patches, not a net all over)
+    const h = clamp01(plate * (0.5 + 0.16 * pid + 0.18 * (fid - 0.5) - 0.12 * lip + 0.08 * face) + 0.05 * fine * plate);
+    const lum = 0.3 + plate * (0.32 + 0.2 * pid + 0.14 * (fid - 0.5) - 0.12 * lip + 0.06 * face) + 0.16 * fine * plate + 0.04 * grain;
+    return [lum, plate * (0.72 + 0.22 * pid + 0.14 * (fid - 0.5)), h];
+  };
+  // FIBRE (juniper, cedar, cypress, tree fern; most stalks): long stringy strips that braid and part, drifting a little
+  // round the trunk as they climb (a strip's width over its height: a few degrees), the strips' edges shredded
+  const fA = loopNoise(141, 22, 3), fB = loopNoise(143, 46, 5), fW = loopNoise(145, 3, 6), fFine = loopNoise(147, 96, 24);
+  const fibre = (u, v) => {
+    const x = u + v + 0.05 * (fW(u * 3, v * 6) - 0.5), fine = fFine(x * 96, v * 24) - 0.5;
+    const s = 1 - Math.abs(2 * fA(x * 22, v * 3) - 1), s2 = 1 - Math.abs(2 * fB(x * 46 + 0.6 * s, v * 5) - 1), str = 0.62 * s + 0.38 * s2;
+    const h = clamp01(0.06 + 0.8 * Math.pow(str, 0.8) + 0.1 * fine);
+    return [0.28 + Math.pow(str, 0.6) * 0.44 + fine * 0.22, n5(u * 8, v * 32) * 0.8, h];
+  };
   const F = {
-    oak: (u, v) => { const warp = (n1(u * 4, v * 16) - 0.5) * 1.6, ridge = Math.abs(n2(u * 8 + warp, v * 8) - 0.5) * 2, fine = n3(u * 32, v * 128) - 0.5;
-      return [0.2 + Math.pow(Math.min(1, ridge * 2.3), 0.7) * 0.56 + fine * 0.24, smooth(0.04, 0.3, ridge)]; },          // (green: 1 on the ridges, 0 down in the furrows)
-    plates: (u, v) => { const [edge, id] = pine(u + (n1(u * 4, v * 16) - 0.5) * 0.12, v + (n5(u * 8, v * 32) - 0.5) * 0.03), plate = smooth(0.03, 0.2, edge);
-      return [0.22 + plate * (0.42 + id * 0.22) + (n3(u * 32, v * 128) - 0.5) * 0.22 * plate + (n6(u * 64, v * 16) - 0.5) * 0.1, plate * (0.75 + 0.25 * id)]; },
-    birch: birchBark(SW, H),
-    fibre: (u, v) => { const s = Math.abs(n4(u * 16 + (n1(u * 4, v * 16) - 0.5) * 2, v * 4) - 0.5) * 2, f = n6(u * 64, v * 16) - 0.5;
-      return [0.3 + Math.pow(s, 0.6) * 0.42 + f * 0.22, n5(u * 8, v * 32) * 0.8]; },
-    rings: (u, v) => { const q = v * 21 + (n1(u * 4, v * 16) - 0.5) * 0.7 + (n5(u * 8 * 0 + 0.5, v * 32) - 0.5) * 2.2, f = q - Math.floor(q), line = smooth(0.1, 0, f) + smooth(0.92, 1, f), lip = smooth(0.1, 0.2, f) * smooth(0.42, 0.2, f);          // uneven scars: a thin shaded line with a paler lip above it, not a painted stripe
-      return [0.5 + 0.1 * lip - 0.12 * line + (n6(u * 64, v * 16) - 0.5) * 0.14 + (n3(u * 32, v * 128) - 0.5) * 0.1, line * 0.55]; },
+    oak, plates, fibre,
+    birch: (u, v) => {          // (the marks exactly as the Golden Line round made them; only a shallow relief of their own: the dark
+      const [lum, mark] = birch(u, v), b = bn(u * 64, v * 256) - 0.5;          //  lenticels stand a little proud, the dark patches are sunk and rough)
+      return [lum, mark, mark > 0.55 ? 0.3 + 0.3 * b : mark > 0.4 ? 0.74 : 0.56 + 0.06 * (bn2(u * 24, v * 96) - 0.5) + 0.03 * b];
+    },
+    rings: (u, v) => { const q = v * 21 + (n1(u * 4, v * 16) - 0.5) * 0.7 + (n5(0.5, v * 32) - 0.5) * 2.2, f = q - Math.floor(q), line = smooth(0.1, 0, f) + smooth(0.92, 1, f), lip = smooth(0.1, 0.2, f) * smooth(0.42, 0.2, f);          // uneven scars: a thin shaded line with a paler lip above it, not a painted stripe
+      const fib = n6(u * 64, v * 16) - 0.5;
+      return [0.5 + 0.1 * lip - 0.12 * line + fib * 0.14 + (n3(u * 32, v * 128) - 0.5) * 0.1, line * 0.55, clamp01(0.5 + 0.12 * lip + 0.2 * smooth(0.1, 0.9, f) - 0.4 * line + 0.1 * fib)]; },          // (height: each ring a shelf, sunk at its scar, rising to the next; fine splits along the grain)
     scales: (u, v) => { const a = u * 4 + v * 20, b = u * 4 - v * 20, fa = a - Math.floor(a), fb = b - Math.floor(b), e = Math.min(fa, 1 - fa, fb, 1 - fb);
-      const id = dia[(((Math.floor(a) % 16) + 16) % 16) * 64 + (((Math.floor(b) % 64) + 64) % 64)];
-      return [0.16 + smooth(0, 0.16, e) * (0.34 + 0.3 * id + 0.24 * (1 - (fa + (1 - fb)) / 2)) + (n3(u * 32, v * 128) - 0.5) * 0.14, smooth(0, 0.14, e)]; },
-    stem: (u, v) => { const f = v * 8 - Math.floor(v * 8), band = smooth(0.13, 0.1, f), tooth = band * smooth(0.3, 0.7, Math.abs(Math.sin(u * Math.PI * 12)) + (0.1 - f) * 6);
-      return [(0.6 + (n6(u * 64, v * 16) - 0.5) * 0.12 + 0.08 * Math.sin(u * Math.PI * 2 * 14)) * (1 - 0.5 * tooth) * (1 - 0.18 * smooth(0.4, 0, Math.abs(f - 0.16) * 6)), tooth]; },
+      const id = dia[(((Math.floor(a) % 16) + 16) % 16) * 64 + (((Math.floor(b) % 64) + 64) % 64)], slope = 1 - (fa + (1 - fb)) / 2;
+      return [0.16 + smooth(0, 0.16, e) * (0.34 + 0.3 * id + 0.24 * slope) + (n3(u * 32, v * 128) - 0.5) * 0.14, smooth(0, 0.14, e), clamp01(smooth(0, 0.22, e) * (0.5 + 0.3 * slope + 0.15 * id))]; },          // (each leaf base a low pyramid, higher at its lower lip)
+    stem: (u, v) => { const f = v * 8 - Math.floor(v * 8), band = smooth(0.13, 0.1, f), tooth = band * smooth(0.3, 0.7, Math.abs(Math.sin(u * Math.PI * 12)) + (0.1 - f) * 6), node = smooth(0.4, 0, Math.abs(f - 0.16) * 6);
+      return [(0.6 + (n6(u * 64, v * 16) - 0.5) * 0.12 + 0.08 * Math.sin(u * Math.PI * 2 * 14)) * (1 - 0.5 * tooth) * (1 - 0.18 * node), tooth, clamp01(0.5 + 0.06 * Math.sin(u * Math.PI * 2 * 14) + 0.14 * node - 0.2 * tooth)]; },          // (a node a low ring, fine ribs along it)
     cactus: (u, v) => { const ridge = 1 - Math.abs(2 * u - 1);
-      return [0.3 + 0.36 * Math.pow(ridge, 1.3) + (n3(u * 32, v * 128) - 0.5) * 0.08 + (n1(u * 4, v * 16) - 0.5) * 0.08, 0]; },
+      return [0.3 + 0.36 * Math.pow(ridge, 1.3) + (n3(u * 32, v * 128) - 0.5) * 0.08 + (n1(u * 4, v * 16) - 0.5) * 0.08, 0, 0.3 + 0.3 * Math.pow(ridge, 0.8)]; },
     // (FLORA DESERT) a prickly pear pad's skin: smooth, a little mottled, faintly paler round each spine spot
-    pad: (u, v) => [0.5 + (n1(u * 4, v * 16) - 0.5) * 0.12 + (n3(u * 32, v * 128) - 0.5) * 0.05, 0],
+    pad: (u, v) => [0.5 + (n1(u * 4, v * 16) - 0.5) * 0.12 + (n3(u * 32, v * 128) - 0.5) * 0.05, 0, 0.45 + (n3(u * 32, v * 128) - 0.5) * 0.06],
     // a cholla's skin: knobbly tubercles in a diamond grid, all but hidden by the spine coat drawn over it
     cholla: (u, v) => { const a = u * 3 + v * 24, b = u * 3 - v * 24, fa = a - Math.floor(a), fb = b - Math.floor(b), e = Math.min(fa, 1 - fa, fb, 1 - fb);
-      return [0.34 + smooth(0, 0.3, e) * 0.22 + (n3(u * 32, v * 128) - 0.5) * 0.08, 0.55]; },
+      return [0.34 + smooth(0, 0.3, e) * 0.22 + (n3(u * 32, v * 128) - 0.5) * 0.08, 0.55, 0.25 + 0.4 * smooth(0, 0.3, e)]; },
     // a barrel cactus's rib: a ridge, a little woolly along its crest, the spines drawn over it
     barrel: (u, v) => { const ridge = 1 - Math.abs(2 * u - 1);
-      return [0.24 + 0.4 * Math.pow(ridge, 1.6) + (n3(u * 32, v * 128) - 0.5) * 0.07 + (n1(u * 4, v * 16) - 0.5) * 0.07, 0]; },
+      return [0.24 + 0.4 * Math.pow(ridge, 1.6) + (n3(u * 32, v * 128) - 0.5) * 0.07 + (n1(u * 4, v * 16) - 0.5) * 0.07, 0, 0.25 + 0.35 * Math.pow(ridge, 0.9)]; },
     // (FLORA BROADLEAF 1) smooth thin bark: faintly mottled in soft patches, with fine creases across it here and there, as
     // a beech's silver skin or a baobab's grey-pink hide (green: the mottling, between the bark's two colours)
     smooth: (u, v) => { const q = v * 34 + (n1(u * 4, v * 16) - 0.5) * 2.4 + (n4(u * 16, v * 4) - 0.5) * 1.6, f = q - Math.floor(q), line = smooth(0.07, 0, f) + smooth(0.93, 1, f), k = smooth(0.48, 0.7, n5(u * 8, v * 32));
-      return [0.56 + (n1(u * 4, v * 16) - 0.5) * 0.14 + (n3(u * 32, v * 128) - 0.5) * 0.05 - 0.17 * line * k + 0.04 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k, smooth(0.3, 0.75, n2(u * 8, v * 8))]; },    // (FLORA BROADLEAF 2) a gum's bark: smooth and pale, shed in long patches and strips that run up the trunk, each patch its own
+      return [0.56 + (n1(u * 4, v * 16) - 0.5) * 0.14 + (n3(u * 32, v * 128) - 0.5) * 0.05 - 0.17 * line * k + 0.04 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k, smooth(0.3, 0.75, n2(u * 8, v * 8)),
+        clamp01(0.55 + (n1(u * 4, v * 16) - 0.5) * 0.12 + (n3(u * 32, v * 128) - 0.5) * 0.04 - 0.22 * line * k + 0.05 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k)]; },          // (the creases sunk, a soft swell between)
+    // (FLORA BROADLEAF 2) a gum's bark: smooth and pale, shed in long patches and strips that run up the trunk, each patch its own
     // shade between cream and grey-tan (green: the patch, toward the second colour), a thin dark rim where an old layer
     // still clings, faint streaks along the grain
     gum: (u, v) => { const wu = u * 16 + (n1(u * 4, v * 16) - 0.5) * 3, p = n4(wu, v * 4), patch = smooth(0.42, 0.58, p), rim = smooth(0.05, 0, Math.abs(p - 0.5)) * 0.8, streak = n6(u * 64, v * 16) - 0.5;
-      return [0.66 + (n1(u * 4, v * 16) - 0.5) * 0.12 - 0.07 * patch + streak * 0.06 - 0.2 * rim + (n3(u * 32, v * 128) - 0.5) * 0.03, clamp01(patch * (0.55 + 0.45 * n2(u * 8, v * 8)) + rim * 0.5)]; },
+      return [0.66 + (n1(u * 4, v * 16) - 0.5) * 0.12 - 0.07 * patch + streak * 0.06 - 0.2 * rim + (n3(u * 32, v * 128) - 0.5) * 0.03, clamp01(patch * (0.55 + 0.45 * n2(u * 8, v * 8)) + rim * 0.5),
+        clamp01(0.5 + 0.12 * (1 - patch) - 0.12 * rim + 0.04 * streak)]; },          // (the old layer that still clings a step proud of the fresh skin, its edge a small lip)
     // (FLORA GROUND) a mushroom cap's skin, laid round the cap (u) and out from its middle (v): smooth, faintly streaked
     // out from the middle, a soft sheen; its raised flecks (the second colour) are drawn over it below
-    cap: (u, v) => [0.52 + (n6(u * 64, v * 16) - 0.5) * 0.1 + (n1(u * 4, v * 16) - 0.5) * 0.12 + (n3(u * 32, v * 128) - 0.5) * 0.04, 0.04 * n2(u * 8, v * 8)],
+    cap: (u, v) => [0.52 + (n6(u * 64, v * 16) - 0.5) * 0.1 + (n1(u * 4, v * 16) - 0.5) * 0.12 + (n3(u * 32, v * 128) - 0.5) * 0.04, 0.04 * n2(u * 8, v * 8), 0.45 + (n6(u * 64, v * 16) - 0.5) * 0.05],
     // moss: a close fuzz of tiny shoot tips (the finest noise), patches a little lighter and yellower, darker hollows
     moss: (u, v) => { const fine = n3(u * 32, v * 128), tip = smooth(0.58, 0.8, fine), patch = n5(u * 8, v * 32);
-      return [0.46 + 0.14 * fine + 0.16 * tip + (patch - 0.5) * 0.06, clamp01(0.45 + 0.12 * smooth(0.3, 0.75, patch) + 0.3 * tip)]; },          // (FLORA GROUND round 2: an even velvet, only fine speckle)
+      return [0.46 + 0.14 * fine + 0.16 * tip + (patch - 0.5) * 0.06, clamp01(0.45 + 0.12 * smooth(0.3, 0.75, patch) + 0.3 * tip), clamp01(0.25 + 0.4 * fine + 0.2 * tip)]; },          // (FLORA GROUND round 2: an even velvet, only fine speckle)
     // (FLORA GROUND) a mushroom's plain flesh: smooth, fine faint lines along it, soft patches toward the second colour
-    flesh: (u, v) => [0.6 + (n6(u * 64, v * 2) - 0.5) * 0.04 + (n3(u * 32, v * 128) - 0.5) * 0.03, smooth(0.3, 0.75, n2(u * 8, v * 8))],
+    flesh: (u, v) => [0.6 + (n6(u * 64, v * 2) - 0.5) * 0.04 + (n3(u * 32, v * 128) - 0.5) * 0.03, smooth(0.3, 0.75, n2(u * 8, v * 8)), 0.5 + (n6(u * 64, v * 2) - 0.5) * 0.06],
   };
+  if (!before) return F;
+  // the three strips as they were before FLORA BARK (only for showing old beside new)
+  return { ...F,
+    oak: (u, v) => { const warp = (n1(u * 4, v * 16) - 0.5) * 1.6, ridge = Math.abs(n2(u * 8 + warp, v * 8) - 0.5) * 2, fine = n3(u * 32, v * 128) - 0.5;
+      return [0.2 + Math.pow(Math.min(1, ridge * 2.3), 0.7) * 0.56 + fine * 0.24, smooth(0.04, 0.3, ridge)]; },
+    plates: (u, v) => { const [edge, id] = pine(u + (n1(u * 4, v * 16) - 0.5) * 0.12, v + (n5(u * 8, v * 32) - 0.5) * 0.03), plate = smooth(0.03, 0.2, edge);
+      return [0.22 + plate * (0.42 + id * 0.22) + (n3(u * 32, v * 128) - 0.5) * 0.22 * plate + (n6(u * 64, v * 16) - 0.5) * 0.1, plate * (0.75 + 0.25 * id)]; },
+    fibre: (u, v) => { const s = Math.abs(n4(u * 16 + (n1(u * 4, v * 16) - 0.5) * 2, v * 4) - 0.5) * 2, f = n6(u * 64, v * 16) - 0.5;
+      return [0.3 + Math.pow(s, 0.6) * 0.42 + f * 0.22, n5(u * 8, v * 32) * 0.8]; },
+  };
+}
+// the strips' red and green (and, from this round, each pixel's height), without the marks drawn over them: plain numbers,
+// no canvas (so a test can paint them). -> { rgba (blue 0, alpha 255), heights (0..1 a pixel, NaN outside a strip) }
+export function barkStrips(style = 'real', { before = false } = {}) {
+  const W = BARK.w, H = BARK.h, SW = BARK.strip, low = style === 'low', F = barkPainters(SW, H, before), rgba = new Uint8Array(W * H * 4), heights = new Float32Array(W * H).fill(NaN);
+  const in0 = before ? 0 : BARK_IN, use = before ? 1 : BARK_USE;
   BARKS.forEach((name, si) => {
-    const f = F[name];
+    const f = F[name], [dl, km] = (!before && BARK_CAL[name]) || [0, 1];
     for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) {
-      const [lum, gr] = f((x + 0.5) / SW, (y + 0.5) / H), o = (y * W + si * SW + x) * 4;
-      d[o] = c8(low ? 0.25 + Math.round(lum * 4) / 4 * 0.75 : lum); d[o + 1] = c8(gr); d[o + 2] = 0; d[o + 3] = 255;
+      let u = ((x + 0.5) / SW - in0) / use; u -= Math.floor(u);
+      let [lum, gr, h = 0.5] = f(u, (y + 0.5) / H); lum += dl; gr = Math.min(1, gr * km);
+      const i = y * W + si * SW + x, o = i * 4;
+      rgba[o] = c8(low ? 0.25 + Math.round(lum * 4) / 4 * 0.75 : lum); rgba[o + 1] = c8(gr); rgba[o + 2] = 0; rgba[o + 3] = 255; heights[i] = h;
     }
   });
-  g.putImageData(img, 0, 0);
-  // marks drawn over the top: each strip clipped, and drawn again a strip to each side and a height above and below, so
-  // a mark that crosses an edge comes back in on the other side
+  return { rgba, heights, width: W, height: H };
+}
+// blue and alpha from the heights: blue the height; alpha how open (the cavity, how shut in a point is by the bark
+// round it, compared at three distances: a pixel, a few, a furrow's width; after TreeGen's bakeCavities, MIT, our own
+// code), set so each strip's average is one half. Neighbours wrap round the strip's repeat. -> per strip { name, height, open, spread }
+export function bakeDepth(rgba, heights, { before = false } = {}) {
+  const W = BARK.w, H = BARK.h, SW = BARK.strip, P = Math.round(SW * BARK_USE), stats = [];
+  if (before) { for (let i = 0; i < W * H; i++) { rgba[i * 4 + 2] = 0; rgba[i * 4 + 3] = 255; } return stats; }
+  const cav = new Float32Array(SW * H), steps = [[1, 0.35, 5], [3, 0.35, 4], [7, 0.3, 3], [13, 0.25, 2]];
+  BARKS.forEach((name, si) => {
+    const x0 = si * SW, gain = 1.6 * (OPEN_GAIN[name] ?? 1), hx = (x, y) => { if (x < 0) x += P; else if (x >= SW) x -= P; return heights[((y + H) % H) * W + x0 + x]; };
+    let sum = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) {
+      const h = heights[y * W + x0 + x]; let c = 0;
+      for (const [d, w, g] of steps) { const near = (hx(x - d, y) + hx(x + d, y) + hx(x, y - d) + hx(x, y + d)) * 0.25; c += w * clamp01((near - h) * g); }
+      cav[y * SW + x] = c; sum += c;
+    }
+    // (open = 0.5 less the cavity's departure from the strip's own average; then shifted until the strip's average,
+    // after the clamp to 0..1, is one half again)
+    let shift = sum / (SW * H);
+    for (let pass = 0; pass < 6; pass++) {
+      let t = 0; for (let j = 0; j < SW * H; j++) t += clamp01(0.5 - (cav[j] - shift) * gain);
+      shift += (0.5 - t / (SW * H)) / gain;
+    }
+    let hs = 0, os = 0, dev = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) {
+      const i = y * W + x0 + x, o = i * 4, h = heights[i], a = clamp01(0.5 - (cav[y * SW + x] - shift) * gain);
+      rgba[o + 2] = c8(h); rgba[o + 3] = c8(a); hs += h; os += a; dev += Math.abs(a - 0.5);
+    }
+    stats.push({ name, height: hs / (SW * H), open: os / (SW * H), spread: dev / (SW * H) });
+  });
+  return stats;
+}
+export function paintBark(style = 'real', { before = false } = {}) {
+  const W = BARK.w, H = BARK.h, SW = BARK.strip, { g } = canvasOf(W, H), img = g.createImageData(W, H);
+  const { rgba: plain, heights } = barkStrips(style, { before });
+  img.data.set(plain); g.putImageData(img, 0, 0);
+  // marks drawn over the top: each strip clipped, laid over the part of the strip the shader reads (squeezed into it) and
+  // drawn again a repeat to each side and a height above and below, so a mark that crosses an edge comes back in on the
+  // other side
+  const in0 = before ? 0 : BARK_IN, use = before ? 1 : BARK_USE, low = style === 'low';
   const marks = (name, fn) => {
     const si = BARKS.indexOf(name), r = mulberry32(300 + si);
-    g.save(); g.beginPath(); g.rect(si * SW, 0, SW, H); g.clip();
+    g.save(); g.beginPath(); g.rect(si * SW, 0, SW, H); g.clip(); g.translate(si * SW + in0 * SW, 0); g.scale(use, 1);
     const list = fn(r);
-    for (const ox of [-SW, 0, SW]) for (const oy of [-H, 0, H]) { g.save(); g.translate(si * SW + ox, oy); for (const m of list) m(); g.restore(); }
+    for (const ox of [-SW, 0, SW]) for (const oy of [-H, 0, H]) { g.save(); g.translate(ox, oy); for (const m of list) m(); g.restore(); }
     g.restore();
   };
   // (FLORA GROUND) the cap's flecks: small round raised warts of the second colour, lit on one side, scattered all over the
@@ -3101,5 +3254,16 @@ export function paintBark(style = 'real') {
     }
     return out;
   });
-  return { rgba: new Uint8Array(g.getImageData(0, 0, W, H).data.buffer), width: W, height: H };
+  const rgba = new Uint8Array(g.getImageData(0, 0, W, H).data.buffer);
+  // what the marks drew stands up from the skin: a spine, a wart, a felt spot is raised by how much it lightened the
+  // pixel and moved it toward the second colour (the barrel's painted spine shadows sink a little)
+  if (!before) for (const name of ['cap', 'cactus', 'pad', 'cholla', 'barrel']) {
+    const x0 = BARKS.indexOf(name) * SW;
+    for (let y = 0; y < H; y++) for (let x = x0; x < x0 + SW; x++) {
+      const i = y * W + x, o = i * 4, dg = (rgba[o + 1] - plain[o + 1]) / 255, dr = (rgba[o] - plain[o]) / 255;
+      if (dg || dr) heights[i] = clamp01(heights[i] + 0.45 * Math.max(0, dg) + 0.3 * dr + (Math.abs(dg) + Math.abs(dr) > 0.04 ? 0.12 : 0));
+    }
+  }
+  const stats = bakeDepth(rgba, heights, { before });
+  return { rgba, width: W, height: H, stats };
 }

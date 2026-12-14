@@ -107,7 +107,7 @@ const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees
 
 // a flowering plant out of flower, for the copies of a field that are not (`bloomShare`): no flowers, and no stalks that
 // only carry them (`bloomAxes`: a yucca's tall stalk goes with its bells), nor the leaves on those stalks
-import { vineRecipes } from './vines.js?v=42';
+import { vineRecipes } from './vines.js?v=43';
 export function outOfBloom(r) {
   const gone = new Set(r.bloomAxes || []), keep = (on) => !(typeof on === 'string' ? gone.has(on) : Array.isArray(on) && on.length && on.every((o) => gone.has(typeof o === 'string' ? o : o.tag)));
   return { ...r, flowers: null, ...(r.axes ? { axes: r.axes.filter((a) => !gone.has(a.tag) && !gone.has(a.on)) } : {}), foliage: (r.foliage || []).filter((f) => keep(f.on)) };          // (a plant of crossed cards alone has no axes: a grass tuft, wheat: FLORA CROPS)
