@@ -119,11 +119,11 @@ export const FAST_FOR = 0.25, SLOW_FOR = 1.5;   // s: fast this long and it take
 // played so its strokes keep pace with the water) and by its turn: turning faster than TURN_ON it plays TurnLeft or TurnRight
 // (the body curves into the turn) until it is turning slower than TURN_OFF; now and then, cruising, it coasts a while (Glide).
 // Slower than SWIM_STILL it hangs in the water (Idle: a shark's Idle is a slow swim, as a shark must keep moving). Up at the
-// top for air (`surf`) a reptile plays Surface; leaving the top, or heading steeply down (`dive`), it plays Dive once (no
-// oftener than DIVE_GAP). Struck, it plays Hit once; biting (a kill, a meal of fish or the sea floor's
+// top for air (`surf`) a reptile plays Surface; leaving the top, or heading steeply down faster than 0.3 m/s (`dive`), it
+// plays Dive once (no oftener than DIVE_GAP: a turtle grazing up and down near the top would otherwise dive all the time). Struck, it plays Hit once; biting (a kill, a meal of fish or the sea floor's
 // food), Bite once now and then.
 //   in the list: { swim: true, v, turn (radians a second, left +), surf, dive, hit, bite }
-export const TURN_ON = 0.11, TURN_OFF = 0.05, SWIM_STILL = 0.12, DIVE_GAP = 8;
+export const TURN_ON = 0.11, TURN_OFF = 0.05, SWIM_STILL = 0.12, DIVE_GAP = 20;
 export const GLIDE_EVERY = [10, 26], GLIDE_FOR = [2.5, 6];   // s: a cruising swimmer coasts this often, for this long
 export const BITE_EVERY = { feed: [1.8, 4], fish: [3, 9], graze: [3, 9] };   // s: between bites as it eats
 export function swimClip(d, a) {

@@ -432,7 +432,7 @@ function swimAlong(a, b, o, t, marks20) {
   const depth = Math.max(F.d, top), floor = seabed(F.x, F.z);
   a.x = F.x; a.z = F.z; a.v = F.v;
   a.y = Math.max(floor + 0.2, L.sea - depth - tall / 2);
-  a.swim = { yaw: F.yaw, turn: F.turn, pitch: surf ? 0 : F.pitch, roll: Math.max(-0.35, Math.min(0.35, -F.turn * 0.6)), surf, dive: !surf && F.pitch > 0.3, hit: !!(marks20 & 32), bite: !!(marks20 & 64), sink: sw ? (sw.sink || 0) * s : 0 };
+  a.swim = { yaw: F.yaw, turn: F.turn, pitch: surf ? 0 : F.pitch, roll: Math.max(-0.35, Math.min(0.35, -F.turn * 0.6)), surf, dive: !surf && F.pitch > 0.3 && b[o + 26] > 0.3, hit: !!(marks20 & 32), bite: !!(marks20 & 64), sink: sw ? (sw.sink || 0) * s : 0 };
 }
 
 // ---- each frame ----
