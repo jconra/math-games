@@ -107,7 +107,7 @@ const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees
 
 // a flowering plant out of flower, for the copies of a field that are not (`bloomShare`): no flowers, and no stalks that
 // only carry them (`bloomAxes`: a yucca's tall stalk goes with its bells), nor the leaves on those stalks
-import { vineRecipes } from './vines.js?v=43';
+import { vineRecipes } from './vines.js?v=44';
 export function outOfBloom(r) {
   const gone = new Set(r.bloomAxes || []), keep = (on) => !(typeof on === 'string' ? gone.has(on) : Array.isArray(on) && on.length && on.every((o) => gone.has(typeof o === 'string' ? o : o.tag)));
   return { ...r, flowers: null, ...(r.axes ? { axes: r.axes.filter((a) => !gone.has(a.tag) && !gone.has(a.on)) } : {}), foliage: (r.foliage || []).filter((f) => keep(f.on)) };          // (a plant of crossed cards alone has no axes: a grass tuft, wheat: FLORA CROPS)
@@ -195,8 +195,10 @@ const bromeliadOf = (o) => ({ id: o.id, label: o.label, family: 'Jungle and trop
   flowers: { flower: o.flower, on: ['spike'], share: 1, from: 0.5 } });
 export const RECIPES = [
   // ---------------------------------------------------------------- broadleaf trees
+  // (FLORA BARK FIX: its bark grey-brown as the photographs in reference/flora/bark/oak are, not the pinkish-mauve it was,
+  // #40342d / #9c8883)
   { id: 'oak', label: 'English oak', family: 'Broadleaf trees', height: 12.6, from: 'The Golden Line',
-    ...oakLike({ cy: 7.9, r: [6.85, 4.7, 6.6], fork: 2.8, t0: 0.38, t1: 0.32, flare: 2.2, limbs: 5, el: [0.08, 0.55], len: [4.8, 6.4], risers: 4, riseEl: [0.75, 1.05], riseLen: [5.0, 5.8], leader: 4.6, rk: 1.0, size: 0.9, cells: ['oak', 'oak', 'oak2'], inner: 'oakDense', barkA: '#40342d', barkB: '#9c8883',
+    ...oakLike({ cy: 7.9, r: [6.85, 4.7, 6.6], fork: 2.8, t0: 0.38, t1: 0.32, flare: 2.2, limbs: 5, el: [0.08, 0.55], len: [4.8, 6.4], risers: 4, riseEl: [0.75, 1.05], riseLen: [5.0, 5.8], leader: 4.6, rk: 1.0, size: 0.9, cells: ['oak', 'oak', 'oak2'], inner: 'oakDense', barkA: '#3e342a', barkB: '#9b8e7c',
       a: '#2a3a1e', b: '#5a7238', autumn: { a: L(0.14, 0.055, 0.007), b: L(0.37, 0.16, 0.018) } }) },
   { id: 'beech', label: 'Beech', family: 'Broadleaf trees', height: 14.6, quality: { potato: 674, normal: 2834, gaming: 6742 }, floor: { cards: 0.03 }, from: 'The Golden Line',
     // (measured) a full dome a little taller than wide, down nearly to the ground; a smooth pale grey trunk; leaves in level layers
@@ -308,7 +310,9 @@ export const RECIPES = [
   // cards of curled boughs) is kept as its own tree, the round-crowned tree, as the game's maker suggested.
   { id: 'ponderosa', label: 'Ponderosa pine', family: 'Conifers', height: 26, quality: { potato: 660, normal: 2750 }, youngReach: 0.7,
     crown: { c: [0, 17.6, 0], r: [7.4, 8.4, 7.4], outer: 0.5 },
-    wood: { bark: 'plates', a: '#2e1a12', b: '#b4703f' },
+    // (FLORA BARK FIX: its bark back to the red-brown of his illustration: at 10 m it drew a strong orange, three times as
+    // saturated as the trunk in his picture; it was #2e1a12 / #b4703f)
+    wood: { bark: 'plates', a: '#2c1b15', b: '#8b604b' },
     leaf: { a: '#1d3a22', b: '#6e9440', c: '#5a3a26' },
     light: { lump: 0.25, mix: 0.35, dark: 0.75 },
     axes: [
