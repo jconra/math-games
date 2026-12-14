@@ -7,8 +7,8 @@
 // Leaf clumps, the fir spray and the pine brush follow The Golden Line's painters (MIT, see ../NOTICE).
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height }
-import { mulberry32 } from './rng.js?v=28';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=28';
+import { mulberry32 } from './rng.js?v=29';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=29';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -63,13 +63,14 @@ function leafHalf(shape, s) {
     case 'strap': return Math.pow(Math.min(1, s * 9), 0.5) * (1 - 0.85 * smooth(0.86, 1, s));          // parallel sides, a blunt tip
     case 'lance': return Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.66))), 1.05);
     case 'arrow': return Math.pow(s < 0.1 ? s / 0.1 : (1 - s) / 0.9, 0.8) * (1 + 0.02 * Math.sin(s * 50));          // broad at the foot, straight sides to the point
+    case 'holly': { const env = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.85))), 0.75), q = s * 4.5 + 0.25, f = q - Math.floor(q); return env * (0.7 + 0.36 * Math.pow(1 - Math.abs(2 * f - 1), 4)); }          // a wavy edge drawn out into sharp spines (FLORA SHRUBS)
     case 'tooth': return Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.8))), 0.8) * (0.86 + 0.14 * Math.abs(Math.sin(s * 22)));          // an oval with a saw edge (a rose leaflet)
     case 'thistle': { const env = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.8))), 0.7), q = s * 6.5, f = q - Math.floor(q); return env * (0.24 + 0.76 * Math.pow(1 - Math.abs(2 * f - 1), 1.4)); }          // deep jagged lobes
     default: return Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(s, 0.82))), 0.8);
   }
 }
 function leafPath(g, len, wid, shape) {
-  const N = shape === 'oak' ? 30 : shape === 'thistle' || shape === 'tooth' ? 52 : shape === 'heart' || shape === 'round' || shape === 'arrow' ? 22 : 12;
+  const N = shape === 'oak' ? 30 : shape === 'thistle' || shape === 'tooth' || shape === 'holly' ? 52 : shape === 'heart' || shape === 'round' || shape === 'arrow' ? 22 : 12;
   g.beginPath(); g.moveTo(0, 0);
   for (let i = 1; i <= N; i++) { const s = i / N; g.lineTo(s * len, leafHalf(shape, s) * wid * 0.5); }
   for (let i = N - 1; i >= 0; i--) { const s = i / N; g.lineTo(s * len, -leafHalf(shape, s) * wid * 0.5); }
@@ -1146,6 +1147,49 @@ function lilyPadPaint(g, rand, w, h, low) {
 // square 160 across): a ball of white seed parachutes on fine threads round a small dark middle, on its stalk; a
 // columbine from the front (right, a square 160 across): five pointed coloured sepals (base to tip colour), and inside
 // them the five white petals in a cup round a tuft of stamens (the third colour: the flower's white). Where each sits:
+// HEADS3 in cells.js (FLORA SHRUBS): three columns, 128 wide. Florets in the flower's colours (the second channel from the
+// shaded first colour to the lit second), the stalk and any leaves in the third.
+function heads3Paint(g, rand, w, h, low) {
+  const cw = w / 3, G = (lum, a = 1) => enc(lum, 0.3, 1, a); g.lineCap = 'round';
+  const inCell = (i, y0, y1, fn) => { g.save(); g.beginPath(); g.rect(i * cw + 1, y0 + 1, cw - 2, y1 - y0 - 2); g.clip(); g.translate(i * cw, y0); fn(cw, y1 - y0); g.restore(); };
+  const four = (x, y, r, lum, yel) => { g.save(); g.translate(x, y); g.rotate(rand() * TAU); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.fillStyle = enc(lum * (0.9 + rand() * 0.15), yel); g.beginPath(); g.ellipse(r * 0.52, 0, r * 0.5, r * 0.36, 0, 0, TAU); g.fill(); } g.fillStyle = enc(lum * 0.55, yel * 0.4); g.beginPath(); g.arc(0, 0, r * 0.16, 0, TAU); g.fill(); g.restore(); };
+  // 0: a lilac's flower cone (a thyrse): a broad rounded foot narrowing to a blunt top, made of little side clusters of
+  // tiny four-petal florets on a stalk, the inside shaded, the florets at the edge lit; buds a darker colour at the very top
+  inCell(0, 0, h, (W, H) => { const cx = W / 2, top = H * 0.05, foot = H * 0.9;
+    g.strokeStyle = G(0.4); g.lineWidth = W * 0.05; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, top + H * 0.1); g.stroke();
+    const half = (y) => { const t = (foot - y) / (foot - top); return W * 0.47 * Math.pow(Math.max(0, 1 - t), 0.62) * (0.72 + 0.28 * Math.sin(Math.PI * Math.min(1, t * 2.2 + 0.2))) * (0.92 + 0.08 * Math.sin(t * 23)); };
+    const pts = []; for (let k = 0; k < (low ? 120 : 420); k++) { const y = top + Math.pow(rand(), 0.8) * (foot - top), hw = half(y), u = rand() * 2 - 1; pts.push({ x: cx + u * hw * (0.95 + 0.08 * Math.sin(y * 0.2)), y, z: rand() * (1 - 0.55 * Math.abs(u)), u }); }
+    pts.sort((a, b) => a.z - b.z);
+    for (const p of pts) { const t = (foot - p.y) / (foot - top), lum = (0.32 + 0.5 * Math.pow(p.z, 0.8)) * (1 - 0.2 * Math.abs(p.u)), r = W * (low ? 0.085 : 0.06) * (1 - 0.35 * t);
+      four(p.x, p.y, r, lum, t > 0.86 ? 0.15 : 0.35 + 0.65 * p.z); } });
+  // 1, top half: a hydrangea's dome (a mophead): a ball flattened underneath, packed with broad four-petal florets
+  // overlapping, lit on top, shaded under; a short stalk
+  inCell(1, 0, h / 2, (W, H) => { const cx = W / 2, cy = H * 0.48, R = W * 0.44;
+    g.strokeStyle = G(0.42); g.lineWidth = W * 0.06; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, cy); g.stroke();
+    g.fillStyle = enc(0.22, 0.1); g.beginPath(); g.ellipse(cx, cy, R * 0.92, R * 0.8, 0, 0, TAU); g.fill();
+    const pts = []; for (let k = 0; k < (low ? 70 : 230); k++) { const a = rand() * TAU, d = Math.sqrt(rand()), x = cx + Math.cos(a) * d * R, y = cy + Math.sin(a) * d * R * 0.82; pts.push({ x, y, d, up: -Math.sin(a) * d }); }
+    pts.sort((p, q) => q.d - p.d);
+    for (const p of pts) four(p.x, p.y, W * (low ? 0.14 : 0.105) * (1 - 0.25 * p.d), (0.4 + 0.3 * (1 - p.d) + 0.18 * p.up) * (0.9 + rand() * 0.15), clamp01(0.45 + 0.4 * p.up + 0.3 * (1 - p.d))); });
+  // 1, bottom half: a rhododendron's truss: a round head of big open trumpets, each with a darker throat, facing out every
+  // way, on a short stalk out of a ruff of long leaves
+  inCell(1, h / 2, h, (W, H) => { const cx = W / 2, cy = H * 0.42, R = W * 0.4;
+    for (const sd of [-1, 1]) for (let k = 0; k < 2; k++) { const a = Math.PI / 2 + sd * (0.9 + k * 0.45); g.fillStyle = G(0.32 + 0.1 * k); g.save(); g.translate(cx, H * 0.78); g.rotate(-a + Math.PI); g.beginPath(); g.ellipse(W * 0.24, 0, W * 0.24, W * 0.07, 0, 0, TAU); g.fill(); g.restore(); }
+    g.strokeStyle = G(0.4); g.lineWidth = W * 0.06; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, cy); g.stroke();
+    const list = []; for (let k = 0; k < (low ? 14 : 24); k++) { const a = rand() * TAU, d = Math.sqrt(rand()) * R * 0.82; list.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * 0.85, d: d / R, a }); }
+    list.sort((p, q) => q.d - p.d);
+    for (const p of list) { const r = W * 0.15 * (1 - 0.2 * p.d); flowerTop(g, rand, p.x, p.y, r, { n: 5, wide: 1.25, lum: (0.5 + 0.3 * (1 - p.d)) * (0.9 + rand() * 0.2), mid: 0.3, dots: 0, squash: 0.75 + 0.25 * (1 - p.d) });
+      g.fillStyle = enc(0.42, 0.25, 0, 0.5); g.beginPath(); g.arc(p.x, p.y, r * 0.12, 0, TAU); g.fill(); } });
+  // 2: a heather spike: a thin leafy shoot (tiny scale leaves along it), crowded from a little above its foot to near its
+  // tip with tiny nodding bells on all sides, the top ones still buds
+  inCell(2, 0, h, (W, H) => { const cx = W / 2;
+    g.strokeStyle = G(0.38); g.lineWidth = W * 0.05; g.beginPath(); g.moveTo(cx, H); g.lineTo(cx, H * 0.04); g.stroke();
+    for (let y = H * 0.98; y > H * 0.04; y -= H * 0.02) for (const sd of [-1, 1]) { g.strokeStyle = G(0.3 + rand() * 0.2); g.lineWidth = W * 0.035; g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + sd * W * 0.08, y - H * 0.025); g.stroke(); }
+    const list = []; for (let k = 0; k < (low ? 30 : 70); k++) { const t = rand(), y = H * (0.82 - 0.74 * t), u = rand() * 2 - 1; list.push({ y, u, t, z: rand() }); }
+    list.sort((p, q) => p.z - q.z);
+    for (const b of list) { const x = cx + b.u * W * 0.3 * (1 - 0.4 * b.t), r = W * (low ? 0.13 : 0.1) * (1 - 0.35 * b.t), lum = (0.36 + 0.45 * b.z) * (1 - 0.2 * Math.abs(b.u));
+      g.fillStyle = enc(lum, b.t > 0.85 ? 0.2 : 0.35 + 0.6 * b.z); g.beginPath(); g.ellipse(x, b.y, r * 0.75, r, b.u * 0.4, 0, TAU); g.fill();
+      g.fillStyle = enc(lum * 0.6, 0.2); g.beginPath(); g.ellipse(x, b.y + r * 0.75, r * 0.42, r * 0.22, 0, 0, TAU); g.fill(); } });
+}
 // HEADS2 in cells.js
 function heads2Paint(g, rand, w, h, low) {
   const k = h / 192, cw = 64 * k; g.lineCap = 'round';
@@ -1801,6 +1845,9 @@ const PAINTERS = {
   // (FLORA BROADLEAF 2)
   gum: gumPaint, peel: peelPaint, fig: figPaint, aerialRoots: aerialRootsPaint, redbudBloom: redbudBloomPaint, dogwoodBloom: dogwoodBloomPaint, panicle: paniclePaint, jacaranda: jacarandaPaint, pods: podsPaint,
   redbud: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'heart', leaf: 0.11, aspect: 0.92, count: 120, blobs: 6, spread: 0.25, blobR: 0.15, yellowBias: 0.38, stalk: 0.5, rim: low ? null : [0.3, 1.35], low }),
+  holly: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'holly', leaf: 0.21, aspect: 0.6, count: 90, blobs: 6, spread: 0.24, blobR: 0.16, yellowBias: 0.22, stalk: 0.08, gloss: 0.9, low }),          // (FLORA SHRUBS)
+  box: (g, r, w, h, low) => broadClump(g, r, w, h, { shape: 'oval', leaf: 0.06, aspect: 0.68, count: 900, blobs: 8, spread: 0.28, blobR: 0.2, yellowBias: 0.3, twigs: false, gloss: 0.35, low }),
+  heads3: heads3Paint,
   spikes: spikesPaint,
   fanLeaf: fanLeafPaint, bananaLeaf: (g, r, w, h, low) => bananaLeafPaint(g, r, w, h, low, false), bananaTorn: (g, r, w, h, low) => bananaLeafPaint(g, r, w, h, low, true), bamboo: bambooPaint, tumble: tumblePaint, banana: bananaPaint,          // (FLORA PALMS)
   blossom: (g, r, w, h, low) => blossomPaint(g, r, w, h, low, { n: 12, apart: 1.32, reach: 0.4, back: 0.44 }),          // (FLORA 6: fewer flowers, each apart and open, the back ones less grey: blossom, not cotton)

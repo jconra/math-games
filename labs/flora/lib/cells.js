@@ -118,9 +118,15 @@ export const CELLS = {
   panicle:   { w: 256, h: 256, anchor: 'c', what: 'Jacaranda in flower: loose cone-shaped clusters of small trumpet flowers on thin stalks, the sky between (blossom, in the flower\'s colours)' },
   jacaranda: { w: 512, h: 512, anchor: 'c', what: 'Jacaranda: fern-like leaves twice divided into many tiny leaflets, from the side, spreading from thin twigs, airy' },
   pods:      { w: 128, h: 128, anchor: 'c', what: 'A bunch of flat seed pods hanging from one point (a redbud\'s, as fruit: `flowers.fruit.cell`)' },
+  // (FLORA SHRUBS: the shrubs from the Plant list share the library's pictures where they can, tinted; only these two are new, small, at the end again)
+  holly:     { w: 256, h: 256, anchor: 'c', what: 'Holly: glossy oval leaves with wavy edges set with sharp spines, crowded in a clump' },
+  box:       { w: 256, h: 256, anchor: 'c', what: 'Boxwood: a tight carpet of tiny round glossy leaves, no sky between (a clipped surface)' },
+  heads3:    { w: 384, h: 256, anchor: 'b', what: 'More whole heads from the side, for crossed cards: a lilac\'s cone of tiny four-petal florets; a hydrangea\'s dome of four-petal florets (top) over a rhododendron\'s round truss of trumpets (bottom); a heather\'s spike of tiny bells up a leafy shoot' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)
+// where each head sits in the `heads3` cell (FLORA SHRUBS), as HEADS2's
+export const HEADS3 = { thyrse: [0, 1 / 3, 0, 1], mophead: [1 / 3, 2 / 3, 0, 0.5], truss: [1 / 3, 2 / 3, 0.5, 1], heathSpike: [2 / 3, 1, 0, 1] };
 export const HEADS2 = { cattail: [0, 64 / 512, 0, 1], clock: [64 / 512, 224 / 512, 16 / 192, 176 / 192], columbineTop: [224 / 512, 384 / 512, 16 / 192, 176 / 192], raceme: [384 / 512, 1, 0, 1] };
 // the columns of the `sprouts` cell, left to right (a leaf's `sub` picks one)
 export const SPROUT_SHAPES = ['oak', 'oval', 'delta', 'round', 'tooth', 'narrow'];          // (narrow: a willow's, WILLOW)

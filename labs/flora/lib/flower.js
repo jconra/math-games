@@ -32,7 +32,7 @@
 //            the head hangs over), flat }
 // Every petal bends along its length (its profile) and the broad ones are cupped across; a head has a bud, an open and a
 // faded form (stage 0..2), and behind it sepals or bracts, so its back reads as a flower too.
-import { HEADS2 } from './cells.js?v=28';
+import { HEADS2, HEADS3 } from './cells.js?v=29';
 const TAU = Math.PI * 2, GOLD = 2.399963;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -48,7 +48,8 @@ const PIC2 = { ruffle: [0, 0], spoon: [1, 0], lip: [2, 0], cupTop: [3, 0], roseT
 const picRect = (uv, name) => { const two = PIC2[name], rect = two ? uv.petals2 : uv.petals, [i, j] = two || PIC[name] || PIC.round, nx = two ? 4 : 3, w = (rect[2] - rect[0]) / nx, h = (rect[3] - rect[1]) / 2, m = 0.05; return [rect[0] + (i + m) * w, rect[1] + (j + m) * h, rect[0] + (i + 1 - m) * w, rect[1] + (j + 1 - m) * h]; };
 // whole heads from the side, seven columns to the 'heads' cell: [column, top, bottom] (shares of the cell's height)
 const HEADS = { thistle: [0, 0, 1], lupine: [1, 0, 1], brush: [2, 0, 1], bells: [3, 0, 1], umbel: [4, 0, 0.5], bell: [4, 0.5, 1], ball: [5, 0, 0.5], tuft: [6, 0, 0.5], bulb: [6, 0.5, 1] };
-const headRect = (uv, name) => { if (HEADS2[name]) { const [a, b, c, e] = HEADS2[name], r = uv.heads2; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA NEW 1: the second sheet of heads, `heads2`)
+const headRect = (uv, name) => { if (HEADS3[name]) { const [a, b, c, e] = HEADS3[name], r = uv.heads3; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA SHRUBS: the third sheet, `heads3`)
+  if (HEADS2[name]) { const [a, b, c, e] = HEADS2[name], r = uv.heads2; return [lerp(r[0], r[2], a + 0.01), lerp(r[1], r[3], c + 0.006), lerp(r[0], r[2], b - 0.01), lerp(r[1], r[3], e - 0.006)]; }          // (FLORA NEW 1: the second sheet of heads, `heads2`)
   const [i, t0, t1] = HEADS[name] || HEADS.ball, r = uv.heads, w = (r[2] - r[0]) / 7; return [r[0] + (i + 0.02) * w, lerp(r[1], r[3], t0 + 0.012), r[0] + (i + 0.98) * w, lerp(r[1], r[3], t1 - 0.012)]; };
 export const FLOWER_CELLS = ['petals', 'petals2', 'heads', 'head', 'bloom', 'blossom', 'corymb', 'heads2'];
 // A head is MODELLED (petal by petal) only when it is big on its plant and the detail is high (the Gaming tier, close);
@@ -77,7 +78,7 @@ const GROUPS = {
   bract: { len: null, wide: 0.62, n: null, spread: 0.25 },
   filaments: { n: 0, len: 0.55, width: 0.035, anther: 0.07, spread: 0.55, lean: 0.5 },
   pistil: { len: 0, width: 0.05, stigma: 0.12, lobes: 3 },
-  fade: { brown: 0.85, shrink: 0.8, drop: 2 },
+  fade: { brown: 0.85, shrink: 0.8, drop: 2, cards: false },
   bud: { width: 1, len: 1, green: 1, sides: null },
   jitter: { len: [0.92, 1.06], prof: 0.07, turn: 0.12 },
   glow: { petals: 0, centre: 0, fruit: 0, green: 0 },
@@ -88,7 +89,7 @@ const GROUPS = {
 // the setting changes the flower's shape or colour.
 const PICS = ['ray', 'round', 'notch', 'point', 'ruffle', 'spoon', 'lip', 'tepal', 'inner'];
 const TOPS = ['bloom', 'head', 'cupTop', 'roseTop', 'pompomTop', 'columbineTop'];
-const HEADPICS = ['thistle', 'lupine', 'brush', 'bells', 'umbel', 'bell', 'ball', 'tuft', 'raceme', 'cattail', 'clock'];
+const HEADPICS = ['thistle', 'lupine', 'brush', 'bells', 'umbel', 'bell', 'ball', 'tuft', 'raceme', 'cattail', 'clock', 'thyrse', 'mophead', 'truss', 'heathSpike'];
 const G = { quality: 'gaming' }, N = { quality: 'normal' };
 export const FLOWER_SETTINGS = [
   // the head's shape and size
@@ -171,6 +172,7 @@ export const FLOWER_SETTINGS = [
   ['fade.brown', 0.85, 'n', 0, 1, 'How brown the petals go as they fade.', ['daisy', 0.2, { quality: 'potato', bloom: 1.3 }]],
   ['fade.shrink', 0.8, 'n', 0.2, 1, 'How small a fading head shrinks to.', ['daisy', 0.4, { quality: 'gaming', bloom: 1.5 }]],
   ['fade.drop', 2, 'n', 0, 6, 'How fast the petals fall as it fades.', ['daisy', 5, { quality: 'gaming', bloom: 1.3 }]],
+  ['fade.cards', false, 'b', null, null, 'A head drawn as cards shrinks as it fades too (a lilac\'s spent cones wither; a hydrangea\'s papery heads stay their size).', ['hydrangea', true, { quality: 'normal', bloom: 1.9 }]],
   ['seed', null, 'x', null, null, 'What the flower leaves when it is over, { kind: disc | clock | hip | capsule | dry | pods | fluff, a, b (its colours), r, len, nod, w, h } (else from its shape).', ['wildRose', { kind: 'capsule', a: '#203040', b: '#406080', r: 0.3, len: 0.8 }, { quality: 'gaming', bloom: 1.9 }]],
   // its shading
   ['shade.heart', 0.42, 'n', 0, 1, 'The light at a petal\'s foot, deep in the head (1 at its tip).', ['daisy', 1, G]],
@@ -200,7 +202,7 @@ export const FLOWER_SETTINGS = [
   ['carry.open', [0.35, -0.75], 'x', null, null, 'How far ahead in the season a spike\'s bottom head is, and behind its top one.', ['bluebell', [0, 0], G]],
   // heads drawn as crossed cards of a whole-head picture (small and busy heads)
   ['card', null, 'x', null, null, 'Draw the head as crossed cards of a picture of the whole head from the side, at every tier: { pic, n, w, h, foot, top, bulb, greenBud }.', ['daisy', { pic: 'ball', n: 3, w: 1, h: 1 }, G]],
-  ['card.pic', null, 'p', HEADPICS, null, 'The whole-head picture: thistle, lupine, brush, bells, umbel, bell, ball, tuft, raceme, cattail, clock.', ['lupine', 'brush', G]],
+  ['card.pic', null, 'p', HEADPICS, null, 'The whole-head picture: thistle, lupine, brush, bells, umbel, bell, ball, tuft, raceme, cattail, clock, thyrse (a lilac\'s cone), mophead (a hydrangea\'s dome), truss (a rhododendron\'s), heathSpike (heather).', ['lupine', 'brush', G]],
   ['card.n', 3, 'i', 1, 6, 'Number of cards crossed through the head.', ['lupine', 6, G]],
   ['card.w', 1, 'n', 0.1, 6, 'The cards\' width, in head sizes.', ['lupine', 2, G]],
   ['card.h', 1, 'n', 0.1, 15, 'The cards\' height, in head sizes.', ['lupine', 5, G]],
@@ -380,7 +382,7 @@ function headParts(geo, T, f, h, d, uv) {
   d = Math.min(1, d * (0.78 + 0.44 * ((h.key % 97) / 97)));          // (each head a little ahead of or behind the others, so a plant's flowers do not all change form at one step of the dial)
   const R = rnd(h.key), st = f.always ? 1 : h.stage ?? 1, C = f.colours, phase = R(), sd = seedOf(f), ripe = ripening(st), op = opening(st);          // (always: a head that stays open all season, as a trap: FLORA MAKER)
   let D = headDir(f, h);
-  const size = h.size * (f.card ? 1 : lerp(1, f.fade.shrink, smooth(clamp((st - 1.3) / 0.4, 0, 1)))), rad = size / 2;          // (a fading head shrinks as its petals fall)
+  const size = h.size * (f.card && !f.fade.cards ? 1 : lerp(1, f.fade.shrink, smooth(clamp((st - 1.3) / 0.4, 0, 1)))), rad = size / 2;          // (a fading head shrinks as its petals fall; a head drawn as cards too when its `fade.cards` says so: a lilac's spent cones wither, a hydrangea's stay: FLORA SHRUBS)
   let S = side(D), U = cross(D, S);
   if (f.fixed) { const up = mad([0, 1, 0], D, -D[1]); if (Math.hypot(...up) > 0.05) { U = norm(up); S = cross(U, D); } }          // (a flower with a top and a bottom, as a violet: its own "up" is the world's)
   const fade = clamp((st - 1.1) / 0.5, 0, 1), brown = C.faded, tip = mixHex(C.tip, brown, fade * f.fade.brown), base = mixHex(C.base, brown, fade * f.fade.brown),          // (fading: browner by the fading stage, not only at the end: FLORA GROW)
@@ -407,7 +409,7 @@ function headParts(geo, T, f, h, d, uv) {
     if (ripe > 0.5) partOf(geo, f, PART.fruit);          // (a head gone to seed is fruit, for a tint and a glow)
     crossed(geo, foot, D, S, U, wide, tall, headRect(uv, k.pic), sideCols, phase, n, phase * 3.1, false);
     if (k.top && d >= 0.1 && budK < 0.7) {          // a flat-topped head: its plate of packed florets across the top, a low dome
-      const r = wide * (k.top.w ?? 1.0) * 0.5 * lerp(1, 0.5, budK), c = mad(foot, D, tall * (k.top.at ?? 0.82)), rect = uv[k.top.pic || 'corymb'], cu = (rect[0] + rect[2]) / 2, cv = (rect[1] + rect[3]) / 2, ru = (rect[2] - rect[0]) / 2, rv = (rect[3] - rect[1]) / 2, tc = cols(rp(mixHex(base, G, gb * 0.6)), rp(mixHex(tip, G, gb * 0.5)), C.centre2), m = d < 0.4 ? 4 : 6, ring = [];
+      const r = wide * (k.top.w ?? 1.0) * 0.5 * lerp(1, 0.5, budK), c = mad(foot, D, tall * (k.top.at ?? 0.82)), rect = HEADS3[k.top.pic] ? headRect(uv, k.top.pic) : uv[k.top.pic || 'corymb'], cu = (rect[0] + rect[2]) / 2, cv = (rect[1] + rect[3]) / 2, ru = (rect[2] - rect[0]) / 2, rv = (rect[3] - rect[1]) / 2, tc = cols(rp(mixHex(base, G, gb * 0.6)), rp(mixHex(tip, G, gb * 0.5)), C.centre2), m = d < 0.4 ? 4 : 6, ring = [];
       const top = geo.vert(mad(c, D, r * (k.top.dome ?? 0.22)), D, cu, cv, tc[0], tc[1], tc[2], 1, 1, 0, 0.1, phase, 0, 4);
       for (let i = 0; i < m; i++) { const a = i / m * TAU + phase, o = add(mul(S, Math.cos(a)), mul(U, Math.sin(a))); ring.push(geo.vert(mad(c, o, r * 1.12), norm(add(D, mul(o, 0.6))), cu + Math.cos(a) * ru * 0.98, cv + Math.sin(a) * rv * 0.98, tc[0], tc[1], tc[2], 0.9, 1, 0, 0.15, phase, 0, 4)); }
       for (let i = 0; i < m; i++) geo.tri(top, ring[i], ring[(i + 1) % m]);
@@ -648,4 +650,19 @@ export const FLOWERS = {
   dogwood: { label: 'Flowering dogwood', shape: 'cup', size: 0.09, petals: 4, petal: 'notch', centre: { kind: 'stamens', size: 0.22 }, colours: { tip: '#f6f4ec', base: '#dcdcc4', streak: '#c8c8a8', centre: '#7a8a2a', centre2: '#a8b048', back: '#6a8a3a' }, carry: { how: 'single', nod: 0 } },
   dogwoodPink: { label: 'Pink dogwood', shape: 'cup', size: 0.09, petals: 4, petal: 'notch', centre: { kind: 'stamens', size: 0.22 }, colours: { tip: '#ec9ab8', base: '#c85a86', streak: '#b04a74', centre: '#7a8a2a', centre2: '#a8b048', back: '#6a8a3a' }, carry: { how: 'single', nod: 0 } },
   jacaranda: { label: 'Jacaranda', shape: 'trumpet', size: 0.04, deep: 1.3, petals: 5, centre: { kind: 'none' }, colours: { tip: '#a898ea', base: '#7c68cc', streak: '#6a56b4', centre2: '#5a4a3a', back: '#5a6a3a' }, carry: { how: 'cluster', n: 12 } },
+  // (FLORA SHRUBS) the shrubs' flowers. Heads big enough to read one by one are crossed cards of a whole head from the side
+  // (the `heads` sheet's pictures, tinted): a lilac's upright cone of tiny florets, a lavender's slim spike, a hydrangea's
+  // and a rhododendron's round head; the rest are drawn by the cardful (each recipe names its blossom picture)
+  lilac: { label: 'Lilac', shape: 'cup', size: 0.24, fade: { brown: 0.85, shrink: 0.12, drop: 5, cards: true }, card: { pic: 'thyrse', n: 2, w: 1.15, h: 1.6, foot: 0.05 }, colours: { tip: '#c4aae0', base: '#9a76c4', centre2: '#9a76c4', back: '#4c6a30', faded: '#7a6248' }, carry: { how: 'single', nod: 0.12 } },
+  lilacWhite: { label: 'White lilac', shape: 'cup', size: 0.24, fade: { brown: 0.85, shrink: 0.12, drop: 5, cards: true }, card: { pic: 'thyrse', n: 2, w: 1.15, h: 1.6, foot: 0.05 }, colours: { tip: '#f4f2ea', base: '#d8d8c4', back: '#5a7a3a', faded: '#8a7a5a' }, carry: { how: 'single', nod: 0.12 } },
+  hydrangea: { label: 'Hydrangea', shape: 'cup', size: 0.28, card: { pic: 'mophead', n: 3, w: 1, h: 0.9, foot: 0.08, top: { pic: 'mophead', w: 0.9, at: 0.45, dome: 0.45 } }, fade: { brown: 0.9, shrink: 0.95, drop: 9 }, colours: { tip: '#9eaae6', base: '#7a6cc0', centre2: '#7a6cc0', back: '#5a7a3a', faded: '#b49c78' }, carry: { how: 'single', nod: 0.15 } },          // (fading to papery tan and staying on the bush, as the real heads do)
+  hydrangeaPink: { label: 'Hydrangea (pink)', shape: 'cup', size: 0.28, card: { pic: 'mophead', n: 3, w: 1, h: 0.9, foot: 0.08, top: { pic: 'mophead', w: 0.9, at: 0.45, dome: 0.45 } }, fade: { brown: 0.9, shrink: 0.95, drop: 9 }, colours: { tip: '#ec9ec4', base: '#c8648e', centre2: '#c8648e', back: '#5a7a3a', faded: '#b49c78' }, carry: { how: 'single', nod: 0.15 } },
+  rhododendron: { label: 'Rhododendron', shape: 'cup', size: 0.22, fade: { brown: 0.85, shrink: 0.12, drop: 5, cards: true }, card: { pic: 'truss', n: 3, w: 1.1, h: 0.95, foot: 0.12, top: { pic: 'truss', w: 1.0, at: 0.5, dome: 0.6 } }, colours: { tip: '#e0609e', base: '#a8306e', centre2: '#a8306e', back: '#4a6a30', faded: '#6a4a3a' }, carry: { how: 'single', nod: 0.05 } },
+  lavender: { label: 'Lavender', shape: 'cup', size: 0.02, card: { pic: 'lupine', n: 2, w: 0.75, h: 4.4, foot: 0.02 }, colours: { tip: '#8a6ac8', base: '#5e4aa0', back: '#6a7a5a', faded: '#7a6a5a' }, carry: { how: 'single', nod: 0.04 } },
+  heather: { label: 'Heather', shape: 'bell', size: 0.02, card: { pic: 'heathSpike', n: 2, w: 1.0, h: 4.0, foot: 0.02 }, colours: { tip: '#d896c8', base: '#b072a6', streak: '#9a6090', centre2: '#8a5a7a', back: '#4a5a32', faded: '#7a4a3a' }, carry: { how: 'single', nod: 0.08 } },
+  gorse: { label: 'Gorse', shape: 'cup', size: 0.018, petals: 5, petal: 'round', centre: { kind: 'none' }, colours: { tip: '#f6d424', base: '#e0aa10', streak: '#c88a08', centre2: '#3a3a1e', back: '#4a5a2a' }, carry: { how: 'cluster', n: 6 } },
+  holly: { label: 'Holly', shape: 'cup', size: 0.007, petals: 4, petal: 'round', centre: { kind: 'none' }, colours: { tip: '#f4f2e8', base: '#dcdcc8', streak: '#c8c8b0', centre2: '#5a6a3a', back: '#3a5a2a' }, carry: { how: 'cluster', n: 6 } },
+  blueberry: { label: 'Blueberry', shape: 'bell', size: 0.009, deep: 1.3, petals: 5, colours: { tip: '#f6f2ea', base: '#e8d8d0', streak: '#d0b0b0', centre2: '#c8d0a0', back: '#5a7a40' }, carry: { how: 'cluster', n: 8 } },
+  elderberry: { label: 'Elderberry', shape: 'ring', size: 0.006, petals: 5, colours: { tip: '#f4f0dc', base: '#e2dcbc', centre: '#d8c880', centre2: '#e8dca0', back: '#5a7a3a' }, carry: { how: 'cluster', n: 40 } },
+  manzanita: { label: 'Manzanita', shape: 'bell', size: 0.007, deep: 1.2, petals: 5, colours: { tip: '#f6dcdc', base: '#e4a8b4', streak: '#c87a8a', centre2: '#8a4a4a', back: '#6a4a3a' }, carry: { how: 'cluster', n: 8 } },
 };
