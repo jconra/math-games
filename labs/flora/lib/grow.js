@@ -454,7 +454,8 @@ function growAxes(recipe, seed, g) {
         if (SUP && rule.dodge && P) { const fix = dodge(SUP, L, P, t); if (!fix) continue; L = fix.L; t = fix.t; }
         else if (SUP && rule.dodge && cutsSupport(SUP, L.pts, L.rad)) continue;          // (a runner from the vine's foot that would go into the support is left out)          // (dodge: a stem hanging from the vine, a raceme, a bunch, moved along its parent until it hangs clear of the support, or left out)
         if (rule.outline) { const rr = r0 * (0.4 + 0.6 * cg); L.rad = L.rad.map((_, i) => rr * profileAt(rule.outline, i / (L.rad.length - 1))); }
-        if (rule.ground) for (let i = 0; i < L.pts.length; i++) L.pts[i][1] = Math.max(L.pts[i][1], L.rad[i] ?? 0);          // (FLORA GROUND: a runner on the ground wanders over it, never into it)          // (FLORA DESERT: a stem's own outline from foot to tip, as shares of r0: a pad's oval)
+        if (rule.ground) for (let i = 0; i < L.pts.length; i++) L.pts[i][1] = Math.max(L.pts[i][1], L.rad[i] ?? 0);
+        else if (SUP) for (let i = 1; i < L.pts.length; i++) L.pts[i][1] = Math.max(L.pts[i][1], L.rad[i] ?? 0);          // (FLORA VINES: no vine's stem goes under the ground; one that droops to it lies along it)          // (FLORA GROUND: a runner on the ground wanders over it, never into it)          // (FLORA DESERT: a stem's own outline from foot to tip, as shares of r0: a pad's oval)
         const ax = { ...L, span: length, lenK: lerp(rule.youngLen ?? 1, 1, g), level, tag: rule.tag, rule, id: (hash(ri, P ? P.id : 0, k) & 0x3fffffff) + 1, order, cg, parent: P, t, f, az, phase: hangPhase(rule, P, R(), R), R };     // (its id comes from where it grows, so it is the same limb at every growth)
         if (rule.flat) ax.wide = wideOf(P, dir, az, rule, R);          // (FLORA DESERT: a flat stem's broad way, drawn from its own stream last, so nothing else of the plant changes)
         all.push(ax); out.push(ax);
@@ -760,7 +761,7 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
           // hangs down along it, turned up to `fan` radians either way, its face looking out of the support: ivy's shingles
           // on a wall, round a trunk; on a flat top, it lies looking up)
           if (rule.face === 'out' && recipe.support && !recipe.support.hanging) {
-            const h = supNearest(recipe.support, pointOn(A, t)), n = h.n, dn = sub([0, -1, 0], mul(n, -n[1])), dl = len(dn), down = dl > 0.2 ? mul(dn, 1 / dl) : norm(sub(d, mul(n, dot(d, n)))), sd = cross(n, down), spin = R.range(-1, 1) * (rule.fan ?? 0.9) + (rule.tilt ?? 0);
+            const h = supNearest(recipe.support, pointOn(A, t)), n = recipe.support.kind === 'heap' ? norm(add(h.n, [0, 4, 0])) : h.n, dn =          /* (on a heap, the leaves lie looking up more than out, so none stands down into the ground at its edge) */ sub([0, -1, 0], mul(n, -n[1])), dl = len(dn), down = dl > 0.2 ? mul(dn, 1 / dl) : norm(sub(d, mul(n, dot(d, n)))), sd = cross(n, down), spin = R.range(-1, 1) * (rule.fan ?? 0.9) + (rule.tilt ?? 0);
             const along = add(mul(down, Math.cos(spin)), mul(sd, Math.sin(spin))); dir = norm(add(mul(n, Math.sin(el)), mul(along, Math.cos(el)))); N0 = n; out = n;
           }
           const size = rng(rule.size, R) * (rule.sizeRamp ? lerp(rule.sizeRamp[0], rule.sizeRamp[1], f) : 1) * (0.5 + 0.5 * A.cg) * (fan ? lerp(0.6, 1, mid) : 1);
@@ -1373,7 +1374,7 @@ function emitAll(geo, sk, d, uv) {
   const { recipe, ax, F, crown } = sk, leaf = recipe.leaf || {}, low = recipe.low;
   geo.youngWood = isWoody(recipe) && !recipe.trunkLate && sk.g < 1 ? 1 - smooth(0.04, 0.42, sk.g ?? 1) : 0;
   const frac = (v) => v - Math.floor(v), step = (x, key) => Math.floor(x + frac(key * 7.13 + 0.37));          // (rounded up for some and down for others, so the count moves in small steps)
-  const sidesFor = (A) => { const base = A.rule.sides ?? (A.level === 0 ? 10 : A.level === 1 ? 6 : A.rad[0] > 0.05 ? 4 : 3); if (A.rule.flat) return 2 * Math.max(2, Math.round(base * lerp(0.36, 1, d) / 2)); return A.level === 0 ?          // (a flat stem: an even number of sides, at least four, so its broad edges are always drawn: FLORA DESERT)
+  const sidesFor = (A) => { const base = A.rule.sides ?? (A.level === 0 ? 10 : A.level === 1 ? 6 : A.rad[0] > 0.05 ? 4 : 3); if (A.rule.flat) return 2 * Math.max(2, Math.round(base * lerp(0.36, 1, d) / 2)); return A.level === 0 && !A.rule.stagger ?          // (stagger: stems from the ground that lose their sides one by one, not all at once, a liana's ropes: FLORA VINES)          // (a flat stem: an even number of sides, at least four, so its broad edges are always drawn: FLORA DESERT)
     Math.max(Math.min(base, A.rule.minSides ?? 5), Math.round(base * lerp(0.36, 1, d))) : Math.max(Math.min(base, A.rule.minSides ?? 3), step(base * lerp(0.36, 1, d), A.phase)); };          // (minSides: a round stem stays round at the cheap tiers, a cholla's joints: FLORA DESERT)
   const inBlossom = recipe.flowers && !Array.isArray(recipe.flowers) && recipe.flowers.leaves != null;          // (a tree in blossom: its cloud thins without shrinking, so it has the same shape and the same green at every tier)
   const cardFloor = recipe.floor?.cards ?? (low ? 0.2 : 0.035), keepCards0 = lerp(cardFloor, 1, Math.pow(d, 1.5)), keepBlooms0 = F.blooms && F.blooms.length > 3 ? lerp(0.3, 1, smooth(0, 0.6, d)) : 2;
@@ -1533,7 +1534,7 @@ function emitAll(geo, sk, d, uv) {
   for (const f of F.fronds) { if (f.order >= keepFronds && F.fronds.length > 5) continue; emitFrond(geo, wideF > 1.01 ? { ...f, width: f.width * wideF } : f, lerp(0.25, 1, d), f.order < foldShare, uv, leaf, step); }
   const keepLeaves = lerp(recipe.floor?.leaves ?? 0.25, 1, smooth(0, 0.6, d)), lw = Math.min(1.35, Math.pow(keepLeaves, -0.22)), ll = Math.min(1.12, Math.pow(keepLeaves, -0.08));          // (the leaves kept grow, wider more than longer, so the plant keeps its green and its spread: FLORA LOD)
   const bendShare = smooth(0.3, 0.8, d);
-  let lsegs = null;
+  let lsegs = null; const supIn = recipe.support ? supInside(recipe.support) : null;
   for (const l of F.leaves) {
     if (l.pad) { if (!l.thin) emitLeaf(geo, l, false, uv, leaf); else if (l.order < keepLeaves) emitLeaf(geo, lw > 1.01 ? { ...l, p: mad(l.p, l.dir, -l.l * (lw - 1) / 2), w: l.w * lw, l: l.l * lw } : l, false, uv, leaf); continue; } if (l.order >= keepLeaves || fallen(recipe, l.phase)) continue;          // (`thin` pads, a duckweed's skin: fewer and bigger at the lower tiers, as leaves are: FLORA JUNGLE)
     let L = lw > 1.01 ? { ...l, w: l.w * lw, l: l.l * ll } : l;
@@ -1541,6 +1542,10 @@ function emitAll(geo, sk, d, uv) {
       if (!lsegs) lsegs = drawnSegs();          // (the wood as drawn, and the heads' own stalks and necks, drawn with them later)
       const sh = l.ax ? shiftAt(geo, l.ax, l.t) : null, D = sh ? { ...L, p: add(L.p, sh) } : { ...L };
       if (clearLeaf(D, lsegs, sh && l.ax ? add(pointOn(l.ax, l.t), sh) : null)) L = { ...D, p: sh ? sub(D.p, sh) : D.p };
+    }
+    if (supIn && !l.pad && l.ax && !geo.counting) {          // (FLORA VINES: a leaf grown bigger at a lower tier, or moved with its stem as drawn, that would now pass into the support is left out)
+      const at = (x) => { const q = moved(geo, x.p, x.ax, x.t); return q === x.p ? x : { ...x, p: q }; };
+      if (supIn(at(L))) continue;
     }
     emitLeaf(geo, L, frac(l.phase * 3.7) < bendShare, uv, leaf);
   }          // (a floating pad: every one at every tier, two triangles each, flat and round)
@@ -1726,6 +1731,7 @@ function growBlooms(recipe, seed, g, ax, F, crown, bloom) {
       }
     }
   });
+  if (recipe.support) F.blooms = F.blooms.filter((b) => { const D = headDir(b.fl, b), reach = b.size * (b.fl.card ? b.fl.card.h : 1); return b.p[1] + Math.min(0, D[1]) * reach > 0.01; });          // (FLORA VINES: a chain or a bunch that would hang into the ground, off a vine sprawled on it, is not grown)
   // (and no head's little stalk, nor any stem, through a neighbour head, of its own bunch or another's: a head still
   // crossed is stood further out along the way it faces, its own little stalk drawn out to it; FLORA JOINS)
   const stemSegs = []; for (const B of ax.all) if (B.rule.tube !== false) { const n = B.pts.length - 1; for (let i = 0; i < n; i++) stemSegs.push([B.pts[i], B.pts[i + 1], B]); for (let m = 1; m <= Math.max(n - 1, 6); m++) if (m !== n) for (let i = 0; i < m; i++) stemSegs.push([pointOn(B, i / m), pointOn(B, (i + 1) / m), B]); }          // (as grown, and as drawn in fewer pieces at the lower tiers)
@@ -1768,10 +1774,14 @@ export const LEAF_CLEAR = { turns: [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.15, 
 // (a leaf from the ground in a crowded rosette, a balsamroot's, that the stalks rising among its fellows pass through
 // wherever it turns: it is turned or shortened only a little, by `rosette`; if that does not clear it, it is left as it grew
 // (`behind`), and the stalk reads as standing behind it. Turning it right round or cutting it to a stub lost the rosette.)
-function leafHit(lf, segs) {
+function leafSide(lf) {
   const d = lf.dir; let S = sideOf(d); const N0 = norm(cross(S, d)); if (N0[1] < 0) S = mul(S, -1);
   const ct = Math.cos(lf.twist || 0), st = Math.sin(lf.twist || 0); S = add(mul(S, ct), mul(N0[1] < 0 ? mul(N0, -1) : N0, st));
   if (lf.N0) { const c = cross(d, lf.N0); S = len(c) > 1e-4 ? norm(c) : sideOf(d); let N = norm(cross(S, d)); if (dot(N, lf.N0) < 0) { N = mul(N, -1); S = mul(S, -1); } S = add(mul(S, ct), mul(N, st)); }          // (FLORA VINES: a leaf facing out of its support, as emitLeaf lays it)
+  return S;
+}
+function leafHit(lf, segs) {
+  const S = leafSide(lf);
   let first = 2;
   for (const n of [1, 2, 3, 4, 6]) {          // (the blade as drawn in one piece down it, or two, three, four or six: every tier's)
     const rows = []; for (let k = 0; k <= n; k++) { const t = k / n; rows.push(leafAt(lf, t)); }
@@ -1781,9 +1791,13 @@ function leafHit(lf, segs) {
 }
 // (FLORA VINES) no leaf of a vine passes into what it grows on: one that would is turned back off the surface, mirrored in
 // it; if it still would, out along the surface's way; if it still would, it is left out
+function supInside(SUP) {
+  const solid = { ...SUP, parts: [...SUP.parts.filter((P) => !P.ghost && !(P.r != null && P.r < 0.01)), { ground: true }] };          // (the ground too: no leaf goes under it)
+  return (lf) => { for (let i = 1; i <= 4; i++) if (supNearest(solid, leafAt(lf, i / 4)).d < -0.002) return true; const m = leafAt(lf, 0.5), S = leafSide(lf); for (const k of [-0.45, 0.45]) if (supNearest(solid, mad(m, S, lf.w * k)).d < -0.002) return true; return false; };
+}
 function clearSupport(F, SUP) {
-  const solid = { ...SUP, parts: SUP.parts.filter((P) => !P.ghost && !(P.r != null && P.r < 0.01)) };
-  const inside = (lf) => { for (let i = 1; i <= 4; i++) if (supNearest(solid, leafAt(lf, i / 4)).d < -0.002) return true; return false; };
+  const solid = { ...SUP, parts: [...SUP.parts.filter((P) => !P.ghost && !(P.r != null && P.r < 0.01)), { ground: true }] };          // (the ground too: no leaf goes under it)
+  const inside = (lf) => { for (let i = 1; i <= 4; i++) if (supNearest(solid, leafAt(lf, i / 4)).d < -0.002) return true; const m = leafAt(lf, 0.5), S = leafSide(lf); for (const k of [-0.45, 0.45]) if (supNearest(solid, mad(m, S, lf.w * k)).d < -0.002) return true; return false; };          // (down its middle and out to its two sides)
   F.leaves = F.leaves.filter((lf) => {
     if (lf.pad || !inside(lf)) return true;
     const n = supNearest(solid, leafAt(lf, 0.5)).n, d = lf.dir; lf.dir = norm(sub(d, mul(n, 2 * dot(d, n)))); if (!inside(lf)) return true;
@@ -2132,8 +2146,8 @@ export function joinCheck(recipe, opts = {}) {
       for (let i = 0; i < w.pts.length; i++) for (const p of i + 1 < w.pts.length ? [w.pts[i], lerp3(w.pts[i], w.pts[i + 1], 0.5)] : [w.pts[i]]) {
         if (i === 0 && w.A.parent && w.A.parent.pts) continue;          // (a side shoot's foot is on its parent stem, as the joins above check)
         const r = w.rad[Math.min(i, w.rad.length - 1)], h = supNearest(solid, p);
-        if (h.d * S < -(0.5 * r * S + JOIN_TOL.abs)) support.push({ what: 'cuts', tag: w.A.tag, mm: +(-h.d * S * 1000).toFixed(1) });
-        if (lies) { const off = (supNearest(SUP, p).d - r) * S; if (off > JOIN_TOL.abs + JOIN_TOL.rel * r * S) support.push({ what: 'floats', tag: w.A.tag, mm: +(off * 1000).toFixed(1) }); }
+        if (h.d * S < -(0.5 * r * S + JOIN_TOL.abs)) support.push({ what: 'cuts', tag: w.A.tag, mm: +(-h.d * S * 1000).toFixed(1), at: p.map((v) => +(v * S).toFixed(2)), i, of: w.pts.length });
+        if (lies) { const off = (supNearest(SUP, p).d - r) * S; if (off > JOIN_TOL.abs + JOIN_TOL.rel * r * S) support.push({ what: 'floats', tag: w.A.tag, mm: +(off * 1000).toFixed(1), at: p.map((v) => +(v * S).toFixed(2)), i, of: w.pts.length }); }
       }
     }
     for (const J of geo.joins) {

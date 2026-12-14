@@ -12,16 +12,16 @@ import { HEAP } from './support.js?v=37';
 const NOBEND = { bend: 0 };
 // the parts every vine has, whatever it grows on
 const base = (o) => ({ family: 'Vines and climbers', seedling: 1, vary: 0, noSeedLeaves: true, youngLeaves: 1, ...o });
-const finish = (r) => { const v = { ...r.vine, full: r.vine.grow, grow: (S, tier) => (tier ? lowForm(r.vine.grow(S), tier) : r.vine.grow(S)) }, q = { ...r, vine: v }; return { ...q, ...v.grow(HEAP), support: HEAP, on: 'heap', lowForms: lowForms(q, HEAP) }; };
+const finish = (r) => { const v = { ...r.vine, full: r.vine.grow, grow: (S, tier) => (tier ? lowForm(r.vine.grow(S), tier) : r.vine.grow(S)) }, q = { ...r, vine: v }; return { ...q, ...v.grow(HEAP), height: r.vine.heapH ?? 0.6, support: HEAP, on: 'heap', lowForms: lowForms(q, HEAP) }; };          // (the plant as listed is its heap on the ground, so its height is the heap's)
 // THE CHEAP TIERS: far off a vine is its stems and its biggest shoots, fewer and in fewer pieces, with fewer leaves drawn
 // bigger, so it keeps its green and its flowers (Potato); further, its main stems with a few big leaves (Map). The same
 // plant: the same stems where it has them, from the same seed.
 const scaleN = (n, f) => (Array.isArray(n) ? n.map((v) => Math.max(1, Math.round(v * f))) : Math.max(1, Math.round(n * f)));
 export function lowForm(form, tier) {
   const map = tier === 'map', o = (form.low || {})[tier] || {}, top = map ? form.mapTop ?? 1 : 2, keepN = o.keepN ?? (map ? 0.45 : 0.65), leafN = o.leafN ?? (map ? 0.16 : 0.32), leafS = o.leafS ?? (map ? 2.0 : 1.4);          // (low: a vine's own shares, by tier)
-  const carries = new Set(form.flowers ? [].concat(form.flowers.on || []) : []), axes = form.axes.filter((a) => (a.level ?? (a.on ? 1 : 0)) <= top || ((a.tube === false || carries.has(a.tag)) && !map));          // (what carries the flowers or the fruit stays at Potato)
+  const carries = new Set(form.flowers ? [].concat(form.flowers.on || []) : []), axes = form.axes.filter((a) => !(map && a.noMap)).filter((a) => (a.level ?? (a.on ? 1 : 0)) <= top || ((a.tube === false || carries.has(a.tag)) && !map));          // (what carries the flowers or the fruit stays at Potato)
   const tags = new Set(axes.map((a) => a.tag)), on = (o) => [].concat(o).every((t) => tags.has(t));
-  const out = axes.filter((a) => !a.on || on(a.on)).map((a) => { const lv = a.level ?? (a.on ? 1 : 0); return { ...a, n: lv === 0 ? a.n : scaleN(a.n ?? 1, keepN), segs: Math.max(2, Math.round((a.segs ?? 8) * (a.allSegs ? 0.75 : 0.6))), sides: 3, minSides: 3 }; });
+  const out = axes.filter((a) => !a.on || on(a.on)).map((a) => { const lv = a.level ?? (a.on ? 1 : 0); return { ...a, n: lv === 0 ? (map && (a.n ?? 1) !== 1 ? scaleN(a.n, o.stemN ?? 0.6) : o.stemN && (a.n ?? 1) !== 1 ? scaleN(a.n, o.stemN) : a.n) : scaleN(a.n ?? 1, keepN), segs: Math.max(map ? 2 : a.lowSegs ?? 2, Math.round((a.segs ?? 8) * (map ? (a.twine ? 0.12 : a.allSegs ? 0.35 : 0.3) : a.allSegs ? 0.75 : 0.6))), sides: 3, minSides: 3, ...(a.lowSegs && !map ? { allSegs: true } : {}), ...(map && a.twine ? { twine: { ...a.twine, turns: 0 } } : {}), ...(map ? { flare: 1 } : {}) }; });          // (Map: fewer stems in fewer pieces, and a twining stem runs straight beside what it twined round, so no short piece cuts through it)
   const kept = new Set(out.map((a) => a.tag));
   const foliage = (form.foliage || []).filter((f) => !f.on || [].concat(f.on).every((t) => kept.has(t))).map((f) => ({ ...f, n: scaleN(f.n ?? 1, leafN), size: Array.isArray(f.size) ? f.size.map((v) => v * leafS) : (f.size ?? 0.1) * leafS }));
   const fl = form.flowers && [].concat(form.flowers.on || []).some((t) => kept.has(t)) ? { ...form.flowers, on: [].concat(form.flowers.on).filter((t) => kept.has(t)) } : null;
@@ -37,9 +37,9 @@ function ivy(ivyParts) {
   const colours = { wood: { bark: 'fibre', a: '#4a3a26', b: '#76643e' }, leaf: { a: '#24442a', b: '#56824a', c: '#6a5a3a', mute: 0 } }, tip = { a: '#34603a', b: '#72a05c', c: '#6a5a3a', mute: 0 };
   return finish(base({ id: 'ivyClimbing', label: 'Ivy (climbing)', height: 2.6, quality: { potato: 600, normal: 2300, gaming: 5200 }, floor: { leaves: 0.15 }, ...colours,
     wind: { sway: 0.3, flutter: 0.5 }, light: { mix: 0.5, dark: 0.35 },
-    vine: { on: ['wall', 'post', 'tree'], heapH: 0.6, grow: (S) => {
-      const k = S.kind, H = k === 'wall' ? S.h : k === 'post' ? S.h : k === 'tree' ? 7 : 0.5, flat = k === 'heap';
-      const n = { wall: 10, post: 4, tree: 7, heap: 7 }[k], arc = k === 'post' ? 1.3 : k === 'tree' ? 2.4 : 1.1, round = k === 'post' || k === 'tree';
+    vine: { on: ['wall', 'post', 'tree'], heapH: 0.45, grow: (S) => {
+      const k = S.kind, H = k === 'wall' ? S.h : k === 'post' ? S.h : k === 'tree' ? Math.max(1.5, S.fork ?? 3) : 0.5, flat = k === 'heap';          // (up a tree: its trunk to the fork, where the great limbs leave it; a stem that went on up into the crotch cut through the limbs)
+      const n = { wall: 10, post: 4, tree: 8, heap: 7 }[k], arc = k === 'post' ? 1.3 : k === 'tree' ? 2.4 : 1.1, round = k === 'post' || k === 'tree', low = k === 'tree' ? { potato: { stemN: 0.6, keepN: 0.5, leafN: 0.4 } } : undefined;
       const ground = ivyParts({ n: [5, 6], len: [0.5, 0.9], el: [-0.02, 0.02], strength: 0.04, pull: 'down', wander: 0.25, leaves: 9, branches: [0.5, 1], size: [0.1, 0.13], leafEl: [0.5, 0.9], droop: 0.12, crownEl: [0.1, 0.3], ground: true, rise: 2.5, tip });
       const runner = (a) => (a.tag === 'runner' || a.tag === 'branch' ? { ...a, dodge: true, tag: 'g' + a.tag, ...(a.on ? { on: 'g' + a.on } : {}) } : a.tag === 'crown' ? { ...a, tag: 'gcrown' } : a);
       const leafOn = (on, n, size, more) => ({ type: 'leaves', on, n, t: [0.05, 1], cells: ['ivy'], size, aspect: 1, el: [0.35, 0.85], fan: 0.9, droop: 0.08, face: 'out', arrange: 'alternate', sizeRamp: [1, 0.7], ...more });
@@ -47,14 +47,15 @@ function ivy(ivyParts) {
       return {
         axes: [
           ...ground.axes.map(runner),
-          { tag: 'stem', climb: true, n, min: 2, footSpread: k === 'wall' ? S.w * 0.3 : 0.75, arc, ...(round ? { stayOn: false } : {}), ...(flat ? { pull: 'out', el: [0.15, 0.4] } : { el: k === 'wall' ? [0.75, 1.5] : [1.05, 1.5] }), len: [H * 0.6, H * 1.0], youngLen: 0.12, r0: [0.018, 0.034], r1: 0.004, youngR: 0.15, segs: 9, sides: 5, minSides: 3, strength: flat ? 0.3 : 0.22, wander: 0.22, level: 0, keep: true, at: 0, full: 0.75, ...NOBEND, wood: { bark: 'oak', a: '#4a3c2c', b: '#7a6a52' } },
-          { tag: 'branch', on: 'stem', cling: true, n: [4, 6], t: [0.1, 0.92], spread: 1.4, lift: flat ? 0 : 0.3, len: [0.45, 1.2], rOf: 0.5, r1: 0.0025, segs: 4, sides: 3, strength: 0.1, wander: 0.35, level: 1, at: 0.15, full: 0.85, ...NOBEND },
+          { tag: 'stem', climb: true, n, min: 2, ...(round ? { allSegs: true } : {}), footSpread: k === 'wall' ? S.w * 0.3 : 0.75, arc, ...(round ? { stayOn: false } : {}), ...(flat ? { pull: 'out', el: [0.15, 0.4] } : { el: k === 'wall' ? [0.75, 1.5] : [1.05, 1.5] }), len: [H * 0.6, H * 1.0], youngLen: 0.12, r0: [0.018, 0.034], r1: 0.004, youngR: 0.15, segs: 9, sides: 5, minSides: 3, strength: flat ? 0.3 : 0.22, wander: 0.22, level: 0, keep: true, at: 0, full: 0.75, ...NOBEND, wood: { bark: 'oak', a: '#4a3c2c', b: '#7a6a52' } },
+          { tag: 'branch', on: 'stem', cling: true, n: [4, 6], t: [0.1, 0.92], spread: 1.4, lift: flat ? 0 : 0.3, len: round ? [0.3, 0.8] : [0.45, 1.2], rOf: 0.5, r1: 0.0025, segs: round ? 8 : 4, ...(round ? { lowSegs: 5 } : {}), sides: 3,          /* (round a trunk or a post, in shorter pieces, so none cuts across the curve) */ strength: 0.1, wander: 0.35, level: 1, at: 0.15, full: 0.85, ...NOBEND },
         ],
         foliage: [
           ...ground.foliage.map((f) => ({ ...f, ...(f.on ? { on: 'g' + f.on } : {}) })),
-          mat('stem', 9, [0.3, 0.42]), mat('branch', 3, [0.26, 0.36]),
+          ...(flat ? [mat('stem', 7, [0.2, 0.26])] : [mat('stem', 9, [0.3, 0.42]), mat('branch', 3, [0.26, 0.36])]),          // (on a heap, smaller patches lying on it)
           leafOn('stem', 26, [0.075, 0.11]), leafOn('branch', 16, [0.065, 0.1]), leafOn('branch', 4, [0.05, 0.07], { t: [0.75, 1], leaf: tip }),
         ],
+        low,
       };
     } } }));
 }
@@ -134,7 +135,7 @@ function grapevine() {
       return {          // (nothing to climb: a sprawl of canes over a low heap)
         axes: [{ ...wood, climb: true, pull: 'out', n: 2, el: [0.2, 0.4], len: [0.8, 1.1], segs: 6, strength: 0.3, wander: 0.2 },
           { ...cane, on: 'trunk', cling: true, spread: 1.2, lift: 0, len: [0.6, 1.0], strength: 0, wander: 0.3, ...NOBEND }, tendril, { ...bunch, away: 0 }],
-        foliage: [leaves({ face: 'out', fan: Math.PI, el: [0.1, 0.5], droop: 0.1 })], flowers, mapTop, low };
+        foliage: [leaves({ face: 'out', fan: Math.PI, el: [0.1, 0.5], droop: 0.1 }), leaves({ on: 'trunk', n: 4, t: [0.4, 1], size: [0.14, 0.2], face: 'out', fan: Math.PI, el: [0.1, 0.5], droop: 0.1 })], flowers, mapTop, low };          // (a few on the old wood too: a cutting's first leaves)
     } } }));
 }
 
@@ -147,12 +148,12 @@ function liana() {
     wind: { sway: 0.6, flutter: 0.4 }, light: { mix: 0.5, dark: 0.45 },
     vine: { on: ['hang'], heapH: 0.55, grow: (S) => {
       const hangs = S.kind === 'hang';
-      const rope = { tag: 'rope', n: 3, min: 1, r0: [0.045, 0.065], r1: 0.03, youngR: 0.2, sides: 6, minSides: 3, level: 0, keep: true, at: 0, full: 0.7, allSegs: true };
+      const rope = { tag: 'rope', n: 3, min: 1, r0: [0.045, 0.065], r1: 0.03, youngR: 0.2, sides: 6, minSides: 3, stagger: true, level: 0, keep: true, at: 0, full: 0.7, allSegs: true };
       return {
         axes: hangs ? [
           { ...rope, guide: 'rope', twine: { r: 0.06, turns: 0.3, jitter: 0.3 }, len: [60, 60], youngLen: 0.12, segs: 24, hang: true, swing: 0.25, bend: 0.1 },
           { tag: 'drop', on: 'rope', guide: 'drops', t: 'guide', n: 3, min: 1, rOf: 0.45, r1: 0.008, len: [6, 6], segs: 6, sides: 4, minSides: 3, wander: 0.15, hang: true, swing: 0.6, level: 1, keep: true, at: 0.4, full: 0.9, allSegs: true },
-          { tag: 'root', on: 'rope', n: 10, t: [0.35, 0.8], el: [-1.55, -1.4], pull: 'down', strength: 0.6, len: [0.6, 2.2], r0: 0.003, r1: 0.0018, segs: 5, sides: 3, wander: 0.04, hang: true, swing: 1.5, level: 1, at: 0.5, full: 1, dodge: true },
+          { tag: 'root', on: 'rope', noMap: true, n: 10, t: [0.35, 0.8], el: [-1.55, -1.4], pull: 'down', strength: 0.6, len: [0.6, 2.2], r0: 0.003, r1: 0.0018, segs: 5, sides: 3, wander: 0.04, hang: true, swing: 1.5, level: 1, at: 0.5, full: 1, dodge: true },
         ] : [
           { ...rope, climb: true, pull: 'out', el: [0.1, 0.3], len: [1.6, 2.4], segs: 10, strength: 0.3, wander: 0.15 },
         ],
@@ -160,6 +161,7 @@ function liana() {
           { type: 'leaves', on: 'rope', n: 9, t: [0.3, 1], cells: ['heartLeaf'], size: [0.2, 0.3], aspect: 0.85, el: [-0.2, 0.6], droop: 0.35, arrange: 'alternate', leaf: { a: '#1e3e1c', b: '#4e7a36', c: '#5a5a34', mute: 0 } },
           ...(hangs ? [{ type: 'leaves', on: 'drop', n: 5, t: [0.1, 1], cells: ['heartLeaf'], size: [0.18, 0.26], aspect: 0.85, el: [-0.2, 0.5], droop: 0.35, arrange: 'alternate' }] : []),
         ],
+        low: { potato: { stemN: 0.67 }, map: { stemN: 0.34 } },          // (far off, two ropes and then one: its loop between the trees is what reads)
       };
     } } }));
 }

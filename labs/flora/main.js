@@ -150,7 +150,11 @@ function growNow() {
   if (S.harvest) recipe = harvested(recipe);          // (?harvest=1: a crop after its harvest, its stubble or dry stalks or pumpkins on bare ground: FLORA CROPS)
   recipe = inAutumn(recipe, S.season);          // (its autumn colours, and a larch's needles falling late in the season: FLORA CONIFERS)
   if (S.dust > 0) recipe = { ...recipe, dust: S.dust };          // (the Looks window: the whole plant dusty, baked into it)
-  if (recipe.vine) { const ch = onChoices(recipe), name = ch.some((c) => c[0] === S.on) ? S.on : ch[0][0], sup = supportFor(name); S.onShown = name; recipe = onSupport(recipe, sup); const st = standOf(sup); extras.push(st); for (const o of extras) scene.add(o); lightStands(); }
+  if (recipe.vine) { const ch = onChoices(recipe), name = ch.some((c) => c[0] === S.on) ? S.on : ch[0][0], sup = supportFor(name); S.onShown = name; recipe = onSupport(recipe, sup); const st = standOf(sup); extras.push(st);
+    const copies = +(Q.get('copies') || 1), rows = +(Q.get('rows') || 1), step = sup.len || sup.w || 3, gapZ = +(Q.get('rowgap') || 2.6);          // (?copies=6&rows=3: the vine and its support set end to end in rows, a vineyard: each copy its own seed)
+    for (let rI = 0; rI < rows; rI++) for (let c = 0; c < copies; c++) { if (!rI && !c) continue; const o = { seed: S.seed + rI * 31 + c * 7, growth: S.growth, bloom: S.bloom, vary: S.vary }; if (S.budget > 0) o.triangles = S.budget; else o.quality = S.quality;
+      const m = flora.plant(recipe, o), sm = standOf(sup); m.position.set(c * step, 0, -rI * gapZ); sm.position.copy(m.position); extras.push(m, sm); }
+    for (const o of extras) scene.add(o); lightStands(); }
   else supportFor('heap');
   shown = recipe;
   plant = flora.plant(recipe, opts); scene.add(plant);

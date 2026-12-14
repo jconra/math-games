@@ -74,17 +74,17 @@ export function pergola({ w = 3, d = 2.4, h = 2.4, postR = 0.075, beam = [0.08, 
   for (const z of [z0, z0 - d]) parts.push({ box: [x0 - 0.3, yb - beam[1], z - beam[0] / 2, x0 + w + 0.3, yb, z + beam[0] / 2], look: 'wood' });
   const n = Math.max(2, Math.round((w + 0.4) / every)); for (let i = 0; i <= n; i++) { const x = x0 - 0.2 + (w + 0.4) * i / n; parts.push({ box: [x - rafter[0] / 2, yb, z0 - d - 0.35, x + rafter[0] / 2, yt, z0 + 0.35], look: 'wood' }); }
   parts.push({ box: [x0 - 0.2, yt - 0.02, z0 - d - 0.35, x0 + w + 0.2, yt, z0 + 0.35], ghost: true });
-  return { kind: 'pergola', w, d, h, parts, top: yt,
+  return { kind: 'pergola', w, d, h, z0, parts, top: yt,
     guides: { up: [{ pts: [[x0, 0, z0], [x0, yb - beam[1], z0]], r: postR }],
-      over: [0, 1, 2, 3, 4, 5].map((i) => { const zf = z0 + beam[0] / 2 + 0.02, up = [[x0, yb - beam[1], zf], [x0, yb, zf], [x0, yt + 0.005, zf - 0.02]], a = (i + 0.5) / 6 * Math.PI / 2, reach = Math.min(w / Math.max(1e-3, Math.cos(a)), d / Math.max(1e-3, Math.sin(a))) * 0.97;          // (up the beam's face between two rafters, then out over the top in a fan, from along the front to back along the side)
-        return { pts: [...up, [x0 + Math.cos(a) * reach * 0.5, yt, z0 - Math.sin(a) * reach * 0.5], [x0 + Math.cos(a) * reach, yt, z0 - Math.sin(a) * reach]], r: 0 }; }) },
+      over: [0, 1, 2, 3, 4, 5].map((i) => { const zf = z0 + beam[0] / 2 + 0.02, up = [[x0, yb - beam[1], zf], [x0, yb, zf], [x0, yt + 0.03, zf]], a = (i + 0.5) / 6 * Math.PI / 2, reach = Math.min(w / Math.max(1e-3, Math.cos(a)), d / Math.max(1e-3, Math.sin(a))) * 0.97;          // (up the beam's face between two rafters, then out over the top in a fan, from along the front to back along the side)
+        return { pts: [...up, [x0 + Math.cos(a) * reach * 0.5, yt + 0.03, z0 - Math.sin(a) * reach * 0.5], [x0 + Math.cos(a) * reach, yt + 0.03, z0 - Math.sin(a) * reach]], r: 0 }; }) },
     feet: [{ p: [x0, 0, z0 + postR], n: [0, 0, 1], round: { c: [x0, 0, z0], r: postR } }] };
 }
 // A HANG: rope stems up from the vine's foot to `a` (a point up high: the top of a limb), looping down by `sag` and up
 // again to `b`, then hanging free from there toward the ground. `over`: the limbs the rope lies over at a and b, as
 // round rods ({ a, b, r }: perch() gives them), so the rope rests on them and never passes through. Without b: up to a and
 // hanging from it.
-export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.1, more = [] } = {}) {
+export function hang({ a, b = null, sag = 0.3, over = [], drop = null, lift = 0.16, more = [] } = {}) {
   const parts = [...over.map((o) => ({ ...o, look: o.look || 'limb', hidden: true })), ...more.map((o) => ({ ...o, hidden: true }))], guides = {};
   const A = add(a, [0, lift, 0]), B = b ? add(b, [0, lift, 0]) : null;          // (the line the ropes wind round, lifted off the limb by about a rope's thickness, so the ropes lie on it)
   // (round a limb: the rope comes up beside it on the side it comes from, over its top, and down the side it goes on to,
@@ -138,7 +138,8 @@ export function treeSupport(wood, { limbs = true, upTo = Infinity } = {}) {
   for (const A of wood) if (A.level === 0 || (limbs && A.level === 1 && A.rad[0] > 0.04)) for (let i = 0; i + 1 < A.pts.length; i++) if (A.pts[i][1] < upTo) parts.push({ a: A.pts[i], b: A.pts[i + 1], r: A.rad[i], r1: A.rad[i + 1], look: 'tree', hidden: true });
   if (trunk.flare > 1) { const T = norm(sub(trunk.pts[1], trunk.pts[0])), b = add(trunk.pts[0], mul(T, trunk.flareH)); parts.push({ a: add(trunk.pts[0], [0, -0.05, 0]), b, r: trunk.rad[0] * (1 + (trunk.flare - 1) * 1.6), r1: trunk.rad[0] * 1.08, look: 'tree', hidden: true }); }          // (its root flare and root bumps)
   const c = trunk.pts[0], r = trunk.rad[0] * (1 + (trunk.flare - 1) * 1.6);
-  return { kind: 'tree', parts, guides: { up: [{ pts: trunk.pts, r: trunk.rad[1] }] }, feet: [{ p: [c[0], 0, c[2] + r], n: [0, 0, 1], round: { c, r } }], trunkR: r, foot: c };
+  const starts = wood.filter((A) => A.level === 1 && A.rad[0] > 0.04).map((A) => A.pts[0][1]), fork = starts.length ? Math.min(...starts) : trunk.pts[trunk.pts.length - 1][1];          // (fork: where the first great limb leaves the trunk)
+  return { kind: 'tree', parts, guides: { up: [{ pts: trunk.pts, r: trunk.rad[1] }] }, feet: [{ p: [c[0], 0, c[2] + r], n: [0, 0, 1], round: { c, r } }], trunkR: r, foot: c, fork };
 }
 // A good place up in a library tree for a rope to hang from: on top of a great limb, about `at` of the way out along it,
 // the limb as near the way `toward` (x, z) as any, and near level, so a rope lies over it. -> { p (on top of the limb), over: { a, b, r } (the limb's piece) }
@@ -185,7 +186,10 @@ function nearPart(P, p) {
   return null;
 }
 // p moved onto the support's surface, `off` out from it (a stem's radius): -> { p, n }
-export function onto(S, p, off = 0) { const h = nearest(S, p); return { p: add(h.q, mul(h.n, off)), n: h.n, d: h.d }; }
+export function onto(S, p, off = 0) {
+  if (S.kind === 'pergola' && p[1] > S.top - 0.06 && p[0] > -0.2 && p[0] < S.w + 0.2 && p[2] < S.z0 + 0.35 && p[2] > S.z0 - S.d - 0.35) return { p: [p[0], S.top + off, p[2]], n: [0, 1, 0], d: p[1] - S.top };          // (over a pergola's top: laid on the rafters, never down the side of one into the gap between)
+  const h = nearest(S, p); return { p: add(h.q, mul(h.n, off)), n: h.n, d: h.d };
+}
 
 // ---------------------------------------------------------------- a vine's recipe on its support
 // A vine recipe carries `onto(support)`: the axes, foliage and flowers it grows on that kind of support (and with none,
@@ -194,7 +198,7 @@ export function onSupport(recipe, support) {
   if (!recipe.vine) return recipe;
   const S = support || HEAP, k = S.kind, kinds = recipe.vine.on || [];
   if (k !== 'heap' && !kinds.includes(k)) throw new Error('Flora: ' + recipe.id + ' does not grow on a ' + k + ' (it grows on: ' + kinds.join(', ') + ')');
-  const top = k === 'heap' ? recipe.vine.heapH ?? 0.6 : k === 'hang' ? Math.max(S.a[1], S.b ? S.b[1] : 0) : k === 'tree' ? S.climbTo ?? 5 : k === 'wires' ? S.heights[S.heights.length - 1] : S.h ?? recipe.height;
+  const top = k === 'heap' ? recipe.vine.heapH ?? 0.6 : k === 'hang' ? Math.max(S.a[1], S.b ? S.b[1] : 0) : k === 'tree' ? S.climbTo ?? Math.max(1.5, S.fork ?? 3) : k === 'wires' ? S.heights[S.heights.length - 1] : S.h ?? recipe.height;
   const r = { ...recipe, height: top, ...recipe.vine.grow(S), support: S, on: k };
   if (recipe.lowForms) r.lowForms = { potato: recipe.vine.grow(S, 'potato'), map: recipe.vine.grow(S, 'map') };          // (its cheap tiers: fewer stems and leaves, drawn bigger: vines.js lowForm)
   return r;          // (its height: what it grows on's, as high as it climbs)
