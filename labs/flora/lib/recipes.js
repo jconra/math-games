@@ -1131,14 +1131,14 @@ export const RECIPES = [
   // flowers in spring, bright red berries along the twigs into the winter
   shrubYoung({ id: 'holly', label: 'Holly', family: 'Shrubs', height: 6, seedling: 0.05, sprout: { col: 1, len: 0.05 }, quality: { potato: 430, normal: 1350, gaming: 3100 },
     crown: { c: [0, 3.1, 0], r: [1.8, 3.0, 1.8], outer: 0.8 },
-    wood: { bark: 'smooth', a: '#55524c', b: '#9a958c' }, leaf: { a: '#38642a', b: '#6c9640', c: TWIG }, light: { lump: 0.12 }, wind: { sway: 0.7, flutter: 0.35 },
+    wood: { bark: 'smooth', a: '#55524c', b: '#9a958c' }, leaf: { a: '#467634', b: '#6e9844', c: TWIG }, light: { lump: 0.12 }, wind: { sway: 0.7, flutter: 0.35 },
     axes: [
       { tag: 'trunk', len: 5.5, r0: 0.13, r1: 0.025, flare: 1.4, segs: 6, strength: 0.4, wander: 0.05, lean: [0, 0.06] },
       { tag: 'limb', on: 'trunk', n: 26, t: [0.0, 0.95], el: [0.0, 0.45], len: [1.5, 2.1], lenRamp: [1, 0.08, 0.85], at: 0, full: 0.25, r0: 0.04, r1: 0.008, segs: 3, strength: 0.15, wander: 0.2, level: 2 },
       { tag: 'twig', on: 'limb', n: 3, even: true, t: [0.4, 1.0], spread: 0.8, lift: 0.3, len: [0.3, 0.55], rOf: 0.6, r1: 0.003, segs: 2, strength: 0.1, wander: 0.2, level: 3 },
     ],
     foliage: [
-      { type: 'clumps', column: { n: 42, y: [0.35, 5.85], profile: [0.92, 1, 0.9, 0.76, 0.62, 0.48, 0.34, 0.21, 0.08], radius: 1.9, reach: [0.45, 0.9], rBy: [0.4, 0.3, 0.58], lumps: 0.14 }, count: 8, size: 0.4, flat: 0.95, cells: ['holly'], backCell: 'holly', backSize: 1.7, backAo: 0.3 },
+      { type: 'clumps', column: { n: 42, y: [0.35, 5.85], profile: [0.92, 1, 0.9, 0.76, 0.62, 0.48, 0.34, 0.21, 0.08], radius: 1.9, reach: [0.45, 0.9], rBy: [0.4, 0.3, 0.58], lumps: 0.14 }, count: 8, size: 0.4, flat: 0.95, cells: ['holly'], backCell: 'holly', backSize: 1.7, backAo: 0.15 },
       { type: 'heart', n: 8, cell: 'holly', w: 0.8, h: 0.8, ao: 0.5 },
     ],
     flowers: { flower: 'holly', on: ['twig'], share: 0.6, as: 'cloud', onWood: true, along: 2, gap: 0.1, count: 2, puff: 0.008, card: 0.016, from: 0.4, fruit: { a: '#8a0a0e', b: '#f0302a', card: 0.03, count: 11, cell: 'berries' } } }),
@@ -1168,12 +1168,12 @@ export const RECIPES = [
   // pink-purple bells; russet in winter
   shrubYoung({ id: 'heather', label: 'Heather', family: 'Flowering trees and bushes', height: 0.45, seedling: 0.25, youngLeaves: 1, quality: { potato: 568, normal: 1350, gaming: 3200 },
     crown: { c: [0, 0.2, 0], r: [0.7, 0.2, 0.7] },
-    wood: { bark: 'fibre', a: '#3a3a26', b: '#5a5a3a' }, leaf: { a: '#34552a', b: '#678c43', c: '#4a3a2a', autumn: { turn: 1.0, a: '#3a3a1e', b: '#7a6a38' } }, wind: { sway: 1, flutter: 0.4 },
+    wood: { bark: 'fibre', a: '#3a3a26', b: '#5a5a3a' }, leaf: { a: '#426634', b: '#729848', c: '#4a3a2a', autumn: { turn: 1.0, a: '#3a3a1e', b: '#7a6a38' } }, wind: { sway: 1, flutter: 0.4 },
     axes: [
       { tag: 'stem', n: 11, ring: 0.12, out: [1.2, 1.9], len: [0.22, 0.32], r0: [0.005, 0.008], r1: 0.002, segs: 3, sides: 3, strength: 0.25, wander: 0.25, level: 1, keep: true, flare: 1.1 },
       { tag: 'shoot', on: 'stem', n: 5, even: true, t: [0.25, 1.0], el: [1.15, 1.5], len: [0.08, 0.14], rOf: 0.6, r1: 0.0015, segs: 2, sides: 3, strength: 0.15, wander: 0.15, level: 2 },
     ],
-    foliage: [{ type: 'clumps', on: [{ tag: 'shoot', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.5, s: 0.85 }], apart: 0.04, r: [0.06, 0.08], count: 6, size: 0.07, flat: 0.6, upBias: 0.6, cells: ['needlesShort'], backCell: 'broom', backSize: 1.6, backAo: 0.35 }],
+    foliage: [{ type: 'clumps', on: [{ tag: 'shoot', t: 1 }, { tag: 'stem', t: 1 }, { tag: 'stem', t: 0.5, s: 0.85 }], apart: 0.04, r: [0.06, 0.08], count: 6, size: 0.07, flat: 0.6, upBias: 0.6, cells: ['needlesShort'], backCell: 'broom', backSize: 1.6, backAo: 0.2 }],
     flowers: { flower: 'heather', cell: 'redbudBloom', as: 'cloud', on: ['shoot', 'stem'], share: 1, along: 3, gap: 0.05, count: 4, puff: 0.13, card: 0.24, onWood: true, upBias: 0.6, from: 0.3 } }),
   // GORSE: a dense spiny dark green bush of many stems, its shoots all spines, covered in spring in bright yellow pea flowers
   shrubYoung({ id: 'gorse', label: 'Gorse', family: 'Flowering trees and bushes', height: 2.0, seedling: 0.12, quality: { potato: 1436, normal: 2900, gaming: 6900 },
