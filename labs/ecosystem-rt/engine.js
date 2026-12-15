@@ -3,18 +3,18 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=12';
-import { CELL } from './world.js?v=12';
-import { setPath } from './settings.js?v=12';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=12';
-import { SPECIES, genesOf } from './species.js?v=12';
-import { addHerds, fitGenes, failOf, STALK, CHASE } from './animals.js?v=12';
-import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=12';
-import { G } from './traits.js?v=12';
-import { sicken } from './health.js?v=12';
-import { groupsNow } from './herds.js?v=12';
-import { loadLand } from './island.js?v=12';
-import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=12';
+import { makeSim } from './sim.js?v=13';
+import { CELL } from './world.js?v=13';
+import { setPath } from './settings.js?v=13';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=13';
+import { SPECIES, genesOf } from './species.js?v=13';
+import { addHerds, fitGenes, failOf, STALK, CHASE } from './animals.js?v=13';
+import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=13';
+import { G } from './traits.js?v=13';
+import { sicken } from './health.js?v=13';
+import { groupsNow } from './herds.js?v=13';
+import { loadLand } from './island.js?v=13';
+import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=13';
 
 // (the real-time lab: ticks a second at 1x, real time: a tick is half a second. The speed choices: 1x, real time; 10x, a day in
 // 3 minutes; 60x, a day in 30 seconds; 600x, a year in about 12 seconds at the defaults; 0, as fast as the machine allows.

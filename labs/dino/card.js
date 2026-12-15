@@ -1,14 +1,14 @@
 // THE ANIMAL CARD: the Real-time Ecosystem Lab's own card, word for word (labs/ecosystem-rt/main.js showCard, storyOf,
 // meter, traitBars, span: copied here because that file is the lab's page and cannot be imported; the engine sends the
 // same card to both pages). Only the buttons differ: Follow keeps the 3D camera on the animal, and Let go stops.
-import { formName } from '../ecosystem-rt/real.js?v=12';
-import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=12';
-import { DOING } from '../ecosystem-rt/animals.js?v=12';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from '../ecosystem-rt/behaviour.js?v=12';
-import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=12';
-import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=12';
-import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=12';
-import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=12';
+import { formName } from '../ecosystem-rt/real.js?v=13';
+import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=13';
+import { DOING } from '../ecosystem-rt/animals.js?v=13';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from '../ecosystem-rt/behaviour.js?v=13';
+import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=13';
+import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=13';
+import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=13';
+import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=13';
 
 const pc = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
 // (a span of the life clock, in years, as real time at this run's clocks)
