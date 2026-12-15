@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=12';
-import { TRAITS, NT } from './traits.js?v=12';
-import { TPY, TPD } from './world.js?v=12';
-import { LINK } from './herds.js?v=12';
+import { SPECIES } from './species.js?v=13';
+import { TRAITS, NT } from './traits.js?v=13';
+import { TPY, TPD } from './world.js?v=13';
+import { LINK } from './herds.js?v=13';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -76,7 +76,9 @@ export function makeTally() {
     // (round nine, the next new kinds: kg of plants it ate from each layer (low, shrubs, high leaves), and blows struck tail first)
     plantKg: new Float64Array(3), tailBlows: 0,
     // (round ten: bodies lying about)
-    bodies: 0, bodyLooks: 0, toCover: 0, layLow: 0, lostHidden: 0, bodyFirst: 0, hardPassed: 0, backedOff: 0 };
+    bodies: 0, bodyLooks: 0, toCover: 0, layLow: 0, lostHidden: 0, bodyFirst: 0, hardPassed: 0, backedOff: 0,
+    // (round twelve: food burned walking, grown animals' walking)
+    walkE: 0, movedG: 0, daysG: 0, gaveWay: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -201,6 +203,9 @@ export function logColumns(kinds) {
     ['a_day_body_before_hunt', 'Hunters: times a hunter went to a body rather than hunt, by "Free meat first" (it would have hunted), a day.'],
     ['a_day_hard_passed', 'Hunters: times a hunter passed over hard prey it would have chosen, for easier prey ("Hard prey last"), a day.'],
     ['a_day_backed_off', 'Hunters: times a hunter backed off from the one it was after when that stood its ground, a day.']);
+  C.push(['walk_food', 'WALKING (round twelve): food burned walking and running over the year, as a share of what the bodies burn at rest (on the measure of food_got: 0.25 = walking cost a quarter as much again as lying still).'],
+    ['a_day_gave_way', 'Hunters: times one of this kind gave way to a stronger hunter of another kind rather than stand its ground or warn it off ("Give way to a stronger hunter"), a day.'],
+    ['walked_a_day_grown', 'Metres on the map a grown animal walked or ran in a day, on average. The day clock runs a day in 30 minutes, so each metre on the map stands for 48 metres of a real day\'s walking.']);
   return C;
 }
 
@@ -250,6 +255,7 @@ export function logYear(sim) {
     { const per = TPY / TPD; row.push(r3(Y.meatKg / per), r3(Y.carrionKg / per), r3(Y.meatMade / per), r3(Y.meatEatenKg / per), r3(Y.eggsRaided / per), r3(Y.eggKg / per), r3(Y.eggsLost / per));
       row.push(r3(Y.plantKg[0] / per), r3(Y.plantKg[1] / per), r3(Y.plantKg[2] / per), r3(Y.tailBlows / per)); }
     { const per = TPY / TPD; row.push(Y.bodyLooks ? r3(Y.bodies / Y.bodyLooks) : 0, r3(Y.toCover / per), r3(Y.layLow / per), r3(Y.lostHidden / per), r3(Y.bodyFirst / per), r3(Y.hardPassed / per), r3(Y.backedOff / per)); }
+    row.push(r3(Y.walkE / need), r3(Y.gaveWay / (TPY / TPD)), Y.daysG ? r3(Y.movedG / Y.daysG) : 0);
     L.rows.push(row);
     sim.tally[k] = makeTally();
   }

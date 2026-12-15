@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=12';
-import { SPECIES, WEAPONS } from './species.js?v=12';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, secs } from './world.js?v=12';
-import * as C from './costs.js?v=12';
-import { founder } from './genetics.js?v=12';
-import { capsuleOf, inObstacle } from './physics.js?v=12';
-import { hash2 } from './rng.js?v=12';
-import { lengthOf } from './real.js?v=12';
+import { G, NG } from './traits.js?v=13';
+import { SPECIES, WEAPONS } from './species.js?v=13';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=13';
+import * as C from './costs.js?v=13';
+import { founder } from './genetics.js?v=13';
+import { capsuleOf, inObstacle } from './physics.js?v=13';
+import { hash2 } from './rng.js?v=13';
+import { lengthOf } from './real.js?v=13';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -54,7 +54,7 @@ export class Animal {
     // a carcass it was driven off and keeps away from; the hunt its mother leads that it has joined)
     this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
     this.form = 0; this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.soar = false; this.fishC = -1; this.fishShun = -1; this.fishShunT = 0; this.wx = 0; this.wy = 0; this.way = 0;
-    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
+    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.walkE = 0; this.fw = null; this.fwWith = null; this.fwT = -1e9; this.rX = 0; this.rY = 0; this.rT = -1e9; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
     this.hitWalk = 0; this.hitDo = 0;
     // (round six: the animal it is warning off with a show, and since when; a big hunter's pack takedown lasts until this step)
@@ -170,6 +170,7 @@ export function fitMass(sim, a) {
   const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h); a.ht = h;
   // (round ten, "Small bodies are hard to find": a body under 100 kg is smelt, heard and come upon from nearer, by its weight to this power)
   a.findK = T.smallFind > 0 ? Math.min(1, Math.pow(Math.max(0.01, m) / 100, T.smallFind)) : 1;
+  if (sp.small === true && T.smallHide > 0) a.findK /= 1 + T.smallHide;   // (round twelve, "Small kinds hide more easily": smelt, heard and come upon from nearer still)
   a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
   a.hear = C.hearingOf(g, T); a.nose = C.smellOf(g, T); a.seen = C.seenOf(m, g, T); a.heat = C.heatHold(m, g, T);
   a.windSecs = T.windSecs * (0.3 + 1.4 * g[G.stamina]) * frail;
@@ -190,7 +191,11 @@ export function fitMass(sim, a) {
   // dome stops" of a blow on its front arc (frontK: what is left of a front blow against what is left of any other)
   if (sp.dome && T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0) { const side = T.domeSide * Math.min(1, a.grow); a.tough = Math.pow(m, 0.67) / (1 - side) * frail; a.frontK = 1; if (a.grow >= 1) { a.frontK = (1 - T.domeFront) / (1 - side); a.frontArc = T.domeArc; } }
   a.healDay = T.heal * (0.3 + g[G.healing]) * C.paceOf(g, T);
-  a.moveK = T.moveFood / 1000 * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower) * (meatK > 0 && T.moveMeat > 0 ? meatK : 1);   // (round two: "Hunters burn less" walking too, with "... and on the move")
+  // (round twelve, WALKING COSTS WHAT THE TABLE SAYS: since round one this read "T.moveFood / 1000 * ...", the day's multiple left
+  // out and a "/1000" kept from the old lab (where distance was counted in thousands of map units), so a metre walked cost about
+  // 48,000 times less than "Food to move" says. Now a metre costs the table's kcal, counted the day's multiple (as costs.js moveFood),
+  // times "Walking cost" (1 = the table's own value, 0 = walking free). The sea's swimmers keep the old cost: the sea stays as it was)
+  a.moveK = (sp.sea ? 1 / 1000 : DAYX * T.walkCost) * T.moveFood * Math.pow(m * (1 + (gw === g ? a.load : C.loadOf(gw, T)) + a.fatS * (a.energy / a.eMax)), T.movePower) * (meatK > 0 && T.moveMeat > 0 ? meatK : 1);   // (round two: "Hunters burn less" walking too, with "... and on the move")
   a.coldK = C.coldFood(m, gf, T, 1) / DAY_SECS;
   // (thick forest slows a big body more than a small one; insects only feed small bodies)
   a.forestK = T.forestSlow * Math.max(0, Math.min(1, Math.log10(Math.max(1, m) / 50) / 2.3));
