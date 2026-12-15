@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { growPlant, dustLinear, dustBytes, DUST } from '../lib/grow.js';
 import { RECIPES, RECIPE } from '../lib/recipes.js';
 import { FLOWERS, FLOWER_SETTINGS, flowerOf, asPlant, settingOf, withSetting, PART } from '../lib/flower.js';
+import { PART_CAP } from '../lib/grow.js';
 import { PETAL_PICS } from '../lib/paint.js';
 
 const quiet = { light: false };
@@ -67,7 +68,7 @@ test('the parts: leaves, petals, the middle and fruit are told apart in every co
   assert.ok(tags(RECIPE.palm, { quality: 'gaming' }).has(PART.fruit), 'a palm\'s nuts are fruit');
   assert.deepEqual([...tags(RECIPE.oak, { quality: 'gaming' })], [PART.green], 'an oak is all green');
   // a plant with no flowers has no petals and no middle (only green, and fruit where it bears nuts)
-  for (const r of RECIPES) if (!r.flowers) assert.ok([...tags(r, { quality: 'potato' })].every((p) => p === PART.green || p === PART.fruit), r.id);
+  for (const r of RECIPES) if (!r.flowers) assert.ok([...tags(r, { quality: 'potato' })].every((p) => p === PART.green || p === PART.fruit || (p === PART_CAP && (r.foliage || []).some((f) => f.part === 'cap'))), r.id);          // (FLORA ANSWERS: a mushroom's cap a part of its own, for its look's colours)
 });
 
 test('glow: a flower\'s glow per part lands in its corners, and none glows unasked', () => {

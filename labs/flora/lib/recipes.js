@@ -107,7 +107,7 @@ const blossomTree = (o) => ({ id: o.id, label: o.label, family: 'Flowering trees
 
 // a flowering plant out of flower, for the copies of a field that are not (`bloomShare`): no flowers, and no stalks that
 // only carry them (`bloomAxes`: a yucca's tall stalk goes with its bells), nor the leaves on those stalks
-import { vineRecipes } from './vines.js?v=45';
+import { vineRecipes } from './vines.js?v=46';
 export function outOfBloom(r) {
   const gone = new Set(r.bloomAxes || []), keep = (on) => !(typeof on === 'string' ? gone.has(on) : Array.isArray(on) && on.length && on.every((o) => gone.has(typeof o === 'string' ? o : o.tag)));
   return { ...r, flowers: null, ...(r.axes ? { axes: r.axes.filter((a) => !gone.has(a.tag) && !gone.has(a.on)) } : {}), foliage: (r.foliage || []).filter((f) => keep(f.on)) };          // (a plant of crossed cards alone has no axes: a grass tuft, wheat: FLORA CROPS)
@@ -312,7 +312,10 @@ export const RECIPES = [
     crown: { c: [0, 17.6, 0], r: [7.4, 8.4, 7.4], outer: 0.5 },
     // (FLORA BARK FIX: its bark back to the red-brown of his illustration: at 10 m it drew a strong orange, three times as
     // saturated as the trunk in his picture; it was #2e1a12 / #b4703f)
-    wood: { bark: 'plates', a: '#2c1b15', b: '#8b604b' },
+    // (FLORA ANSWERS, the game's maker: "it would be cool if they came in varying tints in a range in between those ... or
+    // ... used a layer of noise to mix the colors over the trunk": each tree its own place between the red-brown above and
+    // the bright orange it was (#b4703f), the two mixed over a trunk in patches a hand to a forearm across: `patch`)
+    wood: { bark: 'plates', a: '#2c1b15', b: '#8b604b', patch: { b: '#b4703f' } },
     leaf: { a: '#1d3a22', b: '#6e9440', c: '#5a3a26' },
     light: { lump: 0.25, mix: 0.35, dark: 0.75 },
     axes: [
@@ -872,7 +875,13 @@ export const RECIPES = [
       { type: 'cross', on: 'drift', t: 1, n: 3, cells: ['heads2'], sub: [80 / 512, 25.6 / 192, 208 / 512, 153.6 / 192], w: [0.12, 0.15], h: [0.12, 0.15], sink: 0.5, lean: 0, root: 0, spread: 0, stagger: true, flat: true, leaf: { a: '#a898c8', b: '#e4dcf4', c: '#d8d0ec', mute: 0 } },          // (and the free ones)
     ],
     fx: { glow: [{ what: 'dome', on: ['thread', 'drift'], amount: 0.9, pulse: true }, { what: 'cross', amount: 0.45, pulse: true }], pulse: { beat: 6, depth: 0.35 }, glowColour: '#c8b4ff', glowMix: 0.5, day: 0.12,
-      hover: [{ on: 'thread', what: 'wood', thread: true, bend: 1.5 }, { on: 'thread', what: ['cross', 'dome'] }, { on: 'drift', what: ['cross', 'dome'], free: true }], float: { bob: 0.05, drift: 0.035, wind: 1.0, beat: 4.5, shadow: 0.22, shadowSize: 1.3 } } },
+      hover: [{ on: 'thread', what: 'wood', thread: true, bend: 1.5 }, { on: 'thread', what: ['cross', 'dome'] }, { on: 'drift', what: ['cross', 'dome'], free: true }], float: { bob: 0.05, drift: 0.035, wind: 1.0, beat: 4.5, shadow: 0.22, shadowSize: 1.3,
+        // (FLORA ANSWERS, the game's maker's choice: "Now and then a free one drifts away on the wind and a new one grows":
+        // each free globe has its own turns of half a minute, and in about one turn in seventeen in still air (one in seven
+        // in a breeze, one in four in a strong wind) it lets go, drifts off down the wind rising and fading out of sight,
+        // and a new one swells in its place: a plant's three or four free globes give one every two or three minutes in still
+        // air, about one a minute in a breeze; the ones on threads stay)
+        away: { every: 30, chance: 0.06, wind: 1.5 } } } },
   // ---------------------------------------------------------------- FLORA FANTASY 2: the last five plants for other worlds (SM/FLORA_FANTASY2.md)
   // Each uses the round's three new functions (glassy facets, hollow vessels, caps with an underside: lib/grow.js FX2,
   // 'crystals', 'vessels', a dome's `underside`) with round one's (glow, noticing a visitor). Original designs, from real
@@ -894,17 +903,22 @@ export const RECIPES = [
     ],
     fx: { glass: [{ what: 'crystal' }], glassLook: { sharp: 220, flash: 1.3, twinkle: 3, clear: 1 }, glow: [{ what: 'crystal', amount: 0.4, pulse: true }], pulse: { beat: 8, depth: 0.5 }, glowColour: '#8a7aff', glowMix: 0.6, day: 0, writhe: { amount: 1.5, beat: 7 } } },
   // PITCHER GIANT: a low rosette of dark straps with a few huge standing pitchers round it, each wider than a person at
-  // the mouth, a ribbed rolled rim, a lid held up over the mouth, pale inside with dark veins that darken to the bottom,
+  // the mouth, a ribbed rolled rim, open to the sky (no lid: FLORA ANSWERS), joined by a leafy vine, pale inside with dark veins that darken to the bottom,
   // and a pool of liquid down in it that glows faintly at night; smaller pitchers still growing beside the big ones, their
   // lids still shut (after the ground pitchers of real pitcher plants)
-  { id: 'pitcherGiant', label: 'Pitcher giant', family: 'Fantasy', height: 2.2, seedling: 0.2, vary: 0.1, noSeedLeaves: true, quality: { potato: 1000, normal: 1500, gaming: 3200 },
+  { id: 'pitcherGiant', label: 'Pitcher giant', family: 'Fantasy', height: 2.2, seedling: 0.2, vary: 0.1, noSeedLeaves: true, quality: { potato: 1100, normal: 1500, gaming: 3200 },          // (potato 1100: the climbing vine and its leaves, FLORA ANSWERS)
     wood: { bark: 'flesh', a: '#2e3a26', b: '#5a6a44' }, leaf: { a: '#6a1a34', b: '#b05470', c: '#3a4a2a', mute: 0 }, wind: { sway: 0.5, flutter: 0.5 }, light: { mix: 0.45, dark: 0.5 },
     axes: [{ tag: 'crown', len: 0.05, r0: 0.08, r1: 0.06, segs: 1, tube: false, strength: 0.5, wander: 0 }],
     foliage: [
-      { type: 'leaves', on: 'crown', n: 14, t: [0, 1], cells: ['strap'], size: [1.4, 1.9], aspect: 0.18, el: [0.25, 0.7], droop: 0.35, leaf: { a: '#1e3a2e', b: '#4c6c4a', c: '#3a4a2a' } },
+      { type: 'leaves', on: 'crown', n: 14, t: [0, 1], cells: ['strap'], size: [1.4, 1.9], aspect: 0.18, el: [0.35, 0.75], droop: 0.25, leaf: { a: '#1e3a2e', b: '#4c6c4a', c: '#3a4a2a' } },
       { type: 'vessels', n: [5, 6], big: 3, ring: [0.75, 1.05], size: [1.15, 1.35], mouth: [0.38, 0.42], lean: [0.08, 0.2], sides: [11, 24], wall: 0.07, floor: 0.16, youngSize: 0.3, foot: '#56702e', bark: 'smooth',
         profile: [[0.3, 0], [0.56, 0.07], [0.8, 0.24], [0.9, 0.44], [0.84, 0.64], [0.76, 0.8], [0.8, 0.92], [1, 1]],
-        lip: { r: 0.09, ribs: 22, a: '#5a1626', b: '#ead09a' }, inside: { a: '#d6dea4', b: '#4a0a1a', vein: '#9a1a30', veins: 0.7 }, liquid: { level: 0.35, a: '#1a0c06', b: '#5a3214' }, lid: { size: 0.7, open: 0.85, cup: 0.45, a: '#8a2a48', b: '#c87894' } },
+        lip: { r: 0.09, ribs: 22, a: '#5a1626', b: '#ead09a' }, inside: { a: '#d6dea4', b: '#4a0a1a', vein: '#9a1a30', veins: 0.7 }, liquid: { level: 0.35, a: '#1a0c06', b: '#5a3214' },
+        // (FLORA ANSWERS, the game's maker: no lids ("it would look fine with no lid"), and "some vine that connects them with
+        // small leaves along the vine": a green vine from the rosette's heart along the ground to each pitcher's foot and
+        // from foot to foot round the ring, arching up between them, as a real pitcher plant's pitchers hang from its leaves)
+        vine: { tag: 'vine', r: 0.024, a: '#2a4a1e', b: '#5c7c36', rise: 0.42, climb: 0.55 } },          // (its straps a little higher and less drooped, so they pass over the vine and not into the ground)
+      { type: 'leaves', on: 'vine', n: 12, t: [0.12, 0.95], cells: ['lance'], size: [0.11, 0.16], aspect: 0.42, el: [0.5, 1.0], droop: 0.1, rise: 0.6, leaf: { a: '#264a1e', b: '#5e8a3a', c: '#3a4a2a' } },
     ],
     fx: { glow: [{ what: 'liquid', amount: 0.7, pulse: true }, { what: 'lip', amount: 0.16, pulse: true }], pulse: { beat: 9, depth: 0.3 }, glowColour: '#40e0d0', glowMix: 0.85, day: 0, writhe: { amount: 2, beat: 9 } } },
   // MUSHROOM TREE: a pale, slightly wandering stalk as thick as a trunk, tall enough to walk under, flared at its foot,
@@ -920,15 +934,24 @@ export const RECIPES = [
       { tag: 'tier', on: 'stalk', n: [1, 2.4], t: [0.3, 0.5], el: [0.15, 0.35], len: [2.2, 2.7], rOf: 0.42, r1: 0.1, segs: 5, sides: 10, minSides: 6, strength: 0.18, wander: 0.05, level: 1, keep: true, at: 0.35, full: 0.9 },
     ],
     foliage: [
-      { type: 'domes', on: 'stalk', size: [2.5, 2.9], squash: [0.44, 0.5], sink: 0.02, lift: 3, bark: 'cap', sides: [22, 34], wavy: 0.07, lobes: [4, 6], openAt: 0.45, openFull: 0.9, youngSize: 0.32,
+      { type: 'domes', on: 'stalk', size: [2.5, 2.9], squash: [0.44, 0.5], sink: 0.02, lift: 3, bark: 'cap', part: 'cap', sides: [22, 34], wavy: 0.07, lobes: [4, 6], openAt: 0.45, openFull: 0.9, youngSize: 0.32,
         top: [[0.88, 0.02], [0.98, 0.13], [0.95, 0.32], [0.8, 0.56], [0.56, 0.78], [0.28, 0.94], [0, 1.0]], youngTop: [[0.4, -1.1], [0.5, -0.8], [0.56, -0.4], [0.56, 0.1], [0.47, 0.55], [0.27, 0.86], [0, 0.95]],
         under: [[0.88, 0.02], [0.72, 0.08], [0.42, 0.13], [0.12, 0.17]], youngUnder: [[0.4, -1.1], [0.32, -1.11], [0.22, -1.12], [0.12, -1.14]], underBark: 'flesh', gills: { a: '#5a4c44', b: '#e8e0d0' },
         underside: { kind: 'gills', n: 72, depth: 0.04, a: '#4a3e38', b: '#ece6d8' } },
-      { type: 'domes', on: 'tier', size: [0.95, 1.15], squash: [0.46, 0.54], sink: 0.03, lift: 3, bark: 'cap', sides: [14, 22], wavy: 0.08, lobes: [3, 5], openAt: 0.45, openFull: 0.9, youngSize: 0.3,
+      { type: 'domes', on: 'tier', size: [0.95, 1.15], squash: [0.46, 0.54], sink: 0.03, lift: 3, bark: 'cap', part: 'cap', sides: [14, 22], wavy: 0.08, lobes: [3, 5], openAt: 0.45, openFull: 0.9, youngSize: 0.3,
         top: [[0.88, 0.02], [0.98, 0.13], [0.95, 0.32], [0.8, 0.56], [0.56, 0.78], [0.28, 0.94], [0, 1.0]], youngTop: [[0.4, -1.1], [0.5, -0.8], [0.56, -0.4], [0.56, 0.1], [0.47, 0.55], [0.27, 0.86], [0, 0.95]],
         under: [[0.88, 0.02], [0.72, 0.08], [0.42, 0.13], [0.14, 0.17]], youngUnder: [[0.4, -1.1], [0.32, -1.11], [0.22, -1.12], [0.14, -1.14]], underBark: 'flesh', gills: { a: '#5a4c44', b: '#e8e0d0' },
         underside: { kind: 'gills', n: 50, depth: 0.04, a: '#4a3e38', b: '#ece6d8' } },
     ],
+    // (FLORA ANSWERS, the game's maker: "I like the idea of the giant mushrooms coming in a few colors. But for the sake of a
+    // default, I think the red with orange flecks is cool." Most of a grove keeps the rust red above; a few copies take a
+    // cap after a real toadstool family, made strange, each with its own flecks (a copy's look: place(..., 'violet'), or
+    // flora.plant('mushroomTree', { look: 'violet' }); the glow under the cap is the same in all)
+    looks: [{ name: 'rust', share: 6 },
+      { name: 'umber', share: 1, cap: { a: '#3a2416', b: '#d0a050' } },          // (a panther cap's: deep umber, ochre warts)
+      { name: 'verdigris', share: 1, cap: { a: '#1c5650', b: '#bfe8d0' } },          // (a verdigris agaric's: blue-green, pale mint scales)
+      { name: 'violet', share: 1, cap: { a: '#3c1e58', b: '#e070b8' } },          // (an amethyst deceiver's: deep violet, its flecks made pink)
+      { name: 'sulphur', share: 1, cap: { a: '#b48c1c', b: '#f4f0e4' } }],          // (a sulphur tuft's: ochre-yellow, its flecks made white)
     fx: { glow: [{ what: 'gills', amount: 0.32, pulse: true }], pulse: { beat: 10, depth: 0.25 }, glowColour: '#cbd0f4', glowMix: 0.85, day: 0.02, writhe: { amount: 3.5, beat: 11 } } },
   // CORAL BUSH: a leafless bush of stony branches from one fused, knobbly foot, forking by twos in curves, round and
   // lumpy, thicker at each fork and tapering to blunt rounded tips, its skin pitted all over; chalky pale low down and
@@ -1218,6 +1241,29 @@ export const RECIPES = [
       { tag: 'aerial', on: 'stem', n: 3, t: [0.3, 0.95], el: [-1.45, -1.2], len: [0.25, 0.5], clear: 0.01, r0: 0.006, r1: 0.004, segs: 2, sides: 3, minSides: 3, strength: 0.5, pull: 'down', wander: 0.1, level: 2, bare: true, at: 0.5, wood: { bark: 'fibre', a: '#4a3a26', b: '#8a7454' } },
     ],
     foliage: [{ type: 'frond', on: 'blade', cell: 'monstera', youngCell: 'monsteraYoung', adultAt: 0.5, youngShare: 0.15, width: [0.88, 1.0], fold: 0.08, roll: 0.2 }] },
+  // TROPICAL PITCHER PLANT (FLORA ANSWERS: the game's maker, "There are real plants like that ... it would be cool to have
+  // some modeled after the real plant"), after Nepenthes x ventrata, the common climbing pitcher plant (photographs in
+  // reference/flora/pitcher): a few thin stems that rise and arch over, glossy bright green lance leaves along them, the
+  // midrib of each running on as a thin tendril that hangs down and turns up into the foot of a pitcher hanging below it;
+  // the pitcher a hand long, a swollen green foot and a red-flushed upright neck to a ribbed red rim (the peristome), its
+  // lid as big as its mouth held up over it from the back; a pitcher that reaches the ground stands on it, with two fringed
+  // wings down its front, as the lower pitchers do; young pitchers small with their lids shut
+  { id: 'pitcherPlant', label: 'Tropical pitcher plant', family: 'Jungle and tropical', height: 0.9, seedling: 0.2, vary: 0.15, noSeedLeaves: true, quality: { potato: 750, normal: 900, gaming: 1800 },
+    wood: { bark: 'smooth', a: '#3e4a1c', b: '#6a7a30', keepYoung: true }, leaf: { a: '#24501a', b: '#5e9a2c', c: '#4a6a22', gloss: 0.6, through: 0.3 }, light: { lump: 0.2, mix: 0.4, dark: 0.6 }, wind: { sway: 0.7, flutter: 0.4 },
+    axes: [
+      { tag: 'stem', n: [2, 3], min: 1, ring: 0.05, el: [1.0, 1.35], len: [0.6, 0.95], r0: 0.0065, r1: 0.004, segs: 6, sides: 5, minSides: 3, strength: 0.05, sag: [0.25, 0.5], wander: 0.08, level: 0, keep: true, flare: 1 },
+      { tag: 'blade', on: 'stem', n: [5, 8], min: 2, t: [0.1, 1], arrange: 'alternate', el: [-0.1, 0.4], len: [0.26, 0.36], lenRamp: [1, 0.7, 1], tube: false, segs: 4, strength: 0, sag: [0.2, 0.35], wander: 0.04, level: 1, at: 0, full: 0.6 },
+      { tag: 'tendril', on: 'blade', n: 1, t: [1, 1], follow: true, el: [-1.3, -0.9], len: [0.1, 0.17], r0: 0.0028, r1: 0.0022, segs: 6, sides: 3, minSides: 3, strength: 0.2, pull: 'down', wander: 0.02, level: 2, keep: true, at: 0.1, full: 0.7, wood: { bark: 'smooth', a: '#4a5a1e', b: '#7a8a34' } },
+    ],
+    foliage: [
+      { type: 'frond', on: 'blade', cell: 'lance', width: [0.09, 0.11], fold: 0.15, roll: 0.15 },
+      { type: 'vessels', on: 'tendril', prob: 0.4, size: [0.12, 0.17], mouth: [0.14, 0.16], lean: [0, 0.08], sides: [6, 12], wall: 0.05, floor: 0.55, fromBack: true, youngSize: 0.3, foot: '#8aa83a', bark: 'flesh', leaf: { a: '#b03a2c', b: '#e07a5c', mute: 0 },
+        profile: [[0.4, 0], [1.1, 0.03], [1.6, 0.09], [1.9, 0.17], [1.92, 0.26], [1.6, 0.36], [1.1, 0.48], [0.97, 0.6], [1.0, 0.78], [1.04, 0.92], [1, 1]],
+        // (its foot colour at most aa a channel: the pale side of the foot is made half as bright again, kept within a byte;
+        // its floor seen down the mouth at the top of the swollen foot, so the inside, drawn in fewer rings, never shows through the waist)
+        lip: { r: 0.13, ribs: 26, a: '#5a1010', b: '#c8443a' }, inside: { a: '#d4b4a0', b: '#6a4a1a', vein: '#8a2a2a', veins: 0.3 }, lid: { size: 1.4, open: 0.8, cup: 0.2, a: '#7a8a2a', b: '#c0b45a' },
+        wings: { n: 2, apart: 0.45, w: 0.1 } },
+    ] },
   // BROMELIAD (a red guzmania), and a smaller pink one on a branch: see bromeliadOf
   bromeliadOf({ id: 'bromeliad', label: 'Bromeliad', flower: 'bromeliad' }),
   bromeliadOf({ id: 'bromeliadBranch', label: 'Bromeliad (on a branch)', flower: 'bromeliadPink', branch: true }),

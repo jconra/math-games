@@ -27,7 +27,7 @@ test('a plant that asks for none of the three has no second code and no mouths, 
     assert.equal(fxTwo(r), asks, r.id);
     const p = growPlant(r, { quality: 'potato', seed: 2 });
     if (!asks) assert.equal(p.fx2, undefined, r.id);
-    if (r.id !== 'pitcherGiant') assert.equal(p.mouths, undefined, r.id);
+    if (r.id !== 'pitcherGiant' && r.id !== 'pitcherPlant') assert.equal(p.mouths, undefined, r.id);          // (FLORA ANSWERS: the real pitcher plant tells its mouths too)
   }
 });
 

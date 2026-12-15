@@ -14,13 +14,13 @@
 // wants another wind than the library's start (WIND_START).
 //   const F = makeFlora(G);   F.draw(list, kinds, d, o, sun, sky)   list: 4 numbers a tree (x m, z m, height m, a number
 //   whose whole part mod 16 is its kind, an index into kinds); F.stats() -> { trees, drawn, triangles, calls, ready }
-import { growPlant, cellsOf } from '../flora/lib/grow.js?v=45';
-import { packCells, BARKS, BARK_SLOTS } from '../flora/lib/cells.js?v=45';
-import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=45';
-import { mipChain } from '../flora/lib/mips.js?v=45';
-import { RECIPE } from '../flora/lib/recipes.js?v=45';
+import { growPlant, cellsOf } from '../flora/lib/grow.js?v=46';
+import { packCells, BARKS, BARK_SLOTS } from '../flora/lib/cells.js?v=46';
+import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=46';
+import { mipChain } from '../flora/lib/mips.js?v=46';
+import { RECIPE } from '../flora/lib/recipes.js?v=46';
 import { GRASS_PATCH, GRASS_HUE, GRASS_SHORT } from './grass.js?v=2';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=45';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=46';
 
 // (how far the trees reach: all of them to `near`, thinning to one in five by `far`, none beyond; the kept ones drawn larger)
 export const FLORA_REACH = { near: { near: 500, far: 1400 }, normal: { near: 900, far: 2600 }, far: { near: 1500, far: 5000 } };
@@ -85,7 +85,10 @@ void main() {
   if (uDeep > 0.0) { vec3 deepL = mix(vA, vB, clamp(t.g * 0.45 + 0.15 * (vSd - 0.5), 0.0, 1.0)) * (t.r * 1.1 + 0.1) * vec3(0.62, 0.84, 0.56); leaf = mix(leaf, mix(deepL, vC * (t.r * 1.0 + 0.12) * vec3(0.7, 0.85, 0.62), 0.3 * smoothstep(0.3, 0.7, t.b)), uDeep) * mix(1.0, mix(0.68, 1.0, vUp), uDeep); }
   // (FLORA BARK: the bark's furrows shaded by how open it is, alpha, 0.5 on the whole, so the trees are no darker overall;
   // its relief is left to the Flora Library's own shader, as these trees are seen from far off)
-  vec3 base = mix(leaf * uTint * vTone, mix(vA, vB, t.g) * (t.r * 1.25 + 0.22) * (1.0 + 0.4 * (2.0 * t.a - 1.0)), bark) * mix(0.36, 1.0, vData.x * vData.x);
+  // (FLORA ANSWERS: a bark marked for it, the ponderosa's, each tree its own tint between its two pale colours, the
+  // library's red-brown and the orange it once was, as the game's maker asked: "a random value between the two colors")
+  vec3 wB = (bark > 0.5 && vData.z > 0.5) ? mix(vB, vC, fract(vSd * 5.37 + 0.21)) : vB;
+  vec3 base = mix(leaf * uTint * vTone, mix(vA, wB, t.g) * (t.r * 1.25 + 0.22) * (1.0 + 0.4 * (2.0 * t.a - 1.0)), bark) * mix(0.36, 1.0, vData.x * vData.x);
   vec3 nrm = normalize(vN); float ndl = dot(nrm, normalize(uSun)), diff = clamp(ndl * 0.75 + 0.25, 0.0, 1.0);
   // (canopy tops in the sun yellow-green, deep green in shade: the sun's warm light, the sky's cool)
   // (with deep greens the sun's light on a crown is less strong and less yellow, the sky's fill a little more)

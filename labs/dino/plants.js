@@ -5,7 +5,7 @@
 // a picture of that very tree, so its shape and colour match the tree you were just looking at), then nothing (the
 // ground beyond wears the wood's colour: land.js darkens it).
 // Real placement by wetness comes later; this is the land file's placing, as the Erosion Lab baked it.
-import { Flora } from '../flora/lib/flora.js?v=46';
+import { Flora } from '../flora/lib/flora.js?v=47';
 import { treesNear, grassSpots } from './land.js';
 
 // for each quality: the form drawn near (whole), the picture's size beyond it (far: the library's FAR, which also says
