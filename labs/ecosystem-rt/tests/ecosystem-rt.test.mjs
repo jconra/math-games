@@ -873,15 +873,16 @@ test('round twelve: the small kinds hide more easily: found from nearer, and cov
   assert.ok(h[1][0] < h[0][0] && h[1][1] <= h[0][1], 'cover hides them more: ' + JSON.stringify(h));
   assert.equal(f[1][2], f[0][2], 'a raptor is found as before'); assert.equal(h[1][2], h[0][2], 'and hidden as before');
 });
-test('round twelve: the small kinds breed faster and cheaper: a fed pair lays again within a third of a year, and not at 0', () => {
-  const laid = {};
+test('round twelve: the small kinds breed faster and cheaper: a fed pair lays again within a third of a year, and not at 0; two eggs a clutch at 1', () => {
+  const laid = {}, eggs = [];
   for (const on of [0, 1]) { let n = 0;
     for (const seed of [1, 2, 3]) { const sim = stage({ seed, costs: { smallBreed: on } }), [x, y] = landSpot(sim, 3);
       const f = put(sim, 'scavenger', x, y, 1, { water: 1, sex: 1 }), m = put(sim, 'scavenger', x + 2, y, 1, { water: 1, sex: 0 }); f.energy = f.eMax; m.energy = m.eMax;
       f.lastBred = sim.tick - Math.round(0.3 * TPY); m.lastBred = f.lastBred;
-      run(sim, 0.25 * TPY * TICK, () => sim.nests.length > 0); if (sim.nests.length > 0) n++; }
+      run(sim, 0.25 * TPY * TICK, () => sim.nests.length > 0); if (sim.nests.length > 0) { n++; if (on) eggs.push(sim.nests[0].n); } }
     laid[on] = n; }
   assert.ok(laid[1] >= 2 && laid[0] === 0, 'pairs that laid within the time: at 1 ' + laid[1] + ' of 3, at 0 ' + laid[0]);
+  assert.ok(eggs.every((n) => n >= 2), 'eggs a clutch at 1 (one more than the size rule gives): ' + eggs);
 });
 test('round twelve: the small kinds avoid raptors: a scavenger that saw raptors by one body goes to another away from them', () => {
   const pick = { 0: 0, 1: 0 };

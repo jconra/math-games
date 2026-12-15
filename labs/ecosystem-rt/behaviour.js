@@ -2075,7 +2075,9 @@ function layNest(sim, a) {
   // too, and the eggs laid are of the sex with room, so a kind at its maximum with its males gone still lays males)
   if (T.handCrowd > 0 && sim.usualN) { const C = crowdOf(sim, a.k), u = sim.usualN[a.k]; crowd = Math.max(0, 1 - T.handCrowd * Math.max(0, C.cnt / u - 1)); room = Math.max(0, Math.floor(C.most - C.cnt));
     if (T.crowdSex > 0) { rF = Math.max(0, Math.floor(C.most / 2 - C.cF)); rM = Math.max(0, Math.floor(C.most / 2 - C.cM)); room = rF + rM; crowd = 1; } }
-  const c = clutchOf(a.adult, a.g, T); if (SPECIES[a.k].small === true && T.smallBreed > 0) c.food /= 1 + T.smallBreed;   // (round twelve, "Small kinds breed faster and cheaper")
+  const c = clutchOf(a.adult, a.g, T); if (SPECIES[a.k].small === true && T.smallBreed > 0) { c.food /= 1 + T.smallBreed; c.n += Math.round(T.smallBreed); }
+  // (round twelve, "Small kinds breed faster and cheaper": and more eggs a clutch, one more for each 1 (a body of a few kilograms lays one
+  // egg by the size rule; with the gap alone shorter, 50-year runs showed no more eggs a year, as the breeding season held them))
   const can = Math.min(c.food, a.energy * 0.6), n = Math.min(room, Math.max(crowd < 1 ? 0 : 1, Math.round(c.n * can / c.food * (T.handEggs > 0 ? 1 + T.handEggs * sim.few[a.k] : 1) * crowd)));
   // (round two: she pays for the eggs she lays, each its share of the clutch: a clutch cut short by "Many means fewer eggs" costs her less)
   a.energy -= T.payLaid > 0 ? Math.min(can, c.food * n / c.n) : can; a.gravid = 0;
