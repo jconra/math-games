@@ -22,6 +22,7 @@ export function setClock(dayMin = 30, dpy = 4) {
   DAY_SECS = Math.round(dayMin * 60); TPD = Math.round(DAY_SECS / TICK); DPY = Math.max(1, Math.round(dpy)); TPY = TPD * DPY; DAYX = 86400 / DAY_SECS;
 }
 export const secs = (s) => Math.round(s / TICK);   // (seconds of the seen clock, as ticks)
+const WHY_WADE = 95;   // (round thirteen: behaviour.js's line for a fisher wading into the sea)
 export const CELL = 20;                             // one grid cell is this many map units across
 export const LOW = 0, SHRUB = 1, HIGH = 2, INSECTS = 3, FISH = 4;
 export const FOODS = ['low', 'shrub', 'high', 'insects', 'fish', 'carrion', 'meat', 'eggs'];
@@ -173,7 +174,13 @@ export function makeWorld(seed, S, land = null, T = null) {
     // steep for its weight either (island.js). `slope` and `slowAt` are the island's: the lab's own land is flat)
     island: !!isl, islandInfo: isl ? isl.info : null, shade: isl ? isl.shade : null, soil: isl ? isl.soil : null,
     // (a flier goes anywhere: over the sea, the cliffs and the water; it never asks the ground)
-    canWalk(x, y, a) { if (x < 2 || y < 2 || x > world.width - 2 || y > world.height - 2) return false; if (a.flies) return true; return isl ? isl.canWalk(x, y, a.m) : type[world.cellAt(x, y)] !== DEEP; },
+    // (round thirteen, the game's maker's "Spinosaurus wades into the shallow sea to fish": a wader (a.wade, its belly's height, set only
+    // when "The fisher and the flyers fish the sea" is on) may stand in the sea no deeper than that, while it goes to or fishes at its spot
+    // in the shallows (a.seaSpot), and otherwise only toward shallower water, to come out)
+    canWalk(x, y, a) { if (x < 2 || y < 2 || x > world.width - 2 || y > world.height - 2) return false; if (a.flies) return true; if (!isl) return type[world.cellAt(x, y)] !== DEEP;
+      if (isl.canWalk(x, y, a.m)) return true; if (!(a.wade > 0)) return false; const d = isl.seaDepth(x, y); return d > 0 && d <= a.wade && ((a.seaSpot >= 0 && a.why === WHY_WADE) || d <= isl.seaDepth(a.x, a.y) + 0.05); },
+    // (round thirteen: the sea's depth here, 0 where it is not sea)
+    seaDepth: (x, y) => isl ? isl.seaDepth(x, y) : 0,
     slopeAt: (x, y) => isl ? isl.slopeAt(x, y) : 0,
     // (on the island: metres to WALK to fresh water from here (the land file's drink map), and the water it leads to; a way round)
     drinkD: (x, y, kg) => isl ? isl.drinkD(x, y, kg) : 0, waterFrom: (x, y, kg) => isl ? isl.waterFrom(x, y, kg) : null, waterRoute: (x, y, kg) => isl ? isl.waterRoute(x, y, kg) : null,
@@ -282,6 +289,7 @@ function sampleIsland(L, TT) {
   // three stretches a tyrant could never cross between (0.8, 0.75 and 0.4 km2), at 35 two thirds of it is one stretch)
   const slopeAt = (x, y) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); return i < 0 || j < 0 || i >= fn || j >= fn ? 90 : S[j * fn + i]; };
   const canWalk = (x, y, kg) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return false; const f = j * fn + i, k = K[f]; if (k === 0 || k === 6) return false; return S[f] <= (kg > 1000 ? 35 : kg > 100 ? 38 : 42); };
+  const seaDepth = (x, y) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return 0; const f = j * fn + i; return K[f] === 0 ? Math.max(0, L.sea - L.height[f]) : 0; };
   const info = { start: L.header.start, seed: L.header.seed, world: L.world, fineCell: fc, n: fn, trees: L.trees.length / 6, boulders: L.boulders.length / 5 };
   // (HOW FAR TO A DRINK, on foot, for a body of its size: like the land file's drink map, the shortest walk eight ways over the
   // fine cells it can stand on to a river, pond or lake, but by its own steepest ground (the land file's is for 30 degrees), so
@@ -373,5 +381,5 @@ function sampleIsland(L, TT) {
     while (k < P.length - 1) { let far = k + 1; for (let j = Math.min(P.length - 1, k + 60); j > k + 1; j--) if (lineOpen(m, at[0], at[1], P[j][0], P[j][1])) { far = j; break; } pts.push(P[far]); at = P[far]; k = far; }
     if (!pts.length && P.length) pts.push(P[P.length - 1]);
     pts.reached = !!p.reached && reachable; return pts; };
-  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, drinkD, waterFrom, waterRoute, findPath, onMain, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), clearLine, obstacles: O, info };
+  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, seaDepth, drinkD, waterFrom, waterRoute, findPath, onMain, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), clearLine, obstacles: O, info };
 }

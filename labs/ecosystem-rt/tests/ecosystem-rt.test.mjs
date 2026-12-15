@@ -727,7 +727,8 @@ test('round eleven: species within a kind: each founder\'s by its id and the sha
 });
 const L11 = landFile('island-cliffs-seed7');
 test('round eleven: on the island a fisher fishes at the water\'s edge, and a flyer goes far by air and fishes over the water', { skip: !L11 && 'no land file here' }, () => {
-  const sim = makeSim({ seed: 3, species: nobody, costs: { breedSeason: 0 }, world: { land: 'island-cliffs-seed7' } }, { land: L11 }), w = sim.world;
+  // (round thirteen: with "The fisher and the flyers fish the sea" off, as round eleven made it; on, the flyer may skim the sea instead)
+  const sim = makeSim({ seed: 3, species: nobody, costs: { breedSeason: 0, seaFish: 0 }, world: { land: 'island-cliffs-seed7' } }, { land: L11 }), w = sim.world;
   // (a spot on foot 150-250 m from water, on the main island)
   let spot = null; for (let c = 0; c < w.N && !spot; c += 7) { const x = (c % w.W + 0.5) * CELL, y = ((c / w.W | 0) + 0.5) * CELL, d = w.drinkD(x, y, 7000); if (d > 150 && d < 250 && w.canWalk(x, y, { m: 7000, flies: false }) && w.waterRoute(x, y, 7000)) spot = [x, y]; }
   assert.ok(spot, 'a spot away from the water');
@@ -744,9 +745,11 @@ test('round eleven: on the island a fisher fishes at the water\'s edge, and a fl
 // ---------------------------------------------------------------- round twelve: the sea ----
 const LSEA = landFile('dino-island-seed7');
 const seaOff = { mosasaur: { on: false }, plesio: { on: false }, turtle: { on: false }, shark: { on: false } };
+const OFF13 = { seaHunt: 0, turtleNest: 0, seaFish: 0 };
 const landSig = (sim) => sim.animals.map((a) => a.id + ':' + a.x.toFixed(4) + ',' + a.y.toFixed(4) + ',' + a.energy.toFixed(3)).join('|');
 test('round twelve: the sea\'s four kinds swim only in the sea, and the land\'s run is the same with them or without them', { skip: !LSEA && 'no land file here' }, () => {
-  const a = makeSim({ seed: 12 }, { land: LSEA }), b = makeSim({ seed: 12, species: seaOff }, { land: LSEA });
+  // (round thirteen: with its three switches off, the sea and the land never meet, as in round twelve)
+  const a = makeSim({ seed: 12, costs: OFF13 }, { land: LSEA }), b = makeSim({ seed: 12, species: seaOff, costs: OFF13 }, { land: LSEA });
   assert.ok(a.sea && a.sea.animals.length >= 16, 'four families in the sea: ' + (a.sea && a.sea.animals.length));
   assert.equal(b.sea.animals.length, 0, 'none with the four turned off');
   const kinds = new Set(a.sea.animals.map((x) => SPECIES[x.k].id)); for (const k of ['mosasaur', 'plesio', 'turtle', 'shark']) assert.ok(kinds.has(k), k + ' in the sea');
@@ -934,4 +937,119 @@ test('round twelve: small kinds more cautious: a pack of little scavengers never
     run(sim, 60, () => { if (S.some((m) => m.alive && m.target === t && (m.state === STALK || m.state === CHASE))) { went[sw]++; return true; } return false; });
   }
   assert.ok(went[1] === 0 && went[0] >= 2, 'packs that went after the raptor: ' + JSON.stringify(went));
+});
+
+// ---------------------------------------------------------------- round thirteen: the sea and the land ----
+const kindN = (sim, id) => sim.animals.filter((x) => SPECIES[x.k].id === id);
+const moveTo = (sim, a, x, y) => { a.x = a.x0 = x; a.y = a.y0 = y; a.cell = sim.world.cellAt(x, y); a.bank = sim.world.bank[a.cell]; a.vx = a.vy = 0; a.thinkAt = sim.tick; a.next = sim.tick + 1; sim.nextDue = Math.min(sim.nextDue, a.next); };
+test('round thirteen: the three switches are in the Costs window, on, each with the game\'s maker\'s words', () => {
+  for (const key of ['seaHunt', 'turtleNest', 'seaFish']) { const it = C.TABLE.flatMap((g) => g.items).find((i) => i[0] === key); assert.ok(it, key); assert.equal(it[1], 1); assert.equal(it[2], 0); assert.equal(it[3], 1); assert.equal(it[4], 1); assert.ok(it[6].includes('The game\'s maker'), key + ' hover text'); }
+});
+test('round thirteen: with the three switches off the land runs the same with the sea or without; with only "Sea hunters take land animals" on too (nothing of the land goes in the sea then)', { skip: !LSEA && 'no land file here' }, () => {
+  const a = makeSim({ seed: 31, costs: OFF13 }, { land: LSEA }), b = makeSim({ seed: 31, species: seaOff, costs: OFF13 }, { land: LSEA }), c = makeSim({ seed: 31, costs: { ...OFF13, seaHunt: 1 } }, { land: LSEA });
+  for (let i = 0; i < 6; i++) { a.runTo(a.tick + TPD / 2); b.runTo(b.tick + TPD / 2); c.runTo(c.tick + TPD / 2); }
+  assert.equal(landSig(a), landSig(b)); assert.equal(landSig(a), landSig(c));
+  for (const x of a.animals) assert.equal(a.world.seaDepth(x.x, x.y) > 0 && !x.flies, false, 'none in the sea with the switches off');
+});
+test('round thirteen: whom a sea hunter may take of the land: an animal in the sea no more than half its weight; the shark only a young, hurt or very old one; never one on land or in the air', { skip: !LSEA && 'no land file here' }, async () => {
+  const { canTakeLand } = await import('../sea.js?v=13'), sim = makeSim({ seed: 3, costs: OFF13 }, { land: LSEA }), S = sim.sea, w = sim.world;
+  let sx = -1, sy = 0, lx = -1, ly = 0; for (let y = 100; y < w.height - 100 && (sx < 0 || lx < 0); y += 8) for (let x = 100; x < w.width - 100; x += 8) { const d = w.seaDepth(x, y); if (sx < 0 && d > 0.5 && d < 1.5) { sx = x; sy = y; } if (lx < 0 && w.canWalk(x, y, { m: 1000 })) { lx = x; ly = y; } }
+  const mosa = { k: kindIndex('mosasaur'), m: 10000 }, shark = { k: kindIndex('shark'), m: 2100 }, fisher = { k: kindIndex('fisher'), m: 4000, grow: 1, health: 1, failing: 0, alive: true, x: sx, y: sy, flies: false };
+  assert.ok(canTakeLand(S, mosa, fisher), 'the mosasaur takes a 4 t fisher standing in the sea');
+  assert.ok(!canTakeLand(S, mosa, { ...fisher, m: 7000 }), 'not a 7 t one: over half its weight');
+  assert.ok(!canTakeLand(S, mosa, { ...fisher, x: lx, y: ly }), 'not one on land');
+  assert.ok(!canTakeLand(S, mosa, { ...fisher, flies: true }), 'not a flyer');
+  assert.ok(!canTakeLand(S, shark, { ...fisher, m: 900 }), 'the shark leaves a grown, healthy one alone');
+  assert.ok(canTakeLand(S, shark, { ...fisher, m: 900, grow: 0.5 }), 'the shark takes a young one'); assert.ok(canTakeLand(S, shark, { ...fisher, m: 900, health: 0.4 }), 'and a hurt one');
+  assert.ok(!canTakeLand(S, shark, { ...fisher, m: 1500, grow: 0.8 }), 'but nothing over half its weight');
+});
+test('round thirteen: the turtle crawls up the sand, digs her nest 8 to 24 m from the water and goes back; the land\'s egg eater digs it up; her hatchlings run down to the sea', { skip: !LSEA && 'no land file here' }, () => {
+  const sim = makeSim({ seed: 12, costs: { handCrowd: 0, handEggs: 0, handDeath: 0 } }, { land: LSEA }), S = sim.sea, w = sim.world;
+  const t = S.animals.find((x) => SPECIES[x.k].id === 'turtle' && x.sex === 1 && x.grow >= 1); assert.ok(t, 'a grown female turtle');
+  const bc = S.beach.find((c) => S.floorAt((c % S.W + 0.5) * CELL, (((c / S.W) | 0) + 0.5) * CELL) >= t.need + 0.5); assert.ok(bc !== undefined, 'a beach');
+  t.x = t.x0 = (bc % S.W + 0.5) * CELL; t.y = t.y0 = (((bc / S.W) | 0) + 0.5) * CELL; t.z = t.z0 = t.tz = 1; t.energy = t.eMax; t.laying = true; t.layAt = null; t.gravid = 0; t.thinkAt = sim.tick; t.next = sim.tick + 1; S.due = sim.tick + 1;
+  let phases = new Set(), dryZ = 0;
+  const done = run(sim, 2 * DAY_SECS, () => { if (t.shore > 0) { phases.add(t.shore); if (t.z !== 0) dryZ++; } return phases.has(5) && t.shore === 0; });
+  assert.ok(done, 'she went ashore and came back (phases ' + [...phases] + ')'); assert.deepEqual([...phases].sort(), [1, 2, 3, 4, 5]);
+  assert.equal(dryZ, 0, 'on the sand, on the ground'); assert.ok(S.floorAt(t.x, t.y) > 0, 'back in the sea');
+  const q = sim.nests.find((n) => n.sea === true); assert.ok(q, 'her nest is in the land\'s list of nests'); assert.ok(S.nests.includes(q), 'and the sea\'s');
+  const fn = S.fn, f = Math.floor(q.y / S.fc) * fn + Math.floor(q.x / S.fc); assert.equal(S.K[f], 1, 'on the sand');
+  let near = 1e9; for (let dj = -8; dj <= 8; dj++) for (let di = -8; di <= 8; di++) { const g = f + dj * fn + di; if (S.K[g] === 0) near = Math.min(near, Math.hypot(di, dj) * S.fc); }
+  assert.ok(near >= 6 && near <= 28, 'up from the water: ' + near.toFixed(0) + ' m');
+  assert.ok(q.n >= 1 && sim.tally[t.k].beachNests === 1);
+  // (an egg eater, hungry, by the nest: it smells it and digs it up, by the land's rules for nests)
+  const n0 = q.n + 1; q.n = n0; const e = kindN(sim, 'eggthief')[0]; assert.ok(e, 'an egg thief');
+  const ex = e.x, ey = e.y; e.energy = e.eMax * 0.4; moveTo(sim, e, q.x + 3, q.y); run(sim, 120, () => q.n < n0);
+  assert.ok(q.n < n0, 'the egg thief dug into it'); assert.ok(sim.tally[e.k].turtleEggs >= 1, 'counted as turtle eggs dug');
+  e.energy = e.eMax; moveTo(sim, e, ex, ey);   // (and goes home, fed)
+  // (her hatchlings dig out, run down the sand and reach the water)
+  q.n = Math.max(2, q.n); const nH = q.n; q.hatchAt = sim.tick; q.lossAt = sim.tick + TPD; const before = new Set(S.animals.map((x) => x.id));
+  sim.runTo(Math.ceil((sim.tick + 1) / (TPD / 10)) * (TPD / 10) + 1);
+  const kids = S.animals.filter((x) => !before.has(x.id)); assert.equal(kids.length, nH, 'all hatched');
+  for (const k of kids) { assert.equal(k.shore, 6, 'running'); assert.ok(Math.hypot(k.x - q.x, k.y - q.y) < 3, 'at the nest'); }
+  run(sim, 600, () => kids.every((k) => !k.alive || k.shore === 0));
+  const made = kids.filter((k) => k.alive && k.shore === 0);
+  assert.equal(sim.tally[t.k].ranToSea, nH); assert.equal(sim.tally[t.k].reachedSea, made.length); assert.ok(made.length >= 1, 'hatchlings reached the sea');
+  for (const k of made) assert.ok(S.floorAt(k.x, k.y) > 0, 'in the water');
+});
+test('round thirteen: off, the turtle lays at the water\'s edge as in round twelve', { skip: !LSEA && 'no land file here' }, () => {
+  const sim = makeSim({ seed: 12, costs: { ...OFF13, handCrowd: 0 } }, { land: LSEA }), S = sim.sea;
+  const t = S.animals.find((x) => SPECIES[x.k].id === 'turtle' && x.sex === 1 && x.grow >= 1); t.energy = t.eMax; t.laying = true; t.layAt = null; t.thinkAt = sim.tick;
+  let up = 0; run(sim, DAY_SECS, () => { if (t.shore > 0) up++; return !t.laying; });
+  assert.equal(up, 0, 'never on the sand'); assert.equal(sim.nests.filter((n) => n.sea).length, 0, 'no nest on the land');
+});
+test('round thirteen: the fisher wades into the shallow sea to fish, no deeper than its belly, and eats the sea\'s fish; off, it never does', { skip: !LSEA && 'no land file here' }, () => {
+  const out = {};
+  for (const on of [1, 0]) {
+    const sim = makeSim({ seed: 3, costs: { seaFish: on } }, { land: LSEA }), S = sim.sea, w = sim.world, a = kindN(sim, 'fisher').find((x) => x.grow >= 1);
+    a.wade = S.wadeOf(a); assert.ok(a.wade > 1.2 && a.wade < 2.2, 'a grown fisher wades to about 1.6 m: ' + a.wade.toFixed(2));
+    // (by the shore, far from fresh water, hungry)
+    S.bestSpot(a, 1); const P = S.spots; let i = -1, far = 0; for (let j = 0; j < P.n; j++) { if (P.d[j] > a.wade) continue; const d = w.drinkD(P.sx[j], P.sy[j], a.m); if (d > far) { far = d; i = j; } }
+    if (!on) a.wade = 0;
+    moveTo(sim, a, P.sx[i], P.sy[i]); a.energy = a.eMax * 0.3; a.state = 0;
+    let deepest = 0; run(sim, 240, () => { const d = w.seaDepth(a.x, a.y); if (d > deepest) deepest = d; return false; });
+    out[on] = { deepest, ate: sim.tally[a.k].seaFishFood, wade: S.wadeOf(a) };
+  }
+  assert.ok(out[1].deepest > 0.3 && out[1].deepest <= out[1].wade + 0.05, 'it waded in: ' + out[1].deepest.toFixed(2) + ' m of its ' + out[1].wade.toFixed(2));
+  assert.ok(out[1].ate > 0, 'and ate the sea\'s fish');
+  assert.equal(out[0].deepest, 0, 'off: never in the sea'); assert.equal(out[0].ate, 0);
+});
+test('round thirteen: a flyer skims the sea near the shore for its fish; off, it never fishes the sea', { skip: !LSEA && 'no land file here' }, () => {
+  const out = {};
+  for (const on of [1, 0]) {
+    const sim = makeSim({ seed: 3, costs: { seaFish: on } }, { land: LSEA }), S = sim.sea, w = sim.world, a = kindN(sim, 'flyer').find((x) => x.grow >= 1);
+    let c = -1, far = 0; for (let k = 0; k < w.N; k++) if (S.skim[k] && w.water().d[k] > far) { far = w.water().d[k]; c = k; }
+    moveTo(sim, a, (c % w.W + 0.5) * CELL, (((c / w.W) | 0) + 0.5) * CELL); a.energy = a.eMax * 0.3; a.state = 0;
+    run(sim, 120); out[on] = sim.tally[a.k].seaFishFood;
+  }
+  assert.ok(out[1] > 0, 'it fished the sea: ' + out[1].toFixed(0)); assert.equal(out[0], 0, 'off: never');
+});
+test('round thirteen: a mosasaur lunges at a land animal standing in the shallows and takes it into the sea; its body is the sea\'s', { skip: !LSEA && 'no land file here' }, () => {
+  const sim = makeSim({ seed: 3, costs: { handDeath: 0 } }, { land: LSEA }), S = sim.sea, w = sim.world;
+  const b = kindN(sim, 'fisher').find((x) => x.grow < 1 && x.m < 4000) || kindN(sim, 'fisher')[0]; b.grow = 0.6; b.m = Math.min(b.m, 3000);
+  const m = S.animals.find((x) => SPECIES[x.k].id === 'mosasaur' && x.grow >= 1); m.energy = m.eMax * 0.2;
+  // (a spot 1 m deep with water deep enough for the mosasaur close by)
+  let px = -1, py = 0, mx = 0, my = 0;
+  for (let y = 150; y < w.height - 150 && px < 0; y += 6) for (let x = 150; x < w.width - 150 && px < 0; x += 6) { const d = w.seaDepth(x, y); if (d < 0.8 || d > 1.3) continue;
+    for (let k = 0; k < 16; k++) { const ax = x + Math.cos(k * 0.39) * 14, ay = y + Math.sin(k * 0.39) * 14; if (S.floorAt(ax, ay) >= m.need + 1) { px = x; py = y; mx = ax; my = ay; break; } } }
+  assert.ok(px >= 0, 'a place in the shallows');
+  moveTo(sim, b, px, py); b.state = 0; b.thinkAt = 1e15; b.next = 1e15;   // (it stands there: a staged scene)
+  m.x = m.x0 = mx; m.y = m.y0 = my; m.z = m.z0 = m.tz = 1; m.thinkAt = sim.tick; m.next = sim.tick + 1; S.due = sim.tick + 1;
+  // (no fish near it, and no other meal: fish within its reach are a surer meal, and it takes them first)
+  for (let c = 0; c < w.N; c++) if (Math.hypot((c % w.W + 0.5) * CELL - mx, (((c / w.W) | 0) + 0.5) * CELL - my) < 400) { w.amt[4][c] = 0; S.jelly[c] = 0; S.weed[c] = 0; }
+  for (const o of S.animals) if (o !== m && Math.hypot(o.x - mx, o.y - my) < 400) o.alive = false;
+  S.carcasses.length = 0;
+  const ok = run(sim, 120, () => !b.alive || b.seaFleeT > 0);
+  assert.ok(ok, 'the mosasaur bit it'); assert.ok(m.z > 0 && S.floorAt(m.x, m.y) > 0, 'from the water');
+  if (!b.alive) { assert.ok(S.carcasses.some((c) => c.land && c.id === b.id), 'its body in the sea'); assert.ok(!sim.carcasses.some((c) => c.k === b.k && c.born === sim.tick), 'not on the land'); }
+});
+test('round thirteen: on the sand a healthy grown turtle is too hard for a land hunter (the shell rule); a hatchling running down the sand is in the land\'s world', { skip: !LSEA && 'no land file here' }, () => {
+  const sim = makeSim({ seed: 12 }, { land: LSEA }), S = sim.sea, w = sim.world, fn = S.fn;
+  const t = S.animals.find((x) => SPECIES[x.k].id === 'turtle' && x.grow >= 1);
+  let f = -1; for (let g = 0; g < fn * fn; g++) if (S.K[g] === 1 && S.slope[g] < 10 && w.canWalk((g % fn + 0.5) * S.fc, ((g / fn | 0) + 0.5) * S.fc, { m: 7000 }) && w.onMain((g % fn + 0.5) * S.fc, ((g / fn | 0) + 0.5) * S.fc, 7000)) { f = g; break; }
+  const x = (f % fn + 0.5) * S.fc, y = ((f / fn | 0) + 0.5) * S.fc;
+  t.x = t.x0 = x; t.y = t.y0 = y; t.z = t.z0 = t.tz = 0; t.shore = 2; t.dry = true; t.until = 1e15; t.next = sim.tick + 1; S.due = sim.tick + 1;
+  const h = kindN(sim, 'tyrant').find((q) => q.grow >= 1); moveTo(sim, h, x + 25, y); h.energy = h.eMax * 0.3;
+  let went = 0; run(sim, 90, () => { if (h.target === t) went++; return false; });
+  assert.equal(went, 0, 'the tyrant never went for the whole grown turtle'); assert.ok(t.alive);
 });

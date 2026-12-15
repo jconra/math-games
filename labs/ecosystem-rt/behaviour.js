@@ -80,7 +80,12 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'it heard a female of its kind calling, ready to breed, and goes to her', 'she is ready to breed with no male in reach, and calls for one',
   'it runs for cover from a hunter', 'it lies low in cover while a hunter is near',
   // (round twelve, the sea's swimmers: sea.js WHY_BREATHE, WHY_LAY_EDGE)
-  'it needs air, so it swims up to breathe', 'she carries eggs and swims to the sea\'s edge by a beach to lay them'];
+  'it needs air, so it swims up to breathe', 'she carries eggs and swims to the sea\'s edge by a beach to lay them',
+  // (round thirteen, sea.js WHY_UP_BEACH .. WHY_LUNGE: the turtle on the beach, her hatchlings, the fisher wading, the sea hunters at the shore)
+  'she crawls up the beach to dig her nest above the waves', 'she digs her nest in the sand with her back flippers', 'she lays her eggs in the nest she has dug',
+  'she covers her nest with sand', 'she crawls back down the beach to the sea', 'it has just hatched and runs down the sand to the sea',
+  'hunger is its strongest need, and it wades into the shallow sea to fish', 'a hunter in the sea bit it, so it runs out of the water',
+  'it goes for an animal standing in the shallows'];
 export const WHY_TO_COVER = 85, WHY_LIE_LOW = 86;   // (round ten)
 export const WHY_TO_FEMALE = 83, WHY_CALL_FEMALE = 84;
 export const WHY_TO_GROUND = 53, WHY_LAY_GROUND = 54, WHY_MALE_GROUND = 55, WHY_AT_GROUND_F = 56, WHY_AT_GROUND_M = 57;
@@ -369,6 +374,8 @@ function stillOf(T, b) {
 }
 function think(sim, a) {
   const T = sim.T, g = a.g, w = sim.world, tick = sim.tick, Bal = sim.S.balance, A = sim.animals, rng = sim.rng, gr = sim.grid;
+  // (round thirteen: bitten by a hunter in the sea, it runs from it out of the water, before anything else)
+  if (a.seaFleeT > tick && a.seaThreat !== null && a.seaThreat.alive && w.seaDepth(a.x, a.y) > 0) { a.state = FLEE; a.threat = a.seaThreat; a.why = WHY_SEA_BIT; a.target = null; a.thinkAt = tick + ST(1); return; }
   const asleep = a.state === REST, light = sim.light, adult = a.grow >= 1, herds = Bal.herds;
   let see = T.sight * 0.08 + a.seeD * light + a.seeN * (1 - light), hear = a.hear, nose = a.nose;
   // (round two, WOKEN IN THE DARK: a sleeper roused by a hunter's charge or a blow (rouse) wakes with its senses full, and the hunter counts as seen)
@@ -628,6 +635,26 @@ function think(sim, a) {
   if (mingleOn && nC > 0 && nDz > 0) { prey = null; preyS = -1e9; for (let i = 0; i < nC; i++) { const b = CB[i], s2 = CS[i] - T.mingle * 0.8 * dangerAt(b.x, b.y); if (s2 > preyS) { preyS = s2; prey = b; preyEV = CE[i]; preySure = CP[i]; } CB[i] = null; } }
   if (gPrey !== null && hunger > T.bigHunger && (prey === null || preyS <= T.huntBar * (1 - 0.5 * K))) { prey = gPrey; preyS = gS; preyEV = gEV; preySure = 0; }
   if (hPrey !== null) { if (prey === null || preyS <= T.huntBar * (1 - 0.5 * K)) { prey = hPrey; preyS = hS; preyEV = hEV; preySure = hSure; } else if (hS > T.huntBar * (1 - 0.5 * K) && hS > preyS && hPrey !== prevT) sim.tally[a.k].hardPassed++; }
+  // (round thirteen, THE TURTLE ON THE SAND, the game's maker's "She crawls up the sand and digs a nest ... and the hatchlings run down to the
+  // sea": on the beach she and her hatchlings are in the land's world, weighed as prey by the land's own rules (can it catch it, bring it
+  // down, is it a meal worth the chase), except that a whole grown turtle in her shell is too hard for any hunter, the rule he kept for the
+  // mosasaur; her young, and a hurt or very old turtle, are not)
+  if (canHunt && !nwHunt && sim.sea && sim.sea.ashore.length > 0) { const AS = sim.sea.ashore;
+    for (let i = 0; i < AS.length; i++) { const b = AS[i]; if (!b.alive || !(b.shore > 0)) continue;
+      const dx = b.x - x, dy = b.y - y, d2 = dx * dx + dy * dy; if (d2 > R2) continue; const d = Math.sqrt(d2);
+      const vis = b.seen * (coverOn ? hideAt(sim, b, b.cell) : 1) * stillOf(T, b);
+      if (!(d < see * vis || (hunting && b === prevT) || (b.v > 0.19 && d < hear * (0.4 + 0.6 * b.v / b.vtop) * b.findK) || d < nose * 0.6 * b.findK || d < 6 + 12 * b.findK)) continue;
+      if (b.grow >= 1 && b.health >= 0.6 && !(b.failing > 0)) continue;
+      const myHit = T.wound * a.strike / b.tough, itsHit = T.wound * b.strike / a.tough; if (!(myHit * packK > 0.015 && b.m > a.m * 0.004) || (b === a.nwRef && tick < a.nwUntil)) continue;
+      const fights = b.grow > 0.6 && b.g[G.boldness] > 0.45 && itsHit > 0.03, vMe = a.vtop * a.slow, vIt = b.vtop * b.slow;
+      let catchP = 0.5 + 6 * (vMe - vIt) / (vMe + vIt) + 0.3 * (a.windSecs * a.wind - b.windSecs * b.wind) / (a.windSecs + b.windSecs) - 0.3 * d / R;
+      if (fights && catchP < 0.7) catchP = 0.7; if (catchP > 1) catchP = 1; if (catchP < 0) catchP = 0;
+      const hp = b.health < 0.25 ? 0.25 : b.health, kill = Math.min(1, myHit * packK * 5 / hp), risk = fights ? Math.min(1.5, itsHit * 5 / packK * hp) : 0;
+      const meal = Math.min(1, b.m * T.meatShare * T.meatValue * PLANT_KCAL / ((a.eMax * 0.5 + PLANT_KCAL) * (herds && g[G.herding] > 0.4 ? 1 + Math.min(5, a.herdN) * 0.6 : 1)));
+      const worthK = T.mealOK > 0 && meal < T.mealOK ? meal / T.mealOK : 1;
+      let s = catchP * kill * (0.35 * worthK + 0.65 * meal) - risk * (1.3 - 0.6 * g[G.boldness] + T.preyTaste * g[G.safePrey]) * (1 - 0.5 * K) + (rng.next() - 0.5) * 0.35 * (1 - g[G.intelligence]);
+      if (b === prevT && hunting) s += d < 110 ? 0.4 : 0.2;
+      if (s > preyS) { preyS = s; prey = b; preyEV = catchP * kill * meal; preySure = catchP * kill * Math.max(0, 1 - risk); } } }
   a.herdN = herdN;
   if (memMates && mN >= 2) { const kept = a.mgN * Math.pow(0.5, (tick - a.mgT) / TPY); if (mN >= kept) { a.mgN = mN; a.mgX = mX / mN; a.mgY = mY / mN; a.mgT = tick; a.mgB = w.bank[w.cellAt(a.mgX, a.mgY)]; } }
   if (palB !== null) { a.partner = palB; palB.partner = a; }
@@ -1216,13 +1243,33 @@ export function cycleOf(alarm, k) { const al = alarm > 1 ? 1 : alarm; return al 
 // (round eleven: the river or lake cell (water it could drink, never the sea) within `rc` cells of cell `c` with the most fish,
 // the nearer the better; -1 if none)
 const FISH_LOW = 6, FISH_FAR = 15;
-function bestFish(w, c, rc, shun = -1) {
+// (round thirteen, the game's maker's "the Pteranodons skim it": `skim`, the sea's 20 m squares near the shore (sea.js), counts as water a
+// flyer fishes over)
+const WHY_WADE = 95, WHY_SEA_BIT = 96;   // (sea.js's numbers for these WHY lines)
+function bestFish(w, c, rc, shun = -1, skim = null) {
   const W = w.W, cx = c % W, cy = (c / W) | 0, r = Math.ceil(rc), cap = w.cap[FISH], amt = w.amt[FISH], wet = w.water().d; let best = -1, bv = 0;
   for (let dy = -r; dy <= r; dy++) { const y = cy + dy; if (y < 0 || y >= w.H) continue;
-    for (let dx = -r; dx <= r; dx++) { const x = cx + dx; if (x < 0 || x >= W) continue; const k = y * W + x; if (!(cap[k] > 0) || wet[k] > 0.5) continue;
+    for (let dx = -r; dx <= r; dx++) { const x = cx + dx; if (x < 0 || x >= W) continue; const k = y * W + x; if (!(cap[k] > 0) || (wet[k] > 0.5 && !(skim !== null && skim[k] === 1))) continue;
       const d = Math.hypot(dx, dy); if (d > rc) continue; if (shun >= 0 && Math.abs(x - shun % W) <= 3 && Math.abs(y - ((shun / W) | 0)) <= 3) continue;
       const v = amt[k] / (1 + 0.3 * d); if (v > bv) { bv = v; best = k; } } }
   return best;
+}
+// (round thirteen, the game's maker's "Spinosaurus wades into the shallow sea to fish": it weighs the best spot in reach where it can wade
+// out to fish (sea.js bestSpot: no deeper than its belly) against the best fresh water in reach, by the same measure (the most fish, the
+// nearer the better), and goes to the better. True if it chose the sea)
+function seaFish(sim, a, atEdge, here) {
+  const w = sim.world, S = sim.sea, amt = w.amt[FISH], tick = sim.tick; a.wade = S.wadeOf(a);
+  if (a.seaSpot >= 0 && S.spots !== null && (a.state === FISHING || (a.state === TO_FOOD && a.why === WHY_WADE)) && amt[S.spots.c[a.seaSpot]] > FISH_LOW && S.spots.d[a.seaSpot] <= a.wade) {
+    const P = S.spots, i = a.seaSpot; a.fishC = P.c[i]; a.why = WHY_WADE;
+    if (a.state === TO_FOOD && Math.hypot(P.sx[i] - a.x, P.sy[i] - a.y) < 4) a.state = FISHING;
+    return true; }
+  const sp = S.bestSpot(a, FISH_FAR); a.seaSpot = -1; if (sp === null) return false;
+  const vHere = atEdge && here >= 0 && amt[here] > FISH_LOW ? amt[here] : 0;
+  const far = bestFish(w, a.cell, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1), vFar = far >= 0 && amt[far] > FISH_LOW ? amt[far] / (1 + 0.3 * Math.hypot((far % w.W + 0.5) * CELL - a.x, (((far / w.W) | 0) + 0.5) * CELL - a.y) / CELL) : 0;
+  if (sp.v <= Math.max(vHere, vFar)) return false;
+  a.seaSpot = sp.i; a.fishC = sp.c; a.why = WHY_WADE; a.food = null;
+  if (Math.hypot(sp.sx - a.x, sp.sy - a.y) < 4 || Math.hypot(sp.x - a.x, sp.y - a.y) < 12) { a.state = FISHING; return true; }
+  a.state = TO_FOOD; a.tx = sp.sx; a.ty = sp.sy; a.pace = BRISK; a.route = null; return true;
 }
 function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nose, cellsToWater, wd, sameHunt, see, lead, myS, tdChosen) {
   const T = sim.T, w = sim.world, g = a.g, tick = sim.tick, rng = sim.rng, hunter = (a.eats & B_MEAT) !== 0;
@@ -1275,11 +1322,15 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     // the water itself)
     // (and it fishes the best water in reach, not only the nearest: round ten's fisher stood at one fished-out pool for good, and
     // with fish first it went hungry so; a pool fished down to FISH_LOW kg it leaves for the best water within FISH_FAR cells)
-    const atEdge = a.flies ? cellsToWater < 0.5 : cellsToWater <= (w.island ? 0.4 : 1.5), here = bestFish(w, a.cell, 1.5);
+    // (round thirteen, with "The fisher and the flyers fish the sea" on: a flyer skims the sea near the shore as it does the lakes; the fisher
+    // wades into the shallow sea when the best fish in reach are there (seaFish))
+    const seaOn = T.seaFish > 0 && sim.sea !== null && w.island, skim = seaOn && a.flies ? sim.sea.skim : null;
+    const atEdge = a.flies ? cellsToWater < 0.5 || (skim !== null && skim[a.cell] === 1) : cellsToWater <= (w.island ? 0.4 : 1.5), here = bestFish(w, a.cell, 1.5, -1, skim);
+    if (seaOn && !a.flies && seaFish(sim, a, atEdge, here)) return;
     if (atEdge && here >= 0 && w.amt[FISH][here] > FISH_LOW) { a.state = FISHING; a.fishC = here; a.why = 1; return; }
     // (one on foot away from the water first takes its known way to the nearest water; a pool it found no way to it shuns a while)
     if (!atEdge && w.island && !a.flies) { const r = w.waterRoute(a.x, a.y, a.m); if (r !== null) { const p = r[r.length - 1]; a.state = TO_FOOD; a.food = null; a.tx = p[0]; a.ty = p[1]; a.why = 1; a.pace = BRISK; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; return; } }
-    const far = bestFish(w, a.cell, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1);
+    const far = bestFish(w, a.cell, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1, skim);
     if (far >= 0 && far !== here && w.amt[FISH][far] > FISH_LOW) { a.state = TO_FOOD; a.food = null; a.tx = (far % w.W + 0.5) * CELL; a.ty = (((far / w.W) | 0) + 0.5) * CELL; a.why = 1; a.pace = BRISK; a.route = null; return; }
     if (atEdge) { a.state = FISHING; a.fishC = here; a.why = 1; return; }
     if (w.island && !a.flies) { const r = w.waterRoute(a.x, a.y, a.m); if (r !== null) { const p = r[r.length - 1]; a.state = TO_FOOD; a.food = null; a.tx = p[0]; a.ty = p[1]; a.why = 1; a.pace = BRISK; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; return; } }
@@ -1747,9 +1798,15 @@ function act(sim, a, dt) {
   switch (a.state) {
     case GRAZE: stop(a); if (eatHere(sim, a, dt) < 0.02 || a.energy >= a.eMax * 0.985) a.thinkAt = tick; break;
     case FISHING: {
+      // (round thirteen: the fisher wades out to its spot in the shallow sea first, then fishes there)
+      if (a.seaSpot >= 0 && !a.flies && sim.sea !== null && sim.sea.spots !== null) { const P = sim.sea.spots, i = a.seaSpot, dx = P.x[i] - a.x, dy = P.y[i] - a.y, d = Math.hypot(dx, dy);
+        if (d > 1.5) { const x0 = a.x, y0 = a.y; steer(sim, a, Math.atan2(dy, dx), WALK, d, dt);
+          if (Math.hypot(a.x - x0, a.y - y0) < 0.05 * a.walk * dt) { if (++a.stuckN >= 4) { a.stuckN = 0; a.seaShun = i; a.seaShunT = tick + TPD / 2; a.seaSpot = -1; a.thinkAt = tick; } } else a.stuckN = 0;
+          break; } }
       stop(a); const w = sim.world, c = a.fishC >= 0 && w.cap[FISH][a.fishC] > 0 ? a.fishC : w.water().near[a.cell]; if (c < 0) { a.thinkAt = tick; break; }
       const amt = w.amt[FISH][c]; let kg = a.bite * dt / 60 * DAYX * 1.5 * a.eatK * amt / (amt + 20); if (kg > amt) kg = amt;
-      w.amt[FISH][c] = amt - kg; gain(sim, a, kg * QUAL[4] * PLANT_KCAL * a.eff[4] * ANIMAL_FOOD, WET[4]);
+      w.amt[FISH][c] = amt - kg; const fishFood = kg * QUAL[4] * PLANT_KCAL * a.eff[4] * ANIMAL_FOOD; gain(sim, a, fishFood, WET[4]);
+      if (w.nod[c] === 1) sim.tally[a.k].seaFishFood += fishFood;   // (round thirteen: fish from the sea)
       if (a.energy >= a.eMax * 0.985 || amt < 3) a.thinkAt = tick;
       break;
     }
@@ -1773,6 +1830,7 @@ function act(sim, a, dt) {
       if (a.food !== null && d >= 0) { if (a.food.meat !== undefined && d < a.reachD + 4) a.state = FEED; else if (a.food.n !== undefined && d < a.reachD + 3) raidNest(sim, a, a.food, dt); }
       // (round eleven: water it set out to fish and found no way to, it shuns for half a day)
       if (a.food === null && a.why === 1 && d < 0) { a.fishShun = sim.world.cellAt(a.tx, a.ty); a.fishShunT = tick + TPD / 2; }
+      if (a.food === null && a.why === WHY_WADE && d < 0) { a.seaShun = a.seaSpot; a.seaShunT = tick + TPD / 2; a.seaSpot = -1; }   // (round thirteen: so too a wading spot)
       if (d < 3) a.thinkAt = tick;
       break;
     }
@@ -1790,6 +1848,7 @@ function act(sim, a, dt) {
     }
     case STALK: case CHASE: {
       const p = a.target; a.huntT = tick;
+      if (p !== null && p.alive && p.sea === true && !(p.shore > 0)) { sim.tally[a.k].ends[END_AWAY]++; a.state = IDLE; a.target = null; a.thinkAt = tick; stop(a); break; }   // (round thirteen: a hatchling that made the sea is gone)
       if (p === null || !p.alive) { sim.tally[a.k].ends[p !== null && p.cause === CAUGHT ? END_KILL : END_BROKE]++; a.state = IDLE; a.thinkAt = tick; stop(a); break; }
       const dx = p.x - a.x, dy = p.y - a.y, d = Math.sqrt(dx * dx + dy * dy), reach = a.reachD + p.reachD * 0.5;
       if (d < reach + (a.v > p.v ? (a.v - p.v) * dt : 0)) {
@@ -1936,6 +1995,19 @@ function strike(sim, a, b) {
     b.shyOf = a.lin; b.shyUntil = tick + TPY * (0.15 + 2 * b.g[G.intelligence] * (0.5 + b.g[G.memory]));
     if (b.health < 0.6 || sim.rng.next() > b.g[G.boldness] * 0.7) { b.state = FLEE; b.threat = a; b.target = null; b.cool = tick + ST(40); b.why = 20; b.thinkAt = tick + ST(12); sim.tally[b.k].ends[END_DRIVEN]++; }
   }
+}
+// (round thirteen, the game's maker: "The mosasaur may take a land animal standing or swimming in the sea ...": a land animal in the shallows
+// bitten by a sea hunter (sea.js biteLand), by the land's rules for a blow: the harm, what injury it leaves, death and "Fewer means less
+// death". Still alive, it runs out of the water (think). Killed, its body is the sea's: it is taken off the land's list and returned)
+export function struckFromSea(sim, a, b, dmg) {
+  const tick = sim.tick;
+  b.health -= dmg; b.hitBy = a; b.hitAt = tick; b.hitWalk = 0; b.hitDo = b.state;
+  onBlow(sim, a, b, dmg);
+  tell(sim, b, EV.SEA_BIT, a.k, 1, a.id); tell(sim, a, EV.HIT, b.k, 1, b.id);
+  b.seaFleeT = tick + secs(30); b.seaThreat = a; b.seaSpot = -1;
+  if (b.health <= 0) { const c = die(sim, b, CAUGHT); if (!b.alive) { if (c !== null) { const i = sim.carcasses.lastIndexOf(c); if (i >= 0) sim.carcasses.splice(i, 1); } return c; } }
+  b.thinkAt = tick; wake(sim, b);
+  return null;
 }
 // (round twelve: the fight record's note of one side; `bodies`: other bodies with a tenth of their meat or more within 400 m of the first striker)
 const sideNote = (x) => ({ k: x.k, id: x.id, kg: Math.round(x.m), grown: x.grow >= 1 ? 1 : 0, sex: x.sex, st: x.state, why: x.why, tgt: x.target !== null ? x.target.k : -1, tgtKg: x.target !== null ? Math.round(x.target.m) : 0,
@@ -2094,6 +2166,7 @@ function stepNests(sim) {
   const N = sim.nests, T = sim.T, tick = sim.tick, rng = sim.rng; let dead = 0;
   for (let i = 0; i < N.length; i++) {
     const nest = N[i]; if (!nest.alive) { dead++; continue; }
+    if (nest.sea === true) continue;   // (round thirteen: a turtle's nest on the beach is the sea's to hatch (sea.js); it is here so the land's egg eaters find it)
     const mom = nest.mom !== null && nest.mom.alive ? nest.mom : null;
     // once a twentieth of a year (LIFE clock): small egg eaters take their share, unless she is there to stop them
     if (tick >= nest.lossAt) {
@@ -2134,6 +2207,7 @@ function raidNest(sim, a, nest, dt) {
   }
   if (ate > 0) gain(sim, a, ate * per, wetMeat);
   sim.lines[a.lin].raids += broke; sim.tally[a.k].eggsRaided += broke; sim.tally[nest.k].eggsLost += broke; sim.tally[a.k].eggKg += ate;
+  if (nest.sea === true) { sim.tally[a.k].turtleEggs += broke; nest.dugAt = sim.tick; nest.dugBy = a.k; }   // (round thirteen: a turtle's nest dug up)
   if (a.energy >= a.eMax * 0.985 || (nest.n < 1 && !(nest.cut > 0))) a.thinkAt = sim.tick;
 }
 
@@ -2275,6 +2349,9 @@ export function groundsDay(sim) {
 // ---------------------------------------------------------------- dying, and what is left ----
 export function die(sim, a, cause) {
   if (!a.alive) return null;
+  // (round thirteen: a turtle or a hatchling on the sand struck down by a land hunter dies by the sea's rules (its own kind's numbers), its
+  // body on the land (sea.js))
+  if (a.sea === true) return sim.sea ? sim.sea.dieAshore(a, cause) : null;
   // ("FEWER MEANS LESS DEATH": a kind below its usual numbers is spared some of its deaths; the animal is left weak but alive)
   // (round seven: "Less death on the full-size land too" at 0 keeps the hand to land smaller than the full size)
   // (round three, "Fewer of one sex, less death": a sex below half its kind's family counts as few for its own deaths, so the last

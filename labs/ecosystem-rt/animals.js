@@ -57,6 +57,10 @@ export class Animal {
     this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.walkE = 0; this.fw = null; this.fwWith = null; this.fwT = -1e9; this.rX = 0; this.rY = 0; this.rT = -1e9; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
     this.hitWalk = 0; this.hitDo = 0;
+    // (round thirteen: how deep it can wade (a fisher, with "The fisher and the flyers fish the sea"), its wading spot in the shallow sea and
+    // one it found no way to, and since when; the sea hunter that bit it in the shallows and how long it runs from it; a swimmer's time on
+    // the sand (sea.js SHORE_*), whether it is up on the dry sand, and the water it came up from or runs down to)
+    this.wade = 0; this.seaSpot = -1; this.seaShun = -1; this.seaShunT = 0; this.seaFleeT = 0; this.seaThreat = null; this.shore = 0; this.dry = false; this.landX = 0; this.landY = 0;
     // (round six: the animal it is warning off with a show, and since when; a big hunter's pack takedown lasts until this step)
     this.warnOf = null; this.warnT = 0; this.tdUntil = 0; this.huntT = -1e9; this.avoidC = null;
     // (round seven: a hunter's memory of searched ground and of prey (Hunters remember); an ambush it is in; a plant eater's
