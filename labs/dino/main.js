@@ -15,18 +15,18 @@
 //   the ground (land.js, terrain.js) in the Erosion Lab's colours; Mathwood's sky and daylight (cloudSky.js, daylight.js,
 //   copied unchanged); the Flora Library's plants (plants.js)
 import * as THREE from 'three';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=15';
-import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=15';
-import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=15';
-import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=15';
-import { STRIDE, DOING, kindLen, kindAdult, formCounts, formLine } from '../ecosystem-rt/animals.js?v=15';
-import { formName } from '../ecosystem-rt/real.js?v=15';
-import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=15';
-import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=15';
-import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=15';
-import { G } from '../ecosystem-rt/traits.js?v=15';
-import { LINK } from '../ecosystem-rt/herds.js?v=15';
-import { nameOf } from '../ecosystem-rt/story.js?v=15';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=16';
+import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=16';
+import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=16';
+import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=16';
+import { STRIDE, DOING, kindLen, kindAdult, formCounts, formLine } from '../ecosystem-rt/animals.js?v=16';
+import { formName } from '../ecosystem-rt/real.js?v=16';
+import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=16';
+import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=16';
+import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=16';
+import { G } from '../ecosystem-rt/traits.js?v=16';
+import { LINK } from '../ecosystem-rt/herds.js?v=16';
+import { nameOf } from '../ecosystem-rt/story.js?v=16';
 import { loadLand } from '../ecosystem-rt/island.js';
 import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
@@ -39,7 +39,7 @@ import { makeCrowd, STILL } from './driver.js?v=4';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
 import { makeSeaLook } from './sea.js?v=1';
-import { showCard, groupWord } from './card.js?v=7';
+import { showCard, groupWord } from './card.js?v=8';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -90,10 +90,10 @@ for (const [k, v] of Q) if (k.startsWith('kind.') && SPECIES.some((sp) => sp.id 
 let S = settingsWith(over);
 let post, engineHere = null;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=15');
+  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=16');
   const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=15', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=16', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
 }
@@ -234,7 +234,7 @@ function showNumbers() {
     for (const [s, n] of nowDoing) doing.set(s, n);
     const top = [...doing].sort((a, b) => b[1] - a[1]).map(([s, n]) => n + ' ' + DOING[s]);
     // (round fourteen: the species inside each kind that has several)
-    const fc = formCounts(st.buf, st.n), inside = el('div', 'cw-note'); inside.title = 'Five kinds are each a mix of real species. With "Species keep to their own" on (the Real-time Ecosystem Lab\'s Costs), each species has its own herds, packs and grounds and mates only with its own; a species with none left is gone for good. On the island the duck-bill and the mid hunter start with only enough animals for two of their four species.';
+    const fc = formCounts(st.buf, st.n), inside = el('div', 'cw-note'); inside.title = 'Five kinds are each a mix of real species. With "Species keep to their own" on (the Real-time Ecosystem Lab\'s Costs), each species has its own herds, packs and grounds and mates only with its own; a species with none left is gone for good. With "A room for each species" on, each species has room for young up to its kind\'s usual number, so a kind of two species can grow to about twice its number. On the island the duck-bill and the mid hunter start with enough animals for two of their four species; which two turns from run to run, so over many runs all four start ("All four species start", a trial, starts a pair of each).';
     inside.textContent = 'Species inside the kinds: ' + Object.keys(fc).map((k) => formLine(+k, fc[k], formName)).join(' · ') + '.';
     nowEl.replaceChildren(el('div', '', st.n + ' animals. ' + lines.join(' · ') + '.'), inside, el('div', 'cw-note', 'Doing now: ' + top.join(', ') + '.'));
   }

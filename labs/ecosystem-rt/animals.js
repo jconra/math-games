@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=15';
-import { SPECIES, WEAPONS } from './species.js?v=15';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=15';
-import * as C from './costs.js?v=15';
-import { founder } from './genetics.js?v=15';
-import { capsuleOf, inObstacle } from './physics.js?v=15';
-import { hash2 } from './rng.js?v=15';
-import { lengthOf } from './real.js?v=15';
+import { G, NG } from './traits.js?v=16';
+import { SPECIES, WEAPONS } from './species.js?v=16';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=16';
+import * as C from './costs.js?v=16';
+import { founder } from './genetics.js?v=16';
+import { capsuleOf, inObstacle } from './physics.js?v=16';
+import { hash2 } from './rng.js?v=16';
+import { lengthOf } from './real.js?v=16';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -232,12 +232,29 @@ export function formFor(sp, id) {
 // again. Only as many species start as there are pairs: on the island the duck-bill and the mid hunter start 5 animals (3 females, 2 males)
 // for 4 species, so only their two most common start (Parasaurolophus and Corythosaurus; Allosaurus and Albertosaurus, the first of the
 // three at a fifth each), and the others are not there at all. No random numbers: the run's dice fall as without it. Returns true if it dealt.)
-export function dealForms(sp, made) {
+// (round fifteen, with "A room for each species": `turn` { seed, k } turns the order with the run's number instead, so which species start
+// and which is dealt first change from run to run (the game's maker: "rotate through the various species if the island can't support all of
+// them"). The species dealt first gets the kind's grown pair (addHerds makes it first); the others the animals of any age, so the turn
+// also shares the grown and the young starters fairly between the species (round fourteen's fault: its second species mostly started young))
+export function dealForms(sp, made, turn = null) {
   const F = sp.forms; if (!F || F.length < 2 || !made.length) return false;
-  const order = F.map((f, i) => i).sort((p, q) => F[q][1] - F[p][1] || p - q);
-  const fem = made.filter((a) => a.sex === 1), mal = made.filter((a) => a.sex === 0), n = Math.max(1, Math.min(order.length, fem.length, mal.length));
+  const fem = made.filter((a) => a.sex === 1), mal = made.filter((a) => a.sex === 0), n = Math.max(1, Math.min(F.length, fem.length, mal.length));
+  const order = turn ? turnOrder(F.length, n, turn.seed, turn.k) : F.map((f, i) => i).sort((p, q) => F[q][1] - F[p][1] || p - q);
   fem.forEach((a, i) => { a.form = order[i % n]; }); mal.forEach((a, i) => { a.form = order[i % n]; });
   return true;
+}
+// (round fifteen: which `n` of a kind's `nf` species start, in which order, from the run's number alone (no dice). The run's number
+// steps a point round a circle by the golden ratio (runs with numbers side by side land far apart, and over many runs the points cover
+// the circle evenly); the circle is cut into nf x (nf-1) x ... pieces, one for each choice, laid out so that every nf pieces side by
+// side start each species once in each place: the first species dealt is the piece's number round the nf, the others come after it at
+// gaps of 1 to nf-1 (the duck-bills: 0 then 1, 1 then 2, 2 then 3, 3 then 0, then 0 then 2 ...). So over many runs each species starts
+// equally often and is as often first (the grown pair). `k` the kind, so the kinds do not turn in step)
+export function turnOrder(nf, n, seed, k) {
+  let Q = 1; for (let i = 0; i < n - 1; i++) Q *= nf - 1 - i;
+  const x = seed * 0.6180339887498949 + k * 0.7548776662466927, u = x - Math.floor(x), idx = Math.min(nf * Q - 1, Math.floor(u * nf * Q));
+  const first = idx % nf, gaps = Array.from({ length: nf - 1 }, (_, i) => i + 1), out = [first]; let r = Math.floor(idx / nf);
+  for (let pos = 0; pos < n - 1; pos++) { Q /= nf - 1 - pos; const d = Math.floor(r / Q); r -= d * Q; out.push((first + gaps.splice(d, 1)[0]) % nf); }
+  return out;
 }
 // (round fourteen, for the labs: how many of each species inside each kind that has several, from a frame's packed animals (slot 6 the
 // kind, slot 24 the species): { kind index: [how many of each, in species.js order] }; and that as one line of words)
@@ -277,7 +294,10 @@ export function populate(sim) {
     // usual numbers a small run's herds overran its land in the first years and crashed, and its hunters starved with them.
     // A kind with no usual number starts with that share of its start)
     // (the real-time lab: the number set for it, else its family by the family rule, on any land)
-    addHerds(sim, k, lin, base, set.n > 0 ? Math.round(set.n) : C.familyOf(C.adultMass(base, sim.T), sim.T));
+    let n = set.n > 0 ? Math.round(set.n) : C.familyOf(C.adultMass(base, sim.T), sim.T);
+    // (round fifteen, "All four species start" (a trial, off by default): a kind of several species starts with a female and a male of each)
+    if (sim.T.allSpecies > 0 && sim.T.ownSpecies > 0 && sp.forms && sp.forms.length > 1) n = Math.max(n, 2 * sp.forms.length);
+    addHerds(sim, k, lin, base, n);
   }
 }
 export function addHerds(sim, k, lin, base, n, at) {
@@ -322,7 +342,8 @@ export function addHerds(sim, k, lin, base, n, at) {
     }
   }
   // (round fourteen, "Species keep to their own": the starting animals' species dealt so that each species can breed)
-  const own = sim.T.ownSpecies > 0 && dealForms(sp, made);
+  // (round fifteen: with "A room for each species", which species start turns with the run's number)
+  const own = sim.T.ownSpecies > 0 && dealForms(sp, made, sim.T.speciesRoom > 0 ? { seed: sim.seed, k } : null);
   // (the young of a caring kind start at the side of a grown female of their herd, as they would have been raised)
   // (round fourteen: with species keeping to their own, at the side of one of their own species)
   const mums = made.filter((a) => a.grow >= 1 && a.sex === 1 && a.careSteps > TPD);
