@@ -18,11 +18,11 @@ import * as THREE from 'three';
 import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL } from './cells.js?v=46';
 import { paintAtlas, paintBark, paintGround } from './paint.js?v=46';
 import { mipChain } from './mips.js?v=46';
-import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=46';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=46';
+import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=47';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=47';
 import { onSupport } from './support.js?v=46';
 import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=46';
-import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=46';
+import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=47';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
