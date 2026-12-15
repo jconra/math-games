@@ -75,7 +75,7 @@ test('the six trees and the baobab: their Potato form changed, every other form 
 });
 
 test('each of them at Potato: nothing off what carries it, and its triangles within what the report says (lilacs, rhododendron, cottonwood over)', () => {
-  const over = { lilac: 1.15, lilacWhite: 1.15, rhododendron: 1.06, cottonwood: 1.35 };
+  const over = { lilac: 1.15, lilacWhite: 1.15, rhododendron: 1.06, cottonwood: 1.35, baobab: 1.6 };          // (the baobab: FLORA NEAR 3 draws its small branches at Potato, about 610 to 670 triangles, not 450)
   for (const id of NEAR2) for (const seed of [1, 3]) {
     const r = RECIPE[id], c = joinCheck(r, { quality: 'potato', seed });
     assert.equal(c.overAll + c.through.length + c.bareStalks, 0, `${id} seed ${seed}: a part off what carries it`);
