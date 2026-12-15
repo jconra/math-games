@@ -2139,8 +2139,11 @@ export function crowdOf(sim, k, f = -1) {
   const T = sim.T, tk = sim.tick; let cnt = 0, cF = 0, cM = 0;
   for (const b of sim.animals) if (b.k === k && b.alive && (f < 0 || b.form === f) && !(T.crowdOld > 0 && b.grow >= 1 && tk - b.born > 0.75 * b.lifeSteps)) { cnt++; if (b.sex) cF++; else cM++; }
   for (const q of sim.nests) if (q.alive && q.k === k && (f < 0 || (q.form | 0) === f)) { cnt += q.n; if (q.sexes) { for (let i = 0; i < q.n; i++) if (q.sexes[i]) cF++; else cM++; } else { cF += q.n / 2; cM += q.n / 2; } }
-  return { cnt, cF, cM, most: sim.usualN[k] * (1 + 1 / Math.max(0.01, T.handCrowd)) };
+  return { cnt, cF, cM, most: usualSp(sim, k, f) * (1 + 1 / Math.max(0.01, T.handCrowd)) };
 }
+// (round fifteen: the usual number a species is held near: its kind's, times "A species' share of the kind's number" for a kind of
+// several species with a room for each; a kind's own count (f -1) or a kind of one species, its kind's number as before)
+export const usualSp = (sim, k, f = -1) => f >= 0 && sim.T.speciesShare !== 1 && SPECIES[k].forms && SPECIES[k].forms.length > 1 ? sim.usualN[k] * sim.T.speciesShare : sim.usualN[k];
 // (once a day: how many more young each kind has room for, less a place kept for each female carrying eggs not laid yet)
 // (round fifteen: with "A room for each species", each species of each kind, in the kind's four places: `sim.roomW` 4)
 export function roomDay(sim) {
@@ -2170,7 +2173,7 @@ function layNest(sim, a) {
   // (ROUND THREE, the game's maker: "no mating or egg hatching if the population is at maximum. And more eggs if the population is
   // lower than the desired amount." With "Each sex its own half": each sex counted against half the kind's maximum, young and eggs
   // too, and the eggs laid are of the sex with room, so a kind at its maximum with its males gone still lays males)
-  if (T.handCrowd > 0 && sim.usualN) { const C = crowdOf(sim, a.k, spRoom(T) ? a.form | 0 : -1), u = sim.usualN[a.k];   // (round fifteen: her species' own count, with a room for each species)
+  if (T.handCrowd > 0 && sim.usualN) { const f = spRoom(T) ? a.form | 0 : -1, C = crowdOf(sim, a.k, f), u = usualSp(sim, a.k, f);   // (round fifteen: her species' own count, with a room for each species)
     crowd = Math.max(0, 1 - T.handCrowd * Math.max(0, C.cnt / u - 1)); room = Math.max(0, Math.floor(C.most - C.cnt));
     if (T.crowdSex > 0) { rF = Math.max(0, Math.floor(C.most / 2 - C.cF)); rM = Math.max(0, Math.floor(C.most / 2 - C.cM)); room = rF + rM; crowd = 1; } }
   const c = clutchOf(a.adult, a.g, T); if (SPECIES[a.k].small === true && T.smallBreed > 0) { c.food /= 1 + T.smallBreed; c.n += Math.round(T.smallBreed); }
