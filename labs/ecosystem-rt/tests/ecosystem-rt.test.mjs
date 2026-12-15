@@ -899,3 +899,16 @@ test('round twelve: the small kinds avoid raptors: a scavenger that saw raptors 
   }
   assert.ok(pick[1] > pick[0] && pick[1] >= 3, 'chose the body away from where it saw raptors: at 1 ' + pick[1] + ' of 4, at 0 ' + pick[0]);
 });
+
+test('round twelve: give way: a fisher with young gives way to a tyrant only passing by; at 0 it stands and makes a show at it', () => {
+  const warned = { 0: 0, 1: 0 }, far = { 0: 0, 1: 0 };
+  for (const gw of [0, 1]) for (const seed of [1, 2, 3]) {
+    const sim = stage({ seed, costs: { giveWay: gw } }), [x, y] = landSpot(sim, 6);
+    const m = put(sim, 'fisher', x, y, 1, { water: 1, tired: 0, wind: 1, sex: 1 }); m.energy = m.eMax * 0.9; m.g[G.boldness] = 0.95; m.g[G.defence] = 0.9; m.dependents = 1;
+    const t = put(sim, 'tyrant', x - 50, y + 12, 1, { water: 1, tired: 0, wind: 1 }); t.energy = t.eMax * 0.95; t.state = 1; t.tx = x + 120; t.ty = y + 12; t.pace = 1; t.thinkAt = 1e15;
+    run(sim, 80, () => { if (m.why === 49) warned[gw]++; return false; });
+    if (Math.hypot(m.x - t.x, m.y - t.y) > 40) far[gw]++;
+  }
+  assert.ok(warned[0] >= 10 && warned[1] <= 3, 'shows made: ' + JSON.stringify(warned));
+  assert.ok(far[1] >= 2, 'at 1 it ended well away: ' + JSON.stringify(far));
+});

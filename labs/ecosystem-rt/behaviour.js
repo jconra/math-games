@@ -725,9 +725,11 @@ function think(sim, a) {
     // and fishers dying mostly when they stood their ground against a tyrant that was not hunting them, both well fed, the two making
     // warning shows at each other until it came to blows. Now a meat eater does not stand against, nor warn off, a meat eater of
     // another kind that would get the better of it (its blows against the other's, each by health and the other's toughness, the
-    // other's counted "Give way to a stronger hunter" times), unless it guards its young: it moves off, and keeps well clear; inside the
+    // other's counted "Give way to a stronger hunter" times), unless it guards its young from one that is hunting (a parent gives way to
+    // one only passing, its young follow it: the fight record showed fishers with young making shows at tyrants walking by and striking
+    // first): it moves off, and keeps well clear; inside the
     // distance the other would strike from, it runs (watched: one walking off at the edge of a tyrant's reach was struck again and again))
-    if (stand && T.giveWay > 0 && hunter && (threat.eats & B_MEAT) !== 0 && threat.k !== a.k && guard <= 0.3 && threat.health * threat.strike / a.tough * T.giveWay > a.health * a.strike / threat.tough) {
+    if (stand && T.giveWay > 0 && hunter && (threat.eats & B_MEAT) !== 0 && threat.k !== a.k && (guard <= 0.3 || !hunting) && threat.health * threat.strike / a.tough * T.giveWay > a.health * a.strike / threat.tough) {
       stand = false; aside = true; if (uFear < 0.6) uFear = 0.6; if (hunting || threatD < TURN_AT + threat.reachD + a.reachD) { keepClear = false; if (uFear < 0.9) uFear = 0.9; } else if (!keepClear || keepR < threat.reachD + a.reachD + 30) { keepClear = true; keepR = threat.reachD + a.reachD + 30; } if (prevWhy !== WHY_KEEP_CLEAR) sim.tally[a.k].gaveWay++; }
   } else if (a.hitBy !== null && a.hitBy.alive && tick - a.hitAt < ST(6) && a.hitBy.lin !== a.lin) {
     // (struck by something that is no hunter of its kind: it hits back if it can win, else it runs)
