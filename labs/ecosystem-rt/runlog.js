@@ -78,7 +78,7 @@ export function makeTally() {
     // (round ten: bodies lying about)
     bodies: 0, bodyLooks: 0, toCover: 0, layLow: 0, lostHidden: 0, bodyFirst: 0, hardPassed: 0, backedOff: 0,
     // (round twelve: food burned walking, grown animals' walking)
-    walkE: 0, movedG: 0, daysG: 0 };
+    walkE: 0, movedG: 0, daysG: 0, gaveWay: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -204,6 +204,7 @@ export function logColumns(kinds) {
     ['a_day_hard_passed', 'Hunters: times a hunter passed over hard prey it would have chosen, for easier prey ("Hard prey last"), a day.'],
     ['a_day_backed_off', 'Hunters: times a hunter backed off from the one it was after when that stood its ground, a day.']);
   C.push(['walk_food', 'WALKING (round twelve): food burned walking and running over the year, as a share of what the bodies burn at rest (on the measure of food_got: 0.25 = walking cost a quarter as much again as lying still).'],
+    ['a_day_gave_way', 'Hunters: times one of this kind gave way to a stronger hunter of another kind rather than stand its ground or warn it off ("Give way to a stronger hunter"), a day.'],
     ['walked_a_day_grown', 'Metres on the map a grown animal walked or ran in a day, on average. The day clock runs a day in 30 minutes, so each metre on the map stands for 48 metres of a real day\'s walking.']);
   return C;
 }
@@ -254,7 +255,7 @@ export function logYear(sim) {
     { const per = TPY / TPD; row.push(r3(Y.meatKg / per), r3(Y.carrionKg / per), r3(Y.meatMade / per), r3(Y.meatEatenKg / per), r3(Y.eggsRaided / per), r3(Y.eggKg / per), r3(Y.eggsLost / per));
       row.push(r3(Y.plantKg[0] / per), r3(Y.plantKg[1] / per), r3(Y.plantKg[2] / per), r3(Y.tailBlows / per)); }
     { const per = TPY / TPD; row.push(Y.bodyLooks ? r3(Y.bodies / Y.bodyLooks) : 0, r3(Y.toCover / per), r3(Y.layLow / per), r3(Y.lostHidden / per), r3(Y.bodyFirst / per), r3(Y.hardPassed / per), r3(Y.backedOff / per)); }
-    row.push(r3(Y.walkE / need), Y.daysG ? r3(Y.movedG / Y.daysG) : 0);
+    row.push(r3(Y.walkE / need), r3(Y.gaveWay / (TPY / TPD)), Y.daysG ? r3(Y.movedG / Y.daysG) : 0);
     L.rows.push(row);
     sim.tally[k] = makeTally();
   }

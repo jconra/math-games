@@ -54,7 +54,7 @@ export class Animal {
     // a carcass it was driven off and keeps away from; the hunt its mother leads that it has joined)
     this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
     this.form = 0; this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.soar = false; this.fishC = -1; this.fishShun = -1; this.fishShunT = 0; this.wx = 0; this.wy = 0; this.way = 0;
-    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.walkE = 0; this.fw = null; this.fwWith = null; this.fwT = -1e9; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
+    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.walkE = 0; this.fw = null; this.fwWith = null; this.fwT = -1e9; this.rX = 0; this.rY = 0; this.rT = -1e9; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
     this.hitWalk = 0; this.hitDo = 0;
     // (round six: the animal it is warning off with a show, and since when; a big hunter's pack takedown lasts until this step)
@@ -170,6 +170,7 @@ export function fitMass(sim, a) {
   const h = C.heightOf(m, g); a.hShrub = C.shrubReach(h); a.hHigh = C.highReach(h); a.ht = h;
   // (round ten, "Small bodies are hard to find": a body under 100 kg is smelt, heard and come upon from nearer, by its weight to this power)
   a.findK = T.smallFind > 0 ? Math.min(1, Math.pow(Math.max(0.01, m) / 100, T.smallFind)) : 1;
+  if (sp.small === true && T.smallHide > 0) a.findK /= 1 + T.smallHide;   // (round twelve, "Small kinds hide more easily": smelt, heard and come upon from nearer still)
   a.seeD = T.sight * 0.92 * g[G.daySight] * (1 - T.glare * g[G.nightSight]); a.seeN = T.sight * 0.92 * g[G.nightSight];
   a.hear = C.hearingOf(g, T); a.nose = C.smellOf(g, T); a.seen = C.seenOf(m, g, T); a.heat = C.heatHold(m, g, T);
   a.windSecs = T.windSecs * (0.3 + 1.4 * g[G.stamina]) * frail;

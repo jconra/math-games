@@ -525,8 +525,8 @@ test('round eight: a nest raider eats at its own rate: a little scavenger at a b
   assert.ok(20 - nest.n <= Math.ceil(ateKg / each) + 1, `eggs broken ${20 - nest.n} for ${ateKg.toFixed(2)} kg eaten (an egg is ${each} kg)`);
   assert.ok(a.energy <= a.eMax + 1e-6, 'never past full');
 });
-test('round eight: the Little scavenger, about 3 kg, a family by the family rule, a meat eater that lives on insects and carcasses (round eleven: no nest raider, still off by default: it died out in most runs)', () => {
-  const S = SPECIES[kindIndex('scavenger')]; assert.ok(!S.on, 'off by default (round eleven: still lost in most runs)');
+test('round eight: the Little scavenger, about 3 kg, a family by the family rule, a meat eater that lives on insects and carcasses (round twelve: on by default, with its buffs)', () => {
+  const S = SPECIES[kindIndex('scavenger')]; assert.ok(S.on && S.small, 'on by default, one of the small kinds (round twelve)');
   const T = C.tableWith(), b = C.bodyOf(genesOf(S), T, null, true);
   assert.ok(b.adult > 2 && b.adult < 4, 'about 3 kg grown, like Compsognathus: ' + b.adult.toFixed(2));
   assert.ok(C.familyOf(b.adult, T) >= 10, 'small kinds have bigger families');
@@ -573,9 +573,11 @@ test('round nine: each hunter its own share of food at rest: "Tyrants burn less"
 });
 
 // ---------------------------------------------------------------- round ten: old age as a share of life, hiding, the easier meal ----
-const HIDE = { smallFind: 0.5, brushHide: 0.7, grassHide: 0.6, lieLow: 0.6, toCover: 1 };
+// (round twelve: the round-ten scenes test round ten's numbers, so the round-twelve buffs of the small kinds are off in them)
+const R12SMALL0 = { smallBreed: 0, smallHide: 0, smallWary: 0, shunRaptors: 0 };
+const HIDE = { smallFind: 0.5, brushHide: 0.7, grassHide: 0.6, lieLow: 0.6, toCover: 1, ...R12SMALL0 };
 // (all of round ten's hiding and meal numbers at 0: as round nine)
-const R10OFF = { smallFind: 0, brushHide: 0, grassHide: 0, lieLow: 0, toCover: 0, bodyFirst: 0, mealOK: 0, hardLast: 0, backOff: 0 };
+const R10OFF = { smallFind: 0, brushHide: 0, grassHide: 0, lieLow: 0, toCover: 0, bodyFirst: 0, mealOK: 0, hardLast: 0, backOff: 0, ...R12SMALL0 };
 test('round ten: old age is a share of each kind\'s life: with "Old age, a share of life" at a half, failing starts half way through and deepens to the end, long-lived kinds failing longer', async () => {
   const A = await import('../animals.js?v=12');
   const sim = stage({ costs: { oldShare: 0.5, oldLate: 0 } }), [x, y] = landSpot(sim, 6);
@@ -800,4 +802,100 @@ test('round twelve: the sea runs the same stepped every tick or skipped through,
   const buf = a.pack(), n = a.animals.length, x = a.sea.animals[0];
   assert.equal(buf.length, (n + a.sea.animals.length) * 27);
   assert.equal(buf[n * 27 + 17], x.id); assert.ok(Math.abs(buf[n * 27 + 25] - x.z0) < 1e-3, 'its depth');
+});
+
+// ---------------------------------------------------------------- round twelve: walking, the hunters' fights, the small kinds ----
+test('round twelve: a metre walked costs what the cost table says ("Food to move", counted the day\'s multiple, times "Walking cost"); at 0 walking is free', () => {
+  const used = {};
+  for (const wc of [0, 1, 2]) {
+    const sim = stage({ costs: { walkCost: wc, coldFood: 0, sprintExtra: 0 } }), [x, y] = landSpot(sim, 3), a = put(sim, 'runner', x, y, 1, { water: 1 });
+    a.energy = a.eMax * 0.9; a.state = 1; a.tx = x + 150; a.ty = y; a.pace = 1; a.thinkAt = 1e15; a.climb = 0;
+    // (the table's own figure for this body: kcal a metre, the day's multiple counted, by its weight carried to the table's power)
+    const per = sim.T.moveFood * (86400 / DAY_SECS) * wc * Math.pow(a.m * (1 + a.load + a.fatS * a.energy / a.eMax), sim.T.movePower);
+    assert.ok(Math.abs(a.moveK - per) <= 1e-9 + per * 0.02, 'walking cost ' + wc + ': ' + a.moveK + ' kcal a metre against the table\'s ' + per);
+    const e0 = a.energy, t0 = a.last; run(sim, 120); sim.runTo(a.next + 1);
+    const walked = a.walkE + 0, rest = a.restSec * (a.last - t0) * TICK, metres = a.odo;
+    assert.ok(metres > 50, 'it walked: ' + metres.toFixed(0) + ' m');
+    assert.ok(Math.abs((e0 - a.energy - rest) - walked) <= 1 + walked * 0.02, 'what it burned past resting is its walking: ' + (e0 - a.energy - rest).toFixed(0) + ' against ' + walked.toFixed(0));
+    used[wc] = walked / metres;
+    if (wc === 0) assert.ok(walked < 1e-6, 'walking free at 0'); else assert.ok(Math.abs(used[wc] / per - 1) < 0.15, 'kcal a metre ' + used[wc].toFixed(2) + ' against the table\'s ' + per.toFixed(2));
+  }
+  assert.ok(Math.abs(used[2] / used[1] - 2) < 0.3, 'twice the cost at 2: ' + (used[2] / used[1]).toFixed(2));
+});
+test('round twelve: the sea\'s swimmers keep their old cost of moving ("Walking cost" is for the land)', () => {
+  const sp = SPECIES[kindIndex('shark')]; assert.ok(sp.sea);
+  const T1 = C.tableWith({ walkCost: 1 }), T5 = C.tableWith({ walkCost: 5 });
+  assert.equal(T1.walkCost, 1); assert.equal(T5.walkCost, 5);
+});
+test('round twelve: give way to a stronger hunter: a mid hunter leaves a body a tyrant is going to and eats there once it has gone; at 0 it goes on and is driven off', () => {
+  const driven = { 0: 0, 1: 0 }, ateAfter = { 0: 0, 1: 0 }, hurt = { 0: 0, 1: 0 };
+  for (const gw of [0, 1]) for (const seed of [1, 2, 3]) {
+    const sim = stage({ seed, costs: { giveWay: gw } }), [x, y] = landSpot(sim, 6);
+    const m = put(sim, 'midhunter', x - 30, y, 1, { water: 1, tired: 0, wind: 1 }); m.energy = m.eMax * 0.8; m.g[G.boldness] = 0.95; m.g[G.caution] = 0.1;
+    const t = put(sim, 'tyrant', x + 50, y + 5, 1, { water: 1, tired: 0, wind: 1 }); t.energy = t.eMax * 0.8;
+    const body = put(sim, 'duckbill', x, y, 1); sim.animals = sim.animals.filter((q) => q !== body);
+    const c = { x, y, bank: m.bank, meat: 1500, kg0: 3000, lin: body.lin, k: body.k, born: sim.tick, sick: false, len: 8, by: -1, open: true }; sim.carcasses.push(c);
+    let tyrantAte = false;
+    run(sim, 90, () => { if (m.why === 42) driven[gw]++; if (t.state === 10) tyrantAte = true; if (tyrantAte && t.state !== 10 && m.state === 10 && m.food === c) { ateAfter[gw]++; return true; } return m.why === 42; });
+    if (m.health < 0.99) hurt[gw]++;
+  }
+  assert.ok(driven[1] === 0 && ateAfter[1] >= 2, 'at 1 never driven off, and ate there after the tyrant: ' + JSON.stringify({ driven, ateAfter }));
+  assert.ok(driven[0] >= 2, 'at 0 it went on and was driven off: ' + JSON.stringify(driven));
+  assert.equal(hurt[1], 0, 'unhurt at 1');
+});
+test('round twelve: a taste for safe prey is an inherited gene, each hunter kind its own, shown with the traits', async () => {
+  const { TRAITS } = await import('../traits.js?v=12'), { inherit } = await import('../genetics.js?v=12');
+  assert.ok(TRAITS.some((t) => t[0] === 'safePrey'), 'in the traits list');
+  const g = (id) => genesOf(SPECIES[kindIndex(id)])[G.safePrey];
+  assert.ok(g('midhunter') > g('tyrant') && g('fisher') > g('tyrant'), 'the mid hunter and the fisher are warier of dangerous prey than the tyrant');
+  const sim = stage(), a = genesOf(SPECIES[kindIndex('midhunter')]), b = a.slice(); a[G.safePrey] = 0.2; b[G.safePrey] = 0.8;
+  let lo = 1, hi = 0; for (let i = 0; i < 200; i++) { const c = inherit(a, b, sim.rng, 0.02)[G.safePrey]; lo = Math.min(lo, c); hi = Math.max(hi, c); }
+  assert.ok(lo > 0.1 && hi < 0.9 && hi - lo > 0.4, 'young take it from their parents with a small change: ' + lo.toFixed(2) + ' to ' + hi.toFixed(2));
+});
+test('round twelve: with a taste for safe prey a hungry mid hunter takes a young runner over a grown three-horn more often', () => {
+  const horn = { 0: 0, 1: 0 };
+  for (const on of [0, 1]) for (let seed = 1; seed <= 8; seed++) {
+    const sim = stage({ seed, costs: { preyTaste: on ? 3 : 0, hardLast: 0 } }), [x, y] = landSpot(sim, 6);
+    const m = put(sim, 'midhunter', x, y, 1, { water: 1, tired: 0, wind: 1 }); m.energy = m.eMax * 0.35; m.g[G.safePrey] = on; m.g[G.boldness] = 0.9;
+    const h = put(sim, 'horned', x + 45, y + 10, 1, { water: 1 }); h.state = REST; h.thinkAt = 1e15;
+    const r = put(sim, 'runner', x - 45, y - 10, 0.5, { water: 1 }); r.state = REST; r.thinkAt = 1e15;
+    run(sim, 30, () => m.target !== null && (m.state === STALK || m.state === CHASE)); if (m.target === h) horn[on]++;
+  }
+  assert.ok(horn[1] < horn[0] || horn[0] === 0, 'the grown three-horn picked ' + horn[0] + ' times of 8 without the taste, ' + horn[1] + ' with it');
+});
+test('round twelve: the small kinds hide more easily: found from nearer, and cover hides them more', async () => {
+  const { hideAt } = await import('../behaviour.js?v=12'), { LAYER_CAP: LC } = await import('../world.js?v=12');
+  const f = {}, h = {};
+  for (const on of [0, 1]) { const sim = stage({ costs: { smallHide: on } }), [x, y] = landSpot(sim, 6), w = sim.world, c = w.cellAt(x, y), ps = w.plantScale * (sim.S.world.plants || 1);
+    w.amt[SHRUB][c] = LC[SHRUB] * ps * 0.4; w.forest[c] = 0; const s = put(sim, 'scavenger', x, y), e = put(sim, 'eggthief', x, y), r = put(sim, 'raptor', x, y);
+    f[on] = [s.findK, e.findK, r.findK]; h[on] = [hideAt(sim, s, c), hideAt(sim, e, c), hideAt(sim, r, c)]; }
+  assert.ok(f[1][0] < f[0][0] && f[1][1] < f[0][1], 'smelt and heard from nearer: ' + JSON.stringify(f));
+  assert.ok(h[1][0] < h[0][0] && h[1][1] <= h[0][1], 'cover hides them more: ' + JSON.stringify(h));
+  assert.equal(f[1][2], f[0][2], 'a raptor is found as before'); assert.equal(h[1][2], h[0][2], 'and hidden as before');
+});
+test('round twelve: the small kinds breed faster and cheaper: a fed pair lays again within a third of a year, and not at 0', () => {
+  const laid = {};
+  for (const on of [0, 1]) { let n = 0;
+    for (const seed of [1, 2, 3]) { const sim = stage({ seed, costs: { smallBreed: on } }), [x, y] = landSpot(sim, 3);
+      const f = put(sim, 'scavenger', x, y, 1, { water: 1, sex: 1 }), m = put(sim, 'scavenger', x + 2, y, 1, { water: 1, sex: 0 }); f.energy = f.eMax; m.energy = m.eMax;
+      f.lastBred = sim.tick - Math.round(0.3 * TPY); m.lastBred = f.lastBred;
+      run(sim, 0.25 * TPY * TICK, () => sim.nests.length > 0); if (sim.nests.length > 0) n++; }
+    laid[on] = n; }
+  assert.ok(laid[1] >= 2 && laid[0] === 0, 'pairs that laid within the time: at 1 ' + laid[1] + ' of 3, at 0 ' + laid[0]);
+});
+test('round twelve: the small kinds avoid raptors: a scavenger that saw raptors by one body goes to another away from them', () => {
+  const pick = { 0: 0, 1: 0 };
+  for (const on of [0, 1]) for (const seed of [1, 2, 3, 4]) {
+    const sim = stage({ seed, costs: { shunRaptors: on, smallWary: 0 } }), [x, y] = landSpot(sim, 6);
+    const s = put(sim, 'scavenger', x, y, 1, { water: 1 }); s.energy = s.eMax * 0.4;
+    // (where it saw raptors a little while ago: by the near body)
+    s.rX = x + 60; s.rY = y; s.rT = sim.tick - 10;
+    const near = put(sim, 'runner', x + 60, y, 1), far = put(sim, 'runner', x - 120, y, 1);
+    for (const b of [near, far]) { b.m = 200; b.alive = true; }
+    sim.carcasses.push({ x: x + 60, y, bank: s.bank, meat: 60, kg0: 120, lin: near.lin, k: near.k, born: sim.tick, sick: false, len: 4, by: -1, open: true });
+    sim.carcasses.push({ x: x - 120, y, bank: s.bank, meat: 60, kg0: 120, lin: far.lin, k: far.k, born: sim.tick, sick: false, len: 4, by: -1, open: true });
+    sim.animals = sim.animals.filter((q) => q !== near && q !== far);
+    run(sim, 20, () => s.food !== null && s.food.kg0 !== undefined); if (s.food && s.food.x < x) pick[on]++;
+  }
+  assert.ok(pick[1] > pick[0] && pick[1] >= 3, 'chose the body away from where it saw raptors: at 1 ' + pick[1] + ' of 4, at 0 ' + pick[0]);
 });

@@ -36,6 +36,7 @@ const RING = (() => { const r = []; for (let dy = -14; dy <= 14; dy++) for (let 
 // flat out. Running harder than EASY of the way from a walk to flat out uses up breath.
 const STROLL = 0.7, WALK = 1, BRISK = 1.15, TROT = 1.3, FLAT = 2, EASY = 0.3;
 const B_INSECTS = 8, B_FISH = 16, B_CARRION = 32, B_MEAT = 64, B_EGGS = 128, B_GRID = 15;
+const RAPTOR_K = SPECIES.findIndex((s) => s.id === 'raptor');   // (round twelve: "Small kinds avoid raptors")
 const QUAL = [1, 0.9, 0.8, 2, 2.5];                 // food in a kg of: low plants, shrubs, high leaves, insects, fish
 const ANIMAL_FOOD = 0.8;                            // the share of meat, fish, eggs and insects a gut turns into food
 const BIG_X = 20;                                   // (round four: a plant eater this many times a pack hunter's weight is a giant to it, its last choice of prey)
@@ -308,6 +309,8 @@ export function hideAt(sim, b, c) {
     if (T.brushHide > 0 && b.ht < T.brushTall) v *= 1 - T.brushHide * Math.min(1, 2 * w.amt[SHRUB][c] / (LAYER_CAP[SHRUB] * ps)) * (1 - b.ht / T.brushTall);
     if (T.grassHide > 0 && b.ht < T.grassTall) v *= 1 - T.grassHide * Math.min(1, w.amt[LOW][c] / (LAYER_CAP[LOW] * ps)) * (1 - b.ht / T.grassTall);
   }
+  // (round twelve, "Small kinds hide more easily": cover hides the little scavenger and the egg thief more, by this power)
+  if (T.smallHide > 0 && v < 1 && SPECIES[b.k].small === true) v = Math.pow(v, 1 + T.smallHide);
   return v;
 }
 // (round ten, "Run for cover": an animal shorter than the brush with a hunter near lies low where it is if the cover there would hide it by
@@ -330,6 +333,12 @@ function coverNear(sim, a, t, minT) {
     const v = h + dm / 300 + 0.3 * Math.max(0, 1 - dt / 120); if (v < bv) { bv = v; best = c; }
   }
   return best;
+}
+// (round twelve: is there cover that would hide it within a square of x, y (the 3 by 3 squares round it))
+function coverBy(sim, a, x, y) {
+  const w = sim.world, cx = Math.min(w.W - 1, Math.max(0, (x / CELL) | 0)), cy = Math.min(w.H - 1, Math.max(0, (y / CELL) | 0));
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue; if (hideAt(sim, a, ny * w.W + nx) <= HIDE_ENOUGH) return true; }
+  return false;
 }
 function toCover(sim, a, t, prevWhy) {
   const w = sim.world, tick = sim.tick, dT = Math.hypot(t.x - a.x, t.y - a.y);
@@ -380,7 +389,11 @@ function think(sim, a) {
   // (round two, "Breeds with young at her side": at 1 a mother whose last young are still in her care comes ready in the next season all the same)
   // (round three, the game's maker: "no mating ... if the population is at maximum": with "No mating when full" she does not come
   // ready while her kind has no room for one more young; she stays ready to come in the moment room opens, in this season)
-  const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && (a.dependents === 0 || T.breedYoung > 0) && tick - a.lastBred > T.breedGap * TPY && e > T.breedReserve && inSeason(sim) && !(T.fullNoMate > 0 && sim.roomNow && sim.roomNow[a.k] < 1);
+  // (round twelve, "Small kinds breed faster and cheaper" (the little scavenger and the egg thief, the game's maker's buffs for a kind that dies
+  // out): the least time between clutches divided by one more than it, and fed well enough to breed at a quarter less at 1; her eggs cost her
+  // less too (layNest))
+  const smallA = SPECIES[a.k].small === true, sB = smallA ? T.smallBreed : 0;
+  const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && (a.dependents === 0 || T.breedYoung > 0) && tick - a.lastBred > T.breedGap * TPY / (1 + sB) && e > T.breedReserve * (1 - 0.25 * Math.min(1, sB)) && inSeason(sim) && !(T.fullNoMate > 0 && sim.roomNow && sim.roomNow[a.k] < 1);
   const pal = a.partner !== null && a.partner.alive && Math.abs(a.partner.x - a.x) + Math.abs(a.partner.y - a.y) < HERD_R ? a.partner : null;
   const herd0 = a.herdN, packK = (herds ? 1 + Math.min(3, a.herdN) * 0.7 * g[G.herding] * (0.5 + g[G.intelligence]) : 1) + (pal !== null ? 0.7 * (0.5 + g[G.intelligence]) : 0);   // (a partner hunts with it)
   let R = see * 1.8; if (hear > R) R = hear; if (nose > R) R = nose; if (R < 60) R = 60; if (R > MAXR * rk) R = MAXR * rk;
@@ -423,7 +436,7 @@ function think(sim, a) {
   const momS = (T.standBy > 0 || T.sizeUp > 0) && !hunter && a.sex === 1 && adult && (a.dependents > 0 || a.kids > 0); nYg = 0;
   // (round eight, "Mothers size up the hunter": the hunters it notices, its herd mates close enough to stand with it, and a mother of
   // its herd standing guard near it)
-  const sizeOn = T.sizeUp > 0 && !hunter; nHn = 0; nSm = 0; let standMate = null;
+  const sizeOn = T.sizeUp > 0 && !hunter; nHn = 0; nSm = 0; nSh = 0; let standMate = null;
   const hideMe = T.toCover > 0 && coverOn && a.m < COVER_KG && a.ht < T.brushTall;   // (round ten: a small animal that runs for cover)
   for (let o = 0; o < RING.length; o += 3) {
     if (looked > LOOK_MOST && RING[o + 2] > 1) break;
@@ -493,6 +506,10 @@ function think(sim, a) {
     if (hmOn && (b.eats & B_MEAT) === 0 && d < peD) { peD = d; peB = b; }
     if (smallPE && (b.eats & B_MEAT) === 0 && b.grow >= 1 && b.adult > 3000 && b.g[G.boldness] > 0.5 && d < gD) { gD = d; gB = b; }
     const itsHit = T.wound * b.strike / a.tough, myHit = T.wound * a.strike / b.tough;
+    // (round twelve, "Give way to a stronger hunter": a hunter walks round a stronger hunter of another kind that is not after it, outside
+    // the distance that one would turn on it from, and so never walks into its warning show on the way to food or water)
+    if (T.giveWay > 0 && hunter && (b.eats & B_MEAT) !== 0 && b.k !== a.k && b.grow >= 1 && b.health * itsHit * T.giveWay > a.health * myHit && !(b.target === a && (b.state === STALK || b.state === CHASE))) {
+      const r = TURN_AT + b.reachD + a.reachD + 6; if (d < r + a.v * 8 && d < shunD) { shunD = d; a.shun = b; a.shunR = r; } addDanger(b.x, b.y, r); if (nSh < SH.length) SH[nSh++] = b; }
     // a danger to it: a meat eater that could really hurt it
     if (sizeOn && (b.eats & B_MEAT) !== 0 && b.grow > 0.5 && nHn < HN.length) HN[nHn++] = b;
     if ((b.eats & B_MEAT) !== 0 && T.wound * b.strike / myTough * (b.herdN > 1 ? 2 : 1) > 0.035 && b.m > a.m * 0.02 && b.grow > 0.15) {
@@ -500,7 +517,10 @@ function think(sim, a) {
       // which), and so too one coming its way)
       const after = (b.target === a && (b.state === CHASE || b.state === STALK || b.state === FIGHT)) || (momS && b.target !== null && (b.target.momRef === a || (b.target.mom === a.id && b.target.grow < 0.5)) && (b.state === CHASE || b.state === STALK))
         || (hideMe && ((b.target !== null && b.target.lin === a.lin && (b.state === CHASE || b.state === STALK)) || comingAt(b, a, d))), always = T.dangerAlways > 0;
-      const alert = (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]) * (after ? 1.5 : (b.state === REST || b.state === FEED) && !always ? 0.45 : 1) * (tick < a.wary ? 1.35 : 1);
+      let alert = (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]) * (after ? 1.5 : (b.state === REST || b.state === FEED) && !always ? 0.45 : 1) * (tick < a.wary ? 1.35 : 1);
+      // (round twelve, "Small kinds are more cautious": they notice a hunter as a danger from farther off; "Small kinds avoid raptors": a raptor
+      // farther still, and it remembers where it saw one (for two days), to feed and look for bodies away from there)
+      if (smallA) { alert *= 1 + 0.5 * T.smallWary; if (T.shunRaptors > 0 && b.k === RAPTOR_K && b.grow > 0.5) { alert *= 1 + 0.5 * T.shunRaptors; if (d < alert && (tick - a.rT > TPD / 8 || d < Math.hypot(a.rX - x, a.rY - y))) { a.rX = b.x; a.rY = b.y; a.rT = tick; } } }
       if (d < alert) {
         if (!hunter && (b.eats & B_MEAT) !== 0 && sawH === null) sawH = b;
         // (DANGER WHATEVER IT IS DOING, with the switch on: one that is not hunting is kept clear of, not run from; it walks
@@ -572,7 +592,10 @@ function think(sim, a) {
       // (round ten, "A meal worth the chase": the third of a meal any sure catch counted for, however small, only for prey that fills
       // "A meal worth the chase" of what it and its pack mates would eat; less for less)
       const worthK = T.mealOK > 0 && meal < T.mealOK ? meal / T.mealOK : 1;
-      let s = catchP * kill * (0.35 * worthK + 0.65 * meal) - risk * (1.3 - 0.6 * g[G.boldness]) * (1 - 0.5 * K) + (rng.next() - 0.5) * 0.35 * (1 - g[G.intelligence]);
+      let s = catchP * kill * (0.35 * worthK + 0.65 * meal) - risk * (1.3 - 0.6 * g[G.boldness] + T.preyTaste * g[G.safePrey]) * (1 - 0.5 * K) + (rng.next() - 0.5) * 0.35 * (1 - g[G.intelligence]);
+      // (round twelve, A TASTE FOR SAFE PREY, an inherited gene (the game's maker: "Maybe preferences for certain groups of food needs to be in
+      // dino genetics"): prey that could hurt it counts against the hunt that much more, by its "Taste for safe prey" gene times the cost
+      // table's "Taste for safe prey"; young take it from their parents with a small change, as every gene. Above, in the risk's weight)
       // (round ten, "Not the same one again soon": one that stood its ground and that it backed off from lately, unless it is hungry)
       if (T.backOff > 0 && b === a.boffRef) { const left = 1 - (tick - a.boffT) / (T.backOff * TPD); if (left > 0) s -= 1.5 * left * (1 - Math.max(0, Math.min(1, (hunger - 0.2) / 0.6))); }
       // (what it has learned: shy of a kind that hurt it, keener on a kind it has killed)
@@ -661,6 +684,13 @@ function think(sim, a) {
       let worth = Math.min(c.meat, need) / (d + 40);
       // (WEIGH DANGER BEFORE SETTING OUT: a carcass with a danger by it is worth less, unless hunger leaves no better choice)
       if (T.dangerAhead > 0 && nDz > 0 && (T.carcassRepay > 0 ? repays : c.meat * 60 > need)) { if (worth > rawW) { rawW = worth; rawC = c; } const z = dangerAt(c.x, c.y); if (z > 0) worth *= Math.max(0, 1 - T.dangerAhead * z * (1 - tolH)); }
+      // (round twelve, "Give way to a stronger hunter": a body a stronger hunter of another kind is at, or heading for, is left to it, unless
+      // hunger leaves no better choice (the fight record: a well-fed mid hunter walking to the body a well-fed tyrant was going to, and killed)
+      if (nSh > 0) for (let i = 0; i < nSh; i++) if (SH[i].food === c && (SH[i].state === FEED || SH[i].state === TO_FOOD)) { worth *= tolH; break; }
+      // (round twelve, the small kinds: "more cautious", a body with no cover by it to run to is worth less; "avoid raptors", one near where
+      // it saw raptors in the last two days is worth less, the nearer the less)
+      if (smallA) { if (T.smallWary > 0 && !coverBy(sim, a, c.x, c.y)) worth *= 1 - 0.5 * Math.min(1, T.smallWary);
+        if (T.shunRaptors > 0 && tick - a.rT < 2 * TPD) worth *= Math.max(0.05, 1 - T.shunRaptors * Math.max(0, 1 - Math.hypot(c.x - a.rX, c.y - a.rY) / 300)); }
       if ((T.carcassRepay > 0 ? repays : c.meat * 60 > need) && worth > carcW) { carcW = worth; carc = c; carcD = d; carcFill = Math.min(1, left / need); }
     }
   }
@@ -677,7 +707,9 @@ function think(sim, a) {
   // (on the island: how far it must WALK to fresh water, from the land file, in cells; round cliffs and lakes, never the sea)
   const wd = w.water(), cellsToWater = w.island ? (a.flies ? wd.d[a.cell] : w.drinkD(x, y, a.m) / CELL) : wd.d[a.cell];
   let uFear = threatU;
-  let stand = false, whyFear = 6;
+  let stand = false, whyFear = 6, aside = false;
+  // (round twelve, "Small kinds are more cautious": one at a body or on its way to one leaves sooner when a hunter comes)
+  if (smallA && T.smallWary > 0 && threat !== null && (a.state === FEED || a.state === TO_FOOD)) uFear *= 1 + 0.5 * T.smallWary;
   if (threat !== null) {
     const myHit = T.wound * a.strike / threat.tough;
     // (a bold, armed animal that cannot outrun it, or has young beside it, turns and fights)
@@ -689,6 +721,14 @@ function think(sim, a) {
     const pressing = (hunting && (tt === a || (tt !== null && tt.momRef === a && guard > 0.3) || threatD < 45)) || (threatD < (guard > 0.3 ? TURN_AT + 50 * guard : TURN_AT) && threat.state !== REST && threat.state !== FEED && threat.state !== FLEE);
     if (!turned && pressing && (adult || a.m > threat.m * 2) && myHit > 0.04 && (g[G.boldness] > 0.5 || guard > 0.3) && (a.vtop * a.slow < threat.vtop * threat.slow * 1.15 || guard > 0.3 || a.wind < 0.2 || g[G.boldness] > 0.75)) { stand = true; whyFear = guard > 0.3 ? 9 : 8; if (threatD > (guard > 0.3 ? Math.max(45, 14 + 50 * guard) : 45)) uFear *= 0.25; }
     else if (!pressing && !turned && uFear > 0.3 && g[G.boldness] > 0.5 && myHit > 0.04) uFear = 0.3;
+    // (round twelve, GIVE WAY TO A STRONGER HUNTER, the game's maker's "less aggressive": the fight record showed grown mid hunters
+    // and fishers dying mostly when they stood their ground against a tyrant that was not hunting them, both well fed, the two making
+    // warning shows at each other until it came to blows. Now a meat eater does not stand against, nor warn off, a meat eater of
+    // another kind that would get the better of it (its blows against the other's, each by health and the other's toughness, the
+    // other's counted "Give way to a stronger hunter" times), unless it guards its young: it moves off, and keeps well clear; inside the
+    // distance the other would strike from, it runs (watched: one walking off at the edge of a tyrant's reach was struck again and again))
+    if (stand && T.giveWay > 0 && hunter && (threat.eats & B_MEAT) !== 0 && threat.k !== a.k && guard <= 0.3 && threat.health * threat.strike / a.tough * T.giveWay > a.health * a.strike / threat.tough) {
+      stand = false; aside = true; if (uFear < 0.6) uFear = 0.6; if (hunting || threatD < TURN_AT + threat.reachD + a.reachD) { keepClear = false; if (uFear < 0.9) uFear = 0.9; } else if (!keepClear || keepR < threat.reachD + a.reachD + 30) { keepClear = true; keepR = threat.reachD + a.reachD + 30; } if (prevWhy !== WHY_KEEP_CLEAR) sim.tally[a.k].gaveWay++; }
   } else if (a.hitBy !== null && a.hitBy.alive && tick - a.hitAt < ST(6) && a.hitBy.lin !== a.lin) {
     // (struck by something that is no hunter of its kind: it hits back if it can win, else it runs)
     threat = a.hitBy; threatD = Math.hypot(threat.x - x, threat.y - y); uFear = 1.5;
@@ -873,6 +913,11 @@ function think(sim, a) {
       else if (keepClear && threat !== null) {
         // (a danger that is not after it, and it is too close: it walks off to a safe distance, it does not bolt)
         const dd = threatD || 1; a.state = WANDER; a.tx = Math.max(4, Math.min(w.width - 4, x + (x - threat.x) / dd * keepR * 1.2)); a.ty = Math.max(4, Math.min(w.height - 4, y + (y - threat.y) / dd * keepR * 1.2));
+        // (round twelve, "Give way to a stronger hunter": out of its way, not ahead of it. Watched on seed 1001: a mid hunter walking off from a
+        // tyrant walked straight on, the way the tyrant was going, and was caught up and struck again and again. One that gives way to a
+        // hunter on the move steps aside from its course, to the side it is already on)
+        if (aside && threat.v > 0.3) { const hx = threat.vx / threat.v, hy = threat.vy / threat.v, sd = hx * (y - threat.y) - hy * (x - threat.x) >= 0 ? 1 : -1;
+          a.tx = Math.max(4, Math.min(w.width - 4, x - hy * sd * keepR * 1.2 + (x - threat.x) / dd * keepR * 0.3)); a.ty = Math.max(4, Math.min(w.height - 4, y + hx * sd * keepR * 1.2 + (y - threat.y) / dd * keepR * 0.3)); }
         a.pace = TROT; a.why = WHY_KEEP_CLEAR; a.thinkAt = tick + ST(3); if (st !== WANDER || prevWhy !== WHY_KEEP_CLEAR) sim.tally[a.k].keepClear++; }
       // (YOUNG STAY WITH THE HERD, round seven: a young one runs to its mother, or the middle of its herd, most times; and a mother
       // puts herself between the hunter and her young)
@@ -1018,6 +1063,8 @@ function standBy(sim, a, threat, momS) {
 // she could simply outrun it (a runner: her defence is speed), or the hunters near it outnumber her side. Her side: herself and
 // the grown herd mates within 60 of her that could hurt it. Her front guard counts with Blows by angle on.
 const HN = new Array(12).fill(null), SM = new Array(12).fill(null); let nHn = 0, nSm = 0;
+// (round twelve, "Give way to a stronger hunter": the stronger hunters of other kinds it noticed this think, for the carcasses)
+const SH = new Array(8).fill(null); let nSh = 0;
 function sizeUp(sim, a, h, quick) {
   const T = sim.T;
   if (a.vtop * a.slow >= 0.95 * h.vtop * h.slow) return 0;
@@ -1252,7 +1299,9 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
       if (rng.next() < g[G.herding]) { a.state = TO_FOOD; a.tx = Math.max(4, Math.min(w.width - 4, lead.tx + (rng.next() - 0.5) * 50)); a.ty = Math.max(4, Math.min(w.height - 4, lead.ty + (rng.next() - 0.5) * 50)); a.why = 31; a.pace = TROT; a.leadT = lead.leadT; a.leadS = myS; sim.tally[a.k].follows++; return; }
     }
     // (WANDER AWAY FROM THE HUNTERS, round seven: a hunter seen near here lately makes it keener to leave)
-    const awayK = T.wanderAway > 0 && tick - a.hT < 3 * TPD ? T.wanderAway * Math.max(0, 1 - Math.hypot(a.hX - a.x, a.hY - a.y) / 500) : 0;
+    // (round twelve, "Small kinds avoid raptors": the small kinds the same way from where they saw raptors in the last two days)
+    const wA = T.wanderAway > 0 ? T.wanderAway : SPECIES[a.k].small === true && T.shunRaptors > 0 && tick - a.rT < 2 * TPD ? T.shunRaptors : 0, wX = T.wanderAway > 0 ? a.hX : a.rX, wY = T.wanderAway > 0 ? a.hY : a.rY;
+    const awayK = wA > 0 && (T.wanderAway > 0 ? tick - a.hT < 3 * TPD : true) ? wA * Math.max(0, 1 - Math.hypot(wX - a.x, wY - a.y) / 500) : 0;
     if (best >= Math.max(0.1, (0.4 + 0.4 * g[G.roaming] + 0.3 * awayK) * a.memFv)) { a.state = GRAZE; a.fc = bc; a.why = 1; return; }
     // (a herd animal leans toward the herd when it picks where to feed next; a roamer less so, a stayer more)
     const lean = sim.S.balance.herds && herdN > 0 ? g[G.herding] * 0.0012 * (1.5 - g[G.roaming]) / (T.herdCycle > 0 ? cycleOf(a.alarm, T.herdCycle) : 1) : 0, d0 = lean > 0 ? Math.hypot(hx - a.x, hy - a.y) : 0, far0 = Math.max(3, Math.min(15, Math.round(Math.max(see, nose) / CELL * 0.6 * roamK)));
@@ -1271,7 +1320,7 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
         if (seven) { const px = (nx + 0.5) * CELL, py = (ny + 0.5) * CELL;
           if (drift) v += (Math.hypot(a.bgX - a.x, a.bgY - a.y) - Math.hypot(a.bgX - px, a.bgY - py)) * 0.0015;
           if (ming) v += (Math.hypot(a.gX - a.x, a.gY - a.y) - Math.hypot(a.gX - px, a.gY - py)) * 0.002 * T.mingle;
-          if (awayK > 0) v -= T.wanderAway * best * 0.8 * Math.max(0, 1 - Math.hypot(a.hX - px, a.hY - py) / 500); }
+          if (awayK > 0) v -= wA * best * 0.8 * Math.max(0, 1 - Math.hypot(wX - px, wY - py) / 500); }
         // (round three: on the island only a patch it can walk to, on its own stretch of ground: see world.js reachIn)
         // (round four, found by watching: nor a patch it has just found no way to: a nine-tonne three-horn among trunks asked for the
         // same patch again and again for most of a day, in round three as well)
@@ -2014,7 +2063,8 @@ function layNest(sim, a) {
   // too, and the eggs laid are of the sex with room, so a kind at its maximum with its males gone still lays males)
   if (T.handCrowd > 0 && sim.usualN) { const C = crowdOf(sim, a.k), u = sim.usualN[a.k]; crowd = Math.max(0, 1 - T.handCrowd * Math.max(0, C.cnt / u - 1)); room = Math.max(0, Math.floor(C.most - C.cnt));
     if (T.crowdSex > 0) { rF = Math.max(0, Math.floor(C.most / 2 - C.cF)); rM = Math.max(0, Math.floor(C.most / 2 - C.cM)); room = rF + rM; crowd = 1; } }
-  const c = clutchOf(a.adult, a.g, T), can = Math.min(c.food, a.energy * 0.6), n = Math.min(room, Math.max(crowd < 1 ? 0 : 1, Math.round(c.n * can / c.food * (T.handEggs > 0 ? 1 + T.handEggs * sim.few[a.k] : 1) * crowd)));
+  const c = clutchOf(a.adult, a.g, T); if (SPECIES[a.k].small === true && T.smallBreed > 0) c.food /= 1 + T.smallBreed;   // (round twelve, "Small kinds breed faster and cheaper")
+  const can = Math.min(c.food, a.energy * 0.6), n = Math.min(room, Math.max(crowd < 1 ? 0 : 1, Math.round(c.n * can / c.food * (T.handEggs > 0 ? 1 + T.handEggs * sim.few[a.k] : 1) * crowd)));
   // (round two: she pays for the eggs she lays, each its share of the clutch: a clutch cut short by "Many means fewer eggs" costs her less)
   a.energy -= T.payLaid > 0 ? Math.min(can, c.food * n / c.n) : can; a.gravid = 0;
   if (n < 1) { a.mate = null; sim.tally[a.k].crowdNoClutch = (sim.tally[a.k].crowdNoClutch || 0) + 1; return; }
