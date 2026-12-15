@@ -1276,12 +1276,12 @@ export const RECIPES = [
   // the pitcher a hand long, a swollen green foot and a red-flushed upright neck to a ribbed red rim (the peristome), its
   // lid as big as its mouth held up over it from the back; a pitcher that reaches the ground stands on it, with two fringed
   // wings down its front, as the lower pitchers do; young pitchers small with their lids shut
-  { id: 'pitcherPlant', label: 'Tropical pitcher plant', family: 'Jungle and tropical', height: 0.9, seedling: 0.2, vary: 0.15, noSeedLeaves: true, quality: { potato: 750, normal: 900, gaming: 1800 },
+  { id: 'pitcherPlant', label: 'Tropical pitcher plant', family: 'Jungle and tropical', height: 0.9, seedling: 0.2, vary: 0.15, noSeedLeaves: true, quality: { potato: 750, normal: 890, gaming: 1800 }, floor: { fronds: 0.8 },          // (FLORA NEAR FIX: most of its leaves kept at every tier, each tendril, curl and pitcher drawn only with its own leaf; Normal 890, not 900, so no young plant's budget lands above the grown one's)
     wood: { bark: 'smooth', a: '#3e4a1c', b: '#6a7a30', keepYoung: true }, leaf: { a: '#24501a', b: '#5e9a2c', c: '#4a6a22', gloss: 0.6, through: 0.3 }, light: { lump: 0.2, mix: 0.4, dark: 0.6 }, wind: { sway: 0.7, flutter: 0.4 },
     axes: [
       { tag: 'stem', n: [2, 3], min: 1, ring: 0.05, el: [1.0, 1.35], len: [0.6, 0.95], r0: 0.0065, r1: 0.004, segs: 6, sides: 5, minSides: 3, strength: 0.05, sag: [0.25, 0.5], wander: 0.08, level: 0, keep: true, flare: 1 },
       { tag: 'blade', on: 'stem', n: [5, 8], min: 2, t: [0.1, 1], arrange: 'alternate', el: [-0.1, 0.4], len: [0.26, 0.36], lenRamp: [1, 0.7, 1], tube: false, segs: 4, strength: 0, sag: [0.2, 0.35], wander: 0.04, level: 1, at: 0, full: 0.6 },
-      { tag: 'tendril', on: 'blade', n: 1, t: [1, 1], follow: true, el: [-1.3, -0.9], len: [0.1, 0.17], r0: 0.0028, r1: 0.0022, segs: 6, sides: 3, minSides: 3, strength: 0.2, pull: 'down', wander: 0.02, level: 2, keep: true, at: 0.1, full: 0.7, wood: { bark: 'smooth', a: '#4a5a1e', b: '#7a8a34' } },
+      { tag: 'tendril', on: 'blade', n: 1, t: [1, 1], withLeaf: true, follow: true, el: [-1.3, -0.9], len: [0.1, 0.17], r0: 0.0028, r1: 0.0022, segs: 6, sides: 3, minSides: 3, strength: 0.2, pull: 'down', wander: 0.02, level: 2, keep: true, at: 0.1, full: 0.7, wood: { bark: 'smooth', a: '#4a5a1e', b: '#7a8a34' } },
     ],
     foliage: [
       { type: 'frond', on: 'blade', cell: 'lance', width: [0.09, 0.11], fold: 0.15, roll: 0.15 },

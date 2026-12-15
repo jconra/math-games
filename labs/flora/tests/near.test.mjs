@@ -99,3 +99,16 @@ test('the giant fantasy pitcher is not touched', () => {
   const r = RECIPE.pitcherGiant, f = r.foliage.find((x) => x.type === 'vessels');
   assert.equal(f.slant, undefined); assert.equal(f.skin, undefined); assert.equal(f.hangOnly, undefined); assert.equal(r.tierForms, undefined);
 });
+
+test('the tropical pitcher plant: a tendril, its curl and its pitcher are drawn only with their own leaf; most leaves kept', () => {
+  const r = RECIPE.pitcherPlant;
+  for (const quality of ['potato', 'normal', 'gaming']) for (const seed of [1, 2, 3, 4, 5]) {
+    const c = joinCheck(r, { quality, seed, wind: false });
+    assert.equal(c.offLeaf, 0, `${quality} seed ${seed}: ${JSON.stringify(c.offLeafParts)} hangs from a leaf that is not drawn`);
+    assert.ok(c.triangles <= r.quality[quality] * (seed === 1 ? 1.05 : 1.4), `${quality} seed ${seed}: ${c.triangles} triangles`);          // (some seeds' least is above the budget, as on main: seed 4 drew 1222 at Potato there)
+  }
+  // (the check finds the fault: the same plant with its tendrils not tied to their leaves)
+  const loose = { ...r, axes: r.axes.map((a) => (a.tag === 'tendril' ? { ...a, withLeaf: false } : a)) };
+  assert.ok([1, 2].some((seed) => joinCheck(loose, { quality: 'potato', seed, wind: false }).offLeaf > 0), 'the check sees a tendril on a leaf that is not drawn');
+});
+
