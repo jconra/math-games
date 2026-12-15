@@ -123,7 +123,7 @@ export const FAST_FOR = 0.25, SLOW_FOR = 1.5;   // s: fast this long and it take
 // plays Dive once (no oftener than DIVE_GAP: a turtle grazing up and down near the top would otherwise dive all the time). Struck, it plays Hit once; biting (a kill, a meal of fish or the sea floor's
 // food), Bite once now and then.
 //   in the list: { swim: true, v, turn (radians a second, left +), surf, dive, hit, bite }
-export const TURN_ON = 0.11, TURN_OFF = 0.05, SWIM_STILL = 0.12, DIVE_GAP = 20;
+export const TURN_ON = 0.11, TURN_OFF = 0.05, SWIM_STILL = 0.12, DIVE_GAP = 20, SHORE_STILL = 0.02;
 export const GLIDE_EVERY = [10, 26], GLIDE_FOR = [2.5, 6];   // s: a cruising swimmer coasts this often, for this long
 export const BITE_EVERY = { feed: [1.8, 4], fish: [3, 9], graze: [3, 9] };   // s: between bites as it eats
 export function swimClip(d, a) {
@@ -270,6 +270,17 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
     k.ts = (k.clip === 'Swim' || k.clip === 'SwimFast' || k.clip === 'TurnLeft' || k.clip === 'TurnRight') && own && own[1] > 0 ? Math.max(0.5, Math.min(2.2, Math.max(a.v, SWIM_STILL) / (own[1] * a.s))) : 1;
     if (k.ran >= k.end) k.end = k.ran + k.dur * 99;
   }
+  // A TURTLE ON THE SAND (round thirteen): `shore`, where she is in her time ashore (the engine's: 1 up the beach, 2 digging, 3 laying,
+  // 4 covering, 5 back down, 6 a hatchling's run). Crawl as she goes, fitted to her speed; Dig while she digs and covers; Idle as she
+  // lays; still on the way, she rests a moment in Idle
+  function stepShore(d, a, dt, nb) {
+    d.seen = frame; d.mood = 'shore'; const sp = d.sp, c = d.cur, ph = a.shore;
+    const w = (ph === 2 || ph === 4) && sp.Dig ? 'Dig' : ph === 3 || a.v < SHORE_STILL || !sp.Crawl ? 'Idle' : 'Crawl';
+    if (!c || c.clip !== w || !c.loop) start(d, w, nb, { loops: 99, fade: 0.35 + 0.2 * d.rnd() });
+    const k = d.cur, own = sp[k.clip];
+    k.ts = k.clip === 'Crawl' && own && own[1] > 0 ? Math.max(0.4, Math.min(2.5, a.v / (own[1] * a.s))) : 1;
+    if (k.ran >= k.end) k.end = k.ran + k.dur * 99;
+  }
   function pickAir(d, nb) { const w = CYCLES.air, clip = pickFrom(w, d.sp, d.rnd(), d.cur ? d.cur.clip : ''), t = w[clip] || [1, 1, 1]; start(d, clip, nb, { loops: t[1] + (t[2] - t[1]) * d.rnd() }); }
   function pickPerch(d, nb) { const w = CYCLES.perch, clip = pickFrom(w, d.sp, d.rnd(), d.cur && d.cur.clip !== 'Land' ? d.cur.clip : ''), t = w[clip] || [1, 1, 1]; start(d, clip, nb, { loops: t[1] + (t[2] - t[1]) * d.rnd() }); }
   // (would this change begin lying down, or getting up, within a few frames of a neighbour doing the same?)
@@ -333,7 +344,7 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const g = grid.get(a.kind + ':' + (cx + i) + ':' + (cz + j)); if (g) for (const [o, b] of g) if (o !== d && (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= nn) nb.push(o); }
       near2.push([d, nb]);
     }
-    for (let i = 0; i < mine.length; i++) (mine[i][1].swim ? stepSwim : mine[i][1].fly ? stepFly : stepOne)(mine[i][0], mine[i][1], dt, near2[i][1]);
+    for (let i = 0; i < mine.length; i++) (mine[i][1].shore ? stepShore : mine[i][1].swim ? stepSwim : mine[i][1].fly ? stepFly : stepOne)(mine[i][0], mine[i][1], dt, near2[i][1]);
     const nudge = spread(mine, near2);
     // (on through time: each its own speed, the push apart, and the fade from the clip before)
     out.clear();

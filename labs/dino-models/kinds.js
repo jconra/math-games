@@ -127,6 +127,8 @@ export const CLIP_NAMES = {
   Swim: ['Swim', 'Swimming at its cruising pace (in place: the sea floor would slide back at the clip\'s speed)'], SwimFast: ['Swim fast', 'Swimming flat out'],
   TurnLeft: ['Turn left', 'Swimming round to its left'], TurnRight: ['Turn right', 'Swimming round to its right'], Bite: ['Bite', 'A lunge with the jaws open, then a snap shut'],
   Hit: ['Hit', 'A flinch, as if struck'], Die: ['Die', 'Goes limp, rolls belly up and sinks slowly'], Surface: ['Surface', 'Up to the top for a breath, then back down'], Dive: ['Dive', 'From the top, tips its head down and dives'],
+  // (round thirteen, the giant turtle on the sand: up the beach to nest, and digging it)
+  Crawl: ['Crawl', 'On the sand: both front flippers reach and pull, the shell heaves forward, the back flippers shove'], Dig: ['Dig', 'On the sand: the back flippers dig by turns, scooping sand out from under the tail'],
 };
 // the swimmers' clips, in the order the page lists them, with their own plain names where a name means other things on land
 export const SWIM_CLIPS = ['Swim', 'SwimFast', 'Glide', 'TurnLeft', 'TurnRight', 'Idle', 'Bite', 'Hit', 'Die', 'Surface', 'Dive'];

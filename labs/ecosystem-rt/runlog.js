@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=13';
-import { TRAITS, NT } from './traits.js?v=13';
-import { TPY, TPD } from './world.js?v=13';
-import { LINK } from './herds.js?v=13';
+import { SPECIES } from './species.js?v=14';
+import { TRAITS, NT } from './traits.js?v=14';
+import { TPY, TPD } from './world.js?v=14';
+import { LINK } from './herds.js?v=14';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -78,7 +78,11 @@ export function makeTally() {
     // (round ten: bodies lying about)
     bodies: 0, bodyLooks: 0, toCover: 0, layLow: 0, lostHidden: 0, bodyFirst: 0, hardPassed: 0, backedOff: 0,
     // (round twelve: food burned walking, grown animals' walking)
-    walkE: 0, movedG: 0, daysG: 0, gaveWay: 0 };
+    walkE: 0, movedG: 0, daysG: 0, gaveWay: 0,
+    // (round thirteen, the sea and the land: food from fish of the sea; land animals taken in the sea, and taken by this sea hunter; a
+    // turtle's nests on the beach and their eggs; turtle eggs this egg eater dug up; hatchlings that set off down the sand, reached the sea,
+    // were taken on the sand; and those this land hunter took)
+    seaFishFood: 0, takenBySea: 0, tookLand: 0, beachNests: 0, beachEggs: 0, turtleEggs: 0, ranToSea: 0, reachedSea: 0, takenAshore: 0, tookAshore: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -206,6 +210,12 @@ export function logColumns(kinds) {
   C.push(['walk_food', 'WALKING (round twelve): food burned walking and running over the year, as a share of what the bodies burn at rest (on the measure of food_got: 0.25 = walking cost a quarter as much again as lying still).'],
     ['a_day_gave_way', 'Hunters: times one of this kind gave way to a stronger hunter of another kind rather than stand its ground or warn it off ("Give way to a stronger hunter"), a day.'],
     ['walked_a_day_grown', 'Metres on the map a grown animal walked or ran in a day, on average. The day clock runs a day in 30 minutes, so each metre on the map stands for 48 metres of a real day\'s walking.']);
+  C.push(['sea_fish_food', 'THE SEA AND THE LAND (round thirteen): food from fish caught in the sea (wading or skimming), on the measure of food_got.'],
+    ['a_day_taken_by_sea', 'Land animals of this kind killed in the sea by a mosasaur or a shark, a day.'], ['a_day_took_land', 'Sea hunters: land animals this kind killed in the sea, a day.'],
+    ['beach_nests', 'Turtles: nests dug on the beach in the year.'], ['beach_eggs', 'Turtles: eggs laid in nests on the beach in the year.'],
+    ['turtle_eggs_dug', 'Egg eaters: turtle eggs this kind dug up and broke into in the year.'],
+    ['hatch_ran', 'Turtles: hatchlings that set off from their nest down the sand to the sea in the year.'], ['hatch_reached', 'Turtles: hatchlings that reached the sea in the year.'],
+    ['taken_ashore', 'Turtles: of this kind, killed by a land hunter on the sand in the year.'], ['took_ashore', 'Land hunters: turtles (hatchlings or others) this kind killed on the sand in the year.']);
   return C;
 }
 
@@ -256,6 +266,7 @@ export function logYear(sim) {
       row.push(r3(Y.plantKg[0] / per), r3(Y.plantKg[1] / per), r3(Y.plantKg[2] / per), r3(Y.tailBlows / per)); }
     { const per = TPY / TPD; row.push(Y.bodyLooks ? r3(Y.bodies / Y.bodyLooks) : 0, r3(Y.toCover / per), r3(Y.layLow / per), r3(Y.lostHidden / per), r3(Y.bodyFirst / per), r3(Y.hardPassed / per), r3(Y.backedOff / per)); }
     row.push(r3(Y.walkE / need), r3(Y.gaveWay / (TPY / TPD)), Y.daysG ? r3(Y.movedG / Y.daysG) : 0);
+    row.push(r3(Y.seaFishFood / need), r3(Y.takenBySea / (TPY / TPD)), r3(Y.tookLand / (TPY / TPD)), Y.beachNests, Y.beachEggs, Y.turtleEggs, Y.ranToSea, Y.reachedSea, Y.takenAshore, Y.tookAshore);
     L.rows.push(row);
     sim.tally[k] = makeTally();
   }

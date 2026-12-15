@@ -18,10 +18,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=13';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=14';
 import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=10';
 import { makeCamera } from './orbit.js?v=1';
-import { KINDS, GROUPS, CLIP_NAMES, SHARED_CLIPS, SWIM_CLIPS, SWIM_NAMES, allModels } from './kinds.js?v=4';
+import { KINDS, GROUPS, CLIP_NAMES, SHARED_CLIPS, SWIM_CLIPS, SWIM_NAMES, allModels } from './kinds.js?v=5';
 import { SIZES, scaleFor } from './sizes.js?v=2';
 
 const Q = new URLSearchParams(location.search);
@@ -144,7 +144,7 @@ function placeLabels() {
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 // (a model re-made since it was first served carries a version on its address, so a returning visitor gets the new file)
-const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 6, GallimimusBaby: 5, 'Tyrannosaurus-Smart': 4, Giganotosaurus: 4, TrexBaby: 4,
+const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 2, Gallimimus: 6, GallimimusBaby: 5, 'Tyrannosaurus-Smart': 4, Giganotosaurus: 4, TrexBaby: 4,
   Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 4, Repenomamus: 2,
   Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 3, OviraptorBaby: 3,
   Pachycephalosaurus: 4, PachycephalosaurusBaby: 3, Deinonychus: 4, SpinosaurusBaby: 4, Coelophysis: 3,

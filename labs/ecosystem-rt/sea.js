@@ -21,17 +21,17 @@
 // land sees a swimmer and no swimmer sees the land, so who lives on land is the same as without the sea, roll for roll (a test
 // checks it). The questions for later (a mosasaur taking a duck-bill at the water's edge, the turtle laying on the beach) are
 // the game's maker's to answer (SM/QUESTIONS_DINO_SEA.md).
-import { SPECIES } from './species.js?v=13';
-import { G } from './traits.js?v=13';
-import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=13';
-import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=13';
-import { founder, inherit } from './genetics.js?v=13';
-import * as C from './costs.js?v=13';
-import { makeRng } from './rng.js?v=13';
-import { OLD, HUNGER, CAUGHT, REMOVED, inSeason } from './behaviour.js?v=13';
-import { tell, EV } from './story.js?v=13';
-import { bandOf } from './runlog.js?v=13';
-import { realLen } from './real.js?v=13';
+import { SPECIES } from './species.js?v=14';
+import { G } from './traits.js?v=14';
+import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=14';
+import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=14';
+import { founder, inherit } from './genetics.js?v=14';
+import * as C from './costs.js?v=14';
+import { makeRng } from './rng.js?v=14';
+import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=14';
+import { tell, EV } from './story.js?v=14';
+import { bandOf } from './runlog.js?v=14';
+import { realLen } from './real.js?v=14';
 import { SIZES } from '../dino-models/sizes.js?v=1';
 
 // (food in a kg, as the land's: fish 2.5 times a kg of low plants, and the share of animal food a gut turns into food; the
@@ -46,6 +46,18 @@ const MATE_HEAR = 1500;      // m: a ready female is heard by the males of her k
 const EDGE = 15;             // m: the map's edge, never swum past
 export const SEA_ID0 = 10000000;   // (the sea's animals' own numbers start here, so the land's are as without the sea)
 export const WHY_BREATHE = 87, WHY_LAY_EDGE = 88;   // (behaviour.js WHY, round twelve)
+// (round thirteen, behaviour.js WHY: the turtle on the beach, her hatchlings' run, the fisher wading, a land animal bitten from the sea, a
+// sea hunter going for an animal in the shallows)
+export const WHY_UP_BEACH = 89, WHY_DIG = 90, WHY_LAY = 91, WHY_COVER = 92, WHY_DOWN_BEACH = 93, WHY_RUN_SEA = 94, WHY_WADE = 95, WHY_SEA_BIT = 96, WHY_LUNGE = 97;
+// (where a turtle is in her time ashore, `a.shore`: 0 in the sea; then up the beach, digging, laying, covering, back down; 6 a hatchling's run)
+export const SHORE_UP = 1, SHORE_DIG = 2, SHORE_LAY = 3, SHORE_COVER = 4, SHORE_DOWN = 5, SHORE_RUN = 6;
+export const SHORE_WHY = [0, WHY_UP_BEACH, WHY_DIG, WHY_LAY, WHY_COVER, WHY_DOWN_BEACH, WHY_RUN_SEA];
+// (round thirteen, the time ashore. Worked out from sea turtles today, shortened to fit the game's 30-minute day: a leatherback crawls
+// 10 to 20 m a minute between rests and spends one to two hours ashore (digging the body pit and the egg chamber, laying, covering);
+// here she crawls at 0.2 m/s and digs, lays and covers in about five and a half minutes. Hatchlings run at 0.1 m/s. A nest is dug on the
+// sand NEST_NEAR to NEST_FAR metres up from the water's edge, as sea turtles lay above the reach of the waves)
+const CRAWL = 0.2, HATCH_RUN = 0.1, DIG_S = 150, LAY_S = 60, COVER_S = 120, NEST_NEAR = 8, NEST_FAR = 24;
+const FISH_LOW = 6;   // (behaviour.js: a water fished down to this many kg is left for better)
 
 // ---------------------------------------------------------------- the sea, and the families it starts with ----
 export function makeSea(sim, land) {
@@ -71,7 +83,16 @@ export function makeSea(sim, land) {
     if (sand) beach.push(c); }
   const S = { animals: [], carcasses: [], nests: [], rng: makeRng(Math.imul(sim.seed | 0, 2246822519) + 99991), nextId: SEA_ID0, due: 0,
     W, H, N, d20, weedCap, weed, jellyCap, jelly, beach, floorAt, fc, fn, mid: new Map(), n: new Int32Array(SPECIES.length), few: new Float32Array(SPECIES.length),
-    room: new Float32Array(SPECIES.length).fill(1e9), fewSex: new Float32Array(SPECIES.length * 2), noAir: 0, beached: 0, kinds: [] };
+    room: new Float32Array(SPECIES.length).fill(1e9), fewSex: new Float32Array(SPECIES.length * 2), noAir: 0, beached: 0, kinds: [],
+    // (round thirteen: the land file's own cells, for the beach and the shallows; the swimmers on the sand now; the fisher's wading spots and
+    // the turtle's distance from the water, both worked out when first asked for; the sea's 20 m squares near the shore a flyer skims)
+    K, HT, lvl, slope: land.slope, ashore: [], spots: null, fromSea: null, skim: new Uint8Array(N) };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = y * W + x; if (w.nod[c] !== 1) continue;
+    let near = false; for (let dy = -3; dy <= 3 && !near; dy++) for (let dx = -3; dx <= 3 && !near; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H && w.nod[yy * W + xx] === 0) near = true; }
+    if (near) S.skim[c] = 1; }
+  // (what the land asks of the sea: a swimmer on the sand killed there is a body on the land; the fisher's spots)
+  S.dieAshore = (a, cause) => seaDie(sim, S, a, cause);
+  S.bestSpot = (a, rc) => bestSpot(sim, S, a, rc); S.wadeOf = wadeOf;
   for (let k = 0; k < SPECIES.length; k++) if (SPECIES[k].sea) S.kinds.push(k);
   // (each kind on, one family: a grown female and male in their prime and the rest of any age, in water of their own depth)
   for (const k of S.kinds) {
@@ -128,6 +149,8 @@ export function fitSwimmer(sim, a, genes = false) {
   a.bodyD = (SIZES[sp.real] ? SIZES[sp.real].depth : 0.1 * L0) * a.len / L0;
   a.need = Math.max(0.8, a.bodyD * 1.8);
   a.diveS = sw.dive * (0.5 + 0.5 * f);
+  // (round thirteen: on the sand it crawls, a grown turtle at CRAWL, a hatchling at its run)
+  if (a.shore > 0) { a.walk = a.shore === SHORE_RUN ? HATCH_RUN : CRAWL * (0.5 + 0.5 * f); a.vtop = a.walk * 1.3; }
 }
 // (how fast it can rise or sink, m/s: a slant of its cruising pace)
 const upRate = (a) => 0.35 * Math.max(a.walk, 0.5) + 0.25;
@@ -146,7 +169,8 @@ export function stepSea(sim) {
   if (S.due <= tick) for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.alive && a.next <= tick) stepOne(sim, S, a); }
   if (tick % Math.round(TPD / 10) === 0) { rotSea(sim, S); hatchSea(sim, S); }
   if (tick % TPD === 0) seaDay(sim, S);
-  let k = 0, nd = 1e15; for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.alive) { A[k++] = a; if (a.next < nd) nd = a.next; } } A.length = k;
+  let k = 0, nd = 1e15; const AS = S.ashore; AS.length = 0;
+  for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.alive) { A[k++] = a; if (a.next < nd) nd = a.next; if (a.shore > 0) AS.push(a); } } A.length = k;
   S.due = nd;
 }
 // (the sea's own food regrows: a share a day of what is missing, fastest half full, a little always seeding in)
@@ -179,6 +203,8 @@ const usualOf = (sim, k) => { const sp = SPECIES[k], set = sim.S.species[sp.id];
 function stepOne(sim, S, a) {
   const tick = sim.tick, el = (tick - a.last) * TICK;
   if (el > 0) { live(sim, S, a, el); if (!a.alive) return; if (a.grow < 1) growOn(sim, a, el); }
+  // (round thirteen: a turtle on the beach, or a hatchling running down it, is on the sand: it does only that)
+  if (a.shore > 0) { shoreStep(sim, S, a); if (a.alive && tick >= a.dayAt) { a.dayAt += TPD; daily(sim, S, a); } return; }
   if (tick >= a.thinkAt) think(sim, S, a);
   if (!a.alive) return;
   const L = stepLen(sim, S, a), next = (Math.floor(tick / L) + 1) * L, dt = (next - tick) * TICK;
@@ -269,7 +295,7 @@ function think(sim, S, a) {
     if (best) { a.state = COURT; a.target = best; a.why = 13; return; }
   } else a.ready = false;
   // (a turtle carrying eggs: to the sea's edge by a beach, to lay them there)
-  if (a.laying) { if (!a.layAt) a.layAt = nearBeach(S, a); if (a.layAt) { a.state = WANDER; a.why = WHY_LAY_EDGE; a.tx = a.layAt[0]; a.ty = a.layAt[1]; a.tz = airZ(a) + 0.5; return; } }
+  if (a.laying) { if (!a.layAt) a.layAt = T.turtleNest > 0 ? nestSite(sim, S, a) || nearBeach(S, a) : nearBeach(S, a); if (a.layAt) { a.state = WANDER; a.why = WHY_LAY_EDGE; a.tx = a.layAt[0]; a.ty = a.layAt[1]; a.tz = airZ(a) + 0.5; return; } }
   // (tired: rest; a reptile at the surface, the shark swimming slowly on)
   if (a.tired > 0.75 || (a.state === REST && a.tired > 0.05)) { if (a.state !== REST) { a.state = REST; a.why = 3; roamTo(sim, S, a, 80); } a.tz = a.diveS > 0 ? airZ(a) + 0.4 : a.tz; return; }
   // (else it cruises about its kind's water)
@@ -292,7 +318,7 @@ function threat(S, a) {
 const SHELL = 0.8;
 const weak = (b) => b.grow < 1 || b.health < 0.6 || b.failing > 0;
 export function canTake(h, b) {
-  const tk = SPECIES[h.k].swim.takes; if (tk === 'none' || b.k === h.k || !b.alive || b.m > h.m * 0.5) return false;
+  const tk = SPECIES[h.k].swim.takes; if (tk === 'none' || b.k === h.k || !b.alive || b.m > h.m * 0.5 || b.dry) return false;
   if (tk === 'weak' || (b.g && b.g[G.armour] >= SHELL)) return weak(b);
   return true;
 }
@@ -321,9 +347,18 @@ function meal(sim, S, a) {
     const got = Math.min(need, b.m * T.meatShare * kcal), t = d / a.vtop + 15 + got / (kgS * kcal), v = p * got / t;
     // ("fat and happy": the sure meal of fish is worth half as much again as a chancy hunt)
     if (v > best * 1.5) { best = v / 1.5; pick = ['prey', b]; } }
+  // (round thirteen, the game's maker: "The mosasaur may take a land animal standing or swimming in the sea, if it is no more than half
+  // its weight; the shark only a young or weak one": weighed as a swimmer is, by its chance and its meal)
+  if (T.seaHunt > 0 && (a.eats & 64) !== 0 && a.eff[6] > 0.2 && SPECIES[a.k].swim.takes !== 'none') for (const b of sim.animals) {
+    if (!canTakeLand(S, a, b)) continue; const d = Math.hypot(b.x - a.x, b.y - a.y); if (d > 250) continue;
+    // (in the water it can only wade, no faster than it walks (behaviour.js steer))
+    const gap = (a.vtop - Math.min(b.vtop, b.walk) * b.slow) / a.vtop; if (gap <= 0.1) continue;
+    const p = Math.min(1, gap * 1.5) * a.strike / (a.strike + b.tough * 0.5) * (b.health < 1 ? 1.2 : 1), kgS = a.meatBite / 60 * DAYX, kcal = T.meatValue * C.PLANT_KCAL * a.eff[6] * ANIMAL_FOOD;
+    const got = Math.min(need, b.m * T.meatShare * kcal), t = d / a.vtop + 15 + got / (kgS * kcal), v = p * got / t;
+    if (v > best * 1.5) { best = v / 1.5; pick = ['prey', b]; } }
   if (!pick) return false;
   const [what, x] = pick;
-  if (what === 'prey') { if (a.state !== CHASE || a.target !== x) { a.state = CHASE; a.target = x; a.why = 10; a.huntT = tick; sim.tally[a.k].hunts++; sim.lines[a.lin].hunts++; } return true; }
+  if (what === 'prey') { if (a.state !== CHASE || a.target !== x) { a.state = CHASE; a.target = x; a.why = x.sea ? 10 : WHY_LUNGE; a.huntT = tick; sim.tally[a.k].hunts++; sim.lines[a.lin].hunts++; } return true; }
   if (what === 'body') { a.state = FEED; a.food = x; a.why = 12; return true; }
   const c = x, cx = (c % S.W + 0.5) * CELL, cy = (((c / S.W) | 0) + 0.5) * CELL;
   if (a.fishC !== c || (a.state !== FISHING && a.state !== GRAZE)) { a.tx = cx + (S.rng.next() - 0.5) * 14; a.ty = cy + (S.rng.next() - 0.5) * 14; }
@@ -385,12 +420,17 @@ function act(sim, S, a, dt) {
       break;
     }
     case CHASE: {
-      const b = a.target; if (!b || !b.alive || !canTake(a, b)) { a.target = null; a.thinkAt = tick; swim(sim, S, a, dt, a.walk); break; }
+      const b = a.target; if (!b || !b.alive || !(b.sea ? canTake(a, b) : canTakeLand(S, a, b))) { a.target = null; a.thinkAt = tick; swim(sim, S, a, dt, a.walk); break; }
       const d = Math.hypot(b.x - a.x, b.y - a.y), lead = Math.min(2, d / Math.max(1, a.vtop));
-      a.tx = b.x + b.vx * lead; a.ty = b.y + b.vy * lead; a.tz = b.z;
+      // (round thirteen: an animal standing in the shallows is taken at the surface, from the deep water's edge: it never leaves the water)
+      a.tx = b.x + b.vx * lead; a.ty = b.y + b.vy * lead; a.tz = b.sea ? b.z : airZ(a);
       if (a.wind <= 0.02 || d > 300 || tick - a.huntT > secs(90)) { a.target = null; a.thinkAt = tick; a.state = WANDER; sim.tally[a.k].ends[1]++; break; }
-      swim(sim, S, a, dt, d < a.len * 2 ? Math.max(a.walk, b.v * 1.1) : a.vtop, true);
-      if (Math.hypot(b.x - a.x, b.y - a.y) < a.len * 0.5 + b.len * 0.5 + 0.5 && Math.abs(b.z - a.z) < a.bodyD + b.bodyD && tick - a.biteAt > secs(1.5)) bite(sim, S, a, b);
+      // (round thirteen: the last few body lengths to a land animal in the shallows it lunges, into water as shallow as its body is deep (a
+      // grown mosasaur 1.3 m), not only water it swims easily in (its usual least, nearly twice that); still in the water, never on land)
+      const lunge = !b.sea && d < a.len * 3, need0 = a.need; if (lunge) a.need = Math.max(0.8, a.bodyD);
+      swim(sim, S, a, dt, d < a.len * 2 && !lunge ? Math.max(a.walk, b.v * 1.1) : a.vtop, true);
+      a.need = need0;
+      if (Math.hypot(b.x - a.x, b.y - a.y) < a.len * 0.5 + b.len * 0.5 + 0.5 && (b.sea ? Math.abs(b.z - a.z) < a.bodyD + b.bodyD : a.z < a.bodyD * 2 + 0.5) && tick - a.biteAt > secs(1.5)) { if (b.sea) bite(sim, S, a, b); else biteLand(sim, S, a, b); }
       break;
     }
     case FEED: {
@@ -423,7 +463,9 @@ function act(sim, S, a, dt) {
     default: {
       // (cruising, or a turtle on her way to lay: on to the point it picked)
       swim(sim, S, a, dt, a.walk, !!a.laying);
-      if (a.laying && a.layAt && (Math.hypot(a.layAt[0] - a.x, a.layAt[1] - a.y) < 12 + a.len || (Math.hypot(a.layAt[0] - a.x, a.layAt[1] - a.y) < 150 && S.floorAt(a.x, a.y) < 2 * a.need))) lay(sim, S, a);
+      // (round thirteen, with her nest on the beach: at the landing she goes ashore)
+      if (a.laying && a.layAt && a.layAt.length > 2) { if (Math.hypot(a.layAt[0] - a.x, a.layAt[1] - a.y) < 4 + a.len * 0.5) goAshore(sim, S, a); else if (Math.hypot(a.tx - a.x, a.ty - a.y) < 4 + a.len) a.thinkAt = tick; }
+      else if (a.laying && a.layAt && (Math.hypot(a.layAt[0] - a.x, a.layAt[1] - a.y) < 12 + a.len || (Math.hypot(a.layAt[0] - a.x, a.layAt[1] - a.y) < 150 && S.floorAt(a.x, a.y) < 2 * a.need))) lay(sim, S, a);
       else if (Math.hypot(a.tx - a.x, a.ty - a.y) < 4 + a.len) a.thinkAt = tick;
     }
   }
@@ -528,9 +570,10 @@ function brood(sim, S, a) {
   sim.lines[a.lin].eggs += n; sim.tally[a.k].eggs += n; sim.tally[a.k].clutches++;
   return { n, sexes, momG: a.g, dadG: mate ? mate.g : a.g, momId: a.id, dadId: mate ? mate.id : 0, gen: a.gen + 1, form: a.form, mother: a };
 }
-function baby(sim, S, mom, kids, i, x, y, z, sx, sy) {
+function baby(sim, S, mom, kids, i, x, y, z, sx, sy, dry = false) {
   // (born or hatched where the water is deep enough for it; else at the safe spot given, its mother's or its nest's)
-  if (S.floorAt(x, y) < 1.2) { x = sx; y = sy; }
+  // (round thirteen: a hatchling from a nest on the beach hatches on the sand, at the nest)
+  if (!dry && S.floorAt(x, y) < 1.2) { x = sx; y = sy; }
   const G2 = sim.S.genetics, b = makeSwimmer(sim, S, mom ? mom.k : kids.k, mom ? mom.lin : kids.lin, inherit(kids.momG, kids.dadG, S.rng, G2.mutation, G2.lookMutation), x, y, z, 0);
   b.sex = kids.sexes[i]; b.form = kids.form | 0; b.gen = kids.gen; b.mom = kids.momId; b.dad = kids.dadId; b.mother = kids.mother; b.lastBred = -1e9; b.bornX = x; b.bornY = y;
   tell(sim, b, EV.BORN, 0, 0, kids.momId); S.animals.push(b); S.due = Math.min(S.due, b.next); return b;
@@ -549,8 +592,11 @@ function hatchSea(sim, S) {
     if (tick >= q.lossAt) { q.lossAt += Math.round(TPY / 20); const p = T.nestLoss / 20; let left = 0; for (let i = 0; i < q.n; i++) if (S.rng.next() >= p) { q.sexes[left] = q.sexes[i]; left++; } q.n = left; }
     if (q.n < 1) { q.alive = false; continue; }
     if (tick >= q.hatchAt) { const mom = q.mother && q.mother.alive ? q.mother : null;
-      for (let i = 0; i < q.n; i++) baby(sim, S, mom, q, i, q.x + (S.rng.next() - 0.5) * 10, q.y + (S.rng.next() - 0.5) * 10, 0.5, q.x, q.y);
-      sim.lines[q.lin].hatched += q.n; sim.tally[q.k].hatched += q.n; if (mom) { mom.kids += q.n; tell(sim, mom, EV.HATCHED, q.n); } q.alive = false; } }
+      // (round thirteen: from a nest on the beach the hatchlings dig out on the sand and run down to the sea, each its own way to the water)
+      if (q.dry) { for (let i = 0; i < q.n; i++) { const b = baby(sim, S, mom, q, i, q.x + (S.rng.next() - 0.5) * 1.5, q.y + (S.rng.next() - 0.5) * 1.5, 0, q.x, q.y, true); runToSea(sim, S, b, q); }
+        sim.tally[q.k].ranToSea += q.n; sim.note(q.n + ' ' + sim.lines[q.lin].name + ' hatchling' + (q.n === 1 ? '' : 's') + ' dug out of a nest on the beach and ran for the sea'); }
+      else for (let i = 0; i < q.n; i++) baby(sim, S, mom, q, i, q.x + (S.rng.next() - 0.5) * 10, q.y + (S.rng.next() - 0.5) * 10, 0.5, q.x, q.y);
+      sim.lines[q.lin].hatched += q.n; sim.tally[q.k].hatched += q.n; if (mom) { mom.kids += q.n; tell(sim, mom, EV.HATCHED, q.n); } q.alive = false; if (q.dry) q.n = 0; } }
   S.nests = S.nests.filter((q) => q.alive);
 }
 
@@ -575,6 +621,10 @@ export function seaDie(sim, S, a, cause) {
   for (const h of S.animals) if (h.target === a) { h.target = null; h.thinkAt = sim.tick; }
   if (cause === REMOVED) return null;
   const meat = a.m * T.meatShare * (cause === HUNGER ? 0.6 : 1); sim.tally[a.k].meatMade += meat;
+  // (round thirteen: one that dies on the sand (a hatchling caught on its run, a turtle on the beach) is a body on the land, where the land's
+  // hunters and scavengers eat it, by the land's rules)
+  if (a.shore > 0 && a.dry) { const w = sim.world, cell = w.cellAt(a.x, a.y), c = { x: a.x, y: a.y, bank: w.bank[cell], meat, kg0: meat, lin: a.lin, k: a.k, born: sim.tick, sick: false, len: a.len, by: -1, open: false };
+    sim.carcasses.push(c); sim.tally[a.k].takenAshore += cause === CAUGHT ? 1 : 0; if (cause === CAUGHT && a.hitBy) sim.tally[a.hitBy.k].tookAshore++; return c; }
   // (it sinks: to the floor, at its body's pace, and lies there until eaten or rotted)
   const c = { x: a.x, y: a.y, z: a.z, floor: Math.max(a.z, S.floorAt(a.x, a.y) - a.bodyD * 0.5), meat, kg0: meat, lin: a.lin, k: a.k, born: sim.tick, len: a.len, by: -1, id: a.id, h: a.h };
   S.carcasses.push(c);
@@ -585,7 +635,151 @@ function rotSea(sim, S) {
   for (const c of C2) { c.meat *= sim.rot10; c.z = Math.min(c.floor, c.z + 0.3 * TPD / 10 * TICK); if (c.meat >= 1 && sim.tick - c.born < maxAge) C2[k++] = c; }
   C2.length = k;
 }
+
+// ================================================================ ROUND THIRTEEN: THE SEA MEETS THE LAND ====
+// The game's maker's three answers (2026-12-14), each with its own switch in the Costs window (group "The sea and the land"):
+//   seaHunt: "The mosasaur may take a land animal standing or swimming in the sea, if it is no more than half its weight; the shark only a
+//     young or weak one" (meal, CHASE, biteLand; the land animal's side is behaviour.js struckFromSea);
+//   turtleNest: "She crawls up the sand and digs a nest you can see; the land's egg eaters can dig it up, and the hatchlings run down to
+//     the sea" (nestSite, goAshore, shoreStep, runToSea; the nest is in the land's list of nests too, so the land's egg eaters find it by
+//     their own rules; on the sand she and her hatchlings are prey to the land's hunters by the land's rules (behaviour.js think), and a
+//     whole grown turtle is too hard for them by the shell rule he kept);
+//   seaFish: "Both: Spinosaurus wades into the shallow sea to fish, and the Pteranodons skim it" (bestSpot, wadeOf, skim; behaviour.js).
+// With all three at 0 the land's run is bit for bit as without the sea (a test checks it).
+
+// (the distance from the water's edge of every land cell of the land file near the sea, metres, to 255; worked out when first asked for)
+function fromSea(S) {
+  if (S.fromSea) return S.fromSea;
+  const fn = S.fn, K = S.K, D = new Uint8Array(fn * fn).fill(255), Q = new Int32Array(fn * fn); let h = 0, t = 0;
+  for (let f = 0; f < fn * fn; f++) if (K[f] === 0) { D[f] = 0; Q[t++] = f; }
+  while (h < t) { const f = Q[h++], i = f % fn, j = (f / fn) | 0, d = D[f] + S.fc; if (d > 254) continue;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const q = jj * fn + ii; if (D[q] <= d) continue; D[q] = d; Q[t++] = q; } }
+  return (S.fromSea = D);
+}
+const fineAt = (S, x, y) => { const i = Math.floor(x / S.fc), j = Math.floor(y / S.fc); return i < 0 || j < 0 || i >= S.fn || j >= S.fn ? -1 : j * S.fn + i; };
+// (is the straight crawl from one place to another all sand or sea, never steeper than a turtle can drag herself up)
+function crawlOpen(S, x0, y0, x1, y1) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 2);
+  for (let k = 0; k <= n; k++) { const f = fineAt(S, x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); if (f < 0) return false; const kk = S.K[f]; if (kk !== 0 && kk !== 1) return false; if (kk === 1 && S.slope[f] > 20) return false; }
+  return true; }
+// THE NEST'S PLACE: by the beach nearest her, the nearest stretch of sand NEST_NEAR to NEST_FAR metres up from the water, no steeper than
+// 15 degrees, with a straight crawl to it from water deep enough for her. [landing x, y, nest x, y]; null if that beach has none
+function nestSite(sim, S, a) {
+  const B = nearBeach(S, a); if (!B) return null;
+  const D = fromSea(S), fc = S.fc, fn = S.fn, ci = Math.floor(B[0] / fc), cj = Math.floor(B[1] / fc), R = Math.ceil(120 / fc), cand = [];
+  for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= fn || j >= fn) continue; const f = j * fn + i;
+    if (S.K[f] !== 1 || D[f] < NEST_NEAR || D[f] > NEST_FAR || S.slope[f] > 15) continue; cand.push([Math.hypot(di, dj), (i + 0.5) * fc, (j + 0.5) * fc]); }
+  cand.sort((p, q) => p[0] - q[0]);
+  // (a little of her own choosing: one of the nearest few, by the sea's dice)
+  const most = Math.min(40, cand.length), off = most ? S.rng.int(Math.min(4, most)) : 0;
+  for (let t = 0; t < most; t++) { const pick = cand[(t + off) % most], nx = pick[1], ny = pick[2];
+    let best = null, bd = 1e9;
+    for (let k = 0; k < 24; k++) { const ang = k * Math.PI / 12; for (let r = 4; r <= 70; r += 2) { const x = nx + Math.cos(ang) * r, y = ny + Math.sin(ang) * r; if (S.floorAt(x, y) >= a.need + 0.3) { if (r < bd && crawlOpen(S, x, y, nx, ny)) { bd = r; best = [x, y]; } break; } } }
+    if (best) return [best[0], best[1], nx, ny]; }
+  return null;
+}
+// (at the landing she leaves the water: on the sand she crawls)
+function goAshore(sim, S, a) {
+  a.shore = SHORE_UP; a.state = WANDER; a.why = WHY_UP_BEACH; a.target = null; a.fear = null; a.tx = a.layAt[2]; a.ty = a.layAt[3]; a.landX = a.layAt[0]; a.landY = a.layAt[1];
+  a.tz = 0; fitSwimmer(sim, a); sim.tally[a.k].beachNests++; S.ashore.push(a); a.next = sim.tick + 1; S.due = Math.min(S.due, a.next);
+  tell(sim, a, EV.ASHORE, 0, 0);
+}
+// (a hatchling sets off from the nest for the water: the way its mother came up, each a little to one side, straight down the sand)
+function runToSea(sim, S, b, q) {
+  b.shore = SHORE_RUN; b.dry = true; b.state = WANDER; b.why = WHY_RUN_SEA; b.z = b.z0 = b.tz = 0; fitSwimmer(sim, b);
+  const ex = q.entry[0], ey = q.entry[1], ang = Math.atan2(ey - q.y, ex - q.x) + (S.rng.next() - 0.5) * 0.6, d = Math.hypot(ex - q.x, ey - q.y);
+  const tx = q.x + Math.cos(ang) * d, ty = q.y + Math.sin(ang) * d; if (crawlOpen(S, q.x, q.y, tx, ty) && S.floorAt(tx, ty) > 0) { b.tx = tx; b.ty = ty; } else { b.tx = ex; b.ty = ey; }
+  b.h = Math.atan2(b.ty - b.y, b.tx - b.x); b.landX = b.tx; b.landY = b.ty; b.next = sim.tick + 1 + S.rng.int(4); S.due = Math.min(S.due, b.next);
+}
+// ONE STEP ON THE SAND: up the beach, dig, lay, cover, back down to the water; a hatchling's run. Steps of a second crawling (half a
+// second for a running hatchling, as the land's hunters may be after it), four seconds at the nest
+function shoreStep(sim, S, a) {
+  const tick = sim.tick, w = sim.world; let L = 2, v = 0;
+  a.x0 = a.x; a.y0 = a.y; a.z0 = a.z; a.last = tick;
+  const crawl = (tx, ty, dt) => { const d = Math.hypot(tx - a.x, ty - a.y); if (d < 0.05) return d; const s = Math.min(d, a.walk * dt); a.h = Math.atan2(ty - a.y, tx - a.x); a.x += Math.cos(a.h) * s; a.y += Math.sin(a.h) * s; v = s / dt; return d - s; };
+  if (a.shore === SHORE_RUN) L = 1; else if (a.shore === SHORE_DIG || a.shore === SHORE_LAY || a.shore === SHORE_COVER) L = 8;
+  const dt = L * TICK;
+  switch (a.shore) {
+    case SHORE_UP: if (crawl(a.tx, a.ty, dt) < 0.3) { a.shore = SHORE_DIG; a.why = WHY_DIG; a.until = tick + secs(DIG_S); } break;
+    case SHORE_DIG: if (tick >= a.until) { a.shore = SHORE_LAY; a.why = WHY_LAY; a.until = tick + secs(LAY_S); } break;
+    case SHORE_LAY: if (tick >= a.until) { layAshore(sim, S, a); a.shore = SHORE_COVER; a.why = WHY_COVER; a.until = tick + secs(COVER_S); } break;
+    case SHORE_COVER: if (tick >= a.until) { a.shore = SHORE_DOWN; a.why = WHY_DOWN_BEACH; a.tx = a.landX; a.ty = a.landY; } break;
+    case SHORE_DOWN: case SHORE_RUN: {
+      const left = crawl(a.tx, a.ty, dt);
+      // (back in water deep enough for it, it swims: a turtle home from her nest, a hatchling that has made it to the sea)
+      if (S.floorAt(a.x, a.y) >= a.need || left < 0.3) {
+        if (S.floorAt(a.x, a.y) < a.need) { a.x = a.tx; a.y = a.ty; }
+        const run = a.shore === SHORE_RUN; a.shore = 0; a.dry = false; a.laying = false; a.layAt = null; fitSwimmer(sim, a); a.state = WANDER; a.why = 0; a.z = a.tz = airZ(a); a.thinkAt = tick;
+        if (run) { sim.tally[a.k].reachedSea++; tell(sim, a, EV.TO_SEA, 0, 0); }
+      }
+      break; }
+  }
+  a.dry = a.shore > 0 && S.floorAt(a.x, a.y) <= 0;
+  if (a.shore > 0) { a.z = 0; a.tz = 0; }
+  a.vx = (a.x - a.x0) / dt; a.vy = (a.y - a.y0) / dt; a.vz = 0; a.v = v; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell];
+  a.next = tick + L;
+}
+// (she lays in the chamber she has dug: a nest on the land, at its place, in the land's list too, so the land's egg eaters find it)
+function layAshore(sim, S, a) {
+  a.laying = false; const kids = brood(sim, S, a); if (!kids) return;
+  kids.k = a.k; kids.lin = a.lin; const w = sim.world, cell = w.cellAt(a.x, a.y);
+  const q = { ...kids, x: a.x, y: a.y, k: a.k, lin: a.lin, alive: true, hatchAt: sim.tick + Math.round(sim.T.incubateYears * TPY), lossAt: sim.tick + Math.round(TPY / 20),
+    sea: true, dry: true, entry: [a.landX, a.landY], cell, bank: w.bank[cell], each: SPECIES[a.k].swim.born, mom: null, laid: sim.tick, n0: kids.n, momId: a.id };
+  S.nests.push(q); sim.nests.push(q); sim.tally[a.k].beachEggs += kids.n;
+  tell(sim, a, EV.LAID, kids.n, 0);
+}
+// (the fisher's wading spots: points in the shallow sea, every 8 m along the shore, no more than WADE_MOST deep, each with the land it
+// wades out from and the sea's 20 m square whose fish it eats there; worked out when first asked for)
+const WADE_MOST = 2.6;
+function spotsOf(sim, S) {
+  if (S.spots) return S.spots;
+  const w = sim.world, fn = S.fn, fc = S.fc, K = S.K, out = { x: [], y: [], d: [], sx: [], sy: [], c: [] };
+  for (let j = 1; j < fn - 1; j += 2) for (let i = 1; i < fn - 1; i += 2) { const f = j * fn + i; if (K[f] !== 0) continue; const x = (i + 0.5) * fc, y = (j + 0.5) * fc, d = S.floorAt(x, y); if (d < 0.3 || d > WADE_MOST) continue;
+    // (the sea's square with fish nearest it)
+    let c = w.cellAt(x, y); if (w.nod[c] !== 1) { let bc = -1, bd = 1e9; const cx = (x / CELL) | 0, cy = (y / CELL) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = cx + dx, yy = cy + dy; if (xx < 0 || yy < 0 || xx >= w.W || yy >= w.H) continue; const q = yy * w.W + xx; if (w.nod[q] !== 1) continue; const dd = Math.hypot((xx + 0.5) * CELL - x, (yy + 0.5) * CELL - y); if (dd < bd) { bd = dd; bc = q; } } c = bc; }
+    if (c < 0 || !(w.cap[FISH][c] > 0)) continue;
+    // (the nearest ground a big body walks on, within 20 m, and wading from there no deeper than here all the way)
+    let sx = -1, sy = 0, sd = 1e9; for (let dj = -5; dj <= 5; dj++) for (let di = -5; di <= 5; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const q = jj * fn + ii; if (K[q] === 0 || K[q] === 6 || K[q] === 5 || S.slope[q] > 35) continue; const dd = Math.hypot(di, dj); if (dd < sd) { sd = dd; sx = (ii + 0.5) * fc; sy = (jj + 0.5) * fc; } }
+    if (sx < 0 || !w.onMain(sx, sy, 2000)) continue;
+    let ok = true; const n = Math.ceil(Math.hypot(x - sx, y - sy) / 2); for (let k = 1; k < n && ok; k++) { const px = sx + (x - sx) * k / n, py = sy + (y - sy) * k / n, ff = fineAt(S, px, py); if (ff < 0 || K[ff] === 5 || K[ff] === 6 || (K[ff] === 0 && S.floorAt(px, py) > d + 0.15)) ok = false; }
+    if (!ok) continue;
+    out.x.push(x); out.y.push(y); out.d.push(d); out.sx.push(sx); out.sy.push(sy); out.c.push(c); }
+  out.n = out.x.length; return (S.spots = out);
+}
+// (how deep a wader stands in: to about its belly, two thirds of its hip height (a grown Spinosaurus 1.6 m); its hip by its length)
+export function wadeOf(a) { const sp = SPECIES[a.k], z = SIZES[sp.real], L0 = realLen(sp.real); return 0.7 * (z && z.hip ? z.hip * a.len / L0 : a.ht * 0.5); }
+// (the best spot it can wade at within `rc` 20 m squares, as the fisher picks its water: the most fish, the nearer the better)
+function bestSpot(sim, S, a, rc) {
+  const P = spotsOf(sim, S), amt = sim.world.amt[FISH], wade = a.wade, tick = sim.tick; let best = -1, bv = 0;
+  for (let i = 0; i < P.n; i++) { if (P.d[i] > wade) continue; const dx = P.sx[i] - a.x, dy = P.sy[i] - a.y; if (Math.abs(dx) > rc * CELL || Math.abs(dy) > rc * CELL) continue; const d = Math.hypot(dx, dy) / CELL; if (d > rc) continue;
+    if (tick < a.seaShunT && Math.abs(P.sx[i] - P.sx[a.seaShun]) + Math.abs(P.sy[i] - P.sy[a.seaShun]) < 60) continue;
+    const m = amt[P.c[i]]; if (m <= FISH_LOW) continue; const v = m / (1 + 0.3 * d); if (v > bv) { bv = v; best = i; } }
+  return best < 0 ? null : { i: best, v: bv, x: P.x[best], y: P.y[best], sx: P.sx[best], sy: P.sy[best], c: P.c[best], d: P.d[best] };
+}
+// (whom a sea hunter may take of the land's animals: one standing or swimming in the sea, no more than half its weight; for the shark only a
+// young or weak one (young, hurt or very old, as it takes among swimmers))
+export function canTakeLand(S, h, b) {
+  const tk = SPECIES[h.k].swim.takes; if (tk === 'none' || !b.alive || b.flies || b.sea || b.m > h.m * 0.5 || S.floorAt(b.x, b.y) <= 0) return false;
+  return tk === 'weak' ? weak(b) : true;
+}
+// (a sea hunter's bite on a land animal in the shallows: the land's rules for the blow (behaviour.js); killed, its body is the sea's, at the
+// hunter's jaws, where it sinks and is eaten by the sea's rules)
+function biteLand(sim, S, a, b) {
+  const tick = sim.tick; a.biteAt = tick;
+  const harm = 0.55 * a.strike / Math.max(0.01, b.tough) * (0.6 + 0.8 * S.rng.next());
+  const land = struckFromSea(sim, a, b, harm);
+  if (b.alive) return;
+  const meat = land ? land.meat : b.m * sim.T.meatShare, x = a.x + Math.cos(a.h) * a.len * 0.4, y = a.y + Math.sin(a.h) * a.len * 0.4, ok = S.floorAt(x, y) >= a.need;
+  const c = { x: ok ? x : a.x, y: ok ? y : a.y, z: a.z, floor: Math.max(a.z, S.floorAt(ok ? x : a.x, ok ? y : a.y) - 0.3), meat, kg0: meat, lin: b.lin, k: b.k, born: tick, len: b.len, by: a.lin, id: b.id, h: a.h, land: true };
+  S.carcasses.push(c); a.kills++; sim.lines[a.lin].kills++; sim.lines[a.lin].killKg += b.m; sim.tally[a.k].ends[0]++;
+  sim.tally[a.k].killsBy[b.k * 3 + (b.grow < 1 ? 0 : tick - b.born > 0.75 * b.lifeSteps ? 2 : 1)]++; sim.tally[a.k].tookLand++; sim.tally[b.k].takenBySea++;
+  tell(sim, a, EV.KILL, b.k, b.grow < 1 ? 1 : 0, b.id); sim.note('A ' + sim.lines[a.lin].name + ' took ' + (b.grow < 1 ? 'a young ' : 'a ') + sim.lines[b.lin].name + ' in the shallows');
+  a.state = FEED; a.food = c; a.target = null;
+}
 // (the page's card: the swimmer's depth, the floor under it, its breath)
-export function seaCard(S, a) { return { depth: a.z, floor: S.floorAt(a.x, a.y), air: a.diveS > 0 ? a.air : -1, diveMin: a.diveS / 60, cruise: a.walk, burst: a.vtop }; }
+// (round thirteen: on the sand, where she is in her time ashore (SHORE_*), and her nest on the beach (eggs left, days to hatching, dug into))
+export function seaCard(S, a, sim) {
+  const q = sim ? S.nests.filter((n) => n.dry && n.alive && n.momId === a.id).pop() : null;
+  return { depth: a.z, floor: S.floorAt(a.x, a.y), air: a.diveS > 0 ? a.air : -1, diveMin: a.diveS / 60, cruise: a.walk, burst: a.vtop, shore: a.shore,
+    nest: q ? { eggs: q.n, laid: q.n0, days: Math.max(0, (q.hatchAt - sim.tick) / TPD), dug: q.n0 - q.n } : null }; }
 // (an animal by its number, land or sea)
 export const findAny = (sim, id) => sim.animals.find((a) => a.id === id) || (sim.sea ? sim.sea.animals.find((a) => a.id === id) : null) || null;

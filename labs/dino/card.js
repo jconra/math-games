@@ -1,14 +1,14 @@
 // THE ANIMAL CARD: the Real-time Ecosystem Lab's own card, word for word (labs/ecosystem-rt/main.js showCard, storyOf,
 // meter, traitBars, span: copied here because that file is the lab's page and cannot be imported; the engine sends the
 // same card to both pages). Only the buttons differ: Follow keeps the 3D camera on the animal, and Let go stops.
-import { formName } from '../ecosystem-rt/real.js?v=13';
-import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=13';
-import { DOING } from '../ecosystem-rt/animals.js?v=13';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from '../ecosystem-rt/behaviour.js?v=13';
-import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=13';
-import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=13';
-import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=13';
-import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=13';
+import { formName } from '../ecosystem-rt/real.js?v=14';
+import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=14';
+import { DOING } from '../ecosystem-rt/animals.js?v=14';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from '../ecosystem-rt/behaviour.js?v=14';
+import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=14';
+import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=14';
+import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=14';
+import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=14';
 
 const pc = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
 // (a span of the life clock, in years, as real time at this run's clocks)
@@ -51,7 +51,11 @@ export function showCard(cardEl, c, ui) {
     el('div', 'cw-note', 'Fear' + pull(0).replace(/[()]/g, '') + ' · urge to mate' + pull(4).replace(/[()]/g, '') + ' · ' + c.len.toFixed(1) + ' m long · walks ' + c.walkKmh.toFixed(1) + ' km/h, top speed now ' + Math.round(c.kmh) + ' km/h · burns ' + Math.round(c.restDay).toLocaleString('en-US') + ' kcal a day at rest · its step now ' + (c.step >= 1 ? Math.round(c.step) : c.step) + ' s' + (c.herd ? ' · ' + c.herd + ' of its kind near' : ' · alone')));
   cardEl.append(needs);
   // (round twelve, a swimmer: how deep it is, the water under it, and its air)
-  if (c.sea) cardEl.append(el('div', 'cw-note', 'In the sea: ' + c.sea.depth.toFixed(1) + ' m down, ' + Math.max(0, c.sea.floor - c.sea.depth).toFixed(0) + ' m of water under it' + (c.sea.air >= 0 ? '; air left ' + pc(c.sea.air) + '% (it can stay under about ' + Math.round(c.sea.diveMin) + ' minutes between breaths)' : '; a shark breathes through its gills and never stops swimming') + '. Cruises at ' + (c.sea.cruise * 3.6).toFixed(1) + ' km/h, flat out ' + Math.round(c.sea.burst * 3.6) + ' km/h.'));
+  // (round thirteen: on the sand, where she is in her time ashore; her nest on the beach)
+  const SHORE = ['', 'crawling up the beach', 'digging her nest', 'laying her eggs', 'covering her nest', 'crawling back down to the sea', 'running down the sand to the sea'];
+  if (c.sea && c.sea.shore > 0) cardEl.append(el('div', 'cw-note', 'On the beach, ' + SHORE[c.sea.shore] + '. On the sand a land hunter may take ' + (c.grow < 1 ? 'it' : 'her if she is hurt or very old; a healthy grown turtle in her shell is too hard for any of them') + '.'));
+  else if (c.sea) cardEl.append(el('div', 'cw-note', 'In the sea: ' + c.sea.depth.toFixed(1) + ' m down, ' + Math.max(0, c.sea.floor - c.sea.depth).toFixed(0) + ' m of water under it' + (c.sea.air >= 0 ? '; air left ' + pc(c.sea.air) + '% (it can stay under about ' + Math.round(c.sea.diveMin) + ' minutes between breaths)' : '; a shark breathes through its gills and never stops swimming') + '. Cruises at ' + (c.sea.cruise * 3.6).toFixed(1) + ' km/h, flat out ' + Math.round(c.sea.burst * 3.6) + ' km/h.'));
+  if (c.sea && c.sea.nest) cardEl.append(el('div', 'cw-note', 'Her nest on the beach: ' + c.sea.nest.eggs + ' of her ' + c.sea.nest.laid + ' eggs left' + (c.sea.nest.dug > 0 ? ' (egg eaters and the small things of the sand have had ' + c.sea.nest.dug + ')' : '') + '; they hatch in about ' + c.sea.nest.days.toFixed(1) + ' days, and the hatchlings run down to the sea.'));
   const h = c.hurt, ills = [];
   if (h.bleed) ills.push('a bleeding wound'); if (h.leg > 0) ills.push('a broken leg (about ' + span(h.leg) + ' to mend): it limps'); if (h.jaw > 0) ills.push('a broken jaw (about ' + span(h.jaw) + '): it can hardly eat');
   if (h.ribs > 0) ills.push('broken ribs (about ' + span(h.ribs) + '): short of breath'); if (h.wound > 0) ills.push('an infected wound (' + (h.wound > 0.6 ? 'bad' : h.wound > 0.3 ? 'worsening' : 'mild') + ')');
