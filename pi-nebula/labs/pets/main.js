@@ -1,0 +1,353 @@
+// THE PETS LAB: the station's cats and dogs, all 24 of the game's maker's models (src/pets/kinds.js), each at its real
+// size beside a crew member (the game's own crew kit, kit/crew.js), playing any of its 22 clips. In step with the game: the
+// very files the game loads (assets/pets/, packed small), its sizes (kinds.js sizeOf) and its measures (src/pets/models.js).
+//   One pet: the pet large on 1 m squares beside a crew member, orbit round it, play any clip (plain names), its speed,
+//     once or over and over; its real shoulder height (with where the figure is from), how big it is drawn, its file
+//   Line-up: all of them (or the cats, or the dogs) side by side at their real sizes, a crew member at the start of each
+//     row, each standing about from its own start point and at its own pace (never in step: the game's maker's rule)
+//   Each model is downloaded only when it is shown. Built from the Dino Models Lab (labs/dino-models/main.js): its
+//   page, its windows and controls (windows.js, ui.js, ecosystem.css: the Real-time lab's, copied unchanged; pets.css its
+//   dm.css less the gallery) and its camera (orbit.js, copied unchanged: orbit by default, fly beside it).
+//   ?pet=<id> one pet; ?mode=lineup&who=all|cat|dog; ?clip=<name>
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from '../../src/pets/meshopt_decoder.module.js';
+import { makeMenus } from './windows.js?v=1';
+import { el, chip, row, group, control, hoverTips } from './ui.js?v=1';
+import { makeCamera } from './orbit.js?v=1';
+import { PETS, PET, sizeOf } from '../../src/pets/kinds.js';
+import { MODELS } from '../../src/pets/models.js';
+import { loadCrew, makeCrew } from '../../kit/crew.js';
+import { lookRecipe, CLIPS as CREW_CLIPS } from '../../src/life.js';
+
+const Q = new URLSearchParams(location.search);
+const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
+const canvas = document.getElementById('c'), statusEl = document.getElementById('status');
+const say = (t) => { statusEl.textContent = t; };
+const cm = (v) => (v < 1 ? Math.round(v * 100) + ' cm' : v.toFixed(2) + ' m');
+const mb = (b) => (b / 1e6).toFixed(2) + ' MB';
+// the 22 clips' plain names (the Dino Models Lab's, for these four-legged ones)
+const CLIPS = ['Idle', 'Walk', 'Run', 'Sniff', 'LookAround', 'Scratch', 'Shake', 'LieDown', 'Sleep', 'Curl', 'Eat', 'Drink', 'RubLeft', 'RubRight', 'Startle', 'Hurt', 'Limp', 'Stalk', 'Threat', 'Roar', 'Attack', 'Death'];
+const CLIP_NAMES = {
+  Idle: ['Stand', 'Standing about, breathing'], Walk: ['Walk', 'Walking (in place)'], Run: ['Run', 'A trot (in place)'], Eat: ['Eat', 'Head down, eating'], Drink: ['Drink', 'Head down, lapping'],
+  Attack: ['Attack', 'A lunge and a bite'], Roar: ['Bark', 'Head up, mouth wide'], Hurt: ['Hurt', 'A flinch'], LieDown: ['Lie down', 'From standing to lying (played backwards it stands up)'],
+  Sleep: ['Sleep', 'Lying, breathing slowly'], Death: ['Fall over', 'Legs buckle, it rolls onto its side'], Sniff: ['Sniff', 'Nose along the floor, slow steps'], LookAround: ['Look around', 'Quick head turns, holding still between'],
+  RubLeft: ['Rub left side', 'Leaning its left flank on something and rubbing'], RubRight: ['Rub right side', 'Leaning its right flank on something and rubbing'], Curl: ['Curl up', 'Lying curled, head round to its tail'],
+  Threat: ['Threat', 'Side-on, growling and stamping'], Startle: ['Startle', 'Jerks back, freezes, steps back in'], Limp: ['Limp', 'Favouring its right hind leg'], Stalk: ['Stalk', 'Crouched, slow, head low and steady'],
+  Shake: ['Shake', 'A shake from the head down to the tail'], Scratch: ['Scratch', 'Rubbing its head on the floor'],
+};
+const clipName = (n) => CLIP_NAMES[n] || [n, ''];
+
+// ---- the renderer (three r0.158, as the game) ----
+function cannot(why) { const d = document.getElementById('cannot'); d.hidden = false; d.querySelector('p').textContent = why; return new Promise(() => {}); }
+let renderer;
+try {
+  const attrs = { alpha: false, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: navigator.webdriver === true, powerPreference: 'high-performance' };
+  const context = canvas.getContext('webgl2', attrs) || canvas.getContext('webgl', attrs);
+  if (!context) await cannot('This browser gives no WebGL (it may be turned off, or the graphics driver blocked), so the pets cannot be drawn.');
+  renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, preserveDrawingBuffer: navigator.webdriver === true });
+} catch (e) { await cannot('WebGL would not start here (' + (e.message || e) + ').'); }
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1.75 : 2)); renderer.setSize(innerWidth, innerHeight, false);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1d2631); scene.fog = new THREE.Fog(0x1d2631, 40, 140);
+// (the crew kit's materials are lit by a room's light, as in the station: the Crew Lab's way)
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.03, 600);
+scene.add(new THREE.HemisphereLight(0xe6eef8, 0x55504a, 0.9));
+const sun = new THREE.DirectionalLight(0xfff4e6, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+function sunOver(cx, cz, r) { sun.position.set(cx + r * 0.6, r * 1.6 + 3, cz + r * 0.9); sun.target.position.set(cx, 0, cz); const c = sun.shadow.camera; c.left = c.bottom = -r * 1.3; c.right = c.top = r * 1.3; c.near = 0.1; c.far = r * 5 + 20; c.updateProjectionMatrix(); }
+
+// ---- the floor: 1 m squares, a deck's grey ----
+const floorTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'), p = 102.4;
+  for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) { g.fillStyle = (i + j) % 2 ? '#5d6670' : '#56606a'; g.fillRect(i * p, j * p, p + 1, p + 1); }
+  g.fillStyle = '#3b434c'; for (let i = 0; i < 10; i++) { g.fillRect(i * p - 1, 0, 2, 1024); g.fillRect(0, i * p - 1, 1024, 2); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.repeat.set(40, 40); return t;
+})();
+const floorSquares = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9 }), floorPlain = new THREE.MeshStandardMaterial({ color: 0x59636d, roughness: 0.9 });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), floorSquares); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+// ---- the measures and the labels ----
+const measureMat = new THREE.MeshBasicMaterial({ color: 0x4fb6ff });
+function makeMeasure(a, b, w) { const d = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.BoxGeometry(w, w, d.length()), measureMat); m.position.copy(a).addScaledVector(d, 0.5); m.lookAt(b); return m; }
+const labelsEl = document.getElementById('labels'), labels = new Set();
+function label(text, cls, pos, tip, pri = cls ? 1000 : 0) { const e = el('div', 'dm-label ' + (cls || ''), text); if (tip) e.title = tip; labelsEl.append(e); const L = { e, pos: pos.clone(), pri }; labels.add(L); return L; }
+function dropLabels(set) { for (const L of set) { L.e.remove(); labels.delete(L); } set.clear(); }
+const pv = new THREE.Vector3();
+function placeLabels() {
+  const W = innerWidth, H = innerHeight, taken = [];
+  for (const L of [...labels].filter((x) => !x.e.hidden && x.e.style.visibility !== 'hidden').sort((a, b) => b.pri - a.pri)) {
+    pv.copy(L.pos).project(camera);
+    if (pv.z > 1 || pv.z < -1 || Math.abs(pv.x) > 1.3 || Math.abs(pv.y) > 1.3) { L.e.style.display = 'none'; continue; }
+    const x = (pv.x + 1) / 2 * W, y = (1 - pv.y) / 2 * H, w = (L.w || (L.w = L.e.textContent.length * 6.8 + 16)) / 2;
+    if (taken.some((r) => x + w > r[0] && x - w < r[1] && y > r[2] && y - 19 < r[3])) { L.e.style.display = 'none'; continue; }
+    taken.push([x - w, x + w, y - 19, y]); L.e.style.display = ''; L.e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-100%)';
+  }
+}
+
+// ---- the crew member (the game's crew kit), standing as the station's people stand ----
+say('Bringing in a crew member…');
+const lib = await loadCrew();
+async function crewMember() {
+  const c = await makeCrew(lib, lookRecipe('crew1', null, lib) || Object.values(lib.list.recipes)[0]);
+  c.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  c.play(c.person.actions[CREW_CLIPS.stand] ? CREW_CLIPS.stand : 'Idle', { fade: 0 }); c.update(0);
+  c.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(c.root); c.tall = b.max.y - b.min.y;
+  return c;
+}
+const people = [];
+
+// ---- the pets' models: each downloaded the first time it is shown ----
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = new Map();
+function load(id) {
+  if (!cache.has(id)) cache.set(id, loader.loadAsync(new URL('../../assets/pets/' + id + '.glb', import.meta.url).href).then((g) => {
+    g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m && 'envMapIntensity' in m) { m.envMapIntensity = 0.55; m.roughness = Math.max(m.roughness, 0.85); } } });
+    return { id, scene: g.scene, clips: new Map(g.animations.map((a) => [a.name, a])) };
+  }));
+  return cache.get(id);
+}
+// one pet: its copy at the game's size (kinds.js sizeOf: its shoulders at the real height), centred, its own mixer
+class Pet {
+  constructor(M) {
+    this.M = M; this.id = M.id; const m = MODELS[M.id]; this.s = sizeOf(M.id, m);
+    this.pivot = new THREE.Group(); this.o = SkeletonUtils.clone(M.scene); this.o.scale.setScalar(this.s); this.pivot.add(this.o);
+    this.len = m.whole * this.s; this.body = m.body * this.s; this.wide = m.wide * this.s; this.tall = m.top * this.s; this.withers = m.withers * this.s; this.nose = m.nose * this.s;
+    this.mixer = new THREE.AnimationMixer(this.o); this.cur = null;
+  }
+  play(name, { loop = true, fade = 0.25, at = 0, pace = 1 } = {}) {
+    const clip = this.M.clips.get(name) || this.M.clips.get('Idle'); if (!clip) return null;
+    const a = this.mixer.clipAction(clip); a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; a.timeScale = pace; a.time = at * clip.duration;
+    if (this.cur && this.cur !== a && fade > 0) { a.play(); this.cur.crossFadeTo(a, fade, false); } else { if (this.cur && this.cur !== a) this.cur.stop(); a.play(); }
+    this.cur = a; this.mixer.update(0); return a;
+  }
+  dispose() { this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.o); this.pivot.removeFromParent(); }
+}
+
+// ---- what is shown ----
+const lineup = { who: null, root: new THREE.Group(), items: [], people: [], labels: new Set(), token: 0, box: new THREE.Box3() };
+const shown = { pet: null, person: null, measures: null, labels: new Set(), token: 0 };
+const view = { mode: Q.get('mode') === 'lineup' ? 'lineup' : 'one', id: PET[Q.get('pet')] ? Q.get('pet') : 'SolidGreyCat', clip: CLIP_NAMES[Q.get('clip')] ? Q.get('clip') : 'Idle', loop: true, speed: 1, paused: false,
+  who: ['all', 'cat', 'dog'].includes(Q.get('who')) ? Q.get('who') : 'all', names: Q.get('names') !== '0', squares: true, person: true, measures: true };
+scene.add(lineup.root);
+
+const modesEl = document.getElementById('modes');
+const MODES = [['one', 'One pet', 'The pet you picked, large, at its real size beside a crew member, with its clips.'], ['lineup', 'Line-up', 'All 24 (or the cats, or the dogs) side by side at their real sizes, each standing about in its own time, a crew member at the start of each row.']];
+const modeChips = MODES.map(([id, t, tip]) => { const c = chip(t, tip, () => setMode(id)); modesEl.append(c); return [id, c]; });
+
+// ---- the windows ----
+const MENU = [
+  { id: 'pet', label: 'Pet', title: 'The pet shown: which of the 24, its real size and where the figure is from, how big it is drawn, its file' },
+  { id: 'clips', label: 'Clips', title: 'Play any of its clips: plain names, the speed, once or over and over' },
+  { id: 'lineup', label: 'Line-up', title: 'Which pets stand in the line-up, and their names' },
+  { id: 'view', label: 'View', title: 'The floor squares, the crew member and the measures' },
+];
+try { if (!sessionStorage.getItem('petslab.windows.v1')) sessionStorage.setItem('petslab.windows.v1', JSON.stringify({ open: phone || innerWidth < 720 ? [] : ['pet', 'clips'] })); } catch (_) { /* not kept */ }
+const menus = makeMenus({ items: MENU, title: 'Pets', store: 'petslab.windows.v1', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.querySelector('.el-top').getBoundingClientRect().bottom });
+const builders = {}, refreshers = {};
+function refresh(id) { const body = menus.body(id); if (!body.dataset.built) { body.dataset.built = '1'; builders[id](body); } if (refreshers[id]) refreshers[id](); }
+const refreshOpen = () => { for (const it of MENU) if (menus.isOpen(it.id)) refresh(it.id); };
+const dd = (dl, k, v, tip) => { const t = el('dt', null, k); if (tip) t.title = tip; dl.append(t, el('dd', null, v)); };
+
+builders.pet = (body) => {
+  const head = el('div', 'dm-big'), about = el('div', 'cw-note');
+  const pick = group('Which', true, 'All 24: the twelve cats (one model, twelve coats) and the twelve dogs.'), cats = el('div', 'cw-row'), dogs = el('div', 'cw-row');
+  pick.append(el('div', 'cw-note', 'Cats'), cats, el('div', 'cw-note', 'Dogs'), dogs);
+  const sz = group('Size', true, 'Its real size, with where the figure is from (hover it). It is drawn so the top of its shoulders stands at the real height, as in the game; its length is what its shape then gives.'), facts = el('dl', 'dm-facts'); sz.append(facts);
+  const file = group('The file', false, 'The model as the game downloads it.'), ff = el('dl', 'dm-facts'); file.append(ff);
+  body.append(head, about, pick, sz, file);
+  const chips = PETS.map((p) => { const c = chip(p.name, p.name + ': ' + cm(p.shoulder) + ' at the shoulder.', () => { view.id = p.id; setMode('one'); showOne(p.id); }); (p.kind === 'cat' ? cats : dogs).append(c); return [p.id, c]; });
+  refreshers.pet = () => {
+    const P = PET[view.id], A = shown.pet && shown.pet.id === view.id ? shown.pet : null, m = MODELS[view.id];
+    head.textContent = P.name; about.textContent = P.kind === 'cat' ? 'A house cat. The twelve cats are one model in twelve coats.' + (view.id === 'SolidGreyCat' ? ' The galley\'s own: the small grey cat of the station\'s announcement.' : '') : 'A dog: ' + P.name + '.';
+    for (const [id, c] of chips) c.classList.toggle('on', id === view.id);
+    facts.replaceChildren();
+    dd(facts, 'Shoulder', cm(P.shoulder) + ' (the real ' + (P.kind === 'cat' ? 'cat' : 'breed') + ')', 'Where the figure is from: ' + P.src + '.');
+    if (P.len) dd(facts, 'Length', cm(P.len) + (P.kind === 'cat' ? ' nose to tail root (real)' : ' chest to rump (real)'), 'Where the figure is from: ' + P.src + '.');
+    if (A) {
+      dd(facts, 'As drawn', cm(A.body) + ' nose to tail root, ' + cm(A.len) + ' to the tail tip', 'The model drawn at its real shoulder height. ' + (P.len && P.kind === 'cat' && A.body < P.len * 0.9 ? 'A little shorter than a real cat: the model is chunkier, so grown to the real height it comes out shorter.' : ''));
+      dd(facts, 'Beside a person', Math.round(A.withers / 1.75 * 100) + '% of a 1.75 m person\'s height at the shoulder');
+    }
+    ff.replaceChildren(); dd(ff, 'File size', mb(m.bytes), 'Packed small (meshopt, as the Dino Models Lab packs its models); the picture on its coat kept as made.'); dd(ff, 'Clips', '22, shared by all of them'); dd(ff, 'File', 'assets/pets/' + view.id + '.glb');
+  };
+};
+let clipChips = [];
+builders.clips = (body) => {
+  const list = group('Clip', true, 'Every clip. Hold the pointer on one for what it is.'), lrow = el('div', 'cw-row'); list.append(lrow);
+  const play = group('Playing', true, 'Pause, how fast, and whether it plays once or over and over.');
+  const pause = chip('Pause', 'Stop the clip where it is, or go on.', () => { view.paused = !view.paused; sync(); });
+  const loopC = chip('Over and over', 'On: the clip plays over and over. Off: it plays once and holds its last pose.', () => { view.loop = !view.loop; replay(); sync(); });
+  const again = chip('From the start', 'Play the clip again from its start.', () => replay());
+  const [spRow, spSync] = control(['speed', 'Speed', 0.1, 2, 0.05, 'How fast the clip plays: 1 is its own speed.', (v) => v.toFixed(2) + '×'], { get: () => view.speed, set: (k, v) => { view.speed = v; }, changed: () => {} });
+  play.append(row(pause, loopC, again), spRow); body.append(list, play);
+  const sync = () => { pause.textContent = view.paused ? 'Play' : 'Pause'; pause.classList.toggle('on', view.paused); loopC.classList.toggle('on', view.loop); spSync(); };
+  clipChips = CLIPS.map((n) => { const [p, d] = clipName(n); const c = chip(p, d, () => pickClip(n)); c.dataset.clip = n; lrow.append(c); return c; });
+  refreshers.clips = () => { markClip(); sync(); };
+};
+const markClip = () => { for (const c of clipChips) c.classList.toggle('on', c.dataset.clip === view.clip); };
+function replay() { if (view.mode === 'lineup') playLineup(); else if (shown.pet) shown.pet.play(view.clip, { loop: view.loop, fade: 0 }); }
+function pickClip(n) { view.clip = n; if (view.mode === 'lineup') playLineup(); else if (shown.pet) shown.pet.play(n, { loop: view.loop }); markClip(); status(); }
+function playLineup() { for (const it of lineup.items) if (it.A) it.A.play(view.clip, { at: Math.random(), pace: it.pace, loop: view.loop }); }
+builders.lineup = (body) => {
+  const g = group('Who', true, 'Which pets stand in the line-up: a row of cats and a row of dogs, the smallest on the left.'), grow = el('div', 'cw-row'); g.append(grow);
+  const chips = [['all', 'All 24'], ['cat', 'The cats'], ['dog', 'The dogs']].map(([id, t]) => { const c = chip(t, t + ', side by side at their real sizes.', () => { view.who = id; setMode('lineup', true); sync(); }); grow.append(c); return [id, c]; });
+  const names = chip('Names', 'Show each pet\'s name over it.', () => { view.names = !view.names; for (const L of lineup.labels) if (!L.e.classList.contains('person')) L.e.hidden = !view.names; sync(); });
+  body.append(g, row(names, chip('Show it all', 'Bring the whole line-up into view.', () => frameLineup())), el('div', 'cw-note', 'Each stands about in its own time: its own start point in the clip and its own pace, so no two are ever in step.'));
+  const sync = () => { chips.forEach(([id, c]) => c.classList.toggle('on', id === view.who)); names.classList.toggle('on', view.names); };
+  refreshers.lineup = sync;
+};
+builders.view = (body) => {
+  const tog = (key, text, tip) => { const c = chip(text, tip, () => { view[key] = !view[key]; applyView(); sync(); }); return [key, c]; };
+  const ts = [tog('squares', '1 m squares', 'The floor in squares a metre across. Off: a plain floor.'), tog('person', 'Crew member', 'A crew member beside the pet (at the start of each row in the line-up).'), tog('measures', 'Measures', 'A bar along the floor as long as the pet, and a pole at its shoulder height.')];
+  body.append(row(...ts.map((t) => t[1])));
+  const sync = () => ts.forEach(([k, c]) => c.classList.toggle('on', view[k]));
+  refreshers.view = sync;
+};
+function applyView() {
+  floor.material = view.squares ? floorSquares : floorPlain;
+  const one = view.mode === 'one';
+  if (shown.person) shown.person.root.visible = one && view.person; for (const p of lineup.people) p.root.visible = view.person;
+  if (shown.measures) shown.measures.visible = one && view.measures;
+  for (const L of shown.labels) { if (L.e.classList.contains('measure')) L.e.hidden = !view.measures; if (L.e.classList.contains('person')) L.e.hidden = !view.person; }
+  for (const L of lineup.labels) if (L.e.classList.contains('person')) L.e.hidden = !view.person;
+}
+
+// ---- the picture moved over when windows cover the left of the screen, so the pet stands in the free part (the Dino
+// Models Lab's way) ----
+const shift = { now: 0, want: 0 };
+function measureShift() {
+  let cover = 0; if (innerWidth >= 720) for (const w of document.querySelectorAll('.cw')) { if (w.hidden) continue; const r = w.getBoundingClientRect(); if (r.left < innerWidth * 0.4) cover = Math.max(cover, r.right); }
+  shift.want = cover > innerWidth * 0.62 ? 0 : cover / 2;
+}
+function applyShift(dt) {
+  shift.now += (shift.want - shift.now) * Math.min(1, dt * 6); if (Math.abs(shift.now - shift.want) < 0.5) shift.now = shift.want;
+  if (shift.now < 0.5) { if (camera.view && camera.view.enabled) camera.clearViewOffset(); } else camera.setViewOffset(innerWidth, innerHeight, -shift.now, 0, innerWidth, innerHeight);
+}
+
+// ---- the camera: orbit by default, fly beside it ----
+const cam = { pos: new THREE.Vector3(3, 1.6, 3), yaw: 0, pitch: -0.3 };
+const placeCamera = () => { camera.position.copy(cam.pos); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); camera.updateMatrixWorld(); };
+let reach = 4;
+const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pickAt(cx, cy) { const r = canvas.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); rc.setFromCamera(ndc, camera); const hit = rc.intersectObjects([floor, lineup.root, ...(shown.pet ? [shown.pet.pivot] : [])], true)[0]; return hit ? hit.point.toArray() : null; }
+const C = makeCamera({ canvas, cam, axes: 'three', fov: () => camera.fov * Math.PI / 180, ground: () => 0, pick: (cx, cy) => pickAt(cx, cy), clear: 0.05, store: 'petslab.camera', menus, hint: document.querySelector('.el-hint'),
+  near: () => 0.3, far: () => 120, reach: () => reach, speed: () => Math.max(1, reach * 0.25),
+  fly: { fast: 4, wheel: () => Math.max(0.02, cam.pos.y * 0.004), pinch: () => 0.02, slide: () => 0.02, look: 0.004, lookY: -1, level: true, floor: true } });
+
+// ---- ONE PET ----
+function clearOne() { if (shown.pet) shown.pet.dispose(); shown.pet = null; if (shown.measures) shown.measures.removeFromParent(); shown.measures = null; dropLabels(shown.labels); }
+async function showOne(id, { frame = true } = {}) {
+  view.id = id; const me = ++shown.token; say('Bringing in the ' + PET[id].name.toLowerCase() + ' (' + mb(MODELS[id].bytes) + ')…'); refreshOpen();
+  const [M] = await Promise.all([load(id), shown.person ? null : crewMember().then((c) => { shown.person = c; scene.add(c.root); })]);
+  if (me !== shown.token || view.mode !== 'one') return;
+  clearOne();
+  const A = new Pet(M); shown.pet = A; scene.add(A.pivot); A.pivot.rotation.y = Math.PI / 2;
+  A.play(view.clip, { loop: view.loop, fade: 0 });
+  // the crew member beside it, a little behind; the measures along its near side
+  const P = shown.person; P.root.position.set(-0.15, 0, -0.55 - A.wide / 2); P.root.rotation.y = 0.25;
+  const w = 0.006, g = new THREE.Group(), z = A.wide / 2 + 0.08;
+  g.add(makeMeasure(new THREE.Vector3(-A.len / 2, w, z), new THREE.Vector3(A.len / 2, w, z), w));
+  const xs = A.nose - (MODELS[id].body - MODELS[id].nose) * 0 - A.body * 0.72;     // (over its front legs)
+  g.add(makeMeasure(new THREE.Vector3(xs, 0, z), new THREE.Vector3(xs, A.withers, z), w), makeMeasure(new THREE.Vector3(xs - 0.03, A.withers, z), new THREE.Vector3(xs + 0.03, A.withers, z), w));
+  shown.labels.add(label(cm(A.len) + ' nose to tail tip', 'measure', new THREE.Vector3(0, w * 2, z + 0.02), 'Its length as it stands, nose to the tip of its tail.'));
+  shown.labels.add(label(cm(A.withers) + ' at the shoulder', 'measure', new THREE.Vector3(xs, A.withers + 0.03, z), 'The top of its shoulders: drawn at the real ' + (PET[id].kind === 'cat' ? 'cat\'s' : 'breed\'s') + ' height.'));
+  shown.labels.add(label('crew member, ' + P.tall.toFixed(2) + ' m', 'person', new THREE.Vector3(P.root.position.x, P.tall + 0.12, P.root.position.z), '', 900));
+  scene.add(g); shown.measures = g;
+  applyView(); sunOver(0, 0, 2.5); if (frame) frameOne(); status(); refreshOpen();
+}
+function frameOne() {
+  // (the pet and the crew member both in the picture: the height of a person, and the pet's length and a little, whatever
+  // the screen's shape)
+  const A = shown.pet; if (!A) return; measureShift();
+  const t = Math.tan(camera.fov * Math.PI / 360), free = Math.max(0.5, 1 - 2 * shift.want / innerWidth), d = Math.max(1.05 / t, (A.len / 2 + 0.7) / (t * camera.aspect * free)) * 1.1;
+  reach = d; const k = d / Math.hypot(0.55, 0.25, 0.8);
+  C.lookFrom([0.55 * k, 0.8 + 0.25 * k, 0.8 * k], [0, 0.8, -0.25]);
+}
+
+// ---- THE LINE-UP: a row of cats and a row of dogs, the smallest on the left, a crew member at the start of each ----
+function layout(who) {
+  const rows = [['cat', 'The cats'], ['dog', 'The dogs']].filter(([k]) => who === 'all' || who === k), spots = []; let z = 0;
+  for (const [kind, name] of rows) {
+    const L = PETS.filter((p) => p.kind === kind).sort((a, b) => a.shoulder - b.shoulder);
+    const items = L.map((p) => { const m = MODELS[p.id], s = sizeOf(p.id, m); return { p, along: m.whole * s, deep: m.wide * s, tall: m.top * s }; });
+    const deep = Math.max(...items.map((i) => i.deep)), gap = 0.35, long = items.reduce((t, i) => t + i.along + gap, 0);
+    let x = -long / 2; const x0 = x; z -= deep / 2 + 0.6;
+    for (const it of items) { x += it.along / 2; spots.push({ ...it, x, z }); x += it.along / 2 + gap; }
+    spots.push({ person: true, x: x0 - 0.7, z, name, end: x });
+    z -= deep / 2 + 0.9;
+  }
+  return spots;
+}
+function clearLineup() { for (const it of lineup.items) it.A && it.A.dispose(); for (const p of lineup.people) { p.root.removeFromParent(); p.dispose(); } lineup.items = []; lineup.people = []; dropLabels(lineup.labels); lineup.who = null; }
+async function buildLineup() {
+  if (lineup.who === view.who) { status(); return; }
+  clearLineup(); lineup.who = view.who; const me = ++lineup.token; lineup.box.makeEmpty();
+  for (const s of layout(view.who)) {
+    if (s.person) {
+      lineup.box.expandByPoint(new THREE.Vector3(s.x - 0.4, 0, s.z)); lineup.box.expandByPoint(new THREE.Vector3(s.end, 1.8, s.z));
+      crewMember().then((c) => { if (me !== lineup.token) { c.dispose(); return; } c.root.position.set(s.x, 0, s.z); c.root.rotation.y = 0.6; c.root.visible = view.person; lineup.root.add(c.root); lineup.people.push(c);
+        const L = label(s.name + ' · crew member ' + c.tall.toFixed(2) + ' m', 'person', new THREE.Vector3(s.x, c.tall + 0.15, s.z), 'A crew member of the station, as the game draws them.', 900); L.e.hidden = !view.person; lineup.labels.add(L); });
+      continue;
+    }
+    const it = { ...s, A: null, pace: 0.9 + Math.random() * 0.2 }; lineup.items.push(it);
+    const L = label(s.p.name, '', new THREE.Vector3(s.x, s.tall + 0.06, s.z), s.p.name + ': ' + cm(s.p.shoulder) + ' at the shoulder.', s.tall); L.e.hidden = !view.names; lineup.labels.add(L);
+    lineup.box.expandByPoint(new THREE.Vector3(s.x, s.tall, s.z - s.deep / 2)); lineup.box.expandByPoint(new THREE.Vector3(s.x, 0, s.z + s.deep / 2));
+  }
+  const c = lineup.box.getCenter(new THREE.Vector3()), r = lineup.box.getSize(new THREE.Vector3()).length() / 2;
+  sunOver(c.x, c.z, Math.max(3, r)); frameLineup();
+  let got = 0, next = 0; const n = lineup.items.length;
+  const one = async () => {
+    while (next < n) {
+      const it = lineup.items[next++]; const M = await load(it.p.id); if (me !== lineup.token) return;
+      const A = new Pet(M); A.pivot.rotation.y = Math.PI / 2; A.pivot.position.set(it.x, 0, it.z); lineup.root.add(A.pivot); it.A = A;
+      A.play(view.clip, { fade: 0, at: Math.random(), pace: it.pace, loop: view.loop });
+      got++; if (view.mode === 'lineup') say('Line-up: ' + got + ' of ' + n + ' here' + (got < n ? '…' : ''));
+    }
+  };
+  await Promise.all([one(), one(), one(), one()]);
+  applyView(); if (me === lineup.token) status();
+}
+function frameLineup() {
+  const b = lineup.box; if (b.isEmpty()) return; measureShift(); const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+  const t = Math.tan(camera.fov * Math.PI / 360), free = Math.max(0.4, 1 - 2 * shift.want / innerWidth), fit = Math.max((s.x / 2 + 0.6) / (t * camera.aspect * free), (s.z / 2 + s.y) / t) * 1.08; reach = fit;
+  C.lookFrom([c.x, fit * 0.36 + s.y * 0.4, c.z + fit * 0.94], [c.x, s.y * 0.2, c.z]);
+}
+
+// ---- switching ----
+function setMode(m, rebuild = false) {
+  view.mode = m;
+  for (const [id, c] of modeChips) c.classList.toggle('on', id === m);
+  if (m === 'one') { lineup.root.visible = false; for (const L of lineup.labels) L.e.style.visibility = 'hidden'; for (const L of shown.labels) L.e.style.visibility = '';
+    if (!shown.pet || shown.pet.id !== view.id) showOne(view.id); else { shown.pet.pivot.visible = true; if (shown.measures) shown.measures.visible = view.measures; frameOne(); } }
+  if (m === 'lineup') { if (shown.pet) shown.pet.pivot.visible = false; if (shown.person) shown.person.root.visible = false; if (shown.measures) shown.measures.visible = false; for (const L of shown.labels) L.e.style.visibility = 'hidden';
+    lineup.root.visible = true; for (const L of lineup.labels) L.e.style.visibility = ''; if (rebuild || lineup.who !== view.who) buildLineup(); else frameLineup(); }
+  applyView(); status(); refreshOpen();
+}
+function status() {
+  if (view.mode === 'one') { const A = shown.pet, P = PET[view.id]; say(A ? P.name + ': ' + cm(A.withers) + ' at the shoulder, ' + cm(A.len) + ' nose to tail tip · ' + clipName(view.clip)[0] : 'Bringing in the ' + P.name.toLowerCase() + '…'); }
+  else say('Line-up: ' + (view.who === 'all' ? 'all 24' : view.who === 'cat' ? 'the cats' : 'the dogs') + ' at their real sizes, ' + lineup.items.filter((i) => i.A).length + ' of ' + lineup.items.length + ' here');
+}
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+// ---- the frame ----
+const clock = new THREE.Clock();
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, clock.getDelta()), k = view.paused ? 0 : dt * view.speed;
+  if (shown.pet && view.mode === 'one') shown.pet.mixer.update(k);
+  if (view.mode === 'lineup') for (const it of lineup.items) if (it.A) it.A.mixer.update(k);
+  C.update(dt); placeCamera(); applyShift(dt); renderer.render(scene, camera); placeLabels();
+  const t = performance.now(); if (t - lastShift > 200) { lastShift = t; measureShift(); }
+}
+let lastShift = 0;
+// (for the rigs: the page's state, the clock stepped by hand, the camera put somewhere)
+window.PL = { view, shown, lineup, setMode, showOne, pickClip, frameLineup, frameOne, look: (from, at) => C.lookFrom(from, at), step(dt) { if (shown.pet) shown.pet.mixer.update(dt); for (const it of lineup.items) if (it.A) it.A.mixer.update(dt); },
+  loaded: () => (view.mode === 'one' ? !!shown.pet : lineup.items.length > 0 && lineup.items.every((i) => i.A) && lineup.people.length > 0) };
+hoverTips();
+setMode(view.mode);
+requestAnimationFrame(frame);
+window.PL.ready = true;

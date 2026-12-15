@@ -20,6 +20,9 @@
 //                        src/missions.js pickTune)
 //   ?crowd=N             that many of the station's people about the player at once, whatever the quality (life.js NEAR:
 //                        the cost rigs); ?far=N: people drawn with their far copy from N metres (people.js LIFE.far)
+//   ?pets=1|0            the station's cats and dogs on or off, remembered in this browser (on at first: src/petswitch.js;
+//                        off, nothing of theirs is loaded); ?seed=N also picks which pets the station has (else its own,
+//                        kept in this browser)
 //   ?music=1|0           the station's music on or off, remembered in this browser (off at first: src/music/switch.js;
 //                        on, src/music/game.js is loaded); ?notes=live with it: every note made live, not pre-rendered
 import * as THREE from 'three';
@@ -73,6 +76,7 @@ import { STORE } from '../kit/places-plan.js';
 import { musicWanted } from './music/switch.js';
 import { makeUsable } from './usable.js';
 import { MISSIONS, contractOf } from './missions.js';
+import { petsWanted, stationSeed } from './petswitch.js';
 
 const LOAD_BYTES = 'calc-station.load.bytes';   // (the bytes the last whole load came to, for the loading strip)
 // (THE MAKER FIRST, in boot: the longest the station waits for the character maker's own files)
@@ -196,7 +200,7 @@ async function boot() {
   // does: src/usable.js; made before anything else takes the view's clicks, so it hears each click first)
   const usable = GAME.usable = makeUsable({ canvas, camera: W.camera, input });
   const chase = makeChase(W.camera, walls);
-  let player = null, building = null, people = null;
+  let player = null, building = null, people = null, pets = null;
   // (FRIENDSHIP: everyone's meter, kept with the crew member's save, src/friends.js; a tap on a person, src/friendcard.js)
   const friends = GAME.friends = makeFriends({ crew: () => GAME.player, save: (p) => save.save(p) });
   const friendCard = GAME.friendCard = makeFriendCard({ input, usable, camera: W.camera, people: () => people, friends, crew: () => GAME.player, game: GAME, save: (p) => save.save(p) });
@@ -369,6 +373,8 @@ async function boot() {
     // (and the control room's and Cargo's people about only while the player is there: the lift says where, src/lift.js
     // crewAt; made the first time the player steps into the lift)
     if (people) people.update(dt, { player: GAME.mode === 'play' ? P : null, camera: W.camera, now, focus: visit.focus, place: GAME.mode === 'play' && P ? lift.crewAt : null, soon: GAME.mode === 'play' && !!lift.here });
+    // (the station's cats and dogs: src/pets/pets.js, once loaded; the player met only on their feet in the station)
+    if (pets) pets.update(dt, { player: GAME.mode === 'play' && P && walkFree && !(mission.trip && mission.trip.away) ? P : null, camera: W.camera });
     GAME.mathball.update(dt);   // (someone challenged to a game of Mathball: their walk to the arena, their wait)
     friendCard.update(dt, GAME.mode === 'play' && P && walkFree && people ? P : null);
     // (and Cargo's forklift, fetched at the same moment as Cargo's people are made; never put in on anyone's feet)
@@ -386,6 +392,7 @@ async function boot() {
     eyes.length = 0; shipEyes.length = 0;
     if (GAME.mode === 'play' && P) { eyes.push(P.pos); shipEyes.push(P.pos); }
     if (people) { eyes.push(...people.eyes()); people.onWays(shipEyes); }
+    if (pets) pets.eyes(eyes);      // (the doors open for a pet on its way through, as for anyone)
     // (a parked ship's ways in come down for the player, never for the station's people, who do not board yet; anyone
     // of them standing on a way's patch is counted, so it waits for them)
     dockWalk.update(dt);
@@ -442,7 +449,15 @@ async function boot() {
   // the people come aboard after the station is ready (the player wakes in their quarters, behind a shut door)
   if (!q.has('nopeople')) {
     GAME.peopleReady = false;
-    makePeople({ W, walls, lib, jobs, boarding, crane, crew: () => GAME.player, rides: { forklift: forklift.ride }, friends }).then((p) => { people = p; GAME.people = p; GAME.missing = p.missing; GAME.peopleReady = true; if (p.missing.length) console.info('people left out (the station has no such place): ' + p.missing.join(', ')); }).catch(fail);
+    makePeople({ W, walls, lib, jobs, boarding, crane, crew: () => GAME.player, rides: { forklift: forklift.ride }, friends }).then((p) => { people = p; GAME.people = p; GAME.missing = p.missing; GAME.peopleReady = true; if (p.missing.length) console.info('people left out (the station has no such place): ' + p.missing.join(', ')); startPets(); }).catch(fail);
+  } else startPets();
+  // THE STATION'S CATS AND DOGS (src/pets/): only once the station is up and its people aboard, so the start is no slower;
+  // only the pets this station has are fetched; with the switch off (?pets=0, src/petswitch.js) none of their files at all
+  function startPets() {
+    let want = { on: true }, seed = 0;
+    try { want = petsWanted(location.search, localStorage); seed = stationSeed(location.search, localStorage); } catch (e) { want = petsWanted(location.search); seed = stationSeed(location.search); }
+    GAME.petsOn = want.on; if (!want.on) return;
+    import('./pets/pets.js').then((m) => m.makePets({ W, walls, seed, people: () => people })).then((p) => { pets = GAME.pets = p; return p.ready; }).then(() => { GAME.petsReady = true; }).catch(fail);
   }
 
   // ── the start button: the chosen crew member, in their quarters ───────────────────────────────────────────────
