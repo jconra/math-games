@@ -85,7 +85,7 @@ if (!isMainThread) {
         results.push({ set: job.set, ...result }); done++;
         const last = result.marks[marks[marks.length - 1]] || { alive: [] };
         log(`  ${done}/${total} set ${job.set} seed ${result.seed}: ` + marks.map((m) => `y${m} ${result.marks[m] ? result.marks[m].alive.filter(Boolean).length : '?'}/${result.species.length}`).join(', ')
-          + ` | ${result.species.map((id, i) => id + (last.alive[i] ? ' ' + Math.round(result.mean[i]) : ' gone y' + result.gone[i])).join(', ')} | new species ${result.newSpecies} | ${result.secs.toFixed(0)}s`);
+          + ` | ${result.species.map((id, i) => id + (last.alive[i] ? ' ' + Math.round(result.mean[i]) : ' gone y' + result.gone[i])).join(', ')} | new species ${result.newSpecies}` + (result.forms ? ' | species at the end: ' + Object.entries(result.forms).map(([k, f]) => k + ' ' + (f.yearly[f.yearly.length - 1] || []).join('/')).join(', ') : '') + ` | ${result.secs.toFixed(0)}s`);
         next(w);
       });
       w.on('error', (e) => { log('  a run failed: ' + (e.stack || e)); if (--live === 0) resolve(); });
