@@ -19,7 +19,8 @@ test('the nine near fixes change the Potato form only: Normal, Gaming, a triangl
     assert.ok(!same(growPlant(r, { quality: 'potato', seed: 3 }), growPlant(bare, { quality: 'potato', seed: 3 })), id + ': its Potato form is changed');
   }
   const NEAR2 = ['redbud', 'japaneseMaple', 'japaneseMapleGreen', 'pinyon', 'lilac', 'lilacWhite', 'rhododendron', 'cottonwood', 'baobab'];          // (FLORA NEAR 2's, tests/near2.test.mjs)
-  for (const r of RECIPES) if (!NEAR.includes(r.id) && !NEAR2.includes(r.id)) assert.equal(r.tierForms?.potato, undefined, r.id + ' keeps its old Potato form');
+  const NEAR3 = ['willow'];          // (FLORA NEAR 3's, tests/near3.test.mjs)
+  for (const r of RECIPES) if (!NEAR.includes(r.id) && !NEAR2.includes(r.id) && !NEAR3.includes(r.id)) assert.equal(r.tierForms?.potato, undefined, r.id + ' keeps its old Potato form');
 });
 
 test('each fixed Potato form: nothing off what carries it, and within its budget (birch, hazel, bamboo a little over, said in the report)', () => {

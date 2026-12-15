@@ -19,7 +19,7 @@ import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL } from './cells.js?v=47';
 import { paintAtlas, paintBark, paintGround } from './paint.js?v=47';
 import { mipChain } from './mips.js?v=46';
 import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=48';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=48';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=49';
 import { onSupport } from './support.js?v=46';
 import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=46';
 import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=48';
@@ -98,6 +98,11 @@ uniform float uTime; uniform float uTurn;
   #define aBakeView aVary
   uniform vec4 uBakeBall; varying vec3 vBakeCam; varying vec2 vBakeQ; vec3 bakeCam;
   #define cameraPosition bakeCam
+  // (FLORA NEAR 3: each view framed to the plant as that view sees it, not to the ball round it: across, the plant's own
+  // reach (uBakeBox.x); up and down, how far it reaches from its middle seen from that height (uBakeH, at 0, 1/8 ... 8/8 of
+  // the way from level to straight above), so a wide low tree fills its picture's squares instead of half of them)
+  uniform vec4 uBakeBox; uniform float uBakeH[9];
+  float bakeH(float s) { float x = asin(clamp(s, 0.0, 1.0)) / 1.5707963 * 8.0, b = uBakeH[8]; for (int i = 0; i < 8; i++) if (x >= float(i) && x < float(i + 1)) b = mix(uBakeH[i], uBakeH[i + 1], x - float(i)); return b; }
 #endif
 ${WIND_ALL_GLSL}
 ${SWAY_GLSL}
@@ -152,7 +157,7 @@ void main() {
   #ifdef FLORA_BAKE_ALL
   {          // (this copy's view, seen square-on from its way, into its own square of the picture)
     vec3 d = aBakeView.xyz, c = vec3(0.0, uBakeBall.y, 0.0), x = normalize(cross(vec3(0.0, 1.0, 0.0), d)), y = cross(d, x), rel = wp.xyz - c;
-    vec2 p = vec2(dot(rel, x), dot(rel, y)) / uBakeBall.x; vBakeQ = p;
+    vec2 p = vec2(dot(rel, x) / uBakeBox.x, dot(rel, y) / bakeH(d.y)); vBakeQ = p;
     float G = uBakeBall.z, cj = floor((aBakeView.w + 0.5) / G), ci = aBakeView.w - cj * G;
     gl_Position = vec4((ci + p.x * 0.5 + 0.5) / G * 2.0 - 1.0, (cj + p.y * 0.5 + 0.5) / G * 2.0 - 1.0, clamp(-dot(rel, d) / (uBakeBall.x * 2.5), -1.0, 1.0), 1.0);
     vVary = vec4(0.0);          // (the plant as grown: no copy's own shade)
@@ -279,6 +284,14 @@ void main() {
     a = clamp((a - uMore.z) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
     a *= mix(1.0, smoothstep(0.08, 0.14, facing), fade);     // a card seen edge-on is gone, not shown as a line (a narrow band: solid or gone, never left half see-through)
     if (a < 0.02) discard;
+  #elif defined(FLORA_BAKE_ALL) && defined(FLORA_BAKE_DITHER)
+    // (FLORA NEAR 3: a far tree's own picture, each leaf drawn as much of a pixel as it covers on screen, as the tree's own
+    // edges are, by a fixed pattern over the 2 x 2 pixels each picture pixel is shrunk from, not cut out hard: a thin
+    // strand's or a leaf's ragged edge, partly covering its pixels, stays as see-through in the picture as on the tree)
+    a = clamp((a - uMore.z) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0) * mix(1.0, smoothstep(0.08, 0.14, facing), fade);
+    vec2 bq = mod(floor(gl_FragCoord.xy), 2.0);
+    if (a <= (bq.x > 0.5 ? (bq.y > 0.5 ? 0.125 : 0.625) : (bq.y > 0.5 ? 0.875 : 0.375))) discard;
+    a = 1.0;
   #else
     a *= mix(1.0, step(0.1, facing), fade);
     if (a < uMore.z) discard;
@@ -436,10 +449,14 @@ attribute vec4 aVary;
 uniform vec4 uImp;          // the ball's radius, its middle's height, views along a side, the plant's height
 uniform float uBend[9];          // how far the plant leans for a unit of wind at 0, 1/8 ... 8/8 of its height (its own frame)
 uniform float uTime;
+uniform vec4 uBox; uniform float uH[9];          // (FLORA NEAR 3: each view's own frame, as it was baked: across, the plant's reach; up and down, by how high the view is)
+varying vec2 vP; varying vec4 vHk;
 ${WIND_ALL_GLSL}
 varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying float vDust; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2; varying vec3 vW; varying float vBarkT; varying vec3 vCap;
 #include <common>
 #include <fog_pars_vertex>
+float picH(vec2 c) { vec2 ab = (c + 0.5) / uImp.z * 2.0 - 1.0; float x = (ab.x - ab.y) * 0.5, z = (ab.x + ab.y) * 0.5, y = max(1.0 - abs(x) - abs(z), 0.0);
+  float e = asin(clamp(y / length(vec3(x, y, z)), 0.0, 1.0)) / 1.5707963 * 8.0, b = uH[8]; for (int i = 0; i < 8; i++) if (e >= float(i) && e < float(i + 1)) b = mix(uH[i], uH[i + 1], e - float(i)); return b; }
 float picBend(float h) { float x = clamp(h, 0.0, 1.0) * 8.0, b = uBend[8]; for (int i = 0; i < 8; i++) if (x >= float(i) && x < float(i + 1)) b = mix(uBend[i], uBend[i + 1], x - float(i)); return b; }
 void main() {
   mat4 m = modelMatrix * instanceMatrix; float sc = length(m[1].xyz);
@@ -450,7 +467,9 @@ void main() {
   vec2 g = (vec2(dL.x + dL.z, dL.z - dL.x) * 0.5 + 0.5) * uImp.z - 0.5, c0 = clamp(floor(g), 0.0, uImp.z - 1.0);
   vF = clamp(g - c0, 0.0, 1.0); vCell = vec4(c0, min(c0 + 1.0, uImp.z - 1.0));
   dL = normalize(dL); vec3 d = r0 * dL.x + r1 * dL.y + r2 * dL.z, cx = cross(vec3(0.0, 1.0, 0.0), d), x = dot(cx, cx) > 1e-8 ? normalize(cx) : r0, y = cross(d, x);
-  vec3 wp = centre + (x * position.x + y * position.y) * uImp.x * sc;
+  vHk = vec4(picH(vCell.xy), picH(vCell.zy), picH(vCell.xw), picH(vCell.zw));
+  vP = position.xy * vec2(uBox.x, max(max(vHk.x, vHk.y), max(vHk.z, vHk.w)));          // (the card as wide as the plant's reach and as tall as the tallest of its four views)
+  vec3 wp = centre + (x * vP.x + y * vP.y) * sc;
   if (uWind.z > 0.0) {          // the card leans as the tree does at that height (seen from above, as its crown's top does)
     float h = mix((wp.y - base.y) / max(uImp.w * sc, 1e-3), 0.8, smoothstep(0.45, 0.95, dW.y));
     vec3 wf = floraWind(base.xz), mv = vec3(wf.x, 0.0, wf.y) * picBend(h) * sc;
@@ -476,13 +495,18 @@ uniform vec4 uImp; uniform vec4 uLessons; uniform vec4 uMore; uniform vec3 uLeaf
 ${DUST_GLSL()}
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uTint;
 varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying float vDust; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2; varying vec3 vW; varying float vBarkT; varying vec3 vCap;
+uniform vec4 uBox; varying vec2 vP; varying vec4 vHk;
 uniform vec3 uBarkLo; uniform vec3 uBarkHi; uniform float uBarkOn; uniform vec3 uCapA; uniform float uCapOn;
 #include <common>
 #include <fog_pars_fragment>
+vec4 tap(sampler2D t, vec2 cell, float h) {          // (one view, at this point of the card in that view's own frame; nothing outside it)
+  vec2 q = vec2(vP.x / uBox.x, vP.y / h) * 0.5 + 0.5; float inside = step(0.0, q.y) * step(q.y, 1.0) * step(0.0, q.x) * step(q.x, 1.0);
+  return texture2D(t, (cell + clamp(q, 0.004, 0.996)) / uImp.z, uBias) * inside;
+}
 vec4 four(sampler2D t, vec2 q) {          // (the four views round the viewer's way, each by how near it is: uBlend 1 evenly, less only near the middle between them)
   vec2 f = clamp((vF - 0.5) / uBlend + 0.5, 0.0, 1.0);
-  return texture2D(t, (vCell.xy + q) / uImp.z, uBias) * (1.0 - f.x) * (1.0 - f.y) + texture2D(t, (vCell.zy + q) / uImp.z, uBias) * f.x * (1.0 - f.y)
-       + texture2D(t, (vCell.xw + q) / uImp.z, uBias) * (1.0 - f.x) * f.y + texture2D(t, (vCell.zw + q) / uImp.z, uBias) * f.x * f.y;
+  return tap(t, vCell.xy, vHk.x) * (1.0 - f.x) * (1.0 - f.y) + tap(t, vCell.zy, vHk.y) * f.x * (1.0 - f.y)
+       + tap(t, vCell.xw, vHk.z) * (1.0 - f.x) * f.y + tap(t, vCell.zw, vHk.w) * f.x * f.y;
 }
 void main() {
   vec2 q = clamp(vQ, 0.004, 0.996);
@@ -619,12 +643,36 @@ class Stand {
 // mixes neighbouring views, and its shading is drawn from half-size pictures), the same at every quality. At 150 to 180
 // px it was 1.6 to 2.2 px, soft; at 100 it is about 1.1 (a fine willow's 1.6), which by eye is the tree. Before: Potato
 // 160, Normal 180, Gaming 150 (SM/FLORA_NEAR2.md). A stand's own `handPx` may be set to move it (the Flora Lab's Distance window).
+// FLORA NEAR 3 (the weeping willow soft and blotched far off): each view is framed to the tree as that view sees it
+// (pictureBox), not to the ball round it, so a wide low tree fills its squares (the willow had half its square's height);
+// the leaves are baked as see-through as the whole tree draws them (a fine dither of their coverage, `far.dither` false
+// the old hard cut), so a thin curtain stays thin and does not bake solid; and edge 1.5, not 2, keeps that see-through
+// rim (1 looked hazy). Memory the same: only how the same pixels are used changed.
 export const FAR = {
-  potato: { views: 12, cell: 96, data: 0.5, blend: 0.5, edge: 2, px: 100 },
-  normal: { views: 12, cell: 128, data: 0.5, blend: 0.5, edge: 2, px: 100 },
-  gaming: { views: 16, cell: 128, data: 0.5, blend: 0.5, edge: 2, px: 100 },
+  potato: { views: 12, cell: 96, data: 0.5, blend: 0.5, edge: 1.5, px: 100 },
+  normal: { views: 12, cell: 128, data: 0.5, blend: 0.5, edge: 1.5, px: 100 },
+  gaming: { views: 16, cell: 128, data: 0.5, blend: 0.5, edge: 1.5, px: 100 },
 };
-export const FAR_TEXEL = 1;          // (a picture with no px of its own takes over where the tree is as tall on screen as the picture has pixels)
+export const FAR_TEXEL = 1;
+// THE FRAME OF EACH VIEW (FLORA NEAR 3): how far the plant reaches across (from its stem's line) and, seen from each height
+// (level, 1/8 ... straight above), up and down from its middle, so each view of its picture is filled by the plant. Before,
+// every view was framed to the ball round the whole plant, so a wide low tree, the weeping willow, filled half of its
+// square from the side and its picture was soft at any size. A leaf card turns to face each view about its own middle, so
+// its corners are counted as far as they could swing. A fantasy plant's parts may move of themselves: it keeps the ball.
+export function pictureBox(g, R, cy) {
+  const H = new Array(9).fill(R); if (g.userData && g.userData.fx) return { reach: R, H };
+  const pos = g.attributes.position.array, card = g.attributes.aCard && g.attributes.aCard.array, face = g.attributes.aFace && g.attributes.aFace.array;
+  const cs = [], sn = []; for (let k = 0; k <= 8; k++) { cs.push(Math.cos(k * Math.PI / 16)); sn.push(Math.sin(k * Math.PI / 16)); H[k] = 0; }
+  let reach = 0;
+  for (let v = 0, n = pos.length / 3; v < n; v++) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2]; let r, dy;
+    if (face && card && face[v * 3] ** 2 + face[v * 3 + 1] ** 2 + face[v * 3 + 2] ** 2 > 0.25) { const cx = card[v * 3], cyy = card[v * 3 + 1], cz = card[v * 3 + 2], s = Math.hypot(x - cx, y - cyy, z - cz); r = Math.hypot(cx, cz) + s; dy = Math.abs(cyy - cy) + s; }
+    else { r = Math.hypot(x, z); dy = Math.abs(y - cy); }
+    if (r > reach) reach = r;
+    for (let k = 0; k <= 8; k++) { const h = dy * cs[k] + r * sn[k]; if (h > H[k]) H[k] = h; }
+  }
+  return { reach: Math.min(R, reach * 1.03), H: H.map((h) => Math.min(R, h * 1.03)) };
+}          // (a picture with no px of its own takes over where the tree is as tall on screen as the picture has pixels)
 function farOf(far, quality) { if (far && typeof far === 'object') return { ...FAR.normal, ...far }; return FAR[far] || FAR[quality] || (quality === 'map' ? FAR.potato : FAR.normal); }
 // (one picture for every stand of the same plant grown the same way: the Dino Lab makes a kind's stand again when it needs more room)
 const _ids = new WeakMap(); let _idNext = 1;
@@ -659,7 +707,7 @@ export class Flora {
       windTime: { value: 0 }, windAmp: { value: WIND_WAVES.amp }, windFreq: { value: WIND_WAVES.freq }, windSpeed: { value: WIND_WAVES.speed }, windShift: { value: new THREE.Vector2() },
       uSunDir: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.95, 0.86).multiplyScalar(0.98) },
       uSkyCol: { value: new THREE.Color(0.36, 0.43, 0.55) }, uGroundCol: { value: new THREE.Color(0.2, 0.18, 0.13) }, uSoil: { value: new THREE.Color(0.1, 0.085, 0.055) },
-      uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 1 }, uBarkK: { value: new THREE.Vector4(0.4, 0.15, 0, 0) }, uBarkFull: { value: BARKS.map((b) => BARK_FULL[b] ?? 0.3).concat(new Array(BARK_SLOTS - BARKS.length).fill(0.3)) }, uTurn: { value: 0.9 }, uBakeBall: { value: new THREE.Vector4(1, 0, 8, 0) }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
+      uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 1 }, uBarkK: { value: new THREE.Vector4(0.4, 0.15, 0, 0) }, uBarkFull: { value: BARKS.map((b) => BARK_FULL[b] ?? 0.3).concat(new Array(BARK_SLOTS - BARKS.length).fill(0.3)) }, uTurn: { value: 0.9 }, uBakeBall: { value: new THREE.Vector4(1, 0, 8, 0) }, uBakeBox: { value: new THREE.Vector4(1, 0, 0, 0) }, uBakeH: { value: new Array(9).fill(1) }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
     this.coverage = coverage;
@@ -850,7 +898,7 @@ export class Flora {
   // same plant grown the same way shares one picture (freed when its last stand is)
   _picture(g, far, recipe, key) {
     const r = this.renderer; if (!r) throw new Error('Flora: give the renderer (new Flora({ renderer })) before asking for a stand: the pictures are drawn with it');
-    const k = key ? key + '|' + far.views + '|' + far.cell + '|' + far.data : null;
+    const k = key ? key + '|' + far.views + '|' + far.cell + '|' + far.data + (far.dither === false ? '|hard' : '') : null;
     if (!this._pics) this._pics = new Map();
     if (k && this._pics.has(k)) { const p = this._pics.get(k); p.refs++; return p; }
     const t0 = performance.now(), P = g.userData.plant, G = far.views, C = far.cell, Cd = Math.max(8, Math.round(C * (far.data ?? 0.5))), R = Math.hypot(P.radius, P.height / 2) * 1.03, cy = P.height / 2;
@@ -859,8 +907,8 @@ export class Flora {
     const bakeOf = (mode) => {
       if (g.userData.fx) return this._fxMaterial(g.userData.fx.recipe, mode);
       if (!this._bakes) this._bakes = new Map();
-      if (!this._bakes.has(mode)) { const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { FLORA_BAKE: mode, FLORA_BAKE_ALL: 1, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), FLORA_BARK_DEPTH: Math.min(1, this.barkDepth) } }); m.extensions = { derivatives: true }; this._bakes.set(mode, m); }
-      return this._bakes.get(mode);
+      const bk = mode + (far.dither === false ? '' : 'd'); if (!this._bakes.has(bk)) { const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { FLORA_BAKE: mode, FLORA_BAKE_ALL: 1, ...(far.dither === false ? {} : { FLORA_BAKE_DITHER: 1 }), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), FLORA_BARK_DEPTH: Math.min(1, this.barkDepth) } }); m.extensions = { derivatives: true }; this._bakes.set(bk, m); }
+      return this._bakes.get(bk);
     };
     // (each picture drawn SS times bigger with the leaves cut out hard, then shrunk SS x SS pixels into one: every pixel the
     // share of it the tree covers, as a far tree's own pixels are on a smoothed screen)
@@ -872,7 +920,8 @@ export class Flora {
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = (i + 0.5) / G * 2 - 1, b = (j + 0.5) / G * 2 - 1, x = (a - b) * 0.5, z = (a + b) * 0.5, y = 1 - Math.abs(x) - Math.abs(z), l = Math.hypot(x, y, z), k = j * G + i; V.set([x / l, y / l, z / l, k], k * 4); }
     gB.setAttribute('aVary', new THREE.InstancedBufferAttribute(V, 4));
     const scene = new THREE.Scene(), mesh = new THREE.InstancedMesh(gB, bakeOf(3), G * G), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    mesh.frustumCulled = false; for (let k = 0; k < G * G; k++) mesh.setMatrixAt(k, _M.identity()); scene.add(mesh); this.uniforms.uBakeBall.value.set(R, cy, G, 0);          // (gB shares the plant's own buffers: it is never disposed, or the plant's would go with it)
+    const box = pictureBox(g, R, cy);
+    mesh.frustumCulled = false; for (let k = 0; k < G * G; k++) mesh.setMatrixAt(k, _M.identity()); scene.add(mesh); this.uniforms.uBakeBall.value.set(R, cy, G, 0); this.uniforms.uBakeBox.value.set(box.reach, 0, 0, 0); this.uniforms.uBakeH.value = box.H;          // (gB shares the plant's own buffers: it is never disposed, or the plant's would go with it)
     if (!this._shrink) this._shrink = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uSS: { value: 2 } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: 'uniform sampler2D uSrc; uniform vec2 uTexel; uniform float uSS; varying vec2 vUv; void main() { vec4 s = vec4(0.0); for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) if (float(i) < uSS && float(j) < uSS) s += texture2D(uSrc, vUv + (vec2(float(i), float(j)) - (uSS - 1.0) * 0.5) * uTexel); gl_FragColor = s / (uSS * uSS); }' }));
@@ -907,12 +956,12 @@ export class Flora {
       return ca ? { uCapA: { value: (() => { const c = toRGB(ca).map((v) => Math.pow(v / 255, 2.2)); return new THREE.Vector3(...c); })() }, uCapOn: { value: 1 } } : { uCapA: { value: new THREE.Vector3(1, 1, 1) }, uCapOn: { value: 0 } }; };
     const T = passes.map((p) => p[0].texture), material = new THREE.ShaderMaterial({ vertexShader: PIC_VERT, fragmentShader: PIC_FRAG, fog: true, side: THREE.DoubleSide,
       defines: { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(glows ? { PIC_GLOW: 1 } : {}) },
-      uniforms: { uCol: { value: T[0] }, uNor: { value: T[1] }, uExt: { value: T[2] }, ...(glows ? { uGlowT: { value: T[3] }, uGlow: U.uGlow } : {}), uImp: { value: new THREE.Vector4(R, cy, G, P.height) }, uBend: { value: B }, uBias: { value: far.bias ?? 0 }, uBlend: { value: far.blend ?? 1 }, uEdge: { value: far.edge ?? 1 },
+      uniforms: { uCol: { value: T[0] }, uNor: { value: T[1] }, uExt: { value: T[2] }, ...(glows ? { uGlowT: { value: T[3] }, uGlow: U.uGlow } : {}), uImp: { value: new THREE.Vector4(R, cy, G, P.height) }, uBend: { value: B }, uBox: { value: new THREE.Vector4(box.reach, 0, 0, 0) }, uH: { value: box.H }, uBias: { value: far.bias ?? 0 }, uBlend: { value: far.blend ?? 1 }, uEdge: { value: far.edge ?? 1 },
         uLeafA: { value: lin(leaf.a) }, uLeafB: { value: lin(leaf.b) }, ...barkTint(), ...capTint(), uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uGroundCol: U.uGroundCol, uTint: U.uTint, uLessons: U.uLessons, uMore: U.uMore,
         uTime: U.uTime, uWind: U.uWind, windTime: U.windTime, windAmp: U.windAmp, windFreq: U.windFreq, windSpeed: U.windSpeed, windShift: U.windShift, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) } });
     material.alphaToCoverage = !!this.coverage;
     const bytes = Math.round(passes.reduce((s, p) => s + (G * p[2]) ** 2 * 4, 0) * 4 / 3), self = this;
-    const pic = { material, R, bend: B, glows, views: G, cell: C, bytes, ms: performance.now() - t0, refs: 1, targets: passes.map((p) => p[0]),
+    const pic = { material, R, box, bend: B, glows, views: G, cell: C, bytes, ms: performance.now() - t0, refs: 1, targets: passes.map((p) => p[0]),
       dispose() { if (--pic.refs > 0) return; if (k) self._pics.delete(k); for (const p of passes) p[0].dispose(); material.dispose(); } };
     if (k) this._pics.set(k, pic);
     return pic;

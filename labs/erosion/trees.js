@@ -18,7 +18,7 @@ import { growPlant, cellsOf } from '../flora/lib/grow.js?v=48';
 import { packCells, BARKS, BARK_SLOTS } from '../flora/lib/cells.js?v=47';
 import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=47';
 import { mipChain } from '../flora/lib/mips.js?v=46';
-import { RECIPE } from '../flora/lib/recipes.js?v=48';
+import { RECIPE } from '../flora/lib/recipes.js?v=49';
 import { GRASS_PATCH, GRASS_HUE, GRASS_SHORT } from './grass.js?v=2';
 import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from '../flora/lib/wind.js?v=46';
 

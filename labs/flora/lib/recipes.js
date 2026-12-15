@@ -2073,14 +2073,21 @@ const NEAR = {
   // Each stays within its old Potato triangles except the lilacs (up to about +170 at some seeds), the rhododendron (a few
   // dozen) and the cottonwood (about +120, it has no fixed number): FLORA_NEAR2.md says what that costs on a phone.
   redbud: { floor: { bloom: 3.0 } },
-  japaneseMaple: { floor: { cards: 0.07, grow: [0.55, 3.0] } },
-  japaneseMapleGreen: { floor: { cards: 0.07, grow: [0.55, 3.0] } },
+  japaneseMaple: { foliage: [{ onWood: true }], floor: { cards: 0.1, grow: [0.6, 3.6] } },          // (FLORA NEAR 3: its clumps only on wood drawn or touching a clump that is, as the birch's; bigger cards, so the crown is as full)
+  japaneseMapleGreen: { foliage: [{ onWood: true }], floor: { cards: 0.11, grow: [0.75, 4.6] } },          // (FLORA NEAR 3: its clumps only on wood drawn or touching a clump that is, as the birch's; bigger cards, so the crown is as full)
   pinyon: { floor: { shoots: [0.1, 0.45, 2.0] } },
   lilac: { floor: { cards: 0.095, grow: [0.5, 2.6] } },          // (0.095: at 0.1 a young lilac cost two triangles more than the grown one)
   lilacWhite: { floor: { cards: 0.095, grow: [0.5, 2.6] } },
   rhododendron: { floor: { cards: 0.1, grow: [0.5, 2.6] } },
   cottonwood: { floor: { cards: 0.1, grow: [0.5, 2.6] } },
-  baobab: { foliage: [{ onWood: true }], floor: { cards: 0.2, grow: [0.5, 2.8] } },
+  // (FLORA NEAR 3: the baobab's small branches off its limbs, b2, drawn at Potato too (three-sided), so its leaf clumps sit
+  // out on them as on its Normal form, as full and as wide, every clump on drawn wood; its limbs four-sided to pay for it, so it still costs no more than the oak: 610 to 670 triangles, not 460)
+  baobab: { foliage: [{ onWood: true }], axes: [null, null, { sides: 4 }, { keep: true, sides: 3 }], floor: { cards: 0.12, grow: [0.5, 3.2] } },
+  // FLORA NEAR 3: the weeping willow's twigs off its limbs (`sub` on `limb`) left out at Potato. There a twig kept only the
+  // strand at its tip, so a twig reaching out past the curtain drew a hair-thin bare line with one strand hanging off its
+  // end, apart from the tree (and in its far picture, where the line is lost, a pale streak in the air). Its strands now
+  // hang from the limbs alone, as most of them did already, the triangles the same.
+  willow: { axes: [null, null, null, { n: 0 }] },
 };
 for (const r of RECIPES) if (NEAR[r.id]) r.tierForms = { ...(r.tierForms || {}), potato: NEAR[r.id] };
 export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
