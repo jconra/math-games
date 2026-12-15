@@ -686,7 +686,7 @@ function think(sim, a) {
       if (T.dangerAhead > 0 && nDz > 0 && (T.carcassRepay > 0 ? repays : c.meat * 60 > need)) { if (worth > rawW) { rawW = worth; rawC = c; } const z = dangerAt(c.x, c.y); if (z > 0) worth *= Math.max(0, 1 - T.dangerAhead * z * (1 - tolH)); }
       // (round twelve, "Give way to a stronger hunter": a body a stronger hunter of another kind is at, or heading for, is left to it, unless
       // hunger leaves no better choice (the fight record: a well-fed mid hunter walking to the body a well-fed tyrant was going to, and killed)
-      if (nSh > 0) for (let i = 0; i < nSh; i++) if (SH[i].food === c && (SH[i].state === FEED || SH[i].state === TO_FOOD)) { worth *= tolH; break; }
+      if (nSh > 0) for (let i = 0; i < nSh; i++) if ((SH[i].food === c && (SH[i].state === FEED || SH[i].state === TO_FOOD)) || Math.abs(SH[i].x - c.x) + Math.abs(SH[i].y - c.y) < 50 + 2 * SH[i].reachD) { worth *= tolH; break; }
       // (round twelve, the small kinds: "more cautious", a body with no cover by it to run to is worth less; "avoid raptors", one near where
       // it saw raptors in the last two days is worth less, the nearer the less)
       if (smallA) { if (T.smallWary > 0 && !coverBy(sim, a, c.x, c.y)) worth *= 1 - 0.5 * Math.min(1, T.smallWary);
@@ -906,7 +906,11 @@ function think(sim, a) {
       if (stand && threat !== null && T.killRatio > 0 && (threat.eats & B_MEAT) !== 0 && threat.k !== a.k && threat.m < a.m * T.killRatio && threat.food !== null && threat.food.meat !== undefined && (threat.state === TO_FOOD || threat.state === FEED) && Math.hypot(threat.food.x - x, threat.food.y - y) < 80) { driveOne(sim, a, threat, threat.food); a.state = IDLE; a.thinkAt = tick + ST(1); }
       else if (stand && threat !== null) { a.state = FIGHT; a.target = threat; a.why = whyFear; a.thinkAt = tick + ST(2);
         // (WARN BEFORE STRIKING, with the switch on: unless it is struck, or its young or herd are hunted, it makes a show first)
-        if (T.warnFirst > 0 && whyFear !== 21 && !provoked(sim, a, threat)) { if (a.warnOf !== threat) { a.warnOf = threat; a.warnT = tick; sim.tally[a.k].warnings++; tell(sim, a, EV.WARNED, threat.k, 0, threat.id); } a.why = WHY_WARN; } else a.warnOf = null; }
+        if (T.warnFirst > 0 && whyFear !== 21 && !provoked(sim, a, threat)) { if (a.warnOf !== threat) { a.warnOf = threat; a.warnT = tick; sim.tally[a.k].warnings++; tell(sim, a, EV.WARNED, threat.k, 0, threat.id);
+            // (round twelve, with "Give way" on: a meat eater shown at takes it in at once, so it can turn away before the blows, not
+            // walk on into them until its own next look round)
+            if (T.giveWay > 0 && (threat.eats & B_MEAT) !== 0 && threat.k !== a.k) { threat.thinkAt = tick; wake(sim, threat); } }
+          a.why = WHY_WARN; } else a.warnOf = null; }
       // (round ten, RUN FOR COVER: a small animal runs for the nearest cover from a hunter near it and lies low there; it bolts only when
       // a hunter is right on it)
       else if (threat !== null && hideMe && (threat.eats & B_MEAT) !== 0 && !(threat.target === a && threat.state === CHASE && threatD < 15 + 2 * threat.reachD) && toCover(sim, a, threat, prevWhy)) {}
