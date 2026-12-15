@@ -560,7 +560,9 @@ function think(sim, a) {
     // (round four, "Easiest worth having": a plant eater twenty times its weight that would stand and fight (a grown three-horn, for a
     // raptor) is weighed the same way by a pack, never as ordinary prey: see below)
     if (T.takeDown > 0 && b.k !== a.k && b.adult > a.adult * 4 && ((b.eats & B_MEAT) !== 0 || (flankK > 0 && b.grow >= 1 && b.g[G.boldness] > 0.5) || (bigOn && b.m > a.m * BIG_X && b.g[G.boldness] > 0.5))) {
-      if (canHunt && !nwHunt && herds && g[G.herding] > 0.4 && b.grow > 0.15) { const steps = b.health / (myHit + 1e-9) * (b === prevT && hunting ? 0.5 : 1); if (steps < tdS) { tdS = steps; tdB = b; } }
+      // (round twelve, "Small kinds more cautious": a small kind's pack never sets out to bring down a big hunter (from the fight record: little
+      // scavengers' packs went after raptors, and 39 of 638 scavengers raptors killed died so))
+      if (canHunt && !nwHunt && herds && g[G.herding] > 0.4 && b.grow > 0.15 && !(smallA && T.smallWary > 0 && (b.eats & B_PREY) !== 0)) { const steps = b.health / (myHit + 1e-9) * (b === prevT && hunting ? 0.5 : 1); if (steps < tdS) { tdS = steps; tdB = b; } }
     }
     // prey for it: can it catch it, can it bring it down, will it get hurt, is it worth it
     else if (canHunt && myHit * packK > 0.015 && b.m > a.m * 0.004 && !(b === a.nwRef && tick < a.nwUntil) && !nwHunt && !(nwOn && Math.abs(b.x - a.noWayX) + Math.abs(b.y - a.noWayY) < 40)) {

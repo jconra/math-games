@@ -923,3 +923,14 @@ test('round twelve: give way: a hurt, hungry mid hunter never hunts a timid grow
   }
   assert.ok(went[1] === 0 && went[0] >= 1, 'went after the tyrant: ' + JSON.stringify(went));
 });
+
+test('round twelve: small kinds more cautious: a pack of little scavengers never sets out to bring down a raptor; at 0 it does', () => {
+  const went = { 0: 0, 1: 0 };
+  for (const sw of [0, 1]) for (const seed of [1, 2, 3, 4]) {
+    const sim = stage({ seed, costs: { smallWary: sw, shunRaptors: 0, smallHide: 0 } }), [x, y] = landSpot(sim, 6);
+    const S = []; for (let i = 0; i < 14; i++) { const m = put(sim, 'scavenger', x + (i % 5) * 3, y + Math.floor(i / 5) * 3, 1, { water: 1, tired: 0, wind: 1 }); m.energy = m.eMax * 0.35; m.g[G.boldness] = 0.9; m.g[G.herding] = 0.9; S.push(m); }
+    const t = put(sim, 'raptor', x + 40, y, 1, { water: 1, tired: 0, wind: 1 }); t.energy = t.eMax * 0.95; t.health = 0.5; t.state = 5; t.thinkAt = 1e15;
+    run(sim, 60, () => { if (S.some((m) => m.alive && m.target === t && (m.state === STALK || m.state === CHASE))) { went[sw]++; return true; } return false; });
+  }
+  assert.ok(went[1] === 0 && went[0] >= 2, 'packs that went after the raptor: ' + JSON.stringify(went));
+});
