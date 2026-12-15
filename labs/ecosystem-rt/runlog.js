@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=14';
-import { TRAITS, NT } from './traits.js?v=14';
-import { TPY, TPD } from './world.js?v=14';
-import { LINK } from './herds.js?v=14';
+import { SPECIES } from './species.js?v=15';
+import { TRAITS, NT } from './traits.js?v=15';
+import { TPY, TPD } from './world.js?v=15';
+import { LINK } from './herds.js?v=15';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -82,7 +82,8 @@ export function makeTally() {
     // (round thirteen, the sea and the land: food from fish of the sea; land animals taken in the sea, and taken by this sea hunter; a
     // turtle's nests on the beach and their eggs; turtle eggs this egg eater dug up; hatchlings that set off down the sand, reached the sea,
     // were taken on the sand; and those this land hunter took)
-    seaFishFood: 0, takenBySea: 0, tookLand: 0, beachNests: 0, beachEggs: 0, turtleEggs: 0, ranToSea: 0, reachedSea: 0, takenAshore: 0, tookAshore: 0 };
+    seaFishFood: 0, takenBySea: 0, tookLand: 0, beachNests: 0, beachEggs: 0, turtleEggs: 0, ranToSea: 0, reachedSea: 0, takenAshore: 0, tookAshore: 0,
+    crossMatings: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -216,6 +217,10 @@ export function logColumns(kinds) {
     ['turtle_eggs_dug', 'Egg eaters: turtle eggs this kind dug up and broke into in the year.'],
     ['hatch_ran', 'Turtles: hatchlings that set off from their nest down the sand to the sea in the year.'], ['hatch_reached', 'Turtles: hatchlings that reached the sea in the year.'],
     ['taken_ashore', 'Turtles: of this kind, killed by a land hunter on the sand in the year.'], ['took_ashore', 'Land hunters: turtles (hatchlings or others) this kind killed on the sand in the year.']);
+  // (round fourteen: the species inside a kind, in the order species.js lists them (Raptor: Deinonychus, Coelophysis; Duck-bill:
+  // Parasaurolophus, Corythosaurus, Edmontosaurus, Ouranosaurus; ...); a kind of one species has it all in sp1)
+  for (let i = 0; i < 4; i++) C.push(['sp' + (i + 1), 'SPECIES INSIDE A KIND (round fourteen): how many of its ' + ['first', 'second', 'third', 'fourth'][i] + ' species (in the order the Species window lists them) were alive at the end of the year.']);
+  C.push(['cross_matings', 'Matings in the year between two different species of this kind (with "Species keep to their own" on, always 0).']);
   return C;
 }
 
@@ -223,8 +228,8 @@ export function logColumns(kinds) {
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export function logYear(sim) {
   const L = sim.log, kinds = L.kinds, year = Math.round((sim.tick + 1) / TPY);
-  const stats = new Map(); for (const k of kinds) stats.set(k, { n: 0, young: 0, grown: 0, old: 0, females: 0, inGround: 0, grounds: 0, landless: 0, paired: 0, pay: 0, payN: 0, pack: 0, m: new Float64Array(NT), s: new Float64Array(NT) });
-  for (const a of (sim.sea ? sim.animals.concat(sim.sea.animals) : sim.animals)) { const st = stats.get(a.k); if (!st) continue; st.n++; if (a.grow < 1) st.young++; else if (sim.tick - a.born > 0.75 * a.lifeSteps) st.old++; else st.grown++; for (let i = 0; i < NT; i++) { st.m[i] += a.g[i]; st.s[i] += a.g[i] * a.g[i]; }
+  const stats = new Map(); for (const k of kinds) stats.set(k, { n: 0, young: 0, grown: 0, old: 0, females: 0, inGround: 0, grounds: 0, landless: 0, paired: 0, pay: 0, payN: 0, pack: 0, m: new Float64Array(NT), s: new Float64Array(NT), sp: [0, 0, 0, 0] });
+  for (const a of (sim.sea ? sim.animals.concat(sim.sea.animals) : sim.animals)) { const st = stats.get(a.k); if (!st) continue; st.n++; st.sp[(a.form | 0) & 3]++; if (a.grow < 1) st.young++; else if (sim.tick - a.born > 0.75 * a.lifeSteps) st.old++; else st.grown++; for (let i = 0; i < NT; i++) { st.m[i] += a.g[i]; st.s[i] += a.g[i] * a.g[i]; }
     if (a.grow >= 1) { if (a.sex === 1) { st.females++; if (a.grp !== null) st.inGround++; } else { if (a.ground !== null) st.grounds++; else if (a.landless) st.landless++; if (a.partner !== null && a.partner.alive) st.paired++; if (a.ground === null && a.grp !== null && (a.eats & 64) !== 0) st.pack++; }
       if ((a.eats & 64) !== 0) { st.pay += a.carcPay; st.payN++; } } }
   const mapLow = sim.mapDays ? sim.mapLow / sim.mapDays * 100 : 0, mapShrub = sim.mapDays ? sim.mapShrub / sim.mapDays * 100 : 0;
@@ -267,6 +272,7 @@ export function logYear(sim) {
     { const per = TPY / TPD; row.push(Y.bodyLooks ? r3(Y.bodies / Y.bodyLooks) : 0, r3(Y.toCover / per), r3(Y.layLow / per), r3(Y.lostHidden / per), r3(Y.bodyFirst / per), r3(Y.hardPassed / per), r3(Y.backedOff / per)); }
     row.push(r3(Y.walkE / need), r3(Y.gaveWay / (TPY / TPD)), Y.daysG ? r3(Y.movedG / Y.daysG) : 0);
     row.push(r3(Y.seaFishFood / need), r3(Y.takenBySea / (TPY / TPD)), r3(Y.tookLand / (TPY / TPD)), Y.beachNests, Y.beachEggs, Y.turtleEggs, Y.ranToSea, Y.reachedSea, Y.takenAshore, Y.tookAshore);
+    row.push(st.sp[0], st.sp[1], st.sp[2], st.sp[3], Y.crossMatings);
     L.rows.push(row);
     sim.tally[k] = makeTally();
   }

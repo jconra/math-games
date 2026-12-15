@@ -3,20 +3,21 @@
 // each animal moves on only on the ticks its own step ends (behaviour.js stepAnimals), and runTo skips the ticks on which
 // nothing happens, so fast-forward costs only what the animals do. The same seed and settings always give the same run,
 // stepped tick by tick at 1x or skipped through at the fastest, watched or not (the tests check it).
-import { makeRng } from './rng.js?v=14';
-import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=14';
-import { settingsWith } from './settings.js?v=14';
-import { tableWith, familyOf, adultMass } from './costs.js?v=14';
-import { makeTally, logColumns, logYear } from './runlog.js?v=14';
-import { SPECIES, genesOf } from './species.js?v=14';
-import { G } from './traits.js?v=14';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=14';
-import { makeGrid, rates, stepAnimals, groundsDay, roomDay } from './behaviour.js?v=14';
-import { healthDay } from './health.js?v=14';
-import { yearly } from './lineage.js?v=14';
-import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=14';
-import { placeBreeding, breedingDay } from './breeding.js?v=14';
-import { makeSea, stepSea } from './sea.js?v=14';
+import { makeRng } from './rng.js?v=15';
+import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=15';
+import { settingsWith } from './settings.js?v=15';
+import { tableWith, familyOf, adultMass } from './costs.js?v=15';
+import { makeTally, logColumns, logYear } from './runlog.js?v=15';
+import { SPECIES, genesOf } from './species.js?v=15';
+import { G } from './traits.js?v=15';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=15';
+import { makeGrid, rates, stepAnimals, groundsDay, roomDay } from './behaviour.js?v=15';
+import { healthDay } from './health.js?v=15';
+import { yearly } from './lineage.js?v=15';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=15';
+import { placeBreeding, breedingDay } from './breeding.js?v=15';
+import { makeSea, stepSea } from './sea.js?v=15';
+import { formName } from './real.js?v=15';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
 const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () => TPD / 10, lifeDay = () => Math.round(TPY / 20);
@@ -24,6 +25,22 @@ const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () =>
 // (once a day: each kind's numbers against its usual numbers at this scale, for the balancing hands: `few` 0 at or above its
 // usual numbers, rising to 1 as it nears none; and the chance a hatchling is male, leaning to the sex its grown are short of)
 // (the real-time lab: a kind's usual number is its family: the number set for it, else the family rule by its adult weight)
+// (round fourteen, "Species keep to their own": the species inside a kind that has several, each counted (animals and eggs in their
+// nests) twice a day; when the last of one has died, and no egg of it is left, the news says so. `sim.formN[k * 4 + f]` how many now,
+// `sim.formGone[k * 4 + f]` the tick it was gone at (0: there, or never was))
+function speciesGone(sim) {
+  const n = SPECIES.length * 4; if (!sim.formN) { sim.formN = new Int32Array(n); sim.formSeen = new Uint8Array(n); sim.formGone = new Float64Array(n); }
+  const N = sim.formN; N.fill(0);
+  for (const a of sim.animals) N[a.k * 4 + ((a.form | 0) & 3)]++;
+  for (const q of sim.nests) if (q.alive && q.n > 0) N[q.k * 4 + ((q.form | 0) & 3)] += q.n;
+  for (let k = 0; k < SPECIES.length; k++) {
+    const F = SPECIES[k].forms; if (!F || F.length < 2) continue;
+    for (let f = 0; f < F.length && f < 4; f++) { const i = k * 4 + f;
+      if (N[i] > 0) { sim.formSeen[i] = 1; sim.formGone[i] = 0; continue; }
+      if (sim.formSeen[i] && !sim.formGone[i]) { sim.formGone[i] = sim.tick; let left = 0; for (let g = 0; g < F.length && g < 4; g++) if (N[k * 4 + g] > 0) left++;
+        sim.note('The last ' + formName(F[f][0]) + ' has died: ' + (left ? 'the ' + SPECIES[k].name.toLowerCase() + 's have ' + left + ' species left' : 'no ' + SPECIES[k].name.toLowerCase() + ' is left')); } }
+  }
+}
 export function usualOf(sim, k) { const sp = SPECIES[k], set = sim.S.species[sp.id]; return set && set.n > 0 ? set.n : familyOf(adultMass(genesOf(sp), sim.T), sim.T); }
 // (round eight, "A smaller land for a handful": below a quarter, the land itself is smaller, so the animals on it are as crowded as
 // at a quarter (the game's maker: "the same crowding as a quarter, so they meet their prey and their mates"). The land's own scale
@@ -95,6 +112,7 @@ export function makeSim(over, { land = null } = {}) {
       h.pop[ln.id].data.push(ln.n);
       if (ln.n === 0 && sim.tick > ln.born && !sim.nests.some((n) => n.alive && n.lin === ln.id) && !(sim.sea && sim.sea.nests.some((n) => n.alive && n.n > 0 && n.lin === ln.id))) { ln.ended = sim.tick; sim.note('The last ' + ln.name + ' has died'); }
     }
+    if (sim.T.ownSpecies > 0) speciesGone(sim);
     h.n++;
   };
   sim.pack = () => { const out = new Float32Array((sim.animals.length + (sim.sea ? sim.sea.animals.length : 0)) * STRIDE); pack(sim, out); return out; };

@@ -17,8 +17,8 @@
 // counts in real units: food in kcal (one of the old lab's food units was about 700 kcal, PLANT_KCAL, so its balance
 // carries over), speeds in metres a second, breath and blows in seconds, bites and gulps in kg and litres a real minute.
 // Each number says which clock it is on (world.js): SEEN (real seconds), DAY (a day of the day clock) or LIFE (a year).
-import { G } from './traits.js?v=14';
-import { DAY_SECS, DAYX } from './world.js?v=14';
+import { G } from './traits.js?v=15';
+import { DAY_SECS, DAYX } from './world.js?v=15';
 
 // (kcal in a kg of fresh plain low plants before digestion: real fresh green plants hold about 1,000 to 1,200 (a quarter dry
 // matter at about 4,400 a kg), so a middling gut gets about 550 from a kg, the plan's figure. The old lab's food unit was about 700)
@@ -234,6 +234,9 @@ export const TABLE = [
     ['seaHunt', 1, 0, 1, 1, 'Sea hunters take land animals in the sea', 'Round thirteen. The game\'s maker: "The mosasaur may take a land animal standing or swimming in the sea, if it is no more than half its weight; the shark only a young or weak one." Neither leaves the water: it lunges at the animal from water deep enough to swim in. A land animal killed in the sea is a body in the sea, eaten by the sea\'s rules. (Land animals drink from rivers and lakes, so the ones that stand in the sea are the fishers wading in to fish, when the next switch is on.)'],
     ['turtleNest', 1, 0, 1, 1, 'The turtle nests on the beach', 'Round thirteen. The game\'s maker: "She crawls up the sand and digs a nest you can see; the land\'s egg eaters can dig it up, and the hatchlings run down to the sea." She digs it 8 to 24 m up the sand from the water. On the sand she and her hatchlings are in the land\'s world: a land hunter may take them by its own rules, but a healthy grown turtle in her shell is too hard for any of them. At 0 she lays at the water\'s edge, as in round twelve.'],
     ['seaFish', 1, 0, 1, 1, 'The fisher and the flyers fish the sea', 'Round thirteen. The game\'s maker: "Both: Spinosaurus wades into the shallow sea to fish, and the Pteranodons skim it." The fisher wades out no deeper than its belly to the best fish in reach, sea or fresh water, and the flyers skim the sea near the shore as they do the lakes. Both take the same fish as the sea\'s animals.'],
+  ] },
+  { id: 'species14', label: 'Species inside a kind', tip: 'Round fourteen. Five kinds are each a mix of real species (a duck-bill herd: Parasaurolophus, Corythosaurus, Edmontosaurus, Ouranosaurus). The game\'s maker: "I\'d like them to each have their own families and only mate with the same species." 1 on, 0 off (as in round thirteen: a kind\'s species were one family and any could mate with any).', items: [
+    ['ownSpecies', 1, 0, 1, 1, 'Species keep to their own', 'Round fourteen. The game\'s maker: "I\'d like them to each have their own families and only mate with the same species if we can manage that. It\'s totally fine if they hang out near each other." On (1): an animal mates only with its own species, and its herd, pack, ground and partner are of its own species (one with none of its own species about keeps with its kind). Other species of its kind still count as company: they warn it, stampede with it, stand by it, and it is not alone among them. Food, hunting, fleeing and the hand that holds a kind near its numbers stay by kind. The run starts each species with a female and a male, most common first, as far as the kind\'s starting animals go. Off (0): as in round thirteen, bit for bit.'],
   ] },
   { id: 'scent', label: 'Scent trails', tip: 'Every animal leaves scent on the ground as it goes. Hunters follow the trails of plant eaters; plant eaters grow wary on a hunter\'s trail. (The Scent trails switch is in the Balance window.)', items: [
     ['scentHalf', 8, 1, 48, 1, 'A trail lasts', 'Hours for a trail to fade to half (a day is 24 hours). At 8, a trail is a tenth as strong after a day.'],

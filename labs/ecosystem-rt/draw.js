@@ -6,9 +6,9 @@
 // THE REAL-TIME LAB: a map unit is a metre. Each animal is drawn moving smoothly between its steps: the engine sends where it
 // stood when its step began and its speed, and the page moves it along by the run's time since, at any frame rate. With
 // "True size" on, every animal is drawn at its real length however far out you zoom (no enlarging), and a 1 km bar shows the scale.
-import { SPECIES } from './species.js?v=14';
-import { STRIDE } from './animals.js?v=14';
-import { PALETTE } from './charts.js?v=14';
+import { SPECIES } from './species.js?v=15';
+import { STRIDE } from './animals.js?v=15';
+import { PALETTE } from './charts.js?v=15';
 
 const skinCache = new Map();
 // (skin colour from the three colour genes; `shade` darker or lighter for legs, stripes and the things it wears)
@@ -22,6 +22,15 @@ const TICK = 0.5;
 const DOING_INK = ['#9d8f83', '#9d8f83', '#0aac23', '#338ced', '#338ced', '#9887ef', '#d28e05', '#e76624', '#eb6263', '#eb6263', '#e24d8b', '#e24d8b', '#00a888', '#00a888', '#00a888', '#0aac23', '#338ced', '#0aac23', '#eb6263', '#338ced', '#e8a33d', '#eb6263', '#f2d16b'];
 
 // ---- one animal in full, in its own frame: x forward, the whole animal `px` screen pixels long ----
+// (round fourteen: the real species inside a kind, in "species" colours: the first in the kind's colour, the others lighter, darker,
+// lighter still, so a mixed herd shows its families apart. A '#rrggbb' colour in, a colour out)
+const SHADES = [0, 0.45, -0.4, 0.75], shadeMemo = new Map();
+export function formShade(col, f) {
+  if (!f || typeof col !== 'string' || col[0] !== '#' || col.length !== 7) return col;
+  const key = col + f; let v = shadeMemo.get(key); if (v) return v;
+  const t = SHADES[f & 3], ch = (i) => { const x = parseInt(col.slice(i, i + 2), 16), y = t > 0 ? x + (255 - x) * t : x * (1 + t); return Math.round(y).toString(16).padStart(2, '0'); };
+  v = '#' + ch(1) + ch(3) + ch(5); shadeMemo.set(key, v); return v;
+}
 export function drawBody(ctx, px, sp, neckG, legsG, tailG, headG, bulk, pattern, col, dark, lite, phase, young) {
   const sh = sp.shape, t = 0.35 + 1.0 * tailG, n = 0.05 + 1.0 * Math.pow(neckG, 1.5), hd = (0.2 + 0.4 * headG) * (young ? 1.2 : 1), total = 1 + t + n + hd * 0.8, u = px / total;
   const x0 = -total / 2, bx = x0 + t + 0.5, front = bx + 0.5, bw = sh.body * (1.0 + 0.5 * bulk), hx = front + n + hd * 0.32, legLen = (sh.legs === 4 ? 0.12 : 0.2) + 0.32 * legsG;
@@ -163,7 +172,7 @@ export function makeView(canvas) {
         let col, dark, lite;
         if (mode === 'skin' || mode === 'scent') { col = skin(b[o + 8], b[o + 9], b[o + 10]); dark = skin(b[o + 8], b[o + 9], b[o + 10], -1); lite = skin(b[o + 8] + 0.06, b[o + 9], b[o + 10] + 0.3, 1); }
         else {
-          col = mode === 'species' ? V.lineStyle(b[o + 7]) : mode === 'doing' ? DOING_INK[b[o + 16]] : mode === 'hunger' ? 'hsl(' + Math.round(120 - 120 * Math.min(1, b[o + 21] * 1.25)) + ',70%,50%)' : 'hsl(' + Math.round(120 * b[o + 19]) + ',70%,48%)';
+          col = mode === 'species' ? formShade(V.lineStyle(b[o + 7]), b[o + 24] | 0) : mode === 'doing' ? DOING_INK[b[o + 16]] : mode === 'hunger' ? 'hsl(' + Math.round(120 - 120 * Math.min(1, b[o + 21] * 1.25)) + ',70%,50%)' : 'hsl(' + Math.round(120 * b[o + 19]) + ',70%,48%)';
           dark = 'rgba(20,12,8,0.75)'; lite = col;
         }
         if (px < 3) {

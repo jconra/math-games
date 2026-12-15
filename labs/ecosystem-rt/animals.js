@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=14';
-import { SPECIES, WEAPONS } from './species.js?v=14';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=14';
-import * as C from './costs.js?v=14';
-import { founder } from './genetics.js?v=14';
-import { capsuleOf, inObstacle } from './physics.js?v=14';
-import { hash2 } from './rng.js?v=14';
-import { lengthOf } from './real.js?v=14';
+import { G, NG } from './traits.js?v=15';
+import { SPECIES, WEAPONS } from './species.js?v=15';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=15';
+import * as C from './costs.js?v=15';
+import { founder } from './genetics.js?v=15';
+import { capsuleOf, inObstacle } from './physics.js?v=15';
+import { hash2 } from './rng.js?v=15';
+import { lengthOf } from './real.js?v=15';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -53,7 +53,7 @@ export class Animal {
     // (round five: how its trips to carcasses have paid, 1 = in full; the trip it is on; how much hunger is driving it;
     // a carcass it was driven off and keeps away from; the hunt its mother leads that it has joined)
     this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
-    this.form = 0; this.food = null; this.fc = 0; this.herdN = 0; this.flies = false; this.soar = false; this.fishC = -1; this.fishShun = -1; this.fishShunT = 0; this.wx = 0; this.wy = 0; this.way = 0;
+    this.form = 0; this.food = null; this.fc = 0; this.herdN = 0; this.compN = 0; this.flies = false; this.soar = false; this.fishC = -1; this.fishShun = -1; this.fishShunT = 0; this.wx = 0; this.wy = 0; this.way = 0;
     this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.walkE = 0; this.fw = null; this.fwWith = null; this.fwT = -1e9; this.rX = 0; this.rY = 0; this.rT = -1e9; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
     this.hitWalk = 0; this.hitDo = 0;
@@ -226,6 +226,27 @@ export function formFor(sp, id) {
   let x = hash2(id, 7177, 31) * tot; for (let i = 0; i < F.length; i++) { x -= F[i][1]; if (x < 0) return i; }
   return F.length - 1;
 }
+// (round fourteen, "Species keep to their own" (the game's maker: "I'd like them to each have their own families and only mate with the
+// same species"): a species that started with one sex would be dead at the start, so a kind's starting animals are dealt out like cards:
+// most common species first, each in turn gets the next female and the next male, as far as the starting animals go; the rest go round
+// again. Only as many species start as there are pairs: on the island the duck-bill and the mid hunter start 5 animals (3 females, 2 males)
+// for 4 species, so only their two most common start (Parasaurolophus and Corythosaurus; Allosaurus and Albertosaurus, the first of the
+// three at a fifth each), and the others are not there at all. No random numbers: the run's dice fall as without it. Returns true if it dealt.)
+export function dealForms(sp, made) {
+  const F = sp.forms; if (!F || F.length < 2 || !made.length) return false;
+  const order = F.map((f, i) => i).sort((p, q) => F[q][1] - F[p][1] || p - q);
+  const fem = made.filter((a) => a.sex === 1), mal = made.filter((a) => a.sex === 0), n = Math.max(1, Math.min(order.length, fem.length, mal.length));
+  fem.forEach((a, i) => { a.form = order[i % n]; }); mal.forEach((a, i) => { a.form = order[i % n]; });
+  return true;
+}
+// (round fourteen, for the labs: how many of each species inside each kind that has several, from a frame's packed animals (slot 6 the
+// kind, slot 24 the species): { kind index: [how many of each, in species.js order] }; and that as one line of words)
+export function formCounts(buf, n) {
+  const out = {}; for (let k = 0; k < SPECIES.length; k++) { const F = SPECIES[k].forms; if (F && F.length > 1) out[k] = new Array(F.length).fill(0); }
+  if (buf) for (let i = 0, o = 0; i < n; i++, o += STRIDE) { const c = out[buf[o + 6] | 0]; if (c) c[buf[o + 24] | 0]++; }
+  return out;
+}
+export const formLine = (k, c, name = (x) => x) => SPECIES[k].name + ': ' + SPECIES[k].forms.map((f, i) => name(f[0]) + ' ' + (c[i] || 'none')).join(', ');
 export function makeAnimal(sim, k, lin, genes, x, y, grow) {
   const a = new Animal(), rng = sim.rng;
   // (a hatchling's sex is a coin toss, unless "Babies balance the sexes" tilts it toward the sex its kind is short of)
@@ -300,12 +321,15 @@ export function addHerds(sim, k, lin, base, n, at) {
       sim.animals.push(a); made.push(a);
     }
   }
+  // (round fourteen, "Species keep to their own": the starting animals' species dealt so that each species can breed)
+  const own = sim.T.ownSpecies > 0 && dealForms(sp, made);
   // (the young of a caring kind start at the side of a grown female of their herd, as they would have been raised)
+  // (round fourteen: with species keeping to their own, at the side of one of their own species)
   const mums = made.filter((a) => a.grow >= 1 && a.sex === 1 && a.careSteps > TPD);
   // (the real-time lab: a family is a few of each age, so every family has its grown females and males to breed)
   if (mums.length) for (const a of made) {
     if (a.grow >= 1 || sim.tick - a.born > mums[0].careSteps) continue;
-    let best = null, bd = 1e9; for (const m of mums) { const d = Math.abs(m.x - a.x) + Math.abs(m.y - a.y) + m.dependents * 40; if (d < bd) { bd = d; best = m; } }
+    let best = null, bd = 1e9; for (const m of mums) { if (own && m.form !== a.form) continue; const d = Math.abs(m.x - a.x) + Math.abs(m.y - a.y) + m.dependents * 40; if (d < bd) { bd = d; best = m; } }
     if (best && bd < 400) { a.momRef = best; best.dependents++; a.x = best.x + (rng.next() - 0.5) * 30; a.y = best.y + (rng.next() - 0.5) * 30; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; }
   }
   return made;

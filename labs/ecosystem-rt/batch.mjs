@@ -10,14 +10,14 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from './sim.js?v=14';
-import { TPY } from './world.js?v=14';
-import { setPath } from './settings.js?v=14';
-import { SPECIES } from './species.js?v=14';
-import { CAUSES } from './behaviour.js?v=14';
-import { logCsv } from './runlog.js?v=14';
-import { loadLand } from './island.js?v=14';
-import { settingsWith } from './settings.js?v=14';
+import { makeSim } from './sim.js?v=15';
+import { TPY } from './world.js?v=15';
+import { setPath } from './settings.js?v=15';
+import { SPECIES } from './species.js?v=15';
+import { CAUSES } from './behaviour.js?v=15';
+import { logCsv } from './runlog.js?v=15';
+import { loadLand } from './island.js?v=15';
+import { settingsWith } from './settings.js?v=15';
 
 // ---- one run: what is alive at each mark, how wide each species swung, what they died of ----
 // (the real-time lab: `land`, the island's land file read once by each worker (island.js))
@@ -27,9 +27,14 @@ export function runOne(over, years, marks, land = null) {
   const rootOf = (l) => { while (sim.lines[l].parent >= 0) l = sim.lines[l].parent; return l; };
   const alive = () => { const a = new Array(n0).fill(0); for (const x of sim.animals) a[rootOf(x.lin)]++; if (sim.sea) { for (const x of sim.sea.animals) a[rootOf(x.lin)]++; for (const q of sim.sea.nests) if (q.alive && q.n > 0) a[rootOf(q.lin)] += 0.001; } for (const nest of sim.nests) if (nest.alive && nest.n > 0) a[rootOf(nest.lin)] += 0.001; return a; };
   const out = { seed: sim.seed, marks: {}, yearly: starters.map(() => []), species: starters.map((id) => SPECIES[sim.lines[id].k].id) };
+  // (round fourteen: the species inside each kind that has more than one (species.js forms), counted at the end of every year:
+  // out.forms[kind] = { names, yearly: [[how many of each species], ...] }, animals alive on the land. Only looks)
+  out.forms = {}; for (const id of starters) { const sp = SPECIES[sim.lines[id].k]; if (sp.forms && sp.forms.length > 1 && !out.forms[sp.id]) out.forms[sp.id] = { names: sp.forms.map((f) => f[0]), yearly: [] }; }
+  const countForms = () => { const by = {}; for (const id in out.forms) by[id] = new Array(out.forms[id].names.length).fill(0); for (const x of sim.animals) { const c = by[SPECIES[x.k].id]; if (c && x.alive) c[x.form | 0]++; } for (const id in out.forms) out.forms[id].yearly.push(by[id]); };
   for (let y = 1; y <= years; y++) {
     sim.runTo(sim.tick + TPY);   // (a year of the life clock; the real-time lab skips the ticks where nothing happens)
     const a = alive(); a.forEach((v, i) => out.yearly[i].push(Math.floor(v)));
+    countForms();
     if (marks.includes(y)) out.marks[y] = { alive: a.map((v) => v > 0), lines: sim.lines.filter((l) => l.ended < 0 && l.n > 0).length, animals: sim.animals.length };
     if (!sim.animals.length && !sim.nests.length && !(sim.sea && sim.sea.animals.length)) { for (const m of marks) if (m > y) out.marks[m] = { alive: a.map(() => false), lines: 0, animals: 0 }; break; }
   }
@@ -80,7 +85,7 @@ if (!isMainThread) {
         results.push({ set: job.set, ...result }); done++;
         const last = result.marks[marks[marks.length - 1]] || { alive: [] };
         log(`  ${done}/${total} set ${job.set} seed ${result.seed}: ` + marks.map((m) => `y${m} ${result.marks[m] ? result.marks[m].alive.filter(Boolean).length : '?'}/${result.species.length}`).join(', ')
-          + ` | ${result.species.map((id, i) => id + (last.alive[i] ? ' ' + Math.round(result.mean[i]) : ' gone y' + result.gone[i])).join(', ')} | new species ${result.newSpecies} | ${result.secs.toFixed(0)}s`);
+          + ` | ${result.species.map((id, i) => id + (last.alive[i] ? ' ' + Math.round(result.mean[i]) : ' gone y' + result.gone[i])).join(', ')} | new species ${result.newSpecies}` + (result.forms ? ' | species at the end: ' + Object.entries(result.forms).map(([k, f]) => k + ' ' + (f.yearly[f.yearly.length - 1] || []).join('/')).join(', ') : '') + ` | ${result.secs.toFixed(0)}s`);
         next(w);
       });
       w.on('error', (e) => { log('  a run failed: ' + (e.stack || e)); if (--live === 0) resolve(); });
@@ -112,7 +117,7 @@ if (!isMainThread) {
   log('average numbers from year 10 on: ' + sp.map((id, i) => `${id} ${Math.round(report.meanPop[i])}`).join(', ') + ` | new species per run ${report.newSpecies.toFixed(2)}`);
   log('died of: ' + sp.map((id, i) => id + ': ' + deaths[i].map((v, c) => [v, CAUSES[c]]).filter((p) => p[0] >= 0.01).sort((a, b) => b[0] - a[0]).map((p) => p[1] + ' ' + pct(p[0])).join(', ')).join(' | '));
   log(`took ${((Date.now() - t0) / 60000).toFixed(1)} minutes`);
-  report.runs = results.map((r) => ({ set: r.set, seed: r.seed, marks: r.marks, gone: r.gone, mean: r.mean.map(Math.round), swing: r.swing, newSpecies: r.newSpecies, yearly: r.yearly, genes: r.genes, femLives: r.femLives }));
+  report.runs = results.map((r) => ({ set: r.set, seed: r.seed, marks: r.marks, gone: r.gone, mean: r.mean.map(Math.round), swing: r.swing, newSpecies: r.newSpecies, yearly: r.yearly, genes: r.genes, femLives: r.femLives, forms: r.forms }));
   fs.writeFileSync(jsonFile, JSON.stringify(report));
   // ---- the logs' summary: every column for every kind, averaged over the settled years (year 10 on, while that
   // kind was alive), for all the runs and for each seed set, with the spread between the sets ----

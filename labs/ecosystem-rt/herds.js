@@ -8,13 +8,15 @@
 //   a JOIN is a group that holds at least PART animals from each of two groups that were apart at the last look.
 // What it writes down (runlog.js): how many groups of three or more there were, how big they were on average and at
 // most, how many split and how big they were when they did, and how many joined.
-import { TPD } from './world.js?v=14';
+import { TPD } from './world.js?v=15';
 
 export const LINK = 60, PART = 3, SPLIT_MOST = 6, EVERY = 2 * TPD;
 const BUCKET = 64;
 
 // (one look: for each kind, each animal's group, by union of neighbours within LINK)
-export function groupsNow(sim) {
+// (round fourteen: `bySp`, for the labs' herds and packs with "Species keep to their own" on: each species of a kind its own groups.
+// The run log keeps counting by kind)
+export function groupsNow(sim, bySp = false) {
   const A = sim.animals, n = A.length, parent = new Int32Array(n);
   for (let i = 0; i < n; i++) parent[i] = i;
   const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
@@ -25,7 +27,7 @@ export function groupsNow(sim) {
     const a = A[i]; if (!a.alive) continue; const bx = (a.x / BUCKET) | 0, by = (a.y / BUCKET) | 0;
     for (let y = Math.max(0, by - 1); y <= Math.min(gh - 1, by + 1); y++) for (let x = Math.max(0, bx - 1); x <= Math.min(gw - 1, bx + 1); x++)
       for (let j = head[y * gw + x]; j >= 0; j = next[j]) {
-        if (j <= i) continue; const b = A[j]; if (!b.alive || b.k !== a.k) continue;
+        if (j <= i) continue; const b = A[j]; if (!b.alive || b.k !== a.k || (bySp && b.form !== a.form)) continue;
         const dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy > L2) continue;
         const ri = find(i), rj = find(j); if (ri !== rj) parent[ri] = rj;
       }
