@@ -1849,6 +1849,11 @@ function strike(sim, a, b) {
   // and neither had been on a hunt in the last half day's hour or so (a parent fighting off a hunter after its young, and the
   // hunter fighting back, is part of a hunt, not a walk-by))
   b.hitWalk = !((a.state === STALK || a.state === CHASE) && a.target === b) && b.state !== STALK && b.state !== CHASE && tick - a.huntT > DS(20) && tick - b.huntT > DS(20) ? 1 : 0; b.hitDo = b.state;
+  // (round twelve, THE FIGHT RECORD (watching only, no dice; kept only when a rig asks for it with sim.fightLog): a blow that opens a
+  // new exchange between two animals (none between them for a minute) notes who struck first, what each was doing, how fed and how
+  // strong each was, and how many other bodies lay near; die() writes it out for a grown animal killed in a fight)
+  if (sim.fightLog) { const fresh = !(a.fwWith === b && tick - a.fwT < secs(60)) && !(b.fwWith === a && tick - b.fwT < secs(60));
+    if (fresh) { const f = fightNote(sim, a, b); a.fw = f; b.fw = f; a.fwWith = b; b.fwWith = a; } a.fwT = tick; b.fwT = tick; }
   b.health -= dmg; b.hitBy = a; b.hitAt = tick;
   onBlow(sim, a, b, dmg);
   { const after = (a.state === STALK || a.state === CHASE) && a.target === b ? 1 : 0; tell(sim, b, EV.STRUCK, a.k, after, a.id); tell(sim, a, EV.HIT, b.k, after, b.id); }
@@ -1870,6 +1875,14 @@ function strike(sim, a, b) {
     b.shyOf = a.lin; b.shyUntil = tick + TPY * (0.15 + 2 * b.g[G.intelligence] * (0.5 + b.g[G.memory]));
     if (b.health < 0.6 || sim.rng.next() > b.g[G.boldness] * 0.7) { b.state = FLEE; b.threat = a; b.target = null; b.cool = tick + ST(40); b.why = 20; b.thinkAt = tick + ST(12); sim.tally[b.k].ends[END_DRIVEN]++; }
   }
+}
+// (round twelve: the fight record's note of one side; `bodies`: other bodies with a tenth of their meat or more within 400 m of the first striker)
+const sideNote = (x) => ({ k: x.k, id: x.id, kg: Math.round(x.m), grown: x.grow >= 1 ? 1 : 0, sex: x.sex, st: x.state, why: x.why, tgt: x.target !== null ? x.target.k : -1, tgtKg: x.target !== null ? Math.round(x.target.m) : 0,
+  body: x.food !== null && x.food.kg0 !== undefined ? x.food.k : -1, e: Math.round(x.energy / x.eMax * 100) / 100, hp: Math.round(x.health * 100) / 100, strike: x.strike, tough: x.tough, herd: x.herdN });
+function fightNote(sim, a, b) {
+  let bodies = 0; const at = a.food !== null && a.food.kg0 !== undefined ? a.food : b.food !== null && b.food.kg0 !== undefined ? b.food : null;
+  for (const c of sim.carcasses) if (c !== at && c.meat > 0.1 * c.kg0 && Math.abs(c.x - a.x) + Math.abs(c.y - a.y) < 400) bodies++;
+  return { t: sim.tick, first: sideNote(a), other: sideNote(b), bodies };
 }
 // MALES CONTEST BY STRENGTH. The game's maker: "It seems like it would be about strength, like how animals battle it out
 // for females in nature." Two males of a kind over a ground and its females, or over a female going to one of them:
@@ -2221,6 +2234,12 @@ export function die(sim, a, cause) {
   // (the run log: a grown male killed in a contest, or bleeding to death or dying of an infected wound soon after one)
   if (a.sex === 0 && a.grow >= 1 && sim.tick - a.contestAt < 4 * TPD && (cause === FOUGHT || cause === BLED || cause === INFECTED)) sim.tally[a.k].contestDeaths++;
   sim.tally[a.k].deaths[cause * 3 + (a.grow < 1 ? 0 : sim.tick - a.born > 0.75 * a.lifeSteps ? 2 : 1)]++;
+  // (round twelve, the fight record: a grown animal killed in a fight, or bleeding or infected within four days of a blow, and the
+  // exchange that killed it; only when a rig asks for it)
+  if (sim.fightLog && a.grow >= 1 && a.hitBy !== null && (cause === FOUGHT || cause === CAUGHT || ((cause === BLED || cause === INFECTED) && sim.tick - a.hitAt < 4 * TPD))) {
+    const f = a.fw && a.fwWith === a.hitBy ? a.fw : null;
+    sim.fightLog.push({ t: sim.tick, k: a.k, cause, kg: Math.round(a.m), old: sim.tick - a.born > 0.75 * a.lifeSteps ? 1 : 0, by: a.hitBy.k, byKg: Math.round(a.hitBy.m), byGrown: a.hitBy.grow >= 1 ? 1 : 0, hitDo: a.hitDo, walkBy: a.hitWalk, fight: f, startedByMe: f ? (f.first.id === a.id ? 1 : 0) : -1 });
+  }
   // (round five, the run log: how the very old died, those in their failing days: of old age, to a hunter, or of anything else)
   if (failOn(sim.T) && failOf(sim, a) > 0) sim.tally[a.k].veryOld[cause === OLD ? 0 : cause === CAUGHT ? 1 : 2]++;
   // (the run log: a WALK-BY DEATH, killed by a blow, or bleeding or infected within four days of one, from an animal of another

@@ -22,7 +22,8 @@ import { settingsWith } from './settings.js?v=12';
 // ---- one run: what is alive at each mark, how wide each species swung, what they died of ----
 // (the real-time lab: `land`, the island's land file read once by each worker (island.js))
 export function runOne(over, years, marks, land = null) {
-  const sim = makeSim(over, { land }), starters = sim.lines.map((l) => l.id), n0 = starters.length, t0 = Date.now();
+  const sim = makeSim(over, { land }); if (typeof process !== 'undefined' && process.env.FIGHTS) sim.fightLog = [];   // (round twelve: env FIGHTS=1 keeps the fight record, written beside each run's log)
+  const starters = sim.lines.map((l) => l.id), n0 = starters.length, t0 = Date.now();
   const rootOf = (l) => { while (sim.lines[l].parent >= 0) l = sim.lines[l].parent; return l; };
   const alive = () => { const a = new Array(n0).fill(0); for (const x of sim.animals) a[rootOf(x.lin)]++; if (sim.sea) { for (const x of sim.sea.animals) a[rootOf(x.lin)]++; for (const q of sim.sea.nests) if (q.alive && q.n > 0) a[rootOf(q.lin)] += 0.001; } for (const nest of sim.nests) if (nest.alive && nest.n > 0) a[rootOf(nest.lin)] += 0.001; return a; };
   const out = { seed: sim.seed, marks: {}, yearly: starters.map(() => []), species: starters.map((id) => SPECIES[sim.lines[id].k].id) };
@@ -41,7 +42,7 @@ export function runOne(over, years, marks, land = null) {
   out.newSpecies = sim.lines.length - n0;
   out.deaths = starters.map((id) => { const d = new Array(CAUSES.length).fill(0); for (const l of sim.lines) if (rootOf(l.id) === id) l.deaths.forEach((v, c) => { d[c] += v; }); return d; });
   out.femLives = sim.femLives || [];   // (round two: each grown female that died: [kind, her young that grew up, hatched in the run, cause])
-  out.log = sim.log;   // (the run log: one row a year for each kind; runlog.js)
+  out.log = sim.log; if (sim.fightLog) out.fights = sim.fightLog;   // (the run log: one row a year for each kind; runlog.js)
   if (sim.sea) out.sea = { noAir: sim.sea.noAir, beached: sim.sea.beached };   // (round twelve: the sea's alarms, both 0 when all is well)
   out.secs = (Date.now() - t0) / 1000;
   return out;
@@ -74,6 +75,7 @@ if (!isMainThread) {
       w.on('message', ({ job, result }) => {
         // (the run's own log, as a file a spreadsheet can open, and what the summary needs kept from it)
         fs.mkdirSync(logDir, { recursive: true }); fs.writeFileSync(path.join(logDir, 'run_' + result.seed + '.csv'), logCsv(result.log.cols, result.log.rows, `Batch ${name}, seed ${result.seed}, set ${job.set}; changes: ${changes.join(' ') || 'none'}.`));
+        if (result.fights) { fs.writeFileSync(path.join(logDir, 'fights_' + result.seed + '.json'), JSON.stringify(result.fights)); delete result.fights; }
         logCols = result.log.cols; logRuns.push({ set: job.set, seed: result.seed, rows: result.log.rows }); delete result.log;
         results.push({ set: job.set, ...result }); done++;
         const last = result.marks[marks[marks.length - 1]] || { alive: [] };
