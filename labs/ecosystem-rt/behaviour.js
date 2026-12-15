@@ -36,6 +36,7 @@ const RING = (() => { const r = []; for (let dy = -14; dy <= 14; dy++) for (let 
 // flat out. Running harder than EASY of the way from a walk to flat out uses up breath.
 const STROLL = 0.7, WALK = 1, BRISK = 1.15, TROT = 1.3, FLAT = 2, EASY = 0.3;
 const B_INSECTS = 8, B_FISH = 16, B_CARRION = 32, B_MEAT = 64, B_EGGS = 128, B_GRID = 15;
+const B_PREY = B_MEAT | B_FISH;   // (round twelve, Give way: a meat eater or a fish eater; the fisher lives on fish and takes meat only by its diet range)
 const RAPTOR_K = SPECIES.findIndex((s) => s.id === 'raptor');   // (round twelve: "Small kinds avoid raptors")
 const QUAL = [1, 0.9, 0.8, 2, 2.5];                 // food in a kg of: low plants, shrubs, high leaves, insects, fish
 const ANIMAL_FOOD = 0.8;                            // the share of meat, fish, eggs and insects a gut turns into food
@@ -508,7 +509,7 @@ function think(sim, a) {
     const itsHit = T.wound * b.strike / a.tough, myHit = T.wound * a.strike / b.tough;
     // (round twelve, "Give way to a stronger hunter": a hunter walks round a stronger hunter of another kind that is not after it, outside
     // the distance that one would turn on it from, and so never walks into its warning show on the way to food or water)
-    if (T.giveWay > 0 && hunter && (b.eats & B_MEAT) !== 0 && b.k !== a.k && b.grow >= 1 && b.health * itsHit * T.giveWay > a.health * myHit && !(b.target === a && (b.state === STALK || b.state === CHASE))) {
+    if (T.giveWay > 0 && (a.eats & B_PREY) !== 0 && (b.eats & B_PREY) !== 0 && b.k !== a.k && b.grow >= 1 && b.health * itsHit * T.giveWay > a.health * myHit && !(b.target === a && (b.state === STALK || b.state === CHASE))) {
       const r = TURN_AT + b.reachD + a.reachD + 6; if (d < r + a.v * 8 && d < shunD) { shunD = d; a.shun = b; a.shunR = r; } addDanger(b.x, b.y, r); if (nSh < SH.length) SH[nSh++] = b; }
     // a danger to it: a meat eater that could really hurt it
     if (sizeOn && (b.eats & B_MEAT) !== 0 && b.grow > 0.5 && nHn < HN.length) HN[nHn++] = b;
@@ -729,7 +730,7 @@ function think(sim, a) {
     // one only passing, its young follow it: the fight record showed fishers with young making shows at tyrants walking by and striking
     // first): it moves off, and keeps well clear; inside the
     // distance the other would strike from, it runs (watched: one walking off at the edge of a tyrant's reach was struck again and again))
-    if (stand && T.giveWay > 0 && hunter && (threat.eats & B_MEAT) !== 0 && threat.k !== a.k && (guard <= 0.3 || !hunting) && threat.health * threat.strike / a.tough * T.giveWay > a.health * a.strike / threat.tough) {
+    if (stand && T.giveWay > 0 && (a.eats & B_PREY) !== 0 && (threat.eats & B_PREY) !== 0 && threat.k !== a.k && (guard <= 0.3 || !hunting) && threat.health * threat.strike / a.tough * T.giveWay > a.health * a.strike / threat.tough) {
       stand = false; aside = true; if (uFear < 0.6) uFear = 0.6; if (hunting || threatD < TURN_AT + threat.reachD + a.reachD) { keepClear = false; if (uFear < 0.9) uFear = 0.9; } else if (!keepClear || keepR < threat.reachD + a.reachD + 30) { keepClear = true; keepR = threat.reachD + a.reachD + 30; } if (prevWhy !== WHY_KEEP_CLEAR) sim.tally[a.k].gaveWay++; }
   } else if (a.hitBy !== null && a.hitBy.alive && tick - a.hitAt < ST(6) && a.hitBy.lin !== a.lin) {
     // (struck by something that is no hunter of its kind: it hits back if it can win, else it runs)
@@ -911,7 +912,7 @@ function think(sim, a) {
         if (T.warnFirst > 0 && whyFear !== 21 && !provoked(sim, a, threat)) { if (a.warnOf !== threat) { a.warnOf = threat; a.warnT = tick; sim.tally[a.k].warnings++; tell(sim, a, EV.WARNED, threat.k, 0, threat.id);
             // (round twelve, with "Give way" on: a meat eater shown at takes it in at once, so it can turn away before the blows, not
             // walk on into them until its own next look round)
-            if (T.giveWay > 0 && (threat.eats & B_MEAT) !== 0 && threat.k !== a.k) { threat.thinkAt = tick; wake(sim, threat); } }
+            if (T.giveWay > 0 && (threat.eats & B_PREY) !== 0 && threat.k !== a.k) { threat.thinkAt = tick; wake(sim, threat); } }
           a.why = WHY_WARN; } else a.warnOf = null; }
       // (round ten, RUN FOR COVER: a small animal runs for the nearest cover from a hunter near it and lies low there; it bolts only when
       // a hunter is right on it)
