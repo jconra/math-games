@@ -13,6 +13,7 @@ import * as C from '../costs.js?v=14';
 import { makeAnimal, FLEE, FIGHT, STALK, CHASE, GRAZE, REST, DRINK, TO_WATER, IDLE } from '../animals.js?v=14';
 import { CAUSES, wake } from '../behaviour.js?v=14';
 import { readLand } from '../../erosion/landfile.js';
+import { groupsNow } from '../herds.js?v=14';
 
 const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false, n: 0 }]));
 // (a staged scene on the lab's own land, no seasons, nobody but who is put there)
@@ -1052,4 +1053,65 @@ test('round thirteen: on the sand a healthy grown turtle is too hard for a land 
   const h = kindN(sim, 'tyrant').find((q) => q.grow >= 1); moveTo(sim, h, x + 25, y); h.energy = h.eMax * 0.3;
   let went = 0; run(sim, 90, () => { if (h.target === t) went++; return false; });
   assert.equal(went, 0, 'the tyrant never went for the whole grown turtle'); assert.ok(t.alive);
+});
+
+// ---------------------------------------------------------------- round fourteen: every species keeps to its own ----
+// (the game's maker: "I'd like them to each have their own families and only mate with the same species if we can manage that.
+// It's totally fine if they hang out near each other. It's also fine if you group them together for reporting information")
+const MIXED = SPECIES.filter((s) => s.forms && s.forms.length > 1).map((s) => s.id);
+const formsOf = (sim, id) => { const k = kindIndex(id), F = SPECIES[k].forms, out = F.map(() => ({ F: 0, M: 0 })); for (const a of sim.animals) if (a.k === k) out[a.form][a.sex ? 'F' : 'M']++; return out; };
+test('round fourteen: "Species keep to their own" is in the Costs window, on, with the game\'s maker\'s words', () => {
+  const it = C.TABLE.flatMap((g) => g.items).find((i) => i[0] === 'ownSpecies'); assert.ok(it);
+  assert.equal(it[1], 1); assert.equal(it[2], 0); assert.equal(it[3], 1); assert.equal(it[4], 1); assert.equal(it[5], 'Species keep to their own');
+  assert.ok(it[6].includes('The game\'s maker: "I\'d like them to each have their own families and only mate with the same species'), 'hover text in his words');
+  assert.deepEqual(MIXED, ['raptor', 'tyrant', 'longneck', 'duckbill', 'midhunter']);
+});
+test('round fourteen: the starting animals are dealt so each species that starts has a female and a male, most common first; off, each takes its species from its number as before (no dice either way)', { skip: !LSEA && 'no land file here' }, async () => {
+  const { formFor } = await import('../animals.js?v=14');
+  const on = makeSim({ seed: 5 }, { land: LSEA }), off = makeSim({ seed: 5, costs: { ownSpecies: 0 } }, { land: LSEA });
+  for (const a of off.animals) assert.equal(a.form, formFor(SPECIES[a.k], a.id), 'off: the species from its number, as main');
+  // (the same animals, the same sexes and grown or not; only the species and where a young one stands may differ)
+  assert.deepEqual(on.animals.map((a) => [a.id, a.k, a.sex, a.grow]), off.animals.map((a) => [a.id, a.k, a.sex, a.grow]));
+  // (on the island the duck-bill and the mid hunter start 5 animals, 3 females and 2 males: room for 2 of their 4 species)
+  const want = { raptor: 2, tyrant: 2, longneck: 2, duckbill: 2, midhunter: 2 };
+  for (const id of MIXED) {
+    const f = formsOf(on, id), started = f.filter((c) => c.F + c.M > 0).length;
+    assert.equal(started, want[id], id + ': ' + JSON.stringify(f));
+    for (let i = 0; i < f.length; i++) { const c = f[i]; if (c.F + c.M > 0) { assert.ok(c.F >= 1 && c.M >= 1, id + ' species ' + i + ' has both sexes'); } else assert.ok(i >= started, id + ': the least common go without, not the most'); }
+  }
+  // (a young starting animal at the side of a female of its own species, or of none)
+  for (const a of on.animals) if (a.momRef) assert.equal(a.momRef.form, a.form);
+});
+test('round fourteen: no pair across species, ever, and young are their parents\' species; a ground, a partner and a mother and her young are one species; off, species mix as before', { skip: !LSEA && 'no land file here' }, () => {
+  const tally = (sim) => { const L = sim.log, ci = L.cols.findIndex((c) => c[0] === 'cross_matings'), mi = L.cols.findIndex((c) => c[0] === 'matings'); let x = 0, m = 0; for (const r of L.rows) if (MIXED.includes(r[1])) { x += r[ci]; if (mi >= 0) m += r[mi]; } return { x, m }; };
+  const on = makeSim({ seed: 8 }, { land: LSEA }), off = makeSim({ seed: 8, costs: { ownSpecies: 0 } }, { land: LSEA });
+  const nests = []; let checks = 0;
+  for (let i = 0; i < 12; i++) { on.runTo(on.tick + TPY / 4); off.runTo(off.tick + TPY / 4);
+    for (const q of on.nests) if (q.alive && MIXED.includes(SPECIES[q.k].id) && !nests.includes(q)) nests.push(q);
+    for (const a of on.animals) {
+      if (a.momRef) { assert.equal(a.momRef.form, a.form, 'with its mother'); checks++; }
+      if (a.partner && a.partner.alive) { assert.equal(a.partner.form, a.form, 'partners'); checks++; }
+      if (a.grp && a.grp.male && a.grp.male.alive) { assert.equal(a.grp.male.form, a.form, 'in his ground'); checks++; }
+      if (a.ground) { assert.equal(a.ground.form, a.form, 'his ground'); checks++; }
+    } }
+  const t = tally(on), u = tally(off);
+  assert.ok(t.m > 0 || nests.length > 0, 'matings happened in the mixed kinds'); assert.equal(t.x, 0, 'no mating across species with it on');
+  assert.ok(u.x > 0, 'with it off, species of a kind mate with one another (' + u.x + ')');
+  for (const q of nests) { const mom = on.animals.find((a) => a.id === q.momId); if (mom) assert.equal(q.form, mom.form); const dad = on.animals.find((a) => a.id === q.dadId); if (dad) assert.equal(dad.form, q.form, 'the father is of her species'); }
+  assert.ok(checks > 20, 'families looked at: ' + checks);
+  // (the labs' herds and packs are of one species each; the run log still counts by kind)
+  const g = groupsNow(on, true), form = new Map(); for (const a of on.animals) { const id = g.id.get(a.id), k = a.k * 4 + a.form; if (form.has(id)) assert.equal(form.get(id), k, 'one species to a group'); else form.set(id, k); }
+});
+test('round fourteen: with it off, a kind\'s species are only looks: the run is the same as with one species to every kind', { skip: !LSEA && 'no land file here' }, () => {
+  const off = makeSim({ seed: 21, costs: { ownSpecies: 0 } }, { land: LSEA }); for (let i = 0; i < 6; i++) off.runTo(off.tick + TPD / 2);
+  const kept = SPECIES.map((s) => s.forms); for (const s of SPECIES) if (s.forms && s.forms.length > 1) s.forms = [s.forms[0]];
+  try { const one = makeSim({ seed: 21, costs: { ownSpecies: 0 } }, { land: LSEA }); for (let i = 0; i < 6; i++) one.runTo(one.tick + TPD / 2); assert.equal(landSig(off), landSig(one)); }
+  finally { SPECIES.forEach((s, i) => { s.forms = kept[i]; }); }
+});
+test('round fourteen: a herd keeps to its own species, but the kind\'s other species are company: they are counted near it as company', () => {
+  const sim = stage(), [x, y] = landSpot(sim, 3);
+  const a = put(sim, 'duckbill', x, y, 1, { form: 0 }), b = put(sim, 'duckbill', x + 10, y, 1, { form: 1 }), c = put(sim, 'duckbill', x - 10, y, 1, { form: 0 });
+  sim.runTo(sim.tick + 60);   // (each has looked about at least once)
+  assert.equal(a.herdN, 1, 'its herd: the one of its own species'); assert.equal(a.compN, 2, 'its company: both');
+  assert.equal(b.herdN, 0); assert.equal(b.compN, 2);
 });

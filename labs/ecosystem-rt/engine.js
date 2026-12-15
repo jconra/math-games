@@ -15,6 +15,8 @@ import { sicken } from './health.js?v=14';
 import { groupsNow } from './herds.js?v=14';
 import { loadLand } from './island.js?v=14';
 import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=14';
+// (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
+const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
 
 // (the real-time lab: ticks a second at 1x, real time: a tick is half a second. The speed choices: 1x, real time; 10x, a day in
 // 3 minutes; 60x, a day in 30 seconds; 600x, a year in about 12 seconds at the defaults; 0, as fast as the machine allows.
@@ -91,10 +93,10 @@ export function makeEngine(post, { budget = 14 } = {}) {
   // or growing hunter of a kind that weighs over two tonnes grown; a herd or pack is three or more of a kind standing within
   // reach of one another, named after its longest-lived member, who is the one followed)
   function sendGroups() {
-    const A = sim.animals, now0 = groupsNow(sim), by = new Map();
-    for (const a of A) { if (!a.alive) continue; const g = now0.id.get(a.id); let o = by.get(g); if (!o) by.set(g, o = { k: a.k, lin: a.lin, n: 0, young: 0, lead: a, x: 0, y: 0 }); o.n++; if (a.grow < 1) o.young++; o.x += a.x; o.y += a.y; if (a.born < o.lead.born || (a.born === o.lead.born && a.id < o.lead.id)) o.lead = a; }
+    const A = sim.animals, bySp = sim.T.ownSpecies > 0, now0 = groupsNow(sim, bySp), by = new Map();
+    for (const a of A) { if (!a.alive) continue; const g = now0.id.get(a.id); let o = by.get(g); if (!o) by.set(g, o = { k: a.k, lin: a.lin, n: 0, young: 0, lead: a, x: 0, y: 0, form: bySp ? formOf(a) : '' }); o.n++; if (a.grow < 1) o.young++; o.x += a.x; o.y += a.y; if (a.born < o.lead.born || (a.born === o.lead.born && a.id < o.lead.id)) o.lead = a; }
     groupOf = new Map(); groupList = [];
-    const ent = new Map(); for (const [g, o] of by) { if (o.n < 3) continue; const e = { k: o.k, lin: o.lin, n: o.n, young: o.young, lead: o.lead.id, x: o.x / o.n, y: o.y / o.n }; groupList.push(e); ent.set(g, e); }
+    const ent = new Map(); for (const [g, o] of by) { if (o.n < 3) continue; const e = { k: o.k, lin: o.lin, n: o.n, young: o.young, lead: o.lead.id, x: o.x / o.n, y: o.y / o.n, form: o.form }; groupList.push(e); ent.set(g, e); }
     for (const a of A) { const e = ent.get(now0.id.get(a.id)); if (e) groupOf.set(a.id, e); }
     const big = []; for (const a of A) if (a.alive && SPECIES[a.k].meat && a.adult > 2000) big.push({ id: a.id, k: a.k, lin: a.lin, sex: a.sex, grow: a.grow, age: (sim.tick - a.born) / TPY, state: a.state, health: a.health, x: a.x, y: a.y, kids: a.kids, kills: a.kills });
     post({ type: 'groups', big, groups: groupList.sort((p, q) => p.k - q.k || q.n - p.n), breeding: sim.T.breedGrounds > 0 ? sim.breeding.map((g) => [g.males, g.females, g.nests]) : null });
@@ -106,8 +108,10 @@ export function makeEngine(post, { budget = 14 } = {}) {
       energy: a.energy / a.eMax, water: a.water, tired: a.tired, wind: a.wind, health: a.health, state: a.state, why: a.why, u: [a.uFear, a.uThirst, a.uHunger, a.uRest, a.uMate],
       kmh: a.vtop * a.slow * 3.6, walkKmh: a.walk * a.slow * 3.6, restDay: a.restSec * DAY_SECS, reserveDays: a.energy / (a.restSec * DAY_SECS), len: a.len, step: (a.next - a.last) * TICK,
       hurt: { bleed: a.bleed > 0, leg: a.leg / 20, jaw: a.jaw / 20, ribs: a.ribs / 20, limp: a.limp, lost: a.lostWeapon, wound: a.wound, sick: a.sick / 20, immune: sim.tick < a.immuneUntil && a.sick === 0, worms: a.worms, scars: a.scars },
-      fam: { mom: a.mom, dad: a.dad, kids: a.kids, gen: a.gen, young: a.dependents, eggs: a.nest ? a.nest.n : 0, gravid: a.gravid > 0, kills: a.kills, withMom: !!a.momRef },
-      target: t && t.alive ? { id: t.id, name: L[t.lin].name, kg: t.m, young: t.grow < 1 } : null, genes: Array.from(a.g), x: a.x, y: a.y, herd: a.herdN,
+      fam: { mom: a.mom, dad: a.dad, kids: a.kids, gen: a.gen, young: a.dependents, eggs: a.nest ? a.nest.n : 0, gravid: a.gravid > 0, kills: a.kills, withMom: !!a.momRef,
+        // (round fourteen: the male she mated with, while she carries his eggs, and his species; whether species keep to their own)
+        mate: a.gravid > 0 && a.mate ? { id: a.mate.id, form: formOf(a.mate) } : null, own: sim.T.ownSpecies > 0 },
+      target: t && t.alive ? { id: t.id, name: L[t.lin].name, kg: t.m, young: t.grow < 1, form: t.k === a.k ? formOf(t) : '' } : null, genes: Array.from(a.g), x: a.x, y: a.y, herd: a.herdN,
       // (round six: its life story, and the herd or pack it is in as last seen)
       story: a.story ? a.story.slice() : [], group: groupOf.get(a.id) || null, avoid: a.avoidC && a.why === 46 ? { x: a.avoidC.x, y: a.avoidC.y } : null,
       warnOf: a.warnOf && a.warnOf.alive && a.state === 9 ? { id: a.warnOf.id, k: a.warnOf.k } : null,
