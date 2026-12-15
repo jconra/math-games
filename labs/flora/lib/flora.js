@@ -15,14 +15,14 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL } from './cells.js?v=45';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=45';
-import { mipChain } from './mips.js?v=45';
-import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=45';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=45';
-import { onSupport } from './support.js?v=45';
-import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=45';
-import { fxShaders, fxNumbers, Visitors } from './fantasy.js?v=45';
+import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL } from './cells.js?v=46';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=46';
+import { mipChain } from './mips.js?v=46';
+import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=46';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=46';
+import { onSupport } from './support.js?v=46';
+import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=46';
+import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=46';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -54,6 +54,7 @@ void floraLook(vec4 v, float part, float bark) {
   if (kl > 0.0) { vec3 T = pow(lt, vec3(2.2)); vec3 a = floraRecol(vA, vB, T, kl); vB = floraRecol(vB, vB, T, kl); vA = a; }
   if (kf > 0.0 && petals > 0.5) { vec3 T = pow(ft, vec3(2.2)); vec3 a = floraRecol(vA, vB, T, kf); vB = floraRecol(vB, vB, T, kf); vA = a; }
   if (kf > 0.0 && petalsC > 0.5) vC = mix(vC, pow(ft, vec3(2.2)), kf);
+  if (abs(part - 5.0) < 0.5) { if (la > 0.0) vA = mix(vA, pow(lt, vec3(2.2)), la / 7.0); if (fa > 0.0) vB = mix(vB, pow(ft, vec3(2.2)), fa / 7.0); }          // (a cap's top, FLORA ANSWERS: its look's own two colours, the cap's and its flecks')
   if (d6 > 0.0 && green > 0.5) { float d = d6 / 63.0; vA = floraDust(vA, d); vB = floraDust(vB, d); vC = floraDust(vC, d); }
 }
 #endif`;
@@ -61,7 +62,10 @@ const LOOK_FLAG = 8388608;
 const toBytes = (c) => (Array.isArray(c) ? c : [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
 // a copy's three shade numbers (x shade, y green shift, z warmth) and its look { leaf, flower (colours), dust 0..1,
 // leafAmount, flowerAmount (0..1, else 1) } into V[o..o+2]
+// (FLORA ANSWERS, look.cap: { a, b }: a cap's own colour and its flecks' (a mushroom's cap, grow.js PART_CAP), carried in
+// the leaf and the flower colours, which a cap's corners read as its two)
 export function packLook(V, o, x, y, z, look) {
+  if (look && look.cap) look = { ...look, leaf: look.cap.a, flower: look.cap.b };
   const has = look && (look.leaf || look.flower || look.dust > 0);
   if (!has) { V[o] = x; V[o + 1] = y; V[o + 2] = z; return; }
   const q = (v, n) => Math.max(0, Math.min(n, Math.round((v + 0.5) * n))), cl = (v) => Math.max(0, Math.min(1, v));
@@ -74,6 +78,7 @@ export function packLook(V, o, x, y, z, look) {
 // the look a copy gets when its place() is given none: a recipe's `looks` ([{ share, leaf, flower, dust }]: the violet,
 // some purple, some yellow), picked by the copy's tint number; else none
 function lookFor(recipe, tint, look) {
+  if (typeof look === 'string') return (recipe.looks || []).find((l) => l.name === look);          // (a look asked for by its name, FLORA ANSWERS: place(i, x, y, z, turn, size, tint, 'violet'))
   if (look !== undefined || !recipe.looks || !recipe.looks.length) return look;
   const v = Math.sin((tint + 7.3) * 91.3) * 43758.5453; let u = v - Math.floor(v);
   const tot = recipe.looks.reduce((t, l) => t + (l.share ?? 1), 0); u *= tot;
@@ -116,6 +121,18 @@ void main() {
   vW = wp.xyz; vN = normalize(mat3(m) * normal); vUv = uv;
   vA = pow(aColA.rgb, vec3(2.2)); vB = pow(aColB.rgb, vec3(2.2)); vC = pow(aColC.rgb, vec3(2.2));
   vData = vec4(aColA.a, aColB.a, aColC.a, aWind.w);
+  #ifndef FLORA_FX
+    // TRUNK COLOUR IN PATCHES (FLORA ANSWERS): a wood with \`patch\` (grow.js) carries the far end of its colour range in its
+    // third colour and a flag in that colour's alpha (no other wood has one). Each copy takes its own place in the range,
+    // from where it stands (so a field, a stand and a lone plant alike, with nothing packed per copy); the fragment
+    // shader mixes it further by a slow noise over the bark. (vData.y, a leaf's outer, is no use to wood: it carries the flag.)
+    if (aWind.w > 0.9 && aColC.a > 0.5) {
+      vData.y = 2.0; vData.z = fract(sin(dot(base.xz, vec2(12.9898, 78.233)) + 4.1) * 43758.5453);
+      #ifdef FLORA_BAKE
+        vData.z = 0.5;          // (a stand-in card: the middle of the range, as most copies are near it)
+      #endif
+    }
+  #endif
   float pv = floor(aWind.x * 255.0 + 0.5), part = floor(pv / 32.0); vH.y = (pv - part * 32.0) / 31.0;          // (which part this corner is, and how much it glows: grow.js)
   #ifdef USE_INSTANCING
     if (aVary.x > 8000000.0) floraLook(aVary, part, step(0.9, aWind.w));          // (this copy's own leaf tint, flower tint and dustiness)
@@ -142,9 +159,17 @@ uniform vec3 uTint; uniform float uFlat; uniform float uGlow;
 varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying vec2 vH;
 #include <common>
 #include <fog_pars_fragment>
+#ifndef FLORA_FX
+// a smooth value noise that repeats once round a strip (cells: how many across it), for TRUNK COLOUR IN PATCHES
+float floraPatchH(vec2 c, float n) { c.x = mod(c.x, n); return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+float floraPatch(vec2 q, float n) {
+  vec2 p = vec2(q.x * n, q.y * n), i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(floraPatchH(i, n), floraPatchH(i + vec2(1.0, 0.0), n), f.x), mix(floraPatchH(i + vec2(0.0, 1.0), n), floraPatchH(i + vec2(1.0, 1.0), n), f.x), f.y);
+}
+#endif
 void main() {
   float bark = step(0.75, vData.w), fade = uMore.y * (1.0 - step(0.25, vData.w));
-  vec4 t;
+  vec4 t; vec3 wB = vB;
   #if FLORA_BARK_DEPTH > 0
     float bShade = 1.0, bSun = 1.0; vec3 bSlope = vec3(0.0);
   #endif
@@ -200,6 +225,14 @@ void main() {
         bShade *= 1.0 + 0.18 * min(dot(bSlope, bSlope), 1.5);
       #endif
     #endif
+    #ifndef FLORA_FX
+      if (vData.y > 1.5) {          // TRUNK COLOUR IN PATCHES (FLORA ANSWERS): the light colour drawn toward the range's far end by this copy's own share and a slow noise in patches a hand to a forearm across (two sizes), so a trunk changes colour gradually, not plate by plate
+        vec2 pq = vec2(q.x, q.y * 8.0 + vData.z * 37.0);          // (round the stem a strip is about as wide as it is an eighth tall: square patches)
+        float pn = 0.62 * floraPatch(pq, 2.0) + 0.38 * floraPatch(pq + vec2(0.37, 5.3), 4.0);
+        wB = mix(vB, vC, clamp(vData.z + (pn - 0.5) * 1.5, 0.0, 1.0));
+        t.g = mix(t.g, 0.83, 0.55 * smoothstep(0.5, 0.7, t.g));          // (each plate's own colour mostly given up to the patches; its cracks kept)
+      }
+    #endif
     t.a = 1.0; t.b = 0.0;
   } else {
     #ifdef FLORA_PAGE2
@@ -247,7 +280,7 @@ void main() {
   vec4 vary = vVary * uLessons.w;
   vec3 leafCol = mix(vA, vB, clamp(t.g + vary.y, 0.0, 1.0)) * (t.r * 1.55 + 0.14);
   leafCol = mix(leafCol, vC * (t.r * 1.4 + 0.2), smoothstep(0.3, 0.7, t.b));
-  vec3 barkCol = mix(vA, vB, t.g) * (t.r * 1.25 + 0.22);
+  vec3 barkCol = mix(vA, wB, t.g) * (t.r * 1.25 + 0.22);
   #if FLORA_BARK_DEPTH > 0
     barkCol *= bShade;
   #endif
@@ -476,6 +509,8 @@ export class Flora {
     return g;
   }
   plant(id, opts = {}) {
+    const r0 = this.recipeOf(id), lk = typeof opts.look === 'string' ? (r0.looks || []).find((l) => l.name === opts.look) : opts.look;          // (FLORA ANSWERS: a lone plant in one of its looks, a mushroom's cap colour, its colours grown in)
+    if (lk && lk.cap) id = { ...r0, leaf: { ...r0.leaf, a: lk.cap.a, b: lk.cap.b } };
     const g = this.geometry(id, opts), mesh = new THREE.Mesh(g, this.materialOf(g));
     mesh.userData.plant = g.userData.plant; mesh.frustumCulled = true;
     if (opts.shadow !== false && this.recipeOf(id).shadow !== false) { const s = this.shadowOf(g); if (s) mesh.add(s); }          // (and a lone one too: a duckweed patch's shadow card darkened it from above, FLORA JUNGLE FIX)
@@ -519,27 +554,33 @@ export class Flora {
   shadowOf(geometry, count = 0) {
     const tex = new THREE.DataTexture(new Uint8Array(SH * SH * 4), SH, SH, THREE.RGBAFormat); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     const plane = new THREE.PlaneGeometry(1, 1); plane.rotateX(-Math.PI / 2);
-    const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, ...this.shadowUniforms, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) }, vertexShader: SHADOW_VERT, fragmentShader: SHADOW_FRAG, transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const fxr = geometry.userData.fx ? geometry.userData.fx.recipe : null, shy = !!(fxr && fxr.fx.visit && fxr.fx.visit.how === 'shy');          // (FLORA ANSWERS: a shy plant's shadow winds down with it)
+    const tex2 = shy ? new THREE.DataTexture(new Uint8Array(SH * SH * 4), SH, SH, THREE.RGBAFormat) : null; if (tex2) { tex2.minFilter = tex2.magFilter = THREE.LinearFilter; tex2.wrapS = tex2.wrapT = THREE.ClampToEdgeWrapping; }
+    const shyU = shy ? (() => { const N = fxNumbers(fxr); return { uMap2: { value: tex2 }, uShutD: { value: new THREE.Vector2(1, 0) }, uShutK: { value: new THREE.Vector2(1, 1) }, uFxB: { value: new THREE.Vector4(...N.B) }, uFxE: { value: new THREE.Vector4(...N.E) }, uTime: this.uniforms.uTime, ...this.fxUniforms }; })() : {};
+    const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, ...this.shadowUniforms, ...shyU, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) }, vertexShader: shy ? SHY_SHADOW.vertex : SHADOW_VERT, fragmentShader: shy ? SHY_SHADOW.fragment : SHADOW_FRAG, transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     mat.uniforms.uDark = this.shadowUniforms.uDark; mat.uniforms.uTint = this.shadowUniforms.uTint;
     const mesh = count ? new THREE.InstancedMesh(plane, mat, count) : new THREE.Mesh(plane, mat);
-    mesh.renderOrder = -1; mesh.userData.flora = { geometry, tex, plane, isShadow: true };
+    mesh.renderOrder = -1; mesh.userData.flora = { geometry, tex, plane, isShadow: true, ...(shy ? { shy: true, tex2 } : {}) };
     this._shadows.add(mesh); this._bakeShadow(mesh);
     mesh.addEventListener('removed', () => {});
     return mesh;
   }
-  _bakeShadow(mesh) {
-    const { geometry, tex, plane } = mesh.userData.flora, L = this.uniforms.uSunDir.value, ly = Math.max(0.2, L.y), sx = -L.x / ly, sz = -L.z / ly;
-    const fxg = geometry.userData.fx, skip = fxg ? fxg.noShadow : null, pos = geometry.attributes.position.array, idx = geometry.index.array, kind = fxg ? fxg.windBytes : geometry.attributes.aWind.array, uvs = geometry.attributes.uv.array, A = new Float32Array(SH * SH);
+  // (shut: FLORA ANSWERS, a shy plant's second picture, of it wound down: { pos (its corners so), tex, bounds (the card's
+  // own), inv (a point on the ground as it is shut, back to where it lies on the open card) })
+  _bakeShadow(mesh, shut) {
+    const { geometry, plane } = mesh.userData.flora, tex = shut ? shut.tex : mesh.userData.flora.tex, L = this.uniforms.uSunDir.value, ly = Math.max(0.2, L.y), sx = -L.x / ly, sz = -L.z / ly;
+    const fxg = geometry.userData.fx, skip = fxg ? fxg.noShadow : null, pos = shut ? shut.pos : geometry.attributes.position.array, idx = geometry.index.array, kind = fxg ? fxg.windBytes : geometry.attributes.aWind.array, uvs = geometry.attributes.uv.array, A = new Float32Array(SH * SH);
     const lv = this.atlasChain[Math.min(1, this.atlasChain.length - 1)], la = lv.data, lw = lv.width, lh = lv.height;      // (a small copy of the atlas: is this spot of the card leaf or sky?)
     const lv2 = this.atlasChain2 && this.atlasChain2[Math.min(1, this.atlasChain2.length - 1)];          // (and of its second page)
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    if (shut) [x0, z0, x1, z1] = shut.bounds; else {
     for (let i = 0; i < pos.length; i += 3) { if (skip && skip[i / 3]) continue; const y = Math.max(0, pos[i + 1]), x = pos[i] + sx * y, z = pos[i + 2] + sz * y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-    const pad = Math.max(x1 - x0, z1 - z0) * 0.1 + 0.05; x0 -= pad; z0 -= pad; x1 += pad; z1 += pad;
+    const pad = Math.max(x1 - x0, z1 - z0) * 0.1 + 0.05; x0 -= pad; z0 -= pad; x1 += pad; z1 += pad; }
     const w = x1 - x0, h = z1 - z0, px = Math.max(w, h) / SH, cell = px * px;
     for (let t = 0; t < idx.length; t += 3) {
       const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3, P = [];
       if (skip && (skip[idx[t]] || skip[idx[t + 1]] || skip[idx[t + 2]])) continue;          // (a hovering part's shadow is its own, and moves with it: FLORA FANTASY 1)
-      for (const o of [a, b, c]) { const y = Math.max(0, pos[o + 1]); P.push((pos[o] + sx * y - x0) / w * SH, (pos[o + 2] + sz * y - z0) / h * SH); }
+      for (const o of [a, b, c]) { const y = Math.max(0, pos[o + 1]); if (shut) { const g = shut.inv(pos[o] + sx * y, pos[o + 2] + sz * y); P.push((g[0] - x0) / w * SH, (g[1] - z0) / h * SH); } else P.push((pos[o] + sx * y - x0) / w * SH, (pos[o + 2] + sz * y - z0) / h * SH); }
       const area = Math.abs((P[2] - P[0]) * (P[5] - P[1]) - (P[4] - P[0]) * (P[3] - P[1])) * 0.5, wood = kind[idx[t] * 4 + 3] > 200;
       const ia = idx[t] * 2, ib = idx[t + 1] * 2, ic = idx[t + 2] * 2;
       const edge = Math.max(Math.hypot(P[2] - P[0], P[3] - P[1]), Math.hypot(P[4] - P[0], P[5] - P[1]), Math.hypot(P[4] - P[2], P[5] - P[3])), n = Math.min(56, Math.max(1, Math.ceil(edge / 0.85)));          // (a sample to every pixel of the shadow picture, so a tuft's shadow is blade-shaped streaks, not blobs)
@@ -561,6 +602,7 @@ export class Flora {
     const d = tex.image.data;
     for (let i = 0; i < SH * SH; i++) { const v = Math.round(255 * (1 - Math.exp(-A[i] * 1.6))); d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
     tex.needsUpdate = true;
+    if (shut) return;
     const p = plane.attributes.position, uv = plane.attributes.uv, C = [[x0, z0, 0, 0], [x1, z0, 1, 0], [x0, z1, 0, 1], [x1, z1, 1, 1]];
     // (lifted a little off the ground so it never fights it; a plant under a hand high, a mushroom's, is lifted less, as
     // a stalk's foot seen through the lifted shadow showed as a dark band round it: FLORA GROUND)
@@ -569,11 +611,26 @@ export class Flora {
     for (let i = 0; i < 4; i++) { p.setXYZ(i, C[i][0], lift, C[i][1]); uv.setXY(i, C[i][2], C[i][3]); }
     p.needsUpdate = true; uv.needsUpdate = true; plane.computeBoundingSphere(); plane.computeBoundingBox();
     void cell;
+    if (mesh.userData.flora.shy) this._bakeShut(mesh, [x0, z0, x1, z1], sx, sz);
+  }
+  // A SHY PLANT'S SHADOW (FLORA ANSWERS: "the shadow needs to also shrink back when the plant shrinks"): its second
+  // picture, of the plant wound down (shutPose, as the shader winds it), laid on the same card; the card then shrinks
+  // toward the plant's foot as the plant does, along the sun's way by as much as the plant's shadow gets shorter and
+  // across it by as much as it gets narrower, and the two pictures cross over as it ends, all in the shadow's own shader
+  // from the same visitors the plant answers (lib/fantasy.js SHY_SHADOW)
+  _bakeShut(mesh, bounds, sx, sz) {
+    const F = mesh.userData.flora, g = F.geometry, fxg = g.userData.fx, pos = g.attributes.position.array, ps = shutPose(pos, fxg.codes, fxg.recipe);
+    const dl = Math.hypot(sx, sz), d = dl > 1e-4 ? [sx / dl, sz / dl] : [1, 0], nn = [-d[1], d[0]];
+    const reach = (P) => { let a = 0, c = 0; for (let i = 0; i < P.length; i += 3) { if (fxg.noShadow[i / 3]) continue; const y = Math.max(0, P[i + 1]), x = P[i] + sx * y, z = P[i + 2] + sz * y; a = Math.max(a, x * d[0] + z * d[1]); c = Math.max(c, Math.abs(x * nn[0] + z * nn[1])); } return [a, c]; };
+    const o = reach(pos), w = reach(ps), ka = Math.min(1, Math.max(0.08, w[0] / Math.max(o[0], 1e-3))), kc = Math.min(1, Math.max(0.08, w[1] / Math.max(o[1], 1e-3)));
+    const inv = (x, z) => { const a = (x * d[0] + z * d[1]) / ka, c = (x * nn[0] + z * nn[1]) / kc; return [d[0] * a + nn[0] * c, d[1] * a + nn[1] * c]; };
+    this._bakeShadow(mesh, { pos: ps, tex: F.tex2, bounds, inv });
+    const U = mesh.material.uniforms; U.uShutD.value.set(d[0], d[1]); U.uShutK.value.set(ka, kc);
   }
   // free a plant made by plant() or field()
   dispose(mesh) {
     const kids = [...mesh.children, mesh.userData.shadow, ...(mesh.userData.shadow ? mesh.userData.shadow.children : [])].filter(Boolean);
-    for (const k of kids) if (k.userData.flora && k.userData.flora.isShadow) { this._shadows.delete(k); k.userData.flora.tex.dispose(); k.geometry.dispose(); k.material.dispose(); }
+    for (const k of kids) if (k.userData.flora && k.userData.flora.isShadow) { this._shadows.delete(k); k.userData.flora.tex.dispose(); if (k.userData.flora.tex2) k.userData.flora.tex2.dispose(); k.geometry.dispose(); k.material.dispose(); }
     else if (k.isInstancedMesh && k.userData.plant) { this.dispose(k); k.dispose(); }          // (the copies out of flower, of a field with a bloom share)
     mesh.geometry.dispose();
   }
@@ -636,8 +693,8 @@ export class Flora {
     if (!this._fxGLSL) this._fxGLSL = fxShaders(VERT, FRAG);
     const N = fxNumbers(recipe), V4 = (a) => ({ value: new THREE.Vector4(...a) });
     const two = fxTwo(recipe) ? { FX_TWO: 1 } : {}, tuck = recipe.fx && recipe.fx.visit && recipe.fx.visit.how === 'tuck' ? { FX_TUCK: 1 } : {};          // (FLORA FANTASY 2: their lines only in the materials of the recipes that ask)
-    const m = new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...this.fxUniforms, uFxA: V4(N.A), uFxB: V4(N.B), uFxC: V4(N.C), uFxD: V4(N.D), uFxE: V4(N.E), uFxG: V4(N.G), uFxH: V4(N.H), ...(two.FX_TWO ? { uFxK: V4(N.K), uFxL: V4(N.L) } : {}) }, ...this._fxGLSL, side: THREE.DoubleSide, fog: !bake,
-      defines: bake ? { FLORA_COVERAGE: 1, FLORA_BAKE: bake, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...two, ...tuck, FLORA_BARK_DEPTH: Math.min(1, this.barkDepth) } : { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...two, ...tuck, FLORA_BARK_DEPTH: this.barkDepth } });
+    const m = new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...this.fxUniforms, uFxA: V4(N.A), uFxB: V4(N.B), uFxC: V4(N.C), uFxD: V4(N.D), uFxE: V4(N.E), uFxG: V4(N.G), uFxH: V4(N.H), uFxM: V4(N.M), uFxM2: V4(N.M2), ...(two.FX_TWO ? { uFxK: V4(N.K), uFxL: V4(N.L) } : {}) }, ...this._fxGLSL, side: THREE.DoubleSide, fog: !bake,
+      defines: bake ? { FLORA_FX: 1, FLORA_COVERAGE: 1, FLORA_BAKE: bake, ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...two, ...tuck, FLORA_BARK_DEPTH: Math.min(1, this.barkDepth) } : { FLORA_FX: 1, ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...two, ...tuck, FLORA_BARK_DEPTH: this.barkDepth } });
     m.alphaToCoverage = bake ? true : !!this.coverage; m.extensions = { derivatives: true };
     this._fxMats.set(key, m); return m;
   }

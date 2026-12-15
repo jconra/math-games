@@ -25,7 +25,7 @@
 //      polyp into its branch), each at its own distance and coming out again at its own pace
 // Hollow vessels and caps with an underside are shapes (lib/grow.js 'vessels', a dome's `underside`): they need nothing
 // here but the glass of a vessel's liquid.
-import { FX } from './grow.js?v=45';
+import { FX } from './grow.js?v=46';
 
 export const VIS_MAX = 4, VIS_TRAIL = 6, VIS_STRIDE = 3 + VIS_TRAIL;          // (each visitor: now, a quick and a slow follower, and the path it walked)
 export const VIS_STEP = 1.5;          // (seconds between the points kept of a visitor's path: six cover the nine seconds a shy plant takes to come back)
@@ -35,7 +35,8 @@ export const VIS_LAG = [0.25, 1.0];          // (the quick and the slow follower
 export const FX_DEFAULTS = {
   pulse: { beat: 6, depth: 0.5 },          // seconds from one swell to the next; how far it fades between (0 steady)
   visit: { near: 2.5, strength: 0.6, recover: 6, hold: 1, squash: 0.86, twist: 7, pull: 0.45, look: 1.4 },          // near: metres; strength: a reach's lean; recover: seconds to come back after the visitor has gone; hold: before it starts; squash, twist (radians at the top), pull: how a shy plant winds down; look: the farthest a head turns (radians)
-  float: { bob: 0.05, drift: 0.04, wind: 0.5, beat: 4, shadow: 0.45, shadowSize: 1.6 },          // bob, drift: metres; wind: how far it drifts in the wind's lean; beat: seconds a bob
+  float: { bob: 0.05, drift: 0.04, wind: 0.5, beat: 4, shadow: 0.45, shadowSize: 1.6 },
+  away: { every: 30, chance: 0.1, wind: 1.25, go: 9, grow: 8, far: 5, rise: 2.6 },          // (FLORA ANSWERS, fx.float.away: now and then a free part lets go: every: seconds in each of its turns; chance: that it goes in one, in still air; wind: how much likelier per unit of wind; go: seconds it takes to drift out of sight; grow: seconds a new one takes to swell; far, rise: metres it drifts down the wind and up)          // bob, drift: metres; wind: how far it drifts in the wind's lean; beat: seconds a bob
   writhe: { amount: 0, beat: 8 },          // how far the stems sway of their own in still air (times their own sway in a breeze), seconds a sway
   close: { angle: 1.25, hinge: 0.03 },          // how far the petals fold up at night (radians), where they hinge (metres from the head's middle)
   glassLook: { sharp: 90, flash: 5, twinkle: 3, clear: 1, skin: 1, ripple: 1 },          // (FLORA FANTASY 2) sharp: how tight a facet's flash is; flash: how bright; twinkle: the glint now and then; clear: how much shows through; skin: the sun through a thin skin; ripple: a liquid's
@@ -54,6 +55,8 @@ export function fxNumbers(recipe) {
     H: [...(fx.glowLines || [0, 0]), fx.day ?? 1, 0],          // (day: the share of its night glow it keeps by day, with flora.setNight; 1: the library's own rule, setGlow alone)          // (glowLines: [from, to]: only the palest of its picture glows, its veins and ribs; else the library's own rule)
     K: (() => { const L = { ...FX_DEFAULTS.glassLook, ...fx.glassLook }; return [L.sharp, L.flash, L.twinkle, L.clear]; })(),
     L: (() => { const L = { ...FX_DEFAULTS.glassLook, ...fx.glassLook }; return [L.skin, L.ripple, 0, 0]; })(),
+    M: (() => { const A = fx.float && fx.float.away ? { ...FX_DEFAULTS.away, ...fx.float.away } : null; return A ? [A.every, A.chance, A.wind, 1] : [30, 0, 0, 0]; })(),
+    M2: (() => { const A = { ...FX_DEFAULTS.away, ...((fx.float && fx.float.away) || {}) }; return [A.go, A.grow, A.far, A.rise]; })(),
     G: fx.glowColour ? [...[1, 3, 5].map((i) => Math.pow(parseInt(fx.glowColour.slice(i, i + 2), 16) / 255, 2.2)), fx.glowMix ?? 0.85] : [0, 0, 0, 0],          // (glowColour: the colour it glows, whatever its own colours by day; glowMix how far)
   };
 }
@@ -61,13 +64,23 @@ export function fxNumbers(recipe) {
 const VERT_HEAD = /* glsl */`
 #define FLORA_VIS ${VIS_MAX}
 uniform vec4 uVis[${VIS_MAX * VIS_STRIDE}]; uniform float uVisN; uniform float uNight; uniform vec3 uSunDir;
-uniform vec4 uFxA; uniform vec4 uFxB; uniform vec4 uFxH; uniform vec4 uFxC; uniform vec4 uFxD; uniform vec4 uFxE;
+uniform vec4 uFxA; uniform vec4 uFxB; uniform vec4 uFxH; uniform vec4 uFxC; uniform vec4 uFxD; uniform vec4 uFxE; uniform vec4 uFxM; uniform vec4 uFxM2;
 varying vec4 vFx;
 #ifdef FX_TWO
   varying vec4 vFx2;
 #endif
 float fxBit(float c, float b) { return mod(floor(c / b), 2.0); }
 float fxHash(vec2 p, float k) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + k * 37.719) * 43758.5453); }
+// LETTING GO (FLORA ANSWERS): a free part's own turns (uFxM.x seconds each, its own offset); in a turn it may go (uFxM.y,
+// more in the wind by uFxM.z); if it goes: x 1 while it drifts off, y how far through that (0..1), z the new one's growth
+// (0..1, 1 once grown)
+vec4 fxAway(float t, float ph, float h1, float h2, float wind) {
+  float tt = t / uFxM.x + fract(ph * 3.7 + h1 * 1.3), id = floor(tt), st = (tt - id) * uFxM.x, t0 = 1.0 + 3.0 * fxHash(vec2(id, ph * 31.0), 9.0 + h2);
+  float go = step(fxHash(vec2(id, ph * 31.0), 5.0 + h2 * 7.0), uFxM.y * (1.0 + uFxM.z * wind)), u = (st - t0) / uFxM2.x;
+  if (go < 0.5 || u < 0.0) return vec4(0.0, 0.0, 1.0, 0.0);
+  if (u <= 1.0) return vec4(1.0, u, 0.0, 0.0);
+  return vec4(0.0, 1.0, clamp((st - t0 - uFxM2.x) / uFxM2.y, 0.0, 1.0), 0.0);
+}
 vec3 fxRot(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c); }
 // the nearest visitor as this copy sees it: somewhere between the quick and the slow follower (its own delay)
 vec4 fxTarget(vec3 base, float lag) {
@@ -146,11 +159,21 @@ const VERT_MOVE = /* glsl */`
     float fr = fxBit(fxC, ${FX.free}.0), ph = (fxPh + fxH1) * 6.2832, r = uFxC.w * (0.85 + 0.3 * fract(fxPh * 7.0 + fxH2));
     vec3 wf = floraWind(base.xz), off = vec3(sin(uTime * r * 0.37 + ph * 1.3), 0.0, cos(uTime * r * 0.29 + ph * 0.7)) * uFxC.y * (1.0 + 1.5 * fr);
     off.y = sin(uTime * r + ph) * uFxC.x * (1.0 + 0.5 * fr); off.xz += wf.xy * uFxC.z * (1.0 + fr); off *= sc;
+    float fxKs = 1.0;          // (how big the part is now: 1 as grown)
+    if (fr > 0.5 && uFxM.w > 0.0) {          // LETTING GO (FLORA ANSWERS): now and then a free part drifts off down the wind, rising and fading out of sight, and a new one swells in its place; each part on its own turns, likelier in a strong wind (awayAt in JS)
+      vec4 aw = fxAway(uTime, fxPh, fxH1, fxH2, uWind.z);
+      if (aw.x > 0.5) { float u = aw.y, ue = u * u * (3.0 - 2.0 * u) * 0.35 + u * u * 0.65, sw = smoothstep(0.0, 0.5, uWind.z);
+        vec2 rd = vec2(cos(fxH2 * 6.2832 + fxPh * 19.0), sin(fxH2 * 6.2832 + fxPh * 19.0)), wd = normalize(mix(rd, uWind.xy + 1e-4, sw));
+        off += vec3(wd.x * uFxM2.z * (0.45 + 0.55 * min(uWind.z, 2.0)) * ue + sin(u * 9.0 + fxH1 * 6.0) * 0.12 * u, uFxM2.w * ue + 0.08 * sin(u * 7.0 + fxH2 * 5.0) * u, wd.y * uFxM2.z * (0.45 + 0.55 * min(uWind.z, 2.0)) * ue + cos(u * 8.0 + fxH2 * 6.0) * 0.12 * u) * sc;
+        fxKs = 1.0 - smoothstep(0.55, 1.0, u); vFx.z = smoothstep(0.45, 0.95, u); }
+      else if (aw.z < 1.0) fxKs = max(0.04, aw.z * aw.z * (3.0 - 2.0 * aw.z));
+      if (fxKs < 1.0 && fxBit(fxC, ${FX.disc}.0) < 0.5) { vec3 cw0 = (m * vec4(aCard, 1.0)).xyz; wp.xyz = cw0 + (wp.xyz - cw0) * fxKs; }
+    }
     if (fxBit(fxC, ${FX.disc}.0) > 0.5) {          // its shadow: laid under the part as it is now, a little toward where the sun throws it (straight down it reads as the part's own)
       vec3 g = (m * vec4(aCard, 1.0)).xyz + off * fxHw, L = normalize(mix(uSunDir, vec3(0.0, 1.0, 0.0), 0.65)); float ly = max(L.y, 0.5), hh = max(g.y - base.y, 0.0);
       vec3 mid = (m * vec4(aCard.x, fxPos.y, aCard.z, 1.0)).xyz;
-      wp.xyz = vec3(g.x - L.x / ly * hh, mid.y, g.z - L.z / ly * hh) + (wp.xyz - mid); fxMove = vec3(0.0);
-      vFx.x = mod(fxPv, 32.0) / 31.0 / (1.0 + hh / max(0.35 * uFxD.w * sc, 0.05)); vFx.zw = sign(fxPos.xz - aCard.xz);          // (its corners: -1 or 1 across, so the middle of the card is 0)
+      wp.xyz = vec3(g.x - L.x / ly * hh, mid.y, g.z - L.z / ly * hh) + (wp.xyz - mid) * fxKs; fxMove = vec3(0.0);
+      vFx.x = mod(fxPv, 32.0) / 31.0 / (1.0 + hh / max(0.35 * uFxD.w * sc, 0.05)) * max(fxKs, 0.001); vFx.zw = sign(fxPos.xz - aCard.xz);          // (its corners: -1 or 1 across, so the middle of the card is 0)
     } else wp.xyz += off * fxHw;
   }
   wp.xyz += fxMove;`;
@@ -204,11 +227,63 @@ export function fxShaders(VERT, FRAG) {
     #include <fog_fragment>
     return;
   }
+  if (vFx.z > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vFx.z) discard;          // (FLORA ANSWERS: a part drifting away fades out of sight)
   float bark`, 'main');
   f = once(f, '  vec3 V = normalize(cameraPosition - vW);\n', '  vec3 V = normalize(cameraPosition - vW);\n  if (vFx.y > 0.5) { float up = step(0.0, dot(vN, V)), dot3 = smoothstep(0.3, 0.7, t.b) * up; t.r = mix(t.r, 1.0, dot3); t.g = mix(t.g, 0.4, dot3); t.b *= 1.0 - up; }          // (spots in the third colour seen only from underneath: a fern\'s spore dots)\n', 'the view');
   f = once(f, 'if (vH.y > 0.0) col += mix(mix(vA, vB, clamp(t.g, 0.0, 1.0)), vC, smoothstep(0.3, 0.7, t.b)) * (0.35 + 0.65 * smoothstep(0.35, 0.7, t.r)) * vH.y * uGlow * 2.5 * (1.0 - bark);',
     'if (vH.y > 0.0) col += mix(mix(mix(vA, vB, clamp(t.g, 0.0, 1.0)), vC, smoothstep(0.3, 0.7, t.b) * (1.0 - bark)), uFxG.rgb, uFxG.w) * (uFxH.y > 0.0 && bark < 0.5 ? smoothstep(uFxH.x, uFxH.y, t.r) : 0.35 + 0.65 * smoothstep(0.35, 0.7, t.r)) * vH.y * uGlow * 2.5 * mix(1.0, 0.55 + 0.45 * facing, bark);          // (any part glows, wood and solid shapes too: lit from inside, brightest where it faces you)', 'the glow');
   return { vertexShader: v, fragmentShader: f };
+}
+
+// A SHY PLANT'S SHADOW (FLORA ANSWERS: the game's maker, "It looks like the shadow needs to also shrink back when the
+// plant shrinks"): the library's soft shadow card (flora.js shadowOf) for a plant that winds down. It carries two pictures,
+// the plant open and the plant wound down (shutPose below, baked on the same card: flora.js _bakeShut); from the same
+// visitors and the same sums as the plant's own (fxShut), the card shrinks toward the plant's foot, along the sun's way by
+// as much as the plant's shadow gets shorter and across it as it gets narrower (uShutK at the full wind-down; uShutD the
+// sun's way on the ground), and the open picture gives way to the wound-down one as it ends. A copy's own distance and
+// pace come from where it stands, as its plant's do (the middle of its parts' spread).
+const SHUT_SRC = VERT_HEAD.slice(VERT_HEAD.indexOf('// how shut a shy copy is'));
+export const SHY_SHADOW = {
+  vertex: /* glsl */`
+#define FLORA_VIS ${VIS_MAX}
+uniform vec4 uVis[${VIS_MAX * VIS_STRIDE}]; uniform float uVisN; uniform float uTime; uniform vec4 uFxB; uniform vec4 uFxE; uniform vec2 uShutD; uniform vec2 uShutK;
+varying vec2 vUv; varying float vSh;
+#include <fog_pars_vertex>
+float fxHash(vec2 p, float k) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + k * 37.719) * 43758.5453); }
+${SHUT_SRC}
+void main() {
+  vUv = uv;
+  mat4 m = modelMatrix;
+  #ifdef USE_INSTANCING
+    m = modelMatrix * instanceMatrix;
+  #endif
+  vec3 base = m[3].xyz, p = position; float sh = 0.0;
+  if (uVisN > 0.0) { sh = fxShut(base, uFxB.x * (0.85 + 0.3 * fxHash(base.xz, 1.0)), uFxB.w * (0.7 + 0.6 * fxHash(base.xz, 2.0)), uFxE.w); sh = sh * sh * (3.0 - 2.0 * sh); }
+  vec2 nn = vec2(-uShutD.y, uShutD.x); float a = dot(p.xz, uShutD), c = dot(p.xz, nn);
+  p.xz = uShutD * a * mix(1.0, uShutK.x, sh) + nn * c * mix(1.0, uShutK.y, sh); vSh = sh;
+  vec4 mvPosition = viewMatrix * m * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`,
+  fragment: /* glsl */`
+uniform sampler2D uMap; uniform sampler2D uMap2; uniform float uDark; uniform vec3 uTint; varying vec2 vUv; varying float vSh;
+#include <fog_pars_fragment>
+void main() {
+  float d = mix(texture2D(uMap, vUv).r, texture2D(uMap2, vUv).r, smoothstep(0.35, 1.0, vSh)) * uDark;
+  gl_FragColor = vec4(uTint, d);
+  #include <fog_fragment>
+}`,
+};
+// a shy plant wound all the way down (its corners in its own frame, as the shader winds a corner that notices a visitor
+// with nobody but the visitor moving it): for its shadow's second picture
+export function shutPose(pos, codes, recipe) {
+  const V = { ...FX_DEFAULTS.visit, ...recipe.fx.visit }, H = recipe.height || 1, out = new Float32Array(pos);
+  for (let i = 0; i < pos.length / 3; i++) {
+    if (!(codes[i] & FX.visit)) continue;
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], f = Math.max(0, Math.min(1.5, y / H)), a = V.twist * f, c = Math.cos(a), s = Math.sin(a), k = 1 - V.pull * Math.min(f, 1);
+    out[i * 3] = (x * c - z * s) * k; out[i * 3 + 1] = y * (1 - V.squash); out[i * 3 + 2] = (x * s + z * c) * k;
+  }
+  return out;
 }
 
 // THE VISITORS: the points the game hands the library each frame, each followed by a quick and a slow follower (a copy's
@@ -256,7 +331,20 @@ export function mouthsOf(plant, x = 0, y = 0, z = 0, turn = 0, size = 1) {
   return (plant && plant.mouths ? plant.mouths : []).map((m) => { const q = rot(m.p); return { p: [x + q[0] * size, y + q[1] * size, z + q[2] * size], up: rot(m.up), r: m.r * size, depth: m.depth * size, liquid: m.liquid == null ? null : y + m.liquid * size }; });
 }
 
-// THE SAME SUMS ON THE MAIN THREAD, for the tests and for a game that wants to know (is this plant shut now?)
+// THE SAME SUMS ON THE MAIN THREAD, for the tests and for a game that wants to know (is this plant shut now? is that
+// globe drifting off?)
+const hashG = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+// LETTING GO (fxAway in the shader): a free part with its phase ph (0..1, its stem's), at a copy whose two hashes are h1, h2,
+// in a wind of strength \`wind\`, at \`time\`: { going (drifting off now), u (how far through), grow (the new one, 0..1) }
+export function awayAt(recipe, time, ph, h1, h2, wind = 0) {
+  const N = fxNumbers(recipe), [every, chance, wk, on] = N.M, [go, grow] = N.M2;
+  if (!on) return { going: false, u: 0, grow: 1 };
+  const tt = time / every + ((ph * 3.7 + h1 * 1.3) % 1), id = Math.floor(tt), st = (tt - id) * every, t0 = 1 + 3 * hashG(id, ph * 31, 9 + h2);
+  const leaves = hashG(id, ph * 31, 5 + h2 * 7) <= chance * (1 + wk * wind), u = (st - t0) / go;
+  if (!leaves || u < 0) return { going: false, u: 0, grow: 1 };
+  if (u <= 1) return { going: true, u, grow: 0 };
+  return { going: false, u: 1, grow: Math.min(1, (st - t0 - go) / grow) };
+}
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function shutAt(vis, base, time, { near = 2.5, recover = 6, hold = 1 } = {}) {
   let c = 0;

@@ -18,11 +18,11 @@
 // The limb, the leaf clump, the cupped card, the roof-shaped spray, the crown normal and the crown shade follow The Golden
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
-import { hash, stream } from './rng.js?v=45';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=45';
-import { skyField } from './light.js?v=45';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=45';
-import { nearest as supNearest, onto as supOnto } from './support.js?v=45';
+import { hash, stream } from './rng.js?v=46';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=46';
+import { skyField } from './light.js?v=46';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=46';
+import { nearest as supNearest, onto as supOnto } from './support.js?v=46';
 
 // ---- small vector helpers on [x, y, z] ----
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -98,6 +98,8 @@ export const BLOSSOM_GROW = { leaf: 3.6, bloom: 4.2 };          // (a tree in bl
 //   fx.close:  { angle, hinge }: a flower's petals fold up over its middle at night (flora.setNight)
 // Each corner carries a code of what it does, packed above its part-and-glow byte (flora.js reads it; a plant with no
 // `fx` has no code and is drawn by the library's own shader, unchanged).
+// (FLORA ANSWERS: a fifth part beside flower.js PART's, a cap's top, which a copy's look colours: look.cap, flora.js)
+export const PART_CAP = 5;
 export const FX = { pulse: 1, phase: 2, hover: 64, free: 1024, look: 2048, close: 4096, disc: 8192, visit: 16384, under: 32768 };
 // FLORA FANTASY 2: a second code a corner, for what the first had no room for (flora.js packs it beside a leaf's flutter):
 //   fx.glass: [{ on, what }]: the part is GLASSY: its flat facets each flash as the sun or the viewer moves, a little of
@@ -721,6 +723,36 @@ function seedLeaves(recipe, seed, g, ax, F) {
     F.leaves.push({ p: mad(at, out, r0), dir: norm(add(mul(out, Math.cos(el)), mul(d, Math.sin(el)))), w: size * (recipe.seedLeafW ?? 0.62), l: size, cell: 'sprouts',          /* (seedLeafW: narrow grassy seed leaves, a carrot's: FLORA CROPS) */ sub: [col / SPROUT_SHAPES.length, 0, (col + 1) / SPROUT_SHAPES.length, 1], droop: 0.15, order: 0.01 * i, phase: R(), col: [R.range(-1, 1), R.range(-1, 1)], leaf: recipe.leaf, twist: 0, ax: A || null, t, sprout: true });
   }
 }
+// THE PITCHERS' VINE (FLORA ANSWERS; the game's maker: "It could probably use some more green leaves though, rather than
+// just the one on the ground. Like maybe some vine that connects them with small leaves along the vine."): a 'vessels'
+// rule's `vine: { tag, r, a, b, rise }` lays stems from the rosette's heart along the ground to the foot of every pitcher,
+// and from each pitcher's foot to the next one's round the ring, arching up between them on the outside of the ring;
+// leaves along them come from a leaves rule on its tag after the vessels rule. Every stem ends in a pitcher's foot, and
+// none goes through a pitcher's wall: each point is pushed out of any pitcher it would be inside (with room for its girth).
+function pitcherVine(rule, V, ax, seed, ri) {
+  const vn = rule.vine, tag = vn.tag || 'vine', r0 = vn.r ?? 0.012, R = stream(hash(seed, 223, ri)), made = [];
+  const vr = { tag, r0, r1: r0 * 0.8, segs: 8, sides: 4, minSides: 3, allSegs: 0.4, keep: true, level: 1, flare: 1, roots: 0, bend: 0.002, wood: { bark: 'stem', a: vn.a || '#2e4a1e', b: vn.b || '#5a7a34' } };
+  const slimOf = (v) => lerp(0.62, 1, v.open), radAt = (v, y) => { const P = v.prof, H = v.h, Rm = v.r * slimOf(v); if (y <= 0) return P[0][0] * Rm; for (let i = 0; i + 1 < P.length; i++) if (y <= P[i + 1][1] * H) { const f = (y - P[i][1] * H) / (((P[i + 1][1] - P[i][1]) * H) || 1); return lerp(P[i][0], P[i + 1][0], f) * Rm; } return P[P.length - 1][0] * Rm + v.lip.r * v.r * 2; };
+  const clear = (q, rr) => {          // (a point out of every pitcher it is in: pushed straight out from that pitcher's middle line)
+    for (let pass = 0; pass < 3; pass++) for (const v of V) { const rel = sub(q, v.p), y = dot(rel, v.U); if (y < -rr || y > v.h * (1 + v.lip.r * 2 * v.r / v.h) + rr) continue;
+      const rad = sub(rel, mul(v.U, y)), d = len(rad), need = radAt(v, y) + rr * 1.6; if (d >= need) continue; const o = d > 1e-5 ? mul(rad, 1 / d) : norm([q[0] - v.p[0] || 1, 0, q[2] - v.p[2]]); q = add(add(v.p, mul(v.U, y)), mul(o, need)); }
+    return q;
+  };
+  const footOf = (v, toward) => { const d = [toward[0] - v.p[0], 0, toward[2] - v.p[2]], l = Math.hypot(d[0], d[2]) || 1; return add(add(v.p, mul(v.U, v.h * 0.02)), mul([d[0] / l, 0, d[2] / l], radAt(v, v.h * 0.02) * 0.8)); };          // (a point just inside the foot's wall, on the side facing `toward`)
+  const axis = (P, k) => { const n = P.length - 1, rad = P.map((_, i) => r0 * lerp(1, 0.8, i / n)); for (let i = 1; i < n; i++) { P[i] = clear(P[i], rad[i]); P[i][1] = Math.max(P[i][1], rad[i]); }
+    const A = { pts: P, rad, span: polyLen(P), lenK: 1, level: 1, tag, rule: vr, id: (hash(ri, 229, k) & 0x3fffffff) + 1, order: 0, cg: 1, parent: null, t: 0, f: 0, az: 0, phase: R(), R: stream(hash(seed, 227, ri, k)) }; made.push(A); };
+  const bez = (a, c1, c2, b, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [0, 1, 2].map((c) => u * u * u * a[c] + 3 * u * u * t * c1[c] + 3 * u * t * t * c2[c] + t * t * t * b[c]); });
+  // (from the heart along the ground to each pitcher's foot, bowing a little to one side)
+  V.forEach((v, k) => { const E = footOf(v, [0, 0, 0]), S = [E[0] * 0.06, r0, E[2] * 0.06], sd = norm([-E[2], 0, E[0]]), bow = R.range(-0.25, 0.25) * len(E);
+    axis(bez(S, add(lerp3(S, E, 0.33), mul(sd, bow)), add(lerp3(S, E, 0.7), mul(sd, bow * 0.6)), E, 4), k); });
+  // (and from each pitcher's foot to the next one's round the ring, arching up on the outside of the ring)
+  const ring = V.slice().sort((a, b) => Math.atan2(a.p[2], a.p[0]) - Math.atan2(b.p[2], b.p[0]));
+  if (ring.length > 1) ring.forEach((v, k) => { const w = ring[(k + 1) % ring.length]; if (ring.length === 2 && k === 1) return;
+    const a = footOf(v, w.p), b = footOf(w, v.p), mid = lerp3(a, b, 0.5), o = norm([mid[0], 0, mid[2]]), up = (vn.rise ?? 0.35) * Math.min(v.h, w.h) * R.range(0.75, 1.15), outK = 0.25 * Math.min(v.h, w.h);
+    axis(bez(a, add(lerp3(a, b, 0.2), add(mul(o, outK), [0, up, 0])), add(lerp3(a, b, 0.8), add(mul(o, outK), [0, up, 0])), b, 6), 100 + k); });
+  for (const A of made) ax.all.push(A);
+  ax.tags.set(tag, (ax.tags.get(tag) || []).concat(made));
+}
 function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the season, for a fruit that swells after the flowers: FLORA CROPS)
   const F = { cards: [], sprays: [], fronds: [], leaves: [], fans: [], crosses: [], faces: [], shingles: [], centres: [], flowers: [], blobs: [], cones: [], stars: [], strands: [], domes: [], bowls: [], crystals: [], vessels: [] };
   const reach = reachOf(recipe, g), crown = recipe.crown ? youngCrown(recipe.crown, reach, ax) : null, woody = isWoody(recipe);
@@ -916,7 +948,7 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
       // young cap's own outline, `youngTop`, as it opens; `under`, the gills from the rim in to the stalk)
       const open = smooth(rule.openAt ?? 0.15, rule.openFull ?? 0.85, g), shape = (A, B) => (B ? A.map((q, i) => [lerp(B[i][0], q[0], open), lerp(B[i][1], q[1], open)]) : A);
       const top = shape(rule.top, rule.youngTop), under = rule.under ? shape(rule.under, rule.youngUnder) : null; let size = (R) => rng(rule.size, R) * lerp(rule.youngSize ?? 0.35, 1, smooth(0, 0.85, g));
-      const base = { grown: smooth(0, 0.85, g), top, under, bark: rule.bark || 'cap', leaf: rule.leaf, gills: rule.gills, sides: rule.sides ?? [5, 12], arc: rule.arc ?? 1, thin: !!rule.thin, planar: !!rule.planar, wavy: rule.wavy ?? 0.06, ribs: rule.ribs || 0, ribDepth: rule.ribDepth ?? 0.08, fruit: !!rule.swell, ...(rule.underBark ? { underBark: rule.underBark } : {}), ...(rule.underside ? { underside: rule.underside, open } : {}), ...(rule.ribPow ? { ribPow: rule.ribPow } : {}), ...(rule.ribLift ? { ribLift: rule.ribLift } : {}), ...(rule.withAxis ? { withAxis: true } : {}), ...(rule.lobes ? { lobes: rule.lobes } : {}), ...(rule.ribShape ? { ribShape: rule.ribShape } : {}), ...(rule.ribSides ? { ribSides: rule.ribSides } : {}), ...(rule.rosette ? { rosette: rule.rosette } : {}) };          // (FLORA FANTASY 2 FIX: lobes, a round outline in a few soft lobes; ribShape 'point', an umbrella's skin pointed at each rib and dipping between, its sides a multiple of its ribs (ribSides); rosette, a polyp: a ring of short tentacles)          // (underBark: the underside in a bark of its own, a lantern's papery skin all round: FLORA FANTASY 1)          // (FLORA CROPS: ribs, a pumpkin's furrows round it)
+      const base = { grown: smooth(0, 0.85, g), top, under, bark: rule.bark || 'cap', leaf: rule.leaf, ...(rule.part === 'cap' ? { part: 'cap' } : {}), gills: rule.gills, sides: rule.sides ?? [5, 12], arc: rule.arc ?? 1, thin: !!rule.thin, planar: !!rule.planar, wavy: rule.wavy ?? 0.06, ribs: rule.ribs || 0, ribDepth: rule.ribDepth ?? 0.08, fruit: !!rule.swell, ...(rule.underBark ? { underBark: rule.underBark } : {}), ...(rule.underside ? { underside: rule.underside, open } : {}), ...(rule.ribPow ? { ribPow: rule.ribPow } : {}), ...(rule.ribLift ? { ribLift: rule.ribLift } : {}), ...(rule.withAxis ? { withAxis: true } : {}), ...(rule.lobes ? { lobes: rule.lobes } : {}), ...(rule.ribShape ? { ribShape: rule.ribShape } : {}), ...(rule.ribSides ? { ribSides: rule.ribSides } : {}), ...(rule.rosette ? { rosette: rule.rosette } : {}) };          // (FLORA FANTASY 2 FIX: lobes, a round outline in a few soft lobes; ribShape 'point', an umbrella's skin pointed at each rib and dipping between, its sides a multiple of its ribs (ribSides); rosette, a polyp: a ring of short tentacles)          // (underBark: the underside in a bark of its own, a lantern's papery skin all round: FLORA FANTASY 1)          // (FLORA CROPS: ribs, a pumpkin's furrows round it)
       if (rule.swell) { const sw = smooth(rule.swell[0], rule.swell[1], bloom ?? 1); if (sw <= 0) return; const sz0 = size; size = (R) => sz0(R) * lerp(rule.swell[2] ?? 0.25, 1, sw); }
       if (rule.ripe) { const rf = smooth(1.3, 1.95, bloom ?? 1), L = rule.leaf || recipe.leaf; base.leaf = { ...L, a: mixH(L.a, rule.ripe.a, rf), b: mixH(L.b, rule.ripe.b, rf), mute: 0 }; base.gills = base.leaf; }          // (ripe: the fruit's colours ripening over the same span of the season as a plant's fruit, bloom 1.3 to 1.95: a pumpkin green to orange, FLORA CROPS)          // (swell: [bloom from, to, size at first]: a fruit set after the flowers, small, swelling to full size by the end of the season: a pumpkin, FLORA CROPS)          // (planar: its skin laid on from above, not round it, so a mound's top has no lines meeting in the middle: moss)
       if (rule.on && rule.side) {          // (brackets: half domes out of the side of a trunk, each facing out of it, a little tilted up)
@@ -962,6 +994,24 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
           }
         }
       }
+    } else if (rule.type === 'vessels' && rule.on) {     // FLORA ANSWERS: a pitcher at the end of each tendril (a real pitcher plant's: the leaf's midrib runs on as a tendril, and the pitcher hangs from its end)
+      for (const A of on(rule.on)) {
+        const R = stream(hash(seed, 211, ri, A.id)); if (rule.prob != null && R() > rule.prob) continue;
+        const age = clamp(A.cg * smooth(0, 0.85, g) * R.range(0.85, 1.15), 0, 1), size = rng(rule.size, R) * lerp(rule.youngSize ?? 0.3, 1, age), r = size * rng(rule.mouth ?? 0.3, R) * lerp(0.75, 1, age), open = smooth(rule.openAt ?? 0.55, rule.openFull ?? 0.85, age);
+        const prof = rule.profile || [[0.3, 0], [0.62, 0.1], [0.84, 0.3], [0.86, 0.55], [0.74, 0.78], [0.82, 0.92], [1, 1]], belly = r * Math.max(...prof.map((q) => q[0])) * lerp(0.62, 1, open);
+        const S = A.pts[0], T = A.pts[A.pts.length - 1], hz = [T[0] - S[0], 0, T[2] - S[2]], hl = Math.hypot(hz[0], hz[2]), out = hl > 1e-3 ? mul(hz, 1 / hl) : norm([S[0] || 1, 0, S[2]]);
+        const L = A.span, lean = rng(rule.lean ?? [0, 0.1], R), U = norm(add(UP, mul(out, Math.sin(lean))));
+        // (where it hangs: out beyond the tendril's drop by its own belly, so the tendril comes down behind it and turns up
+        // into its foot from below; one that would reach the ground stands on it, the tendril along the ground to its back)
+        let p = mad(mad(S, out, belly + 0.012 + L * 0.15), [0, -1, 0], L * 0.6); const ground = p[1] < size * 0.35 + 0.01;
+        if (ground) p = [p[0], -size * (rule.sink ?? 0.02), p[2]];
+        const footR = prof[0][0] * r * lerp(0.62, 1, open), n = A.pts.length - 1, E = ground ? mad(add(p, mul(U, size * 0.03)), out, -footR * 0.7) : add(p, mul(U, size * 0.02));
+        const C1 = mad(mad(S, [0, -1, 0], L * 0.45), out, L * 0.05), C2 = ground ? mad(E, out, -L * 0.3) : mad(E, U, -L * 0.3);
+        A.pts = A.pts.map((_, i) => { const t = i / n, u = 1 - t, q = [0, 1, 2].map((c) => u * u * u * S[c] + 3 * u * u * t * C1[c] + 3 * u * t * t * C2[c] + t * t * t * E[c]); q[1] = Math.max(q[1], (A.rad[i] ?? 0.002) + 0.001); return q; });
+        A.span = polyLen(A.pts);
+        F.vessels.push({ p, U, back: mul(out, -1), h: size, r, prof, wall: rule.wall ?? 0.07, lip: { r: 0.08, ribs: 18, ...(rule.lip || {}) }, sides: rule.sides ?? [7, 20], leaf: rule.leaf, inside: rule.inside || {}, liquid: rule.liquid || null, lid: rule.lid ? { size: 0.8, open: 1.15, cup: 0.12, ...rule.lid } : null, floor: rule.floor ?? 0.18,
+          open, age, order: R(), phase: R(), key: hash(seed, 213, ri, A.id), col: [R.range(-1, 1), R.range(-1, 1)], bark: rule.bark || 'flesh', foot: rule.foot, wings: ground ? rule.wings : rule.upperWings ?? null, full: Math.max(...[].concat(rule.size)), host: A });
+      }
     } else if (rule.type === 'vessels') {     // FLORA FANTASY 2: hollow vessels standing round the plant's middle (pitchers): a wall with an inside, a rolled rim, liquid part-way down, a lid held over the mouth
       const n0 = rng(rule.n ?? 3, R0), n = Math.max(1, Math.round(n0 * Math.max(share, smooth(0, 0.6, g)))), a0 = R0.range(0, TAU), big = Math.round(rng(rule.big ?? n0, R0));          // (big: how many are full grown; the rest still growing beside them)
       for (let k = 0; k < n; k++) {
@@ -978,6 +1028,7 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
         const a = mine[i], b = mine[j], dx = a.p[0] - b.p[0], dz = a.p[2] - b.p[2], dd = Math.hypot(dx, dz) || 1e-3, need = belly(a) + belly(b);
         if (dd < need) { const k = (need - dd) / dd; a.p = [a.p[0] + dx * k, a.p[1], a.p[2] + dz * k]; }
       }
+      if (rule.vine) pitcherVine(rule, mine, ax, seed, ri);
     } else if (rule.type === 'armour') {      // old leaf bases round a trunk, placed by the golden angle, each a raised wedge
       for (const A of on(rule.on)) {
         const R = stream(hash(seed, 43, ri, A.id)), n = Math.round(rule.n * (0.25 + 0.75 * A.lenK)), a0 = R.range(0, TAU), yk = Math.sqrt(0.3 + 0.7 * A.lenK);          // (a young trunk: fewer, smaller bases)
@@ -1107,10 +1158,15 @@ function emitTube(geo, ax, sides, segShare, recipe) {
   if (sh) pts = pts.map((p, i) => mad(p, sh, (1 - ts[i]) * (1 - ts[i])));
   const ribs = rule.ribs ? Math.max(4, Math.round(rule.ribs * clamp(sides / 10, 0.4, 1))) : 0, around = ribs ? ribs * 2 : sides;
   const flat = rule.flat || 0, girth = flat ? Math.PI * Math.max(...rad) * (1 + flat) : TAU * rad[0], wraps = ribs || clamp(Math.round(girth / (BARK_SPAN[bark] || 1)), 1, 8), vSpan = 8 * girth / wraps;
-  let A0 = rgb(wood.a), B0 = rgb(wood.b), A1 = wood.a2 ? rgb(wood.a2) : null, B1 = wood.b2 ? rgb(wood.b2) : null; const C = [0, 0, 0];
+  let A0 = rgb(wood.a), B0 = rgb(wood.b), A1 = wood.a2 ? rgb(wood.a2) : null, B1 = wood.b2 ? rgb(wood.b2) : null; let C = [0, 0, 0];
+  // (FLORA ANSWERS, a wood's `patch: { b }`: the far end of its light colour's range rides in the third colour, flagged by
+  // its alpha (the shader: each copy its own place in the range, mixed further over the bark by a slow noise); a stem
+  // with colours of its own, a limb's, keeps them plain)
+  const patch = rule.wood && (rule.wood.a || rule.wood.b) ? rule.wood.patch : wood.patch, pRoot = patch ? 1 : 0;
+  if (patch) C = rgb(patch.b);
   const blendK = wood.blendGrows && geo.sk && geo.sk.size ? Math.min(1, geo.sk.size) : 1;          // (blendGrows: the colours change at the same share of the plant's height young and old, a young cholla pale all over its few joints: FLORA DESERT)
   const yw = geo.youngWood || 0; let bI = bi;          // (YOUNG WOOD: a seedling's stem is green, a sapling's red-brown, and its own bark comes later, a birch's white last: FLORA GROW)
-  if (yw > 0 && !rule.ribs && !wood.keepYoung) { const G = mix3(rgb('#4a6a2c'), rgb('#6a5236'), smooth(0.55, 0.9, 1 - yw)), H = mix3(rgb('#7a9a48'), rgb('#9a7a58'), smooth(0.55, 0.9, 1 - yw)); A0 = mix3(A0, G, yw); B0 = mix3(B0, H, yw); if (A1) { A1 = mix3(A1, G, yw); B1 = mix3(B1 || B0, H, yw); } if (yw > 0.45) bI = barkIndex('stem'); }
+  if (yw > 0 && !rule.ribs && !wood.keepYoung) { const G = mix3(rgb('#4a6a2c'), rgb('#6a5236'), smooth(0.55, 0.9, 1 - yw)), H = mix3(rgb('#7a9a48'), rgb('#9a7a58'), smooth(0.55, 0.9, 1 - yw)); A0 = mix3(A0, G, yw); B0 = mix3(B0, H, yw); if (patch) C = mix3(C, H, yw); if (A1) { A1 = mix3(A1, G, yw); B1 = mix3(B1 || B0, H, yw); } if (yw > 0.45) bI = barkIndex('stem'); }
   let frame = null, length = 0; const rings = [], total = pts.reduce((s, p, i) => s + (i ? len(sub(p, pts[i - 1])) : 0), 0);
   if (!geo.counting && !geo.noBend) { geo.bend = nodeFor(geo, ax); geo.bend.rings = []; }          // (in the wind it bends from its foot, carried by what it grows on)
   for (let i = 0; i < pts.length; i++) {
@@ -1130,7 +1186,7 @@ function emitTube(geo, ax, sides, segShare, recipe) {
       const rj = ribs ? Math.sin(k * 12.9898 + ax.phase * 78.233) * 43758.5453 : 0; let r = rad[i] * (ribs ? 1 - (rule.ribDepth ?? 0.16) * (k % 2 ? 0 : 0.7 + 0.6 * (rj - Math.floor(rj))) : 1);          // (ribs of uneven depth)
       if (rule.knobs && i > 0) { const kn = Math.sin(((k % around) + 1) * 12.9898 + (i + 1) * 78.233 + ax.phase * 437.585) * 43758.5453; r *= 1 + rule.knobs * ((kn - Math.floor(kn)) * 2 - 1); }          // (FLORA FANTASY 2 FIX, knobs: a lumpy stem, each corner of each ring a little in or out, a stony coral's knobbly branches)
       if (i < flareRings && roots && around >= 7) r *= 1 + [0.75, 0.34, 0.1][i] * Math.pow(Math.max(0, Math.cos(roots * 0.5 * (ang + ax.phase * TAU))), 3) * (0.6 + 0.4 * Math.sin(ang * 3.1 + ax.phase * 9));          // (root bumps)
-      ring.push(geo.vert(mad(pts[i], at, r), dir, bI * 16 + k / around * wraps, v + (ribs ? 0.05 * Math.sin(k * 2.4 + ax.phase * 9) : 0), A, B, C, i < flareRings ? (rule.footShade || [0.5, 0.72, 0.9])[i] : 1, 0, 0, 0, ax.phase, 1, 2));          // (darker where it meets the soil)
+      ring.push(geo.vert(mad(pts[i], at, r), dir, bI * 16 + k / around * wraps, v + (ribs ? 0.05 * Math.sin(k * 2.4 + ax.phase * 9) : 0), A, B, C, i < flareRings ? (rule.footShade || [0.5, 0.72, 0.9])[i] : 1, 0, pRoot, 0, ax.phase, 1, 2));          // (darker where it meets the soil)
     }
     rings.push(ring);
   }
@@ -1496,11 +1552,15 @@ function emitDome(geo, dm, d, leaf) {
   fxMark(geo, 'dome', dm.ax, 1, dm.key);
   const tuck = geo.fxR && geo.fxR.visit && geo.fxR.visit.how === 'tuck' && fxHas(geo.fxR.visit, 'dome', dm.ax), card0 = geo.card, face0 = geo.face;
   if (tuck && !geo.counting) { geo.card = dm.p; geo.face = [0, 0, 0]; }          // (FLORA FANTASY 2: a tucking dome's corners know its foot, so it can draw in toward it)
+  const loose = geo.fxR && geo.fxR.float && geo.fxR.float.away && (geo.fxR.hover || []).some((r) => r.free && fxHas(r, 'dome', dm.ax));
+  if (loose && !geo.counting) { geo.card = dm.p; geo.face = [0, 0, 0]; }          // (FLORA ANSWERS: a free globe that can drift away knows its middle, so it can shrink to it as it goes and swell from it as a new one grows)
+  const tag0 = geo.tag; if (dm.part === 'cap') geo.tag = PART_CAP;          // (FLORA ANSWERS, a domes rule's part 'cap': its top is a part of its own, that a copy's look may colour, a mushroom's cap)
   surface(thin(dm.top), dm.bark, A, B, 1, false);
+  geo.tag = tag0;
   if (dm.under && dm.underside && dm.open >= 0.3) {          // (a closed button's gills are hidden: its plain underside until it opens)
     const [GA, GB] = tones(dm.gills || dm.leaf || leaf, [R.range(-1, 1), 0]); fxEnd(geo); fxMark(geo, 'gills', dm.ax, 1, dm.key); undersideOf(geo, dm, d, { S, Bv, U, sides, wob, a0, span, ribUp, ribF }, GA, GB, surface, thin); }
   else if (dm.under && !(dm.underside && dm.underside.noSkin)) { const [GA, GB] = tones(dm.gills || dm.leaf || leaf, [R.range(-1, 1), 0]); surface(thin(dm.under, true), dm.underBark || 'flesh', GA, GB, 0.8, true); }
-  if (tuck && !geo.counting) { geo.card = card0; geo.face = face0; }
+  if ((tuck || loose) && !geo.counting) { geo.card = card0; geo.face = face0; }
   fxDisc(geo, mad(dm.p, dm.up, dm.h * 0.3), dm.r); fxEnd(geo);          // (FLORA FANTASY 1: a hovering dome's shadow under it)
 }
 // FLORA FANTASY 2 FIX: A POLYP, a domes rule's `rosette: { n: [least, most], mouth, width, reach }`: a small rosette of
@@ -1630,7 +1690,7 @@ function emitVessel(geo, v, d0, leaf) {
   const d = clamp(d0 + (((v.key >>> 3) % 997) / 997 - 0.5) * 0.3 - (1 - Math.sqrt(v.h / (v.full || v.h))) * 0.5, 0, 1);          // (each its own steps, the small ones a little behind: a pitcher's rings and sides do not all change at once)
   const U = v.U, Bk = norm(sub(v.back, mul(U, dot(v.back, U)))), T = cross(U, Bk), S = Bk, Bv = T, H = v.h, Rm = v.r, lw = v.lip.r * Rm, wall = v.wall * Rm, R = stream(v.key);
   const sides = Math.max(5, Math.round(lerp(v.sides[0], v.sides[1], d) * clamp(Math.sqrt(v.h / (v.full || v.h)), 0.45, 1))), bi = barkIndex(v.bark), [OA, OB] = tones(v.leaf || leaf, v.col), I = v.inside, inA = rgb(I.a || '#e8d0a0'), inB = rgb(I.b || '#3a0a10'), vein = rgb(I.vein || '#8a1020'), lipA = rgb(v.lip.a || '#6a1020'), lipB = rgb(v.lip.b || '#c8606a');
-  if (!geo.counting && !geo.noBend) { geo.bend = partLink(geo.sk, null, v.p, H, BEND.leaf * 0.05, U, v.phase); geo.card = v.p; geo.face = [0, 0, 0]; }
+  if (!geo.counting && !geo.noBend) { geo.bend = partLink(geo.sk, v.host ? { ax: v.host, t: 1 } : null, v.p, H, BEND.leaf * 0.05, U, v.phase); geo.card = v.p; geo.face = [0, 0, 0]; }          // (FLORA ANSWERS: one on a tendril rides on it in the wind)
   const slim = lerp(0.62, 1, v.open), at = (r, y, a) => add(add(v.p, mul(U, y)), add(mul(S, Math.cos(a) * r), mul(Bv, Math.sin(a) * r)));
   const pick = (P, M) => (M >= P.length ? P : M <= 2 ? [P[0], P[P.length - 1]] : Array.from({ length: M }, (_, i) => P[Math.round(i * (P.length - 1) / (M - 1))]));          // (M of a profile's rings, its first and last kept)
   const prof = pick(v.prof, Math.round(lerp(4, v.prof.length, smooth(0, 0.75, d)))), circ = TAU * Rm, wraps = clamp(Math.round(circ / (BARK_SPAN[v.bark] || 1)), 1, 8), vSpan = 8 * circ / wraps;
@@ -2861,6 +2921,7 @@ export function checkRecipe(recipe, cells = packCells().uv) {
     if (!TYPES.includes(f.type)) { bad.push('Foliage ' + (i + 1) + ' has an unknown type "' + f.type + '".'); continue; }
     const used = [...(f.cells || []), f.cell, f.youngCell, f.coreCell, f.back && f.back.cell, f.type === 'clumps' && f.backing !== false ? f.backCell || 'dense' : null, f.type === 'flower' ? f.petalCell || 'cone' : null, f.type === 'flower' ? f.discCell || 'head' : null].filter(Boolean);
     for (const c of used) if (!cells[c]) bad.push('Foliage ' + (i + 1) + ' (' + f.type + ') uses a leaf picture "' + c + '" that does not exist.');
+    if (f.type === 'vessels' && f.vine) tags.add(f.vine.tag || 'vine');          // (FLORA ANSWERS: a pitcher giant's vine, an axis its vessels make)
     const ons = f.type === 'clumps' || f.type === 'brush' || f.type === 'blobs' ? (f.on || []).map((o) => o.tag) : f.on ? [].concat(f.on) : [];
     for (const t of ons) if (!tags.has(t)) bad.push('Foliage ' + (i + 1) + ' (' + f.type + ') grows on "' + t + '", which is not an axis.');
     if ((f.type === 'heart' || f.type === 'tiers') && !recipe.crown) bad.push('Foliage ' + (i + 1) + ' (' + f.type + ') needs the recipe to give a crown.');
