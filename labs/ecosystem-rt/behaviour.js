@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=13';
-import { SPECIES, WEAPONS } from './species.js?v=13';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=13';
-import { makeAnimal, fitMass, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=13';
-import { inherit, distance } from './genetics.js?v=13';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=13';
-import * as PH from './physics.js?v=13';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=13';
-import { groundOf, GROUND_R } from './breeding.js?v=13';
-import { tell, EV } from './story.js?v=13';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=13';
+import { G } from './traits.js?v=14';
+import { SPECIES, WEAPONS } from './species.js?v=14';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=14';
+import { makeAnimal, fitMass, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=14';
+import { inherit, distance } from './genetics.js?v=14';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=14';
+import * as PH from './physics.js?v=14';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=14';
+import { groundOf, GROUND_R } from './breeding.js?v=14';
+import { tell, EV } from './story.js?v=14';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=14';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -1625,6 +1625,8 @@ function steer(sim, a, want, pace, most, dt) {
   if (sim.S.balance.refuges && !a.flies) v *= 1 - a.forestK * w.forest[a.cell];   // (round eleven: a flyer goes over the trees)
   // (THE ISLAND'S SLOPES: uphill or down, a slope slows it (a third as fast at 30 degrees) and costs it more a metre (live))
   const sl = w.slopeAt(a.x, a.y); a.climb = sl; if (sl > 0 && !a.flies) v *= Math.max(0.35, 1 - sl / 45);
+  // (round thirteen: standing in the sea it wades, no faster than it walks (only a wader, with "The fisher and the flyers fish the sea" on))
+  if (a.wade > 0 && !a.flies && v > a.walk && w.seaDepth(a.x, a.y) > 0) v = a.walk;
   if (dh > 1.3 || dh < -1.3) v *= 0.45;
   let go = v * dt; if (go > most) go = most;
   // (round two: on the island in pieces of half a fine cell (about 2 m), not half a 20 m cell: a 10 m piece could hop a band of
@@ -2207,7 +2209,7 @@ function raidNest(sim, a, nest, dt) {
   }
   if (ate > 0) gain(sim, a, ate * per, wetMeat);
   sim.lines[a.lin].raids += broke; sim.tally[a.k].eggsRaided += broke; sim.tally[nest.k].eggsLost += broke; sim.tally[a.k].eggKg += ate;
-  if (nest.sea === true) { sim.tally[a.k].turtleEggs += broke; nest.dugAt = sim.tick; nest.dugBy = a.k; }   // (round thirteen: a turtle's nest dug up)
+  if (nest.sea === true && broke > 0) { if (nest.dugAt === undefined) sim.note('A ' + sim.lines[a.lin].name + ' dug up a turtle\'s nest on the beach'); sim.tally[a.k].turtleEggs += broke; nest.dugAt = sim.tick; nest.dugBy = a.k; }   // (round thirteen: a turtle's nest dug up)
   if (a.energy >= a.eMax * 0.985 || (nest.n < 1 && !(nest.cut > 0))) a.thinkAt = sim.tick;
 }
 

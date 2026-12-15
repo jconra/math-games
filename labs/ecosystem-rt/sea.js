@@ -21,17 +21,17 @@
 // land sees a swimmer and no swimmer sees the land, so who lives on land is the same as without the sea, roll for roll (a test
 // checks it). The questions for later (a mosasaur taking a duck-bill at the water's edge, the turtle laying on the beach) are
 // the game's maker's to answer (SM/QUESTIONS_DINO_SEA.md).
-import { SPECIES } from './species.js?v=13';
-import { G } from './traits.js?v=13';
-import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=13';
-import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=13';
-import { founder, inherit } from './genetics.js?v=13';
-import * as C from './costs.js?v=13';
-import { makeRng } from './rng.js?v=13';
-import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=13';
-import { tell, EV } from './story.js?v=13';
-import { bandOf } from './runlog.js?v=13';
-import { realLen } from './real.js?v=13';
+import { SPECIES } from './species.js?v=14';
+import { G } from './traits.js?v=14';
+import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=14';
+import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=14';
+import { founder, inherit } from './genetics.js?v=14';
+import * as C from './costs.js?v=14';
+import { makeRng } from './rng.js?v=14';
+import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=14';
+import { tell, EV } from './story.js?v=14';
+import { bandOf } from './runlog.js?v=14';
+import { realLen } from './real.js?v=14';
 import { SIZES } from '../dino-models/sizes.js?v=1';
 
 // (food in a kg, as the land's: fish 2.5 times a kg of low plants, and the share of animal food a gut turns into food; the
@@ -351,7 +351,8 @@ function meal(sim, S, a) {
   // its weight; the shark only a young or weak one": weighed as a swimmer is, by its chance and its meal)
   if (T.seaHunt > 0 && (a.eats & 64) !== 0 && a.eff[6] > 0.2 && SPECIES[a.k].swim.takes !== 'none') for (const b of sim.animals) {
     if (!canTakeLand(S, a, b)) continue; const d = Math.hypot(b.x - a.x, b.y - a.y); if (d > 250) continue;
-    const gap = (a.vtop - b.vtop * b.slow) / a.vtop; if (gap <= 0.1) continue;
+    // (in the water it can only wade, no faster than it walks (behaviour.js steer))
+    const gap = (a.vtop - Math.min(b.vtop, b.walk) * b.slow) / a.vtop; if (gap <= 0.1) continue;
     const p = Math.min(1, gap * 1.5) * a.strike / (a.strike + b.tough * 0.5) * (b.health < 1 ? 1.2 : 1), kgS = a.meatBite / 60 * DAYX, kcal = T.meatValue * C.PLANT_KCAL * a.eff[6] * ANIMAL_FOOD;
     const got = Math.min(need, b.m * T.meatShare * kcal), t = d / a.vtop + 15 + got / (kgS * kcal), v = p * got / t;
     if (v > best * 1.5) { best = v / 1.5; pick = ['prey', b]; } }
@@ -593,7 +594,7 @@ function hatchSea(sim, S) {
     if (tick >= q.hatchAt) { const mom = q.mother && q.mother.alive ? q.mother : null;
       // (round thirteen: from a nest on the beach the hatchlings dig out on the sand and run down to the sea, each its own way to the water)
       if (q.dry) { for (let i = 0; i < q.n; i++) { const b = baby(sim, S, mom, q, i, q.x + (S.rng.next() - 0.5) * 1.5, q.y + (S.rng.next() - 0.5) * 1.5, 0, q.x, q.y, true); runToSea(sim, S, b, q); }
-        sim.tally[q.k].ranToSea += q.n; }
+        sim.tally[q.k].ranToSea += q.n; sim.note(q.n + ' ' + sim.lines[q.lin].name + ' hatchling' + (q.n === 1 ? '' : 's') + ' dug out of a nest on the beach and ran for the sea'); }
       else for (let i = 0; i < q.n; i++) baby(sim, S, mom, q, i, q.x + (S.rng.next() - 0.5) * 10, q.y + (S.rng.next() - 0.5) * 10, 0.5, q.x, q.y);
       sim.lines[q.lin].hatched += q.n; sim.tally[q.k].hatched += q.n; if (mom) { mom.kids += q.n; tell(sim, mom, EV.HATCHED, q.n); } q.alive = false; if (q.dry) q.n = 0; } }
   S.nests = S.nests.filter((q) => q.alive);
@@ -775,6 +776,10 @@ function biteLand(sim, S, a, b) {
   a.state = FEED; a.food = c; a.target = null;
 }
 // (the page's card: the swimmer's depth, the floor under it, its breath)
-export function seaCard(S, a) { return { depth: a.z, floor: S.floorAt(a.x, a.y), air: a.diveS > 0 ? a.air : -1, diveMin: a.diveS / 60, cruise: a.walk, burst: a.vtop }; }
+// (round thirteen: on the sand, where she is in her time ashore (SHORE_*), and her nest on the beach (eggs left, days to hatching, dug into))
+export function seaCard(S, a, sim) {
+  const q = sim ? S.nests.filter((n) => n.dry && n.alive && n.momId === a.id).pop() : null;
+  return { depth: a.z, floor: S.floorAt(a.x, a.y), air: a.diveS > 0 ? a.air : -1, diveMin: a.diveS / 60, cruise: a.walk, burst: a.vtop, shore: a.shore,
+    nest: q ? { eggs: q.n, laid: q.n0, days: Math.max(0, (q.hatchAt - sim.tick) / TPD), dug: q.n0 - q.n } : null }; }
 // (an animal by its number, land or sea)
 export const findAny = (sim, id) => sim.animals.find((a) => a.id === id) || (sim.sea ? sim.sea.animals.find((a) => a.id === id) : null) || null;

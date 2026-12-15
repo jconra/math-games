@@ -56,7 +56,8 @@ test('the swimmers have their own clips (the shark no Surface), their body depth
   const sw = allModels().filter((m) => m.swim);
   assert.equal(sw.length, 4);
   for (const m of sw) {
-    const I = INFO[m.file], names = I.clips.map((c) => c[0]), want = SWIM_CLIPS.filter((c) => !(m.file === 'Cretoxyrhina' && c === 'Surface'));
+    // (round thirteen: the giant turtle has two clips for the sand too, Crawl and Dig)
+    const I = INFO[m.file], names = I.clips.map((c) => c[0]), want = SWIM_CLIPS.filter((c) => !(m.file === 'Cretoxyrhina' && c === 'Surface')).concat(m.file === 'Archelon' ? ['Crawl', 'Dig'] : []);
     assert.deepEqual([...names].sort(), [...want].sort(), m.file + ' clips');
     assert.ok(I.swim && I.swim.depth > 0.05 && I.swim.depth < 0.5, m.file + ' body depth measured');
     assert.ok(I.swim.water > I.box[4] * 0.5 && I.swim.sink > 0, m.file + ' water line and sinking depth');

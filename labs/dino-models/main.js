@@ -18,10 +18,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=13';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=14';
 import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=10';
 import { makeCamera } from './orbit.js?v=1';
-import { KINDS, GROUPS, CLIP_NAMES, SHARED_CLIPS, SWIM_CLIPS, SWIM_NAMES, allModels } from './kinds.js?v=4';
+import { KINDS, GROUPS, CLIP_NAMES, SHARED_CLIPS, SWIM_CLIPS, SWIM_NAMES, allModels } from './kinds.js?v=5';
 import { SIZES, scaleFor } from './sizes.js?v=2';
 
 const Q = new URLSearchParams(location.search);

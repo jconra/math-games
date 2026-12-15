@@ -15,17 +15,17 @@
 //   the ground (land.js, terrain.js) in the Erosion Lab's colours; Mathwood's sky and daylight (cloudSky.js, daylight.js,
 //   copied unchanged); the Flora Library's plants (plants.js)
 import * as THREE from 'three';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=13';
-import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=13';
-import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=13';
-import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=13';
-import { STRIDE, DOING, kindLen, kindAdult } from '../ecosystem-rt/animals.js?v=13';
-import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=13';
-import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=13';
-import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=13';
-import { G } from '../ecosystem-rt/traits.js?v=13';
-import { LINK } from '../ecosystem-rt/herds.js?v=13';
-import { nameOf } from '../ecosystem-rt/story.js?v=13';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=14';
+import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=14';
+import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=14';
+import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=14';
+import { STRIDE, DOING, kindLen, kindAdult } from '../ecosystem-rt/animals.js?v=14';
+import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=14';
+import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=14';
+import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=14';
+import { G } from '../ecosystem-rt/traits.js?v=14';
+import { LINK } from '../ecosystem-rt/herds.js?v=14';
+import { nameOf } from '../ecosystem-rt/story.js?v=14';
 import { loadLand } from '../ecosystem-rt/island.js';
 import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
@@ -33,12 +33,12 @@ import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } fro
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeGround, groundAt, seabedAt } from './terrain.js?v=2';
 import { makePlants } from './plants.js?v=37';
-import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=9';
-import { makeCrowd, STILL } from './driver.js?v=3';
+import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=10';
+import { makeCrowd, STILL } from './driver.js?v=4';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
 import { makeSeaLook } from './sea.js?v=1';
-import { showCard, groupWord } from './card.js?v=5';
+import { showCard, groupWord } from './card.js?v=6';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -89,10 +89,10 @@ for (const [k, v] of Q) if (k.startsWith('kind.') && SPECIES.some((sp) => sp.id 
 let S = settingsWith(over);
 let post, engineHere = null;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=13');
+  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=14');
   const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=13', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=14', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
 }
@@ -118,7 +118,7 @@ function onMsg(m) {
   } else if (m.type === 'bench') { if (benchDone) benchDone(m);
   } else if (m.type === 'frame') {
     const was = st.paused !== m.paused || st.speed !== m.speed;
-    st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.seaDead = m.seaDead || null; st.tps = m.tps; st.at = performance.now();
+    st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.seaDead = m.seaDead || null; st.beach = m.beach || null; st.tps = m.tps; st.at = performance.now();
     if (was) syncClock();
     if (fillTo && st.n) { const need = fillTo - st.n; fillTo = 0; if (need > 0) fill(need); }
     if (m.card) { card = m.card; if (menus.isOpen('animal')) showCard(cardEl, card, cardUi()); }
@@ -461,8 +461,11 @@ function frame(now = performance.now(), fixedDt = null) {
     // its kind's grown length: models.js drawScale)
     const share = len / (adultLen[sp.id] || len), form = sp.forms ? (sp.forms[b[o + 24] | 0] || sp.forms[0])[0] : '', model = modelFor(sp.id, (marks20 & 1) ? share : 1, form);
     const scale = model ? drawScale(sp.id, form, model, share, meas) : 0, fly = !!model && FLYERS.has(model);
-    const it = { i, o, id, k, sp, len, state, x, y, z, v, model, form, scale, fly, h: b[o + 4], hurt: !!(marks20 & 2) };
-    if (model && SWIMMERS.has(model)) swimAlong(it, b, o, t, marks20);
+    // (round thirteen: a turtle on the sand, or her hatchling running down it, is drawn on the ground like a land animal (its Crawl and
+    // Dig clips); a land animal standing in the sea, the fisher wading, on the sea floor under the water)
+    const shore = (marks20 >> 7) & 7;
+    const it = { i, o, id, k, sp, len, state, x, y: marks20 & 1024 ? seabed(x, z) : y, z, v, model, form, scale, fly, h: b[o + 4], hurt: !!(marks20 & 2), shore };
+    if (model && SWIMMERS.has(model) && !shore) swimAlong(it, b, o, t, marks20);
     sphere.center.set(it.x, it.y + len * 0.2, it.z); sphere.radius = len * 0.7;
     const d = eye.distanceTo(sphere.center), seen = frustum.intersectsSphere(sphere);
     items.push(it);
@@ -473,7 +476,7 @@ function frame(now = performance.now(), fixedDt = null) {
   const tiers = pickTiers(list, { fovY: camera.fov * Math.PI / 180, h: renderer.domElement.height, budget: BUDGET[tier], prev: prev.some((p) => p !== undefined) ? prev.map((p) => (p === undefined ? DOT : p)) : null });
   // (the driver: every animal, in view or not, so its clip keeps its own time and comes back in its own place)
   const simDt = filmT != null ? dt : st.paused ? 0 : dt * Math.min(4, Math.max(1, st.speed || 4));
-  const pose = crowd.step(simDt, items.filter((a) => a.model).map((a) => (a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
+  const pose = crowd.step(simDt, items.filter((a) => a.model).map((a) => (a.shore ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, shore: a.shore } : a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
     : { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
   // (a flyer's height in the air from the driver, and the circle it skims as it fishes)
   items.forEach((a, j) => { if (!a.fly) return; const p = pose.get(a.id); if (!p) return; if (p.ox || p.oz) { a.x += p.ox; a.z += p.oz; drawn[j].x = a.x; drawn[j].z = a.z; a.y = ground(a.x, a.z); } if (p.hd != null) a.h = p.hd; if (p.alt) a.y += p.alt; drawn[j].y = a.y; });
@@ -499,7 +502,7 @@ function frame(now = performance.now(), fixedDt = null) {
     } else if (tr === FULL || tr === MID) {
       if (!rec || !rec.body || rec.model !== a.model) { if (rec && rec.body) { scene.remove(rec.body.o); rec.body.dispose(); } rec = { body: new Body(M, a.scale), model: a.model, yaw }; bodies.set(a.id, rec); scene.add(rec.body.o); rec.posed = -99; }
       const B = rec.body; rec.used = now; rec.yaw = yaw; B.o.visible = true; if (a.swim) { rec.swim = true; rec.sink = a.swim.sink; }
-      B.o.position.set(a.x, a.y, a.z); if (a.swim) { B.o.rotation.order = 'YXZ'; B.o.rotation.set(a.swim.pitch, yaw, a.swim.roll); } else B.o.rotation.y = yaw; const sc = a.scale; if (B.s !== sc) { B.s = sc; B.o.scale.setScalar(sc); }
+      B.o.position.set(a.x, a.y, a.z); if (a.swim) { B.o.rotation.order = 'YXZ'; B.o.rotation.set(a.swim.pitch, yaw, a.swim.roll); } else B.o.rotation.set(0, yaw, 0); const sc = a.scale; if (B.s !== sc) { B.s = sc; B.o.scale.setScalar(sc); }
       const p = pose.get(a.id);
       if (p && (tr === FULL || (frameNo + a.id) % every === 0 || frameNo - rec.posed > every)) { B.pose(p); rec.posed = frameNo; }
       B.castShadow(tr === FULL && VIEW.shadows);
@@ -531,7 +534,7 @@ function frame(now = performance.now(), fixedDt = null) {
   }
   for (const [id, rec] of bodies) if (rec.body && !rec.body.o.visible && now - (rec.used || 0) > 8000) { scene.remove(rec.body.o); rec.body.dispose(); rec.body = null; }
   for (let i = corpses.length - 1; i >= 0; i--) {
-    const c = corpses[i], die = c.sea ? 'Die' : 'Death', dur = c.rec.body.M.clips[die] ? c.rec.body.M.clips[die].duration : 2; let near = false;
+    const c = corpses[i], die = c.sea || !c.rec.body.M.clips.Death ? 'Die' : 'Death', dur = c.rec.body.M.clips[die] ? c.rec.body.M.clips[die].duration : 2; let near = false;
     if (c.sea) { if (st.seaDead) for (let k = 0; k < st.seaDead.length; k += 7) if (st.seaDead[k + 4] > 0 && Math.hypot(st.seaDead[k] - L.world / 2 - c.at[0], st.seaDead[k + 1] - L.world / 2 - c.at[1]) < 10) near = true; }
     else if (st.dead) for (let k = 0; k < st.dead.length; k += 4) if (st.dead[k + 2] > 0 && Math.hypot(st.dead[k] - L.world / 2 - c.at[0], st.dead[k + 1] - L.world / 2 - c.at[1]) < 6) near = true;
     if (!near || corpses.length > 30) { scene.remove(c.rec.body.o); c.rec.body.dispose(); corpses.splice(i, 1); continue; }
@@ -540,6 +543,7 @@ function frame(now = performance.now(), fixedDt = null) {
     c.rec.body.pose({ a: { clip: die, t: Math.min(dur - 0.01, (t - c.from) * TICK), w: 1 } });
   }
   dots.end(); marks.end(); if (flats) flats.end();
+  drawNests();
   // the light, the sky, the ground, the plants
   applyLight(t); sky.update(camera, dt);
   seaLook.update(eye, Math.min(1, (lightK.r + lightK.g + lightK.b) / 3 / 1.4), scene.fog, (sun.position.y - sun.target.position.y) / 600);
@@ -548,6 +552,23 @@ function frame(now = performance.now(), fixedDt = null) {
   renderer.render(scene, camera);
   // counts
   fpsN++; fpsT += dt; if (fpsT > 0.5) { fps = fpsN / fpsT; ms = fpsT * 1000 / fpsN; fpsN = 0; fpsT = 0; showStatus(); }
+}
+// ---- the turtles' nests on the beach (round thirteen) ----
+// A low mound of dug sand where she laid, darker than the beach round it; one an egg eater has just dug into shows its eggs in the
+// open pit. The engine's list: [x, y, eggs left, dug into in the last half minute]
+const NEST_R = 1.4, NEST_MOST = 60, EGG_SHOW = 10;
+const nestMounds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xb59a70 }), NEST_MOST);
+const nestEggs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshLambertMaterial({ color: 0xf1ead8 }), NEST_MOST * EGG_SHOW);
+nestMounds.count = 0; nestEggs.count = 0; nestMounds.frustumCulled = false; nestEggs.frustumCulled = false; nestMounds.receiveShadow = true; scene.add(nestMounds, nestEggs);
+function drawNests() {
+  const N = st.beach, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(); let n = 0, e = 0;
+  if (N) for (let o = 0; o < N.length && n < NEST_MOST; o += 4) {
+    const x = N[o] - L.world / 2, z = N[o + 1] - L.world / 2, y = ground(x, z), open = N[o + 3] > 0;
+    // (open: the mound dug down into a pit ringed with thrown sand, the eggs showing in it)
+    m4.compose(p3.set(x, y - (open ? 0.12 : 0.02), z), q.identity(), s3.set(NEST_R, open ? 0.12 : 0.34, NEST_R)); nestMounds.setMatrixAt(n++, m4);
+    if (open) { const k = Math.min(EGG_SHOW, N[o + 2]); for (let j = 0; j < k; j++) { const a = j * 2.4 + o, r = 0.12 + 0.05 * j; m4.compose(p3.set(x + Math.cos(a) * r, y + 0.04, z + Math.sin(a) * r), q.identity(), s3.set(1, 1.25, 1)); nestEggs.setMatrixAt(e++, m4); } }
+  }
+  nestMounds.count = n; nestEggs.count = e; nestMounds.instanceMatrix.needsUpdate = true; nestEggs.instanceMatrix.needsUpdate = true;
 }
 function tintBody(rec, tr) {
   // (Show the steps in colour: a mid rig blue; the materials are shared between copies of a model, so a tinted copy gets its own)

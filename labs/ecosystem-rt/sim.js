@@ -3,20 +3,20 @@
 // each animal moves on only on the ticks its own step ends (behaviour.js stepAnimals), and runTo skips the ticks on which
 // nothing happens, so fast-forward costs only what the animals do. The same seed and settings always give the same run,
 // stepped tick by tick at 1x or skipped through at the fastest, watched or not (the tests check it).
-import { makeRng } from './rng.js?v=13';
-import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=13';
-import { settingsWith } from './settings.js?v=13';
-import { tableWith, familyOf, adultMass } from './costs.js?v=13';
-import { makeTally, logColumns, logYear } from './runlog.js?v=13';
-import { SPECIES, genesOf } from './species.js?v=13';
-import { G } from './traits.js?v=13';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=13';
-import { makeGrid, rates, stepAnimals, groundsDay, roomDay } from './behaviour.js?v=13';
-import { healthDay } from './health.js?v=13';
-import { yearly } from './lineage.js?v=13';
-import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=13';
-import { placeBreeding, breedingDay } from './breeding.js?v=13';
-import { makeSea, stepSea } from './sea.js?v=13';
+import { makeRng } from './rng.js?v=14';
+import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=14';
+import { settingsWith } from './settings.js?v=14';
+import { tableWith, familyOf, adultMass } from './costs.js?v=14';
+import { makeTally, logColumns, logYear } from './runlog.js?v=14';
+import { SPECIES, genesOf } from './species.js?v=14';
+import { G } from './traits.js?v=14';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=14';
+import { makeGrid, rates, stepAnimals, groundsDay, roomDay } from './behaviour.js?v=14';
+import { healthDay } from './health.js?v=14';
+import { yearly } from './lineage.js?v=14';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=14';
+import { placeBreeding, breedingDay } from './breeding.js?v=14';
+import { makeSea, stepSea } from './sea.js?v=14';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
 const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () => TPD / 10, lifeDay = () => Math.round(TPY / 20);
