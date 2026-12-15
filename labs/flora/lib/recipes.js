@@ -143,6 +143,23 @@ export function ivyParts(o) {
 const BARKY = { bark: 'oak', a: '#4a3a2c', b: '#8a7a5e' }, BRANCH = [
   { tag: 'log', len: 0.56, r0: 0.075, r1: 0.06, flare: 1, roots: 0, segs: 2, sides: 8, strength: 0.5, wander: 0.04, lean: [0.08, 0.16], cap: 0.3, wood: BARKY },
   { tag: 'limb', on: 'log', n: 1, t: [0.78, 0.78], el: [0.4, 0.6], len: [0.45, 0.55], rOf: 0.72, r1: 0.032, segs: 2, sides: 7, strength: 0.2, wander: 0.05, level: 1, keep: true, wood: BARKY }];
+// TRUMPET PITCHER (FLORA NEAR; the game's maker on pitcher plants: "There are real plants like that (maybe not so big), so it
+// would be cool to have some modeled after the real plant"): Sarracenia of the bogs of the American south-east, after the
+// photographs in reference/flora/pitcher (SOURCES.md). A clump of tall narrow upright trumpets straight out of wet ground
+// from a rhizome, each a leaf rolled into a tube that widens to an oblique mouth rising at the back into a hood held over
+// it, a single narrow wing down its front, younger shorter ones among them, and a few flat sword leaves round the foot.
+// Two looks: the yellow trumpet (S. flava: yellow-green all over, faint red veins at the throat and under the hood) and the
+// white-topped trumpet (S. leucophylla: a green foot turning red-brown up the tube, the top and the wavy hood white with a
+// net of red veins). The giant fantasy pitcher is a different thing: a few huge magenta urns round a rosette.
+const sarraceniaOf = (o) => ({ id: o.id, label: o.label, family: 'Water and waterside', height: o.height, seedling: 0.25, vary: 0.12, noSeedLeaves: true, water: { r: 0.42 }, quality: { potato: 980, normal: 1320, gaming: 2600 },
+  wood: { bark: 'smooth', a: '#3e4a1c', b: '#6a7a30' }, leaf: { ...o.leaf, gloss: 0.45, through: 0.35, mute: 0 }, light: { lump: 0.2, mix: 0.4, dark: 0.55 }, wind: { sway: 0.45, flutter: 0.25 },
+  axes: [{ tag: 'crown', len: 0.02, r0: 0.035, r1: 0.03, segs: 1, tube: false, strength: 0.5, wander: 0 }],
+  foliage: [
+    { type: 'vessels', n: o.n, big: o.big, ring: [0.015, 0.075], spread: 0.6, size: o.size, mouth: o.mouth, lean: [0.03, 0.2], sides: [6, 14], wall: 0.07, floor: 0.12, youngSize: 0.35, openAt: 0.35, openFull: 0.7, foot: o.foot, bark: 'smooth',
+      profile: [[0.12, 0], [0.14, 0.12], [0.17, 0.3], [0.23, 0.48], [0.34, 0.64], [0.52, 0.79], [0.76, 0.91], [0.95, 0.98], [1, 1]],
+      lip: o.lip, inside: o.inside, lid: o.lid, wings: { n: 1, apart: 0, w: 0.22 }, slant: { rise: o.rise ?? 0.9, from: 0.74 }, skin: o.skin },
+    { type: 'leaves', on: 'crown', n: o.swords, t: [0, 1], cells: ['strap'], size: [0.16, 0.3], aspect: 0.16, el: [0.95, 1.35], droop: 0.08, leaf: o.swordLeaf },
+  ] });
 const lotusOf = (o) => ({ id: o.id, label: o.label, family: 'Water and waterside', height: 1.5, seedling: 0.3, vary: 0.15, noSeedLeaves: true, water: { r: 1.7 }, quality: { potato: 270, normal: 600, gaming: 1060 },
   wood: { bark: 'fibre', a: '#4e6e34', b: '#8aa25a' }, leaf: { a: '#245a3c', b: '#72aa88', c: '#6a7a3a', through: 0.3 }, light: { mix: 0.35, dark: 0.3 }, wind: { sway: 0.8, flutter: 0.25 },
   axes: [
@@ -676,6 +693,17 @@ export const RECIPES = [
     ],
     foliage: [{ type: 'leaves', on: 'crown', n: 12, t: [0, 1], cells: ['hyacinthLeaf'], size: [0.2, 0.29], aspect: 0.5, el: [0.5, 1.0], droop: 0.12 }],
     flowers: { flower: 'waterHyacinth', on: ['spike'], share: 1, from: 0.55 } },
+  // TRUMPET PITCHERS (FLORA NEAR), see sarraceniaOf: the yellow one and the white-topped one
+  sarraceniaOf({ id: 'sarracenia', label: 'Trumpet pitcher (yellow)', height: 0.8, n: [9, 12], big: [6, 8], size: [0.62, 0.8], mouth: [0.05, 0.062], rise: 0.95, swords: 3,
+    foot: '#56742a', leaf: { a: '#8c9a26', b: '#d2d24e', c: '#5a6a22' }, swordLeaf: { a: '#4a6a22', b: '#8aa23a', c: '#4a5a1e' },
+    skin: { a: '#b8b42c', b: '#ecea72', vein: '#a04a1c', veins: 0.22, from: 0.72, full: 0.9 },
+    lip: { r: 0.1, ribs: 8, a: '#8a8a1e', b: '#c8c452' }, inside: { a: '#d8d488', b: '#5a5414', vein: '#a0301a', veins: 0.45 },
+    lid: { size: 1.3, open: 0.5, cup: 0.5, neck: 0.95, a: '#aca42a', b: '#e6e070', vein: '#a04a1c', veins: 0.2 } }),
+  sarraceniaOf({ id: 'sarraceniaWhite', label: 'Trumpet pitcher (white-topped)', height: 0.85, n: [8, 11], big: [5, 7], size: [0.62, 0.85], mouth: [0.055, 0.068], rise: 1.05, swords: 6,
+    foot: '#4e6a26', leaf: { a: '#4e6a24', b: '#7a8a34', c: '#5a3a1e' }, swordLeaf: { a: '#5a4a22', b: '#9a6a3a', c: '#4a3a1e' },
+    skin: { a: '#ece8e0', b: '#fffcf4', vein: '#8a1a22', veins: 0.55, from: 0.66, full: 0.8 },
+    lip: { r: 0.1, ribs: 10, a: '#7a3424', b: '#e4d4c4' }, inside: { a: '#ece4d8', b: '#5a2414', vein: '#8a1a22', veins: 0.6 },
+    lid: { size: 1.3, open: 0.7, cup: 0.42, neck: 1.0, a: '#e2d8cc', b: '#fffaf2', vein: '#8a1a22', veins: 0.7 } }),
   // MANGROVE: a small tree standing in the water on arching stilt roots from low on its trunk, a dense rounded crown of
   // leathery oval leaves, and thin breathing roots poking up out of the water all round it
   { id: 'mangrove', label: 'Mangrove', family: 'Water and waterside', height: 6, quality: { potato: 640, normal: 2400, gaming: 4320 }, girth: 1.8, youngReach: 0.6, sprout: { col: 3, len: 0.05 }, water: { r: 3.6 },
@@ -1257,12 +1285,12 @@ export const RECIPES = [
     ],
     foliage: [
       { type: 'frond', on: 'blade', cell: 'lance', width: [0.09, 0.11], fold: 0.15, roll: 0.15 },
-      { type: 'vessels', on: 'tendril', prob: 0.4, size: [0.12, 0.17], mouth: [0.14, 0.16], lean: [0, 0.08], sides: [6, 12], wall: 0.05, floor: 0.55, fromBack: true, youngSize: 0.3, foot: '#8aa83a', bark: 'flesh', leaf: { a: '#b03a2c', b: '#e07a5c', mute: 0 },
+      { type: 'vessels', on: 'tendril', prob: 0.45, size: [0.12, 0.17], mouth: [0.14, 0.16], lean: [0, 0.08], sides: [6, 12], wall: 0.05, floor: 0.55, fromBack: true, youngSize: 0.3, hangOnly: 0.03, bareCurl: { len: 0.35, turns: 1.25 }, slant: { rise: 1.3, from: 0.64 }, foot: '#8aa83a', bark: 'flesh', leaf: { a: '#b03a2c', b: '#e07a5c', mute: 0 },          // (FLORA NEAR: every pitcher hangs clear of the ground from its own tendril, which curls under its foot and up into it; a tendril with no pitcher is a short curl; the mouth an oblique oval rising at the back to the lid's hinge)
         profile: [[0.4, 0], [1.1, 0.03], [1.6, 0.09], [1.9, 0.17], [1.92, 0.26], [1.6, 0.36], [1.1, 0.48], [0.97, 0.6], [1.0, 0.78], [1.04, 0.92], [1, 1]],
         // (its foot colour at most aa a channel: the pale side of the foot is made half as bright again, kept within a byte;
         // its floor seen down the mouth at the top of the swollen foot, so the inside, drawn in fewer rings, never shows through the waist)
         lip: { r: 0.13, ribs: 26, a: '#5a1010', b: '#c8443a' }, inside: { a: '#d4b4a0', b: '#6a4a1a', vein: '#8a2a2a', veins: 0.3 }, lid: { size: 1.4, open: 0.8, cup: 0.2, a: '#7a8a2a', b: '#c0b45a' },
-        wings: { n: 2, apart: 0.45, w: 0.1 } },
+        wings: { n: 2, apart: 0.45, w: 0.1 }, upperWings: { n: 2, apart: 0.45, w: 0.1 } },
     ] },
   // BROMELIAD (a red guzmania), and a smaller pink one on a branch: see bromeliadOf
   bromeliadOf({ id: 'bromeliad', label: 'Bromeliad', flower: 'bromeliad' }),
@@ -2007,6 +2035,31 @@ for (const r of RECIPES) if (DARKER[r.id]) r.leaf = { ...r.leaf, ...DARKER[r.id]
 // held now against green, healthy coconut palms in sun (reference/flora/palm/), as the game's maker asked for green ones.
 const GREENER = { palm: { a: '#2e5024', b: '#819f4d' } };          // (then darker again, half way back: the game's maker found it a glowing lime, then asked for half that change, 2026-12-13)
 for (const r of RECIPES) if (GREENER[r.id]) r.leaf = { ...r.leaf, ...GREENER[r.id], mute: 0 };
+// THE POTATO FORMS SEEN UP CLOSE (FLORA NEAR): on a phone the Potato form is what is drawn near the viewer and what every far
+// picture shows, so it has to read as the same tree as the Normal form from every side. A sweep of every tree and tall
+// plant from eight sides (rigs/flora-near) ranked these as the furthest from their Normal form; each gets its own changes
+// at Potato only (`tierForms`, grow.js), so its Normal, Gaming and Map forms stay exactly as they were.
+//   spruce, fir: the sprays thinned a whole ring at a time, the lowest ring always kept (an even cone and an even skirt,
+//     one top, not a few sprays here and there round a bare core); each spray two triangles from its foot, so twice as
+//     many rings fit in the same triangles, a little wider
+//   Scots pine, bristlecone: the limbs (the bristlecone's dead white spire and snags too) drawn at Potato, so the crown
+//     keeps its spread and the needle tufts stay at the limb ends instead of being drawn in to the trunk; more tufts kept
+//   birch, hazel, mangrove, bamboo, lantern tree: more of the leaf cards kept, each a little bigger, so the crown stays
+//     as full and as wide as the Normal form's (the lantern tree's lanterns a side fewer to pay for its dark leaves)
+// Each stays within its old Potato triangles except the birch (about +50), the bamboo (about +60) and the hazel at some
+// seeds (a few): rigs/flora-near and the report FLORA_NEAR.md say what that costs on a phone.
+const NEAR = {
+  spruce: { foliage: [{ whorls: true, tent: true, wide: 1.3 }], floor: { sprays: 0.58 } },
+  fir: { foliage: [{ whorls: true, tent: true, wide: 1.2 }], floor: { sprays: 0.6 } },
+  scotsPine: { axes: [null, null, { keep: true }], floor: { shoots: [0.14, 0.45, 2.0] } },
+  bristlecone: { axes: [null, { keep: true }, { keep: true }], floor: { shoots: [0.14, 0.45, 2.0] }, quality: { potato: 610, normal: 2400, gaming: 5600 } },          // (610: its kept limbs cost a young tree a few more triangles than the 600 it had, and no age may cost more than the grown tree)
+  birch: { floor: { cards: 0.08, grow: [0.45, 2.6] } },
+  hazel: { floor: { cards: 0.055, grow: [0.5, 2.8] } },
+  mangrove: { floor: { cards: 0.08, grow: [0.45, 2.6] } },
+  bamboo: { floor: { cards: 0.12, grow: [0.45, 2.6] } },
+  lanternTree: { foliage: [null, { sides: [4, 9] }], floor: { cards: 0.45, grow: [0.45, 2.4] } },
+};
+for (const r of RECIPES) if (NEAR[r.id]) r.tierForms = { ...(r.tierForms || {}), potato: NEAR[r.id] };
 export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 // AUTUMN (FLORA CONIFERS): a plant in its autumn, `season` 0 (summer) .. 1 (late autumn): its leaves turned toward its autumn
 // colours (`leaf.autumn.a`, `.b`), and, for a plant whose `leaf.autumn.drop` is [from, to], its leaves or needles falling
