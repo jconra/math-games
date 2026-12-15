@@ -15,9 +15,9 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 export const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 6, GallimimusBaby: 5, 'Tyrannosaurus-Smart': 4, Giganotosaurus: 4, TrexBaby: 4,
   Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 4, Repenomamus: 2,
   Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 3, OviraptorBaby: 3,
-  Pachycephalosaurus: 3, PachycephalosaurusBaby: 3, Deinonychus: 3, SpinosaurusBaby: 3, Coelophysis: 3,
-  Compsognathus: 3, Spinosaurus: 3, Carnotaurus: 3, Ceratosaurus: 3, Albertosaurus: 3, Troodon: 3,
-  Velociraptor: 3, Dilophosaurus: 3, 'Tyrannosaurus-HD3.5': 3 };
+  Pachycephalosaurus: 4, PachycephalosaurusBaby: 3, Deinonychus: 4, SpinosaurusBaby: 4, Coelophysis: 3,
+  Compsognathus: 4, Spinosaurus: 4, Carnotaurus: 3, Ceratosaurus: 3, Albertosaurus: 3, Troodon: 3,
+  Velociraptor: 4, Dilophosaurus: 3, 'Tyrannosaurus-HD3.5': 3 };
 export const modelVersion = (name) => (MODEL_VERSION[name] ? '?v=' + MODEL_VERSION[name] : '');
 export async function loadModels(names, base, { lambert = false, onEach = () => {} } = {}) {
   // (round eleven: the Models Lab's small copies are meshopt-packed; three r0.158's own decoder, copied beside the page)
