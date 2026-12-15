@@ -144,12 +144,12 @@ function placeLabels() {
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 // (a model re-made since it was first served carries a version on its address, so a returning visitor gets the new file)
-const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 4, GallimimusBaby: 4, 'Tyrannosaurus-Smart': 3, Giganotosaurus: 3, TrexBaby: 3,
-  Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 3, Repenomamus: 2,
-  Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 2, OviraptorBaby: 2,
-  Pachycephalosaurus: 2, PachycephalosaurusBaby: 2, Deinonychus: 2, SpinosaurusBaby: 2, Coelophysis: 2,
-  Compsognathus: 2, Spinosaurus: 2, Carnotaurus: 2, Ceratosaurus: 2, Albertosaurus: 2, Troodon: 2,
-  Velociraptor: 2, Dilophosaurus: 2, 'Tyrannosaurus-HD3.5': 2 };
+const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 5, GallimimusBaby: 4, 'Tyrannosaurus-Smart': 4, Giganotosaurus: 4, TrexBaby: 4,
+  Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 4, Repenomamus: 2,
+  Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 3, OviraptorBaby: 3,
+  Pachycephalosaurus: 3, PachycephalosaurusBaby: 3, Deinonychus: 3, SpinosaurusBaby: 3, Coelophysis: 3,
+  Compsognathus: 3, Spinosaurus: 3, Carnotaurus: 3, Ceratosaurus: 3, Albertosaurus: 3, Troodon: 3,
+  Velociraptor: 3, Dilophosaurus: 3, 'Tyrannosaurus-HD3.5': 3 };
 const urlOf = (file) => new URL(INFO[file].where + file + '.glb' + (MODEL_VERSION[file] ? '?v=' + MODEL_VERSION[file] : ''), import.meta.url).href;
 function load(file, url) {
   const key = url || file;
