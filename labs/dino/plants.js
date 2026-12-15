@@ -1,18 +1,22 @@
 // THE PLANTS, CHEAPLY (the game's maker was sad not to have the plants just finished): the Flora Library's own trees,
 // ferns and shrubs (labs/flora/lib/flora.js) on the land file's own trees, each kind where the Erosion Lab put it, so the
 // animals walk round the same trunks the simulation steers them round; and the library's grass tufts on the soil near the
-// eye. Every copy is drawn by the library's own steps by distance (a Stand): whole near, simple (its Map form) further,
-// a flat stand-in card further still, then nothing (the ground beyond wears the wood's colour: land.js darkens it).
+// eye. Every copy is drawn by the library's own steps by distance (a Stand): whole near, then its own picture (FLORA FAR:
+// a picture of that very tree, so its shape and colour match the tree you were just looking at), then nothing (the
+// ground beyond wears the wood's colour: land.js darkens it).
 // Real placement by wetness comes later; this is the land file's placing, as the Erosion Lab baked it.
-import { Flora } from '../flora/lib/flora.js?v=45';
+import { Flora } from '../flora/lib/flora.js?v=46';
 import { treesNear, grassSpots } from './land.js';
 
-// for each quality: the whole and simple forms, how far the steps reach (the library's own steps stretched), how far
-// round the eye trees are laid out, the grass's reach and spacing
+// for each quality: the form drawn near (whole), the picture's size beyond it (far: the library's FAR, which also says
+// where it takes over, by how tall a tree stands on the screen), where nothing is drawn (gone, in plant heights), how far
+// round the eye trees are laid out, the grass's reach and spacing. (Before FLORA FAR: Potato drew every tree, even the
+// nearest, in its Map form and Normal a Map form in the middle distance, each grown again with fewer pieces, so its
+// limbs went other ways than the tree's.)
 const Q = {
-  potato: { whole: 'map', simple: 'map', scale: 0.4, reach: 200, grass: 0, every: 2.2 },
-  normal: { whole: 'potato', simple: 'map', scale: 0.6, reach: 330, grass: 26, every: 1.5 },
-  gaming: { whole: 'normal', simple: 'potato', scale: 1, reach: 560, grass: 45, every: 1.1 },
+  potato: { whole: 'potato', far: 'potato', gone: 12, reach: 200, grass: 0, every: 2.2 },
+  normal: { whole: 'potato', far: 'normal', gone: 18, reach: 330, grass: 26, every: 1.5 },
+  gaming: { whole: 'normal', far: 'gaming', gone: 30, reach: 560, grass: 45, every: 1.1 },
 };
 const TUFTS = ['tuftShort', 'tuftTall', 'tuftDry'];
 // (FLORA BARK: the bark's depth by tier: Potato its furrows shaded only, Normal lit by its relief, Gaming its furrows shading themselves close up)
@@ -29,7 +33,7 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
     if (s && s.cap >= n && s.q === q) return s;
     if (s) { scene.remove(s.group); s.dispose(); }
     const cap = Math.max(64, Math.ceil(n * 1.5));
-    s = flora.stand(k, cap, { quality: q.whole, simple: q.simple, shadow: false, seed: 3 + kinds.indexOf(k) }); s.cap = cap; s.q = q; s.stride = 2.5; scene.add(s.group); stands.set(k, s);
+    s = flora.stand(k, cap, { quality: q.whole, far: q.far, gone: q.gone, shadow: false, seed: 3 + kinds.indexOf(k) }); s.cap = cap; s.q = q; s.stride = 2.5; scene.add(s.group); stands.set(k, s);
     return s;
   }
   let at = null, on = true, grassOn = true;
@@ -59,7 +63,7 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
     stats.whole = stats.simple = stats.standIn = stats.triangles = 0; stats.trees = 0;
     for (const s of stands.values()) {
       s.group.visible = on; if (!on) continue;
-      s.update(camera, q.scale); stats.whole += s.stats.whole; stats.simple += s.stats.simple; stats.standIn += s.stats.standIn; stats.triangles += s.stats.triangles; stats.trees += s.count;
+      s.update(camera); stats.whole += s.stats.whole; stats.simple += s.stats.simple; stats.standIn += s.stats.standIn; stats.triangles += s.stats.triangles; stats.trees += s.count;
     }
     // (grass only when the eye is low enough to see it)
     const wantGrass = grassOn && q.grass > 0 && high < q.grass * 2.5;
