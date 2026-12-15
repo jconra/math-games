@@ -7,9 +7,9 @@
 // one gets its own name (from what most sets it apart), its own line in the charts and its own branch in the family
 // tree. Before that, a female already prefers mates whose genes are near her own.
 // The same yearly look records each species' average and spread for every gene (the trait charts draw them).
-import { NG, G, geneName } from './traits.js?v=14';
-import { SPECIES } from './species.js?v=14';
-import { TPY } from './world.js?v=14';
+import { NG, G, geneName } from './traits.js?v=15';
+import { SPECIES } from './species.js?v=15';
+import { TPY } from './world.js?v=15';
 
 const SAMPLE_MOST = 260;
 // what a gene's change is called in a name: [gene, when it is higher, when it is lower]

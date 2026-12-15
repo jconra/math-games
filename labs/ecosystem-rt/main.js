@@ -3,22 +3,22 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { formName } from './real.js?v=14';
-import { makeMenus } from './windows.js?v=14';
-import { makeView, drawBody, skin } from './draw.js?v=14';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=14';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=14';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=14';
-import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen } from './animals.js?v=14';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=14';
+import { formName } from './real.js?v=15';
+import { makeMenus } from './windows.js?v=15';
+import { makeView, drawBody, skin } from './draw.js?v=15';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=15';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=15';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=15';
+import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine } from './animals.js?v=15';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=15';
 // (round ten: running for cover and lying low are shown as such, not by the state they use (keeping with the herd, standing))
 const doingOf = (state, why) => why === WHY_TO_COVER ? 'running for cover' : why === WHY_LIE_LOW ? 'lying low' : DOING[state];
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=14';
-import { logCsv } from './runlog.js?v=14';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=14';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=14';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=14';
-import { nameOf, storyLines } from './story.js?v=14';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=15';
+import { logCsv } from './runlog.js?v=15';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=15';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=15';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=15';
+import { nameOf, storyLines } from './story.js?v=15';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -43,11 +43,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=14');
+  const { makeEngine } = await import('./engine.js?v=15');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=14', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=15', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -104,7 +104,7 @@ const trueB = chip('True size', 'Draw every animal at its real length however fa
 if (Q.get('true') === '1') { view.trueSize = true; trueB.classList.add('on'); }
 clock.append(trueB);
 // how the animals are coloured, and a way straight to the action
-const COLOURS = [['skin', 'own skin', 'Each animal in its own skin colour, from its genes: this is what shows a group drifting apart.'], ['species', 'species', 'Each animal in its species\' colour from the charts.'],
+const COLOURS = [['skin', 'own skin', 'Each animal in its own skin colour, from its genes: this is what shows a group drifting apart.'], ['species', 'species', 'Each animal in its species\' colour from the charts; the real species inside a kind (a duck-bill herd\'s Parasaurolophus, Corythosaurus, Edmontosaurus and Ouranosaurus) in lighter and darker shades of it.'],
   ['doing', 'what it is doing', 'Green eating, blue drinking, violet resting, yellow fleeing, orange stalking, red chasing or fighting, pink mating, teal with its herd or mother.'],
   ['hunger', 'hunger', 'Green well fed, through yellow, to red starving.'], ['health', 'health', 'Green sound, through yellow, to red badly hurt or sick.'],
   ['scent', 'scent', 'The land goes dark and shows the scent on the ground: pale yellow where plant eaters have passed (brightest where a herd has just been), red where hunters have. Trails fade within a day. Watch a hungry hunter walk up a yellow trail.']];
@@ -438,7 +438,7 @@ function showCard() {
   // (round six, "No death of old age": past its failing days it lives on at its weakest until something kills it)
   if (c.alive && c.fail > 0) cardEl.append(el('div', 'cw-sum', c.never && c.fail >= 1 ? 'Very old: at its weakest. It will not die of old age: it walks, but can hardly run or fight, and lives on until something kills it.' : 'Very old: its body is failing (' + pc(c.fail) + '% of the way to its ' + (c.never ? 'weakest' : 'end') + '). It runs, fights and lasts out a chase less and less, and a hunter will most likely take it ' + (c.never ? 'soon.' : 'before its time runs out.')));
   if (!c.alive) { cardEl.append(el('div', 'cw-sum', 'It has died, of ' + CAUSES[c.cause] + ', at ' + yrs(c.age) + ' old.')); cardEl.append(storyOf(c, true)); return; }
-  const doing = el('div', 'cw-sum'); doing.append(el('b', '', doingOf(c.state, c.why).replace(/^./, (m) => m.toUpperCase())), (c.target ? ' (' + (c.target.young ? 'a young ' : 'a ') + c.target.name + ', ' + Math.round(c.target.kg) + ' kg)' : '') + ', because ' + WHY[c.why] + '.'); cardEl.append(doing);
+  const doing = el('div', 'cw-sum'); doing.append(el('b', '', doingOf(c.state, c.why).replace(/^./, (m) => m.toUpperCase())), (c.target ? ' (' + (c.target.young ? 'a young ' : 'a ') + (c.target.form ? formName(c.target.form) : c.target.name) + ', ' + Math.round(c.target.kg) + ' kg)' : '') + ', because ' + WHY[c.why] + '.'); cardEl.append(doing);
   const fol = chip(following ? 'Following' : 'Follow', 'Keep the map centred on this animal.', () => { following = !following; showCard(); }); fol.classList.toggle('on', following);
   cardEl.append(row(fol, chip('Zoom in', 'Go close to it.', () => { view.cam.s = Math.max(view.cam.s, 5); following = true; showCard(); }), chip('Let go', 'Stop watching this animal.', () => watchId(0))));
   const needs = group('Needs', true, 'Each from 0 to 100. The pull of each need when it last chose what to do is in brackets: the strongest wins.');
@@ -454,15 +454,15 @@ function showCard() {
   if (h.worms > 0.15) ills.push('parasites (' + (h.worms > 0.6 ? 'a heavy load' : h.worms > 0.35 ? 'a middling load' : 'a light load') + ')');
   const ill = el('div', 'cw-note'); ill.textContent = (ills.length ? 'Wrong with it: ' + ills.join('; ') + '.' : 'Nothing wrong with it.') + (h.immune ? ' It has had the sickness and cannot catch it again for a while.' : '') + (h.scars ? ' Old injuries: ' + h.scars + '.' : ''); cardEl.append(ill);
   const f = c.fam, fam = el('div', 'cw-note'); fam.textContent = 'Family: ' + (f.gen === 0 ? 'one of the first of this run' : 'generation ' + f.gen + ', mother #' + f.mom + ', father #' + f.dad) + (f.withMom ? '; still at its mother\'s side' : '')
-    + (c.sex ? '; ' + f.kids + ' young hatched' + (f.young ? ', ' + f.young + ' still at her side' : '') + (f.eggs ? '; a nest of ' + f.eggs + ' eggs' : '') + (f.gravid ? '; carrying eggs' : '') : '') + (sp.meat ? '; ' + f.kills + ' kills' : '') + '.'; cardEl.append(fam);
+    + (c.sex ? '; ' + f.kids + ' young hatched' + (f.young ? ', ' + f.young + ' still at her side' : '') + (f.eggs ? '; a nest of ' + f.eggs + ' eggs' : '') + (f.gravid ? '; carrying eggs' + (f.mate ? ' by male #' + f.mate.id + (f.mate.form ? ', a ' + formName(f.mate.form) : '') : '') : '') : '') + (sp.meat ? '; ' + f.kills + ' kills' : '') + '.'; cardEl.append(fam);
   if (f.mom && f.gen > 0) cardEl.append(row(chip('Its mother', 'Watch its mother instead, if she is alive.', () => watchId(f.mom, following))));
   // (its group and its place in it)
-  const q = c.grp, place = [], go = [];
-  if (q.holds) { place.push('A leading male: he holds a ground reaching ' + Math.round(q.holds.r) + ' map units from its middle, with ' + q.holds.females + ' female' + (q.holds.females === 1 ? '' : 's') + ' and ' + q.holds.young + ' young in it'); }
+  const q = c.grp, place = [], go = [], own = f.own && c.form ? formName(c.form) : '';   // (round fourteen: with species keeping to their own, its group is of its species)
+  if (q.holds) { place.push('A leading male: he holds a ground reaching ' + Math.round(q.holds.r) + ' map units from its middle, with ' + q.holds.females + (own ? ' ' + own : '') + ' female' + (q.holds.females === 1 ? '' : 's') + ' and ' + q.holds.young + ' young in it'); }
   else if (c.grow >= 1 && !c.sex && q.inGround) { place.push('A pack male: born in the ground of ' + (q.inGround.male ? 'male #' + q.inGround.male : 'a male who has died') + ', he lives in it and hunts with it (packs like wolves)'); if (q.inGround.male) go.push(['Its leading male', q.inGround.male]); }
   else if (c.grow >= 1 && !c.sex && q.kindHolds) place.push(q.landless ? 'A male without a ground' : 'A male looking for ground of his own');
-  if (q.partner) { place.push('paired with male #' + q.partner + (q.holds ? ', who shares his ground' : ': they keep together and hunt together')); go.push(['Its partner', q.partner]); }
-  if (c.sex && c.grow >= 1 && q.inGround) { place.push(q.inGround.male ? 'A female in the group of male #' + q.inGround.male + ' (' + q.inGround.females + ' females in his ground)' : 'A female in a ground whose male has died'); if (q.inGround.male) go.push(['Her male', q.inGround.male]); }
+  if (q.partner) { place.push('paired with male #' + q.partner + (own ? ', a ' + own : '') + (q.holds ? ', who shares his ground' : ': they keep together and hunt together')); go.push(['Its partner', q.partner]); }
+  if (c.sex && c.grow >= 1 && q.inGround) { place.push(q.inGround.male ? 'A female in the group of male #' + q.inGround.male + (own ? ', a ' + own : '') + ' (' + q.inGround.females + ' females in his ground)' : 'A female in a ground whose male has died'); if (q.inGround.male) go.push(['Her male', q.inGround.male]); }
   if (c.grow < 1 && q.fam) place.push('Young of a family group: it stays with ' + (q.fam === f.mom ? 'its mother' : 'a female of the group (#' + q.fam + ')') + ' and feeds where she feeds until ' + pc(q.until) + '% grown');
   else if (c.grow < 1 && q.inGround) place.push('Young of the group of ' + (q.inGround.male ? 'male #' + q.inGround.male : 'a ground whose male has died'));
   if (q.left && c.grow < 1) place.push('A young male that has left his family to find ground of his own');
@@ -473,8 +473,8 @@ function showCard() {
   if (go.length) cardEl.append(row(...go.map(([t, id]) => chip(t, 'Watch it instead.', () => watchId(id, following)))));
   // (round six: the herd or pack it is in, by name, and its life story)
   if (c.group) { const gp = c.group, kind = SPECIES[gp.k], word = groupWord(gp.k), lead = gp.lead === c.id;
-    const hEl = el('div', 'cw-note'); hEl.title = 'A herd or pack is three or more of a kind within reach of one another (or of one another\'s neighbours), as last seen. It is named after its longest-lived member.';
-    hEl.textContent = (lead ? 'It leads ' : 'It is in ') + nameOf(gp.lead) + '\'s ' + word + ': ' + gp.n + ' ' + kind.name.toLowerCase() + 's, ' + gp.young + ' of them young.'; cardEl.append(hEl);
+    const hEl = el('div', 'cw-note'); hEl.title = 'A herd or pack is three or more of a kind within reach of one another (or of one another\'s neighbours), as last seen' + (gp.form ? ', all of one species ("Species keep to their own" is on: other species of its kind may be close by, in herds of their own)' : '') + '. It is named after its longest-lived member.';
+    hEl.textContent = (lead ? 'It leads ' : 'It is in ') + nameOf(gp.lead) + '\'s ' + word + ': ' + gp.n + ' ' + (gp.form ? formName(gp.form) : kind.name.toLowerCase() + 's') + ', ' + gp.young + ' of them young.'; cardEl.append(hEl);
     if (!lead) cardEl.append(row(chip('Its ' + word + '\'s leader', 'Watch ' + nameOf(gp.lead) + ' instead.', () => watchId(gp.lead, following)))); }
   cardEl.append(storyOf(c, storyOpen));
   // (a hunter: its tally of how its carcass trips have paid, and how hard hunger is driving it)
@@ -522,6 +522,10 @@ function showStories() {
   if (!storiesEl || !menus.isOpen('stories')) return;
   storiesEl.replaceChildren();
   storiesEl.append(el('div', 'cw-note', st.n + ' animals. Press a name to follow it; its card shows its story.'));
+  // (round fourteen: the species inside each kind that has several, how many of each now)
+  const own = !T || T.ownSpecies > 0, fc = formCounts(st.buf, st.n), inside = group('Species inside the kinds', true, 'Five kinds are each a mix of real species. ' + (own ? 'With "Species keep to their own" on (Costs), each species has its own herds, packs and grounds and mates only with its own kind of animal; a species with none left is gone for good. On the island the duck-bill and the mid hunter start with only enough animals for two of their four species.' : 'With "Species keep to their own" off (Costs), a kind\'s species are only looks: they live and mate as one.'));
+  for (const k in fc) { const d = el('div', 'cw-note'); d.textContent = formLine(+k, fc[k], formName) + '.'; inside.append(d); }
+  storiesEl.append(inside);
   const big = group('The big hunters (' + (st.big || []).length + ')', true, 'Every tyrant on the map, grown or growing: its name, sex, age and what it is doing. Press one to follow it.');
   if (!(st.big || []).length) big.append(el('div', 'cw-note', 'None alive.'));
   const bigRow = el('div', 'cw-row'); big.append(bigRow);
@@ -536,7 +540,7 @@ function showStories() {
   for (const [k, L] of byKind) {
     const sp = SPECIES[k], word = groupWord(k); herds.append(el('div', 'tb-kind', sp.name + ' ' + word + 's'));
     const wrap = el('div', 'cw-row');
-    for (const g of L.slice(0, 12)) { const c = chip(nameOf(g.lead) + '\'s ' + word + ' · ' + g.n + (g.young ? ' (' + g.young + ' young)' : ''), 'Follow the ' + word + '\'s leader, ' + nameOf(g.lead) + '.', () => { view.cam.s = Math.max(view.cam.s, 2.2); watchId(g.lead, true); }); c.classList.toggle('on', !!card && card.group && card.group.lead === g.lead); wrap.append(c); }
+    for (const g of L.slice(0, 12)) { const c = chip(nameOf(g.lead) + '\'s ' + word + ' · ' + g.n + (g.form ? ' ' + formName(g.form) : '') + (g.young ? ' (' + g.young + ' young)' : ''), 'Follow the ' + word + '\'s leader, ' + nameOf(g.lead) + '.', () => { view.cam.s = Math.max(view.cam.s, 2.2); watchId(g.lead, true); }); c.classList.toggle('on', !!card && card.group && card.group.lead === g.lead); wrap.append(c); }
     if (L.length > 12) wrap.append(el('span', 'cw-note', ' and ' + (L.length - 12) + ' smaller'));
     herds.append(wrap);
   }

@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=14';
-import { SPECIES, WEAPONS } from './species.js?v=14';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=14';
-import * as C from './costs.js?v=14';
-import { founder } from './genetics.js?v=14';
-import { capsuleOf, inObstacle } from './physics.js?v=14';
-import { hash2 } from './rng.js?v=14';
-import { lengthOf } from './real.js?v=14';
+import { G, NG } from './traits.js?v=15';
+import { SPECIES, WEAPONS } from './species.js?v=15';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=15';
+import * as C from './costs.js?v=15';
+import { founder } from './genetics.js?v=15';
+import { capsuleOf, inObstacle } from './physics.js?v=15';
+import { hash2 } from './rng.js?v=15';
+import { lengthOf } from './real.js?v=15';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -239,6 +239,14 @@ export function dealForms(sp, made) {
   fem.forEach((a, i) => { a.form = order[i % n]; }); mal.forEach((a, i) => { a.form = order[i % n]; });
   return true;
 }
+// (round fourteen, for the labs: how many of each species inside each kind that has several, from a frame's packed animals (slot 6 the
+// kind, slot 24 the species): { kind index: [how many of each, in species.js order] }; and that as one line of words)
+export function formCounts(buf, n) {
+  const out = {}; for (let k = 0; k < SPECIES.length; k++) { const F = SPECIES[k].forms; if (F && F.length > 1) out[k] = new Array(F.length).fill(0); }
+  if (buf) for (let i = 0, o = 0; i < n; i++, o += STRIDE) { const c = out[buf[o + 6] | 0]; if (c) c[buf[o + 24] | 0]++; }
+  return out;
+}
+export const formLine = (k, c, name = (x) => x) => SPECIES[k].name + ': ' + SPECIES[k].forms.map((f, i) => name(f[0]) + ' ' + (c[i] || 'none')).join(', ');
 export function makeAnimal(sim, k, lin, genes, x, y, grow) {
   const a = new Animal(), rng = sim.rng;
   // (a hatchling's sex is a coin toss, unless "Babies balance the sexes" tilts it toward the sex its kind is short of)
