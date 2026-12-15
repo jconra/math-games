@@ -54,7 +54,7 @@ import { buildOutside } from '../../kit/outside.js';
 import { standingAntenna } from '../../src/jobs/antennalink.js';
 import { OUTSIDE_BOX, OUTSIDE_VIEWS } from '../../kit/outside-plan.js';
 import { STATION_LOOK, SETTINGS, SETTING, HULL_LOOKS, LOOK_NAMES, GROUPS, GROUP_NAMES, FINISHES, FINISH_NAMES, FINISH_USES, readLook, writeLook, readShape, isLookText, sameLook, lookName, showValue } from '../../kit/hull-look.js';
-import { makeMenus } from '../crew/windows.js';
+import { makeMenus } from '../crew/windows.js?v=2';
 import { SAMPLE_BOX, SHAPES, SHAPE_NAMES, SHAPE_SAYS, shapePlan } from './sample-plan.js';
 import { inside, markers, stationMarkers } from './dressing.js';
 

@@ -9,7 +9,7 @@
 import { makeGPU } from './gpu.js';
 import { makePipeline, STAGES } from './pipeline.js?v=21';
 import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=58';
-import { makeMenus } from './windows.js';
+import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=2';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
 import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=26';

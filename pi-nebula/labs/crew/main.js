@@ -85,7 +85,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadCrew, makeCrew, fitFor, HEAD_LIMITS, ARMS_LIMITS, SHOULDER_LIMITS, SHOULDER_STEP, TUCK_MAX, HUG_GAP, HUG_MAX, HUG_DEFAULT, CLIPS, JOBS, UNIFORM_COLOURS, BAND_COLOURS, SIZES, SKIN_TONES, HAIR_COLOURS, EYE_COLOURS, FACE, EXPRESSIONS } from '../../kit/crew.js';
 import { makeMaterials } from '../../kit/materials.js';
 import { buildRoom } from '../../kit/layout.js';
-import { makeMenus } from './windows.js';
+import { makeMenus } from './windows.js?v=2';
 import { makeThumbs } from './thumbs.js';
 import { makeLineup, KINDS as LINEUPS } from './lineup.js';
 import { referenceFigure } from './reference.js';

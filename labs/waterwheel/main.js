@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { makeWaterWheel, shared, stoneReady } from './lib/waterwheel.js?v=3';
 import { settle, sizes, PRESETS, KINDS, RANGES, DEFAULTS } from './lib/rules.js?v=3';
-import { makeMenus } from './windows.js';
+import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
 
 const Q = new URLSearchParams(location.search);

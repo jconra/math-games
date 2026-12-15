@@ -6,6 +6,7 @@
 //   THE MASTER MENU: a small floating panel of small buttons, one a category; dragged by its top bar anywhere on the
 //     screen; it has no X (it never closes) and stays above the windows. A button is lit while its window is open, and
 //     opens or closes it.
+//     The button at the right of its bar minimises it to the bar alone and opens it again (kept with the places).
 //   EACH CATEGORY'S WINDOW: dragged by its top bar, closed by the X at its top right (or Esc, the one in front); several
 //     may be open; the one touched comes to the front. (2026-11-15; the game's maker: "For the sub-windows can you make
 //     them large enough so I don't have to scroll, or make the windows resizable.") Both: a window OPENS BIG ENOUGH TO
@@ -34,6 +35,10 @@ export function makeMenus({ items, store = 'crewlab.windows.v1', top = () => 0, 
   master.className = 'cm'; master.id = 'master'; master.setAttribute('aria-label', 'Crew Lab menu');
   const mbar = document.createElement('div'); mbar.className = 'cm-bar'; mbar.title = 'Drag me anywhere';
   mbar.innerHTML = '<span class="cm-grip" aria-hidden="true">⠿</span><span>Menu</span>';
+  // (the master menu MINIMISES, never closes (the game's maker, 2026-12-06: "a master menu ... which can be minimized, but
+  // never closed"): the button at the right of its bar shrinks it to the bar alone and opens it again; kept with the places)
+  const mini = document.createElement('button'); mini.type = 'button'; mini.className = 'cm-min'; mbar.append(mini);
+  let small = false;
   const list = document.createElement('div'); list.className = 'cm-items';
   const btn = {};
   for (const it of items) {
@@ -43,6 +48,20 @@ export function makeMenus({ items, store = 'crewlab.windows.v1', top = () => 0, 
     list.append(b); btn[it.id] = b;
   }
   master.append(mbar, list); document.body.append(master);
+  // (small: only the bar shows, everything else in the menu (its buttons, a lab's own rows) hidden by the css; its right
+  // edge stays where it was; open windows stay open)
+  function shrink(on, keep = true) {
+    const r = master.getBoundingClientRect();
+    small = !!on; master.classList.toggle('cm-small', small);
+    master.style.maxWidth = small ? Math.ceil(r.width) + 'px' : '';          // (never wider than it is open)
+    const say = small ? 'Open this menu' : 'Shrink this menu to its bar';
+    // (its hover description: where the lab's hover tips have taken the title into data-tip, there)
+    mini.textContent = small ? '+' : '−'; if (mini.dataset.tip != null) mini.dataset.tip = say; else mini.title = say;
+    mini.setAttribute('aria-label', say); mini.setAttribute('aria-expanded', String(!small));
+    if (keep) { master.style.left = '0px'; place(master, r.right - master.offsetWidth, r.top); save(); }          // (measured at the left, where nothing squeezes it)
+  }
+  shrink(false, false);
+  mini.onclick = () => shrink(!small);
   // ── a window ──
   function make(it) {
     const w = document.createElement('section'); w.className = 'cw'; w.id = 'win-' + it.id; w.hidden = true;
@@ -104,7 +123,7 @@ export function makeMenus({ items, store = 'crewlab.windows.v1', top = () => 0, 
   const at = (el) => [parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0];
   // (a window's place is kept once it has one, open or not; one never opened this tab keeps the place it was kept at)
   function save() {
-    const s = { master: at(master), open: order.slice(), at: { ...(kept.at || {}) }, size: { ...(kept.size || {}) } };
+    const s = { master: at(master), small, open: order.slice(), at: { ...(kept.at || {}) }, size: { ...(kept.size || {}) } };
     for (const [id, W] of wins) if (W.placed && !W.el.hidden) s.at[id] = at(W.el);
     for (const [id, W] of wins) if (W.sized && !W.el.hidden) s.size[id] = [W.el.offsetWidth, W.el.offsetHeight];
     try { sessionStorage.setItem(store, JSON.stringify(s)); } catch (_) { /* not kept: nothing lost but the places */ }
@@ -168,11 +187,12 @@ export function makeMenus({ items, store = 'crewlab.windows.v1', top = () => 0, 
   }
   // the master menu where it was (this tab), else at the top right, under the title strip on a narrow screen
   requestAnimationFrame(() => {
+    if (kept.small) shrink(true, false);
     if (kept.master) place(master, kept.master[0], kept.master[1]);
     else place(master, innerWidth - master.offsetWidth - GAP, innerWidth < 720 ? top() + GAP : GAP);
     for (const id of kept.open || []) if (wins.has(id) || items.some((i) => i.id === id)) open(id, true);
   });
-  drag(mbar, master, save);
+  drag(mbar, master, save, (e) => mini.contains(e.target));
   addEventListener('resize', fit);
   // (Esc closes the window in front)
   addEventListener('keydown', (e) => {
@@ -181,7 +201,7 @@ export function makeMenus({ items, store = 'crewlab.windows.v1', top = () => 0, 
     open(order[order.length - 1], false);
   });
   return {
-    master, open, front, fit,
+    master, open, front, fit, minimise: shrink, isSmall: () => small,
     isOpen: (id) => !!(wins.get(id) && !wins.get(id).el.hidden),
     body: (id) => (wins.get(id) || make(items.find((i) => i.id === id))).body,
     ids: () => items.map((i) => i.id),

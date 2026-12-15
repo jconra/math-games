@@ -4,7 +4,7 @@
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
 import { formName } from './real.js?v=12';
-import { makeMenus } from './windows.js?v=12';
+import { makeMenus } from './windows.js?v=13';
 import { makeView, drawBody, skin } from './draw.js?v=12';
 import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=12';
 import { el, control, group, row, chip, hoverTips } from './ui.js?v=12';
