@@ -14,7 +14,7 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?pool=8 (a water plant's pool that wide, for a patch of them)  ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=46';
+import { Flora } from './lib/flora.js?v=47';
 import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=46';
 import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=46';
 import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=46';
@@ -43,7 +43,8 @@ const S = {
   vary: Q.get('vary') != null ? +Q.get('vary') : 1,          // (how much one copy's colour differs from the next: 0 none, 1 the usual)
   flower: Q.get('flower') || '', flowerShare: +(Q.get('fshare') || 0.6), bloom: +(Q.get('bloom') || 1), flowerHue: +(Q.get('fhue') || 0), flowerSeed: +(Q.get('fseed') || 1),          // (the Flowers window: which flower is in the plant's socket, how many ends carry it, bud to over, its colours turned, the other-world seed)
   painted: Q.get('ground') === 'plain' ? 0 : 1,
-  lod: Q.get('lod') === '0' ? 0 : 1, lodScale: +(Q.get('lodscale') || 1), lodTint: Q.get('lodtint') === '1' ? 1 : 0, step: Q.get('step') || 'auto',
+  lod: Q.get('lod') === '0' ? 0 : 1, farWay: Q.get('far') === 'old' ? 'old' : 'new',          // (FLORA FAR: far trees as their own picture, or ?far=old as before: grown again simpler, then a small card)
+  lodScale: +(Q.get('lodscale') || 1), lodTint: Q.get('lodtint') === '1' ? 1 : 0, step: Q.get('step') || 'auto',
   sunHeight: +(Q.get('sunh') || 46), sunTurn: +(Q.get('sunt') || 220), wind: Q.get('wind') != null ? +Q.get('wind') : WIND_START.strength, gusts: Q.get('gusts') != null ? +Q.get('gusts') : WIND_START.gusts, windTo: Q.get('windto') != null ? +Q.get('windto') : Math.round(Math.atan2(WIND_START.dir[1], WIND_START.dir[0]) * 180 / Math.PI), grid: Q.get('grid') !== '0',
   dust: +(Q.get('dust') || 0), copyDust: +(Q.get('cdust') || 0), dustSpread: Q.get('dspread') === '1' ? 1 : 0, flower2: Q.get('f2') || '#e8c018', flower2Share: +(Q.get('f2share') || 0), leafTint: Q.get('lt') || '#7a9a3a', leafShare: +(Q.get('ltshare') || 0), leafAmount: +(Q.get('ltamount') || 1),          // (the Looks window, FLORA MAKER)
   visitor: Q.get('visitor') || '', visitNear: Q.get('vnear') != null ? +Q.get('vnear') : 0,          // (FLORA FANTASY 1: a visitor the fantasy plants notice)
@@ -184,11 +185,11 @@ const MEADOW = MEADOW_FLOWERS[Q.get('meadow')] ? Q.get('meadow') : 'three';
 const FILLS = {
   meadow: { label: 'Meadow', tip: 'Five thousand tufts round the plant, every one three crossed cards, close up too: dry tufts, seed heads, broad-leaf weeds, short and tall grass, sparse and in clumps of a few sizes, with a wall of tall dark grass along a row of bushes, and flowers in big sweeps of colour: blue-purple lupine, yellow balsamroot and scarlet paintbrush, each kind in long broad bands of its own. Each kind is one draw call. The ground is painted with the same blades and colours.', kinds: [['tuftDry', 0.36], ['tuftSeed', 0.22], ['tuftShort', 0.2], ['weedBroad', 0.1], ['tuftTall', 0.12]], count: 4600, reach: 34, clear: 0.6, quality: 'normal', clumps: 150, wall: ['grassWall', 170], bushes: ['hazel', 14], ...MEADOW_FLOWERS[MEADOW] },          // (sweeps: each kind in long broad bands, thick in the middle and thinning to the edge; drifts: each in three small patches)
   field: { label: 'Field', tip: 'Many kinds of plant and grass together in the one wind: tufts of every kind, paintbrush, lupine, yarrow, thistles, sunflowers and bracken in patches, sagebrush and hazel bushes, and a few aspens and birches. Every one leans the same way at the same place, and the gusts roll across as waves (the Wind window sets the wind).', kinds: [['tuftTall', 0.2], ['tuftDry', 0.16], ['tuftSeed', 0.12], ['tuftShort', 0.12], ['tuftFlower', 0.08], ['weedBroad', 0.06], ['paintbrush', 0.07], ['lupine', 0.06], ['yarrow', 0.05], ['thistle', 0.025], ['sunflower', 0.02], ['bracken', 0.025]], count: 3000, reach: 30, clear: 0.6, quality: 'normal', clumps: 170, more: [['sagebrush', 16, 0], ['hazel', 7, 2.4], ['aspen', 4, 7], ['birch', 3, 9]] },          // (FLORA 7)
-  forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each drawn by how far away it is: whole near you, a simple tree further off, a flat stand-in card far away, and beyond that only the ground wearing the forest\'s colour (the Distance window switches this off, to compare).', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
+  forest: { label: 'Forest', tip: 'Two thousand trees of eight kinds round the plant, each drawn by how far away it is: whole near you, and once it stands only so many pixels tall on your screen, as its own picture (a picture of that very tree, so its shape and colour stay as they were); beyond that only the ground wearing the forest\'s colour. The Distance window switches this off, or back to the way it was before, to compare.', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 2000, reach: 300, clear: 14, quality: 'normal' },
   row: { label: 'Row', tip: 'Sixteen of this plant in one straight row, as a farmer plants a crop, each its own seed and a little different in size, as it is now (its growth, its season, after its harvest).', kinds: 'self', rows: 1, count: +(Q.get('fn') || 16), reach: 10, quality: 'normal' },
   crop: { label: 'Crop', tip: 'A field of this plant in straight rows, as a farmer sows a crop (a wheat field, a corn field, a rice paddy), as it is now: young, green, ripe or harvested, all together. Its rows are as far apart as the crop\'s own (a recipe\'s crop spacing); a water crop stands in a flooded paddy.', kinds: 'self', rows: true, count: +(Q.get('fn') || 0), reach: 10, quality: 'normal' },
   patch: { label: 'Patch', tip: 'Forty of this plant set about it, as a game would sow them, each of its own seed and size. A plant whose flowers are seldom up (a yucca) shows its flower stalk on only a share of them, as in the wild. The Looks window gives the copies their own flower colours, leaf tints and dust.', kinds: 'self', count: +(Q.get('pn') || 40), reach: +(Q.get('pr') || 7.5), clear: Q.get('pr') ? Math.min(1.4, +Q.get('pr') * 0.15) : 1.4, quality: 'normal' },
-  map: { label: 'Map', tip: 'A hundred thousand trees of eight kinds over six square kilometres, every one in its Map form (about 100 triangles). With the Distance window\'s stand-ins on, the far ones are one flat card each, and beyond that the ground wears the forest\'s colour.', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 100000, reach: 1400, clear: 14, quality: 'map', simple: 'map', far: [650, 3200] },
+  map: { label: 'Map', tip: 'A hundred thousand trees of eight kinds over six square kilometres. The ones near you are whole (their Potato form, about 600 triangles), the rest their own pictures, one card each, and beyond that the ground wears the forest\'s colour. (Before, in the Distance window: every one in its Map form, about 100 triangles, then a small flat card.)', stand: true, kinds: ['oak', 'beech', 'poplar', 'birch', 'aspen', 'spruce', 'scotsPine', 'ponderosa'], count: 100000, reach: 1400, clear: 14, quality: 'map', near: 'potato', simple: 'map', far: [650, 3200] },
 };
 let fill = null, fillMeshes = [], stands = [], solo = null, shown = null;
 // a copy's own look in the Patch (the Looks window): a share of them in the second flower colour, a share with tinted
@@ -212,7 +213,13 @@ function setFill(kind) {
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const put = (id, n, where) => {
     if (F.stand) {          // copies drawn by distance (every kind gone at the same 420 m, where the ground takes over)
-      const st = flora.stand(id, n, { quality: Q.get('fq') || F.quality, simple: F.simple, seed: 3 }); st.steps = F.far ? [F.far[0] / st.H * 0.5, F.far[0] / st.H, F.far[1] / st.H] : [4.5, 11, 420 / st.H]; if (F.far) st.stride = F.far[0] * 0.04;          // (far: [metres to the stand-in card, metres to the ground's colour])
+      // (FLORA FAR: whole, then its own picture, where the tree on the screen is no taller than the picture shows it, and
+      // gone where the ground takes over; as before (Distance: "Grown again"), a simpler tree grown again in the middle,
+      // then the small old card. far: [metres to the old card, metres to the ground's colour])
+      const old = S.farWay === 'old', gone = F.far ? F.far[1] : 420;
+      const st = old ? flora.stand(id, n, { quality: Q.get('fq') || F.quality, simple: F.simple || 'potato', far: 'old', seed: 3 }) : flora.stand(id, n, { quality: Q.get('fq') || F.near || F.quality, gone: gone / flora.recipeOf(id).height, seed: 3 });
+      if (old) st.steps = F.far ? [F.far[0] / st.H * 0.5, F.far[0] / st.H, F.far[1] / st.H] : [4.5, 11, 420 / st.H]; else st.gone = gone / st.H;
+      if (F.far) st.stride = F.far[0] * 0.04;
       for (let i = 0; i < n; i++) { const [x, z, size] = where(i); st.place(i, x, 0, z, rand() * 6.2832, size, rand()); }
       st.placed(); scene.add(st.group); stands.push(st); return;
     }
@@ -273,7 +280,7 @@ function setSolo() {
   if (solo) { scene.remove(solo.group); solo.dispose(); solo = null; }
   if (plant) plant.visible = S.step === 'auto';
   if (S.step === 'auto' || !plant) return;
-  solo = flora.stand(RECIPE[S.plant] || RECIPES[0], 1, { quality: S.budget > 0 ? 'normal' : S.quality, seed: S.seed, vary: S.vary });          // (one plant: its seed's own shade, as asked; seed 1 is its measured colours)
+  solo = flora.stand(RECIPE[S.plant] || RECIPES[0], 1, { quality: S.budget > 0 ? 'normal' : S.quality, seed: S.seed, vary: S.vary, ...(S.farWay === 'old' ? { simple: 'potato', far: 'old' } : {}) });          // (one plant: its seed's own shade, as asked; seed 1 is its measured colours)
   solo.place(0, 0, 0, 0, 0, 1, 0.5); solo.placed(); solo.force = Math.max(0, STEPS.indexOf(S.step)); scene.add(solo.group);          // (FLORA GROUND: these were left inside the comment above since FLORA GROW, so "This plant as" drew nothing for any plant)
 }
 
@@ -326,10 +333,11 @@ const WIN = {
     ['painted', 'Painted ground', 'toggle', null, null, 'Under the meadow: the ground painted with the same grass blades and the same colours as the tufts, so a tuft grows out of it with no visible foot. Off: plain ground.'],
   ] },
   distance: { label: 'Distance', items: [
-    ['lod', 'Stand-ins by distance', 'toggle', null, null, 'On: each tree of the Forest is drawn whole near you, as a simpler tree further off, as one flat stand-in card far away, and beyond that not at all (the ground wears the forest\'s colour). Each hand-over is a fine dither, so nothing pops. Off: every tree whole, to compare the counts.'],
-    ['lodScale', 'Distances', 0.15, 3, 0.01, 'Stretches or shrinks every step. A small number brings the simple trees, the stand-in cards and the bare coloured ground close, so you can look at them.', (v) => '×' + (+v).toFixed(2)],
-    ['lodTint', 'Show the steps in colour', 'toggle', null, null, 'Whole trees keep their own colour; simple ones are tinted blue; stand-in cards orange.'],
-    ['step', 'This plant as', 'pick', [['auto', 'Itself'], ['whole', 'Whole'], ['simple', 'Simple'], ['standin', 'Stand-in']], null, 'See the plant in front of you as each distance step draws it, close up: whole, simple (its Potato tier), or the flat stand-in card (walk round it: it turns to face you and shows the nearest of 64 views).'],
+    ['lod', 'Steps by distance', 'toggle', null, null, 'On: each tree of the Forest and the Map is drawn whole near you, and once it stands only so many pixels tall on your screen, as its own picture: a picture of that very tree from your side, lit by the same sun and leaning in the same wind, so its shape and colour stay as they were. Beyond that it is not drawn at all (the ground wears the forest\'s colour). Each hand-over is a fine dither. Off: every tree whole, to compare the counts.'],
+    ['farWay', 'Far trees', 'pick', [['new', 'Their own picture'], ['old', 'Grown again (before)']], null, 'Their own picture (now): a far tree is a picture of the very tree drawn near, taken from 144 to 256 directions. Grown again (as it was before): in the middle distance a simpler tree grown again with fewer pieces, whose limbs go other ways than the near tree\'s, then a small flat card of 64 directions lit its own way.'],
+    ['lodScale', 'Distances', 0.15, 3, 0.01, 'Stretches or shrinks every step. A small number brings the pictures and the bare coloured ground close, so you can look at them.', (v) => '×' + (+v).toFixed(2)],
+    ['lodTint', 'Show the steps in colour', 'toggle', null, null, 'Whole trees keep their own colour; pictures are tinted orange (and, the way before, the simpler trees blue).'],
+    ['step', 'This plant as', 'pick', [['auto', 'Itself'], ['whole', 'Whole'], ['simple', 'Simple (before)'], ['standin', 'Its picture']], null, 'See the plant in front of you as each distance step draws it, close up: whole, or its picture (walk round it: it turns to face you and shows the views nearest your side; close up it is soft, as it is only ever seen small). Simple is the way before only: the plant grown again at its Potato tier.'],
   ] },
   looks: { label: 'Looks', items: [
     ['dust', 'Dusty', 0, 1, 0.01, 'The whole plant greyed and paled by sun and dust, as a desert plant in a dry summer: 0 lush, 1 dusty. Only its green parts (leaves, needles, sepals); its flowers keep their colours. Baked into the plant (a recipe\'s `dust`).', pct],
@@ -454,7 +462,8 @@ function refresh(id) {
   else if (id === 'pictures') picturesWindow(body);
   else if (id === 'numbers') { if (!built.numbers) { built.numbers = el('div', 'cw-sum'); body.append(built.numbers); } refreshNumbers(); }
 }
-const distText = () => { if (!stands.length) return solo ? `This plant as drawn now: ${solo.stats.triangles.toLocaleString()} triangles. The stand-in is one card (2 triangles) with two pictures of ${Math.round(solo.imposter.bytes / 1048576 * 10) / 10} MB together.` : 'Switch the Forest on (top of the screen) to see the steps at work.'; const t = stands.reduce((a, st) => ({ whole: a.whole + st.stats.whole, simple: a.simple + st.stats.simple, standIn: a.standIn + st.stats.standIn, gone: a.gone + st.stats.gone, triangles: a.triangles + st.stats.triangles }), { whole: 0, simple: 0, standIn: 0, gone: 0, triangles: 0 }); return `Forest now: ${t.whole} whole, ${t.simple} simple, ${t.standIn} stand-in cards, ${t.gone} left to the ground's colour: ${t.triangles.toLocaleString()} triangles of trees. Stand-in pictures: ${(stands.reduce((n, st) => n + st.imposter.bytes, 0) / 1048576).toFixed(0)} MB.`; };
+const distText = () => { const mb = (b) => (b / 1048576).toFixed(0); if (!stands.length) return solo ? `This plant as drawn now: ${solo.stats.triangles.toLocaleString()} triangles. ${solo.old ? 'The old stand-in is one card (2 triangles) with two pictures of ' + mb(solo.imposter.bytes) + ' MB together.' : 'Its picture is one card (8 triangles, in bands so it bends in the wind) from ' + solo.imposter.views * solo.imposter.views + ' directions, its pictures ' + mb(solo.imposter.bytes) + ' MB together.'}` : 'Switch the Forest on (top of the screen) to see the steps at work.'; const t = stands.reduce((a, st) => ({ whole: a.whole + st.stats.whole, simple: a.simple + st.stats.simple, standIn: a.standIn + st.stats.standIn, gone: a.gone + st.stats.gone, triangles: a.triangles + st.stats.triangles }), { whole: 0, simple: 0, standIn: 0, gone: 0, triangles: 0 }), pics = new Set(stands.map((st) => st.imposter)), from = stands.filter((st) => !st.old && st.stats.from).map((st) => st.stats.from * st.H);
+  return stands[0].old ? `Forest now (as before): ${t.whole} whole, ${t.simple} grown again simpler, ${t.standIn} small cards, ${t.gone} left to the ground's colour: ${t.triangles.toLocaleString()} triangles of trees. Card pictures: ${mb([...pics].reduce((n, p) => n + p.bytes, 0))} MB.` : `Forest now: ${t.whole} whole, ${t.standIn} as their own pictures, ${t.gone} left to the ground's colour: ${t.triangles.toLocaleString()} triangles of trees. The pictures take over from about ${from.length ? Math.round(Math.min(...from)) + ' to ' + Math.round(Math.max(...from)) : '?'} m away (where each kind stands ${stands[0].handPx ? Math.round(stands[0].handPx) : '?'} pixels tall or less on this screen). Pictures: ${mb([...pics].reduce((n, p) => n + p.bytes, 0))} MB.`; };
 const growText = () => (info ? `${info.triangles.toLocaleString()} triangles now (full detail: ${info.stats.full.toLocaleString()}); wood ${info.stats.wood.toLocaleString()}, leaves ${info.stats.leaf.toLocaleString()}; ${info.height.toFixed(1)} m tall; built in ${info.ms.toFixed(0)} ms` : '');
 function changed(k) {
   if (k === 'flowerSeed') { S.flower = 'other'; refresh('flowers'); }          // ("Another world": the showing plant takes a flower made at random)
@@ -464,6 +473,7 @@ function changed(k) {
   if (k === 'quality') flora.setBarkDepth(barkLevel());
   if (['plant', 'growth', 'seed', 'quality', 'budget', 'season', 'harvest', 'flower', 'flowerShare', 'bloom', 'flowerHue', 'flowerSeed', 'vary'].includes(k)) { if (k === 'vary') applyLight(); growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
   else if (k === 'step') setSolo();
+  else if (k === 'farWay') { setSolo(); if (fill && FILLS[fill].stand) setFill(fill); applyLight(); }
   else applyLight();
   groundMat.uniforms.grid.value = S.grid ? 1 : 0;
 }
