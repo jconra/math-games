@@ -29,7 +29,7 @@ const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, in
 const TILES = Q.get('tiles') === '1';   // (the rig that makes the gallery's pictures: no windows, no gallery)
 const canvas = document.getElementById('c'), statusEl = document.getElementById('status'), galleryEl = document.getElementById('gallery');
 const say = (t) => { statusEl.textContent = t; };
-const INFO = await (await fetch(new URL('models.json?v=3', import.meta.url))).json();
+const INFO = await (await fetch(new URL('models.json?v=4', import.meta.url))).json();
 const FILES = new Map(allModels().map((m) => [m.file, m]));
 const KIND = new Map(KINDS.map((k) => [k.id, k]));
 const groupName = (g) => (GROUPS.find((x) => x[0] === g) || [g, g])[1];
