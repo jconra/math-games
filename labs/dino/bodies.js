@@ -12,7 +12,7 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 // the new file (2026-12-13: the Ankylosaurus's knees and elbows, the runners' long-necked reach to the ground; then the
 // tyrants' eating, the duck-bills' heads ahead of their feet, the Gallimimus's drinking, the deaths kept out of the ground;
 // 2026-12-14: the other two-legged animals reach the ground with the neck and a crouch instead of folding over at the hips).
-export const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 6, GallimimusBaby: 5, 'Tyrannosaurus-Smart': 4, Giganotosaurus: 4, TrexBaby: 4,
+export const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 2, Gallimimus: 6, GallimimusBaby: 5, 'Tyrannosaurus-Smart': 4, Giganotosaurus: 4, TrexBaby: 4,
   Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 4, Repenomamus: 2,
   Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 3, OviraptorBaby: 3,
   Pachycephalosaurus: 4, PachycephalosaurusBaby: 3, Deinonychus: 4, SpinosaurusBaby: 4, Coelophysis: 3,
