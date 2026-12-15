@@ -170,6 +170,8 @@ export const CELLS = {
   heads7:      { w: 512, h: 512, anchor: 'b', what: 'More whole heads, for crossed cards: a wisteria\'s chain of pea flowers, palest and most open at its foot, buds at its tip (left quarter, the whole height); a grape bunch, a cone of round berries widest at its foot (second quarter, bottom); both stand on their stalk at the bottom middle, to be carried hanging' },
   // (FLORA FANTASY 1)
   glowFern:    { w: 1024, h: 120, anchor: 'l', what: 'A glow fern frond (painted squashed to a low strip, so it packs after every other picture and moves none; the card stretches it back): widest at its foot and narrowing to a long tip, its side branches sweeping forward, rounded leaflets; pale ribs and veins and pale tips (where it glows), two rows of round spore dots under each leaflet (the dots in the third colour)' },
+  // (FLORA NEAR 2: the white-topped trumpet pitcher's veins; low, so it packs after every other picture and moves none)
+  pitcherVeins: { w: 256, h: 112, anchor: 'c', what: 'A trumpet pitcher\'s veins (painted in the third colour on the plain skin of the two): fine dark lines up the tube, wavering, branching and joining into a net, laid once round the white top of a white-topped trumpet and across its hood' },
 };
 export const CELL_NAMES = Object.keys(CELLS);
 // where each head sits in the `heads2` cell, as shares of it: [left, right, top, bottom] (its stalk at the bottom middle)

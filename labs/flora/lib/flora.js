@@ -15,14 +15,14 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL } from './cells.js?v=46';
-import { paintAtlas, paintBark, paintGround } from './paint.js?v=46';
+import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL } from './cells.js?v=47';
+import { paintAtlas, paintBark, paintGround } from './paint.js?v=47';
 import { mipChain } from './mips.js?v=46';
-import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=47';
-import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=47';
+import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=48';
+import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=48';
 import { onSupport } from './support.js?v=46';
 import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=46';
-import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=47';
+import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=48';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -604,21 +604,25 @@ class Stand {
     this.stats = { whole: n[0], simple: n[1], standIn: n[2], gone, triangles: n[0] * this.plant.triangles + n[1] * this.simpleTriangles + n[2] * this.cardTriangles, from: s1 * scale };
   }
   dispose() {
-    const f = this.flora; if (this.shadow) { f._shadows.delete(this.shadow); this.shadow.userData.flora.tex.dispose(); this.shadow.geometry.dispose(); this.shadow.material.dispose(); }
+    const f = this.flora; if (this.shadow) { const u = this.shadow.userData.flora; f._shadows.delete(this.shadow); u.tex.dispose(); if (u.tex2) u.tex2.dispose(); this.shadow.geometry.dispose(); this.shadow.material.dispose(); }          // (tex2: a shy plant's second shadow picture, of it wound down, left behind until FLORA NEAR 2)
     this.whole.geometry.dispose(); if (this.simple) this.simple.geometry.dispose(); this.standIn.geometry.dispose(); this.imposter.dispose();
   }
 }
 // THE PICTURE'S SIZE by quality (FLORA FAR; measured, SM/FLORA_FAR.md): views along a side of the half ball (views x views
 // directions in all), each view's pixels across (cell), the shade pictures' size against the colour's (data), how evenly
 // the four views nearest the viewer's way are mixed (blend: 1 evenly, 0.5 only across the middle half between two), how
-// sharp its edges (edge), and px: how tall the tree stands on the screen, in pixels, where its picture takes over (below
-// about 60 the picture cannot be told from the tree by any measure taken; at these it is a little softer, and the near
-// trees cost what they did before). Memory, the colour picture and two shade pictures with their small copies: Potato
-// 10 MB a kind, Normal 18, Gaming 32.
+// sharp its edges (edge), and px: how tall the tree stands on the screen, in pixels, where its picture takes over.
+// Memory, the colour picture and two shade pictures with their small copies: Potato 10 MB a kind, Normal 18, Gaming 32.
+// px (FLORA NEAR 2, the game's maker's choice: "Switch to the real tree from further away, so the picture is never soft"):
+// measured as the blur of the tree that best matches its picture, in screen pixels, against the tree beside itself moved
+// half a pixel (0.66): the picture's blur grows evenly with its size on screen, about 0.01 px for every pixel tall (it
+// mixes neighbouring views, and its shading is drawn from half-size pictures), the same at every quality. At 150 to 180
+// px it was 1.6 to 2.2 px, soft; at 100 it is about 1.1 (a fine willow's 1.6), which by eye is the tree. Before: Potato
+// 160, Normal 180, Gaming 150 (SM/FLORA_NEAR2.md). A stand's own `handPx` may be set to move it (the Flora Lab's Distance window).
 export const FAR = {
-  potato: { views: 12, cell: 96, data: 0.5, blend: 0.5, edge: 2, px: 160 },
-  normal: { views: 12, cell: 128, data: 0.5, blend: 0.5, edge: 2, px: 180 },
-  gaming: { views: 16, cell: 128, data: 0.5, blend: 0.5, edge: 2, px: 150 },
+  potato: { views: 12, cell: 96, data: 0.5, blend: 0.5, edge: 2, px: 100 },
+  normal: { views: 12, cell: 128, data: 0.5, blend: 0.5, edge: 2, px: 100 },
+  gaming: { views: 16, cell: 128, data: 0.5, blend: 0.5, edge: 2, px: 100 },
 };
 export const FAR_TEXEL = 1;          // (a picture with no px of its own takes over where the tree is as tall on screen as the picture has pixels)
 function farOf(far, quality) { if (far && typeof far === 'object') return { ...FAR.normal, ...far }; return FAR[far] || FAR[quality] || (quality === 'map' ? FAR.potato : FAR.normal); }

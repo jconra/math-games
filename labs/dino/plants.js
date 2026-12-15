@@ -5,7 +5,7 @@
 // a picture of that very tree, so its shape and colour match the tree you were just looking at), then nothing (the
 // ground beyond wears the wood's colour: land.js darkens it).
 // Real placement by wetness comes later; this is the land file's placing, as the Erosion Lab baked it.
-import { Flora } from '../flora/lib/flora.js?v=48';
+import { Flora } from '../flora/lib/flora.js?v=49';
 import { treesNear, grassSpots } from './land.js';
 
 // for each quality: the form drawn near (whole), the picture's size beyond it (far: the library's FAR, which also says
@@ -13,9 +13,12 @@ import { treesNear, grassSpots } from './land.js';
 // round the eye trees are laid out, the grass's reach and spacing. (Before FLORA FAR: Potato drew every tree, even the
 // nearest, in its Map form and Normal a Map form in the middle distance, each grown again with fewer pieces, so its
 // limbs went other ways than the tree's.)
+// (FLORA NEAR 2: whole trees now reach further out, to where a tree is 100 px tall on the screen, and a picture is drawn on
+// to 1.6 times that; on an upright phone that is past 200 m for the tallest kinds at Potato and past 330 m at Normal, so
+// the trees are laid out further round the eye, or they would stop at a hard line where the picture should still be.)
 const Q = {
-  potato: { whole: 'potato', far: 'potato', gone: 12, reach: 200, grass: 0, every: 2.2 },
-  normal: { whole: 'potato', far: 'normal', gone: 18, reach: 330, grass: 26, every: 1.5 },
+  potato: { whole: 'potato', far: 'potato', gone: 12, reach: 260, grass: 0, every: 2.2 },
+  normal: { whole: 'potato', far: 'normal', gone: 18, reach: 420, grass: 26, every: 1.5 },
   gaming: { whole: 'normal', far: 'gaming', gone: 30, reach: 560, grass: 45, every: 1.1 },
 };
 const TUFTS = ['tuftShort', 'tuftTall', 'tuftDry'];
