@@ -912,3 +912,14 @@ test('round twelve: give way: a fisher with young (living on fish alone) gives w
   assert.ok(warned[0] >= 10 && warned[1] <= 3, 'shows made: ' + JSON.stringify(warned));
   assert.ok(far[1] >= 2, 'at 1 it ended well away: ' + JSON.stringify(far));
 });
+
+test('round twelve: give way: a hurt, hungry mid hunter never hunts a timid grown tyrant as prey that will not fight; at 0 it does', () => {
+  const went = { 0: 0, 1: 0 };
+  for (const gw of [0, 1]) for (const seed of [1, 2, 3, 4]) {
+    const sim = stage({ seed, costs: { giveWay: gw } }), [x, y] = landSpot(sim, 6);
+    const m = put(sim, 'midhunter', x, y, 1, { water: 1, tired: 0, wind: 1 }); m.energy = m.eMax * 0.3; m.health = 0.3; m.g[G.boldness] = 0.9; m.adult = 2200;   // (a big one: under a quarter of the tyrant's grown weight)
+    const t = put(sim, 'tyrant', x + 30, y, 1, { water: 1, tired: 0, wind: 1 }); t.energy = t.eMax * 0.95; t.health = 1; t.g[G.boldness] = 0.2; t.state = 5; t.thinkAt = 1e15;
+    run(sim, 40, () => { if (m.target === t && (m.state === 7 || m.state === 8)) { went[gw]++; return true; } return false; });
+  }
+  assert.ok(went[1] === 0 && went[0] >= 1, 'went after the tyrant: ' + JSON.stringify(went));
+});

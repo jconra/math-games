@@ -564,7 +564,10 @@ function think(sim, a) {
     }
     // prey for it: can it catch it, can it bring it down, will it get hurt, is it worth it
     else if (canHunt && myHit * packK > 0.015 && b.m > a.m * 0.004 && !(b === a.nwRef && tick < a.nwUntil) && !nwHunt && !(nwOn && Math.abs(b.x - a.noWayX) + Math.abs(b.y - a.noWayY) < 40)) {
-      const fights = (b.grow > 0.6 || b.m > a.m * 0.5) && b.g[G.boldness] > 0.45 && itsHit > 0.03;
+      // (round twelve, Give way: a grown hunter of another kind fights back whatever its boldness (from the fight record: 26 grown mid
+      // hunters in 18 runs, most of them hurt, went after a timid grown tyrant four to six times their weight as prey that would not
+      // fight, and the tyrant struck first every time), so it is weighed as one that fights)
+      const fights = (b.grow > 0.6 || b.m > a.m * 0.5) && (b.g[G.boldness] > 0.45 || (T.giveWay > 0 && (b.eats & B_PREY) !== 0 && (a.eats & B_PREY) !== 0 && b.k !== a.k)) && itsHit > 0.03;
       const vMe = a.vtop * a.slow, vIt = b.vtop * b.slow * (coverOn ? 1 - (b.forestK - a.forestK) * w.forest[b.cell] * 0.5 : 1);
       let catchP = 0.5 + 6 * (vMe - vIt) / (vMe + vIt) + 0.3 * (a.windSecs * a.wind - b.windSecs * b.wind) / (a.windSecs + b.windSecs) + (b.state === REST ? 0.4 : b.state === DRINK ? 0.2 : 0) - 0.3 * d / R;
       if (fights && catchP < 0.7) catchP = 0.7; if (catchP > 1) catchP = 1; if (catchP < 0) catchP = 0;
