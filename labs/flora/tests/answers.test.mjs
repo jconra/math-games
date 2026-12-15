@@ -102,7 +102,7 @@ test('the tropical pitcher plant: in the Jungle group, a hand-long pitcher on ea
   assert.equal(r.family, 'Jungle and tropical');
   for (const seed of [1, 2, 3]) {
     const V = partsOf(r, { seed }).vessels; assert.ok(V.length >= 2, 'pitchers');
-    for (const v of V) { assert.ok(v.host && v.host.tag === 'tendril', 'each on a tendril'); assert.ok(v.lid && v.lid.size >= 0.9 && v.lid.size <= 1.2, 'a lid the size of its mouth'); }
+    for (const v of V) { assert.ok(v.host && v.host.tag === 'tendril', 'each on a tendril'); assert.ok(v.lid && v.lid.size >= 0.9 && v.lid.size <= 1.5, 'a lid the size of its mouth (size 1.4 draws one as wide as the mouth: the critics found 1.15 too small)'); }
     const big = V.filter((v) => v.open > 0.9); for (const v of big) assert.ok(v.h > 0.08 && v.h < 0.25, `a grown pitcher a hand long (${(v.h * 100).toFixed(0)} cm)`);
     for (const quality of ['potato', 'normal', 'gaming']) { const c = joinCheck(r, { quality, seed }); assert.equal(c.overAll + c.through.length + c.bareStalks, 0, `${quality} seed ${seed}: a part off what carries it`); }
   }

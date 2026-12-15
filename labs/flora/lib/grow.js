@@ -725,7 +725,7 @@ function seedLeaves(recipe, seed, g, ax, F) {
 }
 // THE PITCHERS' VINE (FLORA ANSWERS; the game's maker: "It could probably use some more green leaves though, rather than
 // just the one on the ground. Like maybe some vine that connects them with small leaves along the vine."): a 'vessels'
-// rule's `vine: { tag, r, a, b, rise }` lays stems from the rosette's heart along the ground to the foot of every pitcher,
+// rule's `vine: { tag, r, a, b, rise, climb }` lays stems from the rosette's heart along the ground to the foot of every pitcher,
 // and from each pitcher's foot to the next one's round the ring, arching up between them on the outside of the ring;
 // leaves along them come from a leaves rule on its tag after the vessels rule. Every stem ends in a pitcher's foot, and
 // none goes through a pitcher's wall: each point is pushed out of any pitcher it would be inside (with room for its girth).
@@ -750,6 +750,12 @@ function pitcherVine(rule, V, ax, seed, ri) {
   if (ring.length > 1) ring.forEach((v, k) => { const w = ring[(k + 1) % ring.length]; if (ring.length === 2 && k === 1) return;
     const a = footOf(v, w.p), b = footOf(w, v.p), mid = lerp3(a, b, 0.5), o = norm([mid[0], 0, mid[2]]), up = (vn.rise ?? 0.35) * Math.min(v.h, w.h) * R.range(0.75, 1.15), outK = 0.25 * Math.min(v.h, w.h);
     axis(bez(a, add(lerp3(a, b, 0.2), add(mul(o, outK), [0, up, 0])), add(lerp3(a, b, 0.8), add(mul(o, outK), [0, up, 0])), b, 6), 100 + k); });
+  // (climb: and from each pitcher's foot up its outside wall, a part turn round it, held against the wall all the way:
+  // the critics, twice, "the vine never climbs up between the pitchers")
+  const up = { ...vr, allSegs: 0, sides: 3 };          // (the climbing stems in fewer pieces at the cheaper tiers: held to the wall at every bend they keep)
+  if (vn.climb) V.forEach((v, k) => { const top = vn.climb * v.h * R.range(0.8, 1.1), out = norm([v.p[0] || 1, 0, v.p[2]]), a0 = Math.atan2(out[2], out[0]) + R.range(-0.6, 0.6), turn = R.range(0.35, 0.6) * (R() < 0.5 ? -1 : 1) * TAU, n = 4;
+    const P = Array.from({ length: n + 1 }, (_, i) => { const f = i / n, y = Math.max(v.h * 0.02, top * f), az = a0 + turn * f, d = radAt(v, y) + r0 * 1.7; return add(add(v.p, mul(v.U, y)), [Math.cos(az) * d, 0, Math.sin(az) * d]); });
+    P[0] = footOf(v, add(v.p, [Math.cos(a0), 0, Math.sin(a0)])); axis(P, 200 + k); made[made.length - 1].rule = up; });
   for (const A of made) ax.all.push(A);
   ax.tags.set(tag, (ax.tags.get(tag) || []).concat(made));
 }
@@ -1006,7 +1012,7 @@ function growFoliage(recipe, seed, g, ax, bloom) {          // (bloom: the seaso
         let p = mad(mad(S, out, belly + 0.012 + L * 0.15), [0, -1, 0], L * 0.6); const ground = p[1] < size * 0.35 + 0.01;
         if (ground) p = [p[0], -size * (rule.sink ?? 0.02), p[2]];
         const footR = prof[0][0] * r * lerp(0.62, 1, open), n = A.pts.length - 1, E = ground ? mad(add(p, mul(U, size * 0.03)), out, -footR * 0.7) : add(p, mul(U, size * 0.02));
-        const C1 = mad(mad(S, [0, -1, 0], L * 0.45), out, L * 0.05), C2 = ground ? mad(E, out, -L * 0.3) : mad(E, U, -L * 0.3);
+        const C1 = mad(mad(S, [0, -1, 0], L * 0.45), out, L * 0.05), C2 = ground ? mad(E, out, -L * 0.3) : (rule.fromBack ? mad(mad(E, out, -L * 0.3), U, -L * 0.08) : mad(E, U, -L * 0.3));          // (fromBack: the tendril into the foot from behind, nothing seen under the pitcher)
         A.pts = A.pts.map((_, i) => { const t = i / n, u = 1 - t, q = [0, 1, 2].map((c) => u * u * u * S[c] + 3 * u * u * t * C1[c] + 3 * u * t * t * C2[c] + t * t * t * E[c]); q[1] = Math.max(q[1], (A.rad[i] ?? 0.002) + 0.001); return q; });
         A.span = polyLen(A.pts);
         F.vessels.push({ p, U, back: mul(out, -1), h: size, r, prof, wall: rule.wall ?? 0.07, lip: { r: 0.08, ribs: 18, ...(rule.lip || {}) }, sides: rule.sides ?? [7, 20], leaf: rule.leaf, inside: rule.inside || {}, liquid: rule.liquid || null, lid: rule.lid ? { size: 0.8, open: 1.15, cup: 0.12, ...rule.lid } : null, floor: rule.floor ?? 0.18,

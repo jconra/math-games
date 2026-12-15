@@ -906,7 +906,7 @@ export const RECIPES = [
   // the mouth, a ribbed rolled rim, open to the sky (no lid: FLORA ANSWERS), joined by a leafy vine, pale inside with dark veins that darken to the bottom,
   // and a pool of liquid down in it that glows faintly at night; smaller pitchers still growing beside the big ones, their
   // lids still shut (after the ground pitchers of real pitcher plants)
-  { id: 'pitcherGiant', label: 'Pitcher giant', family: 'Fantasy', height: 2.2, seedling: 0.2, vary: 0.1, noSeedLeaves: true, quality: { potato: 1000, normal: 1500, gaming: 3200 },
+  { id: 'pitcherGiant', label: 'Pitcher giant', family: 'Fantasy', height: 2.2, seedling: 0.2, vary: 0.1, noSeedLeaves: true, quality: { potato: 1100, normal: 1500, gaming: 3200 },          // (potato 1100: the climbing vine and its leaves, FLORA ANSWERS)
     wood: { bark: 'flesh', a: '#2e3a26', b: '#5a6a44' }, leaf: { a: '#6a1a34', b: '#b05470', c: '#3a4a2a', mute: 0 }, wind: { sway: 0.5, flutter: 0.5 }, light: { mix: 0.45, dark: 0.5 },
     axes: [{ tag: 'crown', len: 0.05, r0: 0.08, r1: 0.06, segs: 1, tube: false, strength: 0.5, wander: 0 }],
     foliage: [
@@ -917,8 +917,8 @@ export const RECIPES = [
         // (FLORA ANSWERS, the game's maker: no lids ("it would look fine with no lid"), and "some vine that connects them with
         // small leaves along the vine": a green vine from the rosette's heart along the ground to each pitcher's foot and
         // from foot to foot round the ring, arching up between them, as a real pitcher plant's pitchers hang from its leaves)
-        vine: { tag: 'vine', r: 0.022, a: '#2a4a1e', b: '#5c7c36', rise: 0.22 } },          // (its straps a little higher and less drooped, so they pass over the vine and not into the ground)
-      { type: 'leaves', on: 'vine', n: 9, t: [0.12, 0.95], cells: ['lance'], size: [0.08, 0.12], aspect: 0.42, el: [0.5, 1.0], droop: 0.1, rise: 0.6, leaf: { a: '#264a1e', b: '#5e8a3a', c: '#3a4a2a' } },
+        vine: { tag: 'vine', r: 0.024, a: '#2a4a1e', b: '#5c7c36', rise: 0.42, climb: 0.55 } },          // (its straps a little higher and less drooped, so they pass over the vine and not into the ground)
+      { type: 'leaves', on: 'vine', n: 12, t: [0.12, 0.95], cells: ['lance'], size: [0.11, 0.16], aspect: 0.42, el: [0.5, 1.0], droop: 0.1, rise: 0.6, leaf: { a: '#264a1e', b: '#5e8a3a', c: '#3a4a2a' } },
     ],
     fx: { glow: [{ what: 'liquid', amount: 0.7, pulse: true }, { what: 'lip', amount: 0.16, pulse: true }], pulse: { beat: 9, depth: 0.3 }, glowColour: '#40e0d0', glowMix: 0.85, day: 0, writhe: { amount: 2, beat: 9 } } },
   // MUSHROOM TREE: a pale, slightly wandering stalk as thick as a trunk, tall enough to walk under, flared at its foot,
@@ -948,10 +948,10 @@ export const RECIPES = [
     // cap after a real toadstool family, made strange, each with its own flecks (a copy's look: place(..., 'violet'), or
     // flora.plant('mushroomTree', { look: 'violet' }); the glow under the cap is the same in all)
     looks: [{ name: 'rust', share: 6 },
-      { name: 'umber', share: 1, cap: { a: '#3a2416', b: '#e6d8b0' } },          // (a panther cap's: deep umber, ivory warts)
-      { name: 'verdigris', share: 1, cap: { a: '#1c5650', b: '#d6e4c0' } },          // (a verdigris agaric's: blue-green, pale cream scales)
-      { name: 'violet', share: 1, cap: { a: '#3c1e58', b: '#b6a0dc' } },          // (an amethyst deceiver's: deep violet, silver-lilac flecks)
-      { name: 'sulphur', share: 1, cap: { a: '#b48c1c', b: '#7a3412' } }],          // (a sulphur tuft's: ochre-yellow, tawny-rust flecks)
+      { name: 'umber', share: 1, cap: { a: '#3a2416', b: '#d0a050' } },          // (a panther cap's: deep umber, ochre warts)
+      { name: 'verdigris', share: 1, cap: { a: '#1c5650', b: '#bfe8d0' } },          // (a verdigris agaric's: blue-green, pale mint scales)
+      { name: 'violet', share: 1, cap: { a: '#3c1e58', b: '#e070b8' } },          // (an amethyst deceiver's: deep violet, its flecks made pink)
+      { name: 'sulphur', share: 1, cap: { a: '#b48c1c', b: '#f4f0e4' } }],          // (a sulphur tuft's: ochre-yellow, its flecks made white)
     fx: { glow: [{ what: 'gills', amount: 0.32, pulse: true }], pulse: { beat: 10, depth: 0.25 }, glowColour: '#cbd0f4', glowMix: 0.85, day: 0.02, writhe: { amount: 3.5, beat: 11 } } },
   // CORAL BUSH: a leafless bush of stony branches from one fused, knobbly foot, forking by twos in curves, round and
   // lumpy, thicker at each fork and tapering to blunt rounded tips, its skin pitted all over; chalky pale low down and
@@ -1249,17 +1249,19 @@ export const RECIPES = [
   // lid as big as its mouth held up over it from the back; a pitcher that reaches the ground stands on it, with two fringed
   // wings down its front, as the lower pitchers do; young pitchers small with their lids shut
   { id: 'pitcherPlant', label: 'Tropical pitcher plant', family: 'Jungle and tropical', height: 0.9, seedling: 0.2, vary: 0.15, noSeedLeaves: true, quality: { potato: 750, normal: 900, gaming: 1800 },
-    wood: { bark: 'stem', a: '#4a5a22', b: '#7a8a3a', keepYoung: true }, leaf: { a: '#3a6a1c', b: '#86b03c', c: '#5a7a2a', gloss: 0.5, through: 0.3 }, light: { lump: 0.2, mix: 0.4, dark: 0.6 }, wind: { sway: 0.7, flutter: 0.4 },
+    wood: { bark: 'smooth', a: '#3e4a1c', b: '#6a7a30', keepYoung: true }, leaf: { a: '#24501a', b: '#5e9a2c', c: '#4a6a22', gloss: 0.6, through: 0.3 }, light: { lump: 0.2, mix: 0.4, dark: 0.6 }, wind: { sway: 0.7, flutter: 0.4 },
     axes: [
       { tag: 'stem', n: [2, 3], min: 1, ring: 0.05, el: [1.0, 1.35], len: [0.6, 0.95], r0: 0.0065, r1: 0.004, segs: 6, sides: 5, minSides: 3, strength: 0.05, sag: [0.25, 0.5], wander: 0.08, level: 0, keep: true, flare: 1 },
-      { tag: 'blade', on: 'stem', n: [5, 8], min: 2, t: [0.1, 1], arrange: 'alternate', el: [0.05, 0.5], len: [0.18, 0.27], lenRamp: [1, 0.7, 1], tube: false, segs: 4, strength: 0, sag: [0.05, 0.15], wander: 0.04, level: 1, at: 0, full: 0.6 },
-      { tag: 'tendril', on: 'blade', n: 1, t: [1, 1], follow: true, el: [-1.3, -0.9], len: [0.1, 0.17], r0: 0.0028, r1: 0.0022, curl: { from: 0.55, turns: 0.9 }, segs: 6, sides: 3, minSides: 3, strength: 0.2, pull: 'down', wander: 0.06, level: 2, keep: true, at: 0.1, full: 0.7, wood: { bark: 'stem', a: '#5a6a22', b: '#8a9a3a' } },
+      { tag: 'blade', on: 'stem', n: [5, 8], min: 2, t: [0.1, 1], arrange: 'alternate', el: [-0.1, 0.4], len: [0.26, 0.36], lenRamp: [1, 0.7, 1], tube: false, segs: 4, strength: 0, sag: [0.2, 0.35], wander: 0.04, level: 1, at: 0, full: 0.6 },
+      { tag: 'tendril', on: 'blade', n: 1, t: [1, 1], follow: true, el: [-1.3, -0.9], len: [0.1, 0.17], r0: 0.0028, r1: 0.0022, segs: 6, sides: 3, minSides: 3, strength: 0.2, pull: 'down', wander: 0.02, level: 2, keep: true, at: 0.1, full: 0.7, wood: { bark: 'smooth', a: '#4a5a1e', b: '#7a8a34' } },
     ],
     foliage: [
-      { type: 'frond', on: 'blade', cell: 'lance', width: [0.19, 0.24], fold: 0.12, roll: 0.15 },
-      { type: 'vessels', on: 'tendril', prob: 0.4, size: [0.12, 0.17], mouth: [0.14, 0.16], lean: [0, 0.08], sides: [6, 12], wall: 0.05, floor: 0.14, youngSize: 0.3, foot: '#a4b444', bark: 'flesh', leaf: { a: '#9a3a22', b: '#cc6a40', mute: 0 },
-        profile: [[0.08, 0], [0.8, 0.025], [1.3, 0.08], [1.58, 0.16], [1.6, 0.25], [1.38, 0.35], [1.06, 0.46], [0.97, 0.6], [1.0, 0.78], [1.04, 0.92], [1, 1]],
-        lip: { r: 0.13, ribs: 26, a: '#5a1010', b: '#c8443a' }, inside: { a: '#dde4b0', b: '#6a4a1a', vein: '#8a2a2a', veins: 0.3 }, lid: { size: 1.0, open: 1.25, cup: 0.15, a: '#6a7a26', b: '#b0743a' },
+      { type: 'frond', on: 'blade', cell: 'lance', width: [0.09, 0.11], fold: 0.15, roll: 0.15 },
+      { type: 'vessels', on: 'tendril', prob: 0.4, size: [0.12, 0.17], mouth: [0.14, 0.16], lean: [0, 0.08], sides: [6, 12], wall: 0.05, floor: 0.55, fromBack: true, youngSize: 0.3, foot: '#8aa83a', bark: 'flesh', leaf: { a: '#b03a2c', b: '#e07a5c', mute: 0 },
+        profile: [[0.4, 0], [1.1, 0.03], [1.6, 0.09], [1.9, 0.17], [1.92, 0.26], [1.6, 0.36], [1.1, 0.48], [0.97, 0.6], [1.0, 0.78], [1.04, 0.92], [1, 1]],
+        // (its foot colour at most aa a channel: the pale side of the foot is made half as bright again, kept within a byte;
+        // its floor seen down the mouth at the top of the swollen foot, so the inside, drawn in fewer rings, never shows through the waist)
+        lip: { r: 0.13, ribs: 26, a: '#5a1010', b: '#c8443a' }, inside: { a: '#d4b4a0', b: '#6a4a1a', vein: '#8a2a2a', veins: 0.3 }, lid: { size: 1.4, open: 0.8, cup: 0.2, a: '#7a8a2a', b: '#c0b45a' },
         wings: { n: 2, apart: 0.45, w: 0.1 } },
     ] },
   // BROMELIAD (a red guzmania), and a smaller pink one on a branch: see bromeliadOf

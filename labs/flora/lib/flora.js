@@ -252,7 +252,7 @@ void main() {
       if (vData.y > 1.5) {          // TRUNK COLOUR IN PATCHES (FLORA ANSWERS): the light colour drawn toward the range's far end by this copy's own share and a slow noise in patches a hand to a forearm across (two sizes), so a trunk changes colour gradually, not plate by plate
         vec2 pq = vec2(q.x, q.y * 8.0 + vData.z * 37.0);          // (round the stem a strip is about as wide as it is an eighth tall: square patches)
         float pn = 0.62 * floraPatch(pq, 2.0) + 0.38 * floraPatch(pq + vec2(0.37, 5.3), 4.0);
-        wB = mix(vB, vC, clamp(vData.z + (pn - 0.5) * 1.5, 0.0, 1.0));
+        wB = mix(vB, vC, clamp(vData.z + (pn - 0.5) * 2.4, 0.0, 1.0));
         t.g = mix(t.g, 0.83, 0.55 * smoothstep(0.5, 0.7, t.g));          // (each plate's own colour mostly given up to the patches; its cracks kept)
       }
     #endif
@@ -437,7 +437,7 @@ uniform vec4 uImp;          // the ball's radius, its middle's height, views alo
 uniform float uBend[9];          // how far the plant leans for a unit of wind at 0, 1/8 ... 8/8 of its height (its own frame)
 uniform float uTime;
 ${WIND_ALL_GLSL}
-varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying float vDust; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2; varying vec3 vW;
+varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying float vDust; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2; varying vec3 vW; varying float vBarkT; varying vec3 vCap;
 #include <common>
 #include <fog_pars_vertex>
 float picBend(float h) { float x = clamp(h, 0.0, 1.0) * 8.0, b = uBend[8]; for (int i = 0; i < 8; i++) if (x >= float(i) && x < float(i + 1)) b = mix(uBend[i], uBend[i + 1], x - float(i)); return b; }
@@ -459,6 +459,8 @@ void main() {
     wp += mv;
   }
   vQ = position.xy * 0.5 + 0.5; vR0 = r0; vR1 = r1; vR2 = r2; vW = wp;
+  vBarkT = fract(sin(dot(base.xz, vec2(12.9898, 78.233)) + 4.1) * 43758.5453);          // (FLORA ANSWERS: the copy's own bark tint, by the same sum as its whole tree's)
+  vCap = vec3(-1.0); if (aVary.x > 8000000.0) { float lp = floor(aVary.y / 32.0), la = mod(lp, 8.0), lb = floor(lp / 8.0); if (la > 0.0) vCap = pow(vec3(mod(lb, 32.0), mod(floor(lb / 32.0), 32.0), floor(lb / 1024.0)) / 31.0, vec3(2.2)); }          // (and its look's cap colour, a mushroom's)
   if (aVary.x > 8000000.0) { float X = aVary.x - 8388608.0, d6 = floor(X / 65536.0); X -= d6 * 65536.0; float w8 = floor(X / 256.0), lp = floor(aVary.y / 32.0); vVary = vec4((X - w8 * 256.0) / 255.0 - 0.5, (aVary.y - lp * 32.0) / 31.0 - 0.5, w8 / 255.0 - 0.5, aVary.w); vDust = d6 / 63.0; }          // (a copy with a look: its shade, green, warmth and dustiness)
   else { vVary = aVary; vDust = 0.0; }
   vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
@@ -473,7 +475,8 @@ uniform sampler2D uCol; uniform sampler2D uNor; uniform sampler2D uExt;
 uniform vec4 uImp; uniform vec4 uLessons; uniform vec4 uMore; uniform vec3 uLeafA; uniform vec3 uLeafB; uniform float uBias; uniform float uBlend; uniform float uEdge;
 ${DUST_GLSL()}
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uTint;
-varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying float vDust; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2; varying vec3 vW;
+varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying float vDust; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2; varying vec3 vW; varying float vBarkT; varying vec3 vCap;
+uniform vec3 uBarkLo; uniform vec3 uBarkHi; uniform float uBarkOn; uniform vec3 uCapA; uniform float uCapOn;
 #include <common>
 #include <fog_pars_fragment>
 vec4 four(sampler2D t, vec2 q) {          // (the four views round the viewer's way, each by how near it is: uBlend 1 evenly, less only near the middle between them)
@@ -501,6 +504,8 @@ void main() {
   alb = max(alb + (uLeafB - uLeafA) * vary.y * leaf * dot(alb, vec3(${LUM})) / max(dot(uLeafA + uLeafB, vec3(${LUM})) * 0.5, 0.002), vec3(0.0));          // (a copy's own green, as its leaves take it)
   alb *= (1.0 + vary.x) * mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);
   if (vDust > 0.0) alb = mix(alb, floraDust(alb, vDust), leaf);
+  if (uBarkOn > 0.5) alb *= mix(vec3(1.0), mix(uBarkLo, uBarkHi, vBarkT), 1.0 - leaf);
+  if (uCapOn > 0.5 && vCap.x >= 0.0) alb = mix(alb, vCap * dot(alb, vec3(${LUM})) / max(dot(uCapA, vec3(${LUM})), 0.004), smoothstep(0.5, 0.75, (alb.r - alb.b) / max(alb.r, 0.02)));          // (FLORA ANSWERS: a cap in the copy's own colour: its pixels found by their redness (a cap is drawn as a skin, not a leaf) and given the copy's cap colour at their own brightness; the pale stalk and gills stay)          // (FLORA ANSWERS: its wood in the copy's own tint, as near: baked at the middle of the range, moved to its end by the ratio)
   vec3 V = normalize(cameraPosition - vW);
   float ndl = dot(N, uSunDir), diff = clamp((ndl + 0.3) / 1.3, 0.0, 1.0) * mix(1.0, smoothstep(-0.75, 0.25, ndl), uMore.x);
   vec3 sky = mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * (ao * 0.7 + 0.3);
@@ -889,10 +894,17 @@ export class Flora {
     const B = []; for (let i = 0; i < 9; i++) B.push(W[i] > 0.5 ? S[i] / W[i] : NaN); B[0] = 0;
     for (let i = 1; i < 9; i++) if (Number.isNaN(B[i])) { let j = i + 1; while (j < 9 && Number.isNaN(B[j])) j++; B[i] = j < 9 ? B[i - 1] + (B[j] - B[i - 1]) / (j - i + 1) : B[i - 1]; }
     const lin = (hex) => { const c = new THREE.Color().setRGB(...toRGB(hex).map((v) => v / 255), THREE.SRGBColorSpace); return new THREE.Vector3(c.r, c.g, c.b); }, leaf = recipe && recipe.leaf ? recipe.leaf : { a: '#556b2f', b: '#8fa060' };
+    // (FLORA ANSWERS: a bark that asks for a tint of each tree's own, the ponderosa's: the picture is baked at the middle
+    // of its two pale colours, and each copy's wood moved toward its own end of them by their ratio to that middle)
+    const barkTint = () => { const w = recipe && recipe.wood, pb = w && w.patch && w.patch.b; if (!pb || !w.b) return { uBarkLo: { value: new THREE.Vector3(1, 1, 1) }, uBarkHi: { value: new THREE.Vector3(1, 1, 1) }, uBarkOn: { value: 0 } };
+      const lo = lin(w.b), hi = lin(pb), mid = lo.clone().add(hi).multiplyScalar(0.5); return { uBarkLo: { value: lo.divide(mid) }, uBarkHi: { value: hi.divide(mid) }, uBarkOn: { value: 1 } }; };
+    // (and a plant whose cap takes a copy's look, a mushroom's: the cap colour the picture is baked with)
+    const capTint = () => { const cr = recipe && recipe.looks && (recipe.foliage || []).find((f) => f.part === 'cap'), ca = cr && ((cr.leaf && cr.leaf.a) || (recipe.leaf && recipe.leaf.a));
+      return ca ? { uCapA: { value: (() => { const c = toRGB(ca).map((v) => Math.pow(v / 255, 2.2)); return new THREE.Vector3(...c); })() }, uCapOn: { value: 1 } } : { uCapA: { value: new THREE.Vector3(1, 1, 1) }, uCapOn: { value: 0 } }; };
     const T = passes.map((p) => p[0].texture), material = new THREE.ShaderMaterial({ vertexShader: PIC_VERT, fragmentShader: PIC_FRAG, fog: true, side: THREE.DoubleSide,
       defines: { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(glows ? { PIC_GLOW: 1 } : {}) },
       uniforms: { uCol: { value: T[0] }, uNor: { value: T[1] }, uExt: { value: T[2] }, ...(glows ? { uGlowT: { value: T[3] }, uGlow: U.uGlow } : {}), uImp: { value: new THREE.Vector4(R, cy, G, P.height) }, uBend: { value: B }, uBias: { value: far.bias ?? 0 }, uBlend: { value: far.blend ?? 1 }, uEdge: { value: far.edge ?? 1 },
-        uLeafA: { value: lin(leaf.a) }, uLeafB: { value: lin(leaf.b) }, uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uGroundCol: U.uGroundCol, uTint: U.uTint, uLessons: U.uLessons, uMore: U.uMore,
+        uLeafA: { value: lin(leaf.a) }, uLeafB: { value: lin(leaf.b) }, ...barkTint(), ...capTint(), uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uGroundCol: U.uGroundCol, uTint: U.uTint, uLessons: U.uLessons, uMore: U.uMore,
         uTime: U.uTime, uWind: U.uWind, windTime: U.windTime, windAmp: U.windAmp, windFreq: U.windFreq, windSpeed: U.windSpeed, windShift: U.windShift, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) } });
     material.alphaToCoverage = !!this.coverage;
     const bytes = Math.round(passes.reduce((s, p) => s + (G * p[2]) ** 2 * 4, 0) * 4 / 3), self = this;
