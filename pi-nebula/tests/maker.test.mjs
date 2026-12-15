@@ -19,9 +19,11 @@ test('the arrows have three rows: hair, head and body, and the player reads thos
 
 test('what a player may wear: every body but Vega\'s (the captains\' and the six androids\' too), the 13 heads (never Vega\'s helmet nor an android\'s), every hair and no hair', () => {
   const suits = wearable(KIT, 'suit'), heads = wearable(KIT, 'head'), hairs = wearable(KIT, 'hair');
-  // ("All 14 from the start": the fourteen bodies people wear, and the six androids)
+  // ("All 14 from the start": the fourteen bodies people wear, and the six androids; since 2026-12-04 eighteen: his four
+  // researcher bodies, open to a player as every body is, BODIES_1.md)
   assert.equal(suits.length, KIT.suit.length - 1);
-  assert.equal(suits.filter((s) => !ANDROIDS.includes(s)).length, 14);
+  assert.equal(suits.filter((s) => !ANDROIDS.includes(s)).length, 18);
+  for (const s of ['researcherMan', 'researcherWoman', 'fieldResearcherMan', 'fieldResearcherWoman']) assert.ok(suits.includes(s), s);
   assert.ok(!suits.includes('vega'));
   for (const s of ['captainMan', 'captainOld', 'captainWoman', ...ANDROIDS]) assert.ok(suits.includes(s), s);
   assert.equal(heads.length, 13);
