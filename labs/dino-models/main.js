@@ -144,7 +144,7 @@ function placeLabels() {
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 // (a model re-made since it was first served carries a version on its address, so a returning visitor gets the new file)
-const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 5, GallimimusBaby: 4, 'Tyrannosaurus-Smart': 4, Giganotosaurus: 4, TrexBaby: 4,
+const MODEL_VERSION = { Ankylosaurus: 2, Gallimimus: 6, GallimimusBaby: 5, 'Tyrannosaurus-Smart': 4, Giganotosaurus: 4, TrexBaby: 4,
   Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 4, Repenomamus: 2,
   Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 3, OviraptorBaby: 3,
   Pachycephalosaurus: 3, PachycephalosaurusBaby: 3, Deinonychus: 3, SpinosaurusBaby: 3, Coelophysis: 3,
