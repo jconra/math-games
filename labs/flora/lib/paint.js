@@ -8,7 +8,7 @@
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height, stats }   (bark: red light, green mark, blue height, alpha how open; FLORA BARK)
 import { mulberry32 } from './rng.js?v=46';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=46';
+import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=47';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -503,6 +503,26 @@ function fernPaint(g, rand, w, h, low) {
 // up), its side branches sweeping toward the tip, each crowded with rounded leaflets; its ribs and veins painted pale and
 // the last leaflets of each side branch paler (the glow fern glows where the picture is palest), and under each leaflet
 // two small round spore dots in the third colour (the plant shows them only from underneath)
+// A TRUMPET PITCHER'S VEINS (FLORA NEAR 2): the plain skin (light a little under the middle, the second colour nearly all
+// over) and, in the third colour, fine dark lines up the picture, each wavering, some forking and the neighbours joined by
+// short slanting cross veins into a net. It is laid once round a tube, so the lines meet themselves
+// across the left and right edges; the top and bottom need not. Opaque.
+function pitcherVeinsPaint(g, rand, w, h, low) {
+  g.fillStyle = enc(0.55, 0.62, 0); g.fillRect(0, 0, w, h);          // (the skin: light and the second colour only; the lines are in the third channel alone, so the wall below the skin, which takes the picture's first row all down it, shows no streaks)
+  const n = low ? 12 : 26, lw = (low ? 3 : 2.0) * w / 256, xs = [];
+  const line = (pts, width) => { for (const dx of [-w, 0, w]) { g.strokeStyle = enc(0.55, 0.62, 1); g.lineWidth = width; g.lineCap = 'round'; g.beginPath(); g.moveTo(pts[0][0] + dx, pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0] + dx, p[1]); g.stroke(); } };
+  for (let k = 0; k < n; k++) {          // the long veins, bottom to top, each wavering a little
+    const x0 = (k + 0.5) / n * w + (rand() - 0.5) * w / n * 0.4, ph = rand() * TAU, amp = w / n * (0.12 + rand() * 0.16), pts = [];
+    for (let y = -2; y <= h + 2; y += 3) pts.push([x0 + Math.sin(y / h * TAU * (1 + rand() * 0.15) + ph) * amp, y]);
+    xs.push(pts); line(pts, lw * (0.8 + rand() * 0.5));
+  }
+  for (let k = 0; k < n; k++) {          // cross veins joining each to the next, more toward the top (the picture's top is the mouth's)
+    const A = xs[k], B = xs[(k + 1) % n], wrap = k === n - 1 ? w : 0, m = low ? 5 : 14;
+    for (let q = 0; q < m; q++) { const f = rand(), ia = Math.floor(f * (A.length - 1)), ib = Math.min(B.length - 1, Math.max(0, ia + Math.round((rand() - 0.3) * 4))), pa = A[ia], pb = B[ib];
+      line([pa, [(pa[0] + pb[0] + wrap) / 2 + (rand() - 0.5) * 2, (pa[1] + pb[1]) / 2 - 2], [pb[0] + wrap, pb[1]]], lw * 0.7); }
+    if (!low && rand() < 0.6) { const ia = Math.floor(rand() * (A.length - 8)), pa = A[ia]; line([pa, [pa[0] + (rand() - 0.5) * w / n * 0.8, pa[1] + h * 0.12]], lw * 0.6); }          // (a short fork)
+  }
+}
 function glowFernPaint(g, rand, w, h, low) {
   const cy = h / 2, k = w / 1024, n = low ? 12 : 26, x0 = w * 0.06, x1 = w * 0.985, H = h * 0.485, dots = [], veins = [];
   for (const side of [-1, 1]) for (let i = 0; i < n; i++) {
@@ -2858,7 +2878,7 @@ const PAINTERS = {
   spruce: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 0), spruce2: (g, r, w, h, low) => sprucePaint(g, r, w, h, low, 1), spruceTop: spruceTopPaint,
   pine: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0), pine2: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 1), ponderosa: (g, r, w, h, low) => pinePaint(g, r, w, h, low, 0, true),
   birch: birchPaint, bracken: brackenPaint, scale: scalePaint, sage: sagePaint, heart: heartPaint, whorl: whorlPaint, bloom: bloomPaint, head: headPaint, cone: conePaint,
-  cycad: cycadPaint, palm: palmPaint, fern: fernPaint, glowFern: (g, r, w, h, low) => { const H = w * 320 / 1024; g.save(); g.scale(1, h / H); glowFernPaint(g, r, w, H, low); g.restore(); }, weed: weedPaint, sprigs: sprigsPaint, petals: petalsPaint,
+  cycad: cycadPaint, palm: palmPaint, fern: fernPaint, pitcherVeins: pitcherVeinsPaint, glowFern: (g, r, w, h, low) => { const H = w * 320 / 1024; g.save(); g.scale(1, h / H); glowFernPaint(g, r, w, H, low); g.restore(); }, weed: weedPaint, sprigs: sprigsPaint, petals: petalsPaint,
   shoots: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 18, lo: 0.5, hi: 0.97, fan: 0.3, width: 6, droop: 0.12, yel: [0.12, 0.35], dry: 0, thatchShare: 0, low }),          // (a young grass: a few green blades, no seed, no thatch: FLORA GROW)
   tuftShort: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 95, lo: 0.42, hi: 0.93, fan: 0.62, width: 8, droop: 0.3, yel: [0.25, 0.55], low }),
   tuftTall: (g, r, w, h, low) => tuftPaint(g, r, w, h, { blades: 80, lo: 0.4, hi: 0.96, fan: 0.42, width: 7, droop: 0.5, yel: [0.2, 0.5], low }),

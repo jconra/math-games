@@ -19,9 +19,9 @@
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
 import { hash, stream } from './rng.js?v=46';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=46';
+import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=47';
 import { skyField } from './light.js?v=46';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=46';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=47';
 import { nearest as supNearest, onto as supOnto } from './support.js?v=46';
 
 // ---- small vector helpers on [x, y, z] ----
@@ -1714,7 +1714,7 @@ function emitCrystal(geo, cr, d) {
 // inside's colours. A young one is slimmer, its lid shut down on its mouth. Each mouth is told to the game: growPlant's
 // `mouths` (its middle, which way is up, how wide, how deep, where the liquid stands), so something can fall in, sit in
 // it or drink from it; the library does nothing to a visitor itself.
-function emitVessel(geo, v, d0, leaf) {
+function emitVessel(geo, v, d0, leaf, uv) {
   const d = clamp(d0 + (((v.key >>> 3) % 997) / 997 - 0.5) * 0.3 - (1 - Math.sqrt(v.h / (v.full || v.h))) * 0.5, 0, 1);          // (each its own steps, the small ones a little behind: a pitcher's rings and sides do not all change at once)
   const U = v.U, Bk = norm(sub(v.back, mul(U, dot(v.back, U)))), T = cross(U, Bk), S = Bk, Bv = T, H = v.h, Rm = v.r, lw = v.lip.r * Rm, wall = v.wall * Rm, R = stream(v.key);
   const sides = Math.max(5, Math.round(lerp(v.sides[0], v.sides[1], d) * clamp(Math.sqrt(v.h / (v.full || v.h)), 0.45, 1))), bi = barkIndex(v.bark), [OA, OB] = tones(v.leaf || leaf, v.col), I = v.inside, inA = rgb(I.a || '#e8d0a0'), inB = rgb(I.b || '#3a0a10'), vein = rgb(I.vein || '#8a1020'), lipA = rgb(v.lip.a || '#6a1020'), lipB = rgb(v.lip.b || '#c8606a');
@@ -1726,10 +1726,14 @@ function emitVessel(geo, v, d0, leaf) {
   const at = (r, y, a) => add(add(v.p, mul(U, y + tilt(r, y, a))), add(mul(S, Math.cos(a) * r), mul(Bv, Math.sin(a) * r)));
   const pick = (P, M) => (M >= P.length ? P : M <= 2 ? [P[0], P[P.length - 1]] : Array.from({ length: M }, (_, i) => P[Math.round(i * (P.length - 1) / (M - 1))]));          // (M of a profile's rings, its first and last kept)
   const prof = pick(v.prof, Math.round(lerp(4, v.prof.length, smooth(0, 0.75, d)))), circ = TAU * Rm, wraps = clamp(Math.round(circ / (BARK_SPAN[v.bark] || 1)), 1, 8), vSpan = 8 * circ / wraps;
-  const lathe = (pts, colour, aoOf, nOf, down) => {          // (pts: [r, y] from where the surface starts; colour(i, j) -> [A, B]; one ring a point)
-    const rows = [];
-    pts.forEach((q, i) => { const row = []; for (let j = 0; j <= sides; j++) { const a = j / sides * TAU, o = add(mul(S, Math.cos(a)), mul(Bv, Math.sin(a))), [ca, cb] = colour(i, j), nn = nOf(i, o);
-      row.push(geo.vert(at(q[0], q[1], a), nn, bi * 16 + j / sides * wraps + 0.0001, q[1] / vSpan, ca, cb, [0, 0, 0], aoOf(i), 0, 0, 0, v.phase, 1, 0)); } rows.push(row); });
+  // (pic, FLORA NEAR 2: [u0, v0, u1, v1] of a leaf picture laid once round the surface and once up it, drawn as a leaf is,
+  // its third colour (`colour`'s C) in the picture's lines: a trumpet's veins as lines, not a wash between corners)
+  const lathe = (pts, colour, aoOf, nOf, down, pic) => {          // (pts: [r, y] from where the surface starts; colour(i, j) -> [A, B, C]; one ring a point)
+    const rows = [], nf = geo.noFade; if (pic) geo.noFade = true;
+    pts.forEach((q, i) => { const row = []; for (let j = 0; j <= sides; j++) { const a = j / sides * TAU, o = add(mul(S, Math.cos(a)), mul(Bv, Math.sin(a))), [ca, cb, cc] = colour(i, j), nn = nOf(i, o);
+      row.push(pic ? geo.vert(at(q[0], q[1], a), nn, lerp(pic[0], pic[2], j / sides), lerp(pic[1], pic[3], clamp((q[1] - pic[4]) / Math.max(1e-6, H - pic[4]), 0, 1)), ca, cb, cc, aoOf(i), 0, 0, 0, v.phase, 0, 0)
+        : geo.vert(at(q[0], q[1], a), nn, bi * 16 + j / sides * wraps + 0.0001, q[1] / vSpan, ca, cb, [0, 0, 0], aoOf(i), 0, 0, 0, v.phase, 1, 0)); } rows.push(row); });
+    geo.noFade = nf;
     for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < sides; j++) { const a = rows[i][j], b = rows[i][j + 1], c = rows[i + 1][j], e = rows[i + 1][j + 1]; if (down) { geo.tri(a, c, b, true); geo.tri(b, c, e, true); } else { geo.tri(a, b, c, true); geo.tri(b, e, c, true); } }
     return rows;
   };
@@ -1742,7 +1746,15 @@ function emitVessel(geo, v, d0, leaf) {
   const SK = v.skin, skA = SK && rgb(SK.a), skB = SK && rgb(SK.b), skV = SK && rgb(SK.vein || '#8a1a1a');
   const outCol = (i, j) => { const base = FT ? [mix3(FT, OA, smooth(0, 0.7, up01(i))), mix3(FT.map((x) => x * 1.5), OB, smooth(0, 0.7, up01(i)))] : [OA, OB]; if (!SK) return base;
     const f = smooth(SK.from ?? 0.55, SK.full ?? 0.8, OP[i][1] / H), ve = f * (SK.veins ?? 0.6) * ((j % 2 ? 1 : 0.25) * 0.75 + (i % 2 ? 0.25 : 0)); return [mix3(mix3(base[0], skA, f), skV, ve), mix3(mix3(base[1], skB, f), skV, ve * 0.6)]; };
-  lathe(OP, outCol, (i) => lerp(0.55, 1, i / (OP.length - 1)), (i, o) => { const [sr, sy] = slope(OP, i), l = Math.hypot(sr, sy) || 1; return norm(add(mul(o, sr / l), mul(U, sy / l))); }, false);
+  const outAo = (i) => lerp(0.55, 1, i / (OP.length - 1)), outN = (i, o) => { const [sr, sy] = slope(OP, i), l = Math.hypot(sr, sy) || 1; return norm(add(mul(o, sr / l), mul(U, sy / l))); };
+  // (skin.lines, FLORA NEAR 2: the game's maker saw the white-topped trumpet's veins blend into a pink wash; in the photos
+  // they are distinct dark lines. The wall is drawn with a picture of veins (a leaf picture, `lines`, laid once round, and
+  // up the skin from where it begins: below that its first row), the wall's colours as the leaf's two and the vein colour
+  // as its third, the veins fading in as the skin does, so they are lines at every distance. No more triangles.)
+  const linesUV = SK && SK.lines && uv && uv[SK.lines];
+  if (linesUV) lathe(OP, (i, j) => { const base = FT ? [mix3(FT, OA, smooth(0, 0.7, up01(i))), mix3(FT.map((x) => x * 1.5), OB, smooth(0, 0.7, up01(i)))] : [OA, OB], f = smooth(SK.from ?? 0.55, SK.full ?? 0.8, OP[i][1] / H), B = mix3(base[1], skB, f);
+    return [mix3(base[0], skA, f), B, mix3(mix3(base[0], [0, 0, 0], 0.35), skV, smooth(0, 0.6, f))]; }, outAo, outN, false, [...linesUV, (SK.from ?? 0.55) * H]);          // (the lines dark green where the wall is green, dark red up the white top, as in the photos)
+  else lathe(OP, outCol, outAo, outN, false);
   // its wings: two fringed ridges down its front, as a pitcher's
   if (v.wings && d >= 0.2) for (let k = 0; k < (v.wings.n ?? 2); k++) {
     const aw = Math.PI + (k ? 1 : -1) * (v.wings.apart ?? 0.5), o = add(mul(S, Math.cos(aw)), mul(Bv, Math.sin(aw))), base = [], tipW = [];
@@ -1784,12 +1796,13 @@ function emitVessel(geo, v, d0, leaf) {
   if (v.lid) {
     const Ld = v.lid, RL = Ld.size * Rm, open = lerp(0.04, Ld.open, v.open), hinge = at(Rr + lw * 0.1, H + lw * 1.9, 0), fwd0 = mul(S, -1), fwd = norm(add(mul(fwd0, Math.cos(open)), mul(U, Math.sin(open)))), nrm = norm(cross(fwd, T)), rings = Math.round(lerp(1, 3, smooth(0.1, 0.6, d))), ls = Math.round(lerp(8, 14, smooth(0, 0.6, d)));
     const up = dot(nrm, U) < 0 ? mul(nrm, -1) : nrm, c0 = mad(hinge, fwd, RL), cupK = Ld.cup * RL, la = rgb(Ld.a || (v.leaf || {}).a || '#3a5a20'), lb = rgb(Ld.b || (v.leaf || {}).b || '#7a9a40');
-    const shell = (off, top) => { const pts = [geo.vert(mad(c0, up, off), top ? up : mul(up, -1), bi * 16 + 0.5, 0.5, top ? la : mix3(la, inA, 0.3), top ? lb : mix3(lb, vein, 0.3), [0, 0, 0], top ? 1 : 0.7, 0, 0, 0, v.phase, 1, 0)], R2 = [];
+    const lidUV = Ld.lines && Ld.vein && uv && uv[Ld.lines];          // (lines, FLORA NEAR 2: the hood's top veined by the picture, laid across it from its middle, as the wall's skin)
+    const shell = (off, top) => { const pts = [top && lidUV ? geo.vert(mad(c0, up, off), up, lerp(lidUV[0], lidUV[2], 0.5), lerp(lidUV[1], lidUV[3], 0.5), la, lb, rgb(Ld.vein), 1, 0, 0, 0, v.phase, 0, 0) : geo.vert(mad(c0, up, off), top ? up : mul(up, -1), bi * 16 + 0.5, 0.5, top ? la : mix3(la, inA, 0.3), top ? lb : mix3(lb, vein, 0.3), [0, 0, 0], top ? 1 : 0.7, 0, 0, 0, v.phase, 1, 0)], R2 = [];
       for (let k = 1; k <= rings; k++) { const f = k / rings, row = []; for (let j = 0; j < ls; j++) { const a = j / ls * TAU, ex = Math.cos(a) * RL * f, ey = Math.sin(a) * RL * 0.88 * f, q = add(add(mad(c0, fwd, ex), mul(T, ey)), mul(up, off + cupK * f * f));
-        const ca = top ? (Ld.vein ? mix3(la, rgb(Ld.vein), (j % 2) * (Ld.veins ?? 0.5)) : la) : mix3(mix3(la, inA, 0.3), vein, (j % 2) * 0.35), cb = top ? lb : mix3(lb, inA, 0.4);          /* (Ld.vein: the lid's top veined too, FLORA NEAR) */ row.push(geo.vert(q, top ? up : mul(up, -1), bi * 16 + 0.5 + 0.3 * Math.cos(a) * f, 0.5 + 0.3 * Math.sin(a) * f, ca, cb, [0, 0, 0], top ? 1 : 0.7, 0, 0, 0, v.phase, 1, 0)); } R2.push(row); }
+        const ca = top ? (Ld.vein && !lidUV ? mix3(la, rgb(Ld.vein), (j % 2) * (Ld.veins ?? 0.5)) : la) : mix3(mix3(la, inA, 0.3), vein, (j % 2) * 0.35), cb = top ? lb : mix3(lb, inA, 0.4);          /* (Ld.vein: the lid's top veined too, FLORA NEAR) */ row.push(top && lidUV ? geo.vert(q, up, lerp(lidUV[0], lidUV[2], 0.5 + 0.5 * Math.cos(a) * f), lerp(lidUV[1], lidUV[3], 0.5 + 0.5 * Math.sin(a) * f), ca, cb, rgb(Ld.vein), 1, 0, 0, 0, v.phase, 0, 0) : geo.vert(q, top ? up : mul(up, -1), bi * 16 + 0.5 + 0.3 * Math.cos(a) * f, 0.5 + 0.3 * Math.sin(a) * f, ca, cb, [0, 0, 0], top ? 1 : 0.7, 0, 0, 0, v.phase, 1, 0)); } R2.push(row); }
       for (let j = 0; j < ls; j++) { const j1 = (j + 1) % ls; if (top) geo.tri(pts[0], R2[0][j], R2[0][j1], true); else geo.tri(pts[0], R2[0][j1], R2[0][j], true); }
       for (let k = 0; k + 1 < R2.length; k++) for (let j = 0; j < ls; j++) { const j1 = (j + 1) % ls, a = R2[k][j], b = R2[k][j1], c = R2[k + 1][j], e = R2[k + 1][j1]; if (top) { geo.tri(a, c, b, true); geo.tri(b, c, e, true); } else { geo.tri(a, b, c, true); geo.tri(b, e, c, true); } } };
-    fxMark(geo, 'lid', null, 1, v.key); shell(RL * 0.012, true); shell(-RL * 0.012, false); fxEnd(geo);
+    fxMark(geo, 'lid', null, 1, v.key); { const nf = geo.noFade; if (lidUV) geo.noFade = true; shell(RL * 0.012, true); geo.noFade = nf; } shell(-RL * 0.012, false); fxEnd(geo);
     // its neck: the back of the rim carried up into the lid's back edge, a band across the back
     fxMark(geo, 'vessel', null, 1, v.key);
     const nk = Math.round(lerp(2, 5, smooth(0, 0.6, d))), span = Ld.neck ?? 0.5, bot = [], top = [];          // (FLORA NEAR: `neck`, how far round the rim's back the band reaches; and the band no longer crossed over itself: its two edges went round opposite ways, a bow tie)
@@ -1901,12 +1914,24 @@ function emitAll(geo, sk, d, uv) {
       const key = c.of || c.clump; if (!key) continue; const m = masses.get(key) || { c: key, key, reach: 0, host: (sk.centreOf.get(key) || {}).host || null }; m.reach = Math.max(m.reach, len(sub(c.c, key)) + 0.5 * Math.max(c.w, c.h) * (inBlossom || c.order <= 0.06 ? Math.min(1.12, gr) : gr)); masses.set(key, m);          // (as far as its cards reach as drawn; a tree in blossom's, a little short of it)
     }
     const M = [...masses.values()].filter((m) => m.host && m.host.ax.pts && m.host.ax.rule.tube !== false);
+    // LEAF CLUMPS ONLY ON WOOD (FLORA NEAR 2: a birch's leaf clumps hung in the air at Potato, held only by touching other
+    // clumps, out where the limbs and twigs they grow on were not drawn). Below Normal's least detail (ISLAND_SNAP_BELOW),
+    // a mass of a clumps rule marked `onWood` (in a recipe's Potato form, tierForms: the birch, the baobab) whose twig is
+    // not drawn is drawn only where it touches wood that is drawn, or a mass that does; one held only through two or more
+    // others is left out (joinCheck counts them, hangLoose). Drawing a twig out to each instead cost more than the whole
+    // tree may at Potato (a birch's twice its triangles)
+    geo.noMass = new Set(); const hangs = d >= ISLAND_SNAP_BELOW ? [] : M.filter((m) => { const cm = sk.centreOf.get(m.key); return cm && cm.rule && cm.rule.onWood && !draw.has(m.host.ax); });
     if (M.length) {
       const all = new Map(), lines = new Map(), share = (A) => lerp(A.level === 0 ? 0.45 : 0.3, 1, d); for (const A of draw) lines.set(A, drawnLineMoved(geo, A, share, all));          // (the wood as it will be drawn, in fewer pieces at the lower tiers, each stem's foot on its parent as drawn)
       const dsegs = []; for (const P of lines.values()) for (let i = 0; i + 1 < P.length; i++) dsegs.push([P[i], P[i + 1]]);
       const shiftOf = (A, t) => { if (draw.has(A)) { const Q = drawnLineMoved(geo, A, share, all), t1 = Math.min(t, Q.ts[Q.ts.length - 1]); return t1 < t - 1e-6 ? null : sub(drawnAt({ pts: Q, ts: Q.ts }, t1), pointOn(A, t1)); } const P = A.parent && A.parent.pts && A.parent.rule.tube !== false ? A.parent : null, f = P ? shiftOf(P, A.t) : null; return f ? mul(f, (1 - t) * (1 - t)) : null; };          // (as shiftAt will find it once the wood is drawn)
       for (const m of M) { const off = shiftOf(m.host.ax, m.host.t); if (off) m.c = add(m.key, off); }          // (each mass where it will be drawn: moved with its twig, as emitCard moves it)
       const near = (m) => nearSegs(dsegs, m.c, JOIN_TOL.mass * m.reach).length > 0;
+      if (hangs.length) {          // (the `onWood` masses with no twig drawn that touch neither drawn wood nor a mass that does: left out)
+        const onWood = M.filter((m) => near(m));
+        for (const m of hangs) if (!near(m) && !onWood.some((o) => o !== m && len(sub(o.c, m.c)) < JOIN_TOL.mass * (o.reach + m.reach))) geo.noMass.add(m.key);
+        for (let i = M.length - 1; i >= 0; i--) if (geo.noMass.has(M[i].key)) M.splice(i, 1);
+      }
       const spurDrawn = (A) => A.link && !(A.order >= keepCards0 * 1.15 && A.order > 0.06);          // (a blossom lump on its own spur: held by the spur, drawn whenever the lump is)
       const held = M.map((m) => spurDrawn(m.host.ax) || near(m)), queue = M.map((_, i) => i).filter((i) => held[i]);
       while (queue.length) { const a = M[queue.pop()]; for (let j = 0; j < M.length; j++) if (!held[j] && len(sub(M[j].c, a.c)) < JOIN_TOL.mass * (a.reach + M[j].reach)) { held[j] = true; queue.push(j); } }          // (held as the check holds them: only a true island moves)
@@ -1979,11 +2004,11 @@ function emitAll(geo, sk, d, uv) {
     const all = [0, 0], kept = [0, 0];
     for (const c of F.cards) { if (!c.blossom && inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; const k = c.blossom ? 1 : 0, a = c.w * c.h; all[k] += a; if (c.order < keepCards * 1.15 || c.order <= 0.06) kept[k] += a; }
     const even = (k, cap) => (kept[k] > 0 ? clamp(Math.sqrt(all[k] / kept[k]), 1, cap) : 1) * sk.leafBoost;
-    growLeaf = even(0, BLOSSOM_GROW.leaf); growBloom = even(1, BLOSSOM_GROW.bloom);
+    growLeaf = even(0, BLOSSOM_GROW.leaf); growBloom = even(1, (recipe.floor && recipe.floor.bloom) || BLOSSOM_GROW.bloom);          // (floor.bloom, FLORA NEAR 2: a recipe's own most for its blossom cards, where keeping all the area in fewer, bigger cards made a crown wider and spikier than the tree, a redbud's)
   }
   // (a young tree with only a few leaf clumps keeps at least eight cards at every tier, or its first limbs stand bare: FLORA GROW)
   const cardsFrom = sk.g < 1 && F.cards.length > 0 ? F.cards.map((c) => c.order).sort((a, b) => a - b)[Math.min(F.cards.length, 8) - 1] : 0;
-  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06 && c.order > cardsFrom) continue; if (!c.blossom && fallen(recipe, c.phase)) continue; if (!c.blossom && inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; emitCard(geo, c, crown, inBlossom ? (c.blossom ? growBloom : growLeaf) : c.order <= 0.06 ? Math.min(1.12, grow) : c.spray ? growSpray : grow, c.order < cupShare * 1.15 && (c.cup ?? 0) !== 0, uv, leaf); }
+  for (const c of F.cards) { if (c.order >= keepCards * 1.15 && c.order > 0.06 && c.order > cardsFrom) continue; if (!c.blossom && fallen(recipe, c.phase)) continue; if (geo.noMass && geo.noMass.has(c.of || c.clump)) continue; if (!c.blossom && inLeaf < 1 && (c.phase * 7.3) % 1 > inLeaf) continue; emitCard(geo, c, crown, inBlossom ? (c.blossom ? growBloom : growLeaf) : c.order <= 0.06 ? Math.min(1.12, grow) : c.spray ? growSpray : grow, c.order < cupShare * 1.15 && (c.cup ?? 0) !== 0, uv, leaf); }          // (noMass: a hanging clump whose twig is not drawn, above)
   geo.part('cards');
   if (F.strands.length) {
     // (how many pieces down a strand: from one straight piece at the lowest detail to a piece per bend of it at the most,
@@ -2051,7 +2076,7 @@ function emitAll(geo, sk, d, uv) {
     for (const dm of F.domes) { if (dm.thin && dm.order >= keepD) continue; if (dm.withAxis && dm.ax && !draw.has(dm.ax)) continue; if ((dm.hangTip || dm.withAxis) && recipe.fx && pierced(dm)) continue; emitDome(geo, dm.thin && growD > 1.01 ? { ...dm, r: dm.r * growD } : dm, dm.underside ? clamp(d + (((dm.key >>> 7) % 997) / 997 - 0.5) * 1.2 * d * (1 - d), 0, 1) : d, leaf); }          /* (FLORA FANTASY 2: a cap with an underside of its own takes its own steps, so the few big caps of a plant do not all change at once) */ geo.bend = null; geo.part('foliage'); }
   if (F.crystals.length) { const keepC = lerp(recipe.floor?.crystals ?? 0.4, 1, smooth(0, 0.6, d)), growC = Math.min(1.3, Math.pow(keepC, -0.2));          // (FLORA FANTASY 2: fewer crystals as the detail drops, those kept a little bigger, the old big ones kept longest)
     for (const c of F.crystals) { if (c.order * (1.15 - 0.3 * c.age) >= keepC || (c.ax && !draw.has(c.ax))) continue; emitCrystal(geo, growC > 1.01 ? { ...c, l: c.l * growC, w: c.w * growC } : c, d); } geo.bend = null; geo.part('foliage'); }
-  for (const v of F.vessels) { if (v.host && !draw.has(v.host)) continue; if (geo.vesselsDrawn) geo.vesselsDrawn.push(v); emitVessel(geo, v, d, leaf); }          // (FLORA NEAR: a pitcher on a tendril only with its tendril)          // (FLORA FANTASY 2: every vessel at every tier: few, big, and each the plant's reason)
+  for (const v of F.vessels) { if (v.host && !draw.has(v.host)) continue; if (geo.vesselsDrawn) geo.vesselsDrawn.push(v); emitVessel(geo, v, d, leaf, uv); }          // (FLORA NEAR: a pitcher on a tendril only with its tendril)          // (FLORA FANTASY 2: every vessel at every tier: few, big, and each the plant's reason)
   if (F.vessels.length) { geo.bend = null; geo.part('vessels'); }
   const keepSh = smooth(0.15, 0.9, d);
   const cheekShare = smooth(0.4, 0.85, d);
@@ -2610,6 +2635,11 @@ export function joinCheck(recipe, opts = {}) {
   for (const c of C) { c.gap = Infinity; const w = c.host ? byAx.get(c.host.ax) : null; for (const ww of wood) c.gap = Math.min(c.gap, outside(ww, c.centre, states[0]));          /* (its own twig, or any drawn wood it reaches into: a mass of leaves on a branch looks held, whichever twig it grew from) */ c.gap = Math.max(0, c.gap - MT * c.reach); c.own = !!w; }
   const held = C.map((c) => c.gap * S <= JOIN_TOL.abs || (!c.own && c.host == null && !c.tuft)), queue = C.map((_, i) => i).filter((i) => held[i]);
   while (queue.length) { const i = queue.pop(), a = C[i]; for (let j = 0; j < C.length; j++) if (!held[j] && len(sub(C[j].centre, a.centre)) < MT * (a.reach + C[j].reach)) { held[j] = true; queue.push(j); } }
+  // (FLORA NEAR 2: a mass held only through two or more others, touching neither drawn wood nor a mass that does: far out
+  // along a limb not drawn, the chain of masses holding it thins to nothing on screen and it reads as loose in the air.
+  // `farMasses` counts them; `hangLoose` those of a hanging (`hang`) or `onWood` clumps rule: emitAll leaves out the onWood ones)
+  const onW = C.map((c) => c.gap * S <= JOIN_TOL.abs), far = C.map((c, i) => held[i] && !onW[i] && c.host && !C.some((o, j) => onW[j] && j !== i && len(sub(o.centre, c.centre)) < MT * (o.reach + c.reach)));
+  const farMasses = far.filter(Boolean).length, hangLoose = C.filter((c, i) => far[i] && !c.own && ((r) => r.hang || r.onWood)((sk.centreOf.get(c.key) || {}).rule || {})).length;
   C.forEach((c, i) => gaps.push({ kind: c.kind === 'leaves' ? 'leaf mass' : c.kind, tag: c.host ? c.host.ax.tag : '(laid on the crown)', on: c.host ? c.host.ax.tag : '', gap: held[i] ? 0 : c.gap * S, tol: JOIN_TOL.abs, wind: false, undrawn: !c.own, laid: !c.host, viaMasses: held[i] && c.gap * S > JOIN_TOL.abs }));
   for (const g of gaps) if (g.gap > g.tol && !g.laid) over[g.kind] = (over[g.kind] || 0) + 1;
   // THROUGH: drawn wood inside a head's body, across a single leaf's blade, inside a fruit
@@ -2669,7 +2699,7 @@ export function joinCheck(recipe, opts = {}) {
   for (const v of geo.vesselsDrawn) if (v.host && (!byAx.has(v.host) || offLeafOf(v.host))) offLeaf.push({ what: 'pitcher', tag: v.host.tag, on: (offLeafOf(v.host) || v.host).tag });
   gaps.sort((a, b) => b.gap - a.gap);
   const real = gaps.filter((g) => !g.laid);
-  return { detail, map: !!asMap, parts: gaps.length, gaps: real.slice(0, 8), support, over, viaMasses: gaps.filter((g) => g.viaMasses).length, overAll: Object.values(over).reduce((a, b) => a + b, 0), worst: real[0] || null, through, bareStalks, offLeaf: offLeaf.length, offLeafParts: offLeaf.slice(0, 6), laid: gaps.filter((g) => g.laid).length, triangles: geo.tris };
+  return { detail, map: !!asMap, parts: gaps.length, gaps: real.slice(0, 8), support, over, viaMasses: gaps.filter((g) => g.viaMasses).length, farMasses, hangLoose, overAll: Object.values(over).reduce((a, b) => a + b, 0), worst: real[0] || null, through, bareStalks, offLeaf: offLeaf.length, offLeafParts: offLeaf.slice(0, 6), laid: gaps.filter((g) => g.laid).length, triangles: geo.tris };
 }
 // (the drawn stem's radius nearest a point)
 function radiusAt(w, q) { let best = Infinity, r = 0; for (let i = 0; i + 1 < w.pts.length; i++) { const a = w.pts[i], ab = sub(w.pts[i + 1], a), t = clamp(dot(sub(q, a), ab) / (dot(ab, ab) || 1), 0, 1), d = len(sub(q, mad(a, ab, t))); if (d < best) { best = d; r = lerp(w.rad[i], w.rad[i + 1], t); } } return r; }
@@ -3012,6 +3042,7 @@ export function cellsOf(recipe) {
   if (recipe.flowers) for (const c of FLOWER_CELLS) out.add(c);
   if (recipe.flowers) for (const so of [].concat(recipe.flowers)) { const fl = so && so.flower ? flowerOf(so.flower) : null; if (fl && fl.card && HEADS3[fl.card.pic]) out.add('heads3'); if (fl && fl.card && HEADS4[fl.card.pic]) out.add('heads4'); if (fl && usesHeads5(fl)) out.add('heads5'); if (fl && fl.card && HEADS6[fl.card.pic]) out.add('heads6'); if (fl && fl.card && HEADS7[fl.card.pic]) out.add('heads7'); }          // (FLORA SHRUBS: the third heads sheet only where a flower uses it, so no other plant's atlas grows)
   if (recipe.flowers && recipe.flowers.fruit && recipe.flowers.fruit.cell) out.add(recipe.flowers.fruit.cell);
+  for (const f of recipe.foliage || []) { if (f.skin && f.skin.lines) out.add(f.skin.lines); if (f.lid && f.lid.lines) out.add(f.lid.lines); }          // (a pitcher's vein picture: FLORA NEAR 2)
   if (recipe.flowers) for (const so of [].concat(recipe.flowers)) if (so && so.cell) out.add(so.cell);          // (a blossom picture of its own: FLORA BROADLEAF 2)          // (a fruit's own picture: FLORA CONIFERS)          // (the flower socket's pictures)          // (the Map tier of a conifer in tiers)
   return [...out];
 }

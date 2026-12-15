@@ -151,7 +151,10 @@ const BARKY = { bark: 'oak', a: '#4a3a2c', b: '#8a7a5e' }, BRANCH = [
 // Two looks: the yellow trumpet (S. flava: yellow-green all over, faint red veins at the throat and under the hood) and the
 // white-topped trumpet (S. leucophylla: a green foot turning red-brown up the tube, the top and the wavy hood white with a
 // net of red veins). The giant fantasy pitcher is a different thing: a few huge magenta urns round a rosette.
-const sarraceniaOf = (o) => ({ id: o.id, label: o.label, family: 'Water and waterside', height: o.height, seedling: 0.25, vary: 0.12, noSeedLeaves: true, water: { r: 0.42 }, quality: { potato: 980, normal: 1320, gaming: 2600 },
+// (FLORA NEAR 2, the game's maker's choice: "No pool: plain ground, and the game plants them where its land is wet". So no
+// `water` (the pool the lab draws for a plant that stands in water, a lily's or a mangrove's): they stand on the ground,
+// and, as the cattails, reeds and rushes, the family 'Water and waterside' tells a game they belong on wet ground.)
+const sarraceniaOf = (o) => ({ id: o.id, label: o.label, family: 'Water and waterside', height: o.height, seedling: 0.25, vary: 0.12, noSeedLeaves: true, quality: { potato: 980, normal: 1320, gaming: 2600 },
   wood: { bark: 'smooth', a: '#3e4a1c', b: '#6a7a30' }, leaf: { ...o.leaf, gloss: 0.45, through: 0.35, mute: 0 }, light: { lump: 0.2, mix: 0.4, dark: 0.55 }, wind: { sway: 0.45, flutter: 0.25 },
   axes: [{ tag: 'crown', len: 0.02, r0: 0.035, r1: 0.03, segs: 1, tube: false, strength: 0.5, wander: 0 }],
   foliage: [
@@ -701,9 +704,9 @@ export const RECIPES = [
     lid: { size: 1.3, open: 0.5, cup: 0.5, neck: 0.95, a: '#aca42a', b: '#e6e070', vein: '#a04a1c', veins: 0.2 } }),
   sarraceniaOf({ id: 'sarraceniaWhite', label: 'Trumpet pitcher (white-topped)', height: 0.85, n: [8, 11], big: [5, 7], size: [0.62, 0.85], mouth: [0.055, 0.068], rise: 1.05, swords: 6,
     foot: '#4e6a26', leaf: { a: '#4e6a24', b: '#7a8a34', c: '#5a3a1e' }, swordLeaf: { a: '#5a4a22', b: '#9a6a3a', c: '#4a3a1e' },
-    skin: { a: '#ece8e0', b: '#fffcf4', vein: '#8a1a22', veins: 0.55, from: 0.66, full: 0.8 },
+    skin: { a: '#ece8e0', b: '#fffcf4', vein: '#8a1a22', veins: 0.55, from: 0.66, full: 0.8, lines: 'pitcherVeins' },          // (lines: its veins as lines, a picture, not a pink wash between corners: FLORA NEAR 2)
     lip: { r: 0.1, ribs: 10, a: '#7a3424', b: '#e4d4c4' }, inside: { a: '#ece4d8', b: '#5a2414', vein: '#8a1a22', veins: 0.6 },
-    lid: { size: 1.3, open: 0.7, cup: 0.42, neck: 1.0, a: '#e2d8cc', b: '#fffaf2', vein: '#8a1a22', veins: 0.7 } }),
+    lid: { size: 1.3, open: 0.7, cup: 0.42, neck: 1.0, a: '#e2d8cc', b: '#fffaf2', vein: '#8a1a22', veins: 0.7, lines: 'pitcherVeins' } }),
   // MANGROVE: a small tree standing in the water on arching stilt roots from low on its trunk, a dense rounded crown of
   // leathery oval leaves, and thin breathing roots poking up out of the water all round it
   { id: 'mangrove', label: 'Mangrove', family: 'Water and waterside', height: 6, quality: { potato: 640, normal: 2400, gaming: 4320 }, girth: 1.8, youngReach: 0.6, sprout: { col: 3, len: 0.05 }, water: { r: 3.6 },
@@ -2053,11 +2056,31 @@ const NEAR = {
   fir: { foliage: [{ whorls: true, tent: true, wide: 1.2 }], floor: { sprays: 0.6 } },
   scotsPine: { axes: [null, null, { keep: true }], floor: { shoots: [0.14, 0.45, 2.0] } },
   bristlecone: { axes: [null, { keep: true }, { keep: true }], floor: { shoots: [0.14, 0.45, 2.0] }, quality: { potato: 610, normal: 2400, gaming: 5600 } },          // (610: its kept limbs cost a young tree a few more triangles than the 600 it had, and no age may cost more than the grown tree)
-  birch: { floor: { cards: 0.08, grow: [0.45, 2.6] } },
+  birch: { foliage: [{ onWood: true }], floor: { cards: 0.05, grow: [0.7, 4.0] } },          // (FLORA NEAR 2: its clumps only on wood drawn or touching a clump that is, onWood; fewer, bigger cards, so the crown stays as full)
   hazel: { floor: { cards: 0.055, grow: [0.5, 2.8] } },
   mangrove: { floor: { cards: 0.08, grow: [0.45, 2.6] } },
   bamboo: { floor: { cards: 0.12, grow: [0.45, 2.6] } },
   lanternTree: { foliage: [null, { sides: [4, 9] }], floor: { cards: 0.45, grow: [0.45, 2.4] } },
+  // FLORA NEAR 2: the next six the game's maker chose to have fixed the same way (rigs/flora-near2, FLORA_NEAR2.md)
+  //   redbud: its blossom kept as a cloud of more, smaller cards (floor.bloom, grow.js), not a few big crossed ones that
+  //     made the crown half as wide again as the tree and spiky with the pictures' twigs
+  //   Japanese maples, lilacs, rhododendron, cottonwood: more of the leaf cards kept, each a little bigger, so the crown
+  //     is as full as the Normal form's, not stems and loose clumps with the sky between
+  //   pinyon: more of its needle shoots kept, each a little bigger, a rounded bushy crown as its Normal form
+  //   birch, baobab (the birch's loose clumps the game's maker saw; the baobab's found by the sweep for them): its clumps
+  //     only on the wood drawn or touching a clump that is (onWood, grow.js), none left floating; the birch's cards fewer and
+  //     bigger, the baobab's more, so each crown stays as full
+  // Each stays within its old Potato triangles except the lilacs (up to about +170 at some seeds), the rhododendron (a few
+  // dozen) and the cottonwood (about +120, it has no fixed number): FLORA_NEAR2.md says what that costs on a phone.
+  redbud: { floor: { bloom: 3.0 } },
+  japaneseMaple: { floor: { cards: 0.07, grow: [0.55, 3.0] } },
+  japaneseMapleGreen: { floor: { cards: 0.07, grow: [0.55, 3.0] } },
+  pinyon: { floor: { shoots: [0.1, 0.45, 2.0] } },
+  lilac: { floor: { cards: 0.095, grow: [0.5, 2.6] } },          // (0.095: at 0.1 a young lilac cost two triangles more than the grown one)
+  lilacWhite: { floor: { cards: 0.095, grow: [0.5, 2.6] } },
+  rhododendron: { floor: { cards: 0.1, grow: [0.5, 2.6] } },
+  cottonwood: { floor: { cards: 0.1, grow: [0.5, 2.6] } },
+  baobab: { foliage: [{ onWood: true }], floor: { cards: 0.2, grow: [0.5, 2.8] } },
 };
 for (const r of RECIPES) if (NEAR[r.id]) r.tierForms = { ...(r.tierForms || {}), potato: NEAR[r.id] };
 export const RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

@@ -14,16 +14,16 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?pool=8 (a water plant's pool that wide, for a patch of them)  ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora } from './lib/flora.js?v=48';
-import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=47';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=46';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=46';
+import { Flora, FAR } from './lib/flora.js?v=49';
+import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=48';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=47';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=47';
 import { coverage } from './lib/mips.js?v=46';
 import { makeMenus } from './windows.js?v=12';
 import { makeCamera } from './orbit.js?v=1';
 import { WIND_START } from './lib/wind.js?v=46';
 import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=46';
-import { woodOf } from './lib/grow.js?v=47';
+import { woodOf } from './lib/grow.js?v=48';
 import { standOf, disposeStand } from './stands.js?v=1';
 
 const Q = new URLSearchParams(location.search);
@@ -44,6 +44,7 @@ const S = {
   flower: Q.get('flower') || '', flowerShare: +(Q.get('fshare') || 0.6), bloom: +(Q.get('bloom') || 1), flowerHue: +(Q.get('fhue') || 0), flowerSeed: +(Q.get('fseed') || 1),          // (the Flowers window: which flower is in the plant's socket, how many ends carry it, bud to over, its colours turned, the other-world seed)
   painted: Q.get('ground') === 'plain' ? 0 : 1,
   lod: Q.get('lod') === '0' ? 0 : 1, farWay: Q.get('far') === 'old' ? 'old' : 'new',          // (FLORA FAR: far trees as their own picture, or ?far=old as before: grown again simpler, then a small card)
+  farPx: +(Q.get('farpx') || FAR.normal.px),          // (FLORA NEAR 2: where a far tree's picture takes over, by how many pixels tall the tree stands on the screen; the library's own at every quality, 100)
   lodScale: +(Q.get('lodscale') || 1), lodTint: Q.get('lodtint') === '1' ? 1 : 0, step: Q.get('step') || 'auto',
   sunHeight: +(Q.get('sunh') || 46), sunTurn: +(Q.get('sunt') || 220), wind: Q.get('wind') != null ? +Q.get('wind') : WIND_START.strength, gusts: Q.get('gusts') != null ? +Q.get('gusts') : WIND_START.gusts, windTo: Q.get('windto') != null ? +Q.get('windto') : Math.round(Math.atan2(WIND_START.dir[1], WIND_START.dir[0]) * 180 / Math.PI), grid: Q.get('grid') !== '0',
   dust: +(Q.get('dust') || 0), copyDust: +(Q.get('cdust') || 0), dustSpread: Q.get('dspread') === '1' ? 1 : 0, flower2: Q.get('f2') || '#e8c018', flower2Share: +(Q.get('f2share') || 0), leafTint: Q.get('lt') || '#7a9a3a', leafShare: +(Q.get('ltshare') || 0), leafAmount: +(Q.get('ltamount') || 1),          // (the Looks window, FLORA MAKER)
@@ -220,6 +221,7 @@ function setFill(kind) {
       const st = old ? flora.stand(id, n, { quality: Q.get('fq') || F.quality, simple: F.simple || 'potato', far: 'old', seed: 3 }) : flora.stand(id, n, { quality: Q.get('fq') || F.near || F.quality, gone: gone / flora.recipeOf(id).height, seed: 3 });
       if (old) st.steps = F.far ? [F.far[0] / st.H * 0.5, F.far[0] / st.H, F.far[1] / st.H] : [4.5, 11, 420 / st.H]; else st.gone = gone / st.H;
       if (F.far) st.stride = F.far[0] * 0.04;
+      if (!old) st.handPx = S.farPx;          // (the Distance window's "Pictures from")
       for (let i = 0; i < n; i++) { const [x, z, size] = where(i); st.place(i, x, 0, z, rand() * 6.2832, size, rand()); }
       st.placed(); scene.add(st.group); stands.push(st); return;
     }
@@ -281,6 +283,7 @@ function setSolo() {
   if (plant) plant.visible = S.step === 'auto';
   if (S.step === 'auto' || !plant) return;
   solo = flora.stand(RECIPE[S.plant] || RECIPES[0], 1, { quality: S.budget > 0 ? 'normal' : S.quality, seed: S.seed, vary: S.vary, ...(S.farWay === 'old' ? { simple: 'potato', far: 'old' } : {}) });          // (one plant: its seed's own shade, as asked; seed 1 is its measured colours)
+  if (!solo.old) solo.handPx = S.farPx;
   solo.place(0, 0, 0, 0, 0, 1, 0.5); solo.placed(); solo.force = Math.max(0, STEPS.indexOf(S.step)); scene.add(solo.group);          // (FLORA GROUND: these were left inside the comment above since FLORA GROW, so "This plant as" drew nothing for any plant)
 }
 
@@ -335,6 +338,7 @@ const WIN = {
   distance: { label: 'Distance', items: [
     ['lod', 'Steps by distance', 'toggle', null, null, 'On: each tree of the Forest and the Map is drawn whole near you, and once it stands only so many pixels tall on your screen, as its own picture: a picture of that very tree from your side, lit by the same sun and leaning in the same wind, so its shape and colour stay as they were. Beyond that it is not drawn at all (the ground wears the forest\'s colour). Each hand-over is a fine dither. Off: every tree whole, to compare the counts.'],
     ['farWay', 'Far trees', 'pick', [['new', 'Their own picture'], ['old', 'Grown again (before)']], null, 'Their own picture (now): a far tree is a picture of the very tree drawn near, taken from 144 to 256 directions. Grown again (as it was before): in the middle distance a simpler tree grown again with fewer pieces, whose limbs go other ways than the near tree\'s, then a small flat card of 64 directions lit its own way.'],
+    ['farPx', 'Pictures from', 40, 260, 5, 'Where a far tree turns into its picture: once it stands this many pixels tall on your screen or less. Smaller: whole trees further out, so the picture is only ever seen small and sharp, but more whole trees to draw (the count below). The library\'s own is ' + FAR.normal.px + ' at every quality (it was 150 to 180, where the picture looked a little soft just before the tree turned whole).', (v) => Math.round(v) + ' px tall'],
     ['lodScale', 'Distances', 0.15, 3, 0.01, 'Stretches or shrinks every step. A small number brings the pictures and the bare coloured ground close, so you can look at them.', (v) => '×' + (+v).toFixed(2)],
     ['lodTint', 'Show the steps in colour', 'toggle', null, null, 'Whole trees keep their own colour; pictures are tinted orange (and, the way before, the simpler trees blue).'],
     ['step', 'This plant as', 'pick', [['auto', 'Itself'], ['whole', 'Whole'], ['simple', 'Simple (before)'], ['standin', 'Its picture']], null, 'See the plant in front of you as each distance step draws it, close up: whole, or its picture (walk round it: it turns to face you and shows the views nearest your side; close up it is soft, as it is only ever seen small). Simple is the way before only: the plant grown again at its Potato tier.'],
@@ -473,6 +477,7 @@ function changed(k) {
   if (k === 'quality') flora.setBarkDepth(barkLevel());
   if (['plant', 'growth', 'seed', 'quality', 'budget', 'season', 'harvest', 'flower', 'flowerShare', 'bloom', 'flowerHue', 'flowerSeed', 'vary'].includes(k)) { if (k === 'vary') applyLight(); growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }
   else if (k === 'step') setSolo();
+  else if (k === 'farPx') { for (const st of stands) if (!st.old) st.handPx = S.farPx; if (solo && !solo.old) solo.handPx = S.farPx; }
   else if (k === 'farWay') { setSolo(); if (fill && FILLS[fill].stand) setFill(fill); applyLight(); }
   else applyLight();
   groundMat.uniforms.grid.value = S.grid ? 1 : 0;
