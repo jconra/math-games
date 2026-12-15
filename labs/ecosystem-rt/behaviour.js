@@ -233,7 +233,7 @@ function live(sim, a, dt) {
   let burn = a.restSec;
   if (sim.heat < 0) burn -= a.coldK * sim.heat;
   if (a.v > 0.01) {
-    const e = a.v <= a.walk || a.soar ? 0 : (a.v - a.walk) / (a.vtop - a.walk); burn += a.moveK * a.v * (1 + T.sprintExtra * e * e) * (a.climb > 0 ? 1 + 3 * Math.sin(a.climb * Math.PI / 180) : 1); a.odo += a.v * dt; if (a.trip !== null) a.tripD += a.v * dt;
+    const e = a.v <= a.walk || a.soar ? 0 : (a.v - a.walk) / (a.vtop - a.walk); { const mv = a.moveK * a.v * (1 + T.sprintExtra * e * e) * (a.climb > 0 ? 1 + 3 * Math.sin(a.climb * Math.PI / 180) : 1); burn += mv; a.walkE += mv * dt; } a.odo += a.v * dt; if (a.trip !== null) a.tripD += a.v * dt;
     // running uses up breath (SEEN clock), faster in the heat for a body that holds heat in
     if (e > EASY) { const x = (e - EASY) / (1 - EASY); a.wind -= x * x / (a.windSecs * a.windK) * (1 + hot * a.heat) * dt; if (a.wind < 0) a.wind = 0; }
     else if (a.wind < 1) a.wind += 0.0125 * dt;
@@ -2091,7 +2091,7 @@ function daily(sim, a) {
   const T = sim.T, tick = sim.tick, rng = sim.rng, g = a.g, e = a.energy / a.eMax;
   // (the run log: where it stood today, how far it walked, how long since it drank, whether it is going hungry)
   { const Y = sim.tally[a.k], w = sim.world, c = a.cell, wdv = w.water().d[c];
-    Y.days++; Y.herdSum += a.herdN; Y.need += a.restSec * DAY_SECS; if (a.grow < 1) Y.yNeed[bandOf(a.grow)] += a.restSec * DAY_SECS; Y.sinceDrink += (tick - a.drankAt) / TPD; Y.moved += a.odo; a.odo = 0; if (wdv < 1e6) Y.waterD += wdv * CELL;
+    Y.days++; Y.herdSum += a.herdN; Y.need += a.restSec * DAY_SECS; if (a.grow < 1) Y.yNeed[bandOf(a.grow)] += a.restSec * DAY_SECS; Y.sinceDrink += (tick - a.drankAt) / TPD; Y.moved += a.odo; Y.walkE += a.walkE; a.walkE = 0; if (a.grow >= 1) { Y.movedG += a.odo; Y.daysG++; } a.odo = 0; if (wdv < 1e6) Y.waterD += wdv * CELL;
     if (w.cap[0][c] > 0) Y.lowHere += w.amt[0][c] / w.cap[0][c]; if (w.cap[1][c] > 0) Y.shrubHere += w.amt[1][c] / w.cap[1][c];
     if (e < 0.3) { Y.hungryDays++; if ((a.eats & B_MEAT) === 0 && (a.id & 3) === 0) richNear(sim, a, Y); }
     // (round seven: how close it keeps to its herd, how near a big armed herd animal a smaller plant eater is, its alarm)

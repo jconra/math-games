@@ -48,6 +48,7 @@ export const TABLE = [
   ] },
   { id: 'move', label: 'Food when moving', tip: 'What moving burns on top of food at rest.', items: [
     ['moveFood', 0.0026, 0, 0.01, 0.0001, 'Food to move', 'Kcal burned walking a metre, for each kg carried raised to the power below (real animals: about 0.0026, Taylor and others). DAY clock: each metre walked counts the day\'s multiple (48 times at a 30-minute day), so a minute of walking costs 48 real minutes of walking: a tyrant that walks its whole day burns about its resting food again, and a full one that lies down saves it.'],
+    ['walkCost', 1, 0, 10, 0.05, 'Walking cost', 'Round twelve. How much walking costs, as a share of "Food to move" above: 1 = what the table says (a metre walked costs those kcal, counted the day\'s multiple), 0 = walking free (close to every round before twelve: a bug left walking about 48,000 times cheaper than the table), 2 = twice as dear. Running flat out costs extra on top, by "Running flat out costs extra". The sea\'s swimmers are not touched by it.'],
     ['movePower', 0.68, 0.4, 1, 0.01, 'Big bodies move cheaper per kg', 'How the cost of moving grows with the weight carried. Real animals: about 0.68, so a big animal spends less per kg to cover the same ground.'],
     ['sprintExtra', 2, 0, 6, 0.1, 'Running flat out costs extra', 'How much dearer each unit of ground is at top speed than at a walk (2: three times as dear). The extra grows steeply as speed climbs from a walk to flat out.'],
     ['walkSpeed', 1.32, 0.5, 3, 0.01, 'Walking speed', 'SEEN clock. Metres a second of an easy walk for a 1-tonne animal; a bigger one a touch slower, a smaller a touch faster (weight to the power -0.02): a tyrant 1.27 (a real T. rex about 1.28), a raptor 1.39. Walking is cheap; only speed above a walk costs extra and uses up breath.'],
@@ -357,8 +358,8 @@ export const meatShare = (T, sp) => (sp && sp.restT ? T[sp.restT] : T.restMeat);
 export const walkOf = (kg, T, vtop) => Math.min(0.85 * vtop, T.walkSpeed * Math.pow(Math.max(0.05, kg) / 1000, -0.02));
 // (how hard it is running: 0 at a walk or slower, 1 flat out)
 export const effortOf = (v, walk, vtop) => (v <= walk ? 0 : (v - walk) / (vtop - walk));
-// (kcal a second of the run to move at v metres a second: its real cost a metre, counted the day clock's multiple)
-export const moveFood = (kg, load, v, vtop, T, walk = walkOf(kg, T, vtop)) => { const e = effortOf(v, walk, vtop); return T.moveFood * DAYX * Math.pow(kg * (1 + load), T.movePower) * v * (1 + T.sprintExtra * e * e); };
+// (kcal a second of the run to move at v metres a second: its real cost a metre, counted the day clock's multiple, times "Walking cost")
+export const moveFood = (kg, load, v, vtop, T, walk = walkOf(kg, T, vtop)) => { const e = effortOf(v, walk, vtop); return T.moveFood * DAYX * (T.walkCost == null ? 1 : T.walkCost) * Math.pow(kg * (1 + load), T.movePower) * v * (1 + T.sprintExtra * e * e); };
 // (top speed in metres a second)
 export const topSpeed = (kg, g, T, fatShare = 0, grow = 1) => fastestFor(kg) / 3.6 * (T.speedFloor + (T.speedBest - T.speedFloor) * g[G.speed]) / (1 + T.loadSlow * (loadOf(g, T) + fatShare)) * Math.pow(paceOf(g, T), T.pacePower)
   * (T.youngSlow + (1 - T.youngSlow) * (grow < 1 ? grow : 1));
