@@ -19,7 +19,7 @@ import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './li
 import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=45';
 import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=45';
 import { coverage } from './lib/mips.js?v=45';
-import { makeMenus } from './windows.js?v=11';
+import { makeMenus } from './windows.js?v=12';
 import { makeCamera } from './orbit.js?v=1';
 import { WIND_START } from './lib/wind.js?v=45';
 import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=45';

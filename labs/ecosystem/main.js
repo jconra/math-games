@@ -2,7 +2,7 @@
 // on their genes, and the experiment is whether plant eaters and meat eaters can stay in balance. It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { makeMenus } from './windows.js?v=15';
+import { makeMenus } from './windows.js?v=16';
 import { makeView, drawBody, skin } from './draw.js?v=15';
 import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=15';
 import { el, control, group, row, chip, hoverTips } from './ui.js?v=15';

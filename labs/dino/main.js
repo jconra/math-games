@@ -15,7 +15,7 @@
 //   the ground (land.js, terrain.js) in the Erosion Lab's colours; Mathwood's sky and daylight (cloudSky.js, daylight.js,
 //   copied unchanged); the Flora Library's plants (plants.js)
 import * as THREE from 'three';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=12';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=13';
 import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=12';
 import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=12';
 import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=12';

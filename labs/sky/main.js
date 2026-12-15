@@ -7,7 +7,7 @@
 // no rays).
 import { makeSky, sunPath, timeForHeight, NOON_HEIGHT, skyView, LAYERS } from './sky.js';
 import { makeScene, camera, groundAt } from './scene.js';
-import { makeMenus } from './windows.js';
+import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
 import { LAB_DEFAULTS, PRESETS, settingsFor, merge } from './presets.js';
 import { zip } from './zip.js';
