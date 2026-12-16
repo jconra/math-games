@@ -30,7 +30,7 @@ Object.assign(globalThis, {
 const tick = () => { while (frames.length) frames.shift()(); };
 const ev = (type, target, o = {}) => { const e = Object.assign(new Event(type, { cancelable: true }), { pointerId: 1, button: 0, clientX: 200, clientY: 100, ...o }); Object.defineProperty(e, 'target', { value: target }); return e; };
 
-for (const lab of ['sky', 'erosion', 'ecosystem', 'flora', 'ecosystem-rt', 'waterwheel']) {
+for (const lab of ['sky', 'erosion', 'ecosystem', 'flora', 'ecosystem-rt', 'waterwheel', 'fire']) {
   test(lab + ': the master menu minimises to its bar and opens again, the choice kept; windows stay open', async () => {
     const { makeMenus } = await import('../../' + lab + '/windows.js');
     const store = 't.' + lab, items = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
