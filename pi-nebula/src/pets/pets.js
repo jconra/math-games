@@ -28,7 +28,7 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 import { makeCrowd, ST, MOOD, CYCLES, STILL } from './driver.js';
 import { MODELS } from './models.js';
 import { PET, sizeOf, petFile } from './kinds.js';
-import { pickPets, HOMES, LIFE, MEET, roamable, nextAct, paceOf, briskOf, dashOf, driveV, GOING, seeded, seedOf, hashPet, PET_MOOD, PETS_ON } from './petlife.js';
+import { pickPets, HOMES, LIFE, MEET, roamable, nextAct, paceOf, briskOf, dashOf, driveV, GOING, seeded, seedOf, hashPet, PET_MOOD, PETS_ON, BOUND, boundOf, wantsBound, boundsNow, straightAhead } from './petlife.js';
 import { resolve, shadeUnder } from '../people.js';
 import { legsOf, plant, bend, BEND } from './legs.js';
 import { footStep } from './feet.js';
@@ -193,6 +193,9 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     tails(P.act);
     // (a dog with somewhere to be goes briskly: a way longer than a shuffle, or out of someone's way)
     P.act.brisk = P.kind === 'dog' && (P.act.left >= GOING.longWay || why === 'yield');
+    // (PETS ANIM 1: a cat's dash, and now and then a dog's long walk, bound along the straight stretches: petlife.js BOUND;
+    // the dice are the pet's own, by how many walks it has taken, so the station's other choices are as before)
+    P.walks = (P.walks || 0) + 1; P.act.bound = !!P.clips.Bound && wantsBound(P.kind, why, P.act.left, hashPet(P.no, 1000 + P.walks));
     P.last.copy(P.pos); P.lastT = now;    // (the clock for 'held up' starts with the walk)
     P.want = speedFor(P, P.act);
   }
@@ -201,6 +204,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   // HOW FAST, going somewhere (src/pets/petlife.js GOING): a cat's dash at a run; a dog briskly at a trot till its last
   // steps; else the walk (a cat getting out of someone's way at its trot, as before)
   function speedFor(P, A) {
+    P.bounding = boundsNow(P.kind, A.bound, P.straight || 0, A.left ?? 0, P.bounding);
+    if (P.bounding) return boundOf(P.clips, P.s);
     if (A.why === 'dash') return dashOf(P.clips, P.s);
     if (A.brisk && (A.left ?? 9) > GOING.easeLast) return briskOf(PET[P.id].shoulder, P.clips, P.s);
     return paceOf(P.kind, P.clips, P.s, A.trot || (A.why === 'yield' && P.kind === 'cat'));
@@ -299,10 +304,30 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     return a;
   }
   function pose(B, o) {
-    const A = action(B, o.a.clip); A.enabled = true; A.time = o.a.t; A.setEffectiveWeight(o.a.w); A.setEffectiveTimeScale(1);
-    let Bb = null; if (o.b && o.b.clip !== o.a.clip) { Bb = action(B, o.b.clip); Bb.enabled = true; Bb.time = o.b.t; Bb.setEffectiveWeight(o.b.w); Bb.setEffectiveTimeScale(1); }
-    for (const a of B.actions.values()) if (a !== A && a !== Bb) a.enabled = false;
+    const on = new Set();
+    for (const e of o.list || [o.a, o.b]) {
+      if (!e || on.has(e.clip)) continue;
+      const A = action(B, e.clip); A.enabled = true; A.time = e.t; A.setEffectiveWeight(e.w); A.setEffectiveTimeScale(1); on.add(e.clip);
+    }
+    for (const [k, a] of B.actions) if (!on.has(k)) a.enabled = false;
     B.mixer.update(0);
+  }
+  // THE BOUND IN PLACE OF THE TROT (PETS ANIM 1): the driver (driver.js, the Dino Lab's, unchanged) knows Walk and Run; a pet
+  // bounding has its Run played as its Bound instead, faded over BOUND.fade s, at the bound's own pace over the floor (its
+  // own point in the stride, never in step with another), so its feet keep to the floor
+  function boundMix(P, o, dt) {
+    const c = P.clips.Bound; if (!c || !o) return o;
+    P.bw = damp(P.bw || 0, P.bounding ? 1 : 0, 3 / BOUND.fade, dt);
+    if (P.bt === undefined) P.bt = hashPet(P.no, 7) * c[0];
+    P.bt = (P.bt + dt * (P.ground || 0) / (c[1] * P.s)) % c[0];
+    if (P.bw < 0.002) return o;
+    const list = [];
+    for (const e of [o.a, o.b]) {
+      if (!e) continue;
+      if (e.clip === 'Run') { if (P.bw < 0.998) list.push({ clip: 'Run', t: e.t, w: e.w * (1 - P.bw) }); list.push({ clip: 'Bound', t: P.bt, w: e.w * P.bw }); }
+      else list.push(e);
+    }
+    return { ...o, list };
   }
   // the head turned toward the player (about straight up, shared between the neck and the head), after the clip's pose
   function lookTurn(P, a) {
@@ -384,7 +409,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   const wayLen = (way) => { let s = 0; for (let i = 1; i < way.length; i++) s += Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z); return s; };
   // walking along its way: turned toward the next point (as a walker turns, never on the spot), held up by anyone in its way
   function walk(P, dt, W8) {
-    const A = P.act; if (!A || A.do !== 'walk') { P.v = damp(P.v, 0, 10, dt); P.ground = damp(P.ground || 0, 0, 12, dt); P.turnRate = damp(P.turnRate || 0, 0, 8, dt); return; }
+    const A = P.act; if (!A || A.do !== 'walk') { P.bounding = false; P.straight = 0; P.v = damp(P.v, 0, 10, dt); P.ground = damp(P.ground || 0, 0, 12, dt); P.turnRate = damp(P.turnRate || 0, 0, 8, dt); return; }
     let goal = A.way[A.i];
     // (a corner of the way is passed once near it, as near as its turn allows, so it never circles one)
     const pass = Math.max(0.18, Math.min(0.45, P.half));
@@ -407,6 +432,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     } else if (Math.abs(err) < 0.8) P.turnSide = 0;
     const h0 = P.heading;
     P.heading = wrap(P.heading + (P.turnSide || Math.sign(err)) * Math.min(Math.abs(err), turn));
+    // (how much of its way ahead runs straight, facing along it: a bound keeps to such stretches)
+    if (A.bound) P.straight = Math.abs(err) < 0.3 ? straightAhead(P.pos, A.way, A.i) : 0;
     P.turnRate = damp(P.turnRate || 0, wrap(P.heading - h0) / Math.max(dt, 1e-4), 8, dt);
     // (anyone, or another pet, just ahead: it waits; a while held up, it works out the way again or gives up)
     const fx = Math.sin(P.heading), fz = Math.cos(P.heading);
@@ -484,7 +511,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
       B.root.position.set(P.pos.x, P.drawnY, P.pos.z); B.root.rotation.y = P.heading;
       const o = out.get(P.no);
       if (o && (far < NEAR_POSE || (frame + P.no) % 2 === 0)) {
-        pose(B, o);
+        pose(B, boundMix(P, o, now - (P.posedAt ?? now) || dt));
         // (the body bent into its turn; the paws that are down held where they were put down)
         P.bendK = damp(P.bendK || 0, Math.max(-BEND.most, Math.min(BEND.most, (P.turnRate || 0) * BEND.k)), 6, now - (P.posedAt ?? now) || dt);
         bend(B, P.bendK);

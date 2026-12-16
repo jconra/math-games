@@ -62,13 +62,15 @@ test('the mended coats (PETS 2): 1024 square, squeezed more gently than before, 
     const c = coatOf(new URL('../assets/pets/' + p.id + '.glb', import.meta.url));
     assert.equal(c.w, 1024, p.id); assert.equal(c.h, 1024, p.id);
     const gentle = c.q < 23;      // (JPEG quality 85: the luma table averages 17; the old 75: 29)
-    assert.equal(gentle, (MODEL_VERSION[p.id] || 1) >= 2, p.id + ': a changed picture has its version moved (table ' + c.q.toFixed(1) + ')');
+    // (every file then moved on once more by PETS ANIM 1, for its new clips: a mended one is at 3, the rest at 2)
+    assert.equal(gentle, (MODEL_VERSION[p.id] || 1) >= 3, p.id + ': a changed picture has its version moved (table ' + c.q.toFixed(1) + ')');
     mended += gentle;
   }
   // (all 12 cats, and the one dog whose line showed: the Husky)
   assert.equal(mended, 13);
-  for (const p of PETS) if (p.kind === 'cat') assert.equal(MODEL_VERSION[p.id], 2, p.id);
-  assert.equal(MODEL_VERSION.Husky, 2);
+  // (PETS ANIM 1 moved every file on one more, for its new clips: the mended ones to 3)
+  for (const p of PETS) if (p.kind === 'cat') assert.equal(MODEL_VERSION[p.id], 3, p.id);
+  assert.equal(MODEL_VERSION.Husky, 3);
 });
 
 test('every pet walking at its own pace is walking to the driver (a Chihuahua\'s slow walk was below the dinosaurs\' STILL)', async () => {
