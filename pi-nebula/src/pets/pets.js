@@ -395,7 +395,11 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     A.left = dist + A.tail[A.i];
     // (turned as a walker turns, round an arc no tighter than its own body allows at the pace it goes: a pet starting
     // off facing the other way walks round, never spins on the spot with its feet still)
-    const R = Math.max(0.28, P.half), want = Math.atan2(dx, dz), err = wrap(want - P.heading), turn = Math.min(A.trot || A.brisk || A.why === 'dash' ? 3.2 : 2.6, (P.pressed > 0.25 ? 2.6 : Math.max(P.turnSide ? ROUND[P.kind] || 1 : 0.25, P.v / R))) * dt;   // (pressed against a wall or a door's frame a moment: it turns away as it steps, sharply)
+    const R = Math.max(0.28, P.half), want = Math.atan2(dx, dz), err = wrap(want - P.heading);
+    // (a big turn, or turning round: walked round at its walk, then off at its pace once it faces its way; a dog does not
+    // swing round at a trot, and its paws can stay put through a turn walked)
+    const round = !!P.turnSide || Math.abs(err) > 0.8;
+    const turn = Math.min(!round && (A.trot || A.brisk || A.why === 'dash') ? 3.2 : 2.6, (P.pressed > 0.25 ? 2.6 : Math.max(P.turnSide ? ROUND[P.kind] || 1 : 0.25, P.v / R))) * dt;   // (pressed against a wall or a door's frame a moment: it turns away as it steps, sharply)
     // (a wide turn, facing away from where it goes: round by the side with more room, kept to till it is nearly round)
     if (Math.abs(err) > 1.5) {
       if (!P.turnSide) { const sx = Math.cos(P.heading), sz = -Math.sin(P.heading), room = (k) => { let n = 0; for (const d of [0.3, 0.5, 0.7]) if (walls.free(P.pos.x + sx * d * k, P.pos.y, P.pos.z + sz * d * k, PET_R)) n++; return n; };
@@ -410,7 +414,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     const near = (q, r) => { const ox = q.x - P.pos.x, oz = q.z - P.pos.z, ah = ox * fx + oz * fz; return Math.abs(q.y - P.pos.y) < 1 && ah > 0 && ah < r + P.half && Math.abs(-ox * fz + oz * fx) < 0.42; };
     for (const w of W8) if (near(w.pos, 0.45)) { blocked = true; break; }
     if (!blocked) for (const Q of list) if (Q !== P && near(Q.pos, 0.35 + Q.half)) { blocked = true; break; }
-    let v = blocked ? 0 : P.want * (Math.abs(err) > 1.1 ? 0.6 : Math.abs(err) > 0.5 ? 0.8 : 1);
+    const pace = round && A.why !== 'yield' ? Math.min(P.want, paceOf(P.kind, P.clips, P.s, false)) : P.want;
+    let v = blocked ? 0 : pace * (Math.abs(err) > 1.1 ? 0.6 : Math.abs(err) > 0.5 ? 0.8 : 1);
     if (A.i >= A.way.length - 1) v = Math.min(v, Math.max(0.12, dist * 2.5));
     P.v = damp(P.v, v, 8, dt);
     let got = 0;
