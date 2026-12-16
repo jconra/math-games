@@ -207,7 +207,7 @@ function logMaterial(quality) {
           // over the wood, each block's own flutter
           float flutter = 0.72 + 0.28 * sin(uTime * (0.5 + block * 1.2) + block * 41.0);
           float patchy = ${cheap ? '0.5 + 0.3 * sin(vFUv.x * 0.9 + seed * 20.0)' : 'texture2D(uCrack, vFUv * 0.045 + vec2(seed * 5.1 + uTime * 0.006, seed * 2.7 - uTime * 0.004)).b'};
-          float h = vLev.x * vHotMul * vInfo.x * 1.9 * (0.78 + 0.44 * vBreath) * (0.55 + 0.9 * patchy);   // (about 1 by the heart, 0.3 halfway, 0 at the cold end)
+          float h = vLev.x * vHotMul * vInfo.x * 2.1 * (0.78 + 0.44 * vBreath) * (0.55 + 0.9 * patchy);   // (about 1 by the heart, 0.3 halfway, 0 at the cold end)
           // the char spreads out from the heart as it catches (a front along the logs), the ash comes over it as it dies
           float charred = smoothstep(0.0, 0.25, vLev.z * 1.25 - (1.0 - vInfo.x) * 0.9);
           float lit = smoothstep(0.0, 0.3, vLev.z * 1.3 - (1.0 - vInfo.x) * 1.05);
@@ -383,7 +383,7 @@ export function makeFire(opts = {}) {
   const P = [], N = [], UV = [], INF = [], WD = [], MID = [];   // (MID: the middle of the log a corner belongs to, for the burnt-down pieces)
   const mid = [0, 0, 0];
   const hotAt = (p, n) => {
-    const d = _v.set(p[0] - heart.x, p[1] - heart.y, p[2] - heart.z).length(), near = Math.pow(Math.max(0, 1 - d / reach), 1.6);
+    const d = _v.set(p[0] - heart.x, p[1] - heart.y, p[2] - heart.z).length(), near = Math.pow(Math.max(0, 1 - d / reach), 1.35);
     _v.multiplyScalar(-1 / Math.max(d, 1e-4));   // (toward the heart)
     const face = n ? 0.78 + 0.22 * Math.max(0, n[0] * _v.x + n[1] * _v.y + n[2] * _v.z) + 0.12 * Math.max(0, -n[1]) : 1;
     return Math.min(1, near * face);

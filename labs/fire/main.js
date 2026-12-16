@@ -56,7 +56,7 @@ scene.add(sun, sun.target, hemi);
 // dusk: the sun just down, a deep blue sky with a warm edge, the land nearly dark; daylight: an afternoon sun
 const LIGHTS = {
   dusk: { label: 'Dusk', tip: 'The sun just down: a deep blue sky with a warm band low in the west, the ground nearly dark. The fire is the brightest thing about.',
-    top: 0x0d1630, low: 0x6a4a52, fog: 0x2a2630, sun: 0xff9a66, sunI: 0.18, sunDir: [-0.8, 0.12, -0.3], sky: 0x3a4a78, ground: 0x15100c, hemiI: 0.5, exposure: 1.0, bright: 1, patch: 0.14, warm: 1 },
+    top: 0x0d1630, low: 0x6a4a52, fog: 0x2a2630, sun: 0xff9a66, sunI: 0.3, sunDir: [-0.8, 0.12, -0.3], sky: 0x3a4a78, ground: 0x15100c, hemiI: 0.9, exposure: 1.0, bright: 1, patch: 0.14, warm: 1 },
   day: { label: 'Daylight', tip: 'An afternoon sun: the glow has to hold its own against the light, as a fire in a sunny meadow does (fainter, the cracks still showing).',
     top: 0x6a93c4, low: 0xd6d6cc, fog: 0xc8ccc8, sun: 0xfff0d8, sunI: 2.4, sunDir: [0.45, 0.8, 0.55], sky: 0xb4c6dc, ground: 0x5a5040, hemiI: 1.25, exposure: 1.0, bright: 1.8, patch: 0.1, warm: 0.2 },
 };
@@ -370,5 +370,5 @@ window.__fire = {
   lookFrom: (a, b) => lookFrom(new THREE.Vector3(...a), new THREE.Vector3(...b)),
 };
 // (a first visit on a wide screen starts with the ready-made fires and the states open)
-{ let fresh = true; try { fresh = !sessionStorage.getItem('firelab.windows.v1'); } catch (_) { /* not kept */ } if (menus && fresh && !phone && !Q.has('closed')) requestAnimationFrame(() => { menus.open('fires', true); menus.open('state', true); }); }
+{ let fresh = true; try { fresh = !sessionStorage.getItem('firelab.windows.v1'); } catch (_) { /* not kept */ } if (menus && fresh && !phone && innerWidth >= 700 && !Q.has('closed')) requestAnimationFrame(() => { menus.open('fires', true); menus.open('state', true); }); }
 tick();
