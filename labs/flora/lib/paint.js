@@ -3376,9 +3376,9 @@ function oakFine() {
     const groove = (1 - smooth(0.14 + 0.2 * w, 0.72 + 0.3 * w + 0.12 * f, edge + 0.16 * ch + 0.08 * ro)) * deep;          // (wide, deep fissures: nearly half the bark, the ridges between them narrow)
     // and each plate broken ACROSS every 8 to 18 cm at its own heights (so the breaks of two plates side by side never
     // line up): the bark in short blocks, as an old oak's is
-    const per = (0.08 + 0.1 * id) / 6, yy = (y + id * 0.37 + 0.006 * (brk(x * 30, y * 12) - 0.5) + 0.004 * ch) / per, fy = yy - Math.floor(yy), dy = Math.min(fy, 1 - fy) * per * 6;
-    const across = (1 - smooth(0.002, 0.009 + 0.006 * w, dy)) * smooth(-0.15, 0.2, brkOn(x * 14, Math.floor(yy) * 0.37 + y * 3) - 0.5 + 0.25 * (id - 0.5)) * deep;
-    let back = (1 - groove) * (1 - 0.75 * across);
+    const per = (0.07 + 0.13 * id) / 6, yy = (y + id * 0.37 + 0.006 * (brk(x * 30, y * 12) - 0.5) + 0.004 * ch) / per, fy = yy - Math.floor(yy), dy = Math.min(fy, 1 - fy) * per * 6;
+    const across = (1 - smooth(0.003, 0.012 + 0.006 * w, dy)) * smooth(-0.2, 0.1, brkOn(x * 14, Math.floor(yy) * 0.37 + y * 3) - 0.5 + 0.25 * (id - 0.5)) * deep;          // (about half the plates broken, the rest running on as long ridges that split and rejoin)
+    let back = (1 - groove) * (1 - 0.9 * across);
     // the second, finer layer of cracks: in patches, each plate crazed into scales a few centimetres across, each scale a
     // little proud of or sunk below the next (flaking)
     const fc = Fc(x + 0.006 * ch, y), crackF = (1 - smooth(0.02, 0.2, fc.edge + 0.06 * ro + 0.05 * ch)) * smooth(-0.2, 0.1, crackM(x * 10, y * 40) - 0.5 + 0.3 * f) * smooth(0.35, 0.75, back), flake = (fc.id - 0.5) * smooth(0.0, 0.3, fc.edge);
@@ -3418,9 +3418,9 @@ function beechFine() {
     // (the creases across: gentle, nearly level wrinkles a few centimetres long, not the shared strip's zigzag)
     const q = v * 46 + (n1(u * 4, v * 16) - 0.5) * 0.8 + (n4(u * 16, v * 4) - 0.5) * 0.6 + (fold(u * 24, v * 60) - 0.5) * 0.5, f = q - Math.floor(q), line = smooth(0.05, 0, f) + smooth(0.95, 1, f), k = smooth(0.58, 0.75, n5(u * 8, v * 32)) * smooth(0.4, 0.7, lentOn(u * 20 + 7.1, v * 140));
     const sk = skin(u * 90, v * 500) - 0.5, mott = n1(u * 4, v * 16) - 0.5, grit = n3(u * 32, v * 128) - 0.5;
-    let lum = 0.56 + mott * 0.14 + grit * 0.05 + sk * 0.035 - 0.08 * line * k + 0.04 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k;
+    let lum = 0.56 + mott * 0.14 + grit * 0.05 + sk * 0.035 - 0.035 * line * k + 0.04 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k;
     let g = smooth(0.3, 0.75, n2(u * 8, v * 8));
-    let h = 0.55 + mott * 0.12 + grit * 0.04 + sk * 0.05 - 0.14 * line * k + 0.05 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k;
+    let h = 0.55 + mott * 0.12 + grit * 0.04 + sk * 0.05 - 0.07 * line * k + 0.05 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k;
     // lenticels: short marks lying across the trunk, a few millimetres tall and one to two centimetres long, in loose rows
     const le = lent(u * 60, v * 520), dash = smooth(0.8, 0.9, le) * smooth(0.45, 0.7, lentOn(u * 20, v * 140));
     lum -= 0.07 * dash; h -= 0.05 * dash; lum += 0.025 * smooth(0.7, 0.8, le) * (1 - dash) * smooth(0.45, 0.7, lentOn(u * 20, v * 140));
@@ -3446,7 +3446,7 @@ function beechFine() {
 }
 const FINE_PAINTERS = { oak: oakFine, beech: beechFine };
 // (each fine strip's light and colour mix moved to the shared strip's own averages, measured: FINE_CAL [light added, mix times, mix added])
-const FINE_CAL = { oak: [0.0016, 1.0, 0.145], beech: [0.0098, 0.9595] };
+const FINE_CAL = { oak: [0.0079, 1.0, 0.159], beech: [0.0098, 0.9595] };
 // (a trunk is drawn about twice as tall as wide above its foot (the strip is sized from the girth at the foot): so a fine
 // strip is painted twice over up its length, each painter's metres then coming out about right on a grown trunk)
 const FINE_UP = 2;

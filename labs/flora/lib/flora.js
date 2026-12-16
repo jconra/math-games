@@ -226,7 +226,7 @@ void main() {
     float bkWarm = 0.0, bkHt = 0.5;          // (the oak's own strip: how warm its furrows, and the height read here, kept for the colour below)
   #endif
   #ifdef FLORA_MOSS
-    vec4 bMoss = vec4(0.0); vec3 bMossC = vec3(0.0), bLichC = vec3(0.0);          // (FLORA BARK 2: moss, lichen, its rim, the relief buried; their colours)
+    vec4 bMoss = vec4(0.0); vec3 bMossC = vec3(0.0), bLichC = vec3(0.0); float mCovOut = 0.0;          // (mCovOut: how far into a mossy patch: the bare bark among it darkened)          // (FLORA BARK 2: moss, lichen, its rim, the relief buried; their colours)
   #endif
   if (bark > 0.5) {          // the bark strip: repeats round the trunk and along it
     float strip = floor(vUv.x / 16.0); vec2 q = vec2(vUv.x - strip * 16.0, vUv.y);
@@ -359,15 +359,15 @@ void main() {
   vec3 barkCol = mix(vA, wB, t.g) * (t.r * 1.25 + 0.22);
   #if defined(FLORA_FINE) && __VERSION__ >= 300
     // (FLORA BARK 2: the oak's own strip: its furrows a warm red-brown, the tops of its ridges greyer, as in the photographs)
-    if (bkWarm > 0.0) { float hb = smoothstep(0.1, 0.45, bkHt), gl = dot(barkCol, vec3(0.3, 0.5, 0.2)); barkCol = mix(barkCol, mix(barkCol * vec3(1.22, 0.95, 0.8), mix(barkCol, vec3(gl), 0.35), hb), bkWarm); }
+    if (bkWarm > 0.0) { float hb = smoothstep(0.1, 0.45, bkHt), gl = dot(barkCol, vec3(0.3, 0.5, 0.2)); barkCol = mix(barkCol, mix(barkCol * vec3(1.22, 0.95, 0.8) * mix(0.6, 1.0, smoothstep(0.02, 0.2, bkHt)), mix(barkCol, vec3(gl), 0.35), hb), bkWarm); }          // (the floors of the deepest cracks near black)
   #endif
   #if FLORA_BARK_DEPTH > 0
     barkCol *= bShade;
   #endif
   #ifdef FLORA_MOSS
     // FLORA BARK 2: a green film of algae round the moss, the lichen's crust (its rim paler, raised), the moss over all
-    barkCol *= mix(vec3(1.0), vec3(${linMul(MOSS_COLOURS.film)}), bMoss.w * 0.5 * (1.0 - bMoss.x));
-    barkCol = mix(barkCol, bLichC * (1.0 - 0.12 * bMoss.z), clamp(bMoss.y * 0.92, 0.0, 1.0));          // (a solid crust, its raised edge a little darker where it stands off the bark: no pale outline)
+    barkCol *= mix(vec3(1.0), vec3(${linMul(MOSS_COLOURS.film)}) * 0.55, max(bMoss.w, mCovOut) * 0.9 * (1.0 - bMoss.x));          // (the bark among the moss darker and greener, never pale slabs)
+    barkCol = mix(barkCol, bLichC * (1.0 - 0.12 * bMoss.z), clamp(bMoss.y * 0.85, 0.0, 1.0));          // (a solid crust, its raised edge a little darker where it stands off the bark: no pale outline)
     barkCol = mix(barkCol, bMossC, bMoss.x);
   #endif
   vec3 alb = mix(leafCol, barkCol, bark) * mix(0.5, 1.0, ao) * (1.0 + vary.x) * mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);

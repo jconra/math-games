@@ -36,7 +36,7 @@ const DRY_FAMILIES = new Set(['Desert']);
 export const MOSS_LOW = { reach: 0.55, damp: 0.9 };
 // The colours, sRGB: moss in its light and dark (W1's moss green, a little deeper), yellow-green patches; lichen pale
 // grey-green, grey, a little yellow-orange (Xanthoria), and the green film of algae round the moss
-export const MOSS_COLOURS = { moss: '#66822e', mossDark: '#2a3a17', mossYellow: '#97a744', lichen: '#b0b088', lichenGrey: '#aaa99c', lichenOrange: '#a88448', film: '#4e5a3a' };
+export const MOSS_COLOURS = { moss: '#66822e', mossDark: '#2a3a17', mossYellow: '#97a744', lichen: '#a8b090', lichenGrey: '#a6a89c', lichenOrange: '#a88448', film: '#4e5a3a' };
 
 // a kind's usual [moss, lichen]
 export function kindMoss(recipe) {
@@ -116,7 +116,7 @@ export const MOSS_BODY = /* glsl */`
       // close up: CUSHIONS, little round clumps about 7 mm across (cells), each a dome, dark in the gaps between, with
       // lighter shoot tips on top (a finer noise, a millimetre or so); the same size up the trunk as round it
       vec2 mCl = kL > 0.0 ? floraMossCell(mq0 + vec2(0.2, 7.7), 110.0) : vec2(0.5, 0.5);
-      float mDome = mix(0.45, 1.0 - smoothstep(0.05, 0.85, mCl.x * (0.85 + 0.3 * mCl.y)), 0.75) * (0.8 + 0.4 * mCl.y), mN4 = kF > 0.0 ? floraMossN(mq + vec2(0.13, 0.71), 640.0) : 0.5;
+      float mVar = floraMossN(mq0 + vec2(0.6, 0.2), 9.0), mDome = mix(0.45, 1.0 - smoothstep(0.05, 0.85 + 0.5 * mVar, mCl.x * (0.7 + 0.6 * mCl.y)), 0.7) * (0.75 + 0.5 * mCl.y), mN4 = kF > 0.0 ? floraMossN(mq + vec2(0.13, 0.71), 640.0) : 0.5;
       float mCush = mix(0.5, 0.4 * floraMossN(mq + vec2(0.71, 1.9), 26.0) + 0.6 * mDome, kL);
       float mTip = smoothstep(0.55, 0.95, 0.65 * mDome + 0.35 * mix(0.5, mN4, kF)) * kL;          // (the shoot tips catching the light on each cushion)
     #else
@@ -139,7 +139,7 @@ export const MOSS_BODY = /* glsl */`
     mc = mix(mc, mc * vec3(${lin(MOSS_COLOURS.mossYellow)}) / vec3(${lin(MOSS_COLOURS.moss)}), smoothstep(0.55, 0.8, floraMossN(mq + vec2(0.9, 3.1), 4.0)) * 0.7);          // (yellower patches)
     mc = mix(mc * vec3(1.08, 0.85, 0.6), mc, smoothstep(0.0, 0.7, mCov));          // (thin at a patch's edge: browner)
     mc = mix(mc, mc * vec3(1.12, 0.96, 0.6), (1.0 - mShade) * 0.45);          // (on the sunny side drier, browner)
-    bMoss.x = mo; bMossC = mc;
+    bMoss.x = mo; bMossC = mc; mCovOut = mCov;
     bMoss.w = smoothstep(mLo - 0.15, mLo + 0.4, mSc) * step(0.001, uMossK.x);          // (the film of green algae, wider than the moss, and the bark's relief buried under it)
     // lichen: crusty islands on the open, lit bark (ridges, the sunny side), less where the moss is (islands with a raised
     // rim: an idea after TreeGen's lichen, MIT, rigs/treegen-trial/ptt/src/bark-shader.js; our own code)
@@ -148,13 +148,13 @@ export const MOSS_BODY = /* glsl */`
       if (kL > 0.0) { lIs += 0.16 * kL * (floraMossN(mq, 90.0) - 0.5); lLace = mix(0.5, floraMossN(mq + vec2(0.66, 0.12), 70.0), kL); lGr = mix(0.5, 0.55 * floraMossN(mq + vec2(0.8, 0.3), 40.0) + 0.45 * floraMossN(mq + vec2(0.3, 0.9), 97.0), kL); }          // (close up: its lobed, lacy edge and its granular crust)
     #endif
     float lLit = clamp(0.5 - 0.5 * vMossSide + 0.35 * (t.a - 0.5), 0.0, 1.0), lRidge = smoothstep(0.36, 0.58, t.b);          // (on the faces of the ridges: it stops at a furrow)
-    float lB = lIs + 0.22 * (lLit - 0.5) + 0.14 * (lLace - 0.5) - 0.08 * mCov - (0.84 - 0.45 * uMossK.y);          // (where the clusters are)
-    float clus = smoothstep(-0.06, 0.06, lB) * lRidge * step(0.001, uMossK.y);
+    float lB = lIs + 0.22 * (lLit - 0.5) + 0.14 * (lLace - 0.5) - 0.08 * mCov - (0.78 - 0.45 * uMossK.y);          // (where the clusters are)
+    float clus = smoothstep(-0.06, 0.06, lB) * lRidge * (1.0 - smoothstep(0.25, 0.6, mCov)) * step(0.001, uMossK.y);          // (none inside a mossy patch: the moss has the bark there)
     // each cluster made of small crusts (cells 1 to 2 cm, each its own size), solid, touching here and there; far off,
     // where a crust is smaller than a pixel, their share of the cluster instead (so it never shimmers)
     vec2 lCl = kL > 0.0 ? floraMossCell(mq0 + vec2(0.37, 0.91), 52.0) : vec2(0.5);
-    float lw = max(fwidth(lCl.x), 0.01), crust = 1.0 - smoothstep(0.42 + 0.3 * lCl.y - lw, 0.42 + 0.3 * lCl.y + lw, lCl.x);
-    float colony = clus * mix(0.62, crust, kL), rim = clus * kC * (1.0 - smoothstep(0.0, 0.12 + lw, abs(lCl.x - 0.42 - 0.3 * lCl.y)));
+    float lr = 0.3 + 0.5 * lCl.y * lCl.y, lw = max(fwidth(lCl.x), 0.01), crust = 1.0 - smoothstep(lr - 0.08 - lw, lr + 0.06 + lw, lCl.x);          // (crusts of every size, soft at their edges)
+    float colony = clus * mix(0.62, crust, kL), rim = clus * kC * (1.0 - smoothstep(0.0, 0.12 + lw, abs(lCl.x - lr)));
     float lKind = floraMossN(mq + vec2(0.4, 0.8), 2.0);
     vec3 lc = mix(vec3(${lin(MOSS_COLOURS.lichen)}), vec3(${lin(MOSS_COLOURS.lichenGrey)}), smoothstep(0.35, 0.65, lKind));
     lc = mix(lc, vec3(${lin(MOSS_COLOURS.lichenOrange)}), smoothstep(0.86, 0.93, floraMossN(mq + vec2(0.3, 2.2), 5.0)) * 0.6);
