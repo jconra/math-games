@@ -1,0 +1,85 @@
+// HOW FAST A PET GOES, AND ITS FILES' VERSIONS (PETS 2): a dog going somewhere trots briskly, quicker than its walk and
+// within what its Run clip's legs can be played at; a cat strolls and now and then dashes; each pet's file is asked for
+// with its version in its address (kinds.js petFile), so a changed model is never served stale.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PETS, PET, sizeOf, MODEL_VERSION, petFile } from '../src/pets/kinds.js';
+import { MODELS } from '../src/pets/models.js';
+import { paceOf, briskOf, dashOf, GOING } from '../src/pets/petlife.js';
+
+const at = (p) => { const M = MODELS[p.id], s = sizeOf(p.id, M); return { M, s, run: M.clips.Run[1] * s, walk: paceOf(p.kind, M.clips, s) }; };
+
+test('a dog going somewhere trots: well over its walk, its Run clip played no faster than the driver allows', () => {
+  for (const p of PETS.filter((q) => q.kind === 'dog')) {
+    const { M, s, run, walk } = at(p), b = briskOf(p.shoulder, M.clips, s);
+    assert.ok(b > walk * 2, p.id + ': brisk ' + b.toFixed(2) + ' against its walk ' + walk.toFixed(2));
+    assert.ok(b >= run * GOING.least - 1e-9 && b <= run * GOING.most + 1e-9, p.id + ': its Run clip played at ' + (b / run).toFixed(2));
+    assert.ok(b > 0.7 && b < 1.8, p.id + ' trots at ' + b.toFixed(2) + ' m/s');
+  }
+  // (a big dog's long legs carry it faster than a Chihuahua's)
+  const b = (id) => { const p = PET[id], M = MODELS[id]; return briskOf(p.shoulder, M.clips, sizeOf(id, M)); };
+  assert.ok(b('Rottweiler') > b('Chihuahua') * 1.5);
+});
+
+test('a cat strolls, and its dash is many times its stroll, its Run clip played within the driver\'s limit', () => {
+  for (const p of PETS.filter((q) => q.kind === 'cat')) {
+    const { M, s, run, walk } = at(p), d = dashOf(M.clips, s);
+    assert.ok(d > walk * 4, p.id + ': dash ' + d.toFixed(2) + ' against its stroll ' + walk.toFixed(2));
+    assert.ok(d / run <= 2.6, p.id + ': Run clip at ' + (d / run).toFixed(2) + ' (the driver plays a clip at most 2.6 times)');
+  }
+  assert.ok(GOING.dashTo[0] >= 3 && GOING.dashTo[1] > GOING.dashTo[0]);
+});
+
+test('each pet\'s file has its version in its address; the game and the Pets Lab both ask through petFile', () => {
+  for (const p of PETS) {
+    const v = MODEL_VERSION[p.id] || 1, f = petFile(p.id);
+    assert.equal(f, p.id + '.glb' + (v > 1 ? '?v=' + v : ''));
+  }
+  assert.ok(readFileSync(new URL('../src/pets/pets.js', import.meta.url), 'utf8').includes('base + petFile(id)'));
+  assert.ok(readFileSync(new URL('../labs/pets/main.js', import.meta.url), 'utf8').includes("'../../assets/pets/' + petFile(id)"));
+});
+
+// (the picture inside a packed .glb: its JPEG's size and its squeeze, from the quantising table)
+function coatOf(file) {
+  const b = readFileSync(file), jl = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + jl).toString()), bin0 = 20 + jl + 8;
+  const bv = J.bufferViews[J.images[0].bufferView], j = b.subarray(bin0 + (bv.byteOffset || 0), bin0 + (bv.byteOffset || 0) + bv.byteLength);
+  let w = 0, h = 0, q = 0;
+  for (let i = 2; i < j.length - 9;) {
+    if (j[i] !== 0xff) { i++; continue; }
+    const m = j[i + 1], len = j.readUInt16BE(i + 2);
+    if (m === 0xdb && !q) { let s = 0; for (let k = 0; k < 64; k++) s += j[i + 5 + k]; q = s / 64; }
+    if (m === 0xc0 || m === 0xc2) { h = j.readUInt16BE(i + 5); w = j.readUInt16BE(i + 7); }
+    if (m === 0xda) break;
+    i += 2 + len;
+  }
+  return { w, h, q };
+}
+
+test('the mended coats (PETS 2): 1024 square, squeezed more gently than before, and each such file\'s version moved', () => {
+  let mended = 0;
+  for (const p of PETS) {
+    const c = coatOf(new URL('../assets/pets/' + p.id + '.glb', import.meta.url));
+    assert.equal(c.w, 1024, p.id); assert.equal(c.h, 1024, p.id);
+    const gentle = c.q < 23;      // (JPEG quality 85: the luma table averages 17; the old 75: 29)
+    assert.equal(gentle, (MODEL_VERSION[p.id] || 1) >= 2, p.id + ': a changed picture has its version moved (table ' + c.q.toFixed(1) + ')');
+    mended += gentle;
+  }
+  // (all 12 cats, and the one dog whose line showed: the Husky)
+  assert.equal(mended, 13);
+  for (const p of PETS) if (p.kind === 'cat') assert.equal(MODEL_VERSION[p.id], 2, p.id);
+  assert.equal(MODEL_VERSION.Husky, 2);
+});
+
+test('every pet walking at its own pace is walking to the driver (a Chihuahua\'s slow walk was below the dinosaurs\' STILL)', async () => {
+  const { STILL } = await import('../src/pets/driver.js');
+  const { driveV } = await import('../src/pets/petlife.js');
+  for (const p of PETS) {
+    const { M, s, walk } = at(p);
+    assert.ok(driveV(p.kind, M.clips, s, walk, STILL) >= STILL, p.id + ' walking at ' + walk.toFixed(2) + ' m/s');
+    assert.equal(driveV(p.kind, M.clips, s, 0.02, STILL), 0, p.id + ' drifting to a stop stands');
+    assert.ok(Math.abs(driveV(p.kind, M.clips, s, 0.5, STILL) - 0.5) < 1e-9);
+  }
+  assert.ok(walkOf('Chihuahua') < STILL, 'the case this is for: a Chihuahua walks slower than STILL');
+});
+const walkOf = (id) => { const M = MODELS[id]; return paceOf(PET[id].kind, M.clips, sizeOf(id, M)); };
