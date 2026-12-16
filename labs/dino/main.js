@@ -15,18 +15,18 @@
 //   the ground (land.js, terrain.js) in the Erosion Lab's colours; Mathwood's sky and daylight (cloudSky.js, daylight.js,
 //   copied unchanged); the Flora Library's plants (plants.js)
 import * as THREE from 'three';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=16';
-import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=16';
-import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=16';
-import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=16';
-import { STRIDE, DOING, kindLen, kindAdult, formCounts, formLine } from '../ecosystem-rt/animals.js?v=16';
-import { formName } from '../ecosystem-rt/real.js?v=16';
-import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=16';
-import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=16';
-import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=16';
-import { G } from '../ecosystem-rt/traits.js?v=16';
-import { LINK } from '../ecosystem-rt/herds.js?v=16';
-import { nameOf } from '../ecosystem-rt/story.js?v=16';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=17';
+import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=17';
+import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=17';
+import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=17';
+import { STRIDE, DOING, formLen, formAdult, formCounts, formLine } from '../ecosystem-rt/animals.js?v=17';
+import { formName } from '../ecosystem-rt/real.js?v=17';
+import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=17';
+import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=17';
+import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=17';
+import { G } from '../ecosystem-rt/traits.js?v=17';
+import { LINK } from '../ecosystem-rt/herds.js?v=17';
+import { nameOf } from '../ecosystem-rt/story.js?v=17';
 import { loadLand } from '../ecosystem-rt/island.js';
 import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
@@ -39,7 +39,7 @@ import { makeCrowd, STILL } from './driver.js?v=4';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
 import { makeSeaLook } from './sea.js?v=1';
-import { showCard, groupWord } from './card.js?v=8';
+import { showCard, groupWord } from './card.js?v=9';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -90,10 +90,10 @@ for (const [k, v] of Q) if (k.startsWith('kind.') && SPECIES.some((sp) => sp.id 
 let S = settingsWith(over);
 let post, engineHere = null;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=16');
+  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=17');
   const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=16', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=17', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
 }
@@ -105,7 +105,8 @@ function onMsg(m) {
     if (m.clock) setClock(m.clock.daySecs / 60, m.clock.dpy);
     S = m.settings; T = m.table; card = null;
     // (round eleven: each kind's grown length the engine's own, from the real sizes: animals.js kindLen)
-    for (const sp of SPECIES) adultLen[sp.id] = kindLen(sp, kindAdult(sp, T), T);
+    // (round sixteen: each species' own, with "Each species lives by its own weight and speed": animals.js formLen, its species' real length)
+    for (const sp of SPECIES) adultLen[sp.id] = (sp.forms || [0]).map((_, f) => formLen(sp, f, formAdult(sp, f, T), T));
     H = { n: 0, every: TPD / 2, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0 };
     refreshAll();
   } else if (m.type === 'hist') {
@@ -463,7 +464,7 @@ function frame(now = performance.now(), fixedDt = null) {
     counts[sp.id] = (counts[sp.id] || 0) + 1; if (marks20 & 1) young[sp.id] = (young[sp.id] || 0) + 1; nowDoing.set(state, (nowDoing.get(state) || 0) + 1);
     // (round eleven: which species of its kind it is (the engine's slot 24), drawn as itself at its real size times its share of
     // its kind's grown length: models.js drawScale)
-    const share = len / (adultLen[sp.id] || len), form = sp.forms ? (sp.forms[b[o + 24] | 0] || sp.forms[0])[0] : '', model = modelFor(sp.id, (marks20 & 1) ? share : 1, form);
+    const share = len / ((adultLen[sp.id] && adultLen[sp.id][b[o + 24] | 0]) || len), form = sp.forms ? (sp.forms[b[o + 24] | 0] || sp.forms[0])[0] : '', model = modelFor(sp.id, (marks20 & 1) ? share : 1, form);
     const scale = model ? drawScale(sp.id, form, model, share, meas) : 0, fly = !!model && FLYERS.has(model);
     // (round thirteen: a turtle on the sand, or her hatchling running down it, is drawn on the ground like a land animal (its Crawl and
     // Dig clips); a land animal standing in the sea, the fisher wading, on the sea floor under the water)

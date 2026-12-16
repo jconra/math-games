@@ -1,14 +1,14 @@
 // THE ANIMAL CARD: the Real-time Ecosystem Lab's own card, word for word (labs/ecosystem-rt/main.js showCard, storyOf,
 // meter, traitBars, span: copied here because that file is the lab's page and cannot be imported; the engine sends the
 // same card to both pages). Only the buttons differ: Follow keeps the 3D camera on the animal, and Let go stops.
-import { formName } from '../ecosystem-rt/real.js?v=16';
-import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=16';
-import { DOING } from '../ecosystem-rt/animals.js?v=16';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from '../ecosystem-rt/behaviour.js?v=16';
-import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=16';
-import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=16';
-import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=16';
-import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=16';
+import { formName } from '../ecosystem-rt/real.js?v=17';
+import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=17';
+import { DOING } from '../ecosystem-rt/animals.js?v=17';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from '../ecosystem-rt/behaviour.js?v=17';
+import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=17';
+import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=17';
+import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=17';
+import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=17';
 
 const pc = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
 // (a span of the life clock, in years, as real time at this run's clocks)
@@ -50,6 +50,10 @@ export function showCard(cardEl, c, ui) {
     meter('Tiredness', c.tired, 'It needs to rest about a third of each day, most of it when it sees worst.' + pull(3), true), meter('Breath', c.wind, 'What it has left for running.'), meter('Health', c.health, 'Blows, hunger, thirst and sickness take it down; rest and food bring it back.'),
     el('div', 'cw-note', 'Fear' + pull(0).replace(/[()]/g, '') + ' · urge to mate' + pull(4).replace(/[()]/g, '') + ' · ' + c.len.toFixed(1) + ' m long · walks ' + c.walkKmh.toFixed(1) + ' km/h, top speed now ' + Math.round(c.kmh) + ' km/h · burns ' + Math.round(c.restDay).toLocaleString('en-US') + ' kcal a day at rest · its step now ' + (c.step >= 1 ? Math.round(c.step) : c.step) + ' s' + (c.herd ? ' · ' + c.herd + ' of its kind near' : ' · alone')));
   cardEl.append(needs);
+  // (round sixteen, "Each species lives by its own weight and speed": this animal's own grown weight and top speed against its species' usual)
+  if (c.body && c.form) { const b = c.body, kg = (v) => (v >= 100 ? Math.round(v).toLocaleString('en-US') : v.toFixed(v < 10 ? 1 : 0)) + ' kg', d = Math.round((b.adult / b.usual - 1) * 100);
+    const o = el('div', 'cw-note', 'Its own body: grown, ' + kg(b.adult) + ' and up to ' + Math.round(b.kmh) + ' km/h; ' + (/^[AEIOU]/.test(formName(c.form)) ? 'an ' : 'a ') + formName(c.form) + ' is usually ' + kg(b.usual) + ' and ' + Math.round(b.usualKmh) + ' km/h' + (d ? ' (this one ' + Math.abs(d) + '% ' + (d > 0 ? 'heavier' : 'lighter') + ', from its genes)' : '') + '.');
+    o.title = 'Each species lives by its own real weight and length, and from them its food, strength and speed (Costs, "Species inside a kind"). Each animal is a little different from its species: its genes, from its parents.'; cardEl.append(o); }
   // (round twelve, a swimmer: how deep it is, the water under it, and its air)
   // (round thirteen: on the sand, where she is in her time ashore; her nest on the beach)
   const SHORE = ['', 'crawling up the beach', 'digging her nest', 'laying her eggs', 'covering her nest', 'crawling back down to the sea', 'running down the sand to the sea'];

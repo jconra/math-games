@@ -3,18 +3,19 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=16';
-import { CELL } from './world.js?v=16';
-import { setPath } from './settings.js?v=16';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=16';
-import { SPECIES, genesOf } from './species.js?v=16';
-import { addHerds, fitGenes, failOf, STALK, CHASE } from './animals.js?v=16';
-import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=16';
-import { G } from './traits.js?v=16';
-import { sicken } from './health.js?v=16';
-import { groupsNow } from './herds.js?v=16';
-import { loadLand } from './island.js?v=16';
-import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=16';
+import { makeSim } from './sim.js?v=17';
+import { CELL } from './world.js?v=17';
+import { setPath } from './settings.js?v=17';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=17';
+import { SPECIES, genesOf } from './species.js?v=17';
+import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult } from './animals.js?v=17';
+import { topSpeed } from './costs.js?v=17';
+import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=17';
+import { G } from './traits.js?v=17';
+import { sicken } from './health.js?v=17';
+import { groupsNow } from './herds.js?v=17';
+import { loadLand } from './island.js?v=17';
+import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=17';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
 const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
 
@@ -102,10 +103,17 @@ export function makeEngine(post, { budget = 14 } = {}) {
     post({ type: 'groups', big, groups: groupList.sort((p, q) => p.k - q.k || q.n - p.n), breeding: sim.T.breedGrounds > 0 ? sim.breeding.map((g) => [g.males, g.females, g.nests]) : null });
     lastGroups = now();
   }
+  function bodyLine(a) {
+    const sp = SPECIES[a.k], T = sim.T, fs = formShares(T, a.k, a.form); if (!fs || sp.sea) return null;
+    const g0 = genesOf(sp), usual = formAdult(sp, a.form, T), top = (kg, g) => topSpeed(kg, g, T, (T.fatBase + T.fatMost * g[G.fat]) * 0.5) * fs[1] * 3.6;
+    return { adult: a.adult, usual, kmh: top(a.adult, a.g), usualKmh: top(usual, g0) };
+  }
   function cardOf(a) {
     const t = a.target, L = sim.lines;
     return { id: a.id, lin: a.lin, k: a.k, name: L[a.lin].name, form: SPECIES[a.k].forms ? SPECIES[a.k].forms[a.form][0] : '', sex: a.sex, age: (sim.tick - a.born) / TPY, life: a.lifeSteps / TPY, grow: a.grow, kg: a.m, adultKg: a.adult, alive: a.alive, cause: a.cause, fail: a.alive ? failOf(sim, a) : 0, never: sim.T.oldNever > 0,
       energy: a.energy / a.eMax, water: a.water, tired: a.tired, wind: a.wind, health: a.health, state: a.state, why: a.why, u: [a.uFear, a.uThirst, a.uHunger, a.uRest, a.uMate],
+      // (round sixteen: its own grown weight and top speed against its species' usual, with "Each species lives by its own weight and speed")
+      body: bodyLine(a),
       kmh: a.vtop * a.slow * 3.6, walkKmh: a.walk * a.slow * 3.6, restDay: a.restSec * DAY_SECS, reserveDays: a.energy / (a.restSec * DAY_SECS), len: a.len, step: (a.next - a.last) * TICK,
       hurt: { bleed: a.bleed > 0, leg: a.leg / 20, jaw: a.jaw / 20, ribs: a.ribs / 20, limp: a.limp, lost: a.lostWeapon, wound: a.wound, sick: a.sick / 20, immune: sim.tick < a.immuneUntil && a.sick === 0, worms: a.worms, scars: a.scars },
       fam: { mom: a.mom, dad: a.dad, kids: a.kids, gen: a.gen, young: a.dependents, eggs: a.nest ? a.nest.n : 0, gravid: a.gravid > 0, kills: a.kills, withMom: !!a.momRef,
