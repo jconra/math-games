@@ -273,12 +273,13 @@ function placeBeside() {
   if (shown.beside && (!on || shown.beside.id !== A.id)) { shown.beside.dispose(); dropLabels(shown.besideLabels); shown.beside = null; }
   if (!on) return;
   if (!shown.beside) { shown.beside = new Pet(A.M); scene.add(shown.beside.pivot); }
-  const B = shown.beside; B.pivot.rotation.y = Math.PI / 2; B.pivot.position.set(0, 0, -(A.wide + 0.35)); B.u = 0;
+  // (in place: behind it in a row, both seen side-on; walking round: on a way alongside)
+  const B = shown.beside, bx = -(A.len + 0.2); B.pivot.rotation.y = Math.PI / 2; B.pivot.position.set(bx, 0, 0); besideW.u = 0;
   B.play(TRIALS[view.clip], { loop: true, fade: 0 });
   dropLabels(shown.besideLabels);
   const c = clipOf(A.id, view.clip), o = clipOf(A.id, TRIALS[view.clip]), st = (x) => cm(x[0] * x[1] * A.s);
   shown.besideLabels.add(label('long steps: ' + st(c) + ' a stride', 'measure', new THREE.Vector3(0, A.tall + 0.1, 0), ''));
-  shown.besideLabels.add(label('as now: ' + st(o) + ' a stride', 'measure', new THREE.Vector3(0, A.tall + 0.1, -(A.wide + 0.35)), ''));
+  shown.besideLabels.add(label('as now: ' + st(o) + ' a stride', 'measure', new THREE.Vector3(bx, A.tall + 0.1, 0), ''));
 }
 builders.lineup = (body) => {
   const g = group('Who', true, 'Which pets stand in the line-up: a row of cats and a row of dogs, the smallest on the left.'), grow = el('div', 'cw-row'); g.append(grow);
@@ -448,7 +449,7 @@ function setRoute(k) {
   view.route = k; walking.u = 0; walking.turn = 0; walking.bend = 0;
   const A = shown.pet; if (!A) return;
   if (k !== 'none') { if (!(view.clip in GOES)) pickClip('Walk'); }
-  else { A.pivot.position.set(0, 0, 0); A.pivot.rotation.y = Math.PI / 2; plant(A, 0, 0, false); if (shown.beside) { shown.beside.pivot.position.set(0, 0, -(A.wide + 0.35)); shown.beside.pivot.rotation.y = Math.PI / 2; } }
+  else { A.pivot.position.set(0, 0, 0); A.pivot.rotation.y = Math.PI / 2; plant(A, 0, 0, false); if (shown.beside) placeBeside(); }
 }
 // (each frame: along its way at the clip's own pace over the ground (times the speed asked for), turned to face along it;
 // the present gait beside it at its own pace, on a way alongside)
