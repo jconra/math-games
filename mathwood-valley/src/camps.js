@@ -53,7 +53,7 @@ export const CAMP_KINDS = {
     foreman: { x: 2.2, z: 3.9, face: 0.4 }, drop: { x: 3.8, z: 5.2 }, stack: { x: 3.0, z: -1.0 },
   },
   camp2: {
-    file: 'camp2', fire: { x: 0.28, y: 0.3, z: 2.31, width: 0.95 },
+    file: 'camp2', fire: { x: 0.28, y: 0.3, z: 2.31, width: 0.95, logs: { size: 1.3, logs: 7, lean: 24, thick: 1.5 } },   // (logs: a wider, fatter lay over the model's own)
     block: { boxes: [[-3.4, -1.6, -1.2, 1.5]], rings: [[1.48, -1.38, 2.25], [0.28, 2.31, 0.85]] },
     hands: [{ x: 1.75, z: 2.7, face: -1.7 }, { x: -1.15, z: 2.9, face: 1.7 }],
     foreman: { x: 2.4, z: 4.4, face: 0.3 }, drop: { x: 4.0, z: 5.6 }, stack: { x: -2.6, z: 2.6 },
@@ -175,7 +175,7 @@ export function makeCamps({ W, folk = null, camera, audio = null, scene = W.scen
     // the fire in its ring of stones
     if (K.fire) {
       const f = at(K.fire.x, K.fire.z);
-      camp.fire = makeCampfire({ W, scene, camera, x: f.x, z: f.z, y: y + K.fire.y, width: K.fire.width, audio, id: 'campfire-' + def.id });
+      camp.fire = makeCampfire({ W, scene, camera, x: f.x, z: f.z, y: y + K.fire.y, width: K.fire.width, logs: K.fire.logs, audio, id: 'campfire-' + def.id });
     }
 
     // what blocks a walker: the tents and the things about them, and the fire ring (in the camp's own frame)

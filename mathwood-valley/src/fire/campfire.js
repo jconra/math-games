@@ -22,13 +22,14 @@
 //   const F = makeCampfire({ W, scene, camera, x, z, y, width, audio, id, glow })
 //     x, z: the middle of the ring; y: the height of the embers (the flame's foot); width: the flame's width (metres);
 //     audio: the game's sound (src/audio/audio.js), or null for none; id: a name for its need() (one per fire);
+//     logs: this fire's own lay, over CAMPFIRE.logs.lay ({ size, logs, lean, thick }: a camp model with bigger logs of its own)
 //     glow: false leaves the glow on the ground out (a fire indoors: the cabin's hearth lights its room its own way)
 //   F.update(dt, time)   each frame (time: seconds since the game began)
 //   F.burning            true while the flame is being drawn (near and in view)
 //   F.mesh               the flame's mesh; F.glow the glow's
 //   F.dispose()
 //
-// WITH ?fire=logs ON THE GAME'S ADDRESS (a trial, not the default: FIRE_LOGS): the fire whose logs glow instead
+// THE GAME'S FIRE (FIRE_LOGS, since 2026-12-16; ?fire=flame on the address brings back the flame above): the one whose logs glow
 // (../../../shared/fire/fire.js makeFire: charred split logs whose cracks glow, a few small flames, sparks, its own warm
 // glow on the ground; worked out on the graphics card, nothing sliced on the processor each frame), at the same place,
 // with the same crackle. F.mesh is then its logs, F.glow its glow; F.logs the fire itself (its states: F.logs.set).
@@ -38,8 +39,8 @@ import VolumetricFire from './VolumetricFire.js';
 import { fireSamples } from '../audio/nature.js';
 import { makeFire, FIRE_U } from '../../../shared/fire/fire.js';
 
-// the trial switch: ?fire=logs
-export const FIRE_LOGS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fire') === 'logs';
+// the fire whose logs glow, unless the address says ?fire=flame
+export const FIRE_LOGS = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('fire') === 'flame');
 
 export const CAMPFIRE = {
   box: [2, 4, 2],        // the volume, in its own units (the Shipwrecked campfire's): 2 wide, 4 tall; the flame you see is
@@ -54,7 +55,7 @@ export const CAMPFIRE = {
                          // level within ref metres of the fire, falling off past that (inverse, rolloff)
   bright: 0.9,           // extra brightness for the valley's daylight (the shader's own "flash" punch held on: 0.9 is
                          // nearly twice as bright as the fire lab's night flames, which read pale against a sunlit meadow)
-  // the glowing logs (?fire=logs): how wide the lay is against the flame's width; how bright the glow by day (1 at
+  // the glowing logs: how wide the lay is against the flame's width; how bright the glow by day (1 at
   // night: it must hold its own against a sunlit meadow); the ground's warm glow by day and at night (the old glow's
   // 0.42 is for its own softer patch)
   // the lay over a camp model's own ring (its own cold logs a low tent under a mound of ash, ours leaning in over them)
@@ -88,9 +89,9 @@ function glowTexture() {
 const _fax = new THREE.Vector3(), _fq = new THREE.Quaternion(), _fe = new THREE.Euler(), _v = new THREE.Vector3();
 let fireN = 0;
 
-export function makeCampfire({ W, scene = W.scene, camera, x, z, y = null, width = 0.8, audio = null, id = null, glow: glowOn = true, flame = true }) {
+export function makeCampfire({ W, scene = W.scene, camera, x, z, y = null, width = 0.8, audio = null, id = null, glow: glowOn = true, flame = true, logs = null }) {
   const C = CAMPFIRE, base = y ?? W.heightAt(x, z), name = id || `campfire-${++fireN}`;
-  if (FIRE_LOGS || !flame) return makeLogFire({ W, scene, camera, x, z, base, width, audio, name, glowOn, flame });
+  if (FIRE_LOGS || !flame) return makeLogFire({ W, scene, camera, x, z, base, width, audio, name, glowOn, flame, lay: logs });
   // THE FLAME: box units scaled so the box is `width` across
   const s = width / C.box[0];
   const fire = new VolumetricFire(C.box[0], C.box[1], C.box[2], C.slice, camera);
@@ -202,14 +203,14 @@ function makeCrackle({ C, x, z, base, audio }) {
   };
 }
 
-// THE FIRE WHOSE LOGS GLOW (?fire=logs), or the crackle alone (flame: false): the same F as above, the same crackle
-function makeLogFire({ W, scene, camera, x, z, base, width, audio, name, glowOn, flame }) {
-  const C = CAMPFIRE, K = C.logs;
+// THE FIRE WHOSE LOGS GLOW, or the crackle alone (flame: false): the same F as above, the same crackle
+function makeLogFire({ W, scene, camera, x, z, base, width, audio, name, glowOn, flame, lay = null }) {
+  const C = CAMPFIRE, K = C.logs, size = (lay && lay.size) || K.size;
   let logs = null;
   if (flame) {
     // (its foot on the ground: a camp's `y` is the height of the old flame's foot, over the model's own logs)
     const foot = Math.max(W.heightAt(x, z), base - 0.25);
-    logs = makeFire({ ...K.lay, width: width * K.size, bedR: K.lay.bedR * width, quality: W.tier || 'normal', patch: glowOn, ground: (lx, lz) => W.heightAt(x + lx, z + lz) - foot, state: 'burning' });
+    logs = makeFire({ ...K.lay, ...lay, width: width * size, bedR: K.lay.bedR * width, quality: W.tier || 'normal', patch: glowOn, ground: (lx, lz) => W.heightAt(x + lx, z + lz) - foot, state: 'burning' });
     logs.group.position.set(x, foot, z); logs.group.name = name; logs.group.visible = false;
     scene.add(logs.group);
   }

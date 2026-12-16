@@ -1283,6 +1283,7 @@ function hearth(c, { o, n, depth, w, box, face = null }) {
     const cw = 0.17, lh = 0.15, dd = face + 0.02, stone = c.flatTint;
     for (const s of [-1, 1]) for (const [a0, b0] of [[0, 0.46], [0.46, fh - lh]]) put('plaster', dd, b0 - a0 - 0.012, cw, dd / 2, y0 + (a0 + b0) / 2, s * (fw / 2 - cw / 2), { tint: vary(k, stone, 0.95, 1.12) });
     for (const [a0, b0] of [[-fw / 2, 0], [0, fw / 2]]) put('plaster', dd, lh - 0.006, b0 - a0 - 0.012, dd / 2, y0 + fh - lh / 2, (a0 + b0) / 2, { tint: vary(k, stone, 0.95, 1.12) });
+    put('plaster', dd - 0.03, lh - 0.012, 0.03, dd / 2 - 0.005, y0 + fh - lh / 2, 0, { tint: joint });   // (the mortar between the lintel's two stones: the fire's light doesn't show through)
   }
   put('plaster', fd - 0.01, 0.03, fw - 0.03, -fd / 2 - 0.005, y0 + 0.012, 0, { tint: onMean([0.3, 0.29, 0.28], c.env.texMean) });   // (the firebox's floor, sooty, out to its mouth)
   put('plaster', fd * 0.6, 0.03, fw * 0.62, -fd * 0.55, y0 + 0.022, 0, { tint: onMean([0.47, 0.45, 0.43], c.env.texMean) });   // (the ash, under the logs)

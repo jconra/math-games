@@ -16,7 +16,7 @@
 //   F.phase             'cold' | 'catching' | 'burning' | 'dying' | 'embers';  F.heat: 0..1 how big the flames are now
 //   F.dispose()
 //
-// WITH ?fire=logs (a trial, src/fire/campfire.js FIRE_LOGS): the fire whose logs glow (shared/fire/fire.js makeFire),
+// THE LOGS GLOW (src/fire/campfire.js FIRE_LOGS; ?fire=flame on the address brings back the flame): the fire whose logs glow (shared/fire/fire.js makeFire),
 // its logs laid where the hearth's own laid logs lie (labs/buildings/cabins.js hearth: two across the andirons, one
 // slantwise over them; a touch fatter, so the cold ones are inside them), catching, burning, dying and its embers with the
 // same clock as the light here; the crackle the same; the lamps the same.
@@ -61,7 +61,7 @@ export function makeHearthFire({ W, R, camera, audio = null, hearth, index = 0 }
   const embers = new THREE.Mesh(eg, em); embers.name = 'hearth-embers'; embers.renderOrder = 4; embers.visible = false; R.inner.add(embers);
 
   let flame = null, phase = 'cold', t = 0, heat = 0, clock = 0, logs = null, logsPhase = 'cold';
-  // the glowing logs (?fire=logs): laid as the building lays its cold ones (cabins.js hearth: [u back from the
+  // the glowing logs: laid as the building lays its cold ones (cabins.js hearth: [u back from the
   // chimney's face, y up from the floor, length, thickness, turn]), in the cabin's own frame round the hearth's fire spot
   function layLogs() {
     // (the building's own laid logs, labs/buildings/cabins.js hearth(): u back from the chimney's face o, which is 0.33 in
