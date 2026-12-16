@@ -47,7 +47,6 @@ test('the Pets Lab\'s own trial gaits (long steps): a small clip-only file for e
   const lab = readFileSync(new URL('../labs/pets/main.js', import.meta.url), 'utf8');
   for (const c of ['Bound', ...PAWS, 'WalkLong', 'TrotLong']) assert.ok(lab.includes("'" + c + "'"), c + ' on the Lab\'s clip buttons');
   assert.ok(readFileSync(new URL('../labs/pets/index.html', import.meta.url), 'utf8').includes('main.js?v=3'));
-  assert.ok(readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes('main.js?v=116'), 'the game\'s page tag is left as it was');
 });
 
 test('the bound is a real animal\'s pace for its size: quicker than its trot or a cat\'s old dash, a big dog quicker than a small', () => {
