@@ -19,7 +19,7 @@ export const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 2, Gallimimus: 7, Gall
   Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 3, OviraptorBaby: 3,
   Pachycephalosaurus: 4, PachycephalosaurusBaby: 3, Deinonychus: 4, SpinosaurusBaby: 4, Coelophysis: 4,
   Compsognathus: 4, Spinosaurus: 4, Carnotaurus: 3, Ceratosaurus: 3, Albertosaurus: 3, Troodon: 3,
-  Velociraptor: 4, Dilophosaurus: 4, 'Tyrannosaurus-HD3.5': 3, Corythosaurus: 2 };
+  Velociraptor: 5, Dilophosaurus: 4, 'Tyrannosaurus-HD3.5': 3, Corythosaurus: 2 };
 export const modelVersion = (name) => (MODEL_VERSION[name] ? '?v=' + MODEL_VERSION[name] : '');
 export async function loadModels(names, base, { lambert = false, onEach = () => {} } = {}) {
   // (round eleven: the Models Lab's small copies are meshopt-packed; three r0.158's own decoder, copied beside the page)
