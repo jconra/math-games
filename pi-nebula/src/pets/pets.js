@@ -466,7 +466,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
       if (frame % 15 === P.no % 15) {
         if (!walls.free(P.pos.x, P.pos.y, P.pos.z, PET_R - 0.02)) alarm('inWall', P, 'at ' + P.pos.toArray().map((x) => x.toFixed(2)).join(' '));
         if (!okRoom(P.pos.x, P.pos.y, P.pos.z)) alarm('outOfRoom', P, 'in ' + roomAt(P.pos.x, P.pos.y, P.pos.z));
-        for (const w of W8) if (Math.abs(w.pos.y - P.pos.y) < 1 && Math.hypot(w.pos.x - P.pos.x, w.pos.z - P.pos.z) < 0.3) alarm('inPerson', P, (w.player ? 'the player' : w.person.id) + ' at ' + P.pos.toArray().map((x) => x.toFixed(2)).join(' '));
+        for (const w of W8) if (Math.abs(w.pos.y - P.pos.y) < 1 && Math.hypot(w.pos.x - P.pos.x, w.pos.z - P.pos.z) < 0.3) alarm('inPerson', P, (w.player ? 'the player' : w.person.id) + ' at ' + P.pos.toArray().map((x) => x.toFixed(2)).join(' ') + (P.act ? ' (' + P.act.do + (P.act.why ? ':' + P.act.why : '') + ', ' + (P.ground || 0).toFixed(2) + ' m/s' + (crowd.drivers.get(P.no)?.lying || crowd.drivers.get(P.no)?.rising ? ', getting up' : '') + ')' : ''));
       }
     }
     const out = crowd.step(dt, drv);
