@@ -47,6 +47,17 @@ test('moss gathers low, on the upper side, on the shady side and first in the fu
   for (let low = 0; low < 3; low += 0.05) assert.ok(mossAt({ low, up: 0, shade: 1, height: 0.05 }, A) >= mossAt({ low, up: 0, shade: 1, height: 0.95 }, A) - 1e-9, 'never more on a ridge than in the furrow beside it');
   // and with much more it covers the ridges too
   assert.ok(mossAt({ low: 0.1, up: 0, shade: 1, height: 0.95 }, mossAmounts(RECIPE.oak, { damp: 3 })) > 0.9, 'over the ridges in the end');
+  // however damp, an upright trunk still reads as bark: a fifth to a third of it bare, the lit side and the ridge tops
+  // first (sampled over its lower 4 m, every side, furrow to ridge, the patch noise and streaks)
+  for (const id of ['oak', 'beech', 'willow']) {
+    const W = mossAmounts(RECIPE[id], { damp: 3 }); let bare = 0, n = 0;
+    for (let low = 0.1; low < 4; low += 0.2) for (let sh = -1; sh <= 1; sh += 0.25) for (let h = 0; h <= 1; h += 0.125) for (const nz of [0.2, 0.5, 0.8]) for (const st of [0.25, 0.5, 0.75]) { n++; if (mossAt({ low, up: 0, shade: sh, height: h, noise: nz, streak: st }, W) < 0.5) bare++; }
+    assert.ok(bare / n >= 0.2, id + ' at the most damp keeps ' + (100 * bare / n).toFixed(0) + ' % of its bark');
+  }
+  assert.equal(mossAt({ low: 2, up: 0, shade: -1, height: 0.9 }, mossAmounts(RECIPE.oak, { damp: 3 })), 0, 'the lit side\'s ridge tops bare at the most damp');
+  // the top edge: up the furrows first (a tongue), not a level line
+  const D1 = mossAmounts(RECIPE.oak, { damp: 1 }), hiF = (hh) => { let top = 0; for (let low = 0; low < 3; low += 0.01) if (mossAt({ low, up: 0, shade: 1, height: hh }, D1) > 0.5) top = low; return top; };
+  assert.ok(hiF(0.05) > hiF(0.6) + 0.08, 'moss climbs higher in a furrow (' + hiF(0.05).toFixed(2) + ' m) than on a ridge (' + hiF(0.6).toFixed(2) + ' m)');
   // a dry kind, or none: nowhere
   assert.equal(mossAt({ low: 0, up: 1, shade: 1, height: 0 }, mossAmounts(RECIPE.saguaro, { damp: 3 })), 0);
   assert.equal(mossAt({ low: 0, up: 1, shade: 1, height: 0 }, [0, 0, 1]), 0);
@@ -96,8 +107,9 @@ test('each kind\'s own strip (the oak\'s, the beech\'s): twice the detail, its s
     assert.ok(Math.abs(st.lum - l) < 0.01, st.name + ' light ' + st.lum + ' against ' + l); assert.ok(Math.abs(st.green - g) < 0.015, st.name + ' colour ' + st.green + ' against ' + g);
     assert.ok(Math.abs(st.open - 0.5) < 0.01, st.name + ' open');
     // round the trunk: the shader reads 3 % to 97 % of the strip; the last column read runs on into the first
+    // (the two columns either side of the join stand about 1.6 columns apart on the bark: set against steps of 2)
     const SW = BARK_FINE.strip, x0 = si * SW + Math.round(0.03 * SW), x1 = si * SW + Math.round(0.97 * SW) - 1, W = f.width; let jump = 0, inside = 0;
-    for (let y = 0; y < BARK_FINE.h; y++) { const a = (y * W + x0) * 4, b = (y * W + x1) * 4, c = (y * W + x0 + 1) * 4; jump += Math.abs(f.rgba[a] - f.rgba[b]); inside += Math.abs(f.rgba[a] - f.rgba[c]); }
-    assert.ok(jump < inside * 1.6, st.name + ': no seam: ' + jump + ' across the join against ' + inside + ' between neighbours');
+    for (let y = 0; y < BARK_FINE.h; y++) { const a = (y * W + x0) * 4, b = (y * W + x1) * 4, c = (y * W + x0 + 2) * 4; jump += Math.abs(f.rgba[a] - f.rgba[b]); inside += Math.abs(f.rgba[a] - f.rgba[c]); }
+    assert.ok(jump < inside * 1.15, st.name + ': no seam: ' + jump + ' across the join against ' + inside + ' between neighbours');
   });
 });

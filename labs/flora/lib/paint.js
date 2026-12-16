@@ -3352,9 +3352,9 @@ export function paintBark(style = 'real', { before = false } = {}) {
 // cell layer that splits a plate into scales, the branch-scar sockets with raised rims, sunken cores and rings and the
 // fibres bending round them; our own code.)
 function oakFine() {
-  const Cl = loopCells(201, 11, 9, 8 * 11 / 9, 0.85), Fc = loopCells(205, 36, 70, 8 * 36 / 70, 0.95), brk = loopNoise(239, 30, 12), brkOn = loopNoise(241, 14, 30), tone = loopNoise(243, 3, 9);
+  const Cl = loopCells(201, 14, 10, 8 * 14 / 10, 0.9), Fc = loopCells(205, 36, 70, 8 * 36 / 70, 0.95), brk = loopNoise(239, 30, 12), brkOn = loopNoise(241, 14, 30), tone = loopNoise(243, 3, 9);
   const drift = loopNoise(207, 3, 10), grain = loopNoise(209, 9, 36), chip = loopNoise(211, 31, 120), deepN = loopNoise(213, 6, 22), wid = loopNoise(215, 7, 26), face = loopNoise(217, 18, 70);
-  const thread = loopNoise(219, 110, 30), splitN = loopNoise(235, 46, 9), bumpN = loopNoise(237, 40, 130), grit = loopNoise(221, 90, 300), mot = loopNoise(223, 5, 16), crackM = loopNoise(225, 10, 40), rough = loopNoise(227, 60, 200), flakeN = loopNoise(229, 24, 80), ringN = loopNoise(233, 40, 40);
+  const crumbN = loopNoise(245, 110, 880), crumbM = loopNoise(247, 40, 300), thread = loopNoise(219, 110, 30), splitN = loopNoise(235, 46, 9), bumpN = loopNoise(237, 40, 130), grit = loopNoise(221, 90, 300), mot = loopNoise(223, 5, 16), crackM = loopNoise(225, 10, 40), rough = loopNoise(227, 60, 200), flakeN = loopNoise(229, 24, 80), ringN = loopNoise(233, 40, 40);
   // two healed scars a strip, at their own heights (metres: the strip is 0.75 round and 6 tall): lens-shaped, taller than wide
   const R = mulberry32(231), scars = [];
   for (let i = 0; i < 2; i++) scars.push({ x: 0.15 + 0.7 * R(), y: (i + 0.2 + 0.6 * R()) / 2, r: 0.05 + 0.03 * R(), s: 1.8 + 0.8 * R() });
@@ -3368,12 +3368,12 @@ function oakFine() {
       if (d < 2.4) { const b = 1 - smooth(0.6, 2.4, d); wx += dx / 0.75 * b * 0.6; wy += dy / 6 * b * 0.1; }
     }
     const dr = drift(u * 3, v * 10) - 0.5, gr = grain(u * 9, v * 36) - 0.5, ch = chip(u * 31, v * 120) - 0.5, ro = rough(u * 60, v * 200) - 0.5;
-    const x = u + 0.07 * dr + 0.025 * gr + 0.014 * ch + 0.004 * ro - wx, y = v + 0.006 * gr - wy;
+    const x = u + 0.09 * dr + 0.03 * gr + 0.016 * ch + 0.005 * ro - wx, y = v + 0.006 * gr - wy;          // (the ridges wander and interweave)
     const c = Cl(x, y), edge = c.edge, id = c.id;
     const w = wid(x * 7, y * 26) - 0.5, f = face(x * 18, y * 70) - 0.5, mo = mot(u * 5, v * 16) - 0.5;
     const deep = 0.55 + 0.45 * smooth(-0.32, 0.12, deepN(x * 6, y * 22) - 0.5);          // (some furrows shallower: plates meet and part)
     // the furrow: long, up the trunk (the cells are tall), its width wandering a lot, its edges ragged (the plates' broken edges)
-    const groove = (1 - smooth(0.05 + 0.14 * w, 0.42 + 0.3 * w + 0.12 * f, edge + 0.14 * ch + 0.06 * ro)) * deep;
+    const groove = (1 - smooth(0.14 + 0.2 * w, 0.72 + 0.3 * w + 0.12 * f, edge + 0.16 * ch + 0.08 * ro)) * deep;          // (wide, deep fissures: nearly half the bark, the ridges between them narrow)
     // and each plate broken ACROSS every 8 to 18 cm at its own heights (so the breaks of two plates side by side never
     // line up): the bark in short blocks, as an old oak's is
     const per = (0.08 + 0.1 * id) / 6, yy = (y + id * 0.37 + 0.006 * (brk(x * 30, y * 12) - 0.5) + 0.004 * ch) / per, fy = yy - Math.floor(yy), dy = Math.min(fy, 1 - fy) * per * 6;
@@ -3381,19 +3381,22 @@ function oakFine() {
     let back = (1 - groove) * (1 - 0.75 * across);
     // the second, finer layer of cracks: in patches, each plate crazed into scales a few centimetres across, each scale a
     // little proud of or sunk below the next (flaking)
-    const fc = Fc(x + 0.006 * ch, y), crackF = (1 - smooth(0.02, 0.2, fc.edge + 0.06 * ro + 0.05 * ch)) * smooth(0.0, 0.25, crackM(x * 10, y * 40) - 0.5 + 0.3 * f) * smooth(0.35, 0.75, back), flake = (fc.id - 0.5) * smooth(0.0, 0.3, fc.edge);
+    const fc = Fc(x + 0.006 * ch, y), crackF = (1 - smooth(0.02, 0.2, fc.edge + 0.06 * ro + 0.05 * ch)) * smooth(-0.2, 0.1, crackM(x * 10, y * 40) - 0.5 + 0.3 * f) * smooth(0.35, 0.75, back), flake = (fc.id - 0.5) * smooth(0.0, 0.3, fc.edge);
     const thr = thread(x * 110, y * 30) - 0.5, gt = grit(u * 90, v * 300) - 0.5, fl = flakeN(x * 24, y * 80) - 0.5, bm = bumpN(x * 40, y * 130) - 0.5;
     // long thin splits up the plates along the grain (TreeGen's oak is full of them), in places
     const split = (1 - smooth(0.0, 0.07, Math.abs(splitN(x * 46 + 0.3 * ch, y * 9) - 0.5))) * smooth(-0.05, 0.25, crackM(x * 10 + 5.3, y * 40) - 0.5 + 0.3 * fl) * smooth(0.4, 0.8, back);
-    let h = 0.05 + 0.66 * Math.pow(back, 0.7) + back * (0.09 * f + 0.08 * flake + 0.07 * fl + 0.08 * bm - 0.2 * crackF - 0.2 * split + 0.05 * ro) + 0.05 * thr * back + 0.02 * gt;
+    // (the ridge tops crumbly: lumps a centimetre or two, lighter and darker, as in the photographs)
+    const crumb = 0.55 * (rough(x * 60 + 3.7, y * 200) - 0.5) + 0.45 * (crumbN(x * 110, y * 880) - 0.5) + 0.35 * (crumbM(x * 40, y * 300) - 0.5);
+    const dome = smooth(0.08, 0.9, edge + 0.1 * ch);          // (each plate rounded across, high in its middle, not a flat board)
+    let h = 0.04 + 0.5 * Math.pow(back, 0.7) + 0.18 * dome * back + back * (0.09 * f + 0.1 * flake + 0.07 * fl + 0.08 * bm - 0.26 * crackF - 0.2 * split + 0.1 * ro + 0.16 * crumb) + 0.05 * thr * back + 0.03 * gt;
     const tn = tone(x * 3, y * 9) - 0.5;          // (slow patches of a greyer and a browner bark, as in the photographs)
-    let lum = 0.31 + 0.4 * Math.pow(back, 0.8) + back * (0.1 * f + 0.1 * flake + 0.07 * fl + 0.06 * bm - 0.16 * crackF - 0.16 * split + 0.08 * thr + 0.05 * ro + 0.1 * (id - 0.5)) + 0.04 * gt + 0.1 * mo + 0.08 * tn;
+    let lum = 0.31 + 0.4 * Math.pow(back, 0.8) + back * (0.1 * f + 0.1 * flake + 0.07 * fl + 0.06 * bm - 0.16 * crackF - 0.16 * split + 0.08 * thr + 0.12 * ro + 0.22 * crumb + 0.06 * dome + 0.1 * (id - 0.5)) + 0.06 * gt + 0.1 * mo + 0.08 * tn;
     let g = (0.25 + 0.75 * smooth(0.2, 0.8, back)) * (0.9 + 0.3 * f + 0.8 * mo + 0.3 * flake + 0.5 * tn) - 0.2 * crackF - 0.15 * split;
     lum += 0.06 * smooth(0.6, 1, back) * smooth(-0.1, 0.3, f);          // (the worn faces of the plates a little paler)
     if (sd < 1.35) {          // the healed scar: a split down its middle, two rolled lips of new bark either side of it, wrinkled
       const ax = Math.abs(sX), lens = 1 - smooth(0.85, 1.35, sd), slit = (1 - smooth(0.05, 0.16, ax)) * (1 - smooth(0.6, 0.95, Math.abs(sY)));
       const lip = Math.pow(Math.max(0, Math.sin(Math.min(1, ax / 0.9) * Math.PI)), 0.7) * (1 - smooth(0.7, 1.0, Math.abs(sY))), wr = Math.sin(Math.atan2(sY, sX) * 22 + 4 * (ringN(u * 40, v * 40) - 0.5)) * 0.5 + 0.5;
-      const sh = 0.5 + 0.32 * lip + 0.05 * wr * lip - 0.42 * slit, sl = 0.56 + 0.1 * lip + 0.07 * wr - 0.28 * slit + 0.05 * thr;
+      const sh = 0.5 + 0.32 * lip + 0.02 * wr * lip - 0.42 * slit, sl = 0.56 + 0.1 * lip + 0.025 * wr - 0.28 * slit + 0.05 * thr;
       h = h * (1 - lens) + lens * sh; lum = lum * (1 - lens) + lens * sl; g = g * (1 - lens) + lens * (0.78 + 0.1 * lip - 0.5 * slit);
     }
     return [lum, clamp01(g), clamp01(h)];
@@ -3415,9 +3418,9 @@ function beechFine() {
     // (the creases across: gentle, nearly level wrinkles a few centimetres long, not the shared strip's zigzag)
     const q = v * 46 + (n1(u * 4, v * 16) - 0.5) * 0.8 + (n4(u * 16, v * 4) - 0.5) * 0.6 + (fold(u * 24, v * 60) - 0.5) * 0.5, f = q - Math.floor(q), line = smooth(0.05, 0, f) + smooth(0.95, 1, f), k = smooth(0.58, 0.75, n5(u * 8, v * 32)) * smooth(0.4, 0.7, lentOn(u * 20 + 7.1, v * 140));
     const sk = skin(u * 90, v * 500) - 0.5, mott = n1(u * 4, v * 16) - 0.5, grit = n3(u * 32, v * 128) - 0.5;
-    let lum = 0.56 + mott * 0.14 + grit * 0.05 + sk * 0.035 - 0.15 * line * k + 0.04 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k;
+    let lum = 0.56 + mott * 0.14 + grit * 0.05 + sk * 0.035 - 0.08 * line * k + 0.04 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k;
     let g = smooth(0.3, 0.75, n2(u * 8, v * 8));
-    let h = 0.55 + mott * 0.12 + grit * 0.04 + sk * 0.05 - 0.22 * line * k + 0.05 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k;
+    let h = 0.55 + mott * 0.12 + grit * 0.04 + sk * 0.05 - 0.14 * line * k + 0.05 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k;
     // lenticels: short marks lying across the trunk, a few millimetres tall and one to two centimetres long, in loose rows
     const le = lent(u * 60, v * 520), dash = smooth(0.8, 0.9, le) * smooth(0.45, 0.7, lentOn(u * 20, v * 140));
     lum -= 0.07 * dash; h -= 0.05 * dash; lum += 0.025 * smooth(0.7, 0.8, le) * (1 - dash) * smooth(0.45, 0.7, lentOn(u * 20, v * 140));
@@ -3425,7 +3428,7 @@ function beechFine() {
     const cz = craze(u + 0.004 * (fold(u * 24, v * 60) - 0.5), v), czK = 0.15 + 0.85 * smooth(0.45, 0.75, crazeOn(u * 6, v * 30)), czL = (1 - smooth(0.03, 0.16, cz.edge)) * czK;
     lum -= 0.025 * czL - 0.012 * (cz.id - 0.5) * czK; h -= 0.04 * czL - 0.012 * (cz.id - 0.5) * czK;
     // small dark pits (old buds), one here and there
-    const pt = pits(u, v), pit = (1 - smooth(0.05, 0.12, pt.f1)) * smooth(0.88, 0.92, pt.id);
+    const pt = pits(u, v), pit = (1 - smooth(0.05, 0.12, pt.f1)) * smooth(0.94, 0.97, pt.id);
     lum -= 0.3 * pit; h -= 0.25 * pit; g = Math.max(g, pit * 0.8);
     for (const S of scars) {
       const X = wrap(u - S.x) * 0.75, Y = wrap(v - S.y) * 6, ax = Math.abs(X);          // (metres from the scar, up the trunk +)
@@ -3442,8 +3445,11 @@ function beechFine() {
   };
 }
 const FINE_PAINTERS = { oak: oakFine, beech: beechFine };
-// (each fine strip's light and colour mix moved to the shared strip's own averages, measured: FINE_CAL)
-const FINE_CAL = { oak: [-0.041, 1.006], beech: [0.0106, 0.958] };
+// (each fine strip's light and colour mix moved to the shared strip's own averages, measured: FINE_CAL [light added, mix times, mix added])
+const FINE_CAL = { oak: [0.0016, 1.0, 0.145], beech: [0.0098, 0.9595] };
+// (a trunk is drawn about twice as tall as wide above its foot (the strip is sized from the girth at the foot): so a fine
+// strip is painted twice over up its length, each painter's metres then coming out about right on a grown trunk)
+const FINE_UP = 2;
 // the cavity of a fine strip, as bakeDepth's at twice the pixels (so the same distances on the bark)
 function fineDepth(rgba, heights, W, H, x0, SW, gain) {
   const P = Math.round(SW * BARK_USE), cav = new Float32Array(SW * H), steps = [[2, 0.35, 5], [6, 0.35, 4], [14, 0.3, 3], [26, 0.25, 2]];
@@ -3466,10 +3472,11 @@ export function paintBarkFine(style = 'real', { names = BARK_FINE.slots, only = 
   const SW = BARK_FINE.strip, H = BARK_FINE.h, W = SW * names.length, rgba = into || new Uint8Array(W * H * 4), heights = new Float32Array(W * H), low = style === 'low', stats = [];
   names.forEach((name, si) => {
     if (only && !only.includes(si)) return;
-    const f = FINE_PAINTERS[name](), [dl, km] = FINE_CAL[name] || [0, 1]; let ls = 0, gs = 0;
+    const f = FINE_PAINTERS[name](), [dl, km, dg = 0] = FINE_CAL[name] || [0, 1]; let ls = 0, gs = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) {
       let u = ((x + 0.5) / SW - BARK_IN) / BARK_USE; u -= Math.floor(u);
-      let [lum, gr, h] = f(u, (y + 0.5) / H); lum += dl; gr = Math.min(1, gr * km);
+      let vv = (y + 0.5) / H * FINE_UP; vv -= Math.floor(vv);
+      let [lum, gr, h] = f(u, vv); lum += dl; gr = Math.min(1, gr * km + dg);
       const i = y * W + si * SW + x, o = i * 4;
       rgba[o] = c8(low ? 0.25 + Math.round(lum * 4) / 4 * 0.75 : lum); rgba[o + 1] = c8(gr); heights[i] = h; ls += rgba[o]; gs += rgba[o + 1];
     }
