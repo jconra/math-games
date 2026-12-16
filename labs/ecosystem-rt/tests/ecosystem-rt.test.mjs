@@ -1191,3 +1191,10 @@ test('round fifteen: "All four species start": the duck-bills and the mid hunter
   for (const id of ['runner', 'horned', 'raptor', 'tyrant', 'longneck']) assert.equal(four.animals.filter((a) => a.k === kindIndex(id)).length, two.animals.filter((a) => a.k === kindIndex(id)).length, id);
   const off = makeSim({ seed: 3001, costs: { allSpecies: 1, ownSpecies: 0 } }, { land: LSEA }); assert.equal(off.animals.filter((a) => a.k === kindIndex('duckbill')).length, 5, 'needs "Species keep to their own"');
 });
+test('round fifteen: "A species\' share of its kind\'s number" holds each species of a mixed kind near that share; a kind of one species is not touched', () => {
+  const it = item15('speciesShare'); assert.ok(it && it[1] === 1, 'in the table, 1 by default');
+  const room = (share, id, form) => { const sim = stage({ costs: { handCrowd: 2, speciesShare: share } }), [x, y] = landSpot(sim, 3), k = kindIndex(id);
+    for (let i = 0; i < 4; i++) put(sim, id, x + i * 6, y, 1, { form, sex: i % 2 }); sim.runTo(sim.tick + 2); roomDay(sim); return sim.roomNow[k * 4 + form]; };
+  assert.ok(room(0.6, 'duckbill', 1) < room(1, 'duckbill', 1), 'a duck-bill species has less room at 0.6 (' + room(0.6, 'duckbill', 1) + ' against ' + room(1, 'duckbill', 1) + ')');
+  assert.equal(room(0.6, 'horned', 0), room(1, 'horned', 0), 'the three-horns (one species) as before');
+});
