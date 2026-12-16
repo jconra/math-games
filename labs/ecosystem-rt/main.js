@@ -3,22 +3,22 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { formName } from './real.js?v=15';
-import { makeMenus } from './windows.js?v=15';
-import { makeView, drawBody, skin } from './draw.js?v=15';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=15';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=15';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=15';
-import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine } from './animals.js?v=15';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=15';
+import { formName } from './real.js?v=16';
+import { makeMenus } from './windows.js?v=16';
+import { makeView, drawBody, skin } from './draw.js?v=16';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=16';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=16';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=16';
+import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine } from './animals.js?v=16';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=16';
 // (round ten: running for cover and lying low are shown as such, not by the state they use (keeping with the herd, standing))
 const doingOf = (state, why) => why === WHY_TO_COVER ? 'running for cover' : why === WHY_LIE_LOW ? 'lying low' : DOING[state];
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=15';
-import { logCsv } from './runlog.js?v=15';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=15';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=15';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=15';
-import { nameOf, storyLines } from './story.js?v=15';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=16';
+import { logCsv } from './runlog.js?v=16';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=16';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=16';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=16';
+import { nameOf, storyLines } from './story.js?v=16';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -43,11 +43,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=15');
+  const { makeEngine } = await import('./engine.js?v=16');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=15', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=16', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -523,8 +523,11 @@ function showStories() {
   storiesEl.replaceChildren();
   storiesEl.append(el('div', 'cw-note', st.n + ' animals. Press a name to follow it; its card shows its story.'));
   // (round fourteen: the species inside each kind that has several, how many of each now)
-  const own = !T || T.ownSpecies > 0, fc = formCounts(st.buf, st.n), inside = group('Species inside the kinds', true, 'Five kinds are each a mix of real species. ' + (own ? 'With "Species keep to their own" on (Costs), each species has its own herds, packs and grounds and mates only with its own kind of animal; a species with none left is gone for good. On the island the duck-bill and the mid hunter start with only enough animals for two of their four species.' : 'With "Species keep to their own" off (Costs), a kind\'s species are only looks: they live and mate as one.'));
-  for (const k in fc) { const d = el('div', 'cw-note'); d.textContent = formLine(+k, fc[k], formName) + '.'; inside.append(d); }
+  // (round fifteen: with "A room for each species", each species' room (the kind's usual number) and which species started this run)
+  const own = !T || T.ownSpecies > 0, room = own && (!T || T.speciesRoom > 0), four = own && T && T.allSpecies > 0, fc = formCounts(st.buf, st.n), inside = group('Species inside the kinds', true, 'Five kinds are each a mix of real species. ' + (own ? 'With "Species keep to their own" on (Costs), each species has its own herds, packs and grounds and mates only with its own kind of animal; a species with none left is gone for good. '
+    + (room ? 'With "A room for each species" on, each species has room for young until it reaches its kind\'s usual number, however many of the kind\'s other species there are, so a kind of two species can grow to about twice its number. ' : 'With "A room for each species" off, the whole kind shares one room. ')
+    + (four ? 'With "All four species start" on, the duck-bills and the mid hunters start with a pair of every species.' : 'On the island the duck-bills and the mid hunters start with enough animals for two of their four species' + (room ? ': which two turns from run to run (the run\'s number), so over many runs all four start.' : ': the two most common.')) : 'With "Species keep to their own" off (Costs), a kind\'s species are only looks: they live and mate as one.'));
+  for (const k in fc) { const d = el('div', 'cw-note'), sp = SPECIES[+k], u = room && T ? ' (each species\' usual number: ' + +((S && S.species[sp.id] && S.species[sp.id].n > 0 ? Math.round(S.species[sp.id].n) : familyOf(adultMass(genesOf(sp), T), T)) * (T.speciesShare > 0 ? T.speciesShare : 1)).toFixed(1) + ')' : ''; d.textContent = formLine(+k, fc[k], formName) + u + '.'; inside.append(d); }
   storiesEl.append(inside);
   const big = group('The big hunters (' + (st.big || []).length + ')', true, 'Every tyrant on the map, grown or growing: its name, sex, age and what it is doing. Press one to follow it.');
   if (!(st.big || []).length) big.append(el('div', 'cw-note', 'None alive.'));

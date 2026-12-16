@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=15';
-import { SPECIES, WEAPONS } from './species.js?v=15';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=15';
-import { makeAnimal, fitMass, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=15';
-import { inherit, distance } from './genetics.js?v=15';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=15';
-import * as PH from './physics.js?v=15';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=15';
-import { groundOf, GROUND_R } from './breeding.js?v=15';
-import { tell, EV } from './story.js?v=15';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=15';
+import { G } from './traits.js?v=16';
+import { SPECIES, WEAPONS } from './species.js?v=16';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=16';
+import { makeAnimal, fitMass, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=16';
+import { inherit, distance } from './genetics.js?v=16';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=16';
+import * as PH from './physics.js?v=16';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=16';
+import { groundOf, GROUND_R } from './breeding.js?v=16';
+import { tell, EV } from './story.js?v=16';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=16';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -401,7 +401,7 @@ function think(sim, a) {
   // out): the least time between clutches divided by one more than it, and fed well enough to breed at a quarter less at 1; her eggs cost her
   // less too (layNest))
   const smallA = SPECIES[a.k].small === true, sB = smallA ? T.smallBreed : 0;
-  const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && (a.dependents === 0 || T.breedYoung > 0) && tick - a.lastBred > T.breedGap * TPY / (1 + sB) && e > T.breedReserve * (1 - 0.25 * Math.min(1, sB)) && inSeason(sim) && !(T.fullNoMate > 0 && sim.roomNow && sim.roomNow[a.k] < 1);
+  const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && (a.dependents === 0 || T.breedYoung > 0) && tick - a.lastBred > T.breedGap * TPY / (1 + sB) && e > T.breedReserve * (1 - 0.25 * Math.min(1, sB)) && inSeason(sim) && !(T.fullNoMate > 0 && sim.roomNow && sim.roomNow[roomIx(sim, a)] < 1);
   const pal = a.partner !== null && a.partner.alive && Math.abs(a.partner.x - a.x) + Math.abs(a.partner.y - a.y) < HERD_R ? a.partner : null;
   const herd0 = a.herdN, packK = (herds ? 1 + Math.min(3, a.herdN) * 0.7 * g[G.herding] * (0.5 + g[G.intelligence]) : 1) + (pal !== null ? 0.7 * (0.5 + g[G.intelligence]) : 0);   // (a partner hunts with it)
   let R = see * 1.8; if (hear > R) R = hear; if (nose > R) R = nose; if (R < 60) R = 60; if (R > MAXR * rk) R = MAXR * rk;
@@ -847,7 +847,7 @@ function think(sim, a) {
   // the first opportunity, then it should work." With "Mating comes first", while his kind has room for young, a male that has
   // heard a ready female goes to her ahead of driving off rivals: round two's tyrant males spent the breeding season chasing one
   // another about the east of the island while three ready females called from the west, and the family aged out)
-  if (heardF && T.mateFirst > 0 && sim.roomNow && sim.roomNow[a.k] >= 1) { const v = 0.36 + 0.4 * T.mateFirst; if (uMate < v) uMate = v; }
+  if (heardF && T.mateFirst > 0 && sim.roomNow && sim.roomNow[roomIx(sim, a)] >= 1) { const v = 0.36 + 0.4 * T.mateFirst; if (uMate < v) uMate = v; }
   // (the run log: a female fed and ready to breed: was there a male in reach, and was she kept from it by a nest too near)
   if (ready) { const Y = sim.tally[a.k]; Y.ready++; if (mate === null) Y.readyNoMale++; if (crowded) Y.readyBlocked++; if (a.readyAt < 0) a.readyAt = tick; if (bg !== null && bgD < GROUND_R) { Y.readyAtGround++; if (mate === null) Y.readyNoMaleAtGround++; } }
   let uKin = 0, kin = 0;
@@ -2122,26 +2122,38 @@ function mateWith(sim, a, m) {
   { const Y = sim.tally[a.k]; Y.matings++; if (a.readyAt >= 0) Y.waited += (tick - a.readyAt) / TPD; a.readyAt = -1;
     if (T.breedGrounds > 0 && sim.breeding.length) { const bg = groundOf(sim, a); if (bg !== null && Math.hypot(bg.x - a.x, bg.y - a.y) <= GROUND_R) Y.matingsAtGround++; } }
   m.energy -= m.eMax * 0.02;
-  if (sim.roomNow) sim.roomNow[a.k] = Math.max(0, sim.roomNow[a.k] - 1);   // (round three: her nest's place kept, so two females do not mate for one place)
+  if (sim.roomNow) { const i = roomIx(sim, a); sim.roomNow[i] = Math.max(0, sim.roomNow[i] - 1); }   // (round three: her nest's place kept, so two females do not mate for one place)
 }
 // (round three: a kind's numbers against its maximum, for "Many means fewer eggs" and the game's maker's "no mating if the
 // population is at maximum": every one of it alive (not the old, with "The old make room") and the eggs in its nests, and of
 // those how many are female and male (an egg whose sex is not chosen yet counts half each). `most`: its maximum, its family
 // times one and a half at "Many means fewer eggs" 2)
-export function crowdOf(sim, k) {
+// (round fifteen, "A room for each species" (the game's maker: "A full room for each species: each can grow to its kind's usual
+// number"): with it and "Species keep to their own" on, `f` is a species of the kind (species.js forms) and only that species is
+// counted, against the kind's usual number. A kind of one species: every animal is its species 0, so the count is the kind's, as before.
+// Everything else (food, the cost table, hunting and fleeing, company, the balancing hands' "few") stays by kind)
+export const spRoom = (T) => T.speciesRoom > 0 && T.ownSpecies > 0;
+// (where an animal's room is kept in `sim.roomNow`: its kind's place, or with a room for each species its species' place (4 to a kind))
+export const roomIx = (sim, a) => sim.roomW === 4 ? a.k * 4 + ((a.form | 0) & 3) : a.k;
+export function crowdOf(sim, k, f = -1) {
   const T = sim.T, tk = sim.tick; let cnt = 0, cF = 0, cM = 0;
-  for (const b of sim.animals) if (b.k === k && b.alive && !(T.crowdOld > 0 && b.grow >= 1 && tk - b.born > 0.75 * b.lifeSteps)) { cnt++; if (b.sex) cF++; else cM++; }
-  for (const q of sim.nests) if (q.alive && q.k === k) { cnt += q.n; if (q.sexes) { for (let i = 0; i < q.n; i++) if (q.sexes[i]) cF++; else cM++; } else { cF += q.n / 2; cM += q.n / 2; } }
-  return { cnt, cF, cM, most: sim.usualN[k] * (1 + 1 / Math.max(0.01, T.handCrowd)) };
+  for (const b of sim.animals) if (b.k === k && b.alive && (f < 0 || b.form === f) && !(T.crowdOld > 0 && b.grow >= 1 && tk - b.born > 0.75 * b.lifeSteps)) { cnt++; if (b.sex) cF++; else cM++; }
+  for (const q of sim.nests) if (q.alive && q.k === k && (f < 0 || (q.form | 0) === f)) { cnt += q.n; if (q.sexes) { for (let i = 0; i < q.n; i++) if (q.sexes[i]) cF++; else cM++; } else { cF += q.n / 2; cM += q.n / 2; } }
+  return { cnt, cF, cM, most: usualSp(sim, k, f) * (1 + 1 / Math.max(0.01, T.handCrowd)) };
 }
+// (round fifteen: the usual number a species is held near: its kind's, times "A species' share of the kind's number" for a kind of
+// several species with a room for each; a kind's own count (f -1) or a kind of one species, its kind's number as before)
+export const usualSp = (sim, k, f = -1) => f >= 0 && sim.T.speciesShare !== 1 && SPECIES[k].forms && SPECIES[k].forms.length > 1 ? sim.usualN[k] * sim.T.speciesShare : sim.usualN[k];
 // (once a day: how many more young each kind has room for, less a place kept for each female carrying eggs not laid yet)
+// (round fifteen: with "A room for each species", each species of each kind, in the kind's four places: `sim.roomW` 4)
 export function roomDay(sim) {
-  const T = sim.T, n = SPECIES.length; if (!sim.roomNow) sim.roomNow = new Float32Array(n);
+  const T = sim.T, n = SPECIES.length, W = spRoom(T) ? 4 : 1; if (!sim.roomNow || sim.roomW !== W) { sim.roomNow = new Float32Array(n * W); sim.roomW = W; }
   if (!(T.handCrowd > 0) || !sim.usualN) { sim.roomNow.fill(1e9); return; }
-  const carrying = new Int32Array(n); for (const b of sim.animals) if (b.alive && b.sex === 1 && b.gravid > 0) carrying[b.k]++;
-  for (let k = 0; k < n; k++) { const C = crowdOf(sim, k);
-    const r = T.crowdSex > 0 ? Math.max(0, Math.floor(C.most / 2 - C.cF)) + Math.max(0, Math.floor(C.most / 2 - C.cM)) : Math.max(0, Math.floor(C.most - C.cnt));
-    sim.roomNow[k] = Math.max(0, r - carrying[k]); }
+  const carrying = new Int32Array(n * W); for (const b of sim.animals) if (b.alive && b.sex === 1 && b.gravid > 0) carrying[roomIx(sim, b)]++;
+  for (let k = 0; k < n; k++) { const nf = W === 4 ? Math.min(4, (SPECIES[k].forms || [0]).length) : 1;
+    for (let f = 0; f < nf; f++) { const C = crowdOf(sim, k, W === 4 ? f : -1), i = k * W + f;
+      const r = T.crowdSex > 0 ? Math.max(0, Math.floor(C.most / 2 - C.cF)) + Math.max(0, Math.floor(C.most / 2 - C.cM)) : Math.max(0, Math.floor(C.most - C.cnt));
+      sim.roomNow[i] = Math.max(0, r - carrying[i]); } }
 }
 function layNest(sim, a) {
   const T = sim.T, w = sim.world, t = w.type[a.cell];
@@ -2161,7 +2173,8 @@ function layNest(sim, a) {
   // (ROUND THREE, the game's maker: "no mating or egg hatching if the population is at maximum. And more eggs if the population is
   // lower than the desired amount." With "Each sex its own half": each sex counted against half the kind's maximum, young and eggs
   // too, and the eggs laid are of the sex with room, so a kind at its maximum with its males gone still lays males)
-  if (T.handCrowd > 0 && sim.usualN) { const C = crowdOf(sim, a.k), u = sim.usualN[a.k]; crowd = Math.max(0, 1 - T.handCrowd * Math.max(0, C.cnt / u - 1)); room = Math.max(0, Math.floor(C.most - C.cnt));
+  if (T.handCrowd > 0 && sim.usualN) { const f = spRoom(T) ? a.form | 0 : -1, C = crowdOf(sim, a.k, f), u = usualSp(sim, a.k, f);   // (round fifteen: her species' own count, with a room for each species)
+    crowd = Math.max(0, 1 - T.handCrowd * Math.max(0, C.cnt / u - 1)); room = Math.max(0, Math.floor(C.most - C.cnt));
     if (T.crowdSex > 0) { rF = Math.max(0, Math.floor(C.most / 2 - C.cF)); rM = Math.max(0, Math.floor(C.most / 2 - C.cM)); room = rF + rM; crowd = 1; } }
   const c = clutchOf(a.adult, a.g, T); if (SPECIES[a.k].small === true && T.smallBreed > 0) { c.food /= 1 + T.smallBreed; c.n += Math.round(T.smallBreed); }
   // (round twelve, "Small kinds breed faster and cheaper": and more eggs a clutch, one more for each 1 (a body of a few kilograms lays one
@@ -2172,7 +2185,7 @@ function layNest(sim, a) {
   if (n < 1) { a.mate = null; sim.tally[a.k].crowdNoClutch = (sim.tally[a.k].crowdNoClutch || 0) + 1; return; }
   // (round three: each egg's sex chosen as it is laid, to the sex with the more room; a tie a coin toss)
   let sexes = null; if (T.crowdSex > 0 && T.handCrowd > 0 && sim.usualN) { sexes = []; for (let i = 0; i < n; i++) { const f = rF > rM || (rF === rM && sim.rng.next() < 0.5); sexes.push(f ? 1 : 0); if (f) rF--; else rM--; } }
-  if (sim.roomNow) sim.roomNow[a.k] = Math.max(0, sim.roomNow[a.k] - n + 1);   // (her place was kept for her from her mating: see mateWith)
+  if (sim.roomNow) { const i = roomIx(sim, a); sim.roomNow[i] = Math.max(0, sim.roomNow[i] - n + 1); }   // (her place was kept for her from her mating: see mateWith)
   const nest = { sexes, x: a.x, y: a.y, cell: a.cell, bank: a.bank, lin: a.lin, k: a.k, n, each: c.each, momG: a.g, dadG: a.mate ? a.mate.g : a.g, mom: a, mother: a, momId: a.id, dadId: a.mate ? a.mate.id : 0, form: a.form,
     laid: sim.tick, hatchAt: sim.tick + Math.round(T.incubateYears * TPY), lossAt: sim.tick + Math.round(TPY / 20), gen: a.gen + 1, alive: true, atGround };
   tell(sim, a, EV.LAID, n, atGround ? 1 : 0);
