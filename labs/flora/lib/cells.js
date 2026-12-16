@@ -268,6 +268,12 @@ function packPage(names, scale) {
 // and every strip keeps its own size, so every older bark draws exactly as before. The shaders divide by BARK_SLOTS.)
 export const BARK_SLOTS = 16;
 export const BARK = { w: 128 * BARK_SLOTS, h: 1024, strip: 128 };
+// (FLORA BARK 2) A KIND'S OWN FINER STRIP: twice the detail of the shared sheet's (256 x 2048 for the same stretch of
+// bark), in a sheet of its own that is only painted and sent to the graphics card from Normal up (paint.js paintBarkFine).
+// slots: the strips in it; of: which kinds (recipe ids) draw their trunk's bark from which, in place of their shared strip.
+// (the oak's, then the beech's: smooth grey skin with its healed branch scars)
+// warm: how warm a strip's furrows are drawn and how grey its ridge tops (the oak's, as in the photographs)
+export const BARK_FINE = { strip: 256, h: 2048, slots: ['oak', 'beech'], of: { oak: 0, beech: 1 }, warm: [1, 0] };
 export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel', 'smooth', 'gum', 'cap', 'moss', 'flesh'];
 export const BARK_WHAT = {
   oak: 'Oak: long ridges and deep furrows', plates: 'Pine: big flat plates with dark cracks', birch: 'Birch and aspen: pale, with dark marks',
