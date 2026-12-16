@@ -139,6 +139,36 @@ export function driveV(kind, clips, s, ground, STILL) {
   return ground < still ? 0 : Math.max(ground, STILL);
 }
 export function dashOf(clips, s) { const run = clips.Run && clips.Run[1] ? clips.Run[1] * s : 0.5; return run * GOING.dash; }
+// BOUNDING (PETS ANIM 1; the game's maker, 2026-12-15: "if we don't have a "bounding" type running animation for cats and
+// dogs ... then we should work on that. I feel like I see playful dogs bounding all the time"). Each rig has a Bound clip
+// (a bounding gallop: both hind feet push off nearly together, the back opens long, a moment in the air, the front feet land
+// one after the other; its stride and pace from a real animal its size), played at its own speed over the floor
+// (boundOf, times `pace`), so its feet keep to the floor. A cat's dash is a bound wherever its way runs straight. A dog
+// going further than `longWay` m now and then (`dog` of such walks: seldom, its brisk trot stays its usual way) bounds too.
+// Either bounds only along a clear straight stretch: it starts with at least `clear` m (a cat `catClear`) of straight way
+// ahead (no turn sharper than `turn` rad) and of way left, and drops back to its trot (a cat to its old dash at a run) once
+// less than `ease` m of either is left. `fade` s from the trot into the bound and back.
+export const BOUND = { pace: 1.0, dog: 0.15, longWay: 4, clear: 2.5, catClear: 1.4, turn: 0.45, ease: 0.9, fade: 0.25 };
+export function boundOf(clips, s) { return clips && clips.Bound && clips.Bound[1] ? clips.Bound[1] * s * BOUND.pace : 0; }
+// chosen to bound, as a walk starts: a cat's every dash; a dog's long walk (not out of someone's way, not coming to meet
+// the player) by its roll of the dice (0..1)
+export function wantsBound(kind, why, left, roll) { return kind === 'cat' ? why === 'dash' : (left >= BOUND.longWay && why !== 'yield' && why !== 'meet' && roll < BOUND.dog); }
+// bounding now? (straight: m of straight way ahead; left: m of way left; was: bounding a moment ago)
+export function boundsNow(kind, chosen, straight, left, was = false) {
+  if (!chosen) return false;
+  const need = was ? BOUND.ease : kind === 'cat' ? BOUND.catClear : BOUND.clear;
+  return straight >= need && left >= need;
+}
+// how much of the way ahead runs straight (m): from p (x, z) through the points way[i..], until a turn sharper than BOUND.turn
+export function straightAhead(p, way, i) {
+  let d = 0, px = p.x, pz = p.z, hx = null, hz = null;
+  for (let k = i; k < way.length; k++) {
+    const dx = way[k].x - px, dz = way[k].z - pz, L = Math.hypot(dx, dz); if (L < 1e-6) continue;
+    if (hx !== null && Math.acos(Math.max(-1, Math.min(1, (dx * hx + dz * hz) / L))) > BOUND.turn) break;
+    d += L; hx = dx / L; hz = dz / L; px = way[k].x; pz = way[k].z;
+  }
+  return d;
+}
 
 // THE PETS' OWN ROUND OF CLIPS standing about (the Dino Lab driver's moods, plus this one: added to its tables by
 // pets.js, the driver's file unchanged): mostly standing and looking about, a sniff, a scratch, a shake; never eating

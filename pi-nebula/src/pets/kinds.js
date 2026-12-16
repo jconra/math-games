@@ -50,8 +50,11 @@ export const sizeOf = (id, m) => PET[id].shoulder / m.withers;
 // address; the game (src/pets/pets.js) and the Pets Lab both ask through petFile. A model not listed is version 1 (no
 // version in its address). Move a model's number up whenever its file in assets/pets/ changes.
 // 2: PETS 2, the line down the middle of the back painted out of the coat (SM/rigs/pets-2/tools/mend.py)
+// +1: PETS ANIM 1, every pet: its new clips added (Bound; PawsUp, PawsUpHold, PawsDown for the small dogs), all else as it was
 export const MODEL_VERSION = {
-  BlackCat: 2, BrownTabbyCat: 2, BrownWhiteCat: 2, CalicoCat: 2, GreyTabbyCat: 2, RedTabbyCat: 2, SolidGreyCat: 2,
-  SpottedCat: 2, TortoiseshellCat: 2, TuxedoCat: 2, WhiteCat: 2, YellowWhiteCat: 2, Husky: 2,
+  BlackCat: 3, BrownTabbyCat: 3, BrownWhiteCat: 3, CalicoCat: 3, GreyTabbyCat: 3, RedTabbyCat: 3, SolidGreyCat: 3,
+  SpottedCat: 3, TortoiseshellCat: 3, TuxedoCat: 3, WhiteCat: 3, YellowWhiteCat: 3, Husky: 3,
+  Chihuahua: 2, Dachshund: 2, ScottishTerrier: 2, Corgi: 2, FrenchBulldog: 2, Beagle: 2, BostonTerrier: 2, BorderCollie: 2,
+  Labrador: 2, GermanShepherd: 2, Rottweiler: 2,
 };
 export const petFile = (id) => id + '.glb' + (MODEL_VERSION[id] > 1 ? '?v=' + MODEL_VERSION[id] : '');

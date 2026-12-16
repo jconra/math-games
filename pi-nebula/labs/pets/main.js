@@ -10,7 +10,12 @@
 //   dm.css less the gallery) and its camera (orbit.js, copied unchanged: orbit by default, fly beside it).
 //   Walk round (PETS 2): one pet walking a tight circle or a figure of eight, its paws held to the floor as in the game
 //   (src/pets/legs.js), or not, to compare.
-//   ?pet=<id> one pet; ?mode=lineup&who=all|cat|dog; ?clip=<name>; ?route=circle|eight; ?held=0
+//   PETS ANIM 1: the new clips on the clip buttons, for the pets that have them: Bound (all 24); Paws up (the small dogs:
+//     up onto its hind legs, its front paws on the crew member's leg, who then stands facing it; up, a hold, and down, as
+//     the game will play it); and, here only (kept out of the game's files: labs/pets/clips/), the trial gaits with longer,
+//     real steps (WalkLong, TrotLong), with the present walk or trot beside them to compare. Walk round has a straight
+//     way (an oval) too, for the bound.
+//   ?pet=<id> one pet; ?mode=lineup&who=all|cat|dog; ?clip=<name>; ?route=circle|eight|oval; ?held=0; ?beside=1
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -24,6 +29,7 @@ import { MODELS } from '../../src/pets/models.js';
 import { legsOf, plant, bend, BEND } from '../../src/pets/legs.js';
 import { loadCrew, makeCrew } from '../../kit/crew.js';
 import { lookRecipe, CLIPS as CREW_CLIPS } from '../../src/life.js';
+import { TRIAL } from './clips/trial.js?v=1';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -32,7 +38,7 @@ const say = (t) => { statusEl.textContent = t; };
 const cm = (v) => (v < 1 ? Math.round(v * 100) + ' cm' : v.toFixed(2) + ' m');
 const mb = (b) => (b / 1e6).toFixed(2) + ' MB';
 // the 22 clips' plain names (the Dino Models Lab's, for these four-legged ones)
-const CLIPS = ['Idle', 'Walk', 'Run', 'Sniff', 'LookAround', 'Scratch', 'Shake', 'LieDown', 'Sleep', 'Curl', 'Eat', 'Drink', 'RubLeft', 'RubRight', 'Startle', 'Hurt', 'Limp', 'Stalk', 'Threat', 'Roar', 'Attack', 'Death'];
+const CLIPS = ['Idle', 'Walk', 'Run', 'Bound', 'PawsUp', 'PawsUpHold', 'PawsDown', 'WalkLong', 'TrotLong', 'Sniff', 'LookAround', 'Scratch', 'Shake', 'LieDown', 'Sleep', 'Curl', 'Eat', 'Drink', 'RubLeft', 'RubRight', 'Startle', 'Hurt', 'Limp', 'Stalk', 'Threat', 'Roar', 'Attack', 'Death'];
 const CLIP_NAMES = {
   Idle: ['Stand', 'Standing about, breathing'], Walk: ['Walk', 'Walking (in place)'], Run: ['Run', 'A trot (in place)'], Eat: ['Eat', 'Head down, eating'], Drink: ['Drink', 'Head down, lapping'],
   Attack: ['Attack', 'A lunge and a bite'], Roar: ['Bark', 'Head up, mouth wide'], Hurt: ['Hurt', 'A flinch'], LieDown: ['Lie down', 'From standing to lying (played backwards it stands up)'],
@@ -40,7 +46,15 @@ const CLIP_NAMES = {
   RubLeft: ['Rub left side', 'Leaning its left flank on something and rubbing'], RubRight: ['Rub right side', 'Leaning its right flank on something and rubbing'], Curl: ['Curl up', 'Lying curled, head round to its tail'],
   Threat: ['Threat', 'Side-on, growling and stamping'], Startle: ['Startle', 'Jerks back, freezes, steps back in'], Limp: ['Limp', 'Favouring its right hind leg'], Stalk: ['Stalk', 'Crouched, slow, head low and steady'],
   Shake: ['Shake', 'A shake from the head down to the tail'], Scratch: ['Scratch', 'Rubbing its head on the floor'],
+  Bound: ['Bound', 'A bounding run (in place; Walk round to see it go): both hind feet push off together, the back stretches long, a moment in the air, the front feet land one after the other, the back folds'],
+  PawsUp: ['Paws up', 'Up onto its hind legs, its front paws on the crew member\'s leg; it looks up and wags; then down again (as the game will play it)'],
+  PawsUpHold: ['Paws up: the hold', 'Only the part up on its hind legs, over and over'], PawsDown: ['Paws down', 'Only the part coming down off the leg'],
+  WalkLong: ['Walk, long steps (trial)', 'The walk with longer, real steps (the Lab only): with the present walk beside it to compare'],
+  TrotLong: ['Trot, long steps (trial)', 'The trot with longer, real steps (the Lab only): with the present trot beside it to compare'],
 };
+const TRIALS = { WalkLong: 'Walk', TrotLong: 'Run' }, PAWS = ['PawsUp', 'PawsUpHold', 'PawsDown'];
+// (a clip's [seconds, speed]: the game's measures, or for a trial gait the Lab's own)
+const clipOf = (id, n) => MODELS[id].clips[n] || (TRIAL[id] && TRIAL[id][n]);
 const clipName = (n) => CLIP_NAMES[n] || [n, ''];
 
 // ---- the renderer (three r0.158, as the game) ----
@@ -111,7 +125,7 @@ function load(id) {
   if (!cache.has(id)) cache.set(id, loader.loadAsync(new URL('../../assets/pets/' + petFile(id), import.meta.url).href).then((g) => {
     g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m && 'envMapIntensity' in m) { m.envMapIntensity = 0.55; m.roughness = Math.max(m.roughness, 0.85); } } });
     return { id, scene: g.scene, clips: new Map(g.animations.map((a) => [a.name, a])) };
-  }));
+  }).then((M) => (TRIAL[id] ? loader.loadAsync(new URL('clips/' + id + '.glb', import.meta.url).href).then((t) => { for (const a of t.animations) M.clips.set(a.name, a); return M; }, () => M) : M)));
   return cache.get(id);
 }
 // one pet: its copy at the game's size (kinds.js sizeOf: its shoulders at the real height), centred, its own mixer
@@ -135,10 +149,10 @@ class Pet {
 
 // ---- what is shown ----
 const lineup = { who: null, root: new THREE.Group(), items: [], people: [], labels: new Set(), token: 0, box: new THREE.Box3() };
-const shown = { pet: null, person: null, measures: null, labels: new Set(), token: 0 };
+const shown = { pet: null, person: null, measures: null, labels: new Set(), token: 0, beside: null, besideLabels: new Set() };
 const view = { mode: Q.get('mode') === 'lineup' ? 'lineup' : 'one', id: PET[Q.get('pet')] ? Q.get('pet') : 'SolidGreyCat', clip: CLIP_NAMES[Q.get('clip')] ? Q.get('clip') : 'Idle', loop: true, speed: 1, paused: false,
   who: ['all', 'cat', 'dog'].includes(Q.get('who')) ? Q.get('who') : 'all', names: Q.get('names') !== '0', squares: true, person: true, measures: true,
-  route: ['circle', 'eight'].includes(Q.get('route')) ? Q.get('route') : 'none', held: Q.get('held') !== '0' };
+  route: ['circle', 'eight', 'oval'].includes(Q.get('route')) ? Q.get('route') : 'none', held: Q.get('held') !== '0', beside: Q.get('beside') === '1' };
 scene.add(lineup.root);
 
 const modesEl = document.getElementById('modes');
@@ -178,7 +192,7 @@ builders.pet = (body) => {
       dd(facts, 'As drawn', cm(A.body) + ' nose to tail root, ' + cm(A.len) + ' to the tail tip', 'The model drawn at its real shoulder height. ' + (P.len && P.kind === 'cat' && A.body < P.len * 0.9 ? 'A little shorter than a real cat: the model is chunkier, so grown to the real height it comes out shorter.' : ''));
       dd(facts, 'Beside a person', Math.round(A.withers / 1.75 * 100) + '% of a 1.75 m person\'s height at the shoulder');
     }
-    ff.replaceChildren(); dd(ff, 'File size', mb(m.bytes), 'Packed small (meshopt, as the Dino Models Lab packs its models); the picture on its coat kept as made.'); dd(ff, 'Clips', '22, shared by all of them'); dd(ff, 'File', 'assets/pets/' + view.id + '.glb');
+    ff.replaceChildren(); dd(ff, 'File size', mb(m.bytes), 'Packed small (meshopt, as the Dino Models Lab packs its models); the picture on its coat kept as made.'); dd(ff, 'Clips', Object.keys(m.clips).length + ': the 22 all of them share, Bound' + (m.clips.PawsUp ? ', and Paws up (its rise, hold and coming down)' : ''), 'The trial gaits (long steps) are not in the game\'s file: the Lab loads them on their own.'); dd(ff, 'File', 'assets/pets/' + view.id + '.glb');
   };
 };
 let clipChips = [];
@@ -191,20 +205,82 @@ builders.clips = (body) => {
   const [spRow, spSync] = control(['speed', 'Speed', 0.1, 2, 0.05, 'How fast the clip plays: 1 is its own speed.', (v) => v.toFixed(2) + '×'], { get: () => view.speed, set: (k, v) => { view.speed = v; }, changed: () => {} });
   // (walking round: the clips play in place, so a turn cannot be seen; here it walks a circle or a figure of eight, its
   // paws held to the floor as in the game, or not, to see the difference)
-  const walkG = group('Walk round', true, 'The pet walking a tight circle or a figure of eight at its walking pace, as it turns in the game. Its paws are held to the floor while they are down (as in the game); turn that off to see them slide.');
-  const rChips = [['none', 'In place', 'The clip plays where it stands (as before).'], ['circle', 'A circle', 'It walks round a tight circle, about its own length across.'], ['eight', 'A figure of eight', 'It walks a figure of eight: turning one way, then the other.']].map(([k, n, d]) => { const c = chip(n, d, () => { setRoute(k); syncW(); }); c.dataset.r = k; return c; });
+  const walkG = group('Walk round', true, 'The pet going round a tight circle, a figure of eight, or straight and back, at its clip\'s own pace (walk, trot, bound, or the long steps), as it turns in the game. Its paws are held to the floor while they are down (as in the game); turn that off to see them slide.');
+  const rChips = [['none', 'In place', 'The clip plays where it stands (as before).'], ['circle', 'A circle', 'It walks round a tight circle, about its own length across.'], ['eight', 'A figure of eight', 'It walks a figure of eight: turning one way, then the other.'], ['oval', 'Straight and back', 'Along a straight way of 5 m and round a wide turn at each end: for the bound and the long steps.']].map(([k, n, d]) => { const c = chip(n, d, () => { setRoute(k); syncW(); }); c.dataset.r = k; return c; });
   const heldC = chip('Paws held', 'On: a paw that is down stays where it was put down, the leg bending to reach it (as in the game). Off: the clip as it is, so the paws slide in a turn.', () => { view.held = !view.held; syncW(); });
   const syncW = () => { for (const c of rChips) c.classList.toggle('on', c.dataset.r === view.route); heldC.classList.toggle('on', view.held); };
   walkG.append(row(...rChips), row(heldC)); syncW();
   play.append(row(pause, loopC, again), spRow); body.append(list, play, walkG);
   const sync = () => { pause.textContent = view.paused ? 'Play' : 'Pause'; pause.classList.toggle('on', view.paused); loopC.classList.toggle('on', view.loop); spSync(); };
   clipChips = CLIPS.map((n) => { const [p, d] = clipName(n); const c = chip(p, d, () => pickClip(n)); c.dataset.clip = n; lrow.append(c); return c; });
-  refreshers.clips = () => { markClip(); sync(); };
+  // (beside: a trial gait with the present one beside it)
+  const besideC = chip('The present one beside it', 'For the trial gaits: a second copy beside it walking (or trotting) as it does now in the game, to compare the steps.', () => { view.beside = !view.beside; placeBeside(); syncB(); });
+  const syncB = () => { besideC.classList.toggle('on', view.beside); besideC.hidden = !TRIALS[view.clip]; };
+  list.append(row(besideC));
+  refreshers.clips = () => { markClip(); sync(); syncB(); };
 };
-const markClip = () => { for (const c of clipChips) c.classList.toggle('on', c.dataset.clip === view.clip); };
-function replay() { if (view.mode === 'lineup') playLineup(); else if (shown.pet) shown.pet.play(view.clip, { loop: view.loop, fade: 0 }); }
-function pickClip(n) { view.clip = n; if (view.mode === 'lineup') playLineup(); else if (shown.pet) shown.pet.play(n, { loop: view.loop }); markClip(); status(); }
+const has = (n) => view.mode === 'lineup' || !!clipOf(view.id, n);
+const markClip = () => { for (const c of clipChips) { c.classList.toggle('on', c.dataset.clip === view.clip); c.hidden = !has(c.dataset.clip); } };
+function replay() { if (view.mode === 'lineup') playLineup(); else if (shown.pet) { paws.t = 0; shown.pet.play(view.clip, { loop: loops(view.clip), fade: 0 }); } placeBeside(); }
+function pickClip(n) {
+  view.clip = n; paws.t = 0;
+  if (view.route !== 'none' && !(n in GOES)) setRoute('none');
+  if (view.mode === 'lineup') playLineup(); else if (shown.pet) shown.pet.play(n, { loop: loops(n) });
+  placePerson(); placeBeside(); applyView(); markClip(); if (!PAWS.includes(n)) status(); refreshOpen();
+}
+// (Paws up plays once, then the hold over and over, then down: its own sequence, below; the rest as asked)
+const loops = (n) => (n === 'PawsUp' ? false : view.loop);
 function playLineup() { for (const it of lineup.items) if (it.A) it.A.play(view.clip, { at: Math.random(), pace: it.pace, loop: view.loop }); }
+
+// ---- PAWS UP (PETS ANIM 1): the crew member facing the dog, her leg where its front paws come to; the sequence as the
+// game will play it: up (PawsUp, once), the hold over and over (PawsUpHold, `hold` s), down (PawsDown), standing a moment
+// (Idle, `rest` s), and again if Over and over is on ----
+const paws = { t: 0, seg: -1, hold: 3.2, rest: 1.5 };
+const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _r = new THREE.Raycaster();
+function pawsAt(A) {
+  // (where its front paws come to, held up: the hold's first pose; the toe joints and a little on, along the paw)
+  const a = A.mixer.clipAction(A.M.clips.get('PawsUpHold')), was = A.cur; a.reset(); a.play(); if (was && was !== a) was.stop(); A.mixer.update(0); A.o.updateMatrixWorld(true);
+  const out = ['LF', 'RF'].map((k) => { const f = A.o.getObjectByName(k + '_foot'), t = A.o.getObjectByName(k + '_toes'); f.getWorldPosition(_p); t.getWorldPosition(_q); return _q.clone().addScaledVector(_q.clone().sub(_p), 0.6); });
+  a.stop(); if (was) { was.reset(); was.play(); } A.mixer.update(0);
+  return out;
+}
+function placePerson() {
+  const P = shown.person, A = shown.pet; if (!P || !A || view.mode !== 'one') return;
+  if (!PAWS.includes(view.clip) || !A.M.clips.get('PawsUpHold')) { P.root.position.set(-0.15, 0, -0.55 - A.wide / 2); P.root.rotation.y = 0.25; P.update && P.update(0); return; }
+  const [l, r] = pawsAt(A), mid = l.clone().add(r).multiplyScalar(0.5);
+  // (facing the dog, one leg before it: moved in until the leg is at the paws)
+  P.root.rotation.y = -Math.PI / 2; let best = null;
+  for (const dz of [0.09, -0.09, 0.06, -0.06, 0]) {
+    P.root.position.set(mid.x + 0.6, 0, mid.z + dz); P.root.updateMatrixWorld(true);
+    let d = Infinity, n = 0; for (const q of [l, r]) { _r.set(q, new THREE.Vector3(1, 0, 0)); const h = _r.intersectObject(P.root, true)[0]; if (h && h.distance < 0.6) { d = Math.min(d, h.distance); n++; } }
+    if (n && (!best || n > best.n)) best = { dz, d, n };
+    if (n === 2) break;
+  }
+  if (best) P.root.position.set(mid.x + 0.6 - best.d + 0.005, 0, mid.z + best.dz); else P.root.position.set(mid.x + 0.12, 0, mid.z + 0.09);
+  const pu = TRIAL[A.id] && TRIAL[A.id].pawsup;
+  say(PET[A.id].name + ': paws up on the crew member\'s leg at ' + cm(mid.y) + (pu ? ' (the rig put them at ' + cm(pu.paw_h_m) + ')' : '') + ' · ' + clipName(view.clip)[0]);
+}
+function pawsStep(A, k) {
+  if (view.clip !== 'PawsUp' || !A.M.clips.get('PawsUpHold')) return;
+  const up = A.M.clips.get('PawsUp').duration, down = A.M.clips.get('PawsDown').duration, ends = [up, up + paws.hold, up + paws.hold + down, up + paws.hold + down + paws.rest];
+  paws.t += k; if (paws.t >= ends[3]) { if (!view.loop) { paws.t = ends[3]; return; } paws.t = 0; paws.seg = -1; }
+  const seg = ends.findIndex((e) => paws.t < e);
+  if (seg !== paws.seg) { const was = paws.seg; paws.seg = seg; if (was >= 0 || seg > 0) A.play(['PawsUp', 'PawsUpHold', 'PawsDown', 'Idle'][seg], { loop: seg === 1 || seg === 3, fade: seg === 3 ? 0.3 : 0.08 }); }
+}
+// ---- THE TRIAL GAITS: the present walk or trot beside the long-stepped one ----
+function placeBeside() {
+  const A = shown.pet, on = view.mode === 'one' && view.beside && TRIALS[view.clip] && A;
+  if (shown.beside && (!on || shown.beside.id !== A.id)) { shown.beside.dispose(); dropLabels(shown.besideLabels); shown.beside = null; }
+  if (!on) return;
+  if (!shown.beside) { shown.beside = new Pet(A.M); scene.add(shown.beside.pivot); }
+  // (in place: behind it in a row, both seen side-on; walking round: on a way alongside)
+  const B = shown.beside, bx = -(A.len + 0.2); B.pivot.rotation.y = Math.PI / 2; B.pivot.position.set(bx, 0, 0); besideW.u = 0;
+  B.play(TRIALS[view.clip], { loop: true, fade: 0 });
+  dropLabels(shown.besideLabels);
+  const c = clipOf(A.id, view.clip), o = clipOf(A.id, TRIALS[view.clip]), st = (x) => cm(x[0] * x[1] * A.s);
+  shown.besideLabels.add(label('long steps: ' + st(c) + ' a stride', 'measure', new THREE.Vector3(0, A.tall + 0.1, 0), ''));
+  shown.besideLabels.add(label('as now: ' + st(o) + ' a stride', 'measure', new THREE.Vector3(bx, A.tall + 0.1, 0), ''));
+}
 builders.lineup = (body) => {
   const g = group('Who', true, 'Which pets stand in the line-up: a row of cats and a row of dogs, the smallest on the left.'), grow = el('div', 'cw-row'); g.append(grow);
   const chips = [['all', 'All 24'], ['cat', 'The cats'], ['dog', 'The dogs']].map(([id, t]) => { const c = chip(t, t + ', side by side at their real sizes.', () => { view.who = id; setMode('lineup', true); sync(); }); grow.append(c); return [id, c]; });
@@ -224,8 +300,8 @@ function applyView() {
   floor.material = view.squares ? floorSquares : floorPlain;
   const one = view.mode === 'one';
   if (shown.person) shown.person.root.visible = one && view.person; for (const p of lineup.people) p.root.visible = view.person;
-  if (shown.measures) shown.measures.visible = one && view.measures;
-  for (const L of shown.labels) { if (L.e.classList.contains('measure')) L.e.hidden = !view.measures; if (L.e.classList.contains('person')) L.e.hidden = !view.person; }
+  if (shown.measures) shown.measures.visible = one && view.measures && !PAWS.includes(view.clip);   // (paws up: the crew member stands where they were)
+  for (const L of shown.labels) { if (L.e.classList.contains('measure')) L.e.hidden = !view.measures || PAWS.includes(view.clip); if (L.e.classList.contains('person')) L.e.hidden = !view.person; }
   for (const L of lineup.labels) if (L.e.classList.contains('person')) L.e.hidden = !view.person;
 }
 
@@ -252,15 +328,16 @@ const C = makeCamera({ canvas, cam, axes: 'three', fov: () => camera.fov * Math.
   fly: { fast: 4, wheel: () => Math.max(0.02, cam.pos.y * 0.004), pinch: () => 0.02, slide: () => 0.02, look: 0.004, lookY: -1, level: true, floor: true } });
 
 // ---- ONE PET ----
-function clearOne() { if (shown.pet) shown.pet.dispose(); shown.pet = null; if (shown.measures) shown.measures.removeFromParent(); shown.measures = null; dropLabels(shown.labels); }
+function clearOne() { if (shown.beside) { shown.beside.dispose(); shown.beside = null; dropLabels(shown.besideLabels); } if (shown.pet) shown.pet.dispose(); shown.pet = null; if (shown.measures) shown.measures.removeFromParent(); shown.measures = null; dropLabels(shown.labels); }
 async function showOne(id, { frame = true } = {}) {
   view.id = id; const me = ++shown.token; say('Bringing in the ' + PET[id].name.toLowerCase() + ' (' + mb(MODELS[id].bytes) + ')…'); refreshOpen();
   const [M] = await Promise.all([load(id), shown.person ? null : crewMember().then((c) => { shown.person = c; scene.add(c.root); })]);
   if (me !== shown.token || view.mode !== 'one') return;
   clearOne();
   const A = new Pet(M); shown.pet = A; scene.add(A.pivot); A.pivot.rotation.y = Math.PI / 2;
-  if (view.route !== 'none' && view.clip !== 'Walk' && view.clip !== 'Run') view.clip = 'Walk';
-  A.play(view.clip, { loop: view.loop, fade: 0 });
+  if (!clipOf(id, view.clip)) view.clip = 'Idle';
+  if (view.route !== 'none' && !(view.clip in GOES)) view.clip = 'Walk';
+  paws.t = 0; paws.seg = -1; A.play(view.clip, { loop: loops(view.clip), fade: 0 });
   // the crew member beside it, a little behind; the measures along its near side
   const P = shown.person; P.root.position.set(-0.15, 0, -0.55 - A.wide / 2); P.root.rotation.y = 0.25;
   const w = 0.006, g = new THREE.Group(), z = A.wide / 2 + 0.08;
@@ -271,7 +348,7 @@ async function showOne(id, { frame = true } = {}) {
   shown.labels.add(label(cm(A.withers) + ' at the shoulder', 'measure', new THREE.Vector3(xs, A.withers + 0.03, z), 'The top of its shoulders: drawn at the real ' + (PET[id].kind === 'cat' ? 'cat\'s' : 'breed\'s') + ' height.'));
   shown.labels.add(label('crew member, ' + P.tall.toFixed(2) + ' m', 'person', new THREE.Vector3(P.root.position.x, P.tall + 0.12, P.root.position.z), '', 900));
   scene.add(g); shown.measures = g;
-  applyView(); sunOver(0, 0, 2.5); if (frame) frameOne(); status(); refreshOpen();
+  applyView(); sunOver(0, 0, 2.5); if (frame) frameOne(); status(); placePerson(); placeBeside(); refreshOpen();
 }
 function frameOne() {
   // (the pet and the crew member both in the picture: the height of a person, and the pet's length and a little, whatever
@@ -337,7 +414,7 @@ function setMode(m, rebuild = false) {
   for (const [id, c] of modeChips) c.classList.toggle('on', id === m);
   if (m === 'one') { lineup.root.visible = false; for (const L of lineup.labels) L.e.style.visibility = 'hidden'; for (const L of shown.labels) L.e.style.visibility = '';
     if (!shown.pet || shown.pet.id !== view.id) showOne(view.id); else { shown.pet.pivot.visible = true; if (shown.measures) shown.measures.visible = view.measures; frameOne(); } }
-  if (m === 'lineup') { if (shown.pet) shown.pet.pivot.visible = false; if (shown.person) shown.person.root.visible = false; if (shown.measures) shown.measures.visible = false; for (const L of shown.labels) L.e.style.visibility = 'hidden';
+  if (m === 'lineup') { if (shown.beside) shown.beside.pivot.visible = false; for (const L of shown.besideLabels) L.e.style.visibility = 'hidden'; if (shown.pet) shown.pet.pivot.visible = false; if (shown.person) shown.person.root.visible = false; if (shown.measures) shown.measures.visible = false; for (const L of shown.labels) L.e.style.visibility = 'hidden';
     lineup.root.visible = true; for (const L of lineup.labels) L.e.style.visibility = ''; if (rebuild || lineup.who !== view.who) buildLineup(); else frameLineup(); }
   applyView(); status(); refreshOpen();
 }
@@ -357,23 +434,34 @@ function routeAt(kind, u, r) {
   if (w < C) { const a = w / r; return { x: -r + r * Math.cos(a), z: r * Math.sin(a), h: Math.atan2(-Math.sin(a), Math.cos(a)) }; }
   const b = (w - C) / r; return { x: r - r * Math.cos(b), z: r * Math.sin(b), h: Math.atan2(Math.sin(b), Math.cos(b)) };
 }
+// (straight and back: two straights of L m joined by half circles of radius r; u metres round it)
+function ovalAt(u, r, L) {
+  const C = 2 * L + 2 * Math.PI * r, w = ((u % C) + C) % C;
+  if (w < L) return { x: -L / 2 + w, z: 0, h: Math.PI / 2 };
+  if (w < L + Math.PI * r) { const a = (w - L) / r; return { x: L / 2 + r * Math.sin(a), z: -r + r * Math.cos(a), h: Math.PI / 2 + a }; }
+  if (w < 2 * L + Math.PI * r) return { x: L / 2 - (w - L - Math.PI * r), z: -2 * r, h: -Math.PI / 2 };
+  const a = (w - 2 * L - Math.PI * r) / r; return { x: -L / 2 - r * Math.sin(a), z: -r - r * Math.cos(a), h: -Math.PI / 2 + a };
+}
+// (the clips that go somewhere, which Walk round can take round: the walk, the trot, the bound, the long steps)
+const GOES = { Walk: 1, Run: 1, Bound: 1, WalkLong: 1, TrotLong: 1 };
 const walking = { u: 0, h: 0, turn: 0, bend: 0 };
 function setRoute(k) {
   view.route = k; walking.u = 0; walking.turn = 0; walking.bend = 0;
   const A = shown.pet; if (!A) return;
-  if (k !== 'none') { if (view.clip !== 'Walk' && view.clip !== 'Run') pickClip('Walk'); }
-  else { A.pivot.position.set(0, 0, 0); A.pivot.rotation.y = Math.PI / 2; plant(A, 0, 0, false); }
+  if (k !== 'none') { if (!(view.clip in GOES)) pickClip('Walk'); }
+  else { A.pivot.position.set(0, 0, 0); A.pivot.rotation.y = Math.PI / 2; plant(A, 0, 0, false); if (shown.beside) placeBeside(); }
 }
-// (each frame: along its way at the clip's own pace over the ground (times the speed asked for), turned to face along it)
-function walkRound(A, dt) {
-  const m = MODELS[A.id].clips[view.clip], v = m && m[1] ? m[1] * A.s : 0.3, r = Math.max(0.35, A.body * 0.8);
-  walking.u += v * dt; const p = routeAt(view.route, walking.u, r);
+// (each frame: along its way at the clip's own pace over the ground (times the speed asked for), turned to face along it;
+// the present gait beside it at its own pace, on a way alongside)
+function walkRound(A, dt, clip = view.clip, W = walking, off = 0) {
+  const m = clipOf(A.id, clip), v = m && m[1] ? m[1] * A.s : 0.3, r = Math.max(0.35, A.body * 0.8);
+  W.u += v * dt; const p = view.route === 'oval' ? ovalAt(W.u, Math.max(0.6, A.body * 1.2) + off, 5) : routeAt(view.route, W.u, r); p.z += off;
   const dh = Math.atan2(Math.sin(p.h - A.pivot.rotation.y), Math.cos(p.h - A.pivot.rotation.y));
-  walking.turn += (dh / Math.max(dt, 1e-4) - walking.turn) * Math.min(1, dt * 8);
+  W.turn += (dh / Math.max(dt, 1e-4) - W.turn) * Math.min(1, dt * 8);
   A.pivot.position.set(p.x, 0, p.z); A.pivot.rotation.y = p.h;
   if (!view.held) return;
-  walking.bend += (Math.max(-BEND.most, Math.min(BEND.most, walking.turn * BEND.k)) - walking.bend) * Math.min(1, dt * 6);
-  bend(A, walking.bend); plant(A, 0, dt, true, A.pivot.rotation.y, walking.turn);
+  W.bend += (Math.max(-BEND.most, Math.min(BEND.most, W.turn * BEND.k)) - W.bend) * Math.min(1, dt * 6);
+  bend(A, W.bend); plant(A, 0, dt, true, A.pivot.rotation.y, W.turn);
 }
 
 // ---- the frame ----
@@ -381,14 +469,19 @@ const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, clock.getDelta()), k = view.paused ? 0 : dt * view.speed;
-  if (shown.pet && view.mode === 'one') { shown.pet.mixer.update(k); if (view.route !== 'none' && k > 0) walkRound(shown.pet, k); }
+  if (shown.pet && view.mode === 'one') { pawsStep(shown.pet, k); shown.pet.mixer.update(k); if (view.route !== 'none' && k > 0) walkRound(shown.pet, k); besideStep(k); }
   if (view.mode === 'lineup') for (const it of lineup.items) if (it.A) it.A.mixer.update(k);
   C.update(dt); placeCamera(); applyShift(dt); renderer.render(scene, camera); placeLabels();
   const t = performance.now(); if (t - lastShift > 200) { lastShift = t; measureShift(); }
 }
 let lastShift = 0;
+const besideW = { u: 0, h: 0, turn: 0, bend: 0 };
+function besideStep(k) {
+  const B = shown.beside; if (!B) return; B.mixer.update(k);
+  if (view.route !== 'none' && k > 0) { const A = shown.pet; walkRound(B, k, TRIALS[view.clip], besideW, A.wide + 0.35); }
+}
 // (for the rigs: the page's state, the clock stepped by hand, the camera put somewhere)
-window.PL = { view, shown, lineup, setMode, showOne, pickClip, frameLineup, frameOne, setRoute, look: (from, at) => C.lookFrom(from, at), step(dt) { if (shown.pet) { shown.pet.mixer.update(dt); if (view.route !== 'none') walkRound(shown.pet, dt); } for (const it of lineup.items) if (it.A) it.A.mixer.update(dt); },
+window.PL = { view, shown, lineup, paws, setMode, showOne, pickClip, frameLineup, frameOne, setRoute, placeBeside, look: (from, at) => C.lookFrom(from, at), step(dt) { if (shown.pet) { pawsStep(shown.pet, dt); shown.pet.mixer.update(dt); if (view.route !== 'none') walkRound(shown.pet, dt); besideStep(dt); } for (const it of lineup.items) if (it.A) it.A.mixer.update(dt); },
   loaded: () => (view.mode === 'one' ? !!shown.pet : lineup.items.length > 0 && lineup.items.every((i) => i.A) && lineup.people.length > 0) };
 hoverTips();
 setMode(view.mode);
