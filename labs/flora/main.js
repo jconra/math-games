@@ -14,10 +14,10 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?pool=8 (a water plant's pool that wide, for a patch of them)  ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora, FAR } from './lib/flora.js?v=50';
+import { Flora, FAR } from './lib/flora.js?v=51';
 import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=49';
 import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=47';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=47';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=48';
 import { coverage } from './lib/mips.js?v=46';
 import { makeMenus } from './windows.js?v=12';
 import { makeCamera } from './orbit.js?v=1';
@@ -52,9 +52,12 @@ const S = {
   on: Q.get('on') || '',          // (FLORA VINES: what a vine grows on, ?on=wall|planks|post|tree|wires|fence|strings|pergola|hang|heap; none: its first)
   night: Q.get('night') === '1' ? 1 : 0, glow: Q.get('glow') != null ? +Q.get('glow') : 1,
   crownNormals: 1, innerDark: 1, lightThrough: 1, tintPerCopy: 1, selfShade: 1, edgeFade: 1, turnCards: Q.get('turncards') === '0' ? 0 : 1, groundShadow: Q.get('key') === '1' ? 0 : 1,
-  barkDepth: Q.get('barkdepth') === '0' ? 0 : 1,          // (FLORA BARK: off, the bark as it was before; on, with its depth at the level the Quality pick asks; ?barklevel=1|2|3 a level whatever the quality)
+  barkDepth: Q.get('barkdepth') === '0' ? 0 : 1,
+  // (FLORA BARK 2: moss and lichen on the bark, and the oak's own finer strip; ?moss=0 off, ?damp=0..3, ?mossamt=, ?lichen=, ?barkfine=0)
+  mossOn: Q.get('moss') === '0' ? 0 : 1, damp: Q.get('damp') != null ? +Q.get('damp') : 1, mossAmt: Q.get('mossamt') != null ? +Q.get('mossamt') : 1, lichenAmt: Q.get('lichen') != null ? +Q.get('lichen') : 1, barkFine: Q.get('barkfine') === '0' ? 0 : 1,          // (FLORA BARK: off, the bark as it was before; on, with its depth at the level the Quality pick asks; ?barklevel=1|2|3 a level whatever the quality)
 };
 const BARK_AT = { map: 1, potato: 1, normal: 2, gaming: 3 }, barkLevel = () => (!S.barkDepth ? 0 : +Q.get('barklevel') || BARK_AT[S.quality] || 2);
+const mossNow = () => ({ damp: S.damp, moss: S.mossAmt, lichen: S.lichenAmt, mossOn: !!S.mossOn });
 for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'selfShade', 'edgeFade', 'groundShadow']) if (Q.get(k) != null) S[k] = +Q.get(k);
 
 // ---- three.js: the renderer, the sky, the ground ----
@@ -96,7 +99,7 @@ paddy.position.y = 0.006; paddy.renderOrder = -4; paddy.visible = false; scene.a
 let flora = null, plant = null, info = null;
 function makeFlora() {
   if (flora) { if (plant) { scene.remove(plant); flora.dispose(plant); plant = null; } flora.atlas.dispose(); if (flora.atlas2) flora.atlas2.dispose(); flora.bark.dispose(); flora.material.dispose(); }
-  flora = new Flora({ style: S.style, scale: phone ? 0.5 : 1, coverage: true, renderer, barkDepth: barkLevel() });
+  flora = new Flora({ style: S.style, scale: phone ? 0.5 : 1, coverage: true, renderer, barkDepth: barkLevel(), ...mossNow(), barkFine: !!S.barkFine });
   applyLight();
 }
 function applyLight() {
@@ -115,7 +118,8 @@ function applyLight() {
   flora.setSky(S.night ? new THREE.Color(0.025, 0.035, 0.06) : new THREE.Color(0.36, 0.43, 0.55), S.night ? new THREE.Color(0.01, 0.01, 0.012) : new THREE.Color(0.2, 0.18, 0.13), paintedNow ? flora.groundColour(U.cA.value, U.cB.value) : new THREE.Color(GROUND).multiplyScalar(S.night ? 0.08 : 1));
   for (const k of ['crownNormals', 'innerDark', 'lightThrough', 'tintPerCopy', 'selfShade', 'edgeFade', 'turnCards', 'groundShadow']) flora.lessons[k] = S[k];
   flora.lessons.tintPerCopy = S.tintPerCopy * S.vary;          // (the copies in a meadow or forest differ by the same amount)
-  flora.setBarkDepth(barkLevel());
+  flora.setBarkDepth(barkLevel()); flora.setBarkFine(!!S.barkFine);
+  { const m = mossNow(); flora.setMoss({ damp: m.damp, moss: m.moss, lichen: m.lichen, on: m.mossOn }); }
   flora.setWind(Math.cos(S.windTo * Math.PI / 180), Math.sin(S.windTo * Math.PI / 180), S.wind, S.gusts);
 }
 // ---- the flower socket: the showing plant with the Flowers window's flower in it ----
@@ -330,6 +334,11 @@ const WIN = {
     ['turnCards', 'Turn edge cards to face you', 'toggle', null, null, 'On: a leaf card at the rim of a crown, which you would see edge-on as a dark streak, swings about its middle to face you, so the outline is made of leaves. Off: the streaks.'],
     ['edgeFade', 'Fade cards seen edge-on', 'toggle', null, null, 'On: a leaf card turned edge-on to you fades away instead of showing as a thin line (what gives flat cards away). Off: you see the lines.'],
     ['barkDepth', 'Bark depth', 'toggle', null, null, 'On: the bark has depth. Its furrows and cracks are darker where little light gets in, and the light falls across its ridges, plates and strings as on real bark (painted from the shapes of the real trees). How much depends on the Quality above: Potato and Map shade the furrows only; Normal also lights the ridges; Gaming also lets the furrows shade themselves close up. A twig stays smooth. Off: the bark as it was before, flat paint on a tube, to compare.'],
+    ['mossOn', 'Moss and lichen', 'toggle', null, null, 'On: moss and lichen grow on the bark, worked out by the shader where they grow on real trees. Moss gathers low on the trunk and the roots, on the upper side of leaning trunks and limbs and on the shady side, first down in the furrows and then over the ridges, in soft green cushions; lichen in pale grey-green, grey and a little orange crusty patches with a raised edge, on the open, lit bark. How much depends on the kind of plant (a live oak or a tree fern much, a birch a little, a desert plant none) and on the sliders below. Off: clean bark, exactly as before.'],
+    ['damp', 'Damp', 0, 3, 0.05, 'How damp the whole wood is, the one number a game gives for a forest. 0: dry, no moss at all; 1: each kind as mossy as it usually is; 2: a damp wood; 3: a rainforest, moss up the shady side of every trunk and along the tops of the limbs. A kind that never has moss (a cactus) gets none however damp.', (v) => (+v).toFixed(2)],
+    ['mossAmt', 'Moss', 0, 2, 0.05, 'More or less moss on every plant at once (1: as the damp and the kind of plant say; 0: none; 2: twice).', (v) => '×' + (+v).toFixed(2)],
+    ['lichenAmt', 'Lichen', 0, 2, 0.05, 'More or less lichen on every plant at once (1: as the kind of plant says, more on old trees; 0: none; 2: twice).', (v) => '×' + (+v).toFixed(2)],
+    ['barkFine', 'The oak\'s own bark', 'toggle', null, null, 'On (at Normal and Gaming): the oak draws its trunk from a strip of its own at twice the detail, with shorter blockier plates, a finer layer of cracks inside them and healed branch scars. Off, and always at Potato: the bark strip the oak shares with the cottonwood and the willow, as before.'],
     ['sunHeight', 'Sun height', 4, 88, 0.5, 'How high the sun stands. Low: long shadows, warm light.', deg],
     ['sunTurn', 'Sun direction', 0, 360, 1, 'Where the sun stands round the compass. Put it behind the plant to see the light come through the leaves.', deg],
     ['grid', 'Metre squares', 'toggle', null, null, 'Faint lines on the ground a metre apart, to judge a plant\'s size.'],
@@ -403,6 +412,7 @@ function moveVisitor(t, dt) {
   canvas.addEventListener('pointermove', (e) => { if (vis.drag !== e.pointerId) return; const p = at(e).ray.intersectPlane(plane, new THREE.Vector3()); if (p) { vis.x = p.x; vis.z = p.z; } e.stopImmediatePropagation(); }, { capture: true });
   const up = (e) => { if (vis.drag !== e.pointerId) return; vis.drag = null; e.stopImmediatePropagation(); }; canvas.addEventListener('pointerup', up, { capture: true }); canvas.addEventListener('pointercancel', up, { capture: true }); }
 const tipBox = document.getElementById('tip');
+let mossTimer = 0;
 let tipTimer = 0;
 // a control's plain description: on hover (its title) and, for a phone, on a tap of its name
 function showTip(text) { tipBox.textContent = text; tipBox.hidden = false; clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 9000); }
@@ -473,6 +483,7 @@ function changed(k) {
   if (k === 'flowerSeed') { S.flower = 'other'; refresh('flowers'); }          // ("Another world": the showing plant takes a flower made at random)
   if (['dust', 'copyDust', 'dustSpread', 'flower2Share', 'flower2', 'leafShare', 'leafTint', 'leafAmount'].includes(k)) { growNow(); return; }
   if (k === 'night' || k === 'glow') { applyLight(); return; }
+  if (['mossOn', 'damp', 'mossAmt', 'lichenAmt', 'barkFine'].includes(k)) { clearTimeout(mossTimer); mossTimer = setTimeout(() => { flora.setBarkFine(!!S.barkFine); const m = mossNow(); flora.setMoss({ damp: m.damp, moss: m.moss, lichen: m.lichen, on: m.mossOn }); }, k === 'mossOn' || k === 'barkFine' ? 0 : 120); return; }          // (FLORA BARK 2: far pictures drawn again once the slider rests)
   if (k === 'visitor' || k === 'visitNear') return;          // (taken up next frame)
   if (k === 'quality') flora.setBarkDepth(barkLevel());
   if (['plant', 'growth', 'seed', 'quality', 'budget', 'season', 'harvest', 'flower', 'flowerShare', 'bloom', 'flowerHue', 'flowerSeed', 'vary'].includes(k)) { if (k === 'vary') applyLight(); growNow(); if (built.growNote) built.growNote.textContent = growText(); syncTop(); }

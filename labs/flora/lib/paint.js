@@ -8,7 +8,7 @@
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height, stats }   (bark: red light, green mark, blue height, alpha how open; FLORA BARK)
 import { mulberry32 } from './rng.js?v=46';
-import { CELL_NAMES, BARK, BARKS, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=47';
+import { CELL_NAMES, BARK, BARKS, BARK_FINE, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=48';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -3337,4 +3337,144 @@ export function paintBark(style = 'real', { before = false } = {}) {
   }
   const stats = bakeDepth(rgba, heights, { before });
   return { rgba, width: W, height: H, stats };
+}
+
+// ---- FLORA BARK 2: A KIND'S OWN FINER STRIP (cells.js BARK_FINE) ----
+// Each is painted for the same stretch of bark as the shared strip it stands in for, at twice the detail (256 x 2048
+// where the shared sheet has 128 x 1024), with the same four numbers a pixel (light, colour mix, height, how open) and
+// the same calibration, so a far tree's picture, made from it, is the same colour as the near tree.
+// THE OAK'S (Quercus robur, set against the game's maker's TreeGen picture, reference/flora/bark/treegen_oak_his.jpg, and the oak
+// photographs in reference/flora/bark/oak): ridges about 6 cm wide warped along the grain as round one's, but SHORTER
+// AND BLOCKIER (cells a third as tall), cut ACROSS every 10 to 15 cm here and not there, each block crazed by a SECOND,
+// FINER LAYER OF CRACKS into scales a couple of centimetres across, stringy fibres along the grain on the faces, and two
+// HEALED BRANCH SCARS a strip: a sunken core with growth rings, a smooth raised rim (the callus roll), the fibres and
+// furrows bending round it. (Ideas after TreeGen's bark painter, MIT, rigs/treegen-trial/ptt/src/bark.js: the second
+// cell layer that splits a plate into scales, the branch-scar sockets with raised rims, sunken cores and rings and the
+// fibres bending round them; our own code.)
+function oakFine() {
+  const Cl = loopCells(201, 11, 9, 8 * 11 / 9, 0.85), Fc = loopCells(205, 36, 70, 8 * 36 / 70, 0.95), brk = loopNoise(239, 30, 12), brkOn = loopNoise(241, 14, 30), tone = loopNoise(243, 3, 9);
+  const drift = loopNoise(207, 3, 10), grain = loopNoise(209, 9, 36), chip = loopNoise(211, 31, 120), deepN = loopNoise(213, 6, 22), wid = loopNoise(215, 7, 26), face = loopNoise(217, 18, 70);
+  const thread = loopNoise(219, 110, 30), splitN = loopNoise(235, 46, 9), bumpN = loopNoise(237, 40, 130), grit = loopNoise(221, 90, 300), mot = loopNoise(223, 5, 16), crackM = loopNoise(225, 10, 40), rough = loopNoise(227, 60, 200), flakeN = loopNoise(229, 24, 80), ringN = loopNoise(233, 40, 40);
+  // two healed scars a strip, at their own heights (metres: the strip is 0.75 round and 6 tall): lens-shaped, taller than wide
+  const R = mulberry32(231), scars = [];
+  for (let i = 0; i < 2; i++) scars.push({ x: 0.15 + 0.7 * R(), y: (i + 0.2 + 0.6 * R()) / 2, r: 0.05 + 0.03 * R(), s: 1.8 + 0.8 * R() });
+  const wrap = (d) => d - Math.round(d);
+  return (u, v) => {
+    // the scar nearest: its own coordinates (in its radii), and the push that bends the fibres and furrows round it
+    let sd = 9, sX = 0, sY = 0, wx = 0, wy = 0;
+    for (const S of scars) {
+      const dx = wrap(u - S.x) * 0.75, dy = wrap(v - S.y) * 6, X = dx / S.r, Y = dy / (S.r * S.s), d = Math.hypot(X, Y);
+      if (d < sd) { sd = d; sX = X; sY = Y; }
+      if (d < 2.4) { const b = 1 - smooth(0.6, 2.4, d); wx += dx / 0.75 * b * 0.6; wy += dy / 6 * b * 0.1; }
+    }
+    const dr = drift(u * 3, v * 10) - 0.5, gr = grain(u * 9, v * 36) - 0.5, ch = chip(u * 31, v * 120) - 0.5, ro = rough(u * 60, v * 200) - 0.5;
+    const x = u + 0.07 * dr + 0.025 * gr + 0.014 * ch + 0.004 * ro - wx, y = v + 0.006 * gr - wy;
+    const c = Cl(x, y), edge = c.edge, id = c.id;
+    const w = wid(x * 7, y * 26) - 0.5, f = face(x * 18, y * 70) - 0.5, mo = mot(u * 5, v * 16) - 0.5;
+    const deep = 0.55 + 0.45 * smooth(-0.32, 0.12, deepN(x * 6, y * 22) - 0.5);          // (some furrows shallower: plates meet and part)
+    // the furrow: long, up the trunk (the cells are tall), its width wandering a lot, its edges ragged (the plates' broken edges)
+    const groove = (1 - smooth(0.05 + 0.14 * w, 0.42 + 0.3 * w + 0.12 * f, edge + 0.14 * ch + 0.06 * ro)) * deep;
+    // and each plate broken ACROSS every 8 to 18 cm at its own heights (so the breaks of two plates side by side never
+    // line up): the bark in short blocks, as an old oak's is
+    const per = (0.08 + 0.1 * id) / 6, yy = (y + id * 0.37 + 0.006 * (brk(x * 30, y * 12) - 0.5) + 0.004 * ch) / per, fy = yy - Math.floor(yy), dy = Math.min(fy, 1 - fy) * per * 6;
+    const across = (1 - smooth(0.002, 0.009 + 0.006 * w, dy)) * smooth(-0.15, 0.2, brkOn(x * 14, Math.floor(yy) * 0.37 + y * 3) - 0.5 + 0.25 * (id - 0.5)) * deep;
+    let back = (1 - groove) * (1 - 0.75 * across);
+    // the second, finer layer of cracks: in patches, each plate crazed into scales a few centimetres across, each scale a
+    // little proud of or sunk below the next (flaking)
+    const fc = Fc(x + 0.006 * ch, y), crackF = (1 - smooth(0.02, 0.2, fc.edge + 0.06 * ro + 0.05 * ch)) * smooth(0.0, 0.25, crackM(x * 10, y * 40) - 0.5 + 0.3 * f) * smooth(0.35, 0.75, back), flake = (fc.id - 0.5) * smooth(0.0, 0.3, fc.edge);
+    const thr = thread(x * 110, y * 30) - 0.5, gt = grit(u * 90, v * 300) - 0.5, fl = flakeN(x * 24, y * 80) - 0.5, bm = bumpN(x * 40, y * 130) - 0.5;
+    // long thin splits up the plates along the grain (TreeGen's oak is full of them), in places
+    const split = (1 - smooth(0.0, 0.07, Math.abs(splitN(x * 46 + 0.3 * ch, y * 9) - 0.5))) * smooth(-0.05, 0.25, crackM(x * 10 + 5.3, y * 40) - 0.5 + 0.3 * fl) * smooth(0.4, 0.8, back);
+    let h = 0.05 + 0.66 * Math.pow(back, 0.7) + back * (0.09 * f + 0.08 * flake + 0.07 * fl + 0.08 * bm - 0.2 * crackF - 0.2 * split + 0.05 * ro) + 0.05 * thr * back + 0.02 * gt;
+    const tn = tone(x * 3, y * 9) - 0.5;          // (slow patches of a greyer and a browner bark, as in the photographs)
+    let lum = 0.31 + 0.4 * Math.pow(back, 0.8) + back * (0.1 * f + 0.1 * flake + 0.07 * fl + 0.06 * bm - 0.16 * crackF - 0.16 * split + 0.08 * thr + 0.05 * ro + 0.1 * (id - 0.5)) + 0.04 * gt + 0.1 * mo + 0.08 * tn;
+    let g = (0.25 + 0.75 * smooth(0.2, 0.8, back)) * (0.9 + 0.3 * f + 0.8 * mo + 0.3 * flake + 0.5 * tn) - 0.2 * crackF - 0.15 * split;
+    lum += 0.06 * smooth(0.6, 1, back) * smooth(-0.1, 0.3, f);          // (the worn faces of the plates a little paler)
+    if (sd < 1.35) {          // the healed scar: a split down its middle, two rolled lips of new bark either side of it, wrinkled
+      const ax = Math.abs(sX), lens = 1 - smooth(0.85, 1.35, sd), slit = (1 - smooth(0.05, 0.16, ax)) * (1 - smooth(0.6, 0.95, Math.abs(sY)));
+      const lip = Math.pow(Math.max(0, Math.sin(Math.min(1, ax / 0.9) * Math.PI)), 0.7) * (1 - smooth(0.7, 1.0, Math.abs(sY))), wr = Math.sin(Math.atan2(sY, sX) * 22 + 4 * (ringN(u * 40, v * 40) - 0.5)) * 0.5 + 0.5;
+      const sh = 0.5 + 0.32 * lip + 0.05 * wr * lip - 0.42 * slit, sl = 0.56 + 0.1 * lip + 0.07 * wr - 0.28 * slit + 0.05 * thr;
+      h = h * (1 - lens) + lens * sh; lum = lum * (1 - lens) + lens * sl; g = g * (1 - lens) + lens * (0.78 + 0.1 * lip - 0.5 * slit);
+    }
+    return [lum, clamp01(g), clamp01(h)];
+  };
+}
+// THE BEECH'S (Fagus sylvatica): smooth, thin, silver-grey skin, faintly mottled in slow patches, with fine creases across
+// it here and there and short pale-dark breathing pores (lenticels) lying across the trunk; and its HEALED BRANCH SCARS,
+// the beech's own mark: where a branch was shed a round knob with a sunken centre, the skin round it wrinkled, and above
+// it a dark fold running out and down on both sides like a drooping moustache (the bark pushed up and creased by the
+// collar of the lost branch). (After TreeGen's branch-scar sockets, MIT, rigs/treegen-trial/ptt/src/bark.js: an idea
+// only, our own code.)
+function beechFine() {
+  const n1 = loopNoise(301, 4, 16), n2 = loopNoise(303, 8, 8), n4 = loopNoise(305, 16, 4), n5 = loopNoise(307, 8, 32), n3 = loopNoise(309, 32, 128), skin = loopNoise(311, 90, 500);
+  const fold = loopNoise(313, 24, 60), lent = loopNoise(315, 60, 520), lentOn = loopNoise(317, 20, 140), ringN = loopNoise(319, 40, 40), craze = loopCells(323, 46, 280, 8 * 46 / 280, 0.9), crazeOn = loopNoise(325, 6, 30), pits = loopCells(327, 9, 50, 8 * 9 / 50, 0.9);
+  const R = mulberry32(321), scars = [];
+  for (let i = 0; i < 3; i++) scars.push({ x: 0.12 + 0.76 * R(), y: (i + 0.15 + 0.7 * R()) / 3, r: 0.018 + 0.022 * R(), w: 0.09 + 0.08 * R(), drop: 0.035 + 0.04 * R() });
+  const wrap = (d) => d - Math.round(d);
+  return (u, v) => {
+    // (the creases across: gentle, nearly level wrinkles a few centimetres long, not the shared strip's zigzag)
+    const q = v * 46 + (n1(u * 4, v * 16) - 0.5) * 0.8 + (n4(u * 16, v * 4) - 0.5) * 0.6 + (fold(u * 24, v * 60) - 0.5) * 0.5, f = q - Math.floor(q), line = smooth(0.05, 0, f) + smooth(0.95, 1, f), k = smooth(0.58, 0.75, n5(u * 8, v * 32)) * smooth(0.4, 0.7, lentOn(u * 20 + 7.1, v * 140));
+    const sk = skin(u * 90, v * 500) - 0.5, mott = n1(u * 4, v * 16) - 0.5, grit = n3(u * 32, v * 128) - 0.5;
+    let lum = 0.56 + mott * 0.14 + grit * 0.05 + sk * 0.035 - 0.15 * line * k + 0.04 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k;
+    let g = smooth(0.3, 0.75, n2(u * 8, v * 8));
+    let h = 0.55 + mott * 0.12 + grit * 0.04 + sk * 0.05 - 0.22 * line * k + 0.05 * smooth(0, 0.2, f) * smooth(0.45, 0.2, f) * k;
+    // lenticels: short marks lying across the trunk, a few millimetres tall and one to two centimetres long, in loose rows
+    const le = lent(u * 60, v * 520), dash = smooth(0.8, 0.9, le) * smooth(0.45, 0.7, lentOn(u * 20, v * 140));
+    lum -= 0.07 * dash; h -= 0.05 * dash; lum += 0.025 * smooth(0.7, 0.8, le) * (1 - dash) * smooth(0.45, 0.7, lentOn(u * 20, v * 140));
+    // the skin finely crazed into little plates a centimetre or two across, more in places (the photographs' "elephant skin")
+    const cz = craze(u + 0.004 * (fold(u * 24, v * 60) - 0.5), v), czK = 0.15 + 0.85 * smooth(0.45, 0.75, crazeOn(u * 6, v * 30)), czL = (1 - smooth(0.03, 0.16, cz.edge)) * czK;
+    lum -= 0.025 * czL - 0.012 * (cz.id - 0.5) * czK; h -= 0.04 * czL - 0.012 * (cz.id - 0.5) * czK;
+    // small dark pits (old buds), one here and there
+    const pt = pits(u, v), pit = (1 - smooth(0.05, 0.12, pt.f1)) * smooth(0.88, 0.92, pt.id);
+    lum -= 0.3 * pit; h -= 0.25 * pit; g = Math.max(g, pit * 0.8);
+    for (const S of scars) {
+      const X = wrap(u - S.x) * 0.75, Y = wrap(v - S.y) * 6, ax = Math.abs(X);          // (metres from the scar, up the trunk +)
+      if (ax > S.w * 1.25 || Math.abs(Y) > S.drop * 2.5 + 0.12) continue;
+      // the knob: a raised ring with a darker sunken centre, the skin round it wrinkled in rings
+      const d = Math.hypot(X, Y * 0.85) / S.r, ring = Math.exp(-Math.pow((d - 0.95) / 0.3, 2)), core = 1 - smooth(0.35, 0.75, d), halo = (1 - smooth(1.1, 4.5, d)) * (0.5 + 0.5 * Math.sin(d * 7 + 3 * (ringN(u * 40, v * 40) - 0.5))) * (0.4 + 0.6 * smooth(0.2, 0.8, Math.abs(Y) / (Math.hypot(X, Y) + 1e-6)));          // (the wrinkles in rings round it, plainest above and below)
+      h += 0.3 * ring - 0.22 * core + 0.07 * halo; lum += 0.05 * ring - 0.2 * core - 0.05 * halo + 0.03 * (1 - smooth(1.1, 4.5, d)) * (1 - halo);
+      // the moustache: from above the knob a dark fold falling away to both sides, thinning out
+      const t = ax / S.w, yc = S.r * 0.9 + 0.012 - S.drop * t * t * (1 + 0.25 * (fold(u * 24, v * 60) - 0.5)), dd = Math.abs(Y - yc), thick = (0.0065 + 0.004 * (1 - t)) * (1 - 0.6 * t);
+      const on = smooth(S.r * 0.4, S.r * 1.3, ax) * (1 - smooth(0.7, 1.15, t)), crease = (1 - smooth(thick * 0.35, thick, dd)) * on, lip = Math.exp(-Math.pow((Y - yc - thick * 1.4) / (thick * 1.2), 2)) * on;
+      h += -0.3 * crease + 0.12 * lip; lum += -0.3 * crease + 0.04 * lip;
+    }
+    return [lum, clamp01(g), clamp01(h)];
+  };
+}
+const FINE_PAINTERS = { oak: oakFine, beech: beechFine };
+// (each fine strip's light and colour mix moved to the shared strip's own averages, measured: FINE_CAL)
+const FINE_CAL = { oak: [-0.041, 1.006], beech: [0.0106, 0.958] };
+// the cavity of a fine strip, as bakeDepth's at twice the pixels (so the same distances on the bark)
+function fineDepth(rgba, heights, W, H, x0, SW, gain) {
+  const P = Math.round(SW * BARK_USE), cav = new Float32Array(SW * H), steps = [[2, 0.35, 5], [6, 0.35, 4], [14, 0.3, 3], [26, 0.25, 2]];
+  const hx = (x, y) => { if (x < 0) x += P; else if (x >= SW) x -= P; return heights[((y + H) % H) * W + x0 + x]; };
+  let sum = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) {
+    const hh = heights[y * W + x0 + x]; let c = 0;
+    for (const [d, w, g] of steps) { const near = (hx(x - d, y) + hx(x + d, y) + hx(x, y - d) + hx(x, y + d)) * 0.25; c += w * clamp01((near - hh) * g); }
+    cav[y * SW + x] = c; sum += c;
+  }
+  let shift = sum / (SW * H);
+  for (let pass = 0; pass < 6; pass++) { let t = 0; for (let j = 0; j < SW * H; j++) t += clamp01(0.5 - (cav[j] - shift) * gain); shift += (0.5 - t / (SW * H)) / gain; }
+  let os = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) { const i = y * W + x0 + x, o = i * 4, a = clamp01(0.5 - (cav[y * SW + x] - shift) * gain); rgba[o + 2] = c8(heights[i]); rgba[o + 3] = c8(a); os += a; }
+  return os / (SW * H);
+}
+// the fine strips' sheet (no canvas: plain numbers) -> { rgba, width, height, slots, stats }; only: paint just those slots
+// (the rest left as they are in 'into', a sheet painted before, or empty), so a kind's strip is only painted once it is shown
+export function paintBarkFine(style = 'real', { names = BARK_FINE.slots, only = null, into = null } = {}) {
+  const SW = BARK_FINE.strip, H = BARK_FINE.h, W = SW * names.length, rgba = into || new Uint8Array(W * H * 4), heights = new Float32Array(W * H), low = style === 'low', stats = [];
+  names.forEach((name, si) => {
+    if (only && !only.includes(si)) return;
+    const f = FINE_PAINTERS[name](), [dl, km] = FINE_CAL[name] || [0, 1]; let ls = 0, gs = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) {
+      let u = ((x + 0.5) / SW - BARK_IN) / BARK_USE; u -= Math.floor(u);
+      let [lum, gr, h] = f(u, (y + 0.5) / H); lum += dl; gr = Math.min(1, gr * km);
+      const i = y * W + si * SW + x, o = i * 4;
+      rgba[o] = c8(low ? 0.25 + Math.round(lum * 4) / 4 * 0.75 : lum); rgba[o + 1] = c8(gr); heights[i] = h; ls += rgba[o]; gs += rgba[o + 1];
+    }
+    const open = fineDepth(rgba, heights, W, H, si * SW, SW, 1.6 * (OPEN_GAIN[name] ?? 1));
+    stats.push({ name, lum: ls / (SW * H * 255), green: gs / (SW * H * 255), open });
+  });
+  return { rgba, width: W, height: H, slots: names.length, stats };
 }

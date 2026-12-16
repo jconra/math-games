@@ -37,5 +37,9 @@ TreeGen Studio (ThreeJSTreeGen)
   bakeCavities); the oak's furrows as a cell network warped along the grain (lib/paint.js, after its bark painter and
   noise); the close-up furrows shading themselves by stepping toward the sun over the height (lib/flora.js, after its
   bark shader); a willow's hanging shoots and a leaf's wind phase set by where it stands (lib/grow.js, lib/wind.js).
+  FLORA BARK 2, ideas only again: the oak's own finer strip with a second, finer layer of cracks inside the plates and
+  healed, lens-shaped branch scars with rolled lips (lib/paint.js oakFine, after its bark painter's crack layers and
+  branch sockets); lichen as islands with a slightly raised, paler rim that stay off the moss (lib/moss.js, after its
+  lichen islands in bark.js and bark-shader.js).
 
   MIT License, Copyright (c) 2026 SamG-Coder and contributors (the same terms as above).
