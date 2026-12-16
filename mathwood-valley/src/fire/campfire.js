@@ -27,9 +27,19 @@
 //   F.burning            true while the flame is being drawn (near and in view)
 //   F.mesh               the flame's mesh; F.glow the glow's
 //   F.dispose()
+//
+// WITH ?fire=logs ON THE GAME'S ADDRESS (a trial, not the default: FIRE_LOGS): the fire whose logs glow instead
+// (../../../shared/fire/fire.js makeFire: charred split logs whose cracks glow, a few small flames, sparks, its own warm
+// glow on the ground; worked out on the graphics card, nothing sliced on the processor each frame), at the same place,
+// with the same crackle. F.mesh is then its logs, F.glow its glow; F.logs the fire itself (its states: F.logs.set).
+//   flame: false (either way) leaves the flame and its glow out: the crackle only (the cabin's hearth lays its own logs)
 import * as THREE from 'three';
 import VolumetricFire from './VolumetricFire.js';
 import { fireSamples } from '../audio/nature.js';
+import { makeFire, FIRE_U } from '../../../shared/fire/fire.js';
+
+// the trial switch: ?fire=logs
+export const FIRE_LOGS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fire') === 'logs';
 
 export const CAMPFIRE = {
   box: [2, 4, 2],        // the volume, in its own units (the Shipwrecked campfire's): 2 wide, 4 tall; the flame you see is
@@ -44,6 +54,12 @@ export const CAMPFIRE = {
                          // level within ref metres of the fire, falling off past that (inverse, rolloff)
   bright: 0.9,           // extra brightness for the valley's daylight (the shader's own "flash" punch held on: 0.9 is
                          // nearly twice as bright as the fire lab's night flames, which read pale against a sunlit meadow)
+  // the glowing logs (?fire=logs): how wide the lay is against the flame's width; how bright the glow by day (1 at
+  // night: it must hold its own against a sunlit meadow); the ground's warm glow by day and at night (the old glow's
+  // 0.42 is for its own softer patch)
+  // the lay over a camp model's own ring (its own cold logs a low tent under a mound of ash, ours leaning in over them)
+  logs: { size: 1.0, brightDay: 1.9, brightNight: 1.0, patchDay: 0.16, patchNight: 0.2,
+    lay: { lay: 'tent', logs: 6, lean: 30, thick: 1.15, bedR: 0.4, bedH: 0.15 } },
 };
 
 // the crackle's loop, made once per sound context (every fire plays the same one, each from its own place)
@@ -72,8 +88,9 @@ function glowTexture() {
 const _fax = new THREE.Vector3(), _fq = new THREE.Quaternion(), _fe = new THREE.Euler(), _v = new THREE.Vector3();
 let fireN = 0;
 
-export function makeCampfire({ W, scene = W.scene, camera, x, z, y = null, width = 0.8, audio = null, id = null, glow: glowOn = true }) {
+export function makeCampfire({ W, scene = W.scene, camera, x, z, y = null, width = 0.8, audio = null, id = null, glow: glowOn = true, flame = true }) {
   const C = CAMPFIRE, base = y ?? W.heightAt(x, z), name = id || `campfire-${++fireN}`;
+  if (FIRE_LOGS || !flame) return makeLogFire({ W, scene, camera, x, z, base, width, audio, name, glowOn, flame });
   // THE FLAME: box units scaled so the box is `width` across
   const s = width / C.box[0];
   const fire = new VolumetricFire(C.box[0], C.box[1], C.box[2], C.slice, camera);
@@ -104,7 +121,47 @@ export function makeCampfire({ W, scene = W.scene, camera, x, z, y = null, width
   const glow = new THREE.Mesh(gg, gm); glow.name = name + '-glow'; glow.renderOrder = 3; glow.visible = false;
   if (glowOn) scene.add(glow);
 
-  // THE CRACKLE: made the first time the fire is heard; a panner at the fire, a gain to fade it in and out
+  const crackle = makeCrackle({ C, x, z, base, audio });
+  let hearing = false, burning = false, t = 0;
+  const F = { mesh: fire.mesh, glow, get burning() { return burning; } };
+  F.update = (dt, time = (t += dt)) => {
+    const cp = camera.position, dx = cp.x - x, dz = cp.z - z, d = Math.hypot(dx, dz);
+    // drawn when near and not behind the camera (a fire just off the edge of the view can still light the ground in it)
+    _v.set(x - cp.x, base + 0.5 - cp.y, z - cp.z);
+    const ahead = camera.getWorldDirection(_fax).dot(_v) > -C.glow.r;
+    const want = d < C.near && ahead;
+    if (want !== burning) { burning = want; fire.mesh.visible = glow.visible = want; }
+    if (burning) {
+      // tip the top toward the camera, more the more steeply it looks down (none when level with the fire)
+      const down = Math.atan2(cp.y - base - 0.5, Math.max(0.5, d));
+      const lean = -Math.min(C.lean, Math.max(0, down) * C.leanPer);
+      if (d > 0.001) { _fax.set(dz / d, 0, -dx / d); _fq.setFromAxisAngle(_fax, lean); }
+      fire.mesh.quaternion.setFromEuler(_fe.set(0, yaw, 0)).premultiply(_fq);
+      fire.mesh.updateMatrixWorld();
+      fire.update(time + phase);
+      // the glow breathes with the flame: two slow waves and a quick one
+      const f = 0.55 * Math.sin(time * 7.3 + phase) + 0.3 * Math.sin(time * 13.1 + phase * 2) + 0.15 * Math.sin(time * 23.7);
+      gm.opacity = C.glow.strength * (1 + C.glow.flicker * f);
+    }
+    // the crackle, within earshot
+    if (audio) {
+      const hear = d < C.sound.hear;
+      if (hear !== hearing) { hearing = hear; audio.need(name, hear); if (!hear) crackle.soundOn(false); }
+      crackle.tick(hear, d);
+    }
+  };
+  F.dispose = () => {
+    scene.remove(fire.mesh); scene.remove(glow);
+    fire.mesh.geometry.dispose(); fire.mesh.material.dispose(); gg.dispose(); gm.dispose();
+    if (audio) audio.need(name, false);
+    crackle.dispose();
+  };
+  return F;
+}
+
+// THE CRACKLE: made the first time the fire is heard; a panner at the fire, a gain to fade it in and out (one for each
+// fire, whichever flame it has)
+function makeCrackle({ C, x, z, base, audio }) {
   let snd = null;
   const rate = 0.94 + Math.random() * 0.12;   // (this fire's own speed for the loop)
   function makeSound(ctx, out) {
@@ -132,41 +189,56 @@ export function makeCampfire({ W, scene = W.scene, camera, x, z, y = null, width
     if (!on && snd.bed) { const b = snd.bed; snd.bed = null; setTimeout(() => b.stop(0.05), 1500); }
   }
 
-  let hearing = false, burning = false, t = 0;
-  const F = { mesh: fire.mesh, glow, get burning() { return burning; } };
-  F.update = (dt, time = (t += dt)) => {
+  return {
+    soundOn,
+    // each frame within earshot: made when the sound is ready, started, its level following the camera's distance
+    tick(hear, d) {
+      if (!hear || !audio) return;
+      if (audio.ctx && !snd) makeSound(audio.ctx, audio.out);
+      if (snd && audio.running && !snd.bed) soundOn(true, d);
+      else if (snd && snd.bed && Math.abs(levelAt(d) - lastLevel) > C.sound.level * 0.03) soundOn(true, d);   // (fading near the edge of earshot)
+    },
+    dispose() { if (snd) { if (snd.bed) snd.bed.stop(0.05); setTimeout(() => { try { snd.fade.disconnect(); snd.pan.disconnect(); } catch (e) { /* (gone) */ } }, 400); } },
+  };
+}
+
+// THE FIRE WHOSE LOGS GLOW (?fire=logs), or the crackle alone (flame: false): the same F as above, the same crackle
+function makeLogFire({ W, scene, camera, x, z, base, width, audio, name, glowOn, flame }) {
+  const C = CAMPFIRE, K = C.logs;
+  let logs = null;
+  if (flame) {
+    // (its foot on the ground: a camp's `y` is the height of the old flame's foot, over the model's own logs)
+    const foot = Math.max(W.heightAt(x, z), base - 0.25);
+    logs = makeFire({ ...K.lay, width: width * K.size, bedR: K.lay.bedR * width, quality: W.tier || 'normal', patch: glowOn, ground: (lx, lz) => W.heightAt(x + lx, z + lz) - foot, state: 'burning' });
+    logs.group.position.set(x, foot, z); logs.group.name = name; logs.group.visible = false;
+    scene.add(logs.group);
+  }
+  const crackle = makeCrackle({ C, x, z, base, audio });
+  let hearing = false, burning = false;
+  const F = { mesh: logs ? logs.solid : null, glow: logs ? logs.glow : null, logs, get burning() { return burning; } };
+  F.update = () => {
     const cp = camera.position, dx = cp.x - x, dz = cp.z - z, d = Math.hypot(dx, dz);
-    // drawn when near and not behind the camera (a fire just off the edge of the view can still light the ground in it)
-    _v.set(x - cp.x, base + 0.5 - cp.y, z - cp.z);
-    const ahead = camera.getWorldDirection(_fax).dot(_v) > -C.glow.r;
-    const want = d < C.near && ahead;
-    if (want !== burning) { burning = want; fire.mesh.visible = glow.visible = want; }
-    if (burning) {
-      // tip the top toward the camera, more the more steeply it looks down (none when level with the fire)
-      const down = Math.atan2(cp.y - base - 0.5, Math.max(0.5, d));
-      const lean = -Math.min(C.lean, Math.max(0, down) * C.leanPer);
-      if (d > 0.001) { _fax.set(dz / d, 0, -dx / d); _fq.setFromAxisAngle(_fax, lean); }
-      fire.mesh.quaternion.setFromEuler(_fe.set(0, yaw, 0)).premultiply(_fq);
-      fire.mesh.updateMatrixWorld();
-      fire.update(time + phase);
-      // the glow breathes with the flame: two slow waves and a quick one
-      const f = 0.55 * Math.sin(time * 7.3 + phase) + 0.3 * Math.sin(time * 13.1 + phase * 2) + 0.15 * Math.sin(time * 23.7);
-      gm.opacity = C.glow.strength * (1 + C.glow.flicker * f);
+    if (logs) {
+      // drawn when near and not behind the camera (its glow on the ground can reach into the view)
+      _v.set(x - cp.x, base + 0.5 - cp.y, z - cp.z);
+      const want = d < C.near && camera.getWorldDirection(_fax).dot(_v) > -C.glow.r;
+      if (want !== burning) { burning = want; logs.group.visible = want; }
+      if (burning) {   // (the fires' shared brightness for the time of day: a few numbers, the same for every fire)
+        const day = 1 - (W.night || 0);
+        FIRE_U.uBright.value = K.brightNight + (K.brightDay - K.brightNight) * day;
+        FIRE_U.uPatch.value = K.patchNight + (K.patchDay - K.patchNight) * day;
+      }
     }
-    // the crackle, within earshot
     if (audio) {
       const hear = d < C.sound.hear;
-      if (hear !== hearing) { hearing = hear; audio.need(name, hear); if (!hear) soundOn(false); }
-      if (hear && audio.ctx && !snd) makeSound(audio.ctx, audio.out);
-      if (hear && snd && audio.running && !snd.bed) soundOn(true, d);
-      else if (hear && snd && snd.bed && Math.abs(levelAt(d) - lastLevel) > C.sound.level * 0.03) soundOn(true, d);   // (fading near the edge of earshot)
+      if (hear !== hearing) { hearing = hear; audio.need(name, hear); if (!hear) crackle.soundOn(false); }
+      crackle.tick(hear, d);
     }
   };
   F.dispose = () => {
-    scene.remove(fire.mesh); scene.remove(glow);
-    fire.mesh.geometry.dispose(); fire.mesh.material.dispose(); gg.dispose(); gm.dispose();
+    if (logs) logs.dispose();
     if (audio) audio.need(name, false);
-    if (snd) { if (snd.bed) snd.bed.stop(0.05); setTimeout(() => { try { snd.fade.disconnect(); snd.pan.disconnect(); } catch (e) { /* (gone) */ } }, 400); }
+    crackle.dispose();
   };
   return F;
 }
