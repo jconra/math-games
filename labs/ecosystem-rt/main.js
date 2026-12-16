@@ -9,7 +9,7 @@ import { makeView, drawBody, skin } from './draw.js?v=17';
 import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=17';
 import { el, control, group, row, chip, hoverTips } from './ui.js?v=17';
 import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=17';
-import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen } from './animals.js?v=17';
+import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily } from './animals.js?v=17';
 import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=17';
 // (round ten: running for cover and lying low are shown as such, not by the state they use (keeping with the herd, standing))
 const doingOf = (state, why) => why === WHY_TO_COVER ? 'running for cover' : why === WHY_LIE_LOW ? 'lying low' : DOING[state];
@@ -538,7 +538,10 @@ function showStories() {
   const own = !T || T.ownSpecies > 0, room = own && (!T || T.speciesRoom > 0), four = own && T && T.allSpecies > 0, fc = formCounts(st.buf, st.n), inside = group('Species inside the kinds', true, 'Five kinds are each a mix of real species. ' + (own ? 'With "Species keep to their own" on (Costs), each species has its own herds, packs and grounds and mates only with its own kind of animal; a species with none left is gone for good. '
     + (room ? 'With "A room for each species" on, each species has room for young until it reaches its kind\'s usual number, however many of the kind\'s other species there are, so a kind of two species can grow to about twice its number. ' : 'With "A room for each species" off, the whole kind shares one room. ')
     + (four ? 'With "All four species start" on, the duck-bills and the mid hunters start with a pair of every species.' : 'On the island the duck-bills and the mid hunters start with enough animals for two of their four species' + (room ? ': which two turns from run to run (the run\'s number), so over many runs all four start.' : ': the two most common.')) : 'With "Species keep to their own" off (Costs), a kind\'s species are only looks: they live and mate as one.'));
-  for (const k in fc) { const d = el('div', 'cw-note'), sp = SPECIES[+k], u = room && T ? ' (each species\' usual number: ' + +((S && S.species[sp.id] && S.species[sp.id].n > 0 ? Math.round(S.species[sp.id].n) : familyOf(adultMass(genesOf(sp), T), T)) * (T.speciesShare > 0 ? T.speciesShare : 1)).toFixed(1) + ')' : ''; d.textContent = formLine(+k, fc[k], formName) + u + '.'; inside.append(d); }
+  // (round sixteen: with "Each species lives by its own weight and speed", each species' own usual number, by the family rule on its own weight)
+  for (const k in fc) { const d = el('div', 'cw-note'), sp = SPECIES[+k], base = room && T ? (S && S.species[sp.id] && S.species[sp.id].n > 0 ? Math.round(S.species[sp.id].n) : familyOf(adultMass(genesOf(sp), T), T)) * (T.speciesShare > 0 ? T.speciesShare : 1) : 0, own16 = room && T && formShares(T, +k, 0);
+    const u = !room || !T ? '' : own16 ? ' (each species\' usual number, by its own weight: ' + sp.forms.map((f, i) => formName(f[0]) + ' ' + +(base * formFamily(T, +k, i)).toFixed(1)).join(', ') + ')' : ' (each species\' usual number: ' + +base.toFixed(1) + ')';
+    d.textContent = formLine(+k, fc[k], formName) + u + '.'; inside.append(d); }
   storiesEl.append(inside);
   const big = group('The big hunters (' + (st.big || []).length + ')', true, 'Every tyrant on the map, grown or growing: its name, sex, age and what it is doing. Press one to follow it.');
   if (!(st.big || []).length) big.append(el('div', 'cw-note', 'None alive.'));
