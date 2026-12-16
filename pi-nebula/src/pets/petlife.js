@@ -125,7 +125,7 @@ export function paceOf(kind, clips, s, trot = false) {
 // and now and then (its day's `dash` pick, never two cats at once, never with the player beside it) tears off at a run,
 // its Run clip at `dash` times its own speed, to somewhere `dashTo` m off in its rooms, then stands about as if nothing
 // happened.
-export const GOING = { longWay: 2.0, brisk: 0.6, least: 0.9, most: 2.2, easeLast: 0.8, dash: 2.4, dashTo: [3.5, 7] };
+export const GOING = { longWay: 1.5, brisk: 0.6, least: 0.9, most: 2.2, easeLast: 0.8, dash: 2.4, dashTo: [3.5, 7] };
 export function briskOf(shoulder, clips, s) {
   const run = clips.Run && clips.Run[1] ? clips.Run[1] * s : 0.6;
   return Math.max(run * GOING.least, Math.min(run * GOING.most, GOING.brisk * Math.sqrt(9.81 * shoulder)));

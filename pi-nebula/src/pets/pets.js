@@ -30,8 +30,8 @@ import { MODELS } from './models.js';
 import { PET, sizeOf, petFile } from './kinds.js';
 import { pickPets, HOMES, LIFE, MEET, roamable, nextAct, paceOf, briskOf, dashOf, GOING, seeded, seedOf, hashPet, PET_MOOD, PETS_ON } from './petlife.js';
 import { resolve, shadeUnder } from '../people.js';
-import { twoBone } from '../onbed.js';
-import { makeFoot, footStep } from './feet.js';
+import { legsOf, plant, bend, BEND } from './legs.js';
+import { footStep } from './feet.js';
 import { shine } from '../player.js';
 
 // the pets' own standing mood, added to the driver's tables (the driver's file is the Dino Lab's, unchanged)
@@ -40,20 +40,13 @@ MOOD[S_PET] = 'pet'; CYCLES.pet = PET_MOOD;
 // m: a pet's middle never nearer a wall than this (a slim person: walls.free), the farthest it is drawn from the camera,
 // and nearer than which its clips are posed every frame (every other frame beyond)
 export const PET_R = 0.22, SEEN = 32, NEAR_POSE = 12;
-// a pet turning bends its body into the turn: the chest turned k seconds of its turn ahead of its hips, at most `most` radians
-export const BEND = { k: 0.18, most: 0.3 };
-// a held paw is let go (stepped across) before its leg would have to stand straighter than this share of thigh + shin
-const FEET_STRAIGHT = 0.96;
 // radians a second, at the least, that a pet turns round when it sets off facing away from where it goes (its paws held,
 // stepping round: a dog turns round quickly, a cat a little slower)
-const ROUND = { dog: 1.6, cat: 1.1 };
+const ROUND = { dog: 1.2, cat: 0.9 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
 const _v = new THREE.Vector3(), _s = new THREE.Sphere(new THREE.Vector3(), 0.8), _f = new THREE.Frustum(), _pm = new THREE.Matrix4();
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
-// (the feet: world points and turns, reused)
-const _h = new THREE.Vector3(), _k = new THREE.Vector3(), _a = new THREE.Vector3(), _t = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3(), _qf = new THREE.Quaternion(), _m = new THREE.Matrix4();
-const LEGS = ['LF', 'RF', 'LH', 'RH'];
 
 export async function makePets({ W, walls, seed = 'station', people = () => null, n = PETS_ON, base = new URL('../../assets/pets/', import.meta.url).href }) {
   const t0 = performance.now();
@@ -288,7 +281,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
         const mixer = new THREE.AnimationMixer(o), actions = new Map(), meshes = [];
         o.traverse((c) => { if (c.isMesh) { meshes.push(c); tris += (c.geometry.index ? c.geometry.index.count : c.geometry.attributes.position.count) / 3; } });
         const bone = (nm) => o.getObjectByName(nm) || null;
-        P.body = { root, o, mixer, actions, G, neck: bone('neck_1'), head: bone('head'), chest: bone('chest'), legs: legsOf(o, mixer, G, bone) };
+        P.body = { root, o, mixer, actions, G, neck: bone('neck_1'), head: bone('head'), chest: bone('chest'), legs: legsOf(o, mixer, G.clips.Walk) };
         root.position.copy(P.pos); root.rotation.y = P.heading;
         loaded++;
       } catch (e) { console.warn('pets: could not load ' + P.id, e); }
@@ -297,64 +290,6 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     stats.ms = Math.round(performance.now() - t0);
   })();
   const stats = { ms: 0 };
-
-  // ── the legs: each one's four bones, its length, and how low and high its paw goes in the walk (so a paw is known to
-  // be down when the clip has it near the bottom of its own step: src/pets/feet.js) ─────────────────────────────────
-  function legsOf(o, mixer, G, bone) {
-    const legs = LEGS.map((k) => ({ k, thigh: bone(k + '_thigh'), shin: bone(k + '_shin'), foot: bone(k + '_foot'), toes: bone(k + '_toes'), F: makeFoot(), lo: 0, hi: 0.05, leg: 0.2 })).filter((L) => L.thigh && L.shin && L.foot && L.toes && L.thigh.parent);
-    const clip = G.clips.Walk; if (!clip || !legs.length) return legs;
-    const A = mixer.clipAction(clip); A.play(); A.enabled = true; A.setEffectiveWeight(1);
-    for (const L of legs) { L.lo = Infinity; L.hi = -Infinity; }
-    for (let i = 0; i < 24; i++) {
-      A.time = clip.duration * i / 24; mixer.update(0); o.updateMatrixWorld(true);
-      for (const L of legs) { const y = _h.setFromMatrixPosition(L.toes.matrixWorld).y; L.lo = Math.min(L.lo, y); L.hi = Math.max(L.hi, y); }
-    }
-    for (const L of legs) L.leg = _h.setFromMatrixPosition(L.thigh.matrixWorld).distanceTo(_k.setFromMatrixPosition(L.shin.matrixWorld)) + _k.distanceTo(_a.setFromMatrixPosition(L.foot.matrixWorld)) + _a.distanceTo(_t.setFromMatrixPosition(L.toes.matrixWorld));
-    A.stop(); A.enabled = false;
-    return legs;
-  }
-  // (a bone turned in the world from pointing along u to along v: local = parent^-1 * turn * parent * local)
-  function turnWorld(bn, u, v) {
-    _q.setFromUnitVectors(u, v); _qp.setFromRotationMatrix(_m.extractRotation(bn.parent.matrixWorld));
-    bn.quaternion.premultiply(_qp.clone().invert().multiply(_q).multiply(_qp)); bn.updateMatrixWorld(true);
-  }
-  // A LEG TO A POINT: the paw's root (the toes' joint) brought to `at`, the thigh and shin turned as two stiff pieces (their
-  // lengths as they are; the knee or elbow out the way the clip bends it), the paw turned as the clip has it
-  function reach(L, at) {
-    _h.setFromMatrixPosition(L.thigh.matrixWorld); _k.setFromMatrixPosition(L.shin.matrixWorld); _a.setFromMatrixPosition(L.foot.matrixWorld); _t.setFromMatrixPosition(L.toes.matrixWorld);
-    _qf.setFromRotationMatrix(_m.extractRotation(L.foot.matrixWorld));
-    const a = _h.distanceTo(_k), b = _k.distanceTo(_a);
-    const want = [_a.x + at[0] - _t.x, _a.y + at[1] - _t.y, _a.z + at[2] - _t.z];
-    const ik = twoBone([_h.x, _h.y, _h.z], want, [_k.x - _h.x, _k.y - _h.y, _k.z - _h.z], a, b);
-    turnWorld(L.thigh, _u.subVectors(_k, _h).normalize(), _w.set(ik.mid[0] - _h.x, ik.mid[1] - _h.y, ik.mid[2] - _h.z).normalize());
-    _k.setFromMatrixPosition(L.shin.matrixWorld); _a.setFromMatrixPosition(L.foot.matrixWorld);
-    turnWorld(L.shin, _u.subVectors(_a, _k).normalize(), _w.set(ik.end[0] - _k.x, ik.end[1] - _k.y, ik.end[2] - _k.z).normalize());
-    _qp.setFromRotationMatrix(_m.extractRotation(L.foot.parent.matrixWorld));
-    L.foot.quaternion.copy(_qp.invert().multiply(_qf)); L.foot.updateMatrixWorld(true);
-  }
-  // (could the leg put its paw at p, the knee still bent? the hip to where the ankle would go, against thigh + shin)
-  function canReach(L, p, toe) {
-    _h.setFromMatrixPosition(L.thigh.matrixWorld); _k.setFromMatrixPosition(L.shin.matrixWorld); _a.setFromMatrixPosition(L.foot.matrixWorld);
-    const ax = _a.x + p[0] - toe[0], ay = _a.y + p[1] - toe[1], az = _a.z + p[2] - toe[2];
-    return Math.hypot(ax - _h.x, ay - _h.y, az - _h.z) < (_h.distanceTo(_k) + _k.distanceTo(_a)) * FEET_STRAIGHT;
-  }
-  // THE PAWS HELD TO THE FLOOR while the clip has them down (src/pets/feet.js), after the clip's pose
-  function plant(P, B, dt, on) {
-    B.root.updateMatrixWorld(true);
-    for (const L of B.legs) {
-      _t.setFromMatrixPosition(L.toes.matrixWorld);
-      const toe = [_t.x, _t.y, _t.z];
-      const at = footStep(L.F, toe, { h: _t.y - P.drawnY, lo: L.lo, hi: L.hi, leg: L.leg, dt, on, reach: (p) => canReach(L, p, toe) });
-      if (at !== toe && Math.abs(at[0] - toe[0]) + Math.abs(at[1] - toe[1]) + Math.abs(at[2] - toe[2]) > 5e-4) reach(L, at);
-    }
-  }
-  // THE BODY BENT INTO A TURN: the chest (and with it the front legs, neck and head) turned toward the way it is turning
-  function bend(B, k) {
-    if (!B.chest || !B.chest.parent || Math.abs(k) < 0.004) return;
-    B.root.updateMatrixWorld(true);
-    _q.setFromAxisAngle(_up, k); _qp.setFromRotationMatrix(_m.extractRotation(B.chest.parent.matrixWorld));
-    B.chest.quaternion.premultiply(_qp.clone().invert().multiply(_q).multiply(_qp)); B.chest.updateMatrixWorld(true);
-  }
 
   // ── the clips ───────────────────────────────────────────────────────────────────────────────────────────────────
   const crowd = makeCrowd({ info: (model) => MODELS[model] && MODELS[model].clips });
@@ -549,7 +484,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
         P.bendK = damp(P.bendK || 0, Math.max(-BEND.most, Math.min(BEND.most, (P.turnRate || 0) * BEND.k)), 6, now - (P.posedAt ?? now) || dt);
         bend(B, P.bendK);
         const lying = o.lying || o.a.clip === 'LieDown' || (o.b && o.b.clip === 'LieDown' && o.b.w > 0.2);
-        plant(P, B, Math.min(0.1, now - (P.posedAt ?? now) || dt), !lying);
+        plant(B, P.drawnY, Math.min(0.1, now - (P.posedAt ?? now) || dt), !lying);
         P.posedAt = now;
         // (the head toward the player, near and awake; eased in and out)
         let want = 0;

@@ -18,8 +18,10 @@ export const FEET = {
   down: 0.16,     // a paw is down when it is in the lowest share of its own height range in the walk ...
   up: 0.26,       // ... and up again once over this share (the gap keeps it from flicking)
   far: 0.3,       // a held paw further than this share of the leg's length from where the clip has it is stepped across
-  swing: 0.14,    // s: a paw let go goes from where it was held to where the clip has it over this long
+  swing: 0.16,    // s: a paw let go goes from where it was held to where the clip has it over this long
   lift: 0.3,      // a paw stepped across is lifted this share of the way it goes (at most a fifth of the leg)
+  stepUp: 0.7,    // ... and at least this share of its own height range in the walk, when its clip still has it down
+  upFirst: 0.2,   // the first and last share of a step the paw only goes up (and down), not across
   jump: 0.9,      // a held paw this share of the leg's length away at once (the pet was put somewhere new): let go, no step
 };
 
@@ -43,9 +45,13 @@ export function footStep(F, toe, { h, lo, hi, leg, dt, on = true, reach = null }
   if (F.lock) return F.lock;
   if (F.t < 1 && F.from) {
     F.t = Math.min(1, F.t + dt / FEET.swing);
-    const k = smooth(F.t), d = Math.hypot(toe[0] - F.from[0], toe[2] - F.from[2]);
-    const up = Math.min(leg * 0.2, d * FEET.lift) * Math.sin(Math.PI * k);
+    // (as a step: the paw up first, then across, then down; one stepped across while its clip still has it down is lifted
+    // clear: never dragged low over the floor)
+    const k = smooth(Math.min(1, Math.max(0, (F.t - FEET.upFirst) / (1 - 2 * FEET.upFirst)))), d = Math.hypot(toe[0] - F.from[0], toe[2] - F.from[2]);
+    const up = Math.max((F.early ? FEET.stepUp : FEET.stepUp * 0.4) * range, Math.min(leg * 0.2, d * FEET.lift)) * Math.sin(Math.PI * F.t);
     const at = [F.from[0] + (toe[0] - F.from[0]) * k, F.from[1] + (toe[1] - F.from[1]) * k + up, F.from[2] + (toe[2] - F.from[2]) * k];
+    // (never a leg flung out after a paw it cannot reach: the pet was moved, or turned hard, under it)
+    if (d > FEET.jump * leg || (reach && !reach(at))) { F.t = 1; F.from = null; return toe; }
     // (a paw stepped across early lands again: held where it comes down)
     if (F.t >= 1) { F.from = null; if (F.down) F.lock = [toe[0], toe[1], toe[2]]; }
     return at;

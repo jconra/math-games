@@ -1,0 +1,79 @@
+// A PET'S LEGS ON THE FLOOR (PETS 2), the three.js half of src/pets/feet.js, for the game (src/pets/pets.js) and the Pets
+// Lab alike: each leg's four bones (LF, RF, LH, RH: _thigh, _shin, _foot, _toes) and how low and high its paw goes in the
+// walk; after each pose from the clips, the chest bent into the way the pet is turning (bend) and every paw the clip has
+// down held where it was put down (plant): the thigh and shin turned as two stiff pieces to reach it (src/onbed.js
+// twoBone, the knee or elbow kept bent the way the clip bends it, never straight), the paw turned as the clip has it.
+//   B = { root, o, chest, legs: legsOf(o, mixer, walkClip) }   (o: the model, its skeleton; root: what is placed)
+//   each frame after the pose: bend(B, radians); plant(B, floorY, dt, on)
+import * as THREE from 'three';
+import { twoBone } from '../onbed.js';
+import { makeFoot, footStep } from './feet.js';
+
+// a pet turning bends its body into the turn: the chest turned k seconds of its turn ahead of its hips, at most `most` radians
+export const BEND = { k: 0.18, most: 0.3 };
+// a held paw is let go (stepped across) before its leg would have to stand straighter than this share of thigh + shin
+export const FEET_STRAIGHT = 0.96;
+export const LEGS = ['LF', 'RF', 'LH', 'RH'];
+const _h = new THREE.Vector3(), _k = new THREE.Vector3(), _a = new THREE.Vector3(), _t = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0);
+
+// ── the legs: each one's four bones, its length, and how low and high its paw goes in the walk (so a paw is known to
+// be down when the clip has it near the bottom of its own step: src/pets/feet.js) ─────────────────────────────────
+export function legsOf(o, mixer, clip) {
+  const bone = (nm) => o.getObjectByName(nm) || null;
+  const legs = LEGS.map((k) => ({ k, thigh: bone(k + '_thigh'), shin: bone(k + '_shin'), foot: bone(k + '_foot'), toes: bone(k + '_toes'), F: makeFoot(), lo: 0, hi: 0.05, leg: 0.2 })).filter((L) => L.thigh && L.shin && L.foot && L.toes && L.thigh.parent);
+  if (!clip || !legs.length) return legs;
+  const A = mixer.clipAction(clip); A.play(); A.enabled = true; A.setEffectiveWeight(1);
+  for (const L of legs) { L.lo = Infinity; L.hi = -Infinity; }
+  // (heights over what the model stands on: the model's parent, wherever it is placed)
+  const base = o.parent ? (o.parent.updateMatrixWorld(true), o.parent.matrixWorld.elements[13]) : 0;
+  for (let i = 0; i < 24; i++) {
+    A.time = clip.duration * i / 24; mixer.update(0); o.updateMatrixWorld(true);
+    for (const L of legs) { const y = _h.setFromMatrixPosition(L.toes.matrixWorld).y - base; L.lo = Math.min(L.lo, y); L.hi = Math.max(L.hi, y); }
+  }
+  for (const L of legs) L.leg = _h.setFromMatrixPosition(L.thigh.matrixWorld).distanceTo(_k.setFromMatrixPosition(L.shin.matrixWorld)) + _k.distanceTo(_a.setFromMatrixPosition(L.foot.matrixWorld)) + _a.distanceTo(_t.setFromMatrixPosition(L.toes.matrixWorld));
+  A.stop(); A.enabled = false;
+  return legs;
+}
+// (a bone turned in the world from pointing along u to along v: local = parent^-1 * turn * parent * local)
+function turnWorld(bn, u, v) {
+  _q.setFromUnitVectors(u, v); _qp.setFromRotationMatrix(_m.extractRotation(bn.parent.matrixWorld));
+  bn.quaternion.premultiply(_qp.clone().invert().multiply(_q).multiply(_qp)); bn.updateMatrixWorld(true);
+}
+// A LEG TO A POINT: the paw's root (the toes' joint) brought to `at`, the thigh and shin turned as two stiff pieces (their
+// lengths as they are; the knee or elbow out the way the clip bends it), the paw turned as the clip has it
+function reach(L, at) {
+  _h.setFromMatrixPosition(L.thigh.matrixWorld); _k.setFromMatrixPosition(L.shin.matrixWorld); _a.setFromMatrixPosition(L.foot.matrixWorld); _t.setFromMatrixPosition(L.toes.matrixWorld);
+  _qf.setFromRotationMatrix(_m.extractRotation(L.foot.matrixWorld));
+  const a = _h.distanceTo(_k), b = _k.distanceTo(_a);
+  const want = [_a.x + at[0] - _t.x, _a.y + at[1] - _t.y, _a.z + at[2] - _t.z];
+  const ik = twoBone([_h.x, _h.y, _h.z], want, [_k.x - _h.x, _k.y - _h.y, _k.z - _h.z], a, b);
+  turnWorld(L.thigh, _u.subVectors(_k, _h).normalize(), _w.set(ik.mid[0] - _h.x, ik.mid[1] - _h.y, ik.mid[2] - _h.z).normalize());
+  _k.setFromMatrixPosition(L.shin.matrixWorld); _a.setFromMatrixPosition(L.foot.matrixWorld);
+  turnWorld(L.shin, _u.subVectors(_a, _k).normalize(), _w.set(ik.end[0] - _k.x, ik.end[1] - _k.y, ik.end[2] - _k.z).normalize());
+  _qp.setFromRotationMatrix(_m.extractRotation(L.foot.parent.matrixWorld));
+  L.foot.quaternion.copy(_qp.invert().multiply(_qf)); L.foot.updateMatrixWorld(true);
+}
+// (could the leg put its paw at p, the knee still bent? the hip to where the ankle would go, against thigh + shin)
+function canReach(L, p, toe) {
+  _h.setFromMatrixPosition(L.thigh.matrixWorld); _k.setFromMatrixPosition(L.shin.matrixWorld); _a.setFromMatrixPosition(L.foot.matrixWorld);
+  const ax = _a.x + p[0] - toe[0], ay = _a.y + p[1] - toe[1], az = _a.z + p[2] - toe[2];
+  return Math.hypot(ax - _h.x, ay - _h.y, az - _h.z) < (_h.distanceTo(_k) + _k.distanceTo(_a)) * FEET_STRAIGHT;
+}
+// THE PAWS HELD TO THE FLOOR while the clip has them down (src/pets/feet.js), after the clip's pose
+export function plant(B, floorY, dt, on) {
+  B.root.updateMatrixWorld(true);
+  for (const L of B.legs) {
+    _t.setFromMatrixPosition(L.toes.matrixWorld);
+    const toe = [_t.x, _t.y, _t.z];
+    const at = footStep(L.F, toe, { h: _t.y - floorY, lo: L.lo, hi: L.hi, leg: L.leg, dt, on, reach: (p) => canReach(L, p, toe) });
+    if (at !== toe && Math.abs(at[0] - toe[0]) + Math.abs(at[1] - toe[1]) + Math.abs(at[2] - toe[2]) > 5e-4) reach(L, at);
+  }
+}
+// THE BODY BENT INTO A TURN: the chest (and with it the front legs, neck and head) turned toward the way it is turning
+export function bend(B, k) {
+  if (!B.chest || !B.chest.parent || Math.abs(k) < 0.004) return;
+  B.root.updateMatrixWorld(true);
+  _q.setFromAxisAngle(_up, k); _qp.setFromRotationMatrix(_m.extractRotation(B.chest.parent.matrixWorld));
+  B.chest.quaternion.premultiply(_qp.clone().invert().multiply(_q).multiply(_qp)); B.chest.updateMatrixWorld(true);
+}
