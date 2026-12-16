@@ -1659,7 +1659,7 @@ export function buildCabin(recipeIn = {}, env = {}) {
   const windows = [], hearths = [], blocks = [];
   for (const w of L.walls) for (const o of w.opens) {
     if (o.kind === 'window') windows.push({ centre: sh(w.P((o.a0 + o.a1) / 2, (o.y0 + o.y1) / 2, -w.t)), w: f2(o.a1 - o.a0), y0: f2(o.y0), y1: f2(o.y1), out: outN(w.f).map(f2) });
-    else if (o.kind === 'hearth') { const ch = o.chim; hearths.push({ centre: sh(w.P((o.a0 + o.a1) / 2, (o.y0 + o.y1) / 2, -w.t)), w: f2(o.a1 - o.a0), y1: f2(o.y1), into: outN(w.f).map((q) => f2(-q) || 0), slab: [1.5, 0.62], mantel: [1.62, f2(L.FL + 1.27)], fire: sh([ch.x + ch.side * 0.28, L.FL + 0.16, ch.z]) }); }
+    else if (o.kind === 'hearth') { const ch = o.chim; hearths.push({ centre: sh(w.P((o.a0 + o.a1) / 2, (o.y0 + o.y1) / 2, -w.t)), w: f2(o.a1 - o.a0), y1: f2(o.y1), into: outN(w.f).map((q) => f2(-q) || 0), box: f2(Math.min(0.62, ch.cd - 0.2)), slab: [1.5, 0.62], mantel: [1.62, f2(L.FL + 1.27)], fire: sh([ch.x + ch.side * 0.28, L.FL + 0.16, ch.z]) }); }
   }
   for (const ch of L.chims) {
     if (ch.type === 'pipe') blocks.push({ x0: f2(ch.x - 0.39 + OX), x1: f2(ch.x + 0.39 + OX), z0: f2(ch.z - 0.27 + OZ), z1: f2(ch.z + 0.27 + OZ), y1: f2(L.FL + 0.67), stove: true, front: [1, 0, 0] });

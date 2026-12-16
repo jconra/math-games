@@ -104,7 +104,7 @@ function buildRing(cx, cz, w, seed) {
   const v = new THREE.Vector3(), M = new THREE.Matrix4(), Qr = new THREE.Quaternion(), Sc = new THREE.Vector3(), E = new THREE.Euler();
   for (let i = 0; i < n; i++) {
     const a = (i + (r() - 0.5) * 0.3) / n * Math.PI * 2, rr = R + (r() - 0.5) * 0.05, sx = cx + Math.cos(a) * rr, sz = cz + Math.sin(a) * rr;
-    const rad = 0.095 + r() * 0.04, g = rockGeometry(Math.floor(r() * 1000), 1).toNonIndexed(), p = g.attributes.position, col = g.attributes.color;
+    const rad = 0.095 + r() * 0.04, g = rockGeometry(Math.floor(r() * 1000), 1), p = g.attributes.position, col = g.attributes.color;
     const shade = 0.42 + r() * 0.2, tint = [shade * (1.02 + r() * 0.05), shade, shade * (0.93 + r() * 0.05)];
     Sc.set(rad * (1.05 + r() * 0.25), rad * (0.85 + r() * 0.3), rad * (0.8 + r() * 0.2));
     M.compose(v.set(0, 0, 0), Qr.setFromEuler(E.set((r() - 0.5) * 0.2, -a + r() * 0.6, (r() - 0.5) * 0.2)), Sc);

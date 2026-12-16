@@ -64,14 +64,17 @@ export function makeHearthFire({ W, R, camera, audio = null, hearth, index = 0 }
   // the glowing logs (?fire=logs): laid as the building lays its cold ones (cabins.js hearth: [u back from the
   // chimney's face, y up from the floor, length, thickness, turn]), in the cabin's own frame round the hearth's fire spot
   function layLogs() {
-    const n = hearth.into, fd = 0.42, y0 = hearth.fire[1] - 0.16, foot = 0.045, logList = [];
+    // (the building's own laid logs, labs/buildings/cabins.js hearth(): u back from the chimney's face o, which is 0.33 in
+    // front of the fire's middle; fd the firebox's depth (hearth.box); a log's prism stands along y, laid over onto its
+    // side: across the opening along z when the fire faces along x (its yaw then only turns it round its own length),
+    // else along (-cos yaw, 0, sin yaw). Ours a little fatter, so they cover the building's.)
+    const n = hearth.into, fd = hearth.box || 0.62, y0 = hearth.fire[1] - 0.16, foot = 0.045, logList = [];
     for (const [u, y, len, r, yaw] of [[-fd * 0.36, 0.16, 0.62, 0.066, 0.14], [-fd * 0.72, 0.165, 0.58, 0.06, -0.12], [-fd * 0.54, 0.27, 0.5, 0.054, 0.62]]) {
-      // (the building's prism stands along y, turned over onto its side across the opening, then turned by yaw)
-      const ax = Math.abs(n[0]) > 0.5 ? [Math.sin(yaw), 0, Math.cos(yaw)] : [-Math.cos(yaw), 0, Math.sin(yaw)];
-      const du = u + 0.24, c = [n[0] * du, y - foot, n[2] * du], h = Math.min(len, 0.7) / 2;
-      logList.push({ a: [c[0] - ax[0] * h, c[1], c[2] - ax[2] * h], b: [c[0] + ax[0] * h, c[1], c[2] + ax[2] * h], r: r * 1.25 });
+      const ax = Math.abs(n[0]) > 0.5 ? [0, 0, 1] : [-Math.cos(yaw), 0, Math.sin(yaw)];
+      const du = u + 0.33, c = [n[0] * du, y - foot, n[2] * du], h = Math.min(len, 0.86) / 2 + 0.01;
+      logList.push({ a: [c[0] - ax[0] * h, c[1], c[2] - ax[2] * h], b: [c[0] + ax[0] * h, c[1], c[2] + ax[2] * h], r: r * 1.35 });
     }
-    const L = makeFire({ width: 0.6, lay: 'across', logList, heart: [-n[0] * 0.04, 0.09, -n[2] * 0.04], bedR: 0.19, patch: false, quality: W.tier || 'normal', flames: 0.8, sparks: 0.5, state: 'cold' });
+    const L = makeFire({ width: 0.8, hot: 1.3, lay: 'across', logList, heart: [-n[0] * 0.04, 0.09, -n[2] * 0.04], bedR: 0.19, patch: false, quality: W.tier || 'normal', flames: 0.8, sparks: 0.5, state: 'cold' });
     L.group.position.set(hearth.fire[0], y0 + foot, hearth.fire[2]); L.group.name = 'hearth-logs-' + index;
     R.inner.add(L.group);
     return L;

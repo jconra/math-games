@@ -7,14 +7,14 @@ export const LIFE = { cold: 0, catching: 1, burning: 1, dying: 2, embers: 2 };
 // THE SIZES: a few ready-made fires. Settings any fire can take: a furnace mouth or a smelter would be a 'heap' with few
 // flames and a high `hot` (none of those props built here).
 export const FIRE_SIZES = {
-  camp: { label: 'Small campfire', tip: 'A camp\'s cooking fire in a ring of stones: four split logs leaning in to a point, a little under a metre across.', s: { width: 0.9, logs: 4, lay: 'tent', lean: 38, sides: 5, hot: 1, flames: 1, sparks: 1 } },
+  camp: { label: 'Small campfire', tip: 'A camp\'s cooking fire in a ring of stones: four split logs leaning in to a point, a little under a metre across.', s: { width: 0.9, logs: 4, lay: 'tent', lean: 38, sides: 7, hot: 1, flames: 1, sparks: 1 } },
   star: { label: 'Cowboy star fire', tip: 'Five logs lying flat on the ground with their ends pushed together in the middle, pushed in further as they burn: the trail\'s way to make a few logs last the night.', s: { width: 1.4, logs: 5, lay: 'star', lean: 0, sides: 6, hot: 0.9, flames: 0.7, sparks: 0.8 } },
   hearth: { label: 'Hearth fire', tip: 'Logs laid across a fireplace\'s andirons: two side by side and one across them, about 60 centimetres across.', s: { width: 0.6, logs: 3, lay: 'across', lean: 0, sides: 6, hot: 1, flames: 0.9, sparks: 0.6 } },
-  big: { label: 'Big fire', tip: 'A bonfire: seven heavy logs leaning in, nearly two metres across, more flames and sparks.', s: { width: 1.8, logs: 7, lay: 'tent', lean: 46, sides: 5, hot: 1.25, flames: 1.4, sparks: 1.6 } },
+  big: { label: 'Big fire', tip: 'A bonfire: seven heavy logs leaning in, nearly two metres across, more flames and sparks.', s: { width: 1.8, logs: 7, lay: 'tent', lean: 46, sides: 7, hot: 1.25, flames: 1.4, sparks: 1.6 } },
   cabin: { label: 'Log-cabin lay', tip: 'Logs crossed in pairs, each pair on the last, square like a cabin\'s corner: burns evenly, a good bed of coals.', s: { width: 0.9, logs: 6, lay: 'cabin', lean: 0, sides: 4, hot: 1, flames: 0.9, sparks: 1 } },
   coals: { label: 'Bed of coals', tip: 'Short pieces in a low pile, hardly a flame: what a furnace mouth or a smelter\'s hearth would hold.', s: { width: 0.8, logs: 9, lay: 'heap', lean: 0, sides: 5, hot: 1.4, flames: 0.25, sparks: 0.5 } },
 };
-export const FIRE_DEFAULTS = { width: 0.9, logs: 4, lay: 'tent', lean: 38, sides: 5, hot: 1, flames: 1, sparks: 1, seed: 0, quality: 'normal' };
+export const FIRE_DEFAULTS = { width: 0.9, logs: 4, lay: 'tent', lean: 38, sides: 7, hot: 1, flames: 1, sparks: 1, seed: 0, quality: 'normal' };
 
 // THE SUMS from a life number (the same in the shaders, LEVELS_GLSL): how much heat in the cracks, how big the flames,
 // how much of the wood has charred, how much ash lies over it
