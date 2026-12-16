@@ -27,9 +27,11 @@
 //               'heap' (short pieces in a low pile: a bed of coals, for a furnace mouth or a smelter)
 //     lean      degrees up from the ground for 'tent'; sides: faces round a log (4 squared .. 7 nearly round)
 //     hot       how hot (0.3 .. 1.6: how far and how bright the glow reaches); flames: 0 none .. 2 lively; sparks 0 .. 2
-//     quality   'potato' | 'normal' | 'gaming' (how many faces, flames and sparks; the shader's finer cracks)
+//     quality   'potato' | 'normal' | 'gaming' (how many pieces to a log, flames and sparks; potato's shader skips the fine cracks)
 //     ground    (x, z) -> the ground's height there, relative to the fire's foot, in the fire's own frame (for the
-//               glow laid on it); default flat
+//               glow laid on it); default flat. patch: false leaves the glow on the ground out (a fire indoors)
+//     bedR      metres: the bed of ash and coals' reach (default from the lay); bedH its height in the middle (a mound)
+//     thick     the logs' thickness, against the usual (1)
 //     logList   [{ a: [x, y, z], b: [x, y, z], r }]: lay these logs instead (a: the outer end, b: the end toward the heart)
 //     heart     [x, y, z] the heart of the fire (default: worked out from the lay)
 //     wood      [r, g, b] the cold wood's colour (0 .. 1, sRGB), bark [r, g, b]
@@ -51,39 +53,16 @@
 //                            them (up to four fires: setWarmth(i, worldPosition, strength, reach)), for stones in a
 //                            ring and what stands near; no real light
 import * as THREE from 'three';
+import { FIRE_STATES, FIRE_SIZES, FIRE_DEFAULTS, EMBER, fireLevels, layLogs, rngOf } from './life.js';
 
-export const FIRE_STATES = ['cold', 'catching', 'burning', 'dying', 'embers'];
-const LIFE = { cold: 0, catching: 1, burning: 1, dying: 2, embers: 2 };
+export { FIRE_STATES, FIRE_SIZES, FIRE_DEFAULTS, EMBER, fireLevels, layLogs };
 
-// THE SIZES: a few ready-made fires. Settings any fire can take: a furnace mouth or a smelter would be a 'heap' with few
-// flames and a high `hot` (none of those props built here).
-export const FIRE_SIZES = {
-  camp: { label: 'Small campfire', tip: 'A camp\'s cooking fire in a ring of stones: four split logs leaning in to a point, a little under a metre across.', s: { width: 0.9, logs: 4, lay: 'tent', lean: 38, sides: 5, hot: 1, flames: 1, sparks: 1 } },
-  star: { label: 'Cowboy star fire', tip: 'Five logs lying flat on the ground with their ends pushed together in the middle, pushed in further as they burn: the trail\'s way to make a few logs last the night.', s: { width: 1.4, logs: 5, lay: 'star', lean: 0, sides: 6, hot: 0.9, flames: 0.7, sparks: 0.8 } },
-  hearth: { label: 'Hearth fire', tip: 'Logs laid across a fireplace\'s andirons: two side by side and one across them, about 60 centimetres across.', s: { width: 0.6, logs: 3, lay: 'across', lean: 0, sides: 6, hot: 1, flames: 0.9, sparks: 0.6 } },
-  big: { label: 'Big fire', tip: 'A bonfire: seven heavy logs leaning in, nearly two metres across, more flames and sparks.', s: { width: 1.8, logs: 7, lay: 'tent', lean: 46, sides: 5, hot: 1.25, flames: 1.4, sparks: 1.6 } },
-  cabin: { label: 'Log-cabin lay', tip: 'Logs crossed in pairs, each pair on the last, square like a cabin\'s corner: burns evenly, a good bed of coals.', s: { width: 0.9, logs: 6, lay: 'cabin', lean: 0, sides: 4, hot: 1, flames: 0.9, sparks: 1 } },
-  coals: { label: 'Bed of coals', tip: 'Short pieces in a low pile, hardly a flame: what a furnace mouth or a smelter\'s hearth would hold.', s: { width: 0.8, logs: 9, lay: 'heap', lean: 0, sides: 5, hot: 1.4, flames: 0.25, sparks: 0.5 } },
-};
-export const FIRE_DEFAULTS = { width: 0.9, logs: 4, lay: 'tent', lean: 38, sides: 5, hot: 1, flames: 1, sparks: 1, seed: 0, quality: 'normal' };
 const QUAL = {
-  potato: { rings: 2, flames: 0.6, sparks: 0.35, patch: 4, fine: 0 },
-  normal: { rings: 4, flames: 1, sparks: 1, patch: 8, fine: 0 },
-  gaming: { rings: 6, flames: 1.4, sparks: 1.6, patch: 10, fine: 1 },
+  potato: { rings: 2, flames: 0.6, sparks: 0.35, patch: 4 },
+  normal: { rings: 4, flames: 1, sparks: 1, patch: 8 },
+  gaming: { rings: 6, flames: 1.4, sparks: 1.6, patch: 10 },
 };
 
-// THE SUMS from a life number (the same in the shaders, LEVELS_GLSL): how much heat in the cracks, how big the flames,
-// how much of the wood has charred, how much ash lies over it
-export const EMBER = 0.42;   // the embers' heat, against the burning fire's 1
-export function fireLevels(L, out = {}) {
-  const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  out.life = L;
-  out.heat = L < 1 ? ss(0.05, 1, L) : L < 2 ? 1 + (EMBER - 1) * ss(1, 2, L) : EMBER * (1 - ss(2, 3, L));
-  out.flames = L < 1 ? ss(0.03, 0.45, L) * (1 + 0.45 * Math.sin(Math.min(1, L) * Math.PI)) : 1 - ss(1, 1.65, L);
-  out.char = Math.min(1, Math.max(0, L * 1.4));
-  out.ash = ss(1.15, 2, L);
-  return out;
-}
 const LEVELS_GLSL = `
   vec4 fireLev(float L) {   // x heat, y flames, z char, w ash (as fireLevels)
     float heat = L < 1.0 ? smoothstep(0.05, 1.0, L) : (L < 2.0 ? mix(1.0, ${EMBER.toFixed(3)}, smoothstep(1.0, 2.0, L)) : ${EMBER.toFixed(3)} * (1.0 - smoothstep(2.0, 3.0, L)));
@@ -109,7 +88,6 @@ function tickClock() { const t = clock(); if (t !== stamp) { stamp = t; FIRE_U.u
 // ── THE PICTURE: painted once. A tileable 256 x 256 sheet: R how far in from the nearest crack (0 on it, 1 in the middle
 // of a block), G the block's own shade, B a soft noise (wood grain, the flames' licks), A finer cracks (half the size) ──
 let crackTex = null;
-function rngOf(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function cells(G, jitter, seed) {
   const r = rngOf(seed), P = new Float32Array(G * G * 3);
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const k = (j * G + i) * 3; P[k] = i + 0.5 + (r() - 0.5) * jitter; P[k + 1] = j + 0.5 + (r() - 0.5) * jitter; P[k + 2] = r(); }
@@ -159,7 +137,7 @@ function logMaterial(quality) {
   const key = 'logs-' + (QUAL[quality] ? quality : 'normal');
   if (mats[key]) return mats[key];
   crackTexture();
-  const fine = QUAL[quality] ? QUAL[quality].fine : 0;
+  const cheap = quality === 'potato';   // (potato: one look-up fewer for the wobble, none for the fine cracks or the drifting patches)
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 });
   m.name = 'fire-logs';
   m.onBeforeCompile = (sh) => {
@@ -168,7 +146,7 @@ function logMaterial(quality) {
       .replace('#include <common>', `#include <common>
         uniform float uTime;
         attribute vec4 aLife; attribute vec4 aFire; attribute vec3 aInfo; attribute vec3 aWood;
-        varying vec4 vLev; varying vec2 vFUv; varying vec3 vInfo; varying float vBreath; varying vec3 vWood; varying float vHotMul;
+        varying vec4 vLev; varying vec2 vFUv; varying vec3 vInfo; varying float vBreath; varying vec3 vWood; varying float vHotMul; varying float vFar;
         ${LEVELS_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         { float L = fireLife(aLife); vLev = fireLev(L);
@@ -176,16 +154,19 @@ function logMaterial(quality) {
           // (each part of the fire breathes from its own place in the noise: slow waves crawl over the logs)
           vBreath = fireBreath(uTime, aFire.z * 17.0 + dot(position, vec3(1.7, 2.3, 1.1)) / max(aFire.w, 0.2) * 0.9);
           // (burnt down: the logs sink and draw in toward the middle as the ash comes)
-          if (aInfo.y < 1.5 || aInfo.y > 2.5) { transformed.y *= 1.0 - 0.45 * vLev.w; transformed.xz *= 1.0 - 0.08 * vLev.w; } }`);
+          if (aInfo.y < 1.5 || aInfo.y > 2.5) { transformed.y *= 1.0 - 0.55 * vLev.w; transformed.xz *= 1.0 - 0.3 * vLev.w; } }`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        // (further off, where the cracks would be smaller than a pixel or two, their light is spread over the wood instead)
+        vFar = smoothstep(2.5, 11.0, -mvPosition.z / max(aFire.w, 0.2));`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float uTime; uniform float uBright; uniform sampler2D uCrack;
-        varying vec4 vLev; varying vec2 vFUv; varying vec3 vInfo; varying float vBreath; varying vec3 vWood; varying float vHotMul;
+        varying vec4 vLev; varying vec2 vFUv; varying vec3 vInfo; varying float vBreath; varying vec3 vWood; varying float vHotMul; varying float vFar;
         // the glow's colour by how hot (0 .. 1.3): dull red, orange, yellow, nearly white
         vec3 fireRamp(float h) {
           vec3 c = mix(vec3(0.4, 0.02, 0.0), vec3(1.0, 0.2, 0.01), smoothstep(0.0, 0.5, h));
-          c = mix(c, vec3(1.0, 0.5, 0.08), smoothstep(0.45, 0.9, h));
-          return mix(c, vec3(1.0, 0.82, 0.45), smoothstep(0.9, 1.35, h));
+          c = mix(c, vec3(1.0, 0.42, 0.05), smoothstep(0.45, 0.9, h));
+          return mix(c, vec3(1.0, 0.66, 0.2), smoothstep(0.9, 1.35, h));
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 fireGlow = vec3(0.0);
@@ -193,57 +174,66 @@ function logMaterial(quality) {
           bool cap = kind > 0.5 && kind < 1.5, bed = kind > 1.5 && kind < 2.5, bark = kind > 2.5;
           // (the blocks a little longer along the grain than across; their borders wobble: the picture is looked up
           // through a soft noise)
-          vec2 uvA = vFUv * (bed ? vec2(0.5) : vec2(0.21, 0.33));
+          vec2 uvA = vFUv * (bed ? vec2(0.5) : vec2(0.11, 0.36));   // (logs: the blocks long along the grain, so most cracks run along it)
           vec2 wob = vec2(texture2D(uCrack, vFUv * 0.07 + seed * 1.3).b, texture2D(uCrack, vFUv * 0.07 + seed * 2.1 + 0.37).b) - 0.5;
-          vec2 wob2 = vec2(texture2D(uCrack, vFUv * 0.31 + seed * 0.7).b, texture2D(uCrack, vFUv * 0.31 + seed * 1.9 + 0.61).b) - 0.5;
+          vec2 wob2 = ${cheap ? 'vec2(0.0)' : 'vec2(texture2D(uCrack, vFUv * 0.31 + seed * 0.7).b, texture2D(uCrack, vFUv * 0.31 + seed * 1.9 + 0.61).b) - 0.5'};
           vec2 q = uvA + wob * 0.24 + wob2 * 0.07 + vec2(seed * 7.13, seed * 3.71);
           vec4 T = texture2D(uCrack, q);
           float edge = T.r, block = T.g;
           // (finer cracks splitting the bigger blocks, the more so where it's hot: two sizes, so it never reads as a net)
-          float fineE = texture2D(uCrack, q * 1.37 + vec2(0.31, 0.17)).a;
+          float fineE = ${cheap ? '1.0' : 'texture2D(uCrack, q * 1.37 + vec2(0.31, 0.17)).a'};
           if (cap) { float rr = length(vFUv); edge = min(edge, abs(fract(rr * 2.2 + block * 0.3) - 0.5) * 2.6 + 0.12); }
           float wv = 0.45 + 1.1 * texture2D(uCrack, q * 0.45 + 0.11).b;   // (some cracks wider than others)
           // how hot here: the fire's heat, how near the heart, its breath, hotter and cooler patches drifting slowly
           // over the wood, each block's own flutter
           float flutter = 0.72 + 0.28 * sin(uTime * (0.5 + block * 1.2) + block * 41.0);
-          float patchy = texture2D(uCrack, vFUv * 0.045 + vec2(seed * 5.1 + uTime * 0.006, seed * 2.7 - uTime * 0.004)).b;
-          float h = vLev.x * vInfo.x * vHotMul * (0.62 + 0.62 * vBreath) * (0.45 + 1.15 * patchy * patchy * 1.6);
+          float patchy = ${cheap ? '0.5 + 0.3 * sin(vFUv.x * 0.9 + seed * 20.0)' : 'texture2D(uCrack, vFUv * 0.045 + vec2(seed * 5.1 + uTime * 0.006, seed * 2.7 - uTime * 0.004)).b'};
+          float h = vLev.x * vHotMul * pow(vInfo.x, 0.8) * 1.55 * (0.78 + 0.44 * vBreath) * (0.55 + 0.9 * patchy);   // (about 1 by the heart, 0.3 halfway, 0 at the cold end)
           // the char spreads out from the heart as it catches (a front along the logs), the ash comes over it as it dies
           float charred = smoothstep(0.0, 0.25, vLev.z * 1.25 - (1.0 - vInfo.x) * 0.9);
           float lit = smoothstep(0.0, 0.3, vLev.z * 1.3 - (1.0 - vInfo.x) * 1.05);
           h *= lit;
+          h *= mix(1.0, 0.45 + 1.1 * vBreath, vLev.w);   // (the embers breathe deeper)
           float g, hc;
           if (bed) {
             // the bed: coals (some blocks) glowing through, grey ash and dark between them
-            float coal = smoothstep(0.7, 0.85, block + (vInfo.x - 0.45) * 0.6 + wob.x * 0.6) * smoothstep(0.12, 0.45, vInfo.x), inner = smoothstep(0.05, 0.5, edge) * smoothstep(0.1, 0.4, fineE);
+            float coal = smoothstep(0.76, 0.9, block + (vInfo.x - 0.45) * 0.6 + wob.x * 0.6) * smoothstep(0.12, 0.45, vInfo.x), inner = smoothstep(0.05, 0.5, edge) * smoothstep(0.1, 0.4, fineE);
             g = coal * inner * smoothstep(0.03, 0.35, h) * flutter * (0.55 + 0.45 * wv);
-            hc = h * (0.4 + 0.5 * inner) * (0.7 + 0.3 * block);
+            hc = min(h * (0.3 + 0.4 * inner) * (0.7 + 0.3 * block), 0.7);   // (coals orange and red, never white)
+            // (the rim of the bed ragged, frayed into the ground as scattered ash rather than a hard edge)
+            if (T.b * 0.7 + wob.y + 0.35 > smoothstep(0.0, 0.3, vInfo.x) * 1.4) discard;
           } else {
-            edge = min(edge, mix(1.0, 0.35 + 0.65 * fineE, smoothstep(0.25, 0.8, h)));
-            // the cracks open wider where it's hotter, with a soft bleed of light round them; deep in the heart the
-            // blocks glow right through
-            float w = (0.05 + 0.24 * clamp(h, 0.0, 1.2)) * wv;
+            edge = min(edge, mix(1.0, 0.4 + 0.6 * fineE, smoothstep(0.3, 0.85, h)));
+            // THREE BANDS OF HEAT along a log. Near the heart the cracks widen and run together: broad soft pools of
+            // light with small dark islands of char left between. Halfway out they break into shorter cracks, uneven
+            // in width. Toward the cold end only a few dull red threads survive, then black. And a soft light bleeds
+            // onto the char beside every crack, so it looks lit from inside rather than drawn on.
+            float pool = smoothstep(0.38, 0.9, h);
+            float w = (0.02 + 0.12 * smoothstep(0.12, 0.6, h) + 1.7 * pool * (0.6 + 0.6 * block)) * wv;
             float crack = 1.0 - smoothstep(w * 0.3, w, edge);
-            float bleed = exp(-edge * (12.0 - 8.5 * clamp(h, 0.0, 1.0))) * smoothstep(0.25, 0.95, h);
-            float through = smoothstep(0.75, 1.3, h * (0.65 + 0.7 * block));
-            g = clamp(crack * smoothstep(0.02, 0.18, h) * flutter + bleed * 0.75 + through * 0.6, 0.0, 1.0);
-            hc = h * (0.45 + 0.4 * crack) + through * 0.15;
+            float brk = texture2D(uCrack, q * 2.3 + vec2(0.53, 0.19)).b;            // (which bits of a crack stay lit)
+            crack *= smoothstep(0.62 - h * 0.75, 0.74 - h * 0.75, brk);
+            float bleed = exp(-edge * mix(13.0, 2.2, pool)) * smoothstep(0.12, 0.85, h) * (0.6 + 0.4 * wv);
+            g = clamp(crack * smoothstep(0.02, 0.15, h) * flutter + bleed * (0.3 + 0.45 * pool), 0.0, 1.0);
+            hc = h * (0.5 + 0.3 * crack) + pool * 0.08;
+            g = mix(g, clamp(smoothstep(0.05, 0.9, h) * 0.8, 0.0, 1.0), vFar);
+            hc = mix(hc, h * 0.85, vFar);
           }
-          fireGlow = fireRamp(hc) * g * (0.5 + 2.4 * clamp(hc, 0.0, 1.3)) * uBright;
+          fireGlow = fireRamp(hc) * g * (0.6 + 1.5 * clamp(hc, 0.0, 1.2)) * uBright;
           // the colour: wood (cold) -> char (nearly black, a shade a block) -> ash (grey) over the blocks
           float grain = texture2D(uCrack, vec2(vFUv.x * 0.04 + seed, vFUv.y * 0.9)).b;
           vec3 wood = vWood * (0.75 + 0.5 * grain);
           if (bark) wood = vWood * 0.42 * (0.7 + 0.6 * texture2D(uCrack, vec2(vFUv.x * 0.08, vFUv.y * 0.6) + seed).b) * (0.8 + 0.4 * step(0.12, edge));
           if (cap) wood = vWood * 1.18 * (0.85 + 0.3 * fract(length(vFUv) * 3.0));
           vec3 charC = vec3(0.022, 0.019, 0.017) * (0.65 + 0.7 * block) * (0.55 + 0.45 * smoothstep(0.0, 0.3, edge));
-          vec3 ashC = vec3(0.42, 0.4, 0.38) * (0.75 + 0.35 * block);
+          vec3 ashC = vec3(0.3, 0.3, 0.295) * (0.7 + 0.45 * block);
           vec3 c = mix(wood, charC, charred);
           float ash = vLev.w * smoothstep(0.08, 0.3, edge) * (0.85 + 0.15 * block);
-          if (bed) { c = mix(vec3(0.2, 0.19, 0.18) * (0.6 + 0.6 * block), vec3(0.035, 0.03, 0.028), smoothstep(0.25, 0.85, vInfo.x)); ash = max(ash * 0.7, (1.0 - vInfo.x) * 0.45); }
+          if (bed) { c = mix(vec3(0.14, 0.135, 0.13) * (0.7 + 0.5 * block), vec3(0.05, 0.045, 0.042) * (0.7 + 0.6 * block), clamp(vInfo.x * 1.1, 0.0, 1.0) * 0.8); ash = max(ash * 0.7, (1.0 - clamp(vInfo.x * 1.4, 0.0, 1.0)) * 0.35); }   // (no hard edge: ash out to the rim, darker toward the middle)
           c = mix(c, ashC, clamp(ash, 0.0, 1.0));
           diffuseColor.rgb = c * (1.0 - g * 0.85);
           // (the fire lights its own wood: the faces toward the heart warm, the ash on embers a dull orange-grey)
-          fireGlow += diffuseColor.rgb * vec3(1.0, 0.45, 0.16) * vLev.x * (0.15 + 0.85 * vInfo.x) * (0.8 + 0.4 * vBreath) * 1.3 * uBright;
+          fireGlow += diffuseColor.rgb * vec3(1.0, 0.45, 0.16) * vLev.x * (0.15 + 0.85 * vInfo.x) * (0.8 + 0.4 * vBreath) * (1.3 - 0.9 * vLev.w) * uBright;
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance = fireGlow;`);
@@ -275,6 +265,7 @@ function glowMaterial() {
         float sc = length(modelMatrix[0].xyz);
         vec4 mv;
         if (aInfo.y < 0.5) {                         // the glow laid on the ground: as laid, nudged toward the camera
+          vT = aCard.z;
           mv = modelViewMatrix * vec4(p, 1.0);
           mv.xyz *= 1.0 - 0.004;
         } else if (aInfo.y < 1.5) {                  // the glow between the logs: a card facing the camera
@@ -316,10 +307,11 @@ function glowMaterial() {
         float r2 = dot(vQ, vQ);
         if (vKind < 0.5) {                           // the ground's warm flicker
           float f = 1.0 - smoothstep(0.0, 1.0, sqrt(r2));
+          f *= 0.25 + 0.75 * smoothstep(vT * 0.7, vT * 1.4, sqrt(r2));   // (the bed of ash lights itself: none of this under it, so no hard line where the bed rises)
           col = vec3(1.0, 0.45, 0.16) * f * f * f * uPatch * vLev.x * vHot * (0.75 + 0.5 * vBreath);
         } else if (vKind < 1.5) {                    // the soft glow between the logs
           float f = exp(-r2 * 3.0) * max(0.0, 1.0 - r2);
-          col = mix(vec3(1.0, 0.32, 0.05), vec3(1.0, 0.66, 0.26), f) * f * 0.3 * vLev.x * vHot * (0.7 + 0.5 * vBreath);
+          col = mix(vec3(1.0, 0.22, 0.03), vec3(1.0, 0.45, 0.1), f) * f * 0.1 * vLev.x * vHot * (0.7 + 0.5 * vBreath);
         } else if (vKind < 2.5) {                    // a flame: a tongue cut from rising noise, yellow at its root, red at its tips
           float y = vQ.y * 0.5 + 0.5, x = vQ.x;
           float n = texture2D(uCrack, vec2(x * 0.18 + vSeed, y * 0.3 - uTime * 0.55)).b * 0.6 + texture2D(uCrack, vec2(x * 0.37 + vSeed * 2.0, y * 0.62 - uTime * 1.15)).b * 0.4;
@@ -328,8 +320,8 @@ function glowMaterial() {
           float a = smoothstep(0.0, 0.22, d);
           float core = smoothstep(0.15, 0.55, d) * (1.0 - y);
           col = mix(vec3(0.85, 0.16, 0.02), vec3(1.0, 0.55, 0.1), smoothstep(0.0, 0.35, d));
-          col = mix(col, vec3(1.0, 0.85, 0.5), core);
-          col *= a * (1.0 - 0.55 * y) * min(vT, 1.0) * 0.6;
+          col = mix(col, vec3(1.0, 0.75, 0.35), core * 0.8);
+          col *= a * (1.0 - 0.55 * y) * min(vT, 1.0) * 0.3;
         } else {                                     // a spark
           float f = exp(-r2 * 5.0);
           col = vec3(1.0, 0.62, 0.2) * f * vT * 2.2;
@@ -352,61 +344,6 @@ function glowMaterial() {
   return m;
 }
 
-// ── THE LOGS LAID: [{ a, b, r }] for each lay (a the outer end, b the end toward the heart), and where the heart is ──
-function layLogs(S, rnd) {
-  const W = S.width, n = Math.max(1, Math.round(S.logs)), out = [], jit = (k) => (rnd() - 0.5) * k;
-  const r0 = Math.max(0.025, W * 0.085);
-  let heart = [0, 0, 0];
-  if (S.lay === 'star') {
-    for (let i = 0; i < n; i++) {
-      const a = (i + 0.5 + jit(0.35)) / n * Math.PI * 2, r = r0 * (0.9 + rnd() * 0.25), inR = W * 0.05 + rnd() * W * 0.04;
-      out.push({ a: [Math.cos(a) * W * 0.5, r, Math.sin(a) * W * 0.5], b: [Math.cos(a) * inR, r * (1 + rnd() * 0.6), Math.sin(a) * inR], r });
-    }
-    heart = [0, r0 * 1.3, 0];
-  } else if (S.lay === 'cabin') {
-    const layers = Math.max(1, Math.ceil(n / 2)), half = W * 0.36;
-    let y = r0; let k = 0;
-    for (let l = 0; l < layers; l++) {
-      const along = l % 2 === 0, r = r0 * (0.95 - l * 0.06);
-      for (const s of [-1, 1]) {
-        if (k++ >= n) break;
-        const off = s * half * (1 - l * 0.08), len = W * 0.5 * (1 - l * 0.05);
-        out.push(along ? { a: [-len, y, off + jit(0.02)], b: [len, y, off + jit(0.02)], r } : { a: [off + jit(0.02), y, -len], b: [off + jit(0.02), y, len], r });
-      }
-      y += r * 1.8;
-    }
-    heart = [0, r0 * 0.9, 0];
-  } else if (S.lay === 'across') {
-    // two side by side across the fire (as on andirons), the rest laid slantwise over them
-    const len = W * 0.5;
-    for (let i = 0; i < n; i++) {
-      const r = r0 * (1.05 - i * 0.08) * (0.95 + rnd() * 0.1);
-      if (i < 2) { const z = (i ? -1 : 1) * W * 0.17; out.push({ a: [-len, r + W * 0.02, z + jit(0.03)], b: [len, r + W * 0.02, z + jit(0.03)], r }); }
-      else { const t = 0.5 + i * 0.2, y = r0 * 2.6 + (i - 2) * r0 * 1.7; out.push({ a: [-len * 0.85, y + jit(0.02), Math.sin(t) * W * 0.2], b: [len * 0.85, y + jit(0.02), -Math.sin(t) * W * 0.2], r }); }
-    }
-    heart = [0, r0 * 0.6, 0];
-  } else if (S.lay === 'heap') {
-    for (let i = 0; i < n; i++) {
-      const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * W * 0.28, yaw = rnd() * Math.PI, len = W * (0.16 + rnd() * 0.14), r = r0 * (0.55 + rnd() * 0.5);
-      const cx = Math.cos(a) * d, cz = Math.sin(a) * d, y = r + (1 - d / (W * 0.3)) * r0 * 1.3 * rnd();
-      const dx = Math.cos(yaw) * len / 2, dz = Math.sin(yaw) * len / 2, tilt = jit(0.4) * r;
-      out.push({ a: [cx - dx, y - tilt, cz - dz], b: [cx + dx, y + tilt, cz + dz], r });
-    }
-    heart = [0, r0 * 0.5, 0];
-  } else {   // tent: leaning in to a point over the middle
-    const lean = Math.max(15, Math.min(75, S.lean || 38)) * Math.PI / 180, foot = W * 0.46;
-    let top = 0;
-    for (let i = 0; i < n; i++) {
-      const a = (i + 0.5 + jit(0.45)) / n * Math.PI * 2, r = r0 * (0.85 + rnd() * 0.35), f = foot * (0.88 + rnd() * 0.2), tipR = W * (0.02 + rnd() * 0.05);
-      const l = lean * (0.9 + rnd() * 0.2), h = Math.tan(l) * (f - tipR);
-      out.push({ a: [Math.cos(a) * f, r * 0.7, Math.sin(a) * f], b: [Math.cos(a + jit(0.5)) * tipR, h + r, Math.sin(a + jit(0.5)) * tipR], r });
-      top = Math.max(top, h);
-    }
-    heart = [0, top * 0.32 + r0, 0];
-  }
-  return { logs: out, heart };
-}
-
 // ── ONE FIRE ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const _v = new THREE.Vector3();
 let fireN = 0;
@@ -415,18 +352,21 @@ export function makeFire(opts = {}) {
   const Q = QUAL[S.quality] || QUAL.normal, seed = S.seed || (Math.floor(Math.random() * 1e6) + 1 + ++fireN);
   const rnd = rngOf(seed * 7 + 3), W = S.width;
   const laid = S.logList ? { logs: S.logList, heart: S.heart || [0, W * 0.08, 0] } : layLogs(S, rnd);
-  const heart = new THREE.Vector3(...(S.heart || laid.heart)), reach = W * 0.72 * (0.7 + 0.3 * S.hot);
+  const heart = new THREE.Vector3(...(S.heart || laid.heart)), reach = W * 0.56 * (0.7 + 0.3 * S.hot);   // (a tent's feet just outside it: their ends go cold)
   const fireSeed = rngOf(seed)() * 100;
   const wood = (S.wood || [0.47, 0.35, 0.24]).map((c) => Math.pow(c, 2.2)), bark = (S.bark || [0.33, 0.27, 0.22]).map((c) => Math.pow(c, 2.2));
 
   // THE SOLID MESH: the logs and the bed of embers and ash
   const P = [], N = [], UV = [], INF = [], WD = [];
   const hotAt = (p, n) => {
-    const d = _v.set(p[0] - heart.x, p[1] - heart.y, p[2] - heart.z).length(), near = Math.pow(Math.max(0, 1 - d / reach), 1.15);
+    const d = _v.set(p[0] - heart.x, p[1] - heart.y, p[2] - heart.z).length(), near = Math.pow(Math.max(0, 1 - d / reach), 1.5);
     _v.multiplyScalar(-1 / Math.max(d, 1e-4));   // (toward the heart)
-    const face = n ? 0.55 + 0.45 * Math.max(0, n[0] * _v.x + n[1] * _v.y + n[2] * _v.z) + 0.2 * Math.max(0, -n[1]) : 1;
+    const face = n ? 0.78 + 0.22 * Math.max(0, n[0] * _v.x + n[1] * _v.y + n[2] * _v.z) + 0.12 * Math.max(0, -n[1]) : 1;
     return Math.min(1, near * face);
   };
+  // (one triangle, wound so its front faces the way its normal says: three culls the back faces)
+  const tri = (va, vb, vc, n) => { const [p0, p1, p2] = [va[0], vb[0], vc[0]]; const cx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]), cy = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]), cz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
+    for (const v of (cx * n[0] + cy * n[1] + cz * n[2] < 0 ? [va, vc, vb] : [va, vb, vc])) vert(...v); };
   const vert = (p, n, uv, kind, s, col) => { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); UV.push(uv[0], uv[1]); INF.push(hotAt(p, kind === 2 ? null : n), kind, s); WD.push(col[0], col[1], col[2]); };
   const sides = Math.max(3, Math.min(8, Math.round(S.sides))), rings = Q.rings;
   const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), E1 = new THREE.Vector3(), E2 = new THREE.Vector3(), up = new THREE.Vector3();
@@ -453,8 +393,8 @@ export function makeFire(opts = {}) {
         const ta = i / rings, tb = (i + 1) / rings;
         corner(k, ta, c0); corner(k + 1, ta, c1); corner(k, tb, c2); corner(k + 1, tb, c3);
         const ua = ta * len / r, ub = tb * len / r, n = fn.toArray();
-        vert(c0.toArray(), n, [ua, around], kind, s, col); vert(c1.toArray(), n, [ua, around + wf], kind, s, col); vert(c3.toArray(), n, [ub, around + wf], kind, s, col);
-        vert(c0.toArray(), n, [ua, around], kind, s, col); vert(c3.toArray(), n, [ub, around + wf], kind, s, col); vert(c2.toArray(), n, [ub, around], kind, s, col);
+        const V0 = [c0.toArray(), n, [ua, around], kind, s, col], V1 = [c1.toArray(), n, [ua, around + wf], kind, s, col], V2 = [c2.toArray(), n, [ub, around], kind, s, col], V3 = [c3.toArray(), n, [ub, around + wf], kind, s, col];
+        tri(V0, V1, V3, n); tri(V0, V3, V2, n);
         logTris += 2;
       }
       around += wf;
@@ -465,16 +405,16 @@ export function makeFire(opts = {}) {
       for (let k = 0; k < sides; k++) {
         corner(k, t, c0); corner(k + 1, t, c1);
         const uvOf = (c) => { _v.copy(c).sub(m); return [_v.dot(E1) / rr * 1.2, _v.dot(E2) / rr * 1.2]; };
-        const tri = t ? [m, c0, c1] : [m, c1, c0];
-        for (const c of tri) vert(c.toArray(), n, c === m ? [0, 0] : uvOf(c), 1, s, wood);
+        tri(...[m, c0, c1].map((c) => [c.toArray(), n, c === m ? [0, 0] : uvOf(c), 1, s, wood]), n);
         logTris++;
       }
     }
     void li;
   });
   // the bed: a low round of ash and embers under the logs, a little higher in the middle
-  const bedR = S.lay === 'across' ? W * 0.4 : S.lay === 'heap' ? W * 0.42 : W * 0.38, segs = Q.rings >= 4 ? 14 : 9, bedRings = Q.rings >= 4 ? 3 : 2;
-  const bedAt = (a, f) => { const wob = 1 + 0.08 * Math.sin(a * 3 + fireSeed) + 0.05 * Math.sin(a * 7 + fireSeed * 2); const rr = bedR * f * wob; return [Math.cos(a) * rr, 0.012 + W * 0.035 * (1 - f * f), Math.sin(a) * rr]; };
+  const bedR = S.bedR || (S.lay === 'across' ? W * 0.4 : S.lay === 'heap' ? W * 0.42 : W * 0.38), segs = Q.rings >= 4 ? 14 : 9, bedRings = Q.rings >= 4 ? 3 : 2;
+  const bedH = S.bedH || W * 0.035;
+  const bedAt = (a, f) => { const wob = 1 + 0.08 * Math.sin(a * 3 + fireSeed) + 0.05 * Math.sin(a * 7 + fireSeed * 2); const rr = bedR * f * wob; return [Math.cos(a) * rr, 0.012 + bedH * (1 - Math.pow(f, S.bedH ? 3 : 2)), Math.sin(a) * rr]; };
   const bedUv = (p) => [p[0] / (W * 0.065), p[2] / (W * 0.065)];
   let bedTris = 0;
   for (let j = 0; j < bedRings; j++) for (let i = 0; i < segs; i++) {
@@ -501,14 +441,14 @@ export function makeFire(opts = {}) {
   const card = (p, kind, s, c4list) => { for (const c of c4list) { GP.push(p[0], p[1], p[2]); GC.push(...c); GI.push(1, kind, s); } GIdx.push(gv, gv + 1, gv + 2, gv, gv + 2, gv + 3); gv += 4; };
   const quad = (x, y, z, w) => [[-1, -1, x, y], [1, -1, x, y], [1, 1, x, y], [-1, 1, x, y]].map((q) => [q[0], q[1], z, w]);
   // the ground: a grid laid on the land round the fire
-  const ground = S.ground || (() => 0), PR = W * 2.3 + 0.4, pn = Q.patch;
+  const ground = S.ground || (() => 0), PR = W * 2.3 + 0.4, pn = S.patch === false ? 0 : Q.patch;
   const patchStart = gv;
-  for (let j = 0; j <= pn; j++) for (let i = 0; i <= pn; i++) {
+  if (pn) for (let j = 0; j <= pn; j++) for (let i = 0; i <= pn; i++) {
     const qx = -1 + 2 * i / pn, qz = -1 + 2 * j / pn, x = qx * PR, z = qz * PR;
-    GP.push(x, ground(x, z) + 0.03, z); GC.push(qx, qz, 0, 0); GI.push(1, 0, 0);
+    GP.push(x, ground(x, z) + 0.03, z); GC.push(qx, qz, bedR / PR, 0); GI.push(1, 0, 0);   // (z: the bed's share of it, left out)
   }
   for (let j = 0; j < pn; j++) for (let i = 0; i < pn; i++) { const k = patchStart + j * (pn + 1) + i; GIdx.push(k, k + pn + 1, k + 1, k + 1, k + pn + 1, k + pn + 2); }
-  gv += (pn + 1) * (pn + 1);
+  if (pn) gv += (pn + 1) * (pn + 1);
   // the glow between the logs (pulled toward the camera a little, so the logs in front don't cut it off hard)
   card(heart.toArray(), 1, 0, quad(0, 0, W * 0.5, W * 0.05));
   // the flames: a few, near the heart, low
@@ -589,7 +529,7 @@ export function warmTouch(mat) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec3 wsum = vec3(0.0);
           for (int i = 0; i < 4; i++) { vec4 P = uWarmP[i]; if (P.w <= 0.0) continue; vec3 d = P.xyz - vWarmW; float L = length(d);
-            float f = max(0.0, 1.0 - L / P.w); wsum += uWarmC * f * f * (0.25 + 0.75 * max(0.0, dot(normalize(vWarmN), d / max(L, 1e-3)))) * uWarmK[i]; }
+            float f = max(0.0, 1.0 - L / P.w); wsum += uWarmC * f * f * (0.04 + 0.96 * max(0.0, dot(normalize(vWarmN), d / max(L, 1e-3)))) * uWarmK[i]; }
           totalEmissiveRadiance += wsum * diffuseColor.rgb * 2.2; }`);
   };
   const key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';

@@ -10,7 +10,8 @@
 //   until __fire.advance(seconds): for pictures)   ?closed (no windows open)   any setting by name
 import * as THREE from 'three';
 import { makeFire, FIRE_SIZES, FIRE_DEFAULTS, FIRE_U, setFireClock, fireLevels, warmTouch, setWarmth } from '../../shared/fire/fire.js?v=1';
-import { buildStone } from './lib/stones.js?v=1';
+import { rockGeometry } from './lib/rock.js?v=1';
+import { makeRubbleTexture } from './lib/stonetex.js?v=1';
 import { makeMenus } from './windows.js?v=1';
 import { makeCamera } from './orbit.js?v=1';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -78,12 +79,12 @@ function buildGround() {
   const xs = [], step = (v) => (Math.abs(v) < 4 ? (phone ? 0.25 : 0.16) : Math.abs(v) < 20 ? 1 : 4);
   for (let v = -120; v <= 120.01; v += step(v)) xs.push(+v.toFixed(3));
   const n = xs.length, pa = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), gi = [];
-  const dirt = new THREE.Color(0.2, 0.15, 0.11), dark = new THREE.Color(0.07, 0.06, 0.055), grass = new THREE.Color(0.2, 0.22, 0.09), dry = new THREE.Color(0.36, 0.32, 0.17), c = new THREE.Color();
+  const dirt = new THREE.Color(0.2, 0.15, 0.11), dark = new THREE.Color(0.13, 0.12, 0.11), grass = new THREE.Color(0.2, 0.22, 0.09), dry = new THREE.Color(0.36, 0.32, 0.17), c = new THREE.Color();
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = xs[i], z = xs[j], k = (j * n + i) * 3, r = Math.hypot(x, z) + (Math.sin(x * 2.3) + Math.sin(z * 1.9)) * 0.12;
     pa.set([x, groundH(x, z), z], k);
     const nz = (Math.sin(x * 0.9 + z * 0.4) * Math.sin(z * 0.7 - x * 0.3) * 0.5 + 0.5) * 0.7 + (Math.sin(x * 3.1 + z * 2.3) * 0.5 + 0.5) * 0.3;
-    c.copy(grass).lerp(dry, nz * 0.7).lerp(dirt, 1 - ss(1.3, 2.8, r)).lerp(dark, (1 - ss(0.2, S.width * 0.75, r)) * 0.85);
+    c.copy(grass).lerp(dry, nz * 0.7).lerp(dirt, 1 - ss(1.3, 2.8, r)).lerp(dark, (1 - ss(0.1, S.width * 1.1, r)) * 0.7);   // (ash and soot trodden into the ground round the fire)
     col.set([c.r, c.g, c.b], k);
   }
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; gi.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
@@ -91,28 +92,33 @@ function buildGround() {
   groundMesh = new THREE.Mesh(geo, groundMat); groundMesh.receiveShadow = true; scene.add(groundMesh);
 }
 
-// ---- the ring of stones: field stones round the fire (the Stone Lab's stone maker, lib/stones.js buildStone) ----
-const stoneMat = warmTouch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: false }));
+// ---- the ring of stones: loose field rocks round the fire (Montana's rock maker, lib/rock.js), each settled into
+// the ground, wearing the Stone Lab's rock picture and bumps (lib/stonetex.js); sooty on the side toward the fire,
+// lit warm on that side only (warmTouch) and left dark on their backs ----
+const RT = makeRubbleTexture();
+const stoneMat = warmTouch(new THREE.MeshStandardMaterial({ vertexColors: true, map: RT.map, normalMap: RT.normalMap, roughness: 0.93 }));
 let ringMesh = null;
 function mul(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 function buildRing(cx, cz, w, seed) {
-  const r = mul(seed), R = w * 0.58 + 0.16, P = [], C = [], n = Math.max(8, Math.round(R * 2 * Math.PI / 0.27));
-  const shape = { top: 0, per: 1, round: 0.3, bevel: 0.075, height: 0.12, dome: 0.05, soft: true, uneven: 0.6 };   // (the Stone Lab's "cut corners" stone, taller)
+  const r = mul(seed), R = w * 0.58 + 0.16, P = [], C = [], UVs = [], n = Math.max(8, Math.round(R * 2 * Math.PI / 0.25));
+  const v = new THREE.Vector3(), M = new THREE.Matrix4(), Qr = new THREE.Quaternion(), Sc = new THREE.Vector3(), E = new THREE.Euler();
   for (let i = 0; i < n; i++) {
-    const a = (i + (r() - 0.5) * 0.3) / n * Math.PI * 2, rr = R + (r() - 0.5) * 0.06, sx = cx + Math.cos(a) * rr, sz = cz + Math.sin(a) * rr;
-    const k = 7 + Math.floor(r() * 3), rad = 0.12 + r() * 0.06, poly = [];
-    for (let q = 0; q < k; q++) { const b = q / k * Math.PI * 2 + a, d = rad * (0.75 + r() * 0.45) * (Math.abs(Math.cos(b - a)) * 0.35 + 0.8); poly.push([Math.cos(b) * d, Math.sin(b) * d]); }
-    const st = buildStone(poly, { ...shape, height: 0.08 + r() * 0.07 }, r(), r()), shade = 0.32 + r() * 0.16, tint = [shade * (1.02 + r() * 0.06), shade, shade * (0.92 + r() * 0.05)];
-    // (each face turned to face up and out, as the Stone Lab's stoneGeometry does)
-    for (const f of st.faces) { const [p0, p1, p2] = f.map((q) => st.pts[q]); if ((p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]) < 0) f.reverse(); }
-    for (const f of st.faces) for (const vi of f) {
-      const p = st.pts[vi], toIn = -(Math.cos(a) * p[0] + Math.sin(a) * p[2]) / rad, soot = 1 - 0.55 * ss(-0.2, 0.9, toIn) * (0.4 + 0.6 * (p[1] > 0.05 ? 1 : 0.5));
-      P.push(sx + p[0], groundH(sx + p[0], sz + p[2]) + p[1], sz + p[2]); C.push(tint[0] * soot, tint[1] * soot, tint[2] * soot);
+    const a = (i + (r() - 0.5) * 0.3) / n * Math.PI * 2, rr = R + (r() - 0.5) * 0.05, sx = cx + Math.cos(a) * rr, sz = cz + Math.sin(a) * rr;
+    const rad = 0.095 + r() * 0.04, g = rockGeometry(Math.floor(r() * 1000), 1).toNonIndexed(), p = g.attributes.position, col = g.attributes.color;
+    const shade = 0.42 + r() * 0.2, tint = [shade * (1.02 + r() * 0.05), shade, shade * (0.93 + r() * 0.05)];
+    Sc.set(rad * (1.05 + r() * 0.25), rad * (0.85 + r() * 0.3), rad * (0.8 + r() * 0.2));
+    M.compose(v.set(0, 0, 0), Qr.setFromEuler(E.set((r() - 0.5) * 0.2, -a + r() * 0.6, (r() - 0.5) * 0.2)), Sc);
+    for (let k = 0; k < p.count; k++) {
+      v.fromBufferAttribute(p, k).applyMatrix4(M);
+      const toIn = -(Math.cos(a) * v.x + Math.sin(a) * v.z) / rad, soot = 1 - 0.6 * ss(-0.3, 0.9, toIn) * ss(-0.2, 0.6, v.y / rad + 0.3);
+      const x = sx + v.x, z = sz + v.z;
+      P.push(x, groundH(x, z) + v.y + Sc.y * 0.25, z);   // (its foot a quarter of its height down into the ground)
+      C.push(col.getX(k) * tint[0] * soot, col.getY(k) * tint[1] * soot, col.getZ(k) * tint[2] * soot);
+      UVs.push(x / 0.7 + v.y * 0.9, z / 0.7 - v.y * 0.6);
     }
+    g.dispose();
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  // (the faces as buildStone hands them face up; their normals from the shape, softened)
-  g.computeVertexNormals();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UVs, 2));
   return g;
 }
 
@@ -131,9 +137,9 @@ function build() {
     if (S.ring) rings.push(buildRing(x, z, S.width, S.seed * 13 + i));
   });
   if (rings.length) {
-    const P = [], C = []; for (const g of rings) { P.push(...g.attributes.position.array); C.push(...g.attributes.color.array); g.dispose(); }
-    let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-    g = mergeVertices(g, 1e-4); g.computeVertexNormals();   // (rounded: the faces that meet share their corners' normals)
+    const P = [], C = [], U = []; for (const g of rings) { P.push(...g.attributes.position.array); C.push(...g.attributes.color.array); U.push(...g.attributes.uv.array); g.dispose(); }
+    let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    g = mergeVertices(g, 1e-5); g.computeVertexNormals();   // (rounded: the faces that meet share their corners' normals)
     ringMesh = new THREE.Mesh(g, stoneMat); ringMesh.castShadow = ringMesh.receiveShadow = true; scene.add(ringMesh);
   }
   setState(S.state, true);
@@ -225,7 +231,7 @@ const WIN = {
   ] },
   scene: { label: 'Scene', items: [
     ['light', 'Light', 'pick', Object.entries(LIGHTS).map(([k, v]) => [k, v.label]), 'Dusk: the sun just down, the fire the brightest thing about. Daylight: an afternoon sun, as most of a game is played.'],
-    ['ring', 'Stone ring', 'toggle', 'A ring of field stones round the fire (made by the Stone Lab\'s stone maker), lit warm on their faces toward the fire and sooty inside. Off: the fire on bare ground.'],
+    ['ring', 'Stone ring', 'toggle', 'A ring of loose field stones round the fire, settled into the ground, sooty and lit warm on the side toward the fire, dark on their backs. Off: the fire on bare ground.'],
     ['count', 'Fires', 'pick', [[1, 'One'], [6, 'Six']], 'One fire, or six about the place, to see what many fires cost (all six share the same two materials).'],
   ] },
   detail: { label: 'Detail', items: [
