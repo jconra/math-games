@@ -17,7 +17,7 @@
 import { G } from './traits.js?v=16';
 import { SPECIES, WEAPONS } from './species.js?v=16';
 import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=16';
-import { makeAnimal, fitMass, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=16';
+import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=16';
 import { inherit, distance } from './genetics.js?v=16';
 import { overlap, overlapCircle, blocks, OB } from './physics.js?v=16';
 import * as PH from './physics.js?v=16';
@@ -2143,7 +2143,10 @@ export function crowdOf(sim, k, f = -1) {
 }
 // (round fifteen: the usual number a species is held near: its kind's, times "A species' share of the kind's number" for a kind of
 // several species with a room for each; a kind's own count (f -1) or a kind of one species, its kind's number as before)
-export const usualSp = (sim, k, f = -1) => f >= 0 && sim.T.speciesShare !== 1 && SPECIES[k].forms && SPECIES[k].forms.length > 1 ? sim.usualN[k] * sim.T.speciesShare : sim.usualN[k];
+// (round sixteen, "Each species lives by its own weight and speed": and times its own family against its kind's by the family rule, so a
+// lighter species is held near a few more (a Coelophysis family of 11 to a Deinonychus 9), a heavier near fewer)
+export const usualSp = (sim, k, f = -1) => { if (!(f >= 0 && SPECIES[k].forms && SPECIES[k].forms.length > 1)) return sim.usualN[k];
+  let u = sim.T.speciesShare !== 1 ? sim.usualN[k] * sim.T.speciesShare : sim.usualN[k]; if (formShares(sim.T, k, 0)) u *= formFamily(sim.T, k, f); return u; };
 // (once a day: how many more young each kind has room for, less a place kept for each female carrying eggs not laid yet)
 // (round fifteen: with "A room for each species", each species of each kind, in the kind's four places: `sim.roomW` 4)
 export function roomDay(sim) {
@@ -2210,7 +2213,7 @@ function stepNests(sim) {
       for (let k = 0; k < nest.n; k++) {
         const a = makeAnimal(sim, nest.k, nest.lin, inherit(nest.momG, nest.dadG, rng, G2.mutation, G2.lookMutation), nest.x + (rng.next() - 0.5) * 8, nest.y + (rng.next() - 0.5) * 8, 0);
         if (nest.sexes) a.sex = nest.sexes[k];
-        a.form = nest.form | 0;   // (round eleven: its mother's species within the kind)
+        if ((nest.form | 0) !== a.form) { a.form = nest.form | 0; if (formShares(T, a.k, 0)) { fitGenes(sim, a); a.energy = a.eMax; } }   // (round eleven: its mother's species within the kind; round sixteen: its body for its species)
         a.gen = nest.gen; a.mom = nest.momId; a.dad = nest.dadId; a.mother = nest.mother; a.lastBred = -1e9; a.bornX = nest.x; a.bornY = nest.y; a.bornB = nest.bank; tell(sim, a, EV.BORN, 0, nest.atGround ? 1 : 0, nest.momId);
         if (mom !== null) { a.homeX = mom.homeX; a.homeY = mom.homeY; if (mom.careSteps > TPD) { a.momRef = mom; mom.dependents++; } if (T.familyYoung > 0) a.grp = mom.grp; }
         sim.animals.push(a);

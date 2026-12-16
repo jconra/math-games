@@ -1165,7 +1165,9 @@ test('round fifteen: which species start turns with the run\'s number: the same 
   const seeds = []; for (const s of [1, 2, 3, 4, 5, 6]) for (let r = 1; r <= 6; r++) seeds.push(s * 1000 + r);
   const count = { duckbill: [0, 0, 0, 0], midhunter: [0, 0, 0, 0] };
   for (const seed of seeds) {
-    const on = makeSim({ seed }, { land: LSEA }), off = makeSim({ seed, costs: { speciesRoom: 0 } }, { land: LSEA });
+    // (round sixteen: with "Each species lives by its own weight and speed" a starting animal's age is worked out again for its species'
+    // own growing and life, so the turn is checked with it off)
+    const on = makeSim({ seed, costs: { speciesBody: 0 } }, { land: LSEA }), off = makeSim({ seed, costs: { speciesRoom: 0, speciesBody: 0 } }, { land: LSEA });
     assert.deepEqual(on.animals.map((a) => [a.id, a.k, a.sex, a.grow, a.born]), off.animals.map((a) => [a.id, a.k, a.sex, a.grow, a.born]), 'the same animals: no dice drawn');
     assert.equal(on.rng.next(), off.rng.next(), 'the run\'s dice where they were');
     for (const id of ['duckbill', 'midhunter']) { const s = startedOf(on, id); assert.equal(s.length, 2, id); for (const i of s) count[id][i]++;
@@ -1198,3 +1200,63 @@ test('round fifteen: "A species\' share of its kind\'s number" holds each specie
   assert.ok(room(0.6, 'duckbill', 1) < room(1, 'duckbill', 1), 'a duck-bill species has less room at 0.6 (' + room(0.6, 'duckbill', 1) + ' against ' + room(1, 'duckbill', 1) + ')');
   assert.equal(room(0.6, 'horned', 0), room(1, 'horned', 0), 'the three-horns (one species) as before');
 });
+
+// ---- round sixteen: each species its own weight and speed ----
+test('round sixteen: "Each species lives by its own weight and speed" is in "Species inside a kind", on, with his words', () => {
+  const g = C.TABLE.find((x) => x.id === 'species14'), it = item15('speciesBody'); assert.ok(it && g.items.includes(it));
+  assert.equal(it[1], 1); assert.equal(it[5], 'Each species lives by its own weight and speed');
+  assert.ok(it[6].includes('The game\'s maker: "Yes, in a round of its own: each species gets its real weight and length'), 'hover text in his words');
+});
+test('round sixteen: every species of every mixed kind has a sourced weight, a range around it and a hip height; the one rule for legs', async () => {
+  const R = await import('../real.js?v=16');
+  for (const id of MIXED) for (const [name] of SPECIES[kindIndex(id)].forms) {
+    const w = R.WEIGHTS[name]; assert.ok(w && w.kg > 0 && w.src.length > 20, name); if (w.lo) assert.ok(w.lo <= w.kg && w.kg <= w.hi, name + ' inside its range');
+    assert.ok(R.hipOf(name) > 0, name + ' hip'); assert.ok(R.realLen(name) > 0, name + ' length'); }
+  assert.equal(R.kgShare('Deinonychus', 'Deinonychus'), 1); assert.equal(R.legShare('Deinonychus', 'Deinonychus'), 1);
+  // (the same weight with longer legs: faster by the square root of the hips)
+  assert.ok(Math.abs(R.legShare('Tyrannosaurus', 'Giganotosaurus') - Math.sqrt(3.7 / 3.8 / Math.cbrt(6800 / 7210))) < 1e-12);
+});
+const bodyOfA = (a) => [a.adult, a.vtop, a.walk, a.len, a.restSec, a.strike, a.tough, a.growSteps, a.lifeSteps].map((v) => +v.toPrecision(10)).join(',');
+test('round sixteen: on, each species grows to its own real weight and length and lives by it; its kind\'s first species and the kinds of one species are as before', async () => {
+  const { formShares, formAdult } = await import('../animals.js?v=16'), R = await import('../real.js?v=16');
+  const make = (on, id, form) => { const sim = stage({ costs: { speciesBody: on } }), k = kindIndex(id), [x, y] = landSpot(sim, 3); const a = put(sim, id, x, y, 1); a.form = form; refit(sim, a); return a; };
+  const { refitForm: refit } = await import('../animals.js?v=16');
+  for (const id of MIXED) { const F = SPECIES[kindIndex(id)].forms, k = kindIndex(id);
+    assert.equal(bodyOfA(make(1, id, 0)), bodyOfA(make(0, id, 0)), id + ': its first species as before');
+    for (let f = 1; f < F.length; f++) { const on = make(1, id, f), off = make(0, id, f), want = R.weightOf(F[f][0]);
+      assert.ok(Math.abs(on.adult / want - 1) < 1e-6, F[f][0] + ' grows to ' + want + ' kg (' + on.adult + ')');
+      assert.ok(Math.abs(on.len / R.realLen(F[f][0]) - 1) < 1e-6, F[f][0] + ' is its own length');
+      assert.ok(Math.abs(off.adult / R.weightOf(F[0][0]) - 1) < 1e-6, 'off: ' + F[f][0] + ' has its kind\'s weight');
+      // (by the kind's rules: lighter eats less, is weaker, grows up sooner; its leg share on its speed)
+      const lighter = want < R.weightOf(F[0][0]); assert.equal(on.restSec < off.restSec, lighter, F[f][0] + ' food'); assert.equal(on.strike < off.strike, lighter, F[f][0] + ' strength'); assert.equal(on.growSteps < off.growSteps, lighter, F[f][0] + ' growing up');
+      assert.ok(Math.abs(formAdult(SPECIES[k], f, { ...C.tableWith(), speciesBody: 1, ownSpecies: 1 }) / want - 1) < 1e-6);
+      assert.ok(formShares({ speciesBody: 1, ownSpecies: 1 }, k, f)[1] === R.legShare(F[0][0], F[f][0])); } }
+  for (const id of ['runner', 'horned', 'clubtail', 'scavenger', 'eggthief', 'flyer']) assert.equal(bodyOfA(make(1, id, 0)), bodyOfA(make(0, id, 0)), id);
+  // (examples the game's maker can check: a Coelophysis about 20 kg and 3 m, a Diplodocus 13 t and faster than a Brachiosaurus)
+  const co = make(1, 'raptor', 1), de = make(1, 'raptor', 0), di = make(1, 'longneck', 1), br = make(1, 'longneck', 0);
+  assert.ok(co.adult < 21 && co.len < 3.05 && de.adult > 72); assert.ok(di.adult < 13100 && di.vtop > br.vtop && di.restSec < br.restSec);
+});
+test('round sixteen: in a run every animal\'s body is its species\' (the starting ones dealt a species, the hatchlings their mother\'s), each its own around it; off, all of a kind alike', { skip: !LSEA && 'no land file here' }, async () => {
+  const { formShares } = await import('../animals.js?v=16');
+  const sim = makeSim({ seed: 1005 }, { land: LSEA }); let hatched = 0;
+  const check = () => { for (const a of sim.animals) { const s = formShares(sim.T, a.k, a.form), want = C.adultMass(a.g, sim.T) * (s ? s[0] : 1); assert.ok(Math.abs(a.adult / want - 1) < 1e-9, SPECIES[a.k].id + ' #' + a.id); if (a.gen > 0) hatched++; } };
+  check(); for (let i = 0; i < 4; i++) { sim.runTo(sim.tick + TPY / 2); check(); }
+  assert.ok(hatched > 50, 'hatchlings looked at: ' + hatched);
+  // (each its own: the grown ones of a species are not all one weight; the middle near its species' weight)
+  const ra = kindIndex('raptor'), co = sim.animals.filter((a) => a.k === ra && a.form === 1 && a.grow >= 1).map((a) => a.adult).sort((p, q) => p - q);
+  if (co.length >= 3) { assert.ok(co[co.length - 1] / co[0] > 1.05, 'Coelophysis weights ' + co.map(Math.round)); assert.ok(co[co.length >> 1] > 12 && co[co.length >> 1] < 32, 'middle ' + co[co.length >> 1]); }
+  // (starting animals keep their share of growing up: none past its span, the young still young)
+  const s0 = makeSim({ seed: 1005 }, { land: LSEA }), s1 = makeSim({ seed: 1005, costs: { speciesBody: 0 } }, { land: LSEA });
+  assert.deepEqual(s0.animals.map((a) => [a.id, a.k, a.form, a.sex, a.grow]), s1.animals.map((a) => [a.id, a.k, a.form, a.sex, a.grow]), 'the same starting animals');
+  for (const a of s0.animals) assert.ok(s0.tick - a.born <= a.lifeSteps, 'within its span');
+  assert.equal(s0.rng.next(), s1.rng.next(), 'no dice drawn');
+  for (const a of s1.animals) { const sp = SPECIES[a.k]; if (sp.forms && sp.forms.length > 1) assert.ok(Math.abs(a.adult / C.adultMass(a.g, s1.T) - 1) < 1e-12, 'off: the kind\'s weight'); }
+});
+test('round sixteen: a species\' usual number follows its own weight by the family rule (a lighter species a few more); off, the kind\'s', async () => {
+  const { usualSp } = await import('../behaviour.js?v=16');
+  for (const on of [1, 0]) { const sim = stage({ costs: { speciesBody: on, handCrowd: 2 } }), k = kindIndex('raptor'), [x, y] = landSpot(sim, 3); put(sim, 'raptor', x, y, 1); sim.runTo(sim.tick + 2);
+    const de = usualSp(sim, k, 0), co = usualSp(sim, k, 1), di = usualSp(sim, kindIndex('longneck'), 1), br = usualSp(sim, kindIndex('longneck'), 0);
+    assert.equal(de, sim.usualN[k]);
+    if (on) { assert.ok(co > de * 1.15 && co < de * 1.3, 'Coelophysis ' + co + ' against ' + de); assert.ok(di > br); } else { assert.equal(co, de); assert.equal(di, br); } }
+});
+

@@ -8,7 +8,7 @@ import * as C from './costs.js?v=16';
 import { founder } from './genetics.js?v=16';
 import { capsuleOf, inObstacle } from './physics.js?v=16';
 import { hash2 } from './rng.js?v=16';
-import { lengthOf } from './real.js?v=16';
+import { lengthOf, kgShare, legShare } from './real.js?v=16';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -110,9 +110,22 @@ export function failOf(sim, a) {
   return left >= W ? 0 : left <= 0 ? 1 : 1 - left / W;
 }
 // (what depends only on its genes and the cost table: done at birth, and again for everyone when the table changes)
+// (round sixteen, "Each species lives by its own weight and speed": each species' two shares against its kind's first species (real.js
+// kgShare, legShare; [1, 1] for the first). With it on, an animal's grown weight is its genes' weight times its species' weight share,
+// so its food, strength, growing up, eggs and walking cost follow by the rules as for any kind; its top and walking speeds take the leg
+// share on top of the weight curve; its length is its species' real length. The one place the engine reads them)
+export const ownBody = (T) => T.speciesBody > 0 && T.ownSpecies > 0;
+const FORM_K = SPECIES.map((sp) => (sp.forms || [[sp.real, 1]]).map((f) => [kgShare(sp.real, f[0]), legShare(sp.real, f[0])]));
+export const formShares = (T, k, f) => (ownBody(T) && SPECIES[k].forms && SPECIES[k].forms.length > 1 ? FORM_K[k][(f | 0) < FORM_K[k].length ? f | 0 : 0] : null);
+// (a species' usual grown weight in this run, and its grown length at a weight: its kind's, or with its own numbers its own)
+export const formAdult = (sp, f, T) => { const s = formShares(T, SPECIES.indexOf(sp), f); return s ? kindAdult(sp, T) * s[0] : kindAdult(sp, T); };
+export const formLen = (sp, f, kg, T) => { const s = formShares(T, SPECIES.indexOf(sp), f); return s ? lengthOf(sp.forms[f | 0][0], kg, kindAdult(sp, T) * s[0]) : kindLen(sp, kg, T); };
+// (its family size against its kind's by the family rule (costs.js familyOf: weight to minus "Big kinds have smaller families"))
+export const formFamily = (T, k, f) => { const s = formShares(T, k, f); return s ? Math.pow(s[0], -T.familyPower) : 1; };
 export function fitGenes(sim, a) {
-  const g = a.g, T = sim.T, sp = SPECIES[a.k];
-  a.adult = C.adultMass(g, T); a.hatch = C.clutchOf(a.adult, g, T).each;
+  const g = a.g, T = sim.T, sp = SPECIES[a.k], fs = formShares(T, a.k, a.form);
+  a.adult = C.adultMass(g, T); if (fs) a.adult *= fs[0];
+  a.hatch = C.clutchOf(a.adult, g, T).each;
   a.load = C.loadOf(g, T); a.fatS = C.fatShareOf(g, T);
   a.digest = C.digestOf(g, T); a.attn = C.attentionOf(g, T); a.wSec = C.waterUse(g, T) / DAY_SECS;
   // (round seven: "Runners grow up fast" shortens the growing of a kind whose defence is speed)
@@ -153,7 +166,7 @@ function bodyGenes(T, sp, a) {
 }
 // (what depends on its weight right now: done once a day as it grows)
 export function fitMass(sim, a) {
-  const g = a.g, T = sim.T, sp = SPECIES[a.k], [ge, gf, gw] = bodyGenes(T, sp, a);
+  const g = a.g, T = sim.T, sp = SPECIES[a.k], [ge, gf, gw] = bodyGenes(T, sp, a), fs = formShares(T, a.k, a.form);
   const m = C.massAt(a.hatch, a.adult, a.grow);
   a.m = m; a.eMax = C.reservesOf(m, g, T); if (a.energy > a.eMax) a.energy = a.eMax;
   // (round two: "Hunters burn less"; 64 is meat in the diet bits. Round nine: a hunter's own number, "Tyrants burn less", "Raptors burn less")
@@ -166,6 +179,7 @@ export function fitMass(sim, a) {
   const fail = 1 - T.oldFailBy * failOf(sim, a);
   const frail = (1 - T.oldFrail * oldF) * fail;
   a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old * fail; a.walk = C.walkOf(m, T, a.vtop);
+  if (fs) { a.vtop *= fs[1]; a.walk = C.walkOf(m, T, a.vtop / fs[1]) * fs[1]; }   // (round sixteen: its species' legs)
   // (round six, "No death of old age": the game's maker's "they would never die of old age, but just get slower and weaker". Its
   // body holds at its weakest once its failing days are through, with a floor: it still walks at "Walking speed" (its top speed at
   // least that much above a walk), so it can still go to food and water)
@@ -207,7 +221,7 @@ export function fitMass(sim, a) {
   // (its length in metres, nose to tail. Round eleven, real sizes: its kind's real grown length (the size table, real.js), by its own
   // weight against its kind's usual grown weight to the one-third. Before, one power law of weight for every kind drew a club-tail
   // 8.3 m long (a real Ankylosaurus 6.25) and a long-neck 17 m (a real Brachiosaurus 21))
-  a.len = kindLen(sp, m, T);
+  a.len = fs ? lengthOf(sp.forms[a.form | 0][0], m, kindAdult(sp, T) * fs[0]) : kindLen(sp, m, T);   // (round sixteen: its species' own real length)
   a.reachD = a.len * 0.55 + 2;
   // (round two: its body, a capsule from hips to chest along its heading: half the straight part and the radius, physics.js)
   [a.bodyS, a.bodyR] = capsuleOf(a.len, sp.shape.body);
@@ -344,6 +358,8 @@ export function addHerds(sim, k, lin, base, n, at) {
   // (round fourteen, "Species keep to their own": the starting animals' species dealt so that each species can breed)
   // (round fifteen: with "A room for each species", which species start turns with the run's number)
   const own = sim.T.ownSpecies > 0 && dealForms(sp, made, sim.T.speciesRoom > 0 ? { seed: sim.seed, k } : null);
+  // (round sixteen: dealt a species, each starting animal's body is worked out again for it, at the same share of its growing or its life)
+  if (own && formShares(sim.T, k, 0)) for (const a of made) refitForm(sim, a);
   // (the young of a caring kind start at the side of a grown female of their herd, as they would have been raised)
   // (round fourteen: with species keeping to their own, at the side of one of their own species)
   const mums = made.filter((a) => a.grow >= 1 && a.sex === 1 && a.careSteps > TPD);
@@ -356,6 +372,14 @@ export function addHerds(sim, k, lin, base, n, at) {
   return made;
 }
 
+// (round sixteen: an animal given another species after it was made: its body again for its species, no dice drawn; a young one as far
+// through its growing as before, a grown one as far through its life, its reserves as full)
+export function refitForm(sim, a) {
+  const age = sim.tick - a.born, life0 = a.lifeSteps, e = a.energy / a.eMax;
+  fitGenes(sim, a);
+  a.born = a.grow < 1 ? sim.tick - Math.round(a.grow * a.growSteps) : sim.tick - Math.round(age * a.lifeSteps / life0);
+  a.energy = a.eMax * Math.min(1, e); fitMass(sim, a);
+}
 // ---- what the page gets for each animal, STRIDE numbers ----
 //   0 x  1 y  2 vx  3 vy  4 heading  5 length  6 species  7 lineage  8 skin colour  9 lightness  10 colourfulness  11 pattern
 //   12 neck  13 legs  14 tail  15 head  16 doing  17 id  18 bulk  19 health  20 marks (1 young, 2 hurt, 4 sick, 8 female, 16 resting; 32, 64 a swimmer struck, biting; 128 x its time ashore; 1024 standing in the sea)  21 hunger
