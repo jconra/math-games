@@ -61,12 +61,13 @@ function canReach(L, p, toe) {
   return Math.hypot(ax - _h.x, ay - _h.y, az - _h.z) < (_h.distanceTo(_k) + _k.distanceTo(_a)) * FEET_STRAIGHT;
 }
 // THE PAWS HELD TO THE FLOOR while the clip has them down (src/pets/feet.js), after the clip's pose
-export function plant(B, floorY, dt, on) {
+export function plant(B, floorY, dt, on, heading = null) {
   B.root.updateMatrixWorld(true);
+  const side = heading === null ? null : [Math.cos(heading), -Math.sin(heading)];
   for (const L of B.legs) {
     _t.setFromMatrixPosition(L.toes.matrixWorld);
     const toe = [_t.x, _t.y, _t.z];
-    const at = footStep(L.F, toe, { h: _t.y - floorY, lo: L.lo, hi: L.hi, leg: L.leg, dt, on, reach: (p) => canReach(L, p, toe) });
+    const at = footStep(L.F, toe, { h: _t.y - floorY, lo: L.lo, hi: L.hi, leg: L.leg, dt, on, side, reach: (p) => canReach(L, p, toe) });
     if (at !== toe && Math.abs(at[0] - toe[0]) + Math.abs(at[1] - toe[1]) + Math.abs(at[2] - toe[2]) > 5e-4) reach(L, at);
   }
 }

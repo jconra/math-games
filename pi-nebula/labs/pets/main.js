@@ -373,7 +373,7 @@ function walkRound(A, dt) {
   A.pivot.position.set(p.x, 0, p.z); A.pivot.rotation.y = p.h;
   if (!view.held) return;
   walking.bend += (Math.max(-BEND.most, Math.min(BEND.most, walking.turn * BEND.k)) - walking.bend) * Math.min(1, dt * 6);
-  bend(A, walking.bend); plant(A, 0, dt, true);
+  bend(A, walking.bend); plant(A, 0, dt, true, A.pivot.rotation.y);
 }
 
 // ---- the frame ----

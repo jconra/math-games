@@ -12,12 +12,15 @@
 //     toe: where the clip puts the paw now (world, [x, y, z]); h: its height over the floor; lo, hi: the paw's lowest and
 //     highest over the floor in the pet's walk (m); leg: the leg's length (m); on: false when the pet is lying, getting up
 //     or not drawn (every hold let go at once); reach(at): can the leg reach that point with its knee still bent (else the
-//     paw is stepped across).   -> where the paw is to be ([x, y, z]; the clip's own when not held)
+//     paw is stepped across); side: the body's sideways way on the floor ([x, z], unit), so a paw held too far across
+//     the body is stepped too.   -> where the paw is to be ([x, y, z]; the clip's own when not held)
 //   F.held: true while it is held; F.lock: where
 export const FEET = {
   down: 0.16,     // a paw is down when it is in the lowest share of its own height range in the walk ...
   up: 0.26,       // ... and up again once over this share (the gap keeps it from flicking)
-  far: 0.3,       // a held paw further than this share of the leg's length from where the clip has it is stepped across
+  far: 0.2,       // a held paw further than this share of the leg's length from where the clip has it is stepped across
+  side: 0.1,      // ... or this far across the body (a paw held wide or under the body splays or crosses the legs: in a turn a
+                  // small dog takes more, shorter steps with its paws under it)
   swing: 0.16,    // s: a paw let go goes from where it was held to where the clip has it over this long
   lift: 0.3,      // a paw stepped across is lifted this share of the way it goes (at most a fifth of the leg)
   stepUp: 0.7,    // ... and at least this share of its own height range in the walk, when its clip still has it down
@@ -29,7 +32,7 @@ export function makeFoot() { return { lock: null, from: null, t: 1, down: false,
 
 const smooth = (k) => k * k * (3 - 2 * k);
 
-export function footStep(F, toe, { h, lo, hi, leg, dt, on = true, reach = null }) {
+export function footStep(F, toe, { h, lo, hi, leg, dt, on = true, reach = null, side = null }) {
   if (!on) { F.lock = null; F.from = null; F.t = 1; F.down = false; F.held = false; return toe; }
   const range = Math.max(1e-4, hi - lo), share = (h - lo) / range;
   F.down = F.down ? share < FEET.up : share < FEET.down;
@@ -37,7 +40,7 @@ export function footStep(F, toe, { h, lo, hi, leg, dt, on = true, reach = null }
     const off = Math.hypot(F.lock[0] - toe[0], F.lock[2] - toe[2]);
     if (off > FEET.jump * leg) { F.lock = null; F.t = 1; }
     // (or the leg could only reach it stretched out straight: reach(lock) false)
-    else if (!F.down || off > FEET.far * leg || (reach && !reach(F.lock))) { F.from = F.lock; F.lock = null; F.t = 0; F.early = F.down; }
+    else if (!F.down || off > FEET.far * leg || (side && Math.abs((F.lock[0] - toe[0]) * side[0] + (F.lock[2] - toe[2]) * side[1]) > FEET.side * leg) || (reach && !reach(F.lock))) { F.from = F.lock; F.lock = null; F.t = 0; F.early = F.down; }
   }
   // (put down: held where it is, once the last swing is over)
   if (!F.lock && F.down && F.t >= 1) F.lock = [toe[0], toe[1], toe[2]];

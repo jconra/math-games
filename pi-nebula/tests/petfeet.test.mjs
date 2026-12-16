@@ -26,7 +26,8 @@ test('turning round: a paw that is down stays where it was put (it slides withou
   const free = walkRound({ held: false }), held = walkRound({});
   assert.ok(free.cmPerSec > 5, 'the clip alone slides: ' + free.cmPerSec.toFixed(1));
   assert.ok(held.cmPerSec < 0.5, 'held: ' + held.cmPerSec.toFixed(2) + ' cm/s');
-  assert.ok(held.downFrames > 40 && held.lifts >= 3, 'it does step');
+  // (held most of each step, with more, shorter steps in a turn: some paws stepped across early)
+  assert.ok(held.downFrames > 25 && held.lifts >= 3, 'it does step');
 });
 
 test('a paw left too far behind is stepped across, lifted, never dragged along the floor', () => {
@@ -48,4 +49,18 @@ test('lying down, or not drawn: every hold let go', () => {
   assert.ok(F.held);
   const at = footStep(F, [2, 0.01, 2], { on: false });
   assert.deepEqual(at, [2, 0.01, 2]); assert.ok(!F.held && !F.lock);
+});
+
+test('a held paw that strays across the body is stepped across early (no splayed or crossed legs in a turn)', () => {
+  const leg = 0.3, F = makeFoot(), dt = 1 / 30, side = [1, 0];
+  footStep(F, [0, 0, 0], { h: 0, lo: 0, hi: 0.06, leg, dt, side });
+  assert.ok(F.held);
+  // (the clip's paw moves sideways under the body; along the body it stays)
+  let stepped = -1;
+  for (let i = 1; i < 30 && stepped < 0; i++) { footStep(F, [i * 0.004, 0, 0], { h: 0, lo: 0, hi: 0.06, leg, dt, side }); if (!F.held) stepped = i * 0.004; }
+  assert.ok(stepped > 0 && stepped <= FEET.side * leg + 0.005, 'stepped once ' + (stepped * 100).toFixed(1) + ' cm across');
+  // (without the body's sideways way given, only the overall limit applies: held further)
+  const G = makeFoot(); footStep(G, [0, 0, 0], { h: 0, lo: 0, hi: 0.06, leg, dt });
+  footStep(G, [FEET.side * leg + 0.008, 0, 0], { h: 0, lo: 0, hi: 0.06, leg, dt });
+  assert.ok(G.held);
 });
