@@ -74,7 +74,7 @@ export function makeHearthFire({ W, R, camera, audio = null, hearth, index = 0 }
       const du = u + 0.33, c = [n[0] * du, y - foot, n[2] * du], h = Math.min(len, 0.86) / 2 + 0.01;
       logList.push({ a: [c[0] - ax[0] * h, c[1], c[2] - ax[2] * h], b: [c[0] + ax[0] * h, c[1], c[2] + ax[2] * h], r: r * 1.35 });
     }
-    const L = makeFire({ width: 0.8, hot: 1.3, lay: 'across', logList, heart: [-n[0] * 0.04, 0.09, -n[2] * 0.04], bedR: 0.19, patch: false, quality: W.tier || 'normal', flames: 0.8, sparks: 0.5, state: 'cold' });
+    const L = makeFire({ width: 0.8, hot: 1.05, lay: 'across', logList, heart: [-n[0] * 0.04, 0.09, -n[2] * 0.04], bedR: 0.19, patch: false, quality: W.tier || 'normal', flames: 0.8, sparks: 0.5, state: 'cold' });
     L.group.position.set(hearth.fire[0], y0 + foot, hearth.fire[2]); L.group.name = 'hearth-logs-' + index;
     R.inner.add(L.group);
     return L;
