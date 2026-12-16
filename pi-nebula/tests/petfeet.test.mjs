@@ -64,3 +64,13 @@ test('a held paw that strays across the body is stepped across early (no splayed
   footStep(G, [FEET.side * leg + 0.008, 0, 0], { h: 0, lo: 0, hi: 0.06, leg, dt });
   assert.ok(G.held);
 });
+
+test('a held paw left trailing behind the body is stepped on (no lunge); one ahead of the clip waits', () => {
+  const leg = 0.3, dt = 1 / 30, side = [1, 0];   // (heading 0: forward is +z)
+  const F = makeFoot(); footStep(F, [0, 0, 0], { h: 0, lo: 0, hi: 0.06, leg, dt, side });
+  // (the body runs on ahead faster than the clip sweeps the paw back: the clip's paw is ahead of the hold)
+  footStep(F, [0, 0, FEET.trail * leg - 0.005], { h: 0, lo: 0, hi: 0.06, leg, dt, side }); assert.ok(F.held, 'held a little behind');
+  footStep(F, [0, 0, FEET.trail * leg + 0.005], { h: 0, lo: 0, hi: 0.06, leg, dt, side }); assert.ok(!F.held, 'stepped once trailing');
+  const G = makeFoot(); footStep(G, [0, 0, 0], { h: 0, lo: 0, hi: 0.06, leg, dt, side });
+  footStep(G, [0, 0, -(FEET.trail * leg + 0.005)], { h: 0, lo: 0, hi: 0.06, leg, dt, side }); assert.ok(G.held, 'ahead: held');
+});
