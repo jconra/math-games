@@ -29,7 +29,7 @@ const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, in
 const TILES = Q.get('tiles') === '1';   // (the rig that makes the gallery's pictures: no windows, no gallery)
 const canvas = document.getElementById('c'), statusEl = document.getElementById('status'), galleryEl = document.getElementById('gallery');
 const say = (t) => { statusEl.textContent = t; };
-const INFO = await (await fetch(new URL('models.json?v=6', import.meta.url))).json();
+const INFO = await (await fetch(new URL('models.json?v=7', import.meta.url))).json();
 const FILES = new Map(allModels().map((m) => [m.file, m]));
 const KIND = new Map(KINDS.map((k) => [k.id, k]));
 const groupName = (g) => (GROUPS.find((x) => x[0] === g) || [g, g])[1];
@@ -149,7 +149,7 @@ const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 2, Gallimimus: 7, GallimimusB
   Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 3, OviraptorBaby: 3,
   Pachycephalosaurus: 4, PachycephalosaurusBaby: 3, Deinonychus: 4, SpinosaurusBaby: 4, Coelophysis: 4,
   Compsognathus: 4, Spinosaurus: 4, Carnotaurus: 3, Ceratosaurus: 3, Albertosaurus: 3, Troodon: 3,
-  Velociraptor: 4, Dilophosaurus: 4, 'Tyrannosaurus-HD3.5': 3, Corythosaurus: 2 };
+  Velociraptor: 5, Dilophosaurus: 4, 'Tyrannosaurus-HD3.5': 3, Corythosaurus: 2 };
 const urlOf = (file) => new URL(INFO[file].where + file + '.glb' + (MODEL_VERSION[file] ? '?v=' + MODEL_VERSION[file] : ''), import.meta.url).href;
 function load(file, url) {
   const key = url || file;
