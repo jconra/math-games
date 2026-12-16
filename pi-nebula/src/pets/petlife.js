@@ -130,6 +130,14 @@ export function briskOf(shoulder, clips, s) {
   const run = clips.Run && clips.Run[1] ? clips.Run[1] * s : 0.6;
   return Math.max(run * GOING.least, Math.min(run * GOING.most, GOING.brisk * Math.sqrt(9.81 * shoulder)));
 }
+// THE SPEED HANDED TO THE DRIVER (PETS 2): the driver (driver.js, the Dino Lab's) stands an animal slower than its STILL,
+// a dinosaur's 0.15 m/s; a Chihuahua's or a Dachshund's whole walk is about that slow, so on PETS 1 it slid along in Idle.
+// A pet walks from a third of its own walking pace, and is handed to the driver at no less than STILL (the Walk clip's
+// pace then differs from the ground's by a hair at most).
+export function driveV(kind, clips, s, ground, STILL) {
+  const still = Math.min(STILL, 0.3 * paceOf(kind, clips, s));
+  return ground < still ? 0 : Math.max(ground, STILL);
+}
 export function dashOf(clips, s) { const run = clips.Run && clips.Run[1] ? clips.Run[1] * s : 0.5; return run * GOING.dash; }
 
 // THE PETS' OWN ROUND OF CLIPS standing about (the Dino Lab driver's moods, plus this one: added to its tables by

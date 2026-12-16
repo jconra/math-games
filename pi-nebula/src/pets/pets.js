@@ -28,7 +28,7 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 import { makeCrowd, ST, MOOD, CYCLES, STILL } from './driver.js';
 import { MODELS } from './models.js';
 import { PET, sizeOf, petFile } from './kinds.js';
-import { pickPets, HOMES, LIFE, MEET, roamable, nextAct, paceOf, briskOf, dashOf, GOING, seeded, seedOf, hashPet, PET_MOOD, PETS_ON } from './petlife.js';
+import { pickPets, HOMES, LIFE, MEET, roamable, nextAct, paceOf, briskOf, dashOf, driveV, GOING, seeded, seedOf, hashPet, PET_MOOD, PETS_ON } from './petlife.js';
 import { resolve, shadeUnder } from '../people.js';
 import { legsOf, plant, bend, BEND } from './legs.js';
 import { footStep } from './feet.js';
@@ -459,8 +459,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
       walk(P, dt, W8);
       const A = P.act, resting = A && A.do === 'rest';
       P.state = resting ? ST.REST : S_PET;
-      const gv = P.ground || 0;
-      drv.push({ id: P.no, kind: 'pet', model: P.id, state: P.state, v: gv < STILL ? 0 : gv, x: P.pos.x, z: P.pos.z, s: P.s });
+      // (the speed handed to the driver: petlife.js driveV, so a small dog's slow walk is a walk)
+      drv.push({ id: P.no, kind: 'pet', model: P.id, state: P.state, v: driveV(P.kind, P.clips, P.s, P.ground || 0, STILL), x: P.pos.x, z: P.pos.z, s: P.s });
       // (the loud alarms: never where the walls would not let a slim person stand, never out of the pets' rooms, never
       // in a person)
       if (frame % 15 === P.no % 15) {

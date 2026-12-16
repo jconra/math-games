@@ -70,3 +70,16 @@ test('the mended coats (PETS 2): 1024 square, squeezed more gently than before, 
   for (const p of PETS) if (p.kind === 'cat') assert.equal(MODEL_VERSION[p.id], 2, p.id);
   assert.equal(MODEL_VERSION.Husky, 2);
 });
+
+test('every pet walking at its own pace is walking to the driver (a Chihuahua\'s slow walk was below the dinosaurs\' STILL)', async () => {
+  const { STILL } = await import('../src/pets/driver.js');
+  const { driveV } = await import('../src/pets/petlife.js');
+  for (const p of PETS) {
+    const { M, s, walk } = at(p);
+    assert.ok(driveV(p.kind, M.clips, s, walk, STILL) >= STILL, p.id + ' walking at ' + walk.toFixed(2) + ' m/s');
+    assert.equal(driveV(p.kind, M.clips, s, 0.02, STILL), 0, p.id + ' drifting to a stop stands');
+    assert.ok(Math.abs(driveV(p.kind, M.clips, s, 0.5, STILL) - 0.5) < 1e-9);
+  }
+  assert.ok(walkOf('Chihuahua') < STILL, 'the case this is for: a Chihuahua walks slower than STILL');
+});
+const walkOf = (id) => { const M = MODELS[id]; return paceOf(PET[id].kind, M.clips, sizeOf(id, M)); };
