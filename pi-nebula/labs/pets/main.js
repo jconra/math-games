@@ -17,7 +17,7 @@ import { MeshoptDecoder } from '../../src/pets/meshopt_decoder.module.js';
 import { makeMenus } from './windows.js?v=1';
 import { el, chip, row, group, control, hoverTips } from './ui.js?v=1';
 import { makeCamera } from './orbit.js?v=1';
-import { PETS, PET, sizeOf } from '../../src/pets/kinds.js';
+import { PETS, PET, sizeOf, petFile } from '../../src/pets/kinds.js';
 import { MODELS } from '../../src/pets/models.js';
 import { loadCrew, makeCrew } from '../../kit/crew.js';
 import { lookRecipe, CLIPS as CREW_CLIPS } from '../../src/life.js';
@@ -105,7 +105,7 @@ const people = [];
 // ---- the pets' models: each downloaded the first time it is shown ----
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = new Map();
 function load(id) {
-  if (!cache.has(id)) cache.set(id, loader.loadAsync(new URL('../../assets/pets/' + id + '.glb', import.meta.url).href).then((g) => {
+  if (!cache.has(id)) cache.set(id, loader.loadAsync(new URL('../../assets/pets/' + petFile(id), import.meta.url).href).then((g) => {
     g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m && 'envMapIntensity' in m) { m.envMapIntensity = 0.55; m.roughness = Math.max(m.roughness, 0.85); } } });
     return { id, scene: g.scene, clips: new Map(g.animations.map((a) => [a.name, a])) };
   }));

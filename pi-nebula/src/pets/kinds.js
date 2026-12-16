@@ -44,3 +44,11 @@ export const GALLEY_CAT = 'SolidGreyCat';
 // HOW BIG TO DRAW A MODEL: metres per unit of the model, so the top of its shoulders stands at the real height.
 // m: the model's measures (models.js MODELS[id]: withers in its own units)
 export const sizeOf = (id, m) => PET[id].shoulder / m.withers;
+
+// THE PETS' FILES AND THEIR VERSIONS (as the Dino Lab's labs/dino/bodies.js MODEL_VERSION): a model's file changed under
+// the same name would be served stale from a player's browser, so each file is asked for with its version in its
+// address; the game (src/pets/pets.js) and the Pets Lab both ask through petFile. A model not listed is version 1 (no
+// version in its address). Move a model's number up whenever its file in assets/pets/ changes.
+// 2: PETS 2, the line down the middle of the back painted out of the coat (SM/rigs/pets-2/tools/mend.py)
+export const MODEL_VERSION = {};
+export const petFile = (id) => id + '.glb' + (MODEL_VERSION[id] > 1 ? '?v=' + MODEL_VERSION[id] : '');

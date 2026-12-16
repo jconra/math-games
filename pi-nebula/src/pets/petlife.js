@@ -54,7 +54,7 @@ export const HOMES = [
 // taken at a trot. pace: how many times its rig's own Walk speed it walks (the clip played that much faster, so its feet
 // keep to the floor); trotPace the same of its Run.
 export const LIFE = {
-  cat: { rest: [60, 160], stand: [10, 28], stay: [40, 100], pick: { rest: 0.5, stand: 0.28, wander: 0.16, visit: 0.06 }, trot: 0, pace: 1.6, trotPace: 1.0, far: 3.2 },
+  cat: { rest: [60, 160], stand: [10, 28], stay: [40, 100], pick: { rest: 0.5, stand: 0.28, wander: 0.16, visit: 0.06, dash: 0.035 }, trot: 0, pace: 1.6, trotPace: 1.0, far: 3.2 },
   dog: { rest: [25, 75], stand: [10, 30], stay: [30, 80], pick: { rest: 0.3, stand: 0.34, wander: 0.24, visit: 0.12 }, trot: 0.3, pace: 1.5, trotPace: 1.05, far: 3.6 },
 };
 // MEETING THE PLAYER: a dog within `dog` m looks up (lying, its head turns; `up` of the time it gets up), and standing
@@ -116,6 +116,21 @@ export function paceOf(kind, clips, s, trot = false) {
   const L = LIFE[kind] || LIFE.cat, c = clips[trot ? 'Run' : 'Walk'];
   return c && c[1] ? c[1] * s * (trot ? L.trotPace : L.pace) : 0.3;
 }
+// GOING SOMEWHERE (PETS 2; the game's maker, 2026-12-15: "most dogs like to move fast with purpose. Cats do tend to stroll
+// around like the own the place though, although sometimes they like to spaz out and run like they are being chased by a
+// demon"). A dog going further than `longWay` m goes at a brisk trot (its Run clip), the way a dog trots along with
+// somewhere to be: as fast as `brisk` of the speed its own legs swing at (sqrt(g x its shoulder height): so a
+// Chihuahua's short legs go quick and a Rottweiler's long ones steady), its Run clip played between `least` and `most`
+// times its own speed; easing to its walk for the last `easeLast` m. A short shuffle is a walk. A cat strolls (paceOf),
+// and now and then (its day's `dash` pick, never two cats at once, never with the player beside it) tears off at a run,
+// its Run clip at `dash` times its own speed, to somewhere `dashTo` m off in its rooms, then stands about as if nothing
+// happened.
+export const GOING = { longWay: 2.0, brisk: 0.6, least: 0.9, most: 2.2, easeLast: 0.8, dash: 2.4, dashTo: [3.5, 7] };
+export function briskOf(shoulder, clips, s) {
+  const run = clips.Run && clips.Run[1] ? clips.Run[1] * s : 0.6;
+  return Math.max(run * GOING.least, Math.min(run * GOING.most, GOING.brisk * Math.sqrt(9.81 * shoulder)));
+}
+export function dashOf(clips, s) { const run = clips.Run && clips.Run[1] ? clips.Run[1] * s : 0.5; return run * GOING.dash; }
 
 // THE PETS' OWN ROUND OF CLIPS standing about (the Dino Lab driver's moods, plus this one: added to its tables by
 // pets.js, the driver's file unchanged): mostly standing and looking about, a sniff, a scratch, a shake; never eating

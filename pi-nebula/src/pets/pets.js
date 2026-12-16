@@ -27,9 +27,11 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
 import { makeCrowd, ST, MOOD, CYCLES, STILL } from './driver.js';
 import { MODELS } from './models.js';
-import { PET, sizeOf } from './kinds.js';
-import { pickPets, HOMES, LIFE, MEET, roamable, nextAct, paceOf, seeded, seedOf, hashPet, PET_MOOD, PETS_ON } from './petlife.js';
+import { PET, sizeOf, petFile } from './kinds.js';
+import { pickPets, HOMES, LIFE, MEET, roamable, nextAct, paceOf, briskOf, dashOf, GOING, seeded, seedOf, hashPet, PET_MOOD, PETS_ON } from './petlife.js';
 import { resolve, shadeUnder } from '../people.js';
+import { twoBone } from '../onbed.js';
+import { makeFoot, footStep } from './feet.js';
 import { shine } from '../player.js';
 
 // the pets' own standing mood, added to the driver's tables (the driver's file is the Dino Lab's, unchanged)
@@ -38,10 +40,20 @@ MOOD[S_PET] = 'pet'; CYCLES.pet = PET_MOOD;
 // m: a pet's middle never nearer a wall than this (a slim person: walls.free), the farthest it is drawn from the camera,
 // and nearer than which its clips are posed every frame (every other frame beyond)
 export const PET_R = 0.22, SEEN = 32, NEAR_POSE = 12;
+// a pet turning bends its body into the turn: the chest turned k seconds of its turn ahead of its hips, at most `most` radians
+export const BEND = { k: 0.18, most: 0.3 };
+// a held paw is let go (stepped across) before its leg would have to stand straighter than this share of thigh + shin
+const FEET_STRAIGHT = 0.96;
+// radians a second, at the least, that a pet turns round when it sets off facing away from where it goes (its paws held,
+// stepping round: a dog turns round quickly, a cat a little slower)
+const ROUND = { dog: 1.6, cat: 1.1 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
 const _v = new THREE.Vector3(), _s = new THREE.Sphere(new THREE.Vector3(), 0.8), _f = new THREE.Frustum(), _pm = new THREE.Matrix4();
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
+// (the feet: world points and turns, reused)
+const _h = new THREE.Vector3(), _k = new THREE.Vector3(), _a = new THREE.Vector3(), _t = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3(), _qf = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const LEGS = ['LF', 'RF', 'LH', 'RH'];
 
 export async function makePets({ W, walls, seed = 'station', people = () => null, n = PETS_ON, base = new URL('../../assets/pets/', import.meta.url).href }) {
   const t0 = performance.now();
@@ -185,18 +197,42 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   const L = (P) => LIFE[P.kind] || LIFE.cat;
   function goTo(P, spot, then, { trot = false, why = '' } = {}) {
     P.act = { do: 'walk', why, to: spot.to, way: spot.way, i: 1, heading: spot.heading, then, trot, held: 0, since: now };
+    tails(P.act);
+    // (a dog with somewhere to be goes briskly: a way longer than a shuffle, or out of someone's way)
+    P.act.brisk = P.kind === 'dog' && (P.act.left >= GOING.longWay || why === 'yield');
     P.last.copy(P.pos); P.lastT = now;    // (the clock for 'held up' starts with the walk)
-    P.want = paceOf(P.kind, P.clips, P.s, trot);
+    P.want = speedFor(P, P.act);
+  }
+  // (how far along its way is left from each of its points: A.left, kept up as it goes)
+  function tails(A) { const w = A.way, t = new Array(w.length).fill(0); for (let i = w.length - 2; i >= 0; i--) t[i] = t[i + 1] + Math.hypot(w[i + 1].x - w[i].x, w[i + 1].z - w[i].z); A.tail = t; A.left = t[0]; }
+  // HOW FAST, going somewhere (src/pets/petlife.js GOING): a cat's dash at a run; a dog briskly at a trot till its last
+  // steps; else the walk (a cat getting out of someone's way at its trot, as before)
+  function speedFor(P, A) {
+    if (A.why === 'dash') return dashOf(P.clips, P.s);
+    if (A.brisk && (A.left ?? 9) > GOING.easeLast) return briskOf(PET[P.id].shoulder, P.clips, P.s);
+    return paceOf(P.kind, P.clips, P.s, A.trot || (A.why === 'yield' && P.kind === 'cat'));
   }
   function standOrRest(P, what, secs) { P.act = { do: what, until: now + secs }; P.want = 0; }
+  let lastPlayer = null;
   function next(P) {
     const awayFromHome = Math.hypot(P.pos.x - P.H.pos.x, P.pos.z - P.H.pos.z) > P.H.r + 2.5 || Math.abs(P.pos.y - P.H.pos.y) > 1;
-    const a = nextAct(P.kind, rnd, { away: awayFromHome });
+    const a = next.force ? { do: next.force, secs: 0 } : nextAct(P.kind, rnd, { away: awayFromHome });
     const cat = P.kind === 'cat', pref = cat ? 'tucked' : 'any';
     if (a.do === 'rest' || a.do === 'stand') {
       // (a rest: somewhere a little tucked away, a short walk from here or where it is; a stand: where it is)
       if (a.do === 'rest') { const s = findSpot(P, awayFromHome ? P.pos : P.H.pos, rnd() < 0.5 ? 0.6 : 0, awayFromHome ? 2.5 : P.H.r + 0.5, { pref, lie: true }); if (s) return goTo(P, s, { do: 'rest', secs: a.secs }); if (tucked(P.pos.x, P.pos.y, P.pos.z) < 0.25) return standOrRest(P, 'stand', 6 + rnd() * 8); }
       return standOrRest(P, a.do, a.secs);
+    }
+    // (a cat tearing off: never two at once, never lying (it gets up first), never with the player beside it)
+    if (a.do === 'dash') {
+      const d = crowd.drivers.get(P.no), dashing = list.some((Q) => Q.act && Q.act.why === 'dash');
+      const near = lastPlayer && Math.abs(lastPlayer.pos.y - P.pos.y) < 1 && Math.hypot(lastPlayer.pos.x - P.pos.x, lastPlayer.pos.z - P.pos.z) < MEET.cat + 1;
+      if (!dashing && !near && !(d && (d.lying || d.rising))) {
+        const galley = P.home === 'galley', s = galley ? findSpot(P, P.H.pos, 0.3, P.H.r + 0.4, { away: { p: P.pos, d: 1.8 }, tries: 40 })
+          : findSpot(P, P.pos, GOING.dashTo[0], GOING.dashTo[1], { tries: 40 });
+        if (s) return goTo(P, s, { do: 'stand', secs: L(P).stand[0] + rnd() * 12 }, { why: 'dash' });
+      }
+      a.do = 'wander';
     }
     if (a.do === 'wander' || a.do === 'visit' && P.home === 'galley') {
       const lie = rnd() < (cat ? 0.6 : 0.35), s = findSpot(P, P.H.pos, 0.6, P.H.r + (P.home === 'galley' ? 0.4 : 1), { pref, lie });
@@ -235,7 +271,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), models = new Map();
   let bytes = 0, tris = 0, loaded = 0;
   const loadOne = (id) => {
-    if (!models.has(id)) models.set(id, loader.loadAsync(base + id + '.glb').then((g) => {
+    if (!models.has(id)) models.set(id, loader.loadAsync(base + petFile(id)).then((g) => {
       bytes += MODELS[id].bytes;
       // (lit as the crew's skin and hair are: the room's own light, kit/crew.js's 0.55 of it, src/player.js shine)
       g.scene.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; for (const m of [].concat(o.material)) if (m && 'envMapIntensity' in m) { m.envMapIntensity = 0.55; m.roughness = Math.max(m.roughness, 0.85); } } });
@@ -252,7 +288,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
         const mixer = new THREE.AnimationMixer(o), actions = new Map(), meshes = [];
         o.traverse((c) => { if (c.isMesh) { meshes.push(c); tris += (c.geometry.index ? c.geometry.index.count : c.geometry.attributes.position.count) / 3; } });
         const bone = (nm) => o.getObjectByName(nm) || null;
-        P.body = { root, o, mixer, actions, G, neck: bone('neck_1'), head: bone('head') };
+        P.body = { root, o, mixer, actions, G, neck: bone('neck_1'), head: bone('head'), chest: bone('chest'), legs: legsOf(o, mixer, G, bone) };
         root.position.copy(P.pos); root.rotation.y = P.heading;
         loaded++;
       } catch (e) { console.warn('pets: could not load ' + P.id, e); }
@@ -261,6 +297,64 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     stats.ms = Math.round(performance.now() - t0);
   })();
   const stats = { ms: 0 };
+
+  // ── the legs: each one's four bones, its length, and how low and high its paw goes in the walk (so a paw is known to
+  // be down when the clip has it near the bottom of its own step: src/pets/feet.js) ─────────────────────────────────
+  function legsOf(o, mixer, G, bone) {
+    const legs = LEGS.map((k) => ({ k, thigh: bone(k + '_thigh'), shin: bone(k + '_shin'), foot: bone(k + '_foot'), toes: bone(k + '_toes'), F: makeFoot(), lo: 0, hi: 0.05, leg: 0.2 })).filter((L) => L.thigh && L.shin && L.foot && L.toes && L.thigh.parent);
+    const clip = G.clips.Walk; if (!clip || !legs.length) return legs;
+    const A = mixer.clipAction(clip); A.play(); A.enabled = true; A.setEffectiveWeight(1);
+    for (const L of legs) { L.lo = Infinity; L.hi = -Infinity; }
+    for (let i = 0; i < 24; i++) {
+      A.time = clip.duration * i / 24; mixer.update(0); o.updateMatrixWorld(true);
+      for (const L of legs) { const y = _h.setFromMatrixPosition(L.toes.matrixWorld).y; L.lo = Math.min(L.lo, y); L.hi = Math.max(L.hi, y); }
+    }
+    for (const L of legs) L.leg = _h.setFromMatrixPosition(L.thigh.matrixWorld).distanceTo(_k.setFromMatrixPosition(L.shin.matrixWorld)) + _k.distanceTo(_a.setFromMatrixPosition(L.foot.matrixWorld)) + _a.distanceTo(_t.setFromMatrixPosition(L.toes.matrixWorld));
+    A.stop(); A.enabled = false;
+    return legs;
+  }
+  // (a bone turned in the world from pointing along u to along v: local = parent^-1 * turn * parent * local)
+  function turnWorld(bn, u, v) {
+    _q.setFromUnitVectors(u, v); _qp.setFromRotationMatrix(_m.extractRotation(bn.parent.matrixWorld));
+    bn.quaternion.premultiply(_qp.clone().invert().multiply(_q).multiply(_qp)); bn.updateMatrixWorld(true);
+  }
+  // A LEG TO A POINT: the paw's root (the toes' joint) brought to `at`, the thigh and shin turned as two stiff pieces (their
+  // lengths as they are; the knee or elbow out the way the clip bends it), the paw turned as the clip has it
+  function reach(L, at) {
+    _h.setFromMatrixPosition(L.thigh.matrixWorld); _k.setFromMatrixPosition(L.shin.matrixWorld); _a.setFromMatrixPosition(L.foot.matrixWorld); _t.setFromMatrixPosition(L.toes.matrixWorld);
+    _qf.setFromRotationMatrix(_m.extractRotation(L.foot.matrixWorld));
+    const a = _h.distanceTo(_k), b = _k.distanceTo(_a);
+    const want = [_a.x + at[0] - _t.x, _a.y + at[1] - _t.y, _a.z + at[2] - _t.z];
+    const ik = twoBone([_h.x, _h.y, _h.z], want, [_k.x - _h.x, _k.y - _h.y, _k.z - _h.z], a, b);
+    turnWorld(L.thigh, _u.subVectors(_k, _h).normalize(), _w.set(ik.mid[0] - _h.x, ik.mid[1] - _h.y, ik.mid[2] - _h.z).normalize());
+    _k.setFromMatrixPosition(L.shin.matrixWorld); _a.setFromMatrixPosition(L.foot.matrixWorld);
+    turnWorld(L.shin, _u.subVectors(_a, _k).normalize(), _w.set(ik.end[0] - _k.x, ik.end[1] - _k.y, ik.end[2] - _k.z).normalize());
+    _qp.setFromRotationMatrix(_m.extractRotation(L.foot.parent.matrixWorld));
+    L.foot.quaternion.copy(_qp.invert().multiply(_qf)); L.foot.updateMatrixWorld(true);
+  }
+  // (could the leg put its paw at p, the knee still bent? the hip to where the ankle would go, against thigh + shin)
+  function canReach(L, p, toe) {
+    _h.setFromMatrixPosition(L.thigh.matrixWorld); _k.setFromMatrixPosition(L.shin.matrixWorld); _a.setFromMatrixPosition(L.foot.matrixWorld);
+    const ax = _a.x + p[0] - toe[0], ay = _a.y + p[1] - toe[1], az = _a.z + p[2] - toe[2];
+    return Math.hypot(ax - _h.x, ay - _h.y, az - _h.z) < (_h.distanceTo(_k) + _k.distanceTo(_a)) * FEET_STRAIGHT;
+  }
+  // THE PAWS HELD TO THE FLOOR while the clip has them down (src/pets/feet.js), after the clip's pose
+  function plant(P, B, dt, on) {
+    B.root.updateMatrixWorld(true);
+    for (const L of B.legs) {
+      _t.setFromMatrixPosition(L.toes.matrixWorld);
+      const toe = [_t.x, _t.y, _t.z];
+      const at = footStep(L.F, toe, { h: _t.y - P.drawnY, lo: L.lo, hi: L.hi, leg: L.leg, dt, on, reach: (p) => canReach(L, p, toe) });
+      if (at !== toe && Math.abs(at[0] - toe[0]) + Math.abs(at[1] - toe[1]) + Math.abs(at[2] - toe[2]) > 5e-4) reach(L, at);
+    }
+  }
+  // THE BODY BENT INTO A TURN: the chest (and with it the front legs, neck and head) turned toward the way it is turning
+  function bend(B, k) {
+    if (!B.chest || !B.chest.parent || Math.abs(k) < 0.004) return;
+    B.root.updateMatrixWorld(true);
+    _q.setFromAxisAngle(_up, k); _qp.setFromRotationMatrix(_m.extractRotation(B.chest.parent.matrixWorld));
+    B.chest.quaternion.premultiply(_qp.clone().invert().multiply(_q).multiply(_qp)); B.chest.updateMatrixWorld(true);
+  }
 
   // ── the clips ───────────────────────────────────────────────────────────────────────────────────────────────────
   const crowd = makeCrowd({ info: (model) => MODELS[model] && MODELS[model].clips });
@@ -349,28 +443,32 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     if (A.do === 'walk') {
       // (still getting up: no step till it is on its feet)
       if (lying) { P.want = 0; P.lastT = now; return; }
-      P.want = paceOf(P.kind, P.clips, P.s, A.trot || A.why === 'yield' && cat);
+      P.want = speedFor(P, A);
     }
   }
   const wayLen = (way) => { let s = 0; for (let i = 1; i < way.length; i++) s += Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z); return s; };
   // walking along its way: turned toward the next point (as a walker turns, never on the spot), held up by anyone in its way
   function walk(P, dt, W8) {
-    const A = P.act; if (!A || A.do !== 'walk') { P.v = damp(P.v, 0, 10, dt); P.ground = damp(P.ground || 0, 0, 12, dt); return; }
+    const A = P.act; if (!A || A.do !== 'walk') { P.v = damp(P.v, 0, 10, dt); P.ground = damp(P.ground || 0, 0, 12, dt); P.turnRate = damp(P.turnRate || 0, 0, 8, dt); return; }
     let goal = A.way[A.i];
     // (a corner of the way is passed once near it, as near as its turn allows, so it never circles one)
     const pass = Math.max(0.18, Math.min(0.45, P.half));
     while (goal && Math.hypot(goal.x - P.pos.x, goal.z - P.pos.z) < pass && A.i < A.way.length - 1) { A.i++; goal = A.way[A.i]; }
     const dx = goal.x - P.pos.x, dz = goal.z - P.pos.z, dist = Math.hypot(dx, dz);
     if (A.i >= A.way.length - 1 && dist < 0.12) { arrive(P); return; }
+    if (!A.tail || A.tail.length !== A.way.length) tails(A);
+    A.left = dist + A.tail[A.i];
     // (turned as a walker turns, round an arc no tighter than its own body allows at the pace it goes: a pet starting
     // off facing the other way walks round, never spins on the spot with its feet still)
-    const R = Math.max(0.28, P.half), want = Math.atan2(dx, dz), err = wrap(want - P.heading), turn = Math.min(A.trot ? 3.2 : 2.6, (P.pressed > 0.25 ? 2.6 : Math.max(0.25, P.v / R))) * dt;   // (pressed against a wall or a door's frame a moment: it turns away as it steps, sharply)
+    const R = Math.max(0.28, P.half), want = Math.atan2(dx, dz), err = wrap(want - P.heading), turn = Math.min(A.trot || A.brisk || A.why === 'dash' ? 3.2 : 2.6, (P.pressed > 0.25 ? 2.6 : Math.max(P.turnSide ? ROUND[P.kind] || 1 : 0.25, P.v / R))) * dt;   // (pressed against a wall or a door's frame a moment: it turns away as it steps, sharply)
     // (a wide turn, facing away from where it goes: round by the side with more room, kept to till it is nearly round)
     if (Math.abs(err) > 1.5) {
       if (!P.turnSide) { const sx = Math.cos(P.heading), sz = -Math.sin(P.heading), room = (k) => { let n = 0; for (const d of [0.3, 0.5, 0.7]) if (walls.free(P.pos.x + sx * d * k, P.pos.y, P.pos.z + sz * d * k, PET_R)) n++; return n; };
         const a = room(1), b = room(-1); P.turnSide = a === b ? Math.sign(err) || 1 : a > b ? 1 : -1; }
     } else if (Math.abs(err) < 0.8) P.turnSide = 0;
+    const h0 = P.heading;
     P.heading = wrap(P.heading + (P.turnSide || Math.sign(err)) * Math.min(Math.abs(err), turn));
+    P.turnRate = damp(P.turnRate || 0, wrap(P.heading - h0) / Math.max(dt, 1e-4), 8, dt);
     // (anyone, or another pet, just ahead: it waits; a while held up, it works out the way again or gives up)
     const fx = Math.sin(P.heading), fz = Math.cos(P.heading);
     let blocked = false;
@@ -414,6 +512,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     const W8 = walkers(player);
     // (the player, for meeting: only on their feet in the station)
     const me = player && player.pos ? player : null;
+    lastPlayer = me;
     drv.length = 0;
     for (const P of list) {
       think(P, dt, W8, me);
@@ -440,12 +539,18 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
       _s.center.set(P.pos.x, P.pos.y + P.tall * 0.6, P.pos.z); _s.radius = P.half + 0.3;
       P.shown = !!B && !!(P.zone && P.zone.group.visible) && far < SEEN && _f.intersectsSphere(_s);
       if (P.shown !== P.inScene) { if (P.shown) W.scene.add(B.root); else W.scene.remove(B.root); P.inScene = P.shown; }
-      if (!P.shown) continue;
+      if (!P.shown) { if (B) for (const L of B.legs) footStep(L.F, null, { on: false }); continue; }
       P.drawnY = Math.abs(P.pos.y - P.drawnY) > 0.6 ? P.pos.y : damp(P.drawnY, P.pos.y, 14, dt);
       B.root.position.set(P.pos.x, P.drawnY, P.pos.z); B.root.rotation.y = P.heading;
       const o = out.get(P.no);
       if (o && (far < NEAR_POSE || (frame + P.no) % 2 === 0)) {
         pose(B, o);
+        // (the body bent into its turn; the paws that are down held where they were put down)
+        P.bendK = damp(P.bendK || 0, Math.max(-BEND.most, Math.min(BEND.most, (P.turnRate || 0) * BEND.k)), 6, now - (P.posedAt ?? now) || dt);
+        bend(B, P.bendK);
+        const lying = o.lying || o.a.clip === 'LieDown' || (o.b && o.b.clip === 'LieDown' && o.b.w > 0.2);
+        plant(P, B, Math.min(0.1, now - (P.posedAt ?? now) || dt), !lying);
+        P.posedAt = now;
         // (the head toward the player, near and awake; eased in and out)
         let want = 0;
         if (me && !(o.lying || o.a.clip === 'LieDown') && far < 14) {
@@ -474,7 +579,9 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     // (for the rigs: why a pet finds no spot round its home, the reasons counted over 200 tries)
     probe: (no, lie = false) => { const P = list.find((q) => q.no === no || q.id === no); if (!P) return null; why = {}; let got = 0; for (let i = 0; i < 10; i++) if (findSpot(P, P.H.pos, 0, P.H.r, { tries: 20, lie, place: true, ways: 8 })) got++; const w = why; why = null; return { id: P.id, home: P.home, at: P.H.pos.toArray().map((v) => +v.toFixed(2)), found: got + ' of 10', why: w }; },
     // (for the rigs: send a pet somewhere now: { at: [x, y, z] }, what it does there)
-    send: (no, at, then = 'stand', { trot = false } = {}) => { const P = list.find((q) => q.no === no || q.id === no); if (!P) return false; const s = findSpot(P, new THREE.Vector3(...at), 0, 1.2, { tries: 40 }); if (!s) return false; goTo(P, s, { do: then, secs: 40 }, { trot, why: 'sent' }); return wayLen(s.way); },
+    send: (no, at, then = 'stand', { trot = false, why = 'sent' } = {}) => { const P = list.find((q) => q.no === no || q.id === no); if (!P) return false; const s = findSpot(P, new THREE.Vector3(...at), 0, 1.2, { tries: 40 }); if (!s) return false; goTo(P, s, { do: then, secs: 40 }, { trot, why }); return wayLen(s.way); },
+    // (for the rigs: a cat's dash now, as its day would pick it (false if it may not: another dashing, the player by it))
+    dash: (no) => { const P = list.find((q) => q.no === no || q.id === no); if (!P || P.kind !== 'cat') return false; let ok = false; const was = P.act; next.force = 'dash'; next(P); next.force = null; ok = !!(P.act && P.act.why === 'dash'); if (!ok) P.act = was; return ok; },
   };
   return api;
 }
