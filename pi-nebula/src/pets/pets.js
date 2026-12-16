@@ -489,7 +489,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
         P.bendK = damp(P.bendK || 0, Math.max(-BEND.most, Math.min(BEND.most, (P.turnRate || 0) * BEND.k)), 6, now - (P.posedAt ?? now) || dt);
         bend(B, P.bendK);
         const lying = o.lying || o.a.clip === 'LieDown' || (o.b && o.b.clip === 'LieDown' && o.b.w > 0.2);
-        plant(B, P.drawnY, Math.min(0.1, now - (P.posedAt ?? now) || dt), !lying, P.heading);
+        plant(B, P.drawnY, Math.min(0.1, now - (P.posedAt ?? now) || dt), !lying, P.heading, P.turnRate || 0);
         P.posedAt = now;
         // (the head toward the player, near and awake; eased in and out)
         let want = 0;

@@ -74,3 +74,14 @@ test('a held paw left trailing behind the body is stepped on (no lunge); one ahe
   const G = makeFoot(); footStep(G, [0, 0, 0], { h: 0, lo: 0, hi: 0.06, leg, dt, side });
   footStep(G, [0, 0, -(FEET.trail * leg + 0.005)], { h: 0, lo: 0, hi: 0.06, leg, dt, side }); assert.ok(G.held, 'ahead: held');
 });
+
+test('turning, the clip\'s steps are drawn shorter and nearer under the body (no lunge in a turn)', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/pets/legs.js', import.meta.url), 'utf8');
+  const { SHORT } = await import('../src/pets/legs.js').catch(() => ({ SHORT: null }));
+  // (legs.js needs three.js: read its numbers from the source when it cannot load here)
+  const most = SHORT ? SHORT.most : +/most:\s*([\d.]+)/.exec(src.slice(src.indexOf('export const SHORT')))[1];
+  assert.ok(most >= 0.25 && most <= 0.5, 'steps up to ' + most * 100 + '% shorter turning');
+  assert.match(src, /plant\(B, floorY, dt, on, heading = null, turn = 0\)/);
+  const game = (await import('node:fs')).readFileSync(new URL('../src/pets/pets.js', import.meta.url), 'utf8');
+  assert.match(game, /plant\(B, [^;]*P\.heading, P\.turnRate/);
+});

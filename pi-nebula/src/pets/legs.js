@@ -4,7 +4,7 @@
 // down held where it was put down (plant): the thigh and shin turned as two stiff pieces to reach it (src/onbed.js
 // twoBone, the knee or elbow kept bent the way the clip bends it, never straight), the paw turned as the clip has it.
 //   B = { root, o, chest, legs: legsOf(o, mixer, walkClip) }   (o: the model, its skeleton; root: what is placed)
-//   each frame after the pose: bend(B, radians); plant(B, floorY, dt, on)
+//   each frame after the pose: bend(B, radians); plant(B, floorY, dt, on, heading, turn)
 import * as THREE from 'three';
 import { twoBone } from '../onbed.js';
 import { makeFoot, footStep } from './feet.js';
@@ -60,15 +60,26 @@ function canReach(L, p, toe) {
   const ax = _a.x + p[0] - toe[0], ay = _a.y + p[1] - toe[1], az = _a.z + p[2] - toe[2];
   return Math.hypot(ax - _h.x, ay - _h.y, az - _h.z) < (_h.distanceTo(_k) + _k.distanceTo(_a)) * FEET_STRAIGHT;
 }
-// THE PAWS HELD TO THE FLOOR while the clip has them down (src/pets/feet.js), after the clip's pose
-export function plant(B, floorY, dt, on, heading = null) {
+// THE PAWS HELD TO THE FLOOR while the clip has them down (src/pets/feet.js), after the clip's pose. Turning (`turn`,
+// radians a second), the clip's steps are drawn shorter and the paws nearer under the body (SHORT): a small dog turning
+// takes more, shorter steps with its paws under it, never the walk's long reach fore and aft
+export const SHORT = { most: 0.4, at: 1.4, across: 0.5 };   // (at most 40% shorter, reached at 1.4 rad/s; across half that)
+export function plant(B, floorY, dt, on, heading = null, turn = 0) {
   B.root.updateMatrixWorld(true);
   const side = heading === null ? null : [Math.cos(heading), -Math.sin(heading)];
+  const k = side ? SHORT.most * Math.min(1, Math.abs(turn) / SHORT.at) : 0;
   for (const L of B.legs) {
     _t.setFromMatrixPosition(L.toes.matrixWorld);
-    const toe = [_t.x, _t.y, _t.z];
-    const at = footStep(L.F, toe, { h: _t.y - floorY, lo: L.lo, hi: L.hi, leg: L.leg, dt, on, side, reach: (p) => canReach(L, p, toe) });
-    if (at !== toe && Math.abs(at[0] - toe[0]) + Math.abs(at[1] - toe[1]) + Math.abs(at[2] - toe[2]) > 5e-4) reach(L, at);
+    const clip = [_t.x, _t.y, _t.z]; let toe = clip;
+    if (k > 0.01) {
+      // (the clip's paw drawn in toward the hip or shoulder over it: along the body by k, across by half that)
+      _h.setFromMatrixPosition(L.thigh.matrixWorld);
+      const dx = _t.x - _h.x, dz = _t.z - _h.z, al = dx * -side[1] + dz * side[0], ac = dx * side[0] + dz * side[1];
+      const da = -al * k, dc = -ac * k * SHORT.across;
+      toe = [_t.x + da * -side[1] + dc * side[0], _t.y, _t.z + da * side[0] + dc * side[1]];
+    }
+    const at = footStep(L.F, toe, { h: _t.y - floorY, lo: L.lo, hi: L.hi, leg: L.leg, dt, on, side, reach: (p) => canReach(L, p, clip) });
+    if (Math.abs(at[0] - clip[0]) + Math.abs(at[1] - clip[1]) + Math.abs(at[2] - clip[2]) > 5e-4) reach(L, at);
   }
 }
 // THE BODY BENT INTO A TURN: the chest (and with it the front legs, neck and head) turned toward the way it is turning
