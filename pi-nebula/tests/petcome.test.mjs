@@ -143,3 +143,8 @@ test('a run begun with it by you in the hangar: once out of your sight it is hom
   assert.ok(/if \(tripOn\(\) && wasTrip && !leaving && !putAway && home\) \{ putAway = true; settleHome\(\); \}/.test(own));
   assert.ok(/wasTrip = true; leaving = true; missed = null; putAway = false;/.test(own));
 });
+
+test('into the lift with you briskly, not at a stroll (eased to its walk for its last careful steps)', () => {
+  const own = src('pets/ownpet.js');
+  assert.ok(/why: 'lift' \}\);\n[^\n]*\n\s+P\.act\.brisk = true;/.test(own));
+});

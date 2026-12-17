@@ -95,6 +95,8 @@ export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = (
     way.push(k.to.clone());
     const dist = Math.hypot(P.pos.x - k.to.x, P.pos.z - k.to.z);
     ctl.goTo(P, { to: k.to, way, heading: k.heading }, { do: 'stand', secs: 1e9 }, { trot: dist > 3, why: 'lift' });
+    // (briskly, not at a stroll: a cat strolling in kept you waiting at the doors; eased to its walk for the last steps)
+    P.act.brisk = true;
     if (P.kind !== 'cat') P.act.bound = false;
     inBox = id;
   }
