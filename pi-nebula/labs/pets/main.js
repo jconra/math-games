@@ -15,7 +15,11 @@
 //     the game will play it); and, here only (kept out of the game's files: labs/pets/clips/), the trial gaits with longer,
 //     real steps (WalkLong, TrotLong), with the present walk or trot beside them to compare. Walk round has a straight
 //     way (an oval) too, for the bound.
-//   ?pet=<id> one pet; ?mode=lineup&who=all|cat|dog; ?clip=<name>; ?route=circle|eight|oval; ?held=0; ?beside=1
+//   PETS 3: the long steps are now every pet's Walk and Run, in the game's files; the old short ones are the Lab's own
+//     (labs/pets/clips/, WalkShort and TrotShort), to see beside them. "Pet it": the game's petting tried with a crew
+//     member standing still (src/pets/petlife.js PETTING): a small dog's paws up on the leg; a bigger dog leaning on the
+//     legs and rubbing; a cat rubbing along the leg once and walking off.
+//   ?pet=<id> one pet; ?mode=lineup&who=all|cat|dog; ?clip=<name>; ?route=circle|eight|oval; ?held=0; ?beside=1; ?pet_it=1
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -25,11 +29,13 @@ import { makeMenus } from './windows.js?v=1';
 import { el, chip, row, group, control, hoverTips } from './ui.js?v=1';
 import { makeCamera } from './orbit.js?v=1';
 import { PETS, PET, sizeOf, petFile } from '../../src/pets/kinds.js';
-import { MODELS } from '../../src/pets/models.js';
+import { MODELS, PAWSUP } from '../../src/pets/models.js';
+import { PETTING, petHow, paceOf } from '../../src/pets/petlife.js';
 import { legsOf, plant, bend, BEND } from '../../src/pets/legs.js';
+import { coatLook } from '../../src/pets/coatlook.js';
 import { loadCrew, makeCrew } from '../../kit/crew.js';
 import { lookRecipe, CLIPS as CREW_CLIPS } from '../../src/life.js';
-import { TRIAL } from './clips/trial.js?v=1';
+import { SHORT } from './clips/short.js?v=1';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -38,9 +44,9 @@ const say = (t) => { statusEl.textContent = t; };
 const cm = (v) => (v < 1 ? Math.round(v * 100) + ' cm' : v.toFixed(2) + ' m');
 const mb = (b) => (b / 1e6).toFixed(2) + ' MB';
 // the 22 clips' plain names (the Dino Models Lab's, for these four-legged ones)
-const CLIPS = ['Idle', 'Walk', 'Run', 'Bound', 'PawsUp', 'PawsUpHold', 'PawsDown', 'WalkLong', 'TrotLong', 'Sniff', 'LookAround', 'Scratch', 'Shake', 'LieDown', 'Sleep', 'Curl', 'Eat', 'Drink', 'RubLeft', 'RubRight', 'Startle', 'Hurt', 'Limp', 'Stalk', 'Threat', 'Roar', 'Attack', 'Death'];
+const CLIPS = ['Idle', 'Walk', 'Run', 'Bound', 'PawsUp', 'PawsUpHold', 'PawsDown', 'WalkShort', 'TrotShort', 'Sniff', 'LookAround', 'Scratch', 'Shake', 'LieDown', 'Sleep', 'Curl', 'Eat', 'Drink', 'RubLeft', 'RubRight', 'Startle', 'Hurt', 'Limp', 'Stalk', 'Threat', 'Roar', 'Attack', 'Death'];
 const CLIP_NAMES = {
-  Idle: ['Stand', 'Standing about, breathing'], Walk: ['Walk', 'Walking (in place)'], Run: ['Run', 'A trot (in place)'], Eat: ['Eat', 'Head down, eating'], Drink: ['Drink', 'Head down, lapping'],
+  Idle: ['Stand', 'Standing about, breathing'], Walk: ['Walk', 'Walking (in place), with long, real steps (since PETS 3)'], Run: ['Trot', 'A trot (in place), with long, real steps (since PETS 3)'], Eat: ['Eat', 'Head down, eating'], Drink: ['Drink', 'Head down, lapping'],
   Attack: ['Attack', 'A lunge and a bite'], Roar: ['Bark', 'Head up, mouth wide'], Hurt: ['Hurt', 'A flinch'], LieDown: ['Lie down', 'From standing to lying (played backwards it stands up)'],
   Sleep: ['Sleep', 'Lying, breathing slowly'], Death: ['Fall over', 'Legs buckle, it rolls onto its side'], Sniff: ['Sniff', 'Nose along the floor, slow steps'], LookAround: ['Look around', 'Quick head turns, holding still between'],
   RubLeft: ['Rub left side', 'Leaning its left flank on something and rubbing'], RubRight: ['Rub right side', 'Leaning its right flank on something and rubbing'], Curl: ['Curl up', 'Lying curled, head round to its tail'],
@@ -49,12 +55,13 @@ const CLIP_NAMES = {
   Bound: ['Bound', 'A bounding run (in place; Walk round to see it go): both hind feet push off together, the back stretches long, a moment in the air, the front feet land one after the other, the back folds'],
   PawsUp: ['Paws up', 'Up onto its hind legs, its front paws on the crew member\'s leg; it looks up and wags; then down again (as the game will play it)'],
   PawsUpHold: ['Paws up: the hold', 'Only the part up on its hind legs, over and over'], PawsDown: ['Paws down', 'Only the part coming down off the leg'],
-  WalkLong: ['Walk, long steps (trial)', 'The walk with longer, real steps (the Lab only): with the present walk beside it to compare'],
-  TrotLong: ['Trot, long steps (trial)', 'The trot with longer, real steps (the Lab only): with the present trot beside it to compare'],
+  WalkShort: ['Walk, old short steps', 'The walk as it was before the long steps (the Lab only, not in the game)'],
+  TrotShort: ['Trot, old short steps', 'The trot as it was before the long steps (the Lab only, not in the game)'],
 };
-const TRIALS = { WalkLong: 'Walk', TrotLong: 'Run' }, PAWS = ['PawsUp', 'PawsUpHold', 'PawsDown'];
-// (a clip's [seconds, speed]: the game's measures, or for a trial gait the Lab's own)
-const clipOf = (id, n) => MODELS[id].clips[n] || (TRIAL[id] && TRIAL[id][n]);
+// (a gait, and the other one to see beside it: the long steps with the old short ones, or the other way round)
+const TRIALS = { Walk: 'WalkShort', Run: 'TrotShort', WalkShort: 'Walk', TrotShort: 'Run' }, OLD = { WalkShort: 1, TrotShort: 1 }, PAWS = ['PawsUp', 'PawsUpHold', 'PawsDown'];
+// (a clip's [seconds, speed]: the game's measures, or for the old short steps the Lab's own)
+const clipOf = (id, n) => MODELS[id].clips[n] || (SHORT[id] && SHORT[id][n]);
 const clipName = (n) => CLIP_NAMES[n] || [n, ''];
 
 // ---- the renderer (three r0.158, as the game) ----
@@ -124,8 +131,10 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = new M
 function load(id) {
   if (!cache.has(id)) cache.set(id, loader.loadAsync(new URL('../../assets/pets/' + petFile(id), import.meta.url).href).then((g) => {
     g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; for (const m of [].concat(o.material)) if (m && 'envMapIntensity' in m) { m.envMapIntensity = 0.55; m.roughness = Math.max(m.roughness, 0.85); } } });
+    // (the coat seen from further off as the game draws it: src/pets/coatlook.js)
+    g.scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) coatLook(m); });
     return { id, scene: g.scene, clips: new Map(g.animations.map((a) => [a.name, a])) };
-  }).then((M) => (TRIAL[id] ? loader.loadAsync(new URL('clips/' + id + '.glb', import.meta.url).href).then((t) => { for (const a of t.animations) M.clips.set(a.name, a); return M; }, () => M) : M)));
+  }).then((M) => (SHORT[id] ? loader.loadAsync(new URL('clips/' + id + '.glb', import.meta.url).href).then((t) => { for (const a of t.animations) M.clips.set(a.name, a); return M; }, () => M) : M)));
   return cache.get(id);
 }
 // one pet: its copy at the game's size (kinds.js sizeOf: its shoulders at the real height), centred, its own mixer
@@ -192,7 +201,7 @@ builders.pet = (body) => {
       dd(facts, 'As drawn', cm(A.body) + ' nose to tail root, ' + cm(A.len) + ' to the tail tip', 'The model drawn at its real shoulder height. ' + (P.len && P.kind === 'cat' && A.body < P.len * 0.9 ? 'A little shorter than a real cat: the model is chunkier, so grown to the real height it comes out shorter.' : ''));
       dd(facts, 'Beside a person', Math.round(A.withers / 1.75 * 100) + '% of a 1.75 m person\'s height at the shoulder');
     }
-    ff.replaceChildren(); dd(ff, 'File size', mb(m.bytes), 'Packed small (meshopt, as the Dino Models Lab packs its models); the picture on its coat kept as made.'); dd(ff, 'Clips', Object.keys(m.clips).length + ': the 22 all of them share, Bound' + (m.clips.PawsUp ? ', and Paws up (its rise, hold and coming down)' : ''), 'The trial gaits (long steps) are not in the game\'s file: the Lab loads them on their own.'); dd(ff, 'File', 'assets/pets/' + view.id + '.glb');
+    ff.replaceChildren(); dd(ff, 'File size', mb(m.bytes), 'Packed small (meshopt, as the Dino Models Lab packs its models); the picture on its coat kept as made.'); dd(ff, 'Clips', Object.keys(m.clips).length + ': the 22 all of them share, Bound' + (m.clips.PawsUp ? ', and Paws up (its rise, hold and coming down)' : ''), 'Its Walk and Run are the long steps. The old short ones are not in the game\'s file: the Lab loads them on their own.'); dd(ff, 'File', 'assets/pets/' + view.id + '.glb');
   };
 };
 let clipChips = [];
@@ -213,16 +222,21 @@ builders.clips = (body) => {
   play.append(row(pause, loopC, again), spRow); body.append(list, play, walkG);
   const sync = () => { pause.textContent = view.paused ? 'Play' : 'Pause'; pause.classList.toggle('on', view.paused); loopC.classList.toggle('on', view.loop); spSync(); };
   clipChips = CLIPS.map((n) => { const [p, d] = clipName(n); const c = chip(p, d, () => pickClip(n)); c.dataset.clip = n; lrow.append(c); return c; });
-  // (beside: a trial gait with the present one beside it)
-  const besideC = chip('The present one beside it', 'For the trial gaits: a second copy beside it walking (or trotting) as it does now in the game, to compare the steps.', () => { view.beside = !view.beside; placeBeside(); syncB(); });
+  // (beside: the long steps with the old short ones beside them, or the other way round)
+  const besideC = chip('The other steps beside it', 'For the walk and the trot: a second copy beside it with the old short steps (or, for those, the long ones the game now has), to compare.', () => { view.beside = !view.beside; placeBeside(); syncB(); });
   const syncB = () => { besideC.classList.toggle('on', view.beside); besideC.hidden = !TRIALS[view.clip]; };
   list.append(row(besideC));
-  refreshers.clips = () => { markClip(); sync(); syncB(); };
+  // (PETS 3: the game's petting, the crew member standing still)
+  const petG = group('Pet it', true, 'What the game\'s "Pet" button does with this pet, the crew member standing still: a small dog puts its paws up on the leg, a bigger dog leans on the legs and rubs, a cat rubs along the leg once and walks off.');
+  const petC = chip('Pet', 'Pet it as in the game, once.', () => petIt()); petG.append(row(petC), el('div', 'cw-note', 'In the game: stand next to a pet and press Pet. Walk away and it lets go. A cat lets you once, then not again for a while.'));
+  body.append(petG);
+  refreshers.clips = () => { markClip(); sync(); syncB(); petG.hidden = view.mode !== 'one'; };
 };
 const has = (n) => view.mode === 'lineup' || !!clipOf(view.id, n);
 const markClip = () => { for (const c of clipChips) { c.classList.toggle('on', c.dataset.clip === view.clip); c.hidden = !has(c.dataset.clip); } };
 function replay() { if (view.mode === 'lineup') playLineup(); else if (shown.pet) { paws.t = 0; shown.pet.play(view.clip, { loop: loops(view.clip), fade: 0 }); } placeBeside(); }
 function pickClip(n) {
+  if (!(petTry.on && petTry.how === 'paws' && n === 'PawsUp')) petStop();
   view.clip = n; paws.t = 0;
   if (view.route !== 'none' && !(n in GOES)) setRoute('none');
   if (view.mode === 'lineup') playLineup(); else if (shown.pet) shown.pet.play(n, { loop: loops(n) });
@@ -246,6 +260,7 @@ function pawsAt(A) {
 }
 function placePerson() {
   const P = shown.person, A = shown.pet; if (!P || !A || view.mode !== 'one') return;
+  if (petTry.on && petTry.how !== 'paws') return;
   if (!PAWS.includes(view.clip) || !A.M.clips.get('PawsUpHold')) { P.root.position.set(-0.15, 0, -0.55 - A.wide / 2); P.root.rotation.y = 0.25; P.update && P.update(0); return; }
   const [l, r] = pawsAt(A), mid = l.clone().add(r).multiplyScalar(0.5);
   // (facing the dog, one leg before it: moved in until the leg is at the paws)
@@ -257,17 +272,50 @@ function placePerson() {
     if (n === 2) break;
   }
   if (best) P.root.position.set(mid.x + 0.6 - best.d + 0.005, 0, mid.z + best.dz); else P.root.position.set(mid.x + 0.12, 0, mid.z + 0.09);
-  const pu = TRIAL[A.id] && TRIAL[A.id].pawsup;
+  const pu = PAWSUP[A.id];
   say(PET[A.id].name + ': paws up on the crew member\'s leg at ' + cm(mid.y) + (pu ? ' (the rig put them at ' + cm(pu.paw_h_m) + ')' : '') + ' · ' + clipName(view.clip)[0]);
 }
 function pawsStep(A, k) {
   if (view.clip !== 'PawsUp' || !A.M.clips.get('PawsUpHold')) return;
   const up = A.M.clips.get('PawsUp').duration, down = A.M.clips.get('PawsDown').duration, ends = [up, up + paws.hold, up + paws.hold + down, up + paws.hold + down + paws.rest];
-  paws.t += k; if (paws.t >= ends[3]) { if (!view.loop) { paws.t = ends[3]; return; } paws.t = 0; paws.seg = -1; }
+  paws.t += k; if (paws.t >= ends[3]) { if (!view.loop || petTry.on) { paws.t = ends[3]; return; } paws.t = 0; paws.seg = -1; }
   const seg = ends.findIndex((e) => paws.t < e);
   if (seg !== paws.seg) { const was = paws.seg; paws.seg = seg; if (was >= 0 || seg > 0) A.play(['PawsUp', 'PawsUpHold', 'PawsDown', 'Idle'][seg], { loop: seg === 1 || seg === 3, fade: seg === 3 ? 0.3 : 0.08 }); }
 }
-// ---- THE TRIAL GAITS: the present walk or trot beside the long-stepped one ----
+// ---- PET IT (PETS 3): the game's petting (src/pets/pets.js), the crew member standing still: a small dog's Paws up (the
+// sequence above, once); a bigger dog alongside the legs, its flank to them, rubbing (RubLeft or RubRight, once); a cat
+// the same along one leg, then walking off at its stroll (PETTING.catOff m) ----
+const petTry = { on: false, how: null, t: 0, phase: null, rub: 'RubLeft', off: 0 };
+function petIt() {
+  const A = shown.pet, P = shown.person; if (!A || !P || view.mode !== 'one') return;
+  if (view.route !== 'none') setRoute('none');
+  const how = petHow(PET[A.id].kind, !!A.M.clips.get('PawsUp'));
+  petTry.on = true; petTry.how = how; petTry.t = 0; petTry.off = 0;
+  A.pivot.position.set(0, 0, 0); A.pivot.rotation.y = Math.PI / 2;
+  if (how === 'paws') { petTry.phase = 'paws'; pickClip('PawsUp'); return; }
+  // (the crew member beside it, facing the way it faces, at its left: its left flank to their legs (a cat by one leg, a
+  // dog against both), as the game puts it)
+  const d = PETTING.legs * (how === 'cat' ? 1 : 0.5) + PETTING.shin + A.wide * 0.5 + PETTING.rubGap;
+  P.root.position.set(-A.body * 0.1, 0, -d); P.root.rotation.y = Math.PI / 2; P.update && P.update(0);
+  petTry.phase = 'rub'; view.clip = petTry.rub; A.play(petTry.rub, { loop: false, fade: 0.2 }); applyView(); markClip();
+  say(PET[A.id].name + ': ' + (how === 'cat' ? 'rubs along the crew member\'s leg once, then walks off' : 'leans on the crew member\'s legs and rubs') + ' · as the game\'s Pet button');
+}
+function petStep(A, k) {
+  if (!petTry.on || petTry.how === 'paws' || k <= 0) return;
+  petTry.t += k;
+  const rub = A.M.clips.get(petTry.rub).duration;
+  if (petTry.phase === 'rub' && petTry.t >= rub) {
+    if (petTry.how === 'cat') { petTry.phase = 'off'; A.play('Walk', { loop: true, fade: 0.3 }); }
+    else { petTry.phase = 'done'; A.play('Idle', { loop: true, fade: 0.3 }); }
+  }
+  if (petTry.phase === 'off') {
+    const v = paceOf('cat', MODELS[A.id].clips, A.s), w = MODELS[A.id].clips.Walk;
+    A.cur.timeScale = v / (w[1] * A.s); petTry.off += v * k; A.pivot.position.x = petTry.off;
+    if (petTry.off >= PETTING.catOff) { petTry.phase = 'done'; A.play('Idle', { loop: true, fade: 0.3 }); }
+  }
+}
+function petStop() { if (!petTry.on) return; petTry.on = false; const A = shown.pet; if (A) { A.pivot.position.set(0, 0, 0); A.pivot.rotation.y = Math.PI / 2; } }
+// ---- THE OLD STEPS BESIDE: the long-stepped walk or trot with the old short one beside it ----
 function placeBeside() {
   const A = shown.pet, on = view.mode === 'one' && view.beside && TRIALS[view.clip] && A;
   if (shown.beside && (!on || shown.beside.id !== A.id)) { shown.beside.dispose(); dropLabels(shown.besideLabels); shown.beside = null; }
@@ -277,9 +325,10 @@ function placeBeside() {
   const B = shown.beside, bx = -(A.len + 0.2); B.pivot.rotation.y = Math.PI / 2; B.pivot.position.set(bx, 0, 0); besideW.u = 0;
   B.play(TRIALS[view.clip], { loop: true, fade: 0 });
   dropLabels(shown.besideLabels);
-  const c = clipOf(A.id, view.clip), o = clipOf(A.id, TRIALS[view.clip]), st = (x) => cm(x[0] * x[1] * A.s);
-  shown.besideLabels.add(label('long steps: ' + st(c) + ' a stride', 'measure', new THREE.Vector3(0, A.tall + 0.1, 0), ''));
-  shown.besideLabels.add(label('as now: ' + st(o) + ' a stride', 'measure', new THREE.Vector3(bx, A.tall + 0.1, 0), ''));
+  // (how fast each goes over the floor at its clip's own pace: the old walk clips hold several steps, so not a stride)
+  const c = clipOf(A.id, view.clip), o = clipOf(A.id, TRIALS[view.clip]), st = (x) => (x[1] * A.s).toFixed(2) + ' m a second', old = !!OLD[view.clip];
+  shown.besideLabels.add(label((old ? 'old short steps: ' : 'long steps: ') + st(c), 'measure', new THREE.Vector3(0, A.tall + 0.1, 0), ''));
+  shown.besideLabels.add(label((old ? 'long steps: ' : 'old short steps: ') + st(o), 'measure', new THREE.Vector3(bx, A.tall + 0.1, 0), ''));
 }
 builders.lineup = (body) => {
   const g = group('Who', true, 'Which pets stand in the line-up: a row of cats and a row of dogs, the smallest on the left.'), grow = el('div', 'cw-row'); g.append(grow);
@@ -333,7 +382,7 @@ async function showOne(id, { frame = true } = {}) {
   view.id = id; const me = ++shown.token; say('Bringing in the ' + PET[id].name.toLowerCase() + ' (' + mb(MODELS[id].bytes) + ')…'); refreshOpen();
   const [M] = await Promise.all([load(id), shown.person ? null : crewMember().then((c) => { shown.person = c; scene.add(c.root); })]);
   if (me !== shown.token || view.mode !== 'one') return;
-  clearOne();
+  clearOne(); petTry.on = false;
   const A = new Pet(M); shown.pet = A; scene.add(A.pivot); A.pivot.rotation.y = Math.PI / 2;
   if (!clipOf(id, view.clip)) view.clip = 'Idle';
   if (view.route !== 'none' && !(view.clip in GOES)) view.clip = 'Walk';
@@ -442,8 +491,8 @@ function ovalAt(u, r, L) {
   if (w < 2 * L + Math.PI * r) return { x: L / 2 - (w - L - Math.PI * r), z: -2 * r, h: -Math.PI / 2 };
   const a = (w - 2 * L - Math.PI * r) / r; return { x: -L / 2 - r * Math.sin(a), z: -r - r * Math.cos(a), h: -Math.PI / 2 + a };
 }
-// (the clips that go somewhere, which Walk round can take round: the walk, the trot, the bound, the long steps)
-const GOES = { Walk: 1, Run: 1, Bound: 1, WalkLong: 1, TrotLong: 1 };
+// (the clips that go somewhere, which Walk round can take round: the walk, the trot, the bound, the old short steps)
+const GOES = { Walk: 1, Run: 1, Bound: 1, WalkShort: 1, TrotShort: 1 };
 const walking = { u: 0, h: 0, turn: 0, bend: 0 };
 function setRoute(k) {
   view.route = k; walking.u = 0; walking.turn = 0; walking.bend = 0;
@@ -469,7 +518,7 @@ const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, clock.getDelta()), k = view.paused ? 0 : dt * view.speed;
-  if (shown.pet && view.mode === 'one') { pawsStep(shown.pet, k); shown.pet.mixer.update(k); if (view.route !== 'none' && k > 0) walkRound(shown.pet, k); besideStep(k); }
+  if (shown.pet && view.mode === 'one') { pawsStep(shown.pet, k); petStep(shown.pet, k); shown.pet.mixer.update(k); if (view.route !== 'none' && k > 0) walkRound(shown.pet, k); besideStep(k); }
   if (view.mode === 'lineup') for (const it of lineup.items) if (it.A) it.A.mixer.update(k);
   C.update(dt); placeCamera(); applyShift(dt); renderer.render(scene, camera); placeLabels();
   const t = performance.now(); if (t - lastShift > 200) { lastShift = t; measureShift(); }
@@ -481,9 +530,10 @@ function besideStep(k) {
   if (view.route !== 'none' && k > 0) { const A = shown.pet; walkRound(B, k, TRIALS[view.clip], besideW, A.wide + 0.35); }
 }
 // (for the rigs: the page's state, the clock stepped by hand, the camera put somewhere)
-window.PL = { view, shown, lineup, paws, setMode, showOne, pickClip, frameLineup, frameOne, setRoute, placeBeside, look: (from, at) => C.lookFrom(from, at), step(dt) { if (shown.pet) { pawsStep(shown.pet, dt); shown.pet.mixer.update(dt); if (view.route !== 'none') walkRound(shown.pet, dt); besideStep(dt); } for (const it of lineup.items) if (it.A) it.A.mixer.update(dt); },
+window.PL = { view, shown, lineup, paws, setMode, showOne, pickClip, frameLineup, frameOne, setRoute, placeBeside, look: (from, at) => C.lookFrom(from, at), petIt, petTry, step(dt) { if (shown.pet) { pawsStep(shown.pet, dt); petStep(shown.pet, dt); shown.pet.mixer.update(dt); if (view.route !== 'none') walkRound(shown.pet, dt); besideStep(dt); } for (const it of lineup.items) if (it.A) it.A.mixer.update(dt); },
   loaded: () => (view.mode === 'one' ? !!shown.pet : lineup.items.length > 0 && lineup.items.every((i) => i.A) && lineup.people.length > 0) };
 hoverTips();
 setMode(view.mode);
+if (Q.get('pet_it') === '1') { const go = () => (shown.pet ? petIt() : setTimeout(go, 200)); go(); }
 requestAnimationFrame(frame);
 window.PL.ready = true;

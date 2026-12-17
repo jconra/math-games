@@ -51,10 +51,11 @@ export const sizeOf = (id, m) => PET[id].shoulder / m.withers;
 // version in its address). Move a model's number up whenever its file in assets/pets/ changes.
 // 2: PETS 2, the line down the middle of the back painted out of the coat (SM/rigs/pets-2/tools/mend.py)
 // +1: PETS ANIM 1, every pet: its new clips added (Bound; PawsUp, PawsUpHold, PawsDown for the small dogs), all else as it was
+// +1: PETS 3, every pet: the long steps (PETS ANIM 1's WalkLong and TrotLong) as its Walk and Run, the old ones taken out
 export const MODEL_VERSION = {
-  BlackCat: 3, BrownTabbyCat: 3, BrownWhiteCat: 3, CalicoCat: 3, GreyTabbyCat: 3, RedTabbyCat: 3, SolidGreyCat: 3,
-  SpottedCat: 3, TortoiseshellCat: 3, TuxedoCat: 3, WhiteCat: 3, YellowWhiteCat: 3, Husky: 3,
-  Chihuahua: 2, Dachshund: 2, ScottishTerrier: 2, Corgi: 2, FrenchBulldog: 2, Beagle: 2, BostonTerrier: 2, BorderCollie: 2,
-  Labrador: 2, GermanShepherd: 2, Rottweiler: 2,
+  BlackCat: 4, BrownTabbyCat: 4, BrownWhiteCat: 4, CalicoCat: 4, GreyTabbyCat: 4, RedTabbyCat: 4, SolidGreyCat: 4,
+  SpottedCat: 4, TortoiseshellCat: 4, TuxedoCat: 4, WhiteCat: 4, YellowWhiteCat: 4, Husky: 4,
+  Chihuahua: 3, Dachshund: 3, ScottishTerrier: 3, Corgi: 3, FrenchBulldog: 3, Beagle: 3, BostonTerrier: 3, BorderCollie: 3,
+  Labrador: 3, GermanShepherd: 3, Rottweiler: 3,
 };
 export const petFile = (id) => id + '.glb' + (MODEL_VERSION[id] > 1 ? '?v=' + MODEL_VERSION[id] : '');
