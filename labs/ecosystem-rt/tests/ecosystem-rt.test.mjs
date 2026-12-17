@@ -1298,6 +1298,15 @@ test('round eighteen: a full raptor with nothing to do lies up (awake) and walks
   const on = go(1), off = go(0);
   assert.ok(on[0] < off[0] * 0.5, 'walked ' + on[0].toFixed(0) + ' m against ' + off[0].toFixed(0)); assert.ok(on[1] > 90, 'lay up ' + on[1] + ' of 270 looks'); assert.equal(off[1], 0);
 });
+test('round eighteen: full hunters lying up together each have a place of their own: no tail or neck through another', async () => {
+  const { WHY_LIE_UP } = await import('../behaviour.js?v=19'); let looks = 0, close = 0, lay = 0;
+  for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 } }), [x, y] = landSpot(sim, 8), A = [];
+    for (let i = 0; i < 4; i++) { const a = put(sim, 'tyrant', x + i * 5, y, 1, { water: 1, tired: 0 }); a.energy = a.eMax * 0.95; A.push(a); }
+    for (let i = 0; i < 60; i++) { run(sim, 60); for (const a of A) { a.energy = Math.max(a.energy, a.eMax * 0.95); a.water = 1; }
+      const R = A.filter((a) => a.alive && a.state === REST && a.why === WHY_LIE_UP); lay += R.length;
+      for (const a of R) for (const b of R) if (a.id < b.id) { looks++; if (dist(a, b) < 0.3 * (a.len + b.len)) close++; } } }
+  assert.ok(lay > 100, 'lay up ' + lay + ' of 720 looks'); assert.ok(looks > 30, looks + ' pairs lying'); assert.ok(close < looks * 0.1, close + ' of ' + looks + ' pairs too close');
+});
 test('round eighteen: a little scavenger that sees a raptor not after it, and is the faster, slips away well beyond it; at 0 it does not', async () => {
   // (the raptor at its old top speed, under the scavenger's: one slower than the raptor keeps still within 100 m of it)
   const { WHY_SLIP_AWAY } = await import('../behaviour.js?v=19');

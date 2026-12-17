@@ -406,6 +406,30 @@ function slipFrom(sim, a, t, d) {
 }
 // (round eighteen, "... leave for good": what a place is worth to it for the places its family was killed, 1 far from them down to 1 - k at one)
 function badAt(a, x, y, k) { let v = 1; const B = a.bad; for (let i = 0; i < B.length; i += 2) { const d = Math.hypot(B[i] - x, B[i + 1] - y); if (d < BAD_R) v *= Math.max(0.05, 1 - k * (1 - d / BAD_R)); } return v; }
+// (round eighteen: ROOM TO LIE DOWN. The bodies are kept apart by their hips-to-chest boxes, so two lying tyrants could have their tails
+// and necks through each other: seen in a film, a pack all lying down in the one best spot. So each lies a little under half their two
+// whole lengths from every other that lies near or is on its way to its own place)
+const LIE_ROOM = 0.42, LYN = []; let nLYN = 0;
+function lyingNear(sim, a, r) {
+  const gr = sim.grid, A = sim.animals; nLYN = 0;
+  const bx0 = Math.max(0, ((a.x - r) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((a.x + r) / BUCKET) | 0), by0 = Math.max(0, ((a.y - r) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((a.y + r) / BUCKET) | 0);
+  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
+    const b = A[j]; if (b === undefined || b === a || !b.alive || b.flies || b.m < TINY || !(b.state === REST || b.why === WHY_TO_LIE)) continue; LYN[nLYN++] = b; }
+}
+function roomAt(a, x, y) {
+  for (let i = 0; i < nLYN; i++) { const b = LYN[i], to = b.state !== REST; if (Math.hypot((to ? b.lieX : b.x) - x, (to ? b.lieY : b.y) - y) < LIE_ROOM * (a.len + b.len)) return false; }
+  return true;
+}
+// (the nearest clear place to its best spot: out from it in a widening ring, a third of its length or so at a time; none clear: the spot itself)
+function clearSpot(sim, a, x, y) {
+  const w = sim.world; lyingNear(sim, a, LIE_CELLS * CELL * 1.5 + 2 * a.len); if (roomAt(a, x, y)) return [x, y];
+  const st = w.island ? w.stretchAt(a.x, a.y, a.m) : 0;
+  for (let k = 1; k <= 40; k++) { const r = 0.4 * a.len * Math.sqrt(k), t = k * 2.39996 + a.id, px = x + Math.cos(t) * r, py = y + Math.sin(t) * r;
+    if (px < 4 || py < 4 || px > w.width - 4 || py > w.height - 4 || !roomAt(a, px, py)) continue; const c = w.cellAt(px, py);
+    if (w.type[c] === DEEP || w.type[c] === FORD || w.isWater(c) || (w.bank[c] !== a.bank && a.bank !== 2) || (w.island && (!w.canWalk(px, py, a) || w.stretchAt(px, py, a.m) !== st))) continue;
+    return [px, py]; }
+  return [x, y];
+}
 // (round eighteen, FULL HUNTERS LIE UP: where it lies up. Within LIE_CELLS squares of where it stands: by its own (the middle of its pack
 // or herd, else its partner), in shade (trees), by water, and by the body it fed at in the last half day, and as near as those allow; the
 // place is kept a quarter of a day, or as long as it lies there, unless its pack moves off. It strolls there and lies down, awake)
@@ -413,7 +437,9 @@ function lieUpAt(sim, a, hx, hy, wd) {
   const w = sim.world, tick = sim.tick;
   // (once lying there it stays while its pack lies about it, not following every shift of the pack's middle)
   const lying = prevWhy === WHY_LIE_UP && a.state === REST;
-  if (!(a.lieX >= 0 && (lying || tick - a.lieT < TPD / 4) && Math.hypot(a.lieX - a.x, a.lieY - a.y) < (LIE_CELLS + 1) * CELL && (hx < 0 || Math.hypot(hx - a.lieX, hy - a.lieY) < (LIE_CELLS + (lying ? 2 : 0)) * CELL))) {
+  // (its old place may have been taken while it drank or ate)
+  if (!lying) lyingNear(sim, a, (LIE_CELLS + 1) * CELL + 2 * a.len);
+  if (!(a.lieX >= 0 && (lying || (tick - a.lieT < TPD / 4 && roomAt(a, a.lieX, a.lieY))) && Math.hypot(a.lieX - a.x, a.lieY - a.y) < (LIE_CELLS + 1) * CELL && (hx < 0 || Math.hypot(hx - a.lieX, hy - a.lieY) < (LIE_CELLS + (lying ? 2 : 0)) * CELL))) {
     const p = hx < 0 && a.partner !== null && a.partner.alive ? a.partner : null, meal = tick - a.mealT < TPD / 2, cx = a.cell % w.W, cy = (a.cell / w.W) | 0;
     let best = -1e9, bx = a.x, by = a.y;
     for (let dy = -LIE_CELLS; dy <= LIE_CELLS; dy++) for (let dx = -LIE_CELLS; dx <= LIE_CELLS; dx++) {
@@ -427,12 +453,14 @@ function lieUpAt(sim, a, hx, hy, wd) {
       if (!here && w.island && !a.flies && !w.canWalk(px, py, a)) { const q = w.reachIn(c, a.x, a.y, a.m); if (q === null) continue; best = v; bx = q[0]; by = q[1]; continue; }
       best = v; bx = px; by = py;
     }
-    a.lieX = bx; a.lieY = by; a.lieT = tick;
+    const at = clearSpot(sim, a, bx, by); a.lieX = at[0]; a.lieY = at[1]; a.lieT = a.lieG = tick;
   }
-  // (a place it cannot get to, trees or a bank in the way, it gives up on after a minute: it lies where it is)
-  if (tick - a.lieT > ST(40) && Math.hypot(a.lieX - a.x, a.lieY - a.y) >= 6) { a.lieX = a.x; a.lieY = a.y; }
+  const there = 1.6 + 0.1 * a.len;   // (as near its own place as that: a tyrant 2.8 m, a raptor under 2)
+  // (a place it cannot get to, trees or a bank in the way, it gives up on after two minutes or so: it lies where it is)
+  if (prevWhy !== WHY_TO_LIE && !lying) a.lieG = tick;   // (it sets off: only the walk itself counts, not what it did between)
+  if (tick - a.lieG > ST(120) && Math.hypot(a.lieX - a.x, a.lieY - a.y) >= there) { a.lieX = a.x; a.lieY = a.y; }
   if (prevWhy !== WHY_LIE_UP && prevWhy !== WHY_TO_LIE) sim.tally[a.k].lieUps++;
-  if (Math.hypot(a.lieX - a.x, a.lieY - a.y) < 6) { a.state = REST; a.why = WHY_LIE_UP; a.thinkAt = tick + ST(5); }
+  if (Math.hypot(a.lieX - a.x, a.lieY - a.y) < there) { a.state = REST; a.why = WHY_LIE_UP; a.thinkAt = tick + ST(5); }
   else { a.state = WANDER; a.tx = a.lieX; a.ty = a.lieY; a.pace = STROLL; a.why = WHY_TO_LIE; a.thinkAt = tick + ST(4); }
 }
 // (standing still it is seen 0.3 nearer, as ever; one waiting in ambush more; round ten, "Lying low": one lying down, or lying low in
