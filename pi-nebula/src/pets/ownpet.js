@@ -41,7 +41,7 @@ const noGo = (id) => !roomOk(id, 'come');
 export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = () => null, trip = () => null, player = () => null, people = () => null, others = null }) {
   let home = null, aboard = null, key = '', aboardShip = null, loading = 0;
   // mode: 'home' (in your quarters), 'come' (following you), 'stay' (about where you left it)
-  let mode = 'home', missed = null, leaving = false, wasTrip = false, clock = 0, follow = null;
+  let mode = 'home', missed = null, leaving = false, putAway = false, wasTrip = false, clock = 0, follow = null;
   const _v = new THREE.Vector3(), rooms = new Map();
   // (its rooms: your quarters at home; else every room of the station you walk but NO_GO's and a ship's cabin; cached
   // on a quarter-metre grid, as the station's rooms are for its pets)
@@ -251,7 +251,7 @@ export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = (
   }
   const keyOf = () => { const c = crew(), p = petOf(c); return c && p ? c.id + ':' + p.id : ''; };
   // (noted the frame a run begins, before the pets are drawn: come along to the hangar, it is in your sight then)
-  function tripBegun() { if (tripOn() && !wasTrip) { wasTrip = true; leaving = true; missed = null; } }
+  function tripBegun() { if (tripOn() && !wasTrip) { wasTrip = true; leaving = true; missed = null; putAway = false; } }
   function sync() {
     const k = keyOf();
     if (k !== key) { key = k; drop('home'); drop('aboard'); }
@@ -260,6 +260,9 @@ export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = (
     if (!home) makeHome(pet).catch((e) => console.error('own pet: not made at home', e));
     // (a run begun: the one in the station put away once out of sight (hidden, above); after it, at home)
     tripBegun();
+    // (and, once out of sight, home to your quarters at once: come along to the hangar, it is never left on its floor
+    // where the ship comes back to)
+    if (tripOn() && wasTrip && !leaving && !putAway && home) { putAway = true; settleHome(); }
     // aboard: from the run's start until they have left its ship at home
     const ship = t && t.shipId;
     if (tripOn() && ship && OWN_ABOARD[ship] && (!aboard || aboardShip !== ship)) { drop('aboard'); makeAboard(pet, ship).catch((e) => console.error('own pet: not made aboard', e)); return; }
