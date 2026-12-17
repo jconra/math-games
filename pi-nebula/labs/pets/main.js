@@ -35,7 +35,7 @@ import { makeCamera } from './orbit.js?v=1';
 import { PETS, PET, sizeOf, petFile } from '../../src/pets/kinds.js';
 import { MODELS, PAWSUP } from '../../src/pets/models.js';
 import { PETTING, petHow, paceOf } from '../../src/pets/petlife.js';
-import { legsOf, plant, bend, BEND } from '../../src/pets/legs.js';
+import { legsOf, plant, bend, BEND, moveClips, STANDS } from '../../src/pets/legs.js';
 import { coatLook } from '../../src/pets/coatlook.js';
 import { loadCrew, makeCrew } from '../../kit/crew.js';
 import { lookRecipe, CLIPS as CREW_CLIPS } from '../../src/life.js';
@@ -159,7 +159,7 @@ class Pet {
     const clip = this.M.clips.get(name) || this.M.clips.get('Idle'); if (!clip) return null;
     const a = this.mixer.clipAction(clip); a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; a.timeScale = pace; a.time = at * clip.duration;
     if (this.cur && this.cur !== a && fade > 0) { a.play(); this.cur.crossFadeTo(a, fade, false); } else { if (this.cur && this.cur !== a) this.cur.stop(); a.play(); }
-    this.cur = a; this.mixer.update(0); return a;
+    this.cur = a; moveClips(this); return a;
   }
   dispose() { this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.o); this.pivot.removeFromParent(); }
 }
@@ -276,9 +276,9 @@ const paws = { t: 0, seg: -1, hold: 3.2, rest: 1.5 };
 const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _r = new THREE.Raycaster();
 function pawsAt(A) {
   // (where its front paws come to, held up: the hold's first pose; the toe joints and a little on, along the paw)
-  const a = A.mixer.clipAction(A.M.clips.get('PawsUpHold')), was = A.cur; a.reset(); a.play(); if (was && was !== a) was.stop(); A.mixer.update(0); A.o.updateMatrixWorld(true);
+  const a = A.mixer.clipAction(A.M.clips.get('PawsUpHold')), was = A.cur; a.reset(); a.play(); if (was && was !== a) was.stop(); moveClips(A); A.o.updateMatrixWorld(true);
   const out = ['LF', 'RF'].map((k) => { const f = A.o.getObjectByName(k + '_foot'), t = A.o.getObjectByName(k + '_toes'); f.getWorldPosition(_p); t.getWorldPosition(_q); return _q.clone().addScaledVector(_q.clone().sub(_p), 0.6); });
-  a.stop(); if (was) { was.reset(); was.play(); } A.mixer.update(0);
+  a.stop(); if (was) { was.reset(); was.play(); } moveClips(A);
   return out;
 }
 function placePerson() {
@@ -552,20 +552,26 @@ function walkRound(A, dt, clip = view.clip, W = walking, off = 0) {
   bend(A, W.bend); plant(A, 0, dt, true, A.pivot.rotation.y, W.turn);
 }
 
+// (standing in a clip with all four paws down, they are held down as in the game, Paws held on: src/pets/legs.js STANDS)
+function standHeld(A, k) {
+  if (view.route !== 'none' || k <= 0) return;
+  plant(A, 0, k, view.held && STANDS.has(A.cur ? A.cur.getClip().name : ''), A.pivot.rotation.y, 0, true);
+}
+
 // ---- the frame ----
 const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, clock.getDelta()), k = view.paused ? 0 : dt * view.speed;
-  if (shown.pet && view.mode === 'one') { pawsStep(shown.pet, k); petStep(shown.pet, k); shown.pet.mixer.update(k); reachFor(k); if (view.route !== 'none' && k > 0) walkRound(shown.pet, k); besideStep(k); }
-  if (view.mode === 'lineup') for (const it of lineup.items) if (it.A) it.A.mixer.update(k);
+  if (shown.pet && view.mode === 'one') { pawsStep(shown.pet, k); petStep(shown.pet, k); moveClips(shown.pet, k); standHeld(shown.pet, k); reachFor(k); if (view.route !== 'none' && k > 0) walkRound(shown.pet, k); besideStep(k); }
+  if (view.mode === 'lineup') for (const it of lineup.items) if (it.A) moveClips(it.A, k);
   C.update(dt); placeCamera(); applyShift(dt); renderer.render(scene, camera); placeLabels();
   const t = performance.now(); if (t - lastShift > 200) { lastShift = t; measureShift(); }
 }
 let lastShift = 0;
 const besideW = { u: 0, h: 0, turn: 0, bend: 0 };
 function besideStep(k) {
-  const B = shown.beside; if (!B) return; B.mixer.update(k);
+  const B = shown.beside; if (!B) return; moveClips(B, k);
   if (view.route !== 'none' && k > 0) { const A = shown.pet; walkRound(B, k, TRIALS[view.clip], besideW, A.wide + 0.35); }
 }
 // (for the rigs: the page's state, the clock stepped by hand, the camera put somewhere)
@@ -578,7 +584,7 @@ async function setPerson(recipe) {
   if (old) { old.root.removeFromParent(); }
   shown.person = c; scene.add(c.root); placePerson(); return true;
 }
-window.PL = { view, shown, lineup, paws, setMode, setPerson, showOne, pickClip, frameLineup, frameOne, setRoute, placeBeside, look: (from, at) => C.lookFrom(from, at), petIt, petTry, reach: petReach, reachView, step(dt) { if (shown.pet) { pawsStep(shown.pet, dt); petStep(shown.pet, dt); shown.pet.mixer.update(dt); reachFor(dt); if (view.route !== 'none') walkRound(shown.pet, dt); besideStep(dt); } for (const it of lineup.items) if (it.A) it.A.mixer.update(dt); },
+window.PL = { view, shown, lineup, paws, setMode, setPerson, showOne, pickClip, frameLineup, frameOne, setRoute, placeBeside, look: (from, at) => C.lookFrom(from, at), petIt, petTry, reach: petReach, reachView, step(dt) { if (shown.pet) { pawsStep(shown.pet, dt); petStep(shown.pet, dt); moveClips(shown.pet, dt); standHeld(shown.pet, dt); reachFor(dt); if (view.route !== 'none') walkRound(shown.pet, dt); besideStep(dt); } for (const it of lineup.items) if (it.A) moveClips(it.A, dt); },
   loaded: () => (view.mode === 'one' ? !!shown.pet : lineup.items.length > 0 && lineup.items.every((i) => i.A) && lineup.people.length > 0) };
 hoverTips();
 setMode(view.mode);

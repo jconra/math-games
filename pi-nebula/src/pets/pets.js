@@ -46,7 +46,7 @@ import { MODELS, PAWSUP } from './models.js';
 import { PET, sizeOf, petFile } from './kinds.js';
 import { pickPets, HOMES, LIFE, MEET, roamable, nextAct, paceOf, briskOf, dashOf, driveV, GOING, seeded, seedOf, hashPet, PET_MOOD, PETS_ON, BOUND, boundOf, wantsBound, boundsNow, straightAhead, PETTING, petHow, petOffered } from './petlife.js';
 import { resolve, shadeUnder } from '../people.js';
-import { legsOf, plant, bend, BEND, landsOf } from './legs.js';
+import { legsOf, plant, bend, BEND, landsOf, moveClips, STANDS } from './legs.js';
 import { makePetSounds } from './petsounds.js';
 import { makeReach } from './petreach.js';
 import { footStep } from './feet.js';
@@ -381,7 +381,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
       const A = action(B, e.clip); A.enabled = true; A.time = e.t; A.setEffectiveWeight(e.w); A.setEffectiveTimeScale(1); on.add(e.clip);
     }
     for (const [k, a] of B.actions) if (!on.has(k)) a.enabled = false;
-    B.mixer.update(0);
+    moveClips(B);   // (what is added after, added to the clip's own pose: legs.js)
   }
   // THE BOUND IN PLACE OF THE TROT (PETS ANIM 1): the driver (driver.js, the Dino Lab's, unchanged) knows Walk and Run; a pet
   // bounding has its Run played as its Bound instead, faded over BOUND.fade s, at the bound's own pace over the floor (its
@@ -610,7 +610,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     for (const [clip, t] of poses) {
       if (!G[clip]) continue;
       const A = action(B, clip); for (const a of B.actions.values()) a.enabled = false;
-      A.enabled = true; A.time = t; A.setEffectiveWeight(1); B.mixer.update(0); B.root.updateMatrixWorld(true);
+      A.enabled = true; A.time = t; A.setEffectiveWeight(1); moveClips(B); B.root.updateMatrixWorld(true);
       B.o.traverse((o) => { if (!o.isSkinnedMesh) return; const pa = o.geometry.attributes.position, step = Math.max(1, Math.floor(pa.count / 260));
         for (let i = 0; i < pa.count; i += step) { _w.fromBufferAttribute(pa, i); o.applyBoneTransform(i, _w); _w.applyMatrix4(o.matrixWorld); B.root.worldToLocal(_w); pts.push(_w.x, _w.y, _w.z, clip === 'Walk' ? 2 : clip === 'Idle' ? 0 : 1); } });
       if (clip === 'PawsUpHold' && t === 0) for (const k of ['LF', 'RF']) { const a = B.o.getObjectByName(k + '_foot'), q = B.o.getObjectByName(k + '_toes'); if (!a || !q) continue; a.getWorldPosition(_ft); B.root.worldToLocal(_ft); q.getWorldPosition(_w); B.root.worldToLocal(_w); paws.push([_w.x + (_w.x - _ft.x) * 0.6, _w.y + (_w.y - _ft.y) * 0.6, _w.z + (_w.z - _ft.z) * 0.6]); }
@@ -1015,7 +1015,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
         P.bendK = damp(P.bendK || 0, Math.max(-BEND.most, Math.min(BEND.most, (P.turnRate || 0) * BEND.k)), 6, now - (P.posedAt ?? now) || dt);
         bend(B, P.bendK);
         const lying = o.lying || o.a.clip === 'LieDown' || (o.b && o.b.clip === 'LieDown' && o.b.w > 0.2);
-        plant(B, P.drawnY, Math.min(0.1, now - (P.posedAt ?? now) || dt), !lying && !P.direct, P.heading, P.turnRate || 0);
+        plant(B, P.drawnY, Math.min(0.1, now - (P.posedAt ?? now) || dt), !lying && !P.direct, P.heading, P.turnRate || 0, STANDS.has(o.a.clip) && (P.ground || 0) < 0.02 && Math.abs(P.turnRate || 0) < 0.05);
         P.posedAt = now;
         // (the head toward the player, near and awake; eased in and out)
         let want = 0;

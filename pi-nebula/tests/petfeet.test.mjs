@@ -81,7 +81,7 @@ test('turning, the clip\'s steps are drawn shorter and nearer under the body (no
   // (legs.js needs three.js: read its numbers from the source when it cannot load here)
   const most = SHORT ? SHORT.most : +/most:\s*([\d.]+)/.exec(src.slice(src.indexOf('export const SHORT')))[1];
   assert.ok(most >= 0.25 && most <= 0.5, 'steps up to ' + most * 100 + '% shorter turning');
-  assert.match(src, /plant\(B, floorY, dt, on, heading = null, turn = 0\)/);
+  assert.match(src, /plant\(B, floorY, dt, on, heading = null, turn = 0, stay = false\)/);
   const game = (await import('node:fs')).readFileSync(new URL('../src/pets/pets.js', import.meta.url), 'utf8');
   assert.match(game, /plant\(B, [^;]*P\.heading, P\.turnRate/);
 });

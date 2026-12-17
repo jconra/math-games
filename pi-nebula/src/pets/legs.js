@@ -13,6 +13,7 @@ import { makeFoot, footStep } from './feet.js';
 export const BEND = { k: 0.18, most: 0.3 };
 // a held paw is let go (stepped across) before its leg would have to stand straighter than this share of thigh + shin
 export const FEET_STRAIGHT = 0.96;
+export const STRAIGHT_MORE = 0.015, STRAIGHT_MOST = 0.995;   // (... or this much straighter than its clip has it now, never quite straight)
 export const LEGS = ['LF', 'RF', 'LH', 'RH'];
 const _h = new THREE.Vector3(), _k = new THREE.Vector3(), _a = new THREE.Vector3(), _t = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0);
@@ -54,17 +55,34 @@ function reach(L, at) {
   _qp.setFromRotationMatrix(_m.extractRotation(L.foot.parent.matrixWorld));
   L.foot.quaternion.copy(_qp.invert().multiply(_qf)); L.foot.updateMatrixWorld(true);
 }
-// (could the leg put its paw at p, the knee still bent? the hip to where the ankle would go, against thigh + shin)
+// (could the leg put its paw at p, the knee still bent? the hip to where the ankle would go, against thigh + shin. PETS 7:
+// or no straighter than the clip itself has it, and STRAIGHT_MORE: many stand with a leg straighter than FEET_STRAIGHT, and
+// a paw held just where the clip stands it was let go and stepped again five times a second, paddling on the spot)
 function canReach(L, p, toe) {
   _h.setFromMatrixPosition(L.thigh.matrixWorld); _k.setFromMatrixPosition(L.shin.matrixWorld); _a.setFromMatrixPosition(L.foot.matrixWorld);
   const ax = _a.x + p[0] - toe[0], ay = _a.y + p[1] - toe[1], az = _a.z + p[2] - toe[2];
-  return Math.hypot(ax - _h.x, ay - _h.y, az - _h.z) < (_h.distanceTo(_k) + _k.distanceTo(_a)) * FEET_STRAIGHT;
+  const all = _h.distanceTo(_k) + _k.distanceTo(_a), own = _h.distanceTo(_a) / all;
+  return Math.hypot(ax - _h.x, ay - _h.y, az - _h.z) < all * Math.max(FEET_STRAIGHT, Math.min(STRAIGHT_MOST, own + STRAIGHT_MORE));
 }
+// THE CLIP'S OWN POSE (PETS 7; the game's maker saw a dog's face fold into itself as it stood by him). The mixer writes a
+// bone only when its clip's value has CHANGED, so in a clip that holds the neck still, whatever is added after the pose (the
+// head turned toward the player, the chest bent into a turn, the legs reaching for held paws) was added again every frame on
+// top of the last, the head winding right round through the neck. So the mixer is only ever moved on through moveClips(B, dt):
+// every bone put back as the clip last left it, the mixer moved on, each bone's clip pose kept; what is to be added, after.
+// (B: { o, mixer }, its bones with nothing added to them yet the first time.)
+export function moveClips(B, dt = 0) {
+  if (B.clipPose) for (const c of B.clipPose) { c.b.position.copy(c.p); c.b.quaternion.copy(c.q); }
+  B.mixer.update(dt);
+  if (!B.clipPose) { B.clipPose = []; B.o.traverse((b) => { if (b.isBone) B.clipPose.push({ b, p: b.position.clone(), q: b.quaternion.clone() }); }); }
+  else for (const c of B.clipPose) { c.p.copy(c.b.position); c.q.copy(c.b.quaternion); }
+}
+// (the clips a pet stands still in, all four paws down; not Scratch, a hind leg up, nor Shake)
+export const STANDS = new Set(['Idle', 'LookAround', 'Sniff']);
 // THE PAWS HELD TO THE FLOOR while the clip has them down (src/pets/feet.js), after the clip's pose. Turning (`turn`,
 // radians a second), the clip's steps are drawn shorter and the paws nearer under the body (SHORT): a small dog turning
 // takes more, shorter steps with its paws under it, never the walk's long reach fore and aft
 export const SHORT = { most: 0.4, at: 1.4, across: 0.5 };   // (at most 40% shorter, reached at 1.4 rad/s; across half that)
-export function plant(B, floorY, dt, on, heading = null, turn = 0) {
+export function plant(B, floorY, dt, on, heading = null, turn = 0, stay = false) {
   B.root.updateMatrixWorld(true);
   const side = heading === null ? null : [Math.cos(heading), -Math.sin(heading)];
   const k = side ? SHORT.most * Math.min(1, Math.abs(turn) / SHORT.at) : 0;
@@ -78,7 +96,7 @@ export function plant(B, floorY, dt, on, heading = null, turn = 0) {
       const da = -al * k, dc = -ac * k * SHORT.across;
       toe = [_t.x + da * -side[1] + dc * side[0], _t.y, _t.z + da * side[0] + dc * side[1]];
     }
-    const at = footStep(L.F, toe, { h: _t.y - floorY, lo: L.lo, hi: L.hi, leg: L.leg, dt, on, side, reach: (p) => canReach(L, p, clip) });
+    const at = footStep(L.F, toe, { h: _t.y - floorY, lo: L.lo, hi: L.hi, leg: L.leg, dt, on, side, stay, reach: (p) => canReach(L, p, clip) });
     if (Math.abs(at[0] - clip[0]) + Math.abs(at[1] - clip[1]) + Math.abs(at[2] - clip[2]) > 5e-4) reach(L, at);
   }
 }
