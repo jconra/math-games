@@ -54,7 +54,7 @@ export class Animal {
     // a carcass it was driven off and keeps away from; the hunt its mother leads that it has joined)
     this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
     this.form = 0; this.food = null; this.fc = 0; this.herdN = 0; this.compN = 0; this.flies = false; this.soar = false; this.fishC = -1; this.fishShun = -1; this.fishShunT = 0; this.wx = 0; this.wy = 0; this.way = 0;
-    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.walkE = 0; this.fw = null; this.fwWith = null; this.fwT = -1e9; this.rX = 0; this.rY = 0; this.rT = -1e9; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
+    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.runK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.walkE = 0; this.fw = null; this.fwWith = null; this.fwT = -1e9; this.rX = 0; this.rY = 0; this.rT = -1e9; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
     this.hitWalk = 0; this.hitDo = 0;
     // (round thirteen: how deep it can wade (a fisher, with "The fisher and the flyers fish the sea"), its wading spot in the shallow sea and
@@ -182,7 +182,7 @@ export function fitMass(sim, a) {
   const frail = (1 - T.oldFrail * oldF) * fail;
   a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old * fail; a.walk = C.walkOf(m, T, a.vtop);
   if (fs) { a.vtop *= fs[1]; a.walk = C.walkOf(m, T, a.vtop / fs[1]) * fs[1]; }   // (round sixteen: its species' legs)
-  a.vtop *= runK(T, sp);   // (round seventeen, "Little scavenger's top speed": flat out only, its walk is as it was)
+  a.runK = runK(T, sp); a.vtop *= a.runK;   // (round seventeen, "Little scavenger's top speed", "Raptors' top speed": flat out only; its walk and trot are as they were (speedFor))
   // (round six, "No death of old age": the game's maker's "they would never die of old age, but just get slower and weaker". Its
   // body holds at its weakest once its failing days are through, with a floor: it still walks at "Walking speed" (its top speed at
   // least that much above a walk), so it can still go to food and water)

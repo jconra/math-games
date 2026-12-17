@@ -1277,3 +1277,8 @@ test('round seventeen: raptors run flat out at "Raptors\' top speed" times befor
   for (const form of [0, 1]) { const top = (raptorSpeed) => { const sim = stage({ costs: { raptorSpeed } }), [x, y] = landSpot(sim, 6), a = put(sim, 'raptor', x, y, 1, { form }); return [a.vtop, a.walk]; };
     const a = top(1.2), b = top(1); assert.ok(Math.abs(a[0] / b[0] - 1.2) < 1e-9); assert.equal(a[1], b[1]); }
 });
+test('round seventeen: the extra speed is for running flat out only: a trot is as fast as before', async () => {
+  const { speedFor } = await import('../behaviour.js?v=18');
+  for (const [id, key, k] of [['scavenger', 'scavSpeed', 2], ['raptor', 'raptorSpeed', 1.2]]) { const at = (v, pace) => { const sim = stage({ costs: { [key]: v } }), [x, y] = landSpot(sim, 6), a = put(sim, id, x, y, 1, { wind: 1 }); return speedFor(sim, a, pace); };
+    for (const pace of [0.7, 1, 1.15, 1.3]) assert.ok(Math.abs(at(k, pace) - at(1, pace)) < 1e-9, id + ' at pace ' + pace); assert.ok(at(k, 2) > at(1, 2) * 1.15, id + ' flat out'); }
+});

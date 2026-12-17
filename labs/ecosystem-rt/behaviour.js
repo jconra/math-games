@@ -233,7 +233,7 @@ function stepLen(sim, a) {
 // (round eleven: a flyer going farther than SOAR_D (15 m) at less than a flat-out pace goes by air, at SOAR of the way from its walk to
 // its top speed, soaring: no harder a metre than walking, and never out of breath (a Pteranodon's wings carried it far for little))
 const SOAR_D = 15, SOAR = 0.5;
-function speedFor(sim, a, pace) { if (a.soar && pace < FLAT) return Math.max(a.walk * Math.min(1, pace), a.walk + (a.vtop - a.walk) * SOAR) * a.slow; if (pace > 1 + EASY && a.wind <= 0.02) pace = 1 + EASY; return (pace <= 1 ? a.walk * pace : a.walk + (a.vtop - a.walk) * (pace - 1)) * a.slow; }
+export function speedFor(sim, a, pace) { if (a.soar && pace < FLAT) return Math.max(a.walk * Math.min(1, pace), a.walk + (a.vtop - a.walk) * SOAR) * a.slow; if (pace > 1 + EASY && a.wind <= 0.02) pace = 1 + EASY; return (pace <= 1 ? a.walk * pace : a.walk + ((a.runK !== 1 && pace <= 1 + EASY ? a.vtop / a.runK : a.vtop) - a.walk) * (pace - 1)) * a.slow; }   // (round seventeen: a kind given a faster flat-out run trots as before: the first try made its every trip faster and hungrier)
 
 // ---- its needs rise, its body burns: everything the `dt` seconds since its last step did ----
 function live(sim, a, dt) {
@@ -793,7 +793,7 @@ function think(sim, a) {
   const dry = 1 - (a.water < 0 ? 0 : a.water); let uThirst = dry * dry * 1.3;
   // (it sets out for water in time: the farther off the water is, the sooner, so that it arrives before it is dry)
   // (seconds to get there at a trot, half a day to spare, against the seconds of water it has left)
-  if (cellsToWater > 2 && wd.near[a.cell] >= 0 && cellsToWater * CELL / (a.walk + 0.3 * (a.vtop - a.walk)) * 1.5 + DAY_SECS * 0.5 > a.water / (a.wSec * 1.3) && uThirst < 0.9) uThirst = 0.9;
+  if (cellsToWater > 2 && wd.near[a.cell] >= 0 && cellsToWater * CELL / (a.walk + 0.3 * (a.vtop / a.runK - a.walk)) * 1.5 + DAY_SECS * 0.5 > a.water / (a.wSec * 1.3) && uThirst < 0.9) uThirst = 0.9;
   const sightBest = a.seeD > a.seeN ? a.seeD : a.seeN, sightNow = a.seeD * light + a.seeN * (1 - light), sleepy = sightNow < 0.45 * sightBest;
   const hot = (sim.heat > 0 ? sim.heat : 0) * a.heat;
   let uRest = a.tired * a.tired * 0.9 + (sleepy ? (a.tired > 0.25 ? 0.3 : 0.1) : 0) + (hot > 0.45 ? hot - 0.45 : 0), whyRest = hot > 0.45 && hot - 0.45 > a.tired * 0.5 ? 5 : sleepy && a.tired < 0.75 ? 4 : 3;
