@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs pi-nebula, from the Sound Lab at commit 2cf046c. Change the engine (engine.js) or a sound (sounds/pi-nebula.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs pi-nebula, from the Sound Lab at commit 5417e4c. Change the engine (engine.js) or a sound (sounds/pi-nebula.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -1463,6 +1463,124 @@ export const PATCH_PRESETS = {
     { from: 'tone', to: 't-th' }, { from: 't-th', to: 'th-f', port: 'freq' },
     { from: 'n', to: 'th-f' }, { from: 'th-f', to: 'th-g' }, { from: 'th-e', to: 'th-g', port: 'gain' }, { from: 'th-g', to: 'out' },
     { from: 'n', to: 'bo-f' }, { from: 'bo-f', to: 'bo-g' }, { from: 'bo-e', to: 'bo-g', port: 'gain' }, { from: 'bo-g', to: 'out' },
+  ] },
+  // ════════════════════════════════════════════════════════════════════════════════
+  //  PI NEBULA — THE PETS (PETS 5, 2026-12-16; the station's cats and dogs, src/pets/petsounds.js). The game's maker
+  //  chose from PETS 4's takes: "B, deeper and slower" (the purr), "A, light claw ticks ... Just make sure it's not
+  //  too loud" (cats' and small dogs' paws), "A, a heavier pad with clear ticks" (big dogs' paws); the meows and barks
+  //  are clips (pi-nebula/assets/sound/pets/). The paws carry a `tone` knob (0 as chosen) the game turns a little each
+  //  paw, as the footsteps'. THE PANTING made again (his words on PETS 4's: "They sound too mechanical, they have some
+  //  robot buzz in them. It probably needs to have a low frequency filter ... I think the dog panting needs to just be
+  //  super repetitive and low"): breath noise only, no tone anywhere, each puff in and out shaped by a slow wave (4 or
+  //  5.3 in-and-outs a second, below anything heard as a pitch) and lifted so it never goes below silence, the out a
+  //  little lower and louder than the in, all through a low-pass. Three takes for him to choose by ear; A plays.
+  // ════════════════════════════════════════════════════════════════════════════════
+  'PET — PURR B': { group: 'PETS', project: 'pi-nebula', name: 'Purr B (deeper and slower)', kind: 'drone', dur: 6.4 , nodes: [
+    { id: 'n', type: 'noise', name: 'air', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'lp', type: 'filter', name: 'throat', ftype: 'lowpass', freq: 380, Q: 0.8 },
+    { id: 'pl', type: 'osc', name: 'purr pulses', wave: 'custom', harm: { real: [0,1,0.82,0.6724,0.5514,0.4521,0.3707,0.304,0.2493,0.2044,0.1676], imag: [0,0,0,0,0,0,0,0,0,0,0]}, freq: 22, level: 0.85 },
+    { id: 'am', type: 'gain', name: 'pulsed air', gain: 0.12 },
+    { id: 'bz', type: 'osc', name: 'purr buzz', wave: 'custom', harm: { real: [0,1,0.9,0.81,0.729,0.6561,0.5905,0.5314,0.4783,0.4305,0.3874,0.3487,0.3138,0.2824,0.2542], imag: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}, freq: 22, level: 0.45 },
+    { id: 'bzf', type: 'filter', name: 'buzz', ftype: 'lowpass', freq: 209, Q: 0.7 },
+    { id: 'hi', type: 'filter', name: 'rasp', ftype: 'bandpass', freq: 1100, Q: 0.9 },
+    { id: 'hig', type: 'gain', name: 'rasp', gain: 0.02 },
+    { id: 'br', type: 'gain', name: 'breath', gain: 0.62 },
+    { id: 'bo', type: 'osc', name: 'breathing', wave: 'custom', harm: { real: [0,-1], imag: [0,0]}, freq: 0.3125, level: 0.38 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.9 },
+  ], cables: [
+    { from: 'n', to: 'lp' }, { from: 'lp', to: 'am' }, { from: 'pl', to: 'am', port: 'gain' }, { from: 'n', to: 'hi' }, { from: 'hi', to: 'hig' }, { from: 'hig', to: 'am' }, { from: 'bz', to: 'bzf' }, { from: 'bzf', to: 'br' }, { from: 'am', to: 'br' }, { from: 'bo', to: 'br', port: 'gain' }, { from: 'br', to: 'out' },
+  ] },
+  'PET — PAW SMALL A': { group: 'PETS', project: 'pi-nebula', name: 'Paw: cats and small dogs (light claw ticks)', kind: 'perc', dur: 0.16 , nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'pf', type: 'filter', name: 'pad', ftype: 'lowpass', freq: 320, Q: 0.8 },
+    { id: 'pg', type: 'gain', name: 'pad', gain: 0 },
+    { id: 'pe', type: 'env', name: 'pad', peak: 0.35, attack: 0.003, decay: 0.025, sustain: 0 },
+    { id: 'th', type: 'filter', name: 'claw', ftype: 'highpass', freq: 3120, Q: 0.7 },
+    { id: 'tf', type: 'filter', name: 'claw', ftype: 'bandpass', freq: 5200, Q: 1.6 },
+    { id: 'tg', type: 'gain', name: 'claw', gain: 0 },
+    { id: 'rf', type: 'filter', name: 'deck ring', ftype: 'bandpass', freq: 3400, Q: 14 },
+    { id: 'rg', type: 'gain', name: 'deck ring', gain: 0 },
+    { id: 're', type: 'env', name: 'deck ring', peak: 0.05, attack: 0.001, decay: 0.06, sustain: 0, delay: 0.004 },
+    { id: 't-tk', type: 'math', name: 'tone→claw', mul: 500 },
+    { id: 't-pd', type: 'math', name: 'tone→pad', mul: 40 },
+    { id: 'te0', type: 'env', name: 'claw 1', peak: 0.55, attack: 0.0004, decay: 0.005, sustain: 0, delay: 0.004 },
+    { id: 'te1', type: 'env', name: 'claw 2', peak: 0.33, attack: 0.0004, decay: 0.005, sustain: 0, delay: 0.016 },
+    { id: 'out', type: 'out', name: 'output', gain: 1 },
+  ], cables: [
+    { from: 'tone', to: 't-tk' }, { from: 't-tk', to: 'tf', port: 'freq' }, { from: 'tone', to: 't-pd' }, { from: 't-pd', to: 'pf', port: 'freq' }, { from: 'n', to: 'pf' }, { from: 'pf', to: 'pg' }, { from: 'pe', to: 'pg', port: 'gain' }, { from: 'pg', to: 'out' }, { from: 'n', to: 'th' }, { from: 'th', to: 'tf' }, { from: 'tf', to: 'tg' }, { from: 'tg', to: 'out' }, { from: 'n', to: 'rf' }, { from: 'rf', to: 'rg' }, { from: 're', to: 'rg', port: 'gain' }, { from: 'rg', to: 'out' }, { from: 'te0', to: 'tg', port: 'gain' }, { from: 'te1', to: 'tg', port: 'gain' },
+  ] },
+  'PET — PAW BIG A': { group: 'PETS', project: 'pi-nebula', name: 'Paw: big dogs (a heavier pad, clear ticks)', kind: 'perc', dur: 0.16 , nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'pf', type: 'filter', name: 'pad', ftype: 'lowpass', freq: 170, Q: 0.8 },
+    { id: 'pg', type: 'gain', name: 'pad', gain: 0 },
+    { id: 'pe', type: 'env', name: 'pad', peak: 1.1, attack: 0.003, decay: 0.05, sustain: 0 },
+    { id: 'th', type: 'filter', name: 'claw', ftype: 'highpass', freq: 2160, Q: 0.7 },
+    { id: 'tf', type: 'filter', name: 'claw', ftype: 'bandpass', freq: 3600, Q: 1.6 },
+    { id: 'tg', type: 'gain', name: 'claw', gain: 0 },
+    { id: 'rf', type: 'filter', name: 'deck ring', ftype: 'bandpass', freq: 2400, Q: 14 },
+    { id: 'rg', type: 'gain', name: 'deck ring', gain: 0 },
+    { id: 're', type: 'env', name: 'deck ring', peak: 0.12, attack: 0.001, decay: 0.06, sustain: 0, delay: 0.008 },
+    { id: 't-tk', type: 'math', name: 'tone→claw', mul: 500 },
+    { id: 't-pd', type: 'math', name: 'tone→pad', mul: 40 },
+    { id: 'te0', type: 'env', name: 'claw 1', peak: 0.6, attack: 0.0004, decay: 0.005, sustain: 0, delay: 0.008 },
+    { id: 'te1', type: 'env', name: 'claw 2', peak: 0.42, attack: 0.0004, decay: 0.005, sustain: 0, delay: 0.022 },
+    { id: 'te2', type: 'env', name: 'claw 3', peak: 0.27, attack: 0.0004, decay: 0.005, sustain: 0, delay: 0.034 },
+    { id: 'out', type: 'out', name: 'output', gain: 1 },
+  ], cables: [
+    { from: 'tone', to: 't-tk' }, { from: 't-tk', to: 'tf', port: 'freq' }, { from: 'tone', to: 't-pd' }, { from: 't-pd', to: 'pf', port: 'freq' }, { from: 'n', to: 'pf' }, { from: 'pf', to: 'pg' }, { from: 'pe', to: 'pg', port: 'gain' }, { from: 'pg', to: 'out' }, { from: 'n', to: 'th' }, { from: 'th', to: 'tf' }, { from: 'tf', to: 'tg' }, { from: 'tg', to: 'out' }, { from: 'n', to: 'rf' }, { from: 'rf', to: 'rg' }, { from: 're', to: 'rg', port: 'gain' }, { from: 'rg', to: 'out' }, { from: 'te0', to: 'tg', port: 'gain' }, { from: 'te1', to: 'tg', port: 'gain' }, { from: 'te2', to: 'tg', port: 'gain' },
+  ] },
+  'PET — PANT A': { group: 'PETS', project: 'pi-nebula', name: 'Panting A (4 a second, soft)', kind: 'drone', dur: 4 , nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'breath', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'in-f', type: 'filter', name: 'breath in', ftype: 'bandpass', freq: 1250, Q: 0.7 },
+    { id: 'in-g', type: 'gain', name: 'breath in', gain: 0 },
+    { id: 'in-w', type: 'osc', name: 'puff in', wave: 'custom', harm: { real: [0,0,-0.2546,0,0.0728,0,0.007,0,-0.002,0,-0.0025,0,-0.0013,0,-0.0001], imag: [0,0.3309,0,-0.1586,0,0.0167,0,0.0085,0,0.0025,0,-0.0002,0,-0.001,0]}, freq: 4, level: 0.8 },
+    { id: 'in-l', type: 'value', name: 'puff in lift', value: 0.1782 },
+    { id: 'out-f', type: 'filter', name: 'breath out', ftype: 'bandpass', freq: 900, Q: 0.6 },
+    { id: 'out-g', type: 'gain', name: 'breath out', gain: 0 },
+    { id: 'out-w', type: 'osc', name: 'puff out', wave: 'custom', harm: { real: [0,0,-0.2579,0,0.0606,0,0.0097,0,0.0006,0,-0.0014,0,-0.0013,0,-0.0007], imag: [0,-0.3459,0,0.1508,0,-0.0075,0,-0.0066,0,-0.0032,0,-0.0009,0,0.0002,0]}, freq: 4, level: 1 },
+    { id: 'out-l', type: 'value', name: 'puff out lift', value: 0.2372 },
+    { id: 'soft', type: 'filter', name: 'soft and low', ftype: 'lowpass', freq: 1100, Q: 0.5 },
+    { id: 't-lp', type: 'math', name: 'tone→soft', mul: 150 },
+    { id: 'out', type: 'out', name: 'output', gain: 1.5 },
+  ], cables: [
+    { from: 'tone', to: 't-lp' }, { from: 't-lp', to: 'soft', port: 'freq' }, { from: 'n', to: 'in-f' }, { from: 'in-f', to: 'in-g' }, { from: 'in-w', to: 'in-g', port: 'gain' }, { from: 'in-l', to: 'in-g', port: 'gain' }, { from: 'in-g', to: 'soft' }, { from: 'n', to: 'out-f' }, { from: 'out-f', to: 'out-g' }, { from: 'out-w', to: 'out-g', port: 'gain' }, { from: 'out-l', to: 'out-g', port: 'gain' }, { from: 'out-g', to: 'soft' }, { from: 'soft', to: 'out' },
+  ] },
+  'PET — PANT B': { group: 'PETS', project: 'pi-nebula', name: 'Panting B (4 a second, fuller)', kind: 'drone', dur: 4 , nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'breath', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'in-f', type: 'filter', name: 'breath in', ftype: 'bandpass', freq: 1100, Q: 0.7 },
+    { id: 'in-g', type: 'gain', name: 'breath in', gain: 0 },
+    { id: 'in-w', type: 'osc', name: 'puff in', wave: 'custom', harm: { real: [0,0,-0.2599,0,0.0485,0,0.0106,0,0.0025,0,0,0,-0.0007,0,-0.0007], imag: [0,0.3604,0,-0.1417,0,0,0,0.0039,0,0.0028,0,0.0015,0,0.0006,0]}, freq: 4, level: 0.8 },
+    { id: 'in-l', type: 'value', name: 'puff in lift', value: 0.2016 },
+    { id: 'out-f', type: 'filter', name: 'breath out', ftype: 'bandpass', freq: 750, Q: 0.6 },
+    { id: 'out-g', type: 'gain', name: 'breath out', gain: 0 },
+    { id: 'out-w', type: 'osc', name: 'puff out', wave: 'custom', harm: { real: [0,0,-0.2604,0,0.0369,0,0.0099,0,0.0035,0,0.0011,0,0.0001,0,-0.0002], imag: [0,-0.3743,0,0.1316,0,0.0058,0,-0.0011,0,-0.0017,0,-0.0013,0,-0.0008,0]}, freq: 4, level: 1 },
+    { id: 'out-l', type: 'value', name: 'puff out lift', value: 0.2678 },
+    { id: 'soft', type: 'filter', name: 'soft and low', ftype: 'lowpass', freq: 1700, Q: 0.5 },
+    { id: 't-lp', type: 'math', name: 'tone→soft', mul: 150 },
+    { id: 'out', type: 'out', name: 'output', gain: 1.3 },
+  ], cables: [
+    { from: 'tone', to: 't-lp' }, { from: 't-lp', to: 'soft', port: 'freq' }, { from: 'n', to: 'in-f' }, { from: 'in-f', to: 'in-g' }, { from: 'in-w', to: 'in-g', port: 'gain' }, { from: 'in-l', to: 'in-g', port: 'gain' }, { from: 'in-g', to: 'soft' }, { from: 'n', to: 'out-f' }, { from: 'out-f', to: 'out-g' }, { from: 'out-w', to: 'out-g', port: 'gain' }, { from: 'out-l', to: 'out-g', port: 'gain' }, { from: 'out-g', to: 'soft' }, { from: 'soft', to: 'out' },
+  ] },
+  'PET — PANT C': { group: 'PETS', project: 'pi-nebula', name: 'Panting C (5.3 a second, as measured)', kind: 'drone', dur: 4 , nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'breath', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'in-f', type: 'filter', name: 'breath in', ftype: 'bandpass', freq: 1250, Q: 0.7 },
+    { id: 'in-g', type: 'gain', name: 'breath in', gain: 0 },
+    { id: 'in-w', type: 'osc', name: 'puff in', wave: 'custom', harm: { real: [0,0,-0.25,0,0.0848,0,0.0021,0,-0.0048,0,-0.0029,0,-0.0004,0,0.0007], imag: [0,0.3154,0,-0.1649,0,0.0273,0,0.0091,0,0.0008,0,-0.0016,0,-0.0013,0]}, freq: 5.3, level: 0.8 },
+    { id: 'in-l', type: 'value', name: 'puff in lift', value: 0.1662 },
+    { id: 'out-f', type: 'filter', name: 'breath out', ftype: 'bandpass', freq: 900, Q: 0.6 },
+    { id: 'out-g', type: 'gain', name: 'breath out', gain: 0 },
+    { id: 'out-w', type: 'osc', name: 'puff out', wave: 'custom', harm: { real: [0,0,-0.2546,0,0.0728,0,0.007,0,-0.002,0,-0.0025,0,-0.0013,0,-0.0001], imag: [0,-0.3309,0,0.1586,0,-0.0167,0,-0.0085,0,-0.0025,0,0.0002,0,0.001,0]}, freq: 5.3, level: 1 },
+    { id: 'out-l', type: 'value', name: 'puff out lift', value: 0.2228 },
+    { id: 'soft', type: 'filter', name: 'soft and low', ftype: 'lowpass', freq: 1100, Q: 0.5 },
+    { id: 't-lp', type: 'math', name: 'tone→soft', mul: 150 },
+    { id: 'out', type: 'out', name: 'output', gain: 1.5 },
+  ], cables: [
+    { from: 'tone', to: 't-lp' }, { from: 't-lp', to: 'soft', port: 'freq' }, { from: 'n', to: 'in-f' }, { from: 'in-f', to: 'in-g' }, { from: 'in-w', to: 'in-g', port: 'gain' }, { from: 'in-l', to: 'in-g', port: 'gain' }, { from: 'in-g', to: 'soft' }, { from: 'n', to: 'out-f' }, { from: 'out-f', to: 'out-g' }, { from: 'out-w', to: 'out-g', port: 'gain' }, { from: 'out-l', to: 'out-g', port: 'gain' }, { from: 'out-g', to: 'soft' }, { from: 'soft', to: 'out' },
   ] },
   // ── end of PI NEBULA ──
 };

@@ -200,7 +200,7 @@ async function boot() {
   // does: src/usable.js; made before anything else takes the view's clicks, so it hears each click first)
   const usable = GAME.usable = makeUsable({ canvas, camera: W.camera, input });
   const chase = makeChase(W.camera, walls);
-  let player = null, building = null, people = null, pets = null;
+  let player = null, building = null, people = null, pets = null, shipPets = [];
   // (FRIENDSHIP: everyone's meter, kept with the crew member's save, src/friends.js; a tap on a person, src/friendcard.js)
   const friends = GAME.friends = makeFriends({ crew: () => GAME.player, save: (p) => save.save(p) });
   const friendCard = GAME.friendCard = makeFriendCard({ input, usable, camera: W.camera, people: () => people, friends, crew: () => GAME.player, game: GAME, save: (p) => save.save(p) });
@@ -375,6 +375,7 @@ async function boot() {
     if (people) people.update(dt, { player: GAME.mode === 'play' ? P : null, camera: W.camera, now, focus: visit.focus, place: GAME.mode === 'play' && P ? lift.crewAt : null, soon: GAME.mode === 'play' && !!lift.here });
     // (the station's cats and dogs: src/pets/pets.js, once loaded; the player met only on their feet in the station)
     if (pets) pets.update(dt, { player: GAME.mode === 'play' && P && walkFree && !(mission.trip && mission.trip.away) ? P : null, camera: W.camera });
+    for (const sp of shipPets) sp.update(dt, { player: GAME.mode === 'play' && P && walkFree && !(mission.trip && mission.trip.away) ? P : null, camera: W.camera });
     GAME.mathball.update(dt);   // (someone challenged to a game of Mathball: their walk to the arena, their wait)
     friendCard.update(dt, GAME.mode === 'play' && P && walkFree && people ? P : null);
     // (and Cargo's forklift, fetched at the same moment as Cargo's people are made; never put in on anyone's feet)
@@ -392,7 +393,8 @@ async function boot() {
     eyes.length = 0; shipEyes.length = 0;
     if (GAME.mode === 'play' && P) { eyes.push(P.pos); shipEyes.push(P.pos); }
     if (people) { eyes.push(...people.eyes()); people.onWays(shipEyes); }
-    if (pets) pets.eyes(eyes);      // (the doors open for a pet on its way through, as for anyone)
+    if (pets) pets.eyes(eyes);
+    for (const sp of shipPets) sp.eyes(eyes);      // (the doors open for a pet on its way through, as for anyone)
     // (a parked ship's ways in come down for the player, never for the station's people, who do not board yet; anyone
     // of them standing on a way's patch is counted, so it waits for them)
     dockWalk.update(dt);
@@ -457,7 +459,13 @@ async function boot() {
     let want = { on: true }, seed = 0;
     try { want = petsWanted(location.search, localStorage); seed = stationSeed(location.search, localStorage); } catch (e) { want = petsWanted(location.search); seed = stationSeed(location.search); }
     GAME.petsOn = want.on; if (!want.on) return;
-    import('./pets/pets.js').then((m) => m.makePets({ W, walls, seed, people: () => people })).then((p) => { pets = GAME.pets = p; return p.ready; }).then(() => { GAME.petsReady = true; }).catch(fail);
+    import('./pets/pets.js').then((m) => m.makePets({ W, walls, seed, people: () => people })).then((p) => { pets = GAME.pets = p; return p.ready; }).then(() => { GAME.petsReady = true; startShipCats(seed); }).catch(fail);
+  }
+  // THE SHIPS' CATS (PETS 5, src/pets/shipcats.js): one living aboard the Explorer and one aboard the Medic, the station
+  // pets' own brain in each ship's cabin; nothing of theirs runs or is drawn while their ship's cabin is not built
+  function startShipCats(seed) {
+    Promise.all([import('./pets/pets.js'), import('./pets/shipcats.js')]).then(([m, sc]) => Promise.all(sc.shipCats(pets.chosen).map((C) => m.makePets({ W, walls, seed, ship: sc.shipCatOptions(boarding, C) }))))
+      .then((L) => { shipPets = GAME.shipPets = L; return Promise.all(L.map((p) => p.ready)); }).then(() => { GAME.shipPetsReady = true; }).catch(fail);
   }
 
   // ── the start button: the chosen crew member, in their quarters ───────────────────────────────────────────────

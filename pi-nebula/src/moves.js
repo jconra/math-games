@@ -19,6 +19,14 @@
 //                                  elbow toward `elbows`, laid flat, palm down, its fingers along `fingers`; the chin
 //                                  brought down `chin` (rad); `legs` how much of the legs is worn over the clip's (0: the
 //                                  clip's own legs)
+//                                  CROUCHED (PETS 5, bending down to a pet: src/pets/petreach.js): a bed pose with
+//                                  `crouch: true` is worn over the clip by `k` (0..1) (`out`: each knee's way out
+//                                  to its own side, one number or [left, right]): the whole body above the feet
+//                                  leaned forward `lean` rad about the hip joints' middle (the person's own left as the
+//                                  axis) and sideways `roll` rad (their forward as the axis), the hips moved from where the clip has them toward `hips` by k, each foot from
+//                                  where the clip has it toward `feet` by `footK` (1: planted where they stood; easing
+//                                  to 0 as they walk off, so the legs go back to the clip's steps), the legs bent to them
+//                                  (`legs`), the back rounded (`curl`), then the hands as on a bed (`armsLR`)
 //   M.bow = radians                bowed over the work the hands are on (taken low in the back: atwork.js REACH)
 //   M.holdShort                    (read) how far past the arm's whole length the farther hand's place of M.hold was
 //                                  this frame, m (above 0: out of reach, the arm straight and the hand short of it;
@@ -190,6 +198,57 @@ export function addMoves(c) {
     }
     c.root.updateMatrixWorld(true);
   }
+  // ── CROUCHED (M.bed with crouch: true; PETS 5): bent down over the feet, worn over the clip by D.k ──
+  const _cmid = new THREE.Vector3(), _cank = [new THREE.Vector3(), new THREE.Vector3()], _cft = [new THREE.Vector3(), new THREE.Vector3()], _cax = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cq0 = new THREE.Quaternion();
+  function crouch(D) {
+    const ul = B.UpperLegL, ur = B.UpperLegR; if (!ul || !ur) return;
+    const k = Math.max(0, Math.min(1, D.k ?? 1)), fk = Math.max(0, Math.min(1, D.footK ?? 1));
+    // (where the clip has the hip joints' middle and each foot's root: the crew kit's rule, along the shin, its length)
+    _cmid.addVectors(ul.getWorldPosition(_v1), ur.getWorldPosition(_v2)).multiplyScalar(0.5);
+    M.hipAt.copy(_cmid).sub(c.root.position).applyQuaternion(_iq.copy(_rq).invert());
+    for (const [i, s] of [[0, 'L'], [1, 'R']]) { const L = B['LowerLeg' + s]; L.updateWorldMatrix(true, false); L.getWorldPosition(_cank[i]).addScaledVector(_v1.setFromMatrixColumn(L.matrixWorld, 1).normalize(), M.body.b); }
+    // (leaned forward about the hips' middle: about the person's own left, through that point)
+    const lean = (D.lean || 0) * k; _cq0.copy(_rq);
+    if (Math.abs(lean) > 1e-5) {
+      _cax.set(1, 0, 0).applyQuaternion(_rq); _cq.setFromAxisAngle(_cax, lean);
+      c.root.position.sub(_cmid).applyQuaternion(_cq).add(_cmid); c.root.quaternion.premultiply(_cq); c.root.updateMatrixWorld(true);
+      c.root.getWorldQuaternion(_rq);
+    }
+    // (and leaned sideways `roll` rad about the person's forward, through the same point)
+    const roll = (D.roll || 0) * k;
+    if (Math.abs(roll) > 1e-5) {
+      _cax.set(0, 0, 1).applyQuaternion(_cq0); _cq.setFromAxisAngle(_cax, roll);   // (the forward of the person as they stood)
+      c.root.position.sub(_cmid).applyQuaternion(_cq).add(_cmid); c.root.quaternion.premultiply(_cq); c.root.updateMatrixWorld(true);
+      c.root.getWorldQuaternion(_rq);
+    }
+    // (the hips toward where they go, by k)
+    if (!D.hipsStay) c.root.position.addScaledVector(_v1.subVectors(D.hips, _cmid), k);   // (hipsStay: where the clip has them)
+    c.root.updateMatrixWorld(true);
+    for (const i of [0, 1]) _cft[i].copy(_cank[i]).lerp(D.feet[i], fk);
+    const legs = D.legs ?? 1; if (!(legs > 0.001)) return;
+    for (const [i, s, sg] of [[0, 'L', 1], [1, 'R', -1]]) {
+      const U = B['UpperLeg' + s], L = B['LowerLeg' + s], F = B['Foot' + s]; if (!U || !L) continue;
+      const hip = U.getWorldPosition(_h), knee0 = L.getWorldPosition(_k);
+      // (each knee ahead and a little out over its own foot)
+      _pole.copy(D.pole).addScaledVector(_tx.set(sg, 0, 0).applyQuaternion(_rq).setY(0).normalize(), Array.isArray(D.out) ? D.out[i] : (D.out ?? 0.25));
+      const ik = twoBone(arr(hip), arr(_cft[i]), arr(_pole), M.body.a, M.body.b);
+      aim(U, _v1.subVectors(knee0, hip), _v2.set(ik.mid[0] - hip.x, ik.mid[1] - hip.y, ik.mid[2] - hip.z), legs);
+      U.updateWorldMatrix(false, true);
+      const kn = L.getWorldPosition(_k); L.updateWorldMatrix(true, false);
+      aim(L, _v1.setFromMatrixColumn(L.matrixWorld, 1), _v2.set(ik.end[0] - kn.x, ik.end[1] - kn.y, ik.end[2] - kn.z), legs);
+      L.updateWorldMatrix(false, true);
+      // (the foot flat on the floor, toes the way the person faces, turned out a little as the clip has it)
+      if (F && F.parent) {
+        _ty.set(sg, 0, 0).applyQuaternion(_rq);
+        const fw = footWay(arr(_v1.setFromMatrixColumn(L.matrixWorld, 1)), arr(D.pole), arr(D.ahead), 1, { out: arr(_ty), roll: 0 });
+        _ty.fromArray(fw.toe); _tz.fromArray(fw.up).negate(); _tx.crossVectors(_ty, _tz);
+        _qa.setFromRotationMatrix(_m4.makeBasis(_tx, _ty, _tz));
+        F.getWorldQuaternion(_qb).slerp(_qa, Math.min(1, legs * fk));
+        F.parent.getWorldQuaternion(_pq); F.quaternion.copy(_pq.invert().multiply(_qb));
+      }
+    }
+    c.root.updateMatrixWorld(true);
+  }
   function handsOn(D) {
     // each hand onto its place on the bed, the elbow behind and out to its side, as someone leans on their hands
     c.root.updateMatrixWorld(true);
@@ -292,7 +351,7 @@ export function addMoves(c) {
     c.root.updateMatrixWorld(true);
     c.root.getWorldQuaternion(_rq);
     // (on a bed: the person put where they are, first, the legs bent to their places)
-    if (M.bed) onBed(M.bed);
+    if (M.bed) { if (M.bed.crouch) crouch(M.bed); else onBed(M.bed); }
     // (standing at rest: the weight over one leg, THE STANCE; eased in and out as they come to stand and set off)
     // (M.snap: just come into view: worn at once, never eased in where the player sees it)
     if (M.snap) { M.snap = false; M.standNow = M.stand ? 1 : 0; M.leanNow = M.lean || 0; M.bowNow = M.bow || 0; M.holdNow = M.hold ? 1 : 0; }

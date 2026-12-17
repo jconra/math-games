@@ -89,3 +89,32 @@ export function bend(B, k) {
   _q.setFromAxisAngle(_up, k); _qp.setFromRotationMatrix(_m.extractRotation(B.chest.parent.matrixWorld));
   B.chest.quaternion.premultiply(_qp.clone().invert().multiply(_q).multiply(_qp)); B.chest.updateMatrixWorld(true);
 }
+// WHERE IN A CLIP EACH PAW LANDS (PETS 5: the paws heard as the drawn feet land, src/pets/petsounds.js): each named clip
+// sampled `n` times round, and for each paw whose height in it ranges over more than `least` m, the shares of the clip
+// where it comes down into the lowest FEET_LAND of its range (as src/pets/feet.js takes a paw to be down). -> { clip:
+// [shares, sorted] } (no entry for a clip the model lacks)
+export const FEET_LAND = 0.16;
+export function landsOf(o, mixer, clips, names, { n = 64, least = 0.012 } = {}) {
+  const out = {};
+  const bone = (nm) => o.getObjectByName(nm) || null, toes = LEGS.map((k) => bone(k + '_toes')).filter(Boolean);
+  const base = o.parent ? (o.parent.updateMatrixWorld(true), o.parent.matrixWorld.elements[13]) : 0;
+  for (const name of names) {
+    const clip = clips[name]; if (!clip || !toes.length) continue;
+    const A = mixer.clipAction(clip), was = mixer._actions.filter((a) => a.enabled && a !== A).map((a) => [a, a.enabled]);
+    for (const [a] of was) a.enabled = false;
+    A.play(); A.enabled = true; A.setEffectiveWeight(1);
+    const H = toes.map(() => new Float32Array(n));
+    for (let i = 0; i < n; i++) { A.time = clip.duration * i / n; mixer.update(0); o.updateMatrixWorld(true); toes.forEach((t, j) => { H[j][i] = _h.setFromMatrixPosition(t.matrixWorld).y - base; }); }
+    const at = [];
+    for (const h of H) {
+      let lo = Infinity, hi = -Infinity; for (const y of h) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      if (hi - lo < least) continue;
+      const line = lo + FEET_LAND * (hi - lo);
+      for (let i = 0; i < n; i++) { const a = h[(i + n - 1) % n], b = h[i]; if (a >= line && b < line) at.push(((i - 1 + (a - line) / Math.max(1e-6, a - b)) / n + 1) % 1); }
+    }
+    A.stop(); A.enabled = false;
+    for (const [a, e] of was) a.enabled = e;
+    out[name] = at.sort((p, q) => p - q).map((x) => Math.round(x * 1e4) / 1e4);
+  }
+  return out;
+}
