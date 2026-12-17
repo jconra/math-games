@@ -140,7 +140,7 @@ export const SPECIES = [
   // in most runs (raptors take them, and they breed too slowly to make it up), so these two start OFF: the Real-time lab's
   // switch "whether a new run starts with this species", or ?kind.scavenger=1&kind.eggthief=1 on either lab, puts them back.
   // ECOSYSTEM_RT11.md has the runs)
-  { id: 'scavenger', name: 'Little scavenger', like: 'a tiny scavenger, like Compsognathus', on: true, small: true, start: 150, meat: true,
+  { id: 'scavenger', name: 'Little scavenger', like: 'a tiny scavenger, like Compsognathus', on: true, small: true, runT: 'scavSpeed', start: 150, meat: true,
     way: 'Everywhere and tiny: insects and carcasses. Hard to see, quick to run.',
     real: 'Compsognathus', forms: [['Compsognathus', 1]],
     g: [kg(weightOf('Compsognathus')), .0, .25, .70, .50, .05, .20, .60, .65, .40, .80, .60, .80, .40, .40, .30, .85, .45, .05, .60, .50, .70, .50, .40, .45, .15, .25, .30, .25, .10, .50, .80],

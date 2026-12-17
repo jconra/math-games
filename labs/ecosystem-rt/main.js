@@ -9,7 +9,7 @@ import { makeView, drawBody, skin } from './draw.js?v=17';
 import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=17';
 import { el, control, group, row, chip, hoverTips } from './ui.js?v=17';
 import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=17';
-import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily } from './animals.js?v=17';
+import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily, runK } from './animals.js?v=17';
 import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=17';
 // (round ten: running for cover and lying low are shown as such, not by the state they use (keeping with the herd, standing))
 const doingOf = (state, why) => why === WHY_TO_COVER ? 'running for cover' : why === WHY_LIE_LOW ? 'lying low' : DOING[state];
@@ -339,7 +339,7 @@ function sheetOf(sp) {
   const b = bodyOf(genesOf(sp), T, undefined, sp.meat ? meatShare(T, sp) : false), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
   const eats = Object.keys(sp.eats).sort((a, c) => sp.eats[c] - sp.eats[a]).map((f) => foods[f]).join(', '), more = Object.keys(sp.stretch).map((f) => foods[f]).join(', ');
   return 'Grown, it weighs ' + num(b.adult) + ' kg and is about ' + num(lenOf(sp, b.adult)) + ' m long (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' kcal a day, and ' + num(b.walkDay) + ' more if it walks all day; running flat out it burns '
-    + num(1 + b.sprintSec / (b.rest / DAY_SECS)) + ' times what it burns at rest. It walks at ' + b.walk.toFixed(2) + ' m a second (' + (b.walk * 3.6).toFixed(1) + ' km/h); top speed ' + Math.round(b.kmh) + ' km/h. It needs about ' + num(b.litres) + ' litres of water a day. It grows up in ' + b.growYears.toFixed(2) + ' years (' + span(b.growYears) + ') and lives about ' + b.lifeYears.toFixed(1) + ' (' + span(b.lifeYears) + '). It lays ' + b.clutch.n + ' eggs at a time. '
+    + num(1 + b.sprintSec / (b.rest / DAY_SECS)) + ' times what it burns at rest. It walks at ' + b.walk.toFixed(2) + ' m a second (' + (b.walk * 3.6).toFixed(1) + ' km/h); top speed ' + Math.round(b.kmh * runK(T, sp)) + ' km/h. It needs about ' + num(b.litres) + ' litres of water a day. It grows up in ' + b.growYears.toFixed(2) + ' years (' + span(b.growYears) + ') and lives about ' + b.lifeYears.toFixed(1) + ' (' + span(b.lifeYears) + '). It lays ' + b.clutch.n + ' eggs at a time. '
     + 'Full reserves last it ' + num(b.reserves / (b.rest + b.walkDay)) + ' days without food. It keeps ' + Math.round(b.attention * 100) + '% of its feeding time (the rest goes on watching, listening and sniffing). '
     + 'Eats: ' + eats + (more ? '; with a wider diet also ' + more : '') + '. Weapon: ' + WEAPONS[sp.weapon].name + '.' + formsSheet(sp);
 }

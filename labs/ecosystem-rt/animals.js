@@ -117,6 +117,8 @@ export function failOf(sim, a) {
 export const ownBody = (T) => T.speciesBody > 0 && T.ownSpecies > 0;
 const FORM_K = SPECIES.map((sp) => (sp.forms || [[sp.real, 1]]).map((f) => [kgShare(sp.real, f[0]), legShare(sp.real, f[0])]));
 export const formShares = (T, k, f) => (ownBody(T) && SPECIES[k].forms && SPECIES[k].forms.length > 1 ? FORM_K[k][(f | 0) < FORM_K[k].length ? f | 0 : 0] : null);
+// (round seventeen: the little scavenger runs at the speed a study worked out for Compsognathus, 64 km/h; every other kind 1)
+export const runK = (T, sp) => (sp.runT && T[sp.runT] > 0 ? T[sp.runT] : 1);
 // (a species' usual grown weight in this run, and its grown length at a weight: its kind's, or with its own numbers its own)
 export const formAdult = (sp, f, T) => { const s = formShares(T, SPECIES.indexOf(sp), f); return s ? kindAdult(sp, T) * s[0] : kindAdult(sp, T); };
 export const formLen = (sp, f, kg, T) => { const s = formShares(T, SPECIES.indexOf(sp), f); return s ? lengthOf(sp.forms[f | 0][0], kg, kindAdult(sp, T) * s[0]) : kindLen(sp, kg, T); };
@@ -180,6 +182,7 @@ export function fitMass(sim, a) {
   const frail = (1 - T.oldFrail * oldF) * fail;
   a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old * fail; a.walk = C.walkOf(m, T, a.vtop);
   if (fs) { a.vtop *= fs[1]; a.walk = C.walkOf(m, T, a.vtop / fs[1]) * fs[1]; }   // (round sixteen: its species' legs)
+  a.vtop *= runK(T, sp);   // (round seventeen, "Little scavenger's top speed": flat out only, its walk is as it was)
   // (round six, "No death of old age": the game's maker's "they would never die of old age, but just get slower and weaker". Its
   // body holds at its weakest once its failing days are through, with a floor: it still walks at "Walking speed" (its top speed at
   // least that much above a walk), so it can still go to food and water)
@@ -309,7 +312,7 @@ export function populate(sim) {
     // A kind with no usual number starts with that share of its start)
     // (the real-time lab: the number set for it, else its family by the family rule, on any land)
     let n = set.n > 0 ? Math.round(set.n) : C.familyOf(C.adultMass(base, sim.T), sim.T);
-    // (round fifteen, "All four species start" (a trial, off by default): a kind of several species starts with a female and a male of each)
+    // (round fifteen, "All four species start", on since round seventeen: a kind of several species starts with a female and a male of each)
     if (sim.T.allSpecies > 0 && sim.T.ownSpecies > 0 && sp.forms && sp.forms.length > 1) n = Math.max(n, 2 * sp.forms.length);
     addHerds(sim, k, lin, base, n);
   }
