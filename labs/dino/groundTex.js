@@ -18,10 +18,10 @@ import { ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, R
 import { looks } from './land.js';
 
 // each tile's size on the ground in metres (the two copies are read at this and at 0.87 of it, turned)
-export const TILE = { meadow: 2.6, dirt: 3.3, litter: 2.9, stone: 3.6, sand: 2.3, strataW: 11, strataH: 7, noise: 211, mid: 37, fine: 0.7, pebble: 1.3 };
+export const TILE = { meadow: 2.6, dirt: 3.3, litter: 2.9, stone: 5.0, sand: 2.3, strataW: 11, strataH: 7, noise: 211, mid: 37, fine: 0.7, pebble: 1.3 };
 // the colours of the kinds land.js has no colour for (sRGB): bare earth in the grass, mud at the water's edge, a wood's
 // fallen leaves (each drawn toward near the eye only: far off the ground is land.js's colour)
-export const COLOURS = { dirt: '#4b3b27', mud: '#4d4331', litter: '#3b3220', stone: '#4a4640' };
+export const COLOURS = { dirt: '#4a4130', mud: '#4d4331', litter: '#3b3220', stone: '#4a4640' };
 // how far the patches of bare earth and the mud's own colour reach (they fade into land.js's colour between these, metres)
 // how strongly each photo tile's grain shows (1 as photographed; less is softer, more painted)
 export const CONTRAST = { meadow: 0.6, dirt: 0.8, litter: 0.8 };
@@ -79,7 +79,9 @@ const FRAG_COLOUR = `
   // POTATO: one tile with every kind's grain in its own channel, read once from above and once from the side
   vec4 P = texture2D(tPack, gp / ${TILE.meadow.toFixed(2)});
   float sideS = texture2D(tPack, (an.x > an.z ? vGW.zy : vGW.xy) / vec2(${TILE.strataW.toFixed(1)}, ${TILE.strataH.toFixed(1)})).a * ${RATIO.toFixed(1)};
-  diffuseColor.rgb *= (P.r * (wG + wW + wF) + P.g * wR + P.b * wS) * ${RATIO.toFixed(1)} + sideS * wC;
+  // (read once and never turned, the tile would show as a grid from high up: its grain fades out where it is too small to see)
+  float pNear = 1.0 - smoothstep(25.0, 70.0, gDist);
+  diffuseColor.rgb *= mix(1.0 - wC, (P.r * (wG + wW + wF) + P.g * wR + P.b * wS) * ${RATIO.toFixed(1)}, pNear) + sideS * wC;
 #else
   vec4 gN = texture2D(tNoise, gp / ${TILE.noise.toFixed(1)}), gM = texture2D(tNoise, gRot(gp, 0.6) / ${TILE.mid.toFixed(1)} + 0.3);
   vec4 tG = gTwo(tMeadow, gp, ${(1 / TILE.meadow).toFixed(4)}, gM.g);
@@ -92,7 +94,7 @@ const FRAG_COLOUR = `
   vec4 tC = mix(texture2D(tStrata, vGW.zy / gsz), texture2D(tStrata, vGW.xy / gsz + vec2(0.5, 0.0)), smoothstep(0.3, 0.7, an.z / (an.x + an.z + 1e-4)));
   // bare earth in broad uneven patches through the grass, fading out far off where land.js's colour takes over
   float gFar = 1.0 - smoothstep(${PATCH_NEAR.toFixed(1)}, ${PATCH_FAR.toFixed(1)}, gDist);
-  float wD = wG * smoothstep(0.7, 0.84, gN.r * 0.7 + gM.r * 0.3) * gFar; wG -= wD;
+  float wD = wG * smoothstep(0.73, 0.8, gN.r * 0.7 + gM.r * 0.3) * gFar; wG -= wD;
   // the edges between kinds: each kind's share raised where its own tile stands high and by a noise, then only the
   // strongest near the top kept, so an edge is broken and crisp, never a smear and never the line of a cell
   float sG = wG * (0.55 + 0.9 * tG.a) * (0.7 + 0.6 * gM.r), sD = wD * (0.55 + 0.9 * (1.0 - tG.a)) * (0.7 + 0.6 * gN.g);
@@ -146,12 +148,12 @@ export function makeGroundLook({ renderer, tier = 'normal', base = new URL('./gr
     const [med, dry, dirt, litter, stone] = await Promise.all(['grassMed', 'grassDry', 'dirt', 'forest', 'rocks'].map((f) => pixels(base + f + '.jpg')));
     const w = med.w, a = aniso();
     const meadow = ratioTile(meadowTile(med.data, dry.data, w), w, w), rd = ratioTile(dirt.data, w, w), rl = ratioTile(litter.data, w, w), rs = ratioTile(stone.data, w, w);
-    const sand = paintSand(256), strata = paintStrata(256), noise = paintNoise(256);
+    const sand = paintSand(256), strata = paintStrata(512), noise = paintNoise(256);
     // (Potato's packed tile: meadow, stones, sand, and the rock's beds, each brightness in its own channel, at the meadow's size)
     const up = (src, from, to) => { const o = new Uint8Array(to * to * 4); for (let y = 0; y < to; y++) for (let x = 0; x < to; x++) { const s = ((y * from / to | 0) * from + (x * from / to | 0)) * 4; o.set(src.subarray(s, s + 4), (y * to + x) * 4); } return o; };
-    const pack = packTiles(meadow, rs, up(sand, 256, w), up(strata, 256, w));
+    const pack = packTiles(meadow, rs, up(sand, 256, w), up(strata, 512, w));
     const set = (k, bytes, size) => { U[k].value.dispose(); U[k].value = dataTex(bytes, size, a); };
-    set('tMeadow', meadow, w); set('tDirt', rd, w); set('tLitter', rl, w); set('tStone', rs, w); set('tSand', sand, 256); set('tStrata', strata, 256); set('tNoise', noise, 256); set('tPack', pack, w);
+    set('tMeadow', meadow, w); set('tDirt', rd, w); set('tLitter', rl, w); set('tStone', rs, w); set('tSand', sand, 256); set('tStrata', strata, 512); set('tNoise', noise, 256); set('tPack', pack, w);
   })();
   function dress(m) {
     if (m.userData.groundLook) return; m.userData.groundLook = true; mats.push(m);
