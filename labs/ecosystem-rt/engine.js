@@ -8,7 +8,7 @@ import { CELL } from './world.js?v=18';
 import { setPath } from './settings.js?v=18';
 import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=18';
 import { SPECIES, genesOf } from './species.js?v=18';
-import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult } from './animals.js?v=18';
+import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=18';
 import { topSpeed } from './costs.js?v=18';
 import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=18';
 import { G } from './traits.js?v=18';
@@ -105,7 +105,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
   }
   function bodyLine(a) {
     const sp = SPECIES[a.k], T = sim.T, fs = formShares(T, a.k, a.form); if (!fs || sp.sea) return null;
-    const g0 = genesOf(sp), usual = formAdult(sp, a.form, T), top = (kg, g) => topSpeed(kg, g, T, (T.fatBase + T.fatMost * g[G.fat]) * 0.5) * fs[1] * 3.6;
+    const g0 = genesOf(sp), usual = formAdult(sp, a.form, T), top = (kg, g) => topSpeed(kg, g, T, (T.fatBase + T.fatMost * g[G.fat]) * 0.5) * fs[1] * runK(T, sp) * 3.6;
     return { adult: a.adult, usual, kmh: top(a.adult, a.g), usualKmh: top(usual, g0) };
   }
   function cardOf(a) {

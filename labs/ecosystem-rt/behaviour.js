@@ -37,6 +37,7 @@ const RING = (() => { const r = []; for (let dy = -14; dy <= 14; dy++) for (let 
 const STROLL = 0.7, WALK = 1, BRISK = 1.15, TROT = 1.3, FLAT = 2, EASY = 0.3;
 const B_INSECTS = 8, B_FISH = 16, B_CARRION = 32, B_MEAT = 64, B_EGGS = 128, B_GRID = 15;
 const B_PREY = B_MEAT | B_FISH;   // (round twelve, Give way: a meat eater or a fish eater; the fisher lives on fish and takes meat only by its diet range)
+const MID_K = SPECIES.findIndex((s) => s.id === 'midhunter');   // (round seventeen: "Raptors wary of mid hunters")
 const RAPTOR_K = SPECIES.findIndex((s) => s.id === 'raptor');   // (round twelve: "Small kinds avoid raptors")
 const QUAL = [1, 0.9, 0.8, 2, 2.5];                 // food in a kg of: low plants, shrubs, high leaves, insects, fish
 const ANIMAL_FOOD = 0.8;                            // the share of meat, fish, eggs and insects a gut turns into food
@@ -451,6 +452,7 @@ function think(sim, a) {
   // its herd standing guard near it)
   const sizeOn = T.sizeUp > 0 && !hunter; nHn = 0; nSm = 0; nSh = 0; let standMate = null;
   const hideMe = T.toCover > 0 && coverOn && a.m < COVER_KG && a.ht < T.brushTall;   // (round ten: a small animal that runs for cover)
+  const waryR = T.raptorWary > 0 && a.k === RAPTOR_K ? 1 + T.raptorWary : 1;   // (round seventeen: how many times as far off a raptor notices a mid hunter and keeps from it)
   for (let o = 0; o < RING.length; o += 3) {
     if (looked > LOOK_MOST && RING[o + 2] > 1) break;
     if (RING[o + 2] > ringMax) break;
@@ -516,7 +518,8 @@ function think(sim, a) {
     // pack began 30 hunts a day that lasted 5 to 7 seconds each)
     // (round ten, "Small bodies are hard to find": a small body is smelt, heard and come upon from nearer (findK); and "Run for cover": the
     // hunter loses a quarry that lies low in cover beyond the distance it would find it from)
-    if (!(d < see * vis || (roused && b === a.rouser) || (hunting && b === prevT && T.preyChoice > 0 && !lowNow(T, b)) || (b.v > 0.19 && d < hear * (0.4 + 0.6 * b.v / b.vtop) * b.findK) || d < nose * 0.6 * b.findK || d < 6 + 12 * b.findK)) {
+    const nk = waryR > 1 && b.k === MID_K && b.grow > 0.5 ? waryR : 1, dn = d / nk;
+    if (!(dn < see * vis || (roused && b === a.rouser) || (hunting && b === prevT && T.preyChoice > 0 && !lowNow(T, b)) || (b.v > 0.19 && dn < hear * (0.4 + 0.6 * b.v / b.vtop) * b.findK) || dn < nose * 0.6 * b.findK || d < 6 + 12 * b.findK)) {
       if (hunting && b === prevT && lowNow(T, b)) sim.tally[a.k].lostHidden++;
       continue; }
     if (hmOn && (b.eats & B_MEAT) === 0 && d < peD) { peD = d; peB = b; }
@@ -537,12 +540,14 @@ function think(sim, a) {
       // (round twelve, "Small kinds are more cautious": they notice a hunter as a danger from farther off; "Small kinds avoid raptors": a raptor
       // farther still, and it remembers where it saw one (for two days), to feed and look for bodies away from there)
       if (smallA) { alert *= 1 + 0.5 * T.smallWary; if (T.shunRaptors > 0 && b.k === RAPTOR_K && b.grow > 0.5) { alert *= 1 + 0.5 * T.shunRaptors; if (d < alert && (tick - a.rT > TPD / 8 || d < Math.hypot(a.rX - x, a.rY - y))) { a.rX = b.x; a.rY = b.y; a.rT = tick; } } }
+      // (round seventeen, "Raptors wary of mid hunters": from farther off, and it remembers for a day where it saw the nearest, to leave bodies there be)
+      if (nk > 1) { alert *= nk; if (d < alert && (tick - a.rT > TPD / 8 || d < Math.hypot(a.rX - x, a.rY - y))) { a.rX = b.x; a.rY = b.y; a.rT = tick; } }
       if (d < alert) {
         if (!hunter && (b.eats & B_MEAT) !== 0 && sawH === null) sawH = b;
         // (DANGER WHATEVER IT IS DOING, with the switch on: one that is not hunting is kept clear of, not run from; it walks
         // round it at a distance, and only moves off if it finds itself inside that)
         if (always && !after && b.state !== STALK && b.state !== CHASE) {
-          const clear = TURN_AT * (2 + 3 * g[G.caution]) * (1 - 0.5 * K);
+          const clear = TURN_AT * (2 + 3 * g[G.caution]) * (1 - 0.5 * K) * nk;
           addDanger(b.x, b.y, clear * 1.5);
           if (d < clear + a.v * 8 && d < shunD) { shunD = d; a.shun = b; a.shunR = clear; }
           if (d < clear) { const u = 0.3 + 0.5 * (1 - d / clear); if (u > threatU) { threatU = u; threat = b; threatD = d; keepClear = true; keepR = clear; } }
@@ -734,6 +739,7 @@ function think(sim, a) {
       // it saw raptors in the last two days is worth less, the nearer the less)
       if (smallA) { if (T.smallWary > 0 && !coverBy(sim, a, c.x, c.y)) worth *= 1 - 0.5 * Math.min(1, T.smallWary);
         if (T.shunRaptors > 0 && tick - a.rT < 2 * TPD) worth *= Math.max(0.05, 1 - T.shunRaptors * Math.max(0, 1 - Math.hypot(c.x - a.rX, c.y - a.rY) / 300)); }
+      if (waryR > 1 && tick - a.rT < TPD) worth *= Math.max(0.05, 1 - T.raptorWary * Math.max(0, 1 - Math.hypot(c.x - a.rX, c.y - a.rY) / 250));
       if ((T.carcassRepay > 0 ? repays : c.meat * 60 > need) && worth > carcW) { carcW = worth; carc = c; carcD = d; carcFill = Math.min(1, left / need); }
     }
   }

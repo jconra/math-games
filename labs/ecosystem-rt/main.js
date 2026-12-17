@@ -348,7 +348,7 @@ function formsSheet(sp) {
   const k = SPECIES.indexOf(sp); if (!sp.forms || sp.forms.length < 2 || !formShares(T, k, 0)) return '';
   const g = genesOf(sp), meat = sp.meat ? meatShare(T, sp) : false;
   return ' Its species, each by its own real weight and length: ' + sp.forms.map(([name], f) => { const s = formShares(T, k, f), kg = formAdult(sp, f, T), b = bodyOf(g, T, kg, meat);
-    return formName(name) + ' ' + num(kg) + ' kg, ' + num(formLen(sp, f, kg, T)) + ' m, top speed ' + Math.round(b.kmh * s[1]) + ' km/h, ' + num(b.rest) + ' kcal a day at rest'; }).join('; ') + '.';
+    return formName(name) + ' ' + num(kg) + ' kg, ' + num(formLen(sp, f, kg, T)) + ' m, top speed ' + Math.round(b.kmh * s[1] * runK(T, sp)) + ' km/h, ' + num(b.rest) + ' kcal a day at rest'; }).join('; ') + '.';
 }
 function traitBars(g) {
   const box = el('div', 'tb');

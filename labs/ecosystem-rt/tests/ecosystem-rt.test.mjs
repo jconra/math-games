@@ -1267,3 +1267,13 @@ test('round seventeen: the little scavenger runs at the study\'s speed, about 64
   assert.ok(now[0] > 58 && now[0] < 70, 'top speed ' + now[0].toFixed(0)); assert.ok(Math.abs(now[0] / was[0] - 2) < 1e-9); assert.equal(now[1], was[1]);
   for (const id of ['raptor', 'eggthief', 'midhunter']) assert.deepEqual(top(id, 2), top(id, 1), id);
 });
+test('round seventeen: raptors wary of mid hunters: one walking up is noticed and kept from at a distance where, at 0, it is not; only mid hunters', () => {
+  const feared = (id, raptorWary, off) => { let n = 0; for (let seed = 1; seed <= 4; seed++) { const sim = stage({ seed, costs: { raptorWary } }), [x, y] = landSpot(sim, 6);
+    const r = put(sim, 'raptor', x, y, 1, { water: 1, tired: 0, wind: 1 }); r.energy = r.eMax * 0.9; const m = put(sim, id, x + off, y, 1, { water: 1 }); m.energy = m.eMax; m.state = REST; m.thinkAt = 1e15; m.next = 1e15;
+    run(sim, 20); if (r.rT > 0 && Math.abs(r.rX - m.x) < 5) n++; } return n; };
+  assert.equal(item15('raptorWary')[0], 'raptorWary'); assert.equal(feared('midhunter', 0, 40), 0, 'off: nothing remembered'); assert.equal(feared('midhunter', 1, 40), 4, 'on: it marks the place'); assert.equal(feared('tyrant', 1, 40), 0, 'only mid hunters');
+});
+test('round seventeen: raptors run flat out at "Raptors\' top speed" times before, both species, and walk as before', () => {
+  for (const form of [0, 1]) { const top = (raptorSpeed) => { const sim = stage({ costs: { raptorSpeed } }), [x, y] = landSpot(sim, 6), a = put(sim, 'raptor', x, y, 1, { form }); return [a.vtop, a.walk]; };
+    const a = top(1.2), b = top(1); assert.ok(Math.abs(a[0] / b[0] - 1.2) < 1e-9); assert.equal(a[1], b[1]); }
+});

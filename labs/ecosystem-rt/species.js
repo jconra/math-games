@@ -67,7 +67,7 @@ export const SPECIES = [
     real: 'Deinonychus', forms: [['Deinonychus', 0.6], ['Coelophysis', 0.4]],
     g: [kg(weightOf('Deinonychus')), .05, .60, .75, .85, .10, .50, .55, .70, .45, .60, .60, .50, .65, .60, .60, .40, .80, .45, .45, .50, .25, .55, .40, .25, .55, .40, .45, .35, .50, .50, .45],
     eats: { meat: 1, carrion: 0.3, insects: 0.2 }, stretch: { eggs: 0.6, fish: 0.3 }, weapon: 'claws',
-    restT: 'restRaptor',   // (round nine: its own share of food at rest, "Raptors burn less")
+    runT: 'raptorSpeed', restT: 'restRaptor',   // (round nine: its own share of food at rest, "Raptors burn less")
     look: [.40, .60, .70, .45, .01, .44, .60], shape: { legs: 2, body: 0.28, feathers: true } },
   { id: 'tyrant', name: 'Tyrant', like: 'a big predator, like T. rex', on: true, start: 24, usual: 100, group: 4, meat: true,
     way: 'Huge food need, few young, rare. Takes big animals and carcasses.',
