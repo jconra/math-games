@@ -34,7 +34,7 @@ import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } fro
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeGround, groundAt, seabedAt } from './terrain.js?v=2';
 import { makePlants } from './plants.js?v=39';
-import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=13';
+import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=14';
 import { makeCrowd, STILL } from './driver.js?v=4';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
