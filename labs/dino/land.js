@@ -6,7 +6,7 @@
 // The ground is cut into square pieces (CHUNK cells a side, 64 cells = 250 m). Each piece can be made at every second,
 // fourth or eighth cell for far off; a skirt hangs from each piece's edge so two pieces made at different steps never
 // show a crack between them. Normals come from the whole land's heights, so the light runs on across the seams.
-//   chunkArrays(L, ci, cj, step, look) -> { pos, nor, col, index, tris }
+//   chunkArrays(L, ci, cj, step, look, forest, skirt, maps) -> { pos, nor, col, mix, index, tris }
 //   waterArrays(L) -> { pos, index } the rivers and lakes at their own water level (the sea is one big plane)
 //   forestCount(L) -> Uint16Array trees in each cell (the ground under a wood is darker: far off it wears the wood's colour)
 //   treesNear(L, x, z, r, kinds) -> by kind, the trees within r of a point: [x, y, z, size] ...
@@ -51,16 +51,62 @@ export function cellColour(L, k, C, forest, out, o) {
   const sh = 1 + (r - 0.5) * 0.1 + (mid - 0.5) * 0.12;
   out[o] = a[0] * sh; out[o + 1] = a[1] * sh; out[o + 2] = a[2] * sh;
 }
+// THE GROUND'S KINDS for its texture (DINO GROUND 1): at each cell how much of it is sand, stony ground (scree, rock, the
+// cliffs: the shader tells a face from a ledge by its slope), wet mud and pebbles at a river's or a lake's edge, and a
+// wood's floor; what is left is the soil's grass and earth. Corners blend these across the triangles and the shader breaks
+// every edge by the tiles' own heights and a noise, so no edge follows the 4 m cells.
+//   groundMaps(L, forest) -> { bank, wood } (Uint8Array a cell, 0..255): how near fresh water (a river or lake cell 255,
+//   its neighbours less out to BANK cells), and how thick the wood round a cell (its trees within WOOD cells, smoothed)
+//   groundMix(L, k, maps, out, o) -> out[o..o+3] = [sand, stone, wet, wood] each 0..1, their sum at most 1
+export const BANK = 1, WOOD = 2;
+export function groundMaps(L, forest) {
+  const n = L.n, K = L.kind, bank = new Uint8Array(n * n), wood = new Uint8Array(n * n);
+  // (the banks: each cell's distance in cells to the nearest river or lake cell, by two sweeps, out to BANK)
+  const d = new Float32Array(n * n).fill(99);
+  for (let k = 0; k < n * n; k++) if (K[k] === 5 || K[k] === 6) d[k] = 0;
+  const D = Math.SQRT2;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; let v = d[k]; if (i > 0) v = Math.min(v, d[k - 1] + 1); if (j > 0) { v = Math.min(v, d[k - n] + 1); if (i > 0) v = Math.min(v, d[k - n - 1] + D); if (i < n - 1) v = Math.min(v, d[k - n + 1] + D); } d[k] = v; }
+  for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; let v = d[k]; if (i < n - 1) v = Math.min(v, d[k + 1] + 1); if (j < n - 1) { v = Math.min(v, d[k + n] + 1); if (i < n - 1) v = Math.min(v, d[k + n + 1] + D); if (i > 0) v = Math.min(v, d[k + n - 1] + D); } d[k] = v; }
+  for (let k = 0; k < n * n; k++) bank[k] = Math.round(255 * Math.max(0, 1 - d[k] / (BANK + 1)));
+  // (the wood: trees in the square round the cell, by two box sums; a cell with three trees round it counts as deep in the wood)
+  if (forest) {
+    const r = WOOD, row = new Uint16Array(n * n);
+    for (let j = 0; j < n; j++) { let s = 0; for (let i = -r; i < n; i++) { if (i + r < n) s += forest[j * n + i + r]; if (i - r - 1 >= 0) s -= forest[j * n + i - r - 1]; if (i >= 0) row[j * n + i] = s; } }
+    for (let i = 0; i < n; i++) { let s = 0; for (let j = -r; j < n; j++) { if (j + r < n) s += row[(j + r) * n + i]; if (j - r - 1 >= 0) s -= row[(j - r - 1) * n + i]; if (j >= 0) wood[j * n + i] = Math.min(255, Math.round(255 * s / 3)); } }
+  }
+  return { bank, wood };
+}
+export function groundMix(L, k, maps, out, o) {
+  const kind = L.kind[k], sl = L.slope[k];
+  let sand = 0, stone = 0, wet = 0, wood = 0;
+  if (kind === 0 || kind === 1) sand = 1;                               // (the beaches, and the sea floor: sand, fading with depth in the shader)
+  else if (kind === 4) stone = 1;                                      // (cliff: rock, its faces in beds)
+  else if (kind === 3) {
+    // (rock that can be walked: land.js colours it half scree's green below 40 degrees, so it is grass with stones through
+    // it, more stones the steeper, all stones from 40 degrees)
+    stone = sl >= 40 ? 1 : 0.4 + 0.6 * Math.max(0, (sl - 20) / 20);
+  }
+  else {
+    // (soil: stony as it steepens, as land.js colours it with scree; mud by the water; leaf litter in a wood)
+    stone = sl > 18 ? Math.min(0.55, (sl - 18) / 30) : 0;
+    wet = maps ? maps.bank[k] / 255 : (kind === 5 || kind === 6 ? 1 : 0);
+    if (kind === 5 || kind === 6) wet = 1;
+    wood = maps ? maps.wood[k] / 255 : 0;
+    const rest = 1 - stone; wet = Math.min(wet, rest); wood = Math.min(wood, rest - wet);
+  }
+  out[o] = sand; out[o + 1] = stone; out[o + 2] = wet; out[o + 3] = wood;
+}
 // one piece of ground: cells [ci*CHUNK .. (ci+1)*CHUNK] each `step` cells (its last row shared with the next piece),
 // its heights, normals (from the whole land, so seams light alike), colours, triangles, and a skirt round it
-export function chunkArrays(L, ci, cj, step, C, forest = null, skirt = true) {
+// (DINO GROUND 1: with `maps`, also each corner's kinds for the texture, `mix`, four a corner)
+export function chunkArrays(L, ci, cj, step, C, forest = null, skirt = true, maps = undefined) {
   const n = L.n, cell = L.cell, half = L.world / 2, H = L.height;
   const i0 = ci * CHUNK, j0 = cj * CHUNK, i1 = Math.min(n - 1, i0 + CHUNK), j1 = Math.min(n - 1, j0 + CHUNK);
   const is = [], js = [];
   for (let i = i0; i < i1; i += step) is.push(i); is.push(i1);
   for (let j = j0; j < j1; j += step) js.push(j); js.push(j1);
   const ni = is.length, nj = js.length, grid = ni * nj, rim = skirt ? 2 * (ni + nj) - 4 : 0, V = grid + rim;
-  const pos = new Float32Array(V * 3), nor = new Float32Array(V * 3), col = new Float32Array(V * 3), idx = [];
+  const pos = new Float32Array(V * 3), nor = new Float32Array(V * 3), col = new Float32Array(V * 3), mix = maps !== undefined ? new Float32Array(V * 4) : null, idx = [];
   const hAt = (i, j) => H[Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
   for (let b = 0; b < nj; b++) for (let a = 0; a < ni; a++) {
     const i = is[a], j = js[b], k = j * n + i, v = b * ni + a;
@@ -71,6 +117,7 @@ export function chunkArrays(L, ci, cj, step, C, forest = null, skirt = true) {
     const s = Math.max(1, step), gx = (hAt(i + s, j) - hAt(i - s, j)) / (2 * s * cell), gz = (hAt(i, j + s) - hAt(i, j - s)) / (2 * s * cell), l = Math.hypot(gx, 1, gz);
     nor[v * 3] = -gx / l; nor[v * 3 + 1] = 1 / l; nor[v * 3 + 2] = -gz / l;
     cellColour(L, k, C, forest, col, v * 3);
+    if (mix) groundMix(L, k, maps, mix, v * 4);
   }
   for (let b = 0; b < nj - 1; b++) for (let a = 0; a < ni - 1; a++) {
     const v = b * ni + a;
@@ -88,11 +135,11 @@ export function chunkArrays(L, ci, cj, step, C, forest = null, skirt = true) {
     for (let a = ni - 2; a >= 0; a--) ring.push((nj - 1) * ni + a);
     for (let b = nj - 2; b >= 1; b--) ring.push(b * ni);
     const drop = Math.max(2, step * cell * 0.9);
-    ring.forEach((v, r) => { const w = grid + r; pos[w * 3] = pos[v * 3]; pos[w * 3 + 1] = pos[v * 3 + 1] - drop; pos[w * 3 + 2] = pos[v * 3 + 2]; for (let q = 0; q < 3; q++) { nor[w * 3 + q] = nor[v * 3 + q]; col[w * 3 + q] = col[v * 3 + q] * 0.8; } });
+    ring.forEach((v, r) => { const w = grid + r; pos[w * 3] = pos[v * 3]; pos[w * 3 + 1] = pos[v * 3 + 1] - drop; pos[w * 3 + 2] = pos[v * 3 + 2]; for (let q = 0; q < 3; q++) { nor[w * 3 + q] = nor[v * 3 + q]; col[w * 3 + q] = col[v * 3 + q] * 0.8; } if (mix) for (let q = 0; q < 4; q++) mix[w * 4 + q] = mix[v * 4 + q]; });
     for (let r = 0; r < ring.length; r++) { const a = ring[r], b = ring[(r + 1) % ring.length], a2 = grid + r, b2 = grid + (r + 1) % ring.length; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); }
   }
   let lo = Infinity, hi = -Infinity; for (let v = 0; v < grid; v++) { const y = pos[v * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
-  return { pos, nor, col, index: V > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), tris: idx.length / 3, lo, hi, centre: [((i0 + i1) / 2 + 0.5) * cell - half, (lo + hi) / 2, ((j0 + j1) / 2 + 0.5) * cell - half], radius: Math.hypot((i1 - i0) * cell, (j1 - j0) * cell, hi - lo) / 2 };
+  return { pos, nor, col, mix, index: V > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), tris: idx.length / 3, lo, hi, centre: [((i0 + i1) / 2 + 0.5) * cell - half, (lo + hi) / 2, ((j0 + j1) / 2 + 0.5) * cell - half], radius: Math.hypot((i1 - i0) * cell, (j1 - j0) * cell, hi - lo) / 2 };
 }
 // the rivers and lakes: one surface over every water cell at its water's level (the corners shared, each the mean of
 // the water cells round it, so a river runs down smoothly instead of in steps)

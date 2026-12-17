@@ -27,14 +27,17 @@ export function makeSeaLook({ scene, sky, land, sea, tier = 'normal' }) {
   // (a swimmer's material: its colour drawn toward the deep water's by how far under the surface each point of it is)
   function patch(m) {
     if (!m || m.userData.seaLook) return; m.userData.seaLook = true;
-    m.onBeforeCompile = (sh) => {
+    // (DINO GROUND 1: a look already laid on the material, the ground's texture, is kept: it runs first, this after it)
+    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey, own = prevKey !== THREE.Material.prototype.customProgramCacheKey;
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev(sh, r);
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSeaWorldY;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvSeaWorldY = (modelMatrix * vec4(transformed, 1.0)).y;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSeaWorldY; uniform float uSeaY; uniform vec3 uDeep; uniform float uFade;')
         .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uDeep, 1.0 - exp(-max(0.0, uSeaY - vSeaWorldY) * 0.693 / uFade));\n#include <fog_fragment>');
     };
-    m.customProgramCacheKey = () => 'seaLook';
+    m.customProgramCacheKey = () => 'seaLook' + (own ? '|' + prevKey.call(m) : '');
     m.needsUpdate = true;
   }
   // each frame, after the day's light is set: `eye` the camera, `lightK` how bright the day is (0 night .. 1 noon)
