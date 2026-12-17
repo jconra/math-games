@@ -26,6 +26,8 @@ export const COLOURS = { dirt: '#4a4130', mud: '#4d4331', litter: '#3b3220', sto
 // how strongly each photo tile's grain shows (1 as photographed; less is softer, more painted)
 export const CONTRAST = { meadow: 0.6, dirt: 0.8, litter: 0.8 };
 export const PATCH_NEAR = 140, PATCH_FAR = 460;
+// the cliffs' rock grain is full up to the first, nearly gone by the second (metres)
+export const CLIFF_NEAR = 45, CLIFF_FAR = 170;
 const TIER_NO = { potato: 0, normal: 1, gaming: 2 };
 // (a colour by its sRGB hex, held in the working, linear space, as land.js's vertex colours are)
 const lin = (h) => { const c = [1, 3, 5].map((o) => Math.pow(parseInt(h.slice(o, o + 2), 16) / 255, 2.2)); return new THREE.Color().setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace); };
@@ -81,6 +83,7 @@ const FRAG_COLOUR = `
   float sideS = texture2D(tPack, (an.x > an.z ? vGW.zy : vGW.xy) / vec2(${TILE.strataW.toFixed(1)}, ${TILE.strataH.toFixed(1)})).a * ${RATIO.toFixed(1)};
   // (read once and never turned, the tile would show as a grid from high up: its grain fades out where it is too small to see)
   float pNear = 1.0 - smoothstep(25.0, 70.0, gDist);
+  sideS = mix(1.0, sideS, 1.0 - 0.85 * smoothstep(${CLIFF_NEAR.toFixed(1)}, ${CLIFF_FAR.toFixed(1)}, gDist));   // (nor the cliffs')
   diffuseColor.rgb *= mix(1.0 - wC, (P.r * (wG + wW + wF) + P.g * wR + P.b * wS) * ${RATIO.toFixed(1)}, pNear) + sideS * wC;
 #else
   vec4 gN = texture2D(tNoise, gp / ${TILE.noise.toFixed(1)}), gM = texture2D(tNoise, gRot(gp, 0.6) / ${TILE.mid.toFixed(1)} + 0.3);
@@ -92,6 +95,12 @@ const FRAG_COLOUR = `
   // (the cliff's rock from the two sides, never from above: beds run level whichever way the face looks)
   vec2 gsz = vec2(${TILE.strataW.toFixed(1)}, ${TILE.strataH.toFixed(1)});
   vec4 tC = mix(texture2D(tStrata, vGW.zy / gsz), texture2D(tStrata, vGW.xy / gsz + vec2(0.5, 0.0)), smoothstep(0.3, 0.7, an.z / (an.x + an.z + 1e-4)));
+  // (the rock tile is small: at full strength on a far mountain it showed as even rows and columns. Its grain fades with
+  // distance, and broad beds read from the noise, stretched level and at two heights that never line up, carry the look
+  // to about a kilometre; seen whole, the island is land.js's colours)
+  float cFine = 1.0 - 0.85 * smoothstep(${CLIFF_NEAR.toFixed(1)}, ${CLIFF_FAR.toFixed(1)}, gDist), gAlong = vGW.x + vGW.z;
+  float cBroad = 1.0 + ((texture2D(tNoise, vec2(gAlong / 640.0, vGW.y / 43.0)).r - 0.5) * 0.8 + (texture2D(tNoise, vec2(gAlong / 410.0 + 0.3, vGW.y / 19.0 + 0.5)).g - 0.5) * 0.55) * (1.0 - smoothstep(500.0, 1500.0, gDist));
+  tC = mix(vec4(vec3(${(1 / 3).toFixed(4)}), 0.5), tC, cFine);
   // bare earth in broad uneven patches through the grass, fading out far off where land.js's colour takes over
   float gFar = 1.0 - smoothstep(${PATCH_NEAR.toFixed(1)}, ${PATCH_FAR.toFixed(1)}, gDist);
   float wD = wG * smoothstep(0.73, 0.8, gN.r * 0.7 + gM.r * 0.3) * gFar; wG -= wD;
@@ -115,7 +124,7 @@ const FRAG_COLOUR = `
   vec3 cW = mix(mix(gBase, uMudCol, 0.85 * gFar) * mix(vec3(1.0), gR(tD), 0.6) * 0.8, mix(gBase, uStoneCol, 0.85 * gFar) * gR(tP), peb);
   // (broad light and dark through the grass and the wood's floor, from the noise over the land: never a repeat)
   float gBroad = 0.86 + 0.28 * gM.r;
-  vec3 gCol = (sG * gBroad * gBase * gRc(tG, ${CONTRAST.meadow.toFixed(2)}) + sD * uDirtCol * gRc(tD, ${CONTRAST.dirt.toFixed(2)}) + sF * gBroad * mix(gBase, uLitterCol, 0.7 * gFar) * gRc(tL, ${CONTRAST.litter.toFixed(2)}) + sR * cR + sC * gBase * gR(tC) + sS * cS + sW * cW) / sSum;
+  vec3 gCol = (sG * gBroad * gBase * gRc(tG, ${CONTRAST.meadow.toFixed(2)}) + sD * uDirtCol * gRc(tD, ${CONTRAST.dirt.toFixed(2)}) + sF * gBroad * mix(gBase, uLitterCol, 0.7 * gFar) * gRc(tL, ${CONTRAST.litter.toFixed(2)}) + sR * cR + sC * gBase * gR(tC) * cBroad + sS * cS + sW * cW) / sSum;
   float gH = (sG * tG.a + sD * tD.a + sF * tL.a + sR * tS.a + sC * tC.a + sS * tA.a + sW * mix(0.35, tP.a, peb)) / sSum;
   // (hollows a little darker, tops a little lighter: the heights average a half, so the average colour stays)
   gCol *= 0.82 + 0.36 * gH;
