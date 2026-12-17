@@ -19,9 +19,9 @@
 // Line's tree generator (MIT, see ../NOTICE); the whorls with a height each, the forking sage and the sky-seen shading
 // follow the game's maker's Montana trees.
 import { hash, stream } from './rng.js?v=46';
-import { BARK_SPAN, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=47';
+import { BARK_SPAN, BARK_TALL, barkIndex, packCells, SPROUT_SHAPES, HEADS3, HEADS4, HEADS5, HEADS6, HEADS7 } from './cells.js?v=49';
 import { skyField } from './light.js?v=46';
-import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=47';
+import { flowerOf, carry, emitHead, headDir, FLOWER_CELLS, SHADE } from './flower.js?v=48';
 import { nearest as supNearest, onto as supOnto } from './support.js?v=46';
 
 // ---- small vector helpers on [x, y, z] ----
@@ -1159,6 +1159,39 @@ function drawnLineMoved(geo, A, share, lines) {
   if (P) { const Q = drawnLineMoved(geo, P, share, lines), t = Math.min(A.t, Q.ts[Q.ts.length - 1]); if (t >= A.t - 1e-6) { const sh = sub(drawnAt({ pts: Q, ts: Q.ts }, t), pointOn(P, t)); if (len(sh) > 1e-7) { out = L.map((p, i) => mad(p, sh, (1 - L.ts[i]) ** 2)); out.ts = L.ts; } } }
   lines.set(A, out); return out;
 }
+// THE BARK LAID TRUE (FLORA BARK 3). Round a stem the strip repeats a whole number of times (`wraps`), so it closes on
+// itself without a seam; a stem that narrows up its length therefore shrinks the bark across it. Until this round the
+// bark's length up the stem was set once, from the girth at the foot (with a trunk's flare, at that), so up a trunk the
+// bark came out about twice as tall as wide (rigs/flora-bark3/stretch.mjs measured 1.5 to 2.4 on the big trees). Now each
+// stretch of stem is laid as long as the bark is wide there (v grows by its length over the girth there, an integral up
+// the grown stem), so a ridge or a plate keeps its shape from the foot to the tip, getting finer as the stem does, as a
+// real tree's younger bark is. Worked out on the stem as GROWN, by how far along it each drawn ring is, so the bark
+// stays put when the stem is drawn in fewer pieces (no swimming between quality levels). And a limb's bark is laid at
+// the size its parent's is where it leaves it (its wraps from that), so there is no jump in size at a fork; a stem
+// whose bark is another kind's than its parent's keeps its own size (BARK_SPAN). Only the UVs change: every position,
+// normal, index and triangle count is as before. `tall` (BARK_TALL, or a recipe's wood.tall): a strip drawn this many
+// times taller than wide, for a picture painted to be seen stretched.
+const _barkLay = new WeakMap();
+function barkFlare(A) { const rule = A.rule, flare = rule.flare ?? (A.level === 0 ? 1.7 : 1.25); return !A.parent && flare > 1 && A.pts[0][1] < 0.05 && A.rad[0] > 0.012 ? flare : 1; }
+const barkGirthK = (rule) => rule.flat ? Math.PI * (1 + rule.flat) : TAU;          // (the girth for a radius: round, or a flat stem's ellipse as emitTube's)
+function barkLay(A, recipe) {
+  const src = A._src || A; let L = _barkLay.get(src); if (L && L.recipe === recipe) return L;
+  const rule = src.rule, wood = { ...recipe.wood, ...(rule.wood || {}) }, bark = wood.bark || 'oak', K = barkGirthK(rule), fl = barkFlare(src);
+  const girth0 = rule.flat ? Math.PI * Math.max(src.rad[0] * fl, ...src.rad) * (1 + rule.flat) : TAU * src.rad[0] * fl;
+  let wraps = clamp(Math.round(girth0 / (BARK_SPAN[bark] || 1)), 1, 8);
+  const h = hostOf(src);
+  if (h && h.ax.rad && h.ax.pts && h.ax.rule && h.ax.rule.tube !== false) {
+    const H = barkLay(h.ax, recipe);
+    if (H.bark === bark) { const sP = barkGirthK(h.ax.rule) * Math.max(radiusOn(h.ax, h.t), 1e-4) / H.wraps; wraps = clamp(Math.round(TAU * src.rad[0] * (rule.flat ? (1 + rule.flat) / 2 : 1) / sP), 1, 8); }
+  }
+  const tall = wood.tall ?? BARK_TALL[bark] ?? 1, rMin = Math.max(1e-3, 0.12 * src.rad[0]), V = [0];
+  for (let i = 1; i < src.pts.length; i++) V.push(V[i - 1] + barkRun(len(sub(src.pts[i], src.pts[i - 1])), src.rad[i - 1], src.rad[i], rMin) * wraps / (8 * tall * K));
+  L = { wraps, V, tall, K, bark, recipe }; _barkLay.set(src, L); return L;
+}
+// ∫ ds / r along a straight piece whose radius goes linearly from r0 to r1 (never below rMin)
+function barkRun(l, r0, r1, rMin) { const a = Math.max(r0, rMin), b = Math.max(r1, rMin); return Math.abs(b - a) < 1e-6 * a ? l / a : l * Math.log(b / a) / (b - a); }
+// v at t along a grown stem (as pointOn counts t)
+function barkV(L, t) { const n = L.V.length - 1, f = clamp(t, 0, 1) * n, i = Math.min(n - 1, Math.floor(f)); return n < 1 ? 0 : L.V[i] + (L.V[i + 1] - L.V[i]) * (f - i); }
 function emitTube(geo, ax, sides, segShare, recipe) {
   const rule = ax.rule, wood = { ...recipe.wood, ...(rule.wood || {}) }, bark = wood.bark || 'oak', bi = barkIndex(bark);
   let { pts, rad } = ax;
@@ -1182,7 +1215,11 @@ function emitTube(geo, ax, sides, segShare, recipe) {
   const pts0 = pts, sh = footShift(geo, ax);
   if (sh) pts = pts.map((p, i) => mad(p, sh, (1 - ts[i]) * (1 - ts[i])));
   const ribs = rule.ribs ? Math.max(4, Math.round(rule.ribs * clamp(sides / 10, 0.4, 1))) : 0, around = ribs ? ribs * 2 : sides;
-  const flat = rule.flat || 0, girth = flat ? Math.PI * Math.max(...rad) * (1 + flat) : TAU * rad[0], wraps = ribs || clamp(Math.round(girth / (BARK_SPAN[bark] || 1)), 1, 8), vSpan = 8 * girth / wraps;
+  const flat = rule.flat || 0, lay = barkLay(ax, recipe), wraps = ribs || lay.wraps;
+  // (FLORA BARK 3: v at each ring from the stem as grown, so the bark is as long as it is wide all the way up (barkLay);
+  // the flare's rings, which the grown stem has not got, laid down from the flare's top by their own drawn girth)
+  const vRing = ts.map((t) => barkV(lay, t) * wraps / lay.wraps);
+  for (let i = flareRings - 1; i >= 0; i--) vRing[i] = vRing[i + 1] - barkRun(len(sub(pts[i + 1], pts[i])), rad[i], rad[i + 1], 1e-3) * wraps / (8 * lay.tall * lay.K);
   let A0 = rgb(wood.a), B0 = rgb(wood.b), A1 = wood.a2 ? rgb(wood.a2) : null, B1 = wood.b2 ? rgb(wood.b2) : null; let C = [0, 0, 0];
   // (FLORA ANSWERS, a wood's `patch: { b }`: the far end of its light colour's range rides in the third colour, flagged by
   // its alpha (the shader: each copy its own place in the range, mixed further over the bark by a slow noise); a stem
@@ -1203,7 +1240,7 @@ function emitTube(geo, ax, sides, segShare, recipe) {
     let A = A0, B = B0;
     if (A1) { const k = smooth(wood.blend[0], wood.blend[1], pts[i][1] / blendK); A = mix3(A0, A1, k); B = mix3(B0, B1 || B0, k); }
     if (wood.fade) [A, B] = fadeAt(wood.fade, fadeY(pts[i][1], blendK));
-    const tt = length / total, ring = [], v = rule.plain ? 0.37 + tt * 0.012 : rule.joints ? (tt + 0.03 * Math.sin(tt * 11 + ax.phase * 20) + 0.014 * Math.sin(tt * 29 + ax.phase * 7)) * rule.joints / 8 : length / vSpan;          // (joints at uneven gaps)
+    const tt = length / total, ring = [], v = rule.plain ? 0.37 + tt * 0.012 : rule.joints ? (tt + 0.03 * Math.sin(tt * 11 + ax.phase * 20) + 0.014 * Math.sin(tt * 29 + ax.phase * 7)) * rule.joints / 8 : vRing[i];          // (joints at uneven gaps)
     geo.bendS = geo.bend && !geo.counting && !geo.noBend ? paramOn(ax, pts0[i]).t : tt * tEnd; if (geo.bend && geo.bend.rings && !geo.counting && !geo.noBend) geo.bend.rings.push(geo.bendS);          // (how far along the stem a ring is, counted as a joint on it is, so the two agree)
     fxMark(geo, 'wood', ax, tt * tEnd);          // (FLORA FANTASY 1: a stem's glow and what it does, ring by ring, so a glow can grow toward its tip)
     for (let k = 0; k <= around; k++) {
@@ -1220,7 +1257,7 @@ function emitTube(geo, ax, sides, segShare, recipe) {
   geo.wood.set(ax, { pts, rad, ts, sides: around, ribs: !!ribs, bend: geo.bend && geo.bend.rings ? geo.bend : null });
   if (geo.joins) { const h = hostOf(ax); if (h) geo.joins.push({ kind: ax.tag === '_spur' ? 'stalk' : 'stem', tag: ax.tag, ax, host: h, foot: pts[0], own: rad[0] }); }
   if (rule.cap) {          // a rounded top (a cactus arm, a cut stem): one more ring drawn in, then the tip
-    const last = pts.length - 1, T = norm(sub(pts[last], pts[last - 1])), h = rad[last] * (rule.cap === true ? 0.7 : rule.cap), ring = rings[rings.length - 1], v = length / vSpan;
+    const last = pts.length - 1, T = norm(sub(pts[last], pts[last - 1])), h = rad[last] * (rule.cap === true ? 0.7 : rule.cap), ring = rings[rings.length - 1], v = vRing[last];
     let side = norm(cross(T, frame)), mid = [], kc = A1 ? smooth(wood.blend[0], wood.blend[1], pts[last][1] / blendK) : 0, Ac = A1 ? mix3(A0, A1, kc) : A0, Bc = A1 ? mix3(B0, B1 || B0, kc) : B0; if (wood.fade) [Ac, Bc] = fadeAt(wood.fade, fadeY(pts[last][1], blendK));          // (the cap in the colours of the stem's top, where its colours change up its height: FLORA DESERT)
     for (let k = 0; k <= around; k++) {
       const ang = k / around * TAU, dir = add(mul(frame, Math.cos(ang)), mul(side, Math.sin(ang) * (flat || 1))), r = rad[last] * 0.68 * (ribs ? 1 - (rule.ribDepth ?? 0.16) * (k % 2 ? 0 : 1) : 1);
@@ -2436,6 +2473,17 @@ export function headsOf(recipe, seed = 1, bloom) { const sk = skeleton(recipe, s
 // A plant's wood as grown, in metres: each stem's line and thickness along it ({ tag, level, pts, rad, flare }), so a vine
 // can be handed the trunk and limbs of a library tree to climb or hang from (support.js treeSupport, perch: FLORA VINES)
 export function partsOf(recipe, opts = {}) { return skeleton(recipe, opts.seed ?? 1, opts.growth ?? 1, opts.bloom).F; }          // (FLORA FANTASY 2 FIX: a plant's foliage as grown, before it is drawn: its domes, crystals, ... for the tests)
+// (FLORA BARK 3, for the tests and rigs: each stem's bark as laid: its wraps, metres round per strip at its foot, the same
+// on its parent where it leaves it, and how tall a strip is against its width along it, from the grown stem, the girth
+// taken as its log mean over each piece as barkRun lays it)
+export function barkScales(recipe, opts = {}) {
+  const sk = skeleton(recipe, opts.seed ?? 1, opts.growth ?? 1, opts.bloom), S = sk.size;
+  return sk.ax.all.filter((A) => A.rule.tube !== false && !A.rule.plain && !A.rule.joints && !A.rule.ribs).map((A) => {
+    const L = barkLay(A, sk.recipe), h = hostOf(A), H = h && h.ax.rule && h.ax.rule.tube !== false && h.ax.rad ? barkLay(h.ax, sk.recipe) : null;
+    const along = []; for (let i = 1; i < A.pts.length; i++) { const l = len(sub(A.pts[i], A.pts[i - 1])), r0 = Math.max(A.rad[i - 1], 1e-3), r1 = Math.max(A.rad[i], 1e-3), r = Math.abs(r1 - r0) < 1e-6 * r0 ? r0 : (r1 - r0) / Math.log(r1 / r0), dv = L.V[i] - L.V[i - 1]; if (dv > 0 && Math.min(r0, r1) > 0.12 * A.rad[0]) along.push(l / (8 * dv * L.tall) / (L.K * r / L.wraps)); }
+    return { tag: A.tag, level: A.level, bark: L.bark, wraps: L.wraps, foot: L.K * A.rad[0] * S / L.wraps, parentAt: H ? barkGirthK(h.ax.rule) * radiusOn(h.ax, h.t) * S / H.wraps : null, parentBark: H ? H.bark : null, tall: along };
+  });
+}
 export function woodOf(recipe, opts = {}) { const sk = skeleton(recipe, opts.seed ?? 1, opts.growth ?? 1, opts.bloom), S = sk.size; return sk.ax.all.filter((A) => A.rule.tube !== false).map((A) => ({ tag: A.tag, level: A.level, pts: A.pts.map((p) => mul(p, S)), rad: A.rad.map((r) => r * S), flare: !A.parent ? (A.rule.flare ?? (A.level === 0 ? 1.7 : 1.25)) : 1, flareH: (A.rule.flareH ?? 3.6) * A.rad[0] * S })); }
 export function crownCheck(recipe, seed = 1) {
   const sk = skeleton(recipe, seed, 1), tubes = sk.ax.all.filter((A) => A.rule.tube !== false), cs = sk.F.centres.filter((c) => !c.blossom);          // (the leaf masses; blossom lumps are the flower socket's)
@@ -2798,7 +2846,7 @@ function emitMap(geo, sk, want, uv) {
   const stars = F.sprays.length > 0 || !!hint.stars, cards = !stars && F.centres.length > 0, fronds = F.fronds.length > 0, bare = !!hint.stems || (!stars && !cards && !fronds && !F.strands.length);
   let reserve = 0, cardArea = 0;          // (reserve: triangles kept back for the flowers, drawn last; cardArea: of the crown's cards, to size the flowers by)
   const reach = (A) => len(sub(A.pts[A.pts.length - 1], A.pts[0])), left = () => want - geo.tris - reserve;
-  const tube = (A, sides, segs, to) => { if (geo.sk && !geo.noBend) axisNode(geo.sk, A); const T = { ...A, ...(to != null ? { drawTo: to } : {}), rule: { ...A.rule, flare: 1, roots: 0, ribs: 0, stopAt: undefined, ...(hint.dome ? { allSegs: undefined } : {}) } };          /* (map.dome: a limb kept in more pieces at the cheap tiers is drawn here in just the pieces asked, FLORA WILLOW 2) */ emitTube(geo, T, sides, segs / (A.pts.length - 1), recipe); if (geo.wood.has(T)) { geo.wood.set(A, geo.wood.get(T)); geo.wood.delete(T); } };          // (kept under the stem itself, so what hangs on it is welded to it as drawn: FLORA JOINS)
+  const tube = (A, sides, segs, to) => { if (geo.sk && !geo.noBend) axisNode(geo.sk, A); const T = { ...A, _src: A, ...(to != null ? { drawTo: to } : {}), rule: { ...A.rule, flare: 1, roots: 0, ribs: 0, stopAt: undefined, ...(hint.dome ? { allSegs: undefined } : {}) } };          /* (map.dome: a limb kept in more pieces at the cheap tiers is drawn here in just the pieces asked, FLORA WILLOW 2) */ emitTube(geo, T, sides, segs / (A.pts.length - 1), recipe); if (geo.wood.has(T)) { geo.wood.set(A, geo.wood.get(T)); geo.wood.delete(T); } };          // (kept under the stem itself, so what hangs on it is welded to it as drawn: FLORA JOINS)
   // wood: the trunks first; then, where nothing else is to be drawn, the limbs
   // (a trunk that forks low is one length, and its biggest limbs follow it up into the crown; a tall trunk is two lengths)
   const weep = F.strands.length > 0 && !cards && isWoody(recipe), sleeves = F.strands.some((st) => st.open) && (recipe.leafDrop || 0) < 0.5, woodMax = bare ? want * (sleeves ? 0.6 : 1) : want * (stars ? 0.14 : weep ? (hint.dome ? 0.44 : 0.56) : F.fronds.some((f) => f.stalk) ? 0.45 : 0.28), tall = trunks.length > 0 && reach(trunks[0]) > recipe.height * 0.45;

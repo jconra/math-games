@@ -8,7 +8,7 @@
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height, stats }   (bark: red light, green mark, blue height, alpha how open; FLORA BARK)
 import { mulberry32 } from './rng.js?v=46';
-import { CELL_NAMES, BARK, BARKS, BARK_FINE, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=48';
+import { CELL_NAMES, BARK, BARKS, BARK_FINE, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=49';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -2988,7 +2988,9 @@ function birchBark(SW, H) {
   const n2 = loopNoise(9, 32, 64), n3 = loopNoise(13, 64, 256), n4 = loopNoise(21, 8, 32), n5 = loopNoise(23, 12, 24), rand = mulberry32(41);
   const marks = [], patches = [];
   for (let i = 0; i < 240; i++) marks.push({ x: rand() * SW, y: rand() * H, w: (6 + rand() * 34) / 2, h: (1.5 + rand() * 4) / 2 });
-  for (let i = 0; i < 13; i++) patches.push({ x: rand() * SW, y: rand() * H, w: (16 + rand() * 46) / 2, h: (18 + rand() * 60) / 2 });
+  // (FLORA BARK 3: the dark patches wider than tall, level eyebrow scars as on a real birch or aspen. Drawn true to the
+  // strip at last, they were small round spots; they had been taller than wide, but drawn ~1.8 times stretched up the trunk)
+  for (let i = 0; i < 13; i++) patches.push({ x: rand() * SW, y: rand() * H, w: (36 + rand() * 60) / 2, h: (9 + rand() * 20) / 2 });
   const wrap = (a, b, p) => { let d = Math.abs(a - b) % p; return d > p / 2 ? p - d : d; };
   return (u, v) => {
     const lx = u * SW, y = v * H;
@@ -3444,12 +3446,91 @@ function beechFine() {
     return [lum, clamp01(g), clamp01(h)];
   };
 }
-const FINE_PAINTERS = { oak: oakFine, beech: beechFine };
+// THE PONDEROSA'S (Pinus ponderosa, FLORA BARK 3; set against the photographs in reference/flora/bark/ponderosa): an old
+// tree's big flat plates, each a forearm to a hand-and-a-half across and two to three times as tall, uneven in size,
+// between dark furrows with ragged edges that wander and pinch; each plate made of thin curly scales like jigsaw pieces, a few centimetres across, laid over
+// one another, each a little proud of the next, the freshly bared ones paler and yellower; the plates each their own
+// shade of orange, tan or red-brown (TreeGen's lesson: the colour shifts patch to patch, not one tone over the trunk).
+// The strip is about 0.55 m round and 4.4 m tall on the trunk's lower half (grow.js barkLay).
+function ponderosaFine() {
+  const Pl = loopCells(401, 2, 6, 8 * 2 / 6, 1.0), Fl = loopCells(403, 22, 120, 8 * 22 / 120, 0.95), Fs = loopCells(405, 44, 240, 8 * 44 / 240, 0.95);
+  const drift = loopNoise(407, 3, 9), warp = loopNoise(409, 12, 44), warp2 = loopNoise(411, 44, 170), rag = loopNoise(413, 64, 250), tone = loopNoise(415, 4, 12), grit = loopNoise(417, 110, 800), cur = loopNoise(419, 40, 170), dent = loopNoise(421, 8, 40), curl = loopNoise(423, 110, 470), stagP = loopNoise(425, 2, 2), soot = loopNoise(427, 16, 80);
+  return (u, v) => {
+    const dr = drift(u * 3, v * 9) - 0.5, w1 = warp(u * 12, v * 44) - 0.5, w2 = warp2(u * 44, v * 170) - 0.5, rg = rag(u * 64, v * 250) - 0.5, gt = grit(u * 110, v * 800) - 0.5;
+    const x = u + 0.06 * dr + 0.035 * w1, y = v + 0.008 * w1;          // (the plates' edges wander a lot: no straight sides)
+    // (round 2, after the blind critic: the plates were an even honeycomb, like flagstones: now each column of plates slid
+    // its own way up or down, sites anywhere in their cell, furrows wider and more uneven)
+    const c = Pl(x + 0.008 * rg + 0.006 * w2, y + 0.002 * rg + 0.7 / 6 * (stagP(x * 2, v * 2) - 0.5)), pid = c.id;
+    // the furrow between plates: dark, deep, its edges broken by the scales (ragged), in places opening wide
+    const fw = 0.1 + 0.14 * smooth(-0.15, 0.35, dent(x * 8, y * 40) - 0.5) + 0.04 * w1 + 0.04 * (pid - 0.5);
+    const fur = 1 - smooth(fw, fw + 0.08, c.edge + 0.07 * rg + 0.06 * w2), back = 1 - fur;
+    // the jigsaw scales, a couple of centimetres across: cells bent hard by two fine noises so their edges wander in curls
+    // and lobes; a second, smaller layer in places; each scale a little proud of or sunk below its neighbours (so the
+    // relief lights one edge and shades the other), its own shade
+    const cu = cur(x * 40, y * 170) - 0.5, cl = curl(x * 110, y * 470) - 0.5, fx = x + 0.012 * w2 + 0.018 * cu + 0.008 * cl, fy = y + 0.0025 * w2 + 0.0034 * cu + 0.0016 * cl;
+    const f = Fl(fx, fy), s = Fs(fx + 0.004 * rg, fy + 0.001 * rg), sOn = smooth(0.0, 0.25, tone(x * 4 + 1.7, y * 12) - 0.5 + 0.35 * (f.id - 0.5));
+    const fLine = 1 - smooth(0.02, 0.12, f.edge + 0.03 * rg), sLine = (1 - smooth(0.02, 0.11, s.edge)) * sOn;
+    // (a scale's edge lifts: pale where it curls up, a thin shadow just below it on the scale beneath; round 1's dark
+    // lines all round each scale read as crackle glaze, small even tiles)
+    const fB = Fl(fx, fy + 0.0022), fLineB = (1 - smooth(0.02, 0.12, fB.edge + 0.03 * rg)) * (1 - fLine);
+    const sooty = smooth(0.1, 0.35, soot(x * 16, y * 80) - 0.5) * (1 - smooth(fw + 0.02, fw + 0.3, c.edge));          // (dark sooty patches bleeding out of the furrows onto the plates)
+    const fDome = smooth(0.0, 0.45, f.edge), lift = (f.id - 0.5), sLift = (s.id - 0.5) * sOn, bare = smooth(0.86, 0.93, f.id) * smooth(0.25, 0.5, c.edge);          // (now and then a scale freshly shed: the layer under it paler, yellower)
+    const plateDome = smooth(0.05, 0.8, c.edge);          // (each plate a little rounded across)
+    const rim = smooth(fw, fw + 0.05, c.edge) * (1 - smooth(fw + 0.06, fw + 0.2, c.edge));          // (the plate's broken edge: darker, curling scales)
+    let h = 0.04 + 0.04 * gt + back * (0.42 + 0.12 * plateDome + 0.1 * (pid - 0.5) + 0.22 * lift * fDome + 0.1 * sLift + 0.05 * fDome + 0.04 * fLine - 0.12 * fLineB - 0.07 * sLine - 0.06 * bare + 0.04 * rg - 0.08 * rim);
+    const tn = tone(x * 4, y * 12) - 0.5;
+    let lum = 0.06 + 0.04 * rg + back * (0.42 + 0.18 * (pid - 0.5) + 0.2 * tn + 0.28 * lift * fDome + 0.15 * sLift + 0.05 * fDome + 0.1 * fLine - 0.2 * fLineB - 0.06 * sLine + 0.12 * bare + 0.06 * gt + 0.04 * w2 - 0.12 * rim - 0.22 * sooty);
+    let g = 0.08 + 0.08 * rg + back * (0.62 + 0.45 * (pid - 0.5) + 0.4 * tn + 0.14 * lift - 0.1 * fLineB + 0.2 * bare - 0.25 * rim - 0.2 * sooty);          // (each plate its own: tan, pinkish orange or rust)
+    return [lum, clamp01(g), clamp01(h)];
+  };
+}
+// THE COTTONWOOD'S (Populus deltoides, FLORA BARK 3; set against reference/flora/bark/cottonwood): an old trunk's thick
+// rounded corky ridges, like ropes, that lean, split and merge, between furrows that are the continuous part: they run up
+// the trunk and join one another round long diamonds of uneven size (so here the ridges are the cells and the furrows the
+// net between them). A ridge's sides slope down into the furrow in a V, grey on top, warm brown down the slope (the
+// shader's warm furrows, BARK_FINE.warm, by height), dark only at the very bottom; no cut edges. Some stretches of furrow
+// are shallow, so two ridges run together there. The ridge tops are cracked across at uneven places and flake in long
+// corky splinters along the grain; the grey shifts patch to patch, warmer in places.
+// (Earlier tries this round, set aside: furrows as closed lenses inside a net of ridges read as black slots punched through
+// a sheet of pebbled leather, the ridges one flat level.)
+function cottonwoodFine() {
+  const ROWS = 5, Rg = loopCells(501, 7, ROWS, 8 * 7 / ROWS, 1.0), Sp = loopCells(503, 9, 11, 8 * 9 / 11, 0.9);
+  const lean = loopNoise(505, 2, 3), grain = loopNoise(507, 9, 30), wid = loopNoise(511, 6, 18), shal = loopNoise(513, 7, 16), tone = loopNoise(517, 3, 8), tone2 = loopNoise(519, 7, 20), warmP = loopNoise(521, 4, 12);
+  const spl = loopNoise(523, 64, 36), spl2 = loopNoise(525, 120, 70), chip = loopNoise(527, 40, 160), brkOn = loopNoise(529, 10, 22), stag = loopNoise(531, 7, 3), brkJ = loopNoise(533, 24, 12);
+  return (u, v) => {
+    const ln = lean(u * 2, v * 3) - 0.5, gr = grain(u * 9, v * 30) - 0.5, ch = chip(u * 40, v * 160) - 0.5;
+    // (the ropes lean: the cells read through a gentle sideways drift that changes up the trunk; gentle, as a fold in the
+    // warp draws contour lines)
+    const x = u + 0.035 * ln + 0.01 * gr, y = v + 0.004 * gr;
+    const c = Rg(x, y + 0.8 / ROWS * (stag(x * 7, v * 3) - 0.5)), w = wid(x * 6, y * 18) - 0.5;          // (each column of ridges slid its own way: the joins at scattered heights)
+    // the furrow: a V down to the cell border; its width (the slope's reach) its own here and there; stretches of it
+    // shallow, where the ridges either side run together
+    const reach = 0.85 + 0.3 * w + 0.2 * (c.id - 0.5), sh = smooth(0.12, 0.32, shal(x * 7, y * 16) - 0.5);
+    const e = c.edge + 0.03 * ch, s = smooth(0, reach, e), slope = Math.pow(s, 1.1);          // (0 at the furrow's floor, 1 on the ridge: a straight-sided V, its dark floor wide enough to still read as a dark line at
+    // 4.5 m once the picture is filtered down)
+    const depth = 1 - 0.75 * sh;          // (a shallow stretch: the furrow only a dip)
+    // a shallower split down a broad ridge, now and then (a rope about to divide)
+    const sp = Sp(x, y), split = (1 - smooth(0.0, 0.3, sp.edge + 0.05 * ch)) * smooth(0.1, 0.3, wid(x * 6 + 3.1, y * 18) - 0.5) * s;
+    // the ridge tops cracked across at uneven places: a short dark break with one side a little higher
+    const per = 1 / Math.round(1 / (0.04 + 0.05 * c.id)), yy = (y + c.id * 0.37 + 0.003 * (brkJ(x * 24, y * 12) - 0.5)) / per, seg = Math.floor(yy), fy = yy - seg, dy = Math.min(fy, 1 - fy) * per;
+    const on = smooth(0.05, 0.2, brkOn(x * 10, seg * per * 22) - 0.5) * smooth(0.12, 0.4, s), across = (1 - smooth(0.002, 0.008, dy + 0.002 * ch)) * on;
+    const step = (c.id * 7.3 + seg * 0.618) % 1 - 0.5;
+    // long corky splinters along the grain on the ridge tops (narrow, tall noise: no round pebbles)
+    const sl = 0.6 * (spl(x * 64, y * 36) - 0.5) + 0.4 * (spl2(x * 120, y * 70) - 0.5), splinter = smooth(0.12, 0.3, sl), groove = 1 - smooth(-0.3, -0.12, sl);
+    const R = slope * depth + (1 - depth);          // (how high the bark stands here, 0 at a furrow's floor)
+    let h = 0.03 + 0.58 * R - 0.14 * split + s * (0.14 * splinter - 0.16 * groove + 0.08 * step * on - 0.3 * across) + 0.05 * ch;          // (round 2: the ridge tops rough with splinters and chips, not smooth)
+    const tn = tone(x * 3, y * 8) - 0.5, tn2 = tone2(x * 7, y * 20) - 0.5, wm = smooth(0.05, 0.3, warmP(x * 4, y * 12) - 0.5);
+    let lum = 0.05 + 0.55 * R + s * (0.12 * splinter - 0.16 * groove - 0.26 * across - 0.1 * split + 0.16 * tn + 0.08 * tn2) - 0.08 * wm * s + 0.03 * ch;
+    let g = 0.2 + 0.55 * R + 0.3 * tn * s + 0.15 * tn2 - 0.35 * wm - 0.1 * split - 0.1 * across;          // (warm brown patches: toward the bark's darker, warmer colour)
+    return [lum, clamp01(g), clamp01(h)];
+  };
+}
+const FINE_PAINTERS = { oak: oakFine, beech: beechFine, ponderosa: ponderosaFine, cottonwood: cottonwoodFine };
 // (each fine strip's light and colour mix moved to the shared strip's own averages, measured: FINE_CAL [light added, mix times, mix added])
-const FINE_CAL = { oak: [0.0079, 1.0, 0.159], beech: [0.0098, 0.9595] };
-// (a trunk is drawn about twice as tall as wide above its foot (the strip is sized from the girth at the foot): so a fine
-// strip is painted twice over up its length, each painter's metres then coming out about right on a grown trunk)
-const FINE_UP = 2;
+const FINE_CAL = { oak: [0.0079, 1.0, 0.159], beech: [0.0098, 0.9595], ponderosa: [0.1706, 1, 0.1302], cottonwood: [0.2410, 1, 0.2781] };
+// (FLORA BARK 3: the bark is now laid as long as it is wide all the way up a stem (grow.js barkLay), so a fine strip is
+// painted once up its length; until then a trunk was drawn about twice as tall as wide and the strip painted twice over)
+const FINE_UP = 1;
 // the cavity of a fine strip, as bakeDepth's at twice the pixels (so the same distances on the bark)
 function fineDepth(rgba, heights, W, H, x0, SW, gain) {
   const P = Math.round(SW * BARK_USE), cav = new Float32Array(SW * H), steps = [[2, 0.35, 5], [6, 0.35, 4], [14, 0.3, 3], [26, 0.25, 2]];

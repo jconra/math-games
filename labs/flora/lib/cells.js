@@ -273,7 +273,9 @@ export const BARK = { w: 128 * BARK_SLOTS, h: 1024, strip: 128 };
 // slots: the strips in it; of: which kinds (recipe ids) draw their trunk's bark from which, in place of their shared strip.
 // (the oak's, then the beech's: smooth grey skin with its healed branch scars)
 // warm: how warm a strip's furrows are drawn and how grey its ridge tops (the oak's, as in the photographs)
-export const BARK_FINE = { strip: 256, h: 2048, slots: ['oak', 'beech'], of: { oak: 0, beech: 1 }, warm: [1, 0] };
+// (FLORA BARK 3: the ponderosa's (plates like jigsaw pieces) and the cottonwood's (corky ridges in long diamonds); only
+// the ponderosa takes the ponderosa's: the Scots pine's and the other pines' bark is not like it)
+export const BARK_FINE = { strip: 256, h: 2048, slots: ['oak', 'beech', 'ponderosa', 'cottonwood'], of: { oak: 0, beech: 1, ponderosa: 2, cottonwood: 3 }, warm: [1, 0, 0, 1] };
 export const BARKS = ['oak', 'plates', 'birch', 'fibre', 'rings', 'scales', 'stem', 'cactus', 'pad', 'cholla', 'barrel', 'smooth', 'gum', 'cap', 'moss', 'flesh'];
 export const BARK_WHAT = {
   oak: 'Oak: long ridges and deep furrows', plates: 'Pine: big flat plates with dark cracks', birch: 'Birch and aspen: pale, with dark marks',
@@ -288,7 +290,16 @@ export const BARK_WHAT = {
 };
 // how much bark, in metres, one strip's width covers round a trunk (a thick trunk wraps the strip round more than once)
 export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9, smooth: 1.1, gum: 1.4, cap: 0.07, moss: 0.09, flesh: 0.4 };
+// (FLORA BARK 3) how many times taller than wide a strip is laid up a stem: 1, true to the picture, unless a picture
+// was painted to be seen stretched (grow.js barkLay; a recipe's wood.tall sets its own)
+// The palms' rings were set by eye when they were drawn 1.4 to 2.4 times tall (the date palm most): laid true their rings
+// came half as far apart, which read as a finer, busier trunk, so they keep about the spacing the game's maker has seen.
+// The gum's shed patches likewise (eucalyptus 1.8 on main): true to the strip they were short busy blotches, where the
+// long hanging strips of the photographs (reference/flora/bark/gum) were nearer.
+export const BARK_TALL = { rings: 1.8, gum: 1.8 };
 // (FLORA BARK) from how many metres round a stem a strip shows its full relief: on a thinner stem (where the strip is
-// squeezed round it) the relief fades to none at a third of that, so a twig carries no trunk's furrows
-export const BARK_FULL = { oak: 0.3, plates: 0.35, birch: 0.25, fibre: 0.15, rings: 0.4, scales: 0.2, stem: 0.1, cactus: 0.06, pad: 0.06, cholla: 0.06, barrel: 0.06, smooth: 0.3, gum: 0.4, cap: 0.03, moss: 0.04, flesh: 0.1 };
+// squeezed round it) the relief fades to none at a third of that, so a twig carries no trunk's furrows. (FLORA BARK 3: a
+// limb's bark is now laid at its parent's size where it leaves it, finer than before, so the tree barks' sizes halved
+// (oak 0.3 was, plates 0.35, birch 0.25, fibre 0.15, smooth 0.3, gum 0.4): a limb keeps its relief, a twig still has none)
+export const BARK_FULL = { oak: 0.15, plates: 0.175, birch: 0.125, fibre: 0.075, rings: 0.4, scales: 0.2, stem: 0.1, cactus: 0.06, pad: 0.06, cholla: 0.06, barrel: 0.06, smooth: 0.15, gum: 0.2, cap: 0.03, moss: 0.04, flesh: 0.1 };
 export function barkIndex(name) { const i = BARKS.indexOf(name); if (i < 0) throw new Error('Flora: no bark called "' + name + '"'); return i; }

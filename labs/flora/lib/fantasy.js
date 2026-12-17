@@ -25,7 +25,7 @@
 //      polyp into its branch), each at its own distance and coming out again at its own pace
 // Hollow vessels and caps with an underside are shapes (lib/grow.js 'vessels', a dome's `underside`): they need nothing
 // here but the glass of a vessel's liquid.
-import { FX } from './grow.js?v=48';
+import { FX } from './grow.js?v=49';
 
 export const VIS_MAX = 4, VIS_TRAIL = 6, VIS_STRIDE = 3 + VIS_TRAIL;          // (each visitor: now, a quick and a slow follower, and the path it walked)
 export const VIS_STEP = 1.5;          // (seconds between the points kept of a visitor's path: six cover the nine seconds a shy plant takes to come back)
