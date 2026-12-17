@@ -10,23 +10,25 @@ import { paceOf, briskOf, dashOf, GOING } from '../src/pets/petlife.js';
 
 const at = (p) => { const M = MODELS[p.id], s = sizeOf(p.id, M); return { M, s, run: M.clips.Run[1] * s, walk: paceOf(p.kind, M.clips, s) }; };
 
-test('a dog going somewhere trots: well over its walk, its Run clip played no faster than the driver allows', () => {
+test('a dog going somewhere trots: well over its walk, its long-stepped Run clip played at its own speed (PETS 3)', () => {
   for (const p of PETS.filter((q) => q.kind === 'dog')) {
     const { M, s, run, walk } = at(p), b = briskOf(p.shoulder, M.clips, s);
-    assert.ok(b > walk * 2, p.id + ': brisk ' + b.toFixed(2) + ' against its walk ' + walk.toFixed(2));
-    assert.ok(b >= run * GOING.least - 1e-9 && b <= run * GOING.most + 1e-9, p.id + ': its Run clip played at ' + (b / run).toFixed(2));
-    assert.ok(b > 0.7 && b < 1.8, p.id + ' trots at ' + b.toFixed(2) + ' m/s');
+    assert.ok(b > walk * 1.6, p.id + ': brisk ' + b.toFixed(2) + ' against its walk ' + walk.toFixed(2));
+    assert.ok(Math.abs(b - run * GOING.trot) < 1e-9 && GOING.trot >= 0.9 && GOING.trot <= 1.1, p.id + ': its Run clip played at ' + (b / run).toFixed(2));
+    assert.ok(b > 0.8 && b < 2.2, p.id + ' trots at ' + b.toFixed(2) + ' m/s');
   }
   // (a big dog's long legs carry it faster than a Chihuahua's)
   const b = (id) => { const p = PET[id], M = MODELS[id]; return briskOf(p.shoulder, M.clips, sizeOf(id, M)); };
   assert.ok(b('Rottweiler') > b('Chihuahua') * 1.5);
 });
 
-test('a cat strolls, and its dash is many times its stroll, its Run clip played within the driver\'s limit', () => {
+test('a cat strolls (unhurried, on real steps), and its dash is its trot sped up a little, under its bound (PETS 3)', () => {
   for (const p of PETS.filter((q) => q.kind === 'cat')) {
     const { M, s, run, walk } = at(p), d = dashOf(M.clips, s);
-    assert.ok(d > walk * 4, p.id + ': dash ' + d.toFixed(2) + ' against its stroll ' + walk.toFixed(2));
-    assert.ok(d / run <= 2.6, p.id + ': Run clip at ' + (d / run).toFixed(2) + ' (the driver plays a clip at most 2.6 times)');
+    assert.ok(walk > 0.35 && walk < 0.55, p.id + ': strolls at ' + walk.toFixed(2) + ' m/s (a real cat walks 0.5 to 1)');
+    assert.ok(walk < M.clips.Walk[1] * s, p.id + ': its long-stepped walk played slower than its own pace: unhurried');
+    assert.ok(d > walk * 2.5 && d > run, p.id + ': dash ' + d.toFixed(2) + ' against its stroll ' + walk.toFixed(2));
+    assert.ok(d / run <= 1.3, p.id + ': Run clip at ' + (d / run).toFixed(2) + ' (its trot only a little quicker)');
   }
   assert.ok(GOING.dashTo[0] >= 3 && GOING.dashTo[1] > GOING.dashTo[0]);
 });
@@ -62,15 +64,16 @@ test('the mended coats (PETS 2): 1024 square, squeezed more gently than before, 
     const c = coatOf(new URL('../assets/pets/' + p.id + '.glb', import.meta.url));
     assert.equal(c.w, 1024, p.id); assert.equal(c.h, 1024, p.id);
     const gentle = c.q < 23;      // (JPEG quality 85: the luma table averages 17; the old 75: 29)
-    // (every file then moved on once more by PETS ANIM 1, for its new clips: a mended one is at 3, the rest at 2)
-    assert.equal(gentle, (MODEL_VERSION[p.id] || 1) >= 3, p.id + ': a changed picture has its version moved (table ' + c.q.toFixed(1) + ')');
+    // (every file then moved on once more by PETS ANIM 1, for its new clips, and by PETS 3, for its long steps: a mended
+    // one is at 4, the rest at 3)
+    assert.equal(gentle, (MODEL_VERSION[p.id] || 1) >= 4, p.id + ': a changed picture has its version moved (table ' + c.q.toFixed(1) + ')');
     mended += gentle;
   }
   // (all 12 cats, and the one dog whose line showed: the Husky)
   assert.equal(mended, 13);
-  // (PETS ANIM 1 moved every file on one more, for its new clips: the mended ones to 3)
-  for (const p of PETS) if (p.kind === 'cat') assert.equal(MODEL_VERSION[p.id], 3, p.id);
-  assert.equal(MODEL_VERSION.Husky, 3);
+  // (PETS ANIM 1 and PETS 3 moved every file on one more each: the mended ones to 4)
+  for (const p of PETS) if (p.kind === 'cat') assert.equal(MODEL_VERSION[p.id], 4, p.id);
+  assert.equal(MODEL_VERSION.Husky, 4);
 });
 
 test('every pet walking at its own pace is walking to the driver (a Chihuahua\'s slow walk was below the dinosaurs\' STILL)', async () => {
@@ -82,6 +85,7 @@ test('every pet walking at its own pace is walking to the driver (a Chihuahua\'s
     assert.equal(driveV(p.kind, M.clips, s, 0.02, STILL), 0, p.id + ' drifting to a stop stands');
     assert.ok(Math.abs(driveV(p.kind, M.clips, s, 0.5, STILL) - 0.5) < 1e-9);
   }
-  assert.ok(walkOf('Chihuahua') < STILL, 'the case this is for: a Chihuahua walks slower than STILL');
+  // (the case this was for, a Chihuahua walking slower than STILL, is gone with the long steps: PETS 3)
+  assert.ok(walkOf('Chihuahua') > STILL);
 });
 const walkOf = (id) => { const M = MODELS[id]; return paceOf(PET[id].kind, M.clips, sizeOf(id, M)); };

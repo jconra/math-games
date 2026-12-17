@@ -51,11 +51,17 @@ export const HOMES = [
 // A DAY, by kind: how long each thing lasts (s, [least, most]) and how likely it is picked next (weights). rest: lie
 // down and sleep or curl up; stand: stand about (the idle round of clips); wander: a few steps round its home, then stand
 // or rest there; visit: walk to another ROAM room, stay a while, then home. trot: the share of a dog's longer walks
-// taken at a trot. pace: how many times its rig's own Walk speed it walks (the clip played that much faster, so its feet
-// keep to the floor); trotPace the same of its Run.
+// taken at a trot. pace: how many times its rig's own Walk speed it walks (the clip played that much faster or slower,
+// so its feet keep to the floor); trotPace the same of its Run.
+// PETS 3 (the game's maker, 2026-12-16: "Yes: the long steps, for the dogs and the cats"): every pet's Walk and Run are now
+// the long steps (PETS ANIM 1's WalkLong and TrotLong: a real animal's stride for its size, λ/h = 2.3 Fr^0.3, at Fr 0.25
+// and Fr 1), so a dog walks and trots at its own clips' speeds (pace 1: a Boston Terrier 0.87 m/s walking, 1.62 trotting;
+// a Rottweiler 1.00 and 1.99; a Chihuahua 0.54 and 1.06). A cat still strolls as if it owns the place: its long-stepped
+// walk played at three quarters of its pace (0.46 m/s: its real steps, taken unhurried). On PETS 2 the short steps were
+// played half as fast again (a cat 0.22 m/s, a dog 0.15 to 0.45).
 export const LIFE = {
-  cat: { rest: [60, 160], stand: [10, 28], stay: [40, 100], pick: { rest: 0.5, stand: 0.28, wander: 0.16, visit: 0.06, dash: 0.035 }, trot: 0, pace: 1.6, trotPace: 1.0, far: 3.2 },
-  dog: { rest: [25, 75], stand: [10, 30], stay: [30, 80], pick: { rest: 0.3, stand: 0.34, wander: 0.24, visit: 0.12 }, trot: 0.3, pace: 1.5, trotPace: 1.05, far: 3.6 },
+  cat: { rest: [60, 160], stand: [10, 28], stay: [40, 100], pick: { rest: 0.5, stand: 0.28, wander: 0.16, visit: 0.06, dash: 0.035 }, trot: 0, pace: 0.75, trotPace: 1.0, far: 3.2 },
+  dog: { rest: [25, 75], stand: [10, 30], stay: [30, 80], pick: { rest: 0.3, stand: 0.34, wander: 0.24, visit: 0.12 }, trot: 0.3, pace: 1.0, trotPace: 1.0, far: 3.6 },
 };
 // MEETING THE PLAYER: a dog within `dog` m looks up (lying, its head turns; `up` of the time it gets up), and standing
 // it comes to `come` m from the player (by a way no longer than `comeMost` m), stands looking up a while (`stay` s) and
@@ -118,17 +124,18 @@ export function paceOf(kind, clips, s, trot = false) {
 }
 // GOING SOMEWHERE (PETS 2; the game's maker, 2026-12-15: "most dogs like to move fast with purpose. Cats do tend to stroll
 // around like the own the place though, although sometimes they like to spaz out and run like they are being chased by a
-// demon"). A dog going further than `longWay` m goes at a brisk trot (its Run clip), the way a dog trots along with
-// somewhere to be: as fast as `brisk` of the speed its own legs swing at (sqrt(g x its shoulder height): so a
-// Chihuahua's short legs go quick and a Rottweiler's long ones steady), its Run clip played between `least` and `most`
-// times its own speed; easing to its walk for the last `easeLast` m. A short shuffle is a walk. A cat strolls (paceOf),
-// and now and then (its day's `dash` pick, never two cats at once, never with the player beside it) tears off at a run,
-// its Run clip at `dash` times its own speed, to somewhere `dashTo` m off in its rooms, then stands about as if nothing
-// happened.
-export const GOING = { longWay: 1.5, brisk: 0.6, least: 0.9, most: 2.2, easeLast: 0.8, dash: 2.4, dashTo: [3.5, 7] };
+// demon"). A dog going further than `longWay` m goes at a brisk trot (its Run clip: since PETS 3 the long-stepped trot,
+// played at `trot` times its own speed), easing to its walk for the last `easeLast` m. A short shuffle is a walk. A cat
+// strolls (paceOf), and now and then (its day's `dash` pick, never two cats at once, never with the player beside it)
+// tears off to somewhere `dashTo` m off in its rooms, then stands about as if nothing happened: bounding along the
+// straight stretches (BOUND, below), between them at its trot played `dash` times its own speed. The gaits go up in turn:
+// the walk, the trot, the dash, the bound (a cat 0.46, 1.20, 1.38 and 2.32 m/s; a Boston Terrier 0.87, 1.62 and a bound
+// of 2.33). (PETS 2 set the trot by the shoulder's height, sqrt(g h), when the short-stepped clips had to be sped up to
+// look purposeful; `shoulder` is kept in the call.)
+export const GOING = { longWay: 1.5, trot: 1.0, easeLast: 1.2, dash: 1.15, dashTo: [3.5, 7] };
 export function briskOf(shoulder, clips, s) {
   const run = clips.Run && clips.Run[1] ? clips.Run[1] * s : 0.6;
-  return Math.max(run * GOING.least, Math.min(run * GOING.most, GOING.brisk * Math.sqrt(9.81 * shoulder)));
+  return run * GOING.trot;
 }
 // THE SPEED HANDED TO THE DRIVER (PETS 2): the driver (driver.js, the Dino Lab's) stands an animal slower than its STILL,
 // a dinosaur's 0.15 m/s; a Chihuahua's or a Dachshund's whole walk is about that slow, so on PETS 1 it slid along in Idle.
@@ -175,3 +182,36 @@ export function straightAhead(p, way, i) {
 // from nothing or rubbing on air
 export const PET_MOOD = { Idle: [4, 1, 2.5], LookAround: [2.5, 1, 1], Sniff: [1.1, 1, 2], Scratch: [0.6, 1, 1], Shake: [0.45, 1, 1] };
 export { PETS, PET };
+
+// PETTING (PETS 3; the game's maker, 2026-12-15, chose: "A "Pet" button when you stand next to one: a dog leans against
+// your legs and rubs (a clip it already has), a cat lets you once and walks off", and: "I feel like we should have an
+// animations for small dogs where they rear up and put their front legs up on you"). Standing within `reach` m of a pet
+// free to be petted (on the same floor), the game's own prompt offers "Pet" (E, or a tap). Pressed once:
+//   a small dog that has PawsUp comes round to the player's nearer leg, rears up with its front paws on it, holds there
+//     `hold` s (its own number in that range), and gets down;
+//   a bigger dog comes to the player's side and leans against their legs, rubbing (RubLeft or RubRight, the side toward
+//     them, once through);
+//   a cat comes to the nearer leg, rubs along it once, and walks off at least `catOff` m; that cat is not offered again
+//     for `catAgain` s.
+// Not offered: a pet lying down or getting up (asleep, resting), one getting out of someone's way, one dashing or
+// bounding, one being petted, a cat that was petted less than `catAgain` s ago. Walking away cancels it from any point:
+// the player `moved` m from where they pressed it or walking off at `going` m/s, or `leave` m from the pet (a dog up on
+// its hind legs gets down first, before their legs swing into it).
+// No numbers, no rewards, no meter. The game fits the pet to the player's drawn legs (pets.js petSpots): each leg is
+// taken as round, `shin` m thick from its middle at the shin, filling out to `thigh` at the hip, and no part of the pet in
+// any pose it takes while petted comes inside one. The Pets Lab, with no such fit, stands its crew member's feet `legs` m
+// either side of their middle and a rubbing pet's flank `rubGap` m off them. `comeMost`: a pet comes no further than this
+// to be petted (m of way).
+export const PETTING = { reach: 1.6, leave: 2.6, moved: 0.25, going: 0.8, hold: [2.5, 4], catAgain: 150, catOff: 2.2, legs: 0.1, shin: 0.06, thigh: 0.09, rubGap: 0.02, comeMost: 4 };
+// which petting a pet gets (kind: 'cat' | 'dog'; paws: it has the PawsUp clips)
+export const petHow = (kind, paws) => (kind === 'cat' ? 'cat' : paws ? 'paws' : 'rub');
+// is it offered now? s: { kind, act (what it is doing: 'rest' | 'stand' | 'walk' | 'meet' | 'pet' ...), why (a walk's
+// reason: 'yield' | 'dash' | 'away' ...), lying (lying down or getting up), bounding, petting, catUntil (s), now (s),
+// dist (m across the floor), dy (m up or down) }
+export function petOffered(s) {
+  if (s.dist > PETTING.reach || Math.abs(s.dy || 0) > 0.6) return false;
+  if (s.lying || s.act === 'rest' || s.petting || s.bounding) return false;
+  if (s.act === 'walk' && (s.why === 'yield' || s.why === 'dash')) return false;
+  if (s.kind === 'cat' && (s.catUntil || 0) > s.now) return false;
+  return true;
+}

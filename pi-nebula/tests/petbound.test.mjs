@@ -1,6 +1,7 @@
-// THE BOUND AND PAWS UP (PETS ANIM 1): every pet's file has a Bound clip (a bounding run), the small dogs' Paws up too,
-// and nothing else new (the trial gaits are the Pets Lab's own, in its own small files); the bound's pace is a real
-// animal's for its size; a cat's dash bounds along its straight stretches and a dog now and then does on a long way.
+// THE BOUND AND PAWS UP (PETS ANIM 1): every pet's file has a Bound clip (a bounding run), the small dogs' Paws up too;
+// since PETS 3 its Walk and Run are the long steps (the old short ones the Pets Lab's own, in its own small files); the
+// bound's pace is a real animal's for its size; a cat's dash bounds along its straight stretches and a dog now and then
+// does on a long way.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -18,35 +19,38 @@ function glb(url) {
   return { clips, meshes: (J.meshes || []).length, images: (J.images || []).length };
 }
 
-test('each pet\'s game file: its 22 clips, Bound, and Paws up (up, hold, down) for the seven small dogs only; no trial gait', () => {
+test('each pet\'s game file: its 22 clips (Walk and Run the long steps), Bound, and Paws up for the seven small dogs only', () => {
   for (const p of PETS) {
     const g = glb(new URL('../assets/pets/' + p.id + '.glb', import.meta.url)), want = [...OLD, 'Bound', ...(SMALL.includes(p.id) ? PAWS : [])];
     assert.deepEqual(Object.keys(g.clips).sort(), want.sort(), p.id);
     assert.deepEqual(Object.keys(MODELS[p.id].clips).sort(), want.sort(), p.id + ' in models.js');
-    for (const c of ['Bound', ...PAWS]) if (g.clips[c]) assert.ok(Math.abs(g.clips[c] - MODELS[p.id].clips[c][0]) < 0.02, p.id + ' ' + c + ' runs ' + g.clips[c]);
+    for (const c of ['Bound', ...PAWS, 'Walk', 'Run']) if (g.clips[c]) assert.ok(Math.abs(g.clips[c] - MODELS[p.id].clips[c][0]) < 0.02, p.id + ' ' + c + ' runs ' + g.clips[c]);
+    // (the long steps: a stride a second or two, not the old 1.2 s (or 7.2 s) walk)
+    assert.ok(g.clips.Walk < 0.7 && g.clips.Run < 0.5, p.id + ' long-stepped walk ' + g.clips.Walk + ' s, trot ' + g.clips.Run + ' s');
     assert.ok(MODELS[p.id].clips.Bound[1] > 0, p.id + ': the bound goes along the ground');
   }
   assert.equal(PETS.filter((p) => MODELS[p.id].clips.PawsUp).length, 7);
 });
 
-test('the Pets Lab\'s own trial gaits (long steps): a small clip-only file for each pet, kept out of the game\'s', async () => {
-  const { TRIAL } = await import('../labs/pets/clips/trial.js');
+test('the Pets Lab\'s own old short steps (PETS 3): a small clip-only file for each pet, to compare; the long steps quicker', async () => {
+  const { SHORT } = await import('../labs/pets/clips/short.js');
+  const { PAWSUP } = await import('../src/pets/models.js');
   for (const p of PETS) {
     const u = new URL('../labs/pets/clips/' + p.id + '.glb', import.meta.url); assert.ok(existsSync(u), p.id);
-    const g = glb(u); assert.deepEqual(Object.keys(g.clips).sort(), ['TrotLong', 'WalkLong'], p.id); assert.equal(g.meshes, 0); assert.equal(g.images, 0);
+    const g = glb(u); assert.deepEqual(Object.keys(g.clips).sort(), ['TrotShort', 'WalkShort'], p.id); assert.equal(g.meshes, 0); assert.equal(g.images, 0);
     assert.ok(readFileSync(u).length < 60000, p.id + ' small');
-    const s = sizeOf(p.id, MODELS[p.id]), w = TRIAL[p.id].WalkLong, t = TRIAL[p.id].TrotLong;
-    // (real steps, at a real animal's pace for its size: quicker than the present walk and trot, the trot's stride not
-    // shorter than now (a Dachshund's real trot stride is about what it had, only quicker))
-    const M = MODELS[p.id].clips;
-    assert.ok(w[1] > M.Walk[1] * 2 && t[1] > M.Run[1] * 1.5, p.id + ' quicker');
-    assert.ok(t[0] * t[1] >= M.Run[0] * M.Run[1] * 0.9, p.id + ' trot stride');
+    const s = sizeOf(p.id, MODELS[p.id]), M = MODELS[p.id].clips, w = M.Walk, t = M.Run, ow = SHORT[p.id].WalkShort, ot = SHORT[p.id].TrotShort;
+    // (real steps, at a real animal's pace for its size: quicker than the old walk and trot, the trot's stride not
+    // shorter than it was (a Dachshund's real trot stride is about what it had, only quicker))
+    assert.ok(w[1] > ow[1] * 2 && t[1] > ot[1] * 1.5, p.id + ' quicker');
+    assert.ok(t[0] * t[1] >= ot[0] * ot[1] * 0.9, p.id + ' trot stride');
     assert.ok(t[1] > w[1] && s > 0, p.id + ' trots faster than it walks');
-    if (SMALL.includes(p.id)) assert.ok(TRIAL[p.id].pawsup && TRIAL[p.id].pawsup.paw_h_m > 0.15 && TRIAL[p.id].pawsup.paw_h_m < 0.6, p.id + ' paws on a leg, shin to thigh');
+    if (SMALL.includes(p.id)) assert.ok(PAWSUP[p.id] && PAWSUP[p.id].paw_h_m > 0.15 && PAWSUP[p.id].paw_h_m < 0.6, p.id + ' paws on a leg, shin to thigh');
   }
+  assert.equal(Object.keys(PAWSUP).length, 7);
   const lab = readFileSync(new URL('../labs/pets/main.js', import.meta.url), 'utf8');
-  for (const c of ['Bound', ...PAWS, 'WalkLong', 'TrotLong']) assert.ok(lab.includes("'" + c + "'"), c + ' on the Lab\'s clip buttons');
-  assert.ok(readFileSync(new URL('../labs/pets/index.html', import.meta.url), 'utf8').includes('main.js?v=3'));
+  for (const c of ['Bound', ...PAWS, 'WalkShort', 'TrotShort']) assert.ok(lab.includes("'" + c + "'"), c + ' on the Lab\'s clip buttons');
+  assert.ok(readFileSync(new URL('../labs/pets/index.html', import.meta.url), 'utf8').includes('main.js?v=4'));
 });
 
 test('the bound is a real animal\'s pace for its size: quicker than its trot or a cat\'s old dash, a big dog quicker than a small', () => {
@@ -54,9 +58,10 @@ test('the bound is a real animal\'s pace for its size: quicker than its trot or 
   for (const p of PETS) {
     const M = MODELS[p.id], s = sizeOf(p.id, M), b = v(p.id);
     assert.ok(b > 1.2 && b < 3.2, p.id + ' bounds at ' + b.toFixed(2) + ' m/s');
+    // (the gaits go up in turn: the walk, the trot, (a cat's dash,) the bound: PETS 3)
     if (p.kind === 'dog') assert.ok(b > briskOf(p.shoulder, M.clips, s) * 1.2, p.id + ': bound over its brisk trot');
-    else assert.ok(b > dashOf(M.clips, s), p.id + ': bound over its old dash at a run');
-    assert.ok(b > paceOf(p.kind, M.clips, s) * 3, p.id);
+    else assert.ok(b > dashOf(M.clips, s) * 1.3 && dashOf(M.clips, s) > briskOf(p.shoulder, M.clips, s), p.id + ': bound over its dash, the dash over its trot');
+    assert.ok(briskOf(p.shoulder, M.clips, s) > paceOf(p.kind, M.clips, s) * 1.5, p.id + ': trot over walk');
   }
   assert.ok(v('GermanShepherd') > v('Chihuahua') * 1.4);
 });
@@ -84,9 +89,9 @@ test('a bound keeps to a clear straight stretch: it starts with room ahead, and 
   assert.equal(straightAhead({ x: 3, z: 4 }, way, 4), 0);
 });
 
-test('the game plays the Bound in place of the trot while a pet bounds (the Dino Lab\'s driver left as it is); Paws up not yet played', () => {
+test('the game plays the Bound in place of the trot while a pet bounds (the Dino Lab\'s driver left as it is); Paws up on the Pet button', () => {
   const src = readFileSync(new URL('../src/pets/pets.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("if (e.clip === 'Run')") && src.includes("clip: 'Bound'") && src.includes('pose(B, boundMix('));
+  assert.ok(src.includes("if (e.clip === 'Run')") && src.includes("clip: 'Bound'") && src.includes('boundMix(P, o,'));
   assert.ok(src.includes('boundsNow(') && src.includes('straightAhead(') && src.includes('wantsBound('));
-  assert.ok(!src.includes('PawsUp'), 'Paws up waits for the Pet button (the next round)');
+  assert.ok(src.includes("clip: 'PawsUp'") && src.includes("clip: 'PawsUpHold'") && src.includes("clip: 'PawsDown'"), 'Paws up played by the Pet button (PETS 3)');
 });
