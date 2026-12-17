@@ -19,6 +19,10 @@
 //     (labs/pets/clips/, WalkShort and TrotShort), to see beside them. "Pet it": the game's petting tried with a crew
 //     member standing still (src/pets/petlife.js PETTING): a small dog's paws up on the leg; a bigger dog leaning on the
 //     legs and rubbing; a cat rubbing along the leg once and walking off.
+//   PETS 5: "Pet it" now has the crew member reach down as in the game (src/pets/petreach.js: the hand on a big dog's
+//     back, a bow to a small dog up on the leg, a crouch to a cat; "Reach down" off to see it without); and a Sounds
+//     group: the pets' sounds as the game plays them (src/pets/petsounds.js: the meows, the purr, the barks, the paws, and
+//     the three panting takes made again, the game playing take A)
 //   ?pet=<id> one pet; ?mode=lineup&who=all|cat|dog; ?clip=<name>; ?route=circle|eight|oval; ?held=0; ?beside=1; ?pet_it=1
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -36,6 +40,10 @@ import { coatLook } from '../../src/pets/coatlook.js';
 import { loadCrew, makeCrew } from '../../kit/crew.js';
 import { lookRecipe, CLIPS as CREW_CLIPS } from '../../src/life.js';
 import { SHORT } from './clips/short.js?v=1';
+import { addMoves } from '../../src/moves.js';
+import { makeReach } from '../../src/pets/petreach.js';
+import { sound } from '../../src/sound.js';
+import { PET_CLIPS, PET_PATCHES, PET_LEVEL } from '../../src/pets/petsounds.js';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -228,8 +236,23 @@ builders.clips = (body) => {
   list.append(row(besideC));
   // (PETS 3: the game's petting, the crew member standing still)
   const petG = group('Pet it', true, 'What the game\'s "Pet" button does with this pet, the crew member standing still: a small dog puts its paws up on the leg, a bigger dog leans on the legs and rubs, a cat rubs along the leg once and walks off.');
-  const petC = chip('Pet', 'Pet it as in the game, once.', () => petIt()); petG.append(row(petC), el('div', 'cw-note', 'In the game: stand next to a pet and press Pet. Walk away and it lets go. A cat lets you once, then not again for a while.'));
-  body.append(petG);
+  const petC = chip('Pet', 'Pet it as in the game, once.', () => petIt());
+  const reachC = chip('Reach down', 'The crew member bends down so the hand rests on the pet, as in the game: on a big dog\'s back, on a small dog\'s head, along a cat\'s back. Off: they stand still, as before.', () => { reachView.on = !reachView.on; reachC.classList.toggle('on', reachView.on); if (!reachView.on && petReach.on) petReach.stop(false); });
+  reachC.classList.toggle('on', reachView.on);
+  petG.append(row(petC, reachC), el('div', 'cw-note', 'In the game: stand next to a pet and press Pet. Walk away and it lets go. A cat lets you once, then not again for a while.'));
+  // (PETS 5: the pets' sounds, as the game plays them: src/pets/petsounds.js; the panting, made again, three takes)
+  const sndG = group('Sounds', false, 'The pets\' sounds as the game plays them, at the game\'s levels: the two meows, the purr, the small and the big dog\'s bark, the paws, and the panting made again in the Sound Lab (three takes; the game plays A).');
+  const sv = (n) => PET_LEVEL[n] * 1.0;
+  for (const [n, f] of [['meow_B', 'meow'], ['meow_C', 'meow'], ['bark_small_A', 'barkSmall'], ['bark_big_E', 'barkBig']]) sound.load('pet:' + n, new URL('../../assets/sound/pets/' + n + '.mp3', import.meta.url).href);
+  const held = {};
+  const once = (name, f) => chip(name, 'Play it once.', () => sound.play('pet:' + f, { volume: sv(f.startsWith('meow') ? 'meow' : f === 'bark_small_A' ? 'barkSmall' : 'barkBig'), group: 'effects' }));
+  const drone = (name, patch, lvl, tip) => { const c = chip(name, tip, () => { if (held[name]) { held[name].stop(0.5); held[name] = null; c.classList.remove('on'); return; } held[name] = sound.patch(patch, { volume: lvl, fade: 0.3, most: 20 }); if (held[name]) c.classList.add('on'); }); return c; };
+  const pawsC = (name, patch, lvl) => chip(name, 'Eight paw steps at a trot.', () => { for (let i = 0; i < 8; i++) setTimeout(() => sound.patch(patch, { volume: lvl * (0.8 + Math.random() * 0.25), values: { tone: (Math.random() * 2 - 1) * 0.5 } }), i * 190 + Math.random() * 30); });
+  sndG.append(row(once('Meow B', 'meow_B'), once('Meow C', 'meow_C')), row(drone('Purr', PET_PATCHES.purr, PET_LEVEL.purr, 'The purr, over and over: press again to stop.')),
+    row(once('Bark (small dog)', 'bark_small_A'), once('Bark (big dog)', 'bark_big_E')), row(pawsC('Paws (small)', PET_PATCHES.pawSmall, PET_LEVEL.pawSmall), pawsC('Paws (big)', PET_PATCHES.pawBig, PET_LEVEL.pawBig)),
+    row(...PET_PATCHES.pantTakes.map((p, i) => drone('Panting ' + 'ABC'[i], p, PET_LEVEL.pant * 3, 'Panting take ' + 'ABC'[i] + ' (made again: breath noise only, no buzz), over and over: press again to stop. Louder here than in the game.'))),
+    el('div', 'cw-note', 'In the game each comes from the pet, softer with distance: a cat near you meows now and then and purrs while petted; a dog barks once, rarely; paws as the feet land; panting for a few seconds after a run.'));
+  body.append(petG, sndG);
   refreshers.clips = () => { markClip(); sync(); syncB(); petG.hidden = view.mode !== 'one'; };
 };
 const has = (n) => view.mode === 'lineup' || !!clipOf(view.id, n);
@@ -292,6 +315,7 @@ function petIt() {
   const how = petHow(PET[A.id].kind, !!A.M.clips.get('PawsUp'));
   petTry.on = true; petTry.how = how; petTry.t = 0; petTry.off = 0;
   A.pivot.position.set(0, 0, 0); A.pivot.rotation.y = Math.PI / 2;
+  reachFor.pet = null;
   if (how === 'paws') { petTry.phase = 'paws'; pickClip('PawsUp'); return; }
   // (the crew member beside it, facing the way it faces, at its left: its left flank to their legs (a cat by one leg, a
   // dog against both), as the game puts it)
@@ -313,6 +337,21 @@ function petStep(A, k) {
     A.cur.timeScale = v / (w[1] * A.s); petTry.off += v * k; A.pivot.position.x = petTry.off;
     if (petTry.off >= PETTING.catOff) { petTry.phase = 'done'; A.play('Idle', { loop: true, fade: 0.3 }); }
   }
+}
+// ---- REACHING DOWN (PETS 5): the game's own (src/pets/petreach.js), the crew member's moves (src/moves.js) ----
+const petReach = makeReach(), reachView = { on: true };
+function reachFor(k) {
+  const P = shown.person, A = shown.pet; if (!P || !A || view.mode !== 'one') return;
+  if (!P.moves) P.moves = addMoves(P);
+  // (where they stand, as the game's player is put each frame before their moves are laid on: the crouch moves the
+  // whole person, so it starts from here every frame)
+  if (!petReach.on || !reachFor.base || reachFor.base.c !== P) reachFor.base = { c: P, pos: P.root.position.clone(), q: P.root.quaternion.clone(), h: P.root.rotation.y };
+  const B0 = reachFor.base; if (petReach.on) { P.root.position.copy(B0.pos); P.root.quaternion.copy(B0.q); }
+  const me = { c: P, moves: P.moves, pos: B0.pos, heading: B0.h, speed: 0 };
+  const want = reachView.on && petTry.on && (petTry.how === 'paws' ? paws.seg === 1 || paws.seg === 0 && paws.t > A.M.clips.get('PawsUp').duration * 0.6 : petTry.phase === 'rub');
+  if (want && !petReach.on) { reachFor.pet = { id: A.id + ':lab', body: { o: A.o, root: A.pivot }, M: { wide: MODELS[A.id].wide }, s: A.s, pos: A.pivot.position, kind: PET[A.id].kind, tall: A.withers, shown: true }; petReach.start(me, reachFor.pet, petTry.how); }
+  else if (!want && petReach.on) petReach.stop(false);
+  if (petReach.on) { petReach.update(k, me, reachFor.pet, want); P.update(k); if (!petReach.on) { P.root.position.copy(B0.pos); P.root.quaternion.copy(B0.q); P.update(0); } }
 }
 function petStop() { if (!petTry.on) return; petTry.on = false; const A = shown.pet; if (A) { A.pivot.position.set(0, 0, 0); A.pivot.rotation.y = Math.PI / 2; } }
 // ---- THE OLD STEPS BESIDE: the long-stepped walk or trot with the old short one beside it ----
@@ -518,7 +557,7 @@ const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, clock.getDelta()), k = view.paused ? 0 : dt * view.speed;
-  if (shown.pet && view.mode === 'one') { pawsStep(shown.pet, k); petStep(shown.pet, k); shown.pet.mixer.update(k); if (view.route !== 'none' && k > 0) walkRound(shown.pet, k); besideStep(k); }
+  if (shown.pet && view.mode === 'one') { pawsStep(shown.pet, k); petStep(shown.pet, k); shown.pet.mixer.update(k); reachFor(k); if (view.route !== 'none' && k > 0) walkRound(shown.pet, k); besideStep(k); }
   if (view.mode === 'lineup') for (const it of lineup.items) if (it.A) it.A.mixer.update(k);
   C.update(dt); placeCamera(); applyShift(dt); renderer.render(scene, camera); placeLabels();
   const t = performance.now(); if (t - lastShift > 200) { lastShift = t; measureShift(); }
@@ -530,7 +569,16 @@ function besideStep(k) {
   if (view.route !== 'none' && k > 0) { const A = shown.pet; walkRound(B, k, TRIALS[view.clip], besideW, A.wide + 0.35); }
 }
 // (for the rigs: the page's state, the clock stepped by hand, the camera put somewhere)
-window.PL = { view, shown, lineup, paws, setMode, showOne, pickClip, frameLineup, frameOne, setRoute, placeBeside, look: (from, at) => C.lookFrom(from, at), petIt, petTry, step(dt) { if (shown.pet) { pawsStep(shown.pet, dt); petStep(shown.pet, dt); shown.pet.mixer.update(dt); if (view.route !== 'none') walkRound(shown.pet, dt); besideStep(dt); } for (const it of lineup.items) if (it.A) it.A.mixer.update(dt); },
+// (for the rigs, PETS 5: another crew member in place of the one shown: a crew kit recipe ({ suit, head, hair }))
+async function setPerson(recipe) {
+  const old = shown.person; const c = await makeCrew(lib, recipe); c.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  c.play(c.person.actions[CREW_CLIPS.stand] ? CREW_CLIPS.stand : 'Idle', { fade: 0 }); c.update(0);
+  c.root.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(c.root); c.tall = bx.max.y - bx.min.y;
+  if (petReach.on) petReach.stop(true);
+  if (old) { old.root.removeFromParent(); }
+  shown.person = c; scene.add(c.root); placePerson(); return true;
+}
+window.PL = { view, shown, lineup, paws, setMode, setPerson, showOne, pickClip, frameLineup, frameOne, setRoute, placeBeside, look: (from, at) => C.lookFrom(from, at), petIt, petTry, reach: petReach, reachView, step(dt) { if (shown.pet) { pawsStep(shown.pet, dt); petStep(shown.pet, dt); shown.pet.mixer.update(dt); reachFor(dt); if (view.route !== 'none') walkRound(shown.pet, dt); besideStep(dt); } for (const it of lineup.items) if (it.A) it.A.mixer.update(dt); },
   loaded: () => (view.mode === 'one' ? !!shown.pet : lineup.items.length > 0 && lineup.items.every((i) => i.A) && lineup.people.length > 0) };
 hoverTips();
 setMode(view.mode);
