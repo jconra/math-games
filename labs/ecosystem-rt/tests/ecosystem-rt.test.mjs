@@ -438,10 +438,12 @@ test('round five: one not taken dies of old age when its time runs out, not befo
   run(sim, DAY_SECS * 1.4); assert.ok(!a.alive, 'gone once its time ran out'); assert.equal(a.cause, 0, 'of old age');
   assert.equal(sim.tally[a.k].veryOld[0], 1, 'counted as a very old one that died of old age');
 });
-test('round five: a hunter takes a very old plant eater in its failing days, and goes for it first', async () => {
+// (round seventeen: at the raptors' old speed as before, then at the new: a faster pack can catch a healthy runner too, so it goes for
+// the old one first less often, 26 of 40 against 38, still far more than the 10 of 40 of no choosing, and takes it as surely)
+for (const [raptorSpeed, seeds, firstLeast, takenLeast] of [[1, 4, 3, 3], [1.2, 20, 9, 18]]) test('round five: a hunter takes a very old plant eater in its failing days, and goes for it first (raptors\' speed ' + raptorSpeed + ')', async () => {
   const A = await import('../animals.js?v=18'); let taken = 0, firstOld = 0;
-  for (let seed = 1; seed <= 4; seed++) {
-    const sim = stage({ seed, costs: { oldShare: 0, oldFail: 3, oldLate: 0 } }), [x, y] = landSpot(sim, 6), herd = [];
+  for (let seed = 1; seed <= seeds; seed++) {
+    const sim = stage({ seed, costs: { oldShare: 0, oldFail: 3, oldLate: 0, raptorSpeed } }), [x, y] = landSpot(sim, 6), herd = [];
     for (let i = 0; i < 4; i++) { const b = put(sim, 'runner', x + (i % 2) * 8, y + Math.floor(i / 2) * 8, 1, { water: 1 }); b.energy = b.eMax; herd.push(b); }
     // (a day and a fifth before its time runs out: well into its failing days)
     const old = herd[3]; old.born = sim.tick - Math.round(old.endK * old.lifeSteps - TPD * 1.2); A.fitMass(sim, old);
@@ -450,7 +452,7 @@ test('round five: a hunter takes a very old plant eater in its failing days, and
     run(sim, 900, () => { if (!first) { const h = R.find((r) => (r.state === STALK || r.state === CHASE) && herd.includes(r.target)); if (h) first = h.target; } return !old.alive; });
     if (first === old) firstOld++; if (!old.alive && old.cause === 3) taken++;
   }
-  assert.ok(firstOld >= 3, 'the pack went for it first in ' + firstOld + ' of 4'); assert.ok(taken >= 3, 'taken by the pack in ' + taken + ' of 4');
+  assert.ok(firstOld >= firstLeast, 'the pack went for it first in ' + firstOld + ' of ' + seeds); assert.ok(taken >= takenLeast, 'taken by the pack in ' + taken + ' of ' + seeds);
 });
 test('round five: the run log counts how the very old died', () => {
   const sim = stage({ species: { ...nobody, raptor: { on: true, n: 4 }, runner: { on: true, n: 8 } } }); run(sim, DAY_SECS * 4 + 5);
@@ -575,7 +577,7 @@ test('round nine: each hunter its own share of food at rest: "Tyrants burn less"
 
 // ---------------------------------------------------------------- round ten: old age as a share of life, hiding, the easier meal ----
 // (round twelve: the round-ten scenes test round ten's numbers, so the round-twelve buffs of the small kinds are off in them)
-const R12SMALL0 = { smallBreed: 0, smallHide: 0, smallWary: 0, shunRaptors: 0, scavSpeed: 1 };   // (round seventeen: the little scavenger at its old speed, so rounds ten and twelve are tested as they were)
+const R12SMALL0 = { smallBreed: 0, smallHide: 0, smallWary: 0, shunRaptors: 0, scavSpeed: 1, raptorSpeed: 1 };   // (round seventeen: the little scavenger and the raptors at their old speeds, so rounds ten and twelve are tested as they were)
 const HIDE = { smallFind: 0.5, brushHide: 0.7, grassHide: 0.6, lieLow: 0.6, toCover: 1, ...R12SMALL0 };
 // (all of round ten's hiding and meal numbers at 0: as round nine)
 const R10OFF = { smallFind: 0, brushHide: 0, grassHide: 0, lieLow: 0, toCover: 0, bodyFirst: 0, mealOK: 0, hardLast: 0, backOff: 0, ...R12SMALL0 };
