@@ -3484,50 +3484,50 @@ function ponderosaFine() {
     return [lum, clamp01(g), clamp01(h)];
   };
 }
-// THE COTTONWOOD'S (Populus deltoides, FLORA BARK 3; set against reference/flora/bark/cottonwood): an old trunk's deep,
-// thick, corky ridges of very different widths, flat-topped, that part and join again round furrows in a net of uneven
-// diamonds at scattered heights (the furrows here are the cells and the ridges the net between them: the oak's the other
-// way round). Each furrow its own width, some only a slit, some gone (two ridges run together into one broad one); the
-// ridge tops broken across every hand or so at their own heights, one side of a break standing higher, and crumbly; the
-// furrows' floors deep; pale ash grey on the tops and browner down the furrows (the shader's warm furrows, BARK_FINE.warm),
-// the grey shifting patch to patch. Round 1 read as long even ropes combed upward, the joins in level rows: the cells
-// were four to a strip's height, in rows, every furrow one width; at twelve they read as short holes in a grey mass;
-// at seven (blind critic) separate slots in a lattice; five, the furrows long again but each its own width and height. The strip is about 0.44 m round and 3.5 m tall on the lower trunk.
+// THE COTTONWOOD'S (Populus deltoides, FLORA BARK 3; set against reference/flora/bark/cottonwood): an old trunk's thick
+// rounded corky ridges, like ropes, that lean, split and merge, between furrows that are the continuous part: they run up
+// the trunk and join one another round long diamonds of uneven size (so here the ridges are the cells and the furrows the
+// net between them). A ridge's sides slope down into the furrow in a V, grey on top, warm brown down the slope (the
+// shader's warm furrows, BARK_FINE.warm, by height), dark only at the very bottom; no cut edges. Some stretches of furrow
+// are shallow, so two ridges run together there. The ridge tops are cracked across at uneven places and flake in long
+// corky splinters along the grain; the grey shifts patch to patch, warmer in places.
+// (Earlier tries this round, set aside: furrows as closed lenses inside a net of ridges read as black slots punched through
+// a sheet of pebbled leather, the ridges one flat level.)
 function cottonwoodFine() {
-  const ROWS = 5, Ln = loopCells(501, 5, ROWS, 8 * 5 / ROWS, 1.0), Sp = loopCells(503, 11, 14, 8 * 11 / 14, 0.8);
-  const drift = loopNoise(505, 3, 8), grain = loopNoise(507, 9, 36), chip = loopNoise(509, 31, 120), wid = loopNoise(511, 7, 22), cork = loopNoise(513, 40, 300), corkB = loopNoise(515, 30, 200), tone = loopNoise(517, 3, 10), tone2 = loopNoise(533, 9, 40), brk = loopNoise(519, 24, 12), brkOn = loopNoise(521, 12, 26), splitOn = loopNoise(523, 6, 18), streak = loopNoise(525, 45, 30), lump = loopNoise(527, 22, 110), stag = loopNoise(531, 5, 3), stepH = loopNoise(535, 17, 300);
+  const ROWS = 5, Rg = loopCells(501, 7, ROWS, 8 * 7 / ROWS, 1.0), Sp = loopCells(503, 9, 11, 8 * 9 / 11, 0.9);
+  const lean = loopNoise(505, 2, 3), grain = loopNoise(507, 9, 30), wid = loopNoise(511, 6, 18), shal = loopNoise(513, 7, 16), tone = loopNoise(517, 3, 8), tone2 = loopNoise(519, 7, 20), warmP = loopNoise(521, 4, 12);
+  const spl = loopNoise(523, 64, 36), spl2 = loopNoise(525, 120, 70), chip = loopNoise(527, 40, 160), brkOn = loopNoise(529, 10, 22), stag = loopNoise(531, 7, 3), brkJ = loopNoise(533, 24, 12);
   return (u, v) => {
-    const dr = drift(u * 3, v * 8) - 0.5, gr = grain(u * 9, v * 36) - 0.5, ch = chip(u * 31, v * 120) - 0.5, lp = lump(u * 22, v * 110) - 0.5;
-    const x = u + 0.04 * dr + 0.01 * gr + 0.005 * ch,          // (warped gently: harder, the warp folded over itself and drew contour lines)
-       y = v + 0.006 * gr;
-    // (each column of cells slid up or down its own way, so the joins sit at scattered heights; only the cells: the noises
-    // read through that slide were sheared into streaks)
-    const c = Ln(x, y + 0.9 / ROWS * (stag(x * 5, v * 3) - 0.5)), w = wid(x * 7, y * 22) - 0.5;
-    // the furrow: a cell's middle, a lens tapering at both ends where the ridges either side of it join; each its own
-    // width (by the cell's own number), a few no more than a slit, a few closed (their ridges run together)
-    const th = 0.5 + 0.36 * c.id + 0.1 * w + 0.05 * ch, shut = smooth(0.88, 0.94, c.id);
-    const fur = smooth(th, th + 0.1, c.edge) * (1 - shut), deep = smooth(th + 0.04, th + 0.3, c.edge) * (1 - shut);
-    // a shallower split down a wide ridge, in places
-    const sp = Sp(x + 0.004 * ch, y), split = (1 - smooth(0.04, 0.16, sp.edge + 0.08 * ch)) * smooth(0.05, 0.25, splitOn(x * 6, y * 18) - 0.5) * (1 - fur);
-    // the ridge tops broken across at their own heights, each piece between two breaks a little higher or lower than the next
-    const per = 1 / Math.round(1 / (0.026 + 0.034 * c.id)), yy =          // (a whole number of pieces up the strip, so it still repeats without a seam)
-       (y + c.id * 0.31 + 0.006 * (brk(x * 24, y * 12) - 0.5)) / per, seg = Math.floor(yy), fy = yy - seg, dy = Math.min(fy, 1 - fy) * per * 3.5;
-    const on = smooth(-0.02, 0.16, brkOn(x * 12, seg * 0.29 + y * 2) - 0.5), across = (1 - smooth(0.003, 0.014, dy + 0.004 * ch)) * on * (1 - fur);
-    const step = (stepH(x * 17, seg * per * 300) - 0.5) * on;
-    // (the crumble's noises a few texels across at the finest: finer, warped, they drew moire lines like contours)
-    const ck = 0.5 * (cork(x * 40, y * 300) - 0.5) + 0.3 * (corkB(x * 30, y * 200) - 0.5) + 0.3 * lp, st = streak(x * 45, y * 30) - 0.5;
-    const top = 1 - smooth(th - 0.12, th + 0.02, c.edge);          // (the flat top of a ridge, its shoulders rounding down into the furrow)
-    const R = 1 - fur;
-    let h = 0.03 + 0.5 * R * (0.72 + 0.28 * top) - 0.28 * deep + R * (0.34 * ck + 0.16 * step - 0.16 * split - 0.26 * across + 0.05 * st);          // (the cork's crumble strong enough that a broad ridge top is never a smooth slope: 8-bit heights showed it as contour lines)
-    const tn = tone(x * 3, y * 10) - 0.5, tn2 = tone2(x * 9, y * 40) - 0.5;          // (patch to patch: a broad shade and a smaller one)
-    let lum = 0.26 + 0.22 * R + 0.12 * top * R - 0.1 * deep + 0.1 * ck * (1 - R) + R * (0.18 * ck + 0.12 * step - 0.14 * split - 0.26 * across + 0.04 * st + 0.2 * tn + 0.12 * tn2) + 0.03 * ch;          // (round 2: the furrows' walls and floors show bark, not flat black; the ridge tops less evenly bumpy, fewer breaks across, each a step: many read as a ladder)
-    let g = 0.12 + 0.6 * R * (0.6 + 0.4 * top) + 0.4 * tn * R + 0.2 * tn2 * R + 0.14 * ck - 0.2 * split - 0.15 * across;
+    const ln = lean(u * 2, v * 3) - 0.5, gr = grain(u * 9, v * 30) - 0.5, ch = chip(u * 40, v * 160) - 0.5;
+    // (the ropes lean: the cells read through a gentle sideways drift that changes up the trunk; gentle, as a fold in the
+    // warp draws contour lines)
+    const x = u + 0.035 * ln + 0.01 * gr, y = v + 0.004 * gr;
+    const c = Rg(x, y + 0.8 / ROWS * (stag(x * 7, v * 3) - 0.5)), w = wid(x * 6, y * 18) - 0.5;          // (each column of ridges slid its own way: the joins at scattered heights)
+    // the furrow: a V down to the cell border; its width (the slope's reach) its own here and there; stretches of it
+    // shallow, where the ridges either side run together
+    const reach = 0.85 + 0.3 * w + 0.2 * (c.id - 0.5), sh = smooth(0.12, 0.32, shal(x * 7, y * 16) - 0.5);
+    const e = c.edge + 0.03 * ch, s = smooth(0, reach, e), slope = Math.pow(s, 1.1);          // (0 at the furrow's floor, 1 on the ridge: a straight-sided V, its dark floor wide enough to still read as a dark line at
+    // 4.5 m once the picture is filtered down)
+    const depth = 1 - 0.75 * sh;          // (a shallow stretch: the furrow only a dip)
+    // a shallower split down a broad ridge, now and then (a rope about to divide)
+    const sp = Sp(x, y), split = (1 - smooth(0.0, 0.3, sp.edge + 0.05 * ch)) * smooth(0.1, 0.3, wid(x * 6 + 3.1, y * 18) - 0.5) * s;
+    // the ridge tops cracked across at uneven places: a short dark break with one side a little higher
+    const per = 1 / Math.round(1 / (0.04 + 0.05 * c.id)), yy = (y + c.id * 0.37 + 0.003 * (brkJ(x * 24, y * 12) - 0.5)) / per, seg = Math.floor(yy), fy = yy - seg, dy = Math.min(fy, 1 - fy) * per;
+    const on = smooth(0.05, 0.2, brkOn(x * 10, seg * per * 22) - 0.5) * smooth(0.12, 0.4, s), across = (1 - smooth(0.002, 0.008, dy + 0.002 * ch)) * on;
+    const step = (c.id * 7.3 + seg * 0.618) % 1 - 0.5;
+    // long corky splinters along the grain on the ridge tops (narrow, tall noise: no round pebbles)
+    const sl = 0.6 * (spl(x * 64, y * 36) - 0.5) + 0.4 * (spl2(x * 120, y * 70) - 0.5), splinter = smooth(0.12, 0.3, sl), groove = 1 - smooth(-0.3, -0.12, sl);
+    const R = slope * depth + (1 - depth);          // (how high the bark stands here, 0 at a furrow's floor)
+    let h = 0.03 + 0.58 * R - 0.14 * split + s * (0.14 * splinter - 0.16 * groove + 0.08 * step * on - 0.3 * across) + 0.05 * ch;          // (round 2: the ridge tops rough with splinters and chips, not smooth)
+    const tn = tone(x * 3, y * 8) - 0.5, tn2 = tone2(x * 7, y * 20) - 0.5, wm = smooth(0.05, 0.3, warmP(x * 4, y * 12) - 0.5);
+    let lum = 0.05 + 0.55 * R + s * (0.12 * splinter - 0.16 * groove - 0.26 * across - 0.1 * split + 0.16 * tn + 0.08 * tn2) - 0.08 * wm * s + 0.03 * ch;
+    let g = 0.2 + 0.55 * R + 0.3 * tn * s + 0.15 * tn2 - 0.35 * wm - 0.1 * split - 0.1 * across;          // (warm brown patches: toward the bark's darker, warmer colour)
     return [lum, clamp01(g), clamp01(h)];
   };
 }
 const FINE_PAINTERS = { oak: oakFine, beech: beechFine, ponderosa: ponderosaFine, cottonwood: cottonwoodFine };
 // (each fine strip's light and colour mix moved to the shared strip's own averages, measured: FINE_CAL [light added, mix times, mix added])
-const FINE_CAL = { oak: [0.0079, 1.0, 0.159], beech: [0.0098, 0.9595], ponderosa: [0.1706, 1, 0.1302], cottonwood: [0.0848, 1, 0.1357] };
+const FINE_CAL = { oak: [0.0079, 1.0, 0.159], beech: [0.0098, 0.9595], ponderosa: [0.1706, 1, 0.1302], cottonwood: [0.2410, 1, 0.2781] };
 // (FLORA BARK 3: the bark is now laid as long as it is wide all the way up a stem (grow.js barkLay), so a fine strip is
 // painted once up its length; until then a trunk was drawn about twice as tall as wide and the strip painted twice over)
 const FINE_UP = 1;
