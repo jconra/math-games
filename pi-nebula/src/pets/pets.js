@@ -498,7 +498,10 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     // (coming to be petted, the point it lines up from is only a guide: passed wider, so a slow pet never circles it)
     // (and the point beside its spot it walks in wide to is reached, not cut across from)
     const passOf = (i) => A.why !== 'pet' ? Math.max(0.18, Math.min(0.45, P.half)) : A.way[i].pre ? 0.06 : i === A.way.length - 2 || (A.way[i + 1] && A.way[i + 1].pre) ? 0.4 : Math.max(0.18, Math.min(0.45, P.half));
-    while (goal && Math.hypot(goal.x - P.pos.x, goal.z - P.pos.z) < passOf(A.i) && A.i < A.way.length - 1) { A.i++; goal = A.way[A.i]; }
+    // (and only with the way on from here clear: cut sooner by a door's frame, it walked into the frame and stayed there)
+    const onClear = (g) => { const L1 = Math.hypot(g.x - P.pos.x, g.z - P.pos.z) || 1; for (let u = 0.1; u <= Math.min(0.6, L1); u += 0.1) if (!walls.free(P.pos.x + (g.x - P.pos.x) / L1 * u, P.pos.y, P.pos.z + (g.z - P.pos.z) / L1 * u, PET_R - 0.02)) return false; return true; };
+    let cut = true;
+    while (goal && A.i < A.way.length - 1) { const d = Math.hypot(goal.x - P.pos.x, goal.z - P.pos.z); if (d >= passOf(A.i)) break; if (d > 0.1 && A.why !== 'pet' && !onClear(A.way[A.i + 1])) { cut = false; break; } A.i++; goal = A.way[A.i]; }
     const pass = passOf(A.i);
     const dx = goal.x - P.pos.x, dz = goal.z - P.pos.z, dist = Math.hypot(dx, dz);
     if (A.i >= A.way.length - 1 && dist < (A.why === 'pet' ? 0.03 : 0.12)) { arrive(P); return; }   // (come to be petted: right to its spot, its paws to go on a leg)
@@ -543,6 +546,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     // (coming to be petted, close by the player: a big turn taken slowly, in small steps nearly on the spot, not round a
     // circle that would take it through their legs)
     if (A.why === 'pet' && round) v = Math.min(v, 0.1);
+    if (!cut) v = Math.min(v, Math.max(0.25, dist * 1.5));
     if (A.i >= A.way.length - 1) v = Math.min(v, Math.max(0.12, dist * 2.5));
     P.v = damp(P.v, v, 8, dt);
     let got = 0;
