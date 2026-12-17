@@ -25,8 +25,10 @@
 // outside its doorway; back: its nose kept off the car's back wall; later: left behind, how long after your own ride it
 // comes up in the next car (s); still: the button shown only while you are slower than this (m/s); far: further behind
 // than this (m) it takes the plain way; hurry: behind you as you walk, this much faster than you (its legs allowing:
-// pets.js HURRY); think: the longest (s) it stands working out a spot by you before it takes the plain way instead
-export const COME = { stay: 1.2, home: 2.2, lift: 6, box: [0.42, -0.3], back: -0.42, door: [0.25, 0.4], out: 1.4, later: 2.5, still: 0.5, far: 7, hurry: 1.15, think: 1.2, trot: 3 };
+// pets.js HURRY); think: the longest (s) it stands working out a spot by you before it takes the plain way instead;
+// inLift: how far round a lift's car (m) counts as in it or its doorway, for staying (never there: told to stay there, it
+// steps out first)
+export const COME = { stay: 1.2, home: 2.2, lift: 6, box: [0.42, -0.3], back: -0.42, door: [0.25, 0.4], out: 1.4, later: 2.5, still: 0.5, far: 7, hurry: 1.15, think: 1.2, trot: 3, inLift: 0.6 };
 // (rooms it never goes into: the airlock (vacuum past it) and the hull's skins; a ship's own rooms by their prefix)
 export const NO_GO = ['airlock', 'skin-n', 'skin-s'];
 export const MODES = ['home', 'come', 'stay'];

@@ -50,6 +50,8 @@ export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = (
   const roomOf = (x, y, z) => {
     const id = zoneId(x, y, z); if (!id) return null;
     if (!roomOk(id, mode)) return null;
+    // (staying: never into a lift's car or its doorway, once it is out of them)
+    if (mode === 'stay') { _p.x = x; _p.y = y; _p.z = z; if (stopIn(_p, COME.inLift)) { const P = petNow(); if (P && !stopIn(P.pos, COME.inLift)) return null; } }
     if (/hangar|dock/.test(id) && boarding && boarding.inside) { _p.x = x; _p.y = y; _p.z = z; if (boarding.inside(_p)) return null; }
     return id;
   };
@@ -285,7 +287,12 @@ export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = (
       else {
         mode = 'stay'; missed = null; inBox = null;
         P.H.pos.copy(P.pos); P.H.r = COME.stay;
-        if (P.act && P.act.do === 'walk') home.ctl.standOrRest(P, 'stand', 4 + Math.random() * 6);
+        // (told to stay in a lift's car or its doorway: it steps out first, to just outside the doorway, and stays there)
+        const id = stopIn(P.pos, COME.inLift);
+        if (id) {
+          const k = boxSpot(P, id); P.H.pos.copy(k.out);
+          home.ctl.mull(P, (function* () { const s = yield* home.ctl.findWay(P, k.out, 0, 0.7, { tries: 24, ways: 3 }); if (s) home.ctl.goTo(P, s, { do: 'stand', secs: 4 + Math.random() * 6 }, { why: 'stay' }); })(), 'stay');
+        } else if (P.act && P.act.do === 'walk') home.ctl.standOrRest(P, 'stand', 4 + Math.random() * 6);
       }
       return true;
     },
