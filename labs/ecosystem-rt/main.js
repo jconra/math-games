@@ -3,22 +3,22 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { formName } from './real.js?v=16';
-import { makeMenus } from './windows.js?v=16';
-import { makeView, drawBody, skin } from './draw.js?v=16';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=16';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=16';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=16';
-import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine } from './animals.js?v=16';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=16';
+import { formName } from './real.js?v=17';
+import { makeMenus } from './windows.js?v=17';
+import { makeView, drawBody, skin } from './draw.js?v=17';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=17';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=17';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=17';
+import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily } from './animals.js?v=17';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=17';
 // (round ten: running for cover and lying low are shown as such, not by the state they use (keeping with the herd, standing))
 const doingOf = (state, why) => why === WHY_TO_COVER ? 'running for cover' : why === WHY_LIE_LOW ? 'lying low' : DOING[state];
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=16';
-import { logCsv } from './runlog.js?v=16';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=16';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=16';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=16';
-import { nameOf, storyLines } from './story.js?v=16';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=17';
+import { logCsv } from './runlog.js?v=17';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=17';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=17';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=17';
+import { nameOf, storyLines } from './story.js?v=17';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -43,11 +43,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=16');
+  const { makeEngine } = await import('./engine.js?v=17');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=16', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=17', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -341,7 +341,14 @@ function sheetOf(sp) {
   return 'Grown, it weighs ' + num(b.adult) + ' kg and is about ' + num(lenOf(sp, b.adult)) + ' m long (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' kcal a day, and ' + num(b.walkDay) + ' more if it walks all day; running flat out it burns '
     + num(1 + b.sprintSec / (b.rest / DAY_SECS)) + ' times what it burns at rest. It walks at ' + b.walk.toFixed(2) + ' m a second (' + (b.walk * 3.6).toFixed(1) + ' km/h); top speed ' + Math.round(b.kmh) + ' km/h. It needs about ' + num(b.litres) + ' litres of water a day. It grows up in ' + b.growYears.toFixed(2) + ' years (' + span(b.growYears) + ') and lives about ' + b.lifeYears.toFixed(1) + ' (' + span(b.lifeYears) + '). It lays ' + b.clutch.n + ' eggs at a time. '
     + 'Full reserves last it ' + num(b.reserves / (b.rest + b.walkDay)) + ' days without food. It keeps ' + Math.round(b.attention * 100) + '% of its feeding time (the rest goes on watching, listening and sniffing). '
-    + 'Eats: ' + eats + (more ? '; with a wider diet also ' + more : '') + '. Weapon: ' + WEAPONS[sp.weapon].name + '.';
+    + 'Eats: ' + eats + (more ? '; with a wider diet also ' + more : '') + '. Weapon: ' + WEAPONS[sp.weapon].name + '.' + formsSheet(sp);
+}
+// (round sixteen: a kind of several species, with "Each species lives by its own weight and speed": each species' own grown numbers)
+function formsSheet(sp) {
+  const k = SPECIES.indexOf(sp); if (!sp.forms || sp.forms.length < 2 || !formShares(T, k, 0)) return '';
+  const g = genesOf(sp), meat = sp.meat ? meatShare(T, sp) : false;
+  return ' Its species, each by its own real weight and length: ' + sp.forms.map(([name], f) => { const s = formShares(T, k, f), kg = formAdult(sp, f, T), b = bodyOf(g, T, kg, meat);
+    return formName(name) + ' ' + num(kg) + ' kg, ' + num(formLen(sp, f, kg, T)) + ' m, top speed ' + Math.round(b.kmh * s[1]) + ' km/h, ' + num(b.rest) + ' kcal a day at rest'; }).join('; ') + '.';
 }
 function traitBars(g) {
   const box = el('div', 'tb');
@@ -447,6 +454,10 @@ function showCard() {
     meter('Tiredness', c.tired, 'It needs to rest about a third of each day, most of it when it sees worst.' + pull(3), true), meter('Breath', c.wind, 'What it has left for running.'), meter('Health', c.health, 'Blows, hunger, thirst and sickness take it down; rest and food bring it back.'),
     el('div', 'cw-note', 'Fear' + pull(0).replace(/[()]/g, '') + ' · urge to mate' + pull(4).replace(/[()]/g, '') + ' · ' + c.len.toFixed(1) + ' m long · walks ' + c.walkKmh.toFixed(1) + ' km/h, top speed now ' + Math.round(c.kmh) + ' km/h · burns ' + Math.round(c.restDay).toLocaleString('en-US') + ' kcal a day at rest · its step now ' + (c.step >= 1 ? Math.round(c.step) : c.step) + ' s' + (c.herd ? ' · ' + c.herd + ' of its kind near' : ' · alone')));
   cardEl.append(needs);
+  // (round sixteen, "Each species lives by its own weight and speed": this animal's own grown weight and top speed against its species' usual)
+  if (c.body && c.form) { const b = c.body, kg = (v) => (v >= 100 ? Math.round(v).toLocaleString('en-US') : v.toFixed(v < 10 ? 1 : 0)) + ' kg', d = Math.round((b.adult / b.usual - 1) * 100);
+    const o = el('div', 'cw-note', 'Its own body: grown, ' + kg(b.adult) + ' and up to ' + Math.round(b.kmh) + ' km/h; ' + (/^[AEIOU]/.test(formName(c.form)) ? 'an ' : 'a ') + formName(c.form) + ' is usually ' + kg(b.usual) + ' and ' + Math.round(b.usualKmh) + ' km/h' + (d ? ' (this one ' + Math.abs(d) + '% ' + (d > 0 ? 'heavier' : 'lighter') + ', from its genes)' : '') + '.');
+    o.title = 'Each species lives by its own real weight and length, and from them its food, strength and speed (Costs, "Species inside a kind"). Each animal is a little different from its species: its genes, from its parents.'; cardEl.append(o); }
   const h = c.hurt, ills = [];
   if (h.bleed) ills.push('a bleeding wound'); if (h.leg > 0) ills.push('a broken leg (about ' + span(h.leg) + ' to mend): it limps'); if (h.jaw > 0) ills.push('a broken jaw (about ' + span(h.jaw) + '): it can hardly eat');
   if (h.ribs > 0) ills.push('broken ribs (about ' + span(h.ribs) + '): short of breath'); if (h.wound > 0) ills.push('an infected wound (' + (h.wound > 0.6 ? 'bad' : h.wound > 0.3 ? 'worsening' : 'mild') + ')');
@@ -527,7 +538,10 @@ function showStories() {
   const own = !T || T.ownSpecies > 0, room = own && (!T || T.speciesRoom > 0), four = own && T && T.allSpecies > 0, fc = formCounts(st.buf, st.n), inside = group('Species inside the kinds', true, 'Five kinds are each a mix of real species. ' + (own ? 'With "Species keep to their own" on (Costs), each species has its own herds, packs and grounds and mates only with its own kind of animal; a species with none left is gone for good. '
     + (room ? 'With "A room for each species" on, each species has room for young until it reaches its kind\'s usual number, however many of the kind\'s other species there are, so a kind of two species can grow to about twice its number. ' : 'With "A room for each species" off, the whole kind shares one room. ')
     + (four ? 'With "All four species start" on, the duck-bills and the mid hunters start with a pair of every species.' : 'On the island the duck-bills and the mid hunters start with enough animals for two of their four species' + (room ? ': which two turns from run to run (the run\'s number), so over many runs all four start.' : ': the two most common.')) : 'With "Species keep to their own" off (Costs), a kind\'s species are only looks: they live and mate as one.'));
-  for (const k in fc) { const d = el('div', 'cw-note'), sp = SPECIES[+k], u = room && T ? ' (each species\' usual number: ' + +((S && S.species[sp.id] && S.species[sp.id].n > 0 ? Math.round(S.species[sp.id].n) : familyOf(adultMass(genesOf(sp), T), T)) * (T.speciesShare > 0 ? T.speciesShare : 1)).toFixed(1) + ')' : ''; d.textContent = formLine(+k, fc[k], formName) + u + '.'; inside.append(d); }
+  // (round sixteen: with "Each species lives by its own weight and speed", each species' own usual number, by the family rule on its own weight)
+  for (const k in fc) { const d = el('div', 'cw-note'), sp = SPECIES[+k], base = room && T ? (S && S.species[sp.id] && S.species[sp.id].n > 0 ? Math.round(S.species[sp.id].n) : familyOf(adultMass(genesOf(sp), T), T)) * (T.speciesShare > 0 ? T.speciesShare : 1) : 0, own16 = room && T && formShares(T, +k, 0);
+    const u = !room || !T ? '' : own16 ? ' (each species\' usual number, by its own weight: ' + sp.forms.map((f, i) => formName(f[0]) + ' ' + +(base * formFamily(T, +k, i)).toFixed(1)).join(', ') + ')' : ' (each species\' usual number: ' + +base.toFixed(1) + ')';
+    d.textContent = formLine(+k, fc[k], formName) + u + '.'; inside.append(d); }
   storiesEl.append(inside);
   const big = group('The big hunters (' + (st.big || []).length + ')', true, 'Every tyrant on the map, grown or growing: its name, sex, age and what it is doing. Press one to follow it.');
   if (!(st.big || []).length) big.append(el('div', 'cw-note', 'None alive.'));
