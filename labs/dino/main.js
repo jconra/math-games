@@ -32,13 +32,13 @@ import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { makeGround, groundAt, seabedAt } from './terrain.js?v=2';
+import { makeGround, groundAt, seabedAt } from './terrain.js?v=3';
 import { makePlants } from './plants.js?v=40';
 import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=14';
 import { makeCrowd, STILL } from './driver.js?v=4';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
-import { makeSeaLook } from './sea.js?v=1';
+import { makeSeaLook } from './sea.js?v=2';
 import { showCard, groupWord } from './card.js?v=11';
 
 const Q = new URLSearchParams(location.search);
@@ -79,7 +79,7 @@ const sky = makeCloudSky({ radius: 30000 }); scene.add(sky.mesh); sky.uniforms.c
 say('Reading the island…');
 const L = await loadLand('dino-island-seed7');
 const ground = groundAt(L);
-const land = makeGround(L, scene, { tier, shadows: renderer.shadowMap.enabled });
+const land = makeGround(L, scene, { tier, shadows: renderer.shadowMap.enabled, renderer, textured: Q.get('ground') !== '0' });
 
 // ---- the run: the Real-time lab's engine in its own worker (?worker=0: on this page, for films a frame at a time) ----
 const over = { world: {} };
