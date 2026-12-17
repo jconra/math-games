@@ -3,22 +3,22 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { formName } from './real.js?v=17';
-import { makeMenus } from './windows.js?v=17';
-import { makeView, drawBody, skin } from './draw.js?v=17';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=17';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=17';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=17';
-import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily } from './animals.js?v=17';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=17';
+import { formName } from './real.js?v=18';
+import { makeMenus } from './windows.js?v=18';
+import { makeView, drawBody, skin } from './draw.js?v=18';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=18';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=18';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=18';
+import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily, runK } from './animals.js?v=18';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=18';
 // (round ten: running for cover and lying low are shown as such, not by the state they use (keeping with the herd, standing))
 const doingOf = (state, why) => why === WHY_TO_COVER ? 'running for cover' : why === WHY_LIE_LOW ? 'lying low' : DOING[state];
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=17';
-import { logCsv } from './runlog.js?v=17';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=17';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=17';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=17';
-import { nameOf, storyLines } from './story.js?v=17';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=18';
+import { logCsv } from './runlog.js?v=18';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=18';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=18';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=18';
+import { nameOf, storyLines } from './story.js?v=18';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -43,11 +43,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=17');
+  const { makeEngine } = await import('./engine.js?v=18');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=17', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=18', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -339,7 +339,7 @@ function sheetOf(sp) {
   const b = bodyOf(genesOf(sp), T, undefined, sp.meat ? meatShare(T, sp) : false), foods = { low: 'low plants', shrub: 'shrubs', high: 'high leaves', insects: 'insects', fish: 'fish', carrion: 'carcasses', meat: 'animals it kills', eggs: 'eggs' };
   const eats = Object.keys(sp.eats).sort((a, c) => sp.eats[c] - sp.eats[a]).map((f) => foods[f]).join(', '), more = Object.keys(sp.stretch).map((f) => foods[f]).join(', ');
   return 'Grown, it weighs ' + num(b.adult) + ' kg and is about ' + num(lenOf(sp, b.adult)) + ' m long (a hatchling ' + num(b.clutch.each) + ' kg). At rest it burns ' + num(b.rest) + ' kcal a day, and ' + num(b.walkDay) + ' more if it walks all day; running flat out it burns '
-    + num(1 + b.sprintSec / (b.rest / DAY_SECS)) + ' times what it burns at rest. It walks at ' + b.walk.toFixed(2) + ' m a second (' + (b.walk * 3.6).toFixed(1) + ' km/h); top speed ' + Math.round(b.kmh) + ' km/h. It needs about ' + num(b.litres) + ' litres of water a day. It grows up in ' + b.growYears.toFixed(2) + ' years (' + span(b.growYears) + ') and lives about ' + b.lifeYears.toFixed(1) + ' (' + span(b.lifeYears) + '). It lays ' + b.clutch.n + ' eggs at a time. '
+    + num(1 + b.sprintSec / (b.rest / DAY_SECS)) + ' times what it burns at rest. It walks at ' + b.walk.toFixed(2) + ' m a second (' + (b.walk * 3.6).toFixed(1) + ' km/h); top speed ' + Math.round(b.kmh * runK(T, sp)) + ' km/h. It needs about ' + num(b.litres) + ' litres of water a day. It grows up in ' + b.growYears.toFixed(2) + ' years (' + span(b.growYears) + ') and lives about ' + b.lifeYears.toFixed(1) + ' (' + span(b.lifeYears) + '). It lays ' + b.clutch.n + ' eggs at a time. '
     + 'Full reserves last it ' + num(b.reserves / (b.rest + b.walkDay)) + ' days without food. It keeps ' + Math.round(b.attention * 100) + '% of its feeding time (the rest goes on watching, listening and sniffing). '
     + 'Eats: ' + eats + (more ? '; with a wider diet also ' + more : '') + '. Weapon: ' + WEAPONS[sp.weapon].name + '.' + formsSheet(sp);
 }
@@ -348,7 +348,7 @@ function formsSheet(sp) {
   const k = SPECIES.indexOf(sp); if (!sp.forms || sp.forms.length < 2 || !formShares(T, k, 0)) return '';
   const g = genesOf(sp), meat = sp.meat ? meatShare(T, sp) : false;
   return ' Its species, each by its own real weight and length: ' + sp.forms.map(([name], f) => { const s = formShares(T, k, f), kg = formAdult(sp, f, T), b = bodyOf(g, T, kg, meat);
-    return formName(name) + ' ' + num(kg) + ' kg, ' + num(formLen(sp, f, kg, T)) + ' m, top speed ' + Math.round(b.kmh * s[1]) + ' km/h, ' + num(b.rest) + ' kcal a day at rest'; }).join('; ') + '.';
+    return formName(name) + ' ' + num(kg) + ' kg, ' + num(formLen(sp, f, kg, T)) + ' m, top speed ' + Math.round(b.kmh * s[1] * runK(T, sp)) + ' km/h, ' + num(b.rest) + ' kcal a day at rest'; }).join('; ') + '.';
 }
 function traitBars(g) {
   const box = el('div', 'tb');

@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=17';
-import { SPECIES, WEAPONS } from './species.js?v=17';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=17';
-import * as C from './costs.js?v=17';
-import { founder } from './genetics.js?v=17';
-import { capsuleOf, inObstacle } from './physics.js?v=17';
-import { hash2 } from './rng.js?v=17';
-import { lengthOf, kgShare, legShare } from './real.js?v=17';
+import { G, NG } from './traits.js?v=18';
+import { SPECIES, WEAPONS } from './species.js?v=18';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=18';
+import * as C from './costs.js?v=18';
+import { founder } from './genetics.js?v=18';
+import { capsuleOf, inObstacle } from './physics.js?v=18';
+import { hash2 } from './rng.js?v=18';
+import { lengthOf, kgShare, legShare } from './real.js?v=18';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -54,7 +54,7 @@ export class Animal {
     // a carcass it was driven off and keeps away from; the hunt its mother leads that it has joined)
     this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
     this.form = 0; this.food = null; this.fc = 0; this.herdN = 0; this.compN = 0; this.flies = false; this.soar = false; this.fishC = -1; this.fishShun = -1; this.fishShunT = 0; this.wx = 0; this.wy = 0; this.way = 0;
-    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.walkE = 0; this.fw = null; this.fwWith = null; this.fwT = -1e9; this.rX = 0; this.rY = 0; this.rT = -1e9; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
+    this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.runK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.walkE = 0; this.fw = null; this.fwWith = null; this.fwT = -1e9; this.rX = 0; this.rY = 0; this.rT = -1e9; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
     this.hitWalk = 0; this.hitDo = 0;
     // (round thirteen: how deep it can wade (a fisher, with "The fisher and the flyers fish the sea"), its wading spot in the shallow sea and
@@ -117,6 +117,8 @@ export function failOf(sim, a) {
 export const ownBody = (T) => T.speciesBody > 0 && T.ownSpecies > 0;
 const FORM_K = SPECIES.map((sp) => (sp.forms || [[sp.real, 1]]).map((f) => [kgShare(sp.real, f[0]), legShare(sp.real, f[0])]));
 export const formShares = (T, k, f) => (ownBody(T) && SPECIES[k].forms && SPECIES[k].forms.length > 1 ? FORM_K[k][(f | 0) < FORM_K[k].length ? f | 0 : 0] : null);
+// (round seventeen: the little scavenger runs at the speed a study worked out for Compsognathus, 64 km/h; every other kind 1)
+export const runK = (T, sp) => (sp.runT && T[sp.runT] > 0 ? T[sp.runT] : 1);
 // (a species' usual grown weight in this run, and its grown length at a weight: its kind's, or with its own numbers its own)
 export const formAdult = (sp, f, T) => { const s = formShares(T, SPECIES.indexOf(sp), f); return s ? kindAdult(sp, T) * s[0] : kindAdult(sp, T); };
 export const formLen = (sp, f, kg, T) => { const s = formShares(T, SPECIES.indexOf(sp), f); return s ? lengthOf(sp.forms[f | 0][0], kg, kindAdult(sp, T) * s[0]) : kindLen(sp, kg, T); };
@@ -180,6 +182,7 @@ export function fitMass(sim, a) {
   const frail = (1 - T.oldFrail * oldF) * fail;
   a.vtop = C.topSpeed(m, gw, T, a.fatS * (a.energy / a.eMax), a.grow) * old * fail; a.walk = C.walkOf(m, T, a.vtop);
   if (fs) { a.vtop *= fs[1]; a.walk = C.walkOf(m, T, a.vtop / fs[1]) * fs[1]; }   // (round sixteen: its species' legs)
+  a.runK = runK(T, sp); a.vtop *= a.runK;   // (round seventeen, "Little scavenger's top speed", "Raptors' top speed": flat out only; its walk and trot are as they were (speedFor))
   // (round six, "No death of old age": the game's maker's "they would never die of old age, but just get slower and weaker". Its
   // body holds at its weakest once its failing days are through, with a floor: it still walks at "Walking speed" (its top speed at
   // least that much above a walk), so it can still go to food and water)
@@ -309,7 +312,7 @@ export function populate(sim) {
     // A kind with no usual number starts with that share of its start)
     // (the real-time lab: the number set for it, else its family by the family rule, on any land)
     let n = set.n > 0 ? Math.round(set.n) : C.familyOf(C.adultMass(base, sim.T), sim.T);
-    // (round fifteen, "All four species start" (a trial, off by default): a kind of several species starts with a female and a male of each)
+    // (round fifteen, "All four species start", on since round seventeen: a kind of several species starts with a female and a male of each)
     if (sim.T.allSpecies > 0 && sim.T.ownSpecies > 0 && sp.forms && sp.forms.length > 1) n = Math.max(n, 2 * sp.forms.length);
     addHerds(sim, k, lin, base, n);
   }

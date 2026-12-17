@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=17';
-import { SPECIES, WEAPONS } from './species.js?v=17';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=17';
-import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=17';
-import { inherit, distance } from './genetics.js?v=17';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=17';
-import * as PH from './physics.js?v=17';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=17';
-import { groundOf, GROUND_R } from './breeding.js?v=17';
-import { tell, EV } from './story.js?v=17';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=17';
+import { G } from './traits.js?v=18';
+import { SPECIES, WEAPONS } from './species.js?v=18';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=18';
+import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=18';
+import { inherit, distance } from './genetics.js?v=18';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=18';
+import * as PH from './physics.js?v=18';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=18';
+import { groundOf, GROUND_R } from './breeding.js?v=18';
+import { tell, EV } from './story.js?v=18';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=18';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -37,6 +37,7 @@ const RING = (() => { const r = []; for (let dy = -14; dy <= 14; dy++) for (let 
 const STROLL = 0.7, WALK = 1, BRISK = 1.15, TROT = 1.3, FLAT = 2, EASY = 0.3;
 const B_INSECTS = 8, B_FISH = 16, B_CARRION = 32, B_MEAT = 64, B_EGGS = 128, B_GRID = 15;
 const B_PREY = B_MEAT | B_FISH;   // (round twelve, Give way: a meat eater or a fish eater; the fisher lives on fish and takes meat only by its diet range)
+const MID_K = SPECIES.findIndex((s) => s.id === 'midhunter');   // (round seventeen: "Raptors wary of mid hunters")
 const RAPTOR_K = SPECIES.findIndex((s) => s.id === 'raptor');   // (round twelve: "Small kinds avoid raptors")
 const QUAL = [1, 0.9, 0.8, 2, 2.5];                 // food in a kg of: low plants, shrubs, high leaves, insects, fish
 const ANIMAL_FOOD = 0.8;                            // the share of meat, fish, eggs and insects a gut turns into food
@@ -232,7 +233,7 @@ function stepLen(sim, a) {
 // (round eleven: a flyer going farther than SOAR_D (15 m) at less than a flat-out pace goes by air, at SOAR of the way from its walk to
 // its top speed, soaring: no harder a metre than walking, and never out of breath (a Pteranodon's wings carried it far for little))
 const SOAR_D = 15, SOAR = 0.5;
-function speedFor(sim, a, pace) { if (a.soar && pace < FLAT) return Math.max(a.walk * Math.min(1, pace), a.walk + (a.vtop - a.walk) * SOAR) * a.slow; if (pace > 1 + EASY && a.wind <= 0.02) pace = 1 + EASY; return (pace <= 1 ? a.walk * pace : a.walk + (a.vtop - a.walk) * (pace - 1)) * a.slow; }
+export function speedFor(sim, a, pace) { if (a.soar && pace < FLAT) return Math.max(a.walk * Math.min(1, pace), a.walk + (a.vtop - a.walk) * SOAR) * a.slow; if (pace > 1 + EASY && a.wind <= 0.02) pace = 1 + EASY; return (pace <= 1 ? a.walk * pace : a.walk + ((a.runK !== 1 && pace <= 1 + EASY ? a.vtop / a.runK : a.vtop) - a.walk) * (pace - 1)) * a.slow; }   // (round seventeen: a kind given a faster flat-out run trots as before: the first try made its every trip faster and hungrier)
 
 // ---- its needs rise, its body burns: everything the `dt` seconds since its last step did ----
 function live(sim, a, dt) {
@@ -451,6 +452,7 @@ function think(sim, a) {
   // its herd standing guard near it)
   const sizeOn = T.sizeUp > 0 && !hunter; nHn = 0; nSm = 0; nSh = 0; let standMate = null;
   const hideMe = T.toCover > 0 && coverOn && a.m < COVER_KG && a.ht < T.brushTall;   // (round ten: a small animal that runs for cover)
+  const waryR = T.raptorWary > 0 && a.k === RAPTOR_K ? 1 + T.raptorWary : 1;   // (round seventeen: how many times as far off a raptor notices a mid hunter and keeps from it)
   for (let o = 0; o < RING.length; o += 3) {
     if (looked > LOOK_MOST && RING[o + 2] > 1) break;
     if (RING[o + 2] > ringMax) break;
@@ -516,7 +518,8 @@ function think(sim, a) {
     // pack began 30 hunts a day that lasted 5 to 7 seconds each)
     // (round ten, "Small bodies are hard to find": a small body is smelt, heard and come upon from nearer (findK); and "Run for cover": the
     // hunter loses a quarry that lies low in cover beyond the distance it would find it from)
-    if (!(d < see * vis || (roused && b === a.rouser) || (hunting && b === prevT && T.preyChoice > 0 && !lowNow(T, b)) || (b.v > 0.19 && d < hear * (0.4 + 0.6 * b.v / b.vtop) * b.findK) || d < nose * 0.6 * b.findK || d < 6 + 12 * b.findK)) {
+    const nk = waryR > 1 && b.k === MID_K && b.grow > 0.5 ? waryR : 1, dn = d / nk;
+    if (!(dn < see * vis || (roused && b === a.rouser) || (hunting && b === prevT && T.preyChoice > 0 && !lowNow(T, b)) || (b.v > 0.19 && dn < hear * (0.4 + 0.6 * b.v / b.vtop) * b.findK) || dn < nose * 0.6 * b.findK || d < 6 + 12 * b.findK)) {
       if (hunting && b === prevT && lowNow(T, b)) sim.tally[a.k].lostHidden++;
       continue; }
     if (hmOn && (b.eats & B_MEAT) === 0 && d < peD) { peD = d; peB = b; }
@@ -537,12 +540,14 @@ function think(sim, a) {
       // (round twelve, "Small kinds are more cautious": they notice a hunter as a danger from farther off; "Small kinds avoid raptors": a raptor
       // farther still, and it remembers where it saw one (for two days), to feed and look for bodies away from there)
       if (smallA) { alert *= 1 + 0.5 * T.smallWary; if (T.shunRaptors > 0 && b.k === RAPTOR_K && b.grow > 0.5) { alert *= 1 + 0.5 * T.shunRaptors; if (d < alert && (tick - a.rT > TPD / 8 || d < Math.hypot(a.rX - x, a.rY - y))) { a.rX = b.x; a.rY = b.y; a.rT = tick; } } }
+      // (round seventeen, "Raptors wary of mid hunters": from farther off, and it remembers for a day where it saw the nearest, to leave bodies there be)
+      if (nk > 1) { alert *= nk; if (d < alert && (tick - a.rT > TPD / 8 || d < Math.hypot(a.rX - x, a.rY - y))) { a.rX = b.x; a.rY = b.y; a.rT = tick; } }
       if (d < alert) {
         if (!hunter && (b.eats & B_MEAT) !== 0 && sawH === null) sawH = b;
         // (DANGER WHATEVER IT IS DOING, with the switch on: one that is not hunting is kept clear of, not run from; it walks
         // round it at a distance, and only moves off if it finds itself inside that)
         if (always && !after && b.state !== STALK && b.state !== CHASE) {
-          const clear = TURN_AT * (2 + 3 * g[G.caution]) * (1 - 0.5 * K);
+          const clear = TURN_AT * (2 + 3 * g[G.caution]) * (1 - 0.5 * K) * nk;
           addDanger(b.x, b.y, clear * 1.5);
           if (d < clear + a.v * 8 && d < shunD) { shunD = d; a.shun = b; a.shunR = clear; }
           if (d < clear) { const u = 0.3 + 0.5 * (1 - d / clear); if (u > threatU) { threatU = u; threat = b; threatD = d; keepClear = true; keepR = clear; } }
@@ -734,6 +739,7 @@ function think(sim, a) {
       // it saw raptors in the last two days is worth less, the nearer the less)
       if (smallA) { if (T.smallWary > 0 && !coverBy(sim, a, c.x, c.y)) worth *= 1 - 0.5 * Math.min(1, T.smallWary);
         if (T.shunRaptors > 0 && tick - a.rT < 2 * TPD) worth *= Math.max(0.05, 1 - T.shunRaptors * Math.max(0, 1 - Math.hypot(c.x - a.rX, c.y - a.rY) / 300)); }
+      if (waryR > 1 && tick - a.rT < TPD) worth *= Math.max(0.05, 1 - T.raptorWary * Math.max(0, 1 - Math.hypot(c.x - a.rX, c.y - a.rY) / 250));
       if ((T.carcassRepay > 0 ? repays : c.meat * 60 > need) && worth > carcW) { carcW = worth; carc = c; carcD = d; carcFill = Math.min(1, left / need); }
     }
   }
@@ -787,7 +793,7 @@ function think(sim, a) {
   const dry = 1 - (a.water < 0 ? 0 : a.water); let uThirst = dry * dry * 1.3;
   // (it sets out for water in time: the farther off the water is, the sooner, so that it arrives before it is dry)
   // (seconds to get there at a trot, half a day to spare, against the seconds of water it has left)
-  if (cellsToWater > 2 && wd.near[a.cell] >= 0 && cellsToWater * CELL / (a.walk + 0.3 * (a.vtop - a.walk)) * 1.5 + DAY_SECS * 0.5 > a.water / (a.wSec * 1.3) && uThirst < 0.9) uThirst = 0.9;
+  if (cellsToWater > 2 && wd.near[a.cell] >= 0 && cellsToWater * CELL / (a.walk + 0.3 * (a.vtop / a.runK - a.walk)) * 1.5 + DAY_SECS * 0.5 > a.water / (a.wSec * 1.3) && uThirst < 0.9) uThirst = 0.9;
   const sightBest = a.seeD > a.seeN ? a.seeD : a.seeN, sightNow = a.seeD * light + a.seeN * (1 - light), sleepy = sightNow < 0.45 * sightBest;
   const hot = (sim.heat > 0 ? sim.heat : 0) * a.heat;
   let uRest = a.tired * a.tired * 0.9 + (sleepy ? (a.tired > 0.25 ? 0.3 : 0.1) : 0) + (hot > 0.45 ? hot - 0.45 : 0), whyRest = hot > 0.45 && hot - 0.45 > a.tired * 0.5 ? 5 : sleepy && a.tired < 0.75 ? 4 : 3;

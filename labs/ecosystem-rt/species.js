@@ -24,9 +24,9 @@
 //   only the giant turtle has one, a plant and jellyfish eater kept as many as a mid-size plant eater, not as few as a hunter
 //   front, frontArc: (the real-time lab, his armour rule) the share of a blow on its guarded front arc that it stops, and
 //   how wide that arc is in degrees: the three-horn's frill and horns (the dome-head's dome is in the cost table)
-import { NT, NG, G } from './traits.js?v=17';
-import { sizeFor, tableWith } from './costs.js?v=17';
-import { weightOf } from './real.js?v=17';
+import { NT, NG, G } from './traits.js?v=18';
+import { sizeFor, tableWith } from './costs.js?v=18';
+import { weightOf } from './real.js?v=18';
 
 // what each weapon does when it lands (shares of the hits that leave each injury), and whether it can be lost for good
 // (horns, spikes and claws never regrow; teeth do: dinosaurs replaced their teeth all their lives)
@@ -67,7 +67,7 @@ export const SPECIES = [
     real: 'Deinonychus', forms: [['Deinonychus', 0.6], ['Coelophysis', 0.4]],
     g: [kg(weightOf('Deinonychus')), .05, .60, .75, .85, .10, .50, .55, .70, .45, .60, .60, .50, .65, .60, .60, .40, .80, .45, .45, .50, .25, .55, .40, .25, .55, .40, .45, .35, .50, .50, .45],
     eats: { meat: 1, carrion: 0.3, insects: 0.2 }, stretch: { eggs: 0.6, fish: 0.3 }, weapon: 'claws',
-    restT: 'restRaptor',   // (round nine: its own share of food at rest, "Raptors burn less")
+    runT: 'raptorSpeed', restT: 'restRaptor',   // (round nine: its own share of food at rest, "Raptors burn less")
     look: [.40, .60, .70, .45, .01, .44, .60], shape: { legs: 2, body: 0.28, feathers: true } },
   { id: 'tyrant', name: 'Tyrant', like: 'a big predator, like T. rex', on: true, start: 24, usual: 100, group: 4, meat: true,
     way: 'Huge food need, few young, rare. Takes big animals and carcasses.',
@@ -140,7 +140,7 @@ export const SPECIES = [
   // in most runs (raptors take them, and they breed too slowly to make it up), so these two start OFF: the Real-time lab's
   // switch "whether a new run starts with this species", or ?kind.scavenger=1&kind.eggthief=1 on either lab, puts them back.
   // ECOSYSTEM_RT11.md has the runs)
-  { id: 'scavenger', name: 'Little scavenger', like: 'a tiny scavenger, like Compsognathus', on: true, small: true, start: 150, meat: true,
+  { id: 'scavenger', name: 'Little scavenger', like: 'a tiny scavenger, like Compsognathus', on: true, small: true, runT: 'scavSpeed', start: 150, meat: true,
     way: 'Everywhere and tiny: insects and carcasses. Hard to see, quick to run.',
     real: 'Compsognathus', forms: [['Compsognathus', 1]],
     g: [kg(weightOf('Compsognathus')), .0, .25, .70, .50, .05, .20, .60, .65, .40, .80, .60, .80, .40, .40, .30, .85, .45, .05, .60, .50, .70, .50, .40, .45, .15, .25, .30, .25, .10, .50, .80],
