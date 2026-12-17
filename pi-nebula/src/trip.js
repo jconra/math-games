@@ -206,6 +206,7 @@ import { recipeOf } from './looks.js';
 import { shine } from './player.js';
 import { peopleLight } from './planet/inside.js';
 import { keepFind, findNews } from './exploreplan.js';
+import { petOf, adopt } from './pets/found.js';
 import { engines } from './engines.js';
 import { engineSpot } from './sounds.js';
 // (a point, for the steps heard out on a planet: walkers below)
@@ -480,7 +481,7 @@ export function startTrip(ctx, { mission: M, roles, tune = null, onEnd = () => {
     if (k === 'rescue' && T.phase === 'crew' && site && site.canSkip) return site.skipWords;
     // (an exploring run: the captain's own sensor operator's scan; the flying over to the finding, or round it)
     if (k === 'scan' && T.phase === 'crewScan') return 'Skip the scan';
-    if (k === 'scan' && T.phase === 'find' && site && site.canSkip) return 'Skip ahead';
+    if (k === 'scan' && (T.phase === 'find' || T.phase === 'down') && site && site.canSkip) return site.skipWords || 'Skip ahead';
     // (at the old station: the crew's pilot's docking and flying clear; the visit and the unloading)
     if (k === 'deliver' && T.phase && T.phase !== 'wantSeat' && site && site.canSkip) return site.skipWords;
     return null;
@@ -748,9 +749,27 @@ export function startTrip(ctx, { mission: M, roles, tune = null, onEnd = () => {
     if (T.phase === 'lead') { next(); return; }
     if (T.phase === 'find') {
       if (site.words) words(site.words);
-      if (site.held && !talking()) { words(''); queue(iPilot ? 'homeward' : 'homewardCrew'); next(); }
+      // (PETS 6 A: held over what was found, on a world with air: set down there (its ground made ahead: a moment more
+      // for it if it is not quite made yet); else, as before, home)
+      if (site.held && !talking()) {
+        if (site.canLand && site.land()) { T.phase = 'down'; T.log.push('set down'); return; }
+        T.landWait = (T.landWait || 0) + dt;
+        if (site.willLand && T.landWait < 12) return;
+        words(''); queue(iPilot ? 'homeward' : 'homewardCrew'); next();
+      }
+    }
+    // (down on the ground: on foot out there, as long as they like; lifted off (K) and up, home. A pet aboard as it
+    // lifted is theirs from now on, kept with them)
+    if (T.phase === 'down') {
+      words(site.words || '');
+      if (site.petCame && !T.petKept) { T.petKept = true; keepPet(site.petCame); }
+      if (site.phase === 'up' && !talking()) { words(''); queue(iPilot ? 'homeward' : 'homewardCrew'); next(); }
     }
   };
+  function keepPet(p) {
+    if (!p.own && adopt(crew, p)) { save(crew); T.log.push('a pet found: ' + p.id); }
+    if (ctx.onPet) try { ctx.onPet(p); } catch (e) { console.error(e); }
+  }
   // ── AT THE OLD STATION, THE SUPPLY RUN (src/missions.js 'deliver'; src/oldstationsite.js): flown to its old bridge and
   // docked (the pilot's, by hand or the autopilot, from the seat; else the crew's pilot's, or skipped, K); docked, anyone on
   // their feet walks out across their bridge into the old station (on foot out at a far place, as on a rescue's planet:
@@ -1176,8 +1195,13 @@ export function startTrip(ctx, { mission: M, roles, tune = null, onEnd = () => {
     T.legMade = st.id;
     if (nextSite) nextSite.close();
     const L = plan.legs[st.leg];
-    nextSite = siteMod.makePlace({ W, boarding, keeper, ship: S, cfg: SHIP, lib: ctx.lib || null, startFlying: flMod.startFlying },
-      { place: L.place, leg: st.leg, pilot: iPilot, flier: iPilot ? 'The autopilot' : flierShort, settings: flyingOf(crew), onSettings: (set) => { setFlying(crew, set); save(crew); }, dash, run: dashRun });
+    nextSite = siteMod.makePlace({ W, boarding, keeper, ship: S, cfg: SHIP, lib: ctx.lib || null, startFlying: flMod.startFlying, usable: ctx.usable || null },
+      { place: L.place, leg: st.leg,
+        // (PETS 6: the last place, on a world with air, set down on: on foot out there as on a rescue, their own pet with
+        // them, or now and then one waiting to be found: src/explore.js)
+        last: !!L.last, runSeed: ctx.seed || 0, own: petOf(crew), recipe: ctx.lib && crew.look ? recipeOf(crew.look, ctx.lib) : null,
+        walking: () => !!T.ground, outside: () => !!T.ground && !!site && !site.footIn,
+        eyes: () => [...(crewA ? crewA.list.filter((w) => w.doing === 'walk').map((w) => w.posW) : []), ...(T.afoot && !T.ground && P() ? [P().pos] : [])], pilot: iPilot, flier: iPilot ? 'The autopilot' : flierShort, settings: flyingOf(crew), onSettings: (set) => { setFlying(crew, set); save(crew); }, dash, run: dashRun });
     api.next = nextSite;
   }
   function arriveLeg() {
@@ -1350,6 +1374,8 @@ export function startTrip(ctx, { mission: M, roles, tune = null, onEnd = () => {
   const _eye = new THREE.Vector3(), _look = new THREE.Vector3(), camLook = new THREE.Vector3(); let camFresh = true;
   const api = {
     get done() { return T.done; },
+    // (the run's ship: PETS 6, your own pet aboard it, src/pets/ownpet.js)
+    get shipId() { return M.ship; },
     // (on foot off the ship out there, on a planet or in the old station: the music is not heard, src/music/game.js)
     get ground() { return !T.done && !!T.ground; },
     // (in the seat, or at the core with its card up: seen through their own eyes, their body put away; and the trip

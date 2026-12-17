@@ -28,6 +28,19 @@
 //   P.go()  the crew's pilot flies over to the finding (or round the station);  P.held  there, holding
 //   P.skip() / P.canSkip;  P.update(dt), P.aim(camera, dt), P.late(dt);  P.fl, P.matrix, P.down (never), P.words
 //   P.phase  'made' | 'above' | 'fly' | 'round' | 'held';  P.state();  P.close()
+//
+// SETTING DOWN (PETS 6 A: "On an exploring run to a world with air, it can land, the ramp or crew door opens and you walk
+// out and back, with the rescue's own walking pieces"): at the run's last place, on a world with air (never on one
+// without), once it is held over what was found, P.land() brings it down onto the level ground the planet keeps for
+// landing (beside an artifact, not on it): a hover, turned so its airstair's side looks out over open ground, and down,
+// its legs lowered. On the ground the Explorer drawn from there is its own build set down (src/planet/explorerdown.js),
+// its airstair coming down; anyone on foot aboard walks its rooms, down the airstair and out (the trip's on foot out
+// here, as on a rescue: P.ground, P.foot, P.walk, P.putFoot ...: src/rescue.js's very interface). P.liftOff() (the
+// trip's button, "Lift off", while nobody is outside): the airstair up and it lifts clear, then the jump home as before.
+//   P.canLand, P.land(), P.liftOff(), P.ground, P.footIn, P.down; phases 'hover' | 'down' | 'ground' | 'board' | 'lift' | 'up'
+// AND A PET THERE (PETS 6 B, D): now and then a dog or a cat waits on a world it sets down on (src/pets/found.js
+// foundPick: only for one who has none), treats on the ground between (src/planet/petmeet.js); or their own pet comes out
+// with them. Lifting off with it aboard (P.petCame: { id, kind, own }), it is theirs: the trip keeps it with them.
 import * as THREE from 'three';
 import { makePlanet, makeLandAsync } from './planet/planet.js';
 import { clearUnder, wreckFor } from './planet/wreck.js';
@@ -41,7 +54,12 @@ import { rng, subSeed } from './planet/noise.js';
 import { ORE } from './jobs/smelter.js';
 import { makeFarShip } from './farship.js';
 import { engines } from './engines.js';
-import { ENGINE } from './sounds.js';
+import { ENGINE, rescueFloor, surfaceOf, stepHeard } from './sounds.js';
+import { gearOverGround } from './flymodel.js';
+import { clearDisc, clearWay } from './planet/wreck.js';
+import { CLEARING } from './planet/cover.js';
+import { doorSounds } from './doorsounds.js';
+import { foundPick, forcedPick, NOW as PET_NOW } from './pets/found.js';
 
 // THE NUMBERS (m, s):
 //   arrive   out of the wormhole: how far from what it comes to look at, how high over it, at least how high over the
@@ -52,6 +70,10 @@ import { ENGINE } from './sounds.js';
 export const PLACE = { arrive: { out: 430, up: 140, clear: 90, space: 720 }, cruise: 34, stand: { land: 105, up: 38, space: 400 }, clear: 26, far: 12000 };
 // the field: how many rocks, how far round its middle they lie (flattened up and down), the biggest and the smallest;
 // the spots of ore on each (more on a bigger rock), how big each is across the rock, and at most (m)
+// SETTING DOWN (m, s): how high over the ground it hovers, how long the hover takes to turn it at the least, how long
+// coming down takes; how far from an artifact it sets down (the artifact stands at the landing place's middle); how high
+// it lifts, and how long that takes; how long it waits with its airstair down for a pet following you to come aboard
+export const SETDOWN = { over: 26, turn: 3, down: 7, art: 17, up: 52, lift: 7, petWait: 20, way: 0.97 };
 export const FIELD = { rocks: 46, r: 260, flat: 0.45, big: 34, small: 4, dots: [4, 14], dot: [0.035, 0.07], most: 1.6 };
 const ease = (k) => { const t = Math.max(0, Math.min(1, k)); return t * t * (3 - 2 * t); };
 const smoother = (k) => { const t = Math.max(0, Math.min(1, k)); return t * t * t * (t * (t * 6 - 15) + 10); };
@@ -60,8 +82,12 @@ export function makePlace(ctx, opts = {}) {
   const { W, lib = null } = ctx, place = opts.place || { where: 'land', kind: 'moon', seed: 1 }, seed = Math.max(1, Math.floor(+place.seed || 1));
   const LAND = place.where !== 'space';
   const group = new THREE.Group(); group.name = 'explore:place'; group.visible = false; W.scene.add(group);
-  const st = { phase: 'made', t: 0, ready: false, failed: false, closed: false, lit: false, words: '', times: {}, lap: 0 };
+  const st = { phase: 'made', t: 0, ready: false, failed: false, closed: false, lit: false, words: '', times: {}, lap: 0, groundReady: false, groundFailed: false, swapped: false, ground: false, drawn: false, stand: null, petWait: 0 };
   let planet = null, land = null, wreck = null, pods = null, guide = null, art = null, field = null, station = null;
+  // (setting down: the Explorer set down, on foot out here, the pet; the ship's keeper and record, for its legs and hiding
+  // its parked rooms while the set-down build is drawn)
+  let X = null, F = null, meet = null, meetP = null, pick = null, gearUp = true;
+  const { keeper = null, boarding = null, ship: S = null } = ctx, LAST = !!opts.last;
   const at = { p: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), from: new THREE.Vector3(), to: new THREE.Vector3(), target: new THREE.Vector3(), flyT: 1, a0: 0 };
   // (the water's surface where there is water: PLANETS 3)
   const ground = (x, z) => (land ? land.surfaceAt(x, z) : -1e9);
@@ -122,7 +148,35 @@ export function makePlace(ctx, opts = {}) {
     plot();
     st.times.made = Math.round(performance.now() - t0);
     st.ready = true;
+    // (a world with air at the run's last place: the ground to walk on made ahead, unseen, as a rescue's is)
+    if (canLandHere()) await makeGround();
   })().catch((e) => { console.error(e); if (window.oops) window.oops(e); st.failed = true; });
+  function canLandHere() { return LAND && LAST && !!land && land.kind.air !== false && !!planet && !!keeper && !!boarding && !!S && !st.closed; }
+  async function makeGround() {
+    const t0 = performance.now();
+    try {
+      const [{ makeExplorerDown }, { makeOnFoot }, { makePeopleShadows }] = await Promise.all([import('./planet/explorerdown.js'), import('./planet/onfoot.js'), import('./planet/groundshadow.js')]);
+      if (st.closed) return;
+      const L = land.landing;
+      X = await makeExplorerDown({ scene: group, renderer: W.renderer, camera: W.camera, ground: planet.ground, sky: planet.dome, sunDir: planet.sunDir, stand: { x: L.x, y: L.y, z: L.z, yaw: 0 }, quality: W.quality });
+      if (st.closed) { X.dispose(); X = null; return; }
+      X.group.visible = false;
+      const near0 = W.camera.near;
+      F = await makeOnFoot({ planet, scene: group, camera: W.camera, lib, recipe: opts.recipe || null, wreck, pods, medic: X });
+      W.camera.near = near0; W.camera.updateProjectionMatrix();
+      if (st.closed) { F.dispose(); F = null; return; }
+      F.player.c.root.visible = false;
+      // (the artifact is solid: walked round, never through)
+      if (art) { art.group.updateMatrixWorld(true); const g = art.solid(); F.walls.add('artifact', { solid: [g] }); }
+      st.shades = makePeopleShadows({ ground: planet.ground });
+      // (a pet waiting here, now and then, for one who has none; or their own, who comes out with them)
+      pick = opts.own ? { ...opts.own, own: true } : foundPick(subSeed(seed, 'pet') ^ (opts.runSeed || 0), { taken: PET_NOW.taken, has: false, air: true });
+      // (the rigs: ?petfind=dog, cat or a model's id, a pet waiting here whatever the dice say; ?petfind=0, none)
+      { const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('petfind') : null; if (q && !opts.own) pick = q === '0' ? null : forcedPick(q, PET_NOW.taken); }
+      st.times.ground = Math.round(performance.now() - t0);
+      st.groundReady = true;
+    } catch (e) { console.error('explore: the ground to walk on could not be made', e); st.groundFailed = true; }
+  }
 
   // WHERE IT COMES OUT: off from what it came to look at, high over it, its nose toward it; and where the crew's pilot
   // stops short of it once it is found
@@ -155,7 +209,7 @@ export function makePlace(ctx, opts = {}) {
   };
 
   // ── AS THE COLOURS ARE ALL ROUND: shown, the ship there ──
-  const kept = { sky: null, fill: null, exposure: null };
+  const kept = { sky: null, fill: null, exposure: null, alone: null };
   function open(view = 'cockpit') {
     if (!st.ready || ship.fl || st.closed) return false;
     if (LAND) {
@@ -174,12 +228,154 @@ export function makePlace(ctx, opts = {}) {
   const WORDS = { fly: () => `${who} flies closer`, round: () => `${who} flies round the station`, held: () => '' };
   function setPhase(p) { st.phase = p; st.t = 0; st.words = WORDS[p] ? WORDS[p]() : ''; }
 
+  // ── SETTING DOWN (PETS 6 A) ─────────────────────────────────────────────────────────────────────────────────────────
+  const DOWN = ['down', 'ground', 'board'];
+  const _X = new THREE.Matrix4(), _i = new THREE.Matrix4(), _n = new THREE.Vector3();
+  // (where a point of the ship as parked is now: the set-down build's own frame while it stands here)
+  const frameNow = () => (st.swapped && X ? X.M : ship.matrix);
+  const sd = { from: new THREE.Vector3(), hover: new THREE.Vector3(), ground: new THREE.Vector3(), up: new THREE.Vector3(), yaw0: 0, yaw: 0, flyT: 1 };
+  const nose = (yaw) => [Math.sin(yaw), 0, Math.cos(yaw)];
+  const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  // where: the landing place's middle (an artifact standing there: beside it, across the way it was come to); its
+  // airstair's side (port, the kit's +x) looking away from what was found, out over open ground
+  function setDown() {
+    if (!api.canLand) return false;
+    const L = land.landing;
+    let x = L.x, z = L.z;
+    if (art) { x = L.x - at.dir.z * SETDOWN.art; z = L.z + at.dir.x * SETDOWN.art; }
+    const ox = x - at.target.x, oz = z - at.target.z, ol = Math.hypot(ox, oz);
+    const ux = ol > 1 ? ox / ol : -at.dir.x, uz = ol > 1 ? oz / ol : -at.dir.z;
+    sd.yaw = Math.atan2(-uz, ux); sd.yaw0 = Math.atan2(at.dir.x, at.dir.z);
+    sd.ground.set(x, ground(x, z), z); sd.hover.set(x, sd.ground.y + SETDOWN.over, z); sd.up.set(x, sd.ground.y + SETDOWN.up, z);
+    sd.from.copy(at.p); sd.flyT = Math.max(SETDOWN.turn, sd.from.distanceTo(sd.hover) / PLACE.cruise * 1.5 + 2);
+    st.stand = { x, y: sd.ground.y, z, yaw: sd.yaw };
+    // (the ground there made ready while it comes down, unseen: the build put where it will stand, nothing under it, and
+    // the pet (if there is one) and its treats laid out, so it is seen waiting as the ship comes down)
+    X.place(st.stand, { down: false });
+    clearDisc(land, x, z, CLEARING.pad); land.start = { x, z }; land.walks = [];
+    planet.relayNow(W.camera);
+    if (pick) makeMeet();
+    setPhase('hover');
+    return true;
+  }
+  async function makeMeet() {
+    try {
+      const { makePetMeet } = await import('./planet/petmeet.js');
+      if (st.closed) return;
+      const own = !!pick.own;
+      meetP = makePetMeet({ W, walls: F.walls, ship: X, land, planet, pick, own, seed: (subSeed(seed, 'pet meet') ^ (opts.runSeed || 0)) >>> 0, usable: ctx.usable || null,
+        clear: (a, b) => { clearWay(land, a, b); planet.relayNow(W.camera); }, clearAt: (x, z, r) => { clearDisc(land, x, z, r); planet.relayNow(W.camera); } });
+      const M = await meetP; await M.ready;
+      if (st.closed) { M.dispose(); return; }
+      meet = M; if (own) PET_NOW.out = true;
+    } catch (e) { console.error('explore: the pet out here could not be made', e); }
+  }
+  // the Explorer set down drawn in its very place, its airstair coming down; its rooms and the ground walkable
+  function swap() {
+    X.place(st.stand, { down: false }); X.group.visible = true; X.ramp(1);
+    kept.alone = W.alone; W.alone = []; boarding.hold(S.id, true);
+    st.swapped = true; st.ground = true; doorsHeard(true);
+  }
+  // and up: its airstair shut; still the set-down build drawn, carried with the ship as it lifts, until the jump home
+  function unswap() {
+    st.swapped = false; st.drawn = true; doorsHeard(false);
+    // (the pet aboard as it lifts: theirs (one met here) and carried home; their own back asleep on its bunk aboard)
+    if (meet) {
+      const s = meet.state();
+      if (s.stage === 'follow' && s.aboard) { st.petCame = { id: pick.id, kind: pick.kind, own: !!pick.own }; st.carryFrom = X.M.clone().invert(); }
+      else { if (pick.own) st.petCame = { id: pick.id, kind: pick.kind, own: true, fetched: true }; meet.dispose(); meet = null; }
+    }
+    PET_NOW.out = false;
+  }
+  function liftOff() {
+    if (st.phase !== 'ground') return false;
+    setPhase('board'); st.petWait = 0;
+    return true;
+  }
+  const doorsHeard = (on) => { const f = () => X.M; doorSounds.watch('explorerdown:hull', on && X ? X.built.doors : null, f); doorSounds.watch('explorerdown:cabin', on && X && X.cabin ? X.cabin.built.doors : null, f); };
+  // (each frame while it comes down, stands, or lifts: where the ship is, its legs, the ground's own parts)
+  function downStep(dt) {
+    const P = st.phase;
+    let yaw = sd.yaw;
+    if (P === 'hover') {
+      const k = smoother(st.t / sd.flyT);
+      at.p.lerpVectors(sd.from, sd.hover, k); at.p.y = Math.max(at.p.y, ground(at.p.x, at.p.z) + PLACE.clear * (1 - ease((k - 0.85) / 0.15)));
+      yaw = sd.yaw0 + wrapA(sd.yaw - sd.yaw0) * ease(st.t / sd.flyT);
+      if (k >= 1) setPhase('down');
+    } else if (P === 'down') {
+      const k = ease(st.t / SETDOWN.down);
+      at.p.lerpVectors(sd.hover, sd.ground, k);
+      if (k >= 1) { at.p.copy(sd.ground); setPhase('ground'); }
+    } else if (P === 'ground' || P === 'board') {
+      at.p.copy(sd.ground);
+      if (!st.swapped && !st.drawn) { if (st.groundReady) swap(); }
+      if (P === 'board' && st.swapped) {
+        // (a pet following them, still outside: the airstair stays down a while for it to come aboard)
+        const s = meet ? meet.state() : null, waits = s && s.stage === 'follow' && !s.aboard && st.petWait < SETDOWN.petWait;
+        st.petWait += dt;
+        if (!waits) {
+          st.ground = false; X.ramp(0);
+          if (X.wayT <= 0.001) { unswap(); setPhase('lift'); }
+        }
+      }
+    } else if (P === 'lift') {
+      const k = ease(st.t / SETDOWN.lift);
+      at.p.lerpVectors(sd.ground, sd.up, k);
+      if (k >= 1) { at.p.copy(sd.up); setPhase('up'); }
+    } else if (P === 'up') { at.p.copy(sd.up); at.p.y += Math.sin(st.t * 1.6) * 0.12; }
+    at.dir.set(...nose(yaw));
+    ship.put([at.p.x, at.p.y, at.p.z], [at.dir.x, 0, at.dir.z]);
+    // (its legs: down near the ground, up above it)
+    if (keeper && keeper.gear) { const h = at.p.y - ground(at.p.x, at.p.z); gearUp = !DOWN.includes(P) && gearOverGround(h, gearUp); keeper.gear(gearUp, dt); }
+    engines.own(ship.fl.S, DOWN.includes(P) ? rescueFloor('pods') : ENGINE.aloft);
+    st.words = DOWN_WORDS[P] ? DOWN_WORDS[P]() : '';
+  }
+  const kindWord = () => (pick ? pick.kind : 'pet');
+  const DOWN_WORDS = {
+    hover: () => `${who} sets the Explorer down`, down: () => `${who} sets the Explorer down`,
+    ground: () => { const s = meet ? meet.state() : null; if (s && !s.own && s.stage !== 'follow') return `A ${kindWord()} is watching: treats lie on the ground`; if (s && s.stage === 'follow') return `The ${kindWord()} is with you`; return opts.outside && opts.outside() ? '' : 'Down on the ground: look round, or lift off'; },
+    board: () => (st.ground && meet ? `Waiting for the ${kindWord()} to come aboard` : 'The airstair comes up'),
+    lift: () => `${who} takes us up`, up: () => '',
+  };
+
   const api = {
     get ready() { return st.ready; }, get failed() { return st.failed; }, get phase() { return st.phase; }, get words() { return st.words; },
-    get fl() { return ship.fl; }, get matrix() { return ship.matrix; }, get down() { return false; }, get held() { return st.phase === 'held'; },
+    get fl() { return ship.fl; }, get matrix() { return frameNow(); }, get down() { return DOWN.includes(st.phase); }, get held() { return st.phase === 'held'; },
+    // (setting down: src/rescue.js's interface, for the trip's on foot out here)
+    get canLand() { return st.groundReady && !!X && !!F && st.phase === 'held'; },
+    get willLand() { return canLandHere() && !st.groundFailed && !st.groundReady; },
+    get ground() { return st.ground && !!F; }, get foot() { return F ? F.player : null; }, get footIn() { return !!(F && X && X.inside(F.player.pos)); },
+    get onfoot() { return F; }, get explorer() { return X; }, get meet() { return meet; }, get petCame() { return st.petCame || null; },
+    toPlanet: (v) => v.applyMatrix4(_X.multiplyMatrices(frameNow(), _i.copy(S.M).invert())),
+    toStation: (v) => v.applyMatrix4(_X.multiplyMatrices(S.M, _i.copy(frameNow()).invert())),
+    surface: (p) => { if (!land || !X || !st.swapped) return 'metal'; if (X.inside(p)) return 'metal'; if (p.y > land.heightAt(p.x, p.z) + 0.25) return 'metal'; return surfaceOf(land, p.x, p.z); },
+    heardStep: () => stepHeard({ air: true, own: false, walkerOut: false, earsOut: false }),
+    land: setDown, liftOff,
+    walk(dt, { move = null, run = false, look = null, zoom = 0, others = [] } = {}) {
+      if (!F || st.closed) return;
+      // (a rig walking them somewhere, walkTo: straight at each next point of the way worked out, as the old station's)
+      let yaw = null;
+      if (F.way) {
+        while (F.way.length && Math.hypot(F.way[0].x - F.player.pos.x, F.way[0].z - F.player.pos.z) < 0.22) F.way.shift();
+        if (F.way.length) { move = { x: 0, y: 1, mag: 1 }; yaw = Math.atan2(F.way[0].x - F.player.pos.x, F.way[0].z - F.player.pos.z); } else F.way = null;
+      }
+      F.update(dt, { move, run, look, zoom, others, yaw });
+      const c = W.camera; if (c.near !== 0.08 || c.far !== PLACE.far) { c.near = 0.08; c.far = PLACE.far; c.updateProjectionMatrix(); }
+    },
+    // (for the rigs: the crew member on foot out here walked to a spot by the way the walls work out; walking: still on it)
+    walkTo(at) { if (!F || !st.ground) return 0; const to = F.walls.snap(at[0], at[1] + 0.5, at[2], 2.5, 0.15), way = to ? F.walls.path(F.player.pos, to) : null; F.way = way && way.length ? [...way] : null; return F.way ? F.way.length : 0; },
+    get walking() { return !!(F && F.way); },
+    putFoot(pos, heading = 0) { if (!F) return false; F.put(pos, heading); F.player.c.root.visible = true; st.footPut = true; return true; },
+    hideFoot() { if (F) F.player.c.root.visible = false; st.footPut = false; },
+    get skipWords() {
+      if (!ship.fl || st.closed) return null;
+      if (st.phase === 'fly' || st.phase === 'round') return 'Skip ahead';
+      if (st.phase === 'ground' && !(opts.outside && opts.outside())) return 'Lift off';
+      return null;
+    },
     // (what the trip asks of any far place, a rescue's planet's own: nobody to bring aboard here, nothing at the controls)
     get count() { return { aboard: 0, of: 0 }; }, get atControls() { return false; },
-    get canSkip() { return !!ship.fl && (st.phase === 'fly' || st.phase === 'round'); },
+    get canSkip() { return !!api.skipWords; },
     leg: opts.leg ?? 0, place,
     open,
     // THE SCAN DONE: what it found is lit (the beam on a find on the ground)
@@ -195,6 +391,7 @@ export function makePlace(ctx, opts = {}) {
     // ALL AT ONCE: there, holding
     skip() {
       if (!api.canSkip) return false;
+      if (st.phase === 'ground') return liftOff();
       if (st.phase === 'round') { st.lap = 1; roundAt(1); } else at.p.copy(at.to);
       setPhase('held'); put();
       return true;
@@ -202,6 +399,7 @@ export function makePlace(ctx, opts = {}) {
     update(dt) {
       if (!ship.fl || st.closed) return;
       st.t += dt;
+      if (DOWN.includes(st.phase) || st.phase === 'lift' || st.phase === 'up' || st.phase === 'hover') { downStep(dt); return; }
       if (st.phase === 'fly') {
         const k = smoother(st.t / at.flyT);
         at.p.lerpVectors(at.from, at.to, k);
@@ -229,7 +427,24 @@ export function makePlace(ctx, opts = {}) {
     late(dt = 1 / 60) {
       if (!ship.fl || st.closed) return;
       const c = W.camera; if (c.far !== PLACE.far) { c.far = PLACE.far; c.updateProjectionMatrix(); }
-      if (planet) planet.update(c, dt, { shadows: false, ship: at.p }); if (pods) pods.update(c, dt);
+      const onFoot = !!(opts.walking && opts.walking() && F && st.ground);
+      if (planet) planet.update(c, dt, { shadows: false, ship: at.p, walker: onFoot ? F.player : null }); if (pods) pods.update(c, dt);
+      // (the Explorer set down: its airstair and its doors, for whoever is nearest each (the crew member on foot out
+      // here, the pet, and anyone on foot in the rooms as the ship is parked, where the set-down one has them))
+      if (X && (st.swapped || st.drawn)) {
+        const eyes = [];
+        if (onFoot) eyes.push(F.player.pos);
+        if (meet) meet.eyes(eyes);
+        if (opts.eyes) { _X.multiplyMatrices(X.M, _i.copy(S.M).invert()); for (const v of opts.eyes()) eyes.push(v.clone().applyMatrix4(_X)); }
+        X.update(dt, c, eyes);
+        if (st.drawn) { X.group.matrix.copy(frameNow()); X.group.matrixWorldNeedsUpdate = true; }
+        // (the pet aboard as it lifts: carried with the ship, drawn in its cabin until the jump home)
+        if (st.drawn && meet && st.carryFrom) meet.carry(_X.multiplyMatrices(frameNow(), st.carryFrom));
+      }
+      // (the pet: what it does, round the crew member on foot out here)
+      if (meet && st.swapped) meet.update(dt, onFoot ? F.player : null, c);
+      else if (meet) meet.update(dt, null, c);
+      if (st.shades) st.shades.sync(st.swapped && F ? [F.player.c] : [], X ? X.inside : null);
       if (guide) guide.update(c, dt, {});
       if (art) art.update(dt); if (field) field.update(dt);
       // (the shadows' pictures last, after everything that casts has moved: src/planet/groundshadow.js)
@@ -238,9 +453,15 @@ export function makePlace(ctx, opts = {}) {
     state: () => ({ phase: st.phase, t: +st.t.toFixed(2), ready: st.ready, failed: st.failed, seed, where: place.where, kind: land ? land.kind.id : place.show, show: place.show || null, lit: st.lit,
       wreck: wreck ? wreck.ship : null, pods: pods ? pods.pods.length : 0, artifact: !!art, field: field ? field.rocks : 0, station: !!station, lap: +st.lap.toFixed(3),
       p: at.p.toArray().map((v) => +v.toFixed(1)), up: land ? +(at.p.y - ground(at.p.x, at.p.z)).toFixed(1) : null, target: at.target.toArray().map((v) => +v.toFixed(1)),
-      dist: +Math.hypot(at.p.x - at.target.x, at.p.z - at.target.z).toFixed(1), view: ship.fl ? ship.fl.view : null, guide: guide ? guide.state() : null, times: st.times, words: st.words }),
+      dist: +Math.hypot(at.p.x - at.target.x, at.p.z - at.target.z).toFixed(1), view: ship.fl ? ship.fl.view : null, guide: guide ? guide.state() : null, times: st.times, words: st.words,
+      canLand: api.canLand, groundReady: st.groundReady, swapped: st.swapped, ground: api.ground, stand: st.stand, way: X ? +X.wayT.toFixed(2) : null, pick: pick ? { id: pick.id, kind: pick.kind, own: !!pick.own } : null, meet: meet ? meet.state() : null, petCame: st.petCame || null }),
     close() {
       if (st.closed) return; st.closed = true;
+      if (st.swapped || st.drawn) { W.alone = kept.alone; boarding.hold(S.id, false); st.swapped = st.drawn = false; }
+      doorsHeard(false);
+      if (meet) { meet.dispose(); meet = null; } PET_NOW.out = false;
+      if (st.shades) { st.shades.dispose(); st.shades = null; }
+      if (F) { F.dispose(); F = null; } if (X) { X.dispose(); X = null; }
       ship.close();
       if (kept.sky != null && W.sky && W.sky.object) W.sky.object.visible = kept.sky;
       if (kept.fill != null && W.fill) W.fill.visible = kept.fill;
@@ -305,6 +526,8 @@ export function makeArtifact(seed = 1, planet = null) {
   let clock = 0;
   return {
     group, height: H,
+    // (its spire as it stands, in the world: what a person on foot meets of it)
+    solid: () => { const g = geo.clone(); g.applyMatrix4(spire.matrixWorld); return g; },
     update(dt) { clock += dt; const k = 0.62 + 0.38 * Math.sin(clock * 1.3); glow.opacity = 0.55 + 0.4 * k; rm.opacity = 0.3 + 0.3 * k; },
     dispose() { for (const o of own) o.dispose(); group.removeFromParent(); },
   };

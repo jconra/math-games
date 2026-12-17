@@ -12,7 +12,8 @@
 //                              picture of itself, for the player's shine inside it (boarding's; none: as they are made)
 //   F.walls (src/walls.js, the planet's), F.player (src/player.js), F.chase (src/chase.js)
 //   F.put(feet, heading)       stand the player there (the nearest spot a person can stand), the camera behind them
-//   F.update(dt, { move, run, look, zoom, others })   each frame: the player walks (move, run: the shared input's), the
+//   F.update(dt, { move, run, look, zoom, others, yaw })   each frame: the player walks (move, run: the shared input's; yaw: a
+//                              way of their own to walk, a rig's, in place of the camera's), the
 //                              camera follows (look, zoom: the input's drag and wheel); others: more people to walk round
 //   F.pods()                   the pods felt again as they now stand (a lid opened or shut)
 //   F.wear(c)                  another body put on the player as they are (a space suit: src/planet/suitup.js), lit as
@@ -105,9 +106,9 @@ export async function makeOnFoot({ planet, scene, camera, lib, recipe, wreck = n
     rocksIn(player.pos);
   }
   const _head = new THREE.Vector3();
-  function update(dt, { move = null, run = false, look = null, zoom = 0, others = [] } = {}) {
+  function update(dt, { move = null, run = false, look = null, zoom = 0, others = [], yaw = null } = {}) {
     if (!rocksAt || Math.hypot(player.pos.x - rocksAt.x, player.pos.z - rocksAt.z) > ONFOOT.again) rocksIn(player.pos);
-    player.update(dt, { move, run, yaw: chase.yaw, others });
+    player.update(dt, { move, run, yaw: yaw ?? chase.yaw, others });
     if (light) { light.to(medic.inside(player.pos) ? 1 : 0, dt); if (planet.ground.sunAt) light.sunlit(planet.ground.sunAt(player.pos.x, player.pos.z), dt, planet.ground.sunAt.airless); }
     chase.update(dt, { feet: player.pos, heading: player.heading, speed: player.speed, look: look || { dx: 0, dy: 0 }, zoom });
     // (never under the ground: lifted over it, still looking at the head)

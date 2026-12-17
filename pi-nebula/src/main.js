@@ -200,7 +200,7 @@ async function boot() {
   // does: src/usable.js; made before anything else takes the view's clicks, so it hears each click first)
   const usable = GAME.usable = makeUsable({ canvas, camera: W.camera, input });
   const chase = makeChase(W.camera, walls);
-  let player = null, building = null, people = null, pets = null, shipPets = [];
+  let player = null, building = null, people = null, pets = null, shipPets = [], ownPet = null;
   // (FRIENDSHIP: everyone's meter, kept with the crew member's save, src/friends.js; a tap on a person, src/friendcard.js)
   const friends = GAME.friends = makeFriends({ crew: () => GAME.player, save: (p) => save.save(p) });
   const friendCard = GAME.friendCard = makeFriendCard({ input, usable, camera: W.camera, people: () => people, friends, crew: () => GAME.player, game: GAME, save: (p) => save.save(p) });
@@ -250,7 +250,7 @@ async function boot() {
     body: () => (player ? player.P : null), put: (pos, heading = 0) => { auto.way = null; player.P.place(pos, heading); player.P.zone = null; chase.snap(player.P.pos, heading); }, lib,
     // (the supply run: its cargo run in Cargo, src/supplyrun.js; the Hauler's bridge, src/dockwalk.js; is the crew member
     // down in Cargo just now)
-    supply: () => GAME.supply, dock: dockWalk, inCargo: () => !!(player && player.P && GAME.lift && Math.abs(player.P.pos.y - STORE.floor) < 1 && GAME.lift.crewAt === 'store') });
+    supply: () => GAME.supply, dock: dockWalk, inCargo: () => !!(player && player.P && GAME.lift && Math.abs(player.P.pos.y - STORE.floor) < 1 && GAME.lift.crewAt === 'store'), onPet: () => { if (ownPet) ownPet.refresh(); } });
   // the ship store's kiosk in the hallway, the one place a ship is bought (src/kiosk.js)
   const kiosk = GAME.kiosk = makeKiosk({ W, walls, input, usable, mission, shipPaint, crane, crew: () => GAME.player, bridge: () => bridgeStands(GAME.player),
     quiet: () => !!(jobs.near || jobs.panel || board.near || board.isOpen || (people && people.bubbles.asking)) });
@@ -376,6 +376,8 @@ async function boot() {
     // (the station's cats and dogs: src/pets/pets.js, once loaded; the player met only on their feet in the station)
     if (pets) pets.update(dt, { player: GAME.mode === 'play' && P && walkFree && !(mission.trip && mission.trip.away) ? P : null, camera: W.camera });
     for (const sp of shipPets) sp.update(dt, { player: GAME.mode === 'play' && P && walkFree && !(mission.trip && mission.trip.away) ? P : null, camera: W.camera });
+    // (PETS 6: your own pet, found on a world: at home in your quarters, or aboard on a run: src/pets/ownpet.js)
+    if (ownPet) ownPet.update(dt, { player: GAME.mode === 'play' && P && walkFree && !(mission.trip && mission.trip.away) ? P : null, camera: W.camera });
     GAME.mathball.update(dt);   // (someone challenged to a game of Mathball: their walk to the arena, their wait)
     friendCard.update(dt, GAME.mode === 'play' && P && walkFree && people ? P : null);
     // (and Cargo's forklift, fetched at the same moment as Cargo's people are made; never put in on anyone's feet)
@@ -395,6 +397,7 @@ async function boot() {
     if (people) { eyes.push(...people.eyes()); people.onWays(shipEyes); }
     if (pets) pets.eyes(eyes);
     for (const sp of shipPets) sp.eyes(eyes);      // (the doors open for a pet on its way through, as for anyone)
+    if (ownPet) ownPet.eyes(eyes);
     // (a parked ship's ways in come down for the player, never for the station's people, who do not board yet; anyone
     // of them standing on a way's patch is counted, so it waits for them)
     dockWalk.update(dt);
@@ -465,7 +468,15 @@ async function boot() {
   // pets' own brain in each ship's cabin; nothing of theirs runs or is drawn while their ship's cabin is not built
   function startShipCats(seed) {
     Promise.all([import('./pets/pets.js'), import('./pets/shipcats.js')]).then(([m, sc]) => Promise.all(sc.shipCats(pets.chosen).map((C) => m.makePets({ W, walls, seed, ship: sc.shipCatOptions(boarding, C) }))))
-      .then((L) => { shipPets = GAME.shipPets = L; return Promise.all(L.map((p) => p.ready)); }).then(() => { GAME.shipPetsReady = true; }).catch(fail);
+      .then((L) => { shipPets = GAME.shipPets = L; return Promise.all(L.map((p) => p.ready)); }).then(() => { GAME.shipPetsReady = true; startOwnPet(seed); }).catch(fail);
+  }
+  // YOUR OWN PET (PETS 6): never one of the station's six or the ships' cats (src/pets/found.js NOW.taken); kept with the
+  // crew member, at home in their quarters, aboard with them on a run
+  function startOwnPet(seed) {
+    Promise.all([import('./pets/ownpet.js'), import('./pets/found.js')]).then(([m, f]) => {
+      f.NOW.taken = [...pets.chosen.map((c) => c.id), ...shipPets.flatMap((sp) => sp.chosen.map((c) => c.id))];
+      ownPet = GAME.ownPet = m.makeOwnPet({ W, walls, boarding, seed, crew: () => GAME.player, trip: () => mission.trip, player: () => player && player.P });
+    }).catch(fail);
   }
 
   // ── the start button: the chosen crew member, in their quarters ───────────────────────────────────────────────
