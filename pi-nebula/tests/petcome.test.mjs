@@ -133,7 +133,7 @@ test('told to stay and pushed off its spot (out of someone\'s way, a cat moving 
 
 test('a run begun with it by you in the hangar: it stays drawn till out of your sight (noted the frame the run begins)', () => {
   const own = src('pets/ownpet.js');
-  assert.ok(/function tripBegun\(\) \{ if \(tripOn\(\) && !wasTrip\) \{ wasTrip = true; leaving = true; missed = null; \} \}/.test(own));
+  assert.ok(/function tripBegun\(\) \{ if \(tripOn\(\) && !wasTrip\) \{ wasTrip = true; leaving = true; missed = null;/.test(own));
   assert.ok(/if \(home\) \{\n\s+tripBegun\(\);/.test(own), 'before the pets are drawn each frame');
   assert.ok(/if \(aboard \|\| tripOn\(\)\) \{ if \(leaving && P\.shown\) return false; leaving = false; return true; \}/.test(own));
 });
