@@ -82,16 +82,17 @@ export const MOSS_GLSL = /* glsl */`
 #ifdef FLORA_MOSS
 uniform vec4 uMossK;          // this plant: moss amount, lichen amount, how high the moss reaches (metres), (spare)
 varying float vMossSide;
-// (value noise round a strip, n cells across it, repeating once round it so no seam: as floraPatch, for any n)
+// (value noise round a strip, n cells across it, repeating once round it so no seam: as floraPatch, for any n; FLORA BARK 4:
+// on Normal and Gaming once round the whole stem, floraRowsW strips, so the moss is not the same on every copy round it)
 float floraMossH(vec2 p) { p = vec2(mod(p.x, 4096.0), mod(p.y, 4096.0)); vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }          // (a hash without sin, steady for big cell numbers)
 float floraMossN(vec2 c, float n) { vec2 p = c * n, i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
-  vec2 i1 = i + 1.0, a0 = vec2(mod(i.x, n), i.y), a1 = vec2(mod(i1.x, n), i.y), b0 = vec2(mod(i.x, n), i1.y), b1 = vec2(mod(i1.x, n), i1.y);
+  float nW = n * floraRowsW; vec2 i1 = i + 1.0, a0 = vec2(mod(i.x, nW), i.y), a1 = vec2(mod(i1.x, nW), i.y), b0 = vec2(mod(i.x, nW), i1.y), b1 = vec2(mod(i1.x, nW), i1.y);
   return mix(mix(floraMossH(a0), floraMossH(a1), f.x), mix(floraMossH(b0), floraMossH(b1), f.x), f.y); }
 // (cells round a strip, n across it, repeating once round it: the distance to the nearest cell's middle and its own number;
 // the moss's cushions and the lichen's crusts, each a little body of its own, the same size up the trunk and across it)
 vec2 floraMossCell(vec2 c, float n) { vec2 p = c * n, ip = floor(p), fp = p - ip; float f1 = 9.0, id = 0.0;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-    vec2 g = vec2(float(i), float(j)), cl = ip + g; cl.x = mod(cl.x, n);
+    vec2 g = vec2(float(i), float(j)), cl = ip + g; cl.x = mod(cl.x, n * floraRowsW);
     float d = length(g + 0.1 + 0.8 * vec2(floraMossH(cl), floraMossH(cl + 17.3)) - fp);
     if (d < f1) { f1 = d; id = floraMossH(cl + 41.7); }
   }

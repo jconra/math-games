@@ -290,6 +290,25 @@ export const BARK_WHAT = {
 };
 // how much bark, in metres, one strip's width covers round a trunk (a thick trunk wraps the strip round more than once)
 export const BARK_SPAN = { oak: 0.75, plates: 0.95, birch: 0.6, fibre: 0.4, rings: 9, scales: 0.5, stem: 9, cactus: 9, pad: 0.12, cholla: 0.14, barrel: 9, smooth: 1.1, gum: 1.4, cap: 0.07, moss: 0.09, flesh: 0.4 };
+// (FLORA BARK 4) THE ROUGH BARKS BOLD: the size, in metres round per strip, a rough furrowed bark is laid at on a trunk
+// above its flare, and so (grow.js barkLay: a limb starts at its parent's size) on its limbs as well. The game's maker,
+// shown an oak's limbs before and after FLORA BARK 3: "I think the coarse looks good. But I'd also want it the same on the
+// trunk and the limbs." The oak's limbs had 0.60 m a strip at their foot before edc5dd4f (rigs/flora-bark4/limbsize.mjs),
+// so the oak's bark is drawn at that on trunk and limbs alike; the pines' plates and the stringy barks by the same share of
+// their BARK_SPAN (0.8). Until now a trunk took its wraps from its girth round the flare at its very foot, which made the
+// bark above the flare about half this size (the oak 0.34 m). A recipe's wood.bold sets its own size. Smooth and marked
+// barks (beech, birch, gum, palms, cacti) keep their sizes (BARK_SPAN, from the girth round the flare).
+export const BARK_BOLD = { oak: 0.6, plates: 0.76, fibre: 0.32 };           // (a trunk thinner than its BARK_BOLD_GIRTH round steps down, smoothly, by the square root of its share of it, so a small tree keeps
+// enough marks round it: three plates to a strip, a dogwood's or an apple's trunk wore a pine's plates three round it; an oak
+// strip's seven furrows read as bark even once round a thin trunk)
+export const BARK_BOLD_GIRTH = { plates: 2 };
+// (FLORA BARK 4) NO LEVEL ROWS: round a stem the strip repeats side by side, so the same marks sat at the same height all
+// the way round. On these barks (Normal and Gaming) each copy round a stem is read slid up or down by its own amount, the
+// joins between copies hidden where the lower of the two barks gives way to the higher (in a furrow). To know its
+// neighbours round the stem, the shader is told how many copies there are: a tube's u carries BARK_WRAP_U times that
+// count on top of its strip's place (flora.js VERT takes it off again, so every other use of u is as before). The rings
+// of the palms, the joints of a stem and the cacti's ribs are rows by nature and are left alone.
+export const BARK_STAGGER = ['oak', 'plates', 'birch', 'fibre', 'smooth', 'gum'], BARK_WRAP_U = 256;
 // (FLORA BARK 3) how many times taller than wide a strip is laid up a stem: 1, true to the picture, unless a picture
 // was painted to be seen stretched (grow.js barkLay; a recipe's wood.tall sets its own)
 // The palms' rings were set by eye when they were drawn 1.4 to 2.4 times tall (the date palm most): laid true their rings

@@ -8,7 +8,7 @@
 //   paintAtlas(style, layout) -> { rgba, width, height, cells }     style 'real' | 'low';  layout from packCells()
 //   paintBark(style) -> { rgba, width, height, stats }   (bark: red light, green mark, blue height, alpha how open; FLORA BARK)
 import { mulberry32 } from './rng.js?v=46';
-import { CELL_NAMES, BARK, BARKS, BARK_FINE, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=49';
+import { CELL_NAMES, BARK, BARKS, BARK_FINE, packCells, SPROUT_SHAPES, HEADS2 } from './cells.js?v=50';
 
 const TAU = Math.PI * 2;
 const c8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
