@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs pi-nebula, from the Sound Lab at commit 5417e4c. Change the engine (engine.js) or a sound (sounds/pi-nebula.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs pi-nebula, from the Sound Lab at commit 1024489. Change the engine (engine.js) or a sound (sounds/pi-nebula.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -1576,6 +1576,43 @@ export const PATCH_PRESETS = {
     { id: 'out-g', type: 'gain', name: 'breath out', gain: 0 },
     { id: 'out-w', type: 'osc', name: 'puff out', wave: 'custom', harm: { real: [0,0,-0.2546,0,0.0728,0,0.007,0,-0.002,0,-0.0025,0,-0.0013,0,-0.0001], imag: [0,-0.3309,0,0.1586,0,-0.0167,0,-0.0085,0,-0.0025,0,0.0002,0,0.001,0]}, freq: 5.3, level: 1 },
     { id: 'out-l', type: 'value', name: 'puff out lift', value: 0.2228 },
+    { id: 'soft', type: 'filter', name: 'soft and low', ftype: 'lowpass', freq: 1100, Q: 0.5 },
+    { id: 't-lp', type: 'math', name: 'tone→soft', mul: 150 },
+    { id: 'out', type: 'out', name: 'output', gain: 1.5 },
+  ], cables: [
+    { from: 'tone', to: 't-lp' }, { from: 't-lp', to: 'soft', port: 'freq' }, { from: 'n', to: 'in-f' }, { from: 'in-f', to: 'in-g' }, { from: 'in-w', to: 'in-g', port: 'gain' }, { from: 'in-l', to: 'in-g', port: 'gain' }, { from: 'in-g', to: 'soft' }, { from: 'n', to: 'out-f' }, { from: 'out-f', to: 'out-g' }, { from: 'out-w', to: 'out-g', port: 'gain' }, { from: 'out-l', to: 'out-g', port: 'gain' }, { from: 'out-g', to: 'soft' }, { from: 'soft', to: 'out' },
+  ] },
+  // PETS 7 (2026-12-17): the game's maker asked for the panting slower. D and E are A exactly (the same breath, bands,
+  //  low-pass and puff shapes, each puff the same share of its in-and-out), at 3 and 2.5 in-and-outs a second. The game
+  //  plays D for the small dogs and E for the big dogs (src/pets/petsounds.js); A, B and C stay here.
+  'PET — PANT D': { group: 'PETS', project: 'pi-nebula', name: 'Panting D (3 a second, A slower)', kind: 'drone', dur: 4 , nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'breath', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'in-f', type: 'filter', name: 'breath in', ftype: 'bandpass', freq: 1250, Q: 0.7 },
+    { id: 'in-g', type: 'gain', name: 'breath in', gain: 0 },
+    { id: 'in-w', type: 'osc', name: 'puff in', wave: 'custom', harm: { real: [0,0,-0.2546,0,0.0728,0,0.007,0,-0.002,0,-0.0025,0,-0.0013,0,-0.0001], imag: [0,0.3309,0,-0.1586,0,0.0167,0,0.0085,0,0.0025,0,-0.0002,0,-0.001,0]}, freq: 3, level: 0.8 },
+    { id: 'in-l', type: 'value', name: 'puff in lift', value: 0.1782 },
+    { id: 'out-f', type: 'filter', name: 'breath out', ftype: 'bandpass', freq: 900, Q: 0.6 },
+    { id: 'out-g', type: 'gain', name: 'breath out', gain: 0 },
+    { id: 'out-w', type: 'osc', name: 'puff out', wave: 'custom', harm: { real: [0,0,-0.2579,0,0.0606,0,0.0097,0,0.0006,0,-0.0014,0,-0.0013,0,-0.0007], imag: [0,-0.3459,0,0.1508,0,-0.0075,0,-0.0066,0,-0.0032,0,-0.0009,0,0.0002,0]}, freq: 3, level: 1 },
+    { id: 'out-l', type: 'value', name: 'puff out lift', value: 0.2372 },
+    { id: 'soft', type: 'filter', name: 'soft and low', ftype: 'lowpass', freq: 1100, Q: 0.5 },
+    { id: 't-lp', type: 'math', name: 'tone→soft', mul: 150 },
+    { id: 'out', type: 'out', name: 'output', gain: 1.5 },
+  ], cables: [
+    { from: 'tone', to: 't-lp' }, { from: 't-lp', to: 'soft', port: 'freq' }, { from: 'n', to: 'in-f' }, { from: 'in-f', to: 'in-g' }, { from: 'in-w', to: 'in-g', port: 'gain' }, { from: 'in-l', to: 'in-g', port: 'gain' }, { from: 'in-g', to: 'soft' }, { from: 'n', to: 'out-f' }, { from: 'out-f', to: 'out-g' }, { from: 'out-w', to: 'out-g', port: 'gain' }, { from: 'out-l', to: 'out-g', port: 'gain' }, { from: 'out-g', to: 'soft' }, { from: 'soft', to: 'out' },
+  ] },
+  'PET — PANT E': { group: 'PETS', project: 'pi-nebula', name: 'Panting E (2.5 a second, A slower still)', kind: 'drone', dur: 4 , nodes: [
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'n', type: 'noise', name: 'breath', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'in-f', type: 'filter', name: 'breath in', ftype: 'bandpass', freq: 1250, Q: 0.7 },
+    { id: 'in-g', type: 'gain', name: 'breath in', gain: 0 },
+    { id: 'in-w', type: 'osc', name: 'puff in', wave: 'custom', harm: { real: [0,0,-0.2546,0,0.0728,0,0.007,0,-0.002,0,-0.0025,0,-0.0013,0,-0.0001], imag: [0,0.3309,0,-0.1586,0,0.0167,0,0.0085,0,0.0025,0,-0.0002,0,-0.001,0]}, freq: 2.5, level: 0.8 },
+    { id: 'in-l', type: 'value', name: 'puff in lift', value: 0.1782 },
+    { id: 'out-f', type: 'filter', name: 'breath out', ftype: 'bandpass', freq: 900, Q: 0.6 },
+    { id: 'out-g', type: 'gain', name: 'breath out', gain: 0 },
+    { id: 'out-w', type: 'osc', name: 'puff out', wave: 'custom', harm: { real: [0,0,-0.2579,0,0.0606,0,0.0097,0,0.0006,0,-0.0014,0,-0.0013,0,-0.0007], imag: [0,-0.3459,0,0.1508,0,-0.0075,0,-0.0066,0,-0.0032,0,-0.0009,0,0.0002,0]}, freq: 2.5, level: 1 },
+    { id: 'out-l', type: 'value', name: 'puff out lift', value: 0.2372 },
     { id: 'soft', type: 'filter', name: 'soft and low', ftype: 'lowpass', freq: 1100, Q: 0.5 },
     { id: 't-lp', type: 'math', name: 'tone→soft', mul: 150 },
     { id: 'out', type: 'out', name: 'output', gain: 1.5 },

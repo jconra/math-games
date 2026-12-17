@@ -48,7 +48,7 @@ test('the game: the prompt is the game\'s own, "Pet" with its key beside it (nev
   const src = readFileSync(new URL('../src/pets/pets.js', import.meta.url), 'utf8');
   assert.ok(src.includes("'pnj-prompt ppet'") && src.includes('Pet<kbd>E</kbd>'), 'the job prompt\'s look, E beside "Pet"');
   assert.ok(!/<kbd>\d<\/kbd>/.test(src), 'no key number in the button');
-  assert.ok(src.includes("e.key !== 'e'") && src.includes("addEventListener('click'"), 'E on a keyboard, a tap on a phone');
+  assert.ok(src.includes("e.key === 'e'") && src.includes("addEventListener('click'"), 'E on a keyboard, a tap on a phone');
   // (cancel: the player moved or gone off, from coming, up, holding or going down; a dog up on the leg gets down first)
   assert.ok(src.includes('PETTING.moved') && src.includes('PETTING.leave') && src.includes('PETTING.going') && src.includes('function petCancel('));
   assert.ok(/cur\.clip === 'PawsUp' \|\| cur\.clip === 'PawsUpHold'\)[^]*?clip: 'PawsDown'/.test(src), 'let go while up: it comes down first');

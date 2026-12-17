@@ -16,7 +16,9 @@
 //     and then as it is petted (BARK.petted of the times); never within BARK.gap of any other bark, so never a barking
 //     dog and never two dogs answering each other.
 //   - A DOG PANTS for a few seconds (PANT.secs) once it stops after trotting, dashing or bounding at least PANT.ran
-//     seconds, when it is within PANT.near of the ears; the Sound Lab's panting take A; one at a time; quiet.
+//     seconds, when it is within PANT.near of the ears; one at a time; quiet. PETS 7 (the game's maker on take A, "Four
+//     puffs a second, soft and dark ... Slower than this might actually be better"): A's own sound slower, the Sound
+//     Lab's take D (3 in-and-outs a second) for the small dogs and E (2.5) for the big ones.
 //   - PAWS on the deck as each of the pet's drawn feet lands (the walking, trotting, bounding clips' own landings,
 //     src/pets/legs.js landsOf, passed in as `landed`), for small (cats and the small dogs) and big; quiet, about 11 dB
 //     under the crew's own steps at the same distance (SM/PETS_5.md); only the nearest few pets (PAWS.most).
@@ -35,7 +37,7 @@
 import { sound as gameSound } from '../sound.js';
 
 export const PET_CLIPS = { meow: ['meow_B', 'meow_C'], barkSmall: 'bark_small_A', barkBig: 'bark_big_E' };
-export const PET_PATCHES = { purr: 'PET — PURR B', pawSmall: 'PET — PAW SMALL A', pawBig: 'PET — PAW BIG A', pant: 'PET — PANT A', pantTakes: ['PET — PANT A', 'PET — PANT B', 'PET — PANT C'] };
+export const PET_PATCHES = { purr: 'PET — PURR B', pawSmall: 'PET — PAW SMALL A', pawBig: 'PET — PAW BIG A', pant: 'PET — PANT E', pantSmall: 'PET — PANT D', pantTakes: ['PET — PANT A', 'PET — PANT B', 'PET — PANT C', 'PET — PANT D', 'PET — PANT E'] };
 // HOW LOUD (the volume given to the player, before the group and the HUD's volume), from offline renders and the clips'
 // own levels (SM/PETS_5.md): with the HUD as it starts, a pet by the player heard from the camera behind them at about
 // a meow -32 dB, a bark -33, the purr -40, the panting -44; a paw -56 (small) and -54 (big), against the crew's metal
@@ -129,7 +131,7 @@ export function makePetSounds({ sound = gameSound, rand = Math.random, base = DI
       if (purrP && !purr) { const h = sound.patch(PET_PATCHES.purr, { at: at(purrP, PET_HEARD.up.cat), volume: PET_LEVEL.purr, fade: PURR.fadeIn, most: PURR.most, ...heard }); if (h) { purr = { no: purrP.no, h }; note('purr', purrP, ears, PET_LEVEL.purr); } }
       else if (purr && purrP) purr.h.move(at(purrP, PET_HEARD.up.cat));
       if (pant && (!pantP || pant.no !== pantP.no || !pant.h.on)) pant = stopDrone(pant, PANT.fadeOut);
-      if (pantP && !pant) { const left = own.get(pantP.no).pantUntil - clock; const h = sound.patch(PET_PATCHES.pant, { at: at(pantP, PET_HEARD.up.dog), volume: PET_LEVEL.pant, fade: PANT.fadeIn, most: left + PANT.fadeOut + 0.5, values: { tone: (rand() * 2 - 1) * 0.5 }, ...heard }); if (h) { pant = { no: pantP.no, h }; note('pant', pantP, ears, PET_LEVEL.pant); } }
+      if (pantP && !pant) { const left = own.get(pantP.no).pantUntil - clock; const h = sound.patch(pantP.small ? PET_PATCHES.pantSmall : PET_PATCHES.pant, { at: at(pantP, PET_HEARD.up.dog), volume: PET_LEVEL.pant, fade: PANT.fadeIn, most: left + PANT.fadeOut + 0.5, values: { tone: (rand() * 2 - 1) * 0.5 }, ...heard }); if (h) { pant = { no: pantP.no, h }; note('pant', pantP, ears, PET_LEVEL.pant); } }
       else if (pant && pantP) pant.h.move(at(pantP, PET_HEARD.up.dog));
     },
     stopAll() { purr = stopDrone(purr, 0.2); pant = stopDrone(pant, 0.2); },

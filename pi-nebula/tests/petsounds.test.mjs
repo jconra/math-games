@@ -100,6 +100,23 @@ test('panting: only after a run, for a few seconds, quiet, one at a time', () =>
   assert.equal([...S.on].filter((h) => h.name === PET_PATCHES.pant).length, 0, 'then it stops');
 });
 
+test('panting slower (PETS 7): A\'s own sound at 3 in-and-outs a second for the small dogs, 2.5 for the big', () => {
+  const A = PATCH_PRESETS['PET — PANT A'], small = PATCH_PRESETS[PET_PATCHES.pantSmall], big = PATCH_PRESETS[PET_PATCHES.pant];
+  assert.equal(PET_PATCHES.pantSmall, 'PET — PANT D'); assert.equal(PET_PATCHES.pant, 'PET — PANT E');
+  const rate = (P) => [...new Set(P.nodes.filter((n) => n.type === 'osc').map((n) => n.freq))];
+  assert.deepEqual(rate(small), [3]); assert.deepEqual(rate(big), [2.5]);
+  // (all else as A: the same nodes, the puffs' shapes, the bands, the low-pass, the level)
+  const but = (P) => JSON.stringify(P.nodes.map((n) => (n.type === 'osc' ? { ...n, freq: 0 } : n)));
+  assert.equal(but(small), but(A)); assert.equal(but(big), but(A));
+  assert.deepEqual(small.cables, A.cables); assert.deepEqual(big.cables, A.cables);
+  for (const [o, want] of [[{ small: true }, PET_PATCHES.pantSmall], [{}, PET_PATCHES.pant]]) {
+    const S = standIn(), P = makePetSounds({ sound: S, rand: seq(5) });
+    for (let t = 0; t < PANT.ran + 0.5; t += 0.1) P.update(0.1, { pets: [dog(1, 1, 0, { running: true, ...o })], ears, player: me });
+    P.update(0.1, { pets: [dog(1, 1, 0, o)], ears, player: me });
+    assert.deepEqual(S.patches.map((h) => h.name).filter((n) => /PANT/.test(n)), [want], JSON.stringify(o));
+  }
+});
+
 test('paws as the feet land: the nearest few, small or big, under the crew\'s own steps', () => {
   const S = standIn(), P = makePetSounds({ sound: S, rand: seq(13) });
   const pets = [cat(1, 1, 0, { landed: 1 }), dog(2, 2, 0, { landed: 1 }), dog(3, 3, 0, { landed: 1, small: true }), dog(4, 4, 0, { landed: 1 }), dog(5, 20, 0, { landed: 1 })];

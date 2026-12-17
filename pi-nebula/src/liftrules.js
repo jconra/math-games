@@ -12,7 +12,8 @@
 import { LIFT, STOPS, TOWER, STORE } from '../kit/places-plan.js';
 
 export { STOPS };
-export const RIDE = { shut: 1.1, go: 1.3, open: 0.9 };
+// (hold: the most its doors are held open, a ride picked, for someone still on the way into the box with the player: PETS 7)
+export const RIDE = { shut: 1.1, go: 1.3, open: 0.9, hold: 6 };
 const byId = (id) => STOPS.find((s) => s.id === id) || null;
 const xyz = (p) => (Array.isArray(p) ? p : [p.x, p.y, p.z]);
 // a point in a stop's own frame (its doorway toward +z, as the box is drawn), and back

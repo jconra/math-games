@@ -58,6 +58,8 @@ MOOD[S_PET] = 'pet'; CYCLES.pet = PET_MOOD;
 // m: a pet's middle never nearer a wall than this (a slim person: walls.free), the farthest it is drawn from the camera,
 // and nearer than which its clips are posed every frame (every other frame beyond)
 export const PET_R = 0.22, SEEN = 32, NEAR_POSE = 12;
+// (PETS 7: the most an own pet coming along behind you quickens its own trot or bound to keep up: speedFor)
+export const HURRY = 1.35;
 // radians a second, at the least, that a pet turns round when it sets off facing away from where it goes (its paws held,
 // stepping round: a dog turns round quickly, a cat a little slower)
 const ROUND = { dog: 1.2, cat: 0.9 };
@@ -83,7 +85,7 @@ const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
 const _v = new THREE.Vector3(), _s = new THREE.Sphere(new THREE.Vector3(), 0.8), _f = new THREE.Frustum(), _pm = new THREE.Matrix4(), _cw = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 
-export async function makePets({ W, walls, seed = 'station', people = () => null, n = PETS_ON, base = new URL('../../assets/pets/', import.meta.url).href, sounds = undefined, ship = null, field = null }) {
+export async function makePets({ W, walls, seed = 'station', people = () => null, n = PETS_ON, base = new URL('../../assets/pets/', import.meta.url).href, sounds = undefined, ship = null, field = null, others = null }) {
   // (PETS 5: the pets heard, src/pets/petsounds.js; sounds: null for none, as the rigs and labs may ask)
   const heard = sounds === undefined ? makePetSounds() : sounds;
   const t0 = performance.now();
@@ -92,8 +94,9 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   const rnd = seeded(seedOf(seed) ^ 0x5bd1e995);
   // (the room a point is in, by the station's own rooms; cached on a quarter-metre grid, for the ways' many asks)
   const roomCache = new Map();
-  const roomAt = field ? () => 'ground' : ship ? (x, y, z) => ship.rooms(x, y, z) : (x, y, z) => { const k = Math.round(x * 4) + ',' + Math.round(y * 2) + ',' + Math.round(z * 4); let r = roomCache.get(k); if (r === undefined) { const zz = W.zoneAt(_v.set(x, y + 0.5, z)); r = zz ? zz.id : null; roomCache.set(k, r); } return r; };
-  const okRoom = field ? () => true : ship ? (x, y, z) => !!ship.rooms(x, y, z) : (x, y, z) => roamable(roomAt(x, y, z));
+  // (PETS 7: your own pet in the station is a field's walker too, with rooms of its own: field.rooms(x, y, z) -> a room or null)
+  const roomAt = field ? (field.rooms ? (x, y, z) => field.rooms(x, y, z) : () => 'ground') : ship ? (x, y, z) => ship.rooms(x, y, z) : (x, y, z) => { const k = Math.round(x * 4) + ',' + Math.round(y * 2) + ',' + Math.round(z * 4); let r = roomCache.get(k); if (r === undefined) { const zz = W.zoneAt(_v.set(x, y + 0.5, z)); r = zz ? zz.id : null; roomCache.set(k, r); } return r; };
+  const okRoom = field ? (field.rooms ? (x, y, z) => !!field.rooms(x, y, z) : () => true) : ship ? (x, y, z) => !!ship.rooms(x, y, z) : (x, y, z) => roamable(roomAt(x, y, z));
   // (PETS 6, OUT ON A WORLD (field): open ground is not a station's level floor. Where field.loose(x, z) says a point is
   // on the ground, a floor a little higher or lower than the pet's own is still the same floor, by how far off it is (as
   // a slope is walked), and its body may stand over ground that is not quite level)
@@ -150,6 +153,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     if (!doorAts) doorAts = doors();
     for (const d of doorAts) if (Math.abs(d.y - y) < 2.5 && Math.hypot(d.x - x, d.z - z) < (ship ? SHIP_CAT.door : 1.5)) return no('door');
     for (const Q of list) if (Q !== P) { const q = Q.act && Q.act.to ? Q.act.to : Q.pos; if (Math.hypot(q.x - x, q.z - z) < 1.0 || Math.hypot(Q.pos.x - x, Q.pos.z - z) < 0.8) return no('pet'); }
+    // (PETS 7: and the pets of the other walkers about the same floors: the station's and your own pet keep apart)
+    if (others) for (const Q of others()) { if (!Q.pos || Math.abs(Q.pos.y - y) > 1) continue; const q = Q.act && Q.act.to ? Q.act.to : Q.pos; if (Math.hypot(q.x - x, q.z - z) < 1.0 || Math.hypot(Q.pos.x - x, Q.pos.z - z) < 0.8) return no('pet'); }
     return true;
   }
   // how near a wall a point is (0 open floor .. 1 against walls on several sides): a cat likes to keep out of the way
@@ -259,12 +264,13 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   function tails(A) { const w = A.way, t = new Array(w.length).fill(0); for (let i = w.length - 2; i >= 0; i--) t[i] = t[i + 1] + Math.hypot(w[i + 1].x - w[i].x, w[i + 1].z - w[i].z); A.tail = t; A.left = t[0]; }
   // HOW FAST, going somewhere (src/pets/petlife.js GOING): a cat's dash at a run; a dog briskly at a trot till its last
   // steps; else the walk (a cat getting out of someone's way at its trot, as before)
+  // (PETS 7: A.hurry, m/s: your own pet behind you as it comes along, its trot or bound quickened toward your pace, to
+  // at most HURRY times its own (its clip played that much faster, so its feet still keep to the floor))
   function speedFor(P, A) {
     P.bounding = boundsNow(P.kind, A.bound, P.straight || 0, A.left ?? 0, P.bounding);
-    if (P.bounding) return boundOf(P.clips, P.s);
-    if (A.why === 'dash') return dashOf(P.clips, P.s);
-    if (A.brisk && (A.left ?? 9) > GOING.easeLast) return briskOf(PET[P.id].shoulder, P.clips, P.s);
-    return paceOf(P.kind, P.clips, P.s, A.trot || (A.why === 'yield' && P.kind === 'cat'));
+    const v = P.bounding ? boundOf(P.clips, P.s) : A.why === 'dash' ? dashOf(P.clips, P.s) : A.brisk && (A.left ?? 9) > GOING.easeLast ? briskOf(PET[P.id].shoulder, P.clips, P.s) : paceOf(P.kind, P.clips, P.s, A.trot || (A.why === 'yield' && P.kind === 'cat'));
+    if (!A.hurry || (A.left ?? 9) < GOING.easeLast || !(P.bounding || A.trot || A.brisk)) return v;
+    return Math.max(v, Math.min(A.hurry, v * HURRY));
   }
   function standOrRest(P, what, secs) { P.mull = null; P.act = { do: what, until: now + secs }; P.want = 0; }
   let lastPlayer = null;
@@ -286,13 +292,13 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
       const d = crowd.drivers.get(P.no), dashing = list.some((Q) => Q.act && Q.act.why === 'dash');
       const near = lastPlayer && Math.abs(lastPlayer.pos.y - P.pos.y) < 1 && Math.hypot(lastPlayer.pos.x - P.pos.x, lastPlayer.pos.z - P.pos.z) < MEET.cat + 1;
       if (!dashing && !near && !(d && (d.lying || d.rising))) {
-        const galley = P.home === 'galley' || !!ship, s = galley ? yield* findWay(P, P.H.pos, 0.3, P.H.r + 0.4, { away: { p: P.pos, d: 1.8 }, tries: 40 })
+        const galley = P.home === 'galley' || !!ship || !!field, s = galley ? yield* findWay(P, P.H.pos, 0.3, P.H.r + 0.4, { away: { p: P.pos, d: 1.8 }, tries: 40 })
           : yield* findWay(P, P.pos, GOING.dashTo[0], GOING.dashTo[1], { tries: 40 });
         if (s && !list.some((Q) => Q.act && Q.act.why === 'dash')) return goTo(P, s, { do: 'stand', secs: L(P).stand[0] + rnd() * 12 }, { why: 'dash' });
       }
       a.do = 'wander';
     }
-    if (a.do === 'wander' || a.do === 'visit' && (P.home === 'galley' || ship)) {
+    if (a.do === 'wander' || a.do === 'visit' && (P.home === 'galley' || ship || field)) {
       const lie = rnd() < (cat ? 0.6 : 0.35), s = yield* findWay(P, P.H.pos, 0.6, P.H.r + (P.home === 'galley' ? 0.4 : 1), { pref, lie });
       if (s) return goTo(P, s, lie ? { do: 'rest', secs: L(P).rest[0] + rnd() * 40 } : { do: 'stand', secs: L(P).stand[0] + rnd() * 15 });
       return standOrRest(P, 'stand', 8 + rnd() * 10);
@@ -430,7 +436,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     const d = crowd.drivers.get(P.no), lying = !!(d && (d.lying || d.rising));
     // (anyone walking up to it: out of their way; nearer for one standing, further off for one lying, as getting up takes
     // a moment)
-    if (!(A && A.do === 'walk' && A.why === 'yield') && now - (P.yieldTry || -9) > 1) {
+    // (PETS 7: field.still(P): your own pet in the lift's small box with you, where there is nowhere to step aside to)
+    if (!(A && A.do === 'walk' && A.why === 'yield') && now - (P.yieldTry || -9) > 1 && !(field && field.still && field.still(P))) {
       for (const w of W8) {
         if (Math.abs(w.pos.y - P.pos.y) > 1) continue;
         // (the player walking up to a lying pet is met, below, not fled from: it gets up only if they walk right at it)
@@ -456,7 +463,9 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     // (still turning it over: it stays as it is; one walking stops for it)
     if (P.mull) { mullOn(P); if (P.mull) { if (P.act.do === 'walk') { P.want = 0; P.lastT = now; } return; } if (P.act !== A) return; }
     // (PETS 6: out on a world, what it does is its script's: src/planet/petmeet.js)
-    if (field && field.think && field.think(P, dt, player, ctl)) return;
+    // (PETS 7, field.paced: your own pet coming along in the station, its pace kept up to its walk's as it changes: a
+    // trot, a bound, a hurry to keep up)
+    if (field && field.think && field.think(P, dt, player, ctl)) { if (field.paced && P.act && P.act.do === 'walk' && !lying && !P.mull) P.want = speedFor(P, P.act); return; }
     // (the player near: a dog looks up or comes; a cat looks, and may move off)
     if (player && now - P.metAt > MEET.again && Math.abs(player.pos.y - P.pos.y) < 1 && (!A || A.do !== 'walk')) {
       const dist = Math.hypot(player.pos.x - P.pos.x, player.pos.z - P.pos.z);
@@ -508,14 +517,16 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     // (a corner of the way is passed once near it, as near as its turn allows, so it never circles one)
     // (coming to be petted, the point it lines up from is only a guide: passed wider, so a slow pet never circles it)
     // (and the point beside its spot it walks in wide to is reached, not cut across from)
-    const passOf = (i) => A.why !== 'pet' ? Math.max(0.18, Math.min(0.45, P.half)) : A.way[i].pre ? 0.06 : i === A.way.length - 2 || (A.way[i + 1] && A.way[i + 1].pre) ? 0.4 : Math.max(0.18, Math.min(0.45, P.half));
+    // (PETS 7: into the lift's small box with you as carefully: `close`)
+    const close = A.why === 'pet' || A.why === 'lift';
+    const passOf = (i) => !close ? Math.max(0.18, Math.min(0.45, P.half)) : A.way[i].pre ? 0.06 : i === A.way.length - 2 || (A.way[i + 1] && A.way[i + 1].pre) ? 0.4 : Math.max(0.18, Math.min(0.45, P.half));
     // (and only with the way on from here clear: cut sooner by a door's frame, it walked into the frame and stayed there)
     const onClear = (g) => { const L1 = Math.hypot(g.x - P.pos.x, g.z - P.pos.z) || 1; for (let u = 0.1; u <= Math.min(0.6, L1); u += 0.1) if (!walls.free(P.pos.x + (g.x - P.pos.x) / L1 * u, P.pos.y, P.pos.z + (g.z - P.pos.z) / L1 * u, PET_R - 0.02)) return false; return true; };
     let cut = true;
-    while (goal && A.i < A.way.length - 1) { const d = Math.hypot(goal.x - P.pos.x, goal.z - P.pos.z); if (d >= passOf(A.i)) break; if (d > 0.1 && A.why !== 'pet' && !onClear(A.way[A.i + 1])) { cut = false; break; } A.i++; goal = A.way[A.i]; }
+    while (goal && A.i < A.way.length - 1) { const d = Math.hypot(goal.x - P.pos.x, goal.z - P.pos.z); if (d >= passOf(A.i)) break; if (d > 0.1 && !close && !onClear(A.way[A.i + 1])) { cut = false; break; } A.i++; goal = A.way[A.i]; }
     const pass = passOf(A.i);
     const dx = goal.x - P.pos.x, dz = goal.z - P.pos.z, dist = Math.hypot(dx, dz);
-    if (A.i >= A.way.length - 1 && dist < (A.why === 'pet' ? 0.03 : 0.12)) { arrive(P); return; }   // (come to be petted: right to its spot, its paws to go on a leg)
+    if (A.i >= A.way.length - 1 && dist < (A.why === 'pet' ? 0.03 : close ? 0.06 : 0.12)) { arrive(P); return; }   // (come to be petted: right to its spot, its paws to go on a leg)
     // (SLOWING FOR A TURN, PETS 3: on the long steps a dog trots at 1 to 2 m/s, so coming up to a corner of its way it
     // eases down to the pace it can walk round it at (petlife.js TURN), and back up after)
     let corner = Infinity;
@@ -531,7 +542,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     // (a big turn, or turning round: walked round at its walk, then off at its pace once it faces its way; a dog does not
     // swing round at a trot, and its paws can stay put through a turn walked)
     const round = !!P.turnSide || Math.abs(err) > 0.8;
-    const turn = Math.min(!round && (A.trot || A.brisk || A.why === 'dash') ? 3.2 : 2.6, (P.pressed > 0.25 ? 2.6 : Math.max(P.turnSide ? (A.why === 'pet' ? PIVOT[P.kind] : ROUND[P.kind]) || 1 : 0.25, P.v / R))) * dt;   // (pressed against a wall or a door's frame a moment: it turns away as it steps, sharply)
+    const turn = Math.min(!round && (A.trot || A.brisk || A.why === 'dash') ? 3.2 : 2.6, (P.pressed > 0.25 ? 2.6 : Math.max(P.turnSide ? (close ? PIVOT[P.kind] : ROUND[P.kind]) || 1 : 0.25, P.v / R))) * dt;   // (pressed against a wall or a door's frame a moment: it turns away as it steps, sharply)
     // (a wide turn, facing away from where it goes: round by the side with more room, kept to till it is nearly round)
     if (Math.abs(err) > 1.5) {
       if (!P.turnSide) { const sx = Math.cos(P.heading), sz = -Math.sin(P.heading), room = (k) => { let n = 0; for (const d of [0.3, 0.5, 0.7]) if (walls.free(P.pos.x + sx * d * k, P.pos.y, P.pos.z + sz * d * k, PET_R)) n++; return n; };
@@ -547,23 +558,30 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     // (anyone, or another pet, just ahead: it waits; a while held up, it works out the way again or gives up)
     const fx = Math.sin(P.heading), fz = Math.cos(P.heading);
     let blocked = false;
-    const near = (q, r) => { const ox = q.x - P.pos.x, oz = q.z - P.pos.z, ah = ox * fx + oz * fz; return Math.abs(q.y - P.pos.y) < 1 && ah > 0 && ah < r + P.half && Math.abs(-ox * fz + oz * fx) < 0.42; };
+    const near = (q, r, lat = 0.42) => { const ox = q.x - P.pos.x, oz = q.z - P.pos.z, ah = ox * fx + oz * fz; return Math.abs(q.y - P.pos.y) < 1 && ah > 0 && ah < r + P.half && Math.abs(-ox * fz + oz * fx) < lat; };
     // (how far ahead it looks for someone in its way: further the faster it goes, so a trotting dog stops in time; PETS 3)
     const look = LOOK.ahead * P.v;
-    for (const w of W8) if (!((A.why === 'pet' || A.why === 'petted') && w.player) && near(w.pos, 0.45 + look)) { blocked = true; break; }
+    for (const w of W8) if (!((A.why === 'pet' || A.why === 'petted' || A.why === 'lift') && w.player) && near(w.pos, 0.45 + look)) { blocked = true; break; }
     if (!blocked) for (const Q of list) if (Q !== P && near(Q.pos, 0.35 + Q.half + look * 0.6)) { blocked = true; break; }
+    // (PETS 7: and the other walkers' pets (the station's, your own): one standing or lying in its way a moment, a way round
+    // it worked out, a little wide of it)
+    let byPet = null;
+    // (passed by as near as the two bodies' widths allow)
+    if (!blocked && others) for (const Q of others()) if (Q.pos && near(Q.pos, 0.35 + (Q.half || 0.3) + look * 0.6, (P.wide + (Q.wide || 0.3)) / 2 + 0.1)) { blocked = true; byPet = Q; break; }
+    if (byPet && (byPet.v || 0) < 0.05) { A.byPet = (A.byPet || 0) + dt; if (A.byPet > 1.2 && !A.anew && (A.dodged || 0) < 3) { A.byPet = 0; A.dodged = (A.dodged || 0) + 1; const q = byPet.pos.clone(), p0 = P.pos.clone(), r = 0.3 + (byPet.wide || 0.3) / 2 + P.wide / 2, av = avoidFor(P); A.anew = { S: walls.plan(P.pos, A.to, { avoid: (x, z) => av(x, z) || (Math.hypot(x - q.x, z - q.z) < r && Math.hypot(x - p0.x, z - p0.z) > 0.3), most: searchMost(P.pos, A.to) }), orStop: false }; } }
+    else A.byPet = 0;
     const pace = round && A.why !== 'yield' ? Math.min(P.want, paceOf(P.kind, P.clips, P.s, false)) : P.want;
     let v = blocked ? 0 : Math.min(corner, pace * (Math.abs(err) > 1.1 ? 0.6 : Math.abs(err) > 0.5 ? 0.8 : 1));
     // (coming to be petted, close by the player: a big turn taken slowly, in small steps nearly on the spot, not round a
     // circle that would take it through their legs)
-    if (A.why === 'pet' && round) v = Math.min(v, 0.1);
+    if (close && round) v = Math.min(v, 0.1);
     if (!cut) v = Math.min(v, Math.max(0.25, dist * 1.5));
     if (A.i >= A.way.length - 1) v = Math.min(v, Math.max(0.12, dist * 2.5));
     P.v = damp(P.v, v, 8, dt);
     let got = 0;
     // (the last few centimetres to its spot by the player, taken straight at it as it squares up: a small step, not a circle
     // round a spot its turn cannot reach)
-    const last = A.why === 'pet' && A.i >= A.way.length - 1 && dist < 0.22, mx = last ? dx / (dist || 1) : fx, mz = last ? dz / (dist || 1) : fz;
+    const last = close && A.i >= A.way.length - 1 && dist < 0.22, mx = last ? dx / (dist || 1) : fx, mz = last ? dz / (dist || 1) : fz;
     if (last) { const e = wrap(A.heading - P.heading); P.heading = wrap(P.heading + Math.sign(e) * Math.min(Math.abs(e), 2 * dt)); }
     if (P.v > 0.01) { got = walls.move(P.pos, mx * P.v * dt, mz * P.v * dt, PET_R); P.pressed = got < P.v * dt * 0.5 ? (P.pressed || 0) + dt : 0; } else P.pressed = 0;
     // (the legs are played from the ground really covered, so a pet held against a wall stands rather than walks on the spot)
@@ -849,19 +867,35 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   }
   // THE PROMPT: the game's own (the job prompt's look, src/jobs/jobs.css .pnj-prompt): the pet's name and "Pet" (E; a tap on
   // a phone, the key not shown there), only while no other prompt or a person's card is up
-  let offer = null, promptEl = null, otherUp = false, lastCamAt = null, onKey = null;
-  function promptFor(P) {
+  // (PETS 7, your own pet: a second button beside Pet, field.more's: "Come" while it stays, "Stay" while it comes along
+  // (G on a keyboard, a key nothing else on foot uses; a tap on a phone); shown for it, near and on your floor, even when
+  // it is not to be petted just now (lying down), with Pet left off then)
+  let offer = null, moreFor = null, promptEl = null, otherUp = false, lastCamAt = null, onKey = null;
+  const typing = (e) => { const t = e.target; return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
+  function pressMore() { if (moreFor && field && field.more) { field.more.press(moreFor); promptEl.dataset.more = ''; } }
+  function promptFor(P, petOk = true) {
     if (typeof document === 'undefined') return;
     if (!promptEl) {
       promptEl = document.createElement('div'); promptEl.className = 'pnj-prompt ppet'; promptEl.hidden = true;
-      promptEl.innerHTML = '<div class="pnj-pw"><b></b><small></small></div><button type="button" class="pnj-go">Pet<kbd>E</kbd></button>';
-      promptEl.querySelector('button').addEventListener('click', () => { if (offer) petNow(offer, lastPlayer); });
-      addEventListener('keydown', (onKey = (e) => { if (promptEl.hidden || e.repeat || (e.key !== 'e' && e.key !== 'E')) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; if (offer) { e.preventDefault(); petNow(offer, lastPlayer); } }));
+      promptEl.innerHTML = '<div class="pnj-pw"><b></b><small></small></div><button type="button" class="pnj-go ppet-pet">Pet<kbd>E</kbd></button>' + (field && field.more ? '<button type="button" class="pnj-go ppet-more" hidden><span></span><kbd>G</kbd></button>' : '');
+      promptEl.querySelector('.ppet-pet').addEventListener('click', () => { if (offer) petNow(offer, lastPlayer); });
+      const mb = promptEl.querySelector('.ppet-more'); if (mb) mb.addEventListener('click', pressMore);
+      addEventListener('keydown', (onKey = (e) => {
+        if (promptEl.hidden || e.repeat || typing(e)) return;
+        if ((e.key === 'e' || e.key === 'E') && offer) { e.preventDefault(); petNow(offer, lastPlayer); }
+        else if ((e.key === 'g' || e.key === 'G') && moreFor) { e.preventDefault(); pressMore(); }
+      }));
       document.body.appendChild(promptEl);
+      if (field && field.more && !document.getElementById('ppet-css')) { const st = document.createElement('style'); st.id = 'ppet-css'; st.textContent = '.pnj-prompt.ppet .pnj-go[hidden]{display:none}.pnj-prompt.ppet.is-two{gap:8px;padding-left:14px}.pnj-prompt.ppet .ppet-more{background:rgba(255,255,255,0.1)!important;color:var(--ink)!important;box-shadow:inset 0 0 0 1.5px var(--accent)}.pnj-prompt.ppet .ppet-more kbd{color:var(--dim)}@media (max-width:460px){.pnj-prompt.ppet.is-two{padding:8px 8px 8px 12px}.pnj-prompt.ppet.is-two .pnj-go{padding:0 13px}.pnj-prompt.ppet.is-two .pnj-pw b{font-size:13px;letter-spacing:0.06em}}'; document.head.appendChild(st); }
     }
     if (frame % 6 === 0) { otherUp = false; for (const e of document.querySelectorAll('.pnj-prompt, .pnf')) if (e !== promptEl && !e.hidden) { otherUp = true; break; } }
     const show = !!P && !otherUp;
     if (show && promptEl.dataset.pet !== P.id) { promptEl.dataset.pet = P.id; promptEl.querySelector('b').textContent = P.name; promptEl.querySelector('small').textContent = P.kind === 'cat' ? 'Give it a stroke' : 'Give it a pat'; }
+    const pb = promptEl.querySelector('.ppet-pet'), mb = promptEl.querySelector('.ppet-more');
+    moreFor = show && mb && field.more.label(P) ? P : null;
+    offer = show && petOk ? offer : null;
+    if (pb && pb.hidden === !!offer) pb.hidden = !offer;
+    if (mb) { const w = moreFor ? field.more.label(P) : ''; if (promptEl.dataset.more !== w) { promptEl.dataset.more = w; mb.querySelector('span').textContent = w; } if (mb.hidden === !!moreFor) mb.hidden = !moreFor; promptEl.classList.toggle('is-two', !!moreFor && !!offer); }
     if (promptEl.hidden === show) promptEl.hidden = !show;
   }
 
@@ -951,10 +985,11 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   // ── each frame ────────────────────────────────────────────────────────────────────────────────────────────────────
   let frame = 0;
   const drv = [];
-  function update(dt, { player = null, camera = W.camera } = {}) {
+  // (body: PETS 7, the player as someone to keep out of the way of, even when not to be met (in the lift, at a job))
+  function update(dt, { player = null, camera = W.camera, body = null } = {}) {
     now += dt; frame++;
     if (ship && !shipLive(dt)) return;
-    const W8 = walkers(player);
+    const W8 = walkers(player || body);
     // (the player, for meeting: only on their feet in the station)
     const me = player && player.pos ? player : null;
     lastPlayer = me;
@@ -990,7 +1025,11 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     // (PETS 5: offered only where it has room to come to the player: the cramped cabins aboard a ship have places by a
     // bunk or a bench where no spot beside the legs fits)
     if (offer && me && !roomNow(offer, me)) offer = null;
-    promptFor(offer);
+    // (PETS 7: your own pet's Come or Stay, near it on your floor, standing: field.more.show)
+    let more = null;
+    if (me && field && field.more && !list.some((P) => P.petting)) for (const P of list) if (P.body && Math.hypot(me.pos.x - P.pos.x, me.pos.z - P.pos.z) < PETTING.reach && Math.abs(me.pos.y - P.pos.y) < 0.6 && field.more.show(P, me)) more = P;
+    if (field && field.more && offer && !field.more.show(offer, me)) offer = null;
+    promptFor(offer || more, !!offer);
     // drawn: those in a room being drawn, in front of the camera, not too far
     camera.updateMatrixWorld(); _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _f.setFromProjectionMatrix(_pm);
     for (const P of list) {
@@ -1090,10 +1129,20 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     standOrRest(P, act, secs); crowd.forget(P.no);
     return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) };
   }
+  // (PETS 7: a pet carried somewhere else as it is (your own pet in the lift with you: the same spot in the other box),
+  // doing what it was doing if that was standing or lying, its paws put down afresh where it now is)
+  function shift(no, at, heading) {
+    const P = list.find((q) => q.no === no || q.id === no); if (!P) return false;
+    P.pos.set(at.x ?? at[0], at.y ?? at[1], at.z ?? at[2]); P.drawnY = P.pos.y; P.heading = heading; P.last.copy(P.pos); P.lastT = now; P.zone = null;
+    if (P.petting) { P.petting = null; P.direct = null; }
+    if (!P.act || P.act.do === 'walk' || P.mull) { standOrRest(P, 'stand', 4); P.v = 0; P.ground = 0; }
+    if (P.body) for (const L of P.body.legs) footStep(L.F, null, { on: false });
+    return true;
+  }
   // (PETS 6: what a script out on a world may ask of the pets' own ways: src/planet/petmeet.js)
   const ctl = { get now() { return now; }, findWay, findSpot, goTo, standOrRest, mull, stepsToward, wayLen, rnd, crowd, petCancel, get drivers() { return crowd.drivers; } };
   const api = {
-    list, alarms, update, eyes, put, ready, chosen, heard, reach, ship, ctl,
+    list, alarms, update, eyes, put, shift, ready, chosen, heard, reach, ship, ctl,
     // (PETS 6: put away for good (a copy out on a world, or your own pet's when you change who you play): its bodies out of
     // the scene, its prompt and its sounds gone)
     dispose() {

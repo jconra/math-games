@@ -18,6 +18,10 @@
 //   lift.go(id)               pick a stop, as its button does (for the rigs too); false if it cannot be picked now
 //   lift.stop()               back to the title: any ride finished at once, the panel down
 //   lift.state()              { here, place, ride, doors, prompt, flyby, outsideOff } for the rigs
+//   lift.guest = { wait(from) -> true while someone coming along with the player is still on the way into the box (its
+//                             doors held open for them, at most RIDE.hold s: PETS 7, your own pet), carried(from, to)
+//                             (at the moment of the change, the player just put in the other box) }
+//   lift.letOut(id, secs)     a stop's doors opened for someone in its box (your own pet come up after), that long
 //   lift.crewAt               whose people are about now: the place the player is in, or on a ride the one it goes to
 //                             once its doors are shut (src/people.js: the control room's and Cargo's people)
 // HEARD (SOUNDS 2; the game's maker, 2026-11-12: "the FOB elevator's sound"): while it goes, its motor (src/sounds.js
@@ -90,7 +94,7 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
   function go(to) {
     const P = body();
     if (!playing || ride || !P || !here || to === here || !STOPS.some((s) => s.id === to)) return false;
-    ride = { from: here, to, phase: 'shut', t: 0 }; hold = null;
+    ride = { from: here, to, phase: api.guest && api.guest.wait && api.guest.wait(here) ? 'hold' : 'shut', t: 0 }; hold = null;
     prompt.classList.add('is-going'); small.textContent = words(here, to) + '…'; goes.hidden = true;
     return true;
   }
@@ -98,13 +102,14 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
 
   // a door, as the lift wants it: open while the player is near it and no ride is on (and at the end of one, in the
   // box it came to); shut while a ride is on
+  const out = {};      // (a stop's doors held open for someone in its box: s left)
   const _e = new THREE.Vector3(), FAR = new THREE.Vector3(1e6, 1e6, 1e6), ONE = [null];
   function doorsTo(dt, P) {
     for (const S of STOPS) {
       const D = doors[S.id]; if (!D) continue;
-      const shut = ride && (ride.phase !== 'open' ? S.id === ride.from || S.id === ride.to : S.id !== ride.to);
-      const near = P && playing && Math.hypot(P.pos.x - D.sense.x, P.pos.z - D.sense.z) < NEAR && Math.abs(P.pos.y - D.sense.y) < 2.5;
-      ONE[0] = D; updateDoors(ONE, near ? _e.copy(P.pos) : FAR, dt, shut ? 'shut' : near ? 'open' : 'shut');
+      const shut = ride && ride.phase !== 'hold' && (ride.phase !== 'open' ? S.id === ride.from || S.id === ride.to : S.id !== ride.to);
+      const near = (P && playing && Math.hypot(P.pos.x - D.sense.x, P.pos.z - D.sense.z) < NEAR && Math.abs(P.pos.y - D.sense.y) < 2.5) || (ride && ride.phase === 'hold' && S.id === ride.from) || (out[S.id] > 0 && !(ride && (S.id === ride.from || S.id === ride.to)));
+      ONE[0] = D; updateDoors(ONE, near && P ? _e.copy(P.pos) : FAR, dt, shut ? 'shut' : near ? 'open' : 'shut');
     }
   }
 
@@ -167,6 +172,8 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
     // doors are shut, then the one they are going to, so each place's people come and go behind shut doors)
     get crewAt() { return ride ? (ride.phase === 'shut' ? ride.from : ride.to) : place; },
     doors, go, flyNow: () => { fly.wait = 0; },
+    guest: null,
+    letOut(id, secs = 1) { if (doors[id]) out[id] = Math.max(out[id] || 0, secs); },
     update(dt, P, on = true) {
       playing = !!on && !!P;
       if (P) place = placeOf(P.pos);
@@ -180,11 +187,14 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
           const c = boxPoint(ride.from, [0, 0, 0]), k = 1 - Math.exp(-6 * dt);
           P.pos.x += (c[0] - P.pos.x) * k; P.pos.z += (c[2] - P.pos.z) * k; P.heading += wrap(outOf(ride.from) - P.heading) * k;
         }
-        if (ride.phase === 'shut' && (ride.t > RIDE.shut || (D && D.t <= 0.001 && ride.t > 0.35))) { ride.phase = 'go'; ride.t = 0; MOTOR.at = boxAt(ride.from); humOff(0.05); hum = sound.patch(SOUNDS.servo, MOTOR); }
+        // (held open a moment for someone on the way in with the player: PETS 7, your own pet)
+        if (ride.phase === 'hold' && (ride.t > RIDE.hold || !(api.guest && api.guest.wait && api.guest.wait(ride.from)))) { ride.phase = 'shut'; ride.t = 0; }
+        else if (ride.phase === 'shut' && (ride.t > RIDE.shut || (D && D.t <= 0.001 && ride.t > 0.35))) { ride.phase = 'go'; ride.t = 0; MOTOR.at = boxAt(ride.from); humOff(0.05); hum = sound.patch(SOUNDS.servo, MOTOR); }
         else if (ride.phase === 'go' && ride.t > RIDE.go) {
           // the moment of the change: the player taken to the same spot in the other box, its doors still shut
           const c = P ? carry(P.pos, P.heading, ride.from, ride.to) : null;
           if (c) { const s = walls.snap(c.at[0], c.at[1] + 0.2, c.at[2], 0.6); put(s || new THREE.Vector3(...c.at), c.heading); if (P) snap(P.pos, P.heading); }
+          if (api.guest && api.guest.carried) api.guest.carried(ride.from, ride.to);
           ride.phase = 'open'; ride.t = 0;
           if (hum) { hum.move(boxAt(ride.to)); humOff(); }
           if (P) { place = placeOf(P.pos); here = stopIn(P.pos); }
@@ -195,6 +205,7 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
         const c = boxPoint(hold.id, [0, 0, 0]);
         if (!P || !playing || hold.t > 5 || Math.hypot(P.pos.x - c[0], P.pos.z - c[2]) > 0.5 || Math.abs(P.pos.y - c[1]) > 1) hold = null;
       }
+      for (const k in out) if (out[k] > 0) out[k] -= dt;
       doorsTo(dt, P);
       outsideFor(W.camera);
       flyby(dt, W.camera);

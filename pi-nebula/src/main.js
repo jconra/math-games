@@ -462,7 +462,7 @@ async function boot() {
     let want = { on: true }, seed = 0;
     try { want = petsWanted(location.search, localStorage); seed = stationSeed(location.search, localStorage); } catch (e) { want = petsWanted(location.search); seed = stationSeed(location.search); }
     GAME.petsOn = want.on; if (!want.on) return;
-    import('./pets/pets.js').then((m) => m.makePets({ W, walls, seed, people: () => people })).then((p) => { pets = GAME.pets = p; return p.ready; }).then(() => { GAME.petsReady = true; startShipCats(seed); }).catch(fail);
+    import('./pets/pets.js').then((m) => m.makePets({ W, walls, seed, people: () => people, others: () => (ownPet && ownPet.home ? ownPet.home.list : []) })).then((p) => { pets = GAME.pets = p; return p.ready; }).then(() => { GAME.petsReady = true; startShipCats(seed); }).catch(fail);
   }
   // THE SHIPS' CATS (PETS 5, src/pets/shipcats.js): one living aboard the Explorer and one aboard the Medic, the station
   // pets' own brain in each ship's cabin; nothing of theirs runs or is drawn while their ship's cabin is not built
@@ -475,7 +475,7 @@ async function boot() {
   function startOwnPet(seed) {
     Promise.all([import('./pets/ownpet.js'), import('./pets/found.js')]).then(([m, f]) => {
       f.NOW.taken = [...pets.chosen.map((c) => c.id), ...shipPets.flatMap((sp) => sp.chosen.map((c) => c.id))];
-      ownPet = GAME.ownPet = m.makeOwnPet({ W, walls, boarding, seed, crew: () => GAME.player, trip: () => mission.trip, player: () => player && player.P });
+      ownPet = GAME.ownPet = m.makeOwnPet({ W, walls, boarding, lift, seed, crew: () => GAME.player, trip: () => mission.trip, player: () => player && player.P, people: () => people, others: () => (pets ? pets.list : []) });
     }).catch(fail);
   }
 
