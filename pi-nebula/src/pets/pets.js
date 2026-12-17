@@ -471,9 +471,11 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
       const dist = Math.hypot(player.pos.x - P.pos.x, player.pos.z - P.pos.z);
       if (!cat && dist < MEET.dog) {
         P.metAt = now;
-        if (A && A.do === 'rest' && rnd() > MEET.up) { /* only its head turns: lookTurn */ } else {
-          const dx = P.pos.x - player.pos.x, dz = P.pos.z - player.pos.z, L1 = Math.hypot(dx, dz) || 1;
-          const c = new THREE.Vector3(player.pos.x + dx / L1 * MEET.come, P.pos.y, player.pos.z + dz / L1 * MEET.come);
+        const dx = P.pos.x - player.pos.x, dz = P.pos.z - player.pos.z, L1 = Math.hypot(dx, dz) || 1;
+        const c = new THREE.Vector3(player.pos.x + dx / L1 * MEET.come, P.pos.y, player.pos.z + dz / L1 * MEET.come);
+        // (PETS 7, field.keep: your own pet told to stay keeps its spot: a meet that would take it off it is a look only)
+        const k = field && field.keep && field.keep(P), off = !!k && Math.hypot(c.x - k.at.x, c.z - k.at.z) > k.r;
+        if ((A && A.do === 'rest' && rnd() > MEET.up) || off) { /* only its head turns: lookTurn */ } else {
           mull(P, (function* () {
             let s = dist > MEET.come + 0.6 ? yield* findWay(P, c, 0, 0.7, { tries: 20 }) : null;
             // (no spot to stand by the player, in a narrow hallway: a few steps straight toward them, as far as is clear)

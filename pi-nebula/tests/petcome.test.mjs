@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { COME, NO_GO, MODES, moreLabel, moreShown, pressMore, roomOk, holdDoors, upAfter, hurryTo, farBehind } from '../src/pets/comerules.js';
+import { COME, NO_GO, MODES, moreLabel, moreShown, pressMore, roomOk, holdDoors, upAfter, fetchNow, hurryTo, farBehind } from '../src/pets/comerules.js';
 import { RIDE } from '../src/liftrules.js';
 const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
@@ -91,4 +91,25 @@ test('the lift carries it: told after you are put at the other stop; its doors h
   // (it starts at home, not following, as before; after a run, at home again)
   assert.ok(/mode = startCome\(\) \? 'come' : 'home'/.test(own));
   assert.ok(/if \(wasTrip && !tripOn\(\) && !aboard && home\) \{ wasTrip = false; leaving = false; settleHome\(\); \}/.test(own));
+});
+
+test('left behind with you waiting at its doors: a little later they shut (the car fetches it) and it comes out as they open', () => {
+  const T = RIDE.go + RIDE.open + COME.later + COME.fetch, base = { mode: 'come', missed: true, since: T + 0.1, meInDoor: false, busy: false, doorsOpen: true, boxSeen: true, ride: RIDE };
+  assert.ok(fetchNow(base));
+  assert.ok(!fetchNow({ ...base, since: T - 0.1 }), 'not before the usual wait and a little more');
+  assert.ok(!fetchNow({ ...base, meInDoor: true }), 'never with you in the car or its doorway');
+  assert.ok(!fetchNow({ ...base, boxSeen: false }) && !fetchNow({ ...base, doorsOpen: false }), 'out of sight or shut: it just comes up');
+  assert.ok(!fetchNow({ ...base, busy: true }) && !fetchNow({ ...base, mode: 'stay' }) && !fetchNow({ ...base, missed: false }));
+  assert.ok(COME.fetchFor >= 2 && COME.fetchFor <= 4, 'shut about as long as a ride\'s doors and going');
+  // (the doors shut while fetching, and opened by letting it out)
+  const lift = src('lift.js');
+  assert.ok(/const shut = \(away\[S\.id\] > 0 && !out\[S\.id\]\)/.test(lift));
+  assert.ok(/letOut\(id, secs = 1\) \{ if \(doors\[id\]\) \{ out\[id\] = Math\.max\(out\[id\] \|\| 0, secs\); away\[id\] = 0; \} \}/.test(lift));
+});
+
+test('told to stay, it keeps its spot: you coming back, it looks up but does not walk off it to meet you', () => {
+  const pets = src('pets/pets.js'), own = src('pets/ownpet.js');
+  assert.ok(/const k = field && field\.keep && field\.keep\(P\), off = !!k && Math\.hypot\(c\.x - k\.at\.x, c\.z - k\.at\.z\) > k\.r;/.test(pets));
+  assert.ok(/\|\| off\) \{ \/\* only its head turns/.test(pets));
+  assert.ok(/keep: \(P\) => \(mode === 'stay' \? \{ at: P\.H\.pos, r: COME\.stay \} : null\)/.test(own));
 });

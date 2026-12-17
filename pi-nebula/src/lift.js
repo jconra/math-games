@@ -22,6 +22,8 @@
 //                             doors held open for them, at most RIDE.hold s: PETS 7, your own pet), carried(from, to)
 //                             (at the moment of the change, the player just put in the other box) }
 //   lift.letOut(id, secs)     a stop's doors opened for someone in its box (your own pet come up after), that long
+//   lift.fetch(id, secs)      a stop's doors shut that long though the player stands by them, as if its car were called
+//                             away (your own pet left behind, the player waiting at the doors for it: fetched up in it)
 //   lift.crewAt               whose people are about now: the place the player is in, or on a ride the one it goes to
 //                             once its doors are shut (src/people.js: the control room's and Cargo's people)
 // HEARD (SOUNDS 2; the game's maker, 2026-11-12: "the FOB elevator's sound"): while it goes, its motor (src/sounds.js
@@ -103,11 +105,12 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
   // a door, as the lift wants it: open while the player is near it and no ride is on (and at the end of one, in the
   // box it came to); shut while a ride is on
   const out = {};      // (a stop's doors held open for someone in its box: s left)
+  const away = {};     // (a stop's doors shut, its car called away: s left)
   const _e = new THREE.Vector3(), FAR = new THREE.Vector3(1e6, 1e6, 1e6), ONE = [null];
   function doorsTo(dt, P) {
     for (const S of STOPS) {
       const D = doors[S.id]; if (!D) continue;
-      const shut = ride && ride.phase !== 'hold' && (ride.phase !== 'open' ? S.id === ride.from || S.id === ride.to : S.id !== ride.to);
+      const shut = (away[S.id] > 0 && !out[S.id]) || (ride && ride.phase !== 'hold' && (ride.phase !== 'open' ? S.id === ride.from || S.id === ride.to : S.id !== ride.to));
       const near = (P && playing && Math.hypot(P.pos.x - D.sense.x, P.pos.z - D.sense.z) < NEAR && Math.abs(P.pos.y - D.sense.y) < 2.5) || (ride && ride.phase === 'hold' && S.id === ride.from) || (out[S.id] > 0 && !(ride && (S.id === ride.from || S.id === ride.to)));
       ONE[0] = D; updateDoors(ONE, near && P ? _e.copy(P.pos) : FAR, dt, shut ? 'shut' : near ? 'open' : 'shut');
     }
@@ -173,7 +176,8 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
     get crewAt() { return ride ? (ride.phase === 'shut' ? ride.from : ride.to) : place; },
     doors, go, flyNow: () => { fly.wait = 0; },
     guest: null,
-    letOut(id, secs = 1) { if (doors[id]) out[id] = Math.max(out[id] || 0, secs); },
+    letOut(id, secs = 1) { if (doors[id]) { out[id] = Math.max(out[id] || 0, secs); away[id] = 0; } },
+    fetch(id, secs = 2) { if (doors[id] && !ride) away[id] = Math.max(away[id] || 0, secs); },
     update(dt, P, on = true) {
       playing = !!on && !!P;
       if (P) place = placeOf(P.pos);
@@ -206,6 +210,7 @@ export function makeLift({ W, walls, outside = null, body = () => null, put = ()
         if (!P || !playing || hold.t > 5 || Math.hypot(P.pos.x - c[0], P.pos.z - c[2]) > 0.5 || Math.abs(P.pos.y - c[1]) > 1) hold = null;
       }
       for (const k in out) if (out[k] > 0) out[k] -= dt;
+      for (const k in away) if (away[k] > 0) away[k] -= dt;
       doorsTo(dt, P);
       outsideFor(W.camera);
       flyby(dt, W.camera);

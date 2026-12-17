@@ -27,8 +27,9 @@
 // than this (m) it takes the plain way; hurry: behind you as you walk, this much faster than you (its legs allowing:
 // pets.js HURRY); think: the longest (s) it stands working out a spot by you before it takes the plain way instead;
 // inLift: how far round a lift's car (m) counts as in it or its doorway, for staying (never there: told to stay there, it
-// steps out first)
-export const COME = { stay: 1.2, home: 2.2, lift: 6, box: [0.42, -0.3], back: -0.42, door: [0.25, 0.4], out: 1.4, later: 2.5, still: 0.5, far: 7, hurry: 1.15, think: 1.2, trot: 3, inLift: 0.6 };
+// steps out first); fetch: how much longer (s) it waits, left behind with you waiting at the doors, before they shut to fetch it up;
+// fetchFor: how long (s) they stay shut for that (the lift's own shut and go)
+export const COME = { stay: 1.2, home: 2.2, lift: 6, box: [0.42, -0.3], back: -0.42, door: [0.25, 0.4], out: 1.4, later: 2.5, still: 0.5, far: 7, hurry: 1.15, think: 1.2, trot: 3, inLift: 0.6, fetch: 3, fetchFor: 2.6 };
 // (rooms it never goes into: the airlock (vacuum past it) and the hull's skins; a ship's own rooms by their prefix)
 export const NO_GO = ['airlock', 'skin-n', 'skin-s'];
 export const MODES = ['home', 'come', 'stay'];
@@ -50,6 +51,13 @@ export function upAfter({ mode, missed, since, meInBox = false, busy = false, do
   if (mode !== 'come' || !missed || busy || meInBox) return false;
   if (since < ride.go + ride.open + COME.later) return false;
   return !(doorsOpen && boxSeen);
+}
+// LEFT BEHIND, and you waiting for it by the doors it would come out of (open for you, in your sight): a moment later
+// (COME.fetch s more) they shut, as if the car went down for it, and it comes out as they open again; never with you in
+// the car or its doorway (the doors would shut on you)
+export function fetchNow({ mode, missed, since, meInDoor = false, busy = false, doorsOpen = false, boxSeen = false, ride }) {
+  if (mode !== 'come' || !missed || busy || meInDoor || !(doorsOpen && boxSeen)) return false;
+  return since >= ride.go + ride.open + COME.later + COME.fetch;
 }
 export const hurryTo = (dist, speed) => (dist > COME.trot && speed > 0.3 ? speed * COME.hurry : 0);
 export const farBehind = (dist) => dist > COME.far;

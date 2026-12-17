@@ -32,7 +32,7 @@ import { shine } from '../player.js';
 import { shipCatOptions } from './shipcats.js';
 import { resolve } from '../people.js';
 import { stopIn, boxPoint, outOf, carry, placeOf, RIDE } from '../liftrules.js';
-import { COME, roomOk, holdDoors, upAfter, moreLabel, moreShown, pressMore, hurryTo, farBehind } from './comerules.js';
+import { COME, roomOk, holdDoors, upAfter, fetchNow, moreLabel, moreShown, pressMore, hurryTo, farBehind } from './comerules.js';
 
 // COME AND STAY: the rules and their numbers, src/pets/comerules.js (COME)
 export { COME, NO_GO } from './comerules.js';
@@ -173,7 +173,9 @@ export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = (
     if (placeOf(me.pos) !== placeOf(boxPoint(missed.to, [0, 0, 0]))) return;
     // (its doors shut, or the box out of your sight)
     const doorsOpen = !!(D && D.t > 0.001);
-    if (!upAfter({ mode, missed: true, since: clock - missed.t, meInBox: stopIn(me.pos) === missed.to, busy: lift.busy, doorsOpen, boxSeen: doorsOpen && seen(boxPoint(missed.to, [0, 1, 0])), ride: RIDE })) return;
+    const boxSeen = doorsOpen && seen(boxPoint(missed.to, [0, 1, 0])), since = clock - missed.t;
+    if (fetchNow({ mode, missed: true, since, meInDoor: stopIn(me.pos, 0.9) === missed.to, busy: lift.busy, doorsOpen, boxSeen, ride: RIDE })) { lift.fetch(missed.to, COME.fetchFor); return; }
+    if (!upAfter({ mode, missed: true, since, meInBox: stopIn(me.pos) === missed.to, busy: lift.busy, doorsOpen, boxSeen, ride: RIDE })) return;
     const id = missed.to, k = boxSpot(P, id);
     home.shift(P.no, k.to, outOf(id)); inBox = null; missed = null;
     lift.letOut(id, 1.5);
@@ -197,7 +199,7 @@ export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = (
       const p = await makePets({ W, walls, seed: 'own:' + seed, people, others, field: {
         picks: [{ no: OWN_NO.home, id: pet.id, kind: pet.kind, home: 'quarters', at: [at.pos.x, at.pos.y, at.pos.z], heading: 0 }],
         rooms: roomOf,
-        think, paced: true,
+        think, paced: true, keep: (P) => (mode === 'stay' ? { at: P.H.pos, r: COME.stay } : null),
         still: (P) => mode === 'come' && !!inBox && !!stopIn(P.pos, 0.3),
         // (not drawn while you are away on a run (once it is out of your sight) or aboard after, nor in a room not drawn)
         hidden: (P) => {
