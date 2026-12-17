@@ -27,7 +27,8 @@
 //   S.update(dt, { pets, ears, player, quality })   each frame, after the pets have moved and been posed:
 //     pets: [{ no, kind ('cat' | 'dog'), small (paws: the cats and the small dogs), pos { x, y, z }, awake, resting,
 //            running (trotting, dashing or bounding just now), petted (being petted: 'pose' | 'come' | null), petNew
-//            (its petting began this frame), landed (paws that landed this frame) }]
+//            (its petting began this frame), call (a dog barks or a cat meows now, wherever the player is: one met
+//            out on a world, a treat just picked up, PETS 6), landed (paws that landed this frame) }]
 //     ears: the camera's place { x, y, z }; player: where the player stands { x, y, z } (or null: not on their feet)
 //   S.state()   for the rigs: { played, by: { kind: count }, log: [{ t, k, no, d, volume, rate }] }
 //   S.stopAll()
@@ -105,6 +106,8 @@ export function makePetSounds({ sound = gameSound, rand = Math.random, base = DI
             if (clip('meow', name, P, ears, PET_LEVEL.meow, MEOW.rate, MEOW.loud)) lastMeow = clock;
             o.meowAt = clock + rr(MEOW.every);
           }
+          // (a call: one met out on a world, a treat just picked up, heard from where it waits (PETS 6))
+          else if (P.call && clock - lastMeow >= MEOW.gap) { if (clip('meow', PET_CLIPS.meow[rand() < 0.5 ? 0 : 1], P, ears, PET_LEVEL.meow, MEOW.rate, MEOW.loud)) lastMeow = clock; }
           const purring = P.petted === 'pose' || (P.resting && near < PURR.near);
           if (purring) o.purrTill = clock + PURR.linger;
           if ((o.purrTill || -1) > clock && near < Infinity && near < purrD) { purrD = near; purrP = P; }
@@ -112,6 +115,7 @@ export function makePetSounds({ sound = gameSound, rand = Math.random, base = DI
           const small = P.small;
           const bark = (why) => { if (clip(why, small ? PET_CLIPS.barkSmall : PET_CLIPS.barkBig, P, ears, small ? PET_LEVEL.barkSmall : PET_LEVEL.barkBig, BARK.rate, BARK.loud)) lastBark = clock; };
           if (P.petNew && clock - lastBark >= BARK.gap && rand() < BARK.petted) bark('barkPetted');
+          else if (P.call && clock - lastBark >= 5) bark('bark');
           else if (P.awake && !P.petted && near < BARK.near && clock >= o.barkAt) {
             if (clock - lastBark >= BARK.gap) bark('bark');
             o.barkAt = clock + rr(BARK.every);

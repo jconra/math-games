@@ -93,7 +93,7 @@ const runOfShip = (id) => Object.values(MISSIONS).find((M) => M.ship === id) || 
 // (a run of the Miner's: its crane holds it on its pad for the run, and takes its canisters off it after)
 const minerRun = (m) => !!m && MISSIONS[m.id].ship === 'miner';
 
-export function makeMission({ W, walls, input = null, usable = null, boarding, crane, jobs, guide, outside = null, visit = null, people = () => null, crew = () => null, save = () => {}, body = () => null, put = () => {}, lib = null, supply = () => null, dock = null, inCargo = () => false }) {
+export function makeMission({ W, walls, input = null, usable = null, boarding, crane, jobs, guide, outside = null, visit = null, people = () => null, crew = () => null, save = () => {}, body = () => null, put = () => {}, lib = null, supply = () => null, dock = null, inCargo = () => false, onPet = null }) {
   let card = null, trip = null, loading = false, playing = false, lastRun = null, toast = null, toastT = 0, lineTo = null;
   // (a captain as they are called: the station's person, or before its people are aboard the roster's own entry)
   const nameOf = (id) => { const p = people(); const P = (p && p.list.find((x) => x.id === id)) || ROSTER.find((d) => d.id === id); return (P && P.name) || 'The captain'; };
@@ -470,7 +470,7 @@ export function makeMission({ W, walls, input = null, usable = null, boarding, c
       // saved before)
       const Mn = MISSIONS[m.id], S = supply(), cr = Mn.desk && S && S.contractRun ? S.contractRun(m.run) : null;
       trip = startTrip({ W, walls, usable, boarding, crane, keeper: keeperOf(MISSIONS[m.id].ship), jobs, guide, outside, visit: visitOf(MISSIONS[m.id].ship), people, crew: c, save, body, put, captainName: m.own ? `The ${shipName(Mn)}` : nameOf(m.captain), seed: seedOf(c), lib, input, plan,
-        dock, pallets: cr ? cr.pallets : 0, again: supplyRuns(c) > 0,
+        dock, pallets: cr ? cr.pallets : 0, again: supplyRuns(c) > 0, onPet,
         walk: (on) => { if (input) input.enabled = !!on && playing; } }, { mission: MISSIONS[m.id], roles: m.roles, tune: tuneWhen(c),
         // (a run of the crew member's own, in a ship they bought: no captain aboard, their own crew who came, more cards: src/trip.js)
         own: !!m.own, crew: m.own ? m.crew : null,

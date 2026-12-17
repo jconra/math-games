@@ -19,6 +19,7 @@
 //            rooms(x, y, z) -> a room name, or null where it may not be (the airlock, the cockpit, the rooms with jobs),
 //            frame() -> the cabin's matrix in the world now (drawn where the ship is: parked, flown, or out on a run), or
 //                       null while the cabin is not built (then nothing of it runs and it is not drawn),
+//            bedBusy() -> (optional) someone lies on its bunk: it lies on the floor beside it instead (PETS 6),
 //            parked() -> the ship standing still in its hangar, nobody flying it (else the cat stays asleep on its bunk),
 //            bed() -> its bunk, in the ship's frame: { x, y, z (the pad's top), heading, stand: [x, z] } }
 // It wanders its rooms and lies about as a station cat does; now and then it hops up onto its bunk and sleeps there
@@ -79,27 +80,32 @@ const BOOT = { long: 0.15, r: 0.05 };
 export const TURN = { from: 0.35, full: 1.3, easy: 1.0, brake: 1.6 }, LOOK = { ahead: 0.5 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
-const _v = new THREE.Vector3(), _s = new THREE.Sphere(new THREE.Vector3(), 0.8), _f = new THREE.Frustum(), _pm = new THREE.Matrix4();
+const _v = new THREE.Vector3(), _s = new THREE.Sphere(new THREE.Vector3(), 0.8), _f = new THREE.Frustum(), _pm = new THREE.Matrix4(), _cw = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 
-export async function makePets({ W, walls, seed = 'station', people = () => null, n = PETS_ON, base = new URL('../../assets/pets/', import.meta.url).href, sounds = undefined, ship = null }) {
+export async function makePets({ W, walls, seed = 'station', people = () => null, n = PETS_ON, base = new URL('../../assets/pets/', import.meta.url).href, sounds = undefined, ship = null, field = null }) {
   // (PETS 5: the pets heard, src/pets/petsounds.js; sounds: null for none, as the rigs and labs may ask)
   const heard = sounds === undefined ? makePetSounds() : sounds;
   const t0 = performance.now();
-  const chosen = ship ? ship.picks : pickPets(seed, n), alarms = { inWall: 0, outOfRoom: 0, inPerson: 0, stuck: 0, noSpot: 0, seen: {}, said: [] };
+  const chosen = ship ? ship.picks : field ? field.picks : pickPets(seed, n), alarms = { inWall: 0, outOfRoom: 0, inPerson: 0, stuck: 0, noSpot: 0, seen: {}, said: [] };
   const alarm = (k, P, words) => { alarms[k]++; if (alarms.said.length < 40) alarms.said.push(k + ': ' + P.id + ' ' + words); if (!alarms.seen[k + P.no]) { alarms.seen[k + P.no] = 1; console.warn('pets: ' + k + ': ' + P.id + ' ' + words); } };
   const rnd = seeded(seedOf(seed) ^ 0x5bd1e995);
   // (the room a point is in, by the station's own rooms; cached on a quarter-metre grid, for the ways' many asks)
   const roomCache = new Map();
-  const roomAt = ship ? (x, y, z) => ship.rooms(x, y, z) : (x, y, z) => { const k = Math.round(x * 4) + ',' + Math.round(y * 2) + ',' + Math.round(z * 4); let r = roomCache.get(k); if (r === undefined) { const zz = W.zoneAt(_v.set(x, y + 0.5, z)); r = zz ? zz.id : null; roomCache.set(k, r); } return r; };
-  const okRoom = ship ? (x, y, z) => !!ship.rooms(x, y, z) : (x, y, z) => roamable(roomAt(x, y, z));
+  const roomAt = field ? () => 'ground' : ship ? (x, y, z) => ship.rooms(x, y, z) : (x, y, z) => { const k = Math.round(x * 4) + ',' + Math.round(y * 2) + ',' + Math.round(z * 4); let r = roomCache.get(k); if (r === undefined) { const zz = W.zoneAt(_v.set(x, y + 0.5, z)); r = zz ? zz.id : null; roomCache.set(k, r); } return r; };
+  const okRoom = field ? () => true : ship ? (x, y, z) => !!ship.rooms(x, y, z) : (x, y, z) => roamable(roomAt(x, y, z));
+  // (PETS 6, OUT ON A WORLD (field): open ground is not a station's level floor. Where field.loose(x, z) says a point is
+  // on the ground, a floor a little higher or lower than the pet's own is still the same floor, by how far off it is (as
+  // a slope is walked), and its body may stand over ground that is not quite level)
+  const loose = field && field.loose ? field.loose : null;
+  const tol = (x, z, d, base) => (loose && loose(x, z) ? base + 0.6 * d + 0.1 : base);
 
   // ── the pets: where each lives ─────────────────────────────────────────────────────────────────────────────────
   const list = [];
   for (const c of chosen) {
-    const M = MODELS[c.id], H = ship ? { r: SHIP_CAT.r } : HOMES.find((h) => h.id === c.home); if (!M || !H) continue;
-    // (a ship's cat: its home is by its bunk, found when the cabin is built (shipWake))
-    const at = ship ? { pos: new THREE.Vector3() } : resolve(W, walls, H.at); if (!at || !ship && !okRoom(at.pos.x, at.pos.y, at.pos.z)) { console.warn('pets: no home ' + c.home + ' for ' + c.id); continue; }
+    const M = MODELS[c.id], H = ship ? { r: ship.r || SHIP_CAT.r } : field ? { r: 3 } : HOMES.find((h) => h.id === c.home); if (!M || !H) continue;
+    // (a ship's cat: its home is by its bunk, found when the cabin is built (shipWake); out on a world, where it is put)
+    const at = ship || field ? { pos: c.at ? new THREE.Vector3(...c.at) : new THREE.Vector3() } : resolve(W, walls, H.at); if (!at || !ship && !okRoom(at.pos.x, at.pos.y, at.pos.z)) { console.warn('pets: no home ' + c.home + ' for ' + c.id); continue; }
     const s = sizeOf(c.id, M);
     list.push({ no: c.no, id: c.id, name: PET[c.id].name, kind: c.kind, home: c.home, H: { pos: at.pos, r: H.r }, M, s, clips: M.clips,
       half: Math.max(M.nose, -M.tail) * s, wide: M.wide * s, tall: M.withers * s,
@@ -121,7 +127,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
         // (the lowest look a voxel and a bit over the floor: a floor laid a centimetre proud of the next fills the voxel
         // its top is in, the galley's among them)
         for (const h of [0.13, Math.max(0.2, P.tall * 0.55), P.tall * 0.95]) if (walls.solidAt(px, y + h, pz)) return false;
-        const f = walls.floorAt(px, pz, y + 0.2, 0.4); if (f === null || Math.abs(f - y) > 0.12) return false;
+        const tb = tol(px, pz, Math.abs(a), 0.12), f = walls.floorAt(px, pz, y + 0.08 + tb, 0.28 + 2 * tb); if (f === null || Math.abs(f - y) > tb) return false;
       }
     }
     return true;
@@ -167,7 +173,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     return [away + 2 * Q * side, away - 2 * Q * side, away + Q * side, away - Q * side, away, away + 3 * Q * side, away - 3 * Q * side];
   }
   // (a straight walk from a to b a slim person could take: every 0.1 m)
-  function straightFree(ax, az, bx, bz, y) { const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.1)); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, f = walls.floorAt(x, z, y + 0.3, 0.5); if (f === null || Math.abs(f - y) > 0.2 || !walls.free(x, f, z, PET_R) || !okRoom(x, f, z)) return false; } return true; }
+  function straightFree(ax, az, bx, bz, y) { const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.1)); for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, ts = tol(x, z, Math.hypot(x - ax, z - az), 0.2), f = walls.floorAt(x, z, y + 0.1 + ts, 0.3 + 2 * ts); if (f === null || Math.abs(f - y) > ts || !walls.free(x, f, z, PET_R) || !okRoom(x, f, z)) return false; } return true; }
   // A WAY AND A SPOT: a spot round `c` between rMin and rMax m (and at least `away.d` from `away.p`), with a way there from
   // where the pet is. It comes to the spot on its last straight stretch facing the way it will stand (its body clear
   // that way round, its nose not to a wall: along the wall, best), so it never turns on the spot.
@@ -184,7 +190,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
       const a = rnd() * Math.PI * 2, d = rMin + Math.sqrt(rnd()) * (rMax - rMin);
       let x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d;
       // (on the same floor: never up on a step, a bench or a platform)
-      let f = walls.floorAt(x, z, c.y + 0.4, 0.8); if (f === null || Math.abs(f - c.y) > 0.08) { no('floor'); continue; }
+      const tf = tol(x, z, d, 0.08); let f = walls.floorAt(x, z, c.y + 0.32 + tf, 0.72 + 2 * tf); if (f === null || Math.abs(f - c.y) > tf) { no('floor'); continue; }
       // (lying down: against a wall, never out in the middle of the floor where people walk: the spot slid to the
       // nearest wall within a metre and a bit, as near it as a slim body goes)
       if (lie && tucked(x, f, z) < 0.25) { const w = toWall(x, f, z); if (!w) { no('noWall'); continue; } x = w[0]; z = w[1]; f = walls.floorAt(x, z, f + 0.3, 0.5); if (f === null || Math.abs(f - c.y) > 0.08) { no('floor'); continue; } }
@@ -201,7 +207,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
       for (const h of headingsAt(k.x, k.y, k.z)) {
         if (!bodyClear(P, k.x, k.y, k.z, h)) { no('body'); continue; }
         if (!faceClear(P, k.x, k.y, k.z, h)) { no('face'); continue; }
-        const back = 0.5 + P.half, bx = k.x - Math.sin(h) * back, bz = k.z - Math.cos(h) * back, by = walls.floorAt(bx, bz, k.y + 0.3, 0.5);
+        const back = 0.5 + P.half, bx = k.x - Math.sin(h) * back, bz = k.z - Math.cos(h) * back, tk = tol(bx, bz, back, 0), by = walls.floorAt(bx, bz, k.y + 0.3 + tk, 0.5 + 2 * tk);
         if (by === null || !straightFree(bx, bz, k.x, k.z, k.y)) { no('lastStretch'); continue; }
         if (++tried > ways) return null;
         const to = new THREE.Vector3(k.x, k.y, k.z), from = new THREE.Vector3(bx, by, bz);
@@ -222,8 +228,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   function stepsToward(P, at, most) {
     const dx = at.x - P.pos.x, dz = at.z - P.pos.z, L1 = Math.hypot(dx, dz) || 1, h = Math.atan2(dx, dz);
     for (let d = most; d >= 0.5; d -= 0.2) {
-      const x = P.pos.x + dx / L1 * d, z = P.pos.z + dz / L1 * d, f = walls.floorAt(x, z, P.pos.y + 0.3, 0.5);
-      if (f === null || Math.abs(f - P.pos.y) > 0.08 || !straightFree(P.pos.x, P.pos.z, x, z, P.pos.y) || !bodyClear(P, x, f, z, h)) continue;
+      const x = P.pos.x + dx / L1 * d, z = P.pos.z + dz / L1 * d, tt = tol(x, z, d, 0.08), f = walls.floorAt(x, z, P.pos.y + 0.22 + tt, 0.42 + 2 * tt);
+      if (f === null || Math.abs(f - P.pos.y) > tt || !straightFree(P.pos.x, P.pos.z, x, z, P.pos.y) || !bodyClear(P, x, f, z, h)) continue;
       return { to: new THREE.Vector3(x, f, z), way: [P.pos.clone(), new THREE.Vector3(x, f, z)], heading: h };
     }
     return null;
@@ -312,7 +318,9 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
 
   // ── where each starts: near its home, half of them lying down already (each its own, the same every load) ──────────
   // (a ship's cat: on its bunk, asleep, each time its cabin is built: shipWake)
-  if (!ship) for (const P of list) {
+  // (out on a world: stood where it is put, its script (field.think) has it from there)
+  if (field) for (const P of list) { const c = chosen.find((q) => q.no === P.no); P.heading = c && c.heading || 0; P.drawnY = P.pos.y; P.last.copy(P.pos); standOrRest(P, 'stand', 1e9); }
+  if (!ship && !field) for (const P of list) {
     let s = null; const lie = hashPet(P.no, 1) < (P.kind === 'cat' ? 0.6 : 0.4);
     for (let k = 0; k < 4 && !s; k++) s = findSpot(P, P.H.pos, 0, P.H.r + k * 0.6, { pref: P.kind === 'cat' ? 'tucked' : 'any', tries: 60, lie: lie && k < 3, place: true, ways: 8 });
     if (s) { P.pos.copy(s.to); P.heading = s.heading; } else { alarm('noSpot', P, 'at its home ' + P.home); P.heading = hashPet(P.no, 3) * 6.28; }
@@ -350,6 +358,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
         // (and where beside a person it can be petted, for the prompt's look: hasRoom)
         for (const side of [1, -1]) if (!roughAt.has(P.id + ':' + side)) { await new Promise((go) => setTimeout(go, 0)); roughSpots(P, side); }
         root.position.copy(P.pos); root.rotation.y = P.heading;
+        if (field && field.body) field.body(P, P.body);
         loaded++;
       } catch (e) { console.warn('pets: could not load ' + P.id, e); }
       await new Promise((go) => setTimeout(go, 0));
@@ -446,6 +455,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     }
     // (still turning it over: it stays as it is; one walking stops for it)
     if (P.mull) { mullOn(P); if (P.mull) { if (P.act.do === 'walk') { P.want = 0; P.lastT = now; } return; } if (P.act !== A) return; }
+    // (PETS 6: out on a world, what it does is its script's: src/planet/petmeet.js)
+    if (field && field.think && field.think(P, dt, player, ctl)) return;
     // (the player near: a dog looks up or comes; a cat looks, and may move off)
     if (player && now - P.metAt > MEET.again && Math.abs(player.pos.y - P.pos.y) < 1 && (!A || A.do !== 'walk')) {
       const dist = Math.hypot(player.pos.x - P.pos.x, player.pos.z - P.pos.z);
@@ -838,14 +849,14 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   }
   // THE PROMPT: the game's own (the job prompt's look, src/jobs/jobs.css .pnj-prompt): the pet's name and "Pet" (E; a tap on
   // a phone, the key not shown there), only while no other prompt or a person's card is up
-  let offer = null, promptEl = null, otherUp = false, lastCamAt = null;
+  let offer = null, promptEl = null, otherUp = false, lastCamAt = null, onKey = null;
   function promptFor(P) {
     if (typeof document === 'undefined') return;
     if (!promptEl) {
       promptEl = document.createElement('div'); promptEl.className = 'pnj-prompt ppet'; promptEl.hidden = true;
       promptEl.innerHTML = '<div class="pnj-pw"><b></b><small></small></div><button type="button" class="pnj-go">Pet<kbd>E</kbd></button>';
       promptEl.querySelector('button').addEventListener('click', () => { if (offer) petNow(offer, lastPlayer); });
-      addEventListener('keydown', (e) => { if (promptEl.hidden || e.repeat || (e.key !== 'e' && e.key !== 'E')) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; if (offer) { e.preventDefault(); petNow(offer, lastPlayer); } });
+      addEventListener('keydown', (onKey = (e) => { if (promptEl.hidden || e.repeat || (e.key !== 'e' && e.key !== 'E')) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; if (offer) { e.preventDefault(); petNow(offer, lastPlayer); } }));
       document.body.appendChild(promptEl);
     }
     if (frame % 6 === 0) { otherUp = false; for (const e of document.querySelectorAll('.pnj-prompt, .pnf')) if (e !== promptEl && !e.hidden) { otherUp = true; break; } }
@@ -902,16 +913,37 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   // the cabin built (or not), the ship parked (or not): -> whether the day goes on this frame
   let shipUp = false;
   function shipLive(dt) {
-    const F = ship.frame();
+    // (away: the pet is out on a world with the crew member, a copy of its own there: src/planet/petmeet.js)
+    const F = ship.away && ship.away() ? null : ship.frame();
     if (!F) { if (shipUp) { shipUp = false; for (const P of list) { if (P.inScene && P.body) W.scene.remove(P.body.root); P.inScene = false; P.shown = false; P.petting = null; P.direct = null; P.hop = null; } promptFor(null); } return false; }
     if (!shipUp) {
       shipUp = true; doorAts = null;
       // (found asleep on its bunk; its home round where one stands by the bunk)
-      for (const P of list) { const B = bunkAt(F); if (!B) continue; P.H.pos.copy(B.stand); onBunk(P, SHIP_CAT.wake[0] + rnd() * (SHIP_CAT.wake[1] - SHIP_CAT.wake[0])); }
+      for (const P of list) {
+        const B = bunkAt(F);
+        // (no bunk: a home of its own (your own pet in your quarters, PETS 6), found standing or lying about there)
+        if (!B) { if (ship.home) { P.H.pos.copy(ship.home); const s = findSpot(P, P.H.pos, 0, P.H.r, { tries: 60, place: true, ways: 8 }); if (s) { P.pos.copy(s.to); P.heading = s.heading; } else P.pos.copy(ship.home); P.drawnY = P.pos.y; P.last.copy(P.pos); P.lastT = now; standOrRest(P, 'stand', 3 + rnd() * 6); crowd.forget(P.no); } continue; }
+        P.H.pos.copy(B.stand); onBunk(P, SHIP_CAT.wake[0] + rnd() * (SHIP_CAT.wake[1] - SHIP_CAT.wake[0]));
+      }
     }
     if (!ship.parked()) {
       // (flown or out on a run: asleep on its bunk, drawn with the ship; anyone petting it let go)
-      for (const P of list) { if (!P.onBunk) { if (P.petting) petCancel(P); onBunk(P, 60); } const B = bunkAt(F); if (B) { P.pos.copy(B.at); P.heading = B.heading; } }
+      const busy = !!(ship.bedBusy && ship.bedBusy());
+      for (const P of list) {
+        if (P.hop) continue;
+        // (someone lying on its bunk (PETS 6: your own pet on the Medic, a rescued person brought aboard): off it first,
+        // then curled up on the floor beside it, carried with the ship)
+        const B = bunkAt(F);
+        if (busy && B) {
+          if (P.petting) petCancel(P);
+          if (P.onBunk && P.inScene) { hopFor(P, false); if (P.hop) continue; }
+          P.onBunk = false; P.pos.copy(B.stand); P.heading = B.heading; P.drawnY = P.pos.y; P.v = 0; P.want = 0; P.mull = null;
+          if (!P.act || P.act.do !== 'rest') P.act = { do: 'rest', until: now + 60 }; else P.act.until = Math.max(P.act.until, now + 5);
+          crowd.forget(P.no); continue;
+        }
+        if (!P.onBunk) { if (P.petting) petCancel(P); onBunk(P, 60); }
+        if (B) { P.pos.copy(B.at); P.heading = B.heading; }
+      }
     }
     return true;
   }
@@ -950,7 +982,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     if (me && !list.some((P) => P.petting)) {
       let bd = Infinity;
       for (const P of list) {
-        if (!P.body) continue;
+        if (!P.body || (field && field.canPet && !field.canPet(P))) continue;
         const d = crowd.drivers.get(P.no), dist = Math.hypot(me.pos.x - P.pos.x, me.pos.z - P.pos.z);
         if (dist < bd && petOffered({ kind: P.kind, act: P.act ? P.act.do : null, why: P.act ? P.act.why : '', lying: !!(d && (d.lying || d.rising)), bounding: (P.bw || 0) > 0.05 || !!P.bounding, petting: !!P.direct, catUntil: P.catUntil, now, dist, dy: me.pos.y - P.pos.y })) { bd = dist; offer = P; }
       }
@@ -963,14 +995,19 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     camera.updateMatrixWorld(); _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _f.setFromProjectionMatrix(_pm);
     for (const P of list) {
       const B = P.body;
-      if (frame % 10 === P.no % 10 || !P.zone) { const z = W.zoneAt(_v.set(P.pos.x, P.pos.y + 0.5, P.pos.z)); if (z && z !== P.zone) { P.zone = z; if (B) shine(B, W.envAt(P.pos)); } }
-      const far = camera.position.distanceTo(P.pos);
-      _s.center.set(P.pos.x, P.pos.y + P.tall * 0.6, P.pos.z); _s.radius = P.half + 0.3;
-      P.shown = !!B && !!(ship ? ship.frame() : P.zone && P.zone.group.visible) && far < SEEN && _f.intersectsSphere(_s);
+      if (!field && (frame % 10 === P.no % 10 || !P.zone)) { const z = W.zoneAt(_v.set(P.pos.x, P.pos.y + 0.5, P.pos.z)); if (z && z !== P.zone) { P.zone = z; if (B) shine(B, W.envAt(P.pos)); } }
+      // (out on a world, carried with the ship as it lifts: drawn moved by the lift (field.carry), seen where it is drawn)
+      const C = field && field.carry ? field.carry() : null, wp = C ? _cw.copy(P.pos).applyMatrix4(C) : P.pos;
+      const far = camera.position.distanceTo(wp);
+      _s.center.set(wp.x, wp.y + P.tall * 0.6, wp.z); _s.radius = P.half + 0.3;
+      P.shown = !!B && !!(ship ? ship.frame() : field ? !(field.hidden && field.hidden(P)) : P.zone && P.zone.group.visible) && far < (field ? 60 : SEEN) && _f.intersectsSphere(_s);
       if (P.shown !== P.inScene) { if (P.shown) W.scene.add(B.root); else W.scene.remove(B.root); P.inScene = P.shown; }
       if (!P.shown) { if (B) for (const L of B.legs) footStep(L.F, null, { on: false }); continue; }
       P.drawnY = Math.abs(P.pos.y - P.drawnY) > 0.6 || P.hop || P.onBunk ? P.pos.y : damp(P.drawnY, P.pos.y, 14, dt);
       B.root.position.set(P.pos.x, P.drawnY, P.pos.z); B.root.rotation.y = P.heading;
+      // (out on a world: its body along the ground's slope under it, its light where it stands: src/planet/petmeet.js)
+      if (field && field.frame) field.frame(P, B, dt);
+      if (C) B.root.position.applyMatrix4(C);
       const o = out.get(P.no);
       if (o && (far < NEAR_POSE || (frame + P.no) % 2 === 0)) {
         pose(B, P.direct ? directMix(P, o) : boundMix(P, o, now - (P.posedAt ?? now) || dt));
@@ -1039,8 +1076,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
       } else { P.sndClip = null; P.sndPh = -1; }
       const walkV = paceOf(P.kind, P.clips, P.s);
       sndPets.push({ no: P.no, kind: P.kind, small: P.kind === 'cat' || !!P.clips.PawsUp, pos: P.pos, awake: !lying && !(A && A.do === 'rest'), resting: !!(A && A.do === 'rest'),
-        running: !!(A && A.do === 'walk') && (P.ground || 0) > walkV * 1.25, petted: P.petting ? P.petting.phase : D && !D.out ? 'pose' : null, petNew: !!P.petNew, landed: Math.min(landed, 2) });
-      P.petNew = false;
+        running: !!(A && A.do === 'walk') && (P.ground || 0) > walkV * 1.25, petted: P.petting ? P.petting.phase : D && !D.out ? 'pose' : null, petNew: !!P.petNew, call: !!P.call, landed: Math.min(landed, 2) });
+      P.petNew = false; P.call = false;
     }
     heard.update(dt, { pets: sndPets, ears, player: me ? me.pos : null, quality: W.quality });
   }
@@ -1053,11 +1090,22 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     standOrRest(P, act, secs); crowd.forget(P.no);
     return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) };
   }
+  // (PETS 6: what a script out on a world may ask of the pets' own ways: src/planet/petmeet.js)
+  const ctl = { get now() { return now; }, findWay, findSpot, goTo, standOrRest, mull, stepsToward, wayLen, rnd, crowd, petCancel, get drivers() { return crowd.drivers; } };
   const api = {
-    list, alarms, update, eyes, put, ready, chosen, heard, reach, ship,
+    list, alarms, update, eyes, put, ready, chosen, heard, reach, ship, ctl,
+    // (PETS 6: put away for good (a copy out on a world, or your own pet's when you change who you play): its bodies out of
+    // the scene, its prompt and its sounds gone)
+    dispose() {
+      for (const P of list) { if (P.body) P.body.root.removeFromParent(); P.inScene = false; P.shown = false; P.petting = null; }
+      if (reach.on) reach.stop(true);
+      if (heard && heard.stopAll) heard.stopAll();
+      if (promptEl) { promptEl.remove(); promptEl = null; } if (onKey) removeEventListener('keydown', onKey); onKey = null; offer = null;
+      list.length = 0;
+    },
     stats: () => ({ pets: list.length, loaded, shown: list.filter((P) => P.shown).length, tris: Math.round(tris), bytes, ms: stats.ms }),
     // (for the rigs: what each is doing and where)
-    state: () => list.map((P) => { const d = crowd.drivers.get(P.no); return { no: P.no, id: P.id, home: P.home, at: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2)], heading: +P.heading.toFixed(2), room: roomAt(P.pos.x, P.pos.y, P.pos.z), act: P.act ? P.act.do + (P.act.why ? ':' + P.act.why : '') : null, v: +P.v.toFixed(2), clip: d && d.cur ? d.cur.clip : null, t: d && d.cur ? +d.cur.t.toFixed(3) : null, bound: +(P.bw || 0).toFixed(2), shown: P.shown, s: +P.s.toFixed(3) }; }),
+    state: () => list.map((P) => { const d = crowd.drivers.get(P.no); return { no: P.no, id: P.id, home: P.home, at: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2)], heading: +P.heading.toFixed(2), room: roomAt(P.pos.x, P.pos.y, P.pos.z), act: P.act ? P.act.do + (P.act.why ? ':' + P.act.why : '') : null, v: +P.v.toFixed(2), clip: d && d.cur ? d.cur.clip : null, t: d && d.cur ? +d.cur.t.toFixed(3) : null, bound: +(P.bw || 0).toFixed(2), shown: P.shown, onBunk: !!P.onBunk, s: +P.s.toFixed(3) }; }),
     // (for the rigs: why a pet finds no spot round its home, the reasons counted over 200 tries)
     probe: (no, lie = false) => { const P = list.find((q) => q.no === no || q.id === no); if (!P) return null; why = {}; let got = 0; for (let i = 0; i < 10; i++) if (findSpot(P, P.H.pos, 0, P.H.r, { tries: 20, lie, place: true, ways: 8 })) got++; const w = why; why = null; return { id: P.id, home: P.home, at: P.H.pos.toArray().map((v) => +v.toFixed(2)), found: got + ' of 10', why: w }; },
     // (for the rigs: send a pet somewhere now: { at: [x, y, z] }, what it does there)
