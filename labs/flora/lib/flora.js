@@ -15,17 +15,17 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL, BARK_FINE, barkIndex } from './cells.js?v=49';
-import { paintAtlas, paintBark, paintBarkFine, paintGround } from './paint.js?v=49';
+import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL, BARK_FINE, BARK_WRAP_U, barkIndex } from './cells.js?v=50';
+import { paintAtlas, paintBark, paintBarkFine, paintGround } from './paint.js?v=50';
 import { mipChain } from './mips.js?v=46';
-import { MOSS_GLSL, MOSS_BODY, MOSS_COLOURS, MOSS_START, mossAmounts, kindMoss } from './moss.js?v=2';
+import { MOSS_GLSL, MOSS_BODY, MOSS_COLOURS, MOSS_START, mossAmounts, kindMoss } from './moss.js?v=3';
 // (the film's tint: its colour as a multiplier, its lightness lifted so it greens the bark and darkens it a little)
 const linMul = (hex) => [1, 3, 5].map((i) => (0.45 + 1.6 * Math.pow(parseInt(hex.slice(i, i + 2), 16) / 255, 2.2)).toFixed(4)).join(', ');
-import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=49';
+import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=50';
 import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=49';
 import { onSupport } from './support.js?v=46';
 import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=46';
-import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=49';
+import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=50';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -110,6 +110,7 @@ uniform float uTime; uniform float uTurn;
 ${WIND_ALL_GLSL}
 ${SWAY_GLSL}
 varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying vec2 vH;
+varying float vBkW;          // (FLORA BARK 4: how many copies of the bark strip round this stem, 0 where the rows are not broken)
 #ifdef FLORA_MOSS
   varying float vMossSide;          // (FLORA BARK 2: -1 the plant's sunny side .. 1 its shady side, in the plant's own frame, so its far picture has its moss on the same side)
 #endif
@@ -139,7 +140,7 @@ void main() {
   // the wind: the world's one wind leans the whole plant along its chain of stems; each stem sways a little of its own
   // and each leaf turns a little on its stalk (SWAY_GLSL)
   if (uWind.z > 0.0) wp.xyz += floraSway(wp.xyz, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime);
-  vW = wp.xyz; vN = normalize(mat3(m) * normal); vUv = uv;
+  vW = wp.xyz; vN = normalize(mat3(m) * normal); vBkW = floor(uv.x / ${BARK_WRAP_U}.0); vUv = vec2(uv.x - vBkW * ${BARK_WRAP_U}.0, uv.y);          // (FLORA BARK 4: a stem's u carries its count of copies round it, cells.js BARK_STAGGER)
   #ifdef FLORA_MOSS
     vMossSide = clamp(-normal.z / max(length(normal.xz), 0.3), -1.0, 1.0);          // (its own north, -z, the shady side; a surface facing up is neither)
   #endif
@@ -179,6 +180,27 @@ const FRAG = /* glsl */`
 #ifndef FLORA_BARK_DEPTH
   #define FLORA_BARK_DEPTH 0
 #endif
+// NO LEVEL ROWS (FLORA BARK 4): on Normal and Gaming (and the far pictures baked there, uRows), each copy of the bark strip
+// round a stem is read slid up or down by its own amount, so the same marks no longer sit at one height all the way round.
+// Across a narrow band at each join both copies are read and whichever bark stands higher there is kept (the left's
+// preferred on its side, the right's on its), so the join wanders along ridges and furrows instead of running up the trunk
+// as a line, and the band's middle itself meanders a little; no seam, no blend of two barks. Potato and WebGL1 compile
+// none of it.
+#if (FLORA_BARK_DEPTH >= 2 || defined(FLORA_BAKE)) && __VERSION__ >= 300
+  #define FLORA_ROWS 1
+  #define FLORA_ROW_BAND 0.1          // (half the band, in strip widths)
+  #define FLORA_ROW_SOFT 0.08          // (heights this close are blended, not cut)
+  #define FLORA_ROW_GAIN 0.4          // (how far the heights may pull the join across the band)
+  #define FLORA_ROW_WIG 0.03          // (how far the band's middle wanders, in strip widths)
+  uniform float uRows; varying float vBkW;
+  float floraRowsW = 1.0;          // (the noises that repeat round a strip repeat once round the whole stem instead)
+  float floraRowOff(float c) { return fract(c * 0.6180339887 + 0.137); }          // (a copy's own slide, as a share of the strip's height: neighbours always far apart)
+  // (the right-hand copy's share where two copies meet: s, its share before the heights choose, 0 at the band's left edge
+  // to 1 at its right; the heights pull the join toward whichever stands higher, never past the band's edges)
+  float floraRowW(float ha, float hb, float s) { float d = clamp((hb - ha) * FLORA_ROW_GAIN, -0.9, 0.9), a = 1.0 - s, b = s + d, m = max(a, b) - FLORA_ROW_SOFT, wa = max(a - m, 0.0), wb = max(b - m, 0.0); return wb / max(wa + wb, 1e-4); }
+#else
+  #define floraRowsW 1.0
+#endif
 uniform sampler2D uAtlas; uniform sampler2D uBark;
 uniform vec4 uBarkK;        // BARK DEPTH (FLORA BARK): how much the furrows darken, how deep the relief, (spare), (spare)
 uniform float uBarkFull[${BARK_SLOTS}];          // (each strip's size round a stem, in metres, from which it shows its full relief: a twig is smooth)
@@ -209,7 +231,7 @@ varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying v
 #endif
 #ifndef FLORA_FX
 // a smooth value noise that repeats once round a strip (cells: how many across it), for TRUNK COLOUR IN PATCHES
-float floraPatchH(vec2 c, float n) { c.x = mod(c.x, n); return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+float floraPatchH(vec2 c, float n) { c.x = mod(c.x, n * floraRowsW); return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
 float floraPatch(vec2 q, float n) {
   vec2 p = vec2(q.x * n, q.y * n), i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
   return mix(mix(floraPatchH(i, n), floraPatchH(i + vec2(1.0, 0.0), n), f.x), mix(floraPatchH(i + vec2(0.0, 1.0), n), floraPatchH(i + vec2(1.0, 1.0), n), f.x), f.y);
@@ -239,7 +261,23 @@ void main() {
     vec2 uvb = vec2((bkS + 0.03 + 0.94 * fract(q.x)) / bkN, q.y);
     #if __VERSION__ >= 300
       vec2 bgx = dFdx(vec2(q.x / bkN, q.y)), bgy = dFdy(vec2(q.x / bkN, q.y));
-      t = floraBarkRead(uvb, bgx, bgy);
+      #ifdef FLORA_ROWS
+        // (the nearest join round the stem and the copies either side of it, the same pair seen from both sides, the last
+        // copy's right-hand neighbour the first; rS: the right one's share before the heights choose, -1 away from a join;
+        // uvb reads the left one there, uvR the right one; rOff, rOffR: their slides)
+        float rS = -1.0, rW = 0.0, rOff = 0.0, rOffR = 0.0; vec2 uvR = uvb;
+        if (uRows > 0.5 && vBkW > 1.5) {
+          floraRowsW = vBkW;
+          float jn = floor(q.x + 0.5), jm = mod(jn, vBkW), yw = q.y * 8.0, wig = FLORA_ROW_WIG * (sin(yw * 1.7 + jm * 2.3) + 0.5 * sin(yw * 4.1 + jm * 5.1));
+          float s = clamp(0.5 + (q.x - jn - wig) / (2.0 * FLORA_ROW_BAND), 0.0, 1.0);
+          rOffR = floraRowOff(jm); rOff = s >= 1.0 ? rOffR : floraRowOff(mod(jn - 1.0 + vBkW, vBkW));
+          uvR.y += rOffR; uvb.y += rOff; if (s > 0.0 && s < 1.0) rS = s;
+        }
+        t = floraBarkRead(uvb, bgx, bgy);
+        if (rS >= 0.0) { vec4 tR = floraBarkRead(uvR, bgx, bgy); rW = floraRowW(t.b, tR.b, rS); t = mix(t, tR, rW); }
+      #else
+        t = floraBarkRead(uvb, bgx, bgy);
+      #endif
       #if defined(FLORA_FINE)
         bkHt = t.b;
       #endif
@@ -263,6 +301,9 @@ void main() {
         // footprint, at least a texel, toward the middle of the strip so it never reads past its edge)
         float ex = max(1.0 / bkTW, max(abs(bgx.x), abs(bgy.x))) * (fract(q.x) > 0.5 ? -1.0 : 1.0), ey = max(1.0 / bkTH, max(abs(bgx.y), abs(bgy.y)));
         float hx = floraBarkRead(uvb + vec2(ex, 0.0), bgx, bgy).b, hy = floraBarkRead(uvb + vec2(0.0, ey), bgx, bgy).b;
+        #ifdef FLORA_ROWS
+          if (rS >= 0.0) { float hxR = floraBarkRead(uvR + vec2(ex, 0.0), bgx, bgy).b, hyR = floraBarkRead(uvR + vec2(0.0, ey), bgx, bgy).b; hx = mix(hx, hxR, floraRowW(hx, hxR, rS)); hy = mix(hy, hyR, floraRowW(hy, hyR, rS)); }
+        #endif
         vec2 dH = vec2((hx - t.b) / ex * (0.94 / bkN), (hy - t.b) / ey);          // (per unit of q: a strip across, a sheet along)
         bSlope = (dH.x * gU + dH.y * gV) * (uBarkK.y * mPer * thin);
         #if defined(FLORA_FINE)
@@ -279,6 +320,9 @@ void main() {
               vec2 dq = vec2(dot(Lp, gU), dot(Lp, gV)) / lp; float tanE = up / lp, dm = uBarkK.y * mPer, blocked = 0.0;
               for (int i = 1; i <= 4; i++) {
                 float sM = float(i * i) * 0.0065 * mPer; vec2 qs = q + dq * sM;
+                #ifdef FLORA_ROWS
+                  qs.y += rW > 0.5 ? rOffR : rOff;          // (the furrows of whichever bark shows here)
+                #endif
                 float hs = floraBarkRead(vec2((bkS + 0.03 + 0.94 * fract(qs.x)) / bkN, qs.y), bgx, bgy).b;
                 blocked = max(blocked, ((hs - t.b) * dm - sM * tanE) / (dm * 0.12));
               }
@@ -757,7 +801,7 @@ export class Flora {
       windTime: { value: 0 }, windAmp: { value: WIND_WAVES.amp }, windFreq: { value: WIND_WAVES.freq }, windSpeed: { value: WIND_WAVES.speed }, windShift: { value: new THREE.Vector2() },
       uSunDir: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.95, 0.86).multiplyScalar(0.98) },
       uSkyCol: { value: new THREE.Color(0.36, 0.43, 0.55) }, uGroundCol: { value: new THREE.Color(0.2, 0.18, 0.13) }, uSoil: { value: new THREE.Color(0.1, 0.085, 0.055) },
-      uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 1 }, uBarkK: { value: new THREE.Vector4(0.4, 0.15, 0, 0) }, uBarkFull: { value: BARKS.map((b) => BARK_FULL[b] ?? 0.3).concat(new Array(BARK_SLOTS - BARKS.length).fill(0.3)) }, uTurn: { value: 0.9 }, uBakeBall: { value: new THREE.Vector4(1, 0, 8, 0) }, uBakeBox: { value: new THREE.Vector4(1, 0, 0, 0) }, uBakeH: { value: new Array(9).fill(1) }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
+      uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 1 }, uRows: { value: this.barkDepth >= 2 ? 1 : 0 }, uBarkK: { value: new THREE.Vector4(0.4, 0.15, 0, 0) }, uBarkFull: { value: BARKS.map((b) => BARK_FULL[b] ?? 0.3).concat(new Array(BARK_SLOTS - BARKS.length).fill(0.3)) }, uTurn: { value: 0.9 }, uBakeBall: { value: new THREE.Vector4(1, 0, 8, 0) }, uBakeBox: { value: new THREE.Vector4(1, 0, 0, 0) }, uBakeH: { value: new Array(9).fill(1) }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
     this.coverage = coverage;
@@ -1142,7 +1186,7 @@ export class Flora {
       const bark = paintBark(this.style, { before: !n }); this.barkChain = mipChain(bark.rgba, bark.width, bark.height, [], { keep: false, plain: true });
       const old = this.bark; this.bark = dataTexture(this.barkChain, this._anis, true); this.uniforms.uBark.value = this.bark; old.dispose();
     }
-    this.barkDepth = n;
+    this.barkDepth = n; this.uniforms.uRows.value = n >= 2 ? 1 : 0;
     const mats = [this.material, ...this._fxMats.values()];
     for (const m of mats) { m.defines.FLORA_BARK_DEPTH = m.defines.FLORA_BAKE ? Math.min(1, n) : n; m.needsUpdate = true; }
     for (const m of this._bake || []) { m.defines.FLORA_BARK_DEPTH = Math.min(1, n); m.needsUpdate = true; }

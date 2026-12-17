@@ -14,9 +14,9 @@
 // wants another wind than the library's start (WIND_START).
 //   const F = makeFlora(G);   F.draw(list, kinds, d, o, sun, sky)   list: 4 numbers a tree (x m, z m, height m, a number
 //   whose whole part mod 16 is its kind, an index into kinds); F.stats() -> { trees, drawn, triangles, calls, ready }
-import { growPlant, cellsOf } from '../flora/lib/grow.js?v=49';
-import { packCells, BARKS, BARK_SLOTS } from '../flora/lib/cells.js?v=49';
-import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=49';
+import { growPlant, cellsOf } from '../flora/lib/grow.js?v=50';
+import { packCells, BARKS, BARK_SLOTS, BARK_WRAP_U } from '../flora/lib/cells.js?v=50';
+import { paintAtlas, paintBark } from '../flora/lib/paint.js?v=50';
 import { mipChain } from '../flora/lib/mips.js?v=46';
 import { RECIPE } from '../flora/lib/recipes.js?v=49';
 import { GRASS_PATCH, GRASS_HUE, GRASS_SHORT } from './grass.js?v=2';
@@ -64,7 +64,7 @@ void main() {
   vUp = clamp(aPos.y * uPerMetre, 0.0, 1.0);
   vN = normalize(vec3(ca * aNrm.x - sa * aNrm.z, aNrm.y, sa * aNrm.x + ca * aNrm.z));
   vA = pow(aColA.rgb, vec3(2.2)); vB = pow(aColB.rgb, vec3(2.2)); vC = pow(aColC.rgb, vec3(2.2)); vData = vec4(aColA.a, aColB.a, aColC.a, aWind.w);
-  vUv = aUv; vSky = texture(uLgt, uv).rg; vSd = sd; vW = base + p;
+  vUv = vec2(aUv.x - floor(aUv.x / ${BARK_WRAP_U}.0) * ${BARK_WRAP_U}.0, aUv.y); vSky = texture(uLgt, uv).rg; vSd = sd; vW = base + p;
   // (the wind: the world's one wind leans the plant along its chain of stems, each stem sways a little, each leaf turns)
   if (uWind.z > 0.0) { mat3 tw = mat3(ca, 0.0, sa, 0.0, 1.0, 0.0, -sa, 0.0, ca) * s; vW += floraSway(vW, base, tw, s, aBendA, aBendB, aWind, aCard, vec3(0.0), aNrm, windTime); }
   gl_Position = uVP * vec4(vW, 1.0);

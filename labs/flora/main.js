@@ -14,16 +14,16 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?pool=8 (a water plant's pool that wide, for a patch of them)  ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora, FAR } from './lib/flora.js?v=52';
+import { Flora, FAR } from './lib/flora.js?v=53';
 import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=49';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=48';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=49';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=49';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=50';
 import { coverage } from './lib/mips.js?v=46';
 import { makeMenus } from './windows.js?v=12';
 import { makeCamera } from './orbit.js?v=1';
 import { WIND_START } from './lib/wind.js?v=46';
 import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=46';
-import { woodOf } from './lib/grow.js?v=49';
+import { woodOf } from './lib/grow.js?v=50';
 import { standOf, disposeStand } from './stands.js?v=1';
 
 const Q = new URLSearchParams(location.search);
