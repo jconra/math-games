@@ -1,14 +1,16 @@
 // THE ANIMAL CARD: the Real-time Ecosystem Lab's own card, word for word (labs/ecosystem-rt/main.js showCard, storyOf,
 // meter, traitBars, span: copied here because that file is the lab's page and cannot be imported; the engine sends the
 // same card to both pages). Only the buttons differ: Follow keeps the 3D camera on the animal, and Let go stops.
-import { formName } from '../ecosystem-rt/real.js?v=18';
-import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=18';
-import { DOING } from '../ecosystem-rt/animals.js?v=18';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from '../ecosystem-rt/behaviour.js?v=18';
-import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=18';
-import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=18';
-import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=18';
-import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=18';
+import { formName } from '../ecosystem-rt/real.js?v=19';
+import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=19';
+import { DOING } from '../ecosystem-rt/animals.js?v=19';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD } from '../ecosystem-rt/behaviour.js?v=19';
+// (round eighteen: going to lie up, slipping away from raptors, leaving for good, moving apart from a crowd of its kind)
+const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WHY_SLIP_AWAY]: 'slipping away', [WHY_LEAVE]: 'leaving for good', [WHY_SPREAD]: 'moving apart' };
+import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=19';
+import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=19';
+import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=19';
+import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=19';
 
 const pc = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
 // (a span of the life clock, in years, as real time at this run's clocks)
@@ -41,7 +43,7 @@ export function showCard(cardEl, c, ui) {
   const head = el('div', 'card-head'); head.append(el('b', '', nameOf(c.id) + ', ' + (/^[AEIOU]/.test(c.name) ? 'an ' : 'a ') + c.name + (c.form ? ' (' + formName(c.form) + ')' : '')), ' #' + c.id, ' · ' + (c.sex ? 'female' : 'male') + ' · ' + yrs(c.age) + ' old' + (c.grow < 1 ? ' (' + pc(c.grow) + '% grown)' : '') + ' · ' + (c.kg >= 100 ? Math.round(c.kg).toLocaleString('en-US') : c.kg.toFixed(1)) + ' kg'); cardEl.append(head);
   if (c.alive && c.fail > 0) cardEl.append(el('div', 'cw-sum', c.never && c.fail >= 1 ? 'Very old: at its weakest. It will not die of old age: it walks, but can hardly run or fight, and lives on until something kills it.' : 'Very old: its body is failing (' + pc(c.fail) + '% of the way to its ' + (c.never ? 'weakest' : 'end') + '). It runs, fights and lasts out a chase less and less, and a hunter will most likely take it ' + (c.never ? 'soon.' : 'before its time runs out.')));
   if (!c.alive) { cardEl.append(el('div', 'cw-sum', 'It has died, of ' + CAUSES[c.cause] + ', at ' + yrs(c.age) + ' old.')); cardEl.append(storyOf(c, true)); cardEl.append(row(chip('Let go', 'Stop watching this animal.', ui.letGo))); return; }
-  const doing = el('div', 'cw-sum'); doing.append(el('b', '', (c.why === WHY_TO_COVER ? 'running for cover' : c.why === WHY_LIE_LOW ? 'lying low' : DOING[c.state]).replace(/^./, (m) => m.toUpperCase())), (c.target ? ' (' + (c.target.young ? 'a young ' : 'a ') + (c.target.form ? formName(c.target.form) : c.target.name) + ', ' + Math.round(c.target.kg) + ' kg)' : '') + ', because ' + WHY[c.why] + '.'); cardEl.append(doing);
+  const doing = el('div', 'cw-sum'); doing.append(el('b', '', (c.why === WHY_TO_COVER ? 'running for cover' : c.why === WHY_LIE_LOW ? 'lying low' : DOING18[c.why] || DOING[c.state]).replace(/^./, (m) => m.toUpperCase())), (c.target ? ' (' + (c.target.young ? 'a young ' : 'a ') + (c.target.form ? formName(c.target.form) : c.target.name) + ', ' + Math.round(c.target.kg) + ' kg)' : '') + ', because ' + WHY[c.why] + '.'); cardEl.append(doing);
   const fol = chip(ui.following ? 'Following' : 'Follow', 'Keep the camera on this animal: drag to turn round it, the wheel or a pinch to come closer or go further.', ui.follow); fol.classList.toggle('on', ui.following);
   cardEl.append(row(fol, chip('Close up', 'Go close to it.', ui.zoom), chip('Let go', 'Stop watching this animal.', ui.letGo)));
   const needs = group('Needs', true, 'Each from 0 to 100. The pull of each need when it last chose what to do is in brackets: the strongest wins.');

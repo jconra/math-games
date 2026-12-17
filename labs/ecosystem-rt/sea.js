@@ -21,17 +21,17 @@
 // land sees a swimmer and no swimmer sees the land, so who lives on land is the same as without the sea, roll for roll (a test
 // checks it). The questions for later (a mosasaur taking a duck-bill at the water's edge, the turtle laying on the beach) are
 // the game's maker's to answer (SM/QUESTIONS_DINO_SEA.md).
-import { SPECIES } from './species.js?v=18';
-import { G } from './traits.js?v=18';
-import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=18';
-import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=18';
-import { founder, inherit } from './genetics.js?v=18';
-import * as C from './costs.js?v=18';
-import { makeRng } from './rng.js?v=18';
-import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=18';
-import { tell, EV } from './story.js?v=18';
-import { bandOf } from './runlog.js?v=18';
-import { realLen } from './real.js?v=18';
+import { SPECIES } from './species.js?v=19';
+import { G } from './traits.js?v=19';
+import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=19';
+import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=19';
+import { founder, inherit } from './genetics.js?v=19';
+import * as C from './costs.js?v=19';
+import { makeRng } from './rng.js?v=19';
+import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=19';
+import { tell, EV } from './story.js?v=19';
+import { bandOf } from './runlog.js?v=19';
+import { realLen } from './real.js?v=19';
 import { SIZES } from '../dino-models/sizes.js?v=1';
 
 // (food in a kg, as the land's: fish 2.5 times a kg of low plants, and the share of animal food a gut turns into food; the
