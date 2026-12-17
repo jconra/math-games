@@ -250,6 +250,8 @@ export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = (
     } finally { loading--; }
   }
   const keyOf = () => { const c = crew(), p = petOf(c); return c && p ? c.id + ':' + p.id : ''; };
+  // (noted the frame a run begins, before the pets are drawn: come along to the hangar, it is in your sight then)
+  function tripBegun() { if (tripOn() && !wasTrip) { wasTrip = true; leaving = true; missed = null; } }
   function sync() {
     const k = keyOf();
     if (k !== key) { key = k; drop('home'); drop('aboard'); }
@@ -257,7 +259,7 @@ export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = (
     const pet = petOf(crew()), t = trip();
     if (!home) makeHome(pet).catch((e) => console.error('own pet: not made at home', e));
     // (a run begun: the one in the station put away once out of sight (hidden, above); after it, at home)
-    if (tripOn() && !wasTrip) { wasTrip = true; leaving = true; missed = null; }
+    tripBegun();
     // aboard: from the run's start until they have left its ship at home
     const ship = t && t.shipId;
     if (tripOn() && ship && OWN_ABOARD[ship] && (!aboard || aboardShip !== ship)) { drop('aboard'); makeAboard(pet, ship).catch((e) => console.error('own pet: not made aboard', e)); return; }
@@ -271,6 +273,7 @@ export function makeOwnPet({ W, walls, boarding, lift = null, seed = 0, crew = (
       clock += dt; lastMe = me;
       if ((t0 += dt) > 0.25) { t0 = 0; sync(); }
       if (home) {
+        tripBegun();
         if (missed) catchUp();
         const B = player();
         home.update(dt, { player: me, camera, body: B && B.pos && !tripOn() ? B : null });

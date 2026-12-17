@@ -113,3 +113,27 @@ test('told to stay, it keeps its spot: you coming back, it looks up but does not
   assert.ok(/\|\| off\) \{ \/\* only its head turns/.test(pets));
   assert.ok(/keep: \(P\) => \(mode === 'stay' \? \{ at: P\.H\.pos, r: COME\.stay \} : null\)/.test(own));
 });
+
+test('following you, its spot by you come to beside or behind it is reached: it stops, never going round and round it', () => {
+  const pets = src('pets/pets.js');
+  const m = /export const FOLLOW_ENDS = \{ near: ([\d.]+), off: ([\d.]+) \};/.exec(pets); assert.ok(m, 'FOLLOW_ENDS');
+  // (the circle a walking pet turns round in: radius at least 0.28 m and up to its half length, 0.45; across, up to 0.9)
+  assert.ok(+m[1] >= 0.9 && +m[1] <= 1.1, 'as wide as its turning circle'); assert.ok(+m[2] >= 1.0 && +m[2] <= 1.6, 'well off its heading, not ahead');
+  assert.ok(/if \(A\.why === 'follow' && A\.i >= A\.way\.length - 1 && dist < FOLLOW_ENDS\.near && Math\.abs\(wrap\(Math\.atan2\(dx, dz\) - P\.heading\)\) > FOLLOW_ENDS\.off\) \{ arrive\(P\); return; \}/.test(pets));
+});
+
+test('told to stay and pushed off its spot (out of someone\'s way, a cat moving off), it goes back and rests there', () => {
+  const pets = src('pets/pets.js');
+  assert.ok(/const kept = !!\(field && field\.keep && field\.keep\(P\)\);/.test(pets));
+  assert.ok(/> P\.H\.r \+ \(kept \? 0\.6 : 2\.5\)/.test(pets), 'off its spot sooner than a station pet is off its home');
+  assert.ok(/if \(kept && awayFromHome && !next\.force\) \{ const s = yield\* findWay\(P, P\.H\.pos, 0, P\.H\.r/.test(pets), 'back to it');
+  assert.ok(/findWay\(P, awayFromHome && !kept \? P\.pos : P\.H\.pos/.test(pets), 'rests at its spot');
+  assert.ok(/P\.home === 'galley' \|\| ship \|\| \(field && field\.keep && field\.keep\(P\)\) \?/.test(pets), 'a cat moving off you stays by its spot');
+});
+
+test('a run begun with it by you in the hangar: it stays drawn till out of your sight (noted the frame the run begins)', () => {
+  const own = src('pets/ownpet.js');
+  assert.ok(/function tripBegun\(\) \{ if \(tripOn\(\) && !wasTrip\) \{ wasTrip = true; leaving = true; missed = null; \} \}/.test(own));
+  assert.ok(/if \(home\) \{\n\s+tripBegun\(\);/.test(own), 'before the pets are drawn each frame');
+  assert.ok(/if \(aboard \|\| tripOn\(\)\) \{ if \(leaving && P\.shown\) return false; leaving = false; return true; \}/.test(own));
+});

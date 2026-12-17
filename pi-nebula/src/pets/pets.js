@@ -60,6 +60,9 @@ MOOD[S_PET] = 'pet'; CYCLES.pet = PET_MOOD;
 export const PET_R = 0.22, SEEN = 32, NEAR_POSE = 12;
 // (PETS 7: the most an own pet coming along behind you quickens its own trot or bound to keep up: speedFor)
 export const HURRY = 1.35;
+// (PETS 7: a following pet's spot by you counts as reached within `near` m once it lies more than `off` radians off its
+// heading: inside the circle it turns round in, so it never circles it)
+export const FOLLOW_ENDS = { near: 0.9, off: 1.2 };
 // radians a second, at the least, that a pet turns round when it sets off facing away from where it goes (its paws held,
 // stepping round: a dog turns round quickly, a cat a little slower)
 const ROUND = { dog: 1.2, cat: 0.9 };
@@ -276,7 +279,11 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   let lastPlayer = null;
   const next = (P) => mull(P, choose(P));
   function* choose(P) {
-    const awayFromHome = Math.hypot(P.pos.x - P.H.pos.x, P.pos.z - P.H.pos.z) > P.H.r + 2.5 || Math.abs(P.pos.y - P.H.pos.y) > 1;
+    // (PETS 7, field.keep: your own pet told to stay goes back to its spot once a little off it (out of someone's way),
+    // and rests there, never where it has been pushed to)
+    const kept = !!(field && field.keep && field.keep(P));
+    const awayFromHome = Math.hypot(P.pos.x - P.H.pos.x, P.pos.z - P.H.pos.z) > P.H.r + (kept ? 0.6 : 2.5) || Math.abs(P.pos.y - P.H.pos.y) > 1;
+    if (kept && awayFromHome && !next.force) { const s = yield* findWay(P, P.H.pos, 0, P.H.r, { tries: 30 }); if (s) return goTo(P, s, { do: 'stand', secs: 4 + rnd() * 6 }, { why: 'stay' }); }
     // (a ship's cat: down off its bunk first; or, now and then, up onto it to sleep)
     if (ship && P.onBunk) { hopFor(P, false); return; }
     if (ship && !next.force && rnd() < SHIP_CAT.bunk && bunkFree()) { const B = bunkAt(); const s = B && (yield* findWay(P, B.stand, 0, 0.35, { tries: 30, ways: 6 })); if (s) return goTo(P, s, { do: 'hop' }); }
@@ -284,7 +291,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     const cat = P.kind === 'cat', pref = cat ? 'tucked' : 'any';
     if (a.do === 'rest' || a.do === 'stand') {
       // (a rest: somewhere a little tucked away, a short walk from here or where it is; a stand: where it is)
-      if (a.do === 'rest') { const s = yield* findWay(P, awayFromHome ? P.pos : P.H.pos, rnd() < 0.5 ? 0.6 : 0, awayFromHome ? 2.5 : P.H.r + 0.5, { pref, lie: true }); if (s) return goTo(P, s, { do: 'rest', secs: a.secs }); if (tucked(P.pos.x, P.pos.y, P.pos.z) < 0.25) return standOrRest(P, 'stand', 6 + rnd() * 8); }
+      if (a.do === 'rest') { const s = yield* findWay(P, awayFromHome && !kept ? P.pos : P.H.pos, rnd() < 0.5 ? 0.6 : 0, awayFromHome && !kept ? 2.5 : P.H.r + 0.5, { pref, lie: true }); if (s) return goTo(P, s, { do: 'rest', secs: a.secs }); if (tucked(P.pos.x, P.pos.y, P.pos.z) < 0.25) return standOrRest(P, 'stand', 6 + rnd() * 8); }
       return standOrRest(P, a.do, a.secs);
     }
     // (a cat tearing off: never two at once, never lying (it gets up first), never with the player beside it)
@@ -489,7 +496,7 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
         P.metAt = now;
         if (rnd() < MEET.away) {
           mull(P, (function* () {
-            const s = P.home === 'galley' || ship ? yield* findWay(P, P.H.pos, 0.4, P.H.r + 1, { away: { p: player.pos, d: 2 }, pref: 'tucked', tries: 40 })
+            const s = P.home === 'galley' || ship || (field && field.keep && field.keep(P)) ? yield* findWay(P, P.H.pos, 0.4, P.H.r + 1, { away: { p: player.pos, d: 2 }, pref: 'tucked', tries: 40 })
               : yield* findWay(P, P.pos, MEET.awayFar, MEET.awayFar + 2.5, { away: { p: player.pos, d: MEET.awayFar }, pref: 'tucked', tries: 40 });
             if (s) goTo(P, s, { do: tucked(s.to.x, s.to.y, s.to.z) >= 0.25 && rnd() < 0.5 ? 'rest' : 'stand', secs: 20 + rnd() * 30 }, { why: 'away' });
           })(), 'away');
@@ -538,6 +545,9 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
     }
     if (!A.tail || A.tail.length !== A.way.length) tails(A);
     A.left = dist + A.tail[A.i];
+    // (PETS 7: following someone, its spot by them come to beside or behind it, inside the circle it turns round in: there,
+    // it stops, as a dog does, and never goes round and round it)
+    if (A.why === 'follow' && A.i >= A.way.length - 1 && dist < FOLLOW_ENDS.near && Math.abs(wrap(Math.atan2(dx, dz) - P.heading)) > FOLLOW_ENDS.off) { arrive(P); return; }
     // (turned as a walker turns, round an arc no tighter than its own body allows at the pace it goes: a pet starting
     // off facing the other way walks round, never spins on the spot with its feet still)
     const R = Math.max(0.28, P.half), want = Math.atan2(dx, dz), err = wrap(want - P.heading);
