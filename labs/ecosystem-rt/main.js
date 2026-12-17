@@ -3,22 +3,22 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { formName } from './real.js?v=17';
-import { makeMenus } from './windows.js?v=17';
-import { makeView, drawBody, skin } from './draw.js?v=17';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=17';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=17';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=17';
-import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily, runK } from './animals.js?v=17';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=17';
+import { formName } from './real.js?v=18';
+import { makeMenus } from './windows.js?v=18';
+import { makeView, drawBody, skin } from './draw.js?v=18';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=18';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=18';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=18';
+import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily, runK } from './animals.js?v=18';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW } from './behaviour.js?v=18';
 // (round ten: running for cover and lying low are shown as such, not by the state they use (keeping with the herd, standing))
 const doingOf = (state, why) => why === WHY_TO_COVER ? 'running for cover' : why === WHY_LIE_LOW ? 'lying low' : DOING[state];
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=17';
-import { logCsv } from './runlog.js?v=17';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=17';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=17';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=17';
-import { nameOf, storyLines } from './story.js?v=17';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=18';
+import { logCsv } from './runlog.js?v=18';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=18';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=18';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=18';
+import { nameOf, storyLines } from './story.js?v=18';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -43,11 +43,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=17');
+  const { makeEngine } = await import('./engine.js?v=18');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=17', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=18', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
