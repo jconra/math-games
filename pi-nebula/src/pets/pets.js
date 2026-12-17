@@ -235,7 +235,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
   // TURNING IT OVER: what a pet is deciding (a generator, above), a slice a frame while it stands, lies or sits where it is;
   // anything else it is given to do (goTo, standOrRest, a hop) drops it
   function mull(P, g, why = '') { if (!P.act) P.act = { do: 'stand', until: now }; P.mull = g; P.mullWhy = why; mullOn(P); }
-  function mullOn(P) { const g = P.mull, q = g.next(); if (q.done && P.mull === g) P.mull = null; }
+  // (getting out of someone's way is worked out faster, four slices a frame: they are walking up to it)
+  function mullOn(P) { const g = P.mull; for (let k = P.mullWhy === 'yield' ? 4 : 1; k > 0 && P.mull === g; k--) if (g.next().done && P.mull === g) P.mull = null; }
   function goTo(P, spot, then, { trot = false, why = '' } = {}) {
     P.mull = null; spot.way[0] = P.pos.clone();
     P.act = { do: 'walk', why, to: spot.to, way: spot.way, i: 1, heading: spot.heading, then, trot, held: 0, since: now };
