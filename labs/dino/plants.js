@@ -5,7 +5,7 @@
 // a picture of that very tree, so its shape and colour match the tree you were just looking at), then nothing (the
 // ground beyond wears the wood's colour: land.js darkens it).
 // Real placement by wetness comes later; this is the land file's placing, as the Erosion Lab baked it.
-import { Flora } from '../flora/lib/flora.js?v=51';
+import { Flora } from '../flora/lib/flora.js?v=52';
 import { treesNear, grassSpots } from './land.js';
 
 // for each quality: the form drawn near (whole), the picture's size beyond it (far: the library's FAR, which also says
@@ -24,9 +24,12 @@ const Q = {
 const TUFTS = ['tuftShort', 'tuftTall', 'tuftDry'];
 // (FLORA BARK: the bark's depth by tier: Potato its furrows shaded only, Normal lit by its relief, Gaming its furrows shading themselves close up)
 const BARK_DEPTH = { potato: 1, normal: 2, gaming: 3 };
+// (FLORA BARK 3: the island is a damp wood, the game's maker's choice: moss partway up the shady side (the library's damp 2,
+// lib/moss.js); desert and dry-ground kinds have none at any damp. ?damp=N in the address tries another, to compare)
+const DAMP_Q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('damp') : null, DAMP = DAMP_Q != null && isFinite(+DAMP_Q) ? Math.max(0, +DAMP_Q) : 2;
 
 export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
-  const kinds = L.header.treeKinds.slice(), flora = new Flora({ plants: [...kinds, ...TUFTS], renderer, scale: tier === 'gaming' ? 1 : 0.5, barkDepth: BARK_DEPTH[tier] || 2 });
+  const kinds = L.header.treeKinds.slice(), flora = new Flora({ plants: [...kinds, ...TUFTS], renderer, scale: tier === 'gaming' ? 1 : 0.5, barkDepth: BARK_DEPTH[tier] || 2, damp: DAMP });
   let q = Q[tier] || Q.normal;
   const stands = new Map(), lists = {}, heights = {};
   for (const k of kinds) heights[k] = flora.recipeOf(k).height;

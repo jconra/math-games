@@ -14,16 +14,16 @@
 // lush, the Patch's copies each with their own flower colour, leaf tint and dustiness (one draw call), night and glow.
 //   ?pool=8 (a water plant's pool that wide, for a patch of them)  ?dust=0.6  ?cdust=1&dspread=1 (the patch from lush to dusty)  ?f2=%23e8c018&f2share=0.5  ?night=1  ?pn=400&pr=2 (the patch's count and reach)
 import * as THREE from 'three';
-import { Flora, FAR } from './lib/flora.js?v=51';
+import { Flora, FAR } from './lib/flora.js?v=52';
 import { RECIPES, RECIPE, FAMILIES, inAutumn, outOfBloom, harvested } from './lib/recipes.js?v=49';
-import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=47';
-import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=48';
+import { FLOWERS, flowerOf, randomFlower, asPlant, FLOWER_SETTINGS, settingOf, withSetting, shapeDefault } from './lib/flower.js?v=48';
+import { CELLS, BARKS, BARK_WHAT, BARK } from './lib/cells.js?v=49';
 import { coverage } from './lib/mips.js?v=46';
 import { makeMenus } from './windows.js?v=12';
 import { makeCamera } from './orbit.js?v=1';
 import { WIND_START } from './lib/wind.js?v=46';
 import { exampleSupport, treeSupport, betweenTrees, onSupport } from './lib/support.js?v=46';
-import { woodOf } from './lib/grow.js?v=48';
+import { woodOf } from './lib/grow.js?v=49';
 import { standOf, disposeStand } from './stands.js?v=1';
 
 const Q = new URLSearchParams(location.search);
@@ -338,7 +338,7 @@ const WIN = {
     ['damp', 'Damp', 0, 3, 0.05, 'How damp the whole wood is, the one number a game gives for a forest. 0: dry, no moss at all; 1: each kind as mossy as it usually is; 2: a damp wood; 3: a rainforest, moss up the shady side of every trunk and along the tops of the limbs. A kind that never has moss (a cactus) gets none however damp.', (v) => (+v).toFixed(2)],
     ['mossAmt', 'Moss', 0, 2, 0.05, 'More or less moss on every plant at once (1: as the damp and the kind of plant say; 0: none; 2: twice).', (v) => '×' + (+v).toFixed(2)],
     ['lichenAmt', 'Lichen', 0, 2, 0.05, 'More or less lichen on every plant at once (1: as the kind of plant says, more on old trees; 0: none; 2: twice).', (v) => '×' + (+v).toFixed(2)],
-    ['barkFine', 'Oak and beech own bark', 'toggle', null, null, 'On (at Normal and Gaming, on WebGL2): the oak and the beech draw their trunks from strips of their own at twice the detail: the oak with broken blocky ridges, warm deep cracks and a finer layer of cracks, the beech with fine crazing, pores and old branch scars ringed with folds. Off, and always at Potato: the shared bark strips, as before.'],
+    ['barkFine', 'Trees\' own bark', 'toggle', null, null, 'On (at Normal and Gaming, on WebGL2): the oak, the beech, the ponderosa pine and the cottonwood draw their trunks from strips of their own at twice the detail: the oak with broken blocky ridges, warm deep cracks and a finer layer of cracks, the beech with fine crazing, pores and old branch scars ringed with folds, the ponderosa with big plates of curly scales between dark furrows, the cottonwood with thick corky ridges round long uneven diamonds. Off, and always at Potato: the shared bark strips, as before.'],
     ['sunHeight', 'Sun height', 4, 88, 0.5, 'How high the sun stands. Low: long shadows, warm light.', deg],
     ['sunTurn', 'Sun direction', 0, 360, 1, 'Where the sun stands round the compass. Put it behind the plant to see the light come through the leaves.', deg],
     ['grid', 'Metre squares', 'toggle', null, null, 'Faint lines on the ground a metre apart, to judge a plant\'s size.'],

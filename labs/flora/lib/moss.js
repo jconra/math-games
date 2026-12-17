@@ -103,10 +103,9 @@ export const MOSS_BODY = /* glsl */`
 #ifdef FLORA_MOSS
   if (uMossK.x + uMossK.y > 0.0) {
     // the noise in the bark's own coordinates (stuck to the bark, so it never swims or slides in the wind). A strip is
-    // laid out as wide round the stem as an eighth of it is long, measured at the stem's foot; but a trunk narrows above
-    // its foot, so up the trunk the bark is drawn 1.5 to 2.6 times taller than wide (measured on the oak, beech, willow,
-    // tree fern, Scots pine): x 1.8 here, so the cushions and crusts come out about round where they are looked at
-    vec2 mq = vec2(q.x, q.y * 14.4), mdx = bqx * vec2(1.0, 14.4), mdy = bqy * vec2(1.0, 14.4);
+    // laid as wide round the stem as an eighth of it is long, all the way up (FLORA BARK 3, grow.js barkLay; until then a
+    // trunk's bark was drawn about twice as tall as wide and this was x 14.4), so the cushions and crusts come out round
+    vec2 mq = vec2(q.x, q.y * 8.0), mdx = bqx * vec2(1.0, 8.0), mdy = bqy * vec2(1.0, 8.0);
     float mfp = max(length(mdx), length(mdy));          // (a pixel's size in strips: finer noise than a pixel fades to its mean, so nothing shimmers far off)
     float mBig = 0.62 * floraMossN(mq + 0.13, 3.0) + 0.38 * floraMossN(mq + vec2(0.37, 5.3), 7.0);
     vec2 mq0 = mq; mq += (mBig - 0.5) * vec2(0.05, 0.07);          // (the finer noise bent by the coarse, so no grid shows; the cushions and crusts read unbent, so they keep their round shape)

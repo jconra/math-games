@@ -15,17 +15,17 @@
 // instead of along each card, the inside and underside darker, light through the leaves when you look toward the sun, a
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
-import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL, BARK_FINE, barkIndex } from './cells.js?v=48';
-import { paintAtlas, paintBark, paintBarkFine, paintGround } from './paint.js?v=48';
+import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL, BARK_FINE, barkIndex } from './cells.js?v=49';
+import { paintAtlas, paintBark, paintBarkFine, paintGround } from './paint.js?v=49';
 import { mipChain } from './mips.js?v=46';
-import { MOSS_GLSL, MOSS_BODY, MOSS_COLOURS, MOSS_START, mossAmounts, kindMoss } from './moss.js?v=1';
+import { MOSS_GLSL, MOSS_BODY, MOSS_COLOURS, MOSS_START, mossAmounts, kindMoss } from './moss.js?v=2';
 // (the film's tint: its colour as a multiplier, its lightness lifted so it greens the bark and darkens it a little)
 const linMul = (hex) => [1, 3, 5].map((i) => (0.45 + 1.6 * Math.pow(parseInt(hex.slice(i, i + 2), 16) / 255, 2.2)).toFixed(4)).join(', ');
-import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=48';
+import { growPlant, cellsOf, DUST_GLSL, fxTwo } from './grow.js?v=49';
 import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=49';
 import { onSupport } from './support.js?v=46';
 import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=46';
-import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=48';
+import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=49';
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -1040,14 +1040,20 @@ export class Flora {
   // the cheapest bark level (a phone pays nothing for it); off: every trunk on the shared sheet, as before
   setBarkFine(on) { on = !!on; if (on === this.barkFine) return; this.barkFine = on; const was = this._fineOn(); this._kindAll(); if (was !== this._fineOn()) this._redraw(); }
   _fineOn() { return this.barkFine && this.barkDepth >= 2 && !!(this.renderer ? this.renderer.capabilities.isWebGL2 : true); }
-  // the finer strips' own sheet, painted the first time a kind that has one is drawn with it on
+  // the finer strips' own sheet, painted the first time a kind that has one is drawn with it on. (FLORA BARK 3: the sheet
+  // holds only the strips painted, side by side in the order they were first asked for (F.cols), so a page that shows
+  // only oaks sends the graphics card one strip, not all four; each kind's place and the count kept in its uFineK)
   _fineSheet(slot) {
-    const F = this.fine || (this.fine = { tex: null, chain: null, rgba: new Uint8Array(BARK_FINE.strip * BARK_FINE.slots.length * BARK_FINE.h * 4), slots: BARK_FINE.slots.length, width: BARK_FINE.strip * BARK_FINE.slots.length, height: BARK_FINE.h, painted: new Set(), ms: 0 });
+    const SW = BARK_FINE.strip, H = BARK_FINE.h;
+    const F = this.fine || (this.fine = { tex: null, chain: null, rgba: new Uint8Array(0), cols: [], slots: 1, width: 0, height: H, painted: new Set(), ms: 0 });
     if (slot == null || F.painted.has(slot)) return F;
-    const t0 = performance.now(); paintBarkFine(this.style, { only: [slot], into: F.rgba }); F.painted.add(slot);
+    const t0 = performance.now(), one = paintBarkFine(this.style, { names: [BARK_FINE.slots[slot]] }), n = F.cols.length + 1, W = SW * n, rgba = new Uint8Array(W * H * 4);
+    for (let y = 0; y < H; y++) { if (n > 1) rgba.set(F.rgba.subarray(y * F.width * 4, (y + 1) * F.width * 4), y * W * 4); rgba.set(one.rgba.subarray(y * SW * 4, (y + 1) * SW * 4), (y * W + F.width) * 4); }
+    F.rgba = rgba; F.width = W; F.cols.push(slot); F.slots = n; F.painted.add(slot);
     F.chain = mipChain(F.rgba, F.width, F.height, [], { keep: false, plain: true });
     if (F.tex) F.tex.dispose();
     F.tex = dataTexture(F.chain, this._anis, true); this.uniforms.uBarkFine.value = F.tex;
+    for (const m of this._kindMats.values()) { const k = m.userData.kind, K = k.K.uFineK.value; if (K.x >= 0) K.set(F.cols.indexOf(k.fine), K.y, n, K.w); }          // (the kinds already drawn: the count across the sheet changed)
     F.ms += performance.now() - t0; this.times.fine = F.ms; return F;
   }
   _kindMaterial(recipe, growth = 1) {
@@ -1076,7 +1082,7 @@ export class Flora {
     const k = mat.userData.kind, [A, L, reach] = mossAmounts(k.recipe, this.mossSet, k.growth), fineOn = k.fine >= 0 && this._fineOn();
     if (fineOn) this._fineSheet(k.fine);
     k.K.uMossK.value.set(A, L, reach, 0);
-    k.K.uFineK.value.set(fineOn ? k.fine : -1, fineOn ? k.strip : -1, fineOn ? this.fine.slots : 1, fineOn ? (BARK_FINE.warm[k.fine] || 0) : 0);
+    k.K.uFineK.value.set(fineOn ? this.fine.cols.indexOf(k.fine) : -1, fineOn ? k.strip : -1, fineOn ? this.fine.slots : 1, fineOn ? (BARK_FINE.warm[k.fine] || 0) : 0);
     const want = { FLORA_MOSS: (A > 0 || L > 0) && this.barkDepth > 0, FLORA_FINE: fineOn };
     for (const m of [mat, ...k.bakes.values()]) {
       const depth = m.userData.bake ? Math.min(1, this.barkDepth) : this.barkDepth; let ch = m.defines.FLORA_BARK_DEPTH !== depth; m.defines.FLORA_BARK_DEPTH = depth;
