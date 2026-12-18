@@ -636,7 +636,7 @@ function think(sim, a) {
     if (!(dn < see * vis || (roused && b === a.rouser) || (hunting && b === prevT && T.preyChoice > 0 && !lowNow(T, b)) || (b.v > 0.19 && dn < hear * (0.4 + 0.6 * b.v / b.vtop) * b.findK) || dn < nose * 0.6 * b.findK || d < 6 + 12 * b.findK)) {
       if (hunting && b === prevT && lowNow(T, b)) sim.tally[a.k].lostHidden++;
       continue; }
-    if (PB && (b.eats & B_MEAT) === 0) PROBE.saw(a, b, d);
+    if (PB && (b.eats & B_MEAT) === 0) PROBE.saw(a, b, d, packK, bigOn, canHunt);
     if (hmOn && (b.eats & B_MEAT) === 0 && d < peD) { peD = d; peB = b; }
     if (smallPE && (b.eats & B_MEAT) === 0 && b.grow >= 1 && b.adult > 3000 && b.g[G.boldness] > 0.5 && d < gD) { gD = d; gB = b; }
     const itsHit = T.wound * b.strike / a.tough, myHit = T.wound * a.strike / b.tough;
