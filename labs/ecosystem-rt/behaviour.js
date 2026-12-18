@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=19';
-import { SPECIES, WEAPONS } from './species.js?v=19';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=19';
-import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=19';
-import { inherit, distance } from './genetics.js?v=19';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=19';
-import * as PH from './physics.js?v=19';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=19';
-import { groundOf, GROUND_R } from './breeding.js?v=19';
-import { tell, EV } from './story.js?v=19';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=19';
+import { G } from './traits.js?v=20';
+import { SPECIES, WEAPONS } from './species.js?v=20';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=20';
+import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=20';
+import { inherit, distance } from './genetics.js?v=20';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=20';
+import * as PH from './physics.js?v=20';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=20';
+import { groundOf, GROUND_R } from './breeding.js?v=20';
+import { tell, EV } from './story.js?v=20';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=20';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -1198,7 +1198,8 @@ function think(sim, a) {
   // nor in the middle of a hunt; it holds a little extra once lying, as anything it is already doing)
   // (round eighteen, the small kinds: on its way well away from raptors, or from where its family was killed; and away from a crowd of its kind)
   if (uAway > 0) { v = uAway + (prevWhy === WHY_SLIP_AWAY || prevWhy === WHY_LEAVE ? keep : 0); if (v > u) { u = v; ch = 13; } }
-  if (uWary > 0) { v = uWary + (prevWhy === WHY_WARY ? keep : 0); if (v > u) { u = v; ch = 15; } }   // (round nineteen)
+  // (round nineteen: never before its young or its nest: watched, a duck-bill by its nest went to and fro between guarding it and walking off)
+  if (uWary > 0) { v = uWary + (prevWhy === WHY_WARY ? keep : 0); if (v > u && ch !== 6) { u = v; ch = 15; } }
   if (uSpread > 0) { v = uSpread + (prevWhy === WHY_SPREAD ? keep : 0); if (v > u && ch !== 6) { u = v; ch = 14; } }
   if (fullK > 0 && !hunting && helpT === null && ch !== 1 && ch !== 2 && ch !== 5 && ch !== 6) { v = LIE_U * fullK + (prevWhy === WHY_LIE_UP || prevWhy === WHY_TO_LIE ? keep : 0); if (v > u) { u = v; ch = 12; } }
   if (helpT !== null && (ch === 0 || ch === 4 || ch === 6 || ch === 7)) ch = 9;

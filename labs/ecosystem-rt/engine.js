@@ -3,19 +3,19 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=19';
-import { CELL } from './world.js?v=19';
-import { setPath } from './settings.js?v=19';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=19';
-import { SPECIES, genesOf } from './species.js?v=19';
-import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=19';
-import { topSpeed } from './costs.js?v=19';
-import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=19';
-import { G } from './traits.js?v=19';
-import { sicken } from './health.js?v=19';
-import { groupsNow } from './herds.js?v=19';
-import { loadLand } from './island.js?v=19';
-import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=19';
+import { makeSim } from './sim.js?v=20';
+import { CELL } from './world.js?v=20';
+import { setPath } from './settings.js?v=20';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=20';
+import { SPECIES, genesOf } from './species.js?v=20';
+import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=20';
+import { topSpeed } from './costs.js?v=20';
+import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=20';
+import { G } from './traits.js?v=20';
+import { sicken } from './health.js?v=20';
+import { groupsNow } from './herds.js?v=20';
+import { loadLand } from './island.js?v=20';
+import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=20';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
 const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
 
