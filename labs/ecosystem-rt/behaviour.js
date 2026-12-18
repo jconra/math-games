@@ -57,6 +57,9 @@ const WET_STARTS = 0.75;                            // the point of the year the
 export const STEP_S = 1.6;                          // (the old lab's step, in seconds of a chase)
 export const ST = (n) => Math.max(1, Math.round(n * STEP_S / TICK)), DS = (n) => Math.round(n * TPD / 40);
 const OLD_DAY_STEP = () => DAY_SECS / 40;           // (seconds of the run in the old lab's step of a day)
+// (round nineteen: a watch-only hook for the rigs that follow hungry hunters (rigs/ecosystem-rt19): null in the lab and the batches; it reads
+// what an animal weighed as it took stock and changes nothing)
+let PROBE = null; export function setProbe(p) { PROBE = p; }
 let carcFill = 0, carcAvoid = false, carcRaw = null, prevWhy = 0;               // (the share of its hunger the carcass it picked would fill, and whether it passed one over for danger, for feed)
 const WARN_STEPS = 6;                               // (how long a show of warning lasts before one that keeps coming is struck)
 // (round six: the dangers an animal saw as it looked about, as places with a zone round each: what it weighs before setting out)
@@ -485,6 +488,7 @@ function think(sim, a) {
   // (A LONGER REACH ON SMALL LAND, round seven: a hunter's senses stretch with how few animals the land holds)
   const rk = (a.eats & B_MEAT) !== 0 ? sim.reachK : 1; if (rk > 1) { see *= rk; hear *= rk; nose *= rk; }
   const e = a.energy / a.eMax, hunger = 1 - e;
+  const PB = PROBE !== null && PROBE.on(sim, a, e);
   const st = a.state, hunting = st === STALK || st === CHASE, prevT = a.target; prevWhy = a.why;
   // (HUNGER DRIVES THE HUNT, with its number above 0: how hard hunger is driving a hunter, 0 from a fifth empty to 1 at
   // four fifths empty (sooner with the number higher). It settles for slimmer chances, risks more, chases longer, goes
@@ -632,6 +636,7 @@ function think(sim, a) {
     if (!(dn < see * vis || (roused && b === a.rouser) || (hunting && b === prevT && T.preyChoice > 0 && !lowNow(T, b)) || (b.v > 0.19 && dn < hear * (0.4 + 0.6 * b.v / b.vtop) * b.findK) || dn < nose * 0.6 * b.findK || d < 6 + 12 * b.findK)) {
       if (hunting && b === prevT && lowNow(T, b)) sim.tally[a.k].lostHidden++;
       continue; }
+    if (PB && (b.eats & B_MEAT) === 0) PROBE.saw(a, b, d);
     if (hmOn && (b.eats & B_MEAT) === 0 && d < peD) { peD = d; peB = b; }
     if (smallPE && (b.eats & B_MEAT) === 0 && b.grow >= 1 && b.adult > 3000 && b.g[G.boldness] > 0.5 && d < gD) { gD = d; gB = b; }
     const itsHit = T.wound * b.strike / a.tough, myHit = T.wound * a.strike / b.tough;
@@ -738,6 +743,7 @@ function think(sim, a) {
       // (what it has learned: shy of a kind that hurt it, keener on a kind it has killed)
       if (b.lin === a.shyOf && tick < a.shyUntil) s -= 0.4; if (b.lin === a.likes) s += 0.1 * g[G.intelligence];
       if (b === prevT && hunting) s += d < 110 ? 0.4 : 0.2;   // (it sticks with the one it is after)
+      if (PB) PROBE.prey(a, b, d, catchP, kill, meal, risk, (1.3 - 0.6 * g[G.boldness] + T.preyTaste * g[G.safePrey]) * (1 - 0.5 * K), s, choose && (b.eats & B_MEAT) === 0 && b.m > a.m * BIG_X && b.grow >= 1 && tick - b.born <= 0.75 * b.lifeSteps ? 1 : T.hardLast > 0 && fights && b.grow >= 1 && catchP * kill * Math.max(0, 1 - risk) < T.hardLast ? 2 : 0, packK);
       // (round four, "Easiest worth having", found by watching: a raptor pack ran down grown duck-bill females forty times its weight on
       // seed 2004 and the island's duck-bills were gone by year 5. A grown plant eater twenty times its weight, not yet old, that runs
       // rather than fights is weighed apart, and taken only as a lone giant is: nothing easier worth having in reach, and the hunter
@@ -1221,6 +1227,7 @@ function think(sim, a) {
   // (a trip to a carcass goes on through a rest, a drink or a scare on the way, and ends when it is fed, when it turns to
   // other food (a hunt, its nose, prowling), or when a day has passed without it going back to a carcass)
   if (a.trip !== null) { if (a.food !== null && a.food.meat !== undefined) a.tripT = tick; else if (ch === 4 || ch === 9 || a.energy > 0.9 * a.eMax || tick - a.tripT > TPD) endTrip(sim, a, a.state === STALK || a.state === CHASE); }
+  if (PB) PROBE.think(a, { st, prevWhy, prevT, ch, u, canHunt, K, hunger, prey, preyS, bar, tdPick, tdB, gPrey, gS, hPrey, hS, carc, carcD, carcFill, carcAvoid, carcRaw, packK, herd0, packN, fullK, lieUp, uHunger, uFear, uRest, uThirst, uMate, uKin, uHerd, threat });
   // (the run log: a hunt that think has ended without a kill; and what a hungry grown hunter did about being hungry)
   if (hunter) {
     const Y = sim.tally[a.k], ns = a.state, nowHunting = ns === STALK || ns === CHASE;
