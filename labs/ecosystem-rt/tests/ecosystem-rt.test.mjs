@@ -1353,7 +1353,7 @@ test('round nineteen: a tyrant and a mid hunter that have eaten their fill walk 
   const { WHY_LIE_UP, WHY_LEAVE_BODY } = await import('../behaviour.js?v=20');
   assert.equal(item15('fullLeave')[1], 1, 'on by default'); assert.equal(item15('fullLeave')[2], 0);
   const go = (id, fullLeave) => { let d = 0, left = 0, lay = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { fullLeave } }), [x, y] = landSpot(sim, 8);
-    const c = body(sim, x, y, 3000), a = put(sim, id, x + 3, y, 1, { water: 1, tired: seed === 3 ? 0.9 : 0 });   // (the third tired: it would rest, and walks off first) a.energy = a.eMax * 0.9; a.state = 10; a.food = c;   // (FEED)
+    const c = body(sim, x, y, 3000), a = put(sim, id, x + 3, y, 1, { water: 1, tired: seed === 3 ? 0.9 : 0 }); a.energy = a.eMax * 0.9; a.state = 10; a.food = c;   // (FEED; the third tired: it would rest, and walks off first)
     run(sim, 900, () => { a.water = 1; c.meat = Math.max(c.meat, 1000); if (a.why === WHY_LEAVE_BODY) left++; return false; }); d += dist(a, c); if (a.why === WHY_LIE_UP) lay++; } return [d / 3, left, lay]; };
   for (const [id, far] of [['tyrant', 100], ['midhunter', 200]]) {
     const on = go(id, 1), off = go(id, 0); if (process.env.SHOW) console.log(id, on, off);
