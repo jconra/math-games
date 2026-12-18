@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=20';
-import { SPECIES, WEAPONS } from './species.js?v=20';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=20';
-import * as C from './costs.js?v=20';
-import { founder } from './genetics.js?v=20';
-import { capsuleOf, inObstacle } from './physics.js?v=20';
-import { hash2 } from './rng.js?v=20';
-import { lengthOf, kgShare, legShare } from './real.js?v=20';
+import { G, NG } from './traits.js?v=21';
+import { SPECIES, WEAPONS } from './species.js?v=21';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=21';
+import * as C from './costs.js?v=21';
+import { founder } from './genetics.js?v=21';
+import { capsuleOf, inObstacle } from './physics.js?v=21';
+import { hash2 } from './rng.js?v=21';
+import { lengthOf, kgShare, legShare } from './real.js?v=21';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -72,6 +72,12 @@ export class Animal {
     this.flank = 0;   // (round seven: which side of the prey a pack mate circles to, -1 or 1; 0 straight in)
     // (round eighteen, "Full hunters lie up": where it last fed at a body, and when; the spot it chose to lie up, when, and when it set off for it)
     this.mealX = 0; this.mealY = 0; this.mealT = -1e9; this.lieX = -1; this.lieY = 0; this.lieT = -1e9; this.lieG = -1e9; this.mealC = null; this.lvC = null; this.lvT = -1e9; this.lvX = 0; this.lvY = 0; this.tbC = null; this.wyX = 0; this.wyY = 0; this.wyT = -1e9; this.wyTx = 0; this.wyTy = 0; this.wyGo = -1e9;   // (round nineteen: the body it ate from, and the place it walks off to)
+    this.rK = 1;   // (round twenty, "Raptors weigh a hunter by what it is doing": how much of a danger the mid hunter it remembers seeing was, 0.1 to 1)
+    // (round twenty, "Raptors seek their own": since when it has been alone (-1 not alone); where and when it last saw or heard grown raptors of its
+    // species beyond its company, and their ground; the ground whose male last drove it off, and when; the ground of the pack it keeps with, since when)
+    this.loneT = -1; this.kinX = 0; this.kinY = 0; this.kinT = -1e9; this.kinG = null; this.noJoinG = null; this.noJoinT = -1e9; this.withG = null; this.withT = -1e9;
+    // (round twenty, "Duck-bills raise the alarm": the hunter a herd mate's alarm told it of, and when; when it last gave the alarm itself)
+    this.alarmBy = null; this.alarmT = -1e9; this.alarmGT = -1e9;
     // (round eighteen, the small kinds: the ground it is going to, away from raptors, until when and why; the last killing of its family it
     // took in; the places its family was killed, x and y in turn (null until there is one))
     this.awX = 0; this.awY = 0; this.awUntil = -1e9; this.awWhy = 0; this.leaveEv = null; this.bad = null; this.rV = 0;   // (rV: how fast the raptor it last noticed can run)
