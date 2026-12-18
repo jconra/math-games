@@ -18,7 +18,10 @@
 //   - A DOG PANTS for a few seconds (PANT.secs) once it stops after trotting, dashing or bounding at least PANT.ran
 //     seconds, when it is within PANT.near of the ears; one at a time; quiet. PETS 7 (the game's maker on take A, "Four
 //     puffs a second, soft and dark ... Slower than this might actually be better"): A's own sound slower, the Sound
-//     Lab's take D (3 in-and-outs a second) for the small dogs and E (2.5) for the big ones.
+//     Lab's take D (3 in-and-outs a second) for the small dogs and E (2.5) for the big ones. PETS 8 (the game's maker on
+//     D and E: "I think the speed is fine, but it doesn't sound right. It sounds too scratchy. It needs to be more
+//     breathy"): the same speeds, the sound made again, take H (between F, smooth and dark, and G, airy): the in and out
+//     breaths swelling and fading into each other, never silent, a little soft air above.
 //   - PAWS on the deck as each of the pet's drawn feet lands (the walking, trotting, bounding clips' own landings,
 //     src/pets/legs.js landsOf, passed in as `landed`), for small (cats and the small dogs) and big; quiet, about 11 dB
 //     under the crew's own steps at the same distance (SM/PETS_5.md); only the nearest few pets (PAWS.most).
@@ -37,7 +40,7 @@
 import { sound as gameSound } from '../sound.js';
 
 export const PET_CLIPS = { meow: ['meow_B', 'meow_C'], barkSmall: 'bark_small_A', barkBig: 'bark_big_E' };
-export const PET_PATCHES = { purr: 'PET — PURR B', pawSmall: 'PET — PAW SMALL A', pawBig: 'PET — PAW BIG A', pant: 'PET — PANT E', pantSmall: 'PET — PANT D', pantTakes: ['PET — PANT A', 'PET — PANT B', 'PET — PANT C', 'PET — PANT D', 'PET — PANT E'] };
+export const PET_PATCHES = { purr: 'PET — PURR B', pawSmall: 'PET — PAW SMALL A', pawBig: 'PET — PAW BIG A', pant: 'PET — PANT H BIG', pantSmall: 'PET — PANT H SMALL', pantTakes: ['PET — PANT A', 'PET — PANT B', 'PET — PANT C', 'PET — PANT D', 'PET — PANT E', 'PET — PANT F SMALL', 'PET — PANT F BIG', 'PET — PANT G SMALL', 'PET — PANT G BIG', 'PET — PANT H SMALL', 'PET — PANT H BIG'] };
 // HOW LOUD (the volume given to the player, before the group and the HUD's volume), from offline renders and the clips'
 // own levels (SM/PETS_5.md): with the HUD as it starts, a pet by the player heard from the camera behind them at about
 // a meow -32 dB, a bark -33, the purr -40, the panting -44; a paw -56 (small) and -54 (big), against the crew's metal

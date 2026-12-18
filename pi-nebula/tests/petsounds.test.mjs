@@ -100,15 +100,33 @@ test('panting: only after a run, for a few seconds, quiet, one at a time', () =>
   assert.equal([...S.on].filter((h) => h.name === PET_PATCHES.pant).length, 0, 'then it stops');
 });
 
-test('panting slower (PETS 7): A\'s own sound at 3 in-and-outs a second for the small dogs, 2.5 for the big', () => {
-  const A = PATCH_PRESETS['PET — PANT A'], small = PATCH_PRESETS[PET_PATCHES.pantSmall], big = PATCH_PRESETS[PET_PATCHES.pant];
-  assert.equal(PET_PATCHES.pantSmall, 'PET — PANT D'); assert.equal(PET_PATCHES.pant, 'PET — PANT E');
+test('panting slower (PETS 7): takes D and E, A\'s own sound at 3 in-and-outs a second and at 2.5 (kept to compare)', () => {
+  const A = PATCH_PRESETS['PET — PANT A'], small = PATCH_PRESETS['PET — PANT D'], big = PATCH_PRESETS['PET — PANT E'];
   const rate = (P) => [...new Set(P.nodes.filter((n) => n.type === 'osc').map((n) => n.freq))];
   assert.deepEqual(rate(small), [3]); assert.deepEqual(rate(big), [2.5]);
   // (all else as A: the same nodes, the puffs' shapes, the bands, the low-pass, the level)
   const but = (P) => JSON.stringify(P.nodes.map((n) => (n.type === 'osc' ? { ...n, freq: 0 } : n)));
   assert.equal(but(small), but(A)); assert.equal(but(big), but(A));
   assert.deepEqual(small.cables, A.cables); assert.deepEqual(big.cables, A.cables);
+});
+
+test('panting breathier (PETS 8): take H in the game, the speeds kept (3 for the small dogs, 2.5 for the big); F, G and H each at both', () => {
+  assert.equal(PET_PATCHES.pantSmall, 'PET — PANT H SMALL'); assert.equal(PET_PATCHES.pant, 'PET — PANT H BIG');
+  const rate = (P) => [...new Set(P.nodes.filter((n) => n.type === 'osc').map((n) => n.freq))];
+  for (const k of ['F', 'G', 'H']) {
+    const small = PATCH_PRESETS[`PET — PANT ${k} SMALL`], big = PATCH_PRESETS[`PET — PANT ${k} BIG`];
+    assert.ok(small && big, k + ' at both speeds');
+    assert.deepEqual(rate(small), [3], k + ' small'); assert.deepEqual(rate(big), [2.5], k + ' big');
+    // (the same sound at both speeds; never silent between breaths: a little air always moving; the noise loop longer
+    // than D's one second, so its grain does not repeat each second)
+    const but = (P) => JSON.stringify(P.nodes.map((n) => (n.type === 'osc' ? { ...n, freq: 0 } : n)));
+    assert.equal(but(small), but(big), k);
+    assert.ok(small.nodes.find((n) => n.id === 'fl').value > 0.05, k + ': never silent');
+    assert.ok(small.nodes.find((n) => n.type === 'noise').loopLen > 2, k + ': a longer noise loop');
+  }
+  // (F no air above; G more than H)
+  const air = (k) => (PATCH_PRESETS[`PET — PANT ${k} BIG`].nodes.find((n) => n.id === 'air-lv') || { gain: 0 }).gain;
+  assert.ok(air('F') === 0 && air('H') > 0 && air('G') > air('H'));
   for (const [o, want] of [[{ small: true }, PET_PATCHES.pantSmall], [{}, PET_PATCHES.pant]]) {
     const S = standIn(), P = makePetSounds({ sound: S, rand: seq(5) });
     for (let t = 0; t < PANT.ran + 0.5; t += 0.1) P.update(0.1, { pets: [dog(1, 1, 0, { running: true, ...o })], ears, player: me });
