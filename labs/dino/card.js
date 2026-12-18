@@ -1,16 +1,16 @@
 // THE ANIMAL CARD: the Real-time Ecosystem Lab's own card, word for word (labs/ecosystem-rt/main.js showCard, storyOf,
 // meter, traitBars, span: copied here because that file is the lab's page and cannot be imported; the engine sends the
 // same card to both pages). Only the buttons differ: Follow keeps the 3D camera on the animal, and Let go stops.
-import { formName } from '../ecosystem-rt/real.js?v=19';
-import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=19';
-import { DOING } from '../ecosystem-rt/animals.js?v=19';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD } from '../ecosystem-rt/behaviour.js?v=19';
+import { formName } from '../ecosystem-rt/real.js?v=20';
+import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=20';
+import { DOING } from '../ecosystem-rt/animals.js?v=20';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY } from '../ecosystem-rt/behaviour.js?v=20';
 // (round eighteen: going to lie up, slipping away from raptors, leaving for good, moving apart from a crowd of its kind)
-const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WHY_SLIP_AWAY]: 'slipping away', [WHY_LEAVE]: 'leaving for good', [WHY_SPREAD]: 'moving apart' };
-import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=19';
-import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=19';
-import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=19';
-import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=19';
+const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WHY_SLIP_AWAY]: 'slipping away', [WHY_LEAVE]: 'leaving for good', [WHY_SPREAD]: 'moving apart', [WHY_LEAVE_BODY]: 'leaving the body', [WHY_WARY]: 'moving away from hunters' };
+import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=20';
+import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=20';
+import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=20';
+import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=20';
 
 const pc = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
 // (a span of the life clock, in years, as real time at this run's clocks)

@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=19';
-import { TRAITS, NT } from './traits.js?v=19';
-import { TPY, TPD } from './world.js?v=19';
-import { LINK } from './herds.js?v=19';
+import { SPECIES } from './species.js?v=20';
+import { TRAITS, NT } from './traits.js?v=20';
+import { TPY, TPD } from './world.js?v=20';
+import { LINK } from './herds.js?v=20';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -86,7 +86,8 @@ export function makeTally() {
     crossMatings: 0,
     // (round eighteen: full hunters that went to lie up; small kinds that set off away from raptors, that left where their family was
     // killed, that moved off from a crowd of their kind)
-    lieUps: 0, slipAway: 0, leftFamily: 0, spreadOff: 0 };
+    lieUps: 0, slipAway: 0, leftFamily: 0, spreadOff: 0,
+    leftBody: 0, waryOff: 0 };   // (round nineteen)
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -228,6 +229,8 @@ export function logColumns(kinds) {
     ['a_day_slipped_away', 'Small kinds: times one set off for ground well away from raptors it saw ("Small kinds get farther away"), a day.'],
     ['a_day_left_family', 'Small kinds: times one left for good where raptors had killed one of its family ("Small kinds leave where family was killed"), a day.'],
     ['a_day_spread_off', 'Small kinds: times one moved off from a crowd of its kind to keep to its pair or three ("Small kinds live in pairs and threes"), a day.']);
+  C.push(['a_day_left_body', 'ROUND NINETEEN, a day: times a full hunter of this kind walked off from the body it ate from ("Full hunters leave the body").']);
+  C.push(['a_day_wary_off', 'ROUND NINETEEN, a day: times one of this kind set off away from hunters it noticed far off ("Duck-bills wary of hunters", "Fishers wary of hunters").']);
   return C;
 }
 
@@ -281,6 +284,7 @@ export function logYear(sim) {
     row.push(r3(Y.seaFishFood / need), r3(Y.takenBySea / (TPY / TPD)), r3(Y.tookLand / (TPY / TPD)), Y.beachNests, Y.beachEggs, Y.turtleEggs, Y.ranToSea, Y.reachedSea, Y.takenAshore, Y.tookAshore);
     row.push(st.sp[0], st.sp[1], st.sp[2], st.sp[3], Y.crossMatings);
     { const per = TPY / TPD; row.push(r3(Y.lieUps / per), r3(Y.slipAway / per), r3(Y.leftFamily / per), r3(Y.spreadOff / per)); }
+    { const per = TPY / TPD; row.push(r3(Y.leftBody / per), r3(Y.waryOff / per)); }
     L.rows.push(row);
     sim.tally[k] = makeTally();
   }
