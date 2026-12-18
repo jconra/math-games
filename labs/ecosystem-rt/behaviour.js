@@ -1279,7 +1279,9 @@ function think(sim, a) {
         }
       }
       break;
-    case 3: a.state = REST; a.why = whyRest; a.thinkAt = tick + ST(5); break;
+    // (round nineteen, "Full hunters leave the body": a full hunter that would rest or sleep walks off from the body first (watched: a tired
+    // tyrant that had eaten its fill lay down 30 m from its kill to sleep the day, and the leaving never came))
+    case 3: if (fullK > 0 && T.fullLeave > 0 && leaveBody(sim, a, fullK, pullN > 0 ? hx : -1, hy)) break; a.state = REST; a.why = whyRest; a.thinkAt = tick + ST(5); break;
     case 4: feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, pullN, nose, cellsToWater, wd, hunting && prevT === prey, see, lead, myS, tdPick); break;
     case 5:
       if (mate !== null) { a.state = COURT; a.target = mate; a.why = 13; a.pace = BRISK; }
