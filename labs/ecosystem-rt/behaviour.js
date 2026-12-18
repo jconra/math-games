@@ -643,7 +643,7 @@ function think(sim, a) {
     // (round twelve, "Give way to a stronger hunter": a hunter walks round a stronger hunter of another kind that is not after it, outside
     // the distance that one would turn on it from, and so never walks into its warning show on the way to food or water)
     if (T.giveWay > 0 && (a.eats & B_PREY) !== 0 && (b.eats & B_PREY) !== 0 && b.k !== a.k && b.grow >= 1 && b.health * itsHit * T.giveWay > a.health * myHit && !(b.target === a && (b.state === STALK || b.state === CHASE))) {
-      const r = TURN_AT + b.reachD + a.reachD + 6; if (d < r + a.v * 8 && d < shunD) { shunD = d; a.shun = b; a.shunR = r; } addDanger(b.x, b.y, r); if (nSh < SH.length) SH[nSh++] = b; }
+      const r = TURN_AT + b.reachD + a.reachD + 6; if (d < r + a.v * 8 && d < shunD) { shunD = d; a.shun = b; a.shunR = r; } addDanger(b.x, b.y, r); if (nSh < SH.length) SH[nSh++] = b; if (PB) PROBE.danger(a, b, d, 1); }
     // a danger to it: a meat eater that could really hurt it
     if (sizeOn && (b.eats & B_MEAT) !== 0 && b.grow > 0.5 && nHn < HN.length) HN[nHn++] = b;
     if ((b.eats & B_MEAT) !== 0 && T.wound * b.strike / myTough * (b.herdN > 1 ? 2 : 1) > 0.035 && b.m > a.m * 0.02 && b.grow > 0.15) {
@@ -659,6 +659,7 @@ function think(sim, a) {
       // (round seventeen, "Raptors wary of mid hunters": from farther off, and it remembers for a day where it saw the nearest, to leave bodies there be)
       if (nk > 1) { alert *= nk; if (d < alert && (tick - a.rT > TPD / 8 || d < Math.hypot(a.rX - x, a.rY - y))) { a.rX = b.x; a.rY = b.y; a.rT = tick; } }
       if (d < alert) {
+        if (PB) PROBE.danger(a, b, d, 0);
         if (!hunter && (b.eats & B_MEAT) !== 0 && sawH === null) sawH = b;
         // (DANGER WHATEVER IT IS DOING, with the switch on: one that is not hunting is kept clear of, not run from; it walks
         // round it at a distance, and only moves off if it finds itself inside that)
