@@ -71,7 +71,7 @@ export class Animal {
     this.gX = 0; this.gY = 0; this.gT = -1e9; this.gD = -1; this.nearD = -1; this.bgX = 0; this.bgY = 0; this.bgT = -1e9;
     this.flank = 0;   // (round seven: which side of the prey a pack mate circles to, -1 or 1; 0 straight in)
     // (round eighteen, "Full hunters lie up": where it last fed at a body, and when; the spot it chose to lie up, when, and when it set off for it)
-    this.mealX = 0; this.mealY = 0; this.mealT = -1e9; this.lieX = -1; this.lieY = 0; this.lieT = -1e9; this.lieG = -1e9;
+    this.mealX = 0; this.mealY = 0; this.mealT = -1e9; this.lieX = -1; this.lieY = 0; this.lieT = -1e9; this.lieG = -1e9; this.mealC = null; this.lvC = null; this.lvT = -1e9; this.lvX = 0; this.lvY = 0; this.tbC = null; this.wyX = 0; this.wyY = 0; this.wyT = -1e9; this.wyTx = 0; this.wyTy = 0; this.wyGo = -1e9;   // (round nineteen: the body it ate from, and the place it walks off to)
     // (round eighteen, the small kinds: the ground it is going to, away from raptors, until when and why; the last killing of its family it
     // took in; the places its family was killed, x and y in turn (null until there is one))
     this.awX = 0; this.awY = 0; this.awUntil = -1e9; this.awWhy = 0; this.leaveEv = null; this.bad = null; this.rV = 0;   // (rV: how fast the raptor it last noticed can run)

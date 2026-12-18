@@ -1345,3 +1345,35 @@ test('round eighteen: the three small-kind numbers are on by default and go down
   for (const key of ['smallAway', 'smallLeave', 'smallSpread']) { const it = item15(key); assert.equal(it[1], 1, key + ' on by default'); assert.equal(it[2], 0); }
   assert.equal(item15('walkCost')[1], 0.375);
 });
+
+// ---------------------------------------------------------------- round nineteen: full hunters leave the body ----
+// (a body as die() leaves one, with `kg` of meat)
+const body = (sim, x, y, kg, k = kindIndex('duckbill')) => { const c = { x, y, bank: sim.world.bank[sim.world.cellAt(x, y)], meat: kg, kg0: kg, lin: 0, k, born: sim.tick, sick: false, len: 8, by: -1, open: true }; sim.carcasses.push(c); return c; };
+test('round nineteen: a tyrant and a mid hunter that have eaten their fill walk off from the body past the distance smaller hunters give them, and lie up there; at 0 they lie up by it', async () => {
+  const { WHY_LIE_UP, WHY_LEAVE_BODY } = await import('../behaviour.js?v=19');
+  assert.equal(item15('fullLeave')[1], 1, 'on by default'); assert.equal(item15('fullLeave')[2], 0);
+  const go = (id, fullLeave) => { let d = 0, left = 0, lay = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { fullLeave } }), [x, y] = landSpot(sim, 8);
+    const c = body(sim, x, y, 3000), a = put(sim, id, x + 3, y, 1, { water: 1, tired: 0 }); a.energy = a.eMax * 0.9; a.state = 10; a.food = c;   // (FEED)
+    run(sim, 900, () => { a.water = 1; c.meat = Math.max(c.meat, 1000); if (a.why === WHY_LEAVE_BODY) left++; return false; }); d += dist(a, c); if (a.why === WHY_LIE_UP) lay++; } return [d / 3, left, lay]; };
+  for (const [id, far] of [['tyrant', 100], ['midhunter', 200]]) {
+    const on = go(id, 1), off = go(id, 0); if (process.env.SHOW) console.log(id, on, off);
+    assert.ok(on[0] > far, id + ' on: ' + on[0].toFixed(0) + ' m from the body'); assert.ok(on[1] > 0, id + ' walked off'); assert.ok(on[2] >= 2, id + ' lies up out there (' + on[2] + ' of 3)');
+    assert.ok(off[0] < 70, id + ' off: ' + off[0].toFixed(0) + ' m from the body'); assert.equal(off[1], 0);
+  }
+});
+
+// ---------------------------------------------------------------- round nineteen: duck-bills and fishers wary of hunters ----
+test('round nineteen: a duck-bill and a fisher notice a grown hunter well beyond the distance they would take it for a danger and walk off from it; at 0 they stay', async () => {
+  const { WHY_WARY } = await import('../behaviour.js?v=19');
+  for (const key of ['duckWary', 'fisherWary', 'raptorHunt']) { assert.equal(item15(key)[1], 1, key + ' on by default'); assert.equal(item15(key)[2], 0); }
+  const go = (id, hid, D, n) => { let gain = 0, wary = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { duckWary: n, fisherWary: n } }), [x, y] = landSpot(sim, 12); sim.runTo(Math.round(TPD * 0.45));   // (by day)
+    const a = put(sim, id, x, y, 1, { water: 1, tired: 0 }); a.energy = a.eMax;
+    const ok = (px, py) => sim.world.canWalk(px, py, a); let hx = x + D, hy = y; for (const [dx, dy] of [[D, 0], [-D, 0], [0, D], [0, -D]]) if (ok(x + dx, y + dy)) { hx = x + dx; hy = y + dy; break; }
+    const h = put(sim, hid, hx, hy, 1, { water: 1, tired: 0 }); h.energy = h.eMax;
+    run(sim, 120, () => { a.water = 1; h.water = 1; h.energy = h.eMax; h.x = hx; h.y = hy; if (a.why === WHY_WARY) wary++; return false; }); gain += dist(a, h) - D; } return [gain / 3, wary]; };
+  for (const [id, hid, D] of [['duckbill', 'midhunter', 200], ['fisher', 'tyrant', 160]]) {
+    const on = go(id, hid, D, 1), off = go(id, hid, D, 0); if (process.env.SHOW) console.log(id, on, off);
+    assert.ok(on[1] > 0, id + ' moved off for hunters'); assert.equal(off[1], 0);
+    assert.ok(on[0] > off[0] + 40, id + ': on it got ' + on[0].toFixed(0) + ' m farther, off ' + off[0].toFixed(0));
+  }
+});

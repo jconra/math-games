@@ -4,9 +4,9 @@
 import { formName } from '../ecosystem-rt/real.js?v=19';
 import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=19';
 import { DOING } from '../ecosystem-rt/animals.js?v=19';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD } from '../ecosystem-rt/behaviour.js?v=19';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY } from '../ecosystem-rt/behaviour.js?v=19';
 // (round eighteen: going to lie up, slipping away from raptors, leaving for good, moving apart from a crowd of its kind)
-const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WHY_SLIP_AWAY]: 'slipping away', [WHY_LEAVE]: 'leaving for good', [WHY_SPREAD]: 'moving apart' };
+const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WHY_SLIP_AWAY]: 'slipping away', [WHY_LEAVE]: 'leaving for good', [WHY_SPREAD]: 'moving apart', [WHY_LEAVE_BODY]: 'leaving the body', [WHY_WARY]: 'moving away from hunters' };
 import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=19';
 import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=19';
 import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=19';
