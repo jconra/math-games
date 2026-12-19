@@ -1474,6 +1474,21 @@ test('round twenty-one: a lone grown male that keeps with a pack that has a lead
   assert.ok(on[0] >= 2, 'on: taken in and still with them a day on (' + on[0] + ' of 3)'); assert.equal(on[1], on[0], 'on: the male taken in leads when the leader dies');
   assert.equal(off[0], 0, 'off: not taken in'); assert.equal(off[1], 0);
 });
+test('round twenty-one: a male taken into a pack is held back while its leader lives, but not once he wins the ground himself', async () => {
+  const { heldBack, driveOff } = await import('../behaviour.js?v=22');
+  let held = 0, free = 0, clean = 0, n = 0;
+  for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { maleJoin: 1 } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
+    const L = put(sim, 'raptor', x + 6, y, 1, { water: 1, form: 0, sex: 0 }), a = put(sim, 'raptor', x, y + 3, 1, { water: 1, form: 0, sex: 0 });
+    const gd = { male: L, x, y, r: 300, lin: L.lin, k: L.k, form: 0, since: 0, females: 0, young: 0, males: 0 }; sim.grounds.push(gd); L.ground = gd;
+    a.grp = gd; a.joinG = gd; n++;
+    if (heldBack(sim.T, a) && !heldBack(sim.T, L)) held++;
+    driveOff(sim, a, L);
+    if (gd.male === a && a.ground === gd && !heldBack(sim.T, a)) free++;
+    if (a.grp === null && a.joinG === null) clean++; }
+  assert.equal(held, n, 'taken in, the leader alive: held back, and the leader is not');
+  assert.equal(free, n, 'he won the ground: he leads it and is not held back');
+  assert.equal(clean, n, 'and he is no longer a pack male of the pack that took him in');
+});
 test('round twenty-one: a starving raptor walks to where it last saw a herd with a young one, and a hungry pack mate comes too; a fed one, or at 0, does not', async () => {
   const { WHY_HERD_GO } = await import('../behaviour.js?v=22');
   assert.equal(item15('herdGo')[1], 1, 'on by default'); assert.equal(item15('herdGo')[2], 0);

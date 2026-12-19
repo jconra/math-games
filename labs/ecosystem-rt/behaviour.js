@@ -2575,9 +2575,11 @@ function oldContest(sim, a, b) {
 }
 // (the loser of a contest runs, and makes its home elsewhere: off the winner's ground if it holds one, else a good way
 // off; a holder that loses to a male with no ground of his own loses his ground to him, and his females with it)
-function driveOff(sim, win, lose) {
+export function driveOff(sim, win, lose) {
   const w = sim.world, tick = sim.tick;
-  if (lose.ground !== null && win.ground === null && win.sex === 0 && win.grow >= 1) { tell(sim, lose, EV.LOST_GROUND, 0, 0, win.id); tell(sim, win, EV.GROUND); const gd = lose.ground; lose.ground = null; lose.landless = true; gd.male = win; gd.since = tick; win.ground = gd; win.landless = false; win.homeX = gd.x; win.homeY = gd.y; }
+  if (lose.ground !== null && win.ground === null && win.sex === 0 && win.grow >= 1) { tell(sim, lose, EV.LOST_GROUND, 0, 0, win.id); tell(sim, win, EV.GROUND); const gd = lose.ground; lose.ground = null; lose.landless = true; gd.male = win; gd.since = tick; win.ground = gd; win.landless = false; win.homeX = gd.x; win.homeY = gd.y;
+    // (round twenty-one: a male that had been taken into a pack and now wins a ground leads it; he is no longer a pack male of the pack that took him in)
+    if (sim.T.maleJoin > 0 && win.joinG !== null && win.joinG === win.grp) { win.grp = null; win.joinG = null; } }
   lose.state = FLEE; lose.threat = win; lose.target = null; lose.why = 20; lose.thinkAt = tick + ST(14);
   if (sim.T.raptorJoin > 0 && win.ground !== null) { lose.noJoinG = win.ground; lose.noJoinT = tick; }   // (round twenty: it does not seek company in that ground for a while)
   const gd = win.ground, cx = gd !== null ? gd.x : win.homeX, cy = gd !== null ? gd.y : win.homeY, far = gd !== null ? gd.r + 120 : 260;
@@ -2860,7 +2862,9 @@ export function groundsDay(sim) {
 // ---------------------------------------------------------------- dying, and what is left ----
 // (round twenty-one, "A pack takes in a lone male too": a male taken in, while the pack's leader lives (no female mates with him; checked again as they meet,
 // as he may have been taken in on her way to him))
-const heldBack = (T, b) => T.maleJoin > 0 && b.grp !== null && b.joinG === b.grp && b.grp.male !== null && b.grp.male.alive;
+// (a male that holds a ground is nobody's pack male: he is never held back. Found after the first 54 islands: a male taken in who then won a ground in a
+// contest kept his old standing, so he led a pack and could father nothing; on some islands every male ended so and the raptors laid no more eggs)
+export const heldBack = (T, b) => T.maleJoin > 0 && b.ground === null && b.grp !== null && b.joinG === b.grp && b.grp.male !== null && b.grp.male !== b && b.grp.male.alive;
 // (round twenty-one, "A pack takes in a lone male too": who leads when the leader dies. Measured on main and with males taken in: the ground lay
 // open until a male with a Territory gene above HOLD_AT came by at his daily look, and a third of the time nobody did within two days, the pack's
 // females left without a male. Now the pack's strongest grown male (health times blow), born in it or taken in, leads it at once)
