@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { makeCrowd, ST, MOOD, CYCLES, ONCE, TRAVEL, GAP, travelClip, travelScale, phaseGap, ownSpeed, pickFrom, cruiseOf } from '../driver.js';
+import { makeCrowd, ST, MOOD, CYCLES, ONCE, TRAVEL, GAP, travelClip, travelScale, phaseGap, ownSpeed, pickFrom, cruiseOf, RING, RING_V } from '../driver.js';
 import { pickTiers, pxOf, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from '../lod.js';
 import { chunkArrays, waterArrays, treesNear, grassSpots, forestCount, looks, CHUNK } from '../land.js';
 import { MODELS, modelFor, drawScale, allModelNames, FLYERS, SWIMMERS, RIGS_AS_THEY_WERE } from '../models.js';
@@ -249,6 +249,18 @@ test('a flyer takes off when it travels, flies and glides at its own height, com
   seen.clear(); at(0.6, 6); assert.equal(alt, 0); assert.ok(seen.has('Walk'), 'walks: ' + [...seen.keys()]);
   // two flyers never cruise at one height (each its own)
   assert.ok(Math.abs(cruiseOf(1) - cruiseOf(2)) > 0.01);
+});
+
+test('DINO SOUND 2: a fishing flyer goes onto its circle and off it no faster than it flies round it, at any speed of the clock', () => {
+  for (const dt of [1 / 60, 4 / 60]) {
+    const crowd = makeCrowd({ info }), id = 33; let ox = 0, oz = 0, most = 0;
+    const at = (state, v, secs) => { for (let i = 0; i < secs / dt; i++) { const o = crowd.step(dt, [{ id, kind: 'flyer', model: 'Pteranodon2', state, v, x: 0, z: 0, s: 5, fly: true }]).get(id); most = Math.max(most, Math.hypot(o.ox - ox, o.oz - oz) / dt); ox = o.ox; oz = o.oz; } };
+    at(ST.WANDER, 6, 8); at(ST.FISHING, 0, 12);
+    assert.ok(Math.hypot(ox, oz) > RING * 0.75, 'it circles while it fishes (' + Math.hypot(ox, oz).toFixed(2) + ' m out)');
+    at(ST.WANDER, 6, 12);
+    assert.ok(Math.hypot(ox, oz) < 0.5, 'and comes back off its circle');
+    assert.ok(most <= RING_V * 1.5 + 1e-6, 'never faster than ' + RING_V * 1.5 + ' m/s on or off its circle (' + most.toFixed(2) + ')');
+  }
 });
 
 // ---- round twelve: the swimmers ----

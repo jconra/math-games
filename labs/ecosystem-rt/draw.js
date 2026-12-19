@@ -9,6 +9,7 @@
 import { SPECIES } from './species.js?v=22';
 import { STRIDE } from './animals.js?v=22';
 import { PALETTE } from './charts.js?v=22';
+import { makeDrawClock, makeTracks } from './drawclock.js?v=23';
 
 const skinCache = new Map();
 // (skin colour from the three colour genes; `shade` darker or lighter for legs, stripes and the things it wears)
@@ -108,10 +109,13 @@ export function makeView(canvas) {
     // (how long an animal `len` map units long is drawn: true to scale close up, never too small to see from afar)
     // (with True size on, its real length at this zoom whatever that is; else never too small to see from afar)
     pxFor(len) { const p = len * cam.s; if (V.trueSize) return p < 0.8 ? 0.8 : p; const min = 4.5 + 1.9 * Math.sqrt(len); return p < min ? min : p; },
-    // (the run's tick right now: the last frame's, moved on by the wall clock at the run's speed, never more than a second ahead)
-    simNow(st) { if (st.paused || !st.tps) return st.tick; const f = (performance.now() - st.at) * st.tps / 1000; return st.tick + (f > st.tps ? st.tps : f); },
-    // (where the animal at `o` is at tick `t`: where its step began, moved on by its speed for the time since, up to its step's end)
-    at(b, o, t) { let f = t - b[o + 22], e = b[o + 23] - b[o + 22]; if (f < 0) f = 0; if (f > e) f = e; f *= TICK; return [b[o] + b[o + 2] * f, b[o + 1] + b[o + 3] * f]; },
+    // (DINO SOUND 2: the run's time the animals are drawn at, from the drawing clock (drawclock.js): a little behind the newest
+    // tick, so each animal glides along the stretch it is walking; it never goes back and a frame sent again changes nothing.
+    // main.js tells it of each frame: clock.frame, tracks.take)
+    clock: makeDrawClock(), tracks: makeTracks({ stride: STRIDE, tick: TICK }),
+    simNow() { return V.clock.now(performance.now()); },
+    // (where the animal at `o` is at tick `t`: along the stretch it walks then, kept a few frames back; read the answer at once)
+    at(b, o, t) { return V.tracks.at(b, o, t); },
     // (the animal nearest a point on the screen, as its place in the engine's list, or -1)
     pick(st, px, py) {
       const b = st.buf; if (!b) return -1; const t = V.simNow(st); let best = -1, bd = 1e9;

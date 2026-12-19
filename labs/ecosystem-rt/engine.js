@@ -23,6 +23,8 @@ const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ?
 // 3 minutes; 60x, a day in 30 seconds; 600x, a year in about 12 seconds at the defaults; 0, as fast as the machine allows.
 // Every value is the same at any speed: the speed only decides how fast the run's clock goes against the wall clock)
 export const BASE = 2;
+// (numbers a call takes in a frame's `calls`: x, y, kind, why, how far it carries, the caller's weight (kg))
+export const CALL_STRIDE = 6;
 
 export function makeEngine(post, { budget = 14 } = {}) {
   let sim = null, speed = 1, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
@@ -71,11 +73,13 @@ export function makeEngine(post, { budget = 14 } = {}) {
     for (let i = 0; i < N.length; i++) { nests[i * 4] = N[i].x; nests[i * 4 + 1] = N[i].y; nests[i * 4 + 2] = N[i].alive ? N[i].n : 0; nests[i * 4 + 3] = N[i].lin; }
     let news = null; if (sim.eventN > newsSent) { news = sim.events.slice(-Math.min(sim.events.length, sim.eventN - newsSent)); newsSent = sim.eventN; }
     // (the males' grounds [x, y, how far across, species line, the holder's id or 0, females, young], and the calls made
-    // since the last frame [x, y, kind, why, how far it carries]: the page draws each as a ring; a game could play its sound)
+    // since the last frame [x, y, kind, why, how far it carries, the caller's weight in kg (DINO SOUND 2: the Dino Lab pitches a
+    // young or small caller's call higher and the biggest lower; 0 if it is gone)]: the page draws each as a ring and plays its sound)
     const GR = sim.grounds, grounds = new Float32Array(GR.length * 7);
     for (let i = 0; i < GR.length; i++) { const g = GR[i], o = i * 7; grounds[o] = g.x; grounds[o + 1] = g.y; grounds[o + 2] = g.r; grounds[o + 3] = g.lin; grounds[o + 4] = g.male !== null ? g.male.id : 0; grounds[o + 5] = g.females; grounds[o + 6] = g.young; }
-    const newCalls = Math.min(120, sim.callN - callSent, sim.calls.length), calls = new Float32Array(newCalls * 5);
-    for (let i = 0; i < newCalls; i++) { const c = sim.calls[sim.calls.length - newCalls + i], o = i * 5; calls[o] = c.x; calls[o + 1] = c.y; calls[o + 2] = c.k; calls[o + 3] = c.why; calls[o + 4] = c.r; }
+    const newCalls = Math.min(120, sim.callN - callSent, sim.calls.length), calls = new Float32Array(newCalls * CALL_STRIDE);
+    let byId = null; const kgOf = (id) => { if (newCalls > 4 && !byId) byId = new Map(sim.animals.map((a) => [a.id, a])); const a = byId ? byId.get(id) : sim.animals.find((b) => b.id === id); return a ? a.m : 0; };
+    for (let i = 0; i < newCalls; i++) { const c = sim.calls[sim.calls.length - newCalls + i], o = i * CALL_STRIDE; calls[o] = c.x; calls[o + 1] = c.y; calls[o + 2] = c.k; calls[o + 3] = c.why; calls[o + 4] = c.r; calls[o + 5] = kgOf(c.id); }
     callSent = sim.callN;
     // (round twelve: the sea's bodies, sinking or on the sea floor [x, y, depth, kg of meat left, kg it started with, species])
     const SC = sim.sea ? sim.sea.carcasses : [], seaDead = new Float32Array(SC.length * 7);

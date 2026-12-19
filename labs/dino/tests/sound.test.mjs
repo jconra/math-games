@@ -5,31 +5,38 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { heardGain, panOf, chooseCalls, CALL_SOUNDS, HEAR, LIMITS, PATCH_FILE } from '../sound.js';
+import { heardGain, panOf, chooseCalls, pitchOf, groupMiddles, CALL_SOUNDS, GROUPS, PATCHES, HEAR, LIMITS, PITCH, PATCH_FILE, CALL_STRIDE } from '../sound.js';
+import { CALL_STRIDE as ENGINE_STRIDE } from '../../ecosystem-rt/engine.js?v=23';
 import { SPECIES } from '../../ecosystem-rt/species.js?v=21';
 import * as E from '../audio/patch.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const DUCK = SPECIES.findIndex((s) => s.id === 'duckbill'), RAPTOR = SPECIES.findIndex((s) => s.id === 'raptor');
+const DUCK = SPECIES.findIndex((s) => s.id === 'duckbill'), RAPTOR = SPECIES.findIndex((s) => s.id === 'raptor'), SEA = SPECIES.findIndex((s) => s.id === 'mosasaur');
 const kinds = SPECIES.map((s) => s.id);
 const byCall = new Map(CALL_SOUNDS.map((c) => [kinds.indexOf(c.kind) + ':' + c.why, c.patch]));
 const patchOf = (k, why) => byCall.get(k + ':' + why) || null;
 // (a run's spot on the land as the lab places it: flat ground here, the camera's eye at the origin, 2 m up)
 const place = (x, y) => ({ x, y: 0, z: y });
 const eye = { x: 0, y: 2, z: 0 };
-const calls = (...list) => Float32Array.from(list.flatMap((c) => [c.x, c.y, c.k ?? DUCK, c.why ?? 2, c.r ?? 1500]));
+const calls = (...list) => Float32Array.from(list.flatMap((c) => [c.x, c.y, c.k ?? DUCK, c.why ?? 2, c.r ?? 1500, c.kg ?? 0]));
 const rng = (seed = 7) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+const LAND = SPECIES.map((sp, k) => (sp.sea ? -1 : k)).filter((k) => k >= 0);
 const opts = (over = {}) => ({ patchOf, place, eye, now: 100, recent: [], playing: 0, speed: 1, jumped: 0.5, rand: rng(), ...over });
 
-test('only the duck-bills\' warning call plays: the kind is the simulation\'s kind number, why 2 a warning', () => {
-  assert.equal(SPECIES[DUCK].id, 'duckbill');
-  assert.equal(CALL_SOUNDS.length, 1);
-  assert.deepEqual(CALL_SOUNDS[0], { kind: 'duckbill', why: 2, patch: 'DINO — DUCK-BILL WARNING' });
-  const r = chooseCalls(calls({ x: 30, y: 0 }, { x: 0, y: 40, k: RAPTOR }, { x: 0, y: -40, why: 1 }, { x: -40, y: 0, why: 0 }), opts());
-  assert.equal(r.play.length, 1);
-  assert.equal(r.play[0].patch, 'DINO — DUCK-BILL WARNING');
-  assert.equal(r.play[0].x, 30);
-  assert.equal(r.dropped['other call'], 3);
+test('every land group\'s call and warning plays, each with its own patch; the sea animals have none', () => {
+  // (why 2 a warning plays the group's warning; 0 a male on his ground, 1 a male calling females and 3 a female calling a male
+  // all play its call)
+  assert.equal(Object.keys(GROUPS).length, 8);
+  assert.equal(PATCHES.length, 16);
+  const kindsIn = Object.values(GROUPS).flatMap((g) => g.kinds);
+  assert.deepEqual([...kindsIn].sort(), SPECIES.filter((sp) => !sp.sea).map((sp) => sp.id).sort(), 'every land kind is in one group');
+  for (const sp of SPECIES) {
+    const k = kinds.indexOf(sp.id), g = Object.values(GROUPS).find((q) => q.kinds.includes(sp.id));
+    for (const why of [0, 1, 2, 3]) assert.equal(patchOf(k, why), sp.sea ? null : why === 2 ? g.warning : g.call, sp.id + ' why ' + why);
+  }
+  const r = chooseCalls(calls({ x: 30, y: 0 }, { x: 0, y: 400, k: RAPTOR, why: 0 }, { x: 0, y: -500, k: SEA, why: 1 }, { x: -700, y: 0, why: 3 }), opts());
+  assert.deepEqual(r.play.map((c) => c.patch), ['DINO — DUCK-BILL WARNING', 'DINO — RAPTOR CALL', 'DINO — DUCK-BILL CALL']);
+  assert.equal(r.dropped['other call'], 1);
 });
 
 test('louder the nearer the camera: full within HEAR.near, as near / distance beyond, nothing past where the call carries', () => {
@@ -58,7 +65,7 @@ test('left or right by where it is on the screen', () => {
 
 test('never more than LIMITS.most at once: the nearest play, the rest are let go', () => {
   const far = [];
-  for (let i = 0; i < 6; i++) far.push({ x: 50 + i * 400, y: 0, r: 4000 });
+  for (let i = 0; i < 6; i++) far.push({ x: 50 + i * 400, y: 0, r: 4000, k: LAND[i] });
   const r = chooseCalls(calls(...far), opts());
   assert.equal(r.play.length, LIMITS.most);
   assert.deepEqual(r.play.map((c) => c.x), [50, 450, 850]);
@@ -67,29 +74,86 @@ test('never more than LIMITS.most at once: the nearest play, the rest are let go
   assert.equal(r2.play.length, 0);
 });
 
-test('one herd calling at once: only the nearest LIMITS.herdMost, the second a stagger after the first; then quiet for LIMITS.herdWin', () => {
+test('one herd calling at once: only the nearest LIMITS.herdMost, the second answering the first a breath later; then quiet for LIMITS.herdWin', () => {
   const recent = [];
   const r = chooseCalls(calls({ x: 60, y: 0 }, { x: 40, y: 10 }, { x: 80, y: -20 }, { x: 50, y: 30 }), opts({ recent }));
   assert.equal(r.play.length, LIMITS.herdMost);
   assert.deepEqual(r.play.map((c) => c.x), [40, 50]);
   assert.ok(r.play[0].delay <= LIMITS.jitter, 'the first starts within a moment');
-  assert.ok(r.play[1].delay - r.play[0].delay >= LIMITS.stagger[0] - 1e-9, 'never two of a herd together');
+  assert.ok(r.play[1].delay - r.play[0].delay >= LIMITS.breath - LIMITS.jitter - 1e-9, 'never two of a herd within a breath');
   assert.ok(r.play[1].delay <= r.play[0].delay + LIMITS.stagger[1] + LIMITS.jitter);
   assert.equal(r.dropped.herd, 2);
   const again = chooseCalls(calls({ x: 45, y: 5 }), opts({ recent, now: 100 + LIMITS.herdWin - 0.5 }));
   assert.equal(again.play.length, 0, 'the same herd a moment later: let go');
-  const other = chooseCalls(calls({ x: 45 + LIMITS.herdR + 100, y: 5 }), opts({ recent, now: 101 }));
-  assert.equal(other.play.length, 1, 'another herd is heard');
+  const raptor = chooseCalls(calls({ x: 45, y: 5, k: RAPTOR }), opts({ recent, now: 101 }));
+  assert.equal(raptor.play.length, 1, 'another kind in the same place is heard: a herd is of one kind');
   const later = chooseCalls(calls({ x: 45, y: 5 }), opts({ recent, now: 100 + LIMITS.herdWin + 1.5 }));
   assert.equal(later.play.length, 1, 'the herd again once its moment has passed');
 });
 
+test('the same kind never twice in a breath: another herd of a kind just heard waits for the breath, or is let go', () => {
+  const recent = [];
+  const a = chooseCalls(calls({ x: 40, y: 0 }), opts({ recent }));
+  assert.equal(a.play.length, 1);
+  const b = chooseCalls(calls({ x: 40 + LIMITS.herdR + 200, y: 0 }), opts({ recent, now: 100.4 }));
+  assert.equal(b.play.length, 1);
+  assert.ok(100.4 + b.play[0].delay >= 100 + a.play[0].delay + LIMITS.breath - 1e-9, 'it waits until a breath after the first');
+  const c = chooseCalls(calls({ x: 40 + 2 * LIMITS.herdR + 400, y: 0 }, { x: -40 - LIMITS.herdR - 200, y: 0 }), opts({ recent, now: 100.5 }));
+  for (const q of c.play) for (const p of recent.filter((x) => x.t < 100.5)) assert.ok(Math.abs(100.5 + q.delay - (p.t + p.delay)) >= LIMITS.breath - 1e-9);
+  assert.ok((c.dropped['same kind in a breath'] || 0) >= 1, 'a third waiting past LIMITS.wait is let go');
+});
+
+test('one kind at most LIMITS.kindPerMin times a minute: a herd warning on and on is heard now and then, another kind still goes', () => {
+  const recent = []; let played = 0, raptor = 0;
+  for (let t = 0; t < 120; t += 1) {
+    const far = (t % 2) * 700;
+    const r = chooseCalls(calls({ x: 40 + far, y: 0 }, ...(t % 20 === 5 ? [{ x: 0, y: 60, k: RAPTOR, why: 0 }] : [])), opts({ recent, now: 1000 + t }));
+    for (const c of r.play) { if (c.k === DUCK) played++; else raptor++; }
+  }
+  assert.ok(played <= 2 * LIMITS.kindPerMin && played >= 2 * LIMITS.kindPerMin - 2, 'duck-bills heard ' + played + ' times in two minutes');
+  assert.equal(raptor, 6, 'every raptor call heard');
+});
+
+test('the nearest and the rarest first: a kind heard less lately goes before one heard often, as loud', () => {
+  const recent = [];
+  for (let i = 0; i < 6; i++) recent.push({ t: 60 + i * 5, x: 5000, y: 5000, k: DUCK, delay: 0 });
+  const r = chooseCalls(calls({ x: 100, y: 0 }, { x: 0, y: 110, k: RAPTOR, why: 0 }, { x: -120, y: 0, k: SEA + 0 }), opts({ recent, playing: LIMITS.most - 1 }));
+  assert.equal(r.play.length, 1);
+  assert.equal(r.play[0].patch, 'DINO — RAPTOR CALL', 'the raptor, a little farther but not heard for a minute, goes first');
+  const near = chooseCalls(calls({ x: 30, y: 0 }, { x: 0, y: 400, k: RAPTOR, why: 0 }), opts({ recent: recent.slice(0, 1), playing: LIMITS.most - 1 }));
+  assert.equal(near.play[0].patch, 'DINO — DUCK-BILL WARNING', 'far nearer wins over a little rarer');
+});
+
+test('young ones higher, the biggest lower (DS-31): by the caller\'s weight against its group\'s middle, within bounds', () => {
+  const mid = groupMiddles({ duckbill: [3800, 3600, 5600, 2200], scavenger: [3], eggthief: [36], mammal: [0.3], tyrant: [7210, 6800], midhunter: [1800, 2000, 1500, 680], fisher: [7400] });
+  assert.ok(Math.abs(mid.duckbill - Math.sqrt(2200 * 5600)) < 1e-6);
+  assert.equal(mid.scavenger, mid.eggthief, 'a group shares one middle');
+  assert.ok(Math.abs(pitchOf(mid.duckbill, mid.duckbill)) < 1e-12, 'a middling grown one: as recorded');
+  assert.ok(pitchOf(5600, mid.duckbill) < -0.8 && pitchOf(5600, mid.duckbill) > -2, 'an Edmontosaurus a little lower');
+  assert.ok(pitchOf(2200, mid.duckbill) > 0.8, 'an Ouranosaurus a little higher');
+  assert.ok(pitchOf(3, mid.scavenger) > pitchOf(36, mid.scavenger) + 3, 'a Compsognathus clearly higher than an Oviraptor');
+  // (a hatchling: clearly higher and shorter, never past PITCH.high (a fifth up: half again as fast); the biggest never past PITCH.low)
+  const hatch = pitchOf(10, mid.duckbill), half = pitchOf(3800 / 8, mid.duckbill);
+  assert.ok(hatch > 6 && hatch <= PITCH.high, 'a hatchling ' + hatch.toFixed(2));
+  assert.ok(half > 3 && half < hatch, 'a half-grown one in between ' + half.toFixed(2));
+  assert.ok(pitchOf(0.001, 1e6) <= PITCH.high && pitchOf(1e9, 1) >= -PITCH.low);
+  assert.ok(Math.pow(2, PITCH.high / 12) <= 1.5 + 1e-9 && Math.pow(2, -PITCH.low / 12) >= 0.8, 'never a chipmunk or a slowed tape');
+  for (let kg = 1; kg < 1e5; kg *= 1.3) assert.ok(pitchOf(kg, 1000) > pitchOf(kg * 1.3, 1000), 'smooth: heavier is always lower');
+  assert.equal(pitchOf(0, 1000), 0, 'a caller gone (weight 0): as recorded');
+  // (in a frame: the sixth number is the caller's weight)
+  const refOf = (k) => (k === DUCK ? mid.duckbill : 0);
+  const r = chooseCalls(calls({ x: 30, y: 0, kg: 10 }, { x: 0, y: 900, kg: 5600 }), opts({ refOf }));
+  assert.ok(r.play[0].size > 6 && Math.abs(r.play[0].semi - r.play[0].size) <= LIMITS.semi + 1e-9);
+  assert.ok(r.play[1].size < -0.8);
+  assert.equal(CALL_STRIDE, 6); assert.equal(ENGINE_STRIDE, CALL_STRIDE, 'the engine sends six numbers a call');
+});
+
 test('never the same twice: each call a little higher or lower and louder or softer, within the limits', () => {
   const far = [];
-  for (let i = 0; i < 3; i++) far.push({ x: 30 + i * 500, y: 0 });
+  for (let i = 0; i < 3; i++) far.push({ x: 30 + i * 500, y: 0, k: LAND[i] });
   const semis = new Set(), louds = new Set();
   for (let s = 1; s < 8; s++) for (const c of chooseCalls(calls(...far), opts({ rand: rng(s * 31) })).play) {
-    assert.ok(Math.abs(c.semi) <= LIMITS.semi);
+    assert.ok(Math.abs(c.semi - c.size) <= LIMITS.semi);
     assert.ok(c.loud >= LIMITS.loud[0] && c.loud <= LIMITS.loud[1]);
     semis.add(c.semi.toFixed(4)); louds.add(c.loud.toFixed(4));
   }
@@ -113,10 +177,12 @@ test('only at the speeds that play (1x and 10x), and never for a frame that skip
 test('the lab\'s copy of the Sound Lab\'s engine: made by tools/sync.mjs, with the patch and its recording beside it', () => {
   const text = fs.readFileSync(here('../audio/patch.js'), 'utf8');
   assert.match(text.split('\n')[0], /^\/\/ MADE BY THE SOUND LAB, do not edit it here: tools\/sync\.mjs dino, from the Sound Lab at commit [0-9a-f]{7}\./);
-  assert.equal(PATCH_FILE, './audio/patch.js?v=1');
-  for (const c of CALL_SOUNDS) {
-    const P = E.PATCH_PRESETS[c.patch];
-    assert.ok(P, c.patch);
+  assert.equal(PATCH_FILE, './audio/patch.js?v=2');
+  assert.equal(CALL_SOUNDS.length, 15 * 4);
+  for (const name of PATCHES) {
+    const P = E.PATCH_PRESETS[name];
+    assert.ok(P, name);
+    assert.equal(E.clipsOf(P).length, 1, name);
     for (const f of E.clipsOf(P)) assert.ok(fs.statSync(here('../audio/clips/' + f)).size > 10000, f);
   }
 });
