@@ -5,7 +5,7 @@
 // controls. Drag to move the map, wheel or pinch to zoom.
 import { formName } from './real.js?v=22';
 import { makeMenus } from './windows.js?v=22';
-import { makeView, drawBody, skin } from './draw.js?v=22';
+import { makeView, drawBody, skin } from './draw.js?v=23';
 import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=22';
 import { el, control, group, row, chip, hoverTips } from './ui.js?v=22';
 import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=22';
@@ -83,6 +83,8 @@ function onMsg(m) {
   } else if (m.type === 'frame') {
     if (st.paused !== m.paused || st.speed !== m.speed) { st.paused = m.paused; st.speed = m.speed; syncClock(); }
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.nests = m.nests; st.tps = m.tps; st.at = performance.now();
+    // (DINO SOUND 2: the drawing clock hears of each frame; the animals' stretches are kept a few frames back)
+    { const cr = view.clock.frame(m, st.at); view.tracks.take(m.buf, m.n, m.tick); if (cr === 'start' || cr === 'jump') view.tracks.forget(); }
     st.grounds = m.grounds; if (m.calls && m.calls.length && mapView.calls) { const now = performance.now(); for (let o = 0; o < m.calls.length; o += 5) rings.push([m.calls[o], m.calls[o + 1], m.calls[o + 2], m.calls[o + 3], m.calls[o + 4], now]); if (rings.length > 160) rings.splice(0, rings.length - 160); }
     if (m.news) for (const e of m.news) tell(e);
     if (m.card) { card = m.card; showCard(); }

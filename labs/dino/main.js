@@ -41,6 +41,7 @@ import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMME
 import { makeSeaLook } from './sea.js?v=2';
 import { showCard, groupWord } from './card.js?v=14';
 import { makeDinoSound, LIMITS as SOUND_LIMITS } from './sound.js?v=1';
+import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=23';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -124,14 +125,20 @@ function onMsg(m) {
     // (DINO SOUND 1: the calls made since the last frame, for the lab's sound: sound.js decides which are heard)
     if (m.calls && m.calls.length) sound.heard(m.calls, { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: spotOf });
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.seaDead = m.seaDead || null; st.beach = m.beach || null; st.tps = m.tps; st.at = performance.now();
+    // (DINO SOUND 2: the drawing clock hears of each frame, and the animals' stretches are kept a few frames back)
+    const cr = clock.frame(m, st.at); tracks.take(m.buf, m.n, m.tick); if (cr === 'start' || cr === 'jump') tracks.forget();
     if (was) syncClock();
     if (fillTo && st.n) { const need = fillTo - st.n; fillTo = 0; if (need > 0) fill(need); }
     if (m.card) { card = m.card; if (menus.isOpen('animal')) showCard(cardEl, card, cardUi()); }
   }
 }
-// (the run's time now, between the engine's frames: the lab's own way, so an animal glides between its steps)
-const simNow = () => { if (filmT != null) return filmT; if (st.paused || !st.tps) return st.tick; const f = (performance.now() - st.at) * st.tps / 1000; return st.tick + (f > st.tps ? st.tps : f); };
-const at = (b, o, t) => { let f = t - b[o + 22], e = b[o + 23] - b[o + 22]; if (f < 0) f = 0; if (f > e) f = e; f *= TICK; return [b[o] + b[o + 2] * f - L.world / 2, b[o + 1] + b[o + 3] * f - L.world / 2]; };
+// (the run's time the animals are drawn at: the drawing clock (ecosystem-rt/drawclock.js, DINO SOUND 2), a little behind the
+// newest tick so every animal glides along the stretch it is walking; in a film, the film's own time less FILM_LAG ticks, the run
+// stepped up to the film's time)
+const clock = makeDrawClock(), tracks = makeTracks({ stride: STRIDE, tick: TICK }), FILM_LAG = 1;
+const simNow = () => (filmT != null ? filmT - FILM_LAG : clock.now(performance.now()));
+// (where the animal at `o` is drawn at time t; tracks.v its speed then and tracks.h its heading, read right after)
+const at = (b, o, t) => { const p = tracks.at(b, o, t); return [p[0] - L.world / 2, p[1] - L.world / 2]; };
 // (?fill=200: once the run has begun, animals added by hand (the Real-time lab's own Add) up to that many, in the shares
 // each kind starts with: for checking the page with 150 to 200 animals, more than the island's plants keep for long)
 let fillTo = Q.get('fill') ? +Q.get('fill') : 0;
@@ -143,7 +150,8 @@ function newRun() { post({ type: 'start', settings: S }); post({ type: 'speed', 
 
 // ---- the sound (sound.js): the duck-bills' warning call, from where it is called, louder the nearer the camera ----
 const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
-const soundNow = () => (filmT != null ? filmT * TICK : performance.now() / 1000);
+// (a film's sound is on the film's drawn time, so a call is heard as it is seen)
+const soundNow = () => (filmT != null ? (filmT - FILM_LAG) * TICK : performance.now() / 1000);
 const spotOf = (x, y) => { const X = x - L.world / 2, Z = y - L.world / 2; return { x: X, y: ground(X, Z) + 2, z: Z }; };
 const earRight = new THREE.Vector3();
 
@@ -489,7 +497,7 @@ function frame(now = performance.now(), fixedDt = null) {
   const list = [], items = [];
   for (let i = 0, o = 0; i < n; i++, o += STRIDE) {
     const k = b[o + 6], sp = SPECIES[k], id = b[o + 17], len = b[o + 5], state = b[o + 16], marks20 = b[o + 20];
-    const [x, z] = at(b, o, t), y = ground(x, z), v = Math.hypot(b[o + 2], b[o + 3]) * (t < b[o + 23] + 1 ? 1 : 0);   // (round eleven: a tick's grace: one stepping every tick is due at the run's own tick, and read as standing a small mammal ran in its Idle)
+    const [x, z] = at(b, o, t), v = tracks.v, hd = tracks.h, y = ground(x, z);   // (DINO SOUND 2: the speed and heading of the stretch it is drawn on)
     counts[sp.id] = (counts[sp.id] || 0) + 1; if (marks20 & 1) young[sp.id] = (young[sp.id] || 0) + 1; nowDoing.set(state, (nowDoing.get(state) || 0) + 1);
     // (round eleven: which species of its kind it is (the engine's slot 24), drawn as itself at its real size times its share of
     // its kind's grown length: models.js drawScale)
@@ -498,7 +506,7 @@ function frame(now = performance.now(), fixedDt = null) {
     // (round thirteen: a turtle on the sand, or her hatchling running down it, is drawn on the ground like a land animal (its Crawl and
     // Dig clips); a land animal standing in the sea, the fisher wading, on the sea floor under the water)
     const shore = (marks20 >> 7) & 7;
-    const it = { i, o, id, k, sp, len, state, x, y: marks20 & 1024 ? seabed(x, z) : y, z, v, model, form, scale, fly, h: b[o + 4], hurt: !!(marks20 & 2), shore };
+    const it = { i, o, id, k, sp, len, state, x, y: marks20 & 1024 ? seabed(x, z) : y, z, v, model, form, scale, fly, h: hd, hurt: !!(marks20 & 2), shore };
     if (model && SWIMMERS.has(model) && !shore) swimAlong(it, b, o, t, marks20);
     sphere.center.set(it.x, it.y + len * 0.2, it.z); sphere.radius = len * 0.7;
     const d = eye.distanceTo(sphere.center), seen = frustum.intersectsSphere(sphere);
@@ -636,7 +644,7 @@ window.DINO = {
   pose: () => lastPose, models: () => models, Body,
   ready: () => !!(models && flats && plants && st.buf),
   // (films: stop the wall clock and step the run and the drawing together, dt seconds a frame)
-  film(on) { running = !on; if (on) { filmT = simNow(); post({ type: 'pause', on: true }); } else { filmT = null; } },
+  film(on) { running = !on; if (on) { filmT = simNow() + FILM_LAG; post({ type: 'pause', on: true }); } else { filmT = null; } },
   step(dt = 1 / 30) {
     if (filmT == null) { frame(performance.now(), dt); return; }
     filmT += dt / TICK; if (engineHere) { const sim = engineHere.sim; if (sim.tick < Math.floor(filmT)) { sim.runTo(Math.floor(filmT)); post({ type: 'pause', on: true }); } }
