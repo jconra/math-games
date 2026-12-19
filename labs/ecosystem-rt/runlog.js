@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=22';
-import { TRAITS, NT } from './traits.js?v=22';
-import { TPY, TPD } from './world.js?v=22';
-import { LINK } from './herds.js?v=22';
+import { SPECIES } from './species.js?v=23';
+import { TRAITS, NT } from './traits.js?v=23';
+import { TPY, TPD } from './world.js?v=23';
+import { LINK } from './herds.js?v=23';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -91,7 +91,7 @@ export function makeTally() {
     // (round twenty: lone raptors that set off to find their own, and that were taken into a pack; alarms given; starving tries at a herd's edge)
     joinGo: 0, joined: 0, alarms: 0, edgeTries: 0,
     // (round twenty-one: lone males taken into a pack; starving raptors that set off for the last herd they saw with young)
-    joinedM: 0, herdGo: 0 };
+    joinedM: 0, herdGo: 0, dareLeft: 0, herdFollow: 0, groupUp: 0, pairUp: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
