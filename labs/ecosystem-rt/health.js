@@ -15,11 +15,11 @@
 // THE REAL-TIME LAB'S CLOCKS: bleeding, clotting and an infected wound are the body's, on the DAY clock (daily, once a day);
 // broken bones mending, the catching sickness and parasites are on the LIFE clock (lifeDay, each twentieth of a year: the old
 // lab's day of a 20-day year), so a sickness or a broken leg lasts the same share of a life as it did.
-import { G } from './traits.js?v=21';
-import { SPECIES, WEAPONS } from './species.js?v=21';
-import { TPD, TPY, DPY, DAY_SECS } from './world.js?v=21';
-import { fitMass } from './animals.js?v=21';
-import { die, hookHealth, SICKNESS, INFECTED } from './behaviour.js?v=21';
+import { G } from './traits.js?v=22';
+import { SPECIES, WEAPONS } from './species.js?v=22';
+import { TPD, TPY, DPY, DAY_SECS } from './world.js?v=22';
+import { fitMass } from './animals.js?v=22';
+import { die, hookHealth, SICKNESS, INFECTED } from './behaviour.js?v=22';
 
 const CONTACT = 20, BUCKET = 64;
 

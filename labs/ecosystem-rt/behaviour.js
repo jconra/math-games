@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=21';
-import { SPECIES, WEAPONS } from './species.js?v=21';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=21';
-import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=21';
-import { inherit, distance } from './genetics.js?v=21';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=21';
-import * as PH from './physics.js?v=21';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=21';
-import { groundOf, GROUND_R } from './breeding.js?v=21';
-import { tell, EV } from './story.js?v=21';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=21';
+import { G } from './traits.js?v=22';
+import { SPECIES, WEAPONS } from './species.js?v=22';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=22';
+import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=22';
+import { inherit, distance } from './genetics.js?v=22';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=22';
+import * as PH from './physics.js?v=22';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=22';
+import { groundOf, GROUND_R } from './breeding.js?v=22';
+import { tell, EV } from './story.js?v=22';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=22';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -103,6 +103,18 @@ function huntWeigh(sim, b, n, prey = false) {
   return Math.max(0.1, 1 - Math.min(1, n) * Math.max(full, 0.6 * quiet));
 }
 const SHK = new Float32Array(8);
+// (ROUND TWENTY-ONE, MID HUNTERS KEEP FROM TYRANTS ABOUT TO HUNT. The game's maker: "find out what is killing the mid hunters and what would help".
+// Watched on main (rigs/ecosystem-rt21 mdeaths21.mjs, 19 islands, years 2 to 12): of 619 mid hunters that died, 456 were killed by tyrants; the
+// tyrant that killed one was nearly always about four-fifths full, just past "Hungry enough to hunt", and had been lying up or going to a body; it
+// set on a mid hunter some 60 m off that had noticed it long before (median 97 m) and was resting near it, going to a body, or after a mate. A mid
+// hunter kept the same 50 m from a tyrant whatever its hunger. How soon a bigger hunter will hunt, 0 to 1: in full while it hunts, fights or is at a
+// body; otherwise by how near its fullness is to "Hungry enough to hunt", 0 from SOON_M above it, 1 at or below it)
+const SOON_M = 0.1, MID_FAR = 2;
+function soonHunt(sim, b) {
+  const s = b.state;
+  if (s === STALK || s === CHASE || s === FIGHT || ((s === FEED || s === TO_FOOD) && b.food !== null && b.food.meat !== undefined) || !sim.S.balance.fullRest) return 1;
+  return smooth01((sim.T.huntBelow + SOON_M - b.energy / b.eMax) / SOON_M);
+}
 // (round twenty, "Starving raptors try the young at a herd's edge": a big plant eater (grown, twenty times the raptor's weight or more) that is young,
 // very old, hurt or sick; and whether the prey it picked is one)
 let preyEdge = false;
@@ -114,23 +126,30 @@ const ALARM_T = ST(40);
 // he keeps company. A male driven off a ground does not seek company there for two days (driveOff))
 // (whom a lone one goes to: a male, raptors without a ground's male over them, or of his own ground, never into another male's ground where
 // he would be fought; a female, those of her own group or any if she has none)
-function kinOk(a, b) {
+// (round twenty-one, "A pack takes in a lone male too" (mj): a male with no ground of his own may go to a pack that has a leader too, unless that
+// ground's male drove him off lately)
+function kinOk(a, b, mj = false) {
   const g2 = b.ground !== null ? b.ground : b.grp;
   if (g2 === null) return true;
-  if (a.sex === 0) return g2 === a.ground || g2.male === null || g2.male === a;
+  if (a.sex === 0) return g2 === a.ground || g2.male === null || g2.male === a || (mj && a.ground === null && g2 !== a.noJoinG);
   return a.grp === null || g2 === a.grp;
 }
+// (ROUND TWENTY-ONE, A PACK TAKES IN A LONE MALE TOO, the game's maker's choice: "a pack takes in a lone male too" ("Raptors shouldn't be alone").
+// A grown male with no ground and no pack of his own is taken in as a lone female is, after keeping with the pack a quarter of a day; he is one of
+// its pack males from then on (joinG), and its leader lets him be (think). He fathers no young while the leader lives (heldBack); when the leader
+// dies, the strongest grown male of its pack takes the ground at once (heirOf, from die))
 function joinPack(sim, a, x, y) {
-  if (a.sex === 0 || a.ground !== null || a.grp !== null) return;
+  if ((a.sex === 0 && !(sim.T.maleJoin > 0)) || a.ground !== null || a.grp !== null) return;
   let gd = null; const A = sim.animals, gr = sim.grid, r = HERD_R;
   const bx0 = Math.max(0, ((x - r) / BUCKET) | 0), bx1 = Math.min(gr.gw - 1, ((x + r) / BUCKET) | 0), by0 = Math.max(0, ((y - r) / BUCKET) | 0), by1 = Math.min(gr.gh - 1, ((y + r) / BUCKET) | 0);
   for (let by = by0; by <= by1 && gd === null; by++) for (let bx = bx0; bx <= bx1 && gd === null; bx++) for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
-    const b = A[j]; if (b === undefined || b === a || !b.alive || b.lin !== a.lin || b.form !== a.form || b.grow < 1 || Math.hypot(b.x - x, b.y - y) > r) continue;
+    const b = A[j]; if (b === undefined || b === a || !b.alive || b.lin !== a.lin || (sim.T.ownSpecies > 0 && b.form !== a.form) || b.grow < 1 || Math.hypot(b.x - x, b.y - y) > r) continue;   // (round twenty-one: a species only with "Species keep to their own" on, as everywhere else)
     const g2 = b.ground !== null ? b.ground : b.grp; if (g2 !== null && g2 !== a.noJoinG) { gd = g2; break; } }
   if (gd === null) { a.withG = null; return; }
   if (a.withG !== gd) { a.withG = gd; a.withT = sim.tick; return; }
   if (sim.tick - a.withT < TPD / 4) return;
   a.grp = gd; a.homeX = gd.x; a.homeY = gd.y; a.withG = null; sim.tally[a.k].joined++;
+  if (a.sex === 0) { a.joinG = gd; a.landless = false; sim.tally[a.k].joinedM++; }
 }
 export const CAUSES = ['old age', 'hunger', 'thirst', 'a hunter', 'a fight', 'sickness', 'an infected wound', 'bleeding', 'the lab\'s hand'];
 export const OLD = 0, HUNGER = 1, THIRST = 2, CAUGHT = 3, FOUGHT = 4, SICKNESS = 5, INFECTED = 6, BLED = 7, REMOVED = 8;
@@ -174,10 +193,13 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'it has eaten its fill and walks off from the body, leaving it to others',
   'it has noticed hunters far off and moves away from them while there is still room',
   // (round twenty: WHY_JOIN, WHY_EDGE)
-  'it is alone and goes to find others of its kind', 'it is starving and tries a young or weak one at the edge of a herd'];
+  'it is alone and goes to find others of its kind', 'it is starving and tries a young or weak one at the edge of a herd',
+  // (round twenty-one: WHY_HERD_GO)
+  'it is starving and walks to where it last saw a herd with a young or weak one'];
 export const WHY_LIE_UP = 98, WHY_TO_LIE = 99, WHY_SLIP_AWAY = 100, WHY_LEAVE = 101, WHY_SPREAD = 102;   // (round eighteen)
 export const WHY_LEAVE_BODY = 103, WHY_WARY = 104;   // (round nineteen)
 export const WHY_JOIN = 105, WHY_EDGE = 106;   // (round twenty)
+export const WHY_HERD_GO = 107;   // (round twenty-one)
 export const WHY_TO_COVER = 85, WHY_LIE_LOW = 86;   // (round ten)
 export const WHY_TO_FEMALE = 83, WHY_CALL_FEMALE = 84;
 export const WHY_TO_GROUND = 53, WHY_LAY_GROUND = 54, WHY_MALE_GROUND = 55, WHY_AT_GROUND_F = 56, WHY_AT_GROUND_M = 57;
@@ -576,7 +598,7 @@ function lieUpAt(sim, a, hx, hy, wd, away = 0) {
   // (round nineteen, "Full hunters leave the body": `away` (m) is how far from the body it ate from it means to lie; a place nearer than that is given up)
   const mc = away > 0 && a.mealC !== null && a.mealC.meat >= 1 && tick - a.mealT <= TPD / 2 ? a.mealC : null;
   if (!(a.lieX >= 0 && (lying || (tick - a.lieT < TPD / 4 && roomAt(a, a.lieX, a.lieY))) && Math.hypot(a.lieX - a.x, a.lieY - a.y) < (LIE_CELLS + 1) * CELL && (hx < 0 || Math.hypot(hx - a.lieX, hy - a.lieY) < (LIE_CELLS + (lying ? 2 : 0)) * CELL) && (mc === null || Math.hypot(a.lieX - mc.x, a.lieY - mc.y) >= 0.8 * away))) {
-    const p = hx < 0 && a.partner !== null && a.partner.alive ? a.partner : null, meal = tick - a.mealT < TPD / 2, cx = a.cell % w.W, cy = (a.cell / w.W) | 0;
+    const p = hx < 0 && a.partner !== null && a.partner.alive ? a.partner : null, meal = tick - a.mealT < TPD / 2, cx = a.cell % w.W, cy = (a.cell / w.W) | 0, dz = sim.T.midKeep > 0 && a.k === MID_K && nDz > 0;
     let best = -1e9, bx = a.x, by = a.y;
     for (let dy = -LIE_CELLS; dy <= LIE_CELLS; dy++) for (let dx = -LIE_CELLS; dx <= LIE_CELLS; dx++) {
       const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue;
@@ -585,6 +607,7 @@ function lieUpAt(sim, a, hx, hy, wd, away = 0) {
       let v = 0.5 * w.forest[c] + 0.3 * Math.max(0, 1 - wd.d[c] / 3) - Math.hypot(px - a.x, py - a.y) / 150;
       if (hx >= 0) v -= Math.hypot(px - hx, py - hy) / 60; else if (p !== null) v -= Math.hypot(px - p.x, py - p.y) / 60;
       if (mc !== null) v -= 3 * Math.max(0, 1 - Math.hypot(px - mc.x, py - mc.y) / (0.9 * away)); else if (meal) v -= Math.hypot(px - a.mealX, py - a.mealY) / 80;
+      if (dz) v -= 2 * dangerAt(px, py);   // (round twenty-one, "Mid hunters keep from tyrants about to hunt": a place away from the dangers it saw)
       if (v <= best) continue;
       if (!here && w.island && !a.flies && !w.canWalk(px, py, a)) { const q = w.reachIn(c, a.x, a.y, a.m); if (q === null) continue; best = v; bx = q[0]; by = q[1]; continue; }
       best = v; bx = px; by = py;
@@ -628,7 +651,12 @@ function think(sim, a) {
   // nearer armed animals and gets up from rest sooner; a well-fed one is as before)
   const K = (a.eats & B_MEAT) !== 0 && T.hungerHunt > 0 ? Math.min(1, T.hungerHunt * Math.max(0, Math.min(1, (hunger - 0.2) / 0.6))) : 0; a.hungerK = K;
   // (it does not set out on a hunt too tired to finish it; once on one, it sees it through: see the weighing below)
-  const hunter = (a.eats & B_MEAT) !== 0, canHunt = hunter && tick >= a.cool && (!Bal.fullRest || e < T.huntBelow) && ((a.wind > 0.5 && a.tired < 0.85 + 0.3 * K) || hunting);
+  const ehOn = T.herdGo > 0 && a.k === RAPTOR_K && a.grow >= 0.5, ehGo = ehOn && (prevWhy === WHY_HERD_GO || tick - a.ehArr < TPD / 16);   // (round twenty-one)
+  // (round twenty-one: a hungry raptor that walked to a herd with young went there by day in place of sleeping, so it comes there tired; the hungrier
+  // it is the more it may set on what it came for that tired: tiredness only steers what it chooses, it runs no slower for it (measured: arrived,
+  // they were too tired to hunt and lay down beside the herd). Rest below weighs it by the same degree, once the young or weak one is in sight)
+  const ehTired = ehGo ? Math.min(1, T.herdGo) * smooth01((hunger - 0.5) / 0.3) : 0;
+  const hunter = (a.eats & B_MEAT) !== 0, canHunt = hunter && tick >= a.cool && (!Bal.fullRest || e < T.huntBelow) && ((a.wind > 0.5 && a.tired < 0.85 + 0.3 * K + ehTired) || hunting);
   // (round eighteen, FULL HUNTERS LIE UP, the game's maker: "teach hunters to rest when they are full instead of roaming all day". How
   // full it is, 0 up to a little over half full (FULL_FROM) rising smoothly to 1 nearly full (FULL_AT): the fuller, the more lying up is
   // worth and the less a stroll or a body far off. Watched on main (rigs/ecosystem-rt18 days18.mjs): full hunters walked most to bodies
@@ -707,6 +735,8 @@ function think(sim, a) {
   const alarmOn = T.herdAlarm > 0 && a.alarmBy !== null && tick - a.alarmT < ALARM_T;
   // (round twenty, "Raptors weigh a hunter by what it is doing": the number, for a raptor half grown or more)
   const rw = T.raptorWeigh > 0 && a.k === RAPTOR_K && a.grow >= 0.5 ? T.raptorWeigh : 0; bodyW = rw;
+  // (round twenty-one, "Mid hunters keep from tyrants about to hunt": the number, for a mid hunter; and how soon the danger it keeps clear of will hunt)
+  const mkN = T.midKeep > 0 && a.k === MID_K ? T.midKeep : 0; let mkB = null, mkW = 0;
   // (round nineteen, "Duck-bills wary of hunters" and "Fishers wary of hunters": the number for its kind, and the hunters it notices far off,
   // each weighed by how near it is: their weight, and where they are on the whole)
   let wyS = 0, wyX = 0, wyY = 0, wyND = 1e9, wyNA = 0, wyK = 0;   // (wyK, round twenty: the most any hunter it counted weighed, 0.1 to 1)
@@ -726,7 +756,7 @@ function think(sim, a) {
     const d = Math.sqrt(d2);
     if (b.lin === a.lin) {
       const fam = !ownSp || b.form === a.form;   // (round fourteen: one of its own species)
-      if (joinOn && fam && d >= HERD_R && b.grow >= 0.5 && d < kinD && kinOk(a, b)) { kinD = d; kinB = b; }   // (round twenty: the nearest of its own beyond its company)
+      if (joinOn && fam && d >= HERD_R && b.grow >= 0.5 && d < kinD && kinOk(a, b, T.maleJoin > 0)) { kinD = d; kinB = b; }   // (round twenty: the nearest of its own beyond its company)
       if (d < HERD_R) {
         compN++; cx += b.x; cy += b.y;
         if (fam) { herdN++; hx += b.x; hy += b.y; if (b.grow >= 0.6 && b.state !== FLEE) packN++;
@@ -744,7 +774,9 @@ function think(sim, a) {
       if (!fam) continue;   // (round fourteen: mates, rivals, partners and foster mothers only of its own species)
       if (memMates && b.sex !== a.sex && b.grow >= 1 && d < see + nose) { mN++; mX += b.x; mY += b.y; }
       if (gwMale && b.sex === 1 && b.grow >= 1 && b.gravid === 0 && b.nest === null && b.energy > T.breedReserve * b.eMax && d < see + nose) femNear = true;
-      if (ready && b.sex === 0 && b.grow >= 1 && b.state !== FLEE && b.energy > 0.3 * b.eMax && d < see + nose && !(b === a.nwRef && tick < a.nwUntil)) {
+      // (round twenty-one, "A pack takes in a lone male too": a male taken into a pack fathers no young while its leader lives, with her or any female;
+      // measured on main, the pack males born in a ground fathered none of 45 clutches on two islands over six years, but a male taken in would have, as an outsider)
+      if (ready && b.sex === 0 && b.grow >= 1 && b.state !== FLEE && b.energy > 0.3 * b.eMax && d < see + nose && !(b === a.nwRef && tick < a.nwUntil) && !heldBack(T, b)) {
         // (mates chosen partly by display, and she prefers one whose genes are near her own: groups that have begun to
         // drift apart mix less and less, until the lab counts them as two species)
         const s = b.show + 0.5 * rng.next() + 0.3 * b.energy / b.eMax - d / 300 - 0.5 * distance(a.g, b.g) / sim.S.genetics.splitDistance;
@@ -761,7 +793,8 @@ function think(sim, a) {
       // it is his partner or is nearer the middle of its own ground than of his)
       if (groundsOn) {
         const gd = a.ground;
-        if (gd !== null && b.sex === 0 && b.grow >= 1 && b !== a.partner && d < rivalD && !(b.grp === gd && packMale(sim, b)) && !(b === a.nwRef && tick < a.nwUntil) && !lettingGo(a, b, tick)) {
+        // (round twenty-one, "A pack takes in a lone male too": a lone male keeping with his pack, to be taken in, is let be)
+        if (gd !== null && b.sex === 0 && b.grow >= 1 && b !== a.partner && d < rivalD && !(b.grp === gd && packMale(sim, b)) && !(b === a.nwRef && tick < a.nwUntil) && !lettingGo(a, b, tick) && !(T.maleJoin > 0 && b.withG === gd && b.grp === null && b.ground === null)) {
           const dIn = Math.hypot(b.x - gd.x, b.y - gd.y);
           if (dIn < gd.r && Math.hypot(x - gd.x, y - gd.y) < gd.r * 1.2 && (b.ground === null || Math.hypot(b.x - b.ground.x, b.y - b.ground.y) > dIn)) { rival = b; rivalD = d; }
         }
@@ -786,6 +819,12 @@ function think(sim, a) {
       if (hunting && b === prevT && lowNow(T, b)) sim.tally[a.k].lostHidden++;
       continue; }
     if (PB && (b.eats & B_MEAT) === 0) PROBE.saw(a, b, d, packK, bigOn, canHunt);
+    // (round twenty-one, "Starving raptors go to the last herd with young": where and when it last saw a herd with a young, very old, hurt or sick one)
+    // (a plant eater's herd: not a fisher's, which edgeTarget counts as it eats no meat)
+    // (only one it would weigh as ordinary prey with the pack it has: measured, most walks went to young long-necks, too strong for a raptor ever to
+    // weigh as prey, and on arrival the rest found grown plate-backs that stand and fight, weighed only as one to bring down (takeDown, below))
+    if (ehOn && (b.eats & (B_MEAT | B_FISH)) === 0 && edgeTarget(sim, a, b) && (b.compN > 0 || b.momRef !== null) && T.wound * a.strike / b.tough * packK > 0.015
+      && !(T.takeDown > 0 && b.adult > a.adult * 4 && b.g[G.boldness] > 0.5 && ((flankK > 0 && b.grow >= 1) || (bigOn && b.m > a.m * BIG_X)))) { a.ehX = b.x; a.ehY = b.y; a.ehT = tick; a.ehK = b.k; }
     if (hmOn && (b.eats & B_MEAT) === 0 && d < peD) { peD = d; peB = b; }
     if (smallPE && (b.eats & B_MEAT) === 0 && b.grow >= 1 && b.adult > 3000 && b.g[G.boldness] > 0.5 && d < gD) { gD = d; gB = b; }
     const itsHit = T.wound * b.strike / a.tough, myHit = T.wound * a.strike / b.tough, wkB = rw > 0 && (b.eats & B_MEAT) !== 0 ? huntWeigh(sim, b, rw) : 1;
@@ -801,6 +840,11 @@ function think(sim, a) {
       const after = (b.target === a && (b.state === CHASE || b.state === STALK || b.state === FIGHT)) || (momS && b.target !== null && (b.target.momRef === a || (b.target.mom === a.id && b.target.grow < 0.5)) && (b.state === CHASE || b.state === STALK))
         || (hideMe && ((b.target !== null && b.target.lin === a.lin && (b.state === CHASE || b.state === STALK)) || comingAt(b, a, d))), always = T.dangerAlways > 0;
       let alert = (50 + 210 * g[G.caution]) * (1 - 0.4 * g[G.boldness]) * (after ? 1.5 : (b.state === REST || b.state === FEED) && !always ? 0.45 : 1) * (tick < a.wary ? 1.35 : 1);
+      // (round twenty-one, "Mid hunters keep from tyrants about to hunt": a bigger hunter of another kind, half grown or more (a third of the tyrants
+      // that killed mid hunters were not yet grown), it keeps clear of from up to
+      // (1 + MID_FAR x the number) times as far, the sooner that one will hunt the farther, and notices it as a danger from at least that far)
+      const mk = mkN > 0 && b.k !== a.k && (b.eats & B_PREY) !== 0 && b.m > a.m && b.grow > 0.5 ? soonHunt(sim, b) : 0, mkF = 1 + MID_FAR * mkN * mk;
+      if (mk > 0) alert = Math.max(alert, TURN_AT * (2 + 3 * g[G.caution]) * (1 - 0.5 * K) * mkF * 1.25);
       // (round twelve, "Small kinds are more cautious": they notice a hunter as a danger from farther off; "Small kinds avoid raptors": a raptor
       // farther still, and it remembers where it saw one (for two days), to feed and look for bodies away from there)
       if (smallA) { alert *= 1 + 0.5 * T.smallWary; if (T.shunRaptors > 0 && b.k === RAPTOR_K && b.grow > 0.5) { alert *= 1 + 0.5 * T.shunRaptors; if (d < alert && (tick - a.rT > TPD / 8 || d < Math.hypot(a.rX - x, a.rY - y))) { a.rX = b.x; a.rY = b.y; a.rT = tick; }
@@ -817,10 +861,10 @@ function think(sim, a) {
         // (DANGER WHATEVER IT IS DOING, with the switch on: one that is not hunting is kept clear of, not run from; it walks
         // round it at a distance, and only moves off if it finds itself inside that)
         if (always && !after && b.state !== STALK && b.state !== CHASE) {
-          const clear = TURN_AT * (2 + 3 * g[G.caution]) * (1 - 0.5 * K) * nk;
+          const clear = TURN_AT * (2 + 3 * g[G.caution]) * (1 - 0.5 * K) * nk * mkF;
           addDanger(b.x, b.y, clear * 1.5, wkB);
           if (d < clear + a.v * 8 && d < shunD) { shunD = d; a.shun = b; a.shunR = clear; }
-          if (d < clear) { const u = 0.3 + 0.5 * (1 - d / clear); if (u > threatU) { threatU = u; threat = b; threatD = d; keepClear = true; keepR = clear; } }
+          if (d < clear) { const u = 0.3 + 0.5 * (1 - d / clear); if (u > threatU) { threatU = u; threat = b; threatD = d; keepClear = true; keepR = clear; mkB = b; mkW = mk; } }
         } else { const u = (1 - d / alert) * (0.55 + 0.8 * g[G.caution]) + (after ? 0.45 : 0.2); if (u > threatU) { threatU = u; threat = b; threatD = d; keepClear = false; } addDanger(b.x, b.y, TURN_AT * 3); }
       }
     }
@@ -897,6 +941,9 @@ function think(sim, a) {
       // (what it has learned: shy of a kind that hurt it, keener on a kind it has killed)
       if (b.lin === a.shyOf && tick < a.shyUntil) s -= 0.4; if (b.lin === a.likes) s += 0.1 * g[G.intelligence];
       if (b === prevT && hunting) s += d < 110 ? 0.4 : 0.2;   // (it sticks with the one it is after)
+      // (round twenty-one, "Starving raptors go to the last herd with young": the young or weak one of the herd it walked to is the one it came for, as one it is
+      // after: measured, the walks were short (a median 90 to 130 m, the herd in sight) and the raptors, once there, weighed it as they had from where they were, and tried none)
+      if (ehGo && edgeTarget(sim, a, b) && (b.eats & (B_MEAT | B_FISH)) === 0) s += 0.4;
       // (ROUND TWENTY, STARVING RAPTORS TRY THE YOUNG AT A HERD'S EDGE, the game's maker's choice: "A starving raptor tries a young or weak one at the
       // edge of a herd, even alone (it can get hurt)". Measured on main (rigs/ecosystem-rt20 herds20.mjs): hungry raptors weighing a young or weak big
       // plant eater nearly always found it not worth it, its mother or herd close by counting against it. A starving one now takes that risk the
@@ -1117,6 +1164,9 @@ function think(sim, a) {
     // distance the other would strike from, it runs (watched: one walking off at the edge of a tyrant's reach was struck again and again))
     if (stand && T.giveWay > 0 && (a.eats & B_PREY) !== 0 && (threat.eats & B_PREY) !== 0 && threat.k !== a.k && (guard <= 0.3 || !hunting) && threat.health * threat.strike / a.tough * T.giveWay > a.health * a.strike / threat.tough) {
       stand = false; aside = true; if (uFear < 0.6) uFear = 0.6; if (hunting || threatD < TURN_AT + threat.reachD + a.reachD) { keepClear = false; if (uFear < 0.9) uFear = 0.9; } else if (!keepClear || keepR < threat.reachD + a.reachD + 30) { keepClear = true; keepR = threat.reachD + a.reachD + 30; } if (prevWhy !== WHY_KEEP_CLEAR) sim.tally[a.k].gaveWay++; }
+    // (round twenty-one, "Mid hunters keep from tyrants about to hunt": keeping clear of one counts for more the sooner it will hunt, above the
+    // watching a bold one gives a hunter not pressing it, and above a mate or lying up)
+    if (mkW > 0 && threat === mkB && keepClear && !stand) { const v0 = threatU + 0.3 * Math.min(1, mkN) * mkW; if (v0 > uFear) uFear = v0; }
   } else if (a.hitBy !== null && a.hitBy.alive && tick - a.hitAt < ST(6) && a.hitBy.lin !== a.lin) {
     // (struck by something that is no hunter of its kind: it hits back if it can win, else it runs)
     threat = a.hitBy; threatD = Math.hypot(threat.x - x, threat.y - y); uFear = 1.5;
@@ -1144,7 +1194,11 @@ function think(sim, a) {
   // when the plant eaters sleep and see less)
   let nightK = 0;
   if (hunter && T.nightHunt > 0 && sim.smart) { nightK = T.nightHunt * Math.max(0, Math.min(1, (a.seeN / (a.seeD + 1e-9) - 0.4) / 0.4)); if (nightK > 0) { if (light > 0.6 && a.tired > 0.15 && !hunting) { uRest += 0.35 * nightK; if (uRest > 0.3) whyRest = WHY_DAY_SLEEP; } else if (light < 0.3) uRest -= 0.35 * nightK; } }
-  let lieUp = hunter && asleep && a.tired > T.restedToRise + 0.4 * K;
+  // (round twenty-one: one that walked to a herd and has the young or weak one it came for in sight rests less and gets up to it sooner, by how
+  // hungry it is (ehTired, above): a starving one wants it more than sleep)
+  const ehK = ehTired > 0 && prey !== null && edgeTarget(sim, a, prey) && (prey.eats & (B_MEAT | B_FISH)) === 0 ? ehTired : 0;
+  if (ehK > 0) uRest *= 1 - 0.5 * ehK;
+  let lieUp = hunter && asleep && a.tired > T.restedToRise + 0.4 * K + ehK;
   if (nightK > 0.3 && light < 0.3 && a.tired < 0.6) lieUp = false;
   let uHunger = hunger < 0.06 ? 0 : hunger;
   const bar = T.huntBar * (1 - 0.5 * K);   // (a hungry hunter settles for slimmer chances)
@@ -1270,7 +1324,9 @@ function think(sim, a) {
   v = uThirst + (st === TO_WATER || st === DRINK ? keep * 2 : 0); if (v > u) { u = v; ch = 2; }
   v = uRest + (st === REST ? keep * 2 : 0); if (v > u) { u = v; ch = 3; }
   // (a hunter on a stalk or a chase does not lie down for a nap in the middle of it)
-  v = uHunger + (hunting && prey !== null ? 0.4 : st === GRAZE || st === TO_FOOD || st === FEED || st === FISHING ? keep : 0); if (v > u && !lieUp) { u = v; ch = 4; }
+  // (round twenty-one, "Starving raptors go to the last herd with young": one that walked to a herd and has the young or weak one it came for in its sights
+  // wants it as one already on the hunt does, over sleeping the day away (measured: arrived, they lay down again, the walk begun in place of day sleep))
+  v = uHunger + ((hunting && prey !== null) || (ehGo && prey !== null && edgeTarget(sim, a, prey) && (prey.eats & (B_MEAT | B_FISH)) === 0) ? 0.4 : st === GRAZE || st === TO_FOOD || st === FEED || st === FISHING ? keep : 0); if (v > u && !lieUp) { u = v; ch = 4; }
   v = uMate + (st === COURT ? keep : 0); if (v > u && !lieUp) { u = v; ch = 5; }
   v = uKin; if (v > u) { u = v; ch = 6; }
   v = uHerd; if (v > u && !lieUp) { u = v; ch = 7; }
@@ -1368,7 +1424,12 @@ function think(sim, a) {
       break;
     // (round nineteen, "Full hunters leave the body": a full hunter that would rest or sleep walks off from the body first (watched: a tired
     // tyrant that had eaten its fill lay down 30 m from its kill to sleep the day, and the leaving never came))
-    case 3: if (fullK > 0 && T.fullLeave > 0 && leaveBody(sim, a, fullK, pullN > 0 ? hx : -1, hy)) break; a.state = REST; a.why = whyRest; a.thinkAt = tick + ST(5); break;
+    case 3: if (fullK > 0 && T.fullLeave > 0 && leaveBody(sim, a, fullK, pullN > 0 ? hx : -1, hy)) break;
+      // (round twenty-one, "Starving raptors go to the last herd with young": a starving raptor would sleep the day away (it hunts by night) rather than go
+      // anywhere; it goes, the hungrier the surer. Measured (ehwhy.mjs, seed 1001, a year): a quarter of the looks at raptors hungrier than half found
+      // them sleeping by day, nearly all with such a herd in mind, a median 224 m off; and hardly any prowling, where the walk was first put)
+      if (whyRest === WHY_DAY_SLEEP && hunter && T.herdGo > 0 && a.k === RAPTOR_K && a.grow >= 0.5 && herdGo(sim, a, hunger)) break;
+      a.state = REST; a.why = whyRest; a.thinkAt = tick + ST(5); break;
     case 4: feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, pullN, nose, cellsToWater, wd, hunting && prevT === prey, see, lead, myS, tdPick); break;
     case 5:
       if (mate !== null) { a.state = COURT; a.target = mate; a.why = 13; a.pace = BRISK; }
@@ -1429,7 +1490,7 @@ function think(sim, a) {
   // (round nineteen, "Hungry raptors hunt": the body it passed over for danger, and the one it set off for and has now left for another)
   if (hunt19) { if (carcAvoid && carcRaw !== null) markTurned(a, carcRaw, tick);
     if (prevFood !== null && prevFood.meat !== undefined && prevFood.meat >= 1 && a.food !== prevFood && a.food !== null && a.food.meat !== undefined) markTurned(a, prevFood, tick); }
-  if (PB) PROBE.think(a, { st, prevWhy, prevT, ch, u, canHunt, K, hunger, prey, preyS, bar, tdPick, tdB, gPrey, gS, hPrey, hS, carc, carcD, carcFill, carcAvoid, carcRaw, packK, herd0, packN, fullK, lieUp, uHunger, uFear, uRest, uThirst, uMate, uKin, uHerd, threat });
+  if (PB) PROBE.think(a, { st, prevWhy, prevT, ch, u, canHunt, K, ehTired, hunger, prey, preyS, bar, tdPick, tdB, gPrey, gS, hPrey, hS, carc, carcD, carcFill, carcAvoid, carcRaw, packK, herd0, packN, fullK, lieUp, uHunger, uFear, uRest, uThirst, uMate, uKin, uHerd, threat });
   // (the run log: a hunt that think has ended without a kill; and what a hungry grown hunter did about being hungry)
   if (hunter) {
     const Y = sim.tally[a.k], ns = a.state, nowHunting = ns === STALK || ns === CHASE;
@@ -1522,7 +1583,9 @@ function guarded(sim, a, p) {
 export const guardOf = (T, k) => { const sp = SPECIES[k]; return (sp.dome && domeHisOn(T)) || sp.front ? 0 : sp.guardT ? T[sp.guardT] : sp.guard || 0; };
 // (round eight: the dome as the game's maker measured it is working: its front is the dome's own, not the round-seven guard)
 export const domeHisOn = (T) => T.domeHis > 0 && T.domeTough > 0 && T.domeWay > 0;
-const packMale = (sim, a) => sim.T.packStay > 0 && a.grp !== null && a.g[G.herding] > 0.4 && (a.eats & B_MEAT) !== 0;
+// (round twenty-one, "A pack takes in a lone male too": a male taken in is a pack male of that ground whatever "Pack males stay" says (off by default:
+// the first try left him a pack male only with it on, and he left the pack at his next daily look and set out for new ground))
+const packMale = (sim, a) => a.grp !== null && (a.eats & B_MEAT) !== 0 && ((sim.T.packStay > 0 && a.g[G.herding] > 0.4) || (sim.T.maleJoin > 0 && a.joinG === a.grp));
 // (a point to walk to: somewhere within `r` of a place, on its own bank)
 function roam(sim, a, cx, cy, r) {
   const w = sim.world, rng = sim.rng;
@@ -1797,6 +1860,8 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     if (youngNoFar) { a.state = HERD; a.tx = hx; a.ty = hy; a.pace = WALK; a.why = WHY_TO_HERD; a.thinkAt = tick + ST(6); return; }
     if (a.memFx >= 0 && a.memFv > 0.2 && Math.abs(a.memFx - a.x) + Math.abs(a.memFy - a.y) > 40) { a.state = TO_FOOD; a.tx = a.memFx; a.ty = a.memFy; a.why = 24; a.pace = BRISK; a.memFv *= 0.7; setOff(sim, a, herdN, myS); return; }
   }
+  // (round twenty-one, "Starving raptors go to the last herd with young")
+  if (hunter && T.herdGo > 0 && a.k === RAPTOR_K && a.grow >= 0.5 && herdGo(sim, a, hunger)) return;
   // (a hunter with nothing in sight prowls, half the time toward the nearest water, where the hunted must come to drink)
   a.state = SEEK; a.why = hunter ? (T.nightHunt > 0 && sim.smart && sim.light < 0.3 && a.seeN > 0.6 * a.seeD ? WHY_NIGHT_PROWL : 28) : 17;
   const near = wd.near[a.cell];
@@ -1816,6 +1881,33 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
   else { roam(sim, a, a.x * 0.7 + a.homeX * 0.3, a.y * 0.7 + a.homeY * 0.3, hunter ? (260 + (1 - g[G.herding]) * (300 + 400 * hunger)) * sim.reachK : 260 * (0.5 + g[G.roaming])); if (!hunter) setOff(sim, a, herdN, myS); }
   if (hunter && hunger > 0.5 && g[G.herding] < 0.5) a.pace = TROT;
   a.thinkAt = tick + ST(8);
+}
+// (ROUND TWENTY-ONE, STARVING RAPTORS GO TO THE LAST HERD WITH YOUNG, the game's maker's choice: "When starving it walks to the last herd it saw with
+// young, so it tries more often (and gets hurt more often)". Measured on main (round twenty): a starving raptor seldom came upon a young or weak big
+// plant eater at all (about one try a year on an island). Now, with nothing better to eat or hunt in reach, from half empty it walks to where it last
+// saw a herd with a young, very old, hurt or sick one (within two days): the hungrier and the nearer the place, the surer it sets out (a die each
+// look, so a raptor a little past half empty mostly does not go, one nearly starving nearly always does); once on its way it keeps going. Pack
+// mates near it that are hungry too (past a third empty) go with it. There it finds what it finds: the edge rule decides any try; with no young or
+// weak one in sight when it arrives, the place is spent)
+const HERD_FAR = 1500, HERD_AT = 80;   // (m: a place this far off or more is not worth the walk)
+function herdGo(sim, a, hunger) {
+  const T = sim.T, tick = sim.tick, w = sim.world;
+  if (tick - a.ehT > 2 * TPD) return false;
+  const d = Math.hypot(a.ehX - a.x, a.ehY - a.y);
+  // (it is there: what it came for it weighs as the one it is after for a while (ehGo, think). Within 80 m, in sight of the herd: measured, raptors
+  // walking to long-necks stopped short of 40 m, keeping the berth they give big armed animals, and walked on for two days)
+  if (d < HERD_AT) { a.ehT = -1e9; if (prevWhy === WHY_HERD_GO) a.ehArr = tick; return false; }
+  const going = prevWhy === WHY_HERD_GO, told = tick - a.ehPack < TPD / 8;
+  // (it weighs going once in a twelfth of a day (two and a half minutes), not at every look round, so the hungrier it is the sooner it goes)
+  if (!going && !told) { if (tick - a.ehRoll < TPD / 12) return false; a.ehRoll = tick; const sk = smooth01((hunger - 0.5) / 0.3) * Math.min(1, T.herdGo) * smooth01(1 - d / HERD_FAR) * (1 - 0.5 * (tick - a.ehT) / (2 * TPD)); if (sk <= 0 || sim.rng.next() >= sk) return false; }
+  let tx = a.ehX, ty = a.ehY;
+  if (w.island && !a.flies && (!w.canWalk(tx, ty, a) || w.stretchAt(tx, ty, a.m) !== w.stretchAt(a.x, a.y, a.m))) { const q = w.reachIn(w.cellAt(tx, ty), a.x, a.y, a.m); if (q === null) { a.ehT = -1e9; return false; } tx = q[0]; ty = q[1]; }
+  a.state = SEEK; a.tx = tx; a.ty = ty; a.pace = hunger > 0.6 ? TROT : WALK; a.why = WHY_HERD_GO; a.thinkAt = tick + ST(6);
+  if (!going) { sim.tally[a.k].herdGo++;
+    // (its pack mates near it that are hungry too come with it)
+    if (!told && a.herdN > 0) for (const b of sim.animals) { if (b === a || !b.alive || b.lin !== a.lin || (T.ownSpecies > 0 && b.form !== a.form) || b.grow < 0.5 || b.energy > 0.67 * b.eMax || b.state === STALK || b.state === CHASE || b.state === FLEE || Math.abs(b.x - a.x) + Math.abs(b.y - a.y) > 1.4 * HERD_R) continue;
+      b.ehX = a.ehX; b.ehY = a.ehY; b.ehT = a.ehT; b.ehK = a.ehK; b.ehPack = tick; } }
+  return true;
 }
 // (a hunter with nothing in sight follows its nose: the fouled ground where herds have been feeding carries far, and
 // a keener nose reads it from farther; it heads for the strongest scent within reach)
@@ -2238,7 +2330,7 @@ function act(sim, a, dt) {
     case COURT: {
       const m = a.target; if (m === null || !m.alive) { a.thinkAt = tick; break; }
       if (m.state === SHOW || m.state === BOUT) { stop(a); break; }   // (she waits while he is in a contest)
-      { const g = goTo(sim, a, m.x, m.y, a.pace, dt); if (g < 0) { a.nwRef = m; a.nwUntil = tick + TPD / 8; a.thinkAt = tick; break; } if (g < a.reachD + m.reachD) mateWith(sim, a, m); }
+      { const g = goTo(sim, a, m.x, m.y, a.pace, dt); if (g < 0) { a.nwRef = m; a.nwUntil = tick + TPD / 8; a.thinkAt = tick; break; } if (g < a.reachD + m.reachD && !heldBack(sim.T, m)) mateWith(sim, a, m); }
       break;
     }
     case FLEE: {
@@ -2483,9 +2575,11 @@ function oldContest(sim, a, b) {
 }
 // (the loser of a contest runs, and makes its home elsewhere: off the winner's ground if it holds one, else a good way
 // off; a holder that loses to a male with no ground of his own loses his ground to him, and his females with it)
-function driveOff(sim, win, lose) {
+export function driveOff(sim, win, lose) {
   const w = sim.world, tick = sim.tick;
-  if (lose.ground !== null && win.ground === null && win.sex === 0 && win.grow >= 1) { tell(sim, lose, EV.LOST_GROUND, 0, 0, win.id); tell(sim, win, EV.GROUND); const gd = lose.ground; lose.ground = null; lose.landless = true; gd.male = win; gd.since = tick; win.ground = gd; win.landless = false; win.homeX = gd.x; win.homeY = gd.y; }
+  if (lose.ground !== null && win.ground === null && win.sex === 0 && win.grow >= 1) { tell(sim, lose, EV.LOST_GROUND, 0, 0, win.id); tell(sim, win, EV.GROUND); const gd = lose.ground; lose.ground = null; lose.landless = true; gd.male = win; gd.since = tick; win.ground = gd; win.landless = false; win.homeX = gd.x; win.homeY = gd.y;
+    // (round twenty-one: a male that had been taken into a pack and now wins a ground leads it; he is no longer a pack male of the pack that took him in)
+    if (sim.T.maleJoin > 0 && win.joinG !== null && win.joinG === win.grp) { win.grp = null; win.joinG = null; } }
   lose.state = FLEE; lose.threat = win; lose.target = null; lose.why = 20; lose.thinkAt = tick + ST(14);
   if (sim.T.raptorJoin > 0 && win.ground !== null) { lose.noJoinG = win.ground; lose.noJoinT = tick; }   // (round twenty: it does not seek company in that ground for a while)
   const gd = win.ground, cx = gd !== null ? gd.x : win.homeX, cy = gd !== null ? gd.y : win.homeY, far = gd !== null ? gd.r + 120 : 260;
@@ -2766,6 +2860,20 @@ export function groundsDay(sim) {
 }
 
 // ---------------------------------------------------------------- dying, and what is left ----
+// (round twenty-one, "A pack takes in a lone male too": a male taken in, while the pack's leader lives (no female mates with him; checked again as they meet,
+// as he may have been taken in on her way to him))
+// (a male that holds a ground is nobody's pack male: he is never held back. Found after the first 54 islands: a male taken in who then won a ground in a
+// contest kept his old standing, so he led a pack and could father nothing; on some islands every male ended so and the raptors laid no more eggs)
+export const heldBack = (T, b) => T.maleJoin > 0 && b.ground === null && b.grp !== null && b.joinG === b.grp && b.grp.male !== null && b.grp.male !== b && b.grp.male.alive;
+// (round twenty-one, "A pack takes in a lone male too": who leads when the leader dies. Measured on main and with males taken in: the ground lay
+// open until a male with a Territory gene above HOLD_AT came by at his daily look, and a third of the time nobody did within two days, the pack's
+// females left without a male. Now the pack's strongest grown male (health times blow), born in it or taken in, leads it at once)
+function heirOf(sim, gd, dead) {
+  let best = null, bs = 0;
+  for (const b of sim.animals) if (b.alive && b !== dead && b.grp === gd && b.sex === 0 && b.grow >= 1 && packMale(sim, b)) { const s = b.health * b.strike; if (s > bs) { bs = s; best = b; } }
+  if (best === null) return;
+  gd.male = best; gd.since = sim.tick; best.ground = gd; best.grp = null; best.landless = false; best.homeX = gd.x; best.homeY = gd.y; tell(sim, best, EV.GROUND);
+}
 export function die(sim, a, cause) {
   if (!a.alive) return null;
   // (round thirteen: a turtle or a hatchling on the sand struck down by a land hunter dies by the sea's rules (its own kind's numbers), its
@@ -2812,7 +2920,8 @@ export function die(sim, a, cause) {
   if ((a.state === STALK || a.state === CHASE) && a.target !== null && a.target.tdUntil > sim.tick && (cause === FOUGHT || cause === BLED)) sim.tally[a.k].tdLost++;
   if (a.momRef !== null) { a.momRef.dependents--; a.momRef = null; }
   if (a.nest !== null) { a.nest.mom = null; a.nest = null; }
-  if (a.ground !== null) { a.ground.male = null; a.ground = null; }   // (his ground is open: the next male to come to it takes it, and his females with it)
+  if (a.ground !== null) { const gd = a.ground; gd.male = null; a.ground = null;   // (his ground is open: the next male to come to it takes it, and his females with it)
+    if (sim.T.maleJoin > 0 && a.k === RAPTOR_K) heirOf(sim, gd, a); }
   if (a.partner !== null) { a.partner.partner = null; a.partner = null; }
   if (cause === REMOVED) return null;
   // (round seven: a plant eater killed by a hunter, for its herd to notice: "The herd moves off after a kill", "Herds bunch up or spread out")

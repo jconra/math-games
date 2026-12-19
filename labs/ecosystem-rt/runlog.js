@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=21';
-import { TRAITS, NT } from './traits.js?v=21';
-import { TPY, TPD } from './world.js?v=21';
-import { LINK } from './herds.js?v=21';
+import { SPECIES } from './species.js?v=22';
+import { TRAITS, NT } from './traits.js?v=22';
+import { TPY, TPD } from './world.js?v=22';
+import { LINK } from './herds.js?v=22';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -89,7 +89,9 @@ export function makeTally() {
     lieUps: 0, slipAway: 0, leftFamily: 0, spreadOff: 0,
     leftBody: 0, waryOff: 0,   // (round nineteen)
     // (round twenty: lone raptors that set off to find their own, and that were taken into a pack; alarms given; starving tries at a herd's edge)
-    joinGo: 0, joined: 0, alarms: 0, edgeTries: 0 };
+    joinGo: 0, joined: 0, alarms: 0, edgeTries: 0,
+    // (round twenty-one: lone males taken into a pack; starving raptors that set off for the last herd they saw with young)
+    joinedM: 0, herdGo: 0 };
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -237,6 +239,8 @@ export function logColumns(kinds) {
   C.push(['a_day_joined', 'ROUND TWENTY, a day: lone raptors taken into a pack living in a ground ("Raptors seek their own").']);
   C.push(['a_day_alarms', 'ROUND TWENTY, a day: alarms given by one of this kind that noticed a hunter ("Duck-bills raise the alarm").']);
   C.push(['a_day_edge_tries', 'ROUND TWENTY, a day: hunts a starving raptor began on a young or weak big plant eater ("Starving raptors try the young at a herd\'s edge").']);
+  C.push(['a_day_males_joined', 'ROUND TWENTY-ONE, a day: lone grown males taken into a pack living in a ground ("A pack takes in a lone male too").']);
+  C.push(['a_day_herd_walks', 'ROUND TWENTY-ONE, a day: times a starving raptor set off for the last herd it saw with a young or weak one ("Starving raptors go to the last herd with young").']);
   return C;
 }
 
@@ -292,6 +296,7 @@ export function logYear(sim) {
     { const per = TPY / TPD; row.push(r3(Y.lieUps / per), r3(Y.slipAway / per), r3(Y.leftFamily / per), r3(Y.spreadOff / per)); }
     { const per = TPY / TPD; row.push(r3(Y.leftBody / per), r3(Y.waryOff / per)); }
     { const per = TPY / TPD; row.push(r3(Y.joinGo / per), r3(Y.joined / per), r3(Y.alarms / per), r3(Y.edgeTries / per)); }
+    { const per = TPY / TPD; row.push(r3(Y.joinedM / per), r3(Y.herdGo / per)); }
     L.rows.push(row);
     sim.tally[k] = makeTally();
   }

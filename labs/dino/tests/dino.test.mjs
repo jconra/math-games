@@ -10,8 +10,8 @@ import { pickTiers, pxOf, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from '.
 import { chunkArrays, waterArrays, treesNear, grassSpots, forestCount, looks, CHUNK } from '../land.js';
 import { MODELS, modelFor, drawScale, allModelNames, FLYERS, SWIMMERS, RIGS_AS_THEY_WERE } from '../models.js';
 import { SIZES } from '../../dino-models/sizes.js?v=1';
-import { DOING } from '../../ecosystem-rt/animals.js?v=21';
-import { SPECIES } from '../../ecosystem-rt/species.js?v=21';
+import { DOING } from '../../ecosystem-rt/animals.js?v=22';
+import { SPECIES } from '../../ecosystem-rt/species.js?v=22';
 import { loadLand } from '../../ecosystem-rt/island.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
