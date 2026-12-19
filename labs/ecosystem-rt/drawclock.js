@@ -18,12 +18,16 @@
 //   - Where an animal is (makeTracks): the frames' stretches are kept a few frames back, so the drawn time can be in an
 //     older frame's stretch than the newest; between two stretches that do not meet (a frame brought several ticks, or the
 //     next stretch begins somewhere else) it goes in a straight line from the one's end to the other's start.
+//   - A stretch that does not start where the one before had the animal then (another body shoved it as its step began, or
+//     shoved it in the middle of a stretch: up to most of a metre, measured) is MENDED: the difference is taken up over
+//     the next MEND ticks, eased, so it slides there instead of jumping.
 //
 //   const C = makeDrawClock()      C.frame(m, wallMs) for each frame message (m: { tick, tps, paused, rate })
 //                                   -> 'start' | 'jump' | 'tick' | 'same' (after 'start' or 'jump', call T.forget())
 //   C.now(wallMs)  the drawing time in ticks, each drawn frame    C.lag()  how far behind the newest tick it means to be
 //   C.reset()     a new run       C.state()  for the rigs
-//   const T = makeTracks({ stride, tick })   T.take(buf, n, tick) for each frame message's animals
+//   const T = makeTracks({ stride, tick })   T.take(buf, n, tick, tNow) for each frame message's animals (tNow: the drawing
+//                                   time then, so a stretch that starts off where the last one had it is mended smoothly)
 //   T.at(b, o, t) -> [x, y] (the same array each call: read it at once); T.v its speed then (m/s), T.h its heading
 //   T.forget()   keep only the newest frame
 export const CLOCK = {
@@ -84,17 +88,20 @@ export function makeDrawClock(K = CLOCK) {
 }
 
 // where each animal is at a drawing time, from the newest frame's stretches and a few before it
+export const MEND = 2;   // (ticks over which a stretch that starts off the last one is mended)
 export function makeTracks({ stride = 27, tick: TICK = 0.5, keep = 4 } = {}) {
   const snaps = [];   // newest first: { b, n, tick, ix (id -> offset, made when first needed) }
+  const fixes = new Map();   // (id -> { x, y, t0, t1 }: the part of a jump still being mended, all of it at t0, none by t1)
   const out = [0, 0];
   const T = { v: 0, h: 0, out };
   const indexOf = (s) => { if (!s.ix) { s.ix = new Map(); for (let i = 0, o = 0; i < s.n; i++, o += stride) s.ix.set(s.b[o + 17], o); } return s.ix; };
-  T.take = (b, n, tick) => {
-    if (snaps.length && tick < snaps[0].tick) snaps.length = 0;   // (a new run)
+  T.take = (b, n, tick, tNow = null) => {
+    if (snaps.length && tick < snaps[0].tick) { snaps.length = 0; fixes.clear(); }   // (a new run)
+    if (tNow !== null && snaps.length) mend(b, n, tNow);
     if (snaps.length && tick === snaps[0].tick) { snaps[0] = { b, n, tick, ix: null }; return; }
     snaps.unshift({ b, n, tick, ix: null }); if (snaps.length > keep) snaps.length = keep;
   };
-  T.forget = () => { if (snaps.length > 1) snaps.length = 1; };
+  T.forget = () => { if (snaps.length > 1) snaps.length = 1; fixes.clear(); };
   // (one stretch at time t, held at its ends)
   const on = (b, o, t) => {
     let f = t - b[o + 22]; const e = b[o + 23] - b[o + 22]; if (f < 0) f = 0; if (f > e) f = e; f *= TICK;
@@ -102,7 +109,29 @@ export function makeTracks({ stride = 27, tick: TICK = 0.5, keep = 4 } = {}) {
     if (t > b[o + 23] || t < b[o + 22]) T.v = 0;
     return out;
   };
+  // (each animal of a new frame whose stretch differs from the newest it had: where it is drawn when the new stretch takes
+  // over against where the new one has it then; a gap between two stretches is already drawn as a straight line)
+  function mend(b, n, tNow) {
+    const s = snaps[0], ob = s.b;
+    for (const [id, f] of fixes) if (f.t1 <= tNow) fixes.delete(id);
+    for (let i = 0, o = 0; i < n; i++, o += stride) {
+      const id = b[o + 17]; let po = o;
+      if (o >= s.n * stride || ob[po + 17] !== id) { po = indexOf(s).get(id); if (po === undefined) continue; }
+      const last = b[o + 22];
+      if (ob[po] === b[o] && ob[po + 1] === b[o + 1] && ob[po + 22] === last && ob[po + 2] === b[o + 2] && ob[po + 3] === b[o + 3]) continue;
+      if (ob[po + 23] < last) continue;
+      const tr = last > tNow ? last : tNow;
+      const p = T.at(ob, po, tr), px = p[0], py = p[1], q = on(b, o, tr), dx = q[0] - px, dy = q[1] - py;
+      if (dx * dx + dy * dy < 1e-4) { fixes.delete(id); continue; }
+      fixes.set(id, { x: dx, y: dy, t0: tr, t1: tr + MEND });
+    }
+  }
   T.at = (b, o, t) => {
+    const p = place(b, o, t);
+    if (fixes.size) { const f = fixes.get(b[o + 17]); if (f && t >= f.t0 && t < f.t1) { const u = (t - f.t0) / (f.t1 - f.t0), k = 1 - u * u * (3 - 2 * u); p[0] -= f.x * k; p[1] -= f.y * k; } }
+    return p;
+  };
+  const place = (b, o, t) => {
     if (t >= b[o + 22] || snaps.length < 2 || b !== snaps[0].b) return on(b, o, t);
     const id = b[o + 17];
     let nb = b, no = o;   // (the newer stretch, the one after the older found)
@@ -121,5 +150,6 @@ export function makeTracks({ stride = 27, tick: TICK = 0.5, keep = 4 } = {}) {
     return on(nb, no, t);
   };
   T.count = () => snaps.length;
+  T.mending = () => fixes.size;
   return T;
 }

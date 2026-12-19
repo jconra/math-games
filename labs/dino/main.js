@@ -126,7 +126,7 @@ function onMsg(m) {
     if (m.calls && m.calls.length) sound.heard(m.calls, { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: spotOf });
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.seaDead = m.seaDead || null; st.beach = m.beach || null; st.tps = m.tps; st.at = performance.now();
     // (DINO SOUND 2: the drawing clock hears of each frame, and the animals' stretches are kept a few frames back)
-    const cr = clock.frame(m, st.at); tracks.take(m.buf, m.n, m.tick); if (cr === 'start' || cr === 'jump') tracks.forget();
+    const tNow = simNow(), cr = clock.frame(m, st.at); tracks.take(m.buf, m.n, m.tick, tNow); if (cr === 'start' || cr === 'jump') tracks.forget();
     if (was) syncClock();
     if (fillTo && st.n) { const need = fillTo - st.n; fillTo = 0; if (need > 0) fill(need); }
     if (m.card) { card = m.card; if (menus.isOpen('animal')) showCard(cardEl, card, cardUi()); }

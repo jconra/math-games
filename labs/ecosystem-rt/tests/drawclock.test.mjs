@@ -5,7 +5,7 @@
 // own speed, a frame sent again must change nothing, and a late frame must be eased, never a freeze and a leap.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDrawClock, makeTracks } from '../drawclock.js';
+import { makeDrawClock, makeTracks, MEND } from '../drawclock.js';
 
 const STRIDE = 27, TICK = 0.5, SPEED = 1.2;   // (m/s: both walkers walk along x at this speed)
 // (the frame after tick S-1 was worked: walker 1 stepped every tick, walker 2 every `every` ticks; both started at x 0)
@@ -144,4 +144,19 @@ test('between two stretches that do not meet, it goes straight from one end to t
   const C = makeDrawClock(); C.frame({ tick: 500, tps: 2 }, 0); C.now(100);
   assert.equal(C.frame({ tick: 3, tps: 2 }, 200), 'start');
   assert.ok(C.now(216) < 3);
+});
+
+test('a stretch that starts off where the last one had it (another body shoved it) is mended: a slide, never a jump', () => {
+  const mk = (x0, last, next, vx, id = 4) => { const b = new Float32Array(STRIDE); b[0] = x0; b[2] = vx; b[17] = id; b[22] = last; b[23] = next; return b; };
+  for (const [name, b1, b2] of [['a new stretch shoved as it began', mk(0, 10, 11, 1.2), mk(1.2, 11, 12, 1.2)], ['shoved in the middle of its stretch', mk(0, 10, 14, 1.2), mk(0.7, 10, 14, 1.2)]]) {
+    const T = makeTracks({ stride: STRIDE, tick: TICK });
+    T.take(b1, 1, 11, 9.8); let x = T.at(b1, 0, 10.4)[0];
+    T.take(b2, 1, 12, 10.4);
+    let most = 0;
+    for (let t = 10.45; t < 16; t += 0.05) { const nx = T.at(b2, 0, t)[0]; most = Math.max(most, Math.abs(nx - x)); x = nx; }
+    // (walking: 0.03 m a step of 0.05 ticks; the mending adds at most 1.5 x 0.6 m over MEND ticks)
+    assert.ok(most < 0.03 + 1.5 * 0.7 / MEND * 0.05 + 1e-6, name + ': a drawn step of ' + most.toFixed(3) + ' m');
+    assert.ok(Math.abs(x - (b2[0] + 1.2 * (b2[23] - b2[22]) * TICK)) < 1e-6, name + ': it ends where the engine has it');
+    assert.equal(T.mending(), 1);
+  }
 });
