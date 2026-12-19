@@ -45,11 +45,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=22');
+  const { makeEngine } = await import('./engine.js?v=23');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=22', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=23', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -85,7 +85,7 @@ function onMsg(m) {
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.rate = m.rate; st.light = m.light; st.wet = m.wet; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.nests = m.nests; st.tps = m.tps; st.at = performance.now();
     // (DINO SOUND 2: the drawing clock hears of each frame; the animals' stretches are kept a few frames back)
     { const tNow = view.simNow(), cr = view.clock.frame(m, st.at); view.tracks.take(m.buf, m.n, m.tick, tNow); if (cr === 'start' || cr === 'jump') view.tracks.forget(); }
-    st.grounds = m.grounds; if (m.calls && m.calls.length && mapView.calls) { const now = performance.now(); for (let o = 0; o < m.calls.length; o += 5) rings.push([m.calls[o], m.calls[o + 1], m.calls[o + 2], m.calls[o + 3], m.calls[o + 4], now]); if (rings.length > 160) rings.splice(0, rings.length - 160); }
+    st.grounds = m.grounds; if (m.calls && m.calls.length && mapView.calls) { const now = performance.now(); for (let o = 0; o < m.calls.length; o += 6) rings.push([m.calls[o], m.calls[o + 1], m.calls[o + 2], m.calls[o + 3], m.calls[o + 4], now]); if (rings.length > 160) rings.splice(0, rings.length - 160); }
     if (m.news) for (const e of m.news) tell(e);
     if (m.card) { card = m.card; showCard(); }
     track();

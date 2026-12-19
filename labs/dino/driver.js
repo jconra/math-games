@@ -232,7 +232,9 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
     // (fishing in the air: round its circle; otherwise the circle eases back to where the engine has it)
     const ring = fishing && d.air && d.phase !== 'takeoff' ? RING : 0, ease = Math.min(1, dt * 1.5);
     if (ring) d.ang += RING_V / RING * dt;
-    d.ox += (ring * Math.cos(d.ang) - d.ox) * ease; d.oz += (ring * Math.sin(d.ang) - d.oz) * ease; d.hd = ring ? d.ang + Math.PI / 2 : null;
+    // (DINO SOUND 2: never faster than it flies round the circle, so at 10x it does not leap onto or off its circle in a frame)
+    const gx = ring * Math.cos(d.ang) - d.ox, gz = ring * Math.sin(d.ang) - d.oz, gap = Math.hypot(gx, gz), most = RING_V * 1.5 * dt, k = gap > 1e-9 ? Math.min(ease, most / gap) : 0;
+    d.ox += gx * k; d.oz += gz * k; d.hd = ring ? d.ang + Math.PI / 2 : null;
     if (d.air) {
       if (d.phase === 'takeoff') { d.alt += CLIMB * 0.5 * dt; if (d.cur.ran >= d.cur.end) { d.phase = 'climb'; start(d, 'Fly', nb, { loops: 99 }); } }
       else if (d.phase === 'climb') { d.alt = d.alt < height ? Math.min(height, d.alt + CLIMB * dt) : Math.max(height, d.alt - SINK * dt); if (d.alt === height) { d.phase = 'cruise'; pickAir(d, nb); } }

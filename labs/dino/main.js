@@ -35,12 +35,12 @@ import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeGround, groundAt, seabedAt } from './terrain.js?v=3';
 import { makePlants } from './plants.js?v=40';
 import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=14';
-import { makeCrowd, STILL } from './driver.js?v=4';
+import { makeCrowd, STILL } from './driver.js?v=5';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
 import { makeSeaLook } from './sea.js?v=2';
 import { showCard, groupWord } from './card.js?v=14';
-import { makeDinoSound, LIMITS as SOUND_LIMITS } from './sound.js?v=1';
+import { makeDinoSound, LIMITS as SOUND_LIMITS } from './sound.js?v=2';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=23';
 
 const Q = new URLSearchParams(location.search);
@@ -92,10 +92,10 @@ for (const [k, v] of Q) if (k.startsWith('kind.') && SPECIES.some((sp) => sp.id 
 let S = settingsWith(over);
 let post, engineHere = null;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=22');
+  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=23');
   const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=22', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=23', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
 }
@@ -109,6 +109,8 @@ function onMsg(m) {
     // (round eleven: each kind's grown length the engine's own, from the real sizes: animals.js kindLen)
     // (round sixteen: each species' own, with "Each species lives by its own weight and speed": animals.js formLen, its species' real length)
     for (const sp of SPECIES) adultLen[sp.id] = (sp.forms || [0]).map((_, f) => formLen(sp, f, formAdult(sp, f, T), T));
+    // (DINO SOUND 2: each species' grown weight, so the sound pitches a call by its caller's weight against its group's middle)
+    sound.setSizes(Object.fromEntries(SPECIES.map((sp) => [sp.id, (sp.forms || [0]).map((_, f) => formAdult(sp, f, T))])));
     H = { n: 0, every: TPD / 2, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0 };
     refreshAll();
   } else if (m.type === 'hist') {
@@ -148,7 +150,7 @@ function fill(need) {
 }
 function newRun() { post({ type: 'start', settings: S }); post({ type: 'speed', v: st.speed }); post({ type: 'pause', on: st.paused }); watchId = 0; following = false; card = null; syncClock(); }
 
-// ---- the sound (sound.js): the duck-bills' warning call, from where it is called, louder the nearer the camera ----
+// ---- the sound (sound.js): every land animal's call and warning, from where it is called, louder the nearer the camera ----
 const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
 // (a film's sound is on the film's drawn time, so a call is heard as it is seen)
 const soundNow = () => (filmT != null ? (filmT - FILM_LAG) * TICK : performance.now() / 1000);
@@ -177,7 +179,7 @@ const MENU = [
   { id: 'numbers', label: 'Numbers', title: 'How many of each kind over time, the plants, what they died of, and the island now', w: 460 },
   { id: 'view', label: 'View', title: 'Quality, plants, grass, shadows, the markers far off, and the counts of what is drawn' },
   { id: 'run', label: 'Run', title: 'The seed, a new run, how rich the plants are (how many animals the island feeds), and a hunt to watch' },
-  { id: 'sound', label: 'Sound', title: 'The sound on or off, and how loud: the duck-bills\' warning call, heard from where it is called' },
+  { id: 'sound', label: 'Sound', title: 'The sound on or off, and how loud: the animals\' calls and warnings, heard from where they are called' },
 ];
 try { if (!sessionStorage.getItem('dinolab.windows.v1') && !phone && innerWidth >= 720) sessionStorage.setItem('dinolab.windows.v1', JSON.stringify({ open: ['clock'] })); } catch (_) { /* not kept */ }
 const menus = makeMenus({ items: MENU, title: 'Dino Lab', store: 'dinolab.windows.v1', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.querySelector('.el-top').getBoundingClientRect().bottom });
@@ -309,14 +311,14 @@ builders.run = (body) => {
 // THE SOUND WINDOW
 builders.sound = (body) => {
   const sp = SOUND_LIMITS.speeds.map((v) => v + '×').join(' and ');
-  const g = group('Sound', true, 'What the island sounds like. Only the duck-bills\' warning call for now: when a duck-bill notices a hunter it calls, and you hear it from where it stands, louder the nearer the camera is, from the left or the right as it is on the screen, and not at all beyond where its call carries.');
+  const g = group('Sound', true, 'What the island sounds like: every land animal\'s call (a male calling on his ground or for females, a female calling for a male) and its warning when it notices a hunter, one sound for each group of animals. You hear each from where it is called, louder the nearer the camera is, from the left or the right as it is on the screen, and not at all beyond where its call carries. A young one, or a small kind of its group, calls higher; the biggest a little lower. The sea animals are quiet for now.');
   const onB = chip('', '', () => { sound.setOn(!sound.on); sync(); });
   const [volRow, volSync] = control(['volume', 'Volume', 0, 1, 0.05, 'How loud the island\'s sounds are (kept in this browser).', (v) => Math.round(v * 100) + '%'], { get: () => sound.volume, set: (k, v) => sound.setVolume(v), changed: () => {} });
   const note = el('div', 'cw-note');
   g.append(row(onB), volRow, note); body.append(g);
   const sync = () => {
     onB.textContent = sound.on ? 'Sound on' : 'Sound off'; onB.classList.toggle('on', sound.on);
-    onB.title = 'On: the island\'s sounds play (a browser plays none until the page has been touched once). Calls play only at ' + sp + ': faster, the animals call several times a second and jump about, so the lab keeps quiet. Of one herd calling at once only the nearest ' + SOUND_LIMITS.herdMost + ' are heard, one after the other, and never more than ' + SOUND_LIMITS.most + ' calls at a time. Kept in this browser.';
+    onB.title = 'On: the island\'s sounds play (a browser plays none until the page has been touched once). Calls play only at ' + sp + ': faster, the animals call several times a second and jump about, so the lab keeps quiet. The nearest and the kinds heard least go first; of one herd calling at once only the nearest ' + SOUND_LIMITS.herdMost + ' are heard, the second answering the first; the same kind never twice in a breath, and never more than ' + SOUND_LIMITS.most + ' calls at a time. Kept in this browser.';
     const s = sound.state();
     note.textContent = (s.woken ? '' : 'Touch or click the page once to let it play sound. ') + 'Calls heard so far: ' + s.played + '. Heard only at ' + sp + '.';
     volSync();
