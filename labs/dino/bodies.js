@@ -13,13 +13,16 @@ import { MeshoptDecoder } from './meshopt_decoder.module.js';
 // tyrants' eating, the duck-bills' heads ahead of their feet, the Gallimimus's drinking, the deaths kept out of the ground;
 // 2026-12-14: the other two-legged animals reach the ground with the neck and a crouch instead of folding over at the hips;
 // 2026-12-15: stiff arms that bend only at the shoulder, elbow and wrist on the Gallimimus, its baby and the Dilophosaurus,
-// then on the Corythosaurus and the Coelophysis).
-export const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 2, Gallimimus: 7, GallimimusBaby: 6, 'Tyrannosaurus-Smart': 4, Giganotosaurus: 4, TrexBaby: 4,
-  Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 4, Repenomamus: 2,
-  Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 3, OviraptorBaby: 3,
+// then on the Corythosaurus and the Coelophysis;
+// 2026-12-19: the upper legs' skin no longer carried by the tail, neck and head on the four-legged animals).
+export const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 3, Gallimimus: 8, GallimimusBaby: 6, 'Tyrannosaurus-Smart': 5, Giganotosaurus: 4, TrexBaby: 4,
+  Parasaurolophus: 3, ParasaurolophusBaby: 3, Edmontosaurus: 3, VelociraptorBaby: 4, Repenomamus: 2,
+  Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 3, OviraptorBaby: 4,
   Pachycephalosaurus: 4, PachycephalosaurusBaby: 3, Deinonychus: 4, SpinosaurusBaby: 4, Coelophysis: 4,
-  Compsognathus: 4, Spinosaurus: 4, Carnotaurus: 3, Ceratosaurus: 3, Albertosaurus: 3, Troodon: 3,
-  Velociraptor: 6, Dilophosaurus: 4, 'Tyrannosaurus-HD3.5': 3, Corythosaurus: 2 };
+  Compsognathus: 4, Spinosaurus: 4, Carnotaurus: 4, Ceratosaurus: 3, Albertosaurus: 4, Troodon: 3,
+  Velociraptor: 6, Dilophosaurus: 4, 'Tyrannosaurus-HD3.5': 3, Corythosaurus: 2,
+  Triceratops: 2, Brachiosaurus: 2, Stegosaurus: 2, Mammal: 2, Diplodocus: 2, Ouranosaurus: 2, TriceratopsBaby: 2,
+  LongNeckBaby: 2, StegosaurusBaby: 2, AnkylosaurusBaby: 2 };
 export const modelVersion = (name) => (MODEL_VERSION[name] ? '?v=' + MODEL_VERSION[name] : '');
 export async function loadModels(names, base, { lambert = false, onEach = () => {} } = {}) {
   // (round eleven: the Models Lab's small copies are meshopt-packed; three r0.158's own decoder, copied beside the page)

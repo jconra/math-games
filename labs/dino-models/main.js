@@ -29,7 +29,7 @@ const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, in
 const TILES = Q.get('tiles') === '1';   // (the rig that makes the gallery's pictures: no windows, no gallery)
 const canvas = document.getElementById('c'), statusEl = document.getElementById('status'), galleryEl = document.getElementById('gallery');
 const say = (t) => { statusEl.textContent = t; };
-const INFO = await (await fetch(new URL('models.json?v=8', import.meta.url))).json();
+const INFO = await (await fetch(new URL('models.json?v=9', import.meta.url))).json();
 const FILES = new Map(allModels().map((m) => [m.file, m]));
 const KIND = new Map(KINDS.map((k) => [k.id, k]));
 const groupName = (g) => (GROUPS.find((x) => x[0] === g) || [g, g])[1];
@@ -144,12 +144,15 @@ function placeLabels() {
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 // (a model re-made since it was first served carries a version on its address, so a returning visitor gets the new file)
-const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 2, Gallimimus: 7, GallimimusBaby: 6, 'Tyrannosaurus-Smart': 4, Giganotosaurus: 4, TrexBaby: 4,
-  Parasaurolophus: 2, ParasaurolophusBaby: 2, Edmontosaurus: 2, VelociraptorBaby: 4, Repenomamus: 2,
-  Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 3, Oviraptor: 3, OviraptorBaby: 3,
+const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 3, Gallimimus: 8, GallimimusBaby: 6, 'Tyrannosaurus-Smart': 5, Giganotosaurus: 4, TrexBaby: 4,
+  Parasaurolophus: 3, ParasaurolophusBaby: 3, Edmontosaurus: 3, VelociraptorBaby: 4, Repenomamus: 3,
+  Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 4, Oviraptor: 3, OviraptorBaby: 4,
   Pachycephalosaurus: 4, PachycephalosaurusBaby: 3, Deinonychus: 4, SpinosaurusBaby: 4, Coelophysis: 4,
-  Compsognathus: 4, Spinosaurus: 4, Carnotaurus: 3, Ceratosaurus: 3, Albertosaurus: 3, Troodon: 3,
-  Velociraptor: 6, Dilophosaurus: 4, 'Tyrannosaurus-HD3.5': 3, Corythosaurus: 2 };
+  Compsognathus: 4, Spinosaurus: 4, Carnotaurus: 4, Ceratosaurus: 3, Albertosaurus: 4, Troodon: 3,
+  Velociraptor: 6, Dilophosaurus: 4, 'Tyrannosaurus-HD3.5': 3, Corythosaurus: 2,
+  Triceratops: 2, Brachiosaurus: 2, Stegosaurus: 2, Mammal: 2, Amargasaurus: 2, Diplodocus: 2, Kentrosaurus: 2,
+  Ouranosaurus: 2, Protoceratops: 2, Styracosaurus: 2, 'Triceratops-HD3.5': 2, Quetzalcoatlus: 2, TriceratopsBaby: 2,
+  LongNeckBaby: 2, StegosaurusBaby: 2, AnkylosaurusBaby: 2 };
 const urlOf = (file) => new URL(INFO[file].where + file + '.glb' + (MODEL_VERSION[file] ? '?v=' + MODEL_VERSION[file] : ''), import.meta.url).href;
 function load(file, url) {
   const key = url || file;
