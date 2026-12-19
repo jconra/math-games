@@ -40,6 +40,7 @@ import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.j
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
 import { makeSeaLook } from './sea.js?v=2';
 import { showCard, groupWord } from './card.js?v=13';
+import { makeDinoSound, LIMITS as SOUND_LIMITS } from './sound.js?v=1';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -119,7 +120,9 @@ function onMsg(m) {
   } else if (m.type === 'groups') { st.big = m.big; st.groups = m.groups; if (menus.isOpen('highlight')) showHighlight(); if (!placed) firstLook();
   } else if (m.type === 'bench') { if (benchDone) benchDone(m);
   } else if (m.type === 'frame') {
-    const was = st.paused !== m.paused || st.speed !== m.speed;
+    const was = st.paused !== m.paused || st.speed !== m.speed, tick0 = st.tick;
+    // (DINO SOUND 1: the calls made since the last frame, for the lab's sound: sound.js decides which are heard)
+    if (m.calls && m.calls.length) sound.heard(m.calls, { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: spotOf });
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.seaDead = m.seaDead || null; st.beach = m.beach || null; st.tps = m.tps; st.at = performance.now();
     if (was) syncClock();
     if (fillTo && st.n) { const need = fillTo - st.n; fillTo = 0; if (need > 0) fill(need); }
@@ -137,6 +140,12 @@ function fill(need) {
   for (const [k, sp] of on) { const n = Math.round(need * sp.start / tot); if (n > 0) post({ type: 'add', k, n }); }
 }
 function newRun() { post({ type: 'start', settings: S }); post({ type: 'speed', v: st.speed }); post({ type: 'pause', on: st.paused }); watchId = 0; following = false; card = null; syncClock(); }
+
+// ---- the sound (sound.js): the duck-bills' warning call, from where it is called, louder the nearer the camera ----
+const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
+const soundNow = () => (filmT != null ? filmT * TICK : performance.now() / 1000);
+const spotOf = (x, y) => { const X = x - L.world / 2, Z = y - L.world / 2; return { x: X, y: ground(X, Z) + 2, z: Z }; };
+const earRight = new THREE.Vector3();
 
 // ---- the strip along the top: pause, the speeds, the whole island ----
 const SPEEDS = [[1, '1×', 'Real time: a walk, a chase, a bite and a drink take their real seconds; a day lasts its full length (30 minutes).'], [10, '10×', 'Ten times real: a day in 3 minutes.'], [60, '60×', 'Sixty times real: a day in 30 seconds.'],
@@ -160,6 +169,7 @@ const MENU = [
   { id: 'numbers', label: 'Numbers', title: 'How many of each kind over time, the plants, what they died of, and the island now', w: 460 },
   { id: 'view', label: 'View', title: 'Quality, plants, grass, shadows, the markers far off, and the counts of what is drawn' },
   { id: 'run', label: 'Run', title: 'The seed, a new run, how rich the plants are (how many animals the island feeds), and a hunt to watch' },
+  { id: 'sound', label: 'Sound', title: 'The sound on or off, and how loud: the duck-bills\' warning call, heard from where it is called' },
 ];
 try { if (!sessionStorage.getItem('dinolab.windows.v1') && !phone && innerWidth >= 720) sessionStorage.setItem('dinolab.windows.v1', JSON.stringify({ open: ['clock'] })); } catch (_) { /* not kept */ }
 const menus = makeMenus({ items: MENU, title: 'Dino Lab', store: 'dinolab.windows.v1', onOpen: (id, on) => { if (on) refresh(id); }, top: () => document.querySelector('.el-top').getBoundingClientRect().bottom });
@@ -287,6 +297,23 @@ builders.run = (body) => {
   sec.append(el('div', 'cw-note', 'The simulation is the Real-time Ecosystem Lab\'s, unchanged: its other settings (the species, the costs, the land) are in that lab.'));
   body.append(sec);
   refreshers.run = () => { seedV.value = S.seed; scSync(); };
+};
+// THE SOUND WINDOW
+builders.sound = (body) => {
+  const sp = SOUND_LIMITS.speeds.map((v) => v + '×').join(' and ');
+  const g = group('Sound', true, 'What the island sounds like. Only the duck-bills\' warning call for now: when a duck-bill notices a hunter it calls, and you hear it from where it stands, louder the nearer the camera is, from the left or the right as it is on the screen, and not at all beyond where its call carries.');
+  const onB = chip('', '', () => { sound.setOn(!sound.on); sync(); });
+  const [volRow, volSync] = control(['volume', 'Volume', 0, 1, 0.05, 'How loud the island\'s sounds are (kept in this browser).', (v) => Math.round(v * 100) + '%'], { get: () => sound.volume, set: (k, v) => sound.setVolume(v), changed: () => {} });
+  const note = el('div', 'cw-note');
+  g.append(row(onB), volRow, note); body.append(g);
+  const sync = () => {
+    onB.textContent = sound.on ? 'Sound on' : 'Sound off'; onB.classList.toggle('on', sound.on);
+    onB.title = 'On: the island\'s sounds play (a browser plays none until the page has been touched once). Calls play only at ' + sp + ': faster, the animals call several times a second and jump about, so the lab keeps quiet. Of one herd calling at once only the nearest ' + SOUND_LIMITS.herdMost + ' are heard, one after the other, and never more than ' + SOUND_LIMITS.most + ' calls at a time. Kept in this browser.';
+    const s = sound.state();
+    note.textContent = (s.woken ? '' : 'Touch or click the page once to let it play sound. ') + 'Calls heard so far: ' + s.played + '. Heard only at ' + sp + '.';
+    volSync();
+  };
+  refreshers.sound = sync;
 };
 function watchHunt() {
   const b = st.buf; if (!b) return; let best = 0, bs = -1;
@@ -451,6 +478,8 @@ function frame(now = performance.now(), fixedDt = null) {
   // (following: the camera moves with the animal)
   if (following && watchId) { const p = posOf(watchId); if (p && followAt) { const dx = p[0] - followAt[0], dy = p[1] - followAt[1], dz = p[2] - followAt[2]; if (C.mode === 'orbit') { cam.pos.x += dx; cam.pos.y += dy; cam.pos.z += dz; C.aim([p[0], p[1] + 1, p[2]], false); } else { cam.pos.x += dx; cam.pos.y += dy; cam.pos.z += dz; } followAt = p; } else if (!p) followAt = null; }
   placeCamera();
+  // (the sound's ears: the camera, and which way is right on the screen)
+  earRight.setFromMatrixColumn(camera.matrixWorld, 0); sound.update(camera.position, earRight, soundNow()); if (sound.filming) sound.filmFrame(soundNow());
   const eye = camera.position, alt = Math.max(1, eye.y - ground(eye.x, eye.z));
   camera.near = Math.max(0.1, Math.min(40, alt * 0.02)); camera.far = 40000; camera.updateProjectionMatrix();
   scene.fog.near = 900 + alt * 1.6; scene.fog.far = 5500 + alt * 3.5;
@@ -586,6 +615,7 @@ function showStatus() {
   statusEl.textContent = 'Year ' + y + ' day ' + d + ', ' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') + ' · ' + st.n + ' animals · ' + Math.round(fps) + ' fps';
   if (menus.isOpen('clock') && refreshers.clock) refreshers.clock();
   if (menus.isOpen('numbers')) showNumbers();
+  if (menus.isOpen('sound') && refreshers.sound) refreshers.sound();
   // (the counts on the Highlight window's kind buttons, every 2 seconds)
   if (menus.isOpen('highlight') && ++hlTick % 4 === 0 && refreshers.highlight) refreshers.highlight();
   if (countsEl && menus.isOpen('view')) {
@@ -602,7 +632,7 @@ newRun();
 let benchDone = null, lastPose = null, lastTiers = null;
 window.DINO = {
   st, camera, cam, C, crowd, bodies, tierOf, get stats() { return { ...stats, fps, ms, landTris, plants: pStats && { ...pStats }, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, webgl2: renderer.capabilities.isWebGL2, tier, models: !!models, flats: !!flats }; },
-  L, get engine() { return engineHere; }, post, watch, setPaused, setTier, HL, VIEW, menus, simNow, posOf, get following() { return following; }, set following(v) { following = v; }, startFollow, wholeIsland,
+  L, get engine() { return engineHere; }, post, sound, watch, setPaused, setTier, HL, VIEW, menus, simNow, posOf, get following() { return following; }, set following(v) { following = v; }, startFollow, wholeIsland,
   pose: () => lastPose, models: () => models, Body,
   ready: () => !!(models && flats && plants && st.buf),
   // (films: stop the wall clock and step the run and the drawing together, dt seconds a frame)
