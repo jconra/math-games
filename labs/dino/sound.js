@@ -26,8 +26,10 @@
 //   - never a din: the nearest and rarest first (a kind heard less in the last LIMITS.memory seconds goes before one heard
 //     often, as loud); of one herd of a kind (within LIMITS.herdR metres) within LIMITS.herdWin seconds only the nearest
 //     LIMITS.herdMost play; the same kind never twice in a breath (LIMITS.breath s: a herd's second call answers the first
-//     after it, a call of a kind just heard elsewhere waits for it or, past LIMITS.wait, is let go); at most LIMITS.most at
-//     once; one too quiet to hear (under HEAR.least) takes no place.
+//     after it, a call of a kind just heard elsewhere waits for it or, past LIMITS.wait, is let go); one kind at most
+//     LIMITS.kindPerMin times in a minute (measured, SM/DINO_SOUND_2.md: by a duck-bill herd that sees hunters about, its
+//     warnings alone came 20 to 30 a real minute at 10x, three at once all the time); at most LIMITS.most at once; one too
+//     quiet to hear (under HEAR.least) takes no place.
 //   - at which speeds: calls play at 1x and 10x only (LIMITS.speeds). A frame that covers more than LIMITS.jump seconds of
 //     the run (a skip) plays none.
 //   - loading: the engine and the recordings are fetched at the first touch, not before and not holding anything up; a
@@ -59,7 +61,7 @@ export const PATCHES = [...new Set(CALL_SOUNDS.map((c) => c.patch))];
 // how a call is heard: full within `near` m; as near / distance beyond; faded to nothing over the last `edge` share of
 // how far it carries; under `least` it is not played. `air`: the open air's echo a call keeps, louder in share far off.
 export const HEAR = { near: 25, edge: 0.4, least: 0.01, air: 0.6 };
-export const LIMITS = { most: 3, herdR: 300, herdWin: 4, herdMost: 2, breath: 1.5, stagger: [1.5, 2.2], wait: 2.5, memory: 60, jitter: 0.12, semi: 0.6, loud: [0.8, 1], speeds: [1, 10], jump: 10 };
+export const LIMITS = { most: 3, herdR: 300, herdWin: 4, herdMost: 2, breath: 1.5, stagger: [1.5, 2.2], wait: 2.5, memory: 60, kindPerMin: 8, jitter: 0.12, semi: 0.6, loud: [0.8, 1], speeds: [1, 10], jump: 10 };
 // how high a caller of `kg` calls against its group's middle `ref` (kg): semitones, up for lighter, down for heavier
 export const PITCH = { perDouble: 2, high: 7, low: 3.5 };
 export function pitchOf(kg, ref, P = PITCH) {
@@ -123,6 +125,7 @@ export function chooseCalls(calls, o, L = LIMITS) {
     const kind = recent.filter((q) => q.k === c.k && o.now - q.t <= L.herdWin);
     const herd = kind.filter((q) => Math.hypot(q.x - c.x, q.y - c.y) <= L.herdR);
     if (herd.length >= L.herdMost) { drop('herd'); continue; }
+    if (heardOf(c.k) >= L.kindPerMin) { drop('kind a minute'); continue; }
     // (the first of a herd starts within a moment; a second answers it a breath later; a call of a kind just heard elsewhere
     // waits for its breath to pass, or past LIMITS.wait is let go)
     const lastOf = (list) => list.reduce((m, q) => Math.max(m, q.t + q.delay), -Infinity);

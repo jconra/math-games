@@ -103,6 +103,17 @@ test('the same kind never twice in a breath: another herd of a kind just heard w
   assert.ok((c.dropped['same kind in a breath'] || 0) >= 1, 'a third waiting past LIMITS.wait is let go');
 });
 
+test('one kind at most LIMITS.kindPerMin times a minute: a herd warning on and on is heard now and then, another kind still goes', () => {
+  const recent = []; let played = 0, raptor = 0;
+  for (let t = 0; t < 120; t += 1) {
+    const far = (t % 2) * 700;
+    const r = chooseCalls(calls({ x: 40 + far, y: 0 }, ...(t % 20 === 5 ? [{ x: 0, y: 60, k: RAPTOR, why: 0 }] : [])), opts({ recent, now: 1000 + t }));
+    for (const c of r.play) { if (c.k === DUCK) played++; else raptor++; }
+  }
+  assert.ok(played <= 2 * LIMITS.kindPerMin && played >= 2 * LIMITS.kindPerMin - 2, 'duck-bills heard ' + played + ' times in two minutes');
+  assert.equal(raptor, 6, 'every raptor call heard');
+});
+
 test('the nearest and the rarest first: a kind heard less lately goes before one heard often, as loud', () => {
   const recent = [];
   for (let i = 0; i < 6; i++) recent.push({ t: 60 + i * 5, x: 5000, y: 5000, k: DUCK, delay: 0 });
