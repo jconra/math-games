@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=25';
-import { SPECIES, WEAPONS } from './species.js?v=25';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=25';
-import * as C from './costs.js?v=25';
-import { founder } from './genetics.js?v=25';
-import { capsuleOf, inObstacle } from './physics.js?v=25';
-import { hash2 } from './rng.js?v=25';
-import { lengthOf, kgShare, legShare } from './real.js?v=25';
+import { G, NG } from './traits.js?v=26';
+import { SPECIES, WEAPONS } from './species.js?v=26';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=26';
+import * as C from './costs.js?v=26';
+import { founder } from './genetics.js?v=26';
+import { capsuleOf, inObstacle } from './physics.js?v=26';
+import { hash2 } from './rng.js?v=26';
+import { lengthOf, kgShare, legShare } from './real.js?v=26';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -81,6 +81,9 @@ export class Animal {
     this.joinG = null; this.ehX = 0; this.ehY = 0; this.ehT = -1e9; this.ehK = -1; this.ehPack = -1e9; this.ehRoll = -1e9; this.ehArr = -1e9;
     // (round twenty-two: following a herd that has moved on (until when), where it last saw one of that kind, when; a lone one of its kind it goes to, to make a pack)
     this.efUntil = -1e9; this.efX = 0; this.efY = 0; this.efT = -1e9; this.guB = null; this.guT = -1e9; this.drX = 0; this.drY = 0; this.drT = -1e9;
+    // (round twenty-three: the breeding season a female came ready in and when ("The leader mates first"); who she last mated with and in which season;
+    // a starving raptor set on going to its pack first (until when) and when it last weighed it ("A starving raptor goes to its pack first"))
+    this.rdyS = -1e9; this.rdyT = -1e9; this.matedBy = 0; this.matedS = -1e9; this.pfUntil = -1e9; this.pfRoll = -1e9;
     // (round twenty, "Duck-bills raise the alarm": the hunter a herd mate's alarm told it of, and when; when it last gave the alarm itself)
     this.alarmBy = null; this.alarmT = -1e9; this.alarmGT = -1e9;
     // (round eighteen, the small kinds: the ground it is going to, away from raptors, until when and why; the last killing of its family it

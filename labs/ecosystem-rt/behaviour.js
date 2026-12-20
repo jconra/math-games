@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=25';
-import { SPECIES, WEAPONS } from './species.js?v=25';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=25';
-import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=25';
-import { inherit, distance } from './genetics.js?v=25';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=25';
-import * as PH from './physics.js?v=25';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=25';
-import { groundOf, GROUND_R } from './breeding.js?v=25';
-import { tell, EV } from './story.js?v=25';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=25';
+import { G } from './traits.js?v=26';
+import { SPECIES, WEAPONS } from './species.js?v=26';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=26';
+import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=26';
+import { inherit, distance } from './genetics.js?v=26';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=26';
+import * as PH from './physics.js?v=26';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=26';
+import { groundOf, GROUND_R } from './breeding.js?v=26';
+import { tell, EV } from './story.js?v=26';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=26';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -248,12 +248,15 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'it is starving and walks to where it last saw a herd with a young or weak one',
   // (round twenty-two: WHY_DARE_LEAVE, WHY_DARE_STAY, WHY_HERD_FOLLOW, WHY_GROUP_UP)
   'a bigger hunter that will soon hunt is nearer the meat than it dares, so it leaves the body', 'it dares to eat with a bigger hunter near',
-  'the herd it walked to has moved on, and it follows it', 'it is apart from its pack and goes back to it'];
+  'the herd it walked to has moved on, and it follows it', 'it is apart from its pack and goes back to it',
+  // (round twenty-three: WHY_PACK_FIRST)
+  'it is starving and goes back to its pack before it hunts'];
 export const WHY_LIE_UP = 98, WHY_TO_LIE = 99, WHY_SLIP_AWAY = 100, WHY_LEAVE = 101, WHY_SPREAD = 102;   // (round eighteen)
 export const WHY_LEAVE_BODY = 103, WHY_WARY = 104;   // (round nineteen)
 export const WHY_JOIN = 105, WHY_EDGE = 106;   // (round twenty)
 export const WHY_HERD_GO = 107;   // (round twenty-one)
 export const WHY_DARE_LEAVE = 108, WHY_DARE_STAY = 109, WHY_HERD_FOLLOW = 110, WHY_GROUP_UP = 111;   // (round twenty-two)
+export const WHY_PACK_FIRST = 112;   // (round twenty-three)
 export const WHY_TO_COVER = 85, WHY_LIE_LOW = 86;   // (round ten)
 export const WHY_TO_FEMALE = 83, WHY_CALL_FEMALE = 84;
 export const WHY_TO_GROUND = 53, WHY_LAY_GROUND = 54, WHY_MALE_GROUND = 55, WHY_AT_GROUND_F = 56, WHY_AT_GROUND_M = 57;
@@ -728,6 +731,8 @@ function think(sim, a) {
   // less too (layNest))
   const smallA = SPECIES[a.k].small === true, sB = smallA ? T.smallBreed : 0;
   const ready = a.sex === 1 && adult && a.gravid === 0 && a.nest === null && (a.dependents === 0 || T.breedYoung > 0) && tick - a.lastBred > T.breedGap * TPY / (1 + sB) && e > T.breedReserve * (1 - 0.25 * Math.min(1, sB)) && inSeason(sim) && !(T.fullNoMate > 0 && sim.roomNow && sim.roomNow[roomIx(sim, a)] < 1);
+  // (round twenty-three, "The leader mates first": when she came ready in this season)
+  const lfOn = T.leaderFirst > 0 && T.maleJoin > 0 && T.joinFather > 0; if (lfOn && ready) { const sN = seasonNo(sim); if (a.rdyS !== sN) { a.rdyS = sN; a.rdyT = tick; } }
   const pal = a.partner !== null && a.partner.alive && Math.abs(a.partner.x - a.x) + Math.abs(a.partner.y - a.y) < HERD_R ? a.partner : null;
   const herd0 = a.herdN, packK = (herds ? 1 + Math.min(3, a.herdN) * 0.7 * g[G.herding] * (0.5 + g[G.intelligence]) : 1) + (pal !== null ? 0.7 * (0.5 + g[G.intelligence]) : 0);   // (a partner hunts with it)
   let R = see * 1.8; if (hear > R) R = hear; if (nose > R) R = nose; if (R < 60) R = 60;
@@ -833,7 +838,7 @@ function think(sim, a) {
       if (gwMale && b.sex === 1 && b.grow >= 1 && b.gravid === 0 && b.nest === null && b.energy > T.breedReserve * b.eMax && d < see + nose) femNear = true;
       // (round twenty-one, "A pack takes in a lone male too": a male taken into a pack fathers no young while its leader lives, with her or any female;
       // measured on main, the pack males born in a ground fathered none of 45 clutches on two islands over six years, but a male taken in would have, as an outsider)
-      if (ready && b.sex === 0 && b.grow >= 1 && b.state !== FLEE && b.energy > 0.3 * b.eMax && d < see + nose && !(b === a.nwRef && tick < a.nwUntil) && !heldBack(T, b)) {
+      if (ready && b.sex === 0 && b.grow >= 1 && b.state !== FLEE && b.energy > 0.3 * b.eMax && d < see + nose && !(b === a.nwRef && tick < a.nwUntil) && !(lfOn ? heldFrom(sim, b, a) : heldBack(T, b))) {
         // (mates chosen partly by display, and she prefers one whose genes are near her own: groups that have begun to
         // drift apart mix less and less, until the lab counts them as two species)
         const s = b.show + 0.5 * rng.next() + 0.3 * b.energy / b.eMax - d / 300 - 0.5 * distance(a.g, b.g) / sim.S.genetics.splitDistance;
@@ -1437,6 +1442,22 @@ function think(sim, a) {
       const uK = Math.min(0.95, pkN * ((0.15 + 0.25 * smooth01((tick - a.loneT) / (TPD / 4))) * (0.6 + 0.4 * smooth01((dK - HERD_R) / (3 * HERD_R))) + 0.9 * lie));
       if (uK > uJoin) { uJoin = uK; backPk = true; } } }
   if (uJoin > 0 && !hunting) { v = uJoin + (prevWhy === WHY_JOIN || prevWhy === WHY_GROUP_UP ? keep : 0); if (v > u && ch !== 6) { u = v; ch = 16; } }
+  // (ROUND TWENTY-THREE, "A starving raptor goes to its pack first" (`packFirst`), the game's maker: "Its pack first when it knows where they are and they
+  // are near, then food". Before this, hunting and the walk to the last herd with young came before going back to its own in every choice, and a starving one
+  // wanted food more than company. Now a starving raptor (`sv`: from half empty, all of it at four fifths) apart from its own pack, that knows where the pack
+  // is, sets out to it before a hunt of its own or a walk to a herd. "Near" is a weight, not a line: all of it within 2 x HERD_R of where it last saw them,
+  // falling smoothly to nothing at 8 x HERD_R (times the number, at most 2). It weighs it an eighth of a day at a time (a roll of sv x near), not at every
+  // look, and once set on it keeps going for a quarter of a day, while it still knows where they are. Danger, thirst and its own young come first; a hunt it
+  // has begun and a meal it is eating it finishes first; worn out it lies down where it is, and
+  // once lying down it sleeps till it is fairly rested, not walking off and lying down again every few minutes as the tiredness crosses the line)
+  let pfGo = false;
+  if (T.packFirst > 0 && joinOn && a.loneT >= 0 && tick - a.kinT < 2 * TPD && a.kinG !== null && a.kinG === (a.ground !== null ? a.ground : a.grp) && !hunting && st !== FEED) {
+    const dK = Math.hypot(a.kinX - x, a.kinY - y), sv = smooth01((hunger - 0.5) / 0.3);
+    if (dK > HERD_R * 0.5 && sv > 0) {
+      if (tick >= a.pfUntil && tick - a.pfRoll >= TPD / 8) { const pf = Math.min(2, T.packFirst), near = 1 - smooth01((dK - 2 * HERD_R * pf) / (6 * HERD_R * pf)); a.pfRoll = tick;
+        if (near > 0 && rng.next() < sv * near) { a.pfUntil = tick + TPD / 4; sim.tally[a.k].packFirst = (sim.tally[a.k].packFirst || 0) + 1; } }
+      pfGo = tick < a.pfUntil && ch !== 1 && ch !== 2 && ch !== 6 && !(ch === 3 && (a.tired > 0.95 || (st === REST && a.tired > 0.6))); } }
+  if (pfGo) { ch = 16; backPk = true; }
   if (helpT !== null && (ch === 0 || ch === 4 || ch === 6 || ch === 7)) ch = 9;
   // (a crossing or a journey to new ground is finished before anything but danger, thirst or real hunger)
   if (st === CROSS && ch !== 1 && !(ch === 2 && uThirst > 0.7) && !(ch === 4 && hunger > 0.7) && tick < a.until) { a.thinkAt = tick + ST(6); return; }
@@ -1557,7 +1578,7 @@ function think(sim, a) {
     case 13: a.state = HERD; a.tx = a.awX; a.ty = a.awY; a.why = a.awWhy; a.pace = WALK; a.thinkAt = tick + ST(4); break;
     case 15: waryOff(sim, a, pullN > 0 ? hx : -1, hy, wyND < wyNA); break;   // (round nineteen)
     case 16: a.state = SEEK; a.tx = a.kinX; a.ty = a.kinY; a.pace = WALK; a.thinkAt = tick + ST(6);   // (round twenty)
-      if (backPk) { a.why = WHY_GROUP_UP; if (prevWhy !== WHY_GROUP_UP) sim.tally[a.k].groupUp++; } else { a.why = WHY_JOIN; if (prevWhy !== WHY_JOIN) sim.tally[a.k].joinGo++; } break;   // (round twenty-two: back to its pack)
+      if (pfGo) a.why = WHY_PACK_FIRST; else if (backPk) { a.why = WHY_GROUP_UP; if (prevWhy !== WHY_GROUP_UP) sim.tally[a.k].groupUp++; } else { a.why = WHY_JOIN; if (prevWhy !== WHY_JOIN) sim.tally[a.k].joinGo++; } break;   // (round twenty-two: back to its pack)
     case 14: { const dd = Math.hypot(x - crX, y - crY), ux = dd > 1 ? (x - crX) / dd : Math.cos(a.id), uy = dd > 1 ? (y - crY) / dd : Math.sin(a.id);
       a.state = HERD; a.tx = Math.max(4, Math.min(w.width - 4, x + ux * SPREAD_D)); a.ty = Math.max(4, Math.min(w.height - 4, y + uy * SPREAD_D)); a.pace = WALK; a.why = WHY_SPREAD; a.thinkAt = tick + ST(6);
       if (w.island && (!w.canWalk(a.tx, a.ty, a) || w.stretchAt(a.tx, a.ty, a.m) !== w.stretchAt(x, y, a.m))) { const q = w.reachIn(w.cellAt(a.tx, a.ty), x, y, a.m); if (q !== null) { a.tx = q[0]; a.ty = q[1]; } else { a.tx = x; a.ty = y; } }
@@ -2448,7 +2469,7 @@ function act(sim, a, dt) {
     case COURT: {
       const m = a.target; if (m === null || !m.alive) { a.thinkAt = tick; break; }
       if (m.state === SHOW || m.state === BOUT) { stop(a); break; }   // (she waits while he is in a contest)
-      { const g = goTo(sim, a, m.x, m.y, a.pace, dt); if (g < 0) { a.nwRef = m; a.nwUntil = tick + TPD / 8; a.thinkAt = tick; break; } if (g < a.reachD + m.reachD && !heldBack(sim.T, m)) mateWith(sim, a, m); }
+      { const g = goTo(sim, a, m.x, m.y, a.pace, dt); if (g < 0) { a.nwRef = m; a.nwUntil = tick + TPD / 8; a.thinkAt = tick; break; } if (g < a.reachD + m.reachD && !(sim.T.leaderFirst > 0 ? heldFrom(sim, m, a) : heldBack(sim.T, m))) mateWith(sim, a, m); }
       break;
     }
     case FLEE: {
@@ -2715,6 +2736,7 @@ function mateWith(sim, a, m) {
   let where = 0; if (T.breedGrounds > 0 && sim.breeding.length) { const bg = groundOf(sim, a); if (bg !== null) where = Math.hypot(bg.x - a.x, bg.y - a.y) <= GROUND_R ? 2 : T.groundsWay > 0 && (tick - a.bgT < TPD || tick - m.bgT < TPD) ? 1 : 0; }
   if (where === 1) sim.tally[a.k].matingsOnWay++;
   if (a.form !== m.form) sim.tally[a.k].crossMatings++;   // (round fourteen: two species of a kind; with "Species keep to their own" on, never)
+  a.matedBy = m.id; a.matedS = seasonNo(sim);   // (round twenty-three: whom she mated with, and in which season)
   a.gravid = tick + Math.round(T.gravidYears * TPY); a.mate = m; a.lastBred = tick; a.state = IDLE; a.target = null; a.thinkAt = tick + ST(2); tell(sim, a, EV.MATED, where, 0, m.id); tell(sim, m, EV.MATED, where, 0, a.id);
   // (she settles in the ground of the male she mated with, if he holds one: her nest will be in it, beside his other females')
   if (m.ground !== null) { a.grp = m.ground; a.homeX = m.ground.x; a.homeY = m.ground.y; }
@@ -2750,6 +2772,7 @@ export const usualSp = (sim, k, f = -1) => { if (!(f >= 0 && SPECIES[k].forms &&
 // (round fifteen: with "A room for each species", each species of each kind, in the kind's four places: `sim.roomW` 4)
 export function roomDay(sim) {
   const T = sim.T, n = SPECIES.length, W = spRoom(T) ? 4 : 1; if (!sim.roomNow || sim.roomW !== W) { sim.roomNow = new Float32Array(n * W); sim.roomW = W; }
+  fewDay(sim);
   if (!(T.handCrowd > 0) || !sim.usualN) { sim.roomNow.fill(1e9); return; }
   const carrying = new Int32Array(n * W); for (const b of sim.animals) if (b.alive && b.sex === 1 && b.gravid > 0) carrying[roomIx(sim, b)]++;
   for (let k = 0; k < n; k++) { const nf = W === 4 ? Math.min(4, (SPECIES[k].forms || [0]).length) : 1;
@@ -2757,6 +2780,25 @@ export function roomDay(sim) {
       const r = T.crowdSex > 0 ? Math.max(0, Math.floor(C.most / 2 - C.cF)) + Math.max(0, Math.floor(C.most / 2 - C.cM)) : Math.max(0, Math.floor(C.most - C.cnt));
       sim.roomNow[i] = Math.max(0, r - carrying[i]); } }
 }
+// (ROUND TWENTY-THREE, "Help for the few counts each species" (`fewSpecies`). Measured in round twenty-two: the balancing hands "Fewer means more
+// eggs", "Fewer means less death" and "Fewer of one sex, less death" counted the whole kind, so a mid hunter species down to its last two was never
+// "few" while the kind's other species were about (the kind's count was 8 at the median when a species was lost). With it on and "A room for each
+// species" on, each species of a kind of several is counted on its own against its own usual number (`usualSp`), as the room is: `sim.fewSp[k * 4 + f]`
+// how far below it, `sim.fewSexSp[(k * 4 + f) * 2 + sex]` each sex against half of it. A kind of one species: its one species is the whole kind, so the
+// numbers are the kind's own, as before. Off: `sim.fewSp` is null and the hands read the kind's `sim.few` and `sim.fewSex`. Once a day, after countKinds)
+export const fewOn = (T) => T.fewSpecies > 0 && spRoom(T);
+export const fewIx = (a) => a.k * 4 + ((a.form | 0) & 3);
+function fewDay(sim) {
+  if (!fewOn(sim.T) || !sim.usualN) { sim.fewSp = null; sim.fewSexSp = null; return; }
+  const n = SPECIES.length; if (!sim.fewSp) { sim.fewSp = new Float32Array(n * 4); sim.fewSexSp = new Float32Array(n * 8); }
+  const N = new Int32Array(n * 4), M = new Int32Array(n * 4);
+  for (const b of sim.animals) if (b.alive) { const j = fewIx(b); N[j]++; if (!b.sex) M[j]++; }
+  for (let k = 0; k < n; k++) { const many = (SPECIES[k].forms || [0]).length > 1;
+    for (let f = 0; f < 4; f++) { const j = k * 4 + f, u = usualSp(sim, k, many ? f : -1);
+      sim.fewSp[j] = Math.max(0, 1 - N[j] / u); sim.fewSexSp[j * 2] = Math.max(0, 1 - (M[j] - 1) / (u / 2)); sim.fewSexSp[j * 2 + 1] = Math.max(0, 1 - (N[j] - M[j] - 1) / (u / 2)); } }
+}
+// (how few its own are, for "Fewer means more eggs": its species' with "Help for the few counts each species", else its kind's)
+export const fewOf = (sim, a) => sim.fewSp ? sim.fewSp[fewIx(a)] : sim.few[a.k];
 function layNest(sim, a) {
   const T = sim.T, w = sim.world, t = w.type[a.cell];
   // (on the island the fine cells say where she can stand: a 20 m cell by a lake may count as water and still hold her spot)
@@ -2781,7 +2823,7 @@ function layNest(sim, a) {
   const c = clutchOf(a.adult, a.g, T); if (SPECIES[a.k].small === true && T.smallBreed > 0) { c.food /= 1 + T.smallBreed; c.n += Math.round(T.smallBreed); }
   // (round twelve, "Small kinds breed faster and cheaper": and more eggs a clutch, one more for each 1 (a body of a few kilograms lays one
   // egg by the size rule; with the gap alone shorter, 50-year runs showed no more eggs a year, as the breeding season held them))
-  const can = Math.min(c.food, a.energy * 0.6), n = Math.min(room, Math.max(crowd < 1 ? 0 : 1, Math.round(c.n * can / c.food * (T.handEggs > 0 ? 1 + T.handEggs * sim.few[a.k] : 1) * crowd)));
+  const can = Math.min(c.food, a.energy * 0.6), n = Math.min(room, Math.max(crowd < 1 ? 0 : 1, Math.round(c.n * can / c.food * (T.handEggs > 0 ? 1 + T.handEggs * fewOf(sim, a) : 1) * crowd)));
   // (round two: she pays for the eggs she lays, each its share of the clutch: a clutch cut short by "Many means fewer eggs" costs her less)
   a.energy -= T.payLaid > 0 ? Math.min(can, c.food * n / c.n) : can; a.gravid = 0;
   if (n < 1) { a.mate = null; sim.tally[a.k].crowdNoClutch = (sim.tally[a.k].crowdNoClutch || 0) + 1; return; }
@@ -2986,6 +3028,31 @@ export function groundsDay(sim) {
 // (round twenty-two, "A male taken in may father young" (the game's maker: "Drop it: a male taken in may father young too"): with it above 0 nobody is
 // held back; the contests between males that the lab already has decide who mates)
 export const heldBack = (T, b) => T.maleJoin > 0 && !(T.joinFather > 0) && b.ground === null && b.grp !== null && b.joinG === b.grp && b.grp.male !== null && b.grp.male !== b && b.grp.male.alive;
+// (ROUND TWENTY-THREE, "The leader mates first" (`leaderFirst`). Asked whether a male taken in should keep fathering about half a pack's young, the
+// game's maker answered: "He may, but only with a female the leader has not mated this year". A female mates once a season in the lab, so a female the
+// leader has mated is not ready again that season anyway; what the rule changes is the order: the leader has the first claim on every female while he
+// lives, and a male taken in may have her only once it is plain the leader will not: when she has been ready LEAD_FIRST (half a day, a quarter of the
+// season) without him, or her season is nearly over (less than half of LEAD_FIRST left). "This year" is the breeding season (inSeason; with no season,
+// the lab's year of 4 days): `seasonNo`. At the edges: a leader not yet grown has no claim (he cannot father young); a leader hurt or away keeps his claim
+// for LEAD_FIRST all the same, as he may come back to her; a leader who dies or loses his ground is followed as before (the heir, or the winner), and
+// the new leader's claim runs from when she came ready, so a female who has waited is not made to wait again. A female he did mate this season is never
+// a taken-in male's that season. With "A male taken in may father young" at 0 he is held back from all of them while the leader lives, as in round
+// twenty-one; with this at 0, as in round twenty-two)
+export const LEAD_FIRST = TPD / 2;
+export const seasonNo = (sim, tick = sim.tick) => Math.floor(sim.T.breedSeason > 0 ? tick / TPY + sim.T.gravidYears + sim.T.incubateYears - WET_STARTS : tick / TPY);
+// (ticks left in the breeding season now: with no season, the rest of the lab's year)
+const seasonLeft = (sim, tick = sim.tick) => { const T = sim.T; if (!(T.breedSeason > 0)) return TPY - tick % TPY; const h = ((dayOfYear(tick) / DPY + T.gravidYears + T.incubateYears - WET_STARTS) % 1 + 1) % 1; return Math.max(0, (T.breedSeason - h) * TPY); };
+// (the leader whose claim a male taken in waits on, or null: a pack male taken in, his pack's leader alive and not himself)
+export const leaderOver = (T, b) => T.maleJoin > 0 && b.ground === null && b.grp !== null && b.joinG === b.grp && b.grp.male !== null && b.grp.male !== b && b.grp.male.alive ? b.grp.male : null;
+// (male b may not mate with female f now)
+export function heldFrom(sim, b, f) {
+  const T = sim.T; if (heldBack(T, b)) return true;
+  if (!(T.leaderFirst > 0) || !(T.joinFather > 0)) return false;
+  const L = leaderOver(T, b); if (L === null) return false;
+  const sN = seasonNo(sim); if (f.matedBy === L.id && f.matedS === sN) return true;
+  if (L.grow < 1) return false;
+  return !(f.rdyS === sN && sim.tick - f.rdyT >= LEAD_FIRST) && seasonLeft(sim) >= LEAD_FIRST / 2;
+}
 // (round twenty-one, "A pack takes in a lone male too": who leads when the leader dies. Measured on main and with males taken in: the ground lay
 // open until a male with a Territory gene above HOLD_AT came by at his daily look, and a third of the time nobody did within two days, the pack's
 // females left without a male. Now the pack's strongest grown male (health times blow), born in it or taken in, leads it at once)
@@ -3004,7 +3071,9 @@ export function die(sim, a, cause) {
   // (round seven: "Less death on the full-size land too" at 0 keeps the hand to land smaller than the full size)
   // (round three, "Fewer of one sex, less death": a sex below half its kind's family counts as few for its own deaths, so the last
   // females or males of a kind are spared as a kind nearly gone is)
-  const fewK = sim.T.handDeathSex > 0 && sim.fewSex ? Math.max(sim.few[a.k], sim.T.handDeathSex * sim.fewSex[a.k * 2 + a.sex]) : sim.few[a.k];
+  // (round twenty-three: with "Help for the few counts each species", its species' own numbers and its sex's within its species)
+  const fewK = sim.fewSp ? (sim.T.handDeathSex > 0 ? Math.max(sim.fewSp[fewIx(a)], sim.T.handDeathSex * sim.fewSexSp[fewIx(a) * 2 + a.sex]) : sim.fewSp[fewIx(a)])
+    : sim.T.handDeathSex > 0 && sim.fewSex ? Math.max(sim.few[a.k], sim.T.handDeathSex * sim.fewSex[a.k * 2 + a.sex]) : sim.few[a.k];
   if (cause !== REMOVED && sim.T.handDeath > 0 && (sim.T.handFull > 0 || sim.world.scale < 0.999) && fewK > 0 && sim.rng.next() < Math.min(0.95, sim.T.handDeath * fewK)) {
     if (a.health < 0.3) a.health = 0.3; if (a.energy < 0.3 * a.eMax) a.energy = 0.3 * a.eMax; if (a.water < 0.4) a.water = 0.4; a.bleed = 0; a.wound = 0; a.sick = 0;
     // (round four, found by a batch: a spared animal was struck again at once and spared again, until one roll went against it: the
