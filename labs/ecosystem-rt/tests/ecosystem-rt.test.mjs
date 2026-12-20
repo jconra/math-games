@@ -5,15 +5,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from '../sim.js?v=24';
-import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, setClock, secs } from '../world.js?v=24';
-import { SPECIES, genesOf, kindIndex } from '../species.js?v=24';
-import { G } from '../traits.js?v=24';
-import * as C from '../costs.js?v=24';
-import { makeAnimal, FLEE, FIGHT, STALK, CHASE, GRAZE, REST, DRINK, TO_WATER, IDLE } from '../animals.js?v=24';
-import { CAUSES, wake } from '../behaviour.js?v=24';
+import { makeSim } from '../sim.js?v=25';
+import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, setClock, secs } from '../world.js?v=25';
+import { SPECIES, genesOf, kindIndex } from '../species.js?v=25';
+import { G } from '../traits.js?v=25';
+import * as C from '../costs.js?v=25';
+import { makeAnimal, FLEE, FIGHT, STALK, CHASE, GRAZE, REST, DRINK, TO_WATER, IDLE } from '../animals.js?v=25';
+import { CAUSES, wake } from '../behaviour.js?v=25';
 import { readLand } from '../../erosion/landfile.js';
-import { groupsNow } from '../herds.js?v=24';
+import { groupsNow } from '../herds.js?v=25';
 
 const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false, n: 0 }]));
 // (a staged scene on the lab's own land, no seasons, nobody but who is put there)
@@ -224,13 +224,13 @@ test('round two: a ready female with no male in reach calls, and a male a kilome
   run(sim, 300); assert.ok(Math.hypot(m.x - f.x, m.y - f.y) < d0 - 150, 'and walks to her');
 });
 test('round two: raptors dodge a big plant eater\'s blows while going for it, never a hunter\'s bite', async () => {
-  const { dodgeOf } = await import('../behaviour.js?v=24');
+  const { dodgeOf } = await import('../behaviour.js?v=25');
   const sim = stage(), T = sim.T, [x, y] = landSpot(sim, 4), horn = put(sim, 'horned', x, y), rap = put(sim, 'raptor', x + 8, y), rex = put(sim, 'tyrant', x - 20, y);
   rap.state = FIGHT; rap.target = horn; assert.ok(Math.abs(dodgeOf(T, rap, horn) - T.dodge) < 1e-9, 'it dodges the three-horn');
   rap.target = rex; assert.equal(dodgeOf(T, rap, rex), 0, 'never the tyrant'); rap.state = FLEE; rap.target = horn; assert.equal(dodgeOf(T, rap, horn), 0, 'nor while running from it');
 });
 test('round two: bodies take up room: two bodies put one inside the other are pushed apart, the lighter moved more', async () => {
-  const P = await import('../physics.js?v=24');
+  const P = await import('../physics.js?v=25');
   const sim = stage(), [x, y] = landSpot(sim, 4), big = put(sim, 'horned', x, y, 1, { water: 1, h: 0 }), small = put(sim, 'runner', x + 1, y + 0.5, 1, { water: 1, h: 0 }); big.energy = big.eMax; small.energy = small.eMax;
   big.state = small.state = REST; big.thinkAt = small.thinkAt = 1e15; const bx = big.x, sx = small.x;
   run(sim, 10);
@@ -240,7 +240,7 @@ test('round two: bodies take up room: two bodies put one inside the other are pu
   run(off, 10); assert.ok(P.overlap(b2.x, b2.y, b2.h, b2.bodyS, b2.bodyR, s2.x, s2.y, s2.h, s2.bodyS, s2.bodyR) > 0.5, 'with it off they stand in each other');
 });
 test('round two: on the island nothing stands inside a tree, a boulder or another body, and the way round is on the fine cells (round three: the shove asks the trees too)', { skip: !landFile('dino-island-seed7') && 'no land file here' }, async () => {
-  const P = await import('../physics.js?v=24'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 3, world: { land: 'dino-island-seed7' }, costs: { trees: 1 } }, { land: L2 }), O = sim.world.obstacles;
+  const P = await import('../physics.js?v=25'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 3, world: { land: 'dino-island-seed7' }, costs: { trees: 1 } }, { land: L2 }), O = sim.world.obstacles;
   assert.ok(O && O.n > 50000, 'the trees and boulders are there (switched on here: off by default for now)');
   // (round three, on the joined island: a body held fast for a few steps squeezes past a trunk, bending it (behaviour.js steer), and
   // is inside it for a moment; that is told apart from one stuck inside: a squeeze is marked on the body (a.squeezeT), only ever
@@ -264,7 +264,7 @@ test('round two: the packed land file (.land.gz) reads the same as the plain one
   const zlib = await import('node:zlib'), os = await import('node:os'), path = await import('node:path');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'land-')), src = fileURLToPath(new URL('../lands/dino-island-seed7.land', import.meta.url));
   fs.writeFileSync(path.join(dir, 'packed-test.land.gz'), zlib.gzipSync(fs.readFileSync(src)));
-  const { loadLand } = await import('../island.js?v=24'), A = await loadLand('packed-test', dir), B = landFile('dino-island-seed7');
+  const { loadLand } = await import('../island.js?v=25'), A = await loadLand('packed-test', dir), B = landFile('dino-island-seed7');
   assert.equal(A.n, B.n); assert.equal(A.trees.length, B.trees.length); assert.equal(A.height[12345], B.height[12345]);
   fs.rmSync(dir, { recursive: true });
 });
@@ -321,7 +321,7 @@ test('round three: on the island a herd setting out to feed goes only for plants
 test('round three: among trees nobody is locked fast: four thirsty tyrants in the thickest trees 40 to 90 m from water reach it and drink', { skip: !landFile('dino-island-seed7') && 'no land file here' }, async () => {
   // (a tyrant family once died of thirst 50 m from water, locked fast among trunks. The place is searched for on whatever island is
   // loaded: the 20 m square with the most trunks that stop a tyrant, on its main stretch, 40 to 90 m on foot from water)
-  const P = await import('../physics.js?v=24'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 1006, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0, trees: 1 } }, { land: L2 }), w = sim.world, O = w.obstacles, kg = 7000;
+  const P = await import('../physics.js?v=25'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 1006, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0, trees: 1 } }, { land: L2 }), w = sim.world, O = w.obstacles, kg = 7000;
   const cnt = new Map(); for (let i = 0; i < O.n; i++) if (O.kind[i] === 0 && P.blocks(O, i, kg, sim.T)) { const c = w.cellAt(O.x[i], O.y[i]); cnt.set(c, (cnt.get(c) || 0) + 1); }
   let spot = null, bn = 0; for (const [c, n] of cnt) { if (n <= bn) continue; const x = (c % w.W + 0.5) * CELL, y = (Math.floor(c / w.W) + 0.5) * CELL, d = w.drinkD(x, y, kg); if (d < 40 || d > 90 || !w.canWalk(x, y, { m: kg }) || !w.onMain(x, y, kg)) continue; bn = n; spot = [x, y]; }
   assert.ok(spot, 'such a place');
@@ -347,7 +347,7 @@ test('round three: a body standing on ground too steep for it (grown past a tonn
 
 // ---------------------------------------------------------------- round four: the hunters hunt ----
 test('round four: bodies rot sooner: about a third of a carcass\'s meat is still fit after "Days a carcass lasts", and by twice that it is gone', async () => {
-  const { die } = await import('../behaviour.js?v=24');
+  const { die } = await import('../behaviour.js?v=25');
   const sim = stage(), [x, y] = landSpot(sim, 6), a = put(sim, 'duckbill', x, y);
   assert.equal(sim.T.rotDays, 2, 'two days on a hot island');
   const c = die(sim, a, 0); assert.ok(c && c.meat > 1000, 'a carcass of ' + (c && c.meat.toFixed(0)) + ' kg');
@@ -355,7 +355,7 @@ test('round four: bodies rot sooner: about a third of a carcass\'s meat is still
   run(sim, DAY_SECS * sim.T.rotDays + 60); assert.equal(sim.carcasses.includes(c), false, 'gone');
 });
 test('round four: the old are frail: slower, weaker, easier to hurt and shorter of breath; at 0 only speed and strength fall', async () => {
-  const A = await import('../animals.js?v=24');
+  const A = await import('../animals.js?v=25');
   for (const frail of [0.5, 0]) {
     // (round five's failing days off, so only round four's rule is weighed here)
     const sim = stage({ costs: { oldFrail: frail, oldShare: 0, oldFail: 0 } }), [x, y] = landSpot(sim, 6), prime = put(sim, 'runner', x, y), old = put(sim, 'runner', x + 5, y);
@@ -367,7 +367,7 @@ test('round four: the old are frail: slower, weaker, easier to hurt and shorter 
   }
 });
 test('round four: a hunter weighing a herd picks out its old one', async () => {
-  const A = await import('../animals.js?v=24'); let oldFirst = 0;
+  const A = await import('../animals.js?v=25'); let oldFirst = 0;
   for (let seed = 1; seed <= 6; seed++) {
     const sim = stage({ seed }), [x, y] = landSpot(sim, 6), herd = [];
     for (let i = 0; i < 5; i++) { const b = put(sim, 'duckbill', x + (i % 3) * 8, y + Math.floor(i / 3) * 8, 1, { water: 1 }); b.energy = b.eMax; herd.push(b); }
@@ -407,7 +407,7 @@ test('round four: the run log\'s columns and rows line up, with the hunting coun
 
 // ---------------------------------------------------------------- round five: the very old fall to hunters ----
 test('round five: each animal\'s time runs out at its own age, on the old daily roll\'s odds', async () => {
-  const A = await import('../animals.js?v=24'), N = 20000, ends = [];
+  const A = await import('../animals.js?v=25'), N = 20000, ends = [];
   for (let i = 0; i < N; i++) ends.push(A.endShare((i + 0.5) / N));
   const by = (t) => ends.filter((e) => e <= t).length / N;
   // (the daily roll leaves alive at t a share e^-(e^((t-1)/0.1) - e^-2.5) of those that reached three-quarters of the span)
@@ -419,7 +419,7 @@ test('round five: each animal\'s time runs out at its own age, on the old daily 
   const again = stage(), a2 = put(again, 'runner', x, y); assert.equal(a2.endK, a.endK, 'same seed, same number, same end');
 });
 test('round five: the very old fail: in its last days it grows slow, weak, short of breath and easy to hurt; at 0 nothing more fails', async () => {
-  const A = await import('../animals.js?v=24');
+  const A = await import('../animals.js?v=25');
   for (const days of [3, 0]) {
     const sim = stage({ costs: { oldShare: 0, oldFail: days, oldLate: 0 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'duckbill', x, y), L = a.lifeSteps;
     const at = (left) => { a.born = sim.tick - Math.round(a.endK * L - left); A.fitMass(sim, a); return { v: a.vtop, s: a.strike, t: a.tough, w: a.windSecs }; };
@@ -441,7 +441,7 @@ test('round five: one not taken dies of old age when its time runs out, not befo
 // (round seventeen: at the raptors' old speed as before, then at the new: a faster pack can catch a healthy runner too, so it goes for
 // the old one first less often, 26 of 40 against 38, still far more than the 10 of 40 of no choosing, and takes it as surely)
 for (const [raptorSpeed, seeds, firstLeast, takenLeast] of [[1, 4, 3, 3], [1.2, 20, 9, 18]]) test('round five: a hunter takes a very old plant eater in its failing days, and goes for it first (raptors\' speed ' + raptorSpeed + ')', async () => {
-  const A = await import('../animals.js?v=24'); let taken = 0, firstOld = 0;
+  const A = await import('../animals.js?v=25'); let taken = 0, firstOld = 0;
   for (let seed = 1; seed <= seeds; seed++) {
     const sim = stage({ seed, costs: { oldShare: 0, oldFail: 3, oldLate: 0, raptorSpeed } }), [x, y] = landSpot(sim, 6), herd = [];
     for (let i = 0; i < 4; i++) { const b = put(sim, 'runner', x + (i % 2) * 8, y + Math.floor(i / 2) * 8, 1, { water: 1 }); b.energy = b.eMax; herd.push(b); }
@@ -460,7 +460,7 @@ test('round five: the run log counts how the very old died', () => {
   for (const k of ['very_old_died_old_age', 'very_old_died_hunter', 'very_old_died_other']) assert.ok(sim.log.cols.some((c) => c[0] === k), k);
 });
 test('round five: a sure kill is sure meat: with it on, hungry raptors take a very old runner near them over a carcass farther off; off, the carcass', async () => {
-  const A = await import('../animals.js?v=24'), { die } = await import('../behaviour.js?v=24');
+  const A = await import('../animals.js?v=25'), { die } = await import('../behaviour.js?v=25');
   const scene = (sure) => {
     const sim = stage({ seed: 4, costs: { oldShare: 0, oldFail: 3, oldLate: 0, sureKill: sure, bodyFirst: 0 } }), [x, y] = landSpot(sim, 6);
     // (round eleven: a body of the 3 t the scene was made with; a real-sized 3.8 t duck-bill is past what three raptors open)
@@ -477,7 +477,7 @@ test('round five: a sure kill is sure meat: with it on, hungry raptors take a ve
 
 // ---------------------------------------------------------------- round six: a tougher world, tried several ways ----
 test('round six: the very old live on: with "The very old live on" its end comes that many days later, and its failing with it', async () => {
-  const A = await import('../animals.js?v=24');
+  const A = await import('../animals.js?v=25');
   const sim = stage({ costs: { oldShare: 0, oldFail: 6, oldLate: 2 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'runner', x, y, 1, { water: 1 }); a.energy = a.eMax;
   const drawn = a.endK * a.lifeSteps;
   assert.equal(A.endTick(sim, a), drawn + 2 * TPD, 'two days after the end drawn at birth');
@@ -488,7 +488,7 @@ test('round six: the very old live on: with "The very old live on" its end comes
   run(sim, DAY_SECS * 1.4); assert.ok(!a.alive, 'gone once the later end came'); assert.equal(a.cause, 0, 'of old age');
 });
 test('round six: no death of old age: past its end it lives on at its weakest, still walking at a walk, until something kills it', async () => {
-  const A = await import('../animals.js?v=24');
+  const A = await import('../animals.js?v=25');
   for (const k of ['runner', 'horned']) {
     const sim = stage({ costs: { oldShare: 0, oldFail: 3, oldNever: 1 } }), [x, y] = landSpot(sim, 6), a = put(sim, k, x, y, 1, { water: 1 }); a.energy = a.eMax;
     const walk0 = a.walk, v0 = a.vtop;
@@ -513,7 +513,7 @@ test('round six: the run log says how far animals roam and what hunters have nea
 
 // ---------------------------------------------------------------- round eight: the Little scavenger ----
 test('round eight: a nest raider eats at its own rate: a little scavenger at a big nest breaks one egg at a time and eats only what it can bite (round eleven: it raids no nests now, so here it is given eggs)', async () => {
-  const { DAYX } = await import('../world.js?v=24');
+  const { DAYX } = await import('../world.js?v=25');
   const S = SPECIES[kindIndex('scavenger')], was = S.eats; S.eats = { ...was, eggs: 0.7 }; let sim, a, x, y;
   try { sim = stage(); [x, y] = landSpot(sim, 6); a = put(sim, 'scavenger', x, y, 1, { water: 1 }); } finally { S.eats = was; } a.energy = 0.3 * a.eMax;
   const each = 4.7, nest = { sexes: null, x: x + 2, y, cell: sim.world.cellAt(x + 2, y), bank: a.bank, lin: 99, k: kindIndex('duckbill'), n: 20, each, momG: a.g, dadG: a.g, mom: null, mother: null, momId: 0, dadId: 0, laid: sim.tick, hatchAt: sim.tick + TPY, lossAt: sim.tick + TPY, gen: 1, alive: true, atGround: false };
@@ -582,7 +582,7 @@ const HIDE = { smallFind: 0.5, brushHide: 0.7, grassHide: 0.6, lieLow: 0.6, toCo
 // (all of round ten's hiding and meal numbers at 0: as round nine)
 const R10OFF = { smallFind: 0, brushHide: 0, grassHide: 0, lieLow: 0, toCover: 0, bodyFirst: 0, mealOK: 0, hardLast: 0, backOff: 0, ...R12SMALL0 };
 test('round ten: old age is a share of each kind\'s life: with "Old age, a share of life" at a half, failing starts half way through and deepens to the end, long-lived kinds failing longer', async () => {
-  const A = await import('../animals.js?v=24');
+  const A = await import('../animals.js?v=25');
   const sim = stage({ costs: { oldShare: 0.5, oldLate: 0 } }), [x, y] = landSpot(sim, 6);
   for (const id of ['runner', 'tyrant']) {
     const a = put(sim, id, x, y), end = A.endTick(sim, a), at = (f) => { a.born = sim.tick - Math.round(end * f); return A.failOf(sim, a); };
@@ -611,7 +611,7 @@ test('round ten: small bodies are hard to find: a raptor finds a scavenger lying
   assert.equal(t.findK, 1, 'a big body is found as before');
 });
 test('round ten: brush hides the small: thick brush hides a scavenger to under two fifths, a raptor less, a runner (taller than the brush) not at all', async () => {
-  const { hideAt } = await import('../behaviour.js?v=24'), { LAYER_CAP: LC } = await import('../world.js?v=24');
+  const { hideAt } = await import('../behaviour.js?v=25'), { LAYER_CAP: LC } = await import('../world.js?v=25');
   const sim = stage({ costs: HIDE }), [x, y] = landSpot(sim, 6), w = sim.world, c = w.cellAt(x, y), ps = w.plantScale * (sim.S.world.plants || 1);
   w.amt[SHRUB][c] = LC[SHRUB] * ps; w.amt[LOW][c] = 0; w.forest[c] = 0;
   const sc = put(sim, 'scavenger', x, y), ru = put(sim, 'raptor', x, y), ty = put(sim, 'runner', x, y);
@@ -620,7 +620,7 @@ test('round ten: brush hides the small: thick brush hides a scavenger to under t
   w.amt[SHRUB][c] = 0; assert.equal(h(sc), 1, 'no brush, no hiding');
 });
 test('round ten: run for cover: a scavenger with raptors coming runs to thick brush near by and lies low there; at 0 it runs off in the open', async () => {
-  const { WHY_TO_COVER, WHY_LIE_LOW } = await import('../behaviour.js?v=24');
+  const { WHY_TO_COVER, WHY_LIE_LOW } = await import('../behaviour.js?v=25');
   for (const on of [0, 1]) { const seen = { cover: 0, flee: 0 };
     for (const seed of [1, 2, 5]) { const sim = stage({ seed, costs: on ? HIDE : R10OFF }), [x, y] = landSpot(sim, 6), w = sim.world, ps = w.plantScale * (sim.S.world.plants || 1);
       // (a strip of thick brush 40 m off, on the far side from the hunters)
@@ -634,7 +634,7 @@ test('round ten: run for cover: a scavenger with raptors coming runs to thick br
   }
 });
 test('round ten: only the small run for cover: a grown raptor with a tyrant coming does not go to the brush, as a scavenger does', async () => {
-  const { WHY_TO_COVER, WHY_LIE_LOW } = await import('../behaviour.js?v=24');
+  const { WHY_TO_COVER, WHY_LIE_LOW } = await import('../behaviour.js?v=25');
   const seen = { scavenger: 0, raptor: 0 };
   for (const id of ['scavenger', 'raptor']) for (const seed of [1, 2, 5]) { const sim = stage({ seed, costs: HIDE }), [x, y] = landSpot(sim, 6), w = sim.world, ps = w.plantScale * (sim.S.world.plants || 1);
     const cx = Math.floor((x + 40) / CELL), cy = Math.floor(y / CELL); for (let dy = -1; dy <= 1; dy++) { const c = (cy + dy) * w.W + cx; w.cap[SHRUB][c] = 700; w.amt[SHRUB][c] = 700 * ps; }
@@ -645,7 +645,7 @@ test('round ten: only the small run for cover: a grown raptor with a tyrant comi
   assert.ok(seen.scavenger >= 2 && seen.raptor === 0, JSON.stringify(seen));
 });
 test('round ten: free meat first: hungry raptors take a body over a very old runner they are sure to catch; at 0 (round five) the sure kill', async () => {
-  const A = await import('../animals.js?v=24'), { die } = await import('../behaviour.js?v=24');
+  const A = await import('../animals.js?v=25'), { die } = await import('../behaviour.js?v=25');
   const scene = (first1) => {
     const sim = stage({ seed: 4, costs: { oldShare: 0, oldFail: 3, oldLate: 0, sureKill: 0.85, bodyFirst: first1 } }), [x, y] = landSpot(sim, 6);
     // (round eleven: a body of the 3 t the scene was made with; a real-sized 3.8 t duck-bill is past what three raptors open)
@@ -705,8 +705,8 @@ test('round ten: the run log has the new columns: bodies lying about, ran to cov
 
 // ---------------------------------------------------------------- round eleven ----
 // (the game's maker: "We should try to use the most accurate sizes for the dino lab and the game also")
-import { weightOf, realLen, WEIGHTS } from '../real.js?v=24';
-import { formFor, kindAdult, kindLen } from '../animals.js?v=24';
+import { weightOf, realLen, WEIGHTS } from '../real.js?v=25';
+import { formFor, kindAdult, kindLen } from '../animals.js?v=25';
 test('round eleven: every kind grows to its real weight and length (real.js, the Dino Models Lab\'s sizes.js)', () => {
   const T = C.tableWith();
   for (const sp of SPECIES) {
@@ -784,7 +784,7 @@ test('round twelve: each sea kind eats: fish, jellyfish or the sea floor\'s food
   assert.ok(jelly > 0 && weed > 0, 'the turtle\'s food is there');
 });
 test('round twelve: whom a sea hunter may take: the mosasaur any other swimmer up to half its weight, the shark only the young, hurt or very old', async () => {
-  const { canTake } = await import('../sea.js?v=24'), k = (id) => kindIndex(id);
+  const { canTake } = await import('../sea.js?v=25'), k = (id) => kindIndex(id);
   const mosa = { k: k('mosasaur'), m: 10000 }, shark = { k: k('shark'), m: 2100 }, ples = { k: k('plesio'), m: 350, grow: 1, health: 1, failing: 0, alive: true };
   assert.ok(canTake(mosa, ples), 'the mosasaur takes a grown plesiosaur');
   assert.ok(!canTake(shark, ples), 'the shark leaves a grown, healthy one alone');
@@ -799,7 +799,7 @@ test('round twelve: whom a sea hunter may take: the mosasaur any other swimmer u
   assert.ok(canTake(mosa, { ...turt, grow: 0.2, m: 100 }), 'its young is not'); assert.ok(canTake(mosa, { ...turt, health: 0.4 }), 'nor a hurt one');
 });
 test('round twelve: the giant turtle\'s own usual family, and every land kind still by the weight rule', async () => {
-  const { DEFAULTS } = await import('../settings.js?v=24');
+  const { DEFAULTS } = await import('../settings.js?v=25');
   assert.equal(DEFAULTS.species.turtle.n, 10);
   for (const sp of SPECIES) if (!sp.sea) assert.equal(DEFAULTS.species[sp.id].n, 0, sp.id);
 });
@@ -854,7 +854,7 @@ test('round twelve: give way to a stronger hunter: a mid hunter leaves a body a 
   assert.equal(hurt[1], 0, 'unhurt at 1');
 });
 test('round twelve: a taste for safe prey is an inherited gene, each hunter kind its own, shown with the traits', async () => {
-  const { TRAITS } = await import('../traits.js?v=24'), { inherit } = await import('../genetics.js?v=24');
+  const { TRAITS } = await import('../traits.js?v=25'), { inherit } = await import('../genetics.js?v=25');
   assert.ok(TRAITS.some((t) => t[0] === 'safePrey'), 'in the traits list');
   const g = (id) => genesOf(SPECIES[kindIndex(id)])[G.safePrey];
   assert.ok(g('midhunter') > g('tyrant') && g('fisher') > g('tyrant'), 'the mid hunter and the fisher are warier of dangerous prey than the tyrant');
@@ -874,7 +874,7 @@ test('round twelve: with a taste for safe prey a hungry mid hunter takes a young
   assert.ok(horn[1] < horn[0] || horn[0] === 0, 'the grown three-horn picked ' + horn[0] + ' times of 8 without the taste, ' + horn[1] + ' with it');
 });
 test('round twelve: the small kinds hide more easily: found from nearer, and cover hides them more', async () => {
-  const { hideAt } = await import('../behaviour.js?v=24'), { LAYER_CAP: LC } = await import('../world.js?v=24');
+  const { hideAt } = await import('../behaviour.js?v=25'), { LAYER_CAP: LC } = await import('../world.js?v=25');
   const f = {}, h = {};
   for (const on of [0, 1]) { const sim = stage({ costs: { smallHide: on } }), [x, y] = landSpot(sim, 6), w = sim.world, c = w.cellAt(x, y), ps = w.plantScale * (sim.S.world.plants || 1);
     w.amt[SHRUB][c] = LC[SHRUB] * ps * 0.4; w.forest[c] = 0; const s = put(sim, 'scavenger', x, y), e = put(sim, 'eggthief', x, y), r = put(sim, 'raptor', x, y);
@@ -959,7 +959,7 @@ test('round thirteen: with the three switches off the land runs the same with th
   for (const x of a.animals) assert.equal(a.world.seaDepth(x.x, x.y) > 0 && !x.flies, false, 'none in the sea with the switches off');
 });
 test('round thirteen: whom a sea hunter may take of the land: an animal in the sea no more than half its weight; the shark only a young, hurt or very old one; never one on land or in the air', { skip: !LSEA && 'no land file here' }, async () => {
-  const { canTakeLand } = await import('../sea.js?v=24'), sim = makeSim({ seed: 3, costs: OFF13 }, { land: LSEA }), S = sim.sea, w = sim.world;
+  const { canTakeLand } = await import('../sea.js?v=25'), sim = makeSim({ seed: 3, costs: OFF13 }, { land: LSEA }), S = sim.sea, w = sim.world;
   let sx = -1, sy = 0, lx = -1, ly = 0; for (let y = 100; y < w.height - 100 && (sx < 0 || lx < 0); y += 8) for (let x = 100; x < w.width - 100; x += 8) { const d = w.seaDepth(x, y); if (sx < 0 && d > 0.5 && d < 1.5) { sx = x; sy = y; } if (lx < 0 && w.canWalk(x, y, { m: 1000 })) { lx = x; ly = y; } }
   const mosa = { k: kindIndex('mosasaur'), m: 10000 }, shark = { k: kindIndex('shark'), m: 2100 }, fisher = { k: kindIndex('fisher'), m: 4000, grow: 1, health: 1, failing: 0, alive: true, x: sx, y: sy, flies: false };
   assert.ok(canTakeLand(S, mosa, fisher), 'the mosasaur takes a 4 t fisher standing in the sea');
@@ -1074,7 +1074,7 @@ test('round fourteen: "Species keep to their own" is in the Costs window, on, wi
   assert.deepEqual(MIXED, ['raptor', 'tyrant', 'longneck', 'duckbill', 'midhunter']);
 });
 test('round fourteen: the starting animals are dealt so each species that starts has a female and a male, most common first; off, each takes its species from its number as before (no dice either way)', { skip: !LSEA && 'no land file here' }, async () => {
-  const { formFor } = await import('../animals.js?v=24');
+  const { formFor } = await import('../animals.js?v=25');
   // (round fifteen: "most common first" is round fourteen's deal, with "A room for each species" off)
   const on = makeSim({ seed: 5, costs: { speciesRoom: 0, allSpecies: 0 } }, { land: LSEA }), off = makeSim({ seed: 5, costs: { ownSpecies: 0 } }, { land: LSEA });
   for (const a of off.animals) assert.equal(a.form, formFor(SPECIES[a.k], a.id), 'off: the species from its number, as main');
@@ -1128,8 +1128,8 @@ test('round fourteen: a herd keeps to its own species, but the kind\'s other spe
 // (the game's maker: "A full room for each species: each can grow to its kind's usual number", and "I think it would be good to
 // rotate through the various species if the island can't support all of them. But I am also in favor of trying to get groups of all
 // the species if the island doesn't seem too crowded and it remains mostly balanced.")
-import { roomDay, crowdOf, roomIx } from '../behaviour.js?v=24';
-import { turnOrder } from '../animals.js?v=24';
+import { roomDay, crowdOf, roomIx } from '../behaviour.js?v=25';
+import { turnOrder } from '../animals.js?v=25';
 const item15 = (key) => C.TABLE.flatMap((g) => g.items).find((i) => i[0] === key);
 const startedOf = (sim, id) => formsOf(sim, id).map((c, i) => (c.F + c.M > 0 ? i : -1)).filter((i) => i >= 0);
 test('round fifteen: "A room for each species" (on) and "All four species start" (on since round seventeen) are in the Costs window\'s "Species inside a kind", with his words', () => {
@@ -1214,7 +1214,7 @@ test('round sixteen: "Each species lives by its own weight and speed" is in "Spe
   assert.ok(it[6].includes('The game\'s maker: "Yes, in a round of its own: each species gets its real weight and length'), 'hover text in his words');
 });
 test('round sixteen: every species of every mixed kind has a sourced weight, a range around it and a hip height; the one rule for legs', async () => {
-  const R = await import('../real.js?v=24');
+  const R = await import('../real.js?v=25');
   for (const id of MIXED) for (const [name] of SPECIES[kindIndex(id)].forms) {
     const w = R.WEIGHTS[name]; assert.ok(w && w.kg > 0 && w.src.length > 20, name); if (w.lo) assert.ok(w.lo <= w.kg && w.kg <= w.hi, name + ' inside its range');
     assert.ok(R.hipOf(name) > 0, name + ' hip'); assert.ok(R.realLen(name) > 0, name + ' length'); }
@@ -1224,9 +1224,9 @@ test('round sixteen: every species of every mixed kind has a sourced weight, a r
 });
 const bodyOfA = (a) => [a.adult, a.vtop, a.walk, a.len, a.restSec, a.strike, a.tough, a.growSteps, a.lifeSteps].map((v) => +v.toPrecision(10)).join(',');
 test('round sixteen: on, each species grows to its own real weight and length and lives by it; its kind\'s first species and the kinds of one species are as before', async () => {
-  const { formShares, formAdult } = await import('../animals.js?v=24'), R = await import('../real.js?v=24');
+  const { formShares, formAdult } = await import('../animals.js?v=25'), R = await import('../real.js?v=25');
   const make = (on, id, form) => { const sim = stage({ costs: { speciesBody: on } }), k = kindIndex(id), [x, y] = landSpot(sim, 3); const a = put(sim, id, x, y, 1); a.form = form; refit(sim, a); return a; };
-  const { refitForm: refit } = await import('../animals.js?v=24');
+  const { refitForm: refit } = await import('../animals.js?v=25');
   for (const id of MIXED) { const F = SPECIES[kindIndex(id)].forms, k = kindIndex(id);
     assert.equal(bodyOfA(make(1, id, 0)), bodyOfA(make(0, id, 0)), id + ': its first species as before');
     for (let f = 1; f < F.length; f++) { const on = make(1, id, f), off = make(0, id, f), want = R.weightOf(F[f][0]);
@@ -1243,7 +1243,7 @@ test('round sixteen: on, each species grows to its own real weight and length an
   assert.ok(co.adult < 21 && co.len < 3.05 && de.adult > 72); assert.ok(di.adult < 13100 && di.vtop > br.vtop && di.restSec < br.restSec);
 });
 test('round sixteen: in a run every animal\'s body is its species\' (the starting ones dealt a species, the hatchlings their mother\'s), each its own around it; off, all of a kind alike', { skip: !LSEA && 'no land file here' }, async () => {
-  const { formShares } = await import('../animals.js?v=24');
+  const { formShares } = await import('../animals.js?v=25');
   const sim = makeSim({ seed: 1005 }, { land: LSEA }); let hatched = 0;
   const check = () => { for (const a of sim.animals) { const s = formShares(sim.T, a.k, a.form), want = C.adultMass(a.g, sim.T) * (s ? s[0] : 1); assert.ok(Math.abs(a.adult / want - 1) < 1e-9, SPECIES[a.k].id + ' #' + a.id); if (a.gen > 0) hatched++; } };
   check(); for (let i = 0; i < 4; i++) { sim.runTo(sim.tick + TPY / 2); check(); }
@@ -1259,7 +1259,7 @@ test('round sixteen: in a run every animal\'s body is its species\' (the startin
   for (const a of s1.animals) { const sp = SPECIES[a.k]; if (sp.forms && sp.forms.length > 1) assert.ok(Math.abs(a.adult / C.adultMass(a.g, s1.T) - 1) < 1e-12, 'off: the kind\'s weight'); }
 });
 test('round sixteen: a species\' usual number follows its own weight by the family rule (a lighter species a few more); off, the kind\'s', async () => {
-  const { usualSp } = await import('../behaviour.js?v=24');
+  const { usualSp } = await import('../behaviour.js?v=25');
   for (const on of [1, 0]) { const sim = stage({ costs: { speciesBody: on, handCrowd: 2 } }), k = kindIndex('raptor'), [x, y] = landSpot(sim, 3); put(sim, 'raptor', x, y, 1); sim.runTo(sim.tick + 2);
     const de = usualSp(sim, k, 0), co = usualSp(sim, k, 1), di = usualSp(sim, kindIndex('longneck'), 1), br = usualSp(sim, kindIndex('longneck'), 0);
     assert.equal(de, sim.usualN[k]);
@@ -1284,14 +1284,14 @@ test('round seventeen: raptors run flat out at "Raptors\' top speed" times befor
     const a = top(1.2), b = top(1); assert.ok(Math.abs(a[0] / b[0] - 1.2) < 1e-9); assert.equal(a[1], b[1]); }
 });
 test('round seventeen: the extra speed is for running flat out only: a trot is as fast as before', async () => {
-  const { speedFor } = await import('../behaviour.js?v=24');
+  const { speedFor } = await import('../behaviour.js?v=25');
   for (const [id, key, k] of [['scavenger', 'scavSpeed', 2], ['raptor', 'raptorSpeed', 1.2]]) { const at = (v, pace) => { const sim = stage({ costs: { [key]: v } }), [x, y] = landSpot(sim, 6), a = put(sim, id, x, y, 1, { wind: 1 }); return speedFor(sim, a, pace); };
     for (const pace of [0.7, 1, 1.15, 1.3]) assert.ok(Math.abs(at(k, pace) - at(1, pace)) < 1e-9, id + ' at pace ' + pace); assert.ok(at(k, 2) > at(1, 2) * 1.15, id + ' flat out'); }
 });
 
 // ---------------------------------------------------------------- round eighteen: resting and getting away ----
 test('round eighteen: a full raptor with nothing to do lies up (awake) and walks far less in half a day than at 0; on by default', async () => {
-  const { WHY_LIE_UP } = await import('../behaviour.js?v=24');
+  const { WHY_LIE_UP } = await import('../behaviour.js?v=25');
   assert.equal(item15('fullLie')[1], 1, 'on by default');
   const go = (fullLie) => { let m = 0, lay = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, costs: { fullLie } }), [x, y] = landSpot(sim, 6);
     const r = put(sim, 'raptor', x, y, 1, { water: 1, tired: 0 }); r.energy = r.eMax * 0.95; let px = r.x, py = r.y;
@@ -1300,7 +1300,7 @@ test('round eighteen: a full raptor with nothing to do lies up (awake) and walks
   assert.ok(on[0] < off[0] * 0.5, 'walked ' + on[0].toFixed(0) + ' m against ' + off[0].toFixed(0)); assert.ok(on[1] > 90, 'lay up ' + on[1] + ' of 270 looks'); assert.equal(off[1], 0);
 });
 test('round eighteen: full hunters lying up together each have a place of their own: no tail or neck through another', async () => {
-  const { WHY_LIE_UP } = await import('../behaviour.js?v=24'); let looks = 0, close = 0, lay = 0;
+  const { WHY_LIE_UP } = await import('../behaviour.js?v=25'); let looks = 0, close = 0, lay = 0;
   for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 } }), [x, y] = landSpot(sim, 8), A = [];
     for (let i = 0; i < 4; i++) { const a = put(sim, 'tyrant', x + i * 5, y, 1, { water: 1, tired: 0 }); a.energy = a.eMax * 0.95; A.push(a); }
     for (let i = 0; i < 60; i++) { run(sim, 60); for (const a of A) { a.energy = Math.max(a.energy, a.eMax * 0.95); a.water = 1; }
@@ -1310,7 +1310,7 @@ test('round eighteen: full hunters lying up together each have a place of their 
 });
 test('round eighteen: a little scavenger that sees a raptor not after it, and is the faster, slips away well beyond it; at 0 it does not', async () => {
   // (the raptor at its old top speed, under the scavenger's: one slower than the raptor keeps still within 100 m of it)
-  const { WHY_SLIP_AWAY } = await import('../behaviour.js?v=24');
+  const { WHY_SLIP_AWAY } = await import('../behaviour.js?v=25');
   const far = (smallAway) => { let d = 0, slip = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { smallAway, raptorSpeed: 1 } }), [x, y] = landSpot(sim, 8);
     const r = put(sim, 'raptor', x + 50, y, 1, { water: 1 }); r.energy = r.eMax; r.state = REST; r.thinkAt = 1e15; r.next = 1e15;
     const s = put(sim, 'scavenger', x, y, 1, { water: 1 }); s.energy = s.eMax;
@@ -1319,7 +1319,7 @@ test('round eighteen: a little scavenger that sees a raptor not after it, and is
   assert.ok(on[0] > 200, 'on: ' + on[0].toFixed(0) + ' m from the raptor'); assert.ok(on[0] > off[0] + 100, 'off: ' + off[0].toFixed(0) + ' m'); assert.ok(on[1] > 0); assert.equal(off[1], 0);
 });
 test('round eighteen: an egg thief, slower than a raptor, does not move off while the raptor is within 100 m of it', async () => {
-  const { WHY_SLIP_AWAY } = await import('../behaviour.js?v=24'); let slip = 0;
+  const { WHY_SLIP_AWAY } = await import('../behaviour.js?v=25'); let slip = 0;
   for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 } }), [x, y] = landSpot(sim, 8);
     const r = put(sim, 'raptor', x + 50, y, 1, { water: 1 }); r.energy = r.eMax; r.state = REST; r.thinkAt = 1e15; r.next = 1e15;
     const s = put(sim, 'eggthief', x, y, 1, { water: 1 }); s.energy = s.eMax; assert.ok(s.vtop < r.vtop, 'the raptor is the faster');
@@ -1327,7 +1327,7 @@ test('round eighteen: an egg thief, slower than a raptor, does not move off whil
   assert.equal(slip, 0);
 });
 test('round eighteen: a raptor kills a little scavenger: one of its family near by leaves for good and keeps out of the place; at 0 it stays', async () => {
-  const { WHY_LEAVE } = await import('../behaviour.js?v=24');
+  const { WHY_LEAVE } = await import('../behaviour.js?v=25');
   const go = (smallLeave) => { const sim = stage({ world: { w: 160 }, costs: { smallLeave, smallAway: 0 } }), [x, y] = landSpot(sim, 8);
     const s = put(sim, 'scavenger', x, y, 1, { water: 1 }); s.energy = s.eMax; sim.runTo(sim.tick + 2);
     if (smallLeave > 0) sim.kills18 = [{ x: x + 30, y, lin: s.lin, form: s.form, tick: sim.tick }];
@@ -1351,7 +1351,7 @@ test('round eighteen: the three small-kind numbers are on by default and go down
 // (a body as die() leaves one, with `kg` of meat)
 const body = (sim, x, y, kg, k = kindIndex('duckbill')) => { const c = { x, y, bank: sim.world.bank[sim.world.cellAt(x, y)], meat: kg, kg0: kg, lin: 0, k, born: sim.tick, sick: false, len: 8, by: -1, open: true }; sim.carcasses.push(c); return c; };
 test('round nineteen: a tyrant and a mid hunter that have eaten their fill walk off from the body past the distance smaller hunters give them, and lie up there; at 0 they lie up by it', async () => {
-  const { WHY_LIE_UP, WHY_LEAVE_BODY } = await import('../behaviour.js?v=24');
+  const { WHY_LIE_UP, WHY_LEAVE_BODY } = await import('../behaviour.js?v=25');
   assert.equal(item15('fullLeave')[1], 1, 'on by default'); assert.equal(item15('fullLeave')[2], 0);
   const go = (id, fullLeave) => { let d = 0, left = 0, lay = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { fullLeave } }), [x, y] = landSpot(sim, 8);
     const c = body(sim, x, y, 3000), a = put(sim, id, x + 3, y, 1, { water: 1, tired: seed === 3 ? 0.9 : 0 }); a.energy = a.eMax * 0.9; a.state = 10; a.food = c;   // (FEED; the third tired: it would rest, and walks off first)
@@ -1365,7 +1365,7 @@ test('round nineteen: a tyrant and a mid hunter that have eaten their fill walk 
 
 // ---------------------------------------------------------------- round nineteen: duck-bills and fishers wary of hunters ----
 test('round nineteen: a duck-bill and a fisher notice a grown hunter well beyond the distance they would take it for a danger and walk off from it; at 0 they stay', async () => {
-  const { WHY_WARY } = await import('../behaviour.js?v=24');
+  const { WHY_WARY } = await import('../behaviour.js?v=25');
   for (const key of ['duckWary', 'fisherWary', 'raptorHunt']) { assert.equal(item15(key)[1], 1, key + ' on by default'); assert.equal(item15(key)[2], 0); }
   const go = (id, hid, D, n) => { let gain = 0, wary = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { duckWary: n, fisherWary: n, waryWeigh: 0 } }), [x, y] = landSpot(sim, 12); sim.runTo(Math.round(TPD * 0.45));   // (by day; round twenty's "Wary of the hunters that matter" off, as the hunter here stands full)
     const a = put(sim, id, x, y, 1, { water: 1, tired: 0 }); a.energy = a.eMax;
@@ -1381,7 +1381,7 @@ test('round nineteen: a duck-bill and a fisher notice a grown hunter well beyond
 
 // ---------------------------------------------------------------- round twenty: raptors weigh hunters, raptors together, herds that warn ----
 test('round twenty: a hungry raptor eats at a body a full mid hunter lies up beside, and still keeps off one a hungry mid hunter is eating; at 0 it keeps off both', async () => {
-  const { WHY_LIE_UP } = await import('../behaviour.js?v=24');
+  const { WHY_LIE_UP } = await import('../behaviour.js?v=25');
   assert.equal(item15('raptorWeigh')[1], 1, 'on by default'); assert.equal(item15('raptorWeigh')[2], 0);
   const go = (raptorWeigh, eating) => { let ate = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { raptorWeigh } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const c = body(sim, x, y, 800), m = put(sim, 'midhunter', x + 25, y, 1, { water: 1 });
@@ -1395,7 +1395,7 @@ test('round twenty: a hungry raptor eats at a body a full mid hunter lies up bes
   assert.equal(eatingOn, 0, 'on: it keeps off a body a hungry mid hunter is eating'); assert.equal(eatingOff, 0);
 });
 test('round twenty: a lone raptor walks to where it last saw others of its species, and a pack living in a ground takes it in; at 0 it does neither', async () => {
-  const { WHY_JOIN } = await import('../behaviour.js?v=24');
+  const { WHY_JOIN } = await import('../behaviour.js?v=25');
   for (const key of ['raptorJoin', 'edgeTry']) { assert.equal(item15(key)[1], 1, key + ' on by default'); assert.equal(item15(key)[2], 0); }
   const go = (raptorJoin) => { let met = 0, inn = 0, went = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { raptorJoin } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const ok = (px, py) => sim.world.canWalk(px, py, { m: 50, flies: false }); let ox = 300, oy = 0; for (const [dx, dy] of [[300, 0], [-300, 0], [0, 300], [0, -300]]) if (ok(x + dx, y + dy)) { ox = dx; oy = dy; break; }
@@ -1411,7 +1411,7 @@ test('round twenty: a lone raptor walks to where it last saw others of its speci
   assert.equal(off[0], 0, 'off: it stayed away'); assert.equal(off[1], 0); assert.equal(off[2], 0);
 });
 test('round twenty: a starving raptor alone tries a young duck-bill at its herd\'s edge, its mother close by; a fed one, or at 0, does not', async () => {
-  const { WHY_EDGE } = await import('../behaviour.js?v=24');
+  const { WHY_EDGE } = await import('../behaviour.js?v=25');
   const go = (edgeTry, e) => { let tried = 0; for (let seed = 1; seed <= 4; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { edgeTry } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const mom = put(sim, 'duckbill', x + 75, y, 1, { water: 1, sex: 1 }), yg = put(sim, 'duckbill', x + 60, y, 0.4, { water: 1 }); yg.momRef = mom; mom.dependents = 1;
     for (const b of [mom, yg]) { b.energy = b.eMax; b.thinkAt = 1e15; b.next = 1e15; }
@@ -1421,7 +1421,7 @@ test('round twenty: a starving raptor alone tries a young duck-bill at its herd\
   assert.ok(on >= 3, 'on: a starving raptor tried the young one in ' + on + ' of 4'); assert.equal(off, 0, 'off: it left it'); assert.equal(fed, 0, 'a raptor not starving leaves it');
 });
 test('round twenty: a duck-bill and a fisher walk off from a hungry hunter far off as before, but hardly from a full one lying up; at 0 from both alike', async () => {
-  const { WHY_WARY, WHY_LIE_UP } = await import('../behaviour.js?v=24');
+  const { WHY_WARY, WHY_LIE_UP } = await import('../behaviour.js?v=25');
   assert.equal(item15('waryWeigh')[1], 1, 'on by default'); assert.equal(item15('waryWeigh')[2], 0);
   const go = (id, hid, D, n, full) => { let wary = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { waryWeigh: n } }), [x, y] = landSpot(sim, 12); sim.runTo(Math.round(TPD * 0.45));
     const a = put(sim, id, x, y, 1, { water: 1, tired: 0 }); a.energy = a.eMax;
@@ -1447,7 +1447,7 @@ test('round twenty: a duck-bill that notices a hunter gives the alarm and its he
 
 // ---------------------------------------------------------------- round twenty-one: mid hunters ----
 test('round twenty-one: a full mid hunter keeps farther from a tyrant just hungry enough to hunt than from a full one; at 0 the same from both', async () => {
-  const { WHY_KEEP_CLEAR } = await import('../behaviour.js?v=24');
+  const { WHY_KEEP_CLEAR } = await import('../behaviour.js?v=25');
   assert.equal(item15('midKeep')[1], 1, 'on by default'); assert.equal(item15('midKeep')[2], 0);
   const go = (midKeep, te) => { let d = 0, kept = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { midKeep } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const ok = (px, py) => sim.world.canWalk(px, py, { m: 2000, flies: false }); let ox = 60, oy = 0; for (const [dx, dy] of [[60, 0], [-60, 0], [0, 60], [0, -60]]) if (ok(x + dx, y + dy)) { ox = dx; oy = dy; break; }
@@ -1460,7 +1460,7 @@ test('round twenty-one: a full mid hunter keeps farther from a tyrant just hungr
   assert.ok(off[0] < 90 && Math.abs(off[0] - offFull[0]) < 15, 'off: ' + off[0].toFixed(0) + ' and ' + offFull[0].toFixed(0) + ' m, the same from both');
 });
 test('round twenty-one: a lone grown male that keeps with a pack that has a leader is taken in, and leads it when the leader dies; at 0 he is not', async () => {
-  const { die, FOUGHT } = await import('../behaviour.js?v=24');
+  const { die, FOUGHT } = await import('../behaviour.js?v=25');
   assert.equal(item15('maleJoin')[1], 1, 'on by default'); assert.equal(item15('maleJoin')[2], 0);
   const go = (maleJoin) => { let inn = 0, led = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { maleJoin } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const L = put(sim, 'raptor', x + 6, y, 1, { water: 1, form: 0, sex: 0 }), P = [L, put(sim, 'raptor', x + 4, y + 5, 1, { water: 1, form: 0, sex: 1 }), put(sim, 'raptor', x + 8, y - 4, 1, { water: 1, form: 0, sex: 1 })];
@@ -1475,7 +1475,7 @@ test('round twenty-one: a lone grown male that keeps with a pack that has a lead
   assert.equal(off[0], 0, 'off: not taken in'); assert.equal(off[1], 0);
 });
 test('round twenty-one: a male taken into a pack is held back while its leader lives, but not once he wins the ground himself', async () => {
-  const { heldBack, driveOff } = await import('../behaviour.js?v=24');
+  const { heldBack, driveOff } = await import('../behaviour.js?v=25');
   let held = 0, free = 0, clean = 0, n = 0;
   // (round twenty-two: with "A male taken in may father young" at 0, as it was)
   for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { maleJoin: 1, joinFather: 0 } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
@@ -1491,7 +1491,7 @@ test('round twenty-one: a male taken into a pack is held back while its leader l
   assert.equal(clean, n, 'and he is no longer a pack male of the pack that took him in');
 });
 test('round twenty-one: a starving raptor walks to where it last saw a herd with a young one, and a hungry pack mate comes too; a fed one, or at 0, does not', async () => {
-  const { WHY_HERD_GO } = await import('../behaviour.js?v=24');
+  const { WHY_HERD_GO } = await import('../behaviour.js?v=25');
   assert.equal(item15('herdGo')[1], 1, 'on by default'); assert.equal(item15('herdGo')[2], 0);
   const go = (herdGo, e) => { let went = 0, mate = 0, nearer = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { herdGo } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const ok = (px, py) => sim.world.canWalk(px, py, { m: 30, flies: false }); let ox = 500, oy = 0; for (const [dx, dy] of [[500, 0], [-500, 0], [0, 500], [0, -500], [350, 350], [-350, 350], [350, -350], [-350, -350]]) if (ok(x + dx, y + dy)) { ox = dx; oy = dy; break; }
@@ -1504,7 +1504,7 @@ test('round twenty-one: a starving raptor walks to where it last saw a herd with
   assert.equal(off[0], 0, 'off: it stayed'); assert.equal(off[1], 0); assert.equal(fed[0], 0, 'a fed one stays');
 });
 test('round twenty-one: a hungry raptor that walked to a herd far off tries the young one it came for, by its mother, even worn out when starving; at 0 it never goes near it', async () => {
-  const { WHY_HERD_GO } = await import('../behaviour.js?v=24');
+  const { WHY_HERD_GO } = await import('../behaviour.js?v=25');
   const go = (herdGo, tired = 0, eat = 0.4) => { let tried = 0, went = 0; for (let seed = 1; seed <= 4; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { herdGo } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const ok = (px, py) => sim.world.canWalk(px, py, { m: 3000, flies: false }); let ox = 0, oy = 0; for (const [dx, dy] of [[700, 0], [-700, 0], [0, 700], [0, -700], [500, 500], [-500, 500], [500, -500], [-500, -500]]) if (ok(x + dx, y + dy) && ok(x + dx + 15, y + dy)) { ox = dx; oy = dy; break; }
     if (!ox && !oy) continue;
@@ -1519,7 +1519,7 @@ test('round twenty-one: a hungry raptor that walked to a herd far off tries the 
 // ---------------------------------------------------------------- round twenty-two ----
 // (a hungry mid hunter eating at a body; a tyrant D m off, `te` of full: lying up, or walking to the body; the mid hunter's boldness and caution moved by `pers`)
 async function dareScene(midDare, D, te, { walk = false, run: running = false, pers = 0, me = 0.4, seeds = 3 } = {}) {
-  const { WHY_DARE_LEAVE, WHY_DARE_STAY } = await import('../behaviour.js?v=24'), { FEED, WANDER } = await import('../animals.js?v=24');
+  const { WHY_DARE_LEAVE, WHY_DARE_STAY } = await import('../behaviour.js?v=25'), { FEED, WANDER } = await import('../animals.js?v=25');
   const out = { left: 0, stayed: 0, fled: 0, ate: 0, far: 0, leaves: 0 };
   for (let seed = 1; seed <= seeds; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { midDare } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const ok = (px, py) => sim.world.canWalk(px, py, { m: 7000, flies: false }); let ox = D, oy = 0; for (const [dx, dy] of [[D, 0], [-D, 0], [0, D], [0, -D]]) if (ok(x + dx, y + dy) && ok(x + dx / 2, y + dy / 2)) { ox = dx; oy = dy; break; }
@@ -1550,7 +1550,7 @@ test('round twenty-two: each mid hunter dares by its own genes: a bolder one eat
   assert.ok(rush.fled >= 2, 'one running at it, about to hunt: it runs (' + JSON.stringify(rush) + ')');
 });
 test('round twenty-two: a male taken into a pack fathers young while the leader lives; at 0 he is held back as before', async () => {
-  const { heldBack } = await import('../behaviour.js?v=24');
+  const { heldBack } = await import('../behaviour.js?v=25');
   assert.equal(item15('joinFather')[1], 1, 'on by default'); assert.equal(item15('joinFather')[2], 0);
   const go = (joinFather) => { let mated = 0, stillIn = 0, held = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { maleJoin: 1, joinFather } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const L = put(sim, 'raptor', x + 6, y + 200, 1, { water: 1, form: 0, sex: 0 }); L.state = REST; L.thinkAt = 1e15; L.next = 1e15;
@@ -1566,7 +1566,7 @@ test('round twenty-two: a male taken into a pack fathers young while the leader 
   assert.equal(off[0], 0, 'off: she never mates with him while the leader lives'); assert.equal(off[2], 3, 'off: held back');
 });
 test('round twenty-two: a starving raptor that finds the herd it walked to gone follows its scent and reaches the young one; at 0 it gives up at the empty place', async () => {
-  const { WHY_HERD_FOLLOW, WHY_HERD_GO } = await import('../behaviour.js?v=24'), { SEEK } = await import('../animals.js?v=24');
+  const { WHY_HERD_FOLLOW, WHY_HERD_GO } = await import('../behaviour.js?v=25'), { SEEK } = await import('../animals.js?v=25');
   assert.equal(item15('herdFollow')[1], 1, 'on by default'); assert.equal(item15('herdFollow')[2], 0);
   const go = (herdFollow) => { let reached = 0, followed = 0, n = 0, secsTo = 0; const light = []; for (let seed = 1; seed <= 4; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { herdGo: 1, herdFollow } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const w = sim.world, ok = (px, py) => w.canWalk(px, py, { m: 3000, flies: false }); let ux = 0, uy = 0;
@@ -1585,7 +1585,7 @@ test('round twenty-two: a starving raptor that finds the herd it walked to gone 
   assert.equal(off[1], 0, 'off: it never follows (' + off + ')'); assert.ok(off[0] < on[0], 'off: fewer reach the young one'); assert.ok(on[3] < off[3] * 0.6, 'on: it gets there much sooner');
 });
 test('round twenty-two: a raptor apart from its pack goes back to it to lie down; worn out it lies down where it is; at 0 it lies down alone', async () => {
-  const { WHY_GROUP_UP } = await import('../behaviour.js?v=24');
+  const { WHY_GROUP_UP } = await import('../behaviour.js?v=25');
   assert.equal(item15('packKeep')[1], 1, 'on by default'); assert.equal(item15('packKeep')[2], 0);
   const go = (packKeep, apart = TPD / 4, tired = 0.55) => { let back = 0, went = 0, n = 0; for (let seed = 1; seed <= 4; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { packKeep } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
     const ok = (px, py) => sim.world.canWalk(px, py, { m: 3000, flies: false }); let ux = 0, uy = 0;

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { heardGain, panOf, chooseCalls, chooseMoments, pitchOf, groupMiddles, carryOf, CALL_SOUNDS, HURT_SOUNDS, SEA_BREATH, NO_HURT, GROUPS, PATCHES, HEAR, LIMITS, PITCH, PATCH_FILE, CALL_STRIDE, MOMENT_STRIDE, WHY_HURT, WHY_BREATH } from '../sound.js';
-import { CALL_STRIDE as ENGINE_STRIDE } from '../../ecosystem-rt/engine.js?v=24';
+import { CALL_STRIDE as ENGINE_STRIDE } from '../../ecosystem-rt/engine.js?v=25';
 import { SPECIES } from '../../ecosystem-rt/species.js?v=21';
 import * as E from '../audio/patch.js';
 
