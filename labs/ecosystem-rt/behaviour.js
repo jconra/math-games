@@ -1836,6 +1836,21 @@ function bestFish(w, c, rc, shun = -1, skim = null) {
       const v = amt[k] / (1 + 0.3 * d); if (v > bv) { bv = v; best = k; } } }
   return best;
 }
+// (ROUND TWENTY-FIVE, "Fishers go to fish they can reach" (`fishReach`): the best fresh water within `rc` cells, by the same measure as
+// bestFish, among the cells whose edge its body can walk to and fish from (world.fishEdge, its own stretch, within FISH_EDGE m of the water);
+// the cell, with the spot on the shore in a.fishGx, a.fishGy; -1 if none. Round twenty-four found a fisher whose own water was fished out
+// walk along the shore for the best fish in reach, which lay where its body could not stand, and go to and fro for a day and more)
+const FISH_EDGE = 6, FISH_TRY = 8, FC = new Int32Array(FISH_TRY), FV = new Float64Array(FISH_TRY);
+function bestFishReach(w, a, rc, shun) {
+  const W = w.W, c = a.cell, cx = c % W, cy = (c / W) | 0, r = Math.ceil(rc), cap = w.cap[FISH], amt = w.amt[FISH], wet = w.water().d; let n = 0;
+  for (let dy = -r; dy <= r; dy++) { const y = cy + dy; if (y < 0 || y >= w.H) continue;
+    for (let dx = -r; dx <= r; dx++) { const x = cx + dx; if (x < 0 || x >= W) continue; const k = y * W + x; if (!(cap[k] > 0) || wet[k] > 0.5 || !(amt[k] > FISH_LOW)) continue;
+      const d = Math.hypot(dx, dy); if (d > rc) continue; if (shun >= 0 && Math.abs(x - shun % W) <= 3 && Math.abs(y - ((shun / W) | 0)) <= 3) continue;
+      const v = amt[k] / (1 + 0.3 * d); if (n === FISH_TRY && FV[n - 1] >= v) continue; let i = n < FISH_TRY ? n++ : FISH_TRY - 1;
+      while (i > 0 && FV[i - 1] < v) { FV[i] = FV[i - 1]; FC[i] = FC[i - 1]; i--; } FV[i] = v; FC[i] = k; } }
+  for (let i = 0; i < n; i++) { const p = w.fishEdge(FC[i], a.x, a.y, a.m, FISH_EDGE); if (p !== null) { a.fishGx = p[0]; a.fishGy = p[1]; return FC[i]; } }
+  return -1;
+}
 // (round thirteen, the game's maker's "Spinosaurus wades into the shallow sea to fish": it weighs the best spot in reach where it can wade
 // out to fish (sea.js bestSpot: no deeper than its belly) against the best fresh water in reach, by the same measure (the most fish, the
 // nearer the better), and goes to the better. True if it chose the sea)
@@ -1910,11 +1925,17 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     const seaOn = T.seaFish > 0 && sim.sea !== null && w.island, skim = seaOn && a.flies ? sim.sea.skim : null;
     const atEdge = a.flies ? cellsToWater < 0.5 || (skim !== null && skim[a.cell] === 1) : cellsToWater <= (w.island ? 0.4 : 1.5), here = bestFish(w, a.cell, 1.5, -1, skim);
     if (seaOn && !a.flies && seaFish(sim, a, atEdge, here)) return;
-    if (atEdge && here >= 0 && w.amt[FISH][here] > FISH_LOW) { a.state = FISHING; a.fishC = here; a.why = 1; return; }
+    // (round twenty-five, "Fishers go to fish they can reach": on foot on the island it chooses only water whose edge it can walk to (the spot
+    // on the shore it will fish from), and once set out for it it keeps on its way while those fish are still worth it, instead of being
+    // sent back to the nearest water the moment it steps from the edge)
+    const reach = T.fishReach > 0 && w.island && !a.flies;
+    if (atEdge && here >= 0 && w.amt[FISH][here] > FISH_LOW) { a.state = FISHING; a.fishC = here; a.why = 1; a.fishGo = -1; return; }
+    if (reach && a.fishGo >= 0 && a.state === TO_FOOD && a.food === null && a.why === 1 && w.amt[FISH][a.fishGo] > FISH_LOW && Math.hypot(a.fishGx - a.x, a.fishGy - a.y) > 3) { a.tx = a.fishGx; a.ty = a.fishGy; a.pace = BRISK; return; }
+    a.fishGo = -1;
     // (one on foot away from the water first takes its known way to the nearest water; a pool it found no way to it shuns a while)
     if (!atEdge && w.island && !a.flies) { const r = w.waterRoute(a.x, a.y, a.m, sim.T.routeCorner > 0); if (r !== null) { const p = r[r.length - 1]; a.state = TO_FOOD; a.food = null; a.tx = p[0]; a.ty = p[1]; a.why = 1; a.pace = BRISK; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; return; } }
-    const far = bestFish(w, a.cell, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1, skim);
-    if (far >= 0 && far !== here && w.amt[FISH][far] > FISH_LOW) { a.state = TO_FOOD; a.food = null; a.tx = (far % w.W + 0.5) * CELL; a.ty = (((far / w.W) | 0) + 0.5) * CELL; a.why = 1; a.pace = BRISK; a.route = null; return; }
+    const far = reach ? bestFishReach(w, a, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1) : bestFish(w, a.cell, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1, skim);
+    if (far >= 0 && far !== here && w.amt[FISH][far] > FISH_LOW) { a.state = TO_FOOD; a.food = null; a.tx = reach ? a.fishGx : (far % w.W + 0.5) * CELL; a.ty = reach ? a.fishGy : (((far / w.W) | 0) + 0.5) * CELL; a.why = 1; a.pace = BRISK; a.route = null; if (reach) a.fishGo = far; return; }
     if (atEdge) { a.state = FISHING; a.fishC = here; a.why = 1; return; }
     if (w.island && !a.flies) { const r = w.waterRoute(a.x, a.y, a.m, sim.T.routeCorner > 0); if (r !== null) { const p = r[r.length - 1]; a.state = TO_FOOD; a.food = null; a.tx = p[0]; a.ty = p[1]; a.why = 1; a.pace = BRISK; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; return; } }
     const near = wd.near[a.cell]; if (near >= 0) { a.state = TO_FOOD; a.tx = (near % w.W + 0.5) * CELL; a.ty = (((near / w.W) | 0) + 0.5) * CELL; a.why = 1; a.pace = BRISK; return; }
@@ -2513,7 +2534,7 @@ function act(sim, a, dt) {
       if (a.food !== null && d < 0 && a.food.meat !== undefined) { a.shunC = a.food; a.shunCT = tick + TPD / 2; a.thinkAt = tick; }
       if (a.food !== null && d >= 0) { if (a.food.meat !== undefined && d < a.reachD + 4) a.state = FEED; else if (a.food.n !== undefined && d < a.reachD + 3) raidNest(sim, a, a.food, dt); }
       // (round eleven: water it set out to fish and found no way to, it shuns for half a day)
-      if (a.food === null && a.why === 1 && d < 0) { a.fishShun = sim.world.cellAt(a.tx, a.ty); a.fishShunT = tick + TPD / 2; }
+      if (a.food === null && a.why === 1 && d < 0) { a.fishShun = sim.world.cellAt(a.tx, a.ty); a.fishShunT = tick + TPD / 2; a.fishGo = -1; }
       if (a.food === null && a.why === WHY_WADE && d < 0) { a.seaShun = a.seaSpot; a.seaShunT = tick + TPD / 2; a.seaSpot = -1; }   // (round thirteen: so too a wading spot)
       if (d < 3) a.thinkAt = tick;
       break;

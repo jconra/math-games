@@ -1774,3 +1774,13 @@ test('round twenty-four: a duck-bill whose way to water passes between a steep c
   const on = go(1), off = go(0); if (process.env.SHOW) console.log({ on, off });
   assert.ok(on > 20, 'on: it walked on toward the water (' + on + ' m)'); assert.ok(off < 8, 'off: it stood at the corner (' + off + ' m)');
 });
+test('round twenty-five: a fisher whose water is fished out walks along the shore to fish it can reach and fishes there; at 0 it goes to and fro by the empty water', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
+  const go = (fishReach) => { const sim = isl(1002, { fishReach }); sim.runTo(Math.round(TPD * 0.15)); const w = sim.world;
+    const a = put(sim, 'fisher', 2109.3, 914.9, 1, { water: 1, form: 0, sex: 0 }); a.m = 9797;
+    const c0 = w.cellAt(a.x, a.y), cx = c0 % w.W, cy = (c0 / w.W) | 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const c = (cy + dy) * w.W + cx + dx; if (w.cap[4][c] > 0) w.amt[4][c] = 0; }
+    const x0 = a.x, y0 = a.y; let fished = 0, far = 0;
+    run(sim, 600, () => { a.energy = Math.min(a.energy, a.eMax * 0.7); a.water = 1; a.tired = 0; if (a.state === 19) fished++; far = Math.max(far, Math.hypot(a.x - x0, a.y - y0)); return false; });
+    return { fished, far: Math.round(far) }; };
+  const on = go(1), off = go(0); if (process.env.SHOW) console.log({ on, off });
+  assert.ok(on.fished > 10 && on.far > 40, 'on: it walked on and fished (' + JSON.stringify(on) + ')'); assert.ok(off.fished === 0 && off.far < 15, 'off: to and fro by the empty water (' + JSON.stringify(off) + ')');
+});
