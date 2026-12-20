@@ -50,7 +50,7 @@ test('the Pets Lab\'s own old short steps (PETS 3): a small clip-only file for e
   assert.equal(Object.keys(PAWSUP).length, 7);
   const lab = readFileSync(new URL('../labs/pets/main.js', import.meta.url), 'utf8');
   for (const c of ['Bound', ...PAWS, 'WalkShort', 'TrotShort']) assert.ok(lab.includes("'" + c + "'"), c + ' on the Lab\'s clip buttons');
-  assert.ok(readFileSync(new URL('../labs/pets/index.html', import.meta.url), 'utf8').includes('main.js?v=9'), 'the Lab\'s tag, one up for PETS 8\'s panting');
+  assert.ok(readFileSync(new URL('../labs/pets/index.html', import.meta.url), 'utf8').includes('main.js?v=10'), 'the Lab\'s tag, one up for PETS 9\'s new pet files');
 });
 
 test('the bound is a real animal\'s pace for its size: quicker than its trot or a cat\'s old dash, a big dog quicker than a small', () => {

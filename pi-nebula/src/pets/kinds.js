@@ -52,10 +52,11 @@ export const sizeOf = (id, m) => PET[id].shoulder / m.withers;
 // 2: PETS 2, the line down the middle of the back painted out of the coat (SM/rigs/pets-2/tools/mend.py)
 // +1: PETS ANIM 1, every pet: its new clips added (Bound; PawsUp, PawsUpHold, PawsDown for the small dogs), all else as it was
 // +1: PETS 3, every pet: the long steps (PETS ANIM 1's WalkLong and TrotLong) as its Walk and Run, the old ones taken out
+// +1: PETS 9, the pets whose hind legs' skin weights changed (all but the Scottish Terrier, Corgi, Beagle and Rottweiler)
 export const MODEL_VERSION = {
-  BlackCat: 4, BrownTabbyCat: 4, BrownWhiteCat: 4, CalicoCat: 4, GreyTabbyCat: 4, RedTabbyCat: 4, SolidGreyCat: 4,
-  SpottedCat: 4, TortoiseshellCat: 4, TuxedoCat: 4, WhiteCat: 4, YellowWhiteCat: 4, Husky: 4,
-  Chihuahua: 3, Dachshund: 3, ScottishTerrier: 3, Corgi: 3, FrenchBulldog: 3, Beagle: 3, BostonTerrier: 3, BorderCollie: 3,
-  Labrador: 3, GermanShepherd: 3, Rottweiler: 3,
+  BlackCat: 5, BrownTabbyCat: 5, BrownWhiteCat: 5, CalicoCat: 5, GreyTabbyCat: 5, RedTabbyCat: 5, SolidGreyCat: 5,
+  SpottedCat: 5, TortoiseshellCat: 5, TuxedoCat: 5, WhiteCat: 5, YellowWhiteCat: 5, Husky: 5,
+  Chihuahua: 4, Dachshund: 4, ScottishTerrier: 3, Corgi: 3, FrenchBulldog: 4, Beagle: 3, BostonTerrier: 4, BorderCollie: 4,
+  Labrador: 4, GermanShepherd: 4, Rottweiler: 3,
 };
 export const petFile = (id) => id + '.glb' + (MODEL_VERSION[id] > 1 ? '?v=' + MODEL_VERSION[id] : '');
