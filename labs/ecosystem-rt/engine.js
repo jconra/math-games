@@ -25,6 +25,15 @@ const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ?
 export const BASE = 2;
 // (numbers a call takes in a frame's `calls`: x, y, kind, why, how far it carries, the caller's weight (kg))
 export const CALL_STRIDE = 6;
+// (DINO SOUND 3: numbers a moment takes in a frame's `hurts` (an animal struck that lived) and `breaths` (a sea animal come up
+// for air): x, y, kind, its weight (kg), the animal's id; MOST_MOMENTS of each a frame at most, the newest)
+export const MOMENT_STRIDE = 5, MOST_MOMENTS = 60;
+// (the run keeps them only when asked: behaviour.js strike and sea.js BREATHE push to these lists when they are there; nothing in
+// the run reads them, so the run is the same with them as without)
+function momentsOf(L) {
+  const n = Math.min(MOST_MOMENTS, Math.floor(L.length / MOMENT_STRIDE)), out = Float32Array.from(L.slice(L.length - n * MOMENT_STRIDE));
+  L.length = 0; return out;
+}
 
 export function makeEngine(post, { budget = 14 } = {}) {
   let sim = null, speed = 1, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
@@ -41,7 +50,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     const my = ++starting; let land = null, note = '';
     try { land = await loadLand(settings.world && settings.world.land !== undefined ? settings.world.land : 'dino-island-seed7'); } catch (e) { note = 'The island\'s land file could not be read (' + e.message + '): this run is on the lab\'s own land.'; }
     if (my !== starting) return;
-    sim = makeSim(settings, { land }); if (note) sim.note(note); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; last = now(); callSent = 0;
+    sim = makeSim(settings, { land }); sim.hurtLog = []; sim.breathLog = []; if (note) sim.note(note); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; last = now(); callSent = 0;
     const w = sim.world;
     post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T, breeding: sim.breeding.map((g) => ({ k: g.k, x: g.x, y: g.y, r: g.r, bank: g.bank })),
       clock: { tick: TICK, tpd: TPD, dpy: DPY, tpy: TPY, daySecs: DAY_SECS }, island: w.island ? w.islandInfo : null,
@@ -81,6 +90,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     let byId = null; const kgOf = (id) => { if (newCalls > 4 && !byId) byId = new Map(sim.animals.map((a) => [a.id, a])); const a = byId ? byId.get(id) : sim.animals.find((b) => b.id === id); return a ? a.m : 0; };
     for (let i = 0; i < newCalls; i++) { const c = sim.calls[sim.calls.length - newCalls + i], o = i * CALL_STRIDE; calls[o] = c.x; calls[o + 1] = c.y; calls[o + 2] = c.k; calls[o + 3] = c.why; calls[o + 4] = c.r; calls[o + 5] = kgOf(c.id); }
     callSent = sim.callN;
+    const hurts = momentsOf(sim.hurtLog), breaths = momentsOf(sim.breathLog);
     // (round twelve: the sea's bodies, sinking or on the sea floor [x, y, depth, kg of meat left, kg it started with, species])
     const SC = sim.sea ? sim.sea.carcasses : [], seaDead = new Float32Array(SC.length * 7);
     // (seven numbers each: x, y, depth, the floor's depth there, meat left, its weight when it died, its kind)
@@ -91,7 +101,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     for (let i = 0; i < BN.length; i++) { const q = BN[i]; beach[i * 4] = q.x; beach[i * 4 + 1] = q.y; beach[i * 4 + 2] = q.n; beach[i * 4 + 3] = q.dugAt !== undefined && sim.tick - q.dugAt < 60 ? 1 : 0; }
     // (the animal being watched: everything its card shows, a few times a second)
     let card = null; if (watch && now() - lastCard > 120) { card = cardOf(watch); lastCard = now(); }
-    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length + (sim.sea ? sim.sea.animals.length : 0), buf, dead, seaDead, beach, nests, news, card, tps: speed * BASE, grounds, calls, behind: acc }, [buf.buffer, dead.buffer, seaDead.buffer, beach.buffer, nests.buffer, grounds.buffer, calls.buffer]);
+    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length + (sim.sea ? sim.sea.animals.length : 0), buf, dead, seaDead, beach, nests, news, card, tps: speed * BASE, grounds, calls, hurts, breaths, behind: acc }, [buf.buffer, dead.buffer, seaDead.buffer, beach.buffer, nests.buffer, grounds.buffer, calls.buffer, hurts.buffer, breaths.buffer]);
     lastFrame = now();
   }
   // (round six: the big animals and the herds and packs, about once a second, for the Stories window. A big animal is a grown

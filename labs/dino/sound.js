@@ -2,6 +2,8 @@
 // warning call when one spots a hunter: "Yes: play the duck-bill warning I pick, louder the nearer the camera is"; and
 // 2026-12-19 (DS-32): "Yes: every call and warning, each with the sound I picked"; (DS-31) "Yes: young ones higher, the
 // biggest lower"; (DS-30) "Yes: quiet at the fast speeds"; (DS-29, how loud a far herd is) "Right as it is".
+// DINO SOUND 3 (2026-12-20), asked whether the hurt cries and the sea animals' breath should get their moments next: "Yes: both
+// next"; asked about one kind heard at most 8 times a minute: "About right".
 // Every land group's call and warning plays here (GROUPS). A new sound comes by the same road:
 //   1. the recording prepared into the Sound Lab's clips/dino/ (~/pw/space-math/rigs/dino-sound-1/make_clip.sh <key>)
 //   2. a patch with a CLIP node naming it, written in the Sound Lab's sounds/dino.js
@@ -40,27 +42,54 @@
 //   S.update(eye, right, now)               each drawn frame: the voices' loudness and side as the camera moves
 //   S.on / S.volume / S.setOn(v) / S.setVolume(v)   (kept in this browser, localStorage 'dinolab.sound')
 //   S.state()   for the rigs: { woken, played, dropped, log }    S.film(on)   record for a film instead of playing
-export const PATCH_FILE = './audio/patch.js?v=2';
+//
+// THE HURT CRIES AND THE BREATH (DINO SOUND 3): two more moments of the run, each in its own list in a frame message (`hurts`,
+// `breaths`: MOMENT_STRIDE numbers each: x, y, kind, its weight in kg, the animal's id), each made once, when it happens:
+//   - hurt: a land animal was struck (bitten, or hit by a horn, a club, a tail) and lived. Its group's hurt cry (GROUPS .hurt;
+//     the small mammal and anything without a group stays silent, NO_HURT). It carries as far as the animal's own call (the
+//     run's "A call carries", by weight as the calls: carryOf).
+//   - breath: a mosasaur, plesiosaur or giant turtle came up and took a breath (never the shark). SEA_BREATH. A quiet sound
+//     (its patch is half as loud as the calls), carrying HEAR.breath metres for a 1-tonne swimmer, by weight as the calls:
+//     heard near the water, never from the middle of the island.
+//   Each is pitched by the animal's weight as the calls are (a hatchling higher, the biggest lower), plays at 1x and 10x only,
+//   and goes through the calls' own rules (chooseCalls), counted apart from the calls (a duck-bill's cries do not use up the
+//   duck-bills' calls a minute): the nearest and rarest first, of one kind within LIMITS.herdR only LIMITS.herdMost in
+//   LIMITS.herdWin s, never two of a kind in a breath, one kind's cries at most LIMITS.kindPerMin a minute, at most LIMITS.most
+//   sounds at once of all of them together. One rule more, for a fight with many blows: one animal's cry (or breath) is not
+//   started again while its last one sounds (chooseMoments).
+//   S.moments(list, 'hurt' | 'breath', { speed, jumped, now, place })   for each frame message's hurts and breaths
+//   S.setReach(callReach)   the run's "A call carries" (m, for a 1-tonne animal), from the world message's table
+export const PATCH_FILE = './audio/patch.js?v=3';
 export const CALL_STRIDE = 6;
 // the groups (the game's maker, 2026-12-17: "only a few types for each group"; the groups: SM/rigs/dino-voices/sounds.json),
 // each kind's id (species.js) and the patch of its call and its warning
 export const GROUPS = {
-  bighunter: { kinds: ['tyrant', 'midhunter', 'fisher'], call: 'DINO — BIG HUNTER CALL', warning: 'DINO — BIG HUNTER WARNING' },
-  raptor: { kinds: ['raptor'], call: 'DINO — RAPTOR CALL', warning: 'DINO — RAPTOR WARNING' },
-  little: { kinds: ['scavenger', 'eggthief', 'mammal'], call: 'DINO — LITTLE ONE CALL', warning: 'DINO — LITTLE ONE WARNING' },
-  duckbill: { kinds: ['duckbill'], call: 'DINO — DUCK-BILL CALL', warning: 'DINO — DUCK-BILL WARNING' },
-  longneck: { kinds: ['longneck'], call: 'DINO — LONG-NECK CALL', warning: 'DINO — LONG-NECK WARNING' },
-  horned: { kinds: ['horned', 'clubtail', 'plateback', 'domehead'], call: 'DINO — HORNED CALL', warning: 'DINO — HORNED WARNING' },
-  runner: { kinds: ['runner'], call: 'DINO — RUNNER CALL', warning: 'DINO — RUNNER WARNING' },
-  flyer: { kinds: ['flyer'], call: 'DINO — FLYER CALL', warning: 'DINO — FLYER WARNING' },
+  bighunter: { kinds: ['tyrant', 'midhunter', 'fisher'], call: 'DINO — BIG HUNTER CALL', warning: 'DINO — BIG HUNTER WARNING', hurt: 'DINO — BIG HUNTER HURT' },
+  raptor: { kinds: ['raptor'], call: 'DINO — RAPTOR CALL', warning: 'DINO — RAPTOR WARNING', hurt: 'DINO — RAPTOR HURT' },
+  little: { kinds: ['scavenger', 'eggthief', 'mammal'], call: 'DINO — LITTLE ONE CALL', warning: 'DINO — LITTLE ONE WARNING', hurt: 'DINO — LITTLE ONE HURT' },
+  duckbill: { kinds: ['duckbill'], call: 'DINO — DUCK-BILL CALL', warning: 'DINO — DUCK-BILL WARNING', hurt: 'DINO — DUCK-BILL HURT' },
+  longneck: { kinds: ['longneck'], call: 'DINO — LONG-NECK CALL', warning: 'DINO — LONG-NECK WARNING', hurt: 'DINO — LONG-NECK HURT' },
+  horned: { kinds: ['horned', 'clubtail', 'plateback', 'domehead'], call: 'DINO — HORNED CALL', warning: 'DINO — HORNED WARNING', hurt: 'DINO — HORNED HURT' },
+  runner: { kinds: ['runner'], call: 'DINO — RUNNER CALL', warning: 'DINO — RUNNER WARNING', hurt: 'DINO — RUNNER HURT' },
+  flyer: { kinds: ['flyer'], call: 'DINO — FLYER CALL', warning: 'DINO — FLYER WARNING', hurt: 'DINO — FLYER HURT' },
 };
 // which calls play which patch: [kind id (species.js), why (0 a male on his ground, 1 a male calling females, 2 a warning,
 // 3 a female calling for a male)], made from GROUPS
 export const CALL_SOUNDS = Object.values(GROUPS).flatMap((g) => g.kinds.flatMap((kind) => [0, 1, 2, 3].map((why) => ({ kind, why, patch: why === 2 ? g.warning : g.call }))));
-export const PATCHES = [...new Set(CALL_SOUNDS.map((c) => c.patch))];
+// (DINO SOUND 3: the hurt cries and the breath, by kind id; the small mammal stays silent)
+export const NO_HURT = ['mammal'];
+export const SEA_BREATH = { kinds: ['mosasaur', 'plesio', 'turtle'], breath: 'DINO — SEA BREATH' };
+export const HURT_SOUNDS = Object.values(GROUPS).flatMap((g) => g.kinds.filter((kind) => !NO_HURT.includes(kind)).map((kind) => ({ kind, patch: g.hurt })));
+export const MOMENT_STRIDE = 5;
+// (a moment goes through chooseCalls as a call with its own `why`, counted apart from the calls)
+export const WHY_HURT = 10, WHY_BREATH = 11;
+export const PATCHES = [...new Set([...CALL_SOUNDS.map((c) => c.patch), ...HURT_SOUNDS.map((c) => c.patch), SEA_BREATH.breath])];
 // how a call is heard: full within `near` m; as near / distance beyond; faded to nothing over the last `edge` share of
 // how far it carries; under `least` it is not played. `air`: the open air's echo a call keeps, louder in share far off.
-export const HEAR = { near: 25, edge: 0.4, least: 0.01, air: 0.6 };
+export const HEAR = { near: 25, edge: 0.4, least: 0.01, air: 0.6, breath: 150 };
+// how far a sound of an animal of `kg` carries, for one that carries `at1t` metres for a 1-tonne animal: as the run's calls
+// (behaviour.js callReachOf: weight to the power 0.3, a 7-tonne tyrant about 1.8 times as far)
+export const carryOf = (kg, at1t) => at1t * Math.pow(Math.max(0.05, kg) / 1000, 0.3);
 export const LIMITS = { most: 3, herdR: 300, herdWin: 4, herdMost: 2, breath: 1.5, stagger: [1.5, 2.2], wait: 2.5, memory: 60, kindPerMin: 8, jitter: 0.12, semi: 0.6, loud: [0.8, 1], speeds: [1, 10], jump: 10 };
 // how high a caller of `kg` calls against its group's middle `ref` (kg): semitones, up for lighter, down for heavier
 export const PITCH = { perDouble: 2, high: 7, low: 3.5 };
@@ -79,6 +108,9 @@ export function groupMiddles(kgByKind) {
     for (const k of g.kinds) out[k] = mid;
     out[name] = mid;
   }
+  // (DINO SOUND 3: the sea animals that breathe, one middle for the three)
+  const sea = SEA_BREATH.kinds.flatMap((k) => kgByKind[k] || []).filter((x) => x > 0);
+  if (sea.length) { const mid = Math.sqrt(Math.min(...sea) * Math.max(...sea)); for (const k of SEA_BREATH.kinds) out[k] = mid; out.sea = mid; }
   return out;
 }
 const KEY = 'dinolab.sound';
@@ -115,17 +147,19 @@ export function chooseCalls(calls, o, L = LIMITS) {
     const patch = o.patchOf(k, why); if (!patch) { drop('other call'); continue; }
     const at = o.place(x, y), d = Math.hypot(at.x - o.eye.x, at.y - o.eye.y, at.z - o.eye.z), gain = heardGain(d, r);
     if (gain < HEAR.least) { drop('too far'); continue; }
+    // (DINO SOUND 3: a hurt cry or a breath is counted apart from its kind's calls: `key`; a call's key is its kind)
+    const key = why >= WHY_HURT ? why * 100 + k : k;
     // (the nearest and the rarest first: loudness, less for each time its kind was heard in the last LIMITS.memory s)
-    cand.push({ patch, k, x, y, at, d, r, kg, gain, first: gain / (1 + heardOf(k)) });
+    cand.push({ patch, k, key, i, x, y, at, d, r, kg, gain, first: gain / (1 + heardOf(key)) });
   }
   cand.sort((a, b) => b.first - a.first || a.d - b.d);
   let playing = o.playing;
   for (const c of cand) {
     if (playing >= L.most) { drop('most at once'); continue; }
-    const kind = recent.filter((q) => q.k === c.k && o.now - q.t <= L.herdWin);
+    const kind = recent.filter((q) => q.k === c.key && o.now - q.t <= L.herdWin);
     const herd = kind.filter((q) => Math.hypot(q.x - c.x, q.y - c.y) <= L.herdR);
     if (herd.length >= L.herdMost) { drop('herd'); continue; }
-    if (heardOf(c.k) >= L.kindPerMin) { drop('kind a minute'); continue; }
+    if (heardOf(c.key) >= L.kindPerMin) { drop('kind a minute'); continue; }
     // (the first of a herd starts within a moment; a second answers it a breath later; a call of a kind just heard elsewhere
     // waits for its breath to pass, or past LIMITS.wait is let go)
     const lastOf = (list) => list.reduce((m, q) => Math.max(m, q.t + q.delay), -Infinity);
@@ -139,10 +173,29 @@ export function chooseCalls(calls, o, L = LIMITS) {
     const size = o.refOf ? pitchOf(c.kg, o.refOf(c.k)) : 0;
     const semi = size + (rand() * 2 - 1) * L.semi, loud = L.loud[0] + rand() * (L.loud[1] - L.loud[0]);
     out.push({ ...c, delay, semi, size, loud });
-    recent.push({ t: o.now, x: c.x, y: c.y, k: c.k, delay });
+    recent.push({ t: o.now, x: c.x, y: c.y, k: c.key, delay });
     playing++;
   }
   return { play: out, dropped };
+}
+// (DINO SOUND 3) a frame's hurts or breaths that are to play: `list` MOMENT_STRIDE numbers each (x, y, kind, kg, id), `why`
+// WHY_HURT or WHY_BREATH; o as chooseCalls (its patchOf knows the moments' why), plus busy (Map: an animal's id -> when its
+// last cry or breath stops sounding, s: kept and trimmed here), reachOf(kg, why) -> how far it carries (m), lenOf(patch, semi)
+// -> how long it sounds (s). One animal is not started again while its last sounds, nor twice in one frame; the rest is
+// chooseCalls'. Each played one carries its animal's `id`.
+export function chooseMoments(list, why, o, L = LIMITS) {
+  const W = MOMENT_STRIDE, n = list ? Math.floor(list.length / W) : 0, ids = [], arr = [];
+  let busy = 0;
+  for (const [id, t] of o.busy) if (t <= o.now) o.busy.delete(id);
+  for (let i = 0; i < n; i++) {
+    const kg = list[i * W + 3], id = list[i * W + 4];
+    if (o.busy.has(id) || ids.includes(id)) { busy++; continue; }
+    ids.push(id); arr.push(list[i * W], list[i * W + 1], list[i * W + 2], why, o.reachOf(kg, why), kg);
+  }
+  const r = chooseCalls(Float32Array.from(arr), { ...o, stride: CALL_STRIDE }, L);
+  if (busy) r.dropped['still sounding'] = busy;
+  for (const c of r.play) { c.id = ids[c.i]; o.busy.set(c.id, o.now + c.delay + (o.lenOf ? o.lenOf(c.patch, c.semi) : 4)); }
+  return r;
 }
 
 // ---- the player ----
@@ -154,11 +207,18 @@ export function makeDinoSound({ store = KEY, kinds = [] } = {}) {
   const level = () => (S.on ? S.volume * S.volume : 0);   // (heard as louder in even steps)
   const kindNo = new Map(kinds.map((id, i) => [id, i]));
   const byCall = new Map(CALL_SOUNDS.map((c) => [kindNo.get(c.kind) + ':' + c.why, c.patch]));
+  for (const c of HURT_SOUNDS) byCall.set(kindNo.get(c.kind) + ':' + WHY_HURT, c.patch);
+  for (const kind of SEA_BREATH.kinds) byCall.set(kindNo.get(kind) + ':' + WHY_BREATH, SEA_BREATH.breath);
   const patchOf = (k, why) => byCall.get(k + ':' + why) || null;
   // (each kind's group middle weight, by kind number, once the run's weights are known: setSizes)
   let mids = [];
   const refOf = (k) => mids[k] || 0;
   S.setSizes = (kgByKind) => { const m = groupMiddles(kgByKind); mids = kinds.map((id) => m[id] || 0); };
+  // (DINO SOUND 3: how far a hurt cry carries: as the animal's call, the run's "A call carries" for a 1-tonne animal)
+  let callReach = 1500;
+  S.setReach = (r) => { if (r > 0) callReach = r; };
+  const reachOf = (kg, why) => carryOf(kg, why === WHY_BREATH ? HEAR.breath : callReach);
+  const busy = new Map();
   const recent = [], voices = new Set(), loaded = new Set();
   let ctx = null, master = null, revIn = null, E = null, eye = { x: 0, y: 1e9, z: 0 }, right = { x: 1, y: 0, z: 0 }, nextId = 1;
   // (the first touch of the page: a browser plays nothing before one. The engine and the recordings are fetched then,
@@ -200,21 +260,32 @@ export function makeDinoSound({ store = KEY, kinds = [] } = {}) {
     if (first) { v.g.gain.value = gn; v.air.gain.value = Math.sqrt(gn) * HEAR.air; if (v.pan) v.pan.pan.value = p; return; }
     v.g.gain.setTargetAtTime(gn, t, 0.05); v.air.gain.setTargetAtTime(Math.sqrt(gn) * HEAR.air, t, 0.05); if (v.pan) v.pan.pan.setTargetAtTime(p, t, 0.05);
   }
-  // a frame message's calls. `now`: the lab's clock in seconds (a film's own); `place(x, y)`: a spot of the run on the land
-  S.heard = (calls, { speed, jumped = 0, now, place: where, rand = Math.random } = {}) => {
-    if (!calls || !calls.length) return [];
-    const live = S.filming ? [...voices].filter((v) => now < v.t + v.len).length : voices.size;
-    const r = chooseCalls(calls, { patchOf, refOf, place: where, eye, now, recent, playing: live, speed, jumped, rand });
+  // (how long a patch sounds at a pitch: the engine's own off switch once it is in, else the patch's own length)
+  const lenOf = (name, semi) => { const P = E && E.PATCH_PRESETS[name]; if (!P) return 4; return E.patchAutoStopTime(E.voicePatch(P, { semi })) || (P.dur || 4) / Math.pow(2, semi / 12); };
+  // (the calls or moments chosen to play: logged, kept for a film, or started)
+  function take(r, now) {
     for (const k in r.dropped) S.dropped[k] = (S.dropped[k] || 0) + r.dropped[k];
     for (const c of r.play) {
-      S.log.push({ t: now, delay: c.delay, patch: c.patch, k: c.k, kg: Math.round(c.kg * 10) / 10, x: c.at.x, y: c.at.y, z: c.at.z, d: Math.round(c.d), r: Math.round(c.r), gain: +c.gain.toFixed(4), size: +c.size.toFixed(2), semi: +c.semi.toFixed(3), loud: +c.loud.toFixed(3) });
+      S.log.push({ t: now, delay: c.delay, patch: c.patch, k: c.k, kg: Math.round(c.kg * 10) / 10, x: c.at.x, y: c.at.y, z: c.at.z, d: Math.round(c.d), r: Math.round(c.r), gain: +c.gain.toFixed(4), size: +c.size.toFixed(2), semi: +c.semi.toFixed(3), loud: +c.loud.toFixed(3), ...(c.id !== undefined ? { id: c.id } : {}) });
       if (S.log.length > 400) S.log.shift();
-      if (S.filming) { const len = E && E.PATCH_PRESETS[c.patch] ? E.patchAutoStopTime(E.voicePatch(E.PATCH_PRESETS[c.patch], { semi: c.semi })) || 4 : 4; voices.add({ id: nextId++, c, t: now + c.delay, len }); S.played++; continue; }
+      if (S.filming) { voices.add({ id: nextId++, c, t: now + c.delay, len: E && E.PATCH_PRESETS[c.patch] ? lenOf(c.patch, c.semi) : 4 }); S.played++; continue; }
       if (!ctx || ctx.state !== 'running' || !S.ready || !level()) { S.dropped['not heard yet'] = (S.dropped['not heard yet'] || 0) + 1; continue; }
       if (!loaded.has(c.patch)) { S.dropped.loading = (S.dropped.loading || 0) + 1; continue; }
       const v = voice(c, ctx.currentTime + c.delay); if (v) { voices.add(v); S.played++; }
     }
     return r.play;
+  }
+  const live = (now) => (S.filming ? [...voices].filter((v) => now < v.t + v.len).length : voices.size);
+  // a frame message's calls. `now`: the lab's clock in seconds (a film's own); `place(x, y)`: a spot of the run on the land
+  S.heard = (calls, { speed, jumped = 0, now, place: where, rand = Math.random } = {}) => {
+    if (!calls || !calls.length) return [];
+    return take(chooseCalls(calls, { patchOf, refOf, place: where, eye, now, recent, playing: live(now), speed, jumped, rand }), now);
+  };
+  // (DINO SOUND 3) a frame message's hurts ('hurt') or breaths ('breath'), as S.heard
+  S.moments = (list, what, { speed, jumped = 0, now, place: where, rand = Math.random } = {}) => {
+    if (!list || !list.length) return [];
+    const why = what === 'breath' ? WHY_BREATH : WHY_HURT;
+    return take(chooseMoments(list, why, { patchOf, refOf, place: where, eye, now, recent, playing: live(now), speed, jumped, rand, busy, reachOf, lenOf }), now);
   };
   // each drawn frame: where the ears are (the camera) and which way is right on the screen
   S.update = (e, rt, now) => {
@@ -237,8 +308,7 @@ export function makeDinoSound({ store = KEY, kinds = [] } = {}) {
     const oc = new OfflineAudioContext(1, 1, 44100);
     for (const name of PATCHES) if (E.PATCH_PRESETS[name]) { await E.loadPatchClips(oc, E.PATCH_PRESETS[name]); loaded.add(name); }
   };
-  const add0 = S.heard;
-  S.heard = (calls, o) => { const before = new Set(voices); const r = add0(calls, o); if (F) for (const v of voices) if (!before.has(v)) F.all.push(v); return r; };
+  for (const fn of ['heard', 'moments']) { const f0 = S[fn]; S[fn] = (...a) => { const before = new Set(voices); const r = f0(...a); if (F) for (const v of voices) if (!before.has(v)) F.all.push(v); return r; }; }
   S.filmFrames = () => (F ? F.frames : []);
   S.filmFrame = (now) => { if (F) F.frames.push({ t: now, v: [...voices].map((v) => [v.id, +(v.gain || 0).toFixed(5), +(v.side || 0).toFixed(4)]) }); };
   S.filmVoices = () => (F ? F.all.map((v) => ({ id: v.id, t: v.t, patch: v.c.patch, semi: v.c.semi, loud: v.c.loud, d: Math.round(v.c.d) })) : []);

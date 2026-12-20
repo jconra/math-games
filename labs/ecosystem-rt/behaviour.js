@@ -2597,6 +2597,7 @@ function strike(sim, a, b) {
     else { a.thinkAt = tick; if (b.m > 300) sim.note(sim.lines[a.lin].name + ' killed an attacking ' + sim.lines[b.lin].name); }
     return;
   }
+  if (sim.hurtLog !== undefined) sim.hurtLog.push(b.x, b.y, b.k, b.m, b.id);   // (DINO SOUND 3: struck and lived, for the Dino Lab's hurt cry: kept only when the engine asks, read by nothing here)
   // the one struck reacts at once; a hunter hurt by its prey learns, and may think better of it
   if (b.state !== FIGHT && b.state !== FLEE) b.thinkAt = tick;
   wake(sim, b);   // (a blow wakes it: it steps at the next half-second)

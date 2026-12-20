@@ -40,7 +40,7 @@ import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.j
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
 import { makeSeaLook } from './sea.js?v=2';
 import { showCard, groupWord } from './card.js?v=15';
-import { makeDinoSound, LIMITS as SOUND_LIMITS } from './sound.js?v=2';
+import { makeDinoSound, LIMITS as SOUND_LIMITS } from './sound.js?v=3';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=24';
 
 const Q = new URLSearchParams(location.search);
@@ -111,6 +111,7 @@ function onMsg(m) {
     for (const sp of SPECIES) adultLen[sp.id] = (sp.forms || [0]).map((_, f) => formLen(sp, f, formAdult(sp, f, T), T));
     // (DINO SOUND 2: each species' grown weight, so the sound pitches a call by its caller's weight against its group's middle)
     sound.setSizes(Object.fromEntries(SPECIES.map((sp) => [sp.id, (sp.forms || [0]).map((_, f) => formAdult(sp, f, T))])));
+    sound.setReach(T.callReach);   // (DINO SOUND 3: a hurt cry carries as far as the animal's call)
     H = { n: 0, every: TPD / 2, perYear: TPY, plants: [[], [], []], pop: [], lines: [], traits: [], years: 0 };
     refreshAll();
   } else if (m.type === 'hist') {
@@ -126,6 +127,9 @@ function onMsg(m) {
     const was = st.paused !== m.paused || st.speed !== m.speed, tick0 = st.tick;
     // (DINO SOUND 1: the calls made since the last frame, for the lab's sound: sound.js decides which are heard)
     if (m.calls && m.calls.length) sound.heard(m.calls, { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: spotOf });
+    // (DINO SOUND 3: an animal struck that lived cries; a sea animal come up for air breathes, heard from the water's surface)
+    if (m.hurts && m.hurts.length) sound.moments(m.hurts, 'hurt', { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: spotOf });
+    if (m.breaths && m.breaths.length) sound.moments(m.breaths, 'breath', { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: seaSpotOf });
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.seaDead = m.seaDead || null; st.beach = m.beach || null; st.tps = m.tps; st.at = performance.now();
     // (DINO SOUND 2: the drawing clock hears of each frame, and the animals' stretches are kept a few frames back)
     const tNow = simNow(), cr = clock.frame(m, st.at); tracks.take(m.buf, m.n, m.tick, tNow); if (cr === 'start' || cr === 'jump') tracks.forget();
@@ -155,6 +159,7 @@ const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
 // (a film's sound is on the film's drawn time, so a call is heard as it is seen)
 const soundNow = () => (filmT != null ? (filmT - FILM_LAG) * TICK : performance.now() / 1000);
 const spotOf = (x, y) => { const X = x - L.world / 2, Z = y - L.world / 2; return { x: X, y: ground(X, Z) + 2, z: Z }; };
+const seaSpotOf = (x, y) => ({ x: x - L.world / 2, y: L.sea + 0.5, z: y - L.world / 2 });
 const earRight = new THREE.Vector3();
 
 // ---- the strip along the top: pause, the speeds, the whole island ----
@@ -311,16 +316,16 @@ builders.run = (body) => {
 // THE SOUND WINDOW
 builders.sound = (body) => {
   const sp = SOUND_LIMITS.speeds.map((v) => v + '×').join(' and ');
-  const g = group('Sound', true, 'What the island sounds like: every land animal\'s call (a male calling on his ground or for females, a female calling for a male) and its warning when it notices a hunter, one sound for each group of animals. You hear each from where it is called, louder the nearer the camera is, from the left or the right as it is on the screen, and not at all beyond where its call carries. A young one, or a small kind of its group, calls higher; the biggest a little lower. The sea animals are quiet for now.');
+  const g = group('Sound', true, 'What the island sounds like: every land animal\'s call (a male calling on his ground or for females, a female calling for a male) and its warning when it notices a hunter, one sound for each group of animals. You hear each from where it is called, louder the nearer the camera is, from the left or the right as it is on the screen, and not at all beyond where its call carries. An animal bitten or struck that lives cries out, with its group\'s hurt cry; a mosasaur, plesiosaur or giant turtle coming up for air is heard breathing, quietly, near the water. A young one, or a small kind of its group, sounds higher; the biggest a little lower.');
   const onB = chip('', '', () => { sound.setOn(!sound.on); sync(); });
   const [volRow, volSync] = control(['volume', 'Volume', 0, 1, 0.05, 'How loud the island\'s sounds are (kept in this browser).', (v) => Math.round(v * 100) + '%'], { get: () => sound.volume, set: (k, v) => sound.setVolume(v), changed: () => {} });
   const note = el('div', 'cw-note');
   g.append(row(onB), volRow, note); body.append(g);
   const sync = () => {
     onB.textContent = sound.on ? 'Sound on' : 'Sound off'; onB.classList.toggle('on', sound.on);
-    onB.title = 'On: the island\'s sounds play (a browser plays none until the page has been touched once). Calls play only at ' + sp + ': faster, the animals call several times a second and jump about, so the lab keeps quiet. The nearest and the kinds heard least go first; of one herd calling at once only the nearest ' + SOUND_LIMITS.herdMost + ' are heard, the second answering the first; the same kind never twice in a breath, and never more than ' + SOUND_LIMITS.most + ' calls at a time. Kept in this browser.';
+    onB.title = 'On: the island\'s sounds play (a browser plays none until the page has been touched once). Calls play only at ' + sp + ': faster, the animals call several times a second and jump about, so the lab keeps quiet. The nearest and the kinds heard least go first; of one herd calling at once only the nearest ' + SOUND_LIMITS.herdMost + ' are heard, the second answering the first; the same kind never twice in a breath, and never more than ' + SOUND_LIMITS.most + ' sounds at a time. Hurt cries and breaths go by the same rules, counted apart from the calls, and one animal\'s cry is not started again while its last one sounds. Kept in this browser.';
     const s = sound.state();
-    note.textContent = (s.woken ? '' : 'Touch or click the page once to let it play sound. ') + 'Calls heard so far: ' + s.played + '. Heard only at ' + sp + '.';
+    note.textContent = (s.woken ? '' : 'Touch or click the page once to let it play sound. ') + 'Sounds heard so far: ' + s.played + '. Heard only at ' + sp + '.';
     volSync();
   };
   refreshers.sound = sync;

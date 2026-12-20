@@ -402,6 +402,7 @@ function act(sim, S, a, dt) {
       const up = a.z <= airZ(a) + 0.4;
       if (Math.hypot(a.tx - a.x, a.ty - a.y) < 4 + a.len) ahead(S, a, w, 30);
       swim(sim, S, a, dt, up ? a.walk * 0.25 : a.walk * 0.8);
+      if (up && a.atAir === 0 && sim.breathLog !== undefined) sim.breathLog.push(a.x, a.y, a.k, a.m, a.id);   // (DINO SOUND 3: up for air, for the Dino Lab's breath: kept only when the engine asks, read by nothing here)
       if (up) { a.atAir += dt; if (a.air >= 0.999 && a.atAir > 8) { a.atAir = 0; a.thinkAt = tick; a.state = WANDER; roamTo(sim, S, a, 150); } } else a.atAir = 0;
       break;
     }
