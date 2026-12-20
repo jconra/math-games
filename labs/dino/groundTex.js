@@ -15,7 +15,7 @@
 // `?ground=0` in the address leaves the ground plain (terrain.js does not dress it), to compare.
 import * as THREE from 'three';
 import { ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, RATIO } from './groundPaint.js?v=1';
-import { looks } from './land.js';
+import { looks } from './land.js?v=2';
 
 // each tile's size on the ground in metres (the two copies are read at this and at 0.87 of it, turned)
 export const TILE = { meadow: 2.6, dirt: 3.3, litter: 2.9, stone: 5.0, sand: 2.3, strataW: 11, strataH: 7, noise: 211, mid: 37, fine: 0.7, pebble: 1.3 };

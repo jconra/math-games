@@ -129,17 +129,57 @@ export function chunkArrays(L, ci, cj, step, C, forest = null, skirt = true, map
   if (skirt) {
     // (the rim of the piece, in order round it, and a copy of it hanging below: a wall nobody sees unless a neighbour
     // made at another step leaves a crack, which it then fills)
-    const ring = [];
-    for (let a = 0; a < ni; a++) ring.push(a);
-    for (let b = 1; b < nj; b++) ring.push(b * ni + ni - 1);
-    for (let a = ni - 2; a >= 0; a--) ring.push((nj - 1) * ni + a);
-    for (let b = nj - 2; b >= 1; b--) ring.push(b * ni);
+    const ring = ringOf(ni, nj);
     const drop = Math.max(2, step * cell * 0.9);
     ring.forEach((v, r) => { const w = grid + r; pos[w * 3] = pos[v * 3]; pos[w * 3 + 1] = pos[v * 3 + 1] - drop; pos[w * 3 + 2] = pos[v * 3 + 2]; for (let q = 0; q < 3; q++) { nor[w * 3 + q] = nor[v * 3 + q]; col[w * 3 + q] = col[v * 3 + q] * 0.8; } if (mix) for (let q = 0; q < 4; q++) mix[w * 4 + q] = mix[v * 4 + q]; });
     for (let r = 0; r < ring.length; r++) { const a = ring[r], b = ring[(r + 1) % ring.length], a2 = grid + r, b2 = grid + (r + 1) % ring.length; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); }
   }
   let lo = Infinity, hi = -Infinity; for (let v = 0; v < grid; v++) { const y = pos[v * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
-  return { pos, nor, col, mix, index: V > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), tris: idx.length / 3, lo, hi, centre: [((i0 + i1) / 2 + 0.5) * cell - half, (lo + hi) / 2, ((j0 + j1) / 2 + 0.5) * cell - half], radius: Math.hypot((i1 - i0) * cell, (j1 - j0) * cell, hi - lo) / 2 };
+  return { pos, nor, col, mix, index: V > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), tris: idx.length / 3, lo, hi, centre: [((i0 + i1) / 2 + 0.5) * cell - half, (lo + hi) / 2, ((j0 + j1) / 2 + 0.5) * cell - half], radius: Math.hypot((i1 - i0) * cell, (j1 - j0) * cell, hi - lo) / 2,
+    flat: Math.hypot((i1 - i0) * cell, (j1 - j0) * cell) / 2, is, js, ni, nj, grid, ring: skirt ? ringOf(ni, nj) : null, drop: Math.max(2, step * cell * 0.9) };
+}
+const ringOf = (ni, nj) => { const ring = []; for (let a = 0; a < ni; a++) ring.push(a); for (let b = 1; b < nj; b++) ring.push(b * ni + ni - 1); for (let a = ni - 2; a >= 0; a--) ring.push((nj - 1) * ni + a); for (let b = nj - 2; b >= 1; b--) ring.push(b * ni); return ring; };
+// the ground's steps by distance (m from the eye to a piece's nearest point), for each quality (terrain.js)
+export const GROUND_STEPS = { potato: [[220, 2], [700, 4], [1e9, 8]], normal: [[260, 1], [700, 2], [1600, 4], [1e9, 8]], gaming: [[420, 1], [1000, 2], [2200, 4], [1e9, 8]] };
+// GROUND THAT NEVER CHANGES IN A BLOCK (DINO VIEW 1): a piece of ground made at one step is drawn, further off, as the next
+// coarser step would draw it, smoothly by each corner's own distance from the eye, so when the whole piece changes over
+// to the coarser step (or back) nothing on the screen moves. morphArrays(fine, coarse) gives each corner of the fine piece
+// (and its skirt) what the coarse piece shows at that very point: its height, normal, colour and ground kinds, read off
+// the coarse triangle it lies in (split along the same diagonal the coarse piece is). Both from chunkArrays (same piece).
+//   -> { y: Float32Array, nor: Float32Array (3 a corner), col (3), mix (4, or null) }
+export function morphArrays(f, c) {
+  const V = f.pos.length / 3, y = new Float32Array(V), nor = new Float32Array(V * 3), col = new Float32Array(V * 3), mix = f.mix && c.mix ? new Float32Array(V * 4) : null;
+  const ci = c.is, cj = c.js, cn = c.ni;
+  const cellOf = (list, v) => { let a = 0; while (a < list.length - 2 && list[a + 1] <= v) a++; return a; };
+  const w = [0, 0, 0], q = [0, 0, 0];
+  const put = (o, k) => {          // (corner o of the fine grid: the coarse triangle's corners q, by weights w)
+    y[o] = c.pos[q[0] * 3 + 1] * w[0] + c.pos[q[1] * 3 + 1] * w[1] + c.pos[q[2] * 3 + 1] * w[2];
+    for (let d = 0; d < 3; d++) { nor[o * 3 + d] = c.nor[q[0] * 3 + d] * w[0] + c.nor[q[1] * 3 + d] * w[1] + c.nor[q[2] * 3 + d] * w[2]; col[o * 3 + d] = c.col[q[0] * 3 + d] * w[0] + c.col[q[1] * 3 + d] * w[1] + c.col[q[2] * 3 + d] * w[2]; }
+    if (mix) for (let d = 0; d < 4; d++) mix[o * 4 + d] = c.mix[q[0] * 4 + d] * w[0] + c.mix[q[1] * 4 + d] * w[1] + c.mix[q[2] * 4 + d] * w[2];
+  };
+  for (let b = 0; b < f.nj; b++) for (let a = 0; a < f.ni; a++) {
+    const i = f.is[a], j = f.js[b], A = cellOf(ci, i), B = cellOf(cj, j), u = (i - ci[A]) / (ci[A + 1] - ci[A]), v = (j - cj[B]) / (cj[B + 1] - cj[B]);
+    const v00 = B * cn + A, v10 = v00 + 1, v01 = v00 + cn, v11 = v01 + 1, h = (k) => c.pos[k * 3 + 1];
+    if (Math.abs(h(v00) - h(v11)) < Math.abs(h(v10) - h(v01))) {          // (the diagonal from corner 00 to 11, as chunkArrays splits it)
+      if (v >= u) { q[0] = v00; q[1] = v01; q[2] = v11; w[0] = 1 - v; w[1] = v - u; w[2] = u; } else { q[0] = v00; q[1] = v10; q[2] = v11; w[0] = 1 - u; w[1] = u - v; w[2] = v; }
+    } else if (u + v <= 1) { q[0] = v00; q[1] = v10; q[2] = v01; w[0] = 1 - u - v; w[1] = u; w[2] = v; }
+    else { q[0] = v11; q[1] = v10; q[2] = v01; w[0] = u + v - 1; w[1] = 1 - v; w[2] = 1 - u; }
+    put(b * f.ni + a);
+  }
+  // (the skirt hangs from its rim corner, as far below the coarse surface as the fine skirt hangs below the fine)
+  if (f.ring) f.ring.forEach((o, r) => { const s = f.grid + r; y[s] = y[o] - f.drop; for (let d = 0; d < 3; d++) { nor[s * 3 + d] = nor[o * 3 + d]; col[s * 3 + d] = col[o * 3 + d] * 0.8; } if (mix) for (let d = 0; d < 4; d++) mix[s * 4 + d] = mix[o * 4 + d]; });
+  return { y, nor, col, mix };
+}
+// where a piece at a step goes over to the coarser one's look, by a corner's distance from the eye (metres along the
+// ground): [from, to]. steps: [[distance, step], ...]; terrain.js picks a piece's step by its middle's distance less 0.75
+// of its radius R; flat: the piece's flat half-width (middle to corner). Every corner is fully at the coarser look before
+// the piece can change over to the coarser step (to: the nearest a corner can be then), and none has begun to change while
+// the piece could still have just come from the finer step (from: the furthest a corner can be then). The coarsest step
+// never changes: null.
+export function morphBand(steps, step, R, flat) {
+  const k = steps.findIndex((s) => s[1] === step); if (k < 0 || k === steps.length - 1) return null;
+  const to = steps[k][0] + 0.75 * R - flat - 8, from = k > 0 ? steps[k - 1][0] + 0.75 * R + flat + 8 : to * 0.55;   // (8 m spare: the eye moves between frames)
+  return from < to ? [from, to] : null;
 }
 // the rivers and lakes: one surface over every water cell at its water's level (the corners shared, each the mean of
 // the water cells round it, so a river runs down smoothly instead of in steps)

@@ -20,7 +20,7 @@
 //     own distance from the eye), laid out beyond where it is drawn, so no patch of tufts comes on at once; the tufts are
 //     let go only when every one is sunk.
 import { Flora } from '../flora/lib/flora.js?v=54';
-import { grassSpots } from './land.js';
+import { grassSpots } from './land.js?v=2';
 import { PX, GRASS_RISE, GRASS_LAY, treeReach, relayTrees, relayGrass, grassNear } from './reach.js?v=1';
 
 // for each quality: the form drawn near (whole), the picture's size beyond it (far: the library's FAR, which also says
