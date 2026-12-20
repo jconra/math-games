@@ -56,7 +56,8 @@
 //   duck-bills' calls a minute): the nearest and rarest first, of one kind within LIMITS.herdR only LIMITS.herdMost in
 //   LIMITS.herdWin s, never two of a kind in a breath, one kind's cries at most LIMITS.kindPerMin a minute, at most LIMITS.most
 //   sounds at once of all of them together. One rule more, for a fight with many blows: one animal's cry (or breath) is not
-//   started again while its last one sounds (chooseMoments).
+//   started again while its last one sounds, nor within LIMITS.cryEvery s of its last (chooseMoments: in a hunt the prey is
+//   bitten every second or two, and without it a bitten duck-bill cried every 2 s, the herd rule's pace).
 //   S.moments(list, 'hurt' | 'breath', { speed, jumped, now, place })   for each frame message's hurts and breaths
 //   S.setReach(callReach)   the run's "A call carries" (m, for a 1-tonne animal), from the world message's table
 export const PATCH_FILE = './audio/patch.js?v=3';
@@ -90,7 +91,7 @@ export const HEAR = { near: 25, edge: 0.4, least: 0.01, air: 0.6, breath: 150 };
 // how far a sound of an animal of `kg` carries, for one that carries `at1t` metres for a 1-tonne animal: as the run's calls
 // (behaviour.js callReachOf: weight to the power 0.3, a 7-tonne tyrant about 1.8 times as far)
 export const carryOf = (kg, at1t) => at1t * Math.pow(Math.max(0.05, kg) / 1000, 0.3);
-export const LIMITS = { most: 3, herdR: 300, herdWin: 4, herdMost: 2, breath: 1.5, stagger: [1.5, 2.2], wait: 2.5, memory: 60, kindPerMin: 8, jitter: 0.12, semi: 0.6, loud: [0.8, 1], speeds: [1, 10], jump: 10 };
+export const LIMITS = { most: 3, herdR: 300, herdWin: 4, herdMost: 2, breath: 1.5, stagger: [1.5, 2.2], wait: 2.5, memory: 60, kindPerMin: 8, jitter: 0.12, semi: 0.6, loud: [0.8, 1], speeds: [1, 10], jump: 10, cryEvery: 5 };
 // how high a caller of `kg` calls against its group's middle `ref` (kg): semitones, up for lighter, down for heavier
 export const PITCH = { perDouble: 2, high: 7, low: 3.5 };
 export function pitchOf(kg, ref, P = PITCH) {
@@ -181,8 +182,8 @@ export function chooseCalls(calls, o, L = LIMITS) {
 // (DINO SOUND 3) a frame's hurts or breaths that are to play: `list` MOMENT_STRIDE numbers each (x, y, kind, kg, id), `why`
 // WHY_HURT or WHY_BREATH; o as chooseCalls (its patchOf knows the moments' why), plus busy (Map: an animal's id -> when its
 // last cry or breath stops sounding, s: kept and trimmed here), reachOf(kg, why) -> how far it carries (m), lenOf(patch, semi)
-// -> how long it sounds (s). One animal is not started again while its last sounds, nor twice in one frame; the rest is
-// chooseCalls'. Each played one carries its animal's `id`.
+// -> how long it sounds (s). One animal is not started again while its last sounds or within LIMITS.cryEvery s of its last,
+// nor twice in one frame; the rest is chooseCalls'. Each played one carries its animal's `id`.
 export function chooseMoments(list, why, o, L = LIMITS) {
   const W = MOMENT_STRIDE, n = list ? Math.floor(list.length / W) : 0, ids = [], arr = [];
   let busy = 0;
@@ -194,7 +195,7 @@ export function chooseMoments(list, why, o, L = LIMITS) {
   }
   const r = chooseCalls(Float32Array.from(arr), { ...o, stride: CALL_STRIDE }, L);
   if (busy) r.dropped['still sounding'] = busy;
-  for (const c of r.play) { c.id = ids[c.i]; o.busy.set(c.id, o.now + c.delay + (o.lenOf ? o.lenOf(c.patch, c.semi) : 4)); }
+  for (const c of r.play) { c.id = ids[c.i]; o.busy.set(c.id, o.now + c.delay + Math.max(L.cryEvery, o.lenOf ? o.lenOf(c.patch, c.semi) : 4)); }
   return r;
 }
 

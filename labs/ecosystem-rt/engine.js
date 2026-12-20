@@ -30,7 +30,7 @@ export const CALL_STRIDE = 6;
 export const MOMENT_STRIDE = 5, MOST_MOMENTS = 60;
 // (the run keeps them only when asked: behaviour.js strike and sea.js BREATHE push to these lists when they are there; nothing in
 // the run reads them, so the run is the same with them as without)
-function momentsOf(L) {
+export function momentsOf(L) {
   const n = Math.min(MOST_MOMENTS, Math.floor(L.length / MOMENT_STRIDE)), out = Float32Array.from(L.slice(L.length - n * MOMENT_STRIDE));
   L.length = 0; return out;
 }

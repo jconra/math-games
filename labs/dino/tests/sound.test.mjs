@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { heardGain, panOf, chooseCalls, pitchOf, groupMiddles, CALL_SOUNDS, GROUPS, PATCHES, HEAR, LIMITS, PITCH, PATCH_FILE, CALL_STRIDE } from '../sound.js';
+import { heardGain, panOf, chooseCalls, chooseMoments, pitchOf, groupMiddles, carryOf, CALL_SOUNDS, HURT_SOUNDS, SEA_BREATH, NO_HURT, GROUPS, PATCHES, HEAR, LIMITS, PITCH, PATCH_FILE, CALL_STRIDE, MOMENT_STRIDE, WHY_HURT, WHY_BREATH } from '../sound.js';
 import { CALL_STRIDE as ENGINE_STRIDE } from '../../ecosystem-rt/engine.js?v=24';
 import { SPECIES } from '../../ecosystem-rt/species.js?v=21';
 import * as E from '../audio/patch.js';
@@ -14,6 +14,9 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const DUCK = SPECIES.findIndex((s) => s.id === 'duckbill'), RAPTOR = SPECIES.findIndex((s) => s.id === 'raptor'), SEA = SPECIES.findIndex((s) => s.id === 'mosasaur');
 const kinds = SPECIES.map((s) => s.id);
 const byCall = new Map(CALL_SOUNDS.map((c) => [kinds.indexOf(c.kind) + ':' + c.why, c.patch]));
+// (DINO SOUND 3: the hurt cries and the breath, as the lab's player maps them)
+for (const c of HURT_SOUNDS) byCall.set(kinds.indexOf(c.kind) + ':' + WHY_HURT, c.patch);
+for (const k of SEA_BREATH.kinds) byCall.set(kinds.indexOf(k) + ':' + WHY_BREATH, SEA_BREATH.breath);
 const patchOf = (k, why) => byCall.get(k + ':' + why) || null;
 // (a run's spot on the land as the lab places it: flat ground here, the camera's eye at the origin, 2 m up)
 const place = (x, y) => ({ x, y: 0, z: y });
@@ -27,7 +30,7 @@ test('every land group\'s call and warning plays, each with its own patch; the s
   // (why 2 a warning plays the group's warning; 0 a male on his ground, 1 a male calling females and 3 a female calling a male
   // all play its call)
   assert.equal(Object.keys(GROUPS).length, 8);
-  assert.equal(PATCHES.length, 16);
+  assert.equal(PATCHES.length, 16 + 8 + 1, 'the calls and warnings, the 8 hurt cries and the breath');
   const kindsIn = Object.values(GROUPS).flatMap((g) => g.kinds);
   assert.deepEqual([...kindsIn].sort(), SPECIES.filter((sp) => !sp.sea).map((sp) => sp.id).sort(), 'every land kind is in one group');
   for (const sp of SPECIES) {
@@ -177,13 +180,13 @@ test('only at the speeds that play (1x and 10x), and never for a frame that skip
 test('the lab\'s copy of the Sound Lab\'s engine: made by tools/sync.mjs, with the patch and its recording beside it', () => {
   const text = fs.readFileSync(here('../audio/patch.js'), 'utf8');
   assert.match(text.split('\n')[0], /^\/\/ MADE BY THE SOUND LAB, do not edit it here: tools\/sync\.mjs dino, from the Sound Lab at commit [0-9a-f]{7}\./);
-  assert.equal(PATCH_FILE, './audio/patch.js?v=2');
+  assert.equal(PATCH_FILE, './audio/patch.js?v=3');
   assert.equal(CALL_SOUNDS.length, 15 * 4);
   for (const name of PATCHES) {
     const P = E.PATCH_PRESETS[name];
     assert.ok(P, name);
     assert.equal(E.clipsOf(P).length, 1, name);
-    for (const f of E.clipsOf(P)) assert.ok(fs.statSync(here('../audio/clips/' + f)).size > 10000, f);
+    for (const f of E.clipsOf(P)) assert.ok(fs.statSync(here('../audio/clips/' + f)).size > 5000, f);   // (the shortest, the little ones' hurt cry: 1 s, 8 KB)
   }
 });
 
@@ -215,4 +218,87 @@ test('the engine plays a recording: its length at its speed, voicePatch turns it
   built = 0;
   E.playPatch(fake, null, node(), node(), P);
   assert.equal(built, 1, 'once it is in, it plays');
+});
+
+// ---------------------------------------------------------------- DINO SOUND 3: the hurt cries and the breath ----
+const kindOf = (id) => kinds.indexOf(id);
+// (a frame's moments: x, y, kind, kg, id)
+const moments = (...list) => Float32Array.from(list.flatMap((m) => [m.x, m.y, m.k ?? DUCK, m.kg ?? 3000, m.id ?? 1]));
+const mopts = (over = {}) => ({ ...opts(), busy: new Map(), reachOf: (kg, why) => carryOf(kg, why === WHY_BREATH ? HEAR.breath : 1500), lenOf: () => 2, ...over });
+
+test('a hurt cry for every land group as its calls go (the small mammal silent), a breath only for the three that breathe air', () => {
+  assert.equal(MOMENT_STRIDE, 5);
+  for (const sp of SPECIES) {
+    const g = Object.values(GROUPS).find((q) => q.kinds.includes(sp.id)), k = kindOf(sp.id);
+    assert.equal(patchOf(k, WHY_HURT), sp.sea || NO_HURT.includes(sp.id) ? null : g.hurt, sp.id + ' hurt');
+    assert.equal(patchOf(k, WHY_BREATH), ['mosasaur', 'plesio', 'turtle'].includes(sp.id) ? SEA_BREATH.breath : null, sp.id + ' breath');
+  }
+  assert.deepEqual(NO_HURT, ['mammal']);
+  assert.equal(new Set(Object.values(GROUPS).map((g) => g.hurt)).size, 8);
+  const r = chooseMoments(moments({ x: 30, y: 0, id: 1 }, { x: 0, y: 50, k: kindOf('mammal'), id: 2 }, { x: 0, y: -40, k: kindOf('shark'), id: 3 }), WHY_HURT, mopts());
+  assert.deepEqual(r.play.map((c) => [c.patch, c.id]), [['DINO — DUCK-BILL HURT', 1]]);
+  assert.equal(r.dropped['other call'], 2);
+  const b = chooseMoments(moments({ x: 30, y: 0, k: kindOf('mosasaur'), kg: 10000, id: 4 }, { x: 0, y: 20, k: kindOf('shark'), id: 5 }), WHY_BREATH, mopts());
+  assert.deepEqual(b.play.map((c) => [c.patch, c.id]), [['DINO — SEA BREATH', 4]]);
+});
+
+test('one animal\'s cry is not started again while its last one sounds, nor within LIMITS.cryEvery s, nor twice in one frame; then it may cry again', () => {
+  const o = mopts({ lenOf: () => 2.5 });
+  const a = chooseMoments(moments({ x: 30, y: 0, id: 9 }, { x: 31, y: 0, id: 9 }), WHY_HURT, o);
+  assert.equal(a.play.length, 1); assert.equal(a.dropped['still sounding'], 1);
+  const until = 100 + a.play[0].delay + Math.max(2.5, LIMITS.cryEvery);
+  assert.ok(LIMITS.cryEvery >= 3 && LIMITS.cryEvery <= 8);
+  for (const t of [100.5, 101.5, 100 + a.play[0].delay + 2.6, until - 0.05]) assert.equal(chooseMoments(moments({ x: 30, y: 0, id: 9 }), WHY_HURT, { ...o, now: t }).play.length, 0, 'at ' + t);
+  const other = chooseMoments(moments({ x: 0, y: 900, id: 10 }), WHY_HURT, { ...o, now: 101 });
+  assert.equal(other.play.length, 1, 'another of its kind, out of its herd, a breath later: heard');
+  assert.equal(chooseMoments(moments({ x: 30, y: 0, id: 9 }), WHY_HURT, { ...o, now: until + 1.6 }).play.length, 1, 'once its cry is over');
+  const long = mopts({ lenOf: () => LIMITS.cryEvery + 2 }), l1 = chooseMoments(moments({ x: 30, y: 0, id: 4 }), WHY_HURT, long);
+  assert.equal(chooseMoments(moments({ x: 30, y: 0, id: 4 }), WHY_HURT, { ...long, now: 100 + l1.play[0].delay + LIMITS.cryEvery + 1 }).play.length, 0, 'a long cry is never cut across by its own next');
+});
+
+test('a hunt with many blows is no machine gun: a minute of a pack biting two duck-bills every half second', () => {
+  const o = mopts({ lenOf: () => 1.7 }); const starts = [];
+  for (let t = 0; t < 60; t += 0.5) {
+    const r = chooseMoments(moments({ x: 40, y: 0, id: 1 }, { x: 44, y: 3, id: 2 }, ...(t % 2 === 0 ? [{ x: 42, y: -3, k: RAPTOR, kg: 60, id: 3 }] : [])), WHY_HURT, { ...o, now: 100 + t });
+    for (const c of r.play) starts.push([100 + t + c.delay, c.k, c.id]);
+  }
+  const duck = starts.filter((s) => s[1] === DUCK), rap = starts.filter((s) => s[1] === RAPTOR);
+  assert.ok(duck.length <= LIMITS.kindPerMin && rap.length <= LIMITS.kindPerMin, 'one kind\'s cries at most ' + LIMITS.kindPerMin + ' a minute: ' + duck.length + ', ' + rap.length);
+  assert.ok(duck.length >= 4 && rap.length >= 4, 'but heard: ' + duck.length + ', ' + rap.length);
+  starts.sort((a, b) => a[0] - b[0]);
+  for (const s of starts) assert.ok(starts.filter((q) => q[0] <= s[0] && q[0] + 1.7 > s[0]).length <= 2, 'at most one of each kind sounding at a time');
+  console.log('# a minute of blows: ' + duck.length + ' duck-bill cries and ' + rap.length + ' raptor cries, at ' + starts.map((q) => (q[0] - 100).toFixed(1)).join(' '));
+  for (const id of [1, 2, 3]) { const s = starts.filter((q) => q[2] === id); for (let i = 1; i < s.length; i++) assert.ok(s[i][0] - s[i - 1][0] >= LIMITS.cryEvery - 1e-9, 'one animal at most once in ' + LIMITS.cryEvery + ' s'); }
+  for (const s of duck) assert.ok(duck.filter((q) => q[0] >= s[0] && q[0] < s[0] + LIMITS.herdWin).length <= LIMITS.herdMost, 'of one fight, ' + LIMITS.herdMost + ' at most in ' + LIMITS.herdWin + ' s');
+});
+
+test('the cries are counted apart from the calls: a herd that warned all minute still cries when bitten, and the calls keep their 8', () => {
+  const recent = []; let t = 0;
+  for (; recent.filter((q) => q.k === DUCK).length < LIMITS.kindPerMin; t += 1) chooseCalls(calls({ x: 40 + (t % 2) * 700, y: 0 }), opts({ recent, now: 100 + t }));
+  assert.ok(t < 40, 'the duck-bills\' warnings used their minute in ' + t + ' s');
+  const before = chooseCalls(calls({ x: 40, y: 400 }), opts({ recent, now: 100 + t + 3 }));
+  assert.equal(before.dropped['kind a minute'], 1, 'a warning more is let go');
+  const r = chooseMoments(moments({ x: 300, y: 0, id: 7 }), WHY_HURT, mopts({ recent, now: 100 + t + 6 }));
+  assert.equal(r.play.length, 1, 'a bitten duck-bill is still heard');
+  const after = chooseCalls(calls({ x: -400, y: 0 }), opts({ recent, now: 100 + t + 9 }));
+  assert.equal(after.dropped['kind a minute'], 1, 'and its cry did not give the warnings a place back');
+});
+
+test('the breath is a quiet sound of the water: heard near, not from inland; pitched by weight; at 1x and 10x only', () => {
+  const mosa = kindOf('mosasaur'), turtle = kindOf('turtle');
+  assert.ok(carryOf(10000, HEAR.breath) < 400, 'the biggest mosasaur\'s breath carries ' + Math.round(carryOf(10000, HEAR.breath)) + ' m');
+  assert.ok(carryOf(3000, 1500) > 1500, 'a hurt duck-bill carries as far as its call');
+  const near = chooseMoments(moments({ x: 60, y: 0, k: mosa, kg: 10000, id: 1 }), WHY_BREATH, mopts());
+  assert.equal(near.play.length, 1);
+  const inland = chooseMoments(moments({ x: 500, y: 0, k: mosa, kg: 10000, id: 2 }), WHY_BREATH, mopts());
+  assert.equal(inland.play.length, 0); assert.equal(inland.dropped['too far'], 1);
+  const mid = groupMiddles({ mosasaur: [10000], plesio: [350], turtle: [2200] });
+  assert.ok(Math.abs(mid.mosasaur - Math.sqrt(350 * 10000)) < 1e-6 && mid.plesio === mid.turtle);
+  const refOf = (k) => mid[kinds[k]] || 0;
+  const r = chooseMoments(moments({ x: 10, y: 0, k: turtle, kg: 2, id: 5 }, { x: 0, y: 2000, k: mosa, kg: 10000, id: 6 }), WHY_BREATH, mopts({ refOf, reachOf: () => 5000 }));
+  assert.ok(r.play[0].size > 6, 'a hatchling turtle higher: ' + r.play[0].size.toFixed(2));
+  assert.ok(r.play[1].size < -2, 'the biggest mosasaur lower: ' + r.play[1].size.toFixed(2));
+  for (const speed of [60, 600, 0]) assert.equal(chooseMoments(moments({ x: 10, y: 0, k: mosa, id: 7 }), WHY_BREATH, mopts({ speed })).play.length, 0, 'at ' + speed);
+  assert.equal(chooseMoments(moments({ x: 10, y: 0, id: 8 }), WHY_HURT, mopts({ jumped: LIMITS.jump + 1 })).play.length, 0, 'not after a skip');
+  assert.equal(chooseMoments(moments({ x: 10, y: 0, id: 8 }), WHY_HURT, mopts({ speed: 10 })).play.length, 1);
 });
