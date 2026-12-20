@@ -757,9 +757,11 @@ class Stand {
   // copy (the same place() numbers give the same copy) and its rise, placed once and never sorted again, so a whole land's
   // far trees cost the processor nothing a frame. hold(i, true): that copy not drawn here (the stand itself draws it, near
   // the eye); the picture shader leaves a held copy out before any of its pixels.
+  // (the card is one band, not the stand's four: past where the stand hands its copies over a plant is a few tens of
+  // pixels tall at most, its sway a straight lean, and a whole land's copies cost a few times fewer corners a frame)
   //   const far = stand.pictureField(n); far.place(i, x, y, z, turn, size, tint); far.placed(); far.hold(i, on); far.held()
-  pictureField(count) {
-    const g = new THREE.PlaneGeometry(2, 2, 1, 4), vary = new Float32Array(count * 4), m = new THREE.InstancedMesh(g, this.imposter.material, count), V = new Float32Array(3);
+  pictureField(count, { bands = 1 } = {}) {
+    const g = new THREE.PlaneGeometry(2, 2, 1, bands), vary = new Float32Array(count * 4), m = new THREE.InstancedMesh(g, this.imposter.material, count), V = new Float32Array(3);
     g.setAttribute('aVary', new THREE.InstancedBufferAttribute(vary, 4)); m.frustumCulled = false; m.count = count; this._tinted(m, 2); m.userData.rise = this._rise;
     m.userData.vary = vary;          // (each copy's look and, last, 1 where it is held)
     m.place = (i, x, y, z, turn = 0, size = 1, tint = Math.random(), look) => {
