@@ -26,6 +26,8 @@ import { RECIPE, RECIPES, outOfBloom } from './recipes.js?v=49';
 import { onSupport } from './support.js?v=46';
 import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=46';
 import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=50';
+import { RISE_GLSL, riseVec, riseAt } from './rise.js?v=1';
+export { riseVec, riseAt };
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
 // dustiness, all in the one draw call. They ride in the copy's aVary (a field already has every attribute WebGL allows:
@@ -89,12 +91,14 @@ function lookFor(recipe, tint, look) {
   return recipe.looks[recipe.looks.length - 1];
 }
 
+// THE RISE (DINO VIEW 1): lib/rise.js (a plant grown up from its root as it comes into reach, sunk back as it leaves)
 const VERT = /* glsl */`
 attribute vec4 aColA; attribute vec4 aColB; attribute vec4 aColC; attribute vec4 aWind; attribute vec3 aCard; attribute vec3 aFace; attribute vec4 aBendA; attribute vec4 aBendB;
 #ifdef USE_INSTANCING
 attribute vec4 aVary;
 #endif
 uniform float uTime; uniform float uTurn;
+uniform vec4 uRise;          // (DINO VIEW 1: a copy's rise from the ground by its distance, RISE_GLSL; y 0: off)
 #ifdef FLORA_BAKE_ALL
   // (FLORA FAR: every view of a picture in one draw, a copy a view: its way from the plant's middle, and which view it is,
   // carried in the copy's aVary, as a field has every attribute WebGL allows already)
@@ -109,6 +113,7 @@ uniform float uTime; uniform float uTurn;
 #endif
 ${WIND_ALL_GLSL}
 ${SWAY_GLSL}
+${RISE_GLSL}
 varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying vec2 vH;
 varying float vBkW;          // (FLORA BARK 4: how many copies of the bark strip round this stem, 0 where the rows are not broken)
 #ifdef FLORA_MOSS
@@ -140,6 +145,9 @@ void main() {
   // the wind: the world's one wind leans the whole plant along its chain of stems; each stem sways a little of its own
   // and each leaf turns a little on its stalk (SWAY_GLSL)
   if (uWind.z > 0.0) wp.xyz += floraSway(wp.xyz, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime);
+  #ifndef FLORA_BAKE
+    if (uRise.y > 0.0) wp.xyz = base + (wp.xyz - base) * floraRise(distance(cameraPosition, base), sc);          // (DINO VIEW 1: grown up from its root as it comes into reach, sunk back as it leaves)
+  #endif
   vW = wp.xyz; vN = normalize(mat3(m) * normal); vBkW = floor(uv.x / ${BARK_WRAP_U}.0); vUv = vec2(uv.x - vBkW * ${BARK_WRAP_U}.0, uv.y);          // (FLORA BARK 4: a stem's u carries its count of copies round it, cells.js BARK_STAGGER)
   #ifdef FLORA_MOSS
     vMossSide = clamp(-normal.z / max(length(normal.xz), 0.3), -1.0, 1.0);          // (its own north, -z, the shady side; a surface facing up is neither)
@@ -546,6 +554,8 @@ uniform float uTime;
 uniform vec4 uBox; uniform float uH[9];          // (FLORA NEAR 3: each view's own frame, as it was baked: across, the plant's reach; up and down, by how high the view is)
 varying vec2 vP; varying vec4 vHk;
 ${WIND_ALL_GLSL}
+uniform vec4 uRise;
+${RISE_GLSL}
 varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying float vDust; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2; varying vec3 vW; varying float vBarkT; varying vec3 vCap;
 #include <common>
 #include <fog_pars_vertex>
@@ -555,6 +565,10 @@ float picBend(float h) { float x = clamp(h, 0.0, 1.0) * 8.0, b = uBend[8]; for (
 void main() {
   mat4 m = modelMatrix * instanceMatrix; float sc = length(m[1].xyz);
   vec3 r0 = m[0].xyz / sc, r1 = m[1].xyz / sc, r2 = m[2].xyz / sc, base = m[3].xyz;
+  // (DINO VIEW 1: a copy wholly handed over (its share 1, or held by another draw) or sunk right down is not drawn at all:
+  // its corners off the screen, so not one of its pixels is even looked at)
+  float rise = uRise.y > 0.0 ? floraRise(distance(cameraPosition, base), sc) : 1.0;
+  if (aVary.w >= 0.999 || rise <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
   vec3 centre = (m * vec4(0.0, uImp.y, 0.0, 1.0)).xyz, dW = normalize(cameraPosition - centre);
   vec3 dL = vec3(dot(r0, dW), max(dot(r1, dW), 0.03), dot(r2, dW));          // the way to the viewer in the plant's own frame (never from below)
   dL /= abs(dL.x) + abs(dL.y) + abs(dL.z);
@@ -571,6 +585,7 @@ void main() {
     mv.y -= min(dot(mv.xz, mv.xz) / (2.0 * up), 0.5 * up);
     wp += mv;
   }
+  wp = base + (wp - base) * rise;          // (DINO VIEW 1: risen as far as the whole tree would be, from the same root)
   vQ = position.xy * 0.5 + 0.5; vR0 = r0; vR1 = r1; vR2 = r2; vW = wp;
   vBarkT = fract(sin(dot(base.xz, vec2(12.9898, 78.233)) + 4.1) * 43758.5453);          // (FLORA ANSWERS: the copy's own bark tint, by the same sum as its whole tree's)
   vCap = vec3(-1.0); if (aVary.x > 8000000.0) { float lp = floor(aVary.y / 32.0), la = mod(lp, 8.0), lb = floor(lp / 8.0); if (la > 0.0) vCap = pow(vec3(mod(lb, 32.0), mod(floor(lb / 32.0), 32.0), floor(lb / 1024.0)) / 31.0, vec3(2.2)); }          // (and its look's cap colour, a mushroom's)
@@ -662,8 +677,10 @@ class Stand {
     this.flora = flora; this.count = count; this.plant = gN.userData.plant; this.H = this.plant.height; this.old = opts.far === 'old';
     this.steps = opts.steps || (gM || this.old ? [4.5, 11, 30] : null); this.gone = opts.gone ?? 30;
     this.on = true; this.force = null; this.tint = false; this.stats = { whole: 0, simple: 0, standIn: 0, gone: 0, triangles: 0 };
-    const tinted = (mesh, k) => { mesh.onBeforeRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(this.tint ? STEP_TINT[k] : WHITE); mat.uniformsNeedUpdate = true; }; mesh.onAfterRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(WHITE); mat.uniformsNeedUpdate = true; }; };
-    const mk = (g, mat, k) => { g.setAttribute('aVary', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)); const m = new THREE.InstancedMesh(g, mat, count); m.frustumCulled = false; m.count = 0; tinted(m, k); return m; };
+    this._rise = [0, 0, 0, 1]; this.rise = opts.rise || null;          // (DINO VIEW 1: the copies' rise, RISE_GLSL; worked out each update)
+    const tinted = (mesh, k) => { mesh.onBeforeRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(this.tint ? STEP_TINT[k] : WHITE); flora.uniforms.uRise.value.fromArray(this._rise); mat.uniformsNeedUpdate = true; }; mesh.onAfterRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(WHITE); flora.uniforms.uRise.value.set(0, 0, 0, 1); mat.uniformsNeedUpdate = true; }; };
+    this._tinted = tinted;
+    const mk = (g, mat, k) => { g.setAttribute('aVary', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)); const m = new THREE.InstancedMesh(g, mat, count); m.frustumCulled = false; m.count = 0; tinted(m, k); m.userData.rise = this._rise; return m; };          // (userData.rise: the rise's numbers as drawn, for rigs that count what is drawn)
     const r = flora.recipeOf(id); this.recipe = r;
     this.far = this.old ? null : farOf(opts.far, quality);
     this.imposter = this.old ? flora._imposter(gN) : flora._picture(gN, this.far, r, pictureKey(flora, r, { ...grow, quality, seed, vary }));
@@ -683,9 +700,13 @@ class Stand {
   place(i, x, y, z, turn = 0, size = 1, tint = Math.random(), look) {
     _M.compose(_P.set(x, y, z), _Q.setFromAxisAngle(_Y, turn), _S.set(size, size, size)); this.M.set(_M.elements, i * 16);
     this.P[i * 4] = x; this.P[i * 4 + 1] = y; this.P[i * 4 + 2] = z; this.P[i * 4 + 3] = size;
-    const h = (n) => { const v = Math.sin((tint + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
-    const cv = this.recipe.copyVary ?? 1; packLook(this.V, i * 3, (h(1) - 0.5) * 0.3 * cv, (h(2) - 0.5) * 0.3 * cv, (h(3) - 0.5) * 0.6 * cv, lookFor(this.recipe, tint, look));          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW; and its own look, FLORA MAKER)
+    this.lookOf(this.V, i * 3, tint, look);
     if (this.shadow) this.shadow.setMatrixAt(i, _M.compose(_P.set(x, y, z), _ID, _S.set(size, 1, size)));
+  }
+  // a copy's own shade and look (three numbers into V at o) from its tint number
+  lookOf(V, o, tint, look) {
+    const h = (n) => { const v = Math.sin((tint + n) * 127.1) * 43758.5453; return v - Math.floor(v); };
+    const cv = this.recipe.copyVary ?? 1; packLook(V, o, (h(1) - 0.5) * 0.3 * cv, (h(2) - 0.5) * 0.3 * cv, (h(3) - 0.5) * 0.6 * cv, lookFor(this.recipe, tint, look));          // (warmer or cooler about its own colour, not every copy warmer: FLORA GROW; and its own look, FLORA MAKER)
   }
   placed() { if (this.shadow) this.shadow.instanceMatrix.needsUpdate = true; this._at = null; }
   // where each step ends now, in plant heights: the steps set, or (the picture) where the tree on screen is handPx tall
@@ -697,6 +718,7 @@ class Stand {
   }
   // each copy into the step its distance calls for (and, inside a hand-over band, into both, each with its share of the dither)
   update(camera, scale = 1) {
+    this.riseNow(camera);
     const L = [this.whole, this.simple, this.standIn], n = [0, 0, 0], [s1, s2, s3] = this.stepsFor(camera), band = 0.14, c = camera.position, M = this.M, V = this.V, P = this.P, mid = !!this.simple;
     // (sorted again only when the viewer has moved a step or a setting changed: the hand-over bands are metres wide)
     const key = s1 + s2 * 31 + s3 * 977 + scale * 7919 + (this.on ? 1 : 0) + (this.force == null ? 0 : (this.force + 2) * 13), was = this._at;
@@ -720,6 +742,35 @@ class Stand {
     }
     for (let k = 0; k < 3; k++) { if (!L[k]) continue; L[k].count = n[k]; L[k].instanceMatrix.needsUpdate = true; L[k].geometry.attributes.aVary.needsUpdate = true; }
     this.stats = { whole: n[0], simple: n[1], standIn: n[2], gone, triangles: n[0] * this.plant.triangles + n[1] * this.simpleTriangles + n[2] * this.cardTriangles, from: s1 * scale };
+  }
+  // (DINO VIEW 1) how many screen pixels a metre stands at one metre away: the screen's height over the view's
+  fpx(camera) { const r = this.flora.renderer, h = r ? r.getDrawingBufferSize(_V2).y : 800, fov = camera && camera.isPerspectiveCamera ? camera.fov : 50; return h / (2 * Math.tan(fov * Math.PI / 360)); }
+  // the rise's four numbers now (stand.rise: { from, to, by } as RISE_GLSL, or { px: [gone, whole] }: a copy sunk where it
+  // would stand gone pixels tall on the screen and whole from whole pixels, each by its own height, so the last step, the
+  // picture to nothing, happens too small to see)
+  riseNow(camera) {
+    const R = this.rise; if (!R) return riseVec(null, 0, this._rise);
+    if (R.px) { const f = this.fpx(camera); return riseVec({ from: f / R.px[1], to: f / R.px[0], by: 'h' }, this.H, this._rise); }
+    return riseVec(R, this.H, this._rise);
+  }
+  // A FIELD OF THIS STAND'S OWN PICTURE (DINO VIEW 1): copies drawn only as the picture, with the stand's own look for each
+  // copy (the same place() numbers give the same copy) and its rise, placed once and never sorted again, so a whole land's
+  // far trees cost the processor nothing a frame. hold(i, true): that copy not drawn here (the stand itself draws it, near
+  // the eye); the picture shader leaves a held copy out before any of its pixels.
+  //   const far = stand.pictureField(n); far.place(i, x, y, z, turn, size, tint); far.placed(); far.hold(i, on); far.held()
+  pictureField(count) {
+    const g = new THREE.PlaneGeometry(2, 2, 1, 4), vary = new Float32Array(count * 4), m = new THREE.InstancedMesh(g, this.imposter.material, count), V = new Float32Array(3);
+    g.setAttribute('aVary', new THREE.InstancedBufferAttribute(vary, 4)); m.frustumCulled = false; m.count = count; this._tinted(m, 2); m.userData.rise = this._rise;
+    m.userData.vary = vary;          // (each copy's look and, last, 1 where it is held)
+    m.place = (i, x, y, z, turn = 0, size = 1, tint = Math.random(), look) => {
+      m.setMatrixAt(i, _M.compose(_P.set(x, y, z), _Q.setFromAxisAngle(_Y, turn), _S.set(size, size, size)));
+      this.lookOf(V, 0, tint, look); vary[i * 4] = V[0]; vary[i * 4 + 1] = V[1]; vary[i * 4 + 2] = V[2];
+    };
+    m.placed = () => { m.instanceMatrix.needsUpdate = true; g.attributes.aVary.needsUpdate = true; };
+    m.hold = (i, on) => { vary[i * 4 + 3] = on ? 1 : 0; };
+    m.held = () => { g.attributes.aVary.needsUpdate = true; };
+    m.disposeField = () => { g.dispose(); };
+    return m;
   }
   dispose() {
     const f = this.flora; if (this.shadow) { const u = this.shadow.userData.flora; f._shadows.delete(this.shadow); u.tex.dispose(); if (u.tex2) u.tex2.dispose(); this.shadow.geometry.dispose(); this.shadow.material.dispose(); }          // (tex2: a shy plant's second shadow picture, of it wound down, left behind until FLORA NEAR 2)
@@ -801,7 +852,7 @@ export class Flora {
       windTime: { value: 0 }, windAmp: { value: WIND_WAVES.amp }, windFreq: { value: WIND_WAVES.freq }, windSpeed: { value: WIND_WAVES.speed }, windShift: { value: new THREE.Vector2() },
       uSunDir: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() }, uSunCol: { value: new THREE.Color(1.0, 0.95, 0.86).multiplyScalar(0.98) },
       uSkyCol: { value: new THREE.Color(0.36, 0.43, 0.55) }, uGroundCol: { value: new THREE.Color(0.2, 0.18, 0.13) }, uSoil: { value: new THREE.Color(0.1, 0.085, 0.055) },
-      uTint: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 1 }, uRows: { value: this.barkDepth >= 2 ? 1 : 0 }, uBarkK: { value: new THREE.Vector4(0.4, 0.15, 0, 0) }, uBarkFull: { value: BARKS.map((b) => BARK_FULL[b] ?? 0.3).concat(new Array(BARK_SLOTS - BARKS.length).fill(0.3)) }, uTurn: { value: 0.9 }, uBakeBall: { value: new THREE.Vector4(1, 0, 8, 0) }, uBakeBox: { value: new THREE.Vector4(1, 0, 0, 0) }, uBakeH: { value: new Array(9).fill(1) }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
+      uTint: { value: new THREE.Color(1, 1, 1) }, uRise: { value: new THREE.Vector4(0, 0, 0, 1) }, uGlow: { value: 1 }, uRows: { value: this.barkDepth >= 2 ? 1 : 0 }, uBarkK: { value: new THREE.Vector4(0.4, 0.15, 0, 0) }, uBarkFull: { value: BARKS.map((b) => BARK_FULL[b] ?? 0.3).concat(new Array(BARK_SLOTS - BARKS.length).fill(0.3)) }, uTurn: { value: 0.9 }, uBakeBall: { value: new THREE.Vector4(1, 0, 8, 0) }, uBakeBox: { value: new THREE.Vector4(1, 0, 0, 0) }, uBakeH: { value: new Array(9).fill(1) }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
     this.coverage = coverage;
@@ -968,6 +1019,19 @@ export class Flora {
   }
   // many copies of one plant drawn by distance: whole, simple, a stand-in card, then the ground's colour (see Stand)
   stand(id, count, opts = {}) { return new Stand(this, id, count, opts); }
+  // THE RISE for a field (or one plant): each copy grown up from its root by its own distance from the eye (RISE_GLSL):
+  // { from, to, by: 'm' | 'h' }, null for none. Call again to move it (a field laid out further, a quality changed).
+  rise(mesh, rise) {
+    const U = this.uniforms, H = (mesh.userData.plant || mesh.geometry.userData.plant || {}).height || 1;
+    mesh.userData.rise = riseVec(rise, H, mesh.userData.rise || [0, 0, 0, 1]);
+    if (!mesh.userData.riseHook) {
+      mesh.userData.riseHook = true; const b = mesh.onBeforeRender, a = mesh.onAfterRender;
+      mesh.onBeforeRender = function (r, sc, cam, g, mat, grp) { b.call(this, r, sc, cam, g, mat, grp); U.uRise.value.fromArray(mesh.userData.rise); mat.uniformsNeedUpdate = true; };
+      mesh.onAfterRender = function (r, sc, cam, g, mat, grp) { a.call(this, r, sc, cam, g, mat, grp); U.uRise.value.set(0, 0, 0, 1); mat.uniformsNeedUpdate = true; };
+    }
+    for (const k of mesh.children) if (k.isInstancedMesh && k.userData.plant) this.rise(k, rise);          // (a field's copies out of flower ride along as its child)
+    return mesh;
+  }
   // the stand-in's two pictures for a plant's geometry: its colour unlit and its normals, from 8 x 8 directions
   _imposter(g) {
     const r = this.renderer; if (!r) throw new Error('Flora: give the renderer (new Flora({ renderer })) before asking for a stand: the stand-ins are drawn with it');
@@ -1061,7 +1125,7 @@ export class Flora {
     const U = this.uniforms, T = passes.map((p) => p[0].texture), material = new THREE.ShaderMaterial({ vertexShader: PIC_VERT, fragmentShader: PIC_FRAG, fog: true, side: THREE.DoubleSide,
       defines: { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(glows ? { PIC_GLOW: 1 } : {}) },
       uniforms: { uCol: { value: T[0] }, uNor: { value: T[1] }, uExt: { value: T[2] }, ...(glows ? { uGlowT: { value: T[3] }, uGlow: U.uGlow } : {}), uImp: { value: new THREE.Vector4(R, cy, G, P.height) }, uBend: { value: B }, uBox: { value: new THREE.Vector4(box.reach, 0, 0, 0) }, uH: { value: box.H }, uBias: { value: far.bias ?? 0 }, uBlend: { value: far.blend ?? 1 }, uEdge: { value: far.edge ?? 1 },
-        uLeafA: { value: lin(leaf.a) }, uLeafB: { value: lin(leaf.b) }, ...barkTint(), ...capTint(), uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uGroundCol: U.uGroundCol, uTint: U.uTint, uLessons: U.uLessons, uMore: U.uMore,
+        uLeafA: { value: lin(leaf.a) }, uLeafB: { value: lin(leaf.b) }, ...barkTint(), ...capTint(), uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uGroundCol: U.uGroundCol, uTint: U.uTint, uRise: U.uRise, uLessons: U.uLessons, uMore: U.uMore,
         uTime: U.uTime, uWind: U.uWind, windTime: U.windTime, windAmp: U.windAmp, windFreq: U.windFreq, windSpeed: U.windSpeed, windShift: U.windShift, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) } });
     material.alphaToCoverage = !!this.coverage;
     const bytes = Math.round(passes.reduce((s, p) => s + (G * p[2]) ** 2 * 4, 0) * 4 / 3), self = this;
