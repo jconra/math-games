@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit 59803a0. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit b37f413. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -685,4 +685,84 @@ export const PATCH_PRESETS = {
       { from: 'call', to: 'out' },
       { from: 'call', to: 'air' },
     ] },   // (the flyers: a clacking bill; the game's maker's pick DS-23, take A)
+
+  // ════════════════════════════════════════════════════════════════════════════════
+  //  DINO — every land group's hurt cry and the sea animals' breath (DINO SOUND 3, 2026-12-20). The game's maker: "Yes: both
+  //  next". Built as the calls are: the recording as it is, a touch of the open air's echo under it. A hurt cry plays when an
+  //  animal is bitten or struck and lives; the breath when a mosasaur, plesiosaur or giant turtle comes up for air (never the
+  //  shark). The Dino Lab pitches each by the animal's weight, as the calls.
+  // ════════════════════════════════════════════════════════════════════════════════
+  'DINO — BIG HUNTER HURT': { group: 'HURT CRIES', project: 'dino', name: 'Big hunter hurt cry', kind: 'perc', dur: 2.5, nodes: [
+      { id: 'call', type: 'clip', name: 'hurt', file: 'dino/bighunter_hurt.mp3', speed: 1, level: 1, start: 0, delay: 0, x: 0, y: 0 },
+      { id: 'air', type: 'send', name: 'air', gain: 0.06, x: 300, y: 120 },
+      { id: 'out', type: 'out', name: 'output', gain: 0.9, x: 300, y: 0 },
+    ], cables: [
+      { from: 'call', to: 'out' },
+      { from: 'call', to: 'air' },
+    ] },   // (the big hunters (Tyrant, Mid hunter, Fisher): a roar of pain; the game's maker's pick DS-3, take A)
+  'DINO — RAPTOR HURT': { group: 'HURT CRIES', project: 'dino', name: 'Raptor hurt cry', kind: 'perc', dur: 1.8, nodes: [
+      { id: 'call', type: 'clip', name: 'hurt', file: 'dino/raptor_hurt.mp3', speed: 1, level: 1, start: 0, delay: 0, x: 0, y: 0 },
+      { id: 'air', type: 'send', name: 'air', gain: 0.06, x: 300, y: 120 },
+      { id: 'out', type: 'out', name: 'output', gain: 0.9, x: 300, y: 0 },
+    ], cables: [
+      { from: 'call', to: 'out' },
+      { from: 'call', to: 'air' },
+    ] },   // (the raptors: a yelp; the game's maker's pick DS-6, take A)
+  'DINO — LITTLE ONE HURT': { group: 'HURT CRIES', project: 'dino', name: 'Little one hurt cry', kind: 'perc', dur: 1.3, nodes: [
+      { id: 'call', type: 'clip', name: 'hurt', file: 'dino/little_hurt.mp3', speed: 1, level: 1, start: 0, delay: 0, x: 0, y: 0 },
+      { id: 'air', type: 'send', name: 'air', gain: 0.06, x: 300, y: 120 },
+      { id: 'out', type: 'out', name: 'output', gain: 0.9, x: 300, y: 0 },
+    ], cables: [
+      { from: 'call', to: 'out' },
+      { from: 'call', to: 'air' },
+    ] },   // (the little ones (Little scavenger, Egg thief; the small mammal stays silent): one short, high squeal; the game's maker's pick DS-9, take C)
+  'DINO — DUCK-BILL HURT': { group: 'HURT CRIES', project: 'dino', name: 'Duck-bill hurt cry', kind: 'perc', dur: 1.9, nodes: [
+      { id: 'call', type: 'clip', name: 'hurt', file: 'dino/duckbill_hurt.mp3', speed: 1, level: 1, start: 0, delay: 0, x: 0, y: 0 },
+      { id: 'air', type: 'send', name: 'air', gain: 0.06, x: 300, y: 120 },
+      { id: 'out', type: 'out', name: 'output', gain: 0.9, x: 300, y: 0 },
+    ], cables: [
+      { from: 'call', to: 'out' },
+      { from: 'call', to: 'air' },
+    ] },   // (the duck-bills: a bawl; the game's maker's pick DS-12, take B)
+  'DINO — LONG-NECK HURT': { group: 'HURT CRIES', project: 'dino', name: 'Long-neck hurt cry', kind: 'perc', dur: 3.6, nodes: [
+      { id: 'call', type: 'clip', name: 'hurt', file: 'dino/longneck_hurt.mp3', speed: 1, level: 1, start: 0, delay: 0, x: 0, y: 0 },
+      { id: 'air', type: 'send', name: 'air', gain: 0.06, x: 300, y: 120 },
+      { id: 'out', type: 'out', name: 'output', gain: 0.9, x: 300, y: 0 },
+    ], cables: [
+      { from: 'call', to: 'out' },
+      { from: 'call', to: 'air' },
+    ] },   // (the long-necks: a long, deep groan; the game's maker's pick DS-15, take C)
+  'DINO — HORNED HURT': { group: 'HURT CRIES', project: 'dino', name: 'Horned and armoured hurt cry', kind: 'perc', dur: 2.6, nodes: [
+      { id: 'call', type: 'clip', name: 'hurt', file: 'dino/horned_hurt.mp3', speed: 1, level: 1, start: 0, delay: 0, x: 0, y: 0 },
+      { id: 'air', type: 'send', name: 'air', gain: 0.06, x: 300, y: 120 },
+      { id: 'out', type: 'out', name: 'output', gain: 0.9, x: 300, y: 0 },
+    ], cables: [
+      { from: 'call', to: 'out' },
+      { from: 'call', to: 'air' },
+    ] },   // (the horned and armoured (Three-horn, Club-tail, Plate-back, Dome-head): a rough bellow; the game's maker's pick DS-18, take C)
+  'DINO — RUNNER HURT': { group: 'HURT CRIES', project: 'dino', name: 'Runner hurt cry', kind: 'perc', dur: 1.4, nodes: [
+      { id: 'call', type: 'clip', name: 'hurt', file: 'dino/runner_hurt.mp3', speed: 1, level: 1, start: 0, delay: 0, x: 0, y: 0 },
+      { id: 'air', type: 'send', name: 'air', gain: 0.06, x: 300, y: 120 },
+      { id: 'out', type: 'out', name: 'output', gain: 0.9, x: 300, y: 0 },
+    ], cables: [
+      { from: 'call', to: 'out' },
+      { from: 'call', to: 'air' },
+    ] },   // (the runners: a squawk; the game's maker's pick DS-21, take B)
+  'DINO — FLYER HURT': { group: 'HURT CRIES', project: 'dino', name: 'Flyer hurt cry', kind: 'perc', dur: 1.5, nodes: [
+      { id: 'call', type: 'clip', name: 'hurt', file: 'dino/flyer_hurt.mp3', speed: 1, level: 1, start: 0, delay: 0, x: 0, y: 0 },
+      { id: 'air', type: 'send', name: 'air', gain: 0.06, x: 300, y: 120 },
+      { id: 'out', type: 'out', name: 'output', gain: 0.9, x: 300, y: 0 },
+    ], cables: [
+      { from: 'call', to: 'out' },
+      { from: 'call', to: 'air' },
+    ] },   // (the flyers: a cracked shriek; the game's maker's pick DS-24, take C)
+  'DINO — SEA BREATH': { group: 'SEA', project: 'dino', name: 'Sea animal breath', kind: 'perc', dur: 3.5, nodes: [
+      { id: 'call', type: 'clip', name: 'breath', file: 'dino/sea_breath.mp3', speed: 1, level: 1, start: 0, delay: 0, x: 0, y: 0 },
+      { id: 'air', type: 'send', name: 'air', gain: 0.04, x: 300, y: 120 },
+      { id: 'out', type: 'out', name: 'output', gain: 0.45, x: 300, y: 0 },
+    ], cables: [
+      { from: 'call', to: 'out' },
+      { from: 'call', to: 'air' },
+    ] },   // (the mosasaur, plesiosaur and giant turtle coming up for air: a blow and an intake of breath; the game's maker's pick
+           // DS-25, take A. Half as loud as the calls (output 0.45, about 6 dB under): a quiet sound, heard near the water)
 };
