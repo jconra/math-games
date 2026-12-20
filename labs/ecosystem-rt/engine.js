@@ -3,19 +3,21 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=26';
-import { CELL } from './world.js?v=26';
-import { setPath } from './settings.js?v=26';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=26';
-import { SPECIES, genesOf } from './species.js?v=26';
-import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=26';
-import { topSpeed } from './costs.js?v=26';
-import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=26';
-import { G } from './traits.js?v=26';
-import { sicken } from './health.js?v=26';
-import { groupsNow } from './herds.js?v=26';
-import { loadLand } from './island.js?v=26';
-import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=26';
+import { makeSim } from './sim.js?v=27';
+import { CELL } from './world.js?v=27';
+import { setPath } from './settings.js?v=27';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=27';
+import { SPECIES, genesOf } from './species.js?v=27';
+import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=27';
+import { topSpeed } from './costs.js?v=27';
+import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=27';
+// (round twenty-four: the leading female of a's pack, if it has one: her id)
+const packLeadId = (a) => { const gd = a.ground !== null ? a.ground : a.grp; const L = gd !== null ? gd.lead : null; return L !== undefined && L !== null && L.alive && L.grp === gd ? L.id : 0; };
+import { G } from './traits.js?v=27';
+import { sicken } from './health.js?v=27';
+import { groupsNow } from './herds.js?v=27';
+import { loadLand } from './island.js?v=27';
+import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=27';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
 const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
 
@@ -139,6 +141,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
       warnOf: a.warnOf && a.warnOf.alive && a.state === 9 ? { id: a.warnOf.id, k: a.warnOf.k } : null,
       // (its group and its place in it)
       grp: { holds: a.ground !== null ? { r: a.ground.r, females: a.ground.females, young: a.ground.young } : null, inGround: a.grp !== null ? { male: a.grp.male !== null ? a.grp.male.id : 0, females: a.grp.females } : null,
+        lead: packLeadId(a),   // (round twenty-four, "The biggest female leads a raptor pack": the female its pack follows (its own id if it is she), else 0)
         landless: a.landless, partner: a.partner !== null && a.partner.alive ? a.partner.id : 0, fam: a.famRef !== null && a.famRef.alive ? a.famRef.id : 0, left: a.left,
         kindHolds: sim.T.groundSize > 0 && a.g[G.territory] > HOLD_AT, until: sim.T.familyYoung, calledAgo: a.calledAt > 0 ? (sim.tick - a.calledAt) / TPD : -1, contestAgo: a.contestAt > 0 ? (sim.tick - a.contestAt) / TPD : -1 },
       // (round five: a hunter's tally of how its carcass trips have paid, and how hard hunger is driving it)

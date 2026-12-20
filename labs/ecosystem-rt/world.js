@@ -12,8 +12,8 @@
 // The first half of the year is the wet season, the second the dry one; each day has a night. The day's length and the
 // year's are settings of a run (setClock, from sim.js); every module reads them through these live bindings.
 // Nothing here knows about animals: they read and eat the amounts.
-import { hash2 } from './rng.js?v=26';
-import { makeObstacles, blocks, findFine } from './physics.js?v=26';
+import { hash2 } from './rng.js?v=27';
+import { makeObstacles, blocks, findFine } from './physics.js?v=27';
 
 export const TICK = 0.5;                            // seconds in a tick: the seen clock's smallest step
 export let DAY_SECS = 1800, TPD = 3600, DPY = 4, TPY = 14400, DAYX = 48;   // a day in real seconds, ticks a day, days a year, ticks a year, the day clock's multiple
@@ -183,10 +183,10 @@ export function makeWorld(seed, S, land = null, T = null) {
     seaDepth: (x, y) => isl ? isl.seaDepth(x, y) : 0,
     slopeAt: (x, y) => isl ? isl.slopeAt(x, y) : 0,
     // (on the island: metres to WALK to fresh water from here (the land file's drink map), and the water it leads to; a way round)
-    drinkD: (x, y, kg) => isl ? isl.drinkD(x, y, kg) : 0, waterFrom: (x, y, kg) => isl ? isl.waterFrom(x, y, kg) : null, waterRoute: (x, y, kg) => isl ? isl.waterRoute(x, y, kg) : null,
-    findPath: (x0, y0, x1, y1, kg) => isl ? isl.findPath(x0, y0, x1, y1, kg) : null,
+    drinkD: (x, y, kg) => isl ? isl.drinkD(x, y, kg) : 0, waterFrom: (x, y, kg) => isl ? isl.waterFrom(x, y, kg) : null, waterRoute: (x, y, kg, open = false) => isl ? isl.waterRoute(x, y, kg, open) : null,
+    findPath: (x0, y0, x1, y1, kg, open = false) => isl ? isl.findPath(x0, y0, x1, y1, kg, open) : null,
     // (round two: is the straight way open for a body of `kg`, trees and boulders too; the island's trees and boulders, filed)
-    clearLine: (x0, y0, x1, y1, kg) => isl ? isl.clearLine(x0, y0, x1, y1, kg) : true, obstacles: isl ? isl.obstacles : null,
+    clearLine: (x0, y0, x1, y1, kg, exact = false) => isl ? isl.clearLine(x0, y0, x1, y1, kg, exact) : true, obstacles: isl ? isl.obstacles : null,
     onMain: (x, y, kg) => isl ? isl.onMain(x, y, kg) : true,
     // (round three: a spot in the 20 m cell c that a body of `kg` at x, y can walk to, or null; on the lab's own land the middle)
     stretchAt: (x, y, kg) => isl ? isl.stretchAt(x, y, kg) : 0,
@@ -315,11 +315,27 @@ function sampleIsland(L, TT) {
   const clsOf = (kg) => kg > 1000 ? 2 : kg > 100 ? 1 : 0;
   const nearestKnown = (D, i, j) => { let b = D[j * fn + i], bi = i, bj = j; if (b < NO) return [bi, bj, b]; for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < fn && jj < fn && D[jj * fn + ii] + Math.hypot(di, dj) * fc < b) { b = D[jj * fn + ii] + Math.hypot(di, dj) * fc; bi = ii; bj = jj; } } return b < NO ? [bi, bj, b] : null; };
   const drinkD = (x, y, kg = 2000) => { const i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return 1e9; const r = nearestKnown(drinkFor(clsOf(kg)), i, j); return r ? r[2] : 1e9; };
-  const waterRoute = (x, y, kg = 2000) => {
+  // (ROUND TWENTY-FOUR, with "Walks find their way out" on (`open`): every cell of the way down the drink map is a point,
+  // then thinned as findPath thins its way, keeping from each point the farthest it could walk to in a straight line, so no straight
+  // stretch between two points crosses ground it cannot walk. Before, every second cell was a point: round a corner of a cliff the
+  // straight line between two of them could cut across it, and a small animal walked into the cliff for days)
+  const waterRoute = (x, y, kg = 2000, open = false) => {
     const D = drinkFor(clsOf(kg)); let i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn) return null;
-    const st = nearestKnown(D, i, j); if (!st) return null; const pts = []; if (st[0] !== i || st[1] !== j) pts.push([(st[0] + 0.5) * fc, (st[1] + 0.5) * fc]); i = st[0]; j = st[1]; let d = D[j * fn + i];
-    for (let k = 0; k < 4000 && d > 0; k++) { let bi = i, bj = j, bd = d; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const v = D[jj * fn + ii]; if (v < bd) { bd = v; bi = ii; bj = jj; } } if (bi === i && bj === j) break; i = bi; j = bj; d = bd; if (k % 2 === 1 || d === 0) pts.push([(i + 0.5) * fc, (j + 0.5) * fc]); }
-    if (d !== 0) return null; pts.reached = true; return pts; };
+    // (round twenty-four, with it on: standing in a pocket the drink map cannot reach (or in a cell the map shuts), its way is out of the pocket
+    // first (findPath's pocketOut), not from the nearest known cell a few cells off across the cliff that walls the pocket in)
+    if (open && D[j * fn + i] >= NO) { const m = maskFor(clsOf(kg)), f = j * fn + i; if (!m[f] || m.sizes[m.comp[f]] < POCKET) { const t = pocketOut(x, y, kg, i, j); if (t !== null) return t; } }
+    const st = nearestKnown(D, i, j); if (!st) return null; const pts = []; if (st[0] !== i || st[1] !== j) pts.push([(st[0] + 0.5) * fc, (st[1] + 0.5) * fc]);
+    // (with it on, the middle of the cell it stands in first, as findPath's way begins: from there to the next cell is a step it can take
+    // even where the straight line from a corner of its cell would clip a cliff; thinning drops it wherever a longer line is open)
+    else if (open) pts.push([(i + 0.5) * fc, (j + 0.5) * fc]);
+    i = st[0]; j = st[1]; let d = D[j * fn + i];
+    for (let k = 0; k < 4000 && d > 0; k++) { let bi = i, bj = j, bd = d; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const v = D[jj * fn + ii]; if (v < bd) { bd = v; bi = ii; bj = jj; } } if (bi === i && bj === j) break; i = bi; j = bj; d = bd; if (open || k % 2 === 1 || d === 0) pts.push([(i + 0.5) * fc, (j + 0.5) * fc]); }
+    if (d !== 0) return null; if (open) { const t = thin(maskFor(clsOf(kg)), x, y, pts); t.reached = true; return t; } pts.reached = true; return pts; };
+  // (round twenty-four: a way's points thinned from x, y: from each, the farthest of the next 60 it could walk to in a straight line;
+  // where none is (it stands where the map is shut, beside a trunk), the very next one, so no straight stretch is longer than a cell)
+  const thin = (m, x, y, P) => { const out = []; let at = [x, y], k = -1;
+    while (k < P.length - 1) { let far = k + 1; for (let j = Math.min(P.length - 1, k + 60); j > k + 1; j--) if (lineExact(m, at[0], at[1], P[j][0], P[j][1])) { far = j; break; } out.push(P[far]); at = P[far]; k = far; }
+    return out; };
   const waterFrom = (x, y, kg) => { const r = waterRoute(x, y, kg); return r ? r[r.length - 1] : null; };
   // (A WAY ROUND, round two: on the land file's fine cells, for three sizes of body, with RMRF's path finder's rules (physics.js
   // findFine). A cell is closed to a size of body where it cannot stand (the sea, a lake, ground too steep) and where a trunk it
@@ -365,18 +381,52 @@ function sampleIsland(L, TT) {
     return best; };
   // (is the straight way open on the fine cells for this size of body)
   const lineOpen = (m, ax, ay, bx, by) => { const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / (fc * 0.5)); for (let k = 0; k <= n; k++) { const x = ax + (bx - ax) * k / Math.max(1, n), y = ay + (by - ay) * k / Math.max(1, n), i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 0 || j < 0 || i >= fn || j >= fn || !m[j * fn + i]) return false; } return true; };
-  const clearLine = (x0, y0, x1, y1, kg) => lineOpen(maskFor(clsOfKg(kg)), x0, y0, x1, y1);
-  const findPath = (x0, y0, x1, y1, kg) => {
+  // (round twenty-four: the same, cell by cell: every fine cell the straight line passes through, none skipped between samples (a
+  // line sampled every half cell can cut the corner of a shut cell by most of a metre); through a corner point exactly it goes on
+  // to the cell beyond, as the path finder's ways may)
+  const lineExact = (m, ax, ay, bx, by) => { let i = Math.floor(ax / fc), j = Math.floor(ay / fc); const gi = Math.floor(bx / fc), gj = Math.floor(by / fc), dx = bx - ax, dy = by - ay;
+    const si = dx > 0 ? 1 : -1, sj = dy > 0 ? 1 : -1, tdx = dx !== 0 ? Math.abs(fc / dx) : Infinity, tdy = dy !== 0 ? Math.abs(fc / dy) : Infinity;
+    let tx = dx !== 0 ? ((dx > 0 ? (i + 1) * fc - ax : ax - i * fc) / Math.abs(dx)) : Infinity, ty = dy !== 0 ? ((dy > 0 ? (j + 1) * fc - ay : ay - j * fc) / Math.abs(dy)) : Infinity;
+    for (let n = 0; n < 4 * fn; n++) { if (i < 0 || j < 0 || i >= fn || j >= fn || !m[j * fn + i]) return false; if ((i === gi && j === gj) || (tx >= 1 && ty >= 1)) return true;
+      if (Math.abs(tx - ty) < 1e-9) { i += si; j += sj; tx += tdx; ty += tdy; } else if (tx < ty) { i += si; tx += tdx; } else { j += sj; ty += tdy; } }
+    return true; };
+  const clearLine = (x0, y0, x1, y1, kg, exact = false) => (exact ? lineExact : lineOpen)(maskFor(clsOfKg(kg)), x0, y0, x1, y1);
+  // (round twenty-four, `open` ("Walks find their way out"): the thinning starts one point earlier, at the cell the
+  // search began from, so where no straight line from where it stands reaches the next cells (it stands in a cell shut by a trunk
+  // or a boulder, or in the corner of a ledge) its way begins at that cell, not at the cell after it, straight through what shut it)
+  // (round twenty-four: the way out of a pocket, see findPath: by each lighter class in turn, the nearest cell (by a search over that
+  // class's ground from si, sj) that is on a stretch of at least POCKET cells for the body's own class; null if there is none in reach)
+  const POCKET = 60, OUT_KG = [50, 500];
+  // (first by its own weight's ground with trees and boulders left out (rawFor): a pocket shut only by the margin the map keeps round a
+  // trunk, which a body can pass beside, as its walk steps round trunks; a raptor stood seven days in a pocket of two cells so, shut by
+  // a trunk on the only way out, and died of thirst. Then by each lighter class's ground)
+  const raws = new Map(), rawFor = (cls) => { let m = raws.get(cls); if (m) return m; const lim = CLS[cls].lim, N = fn * fn; m = new Uint8Array(N); for (let f = 0; f < N; f++) m[f] = K[f] !== 0 && K[f] !== 6 && S[f] <= lim ? 1 : 0; raws.set(cls, m); return m; };
+  const outOf = (cls, si, sj) => { const m = maskFor(cls); for (let c = cls; c >= 0; c--) { const m2 = c === cls ? rawFor(cls) : maskFor(c), s = si + sj * fn; if (!m2[s]) continue;
+      const prev = new Map([[s, -1]]), q = [s]; let hit = -1;
+      for (let h = 0; h < q.length && q.length < 20000; h++) { const f = q[h]; if (m[f] && m.sizes[m.comp[f]] >= POCKET) { hit = f; break; } const i = f % fn, j = (f / fn) | 0;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const g = jj * fn + ii; if (m2[g] && !prev.has(g)) { prev.set(g, f); q.push(g); } } }
+      if (hit < 0) continue; const P = []; for (let f = hit; f >= 0; f = prev.get(f)) P.push([(f % fn + 0.5) * fc, (((f / fn) | 0) + 0.5) * fc]); P.reverse(); return { m2, P, kg: c === cls ? 0 : OUT_KG[c] }; }
+    return null; };
+  const pocketOut = (x0, y0, kg, si, sj) => { const out = outOf(clsOfKg(kg), si, sj); if (out === null) return null; const t = thin(out.m2, x0, y0, out.P); t.reached = false; t.outKg = out.kg; return t; };
+  const findPath = (x0, y0, x1, y1, kg, open = false) => {
     const m = maskFor(clsOfKg(kg)), comp = m.comp, ci = (v) => Math.max(0, Math.min(fn - 1, Math.floor(v / fc)));
     let si = ci(x0), sj = ci(y0), gi = ci(x1), gj = ci(y1);
     // (its own stretch: the open cell nearest where it stands; then the goal, or the nearest cell of that stretch to it)
     const near = (i, j, want, most) => { for (let r = 0; r <= most; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= fn || jj >= fn) continue; const q = jj * fn + ii; if (m[q] && (want < 0 || comp[q] === want)) return [ii, jj]; } return null; };
     const s0 = near(si, sj, -1, 12); if (!s0) return null; [si, sj] = s0; const own = comp[sj * fn + si];
-    const reachable = comp[gj * fn + gi] === own; if (!reachable) { const g0 = near(gi, gj, own, 60); if (!g0) { const r = []; r.reached = false; return r; } [gi, gj] = g0; }
+    const reachable = comp[gj * fn + gi] === own;
+    // (round twenty-four, `open`: OUT OF A POCKET. It stands on a stretch of under POCKET cells for its weight and where it wants to go
+    // is not on it: it walked onto that ledge while lighter (a tonne-class body may stand on 35 degrees, a lighter one 38 or 42) or
+    // was shoved there, and has grown past it. Its way out is by the lighter body's ground, to the nearest cell of a stretch of its own
+    // weight that is not such a pocket; the way says what weight it walks by (`outKg`) and that it is not where it wanted (reached
+    // false), so it thinks again from there. A tyrant stood 17 days on one cell of a ledge so, and died of thirst)
+    if (open && !reachable && m.sizes[own] < POCKET) { const t = pocketOut(x0, y0, kg, si, sj); if (t !== null) return t; }
+    if (!reachable) { const g0 = near(gi, gj, own, 60); if (!g0) { const r = []; r.reached = false; return r; } [gi, gj] = g0; }
     const p = findFine(fn, (q) => m[q] === 1, si, sj, gi, gj, { goalR: 1.5, maxNodes: 60000, corners: true });
     if (!p) return null;
     // (thinned: from each point it keeps the farthest point of the path it could walk to in a straight line, over the fine cells)
-    const P = p.map((q) => [(q % fn + 0.5) * fc, (((q / fn) | 0) + 0.5) * fc]), pts = [];
+    const P = p.map((q) => [(q % fn + 0.5) * fc, (((q / fn) | 0) + 0.5) * fc]); if (open) { const t = thin(m, x0, y0, P); t.reached = !!p.reached && reachable; return t; }
+    const pts = [];
     let at = [x0, y0], k = 0;
     while (k < P.length - 1) { let far = k + 1; for (let j = Math.min(P.length - 1, k + 60); j > k + 1; j--) if (lineOpen(m, at[0], at[1], P[j][0], P[j][1])) { far = j; break; } pts.push(P[far]); at = P[far]; k = far; }
     if (!pts.length && P.length) pts.push(P[P.length - 1]);

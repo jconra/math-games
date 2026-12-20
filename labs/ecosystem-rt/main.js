@@ -3,26 +3,26 @@
 // speed (1x is real time), the day 48 times faster, the life cycle faster again (world.js). It runs on its own.
 // The simulation runs in a background worker (engine.js in worker.js); this page draws what it sends and holds the
 // controls. Drag to move the map, wheel or pinch to zoom.
-import { formName } from './real.js?v=26';
-import { makeMenus } from './windows.js?v=26';
-import { makeView, drawBody, skin } from './draw.js?v=26';
-import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=26';
-import { el, control, group, row, chip, hoverTips } from './ui.js?v=26';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=26';
-import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily, runK } from './animals.js?v=26';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY, WHY_JOIN, WHY_EDGE, WHY_HERD_GO, WHY_DARE_LEAVE, WHY_DARE_STAY, WHY_HERD_FOLLOW, WHY_GROUP_UP, WHY_PACK_FIRST } from './behaviour.js?v=26';
+import { formName } from './real.js?v=27';
+import { makeMenus } from './windows.js?v=27';
+import { makeView, drawBody, skin } from './draw.js?v=27';
+import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=27';
+import { el, control, group, row, chip, hoverTips } from './ui.js?v=27';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=27';
+import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily, runK } from './animals.js?v=27';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY, WHY_JOIN, WHY_EDGE, WHY_HERD_GO, WHY_DARE_LEAVE, WHY_DARE_STAY, WHY_HERD_FOLLOW, WHY_GROUP_UP, WHY_PACK_FIRST } from './behaviour.js?v=27';
 // (round ten: running for cover and lying low are shown as such, not by the state they use (keeping with the herd, standing))
 // (round eighteen: going to lie up, slipping away from raptors, leaving for good, moving apart from a crowd of its kind)
 const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WHY_SLIP_AWAY]: 'slipping away', [WHY_LEAVE]: 'leaving for good', [WHY_SPREAD]: 'moving apart', [WHY_LEAVE_BODY]: 'leaving the body', [WHY_WARY]: 'moving away from hunters', [WHY_JOIN]: 'looking for its own', [WHY_EDGE]: 'trying the herd\'s edge', [WHY_HERD_GO]: 'going to a herd with young',
   [WHY_DARE_LEAVE]: 'leaving the body: it dares no more', [WHY_DARE_STAY]: 'eating: it dares to', [WHY_HERD_FOLLOW]: 'following the herd', [WHY_GROUP_UP]: 'going back to its pack',
   [WHY_PACK_FIRST]: 'starving: back to its pack first' };   // (round twenty-two; round twenty-three)
 const doingOf = (state, why) => why === WHY_TO_COVER ? 'running for cover' : why === WHY_LIE_LOW ? 'lying low' : DOING18[why] || DOING[state];
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=26';
-import { logCsv } from './runlog.js?v=26';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=26';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=26';
-import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=26';
-import { nameOf, storyLines } from './story.js?v=26';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=27';
+import { logCsv } from './runlog.js?v=27';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=27';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=27';
+import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=27';
+import { nameOf, storyLines } from './story.js?v=27';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -47,11 +47,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=26');
+  const { makeEngine } = await import('./engine.js?v=27');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=26', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=27', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
@@ -475,10 +475,12 @@ function showCard() {
   if (f.mom && f.gen > 0) cardEl.append(row(chip('Its mother', 'Watch its mother instead, if she is alive.', () => watchId(f.mom, following))));
   // (its group and its place in it)
   const q = c.grp, place = [], go = [], own = f.own && c.form ? formName(c.form) : '';   // (round fourteen: with species keeping to their own, its group is of its species)
-  if (q.holds) { place.push('A leading male: he holds a ground reaching ' + Math.round(q.holds.r) + ' map units from its middle, with ' + q.holds.females + (own ? ' ' + own : '') + ' female' + (q.holds.females === 1 ? '' : 's') + ' and ' + q.holds.young + ' young in it'); }
-  else if (c.grow >= 1 && !c.sex && q.inGround) { place.push('A pack male: born in the ground of ' + (q.inGround.male ? 'male #' + q.inGround.male : 'a male who has died') + ', he lives in it and hunts with it (packs like wolves)'); if (q.inGround.male) go.push(['Its leading male', q.inGround.male]); }
+  if (q.holds) { place.push((q.lead ? 'The pack\'s top male: he holds its ground' : 'A leading male: he holds a ground') + ' reaching ' + Math.round(q.holds.r) + ' map units from its middle, with ' + q.holds.females + (own ? ' ' + own : '') + ' female' + (q.holds.females === 1 ? '' : 's') + ' and ' + q.holds.young + ' young in it' + (q.lead ? ', fights for it, and has the first claim on its ready females; female #' + q.lead + ', its biggest, leads where the pack goes' : '')); if (q.lead) go.push(['Its leading female', q.lead]); }
+  else if (c.grow >= 1 && !c.sex && q.inGround) { place.push('A pack male: born in the ground of ' + (q.inGround.male ? 'male #' + q.inGround.male : 'a male who has died') + ', he lives in it and hunts with it (packs like wolves)'); if (q.inGround.male) go.push([q.lead ? 'Its top male' : 'Its leading male', q.inGround.male]); }
   else if (c.grow >= 1 && !c.sex && q.kindHolds) place.push(q.landless ? 'A male without a ground' : 'A male looking for ground of his own');
   if (q.partner) { place.push('paired with male #' + q.partner + (own ? ', a ' + own : '') + (q.holds ? ', who shares his ground' : ': they keep together and hunt together')); go.push(['Its partner', q.partner]); }
+  if (q.lead && q.lead === c.id) place.push('She leads her pack: its biggest grown female, the one the others keep to and follow');   // (round twenty-four, "The biggest female leads a raptor pack")
+  else if (q.lead && !q.holds) { place.push('Its pack follows female #' + q.lead + ', its biggest'); go.push(['Its leading female', q.lead]); }
   if (c.sex && c.grow >= 1 && q.inGround) { place.push(q.inGround.male ? 'A female in the group of male #' + q.inGround.male + (own ? ', a ' + own : '') + ' (' + q.inGround.females + ' females in his ground)' : 'A female in a ground whose male has died'); if (q.inGround.male) go.push(['Her male', q.inGround.male]); }
   if (c.grow < 1 && q.fam) place.push('Young of a family group: it stays with ' + (q.fam === f.mom ? 'its mother' : 'a female of the group (#' + q.fam + ')') + ' and feeds where she feeds until ' + pc(q.until) + '% grown');
   else if (c.grow < 1 && q.inGround) place.push('Young of the group of ' + (q.inGround.male ? 'male #' + q.inGround.male : 'a ground whose male has died'));

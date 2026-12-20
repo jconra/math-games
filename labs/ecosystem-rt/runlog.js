@@ -3,10 +3,10 @@
 // stopped a hungry hunter from hunting, what they ate against what they needed, where they stood and how far they
 // walked. behaviour.js counts as things happen (sim.tally, one per kind); once a year the counts become a row here.
 // The lab's Run log window charts any column; the batch runner writes one file a run (logCsv) and a summary.
-import { SPECIES } from './species.js?v=26';
-import { TRAITS, NT } from './traits.js?v=26';
-import { TPY, TPD } from './world.js?v=26';
-import { LINK } from './herds.js?v=26';
+import { SPECIES } from './species.js?v=27';
+import { TRAITS, NT } from './traits.js?v=27';
+import { TPY, TPD } from './world.js?v=27';
+import { LINK } from './herds.js?v=27';
 
 export const CAUSE_KEYS = ['old_age', 'hunger', 'thirst', 'hunter', 'fight', 'sickness', 'infected_wound', 'bleeding', 'removed'];
 const CAUSE_WORDS = ['old age', 'hunger', 'thirst', 'caught by a hunter', 'killed in a fight', 'sickness', 'an infected wound', 'bleeding', 'removed by hand'];
@@ -91,7 +91,8 @@ export function makeTally() {
     // (round twenty: lone raptors that set off to find their own, and that were taken into a pack; alarms given; starving tries at a herd's edge)
     joinGo: 0, joined: 0, alarms: 0, edgeTries: 0,
     // (round twenty-one: lone males taken into a pack; starving raptors that set off for the last herd they saw with young)
-    joinedM: 0, herdGo: 0, dareLeft: 0, herdFollow: 0, groupUp: 0, pairUp: 0 };
+    joinedM: 0, herdGo: 0, dareLeft: 0, herdFollow: 0, groupUp: 0, pairUp: 0,
+    stuckDay: 0 };   // (round twenty-four: the stuck-animal alarm, behaviour.js stuckWatch)
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -241,6 +242,7 @@ export function logColumns(kinds) {
   C.push(['a_day_edge_tries', 'ROUND TWENTY, a day: hunts a starving raptor began on a young or weak big plant eater ("Starving raptors try the young at a herd\'s edge").']);
   C.push(['a_day_males_joined', 'ROUND TWENTY-ONE, a day: lone grown males taken into a pack living in a ground ("A pack takes in a lone male too").']);
   C.push(['a_day_herd_walks', 'ROUND TWENTY-ONE, a day: times a starving raptor set off for the last herd it saw with a young or weak one ("Starving raptors go to the last herd with young").']);
+  C.push(['stuck_day', 'ROUND TWENTY-FOUR, an alarm, 0 when all is well: animals of this kind that stood a whole day within 5 m of one spot in the year while, most of that day, they were set on going somewhere 10 m or more away.']);
   return C;
 }
 
@@ -297,6 +299,7 @@ export function logYear(sim) {
     { const per = TPY / TPD; row.push(r3(Y.leftBody / per), r3(Y.waryOff / per)); }
     { const per = TPY / TPD; row.push(r3(Y.joinGo / per), r3(Y.joined / per), r3(Y.alarms / per), r3(Y.edgeTries / per)); }
     { const per = TPY / TPD; row.push(r3(Y.joinedM / per), r3(Y.herdGo / per)); }
+    row.push(Y.stuckDay);
     L.rows.push(row);
     sim.tally[k] = makeTally();
   }
