@@ -1691,6 +1691,22 @@ test('round twenty-four: the biggest grown female leads a raptor pack; when she 
     const gd = p.ground || p.grp; if (process.env.SHOW) console.log(femaleLead, gd && gd.lead && gd.lead.id, q.id, q.grp === gd, q.alive, q.grow, q.sex); return gd === null ? 'none' : (gd.male === p ? 'he holds' : '?') + (gd.lead === q ? ', she leads' : ', nobody leads'); };
   assert.equal(two(1), 'he holds, she leads'); assert.equal(two(0), 'he holds, nobody leads');
 });
+test('round twenty-four: the leading female who mates with another pack\'s male and goes to his ground: her old pack is led by its next biggest, she leads his if biggest; a daughter grown bigger leads at once', async () => {
+  const B = await import('../behaviour.js?v=27');
+  const go = () => { const sim = stage({ costs: { femaleLead: 1 } }), [x, y] = landSpot(sim, 8);
+    const mk = (mx) => { const M = put(sim, 'raptor', mx, y, 1, { sex: 0, form: 0 }); const gd = { male: M, x: mx, y, r: 300, lin: M.lin, k: M.k, form: 0, since: 0, females: 0, young: 0, males: 0 }; sim.grounds.push(gd); M.ground = gd; return [M, gd]; };
+    const [, g1] = mk(x), [M2, g2] = mk(x + 30);
+    const big = put(sim, 'raptor', x + 4, y, 1, { sex: 1, form: 0 }), mid = put(sim, 'raptor', x + 8, y, 1, { sex: 1, form: 0 }), small = put(sim, 'raptor', x + 34, y, 1, { sex: 1, form: 0 });
+    big.m = 60; mid.m = 45; small.m = 40; big.grp = g1; mid.grp = g1; small.grp = g2; B.packLead(sim, g1); B.packLead(sim, g2);
+    const before = [g1.lead === big, g2.lead === small];
+    B.mateWith(sim, big, M2);
+    const after = [g1.lead === mid, g2.lead === big, big.grp === g2];
+    // (a daughter of the first pack, nearly grown and bigger than its leader now: she leads it once grown, not a day later)
+    const d = put(sim, 'raptor', x + 2, y + 2, 0.9995, { sex: 1, form: 0, water: 1 }); d.grp = g1; d.energy = d.eMax; d.m = 70; d.adult = 70;
+    run(sim, 40, () => { d.energy = d.eMax; d.water = 1; return d.grow >= 1; });
+    return [...before, ...after, d.grow >= 1, g1.lead === d]; };
+  assert.deepEqual(go(), [true, true, true, true, true, true, true]);
+});
 test('round twenty-four: a raptor of a pack that sees its leading female keeps to her, not to the middle of the pack; at 0 it keeps to the middle', async () => {
   assert.equal(item15('femaleLead')[2], 0);
   const go = (femaleLead) => { const out = []; for (let seed = 1; seed <= 4; seed++) { const sim = stage({ seed, world: { w: 200 }, costs: { femaleLead } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));

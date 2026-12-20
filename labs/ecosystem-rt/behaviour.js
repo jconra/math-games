@@ -2783,7 +2783,7 @@ export function driveOff(sim, win, lose) {
 }
 
 // ---------------------------------------------------------------- mating, nests, young ----
-function mateWith(sim, a, m) {
+export function mateWith(sim, a, m) {
   const T = sim.T, tick = sim.tick;
   // (round seven: where it happened, for the story: on the way to its breeding ground (1), at the ground (2), or anywhere (0))
   let where = 0; if (T.breedGrounds > 0 && sim.breeding.length) { const bg = groundOf(sim, a); if (bg !== null) where = Math.hypot(bg.x - a.x, bg.y - a.y) <= GROUND_R ? 2 : T.groundsWay > 0 && (tick - a.bgT < TPD || tick - m.bgT < TPD) ? 1 : 0; }
@@ -2792,7 +2792,8 @@ function mateWith(sim, a, m) {
   a.matedBy = m.id; a.matedS = seasonNo(sim);   // (round twenty-three: whom she mated with, and in which season)
   a.gravid = tick + Math.round(T.gravidYears * TPY); a.mate = m; a.lastBred = tick; a.state = IDLE; a.target = null; a.thinkAt = tick + ST(2); tell(sim, a, EV.MATED, where, 0, m.id); tell(sim, m, EV.MATED, where, 0, a.id);
   // (she settles in the ground of the male she mated with, if he holds one: her nest will be in it, beside his other females')
-  if (m.ground !== null) { a.grp = m.ground; a.homeX = m.ground.x; a.homeY = m.ground.y; }
+  if (m.ground !== null) { const was = a.grp; a.grp = m.ground; a.homeX = m.ground.x; a.homeY = m.ground.y;
+    if (T.femaleLead > 0) { if (was !== null && was !== m.ground && was.lead === a) packLead(sim, was); packLead(sim, m.ground); } }   // (round twenty-four: who leads each pack now)
   { const Y = sim.tally[a.k]; Y.matings++; if (a.readyAt >= 0) Y.waited += (tick - a.readyAt) / TPD; a.readyAt = -1;
     if (T.breedGrounds > 0 && sim.breeding.length) { const bg = groundOf(sim, a); if (bg !== null && Math.hypot(bg.x - a.x, bg.y - a.y) <= GROUND_R) Y.matingsAtGround++; } }
   m.energy -= m.eMax * 0.02;
@@ -3011,6 +3012,7 @@ function grownUp(sim, a) {
   const g = a.g, rng = sim.rng, w = sim.world, tick = sim.tick;
   if (a.momRef !== null) { a.momRef.dependents--; a.momRef = null; }
   sim.tally[a.k].grewUp++;
+  if (sim.T.femaleLead > 0 && a.sex === 1 && a.grp !== null) packLead(sim, a.grp);   // (round twenty-four: a daughter grown bigger than the leader leads from now)
   // (round two: her young that grew up, counted on the mother for her life's tally, alive or not)
   // (round three: and on her life's record if she has died since, so young she left still growing count for her too: round two's
   // record was closed at her death, and her last clutch, still growing, was never counted, which made each female's young look short of 2)
@@ -3030,7 +3032,8 @@ function leaveFamily(sim, a) {
 // (it leaves home to find ground of its own; a few cross the river)
 function setOut(sim, a) {
   const g = a.g, rng = sim.rng, w = sim.world, tick = sim.tick;
-  a.grp = null;
+  const was = a.grp; a.grp = null;
+  if (was !== null && was.lead === a) packLead(sim, was);   // (round twenty-four: the leading female has left, the next biggest leads)
   const cross = sim.S.world.river && w.fordRows.length > 0 && a.bank !== 2 && rng.next() < sim.S.balance.crossing;
   if (cross) {
     // to the nearest ford, then well into the far bank
