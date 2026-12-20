@@ -1714,7 +1714,8 @@ test('round twenty-four: on the island every straight stretch of a way (to a pla
     for (let k = 0; k < 400; k++) { const kg = [20, 60, 400, 3000][k & 3], x = 200 + rnd() * (w.width - 400), y = 200 + rnd() * (w.height - 400); if (!w.canWalk(x, y, { m: kg }) || !w.onMain(x, y, kg)) continue;
       const gx = x + (rnd() - 0.5) * 600, gy = y + (rnd() - 0.5) * 600, r = w.findPath(x, y, gx, gy, kg, open), q = w.waterRoute(x, y, kg, open);
       // (a way to water ends in the water, where it drinks from the shore: that last stretch is left out)
-      for (const [R, isW] of [[r, false], [q, true]]) { if (!R || !R.length) continue; let px = x, py = y; for (const p of isW ? R.slice(0, -1) : R) { if (isW) wn++; else n++; if (!w.clearLine(px, py, p[0], p[1], kg, true)) { if (isW) wbad++; else bad++; } px = p[0]; py = p[1]; } } }
+      // (and a step between two cells that touch at a corner is left out: where there is no other way it is taken, as before)
+      for (const [R, isW] of [[r, false], [q, true]]) { if (!R || !R.length) continue; let px = x, py = y; for (const p of isW ? R.slice(0, -1) : R) { const step = Math.abs(Math.floor(px / 3.90625) - Math.floor(p[0] / 3.90625)) <= 1 && Math.abs(Math.floor(py / 3.90625) - Math.floor(p[1] / 3.90625)) <= 1; if (isW) wn++; else n++; if (!step && !w.clearLine(px, py, p[0], p[1], kg, true)) { if (isW) wbad++; else bad++; } px = p[0]; py = p[1]; } } }
     return [bad, n, wbad, wn]; };
   const on = legs(true), off = legs(false); if (process.env.SHOW) console.log({ on, off });
   assert.ok(on[1] > 300 && on[3] > 50, 'ways were found (' + on + ')');
@@ -1748,4 +1749,12 @@ test('round twenty-four: the alarm: one that stands a day on one spot while tryi
   const notes = []; const n0 = sim.note; sim.note = (s) => { notes.push(s); return n0.call(sim, s); };
   for (let k = 0; k < 25; k++) { a.state = WANDER0; a.tx = x + 300; a.ty = y; b.state = WANDER0; b.tx = x + 300; b.x += 8; c.state = REST; sim.tick += TPD / 10; stuckWatch(sim); }
   assert.equal(sim.tally[a.k].stuckDay, 1, 'counted once in its kind\'s year'); assert.equal(notes.filter((s) => s.startsWith('Stuck:')).length, 1, 'told of once');
+});
+test('round twenty-four: a duck-bill whose way to water passes between a steep cell and a trunk at a corner goes round; at 0 it stands there', { skip: !landFile('dino-island-seed7') && 'no land file here' }, () => {
+  const go = (routeCorner) => { const sim = isl(1005, { routeCorner }); sim.runTo(Math.round(TPD * 0.3)); const w = sim.world;
+    const a = put(sim, 'duckbill', 1541.5, 2706.5, 1, { form: 0, sex: 0 }); a.m = 3295; a.h = 0;
+    const r = w.waterRoute(a.x, a.y, a.m, routeCorner > 0), p = r[r.length - 1]; a.state = TO_WATER; a.tx = p[0]; a.ty = p[1]; a.why = 2; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; a.pace = 1; a.thinkAt = 1e15; a.until = 1e15;
+    const x0 = a.x, y0 = a.y; run(sim, 240, () => { a.water = 0.5; a.tired = 0; a.energy = a.eMax * 0.9; a.thinkAt = 1e15; return false; }); return Math.round(Math.hypot(a.x - x0, a.y - y0)); };
+  const on = go(1), off = go(0); if (process.env.SHOW) console.log({ on, off });
+  assert.ok(on > 20, 'on: it walked on toward the water (' + on + ' m)'); assert.ok(off < 8, 'off: it stood at the corner (' + off + ' m)');
 });

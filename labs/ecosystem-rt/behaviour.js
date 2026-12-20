@@ -1162,12 +1162,12 @@ function think(sim, a) {
   // bodies it has turned from in the last half day; such a body is worth less to it, and a hunt more against it, the hungrier it is
   // (huntK19: 0 under a third empty, 1 at four fifths))
   const hunt19 = T.raptorHunt > 0 && a.k === RAPTOR_K && a.grow >= 0.5; huntK19 = hunt19 ? Math.max(0, Math.min(1, (hunger - 0.3) / 0.5)) : 0;
+  // (round twenty-four, with "Walks find their way out": only a body (or a nest to raid) on its own stretch of ground. A body across a lake
+  // was set out for, found to have no way to, left for half a day, and the next body across the lake taken in its place: a mid hunter
+  // and a pack of raptors stood a week on the lake's shore so, looking across at bodies they could not reach)
+  const ownSt = T.routeCorner > 0 && w.island && !a.flies && (((a.eats & (B_CARRION | B_MEAT)) !== 0 && hunger > 0.12 && sim.carcasses.length) || ((a.eats & B_EGGS) !== 0 && hunger > 0.2 && sim.nests.length)) ? w.stretchAt(x, y, a.m) : -2;
   if ((a.eats & (B_CARRION | B_MEAT)) !== 0 && hunger > 0.12 && sim.carcasses.length) {
     const C = sim.carcasses, need = (a.eMax - a.energy) / (T.meatValue * PLANT_KCAL * ANIMAL_FOOD) + 0.01;   // (kg of meat that would fill it)
-    // (round twenty-four, with "Walks find their way out": only a body on its own stretch of ground. A body across a lake
-    // was set out for, found to have no way to, left for half a day, and the next body across the lake taken in its place: a mid hunter
-    // and a pack of raptors stood a week on the lake's shore so, looking across at bodies they could not reach)
-    const ownSt = T.routeCorner > 0 && w.island && !a.flies ? w.stretchAt(x, y, a.m) : -2;
     for (let j = 0; j < C.length; j++) {
       // (its own kind's kill is meat to it; any other carcass is carrion, which only a carrion eater will take)
       // (and a small scavenger cannot open a big carcass: the hide is too thick until something bigger has been at it)
@@ -1218,7 +1218,7 @@ function think(sim, a) {
     const N = sim.nests;
     for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.nHead[by * gr.gw + bx]; j >= 0; j = gr.nNext[j]) {
       const c = N[j]; if (c.n < 1 || c.lin === a.lin) continue; const d = Math.hypot(c.x - x, c.y - y);
-      if (d < nose && d < raidD && (a.bank === c.bank || a.bank === 2 || a.flies)) { raid = c; raidD = d; }
+      if (d < nose && d < raidD && (a.bank === c.bank || a.bank === 2 || a.flies) && !(ownSt >= 0 && w.stretchAt(c.x, c.y, a.m) !== ownSt)) { raid = c; raidD = d; }   // (round twenty-four: a nest on its own ground, as a body above)
     }
   }
 
@@ -1400,7 +1400,7 @@ function think(sim, a) {
     if (defend !== null && T.herdCycle > 0) a.alarm = Math.min(1.5, a.alarm + 0.1 * Math.min(1, (tick - a.thought) / DS(5)));
     for (const ev of sim.kills7) { if (ev.lin !== a.lin || ev === a.offEv || tick - ev.tick > TPD / 2) continue; const dk = Math.hypot(ev.x - x, ev.y - y); if (dk > see + hear * 0.5) continue;
       a.offEv = ev; if (T.herdCycle > 0) a.alarm = Math.min(1.5, a.alarm + 0.5);
-      if (T.moveOff > 0 && g[G.herding] > 0.2) { const ux = dk > 1 ? (x - ev.x) / dk : Math.cos(a.id), uy = dk > 1 ? (y - ev.y) / dk : Math.sin(a.id); a.offX = Math.max(4, Math.min(w.width - 4, ev.x + ux * 450)); a.offY = Math.max(4, Math.min(w.height - 4, ev.y + uy * 450)); a.offUntil = tick + TPD * 0.75; a.hX = ev.x; a.hY = ev.y; a.hT = tick; sim.tally[a.k].movedOff++; tell(sim, a, EV.MOVED_OFF, ev.k); }
+      if (T.moveOff > 0 && g[G.herding] > 0.2) { const ux = dk > 1 ? (x - ev.x) / dk : Math.cos(a.id), uy = dk > 1 ? (y - ev.y) / dk : Math.sin(a.id); a.offX = Math.max(4, Math.min(w.width - 4, ev.x + ux * 450)); a.offY = Math.max(4, Math.min(w.height - 4, ev.y + uy * 450)); if (T.routeCorner > 0 && w.island && !a.flies) offOwn(w, a, ev.x, ev.y, ux, uy); a.offUntil = tick + TPD * 0.75; a.hX = ev.x; a.hY = ev.y; a.hT = tick; sim.tally[a.k].movedOff++; tell(sim, a, EV.MOVED_OFF, ev.k); }
       break; }
     if (T.moveOff > 0 && tick < a.offUntil && Math.hypot(a.offX - x, a.offY - y) > 25) uOff = 0.5;
   }
@@ -2393,6 +2393,12 @@ function settle(sim, a) {
 // (it is as near as it can get), and it does not go. Four raptors of one pack stood twelve days on a lake's shore so, the calls coming
 // from across the water, and starved. At 0 the call's place, as before)
 let CSX = 0, CSY = 0;
+// (round twenty-four, with "Walks find their way out": where a herd moving off after a kill goes (offX, offY): 450 m on from the kill, away from it,
+// or as far as its own ground goes that way (back toward the kill in 30 m steps to the first spot it can walk on its own stretch); none, where it is.
+// Before, the spot was taken as it fell, in the sea or beyond a cliff: herds of runners, duck-bills and plate-backs stood a day so, finding no way there)
+function offOwn(w, a, ex, ey, ux, uy) { const own = w.stretchAt(a.x, a.y, a.m);
+  for (let r = 450; r >= 30; r -= 30) { const px = Math.max(4, Math.min(w.width - 4, ex + ux * r)), py = Math.max(4, Math.min(w.height - 4, ey + uy * r)); if (w.canWalk(px, py, a) && w.stretchAt(px, py, a.m) === own) { a.offX = px; a.offY = py; return; } }
+  a.offX = a.x; a.offY = a.y; }
 function callSpot(sim, a) { CSX = a.preyX; CSY = a.preyY; const w = sim.world; if (!(sim.T.routeCorner > 0) || !w.island || a.flies) return true;
   if (w.canWalk(CSX, CSY, a) && w.stretchAt(CSX, CSY, a.m) === w.stretchAt(a.x, a.y, a.m)) return true;
   const q = w.reachIn(w.cellAt(CSX, CSY), a.x, a.y, a.m); if (q === null || Math.abs(q[0] - a.x) + Math.abs(q[1] - a.y) <= 30) return false; CSX = q[0]; CSY = q[1]; return true; }
@@ -2443,7 +2449,7 @@ function goTo(sim, a, tx, ty, pace, dt) {
       // way; otherwise it walks to that point first, right up to it)
       const R = a.route, rc = sim.T.routeCorner > 0; let hold = false;
       while (a.routeK < R.length && Math.hypot(R[a.routeK][0] - a.x, R[a.routeK][1] - a.y) < 6) {
-        if (rc && Math.hypot(R[a.routeK][0] - a.x, R[a.routeK][1] - a.y) >= 1) { const q = a.routeK + 1 < R.length ? R[a.routeK + 1] : null, qx = q !== null ? q[0] : tx, qy = q !== null ? q[1] : ty; if (!w.clearLine(a.x, a.y, qx, qy, a.m, true)) { hold = true; break; } }
+        if (rc && Math.hypot(R[a.routeK][0] - a.x, R[a.routeK][1] - a.y) >= Math.max(1, a.bodyS)) { const q = a.routeK + 1 < R.length ? R[a.routeK + 1] : null, qx = q !== null ? q[0] : tx, qy = q !== null ? q[1] : ty; if (!w.clearLine(a.x, a.y, qx, qy, a.m, true)) { hold = true; break; } }
         a.routeK++; }
       if (a.routeK >= R.length) { const reached = R.reached; a.route = null; if (!reached) { stop(a); if (d <= a.reachD + 4) return d; noWay(sim, a, tx, ty); return -1; } }
       else { const p = R[a.routeK], pd = Math.hypot(p[0] - a.x, p[1] - a.y), x0 = a.x, y0 = a.y; if (R.outKg > 0) OUT_NEXT = R.outKg; steer(sim, a, Math.atan2(p[1] - a.y, p[0] - a.x), pace, hold ? pd : Math.min(d, pd + 4), dt);
@@ -2452,6 +2458,9 @@ function goTo(sim, a, tx, ty, pace, dt) {
         // from here): it finds its way again from where it stands, at most once in ten seconds. A young mid hunter walked to and fro
         // 4 m below a ledge for a day so, each step turned back by the cliff, never still enough for the other checks to fire)
         if (rc && HIT && !(sim.tick - a.reRouteT < secs(10)) && !w.clearLine(a.x, a.y, p[0], p[1], a.m, true)) { a.reRouteT = sim.tick; a.route = null; return d; }
+        // (and one walking up to a turn of its way that its body cannot get nearer (a tyrant came no nearer than a metre to the middle of its own
+        // cell, a steep cell beside it): the turn counts as passed, and it goes on from where it is)
+        if (rc && hold && HIT) a.routeK++;
         // (stuck on its way: after a few steps that got it nowhere it finds its way again from where it is, and then thinks again)
         if (Math.hypot(a.x - x0, a.y - y0) < 0.05 * a.walk * dt) { if (++a.stuckN >= 4) { a.stuckN = 0; a.route = null; a.thinkAt = sim.tick; } } else a.stuckN = 0;
         return d; }
