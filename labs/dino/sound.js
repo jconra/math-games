@@ -186,6 +186,8 @@ export function chooseCalls(calls, o, L = LIMITS) {
 // nor twice in one frame; the rest is chooseCalls'. Each played one carries its animal's `id`.
 export function chooseMoments(list, why, o, L = LIMITS) {
   const W = MOMENT_STRIDE, n = list ? Math.floor(list.length / W) : 0, ids = [], arr = [];
+  if (n && !L.speeds.includes(o.speed)) return { play: [], dropped: { speed: n } };
+  if (n && o.jumped > L.jump) return { play: [], dropped: { jump: n } };
   let busy = 0;
   for (const [id, t] of o.busy) if (t <= o.now) o.busy.delete(id);
   for (let i = 0; i < n; i++) {
