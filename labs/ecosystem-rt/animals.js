@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=22';
-import { SPECIES, WEAPONS } from './species.js?v=22';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=22';
-import * as C from './costs.js?v=22';
-import { founder } from './genetics.js?v=22';
-import { capsuleOf, inObstacle } from './physics.js?v=22';
-import { hash2 } from './rng.js?v=22';
-import { lengthOf, kgShare, legShare } from './real.js?v=22';
+import { G, NG } from './traits.js?v=24';
+import { SPECIES, WEAPONS } from './species.js?v=24';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=24';
+import * as C from './costs.js?v=24';
+import { founder } from './genetics.js?v=24';
+import { capsuleOf, inObstacle } from './physics.js?v=24';
+import { hash2 } from './rng.js?v=24';
+import { lengthOf, kgShare, legShare } from './real.js?v=24';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -79,6 +79,8 @@ export class Animal {
     // (round twenty-one, "A pack takes in a lone male too": the ground of the pack a male was taken into; "Starving raptors go to the last herd with
     // young": where and when it last saw a herd of big plant eaters with a young, very old, hurt or sick one in it, and when a pack mate set off there)
     this.joinG = null; this.ehX = 0; this.ehY = 0; this.ehT = -1e9; this.ehK = -1; this.ehPack = -1e9; this.ehRoll = -1e9; this.ehArr = -1e9;
+    // (round twenty-two: following a herd that has moved on (until when), where it last saw one of that kind, when; a lone one of its kind it goes to, to make a pack)
+    this.efUntil = -1e9; this.efX = 0; this.efY = 0; this.efT = -1e9; this.guB = null; this.guT = -1e9; this.drX = 0; this.drY = 0; this.drT = -1e9;
     // (round twenty, "Duck-bills raise the alarm": the hunter a herd mate's alarm told it of, and when; when it last gave the alarm itself)
     this.alarmBy = null; this.alarmT = -1e9; this.alarmGT = -1e9;
     // (round eighteen, the small kinds: the ground it is going to, away from raptors, until when and why; the last killing of its family it

@@ -24,9 +24,9 @@
 //   only the giant turtle has one, a plant and jellyfish eater kept as many as a mid-size plant eater, not as few as a hunter
 //   front, frontArc: (the real-time lab, his armour rule) the share of a blow on its guarded front arc that it stops, and
 //   how wide that arc is in degrees: the three-horn's frill and horns (the dome-head's dome is in the cost table)
-import { NT, NG, G } from './traits.js?v=22';
-import { sizeFor, tableWith } from './costs.js?v=22';
-import { weightOf } from './real.js?v=22';
+import { NT, NG, G } from './traits.js?v=24';
+import { sizeFor, tableWith } from './costs.js?v=24';
+import { weightOf } from './real.js?v=24';
 
 // what each weapon does when it lands (shares of the hits that leave each injury), and whether it can be lost for good
 // (horns, spikes and claws never regrow; teeth do: dinosaurs replaced their teeth all their lives)
