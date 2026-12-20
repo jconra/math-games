@@ -1448,14 +1448,15 @@ function think(sim, a) {
   // is, sets out to it before a hunt of its own or a walk to a herd. "Near" is a weight, not a line: all of it within 2 x HERD_R of where it last saw them,
   // falling smoothly to nothing at 8 x HERD_R (times the number, at most 2). It weighs it an eighth of a day at a time (a roll of sv x near), not at every
   // look, and once set on it keeps going for a quarter of a day, while it still knows where they are. Danger, thirst and its own young come first; a hunt it
-  // has begun and a meal it is eating it finishes first; worn out it lies down where it is)
+  // has begun and a meal it is eating it finishes first; worn out it lies down where it is, and
+  // once lying down it sleeps till it is fairly rested, not walking off and lying down again every few minutes as the tiredness crosses the line)
   let pfGo = false;
   if (T.packFirst > 0 && joinOn && a.loneT >= 0 && tick - a.kinT < 2 * TPD && a.kinG !== null && a.kinG === (a.ground !== null ? a.ground : a.grp) && !hunting && st !== FEED) {
     const dK = Math.hypot(a.kinX - x, a.kinY - y), sv = smooth01((hunger - 0.5) / 0.3);
     if (dK > HERD_R * 0.5 && sv > 0) {
       if (tick >= a.pfUntil && tick - a.pfRoll >= TPD / 8) { const pf = Math.min(2, T.packFirst), near = 1 - smooth01((dK - 2 * HERD_R * pf) / (6 * HERD_R * pf)); a.pfRoll = tick;
         if (near > 0 && rng.next() < sv * near) { a.pfUntil = tick + TPD / 4; sim.tally[a.k].packFirst = (sim.tally[a.k].packFirst || 0) + 1; } }
-      pfGo = tick < a.pfUntil && ch !== 1 && ch !== 2 && ch !== 6 && !(ch === 3 && a.tired > 0.95); } }
+      pfGo = tick < a.pfUntil && ch !== 1 && ch !== 2 && ch !== 6 && !(ch === 3 && (a.tired > 0.95 || (st === REST && a.tired > 0.6))); } }
   if (pfGo) { ch = 16; backPk = true; }
   if (helpT !== null && (ch === 0 || ch === 4 || ch === 6 || ch === 7)) ch = 9;
   // (a crossing or a journey to new ground is finished before anything but danger, thirst or real hunger)
