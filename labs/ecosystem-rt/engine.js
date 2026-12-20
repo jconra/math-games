@@ -111,9 +111,10 @@ export function makeEngine(post, { budget = 14 } = {}) {
   // reach of one another, named after its longest-lived member, who is the one followed)
   function sendGroups() {
     const A = sim.animals, bySp = sim.T.ownSpecies > 0, now0 = groupsNow(sim, bySp), by = new Map();
-    for (const a of A) { if (!a.alive) continue; const g = now0.id.get(a.id); let o = by.get(g); if (!o) by.set(g, o = { k: a.k, lin: a.lin, n: 0, young: 0, lead: a, x: 0, y: 0, form: bySp ? formOf(a) : '' }); o.n++; if (a.grow < 1) o.young++; o.x += a.x; o.y += a.y; if (a.born < o.lead.born || (a.born === o.lead.born && a.id < o.lead.id)) o.lead = a; }
+    for (const a of A) { if (!a.alive) continue; const g = now0.id.get(a.id); let o = by.get(g); if (!o) by.set(g, o = { k: a.k, lin: a.lin, n: 0, young: 0, lead: a, x: 0, y: 0, form: bySp ? formOf(a) : '' }); o.n++; if (a.grow < 1) o.young++; o.x += a.x; o.y += a.y; if (a.born < o.lead.born || (a.born === o.lead.born && a.id < o.lead.id)) o.lead = a;
+      if (packLeadId(a) === a.id && (o.fl === undefined || a.m > o.fl.m)) o.fl = a; }   // (round twenty-four: a pack seen with its leading female in it is named after her, the one it follows)
     groupOf = new Map(); groupList = [];
-    const ent = new Map(); for (const [g, o] of by) { if (o.n < 3) continue; const e = { k: o.k, lin: o.lin, n: o.n, young: o.young, lead: o.lead.id, x: o.x / o.n, y: o.y / o.n, form: o.form }; groupList.push(e); ent.set(g, e); }
+    const ent = new Map(); for (const [g, o] of by) { if (o.n < 3) continue; const e = { k: o.k, lin: o.lin, n: o.n, young: o.young, lead: (o.fl || o.lead).id, x: o.x / o.n, y: o.y / o.n, form: o.form }; groupList.push(e); ent.set(g, e); }
     for (const a of A) { const e = ent.get(now0.id.get(a.id)); if (e) groupOf.set(a.id, e); }
     const big = []; for (const a of A) if (a.alive && SPECIES[a.k].meat && a.adult > 2000) big.push({ id: a.id, k: a.k, lin: a.lin, sex: a.sex, grow: a.grow, age: (sim.tick - a.born) / TPY, state: a.state, health: a.health, x: a.x, y: a.y, kids: a.kids, kills: a.kills });
     post({ type: 'groups', big, groups: groupList.sort((p, q) => p.k - q.k || q.n - p.n), breeding: sim.T.breedGrounds > 0 ? sim.breeding.map((g) => [g.males, g.females, g.nests]) : null });
