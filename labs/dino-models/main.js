@@ -146,7 +146,7 @@ const cache = new Map();
 // (a model re-made since it was first served carries a version on its address, so a returning visitor gets the new file)
 const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 4, Gallimimus: 9, GallimimusBaby: 7, 'Tyrannosaurus-Smart': 6, Giganotosaurus: 5, TrexBaby: 5,
   Parasaurolophus: 3, ParasaurolophusBaby: 3, Edmontosaurus: 4, VelociraptorBaby: 4, Repenomamus: 4,
-  Therizinosaurus: 3, TherizinosaursBaby: 4, Microraptor: 5, Oviraptor: 4, OviraptorBaby: 5,
+  Therizinosaurus: 3, TherizinosaursBaby: 4, Microraptor: 4, Oviraptor: 4, OviraptorBaby: 5,
   Pachycephalosaurus: 5, PachycephalosaurusBaby: 4, Deinonychus: 5, SpinosaurusBaby: 5, Coelophysis: 5,
   Compsognathus: 5, Spinosaurus: 5, Carnotaurus: 5, Ceratosaurus: 4, Albertosaurus: 5, Troodon: 4,
   Velociraptor: 7, Dilophosaurus: 5, 'Tyrannosaurus-HD3.5': 4, Corythosaurus: 3,
