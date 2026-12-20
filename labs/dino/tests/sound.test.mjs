@@ -180,7 +180,7 @@ test('only at the speeds that play (1x and 10x), and never for a frame that skip
 test('the lab\'s copy of the Sound Lab\'s engine: made by tools/sync.mjs, with the patch and its recording beside it', () => {
   const text = fs.readFileSync(here('../audio/patch.js'), 'utf8');
   assert.match(text.split('\n')[0], /^\/\/ MADE BY THE SOUND LAB, do not edit it here: tools\/sync\.mjs dino, from the Sound Lab at commit [0-9a-f]{7}\./);
-  assert.equal(PATCH_FILE, './audio/patch.js?v=3');
+  assert.equal(PATCH_FILE, './audio/patch.js?v=4');
   assert.equal(CALL_SOUNDS.length, 15 * 4);
   for (const name of PATCHES) {
     const P = E.PATCH_PRESETS[name];
