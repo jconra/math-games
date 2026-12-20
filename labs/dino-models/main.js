@@ -29,7 +29,7 @@ const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, in
 const TILES = Q.get('tiles') === '1';   // (the rig that makes the gallery's pictures: no windows, no gallery)
 const canvas = document.getElementById('c'), statusEl = document.getElementById('status'), galleryEl = document.getElementById('gallery');
 const say = (t) => { statusEl.textContent = t; };
-const INFO = await (await fetch(new URL('models.json?v=9', import.meta.url))).json();
+const INFO = await (await fetch(new URL('models.json?v=10', import.meta.url))).json();
 const FILES = new Map(allModels().map((m) => [m.file, m]));
 const KIND = new Map(KINDS.map((k) => [k.id, k]));
 const groupName = (g) => (GROUPS.find((x) => x[0] === g) || [g, g])[1];
@@ -144,15 +144,16 @@ function placeLabels() {
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 // (a model re-made since it was first served carries a version on its address, so a returning visitor gets the new file)
-const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 3, Gallimimus: 8, GallimimusBaby: 6, 'Tyrannosaurus-Smart': 5, Giganotosaurus: 4, TrexBaby: 4,
-  Parasaurolophus: 3, ParasaurolophusBaby: 3, Edmontosaurus: 3, VelociraptorBaby: 4, Repenomamus: 3,
-  Therizinosaurus: 2, TherizinosaursBaby: 3, Microraptor: 4, Oviraptor: 3, OviraptorBaby: 4,
-  Pachycephalosaurus: 4, PachycephalosaurusBaby: 3, Deinonychus: 4, SpinosaurusBaby: 4, Coelophysis: 4,
-  Compsognathus: 4, Spinosaurus: 4, Carnotaurus: 4, Ceratosaurus: 3, Albertosaurus: 4, Troodon: 3,
-  Velociraptor: 6, Dilophosaurus: 4, 'Tyrannosaurus-HD3.5': 3, Corythosaurus: 2,
-  Triceratops: 2, Brachiosaurus: 2, Stegosaurus: 2, Mammal: 2, Amargasaurus: 2, Diplodocus: 2, Kentrosaurus: 2,
-  Ouranosaurus: 2, Protoceratops: 2, Styracosaurus: 2, 'Triceratops-HD3.5': 2, Quetzalcoatlus: 2, TriceratopsBaby: 2,
-  LongNeckBaby: 2, StegosaurusBaby: 2, AnkylosaurusBaby: 2 };
+const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 4, Gallimimus: 9, GallimimusBaby: 7, 'Tyrannosaurus-Smart': 6, Giganotosaurus: 5, TrexBaby: 5,
+  Parasaurolophus: 3, ParasaurolophusBaby: 3, Edmontosaurus: 4, VelociraptorBaby: 4, Repenomamus: 4,
+  Therizinosaurus: 3, TherizinosaursBaby: 4, Microraptor: 4, Oviraptor: 4, OviraptorBaby: 5,
+  Pachycephalosaurus: 5, PachycephalosaurusBaby: 4, Deinonychus: 5, SpinosaurusBaby: 5, Coelophysis: 5,
+  Compsognathus: 5, Spinosaurus: 5, Carnotaurus: 5, Ceratosaurus: 4, Albertosaurus: 5, Troodon: 4,
+  Velociraptor: 7, Dilophosaurus: 5, 'Tyrannosaurus-HD3.5': 4, Corythosaurus: 3,
+  Triceratops: 3, Brachiosaurus: 2, Stegosaurus: 3, Mammal: 2, Amargasaurus: 2, Diplodocus: 3, Kentrosaurus: 3,
+  Ouranosaurus: 3, Protoceratops: 3, Styracosaurus: 3, 'Triceratops-HD3.5': 3, Quetzalcoatlus: 2, TriceratopsBaby: 2,
+  LongNeckBaby: 3, StegosaurusBaby: 2, AnkylosaurusBaby: 2,
+  Allosaurus: 2, Baryonyx: 2, Psittacosaurus: 2 };
 const urlOf = (file) => new URL(INFO[file].where + file + '.glb' + (MODEL_VERSION[file] ? '?v=' + MODEL_VERSION[file] : ''), import.meta.url).href;
 function load(file, url) {
   const key = url || file;
@@ -474,7 +475,7 @@ function buildGallery() {
     const grid = el('div', 'dm-tiles');
     for (const K of ks) {
       const t = el('button', 'dm-tile'); t.title = K.about; t.onclick = () => { view.clip = 'Idle'; setMode('one'); showOne(K.id, K.file); };
-      const img = el('img'); img.src = 'tiles/' + K.id + '.jpg?v=1'; img.alt = K.name; img.loading = 'lazy'; img.decoding = 'async';
+      const img = el('img'); img.src = 'tiles/' + K.id + '.jpg?v=2'; img.alt = K.name; img.loading = 'lazy'; img.decoding = 'async';
       const tx = el('div', 't'); tx.append(el('b', null, K.name), el('span', null, m1(K.size[0]) + ' ' + (K.size[1] === 'span' ? 'wings' : K.size[1] === 'tall' ? 'tall' : 'long') + (K.baby ? ' (young)' : '') + (K.versions ? ' · ' + (K.versions.length + 1) + ' versions' : '')));
       t.append(img, tx); grid.append(t);
     }
