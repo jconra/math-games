@@ -72,7 +72,8 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
     }
     // (a stand made again costs a frame its whole island of pictures, so it is made big enough for the densest squares
     // round the eye at this reach at once, never a few copies more each time)
-    if (near.length > r.cap) r = build(k, Math.min(P.length / 4, Math.max(64, Math.ceil(near.length * 1.5), a.dense * Math.ceil(Math.PI * (reach / CELL + 0.75) ** 2))));
+    const big = Math.min(P.length / 4, a.dense * Math.ceil(Math.PI * (reach / CELL + 0.75) ** 2));
+    if (near.length > r.cap || (!r.at && r.cap < big)) r = build(k, Math.max(64, Math.ceil(near.length * 1.5), big));
     const s = r.s; s.count = near.length;
     near.forEach((t, i) => { const px = P[t * 4], pz = P[t * 4 + 2]; s.place(i, px, P[t * 4 + 1], pz, turnOf(px, pz), P[t * 4 + 3] / heights[k], tintOf(px, pz)); });
     s.placed();
