@@ -12,11 +12,13 @@ import { loadLand } from '../../ecosystem-rt/island.js';
 
 const LAND = fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url));
 const key = (x, z) => Math.round(x * 100) + ',' + Math.round(z * 100);
-// the walk (a person's eye, 1.7 m up), the run (a camera following a running animal, 11 m up) and a climb straight up
+// the walk (a person's eye, 1.7 m up), the run (a camera following a running animal, 11 m up), and a fast orbit
 const paths = (L) => {
   const G = (x, z) => L.heightAt(x, z), out = [];
   for (let t = 0; t <= 150; t += 0.3) { const x = -735 + t, z = 2; out.push(['walk', { x, y: G(x, z) + 1.7, z }]); }
   for (let t = 0; t <= 240; t += 0.4) { const x = -860 + t, z = -40 + t / 6; out.push(['run', { x, y: G(x, z) + 11, z }]); }
+  // (the fast orbit: 60 m round a point, 25 m over it, 2.4 m a frame)
+  for (let a = 0; a <= 12.6; a += 0.04) { const x = -700 + Math.sin(a) * 60, z = Math.cos(a) * 60; out.push(['orbit', { x, y: Math.max(G(x, z) + 2, G(-700, 0) + 25), z }]); }
   return out;
 };
 

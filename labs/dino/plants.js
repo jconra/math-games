@@ -114,7 +114,7 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
       if (relayTrees(r.at, r.reach, e.x, e.z, reach)) { layKind(k, r, e.x, e.z, reach); r = K.get(k); }
       r.s.update(camera);
       const st = r.s.stats; stats.whole += st.whole; stats.simple += st.simple; stats.standIn += st.standIn; stats.triangles += st.triangles; stats.trees += r.s.count;
-      stats.far += r.far.count - r.held.length; stats.triangles += (r.far.count - r.held.length) * 8;
+      stats.far += r.far.count - r.held.length; stats.triangles += (r.far.count - r.held.length) * 2;
     }
     // the grass, laid out round the eye while any soil is near enough for a tuft to show
     const wantGrass = grassOn && q.grass > 0 && grassNear(e, ground, q.grass);
