@@ -45,7 +45,7 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
   const all = {}, heights = {}, T = L.trees || [], half = L.world / 2, G = Math.ceil(L.world / CELL);
   for (const k of kinds) { heights[k] = flora.recipeOf(k).height; all[k] = { xyz: [], cells: new Map(), tallest: 0 }; }
   for (let t = 0; t < T.length; t += 6) { const a = all[kinds[T[t + 5]]], i = a.xyz.length / 4; a.xyz.push(T[t], T[t + 2], T[t + 1], T[t + 3]); a.tallest = Math.max(a.tallest, T[t + 3]); const c = Math.floor((T[t + 1] + half) / CELL) * G + Math.floor((T[t] + half) / CELL); if (!a.cells.has(c)) a.cells.set(c, []); a.cells.get(c).push(i); }
-  for (const k of kinds) all[k].xyz = Float32Array.from(all[k].xyz);
+  for (const k of kinds) { all[k].xyz = Float32Array.from(all[k].xyz); all[k].dense = Math.max(1, ...[...all[k].cells.values()].map((l) => l.length)); }
   // each copy's turn, size and shade, by where it stands (the same numbers wherever it is drawn)
   const turnOf = (x, z) => (x * 7.13 + z * 3.1) % 6.283, tintOf = (x, z) => (x * 0.37 + z * 0.11) % 1;
   // a kind: its stand near the eye (whole, handing over, its picture), and the field of its pictures over the island
@@ -70,7 +70,9 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
       const list = a.cells.get(j * G + i); if (!list) continue;
       for (const t of list) { const dx = P[t * 4] - x, dz = P[t * 4 + 2] - z; if (dx * dx + dz * dz <= r2) near.push(t); }
     }
-    if (near.length > r.cap) r = build(k, Math.max(64, Math.ceil(near.length * 1.5)));
+    // (a stand made again costs a frame its whole island of pictures, so it is made big enough for the densest squares
+    // round the eye at this reach at once, never a few copies more each time)
+    if (near.length > r.cap) r = build(k, Math.min(P.length / 4, Math.max(64, Math.ceil(near.length * 1.5), a.dense * Math.ceil(Math.PI * (reach / CELL + 0.75) ** 2))));
     const s = r.s; s.count = near.length;
     near.forEach((t, i) => { const px = P[t * 4], pz = P[t * 4 + 2]; s.place(i, px, P[t * 4 + 1], pz, turnOf(px, pz), P[t * 4 + 3] / heights[k], tintOf(px, pz)); });
     s.placed();
