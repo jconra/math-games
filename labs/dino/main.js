@@ -27,7 +27,7 @@ import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=27';
 import { G } from '../ecosystem-rt/traits.js?v=27';
 import { LINK } from '../ecosystem-rt/herds.js?v=27';
 import { nameOf } from '../ecosystem-rt/story.js?v=27';
-import { loadLand } from '../ecosystem-rt/island.js';
+import { loadLand } from '../ecosystem-rt/island.js?v=27';
 import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';

@@ -12,7 +12,7 @@ import { MODELS, modelFor, drawScale, allModelNames, FLYERS, SWIMMERS, RIGS_AS_T
 import { SIZES } from '../../dino-models/sizes.js?v=1';
 import { DOING } from '../../ecosystem-rt/animals.js?v=27';
 import { SPECIES } from '../../ecosystem-rt/species.js?v=27';
-import { loadLand } from '../../ecosystem-rt/island.js';
+import { loadLand } from '../../ecosystem-rt/island.js?v=27';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const CLIPS = JSON.parse(fs.readFileSync(here('../models/clips.json'), 'utf8'));

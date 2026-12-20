@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hash, wrapNoise, wrapFbm, wrapFbm2, ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, MID } from '../groundPaint.js';
 import { groundMaps, groundMix, chunkArrays, forestCount, looks, BANK, CHUNK } from '../land.js';
-import { loadLand } from '../../ecosystem-rt/island.js';
+import { loadLand } from '../../ecosystem-rt/island.js?v=27';
 import { fileURLToPath } from 'node:url';
 
 const lands = fileURLToPath(new URL('../../ecosystem-rt/lands/', import.meta.url));
