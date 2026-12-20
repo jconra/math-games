@@ -50,7 +50,11 @@
 //     run's "A call carries", by weight as the calls: carryOf).
 //   - breath: a mosasaur, plesiosaur or giant turtle came up and took a breath (never the shark). SEA_BREATH. A quiet sound
 //     (its patch is half as loud as the calls), carrying HEAR.breath metres for a 1-tonne swimmer, by weight as the calls:
-//     heard near the water, never from the middle of the island.
+//     heard near the water, never from the middle of the island. DINO SOUND 4: the list is no longer the run's but the lab's
+//     own (breath.js): made on the frame the drawn body breaks the surface, once each time it does, and played on that frame
+//     (no jitter, no waiting its turn: if it cannot start then, it is let go), with the one breath of the recording (its
+//     patch plays the first of the take's two parts); the next breath of one animal may come LIMITS.breathEvery s after its
+//     last, not LIMITS.cryEvery.
 //   Each is pitched by the animal's weight as the calls are (a hatchling higher, the biggest lower), plays at 1x and 10x only,
 //   and goes through the calls' own rules (chooseCalls), counted apart from the calls (a duck-bill's cries do not use up the
 //   duck-bills' calls a minute): the nearest and rarest first, of one kind within LIMITS.herdR only LIMITS.herdMost in
@@ -60,7 +64,7 @@
 //   bitten every second or two, and without it a bitten duck-bill cried every 2 s, the herd rule's pace).
 //   S.moments(list, 'hurt' | 'breath', { speed, jumped, now, place })   for each frame message's hurts and breaths
 //   S.setReach(callReach)   the run's "A call carries" (m, for a 1-tonne animal), from the world message's table
-export const PATCH_FILE = './audio/patch.js?v=3';
+export const PATCH_FILE = './audio/patch.js?v=4';
 export const CALL_STRIDE = 6;
 // the groups (the game's maker, 2026-12-17: "only a few types for each group"; the groups: SM/rigs/dino-voices/sounds.json),
 // each kind's id (species.js) and the patch of its call and its warning
@@ -91,7 +95,7 @@ export const HEAR = { near: 25, edge: 0.4, least: 0.01, air: 0.6, breath: 150 };
 // how far a sound of an animal of `kg` carries, for one that carries `at1t` metres for a 1-tonne animal: as the run's calls
 // (behaviour.js callReachOf: weight to the power 0.3, a 7-tonne tyrant about 1.8 times as far)
 export const carryOf = (kg, at1t) => at1t * Math.pow(Math.max(0.05, kg) / 1000, 0.3);
-export const LIMITS = { most: 3, herdR: 300, herdWin: 4, herdMost: 2, breath: 1.5, stagger: [1.5, 2.2], wait: 2.5, memory: 60, kindPerMin: 8, jitter: 0.12, semi: 0.6, loud: [0.8, 1], speeds: [1, 10], jump: 10, cryEvery: 5 };
+export const LIMITS = { most: 3, herdR: 300, herdWin: 4, herdMost: 2, breath: 1.5, stagger: [1.5, 2.2], wait: 2.5, memory: 60, kindPerMin: 8, jitter: 0.12, semi: 0.6, loud: [0.8, 1], speeds: [1, 10], jump: 10, cryEvery: 5, breathEvery: 1.5 };
 // how high a caller of `kg` calls against its group's middle `ref` (kg): semitones, up for lighter, down for heavier
 export const PITCH = { perDouble: 2, high: 7, low: 3.5 };
 export function pitchOf(kg, ref, P = PITCH) {
@@ -164,11 +168,14 @@ export function chooseCalls(calls, o, L = LIMITS) {
     // (the first of a herd starts within a moment; a second answers it a breath later; a call of a kind just heard elsewhere
     // waits for its breath to pass, or past LIMITS.wait is let go)
     const lastOf = (list) => list.reduce((m, q) => Math.max(m, q.t + q.delay), -Infinity);
-    const jitter = rand() * L.jitter;
+    // (DINO SOUND 4: a moment kept to its frame (o.exact: the breath, on the frame the body breaks the surface) starts at once or
+    // not at all: never a moment late, never waiting for another's turn)
+    const jitter = o.exact ? 0 : rand() * L.jitter;
     let start = 0;
     if (herd.length) start = Math.max(0, lastOf(herd) - o.now) + L.stagger[0] + rand() * (L.stagger[1] - L.stagger[0]);
     const lastKind = lastOf(kind);
     if (lastKind > -Infinity && lastKind + L.breath > o.now + start) start = lastKind + L.breath - o.now;
+    if (o.exact && start > 0) { drop('not on its frame'); continue; }
     if (start > L.wait) { drop('same kind in a breath'); continue; }
     const delay = start + jitter;
     const size = o.refOf ? pitchOf(c.kg, o.refOf(c.k)) : 0;
@@ -195,9 +202,12 @@ export function chooseMoments(list, why, o, L = LIMITS) {
     if (o.busy.has(id) || ids.includes(id)) { busy++; continue; }
     ids.push(id); arr.push(list[i * W], list[i * W + 1], list[i * W + 2], why, o.reachOf(kg, why), kg);
   }
-  const r = chooseCalls(Float32Array.from(arr), { ...o, stride: CALL_STRIDE }, L);
+  // (DINO SOUND 4: a breath is kept to the frame it is seen on, and one animal's next breath may come as soon as its last is over
+  // (LIMITS.breathEvery, the one breath's length): it comes up again a few seconds later, and its Surface clip rises again)
+  const breath = why === WHY_BREATH;
+  const r = chooseCalls(Float32Array.from(arr), { ...o, stride: CALL_STRIDE, exact: breath }, L);
   if (busy) r.dropped['still sounding'] = busy;
-  for (const c of r.play) { c.id = ids[c.i]; o.busy.set(c.id, o.now + c.delay + Math.max(L.cryEvery, o.lenOf ? o.lenOf(c.patch, c.semi) : 4)); }
+  for (const c of r.play) { c.id = ids[c.i]; o.busy.set(c.id, o.now + c.delay + (breath ? L.breathEvery : Math.max(L.cryEvery, o.lenOf ? o.lenOf(c.patch, c.semi) : 4))); }
   return r;
 }
 
@@ -271,7 +281,7 @@ export function makeDinoSound({ store = KEY, kinds = [] } = {}) {
     for (const c of r.play) {
       S.log.push({ t: now, delay: c.delay, patch: c.patch, k: c.k, kg: Math.round(c.kg * 10) / 10, x: c.at.x, y: c.at.y, z: c.at.z, d: Math.round(c.d), r: Math.round(c.r), gain: +c.gain.toFixed(4), size: +c.size.toFixed(2), semi: +c.semi.toFixed(3), loud: +c.loud.toFixed(3), ...(c.id !== undefined ? { id: c.id } : {}) });
       if (S.log.length > 400) S.log.shift();
-      if (S.filming) { voices.add({ id: nextId++, c, t: now + c.delay, len: E && E.PATCH_PRESETS[c.patch] ? lenOf(c.patch, c.semi) : 4 }); S.played++; continue; }
+      if (S.filming) { const v = { id: nextId++, c, t: now + c.delay, len: E && E.PATCH_PRESETS[c.patch] ? lenOf(c.patch, c.semi) : 4 }; place(v, true); voices.add(v); S.played++; continue; }   // (placed at once: heard from its first frame)
       if (!ctx || ctx.state !== 'running' || !S.ready || !level()) { S.dropped['not heard yet'] = (S.dropped['not heard yet'] || 0) + 1; continue; }
       if (!loaded.has(c.patch)) { S.dropped.loading = (S.dropped.loading || 0) + 1; continue; }
       const v = voice(c, ctx.currentTime + c.delay); if (v) { voices.add(v); S.played++; }

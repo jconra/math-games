@@ -119,7 +119,7 @@ export const FAST_FOR = 0.25, SLOW_FOR = 1.5;   // s: fast this long and it take
 // played so its strokes keep pace with the water) and by its turn: turning faster than TURN_ON it plays TurnLeft or TurnRight
 // (the body curves into the turn) until it is turning slower than TURN_OFF; now and then, cruising, it coasts a while (Glide).
 // Slower than SWIM_STILL it hangs in the water (Idle: a shark's Idle is a slow swim, as a shark must keep moving). Up at the
-// top for air (`surf`) a reptile plays Surface; leaving the top, or heading steeply down faster than 0.3 m/s (`dive`), it
+// top for air (`surf`) a reptile plays Surface, from its start (DINO SOUND 4); leaving the top, or heading steeply down faster than 0.3 m/s (`dive`), it
 // plays Dive once (no oftener than DIVE_GAP: a turtle grazing up and down near the top would otherwise dive all the time). Struck, it plays Hit once; biting (a kill, a meal of fish or the sea floor's
 // food), Bite once now and then.
 //   in the list: { swim: true, v, turn (radians a second, left +), surf, dive, hit, bite }
@@ -267,7 +267,9 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
     // (a one-off runs to its end; then the swimming clip for its speed and turn, held at least a moment so it never flickers)
     if (c && !c.loop && c.ran < c.end) return;
     const w = swimClip(d, a);
-    if (!c || !c.loop || (c.clip !== w && (c.ran > 0.6 || w === 'SwimFast' || w === 'Surface' || c.clip === 'Surface'))) start(d, w, nb, { loops: 99, fade: w === 'Surface' || (c && c.clip === 'Surface') ? 0.8 : 0.25 + 0.2 * d.rnd() });
+    // (DINO SOUND 4: Surface from its start, under the water, so the picture shows it come up and its head break the surface, where
+  // the breath is heard (breath.js); begun at a random point in its loop it could fade in with its head already out)
+  if (!c || !c.loop || (c.clip !== w && (c.ran > 0.6 || w === 'SwimFast' || w === 'Surface' || c.clip === 'Surface'))) start(d, w, nb, { loops: 99, fade: w === 'Surface' || (c && c.clip === 'Surface') ? 0.8 : 0.25 + 0.2 * d.rnd(), ...(w === 'Surface' ? { at: 0 } : {}) });
     const k = d.cur, own = sp[k.clip];
     k.ts = (k.clip === 'Swim' || k.clip === 'SwimFast' || k.clip === 'TurnLeft' || k.clip === 'TurnRight') && own && own[1] > 0 ? Math.max(0.5, Math.min(2.2, Math.max(a.v, SWIM_STILL) / (own[1] * a.s))) : 1;
     if (k.ran >= k.end) k.end = k.ran + k.dur * 99;

@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit b37f413. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit cf1db0e. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -756,13 +756,19 @@ export const PATCH_PRESETS = {
       { from: 'call', to: 'out' },
       { from: 'call', to: 'air' },
     ] },   // (the flyers: a cracked shriek; the game's maker's pick DS-24, take C)
-  'DINO — SEA BREATH': { group: 'SEA', project: 'dino', name: 'Sea animal breath', kind: 'perc', dur: 3.5, nodes: [
+  'DINO — SEA BREATH': { group: 'SEA', project: 'dino', name: 'Sea animal breath', kind: 'perc', dur: 1.6, nodes: [
       { id: 'call', type: 'clip', name: 'breath', file: 'dino/sea_breath.mp3', speed: 1, level: 1, start: 0, delay: 0, x: 0, y: 0 },
+      { id: 'cut', type: 'env', name: 'one breath', peak: 1, attack: 0, decay: 0.01, sustain: 1, hold: 1.28, release: 0.25, x: 0, y: 160 },
+      { id: 'vca', type: 'gain', name: 'one breath', gain: 0, x: 150, y: 0 },
       { id: 'air', type: 'send', name: 'air', gain: 0.04, x: 300, y: 120 },
       { id: 'out', type: 'out', name: 'output', gain: 0.45, x: 300, y: 0 },
     ], cables: [
-      { from: 'call', to: 'out' },
-      { from: 'call', to: 'air' },
-    ] },   // (the mosasaur, plesiosaur and giant turtle coming up for air: a blow and an intake of breath; the game's maker's pick
-           // DS-25, take A. Half as loud as the calls (output 0.45, about 6 dB under): a quiet sound, heard near the water)
+      { from: 'call', to: 'vca' },
+      { from: 'cut', to: 'vca', port: 'gain' },
+      { from: 'vca', to: 'out' },
+      { from: 'vca', to: 'air' },
+    ] },   // (the mosasaur, plesiosaur and giant turtle coming up for air: the game's maker's pick DS-25, take A. Half as loud as the
+           // calls (output 0.45, about 6 dB under): a quiet sound, heard near the water. DINO SOUND 4: the take is two bursts, a
+           // blow (0 to 1.5 s) and a brighter second one (1.6 to 2.6 s); he heard "2 parts". The envelope `cut` keeps the first,
+           // its one clear breath: held 1.28 s, gone by about 1.5 s, before the second begins. The recording itself is unchanged.)
 };

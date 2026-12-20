@@ -35,12 +35,14 @@ import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeGround, groundAt, seabedAt } from './terrain.js?v=3';
 import { makePlants } from './plants.js?v=40';
 import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=16';
-import { makeCrowd, STILL } from './driver.js?v=5';
+import { makeCrowd, STILL } from './driver.js?v=6';
+import { turnStep, mostTurn, wrap } from './turn.js?v=1';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
 import { makeSeaLook } from './sea.js?v=2';
 import { showCard, groupWord } from './card.js?v=16';
-import { makeDinoSound, LIMITS as SOUND_LIMITS } from './sound.js?v=3';
+import { makeDinoSound, LIMITS as SOUND_LIMITS, SEA_BREATH } from './sound.js?v=4';
+import { measureTop, topNow, makeBreaches } from './breath.js?v=1';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=26';
 
 const Q = new URLSearchParams(location.search);
@@ -101,7 +103,7 @@ if (Q.get('worker') === '0') {
 }
 const st = { tick: 0, speed: Q.get('speed') ? +Q.get('speed') : 1, paused: false, n: 0, buf: null, at: 0, tps: 2, dead: null, groups: [], big: [] };
 let H = null, T = tableWith(), card = null, watchId = 0, following = false, filmT = null;
-const adultLen = {};
+const adultLen = {}, adultKg = {};
 function onMsg(m) {
   if (m.type === 'world') {
     if (m.clock) setClock(m.clock.daySecs / 60, m.clock.dpy);
@@ -109,6 +111,7 @@ function onMsg(m) {
     // (round eleven: each kind's grown length the engine's own, from the real sizes: animals.js kindLen)
     // (round sixteen: each species' own, with "Each species lives by its own weight and speed": animals.js formLen, its species' real length)
     for (const sp of SPECIES) adultLen[sp.id] = (sp.forms || [0]).map((_, f) => formLen(sp, f, formAdult(sp, f, T), T));
+    for (const sp of SPECIES) adultKg[sp.id] = (sp.forms || [0]).map((_, f) => formAdult(sp, f, T));   // (DINO SOUND 4: for how fast each can turn)
     // (DINO SOUND 2: each species' grown weight, so the sound pitches a call by its caller's weight against its group's middle)
     sound.setSizes(Object.fromEntries(SPECIES.map((sp) => [sp.id, (sp.forms || [0]).map((_, f) => formAdult(sp, f, T))])));
     sound.setReach(T.callReach);   // (DINO SOUND 3: a hurt cry carries as far as the animal's call)
@@ -129,7 +132,8 @@ function onMsg(m) {
     if (m.calls && m.calls.length) sound.heard(m.calls, { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: spotOf });
     // (DINO SOUND 3: an animal struck that lived cries; a sea animal come up for air breathes, heard from the water's surface)
     if (m.hurts && m.hurts.length) sound.moments(m.hurts, 'hurt', { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: spotOf });
-    if (m.breaths && m.breaths.length) sound.moments(m.breaths, 'breath', { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: seaSpotOf });
+    // (DINO SOUND 4: the run's own `breaths` are no longer heard: the breath is made from the picture, on the frame the drawn body
+    // breaks the surface (breath.js, in frame below); the run's moment came up to a second after what was drawn, once a coming up)
     st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.seaDead = m.seaDead || null; st.beach = m.beach || null; st.tps = m.tps; st.at = performance.now();
     // (DINO SOUND 2: the drawing clock hears of each frame, and the animals' stretches are kept a few frames back)
     const tNow = simNow(), cr = clock.frame(m, st.at); tracks.take(m.buf, m.n, m.tick, tNow); if (cr === 'start' || cr === 'jump') tracks.forget();
@@ -397,6 +401,8 @@ const corpses = [];
 // (round twelve, the sea's animals: how the water looks (sea.js), and each swimmer's drawn place and turn (swimAlong, below))
 const seaLook = makeSeaLook({ scene, sky: sky.mesh, land, sea: L.sea, tier });
 const swimmers = new Map();
+// (DINO SOUND 4: the breath on the picture: each model's Surface clip measured (breath.js), and who is above the water now)
+const surfTops = {}, breaches = makeBreaches(), BREATHERS = new Set(SEA_BREATH.kinds);
 // (a model's own measures, as the Models Lab measured them: clips.json m)
 const meas = (name) => (clipInfo && clipInfo[name] ? clipInfo[name].m : null);
 (async () => {
@@ -407,6 +413,8 @@ const meas = (name) => (clipInfo && clipInfo[name] ? clipInfo[name].m : null);
   const M = await loadModels(names, BASE, { lambert: tier !== 'gaming', onEach: () => say('Bringing in the dinosaurs… ' + (++got) + ' of ' + names.length) });
   flats = makeFlats(renderer, M); scene.add(flats.mesh); models = M;
   for (const name of SWIMMERS) { const S = M.get(name); if (S) S.scene.traverse((o) => { if (o.isMesh) seaLook.patch(o.material); }); }
+  // (DINO SOUND 4: each breathing swimmer's Surface clip measured once, as it is drawn: how high its body's top is at each moment)
+  for (const name of SWIMMERS) { const S = M.get(name); if (S && S.clips.Surface) { const bd = new Body(S, 1); surfTops[name] = measureTop(bd, S.clips.Surface); bd.dispose(); } }
   if (loading) loading.remove();
 })().catch((e) => window.__oops('The models could not be loaded: ' + (e.message || e)));
 let plants = null;
@@ -450,7 +458,7 @@ function applyLight(t) {
 // or just come into view), it is put where the engine has it. Its depth: the engine's, eased; a reptile breathing at the
 // top is drawn where its Surface clip lifts its snout just out of the water; its body tips up or down as it climbs or dives.
 const SEA_TURN = { mosasaur: 25, plesio: 40, turtle: 35, shark: 45 };   // (degrees a second: species.js swim.turn)
-const wrapA = (x) => ((x + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+const wrapA = wrap;   // (DINO SOUND 4: turn.js; the old ((x + 3 pi) % 2 pi) - pi went the long way round below -3 pi)
 function swimAlong(a, b, o, t, marks20) {
   const info = clipInfo && clipInfo[a.model], m = info ? info.m : null, sw = info ? info.swim : null, s = a.scale;
   let f = t - b[o + 22], e = b[o + 23] - b[o + 22]; if (f < 0) f = 0; if (f > e) f = e; f *= TICK;
@@ -484,17 +492,19 @@ function swimAlong(a, b, o, t, marks20) {
 
 // ---- each frame ----
 const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sphere = new THREE.Sphere();
-let last = performance.now(), frameNo = 0, fpsT = 0, fpsN = 0, fps = 0, ms = 0, stats = { full: 0, mid: 0, flat: 0, dot: 0, off: 0 }, pStats = null, landTris = 0;
+let last = performance.now(), lastT = null, frameNo = 0, fpsT = 0, fpsN = 0, fps = 0, ms = 0, stats = { full: 0, mid: 0, flat: 0, dot: 0, off: 0 }, pStats = null, landTris = 0;
 const STEP_TINT = [null, new THREE.Color(0.6, 0.8, 1.6), new THREE.Color(1.6, 1.0, 0.5)];
 function frame(now = performance.now(), fixedDt = null) {
   const dt = fixedDt ?? Math.min(0.1, (now - last) / 1000); last = now; frameNo++;
   C.update(dt);
   const t = simNow(), b = st.buf, n = b ? st.n : 0;
+  // (DINO SOUND 4: the run's seconds this frame covers, for the drawn turn: none paused, all of a skip or a new run)
+  const runDt = lastT === null || t < lastT ? Infinity : (t - lastT) * TICK; lastT = t;
   // (following: the camera moves with the animal)
   if (following && watchId) { const p = posOf(watchId); if (p && followAt) { const dx = p[0] - followAt[0], dy = p[1] - followAt[1], dz = p[2] - followAt[2]; if (C.mode === 'orbit') { cam.pos.x += dx; cam.pos.y += dy; cam.pos.z += dz; C.aim([p[0], p[1] + 1, p[2]], false); } else { cam.pos.x += dx; cam.pos.y += dy; cam.pos.z += dz; } followAt = p; } else if (!p) followAt = null; }
   placeCamera();
   // (the sound's ears: the camera, and which way is right on the screen)
-  earRight.setFromMatrixColumn(camera.matrixWorld, 0); sound.update(camera.position, earRight, soundNow()); if (sound.filming) sound.filmFrame(soundNow());
+  earRight.setFromMatrixColumn(camera.matrixWorld, 0); sound.update(camera.position, earRight, soundNow());
   const eye = camera.position, alt = Math.max(1, eye.y - ground(eye.x, eye.z));
   camera.near = Math.max(0.1, Math.min(40, alt * 0.02)); camera.far = 40000; camera.updateProjectionMatrix();
   scene.fog.near = 900 + alt * 1.6; scene.fog.far = 5500 + alt * 3.5;
@@ -513,7 +523,8 @@ function frame(now = performance.now(), fixedDt = null) {
     // (round thirteen: a turtle on the sand, or her hatchling running down it, is drawn on the ground like a land animal (its Crawl and
     // Dig clips); a land animal standing in the sea, the fisher wading, on the sea floor under the water)
     const shore = (marks20 >> 7) & 7;
-    const it = { i, o, id, k, sp, len, state, x, y: marks20 & 1024 ? seabed(x, z) : y, z, v, model, form, scale, fly, h: hd, hurt: !!(marks20 & 2), shore };
+    const kg = ((adultKg[sp.id] && adultKg[sp.id][b[o + 24] | 0]) || 1000) * Math.min(1, share) ** 3;   // (DINO SOUND 4: its weight, near enough, for how fast it can turn)
+    const it = { i, o, id, k, sp, len, kg, state, x, y: marks20 & 1024 ? seabed(x, z) : y, z, v, model, form, scale, fly, h: hd, hurt: !!(marks20 & 2), shore };
     if (model && SWIMMERS.has(model) && !shore) swimAlong(it, b, o, t, marks20);
     sphere.center.set(it.x, it.y + len * 0.2, it.z); sphere.radius = len * 0.7;
     const d = eye.distanceTo(sphere.center), seen = frustum.intersectsSphere(sphere);
@@ -530,6 +541,12 @@ function frame(now = performance.now(), fixedDt = null) {
   // (a flyer's height in the air from the driver, and the circle it skims as it fishes)
   items.forEach((a, j) => { if (!a.fly) return; const p = pose.get(a.id); if (!p) return; if (p.ox || p.oz) { a.x += p.ox; a.z += p.oz; drawn[j].x = a.x; drawn[j].z = a.z; a.y = ground(a.x, a.z); } if (p.hd != null) a.h = p.hd; if (p.alt) a.y += p.alt; drawn[j].y = a.y; });
   lastPose = pose; lastTiers = tierOf;
+  // (DINO SOUND 4: a breath on the frame a breathing swimmer's drawn body goes from under the water to above it, each time it
+  // does; heard from where it breaks the surface, at 1x and 10x only, as the other moments)
+  let br = null;
+  for (const a of items) { if (!a.swim || !BREATHERS.has(a.sp.id)) continue; if (breaches.step(a.id, topNow(surfTops[a.model], pose.get(a.id), a.y, a.scale, L.sea))) (br || (br = [])).push(a.x + L.world / 2, a.z + L.world / 2, a.k, a.kg, a.id); }
+  if (br) sound.moments(Float32Array.from(br), 'breath', { speed: filmT != null ? 1 : st.paused ? 0 : st.speed, jumped: runDt === Infinity ? 1e9 : runDt, now: soundNow(), place: seaSpotOf });
+  if (sound.filming) sound.filmFrame(soundNow());
   // highlight sets
   if (HL.group && now - hlAt > 400) { HL.members = groupMembers(HL.group); hlAt = now; } else if (!HL.group) HL.members.clear();
   const anyHL = HL.kinds.size > 0 || HL.members.size > 0;
@@ -542,8 +559,8 @@ function frame(now = performance.now(), fixedDt = null) {
     if (!M && (tr === FULL || tr === MID || tr === FLAT)) tr = a.model ? DOT : tr;   // (models still loading: dots)
     const want = Math.PI / 2 - a.h, hl = HL.kinds.has(a.sp.id) ? KIND_COLOUR[a.sp.id] : HL.members.has(a.id) ? '#ffd23a' : null, me = a.id === watchId;
     let rec = bodies.get(a.id);
-    // (the turn: smoothly toward the way it is heading)
-    const yaw0 = rec ? rec.yaw : want, yaw = a.swim ? a.swim.yaw : yaw0 + (((want - yaw0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 4);
+    // (the turn: smoothly toward the way it is heading, the short way round, never faster than it can turn: turn.js)
+    const yaw0 = rec ? rec.yaw : want, yaw = a.swim ? a.swim.yaw : rec ? turnStep(yaw0, want, dt, runDt, mostTurn(a.kg, T)) : wrap(want);
     if (!a.model && tr !== OFF && tr !== DOT) {
       // (a kind with no model of his yet: a plain stand-in at its size)
       m4.compose(p3.set(a.x, a.y, a.z), q4.setFromAxisAngle(yAxis, yaw), sc3.setScalar(a.len)); standIns.setMatrixAt(si, m4); standIns.setColorAt(si, new THREE.Color(KIND_COLOUR[a.sp.id] || '#ccc')); si++;
@@ -579,7 +596,7 @@ function frame(now = performance.now(), fixedDt = null) {
     if (alive.has(id)) continue;
     if (rec.body && rec.body.o.visible && rec.swim && st.seaDead) { const p = rec.body.o.position; let near = -1; for (let c = 0; c < st.seaDead.length; c += 7) if (Math.hypot(st.seaDead[c] - L.world / 2 - p.x, st.seaDead[c + 1] - L.world / 2 - p.z) < 10) near = c; if (near >= 0) { corpses.push({ rec, from: t, at: [p.x, p.z], sea: true, y0: p.y, floor: seabed(p.x, p.z) + (rec.sink || 0) }); bodies.delete(id); swimmers.delete(id); continue; } }
     if (rec.body && rec.body.o.visible && st.dead) { let near = false; const p = rec.body.o.position; for (let c = 0; c < st.dead.length; c += 4) if (Math.hypot(st.dead[c] - L.world / 2 - p.x, st.dead[c + 1] - L.world / 2 - p.z) < 6) near = true; if (near) { corpses.push({ rec, from: t, at: [p.x, p.z] }); bodies.delete(id); continue; } }
-    if (rec.body) { scene.remove(rec.body.o); rec.body.dispose(); } bodies.delete(id); swimmers.delete(id);
+    if (rec.body) { scene.remove(rec.body.o); rec.body.dispose(); } bodies.delete(id); swimmers.delete(id); breaches.forget(id);
   }
   for (const [id, rec] of bodies) if (rec.body && !rec.body.o.visible && now - (rec.used || 0) > 8000) { scene.remove(rec.body.o); rec.body.dispose(); rec.body = null; }
   for (let i = corpses.length - 1; i >= 0; i--) {
