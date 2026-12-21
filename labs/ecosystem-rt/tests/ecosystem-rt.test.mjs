@@ -1814,3 +1814,32 @@ test('round twenty-five, part D: blocked by a lake shore, with "Along the edge" 
   const on = go(1, -1), off = go(0, -1); if (process.env.SHOW) console.log({ on, off });
   assert.equal(off, '1,1,1', 'off: it turns to its left'); assert.equal(on, '-1,-1,-1', 'on: it keeps to its right, the side it last turned to');
 });
+test('round twenty-five: a raptor pack goes to water together: one goes to drink and its pack mates with nothing pressing go with it and wait by it; at 0 they stay where they were', async () => {
+  const { WHY_PACK_WATER, WHY_PACK_DRINK } = await import('../behaviour.js?v=27');
+  assert.equal(item15('packTogether')[2], 0);
+  const go = (packTogether) => { let with_ = 0, told = 0, n = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 160 }, costs: { packTogether, packKeep: 0 } }), [x, y] = landSpot(sim, 5); sim.runTo(Math.round(TPD * 0.45)); n++;
+    const L = put(sim, 'raptor', x, y, 1, { water: 1, form: 0, sex: 0, tired: 0 }), F = put(sim, 'raptor', x + 6, y + 3, 1, { water: 0.25, form: 0, sex: 1, tired: 0 }), M = put(sim, 'raptor', x - 5, y + 4, 1, { water: 1, form: 0, sex: 1, tired: 0 });
+    const gd = { male: L, x, y, r: 600, lin: L.lin, k: L.k, form: 0, since: 0, females: 2, young: 0, males: 0 }; sim.grounds.push(gd); L.ground = gd; F.grp = gd; M.grp = gd;
+    for (const b of [L, F, M]) b.energy = b.eMax;
+    let drank = false; run(sim, 400, () => { for (const b of [L, M]) { b.water = 1; b.energy = b.eMax; b.tired = 0; if (b.why === WHY_PACK_WATER || b.why === WHY_PACK_DRINK) told++; } F.energy = F.eMax; F.tired = 0; if (F.state === DRINK) drank = true; return drank && dist(L, F) < 40 && dist(M, F) < 40; });
+    if (drank && dist(L, F) < 40 && dist(M, F) < 40 && dist(F, { x, y }) > 50) with_++; } return [with_, told > 0, n]; };
+  const on = go(1), off = go(0); if (process.env.SHOW) console.log({ on, off });
+  assert.ok(on[0] >= 2 && on[1], 'on: its pack mates went to the water with it (' + on + ')'); assert.ok(off[0] === 0 && !off[1], 'off: they stayed (' + off + ')');
+});
+test('round twenty-five: a starving raptor apart from its pack eats a body it smells before it goes back to its pack; with no body, or at 0, it goes to its pack first', async () => {
+  const { WHY_PACK_FIRST } = await import('../behaviour.js?v=27');
+  assert.equal(item15('smellFirst')[2], 0);
+  const go = (smellFirst, withBody) => { let fed = 0, back = 0, n = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 200 }, costs: { packFirst: 1, smellFirst } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
+    const ok = (px, py) => sim.world.canWalk(px, py, { m: 3000, flies: false }); let ux = 0, uy = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let good = true; for (let s = -80; s <= 420; s += 20) if (!ok(x + dx * s, y + dy * s)) good = false; if (good) { ux = dx; uy = dy; break; } }
+    if (!ux && !uy) continue; n++; const px = x + ux * 400, py = y + uy * 400;
+    const L = put(sim, 'raptor', px, py, 1, { water: 1, form: 0, sex: 0 }), F = put(sim, 'raptor', px + 5, py + 3, 1, { water: 1, form: 0, sex: 1 });
+    const gd = { male: L, x: px, y: py, r: 600, lin: L.lin, k: L.k, form: 0, since: 0, females: 1, young: 0, males: 0 }; sim.grounds.push(gd); L.ground = gd; F.grp = gd;
+    for (const b of [L, F]) { b.state = REST; b.thinkAt = 1e15; b.next = 1e15; b.energy = b.eMax * 0.8; }
+    if (withBody) body(sim, x - ux * 60, y - uy * 60, 200);
+    const a = put(sim, 'raptor', x, y, 1, { water: 1, tired: 0.2, wind: 1, form: 0, sex: 1 }); a.grp = gd; a.energy = a.eMax * 0.2; a.loneT = sim.tick - TPD / 8; a.kinX = px; a.kinY = py; a.kinT = sim.tick; a.kinG = gd;
+    let f = false, w = false; run(sim, 120, () => { a.water = 1; a.wind = 1; a.tired = 0.2; if (a.state === 10) f = true; if (a.why === WHY_PACK_FIRST) w = true; return f; }); fed += f; back += w; } return [fed, back, n]; };
+  const on = go(1, true), off = go(0, true), none = go(1, false); if (process.env.SHOW) console.log({ on, off, none });
+  assert.ok(on[2] >= 2 && on[0] === on[2] && on[1] === 0, 'on: it ate the body first (' + on + ')'); assert.ok(off[0] < off[2] && off[1] > 0, 'off: it went to its pack (' + off + ')');
+  assert.ok(none[1] === none[2], 'no body: to its pack first (' + none + ')');
+});

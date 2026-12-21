@@ -252,13 +252,16 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'a bigger hunter that will soon hunt is nearer the meat than it dares, so it leaves the body', 'it dares to eat with a bigger hunter near',
   'the herd it walked to has moved on, and it follows it', 'it is apart from its pack and goes back to it',
   // (round twenty-three: WHY_PACK_FIRST)
-  'it is starving and goes back to its pack before it hunts'];
+  'it is starving and goes back to its pack before it hunts',
+  // (round twenty-five: WHY_PACK_WATER, WHY_PACK_BODY, WHY_PACK_WAIT, WHY_PACK_DRINK)
+  'it goes to water with its pack', 'it goes with its pack to a body', 'it waits by a pack mate that is eating', 'it waits by a pack mate that is drinking'];
 export const WHY_LIE_UP = 98, WHY_TO_LIE = 99, WHY_SLIP_AWAY = 100, WHY_LEAVE = 101, WHY_SPREAD = 102;   // (round eighteen)
 export const WHY_LEAVE_BODY = 103, WHY_WARY = 104;   // (round nineteen)
 export const WHY_JOIN = 105, WHY_EDGE = 106;   // (round twenty)
 export const WHY_HERD_GO = 107;   // (round twenty-one)
 export const WHY_DARE_LEAVE = 108, WHY_DARE_STAY = 109, WHY_HERD_FOLLOW = 110, WHY_GROUP_UP = 111;   // (round twenty-two)
 export const WHY_PACK_FIRST = 112;   // (round twenty-three)
+export const WHY_PACK_WATER = 113, WHY_PACK_BODY = 114, WHY_PACK_WAIT = 115, WHY_PACK_DRINK = 116;   // (round twenty-five)
 export const WHY_TO_COVER = 85, WHY_LIE_LOW = 86;   // (round ten)
 export const WHY_TO_FEMALE = 83, WHY_CALL_FEMALE = 84;
 export const WHY_TO_GROUND = 53, WHY_LAY_GROUND = 54, WHY_MALE_GROUND = 55, WHY_AT_GROUND_F = 56, WHY_AT_GROUND_M = 57;
@@ -791,6 +794,9 @@ function think(sim, a) {
   // (round twenty, "Raptors seek their own": a grown raptor notes the nearest of its species it sees beyond its company)
   const joinOn = T.raptorJoin > 0 && a.k === RAPTOR_K && a.grow >= 1; let kinB = null, kinD = 1e9;
   const pkN = T.packKeep > 0 && a.k === RAPTOR_K ? T.packKeep : 0;   // (round twenty-two, "Raptors keep with their pack")
+  // (round twenty-five, "A pack goes together" (`packTogether`): its pack, and the nearest grown one of it within PT_R that is at or on its way
+  // to water or a body)
+  const ptOn = T.packTogether > 0 && a.k === RAPTOR_K && a.grow >= 1, myPk = ptOn ? (a.ground !== null ? a.ground : a.grp) : null; let ptB = null, ptD = 1e9;
   // (round twenty-four, "The biggest female leads a raptor pack": the female its pack follows, when it is not she; seeL, whether it sees her near)
   const myL = T.femaleLead > 0 && a.k === RAPTOR_K ? leaderOf(a) : null; let seeL = false;
   // (round twenty, "Starving raptors try the young at a herd's edge": how starving it is, 0 at half empty to 1 at four fifths empty)
@@ -824,6 +830,7 @@ function think(sim, a) {
       const fam = !ownSp || b.form === a.form;   // (round fourteen: one of its own species)
       if (joinOn && fam && d >= HERD_R && b.grow >= 0.5 && d < kinD && kinOk(a, b, T.maleJoin > 0)) { kinD = d; kinB = b; }   // (round twenty: the nearest of its own beyond its company)
       if (b === myL) { if (d < HERD_R) seeL = true; else if (joinOn) { kinD = -1; kinB = b; } }   // (round twenty-four: its leader seen far off is where its pack is)
+      if (myPk !== null && fam && d < ptD && d < PT_R && b.grow >= 1 && (b.ground !== null ? b.ground : b.grp) === myPk && packBusy(b)) { ptD = d; ptB = b; }   // (round twenty-five)
       if (d < HERD_R) {
         compN++; cx += b.x; cy += b.y;
         if (fam) { herdN++; hx += b.x; hy += b.y; if (b.grow >= 0.6 && b.state !== FLEE) packN++;
@@ -1475,7 +1482,14 @@ function think(sim, a) {
       if (tick >= a.pfUntil && tick - a.pfRoll >= TPD / 8) { const pf = Math.min(2, T.packFirst), near = 1 - smooth01((dK - 2 * HERD_R * pf) / (6 * HERD_R * pf)); a.pfRoll = tick;
         if (near > 0 && rng.next() < sv * near) { a.pfUntil = tick + TPD / 4; sim.tally[a.k].packFirst = (sim.tally[a.k].packFirst || 0) + 1; } }
       pfGo = tick < a.pfUntil && ch !== 1 && ch !== 2 && ch !== 6 && !(ch === 3 && (a.tired > 0.95 || (st === REST && a.tired > 0.6))); } }
-  if (pfGo) { ch = 16; backPk = true; }
+  if (pfGo && !(T.smellFirst > 0 && a.k === RAPTOR_K && ch === 4 && carc !== null)) { ch = 16; backPk = true; }
+  // (ROUND TWENTY-FIVE, "A pack goes together" (`packTogether`), the game's maker: "They really shouldn't ever be solo in the first place". Counted
+  // on main (apart25.mjs), most of a raptor's time alone began with the pack and it parting over an errand: one went to water or a body and the
+  // rest stayed, or one stayed eating or drinking and the rest walked on. Now a grown raptor with nothing pressing (no danger, thirst, hunger,
+  // mate, young or rival of its own, not in a hunt, not worn out far from it) whose pack mate is on its way to water or a body goes with it,
+  // and one whose pack mate is drinking or eating stays by it until it is done: they go together and come away together. A pack truly gone it
+  // still goes to find, as before)
+  if (ptB !== null && !hunting && PT_CH[ch] === 1 && !(a.tired > 0.9 && ptD > PT_NEAR * 2)) ch = 17;
   if (helpT !== null && (ch === 0 || ch === 4 || ch === 6 || ch === 7)) ch = 9;
   // (a crossing or a journey to new ground is finished before anything but danger, thirst or real hunger)
   if (st === CROSS && ch !== 1 && !(ch === 2 && uThirst > 0.7) && !(ch === 4 && hunger > 0.7) && tick < a.until) { a.thinkAt = tick + ST(6); return; }
@@ -1595,6 +1609,11 @@ function think(sim, a) {
     case 12: if (!(T.fullLeave > 0 && leaveBody(sim, a, fullK, pullN > 0 ? hx : -1, hy))) lieUpAt(sim, a, pullN > 0 ? hx : -1, hy, wd, T.fullLeave > 0 ? awayOf(sim, a, fullK) : 0); break;
     case 13: a.state = HERD; a.tx = a.awX; a.ty = a.awY; a.why = a.awWhy; a.pace = WALK; a.thinkAt = tick + ST(4); break;
     case 15: waryOff(sim, a, pullN > 0 ? hx : -1, hy, wyND < wyNA); break;   // (round nineteen)
+    case 17: { const b = ptB, goes = b.state === TO_WATER || b.state === TO_FOOD, gx = goes ? b.tx : b.x, gy = goes ? b.ty : b.y, dd = Math.hypot(gx - x, gy - y);   // (round twenty-five)
+      const wet = b.state === TO_WATER || b.state === DRINK;
+      if (dd > PT_NEAR) { a.state = HERD; a.tx = gx; a.ty = gy; a.pace = goes ? b.pace : TROT; a.thinkAt = tick + ST(3); a.why = wet ? WHY_PACK_WATER : WHY_PACK_BODY; }
+      else { a.state = a.tired > 0.3 ? REST : IDLE; stop(a); a.thinkAt = tick + ST(4); a.why = wet ? WHY_PACK_DRINK : WHY_PACK_WAIT; }
+      if (prevWhy !== a.why) sim.tally[a.k].packWent = (sim.tally[a.k].packWent || 0) + 1; break; }
     case 16: a.state = SEEK; a.tx = a.kinX; a.ty = a.kinY; a.pace = WALK; a.thinkAt = tick + ST(6);   // (round twenty)
       if (pfGo) a.why = WHY_PACK_FIRST; else if (backPk) { a.why = WHY_GROUP_UP; if (prevWhy !== WHY_GROUP_UP) sim.tally[a.k].groupUp++; } else { a.why = WHY_JOIN; if (prevWhy !== WHY_JOIN) sim.tally[a.k].joinGo++; } break;   // (round twenty-two: back to its pack)
     case 14: { const dd = Math.hypot(x - crX, y - crY), ux = dd > 1 ? (x - crX) / dd : Math.cos(a.id), uy = dd > 1 ? (y - crY) / dd : Math.sin(a.id);
@@ -3163,6 +3182,12 @@ export function packLead(sim, gd, dead = null) {
   gd.lead = best;
 }
 // (the female who leads a's pack, if she is alive, still of it, and not a)
+// (round twenty-five, "A pack goes together": a pack mate at or on its way to water or a body; the choices it is left for (ch: 0 nothing,
+// 3 rest, 7 keep with the herd, 10 move off, 11 mingle, 12 lie up, 13 slip away, 14 spread out, 15 wary, 16 back to its pack); how far it
+// looks for one, and how near it waits)
+function packBusy(b) { const s = b.state; return s === DRINK || s === TO_WATER || ((s === FEED || s === TO_FOOD) && b.food !== null && b.food.meat !== undefined); }
+const PT_CH = new Uint8Array(32); for (const c of [0, 3, 7, 10, 11, 12, 13, 14, 15, 16]) PT_CH[c] = 1;
+const PT_R = 2 * HERD_R, PT_NEAR = 25;
 export function leaderOf(a) { const gd = a.ground !== null ? a.ground : a.grp; if (gd === null) return null; const L = gd.lead; return L !== undefined && L !== null && L !== a && L.alive && L.grp === gd ? L : null; }
 // (round twenty-one, "A pack takes in a lone male too": who leads when the leader dies. Measured on main and with males taken in: the ground lay
 // open until a male with a Territory gene above HOLD_AT came by at his daily look, and a third of the time nobody did within two days, the pack's
