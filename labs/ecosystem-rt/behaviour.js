@@ -468,7 +468,7 @@ function eatHere(sim, a, dt) {
 // (food reaches its reserves, less the share a caring parent passes to its young, less what its parasites take)
 // (WATER FROM FOOD: the food that keeps a resting body going for a day carries `wet` of that day's water with it)
 function gain(sim, a, food, wet, src = SRC_OWN) {
-  sim.tally[a.k].food += food;
+  sim.tally[a.k].food += food; if (PROBE !== null && PROBE.gain) PROBE.gain(sim, a, food);   // (round twenty-five: a watch-only hook for the rigs)
   if (a.grow < 1) sim.tally[a.k].yFood[bandOf(a.grow) * YSOURCES.length + src] += food;
   if (wet > 0 && a.water < 1) { a.water += food / a.restSec * a.wSec * wet; if (a.water > 1) a.water = 1; }
   if (a.worms > 0) food *= 1 - sim.T.wormShare * a.worms;
@@ -1932,6 +1932,10 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     if (atEdge && here >= 0 && w.amt[FISH][here] > FISH_LOW) { a.state = FISHING; a.fishC = here; a.why = 1; a.fishGo = -1; return; }
     if (reach && a.fishGo >= 0 && a.state === TO_FOOD && a.food === null && a.why === 1 && w.amt[FISH][a.fishGo] > FISH_LOW && Math.hypot(a.fishGx - a.x, a.fishGy - a.y) > 3) { a.tx = a.fishGx; a.ty = a.fishGy; a.pace = BRISK; return; }
     a.fishGo = -1;
+    // (with it on, one away from the water goes straight to the best fish it can reach, when there are any: the nearest water may be a trickle
+    // with no fish in it (watched on main: fishers went to and fro between such a trickle and the fish beyond it, and fished a fiftieth of the day))
+    const farR = reach && !atEdge ? bestFishReach(w, a, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1) : -1;
+    if (farR >= 0) { a.state = TO_FOOD; a.food = null; a.tx = a.fishGx; a.ty = a.fishGy; a.why = 1; a.pace = BRISK; a.route = null; a.fishGo = farR; return; }
     // (one on foot away from the water first takes its known way to the nearest water; a pool it found no way to it shuns a while)
     if (!atEdge && w.island && !a.flies) { const r = w.waterRoute(a.x, a.y, a.m, sim.T.routeCorner > 0); if (r !== null) { const p = r[r.length - 1]; a.state = TO_FOOD; a.food = null; a.tx = p[0]; a.ty = p[1]; a.why = 1; a.pace = BRISK; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; return; } }
     const far = reach ? bestFishReach(w, a, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1) : bestFish(w, a.cell, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1, skim);
