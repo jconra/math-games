@@ -6,10 +6,10 @@
 // THE REAL-TIME LAB: a map unit is a metre. Each animal is drawn moving smoothly between its steps: the engine sends where it
 // stood when its step began and its speed, and the page moves it along by the run's time since, at any frame rate. With
 // "True size" on, every animal is drawn at its real length however far out you zoom (no enlarging), and a 1 km bar shows the scale.
-import { SPECIES } from './species.js?v=27';
-import { STRIDE } from './animals.js?v=27';
-import { PALETTE } from './charts.js?v=27';
-import { makeDrawClock, makeTracks } from './drawclock.js?v=27';
+import { SPECIES } from './species.js?v=28';
+import { STRIDE } from './animals.js?v=28';
+import { PALETTE } from './charts.js?v=28';
+import { makeDrawClock, makeTracks } from './drawclock.js?v=28';
 
 const skinCache = new Map();
 // (skin colour from the three colour genes; `shade` darker or lighter for legs, stripes and the things it wears)
