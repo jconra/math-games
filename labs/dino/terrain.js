@@ -3,8 +3,8 @@
 // with the Erosion Lab's colours lit by the sun. The sea is one wide plane at the land file's sea level; rivers and
 // lakes one surface at their own water level.
 import * as THREE from 'three';
-import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps } from './land.js';
-import { makeGroundLook } from './groundTex.js?v=1';
+import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, GROUND_STEPS } from './land.js?v=2';
+import { makeGroundLook } from './groundTex.js?v=2';
 
 // (round twelve: the sea floor's colour fades to the deep water's, by half every FLOOR_FADE metres of water over it (linear
 // colour); over water shallower than CLEAR_TO metres the sea sheet is no more solid than SEA_MOST, so near the shore what
@@ -13,7 +13,26 @@ import { makeGroundLook } from './groundTex.js?v=1';
 // above, one plain sheet of the deep water's colour lies ABYSS metres down instead, out to the horizon (sea.js colours it))
 const DEEP = [0.0017, 0.0144, 0.0242], FLOOR_FADE = 14, SHORE_MOST = 0.32, SEA_MOST = 0.42, DEEP_MOST = 0.55, CLEAR_TO = 30, HIDE_UNDER = 60, ABYSS = 45;
 // the steps by distance (m from the eye to the piece's nearest point), for each quality
-const STEPS = { potato: [[220, 2], [700, 4], [1e9, 8]], normal: [[260, 1], [700, 2], [1600, 4], [1e9, 8]], gaming: [[420, 1], [1000, 2], [2200, 4], [1e9, 8]] };
+const STEPS = GROUND_STEPS;
+// (DINO VIEW 1: a piece never changes in a block. Each piece made at a step carries the next coarser step's look at every
+// corner (land.js morphArrays), and the drawing slides each corner over to it by the corner's own distance from the eye,
+// in the band land.js morphBand gives, so by the time the piece changes step it already looks exactly like the coarser one)
+const MORPH_HEAD = `attribute vec4 gmA; attribute vec3 gmNor; attribute vec3 gmCol; attribute vec4 gmMix;
+float groundMorph() { if (gmA.z <= 0.0) return 0.0; vec2 w = (modelMatrix * vec4(position, 1.0)).xz; return smoothstep(gmA.y, gmA.z, distance(w, cameraPosition.xz)); }
+`;
+function morphLook(m) {
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + MORPH_HEAD)
+      .replace('#include <color_vertex>', '#include <color_vertex>\nfloat gMorph = groundMorph();\n#ifdef USE_COLOR\nvColor.rgb = mix(vColor.rgb, gmCol, gMorph);\n#endif')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(mix(objectNormal, gmNor, gMorph));')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y = mix(transformed.y, gmA.x, gMorph);')
+      .replace('vGMix = groundMix;', 'vGMix = mix(groundMix, gmMix, gMorph);');
+  };
+  m.customProgramCacheKey = () => 'gmorph|' + (prevKey ? prevKey.call(m) : '');
+  m.needsUpdate = true;
+}
 
 // (DINO GROUND 1: `renderer` given and `textured` on, the ground wears groundTex.js's texture; `?ground=0` leaves it plain)
 export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer = null, textured = true } = {}) {
@@ -21,6 +40,7 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const look = renderer && textured ? makeGroundLook({ renderer, tier, sea: L.sea }) : null, maps = look ? groundMaps(L, forest) : undefined;
   if (look) look.dress(mat);
+  morphLook(mat);
   const group = new THREE.Group(); group.name = 'ground'; scene.add(group);
   for (let cj = 0; cj < per; cj++) for (let ci = 0; ci < per; ci++) {
     // (round twelve: every piece, the sea floor's too: the sea's animals swim over it, seen through the water and from under it)
@@ -31,14 +51,21 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer
     let m = p.made.get(step);
     if (!m) {
       const a = chunkArrays(L, p.ci, p.cj, step, C, forest, true, maps), g = new THREE.BufferGeometry();
-      // (under the sea the light fades with depth: the sea floor takes on the deep water's colour, the deeper the more)
-      if (p.lo < L.sea) for (let i = 0; i < a.pos.length; i += 3) { const d = L.sea - a.pos[i + 1]; if (d <= 0) continue; const f = 1 - Math.exp(-d * 0.693 / FLOOR_FADE); a.col[i] += (DEEP[0] - a.col[i]) * f; a.col[i + 1] += (DEEP[1] - a.col[i + 1]) * f; a.col[i + 2] += (DEEP[2] - a.col[i + 2]) * f; }
+      deepen(p, a);
+      // (the next coarser step's look at every corner, and the band it is slid over to it in; the coarsest none)
+      const k = steps.findIndex((s) => s[1] === step), band = k >= 0 ? morphBand(steps, step, p.radius, a.flat) : null, V = a.pos.length / 3, gmA = new Float32Array(V * 4);
+      let mo = null;
+      if (band) { const c = chunkArrays(L, p.ci, p.cj, steps[k + 1][1], C, forest, true, maps); deepen(p, c); mo = morphArrays(a, c); for (let v = 0; v < V; v++) { gmA[v * 4] = mo.y[v]; gmA[v * 4 + 1] = band[0]; gmA[v * 4 + 2] = band[1]; } }
+      g.setAttribute('gmA', new THREE.BufferAttribute(gmA, 4)); g.setAttribute('gmNor', new THREE.BufferAttribute(mo ? mo.nor : new Float32Array(V * 3), 3)); g.setAttribute('gmCol', new THREE.BufferAttribute(mo ? mo.col : new Float32Array(V * 3), 3));
+      if (a.mix) g.setAttribute('gmMix', new THREE.BufferAttribute(mo && mo.mix ? mo.mix : new Float32Array(V * 4), 4));
       g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(a.col, 3)); if (a.mix) g.setAttribute('groundMix', new THREE.BufferAttribute(a.mix, 4));
       g.setIndex(new THREE.BufferAttribute(a.index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...a.centre), a.radius);
       m = new THREE.Mesh(g, mat); m.receiveShadow = shadows; m.matrixAutoUpdate = false; m.userData.tris = a.tris; p.made.set(step, m);
     }
     return m;
   }
+  // (under the sea the light fades with depth: the sea floor takes on the deep water's colour, the deeper the more)
+  function deepen(p, a) { if (p.lo < L.sea) for (let i = 0; i < a.pos.length; i += 3) { const d = L.sea - a.pos[i + 1]; if (d <= 0) continue; const f = 1 - Math.exp(-d * 0.693 / FLOOR_FADE); a.col[i] += (DEEP[0] - a.col[i]) * f; a.col[i + 1] += (DEEP[1] - a.col[i + 1]) * f; a.col[i + 2] += (DEEP[2] - a.col[i + 2]) * f; } }
   let steps = STEPS[tier] || STEPS.normal, budget = 2;   // (pieces made a frame at most, nearest first; far ones wait a frame or two)
   const v = new THREE.Vector3();
   function update(eye) {
@@ -79,7 +106,8 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer
   wg.setAttribute('position', new THREE.BufferAttribute(w.pos, 3)); wg.setIndex(new THREE.BufferAttribute(w.index, 1)); wg.computeVertexNormals();
   const fresh = new THREE.Mesh(wg, new THREE.MeshPhongMaterial({ color: 0x2f6a72, specular: 0x8aa0a0, shininess: 80, transparent: true, opacity: 0.82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   fresh.position.y = 0.15; fresh.renderOrder = 1; scene.add(fresh);
-  return { update, group, sea, abyss, fresh, pieces, look, material: mat, setTier(t) { steps = STEPS[t] || STEPS.normal; if (look) look.setTier(t); }, setShadows(on) { for (const p of pieces) for (const m of p.made.values()) m.receiveShadow = on; } };
+  // (setTier: each piece's coarser look and its band follow the steps, so every piece is made again)
+  return { update, group, sea, abyss, fresh, pieces, look, material: mat, setTier(t) { steps = STEPS[t] || STEPS.normal; if (look) look.setTier(t); for (const p of pieces) { for (const m of p.made.values()) m.geometry.dispose(); p.made.clear(); if (p.mesh) group.remove(p.mesh); p.mesh = null; p.step = 0; } }, setShadows(on) { for (const p of pieces) for (const m of p.made.values()) m.receiveShadow = on; } };
 }
 // the ground's height under a point (the sea's level over the sea), for the camera and the animals
 // (for the camera: over a river or a lake, its water's surface)

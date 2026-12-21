@@ -32,8 +32,8 @@ import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { makeGround, groundAt, seabedAt } from './terrain.js?v=3';
-import { makePlants } from './plants.js?v=40';
+import { makeGround, groundAt, seabedAt } from './terrain.js?v=4';
+import { makePlants } from './plants.js?v=41';
 import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=16';
 import { makeCrowd, STILL } from './driver.js?v=6';
 import { turnStep, mostTurn, wrap } from './turn.js?v=1';
@@ -288,7 +288,7 @@ builders.view = (body) => {
   const sh = group('What is drawn', true, 'Each on or off, to see what it costs.');
   const tog = (key, label, tip, on) => { const c = chip(label, tip, () => { VIEW[key] = !VIEW[key]; on(VIEW[key]); sync(); }); return [key, c]; };
   const togs = [
-    tog('plants', 'Trees and ferns', 'The Flora Library\'s trees, palms, ferns and bushes, each where the island\'s land file has it (the same trunks the animals walk round). Whole near you, then each its own picture (a picture of that very tree, so its shape and colour stay as they were); beyond, the ground wears the wood\'s colour.', (v) => plants && plants.setOn(v)),
+    tog('plants', 'Trees and ferns', 'The Flora Library\'s trees, palms, ferns and bushes, each where the island\'s land file has it (the same trunks the animals walk round). Whole near you, then each its own picture (a picture of that very tree, so its shape and colour stay as they were), out to where it stands a few pixels tall, where it sinks into the ground. Nothing switches on or off in view: a plant rises from the ground as it comes into reach.', (v) => plants && plants.setOn(v)),
     tog('grass', 'Grass', 'The Flora Library\'s grass tufts on the soil near you (only when you are low enough to see them).', (v) => plants && plants.setGrass(v)),
     tog('shadows', 'Shadows', 'The sun\'s shadows from the animals near you, on the ground.', (v) => { sun.castShadow = v && renderer.shadowMap.enabled; }),
     tog('markers', 'Big markers far off', 'On: an animal too far off to see is a coloured dot made big enough to see, so the whole island shows where everyone is (the game\'s maker\'s "views like D"). Off: dots at the animal\'s own size.', () => {}),
@@ -665,7 +665,7 @@ let benchDone = null, lastPose = null, lastTiers = null;
 window.DINO = {
   st, camera, cam, C, crowd, bodies, tierOf, get stats() { return { ...stats, fps, ms, landTris, plants: pStats && { ...pStats }, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, webgl2: renderer.capabilities.isWebGL2, tier, models: !!models, flats: !!flats }; },
   L, get engine() { return engineHere; }, post, sound, watch, setPaused, setTier, HL, VIEW, menus, simNow, posOf, get following() { return following; }, set following(v) { following = v; }, startFollow, wholeIsland,
-  pose: () => lastPose, models: () => models, Body,
+  pose: () => lastPose, models: () => models, Body, get plants() { return plants; }, renderer,
   ready: () => !!(models && flats && plants && st.buf),
   // (films: stop the wall clock and step the run and the drawing together, dt seconds a frame)
   film(on) { running = !on; if (on) { filmT = simNow() + FILM_LAG; post({ type: 'pause', on: true }); } else { filmT = null; } },
