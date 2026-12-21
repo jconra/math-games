@@ -1784,3 +1784,17 @@ test('round twenty-five: a fisher whose water is fished out walks along the shor
   const on = go(1), off = go(0); if (process.env.SHOW) console.log({ on, off });
   assert.ok(on.fished > 10 && on.far > 40, 'on: it walked on and fished (' + JSON.stringify(on) + ')'); assert.ok(off.fished === 0 && off.far < 15, 'off: to and fro by the empty water (' + JSON.stringify(off) + ')');
 });
+test('round twenty-five: a grown fisher hunted by a faster tyrant a little stronger than it turns and faces it, and the tyrant is struck; at 0 it runs and is struck from behind', () => {
+  const go = (standCornered) => { let faced = 0, ran = 0, tyrantHurt = 0; for (let seed = 1; seed <= 3; seed++) {
+    const sim = stage({ seed, world: { w: 160 }, costs: { standCornered, fisherWary: 0 } }), [x, y] = landSpot(sim, 6); sim.runTo(Math.round(TPD * 0.45));
+    const f = put(sim, 'fisher', x, y, 1, { water: 1, tired: 0, sex: 0 }); f.energy = f.eMax * 0.8;
+    const ok = (px, py) => sim.world.canWalk(px, py, f); let hx = x + 60, hy = y; for (const [dx, dy] of [[60, 0], [-60, 0], [0, 60], [0, -60]]) if (ok(x + dx, y + dy)) { hx = x + dx; hy = y + dy; break; }
+    const t = put(sim, 'tyrant', hx, hy, 1, { water: 1, tired: 0, sex: 0 }); t.energy = t.eMax * 0.3;
+    // (the tyrant a little stronger, blow for blow, and faster: as the 7.6 t tyrant against the 8.7 t fisher watched on main)
+    f.strike = 387; f.tough = 543; t.strike = 437; t.tough = 525; f.vtop = 4.2; t.vtop = 5.7;
+    t.state = 7; t.target = f; t.thinkAt = sim.tick; wake(sim, t);
+    run(sim, 90, () => { f.water = 1; t.water = 1; if (f.state === FIGHT) faced++; if (f.state === FLEE) ran++; return !f.alive || !t.alive; }); if (t.health < 0.9) tyrantHurt++; }
+    return { faced, ran, tyrantHurt }; };
+  const on = go(1), off = go(0); if (process.env.SHOW) console.log({ on, off });
+  assert.ok(on.faced > 0 && on.tyrantHurt > 0, 'on: it faced the tyrant and struck it (' + JSON.stringify(on) + ')'); assert.ok(off.faced === 0 && off.ran > 0 && off.tyrantHurt === 0, 'off: it ran and never struck back (' + JSON.stringify(off) + ')');
+});

@@ -1248,7 +1248,12 @@ function think(sim, a) {
     // one only passing, its young follow it: the fight record showed fishers with young making shows at tyrants walking by and striking
     // first): it moves off, and keeps well clear; inside the
     // distance the other would strike from, it runs (watched: one walking off at the edge of a tyrant's reach was struck again and again))
-    if (stand && T.giveWay > 0 && (a.eats & B_PREY) !== 0 && (threat.eats & B_PREY) !== 0 && threat.k !== a.k && (guard <= 0.3 || !hunting) && threat.health * threat.strike / a.tough * T.giveWay > a.health * a.strike / threat.tough) {
+    // (ROUND TWENTY-FIVE, "It faces a hunter it cannot outrun" (`standCornered`): not when the other is hunting it and is the faster of the two.
+    // Watched on main: an 8.7 t fisher, unhurt, bigger than the 7.6 t tyrant hunting it, gave way to it by this rule and ran; the tyrant ran it
+    // down over 120 m and struck it six times from behind, and it never struck back. Forty-four of 53 grown fishers killed died so, running.
+    // Giving way was made for a hunter only passing; from one that is after it and faster, running only means being struck from behind)
+    const cornered = T.standCornered > 0 && hunting && tt === a && a.vtop * a.slow < threat.vtop * threat.slow;
+    if (stand && T.giveWay > 0 && !cornered && (a.eats & B_PREY) !== 0 && (threat.eats & B_PREY) !== 0 && threat.k !== a.k && (guard <= 0.3 || !hunting) && threat.health * threat.strike / a.tough * T.giveWay > a.health * a.strike / threat.tough) {
       stand = false; aside = true; if (uFear < 0.6) uFear = 0.6; if (hunting || threatD < TURN_AT + threat.reachD + a.reachD) { keepClear = false; if (uFear < 0.9) uFear = 0.9; } else if (!keepClear || keepR < threat.reachD + a.reachD + 30) { keepClear = true; keepR = threat.reachD + a.reachD + 30; } if (prevWhy !== WHY_KEEP_CLEAR) sim.tally[a.k].gaveWay++; }
     // (round twenty-one, "Mid hunters keep from tyrants about to hunt": keeping clear of one counts for more the sooner it will hunt, above the
     // watching a bold one gives a hunter not pressing it, and above a mate or lying up)
