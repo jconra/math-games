@@ -105,7 +105,7 @@ export class Animal {
     this.noWayT = -1e9; this.noWayX = 0; this.noWayY = 0; this.noWayAx = 0; this.noWayAy = 0;
     this.progT = 0; this.progX = 0; this.progY = 0; this.progTx = -1e9; this.progTy = -1e9; this.progLast = -1e9; this.wedged = 0; this.reRouteT = -1e9; this.skX = 0; this.skY = 0; this.skT = -1; this.skN = 0; this.skGo = 0; this.skDone = false; this.squeezeT = -1e9; this.nwHuntT = -1e9; this.nwHuntX = 0; this.nwHuntY = 0;   // (round four: getting nowhere on its way)
     // (round three: the last rival or mate it found no way to, and until when it leaves that one be)
-    this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0; this.squeezeT = -1e9;
+    this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0; this.asideS = 0; this.squeezeT = -1e9;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }

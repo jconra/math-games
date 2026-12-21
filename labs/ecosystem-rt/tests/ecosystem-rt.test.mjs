@@ -1798,3 +1798,19 @@ test('round twenty-five: a grown fisher hunted by a faster tyrant a little stron
   const on = go(1), off = go(0); if (process.env.SHOW) console.log({ on, off });
   assert.ok(on.faced > 0 && on.tyrantHurt > 0, 'on: it faced the tyrant and struck it (' + JSON.stringify(on) + ')'); assert.ok(off.faced === 0 && off.ran > 0 && off.tyrantHurt === 0, 'off: it ran and never struck back (' + JSON.stringify(off) + ')');
 });
+test('round twenty-five, part D: blocked by a lake shore, with "Along the edge" an animal keeps to the side it last turned aside to; at 0 it tries its left first every time', () => {
+  const go = (asideKeep, side) => { const out = []; for (let seed = 1; seed <= 3; seed++) {
+    const sim = stage({ seed, world: { w: 160 }, costs: { asideKeep } }), w = sim.world, B = { m: 300 }; sim.runTo(Math.round(TPD * 0.45));
+    // (a spot on land 3 m from a straight bit of shore, the lake straight ahead, open land to both sides along it)
+    let x = 0, y = 0, ux = 0, uy = 0; for (let c = 0; c < w.N && !x; c++) { if (w.type[c] !== LAND) continue; const cx = (c % w.W + 0.5) * CELL, cy = (((c / w.W) | 0) + 0.5) * CELL;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let k = 0; while (k < 30 && w.canWalk(cx + dx * k, cy + dy * k, B)) k++; if (k >= 30 || k < 4) continue;
+        const px = cx + dx * (k - 3), py = cy + dy * (k - 3), ok = (s) => { for (let r = 0; r <= 12; r += 2) if (!w.canWalk(px - dy * s * r, py + dx * s * r, B)) return false; return true; };
+        if (ok(1) && ok(-1) && !w.canWalk(px + dx * 6, py + dy * 6, B)) { x = px; y = py; ux = dx; uy = dy; break; } } }
+    assert.ok(x > 0, 'a spot by the shore');
+    const a = put(sim, 'duckbill', x, y, 1, { water: 1, tired: 0, asideS: side }), t = put(sim, 'midhunter', x - ux * 40, y - uy * 40, 1, { water: 1, tired: 0 }); a.h = Math.atan2(uy, ux);
+    run(sim, 6, () => { a.state = 6; a.threat = t; a.thinkAt = 1e15; t.state = 0; t.thinkAt = 1e15; return false; });
+    out.push(Math.sign(ux * (a.y - y) - uy * (a.x - x))); }   // (+1: it went off to its left along the shore, -1: to its right)
+    return out.join(); };
+  const on = go(1, -1), off = go(0, -1); if (process.env.SHOW) console.log({ on, off });
+  assert.equal(off, '1,1,1', 'off: it turns to its left'); assert.equal(on, '-1,-1,-1', 'on: it keeps to its right, the side it last turned to');
+});

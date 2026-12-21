@@ -2324,7 +2324,13 @@ function steer(sim, a, want, pace, most, dt) {
     const s = go < piece ? go : piece; let nx = x + Math.cos(h) * s, ny = y + Math.sin(h) * s, bent = false;
     if (!can(nx, ny)) { bent = true; HIT = true;
       let ok = false, h2 = h;
-      for (let k = 0; k < 6 && !ok; k++) { h2 = h + TURNS[k]; nx = x + Math.cos(h2) * s; ny = y + Math.sin(h2) * s; ok = can(nx, ny); }
+      // (PART D of round twenty-five, from the Dino Lab helper's patch (DINO SOUND 4), "Along the edge" (`asideKeep`): at the foot of ground it
+      // cannot walk it keeps to the side it last turned aside to, so it walks along the edge; trying the left first every time, from wherever its
+      // turn toward its way left it, a raptor paced to and fro at a cliff's foot, turning half round each step for half a minute, and a fleeing
+      // animal running into the shore swung its heading by 100 degrees and more from one step to the next)
+      const sd = sim.T.asideKeep > 0 && a.asideS !== 0 ? a.asideS : 1;
+      for (let k = 0; k < 6 && !ok; k++) { h2 = h + TURNS[k] * sd; nx = x + Math.cos(h2) * s; ny = y + Math.sin(h2) * s; ok = can(nx, ny); }
+      if (ok) a.asideS = h2 - h > 0 ? 1 : -1;
       if (!ok) { a.h += 2.6; if (a.h > Math.PI) a.h -= 2 * Math.PI; break; }
       h = h2; a.h = h;
     }
