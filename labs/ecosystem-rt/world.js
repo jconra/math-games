@@ -12,8 +12,8 @@
 // The first half of the year is the wet season, the second the dry one; each day has a night. The day's length and the
 // year's are settings of a run (setClock, from sim.js); every module reads them through these live bindings.
 // Nothing here knows about animals: they read and eat the amounts.
-import { hash2 } from './rng.js?v=27';
-import { makeObstacles, blocks, findFine } from './physics.js?v=27';
+import { hash2 } from './rng.js?v=28';
+import { makeObstacles, blocks, findFine } from './physics.js?v=28';
 
 export const TICK = 0.5;                            // seconds in a tick: the seen clock's smallest step
 export let DAY_SECS = 1800, TPD = 3600, DPY = 4, TPY = 14400, DAYX = 48;   // a day in real seconds, ticks a day, days a year, ticks a year, the day clock's multiple
@@ -193,6 +193,9 @@ export function makeWorld(seed, S, land = null, T = null) {
     nearOpen: (x, y, kg) => isl ? isl.nearOpen(x, y, kg) : null,
     landAt: (x, y) => isl ? isl.landAt(x, y) : type[world.cellAt(x, y)] !== DEEP,
     reachIn: (c, x, y, kg) => isl ? isl.reachIn(c, x, y, kg) : [(c % W + 0.5) * CELL, (((c / W) | 0) + 0.5) * CELL],
+    // (round twenty-five: a spot at the water's edge by the 20 m cell c that a body of `kg` at x, y can walk to and fish from, or null (island.js);
+    // on the lab's own land, as before, the cell's middle)
+    fishEdge: (c, x, y, kg, edge) => isl ? isl.fishEdge(c, x, y, kg, edge) : [(c % W + 0.5) * CELL, (((c / W) | 0) + 0.5) * CELL],
     isWater: (c) => { const t = type[c]; return !nod[c] && (t === DEEP || t === FORD || (t === POND && world.pondsFull)); },
     // (the nearest water as things stand this season: .d[cell] how far in cells, .near[cell] which water cell)
     water: () => world.pondsFull ? wet : dry,
@@ -441,5 +444,16 @@ function sampleIsland(L, TT) {
     while (k < P.length - 1) { let far = k + 1; for (let j = Math.min(P.length - 1, k + 60); j > k + 1; j--) if (lineOpen(m, at[0], at[1], P[j][0], P[j][1])) { far = j; break; } pts.push(P[far]); at = P[far]; k = far; }
     if (!pts.length && P.length) pts.push(P[P.length - 1]);
     pts.reached = !!p.reached && reachable; return pts; };
-  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, seaDepth, drinkD, waterFrom, waterRoute, findPath, onMain, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), clearLine, obstacles: O, info };
+  // (ROUND TWENTY-FIVE, "Fishers go to fish they can reach" (`fishReach`): where a body of `kg` standing at x, y can fish the water in the
+  // 20 m cell `c20` from: the open fine cell on its own stretch, in that cell or one of the eight beside it (so the fish are within the
+  // reach it fishes from), within `edge` m of the water by its own drink map, nearest the cell's middle; null where there is none. A
+  // fisher set out along the shore for the middle of a fished cell out in the water, a spot it could never stand on; one step from
+  // the edge it was sent back to the nearest water, and went to and fro so for a day and more)
+  const fishEdge = (c20, x, y, kg, edge) => { const own = stretchAt(x, y, kg); if (own < 0) return null; const cls = clsOf(kg), m = maskFor(cls), D = drinkFor(cls);
+    const cx = (c20 % W + 0.5) * CELL, cy = (((c20 / W) | 0) + 0.5) * CELL, i0 = Math.max(0, Math.floor((cx - 1.5 * CELL) / fc)), i1 = Math.min(fn - 1, Math.floor((cx + 1.5 * CELL - 0.01) / fc)),
+      j0 = Math.max(0, Math.floor((cy - 1.5 * CELL) / fc)), j1 = Math.min(fn - 1, Math.floor((cy + 1.5 * CELL - 0.01) / fc));
+    let best = null, bd = 1e18; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const f = j * fn + i; if (!m[f] || m.comp[f] !== own || !(D[f] <= edge)) continue;
+      const px = (i + 0.5) * fc, py = (j + 0.5) * fc, d = (px - cx) * (px - cx) + (py - cy) * (py - cy); if (d < bd) { bd = d; best = [px, py]; } }
+    return best; };
+  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, seaDepth, drinkD, waterFrom, waterRoute, findPath, onMain, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), fishEdge, clearLine, obstacles: O, info };
 }

@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=27';
-import { SPECIES, WEAPONS } from './species.js?v=27';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=27';
-import * as C from './costs.js?v=27';
-import { founder } from './genetics.js?v=27';
-import { capsuleOf, inObstacle } from './physics.js?v=27';
-import { hash2 } from './rng.js?v=27';
-import { lengthOf, kgShare, legShare } from './real.js?v=27';
+import { G, NG } from './traits.js?v=28';
+import { SPECIES, WEAPONS } from './species.js?v=28';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=28';
+import * as C from './costs.js?v=28';
+import { founder } from './genetics.js?v=28';
+import { capsuleOf, inObstacle } from './physics.js?v=28';
+import { hash2 } from './rng.js?v=28';
+import { lengthOf, kgShare, legShare } from './real.js?v=28';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -53,7 +53,7 @@ export class Animal {
     // (round five: how its trips to carcasses have paid, 1 = in full; the trip it is on; how much hunger is driving it;
     // a carcass it was driven off and keeps away from; the hunt its mother leads that it has joined)
     this.carcPay = 1; this.trip = null; this.tripNeed = 0; this.tripFood = 0; this.tripD = 0; this.tripT = 0; this.hungerK = 0; this.overCarc = false; this.shunC = null; this.shunCT = 0; this.trips = 0;
-    this.form = 0; this.food = null; this.fc = 0; this.herdN = 0; this.compN = 0; this.flies = false; this.soar = false; this.fishC = -1; this.fishShun = -1; this.fishShunT = 0; this.wx = 0; this.wy = 0; this.way = 0;
+    this.form = 0; this.food = null; this.fc = 0; this.herdN = 0; this.compN = 0; this.flies = false; this.soar = false; this.fishC = -1; this.fishShun = -1; this.fishShunT = 0; this.fishGo = -1; this.fishGx = 0; this.fishGy = 0; this.wx = 0; this.wy = 0; this.way = 0;
     this.nextStrike = 0; this.cool = 0; this.milk = 0; this.moveK = 0; this.coldK = 0; this.forestK = 0; this.reachD = 1; this.careGive = 0; this.careSteps = 0; this.smallK = 1; this.runK = 1; this.threat = null; this.shun = null; this.shunR = 0; this.kid = null; this.kidD = 0; this.kidAt = 0; this.odo = 0; this.walkE = 0; this.fw = null; this.fwWith = null; this.fwT = -1e9; this.rX = 0; this.rY = 0; this.rT = -1e9; this.drankAt = 0; this.readyAt = -1; this.leadT = -1e9; this.leadS = 0; this.askT = -1;
     // (round six: whether the last blow it took was a walk-by blow (neither it nor the striker hunting the other), and what it was doing then)
     this.hitWalk = 0; this.hitDo = 0;
@@ -105,7 +105,7 @@ export class Animal {
     this.noWayT = -1e9; this.noWayX = 0; this.noWayY = 0; this.noWayAx = 0; this.noWayAy = 0;
     this.progT = 0; this.progX = 0; this.progY = 0; this.progTx = -1e9; this.progTy = -1e9; this.progLast = -1e9; this.wedged = 0; this.reRouteT = -1e9; this.skX = 0; this.skY = 0; this.skT = -1; this.skN = 0; this.skGo = 0; this.skDone = false; this.squeezeT = -1e9; this.nwHuntT = -1e9; this.nwHuntX = 0; this.nwHuntY = 0;   // (round four: getting nowhere on its way)
     // (round three: the last rival or mate it found no way to, and until when it leaves that one be)
-    this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0; this.squeezeT = -1e9;
+    this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0; this.asideS = 0; this.squeezeT = -1e9;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
   }

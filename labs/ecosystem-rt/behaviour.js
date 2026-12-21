@@ -14,17 +14,17 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=27';
-import { SPECIES, WEAPONS } from './species.js?v=27';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=27';
-import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=27';
-import { inherit, distance } from './genetics.js?v=27';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=27';
-import * as PH from './physics.js?v=27';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=27';
-import { groundOf, GROUND_R } from './breeding.js?v=27';
-import { tell, EV } from './story.js?v=27';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=27';
+import { G } from './traits.js?v=28';
+import { SPECIES, WEAPONS } from './species.js?v=28';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=28';
+import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=28';
+import { inherit, distance } from './genetics.js?v=28';
+import { overlap, overlapCircle, blocks, OB } from './physics.js?v=28';
+import * as PH from './physics.js?v=28';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=28';
+import { groundOf, GROUND_R } from './breeding.js?v=28';
+import { tell, EV } from './story.js?v=28';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=28';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -252,13 +252,16 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'a bigger hunter that will soon hunt is nearer the meat than it dares, so it leaves the body', 'it dares to eat with a bigger hunter near',
   'the herd it walked to has moved on, and it follows it', 'it is apart from its pack and goes back to it',
   // (round twenty-three: WHY_PACK_FIRST)
-  'it is starving and goes back to its pack before it hunts'];
+  'it is starving and goes back to its pack before it hunts',
+  // (round twenty-five: WHY_PACK_WATER, WHY_PACK_BODY, WHY_PACK_WAIT, WHY_PACK_DRINK)
+  'it goes to water with its pack', 'it goes with its pack to a body', 'it waits by a pack mate that is eating', 'it waits by a pack mate that is drinking'];
 export const WHY_LIE_UP = 98, WHY_TO_LIE = 99, WHY_SLIP_AWAY = 100, WHY_LEAVE = 101, WHY_SPREAD = 102;   // (round eighteen)
 export const WHY_LEAVE_BODY = 103, WHY_WARY = 104;   // (round nineteen)
 export const WHY_JOIN = 105, WHY_EDGE = 106;   // (round twenty)
 export const WHY_HERD_GO = 107;   // (round twenty-one)
 export const WHY_DARE_LEAVE = 108, WHY_DARE_STAY = 109, WHY_HERD_FOLLOW = 110, WHY_GROUP_UP = 111;   // (round twenty-two)
 export const WHY_PACK_FIRST = 112;   // (round twenty-three)
+export const WHY_PACK_WATER = 113, WHY_PACK_BODY = 114, WHY_PACK_WAIT = 115, WHY_PACK_DRINK = 116;   // (round twenty-five)
 export const WHY_TO_COVER = 85, WHY_LIE_LOW = 86;   // (round ten)
 export const WHY_TO_FEMALE = 83, WHY_CALL_FEMALE = 84;
 export const WHY_TO_GROUND = 53, WHY_LAY_GROUND = 54, WHY_MALE_GROUND = 55, WHY_AT_GROUND_F = 56, WHY_AT_GROUND_M = 57;
@@ -468,7 +471,7 @@ function eatHere(sim, a, dt) {
 // (food reaches its reserves, less the share a caring parent passes to its young, less what its parasites take)
 // (WATER FROM FOOD: the food that keeps a resting body going for a day carries `wet` of that day's water with it)
 function gain(sim, a, food, wet, src = SRC_OWN) {
-  sim.tally[a.k].food += food;
+  sim.tally[a.k].food += food; if (PROBE !== null && PROBE.gain) PROBE.gain(sim, a, food);   // (round twenty-five: a watch-only hook for the rigs)
   if (a.grow < 1) sim.tally[a.k].yFood[bandOf(a.grow) * YSOURCES.length + src] += food;
   if (wet > 0 && a.water < 1) { a.water += food / a.restSec * a.wSec * wet; if (a.water > 1) a.water = 1; }
   if (a.worms > 0) food *= 1 - sim.T.wormShare * a.worms;
@@ -791,6 +794,9 @@ function think(sim, a) {
   // (round twenty, "Raptors seek their own": a grown raptor notes the nearest of its species it sees beyond its company)
   const joinOn = T.raptorJoin > 0 && a.k === RAPTOR_K && a.grow >= 1; let kinB = null, kinD = 1e9;
   const pkN = T.packKeep > 0 && a.k === RAPTOR_K ? T.packKeep : 0;   // (round twenty-two, "Raptors keep with their pack")
+  // (round twenty-five, "A pack goes together" (`packTogether`): its pack, and the nearest grown one of it within PT_R that is at or on its way
+  // to water or a body)
+  const ptOn = T.packTogether > 0 && a.k === RAPTOR_K && a.grow >= 1, myPk = ptOn ? (a.ground !== null ? a.ground : a.grp) : null; let ptB = null, ptD = 1e9;
   // (round twenty-four, "The biggest female leads a raptor pack": the female its pack follows, when it is not she; seeL, whether it sees her near)
   const myL = T.femaleLead > 0 && a.k === RAPTOR_K ? leaderOf(a) : null; let seeL = false;
   // (round twenty, "Starving raptors try the young at a herd's edge": how starving it is, 0 at half empty to 1 at four fifths empty)
@@ -824,6 +830,7 @@ function think(sim, a) {
       const fam = !ownSp || b.form === a.form;   // (round fourteen: one of its own species)
       if (joinOn && fam && d >= HERD_R && b.grow >= 0.5 && d < kinD && kinOk(a, b, T.maleJoin > 0)) { kinD = d; kinB = b; }   // (round twenty: the nearest of its own beyond its company)
       if (b === myL) { if (d < HERD_R) seeL = true; else if (joinOn) { kinD = -1; kinB = b; } }   // (round twenty-four: its leader seen far off is where its pack is)
+      if (myPk !== null && fam && d < ptD && d < PT_R && b.grow >= 1 && (b.ground !== null ? b.ground : b.grp) === myPk && packBusy(b)) { ptD = d; ptB = b; }   // (round twenty-five)
       if (d < HERD_R) {
         compN++; cx += b.x; cy += b.y;
         if (fam) { herdN++; hx += b.x; hy += b.y; if (b.grow >= 0.6 && b.state !== FLEE) packN++;
@@ -1248,7 +1255,12 @@ function think(sim, a) {
     // one only passing, its young follow it: the fight record showed fishers with young making shows at tyrants walking by and striking
     // first): it moves off, and keeps well clear; inside the
     // distance the other would strike from, it runs (watched: one walking off at the edge of a tyrant's reach was struck again and again))
-    if (stand && T.giveWay > 0 && (a.eats & B_PREY) !== 0 && (threat.eats & B_PREY) !== 0 && threat.k !== a.k && (guard <= 0.3 || !hunting) && threat.health * threat.strike / a.tough * T.giveWay > a.health * a.strike / threat.tough) {
+    // (ROUND TWENTY-FIVE, "It faces a hunter it cannot outrun" (`standCornered`): not when the other is hunting it and is the faster of the two.
+    // Watched on main: an 8.7 t fisher, unhurt, bigger than the 7.6 t tyrant hunting it, gave way to it by this rule and ran; the tyrant ran it
+    // down over 120 m and struck it six times from behind, and it never struck back. Forty-four of 53 grown fishers killed died so, running.
+    // Giving way was made for a hunter only passing; from one that is after it and faster, running only means being struck from behind)
+    const cornered = T.standCornered > 0 && hunting && tt === a && a.vtop * a.slow < threat.vtop * threat.slow;
+    if (stand && T.giveWay > 0 && !cornered && (a.eats & B_PREY) !== 0 && (threat.eats & B_PREY) !== 0 && threat.k !== a.k && (guard <= 0.3 || !hunting) && threat.health * threat.strike / a.tough * T.giveWay > a.health * a.strike / threat.tough) {
       stand = false; aside = true; if (uFear < 0.6) uFear = 0.6; if (hunting || threatD < TURN_AT + threat.reachD + a.reachD) { keepClear = false; if (uFear < 0.9) uFear = 0.9; } else if (!keepClear || keepR < threat.reachD + a.reachD + 30) { keepClear = true; keepR = threat.reachD + a.reachD + 30; } if (prevWhy !== WHY_KEEP_CLEAR) sim.tally[a.k].gaveWay++; }
     // (round twenty-one, "Mid hunters keep from tyrants about to hunt": keeping clear of one counts for more the sooner it will hunt, above the
     // watching a bold one gives a hunter not pressing it, and above a mate or lying up)
@@ -1470,7 +1482,15 @@ function think(sim, a) {
       if (tick >= a.pfUntil && tick - a.pfRoll >= TPD / 8) { const pf = Math.min(2, T.packFirst), near = 1 - smooth01((dK - 2 * HERD_R * pf) / (6 * HERD_R * pf)); a.pfRoll = tick;
         if (near > 0 && rng.next() < sv * near) { a.pfUntil = tick + TPD / 4; sim.tally[a.k].packFirst = (sim.tally[a.k].packFirst || 0) + 1; } }
       pfGo = tick < a.pfUntil && ch !== 1 && ch !== 2 && ch !== 6 && !(ch === 3 && (a.tired > 0.95 || (st === REST && a.tired > 0.6))); } }
-  if (pfGo) { ch = 16; backPk = true; }
+  if (pfGo && !(T.smellFirst > 0 && a.k === RAPTOR_K && ch === 4 && carc !== null)) { ch = 16; backPk = true; }
+  // (ROUND TWENTY-FIVE, "A pack goes together" (`packTogether`), the game's maker: "They really shouldn't ever be solo in the first place". Counted
+  // on main (apart25.mjs, 18 islands, three years each), a grown raptor was alone about a tenth of its days; a quarter of that time began at a
+  // body: it went off to one alone, or stayed eating at one while its pack walked on (the rest: it fled, 22%; it grew up and left, 17%; its
+  // pack mates were killed, 11%; water, a mate or a nest, about 1%). Now a grown raptor with nothing pressing (no danger, thirst, hunger,
+  // mate, young or rival of its own, not in a hunt, not worn out far from it) whose pack mate is on its way to water or a body goes with it,
+  // and one whose pack mate is drinking or eating stays by it until it is done: they go together and come away together. A pack truly gone it
+  // still goes to find, as before)
+  if (ptB !== null && !hunting && PT_CH[ch] === 1 && !(a.tired > 0.9 && ptD > PT_NEAR * 2)) ch = 17;
   if (helpT !== null && (ch === 0 || ch === 4 || ch === 6 || ch === 7)) ch = 9;
   // (a crossing or a journey to new ground is finished before anything but danger, thirst or real hunger)
   if (st === CROSS && ch !== 1 && !(ch === 2 && uThirst > 0.7) && !(ch === 4 && hunger > 0.7) && tick < a.until) { a.thinkAt = tick + ST(6); return; }
@@ -1590,6 +1610,11 @@ function think(sim, a) {
     case 12: if (!(T.fullLeave > 0 && leaveBody(sim, a, fullK, pullN > 0 ? hx : -1, hy))) lieUpAt(sim, a, pullN > 0 ? hx : -1, hy, wd, T.fullLeave > 0 ? awayOf(sim, a, fullK) : 0); break;
     case 13: a.state = HERD; a.tx = a.awX; a.ty = a.awY; a.why = a.awWhy; a.pace = WALK; a.thinkAt = tick + ST(4); break;
     case 15: waryOff(sim, a, pullN > 0 ? hx : -1, hy, wyND < wyNA); break;   // (round nineteen)
+    case 17: { const b = ptB, goes = b.state === TO_WATER || b.state === TO_FOOD, gx = goes ? b.tx : b.x, gy = goes ? b.ty : b.y, dd = Math.hypot(gx - x, gy - y);   // (round twenty-five)
+      const wet = b.state === TO_WATER || b.state === DRINK;
+      if (dd > PT_NEAR) { a.state = HERD; a.tx = gx; a.ty = gy; a.pace = goes ? b.pace : TROT; a.thinkAt = tick + ST(3); a.why = wet ? WHY_PACK_WATER : WHY_PACK_BODY; }
+      else { a.state = a.tired > 0.3 ? REST : IDLE; stop(a); a.thinkAt = tick + ST(4); a.why = wet ? WHY_PACK_DRINK : WHY_PACK_WAIT; }
+      if (prevWhy !== a.why) sim.tally[a.k].packWent = (sim.tally[a.k].packWent || 0) + 1; break; }
     case 16: a.state = SEEK; a.tx = a.kinX; a.ty = a.kinY; a.pace = WALK; a.thinkAt = tick + ST(6);   // (round twenty)
       if (pfGo) a.why = WHY_PACK_FIRST; else if (backPk) { a.why = WHY_GROUP_UP; if (prevWhy !== WHY_GROUP_UP) sim.tally[a.k].groupUp++; } else { a.why = WHY_JOIN; if (prevWhy !== WHY_JOIN) sim.tally[a.k].joinGo++; } break;   // (round twenty-two: back to its pack)
     case 14: { const dd = Math.hypot(x - crX, y - crY), ux = dd > 1 ? (x - crX) / dd : Math.cos(a.id), uy = dd > 1 ? (y - crY) / dd : Math.sin(a.id);
@@ -1836,6 +1861,21 @@ function bestFish(w, c, rc, shun = -1, skim = null) {
       const v = amt[k] / (1 + 0.3 * d); if (v > bv) { bv = v; best = k; } } }
   return best;
 }
+// (ROUND TWENTY-FIVE, "Fishers go to fish they can reach" (`fishReach`): the best fresh water within `rc` cells, by the same measure as
+// bestFish, among the cells whose edge its body can walk to and fish from (world.fishEdge, its own stretch, within FISH_EDGE m of the water);
+// the cell, with the spot on the shore in a.fishGx, a.fishGy; -1 if none. Round twenty-four found a fisher whose own water was fished out
+// walk along the shore for the best fish in reach, which lay where its body could not stand, and go to and fro for a day and more)
+const FISH_EDGE = 6, FISH_TRY = 8, FC = new Int32Array(FISH_TRY), FV = new Float64Array(FISH_TRY);
+function bestFishReach(w, a, rc, shun) {
+  const W = w.W, c = a.cell, cx = c % W, cy = (c / W) | 0, r = Math.ceil(rc), cap = w.cap[FISH], amt = w.amt[FISH], wet = w.water().d; let n = 0;
+  for (let dy = -r; dy <= r; dy++) { const y = cy + dy; if (y < 0 || y >= w.H) continue;
+    for (let dx = -r; dx <= r; dx++) { const x = cx + dx; if (x < 0 || x >= W) continue; const k = y * W + x; if (!(cap[k] > 0) || wet[k] > 0.5 || !(amt[k] > FISH_LOW)) continue;
+      const d = Math.hypot(dx, dy); if (d > rc) continue; if (shun >= 0 && Math.abs(x - shun % W) <= 3 && Math.abs(y - ((shun / W) | 0)) <= 3) continue;
+      const v = amt[k] / (1 + 0.3 * d); if (n === FISH_TRY && FV[n - 1] >= v) continue; let i = n < FISH_TRY ? n++ : FISH_TRY - 1;
+      while (i > 0 && FV[i - 1] < v) { FV[i] = FV[i - 1]; FC[i] = FC[i - 1]; i--; } FV[i] = v; FC[i] = k; } }
+  for (let i = 0; i < n; i++) { const p = w.fishEdge(FC[i], a.x, a.y, a.m, FISH_EDGE); if (p !== null) { a.fishGx = p[0]; a.fishGy = p[1]; return FC[i]; } }
+  return -1;
+}
 // (round thirteen, the game's maker's "Spinosaurus wades into the shallow sea to fish": it weighs the best spot in reach where it can wade
 // out to fish (sea.js bestSpot: no deeper than its belly) against the best fresh water in reach, by the same measure (the most fish, the
 // nearer the better), and goes to the better. True if it chose the sea)
@@ -1910,11 +1950,21 @@ function feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, herdN, nos
     const seaOn = T.seaFish > 0 && sim.sea !== null && w.island, skim = seaOn && a.flies ? sim.sea.skim : null;
     const atEdge = a.flies ? cellsToWater < 0.5 || (skim !== null && skim[a.cell] === 1) : cellsToWater <= (w.island ? 0.4 : 1.5), here = bestFish(w, a.cell, 1.5, -1, skim);
     if (seaOn && !a.flies && seaFish(sim, a, atEdge, here)) return;
-    if (atEdge && here >= 0 && w.amt[FISH][here] > FISH_LOW) { a.state = FISHING; a.fishC = here; a.why = 1; return; }
+    // (round twenty-five, "Fishers go to fish they can reach": on foot on the island it chooses only water whose edge it can walk to (the spot
+    // on the shore it will fish from), and once set out for it it keeps on its way while those fish are still worth it, instead of being
+    // sent back to the nearest water the moment it steps from the edge)
+    const reach = T.fishReach > 0 && w.island && !a.flies;
+    if (atEdge && here >= 0 && w.amt[FISH][here] > FISH_LOW) { a.state = FISHING; a.fishC = here; a.why = 1; a.fishGo = -1; return; }
+    if (reach && a.fishGo >= 0 && a.state === TO_FOOD && a.food === null && a.why === 1 && w.amt[FISH][a.fishGo] > FISH_LOW && Math.hypot(a.fishGx - a.x, a.fishGy - a.y) > 3) { a.tx = a.fishGx; a.ty = a.fishGy; a.pace = BRISK; return; }
+    a.fishGo = -1;
+    // (with it on, one away from the water goes straight to the best fish it can reach, when there are any: the nearest water may be a trickle
+    // with no fish in it (watched on main: fishers went to and fro between such a trickle and the fish beyond it, and fished a fiftieth of the day))
+    const farR = reach && !atEdge ? bestFishReach(w, a, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1) : -1;
+    if (farR >= 0) { a.state = TO_FOOD; a.food = null; a.tx = a.fishGx; a.ty = a.fishGy; a.why = 1; a.pace = BRISK; a.route = null; a.fishGo = farR; return; }
     // (one on foot away from the water first takes its known way to the nearest water; a pool it found no way to it shuns a while)
     if (!atEdge && w.island && !a.flies) { const r = w.waterRoute(a.x, a.y, a.m, sim.T.routeCorner > 0); if (r !== null) { const p = r[r.length - 1]; a.state = TO_FOOD; a.food = null; a.tx = p[0]; a.ty = p[1]; a.why = 1; a.pace = BRISK; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; return; } }
-    const far = bestFish(w, a.cell, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1, skim);
-    if (far >= 0 && far !== here && w.amt[FISH][far] > FISH_LOW) { a.state = TO_FOOD; a.food = null; a.tx = (far % w.W + 0.5) * CELL; a.ty = (((far / w.W) | 0) + 0.5) * CELL; a.why = 1; a.pace = BRISK; a.route = null; return; }
+    const far = reach ? bestFishReach(w, a, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1) : bestFish(w, a.cell, FISH_FAR, tick < a.fishShunT ? a.fishShun : -1, skim);
+    if (far >= 0 && far !== here && w.amt[FISH][far] > FISH_LOW) { a.state = TO_FOOD; a.food = null; a.tx = reach ? a.fishGx : (far % w.W + 0.5) * CELL; a.ty = reach ? a.fishGy : (((far / w.W) | 0) + 0.5) * CELL; a.why = 1; a.pace = BRISK; a.route = null; if (reach) a.fishGo = far; return; }
     if (atEdge) { a.state = FISHING; a.fishC = here; a.why = 1; return; }
     if (w.island && !a.flies) { const r = w.waterRoute(a.x, a.y, a.m, sim.T.routeCorner > 0); if (r !== null) { const p = r[r.length - 1]; a.state = TO_FOOD; a.food = null; a.tx = p[0]; a.ty = p[1]; a.why = 1; a.pace = BRISK; a.route = r; a.routeX = p[0]; a.routeY = p[1]; a.routeK = 0; return; } }
     const near = wd.near[a.cell]; if (near >= 0) { a.state = TO_FOOD; a.tx = (near % w.W + 0.5) * CELL; a.ty = (((near / w.W) | 0) + 0.5) * CELL; a.why = 1; a.pace = BRISK; return; }
@@ -2294,7 +2344,13 @@ function steer(sim, a, want, pace, most, dt) {
     const s = go < piece ? go : piece; let nx = x + Math.cos(h) * s, ny = y + Math.sin(h) * s, bent = false;
     if (!can(nx, ny)) { bent = true; HIT = true;
       let ok = false, h2 = h;
-      for (let k = 0; k < 6 && !ok; k++) { h2 = h + TURNS[k]; nx = x + Math.cos(h2) * s; ny = y + Math.sin(h2) * s; ok = can(nx, ny); }
+      // (PART D of round twenty-five, from the Dino Lab helper's patch (DINO SOUND 4), "Along the edge" (`asideKeep`): at the foot of ground it
+      // cannot walk it keeps to the side it last turned aside to, so it walks along the edge; trying the left first every time, from wherever its
+      // turn toward its way left it, a raptor paced to and fro at a cliff's foot, turning half round each step for half a minute, and a fleeing
+      // animal running into the shore swung its heading by 100 degrees and more from one step to the next)
+      const sd = sim.T.asideKeep > 0 && a.asideS !== 0 ? a.asideS : 1;
+      for (let k = 0; k < 6 && !ok; k++) { h2 = h + TURNS[k] * sd; nx = x + Math.cos(h2) * s; ny = y + Math.sin(h2) * s; ok = can(nx, ny); }
+      if (ok) a.asideS = h2 - h > 0 ? 1 : -1;
       if (!ok) { a.h += 2.6; if (a.h > Math.PI) a.h -= 2 * Math.PI; break; }
       h = h2; a.h = h;
     }
@@ -2513,7 +2569,7 @@ function act(sim, a, dt) {
       if (a.food !== null && d < 0 && a.food.meat !== undefined) { a.shunC = a.food; a.shunCT = tick + TPD / 2; a.thinkAt = tick; }
       if (a.food !== null && d >= 0) { if (a.food.meat !== undefined && d < a.reachD + 4) a.state = FEED; else if (a.food.n !== undefined && d < a.reachD + 3) raidNest(sim, a, a.food, dt); }
       // (round eleven: water it set out to fish and found no way to, it shuns for half a day)
-      if (a.food === null && a.why === 1 && d < 0) { a.fishShun = sim.world.cellAt(a.tx, a.ty); a.fishShunT = tick + TPD / 2; }
+      if (a.food === null && a.why === 1 && d < 0) { a.fishShun = sim.world.cellAt(a.tx, a.ty); a.fishShunT = tick + TPD / 2; a.fishGo = -1; }
       if (a.food === null && a.why === WHY_WADE && d < 0) { a.seaShun = a.seaSpot; a.seaShunT = tick + TPD / 2; a.seaSpot = -1; }   // (round thirteen: so too a wading spot)
       if (d < 3) a.thinkAt = tick;
       break;
@@ -3126,6 +3182,12 @@ export function packLead(sim, gd, dead = null) {
   if (sim.T.femaleLead > 0 && gd.k === RAPTOR_K) for (const b of sim.animals) if (b.alive && b !== dead && b.grp === gd && b.sex === 1 && b.grow >= 1 && (best === null || b.m > best.m)) best = b;
   gd.lead = best;
 }
+// (round twenty-five, "A pack goes together": a pack mate at or on its way to water or a body; the choices it is left for (ch: 0 nothing,
+// 3 rest, 7 keep with the herd, 10 move off, 11 mingle, 12 lie up, 13 slip away, 14 spread out, 15 wary, 16 back to its pack); how far it
+// looks for one, and how near it waits)
+function packBusy(b) { const s = b.state; return s === DRINK || s === TO_WATER || ((s === FEED || s === TO_FOOD) && b.food !== null && b.food.meat !== undefined); }
+const PT_CH = new Uint8Array(32); for (const c of [0, 3, 7, 10, 11, 12, 13, 14, 15, 16]) PT_CH[c] = 1;
+const PT_R = 2 * HERD_R, PT_NEAR = 25;
 // (the female who leads a's pack, if she is alive, still of it, and not a)
 export function leaderOf(a) { const gd = a.ground !== null ? a.ground : a.grp; if (gd === null) return null; const L = gd.lead; return L !== undefined && L !== null && L !== a && L.alive && L.grp === gd ? L : null; }
 // (round twenty-one, "A pack takes in a lone male too": who leads when the leader dies. Measured on main and with males taken in: the ground lay

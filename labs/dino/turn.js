@@ -19,7 +19,7 @@
 //   - mostTurn(kg, T): the fastest an animal of kg turns, radians a second: the run's own turning rate for it
 //     (ecosystem-rt costs.js turnRate, with no long neck to slow it) times TURN_FLEE, the run's quickest (an animal running
 //     for its life spins round 2.2 times faster: behaviour.js steer). A smaller one turns faster, as in the run.
-import { turnRate } from '../ecosystem-rt/costs.js?v=27';
+import { turnRate } from '../ecosystem-rt/costs.js?v=28';
 export const TURN_FLEE = 2.2;    // (behaviour.js steer: the run's quickest turn, fleeing)
 export const EASE = 4;           // (a second's share of the way the drawn body closes on the run's heading, as before)
 const TAU = Math.PI * 2;
