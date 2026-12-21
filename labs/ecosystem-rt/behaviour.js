@@ -1484,8 +1484,9 @@ function think(sim, a) {
       pfGo = tick < a.pfUntil && ch !== 1 && ch !== 2 && ch !== 6 && !(ch === 3 && (a.tired > 0.95 || (st === REST && a.tired > 0.6))); } }
   if (pfGo && !(T.smellFirst > 0 && a.k === RAPTOR_K && ch === 4 && carc !== null)) { ch = 16; backPk = true; }
   // (ROUND TWENTY-FIVE, "A pack goes together" (`packTogether`), the game's maker: "They really shouldn't ever be solo in the first place". Counted
-  // on main (apart25.mjs), most of a raptor's time alone began with the pack and it parting over an errand: one went to water or a body and the
-  // rest stayed, or one stayed eating or drinking and the rest walked on. Now a grown raptor with nothing pressing (no danger, thirst, hunger,
+  // on main (apart25.mjs, 18 islands, three years each), a grown raptor was alone about a tenth of its days; a quarter of that time began at a
+  // body: it went off to one alone, or stayed eating at one while its pack walked on (the rest: it fled, 22%; it grew up and left, 17%; its
+  // pack mates were killed, 11%; water, a mate or a nest, about 1%). Now a grown raptor with nothing pressing (no danger, thirst, hunger,
   // mate, young or rival of its own, not in a hunt, not worn out far from it) whose pack mate is on its way to water or a body goes with it,
   // and one whose pack mate is drinking or eating stays by it until it is done: they go together and come away together. A pack truly gone it
   // still goes to find, as before)

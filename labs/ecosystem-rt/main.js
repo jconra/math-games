@@ -10,12 +10,13 @@ import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=27';
 import { el, control, group, row, chip, hoverTips } from './ui.js?v=27';
 import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=27';
 import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily, runK } from './animals.js?v=27';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY, WHY_JOIN, WHY_EDGE, WHY_HERD_GO, WHY_DARE_LEAVE, WHY_DARE_STAY, WHY_HERD_FOLLOW, WHY_GROUP_UP, WHY_PACK_FIRST } from './behaviour.js?v=27';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY, WHY_JOIN, WHY_EDGE, WHY_HERD_GO, WHY_DARE_LEAVE, WHY_DARE_STAY, WHY_HERD_FOLLOW, WHY_GROUP_UP, WHY_PACK_FIRST, WHY_PACK_WATER, WHY_PACK_BODY, WHY_PACK_WAIT, WHY_PACK_DRINK } from './behaviour.js?v=27';
 // (round ten: running for cover and lying low are shown as such, not by the state they use (keeping with the herd, standing))
 // (round eighteen: going to lie up, slipping away from raptors, leaving for good, moving apart from a crowd of its kind)
 const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WHY_SLIP_AWAY]: 'slipping away', [WHY_LEAVE]: 'leaving for good', [WHY_SPREAD]: 'moving apart', [WHY_LEAVE_BODY]: 'leaving the body', [WHY_WARY]: 'moving away from hunters', [WHY_JOIN]: 'looking for its own', [WHY_EDGE]: 'trying the herd\'s edge', [WHY_HERD_GO]: 'going to a herd with young',
   [WHY_DARE_LEAVE]: 'leaving the body: it dares no more', [WHY_DARE_STAY]: 'eating: it dares to', [WHY_HERD_FOLLOW]: 'following the herd', [WHY_GROUP_UP]: 'going back to its pack',
-  [WHY_PACK_FIRST]: 'starving: back to its pack first' };   // (round twenty-two; round twenty-three)
+  [WHY_PACK_FIRST]: 'starving: back to its pack first',
+  [WHY_PACK_WATER]: 'going to water with its pack', [WHY_PACK_BODY]: 'going to a body with its pack', [WHY_PACK_WAIT]: 'waiting for a pack mate at a body', [WHY_PACK_DRINK]: 'waiting for a pack mate at the water' };   // (round twenty-two; round twenty-three; round twenty-five)
 const doingOf = (state, why) => why === WHY_TO_COVER ? 'running for cover' : why === WHY_LIE_LOW ? 'lying low' : DOING18[why] || DOING[state];
 import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=27';
 import { logCsv } from './runlog.js?v=27';
