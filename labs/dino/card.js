@@ -1,19 +1,20 @@
 // THE ANIMAL CARD: the Real-time Ecosystem Lab's own card, word for word (labs/ecosystem-rt/main.js showCard, storyOf,
 // meter, traitBars, span: copied here because that file is the lab's page and cannot be imported; the engine sends the
 // same card to both pages). Only the buttons differ: Follow keeps the 3D camera on the animal, and Let go stops.
-import { formName } from '../ecosystem-rt/real.js?v=28';
-import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=28';
-import { DOING } from '../ecosystem-rt/animals.js?v=28';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY, WHY_JOIN, WHY_EDGE, WHY_HERD_GO, WHY_DARE_LEAVE, WHY_DARE_STAY, WHY_HERD_FOLLOW, WHY_GROUP_UP, WHY_PACK_FIRST, WHY_PACK_WATER, WHY_PACK_BODY, WHY_PACK_WAIT, WHY_PACK_DRINK } from '../ecosystem-rt/behaviour.js?v=28';
+import { formName } from '../ecosystem-rt/real.js?v=29';
+import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=29';
+import { DOING } from '../ecosystem-rt/animals.js?v=29';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY, WHY_JOIN, WHY_EDGE, WHY_HERD_GO, WHY_DARE_LEAVE, WHY_DARE_STAY, WHY_HERD_FOLLOW, WHY_GROUP_UP, WHY_PACK_FIRST, WHY_PACK_WATER, WHY_PACK_BODY, WHY_PACK_WAIT, WHY_PACK_DRINK, WHY_FLED_BACK, WHY_PACK_SHOW, WHY_GAVE_PACK, WHY_TURN_PACK, WHY_LEAVE_TWO, WHY_WITH_SIB, WHY_GATHER, WHY_GATHER_JOIN, WHY_DRIVE, WHY_CATCH } from '../ecosystem-rt/behaviour.js?v=29';
 // (round eighteen: going to lie up, slipping away from raptors, leaving for good, moving apart from a crowd of its kind)
 const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WHY_SLIP_AWAY]: 'slipping away', [WHY_LEAVE]: 'leaving for good', [WHY_SPREAD]: 'moving apart', [WHY_LEAVE_BODY]: 'leaving the body', [WHY_WARY]: 'moving away from hunters', [WHY_JOIN]: 'looking for its own', [WHY_EDGE]: 'trying the herd\'s edge', [WHY_HERD_GO]: 'going to a herd with young',
   [WHY_DARE_LEAVE]: 'leaving the body: it dares no more', [WHY_DARE_STAY]: 'eating: it dares to', [WHY_HERD_FOLLOW]: 'following the herd', [WHY_GROUP_UP]: 'going back to its pack',
   [WHY_PACK_FIRST]: 'starving: back to its pack first',
-  [WHY_PACK_WATER]: 'going to water with its pack', [WHY_PACK_BODY]: 'going to a body with its pack', [WHY_PACK_WAIT]: 'waiting for a pack mate at a body', [WHY_PACK_DRINK]: 'waiting for a pack mate at the water' };   // (round twenty-two; round twenty-three; round twenty-five)
-import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=28';
-import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=28';
-import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=28';
-import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=28';
+  [WHY_PACK_WATER]: 'going to water with its pack', [WHY_PACK_BODY]: 'going to a body with its pack', [WHY_PACK_WAIT]: 'waiting for a pack mate at a body', [WHY_PACK_DRINK]: 'waiting for a pack mate at the water',
+  [WHY_FLED_BACK]: 'going back to its pack', [WHY_PACK_SHOW]: 'making a show with its pack', [WHY_GAVE_PACK]: 'giving way to a raptor pack', [WHY_TURN_PACK]: 'turning on a raptor pack', [WHY_LEAVE_TWO]: 'leaving with a brother or sister', [WHY_WITH_SIB]: 'keeping with its brother or sister', [WHY_GATHER]: 'calling its pack to gather for a hunt', [WHY_GATHER_JOIN]: 'gathering for a hunt', [WHY_DRIVE]: 'running at the herd', [WHY_CATCH]: 'going for the one behind' };   // (round twenty-six)   // (round twenty-two; round twenty-three; round twenty-five)
+import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=29';
+import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=29';
+import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=29';
+import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=29';
 
 const pc = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
 // (a span of the life clock, in years, as real time at this run's clocks)

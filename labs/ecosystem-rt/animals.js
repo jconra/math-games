@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=28';
-import { SPECIES, WEAPONS } from './species.js?v=28';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=28';
-import * as C from './costs.js?v=28';
-import { founder } from './genetics.js?v=28';
-import { capsuleOf, inObstacle } from './physics.js?v=28';
-import { hash2 } from './rng.js?v=28';
-import { lengthOf, kgShare, legShare } from './real.js?v=28';
+import { G, NG } from './traits.js?v=29';
+import { SPECIES, WEAPONS } from './species.js?v=29';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=29';
+import * as C from './costs.js?v=29';
+import { founder } from './genetics.js?v=29';
+import { capsuleOf, inObstacle } from './physics.js?v=29';
+import { hash2 } from './rng.js?v=29';
+import { lengthOf, kgShare, legShare } from './real.js?v=29';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -84,6 +84,12 @@ export class Animal {
     // (round twenty-three: the breeding season a female came ready in and when ("The leader mates first"); who she last mated with and in which season;
     // a starving raptor set on going to its pack first (until when) and when it last weighed it ("A starving raptor goes to its pack first"))
     this.rdyS = -1e9; this.rdyT = -1e9; this.matedBy = 0; this.matedS = -1e9; this.pfUntil = -1e9; this.pfRoll = -1e9;
+    // (round twenty-six, raptor packs: when it last ran from a bigger hunter and the body it ran from; where it last saw its pack and when; the
+    // bigger hunter its pack makes a show at, and since when; a hunter's roll on a show made at it; whether it hides from this hunter; the brother
+    // or sister it left home with; the prey it gathers its pack for, who called it, since when; its part in a hunt that cuts one out of a herd)
+    this.fbT = -1e9; this.fbC = null; this.pkX = -1; this.pkY = 0; this.pkT = -1e9; this.shOf = null; this.shT = -1e9; this.sgT = -1e9; this.sgWin = false;
+    this.hdR = -1; this.hdOK = false; this.sibRef = null; this.gaP = null; this.gaBy = null; this.gaT = -1e9; this.gaNo = null; this.gaNoT = -1e9;
+    this.role = 0; this.drPh = 0; this.drT = -1e9; this.drBy = null; this.drX = 0; this.drY = 0; this.cutT = -1e9; this.shRoll = -1e9; this.gaJ = -1; this.gaCall = -1e9; this.sgSeen = -1e9;
     // (round twenty, "Duck-bills raise the alarm": the hunter a herd mate's alarm told it of, and when; when it last gave the alarm itself)
     this.alarmBy = null; this.alarmT = -1e9; this.alarmGT = -1e9;
     // (round eighteen, the small kinds: the ground it is going to, away from raptors, until when and why; the last killing of its family it
