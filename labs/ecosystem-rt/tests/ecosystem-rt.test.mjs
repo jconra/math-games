@@ -462,7 +462,7 @@ test('round five: the run log counts how the very old died', () => {
 test('round five: a sure kill is sure meat: with it on, hungry raptors take a very old runner near them over a carcass farther off; off, the carcass', async () => {
   const A = await import('../animals.js?v=29'), { die } = await import('../behaviour.js?v=29');
   const scene = (sure) => {
-    const sim = stage({ seed: 4, costs: { oldShare: 0, oldFail: 3, oldLate: 0, sureKill: sure, bodyFirst: 0 } }), [x, y] = landSpot(sim, 6);
+    const sim = stage({ seed: 4, costs: { oldShare: 0, oldFail: 3, oldLate: 0, sureKill: sure, bodyFirst: 0, packSize: 0, packGather: 0, cutOut: 0 } }), [x, y] = landSpot(sim, 6);
     // (round eleven: a body of the 3 t the scene was made with; a real-sized 3.8 t duck-bill is past what three raptors open)
     const body = put(sim, 'duckbill', x + 220, y); body.m = 2955; die(sim, body, 0);
     const old = put(sim, 'runner', x - 50, y, 1, { water: 1 }); old.energy = old.eMax; old.born = sim.tick - Math.round(old.endK * old.lifeSteps - TPD * 0.5); A.fitMass(sim, old);
@@ -647,7 +647,7 @@ test('round ten: only the small run for cover: a grown raptor with a tyrant comi
 test('round ten: free meat first: hungry raptors take a body over a very old runner they are sure to catch; at 0 (round five) the sure kill', async () => {
   const A = await import('../animals.js?v=29'), { die } = await import('../behaviour.js?v=29');
   const scene = (first1) => {
-    const sim = stage({ seed: 4, costs: { oldShare: 0, oldFail: 3, oldLate: 0, sureKill: 0.85, bodyFirst: first1 } }), [x, y] = landSpot(sim, 6);
+    const sim = stage({ seed: 4, costs: { oldShare: 0, oldFail: 3, oldLate: 0, sureKill: 0.85, bodyFirst: first1, packSize: 0, packGather: 0, cutOut: 0 } }), [x, y] = landSpot(sim, 6);
     // (round eleven: a body of the 3 t the scene was made with; a real-sized 3.8 t duck-bill is past what three raptors open)
     const body = put(sim, 'duckbill', x + 220, y); body.m = 2955; die(sim, body, 0);
     const old = put(sim, 'runner', x - 50, y, 1, { water: 1 }); old.energy = old.eMax; old.born = sim.tick - Math.round(old.endK * old.lifeSteps - TPD * 0.5); A.fitMass(sim, old);
@@ -663,7 +663,7 @@ test('round ten: a meal worth the chase: a raptor pack goes for a grown runner o
   const tally = (over) => { const out = { scavenger: 0, runner: 0 };
     // (round eighteen: the pack waits its first 12 seconds full, so with "Full hunters lie up" it would stroll off to a place to lie up first
     // and the scene's distances would change; this scene is about the weighing, so they wait where they are put, as before)
-    for (let seed = 1; seed <= 8; seed++) { const sim = stage({ seed, costs: { ...over, fullLie: 0, smallAway: 0, smallLeave: 0, smallSpread: 0 } }), [x, y] = landSpot(sim, 6);
+    for (let seed = 1; seed <= 8; seed++) { const sim = stage({ seed, costs: { ...over, fullLie: 0, smallAway: 0, smallLeave: 0, smallSpread: 0, packSize: 0, packGather: 0, cutOut: 0 } }), [x, y] = landSpot(sim, 6);
       const sc = put(sim, 'scavenger', x - 30, y + 5, 1, { water: 1 }), ru = put(sim, 'runner', x + 80, y - 5, 1, { water: 1 }); sc.energy = sc.eMax; ru.energy = ru.eMax;
       // (round fourteen: one pack, so one species: with "Species keep to their own" a Deinonychus and a Coelophysis do not hunt as one)
       const R = []; for (let i = 0; i < 3; i++) { const r = put(sim, 'raptor', x + i * 3, y + i, 1, { water: 1, tired: 0, wind: 1, form: 0 }); r.energy = r.eMax; R.push(r); }
@@ -1897,6 +1897,14 @@ test('round twenty-six: a young male leaving his pack takes a sister that grew u
   const on = go(1), off = go(0); if (process.env.SHOW) console.log({ on, off });
   assert.ok(on.left && on.sis && on.why && on.same && on.mom && on.ref && on.n === 1, 'on: ' + JSON.stringify(on));
   assert.ok(off.left && !off.sis && off.n === 0, 'off: ' + JSON.stringify(off));
+});
+test('round twenty-six: a brother and sister who left together and are apart by day, tired, walk to each other before they sleep', async () => {
+  const go = (leaveTwo) => { let near = 0; for (let seed = 1; seed <= 3; seed++) { const sim = stage({ seed, world: { w: 200 }, costs: { ...N26, leaveTwo } }), [x, y] = landSpot(sim, 8); sim.runTo(Math.round(TPD * 0.3));
+    const A = put(sim, 'raptor', x, y, 0.9, { water: 1, form: 0, sex: 0, tired: 0.5 }), B = put(sim, 'raptor', x + 100, y, 0.9, { water: 1, form: 0, sex: 1, tired: 0.5 });
+    A.left = true; B.left = true; A.sibRef = B; B.sibRef = A;
+    if (run(sim, 60, () => { A.water = 1; B.water = 1; return dist(A, B) < 50; })) near++; } return near; };
+  const on = go(1), off = go(0); if (process.env.SHOW) console.log({ on, off });
+  assert.ok(on >= 2, 'on: ' + on); assert.equal(off, 0, 'off: ' + off);
 });
 test('round twenty-six: one raptor alone sizes up prey as one; it calls its pack to gather for prey too big for it alone, they come, and they set off together; at 0 no gathering', async () => {
   const { WHY_GATHER, WHY_GATHER_JOIN } = await import('../behaviour.js?v=29');

@@ -1436,9 +1436,10 @@ function think(sim, a) {
   }
   // (a male keeps with his partner)
   if (kin === 0 && a.partner !== null && a.partner.alive) { const dp = Math.hypot(a.partner.x - x, a.partner.y - y); if (dp > 60) { uKin = 0.25 + Math.min(0.2, dp / 600); kin = 5; } }
-  // (round twenty-six, "A young raptor leaves with a brother or sister": it keeps with the one it left home with, until either is in a pack (the two may make one))
+  // (round twenty-six, "A young raptor leaves with a brother or sister": it keeps with the one it left home with, until either is in a pack (the two may make one).
+  // As strongly as a young one keeps to its mother: weaker, the two slept where each happened to be and were apart within the day)
   if (a.sibRef !== null) { const sb = a.sibRef; if (!sb.alive || a.ground !== null || a.grp !== null || sb.ground !== null || sb.grp !== null) a.sibRef = null;
-    else if (kin === 0) { const ds = Math.hypot(sb.x - x, sb.y - y); if (ds > SIB_D) { uKin = Math.min(1, T.leaveTwo) * (0.3 + Math.min(0.2, ds / 600)); kin = 8; } } }
+    else if (kin === 0) { const ds = Math.hypot(sb.x - x, sb.y - y); if (ds > SIB_D) { uKin = Math.min(1, T.leaveTwo) * (0.5 + Math.min(0.4, ds / 300)); kin = 8; } } }
   if (a.dependents > 0 && kin === 0 && a.kid !== null && a.kid.alive && a.kid.momRef === a && tick - a.kidAt < ST(12) && a.milk > a.kid.eMax * T.carryBack) { uKin = 0.35 + 0.5 * g[G.care]; kin = 3; }
   if (a.nest !== null && kin === 0) { const dn = Math.hypot(a.nest.x - x, a.nest.y - y); if (dn > 45) { uKin = 0.25 + 0.75 * g[G.care]; kin = 2; } }
   if (kin === 0 && a.gravid > 0 && bg !== null && bgD > GROUND_R * 0.5 && !(T.groundsWay > 0 && bgD > GROUND_R * 2)) { uKin = 0.55; kin = 7; }
