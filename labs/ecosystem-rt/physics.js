@@ -72,11 +72,14 @@ export const trunkPass = (kg, T) => T.trunkPass * Math.cbrt(Math.max(0.05, kg) /
 export const rockPass = (kg, T) => T.rockStep * Math.cbrt(Math.max(0.05, kg) / 1000);
 // (does this obstacle stop a body of `kg`: a boulder too big to step over; a trunk thicker than it can walk through)
 export const blocks = (O, i, kg, T) => O.kind[i] === 1 ? O.tall[i] > rockPass(kg, T) : O.r[i] > trunkPass(kg, T);
+// (can a body of reach `sr` (its half length and radius) at x, y, facing anywhere, touch this obstacle: far fewer than are near it, and quick to say)
+export const mayTouch = (O, o, x, y, sr) => { const dx = O.x[o] - x, dy = O.y[o] - y, R = sr + O.r[o] + 0.01; return dx * dx + dy * dy < R * R; };
 // (would a body standing at x, y facing h overlap a trunk or boulder it cannot pass: the start of a run uses it, so no animal is
 // placed inside one)
 export function inObstacle(O, T, x, y, h, s, r, kg) {
+  const tp = trunkPass(kg, T), rp = rockPass(kg, T);
   const R = s + r + 10, i0 = Math.max(0, ((x - R) / OB) | 0), i1 = Math.min(O.gw - 1, ((x + R) / OB) | 0), j0 = Math.max(0, ((y - R) / OB) | 0), j1 = Math.min(O.gw - 1, ((y + R) / OB) | 0);
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (blocks(O, o, kg, T) && overlapCircle(x, y, h, s, r, O.x[o], O.y[o], O.r[o]) > 0) return true; } }
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if ((O.kind[o] === 1 ? O.tall[o] > rp : O.r[o] > tp) && mayTouch(O, o, x, y, s + r) && overlapCircle(x, y, h, s, r, O.x[o], O.y[o], O.r[o]) > 0) return true; } }
   return false;
 }
 

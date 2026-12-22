@@ -19,7 +19,7 @@ import { SPECIES, WEAPONS } from './species.js?v=29';
 import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=29';
 import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=29';
 import { inherit, distance } from './genetics.js?v=29';
-import { overlap, overlapCircle, blocks, OB } from './physics.js?v=29';
+import { overlap, overlapCircle, OB } from './physics.js?v=29';
 import * as PH from './physics.js?v=29';
 import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=29';
 import { groundOf, GROUND_R } from './breeding.js?v=29';
@@ -405,9 +405,11 @@ function stepLen(sim, a) {
     const d = Math.hypot(a.tx - a.x, a.ty - a.y), v = speedFor(sim, a, a.pace); if (v > 0.05) s = Math.min(s, Math.max(0.5, d / v));
   }
   // (no meeting it could miss: the nearest animal of another kind, from the edge of the senses, at both top speeds)
-  const A = sim.animals; let nd = 1e9, nb = null;
-  for (let i = 0; i < A.length; i++) { const b = A[i]; if (b.lin === a.lin || !b.alive) continue; const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy; if (d2 < nd) { nd = d2; nb = b; } }
-  if (nb !== null) { const gap = Math.sqrt(nd) - LOOK_EDGE * sim.reachK; s = Math.min(s, gap <= 0 ? 2 : Math.max(0.5, gap / (a.vtop + nb.vtop))); }
+  // (round twenty-seven: a step already under a second is one tick whatever is near, and one within the edge settles it: the rest need no looking at)
+  if (s < 2 * TICK) return 1;
+  const A = sim.animals, lin = a.lin, x = a.x, y = a.y, edge = LOOK_EDGE * sim.reachK, close = edge * edge * 0.999999; let nd = 1e9, nb = null;
+  for (let i = 0; i < A.length; i++) { const b = A[i]; if (b.lin === lin || !b.alive) continue; const dx = b.x - x, dy = b.y - y, d2 = dx * dx + dy * dy; if (d2 < nd) { nd = d2; nb = b; if (d2 < close) break; } }
+  if (nb !== null) { const gap = Math.sqrt(nd) - edge; s = Math.min(s, gap <= 0 ? 2 : Math.max(0.5, gap / (a.vtop + nb.vtop))); }
   let L = 1; const most = Math.min(128, s / TICK); while (L * 2 <= most) L *= 2;
   return L;
 }
@@ -2682,9 +2684,10 @@ function bump(sim, a, nx, ny, h) {
 function outOfTrees(O, T, a, nx, ny, h, squeeze = false) {
   // (squeezing past (see steer), a body bends the trunks it is between but never passes through a boulder)
   const s = a.bodyS, r = a.bodyR, R = s + r + 10, i0 = Math.max(0, ((nx - R) / OB) | 0), i1 = Math.min(O.gw - 1, ((nx + R) / OB) | 0), j0 = Math.max(0, ((ny - R) / OB) | 0), j1 = Math.min(O.gw - 1, ((ny + R) / OB) | 0);
+  const tp = PH.trunkPass(a.m, T), rp = PH.rockPass(a.m, T);
   let deep = false;
   for (let pass = 0; pass < 4; pass++) { deep = false;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if ((squeeze && O.kind[o] === 0) || !blocks(O, o, a.m, T)) continue;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * O.gw + i; for (let k = O.start[c]; k < O.start[c + 1]; k++) { const o = O.list[k]; if (O.kind[o] === 0 ? squeeze || !(O.r[o] > tp) : !(O.tall[o] > rp)) continue; if (!PH.mayTouch(O, o, nx, ny, s + r)) continue;
       const d = overlapCircle(nx, ny, h, s, r, O.x[o], O.y[o], O.r[o]); if (d > 0.005) { nx += PH.NX * (d + 0.01); ny += PH.NY * (d + 0.01); SLID = true; deep = true; } } }
     if (!deep) break; }
   BX = nx; BY = ny;

@@ -369,11 +369,17 @@ function meal(sim, S, a) {
 }
 const dist20 = (a, c, S) => Math.hypot((c % S.W + 0.5) * CELL - a.x, (((c / S.W) | 0) + 0.5) * CELL - a.y);
 // (the cell within `rc` cells with the most of a food, the nearer the better, deep enough for it and straight there)
+// (round twenty-seven: how much a cell so many over and down counts less for how far it is, worked out once: 0 beyond `rc`)
+const FARS = new Map();
+function farOf(rc) { let F = FARS.get(rc); if (F) return F; const n = 2 * rc + 1; F = new Float64Array(n * n);
+  for (let dy = -rc; dy <= rc; dy++) for (let dx = -rc; dx <= rc; dx++) { const d = Math.hypot(dx, dy); if (d <= rc) F[(dy + rc) * n + dx + rc] = 1 + 0.3 * d; }
+  FARS.set(rc, F); return F; }
 function bestCell(S, a, w, amt, ok, rc) {
+  const F = farOf(rc), fn = 2 * rc + 1;
   const W = S.W, cx = (a.x / CELL) | 0, cy = (a.y / CELL) | 0; let best = -1, bv = 0;
   for (let dy = -rc; dy <= rc; dy++) { const y = cy + dy; if (y < 1 || y >= S.H - 1) continue;
-    for (let dx = -rc; dx <= rc; dx++) { const x = cx + dx; if (x < 1 || x >= W - 1) continue; const c = y * W + x; if (!ok(c) || S.d20[c] < a.need + 0.5) continue;
-      const d = Math.hypot(dx, dy); if (d > rc) continue; const v = amt[c] / (1 + 0.3 * d); if (v > bv) { bv = v; best = c; } } }
+    for (let dx = -rc; dx <= rc; dx++) { const x = cx + dx; if (x < 1 || x >= W - 1) continue; const c = y * W + x, f = F[(dy + rc) * fn + dx + rc]; if (f === 0) continue;
+      const v = amt[c] / f; if (v > bv && ok(c) && !(S.d20[c] < a.need + 0.5)) { bv = v; best = c; } } }
   if (best >= 0 && !lineOpen(S, a, w, (best % W + 0.5) * CELL, (((best / W) | 0) + 0.5) * CELL)) return -1;
   return best;
 }
