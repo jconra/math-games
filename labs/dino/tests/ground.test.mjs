@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hash, wrapNoise, wrapFbm, wrapFbm2, ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, MID } from '../groundPaint.js';
-import { groundMaps, groundMix, chunkArrays, forestCount, looks, BANK, CHUNK } from '../land.js';
+import { groundMaps, groundMix, chunkArrays, forestCount, looks, BANK, CHUNK, FLOOR_TO } from '../land.js';
 import { loadLand } from '../../ecosystem-rt/island.js?v=29';
 import { fileURLToPath } from 'node:url';
 
@@ -54,14 +54,15 @@ test('the same tile every time (painted from fixed seeds)', () => {
 
 test('the kinds at each cell of the real island: sand on the beaches, stone on the cliffs, mud by fresh water, a wood\'s floor under trees', async () => {
   const L = await loadLand('dino-island-seed7', lands), n = L.n, F = forestCount(L), M = groundMaps(L, F), o = new Float32Array(4);
-  const seen = { sand: 0, cliff: 0, wetWater: 0, bank: 0, wood: 0 };
+  const seen = { sand: 0, cliff: 0, wetWater: 0, bank: 0, wood: 0, woodedCliff: 0 };
   for (let k = 0; k < n * n; k += 3) {
     groundMix(L, k, M, o, 0);
     for (let q = 0; q < 4; q++) assert.ok(o[q] >= 0 && o[q] <= 1, 'cell ' + k + ' share ' + q + ' ' + o[q]);
     assert.ok(o[0] + o[1] + o[2] + o[3] <= 1 + 1e-6, 'cell ' + k + ' shares add to over one');
     const kind = L.kind[k];
     if (kind === 1) { assert.equal(o[0], 1); seen.sand++; }
-    if (kind === 4) { assert.equal(o[1], 1); seen.cliff++; }
+    // (a cliff is rock; DINO PLANTS 1: where trees stand thick on one not too steep, it has the wood's floor in part)
+    if (kind === 4) { assert.ok(Math.abs(o[1] + o[3] - 1) < 1e-6); if (!M.wood[k] || L.slope[k] >= FLOOR_TO[1]) { assert.equal(o[1], 1); seen.cliff++; } else if (o[3] > 0.4) seen.woodedCliff++; }
     if ((kind === 5 || kind === 6) && L.slope[k] < 18) { assert.equal(o[2], 1); seen.wetWater++; }
     if (kind === 2 && M.bank[k] > 0) seen.bank++;
     if (kind === 2 && o[3] > 0.5) seen.wood++;

@@ -1,0 +1,70 @@
+// THE ISLAND'S JUNGLE KINDS AS RECIPES (DINO PLANTS 1): the Flora Library's own plants, with the island's leaf colours
+// (leaves.js) and a few small variations of shape, handed to the library as recipe overrides (the library's own objects are
+// never touched). jungle.js says where each stands.
+//   fig        the library's banyan: a wide low dome on a ribbed trunk with hanging air roots; slimmer, and without its prop
+//              roots (on a slope they end in the air, and on the flat the animals would walk through them)
+//   crown      the library's round-crowned tree, its trunk bare higher up
+//   tall, tallDark, tallIvy   the same tree drawn out: a slim bare trunk two thirds of its height, a small high crown; three
+//              barks and shapes, and the third with the library's climbing ivy up its trunk (`wears`)
+//   figBush    the library's many-stemmed bush (its hazel's shape) in the fig's leaves
+//   longGrass  the library's tall dark grass, a clump about a metre high
+//   palm, treeFern, banana, bamboo, cycad, horsetail, groundFern, elephantEar: the library's as they are
+import { Flora } from '../flora/lib/flora.js?v=55';
+import { RECIPE } from '../flora/lib/recipes.js?v=49';          // (the same tag flora.js imports it by: one copy)
+import { woodOf } from '../flora/lib/grow.js?v=50';
+import { treeSupport } from '../flora/lib/support.js?v=46';
+import { morphBand } from './land.js?v=5';
+import * as THREE from 'three';
+
+// (the trunks: dark and wet, each kind's its own)
+const WOOD = { ash: { bark: 'smooth', a: '#2f2c27', b: '#6b655a' }, brown: { bark: 'plates', a: '#241d17', b: '#5a4a3b' }, black: { bark: 'smooth', a: '#1f1d1a', b: '#4b463d' }, mottled: { bark: 'smooth', a: '#3b3931', b: '#8a8473' } };
+const crownTree = (id, wood) => ({ ...RECIPE.roundCrown, id, label: 'Jungle tree', wood, crown: { c: [0, 10.4, 0], r: [8.0, 5.0, 8.0], outer: 0.45 },
+  axes: RECIPE.roundCrown.axes.map((a, i) => (i === 1 ? { ...a, t: [0.4, 0.5] } : i === 2 ? { ...a, t: [0.52, 0.98] } : a)) });
+// (the forest's tall ones: the same tree drawn out, a slim trunk bare for two thirds of its height, a small high crown.
+// n: its limbs; r: the crown's half width; lean: how far off upright)
+const tallTree = (id, wood, { n = 11, r = 4.6, lean = 0.06, len = 17.5, girth = 0.36 } = {}, more = {}) => ({ ...RECIPE.roundCrown, id, label: 'Tall jungle tree', height: 20, wood, crown: { c: [0, len - 0.6, 0], r: [r, 3.6, r], outer: 0.45 },
+  axes: RECIPE.roundCrown.axes.filter((a, i) => i !== 1).map((a) => (a.tag === 'trunk' ? { ...a, len, r0: girth, r1: 0.1, flare: 2.4, flareH: 1.6, lean: [lean * 0.4, lean], wander: 0.08 } : a.tag === 'limb' ? { ...a, n, t: [0.68, 0.97], len: [r * 0.72, r * 0.98], r0: 0.12 } : { ...a, n: 3 })), ...more });
+export const VARIED = {
+  fig: { ...RECIPE.banyan, id: 'fig', label: 'Spreading fig', wood: WOOD.ash,
+    axes: RECIPE.banyan.axes.filter((a) => a.tag !== 'pillar').map((a) => (a.tag === 'trunk' ? { ...a, len: 5.4, r0: 0.8, r1: 0.62, flare: 1.9, flareH: 2.0, wander: 0.12 } : a.tag === 'limb' && a.keep && a.n === 7 ? { ...a, n: 5, even: false, el: [0.4, 0.95], len: [8, 12.5], rOf: 0.42, strength: 0.05, wander: 0.55 } : a.tag === 'aroot' ? { ...a, n: 2, len: [1.6, 4.5] } : a)),
+    foliage: RECIPE.banyan.foliage.map((f) => (f.type === 'strands' ? { ...f, leaf: { a: '#2b261e', b: '#4d4537', c: '#231f19' } } : f)) },
+  crown: crownTree('crown', WOOD.ash),
+  tall: tallTree('tall', WOOD.mottled),
+  tallDark: tallTree('tallDark', WOOD.black, { n: 9, r: 5.4, lean: 0.13, len: 16.5, girth: 0.3 }),
+  tallIvy: tallTree('tallIvy', WOOD.brown, { n: 12, r: 5.0, lean: 0.08, len: 17, girth: 0.42 }, { wears: 'ivyClimbing' }),
+  figBush: { ...RECIPE.hazel, id: 'figBush', label: 'Fig bush', wood: { bark: 'smooth', a: '#3a352c', b: '#77705f' }, foliage: RECIPE.hazel.foliage.map((f) => ({ ...f, cells: ['fig', 'bush', 'fig'] })) },
+  longGrass: { ...RECIPE.grassWall, id: 'longGrass', label: 'Long grass', height: 1.0, foliage: [{ ...RECIPE.grassWall.foliage[0], n: 4, w: [1.0, 1.3], h: [0.85, 1.1], lean: [0.08, 0.24] }] },
+};
+
+// A PLANT WEARING ANOTHER: a recipe's `wears` names a library vine; it is grown on this very tree's trunk (support.js) and
+// joined into the tree's own mesh, so it is one draw, one far picture, and always on its tree.
+//
+// SEATED ON THE GROUND AS IT IS DRAWN: far off the ground is drawn coarser (land.js GROUND_STEPS), which takes metres off a
+// peak and up to fifty off a sharp one, so a far plant on a crest hung in the air over it. Each copy carries how much
+// lower the ground under it is at each coarser step (three numbers in its matrix's unused bottom row, `seats`), and its
+// shader lets it down over the same distances the ground's own corners slide (land.js morphBand), whole plant and far
+// picture alike, so it stays on the ground at every distance and never steps.
+const SEAT_AT = 'm = modelMatrix * instanceMatrix;', SEAT_GLSL = `
+uniform vec2 uSeat[3];
+void floraSeat(inout mat4 m) { vec3 d = vec3(m[0].w, m[1].w, m[2].w); m[0].w = 0.0; m[1].w = 0.0; m[2].w = 0.0; float far = distance(m[3].xz, cameraPosition.xz);
+  m[3].y += d.x * smoothstep(uSeat[0].x, uSeat[0].y, far) + d.y * smoothstep(uSeat[1].x, uSeat[1].y, far) + d.z * smoothstep(uSeat[2].x, uSeat[2].y, far); }
+`;
+export class IslandFlora extends Flora {
+  // the bands (metres from the eye) for a quality's ground steps: [[to, step], ...]
+  setSeats(steps) { const U = this._seats || (this._seats = { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }); U.value.forEach((v, i) => { const b = steps[i] ? morphBand(steps, steps[i][1], 205, 177) : null; v.set(...(b || [1e8, 1e9])); }); }
+  _seated(m) {
+    if (m.userData.seated) return m; if (!this._seats) this.setSeats([]);
+    if (m.vertexShader.split(SEAT_AT).length !== 2) throw new Error('kinds.js: the library places its copies another way now (' + SEAT_AT + ')');
+    m.vertexShader = m.vertexShader.replace(SEAT_AT, SEAT_AT + ' floraSeat(m);').replace(/void main\(\) \{/, SEAT_GLSL + 'void main() {');
+    m.uniforms.uSeat = this._seats; m.userData.seated = true; m.needsUpdate = true; return m;
+  }
+  materialOf(g) { return this._seated(super.materialOf(g)); }
+  _picture(...a) { const p = super._picture(...a); this._seated(p.material); return p; }
+  geometry(id, opts = {}) {
+    const g = super.geometry(id, opts), r = this.recipeOf(id); if (!r.wears) return g;
+    const seed = opts.seed ?? 1, v = super.geometry(r.wears, { quality: opts.quality, seed, vary: 0, support: treeSupport(woodOf(r, { seed }), { limbs: false }) }), n = g.attributes.position.count, m = v.attributes.position.count;
+    for (const k of Object.keys(g.attributes)) { const a = g.attributes[k], b = v.attributes[k], o = new a.array.constructor(a.array.length + b.array.length); o.set(a.array); o.set(b.array, a.array.length); g.setAttribute(k, new THREE.BufferAttribute(o, a.itemSize, a.normalized)); }
+    const ia = g.index.array, ib = v.index.array, idx = new (n + m > 65535 ? Uint32Array : Uint16Array)(ia.length + ib.length); idx.set(ia); for (let i = 0; i < ib.length; i++) idx[ia.length + i] = ib[i] + n;
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.userData.plant.triangles += v.userData.plant.triangles; g.userData.plant.vertices += m; v.dispose(); return g;
+  }
+}

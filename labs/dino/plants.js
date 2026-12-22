@@ -1,9 +1,8 @@
-// THE PLANTS, CHEAPLY (the game's maker was sad not to have the plants just finished): the Flora Library's own trees,
-// ferns and shrubs (labs/flora/lib/flora.js) on the land file's own trees, each kind where the Erosion Lab put it, so the
-// animals walk round the same trunks the simulation steers them round; and the library's grass tufts on the soil near the
-// eye. Every copy is drawn by the library's own steps by distance (a Stand): whole near, then its own picture (FLORA FAR:
+// THE PLANTS: the Flora Library's own trees, ferns and shrubs (labs/flora/lib/flora.js) at the land file's own trees, so the
+// animals walk round the same trunks the simulation steers them round; which jungle kind each is, what grows on the steep
+// places and between the trees is jungle.js's (DINO PLANTS 1), its recipes kinds.js's; and near the eye the open grass's tufts
+// and the forest floor's low plants. Every copy is drawn by the library's own steps by distance (a Stand): whole near, then its own picture (FLORA FAR:
 // a picture of that very tree, so its shape and colour match the tree you were just looking at).
-// Real placement by wetness comes later; this is the land file's placing, as the Erosion Lab baked it.
 //
 // NOTHING SWITCHES ON OR OFF IN VIEW (DINO VIEW 1, the game's maker, 2026-12-20: "The lod is pretty bad with it suddenly
 // appearing in chunks. I thought we were using imposters at further distances. And I thought I had a standing rule about
@@ -20,9 +19,10 @@
 //     own distance from the eye), laid out beyond where it is drawn, so no patch of tufts comes on at once; the tufts are
 //     let go only when every one is sunk.
 import * as THREE from 'three';
-import { Flora } from '../flora/lib/flora.js?v=55';
-import { islandRecipes } from './leaves.js?v=1';
-import { grassSpots } from './land.js?v=4';
+import { IslandFlora, VARIED } from './kinds.js?v=1';
+import { islandRecipes, ISLAND_LEAVES } from './leaves.js?v=2';
+import { KINDS, plantJungle, floorSpots, drawnHeight } from './jungle.js?v=1';
+import { grassSpots, GROUND_STEPS } from './land.js?v=5';
 import { broadSlopes } from './hills.js?v=1';
 import { PX, GRASS_RISE, GRASS_LAY, treeReach, relayTrees, relayGrass, grassNear } from './reach.js?v=1';
 
@@ -33,7 +33,9 @@ const Q = {
   normal: { whole: 'potato', far: 'normal', grass: 26, every: 1.5 },
   gaming: { whole: 'normal', far: 'gaming', grass: 45, every: 1.1 },
 };
-const TUFTS = ['tuftShort', 'tuftTall', 'tuftDry'];
+// (DINO PLANTS 1: the open grass's tufts, green now, no straw-pale one; and the forest floor's low plants, `size` their share
+// of the library's: a small lady fern, a broad-leaved seedling)
+const TUFTS = ['tuftShort', 'tuftTall', 'broadBlade'], FLOOR = [['weedBroad', 1.5], ['groundFern', 0.55]], CARPET = [...TUFTS.map((id) => [id, 1]), ...FLOOR];
 // (FLORA BARK: the bark's depth by tier: Potato its furrows shaded only, Normal lit by its relief, Gaming its furrows shading themselves close up)
 const BARK_DEPTH = { potato: 1, normal: 2, gaming: 3 };
 // (FLORA BARK 3: the island is a damp wood, the game's maker's choice: moss partway up the shady side (the library's damp 2,
@@ -44,17 +46,30 @@ const CELL = 64;          // (the trees by squares of the land, to find those ro
 const LOOK_Q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('leaves') : null;
 
 export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
-  const kinds = L.header.treeKinds.slice(), flora = new Flora({ plants: [...kinds, ...TUFTS], recipes: LOOK_Q === 'library' ? null : islandRecipes(kinds), renderer, scale: tier === 'gaming' ? 1 : 0.5, barkDepth: BARK_DEPTH[tier] || 2, damp: DAMP, landLight: true });
+  const kinds = KINDS, ids = [...new Set([...kinds, 'ivyClimbing', ...CARPET.map((c) => c[0])])], flora = new IslandFlora({ plants: ids, recipes: LOOK_Q === 'library' ? VARIED : { ...VARIED, ...islandRecipes(ids, ISLAND_LEAVES, VARIED) }, renderer, scale: tier === 'gaming' ? 1 : 0.5, barkDepth: BARK_DEPTH[tier] || 2, damp: DAMP, landLight: true });
   // (DINO VIEW 3: each copy, whole or its picture, takes the sun as the hillside it stands on does)
   { const B = broadSlopes(L), map = new THREE.DataTexture(B.data, B.size, B.size, THREE.RGBAFormat, THREE.UnsignedByteType); map.magFilter = map.minFilter = THREE.LinearFilter; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.generateMipmaps = false; map.needsUpdate = true; flora.setLand({ map, world: L.world }); }
   let q = Q[tier] || Q.normal;
-  // every copy on the island by kind: x, y, z, height; and the squares each lies in
-  const all = {}, heights = {}, T = L.trees || [], half = L.world / 2, G = Math.ceil(L.world / CELL);
-  for (const k of kinds) { heights[k] = flora.recipeOf(k).height; all[k] = { xyz: [], cells: new Map(), tallest: 0 }; }
-  for (let t = 0; t < T.length; t += 6) { const a = all[kinds[T[t + 5]]], i = a.xyz.length / 4; a.xyz.push(T[t], T[t + 2], T[t + 1], T[t + 3]); a.tallest = Math.max(a.tallest, T[t + 3]); const c = Math.floor((T[t + 1] + half) / CELL) * G + Math.floor((T[t] + half) / CELL); if (!a.cells.has(c)) a.cells.set(c, []); a.cells.get(c).push(i); }
-  for (const k of kinds) { all[k].xyz = Float32Array.from(all[k].xyz); all[k].dense = Math.max(1, ...[...all[k].cells.values()].map((l) => l.length)); }
+  // every copy on the island by kind: x, y, z, height; and the squares each lies in (jungle.js says which plant stands
+  // where, on the ground as this quality draws it: planted again when the quality changes)
+  const all = {}, heights = {}, half = L.world / 2, G = Math.ceil(L.world / CELL);
+  for (const k of kinds) heights[k] = flora.recipeOf(k).height;
+  let P = null, yAt = null;
+  function plant(t) {
+    const steps = GROUND_STEPS[t] || GROUND_STEPS.normal, step = steps[0][1], Y = steps.map((s) => drawnHeight(L, s[1])); flora.setSeats(steps); P = plantJungle(L, { step, more: t === 'potato' ? 0 : 1 }); yAt = Y[0];
+    for (const k of kinds) {
+      const xyz = P[k], a = all[k] = { xyz, cells: new Map(), tallest: 0 };
+      for (let i = 0; i < xyz.length / 4; i++) { a.tallest = Math.max(a.tallest, xyz[i * 4 + 3]); const c = Math.floor((xyz[i * 4 + 2] + half) / CELL) * G + Math.floor((xyz[i * 4] + half) / CELL); if (!a.cells.has(c)) a.cells.set(c, []); a.cells.get(c).push(i); }
+      // (how much lower the drawn ground under each is at each coarser step: kinds.js `seats`)
+      const S = a.seat = new Float32Array(xyz.length / 4 * 3);
+      for (let i = 0; i < xyz.length / 4; i++) for (let s = 0, was = Y[0](xyz[i * 4], xyz[i * 4 + 2]); s < Y.length - 1; s++) { const y = Y[s + 1](xyz[i * 4], xyz[i * 4 + 2]); S[i * 3 + s] = y - was; was = y; }
+      a.dense = Math.max(1, ...[...a.cells.values()].map((l) => l.length));
+    }
+  }
+  plant(tier);
   // each copy's turn, size and shade, by where it stands (the same numbers wherever it is drawn)
   const turnOf = (x, z) => (x * 7.13 + z * 3.1) % 6.283, tintOf = (x, z) => (x * 0.37 + z * 0.11) % 1;
+  const seat = (M, i, S, t) => { M[i * 16 + 3] = S[t * 3]; M[i * 16 + 7] = S[t * 3 + 1]; M[i * 16 + 11] = S[t * 3 + 2]; };
   // a kind: its stand near the eye (whole, handing over, its picture), and the field of its pictures over the island
   const K = new Map();
   function build(k, cap) {
@@ -62,7 +77,7 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
     // (the new stand made before the old is let go: the picture is shared, so it is not drawn again)
     const s = flora.stand(k, cap, { quality: q.whole, far: q.far, gone: 1e9, shadow: false, seed: 3 + kinds.indexOf(k), rise: { px: PX } }); s.stride = 2.5;
     const far = s.pictureField(Math.max(1, n));
-    for (let i = 0; i < n; i++) { const x = a.xyz[i * 4], y = a.xyz[i * 4 + 1], z = a.xyz[i * 4 + 2]; far.place(i, x, y, z, turnOf(x, z), a.xyz[i * 4 + 3] / heights[k], tintOf(x, z)); }
+    for (let i = 0; i < n; i++) { const x = a.xyz[i * 4], y = a.xyz[i * 4 + 1], z = a.xyz[i * 4 + 2]; far.place(i, x, y, z, turnOf(x, z), a.xyz[i * 4 + 3] / heights[k], tintOf(x, z)); seat(far.instanceMatrix.array, i, a.seat, i); }
     far.count = n; far.placed(); far.visible = on;
     if (old) { scene.remove(old.s.group, old.far); old.s.dispose(); old.far.disposeField(); }
     s.group.visible = on; scene.add(s.group, far);
@@ -82,28 +97,31 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
     const big = Math.min(P.length / 4, a.dense * Math.ceil(Math.PI * (reach / CELL + 0.75) ** 2));
     if (near.length > r.cap || (!r.at && r.cap < big)) r = build(k, Math.max(64, Math.ceil(near.length * 1.5), big));
     const s = r.s; s.count = near.length;
-    near.forEach((t, i) => { const px = P[t * 4], pz = P[t * 4 + 2]; s.place(i, px, P[t * 4 + 1], pz, turnOf(px, pz), P[t * 4 + 3] / heights[k], tintOf(px, pz)); });
+    near.forEach((t, i) => { const px = P[t * 4], pz = P[t * 4 + 2]; s.place(i, px, P[t * 4 + 1], pz, turnOf(px, pz), P[t * 4 + 3] / heights[k], tintOf(px, pz)); seat(s.M, i, a.seat, t); });
     s.placed();
     for (const t of r.held) r.far.hold(t, false);
     for (const t of near) r.far.hold(t, true);
     r.far.held(); r.held = near; r.at = [x, z]; r.reach = reach;
   }
-  // the grass: three tuft kinds, one field each, each tuft risen by its own distance from the eye
+  // the grass and the forest floor's low plants: one field a kind, each tuft risen by its own distance from the eye
   let fields = [], fieldCap = 0;
   function makeFields(cap) {
     for (const f of fields) { scene.remove(f); flora.dispose(f); }
     fieldCap = cap;
-    fields = TUFTS.map((id) => { const f = flora.field(id, cap, { quality: tier === 'gaming' ? 'normal' : 'potato', shadow: false }); f.count = 0; f.visible = true; scene.add(f); return f; });
+    fields = CARPET.map(([id]) => { const f = flora.field(id, cap, { quality: tier === 'gaming' ? 'normal' : 'potato', shadow: false }); f.count = 0; f.visible = true; scene.add(f); return f; });
     riseGrass();
   }
   function riseGrass() { for (const f of fields) flora.rise(f, q.grass > 0 ? { from: q.grass * GRASS_RISE[0], to: q.grass * GRASS_RISE[1], by: 'm' } : null); }
+  // (under the trees the floor is litter and low plants: one grass tuft in five of what the open has)
+  function thinInWoods(sp) { let n = 0; for (let i = 0; i < sp.length; i += 6) { if (P.near[L.cellAt(sp[i], sp[i + 2])] > 1 && (sp[i + 3] * 7.77) % 1 > 0.2) continue; for (let a = 0; a < 6; a++) sp[n + a] = sp[i + a]; n += 6; } sp.length = n; return sp; }
   let gAt = null;
   function layGrass(x, z) {
-    const sp = grassSpots(L, x, z, q.grass * GRASS_LAY, q.every, 3), n = [0, 0, 0];
-    for (let i = 0; i < sp.length; i += 6) n[sp[i + 5]]++;
+    const R = q.grass * GRASS_LAY, sp = thinInWoods(grassSpots(L, x, z, R, q.every, TUFTS.length)), fl = floorSpots(L, P, yAt, x, z, R, q.every * 0.72, FLOOR.length), n = CARPET.map(() => 0);
+    for (let i = 0; i < fl.length; i += 6) { fl[i + 4] *= FLOOR[fl[i + 5]][1]; fl[i + 5] += TUFTS.length; }
+    for (const s of [sp, fl]) for (let i = 0; i < s.length; i += 6) n[s[i + 5]]++;
     if (Math.max(...n) > fieldCap) makeFields(Math.ceil(Math.max(...n) * 1.3));
     n.fill(0);
-    for (let i = 0; i < sp.length; i += 6) { const k = sp[i + 5]; fields[k].place(n[k]++, sp[i], sp[i + 1], sp[i + 2], sp[i + 3], sp[i + 4], (sp[i] * 0.71 + sp[i + 2] * 0.3) % 1); }
+    for (const s of [sp, fl]) for (let i = 0; i < s.length; i += 6) { const k = s[i + 5]; fields[k].place(n[k]++, s[i], s[i + 1], s[i + 2], s[i + 3], s[i + 4], (s[i] * 0.71 + s[i + 2] * 0.3) % 1); }
     fields.forEach((f, k) => { f.count = n[k]; f.placed(); });
     gAt = [x, z];
   }
@@ -134,9 +152,9 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
     return stats;
   }
   return {
-    flora, update, stats, kinds: K,
+    flora, update, stats, kinds: K, get planted() { return P; },
     setOn(v) { on = v; for (const r of K.values()) { r.s.group.visible = v; r.far.visible = v; } },
     setGrass(v) { grassOn = v; if (!v) dropGrass(); },
-    setTier(t) { q = Q[t] || Q.normal; dropGrass(); riseGrass(); flora.setBarkDepth(BARK_DEPTH[t] || 2); },
+    setTier(t) { q = Q[t] || Q.normal; plant(t); for (const r of K.values()) { r.held = []; r.at = null; } dropGrass(); riseGrass(); flora.setBarkDepth(BARK_DEPTH[t] || 2); },
   };
 }

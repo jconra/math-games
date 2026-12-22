@@ -1,0 +1,165 @@
+// THE JUNGLE (DINO PLANTS 1): which plant is DRAWN at each of the land file's trees, and what grows between them. Plain
+// JavaScript, no three.js (tested headless); plants.js draws what this hands back.
+//
+// The game's maker, 2026-12-21: "It seems like it could use some more palms, ferns, long grasses, and other jungle plants";
+// of the trees on the cliffs he picked "Ferns and shrubs on the ledges instead of trees"; of the ground between the trees, "A
+// forest floor of dark green litter and low plants, and ferns or shrubs where the canopy opens"; and of a closed canopy: "I
+// think we needs areas with grasses and bushes so that we can see the dinosaurs."
+//
+// THE LAND FILE IS NOT CHANGED: the animals walk, hide and feed by its trees (labs/ecosystem-rt), and this never writes to
+// it. So:
+//   - on ground an animal can walk (WALK degrees or less) every trunk the land has is still a trunk, at the same spot;
+//   - nothing taller than LOW metres is ever added where the land has no wood.
+// THE RULE, by place (each a share that slides from one to the next, never a line):
+//   near the sea and low down    coconut palms among the broadleaf trees
+//   wet valleys (near a river or a lake, or in a hollow): tree ferns, bananas, and bamboo where no animal walks
+//   everywhere else in the woods broadleaf jungle trees: tall slim-trunked trees (three sorts, one with ivy up it) over round crowns,
+//                                a spreading fig here and there
+//   over TREE_TO degrees, or a rim with the ground gone beside it: no tree; fig bushes, cycads and ferns, fewer and smaller
+//                                the steeper it is, none on a wall
+//   between the trees of a wood  ferns, elephant ears, low fig bushes
+//   open grass                   clumps of long grass and a few low bushes, in patches, none over LOW metres
+// Every plant stands on the ground as it is drawn (the land file's own tree heights are a cell's, up to 5 m off the ground on
+// a steep slope: that is what hung in the air), its foot let into the slope.
+
+
+export const WALK = 42;            // (degrees: the steepest a small animal walks, labs/ecosystem-rt/world.js canWalk)
+export const TREE_FROM = 47, TREE_TO = 54;         // (degrees: trees thin out from the first and none stands on ground steeper than the second; the land file calls 50 a cliff)
+export const LOW = 1.1;            // (metres: the tallest thing added in the open)
+export const KINDS = ['fig', 'crown', 'tall', 'tallDark', 'tallIvy', 'palm', 'treeFern', 'banana', 'bamboo', 'figBush', 'cycad', 'horsetail', 'groundFern', 'elephantEar', 'longGrass'];
+export const TREES = ['fig', 'crown', 'tall', 'tallDark', 'tallIvy', 'palm', 'treeFern', 'banana', 'bamboo', 'horsetail'];          // (those with a trunk or stems an animal walks round)
+// how far the foot of a plant 1 m tall reaches from its middle (so on a slope it is let in by that much)
+const FOOT = { fig: 0.085, crown: 0.07, tall: 0.05, tallDark: 0.05, tallIvy: 0.05, palm: 0.04, treeFern: 0.05, banana: 0.1, bamboo: 0.12, figBush: 0.09, cycad: 0.1, horsetail: 0.12, groundFern: 0.05, elephantEar: 0.1, longGrass: 0.3 };
+
+const frac = (v) => v - Math.floor(v), rnd = (x, z, k) => frac(Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453);
+const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+function vnoise(x, y) { const i = Math.floor(x), j = Math.floor(y), u = ease(0, 1, x - i), v = ease(0, 1, y - j), h = (a, b) => rnd(a, b, 3); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; }
+
+// THE GROUND AS IT IS DRAWN near the eye: land.js's triangles at this step (each square split as chunkArrays splits it)
+export function drawnHeight(L, step = 1) {
+  const n = L.n, H = L.height, half = L.world / 2, c = L.cell;
+  return (x, z) => {
+    const fx = Math.max(0, Math.min(n - 1.001, (x + half) / c - 0.5)), fz = Math.max(0, Math.min(n - 1.001, (z + half) / c - 0.5));
+    const i = Math.floor(fx / step) * step, j = Math.floor(fz / step) * step, p = Math.min(n - 1, i + step), q = Math.min(n - 1, j + step), u = p > i ? (fx - i) / (p - i) : 0, v = q > j ? (fz - j) / (q - j) : 0;
+    const a = H[j * n + i], b = H[j * n + p], d = H[q * n + i], e = H[q * n + p];
+    if (Math.abs(a - e) < Math.abs(b - d)) return v >= u ? a * (1 - v) + d * (v - u) + e * u : a * (1 - u) + b * (u - v) + e * v;
+    return u + v <= 1 ? a * (1 - u - v) + b * u + d * v : e * (u + v - 1) + b * (1 - v) + d * (1 - u);
+  };
+}
+// how far every cell is from the nearest cell `is` says yes to, in metres (two sweeps, eight ways)
+export function farFrom(L, is) {
+  const n = L.n, d = new Float32Array(n * n).fill(1e6), D = Math.SQRT2;
+  for (let k = 0; k < n * n; k++) if (is(k)) d[k] = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; let v = d[k]; if (i > 0) v = Math.min(v, d[k - 1] + 1); if (j > 0) { v = Math.min(v, d[k - n] + 1); if (i > 0) v = Math.min(v, d[k - n - 1] + D); if (i < n - 1) v = Math.min(v, d[k - n + 1] + D); } d[k] = v; }
+  for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; let v = d[k]; if (i < n - 1) v = Math.min(v, d[k + 1] + 1); if (j < n - 1) { v = Math.min(v, d[k + n] + 1); if (i < n - 1) v = Math.min(v, d[k + n + 1] + D); if (i > 0) v = Math.min(v, d[k + n - 1] + D); } d[k] = v; }
+  for (let k = 0; k < n * n; k++) d[k] *= L.cell;
+  return d;
+}
+// what the place is like: slope in degrees over about 6 m, the drop within 5 m, how near the shore and how wet (0..1)
+// (its shape read off the finest ground at every quality, so the same plants stand on the same spots; only the foot follows
+// the ground as this quality draws it)
+export function placeOf(L, step = 1) {
+  const y = drawnHeight(L, 1), foot = step === 1 ? y : drawnHeight(L, step), sea = farFrom(L, (k) => L.kind[k] === 0), fresh = farFrom(L, (k) => L.kind[k] === 5 || L.kind[k] === 6);
+  return (x, z) => {
+    const h = y(x, z), k = L.cellAt(x, z), sl = Math.atan(Math.hypot(y(x + 3, z) - y(x - 3, z), y(x, z + 3) - y(x, z - 3)) / 6) * 180 / Math.PI;
+    let low = h, round = 0; for (let a = 0; a < 8; a++) { const c = Math.cos(a * Math.PI / 4), s = Math.sin(a * Math.PI / 4); low = Math.min(low, y(x + c * 5, z + s * 5)); round += y(x + c * 45, z + s * 45) / 8; }
+    const shore = k < 0 ? 0 : (1 - ease(110, 320, sea[k])) * (1 - ease(18, 50, h)), hollow = ease(3, 14, round - h);
+    return { y: step === 1 ? h : foot(x, z), k, slope: sl, drop: h - low, shore, wet: k < 0 ? 0 : Math.max(1 - ease(50, 170, fresh[k]), hollow * 0.75) };
+  };
+}
+// how much of a tree's ground this is: 1 up to TREE_FROM, 0 from TREE_TO, and 0 on a rim whose ground is gone beside it
+export const treeGround = (p) => (1 - ease(TREE_FROM, TREE_TO, p.slope)) * (1 - ease(6.6, 8.2, p.drop));
+// how many of the plants of a steep place find a hold: all to 64 degrees, under half at 76, none on a wall
+export const holdOn = (slope) => 1 - 0.6 * ease(64, 76, slope) - 0.4 * ease(76, 83, slope);
+// THE LEDGES: a steep face holds plants along its beds, in rows and clumps with bare rock between, never evenly dotted over it:
+// how good a hold this spot is, 0..1 (long along the face, a few metres high), counting for nothing under 56 degrees
+export const ledge = (x, y, z, slope) => { const on = ease(56, 68, slope); return 1 - on + on * ease(0.4, 0.62, 0.65 * vnoise((x + z) / 26 + 300, y / 7) + 0.35 * vnoise(x / 13, z / 13 + 70)) * 1.5; };
+
+// THE PLANTING: -> { kind: Float32Array [x, y, z, height, ...] } for each of KINDS; `stats` counts what became of the land's own
+//   step: the ground's finest step at this quality (its heights as drawn); more: how much grows between the land's own
+//   plants (1: Normal and Gaming; Potato less, so it draws no more plants than the land has trees)
+export function plantJungle(L, { step = 1, more = 1 } = {}) {
+  const T = L.trees || [], names = L.header.treeKinds, at = placeOf(L, step), out = {}, half = L.world / 2, n = L.n;
+  for (const k of KINDS) out[k] = [];
+  const stats = { land: T.length / 6, trunks: 0, trunksKept: 0, steepTrees: 0, steepShrubs: 0, bareSteep: 0, under: 0, open: 0 };
+  const put = (kind, x, z, h, p) => { const s = Math.min(FOOT[kind] * h * Math.tan(Math.min(70, p.slope) * Math.PI / 180), 0.16 * h); out[kind].push(x, p.y - s, z, h); };
+  // (the wood round a cell, by the land's own trees over 2.5 m, for what grows between them; and each trunk by its cell)
+  const near = new Uint8Array(n * n);
+  // a shrub, a cycad or a fern on a steep place: smaller the steeper
+  const cling = (x, z, p, size, r) => {
+    const s = ease(50, 76, p.slope), fern = 0.12 + 0.23 * s;
+    if (r < fern) put('groundFern', x, z, (1.7 - 0.3 * s) * size, p); else if (r > 0.94) put('cycad', x, z, 2.4 * size, p); else put('figBush', x, z, (5.6 - 2.4 * s) * size * (more < 1 ? 1.15 : 1), p);
+    stats.steepShrubs++;
+  };
+  for (let t = 0; t < T.length; t += 6) {
+    const x = T[t], z = T[t + 1], h = T[t + 3], was = names[T[t + 5]], p = at(x, z); if (p.k < 0) continue;
+    const r1 = rnd(x, z, 1), r2 = rnd(x, z, 2), r3 = rnd(x, z, 4), size = 0.8 + 0.4 * r3, grove = vnoise(x / 55, z / 55), grove2 = vnoise(x / 38 + 90, z / 38), trunk = T[t + 4] >= 0.02, walk = p.slope <= WALK && L.slope[p.k] <= WALK;
+    if (h > 2.5 && trunk) { const i = p.k % n, j = (p.k / n) | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < n && v < n) near[v * n + u] = Math.min(255, near[v * n + u] + (a || b ? 1 : 3)); } }
+    if (trunk && walk) stats.trunks++;
+    const tree = was === 'oak' || was === 'beech', stay = walk ? 1 : treeGround(p);
+    // THE STEEP: no tree. One or two small plants in place of a big one, where they find a hold
+    if (r1 >= stay) {
+      if (tree) stats.steepTrees++;
+      const hold = holdOn(p.slope) * ledge(x, p.y, z, p.slope); if (r2 > hold) { stats.bareSteep++; continue; }
+      cling(x, z, p, size, r3);
+      // (a tree's crown covered several metres of slope: two or three small plants cover it, none down on
+      // ground the animals walk)
+      const extra = !more ? 0 : tree ? 2 : was === 'hazel' && h > 2 ? 1 : 0;
+      for (let e = 0; e < extra; e++) { const u = rnd(x, z, 5 + e); if (u > hold * 0.8) continue; const a = (r3 + e * 0.5) * 6.283, d = 2.8 + 2.2 * r1, x2 = x + Math.cos(a) * d, z2 = z + Math.sin(a) * d, q = at(x2, z2); if (q.k >= 0 && q.y > L.sea + 0.5 && q.slope > WALK && (q.slope < 62 || rnd(x2, z2, 6) < holdOn(q.slope) * 1.6)) cling(x2, z2, q, 0.8 + 0.4 * u, frac(u * 7.3 + e * 0.37)); }
+      continue;
+    }
+    if (trunk && walk) stats.trunksKept++;
+    if (was === 'palm' || was === 'treeFern' || was === 'cycad' || was === 'horsetail') { put(was, x, z, h, p); continue; }
+    if (tree) {
+      // (lower toward the cliff's edge, so a wood runs down into scrub and does not end at its full height)
+      const H = Math.min(h, 26 - 18 * ease(38, TREE_TO, p.slope)) * 0.95, wetK = p.wet * (0.35 + 0.9 * grove2);
+      // (a palm stands clear of the trees round it, so palms show from the air: on the low ground by the shore most of all, in
+      // wet valleys some, and one here and there through every wood)
+      if (r2 < p.shore * 0.72) put('palm', x, z, Math.max(9, Math.min(17, H * 1.15)), p);
+      else if (H < 10 && r3 < 0.03 + 0.82 * wetK) put(r1 * 7 % 1 < 0.7 ? 'treeFern' : 'banana', x, z, Math.max(3.4, Math.min(7.4, H * 0.8)), p);
+      else if (!walk && r3 < 0.04 + 0.42 * wetK) put('bamboo', x, z, Math.max(7, Math.min(13, H)), p);
+      else if (r2 > 0.955 - 0.14 * p.wet) put('palm', x, z, Math.max(10, Math.min(18, H * 1.25)), p);
+      else {
+        // (kinds in loose groves, no two the same side by side: each tree's own number decides within what its grove leans to)
+        const u = frac(r3 * 9.7 + r2 * 3.1), v = u + 0.5 * (grove - 0.5);
+        if (u < 0.09) put('fig', x, z, H * 0.92, p); else if (v < 0.34) put('crown', x, z, H * 0.95, p);
+        else put(u < 0.55 ? 'tall' : u < 0.78 ? 'tallDark' : 'tallIvy', x, z, Math.min(21, H * (1.12 + 0.3 * r1)), p);
+      }
+      continue;
+    }
+    if (was === 'hazel') { if (h > 1.5 && r2 < 0.15 + 0.5 * p.wet) put(r3 < 0.45 ? 'treeFern' : r3 < 0.75 ? 'banana' : 'elephantEar', x, z, r3 < 0.75 ? Math.max(2.6, h * 1.1) : 1.3 * size, p); else put('figBush', x, z, h * 0.95, p); continue; }
+    put(r2 < 0.25 + 0.3 * p.wet && h > 0.8 ? 'elephantEar' : 'groundFern', x, z, Math.max(0.7, h), p);          // (lady fern, bracken)
+  }
+  // BETWEEN THE TREES OF A WOOD: a try every UNDER metres where the land has trees round the spot; and THE OPEN GRASS
+  const UNDER = more >= 1 ? 4.2 : 9, OPEN = more >= 1 ? 7 : 11, m1 = Math.ceil(L.world / UNDER), m2 = Math.ceil(L.world / OPEN);
+  for (let j = 0; j < m1; j++) for (let i = 0; i < m1; i++) {
+    const x = (i + rnd(i, j, 11)) * UNDER - half, z = (j + rnd(i, j, 12)) * UNDER - half, k = L.cellAt(x, z); if (k < 0 || near[k] < 1 || near[k] >= 6 || L.kind[k] < 2 || L.kind[k] > 4 || L.slope[k] > TREE_TO) continue;
+    const p = at(x, z), r = rnd(i, j, 13), s = 0.8 + 0.5 * rnd(i, j, 14); if (p.slope > TREE_TO) continue;
+    // (the wood's edge, where few trees stand round the spot, is bushier: it runs down to the grass through shrubs)
+    const edge = near[k] <= 2 ? 0.22 : 0, bush = 0.44 - edge;
+    if (r < bush) put('groundFern', x, z, 1.1 * s, p); else if (r < bush + 0.26 * p.wet) put('elephantEar', x, z, 1.3 * s, p); else if (r < 0.86) put('figBush', x, z, (1.2 + 1.5 * rnd(i, j, 15) ** 2) * s, p); else if (r < 0.91 && !(p.slope <= WALK)) put('treeFern', x, z, 2.8 * s, p); else continue;
+    stats.under++;
+  }
+  for (let j = 0; j < m2; j++) for (let i = 0; i < m2; i++) {
+    const x = (i + rnd(i, j, 21)) * OPEN - half, z = (j + rnd(i, j, 22)) * OPEN - half, k = L.cellAt(x, z); if (k < 0 || near[k] > 0 || L.kind[k] !== 2 || L.slope[k] > 34) continue;
+    const patch = vnoise(x / 26 + 7, z / 26), r = rnd(i, j, 23); if (r > ease(0.42, 0.78, patch) * 0.85) continue;
+    const p = at(x, z), q = rnd(i, j, 24), s = 0.75 + 0.25 * rnd(i, j, 25);
+    put(q < 0.68 ? 'longGrass' : q < 0.86 ? 'groundFern' : 'figBush', x, z, LOW * s, p); stats.open++;
+  }
+  for (const k of KINDS) out[k] = Float32Array.from(out[k]);
+  out.stats = stats; out.near = near; return out;
+}
+// THE FOREST FLOOR'S LOW PLANTS near the eye (as land.js grassSpots does the open grass: steady for a place, laid out round
+// the eye, each risen by its own distance): small ferns and broad-leaved seedlings wherever the land has trees round the
+// spot, on soil or rock, up to where nothing low holds. P: plantJungle's (its `near`): [x, y, z, turn, size, kind 0..kinds-1] ...
+export function floorSpots(L, P, y, x, z, r, every = 1.6, kinds = 2) {
+  const out = [], i0 = Math.floor((x - r) / every), i1 = Math.ceil((x + r) / every), j0 = Math.floor((z - r) / every), j1 = Math.ceil((z + r) / every);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const px = (i + rnd(i, j, 31)) * every, pz = (j + rnd(i, j, 32)) * every; if ((px - x) ** 2 + (pz - z) ** 2 > r * r) continue;
+    const k = L.cellAt(px, pz); if (k < 0 || P.near[k] < 1 || L.kind[k] < 2 || L.kind[k] > 4 || L.slope[k] > 58) continue;
+    const patch = vnoise(px / 7, pz / 7 + 40); if (rnd(i, j, 33) > 0.5 + 0.6 * patch) continue;
+    const kind = Math.min(kinds - 1, Math.floor(rnd(i, j, 34) * 0.6 * kinds + 0.8 * kinds * (vnoise(px / 5 + 9, pz / 5) - 0.3)));
+    out.push(px, y(px, pz), pz, rnd(i, j, 35) * 6.283, 0.7 + 0.6 * rnd(i, j, 36), Math.max(0, kind));
+  }
+  return out;
+}

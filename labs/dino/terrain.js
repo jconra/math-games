@@ -3,8 +3,8 @@
 // with the Erosion Lab's colours lit by the sun. The sea is one wide plane at the land file's sea level; rivers and
 // lakes one surface at their own water level.
 import * as THREE from 'three';
-import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, GROUND_STEPS } from './land.js?v=4';
-import { makeGroundLook } from './groundTex.js?v=4';
+import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, GROUND_STEPS } from './land.js?v=5';
+import { makeGroundLook } from './groundTex.js?v=5';
 
 // (round twelve: the sea floor's colour fades to the deep water's, by half every FLOOR_FADE metres of water over it (linear
 // colour); over water shallower than CLEAR_TO metres the sea sheet is no more solid than SEA_MOST, so near the shore what
