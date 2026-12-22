@@ -36,16 +36,18 @@ test('the shade is lifted, the lit tones are not; the dial goes from soft to as 
   for (const d in worst) assert.ok(worst[d] < 1e-3, 'dial ' + d + ': tones out of order by ' + worst[d]);
 });
 test('it is written into three.js\'s own fog and tone lines once, and every material with a fog reads the same numbers', () => {
-  const curve = 'uniform float toneMappingExposure;\nvec3 x(){\n\tcolor = ACESInputMat * color;\n\tcolor = RRTAndODTFit( color );\n\tcolor = ACESOutputMat * color;\n\treturn saturate( color );\n}';
+  const curve = 'uniform float toneMappingExposure;\nvec3 RRTAndODTFit( vec3 v ) {\n\treturn v;\n}\nvec3 ACESFilmicToneMapping( vec3 color ) {\n\tcolor *= toneMappingExposure / 0.6;\n\tcolor = ACESInputMat * color;\n\tcolor = RRTAndODTFit( color );\n\tcolor = ACESOutputMat * color;\n\treturn saturate( color );\n}';
   const T = { ShaderChunk: { tonemapping_pars_fragment: curve, tonemapping_fragment: 'X' }, UniformsLib: { fog: {} }, ShaderLib: { lambert: { uniforms: { fogColor: {} } }, depth: { uniforms: {} } } };
   installAir(T);
-  assert.equal(T.UniformsLib.fog.airK.value, AIR.k); assert.equal(T.ShaderLib.lambert.uniforms.airK.value, AIR.k); assert.ok(!T.ShaderLib.depth.uniforms.airK);
+  assert.ok(!Array.isArray(AIR.all), 'a plain list would be copied with a material\'s uniforms, and go stale');
+  assert.equal(T.UniformsLib.fog.airAll.value, AIR.all); assert.equal(T.ShaderLib.lambert.uniforms.airAll.value, AIR.all); assert.ok(!T.ShaderLib.depth.uniforms.airAll);
   assert.ok(T.ShaderChunk.tonemapping_pars_fragment.includes('saturate( color + airUp )') && T.ShaderChunk.fog_fragment.includes('airShares(vAirWay)'));
   assert.ok(/airDry = smoothstep\(airK\.w/.test(T.ShaderChunk.tonemapping_fragment) && T.ShaderChunk.tonemapping_pars_fragment.includes('airDry * airShade.x'), 'nothing under the sea is lifted');
   const once = T.ShaderChunk.fog_fragment; installAir(T); assert.equal(T.ShaderChunk.fog_fragment, once);
-  for (const v of [HAZE.bend, ...HAZE.rgb, ...HAZE.full]) assert.ok(T.ShaderChunk.fog_pars_fragment.includes(String(v)), 'the shader has ' + v);
+  assert.deepEqual(HAZE.rgb, [0.5, 1, 1.75], 'the shader takes them as the 2nd, 4th and 7th power of one number');
+  for (const v of [HAZE.bend, ...HAZE.full]) assert.ok(T.ShaderChunk.fog_pars_fragment.includes(String(v)), 'the shader has ' + v);
   const c = { r: 0.4, g: 0.5, b: 0.6 }; setAir({ DL: { horizon: c, toward: c, sun: c, glow: 0.5 }, SUN: { x: 0, y: 1, z: 0 }, sea: 3, under: true });
-  assert.equal(AIR.k.z, 0, 'under the sea the old fog runs'); assert.equal(AIR.k.w, 3); assert.equal(AIR.glow.x, 0.2);
+  assert.equal(AIR.all[2], 0, 'under the sea the old fog runs'); assert.equal(AIR.all[3], 3); assert.deepEqual([...AIR.all.slice(4)].map((v) => +v.toFixed(4)), [0.4, 0.5, 0.6, 0.4, 0.5, 0.6, 0.2, 0.25, 0.3, 0, 1, 0]);
 });
 test('the rock is a paler grey limestone: light, hardly any colour, its beds still told apart', () => {
   const C = looks();
@@ -64,6 +66,7 @@ test('whole hillsides: level ground takes the sun as it did, a slope facing it m
   const L = await loadLand('dino-island-seed7', lands), B = broadSlopes(L), sun = (e, a) => [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)];
   for (const e of [0.1, 0.4, 0.9, 1.4]) assert.ok(Math.abs(landShare(0, 0, sun(e, 1)) - 1) < 1e-12, 'level ground: as before at any hour');
   const n = [Math.sin(0.6), 0]; assert.ok(landShare(...n, sun(0.6, 0)) > 1.2); assert.ok(landShare(...n, sun(0.6, Math.PI)) < 0.35);
+  assert.ok(landShare(0, n[0], sun(0.6, Math.PI / 2)) > 1.2 && landShare(0, n[0], sun(0.6, -Math.PI / 2)) < 0.35, 'north and south as east and west');
   // (the island's own hills, morning and afternoon: a good share lit, a good share shaded, and the sides change over)
   const T = L.trees, am = sun(0.7, 0.4), pm = sun(0.7, 0.4 + Math.PI); let a = 0, b = 0, swap = 0, m = 0;
   for (let t = 0; t < T.length; t += 6 * 37) { const s = slopeAt(B, L, T[t], T[t + 1]), p = landShare(...s, am), q = landShare(...s, pm); m++; if (p > 1.1) a++; if (p < 0.7) b++; if ((p > 1.1 && q < 0.8) || (q > 1.1 && p < 0.8)) swap++; }

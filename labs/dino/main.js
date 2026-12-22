@@ -623,7 +623,7 @@ function frame(now = performance.now(), fixedDt = null) {
   // the light, the sky, the ground, the plants
   applyLight(t); sky.update(camera, dt);
   seaLook.update(eye, Math.min(1, (lightK.r + lightK.g + lightK.b) / 3 / 1.4), scene.fog, (sun.position.y - sun.target.position.y) / 600);
-  setAir({ DL, SUN, sea: L.sea, under: seaLook.under });
+  setAir({ DL, SUN, eyeY: camera.position.y, sea: L.sea, under: seaLook.under });
   landTris = land.update(eye);
   if (plants) pStats = plants.update(camera, now / 1000, ground);
   renderer.render(scene, camera);
