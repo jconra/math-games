@@ -30,7 +30,7 @@
 // per: how much of the green the haze has taken after a kilometre of sea-level air (a share, small); rgb: the other colours'
 // against it; bend: over 1, slow near and quicker further on; full, over: where even thin air is wholly sky (metres: the
 // sea's edge)
-export const HAZE = { amount: 1, per: 0.26, rgb: [0.5, 1, 1.75], bend: 1.6, high: 600, full: [9000, 24000] };
+export const HAZE = { amount: 1, per: 0.24, rgb: [0.5, 1, 1.75], bend: 1.6, high: 600, full: [9000, 24000] };
 // lift: the share of a dark tone given back; to: the tone (on the curve's own scale) by which it has mostly faded
 export const SHADE = { depth: 1, lift: 0.62, to: 0.1 };
 export const AIR = { k: { x: 0, y: 1 / 600, z: 1, w: 0 }, away: { x: 0.4, y: 0.55, z: 0.76 }, toward: { x: 0.46, y: 0.63, z: 0.82 }, glow: { x: 0, y: 0, z: 0 }, sun: { x: 0, y: 1, z: 0 }, shade: { x: 0, y: 100 } };

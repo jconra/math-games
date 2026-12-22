@@ -442,7 +442,7 @@ function groupMembers(lead) {
 // ---- the light: the sun by the run's own hour (daylight.js), the sky dome by it ----
 const DL = newDaylight(), SUN = new THREE.Vector3(), MOON = new THREE.Vector3(), lightK = new THREE.Color();
 // (the sky's light on the plants: DINO VIEW 3 took it from 0.4, so more of it reaches in under the crowns, where it is the only light)
-const PLANT_SKY = 0.52;
+const PLANT_SKY = 0.46;
 const NOON = new THREE.Color(0xfff1dc).multiplyScalar(2.4);
 function applyLight(t) {
   const hour = sunFollows ? (6 + timeOfDay(t) * 24) % 24 : 10;
