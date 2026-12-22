@@ -32,7 +32,7 @@
 // sea's edge)
 export const HAZE = { amount: 1, per: 0.24, rgb: [0.5, 1, 1.75], bend: 1.6, high: 600, full: [9000, 24000] };
 // lift: the share of a dark tone given back; to: the tone (on the curve's own scale) by which it has mostly faded
-export const SHADE = { depth: 1, lift: 0.62, to: 0.1 };
+export const SHADE = { depth: 1, lift: 0.7, to: 0.1 };
 // (what the shaders read, packed into one matrix, `all`, so a draw hands over one thing and not six: that was the whole cost
 // of the haze. Its columns: k: haze per metre, 1 / HAZE.high, how thin the
 // air is at the eye or 0 under the sea, the sea's height; away and
