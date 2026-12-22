@@ -16,10 +16,10 @@ export const ISLAND_LEAVES = {
   oak: { a: '#4c634a', b: '#a7c388' },
   beech: { a: '#618254', b: '#a0ab6e' },
   hazel: { a: '#2f442d', b: '#728d5a' },
-  palm: { a: '#385231', b: '#96a262' },
+  palm: { a: '#2a442b', b: '#788957' },
   treeFern: { a: '#324832', b: '#758961' },
-  cycad: { a: '#385137', b: '#8c9f62' },
-  groundFern: { a: '#28442b', b: '#607a4a' },
+  cycad: { a: '#2d442f', b: '#738755' },
+  groundFern: { a: '#273f28', b: '#566f45' },
   bracken: { a: '#344431', b: '#6f795c' },
   horsetail: { a: '#375435', b: '#748654' },
   // (DINO PLANTS 1: the jungle kinds, taken the same way: rigs/dino-plants-1/newleaves.py)
@@ -32,12 +32,11 @@ export const ISLAND_LEAVES = {
   figBush: { a: '#354a30', b: '#788f5d' },
   banana: { a: '#294324', b: '#6a8148' },
   bamboo: { a: '#3a5133', b: '#7c8b5a' },
-  elephantEar: { a: '#2d462a', b: '#6c8553' },
-  longGrass: { a: '#2c4024', b: '#667a45', c: '#7f8350' },
-  tuftShort: { a: '#32492a', b: '#697e47', c: '#808450' },
-  tuftTall: { a: '#2c3f27', b: '#526639', c: '#767a4a' },
-  broadBlade: { a: '#2e4628', b: '#657b45', c: '#7a8150' },
-  weedBroad: { a: '#1e311e', b: '#485938' },
+  elephantEar: { a: '#294128', b: '#647c4f' },
+  longGrass: { a: '#2c4024', b: '#5a6e3e', c: '#5e6b3c' },
+  tuftShort: { a: '#2f4528', b: '#5d7140', c: '#69753f' },
+  tuftTall: { a: '#2c3f27', b: '#526639', c: '#66703f' },
+  weedBroad: { a: '#1d2e1d', b: '#455537' },
 };
 // the island's recipes for these kinds: each a copy of the library's with its leaves' two colours replaced (the library's
 // own objects untouched); a kind with no colours here is left out, so the library's own recipe is used; c, for the grasses, their

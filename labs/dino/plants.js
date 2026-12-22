@@ -35,7 +35,7 @@ const Q = {
 };
 // (DINO PLANTS 1: the open grass's tufts, green now, no straw-pale one; and the forest floor's low plants, `size` their share
 // of the library's: a small lady fern, a broad-leaved seedling)
-const TUFTS = ['tuftShort', 'tuftTall', 'broadBlade'], FLOOR = [['weedBroad', 1.5], ['groundFern', 0.55]], CARPET = [...TUFTS.map((id) => [id, 1]), ...FLOOR];
+const TUFTS = ['tuftShort', 'tuftTall', 'longGrass'], FLOOR = [['weedBroad', 1.5], ['groundFern', 0.55]], CARPET = [...TUFTS.map((id) => [id, id === 'longGrass' ? 0.8 : 1]), ...FLOOR];
 // (FLORA BARK: the bark's depth by tier: Potato its furrows shaded only, Normal lit by its relief, Gaming its furrows shading themselves close up)
 const BARK_DEPTH = { potato: 1, normal: 2, gaming: 3 };
 // (FLORA BARK 3: the island is a damp wood, the game's maker's choice: moss partway up the shady side (the library's damp 2,
@@ -112,11 +112,12 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
     riseGrass();
   }
   function riseGrass() { for (const f of fields) flora.rise(f, q.grass > 0 ? { from: q.grass * GRASS_RISE[0], to: q.grass * GRASS_RISE[1], by: 'm' } : null); }
-  // (under the trees the floor is litter and low plants: one grass tuft in five of what the open has)
-  function thinInWoods(sp) { let n = 0; for (let i = 0; i < sp.length; i += 6) { if (P.near[L.cellAt(sp[i], sp[i + 2])] > 1 && (sp[i + 3] * 7.77) % 1 > 0.2) continue; for (let a = 0; a < 6; a++) sp[n + a] = sp[i + a]; n += 6; } sp.length = n; return sp; }
+  // (under the trees the floor is litter and low plants: one grass tuft in four of what the open has)
+  function thinInWoods(sp) { let n = 0; for (let i = 0; i < sp.length; i += 6) { if (P.near[L.cellAt(sp[i], sp[i + 2])] > 0 && (sp[i + 3] * 7.77) % 1 > 0.25) continue; for (let a = 0; a < 6; a++) sp[n + a] = sp[i + a]; n += 6; } sp.length = n; return sp; }
   let gAt = null;
   function layGrass(x, z) {
     const R = q.grass * GRASS_LAY, sp = thinInWoods(grassSpots(L, x, z, R, q.every, TUFTS.length)), fl = floorSpots(L, P, yAt, x, z, R, q.every * 0.72, FLOOR.length), n = CARPET.map(() => 0);
+    for (let i = 0; i < sp.length; i += 6) sp[i + 4] *= CARPET[sp[i + 5]][1];
     for (let i = 0; i < fl.length; i += 6) { fl[i + 4] *= FLOOR[fl[i + 5]][1]; fl[i + 5] += TUFTS.length; }
     for (const s of [sp, fl]) for (let i = 0; i < s.length; i += 6) n[s[i + 5]]++;
     if (Math.max(...n) > fieldCap) makeFields(Math.ceil(Math.max(...n) * 1.3));
@@ -131,6 +132,8 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
   const stats = { trees: 0, whole: 0, simple: 0, standIn: 0, far: 0, tufts: 0, triangles: 0 };
   function update(camera, time, ground) {
     flora.update(time);
+    // (a tuft's foot takes the ground's own dark green, in the light there is: the library's plain soil showed as a brown plate)
+    { const U = flora.uniforms, s = U.uSunCol.value, k = U.uSkyCol.value, up = Math.max(0, U.uSunDir.value.y); U.uSoil.value.setRGB(0.052 * (s.r * up + k.r), 0.08 * (s.g * up + k.g), 0.026 * (s.b * up + k.b)); }
     const e = camera.position;
     stats.whole = stats.simple = stats.standIn = stats.triangles = stats.far = 0; stats.trees = 0;
     for (const [k, r0] of K) {

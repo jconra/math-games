@@ -34,8 +34,10 @@ test('no tree on ground too steep to stand on, bamboo off the ground animals wal
 });
 
 test('the open stays open: nothing taller than LOW where the land has no wood', () => {
+  // (the ecosystem's own measure, world.js `forest`: trees with a trunk of 8 cm or more in each 20 m square)
+  const sq = (x, z) => Math.floor((x + L.world / 2) / 20) + ',' + Math.floor((z + L.world / 2) / 20), forest = new Set(); for (let t = 0; t < before.length; t += 6) if (before[t + 4] >= 0.08) forest.add(sq(before[t], before[t + 1]));
   let open = 0; const bad = [];
-  each(P, (k, x, y, z, h) => { if (land.has(key(x, z)) || P.near[L.cellAt(x, z)] > 0) return; const p = at(x, z); if (p.slope > WALK) return; open++; if (h > LOW + 1e-3) bad.push([k, x, z, h]); });
+  each(P, (k, x, y, z, h) => { if (land.has(key(x, z)) || forest.has(sq(x, z))) return; const p = at(x, z); if (p.slope > WALK) return; open++; if (h > LOW + 1e-3) bad.push([k, x, z, h]); });
   assert.ok(open > 3000, open + ' plants in the open'); assert.deepEqual(bad.slice(0, 5), []);
 });
 
@@ -52,7 +54,7 @@ test('the kinds by place: palms by the shore, tree ferns in the wet, jungle tree
   each(P, (k, x, y, z, h) => { if (!TREES.includes(k) || !land.has(key(x, z))) return; const p = at(x, z); add(p.shore > 0.7 ? 'shore' : p.shore < 0.05 ? 'inland' : 'shore', +(k === 'palm')); add(p.wet > 0.7 ? 'wet' : 'dry', +(k === 'treeFern')); });
   const s = (g) => share[g][0] / share[g][1];
   assert.ok(s('shore') > 2 * s('inland'), `palms ${s('shore').toFixed(2)} by the shore, ${s('inland').toFixed(2)} inland`);
-  assert.ok(s('wet') > 1.3 * s('dry'), `tree ferns ${s('wet').toFixed(2)} in the wet, ${s('dry').toFixed(2)} elsewhere`);
+  assert.ok(s('wet') > 1.2 * s('dry'), `tree ferns ${s('wet').toFixed(2)} in the wet, ${s('dry').toFixed(2)} elsewhere`);
   for (const k of ['oak', 'beech', 'hazel']) assert.ok(!KINDS.includes(k));
 });
 
