@@ -903,7 +903,8 @@ function think(sim, a) {
       continue;
     }
     // (round twenty-six, "A pack makes a show at a fed mid hunter": a hunter giving way to a raptor pack's show is no danger to a raptor; a hunter counts the raptors making a show at it)
-    if (T.packShow > 0 && a.k === RAPTOR_K && b.why === WHY_GAVE_PACK && b.state === FLEE) continue;
+    // (nor, for an eighth of a day after, one that gave way, unless it is after this raptor: it has been seen off and keeps from them)
+    if (T.packShow > 0 && a.k === RAPTOR_K && ((b.why === WHY_GAVE_PACK && b.state === FLEE) || (b.sgWin && tick - b.sgT < SHOW_NO && b.target !== a))) continue;
     if (gpOn && b.k === RAPTOR_K && b.state === FIGHT && b.why === WHY_PACK_SHOW && b.shOf === a && d < SHOW_R + a.reachD) { gpN++; if (d < gpD) { gpD = d; gpB = b; } if (d < a.reachD + b.reachD + SHOW_GAP + 10) gpNear++; }
     // (the pack it faces: every grown raptor about it that is not running, the ones standing back as well as the ones making the show)
     if (gpOn && b.k === RAPTOR_K && b.grow >= 0.6 && b.state !== FLEE && d < SHOW_R + a.reachD) gpM++;
