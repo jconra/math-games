@@ -28,12 +28,13 @@ import { G } from '../ecosystem-rt/traits.js?v=29';
 import { LINK } from '../ecosystem-rt/herds.js?v=29';
 import { nameOf } from '../ecosystem-rt/story.js?v=29';
 import { loadLand } from '../ecosystem-rt/island.js?v=29';
+import { installAir, setAir, airOn, noLift, HAZE, SHADE } from './air.js?v=1';
 import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { makeGround, groundAt, seabedAt } from './terrain.js?v=5';
-import { makePlants } from './plants.js?v=42';
+import { makeGround, groundAt, seabedAt } from './terrain.js?v=6';
+import { makePlants } from './plants.js?v=43';
 import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=16';
 import { makeCrowd, STILL } from './driver.js?v=6';
 import { turnStep, mostTurn, wrap } from './turn.js?v=3';
@@ -71,19 +72,21 @@ renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.A
 const dpr = () => Math.min(devicePixelRatio || 1, tier === 'gaming' ? 2 : tier === 'normal' ? 1.5 : 1);
 renderer.setPixelRatio(dpr()); renderer.setSize(innerWidth, innerHeight, false);
 renderer.shadowMap.enabled = tier !== 'potato'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+installAir(THREE);          // (DINO VIEW 3: one haze and one shade for everything drawn: before any material is made)
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.3, 40000);
 scene.fog = new THREE.Fog(0xa9c8e4, 1500, 9000);
 const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6b5a44, 0.9); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); scene.add(sun, sun.target);
 sun.castShadow = renderer.shadowMap.enabled; sun.shadow.mapSize.set(tier === 'gaming' ? 2048 : 1024, tier === 'gaming' ? 2048 : 1024); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
-const sky = makeCloudSky({ radius: 30000 }); scene.add(sky.mesh); sky.uniforms.cloudHeight.value = 2200; sky.uniforms.cloudScale.value = 1400;
+const sky = makeCloudSky({ radius: 30000 }); scene.add(sky.mesh); airOn(sky.uniforms); sky.uniforms.cloudHeight.value = 2200; sky.uniforms.cloudScale.value = 1400;
 
 // ---- the island ----
 say('Reading the island…');
 const L = await loadLand('dino-island-seed7');
 const ground = groundAt(L);
 const land = makeGround(L, scene, { tier, shadows: renderer.shadowMap.enabled, renderer, textured: Q.get('ground') !== '0' });
+for (const m of [land.sea, land.abyss, land.fresh]) noLift(m.material);
 
 // ---- the run: the Real-time lab's engine in its own worker (?worker=0: on this page, for films a frame at a time) ----
 const over = { world: {} };
@@ -197,15 +200,21 @@ function refresh(id) { const body = menus.body(id); if (!body.dataset.built) { b
 function refreshAll() { for (const id in refreshers) if (menus.isOpen(id)) refreshers[id](); }
 
 // THE CLOCK
+// (DINO VIEW 3: the two dials of the air and the shade, air.js; 100 % is what was measured from photographs of jungle islands)
+const PCT = (v) => Math.round(v * 100) + ' %';
+const AIR_DIALS = [
+  ['haze', 'Haze', 0, 3, 0.05, 'How much blue haze lies over land and sea far off. It grows with distance, blue first and pale after, in the sky\'s own colour, so far peaks fade as they do in photographs of jungle islands. 0: none, every peak as sharp as the near ones. 100 %: as measured from the photographs.', PCT],
+  ['shade', 'How deep the shade is', 0, 2, 0.05, 'How dark the darkest places are: under the trees, inside the crowns, on the shaded side of the rock. 0: soft shade you can see right into. 100 %: a deep green, as measured from the photographs. 200 %: nearly black. Sunlit leaves, sand and sky stay as they are.', PCT],
+];
 let sunFollows = Q.get('noon') !== '1';
 builders.clock = (body) => {
   const sp = group('Speed', true, 'How fast the run\'s clock goes against the wall clock. Every value is the same at any speed: a run at 600× is the same run as at 1×, only sooner.');
   sp.append(row(...speedChips())); syncClock();
-  const now = el('div', 'cw-sum'), sunB = chip('', '', () => { sunFollows = !sunFollows; sync(); });
-  const light = group('The light', true, 'The sun and the sky.'); light.append(row(sunB));
+  const dials = [], now = el('div', 'cw-sum'), sunB = chip('', '', () => { sunFollows = !sunFollows; sync(); });
+  const light = group('The light', true, 'The sun and the sky.'); light.append(row(sunB), ...AIR_DIALS.map((d) => { const [r, s] = control(d, { get: (k) => (k === 'haze' ? HAZE.amount : SHADE.depth), set: (k, v) => { if (k === 'haze') HAZE.amount = v; else SHADE.depth = v; }, changed: () => {} }); dials.push(s); return r; }));
   body.append(sp, now, light);
   const sync = () => { sunB.textContent = sunFollows ? 'The sun follows the run\'s day' : 'Always mid-morning'; sunB.classList.toggle('on', sunFollows); sunB.title = 'On: the sun rises, crosses the sky and sets with the run\'s own day (30 minutes), and nights are dark blue. Off: always mid-morning light, whatever the run\'s hour.'; };
-  refreshers.clock = () => { sync(); const t = simNow(), y = Math.floor(t / TPY) + 1, d = Math.floor(t / TPD) % DPY + 1, h = (6 + timeOfDay(t) * 24) % 24; now.textContent = 'Year ' + y + ', day ' + d + ' of ' + DPY + ', ' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') + (st.paused ? ' (paused)' : st.speed ? ' at ' + st.speed + '×' : ' as fast as it will go') + '. A day lasts ' + Math.round(TPD * TICK / 60) + ' minutes at 1×; a year is ' + DPY + ' days.'; };
+  refreshers.clock = () => { sync(); dials.forEach((s) => s()); const t = simNow(), y = Math.floor(t / TPY) + 1, d = Math.floor(t / TPD) % DPY + 1, h = (6 + timeOfDay(t) * 24) % 24; now.textContent = 'Year ' + y + ', day ' + d + ' of ' + DPY + ', ' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') + (st.paused ? ' (paused)' : st.speed ? ' at ' + st.speed + '×' : ' as fast as it will go') + '. A day lasts ' + Math.round(TPD * TICK / 60) + ' minutes at 1×; a year is ' + DPY + ' days.'; };
 };
 
 // THE ANIMAL CARD
@@ -432,6 +441,8 @@ function groupMembers(lead) {
 
 // ---- the light: the sun by the run's own hour (daylight.js), the sky dome by it ----
 const DL = newDaylight(), SUN = new THREE.Vector3(), MOON = new THREE.Vector3(), lightK = new THREE.Color();
+// (the sky's light on the plants: DINO VIEW 3 took it from 0.4, so more of it reaches in under the crowns, where it is the only light)
+const PLANT_SKY = 0.46;
 const NOON = new THREE.Color(0xfff1dc).multiplyScalar(2.4);
 function applyLight(t) {
   const hour = sunFollows ? (6 + timeOfDay(t) * 24) % 24 : 10;
@@ -447,7 +458,7 @@ function applyLight(t) {
   // (the far pictures and the plants lit to match)
   lightK.copy(sun.color).multiplyScalar(sun.intensity * Math.max(0, L0.y) * 0.45).add(new THREE.Color().copy(hemi.color).multiplyScalar(hemi.intensity * 0.75));
   if (flats) flats.setLight(new THREE.Color(Math.min(1.2, lightK.r / 1.6), Math.min(1.2, lightK.g / 1.6), Math.min(1.2, lightK.b / 1.6)));
-  if (plants) { plants.flora.setSun(L0, new THREE.Color().copy(sun.color).multiplyScalar(sun.intensity / 2.4)); plants.flora.setSky(new THREE.Color().copy(hemi.color).multiplyScalar(hemi.intensity * 0.4), new THREE.Color().copy(hemi.groundColor).multiplyScalar(hemi.intensity * 0.4)); }
+  if (plants) { plants.flora.setSun(L0, new THREE.Color().copy(sun.color).multiplyScalar(sun.intensity / 2.4)); plants.flora.setSky(new THREE.Color().copy(hemi.color).multiplyScalar(hemi.intensity * PLANT_SKY), new THREE.Color().copy(hemi.groundColor).multiplyScalar(hemi.intensity * PLANT_SKY)); }
 }
 
 // ---- a swimmer's drawn place (round twelve) ----
@@ -507,7 +518,6 @@ function frame(now = performance.now(), fixedDt = null) {
   earRight.setFromMatrixColumn(camera.matrixWorld, 0); sound.update(camera.position, earRight, soundNow());
   const eye = camera.position, alt = Math.max(1, eye.y - ground(eye.x, eye.z));
   camera.near = Math.max(0.1, Math.min(40, alt * 0.02)); camera.far = 40000; camera.updateProjectionMatrix();
-  scene.fog.near = 900 + alt * 1.6; scene.fog.far = 5500 + alt * 3.5;
   projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projM);
   // the animals: where, how big, which model, in view or not
   drawn.length = 0; for (const k in counts) { counts[k] = 0; young[k] = 0; } nowDoing.clear();
@@ -613,6 +623,7 @@ function frame(now = performance.now(), fixedDt = null) {
   // the light, the sky, the ground, the plants
   applyLight(t); sky.update(camera, dt);
   seaLook.update(eye, Math.min(1, (lightK.r + lightK.g + lightK.b) / 3 / 1.4), scene.fog, (sun.position.y - sun.target.position.y) / 600);
+  setAir({ DL, SUN, eyeY: camera.position.y, sea: L.sea, under: seaLook.under });
   landTris = land.update(eye);
   if (plants) pStats = plants.update(camera, now / 1000, ground);
   renderer.render(scene, camera);
@@ -681,5 +692,5 @@ window.DINO = {
   bench: (n, ms) => new Promise((res) => { benchDone = (m) => { benchDone = null; res(m); }; post({ type: 'bench', n, ms }); }),
   lookFrom: (p, t) => C.lookFrom(p, t), ground,
   // (round twelve: for the sea's films)
-  land, scene, seabed, kindOf: (k) => (SPECIES[k] ? SPECIES[k].id : ''), lenOf: (id) => { for (const d of drawn) if (d.id === id) return d.len; return 0; }, seaLook, swimmers,
+  air: { HAZE, SHADE }, land, scene, seabed, kindOf: (k) => (SPECIES[k] ? SPECIES[k].id : ''), lenOf: (id) => { for (const d of drawn) if (d.id === id) return d.len; return 0; }, seaLook, swimmers,
 };

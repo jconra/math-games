@@ -15,7 +15,7 @@
 // `?ground=0` in the address leaves the ground plain (terrain.js does not dress it), to compare.
 import * as THREE from 'three';
 import { ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, RATIO } from './groundPaint.js?v=1';
-import { looks } from './land.js?v=3';
+import { looks } from './land.js?v=4';
 
 // each tile's size on the ground in metres (the two copies are read at this and at 0.87 of it, turned)
 export const TILE = { meadow: 2.6, dirt: 3.3, litter: 2.9, stone: 5.0, sand: 2.3, strataW: 11, strataH: 7, noise: 211, mid: 37, fine: 0.7, pebble: 1.3 };
@@ -96,10 +96,15 @@ const FRAG_COLOUR = `
   vec2 gsz = vec2(${TILE.strataW.toFixed(1)}, ${TILE.strataH.toFixed(1)});
   vec4 tC = mix(texture2D(tStrata, vGW.zy / gsz), texture2D(tStrata, vGW.xy / gsz + vec2(0.5, 0.0)), smoothstep(0.3, 0.7, an.z / (an.x + an.z + 1e-4)));
   // (the rock tile is small: at full strength on a far mountain it showed as even rows and columns. Its grain fades with
-  // distance, and broad beds read from the noise, stretched level and at two heights that never line up, carry the look
-  // to about a kilometre; seen whole, the island is land.js's colours)
+  // distance, and the broad beds carry the look on; seen whole, the island is land.js's colours. DINO VIEW 3: these beds were
+  // stretched noise, which on black rock nobody saw and on pale rock read as sideways smears)
   float cFine = 1.0 - 0.85 * smoothstep(${CLIFF_NEAR.toFixed(1)}, ${CLIFF_FAR.toFixed(1)}, gDist), gAlong = vGW.x + vGW.z;
-  float cBroad = 1.0 + ((texture2D(tNoise, vec2(gAlong / 640.0, vGW.y / 43.0)).r - 0.5) * 0.8 + (texture2D(tNoise, vec2(gAlong / 410.0 + 0.3, vGW.y / 19.0 + 0.5)).g - 0.5) * 0.55) * (1.0 - smoothstep(500.0, 1500.0, gDist));
+  // (each bed a level 7 to 12 m thick, rising and dipping a little along the face, with a shade of its own and a dark seam at
+  // its foot, broken here and there; soft by a pixel's width, so none shimmers)
+  float bY = vGW.y / 9.5 + (texture2D(tNoise, vec2(gAlong / 700.0, 0.3)).r - 0.5) * 2.2 + (texture2D(tNoise, vec2(0.7, vGW.y / 160.0)).g - 0.5) * 1.6;
+  float bI = floor(bY), bF = bY - bI, bW = 0.05 + gDist * 0.00022, bA = fract(sin(bI * 12.9898) * 43758.5453), bB = fract(sin((bI - 1.0) * 12.9898) * 43758.5453);
+  float bN = texture2D(tNoise, vec2(gAlong / 120.0 + bI * 0.37, bI * 0.21)).b, bSeam = (1.0 - smoothstep(bW, bW * 2.4, bF)) * smoothstep(0.4, 0.56, bN);
+  float cBroad = 1.0 + ((mix(bB, bA, smoothstep(0.0, bW, bF)) - 0.5) * 0.34 - bSeam * 0.34 * min(1.0, 0.1 / bW) + (bN - 0.5) * 0.25) * (1.0 - smoothstep(900.0, 2600.0, gDist));
   tC = mix(vec4(vec3(${(1 / 3).toFixed(4)}), 0.5), tC, cFine);
   // bare earth in broad uneven patches through the grass, fading out far off where land.js's colour takes over
   float gFar = 1.0 - smoothstep(${PATCH_NEAR.toFixed(1)}, ${PATCH_FAR.toFixed(1)}, gDist);
@@ -129,9 +134,9 @@ const FRAG_COLOUR = `
   // (hollows a little darker, tops a little lighter: the heights average a half, so the average colour stays)
   gCol *= 0.82 + 0.36 * gH;
 #if GROUND_TIER == 2
-  // GAMING: a finer grain under the feet, and the heights lit by the sun (in metres: stones and rock stand out most)
+  // GAMING: a finer grain under the feet, and the heights lit by the sun (in metres: stones and rock stand out most; the cliffs' 0.13 was 0.6 while the rock was too dark to see it: on pale rock that showed as black speckle, DINO VIEW 3)
   gCol *= mix(1.0, gL(texture2D(tDirt, gRot(gp, 1.3) / ${TILE.fine.toFixed(2)})), 0.3 * (1.0 - smoothstep(3.0, 18.0, gDist)) * (1.0 - sC / sSum));
-  gRelief = (sG * 0.05 + sD * 0.03 + sF * 0.05 + sR * 0.16 + sC * 0.6 + sS * 0.02 + sW * 0.08) / sSum * gH * (1.0 - smoothstep(25.0, 110.0, gDist));
+  gRelief = (sG * 0.05 + sD * 0.03 + sF * 0.05 + sR * 0.16 + sC * 0.13 + sS * 0.02 + sW * 0.08) / sSum * gH * (1.0 - smoothstep(25.0, 110.0, gDist));
 #endif
   diffuseColor.rgb = gCol;
 #endif
