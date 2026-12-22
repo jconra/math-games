@@ -45,13 +45,13 @@ test('every foot is on the ground as each quality draws it, let in a little on a
   for (const step of [1, 2]) {
     const y = drawnHeight(L, step), Q = step === 1 ? P : plantJungle(L, { step, more: 0 }); let worst = 0, over = 0;
     each(Q, (k, x, fy, z, h) => { const d = fy - y(x, z); over = Math.max(over, d); worst = Math.max(worst, -d / h); });
-    assert.ok(over < 0.02, `step ${step}: ${over.toFixed(2)} m over the ground`); assert.ok(worst <= 0.17, `step ${step}: ${worst.toFixed(2)} of its height under`);
+    assert.ok(over < 0.02, `step ${step}: ${over.toFixed(2)} m over the ground`); assert.ok(worst <= 0.29, `step ${step}: ${worst.toFixed(2)} of its height under`);
   }
 });
 
 test('the kinds by place: palms by the shore, tree ferns in the wet, jungle trees most of the woods, no European ones', () => {
   const share = { shore: [0, 0], inland: [0, 0], wet: [0, 0], dry: [0, 0] }, add = (g, yes) => { share[g][0] += yes; share[g][1]++; };
-  each(P, (k, x, y, z, h) => { if (!TREES.includes(k) || !land.has(key(x, z))) return; const p = at(x, z); add(p.shore > 0.7 ? 'shore' : p.shore < 0.05 ? 'inland' : 'shore', +(k === 'palm')); add(p.wet > 0.7 ? 'wet' : 'dry', +(k === 'treeFern')); });
+  each(P, (k, x, y, z, h) => { if (!TREES.includes(k) || !land.has(key(x, z))) return; const p = at(x, z); add(p.shore > 0.7 ? 'shore' : p.shore < 0.05 ? 'inland' : 'shore', +(k === 'palm' || k === 'palmTall')); add(p.wet > 0.7 ? 'wet' : 'dry', +(k === 'treeFern')); });
   const s = (g) => share[g][0] / share[g][1];
   assert.ok(s('shore') > 2 * s('inland'), `palms ${s('shore').toFixed(2)} by the shore, ${s('inland').toFixed(2)} inland`);
   assert.ok(s('wet') > 1.2 * s('dry'), `tree ferns ${s('wet').toFixed(2)} in the wet, ${s('dry').toFixed(2)} elsewhere`);

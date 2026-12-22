@@ -35,7 +35,10 @@ const Q = {
 };
 // (DINO PLANTS 1: the open grass's tufts, green now, no straw-pale one; and the forest floor's low plants, `size` their share
 // of the library's: a small lady fern, a broad-leaved seedling)
-const TUFTS = ['tuftShort', 'tuftTall', 'longGrass'], FLOOR = [['weedBroad', 1.5], ['groundFern', 0.55]], CARPET = [...TUFTS.map((id) => [id, id === 'longGrass' ? 0.8 : 1]), ...FLOOR];
+const TUFTS = ['tuftShort', 'tuftTall', 'longGrass'], FLOOR = [['weedBroad', 1.5], ['groundFern', 0.75]], CARPET = [...TUFTS.map((id) => [id, id === 'longGrass' ? 0.8 : 1]), ...FLOOR];
+// (DINO PLANTS 1: a low plant's far picture is smaller, and takes over later, where it is as small on the screen: seventeen
+// kinds' pictures are a good deal of a small machine's memory)
+const LOW_FAR = { views: 12, cell: 64, px: 64 }, SMALL_FAR = { groundFern: LOW_FAR, longGrass: LOW_FAR, elephantEar: LOW_FAR, cycad: LOW_FAR, horsetail: LOW_FAR };
 // (FLORA BARK: the bark's depth by tier: Potato its furrows shaded only, Normal lit by its relief, Gaming its furrows shading themselves close up)
 const BARK_DEPTH = { potato: 1, normal: 2, gaming: 3 };
 // (FLORA BARK 3: the island is a damp wood, the game's maker's choice: moss partway up the shady side (the library's damp 2,
@@ -75,7 +78,7 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
   function build(k, cap) {
     const old = K.get(k), a = all[k], n = a.xyz.length / 4;
     // (the new stand made before the old is let go: the picture is shared, so it is not drawn again)
-    const s = flora.stand(k, cap, { quality: q.whole, far: q.far, gone: 1e9, shadow: false, seed: 3 + kinds.indexOf(k), rise: { px: PX } }); s.stride = 2.5;
+    const s = flora.stand(k, cap, { quality: q.whole, far: SMALL_FAR[k] || q.far, gone: 1e9, shadow: false, seed: 3 + kinds.indexOf(k), rise: { px: PX } }); s.stride = 2.5;
     const far = s.pictureField(Math.max(1, n));
     for (let i = 0; i < n; i++) { const x = a.xyz[i * 4], y = a.xyz[i * 4 + 1], z = a.xyz[i * 4 + 2]; far.place(i, x, y, z, turnOf(x, z), a.xyz[i * 4 + 3] / heights[k], tintOf(x, z)); seat(far.instanceMatrix.array, i, a.seat, i); }
     far.count = n; far.placed(); far.visible = on;
@@ -108,7 +111,7 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
   function makeFields(cap) {
     for (const f of fields) { scene.remove(f); flora.dispose(f); }
     fieldCap = cap;
-    fields = CARPET.map(([id]) => { const f = flora.field(id, cap, { quality: tier === 'gaming' ? 'normal' : 'potato', shadow: false }); f.count = 0; f.visible = true; scene.add(f); return f; });
+    fields = CARPET.map(([id]) => { const f = flora.field(id, cap, { quality: tier === 'gaming' && TUFTS.includes(id) ? 'normal' : 'potato', shadow: false }); f.count = 0; f.visible = true; scene.add(f); return f; });
     riseGrass();
   }
   function riseGrass() { for (const f of fields) flora.rise(f, q.grass > 0 ? { from: q.grass * GRASS_RISE[0], to: q.grass * GRASS_RISE[1], by: 'm' } : null); }
@@ -116,7 +119,7 @@ export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
   function thinInWoods(sp) { let n = 0; for (let i = 0; i < sp.length; i += 6) { if (P.near[L.cellAt(sp[i], sp[i + 2])] > 0 && (sp[i + 3] * 7.77) % 1 > 0.25) continue; for (let a = 0; a < 6; a++) sp[n + a] = sp[i + a]; n += 6; } sp.length = n; return sp; }
   let gAt = null;
   function layGrass(x, z) {
-    const R = q.grass * GRASS_LAY, sp = thinInWoods(grassSpots(L, x, z, R, q.every, TUFTS.length)), fl = floorSpots(L, P, yAt, x, z, R, q.every * 0.72, FLOOR.length), n = CARPET.map(() => 0);
+    const R = q.grass * GRASS_LAY, sp = thinInWoods(grassSpots(L, x, z, R, q.every, TUFTS.length)), fl = floorSpots(L, P, yAt, x, z, R, Math.max(0.75, q.every * 0.52), FLOOR.length), n = CARPET.map(() => 0);
     for (let i = 0; i < sp.length; i += 6) sp[i + 4] *= CARPET[sp[i + 5]][1];
     for (let i = 0; i < fl.length; i += 6) { fl[i + 4] *= FLOOR[fl[i + 5]][1]; fl[i + 5] += TUFTS.length; }
     for (const s of [sp, fl]) for (let i = 0; i < s.length; i += 6) n[s[i + 5]]++;

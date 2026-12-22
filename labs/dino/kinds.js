@@ -6,6 +6,7 @@
 //   crown      the library's round-crowned tree, its trunk bare higher up
 //   tall, tallDark, tallIvy   the same tree drawn out: a slim bare trunk two thirds of its height, a small high crown; three
 //              barks and shapes, and the third with the library's climbing ivy up its trunk (`wears`)
+//   palmTall   the library's coconut palm, straighter, taller, slimmer
 //   figBush    the library's many-stemmed bush (its hazel's shape) in the fig's leaves
 //   longGrass  the library's tall dark grass, a clump about a metre high
 //   palm, treeFern, banana, bamboo, cycad, horsetail, groundFern, elephantEar: the library's as they are
@@ -23,17 +24,20 @@ const plain = (cells) => RECIPE.roundCrown.foliage.map((f) => ({ ...f, cells, sp
 const crownTree = (id, wood) => ({ ...RECIPE.roundCrown, id, label: 'Jungle tree', wood, foliage: plain(['fig', 'dense']), crown: { c: [0, 10.4, 0], r: [8.0, 5.0, 8.0], outer: 0.45 },
   axes: RECIPE.roundCrown.axes.map((a, i) => (i === 1 ? { ...a, t: [0.4, 0.5] } : i === 2 ? { ...a, t: [0.52, 0.98] } : a)) });
 // (the forest's tall ones: the same tree drawn out, a slim trunk bare for two thirds of its height, a small high crown.
-// n: its limbs; r: the crown's half width; lean: how far off upright)
-const tallTree = (id, wood, cells, { n = 11, r = 4.6, lean = 0.06, len = 17.5, girth = 0.36 } = {}, more = {}) => ({ ...RECIPE.roundCrown, id, label: 'Tall jungle tree', height: 20, wood, foliage: plain(cells), crown: { c: [0, len - 0.6, 0], r: [r, 3.6, r], outer: 0.45 },
-  axes: RECIPE.roundCrown.axes.filter((a, i) => i !== 1).map((a) => (a.tag === 'trunk' ? { ...a, len, r0: girth, r1: 0.1, flare: 2.4, flareH: 1.6, lean: [lean * 0.4, lean], wander: 0.08 } : a.tag === 'limb' ? { ...a, n, t: [0.68, 0.97], len: [r * 0.72, r * 0.98], r0: 0.12 } : { ...a, n: 3 })), ...more });
+// n: its limbs; r and high: the crown's half width and half height; from: where up the trunk it starts; lean: how far off
+// upright. A wide flat one, an open one of a few big limbs, an umbrella: none a ball on a pole)
+const tallTree = (id, wood, cells, { n = 11, r = 4.6, lean = 0.06, len = 17.5, girth = 0.36, high = 2.4, from = 0.72, el = [-0.05, 0.35] } = {}, more = {}) => ({ ...RECIPE.roundCrown, id, label: 'Tall jungle tree', height: 20, wood, foliage: plain(cells), crown: { c: [0, len - 0.4, 0], r: [r, high, r], outer: 0.45 },
+  axes: RECIPE.roundCrown.axes.filter((a, i) => i !== 1).map((a) => (a.tag === 'trunk' ? { ...a, len, r0: girth, r1: 0.1, flare: 2.4, flareH: 1.6, lean: [lean * 0.4, lean], wander: 0.08 } : a.tag === 'limb' ? { ...a, n, t: [from, 0.98], el, len: [r * 0.6, r * 1.02], r0: 0.12 } : { ...a, n: 3 })), ...more });
 export const VARIED = {
   fig: { ...RECIPE.banyan, id: 'fig', label: 'Spreading fig', wood: WOOD.ash,
     axes: RECIPE.banyan.axes.filter((a) => a.tag !== 'pillar').map((a) => (a.tag === 'trunk' ? { ...a, len: 5.4, r0: 0.8, r1: 0.62, flare: 1.9, flareH: 2.0, wander: 0.12 } : a.tag === 'limb' && a.keep && a.n === 7 ? { ...a, n: 5, even: false, el: [0.4, 0.95], len: [8, 12.5], rOf: 0.42, strength: 0.05, wander: 0.55 } : a.tag === 'aroot' ? { ...a, n: 2, len: [1.6, 4.5] } : a)),
     foliage: RECIPE.banyan.foliage.map((f) => (f.type === 'strands' ? { ...f, leaf: { a: '#2b261e', b: '#4d4537', c: '#231f19' } } : f)) },
   crown: crownTree('crown', WOOD.ash),
   tall: tallTree('tall', WOOD.mottled, ['beech', 'dense']),
-  tallDark: tallTree('tallDark', WOOD.black, ['fig'], { n: 9, r: 5.4, lean: 0.13, len: 16.5, girth: 0.3 }),
-  tallIvy: tallTree('tallIvy', WOOD.brown, ['beech', 'fig'], { n: 12, r: 5.0, lean: 0.08, len: 17, girth: 0.42 }, { wears: 'ivyClimbing' }),
+  tallDark: tallTree('tallDark', WOOD.black, ['fig'], { n: 7, r: 6.4, lean: 0.14, len: 16.5, girth: 0.3, high: 3.2, from: 0.58, el: [0.1, 0.75] }),
+  tallIvy: tallTree('tallIvy', WOOD.brown, ['beech', 'fig'], { n: 10, r: 6.0, lean: 0.08, len: 17, girth: 0.42, high: 2.0, from: 0.78, el: [0.05, 0.45] }, { wears: 'ivyClimbing' }),
+  // (a coconut palm that stands: straighter, taller and slimmer than the library's leaning one, fewer dead fronds)
+  palmTall: { ...RECIPE.palm, id: 'palmTall', label: 'Tall palm', height: 12.5, axes: RECIPE.palm.axes.map((a) => (a.tag === 'trunk' ? { ...a, len: 10.8, r0: 0.2, r1: 0.12, lean: [0.05, 0.16] } : a.tag === 'dead' ? { ...a, n: 3 } : a.tag === 'frond' ? { ...a, n: 22, len: [3.2, 4.6] } : a)) },
   figBush: { ...RECIPE.hazel, id: 'figBush', label: 'Fig bush', wood: { bark: 'smooth', a: '#3a352c', b: '#77705f' }, foliage: RECIPE.hazel.foliage.map((f) => ({ ...f, cells: ['fig', 'bush', 'fig'] })) },
   longGrass: { ...RECIPE.grassWall, id: 'longGrass', label: 'Long grass', height: 1.0, foliage: [{ ...RECIPE.grassWall.foliage[0], n: 4, w: [1.0, 1.3], h: [0.85, 1.1], lean: [0.08, 0.24] }] },
 };

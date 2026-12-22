@@ -11,7 +11,7 @@ import { loadLand } from '../../ecosystem-rt/island.js';
 import { KINDS } from '../jungle.js';
 
 // (the island's own variations, kinds.js, by the library kind each is made from)
-const FROM = { fig: 'banyan', crown: 'roundCrown', tall: 'roundCrown', tallDark: 'roundCrown', tallIvy: 'roundCrown', figBush: 'hazel', longGrass: 'grassWall' };
+const FROM = { fig: 'banyan', crown: 'roundCrown', tall: 'roundCrown', tallDark: 'roundCrown', tallIvy: 'roundCrown', figBush: 'hazel', palmTall: 'palm', longGrass: 'grassWall' };
 
 const LAND = fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url));
 // CIELAB lightness, strength of colour and hue (degrees) of an sRGB hex colour
