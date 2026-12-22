@@ -811,7 +811,7 @@ function think(sim, a) {
   // show at; the bigger hunter it could make a show at. For a hunter: the raptors making a show at it, the nearest, and since when)
   const rapG = a.k === RAPTOR_K && a.grow >= 1, fbN = rapG && T.fledBack > 0 ? T.fledBack : 0, shN = rapG && T.packShow > 0 ? T.packShow : 0;
   const myPk26 = fbN > 0 || shN > 0 ? (a.ground !== null ? a.ground : a.grp) : null; let pmN = 0, pmSX = 0, pmSY = 0, pmNear = 0, shM = 0, shJoin = null, shB = null, shV = 0;
-  const gpOn = T.packShow > 0 && a.k !== RAPTOR_K && (a.eats & B_PREY) !== 0 && a.grow > 0.5; let gpN = 0, gpB = null, gpD = 1e9, gpNear = 0;
+  const gpOn = T.packShow > 0 && a.k !== RAPTOR_K && (a.eats & B_PREY) !== 0 && a.grow > 0.5; let gpN = 0, gpB = null, gpD = 1e9, gpNear = 0, gpM = 0;
   // ("A pack sizes up prey by the mates hunting it" and "The pack gathers before it starts": the pack mates near it on each animal, and those in
   // hearing that would come; "A pack cuts one out of a herd": a pack mate's part, and the herd being driven)
   const psN = T.packSize > 0 && a.k === RAPTOR_K && herds && g[G.herding] > 0.4 && (canHunt || hunting) ? T.packSize : 0, gaOn = psN > 0 && T.packGather > 0 && a.grow >= 1 && canHunt && !hunting && !(a.gaBy !== null && a.gaBy.alive && a.gaBy.why === WHY_GATHER);
@@ -905,6 +905,8 @@ function think(sim, a) {
     // (round twenty-six, "A pack makes a show at a fed mid hunter": a hunter giving way to a raptor pack's show is no danger to a raptor; a hunter counts the raptors making a show at it)
     if (T.packShow > 0 && a.k === RAPTOR_K && b.why === WHY_GAVE_PACK && b.state === FLEE) continue;
     if (gpOn && b.k === RAPTOR_K && b.state === FIGHT && b.why === WHY_PACK_SHOW && b.shOf === a && d < SHOW_R + a.reachD) { gpN++; if (d < gpD) { gpD = d; gpB = b; } if (d < a.reachD + b.reachD + SHOW_GAP + 10) gpNear++; }
+    // (the pack it faces: every grown raptor about it that is not running, the ones standing back as well as the ones making the show)
+    if (gpOn && b.k === RAPTOR_K && b.grow >= 0.6 && b.state !== FLEE && d < SHOW_R + a.reachD) gpM++;
     // does it notice the other animal at all? (seen, less in forest and when it lies still; heard if it moves; smelt close by)
     const vis = b.seen * (coverOn ? hideAt(sim, b, b.cell) : 1) * stillOf(T, b);
     // (round four: a hunter on a hunt keeps its eyes on the one it is after. Round three's packs noticed a grown duck-bill by the sound
@@ -1114,7 +1116,7 @@ function think(sim, a) {
   // and keeps off it for half a day; not, it turns on the nearest and strikes it if it is in reach: a show that fails costs the pack a raptor struck)
   if (gpOn) { if (gpNear === 0) a.sgSeen = -1e9; else if (a.sgSeen < 0) a.sgSeen = tick; }
   if (gpNear > 0 && tick - a.sgSeen >= SHOW_WAIT) {
-    if (tick - a.sgT > SHOW_MAX) { a.sgT = tick; const p = showGive(sim, a, gpN); a.sgWin = p >= 1 || (p > 0 && rng.next() < p); }
+    if (tick - a.sgT > SHOW_MAX) { a.sgT = tick; const p = showGive(sim, a, Math.max(gpN, gpM)); a.sgWin = p >= 1 || (p > 0 && rng.next() < p); }
     const RY = sim.tally[RAPTOR_K];
     if (a.sgWin) { const c = bodyOf(sim, a); if (prevWhy !== WHY_GAVE_PACK) { RY.showsWon++; sim.tally[a.k].gaveToPack++; tell(sim, a, EV.RAN, RAPTOR_K, 0, gpB.id); }
       a.state = FLEE; a.threat = gpB; a.target = null; a.food = null; a.why = WHY_GAVE_PACK; a.thinkAt = tick + ST(8); a.mealT = -1e9; if (c !== null) { a.shunC = c; a.shunCT = tick + TPD / 2; } return; }
@@ -1568,9 +1570,10 @@ function think(sim, a) {
   // hungry raptor with its pack about it, by a body a bigger hunter is at, may stand and make a show at that hunter, the likelier the more raptors stand
   // with it and the smaller and fuller the hunter (showOdds): it rolls for it now and then, and one of its pack already making the show it joins at
   // once. It goes up close, faces the hunter and stands tall (it does not strike). A tyrant, a hungry hunter, or one away from a body only with
-  // "The show, wider" above 0. A hunter that has turned on them, or another danger pressing, ends it: they run as before)
+  // "The show, wider" above 0. A hunter that has turned on them, or another danger pressing, ends it: they run as before, and they do not
+  // try that hunter again for an eighth of a day)
   let shGo = null;
-  if (shN > 0 && shB !== null && ch !== 2 && ch !== 6 && st !== CROSS && !(ch === 1 && threat !== null && threat !== shB) && shB.why !== WHY_GAVE_PACK && !(shB.state === FIGHT && shB.why === WHY_TURN_PACK)) {
+  if (shN > 0 && shB !== null && ch !== 2 && ch !== 6 && st !== CROSS && !(ch === 1 && threat !== null && threat !== shB) && shB.why !== WHY_GAVE_PACK && !(shB.state === FIGHT && shB.why === WHY_TURN_PACK) && !(shB.sgWin === false && tick - shB.sgT < SHOW_NO)) {
     const h = shB, n = 1 + shM;
     if ((a.shOf === h && prevWhy === WHY_PACK_SHOW && tick - a.shT < SHOW_MAX) || shJoin === h) shGo = h;
     else if (hunger > SHOW_HUNGER && tick - a.shRoll > SHOW_AGAIN) { const hb = bodyOf(sim, h);
@@ -2265,7 +2268,7 @@ const gaveUp = (b, prey, tick) => (b.nwRef === prey && tick < b.nwUntil) || (tic
 // how much it wants to (FB_U); the weight of "a pack goes together" as a dial (PT_U); how far a brother or sister may be before it follows (SIB_D);
 // a gather's longest wait (GA_MAX, about two minutes), how near the mates come (GA_R), and how long prey given up on is left (GA_NO); how near the
 // driven herd a cut-out one must be (CUT_NEAR) and how much more it is worth (CUT_BONUS); the parts in a pack hunt (ROLE_DRIVE, ROLE_CATCH))
-const SHOW_R = 40, SHOW_SEE = 80, SHOW_WAIT = ST(4), SHOW_MAX = ST(30), SHOW_HUNGER = 0.2, SHOW_AGAIN = ST(20), SHOW_GAP = 2;
+const SHOW_R = 40, SHOW_SEE = 80, SHOW_WAIT = ST(4), SHOW_MAX = ST(30), SHOW_HUNGER = 0.2, SHOW_AGAIN = ST(20), SHOW_GAP = 2, SHOW_NO = TPD / 8;
 const FB_T = TPD / 8, FB_U = 0.5, PT_U = 0.3, SIB_D = 40, GA_MAX = ST(75), GA_R = 40, GA_NO = TPD / 16, CUT_NEAR = 150, CUT_BONUS = 0.5;
 export const ROLE_DRIVE = 1, ROLE_CATCH = 2;
 const DRIVE_R = 150, DRIVE_MAX = ST(80), CATCH_HOLD = 120;
