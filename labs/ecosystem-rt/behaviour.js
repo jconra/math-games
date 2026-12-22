@@ -1084,6 +1084,24 @@ function think(sim, a) {
     }
     }
   }
+  thinkWeigh(sim, a, T, g, w, tick, Bal, rng, gr, asleep, light, adult, herds, see, hear, nose, rk, e, hunger, PB, st, hunting, prevT, prevFood, K, ehGo,
+    ehTired, hunter, canHunt, fullK, smallA, ready, herd0, packK, R, waryN, R2, x, y, coverOn, groundsOn, myS, lead, keepClear, keepR, tdB, packN,
+    gPrey, gS, gEV, hPrey, hS, hEV, hSure, nwHunt, turned, threat, threatD, threatU, prey, preyS, mate, herdN, hx, hy, runner, rival, rivalD, defend,
+    nearD, nearX, nearY, ownSp, compN, cx, cy, bx0, bx1, by0, by1, wantFoster, palB, foster, woo, hmOn, smallPE, peB, gB, gD, femNear, sawH, flankK,
+    momY, yx, yy, yn, mingleOn, nC, bigOn, memMates, mN, mX, mY, momS, standMate, hideMe, waryR, joinOn, kinB, pkN, ptB, ptD, myL, seeL, fbN, shN,
+    myPk26, pmN, pmSX, pmSY, pmNear, shM, shJoin, shB, gpOn, gpN, gpB, gpD, gpNear, gpM, gaB, starveK, rw, mkN, mkB, mkW, dN, wyS, wyX, wyY, wyND,
+    wyNA, wyK, spreadOn, rapND, rapNV, s1, s2, crN, crX, crY);
+}
+// (round twenty-seven: one look is one long piece of thinking in four parts, each handing what it has noted on to the next. As one function it was too
+// long for the browser to make quick code of (it gives up past a certain length), and ran several times slower for it. Nothing in it changed.
+// Second part: the prey and the takedown weighed, what it remembers of what it saw, the bodies and nests it can smell or see)
+function thinkWeigh(sim, a, T, g, w, tick, Bal, rng, gr, asleep, light, adult, herds, see, hear, nose, rk, e, hunger, PB, st, hunting, prevT, prevFood, K, ehGo,
+  ehTired, hunter, canHunt, fullK, smallA, ready, herd0, packK, R, waryN, R2, x, y, coverOn, groundsOn, myS, lead, keepClear, keepR, tdB, packN,
+  gPrey, gS, gEV, hPrey, hS, hEV, hSure, nwHunt, turned, threat, threatD, threatU, prey, preyS, mate, herdN, hx, hy, runner, rival, rivalD, defend,
+  nearD, nearX, nearY, ownSp, compN, cx, cy, bx0, bx1, by0, by1, wantFoster, palB, foster, woo, hmOn, smallPE, peB, gB, gD, femNear, sawH, flankK,
+  momY, yx, yy, yn, mingleOn, nC, bigOn, memMates, mN, mX, mY, momS, standMate, hideMe, waryR, joinOn, kinB, pkN, ptB, ptD, myL, seeL, fbN, shN,
+  myPk26, pmN, pmSX, pmSY, pmNear, shM, shJoin, shB, gpOn, gpN, gpB, gpD, gpNear, gpM, gaB, starveK, rw, mkN, mkB, mkW, dN, wyS, wyX, wyY, wyND, wyNA,
+  wyK, spreadOn, rapND, rapNV, s1, s2, crN, crX, crY) {
   // (KEEP NEAR THE THREE-HORNS, round seven: the hunter weighs the armed animals round each prey it is weighing; prey among them
   // is hard to pick off)
   if (mingleOn && nC > 0 && nDz > 0) { prey = null; preyS = -1e9; for (let i = 0; i < nC; i++) { const b = CB[i], s2 = CS[i] - T.mingle * 0.8 * dangerAt(b.x, b.y); if (s2 > preyS) { preyS = s2; prey = b; preyEV = CE[i]; preySure = CP[i]; } CB[i] = null; } }
@@ -1284,6 +1302,18 @@ function think(sim, a) {
     }
   }
 
+  thinkNeeds(sim, a, T, g, w, tick, Bal, rng, asleep, light, adult, herds, see, hear, nose, e, hunger, PB, st, hunting, prevT, prevFood, K, ehGo, ehTired,
+    hunter, canHunt, fullK, smallA, ready, herd0, packK, x, y, coverOn, groundsOn, myS, lead, keepClear, keepR, tdB, packN, gPrey, gS, hPrey, hS,
+    turned, threat, threatD, threatU, prey, preyS, mate, herdN, hx, hy, runner, rival, rivalD, defend, nearD, nearX, nearY, cx, cy, woo, smallPE, gB,
+    gD, femNear, momY, yx, yy, yn, momS, standMate, hideMe, joinOn, pkN, ptB, ptD, fbN, shN, myPk26, pmNear, shM, shJoin, shB, gaB, mkN, mkB, mkW, dN,
+    wyND, wyNA, crX, crY, tdPick, pullN, uSpread, awayOn, slowNear, uAway, uWary, carc, carcD, raid, dareA, hunt19);
+}
+// (third part: its needs, and the most urgent wins)
+function thinkNeeds(sim, a, T, g, w, tick, Bal, rng, asleep, light, adult, herds, see, hear, nose, e, hunger, PB, st, hunting, prevT, prevFood, K, ehGo, ehTired,
+  hunter, canHunt, fullK, smallA, ready, herd0, packK, x, y, coverOn, groundsOn, myS, lead, keepClear, keepR, tdB, packN, gPrey, gS, hPrey, hS,
+  turned, threat, threatD, threatU, prey, preyS, mate, herdN, hx, hy, runner, rival, rivalD, defend, nearD, nearX, nearY, cx, cy, woo, smallPE, gB,
+  gD, femNear, momY, yx, yy, yn, momS, standMate, hideMe, joinOn, pkN, ptB, ptD, fbN, shN, myPk26, pmNear, shM, shJoin, shB, gaB, mkN, mkB, mkW, dN,
+  wyND, wyNA, crX, crY, tdPick, pullN, uSpread, awayOn, slowNear, uAway, uWary, carc, carcD, raid, dareA, hunt19) {
   // -- weigh the needs --
   // (on the island: how far it must WALK to fresh water, from the land file, in cells; round cliffs and lakes, never the sea)
   const wd = w.water(), cellsToWater = w.island ? (a.flies ? wd.d[a.cell] : w.drinkD(x, y, a.m) / CELL) : wd.d[a.cell];
@@ -1592,6 +1622,18 @@ function think(sim, a) {
   // (a crossing or a journey to new ground is finished before anything but danger, thirst or real hunger)
   if (st === CROSS && ch !== 1 && !(ch === 2 && uThirst > 0.7) && !(ch === 4 && hunger > 0.7) && tick < a.until) { a.thinkAt = tick + ST(6); return; }
 
+  thinkChoose(sim, a, T, g, w, tick, rng, adult, see, nose, e, hunger, PB, st, hunting, prevT, prevFood, K, ehTired, hunter, canHunt, fullK, ready, herd0,
+    packK, x, y, coverOn, myS, lead, keepClear, keepR, tdB, packN, gPrey, gS, hPrey, hS, threat, threatD, prey, preyS, mate, hx, hy, runner, rival,
+    nearD, nearX, nearY, cx, cy, gB, gD, momY, yx, yy, yn, momS, standMate, hideMe, ptB, fbN, wyND, wyNA, crX, crY, tdPick, pullN, awayOn, slowNear,
+    carc, carcD, raid, hunt19, wd, cellsToWater, uFear, stand, whyFear, aside, dareLeave, dareK, dareBy, joinT, dry, uThirst, sleepy, uRest, whyRest,
+    lieUp, uHunger, bar, heard, uMate, bg, bgD, bgGo, heardF, uKin, kin, youngK, uHerd, whyHerd, rivalWhy, helpT, u, ch, backPk, pfGo, fbX, fbY, shGo);
+}
+// (last part: it does it)
+function thinkChoose(sim, a, T, g, w, tick, rng, adult, see, nose, e, hunger, PB, st, hunting, prevT, prevFood, K, ehTired, hunter, canHunt, fullK, ready, herd0, packK,
+  x, y, coverOn, myS, lead, keepClear, keepR, tdB, packN, gPrey, gS, hPrey, hS, threat, threatD, prey, preyS, mate, hx, hy, runner, rival, nearD,
+  nearX, nearY, cx, cy, gB, gD, momY, yx, yy, yn, momS, standMate, hideMe, ptB, fbN, wyND, wyNA, crX, crY, tdPick, pullN, awayOn, slowNear, carc,
+  carcD, raid, hunt19, wd, cellsToWater, uFear, stand, whyFear, aside, dareLeave, dareK, dareBy, joinT, dry, uThirst, sleepy, uRest, whyRest, lieUp,
+  uHunger, bar, heard, uMate, bg, bgD, bgGo, heardF, uKin, kin, youngK, uHerd, whyHerd, rivalWhy, helpT, u, ch, backPk, pfGo, fbX, fbY, shGo) {
   a.target = null; a.food = null; a.threat = null; a.thinkAt = tick + ST(4) + (a.id & 1);
   switch (ch) {
     case 1:
