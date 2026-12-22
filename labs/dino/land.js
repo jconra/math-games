@@ -18,8 +18,11 @@ export const CHUNK = 64;
 // left as it was, then stood out as a flat bright lawn; so the soil, grass, scree and a wood's floor are taken the same
 // way (strength of colour x 0.55, a little darker and 7 degrees warmer, with the leaves; a wood's floor x 0.62; the plain's olive x 0.8), as
 // measured on the screen as the leaves were (rigs/dino-view-2/grassm.py). Before: soil #34501f, grass #3a6a24, scree #3f5a2a, plain #6f7f52,
-// forest #22381a. The rock is the Erosion Lab's as it was.
-export const LOOK = { soil: '#3a4328', grass: '#495b34', scree: '#444c32', hard: '#3b3733', soft: '#2e2b28', stripe: '#22201e', cap: '#45413b', sand: '#eee0b8', plain: '#6e7a59', band: 14, forest: '#25321f', seabed: '#6d6a52', sea: '#1f5a74' };
+// forest #22381a. DINO VIEW 3 (his word on the rock: "Yes: a paler grey limestone, checked against the photographs"): the rock
+// was the Erosion Lab's (hard #3b3733, soft #2e2b28, stripe #22201e, cap #45413b), which that lab lights two to four times as
+// strongly as this one, so here the cliffs came out black (lightness 1 to 6; in the photographs a cliff's lit parts are 45 to
+// 62 and its shade 8 to 25). The colours below are what gives the photographs' rock under this lab's light.
+export const LOOK = { soil: '#3a4328', grass: '#495b34', scree: '#444c32', hard: '#afaca1', soft: '#8a8880', stripe: '#605e59', cap: '#b6b3a8', sand: '#eee0b8', plain: '#6e7a59', band: 14, forest: '#25321f', seabed: '#6d6a52', sea: '#1f5a74' };
 const rgb = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 const lin = (c) => c.map((v) => Math.pow(v, 2.2));   // (vertex colours are in the working, linear colour space)
 export function looks(look = LOOK) { const o = {}; for (const k in look) o[k] = typeof look[k] === 'string' ? lin(rgb(look[k])) : look[k]; return o; }
@@ -34,6 +37,10 @@ export function forestCount(L) {
 }
 // THE GROUND'S COLOUR at a cell (linear RGB into out[o..o+2]): by its kind (sea, sand, soil, rock, cliff, river, lake),
 // greener near fresh water, darker under a wood, the rock in its beds as the Erosion Lab bands it
+// (the trees over the cells within ROCK_WOOD of a cell, the nearer counting more: a bell, so no cell's edge shows)
+// (BARE: the slopes, in degrees, between which a wooded rock slope goes over to a bare face)
+const BARE = [62, 80], ROCK_WOOD = 3, WOOD_W = []; for (let b = -ROCK_WOOD; b <= ROCK_WOOD; b++) for (let a = -ROCK_WOOD; a <= ROCK_WOOD; a++) WOOD_W.push([a, b, Math.exp(-(a * a + b * b) / 5)]);
+function woodRound(forest, n, i, j) { let s = 0; for (const [a, b, w] of WOOD_W) { const p = i + a, q = j + b; if (p >= 0 && q >= 0 && p < n && q < n) s += w * forest[q * n + p]; } return s; }
 export function cellColour(L, k, C, forest, out, o) {
   const n = L.n, i = k % n, j = (k / n) | 0, kind = L.kind[k], h = L.height[k], sl = L.slope[k];
   const r = hash2(i, j), big = vnoise(i / 22, j / 22), mid = vnoise(i / 6 + 40, j / 6 + 40);
@@ -52,8 +59,12 @@ export function cellColour(L, k, C, forest, out, o) {
     if (sl > 18) a = mix(a, C.scree, Math.min(0.7, (sl - 18) / 20));
     if (kind === 5 || kind === 6) a = [a[0] * 0.55, a[1] * 0.6, a[2] * 0.55];
   }
-  const f = forest ? Math.min(1, forest[k] / 3) : 0;
-  if (f > 0 && kind !== 0) a = mix(a, C.forest, f * 0.75);
+  let f = forest ? Math.min(1, forest[k] / 3) : 0;
+  // (DINO VIEW 3: a wooded rock slope is no bare face. The rock is pale limestone now, and between the trees of a wooded
+  // slope it would shine through as bare as a cliff's; there it wears the wood's floor, by how thick the trees
+  // stand over the cells round it, and less the steeper it is, gradually: a face as steep as a wall is bare limestone)
+  if (forest && (kind === 3 || kind === 4)) { const u = Math.max(0, Math.min(1, (sl - BARE[0]) / (BARE[1] - BARE[0]))); f = Math.min(1, woodRound(forest, n, i, j) / 5) * 1.1 * (1 - 0.9 * u * u * (3 - 2 * u)); }
+  if (f > 0 && kind !== 0) a = mix(a, C.forest, Math.min(1, f) * 0.75);
   const sh = 1 + (r - 0.5) * 0.1 + (mid - 0.5) * 0.12;
   out[o] = a[0] * sh; out[o + 1] = a[1] * sh; out[o + 2] = a[2] * sh;
 }

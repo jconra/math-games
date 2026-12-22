@@ -8,6 +8,7 @@
 //   flora.plant(id | recipe, { seed, growth, quality | triangles, shadow })   -> THREE.Mesh (its .userData.plant: the numbers)
 //   flora.field(id | recipe, count, { seed, quality | triangles, shadow })     -> THREE.InstancedMesh with .place(i, x, y, z, turn, size)
 //   flora.setSun(direction, colour), flora.setSky(sky, ground), flora.setWind(dirX, dirZ, strength), flora.lessons.*
+//   new Flora({ landLight: true }), flora.setLand({ map, world })               each copy's sun by the slope it stands on (landlight.js)
 //   flora.memory() -> bytes of texture
 //
 // What a game gets without asking: leaves that are truly see-through between (cut-out, edges smoothed where the screen
@@ -27,6 +28,7 @@ import { onSupport } from './support.js?v=46';
 import { WIND_ALL_GLSL, SWAY_GLSL, WIND_WAVES, WIND_START } from './wind.js?v=46';
 import { fxShaders, fxNumbers, Visitors, shutPose, SHY_SHADOW } from './fantasy.js?v=50';
 import { RISE_GLSL, riseVec, riseAt } from './rise.js?v=1';
+import { LAND_K, LAND_VERT, LAND_FRAG } from './landlight.js?v=1';
 export { riseVec, riseAt };
 
 // A COPY'S OWN LOOK (FLORA MAKER): each placed copy of a field or stand may carry a leaf tint, a flower tint and a
@@ -113,7 +115,7 @@ uniform vec4 uRise;          // (DINO VIEW 1: a copy's rise from the ground by i
 #endif
 ${WIND_ALL_GLSL}
 ${SWAY_GLSL}
-${RISE_GLSL}
+${RISE_GLSL}${LAND_VERT}
 varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec4 vData; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec4 vVary; varying vec2 vH;
 varying float vBkW;          // (FLORA BARK 4: how many copies of the bark strip round this stem, 0 where the rows are not broken)
 #ifdef FLORA_MOSS
@@ -134,6 +136,9 @@ void main() {
   #endif
   vec4 wp = m * vec4(position, 1.0);
   vec3 base = m[3].xyz; float sc = length(m[1].xyz);
+  #ifdef FLORA_LAND
+    vLand = floraLand(base.xz);          // (DINO VIEW 3: the sun's strength on the slope it stands on)
+  #endif
   if (dot(aFace, aFace) > 0.25 && uTurn > 0.0) {          // a leaf card: seen edge-on it would be a streak, so it swings about its middle to face the viewer
     vec3 cw = (m * vec4(aCard, 1.0)).xyz, nw = normalize(mat3(m) * aFace), vw = normalize(cameraPosition - cw);
     float f = dot(nw, vw), k = clamp((length(aFace) - 0.5) * 2.0, 0.0, 1.0); if (f < 0.0) { nw = -nw; f = -f; }          // (k: how far it may swing; a flower head's face, a short aFace, only a little, so it shows as much of itself as the modelled head it stands for)
@@ -215,7 +220,7 @@ uniform float uBarkFull[${BARK_SLOTS}];          // (each strip's size round a s
 #ifdef FLORA_PAGE2
   uniform sampler2D uAtlas2;          // (the atlas's second page: a card whose corners have u from 1 to 2 is on it; FLORA GROUND)
 #endif
-uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uSoil;
+uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uSoil;${LAND_FRAG}
 uniform vec4 uLessons;      // crown normals, darker inside, light through leaves, a tint per copy
 uniform vec4 uMore;         // self-shade, edge-on fade, cut-off, (spare)
 uniform vec3 uTint; uniform float uFlat; uniform float uGlow;
@@ -429,7 +434,7 @@ void main() {
   vec3 sky = mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * (ao * 0.7 + 0.3);
   float toSun = clamp(dot(-V, uSunDir), 0.0, 1.0);
   float through = (pow(toSun, 3.0) + clamp(-ndl * 0.7 + 0.3, 0.0, 1.0) * 0.22) * (vData.y * 0.65 + 0.35) * 0.42 + pow(toSun, 5.0) * vData.y * 0.25;
-  vec3 col = alb * (uSunCol * diff + sky) + alb * vec3(1.5, 1.2, 0.42) * uSunCol * through * (1.0 - bark) * uLessons.z * ao;
+  vec3 col = alb * (SUN_COL * diff + sky) + alb * vec3(1.5, 1.2, 0.42) * SUN_COL * through * (1.0 - bark) * uLessons.z * ao;
   col = mix(col, uSoil * 0.5, root * (1.0 - smoothstep(0.0, 0.07, vH.x)) * 0.9);
   if (vH.y > 0.0) col += mix(mix(vA, vB, clamp(t.g, 0.0, 1.0)), vC, smoothstep(0.3, 0.7, t.b)) * (0.35 + 0.65 * smoothstep(0.35, 0.7, t.r)) * vH.y * uGlow * 2.5 * (1.0 - bark);          // GLOW (FLORA MAKER): the part's own colours, of themselves, brightest along a leaf's light veins (a recipe's glow, a flower's glow)          // a tuft's feet are sunk and dark, down in the thatch (never a pale line)                             // and takes the ground's own colour at the very foot, so no card shows a straight bottom edge
   #ifdef FLORA_BAKE
@@ -555,7 +560,7 @@ uniform vec4 uBox; uniform float uH[9];          // (FLORA NEAR 3: each view's o
 varying vec2 vP; varying vec4 vHk;
 ${WIND_ALL_GLSL}
 uniform vec4 uRise;
-${RISE_GLSL}
+${RISE_GLSL}${LAND_VERT}
 varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying float vDust; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2; varying vec3 vW; varying float vBarkT; varying vec3 vCap;
 #include <common>
 #include <fog_pars_vertex>
@@ -569,6 +574,9 @@ void main() {
   // its corners off the screen, so not one of its pixels is even looked at)
   float rise = uRise.y > 0.0 ? floraRise(distance(cameraPosition, base), sc) : 1.0;
   if (aVary.w >= 0.999 || rise <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  #ifdef FLORA_LAND
+    vLand = floraLand(base.xz);          // (DINO VIEW 3: as the whole tree's, from the same root)
+  #endif
   vec3 centre = (m * vec4(0.0, uImp.y, 0.0, 1.0)).xyz, dW = normalize(cameraPosition - centre);
   vec3 dL = vec3(dot(r0, dW), max(dot(r1, dW), 0.03), dot(r2, dW));          // the way to the viewer in the plant's own frame (never from below)
   dL /= abs(dL.x) + abs(dL.y) + abs(dL.z);
@@ -602,7 +610,7 @@ uniform sampler2D uCol; uniform sampler2D uNor; uniform sampler2D uExt;
 #endif
 uniform vec4 uImp; uniform vec4 uLessons; uniform vec4 uMore; uniform vec3 uLeafA; uniform vec3 uLeafB; uniform float uBias; uniform float uBlend; uniform float uEdge;
 ${DUST_GLSL()}
-uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uTint;
+uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform vec3 uGroundCol; uniform vec3 uTint;${LAND_FRAG}
 varying vec2 vQ; varying vec4 vCell; varying vec2 vF; varying vec4 vVary; varying float vDust; varying vec3 vR0; varying vec3 vR1; varying vec3 vR2; varying vec3 vW; varying float vBarkT; varying vec3 vCap;
 uniform vec4 uBox; varying vec2 vP; varying vec4 vHk;
 uniform vec3 uBarkLo; uniform vec3 uBarkHi; uniform float uBarkOn; uniform vec3 uCapA; uniform float uCapOn;
@@ -644,7 +652,7 @@ void main() {
   vec3 sky = mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * (ao * 0.7 + 0.3);
   float toSun = clamp(dot(-V, uSunDir), 0.0, 1.0);
   float through = (pow(toSun, 3.0) + clamp(-ndl * 0.7 + 0.3, 0.0, 1.0) * 0.22) * T * 0.42 + pow(toSun, 5.0) * max(T - 0.35 * leaf, 0.0) / 0.65 * 0.25;
-  vec3 col = alb * (uSunCol * diff + sky) + alb * vec3(1.5, 1.2, 0.42) * uSunCol * through * uLessons.z * ao;
+  vec3 col = alb * (SUN_COL * diff + sky) + alb * vec3(1.5, 1.2, 0.42) * SUN_COL * through * uLessons.z * ao;
   #ifdef PIC_GLOW
     vec4 gq = four(uGlowT, q); col += gq.rgb / max(gq.a, 0.02) * uGlow;
   #endif
@@ -828,7 +836,7 @@ const _M = new THREE.Matrix4(), _V2 = new THREE.Vector2(), _Q = new THREE.Quater
 const toRGB = (c) => (Array.isArray(c) ? c : [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
 
 export class Flora {
-  constructor({ style = 'real', plants = null, scale = 1, coverage = true, anisotropy = 4, recipes = null, renderer = null, barkDepth = 2, damp = MOSS_START.damp, moss = MOSS_START.moss, lichen = MOSS_START.lichen, mossOn = MOSS_START.on, barkFine = true } = {}) {
+  constructor({ style = 'real', plants = null, scale = 1, coverage = true, anisotropy = 4, recipes = null, renderer = null, barkDepth = 2, damp = MOSS_START.damp, moss = MOSS_START.moss, lichen = MOSS_START.lichen, mossOn = MOSS_START.on, barkFine = true, landLight = false } = {}) {
     this.style = style; this.renderer = renderer; this.recipes = { ...RECIPE, ...(recipes || {}) };
     const ids = plants || Object.keys(this.recipes), names = new Set();
     for (const id of ids) for (const c of cellsOf(this.recipeOf(id))) names.add(c);
@@ -857,8 +865,10 @@ export class Flora {
       uTint: { value: new THREE.Color(1, 1, 1) }, uRise: { value: new THREE.Vector4(0, 0, 0, 1) }, uGlow: { value: 1 }, uRows: { value: this.barkDepth >= 2 ? 1 : 0 }, uBarkK: { value: new THREE.Vector4(0.4, 0.15, 0, 0) }, uBarkFull: { value: BARKS.map((b) => BARK_FULL[b] ?? 0.3).concat(new Array(BARK_SLOTS - BARKS.length).fill(0.3)) }, uTurn: { value: 0.9 }, uBakeBall: { value: new THREE.Vector4(1, 0, 8, 0) }, uBakeBox: { value: new THREE.Vector4(1, 0, 0, 0) }, uBakeH: { value: new Array(9).fill(1) }, uFlat: { value: 0 }, uLessons: { value: new THREE.Vector4(1, 1, 1, 1) }, uMore: { value: new THREE.Vector4(1, 1, 0.45, 0) },
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     };
+    // (DINO VIEW 3: the land's broad slopes under every copy, landlight.js; its lines compiled only when asked for)
+    this.landDef = landLight ? { FLORA_LAND: 1 } : {}; if (landLight) { this.uniforms.uLandN = { value: null }; this.uniforms.uLandK = { value: new THREE.Vector4(...LAND_K) }; }
     this.coverage = coverage;
-    this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, fog: true, defines: { ...(coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), FLORA_BARK_DEPTH: this.barkDepth } });
+    this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, fog: true, defines: { ...(coverage ? { FLORA_COVERAGE: 1 } : {}), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), ...this.landDef, FLORA_BARK_DEPTH: this.barkDepth } });
     this.material.alphaToCoverage = !!coverage; this.material.extensions = { derivatives: true };
     // FLORA BARK 2: moss and lichen (lib/moss.js) and a kind's own finer bark strip, drawn by a material of the kind's own
     // (the library's shader with the kind's numbers); a kind with neither is drawn by the shared material, as before
@@ -1125,9 +1135,9 @@ export class Flora {
     const capTint = () => { const cr = recipe && recipe.looks && (recipe.foliage || []).find((f) => f.part === 'cap'), ca = cr && ((cr.leaf && cr.leaf.a) || (recipe.leaf && recipe.leaf.a));
       return ca ? { uCapA: { value: (() => { const c = toRGB(ca).map((v) => Math.pow(v / 255, 2.2)); return new THREE.Vector3(...c); })() }, uCapOn: { value: 1 } } : { uCapA: { value: new THREE.Vector3(1, 1, 1) }, uCapOn: { value: 0 } }; };
     const U = this.uniforms, T = passes.map((p) => p[0].texture), material = new THREE.ShaderMaterial({ vertexShader: PIC_VERT, fragmentShader: PIC_FRAG, fog: true, side: THREE.DoubleSide,
-      defines: { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(glows ? { PIC_GLOW: 1 } : {}) },
+      defines: { ...(this.coverage ? { FLORA_COVERAGE: 1 } : {}), ...(glows ? { PIC_GLOW: 1 } : {}), ...this.landDef },
       uniforms: { uCol: { value: T[0] }, uNor: { value: T[1] }, uExt: { value: T[2] }, ...(glows ? { uGlowT: { value: T[3] }, uGlow: U.uGlow } : {}), uImp: { value: new THREE.Vector4(R, cy, G, P.height) }, uBend: { value: B }, uBox: { value: new THREE.Vector4(box.reach, 0, 0, 0) }, uH: { value: box.H }, uBias: { value: far.bias ?? 0 }, uBlend: { value: far.blend ?? 1 }, uEdge: { value: far.edge ?? 1 },
-        uLeafA: { value: lin(leaf.a) }, uLeafB: { value: lin(leaf.b) }, ...barkTint(), ...capTint(), uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uGroundCol: U.uGroundCol, uTint: U.uTint, uRise: U.uRise, uLessons: U.uLessons, uMore: U.uMore,
+        uLeafA: { value: lin(leaf.a) }, uLeafB: { value: lin(leaf.b) }, ...barkTint(), ...capTint(), uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uGroundCol: U.uGroundCol, uTint: U.uTint, uRise: U.uRise, uLessons: U.uLessons, uMore: U.uMore, ...(this.landDef && this.landDef.FLORA_LAND ? { uLandN: U.uLandN, uLandK: U.uLandK } : {}),
         uTime: U.uTime, uWind: U.uWind, windTime: U.windTime, windAmp: U.windAmp, windFreq: U.windFreq, windSpeed: U.windSpeed, windShift: U.windShift, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) } });
     material.alphaToCoverage = !!this.coverage;
     const bytes = Math.round(passes.reduce((s, p) => s + (G * p[2]) ** 2 * 4, 0) * 4 / 3), self = this;
@@ -1208,6 +1218,8 @@ export class Flora {
     if (this._sunBaked.distanceTo(this.uniforms.uSunDir.value) > 0.01) { this._sunBaked.copy(this.uniforms.uSunDir.value); for (const s of this._shadows) this._bakeShadow(s); }
   }
   setSky(sky, ground, soil) { if (sky) this.uniforms.uSkyCol.value.copy(sky); if (ground) this.uniforms.uGroundCol.value.copy(ground); if (soil) this.uniforms.uSoil.value.copy(soil); }
+  // (DINO VIEW 3: the land the copies stand on, landlight.js; only on a Flora made with landLight)
+  setLand({ map, world }) { if (!this.uniforms.uLandN) return; this.uniforms.uLandN.value = map; this.uniforms.uLandK.value.x = map ? 1 / world : 0; }
   // The ground under a meadow, painted with the same blades as the tufts (repeats without a seam): colour it in a ground
   // shader as mix(A, B, green) * (red * 1.55 + 0.14) * groundLight(), with the meadow's own two leaf colours A and B.
   groundTexture(size = 1024) {

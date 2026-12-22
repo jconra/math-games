@@ -1,0 +1,108 @@
+// THE AIR AND THE DARK END (DINO VIEW 3): one haze and one shade for everything the Dino Lab draws.
+//
+// THE HAZE (the game's maker, 2026-12-21: "Yes (a small change; my pick)" to a blue haze that grows with distance). Before,
+// three.js's fog began 900 m off and mixed in one flat colour, so the island's far peaks stood as dark and sharp as the near
+// ones. In photographs of jungle islands (rigs/dino-view-3/hazem.py) the far land goes blue first and pale after: of the way
+// from its own colour to the sky's at the horizon, land some kilometres off has gone a tenth in red, a fifth in green and a
+// third in blue. So here:
+//   - how much air lies between the eye and a spot decides it, by its true distance, the blue going first (HAZE.rgb);
+//   - the air thins with height (HAZE.high metres to a third), so from high over the island it stays clear;
+//   - its colour is the sky's own at the horizon that way, warm toward a low sun, through the same tone curve as the dome
+//     (cloudSky.js skyAt), so at any hour far land and the far sea melt into the sky behind them with no line.
+// It is written into three.js's own fog lines (ShaderChunk), which every material here already takes: whole trees, far tree
+// pictures, grass, the ground, the sea and the fresh water, the animals and their flat pictures. One sum for all of them, so
+// nothing takes it differently. Under the sea the old fog runs as it did (sea.js sets its colour and reach).
+//
+// THE SHADE (his words: "Dark green is good. Black is not. Maybe dial back shadows a bit?"). The film-like tone curve (ACES)
+// has a toe: it presses the darkest tones to nothing, so ground and leaves that got a twentieth of the sun's light came out
+// at a lightness of 1 to 4, where the photographs' shade is 12 to 16. The curve is kept, and what it takes from the dark end
+// is given back in the shade's own colour (a deep green stays green): SHADE.lift times the light itself, fading out by the
+// middle tones, so sunlit leaves, sand and sky do not change.
+//
+//   installAir(THREE)       once, before any material is made (main.js, first thing after three.js)
+//   AIR                     the numbers every shader reads (plain objects, shared): set by setAir each frame
+//   setAir({ DL, SUN, sea, under })   the day's light (daylight.js), the way to the sun, the sea's height, the eye under water
+//   HAZE.amount, SHADE.depth          the two dials (the Clock window, "The light"): 0 .. 2, 1 as measured
+//   hazeShares(way, eyeY)   the haze in [red, green, blue] along a way from the eye, the same sum in JavaScript (tests)
+//   liftOf(v)               what the shade gives back to a tone v, the same sum (tests)
+// (No three.js import: main.js hands it in, so the sums can be tested without a browser.)
+
+// per: how much of the green the haze has taken after a kilometre of sea-level air (a share, small); rgb: the other colours'
+// against it; bend: over 1, slow near and quicker further on; full, over: where even thin air is wholly sky (metres: the
+// sea's edge)
+export const HAZE = { amount: 1, per: 0.26, rgb: [0.5, 1, 1.75], bend: 1.6, high: 600, full: [9000, 24000] };
+// lift: the share of a dark tone given back; to: the tone (on the curve's own scale) by which it has mostly faded
+export const SHADE = { depth: 1, lift: 0.62, to: 0.1 };
+export const AIR = { k: { x: 0, y: 1 / 600, z: 1, w: 0 }, away: { x: 0.4, y: 0.55, z: 0.76 }, toward: { x: 0.46, y: 0.63, z: 0.82 }, glow: { x: 0, y: 0, z: 0 }, sun: { x: 0, y: 1, z: 0 }, shade: { x: 0, y: 100 } };
+const f = (v) => (Number.isInteger(v) ? v + '.0' : String(v));
+
+// (the lift by the dial: 1 as measured; 0, the lightest, twice that; 2, as dark as the tone curve alone makes it)
+export const liftNow = () => SHADE.lift * Math.max(0, 2 - SHADE.depth);
+export function liftOf(v, lift = liftNow()) { return lift * v * Math.exp(-(v / SHADE.to) * (v / SHADE.to)); }
+export function hazeShares(way, eyeY, sea = 0, amount = HAZE.amount) {
+  const d = Math.hypot(way[0], way[1], way[2]), q = 1 / HAZE.high, h0 = Math.max(0, eyeY - sea), h1 = Math.max(0, h0 + way[1]), dh = (h1 - h0) * q;
+  const thin = Math.abs(dh) > 0.01 ? (Math.exp(-h0 * q) - Math.exp(-h1 * q)) / dh : Math.exp(-h0 * q), od = Math.pow(d * thin * HAZE.per * amount / 1000, HAZE.bend);
+  const s = Math.min(1, Math.max(0, (d - HAZE.full[0]) / (HAZE.full[1] - HAZE.full[0]))), far = amount > 0 ? s * s * (3 - 2 * s) : 0;
+  return HAZE.rgb.map((c) => Math.max(1 - Math.exp(-od * c), far));
+}
+
+let done = false;
+export function installAir(THREE) {
+  if (done) return; done = true;
+  const C = THREE.ShaderChunk;
+  // (the numbers, on every material that has a fog: the library's and the flat pictures' own shaders copy UniformsLib.fog;
+  // plain objects, not vectors, so a copy of a material's uniforms still holds these very ones)
+  const add = (u) => { u.airK = { value: AIR.k }; u.airAway = { value: AIR.away }; u.airToward = { value: AIR.toward }; u.airGlow = { value: AIR.glow }; u.airSun = { value: AIR.sun }; u.airShade = { value: AIR.shade }; };
+  add(THREE.UniformsLib.fog); for (const k of Object.keys(THREE.ShaderLib)) { const u = THREE.ShaderLib[k].uniforms; if (u && u.fogColor) add(u); }
+  // the way from the eye to each point, in the world (the view's turn undone)
+  C.fog_pars_vertex = '#ifdef USE_FOG\n  varying float vFogDepth; varying vec3 vAirWay;\n#endif';
+  C.fog_vertex = '#ifdef USE_FOG\n  vFogDepth = - mvPosition.z; vAirWay = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;\n#endif';
+  C.fog_pars_fragment = `#ifdef USE_FOG
+  uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; varying float vFogDepth; varying vec3 vAirWay;
+  uniform vec4 airK; uniform vec3 airAway, airToward, airGlow, airSun;
+  // (how much of the sky's colour the air between has laid over a spot, in red, green and blue)
+  vec3 airShares(vec3 way) {
+    float d = length(way), h0 = max(cameraPosition.y - airK.w, 0.0), h1 = max(h0 + way.y, 0.0), dh = (h1 - h0) * airK.y;
+    float thin = abs(dh) > 0.01 ? (exp(-h0 * airK.y) - exp(-h1 * airK.y)) / dh : exp(-h0 * airK.y);
+    float od = pow(d * thin * airK.x + 1e-9, ${f(HAZE.bend)});
+    return max(1.0 - exp(-od * vec3(${HAZE.rgb.map(f).join(', ')})), vec3(smoothstep(${f(HAZE.full[0])}, ${f(HAZE.full[1])}, d) * step(1e-9, airK.x)));
+  }
+  // (the sky at the horizon that way: cloudSky.js skyAt with no height to it)
+  vec3 airColour(vec3 dir) {
+    float l = length(airSun.xz), t = l < 1e-4 ? 0.0 : pow(clamp(dot(dir.xz, airSun.xz / max(l, 1e-4)) * 0.5 + 0.5, 0.0, 1.0), 3.0), sd = max(dot(dir, airSun), 0.0), s5 = sd * sd * sd * sd * sd;
+    return mix(airAway, airToward, t) + airGlow * (s5 * 0.45 + pow(sd, 48.0) * 0.9);
+  }
+#endif`;
+  // (laid over the finished colour in light, not in the screen's numbers: squared and rooted, near enough)
+  C.fog_fragment = `#ifdef USE_FOG
+  if (airK.z < 0.5) gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth));
+  else {
+    vec3 airF = airShares(vAirWay), airC = airColour(normalize(vAirWay));
+    #if defined( TONE_MAPPING )
+      airDry = 1.0;   // (the sky's colour as the dome draws it, whatever the spot itself takes)
+      airC = toneMapping(airC);
+    #endif
+    airC = linearToOutputTexel(vec4(airC, 1.0)).rgb;
+    gl_FragColor.rgb = sqrt(mix(gl_FragColor.rgb * gl_FragColor.rgb, airC * airC, airF));
+  }
+#endif`;
+  // the tone curve with its dark end given back
+  const T = C.tonemapping_pars_fragment, was = 'color = ACESInputMat * color;\n\tcolor = RRTAndODTFit( color );\n\tcolor = ACESOutputMat * color;\n\treturn saturate( color );';
+  if (!T.includes(was)) throw new Error('air.js: three.js\'s ACES lines are not as expected; the shade cannot be lifted');
+  C.tonemapping_pars_fragment = T.replace('uniform float toneMappingExposure;', 'uniform float toneMappingExposure; uniform vec2 airShade; float airDry = 1.0;')
+    .replace(was, 'float airV = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) * airShade.y; vec3 airUp = color * ( airDry * airShade.x * exp( - airV * airV ) );\n\t' + was.replace('saturate( color )', 'saturate( color + airUp )'));
+  // (nothing under the sea's surface is lifted: the sea floor goes over to the deep's own dark blue, and lifted it stood out
+  // against it with an edge)
+  C.tonemapping_fragment = '#ifdef AIR_NOLIFT\n  airDry = 0.0;\n#elif defined( USE_FOG )\n  airDry = smoothstep(airK.w - 2.0, airK.w, cameraPosition.y + vAirWay.y);\n#endif\n' + C.tonemapping_fragment;
+}
+// each frame, with the day's light
+export function setAir({ DL, SUN, sea = 0, under = false }) {
+  const c = (o, a, k = 1) => { o.x = a.r * k; o.y = a.g * k; o.z = a.b * k; };
+  AIR.k.x = HAZE.per * HAZE.amount / 1000; AIR.k.y = 1 / HAZE.high; AIR.k.z = under ? 0 : 1; AIR.k.w = sea;
+  c(AIR.away, DL.horizon); c(AIR.toward, DL.toward); c(AIR.glow, DL.sun, DL.glow); AIR.sun.x = SUN.x; AIR.sun.y = SUN.y; AIR.sun.z = SUN.z;
+  AIR.shade.x = liftNow(); AIR.shade.y = 1 / SHADE.to;
+}
+// the sea's and the fresh water's own sheets keep the tone curve as it is (their dark blue is a colour, not a shade)
+export function noLift(material) { (material.defines ||= {}).AIR_NOLIFT = ''; return material; }
+// a material with no fog in it (the sky's dome) takes the same tone curve
+export function airOn(uniforms) { uniforms.airShade = { value: AIR.shade }; return uniforms; }
