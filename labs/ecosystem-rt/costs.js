@@ -403,7 +403,11 @@ export const TABLE = [
 ];
 // (THE FAMILY RULE, the real-time lab: how many of a kind of this adult weight, never fewer than 2)
 export const familyOf = (adultKg, T) => Math.max(2, Math.round(T.familyN * Math.pow(Math.max(0.05, adultKg) / 1000, -T.familyPower)));
-export const tableWith = (over) => { const T = {}; for (const g of TABLE) for (const it of g.items) T[it[0]] = it[1]; return Object.assign(T, over || {}); };
+export const tableWith = (over) => { const T = {}; for (const g of TABLE) for (const it of g.items) T[it[0]] = it[1]; Object.assign(T, over || {}); quickRead(T); return T; };
+// (round twenty-seven: the table has over 300 numbers, put in one by one, and an object filled so is kept by the browser as a dictionary, looked up
+// by name at every read, thousands of times a step. An object something else is made from is kept in fixed places instead: the same
+// table, read several times quicker)
+function quickRead(T) { function From() {} From.prototype = T; return new From(); }
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

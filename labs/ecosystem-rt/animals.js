@@ -114,6 +114,7 @@ export class Animal {
     this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0; this.asideS = 0; this.squeezeT = -1e9;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
+    this.story = null;   // (what has happened to it (story.js): here so every animal has the same shape from the start, which the browser reads quicker)
   }
 }
 
