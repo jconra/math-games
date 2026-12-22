@@ -14,6 +14,7 @@ import { makeAnimal, FLEE, FIGHT, STALK, CHASE, GRAZE, REST, DRINK, TO_WATER, ID
 import { CAUSES, wake } from '../behaviour.js?v=29';
 import { readLand } from '../../erosion/landfile.js';
 import { groupsNow } from '../herds.js?v=29';
+import * as PH from '../physics.js?v=29';
 
 const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false, n: 0 }]));
 // (a staged scene on the lab's own land, no seasons, nobody but who is put there)
@@ -1936,4 +1937,34 @@ test('round twenty-six: "a pack goes together" is a dial: at 0.55 a pack mate go
     run(sim, 300, () => { for (const b of [L, M]) { b.water = 1; b.energy = b.eMax; b.tired = 0; if (b.why === WHY_PACK_WATER || b.why === WHY_PACK_DRINK) told++; } F.energy = F.eMax; F.tired = 0; return false; }); } return told; };
   const one = go(1), half = go(0.55), none = go(0); if (process.env.SHOW) console.log({ one, half, none });
   assert.equal(none, 0); assert.ok(half > 0 && half < one, 'between: ' + [none, half, one]);
+});
+
+// ---------------------------------------------------------------- round twenty-seven: the same results, sooner ----
+// (the path search as it was before round twenty-seven, cell for cell: the quick one must give the very same ways)
+function oldFindFine(n, open, si, sj, gi, gj, { goalR = 1.5, maxNodes = 60000, corners = false } = {}) {
+  const N = n * n, G0 = new Float32Array(N), P = new Int32Array(N), SEEN = new Uint8Array(N), HK = new Float32Array(1 << 18), HV = new Int32Array(1 << 18); let hn = 0;
+  const h = (i, j) => { const dx = Math.abs(i - gi), dy = Math.abs(j - gj); return Math.max(0, (dx > dy ? dx + 0.4142 * dy : dy + 0.4142 * dx) - goalR); };
+  const swap = (a, b) => { const k = HK[a], v = HV[a]; HK[a] = HK[b]; HV[a] = HV[b]; HK[b] = k; HV[b] = v; };
+  const push = (k, v) => { let c = hn++; HK[c] = k; HV[c] = v; while (c > 0) { const p = (c - 1) >> 1; if (HK[p] <= HK[c]) break; swap(p, c); c = p; } };
+  const pop = () => { const v = HV[0], k = HK[0]; hn--; HK[0] = HK[hn]; HV[0] = HV[hn]; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < hn && HK[l] < HK[m]) m = l; if (r < hn && HK[r] < HK[m]) m = r; if (m === c) break; swap(m, c); c = m; } return [v, k]; };
+  const s0 = sj * n + si; P[s0] = -1; SEEN[s0] = 1; push(h(si, sj), s0); let best = s0, bestH = h(si, sj), popped = 0, goal = -1;
+  while (hn > 0) { const [c, popK] = pop(), i = c % n, j = (c / n) | 0, gc = G0[c]; if (popK - h(i, j) > gc + 1e-3) continue; if (++popped > maxNodes) break;
+    const hc = h(i, j); if (hc < bestH) { bestH = hc; best = c; } if ((i - gi) ** 2 + (j - gj) ** 2 <= goalR * goalR) { goal = c; break; }
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue; const q = nj * n + ni; if (!open(q)) continue;
+      if (!corners && di !== 0 && dj !== 0 && (!open(j * n + ni) || !open(nj * n + i))) continue; const ng = gc + (di !== 0 && dj !== 0 ? 1.4142 : 1); if (!SEEN[q] || ng < G0[q]) { SEEN[q] = 1; G0[q] = ng; P[q] = c; push(ng + h(ni, nj), q); } } }
+  const end = goal >= 0 ? goal : best; if (goal < 0 && bestH >= h(si, sj) - 0.5) return null; const out = []; for (let c = end; c >= 0; c = P[c]) out.push(c); out.reverse(); out.reached = goal >= 0; return out;
+}
+test('round twenty-seven: the quick path search gives the same ways as the old one, cell for cell: reached, not joined, and cut short', () => {
+  const n = 96; let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let reached = 0, part = 0, none = 0;
+  for (let map = 0; map < 12; map++) {
+    // (ground with shut cells strewn about, a wall or two, thicker on some maps, so some places are joined only by corners or not at all)
+    const m = new Uint8Array(n * n), thick = 0.05 + 0.035 * map; for (let c = 0; c < n * n; c++) m[c] = rnd() < thick ? 0 : 1;
+    for (let w = 0; w < 3; w++) { const at = 10 + (rnd() * 76 | 0); for (let t = 0; t < n; t++) if (rnd() < 0.97) m[w % 2 ? at * n + t : t * n + at] = 0; }
+    const comp = new Int32Array(n * n).fill(-1); let nc = 0; for (let s = 0; s < n * n; s++) { if (!m[s] || comp[s] >= 0) continue; const st = [s]; comp[s] = nc; while (st.length) { const c = st.pop(), x = c % n; for (const q of [x > 0 ? c - 1 : -1, x < n - 1 ? c + 1 : -1, c - n, c + n]) if (q >= 0 && q < n * n && m[q] && comp[q] < 0) { comp[q] = nc; st.push(q); } } nc++; }
+    for (let t = 0; t < 40; t++) { let a, b; do a = rnd() * n * n | 0; while (!m[a]); do b = rnd() * n * n | 0; while (!m[b]);
+      for (const corners of [false, true]) for (const maxNodes of [60000, 700]) {
+        const ways = PH.waysOf(n, m, corners), si = a % n, sj = (a / n) | 0, gi = b % n, gj = (b / n) | 0, old = oldFindFine(n, (q) => m[q] === 1, si, sj, gi, gj, { corners, maxNodes });
+        const now = PH.findFine(n, ways, si, sj, gi, gj, { maxNodes, least: corners ? 0 : PH.leastTo(n, comp, comp[a], gi, gj) });
+        assert.deepEqual(now && [...now], old && [...old], 'map ' + map + ', from ' + a + ' to ' + b + (corners ? ' by corners' : '')); if (old) assert.equal(now.reached, old.reached); if (!old) none++; else if (old.reached) reached++; else part++; } } }
+  assert.ok(reached > 200 && part > 100 && none > 20, 'every sort of answer was tried: ' + [reached, part, none]);
 });

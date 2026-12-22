@@ -13,7 +13,7 @@
 // year's are settings of a run (setClock, from sim.js); every module reads them through these live bindings.
 // Nothing here knows about animals: they read and eat the amounts.
 import { hash2 } from './rng.js?v=29';
-import { makeObstacles, blocks, findFine } from './physics.js?v=29';
+import { makeObstacles, blocks, findFine, waysOf, leastTo } from './physics.js?v=29';
 
 export const TICK = 0.5;                            // seconds in a tick: the seen clock's smallest step
 export let DAY_SECS = 1800, TPD = 3600, DPY = 4, TPY = 14400, DAYX = 48;   // a day in real seconds, ticks a day, days a year, ticks a year, the day clock's multiple
@@ -419,6 +419,24 @@ function sampleIsland(L, TT) {
       if (hit < 0) continue; const P = []; for (let f = hit; f >= 0; f = prev.get(f)) P.push([(f % fn + 0.5) * fc, (((f / fn) | 0) + 0.5) * fc]); P.reverse(); return { m2, P, kg: c === cls ? 0 : OUT_KG[c] }; }
     return null; };
   const pocketOut = (x0, y0, kg, si, sj) => { const out = outOf(clsOfKg(kg), si, sj); if (out === null) return null; const t = thin(out.m2, x0, y0, out.P); t.reached = false; t.outKg = out.kg; return t; };
+  // (round twenty-seven: THE WAY between two open cells of a class's ground, cell by cell. The ground
+  // never changes in a run, so a way asked for again is the one found before: the last KEPT_WAYS are kept, for each class)
+  const KEPT_WAYS = 2048;
+  const joined4 = (m) => { const N = fn * fn, C = new Int32Array(N).fill(-1), st = new Int32Array(N); let nc = 0;   // (the ground joined by its cells' sides alone: what a walk that never slips between two cells at a corner can get to)
+    for (let s0 = 0; s0 < N; s0++) { if (!m[s0] || C[s0] >= 0) continue; let sp = 0; st[sp++] = s0; C[s0] = nc;
+      while (sp) { const c = st[--sp], x = c % fn; if (x > 0 && m[c - 1] && C[c - 1] < 0) { C[c - 1] = nc; st[sp++] = c - 1; } if (x < fn - 1 && m[c + 1] && C[c + 1] < 0) { C[c + 1] = nc; st[sp++] = c + 1; } if (c >= fn && m[c - fn] && C[c - fn] < 0) { C[c - fn] = nc; st[sp++] = c - fn; } if (c < N - fn && m[c + fn] && C[c + fn] < 0) { C[c + fn] = nc; st[sp++] = c + fn; } }
+      nc++; }
+    return C; };
+  const wayOn = (m, si, sj, gi, gj, open) => {
+    if (m.ways8 === undefined) { m.ways8 = waysOf(fn, m, true); m.ways4 = null; m.kept = new Map(); }
+    const key = ((sj * fn + si) * fn * fn + gj * fn + gi) * 2 + (open ? 1 : 0), had = m.kept.get(key); if (had !== undefined) return had;
+    // (round twenty-four, with "Walks find their way out" on: first a way that never steps between two cells at a corner beside a shut one, as a
+    // wide body cannot; only where there is none, one that does, as before)
+    let p = null; if (open) { if (m.ways4 === null) { m.ways4 = waysOf(fn, m, false); m.comp4 = joined4(m); } p = findFine(fn, m.ways4, si, sj, gi, gj, { least: leastTo(fn, m.comp4, m.comp4[sj * fn + si], gi, gj) }); }
+    if (p === null) p = findFine(fn, m.ways8, si, sj, gi, gj);
+    const way = p === null ? null : { cells: Int32Array.from(p), reached: p.reached };
+    if (m.kept.size >= KEPT_WAYS) m.kept.delete(m.kept.keys().next().value);
+    m.kept.set(key, way); return way; };
   const findPath = (x0, y0, x1, y1, kg, open = false) => {
     const m = maskFor(clsOfKg(kg)), comp = m.comp, ci = (v) => Math.max(0, Math.min(fn - 1, Math.floor(v / fc)));
     let si = ci(x0), sj = ci(y0), gi = ci(x1), gj = ci(y1);
@@ -435,15 +453,14 @@ function sampleIsland(L, TT) {
     if (!reachable) { const g0 = near(gi, gj, own, 60); if (!g0) { const r = []; r.reached = false; return r; } [gi, gj] = g0; }
     // (round twenty-four, with it on: first a way that never steps between two cells at a corner beside a shut one, as a wide body cannot;
     // only where there is none, one that does, as before)
-    const p = (open ? findFine(fn, (q) => m[q] === 1, si, sj, gi, gj, { goalR: 1.5, maxNodes: 60000, corners: false }) : null) || findFine(fn, (q) => m[q] === 1, si, sj, gi, gj, { goalR: 1.5, maxNodes: 60000, corners: true });
-    if (!p) return null;
+    const way = wayOn(m, si, sj, gi, gj, open); if (way === null) return null;
     // (thinned: from each point it keeps the farthest point of the path it could walk to in a straight line, over the fine cells)
-    const P = p.map((q) => [(q % fn + 0.5) * fc, (((q / fn) | 0) + 0.5) * fc]); if (open) { const t = thin(m, x0, y0, P); t.reached = !!p.reached && reachable; return t; }
+    const P = Array.from(way.cells, (q) => [(q % fn + 0.5) * fc, (((q / fn) | 0) + 0.5) * fc]); if (open) { const t = thin(m, x0, y0, P); t.reached = way.reached && reachable; return t; }
     const pts = [];
     let at = [x0, y0], k = 0;
     while (k < P.length - 1) { let far = k + 1; for (let j = Math.min(P.length - 1, k + 60); j > k + 1; j--) if (lineOpen(m, at[0], at[1], P[j][0], P[j][1])) { far = j; break; } pts.push(P[far]); at = P[far]; k = far; }
     if (!pts.length && P.length) pts.push(P[P.length - 1]);
-    pts.reached = !!p.reached && reachable; return pts; };
+    pts.reached = way.reached && reachable; return pts; };
   // (ROUND TWENTY-FIVE, "Fishers go to fish they can reach" (`fishReach`): where a body of `kg` standing at x, y can fish the water in the
   // 20 m cell `c20` from: the open fine cell on its own stretch, in that cell or one of the eight beside it (so the fish are within the
   // reach it fishes from), within `edge` m of the water by its own drink map, nearest the cell's middle; null where there is none. A

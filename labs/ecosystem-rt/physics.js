@@ -81,43 +81,84 @@ export function inObstacle(O, T, x, y, h, s, r, kg) {
 }
 
 // ---- the way round, on the fine cells ----
-// A* over a grid of `n` by `n` cells, eight ways, never cutting a corner, as RMRF's astarGrid does (its goalR, maxNodes and
-// partial: the nearest point it could reach), but kept in typed arrays and without its turn penalty, so a search over the
-// land file's million fine cells takes milliseconds (round one's copy of /home/bitwizard/rmrf/js/astar.js, keyed by strings, took
-// about 47 ms a path of a few hundred metres on the fine cells against 2.5 here: rigs/ecosystem-rt2/rt2/astar_time.mjs).
-// `open(c)` says whether a cell can be stood on.
-let G = null, F = null, P = null, SEEN = null, STAMP = 0, HK = null, HV = null;
-// (round three: `corners` true lets it step between two cells that touch only at a corner, as an animal's own walk can (behaviour.js
-// steer walks in pieces of half a cell, so it slips through such a pinch): its paths, its stretches of ground (world.js) and its
-// walk then agree. Round two's paths never cut a corner while its walk did, and a herd walked through a pinch into a pocket
-// the path finder could never find the way out of)
-export function findFine(n, open, si, sj, gi, gj, { goalR = 1.5, maxNodes = 60000, corners = false } = {}) {
-  const N = n * n;
-  if (!G || G.length !== N) { G = new Float32Array(N); P = new Int32Array(N); SEEN = new Uint32Array(N); HK = new Float32Array(1 << 20); HV = new Int32Array(1 << 20); STAMP = 0; }
-  STAMP++; let hn = 0;
-  const h = (i, j) => { const dx = Math.abs(i - gi), dy = Math.abs(j - gj); return Math.max(0, (dx > dy ? dx + 0.4142 * dy : dy + 0.4142 * dx) - goalR); };
-  const push = (k, v) => { if (hn >= HK.length) return; let c = hn++; HK[c] = k; HV[c] = v; while (c > 0) { const p = (c - 1) >> 1; if (HK[p] <= HK[c]) break; const tk = HK[p], tv = HV[p]; HK[p] = HK[c]; HV[p] = HV[c]; HK[c] = tk; HV[c] = tv; c = p; } };
-  let popK = 0;
-  const pop = () => { const v = HV[0]; popK = HK[0]; hn--; HK[0] = HK[hn]; HV[0] = HV[hn]; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < hn && HK[l] < HK[m]) m = l; if (r < hn && HK[r] < HK[m]) m = r; if (m === c) break; const tk = HK[m], tv = HV[m]; HK[m] = HK[c]; HV[m] = HV[c]; HK[c] = tk; HV[c] = tv; c = m; } return v; };
-  const s0 = sj * n + si; G[s0] = 0; P[s0] = -1; SEEN[s0] = STAMP; push(h(si, sj), s0);
-  let best = s0, bestH = h(si, sj), popped = 0, goal = -1;
+// A* over a grid of `n` by `n` cells, eight ways, as RMRF's astarGrid does (its goalR, maxNodes and partial: the nearest point it
+// could reach), but kept in typed arrays and without its turn penalty, so a search over the land file's million fine cells takes
+// milliseconds (round one's copy of /home/bitwizard/rmrf/js/astar.js, keyed by strings, took about 47 ms a path of a few hundred
+// metres on the fine cells against 2.5 here: rigs/ecosystem-rt2/rt2/astar_time.mjs).
+// (round twenty-seven: this was three quarters of a run's whole time. It finds the very same ways as before, cell for cell, but
+//   - which of a cell's eight neighbours can be stepped to is worked out once for the whole land (`waysOf`: a byte a cell, a bit a
+//     way), not asked cell by cell in every search;
+//   - a search whose goal is not joined to its start by the steps it may take used to look through all the ground there is before it
+//     gave the nearest point: `least` (the shortest distance left, over the ground joined to the start) says when that nearest
+//     point has been found, and it stops there)
+// `ways`: waysOf's bytes. `least`: 0 where the goal can be reached.
+let CELLF = null, CELLI = null, STAMP = 0, HEAPF = null, HEAPE = null;   // (each cell's cost, side by side with its search's stamp and the way it was stepped to (8: the start); the heap's entries, a key (a float) and its cell)
+const HEAP = 1 << 20;
+const DI = new Int32Array([1, -1, 0, 0, 1, 1, -1, -1]), DJ = new Int32Array([0, 0, 1, -1, 1, -1, 1, -1]);
+// (coming from a cell that could step all eight ways, the cells beside both of them were reached from that one already, and for less: only
+// the ways on from here need looking at, three of eight after a straight step, five after a slanting one)
+const ONWARD = new Uint8Array(9).fill(255); for (let d = 0; d < 8; d++) for (let e = 0; e < 8; e++) if (Math.abs(DI[d] + DI[e]) <= 1 && Math.abs(DJ[d] + DJ[e]) <= 1) ONWARD[d] &= ~(1 << e);
+// (`corners` false: never between two cells that touch only at a corner unless both cells beside it are open. Round three: `corners`
+// true lets it step so, as an animal's own walk can (behaviour.js steer walks in pieces of half a cell, so it slips through such a
+// pinch): its paths, its stretches of ground (world.js) and its walk then agree. Round two's paths never cut a corner while its
+// walk did, and a herd walked through a pinch into a pocket the path finder could never find the way out of)
+export function waysOf(n, m, corners) {
+  const W = new Uint8Array(n * n);
+  for (let j = 0, c = 0; j < n; j++) for (let i = 0; i < n; i++, c++) {
+    let b = 0;
+    for (let d = 0; d < 8; d++) { const ni = i + DI[d], nj = j + DJ[d]; if (ni < 0 || nj < 0 || ni >= n || nj >= n || m[nj * n + ni] !== 1) continue;
+      if (!corners && d > 3 && (m[j * n + ni] !== 1 || m[nj * n + i] !== 1)) continue; b |= 1 << d; }
+    W[c] = b;
+  }
+  return W;
+}
+const octile = (dx, dy, goalR) => { if (dx < 0) dx = -dx; if (dy < 0) dy = -dy; const v = (dx > dy ? dx + 0.4142 * dy : dy + 0.4142 * dx) - goalR; return v > 0 ? v : 0; };
+// (the least distance left, as findFine counts it, over the cells whose number in `comp` is `own`: rings out from the goal)
+export function leastTo(n, comp, own, gi, gj, goalR = 1.5) {
+  let best = Infinity;
+  for (let r = 0; r < n && r - goalR < best; r++) { const j0 = gj - r, j1 = gj + r, i0 = gi - r, i1 = gi + r;
+    for (let j = Math.max(0, j0); j <= Math.min(n - 1, j1); j++) { const step = j === j0 || j === j1 || r === 0 ? 1 : 2 * r;
+      for (let i = i0; i <= i1; i += step) if (i >= 0 && i < n && comp[j * n + i] === own) { const v = octile(i - gi, j - gj, goalR); if (v < best) best = v; } } }
+  return best;
+}
+export function findFine(n, ways, si, sj, gi, gj, { goalR = 1.5, maxNodes = 60000, least = 0 } = {}) {
+  const N = n * n, hs = octile(si - gi, sj - gj, goalR);
+  if (least >= hs - 0.5 && least > 0) return null;   // (nowhere it can get to is nearer than where it stands)
+  if (CELLI === null || CELLI.length !== N * 2 || STAMP > 1e8) { const buf = new ArrayBuffer(N * 8); CELLF = new Float32Array(buf); CELLI = new Int32Array(buf); const hb = new ArrayBuffer(HEAP * 8); HEAPF = new Float32Array(hb); HEAPE = new Int32Array(hb); STAMP = 0; }
+  const cf = CELLF, ci = CELLI, hf = HEAPF, he = HEAPE, stamp = ++STAMP; let hn = 1;
+  const s0 = sj * n + si; cf[s0 * 2] = 0; ci[s0 * 2 + 1] = stamp << 4 | 8; hf[0] = hs; he[1] = s0;
+  let best = s0, bestH = hs, popped = 0, goal = -1, stopK = Infinity;
   const g2 = goalR * goalR;
   while (hn > 0) {
-    const c = pop(), i = c % n, j = (c / n) | 0, gc = G[c];
-    if (popK - h(i, j) > gc + 1e-3) continue;   // (an old entry: a cheaper way here was found since)
+    // (the cheapest off the heap)
+    // (the last entry goes in at the top: the hole there moves down the smaller children to the bottom, and the entry climbs back from
+    // there: the same heap as sifting it down, for half the comparing. Keys are never below 0, so their bits, read as whole numbers,
+    // sort as they do; the smaller child is picked by a shift, with nothing for the machine to guess)
+    const c = he[1], popK = hf[0]; hn--;
+    { const o = hn << 1, k = he[o], v = he[o + 1]; let p = 0, l = 1;
+      while (l + 1 < hn) { const kl = he[l << 1], kr = he[(l << 1) + 2], less = (kr - kl) >> 31; l -= less; he[p << 1] = kl + ((kr - kl) & less); he[(p << 1) + 1] = he[(l << 1) + 1]; p = l; l = 2 * p + 1; }
+      if (l < hn) { he[p << 1] = he[l << 1]; he[(p << 1) + 1] = he[(l << 1) + 1]; p = l; }
+      while (p > 0) { const u = (p - 1) >> 1, ku = he[u << 1]; if (ku < k) break; he[p << 1] = ku; he[(p << 1) + 1] = he[(u << 1) + 1]; p = u; }
+      he[p << 1] = k; he[(p << 1) + 1] = v; }
+    // (the nearest point there is has been found, and nothing left on the heap is cheap enough to change the way to it)
+    if (popK > stopK) break;
+    const j = (c / n) | 0, i = c - j * n, gc = cf[c * 2], hc = octile(i - gi, j - gj, goalR);
+    if (popK - hc > gc + 1e-3) continue;   // (an old entry: a cheaper way here was found since)
     if (++popped > maxNodes) break;
-    const hc = h(i, j); if (hc < bestH) { bestH = hc; best = c; }
+    if (hc < bestH) { bestH = hc; best = c; if (hc <= least) stopK = popK + 0.25; }
     if ((i - gi) * (i - gi) + (j - gj) * (j - gj) <= g2) { goal = c; break; }
-    for (let d = 0; d < 8; d++) {
-      const di = d < 4 ? (d === 0 ? 1 : d === 1 ? -1 : 0) : (d === 4 || d === 5 ? 1 : -1), dj = d < 4 ? (d === 2 ? 1 : d === 3 ? -1 : 0) : (d === 4 || d === 6 ? 1 : -1);
-      const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
-      const q = nj * n + ni; if (!open(q)) continue;
-      if (!corners && di !== 0 && dj !== 0 && (!open(j * n + ni) || !open(nj * n + i))) continue;   // (no corner cutting, unless asked)
-      const ng = gc + (di !== 0 && dj !== 0 ? 1.4142 : 1);
-      if (SEEN[q] !== STAMP || ng < G[q]) { SEEN[q] = STAMP; G[q] = ng; P[q] = c; push(ng + h(ni, nj), q); }
+    const from = ci[c * 2 + 1] & 15; let w = ways[c]; if (from !== 8 && ways[c - DJ[from] * n - DI[from]] === 255) w &= ONWARD[from];
+    for (; w !== 0; w &= w - 1) {
+      const d = 31 - Math.clz32(w & -w), ni = i + DI[d], nj = j + DJ[d], q = nj * n + ni, ng = gc + (d > 3 ? 1.4142 : 1), o = q * 2;
+      if (ci[o + 1] >> 4 === stamp && !(ng < cf[o])) continue;
+      cf[o] = ng; ci[o + 1] = stamp << 4 | d;
+      if (hn >= HEAP) continue;
+      let p = hn++; hf[p << 1] = ng + octile(ni - gi, nj - gj, goalR); const k = he[p << 1];
+      while (p > 0) { const u = (p - 1) >> 1, ku = he[u << 1]; if (ku <= k) break; he[p << 1] = ku; he[(p << 1) + 1] = he[(u << 1) + 1]; p = u; }
+      he[p << 1] = k; he[(p << 1) + 1] = q;
     }
   }
-  const end = goal >= 0 ? goal : best; if (goal < 0 && bestH >= h(si, sj) - 0.5) return null;
-  const out = []; for (let c = end; c >= 0; c = P[c]) out.push(c); out.reverse();
+  const end = goal >= 0 ? goal : best; if (goal < 0 && bestH >= hs - 0.5) return null;
+  const out = []; for (let c = end; ;) { out.push(c); const d = ci[c * 2 + 1] & 15; if (d === 8) break; c -= DJ[d] * n + DI[d]; } out.reverse();
   out.reached = goal >= 0; out.nodes = popped; return out;
 }
