@@ -1,0 +1,95 @@
+// DINO SEA 1: what the water knows of the land (waterland.js) and the promises its drawing keeps, checked without a browser:
+//   nice -n 10 node --test labs/dino/tests/water.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { throughWater, depthMap, depthOf, topMap, freshAttributes, shoreGround, rockiness, rippleTile, SEA_WATER, FRESH_WATER, BED, SHORE, SLOPE, SLOPE2 } from '../waterland.js';
+import { looks, forestCount, groundMaps, chunkArrays, waterArrays, CHUNK } from '../land.js?v=4';
+import { loadLand } from '../../ecosystem-rt/island.js';
+const lands = fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url));
+const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
+
+test('pale sand goes turquoise in the shallows, then blue, then the deep\'s own blue, with no step on the way', () => {
+  const at = (d) => throughWater(BED.sand, d), [r2, g2, b2] = at(4), [r1, g1] = at(1);
+  assert.deepEqual(at(0), BED.sand);
+  assert.ok(g2 > 1.8 * r2 && b2 > 1.8 * r2 && g2 > 0.85 * b2, 'turquoise at 4 m: ' + at(4)); assert.ok(g1 > r1 && g1 < 1.6 * r1, 'still sandy at 1 m: ' + at(1));
+  const [r12, g12, b12] = at(12); assert.ok(b12 > 1.25 * g12 && g12 > 4 * r12, 'blue at 12 m: ' + at(12));
+  at(60).forEach((v, i) => assert.ok(Math.abs(v - SEA_WATER.deep[i]) < 1e-9, 'nothing of the floor at 60 m'));
+  for (let d = 0; d < 60; d += 0.1) { const a = at(d), b = at(d + 0.1); a.forEach((v, i) => { assert.ok(b[i] <= v + 1e-9 && v - b[i] < 0.05, 'a step at ' + d); }); }
+  // (half the light: half the colour, sand and water alike)
+  throughWater(BED.sand.map((v) => v / 2), 5, 0.5).forEach((v, i) => assert.ok(Math.abs(v - at(5)[i] / 2) < 1e-9));
+  assert.ok(FRESH_WATER.k.every((k, i) => k > 3 * SEA_WATER.k[i]), 'a river is seen into far less than the sea');
+});
+
+test('the picture of the sea\'s floor gives back its depth, and knows the sea\'s edge from a lake\'s', async () => {
+  const L = await loadLand('dino-island-seed7', lands), n = L.n, P = depthMap(L); let shallow = 0, deep = 0, inland = 0, off = 0;
+  for (let k = 0; k < n * n; k += 7) {
+    const d = L.sea - L.height[k], got = depthOf(P[k * 4], P[k * 4 + 1]), a = P[k * 4 + 3] / 255;
+    if (L.kind[k] === 0 && d > 0 && d < 5.3) { shallow++; assert.ok(Math.abs(got - d) < 0.03, d + ' m read as ' + got); }
+    if (L.kind[k] === 0 && d >= 6 && d < 40) { deep++; assert.ok(Math.abs(got - d) < 0.03 * d + 0.1, d + ' m read as ' + got); }
+    if ((L.kind[k] === 5 || L.kind[k] === 6) && L.water[k] > 3) { inland++; if (a < SHORE * 0.35) off++; }
+    if (L.kind[k] === 0 && d > 0) assert.ok(a >= SHORE - 0.01, 'the sea is never taken for land');
+  }
+  assert.ok(shallow > 1000 && deep > 2000 && inland > 500); assert.ok(off > inland * 0.9, 'the sea\'s sheet is not drawn over ' + off + ' of ' + inland + ' lake and river spots');
+});
+
+test('no beige band round the cliffs: under the sea a steep floor is rock, a beach\'s runs on as sand', async () => {
+  const L = await loadLand('dino-island-seed7', lands), C = looks(), F = forestCount(L), M = groundMaps(L, F), n = L.n, per = Math.ceil(n / CHUNK), cliff = [0, 0, 0], beach = [0, 0];
+  for (let cj = 0; cj < per; cj++) for (let ci = 0; ci < per; ci++) {
+    const probe = chunkArrays(L, ci, cj, 8, C, null, false); if (probe.lo > 0 || probe.hi < 0) continue;
+    const was = chunkArrays(L, ci, cj, 1, C, F, true, M), a = shoreGround(L, chunkArrays(L, ci, cj, 1, C, F, true, M), C);
+    assert.deepEqual(a.pos, was.pos, 'the land\'s shape is left alone');
+    for (let v = 0; v < a.grid; v++) {
+      const i = Math.round((a.pos[v * 3] + 2000) / L.cell - 0.5), j = Math.round((a.pos[v * 3 + 2] + 2000) / L.cell - 0.5), k = j * n + i;
+      if (L.kind[k] !== 0) { for (let s = 0; s < 4; s++) assert.equal(a.mix[v * 4 + s], was.mix[v * 4 + s], 'dry land is left alone'); continue; }
+      if (L.height[k] < -12 || i < 1 || j < 1 || i > n - 2 || j > n - 2) continue;
+      const near = [k - 1, k + 1, k - n, k + n].filter((q) => L.kind[q] !== 0); if (near.length < 2) continue;
+      if (near.every((q) => L.kind[q] === 4)) { cliff[0]++; cliff[1] += a.mix[v * 4 + 1]; cliff[2] += was.mix[v * 4]; }
+      if (near.every((q) => L.kind[q] === 1)) { beach[0]++; beach[1] += a.mix[v * 4]; }
+    }
+  }
+  assert.ok(cliff[0] > 200 && beach[0] > 100, cliff[0] + ' cliff corners, ' + beach[0] + ' beach corners');
+  assert.equal(cliff[2] / cliff[0], 1, 'they were all sand before'); assert.ok(cliff[1] / cliff[0] > 0.8, 'rock now: ' + cliff[1] / cliff[0]); assert.ok(beach[1] / beach[0] > 0.8, 'still sand: ' + beach[1] / beach[0]);
+  assert.equal(rockiness({ kind: [1], slope: [0] }, 0), 0);
+});
+
+test('what the water mirrors: the island as high as it stands, its trees on it, nothing over the sea', async () => {
+  const L = await loadLand('dino-island-seed7', lands), T = topMap(L, forestCount(L)), at = (x, z) => { const q = (Math.floor((z + 2000) / 4000 * T.size) * T.size + Math.floor((x + 2000) / 4000 * T.size)) * 4; return (T.data[q + 3] / 255) ** 2 * T.most; };
+  let n = 0; for (let t = 0; t < L.trees.length; t += 600) { const h = L.trees[t + 3]; if (h < 8) continue; n++; assert.ok(at(L.trees[t], L.trees[t + 1]) > L.trees[t + 2] + h * 0.55, 'a tree stands over its ground'); }
+  assert.ok(n > 50); assert.equal(at(-1900, -1900), 0); assert.ok(T.most > 300 && T.most < 900);
+});
+
+test('a river runs down its own water, a lake does not run, and the edge is where the depth runs out', async () => {
+  const L = await loadLand('dino-island-seed7', lands), w = waterArrays(L), A = freshAttributes(L, w.pos), n = L.n; let down = 0, runs = 0, still = 0, lakes = 0, banks = 0;
+  for (let v = 0; v < A.depth.length; v++) {
+    const x = w.pos[v * 3], z = w.pos[v * 3 + 2], k = L.cellAt(x, z), fx = A.flow[v * 3], fz = A.flow[v * 3 + 1], st = A.flow[v * 3 + 2];
+    assert.ok(Number.isFinite(A.depth[v]) && Number.isFinite(fx + fz + st) && Math.hypot(fx, fz) < 1.001 && st >= 0 && st <= 2);
+    if (L.kind[k] !== 5 && L.kind[k] !== 6) { if (A.depth[v] < 0) banks++; continue; }
+    if (L.kind[k] === 6) { lakes++; if (st < 0.02) still++; }
+    if (L.kind[k] === 5 && st > 0.02) { const q = L.cellAt(x + fx * 14, z + fz * 14), p = L.cellAt(x - fx * 14, z - fz * 14); if (L.kind[q] === 5 && L.kind[p] === 5) { runs++; if (L.water[q] <= L.water[p] + 0.01) down++; } }
+  }
+  assert.ok(runs > 200 && down > runs * 0.95, down + ' of ' + runs + ' run down'); assert.ok(still > lakes * 0.85, still + ' of ' + lakes + ' lie still'); assert.ok(banks > 5000, 'the sheet runs on under its banks: ' + banks);
+});
+
+test('the ripples: a square that repeats with no seam, level on the whole, and its roughness kept when it is averaged', () => {
+  const N = 128, T = rippleTile(N), h = (x, y) => T[((y + N) % N * N + (x + N) % N) * 4 + 2], mean = [0, 0, 0, 0];
+  for (let i = 0; i < N * N; i++) for (let c = 0; c < 4; c++) mean[c] += T[i * 4 + c] / (N * N);
+  assert.ok(Math.abs(mean[0] - 127.5) < 1.5 && Math.abs(mean[1] - 127.5) < 1.5, 'it leans no way: ' + mean); assert.ok(Math.abs(mean[3] / 255 * SLOPE2 - 1) < 0.15, 'the usual slope is one: ' + mean[3] / 255 * SLOPE2);
+  let seam = 0, inside = 0; for (let y = 0; y < N; y++) { seam = Math.max(seam, Math.abs(h(0, y) - h(-1, y))); inside = Math.max(inside, Math.abs(h(64, y) - h(63, y)), Math.abs(h(40, y) - h(39, y))); }
+  assert.ok(seam <= inside * 1.6 + 2, 'the seam ' + seam + ' against ' + inside + ' inside');
+  assert.deepEqual(rippleTile(32), rippleTile(32)); assert.ok(SLOPE * SLOPE >= SLOPE2);
+});
+
+test('the surface itself stays flat: the ripples only tilt the light, so a breath still comes on the frame the body breaks it', () => {
+  const s = read('../water.js'), v = s.slice(s.indexOf('const VERT'), s.indexOf('const FRAG'));
+  assert.ok(v.includes('vec4(position, 1.0)') && !/wTime|wRip/.test(v), 'nothing moves the sheet\'s corners');
+  assert.ok(/sp\[v \* 3 \+ 1\] = L\.sea;/.test(read('../terrain.js')), 'the sheet lies at the sea\'s level');
+  assert.ok(read('../main.js').includes("topNow(surfTops[a.model], pose.get(a.id), a.y, a.scale, L.sea)"), 'and the breath is measured against that same level');
+});
+
+test('no module loads twice: each of the lab\'s files is asked for by one tag only', () => {
+  const dir = fileURLToPath(new URL('../', import.meta.url)), tags = {};
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.js'))) for (const m of read('../' + f).matchAll(/(?:from|import)\s*\(?\s*'\.\/([\w.]+\.js)(?:\?v=(\d+))?'/g)) (tags[m[1]] ||= new Set()).add(m[2] || 'none');
+  assert.ok(Object.keys(tags).length > 15); for (const f in tags) assert.equal(tags[f].size, 1, f + ' by ' + [...tags[f]].join(' and '));
+});
