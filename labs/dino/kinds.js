@@ -29,7 +29,7 @@ const crownTree = (id, wood) => ({ ...RECIPE.roundCrown, id, label: 'Jungle tree
 // (the forest's tall ones: the same tree drawn out, a slim trunk bare for two thirds of its height, a small high crown.
 // n: its limbs; r and high: the crown's half width and half height; from: where up the trunk it starts; lean: how far off
 // upright. A wide flat one, an open one of a few big limbs, an umbrella: none a ball on a pole)
-const tallTree = (id, wood, cells, { n = 11, r = 4.6, lean = 0.06, len = 17.5, girth = 0.36, high = 2.4, from = 0.72, el = [-0.05, 0.35] } = {}, more = {}) => ({ ...RECIPE.roundCrown, id, label: 'Tall jungle tree', height: 20, wood, foliage: plain(cells), crown: { c: [0, len - 0.4, 0], r: [r, high, r], outer: 0.45 },
+const tallTree = (id, wood, cells, { n = 13, r = 6.0, lean = 0.06, len = 17.5, girth = 0.36, high = 2.4, from = 0.72, el = [-0.05, 0.35] } = {}, more = {}) => ({ ...RECIPE.roundCrown, id, label: 'Tall jungle tree', height: 20, wood, foliage: plain(cells), crown: { c: [0, len - 0.4, 0], r: [r, high, r], outer: 0.45 },
   axes: RECIPE.roundCrown.axes.filter((a, i) => i !== 1).map((a) => (a.tag === 'trunk' ? { ...a, len, r0: girth, r1: 0.1, flare: 2.4, flareH: 1.6, lean: [lean * 0.4, lean], wander: 0.08 } : a.tag === 'limb' ? { ...a, n, t: [from, 0.98], el, len: [r * 0.6, r * 1.02], r0: 0.12 } : { ...a, n: 3 })), ...more });
 export const VARIED = {
   fig: { ...RECIPE.banyan, id: 'fig', label: 'Spreading fig', wood: WOOD.ash,
@@ -37,8 +37,8 @@ export const VARIED = {
     foliage: RECIPE.banyan.foliage.map((f) => (f.type === 'strands' ? { ...f, leaf: { a: '#2b261e', b: '#4d4537', c: '#231f19' } } : f)) },
   crown: crownTree('crown', WOOD.ash),
   tall: tallTree('tall', WOOD.mottled, ['beech', 'dense']),
-  tallDark: tallTree('tallDark', WOOD.black, ['fig'], { n: 7, r: 6.4, lean: 0.14, len: 16.5, girth: 0.3, high: 3.2, from: 0.58, el: [0.1, 0.75] }),
-  tallIvy: tallTree('tallIvy', WOOD.brown, ['beech', 'fig'], { n: 10, r: 6.0, lean: 0.08, len: 17, girth: 0.42, high: 2.0, from: 0.78, el: [0.05, 0.45] }, { wears: 'ivyClimbing' }),
+  tallDark: tallTree('tallDark', WOOD.black, ['fig'], { n: 9, r: 7.4, lean: 0.14, len: 16.5, girth: 0.3, high: 3.2, from: 0.58, el: [0.1, 0.75] }),
+  tallIvy: tallTree('tallIvy', WOOD.brown, ['beech', 'fig'], { n: 12, r: 7.2, lean: 0.08, len: 17, girth: 0.42, high: 2.0, from: 0.78, el: [0.05, 0.45] }, { wears: 'ivyClimbing' }),
   // (a coconut palm that stands: straighter, taller and slimmer than the library's leaning one, fewer dead fronds)
   palmTall: { ...RECIPE.palm, id: 'palmTall', label: 'Tall palm', height: 12.5, axes: RECIPE.palm.axes.map((a) => (a.tag === 'trunk' ? { ...a, len: 10.8, r0: 0.2, r1: 0.12, lean: [0.05, 0.16] } : a.tag === 'dead' ? { ...a, n: 3 } : a.tag === 'frond' ? { ...a, n: 26, len: [3.2, 4.8] } : a)), foliage: palmLeaves },
   palm: { ...RECIPE.palm, foliage: palmLeaves },

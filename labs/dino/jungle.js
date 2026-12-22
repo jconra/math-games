@@ -84,8 +84,8 @@ export const treeGround = (p) => (1 - ease(TREE_FROM, TREE_TO, p.slope)) * (1 - 
 // how many of the plants of a steep place find a hold: all to 64 degrees, under half at 76, none on a wall
 export const holdOn = (slope) => 1 - 0.6 * ease(64, 76, slope) - 0.4 * ease(76, 83, slope);
 // THE LEDGES: a steep face holds plants in joined strips along its beds and down its folds, with bare rock between, never dotted
-// over it: how good a hold this spot is, 0..1 (long along the face, a few metres high); all of it at 46 degrees and under
-export const ledge = (x, y, z, slope, gully = 0) => { const on = ease(46, 58, slope), v = 0.72 * vnoise((x + z) / 34 + 300, y / 8) + 0.28 * vnoise(x / 15, z / 15 + 70); return 1 - on + on * ease(0.5, 0.6, v + 0.3 * gully); };
+// over it: how good a hold this spot is, 0..1 (long along the face, a few metres high); all of it at 50 degrees and under
+export const ledge = (x, y, z, slope, gully = 0) => { const on = ease(50, 62, slope), v = 0.72 * vnoise((x + z) / 34 + 300, y / 8) + 0.28 * vnoise(x / 15, z / 15 + 70); return 1 - on + on * ease(0.5, 0.6, v + 0.3 * gully); };
 
 // THE PLANTING: -> { kind: Float32Array [x, y, z, height, ...] } for each of KINDS; `stats` counts what became of the land's own
 //   step: the ground's finest step at this quality (its heights as drawn); more: how much grows between the land's own
@@ -101,10 +101,11 @@ export function plantJungle(L, { step = 1, more = 1 } = {}) {
   // of 20 m, labs/ecosystem-rt/world.js `forest`; in a square with none nothing over LOW is added on ground they walk)
   const SQ = 20, sn = Math.ceil(L.world / SQ), wood = new Uint8Array(sn * sn), sq = (x, z) => Math.floor((z + half) / SQ) * sn + Math.floor((x + half) / SQ);
   for (let t = 0; t < T.length; t += 6) if (T[t + 4] >= 0.08) wood[sq(T[t], T[t + 1])] = 1;
-  // a shrub, a cycad or a fern on a steep place: smaller the steeper
+  // a shrub, a cycad or a fern on a steep place: smaller the steeper, and as big as a small tree where the slope is
+  // only just too steep for one, so the green of a wood runs on unbroken down into scrub
   const cling = (x, z, p, size, r) => {
     const s = ease(50, 76, p.slope), fern = 0.12 + 0.23 * s;
-    if (r < fern) put('groundFern', x, z, (1.7 - 0.3 * s) * size, p); else if (r > 0.94) put('cycad', x, z, 2.4 * size, p); else put('figBush', x, z, (5.6 - 2.4 * s) * size * (more < 1 ? 1.15 : 1), p);
+    if (r < fern) put('groundFern', x, z, (1.7 - 0.3 * s) * size, p); else if (r > 0.94) put('cycad', x, z, 2.4 * size, p); else put('figBush', x, z, (5.6 - 2.4 * s) * (1.45 - 0.45 * ease(54, 66, p.slope)) * size * (more < 1 ? 1.15 : 1), p);
     stats.steepShrubs++;
   };
   for (let t = 0; t < T.length; t += 6) {
