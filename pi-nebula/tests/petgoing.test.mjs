@@ -69,14 +69,16 @@ test('the mended coats (PETS 2): 1024 square, squeezed more gently than before, 
     // (PETS 9 moved on once more every file but the Scottish Terrier's, Corgi's, Beagle's and Rottweiler's: a mended one is
     // then at 5, an unmended one at 4 or still 3)
     const p9 = ['ScottishTerrier', 'Corgi', 'Beagle', 'Rottweiler'].includes(p.id) ? 0 : 1;
-    assert.equal(gentle, (MODEL_VERSION[p.id] || 1) - p9 >= 4, p.id + ': a changed picture has its version moved (table ' + c.q.toFixed(1) + ')');
+    // (and PETS 10, for the front legs' skin weights, every file but five)
+    const p10 = ['ScottishTerrier', 'Chihuahua', 'BostonTerrier', 'BorderCollie', 'GermanShepherd'].includes(p.id) ? 0 : 1;
+    assert.equal(gentle, (MODEL_VERSION[p.id] || 1) - p9 - p10 >= 4, p.id + ': a changed picture has its version moved (table ' + c.q.toFixed(1) + ')');
     mended += gentle;
   }
   // (all 12 cats, and the one dog whose line showed: the Husky)
   assert.equal(mended, 13);
   // (PETS ANIM 1 and PETS 3 moved every file on one more each: the mended ones to 4)
-  for (const p of PETS) if (p.kind === 'cat') assert.equal(MODEL_VERSION[p.id], 5, p.id);
-  assert.equal(MODEL_VERSION.Husky, 5);
+  for (const p of PETS) if (p.kind === 'cat') assert.equal(MODEL_VERSION[p.id], 6, p.id);
+  assert.equal(MODEL_VERSION.Husky, 6);
 });
 
 test('every pet walking at its own pace is walking to the driver (a Chihuahua\'s slow walk was below the dinosaurs\' STILL)', async () => {

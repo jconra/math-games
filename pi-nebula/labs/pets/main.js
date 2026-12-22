@@ -21,8 +21,8 @@
 //     legs and rubbing; a cat rubbing along the leg once and walking off.
 //   PETS 5: "Pet it" now has the crew member reach down as in the game (src/pets/petreach.js: the hand on a big dog's
 //     back, a bow to a small dog up on the leg, a crouch to a cat; "Reach down" off to see it without); and a Sounds
-//     group: the pets' sounds as the game plays them (src/pets/petsounds.js: the meows, the purr, the barks, the paws, and
-//     the three panting takes made again, the game playing take A)
+//     group: the pets' sounds as the game plays them (src/pets/petsounds.js: the meows, the purr, the barks, the
+//     paws; no panting since PETS 10)
 //   ?pet=<id> one pet; ?mode=lineup&who=all|cat|dog; ?clip=<name>; ?route=circle|eight|oval; ?held=0; ?beside=1; ?pet_it=1
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -240,10 +240,8 @@ builders.clips = (body) => {
   const reachC = chip('Reach down', 'The crew member bends down so the hand rests on the pet, as in the game: on a big dog\'s back, on a small dog\'s head, along a cat\'s back. Off: they stand still, as before.', () => { reachView.on = !reachView.on; reachC.classList.toggle('on', reachView.on); if (!reachView.on && petReach.on) petReach.stop(false); });
   reachC.classList.toggle('on', reachView.on);
   petG.append(row(petC, reachC), el('div', 'cw-note', 'In the game: stand next to a pet and press Pet. Walk away and it lets go. A cat lets you once, then not again for a while.'));
-  // (PETS 5: the pets' sounds, as the game plays them: src/pets/petsounds.js; PETS 7: the panting slower, as the game
-  // plays it now: the small dogs' and the big dogs'. The older takes stay in the Sound Lab; PETS 8: the panting made again,
-  // breathier, take H in the game, with F, G and the one before, E, beside it to compare)
-  const sndG = group('Sounds', false, 'The pets\' sounds as the game plays them, at the game\'s levels: the two meows, the purr, the small and the big dog\'s bark, the paws, and the panting, slower now: a small dog\'s and a big dog\'s.');
+  // (PETS 5: the pets' sounds, as the game plays them: src/pets/petsounds.js)
+  const sndG = group('Sounds', false, 'The pets\' sounds as the game plays them, at the game\'s levels: the two meows, the purr, the small and the big dog\'s bark, and the paws.');
   const sv = (n) => PET_LEVEL[n] * 1.0;
   for (const [n, f] of [['meow_B', 'meow'], ['meow_C', 'meow'], ['bark_small_A', 'barkSmall'], ['bark_big_E', 'barkBig']]) sound.load('pet:' + n, new URL('../../assets/sound/pets/' + n + '.mp3', import.meta.url).href);
   const held = {};
@@ -252,13 +250,7 @@ builders.clips = (body) => {
   const pawsC = (name, patch, lvl) => chip(name, 'Eight paw steps at a trot.', () => { for (let i = 0; i < 8; i++) setTimeout(() => sound.patch(patch, { volume: lvl * (0.8 + Math.random() * 0.25), values: { tone: (Math.random() * 2 - 1) * 0.5 } }), i * 190 + Math.random() * 30); });
   sndG.append(row(once('Meow B', 'meow_B'), once('Meow C', 'meow_C')), row(drone('Purr', PET_PATCHES.purr, PET_LEVEL.purr, 'The purr, over and over: press again to stop.')),
     row(once('Bark (small dog)', 'bark_small_A'), once('Bark (big dog)', 'bark_big_E')), row(pawsC('Paws (small)', PET_PATCHES.pawSmall, PET_LEVEL.pawSmall), pawsC('Paws (big)', PET_PATCHES.pawBig, PET_LEVEL.pawBig)),
-    row(drone('Panting (small dog)', PET_PATCHES.pantSmall, PET_LEVEL.pant * 3, 'A small dog panting after a run, as the game plays it (take H): 3 breaths in and out a second, over and over: press again to stop. Louder here than in the game.'),
-      drone('Panting (big dog)', PET_PATCHES.pant, PET_LEVEL.pant * 3, 'A big dog panting after a run, as the game plays it (take H): 2.5 breaths in and out a second, over and over: press again to stop. Louder here than in the game.')),
-    el('div', 'cw-note', 'The panting\'s other takes, to compare (big dogs\' speed; press again to stop): F smooth and dark, G airy, H between (the game\'s); and D and E, the ones before.'),
-    row(drone('Panting F', 'PET — PANT F BIG', PET_LEVEL.pant * 3, 'Take F: smooth and dark, held under 1 kHz, no air above.'), drone('Panting G', 'PET — PANT G BIG', PET_LEVEL.pant * 3, 'Take G: airy, with soft air above 2 kHz.')),
-    row(drone('Panting H', 'PET — PANT H BIG', PET_LEVEL.pant * 3, 'Take H: between F and G. The game plays this one.'), drone('Panting E (before)', 'PET — PANT E', PET_LEVEL.pant * 3, 'Take E, the big dogs\' panting before (PETS 7): the same speed, the sound found scratchy.')),
-    row(drone('Panting D (before)', 'PET — PANT D', PET_LEVEL.pant * 3, 'Take D, the small dogs\' panting before (PETS 7), at their 3 a second.')),
-    el('div', 'cw-note', 'In the game each comes from the pet, softer with distance: a cat near you meows now and then and purrs while petted; a dog barks once, rarely; paws as the feet land; panting for a few seconds after a run.'));
+    el('div', 'cw-note', 'In the game each comes from the pet, softer with distance: a cat near you meows now and then and purrs while petted; a dog barks once, rarely; paws as the feet land.'));
   body.append(petG, sndG);
   refreshers.clips = () => { markClip(); sync(); syncB(); petG.hidden = view.mode !== 'one'; };
 };
