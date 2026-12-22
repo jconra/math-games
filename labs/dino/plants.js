@@ -20,7 +20,8 @@
 //     own distance from the eye), laid out beyond where it is drawn, so no patch of tufts comes on at once; the tufts are
 //     let go only when every one is sunk.
 import { Flora } from '../flora/lib/flora.js?v=54';
-import { grassSpots } from './land.js?v=2';
+import { islandRecipes } from './leaves.js?v=1';
+import { grassSpots } from './land.js?v=3';
 import { PX, GRASS_RISE, GRASS_LAY, treeReach, relayTrees, relayGrass, grassNear } from './reach.js?v=1';
 
 // for each quality: the form drawn near (whole), the picture's size beyond it (far: the library's FAR, which also says
@@ -37,9 +38,11 @@ const BARK_DEPTH = { potato: 1, normal: 2, gaming: 3 };
 // lib/moss.js); desert and dry-ground kinds have none at any damp. ?damp=N in the address tries another, to compare)
 const DAMP_Q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('damp') : null, DAMP = DAMP_Q != null && isFinite(+DAMP_Q) ? Math.max(0, +DAMP_Q) : 2;
 const CELL = 64;          // (the trees by squares of the land, to find those round the eye quickly)
+// (DINO VIEW 2: the island's own leaf colours, leaves.js; ?leaves=library in the address draws the library's own, to compare)
+const LOOK_Q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('leaves') : null;
 
 export function makePlants(L, scene, renderer, { tier = 'normal' } = {}) {
-  const kinds = L.header.treeKinds.slice(), flora = new Flora({ plants: [...kinds, ...TUFTS], renderer, scale: tier === 'gaming' ? 1 : 0.5, barkDepth: BARK_DEPTH[tier] || 2, damp: DAMP });
+  const kinds = L.header.treeKinds.slice(), flora = new Flora({ plants: [...kinds, ...TUFTS], recipes: LOOK_Q === 'library' ? null : islandRecipes(kinds), renderer, scale: tier === 'gaming' ? 1 : 0.5, barkDepth: BARK_DEPTH[tier] || 2, damp: DAMP });
   let q = Q[tier] || Q.normal;
   // every copy on the island by kind: x, y, z, height; and the squares each lies in
   const all = {}, heights = {}, T = L.trees || [], half = L.world / 2, G = Math.ceil(L.world / CELL);
