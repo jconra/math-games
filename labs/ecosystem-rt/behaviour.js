@@ -1573,6 +1573,12 @@ function think(sim, a) {
   // once. It goes up close, faces the hunter and stands tall (it does not strike). A tyrant, a hungry hunter, or one away from a body only with
   // "The show, wider" above 0. A hunter that has turned on them, or another danger pressing, ends it: they run as before, and they do not
   // try that hunter again for an eighth of a day)
+  // (round twenty-six, "A pack cuts one out of a herd": the one going round the herd, and those holding back for it, keep to it while it lasts
+  // (DRIVE_MAX): only danger, thirst or its young take it off; a body it smells or other prey wait)
+  if (T.cutOut > 0 && ch !== 1 && ch !== 2 && ch !== 6 && a.role !== 0 && lurking(a) && a.target !== null && a.target.alive && (a.state === STALK || a.state === CHASE) && a.drBy !== null && tick - a.drBy.drT < DRIVE_MAX) { a.thinkAt = tick + ST(2); return; }
+  // (and one calling its pack to gather keeps at it until they come, it gives up (GA_MAX) or something presses: danger, thirst, its young, or
+  // other food: a body, or prey it would take now (then feed weighs the prey again with those come))
+  if (T.packGather > 0 && prevWhy === WHY_GATHER && ch !== 1 && ch !== 2 && ch !== 6 && (ch !== 4 || (gaB === null && carc === null && !(prey !== null && preyS > bar))) && a.gaP !== null && a.gaP.alive && tick - a.gaT <= GA_MAX && gather(sim, a, a.gaP)) return;
   let shGo = null;
   if (shN > 0 && shB !== null && ch !== 2 && ch !== 6 && st !== CROSS && !(ch === 1 && threat !== null && threat !== shB) && shB.why !== WHY_GAVE_PACK && !(shB.state === FIGHT && shB.why === WHY_TURN_PACK) && !(shB.sgWin === false && tick - shB.sgT < SHOW_NO)) {
     const h = shB, n = 1 + shM;
