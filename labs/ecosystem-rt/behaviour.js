@@ -2357,9 +2357,10 @@ function callPack(sim, a, prey) {
 // (act). The rest, the one that began it too, are catchers: they hold back where they are (or come to within 120 m) until the herd runs, then go for whichever of that herd
 // is farthest apart from its herd mates, falling behind or running the wrong way (think: the prey weighing). `cutOut` below 1 is the share of such hunts)
 const CPM = new Array(8).fill(null);
+// (not on fliers: a flock takes to the air)
 function cutOut(sim, a, prey, n) {
   const T = sim.T, tick = sim.tick;
-  if (a.k !== RAPTOR_K || a.role !== 0 || (prey.eats & B_MEAT) !== 0 || prey.compN < 2 || (T.cutOut < 1 && sim.rng.next() >= T.cutOut)) { for (let i = 0; i < n; i++) CPM[i] = null; return; }
+  if (a.k !== RAPTOR_K || a.role !== 0 || (prey.eats & B_MEAT) !== 0 || prey.flies || prey.compN < 2 || (T.cutOut < 1 && sim.rng.next() >= T.cutOut)) { for (let i = 0; i < n; i++) CPM[i] = null; return; }
   let dv = CPM[0]; for (let i = 1; i < n; i++) if (CPM[i].wind > dv.wind) dv = CPM[i];
   dv.role = ROLE_DRIVE; dv.drPh = 1; dv.drT = tick; dv.drBy = dv; dv.drX = a.x; dv.drY = a.y; dv.flank = 0; dv.why = WHY_DRIVE; dv.until = Math.max(dv.until, tick + DRIVE_MAX + ST(50));
   const ct = (b) => { b.role = ROLE_CATCH; b.drBy = dv; b.drPh = 0; b.why = WHY_CATCH; b.until = Math.max(b.until, tick + DRIVE_MAX + ST(50)); };
