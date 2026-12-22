@@ -9,7 +9,8 @@
 //   palmTall   the library's coconut palm, straighter, taller, slimmer
 //   figBush    the library's many-stemmed bush (its hazel's shape) in the fig's leaves
 //   longGrass  the library's tall dark grass, a clump about a metre high
-//   palm, treeFern, banana, bamboo, cycad, horsetail, groundFern, elephantEar: the library's as they are
+//   palm       the library's, its dead fronds a duller brown
+//   treeFern, banana, bamboo, cycad, horsetail, groundFern, elephantEar: the library's as they are
 import { Flora } from '../flora/lib/flora.js?v=55';
 import { RECIPE } from '../flora/lib/recipes.js?v=49';          // (the same tag flora.js imports it by: one copy)
 import { woodOf } from '../flora/lib/grow.js?v=50';
@@ -17,6 +18,8 @@ import { treeSupport } from '../flora/lib/support.js?v=46';
 import { morphBand } from './land.js?v=5';
 import * as THREE from 'three';
 
+// (a palm's dead fronds a dull dark brown: the library's are a bright orange-brown, and there are thousands here)
+const palmLeaves = RECIPE.palm.foliage.map((f) => (f.on === 'dead' ? { ...f, leaf: { a: '#3a3022', b: '#6a5a40', c: '#352b1e' } } : f));
 // (the trunks: dark and wet, each kind's its own)
 const WOOD = { ash: { bark: 'smooth', a: '#2f2c27', b: '#6b655a' }, brown: { bark: 'plates', a: '#241d17', b: '#5a4a3b' }, black: { bark: 'smooth', a: '#1f1d1a', b: '#4b463d' }, mottled: { bark: 'smooth', a: '#3b3931', b: '#8a8473' } };
 // (their leaves: plain ovals, glossy, as a rainforest's mostly are; the library's round crown wears five-lobed ones)
@@ -37,7 +40,8 @@ export const VARIED = {
   tallDark: tallTree('tallDark', WOOD.black, ['fig'], { n: 7, r: 6.4, lean: 0.14, len: 16.5, girth: 0.3, high: 3.2, from: 0.58, el: [0.1, 0.75] }),
   tallIvy: tallTree('tallIvy', WOOD.brown, ['beech', 'fig'], { n: 10, r: 6.0, lean: 0.08, len: 17, girth: 0.42, high: 2.0, from: 0.78, el: [0.05, 0.45] }, { wears: 'ivyClimbing' }),
   // (a coconut palm that stands: straighter, taller and slimmer than the library's leaning one, fewer dead fronds)
-  palmTall: { ...RECIPE.palm, id: 'palmTall', label: 'Tall palm', height: 12.5, axes: RECIPE.palm.axes.map((a) => (a.tag === 'trunk' ? { ...a, len: 10.8, r0: 0.2, r1: 0.12, lean: [0.05, 0.16] } : a.tag === 'dead' ? { ...a, n: 3 } : a.tag === 'frond' ? { ...a, n: 22, len: [3.2, 4.6] } : a)) },
+  palmTall: { ...RECIPE.palm, id: 'palmTall', label: 'Tall palm', height: 12.5, axes: RECIPE.palm.axes.map((a) => (a.tag === 'trunk' ? { ...a, len: 10.8, r0: 0.2, r1: 0.12, lean: [0.05, 0.16] } : a.tag === 'dead' ? { ...a, n: 3 } : a.tag === 'frond' ? { ...a, n: 26, len: [3.2, 4.8] } : a)), foliage: palmLeaves },
+  palm: { ...RECIPE.palm, foliage: palmLeaves },
   figBush: { ...RECIPE.hazel, id: 'figBush', label: 'Fig bush', wood: { bark: 'smooth', a: '#3a352c', b: '#77705f' }, foliage: RECIPE.hazel.foliage.map((f) => ({ ...f, cells: ['fig', 'bush', 'fig'] })) },
   longGrass: { ...RECIPE.grassWall, id: 'longGrass', label: 'Long grass', height: 1.0, foliage: [{ ...RECIPE.grassWall.foliage[0], n: 4, w: [1.0, 1.3], h: [0.85, 1.1], lean: [0.08, 0.24] }] },
 };

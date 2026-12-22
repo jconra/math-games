@@ -20,7 +20,7 @@ export const ISLAND_LEAVES = {
   palmTall: { a: '#28422a', b: '#6f8250' },
   treeFern: { a: '#324832', b: '#758961' },
   cycad: { a: '#2d442f', b: '#738755' },
-  groundFern: { a: '#213a22', b: '#4d673b' },
+  groundFern: { a: '#20371b', b: '#4c6230' },
   bracken: { a: '#344431', b: '#6f795c' },
   horsetail: { a: '#375435', b: '#748654' },
   // (DINO PLANTS 1: the jungle kinds, taken the same way: rigs/dino-plants-1/newleaves.py)
@@ -37,7 +37,7 @@ export const ISLAND_LEAVES = {
   longGrass: { a: '#2c4024', b: '#5a6e3e', c: '#4d5e34' },
   tuftShort: { a: '#2f4528', b: '#5d7140', c: '#69753f' },
   tuftTall: { a: '#2c3f27', b: '#526639', c: '#66703f' },
-  weedBroad: { a: '#1d2e1d', b: '#455537' },
+  weedBroad: { a: '#1f2e1b', b: '#465232' },
 };
 // the island's recipes for these kinds: each a copy of the library's with its leaves' two colours replaced (the library's
 // own objects untouched); a kind with no colours here is left out, so the library's own recipe is used; c, for the grasses, their

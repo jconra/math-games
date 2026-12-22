@@ -128,7 +128,7 @@ export function plantJungle(L, { step = 1, more = 1 } = {}) {
       continue;
     }
     if (trunk && walk) stats.trunksKept++;
-    if (was === 'palm') { put(r3 < 0.6 ? 'palm' : 'palmTall', x, z, h * (0.8 + 0.45 * r2), p); continue; }
+    if (was === 'palm') { put(r3 < 0.42 ? 'palm' : 'palmTall', x, z, h * (0.8 + 0.45 * r2), p); continue; }
     if (was === 'treeFern' || was === 'cycad' || was === 'horsetail') { put(was, x, z, h, p); continue; }
     if (tree) {
       // (lower toward the cliff's edge and on a wind-swept top, so a wood runs down into scrub and a skyline is a low thicket,
@@ -136,7 +136,7 @@ export function plantJungle(L, { step = 1, more = 1 } = {}) {
       const H = Math.min(h, 26 - 18 * ease(38, TREE_TO, p.slope)) * 0.95 * (1 - 0.42 * p.crest), wetK = p.wet * (0.35 + 0.9 * grove2);
       // (a palm stands clear of the trees round it, so palms show from the air: on the low ground by the shore most of all, in
       // wet valleys some, and one here and there through every wood)
-      if (r2 < p.shore * 0.72) put(r3 < 0.62 ? 'palm' : 'palmTall', x, z, Math.max(7, Math.min(18, H * (0.8 + 0.6 * r1))), p);
+      if (r2 < p.shore * 0.72) put(r3 < 0.42 ? 'palm' : 'palmTall', x, z, Math.max(7, Math.min(18, H * (0.8 + 0.6 * r1))), p);
       else if (H < 10 && r3 < 0.03 + 0.82 * wetK) put(r1 * 7 % 1 < 0.7 ? 'treeFern' : 'banana', x, z, Math.max(3.4, Math.min(7.4, H * 0.8)), p);
       else if (!walk && r3 < 0.04 + 0.42 * wetK) put('bamboo', x, z, Math.max(7, Math.min(13, H)), p);
       else if (p.crest < 0.4 && r2 > 0.955 - 0.14 * p.wet) put(r3 < 0.35 ? 'palm' : 'palmTall', x, z, Math.max(10, Math.min(20, H * (1.1 + 0.35 * r1))), p);
