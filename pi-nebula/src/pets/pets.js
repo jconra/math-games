@@ -1125,9 +1125,8 @@ export async function makePets({ W, walls, seed = 'station', people = () => null
         if (P.sndClip === clip && P.sndPh >= 0 && P.sndPh !== ph) for (const at of lands) { const was = P.sndPh; if (was <= ph ? at > was && at <= ph : at > was || at <= ph) landed++; }
         P.sndClip = clip; P.sndPh = ph;
       } else { P.sndClip = null; P.sndPh = -1; }
-      const walkV = paceOf(P.kind, P.clips, P.s);
       sndPets.push({ no: P.no, kind: P.kind, small: P.kind === 'cat' || !!P.clips.PawsUp, pos: P.pos, awake: !lying && !(A && A.do === 'rest'), resting: !!(A && A.do === 'rest'),
-        running: !!(A && A.do === 'walk') && (P.ground || 0) > walkV * 1.25, petted: P.petting ? P.petting.phase : D && !D.out ? 'pose' : null, petNew: !!P.petNew, call: !!P.call, landed: Math.min(landed, 2) });
+        petted: P.petting ? P.petting.phase : D && !D.out ? 'pose' : null, petNew: !!P.petNew, call: !!P.call, landed: Math.min(landed, 2) });
       P.petNew = false; P.call = false;
     }
     heard.update(dt, { pets: sndPets, ears, player: me ? me.pos : null, quality: W.quality });
