@@ -12,8 +12,14 @@
 //   treesNear(L, x, z, r, kinds) -> by kind, the trees within r of a point: [x, y, z, size] ...
 //   grassSpots(L, x, z, r, every, seed) -> tufts on soil within r: [x, y, z, turn, size, kind 0..2] ...
 export const CHUNK = 64;
-// the Erosion Lab's colours for Dinosaur island (settingsFor('dino-island').colour and .rock)
-export const LOOK = { soil: '#34501f', grass: '#3a6a24', scree: '#3f5a2a', hard: '#3b3733', soft: '#2e2b28', stripe: '#22201e', cap: '#45413b', sand: '#eee0b8', plain: '#6f7f52', band: 14, forest: '#22381a', seabed: '#6d6a52', sea: '#1f5a74' };
+// the Erosion Lab's colours for Dinosaur island (settingsFor('dino-island').colour and .rock), but for the green ground:
+// DINO VIEW 2 (the game's maker, 2026-12-21: "darker greens for jungle leaves, and less pale/yellow colors") took the
+// island's leaves to about 60 percent of their old strength of colour, and the open grass between and beside the woods,
+// left as it was, then stood out as a flat bright lawn; so the soil, grass, scree and a wood's floor are taken the same
+// way (strength of colour x 0.55, a little darker and 7 degrees warmer, with the leaves; a wood's floor x 0.62; the plain's olive x 0.8), as
+// measured on the screen as the leaves were (rigs/dino-view-2/grassm.py). Before: soil #34501f, grass #3a6a24, scree #3f5a2a, plain #6f7f52,
+// forest #22381a. The rock is the Erosion Lab's as it was.
+export const LOOK = { soil: '#3a4328', grass: '#495b34', scree: '#444c32', hard: '#3b3733', soft: '#2e2b28', stripe: '#22201e', cap: '#45413b', sand: '#eee0b8', plain: '#6e7a59', band: 14, forest: '#25321f', seabed: '#6d6a52', sea: '#1f5a74' };
 const rgb = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 const lin = (c) => c.map((v) => Math.pow(v, 2.2));   // (vertex colours are in the working, linear colour space)
 export function looks(look = LOOK) { const o = {}; for (const k in look) o[k] = typeof look[k] === 'string' ? lin(rgb(look[k])) : look[k]; return o; }
