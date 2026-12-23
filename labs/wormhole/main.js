@@ -184,7 +184,7 @@ function setView(v) {
 for (const [k, [label, tip]] of Object.entries(VIEWS)) { const b = el('button', 'chip sub', label); b.dataset.v = k; b.title = tip; b.onclick = () => setView(k); $('views').append(b); }
 { const b = el('button', 'chip sub', 'Walk it'); b.dataset.v = 'walk'; b.title = 'Walk from the conference room round the hallway to the control room\'s window, then out of its door.'; b.onclick = () => startWalk(); $('views').append(b); }
 const whenBtns = {};
-for (const [k, label, tip] of [['before', 'Before the experiment', 'The whole building, as it stood.'], ['after', 'After', 'Only what was inside the ball, on the island\'s ground.']]) { const b = el('button', 'chip', label); b.title = tip; b.onclick = () => setWhen(k === 'after'); $('when').append(b); whenBtns[k] = b; }
+for (const [k, label, tip] of [['before', 'Before', 'Before the experiment: the whole building, as it stood.'], ['after', 'After', 'After the experiment: only what was inside the ball, on the island\'s ground.']]) { const b = el('button', 'chip', label); b.title = tip; b.onclick = () => setWhen(k === 'after'); $('when').append(b); whenBtns[k] = b; }
 function setWhen(after) { S.after = after; if (!after) S.lift = false; const w = walk; show(); if (w) w.t = Math.min(w.t, walkTimes(after).end); sync(); }
 
 // ── the walk ──
@@ -216,7 +216,7 @@ function openWin(id) {
     const body = menus.body(id), W = wins[id] = [], add = (...cs) => { const s = el('div', 'cw-sec'); for (const c of cs) { s.append(c.row || c); if (c.sync) W.push(c); } body.append(s); };
     if (id === 'cut') {
       add(chipsRow('When', 'Before the experiment the building is whole; after it only what was inside the ball is here.', [['b', 'Before'], ['a', 'After']], () => (S.after ? 'a' : 'b'), (v) => setWhen(v === 'a')),
-        chipsRow('Lights on', 'The power fails in the experiment, so after it the lab is dark. Lights on, to look around.', [[false, 'Out'], [true, 'On (to look around)']], () => !S.after || S.lights, (v) => { S.lights = v; show(); }));
+        chipsRow('Lights', 'The power fails in the experiment, so after it the lab is dark. Lights on, to look around.', [[false, 'Out'], [true, 'On (to look around)']], () => !S.after || S.lights, (v) => { S.lights = v; show(); }));
       add(slider('Size', 'From the ball\'s middle to its edge.', 8, 17, 0.1, () => S.ball.r, ballSet('r')), slider('Side to side', 'The ball\'s middle, left or right of the machine.', -6, 6, 0.1, () => S.ball.x, ballSet('x')),
         slider('Front to back', 'The ball\'s middle, toward the conference room (less) or the control room\'s door (more).', -6, 6, 0.1, () => S.ball.z, ballSet('z')), slider('Height', 'How high the ball\'s middle is over the floor.', 0, 7, 0.1, () => S.ball.y, ballSet('y')),
         chipsRow('', 'Put the ball back as the plan has it.', [['r', 'As the plan has it']], () => null, () => { Object.assign(S.ball, PLAN.sphere); show(); }));
