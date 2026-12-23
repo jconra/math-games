@@ -357,7 +357,19 @@ hoverTips();
 const cam = { pos: new THREE.Vector3(0, 2600, 3400), yaw: 0, pitch: -0.6 };
 const placeCamera = () => { camera.position.copy(cam.pos); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); camera.updateMatrixWorld(); };
 // (round twelve: the camera may go under the sea's surface (View, "Under the sea"): its floor there is the sea floor)
-const seabed = seabedAt(L), camGround = (x, z) => (VIEW.under ? seabed(x, z) : ground(x, z));
+const seabed = seabedAt(L);
+// (ECOSYSTEM RT28: an animal in a lake, a river or the sea is drawn in the water, not on it: its feet on the bed where that is shallow,
+// and where it is deep, floating with about 0.7 of its hip height under the surface. The surface is read smoothly between the land's
+// squares, and a little way up the bank, so a body does not hop as it steps in or out.)
+//   waterOver(x, z): the water's level at a point (from the squares round it that hold water), or -1e9 on dry ground
+const FLOAT = 0.7;
+function waterOver(x, z) {
+  const n = L.n, fx = Math.max(0, Math.min(n - 1.001, (x + L.world / 2) / L.cell - 0.5)), fz = Math.max(0, Math.min(n - 1.001, (z + L.world / 2) / L.cell - 0.5)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, c = j * n + i, W = L.water;
+  let s = 0, k = 0, w = W[c]; if (w === w) { const q = (1 - u) * (1 - v); s += q; k += q * w; } w = W[c + 1]; if (w === w) { const q = u * (1 - v); s += q; k += q * w; } w = W[c + n]; if (w === w) { const q = (1 - u) * v; s += q; k += q * w; } w = W[c + n + 1]; if (w === w) { const q = u * v; s += q; k += q * w; }
+  return Math.max(L.sea, s > 1e-6 ? k / s : -1e9);
+}
+const standAt = (x, z, hip) => Math.max(L.heightAt(x, z), waterOver(x, z) - FLOAT * hip);
+const camGround = (x, z) => (VIEW.under ? seabed(x, z) : ground(x, z));
 const C = makeCamera({
   canvas, cam, axes: 'three', fov: () => camera.fov * Math.PI / 180, ground: camGround, clear: 0.6, store: 'dinolab.camera', menus, hint: document.querySelector('.el-hint'),
   near: () => 1.5, far: () => 9000, reach: () => Math.max(60, cam.pos.y - camGround(cam.pos.x, cam.pos.z)), speed: () => Math.max(8, (cam.pos.y - camGround(cam.pos.x, cam.pos.z)) * 0.8),
@@ -537,7 +549,9 @@ function frame(now = performance.now(), fixedDt = null) {
     // Dig clips); a land animal standing in the sea, the fisher wading, on the sea floor under the water)
     const shore = (marks20 >> 7) & 7;
     const kg = ((adultKg[sp.id] && adultKg[sp.id][b[o + 24] | 0]) || 1000) * Math.min(1, share) ** 3;   // (DINO SOUND 4: its weight, near enough, for how fast it can turn)
-    const it = { i, o, id, k, sp, len, kg, state, x, y: marks20 & 1024 ? seabed(x, z) : y, z, v, model, form, scale, fly, h: hd, hurt: !!(marks20 & 2), shore };
+    // (ECOSYSTEM RT28: any other land animal in the water stands on its bed or floats low in it (standAt); one that flies stays at the surface)
+    const mm = model ? meas(model) : null, feet = marks20 & 1024 ? L.heightAt(x, z) : fly || shore || SWIMMERS.has(model) ? y : standAt(x, z, mm && mm.hip ? mm.hip * scale : len * 0.25);
+    const it = { i, o, id, k, sp, len, kg, state, x, y: feet, top: Math.max(feet, y), z, v, model, form, scale, fly, h: hd, hurt: !!(marks20 & 2), shore };
     if (model && SWIMMERS.has(model) && !shore) swimAlong(it, b, o, t, marks20);
     sphere.center.set(it.x, it.y + len * 0.2, it.z); sphere.radius = len * 0.7;
     const d = eye.distanceTo(sphere.center), seen = frustum.intersectsSphere(sphere);
@@ -605,15 +619,17 @@ function frame(now = performance.now(), fixedDt = null) {
       if (rec && rec.body) rec.body.o.visible = false;
       if (rec) rec.yaw = yaw; else bodies.set(a.id, { body: null, yaw });
       if (tr === FLAT && flats) { flats.add(a.model, a.x, a.y, a.z, a.scale * M.len, yaw, VIEW.steps ? 1.7 : 1); stats.flat++; }
-      else if (tr === DOT) { const r = VIEW.markers ? dotRadius(a.len, list[idx].d, camera.fov * Math.PI / 180, renderer.domElement.height / dpr(), hl ? 9 : 5) : a.len * 0.35; dots.add(a.x, a.y, a.z, r, hl || KIND_COLOUR[a.sp.id] || '#fff', anyHL && !hl ? 0.35 : 1); stats.dot++; }
+      else if (tr === DOT) { const r = VIEW.markers ? dotRadius(a.len, list[idx].d, camera.fov * Math.PI / 180, renderer.domElement.height / dpr(), hl ? 9 : 5) : a.len * 0.35; dots.add(a.x, a.swim || a.fly ? a.y : a.top, a.z, r, hl || KIND_COLOUR[a.sp.id] || '#fff', anyHL && !hl ? 0.35 : 1); stats.dot++; }
       else stats.off++;
     }
+    // (ECOSYSTEM RT28: marks and dots stay on the water's surface over an animal standing in it, where they are seen)
+    const up = a.swim || a.fly ? a.y : a.top;
     if (tr !== OFF) {
       // (marks never smaller than a few pixels, so a marked animal is found from far off; the glow shows through trees and hills)
       const px = 2 * list[idx].d * Math.tan(camera.fov * Math.PI / 360) / (renderer.domElement.height / dpr());
-      if (hl && (HL.style === 'rings' || HL.style === 'both')) marks.ring(a.x, a.y, a.z, Math.max(a.len * 0.6, 11 * px), hl);
+      if (hl && (HL.style === 'rings' || HL.style === 'both')) marks.ring(a.x, up, a.z, Math.max(a.len * 0.6, 11 * px), hl);
       if (hl && (HL.style === 'glow' || HL.style === 'both')) marks.glow(a.x, a.y + a.len * 0.2, a.z, Math.max(a.len * 1.5, 34 * px), hl);
-      if (me) marks.ring(a.x, a.y, a.z, Math.max(a.len * 0.5, 9 * 2 * list[idx].d * Math.tan(camera.fov * Math.PI / 360) / (renderer.domElement.height / dpr())), '#e8dcc0');
+      if (me) marks.ring(a.x, up, a.z, Math.max(a.len * 0.5, 9 * 2 * list[idx].d * Math.tan(camera.fov * Math.PI / 360) / (renderer.domElement.height / dpr())), '#e8dcc0');
     }
   });
   standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
