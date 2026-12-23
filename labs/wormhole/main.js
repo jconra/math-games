@@ -107,6 +107,8 @@ const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false
 const OFF = new Set(['ceil', 'roof']);
 function show(ball = S.after ? S.ball : null, roof = S.roof) {
   for (const [k, b] of Object.entries(machines)) { const on = k === S.machine; b.group.visible = on; for (const z of b.zones) z.group.visible = on; }
+  // (what is under the floor shows only with the ball lifted out: on the ground, the floor and the earth cover it)
+  for (const z of built.zones) if (z.id === 'under') z.group.visible = S.lift && !!ball;
   onTop.group.visible = S.top && roof; for (const z of onTop.zones) z.group.visible = onTop.group.visible;
   power(S.power);
   cutter.apply(ball, (id) => !roof && OFF.has(id));

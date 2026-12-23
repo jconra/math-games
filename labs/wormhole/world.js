@@ -15,7 +15,7 @@ const rects = FOOT.map((f) => `( p.x > ${f.x[0].toFixed(2)} && p.x < ${f.x[1].to
 const INFOOT = `bool inFoot( vec2 p ) { return ${rects}; }`;
 
 export function makeWorld() {
-  const group = new THREE.Group(), U = { uCutC: BALL.c, uCutR: BALL.r, uAfter: { value: 1 } };
+  const group = new THREE.Group(), U = { uCutC: BALL.c, uCutR: BALL.r, uAfter: { value: 1 }, uLift: { value: 0 } };
   const sky = makeCloudSky({ horizon: 0xb9d3e6, zenith: 0x4a86c8, radius: 900 });
   sky.uniforms.sunDirSky.value.copy(SUN); sky.uniforms.sunDisc.value.setRGB(1, 0.95, 0.85); sky.uniforms.cloudCover.value = 0.4;
   group.add(sky.mesh);
@@ -28,11 +28,11 @@ export function makeWorld() {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <project_vertex>', '#include <project_vertex>\nvG = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vG; uniform vec3 uCutC; uniform float uCutR; uniform float uAfter;
+varying vec3 vG; uniform vec3 uCutC; uniform float uCutR; uniform float uAfter; uniform float uLift;
 ${NOISE}
 ${INFOOT}`).replace('#include <color_fragment>', `
   vec2 p = vG.xz; bool ours = uAfter < 0.5 || distance( vG, uCutC ) < uCutR;
-  if ( ours && inFoot( p ) ) discard;
+  if ( ours ? inFoot( p ) : uLift > 0.5 ) discard;       // (lifted out: only the bit of yard that came along)
   float far = length( p - cameraPosition.xz ), near = 1.0 - smoothstep( 6.0, 34.0, far );
   if ( ours ) {                                          // the yard: poured slabs 4 m square, joints between them
     vec2 j = abs( fract( ( p - 2.0 ) / 4.0 ) - 0.5 ) * 4.0; float e = 2.0 - max( j.x, j.y );
@@ -66,5 +66,5 @@ ${INFOOT}`).replace('#include <color_fragment>', `
   diffuseColor.rgb = c * ( 1.0 + 0.5 * g + 0.3 * fine );`);
   };
   const soil = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), sm); soil.frustumCulled = false; soil.name = 'soil'; soil.visible = false; group.add(soil);
-  return { group, sky, sun, ground, soil, uniforms: U, set(after, lifted) { U.uAfter.value = after ? 1 : 0; ground.visible = !lifted; soil.visible = lifted; } };
+  return { group, sky, sun, ground, soil, uniforms: U, set(after, lifted) { U.uAfter.value = after ? 1 : 0; U.uLift.value = lifted ? 1 : 0; soil.visible = lifted; } };
 }

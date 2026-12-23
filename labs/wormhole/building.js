@@ -120,7 +120,7 @@ function outside(skin, roof, under) {
   const cells = []; for (let x = O.x[0] + 1; x < O.x[1]; x += 2) for (let z = O.z[0] + 1; z < O.z[1]; z += 2) cells.push([x, z]); for (let x = C.x[0] + 1; x < C.x[1]; x += 2) for (let z = C.z[0] + 1; z < C.z[1]; z += 2) cells.push([x, z]);
   // (what is inside the machine room's walls has the tall roof; ducts run along two lines over the low rooms)
   for (const [x, z] of cells) { const tall = Math.abs(x) < 6 && Math.abs(z) < 6; roof.push(P('labRoof', x, z, 0, tall ? 'tall' : [-7, 9].includes(z) && !tall ? 'duct' : 'low')); }
-  const S = { ...PLAN.sphere, r: 17 };                    // (only what a ball could reach, the biggest the slider makes, is put in the ground)
+  const S = { ...PLAN.sphere, r: 24 };                    // (only what a ball could reach, wherever the sliders put it, is put in the ground)
   for (const [x, z] of cells) if (sideOf(S, x - 1, -1.6, z - 1, x + 1, 0, z + 1) >= 0) under.push(P('labUnder', x, z, 0, 'cell'));
   for (let x = -16; x <= 16; x += 4) for (let z = -16; z <= 12; z += 4) {
     if (z < -10 && Math.abs(x) > 5) continue;
