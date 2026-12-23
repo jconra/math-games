@@ -218,13 +218,17 @@ export function makeCutter() {
       BALL.c.value.set(S.x, S.y, S.z); BALL.r.value = S.r;
       const boxes = [];
       for (const M of meshes) {
-        const src = M.wholeIx.array, dst = M.inIx.array; let n = 0, cn = 0; const cut = [];
+        const src = M.wholeIx.array, dst = M.inIx.array; let n = 0, cn = 0, sig = 7; const cut = [], ins = [];
         for (const q of M.parts) {
           const s = sideOf(S, q.x0, q.y0, q.z0, q.x1, q.y1, q.z1);
-          if (s > 0) { st.inside++; dst.set(src.subarray(q.from, q.from + q.count), n); n += q.count; } else if (s === 0) { st.cut++; cut.push(q); cn += q.count; if (q.solid && q.kind < 2.5 && !hide(M.z.id) && M.z.group.visible) boxes.push(q); } else st.gone++;
+          if (s > 0) { st.inside++; ins.push(q); n += q.count; } else if (s === 0) { st.cut++; cut.push(q); cn += q.count; if (q.solid && q.kind < 2.5 && !hide(M.z.id) && M.z.group.visible) boxes.push(q); } else st.gone++;
+          sig = Math.imul(sig ^ (s + 2), 0x01000193);
         }
-        M.m.geometry.setIndex(M.inIx); M.inIx.updateRange.offset = 0; M.inIx.updateRange.count = n || 1; M.inIx.needsUpdate = true; M.m.geometry.setDrawRange(0, n); M.m.visible = n > 0;
-        if (cn) {
+        // (the same parts whole and cut as last time, as for most meshes while a slider moves: their lists stand as they are)
+        const same = sig === M.sig; M.sig = sig;
+        if (!same) { let k = 0; for (const q of ins) { dst.set(src.subarray(q.from, q.from + q.count), k); k += q.count; } M.inIx.updateRange.offset = 0; M.inIx.updateRange.count = n || 1; M.inIx.needsUpdate = true; }
+        M.m.geometry.setIndex(M.inIx); M.m.geometry.setDrawRange(0, n); M.m.visible = n > 0;
+        if (cn && !same) {
           if (!M.cutIx || M.cutIx.array.length < cn) { M.cutIx = new THREE.BufferAttribute(new Uint32Array(Math.ceil(cn * 1.4)), 1); M.cm.geometry.dispose(); M.cm.geometry.setIndex(M.cutIx); }
           let k = 0; for (const q of cut) { M.cutIx.array.set(src.subarray(q.from, q.from + q.count), k); k += q.count; }
           M.cutIx.needsUpdate = true; M.cm.geometry.setDrawRange(0, cn);

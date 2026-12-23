@@ -171,6 +171,34 @@ function roof(p, v) {
   p.slab(ROOFING, -0.995, 0.995, 3.96 + h, 4 + h, -0.995, 0.995, { ...BIG, cell: 2 });
   if (v === 'duct') tube(p, 'grey', 0.2, 0.012, 'x', -1, 1, [3.44, 0.55], 20);
 }
+// THINGS ON THE ROOF (a choice, off unless switched on): an air unit, a tank on legs, a stair hut, a run of duct, a mast with
+// a dish; each stands on the low roof (y = 4) but the mast and the vents, on the tall one (y = 8)
+function top(p, v) {
+  if (v === 'air') {
+    const y = 4.12; p.slab('black', -1.35, 1.35, 4, y, -0.95, 0.95, { r: 0.01, cell: 1 }); p.slab('white2', -1.3, 1.3, y, y + 1.5, -0.9, 0.9, { r: 0.03, cell: 0.8 }); p.slab('grey', -1.32, 1.32, y + 1.02, y + 1.12, 0.9, 0.915, { r: 0.003, cell: 1 });
+    for (const x of [-0.62, 0.62]) { tube(p, 'dark', 0.5, 0.03, 'y', y + 1.5, y + 1.72, [x, 0], 28); p.cyl('gun', 0.11, 0.5, [x, y + 1.42, 0], null, 14); for (let k = 0; k < 5; k++) { const a = k / 5 * PI * 2; p.box('grey', [0.4, 0.015, 0.13], [x + Math.cos(a) * 0.27, y + 1.6, Math.sin(a) * 0.27], [0.45, -a, 0], { r: 0, cell: 1 }); } }
+    for (let i = 0; i < 7; i++) p.slab('dark', -1.15, 1.15, y + 0.16 + i * 0.11, y + 0.21 + i * 0.11, 0.9, 0.93, { r: 0, cell: 1 });
+    for (const x of [-0.7, 0.55]) p.cyl(COPPER, 0.2, 0.9, [x, y + 0.6, -0.1], null, 18); tube(p, 'cable', 0.05, 0.01, 'x', -1.1, 1.1, [y + 0.3, 0.45], 10);   // (inside it)
+  } else if (v === 'tank') {
+    for (const s of [-1, 1]) for (const t of [-1, 1]) p.slab('gun', s * 0.75 - 0.05, s * 0.75 + 0.05, 4, 4.75, t * 0.75 - 0.05, t * 0.75 + 0.05, { r: 0.006, cell: 1 });
+    tube(p, 'white2', 1.15, 0.05, 'y', 4.75, 7.1, [0, 0], 40); for (const y of [5.1, 6.7]) tube(p, 'black', 1.17, 0.03, 'y', y, y + 0.09, [0, 0], 40); tube(p, 'band', 1.156, 0.015, 'y', 5.75, 6.05, [0, 0], 40);
+    p.lathe('white2', [[0.001, 4.7], [1.15, 4.7], [1.15, 4.76], [0.001, 4.76]], 40); p.lathe('white2', [[0.001, 7.08], [1.15, 7.08], [1.13, 7.14], [0.7, 7.34], [0.001, 7.42]], 40);
+    p.lathe({ c: '#2f6f8c', r: 0.12, m: 0, w: 0 }, [[0.001, 4.77], [1.09, 4.77], [1.09, 6.3], [0.001, 6.3]], 40); tube(p, PIPE_B, 0.09, 0.015, 'y', 4, 4.72, [0.35, 0.35], 14);   // (the water in it)
+  } else if (v === 'hut') {
+    p.slab(SKIN, -1.5, 1.5, 4, 6.6, -1.4, 1.4, { r: 0.02, cell: 1 }); p.slab(SKIN2, -1.62, 1.62, 6.6, 6.76, -1.52, 1.52, { r: 0.015, cell: 1 }); for (const s of [-1, 1]) { p.slab('band', -1.51, 1.51, 5.55, 5.8, s > 0 ? 1.4 : -1.41, s > 0 ? 1.41 : -1.4, { r: 0.002, cell: 1 }); p.slab('band', s > 0 ? 1.5 : -1.51, s > 0 ? 1.51 : -1.5, 5.55, 5.8, -1.4, 1.4, { r: 0.002, cell: 1 }); }
+    p.slab('black', -0.55, 0.55, 4.05, 6.2, 1.4, 1.43, { r: 0.006, cell: 1 }); p.slab('white2', -0.47, 0.47, 4.08, 6.12, 1.42, 1.45, { r: 0.006, cell: 1 });
+    for (let i = 0; i < 7; i++) p.slab('grey', -1.1 + i * 0.3, -0.8 + i * 0.3, 4.05 + i * 0.3, 4.1 + i * 0.3, -1.1, 0.2, { r: 0, cell: 1 });   // (its stairs)
+  } else if (v === 'duct') {
+    tube(p, 'grey', 0.36, 0.02, 'x', -2, 2, [4.75, 0], 26); for (const x of [-1.95, -0.65, 0.65, 1.95]) tube(p, 'dark', 0.39, 0.03, 'x', x - 0.03, x + 0.03, [4.75, 0], 26); for (const x of [-1.3, 1.3]) p.slab('gun', x - 0.04, x + 0.04, 4, 4.5, -0.3, 0.3, { r: 0.006, cell: 1 });
+  } else {
+    for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) tube(p, 'gun', 0.05, 0.01, 'y', 8, 18.4, [s * 0.35, t * 0.35], 10);
+    for (let i = 0; i < 13; i++) { const y = 8.3 + i * 0.8; for (const s of [-1, 1]) { p.slab('gun', -0.35, 0.35, y - 0.025, y + 0.025, s * 0.35 - 0.025, s * 0.35 + 0.025, { r: 0, cell: 1 }); p.slab('gun', s * 0.35 - 0.025, s * 0.35 + 0.025, y - 0.025, y + 0.025, -0.35, 0.35, { r: 0, cell: 1 }); if (i < 12) { p.box('gun', [0.035, 1.06, 0.035], [0, y + 0.4, s * 0.35], [0, 0, (i % 2 ? 1 : -1) * 0.72], { r: 0, cell: 1 }); p.box('gun', [0.035, 1.06, 0.035], [s * 0.35, y + 0.4, 0], [(i % 2 ? 1 : -1) * 0.72, 0, 0], { r: 0, cell: 1 }); } } }
+    const dish = []; for (let i = 0; i <= 10; i++) dish.push([0.02 + i * 0.13, 0.1 + (i / 10) ** 2 * 0.42]); for (let i = 10; i >= 0; i--) dish.push([0.02 + i * 0.13, 0.05 + (i / 10) ** 2 * 0.42]);
+    const q = new (p.constructor)(); q.lathe('white2', dish, 30); q.cyl('gun', 0.05, 0.5, [0, 0.32, 0], null, 10); q.cyl('orange', 0.07, 0.12, [0, 0.6, 0], null, 12);
+    for (const part of q.parts) { part.geo.rotateX(1.15); part.geo.translate(0, 12.6, 0.62); p.parts.push(part); }
+    p.glowSlab('red', -0.06, 0.06, 18.4, 18.52, -0.06, 0.06);
+  }
+}
 // ── under the floor ──
 // 'cell': the plate the floor lies on, a joist, the pipes in the gap, the concrete it all stands on; 'pile': a concrete
 // pile; 'drop' and 'main': the big pipes further down (drawing: rigs/wormhole-lab-0, plan B from the side)
@@ -198,7 +226,7 @@ export const LAB_PIECES = {
   labConduit: def('Cables', 'free', ['four'], [1, 2.9, 2], conduit),
   labSkin: def('Outside wall', 'edge', ['low', 'tall'], [2, 4.2, 0.3], skin), labPost: def('Outside corner', 'point', ['low', 'tall'], [0.5, 4.2, 0.5], post),
   labCore: def('Inside a wall', 'edge', ['wall 2', 'wall 1', 'over 2', 'wall 2 tall', 'wall 1 tall', 'over 2 tall'], [2, 3, 0.1], core),
-  labRoof: def('Roof', 'cell', ['low', 'tall', 'duct'], [2, 1, 2], roof), labUnder: def('Under the floor', 'cell', ['cell', 'pile', 'drop', 'main'], [2, 1.5, 2], under),
+  labRoof: def('Roof', 'cell', ['low', 'tall', 'duct'], [2, 1, 2], roof), labTop: def('On the roof', 'free', ['air', 'tank', 'hut', 'duct', 'mast'], [3, 8, 3], top), labUnder: def('Under the floor', 'cell', ['cell', 'pile', 'drop', 'main'], [2, 1.5, 2], under),
   wormhole: def('Wormhole machine', 'free', ['A', 'B', 'C'], [7, 7, 7], (p, v) => MACHINES[v].build(p)),
 };
 Object.assign(PIECES, LAB_PIECES);

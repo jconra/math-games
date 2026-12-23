@@ -130,6 +130,11 @@ function outside(skin, roof, under) {
   for (let x = -12; x <= 12; x += 4) under.push(P('labUnder', x, 1, 0, 'main'));
 }
 
+// things on the roof, set where the ball passes through some of them
+const ON_TOP = [
+  P('labTop', 1.0, -1.0, 0, 'mast'), P('labTop', 9.9, 7.6, 0, 'hut'), P('labTop', 11.4, 2.6, 1, 'air'), P('labTop', 11.4, -1.8, 1, 'air'), P('labTop', -8.0, 9.4, 0, 'tank'), P('labTop', -4.6, 9.4, 0, 'tank'),
+  P('labTop', 0.0, 11.9, 0, 'air'), P('labTop', 3.8, 9.2, 0, 'duct'), P('labTop', -11.7, 3.5, 1, 'air'), P('labTop', -11.0, -2.0, 1, 'duct'), P('labTop', -9.0, -7.6, 0, 'hut'), P('labTop', 3.0, -10.6, 0, 'tank'), P('labTop', -3.0, -11.6, 0, 'air'),
+];
 // the whole building: { name, grid, rooms: [{ id, name, pieces }] }, and where each zone belongs
 export function building() {
   seed = 0;
@@ -139,7 +144,7 @@ export function building() {
   // the control room's window: one big pane (parts.js), once from each side
   z('control').push(P('labWindow', 0, 6, 0, 'clear')); z('machine').push(P('labWindow', 0, 6, 2, 'clear'));
   for (const [x, zz, o, a] of PLAN.doors) z(a).push(P('wall', x, zz, o === 'h' ? 0 : 1, 'door'));
-  outside(z('skin'), z('roof'), z('under'));
+  outside(z('skin'), z('roof'), z('under')); z('top').push(...ON_TOP);
   const name = Object.fromEntries([...PLAN.rooms, PLAN.hall].map((r) => [r.id, r.name]));
   return { name: 'The wormhole lab', grid: GRID, rooms: Object.entries(zones).map(([id, pieces]) => ({ id, name: name[id] || id, grid: GRID, pieces, ...(['machine', 'control', 'ceil'].includes(id) ? {} : { coarse: true }), ...(id === 'machine' ? { sky: { i: 0.5, top: 7 } } : {}) })) };
 }

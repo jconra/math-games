@@ -4,7 +4,7 @@
 // ball, standing on the island's grass (world.js). Three machines to pick from (machines.js). A walk through it at eye
 // height, from the conference room round the hallway to the control room's window, and out of its door.
 //   ?when=before|after  ?machine=A|B|C  ?view=above|side|control|door|machine|cut|lift|walk  ?r= ?x= ?y= ?z= (the ball)
-//   ?roof=0  ?q=potato|normal|gaming  ?bake=live (work the light out instead of loading lab.bake)  ?studio (no menus)
+//   ?roof=0  ?top=1 (things on the roof)  ?power=0  ?q=potato|normal|gaming  ?bake=live (work the light out instead of loading lab.bake)  ?studio (no menus)
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -32,7 +32,7 @@ const canvas = $('c');
 
 // ── what is on show ──
 const num = (k, d) => (Q.get(k) != null && isFinite(+Q.get(k)) ? +Q.get(k) : d);
-const S = { after: Q.get('when') !== 'before', machine: MACHINES[Q.get('machine')] ? Q.get('machine') : 'A', roof: Q.get('roof') !== '0', lift: false, doors: 'auto',
+const S = { after: Q.get('when') !== 'before', machine: MACHINES[Q.get('machine')] ? Q.get('machine') : 'A', roof: Q.get('roof') !== '0', top: Q.get('top') === '1', power: Q.get('power') !== '0', lift: false, doors: 'auto',
   ball: { r: num('r', PLAN.sphere.r), x: num('x', PLAN.sphere.x), y: num('y', PLAN.sphere.y), z: num('z', PLAN.sphere.z) } };
 
 // ── the renderer and its tiers ──
@@ -57,7 +57,7 @@ for (const k of ['machine', 'rooms', 'out']) {
   if (k === 'rooms') CUTS.leaf = Object.fromEntries(['solid', 'decal', 'glass', 'glow', 'screen'].map((n) => { const m = M[n + 'Inst']; return [n, m === M[n] ? CUTS[k][n] : cutMaterial(m, { caps: n === 'solid' })]; }));
 }
 for (const set of Object.values(SETS)) for (const m of [set.solid, set.floor, set.solidInst]) m.shadowSide = THREE.DoubleSide;      // (the kit's panels have no backs)
-const setOf = (zone) => (zone === 'machine' || zone.startsWith('mach') ? 'machine' : ['skin', 'roof', 'under'].includes(zone) ? 'out' : 'rooms');
+const setOf = (zone) => (zone === 'machine' || zone.startsWith('mach') ? 'machine' : ['skin', 'roof', 'under', 'top'].includes(zone) ? 'out' : 'rooms');
 const plan = building(), machineRooms = Object.keys(MACHINES).map(machineRoom);
 stampPieces([...plan.rooms, ...machineRooms]);
 const saved = Q.get('bake') === 'live' ? null : await loadBake('lab.bake?v=1');
@@ -80,13 +80,13 @@ for (const b of all) b.group.traverse((o) => { o.updateMatrixWorld(); });
 const pmrem = new THREE.PMREMGenerator(renderer);
 function probes() {
   const size = LOOK[tier].probe, matsOf = (k) => [...Object.values(SETS[k]), ...Object.values(CUTS[k]), ...(k === 'rooms' ? Object.values(CUTS.leaf) : [])];
-  const give = (k, t, gain) => { for (const m of matsOf(k)) if ('envMapIntensity' in m) { m.envMap = t; m.envMapIntensity = m.transparent ? 0.35 : gain; m.needsUpdate = true; } };
+  const give = (k, t, gain) => { for (const m of matsOf(k)) if ('envMapIntensity' in m) { m.envMap = t; m.envMapIntensity = m.transparent ? 0.35 : gain; m.userData.gain = m.envMapIntensity; m.needsUpdate = true; } };
   // (the sky, for the outside; the ground's bounce from its own colour)
   const sc = new THREE.Scene(), dome = world.sky.mesh; world.sky.update(camera, 0); const was = dome.position.clone(); dome.position.set(0, 0, 0); sc.add(dome);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(700, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x59604a })); floor.position.y = -2; sc.add(floor);
   const out = pmrem.fromScene(sc, 0, 0.1, 1200).texture; world.group.add(dome); dome.position.copy(was); give('out', out, 0.85); cutter.capMat.envMap = out; cutter.capMat.envMapIntensity = 0.5;
   world.ground.material.envMap = world.soil.material.envMap = out; world.ground.material.envMapIntensity = world.soil.material.envMapIntensity = 0.5;
-  show(null, true); const seen = [world.sky.mesh, world.sun]; for (const o of seen) o.visible = false;
+  const lamps = S.power; S.power = true; show(null, true); S.power = lamps; const seen = [world.sky.mesh, world.sun]; for (const o of seen) o.visible = false;
   for (const [k, at] of [['machine', [3.4, 2.2, 4.6]], ['rooms', [12, 1.7, 12]]]) {
     const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.05, 60, rt); cc.position.set(...at); scene.add(cc); give(k, null, 1);
     for (let i = 0; i < 2; i++) { cc.update(renderer, scene); give(k, pmrem.fromCubemap(rt.texture).texture, 1.25); }
@@ -95,11 +95,19 @@ function probes() {
   for (const o of seen) o.visible = true;
 }
 
+// the power: on, or failed (after the experiment the only light is the day coming in at the cut sides)
+function power(on) {
+  KU.bakeGain.value = on ? 1 : 0.035; fill.intensity = on ? 0.75 : 0.6;
+  for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) for (const [k, m] of Object.entries(set)) { if (k.startsWith('glow') || k.startsWith('screen')) m.color.setScalar(on ? 1 : k.startsWith('glow') ? 0.035 : 0.05); if (m.userData.gain != null) m.envMapIntensity = m.userData.gain * (on || set === SETS.out || set === CUTS.out ? 1 : 0.16); }
+}
+
 // ── show: the machine picked, whole or cut, the roof on or off, on the ground or lifted out ──
 const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); ghost.shadowSide = THREE.DoubleSide;
 const OFF = new Set(['ceil', 'roof']);
 function show(ball = S.after ? S.ball : null, roof = S.roof) {
   for (const [k, b] of Object.entries(machines)) { const on = k === S.machine; b.group.visible = on; for (const z of b.zones) z.group.visible = on; }
+  for (const z of built.zones) if (z.id === 'top') z.group.visible = S.top && roof;
+  power(S.power);
   cutter.apply(ball, (id) => !roof && OFF.has(id));
   // (the roof off: not drawn, but it still keeps the sun out, so the rooms look as they do with it on)
   for (const M of cutter.meshes) if (OFF.has(M.z.id)) { M.own ||= [M.m.material, M.cm.material]; M.m.material = roof ? M.own[0] : ghost; M.cm.material = roof ? M.own[1] : ghost; if (M.m.name === 'glow' || M.m.name === 'glass' || M.m.name === 'decal') { if (!roof) M.m.visible = M.cm.visible = false; } }
@@ -188,11 +196,11 @@ function openWin(id) {
       add(slider('Size', 'From the ball\'s middle to its edge.', 8, 17, 0.1, () => S.ball.r, ballSet('r')), slider('Side to side', 'The ball\'s middle, left or right of the machine.', -6, 6, 0.1, () => S.ball.x, ballSet('x')),
         slider('Front to back', 'The ball\'s middle, toward the conference room (less) or the control room\'s door (more).', -6, 6, 0.1, () => S.ball.z, ballSet('z')), slider('Height', 'How high the ball\'s middle is over the floor.', 0, 7, 0.1, () => S.ball.y, ballSet('y')),
         chipsRow('', 'Put the ball back as the plan has it.', [['r', 'As the plan has it']], () => null, () => { Object.assign(S.ball, PLAN.sphere); show(); }));
-      add(chipsRow('Roof', 'Take the roof and ceilings off to look in.', [[true, 'On'], [false, 'Off']], () => S.roof, (v) => { S.roof = v; show(); }), chipsRow('Lift it out', 'The whole cut ball by itself, with the earth and pipes that came with it.', [[false, 'On the ground'], [true, 'Lifted out']], () => S.lift, (v) => { if (v) setView('lift'); else { S.lift = false; show(); } }));
+      add(chipsRow('Roof', 'Take the roof and ceilings off to look in.', [[true, 'On'], [false, 'Off']], () => S.roof, (v) => { S.roof = v; show(); }), chipsRow('On the roof', 'Air units, tanks, a stair hut and a mast on the roof, so the ball has more to cut up there.', [[false, 'Bare'], [true, 'Things on it']], () => S.top, (v) => { S.top = v; show(); }), chipsRow('Lift it out', 'The whole cut ball by itself, with the earth and pipes that came with it.', [[false, 'On the ground'], [true, 'Lifted out']], () => S.lift, (v) => { if (v) setView('lift'); else { S.lift = false; show(); } }));
     } else if (id === 'machine') add(chipsRow('Machine', 'Which machine stands in the middle.', Object.entries(MACHINES).map(([k, m]) => [k, k + ' · ' + m.name, m.about]), () => S.machine, (v) => { S.machine = v; show(); }), el('div', 'cw-note', Object.entries(MACHINES).map(([k, m]) => k + ': ' + m.about).join(' ')));
     else if (id === 'walk') { const go = chipsRow('Walk', 'From the conference room, round the hallway, to the control room\'s window, then out of its door.', [['go', 'Start'], ['hold', 'Hold / go on'], ['stop', 'Stop']], () => (walk ? (walk.on ? 'go' : 'hold') : null), (v) => { if (v === 'go') startWalk(); else if (v === 'hold' && walk) walk.on = !walk.on; else if (v === 'stop') { walk = null; sync(); } });
       add(go, slider('How far', 'Drag to go anywhere along the walk.', 0, 1, 0.002, () => (walk ? walk.t / walkTimes(S.after).end : 0), (v) => { if (!walk) startWalk(); walk.on = false; walk.t = v * walkTimes(S.after).end; }, (v) => Math.round(v * walkTimes(S.after).end) + ' s'), el('div', 'cw-note', 'Do it before and after: the way there is the same, and in the after the hallway is gone where the ball ended.')); }
-    else if (id === 'view') add(chipsRow('Doors', 'They open as you come near, or stay open or shut.', [['auto', 'By themselves'], ['open', 'Open'], ['shut', 'Shut']], () => S.doors, (v) => { S.doors = v; }), chipsRow('Quality', 'How much the picture asks of the computer.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (v) => { tier = v; saveTier(v); probes(); show(); setup(); }));
+    else if (id === 'view') add(chipsRow('Power', 'The lab\'s own lights: on, or out, as when the power fails.', [[true, 'On'], [false, 'Out']], () => S.power, (v) => { S.power = v; show(); }), chipsRow('Doors', 'They open as you come near, or stay open or shut.', [['auto', 'By themselves'], ['open', 'Open'], ['shut', 'Shut']], () => S.doors, (v) => { S.doors = v; }), chipsRow('Quality', 'How much the picture asks of the computer.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (v) => { tier = v; saveTier(v); probes(); show(); setup(); }));
     else { const box = el('div', 'cw-sum'); add(box); W.push({ sync: () => { box.innerHTML = ''; for (const s of numbers()) box.append(el('div', '', s)); } }); }
   }
   for (const c of wins[id]) c.sync();
