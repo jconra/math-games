@@ -3,21 +3,21 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=30';
-import { CELL } from './world.js?v=30';
-import { setPath } from './settings.js?v=30';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=30';
-import { SPECIES, genesOf } from './species.js?v=30';
-import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=30';
-import { topSpeed } from './costs.js?v=30';
-import { die, REMOVED, HOLD_AT, wake } from './behaviour.js?v=30';
+import { makeSim } from './sim.js?v=31';
+import { CELL } from './world.js?v=31';
+import { setPath } from './settings.js?v=31';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=31';
+import { SPECIES, genesOf } from './species.js?v=31';
+import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=31';
+import { topSpeed } from './costs.js?v=31';
+import { die, REMOVED, HOLD_AT, wake, heldBody } from './behaviour.js?v=31';
 // (round twenty-four: the leading female of a's pack, if it has one: her id)
 const packLeadId = (a) => { const gd = a.ground !== null ? a.ground : a.grp; const L = gd !== null ? gd.lead : null; return L !== undefined && L !== null && L.alive && L.grp === gd ? L.id : 0; };
-import { G } from './traits.js?v=30';
-import { sicken } from './health.js?v=30';
-import { groupsNow } from './herds.js?v=30';
-import { loadLand } from './island.js?v=30';
-import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=30';
+import { G } from './traits.js?v=31';
+import { sicken } from './health.js?v=31';
+import { groupsNow } from './herds.js?v=31';
+import { loadLand } from './island.js?v=31';
+import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=31';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
 const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
 
@@ -140,6 +140,8 @@ export function makeEngine(post, { budget = 14 } = {}) {
       // (round six: its life story, and the herd or pack it is in as last seen)
       story: a.story ? a.story.slice() : [], group: groupOf.get(a.id) || null, avoid: a.avoidC && a.why === 46 ? { x: a.avoidC.x, y: a.avoidC.y } : null,
       warnOf: a.warnOf && a.warnOf.alive && a.state === 9 ? { id: a.warnOf.id, k: a.warnOf.k } : null,
+      // (round twenty-eight: the raptors in the show it makes or faces; held: it has held its body against them and is still at it)
+      pack: a.pkN ? { n: a.pkN, held: heldBody(sim, a) } : null,
       // (its group and its place in it)
       grp: { holds: a.ground !== null ? { r: a.ground.r, females: a.ground.females, young: a.ground.young } : null, inGround: a.grp !== null ? { male: a.grp.male !== null ? a.grp.male.id : 0, females: a.grp.females } : null,
         lead: packLeadId(a),   // (round twenty-four, "The biggest female leads a raptor pack": the female its pack follows (its own id if it is she), else 0)

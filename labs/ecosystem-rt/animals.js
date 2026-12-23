@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=30';
-import { SPECIES, WEAPONS } from './species.js?v=30';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=30';
-import * as C from './costs.js?v=30';
-import { founder } from './genetics.js?v=30';
-import { capsuleOf, inObstacle } from './physics.js?v=30';
-import { hash2 } from './rng.js?v=30';
-import { lengthOf, kgShare, legShare } from './real.js?v=30';
+import { G, NG } from './traits.js?v=31';
+import { SPECIES, WEAPONS } from './species.js?v=31';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=31';
+import * as C from './costs.js?v=31';
+import { founder } from './genetics.js?v=31';
+import { capsuleOf, inObstacle } from './physics.js?v=31';
+import { hash2 } from './rng.js?v=31';
+import { lengthOf, kgShare, legShare } from './real.js?v=31';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -90,6 +90,8 @@ export class Animal {
     this.fbT = -1e9; this.fbC = null; this.pkX = -1; this.pkY = 0; this.pkT = -1e9; this.shOf = null; this.shT = -1e9; this.sgT = -1e9; this.sgWin = false;
     this.hdR = -1; this.hdOK = false; this.sibRef = null; this.gaP = null; this.gaBy = null; this.gaT = -1e9; this.gaNo = null; this.gaNoT = -1e9;
     this.role = 0; this.drPh = 0; this.drT = -1e9; this.drBy = null; this.drX = 0; this.drY = 0; this.cutT = -1e9; this.shRoll = -1e9; this.gaJ = -1; this.gaCall = -1e9; this.sgSeen = -1e9;
+    // (round twenty-eight, "A pack's boldness grows with its size": a hunter's meetings with raptor packs (meetOf), and how many raptors stood in the last show, for its card)
+    this.mts = null; this.pkN = 0;
     // (round twenty, "Duck-bills raise the alarm": the hunter a herd mate's alarm told it of, and when; when it last gave the alarm itself)
     this.alarmBy = null; this.alarmT = -1e9; this.alarmGT = -1e9;
     // (round eighteen, the small kinds: the ground it is going to, away from raptors, until when and why; the last killing of its family it
