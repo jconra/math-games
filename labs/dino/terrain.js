@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, GROUND_STEPS } from './land.js?v=6';
 import { SHADE_GLSL, ROCK } from '../erosion/rocklook.js?v=1';
 import { makeGroundLook } from './groundTex.js?v=7';
-import { makeWater } from './water.js?v=2';
+import { makeWater } from './water.js?v=3';
 import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=2';
 
 // (DINO SEA 1: the sea's floor and its swimmers take the water's colour by their own depth, in their own shaders (water.js), and the
