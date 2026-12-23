@@ -160,7 +160,9 @@ export function alongPieces(C, s, e) {
   for (let p = z; p >= 0; p = from[p]) { allow[p] = tag; for (let i = start[p]; i < start[p + 1]; i++) allow[to[i]] = tag; }
   return true;
 }
-export function findFine(n, ways, si, sj, gi, gj, { goalR = 1.5, maxNodes = 60000, least = 0, piece = null, allow = null, tag = 0 } = {}) {
+// (the most squares looked at for one way. Giving up sooner was tried in rounds twenty-seven and twenty-nine: at 45 and 30 thousand no time was saved, at 15 and under animals got stuck two to five times as often)
+const MOST_SQUARES = 60000;
+export function findFine(n, ways, si, sj, gi, gj, { goalR = 1.5, maxNodes = MOST_SQUARES, least = 0, piece = null, allow = null, tag = 0 } = {}) {
   const N = n * n, hs = octile(si - gi, sj - gj, goalR);
   if (least >= hs - 0.5 && least > 0) return null;   // (nowhere it can get to is nearer than where it stands)
   if (CELLI === null || CELLI.length !== N * 2 || STAMP > 1e8) { const buf = new ArrayBuffer(N * 8); CELLF = new Float32Array(buf); CELLI = new Int32Array(buf); const hb = new ArrayBuffer(HEAP * 8); HEAPF = new Float32Array(hb); HEAPE = new Int32Array(hb); STAMP = 0; }

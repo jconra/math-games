@@ -12,9 +12,9 @@
 // The first half of the year is the wet season, the second the dry one; each day has a night. The day's length and the
 // year's are settings of a run (setClock, from sim.js); every module reads them through these live bindings.
 // Nothing here knows about animals: they read and eat the amounts.
-import { hash2 } from './rng.js?v=32';
-import { makeObstacles, blocks, findFine, waysOf, leastTo, nearestTo, octileOf, piecesOf, alongPieces } from './physics.js?v=32';
-import { makeWade } from './wade.js?v=32';
+import { hash2 } from './rng.js?v=33';
+import { makeObstacles, blocks, findFine, waysOf, leastTo, nearestTo, octileOf, piecesOf, alongPieces } from './physics.js?v=33';
+import { makeWade } from './wade.js?v=33';
 
 export const TICK = 0.5;                            // seconds in a tick: the seen clock's smallest step
 export let DAY_SECS = 1800, TPD = 3600, DPY = 4, TPY = 14400, DAYX = 48;   // a day in real seconds, ticks a day, days a year, ticks a year, the day clock's multiple
@@ -439,16 +439,15 @@ function sampleIsland(L, TT) {
   const coarse = (m, s, e) => { const C = m.coarse || (m.coarse = piecesOf(fn, m)); return alongPieces(C, s, e) ? C : null; };
   const wayOn = (m, si, sj, gi, gj, open) => {
     if (m.ways8 === undefined) { m.ways8 = waysOf(fn, m, true); m.ways4 = null; m.kept = new Map(); }
-    // (two numbers, both 0 as before: `routeCoarse`, over the coarse map first (physics.js piecesOf), and for a place it cannot get to, to the nearest it can;
-    // `routeCap`, at most that many thousand cells looked at for one way)
-    const near = TT.routeCoarse > 0, cap = TT.routeCap > 0 ? { maxNodes: TT.routeCap * 1000 } : undefined, by = (near ? 1 : 0) + TT.routeCap * 2; if (m.keptBy !== by) { m.keptBy = by; m.kept.clear(); }
+    // (`routeCoarse`: over the coarse map first (physics.js piecesOf), and for a place it cannot get to, to the nearest it can; 0 is as before)
+    const near = TT.routeCoarse > 0, by = near ? 1 : 0; if (m.keptBy !== by) { m.keptBy = by; m.kept.clear(); }
     const key = ((sj * fn + si) * fn * fn + gj * fn + gi) * 2 + (open ? 1 : 0), had = m.kept.get(key); if (had !== undefined) return had;
     // (round twenty-four, with "Walks find their way out" on: first a way that never steps between two cells at a corner beside a shut one, as a
     // wide body cannot; only where there is none, one that does, as before)
     let p = null; if (open) { if (m.ways4 === null) { m.ways4 = waysOf(fn, m, false); m.comp4 = joined4(m); } const own = m.comp4[sj * fn + si], least = leastTo(fn, m.comp4, own, gi, gj);
-      if (near && least > 0) { const c = nearestTo(fn, m.comp4, own, gi, gj, si, sj); p = findFine(fn, m.ways4, si, sj, c % fn, (c / fn) | 0, { goalR: 0, ...cap, ...coarse(m, sj * fn + si, c) }); if (p !== null) { p.reached = false; if (octileOf(si - gi, sj - gj) - octileOf(p[p.length - 1] % fn - gi, ((p[p.length - 1] / fn) | 0) - gj) < 0.5) p = null; } }
-      else p = findFine(fn, m.ways4, si, sj, gi, gj, { least, ...cap, ...(near ? coarse(m, sj * fn + si, gj * fn + gi) : null) }); }
-    if (p === null) p = findFine(fn, m.ways8, si, sj, gi, gj, cap);
+      if (near && least > 0) { const c = nearestTo(fn, m.comp4, own, gi, gj, si, sj); p = findFine(fn, m.ways4, si, sj, c % fn, (c / fn) | 0, { goalR: 0, ...coarse(m, sj * fn + si, c) }); if (p !== null) { p.reached = false; if (octileOf(si - gi, sj - gj) - octileOf(p[p.length - 1] % fn - gi, ((p[p.length - 1] / fn) | 0) - gj) < 0.5) p = null; } }
+      else p = findFine(fn, m.ways4, si, sj, gi, gj, { least, ...(near ? coarse(m, sj * fn + si, gj * fn + gi) : null) }); }
+    if (p === null) p = findFine(fn, m.ways8, si, sj, gi, gj);
     const way = p === null ? null : { cells: Int32Array.from(p), reached: p.reached };
     if (m.kept.size >= KEPT_WAYS) m.kept.delete(m.kept.keys().next().value);
     m.kept.set(key, way); return way; };
