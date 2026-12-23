@@ -2061,3 +2061,12 @@ test('round twenty-eight: a raptor lying low hides in thick bushes with no trees
   const sim = stage({ seed: 1, costs: { ...HIDE, ...N26, bushHide: 1 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'raptor', x, y, 1, { form: 0 }), w = sim.world, ps = w.plantScale * (sim.S.world.plants || 1), c = a.cell; w.forest[c] = 0; w.amt[0][c] = 0;
   let was = 2; for (const k of [0.1, 0.3, 0.6, 0.9]) { w.amt[SHRUB][c] = LAYER_CAP[SHRUB] * k * ps; const v = hideAt(sim, a, c, true); assert.ok(v < was, 'thicker hides more'); was = v; } const up = hideAt(sim, a, c); sim.T.bushHide = 0.5; const half = hideAt(sim, a, c, true); sim.T.bushHide = 0; assert.equal(up, hideAt(sim, a, c), 'standing: as before'); assert.ok(was < half && half < hideAt(sim, a, c, true), 'half the rule: between');
 });
+// ---------------------------------------------------------------- round twenty-nine: room for about ten fishers ----
+test('round twenty-nine: "Room for fishers": six fishers leave room for four more at ten, none at 0 (a family and a half, as before); ten are full; no other kind and no helping hand changes', async () => {
+  const { usualSp } = await import('../behaviour.js?v=31'), i = item15('fisherRoom'); assert.deepEqual(i.slice(0, 6), ['fisherRoom', 10, 0, 20, 1, 'Room for fishers']); assert.ok(i[6].includes('At 0, as before'));
+  const go = (fisherRoom, n) => { const sim = stage({ costs: { handCrowd: 2, crowdSex: 1, ...(fisherRoom === null ? {} : { fisherRoom }) } }), [x, y] = landSpot(sim, 3), k = kindIndex('fisher'); for (let j = 0; j < n; j++) put(sim, 'fisher', x + (j % 4) * 12, y + (j >> 2) * 12, 0.7, { sex: j % 2 });
+    sim.runTo(sim.tick + 2); roomDay(sim); const C0 = crowdOf(sim, k, 0), d = kindIndex('duckbill'); return { room: sim.roomNow[k * 4], most: C0.most, cnt: C0.cnt, usual: usualSp(sim, k, 0), few: sim.fewSp[k * 4], duck: sim.roomNow[d * 4], duckMost: crowdOf(sim, d, 0).most }; };
+  const off = go(0, 6), on = go(10, 6), full = go(10, 10), def = go(null, 6); if (process.env.SHOW) console.log({ off, on, full });
+  assert.equal(off.most, 6); assert.equal(off.room, 0, 'as before: full at six'); assert.equal(on.most, 10); assert.equal(on.room, 4, 'at ten: room for four more'); assert.equal(full.cnt, 10); assert.equal(full.room, 0, 'ten are full'); assert.deepEqual(def, on, 'on by default');
+  for (const q of ['usual', 'few', 'duck', 'duckMost']) assert.equal(on[q], off[q], q + ' as before');
+});
