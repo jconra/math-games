@@ -57,10 +57,11 @@ export const sizeOf = (id, m) => PET[id].shoulder / m.withers;
 //     Collie and German Shepherd)
 // +1: PETS 11, the Chihuahua, German Shepherd and Boston Terrier: their front legs' skin weights, each fitted by itself
 // +1: PETS 12, the Border Collie (its front legs' skin weights; its elbows held out as it goes) and the Scottish Terrier (its legs)
+// +1: PETS 13, every pet: a leg's swing through its Walk, Run and Bound drawn smooth (no snap back before it comes forward)
 export const MODEL_VERSION = {
-  BlackCat: 6, BrownTabbyCat: 6, BrownWhiteCat: 6, CalicoCat: 6, GreyTabbyCat: 6, RedTabbyCat: 6, SolidGreyCat: 6,
-  SpottedCat: 6, TortoiseshellCat: 6, TuxedoCat: 6, WhiteCat: 6, YellowWhiteCat: 6, Husky: 6,
-  Chihuahua: 5, Dachshund: 5, ScottishTerrier: 4, Corgi: 4, FrenchBulldog: 5, Beagle: 4, BostonTerrier: 5, BorderCollie: 5,
-  Labrador: 5, GermanShepherd: 5, Rottweiler: 4,
+  BlackCat: 7, BrownTabbyCat: 7, BrownWhiteCat: 7, CalicoCat: 7, GreyTabbyCat: 7, RedTabbyCat: 7, SolidGreyCat: 7,
+  SpottedCat: 7, TortoiseshellCat: 7, TuxedoCat: 7, WhiteCat: 7, YellowWhiteCat: 7, Husky: 7,
+  Chihuahua: 6, Dachshund: 6, ScottishTerrier: 5, Corgi: 5, FrenchBulldog: 6, Beagle: 5, BostonTerrier: 6, BorderCollie: 6,
+  Labrador: 6, GermanShepherd: 6, Rottweiler: 5,
 };
 export const petFile = (id) => id + '.glb' + (MODEL_VERSION[id] > 1 ? '?v=' + MODEL_VERSION[id] : '');
