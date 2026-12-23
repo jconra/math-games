@@ -1,0 +1,85 @@
+// THE WORMHOLE LAB'S PLAN, as numbers only (no three.js, so the tests read it as it is): plan B, the one the game's maker
+// picked. Metres; x to the right, z down the page (toward the control room's side), y up, the floor at y = 0. Every wall
+// is on the station kit's grid: 2 m panels, rooms 3 m high, storeys 4 m apart, the tall machine room 7 m.
+export const PLAN = {
+  // the cut: a sphere (its radius, its middle)
+  sphere: { r: 13, x: 0, y: 3.5, z: 0 },
+  rooms: [
+    { id: 'machine', name: 'Machine room', x: [-6, 6], z: [-6, 6], h: 7 },
+    { id: 'control', name: 'Control room', x: [-2, 2], z: [6, 10], h: 3 },
+    { id: 'closet', name: 'Closet', x: [2, 6], z: [6, 10], h: 3 },
+    { id: 'store', name: 'Store room', x: [6, 14], z: [6, 10], h: 3 },
+    { id: 'pump', name: 'Pump room', x: [-14, -2], z: [6, 10], h: 3 },
+    { id: 'fab', name: 'Fabricator lab', x: [-14, -6], z: [-6, 6], h: 3 },
+    { id: 'cap', name: 'Capacitor room', x: [6, 14], z: [-6, 6], h: 3 },
+    { id: 'conf', name: 'Conference room', x: [-6, 6], z: [-20, -10], h: 3 },
+  ],
+  // the hallway: a square loop 4 m wide, between these two rectangles
+  hall: { id: 'hall', name: 'Hallway', outer: { x: [-18, 18], z: [-10, 14] }, inner: { x: [-14, 14], z: [-6, 10] }, h: 3 },
+  // doors [x, z, 'h' (in a wall along x) or 'v' (along z), the rooms it joins]
+  doors: [
+    [0, -10, 'h', 'conf', 'hall'], [0, 10, 'h', 'control', 'hall'], [4, 10, 'h', 'closet', 'hall'], [10, 10, 'h', 'store', 'hall'],
+    [-8, 10, 'h', 'pump', 'hall'], [-14, 0, 'v', 'fab', 'hall'], [14, 0, 'v', 'cap', 'hall'], [0, -6, 'h', 'machine', 'hall'],
+  ],
+  // the control room's window onto the machine room: x from, to, and its wall
+  window: { x: [-2, 2], z: 6, y: [0.98, 2.62] },
+  // the walk: conference room, hallway, control room (the window), and out of the door again into the open
+  walk: { eye: 1.65, speed: 1.4, inside: [[0, -13], [0, -8], [16, -8], [16, 12], [0, 12], [0, 7.45]], stand: 5, out: [[0, 7.45], [0, 12.2]], open: [[0, 7.45], [0, 19]] },
+};
+export const ROOF = { low: 4, tall: 8 };                 // the roofs' tops
+export const FOOT = [{ x: [-18.2, 18.2], z: [-10.2, 14.2] }, { x: [-6.2, 6.2], z: [-20.2, -10.2] }];   // the building's footprint, its outside walls counted
+export const inFoot = (x, z) => FOOT.some((f) => x > f.x[0] && x < f.x[1] && z > f.z[0] && z < f.z[1]);
+
+// ── the sphere's rule ──
+// is a point kept (inside the ball)?
+export const kept = (S, x, y, z) => (x - S.x) ** 2 + (y - S.y) ** 2 + (z - S.z) ** 2 <= S.r * S.r;
+// how far out the cut is at a height: the radius of the circle the ball makes there (0: the ball does not reach it)
+export const radiusAt = (S, y) => Math.sqrt(Math.max(0, S.r * S.r - (y - S.y) ** 2));
+// a box against the ball: 1 wholly inside, -1 wholly outside, 0 cut
+export function sideOf(S, x0, y0, z0, x1, y1, z1) {
+  let near = 0, far = 0;
+  for (const [a, b, c] of [[x0, x1, S.x], [y0, y1, S.y], [z0, z1, S.z]]) {
+    const lo = a - c, hi = b - c, m = Math.max(Math.abs(lo), Math.abs(hi)), n = lo > 0 ? lo : hi < 0 ? -hi : 0;
+    near += n * n; far += m * m;
+  }
+  const rr = S.r * S.r;
+  return far < rr - 1e-4 ? 1 : near > rr ? -1 : 0;
+}
+// what share of a room's floor comes through
+export function floorShare(S, room, n = 80) {
+  let k = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (kept(S, room.x[0] + (i + 0.5) / n * (room.x[1] - room.x[0]), 0, room.z[0] + (j + 0.5) / n * (room.z[1] - room.z[0]))) k++;
+  return k / (n * n);
+}
+export const roomOf = (id) => PLAN.rooms.find((r) => r.id === id);
+// is a room whole, with its walls, floor, ceiling and roof and `spare` metres to go?
+export const whole = (S, room, spare = 0.5) => sideOf(S, room.x[0] - spare, -1, room.z[0] - spare, room.x[1] + spare, room.h + 1, room.z[1] + spare) === 1;
+
+// ── the walk: where the eye is `t` seconds into it, which way it looks, and what it is doing ──
+const lens = (pts) => { let s = 0; const out = [0]; for (let i = 1; i < pts.length; i++) out.push(s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return out; };
+function along(pts, d) {
+  const L = lens(pts); d = Math.max(0, Math.min(L[L.length - 1], d));
+  for (let i = 1; i < pts.length; i++) if (d <= L[i] || i === pts.length - 1) { const k = (d - L[i - 1]) / (L[i] - L[i - 1]); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k]; }
+}
+// (corners walked round, not turned on the spot: the point is the middle of a short stretch of the path)
+function smooth(pts, d, w = 0.9) { const T = lens(pts).at(-1); let x = 0, z = 0; const n = 8, ww = Math.min(w, d, T - d); for (let i = 0; i <= n; i++) { const p = along(pts, d + ww * (2 * i / n - 1)); x += p[0] / (n + 1); z += p[1] / (n + 1); } return [x, z]; }
+const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+export const TURN = 2.2;                                   // seconds to turn round at the window
+export function walkTimes(after) {
+  const W = PLAN.walk, a = lens(W.inside).at(-1) / W.speed, out = after ? W.open : W.out, b = lens(out).at(-1) / W.speed;
+  return { window: a, turn: a + W.stand, door: a + W.stand + TURN, back: a + W.stand + TURN + b, end: a + W.stand + TURN + b + (after ? 4.5 : 1.5), out };
+}
+export function walkAt(t, after) {
+  const W = PLAN.walk, T = walkTimes(after), bob = (d) => Math.sin(d / 0.72 * Math.PI) * 0.012;
+  if (t < T.window) {
+    const d = t * W.speed, [x, z] = smooth(W.inside, d), p = smooth(W.inside, Math.min(d + 1.9, lens(W.inside).at(-1)));
+    let dx = p[0] - x, dz = p[1] - z; if (Math.hypot(dx, dz) < 0.35) { dx = 0; dz = -1; }
+    return { pos: [x, W.eye + bob(d), z], yaw: Math.atan2(-dx, -dz), pitch: -0.04, stage: t < 4 ? 'the conference room' : z > 6.4 && z < 10 && Math.abs(x) < 2 ? 'the control room' : 'the hallway' };
+  }
+  const end = W.inside.at(-1);
+  if (t < T.turn) return { pos: [end[0], W.eye, end[1]], yaw: 0, pitch: 0.06 * ease((t - T.window) / 1.2), stage: 'at the window' };
+  if (t < T.door) return { pos: [end[0], W.eye, end[1]], yaw: -Math.PI * ease((t - T.turn) / TURN), pitch: 0, stage: 'turning to the door' };
+  if (t < T.back) { const d = (t - T.door) * W.speed, [x, z] = along(T.out, d); return { pos: [x, W.eye + bob(d), z], yaw: -Math.PI, pitch: -0.02, stage: 'out of the door' }; }
+  // (out in the open: round to look back at the lab)
+  const [x, z] = T.out.at(-1), k = after ? ease((t - T.back) / 2.6) : 0;
+  return { pos: [x, W.eye, z], yaw: -Math.PI * (1 + k), pitch: 0.08 * k, stage: after ? 'in the open, looking back' : 'the hallway' };
+}

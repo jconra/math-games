@@ -1,0 +1,68 @@
+// WHAT THE LAB STANDS IN: flat ground, a sky, a sun. Before the experiment the ground is the lab's own concrete yard; after
+// it, what is outside the ball is a plain stand-in for the island (flat grass; the jungle comes in another round), and
+// inside it a bit of the yard has come along with the building. The ground is swapped with the ball, so there is no crater:
+// the lab's floor is level with the grass. For the ball lifted out on its own: the earth it brought with it, its cut side.
+import * as THREE from 'three';
+import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
+import { BALL } from './cut.js?v=1';
+import { FOOT } from './plan.js?v=1';
+
+export const SUN = new THREE.Vector3(0.5, 0.82, 0.58).normalize();
+const NOISE = `float h2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
+float n2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h2( i ), h2( i + vec2( 1, 0 ) ), f.x ), mix( h2( i + vec2( 0, 1 ) ), h2( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+float f2( vec2 p ) { return n2( p ) * 0.5 + n2( p * 2.1 + 7.3 ) * 0.27 + n2( p * 4.3 + 1.7 ) * 0.15 + n2( p * 8.9 ) * 0.08; }`;
+const rects = FOOT.map((f) => `( p.x > ${f.x[0].toFixed(2)} && p.x < ${f.x[1].toFixed(2)} && p.y > ${f.z[0].toFixed(2)} && p.y < ${f.z[1].toFixed(2)} )`).join(' || ');
+const INFOOT = `bool inFoot( vec2 p ) { return ${rects}; }`;
+
+export function makeWorld() {
+  const group = new THREE.Group(), U = { uCutC: BALL.c, uCutR: BALL.r, uAfter: { value: 1 } };
+  const sky = makeCloudSky({ horizon: 0xb9d3e6, zenith: 0x4a86c8, radius: 900 });
+  sky.uniforms.sunDirSky.value.copy(SUN); sky.uniforms.sunDisc.value.setRGB(1, 0.95, 0.85); sky.uniforms.cloudCover.value = 0.4;
+  group.add(sky.mesh);
+  const sun = new THREE.DirectionalLight(0xfff0da, 3.6); sun.position.copy(SUN).multiplyScalar(60); sun.castShadow = true;
+  const s = sun.shadow.camera; s.left = -27; s.right = 27; s.top = 24; s.bottom = -26; s.near = 20; s.far = 110; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+  group.add(sun, sun.target);
+  // the ground: one square, its look worked out a pixel at a time
+  const gm = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 });
+  gm.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <project_vertex>', '#include <project_vertex>\nvG = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vG; uniform vec3 uCutC; uniform float uCutR; uniform float uAfter;
+${NOISE}
+${INFOOT}`).replace('#include <color_fragment>', `
+  vec2 p = vG.xz; bool ours = uAfter < 0.5 || distance( vG, uCutC ) < uCutR;
+  if ( ours && inFoot( p ) ) discard;
+  float far = length( p - cameraPosition.xz ), near = 1.0 - smoothstep( 6.0, 34.0, far );
+  if ( ours ) {                                          // the yard: poured slabs 4 m square, joints between them
+    vec2 j = abs( fract( ( p - 2.0 ) / 4.0 ) - 0.5 ) * 4.0; float e = 2.0 - max( j.x, j.y );
+    float w = fwidth( p.x ) + fwidth( p.y );
+    vec3 c = vec3( 0.34, 0.335, 0.32 ) * ( 0.84 + 0.22 * f2( p * 0.35 ) + 0.10 * ( n2( p * 14.0 ) - 0.5 ) * near );
+    c *= mix( 1.0, 0.55, ( 1.0 - smoothstep( 0.012, 0.03 + w, e ) ) * clamp( 0.05 / w, 0.0, 1.0 ) );
+    diffuseColor.rgb = mix( c, vec3( 0.33, 0.33, 0.32 ), smoothstep( 40.0, 180.0, far ) );
+  } else {                                               // grass: broad patches, clumps, and blades close to
+    float broad = f2( p * 0.07 ), mid = f2( p * 0.6 + 3.1 ), blade = n2( vec2( p.x * 46.0, p.y * 17.0 ) ) * 0.55 + n2( vec2( p.y * 52.0 + 5.0, p.x * 15.0 ) ) * 0.45;
+    vec3 c = mix( vec3( 0.105, 0.165, 0.042 ), vec3( 0.21, 0.25, 0.075 ), smoothstep( 0.25, 0.75, broad * 0.6 + mid * 0.4 ) );
+    c *= 0.82 + 0.36 * mid; c *= mix( 1.0, 0.45 + 1.1 * blade, near * 0.75 );
+    c = mix( c, vec3( 0.2, 0.14, 0.085 ) * ( 0.7 + 0.6 * mid ), smoothstep( 0.62, 0.74, mid ) * 0.35 );
+    diffuseColor.rgb = c;
+  }`);
+  };
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), gm); ground.receiveShadow = true; ground.name = 'ground'; group.add(ground);
+  // the earth's cut side, for the ball lifted out: the ball's own surface, a hair inside it, under the ground
+  const sm = new THREE.MeshStandardMaterial({ roughness: 0.97, metalness: 0 });
+  sm.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG; uniform vec3 uCutC; uniform float uCutR;').replace('#include <begin_vertex>', 'vec3 transformed = position * ( uCutR - 0.02 ) + uCutC;').replace('#include <project_vertex>', '#include <project_vertex>\nvG = transformed;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;\n${NOISE}\n${INFOOT}`).replace('#include <color_fragment>', `
+  if ( vG.y > ( inFoot( vG.xz ) ? -1.5 : 0.0 ) ) discard;
+  // (the pipes come through it: nothing inside them)
+  if ( length( vec2( vG.y + 6.6, vG.z - 1.0 ) ) < 0.29 || ( vG.y > -6.5 && length( vec2( abs( vG.x ) - 2.0, vG.z - 1.0 ) ) < 0.14 ) ) discard;
+  vec2 q = vec2( atan( vG.x, vG.z ) * 9.0, vG.y ); float wob = f2( vec2( q.x * 0.35, 1.0 ) ) * 0.7, d = vG.y + wob, g = f2( q * 1.6 ), fine = n2( q * 15.0 );
+  vec3 c = mix( vec3( 0.13, 0.082, 0.05 ), vec3( 0.25, 0.165, 0.10 ), smoothstep( -1.5, -2.1, d ) ); c = mix( c, vec3( 0.32, 0.24, 0.16 ), smoothstep( -4.2, -4.6, d ) ); c = mix( c, vec3( 0.27, 0.25, 0.235 ), smoothstep( -7.0, -7.4, d ) );
+  float st = n2( q * vec2( 2.3, 3.2 ) + 9.0 ); c = mix( c, vec3( 0.36, 0.34, 0.31 ), smoothstep( 0.86, 0.9, st ) * 0.45 );
+  diffuseColor.rgb = c * ( 0.72 + 0.4 * g + 0.25 * fine );`);
+  };
+  const soil = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), sm); soil.frustumCulled = false; soil.name = 'soil'; soil.visible = false; group.add(soil);
+  return { group, sky, sun, ground, soil, uniforms: U, set(after, lifted) { U.uAfter.value = after ? 1 : 0; ground.visible = !lifted; soil.visible = lifted; } };
+}
