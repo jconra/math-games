@@ -8,7 +8,7 @@ import { HAZE, SHADE, AIR, hazeShares, liftOf, liftNow, installAir, setAir } fro
 import { broadSlopes, slopeAt } from '../hills.js';
 import { LOOK, looks, cellColour, forestCount } from '../land.js';
 import { landShare, LAND_K } from '../../flora/lib/landlight.js';
-import { loadLand } from '../../ecosystem-rt/island.js?v=30';
+import { loadLand } from '../../ecosystem-rt/island.js?v=31';
 const lands = fileURLToPath(new URL('../../ecosystem-rt/lands/', import.meta.url));
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 const light = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];

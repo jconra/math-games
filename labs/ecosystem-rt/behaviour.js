@@ -14,19 +14,19 @@
 //   ST(n): n of the old lab's steps of SEEN action, 1.6 real seconds each (thinking again, a show, a chase's limit, a blow);
 //   DS(n): n of the old lab's steps of the DAY clock, a fortieth of a day each (wariness, a herd's lead to new ground);
 //   TPD, TPY: a day, a year; everything a body does is worked out for the seconds its step lasts.
-import { G } from './traits.js?v=30';
-import { SPECIES, WEAPONS } from './species.js?v=30';
-import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=30';
-import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=30';
-import { inherit, distance } from './genetics.js?v=30';
-import { overlap, overlapCircle, OB } from './physics.js?v=30';
-import { SWIM } from './wade.js?v=30';
-import { hipOf, realLen } from './real.js?v=30';
-import * as PH from './physics.js?v=30';
-import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=30';
-import { groundOf, GROUND_R } from './breeding.js?v=30';
-import { tell, EV } from './story.js?v=30';
-import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=30';
+import { G } from './traits.js?v=31';
+import { SPECIES, WEAPONS } from './species.js?v=31';
+import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=31';
+import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=31';
+import { inherit, distance } from './genetics.js?v=31';
+import { overlap, overlapCircle, OB } from './physics.js?v=31';
+import { SWIM } from './wade.js?v=31';
+import { hipOf, realLen } from './real.js?v=31';
+import * as PH from './physics.js?v=31';
+import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=31';
+import { groundOf, GROUND_R } from './breeding.js?v=31';
+import { tell, EV } from './story.js?v=31';
+import { END_KILL, END_BREATH, END_AWAY, END_DRIVEN, END_BROKE, HUNGRY_TIRED, HUNGRY_NOPREY, HUNGRY_NOTWORTH, HUNGRY_CARCASS, HUNGRY_HUNTING, HUNGRY_OTHER, SRC_MOTHER, SRC_KILLS, SRC_CARCASS, SRC_OWN, YSOURCES, bandOf, CALL_GROUND, CALL_MATE, CALL_FEMALE, CALL_WARNING } from './runlog.js?v=31';
 
 const BUCKET = 64, MAXR = 300, HERD_R = 130, LOOK_MOST = 1500;
 const TURN_AT = 14;                                 // how close a threat may come before an animal that stands its ground turns on it (map units)
@@ -258,7 +258,7 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   // (round twenty-five: WHY_PACK_WATER, WHY_PACK_BODY, WHY_PACK_WAIT, WHY_PACK_DRINK)
   'it goes to water with its pack', 'it goes with its pack to a body', 'it waits by a pack mate that is eating', 'it waits by a pack mate that is drinking',
   // (round twenty-six: WHY_FLED_BACK .. WHY_CATCH)
-  'it ran from a bigger hunter and goes straight back to its pack', 'it stands with its pack and makes a show at a bigger hunter that has eaten, to drive it off the body',
+  'it ran from a bigger hunter and goes straight back to its pack', 'it stands with its pack and makes a show at a bigger hunter, to drive it off the body',
   'a pack of raptors made a show at it, and it gives way and leaves the body to them', 'a pack of raptors made a show at it, and it turns on them',
   'it has grown up and sets out with a brother or sister for ground of its own', 'it keeps with the brother or sister it left home with',
   'it has seen prey too big for it alone and calls its pack to gather before the hunt', 'a pack mate called it to gather for a hunt',
@@ -275,6 +275,8 @@ export const WHY_DARE_LEAVE = 108, WHY_DARE_STAY = 109, WHY_HERD_FOLLOW = 110, W
 export const WHY_PACK_FIRST = 112;   // (round twenty-three)
 export const WHY_PACK_WATER = 113, WHY_PACK_BODY = 114, WHY_PACK_WAIT = 115, WHY_PACK_DRINK = 116;   // (round twenty-five)
 export const WHY_FLED_BACK = 117, WHY_PACK_SHOW = 118, WHY_GAVE_PACK = 119, WHY_TURN_PACK = 120, WHY_LEAVE_TWO = 121, WHY_WITH_SIB = 122, WHY_GATHER = 123, WHY_GATHER_JOIN = 124, WHY_DRIVE = 125, WHY_CATCH = 126;   // (round twenty-six)
+// (round twenty-eight: what a raptor pack and the hunter it faces are doing, with how many raptors there are, for a card's `pack` (engine.js cardOf); else null)
+export const packWords = (c) => { const p = c.pack; return !p || !p.n ? null : c.why === WHY_PACK_SHOW ? 'making a show, a pack of ' + p.n : c.why === WHY_GAVE_PACK ? 'giving way to a pack of ' + p.n : c.why === WHY_TURN_PACK || p.held ? 'holding its kill against ' + p.n : null; };
 export const WHY_WADE_IN = 127, WHY_IN_WATER = 128, WHY_BY_WATER = 129, WHY_TOO_DEEP = 130, WHY_COME_OUT = 131;   // (round twenty-seven)
 export const WHY_TO_COVER = 85, WHY_LIE_LOW = 86;   // (round ten)
 export const WHY_TO_FEMALE = 83, WHY_CALL_FEMALE = 84;
@@ -500,8 +502,18 @@ function gain(sim, a, food, wet, src = SRC_OWN) {
 // 20 m square c: trees hide every size ("Forest hides"); brush and grass hide what is shorter than they stand, the more the shorter
 // ("Brush hides the small", "Grass hides the smallest"), and less where they have been eaten down. Full brush is half the most shrubs a square
 // can hold (about the thickest twentieth of the island's brush); full grass the most low plants)
-export function hideAt(sim, b, c) {
+// (round twenty-eight, "A raptor lying low hides in thick bushes", the game's maker's pick: a raptor lying low is as tall as it lies, about 0.4 of what it
+// stands, and full bushes over it hide it by up to BUSH_HIDE; so the thicker the bushes against its lying body, the better hidden, and bushes about 0.7 as
+// thick as the thickest are enough by themselves. `low`: weighed as if it lay there already, choosing where to hide)
+const LIE_TALL = 0.4, BUSH_HIDE = 0.95;
+export function hideAt(sim, b, c, low = false) {
   const T = sim.T, w = sim.world; let v = 1 - T.coverHide * w.forest[c];
+  if (T.bushHide > 0 && T.brushHide > 0 && b.k === RAPTOR_K && (low || lowNow(T, b))) {
+    const ps = (w.plantScale * (sim.S.world.plants || 1)) || 1, ht = b.ht * (1 - (1 - LIE_TALL) * T.bushHide), most = T.brushHide + Math.max(0, BUSH_HIDE - T.brushHide) * T.bushHide;
+    // (how thick, against the thickest there are; never worse hidden than any raptor its height is in half that much, the line below)
+    if (ht < T.brushTall) { const th = w.amt[SHRUB][c] / (LAYER_CAP[SHRUB] * ps); v *= 1 - Math.max(most * Math.min(1, th) * (1 - ht / T.brushTall), b.ht < T.brushTall ? T.brushHide * Math.min(1, 2 * th) * (1 - b.ht / T.brushTall) : 0); }
+    if (T.grassHide > 0 && b.ht < T.grassTall) v *= 1 - T.grassHide * Math.min(1, w.amt[LOW][c] / (LAYER_CAP[LOW] * ps)) * (1 - b.ht / T.grassTall);
+    return v; }
   if ((T.brushHide > 0 && b.ht < T.brushTall) || (T.grassHide > 0 && b.ht < T.grassTall)) {
     const ps = (w.plantScale * (sim.S.world.plants || 1)) || 1;
     if (T.brushHide > 0 && b.ht < T.brushTall) v *= 1 - T.brushHide * Math.min(1, 2 * w.amt[SHRUB][c] / (LAYER_CAP[SHRUB] * ps)) * (1 - b.ht / T.brushTall);
@@ -527,7 +539,7 @@ function coverNear(sim, a, t, minT) {
     const px = (nx + 0.5) * CELL, py = (ny + 0.5) * CELL, dm = Math.hypot(px - a.x, py - a.y), dt = Math.hypot(px - t.x, py - t.y);
     if (dm > 3.2 * CELL || dt < dm + 10 || dt < minT) continue;
     // (the thickest cover first, a little for being nearer, and away from the hunter)
-    const h = hideAt(sim, a, c); if (h > HIDE_ENOUGH) continue;
+    const h = hideAt(sim, a, c, true); if (h > HIDE_ENOUGH) continue;
     const v = h + dm / 300 + 0.3 * Math.max(0, 1 - dt / 120); if (v < bv) { bv = v; best = c; }
   }
   return best;
@@ -541,7 +553,7 @@ function coverBy(sim, a, x, y) {
 function toCover(sim, a, t, prevWhy) {
   const w = sim.world, tick = sim.tick, dT = Math.hypot(t.x - a.x, t.y - a.y);
   let best = -1, pace = FLAT;
-  if (hideAt(sim, a, a.cell) <= HIDE_ENOUGH) {
+  if (hideAt(sim, a, a.cell, true) <= HIDE_ENOUGH) {
     if (dT < 40 && (t.state === REST || t.state === FEED) && !comingAt(t, a, dT)) { best = coverNear(sim, a, t, dT + 25); pace = WALK; }
     if (best < 0) { a.state = IDLE; a.why = WHY_LIE_LOW; a.threat = t; a.thinkAt = tick + ST(2); stop(a);
       // (as it goes low, the hunters after it look again at once: one too far off to find it there loses it)
@@ -1144,7 +1156,10 @@ function thinkWeigh(sim, a, T, g, w, tick, Bal, rng, gr, asleep, light, adult, h
   // and keeps off it for half a day; not, it turns on the nearest and strikes it if it is in reach: a show that fails costs the pack a raptor struck)
   if (gpOn) { if (gpNear === 0) a.sgSeen = -1e9; else if (a.sgSeen < 0) a.sgSeen = tick; }
   if (gpNear > 0 && tick - a.sgSeen >= SHOW_WAIT) {
-    if (tick - a.sgT > SHOW_MAX) { a.sgT = tick; const p = showGive(sim, a, Math.max(gpN, gpM)); a.sgWin = p >= 1 || (p > 0 && rng.next() < p); }
+    if (tick - a.sgT > SHOW_MAX) { a.sgT = tick; const n = Math.max(gpN, gpM), p = showGive(sim, a, n); a.pkN = n;
+      // (round twenty-eight: how much of a threat it takes them for, by how many they are and how hungry it is, against its one draw for this meeting)
+      if (T.packBold > 0) { const mt = meetOf(sim, a, gpB.ground !== null ? gpB.ground : gpB.grp); a.sgWin = mt.v < (1 - T.packBold) * p + T.packBold * packThreat(sim, a, n); if (!a.sgWin) mt.lost = n; }
+      else a.sgWin = p >= 1 || (p > 0 && rng.next() < p); }
     const RY = sim.tally[RAPTOR_K];
     if (a.sgWin) { const c = bodyOf(sim, a); if (prevWhy !== WHY_GAVE_PACK) { RY.showsWon++; sim.tally[a.k].gaveToPack++; tell(sim, a, EV.RAN, RAPTOR_K, 0, gpB.id); }
       a.state = FLEE; a.threat = gpB; a.target = null; a.food = null; a.why = WHY_GAVE_PACK; a.thinkAt = tick + ST(8); a.mealT = -1e9; if (c !== null) { a.shunC = c; a.shunCT = tick + TPD / 2; } return; }
@@ -1623,14 +1638,19 @@ function thinkNeeds(sim, a, T, g, w, tick, Bal, rng, asleep, light, adult, herds
   // (and one calling its pack to gather keeps at it until they come, it gives up (GA_MAX) or something presses: danger, thirst, its young, or
   // other food: a body, or prey it would take now (then feed weighs the prey again with those come))
   if (T.packGather > 0 && prevWhy === WHY_GATHER && ch !== 1 && ch !== 2 && ch !== 6 && (ch !== 4 || (gaB === null && carc === null && !(prey !== null && preyS > bar))) && a.gaP !== null && a.gaP.alive && tick - a.gaT <= GA_MAX && gather(sim, a, a.gaP)) return;
+  // (round twenty-eight: this pack's meeting with that hunter at its body, kept while they are near each other)
+  const mt = T.packBold > 0 && shN > 0 && shB !== null && myPk26 !== null && bodyOf(sim, shB) !== null ? meetOf(sim, shB, myPk26) : null;
   let shGo = null;
   if (shN > 0 && shB !== null && ch !== 2 && ch !== 6 && st !== CROSS && !(ch === 1 && threat !== null && threat !== shB) && shB.why !== WHY_GAVE_PACK && !(shB.state === FIGHT && shB.why === WHY_TURN_PACK) && !(shB.sgWin === false && tick - shB.sgT < SHOW_NO)) {
     const h = shB, n = 1 + shM;
     if ((a.shOf === h && prevWhy === WHY_PACK_SHOW && tick - a.shT < SHOW_MAX) || shJoin === h) shGo = h;
+    // (ROUND TWENTY-EIGHT, "A pack's boldness grows with its size" (`packBold`): how bold the pack is against its one draw for this meeting, so it does not
+    // change its mind from look to look; once a hunter has held its body against so many, they try that one again only when they are more)
+    else if (T.packBold > 0) { if (mt !== null && hunger > SHOW_HUNGER && n > mt.lost && mt.u < Math.min(1, shN) * ((1 - T.packBold) * showOdds(sim, h, n, true) + T.packBold * packBoldness(sim, h, n))) { shGo = h; if (prevWhy !== WHY_PACK_SHOW) sim.tally[a.k].shows++; } }
     else if (hunger > SHOW_HUNGER && tick - a.shRoll > SHOW_AGAIN) { const hb = bodyOf(sim, h);
       if (hb !== null ? Math.hypot(hb.x - x, hb.y - y) < SHOW_SEE : T.showWide > 0 && comingAt(h, a, Math.hypot(h.x - x, h.y - y))) { a.shRoll = tick; const p = Math.min(1, shN) * showOdds(sim, h, n, hb !== null);
         if (p > 0 && (p >= 1 || rng.next() < p)) { shGo = h; sim.tally[a.k].shows++; } } }
-    if (shGo !== null) ch = 21; }
+    if (shGo !== null) { ch = 21; a.pkN = n; } }
   // (ROUND TWENTY-SEVEN, "Young fishers keep near the water" (`youngWater`), the game's maker's pick: a young fisher with no mother to follow, farther than YF_NEAR
   // metres' walk from water it could be safe in, wants to go back to it, the more the farther off it is)
   if (T.youngWater > 0 && a.k === FISHER_K && w.island && a.momRef === null && !inWat && ch !== 1 && ch !== 2 && ch !== 6 && st !== CROSS) { const yk = youngOf(a);
@@ -2360,6 +2380,8 @@ function rallyShow(sim, a) {
   const gd = a.ground !== null ? a.ground : a.grp; if (gd === null) return;
   for (const b of sim.animals) if (b !== a && b.alive && b.k === a.k && b.grow >= 0.6 && (b.ground === gd || b.grp === gd) && b.state !== FLEE && b.why !== WHY_PACK_SHOW && Math.abs(b.x - a.x) + Math.abs(b.y - a.y) < SHOW_R * 1.4) { b.thinkAt = sim.tick; wake(sim, b); }
 }
+// (round twenty-eight: for its card: it held its body against a pack less than an eighth of a day ago, and is still at it with raptors by)
+export function heldBody(sim, a) { if (a.k === RAPTOR_K || a.sgWin || sim.tick - a.sgT > SHOW_NO || (a.state !== FEED && a.state !== TO_FOOD && a.state !== REST && a.state !== IDLE) || bodyOf(sim, a) === null) return false; for (const b of sim.animals) if (b.k === RAPTOR_K && b.alive && Math.hypot(b.x - a.x, b.y - a.y) < SHOW_SEE) return true; return false; }
 function turnedOn(sim, a) { a.state = IDLE; a.target = null; a.thinkAt = sim.tick + ST(1); }
 // (which bigger hunter a raptor would make a show at: a mid hunter at a body, others only with "The show, wider")
 function showHunter(sim, h) { const T = sim.T, kindK = h.k === MID_K ? 1 : T.showWide; if (kindK <= 0) return 0; return bodyOf(sim, h) !== null ? kindK : T.showWide * kindK; }
@@ -2371,6 +2393,24 @@ const showFed = (sim, h) => { const T = sim.T, f = smooth01((h.energy / h.eMax -
 function showOdds(sim, h, n, atBody) { const T = sim.T; return showSize(n, h.m) * showFed(sim, h) * (atBody ? 1 : T.showWide) * (h.k === MID_K ? 1 : T.showWide); }
 // (the chance a hunter that `n` raptors make a show at gives way: about half with three at a mid hunter that has eaten, more the more of them)
 function showGive(sim, h, n) { const f = smooth01((h.energy / h.eMax - (sim.T.huntBelow - 0.1)) / 0.1); return showSize(n, h.m) * (0.35 + 0.55 * f) * (0.6 + 0.4 * smooth01((n - 3) / 3)); }
+// ROUND TWENTY-EIGHT, "A pack's boldness grows with its size" (`packBold`). The game's maker: "If the raptor pack is bigger then they should be more bold
+// and should be seen as more of a threat to the bigger hunter. So at 3 they should only try moving in on a fed hunter who doesn't want to deal with the
+// trouble. But for a hungry hunter they probably need 6 or more to make the big hunter feel like they might be in danger."
+// (how many raptors it takes to be a danger to this hunter: 3 to one that is not hungry enough to hunt, 6 to one a quarter of its reserves below that)
+const PACK_FED = 3, PACK_HUNGRY = 6, PACK_SPREAD = 4;
+function packNeed(sim, h) { return PACK_FED + (PACK_HUNGRY - PACK_FED) * smooth01((sim.T.huntBelow - h.energy / h.eMax) / 0.25); }
+const packWeight = (n, m) => n < 3 ? 0 : smooth01((n * 1200 - m) / (n * 600));   // (less against a very big hunter, as showSize)
+// (the chance `n` raptors dare to stand up to it, and the chance it takes them for a danger and gives way: even at that many, sure at two more, nothing at
+// two fewer; a pack dares with one fewer than it takes to win)
+export function packThreat(sim, h, n) { return packWeight(n, h.m) * smooth01((n - packNeed(sim, h) + PACK_SPREAD / 2) / PACK_SPREAD); }
+export function packBoldness(sim, h, n) { return h.k !== MID_K ? 0 : packWeight(n, h.m) * smooth01((n + 1 - packNeed(sim, h) + PACK_SPREAD / 2) / PACK_SPREAD); }
+// (a meeting of a hunter and a pack, until they have been apart for an eighth of a day: one draw for the pack's boldness (u) and one for the hunter's
+// (v), and the most raptors it has held its body against (lost))
+function meetOf(sim, h, pack) {
+  const tick = sim.tick; if (h.mts === null) h.mts = []; const M = h.mts; let j = 0, m = null;
+  for (let i = 0; i < M.length; i++) { const q = M[i]; if (tick - q.t > SHOW_NO) continue; if (q.p === pack) m = q; M[j++] = q; }
+  M.length = j; if (m === null) M.push(m = { p: pack, t: tick, u: sim.rng.next(), v: sim.rng.next(), lost: 0 }); m.t = tick; return m;
+}
 // (round twenty-six, "A pack sizes up prey by the mates hunting it": its pack mates near it, by the animal each hunts (or is gathered for), and those in
 // hearing that are free and hungry enough to come to a gathering call)
 const PMT = new Array(12).fill(null), PMC = new Int32Array(12); let nPM = 0, nFree = 0, pmMax = 0;

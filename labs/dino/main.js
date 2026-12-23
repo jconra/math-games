@@ -15,19 +15,19 @@
 //   the ground (land.js, terrain.js) in the Erosion Lab's colours; Mathwood's sky and daylight (cloudSky.js, daylight.js,
 //   copied unchanged); the Flora Library's plants (plants.js)
 import * as THREE from 'three';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=30';
-import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=30';
-import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=30';
-import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=30';
-import { STRIDE, DOING, formLen, formAdult, formCounts, formLine } from '../ecosystem-rt/animals.js?v=30';
-import { formName } from '../ecosystem-rt/real.js?v=30';
-import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=30';
-import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=30';
-import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=30';
-import { G } from '../ecosystem-rt/traits.js?v=30';
-import { LINK } from '../ecosystem-rt/herds.js?v=30';
-import { nameOf } from '../ecosystem-rt/story.js?v=30';
-import { loadLand } from '../ecosystem-rt/island.js?v=30';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=31';
+import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=31';
+import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=31';
+import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=31';
+import { STRIDE, DOING, formLen, formAdult, formCounts, formLine } from '../ecosystem-rt/animals.js?v=31';
+import { formName } from '../ecosystem-rt/real.js?v=31';
+import { TPD, DPY, TPY, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=31';
+import { SPECIES, genesOf } from '../ecosystem-rt/species.js?v=31';
+import { bodyOf, tableWith } from '../ecosystem-rt/costs.js?v=31';
+import { G } from '../ecosystem-rt/traits.js?v=31';
+import { LINK } from '../ecosystem-rt/herds.js?v=31';
+import { nameOf } from '../ecosystem-rt/story.js?v=31';
+import { loadLand } from '../ecosystem-rt/island.js?v=31';
 import { installAir, setAir, airOn, noLift, HAZE, SHADE } from './air.js?v=1';
 import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
@@ -37,14 +37,14 @@ import { makeGround, groundAt, seabedAt } from './terrain.js?v=9';
 import { makePlants } from './plants.js?v=45';
 import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=16';
 import { makeCrowd, STILL } from './driver.js?v=6';
-import { turnStep, mostTurn, wrap } from './turn.js?v=4';
+import { turnStep, mostTurn, wrap } from './turn.js?v=5';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
 import { makeSeaLook } from './sea.js?v=3';
-import { showCard, groupWord } from './card.js?v=20';
+import { showCard, groupWord } from './card.js?v=21';
 import { makeDinoSound, LIMITS as SOUND_LIMITS, SEA_BREATH } from './sound.js?v=4';
 import { measureTop, topNow, topPlace, makeBreaches } from './breath.js?v=2';
-import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=30';
+import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=31';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
@@ -97,10 +97,10 @@ for (const [k, v] of Q) if (k.startsWith('kind.') && SPECIES.some((sp) => sp.id 
 let S = settingsWith(over);
 let post, engineHere = null;
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=30');
+  const { makeEngine } = await import('../ecosystem-rt/engine.js?v=31');
   const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=30', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('../ecosystem-rt/worker.js?v=31', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);
 }
@@ -369,6 +369,8 @@ function waterOver(x, z) {
   return Math.max(L.sea, s > 1e-6 ? k / s : -1e9);
 }
 const standAt = (x, z, hip) => Math.max(L.heightAt(x, z), waterOver(x, z) - FLOAT * hip);
+// (an animal that rests where the water is deeper than its body is thick lying down stays on its feet: lying, it would be right under)
+const LYING = 0.35, RESTING = 5, STANDING = 0;
 const camGround = (x, z) => (VIEW.under ? seabed(x, z) : ground(x, z));
 const C = makeCamera({
   canvas, cam, axes: 'three', fov: () => camera.fov * Math.PI / 180, ground: camGround, clear: 0.6, store: 'dinolab.camera', menus, hint: document.querySelector('.el-hint'),
@@ -550,8 +552,8 @@ function frame(now = performance.now(), fixedDt = null) {
     const shore = (marks20 >> 7) & 7;
     const kg = ((adultKg[sp.id] && adultKg[sp.id][b[o + 24] | 0]) || 1000) * Math.min(1, share) ** 3;   // (DINO SOUND 4: its weight, near enough, for how fast it can turn)
     // (ECOSYSTEM RT28: any other land animal in the water stands on its bed or floats low in it (standAt); one that flies stays at the surface)
-    const mm = model ? meas(model) : null, feet = marks20 & 1024 ? L.heightAt(x, z) : fly || shore || SWIMMERS.has(model) ? y : standAt(x, z, mm && mm.hip ? mm.hip * scale : len * 0.25);
-    const it = { i, o, id, k, sp, len, kg, state, x, y: feet, top: Math.max(feet, y), z, v, model, form, scale, fly, h: hd, hurt: !!(marks20 & 2), shore };
+    const mm = model ? meas(model) : null, hip = mm && mm.hip ? mm.hip * scale : len * 0.25, feet = marks20 & 1024 ? L.heightAt(x, z) : fly || shore || SWIMMERS.has(model) ? y : standAt(x, z, hip);
+    const it = { i, o, id, k, sp, len, kg, state, x, y: feet, top: Math.max(feet, y), z, v, model, form, scale, fly, h: hd, hurt: !!(marks20 & 2), shore, pose: state === RESTING && !fly && !shore && !SWIMMERS.has(model) && waterOver(x, z) - feet > LYING * hip ? STANDING : state };
     if (model && SWIMMERS.has(model) && !shore) swimAlong(it, b, o, t, marks20);
     sphere.center.set(it.x, it.y + len * 0.2, it.z); sphere.radius = len * 0.7;
     const d = eye.distanceTo(sphere.center), seen = frustum.intersectsSphere(sphere);
@@ -566,7 +568,7 @@ function frame(now = performance.now(), fixedDt = null) {
   // (DINO VIEW 4: none till the clips' list is in: an animal first met before it kept a made-up one, Idle alone, for good, and a sea
   // animal so met never played Surface: it came up for air with no breath heard and no ring)
   const pose = crowd.step(simDt, !clipInfo ? [] : items.filter((a) => a.model).map((a) => (a.shore ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, shore: a.shore } : a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
-    : { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
+    : { id: a.id, kind: a.sp.id, model: a.model, state: a.pose, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
   // (a flyer's height in the air from the driver, and the circle it skims as it fishes)
   items.forEach((a, j) => { if (!a.fly) return; const p = pose.get(a.id); if (!p) return; if (p.ox || p.oz) { a.x += p.ox; a.z += p.oz; drawn[j].x = a.x; drawn[j].z = a.z; a.y = ground(a.x, a.z); } if (p.hd != null) a.h = p.hd; if (p.alt) a.y += p.alt; drawn[j].y = a.y; });
   lastPose = pose; lastTiers = tierOf;
