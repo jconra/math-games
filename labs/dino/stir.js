@@ -10,6 +10,8 @@
 //     Surface clip goes round): fainter each time, until it has been quiet for QUIET seconds.
 //   - It dives: nothing more is made, and the rings there are go on and die out by themselves.
 //   - How big is big: by the length it is DRAWN at, gradually: no white water under BIG[0] metres, all of it from BIG[1].
+//   - HOW MUCH (DINO VIEW 5): shown three amounts, the game's maker picked "C: a bigger splash, and stronger rings": the rings LOUD times as
+//     strong (the first number for a small animal, the second for a big one), and round a big one all of it wider, by up to WIDER.
 //   - THE BUDGET: at most MOST[quality] rings' centres at once, whatever number of animals come up: a new one past that takes the
 //     place of the faintest, or is left out if it would be the faintest itself. The water's shader goes through only those there are.
 //
@@ -20,11 +22,12 @@
 //   S.fill(A, B) -> how many        for the shader: A x, z, age, strength; B wave length, the animal's half width, white water, a number of its own
 //   S.setMost(quality), S.forget(id), S.list
 export const MOST = { potato: 4, normal: 8, gaming: 12 };
-export const BIG = [4.5, 11], FAR = 450, AGAIN = 2.4, QUIET = 20, LEAST = 0.02;
+export const BIG = [4.5, 11], FAR = 450, AGAIN = 2.4, QUIET = 20, LEAST = 0.02, LOUD = [1.25, 1.5], WIDER = 1.45;
 const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const bigness = (len) => step(BIG[0], BIG[1], len);
-// an animal's rings: the length of the waves (m), the half width of what breaks the water (m), how long till they are gone (s)
-export const ringOf = (len) => ({ wave: Math.max(0.55, Math.min(3, 0.24 * len)), body: 0.13 * len, life: 7 + 5 * bigness(len) });
+export const loudness = (len) => LOUD[0] + (LOUD[1] - LOUD[0]) * bigness(len);
+// an animal's rings: the length of the waves (m), the half width of the water it breaks (m), how long till they are gone (s)
+export const ringOf = (len) => { const w = len * (1 + (WIDER - 1) * bigness(len)); return { wave: Math.max(0.55, Math.min(3, 0.24 * w)), body: 0.13 * w, life: 7 + 5 * bigness(len) }; };
 // how fast a wave's crests go (m a second), and how strong a ring still is at an age, 1 at the start
 export const speedOf = (wave) => 1.25 * Math.sqrt(wave);
 export const fade = (age, life) => Math.exp(-2.6 * age / life) * (1 - step(0.75, 1, age / life));
@@ -33,7 +36,7 @@ export function makeStirs(quality = 'normal') {
   const left = (s) => s.amp * fade(now - s.t, s.life) / (30 + s.far);
   function add(x, z, len, far, amp, white) {
     if (far > FAR || amp < LEAST) return false;
-    const r = ringOf(len), s = { x, z, t: now, amp, white, far, wave: r.wave, body: r.body, life: r.life, own: (n++ * 0.618034) % 1 };
+    const r = ringOf(len), s = { x, z, t: now, amp: amp * loudness(len), white, far, wave: r.wave, body: r.body, life: r.life, own: (n++ * 0.618034) % 1 };
     if (list.length >= most) { let k = 0; for (let i = 1; i < list.length; i++) if (left(list[i]) < left(list[k])) k = i; if (left(list[k]) >= left(s)) return false; list.splice(k, 1); }
     list.push(s); return true;
   }
@@ -51,7 +54,7 @@ export function makeStirs(quality = 'normal') {
   };
 }
 // THE SHADER'S PART (water.js): each ring's tilt added to the ripples' at a spot, how white the water is there, and how much a crest
-// is lit through. A lot of crests travels out
+// is lit through (`shows` times as much: water.js). A lot of crests travels out
 // at a little less than the crests' own speed, spreading as it goes; lost where a pixel is as long as a wave
 export const STIR_GLSL = `
 uniform vec4 wStirA[WATER_STIRS], wStirB[WATER_STIRS]; uniform float wStirs;
@@ -64,7 +67,7 @@ float frothy(vec2 p) { float v = froth1(p) * 0.5 + froth1(mat2(1.5, 1.4, -1.4, 1
   return v + 0.1;
 #endif
 }
-void stirred(vec2 p, float px, inout vec2 g, inout float foam, inout float lit) {
+void stirred(vec2 p, float px, float shows, inout vec2 g, inout float foam, inout float lit) {
   for (int i = 0; i < WATER_STIRS; i++) {
     if (float(i) >= wStirs) break;
     vec4 a = wStirA[i], b = wStirB[i]; vec2 r = p - a.xy; float q = length(r), c = 1.25 * sqrt(b.x), at = b.y + 0.7 * c * a.z, wide = b.x * (0.4 + 0.5 * min(1.0, 1.4 * a.z) + 0.22 * a.z);
@@ -74,7 +77,7 @@ void stirred(vec2 p, float px, inout vec2 g, inout float foam, inout float lit) 
     float ph = 6.2832 * (q - b.y - c * a.z) / b.x, k0 = exp(-e * e) * a.w * on * smoothstep(0.0, b.y * 0.6 + 0.05, q);
     g += r / max(q, 0.05) * cos(ph) * k0 * 0.42;
     // (light through the crests: looked down on from high up, water mirrors next to nothing, and a ring is a line of paler water)
-    float cr = max(0.0, sin(ph)); lit += 1.6 * cr * cr * k0 * smoothstep(0.3, 0.75, texture2D(wRip, p / 5.3).b);
+    float cr = max(0.0, sin(ph)); lit += 1.6 * shows * cr * cr * k0 * mix(smoothstep(0.3, 0.75, texture2D(wRip, p / 5.3).b), 0.3, 0.8 * min(1.0, (shows - 1.0) * 0.5));   // (in patches near by; where it has to show the ring alone, a line, not beads)
     if (b.z > 0.01) {
       // WHITE WATER: a ragged patch thrown out round the body, its middle clearing first, breaking into rags and lace as it thins; under
       // it the water full of bubbles, pale, a little longer (all in half widths of the body, from its middle)

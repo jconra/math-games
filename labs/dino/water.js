@@ -31,8 +31,8 @@
 //   W.setTier(t)      Potato: two ripples, the sky, no hills; Normal: three, the hills; Gaming: five, the hills finer
 import * as THREE from 'three';
 import { SKY_GLSL } from './cloudSky.js?v=1';
-import { makeStirs, MOST, STIR_GLSL } from './stir.js?v=1';
-import { makeSpray } from './spray.js?v=1';
+import { makeStirs, MOST, STIR_GLSL } from './stir.js?v=2';
+import { makeSpray } from './spray.js?v=2';
 import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=2';
 
 const TIER_NO = { potato: 0, normal: 1, gaming: 2 }, TIERS = ['potato', 'normal', 'gaming'], MIRROR = [128, 256, 512];
@@ -196,7 +196,10 @@ void main() {
   ripples(p, 1.9, 5.3, 0.9, 0.06 * k, px, g, var); ripples(p, 0.25, 173.0, 6.5, 0.022 * k * open, px, g, var);
   #endif
   p = still;
-  float splash = 0.0, crest = 0.0; stirred(p, px, g, splash, crest);
+  float splash = 0.0, crest = 0.0;
+  // (DINO VIEW 5: a ring from high up, and by night, was hardly to be seen: with next to nothing mirrored, or only a dark sky, all there is
+  // of it is the light through its crests, so there is more of that there. By day from near the water, as it was)
+  stirred(p, px, (1.0 + 4.0 * smoothstep(0.35, 0.85, V.y)) * (1.0 + 2.0 * (1.0 - smoothstep(0.25, 0.7, wLight.g))), g, splash, crest);
 #endif
   #ifdef FRESH
   float flat_ = 0.5 * k; var += 0.0004;
