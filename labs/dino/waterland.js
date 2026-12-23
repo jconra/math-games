@@ -103,29 +103,41 @@ export function freshAttributes(L, pos) {
 // it (the stream showed as a row of tiles): such a square is folded along its two wet ones, in the ground and in the water's sheet
 // alike. Only how the corners are joined changes, never the land. `a`: { pos, index }, six indices a square, the first its corner
 export function joinStreams(L, a, squares = a.index.length / 6) {
-  const n = L.n, half = L.world / 2, X = a.index, wet = (v) => { const i = Math.round((a.pos[v * 3] + half) / L.cell - 0.5), j = Math.round((a.pos[v * 3 + 2] + half) / L.cell - 0.5), k = j * n + i; return (L.kind[k] === 5 || L.kind[k] === 6) && isFinite(L.water[k]); };
+  const n = L.n, half = L.world / 2, X = a.index, P = a.pos, near = nearWater(L), at = (v) => Math.round((P[v * 3 + 2] + half) / L.cell - 0.5) * n + Math.round((P[v * 3] + half) / L.cell - 0.5);
   let turned = 0;
-  for (let q = 0; q < squares; q++) {
-    // (either fold: v, down, [right or across] first; the four corners told apart by where they lie)
-    const c = [...new Set(X.subarray(q * 6, q * 6 + 6))]; if (c.length !== 4) continue;
-    c.sort((p, r) => a.pos[p * 3 + 2] - a.pos[r * 3 + 2] || a.pos[p * 3] - a.pos[r * 3]); const [p00, p10, p01, p11] = c;
-    const w00 = wet(p00), w10 = wet(p10), w01 = wet(p01), w11 = wet(p11);
-    if (w00 && w11 && !w10 && !w01) X.set([p00, p01, p11, p00, p11, p10], q * 6);
-    else if (w10 && w01 && !w00 && !w11) X.set([p00, p01, p10, p10, p01, p11], q * 6);
+  for (let o = 0; o < squares * 6; o += 6) {
+    // (land.js folds a square one of two ways: 00 01 11, 00 11 10 or 00 01 10, 10 01 11)
+    const p00 = X[o], k00 = at(p00); if (near[k00] < 0) continue;
+    const p01 = X[o + 1], one = X[o + 3] === p00, p10 = one ? X[o + 5] : X[o + 2], p11 = one ? X[o + 2] : X[o + 5];
+    const k10 = at(p10), k01 = at(p01), k11 = at(p11), w00 = near[k00] === k00, w10 = near[k10] === k10, w01 = near[k01] === k01, w11 = near[k11] === k11;
+    if (w00 && w11 && !w10 && !w01) { X[o + 2] = p11; X[o + 3] = p00; X[o + 4] = p11; X[o + 5] = p10; }
+    else if (w10 && w01 && !w00 && !w11) { X[o + 2] = p10; X[o + 3] = p10; X[o + 4] = p01; X[o + 5] = p11; }
     else continue;
     turned++;
   }
   return turned;
 }
+// each cell's nearest river or lake cell, itself if it is one, -1 with none within 8 or so cells: worked out once for a land
+const NEAR = new WeakMap();
+function nearWater(L) {
+  let N = NEAR.get(L); if (N) return N;
+  const n = L.n; N = new Int32Array(n * n).fill(-1); const D = new Float32Array(n * n).fill(1e9), Q = [];
+  for (let k = 0; k < n * n; k++) if ((L.kind[k] === 5 || L.kind[k] === 6) && isFinite(L.water[k])) { N[k] = k; D[k] = 0; Q.push(k); }
+  for (let q = 0; q < Q.length; q++) {
+    const k = Q[q], w = N[k], i = k % n, j = (k - i) / n, wi = w % n, wj = (w - wi) / n;
+    for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const x = i + c, y = j + b; if (x < 0 || y < 0 || x >= n || y >= n) continue; const t = y * n + x, d = (x - wi) ** 2 + (y - wj) ** 2; if (d <= 128 && d < D[t]) { D[t] = d; N[t] = w; Q.push(t); } }
+  }
+  NEAR.set(L, N); return N;
+}
 
 // far off, where the ground is drawn from every 2nd, 4th or 8th cell: such a corner by a river or a lake lies just under its water, or the coarse
 // ground hides the narrow streams here and there and they show as tiles. (The water's sheet draws its own shore, by its depth.)
 export function sinkBanks(L, a, step) {
-  const n = L.n, half = L.world / 2; let sunk = 0;
+  const n = L.n, half = L.world / 2, near = nearWater(L); let sunk = 0;
   for (let v = 0; v < a.grid; v++) {
-    const i = Math.round((a.pos[v * 3] + half) / L.cell - 0.5), j = Math.round((a.pos[v * 3 + 2] + half) / L.cell - 0.5); let best = 1e9, lv = 0;
-    for (let b = -step; b <= step; b++) for (let c = -step; c <= step; c++) { const p = i + c, q = j + b, d = b * b + c * c; if (d >= best || p < 0 || q < 0 || p >= n || q >= n) continue; const k = q * n + p; if ((L.kind[k] === 5 || L.kind[k] === 6) && isFinite(L.water[k])) { best = d; lv = L.water[k]; } }
-    if (best < 1e9 && a.pos[v * 3 + 1] > lv - 0.25 && a.pos[v * 3 + 1] < lv + 1.5) { a.pos[v * 3 + 1] = lv - 0.25; sunk++; }
+    const i = Math.round((a.pos[v * 3] + half) / L.cell - 0.5), j = Math.round((a.pos[v * 3 + 2] + half) / L.cell - 0.5), w = near[j * n + i]; if (w < 0) continue;
+    const wi = w % n, lv = L.water[w]; if (Math.max(Math.abs(wi - i), Math.abs((w - wi) / n - j)) > step) continue;
+    if (a.pos[v * 3 + 1] > lv - 0.25 && a.pos[v * 3 + 1] < lv + 1.5) { a.pos[v * 3 + 1] = lv - 0.25; sunk++; }
   }
   return sunk;
 }
