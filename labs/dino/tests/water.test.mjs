@@ -93,3 +93,18 @@ test('no module loads twice: each of the lab\'s files is asked for by one tag on
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.js'))) for (const m of read('../' + f).matchAll(/(?:from|import)\s*\(?\s*'\.\/([\w.]+\.js)(?:\?v=(\d+))?'/g)) (tags[m[1]] ||= new Set()).add(m[2] || 'none');
   assert.ok(Object.keys(tags).length > 15); for (const f in tags) assert.equal(tags[f].size, 1, f + ' by ' + [...tags[f]].join(' and '));
 });
+
+test('a swimmer is seen from above: looked down into, the sheet gives none of its own colour to hide what is drawn under it', () => {
+  const s = read('../water.js'), smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
+  // (the shader's own lines, run here: how much of the sheet is its own colour, at a depth, a slant of look, a distance and a rockiness; anything
+  // more that is ever laid over the floor has to be added to the count)
+  const sea = s.slice(s.indexOf('float far = smoothstep(35.0'), s.indexOf('float white = WATER_TIER')); assert.equal((sea.match(/\bown = /g) || []).length, 2, 'two lines set it');
+  const far = sea.match(/far = ([^;]+?), low/)[1], low = sea.match(/low = ([^;]+?), own/)[1], cover = sea.match(/float cover = ([^;]+);/)[1];
+  const own = new Function('smoothstep', 'mix', 'V', 'dist', 'd', 'rock', `const far = ${far}, low = ${low}, cover = ${cover}; return Math.max(low, cover);`);
+  for (const rock of [0, 0.5, 1]) for (let d = 4; d < 60; d += 2) for (const y of [0.27, 0.35, 0.5, 0.9]) assert.ok(own(smooth, mix, { y }, 30, d, rock) < 0.01, 'hidden over ' + d + ' m, rockiness ' + rock + ', looked at ' + y);
+  assert.ok(own(smooth, mix, { y: 0.05 }, 30, 10, 0) > 0.95, 'low along the water one does not see down into it'); assert.ok(own(smooth, mix, { y: 0.22 }, 30, 1.5, 0) > 0.3, 'a beach\'s drop-off is softened');
+  // (only a wall's foot is lost in the deep's colour, never a bay's sloping sand)
+  const lost = (deg) => { const m = s.match(/1\.0 - smoothstep\(([\d.]+), ([\d.]+), up\)/); return 1 - smooth(+m[1], +m[2], Math.cos(deg * Math.PI / 180)); }; assert.equal(lost(25), 0); assert.ok(lost(65) > 0.99);
+  // (the floor fades into the deep before the land file ends: the swimmers out there do not)
+  assert.ok(s.includes("(floor ? 'vSeaP.xz' : 'vec2(0.0)')") && read('../terrain.js').includes('water.seen(mat, true)') && read('../sea.js').includes('patch: (m) => land.water.seen(m)'));
+});

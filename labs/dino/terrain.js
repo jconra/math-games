@@ -40,7 +40,7 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const water = makeWater({ L, sky, forest, tier }), look = renderer && textured ? makeGroundLook({ renderer, tier, sea: L.sea, water }) : null, maps = look ? groundMaps(L, forest) : undefined;
   if (look) look.dress(mat);
-  morphLook(mat); water.seen(mat);
+  morphLook(mat); water.seen(mat, true);
   const group = new THREE.Group(); group.name = 'ground'; scene.add(group);
   for (let cj = 0; cj < per; cj++) for (let ci = 0; ci < per; ci++) {
     // (round twelve: every piece, the sea floor's too: the sea's animals swim over it, seen through the water and from under it)

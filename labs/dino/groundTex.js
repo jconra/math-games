@@ -123,8 +123,8 @@ const FRAG_COLOUR = `
   sG = max(sG - sMax, 0.0); sD = max(sD - sMax, 0.0); sF = max(sF - sMax, 0.0); sR = max(sR - sMax, 0.0); sC = max(sC - sMax, 0.0); sS = max(sS - sMax, 0.0); sW = max(sW - sMax, 0.0);
   float sSum = sG + sD + sF + sR + sC + sS + sW + 1e-5;
   // each kind's colour: land.js's colour times its tile's grain (sand, bare earth and mud have their own colours)
-  float above = smoothstep(-1.5, 0.3, gAbove), damp = (1.0 - smoothstep(0.24, 0.42, gAbove - 0.3 * (gM.r - 0.4))) * above;   // (DINO SEA 1: a strip a few metres wide, its edge as uneven as the waves left it)
-  vec3 cS = mix(gBase * mix(vec3(1.0), gR(tA), exp(-max(0.0, -gAbove) / 6.0)), uSandCol * mix(gR(tA), vec3(1.0), 0.85 * damp) * mix(vec3(1.0), vec3(0.56, 0.58, 0.64), damp), above);   // (wet sand: smooth, dark, a little of the sky in it)
+  float above = smoothstep(-1.5, 0.3, gAbove), damp = (1.0 - smoothstep(0.32, 0.4, gAbove - 0.3 * (gM.r - 0.4))) * above;   // (DINO SEA 1: a strip a few metres wide, its edge as uneven as the waves left it)
+  vec3 cS = mix(gBase * mix(vec3(1.0), gR(tA), exp(-max(0.0, -gAbove) / 6.0)), uSandCol * mix(gR(tA), vec3(1.0), 0.85 * damp) * mix(vec3(1.0), vec3(0.5, 0.52, 0.58), damp), above);   // (wet sand: smooth, dark, a little of the sky in it)
   // (stones are rock-grey even on green ground, the earth between them the ground's own colour)
   float stoneTop = smoothstep(0.3, 0.5, tS.a);
   vec3 cR = mix(gBase * gR(tD) * 0.8, mix(gBase, uStoneCol, 0.6 * gFar) * gR(tS), stoneTop);
@@ -137,7 +137,7 @@ const FRAG_COLOUR = `
   vec3 gCol = (sG * gBroad * gBase * gRc(tG, ${CONTRAST.meadow.toFixed(2)}) + sD * uDirtCol * gRc(tD, ${CONTRAST.dirt.toFixed(2)}) + sF * gBroad * mix(gBase, uLitterCol, 0.7 * gFar) * gRc(tL, ${CONTRAST.litter.toFixed(2)}) + sR * cR + sC * gBase * mix(vec3(1.0), gR(tC) * cBroad, exp(min(0.0, gAbove) / 2.5)) + sS * cS + sW * cW) / sSum;
   float gH = (sG * tG.a + sD * tD.a + sF * tL.a + sR * tS.a + sC * tC.a + sS * tA.a + sW * mix(0.35, tP.a, peb)) / sSum;
   // (hollows a little darker, tops a little lighter: the heights average a half, so the average colour stays)
-  gCol *= 0.82 + 0.36 * gH;
+  gCol *= 0.82 + 0.36 * mix(gH, 0.5, 0.85 * damp * sS / sSum);   // (wet sand lies smooth)
 #if GROUND_TIER == 2
   // GAMING: a finer grain under the feet, and the heights lit by the sun (in metres: stones and rock stand out most; the cliffs' 0.13 was 0.6 while the rock was too dark to see it: on pale rock that showed as black speckle, DINO VIEW 3)
   gCol *= mix(1.0, gL(texture2D(tDirt, gRot(gp, 1.3) / ${TILE.fine.toFixed(2)})), 0.3 * (1.0 - smoothstep(3.0, 18.0, gDist)) * (1.0 - sC / sSum));

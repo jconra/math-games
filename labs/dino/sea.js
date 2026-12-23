@@ -28,5 +28,5 @@ export function makeSeaLook({ scene, sky, land, sea, tier = 'normal' }) {
     } else { if (scene.background) scene.background = null; sky.visible = true; }
     return under;
   }
-  return { patch: land.water.seen, update, get under() { return under; }, setTier(t) { see = SEE[t] || SEE.normal; } };
+  return { patch: (m) => land.water.seen(m), update, get under() { return under; }, setTier(t) { see = SEE[t] || SEE.normal; } };
 }

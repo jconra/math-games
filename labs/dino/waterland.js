@@ -86,7 +86,8 @@ export function freshAttributes(L, pos) {
   const n = L.n, V = pos.length / 3, half = L.world / 2, W = L.water, K = L.kind, depth = new Float32Array(V), flow = new Float32Array(V * 3), wet = (k) => (K[k] === 5 || K[k] === 6) && isFinite(W[k]);
   for (let v = 0; v < V; v++) {
     const i = Math.round((pos[v * 3] + half) / L.cell - 0.5), j = Math.round((pos[v * 3 + 2] + half) / L.cell - 0.5), k = j * n + i;
-    depth[v] = pos[v * 3 + 1] - L.height[k];
+    // (a wet cell is never shallower than a hand and a half and a dry one counts as no higher than a low bank, so a stream one cell wide still shows as water)
+    depth[v] = wet(k) ? Math.max(0.45, pos[v * 3 + 1] - L.height[k]) : Math.max(-0.4, Math.min(pos[v * 3 + 1] - L.height[k], 0.3));
     // (a plane laid through the water levels of the river's cells within 3 of it: its slope is the way the river runs)
     let m = 0, sx = 0, sz = 0, sw = 0, sxx = 0, szz = 0, sxz = 0, sxw = 0, szw = 0, river = 0;
     for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= n || q >= n) continue; const c = q * n + p; if (!wet(c)) continue; m++; if (K[c] === 5) river++; sx += a; sz += b; sw += W[c]; sxx += a * a; szz += b * b; sxz += a * b; sxw += a * W[c]; szw += b * W[c]; }

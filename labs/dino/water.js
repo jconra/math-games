@@ -24,12 +24,13 @@
 //
 //   const W = makeWater({ L, sky, forest, tier })     sky: cloudSky.js's uniforms
 //   W.sea(geometry) / W.fresh(geometry)               the two sheets' materials
-//   W.seen(material)                                  a material that may lie under the sea (the ground, a swimmer)
+//   W.seen(material, floor)                           a material that may lie under the sea: a swimmer, or (floor true) the ground, which
+//                                                     fades into the deep before the land file ends; a swimmer out there must not
 //   W.update({ renderer, dt, under, dir, sun, hemi }) each frame before the drawing
 //   W.setTier(t)      Potato: two ripples, the sky, no hills; Normal: three, the hills; Gaming: five, the hills finer
 import * as THREE from 'three';
 import { SKY_GLSL } from './cloudSky.js?v=1';
-import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=1';
+import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, OPEN, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=1';
 
 const TIER_NO = { potato: 0, normal: 1, gaming: 2 }, MIRROR = [128, 256, 512];
 const f = (v) => { const s = String(+(+v).toFixed(6)); return /[.e]/.test(s) ? s : s + '.0'; }, v3 = (a) => 'vec3(' + a.map(f).join(', ') + ')';
@@ -70,7 +71,16 @@ float shoreFoam(vec2 p, float h, float rock, float px) {
   float rocks = smoothstep(-0.75, -0.05, h) * (1.0 - smoothstep(0.0, 0.3 + 0.3 * n, h)) * smoothstep(0.5, 0.68, big + 0.13 * sin(wTime * 0.9 + n * 17.0)) * 0.75 * (1.0 - smoothstep(0.1, 0.26, px));
   float k = mix(beach, rocks, smoothstep(0.35, 0.7, rock));
   float far = smoothstep(0.05, 0.3, px);   // (from far off the lace is smaller than a pixel: an even, thinner white)
-  return min(1.0, k * 1.5) * mix(smoothstep(0.62 - 0.36 * k, 0.71 - 0.34 * k, lace), 0.8, far) * 0.92;
+  return min(1.0, k * 1.5) * mix(smoothstep(0.62 - 0.36 * k, 0.71 - 0.34 * k, lace), 0.8, far) * mix(0.6 + 0.6 * smoothstep(0.3, 0.6, texture2D(wRip, p / 0.41).b), 0.92, far) * 0.92;
+}
+// the floor below a cliff, from above: the land's big triangles show as hard folds there, so steep rock is lost in the deep's own colour within
+// a few metres. On the floor and not on the sheet: whatever swims in front of it is still seen
+vec3 cliffFoot(vec3 c, vec3 at, float up) {
+  float d = wSeaY - at.y; if (d < 0.5 || wUnder > 0.5) return c;
+  // (up: 1 level, 0 a wall. From 28 degrees; and its ledges, in the first metres off a rocky shore. A bay's own slopes keep their sand)
+  vec4 b = texture2D(wBed, at.xz / (2.0 * wHalf) + 0.5); float off = (b.a - ${f(SHORE)}) * ${f(OPEN / (1 - SHORE))};
+  float wall = max(1.0 - smoothstep(0.6, 0.88, up), smoothstep(0.3, 0.7, b.b) * (1.0 - smoothstep(40.0, 80.0, off)));
+  return mix(${v3(SEA_WATER.deep)} * wLight, c, exp((0.5 - d) * 0.5 * wall));
 }`;
 
 const VERT = `
@@ -138,7 +148,7 @@ vec4 hillsIn(vec3 p, vec3 r, float rough) {
   vec3 h = p + r * HILL_AT; 
   // (the sun on them: high up, on all of them a little; low, on those that stand across from it, the ones before it dark)
   float up = clamp(wDir.y, 0.0, 1.0); vec2 rh = r.xz / max(length(r.xz), 1e-3); vec3 on = wLand + wSun * 0.3183 * smoothstep(0.0, 0.06, up) * (0.45 * up + 0.62 * sqrt(1.0 - up * up) * clamp(0.42 - 0.58 * dot(rh, normalize(wDir.xz + 1e-4)), 0.0, 1.0));
-  c *= on * (0.9 + 1.45 * smoothstep(0.25, 0.8, AT_LOD(wRip, vec2(h.x + h.z, h.y * 1.7) / (0.8 * HILL_AT), 1.0).b)); float a = A;
+  c *= on * (0.9 + 1.45 * mix(0.35, 1.0, smoothstep(0.03, 0.16, r.y)) * smoothstep(0.25, 0.8, AT_LOD(wRip, vec2(h.x + h.z, h.y * 1.7) / (0.8 * HILL_AT), 1.0).b)); float a = A;
 #ifdef USE_FOG
   vec3 way = vAirWay + r * tb; c = mix(c, airColour(normalize(way)), clamp(airShares(way), 0.0, 1.0));
 #endif
@@ -167,7 +177,7 @@ void main() {
   // (gusts: broad patches of the sea rougher and smoother, so from high up it is never one even sheet)
   vec2 gp = p + 700.0 * vec2(texture2D(wRip, p / 9100.0).b, texture2D(wRip, p.yx / 7300.0 + 0.3).b);   // (pulled about, so they never stand in rows)
   float gust = mix(0.5, texture2D(wRip, gp / 1370.0 + wTime * vec2(0.0011, 0.0004)).b, 1.0 - smoothstep(8.0, 40.0, px)) * 0.6 + mix(0.5, texture2D(wRip, gp.yx / 417.0 - wTime * 0.002).b, 1.0 - smoothstep(4.0, 16.0, px)) * 0.4;
-  float k = mix(0.36, 1.0, smoothstep(0.0, 0.8, open)) * (0.25 + 1.5 * smoothstep(0.3, 0.72, gust));
+  float k = mix(0.5, 1.0, smoothstep(0.0, 0.8, open)) * (0.25 + 1.5 * smoothstep(0.3, 0.72, gust));
   // (the ripples' places pulled about a little by a broad noise, so the tile never shows as rows)
   vec2 still = p; p += 5.0 * vec2(texture2D(wRip, p / 337.0).b, texture2D(wRip, p.yx / 293.0 + 0.5).b);
   ripples(p, 0.0, 13.0, 1.6, 0.08 * k, px, g, var);
@@ -215,13 +225,21 @@ void main() {
   vec3 shine = wSun * min(glint, 6.0);
   // ITS OWN COLOUR, and how much of it is the sheet's to give: all where one looks low along it, none where one looks down into it
 #ifdef FRESH
-  vec3 T = exp(-${v3(FRESH_WATER.k)} * (${f(FRESH_WATER.way)} * max(d, 0.0))); float low = 1.0 - smoothstep(0.1, 0.4, V.y), own = max(1.0 - T.g, low * smoothstep(0.0, 0.25, d));
+  vec3 T = exp(-${v3(FRESH_WATER.k)} * (${f(FRESH_WATER.way)} * max(d, 0.0))); float low = 1.0 - smoothstep(0.1, 0.4, V.y), own = max(max(1.0 - T.g, 0.7 * smoothstep(0.0, 0.2, d)), low * smoothstep(0.0, 0.25, d));
   vec3 body = ${v3(FRESH_WATER.deep)} * wLight * (1.0 + 0.5 * T); float white = 0.0;
   { float a = texture2D(wRip, (p - fd * 1.6 * t0) / 3.1).b, b2 = texture2D(wRip, (p - fd * 1.6 * t1 + 3.7) / 3.1).b, l = mix(b2, a, w0); white = smoothstep(0.08, 0.3, st) * smoothstep(0.5, 0.72, l + 0.1 * smoothstep(0.2, 0.5, st)) * 0.85; }
   float edge = smoothstep(-0.03, 0.05 + 0.4 * px * 0.05, d);
 #else
-  float far = smoothstep(35.0, 220.0, dist), low = 1.0 - smoothstep(mix(0.08, 0.3, far), mix(0.26, 0.62, far), V.y), own = max(low, 0.72 * smoothstep(0.25, 0.8, rock) * smoothstep(1.5, 6.0, d) * (1.0 - smoothstep(0.3, 0.6, V.y)) * (1.0 - smoothstep(110.0, 260.0, dist)));   // (beside steep rock, seen from the side, the sheet's own smooth colour lies over the floor's folds)
-  vec3 body = throughWater(seaBed(p, rock, d) * wLight, max(d, 0.0), p);
+  float far = smoothstep(35.0, 220.0, dist), low = 1.0 - smoothstep(mix(0.08, 0.3, far), mix(0.26, 0.62, far), V.y), own = low;
+  float ds = d;
+  #if WATER_TIER > 0
+  // (close by, seen from the side, the shallows' own colour from the floor a few metres round, so a beach's drop-off is a soft change of
+  // colour and never a line. Only in the first metres of depth: over deeper water it would hide the animals)
+  float cover = 0.65 * (1.0 - smoothstep(0.2, 0.42, V.y)) * (1.0 - smoothstep(110.0, 260.0, dist)) * (1.0 - rock) * smoothstep(0.1, 1.2, d) * (1.0 - smoothstep(2.0, 4.0, d));
+  if (cover > 0.0) { vec2 o = vec2(5.0, 0.0) / (2.0 * wHalf); ds = max(0.0, -(${f(NEAR_LO)} + ${f((NEAR_HI - NEAR_LO) / 4)} * (texture2D(wBed, uv + o.xy).r + texture2D(wBed, uv - o.xy).r + texture2D(wBed, uv + o.yx).r + texture2D(wBed, uv - o.yx).r)));
+    ds = mix(d, ds, min(1.0, cover * 1.5)); own = max(own, cover); }
+  #endif
+  vec3 body = throughWater(seaBed(p, rock, ds) * wLight, max(ds, 0.0), p);
   float white = WATER_TIER > 0 && d < 1.6 ? shoreFoam(p, -d, rock, min(px * 0.12, 0.3)) : 0.0;
   float edge = smoothstep(-0.02, 0.06, d + white);
 #endif
@@ -265,7 +283,7 @@ export function makeWater({ L, sky, forest, tier = 'normal' }) {
     mats.push(m); return m;
   }
   // a material that may lie under the sea: its colour taken through the water over it, in light (before the tone curve)
-  function seen(m) {
+  function seen(m, floor = false) {
     if (!m || m.userData.waterSeen) return; m.userData.waterSeen = true;
     const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey, own = prevKey !== THREE.Material.prototype.customProgramCacheKey;
     m.onBeforeCompile = (sh, r) => {
@@ -273,9 +291,9 @@ export function makeWater({ L, sky, forest, tier = 'normal' }) {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaP;').replace('#include <project_vertex>', '#include <project_vertex>\nvSeaP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaP;' + (sh.fragmentShader.includes('uniform vec3 wLight') ? '' : THROUGH_GLSL))
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = throughWater(gl_FragColor.rgb, wSeaY - vSeaP.y, vSeaP.xz);');
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = throughWater(gl_FragColor.rgb, wSeaY - vSeaP.y, ' + (floor ? 'vSeaP.xz' : 'vec2(0.0)') + ');' + (floor ? '\n#ifdef WATER_SHORE\ngl_FragColor.rgb = cliffFoot(gl_FragColor.rgb, vSeaP, dot(normalize(vNormal), viewMatrix[1].xyz));\n#endif' : ''));
     };
-    m.customProgramCacheKey = () => 'water|' + (own ? prevKey.call(m) : ''); m.needsUpdate = true;
+    m.customProgramCacheKey = () => (floor ? 'water floor|' : 'water|') + (own ? prevKey.call(m) : ''); m.needsUpdate = true;
   }
   const c1 = new THREE.Color();
   return {
