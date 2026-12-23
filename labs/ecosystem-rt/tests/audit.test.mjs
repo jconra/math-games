@@ -13,5 +13,5 @@ test('audit: no entry names a setting that is gone, or one that is on again', ()
 });
 test('audit: something still reads each one (else it is dead and can go), and the list prints them all', () => {
   const r = report(); assert.ok(!/NOWHERE|\(GONE\)/.test(r)); for (const k of [...Object.keys(OFF), ...Object.keys(ASLEEP)]) { assert.ok(readers(k).length > 0, k + ' is read nowhere'); assert.ok(r.includes(k), k + ' is in the list'); }
-  assert.ok(readers('asideKeep').every((q) => q.file === 'ecosystem-rt/behaviour.js'), 'the places are the code\'s own');
+  assert.ok(readers('femaleLead').every((q) => q.file === 'ecosystem-rt/behaviour.js'), 'the places are the code\'s own');
 });

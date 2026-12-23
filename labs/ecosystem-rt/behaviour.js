@@ -942,7 +942,7 @@ function think(sim, a) {
       if (hunting && b === prevT && lowNow(T, b)) sim.tally[a.k].lostHidden++;
       continue; }
     if (PB && (b.eats & B_MEAT) === 0) PROBE.saw(a, b, d, packK, bigOn, canHunt);
-    if (shN > 0 && (b.eats & B_PREY) !== 0 && b.k !== a.k && b.grow > 0.5 && b.m > a.m && d < SHOW_SEE) { const v = showHunter(sim, b) / (d + 10); if (v > shV) { shV = v; shB = b; } }   // (round twenty-six: a bigger hunter it could make a show at)
+    if (shN > 0 && (b.eats & B_PREY) !== 0 && b.k !== a.k && b.grow > 0.5 && b.m > a.m && d < SHOW_SEE) { if (showHunter(sim, b)) { const v = 1 / (d + 10); if (v > shV) { shV = v; shB = b; } } }   // (round twenty-six: a bigger hunter it could make a show at)
     // (round twenty-one, "Starving raptors go to the last herd with young": where and when it last saw a herd with a young, very old, hurt or sick one)
     // (a plant eater's herd: not a fisher's, which edgeTarget counts as it eats no meat)
     // (only one it would weigh as ordinary prey with the pack it has: measured, most walks went to young long-necks, too strong for a raptor ever to
@@ -1629,8 +1629,8 @@ function thinkNeeds(sim, a, T, g, w, tick, Bal, rng, asleep, light, adult, herds
   // body, and it gives way". Before this a pack at a body by a fed bigger hunter waited for it to leave or slipped in, and ran when it came near. Now a
   // hungry raptor with its pack about it, by a body a bigger hunter is at, may stand and make a show at that hunter, the likelier the more raptors stand
   // with it and the smaller and fuller the hunter (showOdds): it rolls for it now and then, and one of its pack already making the show it joins at
-  // once. It goes up close, faces the hunter and stands tall (it does not strike). A tyrant, a hungry hunter, or one away from a body only with
-  // "The show, wider" above 0. A hunter that has turned on them, or another danger pressing, ends it: they run as before, and they do not
+  // once. It goes up close, faces the hunter and stands tall (it does not strike). Never at a tyrant, or at a hunter away from a body. A hunter
+  // that has turned on them, or another danger pressing, ends it: they run as before, and they do not
   // try that hunter again for an eighth of a day)
   // (round twenty-six, "A pack cuts one out of a herd": the one going round the herd, and those holding back for it, keep to it while it lasts
   // (DRIVE_MAX): only danger, thirst or its young take it off; a body it smells or other prey wait)
@@ -1646,9 +1646,9 @@ function thinkNeeds(sim, a, T, g, w, tick, Bal, rng, asleep, light, adult, herds
     if ((a.shOf === h && prevWhy === WHY_PACK_SHOW && tick - a.shT < SHOW_MAX) || shJoin === h) shGo = h;
     // (ROUND TWENTY-EIGHT, "A pack's boldness grows with its size" (`packBold`): how bold the pack is against its one draw for this meeting, so it does not
     // change its mind from look to look; once a hunter has held its body against so many, they try that one again only when they are more)
-    else if (T.packBold > 0) { if (mt !== null && hunger > SHOW_HUNGER && n > mt.lost && mt.u < Math.min(1, shN) * ((1 - T.packBold) * showOdds(sim, h, n, true) + T.packBold * packBoldness(sim, h, n))) { shGo = h; if (prevWhy !== WHY_PACK_SHOW) sim.tally[a.k].shows++; } }
+    else if (T.packBold > 0) { if (mt !== null && hunger > SHOW_HUNGER && n > mt.lost && mt.u < Math.min(1, shN) * ((1 - T.packBold) * showOdds(sim, h, n) + T.packBold * packBoldness(sim, h, n))) { shGo = h; if (prevWhy !== WHY_PACK_SHOW) sim.tally[a.k].shows++; } }
     else if (hunger > SHOW_HUNGER && tick - a.shRoll > SHOW_AGAIN) { const hb = bodyOf(sim, h);
-      if (hb !== null ? Math.hypot(hb.x - x, hb.y - y) < SHOW_SEE : T.showWide > 0 && comingAt(h, a, Math.hypot(h.x - x, h.y - y))) { a.shRoll = tick; const p = Math.min(1, shN) * showOdds(sim, h, n, hb !== null);
+      if (hb !== null && Math.hypot(hb.x - x, hb.y - y) < SHOW_SEE) { a.shRoll = tick; const p = Math.min(1, shN) * showOdds(sim, h, n);
         if (p > 0 && (p >= 1 || rng.next() < p)) { shGo = h; sim.tally[a.k].shows++; } } }
     if (shGo !== null) { ch = 21; a.pkN = n; } }
   // (ROUND TWENTY-SEVEN, "Young fishers keep near the water" (`youngWater`), the game's maker's pick: a young fisher with no mother to follow, farther than YF_NEAR
@@ -2383,14 +2383,14 @@ function rallyShow(sim, a) {
 // (round twenty-eight: for its card: it held its body against a pack less than an eighth of a day ago, and is still at it with raptors by)
 export function heldBody(sim, a) { if (a.k === RAPTOR_K || a.sgWin || sim.tick - a.sgT > SHOW_NO || (a.state !== FEED && a.state !== TO_FOOD && a.state !== REST && a.state !== IDLE) || bodyOf(sim, a) === null) return false; for (const b of sim.animals) if (b.k === RAPTOR_K && b.alive && Math.hypot(b.x - a.x, b.y - a.y) < SHOW_SEE) return true; return false; }
 function turnedOn(sim, a) { a.state = IDLE; a.target = null; a.thinkAt = sim.tick + ST(1); }
-// (which bigger hunter a raptor would make a show at: a mid hunter at a body, others only with "The show, wider")
-function showHunter(sim, h) { const T = sim.T, kindK = h.k === MID_K ? 1 : T.showWide; if (kindK <= 0) return 0; return bodyOf(sim, h) !== null ? kindK : T.showWide * kindK; }
+// (which bigger hunter a raptor would make a show at: a mid hunter at a body)
+const showHunter = (sim, h) => h.k === MID_K && bodyOf(sim, h) !== null;
 // (how many raptors it takes: all of it at three, none at two; less the bigger the hunter (a raptor's share of it about 1200 kg))
 const showSize = (n, m) => smooth01(n - 2) * smooth01((n * 1200 - m) / (n * 600));
-// (how full the hunter is: all of it from a tenth above "Hungry enough to hunt"; with "The show, wider", that share of a hungry one too)
-const showFed = (sim, h) => { const T = sim.T, f = smooth01((h.energy / h.eMax - (T.huntBelow - 0.1)) / 0.1); return f + T.showWide * (1 - f); };
-// (the chance a raptor stands and makes a show with `n` of its pack about it (itself counted), at a hunter at a body or not)
-function showOdds(sim, h, n, atBody) { const T = sim.T; return showSize(n, h.m) * showFed(sim, h) * (atBody ? 1 : T.showWide) * (h.k === MID_K ? 1 : T.showWide); }
+// (how full the hunter is: all of it at "Hungry enough to hunt", nothing from a tenth below it)
+const showFed = (sim, h) => smooth01((h.energy / h.eMax - (sim.T.huntBelow - 0.1)) / 0.1);
+// (the chance a raptor stands and makes a show with `n` of its pack about it (itself counted))
+const showOdds = (sim, h, n) => showSize(n, h.m) * showFed(sim, h);
 // (the chance a hunter that `n` raptors make a show at gives way: about half with three at a mid hunter that has eaten, more the more of them)
 function showGive(sim, h, n) { const f = smooth01((h.energy / h.eMax - (sim.T.huntBelow - 0.1)) / 0.1); return showSize(n, h.m) * (0.35 + 0.55 * f) * (0.6 + 0.4 * smooth01((n - 3) / 3)); }
 // ROUND TWENTY-EIGHT, "A pack's boldness grows with its size" (`packBold`). The game's maker: "If the raptor pack is bigger then they should be more bold
@@ -2669,14 +2669,9 @@ function steer(sim, a, want, pace, most, dt) {
       // (round twenty-seven, "It sees the edge coming": still turning toward an open way, it turns the rest where it stands, not a wide swing aside and back)
       if (sim.T.fleeRound > 0 && a.state === FLEE && Math.abs(Math.sin((want - h) / 2)) > 0.02 && can(x + Math.cos(want) * s, y + Math.sin(want) * s)) break;
       let ok = false, h2 = h;
-      // (PART D of round twenty-five, from the Dino Lab helper's patch (DINO SOUND 4), "Along the edge" (`asideKeep`): at the foot of ground it
-      // cannot walk it keeps to the side it last turned aside to, so it walks along the edge; trying the left first every time, from wherever its
-      // turn toward its way left it, a raptor paced to and fro at a cliff's foot, turning half round each step for half a minute, and a fleeing
-      // animal running into the shore swung its heading by 100 degrees and more from one step to the next)
       // (round twenty-seven, "It sees the edge coming": one running from a hunter turns aside toward the way it chose to run, see fleeWay)
-      const sd = sim.T.fleeRound > 0 && a.state === FLEE ? (Math.sin(want - h) >= 0 ? 1 : -1) : sim.T.asideKeep > 0 && a.asideS !== 0 ? a.asideS : 1;
+      const sd = sim.T.fleeRound > 0 && a.state === FLEE ? (Math.sin(want - h) >= 0 ? 1 : -1) : 1;
       for (let k = 0; k < 6 && !ok; k++) { h2 = h + TURNS[k] * sd; nx = x + Math.cos(h2) * s; ny = y + Math.sin(h2) * s; ok = can(nx, ny); }
-      if (ok) a.asideS = h2 - h > 0 ? 1 : -1;
       if (!ok) { a.h += 2.6; if (a.h > Math.PI) a.h -= 2 * Math.PI; break; }
       h = h2; a.h = h;
     }
