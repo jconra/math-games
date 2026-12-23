@@ -44,7 +44,7 @@ test('the rooms tile the block inside the hallway without overlapping, and all s
   for (const r of R) for (const x of r.x) for (const z of r.z) assert.ok(inFoot(x, z), r.id); assert.equal(FOOT.length, 2);
 });
 test('every piece of the building is one of the lab\'s zones, placed on the half metre, turned a quarter at a time', () => {
-  const B = building(), ids = B.rooms.map((r) => r.id); for (const id of ['machine', 'control', 'conf', 'fab', 'cap', 'pump', 'store', 'closet', 'hall', 'ceil', 'roof', 'skin', 'under', 'top']) assert.ok(ids.includes(id), id);
+  const B = building(), ids = B.rooms.map((r) => r.id); for (const id of ['machine', 'control', 'conf', 'fab', 'cap', 'pump', 'store', 'closet', 'hall', 'ceil', 'roof', 'skin', 'under']) assert.ok(ids.includes(id), id);
   for (const r of B.rooms) for (const p of r.pieces) { assert.ok(p.cell.every((v) => Number.isInteger(v * 2)), p.piece); assert.ok([0, 1, 2, 3].includes(p.turn), p.piece + ' ' + p.turn); }
   assert.equal(B.rooms.flatMap((r) => r.pieces).filter((p) => p.piece === 'wall' && p.variant === 'door').length, PLAN.doors.length);
   assert.deepEqual(['A', 'B', 'C'].map((k) => machineRoom(k).pieces[0].variant), ['A', 'B', 'C']);

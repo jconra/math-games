@@ -16,7 +16,7 @@ import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
 import { loadBake, packBake } from '../../pi-nebula/kit/bakefile.js';
 import './parts.js?v=1';
 import { PLAN, walkAt, walkTimes, radiusAt, floorShare, whole, roomOf } from './plan.js?v=1';
-import { building, machineRoom } from './building.js?v=1';
+import { building, machineRoom, roofThings } from './building.js?v=1';
 import { MACHINES } from './machines.js?v=1';
 import { makeCutter, cutMaterial, calm, stampPieces, BALL } from './cut.js?v=1';
 import { makeWorld, SUN } from './world.js?v=1';
@@ -58,8 +58,8 @@ for (const k of ['machine', 'rooms', 'out']) {
 }
 for (const set of Object.values(SETS)) for (const m of [set.solid, set.floor, set.solidInst]) m.shadowSide = THREE.DoubleSide;      // (the kit's panels have no backs)
 const setOf = (zone) => (zone === 'machine' || zone.startsWith('mach') ? 'machine' : ['skin', 'roof', 'under', 'top'].includes(zone) ? 'out' : 'rooms');
-const plan = building(), machineRooms = Object.keys(MACHINES).map(machineRoom);
-stampPieces([...plan.rooms, ...machineRooms]);
+const plan = building(), machineRooms = Object.keys(MACHINES).map(machineRoom), topRoom = roofThings();
+stampPieces([...plan.rooms, ...machineRooms, topRoom]);
 const saved = Q.get('bake') === 'live' ? null : await loadBake('lab.bake?v=1');
 const bake = tier === 'potato' ? { voxel: 0.1, rays: 16, shadows: true } : { voxel: 0.08, rays: 28, shadows: true };
 if (Q.get('bake') === 'live') Object.assign(bake, { voxel: num('voxel', 0.08), rays: num('rays', 28) });
@@ -68,7 +68,8 @@ await tick0();
 const opts = { bake, saved, zoneMats: (id) => SETS[setOf(id)] };
 const built = buildRoom({ name: plan.name, grid: plan.grid, rooms: plan.rooms }, SETS.rooms, opts); scene.add(built.group);
 const machines = {}; for (const r of machineRooms) { await tick0(); machines[r.id.at(-1)] = buildRoom({ name: r.name, rooms: [r] }, SETS.machine, opts); scene.add(machines[r.id.at(-1)].group); }
-const all = [built, ...Object.values(machines)];
+const onTop = buildRoom({ name: topRoom.name, rooms: [topRoom] }, SETS.out, opts); scene.add(onTop.group);
+const all = [built, ...Object.values(machines), onTop];
 for (const b of all) if (b.stats.problems.length) console.warn('wormhole lab: ' + b.stats.problems.join('; '));
 const cutter = makeCutter();
 for (const k of ['machine', 'rooms', 'out']) { CUTS[k].solid.userData.parts = cutter.parted; cutMaterial(CUTS[k].solid, { caps: true }); }
@@ -106,7 +107,7 @@ const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false
 const OFF = new Set(['ceil', 'roof']);
 function show(ball = S.after ? S.ball : null, roof = S.roof) {
   for (const [k, b] of Object.entries(machines)) { const on = k === S.machine; b.group.visible = on; for (const z of b.zones) z.group.visible = on; }
-  for (const z of built.zones) if (z.id === 'top') z.group.visible = S.top && roof;
+  onTop.group.visible = S.top && roof; for (const z of onTop.zones) z.group.visible = onTop.group.visible;
   power(S.power);
   cutter.apply(ball, (id) => !roof && OFF.has(id));
   // (the roof off: not drawn, but it still keeps the sun out, so the rooms look as they do with it on)
