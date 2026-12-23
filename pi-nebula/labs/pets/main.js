@@ -66,6 +66,8 @@ const CLIP_NAMES = {
   WalkShort: ['Walk, old short steps', 'The walk as it was before the long steps (the Lab only, not in the game)'],
   TrotShort: ['Trot, old short steps', 'The trot as it was before the long steps (the Lab only, not in the game)'],
 };
+// (the old short steps' files, one version on where a pet's bones were moved: PETS 12, the Scottish Terrier's legs)
+const CLIPS_V = { ScottishTerrier: '?v=2' };
 // (a gait, and the other one to see beside it: the long steps with the old short ones, or the other way round)
 const TRIALS = { Walk: 'WalkShort', Run: 'TrotShort', WalkShort: 'Walk', TrotShort: 'Run' }, OLD = { WalkShort: 1, TrotShort: 1 }, PAWS = ['PawsUp', 'PawsUpHold', 'PawsDown'];
 // (a clip's [seconds, speed]: the game's measures, or for the old short steps the Lab's own)
@@ -142,7 +144,7 @@ function load(id) {
     // (the coat seen from further off as the game draws it: src/pets/coatlook.js)
     g.scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) coatLook(m); });
     return { id, scene: g.scene, clips: new Map(g.animations.map((a) => [a.name, a])) };
-  }).then((M) => (SHORT[id] ? loader.loadAsync(new URL('clips/' + id + '.glb', import.meta.url).href).then((t) => { for (const a of t.animations) M.clips.set(a.name, a); return M; }, () => M) : M)));
+  }).then((M) => (SHORT[id] ? loader.loadAsync(new URL('clips/' + id + '.glb' + (CLIPS_V[id] || ''), import.meta.url).href).then((t) => { for (const a of t.animations) M.clips.set(a.name, a); return M; }, () => M) : M)));
   return cache.get(id);
 }
 // one pet: its copy at the game's size (kinds.js sizeOf: its shoulders at the real height), centred, its own mixer
