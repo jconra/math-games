@@ -24,7 +24,7 @@ export const PLAN = {
   // the control room's window onto the machine room: x from, to, and its wall
   window: { x: [-2, 2], z: 6, y: [0.98, 2.62] },
   // the walk: conference room, hallway, control room (the window), and out of the door again into the open
-  walk: { eye: 1.65, speed: 1.4, inside: [[0, -13], [0, -8], [16, -8], [16, 12], [0, 12], [0, 7.45]], stand: 5, out: [[0, 7.45], [0, 12.2]], open: [[0, 7.45], [0, 18]] },
+  walk: { eye: 1.65, speed: 1.4, inside: [[2.6, -16], [2.6, -12.4], [0, -11], [0, -8], [16, -8], [16, 12], [0, 12], [0, 7.45]], stand: 5, out: [[0, 7.45], [0, 12.2]], open: [[0, 7.45], [0, 18]] },
 };
 export const ROOF = { low: 4, tall: 8 };                 // the roofs' tops
 export const FOOT = [{ x: [-18.2, 18.2], z: [-10.2, 14.2] }, { x: [-6.2, 6.2], z: [-20.2, -10.2] }];   // the building's footprint, its outside walls counted

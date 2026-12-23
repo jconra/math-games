@@ -12,25 +12,51 @@
 //    own surface; further in it is hollow, and the line runs on to the far inside wall, which is drawn dark. A box under
 //    7 cm thick, and one marked solid (concrete), is solid all through.
 //    A pipe has a real inside; only its thin wall is filled.
+//    A WALL is not a row of little boxes: its panels, bands and seams are one skin on the wall's front. Each is drawn as
+//    a sheet 2 cm thick with the wall's one dark hollow behind it, running on into its neighbours', so that however
+//    flat the ball meets a wall it reads as skin, hollow, wadding, hollow, skin. Ribs and posts are solid steel.
 // 3. EVERYTHING ELSE (cables, rounded frames, coils) is solid: where the eye's line enters the ball inside such a part the
 //    first thing it meets is the part's own back, and that back is painted as cut metal.
+// A cut face takes the light its own part has (the room's lamps, the day from outside), and mirrors what its room does.
 // From inside the ball none of this shows: the cut faces outward.
 import * as THREE from 'three';
 import { builtPiece, expand } from '../../pi-nebula/kit/layout.js';
-import { sideOf } from './plan.js?v=1';
+import { sideOf } from './plan.js?v=2';
+import { daylight, dayUniforms, DAY_GLSL } from './daylight.js?v=1';
+import { U as KU } from '../../pi-nebula/kit/materials.js';
 
 export const BALL = { c: { value: new THREE.Vector3(0, 3.5, 0) }, r: { value: 13 }, sun: { value: new THREE.Matrix4() }, skin: { value: 1 } };
 export const SHELL = { thin: 0.07, share: 0.24, most: 0.045, least: 0.016 };       // (a box thinner than `thin` is solid; a shell's wall: a share of its thinnest side, within these)
 const STAMPED = new WeakSet();
+// what a part is, where the ball cuts it: 1 a hollow box, 2 a solid box, 3 solid whatever its shape, 4 a pipe, 5 a panel of
+// an inside wall, 7 a panel of an outside wall, 6 a wall's back board or a rib's back plate (nothing of it is drawn at the
+// cut), 8 a post on a wall's front: solid, and only what stands out of the wall's skin (the wall's hollow runs on behind it)
+const WALLS = new Set(['wall', 'labWall1', 'trim', 'labTrim1', 'filler']);
+export function kindOf(id, g) {
+  if (g.userData.cut === 'solid') return 2; if (g.userData.cut === 'pipe') return 4; if (!isBox(g)) return 3;
+  if (id === 'corner' || id === 'beam') return 2; if (id !== 'rib' && !WALLS.has(id) && id !== 'labSkin') return 1;
+  // (a wall's panels are drawn without a back: which way is it, and how far from the wall's line is the front?)
+  const N = g.attributes.normal, P = g.attributes.position; let front = 0, back = 0; for (let i = 0; i < N.count; i++) { if (N.getZ(i) > 0.9) front = 1; if (N.getZ(i) < -0.9) back = 1; }
+  let far = 0, x0 = 1e9, x1 = -1e9; for (let i = 0; i < P.count; i++) { far = Math.max(far, Math.abs(P.getZ(i))); x0 = Math.min(x0, P.getX(i)); x1 = Math.max(x1, P.getX(i)); }
+  if (id === 'rib') return far < 0.22 ? 6 : 8; if (front === back) return 1;
+  if (id === 'labSkin') return 7; if (far < 0.08) return 6; return x1 - x0 < 0.16 && far > 0.25 ? 8 : far > 0.32 ? 1 : 5;
+}
+// what is kept with a wall's part besides: which of its corners is on its front (so its way round is known once it is in its
+// place), and for a post how much of it stands out of the skin, in tenths of a millimetre
+function facts(geo, kind, a) {
+  const P = geo.attributes.position, N = geo.attributes.normal; let far = 0; for (let i = 0; i < P.count; i++) if (Math.abs(P.getZ(i)) > Math.abs(far)) far = P.getZ(i);
+  for (let i = 0; i < N.count; i++) if (N.getZ(i) * Math.sign(far) > 0.9) { a[1] = - (i + 1); break; }
+  if (kind === 8) a[2] = - 1e5 - Math.round((Math.abs(far) - 0.2) * 1e4);
+}
 
 // mark the first corner of every part of every piece in a room file, so the parts can be found again once merged
 export function stampPieces(rooms) {
-  const mark = (p) => {
+  const mark = (p, id) => {
     if (STAMPED.has(p)) return; STAMPED.add(p);
-    for (const part of p.parts) { const n = part.geo.attributes.position.count, a = new Float32Array(n); a[0] = part.geo.userData.cut === 'solid' ? 2 : part.geo.userData.cut === 'pipe' ? 4 : isBox(part.geo) ? 1 : 3; part.geo.setAttribute('aPart', new THREE.BufferAttribute(a, 1)); }
-    for (const mv of p.movers) mark(mv.piece);
+    for (const part of p.parts) { const n = part.geo.attributes.position.count, a = new Float32Array(n); const k = a[0] = kindOf(id, part.geo); if (k === 5 || k > 6) facts(part.geo, k, a); part.geo.setAttribute('aPart', new THREE.BufferAttribute(a, 1)); }
+    for (const mv of p.movers) mark(mv.piece, 'leaf');
   };
-  for (const r of rooms) for (const pl of expand(r.pieces)) mark(builtPiece(pl.piece, pl.variant, r.coarse));
+  for (const r of rooms) for (const pl of expand(r.pieces)) mark(builtPiece(pl.piece, pl.variant, r.coarse), pl.piece);
 }
 // is a part a box, square to its piece? Each side of its bounds that has any flat of it at all is covered right across (but
 // for a rounded edge), and at least four sides are (the kit leaves out a panel's hidden back)
@@ -70,9 +96,10 @@ vec4 cutShadow( vec4 v ) { return cutOn ? uCutSun * vec4( cutP + cutN * 0.03, 1.
 // (a pixel that catches the sun in a chrome edge or a rivet is many times brighter than any lamp, and the bloom would make a
 // blot of it: held to a lit white. Every lit material of the lab goes through this)
 const CALM = 'outgoingLight = min( max( outgoingLight, vec3( 0.0 ) ), vec3( 1.9 ) );\n#include <opaque_fragment>';
-export function calm(mat) {
+// day: this material is indoors, and takes the day that comes in at the cut (daylight.js)
+export function calm(mat, day = false) {
   const was = mat.onBeforeCompile, key = mat.customProgramCacheKey();
-  mat.onBeforeCompile = (sh, r) => { was(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', CALM); }; mat.customProgramCacheKey = () => key + '|calm'; return mat;
+  mat.onBeforeCompile = (sh, r) => { was(sh, r); if (day) daylight(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', CALM); }; mat.customProgramCacheKey = () => key + '|calm' + (day ? 'd' : ''); return mat;
 }
 function uniforms(sh) { sh.uniforms.uCutC = BALL.c; sh.uniforms.uCutR = BALL.r; sh.uniforms.uCutSun = BALL.sun; }
 // a material that drops what is outside the ball. caps: the part's back, seen through the cut, painted as its solid middle
@@ -109,7 +136,7 @@ ${caps ? `  if ( ! gl_FrontFacing ) {
     if (caps) {
       f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   if ( cutOn ) { normal = normalize( ( viewMatrix * vec4( cutN, 0.0 ) ).xyz ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.40, 0.41, 0.43 ), 0.5 ); roughnessFactor = 0.5; metalnessFactor *= 0.5; }`);
-      f = f.replace('vBake * uBakeGain', '( cutOn ? vec3( 0.5 ) : vBake ) * uBakeGain').replace('mix( 1.0, vAO, uAOStrength )', '( cutOn ? 1.0 : mix( 1.0, vAO, uAOStrength ) )');
+      f = f.replace('mix( 1.0, vAO, uAOStrength )', '( cutOn ? 1.0 : mix( 1.0, vAO, uAOStrength ) )');
       f = f.replace('#include <lights_fragment_begin>', SHADOW);
     }
     sh.fragmentShader = f;
@@ -125,17 +152,18 @@ export function cutDepth() {
 }
 
 // the cut boxes: one instanced cube, each drawn by its far side (so the eye may stand in front of any part of it)
-function capMaterial() {
+function capMaterial(day) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.1, side: THREE.BackSide });
   m.onBeforeCompile = (sh) => {
-    uniforms(sh); sh.uniforms.uSkin = BALL.skin;
+    uniforms(sh); dayUniforms(sh); sh.uniforms.uSkin = BALL.skin; sh.uniforms.uBakeGain = KU.bakeGain;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 iLo; attribute vec4 iHi; attribute vec3 iCol; varying vec3 vCutW; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol;`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = mix( iLo.xyz - 0.002, iHi.xyz + 0.002, position + 0.5 ); vLo = iLo; vHi = iHi; vCol = iCol; vCutW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+attribute vec4 iLo; attribute vec4 iHi; attribute vec3 iCol; attribute vec3 iLit; varying vec3 vCutW; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol; varying vec3 vLit;`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = mix( iLo.xyz - 0.002, iHi.xyz + 0.002, position + 0.5 ); vLo = iLo; vHi = iHi; vCol = iCol; vLit = iLit; vCutW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 ${HEAD}
-uniform mat4 projectionMatrix; uniform float uSkin; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol; float cutIn = 0.0;
+uniform mat4 projectionMatrix; uniform float uSkin; uniform float uBakeGain; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol; varying vec3 vLit; float cutIn = 0.0;
 ${ENTER}
+${DAY_GLSL}
 ${SHADE_HEAD}`).replace('void main() {', `void main() {
   vec4 e = cutEnter( vCutW );
   if ( e.w < 0.5 || any( lessThan( e.xyz, vLo.xyz ) ) || any( greaterThan( e.xyz, vHi.xyz ) ) ) discard;
@@ -143,7 +171,14 @@ ${SHADE_HEAD}`).replace('void main() {', `void main() {
   // (a flat part, as a wall panel: its faces full thickness, its long ends thinner, so a wall reads as two faces and a hollow)
   vec3 t = vLo.w * uSkin * mix( vec3( 1.0 ), vec3( 0.4 ), step( vec3( 3.5 * min( sz.x, min( sz.y, sz.z ) ) ), sz ) );
   cutOn = true; cutN = ( e.xyz - uCutC ) / uCutR;
-  if ( t.x > 0.0 && all( greaterThan( q, t ) ) ) {
+  if ( vLo.w > 9.5 ) {
+    // a wall's panel: a sheet at its front, a thin lining at its back, and between them the wall's hollow: plain dark, on
+    // the ball's own surface, so nothing of the seams, studs and panel sides behind it shows through
+    int way = int( vLo.w - 9.5 ); float a = way < 2 ? e.x : e.z, lo = way < 2 ? vLo.x : vLo.z, hi = way < 2 ? vHi.x : vHi.z; bool up = way == 0 || way == 2;
+    float front = up ? hi - a : a - lo, back = ( hi - lo ) - front;
+    if ( front > 0.02 && back > 0.012 ) { cutP = e.xyz + cutN * 0.0004; cutIn = 9.0 + smoothstep( 0.0, 0.16, front );
+    } else { cutP = e.xyz + cutN * vHi.w; if ( front > 0.02 ) cutIn = - 1.0; }
+  } else if ( t.x > 0.0 && all( greaterThan( q, t ) ) ) {
     // the hollow: on to the inside of the far wall (or, past it, out of the ball again)
     vec3 far = ( mix( vLo.xyz + t, vHi.xyz - t, step( 0.0, d ) ) - e.xyz ) / ( abs( d ) + 1e-6 ) * sign( d + 1e-9 );
     float k = min( far.x, min( far.y, far.z ) ); cutP = e.xyz + d * k; if ( distance( cutP, uCutC ) > uCutR ) discard;
@@ -151,15 +186,21 @@ ${SHADE_HEAD}`).replace('void main() {', `void main() {
     cutIn = 0.35 + 0.65 * exp( - 3.0 * k );
   } else cutP = e.xyz + cutN * vHi.w;
   vec4 cp = projectionMatrix * viewMatrix * vec4( cutP, 1.0 ); gl_FragDepth = clamp( cp.z / cp.w * 0.5 + 0.5, 0.0, 1.0 );`)
-      .replace('#include <color_fragment>', `diffuseColor.rgb = cutIn > 0.0 ? vec3( 0.05, 0.048, 0.045 ) * cutIn : vCol;`)
+      .replace('#include <color_fragment>', `diffuseColor.rgb = cutIn > 0.0 ? vec3( 0.05, 0.048, 0.045 ) * min( cutIn, 1.0 ) : cutIn < 0.0 ? vCol * 0.45 : vCol;`)
       .replace('#include <normal_fragment_maps>', `normal = normalize( ( viewMatrix * vec4( cutN, 0.0 ) ).xyz ); if ( cutIn > 0.0 ) { roughnessFactor = 0.9; metalnessFactor = 0.0; }`)
-      .replace('#include <lights_fragment_begin>', SHADOW).replace('#include <opaque_fragment>', CALM);
+      .replace('#include <lights_fragment_begin>', SHADOW)
+      // (the light its own part has: the lamps' as the part's corners have it, and the day)
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += vLit * uBakeGain * BRDF_Lambert( material.diffuseColor );')
+      .replace('#include <opaque_fragment>', `${day ? 'outgoingLight += dayAt( cutP, cutN ) * DAYLIGHT * BRDF_Lambert( material.diffuseColor );\n' : ''}if ( cutIn > 8.0 ) outgoingLight = mix( vec3( 0.036, 0.034, 0.031 ), vec3( 0.017, 0.016, 0.015 ), cutIn - 9.0 );\n${CALM}`);
   };
-  m.customProgramCacheKey = () => 'cutcap'; return m;
+  m.customProgramCacheKey = () => 'cutcap' + (day ? 'd' : ''); return m;
 }
 
-// CUTTER for a set of built rooms: list = [{ built (buildRoom's), cutMats(zoneId) -> the cut materials by name }]
-export function makeCutter() {
+// the light on a part: the middle of what its corners have (every fourth corner is enough)
+function litOf(B, from, n) { const o = [0, 0, 0]; if (!B) return o; let k = 0; for (let i = from; i < from + n; i += 4, k++) for (let c = 0; c < 3; c++) o[c] += B.array[i * 3 + c]; return o.map((v) => v / k); }
+// CUTTER for a set of built rooms: .add(buildRoom's, zone => its cut materials by name). setOf(zone): which set of cut boxes a
+// zone's go with (each set a draw of its own, mirroring its own surroundings); outdoors: the sets that stand in the open
+export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
   const parts = [], meshes = [], leaves = [], depth = cutDepth(), group = new THREE.Group(); group.name = 'cuts';
   let tex = { value: null }, texDirty = false;
   const C = new THREE.Color(), own = new THREE.Color();
@@ -170,11 +211,17 @@ export function makeCutter() {
       const mark = A.array, P = g.attributes.position.array, ix = g.index.array, n = mark.length, id = new Float32Array(n), mine = [];
       const col = g.attributes.color, cs = col ? col.itemSize : 0, ck = col && col.array instanceof Uint8Array ? 1 / 255 : 1;
       for (let i = 0, q = null; i < n; i++) {
-        if (mark[i]) { q = { id: parts.length, kind: mark[i], x0: 1e9, y0: 1e9, z0: 1e9, x1: -1e9, y1: -1e9, z1: -1e9, from: 0, count: 0, solid: m.name === 'solid', z, col: col ? [col.array[i * cs] * ck, col.array[i * cs + 1] * ck, col.array[i * cs + 2] * ck] : null }; parts.push(q); mine.push(q); }
-        id[i] = q.id; const x = P[i * 3], y = P[i * 3 + 1], w = P[i * 3 + 2];
+        if (mark[i] < -9e4) q.out = (-mark[i] - 1e5) / 1e4; else if (mark[i] < 0) q.front = q.v0 - mark[i] - 1;
+        if (mark[i] > 0) { q = { id: parts.length, kind: mark[i], x0: 1e9, y0: 1e9, z0: 1e9, x1: -1e9, y1: -1e9, z1: -1e9, from: 0, count: 0, v0: i, vn: 0, solid: m.name === 'solid', z, col: col ? [col.array[i * cs] * ck, col.array[i * cs + 1] * ck, col.array[i * cs + 2] * ck] : null }; parts.push(q); mine.push(q); }
+        id[i] = q.id; q.vn++; const x = P[i * 3], y = P[i * 3 + 1], w = P[i * 3 + 2];
         if (x < q.x0) q.x0 = x; if (x > q.x1) q.x1 = x; if (y < q.y0) q.y0 = y; if (y > q.y1) q.y1 = y; if (w < q.z0) q.z0 = w; if (w > q.z1) q.z1 = w;
       }
       for (let t = 0; t < ix.length; t += 3) { const q = parts[id[ix[t]]]; if (!q.count) q.from = t; q.count += 3; }
+      if (m.name === 'solid') for (const q of mine) {
+        if (q.kind === 6) continue; q.lit = litOf(g.attributes.aBake, q.v0, q.vn);
+        // (a wall's part: which way its front looks. 0 +x, 1 -x, 2 +z, 3 -z)
+        if (q.front != null) { const N = g.attributes.normal, nx = N.getX(q.front), nz = N.getZ(q.front); q.way = Math.abs(nx) > 0.7 ? (nx > 0 ? 0 : 1) : nz > 0 ? 2 : 3; }
+      }
       A.array = id; A.needsUpdate = true;
       if (m.name !== 'solid') g.deleteAttribute('aPart');
       // the parts the ball passes through: the same corners, their own list of triangles, a cut material
@@ -192,20 +239,21 @@ export function makeCutter() {
   }
   function partTexture() {
     const W = 512, H = Math.ceil(parts.length * 2 / W), d = new Float32Array(W * H * 4);
-    parts.forEach((q, i) => d.set([q.x0, q.y0, q.z0, q.kind < 2.5 ? 1 : 0, q.x1, q.y1, q.z1, q.kind === 4 ? 0.1 : 1e4], i * 8));
+    parts.forEach((q, i) => d.set([q.x0, q.y0, q.z0, q.kind < 2.5 || q.kind > 4.5 ? 1 : 0, q.x1, q.y1, q.z1, q.kind === 4 ? 0.1 : 1e4], i * 8));
     tex.value?.dispose(); tex.value = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); tex.value.needsUpdate = true; texDirty = false;
   }
   // the cap boxes
-  const cube = new THREE.BoxGeometry(1, 1, 1), capMat = capMaterial(); let capMesh = null, room = 0;
-  function capRoom(n) {
-    if (capMesh && n <= room) return; room = Math.ceil(n * 1.5) + 256;
+  const cube = new THREE.BoxGeometry(1, 1, 1), caps = {};
+  function capSet(k) { return (caps[k] ||= { mat: capMaterial(!outdoors.includes(k)), mesh: null, room: 0 }); }
+  function capRoom(K, k, n) {
+    if (K.mesh && n <= K.room) return; K.room = Math.ceil(n * 1.5) + 64;
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', cube.attributes.position); g.setAttribute('normal', cube.attributes.normal); g.setIndex(cube.index);
-    for (const [k, s] of [['iLo', 4], ['iHi', 4], ['iCol', 3]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(room * s), s));
-    if (capMesh) { capMesh.geometry.dispose(); capMesh.geometry = g; } else { capMesh = new THREE.Mesh(g, capMat); capMesh.name = 'caps'; capMesh.frustumCulled = false; capMesh.receiveShadow = true; group.add(capMesh); }
+    for (const [name, s] of [['iLo', 4], ['iHi', 4], ['iCol', 3], ['iLit', 3]]) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(K.room * s), s));
+    if (K.mesh) { K.mesh.geometry.dispose(); K.mesh.geometry = g; } else { K.mesh = new THREE.Mesh(g, K.mat); K.mesh.name = 'caps:' + k; K.mesh.frustumCulled = false; K.mesh.receiveShadow = true; group.add(K.mesh); }
   }
   const METAL = new THREE.Color('#bdbcb8'), DARKM = new THREE.Color('#85827d');
   const cutter = {
-    group, depth, capMat, parts, meshes, parted: tex, stats: { inside: 0, cut: 0, gone: 0, boxes: 0, ms: 0 },
+    group, depth, caps, capSet, parts, meshes, parted: tex, stats: { inside: 0, cut: 0, gone: 0, boxes: 0, ms: 0 },
     add,
     // draw for a ball S ({ r, x, y, z }), or whole (null). hide(zone id): zones not drawn (the roof lifted off)
     apply(S, hide = () => false) {
@@ -213,15 +261,15 @@ export function makeCutter() {
       if (!S) {
         for (const M of meshes) { M.m.geometry.setIndex(M.wholeIx); M.m.geometry.setDrawRange(0, Infinity); M.m.visible = true; M.cm.visible = false; }
         for (const L of leaves) { L.m.material = L.was; L.m.customDepthMaterial = undefined; }
-        if (capMesh) capMesh.visible = false; st.ms = performance.now() - t0; return;
+        for (const K of Object.values(caps)) if (K.mesh) K.mesh.visible = false; st.ms = performance.now() - t0; return;
       }
       BALL.c.value.set(S.x, S.y, S.z); BALL.r.value = S.r;
-      const boxes = [];
+      const sets = {};
       for (const M of meshes) {
         const src = M.wholeIx.array, dst = M.inIx.array; let n = 0, cn = 0, sig = 7; const cut = [], ins = [];
         for (const q of M.parts) {
           const s = sideOf(S, q.x0, q.y0, q.z0, q.x1, q.y1, q.z1);
-          if (s > 0) { st.inside++; ins.push(q); n += q.count; } else if (s === 0) { st.cut++; cut.push(q); cn += q.count; if (q.solid && q.kind < 2.5 && !hide(M.z.id) && M.z.group.visible) boxes.push(q); } else st.gone++;
+          if (s > 0) { st.inside++; ins.push(q); n += q.count; } else if (s === 0) { st.cut++; cut.push(q); cn += q.count; if (q.solid && q.kind !== 3 && q.kind !== 4 && q.kind !== 6 && !hide(M.z.id)) (sets[setOf(M.z.id)] ||= []).push(q); } else st.gone++;
           sig = Math.imul(sig ^ (s + 2), 0x01000193);
         }
         // (the same parts whole and cut as last time, as for most meshes while a slider moves: their lists stand as they are)
@@ -236,19 +284,26 @@ export function makeCutter() {
         M.cm.visible = cn > 0;
       }
       for (const L of leaves) { L.m.material = L.cut; L.m.customDepthMaterial = depth; }
-      capRoom(boxes.length); capMesh.visible = boxes.length > 0; capMesh.geometry.instanceCount = boxes.length;
-      const { iLo, iHi, iCol } = capMesh.geometry.attributes;
-      boxes.forEach((q, i) => {
-        const m = Math.min(q.x1 - q.x0, q.y1 - q.y0, q.z1 - q.z0), vol = (q.x1 - q.x0) * (q.y1 - q.y0) * (q.z1 - q.z0);
-        const skin = q.kind === 2 || m < SHELL.thin ? 0 : Math.max(SHELL.least, Math.min(SHELL.most, m * SHELL.share));
-        // (two boxes that overlap at the cut: the smaller stands a hair further out, so they never flicker)
-        const lift = 0.0045 - 0.0006 * Math.max(-3.5, Math.min(3.5, Math.log10(vol) + 1.5));
-        iLo.array.set([q.x0, q.y0, q.z0, skin], i * 4); iHi.array.set([q.x1, q.y1, q.z1, lift], i * 4);
-        // (cut metal: pale where the paint is pale, darker where it is dark; concrete stays concrete)
-        const lum = q.col[0] * 0.3 + q.col[1] * 0.6 + q.col[2] * 0.1; own.setRGB(...q.col); if (q.kind === 2) C.copy(own); else C.copy(lum > 0.2 ? METAL : DARKM).lerp(own, 0.18);
-        iCol.array.set([C.r, C.g, C.b], i * 3);
-      });
-      iLo.needsUpdate = iHi.needsUpdate = iCol.needsUpdate = true; st.boxes = boxes.length; st.ms = performance.now() - t0;
+      st.boxes = 0; for (const [k, K] of Object.entries(caps)) if (K.mesh && !sets[k]) K.mesh.visible = false;
+      for (const [k, boxes] of Object.entries(sets)) {
+        const K = capSet(k); capRoom(K, k, boxes.length); K.mesh.visible = true; K.mesh.geometry.instanceCount = boxes.length; st.boxes += boxes.length;
+        const { iLo, iHi, iCol, iLit } = K.mesh.geometry.attributes;
+        boxes.forEach((q, i) => {
+          const m = Math.min(q.x1 - q.x0, q.y1 - q.y0, q.z1 - q.z0), vol = (q.x1 - q.x0) * (q.y1 - q.y0) * (q.z1 - q.z0), wall = q.kind === 5 || q.kind === 7;
+          const skin = wall ? 10 + q.way : q.kind === 2 || q.kind === 8 || m < SHELL.thin ? 0 : Math.max(SHELL.least, Math.min(SHELL.most, m * SHELL.share));
+          // (two boxes that overlap at the cut: the smaller stands a hair further out, so they never flicker)
+          const lift = 0.0045 - 0.0006 * Math.max(-3.5, Math.min(3.5, Math.log10(vol) + 1.5)), lo = [q.x0, q.y0, q.z0], hi = [q.x1, q.y1, q.z1];
+          // (a wall's panels run on into one another over the seams, and back to the wall's own lining)
+          if (wall) { const ax = q.way < 2 ? 0 : 2, side = 2 - ax, gap = 0.026, deep = q.kind === 5 ? 0.04 : 0; lo[side] -= gap; hi[side] += gap; lo[1] -= gap; hi[1] += gap; if (q.way % 2) hi[ax] += deep; else lo[ax] -= deep; }
+          if (q.kind === 8) { const ax = q.way < 2 ? 0 : 2; if (q.way % 2) hi[ax] = lo[ax] + q.out; else lo[ax] = hi[ax] - q.out; }
+          iLo.array.set([...lo, skin], i * 4); iHi.array.set([...hi, lift], i * 4); iLit.array.set(q.lit, i * 3);
+          // (cut metal: pale where the paint is pale, darker where it is dark; what is solid stays what it is)
+          const lum = q.col[0] * 0.3 + q.col[1] * 0.6 + q.col[2] * 0.1; own.setRGB(...q.col); if (q.kind === 2 || q.kind === 8) C.copy(own); else C.copy(lum > 0.2 ? METAL : DARKM).lerp(own, 0.18);
+          iCol.array.set([C.r, C.g, C.b], i * 3);
+        });
+        iLo.needsUpdate = iHi.needsUpdate = iCol.needsUpdate = iLit.needsUpdate = true;
+      }
+      st.ms = performance.now() - t0;
     },
   };
   return cutter;

@@ -9,17 +9,20 @@ import { PIECES } from '../../pi-nebula/kit/catalog.js';
 import { wallPanel, trim } from '../../pi-nebula/kit/shell.js';
 import { circle, line, bend, rrect, rectLoop, MeshData, fixWinding } from '../../pi-nebula/kit/geo.js';
 import { SCREEN_RECT } from '../../pi-nebula/kit/tex.js';
-import { MACHINES } from './machines.js?v=1';
+import { column, COPPER, CERAMIC } from './machines.js?v=2';
+import { sides } from './shapes.js?v=1';
+import { SIGNS } from './words.js?v=1';
 
 const PI = Math.PI;
 export const CONCRETE = { c: '#86847e', r: 0.95, m: 0, w: 0.9 };
 const STEEL = { c: '#6d7278', r: 0.45, m: 0.6, w: 0.7 }, SKIN = { c: '#a9abaa', r: 0.62, m: 0.05, w: 0.25 }, SKIN2 = { c: '#8b8f93', r: 0.6, m: 0.1, w: 0.25 }, ROOFING = { c: '#74777a', r: 0.85, m: 0, w: 0.2 };
-const WADDING = { c: '#8f8266', r: 0.95, m: 0, w: 0.3 }, COPPER = { c: '#c98a56', r: 0.3, m: 0.9, w: 0.3 }, CERAMIC = { c: '#d8d3c4', r: 0.35, m: 0, w: 0.3 }, PIPE_A = { c: '#b9632c', r: 0.45, m: 0.2, w: 0.6 }, PIPE_B = { c: '#4d7f96', r: 0.45, m: 0.2, w: 0.6 };
-const BIG = { r: 0, cell: 1, loops: [] };
+const WADDING = { c: '#8f8266', r: 0.95, m: 0, w: 0.3 }, PIPE_A = { c: '#b9632c', r: 0.45, m: 0.2, w: 0.6 }, PIPE_B = { c: '#4d7f96', r: 0.45, m: 0.2, w: 0.6 };
+const BIG = { r: 0, cell: 9, loops: [] };
 export const solid = (g) => { g.userData.cut = 'solid'; return g; };
 
 // a pipe with a real wall: outside, inside and (at both ends) the ring between, along x or z or y from a to b
 export function tube(p, surf, r, t, axis, a, b, at, seg = 16) {
+  seg = sides(r, seg);
   const m = new MeshData(), put3 = (u, c, s, rr) => (axis === 'x' ? [u, at[0] + c * rr, at[1] + s * rr] : axis === 'z' ? [at[0] + c * rr, at[1] + s * rr, u] : [at[0] + c * rr, u, at[1] + s * rr]);
   const n3 = (c, s, k) => (axis === 'x' ? [0, c * k, s * k] : axis === 'z' ? [c * k, s * k, 0] : [c * k, 0, s * k]), n = Math.max(1, Math.ceil((b - a) / 1));
   for (const [rr, k] of [[r, 1], [r - t, -1]]) {
@@ -53,6 +56,12 @@ function capacitor(p) {
     p.slab(COPPER, -0.6, 0.6, 2.045, 2.075, z - 0.045, z + 0.045, { r: 0.004, cell: 1 });
   }
   p.light([0, 0.95, 1.15], 0.35, [0.35, 0.65, 1], [0, 0, 1], 3);
+}
+// the capacitor room's end of the machine's power: three copper bars up from the bank's own and through the wall behind it.
+// Its back at z = 0 (the panel's face), the bank's bars at z = 0.38 and 2.06 m up
+function gland(p) {
+  p.slab('black', -0.62, 0.62, 2.28, 2.5, 0, 0.12, { r: 0.02 }); p.slab('yellow', -0.58, 0.58, 2.3, 2.33, 0.12, 0.126, { r: 0.002 });
+  for (const x of [-0.24, 0, 0.24]) { p.slab(COPPER, x - 0.03, x + 0.03, 2.07, 2.43, 0.33, 0.43, { r: 0.008 }); p.slab(COPPER, x - 0.03, x + 0.03, 2.35, 2.43, 0.1, 0.43, { r: 0.008 }); p.cyl(CERAMIC, 0.07, 0.1, [x, 2.39, 0.15], [PI / 2, 0, 0], 14); }
 }
 // a fabricator: a cabinet 2.2 m wide with a glass-fronted chamber; inside, a bed, a head on its rail, and a half-made part
 // under a line of light; screens and buttons beside it, a rack of feed drums below. Its back at z = 0
@@ -96,7 +105,7 @@ function pump(p) {
 function lowConsole(p) {
   const hl = 1.35;
   p.slab('white', -hl, hl, 0.1, 0.66, 0.02, 0.4, { r: 0.012, cell: 0.7 }); p.slab('black', -hl + 0.03, hl - 0.03, 0, 0.1, 0.04, 0.36, { r: 0.01, cell: 1 });
-  for (const s of [-1, 1]) p.slab('white2', s * hl - 0.03, s * hl + 0.03, 0, 0.7, 0, 0.62, { r: 0.012 });
+  for (const s of [-1, 1]) p.slab('white2', s * hl - 0.03, s * hl + 0.03, 0, 0.712, 0, 0.62, { r: 0.012 });
   p.slab('black', -hl, hl, 0.66, 0.7, 0.02, 0.66, { r: 0.008, cell: 0.8 });
   const tilt = -1.05, c = Math.cos(tilt), s = Math.sin(tilt), at = (y, z) => [0.8 + y * c - z * s, 0.32 + y * s + z * c];
   p.box('black', [2 * hl - 0.08, 0.56, 0.05], [0, 0.8, 0.32], [tilt, 0, 0], { r: 0.012, cell: 0.8 });
@@ -149,8 +158,8 @@ function skin(p, v) {
   const y0 = v === 'tall' ? 3.95 : 0, top = v === 'tall' ? 8.12 : 4.12, g = 0.012, o = { r: 0.01, cell: 1, loops: [] }, z0 = 0.05, z1 = 0.19;
   if (v !== 'tall') p.slab(CONCRETE, -1, 1, -0.3, 0.34, 0.03, z1 + 0.02, o);
   const a = v === 'tall' ? y0 : 0.34, rows = v === 'tall' ? [[a, 5.3], [5.3, 6.65], [6.95, top - 0.1]] : [[a, 1.55], [1.85, 3.1], [3.1, top - 0.1]];
-  for (const [b0, b1] of rows) p.slab(SKIN, -1 + g, 1 - g, b0 + g, b1 - g, z0, z1, o);
-  const [d0, d1] = v === 'tall' ? [6.65, 6.95] : [1.55, 1.85]; p.slab('band', -1, 1, d0, d1, z0, z1 - 0.03, o);
+  for (const [b0, b1] of rows) p.slab(SKIN, -1 + g, 1 - g, b0 + g, b1 - g, z0, z1, { ...o, skip: ['-z'] });
+  const [d0, d1] = v === 'tall' ? [6.65, 6.95] : [1.55, 1.85]; p.slab('band', -1, 1, d0, d1, z0, z1 - 0.03, { ...o, skip: ['-z'] });
   p.slab('dark', -1, 1, a, top - 0.1, 0.02, z0, { r: 0, cell: 1, loops: [] });
   p.slab(SKIN2, -1, 1, top - 0.1, top, -0.12, z1 + 0.05, o);
 }
@@ -168,10 +177,10 @@ function roof(p, v) {
   const y0 = (v === 'tall' ? 7.42 : 3.2), y1 = 3.7 + h, J = -0.4;                // (the joist stands off the middle: a ball 13 m round would lie along it)
   p.slab(STEEL, -1, 1, y0, y0 + 0.03, J - 0.09, J + 0.09, BIG); p.slab(STEEL, -1, 1, y0 + 0.03, y1 - 0.03, J - 0.012, J + 0.012, BIG); p.slab(STEEL, -1, 1, y1 - 0.03, y1, J - 0.09, J + 0.09, BIG);
   p.slab('grey', -1, 1, 3.7 + h, 3.96 + h, -1, 1, BIG);
-  p.slab(ROOFING, -0.995, 0.995, 3.96 + h, 4 + h, -0.995, 0.995, { ...BIG, cell: 2 });
+  p.slab(ROOFING, -0.995, 0.995, 3.96 + h, 4 + h, -0.995, 0.995, { ...BIG, cell: 1 });
   if (v === 'duct') tube(p, 'grey', 0.2, 0.012, 'x', -1, 1, [3.44, 0.55], 20);
 }
-// THINGS ON THE ROOF (a choice, off unless switched on): an air unit, a tank on legs, a stair hut, a run of duct, a mast with
+// THINGS ON THE ROOF: an air unit, a tank on legs, a stair hut, a run of duct, a mast with
 // a dish; each stands on the low roof (y = 4) but the mast and the vents, on the tall one (y = 8)
 function top(p, v) {
   if (v === 'air') {
@@ -227,6 +236,7 @@ export const LAB_PIECES = {
   labSkin: def('Outside wall', 'edge', ['low', 'tall'], [2, 4.2, 0.3], skin), labPost: def('Outside corner', 'point', ['low', 'tall'], [0.5, 4.2, 0.5], post),
   labCore: def('Inside a wall', 'edge', ['wall 2', 'wall 1', 'over 2', 'wall 2 tall', 'wall 1 tall', 'over 2 tall'], [2, 3, 0.1], core),
   labRoof: def('Roof', 'cell', ['low', 'tall', 'duct'], [2, 1, 2], roof), labTop: def('On the roof', 'free', ['air', 'tank', 'hut', 'duct', 'mast'], [3, 8, 3], top), labUnder: def('Under the floor', 'cell', ['cell', 'pile', 'drop', 'main'], [2, 1.5, 2], under),
-  wormhole: def('Wormhole machine', 'free', ['A', 'B', 'C'], [7, 7, 7], (p, v) => MACHINES[v].build(p)),
+  wormhole: def('Wormhole machine', 'free', ['column'], [11.6, 7, 5.4], column), labGland: def('Copper bars through the wall', 'free', ['three'], [1.3, 2.4, 0.6], gland),
+  labSign: def('Room sign', 'wall', SIGNS, [0.7, 0.19, 0.02], (p, v) => { p.slab('black', -0.35, 0.35, -0.095, 0.095, 0, 0.02, { r: 0.006, cell: 1 }); p.decal('label:' + v, 0.64, 0.16, [0, 0, 0.022], null, '#e4e2da'); }),
 };
 Object.assign(PIECES, LAB_PIECES);
