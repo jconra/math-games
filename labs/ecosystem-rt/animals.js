@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=31';
-import { SPECIES, WEAPONS } from './species.js?v=31';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=31';
-import * as C from './costs.js?v=31';
-import { founder } from './genetics.js?v=31';
-import { capsuleOf, inObstacle } from './physics.js?v=31';
-import { hash2 } from './rng.js?v=31';
-import { lengthOf, kgShare, legShare } from './real.js?v=31';
+import { G, NG } from './traits.js?v=32';
+import { SPECIES, WEAPONS } from './species.js?v=32';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=32';
+import * as C from './costs.js?v=32';
+import { founder } from './genetics.js?v=32';
+import { capsuleOf, inObstacle } from './physics.js?v=32';
+import { hash2 } from './rng.js?v=32';
+import { lengthOf, kgShare, legShare } from './real.js?v=32';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -113,7 +113,7 @@ export class Animal {
     this.noWayT = -1e9; this.noWayX = 0; this.noWayY = 0; this.noWayAx = 0; this.noWayAy = 0;
     this.progT = 0; this.progX = 0; this.progY = 0; this.progTx = -1e9; this.progTy = -1e9; this.progLast = -1e9; this.wedged = 0; this.reRouteT = -1e9; this.skX = 0; this.skY = 0; this.skT = -1; this.skN = 0; this.skGo = 0; this.skDone = false; this.squeezeT = -1e9; this.nwHuntT = -1e9; this.nwHuntX = 0; this.nwHuntY = 0;   // (round four: getting nowhere on its way)
     // (round three: the last rival or mate it found no way to, and until when it leaves that one be)
-    this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0; this.asideS = 0; this.squeezeT = -1e9;
+    this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0; this.squeezeT = -1e9;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
     this.story = null;
@@ -414,12 +414,13 @@ export function refitForm(sim, a) {
 }
 // ---- what the page gets for each animal, STRIDE numbers ----
 //   0 x  1 y  2 vx  3 vy  4 heading  5 length  6 species  7 lineage  8 skin colour  9 lightness  10 colourfulness  11 pattern
-//   12 neck  13 legs  14 tail  15 head  16 doing  17 id  18 bulk  19 health  20 marks (1 young, 2 hurt, 4 sick, 8 female, 16 resting; 32, 64 a swimmer struck, biting; 128 x its time ashore; 1024 standing in the sea)  21 hunger
+//   12 neck  13 legs  14 tail  15 head  16 doing  17 id  18 bulk  19 health  20 marks (1 young, 2 hurt, 4 sick, 8 female, 16 resting; 32, 64 a swimmer struck, biting; 128 x its time ashore; 1024 standing in the sea; 2048 lying low)  21 hunger
 //   22 the tick its step began  23 the tick it ends  24 which of its kind's species it is (round eleven: species.js forms). (The real-time lab: 0 and 1 are where it stood as its step began, 2 and 3
 //   its speed in metres a second, so the page draws it at 0 + 2 times the time since, smoothly, at any frame rate)
 //   25 (round twelve) its depth under the sea's surface in metres as its step began (0 on land), 26 how fast that changes (m/s, down +)
 // (the land's animals first, then the sea's: sea.js)
-export function pack(sim, out) {
+// (round twenty-nine: `low(a)`: is it lying low (behaviour.js lowNow): 2048 in the marks)
+export function pack(sim, out, low = () => false) {
   const A = sim.sea ? sim.animals.concat(sim.sea.animals) : sim.animals, n = A.length;
   for (let i = 0, o = 0; i < n; i++, o += STRIDE) {
     const a = A[i], g = a.g;
@@ -433,7 +434,9 @@ export function pack(sim, out) {
       | (a.sea && sim.tick - a.hitAt < 6 ? 32 : 0) | (a.sea && sim.tick - a.biteAt < 3 ? 64 : 0)
       // (round thirteen: a swimmer on the sand, 128 times where it is in its time ashore (1 up the beach .. 5 back down, 6 a hatchling's
       // run); 1024 a land animal standing in the sea, drawn on the sea floor; a young fisher out of its depth swims, drawn at the top)
-      | (a.shore > 0 ? 128 * a.shore : 0) | (!a.sea && (a.wade > 0 || (a.inW > 0 && sim.world.seaDepth(a.x0, a.y0) < a.ht * 0.6)) && sim.world.seaDepth(a.x0, a.y0) > 0 ? 1024 : 0);
+      | (a.shore > 0 ? 128 * a.shore : 0) | (!a.sea && (a.wade > 0 || (a.inW > 0 && sim.world.seaDepth(a.x0, a.y0) < a.ht * 0.6)) && sim.world.seaDepth(a.x0, a.y0) > 0 ? 1024 : 0)
+      // (round twenty-nine: 2048 lying low from a hunter, so a page draws it down on its belly)
+      | (!a.sea && low(a) ? 2048 : 0);
     out[o + 21] = 1 - a.energy / a.eMax; out[o + 24] = a.form;
   }
   return n;
