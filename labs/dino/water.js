@@ -30,7 +30,7 @@
 //   W.setTier(t)      Potato: two ripples, the sky, no hills; Normal: three, the hills; Gaming: five, the hills finer
 import * as THREE from 'three';
 import { SKY_GLSL } from './cloudSky.js?v=1';
-import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, OPEN, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=1';
+import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=1';
 
 const TIER_NO = { potato: 0, normal: 1, gaming: 2 }, MIRROR = [128, 256, 512];
 const f = (v) => { const s = String(+(+v).toFixed(6)); return /[.e]/.test(s) ? s : s + '.0'; }, v3 = (a) => 'vec3(' + a.map(f).join(', ') + ')';
@@ -75,11 +75,12 @@ float shoreFoam(vec2 p, float h, float rock, float px) {
 }
 // the floor below a cliff, from above: the land's big triangles show as hard folds there, so steep rock is lost in the deep's own colour within
 // a few metres. On the floor and not on the sheet: whatever swims in front of it is still seen
-vec3 cliffFoot(vec3 c, vec3 at, float up) {
+vec3 cliffFoot(vec3 c, vec3 at) {
   float d = wSeaY - at.y; if (d < 0.5 || wUnder > 0.5) return c;
-  // (up: 1 level, 0 a wall. From 28 degrees; and its ledges, in the first metres off a rocky shore. A bay's own slopes keep their sand)
-  vec4 b = texture2D(wBed, at.xz / (2.0 * wHalf) + 0.5); float off = (b.a - ${f(SHORE)}) * ${f(OPEN / (1 - SHORE))};
-  float wall = max(1.0 - smoothstep(0.6, 0.88, up), smoothstep(0.3, 0.7, b.b) * (1.0 - smoothstep(40.0, 80.0, off)));
+  // (a cliff's foot has rock or the deep on every side; a pit in a bay has sand by it, and keeps its colour)
+  vec2 uv = at.xz / (2.0 * wHalf) + 0.5, o = vec2(20.0, 0.0) / (2.0 * wHalf);
+  float all = min(min(texture2D(wBed, uv + o.xy).b, texture2D(wBed, uv - o.xy).b), min(texture2D(wBed, uv + o.yx).b, texture2D(wBed, uv - o.yx).b));
+  float wall = smoothstep(0.3, 0.75, all) * (1.0 - smoothstep(110.0, 260.0, distance(cameraPosition, at)));   // (far off the folds are too small to see)
   return mix(${v3(SEA_WATER.deep)} * wLight, c, exp((0.5 - d) * 0.5 * wall));
 }`;
 
@@ -291,7 +292,7 @@ export function makeWater({ L, sky, forest, tier = 'normal' }) {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaP;').replace('#include <project_vertex>', '#include <project_vertex>\nvSeaP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaP;' + (sh.fragmentShader.includes('uniform vec3 wLight') ? '' : THROUGH_GLSL))
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = throughWater(gl_FragColor.rgb, wSeaY - vSeaP.y, ' + (floor ? 'vSeaP.xz' : 'vec2(0.0)') + ');' + (floor ? '\n#ifdef WATER_SHORE\ngl_FragColor.rgb = cliffFoot(gl_FragColor.rgb, vSeaP, dot(normalize(vNormal), viewMatrix[1].xyz));\n#endif' : ''));
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = throughWater(gl_FragColor.rgb, wSeaY - vSeaP.y, ' + (floor ? 'vSeaP.xz' : 'vec2(0.0)') + ');' + (floor ? '\n#ifdef WATER_SHORE\ngl_FragColor.rgb = cliffFoot(gl_FragColor.rgb, vSeaP);\n#endif' : ''));
     };
     m.customProgramCacheKey = () => (floor ? 'water floor|' : 'water|') + (own ? prevKey.call(m) : ''); m.needsUpdate = true;
   }

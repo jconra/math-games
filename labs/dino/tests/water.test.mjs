@@ -103,8 +103,17 @@ test('a swimmer is seen from above: looked down into, the sheet gives none of it
   const own = new Function('smoothstep', 'mix', 'V', 'dist', 'd', 'rock', `const far = ${far}, low = ${low}, cover = ${cover}; return Math.max(low, cover);`);
   for (const rock of [0, 0.5, 1]) for (let d = 4; d < 60; d += 2) for (const y of [0.27, 0.35, 0.5, 0.9]) assert.ok(own(smooth, mix, { y }, 30, d, rock) < 0.01, 'hidden over ' + d + ' m, rockiness ' + rock + ', looked at ' + y);
   assert.ok(own(smooth, mix, { y: 0.05 }, 30, 10, 0) > 0.95, 'low along the water one does not see down into it'); assert.ok(own(smooth, mix, { y: 0.22 }, 30, 1.5, 0) > 0.3, 'a beach\'s drop-off is softened');
-  // (only a wall's foot is lost in the deep's colour, never a bay's sloping sand)
-  const lost = (deg) => { const m = s.match(/1\.0 - smoothstep\(([\d.]+), ([\d.]+), up\)/); return 1 - smooth(+m[1], +m[2], Math.cos(deg * Math.PI / 180)); }; assert.equal(lost(25), 0); assert.ok(lost(65) > 0.99);
   // (the floor fades into the deep before the land file ends: the swimmers out there do not)
   assert.ok(s.includes("(floor ? 'vSeaP.xz' : 'vec2(0.0)')") && read('../terrain.js').includes('water.seen(mat, true)') && read('../sea.js').includes('patch: (m) => land.water.seen(m)'));
+});
+
+test('only the foot of a cliff is lost in the deep\'s colour: a bay keeps its sand and its pits', async () => {
+  const L = await loadLand('dino-island-seed7', lands), n = L.n, P = depthMap(L), r = Math.round(20 / L.cell), src = read('../water.js');
+  const m = src.match(/float wall = smoothstep\(([\d.]+), ([\d.]+), all\)/), lost = (k) => { const v = Math.min(P[(k + r) * 4 + 2], P[(k - r) * 4 + 2], P[(k + r * n) * 4 + 2], P[(k - r * n) * 4 + 2]) / 255, t = Math.max(0, Math.min(1, (v - m[1]) / (m[2] - m[1]))); return t * t * (3 - 2 * t); };
+  // (sea cells 1 to 8 m deep, by what the nearest land within 40 m is: all rock and cliff, or all sand)
+  let rock = 0, rockN = 0, sand = 0, sandN = 0; const R = Math.round(40 / L.cell);
+  for (let j = R + r; j < n - R - r; j += 2) for (let i = R + r; i < n - R - r; i += 2) { const k = j * n + i, d = L.sea - L.height[k]; if (L.kind[k] !== 0 || d < 1 || d > 8) continue;
+    let hard = 0, soft = 0; for (let b = -R; b <= R; b += 2) for (let a = -R; a <= R; a += 2) { const K = L.kind[k + b * n + a]; if (K === 3 || K === 4) hard++; else if (K === 1) soft++; }
+    if (hard > 20 && !soft) { rock += lost(k); rockN++; } else if (soft > 20 && !hard) { sand += lost(k); sandN++; } }
+  assert.ok(rockN > 200 && sandN > 200, rockN + ' ' + sandN); assert.ok(rock / rockN > 0.7, 'by a cliff ' + rock / rockN); assert.ok(sand / sandN < 0.05, 'in a bay ' + sand / sandN);
 });
