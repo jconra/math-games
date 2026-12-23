@@ -69,8 +69,8 @@ test('the mended coats (PETS 2): 1024 square, squeezed more gently than before, 
     // (PETS 9 moved on once more every file but the Scottish Terrier's, Corgi's, Beagle's and Rottweiler's: a mended one is
     // then at 5, an unmended one at 4 or still 3)
     const p9 = ['ScottishTerrier', 'Corgi', 'Beagle', 'Rottweiler'].includes(p.id) ? 0 : 1;
-    // (and PETS 10 and 11, for the front legs' skin weights, every file but two)
-    const p10 = ['ScottishTerrier', 'BorderCollie'].includes(p.id) ? 0 : 1;
+    // (and PETS 10, 11 and 12, for the front legs, every file once)
+    const p10 = 1;
     assert.equal(gentle, (MODEL_VERSION[p.id] || 1) - p9 - p10 >= 4, p.id + ': a changed picture has its version moved (table ' + c.q.toFixed(1) + ')');
     mended += gentle;
   }
