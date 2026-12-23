@@ -1,14 +1,14 @@
 // AN ANIMAL: its genes, where it is, what it needs and what has happened to it. This file makes animals and works
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
-import { G, NG } from './traits.js?v=29';
-import { SPECIES, WEAPONS } from './species.js?v=29';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=29';
-import * as C from './costs.js?v=29';
-import { founder } from './genetics.js?v=29';
-import { capsuleOf, inObstacle } from './physics.js?v=29';
-import { hash2 } from './rng.js?v=29';
-import { lengthOf, kgShare, legShare } from './real.js?v=29';
+import { G, NG } from './traits.js?v=30';
+import { SPECIES, WEAPONS } from './species.js?v=30';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=30';
+import * as C from './costs.js?v=30';
+import { founder } from './genetics.js?v=30';
+import { capsuleOf, inObstacle } from './physics.js?v=30';
+import { hash2 } from './rng.js?v=30';
+import { lengthOf, kgShare, legShare } from './real.js?v=30';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)
@@ -114,6 +114,8 @@ export class Animal {
     this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0; this.asideS = 0; this.squeezeT = -1e9;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
+    this.story = null;
+    this.inW = 0; this.inWT = -1e9; this.inX = 0; this.inY = 0; this.inF = 1e9; this.inFT = -1e9; this.inNo = -1e9; this.flH = 0; this.flT = -1e9;   // (round twenty-seven, "Young fishers": how deep it may go now, in the water to be safe or after one there (0: not in the water); when it last needed to; where it went in)   // (what has happened to it (story.js): here so every animal has the same shape from the start, which the browser reads quicker)
   }
 }
 
@@ -428,8 +430,8 @@ export function pack(sim, out) {
       // (round twelve, a swimmer: 32 struck in the last three seconds, 64 biting now, for its Hit and Bite clips)
       | (a.sea && sim.tick - a.hitAt < 6 ? 32 : 0) | (a.sea && sim.tick - a.biteAt < 3 ? 64 : 0)
       // (round thirteen: a swimmer on the sand, 128 times where it is in its time ashore (1 up the beach .. 5 back down, 6 a hatchling's
-      // run); 1024 a land animal standing in the sea, drawn on the sea floor)
-      | (a.shore > 0 ? 128 * a.shore : 0) | (a.wade > 0 && !a.sea && sim.world.seaDepth(a.x0, a.y0) > 0 ? 1024 : 0);
+      // run); 1024 a land animal standing in the sea, drawn on the sea floor; a young fisher out of its depth swims, drawn at the top)
+      | (a.shore > 0 ? 128 * a.shore : 0) | (!a.sea && (a.wade > 0 || (a.inW > 0 && sim.world.seaDepth(a.x0, a.y0) < a.ht * 0.6)) && sim.world.seaDepth(a.x0, a.y0) > 0 ? 1024 : 0);
     out[o + 21] = 1 - a.energy / a.eMax; out[o + 24] = a.form;
   }
   return n;

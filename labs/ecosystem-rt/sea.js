@@ -21,17 +21,17 @@
 // land sees a swimmer and no swimmer sees the land, so who lives on land is the same as without the sea, roll for roll (a test
 // checks it). The questions for later (a mosasaur taking a duck-bill at the water's edge, the turtle laying on the beach) are
 // the game's maker's to answer (SM/QUESTIONS_DINO_SEA.md).
-import { SPECIES } from './species.js?v=29';
-import { G } from './traits.js?v=29';
-import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=29';
-import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=29';
-import { founder, inherit } from './genetics.js?v=29';
-import * as C from './costs.js?v=29';
-import { makeRng } from './rng.js?v=29';
-import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=29';
-import { tell, EV } from './story.js?v=29';
-import { bandOf } from './runlog.js?v=29';
-import { realLen } from './real.js?v=29';
+import { SPECIES } from './species.js?v=30';
+import { G } from './traits.js?v=30';
+import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=30';
+import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=30';
+import { founder, inherit } from './genetics.js?v=30';
+import * as C from './costs.js?v=30';
+import { makeRng } from './rng.js?v=30';
+import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=30';
+import { tell, EV } from './story.js?v=30';
+import { bandOf } from './runlog.js?v=30';
+import { realLen } from './real.js?v=30';
 import { SIZES } from '../dino-models/sizes.js?v=1';
 
 // (food in a kg, as the land's: fish 2.5 times a kg of low plants, and the share of animal food a gut turns into food; the
@@ -369,11 +369,17 @@ function meal(sim, S, a) {
 }
 const dist20 = (a, c, S) => Math.hypot((c % S.W + 0.5) * CELL - a.x, (((c / S.W) | 0) + 0.5) * CELL - a.y);
 // (the cell within `rc` cells with the most of a food, the nearer the better, deep enough for it and straight there)
+// (round twenty-seven: how much a cell so many over and down counts less for how far it is, worked out once: 0 beyond `rc`)
+const FARS = new Map();
+function farOf(rc) { let F = FARS.get(rc); if (F) return F; const n = 2 * rc + 1; F = new Float64Array(n * n);
+  for (let dy = -rc; dy <= rc; dy++) for (let dx = -rc; dx <= rc; dx++) { const d = Math.hypot(dx, dy); if (d <= rc) F[(dy + rc) * n + dx + rc] = 1 + 0.3 * d; }
+  FARS.set(rc, F); return F; }
 function bestCell(S, a, w, amt, ok, rc) {
+  const F = farOf(rc), fn = 2 * rc + 1;
   const W = S.W, cx = (a.x / CELL) | 0, cy = (a.y / CELL) | 0; let best = -1, bv = 0;
   for (let dy = -rc; dy <= rc; dy++) { const y = cy + dy; if (y < 1 || y >= S.H - 1) continue;
-    for (let dx = -rc; dx <= rc; dx++) { const x = cx + dx; if (x < 1 || x >= W - 1) continue; const c = y * W + x; if (!ok(c) || S.d20[c] < a.need + 0.5) continue;
-      const d = Math.hypot(dx, dy); if (d > rc) continue; const v = amt[c] / (1 + 0.3 * d); if (v > bv) { bv = v; best = c; } } }
+    for (let dx = -rc; dx <= rc; dx++) { const x = cx + dx; if (x < 1 || x >= W - 1) continue; const c = y * W + x, f = F[(dy + rc) * fn + dx + rc]; if (f === 0) continue;
+      const v = amt[c] / f; if (v > bv && ok(c) && !(S.d20[c] < a.need + 0.5)) { bv = v; best = c; } } }
   if (best >= 0 && !lineOpen(S, a, w, (best % W + 0.5) * CELL, (((best / W) | 0) + 0.5) * CELL)) return -1;
   return best;
 }
