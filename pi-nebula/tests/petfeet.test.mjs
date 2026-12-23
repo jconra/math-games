@@ -85,3 +85,31 @@ test('turning, the clip\'s steps are drawn shorter and nearer under the body (no
   const game = (await import('node:fs')).readFileSync(new URL('../src/pets/pets.js', import.meta.url), 'utf8');
   assert.match(game, /plant\(B, [^;]*P\.heading, P\.turnRate/);
 });
+
+// PETS 13 (the game's maker of a dog's front leg, 2026-12-23: "it seems like it slows down, and then it jerks back a bit more
+// really quickly and rushes forwards"): a paw the clip lifts goes with the clip at once
+test('a held paw the clip lifts leaves the floor gently and goes with the clip: no trailing on behind, no fling forward', () => {
+  // (a walk straight ahead at 1 m/s, a step of 0.56 s, paw down two thirds of it; the clip's paw goes 4% slower than the floor, as a clip
+  // played at a not quite matching speed does)
+  const T = 0.56, B = 0.66, V = 1, dt = 1 / 60, leg = 0.45, E = V * T * B * 0.96, F = makeFoot(), rows = [];
+  for (let i = 0; i < 200; i++) {
+    const t = i * dt, u = (t / T) % 1; let z, y;
+    if (u < B) { z = E / 2 - E * u / B; y = 0; }
+    else { const q = (u - B) / (1 - B), m = -E / B * (1 - B); z = -E / 2 * (2 * q ** 3 - 3 * q * q + 1) + E / 2 * (3 * q * q - 2 * q ** 3) + m * (q ** 3 - 2 * q * q + q) + m * (q ** 3 - q * q); y = 0.06 * Math.sin(Math.PI * q) ** 2; }
+    const body = V * t, at = footStep(F, [0, y, body + z], { h: y, lo: 0, hi: 0.06, leg, dt });
+    rows.push({ clip: z, at: at[2] - body, y: at[1], held: F.held });
+  }
+  const R = rows.slice(70); let steps = 0;
+  const v = (k) => R.map((r, i) => i ? (r[k] - R[i - 1][k]) / dt : 0).slice(1), top = (k) => Math.max(...v(k));
+  // forward no faster than a little over the clip's own paw (it was flung at four times that here), back no faster than the floor goes
+  assert.ok(top('at') < top('clip') * 1.3, 'forward at ' + top('at').toFixed(2) + ' m/s, the clip\'s ' + top('clip').toFixed(2));
+  assert.ok(Math.min(...v('at')) > -V * 1.02, 'never drawn back faster than the floor: ' + Math.min(...v('at')).toFixed(2));
+  for (let i = 1; i < R.length; i++) if (R[i - 1].held && !R[i].held) {
+    steps++; assert.ok(Math.abs(R[i].at - R[i - 1].at + V * dt) < 0.02, 'the first moment off the floor: from where it was held');
+    // (halfway through its swing it is nearly where the clip has it, not still well behind)
+    const k = i + 5; if (R[k]) assert.ok(Math.abs(R[k].at - R[k].clip) < 0.04, 'with the clip ' + (R[k].at - R[k].clip).toFixed(3));
+  }
+  // put down: held only once it is right down on the floor (it was held a little above it), and from there on it does not move
+  for (let i = 1; i < R.length; i++) if (R[i].held && !R[i - 1].held) assert.ok(R[i].y < 0.06 * 0.05, 'held at ' + (R[i].y * 1000).toFixed(1) + ' mm');
+  assert.ok(steps >= 3, 'steps ' + steps);
+});
