@@ -90,7 +90,7 @@ export function footStep(F, toe, { h, lo, hi, leg, dt, on = true, reach = null, 
     // from the moment it lifts, and only the small gap between the two (its size and its speed) is eased away
     if (F.ease) {
       const at = eased(F, toe), { o } = F.ease;
-      if (F.t >= 1 || Math.hypot(o[0], o[2]) > FEET.jump * leg) { F.t = 1; F.from = null; F.ease = null; if (F.down) F.lock = [toe[0], toe[1], toe[2]]; return toe; }
+      if (F.t >= 1 || Math.hypot(o[0], o[2]) > FEET.jump * leg) { F.t = 1; F.from = null; F.ease = null; if (F.down && landed) F.lock = [toe[0], toe[1], toe[2]]; return toe; }
       return at;
     }
     // (as a step: the paw up first, then across, then down; one stepped across while its clip still has it down is lifted
