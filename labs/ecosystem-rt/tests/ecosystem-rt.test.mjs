@@ -2024,7 +2024,7 @@ test('round twenty-seven: an animal running from a hunter at the island\'s edge 
   assert.ok(off.sharp >= 12, 'off: ' + JSON.stringify(off)); assert.ok(on.sharp * 2.5 <= off.sharp, 'on: ' + JSON.stringify(on)); if (process.env.SHOW) console.log(at);
 });
 test('round twenty-seven: the new numbers\' ways: over the coarse map a way still gets there, open all along and about as long; a cap gives up sooner', { skip: ISL27 }, () => {
-  const w0 = isl(1001, {}).world, w1 = isl(1001, { routeCoarse: 1 }).world, w2 = isl(1001, { routeCap: 2 }).world; let seed = 5; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let n = 0, la = 0, lb = 0, lost = 0, cut = 0; const B = { m: 500 };
+  const w0 = isl(1001, { routeCoarse: 0 }).world, w1 = isl(1001, { routeCoarse: 1 }).world, w2 = isl(1001, { routeCoarse: 0, routeCap: 2 }).world; let seed = 5; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let n = 0, la = 0, lb = 0, lost = 0, cut = 0; const B = { m: 500 };
   const len = (P, x, y) => { let d = 0; for (const p of P) { d += Math.hypot(p[0] - x, p[1] - y); x = p[0]; y = p[1]; } return d; };
   for (let t = 0; t < 4000 && n < 150; t++) { const x = 1500 + rnd() * 2500, y = 1000 + rnd() * 2000, X = x + (rnd() - 0.5) * 1600, Y = y + (rnd() - 0.5) * 1600; if (!w0.canWalk(x, y, B) || !w0.canWalk(X, Y, B)) continue; const a = w0.findPath(x, y, X, Y, 500, true); if (!a || !a.reached) continue; n++;
     const b = w1.findPath(x, y, X, Y, 500, true), c = w2.findPath(x, y, X, Y, 500, true); if (!b || !b.reached) { lost++; continue; } la += len(a, x, y); lb += len(b, x, y); if (!c || !c.reached) cut++; }
@@ -2033,5 +2033,5 @@ test('round twenty-seven: the new numbers\' ways: over the coarse map a way stil
 test('round twenty-seven: its numbers all start at 0 (as before) and say what they do', () => {
   const g = C.TABLE.find((t) => t.id === 'young27'); assert.ok(g && g.label === 'Young fishers'); assert.deepEqual(g.items.map((i) => i[0]).sort(), ['youngWade', 'youngWater']);
   for (const id of ['youngWade', 'youngWater', 'fleeRound', 'routeCoarse', 'routeCap']) { const i = item15(id); assert.equal(i[2], 0, id + ' lowest 0'); assert.ok(i[6].length > 80, id + ' has a hover text'); }
-  assert.ok(item15('youngWade')[4] <= 0.1 && item15('youngWater')[4] <= 0.1 && item15('fleeRound')[4] <= 0.1, 'dials, not switches'); assert.equal(item15('routeCoarse')[1], 0); assert.equal(item15('routeCap')[1], 0);
+  assert.ok(item15('youngWade')[4] <= 0.1 && item15('youngWater')[4] <= 0.1 && item15('fleeRound')[4] <= 0.1, 'dials, not switches'); assert.equal(item15('routeCoarse')[1], 1); assert.equal(item15('routeCap')[1], 0);
 });
