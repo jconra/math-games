@@ -1,11 +1,12 @@
 // THE SPRAY ROUND A BIG SEA ANIMAL COMING UP (DINO VIEW 4): drops and rags of white water thrown up where it breaks the surface (stir.js says
 // when, and how much: by its drawn length, none round a small one). One draw for all of them: each drop is given its place, its throw and its
-// size once, and the shader works out where it is by its age. At most DROPS[quality] at once; a new burst takes the oldest ones' places.
+// size once, and the shader works out where it is by its age. At most DROPS[quality] at once, room for two of the biggest bursts whole (DINO
+// VIEW 5: a bigger splash, twice the drops, thrown from wider round it); a new burst takes the oldest ones' places.
 //   const P = makeSpray('normal'); scene.add(P.points); P.light(uniform)   the light on the water (water.js wLight)
 //   P.burst(x, y, z, len, k)   len the animal's drawn length, k how strong; P.step(dt), P.setTier(quality), P.clear()
 import * as THREE from 'three';
-import { bigness } from './stir.js?v=1';
-export const DROPS = { potato: 0, normal: 240, gaming: 480 }, LIVE = 2.2;
+import { bigness } from './stir.js?v=2';
+export const DROPS = { potato: 0, normal: 480, gaming: 960 }, LIVE = 2.2;
 const VERT = `attribute vec4 aFrom, aThrow; uniform float pNow, pHigh; varying float vA, vSoft, vOwn;
 #include <common>
 #include <fog_pars_vertex>
@@ -48,10 +49,10 @@ export function makeSpray(tier = 'normal') {
   return {
     points, get most() { return most; }, light(u) { U.pLight = points.material.uniforms.pLight = u; },
     burst(x, y, z, len, k = 1) {
-      const big = bigness(len) * k, n = Math.min(most, Math.round(most * 0.55 * big)); if (n < 6) return 0;
-      const R = 0.13 * len;
+      const big = bigness(len) * k, n = Math.min(most, Math.round(most * 0.5 * big)); if (n < 6) return 0;
+      const R = 0.13 * len, near = 1 + 0.1 * big, wide = 1 + 0.5 * big;
       for (let i = 0; i < n; i++) {
-        const o = next * 4; next = (next + 1) % most; const a = rnd() * 6.2832, r = R * (0.5 + 0.6 * rnd()), up = (2 + 4.6 * rnd() * rnd()) * (0.5 + 0.5 * big), out = 0.5 + 1.7 * rnd(), rag = rnd() < 0.5;
+        const o = next * 4; next = (next + 1) % most; const a = rnd() * 6.2832, r = R * (i % 3 ? near : wide) * (0.5 + 0.6 * rnd()), up = (2 + 4.6 * rnd() * rnd()) * (0.5 + 0.6 * big), out = 0.5 + 1.7 * rnd(), rag = rnd() < 0.5;
         from.array.set([x + Math.cos(a) * r, y, z + Math.sin(a) * r, now + rnd() * 0.35], o);
         thrown.array.set([Math.cos(a) * out, rag ? up * 0.6 : up, Math.sin(a) * out, rag ? 0.32 + 0.45 * rnd() : 0.04 + 0.05 * rnd()], o);
       }
