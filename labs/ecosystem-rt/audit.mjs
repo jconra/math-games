@@ -19,7 +19,6 @@ export const OFF = {
   packTogether: { round: 'round twenty-five', state: 'later', why: 'With it on, raptors were alone no less and were killed more by bigger hunters. To be tried again with the female lead, on more islands.' },
   femaleLead: { round: 'round twenty-four', state: 'later', why: 'At no setting did it keep raptors together better than off. The game\'s maker picked: "Try it again later on more islands, once the pack rules are settled".' },
   smellFirst: { round: 'round twenty-five', state: 'later', why: 'Tried only together with "A pack goes together", which left fewer raptors, so both stayed off. Never measured by itself.' },
-  routeCap: { round: 'round twenty-seven', state: 'tried', why: 'Giving up on a way. Tried again in round twenty-nine, giving up later: at 45 and 30 thousand squares animals got stuck no more than before and nothing was saved; at 15 and under they got stuck two to five times as often.' },
   spark: { round: 'the first Ecosystem Lab, step four', state: 'step', why: 'Sickness. The happy world has none; turning it on is one of the steps toward a harder world.' },
   wormGain: { round: 'the first Ecosystem Lab, step four', state: 'step', why: 'Parasites. The happy world has none; turning it on is one of the steps toward a harder world.' },
   'world.seasons': { round: 'the first Ecosystem Lab', state: 'step', why: 'The wet and the dry season. The happy world has plenty all year; turning it up is one of the steps toward a harder world.' },
