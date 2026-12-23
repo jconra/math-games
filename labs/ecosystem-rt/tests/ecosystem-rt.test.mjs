@@ -1968,3 +1968,11 @@ test('round twenty-seven: the quick path search gives the same ways as the old o
         assert.deepEqual(now && [...now], old && [...old], 'map ' + map + ', from ' + a + ' to ' + b + (corners ? ' by corners' : '')); if (old) assert.equal(now.reached, old.reached); if (!old) none++; else if (old.reached) reached++; else part++; } } }
   assert.ok(reached > 200 && part > 100 && none > 20, 'every sort of answer was tried: ' + [reached, part, none]);
 });
+const ISL27 = !landFile('dino-island-seed7') && 'no land file here';
+test('round twenty-seven: the new numbers\' ways: over the coarse map a way still gets there, open all along and about as long; a cap gives up sooner', { skip: ISL27 }, () => {
+  const w0 = isl(1001, {}).world, w1 = isl(1001, { routeCoarse: 1 }).world, w2 = isl(1001, { routeCap: 2 }).world; let seed = 5; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let n = 0, la = 0, lb = 0, lost = 0, cut = 0; const B = { m: 500 };
+  const len = (P, x, y) => { let d = 0; for (const p of P) { d += Math.hypot(p[0] - x, p[1] - y); x = p[0]; y = p[1]; } return d; };
+  for (let t = 0; t < 4000 && n < 150; t++) { const x = 1500 + rnd() * 2500, y = 1000 + rnd() * 2000, X = x + (rnd() - 0.5) * 1600, Y = y + (rnd() - 0.5) * 1600; if (!w0.canWalk(x, y, B) || !w0.canWalk(X, Y, B)) continue; const a = w0.findPath(x, y, X, Y, 500, true); if (!a || !a.reached) continue; n++;
+    const b = w1.findPath(x, y, X, Y, 500, true), c = w2.findPath(x, y, X, Y, 500, true); if (!b || !b.reached) { lost++; continue; } la += len(a, x, y); lb += len(b, x, y); if (!c || !c.reached) cut++; }
+  if (process.env.SHOW) console.log({ n, lost, cut, la, lb }); assert.ok(n === 150 && lost === 0, n + ' ways, ' + lost + ' lost'); assert.ok(lb >= la * 0.999 && lb < la * 1.1, 'as long: ' + (lb / la)); assert.ok(cut > 5, 'cut short: ' + cut);
+});

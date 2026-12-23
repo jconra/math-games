@@ -124,7 +124,43 @@ export function leastTo(n, comp, own, gi, gj, goalR = 1.5) {
       for (let i = i0; i <= i1; i += step) if (i >= 0 && i < n && comp[j * n + i] === own) { const v = octile(i - gi, j - gj, goalR); if (v < best) best = v; } } }
   return best;
 }
-export function findFine(n, ways, si, sj, gi, gj, { goalR = 1.5, maxNodes = 60000, least = 0 } = {}) {
+// (the cell itself: of those that near, the nearest to the start si, sj)
+export const octileOf = (dx, dy) => octile(dx, dy, 0);
+export function nearestTo(n, comp, own, gi, gj, si, sj) {
+  let best = Infinity, bd = Infinity, bc = -1;
+  for (let r = 0; r < n && r <= best; r++) { const j0 = gj - r, j1 = gj + r, i0 = gi - r, i1 = gi + r;
+    for (let j = Math.max(0, j0); j <= Math.min(n - 1, j1); j++) { const step = j === j0 || j === j1 || r === 0 ? 1 : 2 * r;
+      for (let i = i0; i <= i1; i += step) if (i >= 0 && i < n && comp[j * n + i] === own) { const v = octile(i - gi, j - gj, 0), d = octile(i - si, j - sj, 0); if (v < best || (v === best && d < bd)) { best = v; bd = d; bc = j * n + i; } } } }
+  return bc;
+}
+// THE COARSE MAP (round twenty-seven, the game's maker's "like use a navmesh"): the ground cut into squares of BLK cells, each square's ground into pieces joined
+// inside it, and which pieces touch which across the squares' sides. A long way is looked for over the pieces first (a few thousand, not a million cells), then
+// cell by cell only through those pieces and the ones beside them.
+const BLK = 16;
+export function piecesOf(n, m) {
+  const P = new Int32Array(n * n).fill(-1), st = new Int32Array(BLK * BLK * 4), X = [], Y = []; let np = 0;
+  for (let c0 = 0; c0 < n * n; c0++) { if (m[c0] !== 1 || P[c0] >= 0) continue; const bi = ((c0 % n) / BLK) | 0, bj = ((c0 / n) / BLK) | 0; let sp = 0, sx = 0, sy = 0, k = 0; st[sp++] = c0; P[c0] = np;
+    while (sp) { const c = st[--sp], x = c % n, y = (c / n) | 0; sx += x; sy += y; k++;
+      for (let d = 0; d < 4; d++) { const a = x + DI[d], b = y + DJ[d]; if (a < 0 || b < 0 || a >= n || b >= n || ((a / BLK) | 0) !== bi || ((b / BLK) | 0) !== bj) continue; const q = b * n + a; if (m[q] === 1 && P[q] < 0) { P[q] = np; st[sp++] = q; } } }
+    X.push(sx / k); Y.push(sy / k); np++; }
+  const N = Array.from({ length: np }, () => new Set());
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const p = P[y * n + x]; if (p < 0) continue; for (let d = 0; d < 3; d += 2) { const a = x + DI[d], b = y + DJ[d]; if (a >= n || b >= n) continue; const q = P[b * n + a]; if (q >= 0 && q !== p) { N[p].add(q); N[q].add(p); } } }
+  const start = new Int32Array(np + 1); for (let p = 0; p < np; p++) start[p + 1] = start[p] + N[p].size; const to = new Int32Array(start[np]); for (let p = 0, i = 0; p < np; p++) for (const q of N[p]) to[i++] = q;
+  return { n: np, piece: P, x: Float32Array.from(X), y: Float32Array.from(Y), start, to, g: new Float64Array(np), from: new Int32Array(np), seen: new Int32Array(np), shut: new Int32Array(np), allow: new Int32Array(np), tag: 0 };
+}
+// (marks in `allow` the pieces along the shortest way over the pieces from cell s to cell e, and those touching them; false if they are not joined)
+export function alongPieces(C, s, e) {
+  const a = C.piece[s], z = C.piece[e], tag = ++C.tag, { g, from, seen, shut, allow, x, y, start, to } = C; if (a < 0 || z < 0) return false;
+  const hk = [0], hv = [a], push = (k, v) => { let c = hk.length; hk.push(k); hv.push(v); while (c > 0) { const p = (c - 1) >> 1; if (hk[p] <= k) break; hk[c] = hk[p]; hv[c] = hv[p]; c = p; } hk[c] = k; hv[c] = v; };
+  const pop = () => { const v = hv[0], k = hk.pop(), w = hv.pop(), n = hk.length; if (n > 0) { let c = 0; for (;;) { let l = 2 * c + 1; if (l >= n) break; if (l + 1 < n && hk[l + 1] < hk[l]) l++; if (hk[l] >= k) break; hk[c] = hk[l]; hv[c] = hv[l]; c = l; } hk[c] = k; hv[c] = w; } return v; };
+  g[a] = 0; from[a] = -1; seen[a] = tag; let ok = false;
+  while (hk.length) { const p = pop(); if (p === z) { ok = true; break; } if (shut[p] === tag) continue; shut[p] = tag;
+    for (let i = start[p]; i < start[p + 1]; i++) { const q = to[i], ng = g[p] + Math.sqrt((x[q] - x[p]) ** 2 + (y[q] - y[p]) ** 2); if (seen[q] === tag && ng >= g[q]) continue; seen[q] = tag; g[q] = ng; from[q] = p; push(ng + Math.sqrt((x[q] - x[z]) ** 2 + (y[q] - y[z]) ** 2), q); } }
+  if (!ok) return false;
+  for (let p = z; p >= 0; p = from[p]) { allow[p] = tag; for (let i = start[p]; i < start[p + 1]; i++) allow[to[i]] = tag; }
+  return true;
+}
+export function findFine(n, ways, si, sj, gi, gj, { goalR = 1.5, maxNodes = 60000, least = 0, piece = null, allow = null, tag = 0 } = {}) {
   const N = n * n, hs = octile(si - gi, sj - gj, goalR);
   if (least >= hs - 0.5 && least > 0) return null;   // (nowhere it can get to is nearer than where it stands)
   if (CELLI === null || CELLI.length !== N * 2 || STAMP > 1e8) { const buf = new ArrayBuffer(N * 8); CELLF = new Float32Array(buf); CELLI = new Int32Array(buf); const hb = new ArrayBuffer(HEAP * 8); HEAPF = new Float32Array(hb); HEAPE = new Int32Array(hb); STAMP = 0; }
@@ -153,6 +189,7 @@ export function findFine(n, ways, si, sj, gi, gj, { goalR = 1.5, maxNodes = 6000
     const from = ci[c * 2 + 1] & 15; let w = ways[c]; if (from !== 8 && ways[c - DJ[from] * n - DI[from]] === 255) w &= ONWARD[from];
     for (; w !== 0; w &= w - 1) {
       const d = 31 - Math.clz32(w & -w), ni = i + DI[d], nj = j + DJ[d], q = nj * n + ni, ng = gc + (d > 3 ? 1.4142 : 1), o = q * 2;
+      if (piece !== null && allow[piece[q]] !== tag) continue;   // (only along the way the coarse map gave)
       if (ci[o + 1] >> 4 === stamp && !(ng < cf[o])) continue;
       cf[o] = ng; ci[o + 1] = stamp << 4 | d;
       if (hn >= HEAP) continue;
