@@ -1801,7 +1801,7 @@ test('round twenty-five: a grown fisher hunted by a faster tyrant a little stron
 });
 test('round twenty-five, part D: blocked by a lake shore, with "Along the edge" an animal keeps to the side it last turned aside to; at 0 it tries its left first every time', () => {
   const go = (asideKeep, side) => { const out = []; for (let seed = 1; seed <= 3; seed++) {
-    const sim = stage({ seed, world: { w: 160 }, costs: { asideKeep } }), w = sim.world, B = { m: 300 }; sim.runTo(Math.round(TPD * 0.45));
+    const sim = stage({ seed, world: { w: 160 }, costs: { asideKeep, fleeRound: 0 } }), w = sim.world, B = { m: 300 }; sim.runTo(Math.round(TPD * 0.45));
     // (a spot on land 3 m from a straight bit of shore, the lake straight ahead, open land to both sides along it)
     let x = 0, y = 0, ux = 0, uy = 0; for (let c = 0; c < w.N && !x; c++) { if (w.type[c] !== LAND) continue; const cx = (c % w.W + 0.5) * CELL, cy = (((c / w.W) | 0) + 0.5) * CELL;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let k = 0; while (k < 30 && w.canWalk(cx + dx * k, cy + dy * k, B)) k++; if (k >= 30 || k < 4) continue;
@@ -2016,6 +2016,13 @@ test('round twenty-seven: a young fisher alone that has strayed far from the wat
   const on = go(1, 0.4), off = go(0, 0.4), grown = go(1, 1); if (process.env.SHOW) console.log({ on, off, grown });
   assert.ok(on.by > 0 && on.off < 100, 'on: ' + JSON.stringify(on)); assert.ok(off.by === 0 && off.off > on.off, 'off: ' + JSON.stringify(off)); assert.equal(grown.by, 0);
 });
+test('round twenty-seven: an animal running from a hunter at the island\'s edge sees it coming: few sharp swings; at 0 it swings to and fro', { skip: ISL27 }, () => {
+  const at = {}, go = (fleeRound) => { let sharp = 0, steps = 0; for (const [x, y, aw] of [[2276, 1375, 17], [2088, 2303, 71], [3101, 2239, -54]]) { const sim = isl(1001, { fleeRound }); sim.runTo(Math.round(TPD * 0.4)); const w = sim.world, h = aw * Math.PI / 180;
+      const a = put(sim, 'runner', x, y, 1, { water: 1, tired: 0, wind: 1 }), t = put(sim, 'midhunter', x - Math.cos(h) * 40, y - Math.sin(h) * 40, 1, { water: 1, tired: 0 }); a.h = h; let last = a.h;
+      for (let i = 0; i < 80; i++) { a.state = FLEE; a.threat = t; a.thinkAt = 1e15; a.wind = 1; a.energy = a.eMax; t.state = 0; t.thinkAt = 1e15; sim.runTo(sim.tick + 1); if (a.h === last) continue; let d = Math.abs(a.h - last) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; if (d > 1.05) { sharp++; if (process.env.SHOW) at[x] = (at[x] || 0) + 1; } steps++; last = a.h; } } return { sharp, steps }; };
+  const on = go(1), off = go(0); if (process.env.SHOW) console.log({ on, off });
+  assert.ok(off.sharp >= 12, 'off: ' + JSON.stringify(off)); assert.ok(on.sharp * 2.5 <= off.sharp, 'on: ' + JSON.stringify(on)); if (process.env.SHOW) console.log(at);
+});
 test('round twenty-seven: the new numbers\' ways: over the coarse map a way still gets there, open all along and about as long; a cap gives up sooner', { skip: ISL27 }, () => {
   const w0 = isl(1001, {}).world, w1 = isl(1001, { routeCoarse: 1 }).world, w2 = isl(1001, { routeCap: 2 }).world; let seed = 5; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let n = 0, la = 0, lb = 0, lost = 0, cut = 0; const B = { m: 500 };
   const len = (P, x, y) => { let d = 0; for (const p of P) { d += Math.hypot(p[0] - x, p[1] - y); x = p[0]; y = p[1]; } return d; };
@@ -2025,6 +2032,6 @@ test('round twenty-seven: the new numbers\' ways: over the coarse map a way stil
 });
 test('round twenty-seven: its numbers all start at 0 (as before) and say what they do', () => {
   const g = C.TABLE.find((t) => t.id === 'young27'); assert.ok(g && g.label === 'Young fishers'); assert.deepEqual(g.items.map((i) => i[0]).sort(), ['youngWade', 'youngWater']);
-  for (const id of ['youngWade', 'youngWater', 'routeCoarse', 'routeCap']) { const i = item15(id); assert.equal(i[2], 0, id + ' lowest 0'); assert.ok(i[6].length > 80, id + ' has a hover text'); }
-  assert.ok(item15('youngWade')[4] <= 0.1 && item15('youngWater')[4] <= 0.1, 'dials, not switches'); assert.equal(item15('routeCoarse')[1], 0); assert.equal(item15('routeCap')[1], 0);
+  for (const id of ['youngWade', 'youngWater', 'fleeRound', 'routeCoarse', 'routeCap']) { const i = item15(id); assert.equal(i[2], 0, id + ' lowest 0'); assert.ok(i[6].length > 80, id + ' has a hover text'); }
+  assert.ok(item15('youngWade')[4] <= 0.1 && item15('youngWater')[4] <= 0.1 && item15('fleeRound')[4] <= 0.1, 'dials, not switches'); assert.equal(item15('routeCoarse')[1], 0); assert.equal(item15('routeCap')[1], 0);
 });

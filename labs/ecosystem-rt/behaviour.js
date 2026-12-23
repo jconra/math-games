@@ -2626,12 +2626,15 @@ function steer(sim, a, want, pace, most, dt) {
   while (go > 1e-6) {
     const s = go < piece ? go : piece; let nx = x + Math.cos(h) * s, ny = y + Math.sin(h) * s, bent = false;
     if (!can(nx, ny)) { bent = true; HIT = true;
+      // (round twenty-seven, "It sees the edge coming": still turning toward an open way, it turns the rest where it stands, not a wide swing aside and back)
+      if (sim.T.fleeRound > 0 && a.state === FLEE && Math.abs(Math.sin((want - h) / 2)) > 0.02 && can(x + Math.cos(want) * s, y + Math.sin(want) * s)) break;
       let ok = false, h2 = h;
       // (PART D of round twenty-five, from the Dino Lab helper's patch (DINO SOUND 4), "Along the edge" (`asideKeep`): at the foot of ground it
       // cannot walk it keeps to the side it last turned aside to, so it walks along the edge; trying the left first every time, from wherever its
       // turn toward its way left it, a raptor paced to and fro at a cliff's foot, turning half round each step for half a minute, and a fleeing
       // animal running into the shore swung its heading by 100 degrees and more from one step to the next)
-      const sd = sim.T.asideKeep > 0 && a.asideS !== 0 ? a.asideS : 1;
+      // (round twenty-seven, "It sees the edge coming": one running from a hunter turns aside toward the way it chose to run, see fleeWay)
+      const sd = sim.T.fleeRound > 0 && a.state === FLEE ? (Math.sin(want - h) >= 0 ? 1 : -1) : sim.T.asideKeep > 0 && a.asideS !== 0 ? a.asideS : 1;
       for (let k = 0; k < 6 && !ok; k++) { h2 = h + TURNS[k] * sd; nx = x + Math.cos(h2) * s; ny = y + Math.sin(h2) * s; ok = can(nx, ny); }
       if (ok) a.asideS = h2 - h > 0 ? 1 : -1;
       if (!ok) { a.h += 2.6; if (a.h > Math.PI) a.h -= 2 * Math.PI; break; }
@@ -2873,7 +2876,7 @@ function act(sim, a, dt) {
       // (round twenty-seven: a young fisher making for the water; one bitten in it by a hunter of the sea makes for the land)
       if (a.why === WHY_WADE_IN) { wading(sim, a, dt); break; }
       if (a.why === WHY_SEA_BIT && a.inW > 0) { const W0 = sim.world.wade(), p = W0.on(W0.out(a.m), a.x, a.y, 8); if (p !== null) { steer(sim, a, Math.atan2(p[1] - a.y, p[0] - a.x), FLAT, Math.hypot(p[0] - a.x, p[1] - a.y) + 0.5, dt); break; } }
-      steer(sim, a, Math.atan2(a.y - t.y, a.x - t.x), FLAT, 1e9, dt);
+      steer(sim, a, sim.T.fleeRound > 0 && sim.world.island && !a.flies ? fleeWay(sim, a, t, sim.T.fleeRound) : Math.atan2(a.y - t.y, a.x - t.x), FLAT, 1e9, dt);
       break;
     }
     case STALK: case CHASE: {
@@ -2978,6 +2981,21 @@ function act(sim, a, dt) {
   if (a.momRef !== null && a.momRef.milk > 0 && a.energy < a.eMax) { const m = a.momRef; if (Math.abs(m.x - a.x) + Math.abs(m.y - a.y) < 60) { let t = m.milk * (1 - Math.pow(0.75, dt / OLD_DAY_STEP())); if (t > a.eMax - a.energy) t = a.eMax - a.energy; a.energy += t; m.milk -= t; sim.tally[a.k].yFood[bandOf(a.grow) * YSOURCES.length + SRC_MOTHER] += t;
     // (and with the food comes its water: meat from a hunter, plants from a plant eater)
     const wet = (m.eats & B_MEAT) !== 0 ? wetMeat : WET[0]; if (wet > 0 && a.water < 1) { a.water += t / a.restSec * a.wSec * wet; if (a.water > 1) a.water = 1; } } }
+}
+// ROUND TWENTY-SEVEN, IT SEES THE EDGE COMING (`fleeRound`). Followed step by step on main (flee27.mjs): of the sharp swings of fleeing animals (over 60
+// degrees in one step) 99 in 100 were at ground it cannot walk: a cliff, a lake, the sea. It ran straight away from the hunter, whatever lay that way, and at the
+// edge turned aside by trying its left first from wherever its body faced, each half second afresh: it ran to and fro, or round and round, on one spot while the
+// hunter came. Now it looks where it is running: as far as it runs in FL_SECS seconds (times the number). While the way straight from the hunter is open it takes it; when
+// it is not, it takes the way that is most open, most away from the hunter and nearest to the way it was already running, and turns aside to that side
+const FL_SECS = 6, FL_WAYS = 24;
+function openFor(w, a, h, most) { const c = Math.cos(h), s = Math.sin(h); for (let d = 0.5; d <= most; d += 1) if (!w.canWalk(a.x + c * d, a.y + s * d, a)) return d - 0.5; return most; }
+function fleeWay(sim, a, t, n) {
+  const w = sim.world, away = Math.atan2(a.y - t.y, a.x - t.x), look = Math.max(6, Math.min(80, a.vtop * a.slow * FL_SECS)) * Math.min(1, n), tick = sim.tick;
+  if (openFor(w, a, away, look) >= look && !(tick - a.flT < secs(4) && Math.cos(a.flH - away) < 0.5 && openFor(w, a, a.flH, look) > 4)) return away;
+  const kept = tick - a.flT < secs(8); let best = away, bv = -1e9;
+  for (let k = 0; k < FL_WAYS; k++) { const h = away + k * 2 * Math.PI / FL_WAYS, f = openFor(w, a, h, look); if (f < 2) continue;
+    const v = f / look + 0.8 * Math.cos(h - away) + (kept ? 0.5 * Math.cos(h - a.flH) : 0); if (v > bv) { bv = v; best = h; } }
+  a.flH = best; a.flT = tick; return best;
 }
 // ROUND TWENTY-SEVEN, YOUNG FISHERS AND THE WATER, the game's maker's pick: "A young fisher keeps near the water and wades in when hunted; hunters do
 // not follow it into deep water". Followed on main (young27.mjs, 50 years an island): fishers died most (6 to 9 of a hundred fisher-days) from hatching to eight tenths grown, nearly all

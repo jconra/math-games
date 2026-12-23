@@ -115,7 +115,7 @@ export class Animal {
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
     this.story = null;
-    this.inW = 0; this.inWT = -1e9; this.inX = 0; this.inY = 0; this.inF = 1e9; this.inFT = -1e9; this.inNo = -1e9;   // (round twenty-seven, "Young fishers": how deep it may go now, in the water to be safe or after one there (0: not in the water); when it last needed to; where it went in)   // (what has happened to it (story.js): here so every animal has the same shape from the start, which the browser reads quicker)
+    this.inW = 0; this.inWT = -1e9; this.inX = 0; this.inY = 0; this.inF = 1e9; this.inFT = -1e9; this.inNo = -1e9; this.flH = 0; this.flT = -1e9;   // (round twenty-seven, "Young fishers": how deep it may go now, in the water to be safe or after one there (0: not in the water); when it last needed to; where it went in)   // (what has happened to it (story.js): here so every animal has the same shape from the start, which the browser reads quicker)
   }
 }
 
