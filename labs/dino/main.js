@@ -33,8 +33,8 @@ import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { makeGround, groundAt, seabedAt } from './terrain.js?v=8';
-import { makePlants } from './plants.js?v=44';
+import { makeGround, groundAt, seabedAt } from './terrain.js?v=9';
+import { makePlants } from './plants.js?v=45';
 import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=16';
 import { makeCrowd, STILL } from './driver.js?v=6';
 import { turnStep, mostTurn, wrap } from './turn.js?v=3';
@@ -43,7 +43,7 @@ import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMME
 import { makeSeaLook } from './sea.js?v=3';
 import { showCard, groupWord } from './card.js?v=19';
 import { makeDinoSound, LIMITS as SOUND_LIMITS, SEA_BREATH } from './sound.js?v=4';
-import { measureTop, topNow, makeBreaches } from './breath.js?v=1';
+import { measureTop, topNow, topPlace, makeBreaches } from './breath.js?v=2';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=29';
 
 const Q = new URLSearchParams(location.search);
@@ -205,13 +205,16 @@ const PCT = (v) => Math.round(v * 100) + ' %';
 const AIR_DIALS = [
   ['haze', 'Haze', 0, 3, 0.05, 'How much blue haze lies over land and sea far off. It grows with distance, blue first and pale after, in the sky\'s own colour, so far peaks fade as they do in photographs of jungle islands. 0: none, every peak as sharp as the near ones. 100 %: as measured from the photographs.', PCT],
   ['shade', 'How deep the shade is', 0, 2, 0.05, 'How dark the darkest places are: under the trees, inside the crowns, on the shaded side of the rock. 0: soft shade you can see right into. 100 %: a deep green, as measured from the photographs. 200 %: nearly black. Sunlit leaves, sand and sky stay as they are.', PCT],
+  // (DINO VIEW 4: the rock, one for this lab and the Erosion Lab, labs/erosion/rocklook.js)
+  ['tone', 'Rock: dark to pale', 0, 1, 0.01, 'How pale the island\'s bare rock is. 0 %: dark rock, as the Erosion Lab had it. 100 %: pale limestone, as measured from the photographs. Half way: in between.', PCT],
+  ['vary', 'Rock variance', 0, 1, 0.01, 'How much the rock changes over the land, in broad stretches hundreds of metres across that run into one another. 0 %: one even rock everywhere. 100 %: with the dial above half way, from the dark rock to the pale.', PCT],
 ];
 let sunFollows = Q.get('noon') !== '1';
 builders.clock = (body) => {
   const sp = group('Speed', true, 'How fast the run\'s clock goes against the wall clock. Every value is the same at any speed: a run at 600× is the same run as at 1×, only sooner.');
   sp.append(row(...speedChips())); syncClock();
   const dials = [], now = el('div', 'cw-sum'), sunB = chip('', '', () => { sunFollows = !sunFollows; sync(); });
-  const light = group('The light', true, 'The sun and the sky.'); light.append(row(sunB), ...AIR_DIALS.map((d) => { const [r, s] = control(d, { get: (k) => (k === 'haze' ? HAZE.amount : SHADE.depth), set: (k, v) => { if (k === 'haze') HAZE.amount = v; else SHADE.depth = v; }, changed: () => {} }); dials.push(s); return r; }));
+  const light = group('The light', true, 'The sun and the sky.'); light.append(row(sunB), ...AIR_DIALS.map((d) => { const [r, s] = control(d, { get: (k) => (k === 'haze' ? HAZE.amount : k === 'shade' ? SHADE.depth : land.rock[k]), set: (k, v) => { if (k === 'haze') HAZE.amount = v; else if (k === 'shade') SHADE.depth = v; else land.setRock(k, v); }, changed: () => {} }); dials.push(s); return r; }));
   body.append(sp, now, light);
   const sync = () => { sunB.textContent = sunFollows ? 'The sun follows the run\'s day' : 'Always mid-morning'; sunB.classList.toggle('on', sunFollows); sunB.title = 'On: the sun rises, crosses the sky and sets with the run\'s own day (30 minutes), and nights are dark blue. Off: always mid-morning light, whatever the run\'s hour.'; };
   refreshers.clock = () => { sync(); dials.forEach((s) => s()); const t = simNow(), y = Math.floor(t / TPY) + 1, d = Math.floor(t / TPD) % DPY + 1, h = (6 + timeOfDay(t) * 24) % 24; now.textContent = 'Year ' + y + ', day ' + d + ' of ' + DPY + ', ' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') + (st.paused ? ' (paused)' : st.speed ? ' at ' + st.speed + '×' : ' as fast as it will go') + '. A day lasts ' + Math.round(TPD * TICK / 60) + ' minutes at 1×; a year is ' + DPY + ' days.'; };
@@ -546,7 +549,9 @@ function frame(now = performance.now(), fixedDt = null) {
   const tiers = pickTiers(list, { fovY: camera.fov * Math.PI / 180, h: renderer.domElement.height, budget: BUDGET[tier], prev: prev.some((p) => p !== undefined) ? prev.map((p) => (p === undefined ? DOT : p)) : null });
   // (the driver: every animal, in view or not, so its clip keeps its own time and comes back in its own place)
   const simDt = filmT != null ? dt : st.paused ? 0 : dt * Math.min(4, Math.max(1, st.speed || 4));
-  const pose = crowd.step(simDt, items.filter((a) => a.model).map((a) => (a.shore ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, shore: a.shore } : a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
+  // (DINO VIEW 4: none till the clips' list is in: an animal first met before it kept a made-up one, Idle alone, for good, and a sea
+  // animal so met never played Surface: it came up for air with no breath heard and no ring)
+  const pose = crowd.step(simDt, !clipInfo ? [] : items.filter((a) => a.model).map((a) => (a.shore ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, shore: a.shore } : a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
     : { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
   // (a flyer's height in the air from the driver, and the circle it skims as it fishes)
   items.forEach((a, j) => { if (!a.fly) return; const p = pose.get(a.id); if (!p) return; if (p.ox || p.oz) { a.x += p.ox; a.z += p.oz; drawn[j].x = a.x; drawn[j].z = a.z; a.y = ground(a.x, a.z); } if (p.hd != null) a.h = p.hd; if (p.alt) a.y += p.alt; drawn[j].y = a.y; });
@@ -554,7 +559,19 @@ function frame(now = performance.now(), fixedDt = null) {
   // (DINO SOUND 4: a breath on the frame a breathing swimmer's drawn body goes from under the water to above it, each time it
   // does; heard from where it breaks the surface, at 1x and 10x only, as the other moments)
   let br = null;
-  for (const a of items) { if (!a.swim || !BREATHERS.has(a.sp.id)) continue; if (breaches.step(a.id, topNow(surfTops[a.model], pose.get(a.id), a.y, a.scale, L.sea))) (br || (br = [])).push(a.x + L.world / 2, a.z + L.world / 2, a.k, a.kg, a.id); }
+  // (DINO VIEW 4: and on that same frame, from that same moment, the water is stirred where the body breaks it: rings, white water round
+  // a big one (stir.js); a faint ring now and then while it stays up. Not at the fast speeds, nor over a jump, as the sounds)
+  const calm = runDt > 4 || (filmT == null && st.speed > 10);
+  for (const a of items) {
+    if (!a.swim || !BREATHERS.has(a.sp.id)) continue;
+    const curve = surfTops[a.model], p = pose.get(a.id), top = topNow(curve, p, a.y, a.scale, L.sea), up = breaches.step(a.id, top);
+    if (up) (br || (br = [])).push(a.x + L.world / 2, a.z + L.world / 2, a.k, a.kg, a.id);
+    if (calm || top === null || top <= 0) continue;
+    const [x, z] = topPlace(curve, p, a.x, a.z, a.swim.yaw, a.scale), far = Math.hypot(eye.x - x, eye.y - L.sea, eye.z - z);
+    if (up) land.water.stirUp(a.id, x, z, a.len, far); else land.water.stirs.at(a.id, x, z, a.len, far);
+  }
+  if (calm) { land.water.stirs.clear(); land.water.spray.clear(); }
+  land.water.stirStep(simDt);
   if (br) sound.moments(Float32Array.from(br), 'breath', { speed: filmT != null ? 1 : st.paused ? 0 : st.speed, jumped: runDt === Infinity ? 1e9 : runDt, now: soundNow(), place: seaSpotOf });
   if (sound.filming) sound.filmFrame(soundNow());
   // highlight sets
@@ -606,7 +623,7 @@ function frame(now = performance.now(), fixedDt = null) {
     if (alive.has(id)) continue;
     if (rec.body && rec.body.o.visible && rec.swim && st.seaDead) { const p = rec.body.o.position; let near = -1; for (let c = 0; c < st.seaDead.length; c += 7) if (Math.hypot(st.seaDead[c] - L.world / 2 - p.x, st.seaDead[c + 1] - L.world / 2 - p.z) < 10) near = c; if (near >= 0) { corpses.push({ rec, from: t, at: [p.x, p.z], sea: true, y0: p.y, floor: seabed(p.x, p.z) + (rec.sink || 0) }); bodies.delete(id); swimmers.delete(id); continue; } }
     if (rec.body && rec.body.o.visible && st.dead) { let near = false; const p = rec.body.o.position; for (let c = 0; c < st.dead.length; c += 4) if (Math.hypot(st.dead[c] - L.world / 2 - p.x, st.dead[c + 1] - L.world / 2 - p.z) < 6) near = true; if (near) { corpses.push({ rec, from: t, at: [p.x, p.z] }); bodies.delete(id); continue; } }
-    if (rec.body) { scene.remove(rec.body.o); rec.body.dispose(); } bodies.delete(id); swimmers.delete(id); breaches.forget(id);
+    if (rec.body) { scene.remove(rec.body.o); rec.body.dispose(); } bodies.delete(id); swimmers.delete(id); breaches.forget(id); land.water.stirs.forget(id);
   }
   for (const [id, rec] of bodies) if (rec.body && !rec.body.o.visible && now - (rec.used || 0) > 8000) { scene.remove(rec.body.o); rec.body.dispose(); rec.body = null; }
   for (let i = corpses.length - 1; i >= 0; i--) {

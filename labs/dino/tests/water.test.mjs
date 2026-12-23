@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { throughWater, depthMap, depthOf, topMap, freshAttributes, shoreGround, joinStreams, sinkBanks, rockiness, rippleTile, SEA_WATER, FRESH_WATER, BED, SHORE, SLOPE, SLOPE2 } from '../waterland.js';
-import { looks, forestCount, groundMaps, chunkArrays, waterArrays, CHUNK } from '../land.js?v=5';
+import { looks, forestCount, groundMaps, chunkArrays, waterArrays, CHUNK } from '../land.js?v=6';
 import { loadLand } from '../../ecosystem-rt/island.js';
 const lands = fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url));
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
@@ -85,7 +85,7 @@ test('the surface itself stays flat: the ripples only tilt the light, so a breat
   const s = read('../water.js'), v = s.slice(s.indexOf('const VERT'), s.indexOf('const FRAG'));
   assert.ok(v.includes('vec4(position, 1.0)') && !/wTime|wRip/.test(v), 'nothing moves the sheet\'s corners');
   assert.ok(/sp\[v \* 3 \+ 1\] = L\.sea;/.test(read('../terrain.js')), 'the sheet lies at the sea\'s level');
-  assert.ok(read('../main.js').includes("topNow(surfTops[a.model], pose.get(a.id), a.y, a.scale, L.sea)"), 'and the breath is measured against that same level');
+  assert.ok(read('../main.js').includes("top = topNow(curve, p, a.y, a.scale, L.sea)"), 'and the breath is measured against that same level');
 });
 
 test('no module loads twice: each of the lab\'s files is asked for by one tag only', () => {

@@ -16,7 +16,7 @@
 // `?ground=0` in the address leaves the ground plain (terrain.js does not dress it), to compare.
 import * as THREE from 'three';
 import { ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, RATIO } from './groundPaint.js?v=1';
-import { looks } from './land.js?v=5';
+import { looks } from './land.js?v=6';
 
 // each tile's size on the ground in metres (the two copies are read at this and at 0.87 of it, turned)
 export const TILE = { meadow: 2.6, dirt: 3.3, litter: 2.9, stone: 5.0, sand: 2.3, strataW: 11, strataH: 7, noise: 211, mid: 37, fine: 0.7, pebble: 1.3 };
@@ -50,6 +50,9 @@ const VERT_BODY = `vGMix = groundMix; vGW = (modelMatrix * vec4(transformed, 1.0
 const FRAG_HEAD = `
 varying vec4 vGMix; varying vec3 vGW; varying vec3 vGN;
 uniform sampler2D tMeadow, tDirt, tLitter, tStone, tSand, tStrata, tNoise, tPack;
+#ifndef ROCK_TONE
+  #define ROCK_TONE 1.0   // (how much darker than the pale the rock is here: terrain.js)
+#endif
 uniform vec3 uSandCol, uDirtCol, uMudCol, uLitterCol, uStoneCol; uniform float uSeaY;
 float gRelief = 0.0;
 vec2 gRot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
@@ -127,11 +130,11 @@ const FRAG_COLOUR = `
   vec3 cS = mix(gBase * mix(vec3(1.0), gR(tA), exp(-max(0.0, -gAbove) / 6.0)), uSandCol * mix(gR(tA), vec3(1.0), 0.85 * damp) * mix(vec3(1.0), vec3(0.5, 0.52, 0.58), damp), above);   // (wet sand: smooth, dark, a little of the sky in it)
   // (stones are rock-grey even on green ground, the earth between them the ground's own colour)
   float stoneTop = smoothstep(0.3, 0.5, tS.a);
-  vec3 cR = mix(gBase * gR(tD) * 0.8, mix(gBase, uStoneCol, 0.6 * gFar) * gR(tS), stoneTop);
+  vec3 cR = mix(gBase * gR(tD) * 0.8, mix(gBase, uStoneCol * ROCK_TONE, 0.6 * gFar) * gR(tS), stoneTop);
   // (wet mud, dark and smooth, with pebbles standing out of it in drifts)
   vec4 tP = texture2D(tStone, gRot(gp, 0.9) / ${TILE.pebble.toFixed(2)});
   float peb = smoothstep(0.58, 0.72, tP.a * (0.55 + 0.6 * gM.g));
-  vec3 cW = mix(mix(gBase, uMudCol, 0.85 * gFar) * mix(vec3(1.0), gR(tD), 0.6) * 0.8, mix(gBase, uStoneCol, 0.85 * gFar) * gR(tP), peb);
+  vec3 cW = mix(mix(gBase, uMudCol, 0.85 * gFar) * mix(vec3(1.0), gR(tD), 0.6) * 0.8, mix(gBase, uStoneCol * ROCK_TONE, 0.85 * gFar) * gR(tP), peb);
   // (broad light and dark through the grass and the wood's floor, from the noise over the land: never a repeat)
   float gBroad = 0.86 + 0.28 * gM.r;
   vec3 gCol = (sG * gBroad * gBase * gRc(tG, ${CONTRAST.meadow.toFixed(2)}) + sD * uDirtCol * gRc(tD, ${CONTRAST.dirt.toFixed(2)}) + sF * gBroad * mix(gBase, uLitterCol, 0.85 * gFar) * gRc(tL, ${CONTRAST.litter.toFixed(2)}) + sR * cR + sC * gBase * mix(vec3(1.0), gR(tC) * cBroad, exp(min(0.0, gAbove) / 2.5)) + sS * cS + sW * cW) / sSum;

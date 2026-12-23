@@ -7,12 +7,12 @@
 // The camera (orbit.js): orbit by default (drag turns round a point, wheel or pinch zooms, right-drag or two fingers
 // slide, double-click a spot to orbit it), or fly (WASD, Space up, C down, Shift faster, drag to look).
 import { makeGPU } from './gpu.js';
-import { makePipeline, STAGES } from './pipeline.js?v=21';
-import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=64';
+import { makePipeline, STAGES } from './pipeline.js?v=22';
+import { makeView, VIEWS, perspective, lookDir, mul, invert } from './view.js?v=65';
 import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=2';
 import { loadRatings, saveRatings, rate, starsOf, sorted, ratingsText, learned, pickLiked, vary, keepFresh, HANDFUL } from './ratings.js?v=1';
-import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=26';
+import { DEFAULTS, PRESETS, settingsFor, merge, asSaved, FLORA_HEIGHT } from './presets.js?v=27';
 import { bakeLand } from './bake.js?v=2';
 import { packLand } from './landfile.js?v=2';
 
@@ -100,6 +100,8 @@ const WIN = {
     ['rock.joints', 'Cracks', 0, 1, 0.01, 2, 'Upright cracks that split the rock into columns; the water and the crumbling open them.', pct],
     ['rock.jointSize', 'Crack spacing', 8, 200, 1, 2, 'How far apart the cracks are.', m],
     ['rock.trueBands', 'True band colours', 'toggle', null, null, 8, 'On: every soft band is a colour between "Soft bands" and "Stripes", and every hard band between "Hard bands" and "Stripes". Off, as the first starts were made: red, green and blue are mixed separately, so some bands come out a hue that was not picked (olive, lilac).'],
+    ['rock.tone', 'Rock tone', 0, 1, 0.01, 8, 'How pale the rock is: 100%, the colours below as they are; 0%, dark rock, under half as light. The Dino Lab has the same dial (its Clock window) and shows the same island in the same rock.', pct],
+    ['rock.vary', 'Rock variance', 0, 1, 0.01, 8, 'How much the rock changes from pale to dark over the land, in broad stretches hundreds of metres across that run into one another. 0%: one even tone everywhere. 100%: with the rock tone at 50%, all the way from the dark rock to the pale. The same stretches as in the Dino Lab for the same seed.', pct],
     ['rock.hardColour', 'Hard bands', 'colour', null, null, 8, 'The colour of the hard bands.'],
     ['rock.softColour', 'Soft bands', 'colour', null, null, 8, 'The colour of the soft bands.'],
     ['rock.stripeColour', 'Stripes', 'colour', null, null, 8, 'Mixed into the soft bands, more in some than others.'],
@@ -428,7 +430,7 @@ function randomFill() {
 // of its range and new seeds. The other half is a fresh random land as before, but one that comes out nearer to a
 // land rated one or two stars than to any rated four or five is thrown away and drawn again (six tries at most).
 const CRACKS_MOST = 60, SLOTS_ALL_MOST = 35;
-const COLOUR_KEYS = ['view.sky', 'view.skyCloud', 'view.skyCloudSize', 'view.skyHaze', 'view.farHaze', 'view.horizon', 'view.sunShadow', 'view.deepShade', 'view.bounce', 'view.plantReach', 'colour.scrub', 'view.grass', 'view.grassColour', 'colour.floraPatch'];
+const COLOUR_KEYS = ['rock.tone', 'rock.vary', 'view.sky', 'view.skyCloud', 'view.skyCloudSize', 'view.skyHaze', 'view.farHaze', 'view.horizon', 'view.sunShadow', 'view.deepShade', 'view.bounce', 'view.plantReach', 'colour.scrub', 'view.grass', 'view.grassColour', 'colour.floraPatch'];
 function randomAll() {
   const L = learnOn() ? learned(ratings) : null;
   lastRandom = 'fresh';
@@ -675,7 +677,7 @@ function draw() {
     invRot: invert(mul(perspective(50 * Math.PI / 180, aspect, 1, 10), lookDir([0, 0, 0], cam.yaw, cam.pitch))) } : null;
   const az = S.view.sunAz * Math.PI / 180, elv = S.view.sunEl * Math.PI / 180;
   VW.render({ out, cam: { vp: mul(proj, view), eye: cam.pos }, mode, exag: S.view.exag, L, sun: [Math.cos(elv) * Math.cos(az), Math.sin(elv), Math.cos(elv) * Math.sin(az)],
-    lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, blocky: !!S.crumble.blocky, hard: S.view.hardEdges || 0, rough: S.view.rough || 0, roughFine: S.view.roughFine || 'normal', wetFoot: isl ? S.view.wetFoot || 0 : 0, sea: isl ? (S.lakes.on ? S.lakes.sea : 0) : null, streaks: S.view.streaks || 0, contrast: S.view.contrast || 0, screeRough: S.view.screeRough || 0, moss: S.colour.on ? S.colour.mossUnder || 0 : 0, floraDeep: S.colour.floraDeep || 0, floraSit: !!S.colour.clingers, floraArm: S.view.floraClose === 'normal', slopeBeds: S.view.slopeBeds || 0, bedUneven: S.view.bedUneven || 0, flora: !!S.colour.flora, floraKinds: String(S.colour.floraKinds || '').split(',').filter(Boolean).slice(0, 16), floraReach: S.view.floraReach || 'normal', floraTint: [1 - 0.45 * (S.colour.floraDark || 0), 1 - 0.25 * (S.colour.floraDark || 0), 1 - 0.5 * (S.colour.floraDark || 0)],
+    varyK: PL.K.varyK, lutC: PL.K.lutC, lutH: PL.K.lutH, lutZ: PL.K.lutZ, rockf: PL.K.rockf, faces: S.rock.on && S.colour.on, joints: S.view.cracks === false ? 0 : S.rock.joints, jointSize: S.rock.jointSize, rockSeed: S.rock.seed ?? S.shapes.seed, faceBands: S.colour.faceBands, showBoulders: S.crumble.on && S.crumble.boulders, showTrees: S.colour.on && S.colour.trees, blocks: S.view.cracks === false ? 0 : S.colour.blocks, blocky: !!S.crumble.blocky, hard: S.view.hardEdges || 0, rough: S.view.rough || 0, roughFine: S.view.roughFine || 'normal', wetFoot: isl ? S.view.wetFoot || 0 : 0, sea: isl ? (S.lakes.on ? S.lakes.sea : 0) : null, streaks: S.view.streaks || 0, contrast: S.view.contrast || 0, screeRough: S.view.screeRough || 0, moss: S.colour.on ? S.colour.mossUnder || 0 : 0, floraDeep: S.colour.floraDeep || 0, floraSit: !!S.colour.clingers, floraArm: S.view.floraClose === 'normal', slopeBeds: S.view.slopeBeds || 0, bedUneven: S.view.bedUneven || 0, flora: !!S.colour.flora, floraKinds: String(S.colour.floraKinds || '').split(',').filter(Boolean).slice(0, 16), floraReach: S.view.floraReach || 'normal', floraTint: [1 - 0.45 * (S.colour.floraDark || 0), 1 - 0.25 * (S.colour.floraDark || 0), 1 - 0.5 * (S.colour.floraDark || 0)],
     plants: S.colour.on ? S.colour.rockPlants || 0 : 0, green: [1, 3, 5].map((i) => parseInt(S.colour.grass.slice(i, i + 2), 16) / 255), bed: S.view.bedSteps || 0, snap: (S.crumble.joints || 0) > 0 && S.crumble.on && S.rock.on && S.rock.capOn !== false ? 1 : 0, bedBlock: (S.crumble.joints || 0) > 0 && S.crumble.on ? Math.max(S.rock.jointSize, 12) : (S.shapes.formBlock || 0) > 0 ? S.shapes.formBlock : S.rock.jointSize, exposure: S.view.exposure,
     // (a warm sun low down, whiter high up; lavender-blue haze; mist in the low ground; the cap's base for its shaded band)
     // (round 1's light where the warm light is off: a whiter sun, bluer-grey haze further out)

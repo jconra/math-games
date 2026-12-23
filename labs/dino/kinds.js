@@ -15,7 +15,7 @@ import { Flora } from '../flora/lib/flora.js?v=55';
 import { RECIPE } from '../flora/lib/recipes.js?v=49';          // (the same tag flora.js imports it by: one copy)
 import { woodOf } from '../flora/lib/grow.js?v=50';
 import { treeSupport } from '../flora/lib/support.js?v=46';
-import { morphBand } from './land.js?v=5';
+import { morphBand } from './land.js?v=6';
 import * as THREE from 'three';
 
 // (a palm's dead fronds a dull dark brown: the library's are a bright orange-brown, and there are thousands here)

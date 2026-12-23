@@ -25,6 +25,7 @@
 
 export const WALK = 42;            // (degrees: the steepest a small animal walks, labs/ecosystem-rt/world.js canWalk)
 export const TREE_FROM = 47, TREE_TO = 54;         // (degrees: trees thin out from the first and none stands on ground steeper than the second; the land file calls 50 a cliff)
+export const DROWNED = 0.35;       // (metres: a plant whose foot is deeper than this under fresh water is not drawn)
 export const LOW = 1.1;            // (metres: the tallest thing added in the open)
 export const KINDS = ['fig', 'crown', 'tall', 'tallDark', 'tallIvy', 'palm', 'palmTall', 'treeFern', 'banana', 'bamboo', 'figBush', 'cycad', 'horsetail', 'groundFern', 'elephantEar', 'longGrass'];
 export const TREES = ['fig', 'crown', 'tall', 'tallDark', 'tallIvy', 'palm', 'palmTall', 'treeFern', 'banana', 'bamboo', 'horsetail'];          // (those with a trunk or stems an animal walks round)
@@ -93,8 +94,8 @@ export const ledge = (x, y, z, slope, gully = 0) => { const on = ease(50, 62, sl
 export function plantJungle(L, { step = 1, more = 1 } = {}) {
   const T = L.trees || [], names = L.header.treeKinds, at = placeOf(L, step), out = {}, half = L.world / 2, n = L.n;
   for (const k of KINDS) out[k] = [];
-  const stats = { land: T.length / 6, trunks: 0, trunksKept: 0, steepTrees: 0, steepShrubs: 0, bareSteep: 0, under: 0, open: 0 };
-  const put = (kind, x, z, h, p) => { const s = Math.min(FOOT[kind] * h * Math.tan(Math.min(70, p.slope) * Math.PI / 180), (kind === 'figBush' ? (p.slope > WALK ? 0.28 : 0.12) : 0.16) * h); out[kind].push(x, p.y - s, z, h); };
+  const stats = { land: T.length / 6, trunks: 0, trunksKept: 0, steepTrees: 0, steepShrubs: 0, bareSteep: 0, drowned: 0, under: 0, open: 0 };
+  const put = (kind, x, z, h, p) => { if (L.kind[p.k] === 6 && L.water[p.k] - p.y > DROWNED) return; const s = Math.min(FOOT[kind] * h * Math.tan(Math.min(70, p.slope) * Math.PI / 180), (kind === 'figBush' ? (p.slope > WALK ? 0.28 : 0.12) : 0.16) * h); out[kind].push(x, p.y - s, z, h); };
   // (the wood round a cell, by the land's own trees over 2.5 m, for what grows between them; and each trunk by its cell)
   const near = new Uint8Array(n * n);
   // (and where the animals' land has wood to hide in: the ecosystem counts the trees with a trunk of 8 cm or more in each square
@@ -112,6 +113,9 @@ export function plantJungle(L, { step = 1, more = 1 } = {}) {
     const x = T[t], z = T[t + 1], h = T[t + 3], was = names[T[t + 5]], p = at(x, z); if (p.k < 0) continue;
     const r1 = rnd(x, z, 1), r2 = rnd(x, z, 2), r3 = rnd(x, z, 4), size = 0.8 + 0.4 * r3, grove = vnoise(x / 55, z / 55), grove2 = vnoise(x / 38 + 90, z / 38), trunk = T[t + 4] >= 0.02, walk = p.slope <= WALK && L.slope[p.k] <= WALK;
     if (h > 2.5 && trunk) { const i = p.k % n, j = (p.k / n) | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < n && v < n) near[v * n + u] = Math.min(255, near[v * n + u] + (a || b ? 1 : 3)); } }
+    // (DINO VIEW 4: the land file was planted before its lakes were filled, and trees stood out of the middle of them. One whose foot is
+    // under a lake's water, where no animal walks, is not drawn, nor a shrub under a river's; a trunk in a river, which animals wade, stays)
+    const water = L.kind[p.k] === 6 || (L.kind[p.k] === 5 && !trunk) ? L.water[p.k] : NaN; if (water - p.y > DROWNED) { stats.drowned++; continue; }
     if (trunk && walk) stats.trunks++;
     const tree = was === 'oak' || was === 'beech', stay = walk ? 1 : treeGround(p);
     // THE STEEP: no tree. One or two small plants in place of a big one, where they find a hold

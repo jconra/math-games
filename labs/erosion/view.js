@@ -4,8 +4,8 @@
 // gathers), Light (the baked sun and sky alone). While a run is going the land is drawn "live" from whatever the
 // current stage holds (its own quick colour and light), then with the baked colour and light when it is done.
 import { HEADER } from './gpu.js';
-import { NOISE } from './shaders.js?v=12';
-import { makeRiverWater } from './water.js?v=3';
+import { NOISE, ROCK_TONE } from './shaders.js?v=13';
+import { makeRiverWater } from './water.js?v=4';
 import { GRASS_PATCH, GRASS_HUE, GRASS_MIX, grassRings, grassReach, GRASS_TINT_GOLD, GRASS_TINT_GREEN, GRASS_GROUND_GOLD, GRASS_GROUND_GREEN } from './grass.js?v=2';
 
 export const VIEWS = ['Shaded', 'Albedo', 'Height', 'Slope', 'Rivers', 'Light'];
@@ -43,6 +43,7 @@ uniform int uMode, uBaked, uFaces, uContactOn; uniform float uL, uExag, uHmin, u
 uniform sampler2D uSand, uRiv; uniform float uSandOn, uSandSea, uRiverOn, uRivOn;
 in vec2 vUv; in float vH; in float vWater; in vec3 vPos;
 out vec4 o;
+` + ROCK_TONE + `
 // (green that lies over the rock, laid on after the faces have taken their bands' colour: how much, and what colour)
 float gMoss = 0.0; vec3 gMossC = vec3(0.0);
 // (a pattern laid on from the three sides, blended by which way the surface faces: w the three weights, summing to 1)
@@ -105,7 +106,7 @@ ${albedo}
       if (uSideTex > 0.5) { float dt = fwidth(t); for (int k = -2; k <= 2; k++) band += texture(uLutC, vec2(clamp(t + float(k) * 0.25 * dt, 0.0, 1.0), 0.5)).rgb / 5.0; }
       else band = texture(uLutC, vec2(clamp(t, 0.0, 1.0), 0.5)).rgb;
       for (int k = -3; k <= 3; k++) even += texture(uLutC, vec2(clamp(t + float(k) * 4.0 * m1, 0.0, 1.0), 0.5)).rgb / 7.0;
-      vec3 faceC = mix(even, band, uFaceBands);
+      vec3 faceC = mix(even, band, uFaceBands) * rockTone(texture(uLgt, vUv).b);
       // grain and fluting: fine streaks down the face (vertical grooves), finer speckle; from the side, each faded out
       // where a pixel is too big to show it
       float flute, speck;
@@ -757,6 +758,7 @@ layout(location = 1) in vec4 iA;     // x m, z m, size m, the height it broke of
 layout(location = 2) in float iB;    // its random number
 layout(location = 3) in vec3 aNrm;
 uniform sampler2D uLand, uRockf, uLutC, uLgt; uniform vec2 uLutZ; uniform float uL, uExag, uBlocky; uniform mat4 uVP;
+` + ROCK_TONE + `
 out vec3 vW; out vec3 vCol; out vec2 vSky; out vec3 vN; out float vUp;
 void main() {
   float sd = iB, size = iA.z;
@@ -778,7 +780,7 @@ void main() {
   float off = texelFetch(uRockf, clamp(b, ivec2(0), hi), 0).r;
   // (tinted on its own: lighter or darker, a little warmer or cooler)
   vec3 tint = vec3(1.0 + 0.05 * (fract(sd * 3.7) - 0.5), 1.0, 1.0 - 0.06 * (fract(sd * 3.7) - 0.5)) * (0.82 + 0.2 * fract(sd * 1.93));
-  vCol = texture(uLutC, vec2(clamp((iA.w + off - uLutZ.x) * uLutZ.y, 0.0, 1.0), 0.5)).rgb * tint;
+  vCol = texture(uLutC, vec2(clamp((iA.w + off - uLutZ.x) * uLutZ.y, 0.0, 1.0), 0.5)).rgb * tint * rockTone(texture(uLgt, uv).b);
   vSky = texture(uLgt, uv).rg;
   vW = vec3(iA.x + p.x, h * uExag + p.y - size * (0.3 - 0.12 * uBlocky), iA.y + p.z);   // (a third of it buried)
   gl_Position = uVP * vec4(vW, 1.0);
@@ -988,6 +990,7 @@ export function makeView(G) {
       else if (d.type === gl.UNSIGNED_INT) gl.uniform1ui(d.loc, v >>> 0);
       else if (d.type === gl.FLOAT_VEC2) gl.uniform2fv(d.loc, v);
       else if (d.type === gl.FLOAT_VEC3) gl.uniform3fv(d.loc, v);
+      else if (d.type === gl.FLOAT_VEC4) gl.uniform4fv(d.loc, v);
       else if (d.type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(d.loc, false, v);
     }
   }
@@ -1059,7 +1062,7 @@ export function makeView(G) {
     gl.useProgram(land.p);
     const baked = d.baked ? 1 : 0, dummy = d.land;
     const roughOn = !!(d.baked && d.hgt && (o.rough || 0) > 0 && (o.hard || 0) > 0);
-    const landU = { uWallLight: o.snap || 0, uMoss: d.cover ? o.moss || 0 : 0, uCover: d.cover || dummy, uSlopeBeds: o.slopeBeds || 0, uBedUneven: o.bedUneven || 0, uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uContrast: o.contrast || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
+    const landU = { uVaryK: o.varyK, uWallLight: o.snap || 0, uMoss: d.cover ? o.moss || 0 : 0, uCover: d.cover || dummy, uSlopeBeds: o.slopeBeds || 0, uBedUneven: o.bedUneven || 0, uHard: o.hard || 0, uBed: o.bed || 0, uBedBlock: o.bedBlock || 16, uRoughOn: roughOn ? 1 : 0, uWetFoot: o.wetFoot || 0, uSea: o.sea ?? -1e6, uStreaks: o.streaks || 0, uContrast: o.contrast || 0, uScree: o.screeRough || 0, uPlants: o.plants || 0, uGreen: o.green || [0.25, 0.4, 0.18], uLand: d.land, uLake: d.lake || dummy, uAlb: d.alb || dummy, uNrm: d.nrm || dummy, uLgt: d.lgt || dummy, uArea: d.area || dummy, uWet: d.wet || dummy, uLutC: o.lutC,
       uLutH: o.lutH, uRockf: o.rockf || dummy, uFaces: o.faces && o.rockf ? 1 : 0, uJoints: o.joints, uJointSize: o.jointSize, uRockSeed: o.rockSeed >>> 0, uFaceBands: o.faceBands ?? 1,
       uBlocks: o.blocks || 0, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSoftLines: o.softLines === false ? 0 : 1, uSideTex: o.sideTex === false ? 0 : 1, uHaze: o.haze || [0.68, 0.70, 0.86], uSunCol: o.sunCol || [1, 0.93, 0.84], uCapZ: o.capZ || 0, uMist: o.mist || 0, uMistTop: o.mistTop || 0, uContact: d.contact || dummy, uContactOn: d.contact && o.showBoulders ? 1 : 0, uSat: o.sat ?? 1, uSand: d.sand || dummy, uSandOn: d.sand && d.baked && d.sandOn ? 1 : 0, uRiverOn: d.sand && d.baked && d.riverOn ? 1 : 0, uRiv: d.river || dummy, uRivOn: d.river && d.baked ? 1 : 0, uSandSea: o.sea ?? 0,
       uLutZ: o.lutZ, uSnap: o.snap || 0, uM: m, uL: o.L, uExag: o.exag, uHmin: o.hmin, uHmax: o.hmax, uVP: o.cam.vp, uMode: o.mode, uBaked: baked, uLakes: d.lake && d.baked ? 1 : 0,
@@ -1134,7 +1137,7 @@ export function makeView(G) {
     boulders(d.baked && d.boulders && o.showBoulders ? d.boulders : null, !!o.blocky);
     if (rockCount && (o.mode === 0 || o.mode === 1)) {
       gl.useProgram(rock.p);
-      setU(rock, { uLand: d.land, uRockf: o.rockf || d.land, uLutC: o.lutC, uLgt: d.lgt, uLutZ: o.lutZ, uL: o.L, uExag: o.exag, uBlocky: o.blocky ? 1 : 0, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1 });
+      setU(rock, { uVaryK: o.varyK, uLand: d.land, uRockf: o.rockf || d.land, uLutC: o.lutC, uLgt: d.lgt, uLutZ: o.lutZ, uL: o.L, uExag: o.exag, uBlocky: o.blocky ? 1 : 0, uVP: o.cam.vp, uSun: sun, uEye: o.cam.eye, uSky: skyC, uExposure: o.exposure ?? 1, uWarm: o.warm === false ? 0 : 1, uSat: o.mode === 0 ? o.sat ?? 1 : 1 });
       // (slabs shaded by their facets, lumps nearly smooth (round 2); or all smooth, as round 1)
       shapes.forEach((sh, k) => { if (!sh.count) return; gl.uniform1f(rock.u.uFacet.loc, o.facets === false ? 0 : o.blocky ? 1 : k % 2 === 0 ? 0.85 : 0.15); gl.bindVertexArray(sh.vao); gl.drawElementsInstanced(gl.TRIANGLES, sh.faces, gl.UNSIGNED_SHORT, 0, sh.count); });
       gl.bindVertexArray(null);

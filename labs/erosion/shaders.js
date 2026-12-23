@@ -5,6 +5,7 @@
 //          in a crack; colour noise)
 // Heights are metres, sideways distances cells (x the cell size uCell, in metres, where a slope is wanted).
 import { HEADER } from './gpu.js';
+import { SHADE_GLSL, HIGH } from './rocklook.js?v=1';
 
 // NOISE: plain functions (no uniforms), also used by the view for detail finer than a cell
 export const NOISE = `
@@ -730,11 +731,21 @@ void main() {
 // STAGE 8, COLOUR FROM THE LAND: the band table's colour for the rock showing (its height plus the wobble), on steep
 // ground; flat tops paler (the cap, weathered); scree where loose rock lies on a slope; where much water gathers on
 // flatter ground, green; lake beds darker. Off: one plain colour (so the Shaded view shows the land's shape alone).
+// (THE ROCK'S TONE, DINO VIEW 4: what the rock's colours are multiplied by where the broad noise is u, rocklook.js's sum. uVaryK:
+// the tone, the variance, 1 / the noise picture's width, and 1 when on. The noise's picture is read here and in the light's pass, which keeps it
+// in the baked light's third number, unused till then, for the land's and the boulders' own shaders (view.js: those have no
+// room for another picture). A start with an even tone of 1 is drawn exactly as before)
+export const ROCK_TONE = `uniform vec4 uVaryK;
+${SHADE_GLSL}vec3 rockTone(float u) { return uVaryK.w < 0.5 ? vec3(1.0) : rockShade(u, uVaryK.xy); }`;
+const ROCK_NOISE = ROCK_TONE + `
+uniform sampler2D uVary;
+float rockNoise(vec2 w, float h) { return uVaryK.w < 0.5 ? 0.0 : textureLod(uVary, (w + h * vec2(${HIGH.join(', ')})) * uVaryK.z + 0.5, 0.0).r; }`;
 export const COLOUR = COMMON + `
 uniform sampler2D uLand, uRock, uLutC, uArea, uWet, uLake;
 uniform float uOn, uGreen, uScreeAmt, uFlatPale, uNoise, uWetLo, uCellArea, uAreaOn, uDrops, uFloorDark, uSiltGreen, uClump, uTopGreen, uHlo, uHhi, uBench, uCapZ, uCapOnly;
 uniform vec3 cScree, cSoil, cGrass, cPlain, cCap;
 uniform uint uSeed;
+` + ROCK_NOISE + `
 out vec4 o;
 float hOf(ivec2 c) { vec4 l = at(uLand, c); return l.r + l.g; }
 vec3 srgb2lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -758,6 +769,8 @@ void main() {
   // (a little noise, finer than the bands, so a face isn't flat paint)
   float nz = fbm(w / 9.0, uSeed + 500u, 3, 0.55), big = fbm(w / 160.0, uSeed + 600u, 4, 0.5);
   rockC *= 1.0 + uNoise * (0.22 * nz + 0.12 * big);
+  // (pale and dark rock in broad stretches, rocklook.js: every colour that is rock; off, exactly 1)
+  vec3 toneK = rockTone(rockNoise(w, h)); rockC *= toneK;
   float steep = smoothstep(0.35, 0.9, slope);
   // flat ground: hard rock (the cap, a hard band) bare and weathered pale, with soft blotches; soft rock weathered
   // into soil
@@ -766,14 +779,14 @@ void main() {
   // (pale only on the cap rock itself (uCapOnly, round 2): other hard beds on the flat keep their own colour, so no
   // pale blotches all over; off, as round 1: every bare hard flat paled)
   float onCap = uCapZ > 0.0 ? smoothstep(uCapZ - 3.0, uCapZ + 1.0, l.r + rf.x) : 0.0;
-  vec3 bare = mix(rockC, cCap, uFlatPale * (uCapOnly > 0.5 ? onCap : 1.0)) * (1.0 + uNoise * (0.16 * blot + 0.1 * bumps));
+  vec3 bare = mix(rockC, cCap * toneK, uFlatPale * (uCapOnly > 0.5 ? onCap : 1.0)) * (1.0 + uNoise * (0.16 * blot + 0.1 * bumps));
   vec3 flatC = mix(cSoil * (1.0 + uNoise * 0.2 * nz), bare, uCapOnly > 0.5 ? max(hardness, onCap) : hardness);
   vec3 col = mix(flatC, rockC, steep);
   // loose ground: the fallen rock (talus) the colour of the band it broke off, mixed with the scree colour; the rest
   // (mud the water laid down) soil, darker and mottled on the floors
   float tal = clamp(l.b, 0.0, l.g), silt = max(0.0, l.g - tal);
   float loose = smoothstep(0.4, 3.0, l.g) * uScreeAmt;
-  vec3 fromC = texture(uLutC, vec2(clamp((l.a + rf.x - uLutZ.x) * uLutZ.y, 0.0, 1.0), 0.5)).rgb;
+  vec3 fromC = texture(uLutC, vec2(clamp((l.a + rf.x - uLutZ.x) * uLutZ.y, 0.0, 1.0), 0.5)).rgb * toneK;
   // (fallen rock on a gentle slope is the apron: the scree colour, a little of the band it fell from)
   vec3 screeC = mix(mix(cScree, rockC, 0.25), fromC, 0.35 * smoothstep(0.3, 2.0, tal)) * (1.0 + uNoise * 0.25 * nz);
   float mottle = smoothstep(-0.35, 0.35, fbm(w / 90.0, uSeed + 900u, 4, 0.55)) * 0.65 + smoothstep(-0.3, 0.3, fbm(w / 24.0, uSeed + 950u, 3, 0.55)) * 0.35;
@@ -827,6 +840,7 @@ export const COLOUR_SAND = COLOUR.replace(SAND_U, SAND_U + ' uniform sampler2D u
 // directions). Heights times the view's exaggeration, so the light matches what is drawn.
 export const LIGHT = COMMON + `
 uniform sampler2D uLand, uLake; uniform vec3 uSun; uniform float uExag, uAoRadius;
+` + ROCK_NOISE + `
 layout(location = 0) out vec4 oN; layout(location = 1) out vec4 oL;
 float sh(ivec2 c) { c = clampC(c); vec4 l = texelFetch(uLand, c, 0); return max(l.r + l.g, own(uLake, c).r) * uExag; }
 float shf(vec2 p) {
@@ -860,7 +874,7 @@ void main() {
   }
   sky /= 12.0;
   oN = vec4(nrm * 0.5 + 0.5, 1.0);
-  oL = vec4(lit, sky, 0.0, 1.0);
+  vec4 l = texelFetch(uLand, c, 0); oL = vec4(lit, sky, rockNoise(worldOf(p), l.r + l.g), 1.0);
 }`;
 
 // UNDERCUT (kept for the round-two passes: arches, caves, overhanging lips): for each cliff, how far its soft layer

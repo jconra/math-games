@@ -27,12 +27,15 @@
 //   W.seen(material, floor)                           a material that may lie under the sea: a swimmer, or (floor true) the ground, which
 //                                                     fades into the deep before the land file ends; a swimmer out there must not
 //   W.update({ renderer, dt, under, dir, sun, hemi }) each frame before the drawing
+//   W.stirUp(id, x, z, len, far), W.stirs.at(...), W.stirStep(dt)   where a sea animal comes up: stir.js, spray.js
 //   W.setTier(t)      Potato: two ripples, the sky, no hills; Normal: three, the hills; Gaming: five, the hills finer
 import * as THREE from 'three';
 import { SKY_GLSL } from './cloudSky.js?v=1';
-import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=1';
+import { makeStirs, MOST, STIR_GLSL } from './stir.js?v=1';
+import { makeSpray } from './spray.js?v=1';
+import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=2';
 
-const TIER_NO = { potato: 0, normal: 1, gaming: 2 }, MIRROR = [128, 256, 512];
+const TIER_NO = { potato: 0, normal: 1, gaming: 2 }, TIERS = ['potato', 'normal', 'gaming'], MIRROR = [128, 256, 512];
 const f = (v) => { const s = String(+(+v).toFixed(6)); return /[.e]/.test(s) ? s : s + '.0'; }, v3 = (a) => 'vec3(' + a.map(f).join(', ') + ')';
 
 // what lies under the sea, as it looks through the water over it (waterland.js throughWater; from under the surface the light
@@ -109,6 +112,9 @@ uniform sampler2D wSky, wTop; uniform vec3 wDir, wSun, wLand; uniform float wTop
 #include <fog_pars_fragment>
 ${THROUGH_GLSL}
 ${SHORE_GLSL}
+#ifndef FRESH
+${STIR_GLSL}
+#endif
 #if __VERSION__ >= 300
   #define AT_LOD(t, uv, l) textureLod(t, uv, l)
 #else
@@ -190,6 +196,7 @@ void main() {
   ripples(p, 1.9, 5.3, 0.9, 0.06 * k, px, g, var); ripples(p, 0.25, 173.0, 6.5, 0.022 * k * open, px, g, var);
   #endif
   p = still;
+  float splash = 0.0, crest = 0.0; stirred(p, px, g, splash, crest);
 #endif
   #ifdef FRESH
   float flat_ = 0.5 * k; var += 0.0004;
@@ -248,7 +255,8 @@ void main() {
     ds = mix(d, ds, min(1.0, cover * 1.5)); own = max(own, cover); }
   #endif
   vec3 body = throughWater(seaBed(p, rock, ds) * wLight, max(ds, 0.0), p);
-  float white = WATER_TIER > 0 && d < 1.6 ? shoreFoam(p, -d, rock, min(px * 0.12, 0.3)) : 0.0;
+  shine += vec3(0.03, 0.12, 0.13) * wLight * crest * (1.0 - F);
+  float white = WATER_TIER > 0 && d < 1.6 ? shoreFoam(p, -d, rock, min(px * 0.12, 0.3)) : 0.0; white = max(white, min(1.0, splash));
   float edge = smoothstep(-0.02, 0.06, d + white);
 #endif
   vec3 foam = vec3(0.78, 0.8, 0.8) * wLight * 0.9;
@@ -265,13 +273,17 @@ void main() {
 
 export function makeWater({ L, sky, forest, tier = 'normal' }) {
   let t = TIER_NO[tier] ?? 1, webgl2 = true; const mats = [];
+  const stirs = makeStirs(TIERS[t]), stirA = () => Array.from({ length: MOST[TIERS[t]] }, () => new THREE.Vector4()), spray = makeSpray(TIERS[t]);
+  const A = new Float32Array(MOST.gaming * 4), B = new Float32Array(MOST.gaming * 4);
   const tex = (data, n, wrap, aniso = 1) => { const x = new THREE.DataTexture(data, n, n, THREE.RGBAFormat, THREE.UnsignedByteType); x.wrapS = x.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.anisotropy = aniso; x.colorSpace = THREE.NoColorSpace; x.needsUpdate = true; return x; };
   const T = topMap(L, forest), bed = tex(depthMap(L), L.n, false); bed.minFilter = THREE.LinearFilter; bed.generateMipmaps = false;
   const U = {
     wLight: { value: new THREE.Color(1, 1, 1) }, wSeaY: { value: L.sea }, wUnder: { value: 0 }, wHalf: { value: L.world / 2 }, wTime: { value: 0 },
     wRip: { value: tex(rippleTile(256), 256, true, 8) }, wBed: { value: bed }, wTop: { value: tex(T.data, T.size, false) }, wTopMost: { value: T.most },
     wSky: { value: null }, wSkySize: { value: 256 }, wDir: { value: new THREE.Vector3(0, 1, 0) }, wSun: { value: new THREE.Color(1, 1, 1) }, wLand: { value: new THREE.Color(1, 1, 1) },
+    wStirs: { value: 0 }, wStirA: { value: stirA() }, wStirB: { value: stirA() },
   };
+  spray.light(U.wLight);
   // the sky, round: straight up in the middle, the horizon at the rim (cloudSky.js's own sum, with no sun's disc: the glint is that)
   const skyMat = new THREE.ShaderMaterial({ uniforms: { ...sky, wEye: { value: new THREE.Vector3() } }, depthTest: false, depthWrite: false, fog: false, toneMapped: false,
     vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -285,7 +297,7 @@ export function makeWater({ L, sky, forest, tier = 'normal' }) {
     skyMat.uniforms.wEye.value.copy(eye); const was = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(rt); renderer.render(skyScene, skyCam); renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = sh;
   }
-  const defines = () => ({ WATER_TIER: t, HILL_LOOKS: t > 1 ? 22 : 15, HILL_STEP: t > 1 ? '0.28' : '0.44' });
+  const defines = () => ({ WATER_TIER: t, WATER_STIRS: MOST[TIERS[t]], HILL_LOOKS: t > 1 ? 22 : 15, HILL_STEP: t > 1 ? '0.28' : '0.44' });
   function sheet(extra, more = {}) {
     const m = new THREE.ShaderMaterial({ uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...(THREE.UniformsLib.fog.airAll ? { airAll: THREE.UniformsLib.fog.airAll, airShade: THREE.UniformsLib.fog.airShade } : {}), ...U }, defines: { ...defines(), ...extra }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: true, ...more });
     mats.push(m); return m;
@@ -309,6 +321,10 @@ export function makeWater({ L, sky, forest, tier = 'normal' }) {
     sea: () => sheet({}, { side: THREE.DoubleSide }),
     fresh(geo) { const a = freshAttributes(L, geo.attributes.position.array); geo.setAttribute('wDepth', new THREE.BufferAttribute(a.depth, 1)); geo.setAttribute('wFlow', new THREE.BufferAttribute(a.flow, 3)); return sheet({ FRESH: '' }, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); },
     // each frame: dir the way to the sun, or by night the moon; sun and hemi the page's lights (their colour and strength)
+    // THE STIRRED WATER (stir.js): a swimmer comes up (the breath's own moment), is up, or a frame of the animals' clock has gone by
+    stirs, spray,
+    stirUp(id, x, z, len, far) { const k = stirs.up(id, x, z, len, far); if (k) spray.burst(x, L.sea, z, len, k); return k; },
+    stirStep(dt) { stirs.step(dt); const n = stirs.fill(A, B); U.wStirs.value = n; for (let i = 0; i < n; i++) { U.wStirA.value[i].fromArray(A, i * 4); U.wStirB.value[i].fromArray(B, i * 4); } spray.step(dt); },
     update({ renderer, dt, eye, under = false, dir, sun, hemi }) {
       U.wTime.value = (U.wTime.value + dt) % 36000; U.wUnder.value = under ? 1 : 0; U.wDir.value.copy(dir);
       const up = Math.max(0, dir.y); U.wSun.value.copy(sun.color).multiplyScalar(sun.intensity);
@@ -317,7 +333,9 @@ export function makeWater({ L, sky, forest, tier = 'normal' }) {
       U.wLand.value.copy(hemi.color).lerp(hemi.groundColor, 0.4).multiplyScalar(hemi.intensity / Math.PI);
       mirrorSky(renderer, eye);
     },
+    // (the rock's tone or variance changed: the hills' picture made again)
+    setRock(rock) { const m = topMap(L, forest, T.size, undefined, rock); U.wTop.value.image.data.set(m.data); U.wTop.value.needsUpdate = true; },
     deepColour: (out) => out.setRGB(...SEA_WATER.deep, THREE.LinearSRGBColorSpace).multiply(U.wLight.value),
-    setTier(q) { t = TIER_NO[q] ?? 1; for (const m of mats) { Object.assign(m.defines, defines()); m.needsUpdate = true; } },
+    setTier(q) { t = TIER_NO[q] ?? 1; stirs.setMost(TIERS[t]); spray.setTier(TIERS[t]); U.wStirA.value = stirA(); U.wStirB.value = stirA(); this.stirStep(0); for (const m of mats) { Object.assign(m.defines, defines()); m.needsUpdate = true; } },
   };
 }

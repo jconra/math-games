@@ -3,10 +3,11 @@
 // with the Erosion Lab's colours lit by the sun. The sea is one wide plane at the land file's sea level; rivers and
 // lakes one surface at their own water level.
 import * as THREE from 'three';
-import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, GROUND_STEPS } from './land.js?v=5';
-import { makeGroundLook } from './groundTex.js?v=6';
-import { makeWater } from './water.js?v=1';
-import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=1';
+import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, GROUND_STEPS } from './land.js?v=6';
+import { SHADE_GLSL, ROCK } from '../erosion/rocklook.js?v=1';
+import { makeGroundLook } from './groundTex.js?v=7';
+import { makeWater } from './water.js?v=2';
+import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=2';
 
 // (DINO SEA 1: the sea's floor and its swimmers take the water's colour by their own depth, in their own shaders (water.js), and the
 // surface is one sheet over them. Pieces of sea floor deeper than HIDE_UNDER are drawn only when the camera is under the water; from
@@ -17,15 +18,20 @@ const STEPS = GROUND_STEPS;
 // (DINO VIEW 1: a piece never changes in a block. Each piece made at a step carries the next coarser step's look at every
 // corner (land.js morphArrays), and the drawing slides each corner over to it by the corner's own distance from the eye,
 // in the band land.js morphBand gives, so by the time the piece changes step it already looks exactly like the coarser one)
-const MORPH_HEAD = `attribute vec4 gmA; attribute vec3 gmNor; attribute vec3 gmCol; attribute vec4 gmMix;
+const MORPH_HEAD = `attribute vec4 gmA; attribute vec3 gmNor; attribute vec3 gmCol; attribute vec4 gmMix; attribute vec4 gTone;
+uniform vec2 rockK; varying float vRockTone;
+// (DINO VIEW 4: the rock as pale or dark as the dials say, in broad stretches: labs/erosion/rocklook.js's sum, by corner. t: how
+// much of the corner's colour is rock, and the broad noise there; the vertex colour is the pale rock's)
+${SHADE_GLSL}vec3 rockAt(vec2 t) { return 1.0 - t.x * (1.0 - pow(rockShade(t.y, rockK), vec3(2.2))); }
 float groundMorph() { if (gmA.z <= 0.0) return 0.0; vec2 w = (modelMatrix * vec4(position, 1.0)).xz; return smoothstep(gmA.y, gmA.z, distance(w, cameraPosition.xz)); }
 `;
-function morphLook(m) {
+function morphLook(m, rockK) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
+    sh.uniforms.rockK = rockK; sh.fragmentShader = '#define ROCK_TONE vRockTone\nvarying float vRockTone;\n' + sh.fragmentShader;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + MORPH_HEAD)
-      .replace('#include <color_vertex>', '#include <color_vertex>\nfloat gMorph = groundMorph();\n#ifdef USE_COLOR\nvColor.rgb = mix(vColor.rgb, gmCol, gMorph);\n#endif')
+      .replace('#include <color_vertex>', '#include <color_vertex>\nfloat gMorph = groundMorph();\n#ifdef USE_COLOR\nvColor.rgb = mix(vColor.rgb * rockAt(gTone.xy), gmCol * rockAt(gTone.zw), gMorph);\n#endif\nvRockTone = rockAt(vec2(1.0, mix(gTone.y, gTone.w, gMorph))).g;')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(mix(objectNormal, gmNor, gMorph));')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y = mix(transformed.y, gmA.x, gMorph);')
       .replace('vGMix = groundMix;', 'vGMix = mix(groundMix, gmMix, gMorph);');
@@ -40,7 +46,9 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const water = makeWater({ L, sky, forest, tier }), look = renderer && textured ? makeGroundLook({ renderer, tier, sea: L.sea, water }) : null, maps = look ? groundMaps(L, forest) : undefined;
   if (look) look.dress(mat);
-  morphLook(mat); water.seen(mat, true);
+  // (the rock's tone and variance now: main.js's two dials, setRock below)
+  const rock = { ...ROCK }, rockK = { value: new THREE.Vector2(rock.tone, rock.vary) };
+  morphLook(mat, rockK); water.seen(mat, true);
   const group = new THREE.Group(); group.name = 'ground'; scene.add(group);
   for (let cj = 0; cj < per; cj++) for (let ci = 0; ci < per; ci++) {
     // (round twelve: every piece, the sea floor's too: the sea's animals swim over it, seen through the water and from under it)
@@ -57,6 +65,8 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer
       let mo = null;
       if (band) { const c = chunkArrays(L, p.ci, p.cj, steps[k + 1][1], C, forest, true, maps); shoreGround(L, c, C); sinkBanks(L, c, steps[k + 1][1]); mo = morphArrays(a, c); for (let v = 0; v < V; v++) { gmA[v * 4] = mo.y[v]; gmA[v * 4 + 1] = band[0]; gmA[v * 4 + 2] = band[1]; } }
       g.setAttribute('gmA', new THREE.BufferAttribute(gmA, 4)); g.setAttribute('gmNor', new THREE.BufferAttribute(mo ? mo.nor : new Float32Array(V * 3), 3)); g.setAttribute('gmCol', new THREE.BufferAttribute(mo ? mo.col : new Float32Array(V * 3), 3));
+      const tn = new Uint8Array(V * 4); for (let v = 0; v < V; v++) { tn[v * 4] = Math.round(255 * a.tone[v * 2]); tn[v * 4 + 1] = Math.round(255 * a.tone[v * 2 + 1]); if (mo) { tn[v * 4 + 2] = Math.round(255 * mo.tone[v * 2]); tn[v * 4 + 3] = Math.round(255 * mo.tone[v * 2 + 1]); } }
+      g.setAttribute('gTone', new THREE.BufferAttribute(tn, 4, true));
       if (a.mix) g.setAttribute('gmMix', new THREE.BufferAttribute(mo && mo.mix ? mo.mix : new Float32Array(V * 4), 4));
       g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(a.col, 3)); if (a.mix) g.setAttribute('groundMix', new THREE.BufferAttribute(a.mix, 4));
       g.setIndex(new THREE.BufferAttribute(a.index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...a.centre), a.radius);
@@ -90,7 +100,7 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer
   for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const v = b * N + a; sp[v * 3] = xs[a]; sp[v * 3 + 1] = L.sea; sp[v * 3 + 2] = xs[b]; }
   for (let b = 0; b < N - 1; b++) for (let a = 0; a < N - 1; a++) { const v = b * N + a; si.push(v, v + N, v + 1, v + 1, v + N, v + N + 1); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setIndex(si);
-  const sea = new THREE.Mesh(sg, water.sea()); sea.renderOrder = 1; sea.frustumCulled = false; scene.add(sea);
+  const sea = new THREE.Mesh(sg, water.sea()); sea.renderOrder = 1; sea.frustumCulled = false; scene.add(sea); scene.add(water.spray.points);
   const abyss = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x05202b }));
   abyss.position.y = L.sea - ABYSS; abyss.frustumCulled = false; scene.add(abyss);
   const w = waterArrays(L); joinStreams(L, w); const wg = new THREE.BufferGeometry();
@@ -98,7 +108,10 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer
   const fresh = new THREE.Mesh(wg, water.fresh(wg));
   fresh.position.y = 0.15; fresh.renderOrder = 1; scene.add(fresh);
   // (setTier: each piece's coarser look and its band follow the steps, so every piece is made again)
-  return { update, group, sea, abyss, fresh, water, pieces, look, material: mat, setTier(t) { steps = STEPS[t] || STEPS.normal; if (look) look.setTier(t); water.setTier(t); for (const p of pieces) { for (const m of p.made.values()) m.geometry.dispose(); p.made.clear(); if (p.mesh) group.remove(p.mesh); p.mesh = null; p.step = 0; } }, setShadows(on) { for (const p of pieces) for (const m of p.made.values()) m.receiveShadow = on; } };
+  // setRock: the rock's tone and variance, 0..1 (the ground at once; the water's mirror of the hills when the dial has come to rest)
+  let rockWait = 0;
+  function setRock(k, v) { rock[k] = v; rockK.value.set(rock.tone, rock.vary); clearTimeout(rockWait); rockWait = setTimeout(() => water.setRock(rock), 400); }
+  return { update, group, sea, abyss, fresh, water, pieces, look, material: mat, rock, setRock, setTier(t) { steps = STEPS[t] || STEPS.normal; if (look) look.setTier(t); water.setTier(t); for (const p of pieces) { for (const m of p.made.values()) m.geometry.dispose(); p.made.clear(); if (p.mesh) group.remove(p.mesh); p.mesh = null; p.step = 0; } }, setShadows(on) { for (const p of pieces) for (const m of p.made.values()) m.receiveShadow = on; } };
 }
 // the ground's height under a point (the sea's level over the sea), for the camera and the animals
 // (for the camera: over a river or a lake, its water's surface)
