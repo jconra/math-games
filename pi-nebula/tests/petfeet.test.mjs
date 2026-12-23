@@ -109,5 +109,7 @@ test('a held paw the clip lifts leaves the floor gently and goes with the clip: 
     // (halfway through its swing it is nearly where the clip has it, not still well behind)
     const k = i + 5; if (R[k]) assert.ok(Math.abs(R[k].at - R[k].clip) < 0.04, 'with the clip ' + (R[k].at - R[k].clip).toFixed(3));
   }
+  // put down: held only once it is right down on the floor (it was held a little above it), and from there on it does not move
+  for (let i = 1; i < R.length; i++) if (R[i].held && !R[i - 1].held) assert.ok(R[i].y < 0.06 * 0.05, 'held at ' + (R[i].y * 1000).toFixed(1) + ' mm');
   assert.ok(steps >= 3, 'steps ' + steps);
 });
