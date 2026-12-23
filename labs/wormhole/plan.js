@@ -64,24 +64,30 @@ function along(pts, d) {
 function smooth(pts, d, w = 0.9) { const T = lens(pts).at(-1); let x = 0, z = 0; const n = 8, ww = Math.min(w, d, T - d); for (let i = 0; i <= n; i++) { const p = along(pts, d + ww * (2 * i / n - 1)); x += p[0] / (n + 1); z += p[1] / (n + 1); } return [x, z]; }
 const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 export const TURN = 2.2;                                   // seconds to turn round at the window
+const GO = 0.9;                                           // seconds to get up to walking speed, and to stop
+// how far along a stretch L metres long at time t, setting off from a stand and stopping at its end; and how long it takes
+const took = (L) => L / PLAN.walk.speed + GO;
+function gone(t, L) { const v = PLAN.walk.speed, T = took(L); t = Math.max(0, Math.min(T, t)); return t < GO ? v * t * t / (2 * GO) : t > T - GO ? L - v * (T - t) ** 2 / (2 * GO) : v * (t - GO / 2); }
 export function walkTimes(after) {
-  const W = PLAN.walk, a = lens(W.inside).at(-1) / W.speed, out = after ? W.open : W.out, b = lens(out).at(-1) / W.speed;
+  const W = PLAN.walk, a = took(lens(W.inside).at(-1)), out = after ? W.open : W.out, b = took(lens(out).at(-1));
   return { window: a, turn: a + W.stand, door: a + W.stand + TURN, back: a + W.stand + TURN + b, end: a + W.stand + TURN + b + (after ? 4.5 : 1.5), out };
 }
+const LOOK = { walk: -0.04, window: 0.09, back: 0.08 };    // how far up (+) or down the head is tipped
 export function walkAt(t, after) {
-  const W = PLAN.walk, T = walkTimes(after), bob = (d) => Math.sin(d / 0.72 * Math.PI) * 0.012;
+  const W = PLAN.walk, T = walkTimes(after), L = lens(W.inside).at(-1), Lo = lens(T.out).at(-1);
+  const bob = (d, all) => Math.sin(d / 0.72 * Math.PI) * 0.012 * Math.min(1, d / 0.8, (all - d) / 0.8);
   if (t < T.window) {
-    const d = t * W.speed, [x, z] = smooth(W.inside, d), p = smooth(W.inside, Math.min(d + 1.9, lens(W.inside).at(-1)));
+    const d = gone(t, L), [x, z] = smooth(W.inside, d), p = smooth(W.inside, Math.min(d + 1.9, L));
     let dx = p[0] - x, dz = p[1] - z; if (Math.hypot(dx, dz) < 0.35) { dx = 0; dz = -1; }
     // (after, out on the grass where the hallway was: the head turned toward what is left of the lab)
     if (after) { const S = PLAN.sphere, far = Math.hypot(x - S.x, z - S.z), k = 0.95 * ease((far - 12.6) / 2.4), l = Math.hypot(dx, dz); dx = dx / l - k * (x - S.x) / far; dz = dz / l - k * (z - S.z) / far; }
-    return { pos: [x, W.eye + bob(d), z], yaw: Math.atan2(-dx, -dz), pitch: -0.04, stage: z < -10 ? 'the conference room' : z > 6.4 && z < 10 && Math.abs(x) < 2 ? 'the control room' : 'the hallway' };
+    return { pos: [x, W.eye + bob(d, L), z], yaw: Math.atan2(-dx, -dz), pitch: LOOK.walk, stage: z < -10 ? 'the conference room' : z > 6.4 && z < 10 && Math.abs(x) < 2 ? 'the control room' : 'the hallway' };
   }
-  const end = W.inside.at(-1);
-  if (t < T.turn) return { pos: [end[0], W.eye, end[1]], yaw: 0, pitch: 0.06 * ease((t - T.window) / 1.2), stage: 'at the window' };
-  if (t < T.door) return { pos: [end[0], W.eye, end[1]], yaw: -Math.PI * ease((t - T.turn) / TURN), pitch: 0, stage: 'turning to the door' };
-  if (t < T.back) { const d = (t - T.door) * W.speed, [x, z] = along(T.out, d); return { pos: [x, W.eye + bob(d), z], yaw: -Math.PI, pitch: -0.02, stage: 'out of the door' }; }
+  const end = W.inside.at(-1), tip = (a, b, k) => a + (b - a) * ease(k);
+  if (t < T.turn) return { pos: [end[0], W.eye, end[1]], yaw: 0, pitch: tip(LOOK.walk, LOOK.window, (t - T.window) / 1.6), stage: 'at the window' };
+  if (t < T.door) return { pos: [end[0], W.eye, end[1]], yaw: -Math.PI * ease((t - T.turn) / TURN), pitch: tip(LOOK.window, LOOK.walk, (t - T.turn) / TURN), stage: 'turning to the door' };
+  if (t < T.back) { const d = gone(t - T.door, Lo), [x, z] = along(T.out, d); return { pos: [x, W.eye + bob(d, Lo), z], yaw: -Math.PI, pitch: LOOK.walk, stage: 'out of the door' }; }
   // (out in the open: round to look back at the lab)
   const [x, z] = T.out.at(-1), k = after ? ease((t - T.back) / 2.6) : 0;
-  return { pos: [x, W.eye, z], yaw: -Math.PI * (1 + k), pitch: 0.08 * k, stage: after ? 'in the open, looking back' : 'the hallway' };
+  return { pos: [x, W.eye, z], yaw: -Math.PI * (1 + k), pitch: LOOK.walk + (LOOK.back - LOOK.walk) * k, stage: after ? 'in the open, looking back' : 'the hallway' };
 }

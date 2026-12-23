@@ -62,3 +62,10 @@ test('the walk: conference room, hallway, control room window, out of the door; 
   }
   const p = walkAt(walkTimes(true).window + 1, true); assert.ok(p.pos[2] > PLAN.window.z + 1 && p.pos[2] < PLAN.window.z + 2, 'standing at the window'); assert.ok(Math.abs(p.yaw) < 1e-6);
 });
+test('the walk is smooth: from one frame to the next the head never snaps round, up or down', () => {
+  for (const after of [false, true]) {
+    const T = walkTimes(after); let a = walkAt(0, after);
+    for (let t = 1 / 60; t <= T.end; t += 1 / 60) { const b = walkAt(t, after); let dy = Math.abs(b.yaw - a.yaw) % (2 * Math.PI); dy = Math.min(dy, 2 * Math.PI - dy);
+      assert.ok(dy < 0.06, `yaw ${dy.toFixed(3)} at ${t.toFixed(2)}`); assert.ok(Math.abs(b.pitch - a.pitch) < 0.004, 'pitch at ' + t.toFixed(2)); assert.ok(Math.abs(b.pos[1] - a.pos[1]) < 0.004, 'height at ' + t.toFixed(2)); a = b; }
+  }
+});
