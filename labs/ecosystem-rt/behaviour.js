@@ -510,7 +510,8 @@ export function hideAt(sim, b, c, low = false) {
   const T = sim.T, w = sim.world; let v = 1 - T.coverHide * w.forest[c];
   if (T.bushHide > 0 && T.brushHide > 0 && b.k === RAPTOR_K && (low || lowNow(T, b))) {
     const ps = (w.plantScale * (sim.S.world.plants || 1)) || 1, ht = b.ht * (1 - (1 - LIE_TALL) * T.bushHide), most = T.brushHide + Math.max(0, BUSH_HIDE - T.brushHide) * T.bushHide;
-    if (ht < T.brushTall) v *= 1 - most * Math.min(1, 2 * w.amt[SHRUB][c] / (LAYER_CAP[SHRUB] * ps)) * (1 - ht / T.brushTall);
+    // (how thick, against the thickest there are; never worse hidden than any raptor its height is in half that much, the line below)
+    if (ht < T.brushTall) { const th = w.amt[SHRUB][c] / (LAYER_CAP[SHRUB] * ps); v *= 1 - Math.max(most * Math.min(1, th) * (1 - ht / T.brushTall), b.ht < T.brushTall ? T.brushHide * Math.min(1, 2 * th) * (1 - b.ht / T.brushTall) : 0); }
     if (T.grassHide > 0 && b.ht < T.grassTall) v *= 1 - T.grassHide * Math.min(1, w.amt[LOW][c] / (LAYER_CAP[LOW] * ps)) * (1 - b.ht / T.grassTall);
     return v; }
   if ((T.brushHide > 0 && b.ht < T.brushTall) || (T.grassHide > 0 && b.ht < T.grassTall)) {

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { makeSim } from '../sim.js?v=31';
-import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, setClock, secs } from '../world.js?v=31';
+import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, LAYER_CAP, setClock, secs } from '../world.js?v=31';
 import { SPECIES, genesOf, kindIndex } from '../species.js?v=31';
 import { G } from '../traits.js?v=31';
 import * as C from '../costs.js?v=31';
@@ -2067,13 +2067,13 @@ test('round twenty-eight: a raptor lying low hides in thick bushes with no trees
   const { WHY_LIE_LOW, hideAt } = await import('../behaviour.js?v=31');
   const go = (bushHide, thick) => { let hid = 0; for (const seed of [1, 2, 5]) { const sim = stage({ seed, costs: { ...HIDE, ...N26, rapHide: 1, bushHide } }), [x, y] = landSpot(sim, 6), w = sim.world, ps = w.plantScale * (sim.S.world.plants || 1);
     const cx = Math.floor((x + 40) / CELL), cy = Math.floor(y / CELL); for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) { const c = (cy + dy) * w.W + cx + dx; w.cap[SHRUB][c] = 0; w.amt[SHRUB][c] = 0; w.forest[c] = 0; }   // (nothing else to hide in about)
-    for (let dy = -1; dy <= 1; dy++) { const c = (cy + dy) * w.W + cx; w.cap[SHRUB][c] = 700 * thick; w.amt[SHRUB][c] = 700 * thick * ps; w.forest[c] = 0; }
+    for (let dy = -1; dy <= 1; dy++) { const c = (cy + dy) * w.W + cx; w.cap[SHRUB][c] = LAYER_CAP[SHRUB] * thick; w.amt[SHRUB][c] = LAYER_CAP[SHRUB] * thick * ps; w.forest[c] = 0; }
     const s = put(sim, 'raptor', x, y, 1, { water: 1, form: 0 }); s.energy = s.eMax;
     const t = put(sim, 'midhunter', x - 70, y, 1, { water: 1, tired: 0, wind: 1 }); t.energy = t.eMax * 0.3; t.state = STALK; t.target = s; t.until = sim.tick + secs(120); t.thinkAt = sim.tick + secs(60);
     let h = false; run(sim, 120, () => { if (s.why === WHY_LIE_LOW && Math.abs(Math.floor(s.x / CELL) - cx) <= 1 && Math.abs(Math.floor(s.y / CELL) - cy) <= 1) h = true; return !s.alive || h; }); hid += h; } return hid; };
-  const on = go(1, 1), thin = go(1, 0.2), off = go(0, 1); if (process.env.SHOW) console.log({ on, thin, off });
-  assert.ok(on >= 2, 'thick bushes hide it (' + on + ')'); assert.equal(thin, 0, 'thin ones do not'); assert.equal(off, 0, 'at 0, as before');
+  const on = go(1, 1), thin = go(1, 0.45), off = go(0, 1); if (process.env.SHOW) console.log({ on, thin, off });
+  assert.ok(on >= 2, 'thick bushes hide it (' + on + ')'); assert.equal(thin, 0, 'bushes under half as thick as the thickest do not'); assert.equal(off, 0, 'at 0, as before');
   // (gradual: the thicker, and the more of the rule, the better hidden; standing up it is seen as before)
   const sim = stage({ seed: 1, costs: { ...HIDE, ...N26, bushHide: 1 } }), [x, y] = landSpot(sim, 6), a = put(sim, 'raptor', x, y, 1, { form: 0 }), w = sim.world, ps = w.plantScale * (sim.S.world.plants || 1), c = a.cell; w.forest[c] = 0; w.amt[0][c] = 0;
-  let was = 2; for (const k of [0.1, 0.3, 0.6, 0.9]) { w.amt[SHRUB][c] = 500 * k * ps; const v = hideAt(sim, a, c, true); assert.ok(v < was, 'thicker hides more'); was = v; } const up = hideAt(sim, a, c); sim.T.bushHide = 0.5; const half = hideAt(sim, a, c, true); sim.T.bushHide = 0; assert.equal(up, hideAt(sim, a, c), 'standing: as before'); assert.ok(was < half && half < hideAt(sim, a, c, true), 'half the rule: between');
+  let was = 2; for (const k of [0.1, 0.3, 0.6, 0.9]) { w.amt[SHRUB][c] = LAYER_CAP[SHRUB] * k * ps; const v = hideAt(sim, a, c, true); assert.ok(v < was, 'thicker hides more'); was = v; } const up = hideAt(sim, a, c); sim.T.bushHide = 0.5; const half = hideAt(sim, a, c, true); sim.T.bushHide = 0; assert.equal(up, hideAt(sim, a, c), 'standing: as before'); assert.ok(was < half && half < hideAt(sim, a, c, true), 'half the rule: between');
 });
