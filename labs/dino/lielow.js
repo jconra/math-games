@@ -3,7 +3,7 @@
 // hands the driver a resting animal for one that lies low (it goes down and gets up by the driver's own LieDown, played forward and back), and this
 // keeps it awake: in place of Sleep and Curl it holds the end of LieDown, down on its belly with its head up, breathing. Plain JavaScript, tested headless.
 // It is up and away in one move when it bolts or walks off: the driver's getting up takes a second and a half, and one already running would slide along on
-// its belly for that long (15 m, a raptor); so its legs go at once and its body comes up over them (`goes`).
+// its belly for that long (10 m or more, a raptor); so its legs go at once and its body comes up over them (`goes`).
 //   const low = makeLieLow({ info: (model) => clips.json's clip list of it })
 //   each frame, before the driver's step, for each animal: low.goes(id, isLow, speed, crowd.drivers.get(id))
 //   and after it: pose = low.step(id, isLow, model, pose, dt)   pose: the driver's answer { a: { clip, t, w, loop }, b, ... }
