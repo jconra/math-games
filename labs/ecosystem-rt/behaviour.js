@@ -20,6 +20,8 @@ import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, day
 import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=29';
 import { inherit, distance } from './genetics.js?v=29';
 import { overlap, overlapCircle, OB } from './physics.js?v=29';
+import { SWIM } from './wade.js?v=29';
+import { hipOf, realLen } from './real.js?v=29';
 import * as PH from './physics.js?v=29';
 import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=29';
 import { groundOf, GROUND_R } from './breeding.js?v=29';
@@ -260,7 +262,11 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   'a pack of raptors made a show at it, and it gives way and leaves the body to them', 'a pack of raptors made a show at it, and it turns on them',
   'it has grown up and sets out with a brother or sister for ground of its own', 'it keeps with the brother or sister it left home with',
   'it has seen prey too big for it alone and calls its pack to gather before the hunt', 'a pack mate called it to gather for a hunt',
-  'it goes round to the far side of the herd and runs at it, so the herd runs toward its pack', 'it waits for the herd to run and goes for the one that falls behind'];
+  'it goes round to the far side of the herd and runs at it, so the herd runs toward its pack', 'it waits for the herd to run and goes for the one that falls behind',
+  // (round twenty-seven: WHY_WADE_IN .. WHY_COME_OUT)
+  'a hunter is after it: it runs for the water and wades in, deeper than that hunter follows', 'it stays in water too deep for the hunter that was after it, until that hunter has gone',
+  'it is young and has strayed from the water: it goes back to where it can wade in from a hunter', 'the young fisher it was after is in water too deep for it: it stops and gives it up',
+  'the hunter has gone: it comes out of the water'];
 export const WHY_LIE_UP = 98, WHY_TO_LIE = 99, WHY_SLIP_AWAY = 100, WHY_LEAVE = 101, WHY_SPREAD = 102;   // (round eighteen)
 export const WHY_LEAVE_BODY = 103, WHY_WARY = 104;   // (round nineteen)
 export const WHY_JOIN = 105, WHY_EDGE = 106;   // (round twenty)
@@ -269,6 +275,7 @@ export const WHY_DARE_LEAVE = 108, WHY_DARE_STAY = 109, WHY_HERD_FOLLOW = 110, W
 export const WHY_PACK_FIRST = 112;   // (round twenty-three)
 export const WHY_PACK_WATER = 113, WHY_PACK_BODY = 114, WHY_PACK_WAIT = 115, WHY_PACK_DRINK = 116;   // (round twenty-five)
 export const WHY_FLED_BACK = 117, WHY_PACK_SHOW = 118, WHY_GAVE_PACK = 119, WHY_TURN_PACK = 120, WHY_LEAVE_TWO = 121, WHY_WITH_SIB = 122, WHY_GATHER = 123, WHY_GATHER_JOIN = 124, WHY_DRIVE = 125, WHY_CATCH = 126;   // (round twenty-six)
+export const WHY_WADE_IN = 127, WHY_IN_WATER = 128, WHY_BY_WATER = 129, WHY_TOO_DEEP = 130, WHY_COME_OUT = 131;   // (round twenty-seven)
 export const WHY_TO_COVER = 85, WHY_LIE_LOW = 86;   // (round ten)
 export const WHY_TO_FEMALE = 83, WHY_CALL_FEMALE = 84;
 export const WHY_TO_GROUND = 53, WHY_LAY_GROUND = 54, WHY_MALE_GROUND = 55, WHY_AT_GROUND_F = 56, WHY_AT_GROUND_M = 57;
@@ -1009,7 +1016,7 @@ function think(sim, a) {
       if (canHunt && !nwHunt && herds && g[G.herding] > 0.4 && b.grow > 0.15 && !(smallA && T.smallWary > 0 && (b.eats & B_PREY) !== 0)) { const steps = b.health / (myHit + 1e-9) * (b === prevT && hunting ? 0.5 : 1); if (steps < tdS) { tdS = steps; tdB = b; } }
     }
     // prey for it: can it catch it, can it bring it down, will it get hurt, is it worth it
-    else if (canHunt && myHit * (psN > 0 ? Math.max(packK, pkTop) : packK) > 0.015 && b.m > a.m * 0.004 && !(b === a.nwRef && tick < a.nwUntil) && !nwHunt && !(nwOn && Math.abs(b.x - a.noWayX) + Math.abs(b.y - a.noWayY) < 40)) {
+    else if (canHunt && myHit * (psN > 0 ? Math.max(packK, pkTop) : packK) > 0.015 && b.m > a.m * 0.004 && !(b === a.nwRef && tick < a.nwUntil) && !nwHunt && !(nwOn && Math.abs(b.x - a.noWayX) + Math.abs(b.y - a.noWayY) < 40) && !(b.inW > 0 && outOfDepth(w, a, b))) {
       // (round twelve, Give way: a grown hunter of another kind fights back whatever its boldness (from the fight record: 26 grown mid
       // hunters in 18 runs, most of them hurt, went after a timid grown tyrant four to six times their weight as prey that would not
       // fight, and the tyrant struck first every time), so it is weighed as one that fights)
@@ -1246,6 +1253,7 @@ function thinkWeigh(sim, a, T, g, w, tick, Bal, rng, gr, asleep, light, adult, h
   // was set out for, found to have no way to, left for half a day, and the next body across the lake taken in its place: a mid hunter
   // and a pack of raptors stood a week on the lake's shore so, looking across at bodies they could not reach)
   const ownSt = T.routeCorner > 0 && w.island && !a.flies && (((a.eats & (B_CARRION | B_MEAT)) !== 0 && hunger > 0.12 && sim.carcasses.length) || ((a.eats & B_EGGS) !== 0 && hunger > 0.2 && sim.nests.length)) ? w.stretchAt(x, y, a.m) : -2;
+  const yfW = T.youngWater > 0 && a.k === FISHER_K && w.island ? T.youngWater * youngOf(a) : 0;   // (round twenty-seven)
   if ((a.eats & (B_CARRION | B_MEAT)) !== 0 && hunger > 0.12 && sim.carcasses.length) {
     const C = sim.carcasses, need = (a.eMax - a.energy) / (T.meatValue * PLANT_KCAL * ANIMAL_FOOD) + 0.01;   // (kg of meat that would fill it)
     for (let j = 0; j < C.length; j++) {
@@ -1291,6 +1299,7 @@ function thinkWeigh(sim, a, T, g, w, tick, Bal, rng, gr, asleep, light, adult, h
       if (waryR > 1 && tick - a.rT < TPD) worth *= Math.max(0.05, 1 - T.raptorWary * (rw > 0 ? 1 - (1 - a.rK) * Math.max(0, 1 - (tick - a.rT) / (TPD / 8)) : 1) * Math.max(0, 1 - Math.hypot(c.x - a.rX, c.y - a.rY) / WARY_R));
       // (round nineteen, "Hungry raptors hunt": a body it has lately turned from is worth less, the hungrier it is the less)
       if (hunt19 && turnedFrom(a, c, tick)) worth *= Math.max(0.05, 1 - T.raptorHunt * (0.3 + 0.7 * huntK19));
+      if (yfW > 0) { const W0 = w.wade(), f = W0.at(W0.inTo(YF_DEEP, a.m), c.x, c.y); worth *= 1 - 0.95 * yfW * smooth01((f - YF_NEAR) / YF_FAR) * (1 - tolH); }   // (round twenty-seven, "Young fishers keep near the water": a body far from it is worth less, unless it is starving)
       if (PB && PROBE.carc) PROBE.carc(a, c, d, w0, worth, T.carcassRepay > 0 ? repays : c.meat * 60 > need, tolH);
       if ((T.carcassRepay > 0 ? repays : c.meat * 60 > need) && worth > carcW) { carcW = worth; carc = c; carcD = d; carcFill = Math.min(1, left / need); }
     }
@@ -1318,7 +1327,7 @@ function thinkNeeds(sim, a, T, g, w, tick, Bal, rng, asleep, light, adult, herds
   wyND, wyNA, crX, crY, tdPick, pullN, uSpread, awayOn, slowNear, uAway, uWary, carc, carcD, raid, dareA, hunt19) {
   // -- weigh the needs --
   // (on the island: how far it must WALK to fresh water, from the land file, in cells; round cliffs and lakes, never the sea)
-  const wd = w.water(), cellsToWater = w.island ? (a.flies ? wd.d[a.cell] : w.drinkD(x, y, a.m) / CELL) : wd.d[a.cell];
+  const wd = w.water(), inWat = a.inW > 0 && w.wade().depth(x, y) > 0, cellsToWater = w.island ? (a.flies ? wd.d[a.cell] : (inWat ? w.drinkD(a.inX, a.inY, a.m) : w.drinkD(x, y, a.m)) / CELL) : wd.d[a.cell];   // (round twenty-seven: in the water, as from where it went in)
   let uFear = threatU;
   let stand = false, whyFear = 6, aside = false;
   // (round twelve, "Small kinds are more cautious": one at a body or on its way to one leaves sooner when a hunter comes)
@@ -1464,7 +1473,9 @@ function thinkNeeds(sim, a, T, g, w, tick, Bal, rng, asleep, light, adult, herds
     if (!a.famRef.alive || a.grow >= T.familyYoung) { a.famRef = null; if (a.grow >= T.familyYoung) { leaveFamily(sim, a); if (a.left && a.state === CROSS) return; } }
     // (while she hunts or fights it stays back, as a lion's cubs do, and comes to the kill after: following her into a hunt
     // is how the young were gored by the defenders of what she hunted)
-    else { const m = a.famRef, dm = Math.hypot(m.x - x, m.y - y); if (dm > 45 && !busyFighting(m)) { uKin = 0.3 + Math.min(0.3, dm / 400); kin = 4; } }
+    else { const m = a.famRef, dm = Math.hypot(m.x - x, m.y - y); if (dm > 45 && !busyFighting(m)) { uKin = 0.3 + Math.min(0.3, dm / 400); kin = 4;
+      // (round twenty-seven, "Young fishers keep near the water": it does not follow its family far from the water)
+      if (T.youngWater > 0 && a.k === FISHER_K && w.island) { const W0 = w.wade(); uKin *= 1 - T.youngWater * youngOf(a) * smooth01((W0.at(W0.inTo(YF_DEEP, a.m), m.x, m.y) - YF_NEAR) / YF_FAR); } } }
   }
   // (a male keeps with his partner)
   if (kin === 0 && a.partner !== null && a.partner.alive) { const dp = Math.hypot(a.partner.x - x, a.partner.y - y); if (dp > 60) { uKin = 0.25 + Math.min(0.2, dp / 600); kin = 5; } }
@@ -1620,6 +1631,11 @@ function thinkNeeds(sim, a, T, g, w, tick, Bal, rng, asleep, light, adult, herds
       if (hb !== null ? Math.hypot(hb.x - x, hb.y - y) < SHOW_SEE : T.showWide > 0 && comingAt(h, a, Math.hypot(h.x - x, h.y - y))) { a.shRoll = tick; const p = Math.min(1, shN) * showOdds(sim, h, n, hb !== null);
         if (p > 0 && (p >= 1 || rng.next() < p)) { shGo = h; sim.tally[a.k].shows++; } } }
     if (shGo !== null) ch = 21; }
+  // (ROUND TWENTY-SEVEN, "Young fishers keep near the water" (`youngWater`), the game's maker's pick: a young fisher with no mother to follow, farther than YF_NEAR
+  // metres' walk from water it could be safe in, wants to go back to it, the more the farther off it is)
+  if (T.youngWater > 0 && a.k === FISHER_K && w.island && a.momRef === null && !inWat && ch !== 1 && ch !== 2 && ch !== 6 && st !== CROSS) { const yk = youngOf(a);
+    if (yk > 0) { const W0 = w.wade(), M = W0.inTo(YF_DEEP, a.m), f = W0.at(M, x, y);
+      if (f < W0.NO && f > YF_NEAR * (prevWhy === WHY_BY_WATER ? 0.5 : 1)) { v = T.youngWater * yk * (0.2 + 0.35 * smooth01((f - YF_NEAR) / YF_FAR)) + (prevWhy === WHY_BY_WATER ? keep : 0); if (v > u) { u = v; ch = 22; } } } }
   if (helpT !== null && (ch === 0 || ch === 4 || ch === 6 || ch === 7)) ch = 9;
   // (a crossing or a journey to new ground is finished before anything but danger, thirst or real hunger)
   if (st === CROSS && ch !== 1 && !(ch === 2 && uThirst > 0.7) && !(ch === 4 && hunger > 0.7) && tick < a.until) { a.thinkAt = tick + ST(6); return; }
@@ -1637,8 +1653,13 @@ function thinkChoose(sim, a, T, g, w, tick, rng, adult, see, nose, e, hunger, PB
   carcD, raid, hunt19, wd, cellsToWater, uFear, stand, whyFear, aside, dareLeave, dareK, dareBy, joinT, dry, uThirst, sleepy, uRest, whyRest, lieUp,
   uHunger, bar, heard, uMate, bg, bgD, bgGo, heardF, uKin, kin, youngK, uHerd, whyHerd, rivalWhy, helpT, u, ch, backPk, pfGo, fbX, fbY, shGo) {
   a.target = null; a.food = null; a.threat = null; a.thinkAt = tick + ST(4) + (a.id & 1);
+  // (round twenty-seven, "Hunted, a young fisher wades in": in the water, it stays there a while after it last had a hunter near)
+  if (a.inW > 0 && a.k === FISHER_K && ch !== 1 && tick < a.inWT + IN_STAY && w.wade().depth(x, y) > 0 && !(ch === 2 && dry > 0.8)) { a.state = IDLE; a.why = WHY_IN_WATER; stop(a); a.thinkAt = tick + ST(3); return; }
+  // (and once the hunter has gone it comes out to rest or stand about: it does not live in the water)
+  if (a.inW > 0 && (ch === 0 || ch === 3 || ch === 12 || ch === 15) && w.wade().depth(x, y) > 0) { const W0 = w.wade(), p = W0.on(W0.out(a.m), x, y, 1e9); if (p !== null) { a.state = WANDER; a.tx = p[0]; a.ty = p[1]; a.pace = WALK; a.why = a.k === FISHER_K ? WHY_COME_OUT : WHY_TOO_DEEP; a.thinkAt = tick + ST(6); return; } }
   switch (ch) {
     case 1:
+      if (T.youngWade > 0 && threat !== null && a.k === FISHER_K && w.island && (threat.eats & B_MEAT) !== 0 && wadeIn(sim, a, threat, threatD, T.youngWade)) break;
       // (round eight, MOTHERS STAND AT THE YOUNG ONE'S SIDE: a hunter after her young, or close by them: she goes to the side of
       // the young one it is after (or the nearest to it), on the hunter's side, and stands there facing it; she does not walk
       // toward it. The young one keeps behind her)
@@ -1781,6 +1802,9 @@ function thinkChoose(sim, a, T, g, w, tick, rng, adult, see, nose, e, hunger, PB
       if (prevWhy !== WHY_PACK_SHOW || a.shOf !== h) { a.shOf = h; a.shT = tick; rallyShow(sim, a); }
       a.state = FIGHT; a.target = h; a.warnOf = h; a.warnT = tick; a.why = WHY_PACK_SHOW; a.thinkAt = tick + ST(2);
       if (Math.hypot(h.x - x, h.y - y) < a.reachD + h.reachD + SHOW_GAP + 10 && h.thinkAt > tick + SHOW_WAIT) h.thinkAt = tick + SHOW_WAIT; break; }
+    case 22: { const W0 = w.wade(), p = W0.on(W0.inTo(YF_DEEP, a.m), x, y, Math.max(20, W0.at(W0.inTo(YF_DEEP, a.m), x, y) - YF_NEAR * 0.4));   // (round twenty-seven)
+      if (p === null) { a.state = IDLE; stop(a); break; }
+      a.state = SEEK; a.tx = p[0]; a.ty = p[1]; a.pace = BRISK; a.why = WHY_BY_WATER; a.homeX = p[0]; a.homeY = p[1]; a.thinkAt = tick + ST(6); if (prevWhy !== WHY_BY_WATER) sim.tally[a.k].byWater++; break; }
     case 9: if (!(hunting && prevT === helpT)) { a.state = STALK; a.until = tick + ST(70); sim.tally[a.k].hunts++; sim.tally[a.k].youngJoined++; } a.target = helpT; a.why = 43; a.thinkAt = tick + ST(3); break;
     default:
       // nothing pressing: stand about, or stroll, keeping a body's length from the nearest herd mate
@@ -2577,6 +2601,7 @@ function steer(sim, a, want, pace, most, dt) {
   const sl = w.slopeAt(a.x, a.y); a.climb = sl; if (sl > 0 && !a.flies) v *= Math.max(0.35, 1 - sl / 45);
   // (round thirteen: standing in the sea it wades, no faster than it walks (only a wader, with "The fisher and the flyers fish the sea" on))
   if (a.wade > 0 && !a.flies && v > a.walk && w.seaDepth(a.x, a.y) > 0) v = a.walk;
+  if (a.inW > 0 && w.wade().depth(a.x, a.y) > 0) { const m = a.walk * (a.k === FISHER_K ? IN_OWN : IN_HUNT); if (v > m) v = m; }   // (round twenty-seven: in the water a young fisher is at home; a land hunter pushes through it)
   if (dh > 1.3 || dh < -1.3) v *= 0.45;
   let go = v * dt; if (go > most) go = most;
   // (round two: on the island in pieces of half a fine cell (about 2 m), not half a 20 m cell: a 10 m piece could hop a band of
@@ -2627,6 +2652,7 @@ function steer(sim, a, want, pace, most, dt) {
   if (!WAS_IN && !a.flies && PH.inObstacle(w.obstacles, sim.T, x, y, a.h, a.bodyS, a.bodyR, a.m)) { if (!PH.inObstacle(w.obstacles, sim.T, x, y, h0, a.bodyS, a.bodyR, a.m)) a.h = h0; else { x = a.x0; y = a.y0; a.h = h0; } }
   { const want = Math.min(v * dt, most); if (want > 0.05 && Math.hypot(x - sx, y - sy) < 0.1 * want) a.blockN++; else a.blockN = 0; }
   a.x = x; a.y = y; a.v = v;
+  if (a.inW > 0 && a.why !== WHY_WADE_IN && !((a.state === CHASE || a.state === STALK) && a.target !== null && a.target.inW > 0) && w.wade().depth(x, y) <= 0) a.inW = 0;   // (round twenty-seven: out of the water again)
   a.cell = w.cellAt(x, y); a.bank = w.bank[a.cell];
 }
 const TURNS = [0.7, -0.7, 1.4, -1.4, 2.2, -2.2], LIGHT = { m: 50, flies: false };
@@ -2738,6 +2764,8 @@ function goTo(sim, a, tx, ty, pace, dt) {
     if (t - a.progT > secs(30) && a.v > 0.05) { a.progT = t; a.progX = a.x; a.progY = a.y; if (++a.wedged >= 2) { a.wedged = 0; a.squeezeT = t + secs(20); }
       if (d <= a.reachD + 4) { stop(a); a.route = null; return d; } stop(a); noWay(sim, a, tx, ty); return -1; }
   }
+  // (round twenty-seven: in the water it went into to be safe, or after one there: out by the way it is shortest, then on)
+  if (a.inW > 0) { const W0 = sim.world.wade(); if (W0.depth(a.x, a.y) > 0) { const p = W0.on(W0.out(a.m), a.x, a.y, 8); if (p !== null) { a.route = null; steer(sim, a, Math.atan2(p[1] - a.y, p[0] - a.x), pace, Math.hypot(p[0] - a.x, p[1] - a.y) + 0.5, dt); return d; } } else a.inW = 0; }
   let want = Math.atan2(dy, dx);
   // (A WAY ROUND, on the island: brought forward from round two, because animals walked into the cliffs and the shore and stayed.
   // When the straight way is blocked within the next 120 m it follows a path from RMRF's path finder (world.js findPath), turn
@@ -2842,6 +2870,9 @@ function act(sim, a, dt) {
     }
     case FLEE: {
       const t = a.threat; if (t === null || !t.alive) { a.state = IDLE; a.thinkAt = tick; stop(a); break; }
+      // (round twenty-seven: a young fisher making for the water; one bitten in it by a hunter of the sea makes for the land)
+      if (a.why === WHY_WADE_IN) { wading(sim, a, dt); break; }
+      if (a.why === WHY_SEA_BIT && a.inW > 0) { const W0 = sim.world.wade(), p = W0.on(W0.out(a.m), a.x, a.y, 8); if (p !== null) { steer(sim, a, Math.atan2(p[1] - a.y, p[0] - a.x), FLAT, Math.hypot(p[0] - a.x, p[1] - a.y) + 0.5, dt); break; } }
       steer(sim, a, Math.atan2(a.y - t.y, a.x - t.x), FLAT, 1e9, dt);
       break;
     }
@@ -2871,6 +2902,7 @@ function act(sim, a, dt) {
         if (T.standBy > 0 && p.guardBy !== null && guarded(sim, a, p)) { const m = p.guardBy, ux = p.x - m.x, uy = p.y - m.y, ud = Math.hypot(ux, uy) || 1, side = (a.id & 1) ? 1 : -1;
           steer(sim, a, Math.atan2(p.y + (ux * 0.3 + side * uy) / ud * (reach + 6) - a.y, p.x + (ux * 0.3 - side * uy) / ud * (reach + 6) - a.x), BRISK, 1e9, dt); a.state = CHASE; sim.tally[a.k].blocked++; break; }
         stop(a); a.state = CHASE; if (face(sim, a, dx, dy, dt) < 0.87) strike(sim, a, p); break; }
+      if (p.inW > 0 && p.k === FISHER_K && T.youngWade > 0 && !a.flies && afterInWater(sim, a, p, dx, dy, d, reach, dt)) break;   // (round twenty-seven)
       if (a.state === STALK && (d < 30 + a.vtop * 4 || (p.threat === a && p.state === FLEE))) { a.state = CHASE; if (T.rouse > 0) rouse(sim, p, a); }
       // (the chase is given up when its breath is gone, the prey is away, or it has gone on too long)
       if (a.state === CHASE && (a.wind < 0.04 || d > MAXR * 0.8 || tick > a.until)) { sim.tally[a.k].ends[a.wind < 0.04 ? END_BREATH : END_AWAY]++; a.state = REST; a.why = a.wind < 0.04 ? 26 : 27; a.cool = tick + ST(14); a.target = null; a.thinkAt = tick + ST(6); stop(a); break; }
@@ -2946,6 +2978,62 @@ function act(sim, a, dt) {
   if (a.momRef !== null && a.momRef.milk > 0 && a.energy < a.eMax) { const m = a.momRef; if (Math.abs(m.x - a.x) + Math.abs(m.y - a.y) < 60) { let t = m.milk * (1 - Math.pow(0.75, dt / OLD_DAY_STEP())); if (t > a.eMax - a.energy) t = a.eMax - a.energy; a.energy += t; m.milk -= t; sim.tally[a.k].yFood[bandOf(a.grow) * YSOURCES.length + SRC_MOTHER] += t;
     // (and with the food comes its water: meat from a hunter, plants from a plant eater)
     const wet = (m.eats & B_MEAT) !== 0 ? wetMeat : WET[0]; if (wet > 0 && a.water < 1) { a.water += t / a.restSec * a.wSec * wet; if (a.water > 1) a.water = 1; } } }
+}
+// ROUND TWENTY-SEVEN, YOUNG FISHERS AND THE WATER, the game's maker's pick: "A young fisher keeps near the water and wades in when hunted; hunters do
+// not follow it into deep water". Followed on main (young27.mjs, 50 years an island): fishers died most (6 to 9 of a hundred fisher-days) from hatching to eight tenths grown, nearly all
+// killed by land hunters, mid hunters above all, and half as often after that. So "young" is in full up to YF_FULL grown and fades
+// smoothly to nothing at grown. How deep a hunter follows goes by its own hip (wade.js: a tyrant about 1.1 m, a mid hunter 0.7, a raptor 0.25). The water
+// is no safe place in itself: a hunter follows and strikes in the shallows, the sea's own hunters take young ones there (sea.js), and hunger brings it out.
+const YF_FULL = 0.75, YF_DEEP = 0.75, YF_NEAR = 60, YF_FAR = 200, IN_STAY = secs(60), IN_TRY = secs(8), IN_OWN = 1.5, IN_HUNT = 0.8, IN_FAR = 400;
+// (how deep a land hunter follows: a share of its own hip height, about to its knees, so a tyrant follows deeper than a raptor)
+const KNEE = 0.3;
+const hipM = (a) => { const sp = SPECIES[a.k], h = hipOf(sp.real); return h > 0 ? h * a.len / realLen(sp.real) : a.ht * 0.7; };
+export const followDepth = (a) => KNEE * hipM(a);
+export const youngOf = (a) => 1 - smooth01((a.grow - YF_FULL) / (1 - YF_FULL));
+const outOfDepth = (w, a, b) => { const d = w.wade().depth(b.x, b.y); return d > followDepth(a) && !a.flies; };
+// (does `a` come to every place on its way to the water before its hunter `t` can? Looked at close by, then farther on, to the water `f` metres off: a way
+// that leads past the hunter is no way out. One already running (`on`) looks only close ahead, and turns off only when it is plainly cut off)
+const IN_AT = [6, 12, 20, 32, 50, 75, 110];
+function firstThere(W0, M, a, t, f, on) {
+  const va = a.vtop * a.slow, vt = t.vtop * t.slow;   // (the farther on, the looser: it cannot know what the hunter will do, and running on over dry land is caught as well)
+  const ok = (r) => { const p = W0.on(M, a.x, a.y, r); return p === null || r / va <= Math.max(0, Math.hypot(p[0] - t.x, p[1] - t.y) - t.reachD) / vt * (1.1 + Math.min(0.5, r / 100) + (on ? 0.5 : 0)); };
+  for (const r of IN_AT) { if (r >= f || (on && r > 20)) break; if (!ok(r)) return false; }
+  return on || ok(f);
+}
+// (hunted: is there water it can reach before the hunter does? Then it runs for it (state FLEE, its own way: wading). `n` the number "Hunted, a young fisher wades
+// in": it goes for water up to IN_FAR metres off, times the number and how young it is)
+function wadeIn(sim, a, t, td, n) {
+  const w = sim.world, W0 = w.wade(), M = W0.inTo(followDepth(t), a.m), f = W0.at(M, a.x, a.y), tick = sim.tick, wet = W0.depth(a.x, a.y) > 0, yk = youngOf(a);
+  if ((yk <= 0 && !(a.inW > 0 && wet)) || tick < a.inNo) return false;
+  const after = (t.target === a && (t.state === STALK || t.state === CHASE || t.state === FIGHT)) || (a.inW > 0 && wet) || (td < 45 && (a.momRef === null || !a.momRef.alive));   // (one with its mother keeps by her until it is the one hunted)
+  if (!after) return false;
+  if (f <= 0) { a.inWT = tick; a.inW = SWIM; a.state = IDLE; a.threat = t; a.why = WHY_IN_WATER; stop(a); a.thinkAt = tick + ST(2); return true; }
+  if (!wet) { const on = a.why === WHY_WADE_IN && a.inW > 0; if (!on && f > IN_FAR * n * yk) return false;
+    if (!firstThere(W0, M, a, t, f, on)) { if (on) a.inNo = tick + secs(6); return false; }   // (cut off: it runs as any other, and looks for the water again)
+    if (!on) sim.tally[a.k].wadedIn++; }
+  if (a.why !== WHY_WADE_IN) { a.inF = 1e9; a.inFT = tick; }
+  a.inWT = tick; a.inW = SWIM; a.state = FLEE; a.threat = t; a.why = WHY_WADE_IN; a.thinkAt = tick + ST(2); a.memDx = t.x; a.memDy = t.y; a.memDt = tick; return true;
+}
+function wading(sim, a, dt) {
+  const W0 = sim.world.wade(), M = W0.inTo(followDepth(a.threat), a.m), far = W0.at(M, a.x, a.y);
+  let p = null; if (far > 0) for (const r of [12, 6, 2]) { p = W0.on(M, a.x, a.y, r); if (p === null || r === 2 || clearWay(sim.world, a, p[0], p[1], Math.hypot(p[0] - a.x, p[1] - a.y))) break; }   // (a straight way, not across a corner)
+  if (W0.depth(a.x, a.y) <= 0) { a.inX = a.x; a.inY = a.y; }
+  if (far < a.inF - 1) { a.inF = far; a.inFT = sim.tick; } else if (sim.tick - a.inFT > IN_TRY) { a.inNo = sim.tick + TPD / 8; p = null; }   // (it cannot get in here: it runs as any other)
+  if (p === null) { stop(a); a.thinkAt = sim.tick; return; }
+  steer(sim, a, Math.atan2(p[1] - a.y, p[0] - a.x), FLAT, Math.hypot(p[0] - a.x, p[1] - a.y) + 0.5, dt);
+}
+// (a land hunter after a young fisher that has gone into the water: it follows as deep as it goes, striking if it can reach, and stops there and gives it up.
+// True when it has seen to this step)
+function afterInWater(sim, a, p, dx, dy, d, reach, dt) {
+  const w = sim.world, W0 = w.wade(), tick = sim.tick, most = followDepth(a), here = W0.depth(a.x, a.y);
+  if (W0.depth(p.x, p.y) <= 0 && here <= 0) return false;
+  const giveUp = () => { sim.tally[a.k].tooDeep++; sim.tally[a.k].ends[END_AWAY]++; a.state = IDLE; a.why = WHY_TOO_DEEP; a.nwRef = p; a.nwUntil = tick + TPD / 8; a.target = null; a.cool = tick + ST(6); a.thinkAt = tick + ST(4); turnTo(sim, a, Math.atan2(dy, dx)); stop(a); return true; };
+  if (here <= 0 && !clearWay(w, a, p.inX, p.inY, Math.hypot(p.inX - a.x, p.inY - a.y))) { if (goTo(sim, a, p.inX, p.inY, a.state === CHASE ? FLAT : 1.2, dt) < 0) return giveUp(); return true; }
+  a.inW = Math.max(0.05, most); const ux = dx / (d || 1), uy = dy / (d || 1);
+  for (let k = 2; k <= 4; k += 2) if (W0.depth(a.x + ux * k, a.y + uy * k) > most) return giveUp();
+  const x0 = a.x, y0 = a.y; steer(sim, a, Math.atan2(dy, dx), a.state === CHASE ? FLAT : 1.2, Math.max(0.5, d - reach * 0.8), dt);
+  if (Math.hypot(a.x - x0, a.y - y0) < 0.05 && ++a.stuckN >= 4) { a.stuckN = 0; return giveUp(); }
+  return true;
 }
 // (round two, "Raptors dodge": the chance a blow from a big plant eater `a` misses `b`: only when `b` is a hunter going for `a`
 // (stalking, chasing or fighting it) or backing off from it after a blow, weighs under a quarter of it, and is quicker on its feet; all of "Raptors dodge" once it is

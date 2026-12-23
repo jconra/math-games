@@ -114,7 +114,8 @@ export class Animal {
     this.nwRef = null; this.nwUntil = -1e9; this.letGo = []; this.blockN = 0; this.asideS = 0; this.squeezeT = -1e9;
     // how strong each need was when it last chose what to do (for its card): fear, thirst, hunger, rest, mate
     this.uFear = 0; this.uThirst = 0; this.uHunger = 0; this.uRest = 0; this.uMate = 0;
-    this.story = null;   // (what has happened to it (story.js): here so every animal has the same shape from the start, which the browser reads quicker)
+    this.story = null;
+    this.inW = 0; this.inWT = -1e9; this.inX = 0; this.inY = 0; this.inF = 1e9; this.inFT = -1e9; this.inNo = -1e9;   // (round twenty-seven, "Young fishers": how deep it may go now, in the water to be safe or after one there (0: not in the water); when it last needed to; where it went in)   // (what has happened to it (story.js): here so every animal has the same shape from the start, which the browser reads quicker)
   }
 }
 
@@ -429,8 +430,8 @@ export function pack(sim, out) {
       // (round twelve, a swimmer: 32 struck in the last three seconds, 64 biting now, for its Hit and Bite clips)
       | (a.sea && sim.tick - a.hitAt < 6 ? 32 : 0) | (a.sea && sim.tick - a.biteAt < 3 ? 64 : 0)
       // (round thirteen: a swimmer on the sand, 128 times where it is in its time ashore (1 up the beach .. 5 back down, 6 a hatchling's
-      // run); 1024 a land animal standing in the sea, drawn on the sea floor)
-      | (a.shore > 0 ? 128 * a.shore : 0) | (a.wade > 0 && !a.sea && sim.world.seaDepth(a.x0, a.y0) > 0 ? 1024 : 0);
+      // run); 1024 a land animal standing in the sea, drawn on the sea floor; a young fisher out of its depth swims, drawn at the top)
+      | (a.shore > 0 ? 128 * a.shore : 0) | (!a.sea && (a.wade > 0 || (a.inW > 0 && sim.world.seaDepth(a.x0, a.y0) < a.ht * 0.6)) && sim.world.seaDepth(a.x0, a.y0) > 0 ? 1024 : 0);
     out[o + 21] = 1 - a.energy / a.eMax; out[o + 24] = a.form;
   }
   return n;

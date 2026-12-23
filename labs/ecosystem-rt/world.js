@@ -14,6 +14,7 @@
 // Nothing here knows about animals: they read and eat the amounts.
 import { hash2 } from './rng.js?v=29';
 import { makeObstacles, blocks, findFine, waysOf, leastTo, nearestTo, octileOf, piecesOf, alongPieces } from './physics.js?v=29';
+import { makeWade } from './wade.js?v=29';
 
 export const TICK = 0.5;                            // seconds in a tick: the seen clock's smallest step
 export let DAY_SECS = 1800, TPD = 3600, DPY = 4, TPY = 14400, DAYX = 48;   // a day in real seconds, ticks a day, days a year, ticks a year, the day clock's multiple
@@ -178,9 +179,13 @@ export function makeWorld(seed, S, land = null, T = null) {
     // when "The fisher and the flyers fish the sea" is on) may stand in the sea no deeper than that, while it goes to or fishes at its spot
     // in the shallows (a.seaSpot), and otherwise only toward shallower water, to come out)
     canWalk(x, y, a) { if (x < 2 || y < 2 || x > world.width - 2 || y > world.height - 2) return false; if (a.flies) return true; if (!isl) return type[world.cellAt(x, y)] !== DEEP;
-      if (isl.canWalk(x, y, a.m)) return true; if (!(a.wade > 0)) return false; const d = isl.seaDepth(x, y); return d > 0 && d <= a.wade && ((a.seaSpot >= 0 && a.why === WHY_WADE) || d <= isl.seaDepth(a.x, a.y) + 0.05); },
+      if (isl.canWalk(x, y, a.m)) return !(a.inW > 0) || isl.wade().depth(a.x, a.y) <= 0 || isl.wade().depth(x, y) > 0 || isl.shoreOk(x, y, a.m);   // (round twenty-seven: out of the water, only onto joined ground)
+      // (round twenty-seven, "Young fishers": in the water to be safe, or after one there: no deeper than `inW`, see wade.js)
+      if (a.inW > 0) { const d = isl.wade().depth(x, y); return d > 0 && d <= a.inW; }
+      if (!(a.wade > 0)) return false; const d = isl.seaDepth(x, y); return d > 0 && d <= a.wade && ((a.seaSpot >= 0 && a.why === WHY_WADE) || d <= isl.seaDepth(a.x, a.y) + 0.05); },
     // (round thirteen: the sea's depth here, 0 where it is not sea)
     seaDepth: (x, y) => isl ? isl.seaDepth(x, y) : 0,
+    wade: () => isl ? isl.wade() : null,   // (round twenty-seven: the water a young fisher is safe in, wade.js; null on the lab's own land)
     slopeAt: (x, y) => isl ? isl.slopeAt(x, y) : 0,
     // (on the island: metres to WALK to fresh water from here (the land file's drink map), and the water it leads to; a way round)
     drinkD: (x, y, kg) => isl ? isl.drinkD(x, y, kg) : 0, waterFrom: (x, y, kg) => isl ? isl.waterFrom(x, y, kg) : null, waterRoute: (x, y, kg, open = false) => isl ? isl.waterRoute(x, y, kg, open) : null,
@@ -370,6 +375,10 @@ function sampleIsland(L, TT) {
     m.comp = comp; m.big = big; m.sizes = size; masks.set(cls, m); return m; };
   const clsOfKg = (kg) => kg > 1000 ? 2 : kg > 100 ? 1 : 0;
   const onMain = (x, y, kg) => { const m = maskFor(clsOfKg(kg)), i = Math.floor(x / fc), j = Math.floor(y / fc); return i >= 0 && j >= 0 && i < fn && j < fn && m.comp[j * fn + i] === m.big; };
+  // (round twenty-seven: may a body come out of the water here? Only on the ground all the rest is joined to, or against a trunk or a steep bit of its edge:
+  // a young fisher that swam to a patch cut off by cliffs and lakes lived there for good, and its young after it)
+  const shoreOk = (x, y, kg) => { const m = maskFor(clsOfKg(kg)), i = Math.floor(x / fc), j = Math.floor(y / fc); if (i < 1 || j < 1 || i >= fn - 1 || j >= fn - 1) return false; const c = m.comp[j * fn + i]; if (c >= 0) return c === m.big;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (m.comp[(j + dj) * fn + i + di] === m.big) return true; return false; };
   // (round three: the stretch a body of `kg` standing at x, y is on: its own fine cell's, else the nearest open cell's within
   // three cells; -1 if none)
   const stretchAt = (x, y, kg) => { const m = maskFor(clsOfKg(kg)), i0 = Math.floor(x / fc), j0 = Math.floor(y / fc);
@@ -478,5 +487,6 @@ function sampleIsland(L, TT) {
     let best = null, bd = 1e18; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const f = j * fn + i; if (!m[f] || m.comp[f] !== own || !(D[f] <= edge)) continue;
       const px = (i + 0.5) * fc, py = (j + 0.5) * fc, d = (px - cx) * (px - cx) + (py - cy) * (py - cy); if (d < bd) { bd = d; best = [px, py]; } }
     return best; };
-  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, seaDepth, drinkD, waterFrom, waterRoute, findPath, onMain, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), fishEdge, clearLine, obstacles: O, info };
+  let WD = null; const wade = () => WD || (WD = makeWade(L, maskFor));
+  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, seaDepth, wade, drinkD, waterFrom, waterRoute, findPath, onMain, shoreOk, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), fishEdge, clearLine, obstacles: O, info };
 }

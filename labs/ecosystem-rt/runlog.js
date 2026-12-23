@@ -94,7 +94,8 @@ export function makeTally() {
     joinedM: 0, herdGo: 0, dareLeft: 0, herdFollow: 0, groupUp: 0, pairUp: 0,
     stuckDay: 0,   // (round twenty-four: the stuck-animal alarm, behaviour.js stuckWatch)
     // (round twenty-six, raptor packs: see the columns)
-    fledBack: 0, shows: 0, showsWon: 0, showsLost: 0, showStruck: 0, gaveToPack: 0, rapHides: 0, leftTwo: 0, gathers: 0, gatherHeard: 0, gatherJoined: 0, gatherStarted: 0, gatherEnded: 0, gatherGaveUp: 0, drives: 0, cutOuts: 0, driveKills: 0 };
+    fledBack: 0, shows: 0, showsWon: 0, showsLost: 0, showStruck: 0, gaveToPack: 0, rapHides: 0, leftTwo: 0, gathers: 0, gatherHeard: 0, gatherJoined: 0, gatherStarted: 0, gatherEnded: 0, gatherGaveUp: 0, drives: 0, cutOuts: 0, driveKills: 0,
+    byWater: 0, wadedIn: 0, tooDeep: 0 };   // (round twenty-seven)
 }
 
 // ---- the columns, in order, each with what it means in plain words ----
@@ -255,7 +256,8 @@ export function logColumns(kinds) {
     ['gathers', 'Times a raptor that saw prey too big for it alone stood and called its pack to gather (The pack gathers before it starts).'], ['gather_heard', 'Pack mates that heard such a call and were free to come.'],
     ['gather_joined', 'Pack mates that came and stood with the one that called.'], ['gather_started', 'Gathers that ended in the hunt starting.'], ['gather_ended', 'Gathers that ended any other way (the prey gone from sight, or something more pressing).'],
     ['gather_gave_up', 'Gathers given up because they took too long.'], ['herd_drives', 'Times one raptor of a pack, from the far side of a herd, ran at it so it ran toward its pack (A pack cuts one out of a herd).'],
-    ['cut_out', 'Times a pack mate, once the herd ran, turned to one that fell behind or ran apart from its herd.'], ['drive_kills', 'Kills made by raptors on a hunt where one of them drove the herd.']);
+    ['cut_out', 'Times a pack mate, once the herd ran, turned to one that fell behind or ran apart from its herd.'], ['drive_kills', 'Kills made by raptors on a hunt where one of them drove the herd.'],
+    ['by_water', 'Times a young fisher that had strayed from the water set off back to it.'], ['waded_in', 'Times a young fisher hunted by a land hunter ran for the water and waded in.'], ['too_deep', 'Hunts this kind gave up because the young fisher it was after stood in water too deep for it.']);
   return C;
 }
 
@@ -313,7 +315,7 @@ export function logYear(sim) {
     { const per = TPY / TPD; row.push(r3(Y.joinGo / per), r3(Y.joined / per), r3(Y.alarms / per), r3(Y.edgeTries / per)); }
     { const per = TPY / TPD; row.push(r3(Y.joinedM / per), r3(Y.herdGo / per)); }
     row.push(Y.stuckDay);
-    row.push(Y.fledBack, Y.shows, Y.showsWon, Y.showsLost, Y.showStruck, Y.gaveToPack, Y.rapHides, Y.leftTwo, Y.gathers, Y.gatherHeard, Y.gatherJoined, Y.gatherStarted, Y.gatherEnded, Y.gatherGaveUp, Y.drives, Y.cutOuts, Y.driveKills);   // (round twenty-six)
+    row.push(Y.fledBack, Y.shows, Y.showsWon, Y.showsLost, Y.showStruck, Y.gaveToPack, Y.rapHides, Y.leftTwo, Y.gathers, Y.gatherHeard, Y.gatherJoined, Y.gatherStarted, Y.gatherEnded, Y.gatherGaveUp, Y.drives, Y.cutOuts, Y.driveKills, Y.byWater, Y.wadedIn, Y.tooDeep);   // (round twenty-six; the last three twenty-seven)
     L.rows.push(row);
     sim.tally[k] = makeTally();
   }

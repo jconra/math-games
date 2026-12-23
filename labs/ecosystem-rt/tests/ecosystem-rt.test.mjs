@@ -1969,10 +1969,62 @@ test('round twenty-seven: the quick path search gives the same ways as the old o
   assert.ok(reached > 200 && part > 100 && none > 20, 'every sort of answer was tried: ' + [reached, part, none]);
 });
 const ISL27 = !landFile('dino-island-seed7') && 'no land file here';
+test('round twenty-seven: each hunter follows into water by its own hip: a tyrant deeper than a mid hunter, a mid hunter deeper than a raptor', async () => {
+  const { followDepth } = await import('../behaviour.js?v=29'); const sim = stage({ seed: 1 }), [x, y] = landSpot(sim, 6);
+  const d = ['tyrant', 'midhunter', 'raptor'].map((k) => followDepth(put(sim, k, x, y, 1))); assert.ok(d[0] > 0.9 && d[0] < 1.5 && d[0] > d[1] && d[1] > d[2] && d[2] < 0.5, d.map((v) => v.toFixed(2)).join());
+});
+// (a spot on the island 25 to 40 m from water a young fisher is safe in from a mid hunter, open ground round it, and the way inland from it)
+function shore27(sim, lo, hi, nth = 0) { const W0 = sim.world.wade(), M = W0.inTo(0.75, 500), n = W0.n, fc = W0.fc, kg = { m: 5000 };
+  for (let f = nth * 90001; f < n * n; f += 7) { if (!(M[f] > lo && M[f] < hi)) continue; const x = (f % n + 0.5) * fc, y = (((f / n) | 0) + 0.5) * fc, p = W0.on(M, x, y, 1e9), d = Math.hypot(p[0] - x, p[1] - y); if (d < lo * 0.8) continue;
+    const ux = (x - p[0]) / d, uy = (y - p[1]) / d; let ok = true; for (let r = -4; r <= 64 && ok; r += 2) ok = sim.world.canWalk(x + ux * r, y + uy * r, kg); if (ok) return { x, y, ux, uy }; }
+  throw new Error('no such shore'); }
+test('round twenty-seven: a young fisher hunted near the water runs to it and wades in, and the mid hunter stops at the deep water and gives up; a grown one, or at 0, does not wade in', { skip: ISL27 }, async () => {
+  const { WHY_WADE_IN, WHY_IN_WATER, WHY_TOO_DEEP } = await import('../behaviour.js?v=29');
+  const go = (youngWade, grow) => { const r = { waded: 0, inWater: 0, stopped: 0, alive: 0 }; for (let seed = 1002; seed < 1008; seed++) { const sim = isl(seed, { youngWade, youngWater: 0 }); sim.runTo(Math.round(TPD * 0.4)); const s = shore27(sim, 20, 34, seed - 1002);
+    const f = put(sim, 'fisher', s.x, s.y, grow, { water: 1, tired: 0, wind: 1 }), t = put(sim, 'midhunter', s.x + s.ux * 60, s.y + s.uy * 60, 1, { water: 1, tired: 0, wind: 1 }); f.energy = f.eMax; t.energy = t.eMax * 0.25; f.h = Math.atan2(s.uy, s.ux);   // (it faces the hunter)
+    t.state = STALK; t.target = f; t.until = sim.tick + secs(120); t.thinkAt = sim.tick + secs(60); let wd = 0, iw = 0, st = 0;
+    run(sim, 90, () => { f.water = 1; if (f.why === WHY_WADE_IN) wd = 1; if (f.why === WHY_IN_WATER) iw = 1; if (t.why === WHY_TOO_DEEP) st = 1; return !f.alive; }); r.waded += wd; r.inWater += iw; r.stopped += st; r.alive += f.alive; } return r; };
+  const on = go(1, 0.4), off = go(0, 0.4), grown = go(1, 1); if (process.env.SHOW) console.log({ on, off, grown });
+  assert.ok(on.waded >= 3 && on.inWater >= 2 && on.stopped >= 1 && on.alive > off.alive, 'on: ' + JSON.stringify([on, off])); assert.ok(off.waded + off.inWater + off.stopped === 0, 'off: ' + JSON.stringify(off)); assert.ok(grown.waded + grown.inWater === 0, 'grown: ' + JSON.stringify(grown));
+});
+test('round twenty-seven: a young fisher does not run for the water past its hunter standing in the way', { skip: ISL27 }, async () => {
+  const { WHY_WADE_IN } = await import('../behaviour.js?v=29'); let past = 0, tried = 0, behind = 0;
+  for (const inWay of [true, false]) for (let k = 0; k < 6; k++) { const sim = isl(1002 + k, { youngWade: 1, youngWater: 0 }); sim.runTo(Math.round(TPD * 0.4)); const s = shore27(sim, 100, 180, k), W0 = sim.world.wade();
+    const f = put(sim, 'fisher', s.x, s.y, 0.45, { water: 1, tired: 0, wind: 1 }), p = W0.on(W0.inTo(1.1, f.m), s.x, s.y, 16), dx = p[0] - s.x, dy = p[1] - s.y, sg = inWay ? 1 : -1; f.h = Math.atan2(sg * dy, sg * dx); f.energy = f.eMax;
+    const t = put(sim, 'tyrant', s.x + sg * dx, s.y + sg * dy, 1, { water: 1, tired: 0, wind: 1 }); t.energy = t.eMax * 0.25; t.vtop *= 0.6; t.state = STALK; t.target = f; t.until = sim.tick + secs(60); t.thinkAt = sim.tick + secs(30);   // (a slow one, so that only the way matters)
+    let w = 0; f.thinkAt = sim.tick; run(sim, inWay ? 3 : 10, () => { if (f.why === WHY_WADE_IN) w = 1; return w === 1 || !f.alive; }); if (inWay) { tried++; past += w; } else behind += w; }
+  if (process.env.SHOW) console.log({ tried, past, behind }); assert.equal(past, 0, past + ' of ' + tried + ' ran for the water past the hunter'); assert.ok(behind >= 3, 'with the hunter behind it they run for the water: ' + behind);
+});
+test('round twenty-seven: the way in never leads through water deeper than a young fisher may go into', { skip: ISL27 }, async () => {
+  const { SWIM } = await import('../wade.js?v=29'); const sim = isl(1002, { youngWade: 1 }), W0 = sim.world.wade(), n = W0.n, fc = W0.fc, a = put(sim, 'fisher', 2000, 2000, 0.4); a.inW = SWIM; let ways = 0, bad = 0, far = 0;
+  for (const lv of [0.25, 0.7, 1.1]) { const M = W0.inTo(lv, a.m); for (let f = 5; f < n * n; f += 911) { if (!(M[f] > 0 && M[f] < 120)) continue; ways++; let x = (f % n + 0.5) * fc, y = (((f / n) | 0) + 0.5) * fc, k = 0;
+    for (; k < 60 && W0.at(M, x, y) > 0; k++) { const p = W0.on(M, x, y, 2); if (W0.depth(p[0], p[1]) > 0 && !sim.world.canWalk(p[0], p[1], a)) { bad++; break; } x = p[0]; y = p[1]; } if (k >= 60) far++; } }
+  assert.ok(ways > 200, ways + ' ways'); assert.equal(bad, 0, bad + ' of ' + ways + ' ways lead into water too deep for it'); assert.equal(far, 0);
+});
+test('round twenty-seven: a young fisher never comes out of the water onto ground cut off from the rest of the island', { skip: ISL27 }, async () => {
+  const { SWIM } = await import('../wade.js?v=29'); const sim = isl(1002, { youngWade: 1 }), w = sim.world, W0 = w.wade(), n = W0.n, fc = W0.fc, a = put(sim, 'fisher', 2000, 2000, 0.4); a.inW = SWIM; let beside = 0, onto = 0, led = 0;
+  const M = W0.out(a.m), cut = (x, y) => W0.depth(x, y) <= 0 && w.stretchAt(x, y, a.m) >= 0 && !w.onMain(x, y, a.m), at = (i, j) => [(i + 0.5) * fc, (j + 0.5) * fc];
+  for (let j = 3; j < n - 3; j++) for (let i = 3; i < n - 3; i++) { const [x, y] = at(i, j), d = W0.depth(x, y); if (d <= 0 || d > SWIM || (i * 7 + j * 13) % 5) continue;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const [X, Y] = at(i + di, j + dj); if (!cut(X, Y) || !w.landAt(X, Y)) continue; beside++; a.x = x; a.y = y; if (w.canWalk(X, Y, a)) { let near = false; for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) if (w.onMain(X + q * fc, Y + r * fc, a.m)) near = true; if (!near) onto++; }
+      const p = W0.on(M, x, y, 1e9); if (p !== null && cut(p[0], p[1])) led++; break; } }
+  assert.ok(beside > 100, 'such places are there to try: ' + beside); assert.equal(onto, 0, onto + ' of ' + beside + ' places let it out onto cut-off ground'); assert.equal(led, 0, led + ' of ' + beside + ' ways out lead there');
+});
+test('round twenty-seven: a young fisher alone that has strayed far from the water goes back to it; a grown one, or at 0, does not', { skip: ISL27 }, async () => {
+  const { WHY_BY_WATER } = await import('../behaviour.js?v=29');
+  const go = (youngWater, grow) => { const sim = isl(1002, { youngWater, youngWade: 0 }); sim.runTo(Math.round(TPD * 0.4)); const s = shore27(sim, 220, 300), W0 = sim.world.wade(), M = W0.inTo(0.75, 500);
+    const f = put(sim, 'fisher', s.x, s.y, grow, { water: 1, tired: 0 }); let by = 0; run(sim, 300, () => { f.energy = f.eMax; f.water = 1; f.tired = 0; if (f.why === WHY_BY_WATER) by++; return false; }); return { by, off: Math.round(W0.at(M, f.x, f.y)) }; };
+  const on = go(1, 0.4), off = go(0, 0.4), grown = go(1, 1); if (process.env.SHOW) console.log({ on, off, grown });
+  assert.ok(on.by > 0 && on.off < 100, 'on: ' + JSON.stringify(on)); assert.ok(off.by === 0 && off.off > on.off, 'off: ' + JSON.stringify(off)); assert.equal(grown.by, 0);
+});
 test('round twenty-seven: the new numbers\' ways: over the coarse map a way still gets there, open all along and about as long; a cap gives up sooner', { skip: ISL27 }, () => {
   const w0 = isl(1001, {}).world, w1 = isl(1001, { routeCoarse: 1 }).world, w2 = isl(1001, { routeCap: 2 }).world; let seed = 5; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let n = 0, la = 0, lb = 0, lost = 0, cut = 0; const B = { m: 500 };
   const len = (P, x, y) => { let d = 0; for (const p of P) { d += Math.hypot(p[0] - x, p[1] - y); x = p[0]; y = p[1]; } return d; };
   for (let t = 0; t < 4000 && n < 150; t++) { const x = 1500 + rnd() * 2500, y = 1000 + rnd() * 2000, X = x + (rnd() - 0.5) * 1600, Y = y + (rnd() - 0.5) * 1600; if (!w0.canWalk(x, y, B) || !w0.canWalk(X, Y, B)) continue; const a = w0.findPath(x, y, X, Y, 500, true); if (!a || !a.reached) continue; n++;
     const b = w1.findPath(x, y, X, Y, 500, true), c = w2.findPath(x, y, X, Y, 500, true); if (!b || !b.reached) { lost++; continue; } la += len(a, x, y); lb += len(b, x, y); if (!c || !c.reached) cut++; }
   if (process.env.SHOW) console.log({ n, lost, cut, la, lb }); assert.ok(n === 150 && lost === 0, n + ' ways, ' + lost + ' lost'); assert.ok(lb >= la * 0.999 && lb < la * 1.1, 'as long: ' + (lb / la)); assert.ok(cut > 5, 'cut short: ' + cut);
+});
+test('round twenty-seven: its numbers all start at 0 (as before) and say what they do', () => {
+  const g = C.TABLE.find((t) => t.id === 'young27'); assert.ok(g && g.label === 'Young fishers'); assert.deepEqual(g.items.map((i) => i[0]).sort(), ['youngWade', 'youngWater']);
+  for (const id of ['youngWade', 'youngWater', 'routeCoarse', 'routeCap']) { const i = item15(id); assert.equal(i[2], 0, id + ' lowest 0'); assert.ok(i[6].length > 80, id + ' has a hover text'); }
+  assert.ok(item15('youngWade')[4] <= 0.1 && item15('youngWater')[4] <= 0.1, 'dials, not switches'); assert.equal(item15('routeCoarse')[1], 0); assert.equal(item15('routeCap')[1], 0);
 });
