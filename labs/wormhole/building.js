@@ -79,7 +79,7 @@ const FURNITURE = {
     P('label', 5, -6, N, 'BUS-C', { off: [0, 1.95, -0.048] }), P('crate', -4.9, 4.9, W, 'small'), P('cabinet', 4.6, -5.76, N, 'double'),
   ],
   control: [
-    P('labConsole', 0, 6.42, N, 'window'), P('desk', -1.76, 8.3, W), P('chair', -1.0, 8.35, E, 'desk'), P('breaker', 2, 7, E, 'switches', { off: [0, 1.15, 0] }),
+    P('labConsole', 0, 6.42, N, 'window'), P('desk', -1.76, 8.52, W), P('chair', -1.0, 8.57, E, 'desk'), P('breaker', 2, 7, E, 'switches', { off: [0, 1.15, 0] }),
     P('screen', 2, 9, E, 'status', { off: [0, 1.35, 0] }), P('label', -2, 9, W, 'LAB-3 dark', { off: [0.5, 1.95, 0.004] }), P('extinguisher', 1.5, 10, S, 'red', { off: [0, 0.85, 0.02] }), P('chair', 1.3, 8.6, E, 'stool'),
   ],
   closet: [P('cabinet', 2.24, 7.4, W, 'double'), P('cabinet', 2.24, 8.65, W, 'double'), P('cabinet', 5.76, 7.2, E, 'double'), P('crate', 5.0, 8.7, E, 'small'), P('crate', 3.6, 6.9, N, 'small')],
@@ -136,6 +136,22 @@ const ON_TOP = [
   P('labTop', 1.0, -1.0, 0, 'mast'), P('labTop', 9.9, 7.6, 0, 'hut'), P('labTop', 11.4, 2.6, 1, 'air'), P('labTop', 11.4, -1.8, 1, 'air'), P('labTop', -8.0, 9.4, 0, 'tank'), P('labTop', -4.6, 9.4, 0, 'tank'),
   P('labTop', 0.0, 11.9, 0, 'air'), P('labTop', 3.8, 9.2, 0, 'duct'), P('labTop', -11.7, 3.5, 1, 'air'), P('labTop', -11.0, -2.0, 1, 'duct'), P('labTop', -9.0, -7.6, 0, 'hut'), P('labTop', 3.0, -10.6, 0, 'tank'), P('labTop', -3.0, -11.6, 0, 'air'),
 ];
+// WHAT HANGS ON A WALL must not stand in a post or a locker front: a plain panel has a post up its middle, a locker panel a
+// cabinet, and a rib stands every 2 m; the dark panel is flat. clashes(pieces): [what is in the way, the thing hung there]
+const HUNG = { screen: 0.36, breaker: 0.2, jbox: 0.2, extinguisher: 0.14 }, INWAY = { plain: 0.06, locker: 0.8, rib: 0.1 };
+export function clashes(pieces) {
+  const out = [];
+  for (const h of pieces) {
+    if (!HUNG[h.piece]) continue;
+    const c = [1, 0, -1, 0][h.turn], s = [0, 1, 0, -1][h.turn], o = h.off || [0, 0, 0], at = [h.cell[0] + o[0] * c + o[2] * s, h.cell[1] - o[0] * s + o[2] * c], k = h.turn % 2;
+    for (const w of pieces) {
+      const room = w.piece === 'rib' ? INWAY.rib : w.piece === 'wall' ? INWAY[w.variant] : null;
+      if (room == null || w.deck || w.turn !== h.turn || Math.abs(w.cell[1 - k] - at[1 - k]) > 0.3) continue;
+      if (Math.abs(w.cell[k] - at[k]) < HUNG[h.piece] + room) out.push([w, h]);
+    }
+  }
+  return out;
+}
 // the whole building: { name, grid, rooms: [{ id, name, pieces }] }, and where each zone belongs
 export function building() {
   seed = 0;
@@ -145,6 +161,7 @@ export function building() {
   // the control room's window: one big pane (parts.js), once from each side
   z('control').push(P('labWindow', 0, 6, 0, 'clear')); z('machine').push(P('labWindow', 0, 6, 2, 'clear'));
   for (const [x, zz, o, a] of PLAN.doors) z(a).push(P('wall', x, zz, o === 'h' ? 0 : 1, 'door'));
+  for (const list of Object.values(zones)) for (const [w] of clashes(list)) if (w.piece === 'wall') w.variant = 'dark';
   outside(z('skin'), z('roof'), z('under'));
   const name = Object.fromEntries([...PLAN.rooms, PLAN.hall].map((r) => [r.id, r.name]));
   return { name: 'The wormhole lab', grid: GRID, rooms: Object.entries(zones).map(([id, pieces]) => ({ id, name: name[id] || id, grid: GRID, pieces, ...(['machine', 'control', 'ceil'].includes(id) ? {} : { coarse: true }), ...(id === 'machine' ? { sky: { i: 0.5, top: 7 } } : {}) })) };

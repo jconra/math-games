@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLAN, FOOT, inFoot, kept, radiusAt, sideOf, floorShare, roomOf, whole, walkAt, walkTimes } from '../plan.js';
-import { building, machineRoom } from '../building.js';
+import { building, machineRoom, clashes } from '../building.js';
 const S = PLAN.sphere;
 
 test('the control room and the machine room are wholly inside the ball, with half a metre to spare', () => {
@@ -68,4 +68,9 @@ test('the walk is smooth: from one frame to the next the head never snaps round,
     for (let t = 1 / 60; t <= T.end; t += 1 / 60) { const b = walkAt(t, after); let dy = Math.abs(b.yaw - a.yaw) % (2 * Math.PI); dy = Math.min(dy, 2 * Math.PI - dy);
       assert.ok(dy < 0.06, `yaw ${dy.toFixed(3)} at ${t.toFixed(2)}`); assert.ok(Math.abs(b.pitch - a.pitch) < 0.004, 'pitch at ' + t.toFixed(2)); assert.ok(Math.abs(b.pos[1] - a.pos[1]) < 0.004, 'height at ' + t.toFixed(2)); a = b; }
   }
+});
+test('nothing hung on a wall stands in a post, a rib or a locker front', () => {
+  for (const r of building().rooms) assert.deepEqual(clashes(r.pieces).map(([w, h]) => `${r.id}: ${h.piece} at ${h.cell} in a ${w.piece} ${w.variant}`), []);
+  // (and the rule does see one when it is there)
+  assert.equal(clashes([{ piece: 'wall', cell: [2, 9], turn: 3, variant: 'plain' }, { piece: 'screen', cell: [2, 9], turn: 3 }]).length, 1);
 });
