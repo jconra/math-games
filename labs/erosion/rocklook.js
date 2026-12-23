@@ -31,9 +31,11 @@ export function colours(lab) { const o = {}; for (const k in PALE) o[k] = '#' + 
 
 const hash = (i, j, s) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return (h ^ (h >>> 16)) >>> 0; };
 // (a gradient noise, about -0.7 .. 0.7: smooth, and its slope smooth too, so nothing it drives ever shows an edge)
+// (the last directions worked out, by their hash: neighbours ask for the same few, and a piece of ground is made in the middle of a frame)
+const WAS = new Float64Array(1024).fill(-1), COS = new Float64Array(1024), SIN = new Float64Array(1024);
 function gnoise(x, y, s) {
   const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, q = (t) => t * t * t * (t * (t * 6 - 15) + 10), a = q(u), b = q(v);
-  const g = (di, dj) => { const t = hash(i + di, j + dj, s) / 4294967296 * 6.283185307; return Math.cos(t) * (u - di) + Math.sin(t) * (v - dj); };
+  const g = (di, dj) => { const h = hash(i + di, j + dj, s), o = h & 1023; if (WAS[o] !== h) { const t = h / 4294967296 * 6.283185307; WAS[o] = h; COS[o] = Math.cos(t); SIN[o] = Math.sin(t); } return COS[o] * (u - di) + SIN[o] * (v - dj); };
   return (g(0, 0) * (1 - a) + g(1, 0) * a) * (1 - b) + (g(0, 1) * (1 - a) + g(1, 1) * a) * b;
 }
 // (three sizes, each turned its own way so no line of the squares they are made on shows, the widest pulled about by a fourth)
@@ -44,6 +46,18 @@ export function rockNoise(seed) {
     const px = x + HIGH[0] * h, pz = z + HIGH[1] * h, wx = px + 180 * gnoise(px / 700, pz / 700, s + 7), wz = pz + 180 * gnoise(px / 700 + 40, pz / 700, s + 8);
     let v = 0; for (let k = 0; k < 3; k++) { const [L, a] = SIZES[k], [c, n] = turn[k]; v += a * gnoise((c * wx - n * wz) / L, (n * wx + c * wz) / L, s + k); }
     return 0.5 + 0.5 * Math.tanh(v * 2.3);
+  };
+}
+// the same noise read off a lattice EVERY metres apart (its smallest swing is 140 m wide, so it is the same picture), each point worked
+// out the first time it is asked for: a piece of ground made in the middle of a frame then costs next to nothing. Within span / 2 of
+// the middle; past that the edge's
+const EVERY = 16;
+export function rockField(seed, span = 8192) {
+  const f = rockNoise(seed), n = Math.round(span / EVERY) + 1, half = (n - 1) / 2, T = new Float32Array(n * n).fill(-1);
+  const at = (i, j) => { const o = j * n + i; return T[o] >= 0 ? T[o] : (T[o] = f((i - half) * EVERY, (j - half) * EVERY)); };
+  return (x, z, h = 0) => {
+    const a = Math.max(0, Math.min(n - 1.001, (x + HIGH[0] * h) / EVERY + half)), b = Math.max(0, Math.min(n - 1.001, (z + HIGH[1] * h) / EVERY + half)), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j;
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
   };
 }
 export const MOST = 1.25;

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PALE, DARK, LIGHT, ROCK, HIGH, MOST, SHADE_GLSL, colours, rockNoise, paleness, shade, noiseMap } from '../../erosion/rocklook.js?v=1';
+import { PALE, DARK, LIGHT, ROCK, HIGH, MOST, SHADE_GLSL, colours, rockNoise, rockField, paleness, shade, noiseMap } from '../../erosion/rocklook.js?v=1';
 import { PRESETS, settingsFor } from '../../erosion/presets.js';
 import { LOOK, looks, chunkArrays, morphArrays, forestCount, cellColour, rockTone, noiseOf } from '../land.js?v=6';
 import { shoreGround } from '../waterland.js?v=2';
@@ -65,11 +65,20 @@ test('no jump in the rock where a piece of ground changes its step: a corner sli
   const C = looks(), F = forestCount(L), f = shoreGround(L, chunkArrays(L, 7, 9, 1, C, F, true), C), c = shoreGround(L, chunkArrays(L, 7, 9, 2, C, F, true), C), M = morphArrays(f, c); let seen = 0;
   for (let b = 0; b < c.nj; b++) for (let a = 0; a < c.ni; a++) { const i = f.is.indexOf(c.is[a]), j = f.js.indexOf(c.js[b]); if (i < 0 || j < 0) continue; for (const d of [0, 1]) assert.ok(Math.abs(M.tone[(j * f.ni + i) * 2 + d] - c.tone[(b * c.ni + a) * 2 + d]) < 1e-6); seen++; }
   assert.ok(seen > 500); f.ring.forEach((v, r) => assert.equal(f.tone[(f.grid + r) * 2], f.tone[v * 2], 'the skirt too'));
-  assert.equal(noiseOf(L)(10, 20, 30), rockNoise(L.header.seed)(10, 20, 30), 'by the land\'s own seed');
+  const off = (n) => [[10, 20, 30], [900, -400, 80], [-1300, 700, 0]].map((p) => Math.abs(noiseOf(L)(...p) - rockNoise(n)(...p)));
+  assert.ok(Math.max(...off(L.header.seed)) < 0.02 && Math.max(...off(L.header.seed + 1)) > 0.1, 'by the land\'s own seed');
 });
 
 test('the two dials are in the Clock window, each with its words, and work the ground at once', () => {
   const s = read('../main.js'), t = read('../terrain.js');
   for (const k of ['tone', 'vary']) { const m = s.match(new RegExp("\\['" + k + "', '([^']+)', 0, 1, 0\\.01, '(.+?)', PCT\\]")); assert.ok(m && m[2].length > 60, k); }
   assert.ok(s.includes('else land.setRock(k, v);')); assert.match(t, /rockK\.value\.set\(rock\.tone, rock\.vary\)/); assert.match(t, /water\.setRock\(rock\)/, 'and the hills in the mirror');
+});
+
+test('the Dino Lab reads the noise off a lattice: the same as worked out point by point, and near nothing to ask for again', () => {
+  const f = rockNoise(7), g = rockField(7); let worst = 0, r = 1;
+  for (let k = 0; k < 20000; k++) { r = (r * 16807) % 2147483647; const x = (r % 40000) / 10 - 2000; r = (r * 16807) % 2147483647; const z = (r % 40000) / 10 - 2000, h = k % 350; worst = Math.max(worst, Math.abs(f(x, z, h) - g(x, z, h))); }
+  assert.ok(worst < 0.02, 'off by ' + worst);   // (of 1: under half a step of lightness at the variance shipped)
+  const T = (q) => { const t = performance.now(); for (let k = 0; k < 40000; k++) q((k % 200) * 9 - 900, (k / 200 | 0) * 9 - 900, k % 300); return performance.now() - t; };
+  T(f); T(g); assert.ok(Math.min(T(g), T(g), T(g)) < Math.min(T(f), T(f), T(f)) / 3, 'the lattice is no quicker than the noise');
 });

@@ -13,7 +13,7 @@
 //   forestCount(L) -> Uint16Array trees in each cell (the ground under a wood is darker: far off it wears the wood's colour)
 //   treesNear(L, x, z, r, kinds) -> by kind, the trees within r of a point: [x, y, z, size] ...
 //   grassSpots(L, x, z, r, every, seed) -> tufts on soil within r: [x, y, z, turn, size, kind 0..2] ...
-import { PALE, ROCK, rockNoise, paleness, shade } from '../erosion/rocklook.js?v=1';
+import { PALE, ROCK, rockField, paleness, shade } from '../erosion/rocklook.js?v=1';
 export const CHUNK = 64;
 // the Erosion Lab's colours for Dinosaur island (settingsFor('dino-island').colour and .rock), but for the green ground:
 // DINO VIEW 2 (the game's maker, 2026-12-21: "darker greens for jungle leaves, and less pale/yellow colors") took the
@@ -43,8 +43,9 @@ export function forestCount(L) {
 // greener near fresh water, darker under a wood, the rock in its beds as the Erosion Lab bands it
 // (the trees over the cells within ROCK_WOOD of a cell, the nearer counting more: a bell, so no cell's edge shows)
 // (BARE: the slopes, in degrees, between which a wooded rock slope goes over to a bare face)
-const BARE = [62, 80], ROCK_WOOD = 3, WOOD_W = []; for (let b = -ROCK_WOOD; b <= ROCK_WOOD; b++) for (let a = -ROCK_WOOD; a <= ROCK_WOOD; a++) WOOD_W.push([a, b, Math.exp(-(a * a + b * b) / 5)]);
-function woodRound(forest, n, i, j) { let s = 0; for (const [a, b, w] of WOOD_W) { const p = i + a, q = j + b; if (p >= 0 && q >= 0 && p < n && q < n) s += w * forest[q * n + p]; } return s; }
+const BARE = [62, 80], ROCK_WOOD = 3, WOOD_W = []; for (let b = -ROCK_WOOD; b <= ROCK_WOOD; b++) for (let a = -ROCK_WOOD; a <= ROCK_WOOD; a++) WOOD_W.push(a, b, Math.exp(-(a * a + b * b) / 5));
+// (a flat list walked by number: by triples taken apart it was five times as slow, or not, by what else was in this file)
+function woodRound(forest, n, i, j) { let s = 0; for (let o = 0; o < WOOD_W.length; o += 3) { const p = i + WOOD_W[o], q = j + WOOD_W[o + 1]; if (p >= 0 && q >= 0 && p < n && q < n) s += WOOD_W[o + 2] * forest[q * n + p]; } return s; }
 // (returns how much of the colour, by its light, is bare rock's: 0 none .. 1 all)
 const light = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
 export function cellColour(L, k, C, forest, out, o) {
@@ -80,7 +81,7 @@ export function cellColour(L, k, C, forest, out, o) {
 export function rockTone(share, u, { tone, vary } = ROCK) { return shade(paleness(u, tone, vary)).map((v) => 1 - share * (1 - Math.pow(v, 2.2))); }
 // (a land's noise, made once)
 const NOISES = new WeakMap();
-export function noiseOf(L) { let f = NOISES.get(L); if (!f) NOISES.set(L, f = rockNoise(L.header && L.header.seed != null ? L.header.seed : 7)); return f; }
+export function noiseOf(L) { let f = NOISES.get(L); if (!f) NOISES.set(L, f = rockField(L.header && L.header.seed != null ? L.header.seed : 7)); return f; }
 // THE GROUND'S KINDS for its texture (DINO GROUND 1): at each cell how much of it is sand, stony ground (scree, rock, the
 // cliffs: the shader tells a face from a ledge by its slope), wet mud and pebbles at a river's or a lake's edge, and a
 // wood's floor; what is left is the soil's grass and earth. Corners blend these across the triangles and the shader breaks
