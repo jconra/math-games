@@ -1,0 +1,15 @@
+// WHAT THE LAB'S SCREENS AND SIGNS SAY (plain words, no three.js, so the tests can read them). The station kit draws its
+// screens and stencils on two sheets, with a space station's words; signs.js paints these over them for this page only.
+export const SCREENS = {
+  // each of the kit's four screens, by the kit's own name for its place on the sheet
+  status: { title: 'WORMHOLE FIELD', bars: [['POWER', 0.84], ['FIELD', 0.92], ['COOLANT', 0.71], ['COILS', 0.55]] },
+  terminal: { lines: ['> CAPACITOR BANK ..... CHARGED', '> FIELD STRENGTH ..... 11 T', '> COIL TEMPERATURE ... 4 K', '> COOLANT PUMPS ...... OK', '> MACHINE ROOM ....... CLEAR', '> CONTROL ROOM ....... READY', '> COUNTDOWN .......... HOLD', '> _'] },
+  radar: { title: 'FIELD MAP', side: ['UPPER COIL', 'GAP', 'LOWER COIL'] },
+  math: { title: 'COUNTDOWN', clock: '00:10:00', foot: 'TEST 41' },
+};
+// stencils: [the kit's label whose place on the sheet it takes, what it says here]. Lockers and crates ask for the kit's
+// CREW and CARGO by name; the rest are this lab's signs (parts.js labSign)
+export const STENCILS = [['CREW', 'TOOLS'], ['CARGO', 'PARTS'], ['HAB-A', 'CONTROL ROOM'], ['DECK 1', 'MACHINE ROOM'], ['GALLEY', 'CONFERENCE'], ['DOCK-4', 'FABRICATORS'], ['ENG-1', 'CAPACITORS'], ['FUEL', 'PUMP ROOM'], ['HANGAR', 'STORE ROOM'],
+  ['QUARTERS', 'CLOSET'], ['BUS-C', 'COIL POWER'], ['BUS-D', 'HIGH VOLTAGE'], ['BRIDGE', 'BANK 1'], ['KESTREL', 'BANK 2'],
+  ['LAB-3', 'TEST 41'], ['O2', 'HELIUM'], ['AIR-2', 'COOLANT'], ['PAD 1', 'NO ENTRY'], ['TERMINAL', 'DATA'], ['DECK 2', 'ROOF']];
+export const SIGNS = STENCILS.slice(2).map(([, w]) => w);

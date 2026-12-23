@@ -1,10 +1,12 @@
 // THE WORMHOLE LAB (a shared tool for the dinosaur game, not part of either game): a futuristic research lab, made from
 // Pi Nebula's station kit to the floor plan the game's maker picked (plan.js, building.js), and the wormhole's perfect
 // ball cut out of it in the shader (cut.js). Before the experiment: the whole building. After: only what was inside the
-// ball, standing on the island's grass (world.js). Three machines to pick from (machines.js). A walk through it at eye
-// height, from the conference room round the hallway to the control room's window, and out of its door.
-//   ?when=before|after  ?machine=A|B|C  ?view=above|side|control|door|machine|cut|lift|walk  ?r= ?x= ?y= ?z= (the ball)
-//   ?roof=0  ?top=1 (things on the roof)  ?power=0  ?q=potato|normal|gaming  ?bake=live (work the light out instead of loading lab.bake)  ?studio (no menus)
+// ball, standing on the island's grass (world.js), its power out: dark but for the day coming in where the ball opened it
+// (daylight.js). A walk through it at eye height, from the conference room round the hallway to the control room's window,
+// and out of its door. Kept light for phones: lighter shapes (lean.js), and only the rooms that can be seen drawn (see.js).
+//   ?when=before|after  ?view=above|side|control|door|machine|cut|table|lift|walk  ?r= ?x= ?y= ?z= (the ball)
+//   ?roof=0  ?lights=1 (the lab's lights on after the experiment, to look around)  ?q=potato|normal|gaming
+//   ?bake=live (work the light out instead of loading lab.bake)  ?studio (no menus)
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -14,12 +16,15 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildRoom, updateDoors, setDoors } from '../../pi-nebula/kit/layout.js';
 import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
 import { loadBake, packBake } from '../../pi-nebula/kit/bakefile.js';
-import './parts.js?v=1';
-import { PLAN, walkAt, walkTimes, radiusAt, floorShare, whole, roomOf } from './plan.js?v=1';
-import { building, machineRoom, roofThings } from './building.js?v=1';
-import { MACHINES } from './machines.js?v=1';
-import { makeCutter, cutMaterial, calm, stampPieces, BALL } from './cut.js?v=1';
-import { makeWorld, SUN } from './world.js?v=1';
+import './lean.js?v=1';
+import './signs.js?v=1';
+import './parts.js?v=2';
+import { PLAN, walkAt, walkTimes, radiusAt, floorShare, whole } from './plan.js?v=2';
+import { building } from './building.js?v=2';
+import { makeCutter, cutMaterial, calm, stampPieces, BALL } from './cut.js?v=2';
+import { DAY } from './daylight.js?v=1';
+import { seen, lightsOn } from './see.js?v=1';
+import { makeWorld } from './world.js?v=2';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeMenus } from './windows.js?v=1';
 import { makeCamera } from './orbit.js?v=1';
@@ -32,7 +37,7 @@ const canvas = $('c');
 
 // ── what is on show ──
 const num = (k, d) => (Q.get(k) != null && isFinite(+Q.get(k)) ? +Q.get(k) : d);
-const S = { after: Q.get('when') !== 'before', machine: MACHINES[Q.get('machine')] ? Q.get('machine') : 'A', roof: Q.get('roof') !== '0', top: Q.get('top') === '1', power: Q.get('power') !== '0', lift: false, doors: 'auto',
+const S = { after: Q.get('when') !== 'before', roof: Q.get('roof') !== '0', lights: Q.get('lights') === '1', lift: false, doors: 'auto',
   ball: { r: num('r', PLAN.sphere.r), x: num('x', PLAN.sphere.x), y: num('y', PLAN.sphere.y), z: num('z', PLAN.sphere.z) } };
 
 // ── the renderer and its tiers ──
@@ -43,80 +48,91 @@ const LOOK = { potato: { ratio: 1, shadow: 1024, soft: false, probe: 64, bloom: 
 let pick = chooseTier(renderer), tier = pick.tier;
 renderer.shadowMap.type = LOOK[tier].soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(48, 1, 0.1, 1500);
-const world = makeWorld(); scene.add(world.group);
+const world = makeWorld(); scene.add(world.group); const SUNLIGHT = world.sun.intensity;
 const fill = new THREE.HemisphereLight(0xdde2e8, 0x5d6065, 0.75); scene.add(fill);
 KU.aoDirect.value = 0.6; KU.bakeGain.value = 1;
 world.sun.shadow.mapSize.setScalar(LOOK[tier].shadow);
 
 // ── the building, its light, its materials: a set for the machine room, one for the other rooms, one for the outside ──
-const SETS = {}, CUTS = {};
+const SETS = {}, CUTS = {}, OUTSIDE = new Set(['skin', 'roof', 'under', 'top']);
 for (const k of ['machine', 'rooms', 'out']) {
-  const lit = (set) => { for (const n of ['solid', 'floor', 'decal', 'solidInst', 'floorInst', 'decalInst']) calm(set[n]); return set; };
+  const lit = (set) => { for (const n of ['solid', 'floor', 'decal', 'solidInst', 'floorInst', 'decalInst']) calm(set[n], k !== 'out'); return set; };
   SETS[k] = lit(makeMaterials()); CUTS[k] = {};
   const M = lit(makeMaterials()); for (const n of ['solid', 'floor', 'decal', 'screen', 'glow', 'glass']) CUTS[k][n] = n === 'solid' ? M[n] : cutMaterial(M[n]);
   if (k === 'rooms') CUTS.leaf = Object.fromEntries(['solid', 'decal', 'glass', 'glow', 'screen'].map((n) => { const m = M[n + 'Inst']; return [n, m === M[n] ? CUTS[k][n] : cutMaterial(m, { caps: n === 'solid' })]; }));
 }
 for (const set of Object.values(SETS)) for (const m of [set.solid, set.floor, set.solidInst]) m.shadowSide = THREE.DoubleSide;      // (the kit's panels have no backs)
-const setOf = (zone) => (zone === 'machine' || zone.startsWith('mach') ? 'machine' : ['skin', 'roof', 'under', 'top'].includes(zone) ? 'out' : 'rooms');
-const plan = building(), machineRooms = Object.keys(MACHINES).map(machineRoom), topRoom = roofThings();
-stampPieces([...plan.rooms, ...machineRooms, topRoom]);
-const saved = Q.get('bake') === 'live' ? null : await loadBake('lab.bake?v=1');
+const setOf = (zone) => (zone === 'machine' || zone === 'ceil:machine' ? 'machine' : OUTSIDE.has(zone) ? 'out' : 'rooms');
+const plan = building(); stampPieces(plan.rooms);
+const saved = Q.get('bake') === 'live' ? null : await loadBake('lab.bake?v=2');
 const bake = tier === 'potato' ? { voxel: 0.1, rays: 16, shadows: true } : { voxel: 0.08, rays: 28, shadows: true };
 if (Q.get('bake') === 'live') Object.assign(bake, { voxel: num('voxel', 0.08), rays: num('rays', 28) });
-const tick0 = () => new Promise((go) => setTimeout(go, 0));
-await tick0();
-const opts = { bake, saved, zoneMats: (id) => SETS[setOf(id)] };
-const built = buildRoom({ name: plan.name, grid: plan.grid, rooms: plan.rooms }, SETS.rooms, opts); scene.add(built.group);
-const machines = {}; for (const r of machineRooms) { await tick0(); machines[r.id.at(-1)] = buildRoom({ name: r.name, rooms: [r] }, SETS.machine, opts); scene.add(machines[r.id.at(-1)].group); }
-const onTop = buildRoom({ name: topRoom.name, rooms: [topRoom] }, SETS.out, opts); scene.add(onTop.group);
-const all = [built, ...Object.values(machines), onTop];
-for (const b of all) if (b.stats.problems.length) console.warn('wormhole lab: ' + b.stats.problems.join('; '));
-const cutter = makeCutter();
+await new Promise((go) => setTimeout(go, 0));
+const built = buildRoom({ name: plan.name, grid: plan.grid, rooms: plan.rooms }, SETS.rooms, { bake, saved, zoneMats: (id) => SETS[setOf(id)] }); scene.add(built.group);
+if (built.stats.problems.length) console.warn('wormhole lab: ' + built.stats.problems.join('; '));
+const cutter = makeCutter({ setOf, outdoors: ['out'] });
 for (const k of ['machine', 'rooms', 'out']) { CUTS[k].solid.userData.parts = cutter.parted; cutMaterial(CUTS[k].solid, { caps: true }); }
-for (const b of all) cutter.add(b, (id) => (id === 'leaf' ? CUTS.leaf : CUTS[setOf(id)]));
+cutter.add(built, (id) => (id === 'leaf' ? CUTS.leaf : CUTS[setOf(id)]));
 scene.add(cutter.group);
-for (const b of all) b.group.traverse((o) => { o.updateMatrixWorld(); });
+built.group.traverse((o) => { o.updateMatrixWorld(); });
 
 // ── light from all round: a picture taken in the machine room, one in the hallway, and the open sky for the outside ──
 const pmrem = new THREE.PMREMGenerator(renderer);
 function probes() {
-  const size = LOOK[tier].probe, matsOf = (k) => [...Object.values(SETS[k]), ...Object.values(CUTS[k]), ...(k === 'rooms' ? Object.values(CUTS.leaf) : [])];
-  const give = (k, t, gain) => { for (const m of matsOf(k)) if ('envMapIntensity' in m) { m.envMap = t; m.envMapIntensity = m.transparent ? 0.35 : gain; m.userData.gain = m.envMapIntensity; m.needsUpdate = true; } };
+  world.sky.mesh.visible = world.ground.visible = true; world.sun.intensity = SUNLIGHT;
+  const size = LOOK[tier].probe, matsOf = (k) => [...Object.values(SETS[k]), ...Object.values(CUTS[k]), ...(k === 'rooms' ? Object.values(CUTS.leaf) : []), cutter.capSet(k).mat];
+  const give = (k, t, gain) => { for (const m of matsOf(k)) if ('envMapIntensity' in m) { m.envMap = t; m.envMapIntensity = (m.transparent ? 0.35 : gain) * (m === cutter.capSet(k).mat ? 0.5 : 1); m.userData.gain = m.envMapIntensity; m.needsUpdate = true; } };
   // (the sky, for the outside; the ground's bounce from its own colour)
   const sc = new THREE.Scene(), dome = world.sky.mesh; world.sky.update(camera, 0); const was = dome.position.clone(); dome.position.set(0, 0, 0); sc.add(dome);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(700, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x59604a })); floor.position.y = -2; sc.add(floor);
-  const out = pmrem.fromScene(sc, 0, 0.1, 1200).texture; world.group.add(dome); dome.position.copy(was); give('out', out, 0.85); cutter.capMat.envMap = out; cutter.capMat.envMapIntensity = 0.5;
+  const out = pmrem.fromScene(sc, 0, 0.1, 1200).texture; world.group.add(dome); dome.position.copy(was); give('out', out, 0.85);
   world.ground.material.envMap = world.soil.material.envMap = out; world.ground.material.envMapIntensity = world.soil.material.envMapIntensity = 0.5;
-  const lamps = S.power; S.power = true; show(null, true); S.power = lamps; const seen = [world.sky.mesh, world.sun]; for (const o of seen) o.visible = false;
+  show(null, true); drawAll(); const day = [world.sky.mesh, world.sun]; for (const o of day) o.visible = false;
   for (const [k, at] of [['machine', [3.4, 2.2, 4.6]], ['rooms', [12, 1.7, 12]]]) {
     const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.05, 60, rt); cc.position.set(...at); scene.add(cc); give(k, null, 1);
     for (let i = 0; i < 2; i++) { cc.update(renderer, scene); give(k, pmrem.fromCubemap(rt.texture).texture, 1.25); }
     scene.remove(cc); rt.dispose();
   }
-  for (const o of seen) o.visible = true;
+  for (const o of day) o.visible = true;
 }
 
-// the power: on, or failed (after the experiment the only light is the day coming in at the cut sides)
+// the power: on, or failed (after the experiment the only light is the day coming in at the cut sides, and at an open door)
 function power(on) {
   KU.bakeGain.value = on ? 1 : 0.035; fill.intensity = on ? 0.75 : 0.6;
-  for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) for (const [k, m] of Object.entries(set)) { if (k.startsWith('glow') || k.startsWith('screen')) m.color.setScalar(on ? 1 : k.startsWith('glow') ? 0.035 : 0.05); if (m.userData.gain != null) m.envMapIntensity = m.userData.gain * (on || set === SETS.out || set === CUTS.out ? 1 : 0.16); }
+  for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) for (const [k, m] of Object.entries(set)) { if (k.startsWith('glow') || k.startsWith('screen')) m.color.setScalar(on ? 1 : k.startsWith('glow') ? 0.006 : 0.03); if (m.userData.gain != null) m.envMapIntensity = m.userData.gain * (on || set === SETS.out || set === CUTS.out ? 1 : 0.16); }
+  for (const [k, C] of Object.entries(cutter.caps)) if (C.mat.userData.gain != null) C.mat.envMapIntensity = C.mat.userData.gain * (on || k === 'out' ? 1 : 0.16);
 }
 
-// ── show: the machine picked, whole or cut, the roof on or off, on the ground or lifted out ──
+// ── show: whole or cut, the roof on or off, on the ground or lifted out ──
 const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); ghost.shadowSide = THREE.DoubleSide;
-const OFF = new Set(['ceil', 'roof']);
+const lid = (id) => id === 'roof' || id === 'top' || id.startsWith('ceil:');
+let wholeRooms = [], shadowsDue = true;
 function show(ball = S.after ? S.ball : null, roof = S.roof) {
-  for (const [k, b] of Object.entries(machines)) { const on = k === S.machine; b.group.visible = on; for (const z of b.zones) z.group.visible = on; }
-  // (what is under the floor shows only with the ball lifted out: on the ground, the floor and the earth cover it)
-  for (const z of built.zones) if (z.id === 'under') z.group.visible = S.lift && !!ball;
-  onTop.group.visible = S.top && roof; for (const z of onTop.zones) z.group.visible = onTop.group.visible;
-  power(S.power);
-  cutter.apply(ball, (id) => !roof && OFF.has(id));
+  power(lightsOn(!!ball, S.lights) && !S.dark);        // (dark: the tests' own, the building whole with its power out)
+  cutter.apply(ball, (id) => (!roof && lid(id)) || (id === 'under' && !S.lift));
   // (the roof off: not drawn, but it still keeps the sun out, so the rooms look as they do with it on)
-  for (const M of cutter.meshes) if (OFF.has(M.z.id)) { M.own ||= [M.m.material, M.cm.material]; M.m.material = roof ? M.own[0] : ghost; M.cm.material = roof ? M.own[1] : ghost; if (M.m.name === 'glow' || M.m.name === 'glass' || M.m.name === 'decal') { if (!roof) M.m.visible = M.cm.visible = false; } }
+  for (const M of cutter.meshes) if (lid(M.z.id)) { M.own ||= [M.m.material, M.cm.material]; M.m.material = roof ? M.own[0] : ghost; M.cm.material = roof ? M.own[1] : ghost; if (M.m.name === 'glow' || M.m.name === 'glass' || M.m.name === 'decal') { if (!roof) M.m.visible = M.cm.visible = false; } }
   if (ball) { BALL.c.value.set(ball.x, ball.y, ball.z); BALL.r.value = ball.r; }
-  world.set(!!ball, S.lift && !!ball);
-  renderer.shadowMap.needsUpdate = true;
+  // (the rooms the ball left whole, each with its door: no day in them but what comes in there)
+  wholeRooms = ball ? PLAN.rooms.filter((r) => whole(ball, r, 0.1)).slice(0, 3).map((r) => { const d = PLAN.doors.find((q) => q[3] === r.id); return { x: r.x, z: r.z, gate: [d[0], d[1], d[2], 0], door: built.doors.find((q) => q.at[0] === d[0] && q.at[1] === d[1]) }; }) : [];
+  daylightIn(); world.set(!!ball, S.lift && !!ball);
+  shadowsDue = true;
+}
+function daylightIn() { for (const w of wholeRooms) w.gate[3] = w.door.t; DAY.set(S.after ? S.ball : null, wholeRooms); }
+
+// ── which rooms are drawn (see.js), looked at again every frame; the sun's shadows always know the whole building ──
+const PM = new THREE.Matrix4(), blind = new THREE.PerspectiveCamera(1, 1, 0.1, 0.2), dot = new THREE.WebGLRenderTarget(1, 1); blind.position.set(0, -900, 0); blind.rotation.x = -Math.PI / 2; blind.updateMatrixWorld();
+const doorOf = new Map(built.doors.map((D) => [D.at.join(), D])), shutDoor = (P) => !!P.door && doorOf.get(P.door.join()).t < 0.01;
+function drawAll() { for (const z of built.zones) z.group.visible = z.id !== 'under' || S.lift; cutter.group.visible = true; }
+function shadows() { drawAll(); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(dot); renderer.render(scene, blind); renderer.setRenderTarget(null); shadowsDue = false; }
+let drawn = { rooms: new Set(), out: true };
+function look() {
+  if (shadowsDue) shadows();
+  PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); drawn = seen({ eye: cam.pos, pm: PM.elements, ball: S.after ? S.ball : null, roof: S.roof && !Q.has('all'), shut: shutDoor });
+  const R = drawn.rooms; for (const z of built.zones) { const [kind, id] = z.id.split(':'); z.group.visible = kind === 'under' ? S.lift : OUTSIDE.has(kind) ? drawn.out : kind === 'door' ? R.has(id) || R.has('hall') : R.has(id || kind); }
+  cutter.group.visible = drawn.out;
+  // (where no opening shows the outside, there is none: no sky, no ground, no sun, so not one dot of it gets in at a seam)
+  world.sky.mesh.visible = world.ground.visible = drawn.out; world.sun.intensity = drawn.out ? SUNLIGHT : 0;
 }
 
 // ── the picture: straight to the screen, or (gaming) with the strips' bloom ──
@@ -125,7 +141,7 @@ function setup() {
   const L = LOOK[tier]; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, L.ratio));
   renderer.shadowMap.type = L.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   if (world.sun.shadow.mapSize.x !== L.shadow) { world.sun.shadow.mapSize.setScalar(L.shadow); world.sun.shadow.map?.dispose(); world.sun.shadow.map = null; }
-  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); renderer.shadowMap.needsUpdate = true;
+  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); shadowsDue = true;
   composer?.dispose(); composer = null;
   if (L.bloom) {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
@@ -139,7 +155,10 @@ let baseFov = 48;
 function lens() { camera.fov = camera.aspect < 1 ? Math.min(82, baseFov * (baseFov > 55 ? 1.18 : 1.0)) : baseFov; const P = cam.pos, inside = P.y < 9 && Math.abs(P.x) < 24 && P.z > -26 && P.z < 24; camera.near = inside ? 0.05 : 0.4; camera.updateProjectionMatrix(); }
 function draw() {
   lens(); camera.position.copy(cam.pos); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); camera.updateMatrixWorld();
-  world.sun.shadow.updateMatrices?.(world.sun); BALL.sun.value = world.sun.shadow.matrix;
+  look(); paint();
+}
+function paint() {
+  BALL.sun.value = world.sun.shadow.matrix;
   if (composer) composer.render(); else { renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, camera); sceneCalls = renderer.info.render.calls; sceneTris = renderer.info.render.triangles; }
 }
 
@@ -152,7 +171,8 @@ const VIEWS = {
   machine: ['Machine', 'In the machine room.', () => [[3.1, 1.7, 5.3], [0, 3.2, 0], 74]],
   control: ['Window', 'In the control room, at the window onto the machine.', () => [[0.6, 1.65, 8.0], [0, 2.6, 0], 66]],
   door: ['Door', 'In the control room, looking out of its open door.', () => [[-0.35, 1.65, 8.0], [0.1, 1.5, 14], 66]],
-  cut: ['Cut', 'The cut, close to: a wall sliced through, seen from outside the ball.', () => [[-14.6, 2.2, 9.6], [-10.6, 1.5, 6.2], 50]],
+  cut: ['Cut', 'The cut, close to: walls sliced through, seen from outside the ball.', () => [[10.9, 1.7, 11.4], [7.4, 1.6, 8.4], 46]],
+  table: ['Table', 'What came through of the conference room: the end of its long table and two chairs.', () => [[-3.2, 1.7, -16.4], [0.1, 1.0, -11.6], 50]],
 };
 let view = 'above', CAM = null, walk = null;
 function lookFrom(from, at) { cam.pos.set(...from); const d = [at[0] - from[0], at[1] - from[1], at[2] - from[2]]; cam.yaw = Math.atan2(-d[0], -d[2]); cam.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); CAM?.lookFrom(from, at); }
@@ -174,8 +194,8 @@ canvas.addEventListener('pointerdown', () => { if (walk) { walk = null; syncWalk
 
 // ── the menus ──
 const MENU = [
-  { id: 'cut', label: 'The ball', title: 'The ball the wormhole cut: before or after, how big, where its middle is, the roof, lifting it out' },
-  { id: 'machine', label: 'Machine', title: 'Three wormhole machines to pick from' }, { id: 'walk', label: 'Walk it', title: 'Walk through the lab at eye height' },
+  { id: 'cut', label: 'The ball', title: 'The ball the wormhole cut: before or after, how big, where its middle is, the lights, the roof, lifting it out' },
+  { id: 'walk', label: 'Walk it', title: 'Walk through the lab at eye height' },
   { id: 'view', label: 'View', title: 'Doors, and how much the picture asks of the computer' }, { id: 'numbers', label: 'Numbers', title: 'What comes through, and what it costs to draw' },
 ];
 const wins = {}, menus = studio ? null : makeMenus({ items: MENU, title: 'Wormhole', store: 'wormholelab.windows.v1', onOpen: (id, on) => { if (on) openWin(id); }, top: () => $('top').getBoundingClientRect().bottom });
@@ -195,15 +215,16 @@ function openWin(id) {
   if (!wins[id]) {
     const body = menus.body(id), W = wins[id] = [], add = (...cs) => { const s = el('div', 'cw-sec'); for (const c of cs) { s.append(c.row || c); if (c.sync) W.push(c); } body.append(s); };
     if (id === 'cut') {
-      add(chipsRow('When', 'Before the experiment the building is whole; after it only what was inside the ball is here.', [['b', 'Before'], ['a', 'After']], () => (S.after ? 'a' : 'b'), (v) => setWhen(v === 'a')));
+      add(chipsRow('When', 'Before the experiment the building is whole; after it only what was inside the ball is here.', [['b', 'Before'], ['a', 'After']], () => (S.after ? 'a' : 'b'), (v) => setWhen(v === 'a')),
+        chipsRow('Lights on', 'The power fails in the experiment, so after it the lab is dark. Lights on, to look around.', [[false, 'Out'], [true, 'On (to look around)']], () => !S.after || S.lights, (v) => { S.lights = v; show(); }));
       add(slider('Size', 'From the ball\'s middle to its edge.', 8, 17, 0.1, () => S.ball.r, ballSet('r')), slider('Side to side', 'The ball\'s middle, left or right of the machine.', -6, 6, 0.1, () => S.ball.x, ballSet('x')),
         slider('Front to back', 'The ball\'s middle, toward the conference room (less) or the control room\'s door (more).', -6, 6, 0.1, () => S.ball.z, ballSet('z')), slider('Height', 'How high the ball\'s middle is over the floor.', 0, 7, 0.1, () => S.ball.y, ballSet('y')),
         chipsRow('', 'Put the ball back as the plan has it.', [['r', 'As the plan has it']], () => null, () => { Object.assign(S.ball, PLAN.sphere); show(); }));
-      add(chipsRow('Roof', 'Take the roof and ceilings off to look in.', [[true, 'On'], [false, 'Off']], () => S.roof, (v) => { S.roof = v; show(); }), chipsRow('On the roof', 'Air units, tanks, a stair hut and a mast on the roof, so the ball has more to cut up there.', [[false, 'Bare'], [true, 'Things on it']], () => S.top, (v) => { S.top = v; show(); }), chipsRow('Lift it out', 'The whole cut ball by itself, with the earth and pipes that came with it.', [[false, 'On the ground'], [true, 'Lifted out']], () => S.lift, (v) => { if (v) setView('lift'); else { S.lift = false; show(); } }));
-    } else if (id === 'machine') add(chipsRow('Machine', 'Which machine stands in the middle.', Object.entries(MACHINES).map(([k, m]) => [k, k + ' · ' + m.name, m.about]), () => S.machine, (v) => { S.machine = v; show(); }), el('div', 'cw-note', Object.entries(MACHINES).map(([k, m]) => k + ': ' + m.about).join(' ')));
+      add(chipsRow('Roof', 'Take the roof and ceilings off to look in.', [[true, 'On'], [false, 'Off']], () => S.roof, (v) => { S.roof = v; show(); }), chipsRow('Lift it out', 'The whole cut ball by itself, with the earth and pipes that came with it.', [[false, 'On the ground'], [true, 'Lifted out']], () => S.lift, (v) => { if (v) setView('lift'); else { S.lift = false; show(); } }));
+    }
     else if (id === 'walk') { const go = chipsRow('Walk', 'From the conference room, round the hallway, to the control room\'s window, then out of its door.', [['go', 'Start'], ['hold', 'Hold / go on'], ['stop', 'Stop']], () => (walk ? (walk.on ? 'go' : 'hold') : null), (v) => { if (v === 'go') startWalk(); else if (v === 'hold' && walk) walk.on = !walk.on; else if (v === 'stop') { walk = null; sync(); } });
       add(go, slider('How far', 'Drag to go anywhere along the walk.', 0, 1, 0.002, () => (walk ? walk.t / walkTimes(S.after).end : 0), (v) => { if (!walk) startWalk(); walk.on = false; walk.t = v * walkTimes(S.after).end; }, (v) => Math.round(v * walkTimes(S.after).end) + ' s'), el('div', 'cw-note', 'Do it before and after: the way there is the same, and in the after the hallway is gone where the ball ended.')); }
-    else if (id === 'view') add(chipsRow('Power', 'The lab\'s own lights: on, or out, as when the power fails.', [[true, 'On'], [false, 'Out']], () => S.power, (v) => { S.power = v; show(); }), chipsRow('Doors', 'They open as you come near, or stay open or shut.', [['auto', 'By themselves'], ['open', 'Open'], ['shut', 'Shut']], () => S.doors, (v) => { S.doors = v; }), chipsRow('Quality', 'How much the picture asks of the computer.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (v) => { tier = v; saveTier(v); probes(); show(); setup(); }));
+    else if (id === 'view') add(chipsRow('Doors', 'They open as you come near, or stay open or shut.', [['auto', 'By themselves'], ['open', 'Open'], ['shut', 'Shut']], () => S.doors, (v) => { S.doors = v; }), chipsRow('Quality', 'How much the picture asks of the computer.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (v) => { tier = v; saveTier(v); probes(); show(); setup(); }));
     else { const box = el('div', 'cw-sum'); add(box); W.push({ sync: () => { box.innerHTML = ''; for (const s of numbers()) box.append(el('div', '', s)); } }); }
   }
   for (const c of wins[id]) c.sync();
@@ -219,7 +240,7 @@ function syncWalk() { if (menus && wins.walk && menus.isOpen('walk')) for (const
 
 const RAY = new THREE.Raycaster();
 function pickAt(cx, cy, ray) {
-  RAY.set(new THREE.Vector3(...ray.o), new THREE.Vector3(...ray.d)); const list = []; for (const M of cutter.meshes) if (M.z.group.visible && (S.roof || !OFF.has(M.z.id))) { if (M.m.visible) list.push(M.m); if (M.cm.visible) list.push(M.cm); }
+  RAY.set(new THREE.Vector3(...ray.o), new THREE.Vector3(...ray.d)); const list = []; for (const M of cutter.meshes) if (M.z.group.visible && (S.roof || !lid(M.z.id))) { if (M.m.visible) list.push(M.m); if (M.cm.visible) list.push(M.cm); }
   const b = S.ball, h = RAY.intersectObjects(list, false).find((q) => !S.after || q.point.distanceTo(new THREE.Vector3(b.x, b.y, b.z)) <= b.r); if (h) return h.point.toArray();
   return ray.d[1] < -1e-3 ? [0, 1, 2].map((i) => ray.o[i] - ray.d[i] * ray.o[1] / ray.d[1]) : null;
 }
@@ -233,23 +254,31 @@ function step(dt) {
   if (walk && walk.on) { walk.t += dt; const T = walkTimes(S.after); if (walk.t >= T.end) { walk.t = T.end; walk.on = false; } }
   if (walk) poseWalk(); else CAM.update(dt);
   KU.time.value += dt; world.sky.update({ position: cam.pos }, dt);
-  if (updateDoors(built.doors, cam.pos, dt, S.doors)) renderer.shadowMap.needsUpdate = true;
+  // (before the experiment no sun gets in, so a door moving changes no shadow)
+  if (updateDoors(built.doors, cam.pos, dt, S.doors) && S.after) { daylightIn(); shadowsDue = true; }
 }
 function frame(now) {
   requestAnimationFrame(frame); if (held) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now; frames++; step(dt); draw();
-  if (now - shown > 500) { fps = frames * 1000 / (now - shown); frames = 0; shown = now; status.textContent = (walk ? walkAt(walk.t, S.after).stage + ' · ' : '') + `${S.after ? 'after' : 'before'} · machine ${S.machine} · ${fps.toFixed(0)} fps`; if (menus && menus.isOpen('numbers')) for (const c of wins.numbers || []) c.sync(); if (walk) syncWalk(); }
+  if (now - shown > 500) { fps = frames * 1000 / (now - shown); frames = 0; shown = now; status.textContent = (walk ? walkAt(walk.t, S.after).stage + ' · ' : '') + `${S.after ? 'after' : 'before'} · ${fps.toFixed(0)} fps`; if (menus && menus.isOpen('numbers')) for (const c of wins.numbers || []) c.sync(); if (walk) syncWalk(); }
 }
-probes(); show(); setup(); addEventListener('resize', resize);
+probes(); show(); setup(); warm(); addEventListener('resize', resize);
+// (every room drawn once behind the loading notice, whole and cut, so that none has to be sent to the graphics card, nor any
+// material made ready, in the middle of a walk; to the page itself, since a material is made ready for where it is drawn)
+function warm() {
+  const off = []; camera.position.set(0, 30, 40); camera.lookAt(0, 0, 0); camera.updateMatrixWorld(); scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
+  for (const ball of S.after ? [null, S.ball] : [S.ball, null]) { show(ball); shadows(); paint(); }
+  for (const o of off) o.frustumCulled = true; shadowsDue = true;
+}
 const v0 = Q.get('view'); if (v0 === 'walk') startWalk(num('t', 0)); else setView(v0 === 'lift' || VIEWS[v0] ? v0 : 'above');
 // (a first visit: on a wide screen the ball's window open, on a phone the menu shrunk to its bar)
 { let fresh = true; try { fresh = !sessionStorage.getItem('wormholelab.windows.v1'); } catch (_) { /* not kept */ } if (menus && fresh) requestAnimationFrame(() => { if (phone) menus.minimise(true); else if (innerWidth > 1000) menus.open('cut', true); }); }
 sync(); draw(); $('loading').remove(); requestAnimationFrame(frame);
 
 // (the pictures' and tests' hook)
-window.__wh = { S, cam, camera, renderer, scene, world, built, machines, cutter, THREE, show, setView, setWhen, startWalk, lookFrom, walkTimes, sync, numbers, setDoors: (t) => { setDoors(built.doors, t); renderer.shadowMap.needsUpdate = true; },
-  get walk() { return walk; }, set walk(w) { walk = w; }, step, draw, fov: (f) => { baseFov = f; }, tier: (t) => { tier = t; probes(); show(); setup(); }, get tierNow() { return tier; }, why: pick.why, info: () => ({ calls: sceneCalls, tris: sceneTris, ...cutter.stats, bake: all.map((b) => b.stats.bake), problems: all.flatMap((b) => b.stats.problems) }),
-  bake: async () => { const b = await packBake(all.flatMap((q) => q.zones).map((z) => ({ id: z.id, meshes: Object.fromEntries(['solid', 'floor', 'decal'].filter((k) => z.merged[k]).map((k) => [k, z.merged[k]])) })), { lab: 'wormhole' }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, ready: true };
+window.__wh = { S, cam, camera, renderer, scene, world, built, cutter, look, get drawn() { return drawn; }, shadowsDue: () => { shadowsDue = true; }, THREE, show, setView, setWhen, startWalk, lookFrom, walkTimes, sync, numbers, setDoors: (t) => { setDoors(built.doors, t); daylightIn(); shadowsDue = true; },
+  get walk() { return walk; }, set walk(w) { walk = w; }, step, draw, fov: (f) => { baseFov = f; }, tier: (t) => { tier = t; probes(); show(); setup(); }, get tierNow() { return tier; }, why: pick.why, info: () => ({ calls: sceneCalls, tris: sceneTris, ...cutter.stats, bake: [built.stats.bake], problems: built.stats.problems }),
+  bake: async () => { const b = await packBake(built.zones.map((z) => ({ id: z.id, meshes: Object.fromEntries(['solid', 'floor', 'decal'].filter((k) => z.merged[k]).map((k) => [k, z.merged[k]])) })), { lab: 'wormhole' }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, ready: true };
 // ---- hover tips: every control's description shows as soon as the pointer rests on it (the browser's own tooltip only
 // appears after holding still for a second or two, so it went unseen); on a touch screen, tapping a control's name shows it
 {
