@@ -8,6 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { ISLAND_LEAVES, islandRecipes } from '../leaves.js';
 import { RECIPE } from '../../flora/lib/recipes.js?v=49';
 import { loadLand } from '../../ecosystem-rt/island.js';
+import { KINDS } from '../jungle.js';
+
+// (the island's own variations, kinds.js, by the library kind each is made from)
+const FROM = { fig: 'banyan', crown: 'roundCrown', tall: 'roundCrown', tallDark: 'roundCrown', tallIvy: 'roundCrown', figBush: 'hazel', palmTall: 'palm', longGrass: 'grassWall' };
 
 const LAND = fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url));
 // CIELAB lightness, strength of colour and hue (degrees) of an sRGB hex colour
@@ -22,12 +26,13 @@ test('every kind of plant on the island has its own leaf colours', async () => {
   const L = await loadLand('dino-island-seed7', LAND), kinds = L.header.treeKinds;
   assert.ok(kinds.length >= 5);
   const R = islandRecipes(kinds);
+  for (const k of KINDS) assert.ok(ISLAND_LEAVES[k], k + ' has no island colours');
   for (const k of kinds) { assert.ok(ISLAND_LEAVES[k], k + ' has no island colours'); assert.equal(R[k].leaf.a, ISLAND_LEAVES[k].a); assert.equal(R[k].leaf.b, ISLAND_LEAVES[k].b); }
 });
 
 test('the light side is a leaf green with less colour and light than the library\'s; the shade side darker and bluer', () => {
   for (const [k, c] of Object.entries(ISLAND_LEAVES)) {
-    const a = lab(c.a), b = lab(c.b), lib = lab(RECIPE[k].leaf.b);
+    const a = lab(c.a), b = lab(c.b), lib = lab(RECIPE[FROM[k] || k].leaf.b);
     assert.ok(b.h >= 112 && b.h <= 135, `${k}: light side hue ${b.h.toFixed(0)}`);
     assert.ok(b.C <= Math.max(lib.C * 0.8, 20) + 1, `${k}: light side strength ${b.C.toFixed(0)} against the library's ${lib.C.toFixed(0)}`);
     assert.ok(b.L <= lib.L + 3, `${k}: light side lighter than the library's`);

@@ -75,7 +75,7 @@ export function cellColour(L, k, C, forest, out, o) {
 //   groundMaps(L, forest) -> { bank, wood } (Uint8Array a cell, 0..255): how near fresh water (a river or lake cell 255,
 //   its neighbours less out to BANK cells), and how thick the wood round a cell (its trees within WOOD cells, smoothed)
 //   groundMix(L, k, maps, out, o) -> out[o..o+3] = [sand, stone, wet, wood] each 0..1, their sum at most 1
-export const BANK = 1, WOOD = 2;
+export const BANK = 1, WOOD = 2, FLOOR_TO = [52, 68];
 export function groundMaps(L, forest) {
   const n = L.n, K = L.kind, bank = new Uint8Array(n * n), wood = new Uint8Array(n * n);
   // (the banks: each cell's distance in cells to the nearest river or lake cell, by two sweeps, out to BANK)
@@ -111,6 +111,9 @@ export function groundMix(L, k, maps, out, o) {
     wood = maps ? maps.wood[k] / 255 : 0;
     const rest = 1 - stone; wet = Math.min(wet, rest); wood = Math.min(wood, rest - wet);
   }
+  // (DINO PLANTS 1: rock and steep ground under a wood has the wood's floor over it, litter and earth caught between the
+  // roots, less the steeper, none on a bare face)
+  if ((kind === 3 || kind === 4) && maps) { const u = Math.max(0, Math.min(1, (sl - FLOOR_TO[0]) / (FLOOR_TO[1] - FLOOR_TO[0]))); wood = 0.9 * maps.wood[k] / 255 * (1 - u * u * (3 - 2 * u)); stone *= 1 - wood; }
   out[o] = sand; out[o + 1] = stone; out[o + 2] = wet; out[o + 3] = wood;
 }
 // one piece of ground: cells [ci*CHUNK .. (ci+1)*CHUNK] each `step` cells (its last row shared with the next piece),

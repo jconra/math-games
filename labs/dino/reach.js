@@ -6,13 +6,14 @@
 // plant is laid out further than it can be drawn, and laid out again before the eye gets near that edge:
 //   - grass: a tuft is whole to GRASS_RISE[0] of the grass's reach and sunk at GRASS_RISE[1] (metres from the eye), laid
 //     out to GRASS_LAY of the reach, again when the eye has moved GRASS_STEP of it: since GRASS_LAY - GRASS_STEP is more
-//     than GRASS_RISE[1], every tuft that is risen at all has been laid out, and every tuft let go is sunk;
+//     than GRASS_RISE[1], every tuft that is risen at all has been laid out, and every tuft let go is sunk. It rises over
+//     more than half its reach (DINO PLANTS 1; it was a quarter), so even a camera that leaps metres a frame sees none pop;
 //   - trees, ferns and shrubs: whole near the eye, handing over to their own picture where they stand the library's FAR px
 //     tall (s1 plant heights, HAND_BAND either side); the whole ones are laid out to treeReach (the tallest copy's hand-over,
 //     with room for the eye to move TREE_STEP of the way out); beyond, every copy on the island is its picture, sinking
 //     into the ground between PX[1] and PX[0] pixels tall, too small to see.
 export const PX = [1.5, 4];
-export const GRASS_RISE = [0.9, 1.2], GRASS_LAY = 1.45, GRASS_STEP = 0.22;
+export const GRASS_RISE = [0.5, 1.2], GRASS_LAY = 1.45, GRASS_STEP = 0.22;
 export const HAND_BAND = 0.14, TREE_STEP = 0.2;
 // how far round the eye a kind's copies must be laid out so every one that can be whole is (s1: the hand-over in plant
 // heights; tallest: the kind's tallest copy in metres; 3 m for the stand's own stride, as it sorts every few metres)

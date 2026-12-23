@@ -15,16 +15,16 @@
 // `?ground=0` in the address leaves the ground plain (terrain.js does not dress it), to compare.
 import * as THREE from 'three';
 import { ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, RATIO } from './groundPaint.js?v=1';
-import { looks } from './land.js?v=4';
+import { looks } from './land.js?v=5';
 
 // each tile's size on the ground in metres (the two copies are read at this and at 0.87 of it, turned)
 export const TILE = { meadow: 2.6, dirt: 3.3, litter: 2.9, stone: 5.0, sand: 2.3, strataW: 11, strataH: 7, noise: 211, mid: 37, fine: 0.7, pebble: 1.3 };
 // the colours of the kinds land.js has no colour for (sRGB): bare earth in the grass, mud at the water's edge, a wood's
 // fallen leaves (each drawn toward near the eye only: far off the ground is land.js's colour)
-export const COLOURS = { dirt: '#4a4130', mud: '#4d4331', litter: '#3b3220', stone: '#4a4640' };
+export const COLOURS = { dirt: '#4a4130', mud: '#4d4331', litter: '#31331e', stone: '#4a4640' };
 // how far the patches of bare earth and the mud's own colour reach (they fade into land.js's colour between these, metres)
 // how strongly each photo tile's grain shows (1 as photographed; less is softer, more painted)
-export const CONTRAST = { meadow: 0.6, dirt: 0.8, litter: 0.8 };
+export const CONTRAST = { meadow: 0.6, dirt: 0.8, litter: 1.15 };
 export const PATCH_NEAR = 140, PATCH_FAR = 460;
 // the cliffs' rock grain is full up to the first, nearly gone by the second (metres)
 export const CLIFF_NEAR = 45, CLIFF_FAR = 170;
@@ -129,7 +129,7 @@ const FRAG_COLOUR = `
   vec3 cW = mix(mix(gBase, uMudCol, 0.85 * gFar) * mix(vec3(1.0), gR(tD), 0.6) * 0.8, mix(gBase, uStoneCol, 0.85 * gFar) * gR(tP), peb);
   // (broad light and dark through the grass and the wood's floor, from the noise over the land: never a repeat)
   float gBroad = 0.86 + 0.28 * gM.r;
-  vec3 gCol = (sG * gBroad * gBase * gRc(tG, ${CONTRAST.meadow.toFixed(2)}) + sD * uDirtCol * gRc(tD, ${CONTRAST.dirt.toFixed(2)}) + sF * gBroad * mix(gBase, uLitterCol, 0.7 * gFar) * gRc(tL, ${CONTRAST.litter.toFixed(2)}) + sR * cR + sC * gBase * gR(tC) * cBroad + sS * cS + sW * cW) / sSum;
+  vec3 gCol = (sG * gBroad * gBase * gRc(tG, ${CONTRAST.meadow.toFixed(2)}) + sD * uDirtCol * gRc(tD, ${CONTRAST.dirt.toFixed(2)}) + sF * gBroad * mix(gBase, uLitterCol, 0.85 * gFar) * gRc(tL, ${CONTRAST.litter.toFixed(2)}) + sR * cR + sC * gBase * gR(tC) * cBroad + sS * cS + sW * cW) / sSum;
   float gH = (sG * tG.a + sD * tD.a + sF * tL.a + sR * tS.a + sC * tC.a + sS * tA.a + sW * mix(0.35, tP.a, peb)) / sSum;
   // (hollows a little darker, tops a little lighter: the heights average a half, so the average colour stays)
   gCol *= 0.82 + 0.36 * gH;
