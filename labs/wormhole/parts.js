@@ -40,11 +40,13 @@ export function tube(p, surf, r, t, axis, a, b, at, seg = 16) {
 function capacitor(p) {
   p.slab('black', -0.52, 0.52, 0, 0.16, 0.02, 0.98, { r: 0.012 });
   p.slab('white', -0.48, 0.48, 0.16, 1.62, 0.06, 0.94, { r: 0.03, seg: 2, cell: 0.6 });
-  for (const y of [0.42, 1.36]) p.slab('black', -0.5, 0.5, y - 0.035, y + 0.035, 0.04, 0.96, { r: 0.01, cell: 0.8 });
+  // (two straps round it, each four thin bars: one box through the middle would show as a shelf where the ball cuts it)
+  for (const y of [0.42, 1.36]) { for (const s of [-1, 1]) p.slab('black', s > 0 ? 0.475 : -0.5, s > 0 ? 0.5 : -0.475, y - 0.035, y + 0.035, 0.04, 0.96, { r: 0.006, cell: 1 }); for (const [a, b] of [[0.04, 0.065], [0.935, 0.96]]) p.slab('black', -0.475, 0.475, y - 0.035, y + 0.035, a, b, { r: 0.006, cell: 1 }); }
   p.slab('dark', -0.2, 0.2, 0.55, 1.24, 0.94, 0.96, { r: 0.006 });
   for (let i = 0; i < 7; i++) p.glowSlab(i < 6 ? 'blue' : 'soft', -0.13, 0.13, 0.61 + i * 0.09, 0.66 + i * 0.09, 0.96, 0.966);
   p.slab('yellow', -0.48, 0.48, 0.2, 0.3, 0.94, 0.946, { r: 0.002, cell: 1 });
   p.slab('gun', -0.42, 0.42, 1.62, 1.7, 0.12, 0.88, { r: 0.012 });
+  for (const x of [-0.2, 0.2]) for (const z of [0.3, 0.7]) { p.cyl(COPPER, 0.15, 1.16, [x, 0.84, z], null, 18); p.cyl('black', 0.16, 0.08, [x, 0.27, z], null, 18); p.cyl('black', 0.16, 0.08, [x, 1.42, z], null, 18); }   // (wound inside: seen only where the ball cuts one open)
   for (const z of [0.3, 0.7]) {
     p.lathe(CERAMIC, [[0.001, 1.7], [0.1, 1.7], [0.1, 1.73], [0.06, 1.75], [0.1, 1.79], [0.06, 1.82], [0.1, 1.86], [0.06, 1.89], [0.09, 1.93], [0.05, 1.97], [0.05, 2.0], [0.001, 2.0]], 18, [0, 0, z]);
     p.cyl(COPPER, 0.07, 0.05, [0, 2.02, z], null, 18);
@@ -61,6 +63,7 @@ function fabricator(p) {
   p.slab('white2', -1.1, 1.1, 1.98, 2.3, 0, D, o);                                          // the head
   p.slab('white', -1.1, -0.98, 0.82, 1.98, 0, D, o); p.slab('white', 0.5, 1.1, 0.82, 1.98, 0, D, o); p.slab('dark', -0.98, 0.5, 0.82, 1.98, 0, 0.08, o);
   p.slab('gun', -0.94, 0.46, 0.84, 0.9, 0.12, D - 0.12, { r: 0.008, cell: 0.7 });             // the bed
+  for (const x of [-0.7, 0.1, 0.75]) { p.cyl('gun', 0.17, 0.5, [x, 0.42, 0.5], [0, 0, PI / 2], 16); p.cyl('orange', 0.175, 0.08, [x, 0.42, 0.5], [0, 0, PI / 2], 16); } p.slab('gun', -0.9, 0.9, 2.06, 2.18, 0.25, 0.7, { r: 0 }); p.cyl(COPPER, 0.03, 1.9, [0, 0.66, 0.3], [0, 0, PI / 2], 8);   // (its works, seen only where the ball cuts one open)
   p.sweep('black', rrect(0.06, 0.08, 0.012, 2, 0.02, 0), rectLoop(1.42, 1.1, 0.08, { cx: -0.24, cy: 1.4, z: D }), { closed: true });
   p.glass(1.42, 1.1, [-0.24, 1.4, D - 0.02]);
   for (const x of [-0.9, 0.42]) p.slab('rail', x - 0.025, x + 0.025, 0.9, 1.94, 0.3, 0.36, { r: 0.006 });   // the head's two posts, its rail, the head
@@ -143,7 +146,7 @@ function conduit(p) {
 // a wall panel facing out (an edge piece, 2 m wide): 'low' from the ground to the low roof's edge, 'tall' for the machine
 // room's upper half. Its inside is the kit's own wall; between the two is the wall's hollow
 function skin(p, v) {
-  const y0 = v === 'tall' ? 3.95 : 0, top = v === 'tall' ? 8.12 : 4.12, g = 0.008, o = { r: 0.01, cell: 1, loops: [] }, z0 = 0.05, z1 = 0.19;
+  const y0 = v === 'tall' ? 3.95 : 0, top = v === 'tall' ? 8.12 : 4.12, g = 0.012, o = { r: 0.01, cell: 1, loops: [] }, z0 = 0.05, z1 = 0.19;
   if (v !== 'tall') p.slab(CONCRETE, -1, 1, -0.3, 0.34, 0.03, z1 + 0.02, o);
   const a = v === 'tall' ? y0 : 0.34, rows = v === 'tall' ? [[a, 5.3], [5.3, 6.65], [6.95, top - 0.1]] : [[a, 1.55], [1.85, 3.1], [3.1, top - 0.1]];
   for (const [b0, b1] of rows) p.slab(SKIN, -1 + g, 1 - g, b0 + g, b1 - g, z0, z1, o);

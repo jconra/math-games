@@ -18,7 +18,7 @@ let seed = 0;
 
 // one face of a wall: along `ax` ('x' or 'z') from a to b at `at`, facing `turn`. doors: where along it a door stands (the
 // door is drawn once, by the plan); gaps: [from, to] stretches left out (a window); mix: which panels it takes
-function wallRun(out, ax, at, a, b, turn, { doors = [], gaps = [], tall = false, ribs = true, mix = MIX, cornice = 'cornice' } = {}) {
+function wallRun(out, ax, at, a, b, turn, { doors = [], gaps = [], tall = false, bare = [], mix = MIX, cornice = 'cornice' } = {}) {
   const put = (piece, s, variant, more) => out.push(ax === 'x' ? P(piece, s, at, turn, variant, more) : P(piece, at, s, turn, variant, more));
   const inGap = (s) => gaps.some(([g0, g1]) => s > g0 && s < g1), seg = [];
   for (let s = a; s < b - 0.01; s += 2) {
@@ -35,8 +35,8 @@ function wallRun(out, ax, at, a, b, turn, { doors = [], gaps = [], tall = false,
   for (const d of doors) { put('labCore', d, 'over 2' + (tall ? ' tall' : '')); if (!tall) put('trim', d, cornice); }
   // (a tall room: the band between the storeys and a second storey of panels, right across over doors and windows)
   if (tall) for (let s = a + 1; s < b; s += 2) { put('filler', s, Math.abs(s) < 3 ? 'band' : 'ledge'); put('wall', s, 'plain', { deck: 1 }); put('trim', s, 'cornice', { deck: 1 }); }
-  if (ribs) for (let s = a + 2; s < b - 0.01; s += 2) {
-    if (!doors.some((d) => Math.abs(d - s) < 0.5) && !gaps.some(([g0, g1]) => s > g0 + 0.1 && s < g1 - 0.1)) put('rib', s, 'strip');
+  for (let s = a + 2; s < b - 0.01; s += 2) {
+    if (!doors.some((d) => Math.abs(d - s) < 0.5) && !gaps.some(([g0, g1]) => s > g0 + 0.1 && s < g1 - 0.1) && !bare.some(([g0, g1]) => s > g0 && s < g1)) put('rib', s, 'strip');
     if (tall) put('rib', s, 'strip', { deck: 1 });
   }
 }
@@ -45,7 +45,9 @@ const doorsOn = (id, ax, at) => PLAN.doors.filter((d) => (d[3] === id || d[4] ==
 function shellOf(r, out, ceil) {
   const [x0, x1] = r.x, [z0, z1] = r.z, tall = r.h > 4, id = r.id;
   const gap = (ax, at) => (ax === 'x' && at === PLAN.window.z && (id === 'machine' || id === 'control') ? [PLAN.window.x] : []);
-  for (const [ax, at, a, b, t] of [['x', z0, x0, x1, 0], ['z', x0, z0, z1, 1], ['x', z1, x0, x1, 2], ['z', x1, z0, z1, 3]]) wallRun(out, ax, at, a, b, t, { doors: doorsOn(id, ax, at), gaps: gap(ax, at), tall, mix: id === 'machine' || id === 'control' ? ['plain', 'dark', 'plain'] : MIX });
+  // (no ribs behind the conference room's big screen)
+  const bare = (t) => (id === 'conf' && t === 0 ? [[-2.3, 2.3]] : []);
+  for (const [ax, at, a, b, t] of [['x', z0, x0, x1, 0], ['z', x0, z0, z1, 1], ['x', z1, x0, x1, 2], ['z', x1, z0, z1, 3]]) wallRun(out, ax, at, a, b, t, { doors: doorsOn(id, ax, at), gaps: gap(ax, at), tall, bare: bare(t), mix: id === 'machine' || id === 'control' ? ['plain', 'dark', 'plain'] : MIX });
   for (const [x, z, t] of [[x0, z0, 0], [x0, z1, 1], [x1, z1, 2], [x1, z0, 3]]) { out.push(P('corner', x, z, t, 'inside')); if (tall) out.push(P('corner', x, z, t, 'inside', { deck: 1 })); }
   for (let x = x0 + 1, i = 0; x < x1; x += 2, i++) for (let z = z0 + 1, j = 0; z < z1; z += 2, j++) {
     out.push(P('floor', x, z, (i + j) % 2, id === 'pump' || id === 'closet' ? 'tread' : id === 'machine' && Math.hypot(x, z) < 3.2 ? 'tread' : 'deck'));
@@ -77,8 +79,8 @@ const FURNITURE = {
     P('label', 5, -6, N, 'BUS-C', { off: [0, 1.95, -0.048] }), P('crate', -4.9, 4.9, W, 'small'), P('cabinet', 4.6, -5.76, N, 'double'),
   ],
   control: [
-    P('labConsole', 0, 6.42, N, 'window'), P('desk', -1.76, 8.3, W), P('chair', -1.0, 8.35, E, 'desk'), P('cabinet', 1.76, 8.0, E, 'double'),
-    P('screen', 2, 9, E, 'status', { off: [0, 1.35, 0] }), P('label', -2, 9, W, 'LAB-3 dark', { off: [0, 1.95, 0.004] }), P('extinguisher', 1.5, 10, S, 'red', { off: [0, 0.85, 0.02] }), P('chair', 0.95, 7.55, S, 'stool'),
+    P('labConsole', 0, 6.42, N, 'window'), P('desk', -1.76, 8.3, W), P('chair', -1.0, 8.35, E, 'desk'), P('breaker', 2, 7, E, 'switches', { off: [0, 1.15, 0] }),
+    P('screen', 2, 9, E, 'status', { off: [0, 1.35, 0] }), P('label', -2, 9, W, 'LAB-3 dark', { off: [0.5, 1.95, 0.004] }), P('extinguisher', 1.5, 10, S, 'red', { off: [0, 0.85, 0.02] }), P('chair', 1.3, 8.6, E, 'stool'),
   ],
   closet: [P('cabinet', 2.24, 7.4, W, 'double'), P('cabinet', 2.24, 8.65, W, 'double'), P('cabinet', 5.76, 7.2, E, 'double'), P('crate', 5.0, 8.7, E, 'small'), P('crate', 3.6, 6.9, N, 'small')],
   store: [P('labShelf', 9.4, 6.5, N, 'three'), P('pallet', 12.4, 7.0, N, 'boxes'), P('crate', 13.1, 9.0, E, 'large'), P('cabinet', 6.24, 8.6, W, 'double'), P('crate', 7.2, 6.9, N, 'small')],
@@ -86,12 +88,12 @@ const FURNITURE = {
   fab: [
     P('labFab', -6.26, -4.3, E, 'closed'), P('labFab', -6.26, -1.5, E, 'closed'), P('labFab', -11.75, -5.74, N, 'closed'), P('labFab', -9.0, -5.74, N, 'closed'),
     P('bench', -11.6, 2.3, N, 'packing'), P('table', -8.0, 3.2, W, 'long'), P('chair', -8.75, 3.0, W, 'stool'), P('cabinet', -9.4, 5.74, S, 'double'), P('cabinet', -10.65, 5.74, S, 'double'),
-    P('screen', -6, 1, E, 'terminal', { off: [0, 1.3, 0] }), P('label', -14, 2.9, W, 'LAB-3 dark', { off: [0, 1.95, 0.004] }), P('crate', -7.1, 5.2, S, 'small'), P('chair', -11.0, 3.3, S, 'stool'),
+    P('screen', -6, 1, E, 'terminal', { off: [0, 1.3, 0] }), P('label', -14, 2.9, W, 'LAB-3 dark', { off: [0.4, 1.95, 0.004] }), P('crate', -7.1, 5.2, S, 'small'), P('chair', -11.0, 3.3, S, 'stool'),
   ],
   cap: [
     ...[-4.4, -3.2, -2.0, -0.8, 0.4, 1.6, 2.8, 4.0].map((z) => P('labCap', 6.3, z + 0.2, W, 'bank')),
     ...[-4.9, -3.7, -2.5, 2.5, 3.7, 4.9].map((z) => P('labCap', 12.45, z, E, 'bank')),
-    P('breaker', 9, -6, N, 'switches', { off: [0, 1.15, 0] }), P('jbox', 11, -6, N, 'plain', { off: [0.3, 1.2, 0] }), P('extinguisher', 9.4, 6, S, 'red', { off: [0, 0.85, 0] }), P('label', 11, 6, S, 'BUS-D dark', { off: [0, 1.95, 0.004] }),
+    P('breaker', 9, -6, N, 'switches', { off: [0, 1.15, 0] }), P('jbox', 11, -6, N, 'plain', { off: [0.3, 1.2, 0] }), P('extinguisher', 9.4, 6, S, 'red', { off: [0, 0.85, 0] }), P('label', 11, 6, S, 'BUS-D dark', { off: [0.5, 1.95, 0.004] }),
   ],
   conf: [
     ...[-2, 0, 2].flatMap((x) => [P('table', x, -16.6, 0, 'long'), P('table', x, -15.7, 0, 'long')]),
@@ -101,7 +103,7 @@ const FURNITURE = {
   ],
   hall: [
     P('breaker', 3, -10, N, 'switches', { off: [0, 1.15, 0.02] }), P('extinguisher', -3, 10, N, 'red', { off: [0.4, 0.85, 0.02] }), P('label', 3, 10, N, 'LAB-3 dark', { off: [-0.45, 1.95, 0.03] }), P('jbox', 7, 10, N, 'plain', { off: [0.4, 1.2, 0] }), P('screen', -5, 10, N, 'status', { off: [0, 1.35, 0.02] }),
-    P('screen', 5, -6, S, 'terminal', { off: [0, 1.35, 0.02] }), P('extinguisher', 18, -1, E, 'red', { off: [0, 0.85, 0.02] }), P('breaker', 14, 7, W, 'switches', { off: [0, 1.15, 0.02] }), P('jbox', -18, 3, W, 'plain', { off: [0, 1.2, 0] }), P('label', 14, 3, W, 'BUS-D dark', { off: [0, 1.95, 0.03] }),
+    P('screen', 5, -6, S, 'terminal', { off: [0, 1.35, 0.02] }), P('extinguisher', 18, -1, E, 'red', { off: [0, 0.85, 0.02] }), P('breaker', 14, 7, W, 'switches', { off: [0, 1.15, 0.02] }), P('jbox', -18, 3, W, 'plain', { off: [0, 1.2, 0] }), P('label', 14, 3, W, 'BUS-D dark', { off: [0.5, 1.95, 0.03] }),
     P('chair', 17.5, 4, E, 'bench'), P('planter', 17.45, 8, E, 'long'), P('planter', -17.45, 2, W, 'long'), P('crate', -8.6, -9.2, N, 'long'),
   ],
 };
@@ -139,6 +141,6 @@ export function building() {
   for (const [x, zz, o, a] of PLAN.doors) z(a).push(P('wall', x, zz, o === 'h' ? 0 : 1, 'door'));
   outside(z('skin'), z('roof'), z('under'));
   const name = Object.fromEntries([...PLAN.rooms, PLAN.hall].map((r) => [r.id, r.name]));
-  return { name: 'The wormhole lab', grid: GRID, rooms: Object.entries(zones).map(([id, pieces]) => ({ id, name: name[id] || id, grid: GRID, pieces, ...(id === 'machine' || id === 'control' ? {} : { coarse: true }), ...(id === 'machine' ? { sky: { i: 0.5, top: 7 } } : {}) })) };
+  return { name: 'The wormhole lab', grid: GRID, rooms: Object.entries(zones).map(([id, pieces]) => ({ id, name: name[id] || id, grid: GRID, pieces, ...(['machine', 'control', 'ceil'].includes(id) ? {} : { coarse: true }), ...(id === 'machine' ? { sky: { i: 0.5, top: 7 } } : {}) })) };
 }
 export const machineRoom = (which) => ({ id: 'mach' + which, name: 'Machine ' + which, grid: GRID, sky: { i: 0.5, top: 7 }, pieces: [P('wormhole', 0, 0, 0, which)] });

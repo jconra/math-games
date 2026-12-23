@@ -39,12 +39,14 @@ ${INFOOT}`).replace('#include <color_fragment>', `
     float w = fwidth( p.x ) + fwidth( p.y );
     vec3 c = vec3( 0.34, 0.335, 0.32 ) * ( 0.84 + 0.22 * f2( p * 0.35 ) + 0.10 * ( n2( p * 14.0 ) - 0.5 ) * near );
     c *= mix( 1.0, 0.55, ( 1.0 - smoothstep( 0.012, 0.03 + w, e ) ) * clamp( 0.05 / w, 0.0, 1.0 ) );
-    diffuseColor.rgb = mix( c, vec3( 0.33, 0.33, 0.32 ), smoothstep( 40.0, 180.0, far ) );
+    diffuseColor.rgb = mix( c, vec3( 0.33, 0.33, 0.32 ), smoothstep( 40.0, 180.0, far ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.52, 0.56 ), smoothstep( 90.0, 620.0, far ) * 0.75 );
   } else {                                               // grass: broad patches, clumps, and blades close to
-    float broad = f2( p * 0.07 ), mid = f2( p * 0.6 + 3.1 ), blade = n2( vec2( p.x * 46.0, p.y * 17.0 ) ) * 0.55 + n2( vec2( p.y * 52.0 + 5.0, p.x * 15.0 ) ) * 0.45;
-    vec3 c = mix( vec3( 0.105, 0.165, 0.042 ), vec3( 0.21, 0.25, 0.075 ), smoothstep( 0.25, 0.75, broad * 0.6 + mid * 0.4 ) );
-    c *= 0.82 + 0.36 * mid; c *= mix( 1.0, 0.45 + 1.1 * blade, near * 0.75 );
-    c = mix( c, vec3( 0.2, 0.14, 0.085 ) * ( 0.7 + 0.6 * mid ), smoothstep( 0.62, 0.74, mid ) * 0.35 );
+    float broad = f2( p * 0.045 ), mid = f2( p * 0.4 + 3.1 ), clump = n2( p * 3.1 ), blade = n2( vec2( p.x * 46.0, p.y * 19.0 ) ) * 0.55 + n2( vec2( p.y * 52.0 + 5.0, p.x * 17.0 ) ) * 0.45;
+    float mids = 1.0 - smoothstep( 20.0, 110.0, far );
+    vec3 c = mix( vec3( 0.085, 0.13, 0.04 ), vec3( 0.15, 0.185, 0.06 ), smoothstep( 0.2, 0.8, broad * 0.75 + mid * 0.25 * mids ) );
+    c *= mix( 1.0, 0.8 + 0.4 * clump, mids * 0.8 ); c *= mix( 1.0, 0.42 + 1.16 * blade, near * 0.8 );
+    c = mix( c, vec3( 0.16, 0.115, 0.07 ) * ( 0.6 + 0.8 * blade ), smoothstep( 0.66, 0.78, mid ) * 0.3 * mids );
+    c = mix( c, vec3( 0.42, 0.52, 0.56 ), smoothstep( 90.0, 620.0, far ) * 0.75 );
     diffuseColor.rgb = c;
   }`);
   };
@@ -61,7 +63,7 @@ ${INFOOT}`).replace('#include <color_fragment>', `
   vec2 q = vec2( atan( vG.x, vG.z ) * 9.0, vG.y ); float wob = f2( vec2( q.x * 0.35, 1.0 ) ) * 0.7, d = vG.y + wob, g = f2( q * 1.6 ), fine = n2( q * 15.0 );
   vec3 c = mix( vec3( 0.13, 0.082, 0.05 ), vec3( 0.25, 0.165, 0.10 ), smoothstep( -1.5, -2.1, d ) ); c = mix( c, vec3( 0.32, 0.24, 0.16 ), smoothstep( -4.2, -4.6, d ) ); c = mix( c, vec3( 0.27, 0.25, 0.235 ), smoothstep( -7.0, -7.4, d ) );
   float st = n2( q * vec2( 2.3, 3.2 ) + 9.0 ); c = mix( c, vec3( 0.36, 0.34, 0.31 ), smoothstep( 0.86, 0.9, st ) * 0.45 );
-  diffuseColor.rgb = c * ( 0.72 + 0.4 * g + 0.25 * fine );`);
+  diffuseColor.rgb = c * ( 1.0 + 0.5 * g + 0.3 * fine );`);
   };
   const soil = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), sm); soil.frustumCulled = false; soil.name = 'soil'; soil.visible = false; group.add(soil);
   return { group, sky, sun, ground, soil, uniforms: U, set(after, lifted) { U.uAfter.value = after ? 1 : 0; ground.visible = !lifted; soil.visible = lifted; } };

@@ -24,7 +24,7 @@ export const PLAN = {
   // the control room's window onto the machine room: x from, to, and its wall
   window: { x: [-2, 2], z: 6, y: [0.98, 2.62] },
   // the walk: conference room, hallway, control room (the window), and out of the door again into the open
-  walk: { eye: 1.65, speed: 1.4, inside: [[0, -13], [0, -8], [16, -8], [16, 12], [0, 12], [0, 7.45]], stand: 5, out: [[0, 7.45], [0, 12.2]], open: [[0, 7.45], [0, 19]] },
+  walk: { eye: 1.65, speed: 1.4, inside: [[0, -13], [0, -8], [16, -8], [16, 12], [0, 12], [0, 7.45]], stand: 5, out: [[0, 7.45], [0, 12.2]], open: [[0, 7.45], [0, 18]] },
 };
 export const ROOF = { low: 4, tall: 8 };                 // the roofs' tops
 export const FOOT = [{ x: [-18.2, 18.2], z: [-10.2, 14.2] }, { x: [-6.2, 6.2], z: [-20.2, -10.2] }];   // the building's footprint, its outside walls counted
@@ -73,7 +73,9 @@ export function walkAt(t, after) {
   if (t < T.window) {
     const d = t * W.speed, [x, z] = smooth(W.inside, d), p = smooth(W.inside, Math.min(d + 1.9, lens(W.inside).at(-1)));
     let dx = p[0] - x, dz = p[1] - z; if (Math.hypot(dx, dz) < 0.35) { dx = 0; dz = -1; }
-    return { pos: [x, W.eye + bob(d), z], yaw: Math.atan2(-dx, -dz), pitch: -0.04, stage: t < 4 ? 'the conference room' : z > 6.4 && z < 10 && Math.abs(x) < 2 ? 'the control room' : 'the hallway' };
+    // (after, out on the grass where the hallway was: the head turned toward what is left of the lab)
+    if (after) { const S = PLAN.sphere, far = Math.hypot(x - S.x, z - S.z), k = 0.95 * ease((far - 12.6) / 2.4), l = Math.hypot(dx, dz); dx = dx / l - k * (x - S.x) / far; dz = dz / l - k * (z - S.z) / far; }
+    return { pos: [x, W.eye + bob(d), z], yaw: Math.atan2(-dx, -dz), pitch: -0.04, stage: z < -10 ? 'the conference room' : z > 6.4 && z < 10 && Math.abs(x) < 2 ? 'the control room' : 'the hallway' };
   }
   const end = W.inside.at(-1);
   if (t < T.turn) return { pos: [end[0], W.eye, end[1]], yaw: 0, pitch: 0.06 * ease((t - T.window) / 1.2), stage: 'at the window' };

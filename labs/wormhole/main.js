@@ -231,6 +231,8 @@ function frame(now) {
 }
 probes(); show(); setup(); addEventListener('resize', resize);
 const v0 = Q.get('view'); if (v0 === 'walk') startWalk(num('t', 0)); else setView(v0 === 'lift' || VIEWS[v0] ? v0 : 'above');
+// (a first visit: on a wide screen the ball's window open, on a phone the menu shrunk to its bar)
+{ let fresh = true; try { fresh = !sessionStorage.getItem('wormholelab.windows.v1'); } catch (_) { /* not kept */ } if (menus && fresh) requestAnimationFrame(() => { if (phone) menus.minimise(true); else if (innerWidth > 1000) menus.open('cut', true); }); }
 sync(); draw(); $('loading').remove(); requestAnimationFrame(frame);
 
 // (the pictures' and tests' hook)

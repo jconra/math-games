@@ -139,9 +139,11 @@ ${ENTER}
 ${SHADE_HEAD}`).replace('void main() {', `void main() {
   vec4 e = cutEnter( vCutW );
   if ( e.w < 0.5 || any( lessThan( e.xyz, vLo.xyz ) ) || any( greaterThan( e.xyz, vHi.xyz ) ) ) discard;
-  vec3 q = min( e.xyz - vLo.xyz, vHi.xyz - e.xyz ), d = normalize( vCutW - cameraPosition ); float t = vLo.w * uSkin;
+  vec3 q = min( e.xyz - vLo.xyz, vHi.xyz - e.xyz ), d = normalize( vCutW - cameraPosition ); vec3 sz = vHi.xyz - vLo.xyz;
+  // (a flat part, as a wall panel: its faces full thickness, its long ends thinner, so a wall reads as two faces and a hollow)
+  vec3 t = vLo.w * uSkin * mix( vec3( 1.0 ), vec3( 0.4 ), step( vec3( 3.5 * min( sz.x, min( sz.y, sz.z ) ) ), sz ) );
   cutOn = true; cutN = ( e.xyz - uCutC ) / uCutR;
-  if ( t > 0.0 && min( q.x, min( q.y, q.z ) ) > t ) {
+  if ( t.x > 0.0 && all( greaterThan( q, t ) ) ) {
     // the hollow: on to the inside of the far wall (or, past it, out of the ball again)
     vec3 far = ( mix( vLo.xyz + t, vHi.xyz - t, step( 0.0, d ) ) - e.xyz ) / ( abs( d ) + 1e-6 ) * sign( d + 1e-9 );
     float k = min( far.x, min( far.y, far.z ) ); cutP = e.xyz + d * k; if ( distance( cutP, uCutC ) > uCutR ) discard;

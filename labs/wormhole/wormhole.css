@@ -82,4 +82,5 @@ body.studio .sl-top, body.studio .sl-status, body.studio .sl-hint, body.studio .
   background: #18222a; color: var(--ink); border: 1px solid #3f6274; box-shadow: 0 4px 14px rgba(0,0,0,.45);
   font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; opacity: 0; transition: opacity .12s; }
 .el-tip.on { opacity: 1; }
+.chip.sub.on { color: #0a1a24; font-weight: 600; }
 #when .chip { font-size: 14px; padding: 4px 12px; }
