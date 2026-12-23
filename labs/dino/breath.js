@@ -19,7 +19,8 @@
 // (topNow), and a breath is made on the frame that goes from under the water to above it (makeBreaches). The driver begins
 // Surface from its start, under the water, so the rise is seen and the break comes in the clip, not in its fade.
 //
-//   const curve = measureTop(body, clip)       -> { dt, top: Float32Array }   (body at its model's own size, scale 1)
+//   const curve = measureTop(body, clip)       -> { dt, dur, top: Float32Array, x, z }   (body at its model's own size, scale 1; x, z:
+//                                                 where that highest point is, so the rings (stir.js) start where the water is broken)
 //   topAt(curve, t)                            -> the clip's top at its time t (model units over the body's own origin)
 //   const B = makeBreaches()
 //   each frame: B.step(id, top)                -> true on the frame top goes from at or under 0 to over it (top: metres over
@@ -30,26 +31,26 @@ export const LEAST_W = 0.5;   // (the Surface clip at least this much of the pos
 
 // the highest point of a posed body over its own origin, every `every`th point of its skinned meshes (the body at scale 1,
 // unturned): the body is posed by the caller
-export function topOf(body, every = 1) {
+export function topOf(body, every = 1, at = {}) {
   const o = body.o; o.updateMatrixWorld(true);
-  const inv = o.matrixWorld.clone().invert(), v = o.position.clone(); let m = -Infinity;
+  const inv = o.matrixWorld.clone().invert(), v = o.position.clone(); let m = -Infinity; at.x = at.z = 0;
   for (const mesh of body.meshes) {
     if (!mesh.isSkinnedMesh) continue;
     mesh.skeleton.update();
     const n = mesh.geometry.attributes.position.count;
-    for (let k = 0; k < n; k += every) { mesh.getVertexPosition(k, v); v.applyMatrix4(mesh.matrixWorld).applyMatrix4(inv); if (v.y > m) m = v.y; }
+    for (let k = 0; k < n; k += every) { mesh.getVertexPosition(k, v); v.applyMatrix4(mesh.matrixWorld).applyMatrix4(inv); if (v.y > m) { m = v.y; at.x = v.x; at.z = v.z; } }
   }
   return m;
 }
 // a body's Surface clip, measured: its top at each 1/fps s
 export function measureTop(body, clip, { fps = 30, most = 1500 } = {}) {
-  const dur = clip.duration, n = Math.max(2, Math.round(dur * fps) + 1), top = new Float32Array(n);
+  const dur = clip.duration, n = Math.max(2, Math.round(dur * fps) + 1), top = new Float32Array(n), x = new Float32Array(n), z = new Float32Array(n), at = {};
   let pts = 0; for (const m of body.meshes) if (m.isSkinnedMesh) pts += m.geometry.attributes.position.count;
   const every = Math.max(1, Math.ceil(pts / most));
   const s0 = body.o.scale.x; body.o.scale.setScalar(1); body.o.position.set(0, 0, 0); body.o.rotation.set(0, 0, 0);
-  for (let i = 0; i < n; i++) { body.pose({ a: { clip: clip.name, t: Math.min(dur, i / fps), w: 1 } }); top[i] = topOf(body, every); }
+  for (let i = 0; i < n; i++) { body.pose({ a: { clip: clip.name, t: Math.min(dur, i / fps), w: 1 } }); top[i] = topOf(body, every, at); x[i] = at.x; z[i] = at.z; }
   body.o.scale.setScalar(s0);
-  return { dt: 1 / fps, dur, top };
+  return { dt: 1 / fps, dur, top, x, z };
 }
 export function topAt(curve, t) {
   const x = Math.max(0, Math.min(curve.dur, t)) / curve.dt, i = Math.floor(x), f = x - i, T = curve.top;
@@ -61,6 +62,11 @@ export function topAt(curve, t) {
 export function topNow(curve, pose, y, scale, sea) {
   if (!curve || !pose || !pose.a || pose.a.clip !== SURFACE || pose.a.w < LEAST_W) return null;
   return y + scale * topAt(curve, pose.a.t) - sea;
+}
+// where on the sea the top of that body is now: from its drawn place, turn and size: [x, z]
+export function topPlace(curve, pose, x, z, yaw, scale) {
+  const i = Math.max(0, Math.min(curve.top.length - 1, Math.round(pose.a.t / curve.dt))), a = curve.x[i] * scale, b = curve.z[i] * scale, c = Math.cos(yaw), s = Math.sin(yaw);
+  return [x + c * a + s * b, z - s * a + c * b];
 }
 export function makeBreaches() {
   const last = new Map();

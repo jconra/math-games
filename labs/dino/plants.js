@@ -19,10 +19,10 @@
 //     own distance from the eye), laid out beyond where it is drawn, so no patch of tufts comes on at once; the tufts are
 //     let go only when every one is sunk.
 import * as THREE from 'three';
-import { IslandFlora, VARIED } from './kinds.js?v=1';
+import { IslandFlora, VARIED } from './kinds.js?v=2';
 import { islandRecipes, ISLAND_LEAVES } from './leaves.js?v=2';
-import { KINDS, plantJungle, floorSpots, drawnHeight } from './jungle.js?v=1';
-import { grassSpots, GROUND_STEPS } from './land.js?v=5';
+import { KINDS, plantJungle, floorSpots, drawnHeight } from './jungle.js?v=2';
+import { grassSpots, GROUND_STEPS } from './land.js?v=6';
 import { broadSlopes } from './hills.js?v=1';
 import { PX, GRASS_RISE, GRASS_LAY, treeReach, relayTrees, relayGrass, grassNear } from './reach.js?v=2';
 

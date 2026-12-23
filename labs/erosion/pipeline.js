@@ -8,8 +8,9 @@
 //   PL.boulders(S)         the boulders picked again from the fallen-rock map (their sliders need no new run)
 //   PL.times               ms each stage took this run (wall clock, including the preview frames between)
 //   PL.read(name)          a kept result read back (tests)
-import * as SH from './shaders.js?v=12';
-import { FLORA_HEIGHT } from './presets.js?v=26';
+import * as SH from './shaders.js?v=13';
+import { noiseMap } from './rocklook.js?v=1';
+import { FLORA_HEIGHT } from './presets.js?v=27';
 import { rockBands, fillAndDrain, formTallShare, spikeReach, spikeRule, LUT_N } from './cpu.js?v=5';
 import { distanceTo, drinkDistance, classify } from './landfile.js?v=2';
 import { shrinkLakes, riverBeds } from './rivers.js?v=2';
@@ -35,6 +36,7 @@ export function makePipeline(G) {
   const K = { n: 0, base: null, rockf: null, s3: null, s4: null, s5: null, s6: null, s7: null, wet: null, area: null, lake: null, alb: null, nrm: null, lgt: null, under: null, fall: null, bands: null,
     fallPx: null, boulders: new Float32Array(0), vegPx: null, trees: new Float32Array(0),
     lutH: G.tex(LUT_N, 1, 'rgba16f', { linear: true }), lutC: G.tex(LUT_N, 1, 'rgba8', { linear: true }), lutZ: [0, 1],
+    vary: G.tex(256, 256, 'rgba8', { linear: true }), varyK: [1, 0, 1, 0], varyOf: null,
     zero: G.tex(1, 1, 'rgba32f', { data: new Float32Array([0, 0, 0, 0]) }), low: G.tex(1, 1, 'rgba32f', { data: new Float32Array([-1e6, 0, 0, 0]) }),
     before: null };
   const times = {};
@@ -660,9 +662,16 @@ export function makePipeline(G) {
     const C = S.colour, N = K.n;
     return { ...common(N), uLand: land, uRock: K.rockf, uLutC: K.lutC, uArea: before ? K.zero : K.area, uWet: before ? K.zero : K.wet, uLake: before ? K.low : K.lake,
       uOn: C.on ? 1 : 0, uGreen: C.green, uScreeAmt: C.screeAmt, uFlatPale: C.flatPale, uNoise: C.noise, uWetLo: C.wetLo, uCellArea: (S.world / N) ** 2, uAreaOn: before ? 0 : 1, uDrops: S.rain.on ? S.rain.drops : 1, uFloorDark: C.floorDark, uSiltGreen: C.siltGreen, uClump: C.clump, uTopGreen: C.topGreen, uHlo: 0, uHhi: S.height, uBench: C.bench || 0, uCapOnly: C.capOnly !== false ? 1 : 0, uCapZ: C.paleAt > 0 ? C.paleAt * S.height : S.rock.on && S.rock.capOn !== false ? S.rock.cap * S.height : 0,
-      cScree: hex3(C.scree), cSoil: hex3(C.soil), cCap: hex3(S.rock.capColour), cGrass: hex3(C.grass), cPlain: hex3(C.plain), uSeed: S.shapes.seed >>> 0 };
+      cScree: hex3(C.scree), cSoil: hex3(C.soil), cCap: hex3(S.rock.capColour), cGrass: hex3(C.grass), cPlain: hex3(C.plain), uSeed: S.shapes.seed >>> 0, uVary: K.vary, uVaryK: K.varyK };
+  }
+  // (the rock's tone and variance, rocklook.js: its noise, the same as the Dino Lab's for the same seed, made only when it is asked for)
+  function rockVary() {
+    const tone = S.rock.tone ?? 1, vary = S.rock.vary ?? 0, on = S.rock.on && (tone < 1 || vary > 0), key = S.shapes.seed + ',' + S.world;
+    if (on && K.varyOf !== key) { const m = noiseMap(S.shapes.seed, S.world, 256); G.upload(K.vary, m.data); K.varyOf = key; }
+    K.varyK = [tone, vary, 1 / (S.world * 1.6), on ? 1 : 0];
   }
   function* stage8() {
+    rockVary();
     // (the rock colours are stage-8 controls, but their table is made in stage 2: made again here from the same settings,
     // so a colour change shows at once instead of waiting for something to re-run stage 2)
     K.bands = bands(); lutUpload(K.bands);
@@ -814,7 +823,7 @@ export function makePipeline(G) {
   // ---- STAGE 9: light ----
   function lightU(land, before) {
     const V = S.view, az = V.sunAz * Math.PI / 180, el = V.sunEl * Math.PI / 180;
-    return { ...common(K.n), uLand: land, uLake: before ? K.low : K.lake, uSun: [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)], uExag: V.exag, uAoRadius: S.world * 0.03 };
+    return { ...common(K.n), uLand: land, uLake: before ? K.low : K.lake, uSun: [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)], uExag: V.exag, uAoRadius: S.world * 0.03, uVary: K.vary, uVaryK: K.varyK };
   }
   function* stage9() {
     G.run(P.light, [K.nrm, K.lgt], lightU(K.s7, false));

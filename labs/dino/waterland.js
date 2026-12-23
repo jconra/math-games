@@ -13,7 +13,7 @@
 //                      spread up over the first metres of every cliff, a beige band all round an island that has three beaches
 //   rippleTile(N)      the ripples, one small picture that repeats: slopes, height, and the slopes squared (so far off, where a
 //                      pixel holds many ripples, the shader still knows how rough they are)
-import { cellColour, looks } from './land.js?v=5';
+import { cellColour, looks, rockTone, noiseOf } from './land.js?v=6';
 
 // THE SEA'S WATER: how much of the red, green and blue it takes a metre; the blue it gives back when deep (a share of the
 // light on it, linear); how much longer than the depth the light's way is, down and back; past `gone` metres (from, to)
@@ -60,11 +60,14 @@ export const depthOf = (r, g) => { const near = NEAR_LO + (NEAR_HI - NEAR_LO) * 
 // what stands on the island: alpha the height of the ground or of the trees on it (the root of its share of `most`), the
 // colours the ground's own, or a crown's as a wood shows from the side (its lit leaves and the dark between them)
 export const CROWN = { palm: [0.1, 0.125, 0.045], other: [0.062, 0.088, 0.045] };
-export function topMap(L, forest, size = 512, C = looks()) {
+export function topMap(L, forest, size = 512, C = looks(), rock = undefined) {
+  const noise = noiseOf(L);
   const n = L.n, f = n / size, out = new Uint8Array(size * size * 4), top = new Float32Array(size * size), col = new Float32Array(size * size * 3), c = [0, 0, 0];
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     let h = L.sea; for (let b = 0; b < f; b++) for (let a = 0; a < f; a++) { const k = (j * f + b) * n + i * f + a; h = Math.max(h, L.height[k], isFinite(L.water[k]) ? L.water[k] : h); }
-    const q = j * size + i; top[q] = h; cellColour(L, (j * f + (f >> 1)) * n + i * f + (f >> 1), C, forest, c, 0); col.set(c, q * 3);
+    const q = j * size + i; top[q] = h; const k = (j * f + (f >> 1)) * n + i * f + (f >> 1), share = cellColour(L, k, C, forest, c, 0);
+    if (share > 0) { const t = rockTone(share, noise((i * f + (f >> 1) + 0.5) * L.cell - L.world / 2, (j * f + (f >> 1) + 0.5) * L.cell - L.world / 2, L.height[k]), rock); for (let s = 0; s < 3; s++) c[s] *= t[s]; }
+    col.set(c, q * 3);
   }
   const T = L.trees, kinds = L.header.treeKinds, cell = L.world / size, half = L.world / 2;
   if (T) for (let t = 0; t < T.length; t += 6) {
@@ -153,6 +156,7 @@ export function shoreGround(L, a, C) {
     let r = rockiness(L, k), m = 1; if (L.height[k] > L.sea - 25) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const p = i + c, q = j + b; if (p < 0 || q < 0 || p >= n || q >= n) continue; const o = q * n + p; if (L.kind[o] !== 0) { r += 2 * rockiness(L, o); m += 2; } }
     r /= m; const g = v < a.grid ? 1 : 0.8;
     for (let s = 0; s < 3; s++) a.col[v * 3 + s] = (C.sand[s] + (C.soft[s] * 0.75 - C.sand[s]) * r) * g;
+    { const was = v * 3, bare = r * 0.75 * (C.soft[0] * 0.3 + C.soft[1] * 0.59 + C.soft[2] * 0.11) * g; a.tone[v * 2] = Math.min(1, bare / (a.col[was] * 0.3 + a.col[was + 1] * 0.59 + a.col[was + 2] * 0.11)); }
     if (a.mix) { a.mix[v * 4] = 1 - r; a.mix[v * 4 + 1] = r; a.mix[v * 4 + 2] = 0; a.mix[v * 4 + 3] = 0; }
   }
   return a;

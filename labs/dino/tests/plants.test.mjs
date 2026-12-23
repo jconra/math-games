@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { KINDS, TREES, WALK, TREE_TO, LOW, plantJungle, drawnHeight, floorSpots, placeOf } from '../jungle.js';
+import { KINDS, TREES, WALK, TREE_TO, LOW, DROWNED, plantJungle, drawnHeight, floorSpots, placeOf } from '../jungle.js';
 import { loadLand } from '../../ecosystem-rt/island.js';
 
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
@@ -21,10 +21,17 @@ test('the land file is not written; every trunk an animal walks round is drawn a
   let trunks = 0, big = 0; const wrong = [];
   for (let t = 0; t < before.length; t += 6) {
     const [x, z, , h, r] = before.subarray(t, t + 5), k = L.cellAt(x, z); if (k < 0 || r < 0.02 || L.slope[k] > WALK || at(x, z).slope > WALK) continue;
+    if (L.kind[k] === 6 && L.water[k] - at(x, z).y > DROWNED) continue;   // (out in a lake, where no animal walks: the next test)
     trunks++; const d = drawn.get(key(x, z)); if (!d) wrong.push([x, z, 'none']);
     if (r >= 0.12) { big++; if (!TREES.includes(d) && d !== 'cycad') wrong.push([x, z, d]); }
   }
   assert.ok(trunks > 15000 && big > 5000, `${trunks} trunks, ${big} big`); assert.deepEqual(wrong.slice(0, 5), []);
+});
+
+test('DINO VIEW 4: no plant stands in a lake, nor a shrub in a river', () => {
+  const T = new Map(); for (let t = 0; t < before.length; t += 6) T.set(key(before[t], before[t + 1]), before[t + 4] >= 0.02); let wet = 0;
+  each(P, (k, x, y, z) => { const c = L.cellAt(x, z); if (c < 0 || L.kind[c] < 5 || (L.kind[c] === 5 && T.get(key(x, z)))) return; if (L.water[c] - at(x, z).y > DROWNED) wet++; });
+  assert.equal(wet, 0); assert.ok(P.stats.drowned > 500, 'the fault was there: ' + P.stats.drowned);
 });
 
 test('no tree on ground too steep to stand on, bamboo off the ground animals walk, nothing on a wall', () => {

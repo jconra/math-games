@@ -8,9 +8,12 @@
 // show a crack between them. Normals come from the whole land's heights, so the light runs on across the seams.
 //   chunkArrays(L, ci, cj, step, look, forest, skirt, maps) -> { pos, nor, col, mix, index, tris }
 //   waterArrays(L) -> { pos, index } the rivers and lakes at their own water level (the sea is one big plane)
+//     (DINO VIEW 4: .tone, two a corner: how much of its colour is rock, and the rock's broad noise there, rocklook.js; the
+//     ground's shader makes that share of the colour as pale or dark as the dials say, terrain.js)
 //   forestCount(L) -> Uint16Array trees in each cell (the ground under a wood is darker: far off it wears the wood's colour)
 //   treesNear(L, x, z, r, kinds) -> by kind, the trees within r of a point: [x, y, z, size] ...
 //   grassSpots(L, x, z, r, every, seed) -> tufts on soil within r: [x, y, z, turn, size, kind 0..2] ...
+import { PALE, ROCK, rockNoise, paleness, shade } from '../erosion/rocklook.js?v=1';
 export const CHUNK = 64;
 // the Erosion Lab's colours for Dinosaur island (settingsFor('dino-island').colour and .rock), but for the green ground:
 // DINO VIEW 2 (the game's maker, 2026-12-21: "darker greens for jungle leaves, and less pale/yellow colors") took the
@@ -21,8 +24,9 @@ export const CHUNK = 64;
 // forest #22381a. DINO VIEW 3 (his word on the rock: "Yes: a paler grey limestone, checked against the photographs"): the rock
 // was the Erosion Lab's (hard #3b3733, soft #2e2b28, stripe #22201e, cap #45413b), which that lab lights two to four times as
 // strongly as this one, so here the cliffs came out black (lightness 1 to 6; in the photographs a cliff's lit parts are 45 to
-// 62 and its shade 8 to 25). The colours below are what gives the photographs' rock under this lab's light.
-export const LOOK = { soil: '#3a4328', grass: '#495b34', scree: '#444c32', hard: '#afaca1', soft: '#8a8880', stripe: '#605e59', cap: '#b6b3a8', sand: '#eee0b8', plain: '#6e7a59', band: 14, forest: '#25321f', seabed: '#6d6a52', sea: '#1f5a74' };
+// 62 and its shade 8 to 25). The colours below are what gives the photographs' rock under this lab's light. DINO VIEW 4: they live in
+// labs/erosion/rocklook.js now, the one place both labs take the island's rock from.
+export const LOOK = { soil: '#3a4328', grass: '#495b34', scree: '#444c32', ...PALE, sand: '#eee0b8', plain: '#6e7a59', band: 14, forest: '#25321f', seabed: '#6d6a52', sea: '#1f5a74' };
 const rgb = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 const lin = (c) => c.map((v) => Math.pow(v, 2.2));   // (vertex colours are in the working, linear colour space)
 export function looks(look = LOOK) { const o = {}; for (const k in look) o[k] = typeof look[k] === 'string' ? lin(rgb(look[k])) : look[k]; return o; }
@@ -41,16 +45,18 @@ export function forestCount(L) {
 // (BARE: the slopes, in degrees, between which a wooded rock slope goes over to a bare face)
 const BARE = [62, 80], ROCK_WOOD = 3, WOOD_W = []; for (let b = -ROCK_WOOD; b <= ROCK_WOOD; b++) for (let a = -ROCK_WOOD; a <= ROCK_WOOD; a++) WOOD_W.push([a, b, Math.exp(-(a * a + b * b) / 5)]);
 function woodRound(forest, n, i, j) { let s = 0; for (const [a, b, w] of WOOD_W) { const p = i + a, q = j + b; if (p >= 0 && q >= 0 && p < n && q < n) s += w * forest[q * n + p]; } return s; }
+// (returns how much of the colour, by its light, is bare rock's: 0 none .. 1 all)
+const light = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
 export function cellColour(L, k, C, forest, out, o) {
   const n = L.n, i = k % n, j = (k / n) | 0, kind = L.kind[k], h = L.height[k], sl = L.slope[k];
   const r = hash2(i, j), big = vnoise(i / 22, j / 22), mid = vnoise(i / 6 + 40, j / 6 + 40);
-  let a;
+  let a, bare = 0;
   const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
   const rock = () => { const z = h / C.band, f = z - Math.floor(z), bed = Math.floor(z) % 2 === 0 ? C.hard : C.soft; let c = mix(bed, C.cap, 0.25 * big); if (f < 0.12) c = mix(c, C.stripe, 0.6); return c; };
   // (the sea floor goes over to the sea's own colour with depth, so the shallows show and the deep water is one colour)
   if (kind === 0) a = mix(mix(C.seabed, C.sand, Math.max(0, Math.min(1, (h + 6) / 6)) * 0.6), C.sea, Math.max(0, Math.min(1, (-h - 3) / 17)));
   else if (kind === 1) a = C.sand;
-  else if (kind === 3 || kind === 4) { a = rock(); if (kind === 3 && sl < 40) a = mix(a, C.scree, 0.45 + 0.3 * mid); }
+  else if (kind === 3 || kind === 4) { a = rock(); bare = light(a); if (kind === 3 && sl < 40) { const t = 0.45 + 0.3 * mid; a = mix(a, C.scree, t); bare *= 1 - t; } }
   else {
     // soil: grass on the wet ground near water, the plain's olive higher and drier, scree on the steeper
     const dr = L.drink ? L.drink[k] : 65535, wet = dr === 65535 ? 0 : Math.max(0, 1 - dr / 250);
@@ -64,10 +70,17 @@ export function cellColour(L, k, C, forest, out, o) {
   // slope it would shine through as bare as a cliff's; there it wears the wood's floor, by how thick the trees
   // stand over the cells round it, and less the steeper it is, gradually: a face as steep as a wall is bare limestone)
   if (forest && (kind === 3 || kind === 4)) { const u = Math.max(0, Math.min(1, (sl - BARE[0]) / (BARE[1] - BARE[0]))); f = Math.min(1, woodRound(forest, n, i, j) / 5) * 1.1 * (1 - 0.9 * u * u * (3 - 2 * u)); }
-  if (f > 0 && kind !== 0) a = mix(a, C.forest, Math.min(1, f) * 0.75);
+  if (f > 0 && kind !== 0) { const t = Math.min(1, f) * 0.75; a = mix(a, C.forest, t); bare *= 1 - t; }
   const sh = 1 + (r - 0.5) * 0.1 + (mid - 0.5) * 0.12;
   out[o] = a[0] * sh; out[o + 1] = a[1] * sh; out[o + 2] = a[2] * sh;
+  return bare / light(a);
 }
+// what a ground colour (linear) with that share of rock in it is multiplied by where the broad noise is u: terrain.js's shader does the
+// same sum; here for the mirror's picture of the island (waterland.js topMap) and the tests
+export function rockTone(share, u, { tone, vary } = ROCK) { return shade(paleness(u, tone, vary)).map((v) => 1 - share * (1 - Math.pow(v, 2.2))); }
+// (a land's noise, made once)
+const NOISES = new WeakMap();
+export function noiseOf(L) { let f = NOISES.get(L); if (!f) NOISES.set(L, f = rockNoise(L.header && L.header.seed != null ? L.header.seed : 7)); return f; }
 // THE GROUND'S KINDS for its texture (DINO GROUND 1): at each cell how much of it is sand, stony ground (scree, rock, the
 // cliffs: the shader tells a face from a ledge by its slope), wet mud and pebbles at a river's or a lake's edge, and a
 // wood's floor; what is left is the soil's grass and earth. Corners blend these across the triangles and the shader breaks
@@ -126,7 +139,7 @@ export function chunkArrays(L, ci, cj, step, C, forest = null, skirt = true, map
   for (let i = i0; i < i1; i += step) is.push(i); is.push(i1);
   for (let j = j0; j < j1; j += step) js.push(j); js.push(j1);
   const ni = is.length, nj = js.length, grid = ni * nj, rim = skirt ? 2 * (ni + nj) - 4 : 0, V = grid + rim;
-  const pos = new Float32Array(V * 3), nor = new Float32Array(V * 3), col = new Float32Array(V * 3), mix = maps !== undefined ? new Float32Array(V * 4) : null, idx = [];
+  const pos = new Float32Array(V * 3), nor = new Float32Array(V * 3), col = new Float32Array(V * 3), tone = new Float32Array(V * 2), noise = noiseOf(L), mix = maps !== undefined ? new Float32Array(V * 4) : null, idx = [];
   const hAt = (i, j) => H[Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
   for (let b = 0; b < nj; b++) for (let a = 0; a < ni; a++) {
     const i = is[a], j = js[b], k = j * n + i, v = b * ni + a;
@@ -136,7 +149,7 @@ export function chunkArrays(L, ci, cj, step, C, forest = null, skirt = true, map
     pos[v * 3] = (i + 0.5) * cell - half; pos[v * 3 + 1] = wl > H[k] ? wl : H[k]; pos[v * 3 + 2] = (j + 0.5) * cell - half;
     const s = Math.max(1, step), gx = (hAt(i + s, j) - hAt(i - s, j)) / (2 * s * cell), gz = (hAt(i, j + s) - hAt(i, j - s)) / (2 * s * cell), l = Math.hypot(gx, 1, gz);
     nor[v * 3] = -gx / l; nor[v * 3 + 1] = 1 / l; nor[v * 3 + 2] = -gz / l;
-    cellColour(L, k, C, forest, col, v * 3);
+    tone[v * 2] = cellColour(L, k, C, forest, col, v * 3); tone[v * 2 + 1] = noise(pos[v * 3], pos[v * 3 + 2], H[k]);
     if (mix) groundMix(L, k, maps, mix, v * 4);
   }
   for (let b = 0; b < nj - 1; b++) for (let a = 0; a < ni - 1; a++) {
@@ -151,11 +164,11 @@ export function chunkArrays(L, ci, cj, step, C, forest = null, skirt = true, map
     // made at another step leaves a crack, which it then fills)
     const ring = ringOf(ni, nj);
     const drop = Math.max(2, step * cell * 0.9);
-    ring.forEach((v, r) => { const w = grid + r; pos[w * 3] = pos[v * 3]; pos[w * 3 + 1] = pos[v * 3 + 1] - drop; pos[w * 3 + 2] = pos[v * 3 + 2]; for (let q = 0; q < 3; q++) { nor[w * 3 + q] = nor[v * 3 + q]; col[w * 3 + q] = col[v * 3 + q] * 0.8; } if (mix) for (let q = 0; q < 4; q++) mix[w * 4 + q] = mix[v * 4 + q]; });
+    ring.forEach((v, r) => { const w = grid + r; pos[w * 3] = pos[v * 3]; pos[w * 3 + 1] = pos[v * 3 + 1] - drop; pos[w * 3 + 2] = pos[v * 3 + 2]; for (let q = 0; q < 3; q++) { nor[w * 3 + q] = nor[v * 3 + q]; col[w * 3 + q] = col[v * 3 + q] * 0.8; } tone[w * 2] = tone[v * 2]; tone[w * 2 + 1] = tone[v * 2 + 1]; if (mix) for (let q = 0; q < 4; q++) mix[w * 4 + q] = mix[v * 4 + q]; });
     for (let r = 0; r < ring.length; r++) { const a = ring[r], b = ring[(r + 1) % ring.length], a2 = grid + r, b2 = grid + (r + 1) % ring.length; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); }
   }
   let lo = Infinity, hi = -Infinity; for (let v = 0; v < grid; v++) { const y = pos[v * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
-  return { pos, nor, col, mix, index: V > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), tris: idx.length / 3, lo, hi, centre: [((i0 + i1) / 2 + 0.5) * cell - half, (lo + hi) / 2, ((j0 + j1) / 2 + 0.5) * cell - half], radius: Math.hypot((i1 - i0) * cell, (j1 - j0) * cell, hi - lo) / 2,
+  return { pos, nor, col, tone, mix, index: V > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), tris: idx.length / 3, lo, hi, centre: [((i0 + i1) / 2 + 0.5) * cell - half, (lo + hi) / 2, ((j0 + j1) / 2 + 0.5) * cell - half], radius: Math.hypot((i1 - i0) * cell, (j1 - j0) * cell, hi - lo) / 2,
     flat: Math.hypot((i1 - i0) * cell, (j1 - j0) * cell) / 2, is, js, ni, nj, grid, ring: skirt ? ringOf(ni, nj) : null, drop: Math.max(2, step * cell * 0.9) };
 }
 const ringOf = (ni, nj) => { const ring = []; for (let a = 0; a < ni; a++) ring.push(a); for (let b = 1; b < nj; b++) ring.push(b * ni + ni - 1); for (let a = ni - 2; a >= 0; a--) ring.push((nj - 1) * ni + a); for (let b = nj - 2; b >= 1; b--) ring.push(b * ni); return ring; };
@@ -166,15 +179,16 @@ export const GROUND_STEPS = { potato: [[220, 2], [700, 4], [1e9, 8]], normal: [[
 // to the coarser step (or back) nothing on the screen moves. morphArrays(fine, coarse) gives each corner of the fine piece
 // (and its skirt) what the coarse piece shows at that very point: its height, normal, colour and ground kinds, read off
 // the coarse triangle it lies in (split along the same diagonal the coarse piece is). Both from chunkArrays (same piece).
-//   -> { y: Float32Array, nor: Float32Array (3 a corner), col (3), mix (4, or null) }
+//   -> { y: Float32Array, nor: Float32Array (3 a corner), col (3), tone (2), mix (4, or null) }
 export function morphArrays(f, c) {
-  const V = f.pos.length / 3, y = new Float32Array(V), nor = new Float32Array(V * 3), col = new Float32Array(V * 3), mix = f.mix && c.mix ? new Float32Array(V * 4) : null;
+  const V = f.pos.length / 3, y = new Float32Array(V), nor = new Float32Array(V * 3), col = new Float32Array(V * 3), tone = new Float32Array(V * 2), mix = f.mix && c.mix ? new Float32Array(V * 4) : null;
   const ci = c.is, cj = c.js, cn = c.ni;
   const cellOf = (list, v) => { let a = 0; while (a < list.length - 2 && list[a + 1] <= v) a++; return a; };
   const w = [0, 0, 0], q = [0, 0, 0];
   const put = (o, k) => {          // (corner o of the fine grid: the coarse triangle's corners q, by weights w)
     y[o] = c.pos[q[0] * 3 + 1] * w[0] + c.pos[q[1] * 3 + 1] * w[1] + c.pos[q[2] * 3 + 1] * w[2];
     for (let d = 0; d < 3; d++) { nor[o * 3 + d] = c.nor[q[0] * 3 + d] * w[0] + c.nor[q[1] * 3 + d] * w[1] + c.nor[q[2] * 3 + d] * w[2]; col[o * 3 + d] = c.col[q[0] * 3 + d] * w[0] + c.col[q[1] * 3 + d] * w[1] + c.col[q[2] * 3 + d] * w[2]; }
+    for (let d = 0; d < 2; d++) tone[o * 2 + d] = c.tone[q[0] * 2 + d] * w[0] + c.tone[q[1] * 2 + d] * w[1] + c.tone[q[2] * 2 + d] * w[2];
     if (mix) for (let d = 0; d < 4; d++) mix[o * 4 + d] = c.mix[q[0] * 4 + d] * w[0] + c.mix[q[1] * 4 + d] * w[1] + c.mix[q[2] * 4 + d] * w[2];
   };
   for (let b = 0; b < f.nj; b++) for (let a = 0; a < f.ni; a++) {
@@ -187,8 +201,8 @@ export function morphArrays(f, c) {
     put(b * f.ni + a);
   }
   // (the skirt hangs from its rim corner, as far below the coarse surface as the fine skirt hangs below the fine)
-  if (f.ring) f.ring.forEach((o, r) => { const s = f.grid + r; y[s] = y[o] - f.drop; for (let d = 0; d < 3; d++) { nor[s * 3 + d] = nor[o * 3 + d]; col[s * 3 + d] = col[o * 3 + d] * 0.8; } if (mix) for (let d = 0; d < 4; d++) mix[s * 4 + d] = mix[o * 4 + d]; });
-  return { y, nor, col, mix };
+  if (f.ring) f.ring.forEach((o, r) => { const s = f.grid + r; y[s] = y[o] - f.drop; for (let d = 0; d < 3; d++) { nor[s * 3 + d] = nor[o * 3 + d]; col[s * 3 + d] = col[o * 3 + d] * 0.8; } tone[s * 2] = tone[o * 2]; tone[s * 2 + 1] = tone[o * 2 + 1]; if (mix) for (let d = 0; d < 4; d++) mix[s * 4 + d] = mix[o * 4 + d]; });
+  return { y, nor, col, tone, mix };
 }
 // where a piece at a step goes over to the coarser one's look, by a corner's distance from the eye (metres along the
 // ground): [from, to]. steps: [[distance, step], ...]; terrain.js picks a piece's step by its middle's distance less 0.75
