@@ -156,7 +156,7 @@ let view = 'above', CAM = null, walk = null;
 function lookFrom(from, at) { cam.pos.set(...from); const d = [at[0] - from[0], at[1] - from[1], at[2] - from[2]]; cam.yaw = Math.atan2(-d[0], -d[2]); cam.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); CAM?.lookFrom(from, at); }
 function setView(v) {
   if (v === 'lift') { S.lift = true; S.after = true; show(); sync(); baseFov = 40; view = v; lookFrom([24, 3, 30], [0, 2.6, 0]); }
-  else { const [, , f] = VIEWS[v] || VIEWS.above; let [from, at, fov] = f(); if (S.lift && v !== 'above') { S.lift = false; show(); sync(); } if (camera.aspect < 1 && fov < 60) from = from.map((q, i) => at[i] + (q - at[i]) * Math.min(1.9, 1.25 / camera.aspect)); baseFov = fov; view = v; lookFrom(from, at); }
+  else { const [, , f] = VIEWS[v] || VIEWS.above; let [from, at, fov] = f(); if (S.lift && v !== 'above') { S.lift = false; show(); sync(); } if (camera.aspect < 1 && fov < 60) from = from.map((q, i) => at[i] + (q - at[i]) * Math.min(2.6, 1.15 / camera.aspect)); baseFov = fov; view = v; lookFrom(from, at); }
   walk = null; syncWalk(); for (const b of $('views').children) b.classList.toggle('on', b.dataset.v === view);
 }
 for (const [k, [label, tip]] of Object.entries(VIEWS)) { const b = el('button', 'chip sub', label); b.dataset.v = k; b.title = tip; b.onclick = () => setView(k); $('views').append(b); }
