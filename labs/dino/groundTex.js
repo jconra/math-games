@@ -11,7 +11,8 @@
 // taking turns by a noise, so it never repeats in rows.
 // By quality: Potato two look-ups of one packed tile (grain only); Normal the full mix, shaded by the tiles' heights;
 // Gaming the same lit by the tiles' heights in the sun's light, and a finer grain under the feet.
-//   const look = makeGroundLook({ renderer, tier }); look.dress(material); look.setTier(t); await look.ready
+//   const look = makeGroundLook({ renderer, tier, water }); look.dress(material); look.setTier(t); await look.ready
+//   (water: DINO SEA 1, water.js's: the sea's floor and the sea's edge drawn from its sums; without it neither)
 // `?ground=0` in the address leaves the ground plain (terrain.js does not dress it), to compare.
 import * as THREE from 'three';
 import { ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, RATIO } from './groundPaint.js?v=1';
@@ -71,6 +72,10 @@ vec3 gBump(vec3 surf_pos, vec3 surf_norm, float H, float faceDir) {
 `;
 const FRAG_COLOUR = `
 {
+#ifdef WATER_SHORE
+  // (DINO SEA 1: under the sea the floor's own pale sand, rock and dark patches, the same the surface works out: water.js seaBed)
+  { float d = uSeaY - vGW.y; if (d > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, seaBed(vGW.xz, vGMix.y, d), min(1.0, d * 1.6) * min(1.0, vGMix.x + vGMix.y)); }
+#endif
   vec3 gBase = diffuseColor.rgb, gn = normalize(vGN), an = abs(gn);
   vec2 gp = vGW.xz;
   float gDist = length(vGW - cameraPosition), gAbove = vGW.y - uSeaY;
@@ -118,8 +123,8 @@ const FRAG_COLOUR = `
   sG = max(sG - sMax, 0.0); sD = max(sD - sMax, 0.0); sF = max(sF - sMax, 0.0); sR = max(sR - sMax, 0.0); sC = max(sC - sMax, 0.0); sS = max(sS - sMax, 0.0); sW = max(sW - sMax, 0.0);
   float sSum = sG + sD + sF + sR + sC + sS + sW + 1e-5;
   // each kind's colour: land.js's colour times its tile's grain (sand, bare earth and mud have their own colours)
-  float above = smoothstep(-1.5, 0.3, gAbove), damp = (1.0 - smoothstep(0.2, 1.8, gAbove)) * above;
-  vec3 cS = mix(gBase * mix(vec3(1.0), gR(tA), exp(-max(0.0, -gAbove) / 6.0)), uSandCol * gR(tA) * (1.0 - 0.4 * damp), above);
+  float above = smoothstep(-1.5, 0.3, gAbove), damp = (1.0 - smoothstep(0.32, 0.4, gAbove - 0.3 * (gM.r - 0.4))) * above;   // (DINO SEA 1: a strip a few metres wide, its edge as uneven as the waves left it)
+  vec3 cS = mix(gBase * mix(vec3(1.0), gR(tA), exp(-max(0.0, -gAbove) / 6.0)), uSandCol * mix(gR(tA), vec3(1.0), 0.85 * damp) * mix(vec3(1.0), vec3(0.5, 0.52, 0.58), damp), above);   // (wet sand: smooth, dark, a little of the sky in it)
   // (stones are rock-grey even on green ground, the earth between them the ground's own colour)
   float stoneTop = smoothstep(0.3, 0.5, tS.a);
   vec3 cR = mix(gBase * gR(tD) * 0.8, mix(gBase, uStoneCol, 0.6 * gFar) * gR(tS), stoneTop);
@@ -129,16 +134,33 @@ const FRAG_COLOUR = `
   vec3 cW = mix(mix(gBase, uMudCol, 0.85 * gFar) * mix(vec3(1.0), gR(tD), 0.6) * 0.8, mix(gBase, uStoneCol, 0.85 * gFar) * gR(tP), peb);
   // (broad light and dark through the grass and the wood's floor, from the noise over the land: never a repeat)
   float gBroad = 0.86 + 0.28 * gM.r;
-  vec3 gCol = (sG * gBroad * gBase * gRc(tG, ${CONTRAST.meadow.toFixed(2)}) + sD * uDirtCol * gRc(tD, ${CONTRAST.dirt.toFixed(2)}) + sF * gBroad * mix(gBase, uLitterCol, 0.85 * gFar) * gRc(tL, ${CONTRAST.litter.toFixed(2)}) + sR * cR + sC * gBase * gR(tC) * cBroad + sS * cS + sW * cW) / sSum;
+  vec3 gCol = (sG * gBroad * gBase * gRc(tG, ${CONTRAST.meadow.toFixed(2)}) + sD * uDirtCol * gRc(tD, ${CONTRAST.dirt.toFixed(2)}) + sF * gBroad * mix(gBase, uLitterCol, 0.85 * gFar) * gRc(tL, ${CONTRAST.litter.toFixed(2)}) + sR * cR + sC * gBase * mix(vec3(1.0), gR(tC) * cBroad, exp(min(0.0, gAbove) / 2.5)) + sS * cS + sW * cW) / sSum;
   float gH = (sG * tG.a + sD * tD.a + sF * tL.a + sR * tS.a + sC * tC.a + sS * tA.a + sW * mix(0.35, tP.a, peb)) / sSum;
   // (hollows a little darker, tops a little lighter: the heights average a half, so the average colour stays)
-  gCol *= 0.82 + 0.36 * gH;
+  gCol *= 0.82 + 0.36 * mix(gH, 0.5, 0.85 * damp * sS / sSum);   // (wet sand lies smooth)
 #if GROUND_TIER == 2
   // GAMING: a finer grain under the feet, and the heights lit by the sun (in metres: stones and rock stand out most; the cliffs' 0.13 was 0.6 while the rock was too dark to see it: on pale rock that showed as black speckle, DINO VIEW 3)
   gCol *= mix(1.0, gL(texture2D(tDirt, gRot(gp, 1.3) / ${TILE.fine.toFixed(2)})), 0.3 * (1.0 - smoothstep(3.0, 18.0, gDist)) * (1.0 - sC / sSum));
   gRelief = (sG * 0.05 + sD * 0.03 + sF * 0.05 + sR * 0.16 + sC * 0.13 + sS * 0.02 + sW * 0.08) / sSum * gH * (1.0 - smoothstep(25.0, 110.0, gDist));
 #endif
+#ifdef WATER_SHORE
+  if (wUnder < 0.5) gCol = mix(gBase, gCol, exp(min(0.0, gAbove) / 5.0));   // (seen from above, the small stones and beds are lost in the first few metres of water)
+#endif
   diffuseColor.rgb = gCol;
+#endif
+#ifdef WATER_SHORE
+  // (a river's or a lake's edge: its last metre dark and wet, seen from far off too)
+  diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.25, 0.75, vGMix.z);
+  // THE EDGE OF THE SEA (DINO SEA 1): rock stained dark a little way up, uneven; on sand the thin water of a wave run up, and its foam
+  float eSide = seaSide(gp);
+  if (gAbove < 4.0 && gAbove > -0.6 && eSide > 0.0) {
+    float eN = texture2D(wRip, gp / 21.0).b, eR = clamp(vGMix.y * 1.4 + wG * 0.7 + wF * 0.7, 0.0, 1.0), top = 0.55 + 1.3 * eN + min(1.4, gDist * 0.0016);
+    diffuseColor.rgb *= 1.0 - 0.74 * eSide * eR * (1.0 - smoothstep(top * 0.7, top, gAbove));
+  #if GROUND_TIER > 0
+    float eS = swash(gp); diffuseColor.rgb *= 1.0 - 0.28 * eSide * (1.0 - eR) * (1.0 - smoothstep(eS - 0.03, eS + 0.02, gAbove)) * step(0.0, gAbove);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8), gAbove > -0.03 ? eSide * shoreFoam(gp, gAbove, eR, min(gDist * 0.0004, 0.3)) : 0.0);
+  #endif
+  }
 #endif
 }
 `;
@@ -146,9 +168,13 @@ const FRAG_NORMAL = `
 #if GROUND_TIER == 2
   normal = gBump(-vViewPosition, normal, gRelief, faceDirection);
 #endif
+#ifdef WATER_SHORE
+  // (the light under water comes from all over the surface: seen from above, one steep side of the floor never shines out alone)
+  if (wUnder < 0.5) normal = normalize(mix((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, normal, exp(min(0.0, vGW.y - uSeaY) / 2.0)));
+#endif
 `;
 
-export function makeGroundLook({ renderer, tier = 'normal', base = new URL('./ground/', import.meta.url).href, sea = 0 } = {}) {
+export function makeGroundLook({ renderer, tier = 'normal', base = new URL('./ground/', import.meta.url).href, sea = 0, water = null } = {}) {
   const grey = () => dataTex(new Uint8Array([85, 85, 85, 128]), 1, 1);   // (a stand-in until the tiles are made: the average, flat)
   const C = looks();
   const U = {
@@ -173,9 +199,9 @@ export function makeGroundLook({ renderer, tier = 'normal', base = new URL('./gr
     if (m.userData.groundLook) return; m.userData.groundLook = true; mats.push(m);
     const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
     m.onBeforeCompile = (sh, r) => {
-      Object.assign(sh.uniforms, U);
+      Object.assign(sh.uniforms, U, water ? water.uniforms : null);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD).replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_BODY);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define GROUND_TIER ' + t + '\n' + FRAG_HEAD).replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOUR).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_NORMAL);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define GROUND_TIER ' + t + '\n' + (water ? '#define WATER_SHORE\n' + water.glsl : '') + FRAG_HEAD).replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOUR).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_NORMAL);
       if (prev) prev(sh, r);       // (another look laid on this material, sea.js's, still holds)
     };
     m.customProgramCacheKey = () => 'ground' + t + (prevKey && prevKey !== THREE.Material.prototype.customProgramCacheKey ? '|' + prevKey.call(m) : '');

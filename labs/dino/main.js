@@ -33,14 +33,14 @@ import { makeCamera } from './orbit.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { makeGround, groundAt, seabedAt } from './terrain.js?v=7';
+import { makeGround, groundAt, seabedAt } from './terrain.js?v=8';
 import { makePlants } from './plants.js?v=44';
 import { loadModels, Body, makeFlats, makeDots, makeMarks, standInGeometry } from './bodies.js?v=16';
 import { makeCrowd, STILL } from './driver.js?v=6';
 import { turnStep, mostTurn, wrap } from './turn.js?v=3';
 import { pickTiers, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { MODELS, modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
-import { makeSeaLook } from './sea.js?v=2';
+import { makeSeaLook } from './sea.js?v=3';
 import { showCard, groupWord } from './card.js?v=19';
 import { makeDinoSound, LIMITS as SOUND_LIMITS, SEA_BREATH } from './sound.js?v=4';
 import { measureTop, topNow, makeBreaches } from './breath.js?v=1';
@@ -85,7 +85,7 @@ const sky = makeCloudSky({ radius: 30000 }); scene.add(sky.mesh); airOn(sky.unif
 say('Reading the island…');
 const L = await loadLand('dino-island-seed7');
 const ground = groundAt(L);
-const land = makeGround(L, scene, { tier, shadows: renderer.shadowMap.enabled, renderer, textured: Q.get('ground') !== '0' });
+const land = makeGround(L, scene, { tier, shadows: renderer.shadowMap.enabled, renderer, textured: Q.get('ground') !== '0', sky: sky.uniforms });
 for (const m of [land.sea, land.abyss, land.fresh]) noLift(m.material);
 
 // ---- the run: the Real-time lab's engine in its own worker (?worker=0: on this page, for films a frame at a time) ----
@@ -440,7 +440,7 @@ function groupMembers(lead) {
 }
 
 // ---- the light: the sun by the run's own hour (daylight.js), the sky dome by it ----
-const DL = newDaylight(), SUN = new THREE.Vector3(), MOON = new THREE.Vector3(), lightK = new THREE.Color();
+const DL = newDaylight(), sunWay = new THREE.Vector3(), SUN = new THREE.Vector3(), MOON = new THREE.Vector3(), lightK = new THREE.Color();
 // (the sky's light on the plants: DINO VIEW 3 took it from 0.4, so more of it reaches in under the crowns, where it is the only light)
 const PLANT_SKY = 0.46;
 const NOON = new THREE.Color(0xfff1dc).multiplyScalar(2.4);
@@ -622,7 +622,7 @@ function frame(now = performance.now(), fixedDt = null) {
   drawNests();
   // the light, the sky, the ground, the plants
   applyLight(t); sky.update(camera, dt);
-  seaLook.update(eye, Math.min(1, (lightK.r + lightK.g + lightK.b) / 3 / 1.4), scene.fog, (sun.position.y - sun.target.position.y) / 600);
+  seaLook.update(eye, Math.min(1, (lightK.r + lightK.g + lightK.b) / 3 / 1.4), scene.fog, { renderer, dt, dir: sunWay.copy(sun.position).sub(sun.target.position).normalize(), sun, hemi });
   setAir({ DL, SUN, eyeY: camera.position.y, sea: L.sea, under: seaLook.under });
   landTris = land.update(eye);
   if (plants) pStats = plants.update(camera, now / 1000, ground);
