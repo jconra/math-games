@@ -223,7 +223,14 @@ void main() {
   // THE GLINT: how many of the ripples here are tilted just so
   vec3 H = normalize(V + wDir); vec2 hs = -H.xz / H.y - g; float s2 = var + 0.0002;
   float glint = exp(-dot(hs, hs) / s2) / (3.1416 * s2) * (0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0)) / (4.0 * max(V.y, 0.12) * H.y * H.y * H.y * H.y) * clear_ * smoothstep(0.0, 0.05, wDir.y);
+  // (fresh water never turns white: from high up its ripples are smaller than a pixel and the sun's glitter runs together into one patch, so
+  // it is only a sheen there, and on a narrow stream at any height)
+#ifdef FRESH
+  float bright = mix(6.0, 0.09, smoothstep(12.0, 80.0, dist)) * mix(0.04, 1.0, smoothstep(0.5, 1.1, d));
+  vec3 shine = wSun * glint * bright / (glint + bright);
+#else
   vec3 shine = wSun * min(glint, 6.0);
+#endif
   // ITS OWN COLOUR, and how much of it is the sheet's to give: all where one looks low along it, none where one looks down into it
 #ifdef FRESH
   vec3 T = exp(-${v3(FRESH_WATER.k)} * (${f(FRESH_WATER.way)} * max(d, 0.0))); float low = 1.0 - smoothstep(0.1, 0.4, V.y), own = max(max(1.0 - T.g, 0.7 * smoothstep(0.0, 0.2, d)), low * smoothstep(0.0, 0.25, d));

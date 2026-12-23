@@ -99,6 +99,37 @@ export function freshAttributes(L, pos) {
   return { depth, flow };
 }
 
+// a stream one cell wide runs from corner to corner of the land's squares. A square folded along its two dry corners is a little dam across
+// it (the stream showed as a row of tiles): such a square is folded along its two wet ones, in the ground and in the water's sheet
+// alike. Only how the corners are joined changes, never the land. `a`: { pos, index }, six indices a square, the first its corner
+export function joinStreams(L, a, squares = a.index.length / 6) {
+  const n = L.n, half = L.world / 2, X = a.index, wet = (v) => { const i = Math.round((a.pos[v * 3] + half) / L.cell - 0.5), j = Math.round((a.pos[v * 3 + 2] + half) / L.cell - 0.5), k = j * n + i; return (L.kind[k] === 5 || L.kind[k] === 6) && isFinite(L.water[k]); };
+  let turned = 0;
+  for (let q = 0; q < squares; q++) {
+    // (either fold: v, down, [right or across] first; the four corners told apart by where they lie)
+    const c = [...new Set(X.subarray(q * 6, q * 6 + 6))]; if (c.length !== 4) continue;
+    c.sort((p, r) => a.pos[p * 3 + 2] - a.pos[r * 3 + 2] || a.pos[p * 3] - a.pos[r * 3]); const [p00, p10, p01, p11] = c;
+    const w00 = wet(p00), w10 = wet(p10), w01 = wet(p01), w11 = wet(p11);
+    if (w00 && w11 && !w10 && !w01) X.set([p00, p01, p11, p00, p11, p10], q * 6);
+    else if (w10 && w01 && !w00 && !w11) X.set([p00, p01, p10, p10, p01, p11], q * 6);
+    else continue;
+    turned++;
+  }
+  return turned;
+}
+
+// far off, where the ground is drawn from every 2nd, 4th or 8th cell: such a corner by a river or a lake lies just under its water, or the coarse
+// ground hides the narrow streams here and there and they show as tiles. (The water's sheet draws its own shore, by its depth.)
+export function sinkBanks(L, a, step) {
+  const n = L.n, half = L.world / 2; let sunk = 0;
+  for (let v = 0; v < a.grid; v++) {
+    const i = Math.round((a.pos[v * 3] + half) / L.cell - 0.5), j = Math.round((a.pos[v * 3 + 2] + half) / L.cell - 0.5); let best = 1e9, lv = 0;
+    for (let b = -step; b <= step; b++) for (let c = -step; c <= step; c++) { const p = i + c, q = j + b, d = b * b + c * c; if (d >= best || p < 0 || q < 0 || p >= n || q >= n) continue; const k = q * n + p; if ((L.kind[k] === 5 || L.kind[k] === 6) && isFinite(L.water[k])) { best = d; lv = L.water[k]; } }
+    if (best < 1e9 && a.pos[v * 3 + 1] > lv - 0.25 && a.pos[v * 3 + 1] < lv + 1.5) { a.pos[v * 3 + 1] = lv - 0.25; sunk++; }
+  }
+  return sunk;
+}
+
 // a piece of ground's corners under the sea: rock where the floor is steep, sand where it lies gently, so a cliff goes down
 // into the water as a cliff (its texture's shares too, land.js groundMix's: [sand, stone, wet, wood])
 export function shoreGround(L, a, C) {

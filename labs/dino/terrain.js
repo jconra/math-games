@@ -4,9 +4,9 @@
 // lakes one surface at their own water level.
 import * as THREE from 'three';
 import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, GROUND_STEPS } from './land.js?v=4';
-import { makeGroundLook } from './groundTex.js?v=5';
+import { makeGroundLook } from './groundTex.js?v=6';
 import { makeWater } from './water.js?v=1';
-import { shoreGround } from './waterland.js?v=1';
+import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=1';
 
 // (DINO SEA 1: the sea's floor and its swimmers take the water's colour by their own depth, in their own shaders (water.js), and the
 // surface is one sheet over them. Pieces of sea floor deeper than HIDE_UNDER are drawn only when the camera is under the water; from
@@ -51,11 +51,11 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer
     let m = p.made.get(step);
     if (!m) {
       const a = chunkArrays(L, p.ci, p.cj, step, C, forest, true, maps), g = new THREE.BufferGeometry();
-      shoreGround(L, a, C);
+      shoreGround(L, a, C); if (step === 1) joinStreams(L, a, (a.ni - 1) * (a.nj - 1)); else sinkBanks(L, a, step);
       // (the next coarser step's look at every corner, and the band it is slid over to it in; the coarsest none)
       const k = steps.findIndex((s) => s[1] === step), band = k >= 0 ? morphBand(steps, step, p.radius, a.flat) : null, V = a.pos.length / 3, gmA = new Float32Array(V * 4);
       let mo = null;
-      if (band) { const c = chunkArrays(L, p.ci, p.cj, steps[k + 1][1], C, forest, true, maps); shoreGround(L, c, C); mo = morphArrays(a, c); for (let v = 0; v < V; v++) { gmA[v * 4] = mo.y[v]; gmA[v * 4 + 1] = band[0]; gmA[v * 4 + 2] = band[1]; } }
+      if (band) { const c = chunkArrays(L, p.ci, p.cj, steps[k + 1][1], C, forest, true, maps); shoreGround(L, c, C); sinkBanks(L, c, steps[k + 1][1]); mo = morphArrays(a, c); for (let v = 0; v < V; v++) { gmA[v * 4] = mo.y[v]; gmA[v * 4 + 1] = band[0]; gmA[v * 4 + 2] = band[1]; } }
       g.setAttribute('gmA', new THREE.BufferAttribute(gmA, 4)); g.setAttribute('gmNor', new THREE.BufferAttribute(mo ? mo.nor : new Float32Array(V * 3), 3)); g.setAttribute('gmCol', new THREE.BufferAttribute(mo ? mo.col : new Float32Array(V * 3), 3));
       if (a.mix) g.setAttribute('gmMix', new THREE.BufferAttribute(mo && mo.mix ? mo.mix : new Float32Array(V * 4), 4));
       g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(a.col, 3)); if (a.mix) g.setAttribute('groundMix', new THREE.BufferAttribute(a.mix, 4));
@@ -93,7 +93,7 @@ export function makeGround(L, scene, { tier = 'normal', shadows = true, renderer
   const sea = new THREE.Mesh(sg, water.sea()); sea.renderOrder = 1; sea.frustumCulled = false; scene.add(sea);
   const abyss = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x05202b }));
   abyss.position.y = L.sea - ABYSS; abyss.frustumCulled = false; scene.add(abyss);
-  const w = waterArrays(L), wg = new THREE.BufferGeometry();
+  const w = waterArrays(L); joinStreams(L, w); const wg = new THREE.BufferGeometry();
   wg.setAttribute('position', new THREE.BufferAttribute(w.pos, 3)); wg.setIndex(new THREE.BufferAttribute(w.index, 1)); 
   const fresh = new THREE.Mesh(wg, water.fresh(wg));
   fresh.position.y = 0.15; fresh.renderOrder = 1; scene.add(fresh);

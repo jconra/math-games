@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { throughWater, depthMap, depthOf, topMap, freshAttributes, shoreGround, rockiness, rippleTile, SEA_WATER, FRESH_WATER, BED, SHORE, SLOPE, SLOPE2 } from '../waterland.js';
+import { throughWater, depthMap, depthOf, topMap, freshAttributes, shoreGround, joinStreams, sinkBanks, rockiness, rippleTile, SEA_WATER, FRESH_WATER, BED, SHORE, SLOPE, SLOPE2 } from '../waterland.js';
 import { looks, forestCount, groundMaps, chunkArrays, waterArrays, CHUNK } from '../land.js?v=4';
 import { loadLand } from '../../ecosystem-rt/island.js';
 const lands = fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url));
@@ -116,4 +116,30 @@ test('only the foot of a cliff is lost in the deep\'s colour: a bay keeps its sa
     let hard = 0, soft = 0; for (let b = -R; b <= R; b += 2) for (let a = -R; a <= R; a += 2) { const K = L.kind[k + b * n + a]; if (K === 3 || K === 4) hard++; else if (K === 1) soft++; }
     if (hard > 20 && !soft) { rock += lost(k); rockN++; } else if (soft > 20 && !hard) { sand += lost(k); sandN++; } }
   assert.ok(rockN > 200 && sandN > 200, rockN + ' ' + sandN); assert.ok(rock / rockN > 0.7, 'by a cliff ' + rock / rockN); assert.ok(sand / sandN < 0.05, 'in a bay ' + sand / sandN);
+});
+
+test('a narrow stream is one stream, near and far: no dam of ground across it, in the ground or in the water\'s sheet', async () => {
+  const L = await loadLand('dino-island-seed7', lands), n = L.n, half = L.world / 2, C = looks(), wet = (k) => (L.kind[k] === 5 || L.kind[k] === 6) && isFinite(L.water[k]);
+  // (squares where two wet cells touch only at a corner, and how many of them are folded across the stream)
+  const dams = (a, squares) => { let d = 0, all = 0; const at = (v) => { const i = Math.round((a.pos[v * 3] + half) / L.cell - 0.5), j = Math.round((a.pos[v * 3 + 2] + half) / L.cell - 0.5); return j * n + i; };
+    for (let q = 0; q < squares; q++) { const x = [...a.index.subarray(q * 6, q * 6 + 6)], m = new Map(); x.forEach((v) => m.set(v, (m.get(v) || 0) + 1)); if (m.size !== 4) continue; const w = [...m.keys()].filter((v) => wet(at(v))); if (w.length !== 2) continue;
+      const [ka, kb] = w.map(at), di = Math.abs(ka % n - kb % n), dj = Math.abs(Math.floor(ka / n) - Math.floor(kb / n)); if (di !== 1 || dj !== 1) continue; all++; if (m.get(w[0]) !== 2 || m.get(w[1]) !== 2) d++; }
+    return [d, all]; };
+  const sheet = waterArrays(L), was = dams(sheet, sheet.index.length / 6); joinStreams(L, sheet); const now = dams(sheet, sheet.index.length / 6);
+  assert.ok(was[0] > 300, 'the fault was there: ' + was); assert.equal(now[0], 0); assert.equal(now[1], was[1]);
+  let had = 0, left = 0, hidden = 0, corners = 0;
+  for (let cj = 0; cj < n / CHUNK; cj++) for (let ci = 0; ci < n / CHUNK; ci++) {
+    const g = chunkArrays(L, ci, cj, 1, C, null, true), sq = (g.ni - 1) * (g.nj - 1), tail = g.index.slice(sq * 6), y = g.pos.slice(); had += dams(g, sq)[0]; joinStreams(L, g, sq); left += dams(g, sq)[0];
+    assert.deepEqual(g.pos, y, 'the land itself is not touched'); assert.deepEqual(g.index.slice(sq * 6), tail);
+    // (far off: no coarse corner beside gently lying water stands over it)
+    const f = chunkArrays(L, ci, cj, 2, C, null, true); sinkBanks(L, f, 2);
+    for (let v = 0; v < f.grid; v++) { const k = Math.round((f.pos[v * 3 + 2] + half) / L.cell - 0.5) * n + Math.round((f.pos[v * 3] + half) / L.cell - 0.5); if (!wet(k)) continue; corners++; if (f.pos[v * 3 + 1] > L.water[k] - 0.2) hidden++; }
+  }
+  assert.ok(had > 300, 'the fault was there: ' + had); assert.equal(left, 0); assert.ok(corners > 2000); assert.equal(hidden, 0);
+});
+
+test('fresh water never turns white: from high up, and on a narrow stream at any height, the sun is a sheen', () => {
+  const s = read('../water.js'), m = s.match(/#ifdef FRESH\n  float bright = ([^;]+);/)[1], smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, bright = new Function('mix', 'smoothstep', 'dist', 'd', 'return ' + m).bind(null, (a, b, t) => a + (b - a) * t, smooth);
+  for (let dist = 80; dist < 3000; dist += 50) for (const d of [0.3, 1, 2]) assert.ok(bright(dist, d) <= 0.11, dist + ' m, ' + d);
+  for (const dist of [2, 20, 60, 100]) assert.ok(bright(dist, 0.45) < 0.4); assert.ok(bright(10, 1.5) > 3, 'close to, a lake still glitters');
 });
