@@ -77,7 +77,7 @@ function outside(skin, roof, under) {
   for (const x of M.x) for (const z of M.z) skin.push(P('labPost', x, z, 0, 'tall'));
   const cells = []; for (let x = O.x[0] + 1; x < O.x[1]; x += 2) for (let z = O.z[0] + 1; z < O.z[1]; z += 2) cells.push([x, z]); for (let x = C.x[0] + 1; x < C.x[1]; x += 2) for (let z = C.z[0] + 1; z < C.z[1]; z += 2) cells.push([x, z]);
   // (what is inside the machine room's walls has the tall roof; ducts run along two lines over the low rooms)
-  for (const [x, z] of cells) { const tall = Math.abs(x) < 6 && Math.abs(z) < 6; roof.push(P('labRoof', x, z, 0, tall ? 'tall' : [-7, 9].includes(z) && !tall ? 'duct' : 'low')); }
+  for (const [x, z] of cells) { const tall = Math.abs(x) < 6 && Math.abs(z) < 6; roof.push(P('labRoof', x, z, 0, tall ? 'tall' : ([-7, 9].includes(z) ? 'duct' : 'low') + holeIn(x, z))); }
   const S = { ...PLAN.sphere, r: 24 };                    // (only what a ball could reach, wherever the sliders put it, is put in the ground)
   for (const [x, z] of cells) if (sideOf(S, x - 1, -1.6, z - 1, x + 1, 0, z + 1) >= 0) under.push(P('labUnder', x, z, 0, 'cell'));
   for (let x = -16; x <= 16; x += 4) for (let z = -16; z <= 12; z += 4) {
@@ -93,6 +93,23 @@ const ON_TOP = [
   P('labTop', 1.0, -1.0, 0, 'mast'), P('labTop', 9.9, 7.6, 0, 'hut'), P('labTop', 11.4, 2.6, 1, 'air'), P('labTop', 11.4, -1.8, 1, 'air'), P('labTop', -8.0, 9.4, 0, 'tank'), P('labTop', -4.6, 9.4, 0, 'tank'),
   P('labTop', 0.0, 11.9, 0, 'air'), P('labTop', 3.8, 9.2, 0, 'duct'), P('labTop', -11.7, 3.5, 1, 'air'), P('labTop', -11.0, -2.0, 1, 'duct'), P('labTop', -9.0, -7.6, 0, 'hut'), P('labTop', 3.0, -10.6, 0, 'tank'), P('labTop', -3.0, -11.6, 0, 'air'),
 ];
+// A TANK'S INSIDE, in its own frame (parts.js draws it): the water as wide as r, from its floor up to full
+export const TANK = { r: 1.09, floor: 4.77, full: 6.3 }, TANKS = ON_TOP.filter((p) => p.variant === 'tank').map((p) => [p.cell[0] + (p.off?.[0] || 0), p.cell[1] + (p.off?.[2] || 0)]);
+// how high water still stands in a tank at x, z that the ball S has cut: level, at the lowest place where the tank's side is gone
+// (all of it run out: null). It is the side furthest from the ball's middle that goes first
+export function waterLeft(S, x, z) {
+  const far = Math.hypot(x - S.x, z - S.z) + TANK.r, half = Math.sqrt(Math.max(0, S.r * S.r - far * far)); if (far >= S.r || TANK.floor < S.y - half || TANK.floor >= S.y + half) return null;
+  return Math.min(TANK.full, S.y + half);
+}
+// A STAIR HUT'S WELL, in the hut's own frame: the hole in the roof its stairs go down through [x from, to, z from, to], how deep
+// (just over the ceiling of the room below), and how far forward each step goes
+export const WELL = { at: [-0.75, 1.22, -1.22, -0.2], y: 3.2, go: 0.25 };
+const HUTS = ON_TOP.filter((p) => p.variant === 'hut').map((p) => [p.cell[0] + (p.off?.[0] || 0), p.cell[1] + (p.off?.[2] || 0)]);
+// (the hole in the roof cell at x, z, in the cell's own frame, as its variant says it: '' where there is none)
+function holeIn(x, z) {
+  for (const [hx, hz] of HUTS) { const [a, b, c, d] = WELL.at, q = [hx + a - x, hx + b - x, hz + c - z, hz + d - z].map((v) => +Math.max(-1, Math.min(1, v)).toFixed(3)); if (q[1] - q[0] > 0.001 && q[3] - q[2] > 0.001) return ' ' + q.join(' '); }
+  return '';
+}
 // the whole building: { name, grid, rooms: [{ id, name, pieces, things (those of its pieces that its own file placed) }] }
 export function building() {
   seed = 0; const things = Object.fromEntries([...PLAN.rooms, PLAN.hall].map((r) => [r.id, ROOMS[r.id].furnish(KIT, r)]));

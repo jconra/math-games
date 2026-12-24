@@ -10,18 +10,23 @@ button, input, textarea { font: inherit; color: inherit; }
 /* the strip top-left: the name, the way back, the views */
 .sl-top { position: fixed; left: 0; top: 0; z-index: 8; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: calc(100vw - 16px); padding: 6px 10px;
   background: var(--glass); border: 1px solid var(--edge); border-width: 0 1px 1px 0; border-radius: 0 0 10px 0; }
+/* (room left beside it for the master menu, so neither covers the other) */
+@media (min-width: 720px) { .sl-top { max-width: calc(100vw - 236px - 26px); } }
+.sl-more { display: none; }
 .sl-top h1 { margin: 0; font: 700 16px/1 system-ui, "Segoe UI", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--acc-hi); }
 .sl-top a { color: var(--ink-2); font-size: 13px; }
 .sl-views { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip { flex: none; border: 1px solid #3c4d5a; border-radius: 15px; padding: 3px 10px; background: linear-gradient(var(--chip-2), var(--chip)); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .chip:hover { border-color: var(--acc); }
 .chip.on { background: linear-gradient(var(--acc-hi), var(--acc)); color: #0a1a24; border-color: var(--acc-hi); }
+.chip.off { opacity: 0.45; cursor: not-allowed; }
+.chip.off:hover { border-color: #3c4d5a; }
 .chip.sub { font-weight: 500; color: var(--ink-2); }
 .sl-status { position: fixed; left: 8px; bottom: 8px; z-index: 8; max-width: calc(100vw - 16px); padding: 3px 9px; border-radius: 8px; background: var(--glass); color: var(--ink-2);
   font-size: 12.5px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .sl-status:empty { display: none; }
 .sl-hint { position: fixed; right: 8px; bottom: 8px; z-index: 7; padding: 3px 9px; border-radius: 8px; background: rgba(14, 18, 23, 0.55); color: var(--ink-2); font-size: 12px; pointer-events: none; }
-@media (pointer: coarse) { .sl-hint { display: none; } }
+@media (pointer: coarse), (max-width: 899px) { .sl-hint { display: none; } }          /* (no room beside the status line; Orbit and Fly say the same when hovered) */
 .sl-loading { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; font: 600 22px system-ui, sans-serif; letter-spacing: 0.06em; color: var(--acc-hi); background: #0d1217; }
 #oops { position: fixed; left: 8px; right: 8px; top: 48px; z-index: 99; max-height: 50vh; overflow: auto; margin: 0; padding: 8px 10px; border-radius: 8px; background: #3b0d0d; color: #ffd6d6;
   font: 12px/1.35 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -40,7 +45,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .cm.cm-small .cm-bar { border-bottom: 0; }
 .cm.cm-small .cm-min { border-radius: 0 10px 10px 0; }
 @media (pointer: coarse) { .cm-bar { min-height: 38px; } .cm-min { min-width: 48px; } }          /* (a thumb's size on a phone) */
-.cm-items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; }
+.cm-items { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 6px; }
 .cm-b { border: 1px solid #3c4d5a; border-radius: 7px; padding: 4px 2px; background: linear-gradient(var(--chip-2), var(--chip)); color: var(--ink); font-size: 12px; font-weight: 600;
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cm-b:hover { border-color: var(--acc); }
@@ -64,6 +69,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .cw-sum { font-size: 12.5px; color: var(--ink); line-height: 1.5; background: rgba(95, 176, 216, 0.07); border-radius: 7px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
 .cw-slider { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .kl-label { flex: 0 0 112px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
+/* (the walk's place, in words: a line of its own) */
+.kl-val.kl-place { flex: 1 0 100%; text-align: left; white-space: normal; min-height: 18px; }
 .kl-val { flex: none; min-width: 50px; text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .cw input[type=range] { flex: 1 1 100px; min-width: 90px; accent-color: var(--acc); }
 .kl-colour { flex: none; width: 30px; height: 30px; padding: 0; border: 2px solid #3c4d5a; border-radius: 50%; background: none; cursor: pointer; }
@@ -84,3 +91,11 @@ body.studio .sl-top, body.studio .sl-status, body.studio .sl-hint, body.studio .
 .el-tip.on { opacity: 1; }
 .chip.sub.on { color: #0a1a24; font-weight: 600; }
 #when .chip { font-size: 14px; padding: 4px 12px; }
+/* a phone, or a window as narrow as one: the views behind one button (main.js) */
+@media (max-width: 719px), (max-height: 479px) { .sl-more { display: inline-block; } .sl-top:not(.open) #views { display: none; } }
+@media (max-width: 719px) { .sl-top { width: 100%; max-width: 100vw; border-width: 0 0 1px; border-radius: 0; } }
+/* a finger's size: every button at least 40 high, and the sliders as easy to take hold of */
+@media (pointer: coarse) {
+  .chip, #when .chip, .cm-b, .cm-min, .cw-x { min-height: 40px; } .chip { border-radius: 20px; padding: 3px 13px; } .cw-x { width: 44px; } .cm-bar { min-height: 40px; }
+  .sl-top a { display: inline-flex; align-items: center; min-height: 40px; } .cw input[type=range] { height: 40px; } .sl-views { gap: 6px; } .cw-row { gap: 6px; }
+}

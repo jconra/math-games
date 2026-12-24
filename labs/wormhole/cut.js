@@ -24,14 +24,14 @@
 // A cut face takes the light its own part has (the room's lamps, the day from outside), and mirrors what its room does.
 // From inside the ball none of this shows: the cut faces outward.
 import * as THREE from 'three';
-import { builtPiece, expand } from '../../pi-nebula/kit/layout.js';
+import { builtPiece, expand, compact } from '../../pi-nebula/kit/layout.js';
 import { sideOf } from './plan.js?v=2';
 import { daylight, dayUniforms, DAY_GLSL } from './daylight.js?v=1';
 import { U as KU } from '../../pi-nebula/kit/materials.js';
 import { MODEL_MATS, cutFace, standing } from './models.js?v=2';
 
 export const BALL = { c: { value: new THREE.Vector3(0, 3.5, 0) }, r: { value: 13 }, sun: { value: new THREE.Matrix4() }, skin: { value: 1 } };
-export const SHELL = { thin: 0.07, share: 0.24, most: 0.045, least: 0.016 };       // (a box thinner than `thin` is solid; a shell's wall: a share of its thinnest side, within these)
+export const SHELL = { thin: 0.07, share: 0.24, most: 0.045, least: 0.016, card: 0.009 };       // (card: the wall of a carton inside a cabinet or a crate; a box thinner than `thin` is solid; a shell's wall: a share of its thinnest side, within these)
 const STAMPED = new WeakSet();
 export const CAPPED = new Set(['solid', ...MODEL_MATS]);                          // (the materials whose parts have a middle to show: the rest are screens, lights, stencils and glass)
 // what a part is, where the ball cuts it: 1 a hollow box, 2 a solid box, 3 solid whatever its shape, 4 a pipe, 5 a panel of
@@ -41,6 +41,8 @@ const WALLS = new Set(['wall', 'labWall1', 'trim', 'labTrim1', 'filler']);
 // (a part may say so itself: userData.cut 'solid' a solid box, 'whole' solid whatever its shape, 'pipe')
 export function kindOf(id, g) {
   if (g.userData.cut === 'whole') return 3; if (g.userData.cut === 'solid') return 2; if (g.userData.cut === 'pipe') return 4; if (!isBox(g)) return 3;
+  // (a crate's coloured band goes round it, not through it: nothing of it is drawn at the cut)
+  if (id === 'crate' && band(g)) return 6;
   if (id === 'corner' || id === 'beam') return 2; if (id !== 'rib' && !WALLS.has(id) && id !== 'labSkin') return 1;
   // (a wall's panels are drawn without a back: which way is it, and how far from the wall's line is the front?)
   const N = g.attributes.normal, P = g.attributes.position; let front = 0, back = 0; for (let i = 0; i < N.count; i++) { if (N.getZ(i) > 0.9) front = 1; if (N.getZ(i) < -0.9) back = 1; }
@@ -48,6 +50,7 @@ export function kindOf(id, g) {
   if (id === 'rib') return far < 0.22 ? 6 : 8; if (front === back) return 1;
   if (id === 'labSkin') return 7; if (far < 0.08) return 6; return x1 - x0 < 0.16 && far > 0.25 ? 8 : far > 0.32 ? 1 : 5;
 }
+const band = (g) => { const b = g.boundingBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, d = b.max.z - b.min.z; return h > 0.07 && h < 0.15 && w > 0.4 && d > 0.4; };
 // what is kept with a wall's part besides: which of its corners is on its front (so its way round is known once it is in its
 // place), and for a post how much of it stands out of the skin, in tenths of a millimetre
 function facts(geo, kind, a) {
@@ -248,7 +251,12 @@ export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
   let tex = { value: null }, texDirty = false;
   const C = new THREE.Color(), own = new THREE.Color();
   function add(built, cutMats) {
-    for (const z of built.zones) for (const m of [...z.group.children]) {
+    for (const z of built.zones) for (const m of [...z.group.children]) take(z, m, cutMats);
+    // (the door leaves: instanced; drawn by a cut material while the cut is on, whatever stands outside dropped by it)
+    for (const m of built.group.children) if (m.isInstancedMesh) leaves.push({ m, was: m.material, cut: cutMats('leaf')[m.name.split(':').pop()] });
+  }
+  // one mesh of a zone, its parts found by their marks. holds: what is inside things, a run of its corners for each: [first corner, the thing]
+  function take(z, m, cutMats, holds = null) {
       const g = m.geometry, A = g.attributes.aPart; if (!A) throw new Error('cut: ' + z.id + ' ' + m.name + ' was built before its pieces were stamped');
       // the runs: a part starts at each mark
       const mark = A.array, P = g.attributes.position.array, ix = g.index.array, n = mark.length, id = new Float32Array(n), mine = [];
@@ -259,6 +267,7 @@ export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
         id[i] = q.id; q.vn++; const x = P[i * 3], y = P[i * 3 + 1], w = P[i * 3 + 2];
         if (x < q.x0) q.x0 = x; if (x > q.x1) q.x1 = x; if (y < q.y0) q.y0 = y; if (y > q.y1) q.y1 = y; if (w < q.z0) q.z0 = w; if (w > q.z1) q.z1 = w;
       }
+      if (holds) for (const q of mine) for (const [v0, box] of holds) if (q.v0 >= v0) q.within = box;
       for (let t = 0; t < ix.length; t += 3) { const q = parts[id[ix[t]]]; if (!q.count) q.from = t; q.count += 3; }
       if (m.name === 'solid') for (const q of mine) {
         if (q.kind === 6) continue; q.lit = litOf(g.attributes.aBake, q.v0, q.vn);
@@ -275,10 +284,7 @@ export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
       const cm = new THREE.Mesh(cg, mat); cm.name = 'cut:' + m.name; cm.matrixAutoUpdate = false; cm.castShadow = m.castShadow; cm.receiveShadow = m.receiveShadow; cm.renderOrder = m.renderOrder; cm.customDepthMaterial = depth; cm.visible = false;
       z.group.add(cm);
       const wholeIx = g.index, inIx = new THREE.BufferAttribute(new Uint32Array(ix.length), 1);
-      meshes.push({ m, cm, z, wholeIx, inIx, cutIx: null, parts: mine, on: true });
-    }
-    // (the door leaves: instanced; drawn by a cut material while the cut is on, whatever stands outside dropped by it)
-    for (const m of built.group.children) if (m.isInstancedMesh) leaves.push({ m, was: m.material, cut: cutMats('leaf')[m.name.split(':').pop()] });
+      meshes.push({ m, cm, z, wholeIx, inIx, cutIx: null, parts: mine, inside: !!holds });
     texDirty = true;
   }
   function partTexture() {
@@ -306,13 +312,43 @@ export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
         const far = (p) => Math.hypot((p.x0 + p.x1) / 2 - (q.box.min.x + q.box.max.x) / 2, (p.z0 + p.z1) / 2 - (q.box.min.z + q.box.max.z) / 2), part = parts.filter((p) => p.model === pl.piece).sort((a, b) => far(a) - far(b))[0]; q.part = part; q.lit.value.set(...part.lit);
       }
     },
+    // WHAT IS INSIDE THINGS (parts.js contentsOf), for every cabinet, crate and box of a building's rooms (after add): built
+    // here, once, a mesh a zone beside the zone's own, its parts cut as any others; each is drawn only while the ball goes
+    // through the thing it is in. Its light: the thing's own, less of it, for it is in a box
+    addInsides(built, rooms, contentsOf, mats, cutMats) {
+      const E = new THREE.Matrix4(), v = new THREE.Vector3(), box = new THREE.Box3();
+      for (const r of rooms) {
+        const z = built.zones.find((q) => q.id === r.id), out = { position: [], normal: [], uv: [], color: [], aRMW: [], aAO: [], aBake: [], aPart: [] }, ix = [], holds = []; if (!r.things || !z) continue;
+        for (const pl of expand(r.things)) {
+          const own = builtPiece(pl.piece, pl.variant, r.coarse), roomy = own.parts.filter((q) => q.mat === 'solid' && q.geo.attributes.aPart.array[0] === 1).map((q) => { q.geo.computeBoundingBox(); return q.geo.boundingBox; }).map((b) => [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]);
+          const inner = roomy.filter((b) => Math.min(b[1] - b[0], b[3] - b[2], b[5] - b[4]) > 0.2).map((b) => { const t = Math.min(SHELL.most, SHELL.share * Math.min(b[1] - b[0], b[3] - b[2], b[5] - b[4])) + 0.003; return b.map((q, i) => (i % 2 ? q - t : q + t)); });
+          const o = pl.off || [0, 0, 0], k = pl.turn % 4, co = [1, 0, -1, 0][k], si = [0, 1, 0, -1][k]; E.makeRotationY(k * Math.PI / 2).setPosition(pl.cell[0] + o[0] * co + o[2] * si, o[1], pl.cell[1] - o[0] * si + o[2] * co);
+          // (a box at a time, so that of a shelf of cases only the case that is cut has anything in it)
+          const all = pl.piece === 'cabinet' || pl.variant === 'cart', seed = Math.abs(Math.round(pl.cell[0] * 2) * 3 + Math.round(pl.cell[1] * 2) * 5 + pl.turn);
+          for (const [i, boxes] of (all ? [inner] : inner.map((b) => [b])).entries()) {
+            const c = contentsOf(pl.piece, pl.variant, seed + i, boxes); if (!c) continue;
+            box.makeEmpty(); if (all) { for (const q of own.parts) if (q.mat === 'solid') box.union(q.geo.boundingBox || (q.geo.computeBoundingBox(), q.geo.boundingBox)); } else { const b = boxes[0]; box.min.set(b[0], b[2], b[4]).subScalar(SHELL.most); box.max.set(b[1], b[3], b[5]).addScalar(SHELL.most); } box.applyMatrix4(E);
+            const lit = [0, 0, 0]; let n = 0; for (const q of parts) if (q.z === z && q.solid && q.lit && q.x0 > box.min.x - 0.01 && q.x1 < box.max.x + 0.01 && q.y0 > box.min.y - 0.01 && q.y1 < box.max.y + 0.01 && q.z0 > box.min.z - 0.01 && q.z1 < box.max.z + 0.01) { n++; q.lit.forEach((l, j) => { lit[j] += l; }); }
+            holds.push([out.aAO.length, [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z]]);
+            for (const part of c.parts) {
+              const g = part.geo, A = g.attributes, m = A.position.count, base = out.aAO.length, mark = kindOf('inside', g);
+              for (let j = 0; j < m; j++) { v.fromBufferAttribute(A.position, j).applyMatrix4(E); out.position.push(v.x, v.y, v.z); v.fromBufferAttribute(A.normal, j).transformDirection(E); out.normal.push(v.x, v.y, v.z); out.uv.push(v.x, v.y); out.aAO.push(0.72); out.aBake.push(...lit.map((l) => l / (n || 1) * 0.5)); out.aPart.push(j ? 0 : mark); }
+              out.color.push(...A.color.array); out.aRMW.push(...A.aRMW.array); for (const j of g.index.array) ix.push(j + base); g.dispose();
+            }
+          }
+        }
+        if (!holds.length) continue; const g = new THREE.BufferGeometry(), size = { uv: 2, aAO: 1, aPart: 1 }; for (const [k, a] of Object.entries(out)) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), size[k] || 3));
+        g.setIndex(new THREE.BufferAttribute(new Uint32Array(ix), 1)); compact(g, 'color', Uint8Array, 255);
+        const m = new THREE.Mesh(g, mats(r.id).solid); m.name = 'solid'; m.matrixAutoUpdate = false; m.receiveShadow = true; m.visible = false; z.group.add(m); take(z, m, cutMats, holds);
+      }
+    },
     group, faces, depth, caps, capSet, parts, meshes, parted: tex, stats: { inside: 0, cut: 0, gone: 0, boxes: 0, ms: 0 },
     add,
     // draw for a ball S ({ r, x, y, z }), or whole (null). hide(zone id): zones not drawn (the roof lifted off)
     apply(S, hide = () => false) {
       const t0 = performance.now(), st = cutter.stats; st.inside = st.cut = st.gone = 0; if (texDirty) partTexture();
       if (!S) {
-        for (const M of meshes) { M.m.geometry.setIndex(M.wholeIx); M.m.geometry.setDrawRange(0, Infinity); M.m.visible = true; M.cm.visible = false; }
+        for (const M of meshes) { M.m.geometry.setIndex(M.wholeIx); M.m.geometry.setDrawRange(0, Infinity); M.m.visible = !M.inside; M.cm.visible = false; }
         for (const L of leaves) { L.m.material = L.was; L.m.customDepthMaterial = undefined; }
         for (const K of Object.values(caps)) if (K.mesh) K.mesh.visible = false; for (const q of faces) q.mesh.visible = false; st.ms = performance.now() - t0; return;
       }
@@ -321,7 +357,8 @@ export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
       for (const M of meshes) {
         const src = M.wholeIx.array, dst = M.inIx.array; let n = 0, cn = 0, sig = 7; const cut = [], ins = [];
         for (const q of M.parts) {
-          const s = sideOf(S, q.x0, q.y0, q.z0, q.x1, q.y1, q.z1);
+          // (what is inside a thing the ball does not open is not there)
+          const s = q.within && sideOf(S, ...q.within) !== 0 ? -1 : sideOf(S, q.x0, q.y0, q.z0, q.x1, q.y1, q.z1); if (s < 0 && q.within) { sig = Math.imul(sig ^ 1, 0x01000193); continue; }
           if (s > 0) { st.inside++; ins.push(q); n += q.count; } else if (s === 0) { st.cut++; cut.push(q); cn += q.count; if (q.solid && q.kind !== 3 && q.kind !== 4 && q.kind !== 6 && !hide(M.z.id)) (sets[setOf(M.z.id)] ||= []).push(q); } else st.gone++;
           sig = Math.imul(sig ^ (s + 2), 0x01000193);
         }
@@ -343,7 +380,7 @@ export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
         const { iLo, iHi, iCol, iLit } = K.mesh.geometry.attributes;
         boxes.forEach((q, i) => {
           const m = Math.min(q.x1 - q.x0, q.y1 - q.y0, q.z1 - q.z0), vol = (q.x1 - q.x0) * (q.y1 - q.y0) * (q.z1 - q.z0), wall = q.kind === 5 || q.kind === 7;
-          const skin = wall ? 10 + q.way : q.kind === 2 || q.kind === 8 || m < SHELL.thin ? 0 : Math.max(SHELL.least, Math.min(SHELL.most, m * SHELL.share));
+          const skin = wall ? 10 + q.way : q.kind === 2 || q.kind === 8 || m < SHELL.thin ? 0 : q.within ? SHELL.card : Math.max(SHELL.least, Math.min(SHELL.most, m * SHELL.share));
           // (two boxes that overlap at the cut: the smaller stands a hair further out, so they never flicker)
           const lift = 0.0045 - 0.0006 * Math.max(-3.5, Math.min(3.5, Math.log10(vol) + 1.5)), lo = [q.x0, q.y0, q.z0], hi = [q.x1, q.y1, q.z1];
           // (a wall's panels run on into one another over the seams, and back to the wall's own lining)
@@ -351,7 +388,7 @@ export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
           if (q.kind === 8) { const ax = q.way < 2 ? 0 : 2; if (q.way % 2) hi[ax] = lo[ax] + q.out; else lo[ax] = hi[ax] - q.out; }
           iLo.array.set([...lo, skin], i * 4); iHi.array.set([...hi, lift], i * 4); iLit.array.set(q.lit, i * 3);
           // (cut metal: pale where the paint is pale, darker where it is dark; what is solid stays what it is)
-          const lum = q.col[0] * 0.3 + q.col[1] * 0.6 + q.col[2] * 0.1; own.setRGB(...q.col); if (q.kind === 2 || q.kind === 8) C.copy(own); else C.copy(lum > 0.2 ? METAL : DARKM).lerp(own, 0.18);
+          const lum = q.col[0] * 0.3 + q.col[1] * 0.6 + q.col[2] * 0.1; own.setRGB(...q.col); if (q.kind === 2 || q.kind === 8 || q.within) C.copy(own); else C.copy(lum > 0.2 ? METAL : DARKM).lerp(own, 0.18);
           iCol.array.set([C.r, C.g, C.b], i * 3);
         });
         iLo.needsUpdate = iHi.needsUpdate = iCol.needsUpdate = iLit.needsUpdate = true;

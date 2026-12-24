@@ -13,3 +13,6 @@ export const STENCILS = [['CREW', 'TOOLS'], ['CARGO', 'PARTS'], ['HAB-A', 'CONTR
   ['QUARTERS', 'CLOSET'], ['BUS-C', 'COIL POWER'], ['BUS-D', 'HIGH VOLTAGE'], ['BRIDGE', 'BANK 1'], ['KESTREL', 'BANK 2'],
   ['LAB-3', 'TEST 41'], ['O2', 'HELIUM'], ['AIR-2', 'COOLANT'], ['PAD 1', 'NO ENTRY'], ['TERMINAL', 'DATA'], ['DECK 2', 'ROOF']];
 export const SIGNS = STENCILS.slice(2).map(([, w]) => w);
+// the letters, on a sheet where each word has 512 x 128 dots: how high the type is at most, how much of its own width a long word's
+// letters keep at least, and how many dots stay clear at the two ends together
+export const LETTERS = { most: 112, thin: 0.72, edge: 24 };
