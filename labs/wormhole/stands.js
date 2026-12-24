@@ -3,7 +3,7 @@
 // a rib, a doorway or another thing, or hangs off its table.
 import { PLAN } from './plan.js?v=2';
 import { FOOT_OF } from './things.js?v=2';
-import { ROOMS } from './rooms/index.js?v=1';
+import { ROOMS } from './rooms/index.js?v=2';
 
 // WHAT HANGS ON A WALL must not stand in a post or a locker front: a plain panel has a post up its middle, a locker panel a
 // cabinet, and a rib stands every 2 m; the dark panel is flat. clashes(pieces): [what is in the way, the thing hung there]

@@ -6,8 +6,8 @@
 // ('top'), so all three can be lifted off to look in; the outside walls ('skin'); what is under the floor ('under').
 import { PLAN, roomOf, sideOf } from './plan.js?v=2';
 import { P, KIT, GRID } from './place.js?v=1';
-import { ROOMS } from './rooms/index.js?v=1';
-import { clashes } from './stands.js?v=1';
+import { ROOMS } from './rooms/index.js?v=2';
+import { clashes } from './stands.js?v=2';
 
 const MIX = ['plain', 'plain', 'dark', 'plain', 'locker', 'plain'];
 let seed = 0;

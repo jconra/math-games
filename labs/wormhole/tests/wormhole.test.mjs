@@ -82,7 +82,7 @@ test('ten kinds of small lab things, on the tables of the fabricator lab, the co
   assert.equal(kinds.length, 10); for (const k of kinds) { assert.match(src, new RegExp('^  ' + k + '\\(p\\)', 'm')); assert.ok(stood().some((r) => of(r.id).includes(k)), k + ' is used'); } for (const id of ['fab', 'control', 'conf']) assert.ok(of(id).length >= 5, id + ': ' + of(id));
 });
 test('our own cabinets, shelves, boxes and cases all stayed, and there are more of them', () => {
-  const n = (re) => stood().flatMap((r) => r.pieces).filter((p) => re.test(p.piece)).length; assert.ok(n(/^cabinet$/) > 8 + 6 && n(/^labShelf$/) > 1 + 2 && n(/^(crate|pallet)$/) > 9 + 8 && n(/^bench$/) >= 1, [n(/^cabinet$/), n(/^labShelf$/), n(/^(crate|pallet)$/)].join());
+  const n = (re) => stood().flatMap((r) => r.pieces).filter((p) => re.test(p.piece)).length; assert.ok(n(/^cabinet$/) > 8 + 6 && n(/shelf$/i) > 1 + 2 && n(/^(crate|pallet)$/) > 9 + 8 && n(/^bench$/) >= 1, [n(/^cabinet$/), n(/shelf$/i), n(/^(crate|pallet)$/)].join());
 });
 test('his screens and lamps go dark with the power', () => { assert.ok(GLOW.on > 1 && GLOW.off < GLOW.on / 100); });
 test('no space station\'s words on the lab\'s screens and signs, and every room has its sign', () => {

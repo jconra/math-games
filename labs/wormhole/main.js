@@ -19,19 +19,19 @@ import { buildRoom, updateDoors, setDoors } from '../../pi-nebula/kit/layout.js'
 import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
 import { packBake } from '../../pi-nebula/kit/bakefile.js';
 import './lean.js?v=1';
-import { smoothLetters } from './signs.js?v=1';
-import { contentsOf } from './parts.js?v=4';
+import { smoothLetters } from './signs.js?v=2';
+import { contentsOf } from './parts.js?v=5';
 import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=2';
 import { PLAN, TURN, walkAt, walkTimes, radiusAt, floorShare, whole } from './plan.js?v=2';
-import { building, TANK, TANKS, waterLeft } from './building.js?v=4';
-import { ROOMS } from './rooms/index.js?v=1';
+import { building, TANK, TANKS, waterLeft } from './building.js?v=5';
+import { ROOMS } from './rooms/index.js?v=2';
 import { LIGHTS, lightOf, loadLight } from './light.js?v=1';
-import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=4';
+import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=5';
 import { DAY } from './daylight.js?v=1';
 import { seen, lightsOn } from './see.js?v=1';
-import { makeWorld } from './world.js?v=4';
+import { makeWorld } from './world.js?v=5';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { makeMenus } from './windows.js?v=1';
+import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
