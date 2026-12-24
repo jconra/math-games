@@ -3,14 +3,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { roomAt } from '../see.js';
 import { PLAN, FLASH, TURN, flashAt, kept, walkAt, walkTimes } from '../plan.js';
 const T = walkTimes(), F = 1 / 60, src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 test('the walk tells it in order: conference room, hallway, control room, the window, the door, the open; no jumps; never through a wall', () => {
-  let was = null; const said = [], H = PLAN.hall;
+  let was = null, room = null; const said = [], H = PLAN.hall;
   for (let t = 0; t <= T.end; t += 0.05) {
     const p = walkAt(t), [x, , z] = p.pos; if (said.at(-1) !== p.stage) said.push(p.stage); assert.ok(p.pos.every(Number.isFinite) && Number.isFinite(p.yaw));
     if (was) assert.ok(Math.hypot(x - was[0], z - was[2]) < 0.16, 'a jump at ' + t); was = p.pos;
+    // (from one room into the next only by a door, or, after it, out where the wall is gone)
+    const id = roomAt(x, z)?.id ?? null; if (t > 0 && id !== room) assert.ok(PLAN.doors.some((d) => Math.hypot(d[0] - x, d[1] - z) < 0.6) || (p.after && id === null && !kept(PLAN.sphere, x, 1, z)), `through a wall from ${room} to ${id} at ${x.toFixed(1)},${z.toFixed(1)}`); room = id;
     const inHall = x > H.outer.x[0] && x < H.outer.x[1] && z > H.outer.z[0] && z < H.outer.z[1] && !(x > H.inner.x[0] && x < H.inner.x[1] && z > H.inner.z[0] && z < H.inner.z[1]);
     assert.ok(inHall || PLAN.rooms.some((r) => x > r.x[0] && x < r.x[1] && z > r.z[0] && z < r.z[1]) || PLAN.doors.some((d) => Math.hypot(d[0] - x, d[1] - z) < 0.6) || (p.after && z > 14), `${t.toFixed(1)} at ${x.toFixed(1)},${z.toFixed(1)}`);
   }

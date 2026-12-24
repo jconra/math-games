@@ -14,7 +14,7 @@ export function furnish({ P, on, N, W, S, E, BOX }) {
 }
 // (no rib behind the packing list, nor behind the bottles)
 export const shell = { bare: { 1: [[7.5, 8.5]], 2: [[7.5, 8.5]] } };
-export const views = { store: { label: 'Store room', tip: 'Coil sections, cable, gloves and gas bottles, and the packing bench.', from: (after) => (after ? [[13.4, 1.75, 9.6], [9.2, 1.1, 7.6], 62] : [[11.9, 1.65, 9.0], [7.6, 1.0, 7.4], 66]) } };
+export const views = { store: { label: 'Store room', tip: 'Coil sections, cable, gloves and gas bottles, and the packing bench.', from: (after) => (after ? [[13.4, 1.75, 9.6], [9.2, 1.1, 7.6], 62] : [[11.35, 1.65, 8.6], [7.4, 1.0, 7.5], 72]) } };
 
 // ── the parts only this room has ──
 const CARD = { c: '#a5814f', r: 0.9, m: 0, w: 0.3 }, CARD2 = { c: '#8a6a40', r: 0.9, m: 0, w: 0.3 }, PAPER = { c: '#e4e2da', r: 0.9, m: 0, w: 0.05 }, INK = { c: '#1b1e24', r: 0.9, m: 0, w: 0 }, BLUE = { c: '#2c5f86', r: 0.6, m: 0, w: 0.2 }, BRASS = { c: '#b08a3c', r: 0.35, m: 0.8, w: 0.3 }, WOOD = { c: '#7d6445', r: 0.85, m: 0, w: 0.4 };
