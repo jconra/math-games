@@ -16,7 +16,7 @@ export function furnish({ P, on, N, W, S, E, TABLE, BENCH, BOX }) {
   ];
 }
 export const views = { fab: { label: 'Fabricators', tip: 'The fabricator lab: the two fabricators, the large one and the lab equipment; after the experiment, sliced by the ball.',
-  from: (after) => (after ? [[-16.4, 1.7, -0.9], [-11.2, 0.85, -4.6], 60] : [[-12.5, 1.7, 1.5], [-9.3, 0.95, -2.7], 74]) } };
+  from: (after) => (after ? [[-14.9, 1.6, -3.6], [-11.2, 0.8, -5.0], 46] : [[-12.5, 1.7, 1.5], [-9.3, 0.95, -2.7], 74]) } };
 
 // ── the parts only this room has ──
 // a machine stand 1.3 m wide, 0.62 m high: a top 7 cm thick on four square steel legs with feet, rails under it, a low shelf,
