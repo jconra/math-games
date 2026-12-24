@@ -10,7 +10,8 @@ left. Open `labs/wormhole/` from any plain web server. What each file is for is 
 | `rooms/<id>.js` | **one file a room**: `machine control closet store pump fab cap conf lobby hall` |
 | `place.js` | how a thing is put somewhere: `P`, `on`, the walls `N W S E` |
 | `parts.js`, `small.js`, `models.js` + `things.js` | parts more than one room uses: benches, shelves, small things, the maker's own models, and every size |
-| `stands.js` | the rules for what stands in a wall, a post or another thing |
+| `stands.js` | the rules for what stands in a wall, a post or another thing, and what is over a ceiling lamp |
+| `ceilings.js` | the ceiling lamps: where each is set in its square, clear of slants, ribs, beams and pipes |
 | `light/<id>.bake` | the saved light, one file a room, and `outside` |
 
 ## Furnishing a room
@@ -29,7 +30,8 @@ left. Open `labs/wormhole/` from any plain web server. What each file is for is 
 3. **A view button**: `export const views = { pumps: { label: 'Pumps', tip: 'What it shows.', from: (after) => [[eye x, y, z],
    [looked at x, y, z], degrees] } }`. It appears in the row by itself, and as `?view=pumps`. `after` is true after the experiment.
 4. **Walls and floor** (not the hallway's): `export const shell = { bare: { 0: [[-2, 2]] }, mix: ['plain', 'dark'], floor: (x, z) =>
-   'tread' }`: a stretch of a wall without ribs (0 N, 1 W, 2 S, 3 E), other panels, another floor plate.
+   'tread' }`: a stretch of a wall without ribs (0 N, 1 W, 2 S, 3 E), other panels, another floor plate. `lamps: (x, z) => z > 8` says which
+   2 m squares of the ceiling have a lamp (left out: every other one); hang nothing across one (`tests/lamps.test.mjs`).
 5. **The cut needs nothing from you.** It is in the shader: every box is a hollow shell, every round thing solid. Only a new kind
    of *material* (not a new colour) needs work, in `cut.js`. `solid(geometry)` marks a box solid right through, as concrete.
 6. **The power goes out after the experiment.** Anything that glows must be made with the kit's own glow or screen (`p.glowSlab`,

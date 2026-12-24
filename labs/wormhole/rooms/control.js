@@ -4,7 +4,7 @@
 export function furnish({ P, on, N, W, S, E, TABLE, BENCH }) {
   return [
     P('labConsole', 0, 6.42, N, 'window'), P('desk', -1.58, 8.52, W), P('chair', -0.62, 8.57, E, 'desk'), P('breaker', 2, 7, E, 'switches', { off: [0, 1.15, 0] }),
-    P('screen', 2, 9, E, 'status', { off: [0, 1.35, 0] }), P('extinguisher', 1.5, 10, S, 'red', { off: [0, 0.85, 0.02] }), P('chair', 0.66, 7.85, E, 'stool'),
+    P('screen', 2, 9, E, 'status', { off: [0, 1.35, 0] }), P('extinguisher', 1.24, 10, S, 'red', { off: [0, 0.85, 0] }), P('chair', 0.66, 7.85, E, 'stool'),
     P('labBench', 1.58, 8.3, E, 'drawers'), on(BENCH, 'labThing', 1.32, 8.78, E, 'scope 8'), on(BENCH, 'labThing', 1.22, 8.3, E, 'tablet -12'), on(BENCH, 'labThing', 1.24, 7.96, E, 'meter 8'), on(BENCH, 'labThing', 1.36, 7.55, E, 'cable'),
     on(TABLE, 'labThing', -1.1, 8.84, W, 'mug 40'), on(TABLE, 'labThing', -1.36, 9.03, W, 'clipboard -8'),
     on(TABLE, 'labStart', -1.4, 8.0, W, 'covered'), P('labClock', 0, 6, N, 'hold'),

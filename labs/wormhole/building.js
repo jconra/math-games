@@ -8,7 +8,8 @@
 import { PLAN, roomOf, sideOf } from './plan.js?v=4';
 import { P, KIT, GRID } from './place.js?v=1';
 import { ROOMS } from './rooms/index.js?v=4';
-import { clashes } from './stands.js?v=4';
+import { clashes, hiddenLights, BURIED } from './stands.js?v=4';
+import { fit, underHead } from './ceilings.js?v=1';
 const panesOn = (id, ax, at) => [...PLAN.windows.filter((w) => id === 'hall' || w.room === id), ...PLAN.fronts.filter((w) => w.a === id || w.b === id)].filter((w) => w.ax === ax && w.at === at).map((w) => [w.from, w.to]);
 
 const MIX = ['plain', 'plain', 'dark', 'plain', 'locker', 'plain'];
@@ -19,6 +20,9 @@ let seed = 0;
 // one face of a wall: along `ax` ('x' or 'z') from a to b at `at`, facing `turn`. doors: where along it a door stands (the
 // door is drawn once, by the plan); gaps: [from, to] stretches left out (a window); panes: the same for the hallway's windows, which
 // bring their own wall below and above (rooms/hall.js hallWindow); mix: which panels it takes
+// (the machine room's ledge has a light strip under its lip: at a corner the north and south walls' run to the outer edge of the other's
+// and stop, the east and west walls' begin there, so that the two make a corner and not a cross. Where it is lit, in the piece's own frame)
+const ledgeEnds = (ax, turn, first, last) => { const e = ax === 'x' ? -0.37 : -0.29, flip = turn === 1 || turn === 2, [l, r] = flip ? [last, first] : [first, last]; return `lit ${l ? e : -0.98} ${r ? -e : 0.98}`; };
 function wallRun(out, ax, at, a, b, turn, { doors = [], gaps = [], panes = [], tall = false, bare = [], mix = MIX, cornice = 'cornice' } = {}) {
   const put = (piece, s, variant, more) => out.push(ax === 'x' ? P(piece, s, at, turn, variant, more) : P(piece, at, s, turn, variant, more));
   const inGap = (s) => gaps.some(([g0, g1]) => s > g0 && s < g1), inPane = (s) => panes.some(([g0, g1]) => s > g0 && s < g1), seg = [];
@@ -37,25 +41,28 @@ function wallRun(out, ax, at, a, b, turn, { doors = [], gaps = [], panes = [], t
   }
   for (const d of doors) { put('labCore', d, 'over 2' + (tall ? ' tall' : '')); if (!tall) put('trim', d, cornice); }
   // (a tall room: the band between the storeys and a second storey of panels, right across over doors and windows)
-  if (tall) for (let s = a + 1; s < b; s += 2) { put('filler', s, Math.abs(s) < 3 ? 'band' : 'ledge'); put('wall', s, 'plain', { deck: 1 }); put('trim', s, 'cornice', { deck: 1 }); }
+  if (tall) for (let s = a + 1; s < b; s += 2) { if (Math.abs(s) < 3) put('filler', s, 'band'); else put('labLedge', s, ledgeEnds(ax, turn, s === a + 1, s > b - 1.5)); put('wall', s, 'plain', { deck: 1 }); put('trim', s, 'cornice', { deck: 1 }); }
   for (let s = a + 2; s < b - 0.01; s += 2) {
     if (!doors.some((d) => Math.abs(d - s) < 0.5) && ![...gaps, ...panes].some(([g0, g1]) => s > g0 + 0.1 && s < g1 - 0.1) && !bare.some(([g0, g1]) => s > g0 && s < g1)) put('rib', s, 'strip');
     if (tall && !bare.some(([g0, g1]) => s > g0 && s < g1)) put('rib', s, 'strip', { deck: 1 });
   }
 }
+const lamp = (x, z, r, edge) => P('labCeiling', x, z, 0, 'light ' + fit(x, z, r, false, edge).join(' '));
 const doorsOn = (id, ax, at) => PLAN.doors.filter((d) => (d[3] === id || d[4] === id) && (ax === 'x' ? d[2] === 'h' && d[1] === at : d[2] === 'v' && d[0] === at)).map((d) => (ax === 'x' ? d[0] : d[1]));
 
 function shellOf(r, out, ceil) {
   const [x0, x1] = r.x, [z0, z1] = r.z, tall = r.h > 4, id = r.id;
   const gap = (ax, at) => (ax === 'x' && at === PLAN.window.z && (id === 'machine' || id === 'control') ? [PLAN.window.x] : []);
-  // (a room may ask for stretches of a wall without ribs, other panels, another floor: its file's `shell`)
-  const { bare = {}, mix = MIX, floor = () => 'deck' } = ROOMS[id].shell || {};
+  // (a room may ask for stretches of a wall without ribs, other panels, another floor, its lamps in other squares: its file's `shell`)
+  const { bare = {}, mix = MIX, floor = () => 'deck', lamps } = ROOMS[id].shell || {};
   for (const [ax, at, a, b, t] of [['x', z0, x0, x1, 0], ['z', x0, z0, z1, 1], ['x', z1, x0, x1, 2], ['z', x1, z0, z1, 3]]) wallRun(out, ax, at, a, b, t, { doors: doorsOn(id, ax, at), gaps: gap(ax, at), panes: panesOn(id, ax, at), tall, bare: bare[t] || [], mix });
   for (const [x, z, t] of [[x0, z0, 0], [x0, z1, 1], [x1, z1, 2], [x1, z0, 3]]) { out.push(P('corner', x, z, t, 'inside')); if (tall) out.push(P('corner', x, z, t, 'inside', { deck: 1 })); }
   for (let x = x0 + 1, i = 0; x < x1; x += 2, i++) for (let z = z0 + 1, j = 0; z < z1; z += 2, j++) {
     out.push(P('floor', x, z, (i + j) % 2, floor(x, z)));
-    if (tall) ceil.push(P('ceilbig', x, z, 0, (i + j) % 2 ? 'coffer' : 'light'));
-    else ceil.push(P('ceiling', x, z, 0, (i + j) % 2 === 0 ? 'light' : 'panel'));
+    // (each lamp where the ceiling of its square is flat and free: ceilings.js. None under the machine's head, which hid it)
+    const lit = lamps ? lamps(x, z) : (i + j) % 2 === 0;
+    if (tall) ceil.push(P('labCeilbig', x, z, 0, `${lit && !underHead(x, z) ? 'light' : 'coffer'} ${fit(x, z, r, true).join(' ')}`));
+    else ceil.push(lit ? lamp(x, z, r) : P('ceiling', x, z, 0, 'panel'));
   }
   if (!tall) for (let x = x0 + 2; x < x1; x += 4) for (let z = z0 + 1; z < z1; z += 2) ceil.push(P('beam', x, z, 1));
 }
@@ -70,7 +77,10 @@ function hallway(out, ceil) {
   // the floor: a walkway down the middle, a cross where it turns (the kit's junction does the same); a cable tray overhead
   for (let x = x0 + 1; x < x1; x += 2) for (const [z, t] of [[Z0 + 1, 2], [Z0 + 3, 0], [z1 + 1, 2], [z1 + 3, 0]]) { out.push(P('floor', x, z, t, 'walk')); ceil.push(P('ceiling', x, z, t, 'tray')); }
   for (let z = z0 + 1; z < z1; z += 2) for (const [x, t] of [[X0 + 1, 3], [X0 + 3, 1], [x1 + 1, 3], [x1 + 3, 1]]) { out.push(P('floor', x, z, t, 'walk')); ceil.push(P('ceiling', x, z, t, 'tray')); }
-  for (const cx of [X0 + 2, X1 - 2]) for (const cz of [Z0 + 2, Z1 - 2]) for (const [dx, dz, t] of [[1, 1, 0], [-1, 1, 3], [-1, -1, 2], [1, -1, 1]]) { out.push(P('floor', cx + dx, cz + dz, t, 'walkL')); ceil.push(P('ceiling', cx + dx, cz + dz, t, 'light')); }
+  // (the tray stops where the corner's lamps begin: a dark box on the ceiling takes its cables in at each end)
+  for (const z of [Z0 + 2, Z1 - 2]) ceil.push(P('hallTrayEnd', x0, z, 1, 'box'), P('hallTrayEnd', x1, z, 3, 'box'));
+  for (const x of [X0 + 2, X1 - 2]) ceil.push(P('hallTrayEnd', x, z0, 0, 'box'), P('hallTrayEnd', x, z1, 2, 'box'));
+  for (const cx of [X0 + 2, X1 - 2]) for (const cz of [Z0 + 2, Z1 - 2]) for (const [dx, dz, t] of [[1, 1, 0], [-1, 1, 3], [-1, -1, 2], [1, -1, 1]]) { out.push(P('floor', cx + dx, cz + dz, t, 'walkL')); ceil.push(lamp(cx + dx, cz + dz, H.outer, 0.18)); }
 }
 
 // the outside: walls facing out along the footprint's edge, posts at its corners; the roof; what is under the floor
@@ -122,6 +132,10 @@ function holeIn(x, z) {
   for (const [hx, hz, k] of HUTS) { const [a, b, c, d] = k > 0 ? WELL.at : [-WELL.at[1], -WELL.at[0], -WELL.at[3], -WELL.at[2]], q = [hx + a - x, hx + b - x, hz + c - z, hz + d - z].map((v) => +Math.max(-1, Math.min(1, v)).toFixed(3)); if (q[1] - q[0] > 0.001 && q[3] - q[2] > 0.001) return ' ' + q.join(' '); }
   return '';
 }
+// a breaker's and a junction box's pipe (kit/wallkit.js): how high on the box it starts, how wide it bends into the wall, how long the kit
+// makes it; and how high the middle of its socket is: on the white panel over a dark one
+const PIPE = { breaker: [0.565, 0.055, 1.3], jbox: [0.43, 0.07, 1.2] };
+export const SOCKET = 2.42;
 // the whole building: { name, grid, rooms: [{ id, name, pieces, things (those of its pieces that its own file placed) }] }
 export function building() {
   seed = 0; const things = Object.fromEntries([...PLAN.rooms, PLAN.hall].map((r) => [r.id, ROOMS[r.id].furnish(KIT, r)]));
@@ -137,6 +151,10 @@ export function building() {
   for (const w of PLAN.fronts) { const m = (w.from + w.to) / 2; z(w.a).push(P('lobbyGlass', w.at, m, 3, w.b === 'out' ? 'day' : 'inside')); if (w.b === 'out') z('front').push(P('lobbyFront', w.at, m, 1, 'door'), P('lobbyCanopy', w.at, m, 1, 'long'), P('lobbyPath', w.at, m, 1, 'yard')); else z(w.b).push(P('lobbyGlass', w.at, m, 1, 'inside')); }
   // (each doorway a zone of its own: it shows from both its rooms, whichever is drawn)
   for (const [x, zz, o, a] of PLAN.doors) z('door:' + a).push(P('wall', x, zz, o === 'h' ? 0 : 1, 'door'));
+  // (an upright light behind a locker or a shelf, only its tip showing: the rib or the post stays, its light is left out)
+  for (const list of Object.values(zones)) for (const [w, k] of hiddenLights(list)) if (k > BURIED) w.variant = w.piece === 'rib' ? 'plain' : 'inside dark';
+  // (the pipe up from a switch box or a junction box ends in its socket on the wall, under the slant, not in the slant)
+  for (const list of Object.values(zones)) for (const p of list) if (p.piece in PIPE) { const [from, bend] = PIPE[p.piece], len = SOCKET - (p.off?.[1] || 0) - from - bend; if (len < PIPE[p.piece][2]) p.variant = `${p.variant} ${len.toFixed(3)}`; }
   // (no service cabinet on a stretch of wall the plan's ball goes through: sliced lengthwise it hides how the wall is made)
   for (const list of Object.values(zones)) for (const w of list) if (w.piece === 'wall' && w.variant === 'locker') { const [x, zz] = w.cell, a = w.turn % 2 ? 0.45 : 1, b = w.turn % 2 ? 1 : 0.45; if (sideOf(PLAN.sphere, x - a, 0, zz - b, x + a, 3, zz + b) === 0) w.variant = 'plain'; }
   for (const list of Object.values(zones)) for (const [w] of clashes(list)) if (w.piece === 'wall') w.variant = 'dark';

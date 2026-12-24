@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { PIECES } from '../../pi-nebula/kit/catalog.js';
 import { Piece } from '../../pi-nebula/kit/piece.js';
 import { wallPanel, trim } from '../../pi-nebula/kit/shell.js';
+import { filler } from '../../pi-nebula/kit/windows.js';
+import { breaker, jbox } from '../../pi-nebula/kit/wallkit.js';
 import { circle, line, bend, rrect, rectLoop, MeshData, fixWinding } from '../../pi-nebula/kit/geo.js';
 import { SCREEN_RECT } from '../../pi-nebula/kit/tex.js';
 import { column, COPPER, CERAMIC } from './machines.js?v=2';
@@ -15,6 +17,7 @@ import { sides } from './shapes.js?v=1';
 import { SIGNS } from './words.js?v=4';
 import { ROOMS } from './rooms/index.js?v=4';
 import { TANK, WELL } from './building.js?v=7';
+import { lowLamp, highLamp, VARIANT } from './ceilings.js?v=1';
 
 const PI = Math.PI;
 export const CONCRETE = { c: '#86847e', r: 0.95, m: 0, w: 0.9 };
@@ -241,10 +244,18 @@ export function contentsOf(piece, variant, seed, boxes) {
   return p.parts.length ? p : null;
 }
 
+// the kit's ledge between the machine room's storeys, its light strip and the strip's bed drawn from x0 to x1 only ('lit x0 x1')
+function ledge(p, v) {
+  const [x0, x1] = v.split(' ').slice(1).map(Number), Y = 3; filler(p, 'ledge'); p.parts.splice(-2); p.lights.splice(-2);
+  p.slab('dark', x0 < -0.9 ? -1 : x0 - 0.03, x1 > 0.9 ? 1 : x1 + 0.03, Y - 0.04, Y - 0.02, 0.6, 0.74, { r: 0.004, cell: 0.7 }); p.glowSlab('soft', x0, x1, Y - 0.046, Y - 0.04, 0.63, 0.71);
+  for (const k of [0.25, 0.75]) p.light([x0 + (x1 - x0) * k, Y - 0.2, 0.68], 0.45 * (x1 - x0), [1, 0.98, 0.95], [0, -1, 0], 6);
+}
 const def = (name, at, variants, foot, build, more) => ({ name, group: 'Wormhole lab', at, variants, foot, build, ...more });
 export const LAB_PIECES = {
   labWall1: def('Wall panel, a metre wide', 'edge', ['plain'], [1, 3, 0.3], (p) => wallPanel(p, 'plain', { w: 1 })),
   labTrim1: def('Trim, a metre wide', 'edge', ['base', 'cornice'], [1, 0.4, 0.6], (p, v) => trim(p, v, { w: 1 })),
+  labCeiling: def('Ceiling with a lamp', 'cell', ['light'], [2, 0.4, 2], (p, v) => lowLamp(p, v, { rrect, rectLoop, PI }), { accepts: (v) => VARIANT.test(v), y: 2.8 }), labCeilbig: def('High ceiling', 'cell', ['light', 'coffer'], [2, 0.4, 2], highLamp, { accepts: (v) => VARIANT.test(v), y: 6.6 }),
+  labLedge: def('Ledge with a light under it', 'edge', ['lit -0.98 0.98'], [2, 1.2, 0.8], ledge, { accepts: (v) => /^lit( -?[\d.]+){2}$/.test(v), y: 3.2 }),
   labWindow: def('Big window', 'edge', ['clear'], [4, 3, 0.4], bigWindow),
   labShelf: def('Shelving with cases', 'free', ['three'], [2.9, 2.3, 0.7], shelf),
   labBench: def('Workbench', 'free', ['drawers'], [1.8, 1, 0.7], workbench),
@@ -255,6 +266,8 @@ export const LAB_PIECES = {
   labSign: def('Room sign', 'wall', SIGNS, [0.7, 0.19, 0.02], (p, v) => { p.slab('black', -0.35, 0.35, -0.095, 0.095, 0, 0.02, { r: 0.006, cell: 1 }); p.decal('label:' + v, 0.64, 0.16, [0, 0, 0.022], null, '#e4e2da'); }),
 };
 Object.assign(PIECES, LAB_PIECES);
+// (the kit's switch box and junction box, as they are but for how long the pipe up from them is: 'switches 0.65', building.js)
+for (const [k, build] of Object.entries({ breaker, jbox })) { const v0 = PIECES[k].variants[0]; PIECES[k] = { ...PIECES[k], accepts: (v) => v.startsWith(v0 + ' ') && +v.split(' ')[1] > 0, build: (p, v) => build(p, v0, v.includes(' ') ? { conduit: +v.split(' ')[1] } : undefined) }; }
 // the parts a room brings itself (rooms/*.js `parts`): their build(p, variant, tools) is handed what it would import here, so
 // that a room's file has no three.js in it and the tests can read it
 export const TOOLS = { THREE, PI, circle, line, bend, rrect, rectLoop, tube, solid, SCREEN_RECT, COPPER, CERAMIC, CONCRETE, STEEL };

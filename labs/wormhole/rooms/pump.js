@@ -18,7 +18,8 @@ export function furnish({ P, N, W, S, E }) {
     P('labPipeRack', -11.4, 9.25, S, 'spares'), P('cabinet', -5.2, 9.58, S, 'double'), P('crate', -6.5, 9.25, S, 'cart'), P('labDrum', -4.28, 9.27, S, 'white'), P('labDrum', -3.4, 9.2, S, 'grey 25'), P('labDrum', -9.4, 9.3, S, 'grey'),
   ];
 }
-export const shell = { floor: () => 'tread' };
+// (the lamps all down the clear side: over the other hang the mains. lamps: README.md 4)
+export const shell = { lamps: (x, z) => z > 8, floor: () => 'tread' };
 
 // ── the parts only this room has ──
 const JACKET = 'white2', BLUE = { c: '#456b7c', r: 0.45, m: 0.2, w: 0.6 }, WARM = { c: '#b9632c', r: 0.45, m: 0.2, w: 0.6 };
