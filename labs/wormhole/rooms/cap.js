@@ -16,7 +16,6 @@ export function furnish({ P, on, N, W, S, E, BENCH, BOX }) {
 }
 // (no ribs where the machine's copper bars go through the wall)
 export const shell = { bare: { 1: [[-0.7, 0.7]] } };
-export const views = { caps: { label: 'Capacitors', tip: 'The capacitor room: the cage, and the copper bars that feed the machine.', from: () => [[12.6, 1.7, 0.75], [7.2, 1.25, -0.35], 74] } };
 
 // ── the parts only this room has ──
 // one capacitor of the bank: a tall can on a plinth, two ceramic posts with copper rings on it, a copper bar joining it to

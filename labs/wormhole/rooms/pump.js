@@ -19,7 +19,6 @@ export function furnish({ P, N, W, S, E }) {
   ];
 }
 export const shell = { floor: () => 'tread' };
-export const views = { pumps: { label: 'Pumps', tip: 'The pump room: the coolant\'s way from the tank through the pumps to the machine.', from: () => [[-9.6, 1.7, 9.3], [-5.2, 1.35, 6.6], 74] } };
 
 // ── the parts only this room has ──
 const JACKET = 'white2', BLUE = { c: '#456b7c', r: 0.45, m: 0.2, w: 0.6 }, WARM = { c: '#b9632c', r: 0.45, m: 0.2, w: 0.6 };
