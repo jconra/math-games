@@ -98,7 +98,7 @@ export const TANK = { r: 1.09, floor: 4.77, full: 6.3 }, TANKS = ON_TOP.filter((
 // how high water still stands in a tank at x, z that the ball S has cut: level, at the lowest place where the tank's side is gone
 // (all of it run out: null). It is the side furthest from the ball's middle that goes first
 export function waterLeft(S, x, z) {
-  const far = Math.hypot(x - S.x, z - S.z) + TANK.r, half = Math.sqrt(Math.max(0, S.r * S.r - far * far)); if (far >= S.r || TANK.floor < S.y - half || TANK.floor >= S.y + half) return null;
+  const far = Math.hypot(x - S.x, z - S.z) + TANK.r, half = Math.sqrt(Math.max(0, S.r * S.r - far * far)); if (TANK.floor < S.y - half || TANK.floor >= S.y + half) return null;
   return Math.min(TANK.full, S.y + half);
 }
 // A STAIR HUT'S WELL, in the hut's own frame: the hole in the roof its stairs go down through [x from, to, z from, to], how deep

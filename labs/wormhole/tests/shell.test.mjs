@@ -37,6 +37,8 @@ test('a window opens clear of the strip, the menu and the windows already open, 
     for (let k = 0; k < 4; k++) { const h = R(120, 460), q = freeSpot(340, h, boxes, W, H); if (!q) { none++; break; } const mine = { x: q.x, y: q.y, w: 340, h: Math.min(h, q.h) }; put++; assert.ok(q.x >= 0 && q.x + 340 <= W && q.y >= 0 && q.y + mine.h <= H + 0.01); assert.ok(q.h >= Math.min(h, 200)); for (const b of boxes) assert.ok(clear(mine, b), `${W} x ${H}: ${JSON.stringify([mine, b])}`); boxes.push(mine); }
   }
   assert.ok(put > 3000 && none > 20, put + ' / ' + none); assert.equal(freeSpot(340, 300, [], 300, 700), null, 'wider than the screen');
+  // (a box lower down: the window is told how high it may be over it)
+  assert.deepEqual(freeSpot(340, 400, [{ x: 0, y: 300, w: 400, h: 400 }], 360, 700), { x: 8, y: 8, h: 284 });
 });
 test('turning round from the window takes nearly five seconds: never faster than 60 degrees a second, and it starts and ends gently', () => {
   const s = src('main.js'), long = +s.match(/const TURN_FOR = ([\d.]+);/)[1]; assert.match(s, /walk\.t \+= dt \* pace\(walk\.t\)/); assert.match(s, /t >= T\.turn && t < T\.door \? TURN \/ TURN_FOR : 1/);
