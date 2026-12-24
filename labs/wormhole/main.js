@@ -6,7 +6,9 @@
 // and out of its door. Kept light for phones: lighter shapes (lean.js), and only the rooms that can be seen drawn (see.js).
 //   ?when=before|after  ?view=above|side|control|door|machine|cut|fab|table|lift|walk  ?r= ?x= ?y= ?z= (the ball)
 //   ?roof=0  ?lights=1 (the lab's lights on after the experiment, to look around)  ?q=potato|normal|gaming
-//   ?bake=live (work the light out instead of loading lab.bake)  ?studio (no menus)
+//   ?bake=live, or ?bake=fab,conf (work the light out, of all or of those rooms, instead of loading it)  ?studio (no menus)
+// Each room's own things, parts and view button are in its file, rooms/*.js; how to add to one, and how the saved light is
+// remade: README.md.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -15,13 +17,15 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 // (the kit's modules carry no ?v=: they import each other without one, and a second spelling would load a second kit)
 import { buildRoom, updateDoors, setDoors } from '../../pi-nebula/kit/layout.js';
 import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
-import { loadBake, packBake } from '../../pi-nebula/kit/bakefile.js';
+import { packBake } from '../../pi-nebula/kit/bakefile.js';
 import './lean.js?v=1';
 import './signs.js?v=1';
 import './parts.js?v=4';
 import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=2';
 import { PLAN, walkAt, walkTimes, radiusAt, floorShare, whole } from './plan.js?v=2';
 import { building } from './building.js?v=4';
+import { ROOMS } from './rooms/index.js?v=1';
+import { LIGHTS, lightOf, loadLight } from './light.js?v=1';
 import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=4';
 import { DAY } from './daylight.js?v=1';
 import { seen, lightsOn } from './see.js?v=1';
@@ -66,19 +70,20 @@ for (const k of ['machine', 'rooms', 'out']) {
 for (const set of Object.values(SETS)) for (const m of [set.solid, set.floor, set.solidInst]) m.shadowSide = THREE.DoubleSide;      // (the kit's panels have no backs)
 const setOf = (zone) => (zone === 'machine' || zone === 'ceil:machine' ? 'machine' : OUTSIDE.has(zone) ? 'out' : 'rooms');
 const plan = building(); stampPieces(plan.rooms);
-const saved = Q.get('bake') === 'live' ? null : await loadBake('lab.bake?v=4');
+const baking = Q.get('bake') === 'live' ? LIGHTS : (Q.get('bake') || '').split(',').filter((id) => LIGHTS.includes(id)), saved = await loadLight(baking);
 const bake = tier === 'potato' ? { voxel: 0.1, rays: 16, shadows: true } : { voxel: 0.08, rays: 28, shadows: true };
-if (Q.get('bake') === 'live') Object.assign(bake, { voxel: num('voxel', 0.08), rays: num('rays', 28) });
+if (baking.length) Object.assign(bake, { voxel: num('voxel', 0.08), rays: num('rays', 28) });
 await new Promise((go) => setTimeout(go, 0));
-const built = buildRoom({ name: plan.name, grid: plan.grid, rooms: plan.rooms }, SETS.rooms, { bake, saved, compact: Q.get('bake') !== 'live', zoneMats: (id) => SETS[setOf(id)] }); scene.add(built.group);
-if (Q.get('bake') === 'live') await shadeAll();
+const built = buildRoom({ name: plan.name, grid: plan.grid, rooms: plan.rooms }, SETS.rooms, { bake, saved, compact: !baking.length, zoneMats: (id) => SETS[setOf(id)] }); scene.add(built.group);
+if (baking.length) await shadeAll();
+{ const old = built.zones.filter((z) => z.bakedFrom === 'live' && !baking.includes(lightOf(z.id))).map((z) => z.id); if (old.length) console.warn(`wormhole lab: the saved light no longer fits ${old.join(', ')}; remake it: node labs/wormhole/tools/remake.mjs light`); }
 if (built.stats.problems.length) console.warn('wormhole lab: ' + built.stats.problems.join('; '));
 // (the light worked out to be saved: once more for the kit's parts, now with the maker's models in their way, so that the floor
 // is dark under a fabricator and a table under a centrifuge; the kit itself lets only its own parts throw shade)
 async function shadeAll() {
   const { makeVoxels, bakeWith, lightBins } = await import('../../pi-nebula/kit/bake.js');
   const V = makeVoxels(built.zones.flatMap((z) => ['solid', 'floor', ...MODEL_MATS].filter((k) => z.merged[k]).map((k) => z.merged[k])), bake.voxel), bins = lightBins(built.lights, V);
-  for (const z of built.zones) bakeWith(['solid', 'floor', 'decal'].filter((k) => z.merged[k]).map((k) => z.merged[k]), V, bins, { ...bake, sky: z.sky });
+  for (const z of built.zones) if (baking.includes(lightOf(z.id))) bakeWith(['solid', 'floor', 'decal'].filter((k) => z.merged[k]).map((k) => z.merged[k]), V, bins, { ...bake, sky: z.sky });
 }
 const cutter = makeCutter({ setOf, outdoors: ['out'] });
 for (const k of ['machine', 'rooms', 'out']) for (const n of CAPPED) { CUTS[k][n].userData.parts = cutter.parted; cutMaterial(CUTS[k][n], { caps: true }); }
@@ -177,15 +182,14 @@ function paint() {
 // ── the camera and the views ──
 const cam = { pos: new THREE.Vector3(27, 21, 30), yaw: 0, pitch: 0 };
 const cutX = () => S.ball.x + radiusAt({ ...S.ball }, 1.5);
+// (each room's own are in its file)
+function viewsOf(ids) { return Object.fromEntries(ids.flatMap((id) => Object.entries(ROOMS[id].views || {})).map(([k, v]) => [k, [v.label, v.tip, () => v.from(S.after)]])); }
 const VIEWS = {
   above: ['Above', 'The whole of it from high up, from the control room\'s side.', () => [[23, 17, 32], [0, 1, 0.5], S.after ? 34 : 50]],
   side: ['Level', 'From the ground outside, the control room\'s door ahead.', () => [[7.5, 1.7, 25], [0, 3.1, 0], 50]],
-  machine: ['Machine', 'In the machine room.', () => [[3.1, 1.7, 5.3], [0, 3.2, 0], 74]],
-  control: ['Window', 'In the control room, at the window onto the machine.', () => [[0.6, 1.65, 8.0], [0, 2.6, 0], 66]],
-  door: ['Door', 'In the control room, looking out of its open door.', () => [[-0.35, 1.65, 8.0], [0.1, 1.5, 14], 66]],
+  ...viewsOf(['machine', 'control']),
   cut: ['Cut', 'The cut, close to: walls sliced through, seen from outside the ball.', () => [[10.9, 1.7, 11.4], [7.4, 1.6, 8.4], 46]],
-  fab: ['Fabricators', 'The fabricator lab: the two fabricators, the large one and the lab equipment; after the experiment, sliced by the ball.', () => (S.after ? [[-16.4, 1.7, -0.9], [-11.2, 0.85, -4.6], 60] : [[-12.5, 1.7, 1.5], [-9.3, 0.95, -2.7], 74])],
-  table: ['Table', 'What came through of the conference room: the end of its long table and two chairs.', () => [[-3.2, 1.7, -16.4], [0.1, 1.0, -11.6], 50]],
+  ...viewsOf(Object.keys(ROOMS).filter((id) => id !== 'machine' && id !== 'control')),
 };
 let view = 'above', CAM = null, walk = null;
 function lookFrom(from, at) { cam.pos.set(...from); const d = [at[0] - from[0], at[1] - from[1], at[2] - from[2]]; cam.yaw = Math.atan2(-d[0], -d[2]); cam.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); CAM?.lookFrom(from, at); }
@@ -291,7 +295,7 @@ sync(); draw(); $('loading').remove(); requestAnimationFrame(frame);
 // (the pictures' and tests' hook)
 window.__wh = { S, cam, camera, renderer, scene, world, built, plan, cutter, look, get drawn() { return drawn; }, shadowsDue: () => { shadowsDue = true; }, THREE, show, setView, setWhen, startWalk, lookFrom, walkTimes, sync, numbers, setDoors: (t) => { setDoors(built.doors, t); daylightIn(); shadowsDue = true; },
   get walk() { return walk; }, set walk(w) { walk = w; }, step, draw, fov: (f) => { baseFov = f; }, tier: (t) => { tier = t; probes(); show(); setup(); }, get tierNow() { return tier; }, why: pick.why, info: () => ({ calls: sceneCalls, tris: sceneTris, ...cutter.stats, bake: [built.stats.bake], problems: built.stats.problems }),
-  bake: async () => { const b = await packBake(built.zones.map((z) => ({ id: z.id, meshes: Object.fromEntries(['solid', 'floor', 'decal', ...MODEL_MATS].filter((k) => z.merged[k]).map((k) => [k, z.merged[k]])) })), { lab: 'wormhole' }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, ready: true };
+  bake: async (file) => { const b = await packBake(built.zones.filter((z) => lightOf(z.id) === file).map((z) => ({ id: z.id, meshes: Object.fromEntries(['solid', 'floor', 'decal', ...MODEL_MATS].filter((k) => z.merged[k]).map((k) => [k, z.merged[k]])) })), { lab: 'wormhole', room: file }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, ready: true };
 // ---- hover tips: every control's description shows as soon as the pointer rests on it (the browser's own tooltip only
 // appears after holding still for a second or two, so it went unseen); on a touch screen, tapping a control's name shows it
 {
