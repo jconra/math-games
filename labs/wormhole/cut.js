@@ -19,7 +19,8 @@
 //    first thing it meets is the part's own back, and that back is painted as cut metal.
 // 4. THE MAKER'S OWN MODELS are open shells pushed into one another, with no inside to speak of. Where each is solid was
 //    worked out once (models.js cutFace): for each the ball passes through, a box round it is drawn whose pixels ask that,
-//    at the point where the eye's line enters the ball: solid there, and it is a flat face of cut metal on the ball itself.
+//    at the point where the eye's line enters the ball: solid there, and it is cut like the lab's walls, on the ball itself: a
+//    thin metal skin (MODEL_SKIN) round a dark hollow. Seen through the cut, the backs of its surfaces are that same dark.
 // A cut face takes the light its own part has (the room's lamps, the day from outside), and mirrors what its room does.
 // From inside the ball none of this shows: the cut faces outward.
 import * as THREE from 'three';
@@ -27,7 +28,7 @@ import { builtPiece, expand } from '../../pi-nebula/kit/layout.js';
 import { sideOf } from './plan.js?v=2';
 import { daylight, dayUniforms, DAY_GLSL } from './daylight.js?v=1';
 import { U as KU } from '../../pi-nebula/kit/materials.js';
-import { MODEL_MATS, cutFace, standing } from './models.js?v=1';
+import { MODEL_MATS, cutFace, standing } from './models.js?v=2';
 
 export const BALL = { c: { value: new THREE.Vector3(0, 3.5, 0) }, r: { value: 13 }, sun: { value: new THREE.Matrix4() }, skin: { value: 1 } };
 export const SHELL = { thin: 0.07, share: 0.24, most: 0.045, least: 0.016 };       // (a box thinner than `thin` is solid; a shell's wall: a share of its thinnest side, within these)
@@ -81,6 +82,9 @@ export function isBox(g) {
   return sides >= 4;
 }
 
+// (the maker's models cut open: how wide the metal edge of a thin sheet shows, in metres, and the dark inside, as deep in a wall's
+// hollow; a solid part's skin is thicker the larger the model, up to a wall's 2 cm: uThick, below)
+const MODEL_SKIN = 0.012, HOLLOW = 'vec3( 0.017, 0.016, 0.015 )';
 const DROP = 'if ( distance( vCutW, uCutC ) > uCutR ) discard;';
 const HEAD = `varying vec3 vCutW; uniform vec3 uCutC; uniform float uCutR;`;
 // where the line from the eye through w enters the ball (vec4: the point, 1), or w = 0 where it never does from outside
@@ -137,13 +141,14 @@ ${SHADE_HEAD}` : ''}`);
 ${caps ? `  if ( ! gl_FrontFacing ) {
     vec4 e = cutEnter( vCutW );
 ${mat.map ? `    // (the maker's models: their own face covers what is solid; a thin sheet by itself is cut metal just at its edge)
-    cutOn = e.w > 0.5 && distance( e.xyz, vCutW ) < 0.02;` : `    if ( e.w < 0.5 || vLo.w > 0.5 || any( lessThan( e.xyz, vLo.xyz - 0.004 ) ) || any( greaterThan( e.xyz, vHi.xyz + 0.004 ) ) || distance( e.xyz, vCutW ) > vHi.w ) discard;
+    cutOn = e.w > 0.5 && distance( e.xyz, vCutW ) < ${MODEL_SKIN.toFixed(3)}; cutBack = e.w > 0.5 && ! cutOn;` : `    if ( e.w < 0.5 || vLo.w > 0.5 || any( lessThan( e.xyz, vLo.xyz - 0.004 ) ) || any( greaterThan( e.xyz, vHi.xyz + 0.004 ) ) || distance( e.xyz, vCutW ) > vHi.w ) discard;
     cutOn = true;`}
     if ( cutOn ) { cutP = e.xyz; cutN = ( e.xyz - uCutC ) / uCutR; }
   }` : ''}`);
     if (caps) {
       f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   if ( cutOn ) { normal = normalize( ( viewMatrix * vec4( cutN, 0.0 ) ).xyz ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.40, 0.41, 0.43 ), CUT_PLAIN ); roughnessFactor = 0.5; metalnessFactor *= 0.5; }`);
+      if (mat.map) f = f.replace('#include <opaque_fragment>', `if ( cutBack ) outgoingLight = ${HOLLOW};\n#include <opaque_fragment>`).replace('void main() {', 'bool cutBack = false;\nvoid main() {');
       f = f.replace('mix( 1.0, vAO, uAOStrength )', '( cutOn ? 1.0 : mix( 1.0, vAO, uAOStrength ) )');
       f = f.replace('#include <lights_fragment_begin>', SHADOW).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  if ( cutOn ) totalEmissiveRadiance = vec3( 0.0 );').replace('#include <common>', `#include <common>
 #define CUT_PLAIN ${mat.map ? '0.86' : '0.5'}`);      // (a part with a picture on it: plain metal inside, not its picture)
@@ -206,31 +211,31 @@ ${SHADE_HEAD}`).replace('void main() {', `void main() {
 }
 
 // the maker's own models: a box round each, its pixels the solid part of the ball's face
-const FACE_LIFT = 0.002, FACE = new THREE.Color('#a9a8a4');
+const FACE_LIFT = 0.002, FACE = new THREE.Color('#bdbcb8');
 function faceMaterial(q) {
   const D = cutFace(q.kind), m = new THREE.MeshStandardMaterial({ color: FACE, roughness: 0.55, metalness: 0.1, side: THREE.BackSide });
   const toMap = new THREE.Matrix4().makeRotationY(q.turn).scale(new THREE.Vector3(q.scale, q.scale, q.scale)).setPosition(...q.at).invert(), size = new THREE.Vector3(...D.d), o = new THREE.Vector3(...D.o);
   q.lit = { value: new THREE.Vector3() };
   m.onBeforeCompile = (sh) => {
-    uniforms(sh); dayUniforms(sh); sh.uniforms.uBakeGain = KU.bakeGain; Object.assign(sh.uniforms, { uSolid: { value: D.tex }, uToMap: { value: toMap }, uMapO: { value: o }, uMapS: { value: D.s }, uMapD: { value: size }, uLit: q.lit });
+    uniforms(sh); dayUniforms(sh); sh.uniforms.uBakeGain = KU.bakeGain; Object.assign(sh.uniforms, { uSolid: { value: D.tex }, uToMap: { value: toMap }, uMapO: { value: o }, uMapS: { value: D.s }, uDeep: { value: 2 * D.reach * D.s * q.scale }, uThick: { value: Math.min(0.8 * D.reach * D.s * q.scale, Math.max(0.006, Math.min(0.02, 0.011 * D.s * q.scale * Math.max(...D.d)))) }, uMapD: { value: size }, uLit: q.lit });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>', `#include <project_vertex>\n${worldOf}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 ${HEAD}
-uniform mat4 projectionMatrix; uniform float uBakeGain; uniform highp sampler3D uSolid; uniform mat4 uToMap; uniform vec3 uMapO; uniform float uMapS; uniform vec3 uMapD; uniform vec3 uLit;
+uniform mat4 projectionMatrix; uniform float uBakeGain; uniform highp sampler3D uSolid; uniform mat4 uToMap; uniform vec3 uMapO; uniform float uMapS; uniform float uDeep; uniform float uThick; uniform vec3 uMapD; uniform vec3 uLit;
 ${ENTER}
 ${DAY_GLSL}
 ${SHADE_HEAD}`).replace('void main() {', `void main() {
   vec4 e = cutEnter( vCutW ); if ( e.w < 0.5 ) discard;
   vec3 g = ( ( uToMap * vec4( e.xyz, 1.0 ) ).xyz - uMapO ) / uMapS; if ( any( lessThan( g, vec3( 0.0 ) ) ) || any( greaterThan( g, uMapD - 1.0 ) ) ) discard;
   float deep = texture( uSolid, ( g + 0.5 ) / uMapD ).r; if ( deep > 0.5 ) discard;
+  // (how many metres in from its surface: the map knows it for the first two of its own steps)
+  bool hollow = ( 0.5 - deep ) * uDeep > uThick;
   cutOn = true; cutN = ( e.xyz - uCutC ) / uCutR; cutP = e.xyz + cutN * ${FACE_LIFT};
   vec4 cp = projectionMatrix * viewMatrix * vec4( cutP, 1.0 ); gl_FragDepth = clamp( cp.z / cp.w * 0.5 + 0.5, 0.0, 1.0 );`)
-      // (a thin darker line just inside its edge, as sheet metal round a core)
-      .replace('#include <color_fragment>', 'diffuseColor.rgb *= deep > 0.3 ? 1.0 : 0.72;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( cutN, 0.0 ) ).xyz );')
       .replace('#include <lights_fragment_begin>', SHADOW)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += uLit * uBakeGain * BRDF_Lambert( material.diffuseColor );')
-      .replace('#include <opaque_fragment>', `outgoingLight += dayAt( cutP, cutN ) * DAYLIGHT * BRDF_Lambert( material.diffuseColor );\n${CALM}`);
+      .replace('#include <opaque_fragment>', `outgoingLight += dayAt( cutP, cutN ) * DAYLIGHT * BRDF_Lambert( material.diffuseColor );\nif ( hollow ) outgoingLight = ${HOLLOW};\n${CALM}`);
   };
   m.customProgramCacheKey = () => 'cutface'; return m;
 }

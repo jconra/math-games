@@ -18,14 +18,14 @@ import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
 import { loadBake, packBake } from '../../pi-nebula/kit/bakefile.js';
 import './lean.js?v=1';
 import './signs.js?v=1';
-import './parts.js?v=3';
-import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=1';
+import './parts.js?v=4';
+import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=2';
 import { PLAN, walkAt, walkTimes, radiusAt, floorShare, whole } from './plan.js?v=2';
-import { building } from './building.js?v=3';
-import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=3';
+import { building } from './building.js?v=4';
+import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=4';
 import { DAY } from './daylight.js?v=1';
 import { seen, lightsOn } from './see.js?v=1';
-import { makeWorld } from './world.js?v=3';
+import { makeWorld } from './world.js?v=4';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeMenus } from './windows.js?v=1';
 import { makeCamera } from './orbit.js?v=1';
@@ -66,7 +66,7 @@ for (const k of ['machine', 'rooms', 'out']) {
 for (const set of Object.values(SETS)) for (const m of [set.solid, set.floor, set.solidInst]) m.shadowSide = THREE.DoubleSide;      // (the kit's panels have no backs)
 const setOf = (zone) => (zone === 'machine' || zone === 'ceil:machine' ? 'machine' : OUTSIDE.has(zone) ? 'out' : 'rooms');
 const plan = building(); stampPieces(plan.rooms);
-const saved = Q.get('bake') === 'live' ? null : await loadBake('lab.bake?v=3');
+const saved = Q.get('bake') === 'live' ? null : await loadBake('lab.bake?v=4');
 const bake = tier === 'potato' ? { voxel: 0.1, rays: 16, shadows: true } : { voxel: 0.08, rays: 28, shadows: true };
 if (Q.get('bake') === 'live') Object.assign(bake, { voxel: num('voxel', 0.08), rays: num('rays', 28) });
 await new Promise((go) => setTimeout(go, 0));

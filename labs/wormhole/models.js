@@ -1,7 +1,7 @@
 // THE GAME'S MAKER'S OWN MODELS IN THE LAB: his Fabricator, his LargeFabricator and his seven pieces of lab equipment, as
 // light web copies (models/*.glb: every triangle as he made it, his picture smaller and split in two, the paint and what
 // glows, so the glow can go out with the power). They are pieces of the kit like everything else here: placed by
-// building.js, merged with their room, lit by its saved light, sliced by the ball (cut.js: solid right through).
+// building.js, merged with their room, lit by its saved light, sliced by the ball (cut.js: a thin skin, dark inside).
 //   await loadModels()          before the rooms are built: the files fetched, the pieces and their materials known to the kit
 //   modelMaterials(set)         their materials added to one of the kit's sets (makeMaterials()), before anything changes it
 //   glowing(set, on)            their screens and lights on or out
@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PIECES } from '../../pi-nebula/kit/catalog.js';
 import { MAT_KEYS, BAKED } from '../../pi-nebula/kit/materials.js';
-import { MODELS, GLOW } from './things.js?v=1';
+import { MODELS, GLOW } from './things.js?v=2';
 import { turned } from './small.js?v=1';
 
 // a file each (the lab equipment shares one, and one picture), and the material it is drawn with
@@ -22,13 +22,13 @@ for (const k of MODEL_MATS) if (!MAT_KEYS.includes(k)) { MAT_KEYS.push(k); BAKED
 // deep inside or how far outside its surface the point is (made once from his files). cutFace(kind) is that as a picture in depth
 let depths = null;
 async function loadSolid() {
-  const r = await fetch(new URL('models/solid.bake?v=1', import.meta.url)); if (!r.ok) throw new Error('solid.bake: ' + r.status);
+  const r = await fetch(new URL('models/solid.bake?v=2', import.meta.url)); if (!r.ok) throw new Error('solid.bake: ' + r.status);
   const B = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), n = new DataView(B.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(B.subarray(4, 4 + n)));
   depths = {};
   for (const [kind, h] of Object.entries(head)) {
     const m = h.d[0] * h.d[1] * h.d[2], from = 4 + n + h.off, d = new Uint8Array(m); for (let i = 0, was = 0; i < m; i++) { was = (was + B[from + i]) & 255; d[i] = Math.round(was * 8.5); }
     const t = new THREE.Data3DTexture(d, ...h.d); t.format = THREE.RedFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
-    depths[kind] = { tex: t, d: h.d, o: h.o, s: h.s };
+    depths[kind] = { tex: t, d: h.d, o: h.o, s: h.s, reach: h.reach };
   }
 }
 export const cutFace = (kind) => depths[kind];

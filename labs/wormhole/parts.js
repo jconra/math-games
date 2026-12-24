@@ -125,6 +125,18 @@ function workbench(p) {
   p.slab('gun', -0.3, 0.3, 0.3, 0.325, 0.03, D - 0.08, { r: 0.004, cell: 1 }); p.slab('dark', -0.3, 0.3, 0.09, h - 0.045, 0.02, 0.035, { r: 0, cell: 1 });
   p.slab('orange', -0.24, 0.0, 0.325, 0.5, 0.14, 0.5, { r: 0.01, cell: 1 }); p.slab('white2', 0.04, 0.25, 0.325, 0.46, 0.16, 0.5, { r: 0.01, cell: 1 });   // (two totes on the shelf)
 }
+// a machine stand 1.3 m wide, 0.62 m high: a top 7 cm thick on four square steel legs with feet, rails under it, a low shelf,
+// and two drawers. Its middle at z = 0
+function stand(p) {
+  const L = 0.65, D = 0.38, h = 0.62, leg = 0.09;
+  p.slab('grey', -L, L, h - 0.07, h, -D, D, { r: 0.012, cell: 1 });
+  for (const s of [-1, 1]) for (const t of [-1, 1]) { const x = s * (L - 0.03 - leg / 2), z = t * (D - 0.03 - leg / 2); p.slab('black', x - leg / 2, x + leg / 2, 0.03, h - 0.07, z - leg / 2, z + leg / 2, { r: 0.008, cell: 1 }); p.cyl('gun', 0.055, 0.03, [x, 0.015, z], null, 12); }
+  const a = L - 0.03 - leg, b = D - 0.03 - leg;
+  for (const s of [-1, 1]) { p.slab('black', -a, a, h - 0.15, h - 0.07, s > 0 ? b + 0.03 : -b - 0.06, s > 0 ? b + 0.06 : -b - 0.03, { r: 0.004, cell: 1 }); p.slab('black', s > 0 ? a + 0.03 : -a - 0.06, s > 0 ? a + 0.06 : -a - 0.03, h - 0.15, h - 0.07, -b, b, { r: 0.004, cell: 1 }); }
+  p.slab('gun', -a - 0.02, a + 0.02, 0.13, 0.16, -b - 0.04, b + 0.04, { r: 0.005, cell: 1 });
+  p.slab('white', -0.2, a - 0.01, 0.16, h - 0.07, -b, b + 0.01, { r: 0.01, cell: 0.8 });
+  for (const [y0, y1] of [[0.175, 0.32], [0.335, 0.465]]) { p.slab('white2', -0.185, a - 0.025, y0, y1, b + 0.01, b + 0.028, { r: 0.004, cell: 1 }); p.slab('black', 0.07, 0.25, y1 - 0.05, y1 - 0.03, b + 0.028, b + 0.04, { r: 0 }); }
+}
 // four fat cables down a wall and out across the floor toward the machine. Its back at z = 0 (the panel's face)
 function conduit(p) {
   for (let i = 0; i < 4; i++) {
@@ -218,6 +230,7 @@ export const LAB_PIECES = {
   labScreen: def('Big wall screen', 'free', ['wall'], [4.4, 1.5, 0.2], bigScreen),
   labShelf: def('Shelving with cases', 'free', ['three'], [2.9, 2.3, 0.7], shelf),
   labBench: def('Workbench', 'free', ['drawers'], [1.8, 1, 0.7], workbench),
+  labStand: def('Machine stand', 'free', ['steel'], [1.3, 0.62, 0.76], stand),
   labConduit: def('Cables', 'free', ['four'], [1, 2.9, 2], conduit),
   labSkin: def('Outside wall', 'edge', ['low', 'tall'], [2, 4.2, 0.3], skin), labPost: def('Outside corner', 'point', ['low', 'tall'], [0.5, 4.2, 0.5], post),
   labCore: def('Inside a wall', 'edge', ['wall 2', 'wall 1', 'over 2', 'wall 2 tall', 'wall 1 tall', 'over 2 tall'], [2, 3, 0.1], core),

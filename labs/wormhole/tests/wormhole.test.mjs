@@ -92,7 +92,7 @@ const planRoom = (id) => PLAN.rooms.find((r) => r.id === id) || (id === 'hall' ?
 test('everything in the rooms stands clear: on the floor or on a table, not in a wall, a rib, a doorway or another thing', () => {
   assert.equal(stood().length, 9); for (const r of stood()) assert.deepEqual(crowded(planRoom(r.id), r.pieces), [], r.id);
   // (every free thing has its size known, or it could stand anywhere unseen)
-  const free = stood().flatMap((r) => r.pieces).filter((p) => /^(maker|crate|cabinet|table|desk|chair|bench|pallet|planter|dispenser|lab(Thing|Bench|Shelf|Pump|Cap|Console|Screen)$)/.test(p.piece)); assert.ok(free.length > 120, '' + free.length); for (const p of free) assert.ok(boxOf(p), p.piece + ' ' + p.variant);
+  const free = stood().flatMap((r) => r.pieces).filter((p) => /^(maker|crate|cabinet|table|desk|chair|bench|pallet|planter|dispenser|lab(Thing|Bench|Stand|Shelf|Pump|Cap|Console|Screen)$)/.test(p.piece)); assert.ok(free.length > 120, '' + free.length); for (const p of free) assert.ok(boxOf(p), p.piece + ' ' + p.variant);
   // (and the rule does see each fault when it is there)
   const fab = here('fab'), R = planRoom('fab'), T = (piece, x, z, variant, up = 0) => ({ piece, cell: [x, z], turn: 0, variant, off: [0, up, 0] }), said = (p) => crowded(R, [...fab, p]).join('; ');
   assert.match(said(T('makerFab', -13.5, 1.5, 'Fabricator')), /in a wall/); assert.match(said(T('crate', -10, -5.5, 'small')), /in the rib/); assert.match(said(T('crate', -7.5, -0.5, 'small')), /stands in/); assert.match(said(T('labThing', -11.5, 0.5, 'mug', 0.76)), /in the air/); assert.match(said(T('labThing', -9.95, 3, 'clipboard 45', 0.76)), /over an edge/); assert.match(said(T('crate', -13.2, 0, 'small')), /way of the door/);
@@ -102,13 +102,15 @@ test('the maker\'s own fabricators and all seven pieces of his lab equipment are
   assert.equal(fab.filter((p) => p.piece === 'makerFab').length, 2); assert.equal(fab.filter((p) => p.piece === 'makerLarge').length, 1);
   assert.deepEqual(fab.filter((p) => p.piece === 'makerLab').map((p) => p.variant.split(' ')[0]).sort(), Object.keys(MODELS.makerLab.kinds).sort()); assert.equal(Object.keys(MODELS.makerLab.kinds).length, 7);
   assert.ok(!all.some((p) => p.piece === 'labFab') && !readFileSync(new URL('../parts.js', import.meta.url), 'utf8').includes('labFab'), 'the fabricators made in code are gone');
-  const s = size('makerFab:Fabricator'), L = size('makerLarge:LargeFabricator'); assert.ok(L[0] * L[1] * L[2] > 3.5 * s[0] * s[1] * s[2] && L[2] > 2.2 && L[2] < planRoom('fab').h - 0.35 && s[2] < 1.8, 'the large one clearly larger, and under the ceiling');
+  const s = size('makerFab:Fabricator'), L = size('makerLarge:LargeFabricator'); assert.ok(L[0] * L[1] * L[2] > 20 * s[0] * s[1] * s[2] && L[2] > 2.2 && L[2] < planRoom('fab').h - 0.35, 'the large one much larger, and under the ceiling'); assert.equal(boxOf(fab.find((p) => p.piece === 'makerLarge'))[4], 0, 'the large one on the floor');
+  // (each small one stands on a stand of its own: the two together chest high beside a person of 1.75 m, or a little over)
+  const stands = fab.filter((p) => p.piece === 'labStand').map(boxOf); assert.equal(stands.length, 2); for (const b of fab.filter((p) => p.piece === 'makerFab').map(boxOf)) { assert.ok(b[5] > 1.25 && b[5] < 1.5, 'its top at ' + b[5]); assert.ok(b[4] > 0.5 && stands.some((q) => Math.abs(q[5] - b[4]) < 0.006 && q[0] < b[0] && q[1] > b[1] && q[2] < b[2] && q[3] > b[3]), 'on its stand'); }
   // (the tall equipment about a person's height and on the floor; the small under 0.7 m and on a table)
   for (const p of fab.filter((q) => q.piece === 'makerLab')) { const h = size('makerLab:' + p.variant.split(' ')[0])[2], up = p.off?.[1] || 0; assert.ok(up ? h > 0.25 && h < 0.7 : h > 1.4 && h < 2, p.variant + ' ' + h); }
 });
-test('the ball goes through the middle of one of his fabricators; the other and the large one come through whole', () => {
+test('the ball goes through the middle of one of his fabricators and through its stand; the other and the large one come through whole', () => {
   const side = (p) => { const b = boxOf(p); return sideOf(S, b[0], b[4], b[2], b[1], b[5], b[3]); }, fab = here('fab'), F = fab.filter((p) => p.piece === 'makerFab');
-  assert.deepEqual(F.map(side).sort(), [0, 1]); assert.equal(side(fab.find((p) => p.piece === 'makerLarge')), 1); const c = boxOf(F.find((p) => side(p) === 0)); let n = 0; for (let i = 0; i < 1000; i++) n += kept(S, c[0] + (c[1] - c[0]) * (i % 10 + 0.5) / 10, c[4] + (c[5] - c[4]) * (Math.floor(i / 10) % 10 + 0.5) / 10, c[2] + (c[3] - c[2]) * (Math.floor(i / 100) + 0.5) / 10); assert.ok(n > 300 && n < 700, n / 10 + '% of it kept');
+  assert.deepEqual(F.map(side).sort(), [0, 1]); assert.equal(side(fab.find((p) => p.piece === 'makerLarge')), 1); const c = boxOf(F.find((p) => side(p) === 0)); let n = 0; for (let i = 0; i < 1000; i++) n += kept(S, c[0] + (c[1] - c[0]) * (i % 10 + 0.5) / 10, c[4] + (c[5] - c[4]) * (Math.floor(i / 10) % 10 + 0.5) / 10, c[2] + (c[3] - c[2]) * (Math.floor(i / 100) + 0.5) / 10); assert.ok(n > 300 && n < 700, n / 10 + '% of it kept'); assert.deepEqual(fab.filter((p) => p.piece === 'labStand').map(side).sort(), [0, 1]);
 });
 test('his models are light copies with every triangle, and where each is solid is known', () => {
   const at = (f) => new URL('../models/' + f, import.meta.url), files = readdirSync(at('')).sort(); assert.deepEqual(files, ['fabricator.glb', 'lab-equipment.glb', 'large-fabricator.glb', 'solid.bake']); assert.ok(files.reduce((s, f) => s + statSync(at(f)).size, 0) < 1.6e6, 'under 1.6 MB in all');
@@ -116,6 +118,12 @@ test('his models are light copies with every triangle, and where each is solid i
   assert.deepEqual(count, { Fabricator: 5600, LargeFabricator: 9695, Centrifuge: 1637, ComputerConsole: 423, Freezer: 714, Microscope: 2538, PipetteStation: 1425, RobotArm: 1730, SpecimenTank: 1829 });
   const B = gunzipSync(readFileSync(at('solid.bake'))), n = B.readUInt32LE(0), H = JSON.parse(B.subarray(4, 4 + n)); assert.deepEqual(Object.keys(H).sort(), Object.keys(count).sort());
   for (const [k, h] of Object.entries(H)) { const m = h.d[0] * h.d[1] * h.d[2]; let was = 0, solid = 0, edge = 0; for (let i = 0; i < m; i++) { was = (was + B[4 + n + h.off + i]) & 255; assert.ok(was <= 30); if (was < 15) { solid++; const x = i % h.d[0], y = Math.floor(i / h.d[0]) % h.d[1]; if (!x || !y || x === h.d[0] - 1 || y === h.d[1] - 1) edge++; } } assert.ok(solid / m > 0.05 && solid / m < 0.4, k + ' solid ' + solid / m); assert.equal(edge, 0, k + ' solid at the very edge of its box'); }
+});
+test('where the ball slices his models they are dark inside with a thin skin, and the slot under the Fabricator\'s bed is closed', () => {
+  const src = readFileSync(new URL('../cut.js', import.meta.url), 'utf8'); assert.match(src, /bool hollow = \( 0\.5 - deep \) \* uDeep > uThick;/); assert.match(src, /if \( hollow \) outgoingLight = \$\{HOLLOW\}/);
+  // (straight up through the slot, from the base to the bed: inside all the way, but for a point or two right on a surface)
+  const B = gunzipSync(readFileSync(new URL('../models/solid.bake', import.meta.url))), n = B.readUInt32LE(0), h = JSON.parse(B.subarray(4, 4 + n)).Fabricator, [X, Y, Z] = h.d, d = new Uint8Array(X * Y * Z); let was = 0; for (let i = 0; i < d.length; i++) d[i] = was = (was + B[4 + n + h.off + i]) & 255;
+  let open = 0, all = 0; for (const x of [40, 58, 80]) for (let z = 14; z < 62; z++) for (let y = 8; y < 26; y++) { all++; if (d[(z * Y + y) * X + x] > 15) open++; } assert.ok(open < all * 0.01, open + ' of ' + all + ' open');
 });
 test('ten kinds of small lab things, on the tables of the fabricator lab, the control room and the conference room', () => {
   const src = readFileSync(new URL('../small.js', import.meta.url), 'utf8'), kinds = Object.keys(FOOT_OF).filter((k) => k.startsWith('labThing:')).map((k) => k.slice(9)), of = (id) => here(id).filter((p) => p.piece === 'labThing').map((p) => p.variant.split(' ')[0]);

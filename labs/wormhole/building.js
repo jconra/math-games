@@ -5,7 +5,7 @@
 // Zones (each its own meshes): a room each and its ceiling ('ceil:' and the room), each doorway ('door:' and its room), the roof ('roof') and what stands on it
 // ('top'), so all three can be lifted off to look in; the outside walls ('skin'); what is under the floor ('under').
 import { PLAN, roomOf, sideOf } from './plan.js?v=2';
-import { FOOT_OF } from './things.js?v=1';
+import { FOOT_OF } from './things.js?v=2';
 
 export const GRID = { cell: 1, step: 1, deck: 0, deckH: 4 };
 // (a place that is not on the half metre: the nearest one, and the rest as the piece's nudge, in its own turned frame)
@@ -74,7 +74,7 @@ function hallway(out, ceil) {
 // ── what stands in the rooms ──
 const N = 0, W = 1, S = 2, E = 3;                      // the wall a thing has its back to (up the page, left, down, right)
 // (a thing standing on a top `h` metres up: a table 0.76, a workbench 0.92, a small crate 0.6)
-const on = (h, piece, x, z, turn, variant) => P(piece, x, z, turn, variant, { off: [0, h, 0] }), TABLE = 0.76, BENCH = 0.92, BOX = 0.6;
+const on = (h, piece, x, z, turn, variant) => P(piece, x, z, turn, variant, { off: [0, h, 0] }), TABLE = 0.76, BENCH = 0.92, BOX = 0.6, STAND = 0.62;
 const FURNITURE = {
   machine: [
     P('labConduit', -5.76, -3, W, 'four'), P('labConduit', -5.76, 3, W, 'four'), P('labConduit', 5.76, -3, E, 'four'), P('labConduit', 5.76, 3, E, 'four'),
@@ -98,10 +98,11 @@ const FURNITURE = {
     P('labPump', -5.4, 6.95, N, 'pair'), P('labPump', -9.0, 6.95, N, 'pair'), P('labPump', -12.2, 6.95, N, 'pair'), P('jbox', -14, 9, W, 'plain', { off: [0, 1.2, 0] }), P('breaker', -3, 10, S, 'switches', { off: [0, 1.15, 0] }), P('crate', -2.9, 7.0, E, 'small'),
     P('labShelf', -11.4, 9.23, S, 'three'), P('cabinet', -5.2, 9.58, S, 'double'), P('crate', -6.5, 9.25, S, 'cart'), P('crate', -4.1, 9.2, S, 'small'),
   ],
-  // the fabricator lab: his two Fabricators and the console along the far wall, the ball going through the first; his
+  // the fabricator lab: his two Fabricators, each on its stand, and the console along the far wall, the ball going through
+  // the first and its stand; his
   // LargeFabricator straight ahead of the door; his lab equipment on the long table and along the near wall by our cabinets
   fab: [
-    P('makerFab', -11.7, -4.92, N, 'Fabricator'), P('makerFab', -9.35, -4.92, N, 'Fabricator'), P('makerLab', -7.25, -5.08, N, 'ComputerConsole'), P('makerLarge', -7.66, -0.4, E, 'LargeFabricator'),
+    P('labStand', -11.6, -5.16, N, 'steel'), on(STAND, 'makerFab', -11.6, -5.16, N, 'Fabricator'), P('labStand', -9.35, -5.16, N, 'steel'), on(STAND, 'makerFab', -9.35, -5.16, N, 'Fabricator'), P('makerLab', -7.25, -5.08, N, 'ComputerConsole'), P('makerLarge', -7.66, -0.4, E, 'LargeFabricator'),
     P('labShelf', -13.23, -2.95, W, 'three'), P('crate', -13.2, -5.2, W, 'small'), on(BOX, 'crate', -13.2, -5.2, N, 'small'),
     P('bench', -11.75, 3.0, N, 'packing'), P('table', -8.85, 3.0, N, 'long'), P('chair', -8.6, 2.15, S, 'stool'), P('chair', -11.0, 3.9, S, 'stool'),
     on(TABLE, 'makerLab', -9.5, 3.08, S, 'RobotArm -12'), on(TABLE, 'makerLab', -9.0, 3.05, S, 'Centrifuge'), on(TABLE, 'makerLab', -8.55, 3.0, S, 'PipetteStation 8'), on(TABLE, 'makerLab', -8.15, 3.05, S, 'Microscope 12'),
@@ -184,7 +185,7 @@ export function clashes(pieces) {
 // WHAT STANDS ON THE FLOOR, or on a table, must stand clear: not in a wall or a rib, not in another thing, its foot on the
 // floor or wholly on the top it is said to stand on. boxOf(piece): [x0, x1, z0, z1, y0, y1] where it stands (things.js has
 // each one's size); crowded(room, pieces, doors): what is wrong, in words, one line each (none: [])
-const RIB = { deep: 0.4, half: 0.11 }, FACE = 0.22, TOPS = new Set(['table', 'labBench', 'desk', 'bench', 'crate']);
+const RIB = { deep: 0.4, half: 0.11 }, FACE = 0.22, TOPS = new Set(['table', 'labBench', 'labStand', 'desk', 'bench', 'crate']);
 const kindName = (p) => p.piece + ':' + (p.variant || '').split(' ')[0];
 export function boxOf(p) {
   const f = FOOT_OF[kindName(p)]; if (!f) return null; let [x0, x1, z0, z1, y0, y1] = f; const t = p.turn, o = p.off || [0, 0, 0], c = [1, 0, -1, 0][t], s = [0, 1, 0, -1][t], cx = p.cell[0] + o[0] * c + o[2] * s, cz = p.cell[1] - o[0] * s + o[2] * c;
