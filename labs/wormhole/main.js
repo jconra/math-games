@@ -4,7 +4,7 @@
 // ball, standing on the island's grass (world.js), its power out: dark but for the day coming in where the ball opened it
 // (daylight.js). A walk through it at eye height, from the conference room round the hallway to the control room's window,
 // and out of its door. Kept light for phones: lighter shapes (lean.js), and only the rooms that can be seen drawn (see.js).
-//   ?when=before|after  ?view=above|side|control|door|machine|cut|table|lift|walk  ?r= ?x= ?y= ?z= (the ball)
+//   ?when=before|after  ?view=above|side|control|door|machine|cut|fab|table|lift|walk  ?r= ?x= ?y= ?z= (the ball)
 //   ?roof=0  ?lights=1 (the lab's lights on after the experiment, to look around)  ?q=potato|normal|gaming
 //   ?bake=live (work the light out instead of loading lab.bake)  ?studio (no menus)
 import * as THREE from 'three';
@@ -18,13 +18,14 @@ import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
 import { loadBake, packBake } from '../../pi-nebula/kit/bakefile.js';
 import './lean.js?v=1';
 import './signs.js?v=1';
-import './parts.js?v=2';
+import './parts.js?v=3';
+import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=1';
 import { PLAN, walkAt, walkTimes, radiusAt, floorShare, whole } from './plan.js?v=2';
-import { building } from './building.js?v=2';
-import { makeCutter, cutMaterial, calm, stampPieces, BALL } from './cut.js?v=2';
+import { building } from './building.js?v=3';
+import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=3';
 import { DAY } from './daylight.js?v=1';
 import { seen, lightsOn } from './see.js?v=1';
-import { makeWorld } from './world.js?v=2';
+import { makeWorld } from './world.js?v=3';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeMenus } from './windows.js?v=1';
 import { makeCamera } from './orbit.js?v=1';
@@ -54,34 +55,43 @@ KU.aoDirect.value = 0.6; KU.bakeGain.value = 1;
 world.sun.shadow.mapSize.setScalar(LOOK[tier].shadow);
 
 // ── the building, its light, its materials: a set for the machine room, one for the other rooms, one for the outside ──
+await loadModels();
 const SETS = {}, CUTS = {}, OUTSIDE = new Set(['skin', 'roof', 'under', 'top']);
 for (const k of ['machine', 'rooms', 'out']) {
-  const lit = (set) => { for (const n of ['solid', 'floor', 'decal', 'solidInst', 'floorInst', 'decalInst']) calm(set[n], k !== 'out'); return set; };
+  const lit = (set) => { modelMaterials(set); for (const n of ['solid', 'floor', 'decal', 'solidInst', 'floorInst', 'decalInst', ...MODEL_MATS]) calm(set[n], k !== 'out'); return set; };
   SETS[k] = lit(makeMaterials()); CUTS[k] = {};
-  const M = lit(makeMaterials()); for (const n of ['solid', 'floor', 'decal', 'screen', 'glow', 'glass']) CUTS[k][n] = n === 'solid' ? M[n] : cutMaterial(M[n]);
+  const M = lit(makeMaterials()); for (const n of ['solid', 'floor', 'decal', 'screen', 'glow', 'glass', ...MODEL_MATS]) CUTS[k][n] = CAPPED.has(n) ? M[n] : cutMaterial(M[n]);
   if (k === 'rooms') CUTS.leaf = Object.fromEntries(['solid', 'decal', 'glass', 'glow', 'screen'].map((n) => { const m = M[n + 'Inst']; return [n, m === M[n] ? CUTS[k][n] : cutMaterial(m, { caps: n === 'solid' })]; }));
 }
 for (const set of Object.values(SETS)) for (const m of [set.solid, set.floor, set.solidInst]) m.shadowSide = THREE.DoubleSide;      // (the kit's panels have no backs)
 const setOf = (zone) => (zone === 'machine' || zone === 'ceil:machine' ? 'machine' : OUTSIDE.has(zone) ? 'out' : 'rooms');
 const plan = building(); stampPieces(plan.rooms);
-const saved = Q.get('bake') === 'live' ? null : await loadBake('lab.bake?v=2');
+const saved = Q.get('bake') === 'live' ? null : await loadBake('lab.bake?v=3');
 const bake = tier === 'potato' ? { voxel: 0.1, rays: 16, shadows: true } : { voxel: 0.08, rays: 28, shadows: true };
 if (Q.get('bake') === 'live') Object.assign(bake, { voxel: num('voxel', 0.08), rays: num('rays', 28) });
 await new Promise((go) => setTimeout(go, 0));
-const built = buildRoom({ name: plan.name, grid: plan.grid, rooms: plan.rooms }, SETS.rooms, { bake, saved, zoneMats: (id) => SETS[setOf(id)] }); scene.add(built.group);
+const built = buildRoom({ name: plan.name, grid: plan.grid, rooms: plan.rooms }, SETS.rooms, { bake, saved, compact: Q.get('bake') !== 'live', zoneMats: (id) => SETS[setOf(id)] }); scene.add(built.group);
+if (Q.get('bake') === 'live') await shadeAll();
 if (built.stats.problems.length) console.warn('wormhole lab: ' + built.stats.problems.join('; '));
+// (the light worked out to be saved: once more for the kit's parts, now with the maker's models in their way, so that the floor
+// is dark under a fabricator and a table under a centrifuge; the kit itself lets only its own parts throw shade)
+async function shadeAll() {
+  const { makeVoxels, bakeWith, lightBins } = await import('../../pi-nebula/kit/bake.js');
+  const V = makeVoxels(built.zones.flatMap((z) => ['solid', 'floor', ...MODEL_MATS].filter((k) => z.merged[k]).map((k) => z.merged[k])), bake.voxel), bins = lightBins(built.lights, V);
+  for (const z of built.zones) bakeWith(['solid', 'floor', 'decal'].filter((k) => z.merged[k]).map((k) => z.merged[k]), V, bins, { ...bake, sky: z.sky });
+}
 const cutter = makeCutter({ setOf, outdoors: ['out'] });
-for (const k of ['machine', 'rooms', 'out']) { CUTS[k].solid.userData.parts = cutter.parted; cutMaterial(CUTS[k].solid, { caps: true }); }
+for (const k of ['machine', 'rooms', 'out']) for (const n of CAPPED) { CUTS[k][n].userData.parts = cutter.parted; cutMaterial(CUTS[k][n], { caps: true }); }
 cutter.add(built, (id) => (id === 'leaf' ? CUTS.leaf : CUTS[setOf(id)]));
-scene.add(cutter.group);
+cutter.addModels(plan.rooms); scene.add(cutter.group);
 built.group.traverse((o) => { o.updateMatrixWorld(); });
 
 // ── light from all round: a picture taken in the machine room, one in the hallway, and the open sky for the outside ──
 const pmrem = new THREE.PMREMGenerator(renderer);
 function probes() {
   world.sky.mesh.visible = world.ground.visible = true; world.sun.intensity = SUNLIGHT;
-  const size = LOOK[tier].probe, matsOf = (k) => [...Object.values(SETS[k]), ...Object.values(CUTS[k]), ...(k === 'rooms' ? Object.values(CUTS.leaf) : []), cutter.capSet(k).mat];
-  const give = (k, t, gain) => { for (const m of matsOf(k)) if ('envMapIntensity' in m) { m.envMap = t; m.envMapIntensity = (m.transparent ? 0.35 : gain) * (m === cutter.capSet(k).mat ? 0.5 : 1); m.userData.gain = m.envMapIntensity; m.needsUpdate = true; } };
+  const size = LOOK[tier].probe, matsOf = (k) => [...Object.values(SETS[k]), ...Object.values(CUTS[k]), ...(k === 'rooms' ? Object.values(CUTS.leaf) : []), cutter.capSet(k).mat, ...(k === 'rooms' ? cutter.faces.map((q) => q.mesh.material) : [])];
+  const give = (k, t, gain) => { for (const m of matsOf(k)) if ('envMapIntensity' in m) { m.envMap = t; m.envMapIntensity = (m.transparent ? 0.35 : gain) * (m === cutter.capSet(k).mat || cutter.faces.some((q) => q.mesh.material === m) ? 0.5 : 1); m.userData.gain = m.envMapIntensity; m.needsUpdate = true; } };
   // (the sky, for the outside; the ground's bounce from its own colour)
   const sc = new THREE.Scene(), dome = world.sky.mesh; world.sky.update(camera, 0); const was = dome.position.clone(); dome.position.set(0, 0, 0); sc.add(dome);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(700, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x59604a })); floor.position.y = -2; sc.add(floor);
@@ -99,7 +109,9 @@ function probes() {
 // the power: on, or failed (after the experiment the only light is the day coming in at the cut sides, and at an open door)
 function power(on) {
   KU.bakeGain.value = on ? 1 : 0.035; fill.intensity = on ? 0.75 : 0.6;
+  for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) glowing(set, on);
   for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) for (const [k, m] of Object.entries(set)) { if (k.startsWith('glow') || k.startsWith('screen')) m.color.setScalar(on ? 1 : k.startsWith('glow') ? 0.006 : 0.03); if (m.userData.gain != null) m.envMapIntensity = m.userData.gain * (on || set === SETS.out || set === CUTS.out ? 1 : 0.16); }
+  for (const q of cutter.faces) if (q.mesh.material.userData.gain != null) q.mesh.material.envMapIntensity = q.mesh.material.userData.gain * (on ? 1 : 0.16);
   for (const [k, C] of Object.entries(cutter.caps)) if (C.mat.userData.gain != null) C.mat.envMapIntensity = C.mat.userData.gain * (on || k === 'out' ? 1 : 0.16);
 }
 
@@ -172,6 +184,7 @@ const VIEWS = {
   control: ['Window', 'In the control room, at the window onto the machine.', () => [[0.6, 1.65, 8.0], [0, 2.6, 0], 66]],
   door: ['Door', 'In the control room, looking out of its open door.', () => [[-0.35, 1.65, 8.0], [0.1, 1.5, 14], 66]],
   cut: ['Cut', 'The cut, close to: walls sliced through, seen from outside the ball.', () => [[10.9, 1.7, 11.4], [7.4, 1.6, 8.4], 46]],
+  fab: ['Fabricators', 'The fabricator lab: the two fabricators, the large one and the lab equipment; after the experiment, sliced by the ball.', () => (S.after ? [[-17.2, 1.7, 0.9], [-9, 1.0, -0.6], 60] : [[-13.3, 1.7, 0.75], [-8.2, 0.95, -0.8], 72])],
   table: ['Table', 'What came through of the conference room: the end of its long table and two chairs.', () => [[-3.2, 1.7, -16.4], [0.1, 1.0, -11.6], 50]],
 };
 let view = 'above', CAM = null, walk = null;
@@ -276,9 +289,9 @@ const v0 = Q.get('view'); if (v0 === 'walk') startWalk(num('t', 0)); else setVie
 sync(); draw(); $('loading').remove(); requestAnimationFrame(frame);
 
 // (the pictures' and tests' hook)
-window.__wh = { S, cam, camera, renderer, scene, world, built, cutter, look, get drawn() { return drawn; }, shadowsDue: () => { shadowsDue = true; }, THREE, show, setView, setWhen, startWalk, lookFrom, walkTimes, sync, numbers, setDoors: (t) => { setDoors(built.doors, t); daylightIn(); shadowsDue = true; },
+window.__wh = { S, cam, camera, renderer, scene, world, built, plan, cutter, look, get drawn() { return drawn; }, shadowsDue: () => { shadowsDue = true; }, THREE, show, setView, setWhen, startWalk, lookFrom, walkTimes, sync, numbers, setDoors: (t) => { setDoors(built.doors, t); daylightIn(); shadowsDue = true; },
   get walk() { return walk; }, set walk(w) { walk = w; }, step, draw, fov: (f) => { baseFov = f; }, tier: (t) => { tier = t; probes(); show(); setup(); }, get tierNow() { return tier; }, why: pick.why, info: () => ({ calls: sceneCalls, tris: sceneTris, ...cutter.stats, bake: [built.stats.bake], problems: built.stats.problems }),
-  bake: async () => { const b = await packBake(built.zones.map((z) => ({ id: z.id, meshes: Object.fromEntries(['solid', 'floor', 'decal'].filter((k) => z.merged[k]).map((k) => [k, z.merged[k]])) })), { lab: 'wormhole' }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, ready: true };
+  bake: async () => { const b = await packBake(built.zones.map((z) => ({ id: z.id, meshes: Object.fromEntries(['solid', 'floor', 'decal', ...MODEL_MATS].filter((k) => z.merged[k]).map((k) => [k, z.merged[k]])) })), { lab: 'wormhole' }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, ready: true };
 // ---- hover tips: every control's description shows as soon as the pointer rests on it (the browser's own tooltip only
 // appears after holding still for a second or two, so it went unseen); on a touch screen, tapping a control's name shows it
 {
