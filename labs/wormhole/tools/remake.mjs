@@ -32,7 +32,7 @@ async function open(query) {
 try {
   const rooms = what.includes('light') ? LIGHTS : what.filter((a) => LIGHTS.includes(a));
   if (rooms.length) {
-    const t0 = Date.now(); console.log(`the light of ${rooms.length === LIGHTS.length ? 'every room (about two minutes)' : rooms.join(', ')} ...`); const { p } = await open(`bake=${rooms.join()}&rays=${RAYS}&voxel=${VOXEL}`); mkdirSync(LAB + '/light', { recursive: true });
+    const t0 = Date.now(); console.log(`the light of ${rooms.length === LIGHTS.length ? 'every room (about a quarter of a minute)' : rooms.join(', ')} ...`); const { p } = await open(`bake=${rooms.join()}&rays=${RAYS}&voxel=${VOXEL}`); mkdirSync(LAB + '/light', { recursive: true });
     for (const id of rooms) { const b = Buffer.from(await p.evaluate((f) => window.__wh.bake(f), id), 'base64'); writeFileSync(`${LAB}/light/${id}.bake`, b); console.log(`  light/${id}.bake ${Math.round(b.length / 1024)} KB`); } await p.close(); console.log(`  in ${Math.round((Date.now() - t0) / 1000)} s`);
   }
   // the check: the page opened as anybody opens it
