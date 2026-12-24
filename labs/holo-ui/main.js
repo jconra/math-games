@@ -72,7 +72,7 @@ const cam = { pos: camera.position, yaw: 0, pitch: -0.2 };
 function setMode(m, o = {}) {
   if (board0 || m === mode && !o.force) return; if (mode !== 'plan') before = mode; mode = m; document.body.classList.toggle('afoot', m === 'walk'); keys.clear(); chop.shut(); if (m !== 'walk') { walk.stick.x = walk.stick.y = 0; } A.people.you.root.visible = !(m === 'walk' && walk.first);
   if (before === 'walk' && m === 'orbit' && walk.first) { walk.first = false; walk.see(0.016, false, true); camera.updateMatrixWorld(); walk.first = true; }
-  if (m === 'plan') { own.show(false); map.show(false); } plan.show(m === 'plan'); if (m === 'orbit') { cam.yaw = Math.atan2(Math.sin(camera.rotation.y), Math.cos(camera.rotation.y)); cam.pitch = camera.rotation.x; camera.rotation.z = 0; orbit?.retarget(); } if (m === 'walk') { if (!o.keep) { walk.yaw = A.people.you.yaw + Math.PI; walk.pitch = -0.14; if (near.crate) walk.aimAt(...SPOT.crate, walk.first || A.tall ? 0 : 0.06); } walk.see(0.016, false, true); }
+  if (m === 'plan') { own.show(false); map.show(false); } plan.show(m === 'plan'); if (m === 'orbit') { cam.yaw = Math.atan2(Math.sin(camera.rotation.y), Math.cos(camera.rotation.y)); cam.pitch = camera.rotation.x; camera.rotation.z = 0; orbit?.retarget(); } if (m === 'walk') { if (!o.keep) { walk.yaw = A.people.you.yaw + Math.PI; walk.pitch = -0.14; if (near.crate) walk.aimAt(...SPOT.crate, walk.first || A.tall ? 0 : 0.2); } walk.see(0.016, false, true); }
   sync(); hint();
 }
 // the ready-made views (orbit): the camera stands off the thing, and the person walks up to it
@@ -203,7 +203,7 @@ let last = 0, frames = 0, spent = 0, fps = 0; const status = $('status');
 function step(dt) {
   A.t += dt; HU.uTime.value += dt; if (board0) { board.P.update(dt); return; } const paused = mode === 'plan', gdt = paused ? 0 : dt;
   // the crate's hologram: up as you come within reach, down again as you go
-  const y = A.people.you, dC = Math.hypot(y.x - SPOT.crate[0], y.z - SPOT.crate[1]), wasNear = near.crate; near.crate = A.on.crate && !paused && (near.crate ? dC < 2.15 : dC < 1.75); if (near.crate !== wasNear) { crate.P.dirty = true; crate.P.show(near.crate); if (near.crate && mode === 'walk') walk.aimAt(...SPOT.crate, walk.first || A.tall ? 0 : 0.06); }
+  const y = A.people.you, dC = Math.hypot(y.x - SPOT.crate[0], y.z - SPOT.crate[1]), wasNear = near.crate; near.crate = A.on.crate && !paused && (near.crate ? dC < 2.15 : dC < 1.75); if (near.crate !== wasNear) { crate.P.dirty = true; crate.P.show(near.crate); if (near.crate && mode === 'walk') walk.aimAt(...SPOT.crate, walk.first || A.tall ? 0 : 0.2); }
   const blocked = paused || chop.busy || map.open; if (!blocked) walk.move(dt, mode === 'walk' && !own.open && !chop.cardOpen); else if (paused) walk.stop(); else if (!chop.chopping) y.play('Idle', 0.25);
   // (walking off, or walking away by the keys, puts the card away)
   if (chop.cardOpen && chop.tree && mode === 'walk' && ['KeyS', 'KeyA', 'KeyD', 'KeyW'].some((k) => keys.has(k))) { chop.shut(); }

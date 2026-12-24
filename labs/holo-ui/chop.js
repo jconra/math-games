@@ -23,7 +23,7 @@ export function makeChop(A) {
   function setPrompt(k, text, dull) { if (k === key && text === label && dull === off) return; key = k; label = text; off = dull; kw = k.length > 1 ? widthOf(k, 13) + 24 : 40; const w = kw + 12 + widthOf(text, 14) + 18; if (Math.abs(w - wide) > 0.5) { wide = w; prompt.size(w, 40); } prompt.dirty = true; }
 
   // ── the ring ── a tick for every chop, lit as they go
-  let part = 0, chops = 12; const ring = new Panel({ w: 120, h: 120, depth: false, order: 51, draw: (g) => {
+  let part = 0, chops = 12, ringT = 0; const ring = new Panel({ w: 120, h: 120, depth: false, order: 51, draw: (g) => {
     const n = chops, done = Math.floor(part * n + 1e-6); g.beginPath(); g.arc(60, 60, 50, 0, 7); g.fillStyle = 'rgba(5, 26, 52, 0.5)'; g.fill(); g.beginPath(); g.arc(60, 60, 38, 0, 7); g.save(); g.globalAlpha = 0.45; glow(g, 0.9, INK.line, 0.4); g.restore();
     for (let i = 0; i < n; i++) { const a = i / n * 6.2832 - 1.5708, b = (i + 1) / n * 6.2832 - 1.5708, m = 0.055, k = 3.5; g.beginPath(); g.moveTo(60 + Math.cos(a + m) * 43, 60 + Math.sin(a + m) * 43); g.arc(60, 60, 50, a + m + 0.03, b - m); g.lineTo(60 + Math.cos(b - m - k * 0.012) * 43, 60 + Math.sin(b - m - k * 0.012) * 43); g.arc(60, 60, 43, b - m - k * 0.012, a + m, true); g.closePath(); const on = i < done; g.fillStyle = on ? 'rgba(150, 222, 255, 0.92)' : 'rgba(30, 100, 160, 0.35)'; g.fill(); if (on) glow(g, 0.8, '#bfe9ff', 1); }
     g.beginPath(); g.arc(60, 60, 55, -1.5708, -1.5708 + Math.min(0.9999, part) * 6.2832); glow(g, 1.8, '#e6f7ff', 1); if (A.math) { write(g, String(done), 60, 67, 20, { align: 'center', colour: '#ffffff', weight: 1.1 }); write(g, 'chops', 60, 82, 7.5, { align: 'center', colour: INK.soft }); } else write(g, key === 'Tap' ? '' : 'E', 60, 69, 24, { align: 'center', colour: '#ffffff', weight: 1.2 }); } }); A.front.add(ring.group); ring.speed = 6;
@@ -54,7 +54,7 @@ export function makeChop(A) {
   }
   function stroke(t) { t.shake = 1; A.people.axeAt(V); V.set(t.x, Math.max(t.y + 0.5, V.y), t.z); D.set(A.people.you.x - t.x, 0, A.people.you.z - t.z).normalize(); V.addScaledVector(D, t.radius * 0.0254); chips.burst(V, D, 9, [0xd9b27c, 0xb98a55, 0x4b3a2c]); }
   function fell(t) {
-    ring.show(false); busy = { fall: true, t: 0, tree: t, a: 0.02, v: 0 }; t.state = 'falling'; t.stump.visible = true; t.foot.value = t.footAt; if (t.shade) t.shade.visible = false; t.shake = 0;
+    ringT = 0.45; ring.dirty = true; busy = { fall: true,  t: 0, tree: t, a: 0.02, v: 0 }; t.state = 'falling'; t.stump.visible = true; t.foot.value = t.footAt; if (t.shade) t.shade.visible = false; t.shake = 0;
     // (it falls away from who cut it, a little to the open side)
     dir.set(t.x - A.people.you.x, 0, t.z - A.people.you.z).normalize(); const s = t.x < 0 ? -1 : 1; dir.applyAxisAngle(axis.set(0, 1, 0), -s * 0.75); t.dir = dir.clone(); t.axis = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
   }
@@ -85,6 +85,7 @@ export function makeChop(A) {
       if (tree && ring.group.visible) { V.set(tree.x, tree.y + 1.2, tree.z); const s = pxAt(camera, V, H) * 1.05; R.set(1, 0, 0).applyQuaternion(camera.quaternion); ring.group.position.copy(V).addScaledVector(R, 84 * s); keepIn(ring, camera, s); ring.group.quaternion.copy(camera.quaternion); ring.group.scale.setScalar(s); }
       if (busy && busy.fall) { const b = busy, t = b.tree, flat = 1.5; b.t += dt; b.v += Math.sin(Math.max(0.05, b.a)) * 5.2 * dt; b.a += b.v * dt; if (b.a > flat) { if (!b.hit) { b.hit = true; for (let i = 1; i < 6; i++) { V.set(t.x, t.y + 0.25, t.z).addScaledVector(t.dir, t.high * i / 6); chips.burst(V, D.set(0, 1, 0), 12, [0x6f8f45, 0x86a552, 0x8a7a58]); } } b.a = flat; b.v *= -0.2; if (Math.abs(b.v) < 0.12) { b.v = 0; b.rest = (b.rest || 0) + dt; } } t.hinge.quaternion.setFromAxisAngle(t.axis, b.a); if (b.rest > 0.35) collect(t); }
       for (const t of A.stage.trees) if (t.state === 'up' && t.shake > 0) { t.shake = Math.max(0, t.shake - dt * 3.5); t.hinge.quaternion.setFromAxisAngle(axis.set(0.6, 0, 0.8), Math.sin(t.shake * 26) * 0.012 * t.shake); }
+      if (ringT > 0 && (ringT -= dt) <= 0) ring.show(false);                                // (the last chop is read before the ring goes)
       for (const p of [prompt, ring, card]) p.update(dt); chips.update(dt);
     } };
 }
