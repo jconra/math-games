@@ -4,15 +4,19 @@
 
 // HIS MODELS (models.js draws them; every one stands on y = 0 and faces +z). His files have no size of their own (the
 // longest side of each is 1), so `scale` is metres to one of his units. A person is 1.75 m, a door 1.1 m wide and 2.2 m high.
-//   the Fabricator: 2 m wide and 1.7 m high, its bed at the knee and its head at the chest, for things up to a metre
+//   the Fabricator: 0.9 m wide and 0.77 m high, on a machine stand 0.62 m high (labStand): its bed at 0.85 m, where a person
+//   works standing, its top at 1.39 m, about the chest
 //   the LargeFabricator: 3.2 m wide and 2.5 m high, just under the lamps: a person could stand in it
 //   the lab equipment: the tall things about as high as a person, the bench things as they are on a real bench
 // lights: [at, strength, colour, facing, reach], what each throws on the room round it (worked into the saved light)
 const BLUE = [0.35, 0.7, 1];
+// THE MOST TRIANGLES a room's own things may have, its walls and floor not counted (tools/remake.mjs check says what each has):
+// the machine room, the fabricator lab and the capacitor room a little over what they hold today, every other room 30,000
+export const BUDGET = { machine: 60000, fab: 50000, cap: 45000 }, budgetOf = (id) => BUDGET[id] || 30000;
 // how bright their screens and lamps are with the power on, and with it out (models.js glowing: a dead screen only just shows)
 export const GLOW = { on: 1.7, off: 0.012 };
 export const MODELS = {
-  makerFab: { name: 'Fabricator', kinds: { Fabricator: { scale: 2.0, lights: [[[0, 0.75, 0.1], 0.5, BLUE, [0, 1, 0], 3], [[0.35, 0.95, 0.85], 0.2, [0.3, 0.4, 1], [0, 0.2, 1], 2]] } } },
+  makerFab: { name: 'Fabricator', kinds: { Fabricator: { scale: 0.9, lights: [[[0, 0.34, 0.05], 0.12, BLUE, [0, 1, 0], 2], [[0.16, 0.43, 0.38], 0.05, [0.3, 0.4, 1], [0, 0.2, 1], 1.4]] } } },
   makerLarge: { name: 'Large fabricator', kinds: { LargeFabricator: { scale: 3.2, lights: [[[0, 0.75, 0.2], 1.1, BLUE, [0, 0.6, 0.8], 4.5], [[0, 1.1, 1.3], 0.5, BLUE, [0, 0.2, 1], 4]] } } },
   makerLab: { name: 'Lab equipment', kinds: {
     SpecimenTank: { scale: 3.2, lights: [[[0, 1.1, 0.6], 0.8, [0.3, 0.75, 1], [0, 0, 1], 4]] }, Freezer: { scale: 5.3, lights: [[[0, 1.6, 0.7], 0.12, BLUE, [0, 0, 1], 2]] }, ComputerConsole: { scale: 3.1, lights: [[[0, 1.1, 0.5], 0.5, BLUE, [0, 0.2, 1], 3]] },
@@ -20,9 +24,10 @@ export const MODELS = {
   } },
 };
 // HOW MUCH ROOM each takes, in its own frame: [x from, to, z from, to, y from, to] in metres, to the centimetre, measured from
-// the built pieces (the rig rigs/wormhole-lab-3/foots.js compares the two)
+// the built pieces (`tools/remake.mjs check` compares the two; `sizes` prints them). A part only one room has says its own size,
+// in that room's file
 export const FOOT_OF = {
-  'makerFab:Fabricator': [-1, 1, -0.64, 0.68, 0, 1.71], 'makerLarge:LargeFabricator': [-1.6, 1.6, -1.23, 1.23, 0, 2.48],
+  'makerFab:Fabricator': [-0.45, 0.45, -0.29, 0.3, 0, 0.77], 'makerLarge:LargeFabricator': [-1.6, 1.6, -1.23, 1.23, 0, 2.48],
   'makerLab:SpecimenTank': [-0.49, 0.49, -0.46, 0.46, 0, 1.9], 'makerLab:Freezer': [-0.51, 0.51, -0.53, 0.53, 0, 1.84],
   'makerLab:ComputerConsole': [-0.61, 0.61, -0.48, 0.48, 0, 1.47], 'makerLab:Microscope': [-0.15, 0.15, -0.2, 0.2, 0, 0.45],
   'makerLab:Centrifuge': [-0.2, 0.2, -0.2, 0.2, 0, 0.43], 'makerLab:PipetteStation': [-0.13, 0.13, -0.17, 0.17, 0, 0.3],
@@ -36,8 +41,7 @@ export const FOOT_OF = {
   'crate:cart': [-0.47, 0.47, -0.28, 0.29, 0, 1.16], 'labShelf:three': [-1.43, 1.43, -0.34, 0.34, 0, 2.3],
   'labBench:drawers': [-0.9, 0.9, 0, 0.66, 0, 1.01], 'bench:packing': [-1.8, 1.8, -0.45, 0.45, 0, 1.42], 'table:long': [-1, 1, -0.45, 0.45, 0, 0.76],
   'desk:': [-0.7, 0.7, 0, 0.62, 0, 1.34], 'chair:desk': [-0.29, 0.3, -0.32, 0.32, 0, 1.07], 'chair:stool': [-0.21, 0.21, -0.21, 0.21, 0, 0.51],
-  'chair:bench': [-0.86, 0.86, -0.21, 0.21, 0, 0.47], 'pallet:boxes': [-0.6, 0.6, -0.5, 0.5, 0, 0.93], 'labPump:pair': [-1.4, 1.4, 0, 1.16, 0, 2.5],
-  'labCap:bank': [-0.6, 0.6, 0.02, 0.98, 0, 2.08], 'labConsole:window': [-1.38, 1.38, 0, 0.66, 0, 0.95],
+  'chair:bench': [-0.86, 0.86, -0.21, 0.21, 0, 0.47], 'pallet:boxes': [-0.6, 0.6, -0.5, 0.5, 0, 0.93],
   'dispenser:drinks': [-0.45, 0.45, 0, 0.57, 0, 1.95], 'planter:tall': [-0.55, 0.55, -0.54, 0.48, 0, 2.25],
-  'planter:long': [-0.82, 0.82, -0.26, 0.27, 0, 1.19], 'labScreen:wall': [-2.22, 2.22, 0, 0.16, 0.86, 2.36],
+  'planter:long': [-0.82, 0.82, -0.26, 0.27, 0, 1.19],
 };

@@ -1,12 +1,12 @@
 // The Wormhole Lab's rules: the plan against the ball (what comes through whole, what is cut), the ball's own rule for a
-// point and for a box, and the walk (node --test labs/wormhole/tests/*.test.mjs; nothing here needs three.js or a screen)
+// point and for a box, and the walk (node --test labs/wormhole/tests/*.test.mjs; nothing
+// here needs three.js or a screen). What every room must keep is in rooms.test.mjs; what one room promises, in its own file.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLAN, FOOT, inFoot, kept, radiusAt, sideOf, floorShare, roomOf, whole, walkAt, walkTimes } from '../plan.js';
-import { building, clashes, crowded, boxOf } from '../building.js';
-import { MODELS, FOOT_OF, GLOW } from '../things.js';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
+import { building } from '../building.js';
+import { FOOT_OF, GLOW } from '../things.js';
+import { readFileSync } from 'node:fs';
 import { boxData, sides, thinProfile, TOL } from '../shapes.js';
 import { SCREENS, STENCILS, SIGNS } from '../words.js';
 import { ROOMS, seen, lightsOn, roomAt } from '../see.js';
@@ -23,13 +23,6 @@ test('out of the control room\'s door the hallway stops a couple of steps away a
   const door = PLAN.doors.find((d) => d[3] === 'control'), edge = radiusAt(S, 0) + S.z, steps = edge - door[1];
   assert.ok(steps > 1 && steps < 3.5, 'floor outside the door: ' + steps);
   for (let y = 0; y <= 3; y += 0.25) for (let x = -3; x <= 3; x += 0.5) assert.ok(!kept(S, x, y, PLAN.hall.outer.z[1] - 0.25), 'the far wall at ' + x + ',' + y);
-});
-test('the ball goes through the conference table and a chair or two; the rest was left behind', () => {
-  const conf = building().rooms.find((r) => r.id === 'conf').pieces, side = (p, w, d, h) => sideOf(S, p.cell[0] - w, 0, p.cell[1] - d, p.cell[0] + w, h, p.cell[1] + d);
-  // (the table's end stands well inside the ball, its other end well outside)
-  const ends = conf.filter((p) => p.piece === 'table').map((p) => p.cell[1]), near = Math.max(...ends) + 0.95, far = Math.min(...ends) - 0.95; assert.ok(kept(S, 0.45, 0.75, near - 0.6) && !kept(S, 0, 0.75, far + 3), `from ${near} to ${far}`);
-  const tables = conf.filter((p) => p.piece === 'table').map((p) => side(p, 0.4, 0.95, 0.75)); assert.ok(tables.filter((q) => q === 0).length === 2 && tables.filter((q) => q === -1).length === 4, tables.join());
-  const chairs = conf.filter((p) => p.piece === 'chair' && p.variant === 'desk').map((p) => side(p, 0.25, 0.25, 0.9)); assert.equal(chairs.filter((q) => q === 0).length, 2, chairs.join()); assert.ok(chairs.filter((q) => q === -1).length >= 6);
 });
 test('a point is kept inside the ball, dropped outside it', () => {
   assert.ok(kept(S, S.x, S.y, S.z)); assert.ok(kept(S, S.r - 0.001, S.y, 0)); assert.ok(!kept(S, S.r + 0.001, S.y, 0)); assert.ok(!kept(S, 0, S.y + S.r + 0.001, 0));
@@ -82,41 +75,8 @@ test('the walk is smooth: from one frame to the next the head never snaps round,
       assert.ok(dy < 0.06, `yaw ${dy.toFixed(3)} at ${t.toFixed(2)}`); assert.ok(Math.abs(b.pitch - a.pitch) < 0.004, 'pitch at ' + t.toFixed(2)); assert.ok(Math.abs(b.pos[1] - a.pos[1]) < 0.004, 'height at ' + t.toFixed(2)); a = b; }
   }
 });
-test('nothing hung on a wall stands in a post, a rib or a locker front', () => {
-  for (const r of building().rooms) assert.deepEqual(clashes(r.pieces).map(([w, h]) => `${r.id}: ${h.piece} at ${h.cell} in a ${w.piece} ${w.variant}`), []);
-  // (and the rule does see one when it is there)
-  assert.equal(clashes([{ piece: 'wall', cell: [2, 9], turn: 3, variant: 'plain' }, { piece: 'screen', cell: [2, 9], turn: 3 }]).length, 1);
-});
 // (a room as the plan has it, the hallway being a ring)
 const planRoom = (id) => PLAN.rooms.find((r) => r.id === id) || (id === 'hall' ? PLAN.hall : null), stood = () => building().rooms.filter((r) => planRoom(r.id)), here = (id) => building().rooms.find((r) => r.id === id).pieces;
-test('everything in the rooms stands clear: on the floor or on a table, not in a wall, a rib, a doorway or another thing', () => {
-  assert.equal(stood().length, 9); for (const r of stood()) assert.deepEqual(crowded(planRoom(r.id), r.pieces), [], r.id);
-  // (every free thing has its size known, or it could stand anywhere unseen)
-  const free = stood().flatMap((r) => r.pieces).filter((p) => /^(maker|crate|cabinet|table|desk|chair|bench|pallet|planter|dispenser|lab(Thing|Bench|Shelf|Pump|Cap|Console|Screen)$)/.test(p.piece)); assert.ok(free.length > 120, '' + free.length); for (const p of free) assert.ok(boxOf(p), p.piece + ' ' + p.variant);
-  // (and the rule does see each fault when it is there)
-  const fab = here('fab'), R = planRoom('fab'), T = (piece, x, z, variant, up = 0) => ({ piece, cell: [x, z], turn: 0, variant, off: [0, up, 0] }), said = (p) => crowded(R, [...fab, p]).join('; ');
-  assert.match(said(T('makerFab', -13.5, 1.5, 'Fabricator')), /in a wall/); assert.match(said(T('crate', -10, -5.5, 'small')), /in the rib/); assert.match(said(T('crate', -7.5, -0.5, 'small')), /stands in/); assert.match(said(T('labThing', -11.5, 0.5, 'mug', 0.76)), /in the air/); assert.match(said(T('labThing', -9.95, 3, 'clipboard 45', 0.76)), /over an edge/); assert.match(said(T('crate', -13.2, 0, 'small')), /way of the door/);
-});
-test('the maker\'s own fabricators and all seven pieces of his lab equipment are in the fabricator lab, at sizes that sit together', () => {
-  const fab = here('fab'), all = building().rooms.flatMap((r) => r.pieces), size = (k) => { const f = FOOT_OF[k]; return [f[1] - f[0], f[3] - f[2], f[5] - f[4]]; };
-  assert.equal(fab.filter((p) => p.piece === 'makerFab').length, 2); assert.equal(fab.filter((p) => p.piece === 'makerLarge').length, 1);
-  assert.deepEqual(fab.filter((p) => p.piece === 'makerLab').map((p) => p.variant.split(' ')[0]).sort(), Object.keys(MODELS.makerLab.kinds).sort()); assert.equal(Object.keys(MODELS.makerLab.kinds).length, 7);
-  assert.ok(!all.some((p) => p.piece === 'labFab') && !readFileSync(new URL('../parts.js', import.meta.url), 'utf8').includes('labFab'), 'the fabricators made in code are gone');
-  const s = size('makerFab:Fabricator'), L = size('makerLarge:LargeFabricator'); assert.ok(L[0] * L[1] * L[2] > 3.5 * s[0] * s[1] * s[2] && L[2] > 2.2 && L[2] < planRoom('fab').h - 0.35 && s[2] < 1.8, 'the large one clearly larger, and under the ceiling');
-  // (the tall equipment about a person's height and on the floor; the small under 0.7 m and on a table)
-  for (const p of fab.filter((q) => q.piece === 'makerLab')) { const h = size('makerLab:' + p.variant.split(' ')[0])[2], up = p.off?.[1] || 0; assert.ok(up ? h > 0.25 && h < 0.7 : h > 1.4 && h < 2, p.variant + ' ' + h); }
-});
-test('the ball goes through the middle of one of his fabricators; the other and the large one come through whole', () => {
-  const side = (p) => { const b = boxOf(p); return sideOf(S, b[0], b[4], b[2], b[1], b[5], b[3]); }, fab = here('fab'), F = fab.filter((p) => p.piece === 'makerFab');
-  assert.deepEqual(F.map(side).sort(), [0, 1]); assert.equal(side(fab.find((p) => p.piece === 'makerLarge')), 1); const c = boxOf(F.find((p) => side(p) === 0)); let n = 0; for (let i = 0; i < 1000; i++) n += kept(S, c[0] + (c[1] - c[0]) * (i % 10 + 0.5) / 10, c[4] + (c[5] - c[4]) * (Math.floor(i / 10) % 10 + 0.5) / 10, c[2] + (c[3] - c[2]) * (Math.floor(i / 100) + 0.5) / 10); assert.ok(n > 300 && n < 700, n / 10 + '% of it kept');
-});
-test('his models are light copies with every triangle, and where each is solid is known', () => {
-  const at = (f) => new URL('../models/' + f, import.meta.url), files = readdirSync(at('')).sort(); assert.deepEqual(files, ['fabricator.glb', 'lab-equipment.glb', 'large-fabricator.glb', 'solid.bake']); assert.ok(files.reduce((s, f) => s + statSync(at(f)).size, 0) < 1.6e6, 'under 1.6 MB in all');
-  const count = {}; for (const f of files.slice(0, 3)) { const b = readFileSync(at(f)), J = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))); for (const n of J.nodes) if (n.mesh != null) count[n.name] = J.accessors[J.meshes[n.mesh].primitives[0].indices].count / 3; }
-  assert.deepEqual(count, { Fabricator: 5600, LargeFabricator: 9695, Centrifuge: 1637, ComputerConsole: 423, Freezer: 714, Microscope: 2538, PipetteStation: 1425, RobotArm: 1730, SpecimenTank: 1829 });
-  const B = gunzipSync(readFileSync(at('solid.bake'))), n = B.readUInt32LE(0), H = JSON.parse(B.subarray(4, 4 + n)); assert.deepEqual(Object.keys(H).sort(), Object.keys(count).sort());
-  for (const [k, h] of Object.entries(H)) { const m = h.d[0] * h.d[1] * h.d[2]; let was = 0, solid = 0, edge = 0; for (let i = 0; i < m; i++) { was = (was + B[4 + n + h.off + i]) & 255; assert.ok(was <= 30); if (was < 15) { solid++; const x = i % h.d[0], y = Math.floor(i / h.d[0]) % h.d[1]; if (!x || !y || x === h.d[0] - 1 || y === h.d[1] - 1) edge++; } } assert.ok(solid / m > 0.05 && solid / m < 0.4, k + ' solid ' + solid / m); assert.equal(edge, 0, k + ' solid at the very edge of its box'); }
-});
 test('ten kinds of small lab things, on the tables of the fabricator lab, the control room and the conference room', () => {
   const src = readFileSync(new URL('../small.js', import.meta.url), 'utf8'), kinds = Object.keys(FOOT_OF).filter((k) => k.startsWith('labThing:')).map((k) => k.slice(9)), of = (id) => here(id).filter((p) => p.piece === 'labThing').map((p) => p.variant.split(' ')[0]);
   assert.equal(kinds.length, 10); for (const k of kinds) { assert.match(src, new RegExp('^  ' + k + '\\(p\\)', 'm')); assert.ok(stood().some((r) => of(r.id).includes(k)), k + ' is used'); } for (const id of ['fab', 'control', 'conf']) assert.ok(of(id).length >= 5, id + ': ' + of(id));
@@ -125,10 +85,6 @@ test('our own cabinets, shelves, boxes and cases all stayed, and there are more 
   const n = (re) => stood().flatMap((r) => r.pieces).filter((p) => re.test(p.piece)).length; assert.ok(n(/^cabinet$/) > 8 + 6 && n(/^labShelf$/) > 1 + 2 && n(/^(crate|pallet)$/) > 9 + 8 && n(/^bench$/) >= 1, [n(/^cabinet$/), n(/^labShelf$/), n(/^(crate|pallet)$/)].join());
 });
 test('his screens and lamps go dark with the power', () => { assert.ok(GLOW.on > 1 && GLOW.off < GLOW.on / 100); });
-test('no module is loaded twice: each is asked for by one address everywhere, with a version', () => {
-  const dir = new URL('../', import.meta.url), asked = {}; for (const f of readdirSync(dir).filter((q) => /\.(js|html)$/.test(q))) for (const [, m, v] of readFileSync(new URL(f, dir), 'utf8').matchAll(/(?:from |import |src=)['"](?:\.\/)?([\w-]+\.js)(\?v=\d+)?['"]/g)) (asked[m] ||= new Set()).add(v || 'none');
-  assert.ok(Object.keys(asked).length > 12); for (const [m, v] of Object.entries(asked)) assert.ok(v.size === 1 && !v.has('none'), m + ': ' + [...v]);
-});
 test('no space station\'s words on the lab\'s screens and signs, and every room has its sign', () => {
   const said = (JSON.stringify(SCREENS) + JSON.stringify(STENCILS.map(([, w]) => w)) + JSON.stringify(building().rooms.flatMap((r) => r.pieces).filter((p) => p.piece === 'labSign').map((p) => p.variant))).toUpperCase();
   for (const w of ['LIFE SUPPORT', 'AIRLOCK', 'DOCK', 'HULL', 'ORBIT', 'SHIP', 'STATION', 'CREW', 'CARGO', 'HANGAR', 'BRIDGE', 'DECK', 'GALLEY', 'DRONE', 'SECTOR', 'SPACE', 'KESTREL', 'O2', 'QUARTERS', 'FUEL', 'HAB']) assert.ok(!said.includes(w), w);
