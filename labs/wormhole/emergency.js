@@ -19,7 +19,7 @@ export const LAMPS = [
   { room: 'machine', kind: 'wall', x: -6, z: -1.5, turn: 1, up: 4.3, glow: 40 }, { room: 'machine', kind: 'flat', x: 0, z: -6, turn: 0, glow: 1.6 },
   { room: 'hall', side: 'n', kind: 'slant', x: -5, z: -10, turn: 0, glow: 5 }, { room: 'hall', side: 'n', kind: 'slant', x: 5, z: -10, turn: 0, glow: 5 },
   { room: 'hall', side: 'e', kind: 'slant', x: 18, z: 1, turn: 3, glow: 5 }, { room: 'hall', side: 'w', kind: 'slant', x: -18, z: 1, turn: 1, glow: 5 },
-  { room: 'hall', side: 's', kind: 'slant', x: -5, z: 10, turn: 0, glow: 5 }, { room: 'hall', side: 's', kind: 'slant', x: 5, z: 10, turn: 0, glow: 5 },
+  { room: 'hall', side: 's', kind: 'slant', x: -5, z: 10, turn: 0, glow: 5 }, { room: 'hall', side: 's', kind: 'slant', x: 3, z: 10, turn: 0, glow: 5 },
 ];
 
 // ── each lamp's own frame: its wall behind it (z = 0 the wall's line), y up ──
@@ -84,6 +84,13 @@ SET.forEach((q, i) => { LIGHT.way.value.set(q.way, i * 4); LIGHT.box.value.set(q
 export function cutLamps(S) { SET.forEach((q, i) => LIGHT.at.value.set([...q.at, !S || sideOf(S, ...q.box) === 1 ? LAMPS[i].glow : 0], i * 4)); }
 cutLamps(null);
 
+// A LAMP LIGHTS ITS OWN WALL: the panel it is fixed to is beside the lamp, not before it, and was left out, a grey patch round the red
+// glass. What lies in the plane of its back, or before it (`back`: how far behind the glass, from none to all), is lit at least `k` as
+// strongly as what is straight ahead, as though it leaned `graze` toward the lamp, less and less from `far` [m] on
+export const SPILL = { back: [-0.17, -0.12], far: [0.5, 1.5], k: 0.6, graze: 0.45 };
+const step3 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// (the same sum as the shader's below, for the tests: how bright a point r from the glass is, `ahead` of it (-1 to 1), leaning n toward it)
+export function redAt(r, ahead, n, S = SPILL) { const own = S ? step3(...S.back, ahead * r) * (1 - step3(...S.far, r)) : 0; return Math.max(step3(-0.45, 0.6, ahead), S ? S.k * own : 0) / (r * r + 0.7) * (0.1 + 0.9 * Math.max(S ? S.graze * own : 0, n)); }
 export const LAMP_GLSL = `uniform float uOut; uniform vec4 uLampAt[ ${N} ]; uniform vec4 uLampWay[ ${N} ]; uniform vec4 uLampBox[ ${N} ];
 const vec3 LAMPRED = vec3( 1.0, 0.075, 0.03 );
 // x: what falls on a surface at p that faces n; y: what shines back off it, as off satin, to an eye toward v
@@ -92,8 +99,10 @@ vec2 lampsOn( vec3 p, vec3 n, vec3 v ) {
   for ( int i = 0; i < ${N}; i ++ ) {
     vec4 L = uLampAt[ i ], b = uLampBox[ i ]; if ( L.w <= 0.0 || p.x < b.x || p.x > b.y || p.z < b.z || p.z > b.w ) continue;
     vec3 to = L.xyz - p; float d2 = dot( to, to ); to /= sqrt( d2 ) + 1e-4;
-    float k = L.w * smoothstep( -0.45, 0.6, dot( - to, uLampWay[ i ].xyz ) ) / ( d2 + 0.7 );
-    e += k * vec2( 0.1 + 0.9 * max( 0.0, dot( n, to ) ), pow( max( 0.0, dot( n, normalize( to + v ) ) ), 14.0 ) );
+    // (the wall it hangs on, close round it, sees the glass stand out from it: SPILL)
+    float r = sqrt( d2 ), ahead = - dot( to, uLampWay[ i ].xyz ), own = smoothstep( ${SPILL.back[0].toFixed(3)}, ${SPILL.back[1].toFixed(3)}, ahead * r ) * ( 1.0 - smoothstep( ${SPILL.far[0].toFixed(3)}, ${SPILL.far[1].toFixed(3)}, r ) );
+    float k = L.w * max( smoothstep( -0.45, 0.6, ahead ), ${SPILL.k.toFixed(3)} * own ) / ( d2 + 0.7 );
+    e += k * vec2( 0.1 + 0.9 * max( ${SPILL.graze.toFixed(3)} * own, dot( n, to ) ), pow( max( 0.0, dot( n, normalize( to + v ) ) ), 14.0 ) );
   }
   return e;
 }

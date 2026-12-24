@@ -16,7 +16,7 @@ export function clashes(pieces) {
     const half = HUNG[h.piece] || +OWN[h.piece]?.hung || 0; if (half <= 0 || OWN[h.piece]?.hung === true) continue;
     const c = [1, 0, -1, 0][h.turn], s = [0, 1, 0, -1][h.turn], o = h.off || [0, 0, 0], at = [h.cell[0] + o[0] * c + o[2] * s, h.cell[1] - o[0] * s + o[2] * c], k = h.turn % 2;
     for (const w of pieces) {
-      const room = w.piece === 'rib' ? INWAY.rib : w.piece === 'wall' || w.piece === 'labWall1' ? INWAY[w.variant] : w.piece === 'corner' && w.variant === 'inside' ? INWAY.corner : inGlass(w, o);
+      const room = w.piece === 'rib' ? INWAY.rib : w.piece === 'wall' || w.piece === 'labWall1' ? INWAY[w.variant] : w.piece === 'corner' && w.variant.startsWith('inside') ? INWAY.corner : inGlass(w, o);
       if (room == null || w.deck || (w.turn !== h.turn && w.piece !== 'corner') || Math.abs(w.cell[1 - k] - at[1 - k]) > 0.3) continue;
       if (Math.abs(w.cell[k] - at[k]) < half + room) out.push([w, h]);
     }
@@ -28,7 +28,7 @@ export function clashes(pieces) {
 // over it, how far over its margin in metres]. Each thing's own numbers: how far to each side of its middle it reaches along its
 // wall, and how far out from the wall's line, up where the ceiling is (the kit's own lamp tiles are known too)
 export const LAMP_CLEAR = 0.06;
-const UP = { 'trim:cornice': [-1, 1, 0, 0.7], 'labTrim1:cornice': [-0.5, 0.5, 0, 0.7], 'rib:strip': [-0.13, 0.13, 0, 0.98], 'corner:inside': [0, 0.36, 0, 0.36], 'beam:': [-1, 1, -0.11, 0.11], 'hallOver:lobby': [-0.62, 0.62, 0.728, 0.772], 'labMain:pump': [-5.35, 3.1, 1.1, 1.44] };
+const UP = { 'trim:cornice': [-1, 1, 0, 0.7], 'labTrim1:cornice': [-0.5, 0.5, 0, 0.7], 'rib:strip': [-0.13, 0.13, 0, 0.98], 'corner:inside': [0, 0.36, 0, 0.36], 'rib:plain': [-0.13, 0.13, 0, 0.98], 'corner:inside dark': [0, 0.36, 0, 0.36], 'beam:': [-1, 1, -0.11, 0.11], 'hallOver:lobby': [-0.62, 0.62, 0.728, 0.772], 'labMain:pump': [-5.35, 3.1, 1.1, 1.44] };
 const HIGH = { 'trim:cornice': UP['trim:cornice'], 'rib:strip': UP['rib:strip'], 'corner:inside': UP['corner:inside'] };
 // (what goes up to the machine room's ceiling: the machine's head, the legs that carry the copper bars, the cable tray's rods)
 const TO_TOP = { wormhole: [[-2.05, 2.05, -2.05, 2.05], ...[3, 4.6].map((x) => [x - 0.05, x + 0.05, -0.39, 0.39])], labTray: [1.2, 3.1].map((z) => [-0.35, 0.35, z - 0.03, z + 0.03]) };
@@ -39,6 +39,20 @@ export function overLamps(pieces) {
   for (const L of pieces.map(lampOf)) if (L) for (const [p, b] of L.high ? up : low) { const a = L.at, m = LAMP_CLEAR, d = Math.min(b[1] - a[0], a[1] - b[0], b[3] - a[2], a[3] - b[2]) + m; if (d > 0.001) out.push([L.p, p, d]); }
   return out;
 }
+// AN UPRIGHT LIGHT on a wall's rib or in a corner must be seen whole, or nearly: not buried behind a locker or a shelf. hiddenLights(
+// pieces): [the rib or corner that has one, how much of it is hidden, 0 to 1], asked by looking out from it a metre each way
+const STRIP = { y: [0.78, 2.3], out: 0.42, corner: 0.27 }, WAYS = [[-40, 1], [-20, 2], [0, 3], [20, 2], [40, 1]].map(([a, n]) => [a * Math.PI / 180, n]), OPEN = new Set(['labPump', 'labCage', 'closetMop', 'confPlant']);   // (straight out counts most; between a pump's pipes, through mesh or leaves, past a mop, one sees)
+export function hiddenLights(pieces) {
+  const boxes = pieces.map((p) => { const b = isHung(p) || OPEN.has(p.piece) ? null : boxOf(p); return b && TOP_AT[p.piece] ? [...b.slice(0, 5), TOP_AT[p.piece]] : b; }).filter((b) => b && b[5] > STRIP.y[0]), out = [];
+  for (const p of pieces) {
+    const rib = p.piece === 'rib' && p.variant === 'strip', post = p.piece === 'corner' && p.variant === 'inside'; if (p.deck || !(rib || post)) continue;
+    const face = p.turn * Math.PI / 2 + (post ? Math.PI / 4 : 0), d = rib ? STRIP.out : STRIP.corner * Math.SQRT2, x = p.cell[0] + Math.sin(face) * d, z = p.cell[1] + Math.cos(face) * d; let hit = 0, all = 0;
+    for (const [w, n] of WAYS) for (let i = 0; i < 8; i++) { const y = STRIP.y[0] + (STRIP.y[1] - STRIP.y[0]) * (i + 0.5) / 8, sx = Math.sin(face + w), sz = Math.cos(face + w); all += n; for (let r = 0.01; r < 1; r += 0.03) { const X = x + sx * r, Z = z + sz * r; if (boxes.some((b) => X > b[0] && X < b[1] && Z > b[2] && Z < b[3] && y > b[4] && y < b[5])) { hit += n; break; } } }
+    if (hit) out.push([p, hit / all]);
+  }
+  return out;
+}
+export const BURIED = 0.38;                               // (more of it hidden than this, and building.js leaves the light out)
 // WHAT STANDS ON THE FLOOR, or on a table, must stand clear: not in a wall or a rib, not in another thing, its foot on the
 // floor or wholly on the top it is said to stand on. boxOf(piece): [x0, x1, z0, z1, y0, y1] where it stands (things.js has
 // each one's size, or the room's own file); crowded(room, pieces): what is wrong, in words, one line each (none: [])

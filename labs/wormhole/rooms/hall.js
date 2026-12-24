@@ -85,17 +85,25 @@ function pane(p, v, { rrect, rectLoop, solid, THREE }) {
   p.glass(2 * X, y1 - y0, [0, (y0 + y1) / 2, 0.02]);
   { const e = 0.0015, a = [-X + 0.062, y0 + 0.062, 0.013], b = [X - 0.062, y1 - 0.062, 0.023], g = new THREE.BufferGeometry(), at = [...a, a[0] + e, a[1], a[2], a[0], a[1] + e, a[2], ...b, b[0] - e, b[1], b[2], b[0], b[1] - e, b[2]]; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(at), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(Array.from({ length: 18 }, (_, i) => (i % 3 === 2 ? 1 : 0))), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(12), 2)); g.setIndex([0, 1, 2, 3, 4, 5]); solid(p.add('solid', g, GLASS)); }
 }
+// (it hangs out from the wall, clear of the one across the hall, its arm over the door's green light, so that the light is seen past it from along the hall)
+export const FLAG = { z0: 0.68, z1: 1.76, y0: 2.24, y1: 2.645, arm: 2.54 }, DOORLIGHT = { half: 0.26, y: [2.42, 2.45], z: 0.24 };
 // a sign sticking out over a door: a plate with the room's name on both sides, on two rods from the ceiling and an arm from the wall
 function flag(p, id) {
-  const z0 = 0.5, z1 = 1.7, y0 = 2.2, y1 = 2.65, t = 0.022, m = [(y0 + y1) / 2, (z0 + z1) / 2]; p.slab(PLATE, -t, t, y0 - 0.012, y1 + 0.012, z0 - 0.012, z1 + 0.012, { r: 0.006, cell: 1.5 });
+  const { z0, z1, y0, y1, arm } = FLAG, t = 0.022, m = [(y0 + y1) / 2, (z0 + z1) / 2]; p.slab(PLATE, -t, t, y0 - 0.012, y1 + 0.012, z0 - 0.012, z1 + 0.012, { r: 0.006, cell: 1.5 });
   for (const s of [-1, 1]) p.decal('name:' + id, z1 - z0, y1 - y0, [s * (t + 0.002), m[0], m[1]], [0, s * Math.PI / 2, 0], PALE);
-  for (const z of [0.95, 1.5]) p.slab('black', -0.012, 0.012, y1, 3.0, z - 0.012, z + 0.012, o0); p.slab('black', -0.015, 0.015, 2.36, 2.42, 0.2, z0, o0);
+  for (const z of [0.95, 1.5]) p.slab('black', -0.012, 0.012, y1, 3.0, z - 0.012, z + 0.012, o0); p.slab('black', -0.015, 0.015, arm, arm + 0.05, 0.26, z0, o0); p.box('black', [0.11, 0.11, 0.016], [0, arm + 0.025 - 0.005, arm + 0.025 - 2.3 + 0.005], [Math.PI / 4, 0, 0], o0);   // (its foot, flat on the slant)
 }
 // a room's name on the wall beside its door: a wide plate, a block in the room's colour at the end toward the door, an arrow on it
 function name(p, v) {
   const [id, way] = v.split(' '), s = way === 'L' ? -1 : 1, H = 0.24, L = 0.8, e = 0.32; p.slab(PLATE, -L, L, -H - 0.012, H + 0.012, 0, 0.03, { r: 0.006, cell: 1.5 });
   const a = s > 0 ? -L + 0.01 : -L + e, b = s > 0 ? L - e : L - 0.01; p.decal('name:' + id, b - a, 2 * H, [(a + b) / 2, 0, 0.032], null, PALE);
   p.slab({ c: ROOM_SIGNS[id].c, r: 0.5, m: 0, w: 0.3 }, s > 0 ? L - e + 0.01 : -L + 0.01, s > 0 ? L - 0.01 : -L + e - 0.01, -H, H, 0.03, 0.036, o0); p.decal('arrow', 0.34, 0.12, [s * (L - e / 2) + s * 0.022, 0, 0.038], s > 0 ? null : [0, 0, Math.PI], '#17191b');
+}
+// THE BOX A CABLE TRAY ENDS IN, up on the ceiling round the tray's last stretch: z = 0 where the tray ends, the tray toward +z. Wide enough
+// for the rails, deep enough for the loose cables under them; an orange band, a lid with four bolts at the end
+function trayEnd(p, v, { PI }) {
+  const w = 0.29, y0 = 2.7, d = 0.34; p.slab('gun', -w, w, y0, 3.0, -0.005, d, { r: 0.012, cell: 1.5 }); p.slab('black', -w - 0.012, w + 0.012, y0 - 0.012, 3.0, d - 0.03, d + 0.01, { r: 0.004, cell: 1.5 }); p.slab('orange', -w - 0.004, w + 0.004, y0 - 0.004, 3.0, 0.07, 0.1, o0);
+  p.slab('dark', -w + 0.04, w - 0.04, y0 + 0.04, 2.97, -0.017, -0.005, o0); for (const x of [-1, 1]) for (const y of [y0 + 0.065, 2.945]) p.cyl('chrome', 0.012, 0.01, [x * (w - 0.065), y, -0.021], [PI / 2, 0, 0], 8);
 }
 // the same plate hung flat over the end of the hall, to be read from the whole length of it: in front of the lobby's glass doors
 function over(p, id) {
@@ -199,6 +207,7 @@ export const parts = {
   hallLadder: { name: 'Ladder to the roof', variants: ['roof'], foot: [0.6, 2.9, 0.7], hung: true, build: ladder },
   hallHatch: { name: 'Roof hatch', variants: ['shut'], foot: [0.9, 3.2, 0.9], hung: true, build: hatch },
   hallBrace: { name: 'Locker brackets', variants: ['pair'], foot: [2.4, 2.1, 1.1], hung: true, build: brace },
+  hallTrayEnd: { name: 'Box at a cable tray\'s end', variants: ['box'], foot: [0.6, 0.3, 0.4], loose: true, build: trayEnd },
   hallOver: { name: 'Sign over the end of the hall', variants: IDS, foot: [1.3, 0.6, 0.1], hung: true, build: over },
   hallHose: { name: 'Fire hose', at: 'wall', variants: ['reel'], foot: [0.8, 1, 0.3], hung: 0.37, build: hose },
   hallRing: { name: 'Spare ring on a cart', variants: ['spare'], foot: [1.5, 1.8, 0.6], sizes: { spare: [-0.72, 0.72, -0.3, 0.3, 0, 1.75] }, build: ring },
