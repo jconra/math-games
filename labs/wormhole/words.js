@@ -16,3 +16,18 @@ export const SIGNS = STENCILS.slice(2).map(([, w]) => w);
 // the letters, on a sheet where each word has 512 x 128 dots: how high the type is at most, how much of its own width a long word's
 // letters keep at least, and how many dots stay clear at the two ends together
 export const LETTERS = { most: 112, thin: 0.72, edge: 24 };
+
+// EACH ROOM'S NAME ON THE HALLWAY'S SIGNS, a line each, and its own colour: the bar on its signs and its line on the floor
+// (rooms/hall.js)
+export const ROOM_SIGNS = {
+  conf: { lines: ['CONFERENCE', 'ROOM'], c: '#d2d1ca' }, machine: { lines: ['MACHINE', 'ROOM'], c: '#a8402b' }, cap: { lines: ['CAPACITORS'], c: '#cfa02c' }, store: { lines: ['STORE', 'ROOM'], c: '#c4c3bc' },
+  closet: { lines: ['CLOSET'], c: '#7f868c' }, control: { lines: ['CONTROL', 'ROOM'], c: '#e3661c' }, fab: { lines: ['FABRICATORS'], c: '#5c8a62' }, pump: { lines: ['PUMP', 'ROOM'], c: '#4d84a0' },
+};
+// the safety posters: a picture (signs.js draws it) with a few large words over and under it
+export const POSTERS = {
+  goggles: { over: 'EYES ON', under: ['GOGGLES IN', 'THE LAB, ALWAYS'], c: '#e3661c' },
+  rail: { over: 'STAY BACK', under: ['BEHIND THE', 'YELLOW LINE'], c: '#d6a21f' },
+  lamps: { over: 'POWER OUT?', under: ['FOLLOW THE', 'RED LAMPS OUT'], c: '#b5321f' },
+};
+// what is pinned on the noticeboard, besides the map of the building: [title, its lines]
+export const NOTICES = { test: ['TEST 41 TODAY', ['MEETING FIRST', 'THEN ALL TO THE', 'CONTROL ROOM']], shifts: ['SHIFTS', ['MON  PUMPS', 'TUE  COILS', 'WED  POWER', 'THU  CLEAN-UP']], glove: ['LOST', ['ONE LEFT', 'GLOVE']], cake: ['CAKE', ['FRIDAY AT 3', 'BRING A FORK']] };

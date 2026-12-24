@@ -21,6 +21,9 @@ export const PLAN = {
     [0, -10, 'h', 'conf', 'hall'], [0, 10, 'h', 'control', 'hall'], [4, 10, 'h', 'closet', 'hall'], [10, 10, 'h', 'store', 'hall'],
     [-8, 10, 'h', 'pump', 'hall'], [-14, 0, 'v', 'fab', 'hall'], [14, 0, 'v', 'cap', 'hall'], [0, -6, 'h', 'machine', 'hall'],
   ],
+  // the hallway's windows into the rooms beside it: the room, the wall they are in ('x': along x, at that z; 'z': along z, at
+  // that x), from, to; and how high up the glass is, in all of them
+  windows: [{ room: 'fab', ax: 'x', at: -6, from: -12, to: -8 }, { room: 'cap', ax: 'z', at: 14, from: -4, to: -1 }], pane: { y: [1.0, 2.34], side: 0.28 },
   // the control room's window onto the machine room: x from, to, and its wall
   window: { x: [-2, 2], z: 6, y: [0.98, 2.62] },
   // the walk: conference room, hallway, control room (the window), and out of the door again into the open
