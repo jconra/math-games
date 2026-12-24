@@ -1,7 +1,7 @@
 // The lab's own words painted over the station kit's two sheets of screens and stencils (this page only: the kit draws its
 // sheets anew for every page). Import before anything is built: a sign finds its place on the sheet when its piece is made.
 import { kitTextures } from '../../pi-nebula/kit/materials.js';
-import { SCREENS, STENCILS } from './words.js?v=1';
+import { SCREENS, STENCILS, LETTERS } from './words.js?v=1';
 
 const F = (px, mono) => `${mono ? '' : 'bold '}${px}px ${mono ? '"DejaVu Sans Mono", monospace' : '"DejaVu Sans", Arial, sans-serif'}`, PALE = '#d8f1ff', BLUE = '#59c3ff', SOFT = '#9fd8ff';
 function panel(g, x, y) {
@@ -26,13 +26,23 @@ const T = kitTextures();
   g.restore(); T.screen.map.needsUpdate = true;
 }
 {
-  const c = T.decal.map.image, g = c.getContext('2d'), rect = T.decal.rect, S = c.width;
-  for (const [was, now] of STENCILS) {
-    const r = rect['label:' + was], x = Math.round(r[0] * S), y = Math.round((1 - r[3]) * S);
-    g.clearRect(x, y, 256, 64); g.save(); g.beginPath(); g.rect(x, y, 256, 64); g.clip(); g.fillStyle = '#fff'; g.font = 'bold 46px "DejaVu Sans Mono", "Consolas", "Menlo", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const sx = Math.min(1, 240 / g.measureText(now).width); g.translate(x + 128, y + 34); g.scale(sx, 1); g.fillText(now, 0, 0); g.restore();
-    g.clearRect(x, y + 22, 256, 2.5); g.clearRect(x, y + 41, 256, 2.5);     // (the stencil's bridges, as the kit's)
+  // the stencils: the kit's sheet drawn over on one twice as fine, each of this lab's words in its place there: whole letters
+  // (the kit cuts a stencil's two thin bridges across its own; from a few metres those took half of every letter with them),
+  // as large as their place allows
+  const was = T.decal.map.image, rect = T.decal.rect, S = was.width * 2, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = S; g.imageSmoothingQuality = 'high'; g.drawImage(was, 0, 0, S, S);
+  for (const [old, now] of STENCILS) {
+    const r = rect['label:' + old], x = Math.round(r[0] * S), y = Math.round((1 - r[3]) * S), w = 512, h = 128;
+    g.clearRect(x, y, w, h); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    const L = LETTERS, set = (px) => { g.font = `bold ${px}px "DejaVu Sans", Verdana, Arial, sans-serif`; return g.measureText(now); }; let px = L.most, m = set(px);
+    // (a long word: smaller letters, never squeezed thinner than L.thin of their own width)
+    if (m.width * L.thin > w - L.edge) m = set(px = Math.floor(px * (w - L.edge) / (m.width * L.thin)));
+    const thin = Math.min(1, (w - L.edge) / m.width), tall = set(px) && g.measureText('H').actualBoundingBoxAscent; g.translate(x + w / 2, y + h / 2 + tall / 2); g.scale(thin, 1); g.fillText(now, 0, 0); g.restore();
     rect['label:' + now] = r;
   }
-  T.decal.map.needsUpdate = true;
+  // (what is clear on the sheet is clear WHITE: the picture made smaller for a sign far off would else mix black into the letters' edges)
+  g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(255, 255, 255, 0.005)'; g.fillRect(0, 0, S, S);
+  T.decal.map.image = c; T.decal.map.anisotropy = 16; T.decal.map.needsUpdate = true;
 }
+// how the letters are drawn, on a material for stencils: laid over what is behind them by how much of each pixel they cover, so
+// that they stay whole however small they are seen (the kit draws a pixel or leaves it out: thin strokes went first)
+export function smoothLetters(mat) { mat.transparent = true; mat.alphaTest = 0.02; mat.depthWrite = false; mat.needsUpdate = true; return mat; }

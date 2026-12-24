@@ -19,11 +19,11 @@ import { buildRoom, updateDoors, setDoors } from '../../pi-nebula/kit/layout.js'
 import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
 import { packBake } from '../../pi-nebula/kit/bakefile.js';
 import './lean.js?v=1';
-import './signs.js?v=1';
-import './parts.js?v=4';
+import { smoothLetters } from './signs.js?v=1';
+import { contentsOf } from './parts.js?v=4';
 import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=2';
-import { PLAN, walkAt, walkTimes, radiusAt, floorShare, whole } from './plan.js?v=2';
-import { building } from './building.js?v=4';
+import { PLAN, TURN, walkAt, walkTimes, radiusAt, floorShare, whole } from './plan.js?v=2';
+import { building, TANK, TANKS, waterLeft } from './building.js?v=4';
 import { ROOMS } from './rooms/index.js?v=1';
 import { LIGHTS, lightOf, loadLight } from './light.js?v=1';
 import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=4';
@@ -39,6 +39,8 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;
 const studio = Q.has('studio'); if (studio) document.body.classList.add('studio');
 const canvas = $('c');
+// (a control's description: `title` until the hover tips at the end of this file take it over, then theirs)
+const describe = (e, text) => { if (e.dataset.tip != null) e.dataset.tip = text; else e.title = text; };
 
 // ── what is on show ──
 const num = (k, d) => (Q.get(k) != null && isFinite(+Q.get(k)) ? +Q.get(k) : d);
@@ -62,7 +64,7 @@ world.sun.shadow.mapSize.setScalar(LOOK[tier].shadow);
 await loadModels();
 const SETS = {}, CUTS = {}, OUTSIDE = new Set(['skin', 'roof', 'under', 'top']);
 for (const k of ['machine', 'rooms', 'out']) {
-  const lit = (set) => { modelMaterials(set); for (const n of ['solid', 'floor', 'decal', 'solidInst', 'floorInst', 'decalInst', ...MODEL_MATS]) calm(set[n], k !== 'out'); return set; };
+  const lit = (set) => { modelMaterials(set); smoothLetters(set.decal); smoothLetters(set.decalInst); for (const n of ['solid', 'floor', 'decal', 'solidInst', 'floorInst', 'decalInst', ...MODEL_MATS]) calm(set[n], k !== 'out'); return set; };
   SETS[k] = lit(makeMaterials()); CUTS[k] = {};
   const M = lit(makeMaterials()); for (const n of ['solid', 'floor', 'decal', 'screen', 'glow', 'glass', ...MODEL_MATS]) CUTS[k][n] = CAPPED.has(n) ? M[n] : cutMaterial(M[n]);
   if (k === 'rooms') CUTS.leaf = Object.fromEntries(['solid', 'decal', 'glass', 'glow', 'screen'].map((n) => { const m = M[n + 'Inst']; return [n, m === M[n] ? CUTS[k][n] : cutMaterial(m, { caps: n === 'solid' })]; }));
@@ -88,15 +90,17 @@ async function shadeAll() {
 const cutter = makeCutter({ setOf, outdoors: ['out'] });
 for (const k of ['machine', 'rooms', 'out']) for (const n of CAPPED) { CUTS[k][n].userData.parts = cutter.parted; cutMaterial(CUTS[k][n], { caps: true }); }
 cutter.add(built, (id) => (id === 'leaf' ? CUTS.leaf : CUTS[setOf(id)]));
-cutter.addModels(plan.rooms); scene.add(cutter.group);
+cutter.addModels(plan.rooms); cutter.addInsides(built, plan.rooms, contentsOf, (id) => SETS[setOf(id)], (id) => CUTS[setOf(id)]); scene.add(cutter.group);
+// (the water still standing in a roof tank the ball has cut: only as high as its side is whole, level; none where its floor is open)
+const pools = TANKS.map(([x, z]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(TANK.r, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x24505f, roughness: 0.06, metalness: 0 })); m.position.set(x, 0, z); m.receiveShadow = true; m.name = 'pool'; m.visible = false; scene.add(m); return { m, x, z }; });
 built.group.traverse((o) => { o.updateMatrixWorld(); });
 
 // ── light from all round: a picture taken in the machine room, one in the hallway, and the open sky for the outside ──
 const pmrem = new THREE.PMREMGenerator(renderer);
 function probes() {
   world.sky.mesh.visible = world.ground.visible = true; world.sun.intensity = SUNLIGHT;
-  const size = LOOK[tier].probe, matsOf = (k) => [...Object.values(SETS[k]), ...Object.values(CUTS[k]), ...(k === 'rooms' ? Object.values(CUTS.leaf) : []), cutter.capSet(k).mat, ...(k === 'rooms' ? cutter.faces.map((q) => q.mesh.material) : [])];
-  const give = (k, t, gain) => { for (const m of matsOf(k)) if ('envMapIntensity' in m) { m.envMap = t; m.envMapIntensity = (m.transparent ? 0.35 : gain) * (m === cutter.capSet(k).mat || cutter.faces.some((q) => q.mesh.material === m) ? 0.5 : 1); m.userData.gain = m.envMapIntensity; m.needsUpdate = true; } };
+  const size = LOOK[tier].probe, matsOf = (k) => [...Object.values(SETS[k]), ...Object.values(CUTS[k]), ...(k === 'rooms' ? Object.values(CUTS.leaf) : []), cutter.capSet(k).mat, ...(k === 'out' ? pools.map((q) => q.m.material) : []), ...(k === 'rooms' ? cutter.faces.map((q) => q.mesh.material) : [])];
+  const give = (k, t, gain) => { for (const m of matsOf(k)) if ('envMapIntensity' in m) { m.envMap = t; m.envMapIntensity = (m.transparent && !m.map ? 0.35 : gain) * (m === cutter.capSet(k).mat || cutter.faces.some((q) => q.mesh.material === m) ? 0.5 : 1); m.userData.gain = m.envMapIntensity; m.needsUpdate = true; } };
   // (the sky, for the outside; the ground's bounce from its own colour)
   const sc = new THREE.Scene(), dome = world.sky.mesh; world.sky.update(camera, 0); const was = dome.position.clone(); dome.position.set(0, 0, 0); sc.add(dome);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(700, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x59604a })); floor.position.y = -2; sc.add(floor);
@@ -132,6 +136,7 @@ function show(ball = S.after ? S.ball : null, roof = S.roof) {
   if (ball) { BALL.c.value.set(ball.x, ball.y, ball.z); BALL.r.value = ball.r; }
   // (the rooms the ball left whole, each with its door: no day in them but what comes in there)
   wholeRooms = ball ? PLAN.rooms.filter((r) => whole(ball, r, 0.1)).slice(0, 3).map((r) => { const d = PLAN.doors.find((q) => q[3] === r.id); return { x: r.x, z: r.z, gate: [d[0], d[1], d[2], 0], door: built.doors.find((q) => q.at[0] === d[0] && q.at[1] === d[1]) }; }) : [];
+  for (const q of pools) { const y = ball && roof ? waterLeft(ball, q.x, q.z) : null; q.m.visible = q.open = y != null; if (y != null) q.m.position.y = y; }
   daylightIn(); world.set(!!ball, S.lift && !!ball);
   shadowsDue = true;
 }
@@ -147,7 +152,7 @@ function look() {
   if (shadowsDue) shadows();
   PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); drawn = seen({ eye: cam.pos, pm: PM.elements, ball: S.after ? S.ball : null, roof: S.roof && !Q.has('all'), shut: shutDoor });
   const R = drawn.rooms; for (const z of built.zones) { const [kind, id] = z.id.split(':'); z.group.visible = kind === 'under' ? S.lift : OUTSIDE.has(kind) ? drawn.out : kind === 'door' ? R.has(id) || R.has('hall') : R.has(id || kind); }
-  cutter.group.visible = drawn.out;
+  cutter.group.visible = drawn.out; for (const q of pools) q.m.visible = q.open && drawn.out;
   // (where no opening shows the outside, there is none: no sky, no ground, no sun, so not one dot of it gets in at a seam)
   world.sky.mesh.visible = world.ground.visible = drawn.out; world.sun.intensity = drawn.out ? SUNLIGHT : 0;
 }
@@ -186,7 +191,8 @@ const cutX = () => S.ball.x + radiusAt({ ...S.ball }, 1.5);
 function viewsOf(ids) { return Object.fromEntries(ids.flatMap((id) => Object.entries(ROOMS[id].views || {})).map(([k, v]) => [k, [v.label, v.tip, () => v.from(S.after)]])); }
 const VIEWS = {
   above: ['Above', 'The whole of it from high up, from the control room\'s side.', () => [[23, 17, 32], [0, 1, 0.5], S.after ? 34 : 50]],
-  side: ['Level', 'From the ground outside, the control room\'s door ahead.', () => [[7.5, 1.7, 25], [0, 3.1, 0], 50]],
+  // (before the experiment far enough off to see the whole building, not the blank wall of its near side)
+  side: ['Level', 'From the ground outside, the control room\'s side ahead.', () => (S.after ? [[7.5, 1.7, 25], [0, 3.1, 0], 50] : [[30, 1.7, 44], [0, 3.6, 0], 50])],
   ...viewsOf(['machine', 'control']),
   cut: ['Cut', 'The cut, close to: walls sliced through, seen from outside the ball.', () => [[10.9, 1.7, 11.4], [7.4, 1.6, 8.4], 46]],
   ...viewsOf(Object.keys(ROOMS).filter((id) => id !== 'machine' && id !== 'control')),
@@ -200,6 +206,9 @@ function setView(v) {
 }
 for (const [k, [label, tip]] of Object.entries(VIEWS)) { const b = el('button', 'chip sub', label); b.dataset.v = k; b.title = tip; b.onclick = () => setView(k); $('views').append(b); }
 { const b = el('button', 'chip sub', 'Walk it'); b.dataset.v = 'walk'; b.title = 'Walk from the conference room round the hallway to the control room\'s window, then out of its door.'; b.onclick = () => startWalk(); $('views').append(b); }
+// (a phone, or a narrow window: the views folded behind one button, so that the strip leaves the picture room)
+{ const b = el('button', 'chip sub sl-more', 'Look from'); b.title = 'Show or hide the ready-made views and the walk.'; b.setAttribute('aria-expanded', 'false'); const fold = (open) => { $('top').classList.toggle('open', open); b.setAttribute('aria-expanded', String(open)); };
+  b.onclick = () => fold(!$('top').classList.contains('open')); $('views').addEventListener('click', () => fold(false)); $('views').before(b); }
 const whenBtns = {};
 for (const [k, label, tip] of [['before', 'Before', 'Before the experiment: the whole building, as it stood.'], ['after', 'After', 'After the experiment: only what was inside the ball, on the island\'s ground.']]) { const b = el('button', 'chip', label); b.title = tip; b.onclick = () => setWhen(k === 'after'); $('when').append(b); whenBtns[k] = b; }
 function setWhen(after) { S.after = after; if (!after) S.lift = false; const w = walk; show(); if (w) w.t = Math.min(w.t, walkTimes(after).end); sync(); }
@@ -207,22 +216,29 @@ function setWhen(after) { S.after = after; if (!after) S.lift = false; const w =
 // ── the walk ──
 function startWalk(t = 0) { walk = { t, on: true }; view = 'walk'; for (const b of $('views').children) b.classList.toggle('on', b.dataset.v === 'walk'); if (S.lift) { S.lift = false; show(); sync(); } baseFov = 66; poseWalk(); syncWalk(); }
 function poseWalk() { const p = walkAt(walk.t, S.after); cam.pos.set(...p.pos); cam.yaw = p.yaw; cam.pitch = p.pitch; baseFov = 66; return p; }
+// (how fast the walk's own clock runs. Turning round from the window she stands still and takes TURN_FOR seconds over it, not
+// the plan's TURN: the head sets off from rest and comes to rest, so the change of clock at either end is not felt)
+const TURN_FOR = 4.8;
+const pace = (t) => { const T = walkTimes(S.after); return t >= T.turn && t < T.door ? TURN / TURN_FOR : 1; };
 canvas.addEventListener('pointerdown', () => { if (walk) { walk = null; syncWalk(); view = ''; for (const b of $('views').children) b.classList.remove('on'); } });
 
 // ── the menus ──
 const MENU = [
   { id: 'cut', label: 'The ball', title: 'The ball the wormhole cut: before or after, how big, where its middle is, the lights, the roof, lifting it out' },
   { id: 'walk', label: 'Walk it', title: 'Walk through the lab at eye height' },
-  { id: 'view', label: 'View', title: 'Doors, and how much the picture asks of the computer' }, { id: 'numbers', label: 'Numbers', title: 'What comes through, and what it costs to draw' },
+  { id: 'view', label: 'View', title: 'Doors, and how much the picture asks of the computer' }, { id: 'numbers', label: 'Numbers', title: 'How much of each room came through, and how much there is to draw' },
 ];
-const wins = {}, menus = studio ? null : makeMenus({ items: MENU, title: 'Wormhole', store: 'wormholelab.windows.v1', onOpen: (id, on) => { if (on) openWin(id); }, top: () => $('top').getBoundingClientRect().bottom });
-function chipsRow(label, tip, choices, get, set) {
+const wins = {}, menus = studio ? null : makeMenus({ items: MENU, title: 'Wormhole', store: 'wormholelab.windows.v2', onOpen: (id, on) => { if (on) openWin(id); }, strip: () => $('top') });
+// off(value): why a choice can do nothing just now (it is greyed, and its description says so), or null
+function chipsRow(label, tip, choices, get, set, off = () => null) {
   const row = el('div', 'cw-slider'); row.title = tip; row.append(el('span', 'kl-label', label)); const box = el('div', 'cw-row'); row.append(box);
-  const bs = choices.map(([v, text, t]) => { const b = el('button', 'chip', text); b.title = t || tip; b.onclick = () => { set(v); sync(); }; box.append(b); return [v, b]; });
-  return { row, sync: () => { const v = get(); for (const [k, b] of bs) b.classList.toggle('on', k === v); } };
+  const bs = choices.map(([v, text, t]) => { const b = el('button', 'chip', text); b.title = t || tip; b.onclick = () => { if (off(v)) return; set(v); sync(); }; box.append(b); return [v, b, t || tip]; });
+  return { row, sync: () => { const v = get(); let all = null; for (const [k, b, t] of bs) { const why = off(k); all = all !== '' && why ? why : ''; b.classList.toggle('on', k === v); b.classList.toggle('off', !!why); b.setAttribute('aria-disabled', String(!!why)); describe(b, why || t); } describe(row, all || tip); } };
 }
-function slider(label, tip, lo, hi, step, get, set, say = (v) => v.toFixed(1) + ' m') {
-  const row = el('div', 'cw-slider'); row.title = tip; const inp = el('input'), val = el('span', 'kl-val'); inp.type = 'range'; inp.min = lo; inp.max = hi; inp.step = step; inp.setAttribute('aria-label', label);
+// where along the walk a share of it is, in words
+const placeAt = (v) => { const s = walkAt(v * walkTimes(S.after).end, S.after).stage; return `${s[0].toUpperCase() + s.slice(1)}, ${Math.round(v * 100)}% of the way`; };
+function slider(label, tip, lo, hi, step, get, set, say = (v) => v.toFixed(1) + ' m', cls = '') {
+  const row = el('div', 'cw-slider'); row.title = tip; const inp = el('input'), val = el('span', 'kl-val ' + cls); inp.type = 'range'; inp.min = lo; inp.max = hi; inp.step = step; inp.setAttribute('aria-label', label);
   inp.oninput = () => { set(+inp.value); val.textContent = say(+inp.value); }; row.append(el('span', 'kl-label', label), inp, val);
   return { row, sync: () => { const v = get(); if (document.activeElement !== inp || +inp.value !== v) inp.value = v; val.textContent = say(v); } };
 }
@@ -233,23 +249,24 @@ function openWin(id) {
     const body = menus.body(id), W = wins[id] = [], add = (...cs) => { const s = el('div', 'cw-sec'); for (const c of cs) { s.append(c.row || c); if (c.sync) W.push(c); } body.append(s); };
     if (id === 'cut') {
       add(chipsRow('When', 'Before the experiment the building is whole; after it only what was inside the ball is here.', [['b', 'Before'], ['a', 'After']], () => (S.after ? 'a' : 'b'), (v) => setWhen(v === 'a')),
-        chipsRow('Lights', 'The power fails in the experiment, so after it the lab is dark. Lights on, to look around.', [[false, 'Out'], [true, 'On (to look around)']], () => !S.after || S.lights, (v) => { S.lights = v; show(); }));
+        chipsRow('Lights', 'The power fails in the experiment, so after it the lab is dark. Lights on, to look around.', [[false, 'Out'], [true, 'On (to look around)']], () => !S.after || S.lights, (v) => { S.lights = v; show(); }, () => (S.after ? null : 'Before the experiment the power is on, so the lights are always on. Choose After to use this.')));
       add(slider('Size', 'From the ball\'s middle to its edge.', 8, 17, 0.1, () => S.ball.r, ballSet('r')), slider('Side to side', 'The ball\'s middle, left or right of the machine.', -6, 6, 0.1, () => S.ball.x, ballSet('x')),
         slider('Front to back', 'The ball\'s middle, toward the conference room (less) or the control room\'s door (more).', -6, 6, 0.1, () => S.ball.z, ballSet('z')), slider('Height', 'How high the ball\'s middle is over the floor.', 0, 7, 0.1, () => S.ball.y, ballSet('y')),
         chipsRow('', 'Put the ball back as the plan has it.', [['r', 'As the plan has it']], () => null, () => { Object.assign(S.ball, PLAN.sphere); show(); }));
       add(chipsRow('Roof', 'Take the roof and ceilings off to look in.', [[true, 'On'], [false, 'Off']], () => S.roof, (v) => { S.roof = v; show(); }), chipsRow('Lift it out', 'The whole cut ball by itself, with the earth and pipes that came with it.', [[false, 'On the ground'], [true, 'Lifted out']], () => S.lift, (v) => { if (v) setView('lift'); else { S.lift = false; show(); } }));
     }
-    else if (id === 'walk') { const go = chipsRow('Walk', 'From the conference room, round the hallway, to the control room\'s window, then out of its door.', [['go', 'Start'], ['hold', 'Hold / go on'], ['stop', 'Stop']], () => (walk ? (walk.on ? 'go' : 'hold') : null), (v) => { if (v === 'go') startWalk(); else if (v === 'hold' && walk) walk.on = !walk.on; else if (v === 'stop') { walk = null; sync(); } });
-      add(go, slider('How far', 'Drag to go anywhere along the walk.', 0, 1, 0.002, () => (walk ? walk.t / walkTimes(S.after).end : 0), (v) => { if (!walk) startWalk(); walk.on = false; walk.t = v * walkTimes(S.after).end; }, (v) => Math.round(v * walkTimes(S.after).end) + ' s'), el('div', 'cw-note', 'Do it before and after: the way there is the same, and in the after the hallway is gone where the ball ended.')); }
+    else if (id === 'walk') { const go = chipsRow('Walk', 'From the conference room, round the hallway, to the control room\'s window, then out of its door.', [['go', 'Start'], ['hold', 'Hold / go on'], ['stop', 'Stop']], () => (walk ? (walk.on ? 'go' : 'hold') : null), (v) => { if (v === 'go') startWalk(); else if (v === 'hold' && walk) walk.on = !walk.on; else if (v === 'stop') { walk = null; sync(); } }, (v) => (v === 'go' || walk ? null : 'Nobody is walking yet: press Start first.'));
+      add(go, slider('How far', 'Drag to go anywhere along the walk.', 0, 1, 0.002, () => (walk ? walk.t / walkTimes(S.after).end : 0), (v) => { if (!walk) startWalk(); walk.on = false; walk.t = v * walkTimes(S.after).end; }, placeAt, 'kl-place'), el('div', 'cw-note', 'Walk it before and after. The way is the same, but after the experiment the hallway is gone where the ball ended.')); }
     else if (id === 'view') add(chipsRow('Doors', 'They open as you come near, or stay open or shut.', [['auto', 'By themselves'], ['open', 'Open'], ['shut', 'Shut']], () => S.doors, (v) => { S.doors = v; }), chipsRow('Quality', 'How much the picture asks of the computer.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (v) => { tier = v; saveTier(v); probes(); show(); setup(); }));
     else { const box = el('div', 'cw-sum'); add(box); W.push({ sync: () => { box.innerHTML = ''; for (const s of numbers()) box.append(el('div', '', s)); } }); }
   }
   for (const c of wins[id]) c.sync();
 }
 function numbers() {
-  const st = cutter.stats, out = [`Ball: ${S.ball.r.toFixed(1)} m from middle to edge, its middle ${S.ball.y.toFixed(1)} m up`];
-  for (const r of PLAN.rooms) out.push(`${r.name}: ${whole(S.ball, r, 0.2) ? 'whole' : Math.round(floorShare(S.ball, r, 40) * 100) + '% of its floor comes through'}`);
-  out.push(`${sceneTris.toLocaleString()} triangles in ${sceneCalls} draws`); if (S.after) out.push(`${st.cut.toLocaleString()} parts cut, ${st.inside.toLocaleString()} whole, ${st.gone.toLocaleString()} left behind; worked out in ${st.ms.toFixed(0)} ms`);
+  const st = cutter.stats, n = (v) => v.toLocaleString('en'), out = [`The ball is ${(S.ball.r * 2).toFixed(1)} m across. ${S.after ? 'What it kept of each floor:' : 'What it will keep of each floor:'}`];
+  for (const r of PLAN.rooms) { const k = Math.round(floorShare(S.ball, r, 40) * 100); out.push(`${r.name}: ${whole(S.ball, r, 0.2) ? 'the whole room' : k ? k + '%' : 'nothing'}`); }
+  if (S.after) out.push(`Of the building's ${n(st.cut + st.inside + st.gone)} parts, ${n(st.inside)} came through whole, ${n(st.cut)} were cut and ${n(st.gone)} were left behind.`);
+  out.push(`This picture is drawn from ${n(sceneTris)} small triangles.`);
   return out;
 }
 function sync() { whenBtns.before.classList.toggle('on', !S.after); whenBtns.after.classList.toggle('on', S.after); if (menus) for (const id in wins) if (menus.isOpen(id)) for (const c of wins[id]) c.sync(); }
@@ -268,7 +285,7 @@ canvas.addEventListener('dblclick', (e) => { if (CAM.mode === 'orbit') { const p
 const status = $('status'); let last = performance.now(), shown = 0, frames = 0, fps = 0; const held = Q.has('hold');
 function step(dt) {
   if (ballDue) { ballDue = false; show(); }
-  if (walk && walk.on) { walk.t += dt; const T = walkTimes(S.after); if (walk.t >= T.end) { walk.t = T.end; walk.on = false; } }
+  if (walk && walk.on) { walk.t += dt * pace(walk.t); const T = walkTimes(S.after); if (walk.t >= T.end) { walk.t = T.end; walk.on = false; } }
   if (walk) poseWalk(); else CAM.update(dt);
   KU.time.value += dt; world.sky.update({ position: cam.pos }, dt);
   // (before the experiment no sun gets in, so a door moving changes no shadow)
@@ -289,7 +306,7 @@ function warm() {
 }
 const v0 = Q.get('view'); if (v0 === 'walk') startWalk(num('t', 0)); else setView(v0 === 'lift' || VIEWS[v0] ? v0 : 'above');
 // (a first visit: on a wide screen the ball's window open, on a phone the menu shrunk to its bar)
-{ let fresh = true; try { fresh = !sessionStorage.getItem('wormholelab.windows.v1'); } catch (_) { /* not kept */ } if (menus && fresh) requestAnimationFrame(() => { if (phone) menus.minimise(true); else if (innerWidth > 1000) menus.open('cut', true); }); }
+{ let fresh = true; try { fresh = !sessionStorage.getItem('wormholelab.windows.v2'); } catch (_) { /* not kept */ } if (menus && fresh) requestAnimationFrame(() => { if (phone) menus.minimise(true); else if (innerWidth > 1000) menus.open('cut', true); }); }
 sync(); draw(); $('loading').remove(); requestAnimationFrame(frame);
 
 // (the pictures' and tests' hook)
@@ -324,7 +341,8 @@ window.__wh = { S, cam, camera, renderer, scene, world, built, plan, cutter, loo
   document.addEventListener('pointermove', (e) => { if (shown && e.pointerType !== 'touch') place(e.clientX, e.clientY); });
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') { hide(); return; }
-    const lab = e.target.closest && e.target.closest('.kl-label'); const t = lab && lab.closest('[data-tip]');
+    // (a greyed choice says why when it is tapped)
+    const lab = e.target.closest && e.target.closest('.kl-label, [aria-disabled="true"]'); const t = lab && lab.closest('[data-tip]');
     if (t && t !== shown) show(t, e.clientX, e.clientY); else hide();
   });
 }

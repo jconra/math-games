@@ -7,12 +7,28 @@
 //     The button at the right of its bar minimises it to the bar alone and opens it again (kept with the places).
 //   A WINDOW: dragged by its top bar, closed by its X (or Esc, the one in front); its inside wraps and scrolls up and
 //   down only, never sideways. Where each is and which are open is kept for this browser tab.
-//   const M = makeMenus({ items: [{ id, label, title }], store, onOpen(id, on) })
-//   M.body(id), M.open(id, on), M.isOpen(id), M.fit()
-const W0 = 340, GAP = 8;
+//   NOTHING COVERS ANYTHING BY ITSELF (this lab's own): the menu stands clear of the lab's strip, and a window opens in the first
+//     free place beside the strip, the menu and the windows already open (freeSpot); where there is none, or on a phone, the
+//     oldest window makes room. What a person has dragged stays where they put it.
+//   const M = makeMenus({ items: [{ id, label, title }], store, onOpen(id, on), strip: () => the strip's element })
+//   M.body(id), M.open(id, on), M.isOpen(id), M.tidy()
+const W0 = 340, GAP = 8, FOOT = 34, LEAST = 200;           // (FOOT: the status line's height at the bottom; LEAST: a window lower than this scrolls too much to use)
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-export function makeMenus({ items, store = 'wormholelab.windows.v1', onOpen = () => {}, title = 'Menu', top = () => GAP }) {
+const hits = (a, b) => a.x < b.x + b.w + GAP - 1 && b.x < a.x + a.w + GAP - 1 && a.y < b.y + b.h + GAP - 1 && b.y < a.y + a.h + GAP - 1;
+// a free place for a window w wide and h high on a screen W x H, clear of the boxes `others` ({ x, y, w, h }), as near the top left as
+// there is: { x, y, h: how high it may be there }, lower than it would like if it must (never under `least`), or null
+export function freeSpot(w, h, others, W, H, least = LEAST) {
+  const xs = [GAP, ...others.map((o) => o.x + o.w + GAP), W - w - GAP].filter((x) => x >= 0 && x + w <= W), ys = [GAP, ...others.map((o) => o.y + o.h + GAP)].filter((y) => y >= 0 && y < H);
+  const near = (q) => q.x + 2 * q.y; let good = null, best = null;
+  for (const y of ys) for (const x of xs) {
+    if (others.some((o) => hits({ x, y, w, h: 1 }, o))) continue;
+    const under = Math.min(H, ...others.filter((o) => o.y > y && x < o.x + o.w + GAP - 1 && o.x < x + w + GAP - 1).map((o) => o.y - GAP)), room = under - y;
+    const q = { x, y, h: room }; if (room >= h) { if (!good || near(q) < near(good)) good = q; } else if (room >= least && (!best || room > best.h || (room === best.h && near(q) < near(best)))) best = q;
+  }
+  return good || best;
+}
+export function makeMenus({ items, store = 'wormholelab.windows.v2', onOpen = () => {}, title = 'Menu', strip = () => null }) {
   let kept = {};
   try { kept = JSON.parse(sessionStorage.getItem(store) || '{}') || {}; } catch (_) { kept = {}; }
   const wins = new Map(), order = [];
@@ -43,7 +59,7 @@ export function makeMenus({ items, store = 'wormholelab.windows.v1', onOpen = ()
     // (its hover description: where the lab's hover tips have taken the title into data-tip, there)
     mini.textContent = small ? '+' : '−'; if (mini.dataset.tip != null) mini.dataset.tip = say; else mini.title = say;
     mini.setAttribute('aria-label', say); mini.setAttribute('aria-expanded', String(!small));
-    if (keep) { master.style.left = '0px'; place(master, r.right - master.offsetWidth, r.top); save(); }          // (measured at the left, where nothing squeezes it)
+    if (keep) { master.style.left = '0px'; place(master, r.right - master.offsetWidth, r.top); tidy(); }          // (measured at the left, where nothing squeezes it)
   }
   shrink(false, false);
   mini.onclick = () => shrink(!small);
@@ -58,8 +74,8 @@ export function makeMenus({ items, store = 'wormholelab.windows.v1', onOpen = ()
     const body = document.createElement('div'); body.className = 'cw-body';
     w.append(bar, body); document.body.append(w);
     w.addEventListener('pointerdown', () => front(it.id), true);
-    drag(bar, w, save, (e) => e.target === x);
-    const W = { el: w, body, it };
+    const W = { el: w, body, it, moved: false };
+    drag(bar, w, () => { W.moved = true; size(W, at(w)[1]); save(); }, (e) => e.target === x);
     wins.set(it.id, W);
     return W;
   }
@@ -82,15 +98,39 @@ export function makeMenus({ items, store = 'wormholelab.windows.v1', onOpen = ()
   }
   const at = (el) => [parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0];
   function save() {
-    const s = { master: at(master), small, open: order.slice(), at: { ...(kept.at || {}) } };
-    for (const [id, W] of wins) if (!W.el.hidden) s.at[id] = at(W.el);
+    const s = { master: moved ? at(master) : null, small, open: order.slice(), at: { ...(kept.at || {}) } };
+    for (const [id, W] of wins) if (!W.el.hidden && W.moved) s.at[id] = at(W.el);
     try { sessionStorage.setItem(store, JSON.stringify(s)); } catch (_) { /* not kept */ }
     kept = s;
   }
-  // (a window as wide as W0 where it fits, no taller than the screen under where its top is; its inside scrolls)
-  function size(W, y) {
+  // (a window as wide as W0 where it fits, no taller than the screen under where its top is, or than `room`; its inside scrolls)
+  function size(W, y, room = innerHeight - y - GAP) {
     W.el.style.width = Math.min(W0, innerWidth - 2 * GAP) + 'px';
-    W.el.style.maxHeight = Math.max(160, innerHeight - y - GAP) + 'px';
+    W.el.style.maxHeight = Math.max(160, room) + 'px';
+  }
+  let moved = false;                                       // (has the menu been dragged?)
+  const oneOnly = () => innerWidth < 720 || innerHeight < 480, rect = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+  // the menu's own place: at the right of the strip where there is room for both, else under it
+  function dock() {
+    if (moved) { place(master, ...at(master)); return; }
+    master.style.left = '0px'; const s = strip() ? rect(strip()) : { x: 0, y: 0, w: 0, h: 0 }, w = master.offsetWidth; place(master, innerWidth - w - GAP, s.x + s.w + 2 * GAP + w <= innerWidth ? GAP : s.y + s.h + GAP);
+  }
+  // a window put in a free place; windows opened before it closed, oldest first, until there is one
+  function settle(id, among = order) {
+    const W = wins.get(id); size(W, 0, 9999); const h = W.el.offsetHeight, w = W.el.offsetWidth;
+    for (;;) {
+      const old = among.filter((q) => q !== id && order.includes(q)), base = [strip(), master].filter(Boolean).map(rect);
+      const spot = (!oneOnly() || !old.length) && freeSpot(w, h, [...base, ...old.map((q) => rect(wins.get(q).el))], innerWidth, innerHeight - FOOT);
+      if (spot) { size(W, spot.y, spot.h); place(W.el, spot.x, spot.y); return; }
+      if (!old.length) { const y = Math.min(Math.max(...base.map((b) => b.y + b.h)) + GAP, Math.max(0, innerHeight - 160 - GAP)); size(W, y); place(W.el, GAP, y); return; }
+      open(old[0], false);
+    }
+  }
+  // everything put right again: the screen has another size, or the menu or the strip has
+  function tidy() {
+    dock(); if (oneOnly()) while (order.length > 1) open(order[0], false);
+    const done = []; for (const id of order.slice()) { const W = wins.get(id); if (W.el.hidden) continue; if (W.moved && !oneOnly()) { place(W.el, ...at(W.el)); size(W, at(W.el)[1]); } else { W.moved = false; settle(id, done); } done.push(id); }
+    save();
   }
   function front(id) {
     const W = wins.get(id); if (!W || W.el.hidden) return;
@@ -104,14 +144,8 @@ export function makeMenus({ items, store = 'wormholelab.windows.v1', onOpen = ()
     W.el.hidden = !want; btn[id].classList.toggle('on', want); btn[id].setAttribute('aria-pressed', String(want));
     if (want) {
       onOpen(id, true);
-      const k = !W.placed && kept.at && kept.at[id], n = order.length;
-      const mb = master.getBoundingClientRect(), wide = innerWidth >= 2 * W0 + 3 * GAP + mb.width;
-      // (a new window: on a wide screen side by side from the left, as many as fit beside the master menu, then a step
-      // lower each; on a phone under the master menu)
-      const cols = Math.max(1, Math.floor((innerWidth - mb.width - 2 * GAP) / (W0 + GAP))), col = n % cols, row = Math.floor(n / cols);
-      const y = W.placed ? at(W.el)[1] : k ? k[1] : wide ? top() + GAP + row * 34 : mb.bottom + GAP + n * 24;
-      size(W, y);
-      if (!W.placed) { if (k) place(W.el, k[0], k[1]); else place(W.el, wide ? GAP + col * (W0 + GAP) + row * 24 : GAP, y); W.placed = true; }
+      const k = kept.at && kept.at[id]; if (!W.moved && k && !oneOnly()) { size(W, k[1]); place(W.el, k[0], k[1]); W.moved = true; }
+      if (oneOnly()) W.moved = false; if (W.moved && !oneOnly()) { place(W.el, ...at(W.el)); size(W, at(W.el)[1]); } else settle(id);
       front(id);
     } else {
       const i = order.indexOf(id); if (i >= 0) order.splice(i, 1);
@@ -119,23 +153,17 @@ export function makeMenus({ items, store = 'wormholelab.windows.v1', onOpen = ()
     }
     save();
   }
-  function fit() {
-    place(master, ...at(master));
-    for (const W of wins.values()) if (!W.el.hidden) { size(W, at(W.el)[1]); place(W.el, ...at(W.el)); }
-    save();
-  }
   requestAnimationFrame(() => {
     if (kept.small) shrink(true, false);
-    if (kept.master) place(master, kept.master[0], kept.master[1]);
-    else place(master, innerWidth - master.offsetWidth - GAP, innerWidth < 720 ? top() + GAP : GAP);
-    for (const id of kept.open || []) if (items.some((i) => i.id === id)) open(id, true);
+    if (kept.master) { moved = true; place(master, kept.master[0], kept.master[1]); }
+    dock(); for (const id of kept.open || []) if (items.some((i) => i.id === id)) open(id, true);
   });
-  drag(mbar, master, save, (e) => mini.contains(e.target));
-  addEventListener('resize', fit);
+  drag(mbar, master, () => { moved = true; save(); }, (e) => mini.contains(e.target));
+  addEventListener('resize', tidy); if (strip()) new ResizeObserver(() => tidy()).observe(strip());
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !order.length) return;
     const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
     open(order[order.length - 1], false);
   });
-  return { master, open, minimise: shrink, isSmall: () => small, front, fit, isOpen: (id) => !!(wins.get(id) && !wins.get(id).el.hidden), body: (id) => (wins.get(id) || make(items.find((i) => i.id === id))).body };
+  return { master, open, minimise: shrink, isSmall: () => small, front, tidy, isOpen: (id) => !!(wins.get(id) && !wins.get(id).el.hidden), body: (id) => (wins.get(id) || make(items.find((i) => i.id === id))).body };
 }
