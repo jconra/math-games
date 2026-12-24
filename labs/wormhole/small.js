@@ -5,7 +5,7 @@
 // number after the name turns it that many degrees ('mug 40'), so a desk does not look ruled. The ball cuts them solid.
 import * as THREE from 'three';
 import { PIECES } from '../../pi-nebula/kit/catalog.js';
-import { circle } from '../../pi-nebula/kit/geo.js';
+import { circle, lathe } from '../../pi-nebula/kit/geo.js';
 import { SCREEN_RECT } from '../../pi-nebula/kit/tex.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -86,7 +86,8 @@ const MAKE = {
     p.box('orange', [0.05, 0.024, 0.026], [0.225, 0.012, 0.092], [0, 0.1, 0], { r: 0 }); p.box('chrome', [0.018, 0.012, 0.014], [0.255, 0.012, 0.089], [0, 0.1, 0], { r: 0 }); for (const a of [0.6, 3.4]) p.box('orange', [0.045, 0.056, 0.012], [Math.cos(a) * 0.115, 0.028, -Math.sin(a) * 0.1], [0, a, 0], { r: 0 });   // (two ties round it)
   },
   mug(p) {
-    p.lathe('white2', [[0.001, 0], [0.036, 0], [0.04, 0.006], [0.041, 0.095], [0.0365, 0.095], [0.0355, 0.075], [0.001, 0.075]], 16); p.lathe(COFFEE, [[0.0358, 0.0765], [0.001, 0.0765]], 14); p.lathe('orange', [[0.0412, 0.03], [0.0418, 0.031], [0.0418, 0.052], [0.0412, 0.053]], 16);
+    // (cup, coffee and band with the same sides, or the band's corners would stand off the cup's flats)
+    const round = (surf, pts) => p.add('solid', lathe(pts, 14), surf); round('white2', [[0.001, 0], [0.036, 0], [0.04, 0.006], [0.041, 0.095], [0.0365, 0.095], [0.0355, 0.075]]); round(COFFEE, [[0.0358, 0.0765], [0.001, 0.0765]]); round('orange', [[0.0414, 0.03], [0.0416, 0.052]]);
     wire(p, 'white2', 0.0055, [[0.037, 0.078, 0], [0.06, 0.08, 0], [0.07, 0.055, 0], [0.06, 0.028, 0], [0.037, 0.026, 0]], 9);
   },
   clipboard(p) {
