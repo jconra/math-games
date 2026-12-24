@@ -38,12 +38,12 @@ test('the storage bar: one piece a kind, end to end, each as long as its weight'
 test('the best axe is taken, whichever slot it is in', () => {
   assert.equal(bestTool(store(100, 5, [['axe', 1], ['ironaxe', 1]]), 'axe'), 'ironaxe'); assert.equal(bestTool(store(100, 5, [['ironaxe', 1], ['axe', 1]]), 'axe'), 'ironaxe'); assert.equal(bestTool(store(100, 5, [['spear', 1]]), 'axe'), null);
 });
-test('his question: 3 chops an inch of diameter, radius 2, is 12', () => {
-  for (const [r, n] of [[2, 12], [3, 18]]) for (let seed = 0; seed < 40; seed++) { const q = question(r, seed); assert.equal(chopsFor(r), n); assert.equal(q.right, n); assert.equal(q.answers.length, 4); assert.equal(new Set(q.answers).size, 4); assert.ok(q.answers.includes(n)); }
-  assert.ok(new Set(Array.from({ length: 40 }, (_, s) => question(2, s).answers.indexOf(12))).size > 2, 'the right answer is not always in the same place');
+test('the question: a chop for every inch of diameter, radius 2 is 4, and four different answers', () => {
+  for (const [r, n] of [[2, 4], [3, 6]]) for (let seed = 0; seed < 40; seed++) { const q = question(r, seed); assert.equal(chopsFor(r), n); assert.equal(q.right, n); assert.equal(q.answers.length, 4); assert.equal(new Set(q.answers).size, 4); assert.ok(q.answers.includes(n)); }
+  assert.ok(new Set(Array.from({ length: 40 }, (_, s) => question(2, s).answers.indexOf(4))).size > 2, 'the right answer is not always in the same place');
 });
 test('Help never gives the answer away, and gets as far as the last sum', () => {
-  const h = help(2); assert.ok(h.every((l) => !/\b12\b/.test(l))); assert.match(h[2], /3 × 4 = \?/);
+  for (const r of [2, 3]) { const h = help(r); assert.ok(h.every((l) => !new RegExp('\\b' + chopsFor(r) + '\\b').test(l)), h.join(' | ')); assert.ok(h[2].includes(r + ' + ' + r + ' = ?')); assert.match(h[2], /1 chop/); }
 });
 test('the same wood with math on and off: the yield asks only for the tree', () => {
   assert.equal(woodFrom({ radius: 2 }), 4); assert.equal(woodFrom.length, 1);

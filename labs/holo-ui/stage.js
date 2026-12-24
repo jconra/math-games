@@ -6,13 +6,19 @@ import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
 import { Flora } from '../flora/lib/flora.js?v=55';
 import { makeFire, FIRE_U } from '../../shared/fire/fire.js?v=1';
 import { on } from './dials.js?v=1';
+import { CUT } from './swing.js?v=1';
 import { solidMaterial, logModel, modelOf } from './items.js?v=1';
 import { outline } from './frame.js?v=1';
 
 export const SPOT = { crate: [-2.2, -0.6], fire: [3.7, 0.6], pile: [-0.7, -4.6], stump: [-5.2, 1.2], start: [-0.4, 4.4] };
 export const TREES = [{ radius: 2, x: 1.3, z: -2.5, seed: 7 }, { radius: 3, x: 4.6, z: -5.6, seed: 12 }, { radius: 2, x: -5.3, z: -3.6, seed: 21 }];
 export const SUN = new THREE.Vector3(0.55, 0.72, 0.5).normalize();
-const INCH = 0.0254, CUT = 0.58;
+const INCH = 0.0254;
+// (the notch the axe makes: the bark gone and pale wood showing, a wedge on the side it is cut from, taller with every blow;
+// uNotch: that side's way across, how far along the work is 0 to 1, the height of the cut)
+const NOTCH = `  if ( uNotch.z > 0.0 ) { float side = dot( normalize( vCutL.xz - uMid ), uNotch.xy ), tall = uNotch.w * 0.095 * ( 0.45 + 0.55 * uNotch.z ) * smoothstep( 0.62 - 0.8 * uNotch.z, 1.0, side ), up = ( vCutL.y - uNotch.w ) / max( tall, 1e-4 );
+    if ( abs( up ) < 1.0 && length( vCutL.xz - uMid ) < uNotch.w * 0.4 ) gl_FragColor.rgb = mix( vec3( 0.36, 0.22, 0.11 ), up > 0.0 ? vec3( 0.62, 0.44, 0.25 ) : vec3( 0.86, 0.66, 0.4 ), smoothstep( 0.0, 0.3, abs( up ) ) ); }
+`;
 // the shape of the ground: nearly level in the clearing, rolling up into low hills round it
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
 const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b; };
@@ -75,15 +81,19 @@ float lines( vec2 p, float s, float w ) { vec2 q = p / s, f = fwidth( q ), d = a
     const plant = flora.plant('aspen', { quality: tier === 'potato' ? 'normal' : 'gaming', seed: T.seed, growth: 0.5 }), p = plant.geometry.attributes, y = heightAt(T.x, T.z);
     // (its trunk's thickness at the cut, measured, then the whole tree sized so that it is what the question says)
     let r = 0, n = 0; for (let k = 0; k < p.position.count; k++) { const h = p.position.getY(k), d = Math.hypot(p.position.getX(k), p.position.getZ(k)); if (p.aWind.getW(k) > 0.75 && h > 0.2 && h < 1.1 && d < 0.16) { r += d; n++; } } r = n ? r / n : 0.064;
-    const size = T.radius * INCH / r, was = plant.material, m = was.clone(), U = { uFoot: { value: -1 }, uPlane: { value: new THREE.Vector4(0, 0, 0, 1e6) } }; m.uniforms = { ...was.uniforms, ...U }; m.defines = { ...was.defines }; m.extensions = { ...was.extensions };
-    m.vertexShader = was.vertexShader.replace('void main() {', 'varying vec3 vCutP; varying float vFoot;\nvoid main() {').replace(/\}\s*$/, '  vCutP = vW; vFoot = position.y;\n}');
-    m.fragmentShader = was.fragmentShader.replace('void main() {', 'varying vec3 vCutP; varying float vFoot; uniform float uFoot; uniform vec4 uPlane;\nvoid main() {\n  float beamed = dot( vCutP, uPlane.xyz ) - uPlane.w; if ( vFoot < uFoot || beamed > 0.0 ) discard;').replace(/\}\s*$/, '  gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( 0.45, 0.85, 1.0 ), exp( beamed * 5.0 ) * 0.92 );\n}');
+    const size0 = T.radius * INCH / r; let cx = 0, cz = 0, cn = 0, cr = 0; const near = (k) => { const h = p.position.getY(k) * size0; return p.aWind.getW(k) > 0.75 && Math.abs(h - CUT) < 0.16 && Math.hypot(p.position.getX(k), p.position.getZ(k)) < 0.2; };
+    // (the trunk's own middle and thickness at the cut, for the axe: trunks are never quite straight)
+    for (let k = 0; k < p.position.count; k++) if (near(k)) { cx += p.position.getX(k); cz += p.position.getZ(k); cn++; } if (cn) { cx /= cn; cz /= cn; for (let k = 0; k < p.position.count; k++) if (near(k)) cr += Math.hypot(p.position.getX(k) - cx, p.position.getZ(k) - cz); cr /= cn; } else cr = r;
+    const size = T.radius * INCH / r, was = plant.material, m = was.clone(), U = { uFoot: { value: -1 }, uPlane: { value: new THREE.Vector4(0, 0, 0, 1e6) }, uNotch: { value: new THREE.Vector4(1, 0, 0, CUT / size) }, uMid: { value: new THREE.Vector2(cx, cz) } }; m.uniforms = { ...was.uniforms, ...U }; m.defines = { ...was.defines }; m.extensions = { ...was.extensions };
+    m.vertexShader = was.vertexShader.replace('void main() {', 'varying vec3 vCutP, vCutL; varying float vFoot;\nvoid main() {').replace(/\}\s*$/, '  vCutP = vW; vCutL = position; vFoot = position.y;\n}');
+    m.fragmentShader = was.fragmentShader.replace('void main() {', 'varying vec3 vCutP, vCutL; varying float vFoot; uniform float uFoot; uniform vec4 uPlane, uNotch; uniform vec2 uMid;\nvoid main() {\n  float beamed = dot( vCutP, uPlane.xyz ) - uPlane.w; if ( vFoot < uFoot || beamed > 0.0 ) discard;').replace(/\}\s*$/, `${NOTCH}  gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( 0.45, 0.85, 1.0 ), exp( beamed * 5.0 ) * 0.92 );\n}`);
     plant.material = m; const hinge = new THREE.Group(); hinge.position.set(T.x, y + CUT, T.z); plant.scale.setScalar(size); plant.position.y = -CUT; hinge.add(plant); group.add(hinge); const shade = plant.children[0]; if (shade) { plant.remove(shade); shade.scale.setScalar(size); shade.position.set(T.x, y, T.z); group.add(shade); }
     // (the stump is the same tree's own foot, drawn only below the cut, with the cut's rings on it)
     const sm = m.clone(); sm.uniforms = { ...m.uniforms, uFoot: { value: CUT / size } }; sm.defines = { ...m.defines }; sm.extensions = { ...m.extensions }; sm.vertexShader = m.vertexShader; sm.fragmentShader = m.fragmentShader.replace('vFoot < uFoot', 'vFoot > uFoot').replace('beamed > 0.0', 'false').replace(/  gl_FragColor.rgb = mix\( gl_FragColor.rgb, vec3\( 0.45[^\n]*\n/, '');
-    const stump = new THREE.Group(), foot = new THREE.Mesh(plant.geometry, sm), top = new THREE.Mesh(logModel(0.3, T.radius * INCH * 0.84, 30 + i), wood); foot.scale.setScalar(size); foot.frustumCulled = false; foot.onBeforeRender = plant.onBeforeRender; top.position.y = CUT - 0.146; stump.add(foot, top); stump.position.set(T.x, y, T.z); stump.rotation.y = 0; stump.visible = false; group.add(stump);
-    return { ...T, i, y, cut: CUT, high: plant.userData.plant.height * size, hinge, plant, shade, stump, foot: U.uFoot, plane: U.uPlane, footAt: CUT / size, state: 'up', shake: 0, at: new THREE.Vector3(T.x, y, T.z),
-      stand() { this.state = 'up'; hinge.quaternion.identity(); hinge.visible = true; stump.visible = false; if (shade) shade.visible = true; U.uFoot.value = -1; U.uPlane.value.set(0, 0, 0, 1e6); this.shake = 0; } };
+    const stump = new THREE.Group(), foot = new THREE.Mesh(plant.geometry, sm), top = new THREE.Mesh(logModel(0.05, cr * size * 0.82, 30 + i), wood); foot.scale.setScalar(size); foot.frustumCulled = false; foot.onBeforeRender = plant.onBeforeRender; top.position.set(cx * size, CUT - 0.021, cz * size); stump.add(foot, top); stump.position.set(T.x, y, T.z); stump.rotation.y = 0; stump.visible = false; group.add(stump);
+    return { ...T, i, y, cut: CUT, mid: [cx * size, cz * size], girth: cr * size, high: plant.userData.plant.height * size, hinge, plant, shade, stump, foot: U.uFoot, plane: U.uPlane, footAt: CUT / size, state: 'up', shake: 0, at: new THREE.Vector3(T.x, y, T.z),
+      notch(k, dx = U.uNotch.value.x, dz = U.uNotch.value.y) { const l = Math.hypot(dx, dz) || 1; U.uNotch.value.set(dx / l, dz / l, k, CUT / size); },
+      stand() { this.state = 'up'; this.notch(0); hinge.quaternion.identity(); hinge.visible = true; stump.visible = false; if (shade) shade.visible = true; U.uFoot.value = -1; U.uPlane.value.set(0, 0, 0, 1e6); this.shake = 0; } };
   });
 
   // ── the crate: the lab's own, its corners cut at 45 degrees as the holograms' are, tied round with island rope ──

@@ -10,6 +10,7 @@
 // Only the lines a person would draw are in the wireframe: a flat face's cut into two triangles leaves its middle line out.
 import * as THREE from 'three';
 import { on } from './dials.js?v=1';
+import { TOOLS } from './swing.js?v=1';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 const rnd = (s) => { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -56,7 +57,7 @@ class Maker {
   }
   build(size = 1) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('aCell', new THREE.Float32BufferAttribute(this.c, 1)); g.setAttribute('aBary', new THREE.Float32BufferAttribute(this.b, 3));
-    g.computeBoundingSphere(); const s = g.boundingSphere.clone(), k = size * 0.5 / s.radius; g.translate(-s.center.x, -s.center.y, -s.center.z); g.scale(k, k, k); g.userData.scale = s.radius * 2; g.computeBoundingSphere(); return g;
+    g.computeBoundingSphere(); const s = g.boundingSphere.clone(), k = size * 0.5 / s.radius; g.translate(-s.center.x, -s.center.y, -s.center.z); g.scale(k, k, k); g.userData.scale = s.radius * 2; g.userData.mid = s.center; g.computeBoundingSphere(); return g;
   }
 }
 const T = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1));
@@ -66,8 +67,9 @@ const log = (m, len, r, seed, seg = 12) => {
   m.skin(rows, CELL.bark, { u: 3, v: 2, eu: 2, ev: 2 }); m.disc(rows[4], V(0, 1, 0), CELL.rings, 3); m.disc(rows[0], V(0, -1, 0), CELL.rings, 3);
   m.at(T(r * 0.86, len * 0.12, r * 0.2, 0, 0, -0.95)); m.lathe([[r * 0.34, 0], [r * 0.27, r * 0.75]], 7, CELL.bark, { u: 1 }); m.disc(Array.from({ length: 7 }, (_, i) => V(Math.cos(-i / 7 * TAU) * r * 0.27, r * 0.75, Math.sin(-i / 7 * TAU) * r * 0.27)), V(0, 1, 0), CELL.rings, 1); m.end();
 };
-const axe = (m, iron) => {
-  m.tube([V(0.03, -0.5, 0), V(-0.015, -0.25, 0), V(0.012, 0.05, 0), V(0, 0.47, 0)], (t) => 0.034 - 0.008 * t + (t < 0.08 ? 0.01 : 0), 8, CELL.handle, { u: 1, v: 2, eu: 2, ev: 2 });
+// (held: the handle as thick as a hand closes round; the one in the slots stouter, to read small)
+const axe = (m, iron, held) => {
+  m.tube([V(0.03, -0.5, 0), V(-0.015, -0.25, 0), V(0.012, 0.05, 0), V(0, 0.47, 0)], held ? (t) => held.thick(t * 0.97 - 0.5) + (t < 0.06 ? 0.006 : 0) : (t) => 0.034 - 0.008 * t + (t < 0.08 ? 0.01 : 0), 8, CELL.handle, { u: 1, v: 2, eu: 2, ev: 2 });
   // the head: a wedge from the poll to a curved edge
   const c = iron ? CELL.steel : CELL.flint, th = iron ? 0.045 : 0.06, prof = iron ? [[-0.09, 0.055, 0.055], [0.03, 0.05, 0.05], [0.14, 0.09, 0.075], [0.24, 0.15, 0.12]] : [[-0.13, 0.05, 0.05], [-0.02, 0.075, 0.07], [0.12, 0.10, 0.09], [0.23, 0.115, 0.105]];
   const row = (x, u, d, k) => [V(x, u, 0.001 + k), V(x + 0.012 * (iron ? 1 : 0), 0, th * 0.1 + k), V(x, -d, 0.001 + k), V(x, -d, -0.001 - k), V(x + 0.012 * (iron ? 1 : 0), 0, -th * 0.1 - k), V(x, u, -0.001 - k)];
@@ -115,9 +117,10 @@ const BUILD = {
 };
 const made = {};
 export const modelOf = (id) => { if (!made[id]) { const m = new Maker(); BUILD[id](m); made[id] = m.build(); } return made[id]; };
-// a tool as it is held: its true size, its grip at the middle of the space, its handle along y, its blade toward x
-const HELD = { axe: [(m) => axe(m, false), 0.74, 0.24], ironaxe: [(m) => axe(m, true), 0.78, 0.24], spear: [(m) => { m.at(T(0, 0, 0, 0, 0, 0.72)); BUILD.spear(m); m.end(); }, 1.7, 0.06] };
-export function toolModel(id) { if (!HELD[id]) return null; const [make, long, grip] = HELD[id], m = new Maker(); make(m); const g = m.build(long); g.translate(0, grip, 0); return g; }
+// a tool as it is held: its true size (TOOLS, swing.js: metres for one of the model's units), its handle along y, its blade
+// toward x, its middle where the model's own is: so a place on the handle is the same place in swing.js's sums
+const HELD = { axe: (m) => axe(m, false, TOOLS.axe), ironaxe: (m) => axe(m, true, TOOLS.ironaxe), spear: (m) => { m.at(T(0, 0, 0, 0, 0, 0.72)); BUILD.spear(m); m.end(); } };
+export function toolModel(id) { if (!HELD[id]) return null; const m = new Maker(); HELD[id](m); const g = m.build(1), k = TOOLS[id].k, c = g.userData.mid; g.scale(k * g.userData.scale, k * g.userData.scale, k * g.userData.scale); g.translate(c.x * k, c.y * k, c.z * k); return g; }
 export const logModel = (len, r, seed) => { const m = new Maker(); log(m, len, r, seed); const g = m.build(); g.scale(g.userData.scale, g.userData.scale, g.userData.scale); return g; };
 
 // ── the pictures: one sheet of 16, painted here ──

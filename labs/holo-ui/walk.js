@@ -27,10 +27,10 @@ export function makeWalk(A) {
       if (going) {
         const g = going, dx = g.x - you.x, dz = g.z - you.z, d = Math.hypot(dx, dz); g.t += dt;
         if (d > 0.1 && g.t < 9) { const v = Math.min((d > 4 ? RUN * 0.8 : WALK) * slow, d * 4 + 0.35); you.x += dx / d * v * dt; you.z += dz / d * v * dt; you.yaw = turnTo(you.yaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 10)); push(); you.play(v > 2.6 ? 'Run' : 'Walk', 0.2, v); }
-        else { const want = Math.atan2(g.face[0] - you.x, g.face[1] - you.z), off = Math.abs(Math.atan2(Math.sin(want - you.yaw), Math.cos(want - you.yaw))); you.yaw = turnTo(you.yaw, want, 1 - Math.exp(-dt * 10)); you.play('Idle', 0.25); if (off < 0.12) { going = null; g.then?.(); } }
+        else { const want = Math.atan2(g.face[0] - you.x, g.face[1] - you.z), off = Math.abs(Math.atan2(Math.sin(want - you.yaw), Math.cos(want - you.yaw))); you.yaw = turnTo(you.yaw, want, 1 - Math.exp(-dt * 10)); you.stand(0.25); if (off < 0.12) { going = null; g.then?.(); } }
         return true;
       }
-      if (!A.chop?.chopping) you.play('Idle', 0.25); return false;
+      you.stand(0.25); return false;
     },
     // the camera behind the shoulder (closer, and further to the side, while a hologram is open) or at the eyes
     see(dt, open, snap) {

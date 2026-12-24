@@ -65,20 +65,23 @@ export function bestTool(s, tool) {
 }
 
 // ── a tree ──
-export const CHOPS_AN_INCH = 3;
+// (one chop is one swing of the axe, and a swing with weight in it takes over a second: a chop for every inch across, so the
+// usual tree is down in about four and a half seconds)
+export const CHOPS_AN_INCH = 1;
 export const chopsFor = (radius) => CHOPS_AN_INCH * 2 * radius;
 // What a tree gives: one log for every inch across. It does not ask whether math is on: two ways to play, one yield
 export const woodFrom = (tree) => 2 * tree.radius;
-// the question on the card, in his own words, with four answers in an order that depends on the tree alone
+// the question on the card, in his own words but for the number, with four answers in an order that depends on the tree alone
+// (the wrong ones: the radius itself, not doubled; doubled twice; half as many again)
 export function question(radius, seed = radius) {
-  const right = chopsFor(radius), all = [...new Set([right, 3 * radius, 2 * radius + 3, right - 3, right + 3, right + 6])].slice(0, 4), out = [];
+  const right = chopsFor(radius), all = [right, radius, 3 * radius, 4 * radius], out = [];
   let r = Math.floor(seed * 7919) + 13; while (all.length) { r = (r * 1103515245 + 12345) % 2147483648; out.push(all.splice(r % all.length, 1)[0]); }
-  return { lines: ['It takes 3 chops for every inch of diameter. The tree\'s radius is ' + radius + ' inches.', 'How many chops does it take?'], answers: out, right };
+  return { lines: ['It takes 1 chop for every inch of diameter. The tree\'s radius is ' + radius + ' inches.', 'How many chops does it take?'], answers: out, right };
 }
 export const help = (radius) => [
   'The radius goes from the middle to the edge: ' + radius + ' inches.',
-  'The diameter goes all the way across: ' + radius + ' + ' + radius + ' = ' + 2 * radius + ' inches.',
-  'Each inch takes 3 chops: 3 × ' + 2 * radius + ' = ?'];
+  'The diameter goes all the way across: one radius, and one more.',
+  'Diameter: ' + radius + ' + ' + radius + ' = ? inches. Each inch takes 1 chop.'];
 
 // ── hunger ── (food 0 to 100: hungry under 40; under 25 the walk slows, down to half pace at nothing)
 export const HUNGRY = 40, VERY = 25;

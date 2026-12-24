@@ -54,7 +54,7 @@ A.changed = () => { crate.P.dirty = true; own.dirty(); row.dirty = true; plan.pa
 A.drop = (id, n, at) => { const y = A.people.you; const [x, z] = at || [y.x + Math.sin(y.yaw) * 0.95, y.z + Math.cos(y.yaw) * 0.95]; piles.put(id, n, x, z); };
 A.wristAt = (v) => (mode === 'walk' && walk.first ? v.set(-0.28, -0.42, -0.6).applyQuaternion(camera.quaternion).add(camera.position) : A.people.wrist(v));
 A.go = (where) => { if (where === 'map') { own.show(false); map.show(true); } else if (where === 'plan') { own.show(false); map.show(false); setMode('plan'); } else if (where === 'walk') setMode(before === 'plan' ? 'walk' : before); };
-A.standAt = (t) => { const y = A.people.you, d = Math.hypot(t.x - y.x, t.z - y.z) || 1, k = 0.72; walk.goTo(t.x + (y.x - t.x) / d * k, t.z + (y.z - t.z) / d * k, [t.x, t.z]); };
+A.standAt = (t) => walk.goTo(...A.people.spot(t));
 
 let crate, own, chop, beam, piles, marks, map, plan, walk, row, stick, knob, bag, before = 'orbit';
 if (!board0) {
@@ -63,7 +63,7 @@ if (!board0) {
   stick = new Panel({ s: 1, w: 124, h: 124, depth: false, order: 57, items: false, draw: (g) => { g.beginPath(); g.arc(62, 62, 56, 0, 7); g.fillStyle = 'rgba(5, 26, 52, 0.32)'; g.fill(); glow(g, 1.2, INK.line, 0.7); g.beginPath(); g.arc(62, 62, 34, 0, 7); g.save(); g.globalAlpha = 0.4; glow(g, 0.8, INK.dim, 0.3); g.restore(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.beginPath(); g.arc(62, 62, 60, a - 0.22, a + 0.22); glow(g, 2.2, '#8ad6ff', 0.8); } } }); hud.add(stick.group);
   knob = new Panel({ s: 1, w: 52, h: 52, depth: false, order: 58, items: false, draw: (g) => { g.beginPath(); g.arc(26, 26, 20, 0, 7); g.fillStyle = 'rgba(110, 200, 255, 0.45)'; g.fill(); glow(g, 1.5, '#cfeeff', 1); } }); hud.add(knob.group);
   bag = new Panel({ s: 1, w: 104, h: 40, depth: false, order: 57, items: false, draw: (g, P) => { const hot = P.hit('bag', 0, 0, P.w, P.h, { bag: true }); drawFrame(g, 0, 0, P.w, P.h, { cut: [12, 0, 12, 0], inner: 0, grid: 0, film: hot ? 0.8 : 0.5, line: 1.2 }); write(g, 'Carrying', P.w / 2, 26, 13, { align: 'center', colour: INK.hot }); } }); hud.add(bag.group);
-  beam = A.beam = makeBeam(A); piles = A.piles = makePiles(A); chop = A.chop = makeChop(A); crate = makeCrate(A); own = makeInventory(A); marks = makeMarks(A); map = makeMap(A); plan = makePlan(A); walk = makeWalk(A);
+  beam = A.beam = makeBeam(A); piles = A.piles = makePiles(A); chop = A.chop = makeChop(A); crate = makeCrate(A); own = makeInventory(A); marks = makeMarks(A); map = makeMap(A); plan = makePlan(A); walk = A.walk = makeWalk(A);
   piles.put('wood', 6, ...SPOT.pile);
 }
 
@@ -204,10 +204,10 @@ function step(dt) {
   A.t += dt; HU.uTime.value += dt; if (board0) { board.P.update(dt); return; } const paused = mode === 'plan', gdt = paused ? 0 : dt;
   // the crate's hologram: up as you come within reach, down again as you go
   const y = A.people.you, dC = Math.hypot(y.x - SPOT.crate[0], y.z - SPOT.crate[1]), wasNear = near.crate; near.crate = A.on.crate && !paused && (near.crate ? dC < 2.15 : dC < 1.75); if (near.crate !== wasNear) { crate.P.dirty = true; crate.P.show(near.crate); if (near.crate && mode === 'walk') walk.aimAt(...SPOT.crate, walk.first || A.tall ? 0 : 0.06); }
-  const blocked = paused || chop.busy || map.open; if (!blocked) walk.move(dt, mode === 'walk' && !own.open && !chop.cardOpen); else if (paused) walk.stop(); else if (!chop.chopping) y.play('Idle', 0.25);
+  const blocked = paused || (chop.busy && !chop.loose) || map.open; if (!blocked) walk.move(dt, mode === 'walk' && !own.open && !chop.cardOpen); else if (paused) walk.stop(); else y.stand(0.25);
   // (walking off, or walking away by the keys, puts the card away)
   if (chop.cardOpen && chop.tree && mode === 'walk' && ['KeyS', 'KeyA', 'KeyD', 'KeyW'].some((k) => keys.has(k))) { chop.shut(); }
-  A.people.update(gdt, paused); if (mode === 'orbit') { orbit.update(dt); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); } else if (mode === 'walk') walk.see(dt, near.crate || chop.cardOpen || chop.busy); else walk.above(dt); camera.updateMatrixWorld();
+  A.people.update(gdt, paused); if (mode === 'orbit') { orbit.update(dt); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); } else if (mode === 'walk') walk.see(dt, near.crate || chop.cardOpen); else walk.above(dt); camera.updateMatrixWorld();
   target = own.open || map.open || paused || walk.going ? null : findTarget(); chop.update(gdt, camera, A.on.prompt || chop.busy || chop.cardOpen ? target : null, keys.has('KeyE') || holdPtr, A.H, A.tall); beam.update(beam.busy ? gdt : dt, camera); marks.update(dt, camera, A.H, { partner: A.on.partner && !own.open && !map.open, hunger: A.on.hunger && !paused && !own.open && !map.open, close: paused }); crate.P.alpha += ((own.open || map.open ? 0 : 1) - crate.P.alpha) * (1 - Math.exp(-dt * 9)); crate.update(dt, camera); own.update(dt, camera);
   if (rowFor > 0) rowFor -= dt; row.show((A.on.row || rowFor > 0) && !paused && !own.open && !map.open); row.update(dt); const thumb = A.touch && mode === 'walk' && !own.open && !map.open && !chop.cardOpen; stick.show(thumb); knob.show(thumb); bag.show(A.touch && mode === 'walk' && !map.open && !chop.cardOpen); stick.update(dt); knob.update(dt); bag.update(dt); knob.group.position.set(stick.group.position.x + walk.stick.x * 40, stick.group.position.y + walk.stick.y * 40, 1);
   map.update(dt, camera, mode === 'orbit' ? cam.yaw : walk.yaw, A.on.mini && mode === 'walk' && !own.open && !(A.tall && chop.cardOpen), renderer.getPixelRatio()); plan.update(dt, camera, A.H); if (A.on.board) board.P.update(dt); else if (board.P.group.visible) board.P.update(dt); A.stage.update(paused ? stopT : (stopT = A.t), gdt, camera);

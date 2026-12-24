@@ -10,8 +10,6 @@ import { fit } from './inventory.js?v=1';
 import { logModel, modelOf, solidMaterial } from './items.js?v=1';
 import { heightAt } from './stage.js?v=1';
 
-// one chop is one swing of the arm (the Hammer clip strikes twice in its 1.6 s, at 0.77 of 0.8 s), seen a little faster than life
-export const SWING = 0.38, STRIKE = 0.96;
 const pxAt = (camera, p, H) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / H;
 
 export function makeChop(A) {
@@ -36,7 +34,7 @@ export function makeChop(A) {
     write(g, 'Chop the tree', 24, 32, 14, { colour: INK.hot }); const x = P.hit('shut', w - 42, 6, 34, 34, { act: 'shut' }); g.beginPath(); g.moveTo(w - 31, 18); g.lineTo(w - 19, 30); g.moveTo(w - 19, 18); g.lineTo(w - 31, 30); glow(g, 1.3, x ? '#ffffff' : INK.soft, 0.6);
     // the trunk cut across, its radius marked: the question's own numbers
     const cx = w - 74, cy = 100, r = 40, q = tree.radius; for (let i = 1; i <= 4; i++) { g.save(); g.globalAlpha = i === 4 ? 1 : 0.4; g.beginPath(); for (let a = 0; a <= 48; a++) { const t = a / 48 * 6.2832, k = r * i / 4 * (1 + 0.03 * Math.sin(t * 3 + i) + 0.015 * Math.sin(t * 7)); g[a ? 'lineTo' : 'moveTo'](cx + Math.cos(t) * k, cy + Math.sin(t) * k); } glow(g, i === 4 ? 1.7 : 0.8, INK.line, 0.7); g.restore(); }
-    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + r, cy); glow(g, 1.5, '#ffffff', 1); if (helping) { g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx, cy); glow(g, 1.5, '#8ad6ff', 1); write(g, q + ' in', cx - r / 2, cy - 6, 9, { align: 'center', colour: INK.hot }); write(g, 2 * q + ' in across', cx, cy + r + 18, 10, { align: 'center', colour: INK.hot }); } g.beginPath(); g.arc(cx, cy, 2.6, 0, 7); g.fillStyle = '#ffffff'; g.fill(); write(g, q + ' in', cx + r / 2, cy - 6, 9, { align: 'center', colour: '#ffffff' });
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + r, cy); glow(g, 1.5, '#ffffff', 1); if (helping) { g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx, cy); glow(g, 1.5, '#8ad6ff', 1); write(g, q + ' in', cx - r / 2, cy - 6, 9, { align: 'center', colour: INK.hot }); write(g, '? in across', cx, cy + r + 18, 10, { align: 'center', colour: INK.hot }); } g.beginPath(); g.arc(cx, cy, 2.6, 0, 7); g.fillStyle = '#ffffff'; g.fill(); write(g, q + ' in', cx + r / 2, cy - 6, 9, { align: 'center', colour: '#ffffff' });
     let y = 58; const S = 12.5; if (!helping) { for (const t of wrap(Qn.lines[0], S, w - 152)) { write(g, t, 24, y, S, { colour: INK.text }); y += 21; } y = Math.max(y + 8, 160); for (const t of wrap(Qn.lines[1], 13.5, w - 48)) { write(g, t, 24, y, 13.5, { colour: '#ffffff', weight: 1.1 }); y += 22; } } else help(tree.radius).forEach((s, i) => { for (const t of wrap(s, 11.5, i < 2 ? w - 156 : w - 48)) { write(g, t, 24, y, 11.5, { colour: i === 2 ? '#ffffff' : INK.text }); y += 17.5; } y += 6; });
     // four answers, their keys outside them
     const bw = (w - 48 - 20 - 2 * 24) / 2; Qn.answers.forEach((v, i) => { const bx = 24 + 24 + (i % 2) * (bw + 24 + 20), by = 188 + Math.floor(i / 2) * 50, bad = wrong.has(i), yes = won === i, hot = !bad && won < 0 && P.hit('ans:' + i, bx, by, bw, 40, { answer: i }); write(g, String(i + 1), bx - 9, by + 26, 12, { align: 'right', colour: bad ? INK.dim : INK.soft }); if (yes) { g.beginPath(); outline(bx - 2, by - 2, bw + 4, 44, { cut: [13, 0, 13, 0] }).forEach((p, j) => (j ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = 'rgba(190, 236, 255, 0.9)'; g.fill(); glow(g, 2.4, '#ffffff', 1.3); } else drawButton(g, bx, by, bw, 40, bad ? 'off' : hot ? 'hot' : ''); write(g, String(v), bx + bw / 2, by + 28, 17, { align: 'center', colour: yes ? '#06304f' : bad ? INK.dim : '#ffffff', weight: 1.1 }); if (bad) { g.beginPath(); g.moveTo(bx + bw / 2 - 16, by + 20); g.lineTo(bx + bw / 2 + 16, by + 20); glow(g, 1.2, INK.soft, 0.4); } });
@@ -47,12 +45,25 @@ export function makeChop(A) {
   function cardClick(r) { if (r.answer != null) answer(r.answer); else if (r.act === 'help') { helping = !helping; card.dirty = true; } else if (r.act === 'shut') { shut(); } }
 
   // ── chopping, falling ──
-  let busy = null, holding = false; const chips = makeChips(A.scene), axis = new THREE.Vector3(), dir = new THREE.Vector3(), quat = new THREE.Quaternion();
+  // (one chop is one swing of the axe, swing.js; the tick on the ring, the chips and the shiver of the tree all come on the
+  // frame its edge meets the wood. busy: come (walking to where they stand for it), then done and into (the blows landed,
+  // and how far into the next); let go, the ring runs back a tick at a time)
+  let busy = null; const chips = makeChips(A.scene), axis = new THREE.Vector3(), dir = new THREE.Vector3(), quat = new THREE.Quaternion(), DRAIN = 0.45;
+  const start = (t, auto) => { tree = t; chops = chopsFor(t.radius); part = 0; busy = { come: true, auto, done: 0, into: 0, wait: DRAIN }; ring.dirty = true; ring.show(true); A.standAt(t); };
+  const leave = () => { ring.show(false); busy = null; tree = null; };
   function begin(t) {          // E at a tree
-    if (busy || (card.want && tree === t)) return; const axe = bestTool(A.inv, 'axe'); if (!axe) return; A.pick(axe, true); A.standAt?.(t);
-    if (A.math) { tree = t; Qn = question(t.radius, t.seed); helping = false; wrong = new Set(); won = -1; card.dirty = true; card.show(true); } else { tree = t; busy = { t: 0, count: 0, auto: false }; chops = chopsFor(t.radius); part = 0; ring.dirty = true; ring.show(true); }
+    if (busy || A.people.you.grip.busy || (card.want && tree === t)) return; const axe = bestTool(A.inv, 'axe'); if (!axe) return; A.pick(axe, true);
+    if (A.math) { A.standAt(t); tree = t; Qn = question(t.radius, t.seed); helping = false; wrong = new Set(); won = -1; card.dirty = true; card.show(true); } else start(t, false);
   }
-  function stroke(t) { t.shake = 1; A.people.axeAt(V); V.set(t.x, Math.max(t.y + 0.5, V.y), t.z); D.set(A.people.you.x - t.x, 0, A.people.you.z - t.z).normalize(); V.addScaledVector(D, t.radius * 0.0254); chips.burst(V, D, 9, [0xd9b27c, 0xb98a55, 0x4b3a2c]); }
+  function stroke(t) { t.shake = 1; A.people.edge(V); D.set(A.people.you.x - t.x, 0, A.people.you.z - t.z).normalize(); chips.burst(V, D, 9, [0xd9b27c, 0xb98a55, 0x4b3a2c]); }
+  function swing(dt, held) {
+    const b = busy, t = tree, G = A.people.you.grip, go = b.auto || held;
+    if (b.come) { if (!go) leave(); else if (!A.walk.going) { const [x, z] = A.people.spot(t), y = A.people.you; if (Math.hypot(x - y.x, z - y.z) > 0.3) leave(); else if (!G.busy) { b.come = false; A.people.chop(t, chops, t.seed); } } return; }
+    if (A.people.hits) { b.done = Math.min(chops, b.done + A.people.hits); b.into = 0; stroke(t); t.notch(b.done / chops, V.x - t.x - t.mid[0], V.z - t.z - t.mid[1]); }
+    if (go) { if (!G.busy) A.people.chop(t, chops - b.done, t.seed + b.done); b.wait = DRAIN; b.into = Math.max(G.into, b.into * Math.exp(-dt * 8)); }
+    else { G.stop(); b.into *= Math.exp(-dt * 8); if (!G.busy && (b.wait -= dt) <= 0) { b.wait = DRAIN; b.done--; t.notch(Math.max(0, b.done / chops)); } }
+    part = Math.min(1, Math.max(0, b.done + b.into) / chops); ring.dirty = true; if (b.done >= chops) fell(t); else if (b.done < 0 || (!go && !G.busy && !b.done)) leave();
+  }
   function fell(t) {
     ringT = 0.45; ring.dirty = true; busy = { fall: true,  t: 0, tree: t, a: 0.02, v: 0 }; t.state = 'falling'; t.stump.visible = true; t.foot.value = t.footAt; if (t.shade) t.shade.visible = false; t.shake = 0;
     // (it falls away from who cut it, a little to the open side)
@@ -67,7 +78,9 @@ export function makeChop(A) {
     if (n - fits) A.drop('wood', n - fits, [t.x + t.dir.x * 0.9, t.z + t.dir.z * 0.9]);
   }
 
-  return { prompt, ring, card, answer, begin, cardClick, shut, chips, get busy() { return !!busy; }, get tree() { return tree; }, get cardOpen() { return card.want > 0; }, get chopping() { return !!busy && !busy.fall; }, get part() { return part; },
+  return { prompt, ring, card, answer, begin, cardClick, shut, chips, get busy() { return !!busy; }, get tree() { return tree; }, get cardOpen() { return card.want > 0; }, get chopping() { return !!busy && !busy.fall; },
+    // (free to walk: on the way to the tree, or the key let go and the axe back at their side)
+    get loose() { return !!busy && !busy.fall && (busy.come || !A.people.you.grip.busy); }, get part() { return part; },
     help() { if (card.want) { helping = !helping; card.dirty = true; } },
     // what the prompt says and where it hangs this frame, or null
     update(dt, camera, target, held, H, tall) {
@@ -77,11 +90,8 @@ export function makeChop(A) {
       // the card beside the tree, facing you; a thin line back to the trunk
       if (tree && card.group.visible) { V.set(tree.x, tree.y + 1.45, tree.z); const d = Math.max(0.9, camera.position.distanceTo(V)), s = tall ? fit(camera, d, card.w + 12, card.h, 0.94, 0.5) : Math.min(pxAt(camera, V, H) * 1.18, fit(camera, d, card.w, card.h, 0.42, 0.62)); R.set(1, 0, 0).applyQuaternion(camera.quaternion); D.set(0, 1, 0).applyQuaternion(camera.quaternion);
         if (tall) { camera.getWorldDirection(card.group.position).multiplyScalar(d).add(camera.position).addScaledVector(D, -0.17 * d); } else card.group.position.copy(V).addScaledVector(R, (card.w / 2 + 34) * s).addScaledVector(D, 0.008 * A.drift * Math.sin(A.t)); card.group.quaternion.copy(camera.quaternion); if (!tall) card.group.rotateY(-0.16); card.group.scale.setScalar(s); }
-      if (won >= 0 && wonT > 0 && (wonT -= dt) <= 0) { const t = tree; card.show(false); chops = chopsFor(t.radius); part = 0; busy = { t: 0, count: 0, auto: true }; ring.dirty = true; ring.show(true); }
-      if (busy && !busy.fall) {
-        const go = busy.auto || held; if (go && !busy.go) busy.t = Math.floor(busy.t / SWING) * SWING; busy.go = go; if (go) busy.t += dt; else busy.t = Math.max(0, busy.t - dt * 1.8); part = Math.min(1, busy.t / (SWING * (chops - 1 + STRIKE))); const n = Math.min(chops, Math.floor(busy.t / SWING + 1 - STRIKE + 1e-6)); if (n > busy.count) stroke(tree); busy.count = n; ring.dirty = true; A.people.you.play(go ? 'Hammer' : 'Idle', 0.12, 0, go ? 0.8 / SWING : 1);
-        if (part >= 1) { A.people.you.play('Idle', 0.3); fell(tree); } else if (!go && busy.t <= 0) { ring.show(false); busy = null; tree = null; A.people.you.play('Idle'); }
-      }
+      if (won >= 0 && wonT > 0 && (wonT -= dt) <= 0) { card.show(false); start(tree, true); }
+      if (busy && !busy.fall) swing(dt, held);
       if (tree && ring.group.visible) { V.set(tree.x, tree.y + 1.2, tree.z); const s = pxAt(camera, V, H) * 1.05; R.set(1, 0, 0).applyQuaternion(camera.quaternion); ring.group.position.copy(V).addScaledVector(R, 84 * s); keepIn(ring, camera, s); ring.group.quaternion.copy(camera.quaternion); ring.group.scale.setScalar(s); }
       if (busy && busy.fall) { const b = busy, t = b.tree, flat = 1.5; b.t += dt; b.v += Math.sin(Math.max(0.05, b.a)) * 5.2 * dt; b.a += b.v * dt; if (b.a > flat) { if (!b.hit) { b.hit = true; for (let i = 1; i < 6; i++) { V.set(t.x, t.y + 0.25, t.z).addScaledVector(t.dir, t.high * i / 6); chips.burst(V, D.set(0, 1, 0), 12, [0x6f8f45, 0x86a552, 0x8a7a58]); } } b.a = flat; b.v *= -0.2; if (Math.abs(b.v) < 0.12) { b.v = 0; b.rest = (b.rest || 0) + dt; } } t.hinge.quaternion.setFromAxisAngle(t.axis, b.a); if (b.rest > 0.35) collect(t); }
       for (const t of A.stage.trees) if (t.state === 'up' && t.shake > 0) { t.shake = Math.max(0, t.shake - dt * 3.5); t.hinge.quaternion.setFromAxisAngle(axis.set(0.6, 0, 0.8), Math.sin(t.shake * 26) * 0.012 * t.shake); }
