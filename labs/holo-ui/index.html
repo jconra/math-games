@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Hologram UI Lab</title>
+<meta name="description" content="A shared tool: a game's screens as holograms in the world. A crate whose contents rise from its lid, wireframe things that gain their texture under the pointer, a question beside a tree, a beam into a storage bar, a map and a planned fence.">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="holo.css?v=1">
+<script>
+// the on-screen error box comes first, so a crash shows on screen instead of a blank page (a phone has no console)
+(() => {
+  const show = (msg) => { let b = document.getElementById('oops'); if (!b) { b = document.createElement('pre'); b.id = 'oops'; (document.body || document.documentElement).append(b); } b.textContent += msg + '\n'; };
+  addEventListener('error', (e) => show('Error: ' + (e.message || e.error) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
+  addEventListener('unhandledrejection', (e) => show('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+})();
+</script>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.158.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c" aria-label="The clearing and its holograms, in 3D"></canvas>
+<div class="sl-top" id="top">
+  <h1>Hologram UI Lab</h1><a href="../">All labs</a><button class="chip sl-more" id="more" title="The ready-made views">Views</button>
+  <div class="sl-views" id="views" role="toolbar" aria-label="Views"></div>
+</div>
+<div class="sl-status" id="status" aria-live="polite"></div>
+<div class="sl-hint" id="hint"></div>
+<div class="sl-loading" id="loading">Lighting the emitters…</div>
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>
