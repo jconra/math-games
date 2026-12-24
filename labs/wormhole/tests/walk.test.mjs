@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { roomAt } from '../see.js';
-import { PLAN, FLASH, TURN, flashAt, kept, walkAt, walkTimes } from '../plan.js';
+import { PLAN, FLASH, TURN, flashAt, inFoot, kept, walkAt, walkTimes } from '../plan.js';
 const T = walkTimes(), F = 1 / 60, src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 test('the walk tells it in order: conference room, hallway, control room, the window, the door, the open; no jumps; never through a wall', () => {
@@ -35,7 +35,17 @@ test('the walk is smooth: from one frame to the next the head never snaps round,
 });
 test('both half turns, from the window and out in the open, take nearly five seconds: never faster than 60 degrees a second, starting and ending gently', () => {
   for (const from of [T.turn, T.back]) { const speed = []; for (let t = 0; t < TURN - F / 2; t += F) speed.push(Math.abs(walkAt(from + t + F).yaw - walkAt(from + t).yaw) * 60 * 180 / Math.PI);
-    assert.ok(Math.max(...speed) < 60, 'at most ' + Math.max(...speed)); assert.ok(speed[0] < 2 && speed.at(-1) < 2, [speed[0], speed.at(-1)].join()); assert.ok(Math.abs(speed.reduce((s, v) => s + v / 60, 0) - 180) < 0.5, 'half way round'); }
+    assert.ok(Math.max(...speed) < 60, 'at most ' + Math.max(...speed)); assert.ok(speed[0] < 2 && speed.at(-1) < 2, [speed[0], speed.at(-1)].join()); assert.ok(Math.abs(speed.reduce((s, v) => s + v / 60, 0) - (from === T.turn ? 180 : 185.2)) < 0.5, 'half way round, and out in the open on to the middle of the ball'); }
+});
+// (what the ball kept of the building, as points on its floor, ceiling, roof and long walls; is any of it in a picture as wide as a screen, or a phone held upright?)
+test('out of the door no more than three seconds pass with nothing but grass in view, and the feet never jolt', () => {
+  const S = PLAN.sphere, P = []; for (let x = -13; x <= 13; x += 0.5) { for (let z = -13; z <= 13; z += 0.5) for (const y of [0, 3, 4]) if (inFoot(x, z) && kept(S, x, y, z)) P.push([x, y, z]); for (let y = 0; y <= 4; y += 0.5) if (Math.abs(x) >= 1 && kept(S, x, y, 10)) P.push([x, y, 10]); }
+  for (const [fov, wide] of [[66, 16 / 9], [77.9, 400 / 860]]) {
+    const tv = Math.tan(fov * Math.PI / 360), th = tv * wide; let empty = 0;
+    for (let t = T.door; t <= T.end; t += F) { const { pos: [ex, ey, ez], yaw, pitch } = walkAt(t), s = Math.sin(yaw), c = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch); if (!P.some(([x, y, z]) => { const dx = x - ex, dy = y - ey, dz = z - ez, on = -dx * s - dz * c, f = on * cp + dy * sp; return f > 0.05 && Math.abs(dx * c - dz * s) < f * th && Math.abs(dy * cp - on * sp) < f * tv; })) empty += F; }
+    assert.ok(empty > 1 && empty <= 3.05, empty.toFixed(2) + ' s of grass at ' + wide.toFixed(2));
+  }
+  const v = (t) => { const a = walkAt(t).pos, b = walkAt(t + F).pos; return Math.hypot(b[0] - a[0], b[2] - a[2]) / F; }; for (let t = T.door; t < T.end - 2 * F; t += F) assert.ok(Math.abs(v(t + F) - v(t)) < 0.04 && v(t) < PLAN.walk.speed + 0.02, `at ${(t - T.door).toFixed(2)}: ${v(t).toFixed(3)} then ${v(t + F).toFixed(3)}`); assert.ok(v(T.end - 2 * F) < 1e-6, 'and stands at the end');
 });
 test('it ends in the open, off the lab\'s floor, looking back at what the ball kept', () => {
   const { pos: [x, , z], yaw } = walkAt(T.end), S = PLAN.sphere; assert.ok(!kept(S, x, 0, z)); const d = [-Math.sin(yaw), -Math.cos(yaw)], to = [S.x - x, S.z - z], l = Math.hypot(...to); assert.ok((d[0] * to[0] + d[1] * to[1]) / l > 0.999);

@@ -13,6 +13,8 @@ export const PLAN = {
     { id: 'fab', name: 'Fabricator lab', x: [-14, -6], z: [-6, 6], h: 3 },
     { id: 'cap', name: 'Capacitor room', x: [6, 14], z: [-6, 6], h: 3 },
     { id: 'conf', name: 'Conference room', x: [-6, 6], z: [-20, -10], h: 3 },
+    // (for looks: the way in from the yard, wholly outside the ball. Nobody walks into it, so it has no door in the list below)
+    { id: 'lobby', name: 'Lobby', x: [18, 24], z: [-10, -4], h: 3 },
   ],
   // the hallway: a square loop 4 m wide, between these two rectangles
   hall: { id: 'hall', name: 'Hallway', outer: { x: [-18, 18], z: [-10, 14] }, inner: { x: [-14, 14], z: [-6, 10] }, h: 3 },
@@ -24,14 +26,18 @@ export const PLAN = {
   // the hallway's windows into the rooms beside it: the room, the wall they are in ('x': along x, at that z; 'z': along z, at
   // that x), from, to; and how high up the glass is, in all of them
   windows: [{ room: 'fab', ax: 'x', at: -6, from: -12, to: -8 }, { room: 'cap', ax: 'z', at: 14, from: -4, to: -1 }], pane: { y: [1.0, 2.34], side: 0.28 },
+  // the lobby's two glass fronts, each a pair of glass doors that stay shut with a pane at each side: between the hallway and it, and
+  // between it and the yard. The two places it is between, its wall as a window's, how high the glass goes, how far in from its ends
+  fronts: [{ a: 'hall', b: 'lobby', ax: 'z', at: 18, from: -10, to: -6 }, { a: 'lobby', b: 'out', ax: 'z', at: 24, from: -10, to: -6 }], front: { y: 2.3, side: 0.5 },
   // the control room's window onto the machine room: x from, to, and its wall
   window: { x: [-2, 2], z: 6, y: [0.98, 2.62] },
   // the walk: conference room, hallway, control room (the window: `look` seconds before the experiment, `dark` after it), then
-  // out of the door into the open and round to look back (`stand` seconds)
-  walk: { eye: 1.65, speed: 1.4, inside: [[2.6, -16], [2.6, -12.4], [0, -11], [0, -8], [16, -8], [16, 12], [0, 12], [0, 7.45]], look: 5, dark: 5, open: [[0, 7.45], [0, 18]], stand: 3 },
+  // out of the door, and at the end of `open`, still on the lab's floor, the turn to look back begins; still walking, slower and
+  // slower, along a gentle bend by way of `by` to `to`, off the floor on the grass; then a while standing there (`stand` seconds)
+  walk: { eye: 1.65, speed: 1.4, inside: [[2.6, -16], [2.6, -12.4], [0, -11], [0, -8], [16, -8], [16, 12], [0, 12], [0, 7.45]], look: 5, dark: 5, open: [[0, 7.45], [0, 11.45]], by: [0, 13.8], to: [-1.5, 16.4], stand: 3.4 },
 };
 export const ROOF = { low: 4, tall: 8 };                 // the roofs' tops
-export const FOOT = [{ x: [-18.2, 18.2], z: [-10.2, 14.2] }, { x: [-6.2, 6.2], z: [-20.2, -10.2] }];   // the building's footprint, its outside walls counted
+export const FOOT = [{ x: [-18.2, 18.2], z: [-10.2, 14.2] }, { x: [-6.2, 6.2], z: [-20.2, -10.2] }, { x: [18.2, 24.2], z: [-10.2, -3.8] }];   // the building's footprint, its outside walls counted
 export const inFoot = (x, z) => FOOT.some((f) => x > f.x[0] && x < f.x[1] && z > f.z[0] && z < f.z[1]);
 
 // ── the sphere's rule ──
@@ -75,10 +81,14 @@ const GO = 0.9;                                           // seconds to get up t
 // how far along a stretch L metres long at time t, setting off from a stand and stopping at its end; and how long it takes
 const took = (L) => L / PLAN.walk.speed + GO;
 function gone(t, L) { const v = PLAN.walk.speed, T = took(L); t = Math.max(0, Math.min(T, t)); return t < GO ? v * t * t / (2 * GO) : t > T - GO ? L - v * (T - t) ** 2 / (2 * GO) : v * (t - GO / 2); }
-// when it comes to the window, when the experiment happens, when it turns from the window, sets off for the door, stops in the
-// open and turns to look back, and ends
+// out of the door: how far at time t, setting off from a stand; how long until the turn begins; and how long from there it goes on
+// walking, slower and slower (so that there is no jolt between the two: the bend begins at the walk's own speed)
+const off = (t) => { const v = PLAN.walk.speed; return t < GO ? v * t * t / (2 * GO) : v * (t - GO / 2); }, offFor = (L) => L / PLAN.walk.speed + GO / 2;
+const slowing = () => { const W = PLAN.walk, a = W.open.at(-1); return 4 * Math.hypot(W.by[0] - a[0], W.by[1] - a[1]) / W.speed; };
+// when it comes to the window, when the experiment happens, when it turns from the window, sets off for the door, begins to turn
+// and look back as it comes out into the open, and ends
 export function walkTimes() {
-  const W = PLAN.walk, window = took(lens(W.inside).at(-1)), swap = window + W.look, turn = swap + W.dark, door = turn + TURN, back = door + took(lens(W.open).at(-1));
+  const W = PLAN.walk, window = took(lens(W.inside).at(-1)), swap = window + W.look, turn = swap + W.dark, door = turn + TURN, back = door + offFor(lens(W.open).at(-1));
   return { window, swap, turn, door, back, end: back + TURN + W.stand };
 }
 // how white the flash is, 0 to 1
@@ -95,8 +105,8 @@ export function walkAt(t) {
   const end = W.inside.at(-1), tip = (a, b, k) => a + (b - a) * ease(k);
   if (t < T.turn) return { pos: [end[0], W.eye, end[1]], yaw: 0, pitch: tip(LOOK.walk, LOOK.window, (t - T.window) / 1.6), after, stage: 'at the window' };
   if (t < T.door) return { pos: [end[0], W.eye, end[1]], yaw: -Math.PI * ease((t - T.turn) / TURN), pitch: tip(LOOK.window, LOOK.walk, (t - T.turn) / TURN), after, stage: 'turning to the door' };
-  if (t < T.back) { const d = gone(t - T.door, Lo), [x, z] = along(W.open, d); return { pos: [x, W.eye + bob(d, Lo), z], yaw: -Math.PI, pitch: LOOK.walk, after, stage: 'out of the door' }; }
-  // (out in the open: round to look back at the lab)
-  const [x, z] = W.open.at(-1), k = ease((t - T.back) / TURN);
-  return { pos: [x, W.eye, z], yaw: -Math.PI * (1 + k), pitch: LOOK.walk + (LOOK.back - LOOK.walk) * k, after, stage: 'in the open, looking back' };
+  if (t < T.back) { const d = off(t - T.door), [x, z] = along(W.open, d); return { pos: [x, W.eye + bob(d, Lo + 3), z], yaw: -Math.PI, pitch: LOOK.walk, after, stage: 'out of the door' }; }
+  // (out into the open: round to look back at the lab, the last few steps taken on the way)
+  const a = W.open.at(-1), q = Math.min(1, (t - T.back) / slowing()), u = 1 - (1 - q) ** 2, [x, z] = [0, 1].map((i) => a[i] * (1 - u) ** 2 + 2 * W.by[i] * u * (1 - u) + W.to[i] * u * u), k = ease((t - T.back) / TURN), round = Math.PI + Math.atan2(PLAN.sphere.x - W.to[0], W.to[1] - PLAN.sphere.z);   // (round as far as the ball's middle)
+  return { pos: [x, W.eye + bob(Lo + 3 * u, Lo + 3), z], yaw: -Math.PI - round * k, pitch: LOOK.walk + (LOOK.back - LOOK.walk) * k, after, stage: 'in the open, looking back' };
 }
