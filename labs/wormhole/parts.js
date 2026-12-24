@@ -1,5 +1,5 @@
 // THE LAB'S OWN PARTS, drawn with the station kit's own tools and surfaces (kit/piece.js, kit/materials.js SURF), for what
-// the kit has no piece for: a capacitor, a fabricator, a pump, a low console, a big wall screen, shelving, a wall panel a
+// the kit has no piece for: a capacitor, a pump, a workbench with drawers, a low console, a big wall screen, shelving, a wall panel a
 // metre wide; the building's outside (skin, corner posts, roof) and what is under its floor. Added to the kit's catalogue
 // for this page only (as the Kit Lab adds the stasis pod); nothing in pi-nebula/ knows of them.
 // How a part looks where the sphere cuts it (cut.js): a box is a shell with a hollow inside; `solid(g)` marks one that is
@@ -58,36 +58,10 @@ function capacitor(p) {
   p.light([0, 0.95, 1.15], 0.35, [0.35, 0.65, 1], [0, 0, 1], 3);
 }
 // the capacitor room's end of the machine's power: three copper bars up from the bank's own and through the wall behind it.
-// Its back at z = 0 (the panel's face), the bank's bars at z = 0.38 and 2.06 m up
+// Its back at z = 0 (the panel's face), the bank's bars at z = 0.47 and 2.06 m up
 function gland(p) {
   p.slab('black', -0.62, 0.62, 2.28, 2.5, 0, 0.12, { r: 0.02 }); p.slab('yellow', -0.58, 0.58, 2.3, 2.33, 0.12, 0.126, { r: 0.002 });
-  for (const x of [-0.24, 0, 0.24]) { p.slab(COPPER, x - 0.03, x + 0.03, 2.07, 2.43, 0.33, 0.43, { r: 0.008 }); p.slab(COPPER, x - 0.03, x + 0.03, 2.35, 2.43, 0.1, 0.43, { r: 0.008 }); p.cyl(CERAMIC, 0.07, 0.1, [x, 2.39, 0.15], [PI / 2, 0, 0], 14); }
-}
-// a fabricator: a cabinet 2.2 m wide with a glass-fronted chamber; inside, a bed, a head on its rail, and a half-made part
-// under a line of light; screens and buttons beside it, a rack of feed drums below. Its back at z = 0
-function fabricator(p) {
-  const o = { r: 0.014, cell: 0.7 }, D = 1.12;
-  p.slab('black', -1.08, 1.08, 0, 0.12, 0.03, D - 0.06, { r: 0.01, cell: 1 });
-  p.slab('white', -1.1, 1.1, 0.12, 0.82, 0, D, o);                                          // the base
-  p.slab('white2', -1.1, 1.1, 1.98, 2.3, 0, D, o);                                          // the head
-  p.slab('white', -1.1, -0.98, 0.82, 1.98, 0, D, o); p.slab('white', 0.5, 1.1, 0.82, 1.98, 0, D, o); p.slab('dark', -0.98, 0.5, 0.82, 1.98, 0, 0.08, o);
-  p.slab('gun', -0.94, 0.46, 0.84, 0.9, 0.12, D - 0.12, { r: 0.008, cell: 0.7 });             // the bed
-  for (const x of [-0.7, 0.1, 0.75]) { p.cyl('gun', 0.17, 0.5, [x, 0.42, 0.5], [0, 0, PI / 2], 16); p.cyl('orange', 0.175, 0.08, [x, 0.42, 0.5], [0, 0, PI / 2], 16); } p.slab('gun', -0.9, 0.9, 2.06, 2.18, 0.25, 0.7, { r: 0 }); p.cyl(COPPER, 0.03, 1.9, [0, 0.66, 0.3], [0, 0, PI / 2], 8);   // (its works, seen only where the ball cuts one open)
-  p.sweep('black', rrect(0.06, 0.08, 0.012, 2, 0.02, 0), rectLoop(1.42, 1.1, 0.08, { cx: -0.24, cy: 1.4, z: D }), { closed: true });
-  p.glass(1.42, 1.1, [-0.24, 1.4, D - 0.02]);
-  for (const x of [-0.9, 0.42]) p.slab('rail', x - 0.025, x + 0.025, 0.9, 1.94, 0.3, 0.36, { r: 0.006 });   // the head's two posts, its rail, the head
-  p.slab('rail', -0.9, 0.42, 1.55, 1.61, 0.29, 0.37, { r: 0.006 }); p.slab('orange', -0.44, -0.16, 1.47, 1.7, 0.36, 0.6, { r: 0.02 }); p.cyl('chrome', 0.03, 0.16, [-0.3, 1.4, 0.5], null, 12);
-  p.glowSlab('blue', -0.306, -0.294, 1.12, 1.33, 0.494, 0.506);
-  // the part being made: a ribbed collar, more of it done at one side
-  p.lathe('chrome', [[0.12, 0.9], [0.27, 0.9], [0.27, 0.96], [0.22, 0.98], [0.22, 1.06], [0.26, 1.08], [0.26, 1.12], [0.12, 1.12]], 26, [-0.3, 0, 0.55]);
-  p.glowSlab('soft', -0.9, 0.42, 1.955, 1.965, 0.25, 0.8); p.light([-0.24, 1.8, 0.6], 1.6, [0.95, 0.98, 1], [0, -0.7, 0.7], 5);
-  p.slab('black', 0.57, 1.03, 1.44, 1.78, D, D + 0.02, { r: 0.008 }); p.screen(SCREEN_RECT.status, 0.42, 0.25, [0.8, 1.61, D + 0.0215], null, 1.15);
-  p.slab('dark', 0.57, 1.03, 1.08, 1.36, D, D + 0.015, { r: 0.006 });
-  for (let i = 0; i < 8; i++) p.glowSlab(['green', 'soft', 'amber', 'soft', 'soft', 'blue', 'soft', 'orange'][i], 0.62 + (i % 4) * 0.1, 0.67 + (i % 4) * 0.1, 1.15 + (i >> 2) * 0.1, 1.2 + (i >> 2) * 0.1, D + 0.015, D + 0.021);
-  p.slab('dark', -0.98, 0.98, 0.24, 0.72, D - 0.02, D + 0.004, { r: 0.006, cell: 0.8 });
-  for (let i = 0; i < 5; i++) { p.cyl(['orange', 'white2', 'grey', 'yellow', 'white2'][i], 0.15, 0.1, [-0.76 + i * 0.38, 0.48, D + 0.03], [PI / 2, 0, 0], 20); p.cyl('black', 0.05, 0.12, [-0.76 + i * 0.38, 0.48, D + 0.03], [PI / 2, 0, 0], 12); }
-  p.slab('band', -1.1, 1.1, 2.1, 2.18, D, D + 0.006, { r: 0.003, cell: 1 });
-  p.light([0.8, 1.6, D + 0.3], 0.35, [0.4, 0.7, 1], [0, 0, 1], 2.5);
+  for (const x of [-0.24, 0, 0.24]) { p.slab(COPPER, x - 0.03, x + 0.03, 2.07, 2.43, 0.42, 0.52, { r: 0.008 }); p.slab(COPPER, x - 0.03, x + 0.03, 2.35, 2.43, 0.1, 0.52, { r: 0.008 }); p.cyl(CERAMIC, 0.07, 0.1, [x, 2.39, 0.15], [PI / 2, 0, 0], 14); }
 }
 // two pumps on a skid, a pipe up from each into a header along the wall. Its back at z = 0
 function pump(p) {
@@ -138,6 +112,18 @@ function shelf(p) {
   for (const y of [0.18, 0.85, 1.5, 2.12]) p.slab('grey', -L - 0.02, L + 0.02, y, y + 0.045, -D - 0.02, D + 0.02, { r: 0.006, cell: 0.8 });
   const box = [['white2', -1.25, 0.5, 0.4], ['orange', -0.62, 0.45, 0.3], ['dark', 0.12, 0.55, 0.42], ['white2', 0.75, 0.52, 0.34]];
   [0.225, 0.895, 1.545].forEach((y, k) => box.forEach(([sf, x, w, h], i) => { if ((i + k) % 4 === 3) return; const xx = x + (k % 2) * 0.05; p.slab(box[(i + k) % 4][0], xx, xx + w, y, y + h * (k === 2 ? 0.9 : 1), -0.26, 0.24, { r: 0.012, cell: 1 }); p.slab('black', xx + 0.12, xx + w - 0.12, y + 0.1, y + 0.14, 0.24, 0.25, { r: 0.003 }); }));
+}
+// a lab workbench 1.8 m long, 0.92 m high: a dark top with a low back, two units of drawers and an open shelf between. Its
+// back at z = 0
+function workbench(p) {
+  const L = 0.9, D = 0.66, h = 0.92;
+  p.slab('black', -L, L, h - 0.045, h, 0, D, { r: 0.01, cell: 1 }); p.slab('white2', -L, L, h, h + 0.09, 0, 0.025, { r: 0.004, cell: 1 });
+  for (const s of [-1, 1]) {
+    const a = s < 0 ? -L + 0.03 : 0.3, b = s < 0 ? -0.3 : L - 0.03; p.slab('white', a, b, 0.09, h - 0.045, 0.02, D - 0.06, { r: 0.01, cell: 0.8 }); p.slab('black', a + 0.02, b - 0.02, 0, 0.09, 0.04, D - 0.1, { r: 0, cell: 1 });
+    [[0.11, 0.42], [0.44, 0.64], [0.66, 0.85]].forEach(([y0, y1]) => { p.slab('white2', a + 0.015, b - 0.015, y0, y1, D - 0.06, D - 0.042, { r: 0.004, cell: 1 }); p.slab('black', (a + b) / 2 - 0.09, (a + b) / 2 + 0.09, y1 - 0.055, y1 - 0.035, D - 0.042, D - 0.03, { r: 0 }); });
+  }
+  p.slab('gun', -0.3, 0.3, 0.3, 0.325, 0.03, D - 0.08, { r: 0.004, cell: 1 }); p.slab('dark', -0.3, 0.3, 0.09, h - 0.045, 0.02, 0.035, { r: 0, cell: 1 });
+  p.slab('orange', -0.24, 0.0, 0.325, 0.5, 0.14, 0.5, { r: 0.01, cell: 1 }); p.slab('white2', 0.04, 0.25, 0.325, 0.46, 0.16, 0.5, { r: 0.01, cell: 1 });   // (two totes on the shelf)
 }
 // four fat cables down a wall and out across the floor toward the machine. Its back at z = 0 (the panel's face)
 function conduit(p) {
@@ -226,12 +212,12 @@ export const LAB_PIECES = {
   labWall1: def('Wall panel, a metre wide', 'edge', ['plain'], [1, 3, 0.3], (p) => wallPanel(p, 'plain', { w: 1 })),
   labTrim1: def('Trim, a metre wide', 'edge', ['base', 'cornice'], [1, 0.4, 0.6], (p, v) => trim(p, v, { w: 1 })),
   labCap: def('Capacitor', 'free', ['bank'], [1.2, 2.1, 1], capacitor),
-  labFab: def('Fabricator', 'free', ['closed'], [2.2, 2.3, 1.2], fabricator),
   labPump: def('Pumps', 'free', ['pair'], [2.8, 2.5, 1.2], pump),
   labConsole: def('Low console', 'free', ['window'], [2.8, 1, 0.7], lowConsole),
   labWindow: def('Big window', 'edge', ['clear'], [4, 3, 0.4], bigWindow),
   labScreen: def('Big wall screen', 'free', ['wall'], [4.4, 1.5, 0.2], bigScreen),
   labShelf: def('Shelving with cases', 'free', ['three'], [2.9, 2.3, 0.7], shelf),
+  labBench: def('Workbench', 'free', ['drawers'], [1.8, 1, 0.7], workbench),
   labConduit: def('Cables', 'free', ['four'], [1, 2.9, 2], conduit),
   labSkin: def('Outside wall', 'edge', ['low', 'tall'], [2, 4.2, 0.3], skin), labPost: def('Outside corner', 'point', ['low', 'tall'], [0.5, 4.2, 0.5], post),
   labCore: def('Inside a wall', 'edge', ['wall 2', 'wall 1', 'over 2', 'wall 2 tall', 'wall 1 tall', 'over 2 tall'], [2, 3, 0.1], core),

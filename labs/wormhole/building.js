@@ -5,6 +5,7 @@
 // Zones (each its own meshes): a room each and its ceiling ('ceil:' and the room), each doorway ('door:' and its room), the roof ('roof') and what stands on it
 // ('top'), so all three can be lifted off to look in; the outside walls ('skin'); what is under the floor ('under').
 import { PLAN, roomOf, sideOf } from './plan.js?v=2';
+import { FOOT_OF } from './things.js?v=1';
 
 export const GRID = { cell: 1, step: 1, deck: 0, deckH: 4 };
 // (a place that is not on the half metre: the nearest one, and the rest as the piece's nudge, in its own turned frame)
@@ -72,43 +73,68 @@ function hallway(out, ceil) {
 
 // ── what stands in the rooms ──
 const N = 0, W = 1, S = 2, E = 3;                      // the wall a thing has its back to (up the page, left, down, right)
+// (a thing standing on a top `h` metres up: a table 0.76, a workbench 0.92, a small crate 0.6)
+const on = (h, piece, x, z, turn, variant) => P(piece, x, z, turn, variant, { off: [0, h, 0] }), TABLE = 0.76, BENCH = 0.92, BOX = 0.6;
 const FURNITURE = {
   machine: [
     P('labConduit', -5.76, -3, W, 'four'), P('labConduit', -5.76, 3, W, 'four'), P('labConduit', 5.76, -3, E, 'four'), P('labConduit', 5.76, 3, E, 'four'),
     P('jbox', -6, -1, W, 'plain', { off: [0, 1.2, 0] }), P('jbox', 6, 5, E, 'plain', { off: [0, 1.2, 0] }), P('breaker', 3, -6, N, 'switches', { off: [0.4, 1.15, 0] }), P('extinguisher', -3, -6, N, 'red', { off: [-0.4, 0.85, 0] }),
-    P('wormhole', 0, 0, 0, 'column'), P('labSign', 6, 1.42, E, 'COIL POWER', { off: [0, 1.95, 0.02] }), P('crate', -4.9, 4.9, W, 'small'), P('cabinet', 4.6, -5.76, N, 'double'),
+    P('wormhole', 0, 0, 0, 'column'), P('labSign', 6, 1.42, E, 'COIL POWER', { off: [0, 1.95, 0.02] }), P('crate', -4.9, 4.9, W, 'small'), P('cabinet', 4.6, -5.58, N, 'double'), P('crate', -5.0, -5.1, N, 'cart'),
   ],
   control: [
-    P('labConsole', 0, 6.42, N, 'window'), P('desk', -1.76, 8.52, W), P('chair', -1.0, 8.57, E, 'desk'), P('breaker', 2, 7, E, 'switches', { off: [0, 1.15, 0] }),
-    P('screen', 2, 9, E, 'status', { off: [0, 1.35, 0] }), P('extinguisher', 1.5, 10, S, 'red', { off: [0, 0.85, 0.02] }), P('chair', 1.3, 8.6, E, 'stool'),
+    P('labConsole', 0, 6.42, N, 'window'), P('desk', -1.58, 8.52, W), P('chair', -0.62, 8.57, E, 'desk'), P('breaker', 2, 7, E, 'switches', { off: [0, 1.15, 0] }),
+    P('screen', 2, 9, E, 'status', { off: [0, 1.35, 0] }), P('extinguisher', 1.5, 10, S, 'red', { off: [0, 0.85, 0.02] }), P('chair', 0.66, 7.85, E, 'stool'),
+    P('labBench', 1.58, 8.3, E, 'drawers'), on(BENCH, 'labThing', 1.32, 8.78, E, 'scope 8'), on(BENCH, 'labThing', 1.22, 8.3, E, 'tablet -12'), on(BENCH, 'labThing', 1.24, 7.96, E, 'meter 8'), on(BENCH, 'labThing', 1.36, 7.55, E, 'cable'),
+    on(TABLE, 'labThing', -1.2, 9.04, W, 'mug 40'), on(TABLE, 'labThing', -1.3, 8.05, W, 'clipboard -10'),
   ],
-  closet: [P('cabinet', 2.24, 7.4, W, 'double'), P('cabinet', 2.24, 8.65, W, 'double'), P('cabinet', 5.76, 7.2, E, 'double'), P('crate', 5.0, 8.7, E, 'small'), P('crate', 3.6, 6.9, N, 'small')],
-  store: [P('labShelf', 9.4, 6.5, N, 'three'), P('pallet', 12.4, 7.0, N, 'boxes'), P('crate', 13.1, 9.0, E, 'large'), P('cabinet', 6.24, 8.6, W, 'double'), P('crate', 7.2, 6.9, N, 'small')],
-  pump: [P('labPump', -5.4, 6.95, N, 'pair'), P('labPump', -9.0, 6.95, N, 'pair'), P('labPump', -12.3, 6.95, N, 'pair'), P('jbox', -14, 9, W, 'plain', { off: [0, 1.2, 0] }), P('breaker', -3, 10, S, 'switches', { off: [0, 1.15, 0] }), P('crate', -2.9, 7.0, E, 'small')],
+  closet: [
+    P('labShelf', 4.2, 6.77, N, 'three'), P('cabinet', 2.42, 7.85, W, 'double'), P('cabinet', 2.42, 9.1, W, 'double'), P('cabinet', 5.58, 7.85, E, 'double'), P('crate', 5.2, 9.0, E, 'small'), on(BOX, 'crate', 5.2, 9.0, N, 'small'),
+  ],
+  store: [
+    P('labShelf', 9.4, 6.77, N, 'three'), P('labShelf', 12.3, 9.23, S, 'three'), P('pallet', 12.4, 7.0, N, 'boxes'), P('crate', 13.0, 8.2, E, 'large'), P('cabinet', 6.42, 8.6, W, 'double'), P('cabinet', 6.42, 7.35, W, 'double'),
+    P('crate', 7.8, 9.3, N, 'small'), on(1.1, 'crate', 13.0, 8.2, N, 'small'),
+  ],
+  pump: [
+    P('labPump', -5.4, 6.95, N, 'pair'), P('labPump', -9.0, 6.95, N, 'pair'), P('labPump', -12.2, 6.95, N, 'pair'), P('jbox', -14, 9, W, 'plain', { off: [0, 1.2, 0] }), P('breaker', -3, 10, S, 'switches', { off: [0, 1.15, 0] }), P('crate', -2.9, 7.0, E, 'small'),
+    P('labShelf', -11.4, 9.23, S, 'three'), P('cabinet', -5.2, 9.58, S, 'double'), P('crate', -6.5, 9.25, S, 'cart'), P('crate', -4.1, 9.2, S, 'small'),
+  ],
+  // the fabricator lab: his two Fabricators and the console along the far wall, the ball going through the first; his
+  // LargeFabricator straight ahead of the door; his lab equipment on the long table and along the near wall by our cabinets
   fab: [
-    P('labFab', -6.26, -4.3, E, 'closed'), P('labFab', -6.26, -1.5, E, 'closed'), P('labFab', -11.75, -5.74, N, 'closed'), P('labFab', -9.0, -5.74, N, 'closed'),
-    P('bench', -11.6, 2.3, N, 'packing'), P('table', -8.0, 3.2, W, 'long'), P('chair', -8.75, 3.0, W, 'stool'), P('cabinet', -9.4, 5.74, S, 'double'), P('cabinet', -10.65, 5.74, S, 'double'),
-    P('screen', -6, 1, E, 'terminal', { off: [0, 1.3, 0] }), P('crate', -7.1, 5.2, S, 'small'), P('chair', -11.0, 3.3, S, 'stool'),
+    P('makerFab', -11.7, -4.92, N, 'Fabricator'), P('makerFab', -9.35, -4.92, N, 'Fabricator'), P('makerLab', -7.25, -5.08, N, 'ComputerConsole'), P('makerLarge', -7.66, -0.4, E, 'LargeFabricator'),
+    P('labShelf', -13.23, -2.95, W, 'three'), P('crate', -13.2, -5.2, W, 'small'), on(BOX, 'crate', -13.2, -5.2, N, 'small'),
+    P('bench', -11.75, 3.0, N, 'packing'), P('table', -8.85, 3.0, N, 'long'), P('chair', -8.6, 2.15, S, 'stool'), P('chair', -11.0, 3.9, S, 'stool'),
+    on(TABLE, 'makerLab', -9.5, 3.08, S, 'RobotArm -12'), on(TABLE, 'makerLab', -9.0, 3.05, S, 'Centrifuge'), on(TABLE, 'makerLab', -8.55, 3.0, S, 'PipetteStation 8'), on(TABLE, 'makerLab', -8.15, 3.05, S, 'Microscope 12'),
+    P('labBench', -6.42, 3.2, E, 'drawers'), P('screen', -6, 3, E, 'terminal', { off: [0, 1.5, 0] }), P('chair', -7.42, 3.4, W, 'desk'),
+    on(BENCH, 'labThing', -6.72, 2.62, E, 'supply 6'), on(BENCH, 'labThing', -6.68, 3.12, E, 'scope -5'), on(BENCH, 'labThing', -6.72, 3.66, E, 'solder'), on(BENCH, 'labThing', -6.86, 4.0, E, 'mug 150'), on(BENCH, 'labThing', -10.6, 3.05, N, 'meter 25'),
+    P('makerLab', -7.55, 5.1, S, 'SpecimenTank'), P('makerLab', -8.7, 5.05, S, 'Freezer'), P('cabinet', -9.9, 5.58, S, 'double'), P('cabinet', -11.15, 5.58, S, 'double'), P('crate', -6.62, 5.35, S, 'small'), on(BOX, 'labThing', -6.62, 5.35, S, 'cable 30'),
+    P('crate', -12.65, 5.0, S, 'large'), on(1.1, 'crate', -12.6, 5.1, W, 'small'),
   ],
   cap: [
-    ...[-4.4, -3.2, -2.0, -0.8, 0.4, 1.6, 2.8, 4.0].map((z) => P('labCap', 6.3, z + 0.2, W, 'bank')),
+    ...[-4.4, -3.2, -2.0, -0.8, 0.4, 1.6, 2.8, 4.0].map((z) => P('labCap', 6.39, z + 0.2, W, 'bank')),
     ...[-4.9, -3.7, -2.5, 2.5, 3.7, 4.9].map((z) => P('labCap', 12.45, z, E, 'bank')),
     P('breaker', 9, -6, N, 'switches', { off: [0, 1.15, 0] }), P('jbox', 11, -6, N, 'plain', { off: [0.3, 1.2, 0] }), P('extinguisher', 9.4, 6, S, 'red', { off: [0, 0.85, 0] }), P('labSign', 10.6, 6, S, 'HIGH VOLTAGE', { off: [0, 1.95, 0.02] }), P('labGland', 6.22, 0, W, 'three'),
+    P('cabinet', 8.2, 5.58, S, 'double'), P('crate', 10.6, 5.2, S, 'cart'), P('crate', 8.0, -5.2, N, 'small'), on(BOX, 'crate', 8.0, -5.2, W, 'small'), P('labBench', 10.2, -5.58, N, 'drawers'), on(BENCH, 'labThing', 9.75, -5.3, N, 'supply'), on(BENCH, 'labThing', 10.3, -5.26, N, 'meter -30'), on(BENCH, 'labThing', 10.75, -5.22, N, 'clipboard 14'),
   ],
   conf: [
     // (the long table runs from near the door to the big screen, so the ball's edge goes straight across it, about a metre
     // in, and through the first chair on either side)
     ...[-12.7, -14.7, -16.7].flatMap((z) => [P('table', -0.45, z, 1, 'long'), P('table', 0.45, z, 1, 'long')]),
     ...[-12.4, -13.95, -15.5, -17.0].flatMap((z, i) => [P('chair', -1.3 - (i % 2) * 0.08, z, W, 'desk'), P('chair', 1.3 + ((i + 1) % 2) * 0.07, z - 0.04, E, 'desk')]),
-    P('labScreen', 0, -19.78, N, 'wall'), P('planter', -5.45, -19.2, N, 'tall'), P('planter', 5.0, -19.4, N, 'tall'),
-    P('dispenser', 3.4, -10.26, S, 'drinks'), P('cabinet', 4.75, -10.26, S, 'double'), P('chair', -3.3, -10.75, S, 'bench'), P('planter', -5.1, -10.75, S, 'long'), P('screen', -6, -13, W, 'status', { off: [0, 1.35, 0] }),
+    on(TABLE, 'labThing', -0.62, -12.7, W, 'tablet 6'), on(TABLE, 'labThing', -0.5, -12.25, W, 'mug 200'), on(TABLE, 'labThing', 0.62, -12.45, E, 'clipboard 12'), on(TABLE, 'labThing', 0.6, -12.05, E, 'mug 30'),
+    on(TABLE, 'labThing', -0.62, -13.95, W, 'clipboard -7'), on(TABLE, 'labThing', 0.62, -14.05, E, 'tablet -10'), on(TABLE, 'labThing', 0.5, -13.6, E, 'mug 100'), on(TABLE, 'labThing', -0.6, -15.5, W, 'tablet'), on(TABLE, 'labThing', 0.6, -15.6, E, 'clipboard 5'), on(TABLE, 'labThing', -0.55, -16.6, W, 'mug 310'), on(TABLE, 'labThing', 0.0, -13.2, N, 'tubes 24'),
+    P('labScreen', 0, -19.78, N, 'wall'), P('planter', -5.0, -19.1, N, 'tall'), P('planter', 5.0, -19.1, N, 'tall'),
+    P('labBench', -5.58, -15.9, W, 'drawers'), on(BENCH, 'labThing', -5.26, -15.4, W, 'microscope 10'), on(BENCH, 'labThing', -5.26, -15.95, W, 'tubes -8'), on(BENCH, 'labThing', -5.2, -16.45, W, 'clipboard 8'),
+    P('cabinet', 5.58, -14.4, E, 'double'), P('cabinet', 5.58, -15.65, E, 'double'),
+    P('dispenser', 3.4, -10.42, S, 'drinks'), P('cabinet', 4.75, -10.42, S, 'double'), P('chair', -3.15, -10.75, S, 'bench'), P('planter', -4.9, -10.75, S, 'long'), P('screen', -6, -13, W, 'status', { off: [0, 1.35, 0] }),
   ],
   hall: [
     P('breaker', 3, -10, N, 'switches', { off: [0, 1.15, 0.02] }), P('extinguisher', -3, 10, N, 'red', { off: [0.4, 0.85, 0.02] }), P('jbox', 7, 10, N, 'plain', { off: [0.4, 1.2, 0] }), P('screen', -5, 10, N, 'status', { off: [0, 1.35, 0.02] }),
     P('screen', 5, -6, S, 'terminal', { off: [0, 1.35, 0.02] }), P('extinguisher', 18, -1, E, 'red', { off: [0, 0.85, 0.02] }), P('breaker', 14, 7, W, 'switches', { off: [0, 1.15, 0.02] }), P('jbox', -18, 3, W, 'plain', { off: [0, 1.2, 0] }),
     // (each room's name on the hallway's wall, beside its door)
     ...[[1.08, -10, N, 'CONFERENCE'], [1.08, 10, N, 'CONTROL ROOM'], [5.08, 10, N, 'CLOSET'], [11.08, 10, N, 'STORE ROOM'], [-6.92, 10, N, 'PUMP ROOM'], [-14, 1.08, E, 'FABRICATORS'], [14, 1.08, W, 'CAPACITORS'], [1.08, -6, S, 'MACHINE ROOM']].map(([x, z, t, w]) => P('labSign', x, z, t, w, { off: [0, 1.95, 0.03] })),
-    P('chair', 17.5, 4, E, 'bench'), P('planter', 17.45, 8, E, 'long'), P('planter', -17.45, 2, W, 'long'), P('crate', -8.6, -9.2, N, 'long'),
+    P('chair', 17.35, 4, E, 'bench'), P('planter', 17.3, 8, E, 'long'), P('planter', -17.3, 2, W, 'long'), P('crate', -8.6, -9.15, N, 'long'),
+    P('cabinet', 9.0, -9.58, N, 'double'), P('cabinet', 10.25, -9.58, N, 'double'), P('crate', 11.35, -9.25, N, 'small'), P('cabinet', -9.0, 13.58, S, 'double'), P('cabinet', 9.0, 13.58, S, 'double'), P('crate', 10.1, 13.25, S, 'small'), P('crate', -17.15, -5.0, W, 'long'), P('crate', -17.2, 8.0, W, 'cart'),
   ],
 };
 
@@ -155,6 +181,39 @@ export function clashes(pieces) {
   }
   return out;
 }
+// WHAT STANDS ON THE FLOOR, or on a table, must stand clear: not in a wall or a rib, not in another thing, its foot on the
+// floor or wholly on the top it is said to stand on. boxOf(piece): [x0, x1, z0, z1, y0, y1] where it stands (things.js has
+// each one's size); crowded(room, pieces, doors): what is wrong, in words, one line each (none: [])
+const RIB = { deep: 0.4, half: 0.11 }, FACE = 0.22, TOPS = new Set(['table', 'labBench', 'desk', 'bench', 'crate']);
+const kindName = (p) => p.piece + ':' + (p.variant || '').split(' ')[0];
+export function boxOf(p) {
+  const f = FOOT_OF[kindName(p)]; if (!f) return null; let [x0, x1, z0, z1, y0, y1] = f; const t = p.turn, o = p.off || [0, 0, 0], c = [1, 0, -1, 0][t], s = [0, 1, 0, -1][t], cx = p.cell[0] + o[0] * c + o[2] * s, cz = p.cell[1] - o[0] * s + o[2] * c;
+  // (turned on its spot by some degrees: the box round the turned box)
+  const a = (+(p.variant || '').split(' ')[1] || 0) * Math.PI / 180; if (a) { const C = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)]); x0 = Math.min(...C.map((q) => q[0])); x1 = Math.max(...C.map((q) => q[0])); z0 = Math.min(...C.map((q) => q[1])); z1 = Math.max(...C.map((q) => q[1])); }
+  const Q = [[x0, z0], [x1, z1]].map(([x, z]) => [cx + x * c + z * s, cz - x * s + z * c]); return [Math.min(Q[0][0], Q[1][0]), Math.max(Q[0][0], Q[1][0]), Math.min(Q[0][1], Q[1][1]), Math.max(Q[0][1], Q[1][1]), y0 + o[1], y1 + o[1]];
+}
+export function crowded(room, pieces) {
+  const out = [], say = (p) => `${kindName(p)} at ${p.cell}`, hit = (a, b, e = 0.005) => a[0] < b[1] - e && b[0] < a[1] - e && a[2] < b[3] - e && b[2] < a[3] - e && a[4] < b[5] - e && b[4] < a[5] - e;
+  const hung = (p) => !!HUNG[p.piece] || p.piece === 'labSign' || p.piece === 'labGland' || p.piece === 'labScreen', things = pieces.filter((p) => FOOT_OF[kindName(p)]).map((p) => ({ p, b: boxOf(p) }));
+  for (const { p, b } of things) {
+    if (p.piece === 'labConduit' || hung(p)) continue;
+    if (room.outer ? b[0] < room.outer.x[0] + FACE || b[1] > room.outer.x[1] - FACE || b[2] < room.outer.z[0] + FACE || b[3] > room.outer.z[1] - FACE || (b[1] > room.inner.x[0] - FACE && b[0] < room.inner.x[1] + FACE && b[3] > room.inner.z[0] - FACE && b[2] < room.inner.z[1] + FACE) : b[0] < room.x[0] + FACE || b[1] > room.x[1] - FACE || b[2] < room.z[0] + FACE || b[3] > room.z[1] - FACE) out.push(say(p) + ' stands in a wall');
+    if (b[5] > room.h - 0.35) out.push(say(p) + ' reaches the ceiling');
+    for (const r of pieces) if (r.piece === 'rib' && !r.deck) { const along = r.turn % 2, deep = r.turn === 0 || r.turn === 1 ? RIB.deep : -RIB.deep, [x, z] = r.cell, q = along ? [Math.min(x, x + deep), Math.max(x, x + deep), z - RIB.half, z + RIB.half, 0, 3] : [x - RIB.half, x + RIB.half, Math.min(z, z + deep), Math.max(z, z + deep), 0, 3]; if (hit(b, q)) out.push(say(p) + ' stands in the rib at ' + r.cell); }
+    if (b[4] > 0.02) { const top = things.find((t) => TOPS.has(t.p.piece) && Math.abs(topOf(t.p) + (t.p.off?.[1] || 0) - b[4]) < 0.006 && b[0] >= t.b[0] - 0.01 && b[1] <= t.b[1] + 0.01 && b[2] >= t.b[2] - 0.01 && b[3] <= t.b[3] + 0.01) || twoTops(things, b); if (!top) out.push(say(p) + ` hangs in the air, or over an edge, ${b[4].toFixed(2)} m up`); }
+    // (nothing in the way of a door)
+    for (const d of PLAN.doors) { const h = d[2] === 'h', q = h ? [d[0] - 0.6, d[0] + 0.6, d[1] - 1, d[1] + 1, 0, 2.2] : [d[0] - 1, d[0] + 1, d[1] - 0.6, d[1] + 0.6, 0, 2.2]; if (hit(b, q)) out.push(say(p) + ' stands in the way of the door at ' + d.slice(0, 2)); }
+  }
+  // (a chair may be drawn up to its table or desk)
+  const tucked = (a, b) => (a.piece === 'chair') !== (b.piece === 'chair') && [a, b].some((q) => ['table', 'desk', 'bench', 'labBench'].includes(q.piece));
+  for (let i = 0; i < things.length; i++) for (let j = i + 1; j < things.length; j++) if (hit(things[i].b, things[j].b) && !tucked(things[i].p, things[j].p) && !(onTop(things[i], things[j]) || onTop(things[j], things[i]))) out.push(say(things[i].p) + ' stands in ' + say(things[j].p));
+  return out;
+}
+// (a desk's or a bench's own box goes higher than its top: a screen, a low back, what is packed on it)
+const TOP_AT = { desk: 0.76, labBench: 0.92, bench: 0.92 };
+function topOf(p) { return TOP_AT[p.piece] ?? FOOT_OF[kindName(p)][5]; }
+const onTop = (a, b) => TOP_AT[b.p.piece] != null && Math.abs(a.b[4] - topOf(b.p)) < 0.006;
+function twoTops(things, b) { const T = things.filter((t) => t.p.piece === 'table' && Math.abs(topOf(t.p) - b[4]) < 0.006); return [[b[0], b[2]], [b[1], b[2]], [b[0], b[3]], [b[1], b[3]]].every(([x, z]) => T.some((t) => x >= t.b[0] - 0.01 && x <= t.b[1] + 0.01 && z >= t.b[2] - 0.01 && z <= t.b[3] + 0.01)); }
 // the whole building: { name, grid, rooms: [{ id, name, pieces }] }, and where each zone belongs
 export function building() {
   seed = 0;
