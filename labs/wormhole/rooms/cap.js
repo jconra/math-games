@@ -14,7 +14,7 @@ export function furnish({ P, on, N, W, S, E, BENCH, BOX }) {
     ...[-4.9, -3.7, -2.5, 2.5, 3.7, 4.9].map((z) => P('labCap', DOOR, z, E, 'free')),
     P('labGland', 6.22, 0, W, 'three'), P('labCage', CAGE, 0, W, 'gate'), P('labWarn', CAGE, -1.21, W, 'volts', { off: [0, 1.52, 0.04] }), P('labWarn', CAGE, 1.21, W, 'volts', { off: [0, 1.52, 0.04] }),
     P('labEarth', 8.72, -6, N, 'pole'), P('labBench', 9.98, -5.58, N, 'drawers'), P('breaker', 11, -6, N, 'switches', { off: [-0.26, 1.15, 0] }), P('jbox', 11, -6, N, 'plain', { off: [-0.68, 1.2, 0] }), on(BENCH, 'labThing', 9.57, -5.3, N, 'supply'), on(BENCH, 'labThing', 10.12, -5.26, N, 'meter -30'), on(BENCH, 'labThing', 10.57, -5.22, N, 'clipboard 14'),
-    P('cabinet', 9.1, 5.58, S, 'double'), P('extinguisher', 10.5, 6, S, 'red', { off: [0, 0.85, 0] }), P('crate', 13.4, -2.6, E, 'cart'), P('labWarn', 10.5, 6, S, 'volts', { off: [0, 1.88, 0.22] }), P('crate', 13.42, 2.6, E, 'small'), on(BOX, 'crate', 13.42, 2.6, S, 'small'),
+    P('cabinet', 9.1, 5.58, S, 'double'), P('extinguisher', 10.5, 6, S, 'red', { off: [0, 0.85, 0] }), P('crate', 13.4, -5, E, 'cart'), P('labWarn', 10.5, 6, S, 'volts', { off: [0, 1.88, 0.22] }), P('crate', 13.42, 2.6, E, 'small'), on(BOX, 'crate', 13.42, 2.6, S, 'small'),
   ];
 }
 // (no ribs where the machine's copper bars go through the wall)
