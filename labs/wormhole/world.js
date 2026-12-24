@@ -5,7 +5,7 @@
 // the lab's floor is level with the grass. For the ball lifted out on its own: the earth it brought with it, its cut side.
 import * as THREE from 'three';
 import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
-import { BALL } from './cut.js?v=7';
+import { BALL } from './cut.js?v=8';
 import { FOOT } from './plan.js?v=4';
 
 export const SUN = new THREE.Vector3(0.5, 0.82, 0.58).normalize();
