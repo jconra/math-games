@@ -46,7 +46,7 @@ test('every door stands in a wall its two rooms share, and the doors and the win
 });
 test('the rooms tile the block inside the hallway without overlapping, and all stand on the footprint', () => {
   const R = PLAN.rooms; for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) assert.ok(R[i].x[1] <= R[j].x[0] || R[j].x[1] <= R[i].x[0] || R[i].z[1] <= R[j].z[0] || R[j].z[1] <= R[i].z[0], R[i].id + ' / ' + R[j].id);
-  for (const r of R) for (const x of r.x) for (const z of r.z) assert.ok(inFoot(x, z), r.id); assert.equal(FOOT.length, 2);
+  for (const r of R) for (const x of r.x) for (const z of r.z) assert.ok(inFoot(x, z), r.id); assert.equal(FOOT.length, 3);
 });
 test('every piece of the building is one of the lab\'s zones, placed on the half metre, turned a quarter at a time', () => {
   const B = building(), ids = B.rooms.map((r) => r.id); for (const id of ['machine', 'control', 'conf', 'fab', 'cap', 'pump', 'store', 'closet', 'hall', 'ceil:machine', 'ceil:hall', 'roof', 'top', 'skin', 'under']) assert.ok(ids.includes(id), id);
@@ -94,8 +94,8 @@ const view = (e, a) => { const nm = (v) => { const l = Math.hypot(...v); return 
 const look = (e, a, o = {}) => { const v = seen({ eye: { x: e[0], y: e[1], z: e[2] }, pm: view(e, a), ...o }); return { out: v.out, rooms: [...v.rooms].sort().join() }; };
 test('only the rooms that can be seen are drawn', () => {
   const shut = () => true, all = [...ROOMS].sort().join(); assert.equal(roomAt(0, 8).id, 'control'); assert.equal(roomAt(0, 12).id, 'hall'); assert.equal(roomAt(0, 30), null);
-  // before: from outside only the outside; indoors never the outside; the control room sees the machine room through its window
-  assert.deepEqual(look([25, 20, 25], [0, 0, 0], { shut }), { out: true, rooms: '' }); assert.deepEqual(look([0, 1.65, 7.5], [0, 1.5, 0], { shut }), { out: false, rooms: 'control,machine' });
+  // before: from outside only the outside (but for the lobby, behind its glass: tests/lobby.test.mjs); indoors, away from the lobby, never the outside; the control room sees the machine room through its window
+  assert.deepEqual(look([-25, 20, 25], [0, 0, 0], { shut }), { out: true, rooms: '' }); assert.deepEqual(look([0, 1.65, 7.5], [0, 1.5, 0], { shut }), { out: false, rooms: 'control,machine' });
   assert.deepEqual(look([0, 1.65, 8], [0, 1.5, 12], { shut }), { out: false, rooms: 'control' }); assert.match(look([0, 1.65, 8], [0, 1.5, 12]).rooms, /control,hall/);
   // after: at the window with the door shut or behind her, nothing of the cut rooms or the island; out of the open door, all of it
   assert.deepEqual(look([0, 1.65, 7.5], [0, 1.5, 0], { ball: S, shut: (P) => [P.a, P.b].includes('machine') }), { out: false, rooms: 'control,machine' }); const o = look([0, 1.65, 8], [0, 1.5, 12], { ball: S }); assert.ok(o.out && o.rooms.includes('hall') && o.rooms.includes('fab'));

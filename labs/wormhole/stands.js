@@ -52,6 +52,8 @@ export function crowded(room, pieces) {
     // (nothing in the way of a door)
     for (const d of PLAN.doors) { const h = d[2] === 'h', q = h ? [d[0] - 0.6, d[0] + 0.6, d[1] - 1, d[1] + 1, 0, 2.2] : [d[0] - 1, d[0] + 1, d[1] - 0.6, d[1] + 0.6, 0, 2.2]; if (hit(b, q)) out.push(say(p) + ' stands in the way of the door at ' + d.slice(0, 2)); }
   }
+  // (nor within a step of a glass front's doors, on either side of them)
+  for (const w of PLAN.fronts) if ([w.a, w.b].includes(room.id)) { const m = (w.from + w.to) / 2; for (const { p, b } of things) if (hit(b, [w.at - 1, w.at + 1, m - 1, m + 1, 0, 2.2])) out.push(say(p) + ' stands in the way of the glass doors at ' + [w.at, m]); }
   // (nor before the glass of a window from the hallway, as high as the glass, nearer than the depth of its sill)
   for (const w of PLAN.windows) if (w.room === room.id || room.outer) for (const { p, b } of things) { const [y0, y1] = PLAN.pane.y, a = [w.from, w.to], e = [w.at - 0.36, w.at + 0.36], q = w.ax === 'x' ? [...a, ...e, y0, y1] : [...e, ...a, y0, y1]; if (hit(b, q)) out.push(say(p) + ' stands in the window at ' + w.from + ' to ' + w.to); }
   // (a chair may be drawn up to its table or desk)

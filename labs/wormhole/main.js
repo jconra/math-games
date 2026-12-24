@@ -5,7 +5,7 @@
 // (daylight.js). One walk through it at eye height tells it all: from the conference room round the hallway to the control
 // room's window, where the experiment happens, and out of the door into the open. Kept light for phones: lighter shapes
 // (lean.js), and only the rooms that can be seen drawn (see.js).
-//   ?when=before|after  ?view=above|side|control|door|machine|cut|fab|table|lift|walk  ?r= ?x= ?y= ?z= (the ball)
+//   ?when=before|after  ?view=above|side|control|door|machine|cut|fab|table|lift|lobby|front|walk  ?r= ?x= ?y= ?z= (the ball)
 //   ?roof=0  ?lights=1 (the lab's lights on after the experiment, to look around)  ?q=potato|normal|gaming
 //   ?bake=live, or ?bake=fab,conf (work the light out, of all or of those rooms, instead of loading it)  ?studio (no menus)
 // Each room's own things, parts and view button are in its file, rooms/*.js; how to add to one, and how the saved light is
@@ -63,7 +63,7 @@ world.sun.shadow.mapSize.setScalar(LOOK[tier].shadow);
 
 // ── the building, its light, its materials: a set for the machine room, one for the other rooms, one for the outside ──
 await loadModels();
-const SETS = {}, CUTS = {}, OUTSIDE = new Set(['skin', 'roof', 'under', 'top']);
+const SETS = {}, CUTS = {}, OUTSIDE = new Set(['skin', 'front', 'roof', 'under', 'top']);
 for (const k of ['machine', 'rooms', 'out']) {
   const lit = (set) => { modelMaterials(set); smoothLetters(set.decal); smoothLetters(set.decalInst); for (const n of ['solid', 'floor', 'decal', 'solidInst', 'floorInst', 'decalInst', ...MODEL_MATS]) calm(set[n], k !== 'out'); return set; };
   SETS[k] = lit(makeMaterials()); CUTS[k] = {};
@@ -152,7 +152,7 @@ let drawn = { rooms: new Set(), out: true };
 function look() {
   if (shadowsDue) shadows();
   PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); drawn = seen({ eye: cam.pos, pm: PM.elements, ball: S.after ? S.ball : null, roof: S.roof && !Q.has('all'), shut: shutDoor });
-  const R = drawn.rooms; for (const z of built.zones) { const [kind, id] = z.id.split(':'); z.group.visible = kind === 'under' ? S.lift : OUTSIDE.has(kind) ? drawn.out : kind === 'door' ? R.has(id) || R.has('hall') : R.has(id || kind); }
+  const R = drawn.rooms; for (const z of built.zones) { const [kind, id] = z.id.split(':'); z.group.visible = kind === 'under' ? S.lift : OUTSIDE.has(kind) ? drawn.out && (kind === 'front' || !drawn.yard) : kind === 'door' ? R.has(id) || R.has('hall') : R.has(id || kind); }
   cutter.group.visible = drawn.out; for (const q of pools) q.m.visible = q.open && drawn.out;
   // (where no opening shows the outside, there is none: no sky, no ground, no sun, so not one dot of it gets in at a seam)
   world.sky.mesh.visible = world.ground.visible = drawn.out; world.sun.intensity = drawn.out ? SUNLIGHT : 0;

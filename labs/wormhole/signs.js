@@ -1,7 +1,7 @@
 // The lab's own words painted over the station kit's two sheets of screens and stencils (this page only: the kit draws its
 // sheets anew for every page). Import before anything is built: a sign finds its place on the sheet when its piece is made.
 import { kitTextures } from '../../pi-nebula/kit/materials.js';
-import { SCREENS, STENCILS, LETTERS, ROOM_SIGNS, POSTERS, NOTICES } from './words.js?v=3';
+import { SCREENS, STENCILS, LETTERS, ROOM_SIGNS, LAB_NAME, TESTS, POSTERS, NOTICES } from './words.js?v=3';
 import { PLAN } from './plan.js?v=3';
 
 const F = (px, mono) => `${mono ? '' : 'bold '}${px}px ${mono ? '"DejaVu Sans Mono", monospace' : '"DejaVu Sans", Arial, sans-serif'}`, PALE = '#d8f1ff', BLUE = '#59c3ff', SOFT = '#9fd8ff';
@@ -59,9 +59,14 @@ function pictures(g, rect, S) {
   const stroke = (c, w, pts) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
   // a line of capitals `cap` high (their own height, not the type's) at most, no wider than `wide`: squeezed to 0.78 of its width first, then smaller
   const line = (s, x, y, cap, wide, c) => { let px = cap / 0.729; g.font = `bold ${px}px ${BOLD}`; let w = g.measureText(s).width; if (w * 0.78 > wide) { px *= wide / (w * 0.78); g.font = `bold ${px}px ${BOLD}`; w = g.measureText(s).width; } g.save(); g.translate(x, y); g.scale(Math.min(1, wide / w), 1); g.fillStyle = c; g.fillText(s, 0, 0); g.restore(); };
-  Object.entries(ROOM_SIGNS).forEach(([id, { lines, c }], i) => place('name:' + id, (i % 4) * S / 4, (i >> 2) * 192, S / 4, 192, (w, h) => {
+  // (eight of them in two rows; the ninth, the lobby's, in the strip under the posters, a little smaller)
+  Object.entries(ROOM_SIGNS).forEach(([id, { lines, c }], i) => place('name:' + id, ...(i < 8 ? [(i % 4) * S / 4, (i >> 2) * 192, S / 4, 192] : [840, 864, 416, 156]), (w, h) => {
+    if (h < 192) { g.scale(156 / 192, 156 / 192); w = S / 4; h = 192; }
     box('#1a1c1f', 0, 0, w, h); box(c, 0, h - 18, w, 18); if (lines.length > 1) { line(lines[0], w / 2, 86, 68, w - 28, '#efeee8'); line(lines[1], w / 2, 160, 58, w - 28, '#efeee8'); } else line(lines[0], w / 2, 124, 84, w - 24, '#efeee8');
   }));
+  // the lab's name: white letters on nothing, to be tinted
+  place('labname', 1264, 864, 780, 156, (w, h) => { g.clearRect(0, 0, w, h); box('rgba(255, 255, 255, 0.005)', 0, 0, w, h); line(LAB_NAME, w / 2, 124, 92, w - 16, '#ffffff'); });
+  place('tests', 0, 950, 560, 73, (w, h) => { g.clearRect(0, 0, w, h); box('rgba(255, 255, 255, 0.005)', 0, 0, w, h); line(TESTS, w / 2, 60, 46, w - 16, '#ffffff'); });
   const POSTER = {
     goggles(w, y) {                                       // a pair of goggles, their strap, a glint in each glass
       stroke(INK, 20, [[14, y - 14], [66, y]]); stroke(INK, 20, [[w - 14, y - 14], [w - 66, y]]); round(INK, 46, y - 62, w - 92, 124, 46); round('#a9c9d2', 62, y - 46, 86, 90, 30); round('#a9c9d2', w - 148, y - 46, 86, 90, 30); box(INK, w / 2 - 12, y - 6, 24, 30);
@@ -92,8 +97,8 @@ function pictures(g, rect, S) {
     // the map: the plan itself, north up, each room in its colour, and where this board hangs
     sheet(24, 30, 408, 330, 0, '#e4e1d8', (sw, sh) => {
       line('WHERE IS WHAT', 0, -sh / 2 + 40, 18, sw - 40, INK); const k = 8.0, X = (x) => x * k, Y = (z) => z * k + 47; const F = PLAN.hall.outer; box('#b9b7af', X(F.x[0]), Y(F.z[0]), X(F.x[1]) - X(F.x[0]), (F.z[1] - F.z[0]) * k);
-      for (const r of PLAN.rooms) { box(INK, X(r.x[0]) - 1, Y(r.z[0]) - 1, (r.x[1] - r.x[0]) * k + 2, (r.z[1] - r.z[0]) * k + 2); box(ROOM_SIGNS[r.id].c, X(r.x[0]) + 2, Y(r.z[0]) + 2, (r.x[1] - r.x[0]) * k - 4, (r.z[1] - r.z[0]) * k - 4); const L = ROOM_SIGNS[r.id].lines, wide = (r.x[1] - r.x[0]) * k - 10; if (wide > 40) line(L[0], X((r.x[0] + r.x[1]) / 2), Y((r.z[0] + r.z[1]) / 2) + 5, 11, wide, INK); }
-      for (const [x, z, o] of PLAN.doors) box('#f4f2ea', X(x) - (o === 'h' ? 6 : 3), Y(z) - (o === 'h' ? 3 : 6), o === 'h' ? 12 : 6, o === 'h' ? 6 : 12); dot('#f4f2ea', X(3), Y(-8.6), 9); dot('#d8432a', X(3), Y(-8.6), 6); line('YOU ARE HERE', X(11.8), Y(-7.5), 9, 110, INK);
+      for (const r of PLAN.rooms) { box(INK, X(r.x[0]) - 1, Y(r.z[0]) - 1, (r.x[1] - r.x[0]) * k + 2, (r.z[1] - r.z[0]) * k + 2); box(ROOM_SIGNS[r.id].c, X(r.x[0]) + 2, Y(r.z[0]) + 2, (r.x[1] - r.x[0]) * k - 4, (r.z[1] - r.z[0]) * k - 4); const L = ROOM_SIGNS[r.id].lines, wide = (r.x[1] - r.x[0]) * k - 10; if (wide > 36) line(L[0], X((r.x[0] + r.x[1]) / 2), Y((r.z[0] + r.z[1]) / 2) + 5, 11, wide, INK); }
+      for (const [x, z, o] of PLAN.doors) box('#f4f2ea', X(x) - (o === 'h' ? 6 : 3), Y(z) - (o === 'h' ? 3 : 6), o === 'h' ? 12 : 6, o === 'h' ? 6 : 12); dot('#f4f2ea', X(3), Y(-8.6), 9); dot('#d8432a', X(3), Y(-8.6), 6); line('YOU ARE HERE', X(10.8), Y(-7.5), 9, 96, INK);
     });
     sheet(456, 24, 346, 214, 0.012, '#f0eee6', (sw, sh) => { box('#e3661c', -sw / 2, -sh / 2 + 24, sw, 54); line(T1, 0, -sh / 2 + 64, 28, sw - 30, '#ffffff'); L1.forEach((s, i) => line(s, 0, -sh / 2 + 112 + i * 38, 22, sw - 40, INK)); });
     sheet(462, 262, 196, 262, -0.02, '#dfe3e2', (sw, sh) => { line(T2, 0, -sh / 2 + 50, 22, sw - 30, INK); box(INK, -sw / 2 + 16, -sh / 2 + 62, sw - 32, 3); g.textAlign = 'left'; L2.forEach((s, i) => { const [a, b] = s.split('  '); line(a, -sw / 2 + 16, -sh / 2 + 100 + i * 42, 15, 56, INK); line(b, -sw / 2 + 80, -sh / 2 + 100 + i * 42, 15, 102, '#2f6f8c'); }); g.textAlign = 'center'; });

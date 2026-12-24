@@ -21,8 +21,12 @@ export const LETTERS = { most: 112, thin: 0.72, edge: 24 };
 // (rooms/hall.js)
 export const ROOM_SIGNS = {
   conf: { lines: ['CONFERENCE', 'ROOM'], c: '#d2d1ca' }, machine: { lines: ['MACHINE', 'ROOM'], c: '#a8402b' }, cap: { lines: ['CAPACITORS'], c: '#cfa02c' }, store: { lines: ['STORE', 'ROOM'], c: '#c4c3bc' },
-  closet: { lines: ['CLOSET'], c: '#7f868c' }, control: { lines: ['CONTROL', 'ROOM'], c: '#e3661c' }, fab: { lines: ['FABRICATORS'], c: '#5c8a62' }, pump: { lines: ['PUMP', 'ROOM'], c: '#4d84a0' },
+  closet: { lines: ['CLOSET'], c: '#7f868c' }, control: { lines: ['CONTROL', 'ROOM'], c: '#e3661c' }, fab: { lines: ['FABRICATORS'], c: '#5c8a62' }, pump: { lines: ['PUMP', 'ROOM'], c: '#4d84a0' }, lobby: { lines: ['LOBBY'], c: '#8a6a52' },
 };
+// the lab's own name, on the lobby's wall and over its front doors
+export const LAB_NAME = 'WORMHOLE LAB';
+// over the hallway's board of all the tests
+export const TESTS = 'FORTY TESTS SO FAR';
 // the safety posters: a picture (signs.js draws it) with a few large words over and under it
 export const POSTERS = {
   goggles: { over: 'EYES ON', under: ['GOGGLES IN', 'THE LAB, ALWAYS'], c: '#e3661c' },

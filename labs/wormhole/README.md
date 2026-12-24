@@ -5,9 +5,9 @@ left. Open `labs/wormhole/` from any plain web server. What each file is for is 
 
 | | |
 |---|---|
-| `plan.js` | the rooms' rectangles, the doors, the ball, the walk |
+| `plan.js` | the rooms' rectangles, the doors, the windows, the lobby's glass fronts, the ball, the walk |
 | `building.js` | the shell only: walls, floors, ceilings, doors, roof, under the floor |
-| `rooms/<id>.js` | **one file a room**: `machine control closet store pump fab cap conf hall` |
+| `rooms/<id>.js` | **one file a room**: `machine control closet store pump fab cap conf lobby hall` |
 | `place.js` | how a thing is put somewhere: `P`, `on`, the walls `N W S E` |
 | `parts.js`, `small.js`, `models.js` + `things.js` | parts more than one room uses: benches, shelves, small things, the maker's own models, and every size |
 | `stands.js` | the rules for what stands in a wall, a post or another thing |

@@ -27,7 +27,7 @@ test('the stairs of both huts go down through a hole in the roof as large as the
   const rise = (4 - WELL.y) / 5; assert.ok(rise > 0.13 && rise < 0.2 && WELL.go >= 0.24 && WELL.go < 0.35); assert.ok(WELL.y > 3.155 && x0 > -1.44 && x1 < 1.44 && z0 > -1.34 && z1 < 1.34 && x1 - x0 > 5 * WELL.go + 0.6, 'and room to stand at the foot');
 });
 test('the signs\' letters are whole: nothing is cut out of them, no word is squeezed thin, and they are drawn by how much they cover', () => {
-  const s = src('signs.js'); assert.equal((s.match(/clearRect/g) || []).length, 1, 'only the word that was there before is cleared'); assert.ok(!/bridges, as the kit/.test(s)); assert.match(s, /mat\.transparent = true; mat\.alphaTest = 0\.0\d/); assert.match(src('main.js'), /smoothLetters\(set\.decal\); smoothLetters\(set\.decalInst\)/);
+  const s = src('signs.js'); assert.equal((s.match(/clearRect/g) || []).length, 3, 'only what was there before is cleared: a word of the kit\'s, and the places of the two lines of letters on nothing'); assert.ok(!/bridges, as the kit/.test(s)); assert.match(s, /mat\.transparent = true; mat\.alphaTest = 0\.0\d/); assert.match(src('main.js'), /smoothLetters\(set\.decal\); smoothLetters\(set\.decalInst\)/);
   assert.ok(LETTERS.thin >= 0.7 && LETTERS.thin <= 1 && LETTERS.most > 92 && LETTERS.most <= 128); for (const [, w] of STENCILS) assert.ok(w.length <= 13, w);
 });
 test('a window opens clear of the strip, the menu and the windows already open, at every width; or it is told there is no room', () => {

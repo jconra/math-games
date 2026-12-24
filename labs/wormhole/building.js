@@ -3,12 +3,13 @@
 // them. This file is the SHELL only; what stands in a room is that room's own file (rooms/*.js, README.md). The grid has 1 m
 // cells here (kit/grid.js: a room may bring its own), so a piece's cell is simply its place in the plan, in metres (place.js).
 // Zones (each its own meshes): a room each and its ceiling ('ceil:' and the room), each doorway ('door:' and its room), the roof ('roof') and what stands on it
-// ('top'), so all three can be lifted off to look in; the outside walls ('skin'); what is under the floor ('under').
+// ('top'), so all three can be lifted off to look in; the outside walls ('skin'); the lobby's front, its canopy and its path ('front',
+// seen from indoors too, through the glass); what is under the floor ('under').
 import { PLAN, roomOf, sideOf } from './plan.js?v=3';
 import { P, KIT, GRID } from './place.js?v=1';
 import { ROOMS } from './rooms/index.js?v=3';
 import { clashes } from './stands.js?v=3';
-const panesOn = (id, ax, at) => PLAN.windows.filter((w) => (id === 'hall' || w.room === id) && w.ax === ax && w.at === at).map((w) => [w.from, w.to]);
+const panesOn = (id, ax, at) => [...PLAN.windows.filter((w) => id === 'hall' || w.room === id), ...PLAN.fronts.filter((w) => w.a === id || w.b === id)].filter((w) => w.ax === ax && w.at === at).map((w) => [w.from, w.to]);
 
 const MIX = ['plain', 'plain', 'dark', 'plain', 'locker', 'plain'];
 // (the hallway has no blank dark panels: they looked like screens switched off. One stands only behind what hangs there: clashes, below)
@@ -75,15 +76,16 @@ function hallway(out, ceil) {
 // the outside: walls facing out along the footprint's edge, posts at its corners; the roof; what is under the floor
 function outside(skin, roof, under) {
   const run = (ax, at, a, b, t) => { for (let s = a + 1; s < b; s += 2) skin.push(ax === 'x' ? P('labSkin', s, at, t, 'low') : P('labSkin', at, s, t, 'low')); };
-  const O = PLAN.hall.outer, C = roomOf('conf'), M = roomOf('machine');
-  run('x', O.z[0], O.x[0], C.x[0], 2); run('x', O.z[0], C.x[1], O.x[1], 2); run('x', O.z[1], O.x[0], O.x[1], 0); run('z', O.x[0], O.z[0], O.z[1], 3); run('z', O.x[1], O.z[0], O.z[1], 1);
+  const O = PLAN.hall.outer, C = roomOf('conf'), M = roomOf('machine'), L = roomOf('lobby');
+  // (the lobby stands against the hallway's east side, its north wall in line with the hallway's; its front is a piece of its own)
+  run('x', O.z[0], O.x[0], C.x[0], 2); run('x', O.z[0], C.x[1], L.x[1], 2); run('x', L.z[1], L.x[0], L.x[1], 0); run('z', L.x[1], PLAN.fronts[1].to, L.z[1], 1); run('x', O.z[1], O.x[0], O.x[1], 0); run('z', O.x[0], O.z[0], O.z[1], 3); run('z', O.x[1], L.z[1], O.z[1], 1);
   run('x', C.z[0], C.x[0], C.x[1], 2); run('z', C.x[0], C.z[0], C.z[1], 3); run('z', C.x[1], C.z[0], C.z[1], 1);
-  for (const [x, z] of [[O.x[0], O.z[0]], [O.x[1], O.z[0]], [O.x[0], O.z[1]], [O.x[1], O.z[1]], [C.x[0], C.z[0]], [C.x[1], C.z[0]]]) skin.push(P('labPost', x, z, 0, 'low'));
+  for (const [x, z] of [[O.x[0], O.z[0]], [L.x[1], L.z[0]], [L.x[1], L.z[1]], [O.x[0], O.z[1]], [O.x[1], O.z[1]], [C.x[0], C.z[0]], [C.x[1], C.z[0]]]) skin.push(P('labPost', x, z, 0, 'low'));
   for (let s = M.x[0] + 1; s < M.x[1]; s += 2) { skin.push(P('labSkin', s, M.z[0], 2, 'tall'), P('labSkin', s, M.z[1], 0, 'tall'), P('labSkin', M.x[0], s, 3, 'tall'), P('labSkin', M.x[1], s, 1, 'tall')); }
   for (const x of M.x) for (const z of M.z) skin.push(P('labPost', x, z, 0, 'tall'));
-  const cells = []; for (let x = O.x[0] + 1; x < O.x[1]; x += 2) for (let z = O.z[0] + 1; z < O.z[1]; z += 2) cells.push([x, z]); for (let x = C.x[0] + 1; x < C.x[1]; x += 2) for (let z = C.z[0] + 1; z < C.z[1]; z += 2) cells.push([x, z]);
+  const cells = []; for (let x = O.x[0] + 1; x < O.x[1]; x += 2) for (let z = O.z[0] + 1; z < O.z[1]; z += 2) cells.push([x, z]); for (let x = C.x[0] + 1; x < C.x[1]; x += 2) for (let z = C.z[0] + 1; z < C.z[1]; z += 2) cells.push([x, z]); for (let x = L.x[0] + 1; x < L.x[1]; x += 2) for (let z = L.z[0] + 1; z < L.z[1]; z += 2) cells.push([x, z]);
   // (what is inside the machine room's walls has the tall roof; ducts run along two lines over the low rooms)
-  for (const [x, z] of cells) { const tall = Math.abs(x) < 6 && Math.abs(z) < 6; roof.push(P('labRoof', x, z, 0, tall ? 'tall' : ([-7, 9].includes(z) ? 'duct' : 'low') + holeIn(x, z))); }
+  for (const [x, z] of cells) { const tall = Math.abs(x) < 6 && Math.abs(z) < 6; roof.push(P('labRoof', x, z, 0, tall ? 'tall' : ([-7, 9].includes(z) && x < O.x[1] ? 'duct' : 'low') + holeIn(x, z))); }
   const S = { ...PLAN.sphere, r: 24 };                    // (only what a ball could reach, wherever the sliders put it, is put in the ground)
   for (const [x, z] of cells) if (sideOf(S, x - 1, -1.6, z - 1, x + 1, 0, z + 1) >= 0) under.push(P('labUnder', x, z, 0, 'cell'));
   for (let x = -16; x <= 16; x += 4) for (let z = -16; z <= 12; z += 4) {
@@ -124,12 +126,15 @@ function holeIn(x, z) {
 export function building() {
   seed = 0; const things = Object.fromEntries([...PLAN.rooms, PLAN.hall].map((r) => [r.id, ROOMS[r.id].furnish(KIT, r)]));
   const zones = {}, z = (id) => (zones[id] ||= []);
-  for (const r of PLAN.rooms) { shellOf(r, z(r.id), z('ceil:' + r.id)); z(r.id).push(...things[r.id]); }
-  hallway(z('hall'), z('ceil:hall')); z('hall').push(...things.hall);
+  const shell = (r) => { shellOf(r, z(r.id), z('ceil:' + r.id)); z(r.id).push(...things[r.id]); }, last = roomOf('lobby');
+  for (const r of PLAN.rooms) if (r !== last) shell(r);
+  hallway(z('hall'), z('ceil:hall')); z('hall').push(...things.hall); shell(last);          // (the lobby last: the panels are dealt out in turn, and the other rooms keep theirs)
   // the control room's window: one big pane (parts.js), once from each side
   z('control').push(P('labWindow', 0, 6, 0, 'clear')); z('machine').push(P('labWindow', 0, 6, 2, 'clear'));
   // the hallway's windows, the same way
   for (const w of PLAN.windows) { const m = (w.from + w.to) / 2, R = roomOf(w.room), wide = String(w.to - w.from), low = R[w.ax === 'x' ? 'z' : 'x'][0] === w.at, t = w.ax === 'x' ? 0 : 1, [x, zz] = w.ax === 'x' ? [m, w.at] : [w.at, m]; z(w.room).push(P('hallWindow', x, zz, low ? t : t + 2, wide)); z('hall').push(P('hallWindow', x, zz, low ? t + 2 : t, wide)); }
+  // the lobby's glass fronts: from each side, the outer one's far side being the building's own front (rooms/lobby.js)
+  for (const w of PLAN.fronts) { const m = (w.from + w.to) / 2; z(w.a).push(P('lobbyGlass', w.at, m, 3, w.b === 'out' ? 'day' : 'inside')); if (w.b === 'out') z('front').push(P('lobbyFront', w.at, m, 1, 'door'), P('lobbyCanopy', w.at, m, 1, 'long'), P('lobbyPath', w.at, m, 1, 'yard')); else z(w.b).push(P('lobbyGlass', w.at, m, 1, 'inside')); }
   // (each doorway a zone of its own: it shows from both its rooms, whichever is drawn)
   for (const [x, zz, o, a] of PLAN.doors) z('door:' + a).push(P('wall', x, zz, o === 'h' ? 0 : 1, 'door'));
   // (no service cabinet on a stretch of wall the plan's ball goes through: sliced lengthwise it hides how the wall is made)
