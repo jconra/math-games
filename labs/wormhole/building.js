@@ -8,22 +8,32 @@ import { PLAN, roomOf, sideOf } from './plan.js?v=2';
 import { P, KIT, GRID } from './place.js?v=1';
 import { ROOMS } from './rooms/index.js?v=2';
 import { clashes } from './stands.js?v=2';
+import { PORTALS } from './see.js?v=1';
+
+// (what a person sees through the hallway's windows is drawn with them: see.js goes through its list of openings)
+for (const w of PLAN.windows) { const s = PLAN.pane.side, [y0, y1] = PLAN.pane.y, a = [w.from + s, w.to - s]; PORTALS.push({ a: 'hall', b: w.room, box: w.ax === 'x' ? [[a[0], y0, w.at - 0.25], [a[1], y1, w.at + 0.25]] : [[w.at - 0.25, y0, a[0]], [w.at + 0.25, y1, a[1]]] }); }
+const panesOn = (id, ax, at) => PLAN.windows.filter((w) => (id === 'hall' || w.room === id) && w.ax === ax && w.at === at).map((w) => [w.from, w.to]);
 
 const MIX = ['plain', 'plain', 'dark', 'plain', 'locker', 'plain'];
+// (the hallway has no blank dark panels: they looked like screens switched off. One stands only behind what hangs there: clashes, below)
+const HALL_MIX = ['plain', 'plain', 'plain', 'locker', 'plain', 'plain', 'plain'];
 let seed = 0;
 
 // one face of a wall: along `ax` ('x' or 'z') from a to b at `at`, facing `turn`. doors: where along it a door stands (the
-// door is drawn once, by the plan); gaps: [from, to] stretches left out (a window); mix: which panels it takes
-function wallRun(out, ax, at, a, b, turn, { doors = [], gaps = [], tall = false, bare = [], mix = MIX, cornice = 'cornice' } = {}) {
+// door is drawn once, by the plan); gaps: [from, to] stretches left out (a window); panes: the same for the hallway's windows, which
+// bring their own wall below and above (rooms/hall.js hallWindow); mix: which panels it takes
+function wallRun(out, ax, at, a, b, turn, { doors = [], gaps = [], panes = [], tall = false, bare = [], mix = MIX, cornice = 'cornice' } = {}) {
   const put = (piece, s, variant, more) => out.push(ax === 'x' ? P(piece, s, at, turn, variant, more) : P(piece, at, s, turn, variant, more));
-  const inGap = (s) => gaps.some(([g0, g1]) => s > g0 && s < g1), seg = [];
+  const inGap = (s) => gaps.some(([g0, g1]) => s > g0 && s < g1), inPane = (s) => panes.some(([g0, g1]) => s > g0 && s < g1), seg = [];
   for (let s = a; s < b - 0.01; s += 2) {
     const c = s + 1; if (inGap(c)) { seg.push([c, 2, 'gap']); continue; }
+    // (a window takes its panel from the row all the same, so that no wall further on changes for it)
+    if (inPane(c)) { seg.push([c, 2, 'pane']); seed++; continue; }
     const d = doors.find((q) => Math.abs(q - c) < 1.01);
-    if (d == null) seg.push([c, 2, mix[seed++ % mix.length]]); else seg.push([d > c ? c - 0.5 : c + 0.5, 1, 'half']);
+    if (d == null) seg.push([c, 2, mix[seed++ % mix.length]]); else { const h = d > c ? c - 0.5 : c + 0.5; seg.push([h, 1, inPane(h) ? 'pane' : 'half']); }
   }
   for (const [c, w, v] of seg) {
-    const one = w === 1;
+    const one = w === 1; if (v === 'pane') { put(one ? 'labTrim1' : 'trim', c, cornice); continue; }
     if (v !== 'gap') { put(one ? 'labWall1' : 'wall', c, one ? 'plain' : v); put(one ? 'labTrim1' : 'trim', c, 'base'); }
     put('labCore', c, (v === 'gap' ? 'over 2' : one ? 'wall 1' : 'wall 2') + (tall ? ' tall' : ''));
     if (!tall) put(one ? 'labTrim1' : 'trim', c, cornice);
@@ -32,7 +42,7 @@ function wallRun(out, ax, at, a, b, turn, { doors = [], gaps = [], tall = false,
   // (a tall room: the band between the storeys and a second storey of panels, right across over doors and windows)
   if (tall) for (let s = a + 1; s < b; s += 2) { put('filler', s, Math.abs(s) < 3 ? 'band' : 'ledge'); put('wall', s, 'plain', { deck: 1 }); put('trim', s, 'cornice', { deck: 1 }); }
   for (let s = a + 2; s < b - 0.01; s += 2) {
-    if (!doors.some((d) => Math.abs(d - s) < 0.5) && !gaps.some(([g0, g1]) => s > g0 + 0.1 && s < g1 - 0.1) && !bare.some(([g0, g1]) => s > g0 && s < g1)) put('rib', s, 'strip');
+    if (!doors.some((d) => Math.abs(d - s) < 0.5) && ![...gaps, ...panes].some(([g0, g1]) => s > g0 + 0.1 && s < g1 - 0.1) && !bare.some(([g0, g1]) => s > g0 && s < g1)) put('rib', s, 'strip');
     if (tall && !bare.some(([g0, g1]) => s > g0 && s < g1)) put('rib', s, 'strip', { deck: 1 });
   }
 }
@@ -43,7 +53,7 @@ function shellOf(r, out, ceil) {
   const gap = (ax, at) => (ax === 'x' && at === PLAN.window.z && (id === 'machine' || id === 'control') ? [PLAN.window.x] : []);
   // (a room may ask for stretches of a wall without ribs, other panels, another floor: its file's `shell`)
   const { bare = {}, mix = MIX, floor = () => 'deck' } = ROOMS[id].shell || {};
-  for (const [ax, at, a, b, t] of [['x', z0, x0, x1, 0], ['z', x0, z0, z1, 1], ['x', z1, x0, x1, 2], ['z', x1, z0, z1, 3]]) wallRun(out, ax, at, a, b, t, { doors: doorsOn(id, ax, at), gaps: gap(ax, at), tall, bare: bare[t] || [], mix });
+  for (const [ax, at, a, b, t] of [['x', z0, x0, x1, 0], ['z', x0, z0, z1, 1], ['x', z1, x0, x1, 2], ['z', x1, z0, z1, 3]]) wallRun(out, ax, at, a, b, t, { doors: doorsOn(id, ax, at), gaps: gap(ax, at), panes: panesOn(id, ax, at), tall, bare: bare[t] || [], mix });
   for (const [x, z, t] of [[x0, z0, 0], [x0, z1, 1], [x1, z1, 2], [x1, z0, 3]]) { out.push(P('corner', x, z, t, 'inside')); if (tall) out.push(P('corner', x, z, t, 'inside', { deck: 1 })); }
   for (let x = x0 + 1, i = 0; x < x1; x += 2, i++) for (let z = z0 + 1, j = 0; z < z1; z += 2, j++) {
     out.push(P('floor', x, z, (i + j) % 2, floor(x, z)));
@@ -55,7 +65,7 @@ function shellOf(r, out, ceil) {
 
 function hallway(out, ceil) {
   const H = PLAN.hall, [X0, X1] = H.outer.x, [Z0, Z1] = H.outer.z, [x0, x1] = H.inner.x, [z0, z1] = H.inner.z;
-  const o = (ax, at) => ({ doors: doorsOn('hall', ax, at) });
+  const o = (ax, at) => ({ doors: doorsOn('hall', ax, at), panes: panesOn('hall', ax, at), mix: HALL_MIX });
   wallRun(out, 'x', Z0, X0, X1, 0, o('x', Z0)); wallRun(out, 'x', Z1, X0, X1, 2, o('x', Z1)); wallRun(out, 'z', X0, Z0, Z1, 1, o('z', X0)); wallRun(out, 'z', X1, Z0, Z1, 3, o('z', X1));
   wallRun(out, 'x', z0, x0, x1, 2, o('x', z0)); wallRun(out, 'x', z1, x0, x1, 0, o('x', z1)); wallRun(out, 'z', x0, z0, z1, 3, o('z', x0)); wallRun(out, 'z', x1, z0, z1, 1, o('z', x1));
   for (const [x, z, t] of [[X0, Z0, 0], [X0, Z1, 1], [X1, Z1, 2], [X1, Z0, 3]]) out.push(P('corner', x, z, t, 'inside'));
@@ -88,10 +98,11 @@ function outside(skin, roof, under) {
   for (let x = -12; x <= 12; x += 4) under.push(P('labUnder', x, 1, 0, 'main'));
 }
 
-// things on the roof, set where the ball passes through some of them
+// things on the roof, set where the ball passes through some of them. The two stair huts stand so that the hatch at the foot of their
+// stairs is over the hallway, a ladder's width off a wall: the ladder up to it is in rooms/hall.js
 const ON_TOP = [
-  P('labTop', 1.0, -1.0, 0, 'mast'), P('labTop', 9.9, 7.6, 0, 'hut'), P('labTop', 11.4, 2.6, 1, 'air'), P('labTop', 11.4, -1.8, 1, 'air'), P('labTop', -8.0, 9.4, 0, 'tank'), P('labTop', -4.6, 9.4, 0, 'tank'),
-  P('labTop', 0.0, 11.9, 0, 'air'), P('labTop', 3.8, 9.2, 0, 'duct'), P('labTop', -11.7, 3.5, 1, 'air'), P('labTop', -11.0, -2.0, 1, 'duct'), P('labTop', -9.0, -7.6, 0, 'hut'), P('labTop', 3.0, -10.6, 0, 'tank'), P('labTop', -3.0, -11.6, 0, 'air'),
+  P('labTop', 1.0, -1.0, 0, 'mast'), P('labTop', 6.02, 10.39, 2, 'hut'), P('labTop', 11.4, 2.6, 1, 'air'), P('labTop', 11.4, -1.8, 1, 'air'), P('labTop', -8.0, 9.4, 0, 'tank'), P('labTop', -4.6, 9.4, 0, 'tank'),
+  P('labTop', 0.0, 11.9, 0, 'air'), P('labTop', 2.1, 9.2, 0, 'duct'), P('labTop', -11.7, 3.5, 1, 'air'), P('labTop', -11.0, -2.0, 1, 'duct'), P('labTop', -7.72, -8.19, 0, 'hut'), P('labTop', 3.0, -10.6, 0, 'tank'), P('labTop', -3.0, -11.6, 0, 'air'),
 ];
 // A TANK'S INSIDE, in its own frame (parts.js draws it): the water as wide as r, from its floor up to full
 export const TANK = { r: 1.09, floor: 4.77, full: 6.3 }, TANKS = ON_TOP.filter((p) => p.variant === 'tank').map((p) => [p.cell[0] + (p.off?.[0] || 0), p.cell[1] + (p.off?.[2] || 0)]);
@@ -102,12 +113,15 @@ export function waterLeft(S, x, z) {
   return Math.min(TANK.full, S.y + half);
 }
 // A STAIR HUT'S WELL, in the hut's own frame: the hole in the roof its stairs go down through [x from, to, z from, to], how deep
-// (just over the ceiling of the room below), and how far forward each step goes
-export const WELL = { at: [-0.75, 1.22, -1.22, -0.2], y: 3.2, go: 0.25 };
-const HUTS = ON_TOP.filter((p) => p.variant === 'hut').map((p) => [p.cell[0] + (p.off?.[0] || 0), p.cell[1] + (p.off?.[2] || 0)]);
+// (just over the ceiling of the room below), how far forward each step goes, and where the middle of the hatch in its floor is (parts.js hut)
+export const WELL = { at: [-0.75, 1.22, -1.22, -0.2], y: 3.2, go: 0.25, hatch: [0.72, -0.71] };
+// (the huts face up or down the page: k = 1, or -1 for one turned right round)
+const HUTS = ON_TOP.filter((p) => p.variant === 'hut').map((p) => { const k = p.turn === 2 ? -1 : 1; return [p.cell[0] + k * (p.off?.[0] || 0), p.cell[1] + k * (p.off?.[2] || 0), k]; });
+// where the hatches are, in the plan
+export const HATCHES = HUTS.map(([x, z, k]) => [x + k * WELL.hatch[0], z + k * WELL.hatch[1]]);
 // (the hole in the roof cell at x, z, in the cell's own frame, as its variant says it: '' where there is none)
 function holeIn(x, z) {
-  for (const [hx, hz] of HUTS) { const [a, b, c, d] = WELL.at, q = [hx + a - x, hx + b - x, hz + c - z, hz + d - z].map((v) => +Math.max(-1, Math.min(1, v)).toFixed(3)); if (q[1] - q[0] > 0.001 && q[3] - q[2] > 0.001) return ' ' + q.join(' '); }
+  for (const [hx, hz, k] of HUTS) { const [a, b, c, d] = k > 0 ? WELL.at : [-WELL.at[1], -WELL.at[0], -WELL.at[3], -WELL.at[2]], q = [hx + a - x, hx + b - x, hz + c - z, hz + d - z].map((v) => +Math.max(-1, Math.min(1, v)).toFixed(3)); if (q[1] - q[0] > 0.001 && q[3] - q[2] > 0.001) return ' ' + q.join(' '); }
   return '';
 }
 // the whole building: { name, grid, rooms: [{ id, name, pieces, things (those of its pieces that its own file placed) }] }
@@ -118,6 +132,8 @@ export function building() {
   hallway(z('hall'), z('ceil:hall')); z('hall').push(...things.hall);
   // the control room's window: one big pane (parts.js), once from each side
   z('control').push(P('labWindow', 0, 6, 0, 'clear')); z('machine').push(P('labWindow', 0, 6, 2, 'clear'));
+  // the hallway's windows, the same way
+  for (const w of PLAN.windows) { const m = (w.from + w.to) / 2, R = roomOf(w.room), wide = String(w.to - w.from), low = R[w.ax === 'x' ? 'z' : 'x'][0] === w.at, t = w.ax === 'x' ? 0 : 1, [x, zz] = w.ax === 'x' ? [m, w.at] : [w.at, m]; z(w.room).push(P('hallWindow', x, zz, low ? t : t + 2, wide)); z('hall').push(P('hallWindow', x, zz, low ? t + 2 : t, wide)); }
   // (each doorway a zone of its own: it shows from both its rooms, whichever is drawn)
   for (const [x, zz, o, a] of PLAN.doors) z('door:' + a).push(P('wall', x, zz, o === 'h' ? 0 : 1, 'door'));
   // (no service cabinet on a stretch of wall the plan's ball goes through: sliced lengthwise it hides how the wall is made)

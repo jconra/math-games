@@ -8,13 +8,15 @@ import { ROOMS } from './rooms/index.js?v=2';
 // WHAT HANGS ON A WALL must not stand in a post or a locker front: a plain panel has a post up its middle, a locker panel a
 // cabinet, and a rib stands every 2 m; the dark panel is flat. clashes(pieces): [what is in the way, the thing hung there]
 const HUNG = { screen: 0.36, breaker: 0.2, jbox: 0.2, extinguisher: 0.14 }, INWAY = { plain: 0.06, locker: 0.8, rib: 0.1 };
+// (a window from the hallway: nothing hangs over its glass; what is higher than its top may)
+const inGlass = (w, o) => (w.piece === 'hallWindow' && o[1] < PLAN.pane.y[1] ? +w.variant / 2 - 0.1 : null);
 export function clashes(pieces) {
   const out = [];
   for (const h of pieces) {
     const half = HUNG[h.piece] || +OWN[h.piece]?.hung || 0; if (half <= 0 || OWN[h.piece]?.hung === true) continue;
     const c = [1, 0, -1, 0][h.turn], s = [0, 1, 0, -1][h.turn], o = h.off || [0, 0, 0], at = [h.cell[0] + o[0] * c + o[2] * s, h.cell[1] - o[0] * s + o[2] * c], k = h.turn % 2;
     for (const w of pieces) {
-      const room = w.piece === 'rib' ? INWAY.rib : w.piece === 'wall' ? INWAY[w.variant] : null;
+      const room = w.piece === 'rib' ? INWAY.rib : w.piece === 'wall' ? INWAY[w.variant] : inGlass(w, o);
       if (room == null || w.deck || w.turn !== h.turn || Math.abs(w.cell[1 - k] - at[1 - k]) > 0.3) continue;
       if (Math.abs(w.cell[k] - at[k]) < half + room) out.push([w, h]);
     }
@@ -50,6 +52,8 @@ export function crowded(room, pieces) {
     // (nothing in the way of a door)
     for (const d of PLAN.doors) { const h = d[2] === 'h', q = h ? [d[0] - 0.6, d[0] + 0.6, d[1] - 1, d[1] + 1, 0, 2.2] : [d[0] - 1, d[0] + 1, d[1] - 0.6, d[1] + 0.6, 0, 2.2]; if (hit(b, q)) out.push(say(p) + ' stands in the way of the door at ' + d.slice(0, 2)); }
   }
+  // (nor before the glass of a window from the hallway, as high as the glass, nearer than the depth of its sill)
+  for (const w of PLAN.windows) if (w.room === room.id || room.outer) for (const { p, b } of things) { const [y0, y1] = PLAN.pane.y, a = [w.from, w.to], e = [w.at - 0.36, w.at + 0.36], q = w.ax === 'x' ? [...a, ...e, y0, y1] : [...e, ...a, y0, y1]; if (hit(b, q)) out.push(say(p) + ' stands in the window at ' + w.from + ' to ' + w.to); }
   // (a chair may be drawn up to its table or desk)
   const tucked = (a, b) => (a.piece === 'chair') !== (b.piece === 'chair') && [a, b].some((q) => ['table', 'desk', 'bench', 'labBench'].includes(q.piece));
   for (let i = 0; i < things.length; i++) for (let j = i + 1; j < things.length; j++) if (hit(things[i].b, things[j].b) && !tucked(things[i].p, things[j].p) && !(onTop(things[i], things[j]) || onTop(things[j], things[i]))) out.push(say(things[i].p) + ' stands in ' + say(things[j].p).slice(room.name.length + 2));
