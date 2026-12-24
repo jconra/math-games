@@ -4,14 +4,17 @@
 // (A room's file: README.md.)
 const CAGE = 8.32;                                        // (x: where the cage stands)
 const BANK = [1.3, 2.5, 3.7, 4.9];
+// (x: the backs of the capacitors by the door. The ball opens the outer two of each three, and leaves each more than half its foot
+// to stand on, and its bolts)
+const DOOR = 11.95;
 
 export function furnish({ P, on, N, W, S, E, BENCH, BOX }) {
   return [
     ...[...BANK.map((z) => -z).reverse(), ...BANK].map((z) => P('labCap', 6.39, z, W, 'bank')),
-    ...[-4.9, -3.7, -2.5, 2.5, 3.7, 4.9].map((z) => P('labCap', 12.45, z, E, 'bank')),
+    ...[-4.9, -3.7, -2.5, 2.5, 3.7, 4.9].map((z) => P('labCap', DOOR, z, E, 'free')),
     P('labGland', 6.22, 0, W, 'three'), P('labCage', CAGE, 0, W, 'gate'), P('labWarn', CAGE, -1.21, W, 'volts', { off: [0, 1.52, 0.04] }), P('labWarn', CAGE, 1.21, W, 'volts', { off: [0, 1.52, 0.04] }),
-    P('labEarth', 9, -6, N, 'pole'), P('labBench', 10.5, -5.58, N, 'drawers'), P('breaker', 11, -6, N, 'switches', { off: [0.34, 1.15, 0] }), P('jbox', 11, -6, N, 'plain', { off: [-0.36, 1.2, 0] }), on(BENCH, 'labThing', 10.05, -5.3, N, 'supply'), on(BENCH, 'labThing', 10.6, -5.26, N, 'meter -30'), on(BENCH, 'labThing', 11.05, -5.22, N, 'clipboard 14'),
-    P('cabinet', 9.1, 5.58, S, 'double'), P('extinguisher', 10.4, 6, S, 'red', { off: [0, 0.85, 0] }), P('crate', 10.95, 5.2, S, 'cart'), P('labWarn', 11, 6, S, 'volts', { off: [0, 1.75, 0.22] }), P('crate', 13.42, 2.6, E, 'small'), on(BOX, 'crate', 13.42, 2.6, S, 'small'),
+    P('labEarth', 8.72, -6, N, 'pole'), P('labBench', 9.98, -5.58, N, 'drawers'), P('breaker', 11, -6, N, 'switches', { off: [-0.26, 1.15, 0] }), P('jbox', 11, -6, N, 'plain', { off: [-0.68, 1.2, 0] }), on(BENCH, 'labThing', 9.57, -5.3, N, 'supply'), on(BENCH, 'labThing', 10.12, -5.26, N, 'meter -30'), on(BENCH, 'labThing', 10.57, -5.22, N, 'clipboard 14'),
+    P('cabinet', 9.1, 5.58, S, 'double'), P('extinguisher', 10.5, 6, S, 'red', { off: [0, 0.85, 0] }), P('crate', 13.4, -5, E, 'cart'), P('labWarn', 10.5, 6, S, 'volts', { off: [0, 1.88, 0.255] }), P('crate', 13.42, 2.6, E, 'small'), on(BOX, 'crate', 13.42, 2.6, S, 'small'),
   ];
 }
 // (no ribs where the machine's copper bars go through the wall)
@@ -22,6 +25,8 @@ export const shell = { bare: { 1: [[-0.7, 0.7]] } };
 // the next (1.2 m apart), a charge light and a gauge strip on its front. Its back at z = 0
 function capacitor(p, v, { COPPER, CERAMIC }) {
   p.slab('black', -0.52, 0.52, 0, 0.16, 0.02, 0.98, { r: 0.012 });
+  // (standing free, by the door: bolted down, a steel foot along its front and its back, four bolts in each)
+  if (v === 'free') for (const [a, b] of [[-0.06, 0.03], [0.97, 1.06]]) { p.slab('rail', -0.52, 0.52, 0, 0.02, a, b, { r: 0, cell: 1 }); for (const x of [-0.42, -0.14, 0.14, 0.42]) p.cyl('chrome', 0.016, 0.022, [x, 0.03, (a + b) / 2], null, 6); }
   p.slab('white', -0.48, 0.48, 0.16, 1.62, 0.06, 0.94, { r: 0.03, seg: 2, cell: 0.6 });
   // (two straps round it, each four thin bars: one box through the middle would show as a shelf where the ball cuts it)
   for (const y of [0.42, 1.36]) { for (const s of [-1, 1]) p.slab('black', s > 0 ? 0.475 : -0.5, s > 0 ? 0.5 : -0.475, y - 0.035, y + 0.035, 0.04, 0.96, { r: 0.006, cell: 1 }); for (const [a, b] of [[0.04, 0.065], [0.935, 0.96]]) p.slab('black', -0.475, 0.475, y - 0.035, y + 0.035, a, b, { r: 0.006, cell: 1 }); }
@@ -29,7 +34,7 @@ function capacitor(p, v, { COPPER, CERAMIC }) {
   for (let i = 0; i < 7; i++) p.glowSlab(i < 6 ? 'blue' : 'soft', -0.13, 0.13, 0.61 + i * 0.09, 0.66 + i * 0.09, 0.96, 0.966);
   p.slab('yellow', -0.48, 0.48, 0.2, 0.3, 0.94, 0.946, { r: 0.002, cell: 1 });
   p.slab('gun', -0.42, 0.42, 1.62, 1.7, 0.12, 0.88, { r: 0.012 });
-  for (const x of [-0.2, 0.2]) for (const z of [0.3, 0.7]) { p.cyl(COPPER, 0.15, 1.16, [x, 0.84, z], null, 18); p.cyl('black', 0.16, 0.08, [x, 0.27, z], null, 18); p.cyl('black', 0.16, 0.08, [x, 1.42, z], null, 18); }   // (wound inside: seen only where the ball cuts one open)
+  const N = v === 'free' ? 18 : 14; for (const x of [-0.2, 0.2]) for (const z of [0.3, 0.7]) { p.cyl(COPPER, 0.15, 1.16, [x, 0.84, z], null, N); p.cyl('black', 0.16, 0.08, [x, 0.27, z], null, N); p.cyl('black', 0.16, 0.08, [x, 1.42, z], null, N); }   // (wound inside: seen only where the ball cuts one open, as it does those by the door)
   for (const z of [0.3, 0.7]) {
     p.lathe(CERAMIC, [[0.001, 1.7], [0.1, 1.7], [0.1, 1.73], [0.06, 1.75], [0.1, 1.79], [0.06, 1.82], [0.1, 1.86], [0.06, 1.89], [0.09, 1.93], [0.05, 1.97], [0.05, 2.0], [0.001, 2.0]], 18, [0, 0, z]);
     p.cyl(COPPER, 0.07, 0.05, [0, 2.02, z], null, 18);
@@ -110,7 +115,7 @@ function earth(p, v, T) {
   hang([[x, 2.02, z + 0.02], [x + 0.09, 1.86, z + 0.03], [0.05, 1.6, 0.345], [0.05, 1.3, 0.335]]); hang([[0.2, 1.05, 0.33], [0.22, 0.85, 0.32], [0.2, 0.7, 0.305], [0.16, 0.62, 0.295]]); p.slab(COPPER, 0.02, 0.28, 0.57, 0.63, z0 + 0.03, z0 + 0.045, { r: 0 }); p.slab('chrome', 0.13, 0.19, 0.58, 0.65, z0 + 0.045, z0 + 0.08, { r: 0 });
 }
 export const parts = {
-  labCap: { name: 'Capacitor', variants: ['bank'], foot: [1.2, 2.1, 1], sizes: { bank: [-0.6, 0.6, 0.02, 0.98, 0, 2.08] }, build: capacitor },
+  labCap: { name: 'Capacitor', variants: ['bank', 'free'], foot: [1.2, 2.1, 1], sizes: { bank: [-0.6, 0.6, 0.02, 0.98, 0, 2.08], free: [-0.6, 0.6, -0.06, 1.06, 0, 2.08] }, build: capacitor },
   labGland: { name: 'Copper bars through the wall', variants: ['three'], foot: [1.3, 3, 1.1], hung: true, build: gland },
   labCage: { name: 'Wire cage', variants: ['gate'], foot: [11.5, 2.2, 0.2], sizes: { gate: [-5.76, 5.76, -0.09, 0.12, 0, 2.17] }, build: cage },
   labWarn: { name: 'Warning plate', variants: ['volts'], foot: [0.5, 0.6, 0.02], hung: true, build: warn },

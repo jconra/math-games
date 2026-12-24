@@ -5,7 +5,7 @@ const STAND = 0.62;                                       // how high the machin
 
 export function furnish({ P, on, N, W, S, E, TABLE, BENCH, BOX }) {
   return [
-    P('labStand', -11.6, -5.16, N, 'steel'), on(STAND, 'makerFab', -11.6, -5.16, N, 'Fabricator'), P('labStand', -9.35, -5.16, N, 'steel'), on(STAND, 'makerFab', -9.35, -5.16, N, 'Fabricator'), P('makerLab', -7.25, -5.08, N, 'ComputerConsole'), P('makerLarge', -7.66, -0.4, E, 'LargeFabricator'),
+    P('labStand', -11.52, -5.16, N, 'steel'), on(STAND, 'makerFab', -11.52, -5.16, N, 'Fabricator'), P('labStand', -9.35, -5.16, N, 'steel'), on(STAND, 'makerFab', -9.35, -5.16, N, 'Fabricator'), P('makerLab', -7.25, -5.08, N, 'ComputerConsole'), P('makerLarge', -7.66, -0.4, E, 'LargeFabricator'),
     P('labShelf', -13.23, -2.95, W, 'three'), P('crate', -13.2, -5.2, W, 'small'), on(BOX, 'crate', -13.2, -5.2, N, 'small'),
     P('bench', -11.75, 3.0, N, 'packing'), P('table', -8.85, 3.0, N, 'long'), P('chair', -8.6, 2.15, S, 'stool'), P('chair', -11.0, 3.9, S, 'stool'),
     on(TABLE, 'makerLab', -9.5, 3.08, S, 'RobotArm -12'), on(TABLE, 'makerLab', -9.0, 3.05, S, 'Centrifuge'), on(TABLE, 'makerLab', -8.55, 3.0, S, 'PipetteStation 8'), on(TABLE, 'makerLab', -8.15, 3.05, S, 'Microscope 12'),
@@ -29,6 +29,8 @@ function stand(p) {
   for (const s of [-1, 1]) { p.slab('black', -a, a, h - 0.15, h - 0.07, s > 0 ? b + 0.03 : -b - 0.06, s > 0 ? b + 0.06 : -b - 0.03, { r: 0.004, cell: 1 }); p.slab('black', s > 0 ? a + 0.03 : -a - 0.06, s > 0 ? a + 0.06 : -a - 0.03, h - 0.15, h - 0.07, -b, b, { r: 0.004, cell: 1 }); }
   p.slab('gun', -a - 0.02, a + 0.02, 0.13, 0.16, -b - 0.04, b + 0.04, { r: 0.005, cell: 1 });
   p.slab('white', -0.2, a - 0.01, 0.16, h - 0.07, -b, b + 0.01, { r: 0.01, cell: 0.8 });
+  // (the drawers stand on a plinth of their own, bolted to the floor: what the stand rests on when the ball has taken its other legs)
+  p.slab('black', -0.2, a - 0.01, 0, 0.13, -b, b + 0.01, { r: 0, cell: 1 }); p.slab('rail', -0.24, a - 0.01, 0, 0.012, b + 0.01, b + 0.09, { r: 0, cell: 1 }); for (const x of [-0.16, 0.12, 0.4]) p.cyl('chrome', 0.014, 0.016, [x, 0.02, b + 0.05], null, 6);
   for (const [y0, y1] of [[0.175, 0.32], [0.335, 0.465]]) { p.slab('white2', -0.185, a - 0.025, y0, y1, b + 0.01, b + 0.028, { r: 0.004, cell: 1 }); p.slab('black', 0.07, 0.25, y1 - 0.05, y1 - 0.03, b + 0.028, b + 0.04, { r: 0 }); }
 }
 export const parts = {

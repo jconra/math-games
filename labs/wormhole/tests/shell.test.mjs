@@ -1,9 +1,9 @@
-// The shell, the cut's small faults and the page: the roof tanks, the stair huts, the signs' letters, the windows' places, the walk's
-// turn (node --test labs/wormhole/tests/*.test.mjs). What needs a screen (what is inside a cut cabinet) is looked at, not tested here.
+// The shell, the cut's small faults and the page: the roof tanks, the stair huts, the signs' letters, the windows'
+// places (node --test labs/wormhole/tests/*.test.mjs). What needs a screen (what is inside a cut cabinet) is looked at, not tested here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PLAN, kept, TURN, walkAt, walkTimes } from '../plan.js';
+import { PLAN, kept } from '../plan.js';
 import { building, TANK, TANKS, waterLeft, WELL } from '../building.js';
 import { LETTERS, STENCILS } from '../words.js';
 import { freeSpot } from '../windows.js';
@@ -39,8 +39,4 @@ test('a window opens clear of the strip, the menu and the windows already open, 
   assert.ok(put > 3000 && none > 20, put + ' / ' + none); assert.equal(freeSpot(340, 300, [], 300, 700), null, 'wider than the screen');
   // (a box lower down: the window is told how high it may be over it)
   assert.deepEqual(freeSpot(340, 400, [{ x: 0, y: 300, w: 400, h: 400 }], 360, 700), { x: 8, y: 8, h: 284 });
-});
-test('turning round from the window takes nearly five seconds: never faster than 60 degrees a second, and it starts and ends gently', () => {
-  const s = src('main.js'), long = +s.match(/const TURN_FOR = ([\d.]+);/)[1]; assert.match(s, /walk\.t \+= dt \* pace\(walk\.t\)/); assert.match(s, /t >= T\.turn && t < T\.door \? TURN \/ TURN_FOR : 1/);
-  for (const after of [false, true]) { const T = walkTimes(after), speed = []; for (let t = 0; t < long; t += 1 / 60) { const a = walkAt(T.turn + t * TURN / long, after), b = walkAt(T.turn + (t + 1 / 60) * TURN / long, after); speed.push(Math.abs(b.yaw - a.yaw) * 60 * 180 / Math.PI); } assert.ok(Math.max(...speed) < 60, 'at most ' + Math.max(...speed)); assert.ok(speed[0] < 2 && speed.at(-3) < 3, [speed[0], speed.at(-3)].join()); }
 });

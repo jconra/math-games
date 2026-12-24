@@ -10,7 +10,7 @@ const S = PLAN.sphere, cap = building().rooms.find((r) => r.id === 'cap').pieces
 
 test('the capacitors by the door stand where the ball opens them; the bank behind the cage is whole', () => {
   const all = of('labCap'), door = all.filter((p) => p.cell[0] > 10), bank = all.filter((p) => p.cell[0] < 10);
-  near(door.map((p) => (boxOf(p)[2] + boxOf(p)[3]) / 2), [-4.9, -3.7, -2.5, 2.5, 3.7, 4.9]); for (const p of door) near([boxOf(p)[1]], [12.43]); assert.ok(door.filter((p) => side(p) === 0).length >= 4);
+  near(door.map((p) => (boxOf(p)[2] + boxOf(p)[3]) / 2), [-4.9, -3.7, -2.5, 2.5, 3.7, 4.9]); for (const p of door) near([boxOf(p)[1]], [12.01]); assert.ok(door.filter((p) => side(p) === 0).length >= 4);
   assert.equal(bank.length, 8); for (const p of bank) assert.equal(side(p), 1, p.cell.join());
 });
 test('the cage shuts off the whole bank: from wall to wall, in front of every capacitor of it, a person\'s way behind it', () => {

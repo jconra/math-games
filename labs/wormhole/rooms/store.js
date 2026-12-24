@@ -5,7 +5,7 @@ const TOP = 0.92;                                         // (how high the packi
 export function furnish({ P, on, N, W, S, E, BOX }) {
   return [
     // (the ball's edge comes down through the coil sections and through the row of bottles)
-    P('storeShelf', 7.4, 6.72, N, 'gloves'), P('storeShelf', 9.13, 6.72, N, 'cable'), P('storeShelf', 10.86, 6.72, N, 'coils'), P('cabinet', 12.34, 6.42, N, 'double'),
+    P('storeShelf', 7.4, 6.72, N, 'gloves'), P('storeShelf', 9.13, 6.72, N, 'cable'), P('storeShelf', 10.86, 6.72, N, 'coils'), P('storeBracket', 10.86, 6, N, 'steel'), P('cabinet', 12.34, 6.42, N, 'double'),
     P('storeBench', 6.24, 8.05, W, 'packing'), P('storeList', 6.25, 8.05, W, 'list'), on(TOP, 'storeThing', 6.62, 8.55, W, 'carton 4'), on(TOP, 'labThing', 6.72, 8.02, W, 'microscope 24'), on(TOP, 'labThing', 6.72, 7.74, W, 'tubes 12'), on(TOP, 'storeThing', 6.7, 7.5, W, 'tape -20'), on(TOP, 'storeThing', 6.55, 7.3, W, 'roll'),
     P('storeDrum', 6.63, 9.36, W, 'blue'), P('crate', 7.27, 9.3, S, 'small'), on(BOX, 'crate', 7.27, 9.3, E, 'small'), P('storeGas', 8.3, 9.78, S, 'four'),
     P('cabinet', 11.33, 9.58, S, 'double'), P('storeDrum', 12.3, 9.28, S, 'orange'), P('cabinet', 13.58, 7.72, E, 'double'), P('cabinet', 13.58, 8.96, E, 'double'),
@@ -14,7 +14,7 @@ export function furnish({ P, on, N, W, S, E, BOX }) {
 }
 // (no rib behind the packing list, nor behind the bottles)
 export const shell = { bare: { 1: [[7.5, 8.5]], 2: [[7.5, 8.5]] } };
-export const views = { store: { label: 'Store room', tip: 'Coil sections, cable, gloves and gas bottles, and the packing bench.', from: (after) => (after ? [[13.4, 1.75, 9.6], [9.2, 1.1, 7.6], 62] : [[11.9, 1.65, 9.0], [7.6, 1.0, 7.4], 66]) } };
+export const views = { store: { label: 'Store room', tip: 'Coil sections, cable, gloves and gas bottles, and the packing bench.', from: (after) => (after ? [[13.4, 1.75, 9.6], [9.2, 1.1, 7.6], 62] : [[11.35, 1.65, 8.6], [7.4, 1.0, 7.5], 72]) } };
 
 // ── the parts only this room has ──
 const CARD = { c: '#a5814f', r: 0.9, m: 0, w: 0.3 }, CARD2 = { c: '#8a6a40', r: 0.9, m: 0, w: 0.3 }, PAPER = { c: '#e4e2da', r: 0.9, m: 0, w: 0.05 }, INK = { c: '#1b1e24', r: 0.9, m: 0, w: 0 }, BLUE = { c: '#2c5f86', r: 0.6, m: 0, w: 0.2 }, BRASS = { c: '#b08a3c', r: 0.35, m: 0.8, w: 0.3 }, WOOD = { c: '#7d6445', r: 0.85, m: 0, w: 0.4 };
@@ -37,6 +37,17 @@ function rack(p, T, words) {
   for (const x of [-L + 0.02, L - 0.02]) for (const z of [-D + 0.02, D - 0.02]) p.slab('black', x - 0.02, x + 0.02, 0, 2.0, z - 0.02, z + 0.02, { r: 0, cell: 1 });
   LEVELS.forEach((y, i) => { p.slab('grey', -L, L, y, y + 0.03, -D, D, { r: 0, cell: 0.8 }); if (i < 3) { p.slab('orange', -L, L, y - 0.025, y + 0.035, D, D + 0.012, { r: 0, cell: 1 }); const w = Math.max(0.3, words[i].length * 0.05 + 0.04); p.slab(PAPER, -w / 2, w / 2, y - 0.03, y + 0.04, D + 0.012, D + 0.015, { r: 0 }); print(p, T, words[i], 0, y - 0.016, 0.042, D + 0.0165); } });
   for (const s of [-1, 1]) p.box('gun', [0.012, 0.8, 0.02], [s * (L - 0.02), 1.0, 0], [0.72 * s, 0, 0], { r: 0 });
+  // (a rail on the floor under the lowest shelf, front and back, from end to end)
+  for (const s of [-1, 1]) p.slab('black', -L + 0.04, L - 0.04, 0, LEVELS[0], s * (D - 0.02) - 0.02, s * (D - 0.02) + 0.02, { r: 0, cell: 1 });
+}
+// WHAT HOLDS THE COIL SHELF TO THE WALL (copper is heavy, and the ball takes its far posts): two steel uprights bolted to the wall, an arm
+// and a strut from each under every shelf. Its back at z = 0, the wall's line; the shelf's middle is at z = 0.72
+function bracket(p, v, { PI }) {
+  const F = 0.22, to = 0.72 + D - 0.01;
+  for (const x of [-0.28, 0.28]) {
+    p.slab('gun', x - 0.03, x + 0.03, 0.42, 2.0, F, F + 0.03, { r: 0, cell: 1 }); for (const y of [0.5, 1.12, 1.72]) p.cyl('chrome', 0.014, 0.02, [x, y, F + 0.038], [PI / 2, 0, 0], 6);
+    for (const y of LEVELS.slice(1)) { p.slab('gun', x - 0.018, x + 0.018, y - 0.045, y, F + 0.03, to, { r: 0, cell: 1 }); p.box('gun', [0.024, 0.024, 0.42], [x, y - 0.17, F + 0.17], [-0.72, 0, 0], { r: 0 }); }
+  }
 }
 // a reel of cable standing on its rims, its axle along x: r its rims, w its width, how full, the cable's colour
 function reel(p, { PI }, x, y, z, r, w, surf, rim = WOOD) {
@@ -78,21 +89,25 @@ const STOCK = {
   },
 };
 
-// FOUR GAS BOTTLES and an empty place on a low tray, a rail and two chains holding them to the wall; the back at z = 0. Real walls (tube, and a
-// shoulder drawn inside and out), so the ball opens them as hollow steel; it goes
-// through the fourth, and the empty place is where it would have left a bottle's top hanging with no foot
+// FOUR GAS BOTTLES in two pairs on a low tray, each pair chained twice to a rail on the wall; the back at z = 0. Real walls (tube, and
+// a shoulder drawn inside and out), so the ball opens them as hollow steel; it goes through the third, which keeps half its foot and
+// its chains, and the gap between the pairs is where it would have left a bottle's top hanging with no foot
+export const GAS = [-0.58, -0.345, 0.32, 0.56];
 function gas(p, v, T) {
-  const { tube, PI } = T; p.slab('black', -0.68, 0.68, 0, 0.03, 0.02, 0.33, { r: 0, cell: 1 }); p.slab('orange', -0.68, 0.68, 0.03, 0.07, 0.318, 0.33, { r: 0, cell: 1 }); for (const y of [0.55, 1.12]) p.slab('gun', -0.7, 0.7, y - 0.02, y + 0.02, 0, 0.035, { r: 0, cell: 1 });
+  const { tube, PI } = T; p.slab('black', -0.7, 0.7, 0, 0.03, 0.02, 0.33, { r: 0, cell: 1 }); p.slab('orange', -0.7, 0.7, 0.03, 0.07, 0.318, 0.33, { r: 0, cell: 1 }); for (const y of [0.55, 1.12]) p.slab('gun', -0.7, 0.7, y - 0.02, y + 0.02, 0, 0.035, { r: 0, cell: 1 });
   const K = [['N2', '#2b2e33'], ['AR', '#3f7a4c'], ['HE', '#8a5a33'], ['HE', '#8a5a33']].map(([n, c]) => [n, { c, r: 0.45, m: 0.2, w: 0.5 }]), BODY = { c: '#a9adad', r: 0.42, m: 0.25, w: 0.7 }, r = 0.115, z = 0.165;
   K.forEach(([name, col], i) => {
-    const x = [-0.54, -0.27, 0.27, 0.54][i], h = 1.2 + (i === 1 ? 0.06 : 0); tube(p, BODY, r, 0.009, 'y', 0.05, h, [x, z], 18); p.lathe(BODY, [[0.001, 0.034], [r - 0.01, 0.034], [r, 0.05], [r - 0.01, 0.055], [0.001, 0.048]], 16, [x, 0, z]);
+    const x = GAS[i], h = 1.2 + (i === 0 ? 0.06 : 0); tube(p, BODY, r, 0.009, 'y', 0.05, h, [x, z], 18); p.lathe(BODY, [[0.001, 0.034], [r - 0.01, 0.034], [r, 0.05], [r - 0.01, 0.055], [0.001, 0.048]], 16, [x, 0, z]);
     p.lathe(col, [[r + 0.001, h - 0.02], [r + 0.001, h], [r * 0.9, h + 0.07], [r * 0.55, h + 0.125], [0.032, h + 0.15], [0.032, h + 0.19], [0.02, h + 0.19], [0.02, h + 0.14], [r * 0.5, h + 0.113], [r * 0.82, h + 0.062], [r - 0.009, h], [r - 0.009, h - 0.02]], 16, [x, 0, z]);
     p.cyl(BRASS, 0.016, 0.08, [x, h + 0.225, z], null, 8); p.cyl(BRASS, 0.011, 0.06, [x, h + 0.225, z + 0.03], [PI / 2, 0, 0], 6); p.cyl(i === 2 ? 'orange' : 'black', 0.03, 0.02, [x, h + 0.275, z], null, 8);
     p.slab(PAPER, x - 0.055, x + 0.055, 0.78, 0.92, z + r - 0.014, z + r + 0.002, { r: 0 }); print(p, T, name, x, 0.825, 0.055, z + r + 0.0035);
     if (i === 3) { p.cyl('chrome', 0.03, 0.02, [x + 0.05, h + 0.25, z + 0.075], [PI / 2, 0, 0], 10); p.cyl('chrome', 0.03, 0.02, [x - 0.035, h + 0.25, z + 0.075], [PI / 2, 0, 0], 10); p.cyl(BRASS, 0.018, 0.08, [x, h + 0.225, z + 0.07], [0, 0, PI / 2], 8); }
   });
-  // (a chain: links turned each way about, from a hook on the rail, along the bottles' fronts, and back)
-  for (const y of [0.55, 1.12]) { const pts = [[-0.69, y, 0.03], [-0.67, y - 0.01, 0.17], [-0.58, y - 0.02, 0.292], [-0.25, y - 0.03, 0.296], [-0.12, y - 0.06, 0.27], [0.12, y - 0.06, 0.27], [0.25, y - 0.03, 0.296], [0.58, y - 0.02, 0.292], [0.67, y - 0.01, 0.17], [0.69, y, 0.03]]; let n = 0; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), m = Math.round(l / 0.036); for (let k = 0; k < m; k++) { const t = (k + 0.5) / m, q = a.map((c, j) => c + (b[j] - c) * t); p.box('chrome', n++ % 2 ? [0.044, 0.022, 0.006] : [0.044, 0.006, 0.022], q, [0, -Math.atan2(b[2] - a[2], b[0] - a[0]), 0], { r: 0 }); } } }
+  // (a chain: links turned each way about, from a hook on the rail, round the pair's fronts, and back to the rail beside it)
+  for (const y of [0.55, 1.12]) for (const [a0, b0] of [[-0.69, -0.2], [0.19, 0.69]]) {
+    const pts = [[a0, y, 0.03], [a0 + 0.005, y - 0.01, 0.17], [a0 + 0.09, y - 0.02, 0.292], [b0 - 0.09, y - 0.02, 0.292], [b0 - 0.005, y - 0.01, 0.17], [b0, y, 0.03]]; let n = 0; for (const x of [a0, b0]) p.cyl('chrome', 0.012, 0.03, [x, y, 0.045], [PI / 2, 0, 0], 6);
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), m = Math.round(l / 0.036); for (let k = 0; k < m; k++) { const t = (k + 0.5) / m, q = a.map((c, j) => c + (b[j] - c) * t); p.box('chrome', n++ % 2 ? [0.044, 0.022, 0.006] : [0.044, 0.006, 0.022], q, [0, -Math.atan2(b[2] - a[2], b[0] - a[0]), 0], { r: 0 }); } }
+  }
 }
 // A STEEL DRUM, 0.88 m high: a real wall, two rolled ribs, a lid with its bung, a label
 function drum(p, v, T) {
@@ -138,6 +153,6 @@ const def = (name, sizes, build, more) => ({ name, variants: Object.keys(sizes),
 export const parts = {
   storeShelf: def('Store room shelf', { gloves: [-0.85, 0.85, -0.29, 0.31, 0, 2.21], cable: [-0.85, 0.85, -0.29, 0.31, 0, 2.23], coils: [-0.85, 0.85, -0.29, 0.31, 0, 2.23] }, (p, v, T) => STOCK[v](p, T), { foot: [1.7, 2.2, 0.6] }),
   storeGas: def('Gas bottles, chained', { four: [-0.7, 0.7, 0, 0.33, 0, 1.55] }, gas), storeDrum: def('Drum', { blue: [-0.3, 0.3, -0.3, 0.3, 0, 0.88], orange: [-0.3, 0.3, -0.3, 0.3, 0, 0.88] }, drum),
-  storeBench: def('Small packing bench', { packing: [-0.88, 0.88, 0, 0.7, 0, 0.92] }, bench, { foot: [1.8, 1.1, 0.7], top: TOP }), storeList: def('Packing list', { list: [-0.8, 0.8, 0, 0.26, 1.22, 2.08] }, list, { hung: 0.8 }),
+  storeBench: def('Small packing bench', { packing: [-0.88, 0.88, 0, 0.7, 0, 0.92] }, bench, { foot: [1.8, 1.1, 0.7], top: TOP }), storeBracket: { name: 'Shelf brackets on the wall', variants: ['steel'], foot: [0.7, 2, 1], hung: 0.31, build: bracket }, storeList: def('Packing list', { list: [-0.8, 0.8, 0, 0.26, 1.22, 2.08] }, list, { hung: 0.8 }),
   storeThing: def('On the packing bench', { carton: [-0.33, 0.33, -0.27, 0.27, 0, 0.27], roll: [-0.08, 0.07, -0.28, 0.28, 0, 0.2], tape: [-0.03, 0.04, -0.08, 0.15, 0, 0.11] }, thing), storeTrolley: def('Hand trolley', { loaded: [-0.27, 0.27, -0.25, 0.36, 0, 1.28] }, trolley),
 };
