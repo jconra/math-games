@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLAN, kept, roomOf } from '../plan.js';
 import { building, HATCHES, WELL } from '../building.js';
-import { PORTALS } from '../see.js?v=1';          // (the same copy that building.js adds to)
+import { PORTALS } from '../see.js';
 import { crowded, boxOf } from '../stands.js';
 import { LINES, LADDERS, REACH } from '../rooms/hall.js';
 import { ROOM_SIGNS } from '../words.js';

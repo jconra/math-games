@@ -12,9 +12,9 @@ import { circle, line, bend, rrect, rectLoop, MeshData, fixWinding } from '../..
 import { SCREEN_RECT } from '../../pi-nebula/kit/tex.js';
 import { column, COPPER, CERAMIC } from './machines.js?v=2';
 import { sides } from './shapes.js?v=1';
-import { SIGNS } from './words.js?v=2';
-import { ROOMS } from './rooms/index.js?v=2';
-import { TANK, WELL } from './building.js?v=5';
+import { SIGNS } from './words.js?v=3';
+import { ROOMS } from './rooms/index.js?v=3';
+import { TANK, WELL } from './building.js?v=6';
 
 const PI = Math.PI;
 export const CONCRETE = { c: '#86847e', r: 0.95, m: 0, w: 0.9 };

@@ -5,8 +5,8 @@
 // the lab's floor is level with the grass. For the ball lifted out on its own: the earth it brought with it, its cut side.
 import * as THREE from 'three';
 import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
-import { BALL } from './cut.js?v=5';
-import { FOOT } from './plan.js?v=2';
+import { BALL } from './cut.js?v=6';
+import { FOOT } from './plan.js?v=3';
 
 export const SUN = new THREE.Vector3(0.5, 0.82, 0.58).normalize();
 const NOISE = `float h2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }

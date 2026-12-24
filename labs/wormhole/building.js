@@ -4,14 +4,10 @@
 // cells here (kit/grid.js: a room may bring its own), so a piece's cell is simply its place in the plan, in metres (place.js).
 // Zones (each its own meshes): a room each and its ceiling ('ceil:' and the room), each doorway ('door:' and its room), the roof ('roof') and what stands on it
 // ('top'), so all three can be lifted off to look in; the outside walls ('skin'); what is under the floor ('under').
-import { PLAN, roomOf, sideOf } from './plan.js?v=2';
+import { PLAN, roomOf, sideOf } from './plan.js?v=3';
 import { P, KIT, GRID } from './place.js?v=1';
-import { ROOMS } from './rooms/index.js?v=2';
-import { clashes } from './stands.js?v=2';
-import { PORTALS } from './see.js?v=1';
-
-// (what a person sees through the hallway's windows is drawn with them: see.js goes through its list of openings)
-for (const w of PLAN.windows) { const s = PLAN.pane.side, [y0, y1] = PLAN.pane.y, a = [w.from + s, w.to - s]; PORTALS.push({ a: 'hall', b: w.room, box: w.ax === 'x' ? [[a[0], y0, w.at - 0.25], [a[1], y1, w.at + 0.25]] : [[w.at - 0.25, y0, a[0]], [w.at + 0.25, y1, a[1]]] }); }
+import { ROOMS } from './rooms/index.js?v=3';
+import { clashes } from './stands.js?v=3';
 const panesOn = (id, ax, at) => PLAN.windows.filter((w) => (id === 'hall' || w.room === id) && w.ax === ax && w.at === at).map((w) => [w.from, w.to]);
 
 const MIX = ['plain', 'plain', 'dark', 'plain', 'locker', 'plain'];

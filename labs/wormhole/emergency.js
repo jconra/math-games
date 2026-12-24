@@ -8,7 +8,7 @@
 //   WHAT they light: a little of what is near, worked out a pixel at a time (lampsAt, put into the lab's materials by
 //   cut.js as the day is), each lamp only its own room or its own side of the hallway: there is no light through a wall.
 // Plain numbers and shader text, no three.js, so the tests read it as it is.
-import { PLAN, sideOf } from './plan.js?v=2';
+import { PLAN, sideOf } from './plan.js?v=3';
 
 // kind: 'slant' a lamp on the slant over a wall, 'wall' one flat on a tall wall, 'over' an EXIT sign over a door under the
 // slant, 'flat' one over a door in the tall room. x, z: the wall's line; turn: the wall it is on (0 N, 1 W, 2 S, 3 E)

@@ -25,7 +25,7 @@
 // From inside the ball none of this shows: the cut faces outward.
 import * as THREE from 'three';
 import { builtPiece, expand, compact } from '../../pi-nebula/kit/layout.js';
-import { sideOf } from './plan.js?v=2';
+import { sideOf } from './plan.js?v=3';
 import { daylight, dayUniforms, DAY_GLSL } from './daylight.js?v=1';
 import { cutLamps, lamplight, lampUniforms, batteryGlass, LAMP_GLSL } from './emergency.js?v=1';
 import { U as KU } from '../../pi-nebula/kit/materials.js';
