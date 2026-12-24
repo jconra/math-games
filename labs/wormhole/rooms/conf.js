@@ -249,7 +249,7 @@ function model(p, v, { COPPER }) { p.slab('black', -0.16, 0.16, 0, 0.03, -0.12, 
 
 const def = (name, sizes, build, more) => ({ name, variants: Object.keys(sizes), accepts: (v) => v.split(' ')[0] in sizes, sizes, build, ...more });
 export const parts = {
-  labScreen: def('Big wall screen', { wall: [-1.55, 1.55, 0, 0.1, 0.8, 2.44] }, bigScreen, { foot: [3.1, 1.6, 0.2], hung: true }),
+  labScreen: def('Big wall screen', { wall: [-1.55, 1.55, 0, 0.1, 0.8, 2.44] }, bigScreen, { foot: [3.1, 1.6, 0.2], hung: 1.55 }),
   confBoard: def('Whiteboard with the plan of the test', { plan: [-1.42, 1.42, 0, 0.2, 0.9, 2.35] }, board, { foot: [2.9, 1.5, 0.2], hung: 1.42 }),
   confFrame: def('Framed drawing', { lab: [-0.48, 0.48, 0, 0.03, 1.35, 2.05], column: [-0.48, 0.48, 0, 0.03, 1.35, 2.05], field: [-0.48, 0.48, 0, 0.03, 1.35, 2.05] }, frame, { hung: 0.48 }),
   confTable: def('Meeting table', { long: [-0.8, 0.8, -3, 3, 0, 0.755] }, table, { foot: [1.6, 0.8, 6], top: TOP }), confRug: def('Rug', { grey: [-2.3, 2.3, -3.75, 3.75, 0, 0.005] }, rug, { foot: [4.6, 0.1, 7.5] }),

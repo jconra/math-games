@@ -4,7 +4,7 @@
 export function furnish({ P, on, N, W, S, E, BOX }) {
   return [
     P('closetShelf', 3.24, 6.7, N, 'cleaning'), P('cabinet', 4.75, 6.42, N, 'double'), P('cabinet', 5.58, 7.78, E, 'double'),
-    P('closetHooks', 2.25, 8.05, W, 'coats'), P('closetMop', 2.72, 9.32, S, 'bucket 20'), P('closetSign', 2.75, 8.6, W, 'wet 12'), P('closetTools', 2.9, 9.78, S, 'broom'),
+    P('closetHooks', 2.25, 8.05, W, 'coats'), P('closetMop', 2.72, 9.32, S, 'bucket 20'), P('closetSign', 2.75, 8.6, W, 'wet 12'), P('closetTools', 2.95, 9.78, S, 'broom'),
     P('closetAid', 5.78, 8.8, E, 'box'), P('closetTorch', 5.78, 9.3, E, 'charger'), P('crate', 5.3, 8.98, E, 'small'), P('closetStool', 3.75, 7.35, N, 'steps -12'),
   ];
 }

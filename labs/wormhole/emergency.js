@@ -2,7 +2,8 @@
 // leaves whole, so that it is dark but a person can find the way. Asked whether anything should still glow, the game's maker
 // said: "yes: a few red battery lamps and a glowing exit sign, so it is dark but you can find your way".
 //   WHERE they hang, for the whole building, is the list below, not in the rooms' files: rooms/index.js adds each room's
-//   own to what its file placed (withLamps). Up on the slant where wall meets ceiling, clear of every post and window.
+//   own to what its file placed (withLamps). Up on the slant where wall meets ceiling, clear of every post, rib and window, and of the next wall's
+//   slant. Each has its whole body in front of what it hangs on (BODY, below, is asked of by tests/lamps.test.mjs).
 //   WHEN they glow: only with the power out (cut.js reads it off the kit's own lamps). With the power on they are dark red
 //   glass, with a small green light that says they are charged. One the ball took, or cut through, never glows (cutLamps).
 //   WHAT they light: a little of what is near, worked out a pixel at a time (lampsAt, put into the lab's materials by
@@ -14,16 +15,19 @@ import { PLAN, sideOf } from './plan.js?v=4';
 // slant, 'flat' one over a door in the tall room. x, z: the wall's line; turn: the wall it is on (0 N, 1 W, 2 S, 3 E)
 const { outer: O, inner: I } = PLAN.hall, SIDE = { n: [O.x[0], O.x[1], O.z[0], I.z[0]], s: [O.x[0], O.x[1], I.z[1], O.z[1]], w: [O.x[0], I.x[0], O.z[0], O.z[1]], e: [I.x[1], O.x[1], O.z[0], O.z[1]] };
 export const LAMPS = [
-  { room: 'control', kind: 'slant', x: 1.35, z: 6, turn: 0, glow: 5 }, { room: 'control', kind: 'over', x: 0, z: 10, turn: 2, glow: 1.2 },
+  { room: 'control', kind: 'slant', x: 0.98, z: 6, turn: 0, glow: 5 }, { room: 'control', kind: 'over', x: 0, z: 10, turn: 2, glow: 1.2 },
   { room: 'machine', kind: 'wall', x: -6, z: -1.5, turn: 1, up: 4.3, glow: 40 }, { room: 'machine', kind: 'flat', x: 0, z: -6, turn: 0, glow: 1.6 },
   { room: 'hall', side: 'n', kind: 'slant', x: -5, z: -10, turn: 0, glow: 5 }, { room: 'hall', side: 'n', kind: 'slant', x: 5, z: -10, turn: 0, glow: 5 },
-  { room: 'hall', side: 'e', kind: 'slant', x: 18, z: 2, turn: 3, glow: 5 }, { room: 'hall', side: 'w', kind: 'slant', x: -18, z: 2, turn: 1, glow: 5 },
+  { room: 'hall', side: 'e', kind: 'slant', x: 18, z: 1, turn: 3, glow: 5 }, { room: 'hall', side: 'w', kind: 'slant', x: -18, z: 1, turn: 1, glow: 5 },
   { room: 'hall', side: 's', kind: 'slant', x: -5, z: 10, turn: 0, glow: 5 }, { room: 'hall', side: 's', kind: 'slant', x: 5, z: 10, turn: 0, glow: 5 },
 ];
 
 // ── each lamp's own frame: its wall behind it (z = 0 the wall's line), y up ──
 const SLANT = { y: 2.746, z: 0.446 }, R2 = Math.SQRT1_2, FLAT = 0.22;
 const PART = { slant: ['labBattery', 'slant'], wall: ['labBattery', 'wall'], over: ['labExit', 'over'], flat: ['labExit', 'flat'] };
+// the sides of each one's body, from its wall's line and up [z, y]: none of it behind the slant (y = 2.3 + z) or the wall's face
+export const BODY = { slant: [[-0.1, 0], [0.1, 0], [0.1, 0.155], [-0.1, 0.155]].map(([s, o]) => [SLANT.z + (s + o) * R2, SLANT.y + (s - o) * R2]), wall: [[FLAT, -0.1], [FLAT + 0.155, -0.1], [FLAT + 0.155, 0.1], [FLAT, 0.1]],
+  over: [[0.228, 2.525], [0.494, 2.525], [0.494, 2.755], [0.458, 2.755]], flat: [[FLAT, 2.525], [FLAT + 0.074, 2.525], [FLAT + 0.074, 2.755], [FLAT, 2.755]] };
 // where the light comes from and which way it looks; and the box it is all in: [x0, x1, y0, y1, z0, z1]
 const FROM = { slant: [[0, SLANT.y - 0.075, SLANT.z + 0.075], [0, -R2, R2], [-0.23, 0.23, 2.62, 2.84, 0.35, 0.6]], wall: [[0, 0, FLAT + 0.1], [0, 0, 1], [-0.23, 0.23, -0.11, 0.11, FLAT, FLAT + 0.14]],
   over: [[0, 2.64, 0.55], [0, 0, 1], [-0.25, 0.25, 2.52, 2.76, 0.22, 0.52]], flat: [[0, 2.64, FLAT + 0.12], [0, 0, 1], [-0.25, 0.25, 2.52, 2.76, FLAT, FLAT + 0.1]] };
@@ -57,10 +61,11 @@ function battery(p, v, { PI }) {
   p.glowSlab([0.35, 2.2, 0.7], 0.165, 0.19, 0.035, 0.06, 0.105, 0.109);
   for (const { geo } of p.parts.slice(from)) if (v === 'slant') { geo.rotateX(PI / 4); geo.translate(0, SLANT.y, SLANT.z); } else geo.translate(0, 0, FLAT);
 }
-// EXIT over a door: a white face in a dark box, the word in red strokes that glow
+// EXIT over a door: a white face in a dark box (under the slant a wedge, its back lying on it), the word in red strokes that glow
 function exit(p, v, { PI }) {
   const o = { r: 0 }, z = v === 'over' ? 0.5 : FLAT + 0.08, y = 2.64, h = 0.13, w = 0.07, t = 0.021, X = [-0.165, -0.05, 0.045, 0.14], z0 = z, z1 = z + 0.012, bar = (x0, x1, y0, y1) => p.glowSlab(WORD, x0, x1, y + y0, y + y1, z0, z1), a = h / 2;
-  p.slab('black', -0.25, 0.25, 2.525, 2.755, v === 'over' ? 0.24 : FLAT, z - 0.006, { r: 0.008 }); p.slab('white2', -0.225, 0.225, 2.55, 2.73, z - 0.006, z, o);
+  // (drawn in its own side view and pushed out along the wall)
+  p.extrude('black', BODY[v].map(([a, b]) => [-a, b]), 0.5, 0.006).rotateY(PI / 2).translate(-0.25, 0, 0); p.slab('white2', -0.225, 0.225, 2.55, 2.73, z - 0.006, z, o);
   const [E, K, L, T] = X; bar(E - w / 2, E - w / 2 + t, -a, a); for (const q of [-a, -t / 2, a - t]) bar(E - w / 2 + t, E + w / 2, q, q + t);
   for (const s of [-1, 1]) asGlow(p, p.box('red', [t, Math.hypot(h, w) - 0.012, 0.012 + s * 0.0004], [K, y, (z0 + z1) / 2], [0, 0, s * Math.atan2(w - t, h)], o), WORD);
   bar(L - t / 2, L + t / 2, -a, a); bar(T - w / 2, T + w / 2, a - t, a); bar(T - t / 2, T + t / 2, -a, a - t);

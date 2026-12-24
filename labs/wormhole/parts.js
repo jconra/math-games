@@ -15,6 +15,7 @@ import { sides } from './shapes.js?v=1';
 import { SIGNS } from './words.js?v=4';
 import { ROOMS } from './rooms/index.js?v=4';
 import { TANK, WELL } from './building.js?v=7';
+import { lowLamp, highLamp, VARIANT } from './ceilings.js?v=1';
 
 const PI = Math.PI;
 export const CONCRETE = { c: '#86847e', r: 0.95, m: 0, w: 0.9 };
@@ -245,6 +246,7 @@ const def = (name, at, variants, foot, build, more) => ({ name, group: 'Wormhole
 export const LAB_PIECES = {
   labWall1: def('Wall panel, a metre wide', 'edge', ['plain'], [1, 3, 0.3], (p) => wallPanel(p, 'plain', { w: 1 })),
   labTrim1: def('Trim, a metre wide', 'edge', ['base', 'cornice'], [1, 0.4, 0.6], (p, v) => trim(p, v, { w: 1 })),
+  labCeiling: def('Ceiling with a lamp', 'cell', ['light'], [2, 0.4, 2], (p, v) => lowLamp(p, v, { rrect, rectLoop, PI }), { accepts: (v) => VARIANT.test(v), y: 2.8 }), labCeilbig: def('High ceiling', 'cell', ['light', 'coffer'], [2, 0.4, 2], highLamp, { accepts: (v) => VARIANT.test(v), y: 6.6 }),
   labWindow: def('Big window', 'edge', ['clear'], [4, 3, 0.4], bigWindow),
   labShelf: def('Shelving with cases', 'free', ['three'], [2.9, 2.3, 0.7], shelf),
   labBench: def('Workbench', 'free', ['drawers'], [1.8, 1, 0.7], workbench),

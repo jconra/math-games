@@ -6,8 +6,8 @@ import { FOOT_OF } from './things.js?v=2';
 import { ROOMS } from './rooms/index.js?v=4';
 
 // WHAT HANGS ON A WALL must not stand in a post or a locker front: a plain panel has a post up its middle, a locker panel a
-// cabinet, and a rib stands every 2 m; the dark panel is flat. clashes(pieces): [what is in the way, the thing hung there]
-const HUNG = { screen: 0.36, breaker: 0.2, jbox: 0.2, extinguisher: 0.14 }, INWAY = { plain: 0.06, locker: 0.8, rib: 0.1 };
+// cabinet, a metre-wide panel a post too, a rib stands every 2 m and a black post in each corner; the dark panel is flat. clashes(pieces): [what is in the way, the thing hung there]
+const HUNG = { screen: 0.36, breaker: 0.2, jbox: 0.2, extinguisher: 0.14 }, INWAY = { plain: 0.06, locker: 0.8, rib: 0.1, corner: 0.36 };
 // (a window from the hallway: nothing hangs over its glass; what is higher than its top may)
 const inGlass = (w, o) => (w.piece === 'hallWindow' && o[1] < PLAN.pane.y[1] ? +w.variant / 2 - 0.1 : null);
 export function clashes(pieces) {
@@ -16,11 +16,27 @@ export function clashes(pieces) {
     const half = HUNG[h.piece] || +OWN[h.piece]?.hung || 0; if (half <= 0 || OWN[h.piece]?.hung === true) continue;
     const c = [1, 0, -1, 0][h.turn], s = [0, 1, 0, -1][h.turn], o = h.off || [0, 0, 0], at = [h.cell[0] + o[0] * c + o[2] * s, h.cell[1] - o[0] * s + o[2] * c], k = h.turn % 2;
     for (const w of pieces) {
-      const room = w.piece === 'rib' ? INWAY.rib : w.piece === 'wall' ? INWAY[w.variant] : inGlass(w, o);
-      if (room == null || w.deck || w.turn !== h.turn || Math.abs(w.cell[1 - k] - at[1 - k]) > 0.3) continue;
+      const room = w.piece === 'rib' ? INWAY.rib : w.piece === 'wall' || w.piece === 'labWall1' ? INWAY[w.variant] : w.piece === 'corner' && w.variant === 'inside' ? INWAY.corner : inGlass(w, o);
+      if (room == null || w.deck || (w.turn !== h.turn && w.piece !== 'corner') || Math.abs(w.cell[1 - k] - at[1 - k]) > 0.3) continue;
       if (Math.abs(w.cell[k] - at[k]) < half + room) out.push([w, h]);
     }
   }
+  return out;
+}
+// A CEILING LAMP must lie wholly on flat ceiling, clear round its frame: not under a wall's slant or a rib's end, not across a beam,
+// not behind the machine or what hangs from the ceiling. overLamps(pieces): a room's pieces, its ceiling's too: [the lamp, what is
+// over it, how far over its margin in metres]. Each thing's own numbers: how far to each side of its middle it reaches along its
+// wall, and how far out from the wall's line, up where the ceiling is (the kit's own lamp tiles are known too)
+export const LAMP_CLEAR = 0.06;
+const UP = { 'trim:cornice': [-1, 1, 0, 0.7], 'labTrim1:cornice': [-0.5, 0.5, 0, 0.7], 'rib:strip': [-0.13, 0.13, 0, 0.98], 'corner:inside': [0, 0.36, 0, 0.36], 'beam:': [-1, 1, -0.11, 0.11], 'hallOver:lobby': [-0.62, 0.62, 0.728, 0.772], 'labMain:pump': [-5.35, 3.1, 1.1, 1.44] };
+const HIGH = { 'trim:cornice': UP['trim:cornice'], 'rib:strip': UP['rib:strip'], 'corner:inside': UP['corner:inside'] };
+// (what goes up to the machine room's ceiling: the machine's head, the legs that carry the copper bars, the cable tray's rods)
+const TO_TOP = { wormhole: [[-2.05, 2.05, -2.05, 2.05], ...[3, 4.6].map((x) => [x - 0.05, x + 0.05, -0.39, 0.39])], labTray: [1.2, 3.1].map((z) => [-0.35, 0.35, z - 0.03, z + 0.03]) };
+const lay = (p, [a, b, c, d]) => { const o = p.off || [0, 0, 0], C = [1, 0, -1, 0][p.turn], S = [0, 1, 0, -1][p.turn], Q = [[a, c], [b, d]].map(([x, z]) => [p.cell[0] + (x + o[0]) * C + (z + o[2]) * S, p.cell[1] - (x + o[0]) * S + (z + o[2]) * C]); return [Math.min(Q[0][0], Q[1][0]), Math.max(Q[0][0], Q[1][0]), Math.min(Q[0][1], Q[1][1]), Math.max(Q[0][1], Q[1][1])]; };
+export function lampOf(p) { const v = p.variant || ''; if (!v.startsWith('light')) return null; const r = p.piece === 'ceiling' ? [-0.59, 0.59, -0.34, 0.34] : p.piece === 'ceilbig' ? [-0.62, 0.62, -0.62, 0.62] : ['labCeiling', 'labCeilbig'].includes(p.piece) ? v.split(' ').slice(1).map(Number) : null; return r && { p, high: /big$/.test(p.piece), at: lay(p, r) }; }
+export function overLamps(pieces) {
+  const out = [], over = (high) => pieces.flatMap((p) => { const k = p.piece + ':' + (p.piece === 'beam' ? '' : p.variant || ''), one = high ? (p.deck === 1 ? HIGH[k] : null) : UP[k]; return [...(one ? [one] : []), ...(high ? TO_TOP[p.piece] || [] : [])].map((r) => [p, lay(p, r)]); }), low = over(false), up = over(true);
+  for (const L of pieces.map(lampOf)) if (L) for (const [p, b] of L.high ? up : low) { const a = L.at, m = LAMP_CLEAR, d = Math.min(b[1] - a[0], a[1] - b[0], b[3] - a[2], a[3] - b[2]) + m; if (d > 0.001) out.push([L.p, p, d]); }
   return out;
 }
 // WHAT STANDS ON THE FLOOR, or on a table, must stand clear: not in a wall or a rib, not in another thing, its foot on the

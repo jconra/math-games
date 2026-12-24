@@ -47,6 +47,9 @@ try {
     }
     return { rooms, sizes, live: W.built.zones.filter((z) => z.bakedFrom === 'live').map((z) => z.id), problems: W.built.stats.problems };
   });
+  // (is a lamp crossed, or a thing on a wall sunk into it: sunk.mjs, run in the page on the shapes as drawn)
+  const F = await p.evaluate(async () => { const at = (f) => import(f), here = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/wormhole/stands.js')), [M, L, C, G, T] = await Promise.all([at('/labs/wormhole/tools/sunk.mjs'), at('/pi-nebula/kit/layout.js'), at('/pi-nebula/kit/catalog.js'), at('/pi-nebula/kit/grid.js'), at(here)]); return M.sunk({ rooms: window.__wh.plan.rooms, expand: L.expand, builtPiece: L.builtPiece, placeMatrix: G.placeMatrix, isHung: T.isHung, onWall: (q) => (C.PIECES[q.piece].at === 'wall' ? G.WALL_FACE : 0), grid: window.__wh.plan.grid }); });
+  console.log(`${F.nLamps} ceiling lamps and ${F.nHung} things on the walls looked at: ${F.lamps.length + F.hung.length} sunk into something`); for (const s of [...F.lamps, ...F.hung]) say(s);
   const { sizeOf } = await import('../stands.js');
   console.log('what each room holds (things; their triangles; the most they may have; with its walls and floor):'); for (const [id, n, t, all] of D.rooms) { console.log(`  ${id.padEnd(8)} ${String(n).padStart(3)}  ${t.toLocaleString('en').padStart(7)}  ${budgetOf(id).toLocaleString('en').padStart(7)}  ${all.toLocaleString('en').padStart(7)}`); if (t > budgetOf(id)) say(`${id}: its things are over the ${budgetOf(id).toLocaleString('en')} triangles it may have`); }
   for (const [k, b] of Object.entries(D.sizes)) { const [piece, variant] = k.split(':'), f = sizeOf({ piece, variant }); if (f && f.some((v, i) => Math.abs(v - b[i]) > 0.0055)) say(`${k} is said to be [${f}] and is [${b.slice(0, 6)}] (x from, to, z from, to, y from, to)`); }

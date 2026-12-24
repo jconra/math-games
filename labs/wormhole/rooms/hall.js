@@ -20,7 +20,7 @@ export function furnish({ P, on, N, W, S, E }) {
     // and round the corner the way on
     P('chair', 15.2, -9.34, N, 'bench'), P('hallCooler', 16.75, -9.55, N, 'bottle'), P('hallOver', 18, -8, E, 'lobby'), wall('hallClock', 15, -10, N, 'round', 1.95), wall('hallGuide', 18, -5, E, 'east', 1.62), P('confPlant', 17.28, -3, E, 'fig 40'),
     // the east side
-    wall('extinguisher', 18, -1, E, 'red', 0.85), P('crate', 17.2, 3, E, 'cart'), P('planter', 17.3, 8, E, 'long'), wall('breaker', 14, 7, W, 'switches', 1.15), wall('hallGuide', 17, 14, S, 'south', 1.62),
+    wall('extinguisher', 18, -1, E, 'red', 0.85), P('crate', 17.2, 3, E, 'cart'), P('planter', 17.3, 8, E, 'long'), wall('breaker', 14, 7, W, 'switches', 1.15), wall('hallGuide', 16.89, 14, S, 'south', 1.62),
     // the south side
     P('cabinet', 9.0, 13.58, S, 'double'), P('crate', 10.1, 13.25, S, 'small'), wall('hallPoster', -5, 10, N, 'lamps', 1.62, -0.34), wall('extinguisher', -5, 10, N, 'red', 0.85, 0.42), wall('screen', 1, 14, S, 'status', 1.35), P('cabinet', -9.0, 13.58, S, 'double'), wall('jbox', -13, 10, N, 'plain', 1.2),
     // the west side

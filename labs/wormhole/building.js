@@ -9,6 +9,7 @@ import { PLAN, roomOf, sideOf } from './plan.js?v=4';
 import { P, KIT, GRID } from './place.js?v=1';
 import { ROOMS } from './rooms/index.js?v=4';
 import { clashes } from './stands.js?v=4';
+import { fit, underHead } from './ceilings.js?v=1';
 const panesOn = (id, ax, at) => [...PLAN.windows.filter((w) => id === 'hall' || w.room === id), ...PLAN.fronts.filter((w) => w.a === id || w.b === id)].filter((w) => w.ax === ax && w.at === at).map((w) => [w.from, w.to]);
 
 const MIX = ['plain', 'plain', 'dark', 'plain', 'locker', 'plain'];
@@ -43,19 +44,22 @@ function wallRun(out, ax, at, a, b, turn, { doors = [], gaps = [], panes = [], t
     if (tall && !bare.some(([g0, g1]) => s > g0 && s < g1)) put('rib', s, 'strip', { deck: 1 });
   }
 }
+const lamp = (x, z, r, edge) => P('labCeiling', x, z, 0, 'light ' + fit(x, z, r, false, edge).join(' '));
 const doorsOn = (id, ax, at) => PLAN.doors.filter((d) => (d[3] === id || d[4] === id) && (ax === 'x' ? d[2] === 'h' && d[1] === at : d[2] === 'v' && d[0] === at)).map((d) => (ax === 'x' ? d[0] : d[1]));
 
 function shellOf(r, out, ceil) {
   const [x0, x1] = r.x, [z0, z1] = r.z, tall = r.h > 4, id = r.id;
   const gap = (ax, at) => (ax === 'x' && at === PLAN.window.z && (id === 'machine' || id === 'control') ? [PLAN.window.x] : []);
-  // (a room may ask for stretches of a wall without ribs, other panels, another floor: its file's `shell`)
-  const { bare = {}, mix = MIX, floor = () => 'deck' } = ROOMS[id].shell || {};
+  // (a room may ask for stretches of a wall without ribs, other panels, another floor, its lamps in other squares: its file's `shell`)
+  const { bare = {}, mix = MIX, floor = () => 'deck', lamps } = ROOMS[id].shell || {};
   for (const [ax, at, a, b, t] of [['x', z0, x0, x1, 0], ['z', x0, z0, z1, 1], ['x', z1, x0, x1, 2], ['z', x1, z0, z1, 3]]) wallRun(out, ax, at, a, b, t, { doors: doorsOn(id, ax, at), gaps: gap(ax, at), panes: panesOn(id, ax, at), tall, bare: bare[t] || [], mix });
   for (const [x, z, t] of [[x0, z0, 0], [x0, z1, 1], [x1, z1, 2], [x1, z0, 3]]) { out.push(P('corner', x, z, t, 'inside')); if (tall) out.push(P('corner', x, z, t, 'inside', { deck: 1 })); }
   for (let x = x0 + 1, i = 0; x < x1; x += 2, i++) for (let z = z0 + 1, j = 0; z < z1; z += 2, j++) {
     out.push(P('floor', x, z, (i + j) % 2, floor(x, z)));
-    if (tall) ceil.push(P('ceilbig', x, z, 0, (i + j) % 2 ? 'coffer' : 'light'));
-    else ceil.push(P('ceiling', x, z, 0, (i + j) % 2 === 0 ? 'light' : 'panel'));
+    // (each lamp where the ceiling of its square is flat and free: ceilings.js. None under the machine's head, which hid it)
+    const lit = lamps ? lamps(x, z) : (i + j) % 2 === 0;
+    if (tall) ceil.push(P('labCeilbig', x, z, 0, `${lit && !underHead(x, z) ? 'light' : 'coffer'} ${fit(x, z, r, true).join(' ')}`));
+    else ceil.push(lit ? lamp(x, z, r) : P('ceiling', x, z, 0, 'panel'));
   }
   if (!tall) for (let x = x0 + 2; x < x1; x += 4) for (let z = z0 + 1; z < z1; z += 2) ceil.push(P('beam', x, z, 1));
 }
@@ -70,7 +74,7 @@ function hallway(out, ceil) {
   // the floor: a walkway down the middle, a cross where it turns (the kit's junction does the same); a cable tray overhead
   for (let x = x0 + 1; x < x1; x += 2) for (const [z, t] of [[Z0 + 1, 2], [Z0 + 3, 0], [z1 + 1, 2], [z1 + 3, 0]]) { out.push(P('floor', x, z, t, 'walk')); ceil.push(P('ceiling', x, z, t, 'tray')); }
   for (let z = z0 + 1; z < z1; z += 2) for (const [x, t] of [[X0 + 1, 3], [X0 + 3, 1], [x1 + 1, 3], [x1 + 3, 1]]) { out.push(P('floor', x, z, t, 'walk')); ceil.push(P('ceiling', x, z, t, 'tray')); }
-  for (const cx of [X0 + 2, X1 - 2]) for (const cz of [Z0 + 2, Z1 - 2]) for (const [dx, dz, t] of [[1, 1, 0], [-1, 1, 3], [-1, -1, 2], [1, -1, 1]]) { out.push(P('floor', cx + dx, cz + dz, t, 'walkL')); ceil.push(P('ceiling', cx + dx, cz + dz, t, 'light')); }
+  for (const cx of [X0 + 2, X1 - 2]) for (const cz of [Z0 + 2, Z1 - 2]) for (const [dx, dz, t] of [[1, 1, 0], [-1, 1, 3], [-1, -1, 2], [1, -1, 1]]) { out.push(P('floor', cx + dx, cz + dz, t, 'walkL')); ceil.push(lamp(cx + dx, cz + dz, H.outer, 0.18)); }
 }
 
 // the outside: walls facing out along the footprint's edge, posts at its corners; the roof; what is under the floor
