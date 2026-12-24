@@ -91,7 +91,7 @@ function pictures(g, rect, S) {
     const [T1, L1] = NOTICES.test, [T2, L2] = NOTICES.shifts, [T3, L3] = NOTICES.glove, [T4, L4] = NOTICES.cake;
     // the map: the plan itself, north up, each room in its colour, and where this board hangs
     sheet(24, 30, 408, 330, 0, '#e4e1d8', (sw, sh) => {
-      line('WHERE IS WHAT', 0, -sh / 2 + 40, 18, sw - 40, INK); const k = 8.4, X = (x) => x * k, Y = (z) => z * k + 46; const F = PLAN.hall.outer; box('#b9b7af', X(F.x[0]), Y(F.z[0]), X(F.x[1]) - X(F.x[0]), (F.z[1] - F.z[0]) * k);
+      line('WHERE IS WHAT', 0, -sh / 2 + 40, 18, sw - 40, INK); const k = 8.0, X = (x) => x * k, Y = (z) => z * k + 47; const F = PLAN.hall.outer; box('#b9b7af', X(F.x[0]), Y(F.z[0]), X(F.x[1]) - X(F.x[0]), (F.z[1] - F.z[0]) * k);
       for (const r of PLAN.rooms) { box(INK, X(r.x[0]) - 1, Y(r.z[0]) - 1, (r.x[1] - r.x[0]) * k + 2, (r.z[1] - r.z[0]) * k + 2); box(ROOM_SIGNS[r.id].c, X(r.x[0]) + 2, Y(r.z[0]) + 2, (r.x[1] - r.x[0]) * k - 4, (r.z[1] - r.z[0]) * k - 4); const L = ROOM_SIGNS[r.id].lines, wide = (r.x[1] - r.x[0]) * k - 10; if (wide > 40) line(L[0], X((r.x[0] + r.x[1]) / 2), Y((r.z[0] + r.z[1]) / 2) + 5, 11, wide, INK); }
       for (const [x, z, o] of PLAN.doors) box('#f4f2ea', X(x) - (o === 'h' ? 6 : 3), Y(z) - (o === 'h' ? 3 : 6), o === 'h' ? 12 : 6, o === 'h' ? 6 : 12); dot('#f4f2ea', X(3), Y(-8.6), 9); dot('#d8432a', X(3), Y(-8.6), 6); line('YOU ARE HERE', X(11.8), Y(-7.5), 9, 110, INK);
     });

@@ -16,7 +16,7 @@ export function furnish({ P, on, N, W, S, E }) {
     P('cabinet', 6.72, -9.58, N, 'double'), P('cabinet', 8.0, -9.58, N, 'double'), P('hallBrace', 7.36, -10, N, 'pair'), wall('hallPoster', 11, -10, N, 'goggles', 1.62), P('crate', 12.4, -9.25, N, 'small'), wall('breaker', 13, -10, N, 'switches', 1.15),
     wall('screen', 5, -6, S, 'terminal', 1.35), wall('hallPoster', -3, -6, S, 'rail', 1.62), P('crate', -9.1, -9.15, N, 'long'), wall('jbox', -13, -10, N, 'plain', 1.2),
     // the corner the walk goes round: a seat, a water cooler, the clock and the way on, seen from the far end of the hall
-    P('chair', 15.2, -9.34, N, 'bench'), P('hallCooler', 16.75, -9.55, N, 'bottle'), P('confPlant', 17.38, -5, E, 'fig 40'), wall('hallClock', 18, -9, E, 'round', 1.95), wall('hallGuide', 18, -7, E, 'east', 1.62),
+    P('chair', 15.2, -9.34, N, 'bench'), P('hallCooler', 16.75, -9.55, N, 'bottle'), P('confPlant', 17.28, -5, E, 'fig 40'), wall('hallClock', 18, -9, E, 'round', 1.95), wall('hallGuide', 18, -7, E, 'east', 1.62),
     // the east side
     wall('extinguisher', 18, -1, E, 'red', 0.85), P('crate', 17.2, 3, E, 'cart'), P('planter', 17.3, 8, E, 'long'), wall('breaker', 14, 7, W, 'switches', 1.15), wall('hallGuide', 17, 14, S, 'south', 1.62),
     // the south side
