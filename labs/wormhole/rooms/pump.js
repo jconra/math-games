@@ -73,8 +73,8 @@ function mains(p, v, T) {
     for (const [x, y, z] of [[L - 0.3, Y, H], [L - 0.25, 0.42, low]]) { ring(p, 'black', 0.2, 0.04, W(x, y, z), 'x'); ring(p, 'gun', 0.17, 0.03, W(x - 0.03, y, z), 'x'); }    // (each main's blind end)
     for (const x of PUMPS) { for (const s of [-1, 1]) { for (const q of [-0.14, 0.14]) ring(p, 'black', 0.165, 0.035, W(x + s * RISER + q, Y, H), 'x'); ring(p, 'black', 0.13, 0.05, W(x + s * RISER, Y - 0.15, H), 'y', 18); } flange(p, W(x + 1.3 * (x > -7 ? -1 : 1), Y, H), 'x'); }
     // what it hangs from: a strap round it on two rods from the ceiling
-    for (const x of [-13.35, -10.85, -8.72, -6.9]) { p.slab('black', x - 0.02 - ox, x + 0.02 - ox, Y - 0.16, Y - 0.145, H - 0.16 - oz, H + 0.16 - oz, { r: 0 }); for (const s of [-1, 1]) p.slab('black', x - 0.02 - ox, x + 0.02 - ox, Y - 0.16, 3.0, H + s * 0.152 - 0.008 - oz, H + s * 0.152 + 0.008 - oz, { r: 0 }); }
-    for (const x of [-4.2, -7.75, -10.95]) p.slab('black', x - 0.06 - ox, x + 0.06 - ox, 0, 0.29, low - 0.1 - oz, low + 0.1 - oz, { r: 0.006 });
+    for (const x of [-13.35, -10.42, -8.72, -6.9]) { p.slab('black', x - 0.02 - ox, x + 0.02 - ox, Y - 0.16, Y - 0.145, H - 0.16 - oz, H + 0.16 - oz, { r: 0 }); for (const s of [-1, 1]) p.slab('black', x - 0.02 - ox, x + 0.02 - ox, Y - 0.16, 3.0, H + s * 0.152 - 0.008 - oz, H + s * 0.152 + 0.008 - oz, { r: 0 }); }
+    for (const x of [-4.2, -7.75, -10.38]) p.slab('black', x - 0.06 - ox, x + 0.06 - ox, 0, 0.29, low - 0.1 - oz, low + 0.1 - oz, { r: 0.006 });
     // the big valve over the gauges, blue and orange rings, which way it runs
     p.box('gun', [0.34, 0.4, 0.4], W(-7.75, Y, H), null, { r: 0.03 }); for (const s of [-1, 1]) flange(p, W(-7.75 + s * 0.2, Y, H), 'x'); wheel(p, T, W(-7.75, Y, H + 0.42), 'z', 0.21, 0.24);
     for (const [x, c] of [[-5.72, BLUE], [-9.35, BLUE]]) ring(p, c, 0.1435, 0.13, W(x, Y, H), 'x', 18); arrow(p, W(-6.0, Y, H + 0.1425)); arrow(p, W(-9.67, Y, H + 0.1425)); arrow(p, W(-6.1, 0.42, low + 0.1425), [0, Math.PI, Math.PI]);

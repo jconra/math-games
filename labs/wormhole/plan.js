@@ -23,8 +23,9 @@ export const PLAN = {
   ],
   // the control room's window onto the machine room: x from, to, and its wall
   window: { x: [-2, 2], z: 6, y: [0.98, 2.62] },
-  // the walk: conference room, hallway, control room (the window), and out of the door again into the open
-  walk: { eye: 1.65, speed: 1.4, inside: [[2.6, -16], [2.6, -12.4], [0, -11], [0, -8], [16, -8], [16, 12], [0, 12], [0, 7.45]], stand: 5, out: [[0, 7.45], [0, 12.2]], open: [[0, 7.45], [0, 18]] },
+  // the walk: conference room, hallway, control room (the window: `look` seconds before the experiment, `dark` after it), then
+  // out of the door into the open and round to look back (`stand` seconds)
+  walk: { eye: 1.65, speed: 1.4, inside: [[2.6, -16], [2.6, -12.4], [0, -11], [0, -8], [16, -8], [16, 12], [0, 12], [0, 7.45]], look: 5, dark: 5, open: [[0, 7.45], [0, 18]], stand: 3 },
 };
 export const ROOF = { low: 4, tall: 8 };                 // the roofs' tops
 export const FOOT = [{ x: [-18.2, 18.2], z: [-10.2, 14.2] }, { x: [-6.2, 6.2], z: [-20.2, -10.2] }];   // the building's footprint, its outside walls counted
@@ -54,7 +55,8 @@ export const roomOf = (id) => PLAN.rooms.find((r) => r.id === id);
 // is a room whole, with its walls, floor, ceiling and roof and `spare` metres to go?
 export const whole = (S, room, spare = 0.5) => sideOf(S, room.x[0] - spare, -1, room.z[0] - spare, room.x[1] + spare, room.h + 1, room.z[1] + spare) === 1;
 
-// ── the walk: where the eye is `t` seconds into it, which way it looks, and what it is doing ──
+// ── the walk, one from its start to its end: where the eye is `t` seconds into it, which way it looks, what it is doing, and
+// whether the experiment has happened yet. It happens in front of the window, under a short white flash ──
 const lens = (pts) => { let s = 0; const out = [0]; for (let i = 1; i < pts.length; i++) out.push(s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return out; };
 function along(pts, d) {
   const L = lens(pts); d = Math.max(0, Math.min(L[L.length - 1], d));
@@ -63,31 +65,35 @@ function along(pts, d) {
 // (corners walked round, not turned on the spot: the point is the middle of a short stretch of the path)
 function smooth(pts, d, w = 0.9) { const T = lens(pts).at(-1); let x = 0, z = 0; const n = 8, ww = Math.min(w, d, T - d); for (let i = 0; i <= n; i++) { const p = along(pts, d + ww * (2 * i / n - 1)); x += p[0] / (n + 1); z += p[1] / (n + 1); } return [x, z]; }
 const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-export const TURN = 2.2;                                   // seconds to turn round at the window
+export const TURN = 4.8;                                   // seconds to turn round, at the window and again out in the open
+// THE FLASH, seconds from the moment itself: up, held white (the building is swapped for what is left of it under it), and gone
+export const FLASH = { up: 0.07, hold: 0.08, down: 0.45 };
 const GO = 0.9;                                           // seconds to get up to walking speed, and to stop
 // how far along a stretch L metres long at time t, setting off from a stand and stopping at its end; and how long it takes
 const took = (L) => L / PLAN.walk.speed + GO;
 function gone(t, L) { const v = PLAN.walk.speed, T = took(L); t = Math.max(0, Math.min(T, t)); return t < GO ? v * t * t / (2 * GO) : t > T - GO ? L - v * (T - t) ** 2 / (2 * GO) : v * (t - GO / 2); }
-export function walkTimes(after) {
-  const W = PLAN.walk, a = took(lens(W.inside).at(-1)), out = after ? W.open : W.out, b = took(lens(out).at(-1));
-  return { window: a, turn: a + W.stand, door: a + W.stand + TURN, back: a + W.stand + TURN + b, end: a + W.stand + TURN + b + (after ? 4.5 : 1.5), out };
+// when it comes to the window, when the experiment happens, when it turns from the window, sets off for the door, stops in the
+// open and turns to look back, and ends
+export function walkTimes() {
+  const W = PLAN.walk, window = took(lens(W.inside).at(-1)), swap = window + W.look, turn = swap + W.dark, door = turn + TURN, back = door + took(lens(W.open).at(-1));
+  return { window, swap, turn, door, back, end: back + TURN + W.stand };
 }
+// how white the flash is, 0 to 1
+export function flashAt(t) { const d = t - walkTimes().swap, F = FLASH; return d < -F.up || d > F.hold + F.down ? 0 : d < 0 ? 1 + d / F.up : d < F.hold ? 1 : (1 - (d - F.hold) / F.down) ** 2; }
 const LOOK = { walk: -0.04, window: 0.09, back: 0.08 };    // how far up (+) or down the head is tipped
-export function walkAt(t, after) {
-  const W = PLAN.walk, T = walkTimes(after), L = lens(W.inside).at(-1), Lo = lens(T.out).at(-1);
+export function walkAt(t) {
+  const W = PLAN.walk, T = walkTimes(), after = t >= T.swap, L = lens(W.inside).at(-1), Lo = lens(W.open).at(-1);
   const bob = (d, all) => Math.sin(d / 0.72 * Math.PI) * 0.012 * Math.min(1, d / 0.8, (all - d) / 0.8);
   if (t < T.window) {
     const d = gone(t, L), [x, z] = smooth(W.inside, d), p = smooth(W.inside, Math.min(d + 1.9, L));
     let dx = p[0] - x, dz = p[1] - z; if (Math.hypot(dx, dz) < 0.35) { dx = 0; dz = -1; }
-    // (after, out on the grass where the hallway was: the head turned toward what is left of the lab)
-    if (after) { const S = PLAN.sphere, far = Math.hypot(x - S.x, z - S.z), k = 0.95 * ease((far - 12.6) / 2.4), l = Math.hypot(dx, dz); dx = dx / l - k * (x - S.x) / far; dz = dz / l - k * (z - S.z) / far; }
-    return { pos: [x, W.eye + bob(d, L), z], yaw: Math.atan2(-dx, -dz), pitch: LOOK.walk, stage: z < -10 ? 'the conference room' : z > 6.4 && z < 10 && Math.abs(x) < 2 ? 'the control room' : 'the hallway' };
+    return { pos: [x, W.eye + bob(d, L), z], yaw: Math.atan2(-dx, -dz), pitch: LOOK.walk, after, stage: z < -10 ? 'the conference room' : z > 6.4 && z < 10 && Math.abs(x) < 2 ? 'the control room' : 'the hallway' };
   }
   const end = W.inside.at(-1), tip = (a, b, k) => a + (b - a) * ease(k);
-  if (t < T.turn) return { pos: [end[0], W.eye, end[1]], yaw: 0, pitch: tip(LOOK.walk, LOOK.window, (t - T.window) / 1.6), stage: 'at the window' };
-  if (t < T.door) return { pos: [end[0], W.eye, end[1]], yaw: -Math.PI * ease((t - T.turn) / TURN), pitch: tip(LOOK.window, LOOK.walk, (t - T.turn) / TURN), stage: 'turning to the door' };
-  if (t < T.back) { const d = gone(t - T.door, Lo), [x, z] = along(T.out, d); return { pos: [x, W.eye + bob(d, Lo), z], yaw: -Math.PI, pitch: LOOK.walk, stage: 'out of the door' }; }
+  if (t < T.turn) return { pos: [end[0], W.eye, end[1]], yaw: 0, pitch: tip(LOOK.walk, LOOK.window, (t - T.window) / 1.6), after, stage: 'at the window' };
+  if (t < T.door) return { pos: [end[0], W.eye, end[1]], yaw: -Math.PI * ease((t - T.turn) / TURN), pitch: tip(LOOK.window, LOOK.walk, (t - T.turn) / TURN), after, stage: 'turning to the door' };
+  if (t < T.back) { const d = gone(t - T.door, Lo), [x, z] = along(W.open, d); return { pos: [x, W.eye + bob(d, Lo), z], yaw: -Math.PI, pitch: LOOK.walk, after, stage: 'out of the door' }; }
   // (out in the open: round to look back at the lab)
-  const [x, z] = T.out.at(-1), k = after ? ease((t - T.back) / 2.6) : 0;
-  return { pos: [x, W.eye, z], yaw: -Math.PI * (1 + k), pitch: LOOK.walk + (LOOK.back - LOOK.walk) * k, stage: after ? 'in the open, looking back' : 'the hallway' };
+  const [x, z] = W.open.at(-1), k = ease((t - T.back) / TURN);
+  return { pos: [x, W.eye, z], yaw: -Math.PI * (1 + k), pitch: LOOK.walk + (LOOK.back - LOOK.walk) * k, after, stage: 'in the open, looking back' };
 }

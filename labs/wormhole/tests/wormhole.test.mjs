@@ -1,9 +1,9 @@
 // The Wormhole Lab's rules: the plan against the ball (what comes through whole, what is cut), the ball's own rule for a
-// point and for a box, and the walk (node --test labs/wormhole/tests/*.test.mjs; nothing
+// point and for a box; the walk is in walk.test.mjs (node --test labs/wormhole/tests/*.test.mjs; nothing
 // here needs three.js or a screen). What every room must keep is in rooms.test.mjs; what one room promises, in its own file.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PLAN, FOOT, inFoot, kept, radiusAt, sideOf, floorShare, roomOf, whole, walkAt, walkTimes } from '../plan.js';
+import { PLAN, FOOT, inFoot, kept, radiusAt, sideOf, floorShare, roomOf, whole } from '../plan.js';
 import { building } from '../building.js';
 import { FOOT_OF, GLOW } from '../things.js';
 import { readFileSync } from 'node:fs';
@@ -54,26 +54,6 @@ test('every piece of the building is one of the lab\'s zones, placed on the half
   assert.equal(B.rooms.flatMap((r) => r.pieces).filter((p) => p.piece === 'wall' && p.variant === 'door').length, PLAN.doors.length);
 const all = B.rooms.flatMap((r) => r.pieces); assert.deepEqual(all.filter((p) => p.piece === 'wormhole').map((p) => p.variant), ['column'], 'the one machine, the column');
   const top = B.rooms.find((r) => r.id === 'top').pieces.map((p) => p.variant); for (const v of ['tank', 'mast', 'hut']) assert.ok(top.some((q) => q.startsWith(v)), v + ' on the roof: ' + top);
-});
-test('the walk: conference room, hallway, control room window, out of the door; no jumps; never through a wall', () => {
-  for (const after of [false, true]) {
-    const T = walkTimes(after); let was = null; const seen = [];
-    for (let t = 0; t <= T.end; t += 0.05) {
-      const p = walkAt(t, after); if (seen.at(-1) !== p.stage) seen.push(p.stage);
-      if (was) assert.ok(Math.hypot(p.pos[0] - was[0], p.pos[2] - was[2]) < 0.16, 'a jump at ' + t); was = p.pos; assert.ok(p.pos.every(Number.isFinite) && Number.isFinite(p.yaw));
-      const [x, , z] = p.pos, H = PLAN.hall, inHall = x > H.outer.x[0] && x < H.outer.x[1] && z > H.outer.z[0] && z < H.outer.z[1] && !(x > H.inner.x[0] && x < H.inner.x[1] && z > H.inner.z[0] && z < H.inner.z[1]);
-      assert.ok(inHall || PLAN.rooms.some((r) => x > r.x[0] && x < r.x[1] && z > r.z[0] && z < r.z[1]) || PLAN.doors.some((d) => Math.hypot(d[0] - x, d[1] - z) < 0.6) || (after && z > 14), `${after} ${t.toFixed(1)} at ${x.toFixed(1)},${z.toFixed(1)}`);
-    }
-    assert.deepEqual(seen.slice(0, 3), ['the conference room', 'the hallway', 'the control room']); assert.ok(seen.includes('at the window') && seen.includes('out of the door'));
-  }
-  const p = walkAt(walkTimes(true).window + 1, true); assert.ok(p.pos[2] > PLAN.window.z + 1 && p.pos[2] < PLAN.window.z + 2, 'standing at the window'); assert.ok(Math.abs(p.yaw) < 1e-6);
-});
-test('the walk is smooth: from one frame to the next the head never snaps round, up or down', () => {
-  for (const after of [false, true]) {
-    const T = walkTimes(after); let a = walkAt(0, after);
-    for (let t = 1 / 60; t <= T.end; t += 1 / 60) { const b = walkAt(t, after); let dy = Math.abs(b.yaw - a.yaw) % (2 * Math.PI); dy = Math.min(dy, 2 * Math.PI - dy);
-      assert.ok(dy < 0.06, `yaw ${dy.toFixed(3)} at ${t.toFixed(2)}`); assert.ok(Math.abs(b.pitch - a.pitch) < 0.004, 'pitch at ' + t.toFixed(2)); assert.ok(Math.abs(b.pos[1] - a.pos[1]) < 0.004, 'height at ' + t.toFixed(2)); a = b; }
-  }
 });
 // (a room as the plan has it, the hallway being a ring)
 const planRoom = (id) => PLAN.rooms.find((r) => r.id === id) || (id === 'hall' ? PLAN.hall : null), stood = () => building().rooms.filter((r) => planRoom(r.id)), here = (id) => building().rooms.find((r) => r.id === id).pieces;

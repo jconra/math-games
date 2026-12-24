@@ -8,8 +8,8 @@ export function furnish({ P, on, N, W, S, E }) {
     // (the long table runs from near the door to the big screen, so the ball's edge goes straight across it, about a metre
     // in, and clips the first chair on either side; each of those keeps its foot inside the ball)
     P('confRug', 0, -14.7, N, 'grey'), P('confTable', 0, -14.7, N, 'long'),
-    P('confChair', -1.24, -12.42, W, 'plain'), P('confChair', -1.3, -13.7, W, 'plain -9'), P('confChair', -1.78, -15.2, W, 'tan -38'), P('confChair', -1.24, -16.5, W, 'plain 3'),
-    P('confChair', 1.26, -12.42, E, 'navy'), P('confChair', 1.66, -13.85, E, 'plain 34'), P('confChair', 1.25, -15.1, E, 'plain 5'), P('confChair', 1.36, -16.5, E, 'plain -14'),
+    P('confChair', -1.24, -12.35, W, 'plain'), P('confChair', -1.3, -13.7, W, 'plain -9'), P('confChair', -1.78, -15.2, W, 'tan -38'), P('confChair', -1.24, -16.5, W, 'plain 3'),
+    P('confChair', 1.26, -12.35, E, 'navy'), P('confChair', 1.66, -13.85, E, 'plain 34'), P('confChair', 1.25, -15.1, E, 'plain 5'), P('confChair', 1.36, -16.5, E, 'plain -14'),
     // each place's own mess, from the door's end to the screen's
     on(TOP, 'confThing', -0.5, -12.3, W, 'papers 8'), on(TOP, 'labThing', -0.42, -11.98, W, 'mug 200'), on(TOP, 'confThing', 0.5, -12.3, E, 'folder -10'), on(TOP, 'labThing', 0.46, -12.62, E, 'mug 30'),
     on(TOP, 'labThing', -0.55, -13.6, W, 'tablet 12'), on(TOP, 'confThing', -0.52, -13.95, W, 'glass'), on(TOP, 'confThing', 0.5, -13.75, E, 'papers 28'), on(TOP, 'labThing', 0.52, -14.15, E, 'mug 100'),

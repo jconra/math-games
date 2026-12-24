@@ -2,8 +2,9 @@
 // Pi Nebula's station kit to the floor plan the game's maker picked (plan.js, building.js), and the wormhole's perfect
 // ball cut out of it in the shader (cut.js). Before the experiment: the whole building. After: only what was inside the
 // ball, standing on the island's grass (world.js), its power out: dark but for the day coming in where the ball opened it
-// (daylight.js). A walk through it at eye height, from the conference room round the hallway to the control room's window,
-// and out of its door. Kept light for phones: lighter shapes (lean.js), and only the rooms that can be seen drawn (see.js).
+// (daylight.js). One walk through it at eye height tells it all: from the conference room round the hallway to the control
+// room's window, where the experiment happens, and out of the door into the open. Kept light for phones: lighter shapes
+// (lean.js), and only the rooms that can be seen drawn (see.js).
 //   ?when=before|after  ?view=above|side|control|door|machine|cut|fab|table|lift|walk  ?r= ?x= ?y= ?z= (the ball)
 //   ?roof=0  ?lights=1 (the lab's lights on after the experiment, to look around)  ?q=potato|normal|gaming
 //   ?bake=live, or ?bake=fab,conf (work the light out, of all or of those rooms, instead of loading it)  ?studio (no menus)
@@ -22,7 +23,7 @@ import './lean.js?v=1';
 import { smoothLetters } from './signs.js?v=2';
 import { contentsOf } from './parts.js?v=5';
 import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=2';
-import { PLAN, TURN, walkAt, walkTimes, radiusAt, floorShare, whole } from './plan.js?v=2';
+import { PLAN, walkAt, walkTimes, flashAt, radiusAt, floorShare, whole } from './plan.js?v=2';
 import { building, TANK, TANKS, waterLeft } from './building.js?v=5';
 import { ROOMS } from './rooms/index.js?v=2';
 import { LIGHTS, lightOf, loadLight } from './light.js?v=1';
@@ -197,35 +198,60 @@ const VIEWS = {
   cut: ['Cut', 'The cut, close to: walls sliced through, seen from outside the ball.', () => [[10.9, 1.7, 11.4], [7.4, 1.6, 8.4], 46]],
   ...viewsOf(Object.keys(ROOMS).filter((id) => id !== 'machine' && id !== 'control')),
 };
-let view = 'above', CAM = null, walk = null;
+let view = 'above', CAM = null, walk = null, afoot = false, walkBtn = null;
+const WALK_TIP = 'From the conference room round the hallway to the control room\'s window; the experiment, seen from there; then out of the door. Drag the picture to stop and look round from where you stand.';
 function lookFrom(from, at) { cam.pos.set(...from); const d = [at[0] - from[0], at[1] - from[1], at[2] - from[2]]; cam.yaw = Math.atan2(-d[0], -d[2]); cam.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); CAM?.lookFrom(from, at); }
 function setView(v) {
+  walk = null; onFoot(false);
   if (v === 'lift') { S.lift = true; S.after = true; show(); sync(); baseFov = 40; view = v; lookFrom([24, 3, 30], [0, 2.6, 0]); }
   else { const [, , f] = VIEWS[v] || VIEWS.above; let [from, at, fov] = f(); if (S.lift && v !== 'above') { S.lift = false; show(); sync(); } if (camera.aspect < 1 && fov < 60) from = from.map((q, i) => at[i] + (q - at[i]) * Math.min(2.6, 1.15 / camera.aspect)); baseFov = fov; view = v; lookFrom(from, at); }
-  walk = null; syncWalk(); for (const b of $('views').children) b.classList.toggle('on', b.dataset.v === view);
+  syncWalk(); for (const b of $('views').children) b.classList.toggle('on', b.dataset.v === view);
 }
 for (const [k, [label, tip]] of Object.entries(VIEWS)) { const b = el('button', 'chip sub', label); b.dataset.v = k; b.title = tip; b.onclick = () => setView(k); $('views').append(b); }
-{ const b = el('button', 'chip sub', 'Walk it'); b.dataset.v = 'walk'; b.title = 'Walk from the conference room round the hallway to the control room\'s window, then out of its door.'; b.onclick = () => startWalk(); $('views').append(b); }
+{ const b = el('button', 'chip sub', 'Walk it'); b.dataset.v = 'walk'; b.title = WALK_TIP; b.onclick = () => (resting() ? goOn() : startWalk()); $('views').append(b); walkBtn = b; }
 // (a phone, or a narrow window: the views folded behind one button, so that the strip leaves the picture room)
 { const b = el('button', 'chip sub sl-more', 'Look from'); b.title = 'Show or hide the ready-made views and the walk.'; b.setAttribute('aria-expanded', 'false'); const fold = (open) => { $('top').classList.toggle('open', open); b.setAttribute('aria-expanded', String(open)); };
   b.onclick = () => fold(!$('top').classList.contains('open')); $('views').addEventListener('click', () => fold(false)); $('views').before(b); }
 const whenBtns = {};
 for (const [k, label, tip] of [['before', 'Before', 'Before the experiment: the whole building, as it stood.'], ['after', 'After', 'After the experiment: only what was inside the ball, on the island\'s ground.']]) { const b = el('button', 'chip', label); b.title = tip; b.onclick = () => setWhen(k === 'after'); $('when').append(b); whenBtns[k] = b; }
-function setWhen(after) { S.after = after; if (!after) S.lift = false; const w = walk; show(); if (w) w.t = Math.min(w.t, walkTimes(after).end); sync(); }
+// (pressed in the middle of the walk: it stops there, to see that place before or after; going on puts the walk's own time back)
+function setWhen(after) { S.after = after; if (!after) S.lift = false; if (walk) { walk.on = false; walk.other = true; } show(); sync(); }
 
-// ── the walk ──
-function startWalk(t = 0) { walk = { t, on: true }; view = 'walk'; for (const b of $('views').children) b.classList.toggle('on', b.dataset.v === 'walk'); if (S.lift) { S.lift = false; show(); sync(); } baseFov = 66; poseWalk(); syncWalk(); }
-function poseWalk() { const p = walkAt(walk.t, S.after); cam.pos.set(...p.pos); cam.yaw = p.yaw; cam.pitch = p.pitch; baseFov = 66; return p; }
-// (how fast the walk's own clock runs. Turning round from the window she stands still and takes TURN_FOR seconds over it, not
-// the plan's TURN: the head sets off from rest and comes to rest, so the change of clock at either end is not felt)
-const TURN_FOR = 4.8;
-const pace = (t) => { const T = walkTimes(S.after); return t >= T.turn && t < T.door ? TURN / TURN_FOR : 1; };
-canvas.addEventListener('pointerdown', () => { if (walk) { walk = null; syncWalk(); view = ''; for (const b of $('views').children) b.classList.remove('on'); } });
+// ── the walk: one, from before the experiment to after it (plan.js) ──
+// (it starts with the lights as the experiment leaves them: a lab still lit from looking around would not go dark)
+function startWalk(t = 0) { walk = { t, on: true }; head.yaw = head.pitch = 0; view = 'walk'; for (const b of $('views').children) b.classList.toggle('on', b.dataset.v === 'walk'); if (S.lift || S.lights) { S.lift = S.lights = false; show(); } onFoot(true); poseWalk(); sync(); syncWalk(); }
+// head: how far the head is turned from the walk's own way of looking; back: going on, it comes round again in this many seconds
+const head = { yaw: 0, pitch: 0, from: null, t: 0 }, BACK = 1.2;
+function poseWalk() {
+  const p = walkAt(walk.t); cam.pos.set(...p.pos); cam.yaw = p.yaw + head.yaw; cam.pitch = Math.max(-1.4, Math.min(1.4, p.pitch + head.pitch)); baseFov = 66;
+  if (!walk.other && p.after !== S.after) { S.after = p.after; show(); sync(); } return p;
+}
+const resting = () => !!walk && !walk.on && walk.t < walkTimes().end;
+function goOn() { if (!resting()) return; walk.on = true; walk.other = false; head.yaw = Math.atan2(Math.sin(head.yaw), Math.cos(head.yaw)); head.from = [head.yaw, head.pitch]; head.t = 0; syncWalk(); }
+function rest() { if (walk) walk.on = false; head.from = null; syncWalk(); }
+function walkOn(dt) {
+  const T = walkTimes(); walk.t += dt; if (walk.t >= T.end) { walk.t = T.end; walk.on = false; syncWalk(); }
+  if (head.from) { head.t = Math.min(1, head.t + dt / BACK); const k = 1 - head.t * head.t * (3 - 2 * head.t); head.yaw = head.from[0] * k; head.pitch = head.from[1] * k; if (head.t === 1) head.from = null; }
+}
+// the flash that hides the change: over the picture, under the menus
+const flash = el('div', 'sl-flash'); let white = 0; $('c').after(flash);
+function flashTo(v) { if (v === white) return; white = v; flash.style.opacity = v; flash.style.display = v ? 'block' : 'none'; }
+// ON FOOT: from the walk's start until a view, Orbit or Fly is chosen, walking or standing, the eye stays where the walker is and
+// a drag turns the head (it stops the walk first); none of it reaches the orbit camera, which would swing the eye away
+const hintNow = () => (walk && walk.on ? 'Drag to stop and look round from where you stand' : `Drag to look round · ${resting() ? 'Go on walks on' : 'Walk it starts the walk'} · Orbit, Fly or a view leaves it`);
+function onFoot(on) { if (afoot === on) return; afoot = on; document.body.classList.toggle('afoot', on); if (!on) CAM?.setMode(CAM.mode); }
+{ let g = null; const mine = (f) => (e) => { if (!afoot) return; e.stopImmediatePropagation(); f(e); }, on = (k, f, o = true) => canvas.addEventListener(k, mine(f), o);
+  on('pointerdown', (e) => { if (g) return; g = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic pointer */ } });
+  on('pointermove', (e) => {
+    if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; g.far += Math.abs(dx) + Math.abs(dy); g.x = e.clientX; g.y = e.clientY; if (g.far < 5) return;      // (a tap is not a drag)
+    if (!walk || walk.on) rest(); const k = 0.0045, was = cam.pitch; cam.yaw -= dx * k; cam.pitch = Math.max(-1.4, Math.min(1.4, was - dy * k)); head.yaw -= dx * k; head.pitch += cam.pitch - was;
+  });
+  const up = (e) => { if (g && e.pointerId === g.id) g = null; }; on('pointerup', up); on('pointercancel', up); on('dblclick', () => {}); on('wheel', (e) => e.preventDefault(), { capture: true, passive: false }); }
 
 // ── the menus ──
 const MENU = [
   { id: 'cut', label: 'The ball', title: 'The ball the wormhole cut: before or after, how big, where its middle is, the lights, the roof, lifting it out' },
-  { id: 'walk', label: 'Walk it', title: 'Walk through the lab at eye height' },
+  { id: 'walk', label: 'Walk it', title: 'Walk through the lab at eye height, stop and look round' },
   { id: 'view', label: 'View', title: 'Doors, and how much the picture asks of the computer' }, { id: 'numbers', label: 'Numbers', title: 'How much of each room came through, and how much there is to draw' },
 ];
 const wins = {}, menus = studio ? null : makeMenus({ items: MENU, title: 'Wormhole', store: 'wormholelab.windows.v2', onOpen: (id, on) => { if (on) openWin(id); }, strip: () => $('top') });
@@ -236,14 +262,14 @@ function chipsRow(label, tip, choices, get, set, off = () => null) {
   return { row, sync: () => { const v = get(); let all = null; for (const [k, b, t] of bs) { const why = off(k); all = all !== '' && why ? why : ''; b.classList.toggle('on', k === v); b.classList.toggle('off', !!why); b.setAttribute('aria-disabled', String(!!why)); describe(b, why || t); } describe(row, all || tip); } };
 }
 // where along the walk a share of it is, in words
-const placeAt = (v) => { const s = walkAt(v * walkTimes(S.after).end, S.after).stage; return `${s[0].toUpperCase() + s.slice(1)}, ${Math.round(v * 100)}% of the way`; };
+const placeAt = (v) => { const s = walkAt(v * walkTimes().end).stage; return `${s[0].toUpperCase() + s.slice(1)}, ${Math.round(v * 100)}% of the way`; };
 function slider(label, tip, lo, hi, step, get, set, say = (v) => v.toFixed(1) + ' m', cls = '') {
   const row = el('div', 'cw-slider'); row.title = tip; const inp = el('input'), val = el('span', 'kl-val ' + cls); inp.type = 'range'; inp.min = lo; inp.max = hi; inp.step = step; inp.setAttribute('aria-label', label);
   inp.oninput = () => { set(+inp.value); val.textContent = say(+inp.value); }; row.append(el('span', 'kl-label', label), inp, val);
   return { row, sync: () => { const v = get(); if (document.activeElement !== inp || +inp.value !== v) inp.value = v; val.textContent = say(v); } };
 }
 let ballDue = false;                                     // (a slider being dragged: the cut is worked out once a frame at most)
-const ballSet = (k) => (v) => { S.ball[k] = v; if (!S.after) { S.after = true; sync(); } ballDue = true; };
+const ballSet = (k) => (v) => { S.ball[k] = v; if (!S.after) { S.after = true; if (walk) { walk.on = false; walk.other = true; } sync(); } ballDue = true; };
 function openWin(id) {
   if (!wins[id]) {
     const body = menus.body(id), W = wins[id] = [], add = (...cs) => { const s = el('div', 'cw-sec'); for (const c of cs) { s.append(c.row || c); if (c.sync) W.push(c); } body.append(s); };
@@ -255,8 +281,11 @@ function openWin(id) {
         chipsRow('', 'Put the ball back as the plan has it.', [['r', 'As the plan has it']], () => null, () => { Object.assign(S.ball, PLAN.sphere); show(); }));
       add(chipsRow('Roof', 'Take the roof and ceilings off to look in.', [[true, 'On'], [false, 'Off']], () => S.roof, (v) => { S.roof = v; show(); }), chipsRow('Lift it out', 'The whole cut ball by itself, with the earth and pipes that came with it.', [[false, 'On the ground'], [true, 'Lifted out']], () => S.lift, (v) => { if (v) setView('lift'); else { S.lift = false; show(); } }));
     }
-    else if (id === 'walk') { const go = chipsRow('Walk', 'From the conference room, round the hallway, to the control room\'s window, then out of its door.', [['go', 'Start'], ['hold', 'Hold / go on'], ['stop', 'Stop']], () => (walk ? (walk.on ? 'go' : 'hold') : null), (v) => { if (v === 'go') startWalk(); else if (v === 'hold' && walk) walk.on = !walk.on; else if (v === 'stop') { walk = null; sync(); } }, (v) => (v === 'go' || walk ? null : 'Nobody is walking yet: press Start first.'));
-      add(go, slider('How far', 'Drag to go anywhere along the walk.', 0, 1, 0.002, () => (walk ? walk.t / walkTimes(S.after).end : 0), (v) => { if (!walk) startWalk(); walk.on = false; walk.t = v * walkTimes(S.after).end; }, placeAt, 'kl-place'), el('div', 'cw-note', 'Walk it before and after. The way is the same, but after the experiment the hallway is gone where the ball ended.')); }
+    else if (id === 'walk') {
+      const go = chipsRow('Walk', WALK_TIP, [['go', 'Start', 'From the beginning, in the conference room, before the experiment.'], ['hold', 'Hold / go on', 'Stand still, or walk on. While you stand, drag the picture to look round from there.'], ['stop', 'Stop', 'End the walk and stay where you are: drag the picture to look round. A view, Orbit or Fly takes you away.']], () => (walk ? (walk.on ? 'go' : 'hold') : null),
+        (v) => { if (v === 'go') startWalk(); else if (v === 'hold' && walk) { if (walk.on) rest(); else goOn(); } else if (v === 'stop') { walk = null; syncWalk(); } }, (v) => (v === 'go' || walk ? null : 'Nobody is walking: press Start first.'));
+      add(go, slider('How far', 'Drag to go anywhere along the walk.', 0, 1, 0.002, () => (walk ? walk.t / walkTimes().end : 0), (v) => { if (!walk) startWalk(); rest(); walk.other = false; head.yaw = head.pitch = 0; walk.t = v * walkTimes().end; }, placeAt, 'kl-place'),
+        el('div', 'cw-note', 'One walk, from before the experiment to after it: it happens while you stand at the window. Drag the picture at any time to stop and look round from where you stand.')); }
     else if (id === 'view') add(chipsRow('Doors', 'They open as you come near, or stay open or shut.', [['auto', 'By themselves'], ['open', 'Open'], ['shut', 'Shut']], () => S.doors, (v) => { S.doors = v; }), chipsRow('Quality', 'How much the picture asks of the computer.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (v) => { tier = v; saveTier(v); probes(); show(); setup(); }));
     else { const box = el('div', 'cw-sum'); add(box); W.push({ sync: () => { box.innerHTML = ''; for (const s of numbers()) box.append(el('div', '', s)); } }); }
   }
@@ -270,7 +299,11 @@ function numbers() {
   return out;
 }
 function sync() { whenBtns.before.classList.toggle('on', !S.after); whenBtns.after.classList.toggle('on', S.after); if (menus) for (const id in wins) if (menus.isOpen(id)) for (const c of wins[id]) c.sync(); }
-function syncWalk() { if (menus && wins.walk && menus.isOpen('walk')) for (const c of wins.walk) c.sync(); }
+function syncWalk() {
+  if (afoot) $('hint').textContent = hintNow();
+  if (walkBtn) { const text = resting() ? 'Go on' : 'Walk it'; if (walkBtn.textContent !== text) { walkBtn.textContent = text; describe(walkBtn, resting() ? 'Walk on from where you stopped. To begin again: Start, in the Walk it window.' : WALK_TIP); } }
+  if (menus && wins.walk && menus.isOpen('walk')) for (const c of wins.walk) c.sync();
+}
 
 const RAY = new THREE.Raycaster();
 function pickAt(cx, cy, ray) {
@@ -279,14 +312,17 @@ function pickAt(cx, cy, ray) {
   return ray.d[1] < -1e-3 ? [0, 1, 2].map((i) => ray.o[i] - ray.d[i] * ray.o[1] / ray.d[1]) : null;
 }
 CAM = makeCamera({ canvas, cam, axes: 'three', fov: () => camera.fov * Math.PI / 180, ground: () => (S.lift ? null : 0), pick: null, clear: 0.12, near: 0.5, far: 140, reach: () => (baseFov > 55 ? 3 : 34), speed: () => (baseFov > 55 ? 2.4 : 9), store: 'wormholelab.camera', menus, hint: $('hint'), fly: { fast: 3, wheel: 0.01, pinch: 0.03, slide: 0.02 } });
+menus?.master.addEventListener('click', (e) => { if (afoot && e.target.closest('.cm-cam button')) { walk = null; view = ''; walkBtn.classList.remove('on'); onFoot(false); syncWalk(); } });
 canvas.addEventListener('dblclick', (e) => { if (CAM.mode === 'orbit') { const p = pickAt(e.clientX, e.clientY, CAM.ray(e.clientX, e.clientY)); if (p) CAM.aim(p); } });
 
 // ── each frame ──
-const status = $('status'); let last = performance.now(), shown = 0, frames = 0, fps = 0; const held = Q.has('hold');
+// (where the hint line has no room, wormhole.css: the status line says how to look round)
+const noHint = matchMedia('(pointer: coarse), (max-width: 899px)'), status = $('status'); let last = performance.now(), shown = 0, frames = 0, fps = 0; const held = Q.has('hold');
 function step(dt) {
   if (ballDue) { ballDue = false; show(); }
-  if (walk && walk.on) { walk.t += dt * pace(walk.t); const T = walkTimes(S.after); if (walk.t >= T.end) { walk.t = T.end; walk.on = false; } }
-  if (walk) poseWalk(); else CAM.update(dt);
+  if (walk && walk.on) walkOn(dt);
+  if (walk) poseWalk(); else if (!afoot) CAM.update(dt);
+  flashTo(walk && walk.on ? flashAt(walk.t) : 0);
   KU.time.value += dt; world.sky.update({ position: cam.pos }, dt);
   // (before the experiment no sun gets in, so a door moving changes no shadow)
   if (updateDoors(built.doors, cam.pos, dt, S.doors) && S.after) { daylightIn(); shadowsDue = true; }
@@ -294,7 +330,7 @@ function step(dt) {
 function frame(now) {
   requestAnimationFrame(frame); if (held) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now; frames++; step(dt); draw();
-  if (now - shown > 500) { fps = frames * 1000 / (now - shown); frames = 0; shown = now; status.textContent = (walk ? walkAt(walk.t, S.after).stage + ' · ' : '') + `${S.after ? 'after' : 'before'} · ${fps.toFixed(0)} fps`; if (menus && menus.isOpen('numbers')) for (const c of wins.numbers || []) c.sync(); if (walk) syncWalk(); }
+  if (now - shown > 500) { fps = frames * 1000 / (now - shown); frames = 0; shown = now; status.textContent = (walk ? walkAt(walk.t).stage + ' · ' : '') + (afoot && !walk?.on && noHint.matches ? 'drag to look round' : `${S.after ? 'after' : 'before'} · ${fps.toFixed(0)} fps`); if (menus && menus.isOpen('numbers')) for (const c of wins.numbers || []) c.sync(); if (walk) syncWalk(); }
 }
 probes(); show(); setup(); warm(); addEventListener('resize', resize);
 // (every room drawn once behind the loading notice, whole and cut, so that none has to be sent to the graphics card, nor any
@@ -311,7 +347,7 @@ sync(); draw(); $('loading').remove(); requestAnimationFrame(frame);
 
 // (the pictures' and tests' hook)
 window.__wh = { S, cam, camera, renderer, scene, world, built, plan, cutter, look, get drawn() { return drawn; }, shadowsDue: () => { shadowsDue = true; }, THREE, show, setView, setWhen, startWalk, lookFrom, walkTimes, sync, numbers, setDoors: (t) => { setDoors(built.doors, t); daylightIn(); shadowsDue = true; },
-  get walk() { return walk; }, set walk(w) { walk = w; }, step, draw, fov: (f) => { baseFov = f; }, tier: (t) => { tier = t; probes(); show(); setup(); }, get tierNow() { return tier; }, why: pick.why, info: () => ({ calls: sceneCalls, tris: sceneTris, ...cutter.stats, bake: [built.stats.bake], problems: built.stats.problems }),
+  get walk() { return walk; }, set walk(w) { walk = w; }, get afoot() { return afoot; }, get white() { return white; }, goOn, step, draw, fov: (f) => { baseFov = f; }, tier: (t) => { tier = t; probes(); show(); setup(); }, get tierNow() { return tier; }, why: pick.why, info: () => ({ calls: sceneCalls, tris: sceneTris, ...cutter.stats, bake: [built.stats.bake], problems: built.stats.problems }),
   bake: async (file) => { const b = await packBake(built.zones.filter((z) => lightOf(z.id) === file).map((z) => ({ id: z.id, meshes: Object.fromEntries(['solid', 'floor', 'decal', ...MODEL_MATS].filter((k) => z.merged[k]).map((k) => [k, z.merged[k]])) })), { lab: 'wormhole', room: file }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, ready: true };
 // ---- hover tips: every control's description shows as soon as the pointer rests on it (the browser's own tooltip only
 // appears after holding still for a second or two, so it went unseen); on a touch screen, tapping a control's name shows it
