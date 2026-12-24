@@ -3,7 +3,7 @@
 // is the room's name, all three in that room's colour. Its windows look into the fabricator lab and the capacitor room, and at the
 // end of its north side are the lobby's glass doors. (A room's
 // file: README.md. Its `room` is the plan's hall: { outer, inner } instead of { x, z }. The words and colours are in words.js.)
-import { ROOM_SIGNS, POSTERS } from '../words.js?v=3';
+import { ROOM_SIGNS, POSTERS } from '../words.js?v=4';
 
 export function furnish({ P, on, N, W, S, E }) {
   const wall = (piece, x, z, t, v, up, side = 0) => P(piece, x, z, t, v, { off: [side, up, 0] });

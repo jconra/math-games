@@ -8,8 +8,8 @@ import * as fab from './fab.js?v=2';
 import * as cap from './cap.js?v=3';
 import * as conf from './conf.js?v=2';
 import * as lobby from './lobby.js?v=1';
-import * as hall from './hall.js?v=2';
-import { withLamps } from '../emergency.js?v=1';
+import * as hall from './hall.js?v=3';
+import { withLamps } from '../emergency.js?v=2';
 
 // (withLamps: what glows when the power is out is placed for the whole building in emergency.js)
 export const ROOMS = withLamps({ machine, control, closet, store, pump, fab, cap, conf, lobby, hall });

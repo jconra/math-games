@@ -5,10 +5,10 @@
 // Zones (each its own meshes): a room each and its ceiling ('ceil:' and the room), each doorway ('door:' and its room), the roof ('roof') and what stands on it
 // ('top'), so all three can be lifted off to look in; the outside walls ('skin'); the lobby's front, its canopy and its path ('front',
 // seen from indoors too, through the glass); what is under the floor ('under').
-import { PLAN, roomOf, sideOf } from './plan.js?v=3';
+import { PLAN, roomOf, sideOf } from './plan.js?v=4';
 import { P, KIT, GRID } from './place.js?v=1';
-import { ROOMS } from './rooms/index.js?v=3';
-import { clashes } from './stands.js?v=3';
+import { ROOMS } from './rooms/index.js?v=4';
+import { clashes } from './stands.js?v=4';
 const panesOn = (id, ax, at) => [...PLAN.windows.filter((w) => id === 'hall' || w.room === id), ...PLAN.fronts.filter((w) => w.a === id || w.b === id)].filter((w) => w.ax === ax && w.at === at).map((w) => [w.from, w.to]);
 
 const MIX = ['plain', 'plain', 'dark', 'plain', 'locker', 'plain'];

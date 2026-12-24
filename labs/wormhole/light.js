@@ -3,7 +3,7 @@
 // as the station kit's own loader gives it (kit/bakefile.js). A room whose shapes no longer match its file is worked out by the
 // page itself, slower and coarser: nothing breaks, and the console says which.
 import { loadBake } from '../../pi-nebula/kit/bakefile.js';
-import { PLAN } from './plan.js?v=3';
+import { PLAN } from './plan.js?v=4';
 
 export const LIGHTS = [...PLAN.rooms.map((r) => r.id), 'hall', 'outside'];
 // the file a zone's light is in ('fab', 'ceil:fab' and 'door:fab' in 'fab')
