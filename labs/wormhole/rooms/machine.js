@@ -34,7 +34,7 @@ const curve = ({ THREE }, pts, n) => new THREE.CatmullRomCurve3(pts.map((q) => n
 function conduit(p, v, T) {
   const { THREE, circle, line, bend, PI } = T, s = v.includes('left') ? -1 : 1, FOOT = 2.66, round = v.endsWith('close') ? 32 : 47;
   const end = (x) => { const a = (round - s * x / 0.36 * 5.5) * RAD; return [s * 3 - s * FOOT * Math.sin(a), 5.76 - FOOT * Math.cos(a), s * Math.sin(a), Math.cos(a)]; };
-  const over = (x, r) => { const [ex, ez, dx, dz] = end(x); return curve(T, [[x, r, 1.25], [x, r, 1.95], [ex - dx * 0.85, r, ez - dz * 0.85], [ex, r + 0.02, ez]], 8); };
+  const over = (x, r) => { const [ex, ez, dx, dz] = end(x); return curve(T, [[x, r, 1.25], [x, r, 1.95], [ex - dx * 0.85, r, ez - dz * 0.85], [ex, r + 0.02, ez]], 6); };
   for (let i = 0; i < 4; i++) {
     const x = -0.36 + i * 0.24, r = 0.055, R = 0.28, z = 0.1;
     const path = [...line([x, 2.9, z], [x, R + r, z], [0, 0, 1], 0.7), ...bend([x, R + r, z + R], R, [0, 0, -1], [0, -1, 0], 0, PI / 2, 4).slice(1), ...line([x, r, z + R], [x, r, 1.25], [0, 1, 0], 0.7).slice(1)];
@@ -52,7 +52,7 @@ function tray(p, v, T) {
   p.slab('black', -0.44, 0.44, y - 0.2, y + 0.36, -0.04, 0.08, { r: 0.02 }); for (const q of [y - 0.16, y + 0.27]) p.slab('yellow', -0.4, 0.4, q, q + 0.05, 0.08, 0.086, { r: 0.002 });
   for (const s of [-1, 1]) { p.slab('rail', s * 0.31 - 0.012, s * 0.31 + 0.012, y - 0.05, y + 0.07, 0.08, to, { r: 0, cell: 1.2 }); for (const z of [1.2, 3.1]) p.slab('black', s * 0.33 - 0.012, s * 0.33 + 0.012, y - 0.08, 7.0, z - 0.012, z + 0.012, { r: 0 }); }
   for (const z of [1.2, 3.1]) p.slab('black', -0.35, 0.35, y - 0.09, y - 0.05, z - 0.03, z + 0.03, { r: 0 }); for (let z = 0.3; z < to; z += 0.3) p.slab('rail', -0.3, 0.3, y - 0.04, y - 0.015, z - 0.02, z + 0.02, { r: 0 });
-  [[-0.23, 0.05, 'cable'], [-0.11, 0.05, 'orange'], [0.02, 0.06, 'cable'], [0.14, 0.042, 'cable'], [0.235, 0.042, 'orange']].forEach(([x, r, c], i) => { p.cyl(CERAMIC, r + 0.025, 0.05, [x, y - 0.015 + r, 0.1], [PI / 2, 0, 0], 10); p.sweep(c, circle(r, 5), pathOf(T, curve(T, [[x, y - 0.015 + r, 0.06], [x, y - 0.015 + r, 2.0], [x, y + r, 3.35], [x, y + 0.3, 3.82 + (i % 2) * 0.04], [x, 6.76, 4.02]], 11), [1, 0, 0])); });
+  [[-0.23, 0.05, 'cable'], [-0.11, 0.05, 'orange'], [0.02, 0.06, 'cable'], [0.14, 0.042, 'cable'], [0.235, 0.042, 'orange']].forEach(([x, r, c], i) => { p.cyl(CERAMIC, r + 0.025, 0.05, [x, y - 0.015 + r, 0.1], [PI / 2, 0, 0], 10); p.sweep(c, circle(r, 5), pathOf(T, curve(T, [[x, y - 0.015 + r, 0.06], [x, y - 0.015 + r, 2.0], [x, y + r, 3.35], [x, y + 0.3, 3.82 + (i % 2) * 0.04], [x, 6.76, 4.02]], 9), [1, 0, 0])); });
 }
 // a warning lamp: a dark foot, an amber glass with three bars over it, a cap. It lights the wall and the floor near it (kit
 // glow, so it is dark when the power is out). Stands at `at`
@@ -67,7 +67,7 @@ function lamp(p, at, k = 1, strength = 0.9) {
 function railing(p, v, T) {
   const { THREE, circle } = T, { rail: R, line: [r0, r1], gate, high } = ROUND, at = (d, r, y) => new THREE.Vector3(Math.cos(d * RAD) * r, y, Math.sin(d * RAD) * r);
   const arc = (y, a, b, n) => Array.from({ length: n + 1 }, (_, i) => { const d = a + (b - a) * i / n; return { p: at(d, R, y), x: at(d, 1, 0), y: new THREE.Vector3(0, 1, 0) }; }), from = -90 + gate, to = 270 - gate;
-  p.sweep('yellow', circle(0.032, 6), arc(high - 0.03, from, to, 38)); p.sweep('rail', circle(0.016, 4), arc(0.56, from, to, 32));
+  p.sweep('yellow', circle(0.032, 6), arc(high - 0.03, from, to, 38)); p.sweep('rail', circle(0.016, 4), arc(0.56, from, to, 28));
   for (const d of POSTS) { const g = Math.abs(Math.abs(d + 90) - gate) < 0.1, q = at(d, R, 0); p.box('black', [0.055, high - (g ? 0 : 0.04), 0.055], [q.x, high / 2 - (g ? 0 : 0.02), q.z], [0, -d * RAD, 0], { r: 0, cell: 2 }); p.box('black', [0.15, 0.02, 0.15], [q.x, 0.01, q.z], [0, -d * RAD, 0], { r: 0 }); }
   for (const d of [-90 - gate, -90 + gate, 62, 116]) { const q = at(d, R, high); lamp(p, [q.x, q.y, q.z], 1, 0.7); }
   // the gate: flat, between its two posts
@@ -76,7 +76,7 @@ function railing(p, v, T) {
   // the line: painted, so it lies flat: a dark ring, slanting yellow bars on it
   const sw = p.decal('solid', 1, 1, [0, 0, 0]), uv = sw.attributes.uv; p.parts.pop(); const u = (uv.getX(0) + uv.getX(1) + uv.getX(2)) / 3, w0 = (uv.getY(0) + uv.getY(1) + uv.getY(2)) / 3;
   const paint = (quads, y, c) => { const P = [], ix = []; for (const q of quads) { const b = P.length / 3; for (const [d, r] of q) P.push(Math.cos(d * RAD) * r, y, Math.sin(d * RAD) * r); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); } const g = new THREE.BufferGeometry(), n = P.length / 3; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).map((_, i) => (i % 2 ? w0 : u)), 2)); g.setIndex(ix); p.add('decal', g, c); };
-  const N = 80, st = 360 / N, M = 48, sm = 360 / M; paint(Array.from({ length: M }, (_, i) => [[i * sm, r0], [i * sm, r1], [(i + 1) * sm, r1], [(i + 1) * sm, r0]]), 0.005, '#1c1d1f'); paint(Array.from({ length: N }, (_, i) => [[i * st, r0], [(i + 0.55) * st, r1], [(i + 1.05) * st, r1], [(i + 0.5) * st, r0]]), 0.006, '#c9a032');
+  const N = 72, st = 360 / N, M = 40, sm = 360 / M; paint(Array.from({ length: M }, (_, i) => [[i * sm, r0], [i * sm, r1], [(i + 1) * sm, r1], [(i + 1) * sm, r0]]), 0.005, '#1c1d1f'); paint(Array.from({ length: N }, (_, i) => [[i * st, r0], [(i + 0.55) * st, r1], [(i + 1.05) * st, r1], [(i + 0.5) * st, r0]]), 0.006, '#c9a032');
 }
 export const parts = {
   labConduit: { name: 'Cables', variants: ['four left', 'four right', 'four left close', 'four right close'], foot: [1, 2.9, 4], loose: true, build: conduit },
