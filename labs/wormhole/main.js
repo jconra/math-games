@@ -184,7 +184,7 @@ const VIEWS = {
   control: ['Window', 'In the control room, at the window onto the machine.', () => [[0.6, 1.65, 8.0], [0, 2.6, 0], 66]],
   door: ['Door', 'In the control room, looking out of its open door.', () => [[-0.35, 1.65, 8.0], [0.1, 1.5, 14], 66]],
   cut: ['Cut', 'The cut, close to: walls sliced through, seen from outside the ball.', () => [[10.9, 1.7, 11.4], [7.4, 1.6, 8.4], 46]],
-  fab: ['Fabricators', 'The fabricator lab: the two fabricators, the large one and the lab equipment; after the experiment, sliced by the ball.', () => (S.after ? [[-16.4, 1.7, -0.9], [-11.2, 0.85, -4.6], 60] : [[-13.2, 1.7, 1.1], [-9.6, 0.95, -2.6], 74])],
+  fab: ['Fabricators', 'The fabricator lab: the two fabricators, the large one and the lab equipment; after the experiment, sliced by the ball.', () => (S.after ? [[-16.4, 1.7, -0.9], [-11.2, 0.85, -4.6], 60] : [[-12.5, 1.7, 1.5], [-9.3, 0.95, -2.7], 74])],
   table: ['Table', 'What came through of the conference room: the end of its long table and two chairs.', () => [[-3.2, 1.7, -16.4], [0.1, 1.0, -11.6], 50]],
 };
 let view = 'above', CAM = null, walk = null;
