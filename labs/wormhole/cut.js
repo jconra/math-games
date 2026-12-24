@@ -27,11 +27,14 @@ import * as THREE from 'three';
 import { builtPiece, expand, compact } from '../../pi-nebula/kit/layout.js';
 import { sideOf } from './plan.js?v=2';
 import { daylight, dayUniforms, DAY_GLSL } from './daylight.js?v=1';
+import { cutLamps, lamplight, lampUniforms, batteryGlass, LAMP_GLSL } from './emergency.js?v=1';
 import { U as KU } from '../../pi-nebula/kit/materials.js';
 import { MODEL_MATS, cutFace, standing } from './models.js?v=2';
 
 export const BALL = { c: { value: new THREE.Vector3(0, 3.5, 0) }, r: { value: 13 }, sun: { value: new THREE.Matrix4() }, skin: { value: 1 } };
 export const SHELL = { thin: 0.07, share: 0.24, most: 0.045, least: 0.016, card: 0.009 };       // (card: the wall of a carton inside a cabinet or a crate; a box thinner than `thin` is solid; a shell's wall: a share of its thinnest side, within these)
+// is the power out? (the page turns the kit's saved light down to a trace of itself when it is: main.js power)
+const OUT = { get value() { return KU.bakeGain.value < 0.5 ? 1 : 0; } };
 const STAMPED = new WeakSet();
 export const CAPPED = new Set(['solid', ...MODEL_MATS]);                          // (the materials whose parts have a middle to show: the rest are screens, lights, stencils and glass)
 // what a part is, where the ball cuts it: 1 a hollow box, 2 a solid box, 3 solid whatever its shape, 4 a pipe, 5 a panel of
@@ -109,10 +112,17 @@ vec4 cutShadow( vec4 v ) { return cutOn ? uCutSun * vec4( cutP + cutN * 0.03, 1.
 // (a pixel that catches the sun in a chrome edge or a rivet is many times brighter than any lamp, and the bloom would make a
 // blot of it: held to a lit white. Every lit material of the lab goes through this)
 const CALM = 'outgoingLight = min( max( outgoingLight, vec3( 0.0 ) ), vec3( 1.9 ) );\n#include <opaque_fragment>';
-// day: this material is indoors, and takes the day that comes in at the cut (daylight.js)
+// day: this material is indoors, and takes the day that comes in at the cut (daylight.js), and with the power out the battery
+// lamps' red (emergency.js)
 export function calm(mat, day = false) {
   const was = mat.onBeforeCompile, key = mat.customProgramCacheKey();
-  mat.onBeforeCompile = (sh, r) => { was(sh, r); if (day) daylight(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', CALM); }; mat.customProgramCacheKey = () => key + '|calm' + (day ? 'd' : ''); return mat;
+  mat.onBeforeCompile = (sh, r) => { was(sh, r); if (day) { daylight(sh); lamplight(sh, OUT); } sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', CALM); }; mat.customProgramCacheKey = () => key + '|calm' + (day ? 'd' : ''); return mat;
+}
+// (the kit's glowing material: the battery lamps' glass in it is lit when the rest goes dark)
+const GLASSED = new WeakSet();
+function glassed(mat) {
+  if (GLASSED.has(mat)) return; GLASSED.add(mat); const was = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => { was(sh, r); batteryGlass(sh, OUT); }; mat.customProgramCacheKey = () => key + '|battery'; mat.needsUpdate = true;
 }
 function uniforms(sh) { sh.uniforms.uCutC = BALL.c; sh.uniforms.uCutR = BALL.r; sh.uniforms.uCutSun = BALL.sun; }
 // a material that drops what is outside the ball. caps: the part's back, seen through the cut, painted as its solid middle
@@ -172,7 +182,7 @@ export function cutDepth() {
 function capMaterial(day) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.1, side: THREE.BackSide });
   m.onBeforeCompile = (sh) => {
-    uniforms(sh); dayUniforms(sh); sh.uniforms.uSkin = BALL.skin; sh.uniforms.uBakeGain = KU.bakeGain;
+    uniforms(sh); dayUniforms(sh); lampUniforms(sh, OUT); sh.uniforms.uSkin = BALL.skin; sh.uniforms.uBakeGain = KU.bakeGain;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 iLo; attribute vec4 iHi; attribute vec3 iCol; attribute vec3 iLit; varying vec3 vCutW; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol; varying vec3 vLit;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = mix( iLo.xyz - 0.002, iHi.xyz + 0.002, position + 0.5 ); vLo = iLo; vHi = iHi; vCol = iCol; vLit = iLit; vCutW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
@@ -181,6 +191,7 @@ ${HEAD}
 uniform mat4 projectionMatrix; uniform float uSkin; uniform float uBakeGain; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol; varying vec3 vLit; float cutIn = 0.0;
 ${ENTER}
 ${DAY_GLSL}
+${LAMP_GLSL}
 ${SHADE_HEAD}`).replace('void main() {', `void main() {
   vec4 e = cutEnter( vCutW );
   if ( e.w < 0.5 || any( lessThan( e.xyz, vLo.xyz ) ) || any( greaterThan( e.xyz, vHi.xyz ) ) ) discard;
@@ -208,7 +219,7 @@ ${SHADE_HEAD}`).replace('void main() {', `void main() {
       .replace('#include <lights_fragment_begin>', SHADOW)
       // (the light its own part has: the lamps' as the part's corners have it, and the day)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += vLit * uBakeGain * BRDF_Lambert( material.diffuseColor );')
-      .replace('#include <opaque_fragment>', `${day ? 'outgoingLight += dayAt( cutP, cutN ) * DAYLIGHT * BRDF_Lambert( material.diffuseColor );\n' : ''}if ( cutIn > 8.0 ) outgoingLight = mix( vec3( 0.036, 0.034, 0.031 ), vec3( 0.017, 0.016, 0.015 ), cutIn - 9.0 );\n${CALM}`);
+      .replace('#include <opaque_fragment>', `${day ? 'outgoingLight += ( dayAt( cutP, cutN ) * DAYLIGHT + lampsAt( cutP, cutN ) ) * BRDF_Lambert( material.diffuseColor );\n' : ''}if ( cutIn > 8.0 ) outgoingLight = mix( vec3( 0.036, 0.034, 0.031 ), vec3( 0.017, 0.016, 0.015 ), cutIn - 9.0 );\n${CALM}`);
   };
   m.customProgramCacheKey = () => 'cutcap' + (day ? 'd' : ''); return m;
 }
@@ -280,7 +291,7 @@ export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
       // the parts the ball passes through: the same corners, their own list of triangles, a cut material
       const cg = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) cg.setAttribute(k, a);
       cg.boundingSphere = g.boundingSphere; cg.boundingBox = g.boundingBox;
-      const mat = cutMats(z.id)[m.name]; if (!mat) throw new Error('cut: no cut material for ' + m.name);
+      const mat = cutMats(z.id)[m.name]; if (!mat) throw new Error('cut: no cut material for ' + m.name); if (m.name === 'glow') { glassed(m.material); glassed(mat); }
       const cm = new THREE.Mesh(cg, mat); cm.name = 'cut:' + m.name; cm.matrixAutoUpdate = false; cm.castShadow = m.castShadow; cm.receiveShadow = m.receiveShadow; cm.renderOrder = m.renderOrder; cm.customDepthMaterial = depth; cm.visible = false;
       z.group.add(cm);
       const wholeIx = g.index, inIx = new THREE.BufferAttribute(new Uint32Array(ix.length), 1);
@@ -346,7 +357,7 @@ export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
     add,
     // draw for a ball S ({ r, x, y, z }), or whole (null). hide(zone id): zones not drawn (the roof lifted off)
     apply(S, hide = () => false) {
-      const t0 = performance.now(), st = cutter.stats; st.inside = st.cut = st.gone = 0; if (texDirty) partTexture();
+      const t0 = performance.now(), st = cutter.stats; st.inside = st.cut = st.gone = 0; if (texDirty) partTexture(); cutLamps(S);
       if (!S) {
         for (const M of meshes) { M.m.geometry.setIndex(M.wholeIx); M.m.geometry.setDrawRange(0, Infinity); M.m.visible = !M.inside; M.cm.visible = false; }
         for (const L of leaves) { L.m.material = L.was; L.m.customDepthMaterial = undefined; }

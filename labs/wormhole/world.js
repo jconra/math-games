@@ -1,5 +1,6 @@
 // WHAT THE LAB STANDS IN: flat ground, a sky, a sun. Before the experiment the ground is the lab's own concrete yard; after
-// it, what is outside the ball is a plain stand-in for the island (flat grass; the jungle comes in another round), and
+// it, what is outside the ball is a plain stand-in for the island (flat grass; the jungle comes in another round), pressed
+// flat and torn up in a narrow band all round the ball, with a thin lip of turned soil at its edge (LIP), and
 // inside it a bit of the yard has come along with the building. The ground is swapped with the ball, so there is no crater:
 // the lab's floor is level with the grass. For the ball lifted out on its own: the earth it brought with it, its cut side.
 import * as THREE from 'three';
@@ -13,6 +14,13 @@ float n2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.
 float f2( vec2 p ) { return n2( p ) * 0.5 + n2( p * 2.1 + 7.3 ) * 0.27 + n2( p * 4.3 + 1.7 ) * 0.15 + n2( p * 8.9 ) * 0.08; }`;
 const rects = FOOT.map((f) => `( p.x > ${f.x[0].toFixed(2)} && p.x < ${f.x[1].toFixed(2)} && p.y > ${f.z[0].toFixed(2)} && p.y < ${f.z[1].toFixed(2)} )`).join(' || ');
 const INFOOT = `bool inFoot( vec2 p ) { return ${rects}; }`;
+
+// WHERE THE BALL LANDED: how far out the ball's edge is on the ground, and how high the lip of soil stands against it (a few
+// centimetres: a person steps over it without seeing a step). All of it is worked out from the ball, so it follows the sliders
+export const LIP = { high: 0.075, wide: 0.42, flat: 1.7 }, edgeOf = (S) => Math.sqrt(Math.max(0, S.r * S.r - S.y * S.y));
+const EDGE = `float edgeR() { return sqrt( max( 0.0, uCutR * uCutR - uCutC.y * uCutC.y ) ); }
+// (how wide the torn soil is along the edge, 0.4 to 1: a: the way round, in metres)
+float torn( float a ) { return 0.4 + 0.6 * smoothstep( 0.25, 0.75, n2( vec2( a * 0.8, 3.0 ) ) * 0.65 + n2( vec2( a * 3.1, 9.0 ) ) * 0.35 ); }`;
 
 export function makeWorld() {
   const group = new THREE.Group(), U = { uCutC: BALL.c, uCutR: BALL.r, uAfter: { value: 1 }, uLift: { value: 0 } };
@@ -30,6 +38,7 @@ export function makeWorld() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vG; uniform vec3 uCutC; uniform float uCutR; uniform float uAfter; uniform float uLift;
 ${NOISE}
+${EDGE}
 ${INFOOT}`).replace('#include <color_fragment>', `
   vec2 p = vG.xz; bool ours = uAfter < 0.5 || distance( vG, uCutC ) < uCutR;
   if ( ours ? inFoot( p ) : uLift > 0.5 ) discard;       // (lifted out: only the bit of yard that came along)
@@ -46,11 +55,35 @@ ${INFOOT}`).replace('#include <color_fragment>', `
     vec3 c = mix( vec3( 0.085, 0.13, 0.04 ), vec3( 0.15, 0.185, 0.06 ), smoothstep( 0.2, 0.8, broad * 0.75 + mid * 0.25 * mids ) );
     c *= mix( 1.0, 0.8 + 0.4 * clump, mids * 0.8 ); c *= mix( 1.0, 0.42 + 1.16 * blade, near * 0.8 );
     c = mix( c, vec3( 0.16, 0.115, 0.07 ) * ( 0.6 + 0.8 * blade ), smoothstep( 0.66, 0.78, mid ) * 0.3 * mids );
+    vec2 q = p - uCutC.xz; float out1 = length( q ) - edgeR();
+    if ( out1 < 3.0 ) {                                  // (by the ball: blades pressed flat, away from it, then torn soil)
+      float a = atan( q.y, q.x ) * edgeR(), w = torn( a ), lie = n2( vec2( a * 17.0, out1 * 2.2 ) ) * 0.6 + n2( vec2( a * 41.0, out1 * 4.0 ) ) * 0.4;
+      float press = 1.0 - smoothstep( 0.35, 1.0, out1 / ( ${LIP.flat} * ( 0.55 + 0.45 * w ) ) );
+      c = mix( c, mix( vec3( 0.115, 0.125, 0.045 ), vec3( 0.235, 0.225, 0.095 ), lie ), press * 0.8 * mix( 0.7, 1.0, near ) );
+      float clod = n2( p * 9.0 ) * 0.6 + n2( p * 23.0 ) * 0.4, soil = 1.0 - smoothstep( 0.75, 1.15, out1 / ( 0.55 * w ) + ( clod - 0.5 ) * 0.9 );
+      c = mix( c, vec3( 0.105, 0.068, 0.04 ) * ( 0.55 + 0.9 * clod ), soil );
+    }
     c = mix( c, vec3( 0.42, 0.52, 0.56 ), smoothstep( 90.0, 620.0, far ) * 0.75 );
     diffuseColor.rgb = c;
   }`);
   };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), gm); ground.receiveShadow = true; ground.name = 'ground'; group.add(ground);
+  // the lip of soil: a low strip round the ball's edge, five corners across, crumbled by the noise. Drawn only after, on the ground
+  const lm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, flatShading: true });
+  lm.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vG; uniform vec3 uCutC; uniform float uCutR;\n${NOISE}\n${EDGE}`).replace('#include <begin_vertex>', `
+  // (position: x the way round, 0 to 1; y how far across, 0 at the ball to 1)
+  float lipR = edgeR(), lipA = position.x * 6.2831853, lipS = lipA * lipR, lipW = torn( ( lipA > 3.14159265 ? lipA - 6.2831853 : lipA ) * lipR ); vec2 lipQ = vec2( cos( lipA ), sin( lipA ) );
+  float lipN = n2( lipQ * lipR * 6.1 + position.y * 7.0 ), lipO = position.y * ${LIP.wide} * lipW * ( 0.8 + 0.4 * lipN ) + 0.004, lipH = ${LIP.high} * lipW * ( position.y < 0.01 ? 0.8 : position.y < 0.3 ? 1.0 : position.y < 0.6 ? 0.55 : position.y < 0.9 ? 0.25 : -0.15 ) * ( 0.35 + 0.85 * lipN );
+  vec3 transformed = vec3( uCutC.x + lipQ.x * ( lipR + lipO ), lipH, uCutC.z + lipQ.y * ( lipR + lipO ) );`).replace('#include <project_vertex>', '#include <project_vertex>\nvG = transformed;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG;\n${NOISE}`).replace('#include <color_fragment>', `
+  float clod = n2( vG.xz * 11.0 ) * 0.55 + n2( vG.xz * 29.0 + vG.y * 40.0 ) * 0.45; diffuseColor.rgb = vec3( 0.105, 0.068, 0.04 ) * ( 0.5 + clod );`);
+  };
+  const LN = 420, lp = [], li = []; for (let i = 0; i <= LN; i++) for (const k of [0, 0.22, 0.5, 0.78, 1]) lp.push(i === LN ? 0 : i / LN, k, 0); for (let i = 0; i < LN; i++) for (let k = 0; k < 4; k++) { const v = i * 5 + k; li.push(v, v + 5, v + 1, v + 1, v + 5, v + 6); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('normal', new THREE.Float32BufferAttribute(lp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); lg.setIndex(li);   // (its normals are for the shadow's sake)
+  const lip = new THREE.Mesh(lg, lm); lip.frustumCulled = false; lip.receiveShadow = true; lip.name = 'lip'; ground.add(lip);
+  lip.onBeforeRender = () => { lm.envMap = gm.envMap; lm.envMapIntensity = gm.envMapIntensity; };   // (the same sky on both, or the soil of one would not match the other's)
   // the earth's cut side, for the ball lifted out: the ball's own surface, a hair inside it, under the ground
   const sm = new THREE.MeshStandardMaterial({ roughness: 0.97, metalness: 0 });
   sm.onBeforeCompile = (sh) => {
@@ -66,5 +99,5 @@ ${INFOOT}`).replace('#include <color_fragment>', `
   diffuseColor.rgb = c * ( 1.0 + 0.5 * g + 0.3 * fine );`);
   };
   const soil = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), sm); soil.frustumCulled = false; soil.name = 'soil'; soil.visible = false; group.add(soil);
-  return { group, sky, sun, ground, soil, uniforms: U, set(after, lifted) { U.uAfter.value = after ? 1 : 0; U.uLift.value = lifted ? 1 : 0; soil.visible = lifted; } };
+  return { group, sky, sun, ground, soil, lip, uniforms: U, set(after, lifted) { U.uAfter.value = after ? 1 : 0; U.uLift.value = lifted ? 1 : 0; soil.visible = lifted; lip.visible = after && !lifted && edgeOf({ r: BALL.r.value, y: BALL.c.value.y }) > 1; } };
 }

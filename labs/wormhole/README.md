@@ -35,6 +35,8 @@ left. Open `labs/wormhole/` from any plain web server. What each file is for is 
 6. **The power goes out after the experiment.** Anything that glows must be made with the kit's own glow or screen (`p.glowSlab`,
    `p.add('glow', ...)`, `p.screen`), and what it throws on the room with `p.light(at, strength, colour, facing, reach)`. Those go
    dark by themselves. Never a bright paint or a lamp of your own: it would still shine in the dark.
+   The one exception is `emergency.js`: the few red battery lamps and EXIT signs, placed there for the whole building. They glow
+   only when the power is out, and only where the ball left them whole.
 7. **Triangles**: a room's own things may have 30,000 (the machine room 60,000, the fabricator lab 50,000, the capacitor room
    45,000: `BUDGET` in `things.js`). `tools/remake.mjs check` prints what each has. A table is 340, a cabinet 460, a crate 620, a bench 710
    (`tools/remake.mjs sizes`).
