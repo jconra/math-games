@@ -1,0 +1,106 @@
+// THE PLAIN SUMS BEHIND THE SCREENS (nothing drawn here, so the tests can run it): what things are and weigh, how like
+// things stack, the one weight against its limit, the storage bar's pieces, which axe is best, what a tree gives, the
+// question on its card, how hunger slows a walk, and a planned fence.
+//   A store is { slots: [{ id, n } | null, ...], limit: pounds }.
+
+export const ITEMS = {
+  wood: { name: 'Wood', lb: 5, does: 'Posts, rails and walls. Fuel for a fire.' },
+  stone: { name: 'Stone', lb: 4, does: 'Walls, footings and tool heads.' },
+  fibre: { name: 'Fibre', lb: 0.25, does: 'Twists into rope.' },
+  berries: { name: 'Berries', lb: 0.1, does: 'Food for you, and for plant eaters.', use: 'food', gives: 5, word: 'Eat' },
+  spear: { name: 'Spear', lb: 4, does: 'Keeps a raptor at arm\'s length.', use: 'hold', tool: 'spear', tier: 1, one: true },
+  axe: { name: 'Stone axe', lb: 3, does: 'Fells a tree.', use: 'hold', tool: 'axe', tier: 1, one: true },
+  ironaxe: { name: 'Iron axe', lb: 4, does: 'Fells a tree. Better than stone.', use: 'hold', tool: 'axe', tier: 2, one: true },
+  skin: { name: 'Water skin', lb: 4, does: 'Carries clean water.', use: 'drink', gives: 25, word: 'Drink', keeps: true, one: true },
+  hide: { name: 'Hide', lb: 3, does: 'Straps, grips and saddles.' },
+  rope: { name: 'Rope', lb: 1, does: 'Lashes a fence together.' },
+  ore: { name: 'Iron ore', lb: 8, does: 'Goes to the smelter for iron.' },
+};
+// the order things lie along the storage bar, so a piece never jumps about as others come and go
+export const ORDER = ['wood', 'stone', 'ore', 'hide', 'rope', 'fibre', 'berries', 'skin', 'spear', 'axe', 'ironaxe'];
+// the ten he wants to go over the icons for
+export const TEN = ['wood', 'stone', 'fibre', 'berries', 'spear', 'axe', 'skin', 'hide', 'rope', 'ore'];
+
+const tidy = (v) => Math.round(v * 100) / 100;
+export const store = (limit, size, list = []) => { const s = { limit, slots: Array(size).fill(null) }; for (const [id, n] of list) add(s, id, n); return s; };
+export const count = (s, id) => s.slots.reduce((a, q) => a + (q && q.id === id ? q.n : 0), 0);
+export const weight = (s) => tidy(s.slots.reduce((a, q) => a + (q ? q.n * ITEMS[q.id].lb : 0), 0));
+// how many more of a thing fit: by the weight left, and by there being a slot for it
+export function room(s, id) {
+  if (!s.slots.some((q) => !q || q.id === id)) return 0;
+  return Math.max(0, Math.floor((s.limit - weight(s)) / ITEMS[id].lb + 1e-6));
+}
+// put n in: onto the stack of its kind if there is one, else in the first empty slot. Gives how many went in
+export function add(s, id, n) {
+  const k = Math.min(n, room(s, id)); if (k <= 0) return 0;
+  const at = s.slots.find((q) => q && q.id === id);
+  if (at) at.n += k; else s.slots[s.slots.indexOf(null)] = { id, n: k };
+  return k;
+}
+export function take(s, i, n = Infinity) {
+  const q = s.slots[i]; if (!q) return null;
+  const k = Math.min(n, q.n); q.n -= k; if (!q.n) s.slots[i] = null;
+  return { id: q.id, n: k };
+}
+// a whole stack across to the other store, or as many as fit: { id, n, left }
+export function move(from, to, i) {
+  const q = from.slots[i]; if (!q) return null;
+  const n = add(to, q.id, q.n), id = q.id; if (n) take(from, i, n);
+  return { id, n, left: from.slots[i] ? from.slots[i].n : 0 };
+}
+// the storage bar's pieces: one a kind, in ORDER, as long as its weight's share of the limit: [{ id, lb, from, to }]
+export function segments(s, extra = {}) {
+  const out = []; let at = 0;
+  for (const id of ORDER) {
+    const lb = tidy(count(s, id) * ITEMS[id].lb + (extra[id] || 0)); if (lb <= 0) continue;
+    out.push({ id, lb, from: at / s.limit, to: (at + lb) / s.limit }); at += lb;
+  }
+  return out;
+}
+// the best tool of a kind among what is carried ("it will automatically get your best axe"), or null
+export function bestTool(s, tool) {
+  let best = null;
+  for (const q of s.slots) if (q && ITEMS[q.id].tool === tool && (!best || ITEMS[q.id].tier > ITEMS[best].tier)) best = q.id;
+  return best;
+}
+
+// ── a tree ──
+export const CHOPS_AN_INCH = 3;
+export const chopsFor = (radius) => CHOPS_AN_INCH * 2 * radius;
+// What a tree gives: one log for every inch across. It does not ask whether math is on: two ways to play, one yield
+export const woodFrom = (tree) => 2 * tree.radius;
+// the question on the card, in his own words, with four answers in an order that depends on the tree alone
+export function question(radius, seed = radius) {
+  const right = chopsFor(radius), all = [...new Set([right, 3 * radius, 2 * radius + 3, right - 3, right + 3, right + 6])].slice(0, 4), out = [];
+  let r = Math.floor(seed * 7919) + 13; while (all.length) { r = (r * 1103515245 + 12345) % 2147483648; out.push(all.splice(r % all.length, 1)[0]); }
+  return { lines: ['It takes 3 chops for every inch of diameter. The tree\'s radius is ' + radius + ' inches.', 'How many chops does it take?'], answers: out, right };
+}
+export const help = (radius) => [
+  'The radius goes from the middle to the edge: ' + radius + ' inches.',
+  'The diameter goes all the way across: ' + radius + ' + ' + radius + ' = ' + 2 * radius + ' inches.',
+  'Each inch takes 3 chops: 3 × ' + 2 * radius + ' = ?'];
+
+// ── hunger ── (food 0 to 100: hungry under 40; under 25 the walk slows, down to half pace at nothing)
+export const HUNGRY = 40, VERY = 25;
+export const pace = (food) => (food >= VERY ? 1 : 0.5 + 0.5 * Math.max(0, food) / VERY);
+export const hungerWord = (food) => (food >= HUNGRY ? '' : food >= VERY ? 'Hungry' : 'Very hungry');
+
+// ── planning a fence ── (the sums of the fence in the first screens: a post every 2 m at most, three rails between
+// posts; a log makes 2 posts or 3 rails; a rope a post)
+export const BAY = 2;
+export const snap = (p, step = 1) => [Math.round(p[0] / step) * step + 0, Math.round(p[1] / step) * step + 0];
+export function sides(points, closed) {
+  const out = []; for (let i = 0; i + 1 < points.length + (closed && points.length > 2 ? 1 : 0); i++) out.push([points[i], points[(i + 1) % points.length]]);
+  return out;
+}
+export const long = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+export function fence(points, closed = false) {
+  const S = sides(points, closed), bays = S.reduce((n, s) => n + (long(s) < 0.05 ? 0 : Math.max(1, Math.ceil(long(s) / BAY - 1e-6))), 0);
+  const posts = bays ? bays + (closed && points.length > 2 ? 0 : 1) : points.length, rails = bays * 3;
+  return { length: tidy(S.reduce((n, s) => n + long(s), 0)), posts, rails, logs: Math.ceil(posts / 2 + rails / 3), rope: posts };
+}
+// where the posts of one side stand
+export function postsAlong(side) {
+  const n = Math.max(1, Math.ceil(long(side) / BAY - 1e-6)), [a, b] = side;
+  return Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
+}
