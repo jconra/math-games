@@ -71,7 +71,8 @@ else on the same renderer behind the slides (`STAGE.frame`: what it draws meanwh
 rooms are made and pictures come quickly. The last slide says how far that is and can't be left before it: so going on never drops into a wait. Then
 the view goes from the seat to behind you, the slide on the screen gives way to the countdown, the lamps come up, and the talk begins.
 
-- **Who you are is chosen on the second slide**, before anyone is made: `main.js` waits for it there (`STAGE.who`). Once they are being made it is fixed
+- **Who you are is chosen on the second slide**, and nothing waits for it but what you carry: the man and the woman are both made whichever of them you
+  are, and which one is you is asked last (`people.js`, `you` as a call; `STAGE.who`). From then on it is fixed (`STAGE.fix`).
 - `?you=` and `?math=0` are where the two choices start from
 - **A saved game, `?at=`, `?quick` and `?hold` have no slides**: `main.js` at once, behind the turning rings. When the island and the rooms are ready and
   the pictures come quickly the wait lifts (`behindTheWait`), on a slow machine 20 seconds after the rooms are ready all the same

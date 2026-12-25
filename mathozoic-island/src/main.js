@@ -90,8 +90,7 @@ words('Building the rooms'); const lab = await makeLab({ renderer, scene, sun, a
 const programs = renderer.compileAsync(scene, camera), crew = await crewComing; mark('crew');
 const walls = makeWalls({ zones: [], doors: [] }, { ground: lab.groundAt }); lab.join(walls);
 const ways = makeWays({ walls, land: () => (lab.S.after ? isle : null) }), places = lab.places();
-if (STAGE.on) { await STAGE.who; YOU = SAVE.you = STAGE.fix(); sounds = makeSounds({ you: YOU }); }
-words('Letting everyone in'); const people = await makePeople({ lib: crew, scene, walls: ways, places, you: YOU, others: !BACK, turn: STAGE.on ? turn : null }), { me, partner } = people; ways.bodies = [me.pos, partner.pos]; mark('people');
+words('Letting everyone in'); const people = await makePeople({ lib: crew, scene, walls: ways, places, you: STAGE.on ? async () => { await STAGE.who; return (YOU = SAVE.you = STAGE.fix()); } : YOU, others: !BACK, turn: STAGE.on ? turn : null }), { me, partner } = people; if (STAGE.on) sounds = makeSounds({ you: YOU }); ways.bodies = [me.pos, partner.pos]; mark('people');
 const signs = makeSigns({ scene, name: people.name }), view = makeView({ camera, ways }), door = makeDoor(), leaf = lab.built.doors.find((d) => Math.hypot(d.at[0] - 0, d.at[1] - 10) < 0.6) || null;
 TABLES.follow(G);
 // (the floor where there is one, else the land: for what is put down, and a foot planted for the axe)

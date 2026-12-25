@@ -4,7 +4,7 @@
 //   on           the slides are up: the picture is the start's
 //   renderer     the page's one renderer, made already (null: make it)
 //   frame(fn)    fn on the next frame, before the start draws its own picture: whatever main.js draws meanwhile is never seen
-//   who          a promise: 'man' or 'woman', once the player has gone past that slide;   fix() -> who it is, and no longer to be changed: they are being made
+//   who          a promise: 'man' or 'woman', once the player has gone past that slide;   fix() -> who it is, and no longer to be changed: everyone is made, and what you carry comes next
 //   math()       are there to be questions (null: nobody has said)
 //   mark(step)   a step of the making is done (deck.js SHARE)
 //   ready(fn)    everything is made. fn() as the player leaves the last slide: the game begins on that very frame

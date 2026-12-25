@@ -62,10 +62,11 @@ function sitter(c, def, seat, nr, floor, walls) {
 export const SPRINT = 5.9;
 // (turn: a call that gives a promise, the next frame: one person at a time then, and a turn between; left out: all at once)
 export async function makePeople({ lib, scene, walls, places, you = 'man', others = true, turn = null }) {
-  const W = WHO[you] || WHO.man;
-  const jobs = [() => makePlayer({ lib, recipe: W.you, walls, scene }), () => makePlayer({ lib, recipe: W.partner, walls, scene }), ...(others ? SITTERS.map((s) => () => makeCrew(lib, s.recipe)) : [])], made = []; if (turn) for (const f of jobs) { made.push(await f()); await turn(); } else made.push(...await Promise.all(jobs.map((f) => f())));
-  const [me, partner, ...sat] = made, seated = [];
-  dress(me.c); dress(partner.c); for (const [i, c] of sat.entries()) { scene.add(c.root); seated.push(sitter(c, SITTERS[i], places.seats[SITTERS[i].seat], i, places.way[0].y, walls)); if (turn) await turn(); }
+  const jobs = [MAN, WOMAN].map((recipe) => () => makePlayer({ lib, recipe, walls, scene })); jobs.push(...(others ? SITTERS.map((s) => () => makeCrew(lib, s.recipe)) : [])); const made = []; if (turn) for (const f of jobs) { made.push(await f()); await turn(); } else made.push(...await Promise.all(jobs.map((f) => f())));
+  const [man, woman, ...sat] = made, seated = [];
+  dress(man.c); dress(woman.c); for (const [i, c] of sat.entries()) { scene.add(c.root); seated.push(sitter(c, SITTERS[i], places.seats[SITTERS[i].seat], i, places.way[0].y, walls)); if (turn) await turn(); }
+  // (the two of you are made whichever of them you are: `you` may be a call that says it only now, a promise, while a new game's player still chooses)
+  if (typeof you === 'function') you = await you(); const W = WHO[you] || WHO.man, [me, partner] = W.you === MAN ? [man, woman] : [woman, man];
   // (nobody breathes as another does: each one's standing clip at its own pace and from its own moment)
   for (const [P, k] of [[me, 1.06], [partner, 0.91]]) { P.ownPace = k; P.shift = Math.random(); }
   const pace = (P) => { const p = P.c.person; if (p.curName === STAND && p.cur) { if (P.shift != null) { p.cur.time = p.cur.getClip().duration * P.shift; P.shift = null; } p.cur.timeScale = P.ownPace; } else P.shift ??= Math.random(); };
