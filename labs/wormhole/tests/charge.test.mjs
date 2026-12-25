@@ -1,5 +1,5 @@
 // The machine charging (charge.js): what it does in its five seconds, and where its light comes (node --test labs/wormhole/tests/*.test.mjs)
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { CHARGE, WHEN, COILS, LAMPS, doneAt, readAt, lightAt, comesTo } from '../charge.js';
 import { WINDOW } from '../places.js'; import { SCREENS } from '../words.js'; import { DIALS } from '../dials.js';
 
@@ -20,3 +20,6 @@ test('its light falls round the machine and in at the window onto whoever stands
   assert.ok(comesTo([5, 1, 0]) > 0.95); assert.ok(comesTo([1.2, 0, 0]) < 0.05, 'the lower coils keep it off the floor at their foot');
 });
 test('it hangs on a dial, and the screens have words to change', () => { assert.ok(DIALS.labCharge); assert.equal(DIALS.labCharge.tiers[0], 1); const T = SCREENS.terminal; assert.ok(T.lines.some((s) => s.includes('COUNTDOWN') && s.includes(T.waits))); assert.ok(T.lines.some((s) => s.includes('FIELD') && s.includes(T.field))); });
+test('no power in its shaders is of anything that can fall below nothing: one such pixel is no number, and blackens the picture where the bright parts are spread', () => {
+  const text = readFileSync(new URL('../charge.js', import.meta.url), 'utf8'), all = text.match(/\bpow\((?!d)[^\n]{0,14}/g); assert.ok(all.length >= 3); for (const p of all) assert.match(p, /^pow\( max\( 0\.0,/, p);
+});
