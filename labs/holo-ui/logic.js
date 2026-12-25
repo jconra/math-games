@@ -78,9 +78,9 @@ export const toolsIn = (s) => { const have = HANDY.filter((id) => count(s, id));
 export const CHOPS_AN_INCH = 3;
 export const chopsFor = (radius) => CHOPS_AN_INCH * 2 * radius;
 // (one swing seen does this many chops' worth, so a tree is a few heavy swings: the game's maker's choice, 2026-12-24. The
-// question on the card is asked at the player's own level, so it may count 3 chops or 300: fewer than 6 are a swing each, so
-// that a small child sees the number they found; more are 3 to a swing, and never more than 6 swings, each then worth more)
-export const CHOPS_A_SWING = 3, swingsFor = (chops) => (chops < 6 ? Math.max(2, chops) : Math.min(6, Math.round(chops / CHOPS_A_SWING)));
+// question on the card is asked at the player's own level, so it may count 3 chops or 300. One rule for them all: 3 to a swing,
+// never fewer than 2 swings nor more than 6, each then worth less or more, so a tree of more chops never takes fewer blows)
+export const CHOPS_A_SWING = 3, swingsFor = (chops) => Math.max(2, Math.min(6, Math.round(chops / CHOPS_A_SWING)));
 // What a tree gives: one log for every inch across. It does not ask whether math is on: two ways to play, one yield
 export const woodFrom = (tree) => 2 * tree.radius;
 // (the question on its card, its answers and its Help: mathwood-valley/src/math/gathering.js)

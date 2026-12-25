@@ -49,7 +49,7 @@ test('the best axe is taken, whichever slot it is in', () => {
   assert.equal(bestTool(store(100, 5, [['axe', 1], ['ironaxe', 1]]), 'axe'), 'ironaxe'); assert.equal(bestTool(store(100, 5, [['ironaxe', 1], ['axe', 1]]), 'axe'), 'ironaxe'); assert.equal(bestTool(store(100, 5, [['spear', 1]]), 'axe'), null);
 });
 test('a tree falls in a few heavy swings, whatever its question counts: 12 chops are 4 of 3, and never fewer than 2 or more than 6', () => {
-  assert.equal(chopsFor(2), 12); assert.equal(swingsFor(12), 4); assert.equal(swingsFor(18), 6); assert.equal(swingsFor(3), 3); assert.equal(swingsFor(6), 2);
+  assert.equal(chopsFor(2), 12); assert.equal(swingsFor(12), 4); assert.equal(swingsFor(18), 6); assert.equal(swingsFor(3), 2); assert.equal(swingsFor(6), 2); let few = 0; for (let n = 1; n <= 400; n++) { assert.ok(swingsFor(n) >= few, 'more chops, never fewer blows: ' + n); few = swingsFor(n); }
   for (let n = 1; n <= 400; n++) { const k = swingsFor(n); assert.ok(Number.isInteger(k) && k >= 2 && k <= 6, n + ' chops in ' + k); }
 });
 test('the same wood with math on and off: the yield asks only for the tree', () => {
