@@ -2,19 +2,18 @@
 // up, made of see-through blues, a piece for each kind of thing by its weight; the beam runs from the thing to the end of
 // its own piece, which grows as each one lands while the total counts up; "+4 wood" comes as the beam fades and goes a second
 // later, and the bar after it.
-//   setBeam('A' | 'B'):  A  a stream: the thing comes apart into sparks that run up a braid of light
-//                        B  each one lifts out as a wireframe of itself and flies up, drawing a thread of light after it
+//   Each one lifts out as a wireframe of itself and flies up, drawing a thread of light after it, with a few sparks (his
+//   pick of the two looks tried, 2026-12-24).
 //   const B = makeBeam(A); B.send({ id, n, from(k, v): where the beam rises from, 0 .. 1 through the take, spread, secs })
 import * as THREE from 'three';
-import { Panel, HU, LIGHT, HASH } from './holo.js?v=2';
+import { Panel, HU, LIGHT, HASH } from './holo.js?v=3';
 import { drawFrame, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=1';
-import { drawStore, segsOf } from './inventory.js?v=2';
-import { ITEMS, ORDER, count, add } from './logic.js?v=2';
-import { DIALS, on } from './dials.js?v=1';
-import { ItemView } from './items.js?v=2';
+import { drawStore, segsOf } from './inventory.js?v=3';
+import { ITEMS, ORDER, count, add } from './logic.js?v=3';
+import { DIALS, on } from './dials.js?v=2';
+import { ItemView } from './items.js?v=3';
 
-let LOOK = 'A'; export const setBeam = (k) => { LOOK = k; }; export const beamNow = () => LOOK;
 export const FLY = 0.85;                   // seconds from the thing to the bar
 // the way the beam goes: up out of the thing, then over to the bar
 const PATH = `uniform vec3 uFrom, uEnd, uRight; vec3 way( vec3 a, float t ) { vec3 b = a + vec3( 0.0, 0.9 + 0.12 * distance( a, uEnd ), 0.0 ), c = mix( a, uEnd, 0.72 ) + vec3( 0.0, 0.25, 0.0 ) + uRight * 0.35; float u = 1.0 - t; return a * u * u * u + b * 3.0 * u * u * t + c * 3.0 * u * t * t + uEnd * t * t * t; }`;
@@ -51,8 +50,8 @@ void main() { vP = position; vec3 p = thread( position.x, position.z ), q = thre
 
   function next() {
     job = jobs.shift(); if (!job) return; const n = job.units = Math.min(12, job.n), step = job.secs / n; job.t = 0; job.landed = 0; job.lots = 0; lit = job.id; hold = 0; wordAt = 0;
-    shown = {}; for (const id of ORDER) { const c = count(A.inv, id); if (c) shown[id] = c * ITEMS[id].lb; } job.base = shown[job.id] || 0; shown[job.id] = job.base; bar.dirty = true; bar.show(true); job.look = LOOK; job.flown = [];
-    const go = sparks.geometry.attributes.aGo, s = sparks.geometry.attributes.aS, share = job.look === 'A' ? 1 : 0.3; for (let i = 0; i < NS; i++) { const u = i / NS / share; if (u >= 1) { s.setXYZW(i, -99, 1, 0, 0); continue; } job.from(u, V); const p = job.spread; V.x += (Math.random() - 0.5) * p[0]; V.y += (Math.random() - 0.5) * p[1]; V.z += (Math.random() - 0.5) * p[2]; go.setXYZ(i, V.x, V.y, V.z); s.setXYZW(i, 0.25 + u * job.secs + Math.random() * step * 0.3, FLY * (0.8 + 0.4 * Math.random()), Math.random(), Math.random()); } go.needsUpdate = s.needsUpdate = true; sparks.visible = true;
+    shown = {}; for (const id of ORDER) { const c = count(A.inv, id); if (c) shown[id] = c * ITEMS[id].lb; } job.base = shown[job.id] || 0; shown[job.id] = job.base; bar.dirty = true; bar.show(true); job.flown = [];
+    const go = sparks.geometry.attributes.aGo, s = sparks.geometry.attributes.aS; for (let i = 0; i < NS; i++) { const u = i / NS; job.from(u, V); const p = job.spread; V.x += (Math.random() - 0.5) * p[0]; V.y += (Math.random() - 0.5) * p[1]; V.z += (Math.random() - 0.5) * p[2]; go.setXYZ(i, V.x, V.y, V.z); s.setXYZW(i, 0.25 + u * job.secs + Math.random() * step * 0.3, FLY * (0.8 + 0.4 * Math.random()), Math.random(), Math.random()); } go.needsUpdate = s.needsUpdate = true; sparks.visible = true;
   }
   return { bar, say, get busy() { return !!job || jobs.length > 0; }, get job() { return job; },
     // (what is on its way counts already: `coming` keeps a second take from promising the same room twice)
@@ -66,8 +65,8 @@ void main() { vP = position; vec3 p = thread( position.x, position.z ), q = thre
         job.t += dt; const n = job.units, step = job.secs / n, u = Math.min(1, Math.max(0, (job.t - 0.25) / job.secs));
         // where the piece's end is on the screen, taken into the world a little before the eyes
         bar.group.updateMatrixWorld(true); bar.group.localToWorld(bar.spot(tip[0], tip[1], 0, V)); V.project(A.hudCam); V.z = 0.5; V.unproject(camera).sub(camera.position).normalize().multiplyScalar(1.5).add(camera.position); U.uEnd.value.copy(V); U.uRight.value.set(1, 0, 0).applyQuaternion(camera.quaternion);
-        job.from(u, U.uFrom.value); U.uT.value = job.t; const inK = Math.min(1, Math.max(0, (job.t - 0.2) * 5)), end = 0.25 + job.secs + FLY * 0.75, outK = Math.max(0, 1 - Math.max(0, job.t - end) / 0.45); U.uK.value = inK * outK * (job.look === 'A' ? 1 : 0.75); braid.visible = U.uK.value > 0.01; job.onRun?.(u);
-        if (job.look === 'B') for (let i = 0; i < n; i++) { const t0 = 0.15 + i * step, t = (job.t - t0) / (FLY + 0.25); let f = job.flown[i]; if (t > 0 && t < 1 && !f) { f = job.flown[i] = new ItemView(job.id, { order: 67 }); job.from((i + 0.5) / n, Q); f.a = Q.clone(); f.dim = 2.1; A.scene.add(f.group); } if (!f || f.gone) continue; if (t >= 1) { A.scene.remove(f.group); f.dispose(); f.gone = true; continue; } const e = t * t * (3 - 2 * t); wayAt(f.a, U.uEnd.value, U.uRight.value, e, f.group.position); f.size = (job.look === 'B' ? 1.35 : 1) * (job.size || 0.6) * Math.pow(1 - e, 0.7) + 0.05; f.turn += dt * 5; f.update(dt, Math.min(1, t * 6)); }
+        job.from(u, U.uFrom.value); U.uT.value = job.t; const inK = Math.min(1, Math.max(0, (job.t - 0.2) * 5)), end = 0.25 + job.secs + FLY * 0.75, outK = Math.max(0, 1 - Math.max(0, job.t - end) / 0.45); U.uK.value = inK * outK * 0.75; braid.visible = U.uK.value > 0.01; job.onRun?.(u);
+        for (let i = 0; i < n; i++) { const t0 = 0.15 + i * step, t = (job.t - t0) / (FLY + 0.25); let f = job.flown[i]; if (t > 0 && t < 1 && !f) { f = job.flown[i] = new ItemView(job.id, { order: 67 }); job.from((i + 0.5) / n, Q); f.a = Q.clone(); f.dim = 2.1; A.scene.add(f.group); } if (!f || f.gone) continue; if (t >= 1) { A.scene.remove(f.group); f.dispose(); f.gone = true; continue; } const e = t * t * (3 - 2 * t); wayAt(f.a, U.uEnd.value, U.uRight.value, e, f.group.position); f.size = 1.35 * (job.size || 0.6) * Math.pow(1 - e, 0.7) + 0.05; f.turn += dt * 5; f.update(dt, Math.min(1, t * 6)); }
         // each one lands: into the store, and the piece grows to it
         while (job.lots < n && job.t > 0.25 + (job.lots + 0.75) * step + FLY) { job.lots++; const to = Math.round(job.lots * job.n / n); add(A.inv, job.id, to - job.landed); job.landed = to; A.changed(); }
         const want = job.base + job.landed * ITEMS[job.id].lb, was = shown[job.id]; shown[job.id] = was + (want - was) * (1 - Math.exp(-dt * 14)); if (want - shown[job.id] < 0.02) shown[job.id] = want; if (shown[job.id] !== was || job.t < 0.5) bar.dirty = true;

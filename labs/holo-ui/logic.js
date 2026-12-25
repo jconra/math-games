@@ -67,7 +67,7 @@ export function bestTool(s, tool) {
 // ── a tree ──
 export const CHOPS_AN_INCH = 3;
 export const chopsFor = (radius) => CHOPS_AN_INCH * 2 * radius;
-// (one swing seen does this many chops' worth, so a tree is a few heavy swings: a stand-in pairing until the game's maker decides)
+// (one swing seen does this many chops' worth, so a tree is a few heavy swings: the game's maker's choice, 2026-12-24)
 export const CHOPS_A_SWING = 3, swingsFor = (radius) => chopsFor(radius) / CHOPS_A_SWING;
 // What a tree gives: one log for every inch across. It does not ask whether math is on: two ways to play, one yield
 export const woodFrom = (tree) => 2 * tree.radius;

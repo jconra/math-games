@@ -9,8 +9,8 @@
 //     P.items([{ key, id, x, y, size, hot }])       the solid things standing in it (items.js)
 //   const C = makeCone()   C.set(from, panel) each frame: the light from an emitter (a point in the world) to the panel
 import * as THREE from 'three';
-import { on } from './dials.js?v=1';
-import { ItemView } from './items.js?v=2';
+import { on } from './dials.js?v=2';
+import { ItemView } from './items.js?v=3';
 
 // what every hologram shares: the clock, and the dials' numbers
 export const HU = { uTime: { value: 0 }, uScan: { value: new THREE.Vector2(1, 1) }, uFlick: { value: 0.5 }, uDay: { value: 1 }, uRays: { value: 1 } };
@@ -78,7 +78,7 @@ export class Panel {
       keep.add(q.key); let v = this.views.get(q.key);
       if (v && v.id !== q.id) { this.group.remove(v.group); v.dispose(); v = null; }
       if (!v) { v = new ItemView(q.id, { order: this.order + 2, depth: this.mat.depthTest }); this.views.set(q.key, v); this.group.add(v.group); this.spot(q.x, q.y, q.z ?? q.size * 0.42, v.group.position); v.size = q.size; v.goal = v.group.position.clone(); }
-      this.spot(q.x, q.y, q.z ?? q.size * 0.42, v.goal); v.goalSize = q.size; v.hot = !!q.hot; v.look = q.look || null; v.high = 1 - (q.y + M) / (this.h + 2 * M); v.lively = q.lively ?? 0; v.dim = q.dim ? 0.35 : 1;
+      this.spot(q.x, q.y, q.z ?? q.size * 0.42, v.goal); v.goalSize = q.size; v.hot = !!q.hot; v.high = 1 - (q.y + M) / (this.h + 2 * M); v.lively = q.lively ?? 0; v.dim = q.dim ? 0.35 : 1;
     }
     for (const [k, v] of this.views) if (!keep.has(k)) { this.group.remove(v.group); v.dispose(); this.views.delete(k); }
   }

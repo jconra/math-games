@@ -2,33 +2,32 @@
 // a question beside a tree, the beam into storage, the marker over your partner, the map, a planned fence: all of it light
 // thrown into the world, and nothing on the screen while you walk. Each piece can be switched off, each has its own file:
 //   holo.js (the panel of light, its emitter's cone)  frame.js (the lines round everything)  type.js (the letters)
-//   items.js (the things, wire and textured)  board.js (their three looks side by side)  inventory.js (crate, your own)
+//   items.js (the things, wire and textured)  board.js (all ten side by side)  inventory.js (crate, your own)
 //   chop.js (prompt, card, ring, fall)  beam.js (the storage bar and the beam into it)  marks.js (partner, hunger)
 //   map.js  plan.js  dials.js (what a governor turns)  logic.js (the sums)  walk.js, people.js, stage.js (the clearing)
 //   swing.js, grip.js (a tool in a closed hand, the axe's swing)
-//   ?view=orbit|walk|plan|crate|tree|fire  ?math=0  ?you=woman  ?icons=A|B|C  ?beam=A|B  ?q=potato|normal|gaming  ?studio (no menus)
+//   ?view=orbit|walk|plan|crate|tree|fire  ?math=0  ?you=woman  ?q=potato|normal|gaming  ?studio (no menus)
 //   ?board (the ten things alone, on plain dark)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { DIALS, setTier, on } from './dials.js?v=1';
-import { HU, Panel } from './holo.js?v=2';
+import { DIALS, setTier, on } from './dials.js?v=2';
+import { HU, Panel } from './holo.js?v=3';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=1';
-import { setLook, lookNow } from './items.js?v=2';
-import { makeBoard, LOOKS } from './board.js?v=2';
-import { makeStage, heightAt, SPOT } from './stage.js?v=2';
-import { makePeople, PARTNER } from './people.js?v=2';
-import { makeWalk } from './walk.js?v=2';
-import { makeCrate, makeInventory, toolRow } from './inventory.js?v=2';
-import { makeChop, makePiles } from './chop.js?v=2';
-import { makeBeam, setBeam, beamNow } from './beam.js?v=2';
-import { makeMarks } from './marks.js?v=2';
-import { makeMap } from './map.js?v=2';
-import { makePlan } from './plan.js?v=2';
-import { store, count, weight, hungerWord } from './logic.js?v=2';
+import { makeBoard } from './board.js?v=3';
+import { makeStage, heightAt, SPOT } from './stage.js?v=3';
+import { makePeople, PARTNER } from './people.js?v=3';
+import { makeWalk } from './walk.js?v=3';
+import { makeCrate, makeInventory, toolRow } from './inventory.js?v=3';
+import { makeChop, makePiles } from './chop.js?v=3';
+import { makeBeam } from './beam.js?v=3';
+import { makeMarks } from './marks.js?v=3';
+import { makeMap } from './map.js?v=3';
+import { makePlan } from './plan.js?v=3';
+import { store, count, weight, hungerWord } from './logic.js?v=3';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const coarse = matchMedia('(pointer: coarse)').matches, board0 = Q.has('board'), studio = Q.has('studio') || board0; if (studio) document.body.classList.add('studio');
@@ -166,7 +165,7 @@ canvas.addEventListener('dblclick', (e) => { if (mode !== 'orbit' || find(e.clie
 // ── the size of the window ──
 function resize() {
   const W = A.W = innerWidth, H = A.H = innerHeight, tall = A.tall = W < 700; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = W < H ? 62 : 50; camera.updateProjectionMatrix(); const half = board0 ? 0.06 : Math.min(0.268, 0.364 * H / W), d = A.hudFar = H / 2 / half; hudCam.fov = 2 * Math.atan(half) * 180 / Math.PI; hudCam.position.z = d; hudCam.near = d * 0.1; hudCam.far = d * 3; hudCam.aspect = W / H; hudCam.updateProjectionMatrix();
-  board.layout(W < 900); const b = board.P; b.group.scale.setScalar(Math.min((W - 40) / b.w, (H - (board0 ? 60 : 150)) / b.h, 1.6)); if (board0) return; b.group.position.y = W < 900 ? 0 : Math.min(0, b.h * b.group.scale.y / 2 + 56 - H / 2); const top = studio ? 0 : $('top').getBoundingClientRect().bottom, foot = studio ? 0 : 26; A.top = tall && !studio ? top + 50 : top;
+  const b = board.P; b.group.scale.setScalar(Math.min((W - 40) / b.w, (H - (board0 ? 60 : 150)) / b.h, 1.6)); if (board0) return; b.group.position.y = W < 900 ? 0 : Math.min(0, b.h * b.group.scale.y / 2 + 56 - H / 2); const top = studio ? 0 : $('top').getBoundingClientRect().bottom, foot = studio ? 0 : 26; A.top = tall && !studio ? top + 50 : top;
   crate.layout(tall); own.layout(tall); beam.layout(W, A.top); const k = tall ? 0.82 : 1; map.layout(W, H, tall ? [W / 2 - 84 * k - 10, -H / 2 + 76 * k + 62 + foot] : [-W / 2 + 84 + 18, -H / 2 + 74 + 14 + foot]); plan.layout(W, H, tall ? 0 : 44); row.group.position.set(0, -H / 2 + 46 + 14 + foot, 0); row.group.scale.setScalar(Math.min(1, (W - 30) / row.w)); stick.group.position.set(-W / 2 + 84, -H / 2 + 92 + foot, 0); bag.group.position.set(W / 2 - 66, -H / 2 + 30 + foot, 0);
 }
 
@@ -180,15 +179,14 @@ const again = () => { for (const t of A.stage.trees) if (t.state !== 'falling') 
 const reset = () => { A.inv = store(100, 12, YOU); A.box = store(400, 12, BOX); Object.assign(A.vital, { health: 92, drink: 71, food: 64 }); for (const p of piles.list.splice(0)) scene.remove(p.group); piles.put('wood', 6, ...SPOT.pile); again(); A.people.hold(null); A.changed(); };
 function openWin(id, on) {
   if (!on || wins[id]) { sync(); return; } const body = menus.body(id), W = wins[id] = [], add = (...cs) => { const s = el('div', 'cw-sec'); for (const c of cs) { s.append(c.row || c); if (c.sync) W.push(c); } body.append(s); }, note = (t) => el('div', 'cw-note', t);
-  if (id === 'screens') { const box = el('div', 'cw-row'); for (const [k, t, tip] of PIECES) { const b = el('button', 'chip', t); b.title = tip; b.onclick = () => { A.on[k] = !A.on[k]; if (k === 'own' && !A.on.own) own.show(false); sync(); }; box.append(b); W.push({ sync: () => { b.classList.toggle('on', A.on[k]); b.setAttribute('aria-pressed', String(A.on[k])); } }); } add(el('div', 'cw-h', 'Shown'), box); add(el('div', 'cw-h', 'Open'), buttons(['What you carry', 'The same as I or Tab.', () => press('KeyI')], ['Map', 'The same as M.', () => press('KeyM')], ['Plan', 'From above, everything stopped (P).', () => press('KeyP')])); }
-  if (id === 'looks') { add(chips('Things', 'How a thing in a slot answers the pointer. At rest every one is a wireframe.', Object.entries(LOOKS).map(([k, [l, t]]) => [k, l + '  ' + t]), lookNow, setLook), buttons(['All three side by side', 'The same ten things in A, B and C at once: point at one.', () => { A.on.board = !A.on.board; board.P.show(A.on.board); }])); add(chips('Beam', 'How a thing goes from the world into storage.', [['A', 'A  Stream of sparks'], ['B', 'B  Whole things fly']], beamNow, setBeam), buttons(['Send some wood', 'Six logs by the trees, taken from where they lie (put back first if they are gone).', () => { if (beam.busy) return; const p = piles.list.find((q) => q.id === 'wood') || piles.put('wood', 6, ...SPOT.pile); piles.take(p); }])); }
+  if (id === 'screens') { const box = el('div', 'cw-row'); for (const [k, t, tip] of PIECES) { const b = el('button', 'chip', t); b.title = tip; b.onclick = () => { A.on[k] = !A.on[k]; if (k === 'own' && !A.on.own) own.show(false); sync(); }; box.append(b); W.push({ sync: () => { b.classList.toggle('on', A.on[k]); b.setAttribute('aria-pressed', String(A.on[k])); } }); } add(el('div', 'cw-h', 'Shown'), box); add(el('div', 'cw-h', 'Open'), buttons(['What you carry', 'The same as I or Tab.', () => press('KeyI')], ['Map', 'The same as M.', () => press('KeyM')], ['Plan', 'From above, everything stopped (P).', () => press('KeyP')])); add(el('div', 'cw-h', 'Try'), buttons(['All ten things', 'Every thing side by side, each a wireframe at rest: point at one.', () => { A.on.board = !A.on.board; board.P.show(A.on.board); }], ['Send some wood', 'Six logs by the trees, beamed into storage from where they lie (put back first if they are gone).', () => { if (beam.busy) return; const p = piles.list.find((q) => q.id === 'wood') || piles.put('wood', 6, ...SPOT.pile); piles.take(p); }])); }
   if (id === 'game') { add(chips('Math', 'On: a question on a card beside the tree. Off: hold E while a ring fills. The same tree falls and the same wood comes.', [[true, 'On'], [false, 'Off']], () => A.math, (v) => { chop.shut(); A.math = v; }), slider('Food', 'Below 40 you are hungry: a sign over the fire pit. Below 25 you walk slower.', 0, 100, () => A.vital.food, (v) => { A.vital.food = v; own.dirty(); crate.P.dirty = true; }), slider('Drink', 'Shown with what you carry.', 0, 100, () => A.vital.drink, (v) => { A.vital.drink = v; own.dirty(); crate.P.dirty = true; }), slider('Health', 'Shown with what you carry.', 0, 100, () => A.vital.health, (v) => { A.vital.health = v; own.dirty(); crate.P.dirty = true; })); add(chips('Walking view', 'Behind the shoulder or through your own eyes (V).', [[false, 'Behind'], [true, 'Own eyes']], () => walk.first, (v) => { walk.first = v; A.people.you.root.visible = !(mode === 'walk' && v); })); add(buttons(['Stand the trees up', 'The felled trees stand again.', again], ['Start over', 'Everything back as it was at the start.', reset])); }
   if (id === 'dials') { add(chips('Quality', 'Potato for a slow computer, gaming for a fast one. Each is only a setting for every dial below. The plants and bark change when the page is loaded again.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (t) => { tier = t; saveTier(t); setTier(t); resize(); }), note('Each costly effect hangs on a dial that a frame-rate governor can turn.')); add(...Object.values(DIALS).map((d) => chips(d.label, d.about, d.steps.map((s, i) => [i, s]), () => d.step, (i) => { d.set(i); if (d.name === 'sharpness') resize(); }))); }
   if (id === 'keys') { add(...[['W A S D', 'walk (Shift: run)'], ['Drag', 'look round'], ['E', 'use what is before you'], ['I or Tab', 'what you carry'], ['1 to 5', 'take a tool in hand'], ['M', 'the map'], ['P', 'plan, from above'], ['V', 'behind you, or your own eyes'], ['1 to 4, H', 'answer, Help'], ['Esc', 'close']].map(([k, t]) => { const r = el('div', 'cw-keys'); r.append(el('b', '', k), el('span', '', t)); return r; })); add(note('By touch: tap for E, the stick to walk, drag to look, tap a thing to go to it.')); }
   sync();
 }
 if (!studio) {
-  menus = makeMenus({ title: 'Hologram UI', items: [{ id: 'screens', label: 'Screens', title: 'Switch each piece on and off, and open one.' }, { id: 'looks', label: 'Looks', title: 'A, B and C for the things in the slots; A and B for the beam.' }, { id: 'game', label: 'Game', title: 'Math on or off, how hungry you are, and putting things back.' }, { id: 'dials', label: 'Dials', title: 'Quality, and every costly effect on its own dial.' }, { id: 'keys', label: 'Keys', title: 'Every key.' }], strip: () => $('top'), onOpen: openWin });
+  menus = makeMenus({ title: 'Hologram UI', items: [{ id: 'screens', label: 'Screens', title: 'Switch each piece on and off, open one, and try the things and the beam.' }, { id: 'game', label: 'Game', title: 'Math on or off, how hungry you are, and putting things back.' }, { id: 'dials', label: 'Dials', title: 'Quality, and every costly effect on its own dial.' }, { id: 'keys', label: 'Keys', title: 'Every key.' }], strip: () => $('top'), onOpen: openWin });
 }
 const viewB = {}; if (!board0) for (const [k, [label, tip]] of Object.entries({ all: VIEWS.all, walk: ['Walk', 'On foot: WASD, drag to look, E to use.'], crate: VIEWS.crate, tree: VIEWS.tree, fire: VIEWS.fire, plan: ['Plan', 'From above, everything stopped: draw a fence (P).'] })) { const b = el('button', 'chip', label); b.title = tip; b.onclick = () => { setView(k); document.activeElement?.blur?.(); $('top').classList.remove('open'); }; $('views').append(b); viewB[k] = b; }
 $('more').onclick = () => { $('top').classList.toggle('open'); resize(); };
@@ -200,7 +198,6 @@ if (!board0) {
   document.querySelectorAll('.cm-cam .cm-b').forEach((b) => b.addEventListener('click', () => setMode('orbit')));
 }
 resize(); addEventListener('resize', resize); hint();
-if (['A', 'B', 'C'].includes(Q.get('icons'))) setLook(Q.get('icons')); if (Q.get('beam') === 'B') setBeam('B');
 
 // ── each frame ──
 let last = 0, frames = 0, spent = 0, fps = 0; const status = $('status');
@@ -240,5 +237,5 @@ if (menus && A.W < 700) menus.minimise(true, true);
 $('loading').remove();
 // (for the tests and the pictures: everything above, and where a region of a panel is on the screen)
 const spotOf = (P, id) => { const r = P.regions.find((q) => q.id === id); if (!r) return null; P.group.updateWorldMatrix(true, false); const c = [map?.big, map?.rim, plan?.panel, row, bag, board.P, beam?.bar].includes(P) ? hudCam : camera, v = P.group.localToWorld(P.spot(r.x + r.w / 2, r.y + r.h / 2)).project(c); return [(v.x + 1) / 2 * A.W, (1 - v.y) / 2 * A.H]; };
-window.__hu = { A, THREE, renderer, scene, camera, hud, orbit, walk, crate, own, chop, beam, piles, marks, map, plan, board, row, bag, stick, DIALS, setMode, setView, press, keys, find, spotOf, setLook, setBeam, step, draw, get mode() { return mode; }, get target() { return target; }, hold(v) { hold = v; }, project: (x, y, z) => { V.set(x, y, z).project(camera); return [(V.x + 1) / 2 * A.W, (1 - V.y) / 2 * A.H]; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps }), weight: () => weight(A.inv), ready: true };
+window.__hu = { A, THREE, renderer, scene, camera, hud, orbit, walk, crate, own, chop, beam, piles, marks, map, plan, board, row, bag, stick, DIALS, setMode, setView, press, keys, find, spotOf, step, draw, get mode() { return mode; }, get target() { return target; }, hold(v) { hold = v; }, project: (x, y, z) => { V.set(x, y, z).project(camera); return [(V.x + 1) / 2 * A.W, (1 - V.y) / 2 * A.H]; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps }), weight: () => weight(A.inv), ready: true };
 requestAnimationFrame(frame);
