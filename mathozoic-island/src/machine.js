@@ -33,6 +33,7 @@ void main() {
 }` });
   const mesh = new THREE.Mesh(g, mat), group = new THREE.Group(); mesh.renderOrder = 22; mesh.frustumCulled = false; mesh.scale.setScalar(STANDS.size); group.position.set(...STANDS.at); group.add(mesh); group.visible = false; group.name = 'machine in light'; let want = 0, to = null;
   return { group, get open() { return U.uOpen.value; }, show(on) { want = on ? 1 : 0; }, charge(k) { to = k; U.uCalm.value = k == null ? 1 : 0; },
-    step(dt) { U.uTime.value += dt; mesh.rotation.y += dt * 2 * Math.PI / STANDS.turn; const o = U.uOpen.value; U.uOpen.value = o < want ? Math.min(want, o + dt / 0.55) : Math.max(want, o - dt / 0.3); group.visible = U.uOpen.value > 0; const l = to == null ? 1.2 : to * 0.95; U.uLit.value += (l - U.uLit.value) * (1 - Math.exp(-dt * 3)); },
+    // (real: the seconds that have really gone by, where dt is held down after a long frame: it folds away with its slide, by the clock)
+    step(dt, real = dt) { U.uTime.value += dt; mesh.rotation.y += dt * 2 * Math.PI / STANDS.turn; const o = U.uOpen.value; U.uOpen.value = o < want ? Math.min(want, o + dt / 0.55) : Math.max(want, o - real / 0.25); group.visible = U.uOpen.value > 0; const l = to == null ? 1.2 : to * 0.95; U.uLit.value += (l - U.uLit.value) * (1 - Math.exp(-dt * 3)); },
     dispose() { group.removeFromParent(); g.dispose(); mat.dispose(); } };
 }

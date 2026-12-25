@@ -49,7 +49,7 @@ async function slides() {
   function loop(now) {
     if (over) return; requestAnimationFrame(loop); const gap = last ? now - last : 16; last = now; T.frames.push([Math.round(now), +gap.toFixed(1), deck.i, beam.mixing ? 1 : 0]); if (T.frames.length > 20000) T.frames.shift();
     for (const fn of queue.splice(0)) try { fn(now); } catch (e) { reportError(e); } if (over) return;
-    const dt = Math.min(0.05, gap / 1000), S = deck.slide; fit(); paint(); beam.step(dt, gap / 1000); machine.show(!!S.machine); machine.charge(S.waits ? deck.far(now / 1000) : null); machine.step(dt); draw(); if (deck.left) leave();
+    const dt = Math.min(0.05, gap / 1000), S = deck.slide; fit(); paint(); beam.step(dt, gap / 1000); machine.show(!!S.machine); machine.charge(S.waits ? deck.far(now / 1000) : null); machine.step(dt, gap / 1000); draw(); if (deck.left) leave();
   }
 
   // ── gone through: keys, the mouse, a thumb ──
