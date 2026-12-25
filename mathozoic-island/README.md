@@ -35,9 +35,9 @@ need no page, each with its tests:
   (`through`), and how they come in with you afterwards so that the door can be shut. The charge itself is the lab's: `labs/wormhole/charge.js`
 - `behind.js` how far behind you the view may stand: in and out like something with weight, never at once
 - `steps.js` turning on the spot with steps, and walk or jog by the speed; `slope.js` feet on sloping ground; `hand.js` your hands to the door
-- `stops.js` what stops a walker and the camera outdoors: trunks, animals, water past the waist, ground too steep; and the arm's length
-  you and your partner keep between you (`bodies`). (Not boulders: nothing
-  draws them yet)
+- `stops.js` what stops a walker outdoors: trunks, boulders, animals, water past the waist, ground too steep (felt over a stride ahead), and
+  indoors a bar at the height of your head; what the view behind you comes in for (never a trunk); and the arm's length you and your partner
+  keep between you (`bodies`)
 - `door.js` the door by hand and when its sign is shown, `light.js` people in the light of the room
   they stand in (the lab hands it: `lab.lit`), `feet.js` whose foot lands on what
 - `quality.js` the governor's tables: every dial of the three labs. The animals may change while you play; the scenery only under the
