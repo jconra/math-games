@@ -33,7 +33,7 @@ import { makeArms } from './arms.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
 export const UP = { tree: 1.45, stone: 1.0, berries: 1.0 }, BLOW = { low: 0.4, high: 1.2 };
-const DRAIN = 0.45, WAIT = 4, LOOK = 0.1;            // (seconds: a blow lost with the key let go; the longest walk to where you stand; between two looks at what is near)
+const REST = 1.2, WAIT = 4, LOOK = 0.1;              // (seconds: with the key let go, how long till you put the axe down, the blows done still done; the longest walk to where you stand; between two looks at what is near)
 const WORD = { tree: 'Chop', stone: 'Split', berries: 'Pick', water: 'Drink' }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), rnd = (a, b) => a + Math.random() * (b - a);
 const BARK = [0.34, 0.25, 0.16], WOOD = [0.8, 0.62, 0.4], GREY = [0.62, 0.6, 0.55];
 
@@ -95,7 +95,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (t.kind === 'water') { J = { t, state: 'come', auto: true, time: 0 }; J.to = toWater(t); return true; }
     if (full(id)) { carry.full(); return true; }
     if (t.kind !== 'berries') { const axe = bestTool(carry.inv, RULES.splits); if (!axe) return true; if (carry.hand !== axe) { carry.hold(axe); play('to hand', at(me.pos, 1)); } }
-    J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: DRAIN, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = standFor_(t); J.to = J.T.spot; }
+    J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: REST, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = standFor_(t); J.to = J.T.spot; }
     const p = paid.get(t.id), foot = at(t, 0); J.foot = foot;
     if (G.math && !p) {
       const q = dealt.get(t.id) || deal(player, t.kind, { rand: Math.random }); dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.kind === 'tree' ? 0.05 : t.r; still(true); play('card opens');
@@ -106,7 +106,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   }
   // (answered, or no question to answer: to work as soon as you stand there)
   function go() {
-    const t = J.t, p = paid.get(t.id); J.state = 'come'; J.time = 0; if (t.kind === 'berries') { if (!G.math) ring(t); return; }
+    const t = J.t; let p = paid.get(t.id); J.state = 'come'; J.time = 0; if (t.kind === 'berries') { if (!G.math) ring(t); return; } if (!p) paid.set(t.id, p = { swings: null, chops: null, done: 0 });
     J.swings = (p && p.swings) || swingsBy(t.kind, t.kind === 'tree' ? t.r : t.size); J.chops = p ? p.chops : null; J.done = p ? p.done : 0; ring(t);
   }
   function ring(t) { ringOver = 0; ask.count({ at: J.foot, wide: 0, ringUp: () => (view.own ? 1.3 : t.kind === 'tree' ? 2.0 : (t.high || t.height) + 0.35) }); fill(); }
@@ -174,10 +174,10 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     }
   }
   function work(dt) {
-    const t = J.t, T = J.T, go = (J.auto || held) && !J.quit; if (carry.hits) { J.done = Math.min(J.swings, J.done + carry.hits); J.into = 0; J.idle = DRAIN; blow(); }
+    const t = J.t, T = J.T, go = (J.auto || held) && !J.quit; if (carry.hits) { J.done = Math.min(J.swings, J.done + carry.hits); J.into = 0; blow(); }
     if (go && !J.auto && grip.busy) fills(); else quiet();
-    if (go) { if (!grip.busy && J.done < J.swings) swing(); J.into = Math.max(grip.into, J.into * Math.exp(-dt * 8)); }
-    else { grip.stop(); J.into *= Math.exp(-dt * 8); if (!grip.busy && !G.math && (J.wait -= dt) <= 0) { J.wait = DRAIN; J.done--; J.bite?.to(Math.max(0, J.done / J.swings)); if (J.done < 0 || !J.done) { J.done = 0; letGo(); return; } } }
+    if (go) { J.wait = REST; if (!grip.busy && J.done < J.swings) swing(); J.into = Math.max(grip.into, J.into * Math.exp(-dt * 8)); }
+    else { grip.stop(); J.into *= Math.exp(-dt * 8); if (!grip.busy && !G.math && (J.wait -= dt) <= 0) { letGo(); return; } }
     fill(); if (J.done >= J.swings) { quiet(); if (!J.auto) play('ring full'); ringOver = 0.45; paid.delete(t.id); const j = J; J = null; if (t.kind === 'tree') fell(j); else split(j); }
   }
   function blow() {

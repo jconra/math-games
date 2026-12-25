@@ -66,7 +66,8 @@ Walk up to a tree with a wooden trunk, a boulder of 1.2 to 9 metres, a bush with
 there, for one thing at a time; the door's own sign comes first. E takes the best axe to hand by itself. You step to where the blows are seen
 from behind your shoulder, and the question opens on a card beside the thing. Nothing waits meanwhile: the island goes on, and you can walk
 away. A wrong answer is another try. The right one sets you swinging, one heavy swing for each three chops; the tree falls away from you, its
-trunk goes up the beam and the stump stays. With the math off you hold the key while a ring fills, and the rest is the same.
+trunk goes up the beam and the stump stays. With the math off you hold the key while a ring fills, and the rest is the same;
+let go and the blows done stay done.
 
 - **What a thing gives is by its own size**, never by the answer nor by whether the math is on
 - **Walk off and it is let go of**, at any moment before the last blow. A question put away is the same one when you come back; one answered is

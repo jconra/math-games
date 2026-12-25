@@ -12,6 +12,12 @@ export function capsOf(all, own, key) {
   const out = []; while (next.size) { const first = next.keys().next().value, loop = [first]; let v = next.get(first); next.delete(first); while (v != null && v !== first && loop.length < 4000) { loop.push(v); const n = next.get(v); next.delete(v); v = n; } if (loop.length < 6) continue; for (let i = 1; i + 1 < loop.length; i++) out.push(at.get(loop[0]), at.get(loop[i]), at.get(loop[i + 1])); }
   return out;
 }
+// (their own corners, a plain bit of cloth each: the picture of the cloth's one spot at the loop's first corner, or it would be smeared across the hole)
+const GET = ['getX', 'getY', 'getZ', 'getW'];
+function closing(g, caps) {
+  const G = new THREE.BufferGeometry(), pick = (A, of) => { const n = A.itemSize, out = new THREE.BufferAttribute(new Float32Array(caps.length * n), n); for (let i = 0; i < caps.length; i++) for (let j = 0; j < n; j++) out.array[i * n + j] = A[GET[j]](of(i)); return out; };
+  for (const k in g.attributes) { const one = /^(uv|color)/.test(k), A = pick(g.attributes[k], (i) => caps[one ? i - i % 3 : i]); G.setAttribute(k, k === 'skinIndex' ? new THREE.BufferAttribute(Uint16Array.from(A.array), 4) : A); } for (const k in g.morphAttributes) G.morphAttributes[k] = g.morphAttributes[k].map((A) => pick(A, (i) => caps[i])); G.morphTargetsRelative = g.morphTargetsRelative; return G;
+}
 export function makeArms(c) {
   const list = []; let shown = false;
   function make() {
@@ -22,9 +28,12 @@ export function makeArms(c) {
       const parts = Array.isArray(o.material) && g.groups.length ? g.groups : [{ start: 0, count: I.length, materialIndex: 0 }];
       for (const p of parts) {
         const idx = []; for (let f = p.start; f < p.start + p.count; f += 3) if (own[I[f]] && own[I[f + 1]] && own[I[f + 2]]) idx.push(I[f], I[f + 1], I[f + 2]); if (idx.length < 30) continue;
-        const P = g.attributes.position, key = (i) => Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4); idx.push(...capsOf(I, idx, key));
-        const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); for (const k in g.morphAttributes) h.morphAttributes[k] = g.morphAttributes[k]; h.setIndex(idx); const from = Array.isArray(o.material) ? o.material[p.materialIndex] : o.material, keep = from.userData; from.userData = {}; const m = from.clone(); from.userData = keep; m.side = THREE.DoubleSide; m.onBeforeCompile = from.onBeforeCompile; m.customProgramCacheKey = from.customProgramCacheKey; 
-        const q = new THREE.SkinnedMesh(h, m); q.name = 'own arms'; q.bind(o.skeleton, o.bindMatrix); q.bindMode = o.bindMode; q.frustumCulled = false; q.castShadow = false; q.receiveShadow = o.receiveShadow; if (o.morphTargetInfluences) { q.morphTargetInfluences = o.morphTargetInfluences; q.morphTargetDictionary = o.morphTargetDictionary; } q.visible = false; o.parent.add(q); q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); list.push({ q, from });
+        const P = g.attributes.position, key = (i) => Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4), caps = capsOf(I, idx, key);
+        const from = Array.isArray(o.material) ? o.material[p.materialIndex] : o.material, keep = from.userData; from.userData = {}; const m = from.clone(); from.userData = keep; m.side = THREE.DoubleSide; m.onBeforeCompile = from.onBeforeCompile; m.customProgramCacheKey = from.customProgramCacheKey;
+        const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); for (const k in g.morphAttributes) h.morphAttributes[k] = g.morphAttributes[k]; h.setIndex(idx);
+        for (const G of caps.length ? [h, closing(g, caps)] : [h]) {
+          const q = new THREE.SkinnedMesh(G, m); q.name = 'own arms'; q.bind(o.skeleton, o.bindMatrix); q.bindMode = o.bindMode; q.frustumCulled = false; q.castShadow = false; q.receiveShadow = o.receiveShadow; if (o.morphTargetInfluences) { q.morphTargetInfluences = o.morphTargetInfluences; q.morphTargetDictionary = o.morphTargetDictionary; } q.visible = false; o.parent.add(q); q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); list.push({ q, from });
+        }
       }
     }
   }
