@@ -130,7 +130,7 @@ function use() { if (!offered && lying) { carry.ground.lift(lying); return; } if
 function atDoor(dt, move) {
   const to = lab.heading(planOf(me.pos)[1] > 10 ? Math.PI : 0), off = Math.abs(Math.atan2(Math.sin(to - me.heading), Math.cos(to - me.heading))); if (move.mag > 0.3) hands.let(); const h = hands.step(dt, { p: planOf(me.pos), at: door.at, off });
   if (h.touch) { if (door.open && between()) hands.let(); else moveDoor(); }
-  if (hands.on && !(move.mag > 0.3 && door.moving)) people.walk(dt, me, h.to ? flat(P3([h.to[0], 0, h.to[1]])) : null, h.v, { face: to }); else { people.turnOff(me); me.update(dt, { move, run: false, yaw: view.yaw, others }); people.pace(me); }
+  if (hands.on && !(move.mag > 0.3 && door.moving)) people.walk(dt, me, h.to ? flat(P3([h.to[0], 0, h.to[1]])) : null, h.v, { face: to }); else { people.turnOff(me); people.letGo(dt, me); me.update(dt, { move, run: false, yaw: view.yaw, others }); people.pace(me); }
   if (h.hands) { const f = [Math.sin(to), 0, Math.cos(to)]; HOLDS.hands = h.hands.map(([x, y, z]) => { const q = P3([x, 0, z]); return [q.x, me.drawnY + y, q.z]; }); HOLDS.palms[0] = HOLDS.palms[1] = f; HOLDS.share[0] = HOLDS.share[1] = h.share; setHold(me.moves, HOLDS); me.held = true; } else if (me.held) { me.held = false; me.moves.hold = null; }
 }
 // (is anyone in the doorway, or your partner on the other side of it? Then it is not shut)
@@ -226,7 +226,7 @@ function step(dt, ext = null) {
   // (stopped in the control room's doorway: the last two steps in are taken for you, control.js)
   const goIn = stepIn.step(dt, { p: planOf(me.pos), moving: move.mag > 0.08, wanted: opening.step === 'follow' && arrive.done && !here });
   carry.before(dt, lab.S.after && opening.after('door') && !held);
-  if (hands.on) atDoor(dt, move); else if (goIn) people.walk(dt, me, flat(P3([goIn[0], 0, goIn[1]])), 1.25, { others }); else { if (me.held) { me.held = false; me.moves.hold = null; } if (me.turning?.on) { if (move.mag > 0.08) people.turnOff(me); else people.turnOn(dt, me, me.heading); } me.update(dt, { move: carry.push(move), run, yaw: view.yaw, others, ...carry.gait(run) }); people.pace(me); } walked += me.speed * dt; people.heed(me, null);
+  if (hands.on) atDoor(dt, move); else if (goIn) people.walk(dt, me, flat(P3([goIn[0], 0, goIn[1]])), 1.25, { others }); else { if (me.held) { me.held = false; me.moves.hold = null; } if (me.turning?.on) { if (move.mag > 0.08) people.turnOff(me); else people.turnOn(dt, me, me.heading); } people.letGo(dt, me); me.update(dt, { move: carry.push(move), run, yaw: view.yaw, others, ...carry.gait(run) }); people.pace(me); } walked += me.speed * dt; people.heed(me, null);
   if (opening.step === 'talk') { talk(dt); } else if (people.seated.length) talk(dt);
   partnerStep(dt);
   // (someone standing outdoors is kept on the ground as it is drawn just now: it is drawn finer near you and coarser far off)
