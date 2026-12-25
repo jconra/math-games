@@ -27,7 +27,7 @@ import { RULES } from './rules.js?v=4';
 import { GOES } from './carry.js?v=5';
 import { turnTo } from './people.js?v=4';
 import { heardTree, heardStone } from './sounds.js?v=5';
-import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, offBoots, wrap } from './reach.js?v=3';
+import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=3';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=2';
 import { standAt, contact } from './stand.js?v=1';
 import { makeBend } from './bend.js?v=1';
@@ -252,15 +252,16 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   }
 
   // ── your partner ── clear of what you are at and out of your view of it, to watch; and there till you walk on, or till it is long over
-  let watch = null, watched = 0, spot = null, spotFor = null, from = null; const stay = (t) => { watch = { t }; watched = 0; from = [me.pos.x, me.pos.z]; };
+  let watch = null, watched = 0, spot = null, spotFor = null, round = 0, from = null; const stay = (t) => { watch = { t }; watched = 0; from = [me.pos.x, me.pos.z]; };
   function mate(dt) {
     if (!J && watch) { watched += dt; const fell = watch.h, over = fell ? watched > 9 || (fell.state !== 'falling' && watched > 1.2 && watch.landed && (watch.since = (watch.since || 0) + dt) > 1.2) : watched > 6 || Math.hypot(me.pos.x - from[0], me.pos.z - from[1]) > 0.8; if (over && !fell) watch = null; else if (over) stay(watch.t); }
     const t = J ? J.t : watch ? watch.t : null; if (!t) { spot = spotFor = null; return null; }
-    if (spotFor !== t.id) { spotFor = t.id; const tree = t.kind === 'tree', I = L(); spot = watchFrom({ now: partner.pos, tree: tree ? t : { x: t.x, z: t.z, r: t.r + (t.half || 0), height: 0 }, crown: tree ? crownOf(t) : { r: 0, from: 0 }, way: tree ? wayFor(t, []).way : [0, 1], you: J && J.to || [me.pos.x, me.pos.z], eye: view.own ? null : [camera.position.x, camera.position.z], ok: (x, z) => room(x, z, t) && Math.abs(I.heightAt(x, z) - me.pos.y) < 1.6 }); }
+    if (spotFor !== t.id) { spotFor = t.id; const tree = t.kind === 'tree', I = L(), to = J && J.to || [me.pos.x, me.pos.z], eye = view.own ? null : [camera.position.x + to[0] - me.pos.x, camera.position.z + to[1] - me.pos.z];          // (the view as it will be, once you stand there)
+      spot = watchFrom({ now: partner.pos, tree: tree ? t : { x: t.x, z: t.z, r: t.r + (t.half || 0), height: 0 }, crown: tree ? crownOf(t) : { r: 0, from: 0 }, way: tree ? wayFor(t, []).way : [0, 1], you: to, eye, ok: (x, z) => room(x, z, t) && Math.abs(I.heightAt(x, z) - me.pos.y) < 1.6 }); round = spot ? roundTo(t, [partner.pos.x, partner.pos.z], spot, eye) : 0; }
     const look = watch && watch.h && !J ? V.set(t.x, floor(t.x, t.z) + 1.5, t.z).add(E.set(...falling(watch))) : J && J.T ? V.set(J.T.x, J.T.high, J.T.z) : at(t), face = Math.atan2(t.x - partner.pos.x, t.z - partner.pos.z); if (!spot) return { to: null, v: 0, face, look };
     const dx = spot[0] - partner.pos.x, dz = spot[1] - partner.pos.z, d = Math.hypot(dx, dz); if (d < 0.25) return { to: null, v: 0, face, look };
-    // (round the tree and you, never between you and the work)
-    const a = Math.atan2(partner.pos.x - t.x, partner.pos.z - t.z), b = Math.atan2(spot[0] - t.x, spot[1] - t.z), turn = wrap(b - a), c = a + clamp(turn, -0.5, 0.5), now = Math.hypot(partner.pos.x - t.x, partner.pos.z - t.z), then = Math.hypot(spot[0] - t.x, spot[1] - t.z), R = Math.max(t.r + 2.1, now + clamp(then - now, -0.6, 0.6)), to = Math.abs(turn) < 0.35 ? spot : [t.x + Math.sin(c) * R, t.z + Math.cos(c) * R]; return { to, v: Math.min(2.4, 0.4 + d * 1.4), face, look: d > 1 ? null : look };
+    // (round the tree and you, never between you and the work, nor between the eye and you)
+    const a = Math.atan2(partner.pos.x - t.x, partner.pos.z - t.z), b = Math.atan2(spot[0] - t.x, spot[1] - t.z), turn = Math.abs(wrap(b - a)) < 0.35 ? wrap(b - a) : round > 0 ? (wrap(b - a) + 6.2832) % 6.2832 : round < 0 ? -((wrap(a - b) + 6.2832) % 6.2832) : wrap(b - a), c = a + clamp(turn, -0.5, 0.5), now = Math.hypot(partner.pos.x - t.x, partner.pos.z - t.z), then = Math.hypot(spot[0] - t.x, spot[1] - t.z), R = Math.max(t.r + 2.1, now + clamp(then - now, -0.6, 0.6)), to = Math.abs(turn) < 0.35 ? spot : [t.x + Math.sin(c) * R, t.z + Math.cos(c) * R]; return { to, v: Math.min(2.4, 0.4 + d * 1.4), face, look: d > 1 ? null : look };
   }
   const falling = (f) => { const F = L().felled.falls.get(numberOf(f.id))?.F; if (!F) return [0, 0, 0]; const p = F.at([f.t.x, floor(f.t.x, f.t.z) + f.t.height * 0.55, f.t.z]); return [p[0] - f.t.x, p[1] - floor(f.t.x, f.t.z) - 1.5, p[2] - f.t.z]; };
 

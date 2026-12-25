@@ -1,7 +1,7 @@
 // The rules of gathering (src/reach.js, rules.js): what the one sign is for, what each thing gives, which way a tree is sent, where your partner stands; and what the save
 // keeps of it (src/save.js, labs/dino/gather.js).
 import test from 'node:test'; import { readFileSync } from 'node:fs'; import assert from 'node:assert/strict';
-import { inFront, sideOf, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, inLane, watchFrom, offBoots, SEE } from '../src/reach.js';
+import { inFront, sideOf, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, inLane, watchFrom, roundTo, offBoots, SEE } from '../src/reach.js';
 import { RULES } from '../src/rules.js'; import { tidy } from '../src/save.js';
 import { store, fits, add, count } from '../../labs/holo-ui/logic.js?v=5'; import { makeStore } from '../../labs/dino/gather.js?v=1';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
@@ -41,6 +41,11 @@ test('a tree is never sent down on you, your partner, or the lab, and away from 
 });
 test('your partner stands clear of its way, of you and of your view of it', () => {
   const t = { x: 0, z: 0, height: 18, r: 0.4 }, crown = { r: 3, from: 11 }, you = [0.6, -1.3], eye = [0, -5]; for (const now of [{ x: 0, z: -2.6 }, { x: 0.4, z: 3 }, { x: -1, z: -3 }, { x: 5, z: 5 }]) { const way = fallWay({ tree: t, crown, you, look: 0 }).way, p = watchFrom({ now, tree: t, crown, way, you, eye }); assert.ok(p); assert.ok(inLane({ tree: t, crown, way, x: p[0], z: p[1], r: 0.8 }) <= 0); assert.ok(Math.hypot(p[0] - you[0], p[1] - you[1]) > 1.2); assert.ok(!(p[1] < -1 && Math.abs(p[0]) < 0.5), 'in the view'); }
+});
+test('your partner walks round a tree the way that does not cross your view, however long; the shorter if neither does, or if they are in it already', () => {
+  const t = { x: 0, z: 0 }, eye = [0, 5], at = (b, d = 3) => [Math.sin(b) * d, Math.cos(b) * d];          // (the eye at bearing 0; bearings grow toward +x)
+  assert.equal(roundTo(t, at(-1), at(1.2), eye), -1, 'by the back'); assert.equal(roundTo(t, at(1), at(-1.2), eye), 1, 'by the back'); assert.equal(roundTo(t, at(1), at(2.5), eye), 1, 'the shorter'); assert.equal(roundTo(t, at(-1), at(-2.5), eye), -1, 'the shorter');
+  assert.equal(roundTo(t, at(-0.2), at(1.2), eye), 1, 'out of it the shorter way'); assert.equal(roundTo(t, at(-1), at(1.2), null), 1, 'your own eyes: the shorter'); assert.equal(roundTo(t, at(-1, 7), at(1.2), eye), 1, 'behind the eye: the shorter');
 });
 test('the island comes back as it was left: stumps, picked bushes, split boulders; and what was not yet taken lies there', () => {
   const S = makeStore({ land: 'L' }); S.fell(3457); S.pick(12); S.split(99); S.tick(0.25); const lying = [{ id: 'wood', n: 5, x: 1, z: 2, turn: 0 }];

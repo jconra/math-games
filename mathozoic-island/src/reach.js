@@ -69,6 +69,11 @@ export function offBoots(b, [x, z], room = 0.36) {
   const dx = b.at[0] - x, dz = b.at[2] - z, d = Math.hypot(dx, dz); if (d < 1e-6 || !b.world) return false; const ux = dx / d, uz = dz / d; let near = 0; for (const c of b.world) near = Math.min(near, c[0] * ux + c[2] * uz);
   const over = room - (d + near); if (over <= 0) return false; b.at[0] += ux * over; b.at[2] += uz * over; const v = b.v[0] * ux + b.v[2] * uz; if (v < 0) { b.v[0] -= ux * v; b.v[2] -= uz * v; } return true;
 }
+// which way round the thing to walk there: the shorter, unless that goes between the eye and you, the longer then. (Already before the eye: the shorter, out of it.) -> 1 or -1, the way bearings go
+export function roundTo(t, now, spot, eye = null) {
+  const by = ([x, z]) => Math.atan2(x - t.x, z - t.z), a = by(now), turn = wrap(by(spot) - a), s = turn < 0 ? -1 : 1; if (!eye || Math.hypot(eye[0] - t.x, eye[1] - t.z) < Math.hypot(now[0] - t.x, now[1] - t.z)) return s;
+  const e = wrap(by(eye) - a) * s, at = e < 0 ? e + Math.PI * 2 : e; return Math.abs(e) > 0.5 && at < Math.abs(turn) + 0.3 ? -s : s;
+}
 // now: { x, z } where they stand; tree, crown, way: as above; you: [x, z]; eye: [x, z] the camera; ok(x, z): can someone stand there
 export function watchFrom({ now, tree, crown, way, you, eye = null, ok = () => true }) {
   const clear = (x, z) => inLane({ tree, crown, way, x, z, r: 0.9 }) <= 0 && Math.hypot(x - you[0], z - you[1]) > 1.2 && Math.hypot(x - tree.x, z - tree.z) > tree.r + 1.5 && !(eye && hides(x, z)) && ok(x, z);
