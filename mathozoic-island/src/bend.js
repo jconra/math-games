@@ -37,11 +37,11 @@ export function makeBend(me) {
       D.k = ek; D.footK = R.off ? 0 : 1; D.legs = Math.min(1, ek * 4); D.lean = lean * 0.8; D.curl = lean * 0.25 * ek; D.roll = -A.roll; const away = -(0.07 * size + A.away);
       D.hips.set(P.x - fx * A.back + lx * away, y0 + H.hs - A.drop * (1 - rise * 0.6), P.z - fz * A.back + lz * away); D.feet[0].copy(R.feet[0]); D.feet[1].copy(R.feet[1]); D.pole.set(fx, 0, fz); D.ahead.set(fx, 0, fz); D.out = [0.1, 0.35];
       // (the mouth: ahead of where the bent back holds the head; the hand comes to it cupped, the palm up and toward the face)
-      const top = H.sh + H.head * 0.9, hy = D.hips.y + top * Math.cos(lean), hz = -A.back + top * Math.sin(lean) + 0.12, mouth = V().set(P.x + fx * (hz + 0.05) + lx * 0.075, hy - 0.035, P.z + fz * (hz + 0.05) + lz * 0.075), side = V().set(P.x + fx * (T.z - 0.2) + lx * (H.sx + 0.04), low.y + 0.06, P.z + fz * (T.z - 0.2) + lz * (H.sx + 0.04));
+      const top = H.sh + H.head * 0.9, hy = D.hips.y + top * Math.cos(lean), hz = -A.back + top * Math.sin(lean) + 0.12, mouth = V().set(P.x + fx * (hz + 0.04) + lx * 0.085, hy - 0.115, P.z + fz * (hz + 0.04) + lz * 0.085), side = V().set(P.x + fx * (T.z - 0.2) + lx * (H.sx + 0.04), low.y + 0.06, P.z + fz * (T.z - 0.2) + lz * (H.sx + 0.04));
       const wrist = low.clone().lerp(drink ? mouth : side, m); wrist.y += Math.sin(m * Math.PI) * 0.03; const ea = ease(R.arm), mix = (a, b) => V().copy(a).lerp(b, m).normalize().toArray();
       const palm = drink ? mix(w.set(fx * 0.25, 1, fz * 0.25), v.set(-fx * 0.75, 0.65, -fz * 0.75)) : mix(w.set(-lx * 0.4, 0.6, -lz * 0.4), v.set(0, 1, 0)), fingers = drink ? mix(w.set(fx, -0.55, fz), v.set(-lx + fx * 0.15, 0.15, -lz + fz * 0.15)) : mix(w.set(fx, 0.1, fz), v.set(fx, 0.2, fz));
       setHold(M, { hands: [wrist.toArray(), null], palms: [palm, null], fingers: [fingers, null], elbows: [[lx * 0.75 - fx * 0.3, -0.45, lz * 0.75 - fz * 0.3], null], share: [ea, 0] });
-      const need = 0.3 * size - T.z; M.look = R.up && R.k < 0.5 ? null : V().copy(R.at).add(w.set(fx * Math.max(0, need), 0.12 * m, fz * Math.max(0, need))); return said;
+      const need = 0.3 * size - T.z; M.look = R.up && R.k < 0.5 ? null : V().copy(R.at).add(w.set(fx * Math.max(0, need + 0.5 * m), 0.35 * m, fz * Math.max(0, need + 0.5 * m))); return said;
     },
   };
   return B;

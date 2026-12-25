@@ -26,13 +26,13 @@ import { RULES } from './rules.js?v=1';
 import { GOES } from './carry.js?v=1';
 import { turnTo } from './people.js?v=1';
 import { heardTree, heardStone } from './sounds.js?v=2';
-import { inFront, woodOf, stonesOf, berriesOf, swingsBy, fallWay, watchFrom, wrap } from './reach.js?v=1';
+import { inFront, woodOf, stonesOf, berriesOf, swingsBy, fallWay, watchFrom, offBoots, wrap } from './reach.js?v=1';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=1';
 import { makeBend } from './bend.js?v=1';
 import { makeArms } from './arms.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
-export const UP = { tree: 1.45, stone: 1.0, berries: 1.0 }, BLOW = { low: 0.4, high: 0.95 };
+export const UP = { tree: 1.45, stone: 1.0, berries: 1.0 }, BLOW = { low: 0.4, high: 1.2 };
 const DRAIN = 0.45, WAIT = 4, LOOK = 0.1;            // (seconds: a blow lost with the key let go; the longest walk to where you stand; between two looks at what is near)
 const WORD = { tree: 'Chop', stone: 'Split', berries: 'Pick', water: 'Drink' }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), rnd = (a, b) => a + Math.random() * (b - a);
 const BARK = [0.34, 0.25, 0.16], WOOD = [0.8, 0.62, 0.4], GREY = [0.62, 0.6, 0.55];
@@ -48,7 +48,8 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // ── what is here ── (every tenth of a second; which of it the sign is for, every look)
   function here() {
     const I = L(), p = me.pos, out = []; if (!I) return out; const N = I.near(p.x, p.z, 3.2);
-    for (const t of N.trunks) if (t.wood) out.push({ kind: 'tree', id: t.id, x: t.x, z: t.z, r: t.r, height: t.height, of: t.kind });
+    // (a very great palm is cut higher than an axe is swung: about one tree in a hundred, and it is left alone)
+    for (const t of N.trunks) if (t.wood && tooHigh(t) < 0.12) out.push({ kind: 'tree', id: t.id, x: t.x, z: t.z, r: t.r, height: t.height, of: t.kind });
     for (const b of N.boulders) if (b.size >= RULES.stone.least && b.size <= RULES.stone.most) out.push({ kind: 'stone', id: b.id, x: b.x, z: b.z, r: b.r, heading: b.heading, half: b.half, size: b.size, high: b.height });
     for (const b of N.bushes) if (b.berries) out.push({ kind: 'berries', id: b.id, x: b.x, z: b.z, y: b.y, r: b.r, height: b.height, reach: 1.1 });
     if (100 - carry.vital.drink >= RULES.thirsty) { const w = carry.fresh(1.3); if (w) out.push({ kind: 'water', id: 'water', x: w.x, z: w.z, y: w.level, level: w.level, r: 0.15, reach: 1.3, last: 0.4 }); }
@@ -67,6 +68,8 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   }
   const side = (t) => { const [m, ox, oz] = inside(t, me.pos.x, me.pos.z, 0); return m > 0 ? [me.pos.x, me.pos.z] : [me.pos.x + ox * m, me.pos.z + oz * m]; };
 
+  const tooHigh = (t) => { const I = L(), s = I.felled.spotOf(numberOf(t.id)); return s ? middleOf(I.felled.cutOf(s.kind), s)[1] - floor(t.x, t.z) - BLOW.high : 0; };
+
   // ── where to stand, and where the blow goes ── the thing's own surface at the height of the blow, on the side the axe comes to, from a bearing b
   const contact = (yaw) => { const [ex, , ez] = BITE.e, l = Math.hypot(ex, ez); return Math.atan2(-ex / l * Math.cos(yaw) - ez / l * Math.sin(yaw), ex / l * Math.sin(yaw) - ez / l * Math.cos(yaw)); };
   function aimAt(t, b) {
@@ -76,7 +79,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     // (grip.js has the blow CUT over the foot it is given)
     T.miss = Math.abs(T.high - y); T.y = T.high - CUT; T.b = b; T.spot = grip.spot(b, T); return T;
   }
-  const canStand = (x, z, t) => { const I = L(); return !ways.near(x, z).some((s) => !(Math.abs(s.x - t.x) < 0.01 && Math.abs(s.z - t.z) < 0.01) && inside(s, x, z, BODY + 0.02)[0] > 0) && I.waterDepthAt(x, z) < 0.5 && Math.abs(floor(x, z) - floor(t.x, t.z)) < 0.9 + 0.3 * t.r && Math.hypot(partner.pos.x - x, partner.pos.z - z) > 0.55; };
+  const room = (x, z, t) => { const I = L(); return !ways.near(x, z).some((s) => !(Math.abs(s.x - t.x) < 0.01 && Math.abs(s.z - t.z) < 0.01) && inside(s, x, z, BODY + 0.02)[0] > 0) && I.waterDepthAt(x, z) < 0.5 && Math.abs(floor(x, z) - floor(t.x, t.z)) < 0.9 + 0.3 * t.r; }, canStand = (x, z, t) => room(x, z, t) && Math.hypot(partner.pos.x - x, partner.pos.z - z) > 0.55;
   function standFor_(t) {
     const own = Math.atan2(me.pos.x - t.x, me.pos.z - t.z); if (t.kind === 'berries' || t.kind === 'water') return null;
     const good = (b) => { const T = aimAt(t, b), [x, z] = T.spot; return canStand(x, z, t) && T.miss < 0.12 ? T : null; }; const seen = view.own ? null : view.yaw + Math.PI; let T = null;
@@ -107,12 +110,12 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     J.swings = (p && p.swings) || swingsBy(t.kind, t.kind === 'tree' ? t.r : t.size); J.chops = p ? p.chops : null; J.done = p ? p.done : 0; ring(t);
   }
   function ring(t) { ringOver = 0; ask.count({ at: J.foot, wide: 0, ringUp: () => (view.own ? 1.3 : t.kind === 'tree' ? 2.0 : (t.high || t.height) + 0.35) }); fill(); }
-  function fill() { const n = J.swings || 12, part = J.t.kind === 'berries' ? J.into : clamp((J.done + J.into) / n), done = Math.floor(part * n + 1e-6), c = J.chops; J.part = part; ask.fill(part, { ticks: c && c <= 36 ? c : n, number: c ? Math.round(done * c / n) : null, word: c ? 'chops' : '' }); }
-  const letGo = () => { if (!J) return; if (ask.isOpen) { ask.shut(); return; } const p = paid.get(J.t.id); if (p) p.done = J.done; if (J.bite) J.bite.to(p ? J.done / J.swings : 0); ask.ringOff(); quiet(); if (grip.busy) grip.stop(); if (bend.on) bend.stop(); J = null; };
+  function fill() { const n = J.swings || 12, part = J.t.kind === 'berries' ? J.into : clamp((J.done + J.into) / n), done = Math.floor(part * n + 1e-6), c = J.chops; J.part = part; ask.fill(part, { ticks: c && c <= 36 ? c : n, number: c ? Math.round(done * c / n) : G.math ? '' : null, word: c ? 'chops' : '' }); }
+  const letGo = () => { if (!J) return; if (ask.isOpen) { ask.shut(); return; } const p = paid.get(J.t.id); if (p) p.done = J.done; if (J.bite) J.bite.to(p ? J.done / J.swings : 0); ask.ringOff(); quiet(); if (grip.busy) grip.stop(); if (bend.on) bend.stop(); stay(J.t); J = null; };
 
   // ── walking there ── to a place, round the thing itself; then the last of the way as the axe comes up (the feet are stepped to their places by grip.js)
-  function toWater(t) { const dx = t.x - me.pos.x, dz = t.z - me.pos.z, d = Math.hypot(dx, dz), I = L(); if (d < 0.05) return [me.pos.x, me.pos.z, me.heading]; const yaw = Math.atan2(dx, dz); for (let s = 0; s <= d + 0.6; s += 0.08) { const x = me.pos.x + dx / d * s, z = me.pos.z + dz / d * s; if (t.level - floor(x, z) > -0.35 && (I.waterDepthAt(x + dx / d * 0.4, z + dz / d * 0.4) > 0.06)) return [x, z, yaw]; } return [me.pos.x + dx / d * Math.max(0, d - 0.35), me.pos.z + dz / d * Math.max(0, d - 0.35), yaw]; }
-  function toBush(t) { const own = Math.atan2(me.pos.x - t.x, me.pos.z - t.z), far = t.r * 0.72 + 0.36; for (const k of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2, 3]) { const b = own + k, x = t.x + Math.sin(b) * far, z = t.z + Math.cos(b) * far; if (canStand(x, z, t)) return [x, z, b + Math.PI]; } return [t.x + Math.sin(own) * far, t.z + Math.cos(own) * far, own + Math.PI]; }
+  function toWater(t) { const dx = t.x - me.pos.x, dz = t.z - me.pos.z, d = Math.hypot(dx, dz), I = L(); if (d < 0.05) return [me.pos.x, me.pos.z, me.heading]; const yaw = Math.atan2(dx, dz), wet = (x, z, a) => I.waterDepthAt(x + Math.sin(a) * 0.45, z + Math.cos(a) * 0.45) > 0.13, turned = (x, z) => (view.own ? yaw : [1.1, -1.1, 0.8, -0.8, 0.5, -0.5].map((k) => view.yaw + k).find((a) => Math.abs(wrap(a - yaw)) < 1.5 && wet(x, z, a)) ?? yaw); for (let s = 0; s <= d + 1.4; s += 0.08) { const x = me.pos.x + dx / d * s, z = me.pos.z + dz / d * s; if (t.level - floor(x, z) > -0.35 && wet(x, z, yaw)) return [x, z, turned(x, z)]; } return [me.pos.x + dx / d * Math.max(0, d - 0.35), me.pos.z + dz / d * Math.max(0, d - 0.35), yaw]; }
+  function toBush(t) { const own = Math.atan2(me.pos.x - t.x, me.pos.z - t.z), far = t.r * 0.72 + 0.36, at = (b) => [t.x + Math.sin(b) * far, t.z + Math.cos(b) * far, b + Math.PI], ok = (b) => { const p = at(b); return canStand(p[0], p[1], t); }; if (!view.own) { const b = besideOf(view.yaw + Math.PI, own, ok); if (ok(b)) return at(b); } for (const k of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2, 3]) if (ok(own + k)) return at(own + k); return at(own); }
   function steer(dt) {
     const [x, z, yaw] = J.to, dx = x - me.pos.x, dz = z - me.pos.z, d = Math.hypot(dx, dz), t = J.t; J.time += dt; J.there = false;
     if (d < 0.1 || (J.time > WAIT && d < 0.7)) { me.heading = turnTo(me.heading, yaw, 7 * dt); J.there = Math.abs(wrap(yaw - me.heading)) < 0.5 && me.speed < 0.4; return { move: { x: 0, y: 0, mag: 0 }, run: false, yaw }; }
@@ -148,8 +151,8 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // what the hand has done, down there
   function bent(said) {
     const t = J && J.t; if (!t) return; const hand = me.c.bones.WristL.getWorldPosition(V.set(0, 0, 0)).clone();
-    if (t.kind === 'water') { if (said === 'up') { J.drinking?.h?.stop?.(0.06); J.drinking = play('drink', hand); } if (said === 'sip' && !J.drunk) { J.drunk = true; carry.drink(); } if (said === 'done') J = null; return; }
-    if (said === 'dip') play('picked', hand); if (said === 'dip' && G.math && !J.got) pick(); if (said === 'done') { if (!J.got) letGo(); else J = null; }
+    if (t.kind === 'water') { if (said === 'up') { J.drinking?.h?.stop?.(0.06); J.drinking = play('drink', hand); } if (said === 'sip' && !J.drunk) { J.drunk = true; carry.drink(); } if (said === 'done') { stay(t); J = null; } return; }
+    if (said === 'dip') play('picked', hand); if (said === 'dip' && G.math && !J.got) pick(); if (said === 'done') { if (!J.got) letGo(); else { stay(t); J = null; } }
   }
   function pick() { const t = J.t, b = L().pick(t.id); J.got = true; paid.delete(t.id); if (!b) return; const n = berriesOf(b.height), f = [], y = b.height; for (let i = 0; i < 5; i++) { const a = J.to[2] + Math.PI + (i - 2) * 0.55; f.push([b.x + Math.sin(a) * t.r * 0.7, b.y + y * (0.5 + 0.09 * ((i * 3) % 5)), b.z + Math.cos(a) * t.r * 0.7]); } gain({ id: t.id, id2: 'berries', n, places: f, bush: true }); saved(); }
 
@@ -159,7 +162,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (ringOver > 0 && (ringOver -= dt) <= 0) ask.ringOff(); for (const f of felled) step(f, dt); for (let i = felled.length; i--;) if (felled[i].over) felled.splice(i, 1);
     for (let i = bites.length; i--;) { const b = bites[i]; b.update(dt); if (b.done || Math.hypot(b.at[0] - me.pos.x, b.at[2] - me.pos.z) > 60) { b.dispose(); bites.splice(i, 1); } }
     // the sign
-    if ((looked -= dt) <= 0) { looked = LOOK; things.list = J ? [] : here(); } const free = !J && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9 && !carry.beam.busy; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z), was: near }) : null; G.sign = signOf(near);
+    if ((looked -= dt) <= 0) { looked = LOOK; things.list = J ? [] : here(); } const free = !J && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z), was: near }) : null; G.sign = signOf(near);
     carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); mouse();
     // (through your own eyes: the head goes to the work, unless you look elsewhere yourself)
     if (view.own && J && J.T && (J.state === 'work' || J.there) && performance.now() - input.lookedAt > 700) { const dx = J.T.x + Math.sin(J.T.side) * J.T.radius - me.pos.x, dz = J.T.z + Math.cos(J.T.side) * J.T.radius - me.pos.z, k = 1 - Math.exp(-dt * 3.5); view.yaw += wrap(Math.atan2(dx, dz) - view.yaw) * k; view.pitch += (-Math.atan2(me.pos.y + 1.62 - J.T.high, Math.hypot(dx, dz)) * 0.72 - view.pitch) * k; }
@@ -185,9 +188,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   function fell(j) {
     const t = j.t, w = wayFor(t, [partner.pos]), h = L().fell(t.id, w.way); if (!h) return; const big = heardTree(t.height), f = { id: t.id, id2: 'wood', h, n: woodOf(t.r), big, t, bite: j.bite, at: at(t, 1.2) }; f.cracks = play('cracks', f.at, big); felled.push(f); wayOut = f; J = null; watch = f; watched = 0; saved();
   }
-  function split(j) { const t = j.t, h = L().split(t.id); if (!h) return; play('splits', at(t, 0.5), heardStone(t.size)); felled.push({ id: t.id, id2: 'stone', h, n: stonesOf(piecesOf(t.size)), t, at: at(t, 0.5) }); saved(); }
+  function split(j) { const t = j.t, h = L().split(t.id); if (!h) return; stay(t); play('splits', at(t, 0.5), heardStone(t.size)); felled.push({ id: t.id, id2: 'stone', h, n: stonesOf(piecesOf(t.size)), t, at: at(t, 0.5) }); saved(); }
   function step(f, dt) {
-    const h = f.h; if (f.bite && f.id2 === 'wood') { const F = L().felled.falls.get(numberOf(f.id)); if (F) f.bite.fall(F.F.matrix()); if (h.state === 'gone') f.bite.gone(0); }
+    const h = f.h; if (f.id2 === 'stone' && h.state === 'breaking') { const b = L().boulders?.broken.get(numberOf(f.id)); if (b && b.T) for (const p of b.T.pieces) for (const q of [me.pos, partner.pos]) offBoots(p, [q.x - b.s.x, q.z - b.s.z]); } if (f.bite && f.id2 === 'wood') { const F = L().felled.falls.get(numberOf(f.id)); if (F) f.bite.fall(F.F.matrix()); if (h.state === 'gone') f.bite.gone(0); }
     if (f.id2 === 'wood' && !f.landed && h.state !== 'falling') { f.landed = true; const F = L().felled.falls.get(numberOf(f.id))?.F, m = F ? F.at([f.t.x, floor(f.t.x, f.t.z) + f.t.height * 0.5, f.t.z]) : f.at.toArray(); f.cracks?.h?.stop?.(0.06); play('lands', V.set(...m).clone(), f.big); }
     if (!f.places && (h.state === 'down' || h.lies || h.pieces)) { if (f.id2 === 'wood') { f.lies = h.lies; f.places = { along: [h.lies.from, h.lies.to] }; } else f.places = h.pieces.map((p) => ({ x: p.x, y: p.y, z: p.z, r: p.r })); gain(f); }
     if (h.state === 'gone') { f.over = true; if (f.n) saved(); f.n = 0; }
@@ -198,12 +201,13 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     let begun = false; const { left } = carry.take(f.id2, n, f.places, { onRun: (u) => { if (!begun) { begun = true; if (!f.n && !f.bush) L().clearFallen(f.id, secs); } if (f.bite && !f.n) f.bite.gone(1 - clamp(u * 1.6)); }, }); f.n = f.bush ? 0 : left; saved();
   }
 
-  // ── your partner ── out of its way and out of your view of it, to watch it go
-  let watch = null, watched = 0, spot = null, spotFor = null;
+  // ── your partner ── clear of what you are at and out of your view of it, to watch; and there till you walk on, or till it is long over
+  let watch = null, watched = 0, spot = null, spotFor = null, from = null; const stay = (t) => { watch = { t }; watched = 0; from = [me.pos.x, me.pos.z]; };
   function mate(dt) {
-    const t = J && J.t.kind === 'tree' ? J.t : watch ? watch.t : null; if (!t) { spot = spotFor = null; return null; } if (!J) { watched += dt; if (watched > 9 || (watch.h.state !== 'falling' && watched > 1.2 && watch.landed && (watch.since = (watch.since || 0) + dt) > 1.2)) { watch = null; return null; } }
-    if (spotFor !== t.id) { spotFor = t.id; const w = wayFor(t, []), c = crownOf(t), I = L(); spot = watchFrom({ now: partner.pos, tree: t, crown: c, way: w.way, you: J.to || [me.pos.x, me.pos.z], eye: view.own ? null : [camera.position.x, camera.position.z], ok: (x, z) => canStand(x, z, t) && Math.abs(I.heightAt(x, z) - me.pos.y) < 1.6 }); }
-    const look = watch && !J ? V.set(t.x, floor(t.x, t.z) + 1.5, t.z).add(E.set(...falling(watch))) : J && J.T ? V.set(J.T.x, J.T.high, J.T.z) : at(t), face = Math.atan2(t.x - partner.pos.x, t.z - partner.pos.z); if (!spot) return { to: null, v: 0, face, look };
+    if (!J && watch) { watched += dt; const fell = watch.h, over = fell ? watched > 9 || (fell.state !== 'falling' && watched > 1.2 && watch.landed && (watch.since = (watch.since || 0) + dt) > 1.2) : watched > 6 || Math.hypot(me.pos.x - from[0], me.pos.z - from[1]) > 0.8; if (over && !fell) watch = null; else if (over) stay(watch.t); }
+    const t = J ? J.t : watch ? watch.t : null; if (!t) { spot = spotFor = null; return null; }
+    if (spotFor !== t.id) { spotFor = t.id; const tree = t.kind === 'tree', I = L(); spot = watchFrom({ now: partner.pos, tree: tree ? t : { x: t.x, z: t.z, r: t.r + (t.half || 0), height: 0 }, crown: tree ? crownOf(t) : { r: 0, from: 0 }, way: tree ? wayFor(t, []).way : [0, 1], you: J && J.to || [me.pos.x, me.pos.z], eye: view.own ? null : [camera.position.x, camera.position.z], ok: (x, z) => room(x, z, t) && Math.abs(I.heightAt(x, z) - me.pos.y) < 1.6 }); }
+    const look = watch && watch.h && !J ? V.set(t.x, floor(t.x, t.z) + 1.5, t.z).add(E.set(...falling(watch))) : J && J.T ? V.set(J.T.x, J.T.high, J.T.z) : at(t), face = Math.atan2(t.x - partner.pos.x, t.z - partner.pos.z); if (!spot) return { to: null, v: 0, face, look };
     const dx = spot[0] - partner.pos.x, dz = spot[1] - partner.pos.z, d = Math.hypot(dx, dz); if (d < 0.25) return { to: null, v: 0, face, look };
     // (round the tree and you, never between you and the work)
     const a = Math.atan2(partner.pos.x - t.x, partner.pos.z - t.z), b = Math.atan2(spot[0] - t.x, spot[1] - t.z), turn = wrap(b - a), c = a + clamp(turn, -0.5, 0.5), now = Math.hypot(partner.pos.x - t.x, partner.pos.z - t.z), then = Math.hypot(spot[0] - t.x, spot[1] - t.z), R = Math.max(t.r + 2.1, now + clamp(then - now, -0.6, 0.6)), to = Math.abs(turn) < 0.35 ? spot : [t.x + Math.sin(c) * R, t.z + Math.cos(c) * R]; return { to, v: Math.min(2.4, 0.4 + d * 1.4), face, look: d > 1 ? null : look };
@@ -221,7 +225,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
 
   const G = {
     math, ask, bend, front, sign: null, signPanel: null, felled, bites, before, update, mate, pressed, get job() { return J; }, get near() { return near; }, get things() { return things.list; },
-    get busy() { return !!J || grip.busy || bend.on || !!wayOut; }, get working() { return grip.busy; }, use() { if (ask.isOpen || J || bend.on || wayOut) return true; return near ? begin(near) : false; }, letGo,
+    get busy() { return !!J || grip.busy || bend.on || !!wayOut; }, get working() { return grip.busy; }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut) return true; return near ? begin(near) : false; }, letGo,
     lying: () => felled.filter((f) => f.n > 0).map((f) => { const p = f.lies ? f.lies.from : f.places ? [f.places[0].x, 0, f.places[0].z] : [f.t.x + 0.9, 0, f.t.z]; return { id: f.id2, n: f.n, x: +p[0].toFixed(2), z: +p[2].toFixed(2), turn: 0 }; }),
     draw(renderer) { if (!ask.card.group.visible && !ask.ring.group.visible) return; const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, camera); renderer.autoClear = auto; },
     // everything drawn once behind the notice

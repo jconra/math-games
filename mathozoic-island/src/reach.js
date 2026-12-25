@@ -7,6 +7,7 @@
 //   swingsBy(kind, size)                        how many swings with the math off (with it on the question's own count: labs/holo-ui/logic.js swingsFor)
 //   fallWay({ ... })                            the way a tree is sent over: away from you, never on anyone, clear of the lab, the animals and other trunks if it can
 //   watchFrom({ ... })                          where your partner stands to watch: out of its way, out of your view of it, near where they are now
+//   offBoots(piece, at)                        a rolling piece of stone is stopped at someone's boots
 import { inside } from '../../labs/dino/walk.js?v=2';
 import { RULES } from './rules.js?v=1';
 
@@ -58,6 +59,12 @@ export function fallWay({ tree, crown, you, look = null, people = [], lab = null
     if (!best || cost < best.cost) best = { way, off, safe, cost };
   }
   return best;
+}
+// piece: { at: [x, y, z], v, world: its corners round `at` } (labs/dino/rock.js Tumble), at: [x, z] someone's feet in the same frame. It is moved out to where it no longer
+// touches them and loses the speed it had toward them; true if it had to be
+export function offBoots(b, [x, z], room = 0.36) {
+  const dx = b.at[0] - x, dz = b.at[2] - z, d = Math.hypot(dx, dz); if (d < 1e-6 || !b.world) return false; const ux = dx / d, uz = dz / d; let near = 0; for (const c of b.world) near = Math.min(near, c[0] * ux + c[2] * uz);
+  const over = room - (d + near); if (over <= 0) return false; b.at[0] += ux * over; b.at[2] += uz * over; const v = b.v[0] * ux + b.v[2] * uz; if (v < 0) { b.v[0] -= ux * v; b.v[2] -= uz * v; } return true;
 }
 // now: { x, z } where they stand; tree, crown, way: as above; you: [x, z]; eye: [x, z] the camera; ok(x, z): can someone stand there
 export function watchFrom({ now, tree, crown, way, you, eye = null, ok = () => true }) {

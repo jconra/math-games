@@ -1,7 +1,7 @@
 // The rules of gathering (src/reach.js, rules.js): what the one sign is for, what each thing gives, which way a tree is sent, where your partner stands; and what the save
 // keeps of it (src/save.js, labs/dino/gather.js).
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { inFront, sideOf, woodOf, stonesOf, berriesOf, swingsBy, fallWay, inLane, watchFrom, SEE } from '../src/reach.js';
+import { inFront, sideOf, woodOf, stonesOf, berriesOf, swingsBy, fallWay, inLane, watchFrom, offBoots, SEE } from '../src/reach.js';
 import { RULES } from '../src/rules.js'; import { tidy } from '../src/save.js';
 import { store, fits, add, count } from '../../labs/holo-ui/logic.js?v=5'; import { makeStore } from '../../labs/dino/gather.js?v=1';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
@@ -42,4 +42,10 @@ test('the island comes back as it was left: stumps, picked bushes, split boulder
   const S = makeStore({ land: 'L' }); S.fell(3457); S.pick(12); S.split(99); S.tick(0.25); const lying = [{ id: 'wood', n: 5, x: 1, z: 2, turn: 0 }];
   const kept = JSON.parse(JSON.stringify(tidy({ inv: [['axe', 1], ['wood', 3]], hand: 'axe', at: { x: 1, y: 2, z: 3, heading: 0 }, math: false, lying, world: S.saved() }, RULES))); assert.equal(kept.math, false); assert.deepEqual(kept.lying, lying);
   const B = makeStore({ land: 'L', saved: kept.world }); assert.equal(B.refused, ''); near2(B.age(3457), 0.25, 1e-3); assert.ok(!B.laden(12)); assert.ok(B.isSplit(99)); assert.equal(B.age(3458), -1);
+});
+test('a rolling piece of stone stops at your boots, and only then', () => {
+  const world = [[0.3, 0, 0], [-0.3, 0, 0], [0, 0, 0.3], [0, 0, -0.3]], piece = (x, v) => ({ at: [x, 0, 0], v: [v, 0, 0], world });
+  const far = piece(0, 1); assert.equal(offBoots(far, [2, 0]), false); assert.deepEqual([far.at[0], far.v[0]], [0, 1]);
+  const on = piece(1.8, 1.5); assert.equal(offBoots(on, [2, 0]), true); assert.ok(on.at[0] + 0.3 <= 2 - 0.36 + 1e-9); assert.ok(Math.abs(on.v[0]) < 1e-9);
+  const going = piece(1.8, -1.5); offBoots(going, [2, 0]); assert.equal(going.v[0], -1.5);
 });
