@@ -6,7 +6,7 @@
 import { execFileSync } from 'child_process'; import { readFileSync, readdirSync, writeFileSync } from 'fs'; import { fileURLToPath } from 'url'; import path from 'path';
 const LAB = fileURLToPath(new URL('../', import.meta.url)), TOP = 'labs/holo-ui/', check = process.argv.includes('--check'), ref = process.argv.slice(2).find((a) => !a.startsWith('--')) || 'origin/main';
 const git = (...a) => execFileSync('git', ['-C', LAB, ...a], { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
-const TAG = /(['"(])((?:\.{1,2}\/)*[\w./-]+\.(?:js|css|glb|bake|jpg))\?v=(\d+)/g, isText = (f) => /\.(js|css|html)$/.test(f), bare = (s) => s.replace(TAG, '$1$2');
+const TAG = /(['"(])((?:\.{1,2}\/)*[\w./-]+\.(?:js|css|glb|bake|jpg))\?v=(\d+)/g, isText = (f) => /\.(js|css|html)$/.test(f), bare = (f, s) => s.replace(TAG, (all, q, m) => (target(f, m).startsWith('../') ? all : q + m));   // (this lab's own numbers are left out of the comparison; ANOTHER lab's number is part of the file: when it moves the file has changed, or whoever has the old copy would go on asking for that lab's old file)
 const now = readdirSync(LAB, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.(js|css|html|glb|bake|jpg)$/.test(f) && !/^(tests|tools)\//.test(f));
 const old = (f) => { try { return git('show', ref + ':' + TOP + f); } catch { return null; } };
 git('rev-parse', '--verify', ref + '^{commit}');            // (no such commit: stop here, rather than take every file for new)
@@ -15,7 +15,7 @@ const target = (from, m) => path.posix.normalize(path.posix.join(path.posix.dirn
 for (const f of now) {
   const b = readFileSync(LAB + f), was = old(f); if (isText(f)) { text[f] = b.toString(); asks[f] = [...text[f].matchAll(TAG)].map(([, , m]) => target(f, m)); }
   if (was && isText(f)) for (const [, , m, v] of was.toString().matchAll(TAG)) had[target(f, m)] = +v;
-  if (!was || (isText(f) ? bare(was.toString()) !== bare(text[f]) : !was.equals(b))) changed.add(f);
+  if (!was || (isText(f) ? bare(f, was.toString()) !== bare(f, text[f]) : !was.equals(b))) changed.add(f);
 }
 for (let more = true; more;) { more = false; for (const f in asks) if (!changed.has(f) && asks[f].some((m) => changed.has(m))) { changed.add(f); more = true; } }
 let n = 0; for (const f in text) {
