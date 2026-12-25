@@ -53,10 +53,13 @@ const LOOK_VERT = `
 `;
 const FRAG = `
 varying vec3 vRP, vRN, vRT; varying vec4 vRI, vRW; uniform sampler2D tStrata, tNoise, tDirt; uniform float rockGone;
-float rockRelief = 0.0;
+vec2 rockRelief = vec2(0.0);
+#define ROCK_SZ vec2(7.0, 4.4)
 float rockDots(vec2 p) { vec2 q = floor(mod(p, 4.0)); float a = mod(q.x + 2.0 * mod(q.y, 2.0), 4.0), b = mod(floor(q.x / 2.0) + 2.0 * floor(q.y / 2.0), 4.0); return (mod(a * 3.0 + q.y * 1.5, 4.0) * 4.0 + b + 0.5) / 16.0; }
 #if ROCK_TIER > 0
-vec3 rockBump(vec3 pos, vec3 n, float H, float face) { vec3 sx = dFdx(pos), sy = dFdy(pos), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * face; vec2 dh = vec2(dFdx(H), dFdy(H)); return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2)); }
+// (how high the stone's face stands at a place, and from it how the light meets it: read again one dot over and one dot up, so every dot has a slope of its own)
+float rockHigh(vec3 p, float side, float top) { return mix(mix(texture2D(tStrata, p.zy / ROCK_SZ, 1.0).a, texture2D(tStrata, p.xy / ROCK_SZ + vec2(0.5, 0.0), 1.0).a, side), texture2D(tDirt, p.xz / 2.3, 1.0).a, top) * 0.02 + texture2D(tNoise, (p.zx + p.y * vec2(-0.6, 0.8)) / 5.3).r * 0.05; }
+vec3 rockBump(vec3 pos, vec3 n, vec2 dh, float face) { vec3 sx = dFdx(pos), sy = dFdy(pos), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * face; return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2)); }
 #endif
 `;
 // (the rock: the cliffs' own beds laid on from the stone's sides and its top, in the stone's own frame, so they turn with it; weathered grey, moss on what looks up
@@ -65,7 +68,7 @@ const FRAG_COLOUR = `
 if (rockGone > 0.0 && rockDots(gl_FragCoord.xy) < rockGone) discard;
 {
   vec3 rn = normalize(vRN), an = abs(rn), p = vRP + vRI.x * vec3(37.0, 11.0, 53.0); float far = length(vRW.xyz - cameraPosition), near1 = 1.0 - smoothstep(30.0, 130.0, far), cut = vRI.w;
-  float side = smoothstep(0.3, 0.7, an.z / (an.x + an.z + 1e-4)), top = smoothstep(0.55, 0.85, an.y); vec2 sz = vec2(7.0, 4.4);
+  float side = smoothstep(0.3, 0.7, an.z / (an.x + an.z + 1e-4)), top = smoothstep(0.55, 0.85, an.y); vec2 sz = ROCK_SZ;
   vec4 tC = mix(texture2D(tStrata, p.zy / sz), texture2D(tStrata, p.xy / sz + vec2(0.5, 0.0)), side), tT = texture2D(tDirt, p.xz / 2.3), nA = texture2D(tNoise, (p.xz + p.y * vec2(0.7, -0.4)) / 23.0), nB = texture2D(tNoise, (p.zx + p.y * vec2(-0.6, 0.8)) / 5.3);
   float gC = dot(tC.rgb, vec3(1.0)), gT = mix(1.0, dot(tT.rgb, vec3(1.0)), 0.55), grain = mix(gC, gT, top);
   vec3 col = vec3(0.74, 0.715, 0.665) * mix(${glsl(SOFT)}, ${glsl(HARD)}, clamp(0.55 + 1.6 * (nA.r - 0.5) + 0.5 * (nB.g - 0.5), 0.0, 1.0)) * vRT * mix(1.0, grain, 0.35 + 0.55 * near1) * (0.84 + 0.32 * nB.r);
@@ -75,7 +78,10 @@ if (rockGone > 0.0 && rockDots(gl_FragCoord.xy) < rockGone) discard;
   col = mix(col, ${glsl(MOSS)} * (0.55 + 0.9 * nB.g) * (0.6 + 0.4 * gT), 0.9 * moss);
   float foot = 1.0 - smoothstep(0.03, 0.18 + 0.4 * nB.r, vRI.z); col = mix(col, ${glsl(EARTH)} * gT, 0.62 * foot * (1.0 - cut)); col *= mix(0.5, 1.0, smoothstep(-0.05, 0.32, vRI.z + 1.0 * cut));
   col = mix(col, ${glsl(FRESH)} * mix(vec3(1.0), vRT, 0.75) * mix(1.0, texture2D(tDirt, (p.xy + p.zz * vec2(0.6, 0.8)) / 1.4).g * 3.0, 0.5) * (0.72 + 0.28 * gC) * (0.7 + 0.6 * nB.g), cut);
-  diffuseColor.rgb = col; rockRelief = (mix(tC.a, tT.a, top) * 0.02 + nB.r * 0.05) * (1.0 - smoothstep(6.0, 26.0, far)) * (1.0 - 0.6 * moss);
+  diffuseColor.rgb = col;
+#if ROCK_TIER > 0
+  float h0 = rockHigh(p, side, top); rockRelief = vec2(rockHigh(p + dFdx(p), side, top) - h0, rockHigh(p + dFdy(p), side, top) - h0) * (1.0 - smoothstep(6.0, 26.0, far)) * (1.0 - 0.6 * moss);
+#endif
 }
 `;
 const one = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('boulders.js: three.js writes its shader another way now (' + a + ')'); return s.replace(a, b); };
