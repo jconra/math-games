@@ -7,7 +7,7 @@
 //   stonesOf(L, out)       the land file's boulders that stand where they can be seen: [{ n (its number in the land file), ... }] (below)
 //   footOf(stone, L)       what a walker meets: { x, z, r, heading, half, height, top, low }
 //   breakUp(mesh, o)       a stone's mesh cut into pieces;   Tumble  how they fall and come to rest
-import { CLEAR_PLANT } from '../ecosystem-rt/physics.js?v=34';
+import { CLEAR_PLANT } from '../ecosystem-rt/physics.js?v=35';
 import { drain } from './steps.js?v=1';
 export const SHAPES = 8, LEVELS = 4, SPAN = 0.42;          // (SPAN: half a boulder's width as the animals' land takes it, a share of its size: labs/ecosystem-rt)
 const fract = (v) => v - Math.floor(v), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

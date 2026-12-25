@@ -10,16 +10,16 @@ import { openSave } from './save.js?v=2';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
 const SAVE = openSave({ rules: RULES, fresh: Q.has('new'), you: Q.get('you') });
-took('begun'); if (SAVE.island || Q.has('at') || Q.has('quick') || Q.has('hold')) { rings(); import('./main.js?v=14'); } else slides().catch((e) => {
+took('begun'); if (SAVE.island || Q.has('at') || Q.has('quick') || Q.has('hold')) { rings(); import('./main.js?v=15'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
-  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=14');
+  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=15');
 });
 function rings() { $('wait').classList.remove('later'); }
 
 async function slides() {
   // (all of it at once: none of these waits for another to be read, nor the saved room for the file that opens it)
   const coming = fetch(new URL('../../labs/wormhole/light/conf.room', import.meta.url)); coming.catch(() => {});
-  const [THREE, { installAir }, { makeOneRoom, openRoom, SEAT, LOW }, { makeProjector, PICTURE }, { EXPOSURE }, { landing }, { MEMORY, DIALS, setDials }, { SLIDES }, { makeDeck }, { makePainter, SHEET }, { makeMachine }, saved] = await Promise.all([import('three'), import('../../labs/dino/air.js?v=2'), import('../../labs/wormhole/oneroom.js?v=1'), import('../../labs/wormhole/projector.js?v=1'), import('../../labs/wormhole/stand.js?v=1'), import('./place.js?v=1'), import('./quality.js?v=4'), import('./slides.js?v=1'), import('./deck.js?v=1'), import('./slidepaint.js?v=1'), import('./machine.js?v=1'), import('../../labs/wormhole/oneroom.js?v=1').then((m) => m.openRoom(coming))]); took('files');
+  const [THREE, { installAir }, { makeOneRoom, openRoom, SEAT, LOW }, { makeProjector, PICTURE }, { EXPOSURE }, { landing }, { MEMORY, DIALS, setDials }, { SLIDES }, { makeDeck }, { makePainter, SHEET }, { makeMachine }, saved] = await Promise.all([import('three'), import('../../labs/dino/air.js?v=2'), import('../../labs/wormhole/oneroom.js?v=1'), import('../../labs/wormhole/projector.js?v=1'), import('../../labs/wormhole/stand.js?v=1'), import('./place.js?v=1'), import('./quality.js?v=5'), import('./slides.js?v=1'), import('./deck.js?v=1'), import('./slidepaint.js?v=1'), import('./machine.js?v=1'), import('../../labs/wormhole/oneroom.js?v=1').then((m) => m.openRoom(coming))]); took('files');
   // the page's one renderer, as main.js would make it, and its haze, before any material
   installAir(THREE); const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: MEMORY.wantAntialias(), powerPreference: 'high-performance', preserveDrawingBuffer: navigator.webdriver === true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; setDials(MEMORY.chooseTier(renderer).tier);
   // the room, standing where the lab will; the same kinds of lamps in its scene as in the game's (island.js setScene), so that the programs made for it serve there too
@@ -80,5 +80,5 @@ async function slides() {
     scene, camera, renderer, room, beam, draw });
 
   // ── the first picture ──
-  fit(); paint(true); draw(); took('drawn'); document.body.classList.add('slides'); $('wait').classList.add('gone', 'at-once'); setTimeout(() => { $('wait').style.display = 'none'; }, 300); requestAnimationFrame((t) => { took('shown'); loop(t); setTimeout(() => import('./main.js?v=14').catch((e) => window.__oops?.(e.stack || e.message || e)), 0); });
+  fit(); paint(true); draw(); took('drawn'); document.body.classList.add('slides'); $('wait').classList.add('gone', 'at-once'); setTimeout(() => { $('wait').style.display = 'none'; }, 300); requestAnimationFrame((t) => { took('shown'); loop(t); setTimeout(() => import('./main.js?v=15').catch((e) => window.__oops?.(e.stack || e.message || e)), 0); });
 }

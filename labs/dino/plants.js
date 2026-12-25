@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { IslandFlora, VARIED } from './kinds.js?v=5';
 import { islandRecipes, ISLAND_LEAVES } from './leaves.js?v=3';
-import { KINDS, TREES, TRUNK_SHARE, jungleSteps, floorSpots, drawnHeight } from './jungle.js?v=4';
+import { KINDS, TREES, TRUNK_SHARE, jungleSteps, floorSpots, drawnHeight } from './jungle.js?v=5';
 import { drain } from './steps.js?v=1';
 import { grassSpots, GROUND_STEPS } from './land.js?v=7';
 import { broadSlopes } from './hills.js?v=1';

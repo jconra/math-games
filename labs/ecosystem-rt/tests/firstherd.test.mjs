@@ -1,7 +1,7 @@
 // a herd set down where a page asks as a run begins (firstherd.js, world.first): the run's own animals, nothing else moved, no dice drawn
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=34'; import { SPECIES } from '../species.js?v=34'; import { pack, STRIDE, endTick } from '../animals.js?v=34'; import { inObstacle } from '../physics.js?v=34'; import { TPD } from '../world.js?v=34';
-import { setDownHerd, LOOK } from '../firstherd.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=1';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=36'; import { SPECIES } from '../species.js?v=35'; import { pack, STRIDE, endTick } from '../animals.js?v=35'; import { inObstacle } from '../physics.js?v=35'; import { TPD } from '../world.js?v=35';
+import { setDownHerd, LOOK } from '../firstherd.js?v=2'; import { LANDING } from '../../dino/clearing.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), W = L.world / 2, C = { ...LANDING[0], r: 12.5 };
 const spots = [[30, 0], [40, 16], [40, -16], [55, 6], [55, -8], [66, 20], [66, -20], [80, 0], [80, 12]].map(([a, b], i) => [C.x + Math.sin(2.07) * a - Math.cos(2.07) * b, C.z + Math.cos(2.07) * a + Math.sin(2.07) * b, i]);
 const begin = (seed, first) => makeSim({ seed, world: { clearing: { x: C.x, z: C.z, r: C.r }, ...(first ? { first } : {}) } }, { land: L });
