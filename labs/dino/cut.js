@@ -1,10 +1,29 @@
 // A PLANT CUT IN TWO at a height (Mathozoic Island, slice 2): plain arrays, no three.js (tests/gather.test.mjs). What is under the cut is the
 // stump and what is over it the tree that falls, both the very triangles of the standing tree, split where the cut goes through them, so the two
 // together are the tree as it stood; each closed with the cut face of the trunk, which kinds.js draws as sawn wood (its corners carry CUT
-// in the wind's last number, and in uv where they lie on the face: the middle 0, 0, the bark 1 away from it).
-//   cutPlant({ index, at }, y) -> { below: { index, at }, above: { index, at }, face: { x, z, r } }
-//     at: { name: { array, size } } as the Flora Library's shapes have them; face: the middle of the trunk's cut and its mean half width
+// in the wind's last number, in uv which way from the face's middle they lie, one long, and in the third colour's first number how far out: 0 the middle, 255 the bark).
+//   cutPlant({ index, at }, y) -> { below: { index, at }, above: { index, at }, face: { x, z, r, ring } }
+//     at: { name: { array, size } } as the Flora Library's shapes have them; face: the middle of the trunk's cut, its mean half width, and its outline: [[x, z], ...] the
+//     bark's own corners at the cut, one after another round it. The face is closed from its middle to them, so the middle is a place all of the outline is seen from
+//     (a ribbed trunk's outline is a star: closed from anywhere else, the wood reached past the bark in the hollows between its ribs)
 export const CUT = 160;          // (of 255: the library's own numbers there are 0 a leaf card, 128 a palm's frond or a needle, 255 bark)
+// the corners of a closed line one after another, the way atan2 goes; null if it is not one line. (A ribbed trunk's bark does not quite meet where its two edges come
+// together, by up to 3 cm: its line has two ends, and is closed straight across from one to the other)
+function roundOf(ring, next, key) {
+  const at = new Map(ring.map((p) => [key(p), p])), ends = ring.filter((p) => next.get(key(p))?.size === 1), start = ends[0] || ring[0], first = key(start), out = [start]; if (ends.length !== 0 && ends.length !== 2) return null; let was = null, k = first;
+  for (;;) { const on = [...(next.get(k) || [])]; if (on.length > 2 || !on.length) return null; const to = on[0] === was ? on[1] : on[0]; if (to === undefined || to === first) break; if (out.length >= ring.length) return null; out.push(at.get(to)); was = k; k = to; }
+  if (out.length !== ring.length) return null; let turn = 0; out.forEach((p, i) => { const q = out[(i + 1) % out.length]; turn += p[0] * q[1] - q[0] * p[1]; }); return turn < 0 ? out.reverse() : out;
+}
+// the middle of an outline: of its area, or, where some of the outline is not seen from there, the nearest place it all is seen from (none: the first)
+function middle(line) {
+  const o = line[0]; let A = 0, x = 0, z = 0; line.forEach((p, i) => { const q = line[(i + 1) % line.length], c = (p[0] - o[0]) * (q[1] - o[1]) - (q[0] - o[0]) * (p[1] - o[1]); A += c; x += c * (p[0] + q[0] - 2 * o[0]) / 3; z += c * (p[1] + q[1] - 2 * o[1]) / 3; }); if (!(Math.abs(A) > 1e-9)) return [line.reduce((s, p) => s + p[0], 0) / line.length, line.reduce((s, p) => s + p[1], 0) / line.length];
+  const m = [o[0] + x / A, o[1] + z / A], over = (p, i, by) => { const a = line[i], b = line[(i + 1) % line.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l - by; }, by = Math.sqrt(Math.abs(A)) * 0.01; if (line.every((p, i) => over(m, i, 0) > 0)) return m;
+  let see = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map((c) => [m[0] + c[0] * Math.sqrt(Math.abs(A)), m[1] + c[1] * Math.sqrt(Math.abs(A))]);
+  for (let i = 0; i < line.length && see.length; i++) { const was = see; see = []; was.forEach((p, j) => { const q = was[(j + 1) % was.length], a = over(p, i, by), b = over(q, i, by); if (a >= 0) see.push(p); if ((a >= 0) !== (b >= 0)) { const t = a / (a - b); see.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }); }
+  let best = null, far = 1e9; see.forEach((p, i) => { const q = see[(i + 1) % see.length], u = q[0] - p[0], v = q[1] - p[1], l = u * u + v * v, t = l ? Math.max(0, Math.min(1, ((m[0] - p[0]) * u + (m[1] - p[1]) * v) / l)) : 0, c = [p[0] + u * t, p[1] + v * t], d = Math.hypot(c[0] - m[0], c[1] - m[1]); if (d < far) { far = d; best = c; } }); return best || m;
+}
+// (the bark's triangles meet corner on corner, but the same corner worked out from two of them can differ by a hair: one is taken for both, or the line round is broken there)
+export const HAIR = 4e-4, oneOf = (list) => (p) => { for (const q of list) if (Math.abs(q[0] - p[0]) < HAIR && Math.abs(q[1] - p[1]) < HAIR) return q; list.push(p); return p; };
 export function cutPlant({ index, at }, y) {
   const names = Object.keys(at), pos = at.position.array, wind = at.aWind.array, sides = [{ idx: [], v: [], map: new Map() }, { idx: [], v: [], map: new Map() }], segs = [];
   // (a corner of a piece: one of the plant's own, or a place on an edge of it: [corner, corner, how far along])
@@ -20,12 +39,12 @@ export function cutPlant({ index, at }, y) {
     if (wind[a * 4 + 3] > 200) { const p = (q, s) => [pos[a * 3] + (pos[q * 3] - pos[a * 3]) * s, pos[a * 3 + 2] + (pos[q * 3 + 2] - pos[a * 3 + 2]) * s]; segs.push([p(b, tb), p(c, tc), a]); }
   }
   // the trunk's outline at the cut: of the closed lines the bark makes there, the widest (a vine's stem up the trunk makes a small one)
-  const key = (p) => Math.round(p[0] * 1e4) + ',' + Math.round(p[1] * 1e4), pts = new Map(), root = new Map(), find = (k) => { while (root.get(k) !== k) k = root.get(k); return k; };
-  for (const [p, q] of segs) { for (const u of [p, q]) if (!pts.has(key(u))) { pts.set(key(u), u); root.set(key(u), key(u)); } root.set(find(key(p)), find(key(q))); }
+  const key = (p) => Math.round(p[0] * 1e4) + ',' + Math.round(p[1] * 1e4), pts = new Map(), next = new Map(), root = new Map(), find = (k) => { while (root.get(k) !== k) k = root.get(k); return k; };
+  const same = oneOf([]); for (const [p0, q0] of segs) { const p = same(p0), q = same(q0); for (const u of [p, q]) if (!pts.has(key(u))) { pts.set(key(u), u); root.set(key(u), key(u)); } root.set(find(key(p)), find(key(q))); if (key(p) !== key(q)) for (const [u, v] of [[p, q], [q, p]]) { if (!next.has(key(u))) next.set(key(u), new Set()); next.get(key(u)).add(key(v)); } }
   const loops = new Map(); for (const [k, p] of pts) { const r = find(k); if (!loops.has(r)) loops.set(r, []); loops.get(r).push(p); }
   let ring = [], best = -1; for (const l of loops.values()) { const xs = l.map((p) => p[0]), zs = l.map((p) => p[1]), w = Math.max(...xs) - Math.min(...xs) + Math.max(...zs) - Math.min(...zs); if (w > best) { best = w; ring = l; } }
-  const face = { x: 0, z: 0, r: 0 }; if (ring.length) { face.x = ring.reduce((s, p) => s + p[0], 0) / ring.length; face.z = ring.reduce((s, p) => s + p[1], 0) / ring.length; }
-  ring = ring.map((p) => [p[0], p[1], Math.atan2(p[1] - face.z, p[0] - face.x)]).sort((p, q) => p[2] - q[2]); if (ring.length) face.r = ring.reduce((s, p) => s + Math.hypot(p[0] - face.x, p[1] - face.z), 0) / ring.length;
+  const face = { x: 0, z: 0, r: 0, ring: [] }; if (ring.length) { const line = roundOf(ring, next, key), m = middle(line || ring); face.x = m[0]; face.z = m[1]; ring = (line || ring).map((p) => [p[0], p[1], Math.atan2(p[1] - face.z, p[0] - face.x)]); if (!line) ring.sort((p, q) => p[2] - q[2]); face.ring = ring.map((p) => [p[0], p[1]]); }
+  if (ring.length) face.r = ring.reduce((s, p) => s + Math.hypot(p[0] - face.x, p[1] - face.z), 0) / ring.length;
   const like = segs.length ? segs[0][2] : 0;          // (a corner of the trunk, for its bark's colour)
   const build = (S, up) => {
     const n = S.v.length, more = ring.length ? ring.length + 1 : 0, out = {};
@@ -36,7 +55,7 @@ export function cutPlant({ index, at }, y) {
       for (let i = 0; i < more; i++) {
         const o = (n + i) * size, p = i ? ring[i - 1] : null; for (let c = 0; c < size; c++) A[o + c] = array[like * size + c];
         if (k === 'position') { A[o] = p ? p[0] : face.x; A[o + 1] = y; A[o + 2] = p ? p[1] : face.z; } else if (k === 'normal') { A[o] = A[o + 2] = 0; A[o + 1] = (up ? 1 : -1) * (whole ? 127 : 1); }
-        else if (k === 'uv') { A[o] = p ? Math.cos(p[2]) : 0; A[o + 1] = p ? Math.sin(p[2]) : 0; } else if (k === 'aFace' || k === 'aCard') A.fill(0, o, o + size); else if (k === 'aWind') { A[o] = A[o + 1] = 0; A[o + 3] = CUT; } else if (k === 'aColC') A[o + 3] = 0; else if (k === 'aColA') A[o + 3] = 255;
+        else if (k === 'uv') { A[o] = p ? Math.cos(p[2]) : 0; A[o + 1] = p ? Math.sin(p[2]) : 0; } else if (k === 'aFace' || k === 'aCard') A.fill(0, o, o + size); else if (k === 'aWind') { A[o] = A[o + 1] = 0; A[o + 3] = CUT; } else if (k === 'aColC') { A[o] = p ? 255 : 0; A[o + 3] = 0; } else if (k === 'aColA') A[o + 3] = 255;
       }
       out[k] = { array: A, size };
     }

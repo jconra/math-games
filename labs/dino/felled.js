@@ -8,12 +8,17 @@
 //   - the young tree comes up out of the stump's top as a shoot, and is the Flora Library's own plant of that kind at that age, grown off
 //     the page's thread (growworker.js) in STEPS steps, a little bigger every moment between them. It goes over to its next step while
 //     it is not looked at, or by the fine dither; standing small on the screen it is its kind's far picture at its own size;
-//   - grown, it hands back to the forest's own tree, the same one that stood there before.
+//   - grown, it hands back to the forest's own tree, the same one that stood there before;
+//   - a tree an axe is at (cutOf(kind).open) is drawn as its two halves already, the upper one with the notch cut into it (notch.js): its floor is the
+//     stump's own top, its roof goes over with the trunk. Healed (the notch cut to nothing), or as far off as a picture, it is the forest's again.
 //   const G = makeFelled({ L, plants, group, renderer, store, heightAt, onTrouble })
+//   const O = G.cutOf(kind).open(G.spotOf(n), b)     the tree n with an axe at it from bearing b (0 is +z, a quarter turn +x), or null. O.front: metres from the trunk's middle to its
+//                                                    bark there; O.cut(depth, tall) the notch so deep, and so tall at the bark, metres; O.close() no notch any more
 //   G.fell(n, way) -> the fall's handle or null; G.clear(n); G.update(dt, camera, frustum); G.near(x, z, r, out); G.ready() (all the young ones wanted grown)
 import * as THREE from 'three';
 import { DAYS, WOOD, STEPS, treeId, givesWood, growthAt, stepOf, stepGrowth, stumpDown, stumpGrey } from './gather.js?v=1';
 import { cutPlant } from './cut.js?v=1';
+import { makeNotch } from './notch.js?v=1';
 import { planFall } from './fall.js?v=1';
 import { STILL } from './kinds.js?v=4';
 import { TRUNK_SHARE } from './jungle.js?v=4';
@@ -28,7 +33,7 @@ const CROWN_LIFT = { palm: 0.02, palmTall: 0.02 };          // (how much of a cr
 
 // one shape drawn many times by a kind's gathered material: laid out anew whenever asked, never more copies than there are
 class Batch {
-  constructor(G, kind, geometry, { height, moss = null }) { this.G = G; this.kind = kind; this.g = geometry; this.height = height; this.moss = moss; this.rise = [0, 0, 0, 1]; this.fell = null; this.cap = 0; this.n = 0; this.mesh = null; this.room(8); }
+  constructor(G, kind, geometry, { height, moss = null, mid = [0, 0, 1] }) { this.G = G; this.kind = kind; this.g = geometry; this.height = height; this.moss = moss; this.mid = mid; this.rise = [0, 0, 0, 1]; this.fell = null; this.cap = 0; this.n = 0; this.mesh = null; this.room(8); }
   room(cap) {
     const old = this.mesh, vary = new Float32Array(cap * 4); if (old) { vary.set(this.vary); this.G.group.remove(old); letGo(old); }
     // (its own list of copies on the same corners: what is on the graphics card stays there)
@@ -56,7 +61,7 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
   // ---- the numbers a mesh is drawn with, set as it is drawn (its kind's material is shared) ----
   function set(b) {
     const m = flora.gatherMaterial(b.kind), U = m.uniforms, f = b.fell; flora.uniforms.uTint.value.setRGB(1, 1, 1); flora.uniforms.uRise.value.fromArray(b.rise);
-    if (f) { U.uFell.value.set(f.wind, f.ground, f.F.step1, f.F.s0); U.uFellAt.value.set(f.F.foot[0], f.F.foot[2], f.F.dx, f.F.dz); U.uFellLag.value.fromArray(f.lag); U.uFellG.value = f.high; } else { U.uFell.value.set(1, 0, 1, 0); U.uFellLag.value.set(0, 0, 0); U.uFellG.value = STILL; } U.uFellRipe.value = b.ripe ? 1 : 0;
+    if (f) { U.uFell.value.set(f.wind, f.ground, f.F.step1, f.F.s0); U.uFellAt.value.set(f.F.foot[0], f.F.foot[2], f.F.dx, f.F.dz); U.uFellLag.value.fromArray(f.lag); U.uFellG.value = f.high; } else { U.uFell.value.set(1, 0, 1, 0); U.uFellLag.value.set(0, 0, 0); U.uFellG.value = STILL; } U.uFellRipe.value = b.ripe ? 1 : 0; U.uFellMid.value.fromArray(b.mid);
     if (U.uMossK && m.userData.gather.uniforms.uMossK) { if (b.moss != null) U.uMossK.value.fromArray(flora.mossOf(b.kind, b.moss)); else U.uMossK.value.copy(m.userData.gather.uniforms.uMossK.value); }
     m.uniformsNeedUpdate = true;
   }
@@ -67,7 +72,7 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     const { quality, seed } = plants.form(k), key = k + '|' + quality; if (cuts.has(key)) return cuts.get(key);
     const g = flora.geometry(k, { quality, seed }), at = {}; for (const n in g.attributes) at[n] = { array: g.attributes[n].array, size: g.attributes[n].itemSize };
     const up = cutAt(k), c = cutPlant({ index: g.index.array, at }, up), height = g.userData.plant.height;
-    const C = { key, kind: k, quality, up, face: c.face, height, above: shape(c.above, g), stump: new Batch(G, k, shape(c.below, g), { height: up }), whole: null, fallers: [] };
+    const mid = [c.face.x, c.face.z, 1 / (c.face.r || 1)], C = { key, kind: k, mid, quality, up, face: c.face, height, parts: c.above, above: shape(c.above, g), stump: new Batch(G, k, shape(c.below, g), { height: up, mid }), whole: null, fallers: [], open: (s, b) => open(C, s, b) };
     C.free = () => { for (const b of [C.stump, C.whole, ...C.fallers]) if (b) { b.free(); used.delete(b); } cuts.delete(key); };
     C.wholeOf = () => (C.whole ||= new Batch(G, k, g, { height })); cuts.set(key, C); return C;
   }
@@ -101,6 +106,37 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     const V = [0, 0, 0]; plants.kinds.get(f.kind).s.lookOf(V, 0, f.tint); const was = s; s = { ...f, laid: plants.laidOut, look: V, step: was ? was.step : -1, from: -1, mix: 1, grow: was ? was.grow : 0 }; spots.set(n, s); return s;
   }
   const placed = (s, size, drop = 0) => M4.compose(P3.set(s.x, s.y - drop, s.z), Q.setFromAxisAngle(UP, s.turn), S3.setScalar(size)).elements;
+  // ---- a tree an axe is at ----
+  const opened = new Map(), DEEP_TALL = 0.36; let dim = null;          // (the tallest a notch is, metres)
+  const dimOf = () => (dim ||= Object.assign(new THREE.MeshBasicMaterial({ color: 0x0a0704, transparent: true, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, fog: false }), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  function open(C, s, b) {
+    if (store.trees.has(s.n) || !(s.size > 0)) return null; if (opened.has(s.n)) return opened.get(s.n);
+    const c = Math.cos(s.turn), k = Math.sin(s.turn), x = Math.sin(b), z = Math.cos(b), N = makeNotch(C.parts, { face: C.face, up: C.up, way: [x * c - z * k, x * k + z * c], top: DEEP_TALL / s.size });
+    const g = new THREE.BufferGeometry(); for (const q in N.at) g.setAttribute(q, new THREE.BufferAttribute(N.at[q].array, N.at[q].size, C.above.attributes[q].normalized)); g.setIndex(new THREE.BufferAttribute(N.index, 1));
+    // (the light the notch's floor does not get, under the trunk: a shade laid on it, gone as the trunk lifts off it)
+    const shade = new THREE.Mesh(new THREE.BufferGeometry(), dimOf().clone()); shade.name = 'a notch in the shade'; shade.matrixAutoUpdate = false; shade.frustumCulled = false; shade.visible = false;
+    const O = { n: s.n, C, s, b: null, N, shade, depth: 0, tall: 0, used: 0, away: false, out: false, falling: false, front: N.front * s.size, cut, close: () => { if (!O.falling && opened.get(O.n) === O) { cut(0, 0); O.free(); } }, free, stand, dimmed };
+    // it goes over from the forest's own to the two halves, or back, in one and the same frame
+    function stand(on) {
+      if (on === O.out) return; O.out = on; plants.setDown(O.n, on); dirty = true; if (on && !O.b) { O.b = new Batch(G, C.kind, g, { height: C.height, mid: C.mid }); group.add(shade); O.b.mesh.geometry.setDrawRange(0, O.used); } O.b.begin(); if (on) O.b.add(placed(O.s, O.s.size), O.s); O.b.end(); shade.visible = on && G.on;
+      if (on) { const S = C.stump; if (!used.has(S)) { S.begin(); used.add(S); } S.add(placed(O.s, O.s.size), O.s, 0, 0); S.end(); shade.matrix.copy(placedM()); shade.matrixWorldNeedsUpdate = true; }
+    }
+    const placedM = () => { placed(O.s, O.s.size); return M4; };
+    function cut(depth, tall) {
+      if (O.falling || opened.get(O.n) !== O) return; depth = Math.max(0, depth); if (depth === O.depth && tall === O.tall) return; O.depth = depth; O.tall = tall; if (!(depth > 0)) { stand(false); return; }
+      const n = O.used = N.set(depth / O.s.size, Math.min(tall, DEEP_TALL) / O.s.size), part = (A, from, to) => { A.updateRange.offset = from; A.updateRange.count = to - from; A.needsUpdate = true; };
+      for (const q in g.attributes) { const A = g.attributes[q]; part(A, N.from * A.itemSize, N.corners * A.itemSize); } part(g.index, N.fixed, n); if (O.b) O.b.mesh.geometry.setDrawRange(0, n); if (!O.away) stand(true);
+      const T = N.floor(), P = new Float32Array(T.length), K = new Float32Array(T.length / 3 * 4); for (let i = 0; i < T.length / 3; i++) { P[i * 3] = T[i * 3]; P[i * 3 + 1] = C.up + 0.002; P[i * 3 + 2] = T[i * 3 + 1]; K.set([1, 1, 1, 0.3 + 0.55 * Math.pow(1 - T[i * 3 + 2], 0.8)], i * 4); }
+      shade.geometry.dispose(); shade.geometry = new THREE.BufferGeometry(); shade.geometry.setAttribute('position', new THREE.BufferAttribute(P, 3)); shade.geometry.setAttribute('color', new THREE.BufferAttribute(K, 4));
+    }
+    function dimmed(k) { shade.material.opacity = k; shade.visible = k > 0.01 && G.on && O.out; }
+    function free() { opened.delete(O.n); if (O.b) O.b.free(); g.dispose(); group.remove(shade); shade.geometry.dispose(); shade.material.dispose(); }
+    opened.set(s.n, O); return O;
+  }
+  // (each time the plants are looked over: a far one is the forest's, picture and all; the land may have been planted anew under it)
+  function lookAtOpened(camera) {
+    for (const O of opened.values()) { const s = spotOf(O.n); if (!s) continue; O.away = plants.asPicture(s, camera) > 0; if (s !== O.s) { if (O.out) O.stand(false); O.s = s; } O.stand(O.depth > 0 && !O.away); }
+  }
   // ---- felling ----
   const falls = new Map();
   function fell(n, way) {
@@ -109,9 +145,9 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     const cut = [...world(C.face.x, C.up, C.face.z), C.face.r * size], trunk = []; T.pts.forEach((p, i) => { if (p[1] > C.up) trunk.push([...world(...p), T.rad[i] * size]); }); if (!trunk.length) trunk.push([...world(...T.pts[T.pts.length - 1]), T.rad[T.rad.length - 1] * size]);
     const crownR = Math.min(flora.recipeOf(s.kind).crown?.r?.[0] ?? 3, 9) * size, F = planFall({ trunk, cut, way, ground: heightAt, height: s.height, crown: { r: crownR, from: T.crownFrom * size, lift: CROWN_LIFT[s.kind] ?? 0.1 } });
     // (one of its kind's falling shapes that is not in use, or one more)
-    let b = C.fallers.find((q) => !q.fell); if (!b) { b = new Batch(G, s.kind, C.above, { height: C.height }); C.fallers.push(b); }
-    const far = G.camera ? plants.asPicture(s, G.camera) : 0, f = { n, s, b, F, M, size, crownR, wind: 1, ground: 1, lag: [0, 0, 0], high: Array.from({ length: F.high.length / 2 }, (_, i) => new THREE.Vector2(F.high[i * 2], F.high[i * 2 + 1])), far, t: 0, q: 0, qv: 0, going: -1, goes: TAKE };
-    b.fell = f; falls.set(n, f); store.fell(n); plants.setDown(n, true); dirty = true;
+    const O = opened.get(n) || null, mine = O && O.out; if (O && !mine) O.close(); let b = mine ? O.b : C.fallers.find((q) => !q.fell); if (!b) { b = new Batch(G, s.kind, C.above, { height: C.height, mid: C.mid }); C.fallers.push(b); }
+    const far = G.camera ? plants.asPicture(s, G.camera) : 0, f = { n, s, b, F, M, size, crownR, wind: 1, ground: 1, lag: [0, 0, 0], high: Array.from({ length: F.high.length / 2 }, (_, i) => new THREE.Vector2(F.high[i * 2], F.high[i * 2 + 1])), far: mine ? 0 : far, open: mine ? O : null, t: 0, q: 0, qv: 0, going: -1, goes: TAKE };
+    b.fell = f; if (mine) { O.falling = true; opened.delete(n); } falls.set(n, f); store.fell(n); plants.setDown(n, true); dirty = true;
     const h = { id: treeId(n), kind: s.kind, height: s.height, x: s.x, z: s.z, way: [F.dx, F.dz], state: 'falling', lies: null };
     h.hit = new Promise((go) => { f.onHit = go; }); h.down = new Promise((go) => { f.onDown = go; }); h.gone = new Promise((go) => { f.onGone = go; }); f.h = h; place(f); return h;
   }
@@ -122,10 +158,10 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     const F = f.F, was = F.state, w0 = F.speed; f.t += dt; F.step(dt);
     // (the limbs trail behind as it goes, and swing on past when it strikes: one spring for them all)
     const want = -F.speed * 0.75, steps = Math.max(1, Math.ceil(dt / 0.01)), d = dt / steps; for (let i = 0; i < steps; i++) { f.qv += ((want - f.q) * 34 - f.qv * 4.2) * d; f.q += f.qv * d; } const a = F.angle, tx = Math.cos(a), ty = -Math.sin(a); f.lag[0] = F.dx * tx * f.q; f.lag[1] = ty * f.q; f.lag[2] = F.dz * tx * f.q;
-    f.wind = 0.15 + 0.85 * Math.max(0, 1 - a / 0.6);
+    f.wind = 0.15 + 0.85 * Math.max(0, 1 - a / 0.6); if (f.open) f.open.dimmed(Math.max(0, 1 - a / 0.35));
     if (was === 'falling' && F.state !== 'falling') { f.h.state = 'landing'; land(f); f.onHit(f.h); }
     if (F.state === 'down' && f.going < 0 && f.h.state !== 'down' && Math.abs(f.qv) < 0.6) { f.h.state = 'down'; f.h.lies = F.lies(); f.onDown(f.h.lies); }
-    if (f.going >= 0) { f.going += dt / f.goes; f.sink = 0.5 * f.size * f.going * f.going; if (f.going >= 1) { f.h.state = 'gone'; if (!f.h.lies) f.h.lies = F.lies(); f.onDown(f.h.lies); f.onHit(f.h); f.onGone(f.h); f.b.fell = null; f.b.begin(); f.b.end(); falls.delete(f.n); return; } }
+    if (f.going >= 0) { f.going += dt / f.goes; f.sink = 0.5 * f.size * f.going * f.going; if (f.going >= 1) { f.h.state = 'gone'; if (!f.h.lies) f.h.lies = F.lies(); f.onDown(f.h.lies); f.onHit(f.h); f.onGone(f.h); f.b.fell = null; f.b.begin(); f.b.end(); if (f.open) f.open.free(); falls.delete(f.n); return; } }
     place(f);
   }
   // leaves and dust thrown up where it strikes
@@ -133,11 +169,12 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
   // ---- the stumps and the young trees, laid out again when the island's clock has moved a little, the eye has, or one is going over ----
   let at = [1e9, 0, 0], last = -1, busyMix = false; const used = new Set();
   function layout(dt, camera, frustum) {
-    const e = camera.position, days = store.now, moved = Math.hypot(e.x - at[0], e.y - at[1], e.z - at[2]); if (laid !== plants.laidOut) { laid = plants.laidOut; dirty = true; }
+    const e = camera.position, days = store.now, moved = Math.hypot(e.x - at[0], e.y - at[1], e.z - at[2]); if (laid !== plants.laidOut) { laid = plants.laidOut; dirty = true; } if (opened.size) lookAtOpened(camera);
     if (!dirty && !busyMix && !falls.size && moved < 0.5 && Math.abs(days - last) < 0.0003) return; dirty = false; at = [e.x, e.y, e.z]; last = days; busyMix = false;
     for (const b of used) b.begin(); for (const p of pics.values()) p.n = 0; const now = new Set(), S0 = plants.kinds.get(WOOD[0]).s, fpx = S0.fpx(camera), done = [];
     const add = (b, ...a) => { if (!now.has(b)) { now.add(b); if (!used.has(b)) { b.begin(); used.add(b); } } b.add(...a); };
     const pic = (s, share, w) => { const p = picOf(s.kind), i = p.n++, A = p.m.instanceMatrix.array; p.m.place(i, s.x, s.y, s.z, s.turn, s.size * share, s.tint); A[i * 16 + 3] = s.seat[0]; A[i * 16 + 7] = s.seat[1]; A[i * 16 + 11] = s.seat[2]; p.m.userData.vary[i * 4 + 3] = w; };
+    for (const O of opened.values()) if (O.out) { O.C.stump.rise = [0, 0, 0, O.C.up]; add(O.C.stump, placed(O.s, O.s.size), O.s, 0, 0); }          // (its foot)
     for (const [n] of store.trees) {
       const s = spotOf(n); if (!s) continue; const age = store.age(n), g = growthAt(age), f = falls.get(n), r = flora.recipeOf(s.kind), d = Math.hypot(s.x - e.x, s.y + 1 - e.y, s.z - e.z);
       // the stump (while a far tree's picture is handing over, that much of it)
@@ -166,12 +203,13 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
       if (asPic > 0) pic(s, share, asPic < 1 && s.step >= 0 ? -(1 - asPic) : 0);
     }
     for (const b of [...used]) { b.end(); if (!now.has(b)) used.delete(b); } for (const p of pics.values()) { p.m.count = p.n; p.m.visible = p.n > 0 && G.on; p.m.placed(); }
-    if (cuts.size > WOOD.length) for (const [, C] of cuts) if (C.quality !== plants.form(C.kind).quality && !C.fallers.some((b) => b.fell)) C.free();          // (the shapes of a fineness gone by)
+    if (cuts.size > WOOD.length) for (const [, C] of cuts) if (C.quality !== plants.form(C.kind).quality && !C.fallers.some((b) => b.fell) && ![...opened.values()].some((O) => O.C === C)) C.free();          // (the shapes of a fineness gone by)
     for (const n of done) { store.grown(n); spots.delete(n); plants.setDown(n, false); dirty = true; }
   }
   function update(dt, camera, frustum) { G.camera = camera; G.on = plants.shown; for (const f of [...falls.values()]) stepFall(f, dt); layout(dt, camera, frustum); bits.step(dt, camera, renderer); }
   // ---- what a walker meets: young trees as trunks, stumps, and trees lying down ----
   function near(x, z, r, trunks, stumps, fallen) {
+    for (const O of opened.values()) if (O.out) { const s = O.s, w = s.height * TRUNK_SHARE[s.kind]; if (Math.hypot(s.x - x, s.z - z) < r + w) trunks.push({ id: treeId(s.n), x: s.x, z: s.z, r: w, kind: s.kind, height: s.height, wood: true }); }          // (it stands, as the forest's do)
     for (const [n] of store.trees) {
       const s = spots.get(n); if (!s) continue; const d = Math.hypot(s.x - x, s.z - z); const f = falls.get(n);
       if (f && f.h.lies && f.going < 0) { const l = f.h.lies, mx = (l.from[0] + l.to[0]) / 2, mz = (l.from[2] + l.to[2]) / 2, half = Math.hypot(l.to[0] - l.from[0], l.to[2] - l.from[2]) / 2; if (Math.hypot(mx - x, mz - z) < r + half) fallen.push({ id: treeId(n), kind: s.kind, x: mx, z: mz, r: (l.r0 + l.r1) / 2, heading: Math.atan2(l.to[0] - l.from[0], l.to[2] - l.from[2]), half, from: l.from, to: l.to, top: Math.max(l.from[1] + l.r0, l.to[1] + l.r1) }); }
@@ -187,7 +225,8 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
   // a kind's shapes made ahead, and one copy of each program for the first look to make ready (steps.js; hidden: no copy is drawn until one is felled)
   function* ahead() {
     const none = { seat: [0, 0, 0], look: [0, 0, 0] }, O = new Float32Array(16); O[15] = 1;
-    for (const k of WOOD) { const C = cutOf(k); trunkOf(k); yield; if (!C.fallers.length) C.fallers.push(new Batch(G, k, C.above, { height: C.height })); for (const b of [C.stump, C.fallers[0]]) { b.begin(); b.add(O, none); b.end(); b.mesh.visible = false; b.mesh.userData.look = 'felled ' + (WOOD.indexOf(k) % 3); } yield; }
+    { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12), 4)); const m = new THREE.Mesh(g, dimOf()); m.name = 'a notch in the shade'; m.visible = false; m.userData.look = 'felled 0'; group.add(m); }
+    for (const k of WOOD) { const C = cutOf(k); trunkOf(k); yield; if (!C.fallers.length) C.fallers.push(new Batch(G, k, C.above, { height: C.height, mid: C.mid })); for (const b of [C.stump, C.fallers[0]]) { b.begin(); b.add(O, none); b.end(); b.mesh.visible = false; b.mesh.userData.look = 'felled ' + (WOOD.indexOf(k) % 3); } yield; }
   }
   return { G, fell, clear, update, near, ready, wants, ahead, falls, store, bits, spotOf, cutOf, steps, get waiting() { return jobs.size; }, get batches() { return used; } };
 }

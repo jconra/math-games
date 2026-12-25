@@ -1,15 +1,13 @@
-// WHERE THE AXE MEETS THE BARK, AND THE NOTCH IT LEAVES. The island's trees are drawn many at a time from one shape, so nothing can be cut out of one of them; this reads
-// that shape round the height the tree is cut through at (labs/dino/felled.js cutOf: the very triangles it is drawn with), and lays the notch on the bark there: pale
-// wood, dark along its middle, taller and wider with each blow (the Hologram UI Lab's own notch: labs/holo-ui/stage.js). When the tree goes over, the upper half of
-// it goes with the trunk and the lower half stays on the stump.
+// WHERE THE AXE MEETS THE BARK, AND THE NOTCH IT LEAVES. barkAt reads the tree's own shape round the height it is cut through at (labs/dino/felled.js cutOf: the very
+// triangles it is drawn with). The notch is a bite out of the trunk itself, which the island cuts and draws (felled.js open, notch.js): its floor is the stump's own top,
+// its roof goes over with the trunk, and nothing of it stands past the bark. This file says how deep and how tall it is with each blow.
 //   barkAt(C, s, b, y)     metres from the middle of the cut to the bark on bearing b (0 is +z, a quarter turn +x) at the world's height y. C: cutOf(kind), s: spotOf(n)
 //   middleOf(C, s)         the middle of the trunk there: [x, y, z] in the world, y the height of the cut
 //   stoneAt(B, item, b, y) the same for a boulder: metres from its middle to its face. B: isle.boulders; item: one of its list
-//   const N = makeBite(scene, { C, s, b })     N.to(k) how far the work is, 0 to 1; N.update(dt); N.fall(M) the upper half moved by M (fall.js F.matrix); N.gone(k) the upper half
-//                                              taken away; N.done: healed or let go; N.dispose()
-import * as THREE from 'three';
-
-const BAND = 0.42, HALF = 0.095, kept = new WeakMap();          // (metres of trunk read either side of the cut, at the usual size; half the notch's height at the end of the work)
+//   notchAt(k, front, r)   the notch when k of the work is done: { depth, tall }, metres; front: from the trunk's middle to its bark there, r: its mean half width
+//   const N = makeBite(scene, { C, s, b })     N.to(k) how far the work is, 0 to 1; N.update(dt); N.fall(M), N.gone(k) the tree goes over, and is taken away (the island moves
+//                                              the notch with it, so there is nothing to do); N.done: healed or let go; N.dispose()
+const BAND = 0.42, kept = new WeakMap();          // (metres of trunk read either side of the cut, at the usual size)
 function skinOf(C) {
   let T = kept.get(C); if (T) return T; const out = [];
   for (const g of [C.above, C.stump.g]) {
@@ -35,28 +33,17 @@ export function stoneAt(shapes, item, b, y) {
   return outward(stone.T, item.x, item.z, y, Math.sin(b), Math.cos(b), item.size * 2);
 }
 
-// ── the notch ── columns every few degrees round the side it is cut from, rows from its lower lip to its middle and from there to its upper lip
-const COLS = 45, WIDE = 1.75, ROWS = [0, 0.12, 0.3, 0.6, 1], DARK = [0.36, 0.22, 0.11], OVER = [0.6, 0.47, 0.31], UNDER = [0.83, 0.69, 0.47], ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, lin = (c) => c.map((v) => Math.pow(v, 2.2));
-let wood = null;
-export function makeBite(scene, { C, s, b, y = null }) {
-  const [mx, my, mz] = middleOf(C, s), at = y ?? my, LEVELS = 9, R = new Float32Array(COLS * LEVELS), ang = (i) => b + (i / (COLS - 1) * 2 - 1) * WIDE; for (let i = 0; i < COLS; i++) for (let j = 0; j < LEVELS; j++) R[i * LEVELS + j] = barkAt(C, s, ang(i), at + (j / (LEVELS - 1) * 2 - 1) * HALF);
-  const rad = (i, h) => { const f = Math.max(0, Math.min(LEVELS - 1.001, (h / HALF + 1) / 2 * (LEVELS - 1))), j = Math.floor(f); return R[i * LEVELS + j] * (1 - f + j) + R[i * LEVELS + j + 1] * (f - j); };
-  wood ||= Object.assign(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  const half = (up) => {
-    const g = new THREE.BufferGeometry(), n = COLS * ROWS.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), idx = []; const to = lin(up > 0 ? OVER : UNDER), from = lin(DARK);
-    for (let i = 0; i < COLS; i++) for (let r = 0; r < ROWS.length; r++) { const o = (i * ROWS.length + r) * 3, k = ease(0, 0.3, ROWS[r]), a = ang(i); for (let c = 0; c < 3; c++) col[o + c] = from[c] + (to[c] - from[c]) * k; nor[o] = Math.sin(a) * 0.75; nor[o + 1] = -up * 0.66; nor[o + 2] = Math.cos(a) * 0.75; if (i && r) { const p = i * ROWS.length + r, q = p - ROWS.length; idx.push(q - 1, q, p, q - 1, p, p - 1); } }
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); const m = new THREE.Mesh(g, wood); m.name = 'notch'; m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; m.matrix.makeTranslation(mx, at, mz); scene.add(m); return m;
-  };
-  const parts = [half(1), half(-1)], M0 = parts[0].matrix.clone(), M1 = new THREE.Matrix4();
-  // (k of the work done: how tall it stands at each place round; the side farthest from the middle of the blow last)
-  function shape(m, up, k) {
-    const P = m.geometry.attributes.position, A = P.array; for (let i = 0; i < COLS; i++) { const a = ang(i), tall = HALF * (0.45 + 0.55 * k) * ease(0.62 - 0.8 * k, 1, Math.cos(a - b)); for (let r = 0; r < ROWS.length; r++) { const o = (i * ROWS.length + r) * 3, h = up * ROWS[r] * tall, q = rad(i, h) + (tall > 1e-4 ? 0.004 : -0.02); A[o] = Math.sin(a) * q; A[o + 1] = h; A[o + 2] = Math.cos(a) * q; } } P.needsUpdate = true; m.visible = k > 0.001;
-  }
-  const N = {
-    now: 0, want: 0, up: 1, done: false, at: [mx, at, mz], falling: false, parts,
-    to(k) { N.want = k; }, fall(M) { N.falling = true; parts[0].matrix.multiplyMatrices(M1.fromArray(M), M0); }, gone(k) { if (k !== N.up) { N.up = k; shape(parts[0], 1, k * N.now); } },
-    update(dt) { if (N.now === N.want) return; const d = N.want - N.now, step = dt * (d > 0 ? 9 : 1.4); N.now = Math.abs(d) <= step ? N.want : N.now + Math.sign(d) * step; shape(parts[0], 1, N.now * N.up); shape(parts[1], -1, N.now); if (!N.want && !N.now) N.done = true; },
-    dispose() { for (const m of parts) { scene.remove(m); m.geometry.dispose(); } N.done = true; },
+// ── the notch ── cut in to a little past the trunk's middle by the last blow, the first ones the deepest; about as tall as it is deep, a great trunk's no taller than an axe is swung
+const PAST = 0.08, TALL = 0.32;
+export function notchAt(k, front, r) { const depth = (front + PAST * r) * Math.pow(Math.max(0, Math.min(1, k)), 0.8); return { depth, tall: TALL * (1 - Math.exp(-depth / TALL)) }; }
+export function makeBite(scene, { C, s, b }) {
+  const O = C.open(s, b), at = middleOf(C, s), r = C.face.r * s.size;
+  const cut = () => { const { depth, tall } = notchAt(N.now, O.front, r); O.cut(depth, tall); }, N = {
+    now: 0, want: 0, done: !O, at, falling: false,
+    // (the last blow's is all there at once: the tree is on its way in the same moment)
+    to(k) { N.want = k; if (k >= 1 && O && !N.falling) { N.now = k; cut(); } }, fall() { N.falling = true; }, gone(k) { if (!k) N.done = true; },
+    update(dt) { if (N.falling || N.now === N.want || !O) return; const d = N.want - N.now, step = dt * (d > 0 ? 9 : 1.4); N.now = Math.abs(d) <= step ? N.want : N.now + Math.sign(d) * step; cut(); if (!N.want && !N.now) N.done = true; },
+    dispose() { if (O && !N.falling) O.close(); N.done = true; },
   };
   return N;
 }
