@@ -9,9 +9,9 @@ import { makeCrowd, ST, MOOD, CYCLES, ONCE, TRAVEL, GAP, travelClip, travelScale
 import { pickTiers, pxOf, BUDGET, FULL, MID, FLAT, DOT, OFF, dotRadius } from '../lod.js';
 import { chunkArrays, waterArrays, treesNear, grassSpots, forestCount, looks, CHUNK } from '../land.js';
 import { MODELS, modelFor, drawScale, allModelNames, FLYERS, SWIMMERS, RIGS_AS_THEY_WERE } from '../models.js';
-import { SIZES } from '../../dino-models/sizes.js?v=1';
-import { DOING } from '../../ecosystem-rt/animals.js?v=34';
-import { SPECIES } from '../../ecosystem-rt/species.js?v=34';
+import { SIZES } from '../../dino-models/sizes.js?v=2';
+import { DOING } from '../../ecosystem-rt/animals.js?v=35';
+import { SPECIES } from '../../ecosystem-rt/species.js?v=35';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));

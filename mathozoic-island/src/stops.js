@@ -4,7 +4,7 @@
 //   const W = makeWays({ walls, land })   land(): the island, or null while the lab is still in its yard: { near(x, z, r), waterDepthAt, heightAt }
 //   W: the walls as they are, but W.move(pos, dx, dz, r) meets the things outside too, and W.reach(from, dir, len) (a camera's line)
 //   stops at an animal and at a boulder; W.behind(x, z): the shapes of those; W.ground(x, z): the land's height; W.wading(x, z): how deep the water stands (m); W.clear(ax, az, bx, bz): could someone walk straight there
-import { step, things, inside, BODY } from '../../labs/dino/walk.js?v=2';
+import { step, things, inside, BODY } from '../../labs/dino/walk.js?v=3';
 // head: heights over the feet a head is felt at, and its half width; aside: how far to the side a way round something small is looked for, nearest first; apart: middles, metres, that two people keep between them (squeeze: pushed at for `pushed` seconds; your partner past you in a doorway: `slips`, after `lets`);
 // waist: metres of water that stop you; slow: how much of your pace is left at that depth; steep: metres up for each metre along
 export const OUT = { waist: 1.0, slow: 0.45, steep: 1.15, bank: 2, stride: 0.3, brush: 0.05, round: 4, tall: 0.45, apart: 0.84, squeeze: 0.5, pushed: 1.4, lets: 0.4, slips: 0.34, aside: [0.12, 0.24, 0.36, 0.48, 0.6, 0.72], head: [1.56, 1.7], brow: 0.16 };

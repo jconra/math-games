@@ -1,7 +1,7 @@
 // the first sight (firstsight.js): from the door of each landing place a herd of plant eaters can be seen, by the rule alone and as the simulation sets it down
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../../ecosystem-rt/island.js?v=34'; import { makeSim } from '../../ecosystem-rt/sim.js?v=34'; import { SPECIES } from '../../ecosystem-rt/species.js?v=34'; import { TICK, TPD } from '../../ecosystem-rt/world.js?v=34';
-import { inClearing, LANDING } from '../clearing.js?v=1'; import { plantJungle, drawnHeight } from '../jungle.js?v=4'; import { FIRST, SIGHT, herdSpots, hiders, lightFrom, shareSeen, outlineOf } from '../firstsight.js?v=1'; import { MODELS } from '../models.js?v=3';
+import { loadLand } from '../../ecosystem-rt/island.js?v=34'; import { makeSim } from '../../ecosystem-rt/sim.js?v=36'; import { SPECIES } from '../../ecosystem-rt/species.js?v=35'; import { TICK, TPD } from '../../ecosystem-rt/world.js?v=35';
+import { inClearing, LANDING } from '../clearing.js?v=1'; import { plantJungle, drawnHeight } from '../jungle.js?v=5'; import { FIRST, SIGHT, herdSpots, hiders, lightFrom, shareSeen, outlineOf } from '../firstsight.js?v=1'; import { MODELS } from '../models.js?v=3';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), W = L.world / 2, WAYS = [2.07, 0, 0], OUT = 10;
 const at = (n, more) => { const C = { ...LANDING[n], r: 12.5 }, K = inClearing(L, C), h = WAYS[n]; return { C, K, planted: plantJungle(K, { step: 1, more }), ground: drawnHeight(K, 1), door: { x: C.x + Math.sin(h) * OUT, z: C.z + Math.cos(h) * OUT, y: C.y, heading: h } }; };
 const places = [0, 1, 2].flatMap((n) => [1, 0].map((more) => ({ n, more, ...at(n, more) }))), kindNo = SPECIES.findIndex((s) => s.id === FIRST.kind);
