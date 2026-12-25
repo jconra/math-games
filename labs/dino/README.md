@@ -6,7 +6,7 @@
 
 ```js
 import * as THREE from 'three';                       // 0.158, as the import map in try.html
-import { makeIsland, prepare, setScene, LANDING } from '<labs/dino>/island.js?v=1';
+import { makeIsland, prepare, setScene, LANDING } from '<labs/dino>/island.js?v=2';
 
 prepare(THREE);                                       // first of all, before anything is drawn (see "The haze")
 const { sun, hemi } = setScene(scene);                // at the start too: the haze and the two lights, both out until the island is shown
