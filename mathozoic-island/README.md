@@ -71,7 +71,7 @@ else on the same renderer behind the slides (`STAGE.frame`: what it draws meanwh
 rooms are made and pictures come quickly. The last slide says how far that is and can't be left before it: so going on never drops into a wait. Then
 the view goes from the seat to behind you, the slide on the screen gives way to the countdown, the lamps come up, and the talk begins.
 
-Measured on the desk this was written at (2026-12-25, middle of five starts): the first slide 0.7 s after the page is asked for, 0.9 s with nothing
+Measured on the desk this was written at (2026-12-25, middle of five starts): the first slide 0.75 s after the page is asked for, 0.9 s with nothing
 stored, 3.0 s with a processor four times slower on a phone's line; everything made at 20, 21 and 108 s. Behind the slides three pieces of work hold the
 picture for more than a second: the flora library's bark (about 2.7 s in), the plants laid out while the first people are made (11.5 s) and the shadows' programs (19.8 s).
 

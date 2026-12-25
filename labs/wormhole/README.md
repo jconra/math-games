@@ -136,7 +136,7 @@ the land; `experiment.js`; `places.js`; `dials.js`. The rules are held by `tests
 ## One room first
 
 A page that must show something at once can show the conference room without the lab: `light/conf.room` is what is seen of it from one seat (`SEAT`),
-built and lit by this lab's own page and packed small (161 KB), and `oneroom.js` draws it in the lab's own materials: in Mathozoic Island it is on the screen 0.7 s after the page is
+built and lit by this lab's own page and packed small (161 KB), and `oneroom.js` draws it in the lab's own materials: in Mathozoic Island it is on the screen 0.75 s after the page is
 asked for. **After any change to the conference room**: `node labs/wormhole/tools/remake.mjs conf`, or the first picture is the old room's.
 
 ```js
