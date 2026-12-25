@@ -558,8 +558,9 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       }
     };
     const inGroup = []; group.traverse((o) => { if (o.material && !(o.isInstancedMesh && !o.count)) inGroup.push(o); }); let k = 0;
-    // (small things that say so, userData.look, are drawn in one go with their like: a frame each for fifty of them was most of a second)
-    const sets = new Map(); for (const o of inGroup) { const q = o.userData.look || o; if (!sets.has(q)) sets.set(q, []); sets.get(q).push(o); }
+    // (small things that say so, userData.look, are drawn in one go with their like: a frame each for fifty of them was most of a second. But the
+    // first to be drawn by a program goes alone: that first time is the card's long one, and two of them in one frame are a stop)
+    const sets = new Map(), warm = new Set(); for (const o of inGroup) { const p = renderer.properties.get(o.material).currentProgram, q = p && !warm.has(p) ? o : o.userData.look || o; warm.add(p); if (!sets.has(q)) sets.set(q, []); sets.get(q).push(o); }
     for (const list of sets.values()) { draw(list); along(0.6 + 0.3 * ++k / sets.size, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); draw(list, m); await breathe(); }
   }
   const loaded = (async () => {

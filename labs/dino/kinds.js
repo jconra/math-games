@@ -96,9 +96,12 @@ float floraOff(vec3 way) { vec3 to = uClear.xyz; float t = clamp(dot(way, to) / 
 // (and for wood, whose room is 0.45 m by the eye and half that by him; with his own eyes 0.2, so the tree he stands at is whole)
 float floraOffWood(vec3 way) { vec3 to = uClear.xyz; float t = clamp(dot(way, to) / max(dot(to, to), 1e-6), 0.0, 1.0); return distance(way, to * t) / (min(0.45, uClear.w - 0.9) * (1.0 - 0.5 * t)); }
 `;
-const LEAF_AT = 'vW = wp.xyz; vN = normalize(mat3(m) * normal);', LEAF_GLSL = `
+// (a leaf's size counts, not where each of its corners is: so both its sides draw in alike and its rib, which the wind has moved with the rest of it, stays straight)
+// (vLeafQ: how much of its width a leaf has left there. A leaf is drawn in strips of two triangles, and a strip narrower at one end than the other
+// has its picture's middle line jump between the two: so the picture's place goes to the card times that width and is divided by it again there)
+const UV_AT = 'vec4 mvPosition = viewMatrix * wp;', UV_IN = 'varying vec2 vUv;', LEAF_AT = 'vW = wp.xyz; vN = normalize(mat3(m) * normal);', LEAF_GLSL = `
   #if !defined(FLORA_BAKE) && !defined(FLORA_BAKE_ALL)
-  if (uClear.w > 0.0 && aWind.w < 0.56 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; wp.xyz = mid + (wp.xyz - mid) * smoothstep(0.42, 1.0, min(floraOff(mid - cameraPosition), floraOff(wp.xyz - cameraPosition))); }
+  if (uClear.w > 0.0 && aWind.w < 0.56 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; if (uWind.z > 0.0) mid += floraSway(mid, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime); vec3 out_ = wp.xyz - mid; vLeafQ = max(0.002, smoothstep(0.42, 1.0, floraOff(mid - cameraPosition) - 0.5 * length(out_) / uClear.w)); wp.xyz = mid + out_ * vLeafQ; }
   if (uClear.w > 0.0 && aWind.w > 0.9) for (int i = 0; i < ${SIGHTS}; i++) if (uGone[i].z > 0.0 && distance(base.xz, uGone[i].xy) < 0.05) vGone = uGone[i].z;
   #endif
   `;
@@ -160,7 +163,8 @@ export class IslandFlora extends Flora {
       if (m.fragmentShader.split('void main() {').length !== 2 || !m.fragmentShader.includes('#include <fog_pars_fragment>')) throw new Error('kinds.js: the library draws its plants another way now (a clear view, CLEAR_GLSL)');
       const stems = m.vertexShader.includes('attribute vec3 aCard');          // (a far picture has none)
       m.fragmentShader = m.fragmentShader.replace('void main() {', (stems ? 'varying float vGone;\n#define GONE vGone\n' : '#define GONE 0.0\n') + CLEAR_GLSL + 'void main() { floraClear();'); m.uniforms.uClear = this._clear;
-      if (stems) { m.uniforms.uGone = this._gone; if (m.vertexShader.split(LEAF_AT).length !== 2) throw new Error('kinds.js: the library puts its leaves another way now (' + LEAF_AT + ')'); m.vertexShader = m.vertexShader.replace(LEAF_AT, LEAF_GLSL + LEAF_AT).replace('void main() {', CLEAR_OFF + `uniform vec3 uGone[${SIGHTS}]; varying float vGone;\n` + 'void main() { vGone = 0.0;'); }
+      if (stems) { m.uniforms.uGone = this._gone; for (const [t, of] of [[m.vertexShader, UV_AT], [m.vertexShader, UV_IN], [m.fragmentShader, UV_IN]]) if (t.split(of).length !== 2) throw new Error('kinds.js: the library draws its leaves another way now (' + of + ')');
+        m.fragmentShader = m.fragmentShader.replace(UV_IN, UV_IN + ' varying float vLeafQ;\n#define vUv (vUv / vLeafQ)\n'); m.vertexShader = m.vertexShader.replace(UV_AT, 'vUv *= vLeafQ; ' + UV_AT); if (m.vertexShader.split(LEAF_AT).length !== 2) throw new Error('kinds.js: the library puts its leaves another way now (' + LEAF_AT + ')'); m.vertexShader = m.vertexShader.replace(LEAF_AT, LEAF_GLSL + LEAF_AT).replace('void main() {', CLEAR_OFF + `uniform vec3 uGone[${SIGHTS}]; varying float vGone; varying float vLeafQ;\n` + 'void main() { vGone = 0.0; vLeafQ = 1.0;'); }
     }
     m.uniforms.uSeat = this._seats; m.userData.seated = true; m.needsUpdate = true; return m;
   }
