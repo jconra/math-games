@@ -58,6 +58,8 @@ function sitter(c, def, seat, nr, floor, walls) {
   return S;
 }
 
+// the fastest anyone here runs, m/s: your partner, coming up from behind
+export const SPRINT = 5.9;
 export async function makePeople({ lib, scene, walls, places, you = 'man', others = true }) {
   const W = WHO[you] || WHO.man;
   const [me, partner, ...sat] = await Promise.all([makePlayer({ lib, recipe: W.you, walls, scene }), makePlayer({ lib, recipe: W.partner, walls, scene }), ...(others ? SITTERS.map((s) => makeCrew(lib, s.recipe)) : [])]);
@@ -96,7 +98,9 @@ export async function makePeople({ lib, scene, walls, places, you = 'man', other
         if (P.speed < 0.25 && v < 2.2 && (off > 0.8 || (P.turning?.on && off > 0.45))) turnTo_ = yaw; else { run = v > MOVE.walk; move = { x: 0, y: 1, mag: Math.max(0.085, Math.min(1, v / (run ? MOVE.run : MOVE.walk) / 1.25)) }; } } }
       else if (face != null && P.speed < 0.2) turnTo_ = face;
       if (turnTo_ != null && (P.turning?.on || Math.abs(wrap(turnTo_ - P.heading)) > 0.12)) turnOn(dt, P, turnTo_); else if (P.turning?.on) { if (move) turnOff(P); else turnOn(dt, P, P.heading); }
-      P.update(dt, { move, run, yaw, others: who, ...legs(P) }); pace(P);
+      // (behind you, they run a little faster than you can, or they would never come up with you: MOVE.run is player.js's own top speed, set for
+      // this one step and put back)
+      const top = MOVE.run; if (run && v > top) MOVE.run = Math.min(v, SPRINT); P.update(dt, { move, run, yaw, others: who, ...legs(P) }); MOVE.run = top; pace(P);
       // (never in step with you: follow.js offStep)
       if (P === me) return; const a = phase(me), b = phase(P), near = Math.hypot(me.pos.x - P.pos.x, me.pos.z - P.pos.z) < 12; if (a != null && b != null && near && P.c.person.curName === me.c.person.curName) P.c.person.cur.timeScale *= offStep(a, b);
     },

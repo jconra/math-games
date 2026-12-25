@@ -7,13 +7,16 @@
 import { step, things, inside, BODY } from '../../labs/dino/walk.js?v=2';
 // head: heights over the feet a head is felt at, and its half width; aside: how far to the side a way round something small is looked for, nearest first; apart: middles, metres, that two people keep between them (squeeze: pushed at for `pushed` seconds);
 // waist: metres of water that stop you; slow: how much of your pace is left at that depth; steep: metres up for each metre along
-export const OUT = { waist: 1.0, slow: 0.45, steep: 1.15, round: 4, tall: 0.45, apart: 0.84, squeeze: 0.5, pushed: 1.4, aside: [0.12, 0.24, 0.36, 0.48, 0.6, 0.72], head: [1.56, 1.7], brow: 0.16 };
+export const OUT = { waist: 1.0, slow: 0.45, steep: 1.15, bank: 2, stride: 0.3, round: 4, tall: 0.45, apart: 0.84, squeeze: 0.5, pushed: 1.4, aside: [0.12, 0.24, 0.36, 0.48, 0.6, 0.72], head: [1.56, 1.7], brow: 0.16 };
 export const paceIn = (depth) => 1 - (1 - OUT.slow) * Math.max(0, Math.min(1, (depth - 0.08) / (OUT.waist - 0.08)));
 // may a step end here? from, to: [x, z]; both read off the land
 export function mayStand(land, x0, z0, x, z) {
-  const up = land.heightAt(x, z) - land.heightAt(x0, z0), l = Math.hypot(x - x0, z - z0), deep = land.waterDepthAt(x, z);
+  const h0 = land.heightAt(x0, z0), h1 = land.heightAt(x, z), l = Math.hypot(x - x0, z - z0), deep = land.waterDepthAt(x, z);
   if (deep > OUT.waist && deep > land.waterDepthAt(x0, z0) - 1e-6) return false;       // (someone too deep already may always go back to the shallows)
-  return up <= l * OUT.steep + 0.02;
+  // (on the open ground the slope is felt over a stride ahead, whatever the length of this step: so it is the same bank for a walker, a runner and
+  // whoever comes after them on their tracks, at any number of pictures a second. land.ground: the ground itself, where a floor may lie over it)
+  const G = land.ground || land.heightAt, g0 = land.ground ? G(x0, z0) : h0; if (land.ground && (Math.abs(g0 - h0) > 0.05 || Math.abs(G(x, z) - h1) > 0.05)) return h1 - h0 <= l * OUT.steep + 0.02;
+  if (l < 1e-6) return true; const b = Math.max(l, OUT.stride), k = b / l; return G(x0 + (x - x0) * k, z0 + (z - z0) * k) - g0 <= b * OUT.bank;
 }
 // how far a line goes before a thing stops it: s { x, z, r, heading, half, top (its height, the world's; left out: as high as you like) }
 export function lineTo(s, from, dir, len) {
@@ -71,7 +74,7 @@ export function makeWays({ walls, land }) {
     return 0;
   };
   // (indoors the lab's floor is what is stood on, not the land under it)
-  const outsideOf = (L, w, y) => ({ waterDepthAt: L.waterDepthAt, heightAt: (x, z) => w.floorAt(x, z, y + 0.6, 1.6) ?? L.heightAt(x, z) });
+  const outsideOf = (L, w, y) => ({ waterDepthAt: L.waterDepthAt, heightAt: (x, z) => w.floorAt(x, z, y + 0.6, 1.6) ?? L.heightAt(x, z), ground: L.heightAt });
   // (walls and doors by themselves: the view weighs trunks and people its own way, behind.js)
   W.wallsOnly = (from, dir, len) => walls.reach(from, dir, len);
   // (never a trunk: the island takes one that stands between you and the view away whole, labs/dino/sight.js; and over a stump one sees)

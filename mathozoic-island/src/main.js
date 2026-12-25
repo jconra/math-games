@@ -266,7 +266,7 @@ function light(dt, cam) {
   const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(isle.hour, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1); lab.day({ sun: SUN, colour: isle.daylight.hemiSky });
 }
 function peopleLight(dt) {
-  persons.t += dt; for (const P of [me, partner]) { const inside = lab.indoors(P.pos), pz = planOf(P.pos)[1], part = partOf({ inside, door: door.at, d: 10 - pz, power: !lab.S.after, lamps: lab.lamps }), o = { env: !lab.S.after ? 3 : inside ? 0.35 : 0.25 + 0.55 * dayLevel, dt, secs: lab.S.after && white > 0 ? 0 : 0.35 }; shades.get(P.c).set(part, o); if (P === me) carry.light(part, o); }
+  persons.t += dt; for (const P of [me, partner]) { const inside = lab.indoors(P.pos), [px, pz] = planOf(P.pos), B = lab.S.ball, part = partOf({ inside, cut: B.r - Math.hypot(px - B.x, B.y, pz - B.z), door: door.at, d: Math.abs(px) < 2.2 && pz > 5.8 ? 10 - pz : -9, power: !lab.S.after, lamps: lab.lamps }), o = { env: !lab.S.after ? 3 : inside ? 0.35 : 0.25 + 0.55 * dayLevel, dt, secs: lab.S.after && white > 0 ? 0 : 0.35 }; shades.get(P.c).set(part, o); if (P === me) carry.light(part, o); }
 }
 function render() { fitted(); renderer.shadowMap.autoUpdate = !lab.S.after || DIALS.shadows.value > 0; if (!renderer.shadowMap.autoUpdate) shadeOnly(); renderer.render(scene, camera); if (!held) carry.draw(renderer); }
 const world = { render }; G.attach(world);

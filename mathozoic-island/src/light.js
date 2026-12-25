@@ -2,14 +2,16 @@
 // its own materials, and the people are given the same (labs/wormhole/onpeople.js): the red battery lamps, the day at the open door, the machine
 // as it charges, each on the side it comes from. Here: how much of the page's light still reaches someone, by where they stand (partOf, plain
 // numbers, tests/rules.test.mjs), eased as they walk; and how they are dissolved when the view comes too close behind them.
-// from a little outside the door, where all of it does, to so many metres in, where none does; through: what the doorway itself lets by
-export const DARK = { from: -0.9, deep: 2.4, through: 0.6 };
+// from: a little outside the door; deep: so many metres in, where none does; through: what the doorway itself lets by; roof: the same under the
+// roof of a room the experiment cut open, by how far in from the cut (all of it at the edge, a fifth at 1.1 m, none at 5)
+export const DARK = { from: -0.9, deep: 2.4, through: 0.6, roof: [1.1, 5], under: 0.2 };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-// inside: in a room of the lab; door: how far open; d: metres in from the door; power: the lamps are on (lamps: what is left of them as the machine charges)
+// inside: in a room of the lab; cut: metres in from where it was cut; door: how far open; d: metres in from the door (less than 0: not in there); power: the lamps are on (lamps: what is left of them as the machine charges)
 // -> { share: of the page's light, dark: how much they are in the dark room's own light instead }
-export function partOf({ inside, door = 0, d = 9, power = false, lamps = 1 }) {
-  if (power) return { share: lamps, dark: 0 }; if (!inside || d <= DARK.from) return { share: 1, dark: 0 };
-  const at = DARK.through * Math.min(1, door); return { share: d <= 0 ? 1 + (at - 1) * ss(DARK.from, 0, d) : at * (1 - ss(0, DARK.deep, d)), dark: ss(DARK.from, 0.3, d) };
+export function partOf({ inside, cut = 9, door = 0, d = -9, power = false, lamps = 1 }) {
+  if (power) return { share: lamps, dark: 0 }; if (!inside) return { share: 1, dark: 0 };
+  const roof = ss(0, DARK.roof[0], cut), hall = (1 - (1 - DARK.under) * roof) * (1 - ss(...DARK.roof, cut));
+  const at = Math.min(hall, DARK.through * Math.min(1, door)); return { share: d <= 0 ? hall + (at - hall) * ss(DARK.from, 0, d) : at * (1 - ss(0, DARK.deep, d)), dark: Math.max(roof, ss(DARK.from, 0.3, d)) };
 }
 // each person's own materials, given the lab's light (lit: the lab's own, lab.lit) and told their share of the page's, eased (`secs`)
 export function makeShade(c, lit = () => {}) {

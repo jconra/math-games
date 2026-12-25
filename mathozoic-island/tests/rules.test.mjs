@@ -27,7 +27,12 @@ test('the shallows are waded, slower the deeper; water past the waist stops you,
   const p = go(19, 0, 0.05, 0, 900); assert.ok(land.waterDepthAt(p.x) > OUT.waist * 0.8 && land.waterDepthAt(p.x) <= OUT.waist + 1e-6, 'stopped at a depth of ' + land.waterDepthAt(p.x)); assert.equal(paceIn(0), 1); assert.ok(paceIn(0.5) < 0.9); assert.ok(Math.abs(paceIn(OUT.waist) - OUT.slow) < 1e-9);
   assert.ok(go(30, 0, -0.05, 0, 900).x < 21, 'someone set down too deep comes out'); assert.ok(!mayStand(land, 24, 0, 24.1, 0)); assert.ok(mayStand(land, 24.1, 0, 24, 0));
 });
-test('ground too steep stops you; a slope that can be walked does not', () => { const hill = (k) => ({ heightAt: (x) => Math.max(0, x) * k, waterDepthAt: () => 0 }); assert.ok(mayStand(hill(0.9), 1, 0, 1.05, 0)); assert.ok(!mayStand(hill(1.6), 1, 0, 1.05, 0)); assert.ok(mayStand(hill(1.6), 1.05, 0, 1, 0)); });
+test('a bank is the same for a slow walker and a runner, at any number of pictures a second, and for who comes after you', () => {
+  for (const g of [0.8, 1.1, 1.5, 1.95, 2.05, 2.6]) { const hill = { heightAt: (x) => Math.max(0, x) * g, waterDepthAt: () => 0 }, may = [0.002, 0.011, 0.027, 0.05, 0.08, 0.15, 0.3].map((l) => mayStand(hill, 1, 0, 1 + l, 0)); assert.ok(may.every((m) => m === may[0]), `${g}: ${may}`); assert.equal(may[0], g < 2); }
+  // (a floor laid over the ground: the step itself, as ever)
+  const lab = { heightAt: (x) => (x > 1 ? 0.3 : 0), ground: () => 0, waterDepthAt: () => 0 }; assert.ok(!mayStand(lab, 0.99, 0, 1.04, 0)); assert.ok(mayStand(lab, 1.3, 0, 1.35, 0));
+});
+test('ground too steep stops you; a slope that can be walked does not', () => { const hill = (k) => ({ heightAt: (x) => Math.max(0, x) * k, waterDepthAt: () => 0 }); assert.ok(mayStand(hill(0.9), 1, 0, 1.05, 0)); assert.ok(!mayStand(hill(2.2), 1, 0, 1.05, 0)); assert.ok(mayStand(hill(2.2), 1.05, 0, 1, 0)); });
 test('the camera\'s line stops at a boulder and never at a trunk (the island takes that away), and goes over a low one', () => {
   assert.equal(ways.reach({ x: 0, y: 1.5, z: 3 }, { x: 0, y: 0, z: 1 }, 5), 5); assert.ok(Math.abs(ways.reach({ x: -6, y: 0.5, z: 3 }, { x: 0, y: 0, z: 1 }, 5) - 0.85) < 0.15); assert.ok(!ways.behind(0, 4).some((q) => q.z === 5 && q.x === 0)); assert.ok(ways.near(0, 4).some((q) => q.x === 0)); const s = { x: 0, z: 3, r: 0.5, top: 1 }; assert.equal(lineTo(s, { x: 0, y: 1.6, z: 0 }, { x: 0, y: 0, z: 1 }, 6), 6); assert.ok(lineTo(s, { x: 0, y: 0.6, z: 0 }, { x: 0, y: 0, z: 1 }, 6) < 2.5);
 });
@@ -45,7 +50,10 @@ test('the sign: near the door and looking at it, from both sides; it is never sh
   assert.equal(offer({ ...at, open: true }), 'shut'); assert.equal(offer({ ...at, open: true, others: [[0, 10.1]] }), null); assert.equal(offer({ ...at, open: true, others: [[0, 13]] }), null); assert.equal(offer({ ...at, open: true, p: [0, 9.8] }), null); assert.equal(offer({ ...at, open: true, still: false }), null);
 });
 test('people take the page\'s light outdoors, and in the dark room the room\'s own, going over from one to the other through the doorway', () => {
-  assert.deepEqual(partOf({ inside: true, power: true }), { share: 1, dark: 0 }); assert.equal(partOf({ inside: true, power: true, lamps: 0.7 }).share, 0.7); assert.deepEqual(partOf({ inside: false }), { share: 1, dark: 0 }); assert.deepEqual(partOf({ inside: true, door: 0, d: 2 }), { share: 0, dark: 1 }); assert.deepEqual(partOf({ inside: true, door: 1, d: 3 }), { share: 0, dark: 1 });
+  assert.deepEqual(partOf({ inside: true, power: true }), { share: 1, dark: 0 }); assert.equal(partOf({ inside: true, power: true, lamps: 0.7 }).share, 0.7); assert.deepEqual(partOf({ inside: false }), { share: 1, dark: 0 }); assert.deepEqual(partOf({ inside: true, door: 0, d: 2 }), { share: 0, dark: 1 });
+  // (under the roof where the lab was cut open: all of it at the edge, less and less further in, and the room's own the more)
+  { let was = partOf({ inside: true, cut: 0 }); assert.deepEqual(was, { share: 1, dark: 0 }); for (let c = 0; c < 6; c += 0.05) { const p = partOf({ inside: true, cut: c }); assert.ok(p.share <= was.share + 1e-9 && was.share - p.share < 0.08 && p.dark >= was.dark - 1e-9); was = p; } assert.deepEqual(was, { share: 0, dark: 1 }); }
+  assert.deepEqual(partOf({ inside: true, door: 1, d: 3 }), { share: 0, dark: 1 });
   for (const door of [0, 0.5, 1]) { let was = partOf({ inside: true, door, d: -1 }); for (let d = -1; d < 4; d += 0.05) { const p = partOf({ inside: true, door, d }); assert.ok(p.share <= was.share + 1e-9 && was.share - p.share < 0.12 && p.dark >= was.dark - 1e-9 && p.dark - was.dark < 0.12, `${door} ${d}`); was = p; } }
 });
 test('what is heard: whole up close, nothing past its reach, the day\'s air going over into the night\'s with the sun', () => {
