@@ -34,6 +34,8 @@ export const ISLAND_LEAVES = {
   banana: { a: '#294324', b: '#6a8148' },
   bamboo: { a: '#3a5133', b: '#7c8b5a' },
   elephantEar: { a: '#253e23', b: '#5e7647' },
+  berry: { a: '#2c4a2c', b: '#6d8a55' },
+  berryBare: { a: '#2c4a2c', b: '#6d8a55' },
   longGrass: { a: '#2c4024', b: '#5a6e3e', c: '#4d5e34' },
   tuftShort: { a: '#2f4528', b: '#5d7140', c: '#69753f' },
   tuftTall: { a: '#2c3f27', b: '#526639', c: '#66703f' },
