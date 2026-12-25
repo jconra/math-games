@@ -14,7 +14,7 @@ const CORNER = { w: 84, up: 74 };                    // (half the small map's dr
 export function makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name, isle, out, asking = () => false, place, play = () => {}, rules = RULES.map }) {
   const A = carry.A, whole = rules.large === 'island', sees = whole ? 1800 : rules.large, marks = makeMarks(), you = { get x() { return me.pos.x; }, get z() { return me.pos.z; }, get yaw() { return me.heading; } }, mate = partner.pos, mid = whole ? { x: 0, z: 0 } : you, far = [sees, sees];
   const M = makeMap(A, { land: { round: place }, you, partner: mate, marks: marks.list, most: 700, largeMarks: [{ x: place.x, z: place.z, kind: 6 }],
-    small: { sees: rules.small, square: 20, line: 2, high: 40, rise: rules.small * 0.15, rim: rules.small * 0.14, sizes: [4.5, 5, 14], beside: 11 },
+    small: { sees: rules.small, square: 20, line: 2, high: 40, rise: rules.small * 0.11, rim: rules.small * 0.14, sizes: [4.5, 5, 14], beside: 11 },
     large: whole ? { sees: far, round: true, square: 500, line: 50, high: 330, lift: 1.1, base: 0, mid, sizes: [4.5, 5, 15], beside: 13 } : { sees: far, round: true, square: 50, line: 5, high: 90, lift: 1.2, rise: sees * 0.3, mid, sizes: [4.5, 5, 15], beside: 13 },
     names: [{ t: 'You', at: you, hot: true }, { t: name, at: mate, hot: true }, { t: 'Lab', at: place }], says: { left: whole ? ['500 m squares, a line every 50 m up', '500 m squares'] : ['50 m squares, a line every 5 m up', '50 m squares'], key: '', right: 'Drag to turn', get shuts() { return input.touch ? '' : 'M'; } } });
   let may = false, land = null, steps = null, looked = 0, from = null, touch = null, press = null, last = null;
@@ -29,10 +29,10 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
   function look(dt) { looked -= dt; if (looked > 0 && from && Math.hypot(me.pos.x - from[0], me.pos.z - from[1]) < STRAY) return; const I = isle(); if (!I) return; looked = LOOK; if (from && Math.hypot(me.pos.x - from[0], me.pos.z - from[1]) > SPARE) marks.clear(); from = [me.pos.x, me.pos.z]; marks.seen(marked(I.near(from[0], from[1], rules.small + SPARE), rules.animals), within); }
 
   // ── its places on the screen ── (with keys: the lab's own corner, lower left. By touch the thumb that walks is there: at the right, over the two round buttons)
-  // (beside: how far in from the left edge it reaches, for the small word that has that corner else)
+  // (beside: how far the small word that has the lower left corner else goes to the right of it, or in a narrow window over it)
   function size(W = A.W, H = A.H) {
     touch = input.touch; const small = touch || W < 700, k = small ? 0.82 : 1, low = H < 520, side = touch ? rules.corner.touch : rules.corner.keys, x = side === 'left' ? -W / 2 + CORNER.w * k + 18 : W / 2 - CORNER.w * k - 10, foot = touch && side === 'right' ? 142 : 14;
-    C.beside = side === 'left' ? CORNER.w * 2 * k + 14 : 0; M.layout(W, H, [x, -H / 2 + CORNER.up * k + foot], { k, ...(low ? { size: [Math.min(1000, W - 56), H - 40], at: 0 } : null), across: (w, h) => Math.min(w * 0.94, h * 1.1) });
+    C.beside = side !== 'left' ? [0, 0] : W < 700 ? [0, CORNER.up * 2 * k + 8] : [CORNER.w * 2 * k + 14, 0]; M.layout(W, H, [x, -H / 2 + CORNER.up * k + foot], { k, ...(low ? { size: [Math.min(1000, W - 56), H - 40], at: 0 } : null), across: (w, h) => Math.min(w * 0.94, h * 1.1) });
   }
   // (the page's round buttons are put by while the large one is up: they lie on it, and do nothing then)
   const buttons = (on) => { for (const id of ['eyes', 'bag']) { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none'; } };
@@ -57,7 +57,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
   const inRim = (m, pad = 0) => ((m.x - M.rim.w / 2) / (74 + pad)) ** 2 + ((m.y - 62) / (55 + pad)) ** 2 < 1;
 
   const C = {
-    M, marks, show, you, beside: 0, get open() { return M.open; }, get shown() { return M.shown; }, get land() { return land; }, size,
+    M, marks, show, you, beside: [0, 0], get open() { return M.open; }, get shown() { return M.shown; }, get land() { return land; }, size,
     // before you are walked: M
     before() { may = out(); if (!may) { if (M.open) show(false); return; } if (input.tap('KeyM')) show(true); },
     // after you are walked and the camera is placed

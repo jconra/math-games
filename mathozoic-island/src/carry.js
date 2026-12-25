@@ -86,7 +86,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     show(on) { if (on && !S.on) return; own.show(on); },
     // what is in the pack for the save: what is on its way in is counted as in
     pack() { const p = inv.slots.map((q) => q && [q.id, q.n]); for (const w of beam.onWay) { const q = p.find((s) => s && s[0] === w.id); if (q) q[1] += w.n; else { const i = p.indexOf(null); if (i >= 0) p[i] = [w.id, w.n]; } } return p.filter(Boolean); },
-    size(W, H) { A.W = W; A.H = H; A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W); beam.layout(W, 6); C.map?.size(W, H); word.group.position.set(-W / 2 + 150 + (C.map?.beside || 0), -H / 2 + 34, 0); own.dirty(); },
+    size(W, H) { A.W = W; A.H = H; A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W); beam.layout(W, 6); C.map?.size(W, H); { const [x, y] = C.map?.beside || [0, 0]; word.group.position.set(-W / 2 + 150 + x, -H / 2 + 34 + y, 0); } own.dirty(); },
     // the keys, before you are walked: on, once you may (after the experiment)
     before(dt, on) {
       C.map?.before(dt);

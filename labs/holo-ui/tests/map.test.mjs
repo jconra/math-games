@@ -23,8 +23,9 @@ test('the small map: what is before you is up, what is on your left is on the le
   near(Math.cos(northOf(-Math.PI / 2)), -1, 1e-9); assert.equal(turnOf(0), -0);          // (looking east, north is on your left)
 });
 test('the names on the large map: three in one place are read one above another, and no line of letters crosses another', () => {
-  const wide = (t) => t.length * 7, N = [{ t: 'Lab', x: 400, y: 300 }, { t: 'Mara', x: 402, y: 301 }, { t: 'You', x: 401, y: 299 }, { t: 'Far', x: 90, y: 480 }]; apart(N, wide); const box = (q) => [q.x, q.y - q.up, wide(q.t) + 34];
-  for (const a of N) for (const b of N) if (a !== b) { const [x, y, w] = box(a), [u, v, s] = box(b); assert.ok(Math.abs(y - v) >= 17 || x >= u + s || u >= x + w, a.t + ' on ' + b.t); } assert.equal(N[3].up, 28); for (const q of N) assert.ok(q.up >= 28 && q.up <= 166);
+  const wide = (t) => t.length * 7, N = [{ t: 'Lab', x: 400, y: 300 }, { t: 'Mara', x: 402, y: 301 }, { t: 'You', x: 401, y: 299 }, { t: 'Far', x: 90, y: 480 }]; apart(N, wide); const box = (q) => [q.left ? q.x - wide(q.t) - 34 : q.x, q.y - q.up, wide(q.t) + 34];
+  for (const turned of [0, 1]) { if (turned) { N[1].left = N[2].left = true; apart(N, wide); }
+  for (const a of N) for (const b of N) if (a !== b) { const [x, y, w] = box(a), [u, v, s] = box(b); assert.ok(Math.abs(y - v) >= 17 || x >= u + s || u >= x + w, a.t + ' on ' + b.t); } } assert.equal(N[3].up, 28); for (const q of N) assert.ok(q.up >= 28 && q.up <= 166);
 });
 test('the graphics card reads the land by the same sum as this file', () => {
   const s = readFileSync(new URL('../map.js', import.meta.url), 'utf8'); assert.ok(s.includes('3.0 * f * f * f - 6.0 * f * f + 4.0') && s.includes('3.0 * g * g * g - 6.0 * g * g + 4.0')); assert.ok(!/from '\.\/(stage|people|main)\.js/.test(s), 'the map asks for nothing of this page');
