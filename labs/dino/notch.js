@@ -8,7 +8,7 @@
 //   N.at, N.index     the tree over the cut, with room for the notch's corners after N.from; N.set(depth, tall) cuts it so deep, and so tall at the bark, and gives how many
 //                     numbers of the index are used (those before N.fixed never change); N.corners how many corners. N.front: from the trunk's middle to the bark on that side
 //   N.floor()         the floor that lies open, as [x, z, k] three a triangle: k 0 at the notch's back .. 1 at the bark
-import { CUT, HAIR, oneOf } from './cut.js?v=1';
+import { CUT, HAIR, oneOf } from './cut.js?v=2';
 
 const OUT = [0, 0.5, 0.84, 1], mix = (a, b, t) => a + (b - a) * t;
 // The lines below are [w0, v0, w1, v1], w across and v out, each run along with the wood on its right hand.

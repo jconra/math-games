@@ -6,7 +6,7 @@
 //   const B = makeBerries({ plants, store, G }); B.pick(n); B.update(camera, frustum)
 import * as THREE from 'three';
 import { ripeAt, bushId } from './gather.js?v=1';
-import { Batch } from './felled.js?v=1';
+import { Batch } from './felled.js?v=2';
 const SMALL = 12;          // (pixels: a bush this small on the screen goes over in view, where a berry is a small part of a pixel)
 export function makeBerries({ plants, store, G }) {
   const flora = plants.flora, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ball = new THREE.Sphere(); let batch = null, quality = null;

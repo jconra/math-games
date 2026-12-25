@@ -17,10 +17,10 @@
 //   G.fell(n, way) -> the fall's handle or null; G.clear(n); G.update(dt, camera, frustum); G.near(x, z, r, out); G.ready() (all the young ones wanted grown)
 import * as THREE from 'three';
 import { DAYS, WOOD, STEPS, treeId, givesWood, growthAt, stepOf, stepGrowth, stumpDown, stumpGrey } from './gather.js?v=1';
-import { cutPlant } from './cut.js?v=1';
+import { cutPlant } from './cut.js?v=2';
 import { makeNotch } from './notch.js?v=1';
 import { planFall } from './fall.js?v=1';
-import { STILL } from './kinds.js?v=4';
+import { STILL } from './kinds.js?v=5';
 import { TRUNK_SHARE } from './jungle.js?v=4';
 import { sizeShare, woodOf } from '../flora/lib/grow.js?v=50';
 import { makeBits } from './bits.js?v=1';
