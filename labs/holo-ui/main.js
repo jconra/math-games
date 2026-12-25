@@ -8,7 +8,8 @@
 //   map.js  plan.js  dials.js (what a governor turns)  logic.js (the sums)  walk.js, people.js, stage.js (the clearing)
 //   swing.js, grip.js (a tool in a closed hand, the axe's swing)
 //   ?view=orbit|walk|plan|crate|tree|fire  ?math=0  ?you=woman  ?q=potato|normal|gaming  ?studio (no menus)
-//   ?board (the ten things alone, on plain dark)
+//   ?board (the ten things alone, on plain dark; ?board=make: the first tools and their parts)
+//   ?make=A|B|C (making a thing yourself, make.js; with ?set=A|B|C ?show=A|B|C ?take=A|B ?step=1..12 ?parts, all in the Making window)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeMenus } from './windows.js?v=2';
@@ -29,6 +30,8 @@ import { makeBeam, fitHud } from './beam.js?v=6';
 import { makeMarks } from './marks.js?v=8';
 import { makeMap } from './map.js?v=7';
 import { makePlan } from './plan.js?v=6';
+import { makeMaking } from './make.js?v=1';
+import { makeKitBoard } from './kitboard.js?v=1';
 import { store, count, weight, hungerWord, thirstWord, bestTool, toolsIn } from './logic.js?v=6';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -47,7 +50,7 @@ const near = { crate: false }; A.beside = () => mode === 'walk' && !walk.first; 
 
 A.stage = board0 ? null : makeStage({ renderer, scene, tier });
 if (!board0) A.people = await makePeople(scene);
-const board = makeBoard({ depth: false, order: 90 }); hud.add(board.P.group);
+const board = (Q.get('board') === 'make' ? makeKitBoard : makeBoard)({ depth: false, order: 90 }); hud.add(board.P.group);
 if (board0) { board.P.show(true); }
 
 A.row = () => toolsIn(A.inv);
@@ -71,14 +74,14 @@ A.standAt = (t) => { const at = A.people.spot(t, A.sight(t), walk.free); walk.go
 const placeOf = ([x, z]) => ({ x, z }), onMap = () => ({ land: { heightAt, reach: REACH }, you: A.people.you, partner: A.people.partner, small: { sees: 13, square: 10, line: 0.75, high: 7, north: (yaw) => -yaw - Math.PI / 2 }, large: { sees: [30, 23], square: 10, line: 0.75, high: 7, lift: 1.4 },
   marks: [...A.stage.big.map((t) => ({ x: t.x, z: t.z, kind: 0 })), ...A.stage.trees.map((t) => ({ x: t.x, z: t.z, get kind() { return t.state === 'up' ? 1 : -9; } })), { ...placeOf(SPOT.crate), kind: 2 }, { ...placeOf(SPOT.fire), kind: 3 }],
   names: [{ t: 'You', at: A.people.you, hot: true }, { t: PARTNER, at: A.people.partner, hot: true }, { t: 'Crate', at: placeOf(SPOT.crate) }, { t: 'Fire pit', at: placeOf(SPOT.fire) }], says: { left: ['10 m squares, a line every 3/4 m up', '10 m squares'], key: 'a tree you can fell', right: 'Drag to turn' } });
-let crate, own, chop, beam, piles, marks, map, plan, walk, row, stick, knob, bag, before = 'orbit';
+A.tabs = [['tab:inv', 'Carrying'], ['tab:map', 'Map'], ['tab:plan', 'Plan']]; const keys = new Set(); let making, crate, own, chop, beam, piles, marks, map, plan, walk, row, stick, knob, bag, before = 'orbit';
 if (!board0) {
   row = new Panel({ w: 5 * 64 + 22, h: 92, depth: false, order: 56, draw: (g, P) => { drawFrame(g, 0, 0, P.w, P.h, { cut: [10, 10, 16, 16], steps: { top: [[P.w / 2 - 60, P.w / 2 + 60, 5]] }, lit: ['top0'], inner: 0, film: 0.5 }); const list = []; toolRow(g, P, list, 14, 24, 58, A); P.items(list); } }); row.speed = 6; hud.add(row.group);
   // (for a thumb: the stick, and the one button a phone needs, for what a key does)
   stick = new Panel({ s: 1, w: 124, h: 124, depth: false, order: 57, items: false, draw: (g) => { g.beginPath(); g.arc(62, 62, 56, 0, 7); g.fillStyle = 'rgba(5, 26, 52, 0.32)'; g.fill(); glow(g, 1.2, INK.line, 0.7); g.beginPath(); g.arc(62, 62, 34, 0, 7); g.save(); g.globalAlpha = 0.4; glow(g, 0.8, INK.dim, 0.3); g.restore(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.beginPath(); g.arc(62, 62, 60, a - 0.22, a + 0.22); glow(g, 2.2, '#8ad6ff', 0.8); } } }); hud.add(stick.group);
   knob = new Panel({ s: 1, w: 52, h: 52, depth: false, order: 58, items: false, draw: (g) => { g.beginPath(); g.arc(26, 26, 20, 0, 7); g.fillStyle = 'rgba(110, 200, 255, 0.45)'; g.fill(); glow(g, 1.5, '#cfeeff', 1); } }); hud.add(knob.group);
   bag = new Panel({ s: 1, w: 104, h: 40, depth: false, order: 57, items: false, draw: (g, P) => { const hot = P.hit('bag', 0, 0, P.w, P.h, { bag: true }); drawFrame(g, 0, 0, P.w, P.h, { cut: [12, 0, 12, 0], inner: 0, grid: 0, film: hot ? 0.8 : 0.5, line: 1.2 }); write(g, 'Carrying', P.w / 2, 26, 13, { align: 'center', colour: INK.hot }); } }); hud.add(bag.group);
-  beam = A.beam = makeBeam(A); piles = A.piles = makePiles(A); A.asks = makeAsks(A); chop = A.chop = makeChop(A); crate = makeCrate(A); own = makeInventory(A); marks = makeMarks(A); map = makeMap(A, onMap()); plan = makePlan(A); walk = A.walk = makeWalk(A);
+  beam = A.beam = makeBeam(A); piles = A.piles = makePiles(A); A.asks = makeAsks(A); chop = A.chop = makeChop(A); crate = makeCrate(A); own = A.own = makeInventory(A); marks = makeMarks(A); map = makeMap(A, onMap()); plan = makePlan(A); walk = A.walk = makeWalk(A); making = makeMaking(A, { mode: () => mode, first: () => walk.first, keys, reset: () => reset(), mapOpen: () => map.open, bare: studio });
   piles.put('wood', 6, ...SPOT.pile);
 }
 
@@ -108,14 +111,15 @@ function findTarget() {
   for (const t of A.stage.trees) if (t.state === 'up') { const d = Math.hypot(t.x - y.x, t.z - y.z); if (d < 1.75) see(d, { kind: 'tree', word: 'Chop', t, at: t.at, up: 1.3 }); }
   for (const t of A.stage.things) if (t.state === 'up') { const d = Math.hypot(t.x - y.x, t.z - y.z); if (d < 1.5 + t.wide * 0.6) see(d - t.wide * 0.6, { kind: t.kind, word: t.word, t, at: t.at, up: t.high + 0.18 }); }
   for (const p of piles.list) { const d = Math.hypot(p.x - y.x, p.z - y.z); if (d < 1.6) see(d, { kind: 'pile', word: 'Take', t: p, at: { x: p.x, y: heightAt(p.x, p.z), z: p.z }, up: 0.62 }); }
-  return best;
+  return making.aim(best);
 }
-function use() { if (chop.cardOpen || chop.busy || own.open || map.open || mode === 'plan' || !target) return; if (target.kind === 'pile') piles.take(target.t); else chop.begin(target.t); }
+function use() { if (making.use(own.open || chop.cardOpen || chop.busy ? null : target)) return; if (chop.cardOpen || chop.busy || own.open || map.open || mode === 'plan' || !target) return; if (target.kind === 'pile') piles.take(target.t); else chop.begin(target.t); }
 
 // ── the keys ──
-const keys = new Set(), typing = (e) => { const t = e.target; return t && ((t.tagName === 'INPUT' && t.type !== 'range') || t.tagName === 'TEXTAREA'); };
+const typing = (e) => { const t = e.target; return t && ((t.tagName === 'INPUT' && t.type !== 'range') || t.tagName === 'TEXTAREA'); };
 let holdPtr = false;
 function press(code) {
+  if (making.press(code)) return true;
   if (code === 'Escape') { if (map.open) map.show(false); else if (own.open) own.show(false); else if (chop.cardOpen) chop.back(); else if (mode === 'plan') A.go('walk'); return true; }
   if (code === 'KeyM') { own.show(false); map.show(!map.open); return true; }
   if (code === 'KeyI' || code === 'Tab') { if (mode === 'plan') return true; map.show(false); if (A.on.own) own.show(!own.open); return true; }
@@ -130,18 +134,18 @@ addEventListener('keyup', (e) => { if (board0) return; if (e.code.startsWith('Sh
 // ── the pointer: the holograms first, then the way of looking that is on ──
 const RC = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function find(cx, cy, pad = 0) {
-  ndc.set(cx / A.W * 2 - 1, 1 - cy / A.H * 2); const tests = board0 ? [[board.P, hudCam, 'board']] : [[board.P, hudCam, 'board'], [map.big, hudCam, 'map'], [plan.panel, hudCam, 'plan'], ...own.panels.map((p) => [p, camera, 'own']), [chop.card, camera, 'card'], [chop.prompt, camera, 'prompt'], [chop.ring, camera, 'ring'], [row, hudCam, 'row'], [bag, hudCam, 'bag'], [map.rim, hudCam, 'rim'], [crate.P, camera, 'crate']];
+  ndc.set(cx / A.W * 2 - 1, 1 - cy / A.H * 2); const tests = board0 ? [[board.P, hudCam, 'board']] : [[board.P, hudCam, 'board'], [map.big, hudCam, 'map'], [plan.panel, hudCam, 'plan'], ...own.panels.map((p) => [p, camera, 'own']), [chop.card, camera, 'card'], [chop.prompt, camera, 'prompt'], [chop.ring, camera, 'ring'], ...making.panels.map(([P, c, k]) => [P, c === 'hud' ? hudCam : camera, k]), [row, hudCam, 'row'], [bag, hudCam, 'bag'], [map.rim, hudCam, 'rim'], [crate.P, camera, 'crate']];
   for (const [P, c, kind] of tests) { if (!P.group.visible || (kind === 'crate' && own.open)) continue; RC.setFromCamera(ndc, c); const m = P.meet(RC); if (!m) continue; const r = P.at(m.x, m.y, kind === 'prompt' ? Math.max(8, pad) : pad); if (r || kind === 'ring' || (m.x > 0 && m.y > 0 && m.x < P.w && m.y < P.h && kind !== 'rim' && kind !== 'prompt')) return { P, r, kind }; } return null;
 }
 let hotP = null; const setHot = (h) => { const id = h && h.r ? h.r.id : null; if (hotP && (!h || hotP !== h.P)) hotP.setHot(null); hotP = h ? h.P : null; if (hotP) hotP.setHot(id); canvas.style.cursor = id ? 'pointer' : mode === 'plan' ? 'crosshair' : ''; };
 function act(h) {
-  const r = h.r; if (!r) return; if (h.kind === 'plan') plan.press(r.act); else if (h.kind === 'map') map.show(false); else if (h.kind === 'rim') map.show(true); else if (h.kind === 'own') own.click(r); else if (h.kind === 'card') chop.cardClick(r); else if (h.kind === 'crate') crate.click(r); else if (h.kind === 'row') { if (r.tool) { A.pick(r.tool); rowFor = 1.5; } } else if (h.kind === 'bag') { own.show(!own.open); }
+  const r = h.r; if (!r) return; if (h.kind === 'plan') plan.press(r.act); else if (h.kind === 'map') map.show(false); else if (h.kind === 'rim') map.show(true); else if (h.kind === 'own') own.click(r); else if (h.kind === 'card') chop.cardClick(r); else if (h.kind === 'crate') crate.click(r); else if (h.kind === 'row') { if (r.tool) { A.pick(r.tool); rowFor = 1.5; } } else if (h.kind === 'bag') { own.show(!own.open); } else if (h.kind === 'making') making.click(r);
 }
 const ground = (cx, cy) => { ndc.set(cx / A.W * 2 - 1, 1 - cy / A.H * 2); RC.setFromCamera(ndc, camera); const o = RC.ray.origin, d = RC.ray.direction; if (d.y > -0.02) return null; let y = 0; for (let i = 0; i < 6; i++) { const t = (y - o.y) / d.y; y = heightAt(o.x + d.x * t, o.z + d.z * t); } const t = (y - o.y) / d.y; return [o.x + d.x * t, o.z + d.z * t]; };
 // a click on a thing in the world (any view): the person goes to it and uses it
 function worldClick(cx, cy) {
   ndc.set(cx / A.W * 2 - 1, 1 - cy / A.H * 2); RC.setFromCamera(ndc, camera); const R = RC.ray, S0 = new THREE.Vector3(), S1 = new THREE.Vector3(), PR = new THREE.Vector3(); let best = null, bd = 1e9; const see = (x, y0, y1, z, r, o) => { const q = R.distanceSqToSegment(S0.set(x, y0, z), S1.set(x, y1, z), PR); const d = PR.distanceTo(R.origin); if (q < r * r && d < bd) { bd = d; best = o; } };
-  for (const t of A.stage.trees) if (t.state === 'up') see(t.x, t.y, t.y + t.high * 0.75, t.z, 0.34, { x: t.x, z: t.z, r: 0.85, then: () => chop.begin(t) }); for (const t of A.stage.things) if (t.state === 'up') see(t.x, t.y + 0.1, t.y + t.high * 0.8, t.z, t.wide, { x: t.x, z: t.z, r: t.wide + 0.5, then: () => chop.begin(t) }); for (const p of piles.list) see(p.x, heightAt(p.x, p.z), heightAt(p.x, p.z) + 0.4, p.z, 0.6, { x: p.x, z: p.z, r: 0.95, then: () => piles.take(p) }); const c = A.stage.crate.position; see(c.x, c.y, c.y + 0.7, c.z, 0.65, { x: c.x, z: c.z, r: 1.25 }); see(SPOT.fire[0], 0, 0.7, SPOT.fire[1], 0.7, { x: SPOT.fire[0], z: SPOT.fire[1], r: 1.6 });
+  for (const t of A.stage.trees) if (t.state === 'up') see(t.x, t.y, t.y + t.high * 0.75, t.z, 0.34, { x: t.x, z: t.z, r: 0.85, then: () => chop.begin(t) }); for (const t of A.stage.things) if (t.state === 'up') see(t.x, t.y + 0.1, t.y + t.high * 0.8, t.z, t.wide, { x: t.x, z: t.z, r: t.wide + 0.5, then: () => chop.begin(t) }); for (const p of piles.list) see(p.x, heightAt(p.x, p.z), heightAt(p.x, p.z) + 0.4, p.z, 0.6, { x: p.x, z: p.z, r: 0.95, then: () => piles.take(p) }); for (const p of making.things()) see(p.x, p.y - 0.05, p.y + 0.15, p.z, 0.3, { x: p.x, z: p.z, r: 0.5, then: () => making.pick(p) }); const c = A.stage.crate.position; see(c.x, c.y, c.y + 0.7, c.z, 0.65, { x: c.x, z: c.z, r: 1.25 }); see(SPOT.fire[0], 0, 0.7, SPOT.fire[1], 0.7, { x: SPOT.fire[0], z: SPOT.fire[1], r: 1.6 });
   if (!best) return false; const y = A.people.you, d = Math.hypot(best.x - y.x, best.z - y.z) || 1; chop.shut(); if (d <= best.r + 0.75 && best.then) { best.then(); return true; } walk.goTo(best.x + (y.x - best.x) / d * best.r, best.z + (y.z - best.z) / d * best.r, [best.x, best.z], best.then); return true;
 }
 let P0 = null; const fingers = new Map(); let pinch = 0;
@@ -150,7 +154,7 @@ canvas.addEventListener('pointerdown', (e) => {
   A.touch = e.pointerType === 'touch' || (coarse && e.pointerType !== 'mouse'); const cx = e.clientX, cy = e.clientY; fingers.set(e.pointerId, [cx, cy]);
   if (stick && stick.group.visible) { const [sx, sy] = stickAt(); if (Math.hypot(cx - sx, cy - sy) < 78) { P0 = { ...(P0 || {}), stick: e.pointerId }; moveStick(cx, cy); e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a made-up pointer */ } return; } }
   const h = e.button ? null : find(cx, cy, A.touch ? 6 : 0); const own2 = P0 && P0.stick != null ? { stick: P0.stick } : {};
-  if (h) { setHot(h); P0 = { ...own2, id: e.pointerId, h, x: cx, y: cy, moved: 0 }; if (h.kind === 'prompt') { use(); holdPtr = true; } if (h.kind === 'ring') holdPtr = true; if (h.kind === 'card' && !A.math) holdPtr = true; e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a made-up pointer */ } return; }
+  if (h) { setHot(h); P0 = { ...own2, id: e.pointerId, h, x: cx, y: cy, moved: 0 }; if (h.kind === 'prompt') { use(); holdPtr = true; } if (h.kind === 'ring') holdPtr = true; if (h.kind === 'card' && !A.math) holdPtr = true; if (making.grab(h.r)) holdPtr = true; e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a made-up pointer */ } return; }
   P0 = { ...own2, id: e.pointerId, h: null, x: cx, y: cy, lx: cx, ly: cy, moved: 0, right: e.button === 2 || e.button === 1 };
   if (mode !== 'orbit' || map?.open || board0) { e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a made-up pointer */ } }
 }, true);
@@ -189,18 +193,19 @@ function chips(label, tip, list, get, set) { const r = el('div', 'cw-slider'); r
 function slider(label, tip, lo, hi, get, set) { const r = el('div', 'cw-slider'); r.title = tip; const i = el('input'), v = el('span', 'kl-val'); i.type = 'range'; i.min = lo; i.max = hi; i.setAttribute('aria-label', label); i.oninput = () => { set(+i.value); v.textContent = i.value; }; r.append(el('span', 'kl-label', label), i, v); return { row: r, sync: () => { i.value = get(); v.textContent = String(Math.round(get())); } }; }
 const buttons = (...list) => { const r = el('div', 'cw-row'); for (const [t, tip, fn] of list) { const b = el('button', 'chip', t); b.title = tip; b.onclick = () => { fn(); sync(); }; r.append(b); } return r; };
 const again = () => { for (const t of A.stage.trees) if (t.state !== 'falling') t.stand(); for (const t of A.stage.things) if (t.state !== 'going') t.stand(); };
-const reset = () => { A.inv = store(100, 12, YOU); A.box = store(400, 12, BOX); Object.assign(A.vital, { health: 92, drink: 71, food: 64 }); for (const p of piles.list.splice(0)) scene.remove(p.group); piles.put('wood', 6, ...SPOT.pile); again(); A.people.hold(null); A.changed(); };
+const reset = () => { making.empty(); A.inv = store(100, 12, making.on ? [] : YOU); A.box = store(400, 12, BOX); Object.assign(A.vital, { health: 92, drink: 71, food: 64 }); for (const p of piles.list.splice(0)) scene.remove(p.group); piles.put('wood', 6, ...SPOT.pile); again(); A.people.hold(null); A.changed(); };
 function openWin(id, on) {
   if (!on || wins[id]) { sync(); return; } const body = menus.body(id), W = wins[id] = [], add = (...cs) => { const s = el('div', 'cw-sec'); for (const c of cs) { s.append(c.row || c); if (c.sync) W.push(c); } body.append(s); }, note = (t) => el('div', 'cw-note', t);
   if (id === 'screens') { const box = el('div', 'cw-row'); for (const [k, t, tip] of PIECES) { const b = el('button', 'chip', t); b.title = tip; b.onclick = () => { A.on[k] = !A.on[k]; if (k === 'own' && !A.on.own) own.show(false); sync(); }; box.append(b); W.push({ sync: () => { b.classList.toggle('on', A.on[k]); b.setAttribute('aria-pressed', String(A.on[k])); } }); } add(el('div', 'cw-h', 'Shown'), box); add(el('div', 'cw-h', 'Open'), buttons(['What you carry', 'The same as I or Tab.', () => press('KeyI')], ['Map', 'The same as M.', () => press('KeyM')], ['Plan', 'From above, everything stopped (P).', () => press('KeyP')])); add(el('div', 'cw-h', 'Try'), buttons(['All ten things', 'Every thing side by side, each a wireframe at rest: point at one.', () => { A.on.board = !A.on.board; board.P.show(A.on.board); }], ['Send some wood', 'Six logs by the trees, beamed into storage from where they lie (put back first if they are gone).', () => { if (beam.busy) return; const p = piles.list.find((q) => q.id === 'wood') || piles.put('wood', 6, ...SPOT.pile); piles.take(p); }])); }
   if (id === 'game') { add(chips('Math', 'On: a question on a card beside the tree. Off: hold E while a ring fills. The same tree falls and the same wood comes.', [[true, 'On'], [false, 'Off']], () => A.math, (v) => { chop.shut(); A.math = v; }), slider('Food', 'Below 40 you are hungry: the word stands beside the number with what you carry, and a sign shows over the fire pit. Below 25 you walk slower.', 0, 100, () => A.vital.food, (v) => { A.vital.food = v; own.dirty(); crate.P.dirty = true; }), slider('Drink', 'Below 40 you are thirsty: the word stands beside the number with what you carry. Below 25 you walk slower, as when hungry.', 0, 100, () => A.vital.drink, (v) => { A.vital.drink = v; own.dirty(); crate.P.dirty = true; }), slider('Health', 'Shown with what you carry.', 0, 100, () => A.vital.health, (v) => { A.vital.health = v; own.dirty(); crate.P.dirty = true; })); add(chips('Walking view', 'Behind the shoulder or through your own eyes (V).', [[false, 'Behind'], [true, 'Own eyes']], () => walk.first, (v) => { walk.first = v; A.people.you.root.visible = !(mode === 'walk' && v); })); add(buttons(['Stand the trees up', 'The felled trees stand again, and the boulder and the bush are whole.', again], ['Start over', 'Everything back as it was at the start.', reset])); }
   if (id === 'ask') A.asks.window({ el, add, chips, buttons, note, push: (c) => W.push(c), sync });
+  if (id === 'make') making.window({ el, add, chips, slider, buttons, note, push: (c) => W.push(c) });
   if (id === 'dials') { add(chips('Quality', 'Potato for a slow computer, gaming for a fast one. Each is only a setting for every dial below. The plants and bark change when the page is loaded again.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (t) => { tier = t; saveTier(t); setTier(t); resize(); }), note('Each costly effect hangs on a dial that a frame-rate governor can turn.')); add(...Object.values(DIALS).map((d) => chips(d.label, d.about, d.steps.map((s, i) => [i, s]), () => d.step, (i) => { d.set(i); if (d.name === 'sharpness') resize(); }))); }
   if (id === 'keys') { add(...[['W A S D', 'walk (Shift: run)'], ['Drag', 'look round'], ['E', 'use what is before you'], ['I or Tab', 'what you carry'], ['1 to 5', 'take a tool in hand'], ['M', 'the map'], ['P', 'plan, from above'], ['V', 'behind you, or your own eyes'], ['1 to 4, H', 'answer, Help'], ['Esc', 'close Help, then the card']].map(([k, t]) => { const r = el('div', 'cw-keys'); r.append(el('b', '', k), el('span', '', t)); return r; })); add(note('By touch: tap for E, the stick to walk, drag to look, tap a thing to go to it.')); }
   sync();
 }
 if (!studio) {
-  menus = makeMenus({ title: 'Hologram UI', items: [{ id: 'screens', label: 'Screens', title: 'Switch each piece on and off, open one, and try the things and the beam.' }, { id: 'game', label: 'Game', title: 'Math on or off, how hungry you are, and putting things back.' }, { id: 'ask', label: 'Questions', title: 'Every gathering question and its Help, step by step, and how a child\'s level moves.' }, { id: 'dials', label: 'Dials', title: 'Quality, and every costly effect on its own dial.' }, { id: 'keys', label: 'Keys', title: 'Every key.' }], strip: () => $('top'), onOpen: openWin });
+  menus = makeMenus({ title: 'Hologram UI', items: [{ id: 'screens', label: 'Screens', title: 'Switch each piece on and off, open one, and try the things and the beam.' }, { id: 'game', label: 'Game', title: 'Math on or off, how hungry you are, and putting things back.' }, { id: 'ask', label: 'Questions', title: 'Every gathering question and its Help, step by step, and how a child\'s level moves.' }, { id: 'make', label: 'Making', title: 'Making a thing yourself: what lies on the ground, what the first axe is made of, and three ways of making it.' }, { id: 'dials', label: 'Dials', title: 'Quality, and every costly effect on its own dial.' }, { id: 'keys', label: 'Keys', title: 'Every key.' }], strip: () => $('top'), onOpen: openWin });
 }
 const viewB = {}; if (!board0) for (const [k, [label, tip]] of Object.entries({ all: VIEWS.all, walk: ['Walk', 'On foot: WASD, drag to look, E to use.'], crate: VIEWS.crate, tree: VIEWS.tree, fire: VIEWS.fire, plan: ['Plan', 'From above, everything stopped: draw a fence (P).'] })) { const b = el('button', 'chip', label); b.title = tip; b.onclick = () => { setView(k); document.activeElement?.blur?.(); $('top').classList.remove('open'); }; $('views').append(b); viewB[k] = b; }
 $('more').onclick = () => { $('top').classList.toggle('open'); resize(); };
@@ -219,11 +224,11 @@ function step(dt) {
   A.t += dt; HU.uTime.value += dt; if (board0) { board.P.update(dt); return; } const paused = mode === 'plan', gdt = paused ? 0 : dt;
   // the crate's hologram: up as you come within reach, down again as you go
   const y = A.people.you, dC = Math.hypot(y.x - SPOT.crate[0], y.z - SPOT.crate[1]), wasNear = near.crate; near.crate = A.on.crate && !paused && (near.crate ? dC < 2.15 : dC < 1.75); if (near.crate !== wasNear) { crate.P.dirty = true; crate.P.show(near.crate); if (near.crate && mode === 'walk') walk.aimAt(...SPOT.crate, walk.first || A.tall ? 0 : 0.06); }
-  const blocked = paused || (chop.busy && !chop.loose) || map.open; if (!blocked) walk.move(dt, mode === 'walk' && !own.open && !chop.cardOpen); else if (paused) walk.stop(); else y.stand(0.25);
+  const blocked = paused || (chop.busy && !chop.loose) || map.open || making.busy; if (!blocked) walk.move(dt, mode === 'walk' && !own.open && !chop.cardOpen); else if (paused) walk.stop(); else y.stand(0.25);
   // (walking off, or walking away by the keys, puts the card away)
   if (chop.cardOpen && chop.tree && mode === 'walk' && ['KeyS', 'KeyA', 'KeyD', 'KeyW'].some((k) => keys.has(k))) { chop.shut(); }
-  A.people.update(gdt, paused); if (mode === 'orbit') { orbit.update(dt); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); } else if (mode === 'walk') walk.see(dt, near.crate || chop.cardOpen); else walk.above(dt); camera.updateMatrixWorld();
-  target = own.open || map.open || paused || walk.going ? null : findTarget(); chop.update(gdt, camera, A.on.prompt || chop.busy || chop.cardOpen ? target : null, keys.has('KeyE') || holdPtr, A.H, A.tall); beam.update(beam.busy ? gdt : dt, camera); marks.update(dt, camera, A.H, { partner: A.on.partner && !own.open && !map.open, hunger: A.on.hunger && !paused && !own.open && !map.open, close: paused }); crate.P.alpha += ((own.open || map.open ? 0 : 1) - crate.P.alpha) * (1 - Math.exp(-dt * 9)); crate.update(dt, camera); own.update(dt, camera);
+  making.before(gdt); A.people.update(gdt, paused); making.after(gdt); if (mode === 'orbit') { orbit.update(dt); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); } else if (mode === 'walk') walk.see(dt, near.crate || chop.cardOpen); else walk.above(dt); making.look(dt, camera); camera.updateMatrixWorld();
+  target = own.open || map.open || paused || walk.going ? null : findTarget(); chop.update(gdt, camera, A.on.prompt || chop.busy || chop.cardOpen ? target : null, keys.has('KeyE') || holdPtr, A.H, A.tall); beam.update(beam.busy ? gdt : dt, camera); marks.update(dt, camera, A.H, { partner: A.on.partner && !own.open && !map.open, hunger: A.on.hunger && !paused && !own.open && !map.open, close: paused }); crate.P.alpha += ((own.open || map.open ? 0 : 1) - crate.P.alpha) * (1 - Math.exp(-dt * 9)); crate.update(dt, camera); own.update(dt, camera); making.update(gdt, camera, keys.has('KeyE') || holdPtr);
   if (rowFor > 0) rowFor -= dt; row.show((A.on.row || rowFor > 0) && !paused && !own.open && !map.open); row.update(dt); const thumb = A.touch && mode === 'walk' && !own.open && !map.open && !chop.cardOpen; stick.show(thumb); knob.show(thumb); bag.show(A.touch && mode === 'walk' && !map.open && !chop.cardOpen); stick.update(dt); knob.update(dt); bag.update(dt); knob.group.position.set(stick.group.position.x + walk.stick.x * 40, stick.group.position.y + walk.stick.y * 40, 1);
   map.update(dt, camera, mode === 'orbit' ? cam.yaw : walk.yaw, A.on.mini && mode === 'walk' && !own.open && !(A.tall && chop.cardOpen), renderer.getPixelRatio()); plan.update(dt, camera, A.H); if (A.on.board) board.P.update(dt); else if (board.P.group.visible) board.P.update(dt); A.stage.update(paused ? stopT : (stopT = A.t), gdt, camera);
   makeRoom();
@@ -247,9 +252,10 @@ let hold = false; function frame(now) { requestAnimationFrame(frame); const dt =
   document.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') { hide(); return; } const t = e.target.closest?.('.kl-label')?.closest('[data-tip]'); if (t && t !== shown) show(t, e.clientX, e.clientY); else hide(); });
 }
 if (!board0) { const v = Q.get('view'); if (v === 'walk' || v === 'plan') setMode(v); else if (VIEWS[v]) setView(v); sync(); say(); }
+if (Q.has('make') && making) { making.loose.show = { A: 'sign', B: 'glint', C: 'wire' }[Q.get('show')] || making.loose.show; making.loose.take = { A: 'hand', B: 'light' }[Q.get('take')] || making.loose.take; if ('ABC'.includes(Q.get('set') || 'x')) making.set = Q.get('set'); if ('ABC'.includes(Q.get('make') || 'x')) making.way = Q.get('make'); if (Q.get('step')) making.step = +Q.get('step'); making.switch(true); reset(); if (Q.has('parts')) making.give(); }
 if (menus && A.W < 700) menus.minimise(true, true);
 $('loading').remove();
 // (for the tests and the pictures: everything above, and where a region of a panel is on the screen)
 const spotOf = (P, id) => { const r = P.regions.find((q) => q.id === id); if (!r) return null; P.group.updateWorldMatrix(true, false); const c = [map?.big, map?.rim, plan?.panel, row, bag, board.P, beam?.bar].includes(P) ? hudCam : camera, v = P.group.localToWorld(P.spot(r.x + r.w / 2, r.y + r.h / 2)).project(c); return [(v.x + 1) / 2 * A.W, (1 - v.y) / 2 * A.H]; };
-window.__hu = { A, THREE, renderer, scene, camera, hud, orbit, walk, crate, own, chop, beam, piles, marks, map, plan, board, row, bag, stick, DIALS, setMode, setView, press, keys, find, spotOf, step, draw, get mode() { return mode; }, get target() { return target; }, hold(v) { hold = v; }, project: (x, y, z) => { V.set(x, y, z).project(camera); return [(V.x + 1) / 2 * A.W, (1 - V.y) / 2 * A.H]; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps }), weight: () => weight(A.inv), ready: true };
+window.__hu = { A, THREE, renderer, scene, camera, hud, orbit, walk, crate, own, chop, beam, piles, marks, map, plan, board, making, use, row, bag, stick, DIALS, setMode, setView, press, keys, find, spotOf, step, draw, get mode() { return mode; }, get target() { return target; }, hold(v) { hold = v; }, project: (x, y, z) => { V.set(x, y, z).project(camera); return [(V.x + 1) / 2 * A.W, (1 - V.y) / 2 * A.H]; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps }), weight: () => weight(A.inv), ready: true };
 requestAnimationFrame(frame);

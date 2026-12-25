@@ -2,8 +2,9 @@
 // for the fist, two stone axes. Loading this file is enough: the slots, the bar, the beam and the closed hand (swing.js TOOLS, grip.js CARRY)
 // then know them by their ids (recipes.js).
 //   PIECES[id] -> the parts of a made thing, in the order of its recipe's units, each a model of its own in the thing's own frame
-//   new Assembly(id)        a thing as its parts: every part a wire (or a real, lit thing) that can be filled on its own
-//     A.group, A.k = [..]   how far each part has come: 0 wire, 1 there      A.have = [..] is it to hand (a missing one is faint)
+//   new Assembly(id, { n })  a thing as its parts: every part a wire (or a real, lit thing) that can be filled on its own
+//     A.group, A.k = [..]   how far each part has come: 0 wire, 1 there      A.have = [..] is it to hand (a missing one is faint)      A.real[i] = true: the real
+//     part is there, so its wire goes
 //     A.update(dt, alpha)   A.size: metres (or a panel's pixels) for one of the model's units
 //   pieceGeo(id, i)         a part's own geometry at true size in the tool's frame, for a lit mesh (makehands.js)
 // THE LOOK. A stick is a dry branch, its bark gone; a vine a green stem with a leaf or two left on it; a stone from the ground is grey, and
@@ -84,20 +85,20 @@ class Piece extends ItemView {
   update(dt, alpha) { this.group.visible = alpha > 0.01; this.u.uAlpha.value = alpha; this.u.uDim.value = this.dim; this.u.uFront.value = this.k; this.solid.visible = this.k > 0; this.group.scale.setScalar(Math.max(1e-4, this.size)); }
 }
 export class Assembly {
-  constructor(id, { order = 24, depth = true } = {}) {
-    this.id = id; this.group = new THREE.Group(); this.spin = new THREE.Group(); this.group.add(this.spin); this.size = 1; this.dim = 1; this.t = 0; this.pieces = PIECES[id].map((_, i) => { const p = new Piece(id + '/' + i, { order: order + i * 2, depth }); this.spin.add(p.group); return p; });
-    this.k = this.pieces.map(() => 0); this.want = this.pieces.map(() => 0); this.have = this.pieces.map(() => true); this.lit = -1; this.flash = this.pieces.map(() => 0); this.spin.rotation.z = 0;
+  constructor(id, { order = 24, depth = true, n = 99 } = {}) {
+    this.id = id; this.group = new THREE.Group(); this.spin = new THREE.Group(); this.group.add(this.spin); this.size = 1; this.dim = 1; this.t = 0; this.pieces = PIECES[id].slice(0, n).map((_, i) => { const p = new Piece(id + '/' + i, { order: order + i * 2, depth }); this.spin.add(p.group); return p; });
+    this.k = this.pieces.map(() => 0); this.want = this.pieces.map(() => 0); this.have = this.pieces.map(() => true); this.real = this.pieces.map(() => false); this.seen = this.pieces.map(() => 1); this.flash = this.pieces.map(() => 0); this.spin.rotation.z = 0;
   }
   // a part comes: the wave of texture goes over it
   fill(i, on = true) { this.want[i] = on ? 1 : 0; if (on) this.flash[i] = 1; }
-  clear() { this.k.fill(0); this.want.fill(0); this.flash.fill(0); }
+  clear() { this.k.fill(0); this.want.fill(0); this.flash.fill(0); this.real.fill(false); this.seen.fill(1); }
   get done() { return this.k.every((k) => k >= 1); }
   update(dt, alpha = 1) {
     this.t += dt; this.group.scale.setScalar(this.size); this.pieces.forEach((p, i) => { const g = p.solid.geometry.userData; p.size = g.scale; p.group.position.set(g.mid.x, g.mid.y, g.mid.z); this.k[i] += Math.max(-dt / 0.3, Math.min(dt / 0.55, this.want[i] - this.k[i])); this.flash[i] = Math.max(0, this.flash[i] - dt / 0.7); const k = this.k[i]; p.k = k * k * (3 - 2 * k);
       // (a part that is missing is faint and comes and goes slowly; one asked for is brighter)
-      p.dim = this.dim * (this.have[i] ? 1.15 + 1.3 * this.flash[i] : 0.3 + 0.16 * Math.sin(this.t * 3.2)); p.update(dt, alpha); });
+      p.dim = this.dim * (this.have[i] ? 1.15 + 1.3 * this.flash[i] : 0.3 + 0.16 * Math.sin(this.t * 3.2)); this.seen[i] = Math.max(0, Math.min(1, this.seen[i] + (this.real[i] ? -dt / 0.35 : dt / 0.35))); p.update(dt, alpha * this.seen[i]); });
   }
   dispose() { for (const p of this.pieces) p.dispose(); }
 }
 // (every part of a recipe has its piece, in the order of the recipe's units)
-export const matched = () => Object.values(SETS).every((S) => Object.entries(S.of).every(([id, R]) => PIECES[id].length === units(R).length || !console.error('things.js: ' + id + ' has ' + PIECES[id].length + ' pieces for ' + units(R).length + ' parts')));
+export const matched = () => Object.values(SETS).every((S) => Object.entries(S.of).every(([id, R]) => PIECES[id].length >= units(R).length || !console.error('things.js: ' + id + ' has ' + PIECES[id].length + ' pieces for ' + units(R).length + ' parts')));
