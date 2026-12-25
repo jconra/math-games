@@ -17,7 +17,7 @@ import { CHARGE_GLSL, chargeUniforms } from './charge.js?v=1';
 // what comes back to them off the walls. x: the lamps' red, from the side away from them too; y: the rooms' soft light. The walls and the desks have
 // that light painted on them and mirror the room besides, and people have neither: without y a coat by a white desk is a black shape. Set by
 // measuring: a coat and a face are to the desk's top in the red room what they are to it with the lamps on
-export const ROOMS = { value: new THREE.Vector2(0.6, 3) };
+export const ROOMS = { value: new THREE.Vector2(0.8, 3) };
 export function labLit(mat, { share, dark, gone }) {
   const was = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {

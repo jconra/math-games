@@ -1,6 +1,6 @@
 // YOUR PARTNER SHOWS THE WAY: along the lab's own walk from the conference room to the control room (labs/wormhole/places.js), never
 // further ahead than you can see, waiting and looking back if you stay behind. Plain numbers in the ground's plane, no page
-// (tests/guide.test.mjs).
+// (tests/partner.test.mjs).
 //   roundOff(points, r)      the walk with its corners rounded, so nobody turns on the spot: [[x, z], ...] every STEP metres
 //   makeWay(points)          .long, .at(d) -> [x, z], .along(x, z) -> how far along the way the nearest point of it is
 //   makeGuide(way, { on, doors })   (on: walked through its end with no stop, for makeArrive takes over there; doors: how far along the way
@@ -12,7 +12,9 @@ export const STEP = 0.1;
 // on; peek: how far ahead of them a place must be in your sight before they walk on to it; ahead: how far on the point they walk to is;
 // ease: over how many metres they slow to their last place;
 // door: metres before and after a doorway that are kept clear
-export const LEAD = { speed: 1.5, most: 2.5, far: 5, near: 3.2, peek: 0.6, ahead: 0.5, ease: 0.9, door: [0.7, 1.5] };
+// calm: hurried, they slow down again no quicker than this (m/s in a second), so that someone at their heels who goes by starts and stops does not
+// set them walking and running by turns
+export const LEAD = { speed: 1.5, most: 2.5, calm: 0.8, far: 5, near: 3.2, peek: 0.6, ahead: 0.5, ease: 0.9, door: [0.7, 1.5] };
 
 const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 export function roundOff(points, r = 0.8) {
@@ -33,14 +35,15 @@ export function makeWay(points) {
     along(x, z) { let best = Infinity, d = 0; for (let i = 1; i < points.length; i++) { const a = points[i - 1], b = points[i], l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, u = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / l2)) : 0, q = Math.hypot(a[0] + (b[0] - a[0]) * u - x, a[1] + (b[1] - a[1]) * u - z); if (q < best) { best = q; d = at[i - 1] + (at[i] - at[i - 1]) * u; } } return d; } };
 }
 export function makeGuide(way, { on = false, doors = [] } = {}) {
-  const G = { d: 0, waits: false, waited: 0, done: false };
+  const G = { d: 0, pace: 0, waits: false, waited: 0, done: false };
   G.step = (dt, { me, you, sees = () => true, pace = 0 }) => {
     const d = G.d = way.along(me[0], me[1]), ahead = d - way.along(you[0], you[1]), end = way.at(way.long), left = Math.hypot(end[0] - me[0], end[1] - me[1]);
     if (d > way.long - 0.5 && left < (on ? 0.6 : 0.1)) G.done = true; if (G.done) { G.waits = false; return { to: end, v: 0, waits: false, done: true }; }
     // (you further along the way than they are: never waited for; a place you could not see them at: not walked to)
     const next = way.at(d + LEAD.peek), hidden = ahead > 1.2 && !sees(next[0], next[1]); const between = doors.some((k) => d > k - LEAD.door[0] && d < k + LEAD.door[1]);
     G.waits = !between && (hidden || ahead > (G.waits ? LEAD.near : LEAD.far)); G.waited = G.waits ? G.waited + dt : 0;
-    const v = G.waits ? 0 : Math.max(LEAD.speed, Math.min(LEAD.most, pace)) * (on ? 1 : Math.min(1, 0.2 + left / LEAD.ease));
+    G.pace = Math.max(Math.min(LEAD.most, pace), G.pace - LEAD.calm * dt);
+    const v = G.waits ? 0 : Math.max(LEAD.speed, G.pace) * (on ? 1 : Math.min(1, 0.2 + left / LEAD.ease));
     return { to: left < LEAD.ahead ? end : way.at(d + LEAD.ahead), v, waits: G.waits, done: false };
   };
   return G;

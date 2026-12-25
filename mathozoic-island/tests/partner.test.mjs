@@ -51,3 +51,7 @@ test('two walkers beside each other never stay in step', () => {
   // (both at one speed and begun together: after a while the feet of one land between the other's, and it is held there; at most 5 in 100 fast or slow)
   let a = 0, b = 0.02, worst = 0; for (let i = 0; i < 30 * 40; i++) { const k = offStep(a, b); assert.ok(Math.abs(k - 1) <= 0.0501); a = (a + 1 / 30) % 1; b = (b + k / 30) % 1; if (i > 30 * 15) { const q = (((b - a) * 2) % 1 + 1) % 1; worst = Math.max(worst, Math.abs(q - 0.5)); } } assert.ok(worst < 0.2, 'nearest to in step: ' + worst);
 });
+test('someone at their heels who goes by starts and stops does not set them walking and running by turns', () => {
+  const G = makeGuide(way, { on: true }); let d = 0, least = 9, most = 0; for (let i = 0; i < 30 * 5; i++) { const me = way.at(d), g = G.step(1 / 30, { me, you: way.at(d - 1.5), pace: i % 20 < 10 ? 4.6 : 0 }); d += g.v / 30; if (i > 5) { least = Math.min(least, g.v); most = Math.max(most, g.v); } } assert.ok(least > 2.1 && most <= LEAD.most, `${least} ${most}`);
+  let v = 9; for (let i = 0; i < 60; i++) { const me = way.at(d), g = G.step(1 / 30, { me, you: way.at(d - 1.5), pace: 1.4 }); d += g.v / 30; assert.ok(v - g.v < 0.05 || i === 0); v = g.v; } assert.equal(v, LEAD.speed);
+});
