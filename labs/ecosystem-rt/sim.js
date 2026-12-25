@@ -4,21 +4,22 @@
 // nothing happens, so fast-forward costs only what the animals do. The same seed and settings always give the same run,
 // stepped tick by tick at 1x or skipped through at the fastest, watched or not (the tests check it).
 import { makeRng } from './rng.js?v=34';
-import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=34';
-import { settingsWith } from './settings.js?v=34';
-import { tableWith, familyOf, adultMass } from './costs.js?v=34';
-import { makeTally, logColumns, logYear } from './runlog.js?v=34';
-import { SPECIES, genesOf } from './species.js?v=34';
+import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=35';
+import { settingsWith } from './settings.js?v=35';
+import { tableWith, familyOf, adultMass } from './costs.js?v=35';
+import { makeTally, logColumns, logYear } from './runlog.js?v=35';
+import { SPECIES, genesOf } from './species.js?v=35';
 import { G } from './traits.js?v=34';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=34';
-import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=34';
-import { healthDay } from './health.js?v=34';
-import { yearly } from './lineage.js?v=34';
-import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=34';
-import { placeBreeding, breedingDay } from './breeding.js?v=34';
-import { makeSea, stepSea } from './sea.js?v=34';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=35';
+import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=35';
+import { healthDay } from './health.js?v=35';
+import { yearly } from './lineage.js?v=35';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=35';
+import { placeBreeding, breedingDay } from './breeding.js?v=35';
+import { makeSea, stepSea } from './sea.js?v=35';
 import { formName } from './real.js?v=34';
-import { setDownHerd } from './firstherd.js?v=1';
+import { setDownHerd } from './firstherd.js?v=2';
+import { startFence } from './fence.js?v=1';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
 const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () => TPD / 10, lifeDay = () => Math.round(TPY / 20);
@@ -143,6 +144,8 @@ export function makeSim(over, { land = null } = {}) {
   if (sim.world.clearing) { const w = sim.world, c = w.clearing; for (const a of sim.animals) { const dx = a.x - c.x, dy = a.y - c.y, d = Math.hypot(dx, dy) || 1, R = c.r + a.bodyS + a.bodyR + 0.1; if (d >= R) continue; const h = Math.atan2(dy, dx); a.x = a.x0 = c.x + Math.cos(h) * R; a.y = a.y0 = c.y + Math.sin(h) * R; a.h = h; a.homeX = a.x; a.homeY = a.y; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; } }
   // (a page's own beginning: a plant-eating family set down where it asks, firstherd.js; asked for by nobody else)
   if (S.world.first) setDownHerd(sim, S.world.first);
+  // (a fence that stands as the run begins, a saved game's: fence.js; asked for by nobody else)
+  if (S.world.fence) startFence(sim, S.world.fence);
   sim.breeding = placeBreeding(sim);   // (round six: each kind's breeding grounds, chosen from the land; used only with the switch on)
   // (round twelve, THE SEA: its four kinds after every land kind, with the sea's own dice (sea.js), so the land's run is as without it)
   sim.sea = makeSea(sim, S.world.land !== 'lab' ? land : null);

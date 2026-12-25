@@ -4,9 +4,9 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { inClearing, LANDING } from '../clearing.js?v=1';
 import { drain } from '../steps.js?v=1';
-import { shapes, SHAPES, LEVELS, stoneSteps, stoneAt, footOf, breakUp, Tumble, inStone } from '../rock.js?v=1';
-import { makeStore, rockId, numberOf } from '../gather.js?v=1';
-import { step, things, inside } from '../walk.js?v=2';
+import { shapes, SHAPES, LEVELS, stoneSteps, stoneAt, footOf, breakUp, Tumble, inStone } from '../rock.js?v=2';
+import { makeStore, rockId, numberOf } from '../gather.js?v=2';
+import { step, things, inside } from '../walk.js?v=3';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), stones = drain(stoneSteps(L));
 
 test('every shape: closed, facing out, and each fineness holds all the corners of the coarser, so one slides into the other', () => {

@@ -8,7 +8,7 @@
 // A number in the address (?q=potato|normal|gaming) pins a tier, as in the labs.
 import { memoryFor } from '../../shared/quality.js';
 import { governorFor, dialsFrom } from '../../shared/governor.js';
-import { DIALS as ISLAND } from '../../labs/dino/dials.js?v=2';
+import { DIALS as ISLAND } from '../../labs/dino/dials.js?v=3';
 import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=3';
 import { DIALS as HOLO } from '../../labs/holo-ui/dials.js?v=2';
 
