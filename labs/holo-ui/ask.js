@@ -4,7 +4,8 @@
 // questions are mathwood-valley/src/math/gathering.js's, the pictures askpics.js's.
 //   const K = makeAsk(parent)               one is enough: only one thing is asked about at a time
 //   K.open({ at, up, wide, q, secs, ... })  at: the foot of the thing { x, y, z }; up: metres over it the card's middle hangs;
-//                                 wide: metres from its middle to its side
+//                                 wide: metres from its middle to its side; who() -> { x, y, z } the feet of whoever works at it (null: nobody seen), to: { x, z }
+//                                 where they will stand: the card hangs beside the two of them, right of both, or left of both if there is more room
 //        q: a question -> the card; null (math off) -> the ring, full after `secs` seconds of holding the key
 //        pick(i, { ms, helped })  each answer as it is picked: record it here        done()  answered, or the ring is full
 //        left()                   put away with nothing done                          ringUp  metres over `at` the ring hangs
@@ -23,6 +24,7 @@ import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=2';
 import { pxAt } from './prompt.js?v=2';
 import { drawPic, heightOf, isWide, beside, flow } from './askpics.js?v=1';
+import { hangBeside } from './logic.js?v=6';
 
 const W0 = 372, PAD = 24, SIDE = 336, STUCK = 25, YES = 0.55;
 // how long each part of a step's picture stays before the next, and a step before the next step (seconds; words are read)
@@ -95,6 +97,15 @@ export function makeAsk(parent) {
     near.copy(C.group.position).applyMatrix4(camera.matrixWorldInverse); if (near.z > -0.2) return; const hh = -near.z * Math.tan(camera.fov * Math.PI / 360), hw = hh * camera.aspect, m = 10 * 2 * hh / H, x = hw - (C.w / 2) * s - m, hi = hh - top * 2 * hh / H - (C.h / 2) * s - m * 0.6, lo = -hh + foot * 2 * hh / H + (C.h / 2) * s; if (Math.abs(near.x) > hw * 1.6) return;
     const nx = Math.max(-x, Math.min(x, near.x)), ny = hi < lo ? (hi + lo) / 2 : Math.max(lo, Math.min(hi, near.y)); C.group.position.addScaledVector(R.set(1, 0, 0).applyQuaternion(camera.quaternion), nx - near.x).addScaledVector(U.set(0, 1, 0).applyQuaternion(camera.quaternion), ny - near.y);
   }
+  // (beside the thing and whoever works at it, over neither: how far from the thing's middle, level, the card's middle hangs; logic.js hangBeside. Right or left is settled as it opens, by where
+  // they are going to stand, the view with them; then it keeps to that side, and moves on ahead of them if they walk under it)
+  const C1 = new THREE.Vector3(), C2 = new THREE.Vector3();
+  function besideAt(G, camera, s, dt) {
+    const w = G.who?.() || null, t = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, wide = card.w * s, inv = camera.matrixWorldInverse;
+    const place = (sx, sz, side) => { C1.set(V.x - sx, V.y, V.z - sz).applyMatrix4(inv); const d = Math.max(0.3, -C1.z), x = C1.x; let a = x - G.wide, b = x + G.wide; if (w) { C2.set(w.x, w.y + 1, w.z).applyMatrix4(inv); if (C2.z < -0.4) { const k = d / -C2.z, m = C2.x * k; a = Math.min(a, m - 0.36 * k); b = Math.max(b, m + 0.36 * k); } } const o = hangBeside(a, b, wide, 30 * s, t * d - 10 * s, side); return { ...o, at: o.at - x }; };
+    if (!G.side) G.side = (w && G.to ? place(G.to.x - w.x, G.to.z - w.z) : place(0, 0)).side; const o = place(0, 0, G.side), k = 1 - Math.exp(-dt * 7), fit = w ? o.fit : 1, at = o.at - (w ? 0 : G.side * wide / 2 * (o.fit - 1));
+    G.fit = G.fit == null ? fit : G.fit + (fit - G.fit) * k; G.off = G.off == null ? at : G.off + (at - G.off) * k; return G.off;
+  }
   function update(dt, camera, { W, H, held = false, touch: t = false, top = 0, tall = W < 700, sway = 0 }) {
     if (t !== touch) { touch = t; card.dirty = ring.dirty = true; } const short = !tall && H < 480; if (short !== wideWay) { wideWay = short; if (J && J.q && card.want) relay(); }
     if (J && J.q && card.want) {
@@ -103,10 +114,10 @@ export function makeAsk(parent) {
       if (won >= 0 && (wonT -= dt) <= 0) { const j = J; card.show(false); help = null; J = null; j.done?.(); }
     }
     const G = cardAt; if (G && card.group.visible) {
-      V.set(G.at.x, G.at.y + G.up, G.at.z); const d = Math.max(0.9, camera.position.distanceTo(V)), full = 2 * d * Math.tan(camera.fov * Math.PI / 360), px = pxAt(camera, V, H), high = H - top - (tall ? 20 : 26), s = Math.min(px * (short ? 1.3 : tall ? 1.4 : Math.max(1.18, 1.18 * Math.min(1.5, H / 800))), px * high / (card.h + 10), full * camera.aspect * (tall ? 0.965 : short ? 0.96 : 0.46) / (card.w + 8));
+      V.set(G.at.x, G.at.y + G.up, G.at.z); const d = Math.max(0.9, camera.position.distanceTo(V)), full = 2 * d * Math.tan(camera.fov * Math.PI / 360), px = pxAt(camera, V, H), high = H - top - (tall ? 20 : 26); let s = Math.min(px * (short ? 1.3 : tall ? 1.4 : Math.max(1.18, 1.18 * Math.min(1.5, H / 800))), px * high / (card.h + 10), full * camera.aspect * (tall ? 0.965 : short ? 0.96 : 0.46) / (card.w + 8));
       R.set(1, 0, 0).applyQuaternion(camera.quaternion); U.set(0, 1, 0).applyQuaternion(camera.quaternion);
-      if (tall) { camera.getWorldDirection(P).multiplyScalar(d).add(camera.position); card.group.position.copy(P).addScaledVector(U, full / 2 - (top + 12) * px - card.h / 2 * s); } else card.group.position.copy(V).addScaledVector(R, G.wide + (card.w / 2 + 30) * s).addScaledVector(U, sway);
-      card.group.quaternion.copy(camera.quaternion); card.group.scale.setScalar(s); if (!tall) { whole(card, camera, s, W, H, top); if (!short) card.group.rotateY(-0.12); }
+      if (tall) { camera.getWorldDirection(P).multiplyScalar(d).add(camera.position); card.group.position.copy(P).addScaledVector(U, full / 2 - (top + 12) * px - card.h / 2 * s); } else { const off = besideAt(G, camera, s, dt); s *= G.fit; card.group.position.copy(V).addScaledVector(R, off).addScaledVector(U, sway); }
+      card.group.quaternion.copy(camera.quaternion); card.group.scale.setScalar(s); if (!tall) { whole(card, camera, s * (short ? 1 : 1.09), W, H, top); /* (a little more than its size: turned, its near edge comes out) */ if (!short) card.group.rotateY(-0.12 * G.side); }
     }
     if (J && !J.q && !F.own && ring.want) { const was = F.part; F.part = Math.max(0, Math.min(1, F.part + (held ? dt / J.secs : -dt * 0.9))); if (F.part !== was) ring.dirty = true; F.idle = held || F.part > 0 ? 0 : F.idle + dt; if (F.part >= 1) { const j = J; J = null; ring.show(false); j.done?.(); } else if (F.idle > 0.25) shut(); }
     const A = ringAt; if (A && ring.group.visible) { const up = typeof A.ringUp === 'function' ? A.ringUp() : A.ringUp; V.set(A.at.x, A.at.y + (up ?? A.up ?? 1.4), A.at.z); const s = pxAt(camera, V, H) * 1.05; R.set(1, 0, 0).applyQuaternion(camera.quaternion); ring.group.position.copy(V).addScaledVector(R, (A.wide || 0) + 74 * s); keepIn(ring, camera, s); ring.group.quaternion.copy(camera.quaternion); ring.group.scale.setScalar(s); }

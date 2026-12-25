@@ -107,8 +107,8 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: REST, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = again(t) || standFor_(t); J.to = J.T.spot; }
     const p = paid.get(t.id), foot = at(t, 0); J.foot = foot;
     if (G.math && !p) {
-      const q = dealt.get(t.id) || deal(player, t.kind, { rand: Math.random }); dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.kind === 'tree' ? 0.05 : t.r; still(true); play('card opens');
-      ask.open({ at: foot, up: UP[t.kind], wide: J.wide, q, pick: (i, how) => { answer(player, q, i, { ms: how.ms, helped: how.helped, now: Date.now() }); saved(); play(how.right ? 'right' : 'wrong'); }, left: () => { still(false); play('card shuts'); if (J && J.q === q) J = null; },
+      const q = dealt.get(t.id) || deal(player, t.kind, { rand: Math.random }); dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
+      ask.open({ at: foot, up: UP[t.kind], wide: J.wide, who: () => (view.own ? null : me.pos), to: { x: J.to[0], z: J.to[1] }, q, pick: (i, how) => { answer(player, q, i, { ms: how.ms, helped: how.helped, now: Date.now() }); saved(); play(how.right ? 'right' : 'wrong'); }, left: () => { still(false); play('card shuts'); if (J && J.q === q) J = null; },
         done: () => { still(false); play('card shuts'); if (!J || J.q !== q) return; dealt.delete(t.id); paid.set(t.id, { swings: q.chops ? swingsFor(q.chops) : null, chops: q.chops, done: 0 }); go(); } });
     } else go();
     return true;

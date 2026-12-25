@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, woodFrom, pace, paceOf, hungerWord, thirstWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
+import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, hangBeside, woodFrom, pace, paceOf, hungerWord, thirstWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
 import { outline } from '../frame.js';
 import { has } from '../type.js';
 import { DIALS, ORDER as FIRST, TIERS, setTier, on } from '../dials.js';
@@ -88,4 +88,9 @@ test('every thing has a weight, a name and a place along the bar', () => {
 test('the dials: { name, steps, set }, the lowest step for potato, and whoever listens is told', () => {
   for (const [k, d] of Object.entries(DIALS)) { assert.equal(d.name, k); assert.ok(d.steps.length > 1); assert.equal(d.tiers.length, TIERS.length); assert.equal(d.tiers[0], 0); assert.ok(d.about && d.label); assert.ok(FIRST.includes(k)); }
   let got = null; on('beam', (v) => { got = v; }); setTier('potato'); assert.equal(got, 12); setTier('gaming'); assert.equal(got, 360); DIALS.beam.set(99); assert.equal(DIALS.beam.step, 3);
+});
+test('a card hangs beside the thing and whoever works at it, over neither: right, or left where only there is room; smaller where there is room at neither', () => {
+  const Q = hangBeside(-0.5, 0.3, 1, 0.1, 2); assert.ok(Q.side === 1 && Q.fit === 1 && Math.abs(Q.at - 0.9) < 1e-9); const L = hangBeside(0, 1.4, 1, 0.1, 2); assert.equal(L.side, -1); assert.ok(Math.abs(L.at + 0.6) < 1e-9 && L.fit === 1);
+  const S = hangBeside(-0.7, 0.7, 1, 0.1, 1.7); assert.equal(S.side, 1); assert.ok(Math.abs(S.fit - 0.9) < 1e-9 && Math.abs(S.at + S.fit / 2 - 1.7) < 1e-9, 'its far side just in the picture'); assert.equal(hangBeside(-1, 1, 1, 0.1, 1.2).fit, 0.8, 'never too small to read');
+  assert.equal(hangBeside(0, 1.4, 1, 0.1, 2, 1).side, 1, 'settled as it opens, it keeps to its side');
 });

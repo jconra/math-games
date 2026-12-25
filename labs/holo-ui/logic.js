@@ -113,3 +113,9 @@ export function postsAlong(side) {
   const n = Math.max(1, Math.ceil(long(side) / BAY - 1e-6)), [a, b] = side;
   return Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
 }
+// BESIDE, NEVER OVER: a card so wide hangs right of all that is between a and b, or left of it where only there is room; edge: how far from the picture's middle its side is, all in the same
+// measure. In a picture so small that neither side has room it is drawn smaller, down to `small`. side: already settled (1 right, -1 left). -> { side, at: where its middle hangs, fit: how much of its size }
+export function hangBeside(a, b, wide, gap, edge, side = 0, small = 0.8) {
+  const right = edge - (b + gap), left = (a - gap) + edge; side ||= right < wide && left > right ? -1 : 1; const fit = Math.max(small, Math.min(1, (side > 0 ? right : left) / wide));
+  return { side, fit, at: side > 0 ? b + gap + wide * fit / 2 : a - gap - wide * fit / 2 };
+}
