@@ -42,6 +42,7 @@ import { makeFelled } from './felled.js?v=1';
 import { makeBerries } from './berries.js?v=1';
 import { boulderSteps } from './boulders.js?v=1';
 import * as dials from './dials.js?v=2';
+import { herdSteps } from './firstsight.js?v=1';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=1';
 export { airOn };   // (for a page's own pass that lays an off-screen picture on the screen: README)
@@ -65,9 +66,10 @@ export function setScene(scene, { shadows = true, size = 1024 } = {}) {
 // gentle: made in pieces of `ms` milliseconds with a frame let through between; onProgress(share 0..1, words). worker: false runs the
 // animals on the page itself (films). textured: the ground's painted look. view: { shadows, markers, dots, steps, plants, grass }, read
 // every frame (the lab's View window). marks: the lab's highlight. saved: what isle.saved() gave the last time (gather.js). gather: false leaves out
-// the berry bushes and the drawn boulders (the lab's own page). onMessage(m): each message of the run, after this piece has it.
+// the berry bushes and the drawn boulders (the lab's own page). firstSight: { heading, out }: a door that far out from the clearing's middle, facing that
+// way: the run's own family of plant eaters begins in plain sight of it (firstsight.js, which kind and how near: its FIRST). onMessage(m): each message of the run, after this piece has it.
 export async function makeIsland({ renderer, scene, camera, tier = null, sun = null, hemi = null, settings = null, clearing = null, hour = null, eye = null, person = false,
-  gentle = false, ms = 5, onProgress = () => {}, onMessage = () => {}, onTrouble = (t) => console.error(t), worker = true, start = true, textured = true, view = {}, marks = null, saved = null, gather = true } = {}) {
+  gentle = false, ms = 5, onProgress = () => {}, onMessage = () => {}, onTrouble = (t) => console.error(t), worker = true, start = true, textured = true, view = {}, marks = null, saved = null, gather = true, firstSight = null } = {}) {
   prepare(THREE);
   let quiet = true; const D = dials.DIALS; if (tier) dials.setTier(tier); const tier0 = tier || dials.TIERS[D.plants.step];
   const VIEW = view; for (const [k, v] of Object.entries({ shadows: true, markers: false, dots: false, steps: false, plants: true, grass: true })) if (VIEW[k] === undefined) VIEW[k] = v;
@@ -149,7 +151,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // (where the animal at `o` is drawn at time t; tracks.v its speed then and tracks.h its heading, read right after)
   const at = (b, o, t) => { const p = tracks.at(b, o, t); return [p[0] - L.world / 2, p[1] - L.world / 2]; };
   // (a run from its beginning: at the hour asked for, if one was; `s`: other settings, for another run)
-  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
+  let herd = null;          // (where the run's herd is set down as it begins, if a page asked for a first sight: findHerd)
+  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
 
   // ---- the sound (sound.js): every land animal's call and warning, from where it is called, louder the nearer the camera ----
   const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
@@ -221,6 +224,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   function islandDays(t) { if (hour != null && t < startTick) clockTop = null; else if (clockTop === null || waiting || until !== null || t < clockTop - TPD) clockTop = t; else if (t > clockTop) { store.tick((t - clockTop) / TPD); clockTop = t; } }
   const readyPlants = (p) => { p.setOn(VIEW.plants); p.setGrass(VIEW.grass); plants = p; felled = makeFelled({ L, plants, group, renderer, store, heightAt, onTrouble }); felled.wants(); berries = gather ? makeBerries({ plants, store, G: felled.G }) : { pick: () => null, update() {}, *ahead() {} }; };
   const makeBoulderSteps = () => boulderSteps({ L, land, group, flora: plants.flora, store, heightAt, bits: () => felled && felled.bits, seen: D.boulders.value, tier: D.soil.value, ground: D.ground.value });
+  // (the first sight: when the plants are in, where a herd can be seen past them from the door; only then does the run begin)
+  const asked = firstSight && clearing ? firstSight : null, findHerd = async () => { const h = asked.heading; herd = await work(herdSteps({ L, planted: plants.planted, ground, door: { x: clearing.x + Math.sin(h) * asked.out, z: clearing.z + Math.cos(h) * asked.out, y: clearing.y, heading: h } })); if (start) run(); };
   const makePlantSteps = () => plantSteps(L, group, renderer, { ...how(), lib, gather });
 
   // ---- the light: the sun by the run's own hour (daylight.js), the sky dome by it ----
@@ -528,6 +533,16 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // the near and far a camera wants for the island with its eye there (near: a fiftieth of its height over the ground, a tenth of a metre at least)
   const nearFor = (eye) => Math.max(0.1, Math.min(40, Math.max(1, eye.y - ground(eye.x, eye.z)) * 0.02));
 
+  // (a herd asked for: its bodies are made here, one at a time, and then drawn once with everything else, so the island's first frame has no more to make than
+  // it had without them)
+  async function herdAhead() {
+    while (until !== null || !st.buf) await nextFrame(); const b = st.buf, k = SPECIES.findIndex((q) => q.id === herd.kind), sp = SPECIES[k], from = (eye || camera).position;
+    for (let i = 0, o = 0; i < st.n; i++, o += STRIDE) {
+      if (b[o + 6] !== k) continue; const [x, z] = at(b, o, simNow()); if (Math.hypot(x - from.x, z - from.z) > 120) continue; const kind = b[o + 24] | 0, share = b[o + 5] / ((adultLen[sp.id] && adultLen[sp.id][kind]) || b[o + 5]), form = sp.forms ? (sp.forms[kind] || sp.forms[0])[0] : '', model = modelFor(sp.id, (b[o + 20] & 1) ? share : 1, form), M = model && models.get(model); if (!M) continue;
+      const B = new Body(M, drawScale(sp.id, form, model, share, meas)); await breathe(); for (const clip of ['LookAround', 'Idle', 'Eat']) { B.pose({ a: { clip, t: 0, w: 1 } }); await breathe(); }
+      B.o.visible = false; group.add(B.o); bodies.set(b[o + 17], { body: B, model, yaw: wrap(Math.PI / 2 - b[o + 4]), posed: -99 });
+    }
+  }
   // THE FIRST LOOK: the ground and the plants round where the eye will be (`eye`), and every picture and program handed to
   // the graphics card, a piece at a time, so the first frame of the island is a frame like any other
   async function firstLook() {
@@ -565,9 +580,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   }
   const loaded = (async () => {
     if (gentle) {
-      say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await Promise.all([bringAnimals(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); })()]); await felled.ready(); await firstLook();
+      say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await Promise.all([bringAnimals(), asked && findHerd(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); })()]); await felled.ready(); if (asked && start) await herdAhead(); await firstLook();
       while (until !== null || !st.buf) await nextFrame(); onProgress(1, 'Ready');
-    } else await Promise.all([bringAnimals().catch((e) => { throw new Error('The models could not be loaded: ' + (e.message || e)); }), new Promise((go, no) => setTimeout(() => { try { readyPlants(drain(makePlantSteps())); if (gather) boulders = drain(makeBoulderSteps()); go(); } catch (e) { no(new Error('The plants could not be made: ' + (e.message || e))); } }, 50))]);
+    } else await Promise.all([bringAnimals().catch((e) => { throw new Error('The models could not be loaded: ' + (e.message || e)); }), new Promise((go, no) => setTimeout(() => { try { readyPlants(drain(makePlantSteps())); const herdIn = asked && findHerd(); if (gather) boulders = drain(makeBoulderSteps()); if (herdIn) herdIn.then(go, no); else go(); } catch (e) { no(new Error('The plants could not be made: ' + (e.message || e))); } }, 50))]);
+    if (asked && start) while (until !== null || !st.buf) await nextFrame();          // (begun late: it is waited for, or its animals would appear out of nothing)
     return isle;
   })();
   loaded.catch((e) => onTrouble(e.message || String(e)));
@@ -578,7 +594,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     sound, get ready() { return !!(models && flats && plants && st.buf && until === null); },
     // (for the lab's page and the rigs)
-    run, post, st, land, sky, seaLook, crowd, bodies, tierOf, drawn, counts, young, nowDoing, swimmers, simNow, at, adultLen, get plants() { return plants; }, get felled() { return felled; }, get berries() { return berries; }, get boulders() { return boulders; }, get models() { return models; }, get flats() { return flats; }, get settings() { return S; }, get stats() { return stats; }, get landTris() { return landTris; }, get plantStats() { return pStats; }, get engine() { return engineHere; }, get pose() { return lastPose; }, set fixedHour(v) { fixedHour = v; },
+    run, post, st, land, sky, seaLook, crowd, bodies, tierOf, drawn, counts, young, nowDoing, swimmers, simNow, at, adultLen, get plants() { return plants; }, get felled() { return felled; }, get berries() { return berries; }, get boulders() { return boulders; }, get models() { return models; }, get flats() { return flats; }, get settings() { return S; }, get stats() { return stats; }, get landTris() { return landTris; }, get plantStats() { return pStats; }, get engine() { return engineHere; }, get herd() { return herd; }, get pose() { return lastPose; }, set fixedHour(v) { fixedHour = v; },
     // (films: the run and the drawing stepped together. film(on); before each frame filmStep(dt); skip(secs) of the run)
     get filming() { return filmT != null; },
     film(on) { if (on) { filmT = simNow() + FILM_LAG; post({ type: 'pause', on: true }); } else filmT = null; },
@@ -586,6 +602,6 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     skip(secs) { if (engineHere) { const sim = engineHere.sim; sim.runTo(sim.tick + Math.round(secs / TICK)); if (filmT != null) filmT = sim.tick; post({ type: 'pause', on: st.paused || filmT != null }); } },
     dispose() { for (const off of offs) off(); },
   };
-  if (start) run();
+  if (start && !asked) run(); else if (start && worker && hour != null) post({ type: 'land' });          // (the run has to wait for the plants: its worker reads the land meanwhile)
   return isle;
 }
