@@ -125,5 +125,11 @@ export const drawPic = (g, p, x, y, w, h, k = null) => DRAW[p.type](g, p, x, y, 
 export const isWide = (p) => !['trunk', 'cubes', 'slab'].includes(p.type);
 export const heightOf = (p) => { switch (p.type) {
   case 'rows': return clamp(p.rows * 17, 62, 158); case 'board': return clamp(workOf(p.sum).board.rows * 21, 80, 132); case 'counters': return p.a + (p.mode === 'add' ? p.b : 0) > 10 ? 96 : 62; case 'cubes': return 122; case 'slab': return clamp(20 + (p.b + (p.over?.[1] || 0)) * 36, 96, 138); case 'trunk': return p.d > 6 && p.ticks ? 124 : 112; case 'area': return 108; case 'bar': return 92; default: return 76; } };
+// a sentence in lines: a number keeps its unit, its fraction and its "=" with it, and no line is one tiny word left over
+export function flow(text, size, width) {
+  const out = wrap(String(text).replace(/(\d) (?=\d+\/\d|(?:ft|in|lb)\b)/g, '$1_').replace(/= (?=[\d?])/g, '=_'), size, width), n = out.length, cut = n > 1 ? out[n - 2].lastIndexOf(' ') : -1;
+  if (cut > 0 && out[n - 1].length < 5) { out[n - 1] = out[n - 2].slice(cut + 1) + ' ' + out[n - 1]; out[n - 2] = out[n - 2].slice(0, cut); }
+  return out.map((t) => t.replace(/_/g, ' '));
+}
 // the words said beside a worked sum: [text lines] at x, no wider than w
-export const beside = (g, t, x, y, w, S = 10.5) => { wrap(t, S, w).forEach((q, i) => write(g, q, x, y + i * S * 1.6, S, { colour: HOT })); };
+export const beside = (g, t, x, y, w, S = 10.5) => { flow(t, S, w).forEach((q, i) => write(g, q, x, y + i * S * 1.6, S, { colour: HOT })); };

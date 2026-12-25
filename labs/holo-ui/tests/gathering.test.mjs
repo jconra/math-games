@@ -11,7 +11,7 @@ import { setLevelAt, stateOf } from '../../../mathwood-valley/src/levels/model.j
 import { makeStore } from '../../../shared/players.js';
 import { has, wrap, widthOf } from '../type.js';
 globalThis.Path2D = class { constructor() { this.p = []; } moveTo(x, y) { this.p.push([x, y]); } lineTo(x, y) { this.p.push([x, y]); } };
-const { drawPic, heightOf, isWide } = await import('../askpics.js');
+const { drawPic, heightOf, isWide, flow } = await import('../askpics.js');
 
 const steps = KINDS.flatMap((k) => PLACE_OF[k].levels.map((l, i) => [k, i + 1, l]));
 const every = function* () { for (const [k, i] of steps) for (const n of all(k, i)) yield build(k, i, n, () => 0.4); };
@@ -49,6 +49,10 @@ test('a worked sum is Mathwood\'s own, and each of its steps is said as it is sh
 });
 test('every letter of every question, Help and "why" has been drawn', () => {
   const seen = new Set(); for (const q of every()) for (const t of [q.title, q.text, ...q.whys.filter(Boolean), ...q.help.flatMap((s) => [s.say, s.sum, ...(s.says || [])])]) for (const c of t) seen.add(c); for (const c of seen) assert.ok(has(c), 'no "' + c + '"');
+});
+test('the words read well: no "1 rows", no two numbers with only a full stop between them, no number parted from its unit', () => {
+  for (const q of every()) for (const t of [q.text, ...q.whys.filter(Boolean), ...q.help.flatMap((s) => [s.say, s.sum, ...(s.says || [])])]) { assert.doesNotMatch(t, /(^|[^\d\/])1 (rows|blocks|berries|bushes|chops|parts|layers|baskets|inches|squares)\b/, t); assert.doesNotMatch(t, /\d\. \d/, t); }
+  for (const w of [150, 190, 230, 290]) for (const q of every()) for (const t of [...q.lines, ...q.help.map((s) => s.say)]) { const L = flow(t, 12.5, w); assert.equal(L.join(' '), t); for (const l of L) { assert.ok(widthOf(l, 12.5) <= w, l); assert.doesNotMatch(l, /^(ft|lb|in|\d+\/\d+)\b(?! )/, t); } if (L.length > 1) assert.ok(L.at(-1).length > 4, t); }
 });
 test('no line of Help is wider than its box', () => { for (const q of every()) for (const s of q.help) { assert.ok(widthOf(s.sum, 13.5) < 306, s.sum); for (const t of s.says || []) for (const w of wrap(t, 10.5, 190)) assert.ok(widthOf(w, 10.5) < 200, t); assert.ok(wrap(s.say, 10.8, 290).length <= 3, s.say); } });
 

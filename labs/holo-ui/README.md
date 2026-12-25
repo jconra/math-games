@@ -5,13 +5,14 @@ pit, a partner, a stump and some logs. The clearing is only a stage; the screens
 that rises from an emitter, thin blue lines, a border that steps in and out at 45 degrees, letters drawn as an instrument
 draws them.
 
-Open `labs/holo-ui/`. Orbit is the first view; **Walk** (top left) is the game's own.
+Open `labs/holo-ui/`. Orbit is the first view; **Walk** (top left) is the game's own. The **Questions** window goes to a tree, a
+stand-in boulder or a stand-in bush and asks any step of its ladder, or lets a pretend child answer and shows where their level goes.
 
 | Key | Does | Touch |
 | --- | --- | --- |
 | W A S D, Shift | walk, run | the stick |
 | drag | look round | drag |
-| E | use what is before you (hold it to chop with math off) | tap or hold the sign |
+| E | use what is before you (hold it with math off) | tap or hold the sign |
 | I or Tab | what you carry | Carrying |
 | 1 to 5 | take a tool in hand; again puts it away | the tool row |
 | M, P | the map, planning from above | the tabs on what you carry |
@@ -27,7 +28,9 @@ hides the lab's own windows and `?board` shows the ten things alone (both for pi
 - `frame.js` the one border every panel uses (`drawFrame`: cuts and steps, all level, upright or 45 degrees), slots, buttons, tabs
 - `type.js` the letters; `holo.js` a panel of light (`Panel`), the light from its emitter (`makeCone`), scan lines, flicker
 - `items.js` the ten things in code, wire and textured (under the pointer each spins as a wave of texture crosses it); `board.js` all ten side by side
-- `inventory.js` the crate and what you carry; `chop.js` the prompt, the card, the ring, the fall; `beam.js` the storage bar and beam
+- `inventory.js` the crate and what you carry; `chop.js` the prompt, chopping, the fall; `beam.js` the storage bar and beam
+- `ask.js` the question on its card at any thing, its Help, and the ring for math off; `askpics.js` its pictures; `questions.js`
+  the lab's own Questions window. What is asked, the answers and the Help's steps: `mathwood-valley/src/math/gathering.js`
 - `marks.js` the partner's marker and the hunger sign; `map.js` both maps; `plan.js` the fence and the blue grid
 - `logic.js` the sums, with no drawing in them (tested); `dials.js` every costly effect
 - `swing.js` the axe's swing as sums (tested): where the axe, the hands along it and the body are at every moment, when each
@@ -38,6 +41,47 @@ hides the lab's own windows and `?board` shows the ten things alone (both for pi
 `node --test labs/holo-ui/tests/*.test.mjs`. After changing files: `node labs/holo-ui/tools/tags.mjs <the commit now live>` sets
 the `?v=` numbers.
 
+## For the game: a question at a tree, a boulder, a bush
+
+`gathering.js` says what to ask, `ask.js` shows it. A game needs these calls and no others.
+
+```js
+import { makeStore } from '../../shared/players.js';
+import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=1';
+
+const store = makeStore({ key: 'mathozoic.players', version: 1, fix, game: 'Mathozoic Island' });
+const player = store.load()[0] || store.make('Ada'), card = makeAsk(scene);     // one card for the whole game
+
+function chop(tree) {                                                           // E at a tree
+  const q = mathOn ? deal(player, 'tree') : null;                               // 'tree', 'stone' or 'berries'
+  card.open({ at: tree.foot, wide: tree.radius, up: 1.45, q, secs: 3,           // q null: the ring, 3 seconds of holding E
+    pick: (i, how) => { answer(player, q, i, how); store.save(player); },       // every answer as it is picked
+    done: () => fell(tree, q ? q.chops : null),                                 // answered, or the ring is full
+    left: () => {} });                                                          // put away: nothing happened
+}
+// each frame                     (top: pixels of the screen's top the page keeps for itself)
+card.update(dt, camera, { W: innerWidth, H: innerHeight, held: keys.has('KeyE'), touch, top: 0 });
+// a key, before the game's own:  if (card.press(e.code)) return;               1 to 4, H, Esc
+// a press at a ray:  const m = card.card.meet(ray), r = m && card.card.at(m.x, m.y); if (r) card.click(r);
+//                    (pointing only: card.card.setHot(r ? r.id : null); a finger held on card.ring counts as `held`)
+// walking away: card.shut()      is it up: card.isOpen
+```
+
+- **Draw order**: the card is drawn over the world, so give it a scene of its own, rendered after the world with the depth cleared.
+- **Whose size?** The question's numbers come from the player's level and a seed (`deal(player, kind, { seed })`), never from the
+  tree. How much wood it gives, and in how many swings it falls, are the game's: `q.right` is the answer, `q.chops` the number of
+  chops a tree's question counts (this lab: `swingsFor(q.chops)`, and `card.count` / `card.fill` for a ring that counts them).
+- **A player's levels** are kept with the player, in the shape Mathwood's and Pi Nebula's are: `player.levels` (where they are on
+  each ladder), `player.skill` (each kind of math), `player.start` (`'easy'`, `'medium'` or `'hard'`, from the new-player form: where a
+  new one begins). `fix` fills them in. `answer` changes the player; saving is the game's. Each game keeps its own players under
+  its own key: today a child's levels do not follow them from one game to another.
+- **What `answer` says**: `{ right, first, why, moved, step, level, into, count, pct, finding }`. Only the first pick of a question counts
+  (`first`), Help never does, and `moved` is -1, 0 or 1 when the player changed step.
+- **Looking at a step**: `make('stone', 7)`, or by its name `make('tree', 'radius', { first: true })`. `PLACE_OF.tree.levels` is the
+  ladder. A new step is one row there: its place on the school guide, the numbers it can deal, its words, its slips and its Help.
+- **Ore** has three steps already (`'ore'`), laid out and tested, not shown in the lab.
+
 ## A person and a tool
 
 `new Grip(person, { ground, tools })` on one of the crew kit's people (either skeleton), made after `addMoves`. `hold(id, make)`
@@ -45,8 +89,8 @@ puts a tool in the right hand (or takes it away) over a moment; the fingers clos
 the arm still swings with the walk. `chop(tree, n, seed)` fells a tree in n blows: the axe follows `swing.js`, the hands follow
 the axe, and `before(dt)` says how many blows have just landed, so the chips and the ring's tick come with the edge. `stop()`
 lets a blow already coming down land, or eases a draw-back away. A new tool is a row in `TOOLS` (swing.js): its size, its
-handle's middle line and thickness, its edge, and where the hands go. The question counts 3 chops for every
-inch of trunk (`CHOPS_AN_INCH`, logic.js); one swing seen does 3 of them (`CHOPS_A_SWING`, a stand-in pairing). `besideOf`
+handle's middle line and thickness, its edge, and where the hands go. A swing seen does 3 of
+the chops the question counts (`swingsFor`, logic.js), and there are never fewer than 2 swings or more than 6. `besideOf`
 (swing.js) picks the side of the trunk to stand on, so that the view the job starts in sees the edge meet the wood.
 
 ## The dials, and how a governor would turn them
