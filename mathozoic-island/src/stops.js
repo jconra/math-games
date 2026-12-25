@@ -47,7 +47,7 @@ export function makeWays({ walls, land }) {
       const go = Math.hypot(pos.x - x0, pos.z - z0), R = Math.min(least, d0), a0 = Math.atan2(x0 - o.x, z0 - o.z), da = Math.atan2(Math.sin(Math.atan2(pos.x - o.x, pos.z - o.z) - a0), Math.cos(Math.atan2(pos.x - o.x, pos.z - o.z) - a0)), s = (you && side) || Math.sign(da) || 1, a = a0 + s * go * 0.8 / R, x = o.x + Math.sin(a) * R, z = o.z + Math.cos(a) * R, f = fits(x, z);
       if (f != null) pos.set(x, f, z); else pos.set(x0, y0, z0);
       // (you: one side, then the other; let by at last if neither can be gone and you go on pushing)
-      if (you) { idle = 0; side = s; pushed += sec; if (f == null) { side = -s; if (++turned > 2 && pushed > (W.tight ? OUT.lets : OUT.pushed)) squeeze = true; } }
+      if (you) { idle = 0; side = s; pushed += sec; if (W.tight && pushed > OUT.lets) squeeze = true; if (f == null) { side = -s; if (++turned > 2 && pushed > OUT.pushed) squeeze = true; } }
       else if (W.tight) { mate.idle = 0; if (Math.hypot(pos.x - x0, pos.z - z0) < go * 0.3) mate.held += sec; if (mate.held > OUT.lets) mate.by = true; }
     }
   };

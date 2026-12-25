@@ -27,7 +27,7 @@ export function makeStepIn() {
 // AFTER YOU: you mean to go through the door and your partner is in it (they follow you out, and you have turned round): they step out of it on their
 // own side, and stand clear till you are through or want it no more.
 //   makeAfterYou() .step(dt, { you, wish, her }) -> null, or [x, z] to go to (their own place: stand).  wish: the way you push to go, [x, z], or null
-export const AFTER = { ahead: 2.2, wide: 1.2, frame: 0.62, deep: 0.75, side: [0.68, 1.25], stand: [9.38, 11.2], line: [9.42, 10.7], in: 0.2, keeps: 0.8, most: 5 };
+export const AFTER = { ahead: 2.2, wide: 1.2, frame: 0.62, deep: 1.15, side: [0.68, 1.25], stand: [9.38, 11.2], line: [9.42, 10.7], in: 0.2, keeps: 0.8, most: 5 };
 export function makeAfterYou() {
   const G = { on: false, z: 0, x: 0, t: 0, idle: 0 };
   G.step = (dt, { you, wish, her }) => {
