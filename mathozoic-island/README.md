@@ -49,8 +49,8 @@ need no page, each with its tests:
 - `place.js` **where the lab lands and which way its door looks: `PLACE`, one number**
 - `carry.js` what you carry: the inventory, the tool in your hand, the bar and the beam, and the calls below; `ground.js` what you put down
 - `gather.js` gathering: the sign, the card or the ring, the walk to where you work, the blows, the fall, the taking, your partner standing clear.
-  `reach.js` its rules as plain sums (what is in front of you, what a thing gives, which way a tree goes over), `bite.js` the notch in the
-  bark, `bend.js` the stoop to water and bush, `arms.js` your own hands seen through your own eyes
+  `reach.js` its rules as plain sums (what is in front of you, what a thing gives, which way a tree goes over), `bite.js` how deep
+  the notch in the trunk is at each blow (the island cuts it), `bend.js` the stoop to water and bush, `arms.js` your own hands seen through your own eyes
 - `needs.js` food and water by the island's clock, and a hungry walk
 - `save.js` the save: its shape, the tidy-up of an older or a damaged one, and when it saves
 - `rules.js` **every number nobody has decided yet**, each a named stand-in: how much you can carry, what you step out with, how fast food and

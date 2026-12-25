@@ -228,5 +228,5 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12), 4)); const m = new THREE.Mesh(g, dimOf()); m.name = 'a notch in the shade'; m.visible = false; m.userData.look = 'felled 0'; group.add(m); }
     for (const k of WOOD) { const C = cutOf(k); trunkOf(k); yield; if (!C.fallers.length) C.fallers.push(new Batch(G, k, C.above, { height: C.height, mid: C.mid })); for (const b of [C.stump, C.fallers[0]]) { b.begin(); b.add(O, none); b.end(); b.mesh.visible = false; b.mesh.userData.look = 'felled ' + (WOOD.indexOf(k) % 3); } yield; }
   }
-  return { G, fell, clear, update, near, ready, wants, ahead, falls, store, bits, spotOf, cutOf, steps, get waiting() { return jobs.size; }, get batches() { return used; } };
+  return { G, fell, clear, update, near, ready, wants, ahead, falls, opened, store, bits, spotOf, cutOf, steps, get waiting() { return jobs.size; }, get batches() { return used; } };
 }
