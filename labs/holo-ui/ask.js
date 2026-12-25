@@ -1,0 +1,119 @@
+// THE QUESTION AT A THING: a card of light beside a tree, a boulder, a bush: the question, its picture, four answers, and a
+// Help that works the question's own numbers a step at a time. With the math off, the same call gives a ring that fills while
+// the key is held. Used by this lab (chop.js) and made for the game, so nothing of a page's own is asked for here: the
+// questions are mathwood-valley/src/math/gathering.js's, the pictures askpics.js's.
+//   const K = makeAsk(parent)               one is enough: only one thing is asked about at a time
+//   K.open({ at, up, wide, q, secs, ... })  at: the foot of the thing { x, y, z }; up: metres over it the card's middle hangs;
+//                                 wide: metres from its middle to its side
+//        q: a question -> the card; null (math off) -> the ring, full after `secs` seconds of holding the key
+//        pick(i, { ms, helped })  each answer as it is picked: record it here        done()  answered, or the ring is full
+//        left()                   put away with nothing done                          ringUp  metres over `at` the ring hangs
+//   K.update(dt, camera, { W, H, held, touch, top })   each frame: the screen in pixels, the key held or not, by touch or not, and
+//                                 how much of the screen's top the page keeps for itself
+//   K.press(code) -> true if the key was the card's (1 to 4, H, Esc)       K.click(region)   a region of K.card (holo.js Panel.at)
+//   K.back()  what Esc does: Help away, else the card     K.shut()  the card away     K.isOpen, K.helping, K.q
+//   K.count({ at, wide, ringUp }), K.fill(part, { ticks, number, word }), K.ringOff()   a ring the page fills itself (a tree, a
+//                                 blow at a time)
+// THE HELP. It opens only when asked for (Help, or H) and closes by its X, Esc, H or Help again; it costs nothing. Its steps
+// come one after another by themselves, each picture counting itself up; every step stays as a line, and pressing a line shows
+// that step again. The last step is left at "= ?": the answer is picked on the card, which stays in reach under it.
+import * as THREE from 'three';
+import { Panel, keepIn } from './holo.js?v=3';
+import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
+import { write, wrap, widthOf } from './type.js?v=1';
+import { pxAt } from './prompt.js?v=1';
+import { drawPic, heightOf, isWide, beside } from './askpics.js?v=1';
+
+const W0 = 372, PAD = 24, SIDE = 336, STUCK = 25, YES = 0.55;
+// how long each part of a step's picture stays before the next, and a step before the next step (seconds; words are read)
+const PART = { rows: 0.55, counters: 0.9, board: 2.6, slab: 0.45, cubes: 0.8, bar: 0.4, ruler: 0.7, area: 0.8 };
+const reading = (t) => 0.7 + 0.3 * String(t).split(' ').length, partOf = (s) => (s.pic.type === 'rows' && s.parts > 6 ? 0.4 : PART[s.pic.type] ?? 0.6);
+
+export function makeAsk(parent) {
+  const V = new THREE.Vector3(), R = new THREE.Vector3(), U = new THREE.Vector3(), P = new THREE.Vector3();
+  let J = null, cardAt = null, ringAt = null, wrong = new Set(), won = -1, wonT = 0, age = 0, picks = 0, last = -1, help = null, helped = false, touch = false, wideWay = false, plan = null;
+
+  // ── the card ── where everything on it goes, worked out once for a question (help open or not, one column or two): the
+  // answers never move while Help goes through its steps
+  const card = new Panel({ w: W0, h: 330, depth: false, order: 54, draw: drawCard, items: false }); parent.add(card.group); card.speed = 3.4;
+  function layout() {
+    const q = J.q, open = !!help, two = open && wideWay, S = open && !two ? 11 : 12.5, step = S * 1.68, strip = isWide(q.pic), show = !open || two, box = strip ? null : q.pic.type === 'slab' || q.pic.type === 'cubes' ? [142, 104] : [106, 100], L = { S, step, two, words: [], box: null };
+    let y = open && !two ? 58 : 60; const room = W0 - 2 * PAD - (show && box ? box[0] + 8 : 0); for (const t of wrap(q.lines[0], S, room)) { L.words.push([t, y, 0]); y += step; }
+    if (show && box) { L.box = [W0 - PAD - box[0] + 6, 46, box[0], box[1]]; y = Math.max(y, 46 + box[1] + 14); } if (open && !two) y += 2; else y += 3;
+    for (const t of wrap(q.lines[1], S + 0.8, W0 - 2 * PAD)) { L.words.push([t, y, 1]); y += step + 1; }
+    y -= S; if (show && strip) { L.box = [PAD, y + 4, W0 - 2 * PAD, 78]; y += 90; } else y += 8;
+    if (open) { const hw = two ? SIDE : W0 - 24, tw = hw - 30, rows = q.help.map((s) => wrap(s.say, 10.8, tw - (s === q.help[0] ? 22 : 0)).length), n = q.help.length, list = Math.max(...rows.map((r) => r * 18 + 24)) + (n - 1) * 18, pic = Math.max(...q.help.map((s) => heightOf(s.pic))), hh = 22 + list + pic + 16; L.help = { x: two ? W0 + 10 : 12, y: two ? 14 : y, w: hw, h: hh, tw, pic }; if (!two) y += hh + 12; }
+    L.answers = y; y += 40 * 2 + 10; L.foot = y; L.h = y + 50; L.w = W0; if (two) { L.w = W0 + 10 + SIDE + 14; L.h = Math.max(L.h, L.help.h + 28); L.help.pic = Math.min(200, L.help.pic + L.h - 28 - L.help.h); L.help.h = L.h - 28; } return L;
+  }
+  function relay() { plan = layout(); if (Math.abs(card.w - plan.w) > 0.5 || Math.abs(card.h - plan.h) > 0.5) card.size(plan.w, plan.h); card.dirty = true; }
+  const cross = (g, x, y, hot) => { g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); glow(g, 1.3, hot ? '#ffffff' : INK.soft, 0.6); };
+  function drawCard(g, C) {
+    if (!J || !J.q) return; const q = J.q, L = plan, w = L.w, h = L.h; drawFrame(g, 0, 0, w, h, { cut: [20, 12, 20, 12], steps: { top: [[20, 160, 7]], right: [[-150, -50, 6]], bottom: [[-140, -26, 6]], left: [[70, 130, 5]] }, lit: ['top0', 'right0', 'left0'], film: 0.78 });
+    write(g, q.title, PAD, 32, 14, { colour: INK.hot }); cross(g, W0 - 25, 24, C.hit('shut', W0 - 44, 5, 38, 38, { act: 'shut' }));
+    for (const [t, y, ask] of L.words) write(g, t, PAD, y, ask ? L.S + 0.8 : L.S, { colour: ask ? '#ffffff' : INK.text, weight: ask ? 1.1 : 1 }); if (L.box) drawPic(g, q.pic, ...L.box);
+    if (help) drawHelp(g, C, L.help);
+    // four answers, their keys outside them (a thumb has no keys)
+    const key = touch ? 0 : 22, bw = (W0 - 2 * PAD - 18 - 2 * key) / 2; q.answers.forEach((v, i) => {
+      const x = PAD + key + (i % 2) * (bw + key + 18), y = L.answers + Math.floor(i / 2) * 50, bad = wrong.has(i), yes = won === i, hot = !bad && won < 0 && C.hit('ans:' + i, x, y, bw, 40, { answer: i }); if (!touch) write(g, String(i + 1), x - 9, y + 26, 12, { align: 'right', colour: bad ? INK.dim : INK.soft });
+      if (yes) { g.beginPath(); outline(x - 2, y - 2, bw + 4, 44, { cut: [13, 0, 13, 0] }).forEach((p, j) => (j ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = 'rgba(190, 236, 255, 0.9)'; g.fill(); glow(g, 2.4, '#ffffff', 1.3); } else drawButton(g, x, y, bw, 40, bad ? 'off' : hot ? 'hot' : '');
+      const n = String(v); write(g, n, x + bw / 2, y + 28, 17, { align: 'center', colour: yes ? '#06304f' : bad ? INK.dim : '#ffffff', weight: 1.1 }); if (bad) { const k = widthOf(n, 17) / 2 + 7; g.beginPath(); g.moveTo(x + bw / 2 - k, y + 20); g.lineTo(x + bw / 2 + k, y + 20); glow(g, 1.2, INK.soft, 0.4); } });
+    // what was wrong with the last one, in a line; and Help, which glows a little once it might be wanted
+    const hw = 78, hx = W0 - PAD - hw - (touch ? 0 : 20), fy = L.foot + 2, near = !help && (picks > 0 || age > STUCK) && won < 0, hh = C.hit('help', hx - 4, fy - 2, hw + 8, 38, { act: 'help' }), why = won >= 0 ? 'Yes!' : last >= 0 ? q.whys[last] || 'Not that one. Try again.' : ''; let S = 10.8, lines = wrap(why, S, hx - PAD - 12); if (lines.length > 2) { S = 9.6; lines = wrap(why, S, hx - PAD - 10); } lines.forEach((t, i) => write(g, t, PAD, fy + (lines.length > 1 ? 13 : 21) + i * S * 1.65, S, { colour: INK.hot }));
+    if (near) { g.save(); g.beginPath(); outline(hx - 3, fy - 3, hw + 6, 38, { cut: [13, 0, 13, 0] }).forEach((p, j) => (j ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = 'rgba(110, 200, 255, 0.35)'; g.fill(); glow(g, 2.2, '#bfe9ff', 1.4); g.restore(); } drawButton(g, hx, fy, hw, 32, hh || help ? 'hot' : ''); write(g, 'Help', hx + hw / 2, fy + 22, 12.5, { align: 'center', colour: INK.hot }); if (!touch) write(g, 'H', hx + hw + 9, fy + 21, 11, { colour: INK.soft });
+  }
+  function drawHelp(g, C, B) {
+    const H = help, steps = J.q.help, X = B.x + 15; g.save(); drawFrame(g, B.x, B.y, B.w, B.h, { cut: [10, 10, 10, 10], steps: { top: [[-110, -34, 4]] }, lit: ['top0'], inner: 0, film: 0.34, line: 1.1, grid: 0 }); g.restore(); let y = B.y + 21;
+    steps.forEach((s, i) => {
+      if (i > H.top) return; const now = i === H.i, y0 = y - 14; if (!now) { const hot = C.hit('step:' + i, B.x + 4, y0, B.w - (i ? 8 : 40), 18, { step: i }); write(g, s.sum, X, y, 10.8, { colour: hot ? '#ffffff' : INK.soft }); y += 18; return; }
+      for (const t of wrap(s.say, 10.8, B.tw - (i ? 0 : 22))) { write(g, t, X, y, 10.8, { colour: INK.text }); y += 18; } write(g, s.sum, X, y + 4, 13.5, { colour: '#ffffff', weight: 1.12 }); y += 24; });
+    // (the picture: pressed, it hurries on)
+    const s = steps[H.i], py = B.y + B.h - B.pic - 10; C.hit('pic', B.x + 6, py, B.w - 12, B.pic, { act: 'on' }); const at = drawPic(g, s.pic, B.x + 14, py, B.w - 28, B.pic, H.k); if (s.pic.type === 'board' && s.says) beside(g, s.says[H.k - 1], at, py + B.pic / 2 - 6, B.x + B.w - 16 - at);
+    cross(g, B.x + B.w - 18, B.y + 18, C.hit('unhelp', B.x + B.w - 36, B.y + 1, 34, 34, { act: 'unhelp' }));
+  }
+
+  // ── the ring ── ticks lit as it fills, and in it the count, or the key to hold
+  const F = { part: 0, ticks: 12, number: null, word: '', key: 'E', own: false, idle: 0 }, ring = new Panel({ w: 120, h: 120, depth: false, order: 51, items: false, draw: (g) => {
+    const n = F.ticks, on = Math.floor(F.part * n + 1e-6), wide = 6.2832 / n, m = Math.min(0.055, wide * 0.14); g.beginPath(); g.arc(60, 60, 50, 0, 7); g.fillStyle = 'rgba(5, 26, 52, 0.5)'; g.fill(); g.beginPath(); g.arc(60, 60, 38, 0, 7); g.save(); g.globalAlpha = 0.45; glow(g, 0.9, INK.line, 0.4); g.restore();
+    for (let i = 0; i < n; i++) { const a = i * wide - 1.5708, b = a + wide, k = Math.min(0.042, wide * 0.1); g.beginPath(); g.moveTo(60 + Math.cos(a + m) * 43, 60 + Math.sin(a + m) * 43); g.arc(60, 60, 50, a + m + k * 0.7, b - m); g.lineTo(60 + Math.cos(b - m - k) * 43, 60 + Math.sin(b - m - k) * 43); g.arc(60, 60, 43, b - m - k, a + m, true); g.closePath(); g.fillStyle = i < on ? 'rgba(150, 222, 255, 0.92)' : 'rgba(30, 100, 160, 0.35)'; g.fill(); if (i < on) glow(g, 0.8, '#bfe9ff', 1); }
+    g.beginPath(); g.arc(60, 60, 55, -1.5708, -1.5708 + Math.min(0.9999, F.part) * 6.2832); glow(g, 1.8, '#e6f7ff', 1); if (F.number != null) { write(g, String(F.number), 60, F.word ? 67 : 69, 20, { align: 'center', colour: '#ffffff', weight: 1.1 }); if (F.word) write(g, F.word, 60, 82, 7.5, { align: 'center', colour: INK.soft }); } else if (!touch) write(g, F.key, 60, 69, 24, { align: 'center', colour: '#ffffff', weight: 1.2 }); } }); parent.add(ring.group); ring.speed = 6;
+
+  // ── answering ──
+  const answer = (i) => { if (!J || !J.q || !card.want || won >= 0 || wrong.has(i) || J.q.answers[i] == null) return false; const right = J.q.answers[i] === J.q.right; picks++; J.pick?.(i, { right, ms: Math.round(age * 1000), helped }); if (right) { won = i; wonT = YES; if (help) { help = null; relay(); } } else { wrong.add(i); last = i; } card.dirty = true; return true; };
+  const stepTo = (i, by = false) => { help.i = i; help.k = 1; help.t = 0; help.top = Math.max(help.top, i); if (by) help.own = true; card.dirty = true; };
+  const toggle = (on = !help) => { if (!J || !J.q || !card.want || won >= 0 || !!help === on) return; help = on ? { i: 0, k: 1, t: 0, top: 0, own: false } : null; if (on) helped = true; relay(); card.open = Math.min(card.open, 0.82); };
+  const hurry = () => { const s = J.q.help[help.i]; if (help.k < s.parts) { help.k = s.parts; help.t = 0; card.dirty = true; } else if (help.i < J.q.help.length - 1) stepTo(help.i + 1); };
+  function shut() { if (card.want) { card.show(false); help = null; if (won < 0) { const j = J; J = null; j?.left?.(); } } else if (ring.want && !F.own) { ring.show(false); const j = J; J = null; j?.left?.(); } }
+  const back = () => { if (help) toggle(false); else shut(); };
+  function open(o) {
+    J = { up: 1.4, wide: 0.1, ringUp: null, secs: 2, ...o }; wrong = new Set(); won = last = -1; age = picks = 0; help = null; helped = false; if (J.q) { cardAt = J; ring.show(false); relay(); card.show(true); } else { ringAt = J; card.show(false); Object.assign(F, { part: 0, ticks: 12, number: null, word: '', own: false, idle: 0 }); ring.dirty = true; ring.show(true); }
+  }
+
+  // ── each frame ──
+  const near = new THREE.Vector3();
+  // (hung in the world at the thing, then moved over the screen until the whole of it is on it)
+  function whole(C, camera, s, W, H, top, foot = 8) {
+    near.copy(C.group.position).applyMatrix4(camera.matrixWorldInverse); if (near.z > -0.2) return; const hh = -near.z * Math.tan(camera.fov * Math.PI / 360), hw = hh * camera.aspect, m = 10 * 2 * hh / H, x = hw - (C.w / 2) * s - m, hi = hh - top * 2 * hh / H - (C.h / 2) * s - m * 0.6, lo = -hh + foot * 2 * hh / H + (C.h / 2) * s; if (Math.abs(near.x) > hw * 1.6) return;
+    const nx = Math.max(-x, Math.min(x, near.x)), ny = hi < lo ? (hi + lo) / 2 : Math.max(lo, Math.min(hi, near.y)); C.group.position.addScaledVector(R.set(1, 0, 0).applyQuaternion(camera.quaternion), nx - near.x).addScaledVector(U.set(0, 1, 0).applyQuaternion(camera.quaternion), ny - near.y);
+  }
+  function update(dt, camera, { W, H, held = false, touch: t = false, top = 0, tall = W < 700, sway = 0 }) {
+    if (t !== touch) { touch = t; card.dirty = ring.dirty = true; } const short = !tall && H < 480; if (short !== wideWay) { wideWay = short; if (J && J.q && card.want) relay(); }
+    if (J && J.q && card.want) {
+      const was = age; age += dt; if (was <= STUCK && age > STUCK) card.dirty = true;
+      if (help) { const H1 = help, s = J.q.help[H1.i]; H1.t += dt; if (H1.k < s.parts) { if (H1.t > partOf(s) + (H1.k === 1 && s.pic.type !== 'board' ? Math.min(1.6, reading(s.say) * 0.5) : 0)) { H1.k++; H1.t = 0; card.dirty = true; } } else if (!H1.own && H1.i < J.q.help.length - 1 && H1.t > Math.max(1.5, reading(s.say + ' ' + s.sum) - (s.parts > 1 ? s.parts * partOf(s) * 0.5 : 0))) stepTo(H1.i + 1); }
+      if (won >= 0 && (wonT -= dt) <= 0) { const j = J; card.show(false); J = null; j.done?.(); }
+    }
+    const G = cardAt; if (G && card.group.visible) {
+      V.set(G.at.x, G.at.y + G.up, G.at.z); const d = Math.max(0.9, camera.position.distanceTo(V)), full = 2 * d * Math.tan(camera.fov * Math.PI / 360), px = pxAt(camera, V, H), high = H - top - (tall ? 20 : 26), s = Math.min(px * (short ? 1.3 : tall ? 1.4 : Math.max(1.18, 1.18 * Math.min(1.5, H / 800))), px * high / (card.h + 10), full * camera.aspect * (tall ? 0.965 : short ? 0.96 : 0.46) / (card.w + 8));
+      R.set(1, 0, 0).applyQuaternion(camera.quaternion); U.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      if (tall) { camera.getWorldDirection(P).multiplyScalar(d).add(camera.position); card.group.position.copy(P).addScaledVector(U, full / 2 - (top + 12) * px - card.h / 2 * s); } else card.group.position.copy(V).addScaledVector(R, G.wide + (card.w / 2 + 30) * s).addScaledVector(U, sway);
+      card.group.quaternion.copy(camera.quaternion); card.group.scale.setScalar(s); if (!tall) { whole(card, camera, s, W, H, top); if (!short) card.group.rotateY(-0.12); }
+    }
+    if (J && !J.q && !F.own && ring.want) { const was = F.part; F.part = Math.max(0, Math.min(1, F.part + (held ? dt / J.secs : -dt * 0.9))); if (F.part !== was) ring.dirty = true; F.idle = held || F.part > 0 ? 0 : F.idle + dt; if (F.part >= 1) { const j = J; J = null; ring.show(false); j.done?.(); } else if (F.idle > 0.25) shut(); }
+    const A = ringAt; if (A && ring.group.visible) { const up = typeof A.ringUp === 'function' ? A.ringUp() : A.ringUp; V.set(A.at.x, A.at.y + (up ?? A.up ?? 1.4), A.at.z); const s = pxAt(camera, V, H) * 1.05; R.set(1, 0, 0).applyQuaternion(camera.quaternion); ring.group.position.copy(V).addScaledVector(R, (A.wide || 0) + 74 * s); keepIn(ring, camera, s); ring.group.quaternion.copy(camera.quaternion); ring.group.scale.setScalar(s); }
+    card.update(dt); ring.update(dt);
+  }
+  return { card, ring, open, update, answer, shut, back, count(o) { ringAt = o; Object.assign(F, { part: 0, number: null, word: '', own: true }); ring.dirty = true; ring.show(true); }, fill(part, o) { F.part = Math.max(0, Math.min(1, part)); Object.assign(F, o); ring.dirty = true; }, ringOff() { ring.show(false); F.own = false; },
+    help: () => toggle(), click(r) { if (r.answer != null) answer(r.answer); else if (r.step != null) stepTo(r.step, true); else if (r.act === 'help') toggle(); else if (r.act === 'unhelp') toggle(false); else if (r.act === 'on') hurry(); else if (r.act === 'shut') shut(); },
+    press(code) { if (!card.want) return false; const n = /^(?:Digit|Numpad)([1-4])$/.exec(code); if (n) { answer(+n[1] - 1); return true; } if (code === 'KeyH') { toggle(); return true; } if (code === 'Escape') { back(); return true; } return false; },
+    get isOpen() { return card.want > 0; }, get helping() { return !!help; }, get helpAt() { return help && { ...help }; }, get q() { return J && J.q; }, get part() { return F.part; }, get touch() { return touch; } };
+}

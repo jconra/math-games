@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ITEMS, ORDER, TEN, store, count, weight, room, add, take, move, segments, bestTool, chopsFor, swingsFor, woodFrom, question, help, pace, hungerWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
+import { ITEMS, ORDER, TEN, store, count, weight, room, add, take, move, segments, bestTool, chopsFor, swingsFor, woodFrom, pace, hungerWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
 import { outline } from '../frame.js';
 import { has } from '../type.js';
 import { DIALS, ORDER as FIRST, TIERS, setTier, on } from '../dials.js';
@@ -38,15 +38,9 @@ test('the storage bar: one piece a kind, end to end, each as long as its weight'
 test('the best axe is taken, whichever slot it is in', () => {
   assert.equal(bestTool(store(100, 5, [['axe', 1], ['ironaxe', 1]]), 'axe'), 'ironaxe'); assert.equal(bestTool(store(100, 5, [['ironaxe', 1], ['axe', 1]]), 'axe'), 'ironaxe'); assert.equal(bestTool(store(100, 5, [['spear', 1]]), 'axe'), null);
 });
-test('his question: 3 chops an inch of diameter, radius 2, is 12', () => {
-  for (const [r, n] of [[2, 12], [3, 18]]) for (let seed = 0; seed < 40; seed++) { const q = question(r, seed); assert.equal(chopsFor(r), n); assert.equal(q.right, n); assert.equal(q.answers.length, 4); assert.equal(new Set(q.answers).size, 4); assert.ok(q.answers.includes(n)); }
-  assert.ok(new Set(Array.from({ length: 40 }, (_, s) => question(2, s).answers.indexOf(12))).size > 2, 'the right answer is not always in the same place');
-});
-test('Help never gives the answer away, and gets as far as the last sum', () => {
-  const h = help(2); assert.ok(h.every((l) => !/\b12\b/.test(l))); assert.match(h[2], /3 × 4 = \?/);
-});
-test('the question reads word for word as its maker wrote it, and is never made easier by the swing', () => {
-  for (const r of [2, 3]) { assert.deepEqual(question(r).lines, ['It takes 3 chops for every inch of diameter. The tree\'s radius is ' + r + ' inches.', 'How many chops does it take?']); assert.equal(question(r).right, 3 * 2 * r); assert.equal(swingsFor(r), chopsFor(r) / 3); assert.equal(swingsFor(r), Math.round(swingsFor(r))); }
+test('a tree falls in a few heavy swings, whatever its question counts: 12 chops are 4 of 3, and never fewer than 2 or more than 6', () => {
+  assert.equal(chopsFor(2), 12); assert.equal(swingsFor(12), 4); assert.equal(swingsFor(18), 6); assert.equal(swingsFor(3), 3); assert.equal(swingsFor(6), 2);
+  for (let n = 1; n <= 400; n++) { const k = swingsFor(n); assert.ok(Number.isInteger(k) && k >= 2 && k <= 6, n + ' chops in ' + k); }
 });
 test('the same wood with math on and off: the yield asks only for the tree', () => {
   assert.equal(woodFrom({ radius: 2 }), 4); assert.equal(woodFrom.length, 1);
@@ -72,7 +66,7 @@ test('every frame is drawn in level, upright and 45 degree lines only', () => {
   }
 });
 test('every letter the screens use has been drawn', () => {
-  const words = [...Object.values(ITEMS).flatMap((i) => [i.name, i.does, i.word || '']), ...help(2), ...question(2).lines, '0123456789 +-.,:?!/\'×=()'].join(''); for (const c of new Set(words)) if (c !== ' ') assert.ok(has(c), 'no "' + c + '"');
+  const words = [...Object.values(ITEMS).flatMap((i) => [i.name, i.does, i.word || '']), '0123456789 +-.,:?!/\'×=()'].join(''); for (const c of new Set(words)) if (c !== ' ') assert.ok(has(c), 'no "' + c + '"');
 });
 test('every thing has a weight, a name and a place along the bar', () => {
   for (const id in ITEMS) { assert.ok(ITEMS[id].lb > 0 && ITEMS[id].name && ITEMS[id].does); assert.ok(ORDER.includes(id)); } assert.equal(TEN.length, 10);
