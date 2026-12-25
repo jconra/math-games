@@ -190,6 +190,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (ringOver > 0 && (ringOver -= dt) <= 0) ask.ringOff(); for (const f of felled) step(f, dt); for (let i = felled.length; i--;) if (felled[i].over) felled.splice(i, 1);
     for (let i = bites.length; i--;) { const b = bites[i]; b.update(dt); if (b.done || Math.hypot(b.at[0] - me.pos.x, b.at[2] - me.pos.z) > 60) { b.dispose(); bites.splice(i, 1); } }
     if (looked <= dt) open();
+    lying(dt);
     // the sign
     if ((looked -= dt) <= 0) { looked = LOOK; things.list = J ? [] : here(); } const free = !J && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z), was: near }) : null; G.sign = signOf(near);
     carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); mouse();
@@ -198,6 +199,13 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
       let p = null, much = 0.72; if (wayOut && wayOut.h.state === 'falling') { const t = wayOut.t, o = falling(wayOut); p = [t.x + o[0], floor(t.x, t.z) + 1.5 + o[1], t.z + o[2]]; much = 0.6; } else if (J && J.T && J.state === 'work') p = [J.T.x + Math.sin(J.T.side) * J.T.radius, J.T.high, J.T.z + Math.cos(J.T.side) * J.T.radius]; else if (J && J.state === 'ask' && J.there) p = [J.t.x, me.pos.y + 1.45, J.t.z];
       if (p) { const dx = p[0] - me.pos.x, dz = p[2] - me.pos.z, k = 1 - Math.exp(-dt * 3.5), up = clamp(Math.atan2(p[1] - me.pos.y - 1.62, Math.hypot(dx, dz)) * much, -1.1, 0.7); view.yaw += wrap(Math.atan2(dx, dz) - view.yaw) * k * (wayOut ? 0.6 : 1); view.pitch += (up - view.pitch) * k; }
     }
+  }
+  // what you have put down is seen among the ferns: the leaves between it and the eye make way, as they do for you (labs/dino/kinds.js setLies); one heap at a time, the nearest
+  const lie = { p: null, k: 0 };
+  function lying(dt) {
+    let p = null, far = 9; for (const q of carry.ground.list) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); if (d < far) { far = d; p = q; } }
+    if (p === lie.p) lie.k = p ? Math.min(1, lie.k + dt * 2.5) : 0; else if ((lie.k -= dt * 4) <= 0) { lie.k = 0; lie.p = p; }
+    const q = lie.p, F = L()?.plants?.flora; if (F?.setLies) { if (q) F.setLies(q.x - camera.position.x, q.y + 0.15 - camera.position.y, q.z - camera.position.z, 0.75 * ease(lie.k)); else F.setLies(0, 0, 0, 0); }
   }
   // a tree you have begun wears its notch whenever you are near it, also after the page was closed or you were far off
   function open() {

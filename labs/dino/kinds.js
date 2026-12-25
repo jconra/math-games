@@ -91,7 +91,7 @@ void floraSeat(inout mat4 m) { vec3 d = vec3(m[0].w, m[1].w, m[2].w); m[0].w = 0
 // grows beside him stays. (vAirWay: the way from the eye to this point, air.js's own)
 const CLEAR_HIM = 0.6, BERRY = 250;
 const CLEAR_OFF = `
-uniform vec4 uClear;
+uniform vec4 uClear, uLies;
 // (how far off the way from the eye to him a point is, as a share of the room there: under 1 is too near)
 float floraOff(vec3 way) { vec3 to = uClear.xyz; float t = clamp(dot(way, to) / max(dot(to, to), 1e-6), 0.0, 1.0); return distance(way, to * t) / mix(uClear.w, min(uClear.w, ${CLEAR_HIM.toFixed(2)}), t); }
 // (and for wood, whose room is 0.45 m by the eye and half that by him; with his own eyes 0.2, so the tree he stands at is whole)
@@ -103,6 +103,7 @@ float floraOffWood(vec3 way) { vec3 to = uClear.xyz; float t = clamp(dot(way, to
 const UV_AT = 'vec4 mvPosition = viewMatrix * wp;', UV_IN = 'varying vec2 vUv;', LEAF_AT = 'vW = wp.xyz; vN = normalize(mat3(m) * normal);', LEAF_GLSL = `
   #if !defined(FLORA_BAKE) && !defined(FLORA_BAKE_ALL)
   if (uClear.w > 0.0 && aWind.w < 0.56 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; if (uWind.z > 0.0) mid += floraSway(mid, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime); vec3 out_ = wp.xyz - mid; vLeafQ = max(0.002, smoothstep(0.42, 1.0, floraOff(mid - cameraPosition) - 0.5 * length(out_) / uClear.w)); wp.xyz = mid + out_ * vLeafQ; }
+  if (uLies.w > 0.0 && aWind.w < 0.56 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; if (uWind.z > 0.0) mid += floraSway(mid, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime); vec3 out_ = wp.xyz - mid, way = mid - cameraPosition; float t = clamp(dot(way, uLies.xyz) / max(dot(uLies.xyz, uLies.xyz), 1e-6), 0.6, 1.0), k = max(0.002 / vLeafQ, smoothstep(0.6, 1.1, (distance(way, uLies.xyz * t) - 0.3 * length(out_)) / uLies.w)); vLeafQ *= k; wp.xyz = mid + out_ * k; }
   // (a berry goes with the leaves it hangs among, each to its own middle, or it would hang there by itself: its mark is BERRY / 255)
   if (uClear.w > 0.0 && aWind.w > 0.97 && aWind.w < 0.99 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; if (uWind.z > 0.0) mid += floraSway(mid, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime); wp.xyz = mid + (wp.xyz - mid) * smoothstep(0.8, 1.5, floraOff(mid - cameraPosition)); }
   if (uClear.w > 0.0 && aWind.w > 0.9) for (int i = 0; i < ${SIGHTS}; i++) if (uGone[i].z > 0.0 && distance(base.xz, uGone[i].xy) < 0.05) vGone = uGone[i].z;
@@ -153,8 +154,10 @@ export const STILL = Array.from({ length: STATIONS }, () => new THREE.Vector2())
 const one = (s, a, b, n = 1) => { if (s.split(a).length !== n + 1) throw new Error('kinds.js: the library draws its plants another way now (a gathered one: ' + a + ')'); return s.split(a).join(b); };
 export class IslandFlora extends Flora {
   // (asked for before any plant is made, else the lines are not there: { clear: true })
-  constructor({ clear = false, ...how } = {}) { super(how); this._clear = clear ? { value: new THREE.Vector4(0, 0, 0, 0) } : null; this._gone = { value: Array.from({ length: SIGHTS }, () => new THREE.Vector3()) }; }
+  constructor({ clear = false, ...how } = {}) { super(how); this._clear = clear ? { value: new THREE.Vector4(0, 0, 0, 0) } : null; this._lies = { value: new THREE.Vector4(0, 0, 0, 0) }; this._gone = { value: Array.from({ length: SIGHTS }, () => new THREE.Vector3()) }; }
   setGone(list) { for (let i = 0; i < SIGHTS; i++) this._gone.value[i].fromArray(list[i]); }
+  // (what somebody put down among the plants, the nearest to the eye: the way there, and how much room it has, metres; 0: none. The leaves between make way as they do for him)
+  setLies(x, y, z, near) { this._lies.value.set(x, y, z, near); }
   setClear(x, y, z, near) { if (this._clear) this._clear.value.set(x, y, z, near); }
   // the bands (metres from the eye) for a quality's ground steps: [[to, step], ...]
   setSeats(steps) { const U = this._seats || (this._seats = { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }); U.value.forEach((v, i) => { const b = steps[i] ? morphBand(steps, steps[i][1], 205, 177) : null; v.set(...(b || [1e8, 1e9])); }); }
@@ -166,7 +169,7 @@ export class IslandFlora extends Flora {
       if (m.fragmentShader.split('void main() {').length !== 2 || !m.fragmentShader.includes('#include <fog_pars_fragment>')) throw new Error('kinds.js: the library draws its plants another way now (a clear view, CLEAR_GLSL)');
       const stems = m.vertexShader.includes('attribute vec3 aCard');          // (a far picture has none)
       m.fragmentShader = m.fragmentShader.replace('void main() {', (stems ? 'varying float vGone;\n#define GONE vGone\n' : '#define GONE 0.0\n') + CLEAR_GLSL + 'void main() { floraClear();'); m.uniforms.uClear = this._clear;
-      if (stems) { m.uniforms.uGone = this._gone; for (const [t, of] of [[m.vertexShader, UV_AT], [m.vertexShader, UV_IN], [m.fragmentShader, UV_IN]]) if (t.split(of).length !== 2) throw new Error('kinds.js: the library draws its leaves another way now (' + of + ')');
+      m.uniforms.uLies = this._lies; if (stems) { m.uniforms.uGone = this._gone; for (const [t, of] of [[m.vertexShader, UV_AT], [m.vertexShader, UV_IN], [m.fragmentShader, UV_IN]]) if (t.split(of).length !== 2) throw new Error('kinds.js: the library draws its leaves another way now (' + of + ')');
         m.fragmentShader = m.fragmentShader.replace(UV_IN, UV_IN + ' varying float vLeafQ;\n#define vUv (vUv / vLeafQ)\n'); m.vertexShader = m.vertexShader.replace(UV_AT, 'vUv *= vLeafQ; ' + UV_AT); if (m.vertexShader.split(LEAF_AT).length !== 2) throw new Error('kinds.js: the library puts its leaves another way now (' + LEAF_AT + ')'); m.vertexShader = m.vertexShader.replace(LEAF_AT, LEAF_GLSL + LEAF_AT).replace('void main() {', CLEAR_OFF + `uniform vec3 uGone[${SIGHTS}]; varying float vGone; varying float vLeafQ;\n` + 'void main() { vGone = 0.0; vLeafQ = 1.0;'); }
     }
     m.uniforms.uSeat = this._seats; m.userData.seated = true; m.needsUpdate = true; return m;

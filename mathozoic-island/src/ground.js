@@ -12,7 +12,7 @@ export function makeGround({ scene, heightAt, take, changed = () => {} }) {
   function build(p) {
     if (p.group) group.remove(p.group); const g = p.group = new THREE.Group(), n = Math.min(p.id === 'wood' ? 7 : 5, p.n), m = solidMaterial(), one = (geo) => { const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
     // (logs side by side, the next row on the first)
-    if (p.id === 'wood') { LOG ||= logModel(0.95, 0.105, 71); for (let k = 0, row = 0; k < n; row++) { const c = Math.min(n - k, (n > 3 ? 4 : 3) - row); for (let i = 0; i < c; i++, k++) { const q = one(LOG); q.rotation.set(Math.PI / 2, 0, k * 1.3, 'YXZ'); q.position.set((i - (c - 1) / 2) * 0.22, 0.1 + row * 0.18, (k % 3) * 0.03); } } }
+    if (p.id === 'wood') { LOG ||= logModel(0.95, 0.105, 71); for (let k = 0, row = 0; k < n; row++) { const c = Math.min(n - k, (n > 3 ? 4 : 3) - row); for (let i = 0; i < c; i++, k++) { const q = one(LOG); q.rotation.set(Math.PI / 2, k * 1.3, 0); q.position.set((i - (c - 1) / 2) * 0.22, 0.1 + row * 0.18, (k % 3) * 0.03); } } }
     else for (let k = 0; k < n; k++) { const q = one(modelOf(p.id)), s = SIZE[p.id] || 0.4, a = k * 2.4, flat = FLAT.includes(p.id); q.scale.setScalar(s); q.position.set(k ? Math.cos(a) * s * 0.8 : 0, s * (flat ? 0.07 : 0.34), k ? Math.sin(a) * s * 0.8 : 0); if (flat) q.rotation.set(-Math.PI / 2, 0, a); else q.rotation.y = a; }
     p.y = heightAt(p.x, p.z); g.position.set(p.x, p.y, p.z); g.rotation.y = p.turn; group.add(g);
   }
