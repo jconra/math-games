@@ -18,7 +18,8 @@ Open `labs/holo-ui/`. Orbit is the first view; **Walk** (top left) is the game's
 | V | behind you, or your own eyes | Game window |
 | 1 to 4, H | answer, Help | tap |
 
-`?view=walk|crate|tree|fire|plan  ?math=0  ?icons=A|B|C  ?beam=A|B  ?q=potato|normal|gaming` set how it opens. `?studio`
+`?view=walk|crate|tree|fire|plan  ?math=0  ?you=woman  ?icons=A|B|C  ?beam=A|B  ?q=potato|normal|gaming` set how it opens
+(`?you=woman`: the woman is the player, the man her partner). `?studio`
 hides the lab's own windows and `?board` shows the ten things in the three looks alone (both for pictures).
 
 ## What is where
@@ -29,10 +30,22 @@ hides the lab's own windows and `?board` shows the ten things in the three looks
 - `inventory.js` the crate and what you carry; `chop.js` the prompt, the card, the ring, the fall; `beam.js` the storage bar and beam
 - `marks.js` the partner's marker and the hunger sign; `map.js` both maps; `plan.js` the fence and the blue grid
 - `logic.js` the sums, with no drawing in them (tested); `dials.js` every costly effect
+- `swing.js` the axe's swing as sums (tested): where the axe, the hands along it and the body are at every moment, when each
+  blow lands; `grip.js` lays a person on it: a tool in a closed hand, both hands on the axe, the feet planted
 - `walk.js`, `people.js`, `stage.js` the clearing. Trees and ferns are the Flora Library's, the two people the space crew's,
   the windows and orbit the Wormhole Lab's.
 
-`node --test labs/holo-ui/tests/*.test.mjs`
+`node --test labs/holo-ui/tests/*.test.mjs`. After changing files: `node labs/holo-ui/tools/tags.mjs <the commit now live>` sets
+the `?v=` numbers.
+
+## A person and a tool
+
+`new Grip(person, { ground, tools })` on one of the crew kit's people (either skeleton), made after `addMoves`. `hold(id, make)`
+puts a tool in the right hand (or takes it away) over a moment; the fingers close round its handle by its own thickness, and
+the arm still swings with the walk. `chop(tree, n, seed)` fells a tree in n blows: the axe follows `swing.js`, the hands follow
+the axe, and `before(dt)` says how many blows have just landed, so the chips and the ring's tick come with the edge. `stop()`
+lets a blow already coming down land, or eases a draw-back away. A new tool is a row in `TOOLS` (swing.js): its size, its
+handle's middle line and thickness, its edge, and where the hands go. One chop is one inch of trunk (`CHOPS_AN_INCH`, logic.js).
 
 ## The dials, and how a governor would turn them
 

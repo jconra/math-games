@@ -5,29 +5,30 @@
 //   items.js (the things, wire and textured)  board.js (their three looks side by side)  inventory.js (crate, your own)
 //   chop.js (prompt, card, ring, fall)  beam.js (the storage bar and the beam into it)  marks.js (partner, hunger)
 //   map.js  plan.js  dials.js (what a governor turns)  logic.js (the sums)  walk.js, people.js, stage.js (the clearing)
-//   ?view=orbit|walk|plan|crate|tree|fire  ?math=0  ?icons=A|B|C  ?beam=A|B  ?q=potato|normal|gaming  ?studio (no menus)
+//   swing.js, grip.js (a tool in a closed hand, the axe's swing)
+//   ?view=orbit|walk|plan|crate|tree|fire  ?math=0  ?you=woman  ?icons=A|B|C  ?beam=A|B  ?q=potato|normal|gaming  ?studio (no menus)
 //   ?board (the ten things alone, on plain dark)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { makeMenus } from './windows.js?v=1';
+import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { DIALS, setTier, on } from './dials.js?v=1';
-import { HU, Panel } from './holo.js?v=1';
+import { HU, Panel } from './holo.js?v=2';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=1';
-import { setLook, lookNow } from './items.js?v=1';
-import { makeBoard, LOOKS } from './board.js?v=1';
-import { makeStage, heightAt, SPOT } from './stage.js?v=1';
-import { makePeople, PARTNER } from './people.js?v=1';
-import { makeWalk } from './walk.js?v=1';
-import { makeCrate, makeInventory, toolRow } from './inventory.js?v=1';
-import { makeChop, makePiles } from './chop.js?v=1';
-import { makeBeam, setBeam, beamNow } from './beam.js?v=1';
-import { makeMarks } from './marks.js?v=1';
-import { makeMap } from './map.js?v=1';
-import { makePlan } from './plan.js?v=1';
-import { store, count, weight, hungerWord } from './logic.js?v=1';
+import { setLook, lookNow } from './items.js?v=2';
+import { makeBoard, LOOKS } from './board.js?v=2';
+import { makeStage, heightAt, SPOT } from './stage.js?v=2';
+import { makePeople, PARTNER } from './people.js?v=2';
+import { makeWalk } from './walk.js?v=2';
+import { makeCrate, makeInventory, toolRow } from './inventory.js?v=2';
+import { makeChop, makePiles } from './chop.js?v=2';
+import { makeBeam, setBeam, beamNow } from './beam.js?v=2';
+import { makeMarks } from './marks.js?v=2';
+import { makeMap } from './map.js?v=2';
+import { makePlan } from './plan.js?v=2';
+import { store, count, weight, hungerWord } from './logic.js?v=2';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const coarse = matchMedia('(pointer: coarse)').matches, board0 = Q.has('board'), studio = Q.has('studio') || board0; if (studio) document.body.classList.add('studio');

@@ -2,11 +2,11 @@
 // parts and materials on a panel beside it. The blue grid is thrown on the ground, and posts snap to it, only while Shift is
 // held or Snap is ticked (the game's maker: "holding shift or selecting a checkbox will snap it onto a grid").
 import * as THREE from 'three';
-import { Panel, HU, LIGHT } from './holo.js?v=1';
+import { Panel, HU, LIGHT } from './holo.js?v=2';
 import { drawFrame, drawButton, glow, outline, INK } from './frame.js?v=1';
 import { write } from './type.js?v=1';
-import { fence, sides, long, postsAlong, snap, count } from './logic.js?v=1';
-import { heightAt } from './stage.js?v=1';
+import { fence, sides, long, postsAlong, snap, count } from './logic.js?v=2';
+import { heightAt } from './stage.js?v=2';
 
 const UP = 1.25, RAILS = [0.35, 0.75, 1.12], MOST = 400;
 export function makePlan(A) {

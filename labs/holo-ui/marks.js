@@ -2,13 +2,13 @@
 // a tick with the distance when they are far off and shows as a faint tick through trees; and, when you are hungry, food
 // asked for over the fire pit.
 import * as THREE from 'three';
-import { Panel, makeCone, LIGHT, keepIn } from './holo.js?v=1';
+import { Panel, makeCone, LIGHT, keepIn } from './holo.js?v=2';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=1';
-import { hungerWord, pace } from './logic.js?v=1';
-import { faceYaw } from './inventory.js?v=1';
-import { PARTNER } from './people.js?v=1';
-import { heightAt, SPOT } from './stage.js?v=1';
+import { hungerWord, pace } from './logic.js?v=2';
+import { faceYaw } from './inventory.js?v=2';
+import { PARTNER } from './people.js?v=2';
+import { heightAt, SPOT } from './stage.js?v=2';
 
 const pxAt = (camera, p, H) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / H;
 export const FAR = 13;                     // metres past which the marker is a tick alone

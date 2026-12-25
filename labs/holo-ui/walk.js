@@ -2,8 +2,8 @@
 // clicked; the camera behind their shoulder or at their eyes; the view from above for planning. Drag to look round (the
 // pointer is never locked: it is needed for the holograms).
 import * as THREE from 'three';
-import { heightAt, SPOT } from './stage.js?v=1';
-import { pace } from './logic.js?v=1';
+import { heightAt, SPOT } from './stage.js?v=2';
+import { pace } from './logic.js?v=2';
 
 const WALK = 1.75, RUN = 4.0, EDGE = 24, clamp = THREE.MathUtils.clamp, turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 export function makeWalk(A) {
