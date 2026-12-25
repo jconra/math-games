@@ -7,11 +7,11 @@
 //       before it, but go to a place beside you
 //   F.behind: how long they have been held up or far behind you (s); F.leap(dt, far, seen(x, z)) -> a place on your tracks to go on from, when they
 //       are so far back that they will not come up with you by themselves, there and here out of sight (else null)
-// go: metres from you at which they set off, stop: at which they stand; beside, behind: their place by you as you walk (level with you, a
+// go: metres from you at which they set off, stop: at which they stand; enough: near enough to you, while you stand, if there is no way nearer; beside, behind: their place by you as you walk (level with you, a
 // little ahead for they always trail it a little: behind you they would be at the camera's elbow, at the picture's edge); slim: the same two on a screen held upright; room: they
 // never come nearer than this; crumb: metres between your tracks kept; run: past this far off they run
 // (most: as fast as they run; late: faster still when they are this far behind)
-export const FOLLOW = { go: 3.3, stop: 2.1, beside: 1.9, behind: -0.3, slim: [1.15, -1.0], room: 1.0, crumb: 0.35, crumbs: 400, run: 7, walk: 1.45, most: 4.7, late: [6, 5.8] };
+export const FOLLOW = { go: 3.3, stop: 2.1, enough: 4, beside: 1.9, behind: -0.3, slim: [1.15, -1.0], room: 1.0, crumb: 0.35, crumbs: 400, run: 7, walk: 1.45, most: 4.7, late: [6, 5.8] };
 // FAR BEHIND: further off than this for so long, they are put back on your own tracks, so far behind you, where you do not see it
 export const FAR = { off: 24, secs: 2.5, back: [11, 26] };
 // IN THE WAY of what you see: from the eye, nearer than `near` and within `wide` radians of the way it looks, or nearer than `far` and in the middle
@@ -43,7 +43,8 @@ export function makeFollow({ side = 1 } = {}) {
       if (!F.aside) F.stood = 0;                         // (nowhere just now: looked for again in a while)
     }
     if (F.aside) { const l = Math.hypot(F.aside[0] - me.x, F.aside[1] - me.z); if (l < 0.15) { F.aside = null; F.stood = 0; F.v = 0; F.going = false; return null; } F.v += Math.max(-7 * dt, Math.min(4 * dt, Math.min(1.35, 0.35 + l * 1.4) - F.v)); return { x: F.aside[0], z: F.aside[1], v: F.v }; }
-    if (F.going ? d < FOLLOW.stop && seen && you.speed < 0.3 : d > FOLLOW.go || !seen && d > 1.6) F.going = !F.going;
+    // (you stand: what lies between you, a felled trunk, a heap, does not set them off again. They would only go round and round to see over it)
+    const still = you.speed < 0.3; if (F.going ? d < FOLLOW.stop && seen && still : d > FOLLOW.go || !seen && d > 1.6 && !still) F.going = !F.going;
     if (!F.going) { F.v = 0; return null; }
     // their own place by you, if they can walk straight to it; else you, if in sight; else the last of your tracks they can walk to
     const s = Math.sin(you.heading), c = Math.cos(you.heading), [aside, back] = slim ? FOLLOW.slim : [FOLLOW.beside, FOLLOW.behind], spot = (k) => [you.x - s * back + c * aside * k, you.z - c * back - s * aside * k];
@@ -52,7 +53,8 @@ export function makeFollow({ side = 1 } = {}) {
     if (!to && seen && d > FOLLOW.stop) to = [you.x, you.z];
     if (!to) { for (let i = T.length - 1; i >= 0; i--) if (clear(me.x, me.z, T[i][0], T[i][1])) { to = T[i]; T.splice(0, Math.max(0, i - 1)); break; } if (!to) { F.lost += dt; to = T[0] || [you.x, you.z]; } else F.lost = 0; } else F.lost = 0;
     const left = Math.hypot(to[0] - me.x, to[1] - me.z);
-    if (direct && left < 0.3 && you.speed < 0.3) { F.going = false; F.v = 0; return null; }
+    // (at their place; or as near to you as they get, on your tracks or with no way to you at all, and you stand: they stand too)
+    if (still && (direct ? left < 0.3 : d < FOLLOW.enough && (left < 0.3 || F.lost > 0))) { F.going = false; F.v = 0; return null; }
     if (d < FOLLOW.room && !direct) { F.v = 0; return null; }
     // (as fast as you, and a little faster the further off they are; easing to a stop at their place)
     const want = Math.min(d > FOLLOW.late[0] && you.speed > 1 || d > 12 ? FOLLOW.late[1] : FOLLOW.most, direct ? Math.max(you.speed + (left - 0.5) * 0.7, Math.min(1.1, left * 1.6)) : Math.max(FOLLOW.walk, you.speed * 0.9 + Math.max(0, d - FOLLOW.go) * 0.5));
