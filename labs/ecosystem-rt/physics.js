@@ -153,14 +153,16 @@ export function nearestTo(n, comp, own, gi, gj, si, sj) {
 // inside it, and which pieces touch which across the squares' sides. A long way is looked for over the pieces first (a few thousand, not a million cells), then
 // cell by cell only through those pieces and the ones beside them.
 const BLK = 16;
-export function piecesOf(n, m) {
+// (`fence`: a built fence's own steps, fence.js: `cut` shuts a step between two squares, `links` join two through a gap)
+export function piecesOf(n, m, fence = null) {
   const P = new Int32Array(n * n).fill(-1), st = new Int32Array(BLK * BLK * 4), X = [], Y = []; let np = 0;
   for (let c0 = 0; c0 < n * n; c0++) { if (m[c0] !== 1 || P[c0] >= 0) continue; const bi = ((c0 % n) / BLK) | 0, bj = ((c0 / n) / BLK) | 0; let sp = 0, sx = 0, sy = 0, k = 0; st[sp++] = c0; P[c0] = np;
     while (sp) { const c = st[--sp], x = c % n, y = (c / n) | 0; sx += x; sy += y; k++;
-      for (let d = 0; d < 4; d++) { const a = x + DI[d], b = y + DJ[d]; if (a < 0 || b < 0 || a >= n || b >= n || ((a / BLK) | 0) !== bi || ((b / BLK) | 0) !== bj) continue; const q = b * n + a; if (m[q] === 1 && P[q] < 0) { P[q] = np; st[sp++] = q; } } }
+      for (let d = 0; d < 4; d++) { const a = x + DI[d], b = y + DJ[d]; if (a < 0 || b < 0 || a >= n || b >= n || ((a / BLK) | 0) !== bi || ((b / BLK) | 0) !== bj) continue; if (fence !== null && (fence.cut[c] >> d & 1)) continue; const q = b * n + a; if (m[q] === 1 && P[q] < 0) { P[q] = np; st[sp++] = q; } } }
     X.push(sx / k); Y.push(sy / k); np++; }
   const N = Array.from({ length: np }, () => new Set());
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const p = P[y * n + x]; if (p < 0) continue; for (let d = 0; d < 3; d += 2) { const a = x + DI[d], b = y + DJ[d]; if (a >= n || b >= n) continue; const q = P[b * n + a]; if (q >= 0 && q !== p) { N[p].add(q); N[q].add(p); } } }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const p = P[y * n + x]; if (p < 0) continue; for (let d = 0; d < 3; d += 2) { const a = x + DI[d], b = y + DJ[d]; if (a >= n || b >= n || (fence !== null && (fence.cut[y * n + x] >> d & 1))) continue; const q = P[b * n + a]; if (q >= 0 && q !== p) { N[p].add(q); N[q].add(p); } } }
+  if (fence !== null) for (const [c, L] of fence.links) for (const l of L) { const p = P[c], q = P[l.to]; if (p >= 0 && q >= 0 && p !== q) { N[p].add(q); N[q].add(p); } }
   const start = new Int32Array(np + 1); for (let p = 0; p < np; p++) start[p + 1] = start[p] + N[p].size; const to = new Int32Array(start[np]); for (let p = 0, i = 0; p < np; p++) for (const q of N[p]) to[i++] = q;
   return { n: np, piece: P, x: Float32Array.from(X), y: Float32Array.from(Y), start, to, g: new Float64Array(np), from: new Int32Array(np), seen: new Int32Array(np), shut: new Int32Array(np), allow: new Int32Array(np), tag: 0 };
 }
@@ -178,8 +180,8 @@ export function alongPieces(C, s, e) {
 }
 // (the most squares looked at for one way. Giving up sooner was tried in rounds twenty-seven and twenty-nine: at 45 and 30 thousand no time was saved, at 15 and under animals got stuck two to five times as often)
 const MOST_SQUARES = 60000;
-export function findFine(n, ways, si, sj, gi, gj, { goalR = 1.5, maxNodes = MOST_SQUARES, least = 0, piece = null, allow = null, tag = 0 } = {}) {
-  const N = n * n, hs = octile(si - gi, sj - gj, goalR);
+export function findFine(n, ways, si, sj, gi, gj, { goalR = 1.5, maxNodes = MOST_SQUARES, least = 0, piece = null, allow = null, tag = 0, links = null } = {}) {
+  const N = n * n, by = links !== null ? new Map() : null, hs = octile(si - gi, sj - gj, goalR);
   if (least >= hs - 0.5 && least > 0) return null;   // (nowhere it can get to is nearer than where it stands)
   if (CELLI === null || CELLI.length !== N * 2 || STAMP > 1e8) { const buf = new ArrayBuffer(N * 8); CELLF = new Float32Array(buf); CELLI = new Int32Array(buf); const hb = new ArrayBuffer(HEAP * 8); HEAPF = new Float32Array(hb); HEAPE = new Int32Array(hb); STAMP = 0; }
   const cf = CELLF, ci = CELLI, hf = HEAPF, he = HEAPE, stamp = ++STAMP; let hn = 1;
@@ -204,7 +206,7 @@ export function findFine(n, ways, si, sj, gi, gj, { goalR = 1.5, maxNodes = MOST
     if (++popped > maxNodes) break;
     if (hc < bestH) { bestH = hc; best = c; if (hc <= least) stopK = popK + 0.25; }
     if ((i - gi) * (i - gi) + (j - gj) * (j - gj) <= g2) { goal = c; break; }
-    const from = ci[c * 2 + 1] & 15; let w = ways[c]; if (from !== 8 && ways[c - DJ[from] * n - DI[from]] === 255) w &= ONWARD[from];
+    const from = ci[c * 2 + 1] & 15; let w = ways[c]; if (from < 8 && ways[c - DJ[from] * n - DI[from]] === 255) w &= ONWARD[from];
     for (; w !== 0; w &= w - 1) {
       const d = 31 - Math.clz32(w & -w), ni = i + DI[d], nj = j + DJ[d], q = nj * n + ni, ng = gc + (d > 3 ? 1.4142 : 1), o = q * 2;
       if (piece !== null && allow[piece[q]] !== tag) continue;   // (only along the way the coarse map gave)
@@ -215,8 +217,12 @@ export function findFine(n, ways, si, sj, gi, gj, { goalR = 1.5, maxNodes = MOST
       while (p > 0) { const u = (p - 1) >> 1, ku = he[u << 1]; if (ku <= k) break; he[p << 1] = ku; he[(p << 1) + 1] = he[(u << 1) + 1]; p = u; }
       he[p << 1] = k; he[(p << 1) + 1] = q;
     }
+    // (through a gap in a fence, fence.js: marked 9, and `by` says where from)
+    if (links !== null && links.has(c)) for (const l of links.get(c)) {
+      const q = l.to, ni = q % n, nj = (q / n) | 0, ng = gc + l.steps, o = q * 2; if (piece !== null && allow[piece[q]] !== tag) continue; if ((ci[o + 1] >> 4 === stamp && !(ng < cf[o])) || hn >= HEAP) continue; cf[o] = ng; ci[o + 1] = stamp << 4 | 9; by.set(q, c);
+      let p = hn++; hf[p << 1] = ng + octile(ni - gi, nj - gj, goalR); const k = he[p << 1]; while (p > 0) { const u = (p - 1) >> 1, ku = he[u << 1]; if (ku <= k) break; he[p << 1] = ku; he[(p << 1) + 1] = he[(u << 1) + 1]; p = u; } he[p << 1] = k; he[(p << 1) + 1] = q; }
   }
   const end = goal >= 0 ? goal : best; if (goal < 0 && bestH >= hs - 0.5) return null;
-  const out = []; for (let c = end; ;) { out.push(c); const d = ci[c * 2 + 1] & 15; if (d === 8) break; c -= DJ[d] * n + DI[d]; } out.reverse();
+  const out = []; for (let c = end; ;) { out.push(c); const d = ci[c * 2 + 1] & 15; if (d === 8) break; c = d === 9 ? by.get(c) : c - (DJ[d] * n + DI[d]); } out.reverse();
   out.reached = goal >= 0; out.nodes = popped; return out;
 }

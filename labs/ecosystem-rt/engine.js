@@ -17,6 +17,7 @@ import { G } from './traits.js?v=34';
 import { sicken } from './health.js?v=34';
 import { groupsNow } from './herds.js?v=34';
 import { loadLand } from './island.js?v=34';
+import { changeFence } from './fence.js?v=1';
 import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=34';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
 const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
@@ -217,6 +218,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
       sendLand();
     }
     else if (m.type === 'move') { const a = sim.animals.find((x) => x.id === m.id); if (a && sim.world.canWalk(m.x, m.y, a)) { a.x = m.x; a.y = m.y; a.homeX = m.x; a.homeY = m.y; a.cell = sim.world.cellAt(m.x, m.y); a.bank = sim.world.bank[a.cell]; a.thinkAt = sim.tick; a.x0 = a.x; a.y0 = a.y; a.vx = a.vy = 0; a.last = sim.tick; a.next = sim.tick + 1; sim.nextDue = Math.min(sim.nextDue, a.next); sendFrame(); } }
+    else if (m.type === 'fence') changeFence(sim, m);   // (a built fence's pieces put up and taken down, fence.js)
     else if (m.type === 'sicken') { const a = sim.animals.find((x) => x.id === m.id); if (a) { a.immuneUntil = 0; sicken(sim, a); sim.note('A sickness was started by hand in a ' + sim.lines[a.lin].name); } }
     else if (m.type === 'bench') {
       // (for timing the lab: fill the map to `n` animals, in the starters' shares, and count the steps run in a few seconds)
