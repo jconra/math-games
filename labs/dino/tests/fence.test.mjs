@@ -2,11 +2,11 @@
 // again, and what it is to someone on foot. (What it is to the animals: labs/ecosystem-rt/tests/fence.test.mjs.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fence, postsAlong, sides } from '../../holo-ui/logic.js?v=5';
+import { fence, postsAlong, sides } from '../../holo-ui/logic.js?v=6';
 import { LOOK, LOOKS, GATE, GROUND, piecesOf, canStand, makeFences, solids, bars, leafEnd, turnOf } from '../fence.js?v=1';
 import { makeFencing } from '../fencing.js?v=1';
 import { things, step, BODY } from '../walk.js?v=2';
-import { makeStore } from '../gather.js?v=1';
+import { makeStore } from '../gather.js?v=2';
 import { BUILT, DIALS, setTier } from '../dials.js?v=2';
 
 const RING = [[0, 0], [11, 0], [13.4, 9], [2, 12.2]], LINE = [[0, 0], [7, 0], [7, 5.5]];
