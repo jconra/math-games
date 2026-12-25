@@ -586,11 +586,11 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   }
   const loaded = (async () => {
     if (gentle) {
-      say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await Promise.all([bringAnimals(), asked && findHerd(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); })()]); await felled.ready(); if (fencing.any) await fencing.begin(); if (asked && start) await herdAhead(); await firstLook();
+      say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await Promise.all([bringAnimals(), asked && findHerd(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); })()]); await felled.ready(); if (fencing.any) await fencing.begin({ breathe: gentle ? breathe : null, eye: (eye || camera).position }); if (asked && start) await herdAhead(); await firstLook();
       while (until !== null || !st.buf) await nextFrame(); onProgress(1, 'Ready');
     } else await Promise.all([bringAnimals().catch((e) => { throw new Error('The models could not be loaded: ' + (e.message || e)); }), new Promise((go, no) => setTimeout(() => { try { readyPlants(drain(makePlantSteps())); const herdIn = asked && findHerd(); if (gather) boulders = drain(makeBoulderSteps()); if (herdIn) herdIn.then(go, no); else go(); } catch (e) { no(new Error('The plants could not be made: ' + (e.message || e))); } }, 50))]);
     if (asked && start) while (until !== null || !st.buf) await nextFrame();          // (begun late: it is waited for, or its animals would appear out of nothing)
-    if (fencing.any) await fencing.begin();
+    if (fencing.any) await fencing.begin({ breathe: gentle ? breathe : null, eye: (eye || camera).position });
     return isle;
   })();
   loaded.catch((e) => onTrouble(e.message || String(e)));

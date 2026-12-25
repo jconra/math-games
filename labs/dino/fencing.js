@@ -28,8 +28,11 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
     if (!running) return; const now = new Map(built.flatMap((p) => solids(p)).map((s) => [s[0], s])), put = [], take = []; for (const [id, s] of now) { const was = told.get(id); if (!was || was.some((v, i) => v !== s[i])) { put.push(s); if (was) take.push(id); told.set(id, s); } }
     for (const id of [...told.keys()]) if (!now.has(id)) { take.push(id); told.delete(id); } if (put.length || take.length) post({ type: 'fence', put, take });
   }
-  // THE DRAWING, made when the first run is laid, so its shaders are ready before the first piece stands
-  const begin = () => (coming ||= (async () => { const w = await draw(); for (const p of built) w.stand(p, { secs: 0 }); W = w; offs.push(onDial('fenceFine', (v, s) => W.setFine(s)), onDial('fenceFull', (v) => W.setFull(v))); return W; })().catch((e) => { onTrouble('The fence could not be drawn: ' + (e.message || e)); }));
+  // THE DRAWING, made when the first run is laid, so its shaders are ready before the first piece stands. As a saved island loads, a piece at a time with a breath between (`breathe`, `eye`:
+  // island.js), then whatever was built or taken down meanwhile
+  const begin = ({ breathe = null, eye = null } = {}) => (coming ||= (async () => {
+    const w = await draw(); if (breathe) { for (const p of [...built]) { w.stand(p, { secs: 0 }); await breathe(); } if (eye) while (w.update(0, eye, 1) > 0) await breathe(); }
+    for (const p of built) w.stand(p, { secs: 0 }); for (const p of [...w.recs.keys()]) if (!p.built) w.fall(p); W = w; offs.push(onDial('fenceFine', (v, s) => W.setFine(s)), onDial('fenceFull', (v) => W.setFull(v))); return W; })().catch((e) => { onTrouble('The fence could not be drawn: ' + (e.message || e)); }));
   refresh(); if (built.length) for (const p of built) for (const s of solids(p)) told.set(s[0], s);
   const api = {
     looks: LOOKS, look: LOOK,

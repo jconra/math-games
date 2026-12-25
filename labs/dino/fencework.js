@@ -283,8 +283,9 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
     stand(p, { secs = UP_SECS } = {}) { const was = recs.get(p); if (was && was.born > 0) return; recs.set(p, { p, born: secs > 0 ? clock : 0.001, turn: turnOf(p), v: 0, done: 0 }); if (secs > 0) moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
     fall(p) { const r = recs.get(p); if (!r || r.born < 0) return; r.born = -clock; r.done = clock + DOWN_SECS; moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
     swing(p) { if (recs.has(p)) moving.add(p); }, turn: (p) => { const r = recs.get(p); return r ? r.turn : turnOf(p); },
-    update(dt, eye) {
-      clock += Math.max(0, Math.min(0.1, dt)); U.fClock.value = clock; U.fEye.value.copy(eye); if (!recs.size) return;
+    // (`most`: no more than so many pieces laid in full now, for a page still loading; -> how many are waiting)
+    update(dt, eye, most) {
+      clock += Math.max(0, Math.min(0.1, dt)); U.fClock.value = clock; U.fEye.value.copy(eye); if (!recs.size) return 0;
       for (const p of [...moving]) {
         const r = recs.get(p); if (!r) { moving.delete(p); continue; } if (r.born < 0) { if (clock > r.done) { moving.delete(p); recs.delete(p); far.drop(p); near.drop(p); } continue; }
         // (the leaf: it gathers way, and slows as it comes to its stop)
@@ -292,10 +293,10 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
         if (clock - r.born > UP_SECS + 0.4) moving.delete(p);
       }
       // (which pieces the near mesh holds: laid in a little before they are near enough to show there, a few a frame; all at once when the eye has jumped)
-      const R = U.fBand.value.y, jump = !eyeWas || Math.hypot(eye.x - eyeWas.x, eye.z - eyeWas.z) > 6; let left = jump ? 1e9 : A_FRAME; eyeWas = { x: eye.x, z: eye.z }; const want = [];
+      const R = U.fBand.value.y, jump = !eyeWas || Math.hypot(eye.x - eyeWas.x, eye.z - eyeWas.z) > 6; let left = most ?? (jump ? 1e9 : A_FRAME), laid = 0; eyeWas = { x: eye.x, z: eye.z }; const want = [];
       for (const p of recs.keys()) { const d = Math.hypot((p.a[0] + p.b[0]) / 2 - eye.x, (p.a[1] + p.b[1]) / 2 - eye.z), has = near.used.has(p); if (has && d > R + AHEAD * 2) near.drop(p); else if (!has && d < R + AHEAD) want.push([d, p]); }
-      if (want.length) { want.sort((a, b) => a[0] - b[0]); for (const [d, p] of want) { if (left-- <= 0 && d > R) break; near.put(p, lay(p, FINE[fine])); } }
-      near.send(); far.send(); for (const q of [near, far]) if (q.mesh) q.mesh.visible = on && q.used.size > 0;
+      if (want.length) { want.sort((a, b) => a[0] - b[0]); for (const [d, p] of want) { if (left-- <= 0 && (most !== undefined || d > R)) break; near.put(p, lay(p, FINE[fine])); laid++; } }
+      near.send(); far.send(); for (const q of [near, far]) if (q.mesh) q.mesh.visible = on && q.used.size > 0; return want.length - laid;
     },
     // the dials: how fine, how far in full
     setFine(k) { k = Math.max(0, Math.min(FINE.length - 1, k)); if (k === fine) return; fine = k; const L2 = [...near.used.keys()]; near.empty(); near.v = NEAR_CAP[fine][0]; near.k = NEAR_CAP[fine][1]; for (const p of L2) near.put(p, lay(p, FINE[fine])); },

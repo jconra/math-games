@@ -77,3 +77,11 @@ test('a gate\'s leaf hangs on its first post, and what is solid of it is where i
 });
 
 test('its two dials turn with the island\'s qualities', () => { for (const [k, d] of Object.entries(BUILT)) { assert.ok(!DIALS[k] && d.about && d.steps.length === d.values.length, k); setTier('potato'); assert.equal(d.step, 0); setTier('gaming'); assert.equal(d.step, d.steps.length - 1); setTier('normal'); } });
+
+test('a saved fence is laid a piece at a time as its island loads, and what was built or taken down meanwhile comes out right', async () => {
+  const one = makeFences(), r = one.lay({ points: [[0, 0], [20, 0]] }); one.build(r.pieces.filter((q) => q.n !== 9).map((q) => q.id)); const saved = JSON.parse(JSON.stringify(one.saved()));
+  const stands = new Set(), recs = new Map(), log = []; let near = 4; const W = { recs, stand(p) { if (recs.has(p)) return; recs.set(p, 1); stands.add(p.id); log.push('p'); }, fall(p) { recs.delete(p); stands.delete(p.id); }, update(dt, eye, most) { assert.deepEqual([dt, most], [0, 1]); if (near) near--; log.push('n'); return near; }, setFine() {}, setFull() {}, turn: () => 0 };
+  const F = makeFencing({ L: { world: 4000 }, saved, near: () => ({ trunks: [], fallen: [], boulders: [], pieces: [], stumps: [] }), heightAt: () => 5, waterDepthAt: () => 0, post() {}, draw: async () => W, onTrouble: (t) => assert.fail(t) });
+  await F.begin({ eye: {}, breathe: async () => { log.push('.'); if (log.filter((q) => q === '.').length === 3) { assert.equal(F.drawing, null); F.api.takeDown(['f1.0']); F.api.build(['f1.9']); } } });
+  assert.deepEqual([...stands].sort(), ['f1.1', 'f1.2', 'f1.3', 'f1.4', 'f1.5', 'f1.6', 'f1.7', 'f1.8', 'f1.9'].sort()); assert.ok(!/pp|nn/.test(log.join('').slice(0, 24)), 'a breath after each: ' + log.join('')); assert.equal(near, 0);
+});
