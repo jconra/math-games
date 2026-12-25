@@ -106,10 +106,10 @@ const LOOK = {
   rails(B) {
     const { Y, q, piece: p } = B, { l, t, n } = frameOf(p), R = 0.082, run = p.run, last = run.closed && run.pieces.length % 2 === 1 && p.n === run.pieces.length - 1, side = p.n % 2 ? -1 : 1, N = n.map((v) => v * side), foot = footOf(B), ga = B.g(...p.a), gb = B.g(...p.b);
     own(B, (at, s) => post(B, at, s, R * (0.93 + 0.16 * hash(s, 1)), LOOKS.rails.tall + 0.1 * (hash(s, 2) - 0.25)));
-    railsFor(LOOKS.rails.tall).forEach((h, i) => {
-      const s = seedOf(p, i * 13), r = 0.047 + 0.013 * hash(s, 41), flip = (p.n + i) % 2, y = h + (hash(s, 42) - 0.5) * 0.05 + (last ? (i === 2 ? -0.13 : 0.13) : 0), e0 = 0.13 + 0.17 * hash(s, 43), e1 = 0.13 + 0.17 * hash(s, 44), up = (gb - ga) / l, off = R + r - 0.008, at = (d) => [p.a[0] + t[0] * d + N[0] * off, ga + up * d + y, p.a[1] + t[2] * d + N[2] * off];
-      Y.wait = 0.3 + i * 0.14; Y.wear(woodFor(s), lightOf(s)); Y.log(at(-e0), at(l + e1), flip ? r * 1.12 : r * 0.86, flip ? r * 0.86 : r * 1.12, q, s, { ends: [q.ends, q.ends], foot, bow: 0.015 });
-      for (const [P, g, k] of [[p.a, ga, 0], [p.b, gb, 1]]) Y.lash([P[0], g + y, P[1]], t, N, R, r, q, foot, 0.72 + i * 0.1 + k * 0.05);
+    railsFor(LOOKS.rails.tall).forEach((h, i, all) => { const up1 = i / (all.length - 1); // (the topmost of them comes last, however many there are)
+      const s = seedOf(p, i * 13), r = 0.047 + 0.013 * hash(s, 41), flip = (p.n + i) % 2, y = h + (hash(s, 42) - 0.5) * 0.05 + (last ? (up1 === 1 ? -0.13 : 0.13) : 0), e0 = 0.13 + 0.17 * hash(s, 43), e1 = 0.13 + 0.17 * hash(s, 44), up = (gb - ga) / l, off = R + r - 0.008, at = (d) => [p.a[0] + t[0] * d + N[0] * off, ga + up * d + y, p.a[1] + t[2] * d + N[2] * off];
+      Y.wait = 0.3 + up1 * 0.28; Y.wear(woodFor(s), lightOf(s)); Y.log(at(-e0), at(l + e1), flip ? r * 1.12 : r * 0.86, flip ? r * 0.86 : r * 1.12, q, s, { ends: [q.ends, q.ends], foot, bow: 0.015 });
+      for (const [P, g, k] of [[p.a, ga, 0], [p.b, gb, 1]]) Y.lash([P[0], g + y, P[1]], t, N, R, r, q, foot, 0.72 + up1 * 0.2 + k * 0.05);
     });
   },
   // upright logs side by side, hewn to points, tied to one long pole along the inside
@@ -158,8 +158,8 @@ function gate(B) {
     bar(at(from + 0.05, 0.56, r + 0.12), at(to - 0.05, 1.54, r + 0.12), 0.04, 44, 0.8);
   } else {
     const r = 0.042, hi = tall - 0.04, rails = look === 'rails' ? railsFor(tall) : [0.2, hi - 0.1]; bar(at(from + r, clear), at(from + r, hi + 0.05), r * 1.1, 0, 0.25); bar(at(to - r, clear), at(to - r, hi + 0.05), r * 1.1, 1, 0.3);
-    rails.forEach((y, i) => { bar(at(from - 0.02, y, r * 1.8), at(to + 0.02, y, r * 1.8), r * 0.95, 10 + i, 0.42 + i * 0.1); for (const d of [from + r, to - r]) Y.lash(at(d, y), t, n, r, r * 0.95, q, foot, 0.8 + i * 0.1); });
-    if (look === 'rails') bar(at(from + 0.06, rails[0] + 0.03, -r * 1.7), at(to - 0.06, rails[2] - 0.03, -r * 1.7), r * 0.85, 20, 0.7); else { for (const k of [1, 2]) bar(at(from + long * k / 3, clear + 0.04), at(from + long * k / 3, hi), 0.024, 30 + k, 0.4); weave(B, 3, hi - 0.03, clear + 0.06, (j, off) => { const e = Math.max(0.04, Math.min(2.96, j)), x = at(from + long * e / 3, 0, off); return x; }, n, 0.45, 0); }
+    rails.forEach((y, i, all) => { const late = 0.1 * i * Math.min(1, 2 / (all.length - 1)); bar(at(from - 0.02, y, r * 1.8), at(to + 0.02, y, r * 1.8), r * 0.95, 10 + i, 0.42 + late); for (const d of [from + r, to - r]) Y.lash(at(d, y), t, n, r, r * 0.95, q, foot, 0.8 + late); });
+    if (look === 'rails') bar(at(from + 0.06, rails[0] + 0.03, -r * 1.7), at(to - 0.06, rails.at(-1) - 0.03, -r * 1.7), r * 0.85, 20, 0.7); else { for (const k of [1, 2]) bar(at(from + long * k / 3, clear + 0.04), at(from + long * k / 3, hi), 0.024, 30 + k, 0.4); weave(B, 3, hi - 0.03, clear + 0.06, (j, off) => { const e = Math.max(0.04, Math.min(2.96, j)), x = at(from + long * e / 3, 0, off); return x; }, n, 0.45, 0); }
   }
   // (its hinges: rope round the post and the leaf's first upright; the two that hold it when it is shut are on the other side of the post)
   const u = look === 'palisade' ? 0.085 : 0.046; for (const y of [0.42, tall - 0.28]) { Y.band([p.a[0], ga + y, p.a[1]], [0, 1, 0], t, rp, u, 0, { ...q }, foot, 0.95, 0.03); }

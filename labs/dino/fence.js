@@ -20,8 +20,13 @@ export const LOOKS = {
   palisade: { tier: 'wood', name: 'Pointed logs', tall: 2.3, half: 0.13 },
   wattle: { tier: 'wood', name: 'Woven branches', tall: 1.5, half: 0.09 },
 };
-//   (the plan in light: how high its posts and its three rails are, labs/holo-ui/plan.js UP and RAILS. A fence as high has its rails just there; a higher or lower one in the same shares)
-export const LIGHT = { tall: 1.25, rails: [0.35, 0.75, 1.12] }, railsFor = (tall) => LIGHT.rails.map((h) => h * tall / LIGHT.tall);
+//   (the plan in light: how high its posts and its three rails are, labs/holo-ui/plan.js UP and RAILS. A fence as high has its rails just there. The top rail goes up with the posts,
+//   and a taller fence has more rails under it, no further apart than the plan's, so nobody steps through a tall one either)
+export const LIGHT = { tall: 1.25, rails: [0.35, 0.75, 1.12] };
+export function railsFor(tall) {
+  const k = tall / LIGHT.tall, [low, , top] = LIGHT.rails, gap = (top - low) / 2, n = Math.max(3, 1 + Math.ceil((top * k - low) / gap - 0.35)); if (n === 3) return LIGHT.rails.map((h) => h * k);
+  return Array.from({ length: n }, (_, i) => low + (top * k - low) * i / (n - 1));
+}
 //   GATE: a gate is one piece wide (2 m at most, from post to post), and how far its leaf swings, radians
 export const GATE = { post: 0.13, leaf: 0.05, wide: 1.62, secs: 1.1 };
 //   GROUND: where a piece cannot stand: water over the knee; ground that rises more than this for each metre along (a cliff: steeper than a person

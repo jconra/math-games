@@ -89,5 +89,6 @@ test('a saved fence is laid a piece at a time as its island loads, and what was 
 
 test('the rails are where the plan in light has them, and follow the fence\'s height', () => {
   const m = readFileSync(new URL('../../holo-ui/plan.js', import.meta.url), 'utf8').match(/const UP = ([\d.]+), RAILS = (\[[^\]]+\])/); assert.ok(m, 'plan.js says it another way now'); assert.deepEqual([+m[1], JSON.parse(m[2])], [LIGHT.tall, LIGHT.rails]);
-  assert.deepEqual(railsFor(LIGHT.tall), LIGHT.rails); for (const t of [1, 2]) { const r = railsFor(t); assert.ok(r[2] < t && r[2] > t * 0.85 && r[0] < r[1] && r[1] < r[2], String(r)); }
+assert.deepEqual(railsFor(LIGHT.tall), LIGHT.rails);
+  for (const t of [1, 1.25, 1.5, 1.8, 2.2, 3]) { const r = railsFor(t), gaps = r.slice(1).map((h, i) => h - r[i]); assert.ok(r.at(-1) < t && r.at(-1) > t * 0.85, `the top rail of a fence ${t} m tall is at ${r.at(-1)}`); assert.ok(Math.max(r[0], ...gaps) < 0.5 && Math.min(...gaps) > 0.25, `rails of ${t}: ${r}`); }
 });
