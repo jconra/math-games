@@ -19,4 +19,22 @@ export const RULES = {
   // STAND-IN: when the game saves: this long after something changed, this often while you walk about, and how often it says so (seconds; the first
   // time it always does)
   save: { after: 2, walking: 30, say: 180 },
+  // (one more, that is no number: a gathering question's sizes come from the step you are on in the math, mathwood-valley/src/math/gathering.js deal, and
+  // never from the tree you stand at; its wood does)
+  // STAND-IN: what a tree gives, by how thick it is (metres from its middle to its bark): [this thin, so many logs] to [this thick, so many]
+  wood: { thin: [0.15, 2], thick: [1.0, 8] },
+  // STAND-IN: what a boulder gives: so many stones for each piece it breaks into (the island's own number of pieces, by its size). One smaller than `least`
+  // or bigger than `most` metres across cannot be split
+  stone: { each: 1, least: 1.2, most: 9 },
+  // STAND-IN: what a bush gives, by its height in metres: a handful or two
+  berries: { small: [1.1, 8], big: [1.7, 16] },
+  // STAND-IN: what splits a boulder: the axe you carry, with the same swing (a tool's kind in labs/holo-ui/logic.js ITEMS)
+  splits: 'axe',
+  // STAND-IN: how many swings with the math off, by how thick the tree is, and by the boulder's size (metres); with the math on it is the question's own count for a tree.
+  // berries: seconds the key is held at a bush
+  swings: { tree: { small: [0.15, 3], big: [0.8, 6] }, stone: { small: [2, 3], big: [9, 5] }, berries: 1.4 },
+  // STAND-IN: does the island stand still while a question is up
+  pauses: false,
+  // STAND-IN: "Drink" shows by fresh water only once you have room for this much of a drink (0 to 100)
+  thirsty: 5,
 };

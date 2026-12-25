@@ -7,6 +7,7 @@ WASD or the arrows walk, Shift runs, drag looks round, V changes between behind 
 sign) opens and shuts the door. On a phone: a stick under the left thumb, look with the right, a tap on the sign, a round button for V.
 Once the lab has landed: I or Tab (on a phone the round button with the bag) raises what you carry and folds it away, Esc or a click beside
 it folds it too, 1 to 5 take a tool in your hand and put it away. You can walk with it up.
+E (or a click, or a tap, on the sign) at a tree, a boulder, a berry bush or fresh water: see Gathering, below.
 
 There is no build step and nothing is copied: the game is three labs in one scene, imported from where they stand.
 
@@ -16,6 +17,9 @@ There is no build step and nothing is copied: the game is three labs in one scen
 | `labs/dino/island.js` | the land, the plants, the animals, the day and the night, the animals' calls |
 | `labs/holo-ui/prompt.js`, `over.js` | the sign at the door, the marker over your partner |
 | `labs/holo-ui/logic.js`, `inventory.js`, `figure.js`, `beam.js`, `hungry.js`, `grip.js` | things and weights, the inventory, you as lines, the storage bar and its beam, "Hungry", a tool in a closed hand |
+| `labs/holo-ui/ask.js`, `swing.js` | the question's card, the ring for math off, where an axe's blow goes |
+| `mathwood-valley/src/math/gathering.js` | the questions, at each player's own step, and what becomes of an answer |
+| `pi-nebula/src/pets/petpose.js` | the stoop: a hand to the water, a hand in a bush |
 | `shared/players.js` | the save |
 | `pi-nebula/kit/crew.js`, `src/player.js`, `chase.js`, `walls.js`, `moves.js` | the people, their walking, the camera behind you |
 | `shared/governor.js`, `quality.js`, `input.js` | what this machine can carry; keys, mouse and touch |
@@ -35,7 +39,7 @@ need no page, each with its tests:
   (`through`), and how they come in with you afterwards so that the door can be shut. The charge itself is the lab's: `labs/wormhole/charge.js`
 - `behind.js` how far behind you the view may stand: in and out like something with weight, never at once
 - `steps.js` turning on the spot with steps, and walk or jog by the speed; `slope.js` feet on sloping ground; `hand.js` your hands to the door
-- `stops.js` what stops a walker outdoors: trunks, boulders, animals, water past the waist, ground too steep (felt over a stride ahead), and
+- `stops.js` what stops a walker outdoors: trunks, stumps, felled trees, boulders and their pieces, animals, water past the waist, ground too steep (felt over a stride ahead), and
   indoors a bar at the height of your head; what the view behind you comes in for (never a trunk); and the arm's length you and your partner
   keep between you (`bodies`)
 - `door.js` the door by hand and when its sign is shown, `light.js` people in the light of the room
@@ -44,10 +48,14 @@ need no page, each with its tests:
   flash's white, and while you stand in the control room with its door shut
 - `place.js` **where the lab lands and which way its door looks: `PLACE`, one number**
 - `carry.js` what you carry: the inventory, the tool in your hand, the bar and the beam, and the calls below; `ground.js` what you put down
+- `gather.js` gathering: the sign, the card or the ring, the walk to where you work, the blows, the fall, the taking, your partner standing clear.
+  `reach.js` its rules as plain sums (what is in front of you, what a thing gives, which way a tree goes over), `bite.js` the notch in the
+  bark, `bend.js` the stoop to water and bush, `arms.js` your own hands seen through your own eyes
 - `needs.js` food and water by the island's clock, and a hungry walk
 - `save.js` the save: its shape, the tidy-up of an older or a damaged one, and when it saves
 - `rules.js` **every number nobody has decided yet**, each a named stand-in: how much you can carry, what you step out with, how fast food and
-  water go and what gives them back, where "Hungry" shows, how often it saves
+  water go and what gives them back, where "Hungry" shows, how often it saves, what a tree, a boulder and a bush give, how many swings with the
+  math off, what splits a boulder, whether the island waits while a question is up
 - `sounds.js` which Sound Lab patch is heard when, how loud and how far; `people.js`, `view.js`, `signs.js` the page's pieces
 
 ## How it starts, and why there is no second loading screen
@@ -61,6 +69,29 @@ lab is changed and the island drawn a few times from its door, until its frames 
 
 There is always a shadow picture (whether there is one is built into every material). The governor's "shadows off" keeps the island out of
 it: only the lab's own plain shapes and the people are drawn in, or the sun would shine through the lab's walls.
+
+## Gathering
+
+Walk up to a tree with a wooden trunk, a boulder of 1.2 to 9 metres, a bush with ripe berries or fresh water. One sign says what can be done
+there, for one thing at a time; the door's own sign comes first. E takes the best axe to hand by itself. You step to where the blows are seen
+from behind your shoulder, and the question opens on a card beside the thing. Nothing waits meanwhile: the island goes on, and you can walk
+away. A wrong answer is another try. The right one sets you swinging, one heavy swing for each three chops; the tree falls away from you, its
+trunk goes up the beam and the stump stays. With the math off you hold the key while a ring fills, and the rest is the same;
+let go and the blows done stay done.
+
+- **What a thing gives is by its own size**, never by the answer nor by whether the math is on
+- **Walk off and it is let go of**, at any moment before the last blow. A question put away is the same one when you come back; one answered is
+  not asked again for that thing
+- **A full pack**: what fits goes up, the rest lies where it fell with a sign over it. "Full" shows before you begin if nothing would fit
+- **Where the blow goes** is where the island cuts that tree, 0.4 to 1.2 metres over your feet. A tree cut higher than that (2 of 230 round the
+  three landing places) has no sign
+- **What is still lying when the page is shut** is there as logs or stones by the stump when it is opened again: the island keeps the stump, not
+  the trunk
+- **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
+  tree lands, the ring's as the key is let go
+
+`__game.gather` in the console: `job` (what you are at), `near` and `sign`, `felled` (what is down and not yet taken), `math` (true, false),
+`stands(thing)` where you would stand for it, `letGo()`.
 
 ## What you carry: the calls
 
@@ -111,13 +142,13 @@ The player's own fields: `levels`, `skill`, `start` are **the math's**, kept and
 `?place=0|1|2` another landing place. For the rigs: `?hold` (no loop: `__game.step(dt)`, `__game.draw()`), `?worker=0` (the animals on the
 page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, unless `?save=1` is there too), `?hour=`, `?quick` (no talk).
 `?new` begins again. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
-the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` (kept in the save, for the gathering round).
+the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` a ring to hold in place of the questions (kept in the save).
 
 ## After merging
 
     node mathozoic-island/tools/tags.mjs origin/main    # the version numbers; says if a lab's number has moved on from the one asked for here
     node --test mathozoic-island/tests/*.test.mjs
 
-## Not in this slice
+## Not made yet
 
-A start menu, gathering, maps, crafting, building, animals that notice people.
+A start menu, maps, crafting, building, animals that notice people.
