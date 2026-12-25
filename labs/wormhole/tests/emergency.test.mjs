@@ -36,6 +36,6 @@ test('after the experiment a person finds the way: a working lamp near, in the s
 test('with the power on they do not glow, and it is only the kit\'s dimmed light that turns them on', () => {
   const e = src('emergency.js'), c = src('cut.js'); assert.match(e, /if \( uOut \* uLampLit < 0\.5 \) return e;/); assert.match(e, /lampOn = uOut;/); assert.match(c, /const OUT = \{ get value\(\) \{ return KU\.bakeGain\.value < 0\.5 \? 1 : 0; \} \};/);
   // (the page turns it that far down, and no further than that is off)
-  const [, on, off] = src('lab.js').match(/KU\.bakeGain\.value = on \? ([\d.]+) : ([\d.]+) \* k;/); assert.ok(+on >= 0.5 && +off < 0.5);
+  const [, off] = src('lab.js').match(/KU\.bakeGain\.value = on \? k : ([\d.]+) \* k;/); assert.ok(+off < 0.5); assert.match(src('lab.js'), /k = on \? charge\.light : day/);      // (charge.js: how far the lamps sink as the machine charges, charge.test.mjs)
   assert.match(src('README.md'), /emergency\.js/);
 });

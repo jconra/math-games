@@ -17,11 +17,12 @@ export const DIALS = Object.fromEntries([
   dial('labYard', 'The yard\'s shadows', 'How finely the building\'s shadow lies on its own yard before the experiment, on a page that hands the lab no sun of its own.', [['off', 0], ['1024', 1024], ['2048', 2048], ['4096', 4096]], [1, 2, 3]),
   dial('labMirror', 'Mirrored rooms', 'How finely shiny things indoors mirror their room. Turning it takes the room\'s picture again: at a hidden moment.', [['64', 64], ['128', 128], ['256', 256]], [0, 1, 2]),
   dial('labLamps', 'Battery lamps\' light', 'With the power out: the red lamps glow, or glow and light the walls near them.', [['glow', 0], ['light', 1]], [1, 1, 1]),
+  dial('labCharge', 'The charge\'s light', 'While the machine charges: it glows and lights nothing, or lights the machine room and comes in at the window, or glints on what shines too.', [['glow', 0], ['light', 1], ['glints', 2]], [1, 2, 2]),
   dial('labInsides', 'Inside cut things', 'What is in the cabinets and crates the ball cut open.', [['empty', 0], ['full', 1]], [1, 1, 1]),
   dial('labRoof', 'On the roof', 'The tanks, ducts, mast and stair huts on the roof.', [['bare', 0], ['all', 1]], [1, 1, 1]),
   dial('labEdge', 'The ball\'s edge', 'How finely the torn ground round the ball lies on the land.', [['rough', [120, 4]], ['fine', [420, 9]]], [0, 1, 1]),
 ].map((d) => [d.name, d]));
-export const ORDER = ['labRoof', 'labInsides', 'labEdge', 'labMirror', 'labYard', 'labLamps', 'labShade'];
+export const ORDER = ['labRoof', 'labInsides', 'labEdge', 'labMirror', 'labYard', 'labCharge', 'labLamps', 'labShade'];
 export function on(name, fn) { (heard[name] ||= []).push(fn); fn(DIALS[name].value, DIALS[name].step); }
 export const TIERS = ['potato', 'normal', 'gaming'];
 export function setTier(tier) { const i = TIERS.indexOf(tier); for (const d of Object.values(DIALS)) d.set(d.tiers[i]); }

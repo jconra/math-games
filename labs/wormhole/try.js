@@ -15,6 +15,7 @@ import { installAir, setAir } from '../dino/air.js?v=2';
 import { sunDirection, moonDirection, elevationOf, daylightAt, newDaylight } from '../dino/daylight.js?v=1';
 import { makeLab, EXPOSURE } from './lab.js?v=1';
 import { PLAN, radiusAt } from './plan.js?v=5';
+import { CHARGE } from './charge.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 // 1. the haze first, before any material is made
@@ -76,12 +77,12 @@ function light() {
 }
 
 // 6. what a person can do: start the experiment at the window; after it open the door
-const input = makeInput($('c'), { camera }), near = (p, d) => Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < d; let doorOpen = false;
-const act = () => { if (lab.experiment.stage === 'before') { if (near(places.window.at, 1.6)) lab.experiment.start(); } else if (lab.S.after && near(places.door.at, 2)) doorOpen = lab.openDoor('control', !doorOpen) && !doorOpen; };
+const input = makeInput($('c'), { camera }), near = (p, d) => Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < d; let doorOpen = false, toGo = null;       // (toGo: seconds still to the flash, while the machine charges)
+const act = () => { if (lab.experiment.stage === 'before') { if (near(places.window.at, 1.6) && toGo == null) toGo = CHARGE.secs + CHARGE.spin; } else if (lab.S.after && near(places.door.at, 2)) doorOpen = lab.openDoor('control', !doorOpen) && !doorOpen; };
 const later = () => { hour = (hour + 3) % 24; light(); }, eyes = () => { behind = !behind; $('eyes').textContent = behind ? 'Through their eyes' : 'From behind'; };
 $('act').onclick = act; $('hour').onclick = later; $('eyes').onclick = eyes;
 function says() {
-  const st = lab.experiment.stage, w = near(places.window.at, 1.6), d = near(places.door.at, 2), b = $('act'); b.hidden = !(st === 'before' && w) && !(lab.S.after && d); b.textContent = st === 'before' ? 'Start the experiment (E)' : doorOpen ? 'Shut the door (E)' : 'Open the door (E)';
+  const st = lab.experiment.stage, w = near(places.window.at, 1.6), d = near(places.door.at, 2), b = $('act'); b.hidden = !(st === 'before' && w && toGo == null) && !(lab.S.after && d); b.textContent = st === 'before' ? 'Start the experiment (E)' : doorOpen ? 'Shut the door (E)' : 'Open the door (E)';
   $('says').textContent = st === 'before' ? (w ? 'At the window.' : 'Go round the hallway to the control room\'s window. WASD to walk, Shift to run, drag to look.') : `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor(hour % 1 * 60)).padStart(2, '0')} on the island. ${lab.indoors(P.pos) ? 'The power is out.' : ''}`;
 }
 
@@ -93,6 +94,7 @@ function step(dt, move = null, run = false) {
   if (behind) { chase.update(dt, { feet: P.pos, heading: P.heading, speed: P.speed, look, zoom }); }
   else { chase.yaw -= look.dx * 0.0042; pitch = Math.max(-1.3, Math.min(1.3, pitch - look.dy * 0.0038)); camera.position.set(P.pos.x, P.drawnY + 1.62, P.pos.z); way1.set(Math.sin(chase.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(chase.yaw) * Math.cos(pitch)).add(camera.position); camera.lookAt(way1); }
   P.c.root.visible = behind && chase.near > 0.5;
+  if (toGo != null) { toGo -= dt; lab.charge(Math.max(0, toGo)); if (toGo <= 0) { toGo = null; lab.experiment.start(); } }
   const white = lab.update(dt, { eye: camera.position, people: [P.pos] }); $('flash').style.display = white ? 'block' : 'none'; $('flash').style.opacity = white; says();
 }
 function draw() { light(); camera.updateMatrixWorld(); if (lab.S.after) sky.update(camera, 0.016); lab.look(camera); renderer.render(scene, camera); }
