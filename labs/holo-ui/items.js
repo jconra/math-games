@@ -122,6 +122,8 @@ const HELD = { axe: (m) => axe(m, false, TOOLS.axe), ironaxe: (m) => axe(m, true
 export function toolModel(id) { if (!HELD[id]) return null; const m = new Maker(); HELD[id](m); const g = m.build(1), k = TOOLS[id].k, c = g.userData.mid; g.scale(k * g.userData.scale, k * g.userData.scale, k * g.userData.scale); g.translate(c.x * k, c.y * k, c.z * k); return g; }
 export const logModel = (len, r, seed) => { const m = new Maker(); log(m, len, r, seed); const g = m.build(); g.scale(g.userData.scale, g.userData.scale, g.userData.scale); return g; };
 
+export { Maker, BUILD, HELD, SWAY, T, lash };          // (a file of its own may add a thing: things.js)
+
 // ── the pictures: one sheet of 16, painted here ──
 let sheet = null;
 export function atlas() {
