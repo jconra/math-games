@@ -41,9 +41,9 @@ const tallTree = (id, wood, cells, { n = 13, r = 6.0, lean = 0.06, len = 17.5, g
 // way off: on a bush at a walker's knees they read as flowers. So these are round, in hanging bunches: _bunches below.) `berries`: { a, b: a berry's dark and
 // light side, r: half its width in metres on a bush as tall as the recipe's own, n: bunches at each fineness, of: berries in one }
 const BERRY_LOOKS = {
-  1: { ...RECIPE.hazel, id: 'berry', label: 'Berry bush', wood: { bark: 'smooth', a: '#3a352c', b: '#77705f' }, foliage: RECIPE.hazel.foliage.map((f) => ({ ...f, cells: ['fig', 'bush', 'fig'] })), flowers: null, berries: { a: '#7c0a10', b: '#e0301f', r: 0.075, n: [15, 19, 24], of: [4, 5, 7] } },
-  2: { ...RECIPE.blueberry, id: 'berry', label: 'Berry bush', leaf: { ...RECIPE.blueberry.leaf, autumn: null }, flowers: null, berries: { a: '#1f2c66', b: '#6c86d8', r: 0.026, n: [15, 19, 24], of: [4, 5, 7] } },
-  3: { ...RECIPE.elderberry, id: 'berry', label: 'Berry bush', leaf: { ...RECIPE.elderberry.leaf, autumn: null }, flowers: null, berries: { a: '#2c0a34', b: '#8a3596', r: 0.058, n: [14, 18, 24], of: [6, 8, 11] } },
+  1: { ...RECIPE.hazel, id: 'berry', label: 'Berry bush', wood: { bark: 'smooth', a: '#3a352c', b: '#77705f' }, foliage: RECIPE.hazel.foliage.map((f) => ({ ...f, cells: ['fig', 'bush', 'fig'] })), flowers: null, berries: { a: '#7c0a10', b: '#e0301f', r: 0.075, n: [15, 23, 30], of: [4, 5, 7] } },
+  2: { ...RECIPE.blueberry, id: 'berry', label: 'Berry bush', leaf: { ...RECIPE.blueberry.leaf, autumn: null }, flowers: null, berries: { a: '#1f2c66', b: '#6c86d8', r: 0.026, n: [15, 23, 30], of: [4, 5, 7] } },
+  3: { ...RECIPE.elderberry, id: 'berry', label: 'Berry bush', leaf: { ...RECIPE.elderberry.leaf, autumn: null }, flowers: null, berries: { a: '#2c0a34', b: '#8a3596', r: 0.058, n: [14, 21, 28], of: [6, 8, 11] } },
 };
 // a berry: a ball of 20 faces (12 corners); the cheapest, 8 faces
 const BALL = (() => { const t = (1 + Math.sqrt(5)) / 2, u = (p) => { const l = Math.hypot(...p); return p.map((v) => v / l); };

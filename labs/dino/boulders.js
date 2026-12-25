@@ -109,7 +109,7 @@ export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = (
   for (let q = 0; q < SHAPES; q++) for (let l = 0; l < LEVELS; l++) {
     const W = S[q].levels[l], g = new THREE.BufferGeometry(), cap = Math.max(1, per[q].length), put = (k, a, n, inst) => g.setAttribute(k, inst ? new THREE.InstancedBufferAttribute(a, n) : new THREE.BufferAttribute(a, n));
     put('position', W.pos, 3); put('normal', W.nor, 3); put('cPos', W.cpos, 3); put('cNor', W.cnor, 3); g.setIndex(new THREE.BufferAttribute(W.idx, 1)); put('rockI', new Float32Array(cap * 4), 4, true); put('rockS', new Float32Array(cap * 4), 4, true); put('rockG', new Float32Array(cap * 3), 3, true);
-    const m = new THREE.InstancedMesh(g, mats[l], cap); m.customDepthMaterial = deeps[l]; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.visible = false; m.name = 'boulders ' + q + '.' + l; holder.add(m); meshes.push(m);
+    const m = new THREE.InstancedMesh(g, mats[l], cap); m.customDepthMaterial = deeps[l]; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.visible = false; m.name = 'boulders ' + q + '.' + l; m.userData.look = 'boulders'; holder.add(m); meshes.push(m);
   }
   seat(ground); yield;
   let want = { ...seen }, stats = { drawn: 0, tris: 0, stones: N };

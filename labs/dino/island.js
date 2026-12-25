@@ -216,7 +216,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   };
   // (slice 2: what is gathered and how it comes back: gather.js the rules, felled.js the drawing. Its clock is the island's own: islandDays)
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
-  function islandDays(t) { if (clockTop === null || waiting || until !== null || t < clockTop - TPD) clockTop = t; else if (t > clockTop) { store.tick((t - clockTop) / TPD); clockTop = t; } }
+  // (the run's way to the hour asked for is not time spent here: the first moment it is there is where the counting begins)
+  function islandDays(t) { if (hour != null && t < startTick) clockTop = null; else if (clockTop === null || waiting || until !== null || t < clockTop - TPD) clockTop = t; else if (t > clockTop) { store.tick((t - clockTop) / TPD); clockTop = t; } }
   const readyPlants = (p) => { p.setOn(VIEW.plants); p.setGrass(VIEW.grass); plants = p; felled = makeFelled({ L, plants, group, renderer, store, heightAt, onTrouble }); felled.wants(); berries = gather ? makeBerries({ plants, store, G: felled.G }) : { pick: () => null, update() {}, *ahead() {} }; };
   const makeBoulderSteps = () => boulderSteps({ L, land, group, flora: plants.flora, store, heightAt, bits: () => felled && felled.bits, seen: D.boulders.value, tier: D.soil.value, ground: D.ground.value });
   const makePlantSteps = () => plantSteps(L, group, renderer, { ...how(), lib, gather });
@@ -544,11 +545,13 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       }
     };
     const inGroup = []; group.traverse((o) => { if (o.material && !(o.isInstancedMesh && !o.count)) inGroup.push(o); }); let k = 0;
-    for (const o of inGroup) { draw([o]); along(0.6 + 0.3 * ++k / inGroup.length, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); draw(list, m); await breathe(); }
+    // (small things that say so, userData.look, are drawn in one go with their like: a frame each for fifty of them was most of a second)
+    const sets = new Map(); for (const o of inGroup) { const q = o.userData.look || o; if (!sets.has(q)) sets.set(q, []); sets.get(q).push(o); }
+    for (const list of sets.values()) { draw(list); along(0.6 + 0.3 * ++k / sets.size, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); draw(list, m); await breathe(); }
   }
   const loaded = (async () => {
     if (gentle) {
-      say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); await bringAnimals(); await felled.ready(); await firstLook();
+      say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await Promise.all([bringAnimals(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); })()]); await felled.ready(); await firstLook();
       while (until !== null || !st.buf) await nextFrame(); onProgress(1, 'Ready');
     } else await Promise.all([bringAnimals().catch((e) => { throw new Error('The models could not be loaded: ' + (e.message || e)); }), new Promise((go, no) => setTimeout(() => { try { readyPlants(drain(makePlantSteps())); if (gather) boulders = drain(makeBoulderSteps()); go(); } catch (e) { no(new Error('The plants could not be made: ' + (e.message || e))); } }, 50))]);
     return isle;
