@@ -28,7 +28,7 @@ import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
 import { RULES } from './rules.js?v=1';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
 import { makeGround } from './ground.js?v=1';
-import { makeShade } from './light.js?v=1';
+import { makeShade } from './light.js?v=2';
 
 // how each kind goes up: metres round each place it lifts from, how long n of them take, and how big its lights are
 export const GOES = {
