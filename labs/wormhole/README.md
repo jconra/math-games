@@ -63,6 +63,8 @@ const lab = await makeLab({ renderer, scene, tier: 'normal', sun, at: { x: 500, 
 `tier` potato, normal or gaming; `sun` the page's one DirectionalLight (with it the lab makes no light of its own); `at` where it
 stands (metres; `y` the floor's height; `heading` any turn about straight up); `ground` the height of the page's land AS DRAWN;
 `around(after)` is told when the page's own world must be round the lab (`true`) or the lab's yard and sky (`false`).
+`turn` (left out: all at once) a call that gives a promise, the next frame say: the lab is then built some 12 ms at a time with a turn between, for a page
+that shows or answers something meanwhile. `lab.warmSoon(draw, turn)` is `lab.warm` in the same way.
 It takes about 3.5 s to load, 1.8 s of it working out where one can walk, whole and cut (worked out each load: nothing to remake).
 
 **Each frame:** walk, then `lab.update(dt, { eye, people })`, place the sun, `camera.updateMatrixWorld()`, `lab.look(camera)`, render.
@@ -82,6 +84,10 @@ It takes about 3.5 s to load, 1.8 s of it working out where one can walk, whole 
   sink, the countdown clock and the screens count each second; for t a little over 5 (`CHARGE.spin`) the clock runs down to there. `null`:
   held, as ever; broken off, it sinks away by itself. The page starts the experiment at nought. `chargeOn` in `CHARGE_GLSL` is its light, for
   a page's own people (`chargeUniforms`). `lab.keepShut('control', on)` keeps that door shut meanwhile, whoever comes near.
+  The last three numbers show as they are said in the game's countdown line (`COUNT`), not at even seconds.
+- **The projector** (`projector.js`; the box is `confProjector` in `rooms/conf.js`) hangs over the conference table and throws the countdown on the big screen,
+  its light seen in the air. `lab.slide(texture, secs)` throws a page's own picture instead (any three.js texture twice as wide as it is high; `null`: the countdown again),
+  one melting into the next; `lab.dim(k)` turns the rooms' lamps down for it, 1 as ever, 0 as low as they go (`LOW` in `oneroom.js`: any lower and the power would be taken to be out). No power, no picture.
 - `lab.setAfter(true)` with `lab.experiment.reset(true)`: straight to after it (a saved game). `(false)` for both: before it.
 - The lab is at its place from the start and its own yard is round it, so nobody is moved at the change.
 
@@ -122,10 +128,24 @@ the plan's metres, with no three.js: `places.js`. `lab.at([x, y, z])` plan to wo
 
 **The dials** (`dials.js`, the shape of `../holo-ui/dials.js`: `DIALS[name].set(step)`, `on(name, fn)`, `setTier`; `ORDER`, first to give up
 first): `labRoof`, `labInsides`, `labEdge`, `labMirror` (takes the rooms' pictures again: turn it at a hidden moment), `labYard` (this
-lab's own page only), `labCharge` (what the charging machine lights), `labLamps`, `labShade`. At step 0 of all of them the lab stands, is lit, goes dark and is walked the same.
+lab's own page only), `labCharge` (what the charging machine lights), `labProjector` (the projector's light in the air: plain, with shafts, with dust in it), `labLamps`, `labShade`. At step 0 of all of them the lab stands, is lit, goes dark and is walked the same.
 
 What is where: `stand.js` where it stands and the page's exposure; `clip.js`, `walk.js` the shapes the ball left; `footing.js` its edge on
 the land; `experiment.js`; `places.js`; `dials.js`. The rules are held by `tests/piece.test.mjs`.
+
+## One room first
+
+A page that must show something at once can show the conference room without the lab: `light/conf.room` is what is seen of it from one seat (`SEAT`),
+built and lit by this lab's own page and packed small, and `oneroom.js` draws it in the lab's own materials.
+
+```js
+const R = makeOneRoom({ saved: await openRoom() }); scene.add(R.group);   // it stands in the plan's metres: give the group the lab's place and turn
+R.within(renderer, () => renderer.render(scene, camera));                 // what the lab's materials share is set for it, and put back
+```
+
+Look from that seat only: what can't be seen from there is not in it. When `makeLab` is done, draw that instead, from the same place, and
+`R.dispose()`. `packroom.js` says what is kept and how finely, `roomfile.js` reads it (no three.js). It is made with the room's light
+(`remake.mjs conf`, or `remake.mjs room` alone), and `tests/oneroom.test.mjs` says when it is older than the room. The game's start: `mathozoic-island/src/start.js`.
 
 ## After merging
 
@@ -146,6 +166,8 @@ Every room is worked out against the whole building, so a room made alone comes 
 made together; only its neighbours' last few corners by the door, and under its floor, wait for the full run. Each file keeps the
 shape it was made for. If a room has changed since, the page works that room out as it loads, slower and coarser, and says so in
 the console.
+
+**One room ready to be shown**, `light/conf.room`: written with the conference room's light, or alone by `remake.mjs room` ("One room first", above).
 
 **Where the maker's models are solid**, `models/solid.bake` (207 KB). `node labs/wormhole/tools/remake.mjs solid`, a minute and a
 half on six cores. It reads the files the models came in, which are not in this repo (`~/pw/space-math/tripo/`, or `MODELS=`), and

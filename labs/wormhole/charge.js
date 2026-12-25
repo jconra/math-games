@@ -11,12 +11,16 @@ import { SCREENS } from './words.js?v=5';
 // secs: how long it charges; spin: the clock runs down from what it was held at to the last of them in this long; ease: how quickly the light
 // follows (a charge broken off sinks away); dim: what is left of the rooms' own lamps at its end (never under a half: cut.js takes that for the power being out)
 export const CHARGE = { secs: 5, spin: 1.6, ease: 0.22, dim: 0.62 };
+// THE LAST THREE ARE SAID ALOUD, over the speaker (the Sound Lab's DINO — LEAD OPENING IN: "Opening in three, two, one."): how long the line is, and when in it
+// each number begins. It ends as the flash comes, and every clock that shows the numbers shows them at those moments, not at its own even seconds
+export const COUNT = { secs: 3.81, at: { 3: 0.7, 2: 2.02, 1: 3.5 } }, saidAt = (n) => COUNT.secs - COUNT.at[n];
+const lastOf = (t) => { if (t <= 1e-6) return 0; for (const n of [1, 2, 3]) if (t <= saidAt(n) + 1e-6) return n; return t <= (CHARGE.secs + saidAt(3)) / 2 ? 4 : 5; };
 // how much of it is done, 0 to 1, t seconds before the flash
 export const doneAt = (t) => (t == null ? 0 : Math.max(0, Math.min(1, 1 - t / CHARGE.secs)));
 const HELD = SCREENS.math.clock, SECS = HELD.split(':').reduce((a, b) => a * 60 + +b, 0), two = (n) => String(n).padStart(2, '0');
-// what the clock says t seconds before the flash: held (null), run down quickly to the last seconds (from: what t was when it was let go), then each of them
+// what the clock says t seconds before the flash: held (null), run down quickly to the last seconds (from: what t was when it was let go), then each of them as it is said
 export function readAt(t, from = CHARGE.secs + CHARGE.spin) {
-  if (t == null) return HELD; let s = Math.ceil(Math.max(0, t) - 1e-6); if (t > CHARGE.secs) { const k = Math.max(0, Math.min(1, (from - t) / Math.max(1e-3, from - CHARGE.secs))); s = Math.round(CHARGE.secs + (SECS - CHARGE.secs) * (1 - k) ** 2.2); }
+  if (t == null) return HELD; let s = lastOf(t); if (t > CHARGE.secs) { const k = Math.max(0, Math.min(1, (from - t) / Math.max(1e-3, from - CHARGE.secs))); s = Math.round(CHARGE.secs + (SECS - CHARGE.secs) * (1 - k) ** 2.2); }
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(two).join(':');
 }
 // the light it gives, by how much is done: little for a long time, then more and more
