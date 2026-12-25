@@ -174,7 +174,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // the water stands over it there (0 on dry ground; the sea, a river, a lake)
   const heightAt = (x, z) => land.heightAt(x, z), waterDepthAt = (x, z) => Math.max(0, waterOver(x, z) - land.heightAt(x, z));
   // (an animal follows the ground it stands on, and keeps its head and tail out of it: keepclear.js)
-  const stance = makeStance({ L, bed: standAt });
+  const stance = makeStance({ L, ground: heightAt, bed: (x, z, hip) => Math.max(heightAt(x, z), waterOver(x, z) - FLOAT * hip) });
 
   // ---- the animals ----
   const BASE = new URL('./models/', import.meta.url).href;

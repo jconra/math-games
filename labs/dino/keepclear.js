@@ -1,9 +1,12 @@
 // AN ANIMAL FOLLOWS THE GROUND IT STANDS ON, and keeps its head and tail out of it: the rig's part (the sums are stand.js's).
 //
-//   const stance = makeStance({ L, bed })     L: the land; bed(x, z, hip): how high an animal stands at a spot (on the ground, or, where the
-//                                             water is deep for its legs, floating low in it)
+//   const stance = makeStance({ L, ground, bed })   L: the land; ground(x, z): the height of the ground as it is DRAWN there (island.js
+//                                             heightAt: its own triangles, with a clearing in it); bed(x, z, hip): how high an animal stands at a
+//                                             spot: on that ground, or, where the water is deep for its legs, floating low in it
 //   each frame, for each land animal drawn as a rig, after its pose is put on (bodies.js Body.pose):
-//     stance.hold(B, a, yaw, p, now)          a: { id, x, y, z, v, fly }, p: the driver's answer, now: the run's time in seconds (so nothing
+//     stance.hold(B, a, yaw, p, now)          a: { id, x, y, z, v, fly }, y by the land's own height, L.heightAt (the drawn ground's coarser
+//                                             triangles run up to a metre from it on steep ground: a body is set on what is drawn);
+//                                             p: the driver's answer, now: the run's time in seconds (so nothing
 //                                             moves while it is paused, and one long out of sight stands right at once when seen again)
 //   and for one that lies dead:  stance.dead(B, now, t)   t: how far through its Death clip it is, 0 to 1
 //
@@ -96,7 +99,7 @@ class Rig {
     this.mine = [...new Set([...this.neck.at, ...this.tail.at, this.hips.length ? this.pelvis : -1])].filter((i) => i >= 0).map((i) => nodes[i]).concat(this.hips); this.kept = new Float64Array(this.mine.length * 4);
     // (how long each is, stretched out)
     for (const X of [this.neck, this.tail]) { let l = 0; for (let i = 1; i < X.at.length; i++) l += nodes[X.at[i]].position.length(); X.long = l + X.pts.reduce((m, f) => (f.j === X.at.length - 1 && nodes[X.at[f.j]] === nodes[f.n] ? Math.max(m, Math.hypot(f.x, f.y, f.z)) : m), 0); }
-    this.lean = { pitch: 0, roll: 0, lift: 0, along: 0, side: 0, help: 0 }; this.ease = {}; for (const q in this.lean) this.ease[q] = { x: 0, v: 0 }; this.back = 0; this.help = 0; this.bow = 0; this.bowed = { x: 0, v: 0 }; this.fresh = true; this.first = true; this.wait = 0; this.now = null; this.bent = false;
+    this.lean = { pitch: 0, roll: 0, lift: 0, along: 0, side: 0, help: 0 }; this.ease = {}; for (const q in this.lean) this.ease[q] = { x: 0, v: 0 }; this.back = 0; this.help = 0; this.bow = 0; this.bowed = { x: 0, v: 0 }; this.fresh = true; this.first = true; this.wait = 0; this.now = null; this.bent = false; this.afloat = 0;
     this.keep();
     // (from now on the clip's own values go back on before each new pose is worked out, and are kept again after it)
     const pose = B.pose; B.pose = (o) => { this.give(); pose.call(B, o); this.keep(); this.fresh = true; };
@@ -119,14 +122,14 @@ const cu = new Float64Array(16), cy = new Float64Array(16), fu = new Float64Arra
 
 // what a mouth meets at a spot: the ground, or the water over it. The water's level is read between the land's squares, and counts only where
 // most of the squares round the spot hold water (beside a stream on a ledge above it, it is not under water)
-export const mouthGround = (L) => (x, z) => {
-  const n = L.n, W = L.water, h = L.heightAt(x, z), fx = clamp((x + L.world / 2) / L.cell - 0.5, 0, n - 1.001), fz = clamp((z + L.world / 2) / L.cell - 0.5, 0, n - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, c = j * n + i;
+export const mouthGround = (L, ground = L.heightAt) => (x, z) => {
+  const n = L.n, W = L.water, h = ground(x, z), fx = clamp((x + L.world / 2) / L.cell - 0.5, 0, n - 1.001), fz = clamp((z + L.world / 2) / L.cell - 0.5, 0, n - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, c = j * n + i;
   let s = 0, k = 0, w = W[c]; if (w === w) { const q = (1 - u) * (1 - v); s += q; k += q * w; } w = W[c + 1]; if (w === w) { const q = u * (1 - v); s += q; k += q * w; } w = W[c + n]; if (w === w) { const q = (1 - u) * v; s += q; k += q * w; } w = W[c + n + 1]; if (w === w) { const q = u * v; s += q; k += q * w; }
   const dry = h > L.sea ? h : L.sea; return s > 0.3 && k / s > dry ? dry + (k / s - dry) * smooth(0.3, 0.6, s) : dry;
 };
 
-export function makeStance({ L, bed }) {
-  const models = new Map(), rigs = new WeakMap(), top = mouthGround(L), bare = L.heightAt;
+export function makeStance({ L, ground = L.heightAt, bed }) {
+  const models = new Map(), rigs = new WeakMap(), top = mouthGround(L, ground);
   const rigOf = (B) => { let R = rigs.get(B); if (R === undefined) { let F = models.get(B.M); if (F === undefined) models.set(B.M, F = measureModel(B.M)); rigs.set(B, R = F ? new Rig(B, F) : null); } return R; };
   // how much of it is lying down in the pose it is in, 0..1
   const lyingIn = (B, p) => { let w = 0; for (const c of [p.a, p.b]) if (c) w += c.w * (LIES[c.clip] || (c.clip === 'LieDown' && B.M.clips.LieDown ? smooth(0.3, 0.95, c.t / B.M.clips.LieDown.duration) : 0)); return clamp(w, 0, 1); };
@@ -151,7 +154,9 @@ export function makeStance({ L, bed }) {
     // at the ground it leans as the ground does)
     R.back = F.hips.length ? M.pitch * (1 - BACK) * (1 - lying) * (1 - R.bow) - M.help : 0;
     // (positive x: nose down; three.js's own angles: heading, then along, then across)
-    B.o.rotation.order = 'YXZ'; B.o.rotation.set(-M.pitch, yaw, M.roll); B.o.position.set(a.x, a.y + M.lift, a.z);
+    B.o.rotation.order = 'YXZ'; B.o.rotation.set(-M.pitch, yaw, M.roll);
+    // (from the land's own height to the ground's as it is drawn; one afloat stays at the water's height, unless the ground drawn there is higher)
+    const under0 = ground(a.x, a.z), wet = R.afloat = smooth(0.05, 0.3, (a.y - L.heightAt(a.x, a.z)) / hip); B.o.position.set(a.x, a.y + M.lift + (under0 + wet * Math.max(0, a.y - under0) - a.y) * down, a.z);
   }
 
   // 2, 3. A NECK OR A TAIL: `line` how it is bent, on the pose the clip gives. ahead: +1 a neck, -1 a tail
@@ -198,7 +203,7 @@ export function makeStance({ L, bed }) {
     lean(R, B, a, yaw, dt, lying, down); if (!fresh) return;
     limb(R, B, R.neck, yaw, 1, R.wait, top, BEND.neck, a.id, down, 1);
     // (afloat, its tail trails in the water: it does not reach down for the bed)
-    limb(R, B, R.tail, yaw, -1, R.wait, bare, BEND.tail, a.id, down, 1 - smooth(0.05, 0.3, (a.y - bare(a.x, a.z)) / (R.F.hip * B.s)));
+    limb(R, B, R.tail, yaw, -1, R.wait, ground, BEND.tail, a.id, down, 1 - R.afloat);
     R.help = clamp(0.9 * (R.lean.help + R.neck.over - R.tail.over), -HELP, HELP);
     if (Math.abs(R.back) > 1e-4) { twist(R, R.nodes[R.pelvis], R.up[R.pelvis], SIDE, R.back); for (const h of R.hips) twist(R, h, R.pelvis, SIDE, -R.back); R.bent = true; }
     bend(R, R.neck); bend(R, R.tail); R.fresh = false; R.first = false; R.wait = 0;

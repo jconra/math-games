@@ -67,3 +67,9 @@ test('a wall it cannot clear asks for more than the neck can do, and no more tha
   const phi = ask(chain(0.5), (u) => 6 * u); assert.ok(phi > 60 * DEG && phi <= 90 * DEG + 1e-9); assert.ok(bound(phi, 60 * DEG, 0.7) <= 60 * DEG);
   const C = { ju: [0, 0.05, 0.1, 0.05, 0], jy: [0.3, 0.25, 0.2, 0.15, 0.1], pu: [0, 0.02, 0.03, 0.02, 0, 0], py: [0.25, 0.2, 0.15, 0.1, 0.05, 0.05], pj: [0, 1, 2, 3, 4, 4] }; assert.equal(ask(C, () => -0.3, 1), 0);
 });
+test('the island gives it the ground as it is drawn, on dry land and under the water, and asks it after every pose, swimmers left out', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../island.js', import.meta.url), 'utf8'), at = (s) => { assert.equal(src.split(s).length, 2, 'once: ' + s); return src.indexOf(s); };
+  assert.match(src, /const heightAt = \(x, z\) => land\.heightAt\(x, z\)/); at('makeStance({ L, ground: heightAt, bed: (x, z, hip) => Math.max(heightAt(x, z), waterOver(x, z) - FLOAT * hip) })');
+  const place = at('B.o.position.set(a.x, a.y, a.z); if (a.swim)'), pose = at('B.pose(p); rec.posed = frameNo;'), hold = at('if (!a.swim) stance.hold(B, a, yaw, p, t * TICK);'); assert.ok(place < pose && pose < hold && hold - pose < 120, 'put in its place, posed, then stood');
+  const die = at('c.rec.body.pose({ a: { clip: die,'), dead = at('if (!c.sea) stance.dead('); assert.ok(die < dead);
+});
