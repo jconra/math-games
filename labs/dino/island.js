@@ -28,6 +28,7 @@ import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies
 import { makeCrowd } from './driver.js?v=6';
 import { turnStep, mostTurn, wrap } from './turn.js?v=8';
 import { makeLieLow } from './lielow.js?v=1';
+import { makeStance } from './keepclear.js?v=1';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
 import { makeSeaLook } from './sea.js?v=3';
@@ -172,6 +173,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // THE GROUND UNDER A POINT, for whoever walks on it: the drawn ground's own height (terrain.js heightAt: the clearing in it), and how deep
   // the water stands over it there (0 on dry ground; the sea, a river, a lake)
   const heightAt = (x, z) => land.heightAt(x, z), waterDepthAt = (x, z) => Math.max(0, waterOver(x, z) - land.heightAt(x, z));
+  // (an animal follows the ground it stands on, and keeps its head and tail out of it: keepclear.js)
+  const stance = makeStance({ L, ground: heightAt, bed: (x, z, hip) => Math.max(heightAt(x, z), waterOver(x, z) - FLOAT * hip) });
 
   // ---- the animals ----
   const BASE = new URL('./models/', import.meta.url).href;
@@ -374,6 +377,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
         B.o.position.set(a.x, a.y, a.z); if (a.swim) { B.o.rotation.order = 'YXZ'; B.o.rotation.set(a.swim.pitch, yaw, a.swim.roll); } else B.o.rotation.set(0, yaw, 0); const sc = a.scale; if (B.s !== sc) { B.s = sc; B.o.scale.setScalar(sc); }
         const p = pose.get(a.id);
         if (p && (tr === FULL || (frameNo + a.id) % every === 0 || frameNo - rec.posed > every)) { B.pose(p); rec.posed = frameNo; }
+        if (!a.swim) stance.hold(B, a, yaw, p, t * TICK);
         B.castShadow(tr === FULL && VIEW.shadows);
         if (VIEW.steps) tintBody(rec, tr); else if (rec.tinted) tintBody(rec, FULL);
         tr === FULL ? stats.full++ : stats.mid++;
@@ -406,6 +410,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       // (a swimmer's body: its Die clip (it rolls over and sinks a little), then down at a slow drift to the sea floor)
       if (c.sea) c.rec.body.o.position.y = Math.max(Math.min(c.y0, c.floor), c.y0 - 0.3 * Math.max(0, (t - c.from) * TICK - dur));
       c.rec.body.pose({ a: { clip: die, t: Math.min(dur - 0.01, (t - c.from) * TICK), w: 1 } });
+      if (!c.sea) stance.dead(c.rec.body, t * TICK, (t - c.from) * TICK / dur);
     }
     dots.end(); if (marks) marks.end(); if (flats) flats.end();
     drawNests();
