@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
 import { BALL } from './cut.js?v=11';
+import { YARD } from './calm.js?v=1';
 import { STAND, STAND_GLSL } from './stand.js?v=1';
 import { FOOT } from './plan.js?v=5';
 
@@ -25,8 +26,7 @@ const EDGE = `float edgeR() { return sqrt( max( 0.0, uCutR * uCutR - uCutC.y * u
 // (how wide the torn soil is along the edge, 0.4 to 1: a: the way round, in metres)
 float torn( float a ) { return 0.4 + 0.6 * smoothstep( 0.25, 0.75, n2( vec2( a * 0.8, 3.0 ) ) * 0.65 + n2( vec2( a * 3.1, 9.0 ) ) * 0.35 ); }`;
 
-// (the yard's own light: the sun, the soft light of the sky and the ground)
-export const YARD = { sun: { colour: 0xfff0da, strength: 3.6 }, fill: { sky: 0xdde2e8, low: 0x5d6065, on: 0.75, out: 0.6 } };
+export { YARD };                                          // (calm.js: the one room shown early is lit by it too)
 export function makeWorld({ hosted = false } = {}) {
   const group = new THREE.Group(), U = { uCutC: BALL.c, uCutR: BALL.r, uAfter: { value: 1 }, uLift: { value: 0 }, ...STAND };
   const sky = makeCloudSky({ horizon: 0xb9d3e6, zenith: 0x4a86c8, radius: 900 });
