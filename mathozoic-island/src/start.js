@@ -5,7 +5,7 @@
 // A saved game, ?at=, ?quick and ?hold have no slides: main.js is asked for at once, and starts behind the turning rings as it always has.
 //   window.__start, for the rigs: { took, deck, next(), back(), pick(k), done, frames }
 import { STAGE } from './stage.js?v=1';
-import { RULES } from './rules.js?v=3';
+import { RULES } from './rules.js?v=4';
 import { openSave } from './save.js?v=2';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
