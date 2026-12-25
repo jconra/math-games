@@ -13,7 +13,7 @@ import { shine } from '../../pi-nebula/src/player.js';
 import { loadCrew } from '../../pi-nebula/kit/crew.js';
 import { makeInput } from '../../shared/input.js';
 import { runRestored } from '../../shared/gfxrestore.js';
-import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=1';
+import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=2';
 import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
 import { on as onIsland } from '../../labs/dino/dials.js?v=1';
 import { makeLab, EXPOSURE } from '../../labs/wormhole/lab.js?v=1';
