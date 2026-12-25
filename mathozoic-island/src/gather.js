@@ -153,7 +153,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'KeyH', 'Escape'], NONE = { x: 0, y: 0, mag: 0 }; let wasHelp = false;
   function before(dt, { move, run, yaw, on = true }) {
     aside(ask.isOpen);
-    held = input.held('KeyE') || input.held('Enter') || finger != null; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; if (ask.helping !== wasHelp) { wasHelp = ask.helping; if (wasHelp && J) play('help opens'); }
+    held = input.held('KeyE') || input.held('Enter') || finger != null; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; carry.hush = !!ask.ring.want; if (ask.helping !== wasHelp) { wasHelp = ask.helping; if (wasHelp && J) play('help opens'); }
     if (!on || carry.open) letGo(); const push = move.mag > 0.08, out = { move, run, yaw, clip: null, clipSpeed: 1, face: null };
     if (bend.on) { const said = bend.update(dt); if (said) bent(said); if (bend.on) { if (push) { bend.stop(); if (J) letGo(); } me.heading = J?.to ? turnTo(me.heading, J.to[2], 5 * dt) : me.heading; return { ...out, move: NONE, run: false, clip: STAND }; } }
     // (an axe at work: the feet are planted, so nothing walks till it is back at the side; a push lets go of it)

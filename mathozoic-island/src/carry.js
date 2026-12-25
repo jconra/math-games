@@ -14,6 +14,7 @@
 //   carry.hits                      how many blows of the axe have landed this frame
 //   carry.seen = true               the tool is drawn though you look through your own eyes (your own arms are too: arms.js)
 //   carry.numbers = false           the keys 1 to 5 are somebody else's for now (a question's answers)
+//   carry.hush = true               something else stands in the middle of the picture (the count of blows): the word on how to open the pack waits
 //   carry.word(text)                a word of light, small, in the corner
 //   carry.full()                    nothing more of it fits: "Full" at the end of the bar, and which key opens what you carry
 //   carry.room()                    what you carry opened with the heaviest thing in it chosen, so that Drop is there to press
@@ -83,6 +84,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // THE KEY THAT OPENS WHAT YOU CARRY, said for a few seconds where you are looking just then, under the bar, when it is needed and never else: as the
   // first thing lands in the pack, and each time "Full" shows (a child had no way to find it, and with a full pack no way on: the critic of slice 2,
   // fault 1). By touch it is the bag's button, and that glows. It is gone as soon as what you carry opens
+  let veil = 1;          // (what goes up the beam while the pack is open goes on, but the bar over it is put by: it lay over the names on the panels, which say the same)
   let shownKey = false, heavy = false; const TELLS = 5.5;
   function hint(isFull = false) {
     shownKey = true; if (own.open) return; key = (input.touch ? 'Tap the bag to ' : 'Press I to ') + (isFull ? 'drop something' : 'open what you carry'); keyFor = TELLS; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); } tell.dirty = true; tell.show(true);
@@ -95,7 +97,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // (its left end is always at the same place: clear of the small round map, if that has this corner: map.js `beside`, how far in it starts and how high at the least)
   const stand = () => { const [x, y] = C.map?.beside || [0, 0]; word.group.position.set(-A.W / 2 + 20 + x + wordW / 2, -A.H / 2 + Math.max(WORD_UP, y), 0); tell.group.position.set(0, beam.bar.group.position.y - 98, 0); };
   const C = {
-    inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hits: 0, seen: false,
+    inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hush: false, hits: 0, seen: false,
     fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open || !!C.map?.open; }, get slow() { return paceOf(vital); },
     fresh(reach = 1.6) { const w = C.waterAt?.(me.pos.x, me.pos.z, reach); return w && w.fresh ? w : null; },
     drink() { if (!C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
@@ -120,7 +122,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
       A.t += dt; grip.after(dt, me.speed); if (hour != null) needs.at(hour);
       if (rules.hungry.over === 'partner' && mate) { over.set(mate.x, mate.y + 1.95, mate.z); lintel.set(mate.x, mate.y + 1.8, mate.z); }
       const far = Math.hypot(over.x - me.pos.x, over.z - me.pos.z); hungry.place(camera, A.H, { at: over, lift: 0.12, bob: 0.012 * Math.sin(A.t * 0.9) }); hungry.update(dt, { food: vital.food, on: sign && rules.hungry.over !== 'none' && far < rules.hungry.from && !own.open, at: lintel });
-      if (own.open !== wasOpen) { wasOpen = own.open; if (wasOpen) { shownKey = true; keyFor = 0; tell.show(false); if (heavy) own.choose(heaviest()); heavy = false; } play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); beam.update(dt, camera); const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; else if (!shownKey) hint(); } if (fullIn > 0 && (fullIn -= dt) <= 0) { play('full'); hint(true); } ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); if (keyFor > 0) { const on = C.numbers; /* (not over a question: it waits till the card has gone) */ if (on) keyFor -= dt; if (keyFor <= 0) tell.show(false); else if (on !== tell.want > 0) tell.show(on); } tell.update(dt); mouse(); C.map?.update(dt);
+      if (own.open !== wasOpen) { wasOpen = own.open; if (wasOpen) { shownKey = true; keyFor = 0; tell.show(false); if (heavy) own.choose(heaviest()); heavy = false; } play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); veil += ((own.open ? 0 : 1) - veil) * (1 - Math.exp(-dt * 11)); beam.bar.alpha = veil; beam.update(dt, camera); beam.say.u.uAlpha.value *= veil; if (A.touch !== !!input.touch) { A.touch = !!input.touch; own.dirty(); } const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; else if (!shownKey) hint(); } if (fullIn > 0 && (fullIn -= dt) <= 0) { play('full'); hint(true); } ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); if (keyFor > 0) { const on = C.numbers && !C.hush; /* (not over a question or the count of blows: it waits till they have gone) */ if (on) keyFor -= dt; if (keyFor <= 0) tell.show(false); else if (on !== tell.want > 0) tell.show(on); } tell.update(dt); mouse(); C.map?.update(dt);
     },
     // the light on what you hold and on what lies about: part, env as light.js partOf gives them for you
     light(part, o) { shade.set(part, o); const off = !view.bodyShown && !C.seen; if (metal.colorWrite === off) { metal.colorWrite = !off; metal.depthWrite = !off; } },
