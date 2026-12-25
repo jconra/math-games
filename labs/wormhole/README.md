@@ -49,6 +49,77 @@ left. Open `labs/wormhole/` from any plain web server. What each file is for is 
 If you need a new small thing, sign or model that other rooms will use too (`small.js`, `words.js`, `models.js`), say so to
 whoever merges: two rooms adding to those at once is the one way left to collide.
 
+## The lab as one piece
+
+`lab.js` is the whole lab, the building, its cut, light, power, doors and where it can be walked, for any page's three.js scene and
+camera. This lab's own page (`main.js`) uses it, and so does `try.html`, the example of a game: the piece at x 500, z -300, turned
+30 degrees, on uneven ground, walked from the conference room to outside. One lab a page.
+
+```js
+const lab = await makeLab({ renderer, scene, tier: 'normal', sun, at: { x: 500, y: 14, z: -300, heading: Math.PI / 6 },
+  ground: (x, z) => height, around: (after) => { island.visible = after; } });
+```
+
+`tier` potato, normal or gaming; `sun` the page's one DirectionalLight (with it the lab makes no light of its own); `at` where it
+stands (metres; `y` the floor's height; `heading` any turn about straight up); `ground` the height of the page's land AS DRAWN;
+`around(after)` is told when the page's own world must be round the lab (`true`) or the lab's yard and sky (`false`).
+It takes about 3.5 s to load, 1.8 s of it working out where one can walk, whole and cut (worked out each load: nothing to remake).
+
+**Each frame:** walk, then `lab.update(dt, { eye, people })`, place the sun, `camera.updateMatrixWorld()`, `lab.look(camera)`, render.
+
+- `lab.update(dt, { eye, people })` screens, the yard's sky, the doors for `people` (everybody's feet), the experiment. Gives how
+  white the picture is, 0 to 1, for the page to lay over it.
+- `lab.look(camera)` shows only the rooms that camera can see. Gives `{ rooms, out }`; `out` false: nothing of the outside shows, so
+  the page may leave its island undrawn.
+- `lab.warm(draw)` once, behind the loading notice: every room and both worlds drawn, so nothing is made ready in the walk.
+
+**Before, after, the experiment**
+
+- `lab.experiment.start()` begins it (a flash rises, `around(true)` and the change on a wholly white frame, it fades). `.stage` is
+  `before`, `flash`, `swap`, `fading`, `after`; `.white`, `.since`. A slow frame never shows the change.
+- `lab.setAfter(true)` with `lab.experiment.reset(true)`: straight to after it (a saved game). `(false)` for both: before it.
+- The lab is at its place from the start and its own yard is round it, so nobody is moved at the change.
+
+**The page's light**
+
+- `lab.exposure(e)` whenever `renderer.toneMappingExposure` changes. Rooms, cut faces and red lamps then look the same at any
+  exposure; the outside of the building takes the page's light as the land does. Before the experiment use `EXPOSURE` (0.74).
+- `lab.day({ sun, colour, level })` the island's hour: the way to the sun (unit vector), the colour of the day's light, how bright it
+  is 0 to 1 (left out: by the sun's height). Rooms are dark at night but for the red lamps and EXIT signs. Always the sun here, also
+  when the light handed over is being the moon.
+- `lab.dress(hemi)` before the experiment, each time the sun is placed: makes the page's sun, and its sky light if given, the yard's.
+- The sun's shadow map is the page's: drawn every frame, its box following the eye, any size. What of the lab stops the sun are plain
+  shapes that only that map sees. With no shadow map (`castShadow` or `shadowMap.enabled` off) no sun is let indoors.
+- The haze: `installAir(THREE)` (`../dino/air.js`) before `makeLab`, and set `scene.fog` before the first picture. The rooms keep
+  the tone curve without the island's lift of dark tones; the torn earth takes it, as the land does.
+- Near and far: near 0.1 with far 40,000 is right for a person's eyes and for a camera behind them kept off walls as
+  `pi-nebula/src/chase.js` keeps it. 0.05 looks the same indoors and costs far land its sharp order.
+
+**The land:** at the ball's edge (12.5 m from the middle: `radiusAt(PLAN.sphere, 0)`) within 0.3 m of the floor's height, below the
+floor inside it. The lab lays the lip of soil, the pressed grass (3 m out) and, where the land is lower, the ball's own earth on it.
+`lab.openGround(material)` drops the page's ground wherever it still comes up inside the ball. Changed land: `lab.stand(lab.where)`.
+
+**Walking**
+
+- `const walls = makeWalls({ zones: [], doors: [] }, { ground: lab.groundAt }); lab.join(walls);` with `pi-nebula/src/walls.js`, then
+  `player.js` and `chase.js` as they are. The part is named `lab` and changes itself at the experiment. Floors, walls and furniture end
+  at the ball. `walls.reach` keeps a camera out of the walls, from outside too.
+- Doors open by themselves for `people` while the power is on. After it nothing does: `lab.openDoor('control')`,
+  `lab.openDoor('control', false)`. Whole after the cut: `control`, `machine`, `closet`, `conf`. Gives false for a door that is gone.
+- `lab.indoors(p)` is that point in what is left of a room. The lab does not light people: they take the page's lights.
+
+**Places:** `lab.places()` in the world, where the lab stands now: `seats` (eight: `at` on the seat, `heading`, `side`), `way` (the walk
+from the conference room to the window, corner by corner), `window` (`at`, `heading`, `look`, `beside`: two spots for others), `door`
+(`id`, `at`, `inside`, `heading`), `out` (`edge`, `path`). A heading is `player.js`'s: 0 looks along +z, a quarter turn along +x. The same in
+the plan's metres, with no three.js: `places.js`. `lab.at([x, y, z])` plan to world, `lab.toPlan(p)` back, `lab.heading(h)`.
+
+**The dials** (`dials.js`, the shape of `../holo-ui/dials.js`: `DIALS[name].set(step)`, `on(name, fn)`, `setTier`; `ORDER`, first to give up
+first): `labRoof`, `labInsides`, `labEdge`, `labMirror` (takes the rooms' pictures again: turn it at a hidden moment), `labYard` (this
+lab's own page only), `labLamps`, `labShade`. At step 0 of all of them the lab stands, is lit, goes dark and is walked the same.
+
+What is where: `stand.js` where it stands and the page's exposure; `clip.js`, `walk.js` the shapes the ball left; `footing.js` its edge on
+the land; `experiment.js`; `places.js`; `dials.js`. The rules are held by `tests/piece.test.mjs`.
+
 ## After merging
 
     node labs/wormhole/tools/remake.mjs            # where the models are solid, every room's light, then the check

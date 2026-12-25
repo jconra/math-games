@@ -30,10 +30,11 @@ import { daylight, dayUniforms, DAY_GLSL } from './daylight.js?v=1';
 import { cutLamps, lamplight, lampUniforms, batteryGlass, LAMP_GLSL } from './emergency.js?v=3';
 import { U as KU } from '../../pi-nebula/kit/materials.js';
 import { MODEL_MATS, cutFace, standing } from './models.js?v=2';
+import { STAND_GLSL, standUniforms, pageLights, plain } from './stand.js?v=1';
 
-export const BALL = { c: { value: new THREE.Vector3(0, 3.5, 0) }, r: { value: 13 }, sun: { value: new THREE.Matrix4() }, skin: { value: 1 } };
+export const BALL = { c: { value: new THREE.Vector3(0, 3.5, 0) }, r: { value: 13 }, skin: { value: 1 } };
 export const SHELL = { thin: 0.07, share: 0.24, most: 0.045, least: 0.016, card: 0.009 };       // (card: the wall of a carton inside a cabinet or a crate; a box thinner than `thin` is solid; a shell's wall: a share of its thinnest side, within these)
-// is the power out? (the page turns the kit's saved light down to a trace of itself when it is: main.js power)
+// is the power out? (the lab turns the kit's saved light down to a trace of itself when it is: lab.js power)
 const OUT = { get value() { return KU.bakeGain.value < 0.5 ? 1 : 0; } };
 const STAMPED = new WeakSet();
 export const CAPPED = new Set(['solid', ...MODEL_MATS]);                          // (the materials whose parts have a middle to show: the rest are screens, lights, stencils and glass)
@@ -92,31 +93,37 @@ export function isBox(g) {
 // hollow; a solid part's skin is thicker the larger the model, up to a wall's 2 cm: uThick, below)
 const MODEL_SKIN = 0.012, HOLLOW = 'vec3( 0.017, 0.016, 0.015 )';
 const DROP = 'if ( distance( vCutW, uCutC ) > uCutR ) discard;';
-const HEAD = `varying vec3 vCutW; uniform vec3 uCutC; uniform float uCutR;`;
+const HEAD = `varying vec3 vCutW; uniform vec3 uCutC; uniform float uCutR;\n${STAND_GLSL}`;
 // where the line from the eye through w enters the ball (vec4: the point, 1), or w = 0 where it never does from outside
 const ENTER = `vec4 cutEnter( vec3 w ) {
-  vec3 o = cameraPosition - uCutC, d = normalize( w - cameraPosition ); float b = dot( o, d ), h = b * b - dot( o, o ) + uCutR * uCutR;
+  vec3 eye = cutEye, o = eye - uCutC, d = normalize( w - eye ); float b = dot( o, d ), h = b * b - dot( o, o ) + uCutR * uCutR;
   if ( h <= 0.0 ) return vec4( 0.0 ); float t = - b - sqrt( h ); if ( t <= 0.0 ) return vec4( 0.0 );
-  return vec4( cameraPosition + d * t, 1.0 );
+  return vec4( eye + d * t, 1.0 );
 }`;
+// (every mesh of the lab hangs on its root with no move of its own, so where a corner is, is where it is in the plan: stand.js)
 const worldOf = `{ vec4 cutP = vec4( transformed, 1.0 );
 #ifdef USE_INSTANCING
   cutP = instanceMatrix * cutP;
 #endif
-  vCutW = ( modelMatrix * cutP ).xyz; }`;
-// the sun's shadow looked up at the cut's own point, not at the surface behind it
-const SHADOW = THREE.ShaderChunk.lights_fragment_begin.replace(/vDirectionalShadowCoord\[ i \]/g, 'cutShadow( vDirectionalShadowCoord[ i ] )');
-const SHADE_HEAD = `uniform mat4 uCutSun; vec3 cutP = vec3( 0.0 ); vec3 cutN = vec3( 0.0, 1.0, 0.0 ); bool cutOn = false;
-vec4 cutShadow( vec4 v ) { return cutOn ? uCutSun * vec4( cutP + cutN * 0.03, 1.0 ) : v; }`;
+  vCutW = cutP.xyz; }`;
+// the sun's shadow looked up at the cut's own point, not at the surface behind it (any sun's, the lab's own or the page's: each by
+// the matrix three.js hands over for it)
+function cutLights(sh, indoors) { pageLights(sh, indoors); sh.fragmentShader = sh.fragmentShader.replace(/vDirectionalShadowCoord\[ i \]/g, 'cutShadow( vDirectionalShadowCoord[ i ], directionalShadowMatrix[ i ] )'); }
+const SHADE_HEAD = `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+#endif
+vec3 cutP = vec3( 0.0 ); vec3 cutN = vec3( 0.0, 1.0, 0.0 ); bool cutOn = false;
+vec4 cutShadow( vec4 v, mat4 m ) { return cutOn ? m * ( uToWorld * vec4( cutP + cutN * 0.03, 1.0 ) ) : v; }`;
 
 // (a pixel that catches the sun in a chrome edge or a rivet is many times brighter than any lamp, and the bloom would make a
 // blot of it: held to a lit white. Every lit material of the lab goes through this)
-const CALM = 'outgoingLight = min( max( outgoingLight, vec3( 0.0 ) ), vec3( 1.9 ) );\n#include <opaque_fragment>';
+const CALM = 'outgoingLight = min( max( outgoingLight, vec3( 0.0 ) ), vec3( 1.9 ) ) * uGain;\n#include <opaque_fragment>';
 // day: this material is indoors, and takes the day that comes in at the cut (daylight.js), and with the power out the battery
 // lamps' red (emergency.js)
 export function calm(mat, day = false) {
   const was = mat.onBeforeCompile, key = mat.customProgramCacheKey();
-  mat.onBeforeCompile = (sh, r) => { was(sh, r); if (day) { daylight(sh); lamplight(sh, OUT); } sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', CALM); }; mat.customProgramCacheKey = () => key + '|calm' + (day ? 'd' : ''); return mat;
+  plain(mat);
+  mat.onBeforeCompile = (sh, r) => { was(sh, r); standUniforms(sh); if (day) { daylight(sh); lamplight(sh, OUT); } pageLights(sh, day); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${STAND_GLSL}`).replace('#include <opaque_fragment>', CALM); }; mat.customProgramCacheKey = () => key + '|calm' + (day ? 'd' : ''); return mat;
 }
 // (the kit's glowing material: the battery lamps' glass in it is lit when the rest goes dark)
 const GLASSED = new WeakSet();
@@ -124,7 +131,7 @@ function glassed(mat) {
   if (GLASSED.has(mat)) return; GLASSED.add(mat); const was = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => { was(sh, r); batteryGlass(sh, OUT); }; mat.customProgramCacheKey = () => key + '|battery'; mat.needsUpdate = true;
 }
-function uniforms(sh) { sh.uniforms.uCutC = BALL.c; sh.uniforms.uCutR = BALL.r; sh.uniforms.uCutSun = BALL.sun; }
+function uniforms(sh) { sh.uniforms.uCutC = BALL.c; sh.uniforms.uCutR = BALL.r; standUniforms(sh); }
 // a material that drops what is outside the ball. caps: the part's back, seen through the cut, painted as its solid middle
 // (box: parts that have a cap box of their own leave their backs undrawn, by the vertex's vBox)
 export function cutMaterial(mat, { caps = false } = {}) {
@@ -160,10 +167,10 @@ ${mat.map ? `    // (the maker's models: their own face covers what is solid; a 
   }` : ''}`);
     if (caps) {
       f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  if ( cutOn ) { normal = normalize( ( viewMatrix * vec4( cutN, 0.0 ) ).xyz ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.40, 0.41, 0.43 ), CUT_PLAIN ); roughnessFactor = 0.5; metalnessFactor *= 0.5; }`);
-      if (mat.map) f = f.replace('#include <opaque_fragment>', `if ( cutBack ) outgoingLight = ${HOLLOW};\n#include <opaque_fragment>`).replace('void main() {', 'bool cutBack = false;\nvoid main() {');
+  if ( cutOn ) { normal = normalize( ( viewMatrix * ( uToWorld * vec4( cutN, 0.0 ) ) ).xyz ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.40, 0.41, 0.43 ), CUT_PLAIN ); roughnessFactor = 0.5; metalnessFactor *= 0.5; }`);
+      if (mat.map) f = f.replace('#include <opaque_fragment>', `if ( cutBack ) outgoingLight = ${HOLLOW} * uGain;\n#include <opaque_fragment>`).replace('void main() {', 'bool cutBack = false;\nvoid main() {');
       f = f.replace('mix( 1.0, vAO, uAOStrength )', '( cutOn ? 1.0 : mix( 1.0, vAO, uAOStrength ) )');
-      f = f.replace('#include <lights_fragment_begin>', SHADOW).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  if ( cutOn ) totalEmissiveRadiance = vec3( 0.0 );').replace('#include <common>', `#include <common>
+      f = f.replace(/vDirectionalShadowCoord\[ i \]/g, 'cutShadow( vDirectionalShadowCoord[ i ], directionalShadowMatrix[ i ] )').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  if ( cutOn ) totalEmissiveRadiance = vec3( 0.0 );').replace('#include <common>', `#include <common>
 #define CUT_PLAIN ${mat.map ? '0.86' : '0.5'}`);      // (a part with a picture on it: plain metal inside, not its picture)
     }
     sh.fragmentShader = f;
@@ -180,22 +187,22 @@ export function cutDepth() {
 
 // the cut boxes: one instanced cube, each drawn by its far side (so the eye may stand in front of any part of it)
 function capMaterial(day) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.1, side: THREE.BackSide });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.1, side: THREE.BackSide }); plain(m);
   m.onBeforeCompile = (sh) => {
-    uniforms(sh); dayUniforms(sh); lampUniforms(sh, OUT); sh.uniforms.uSkin = BALL.skin; sh.uniforms.uBakeGain = KU.bakeGain;
+    uniforms(sh); cutLights(sh, day); dayUniforms(sh); lampUniforms(sh, OUT); sh.uniforms.uSkin = BALL.skin; sh.uniforms.uBakeGain = KU.bakeGain;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 iLo; attribute vec4 iHi; attribute vec3 iCol; attribute vec3 iLit; varying vec3 vCutW; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol; varying vec3 vLit;`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = mix( iLo.xyz - 0.002, iHi.xyz + 0.002, position + 0.5 ); vLo = iLo; vHi = iHi; vCol = iCol; vLit = iLit; vCutW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = mix( iLo.xyz - 0.002, iHi.xyz + 0.002, position + 0.5 ); vLo = iLo; vHi = iHi; vCol = iCol; vLit = iLit; vCutW = transformed;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 ${HEAD}
-uniform mat4 projectionMatrix; uniform float uSkin; uniform float uBakeGain; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol; varying vec3 vLit; float cutIn = 0.0;
+uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uSkin; uniform float uBakeGain; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol; varying vec3 vLit; float cutIn = 0.0;
 ${ENTER}
 ${DAY_GLSL}
 ${LAMP_GLSL}
 ${SHADE_HEAD}`).replace('void main() {', `void main() {
   vec4 e = cutEnter( vCutW );
   if ( e.w < 0.5 || any( lessThan( e.xyz, vLo.xyz ) ) || any( greaterThan( e.xyz, vHi.xyz ) ) ) discard;
-  vec3 q = min( e.xyz - vLo.xyz, vHi.xyz - e.xyz ), d = normalize( vCutW - cameraPosition ); vec3 sz = vHi.xyz - vLo.xyz;
+  vec3 q = min( e.xyz - vLo.xyz, vHi.xyz - e.xyz ), d = normalize( vCutW - cutEye ); vec3 sz = vHi.xyz - vLo.xyz;
   // (a flat part, as a wall panel: its faces full thickness, its long ends thinner, so a wall reads as two faces and a hollow)
   vec3 t = vLo.w * uSkin * mix( vec3( 1.0 ), vec3( 0.4 ), step( vec3( 3.5 * min( sz.x, min( sz.y, sz.z ) ) ), sz ) );
   cutOn = true; cutN = ( e.xyz - uCutC ) / uCutR;
@@ -213,10 +220,9 @@ ${SHADE_HEAD}`).replace('void main() {', `void main() {
     cutN = k == far.x ? vec3( - sign( d.x ), 0.0, 0.0 ) : k == far.y ? vec3( 0.0, - sign( d.y ), 0.0 ) : vec3( 0.0, 0.0, - sign( d.z ) );
     cutIn = 0.35 + 0.65 * exp( - 3.0 * k );
   } else cutP = e.xyz + cutN * vHi.w;
-  vec4 cp = projectionMatrix * viewMatrix * vec4( cutP, 1.0 ); gl_FragDepth = clamp( cp.z / cp.w * 0.5 + 0.5, 0.0, 1.0 );`)
+  vec4 cp = projectionMatrix * modelViewMatrix * vec4( cutP, 1.0 ); gl_FragDepth = clamp( cp.z / cp.w * 0.5 + 0.5, 0.0, 1.0 );`)
       .replace('#include <color_fragment>', `diffuseColor.rgb = cutIn > 0.0 ? vec3( 0.05, 0.048, 0.045 ) * min( cutIn, 1.0 ) : cutIn < 0.0 ? vCol * 0.45 : vCol;`)
-      .replace('#include <normal_fragment_maps>', `normal = normalize( ( viewMatrix * vec4( cutN, 0.0 ) ).xyz ); if ( cutIn > 0.0 ) { roughnessFactor = 0.9; metalnessFactor = 0.0; }`)
-      .replace('#include <lights_fragment_begin>', SHADOW)
+      .replace('#include <normal_fragment_maps>', `normal = normalize( ( viewMatrix * ( uToWorld * vec4( cutN, 0.0 ) ) ).xyz ); if ( cutIn > 0.0 ) { roughnessFactor = 0.9; metalnessFactor = 0.0; }`)
       // (the light its own part has: the lamps' as the part's corners have it, and the day)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += vLit * uBakeGain * BRDF_Lambert( material.diffuseColor );')
       .replace('#include <opaque_fragment>', `${day ? 'outgoingLight += ( dayAt( cutP, cutN ) * DAYLIGHT + lampsAt( cutP, cutN ) ) * BRDF_Lambert( material.diffuseColor );\n' : ''}if ( cutIn > 8.0 ) outgoingLight = mix( vec3( 0.036, 0.034, 0.031 ), vec3( 0.017, 0.016, 0.015 ), cutIn - 9.0 );\n${CALM}`);
@@ -230,12 +236,13 @@ function faceMaterial(q) {
   const D = cutFace(q.kind), m = new THREE.MeshStandardMaterial({ color: FACE, roughness: 0.55, metalness: 0.1, side: THREE.BackSide });
   const toMap = new THREE.Matrix4().makeRotationY(q.turn).scale(new THREE.Vector3(q.scale, q.scale, q.scale)).setPosition(...q.at).invert(), size = new THREE.Vector3(...D.d), o = new THREE.Vector3(...D.o);
   q.lit = { value: new THREE.Vector3() };
+  plain(m);
   m.onBeforeCompile = (sh) => {
-    uniforms(sh); dayUniforms(sh); sh.uniforms.uBakeGain = KU.bakeGain; Object.assign(sh.uniforms, { uSolid: { value: D.tex }, uToMap: { value: toMap }, uMapO: { value: o }, uMapS: { value: D.s }, uDeep: { value: 2 * D.reach * D.s * q.scale }, uThick: { value: Math.min(0.8 * D.reach * D.s * q.scale, Math.max(0.006, Math.min(0.02, 0.011 * D.s * q.scale * Math.max(...D.d)))) }, uMapD: { value: size }, uLit: q.lit });
+    uniforms(sh); cutLights(sh, true); dayUniforms(sh); sh.uniforms.uBakeGain = KU.bakeGain; Object.assign(sh.uniforms, { uSolid: { value: D.tex }, uToMap: { value: toMap }, uMapO: { value: o }, uMapS: { value: D.s }, uDeep: { value: 2 * D.reach * D.s * q.scale }, uThick: { value: Math.min(0.8 * D.reach * D.s * q.scale, Math.max(0.006, Math.min(0.02, 0.011 * D.s * q.scale * Math.max(...D.d)))) }, uMapD: { value: size }, uLit: q.lit });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>', `#include <project_vertex>\n${worldOf}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 ${HEAD}
-uniform mat4 projectionMatrix; uniform float uBakeGain; uniform highp sampler3D uSolid; uniform mat4 uToMap; uniform vec3 uMapO; uniform float uMapS; uniform float uDeep; uniform float uThick; uniform vec3 uMapD; uniform vec3 uLit;
+uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uBakeGain; uniform highp sampler3D uSolid; uniform mat4 uToMap; uniform vec3 uMapO; uniform float uMapS; uniform float uDeep; uniform float uThick; uniform vec3 uMapD; uniform vec3 uLit;
 ${ENTER}
 ${DAY_GLSL}
 ${SHADE_HEAD}`).replace('void main() {', `void main() {
@@ -245,9 +252,8 @@ ${SHADE_HEAD}`).replace('void main() {', `void main() {
   // (how many metres in from its surface: the map knows it for the first two of its own steps)
   bool hollow = ( 0.5 - deep ) * uDeep > uThick;
   cutOn = true; cutN = ( e.xyz - uCutC ) / uCutR; cutP = e.xyz + cutN * ${FACE_LIFT};
-  vec4 cp = projectionMatrix * viewMatrix * vec4( cutP, 1.0 ); gl_FragDepth = clamp( cp.z / cp.w * 0.5 + 0.5, 0.0, 1.0 );`)
-      .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( cutN, 0.0 ) ).xyz );')
-      .replace('#include <lights_fragment_begin>', SHADOW)
+  vec4 cp = projectionMatrix * modelViewMatrix * vec4( cutP, 1.0 ); gl_FragDepth = clamp( cp.z / cp.w * 0.5 + 0.5, 0.0, 1.0 );`)
+      .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * ( uToWorld * vec4( cutN, 0.0 ) ) ).xyz );')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += uLit * uBakeGain * BRDF_Lambert( material.diffuseColor );')
       .replace('#include <opaque_fragment>', `outgoingLight += dayAt( cutP, cutN ) * DAYLIGHT * BRDF_Lambert( material.diffuseColor );\nif ( hollow ) outgoingLight = ${HOLLOW};\n${CALM}`);
   };
@@ -318,7 +324,8 @@ export function makeCutter({ setOf = () => 'all', outdoors = [] } = {}) {
     addModels(rooms) {
       for (const r of rooms) for (const pl of expand(r.pieces)) {
         const q = standing(pl); if (!q) continue; q.key = pl.piece; q.room = r.id; const D = cutFace(q.kind), g = new THREE.BoxGeometry(...D.d.map((v) => (v - 1) * D.s)).translate(...D.o.map((v, i) => v + (D.d[i] - 1) * D.s / 2));
-        const m = q.mesh = new THREE.Mesh(g, faceMaterial(q)); m.name = 'face:' + q.kind; m.position.set(...q.at); m.rotation.y = q.turn; m.scale.setScalar(q.scale); m.receiveShadow = true; m.visible = false; m.updateMatrixWorld(true); g.computeBoundingBox(); q.box = g.boundingBox.clone().applyMatrix4(m.matrixWorld); group.add(m); faces.push(q);
+        g.applyMatrix4(new THREE.Matrix4().makeRotationY(q.turn).scale(new THREE.Vector3(q.scale, q.scale, q.scale)).setPosition(...q.at));
+        const m = q.mesh = new THREE.Mesh(g, faceMaterial(q)); m.name = 'face:' + q.kind; m.receiveShadow = true; m.visible = false; g.computeBoundingBox(); q.box = g.boundingBox.clone(); group.add(m); faces.push(q);
         // (its light: that of its own part, the one standing where it stands)
         const far = (p) => Math.hypot((p.x0 + p.x1) / 2 - (q.box.min.x + q.box.max.x) / 2, (p.z0 + p.z1) / 2 - (q.box.min.z + q.box.max.z) / 2), part = parts.filter((p) => p.model === pl.piece).sort((a, b) => far(a) - far(b))[0]; q.part = part; q.lit.value.set(...part.lit);
       }

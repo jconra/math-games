@@ -4,7 +4,8 @@
 // ball, standing on the island's grass (world.js), its power out: dark but for the day coming in where the ball opened it
 // (daylight.js). One walk through it at eye height tells it all: from the conference room round the hallway to the control
 // room's window, where the experiment happens, and out of the door into the open. Kept light for phones: lighter shapes
-// (lean.js), and only the rooms that can be seen drawn (see.js).
+// (lean.js), and only the rooms that can be seen drawn (see.js). THE LAB ITSELF IS ONE PIECE, lab.js, the very one a game loads;
+// this file is only what is this page's own: its views, windows and sliders, the filmed walk, orbit and fly.
 //   ?when=before|after  ?view=above|side|control|door|machine|cut|fab|table|lift|lobby|front|walk  ?r= ?x= ?y= ?z= (the ball)
 //   ?roof=0  ?lights=1 (the lab's lights on after the experiment, to look around)  ?q=potato|normal|gaming
 //   ?bake=live, or ?bake=fab,conf (work the light out, of all or of those rooms, instead of loading it)  ?studio (no menus)
@@ -15,22 +16,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-// (the kit's modules carry no ?v=: they import each other without one, and a second spelling would load a second kit)
-import { buildRoom, updateDoors, setDoors } from '../../pi-nebula/kit/layout.js';
-import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
 import { packBake } from '../../pi-nebula/kit/bakefile.js';
-import './lean.js?v=1';
-import { smoothLetters } from './signs.js?v=4';
-import { contentsOf } from './parts.js?v=8';
-import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=2';
+import { makeLab, lid, EXPOSURE } from './lab.js?v=1';
+import { MODEL_MATS } from './models.js?v=2';
 import { PLAN, walkAt, walkTimes, flashAt, radiusAt, floorShare, whole } from './plan.js?v=4';
-import { building, TANK, TANKS, waterLeft } from './building.js?v=8';
 import { ROOMS } from './rooms/index.js?v=5';
-import { LIGHTS, lightOf, loadLight } from './light.js?v=3';
-import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=8';
-import { DAY } from './daylight.js?v=1';
-import { seen, lightsOn } from './see.js?v=3';
-import { makeWorld } from './world.js?v=8';
+import { LIGHTS, lightOf } from './light.js?v=3';
+import { setTier } from './dials.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
@@ -50,121 +42,25 @@ const S = { after: Q.get('when') !== 'before', roof: Q.get('roof') !== '0', ligh
 
 // ── the renderer and its tiers ──
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!navigator.webdriver });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.74;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE;
 renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false;
-const LOOK = { potato: { ratio: 1, shadow: 1024, soft: false, probe: 64, bloom: false }, normal: { ratio: 1.5, shadow: 2048, soft: true, probe: 128, bloom: false }, gaming: { ratio: 2, shadow: 4096, soft: true, probe: 256, bloom: true } };
+// (what each quality costs of the picture itself; what it costs of the lab is its dials: dials.js)
+const LOOK = { potato: { ratio: 1, soft: false, bloom: false }, normal: { ratio: 1.5, soft: true, bloom: false }, gaming: { ratio: 2, soft: true, bloom: true } };
 let pick = chooseTier(renderer), tier = pick.tier;
 renderer.shadowMap.type = LOOK[tier].soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(48, 1, 0.1, 1500);
-const world = makeWorld(); scene.add(world.group); const SUNLIGHT = world.sun.intensity;
-const fill = new THREE.HemisphereLight(0xdde2e8, 0x5d6065, 0.75); scene.add(fill);
-KU.aoDirect.value = 0.6; KU.bakeGain.value = 1;
-world.sun.shadow.mapSize.setScalar(LOOK[tier].shadow);
 
-// ── the building, its light, its materials: a set for the machine room, one for the other rooms, one for the outside ──
-await loadModels();
-const SETS = {}, CUTS = {}, OUTSIDE = new Set(['skin', 'front', 'roof', 'under', 'top']);
-for (const k of ['machine', 'rooms', 'out']) {
-  const lit = (set) => { modelMaterials(set); smoothLetters(set.decal); smoothLetters(set.decalInst); for (const n of ['solid', 'floor', 'decal', 'solidInst', 'floorInst', 'decalInst', ...MODEL_MATS]) calm(set[n], k !== 'out'); return set; };
-  SETS[k] = lit(makeMaterials()); CUTS[k] = {};
-  const M = lit(makeMaterials()); for (const n of ['solid', 'floor', 'decal', 'screen', 'glow', 'glass', ...MODEL_MATS]) CUTS[k][n] = CAPPED.has(n) ? M[n] : cutMaterial(M[n]);
-  if (k === 'rooms') CUTS.leaf = Object.fromEntries(['solid', 'decal', 'glass', 'glow', 'screen'].map((n) => { const m = M[n + 'Inst']; return [n, m === M[n] ? CUTS[k][n] : cutMaterial(m, { caps: n === 'solid' })]; }));
-}
-for (const set of Object.values(SETS)) for (const m of [set.solid, set.floor, set.solidInst]) m.shadowSide = THREE.DoubleSide;      // (the kit's panels have no backs)
-const setOf = (zone) => (zone === 'machine' || zone === 'ceil:machine' ? 'machine' : OUTSIDE.has(zone) ? 'out' : 'rooms');
-const plan = building(); stampPieces(plan.rooms);
-const baking = Q.get('bake') === 'live' ? LIGHTS : (Q.get('bake') || '').split(',').filter((id) => LIGHTS.includes(id)), saved = await loadLight(baking);
-const bake = tier === 'potato' ? { voxel: 0.1, rays: 16, shadows: true } : { voxel: 0.08, rays: 28, shadows: true };
-if (baking.length) Object.assign(bake, { voxel: num('voxel', 0.08), rays: num('rays', 28) });
-await new Promise((go) => setTimeout(go, 0));
-const built = buildRoom({ name: plan.name, grid: plan.grid, rooms: plan.rooms }, SETS.rooms, { bake, saved, compact: !baking.length, zoneMats: (id) => SETS[setOf(id)] }); scene.add(built.group);
-if (baking.length) await shadeAll();
-{ const old = built.zones.filter((z) => z.bakedFrom === 'live' && !baking.includes(lightOf(z.id))).map((z) => z.id); if (old.length) console.warn(`wormhole lab: the saved light no longer fits ${old.join(', ')}; remake it: node labs/wormhole/tools/remake.mjs light`); }
-if (built.stats.problems.length) console.warn('wormhole lab: ' + built.stats.problems.join('; '));
-// (the light worked out to be saved: once more for the kit's parts, now with the maker's models in their way, so that the floor
-// is dark under a fabricator and a table under a centrifuge; the kit itself lets only its own parts throw shade)
-async function shadeAll() {
-  const { makeVoxels, bakeWith, lightBins } = await import('../../pi-nebula/kit/bake.js');
-  const V = makeVoxels(built.zones.flatMap((z) => ['solid', 'floor', ...MODEL_MATS].filter((k) => z.merged[k]).map((k) => z.merged[k])), bake.voxel), bins = lightBins(built.lights, V);
-  for (const z of built.zones) if (baking.includes(lightOf(z.id))) bakeWith(['solid', 'floor', 'decal'].filter((k) => z.merged[k]).map((k) => z.merged[k]), V, bins, { ...bake, sky: z.sky });
-}
-const cutter = makeCutter({ setOf, outdoors: ['out'] });
-for (const k of ['machine', 'rooms', 'out']) for (const n of CAPPED) { CUTS[k][n].userData.parts = cutter.parted; cutMaterial(CUTS[k][n], { caps: true }); }
-cutter.add(built, (id) => (id === 'leaf' ? CUTS.leaf : CUTS[setOf(id)]));
-cutter.addModels(plan.rooms); cutter.addInsides(built, plan.rooms, contentsOf, (id) => SETS[setOf(id)], (id) => CUTS[setOf(id)]); scene.add(cutter.group);
-// (the water still standing in a roof tank the ball has cut: only as high as its side is whole, level; none where its floor is open)
-const pools = TANKS.map(([x, z]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(TANK.r, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x24505f, roughness: 0.06, metalness: 0 })); m.position.set(x, 0, z); m.receiveShadow = true; m.name = 'pool'; m.visible = false; scene.add(m); return { m, x, z }; });
-built.group.traverse((o) => { o.updateMatrixWorld(); });
-
-// ── light from all round: a picture taken in the machine room, one in the hallway, and the open sky for the outside ──
-const pmrem = new THREE.PMREMGenerator(renderer);
-function probes() {
-  world.sky.mesh.visible = world.ground.visible = true; world.sun.intensity = SUNLIGHT;
-  const size = LOOK[tier].probe, matsOf = (k) => [...Object.values(SETS[k]), ...Object.values(CUTS[k]), ...(k === 'rooms' ? Object.values(CUTS.leaf) : []), cutter.capSet(k).mat, ...(k === 'out' ? pools.map((q) => q.m.material) : []), ...(k === 'rooms' ? cutter.faces.map((q) => q.mesh.material) : [])];
-  const give = (k, t, gain) => { for (const m of matsOf(k)) if ('envMapIntensity' in m) { m.envMap = t; m.envMapIntensity = (m.transparent && !m.map ? 0.35 : gain) * (m === cutter.capSet(k).mat || cutter.faces.some((q) => q.mesh.material === m) ? 0.5 : 1); m.userData.gain = m.envMapIntensity; m.needsUpdate = true; } };
-  // (the sky, for the outside; the ground's bounce from its own colour)
-  const sc = new THREE.Scene(), dome = world.sky.mesh; world.sky.update(camera, 0); const was = dome.position.clone(); dome.position.set(0, 0, 0); sc.add(dome);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(700, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x59604a })); floor.position.y = -2; sc.add(floor);
-  const out = pmrem.fromScene(sc, 0, 0.1, 1200).texture; world.group.add(dome); dome.position.copy(was); give('out', out, 0.85);
-  world.ground.material.envMap = world.soil.material.envMap = out; world.ground.material.envMapIntensity = world.soil.material.envMapIntensity = 0.5;
-  show(null, true); drawAll(); const day = [world.sky.mesh, world.sun]; for (const o of day) o.visible = false;
-  for (const [k, at] of [['machine', [3.4, 2.2, 4.6]], ['rooms', [12, 1.7, 12]]]) {
-    const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.05, 60, rt); cc.position.set(...at); scene.add(cc); give(k, null, 1);
-    for (let i = 0; i < 2; i++) { cc.update(renderer, scene); give(k, pmrem.fromCubemap(rt.texture).texture, 1.25); }
-    scene.remove(cc); rt.dispose();
-  }
-  for (const o of day) o.visible = true;
-}
-
-// the power: on, or failed (after the experiment the only light is the day coming in at the cut sides, and at an open door)
-function power(on) {
-  KU.bakeGain.value = on ? 1 : 0.035; fill.intensity = on ? 0.75 : 0.6;
-  for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) glowing(set, on);
-  for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) for (const [k, m] of Object.entries(set)) { if (k.startsWith('glow') || k.startsWith('screen')) m.color.setScalar(on ? 1 : k.startsWith('glow') ? 0.006 : 0.03); if (m.userData.gain != null) m.envMapIntensity = m.userData.gain * (on || set === SETS.out || set === CUTS.out ? 1 : 0.16); }
-  for (const q of cutter.faces) if (q.mesh.material.userData.gain != null) q.mesh.material.envMapIntensity = q.mesh.material.userData.gain * (on ? 1 : 0.16);
-  for (const [k, C] of Object.entries(cutter.caps)) if (C.mat.userData.gain != null) C.mat.envMapIntensity = C.mat.userData.gain * (on || k === 'out' ? 1 : 0.16);
-}
-
-// ── show: whole or cut, the roof on or off, on the ground or lifted out ──
-const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); ghost.shadowSide = THREE.DoubleSide;
-const lid = (id) => id === 'roof' || id === 'top' || id.startsWith('ceil:');
-let wholeRooms = [], shadowsDue = true;
-function show(ball = S.after ? S.ball : null, roof = S.roof) {
-  power(lightsOn(!!ball, S.lights) && !S.dark);        // (dark: the tests' own, the building whole with its power out)
-  cutter.apply(ball, (id) => (!roof && lid(id)) || (id === 'under' && !S.lift));
-  // (the roof off: not drawn, but it still keeps the sun out, so the rooms look as they do with it on)
-  for (const M of cutter.meshes) if (lid(M.z.id)) { M.own ||= [M.m.material, M.cm.material]; M.m.material = roof ? M.own[0] : ghost; M.cm.material = roof ? M.own[1] : ghost; if (M.m.name === 'glow' || M.m.name === 'glass' || M.m.name === 'decal') { if (!roof) M.m.visible = M.cm.visible = false; } }
-  if (ball) { BALL.c.value.set(ball.x, ball.y, ball.z); BALL.r.value = ball.r; }
-  // (the rooms the ball left whole, each with its door: no day in them but what comes in there)
-  wholeRooms = ball ? PLAN.rooms.filter((r) => whole(ball, r, 0.1)).slice(0, 3).map((r) => { const d = PLAN.doors.find((q) => q[3] === r.id); return { x: r.x, z: r.z, gate: [d[0], d[1], d[2], 0], door: built.doors.find((q) => q.at[0] === d[0] && q.at[1] === d[1]) }; }) : [];
-  for (const q of pools) { const y = ball && roof ? waterLeft(ball, q.x, q.z) : null; q.m.visible = q.open = y != null; if (y != null) q.m.position.y = y; }
-  daylightIn(); world.set(!!ball, S.lift && !!ball);
-  shadowsDue = true;
-}
-function daylightIn() { for (const w of wholeRooms) w.gate[3] = w.door.t; DAY.set(S.after ? S.ball : null, wholeRooms); }
-
-// ── which rooms are drawn (see.js), looked at again every frame; the sun's shadows always know the whole building ──
-const PM = new THREE.Matrix4(), blind = new THREE.PerspectiveCamera(1, 1, 0.1, 0.2), dot = new THREE.WebGLRenderTarget(1, 1); blind.position.set(0, -900, 0); blind.rotation.x = -Math.PI / 2; blind.updateMatrixWorld();
-const doorOf = new Map(built.doors.map((D) => [D.at.join(), D])), shutDoor = (P) => !!P.door && doorOf.get(P.door.join()).t < 0.01;
-function drawAll() { for (const z of built.zones) z.group.visible = z.id !== 'under' || S.lift; cutter.group.visible = true; }
-function shadows() { drawAll(); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(dot); renderer.render(scene, blind); renderer.setRenderTarget(null); shadowsDue = false; }
-let drawn = { rooms: new Set(), out: true };
-function look() {
-  if (shadowsDue) shadows();
-  PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); drawn = seen({ eye: cam.pos, pm: PM.elements, ball: S.after ? S.ball : null, roof: S.roof && !Q.has('all'), shut: shutDoor });
-  const R = drawn.rooms; for (const z of built.zones) { const [kind, id] = z.id.split(':'); z.group.visible = kind === 'under' ? S.lift : OUTSIDE.has(kind) ? drawn.out && (kind === 'front' || !drawn.yard) : kind === 'door' ? R.has(id) || R.has('hall') : R.has(id || kind); }
-  cutter.group.visible = drawn.out; for (const q of pools) q.m.visible = q.open && drawn.out;
-  // (where no opening shows the outside, there is none: no sky, no ground, no sun, so not one dot of it gets in at a seam)
-  world.sky.mesh.visible = world.ground.visible = drawn.out; world.sun.intensity = drawn.out ? SUNLIGHT : 0;
-}
+// ── the lab (lab.js), told what is on show by this page's S ──
+const baking = Q.get('bake') === 'live' ? LIGHTS : (Q.get('bake') || '').split(',').filter((id) => LIGHTS.includes(id));
+const lab = await makeLab({ renderer, scene, tier, state: S, baking, bakeOpts: baking.length ? { voxel: num('voxel', 0.08), rays: num('rays', 28) } : null });
+const { world, built, plan, cutter, show } = lab;
 
 // ── the picture: straight to the screen, or (gaming) with the strips' bloom ──
 let composer = null, sceneCalls = 0, sceneTris = 0;
 function setup() {
   const L = LOOK[tier]; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, L.ratio));
   renderer.shadowMap.type = L.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-  if (world.sun.shadow.mapSize.x !== L.shadow) { world.sun.shadow.mapSize.setScalar(L.shadow); world.sun.shadow.map?.dispose(); world.sun.shadow.map = null; }
-  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); shadowsDue = true;
+  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); lab.shadowsDue();
   composer?.dispose(); composer = null;
   if (L.bloom) {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
@@ -178,10 +74,9 @@ let baseFov = 48;
 function lens() { camera.fov = camera.aspect < 1 ? Math.min(82, baseFov * (baseFov > 55 ? 1.18 : 1.0)) : baseFov; const P = cam.pos, inside = P.y < 9 && Math.abs(P.x) < 24 && P.z > -26 && P.z < 24; camera.near = inside ? 0.05 : 0.4; camera.updateProjectionMatrix(); }
 function draw() {
   lens(); camera.position.copy(cam.pos); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); camera.updateMatrixWorld();
-  look(); paint();
+  lab.look(camera, Q.has('all')); paint();
 }
 function paint() {
-  BALL.sun.value = world.sun.shadow.matrix;
   if (composer) composer.render(); else { renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, camera); sceneCalls = renderer.info.render.calls; sceneTris = renderer.info.render.triangles; }
 }
 
@@ -286,7 +181,7 @@ function openWin(id) {
         (v) => { if (v === 'go') startWalk(); else if (v === 'hold' && walk) { if (walk.on) rest(); else goOn(); } else if (v === 'stop') { walk = null; syncWalk(); } }, (v) => (v === 'go' || walk ? null : 'Nobody is walking: press Start first.'));
       add(go, slider('How far', 'Drag to go anywhere along the walk.', 0, 1, 0.002, () => (walk ? walk.t / walkTimes().end : 0), (v) => { if (!walk) startWalk(); rest(); walk.other = false; head.yaw = head.pitch = 0; walk.t = v * walkTimes().end; }, placeAt, 'kl-place'),
         el('div', 'cw-note', 'One walk, from before the experiment to after it: it happens while you stand at the window. Drag the picture at any time to stop and look round from where you stand.')); }
-    else if (id === 'view') add(chipsRow('Doors', 'They open as you come near, or stay open or shut.', [['auto', 'By themselves'], ['open', 'Open'], ['shut', 'Shut']], () => S.doors, (v) => { S.doors = v; }), chipsRow('Quality', 'How much the picture asks of the computer.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (v) => { tier = v; saveTier(v); probes(); show(); setup(); }));
+    else if (id === 'view') add(chipsRow('Doors', 'They open as you come near, or stay open or shut.', [['auto', 'By themselves'], ['open', 'Open'], ['shut', 'Shut']], () => S.doors, (v) => { S.doors = v; }), chipsRow('Quality', 'How much the picture asks of the computer.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (v) => { tier = v; saveTier(v); setTier(v); show(); setup(); }));
     else { const box = el('div', 'cw-sum'); add(box); W.push({ sync: () => { box.innerHTML = ''; for (const s of numbers()) box.append(el('div', '', s)); } }); }
   }
   for (const c of wins[id]) c.sync();
@@ -323,31 +218,25 @@ function step(dt) {
   if (walk && walk.on) walkOn(dt);
   if (walk) poseWalk(); else if (!afoot) CAM.update(dt);
   flashTo(walk && walk.on ? flashAt(walk.t) : 0);
-  KU.time.value += dt; world.sky.update({ position: cam.pos }, dt);
-  // (before the experiment no sun gets in, so a door moving changes no shadow)
-  if (updateDoors(built.doors, cam.pos, dt, S.doors) && S.after) { daylightIn(); shadowsDue = true; }
+  lab.clock(dt, cam.pos); lab.moveDoors([cam.pos], dt, S.doors);
 }
 function frame(now) {
   requestAnimationFrame(frame); if (held) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now; frames++; step(dt); draw();
   if (now - shown > 500) { fps = frames * 1000 / (now - shown); frames = 0; shown = now; status.textContent = (walk ? walkAt(walk.t).stage + ' · ' : '') + (afoot && !walk?.on && noHint.matches ? 'drag to look round' : `${S.after ? 'after' : 'before'} · ${fps.toFixed(0)} fps`); if (menus && menus.isOpen('numbers')) for (const c of wins.numbers || []) c.sync(); if (walk) syncWalk(); }
 }
-probes(); show(); setup(); warm(); addEventListener('resize', resize);
+setup(); warm(); addEventListener('resize', resize);
 // (every room drawn once behind the loading notice, whole and cut, so that none has to be sent to the graphics card, nor any
 // material made ready, in the middle of a walk; to the page itself, since a material is made ready for where it is drawn)
-function warm() {
-  const off = []; camera.position.set(0, 30, 40); camera.lookAt(0, 0, 0); camera.updateMatrixWorld(); scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
-  for (const ball of S.after ? [null, S.ball] : [S.ball, null]) { show(ball); shadows(); paint(); }
-  for (const o of off) o.frustumCulled = true; shadowsDue = true;
-}
+function warm() { camera.position.set(0, 30, 40); camera.lookAt(0, 0, 0); camera.updateMatrixWorld(); lab.warm(paint); }
 const v0 = Q.get('view'); if (v0 === 'walk') startWalk(num('t', 0)); else setView(v0 === 'lift' || VIEWS[v0] ? v0 : 'above');
 // (a first visit: on a wide screen the ball's window open, on a phone the menu shrunk to its bar)
 { let fresh = true; try { fresh = !sessionStorage.getItem('wormholelab.windows.v2'); } catch (_) { /* not kept */ } if (menus && fresh) requestAnimationFrame(() => { if (phone) menus.minimise(true); else if (innerWidth > 1000) menus.open('cut', true); }); }
 sync(); draw(); $('loading').remove(); requestAnimationFrame(frame);
 
 // (the pictures' and tests' hook)
-window.__wh = { S, cam, camera, renderer, scene, world, built, plan, cutter, look, get drawn() { return drawn; }, shadowsDue: () => { shadowsDue = true; }, THREE, show, setView, setWhen, startWalk, lookFrom, walkTimes, sync, numbers, setDoors: (t) => { setDoors(built.doors, t); daylightIn(); shadowsDue = true; },
-  get walk() { return walk; }, set walk(w) { walk = w; }, get afoot() { return afoot; }, get white() { return white; }, goOn, step, draw, fov: (f) => { baseFov = f; }, tier: (t) => { tier = t; probes(); show(); setup(); }, get tierNow() { return tier; }, why: pick.why, info: () => ({ calls: sceneCalls, tris: sceneTris, ...cutter.stats, bake: [built.stats.bake], problems: built.stats.problems }),
+window.__wh = { S, lab, cam, camera, renderer, scene, world, built, plan, cutter, look: () => lab.look(camera, Q.has('all')), get drawn() { return lab.drawn; }, shadowsDue: () => lab.shadowsDue(), THREE, show, setView, setWhen, startWalk, lookFrom, walkTimes, sync, numbers, setDoors: (t) => lab.setDoors(t),
+  get walk() { return walk; }, set walk(w) { walk = w; }, get afoot() { return afoot; }, get white() { return white; }, goOn, step, draw, fov: (f) => { baseFov = f; }, tier: (t) => { tier = t; setTier(t); show(); setup(); }, get tierNow() { return tier; }, why: pick.why, info: () => ({ calls: sceneCalls, tris: sceneTris, ...cutter.stats, bake: [built.stats.bake], problems: built.stats.problems }),
   bake: async (file) => { const b = await packBake(built.zones.filter((z) => lightOf(z.id) === file).map((z) => ({ id: z.id, meshes: Object.fromEntries(['solid', 'floor', 'decal', ...MODEL_MATS].filter((k) => z.merged[k]).map((k) => [k, z.merged[k]])) })), { lab: 'wormhole', room: file }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, ready: true };
 // ---- hover tips: every control's description shows as soon as the pointer rests on it (the browser's own tooltip only
 // appears after holding still for a second or two, so it went unseen); on a touch screen, tapping a control's name shows it

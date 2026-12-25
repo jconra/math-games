@@ -77,8 +77,9 @@ export const PARTS = {
 
 // ── which of them still work, and their light ──
 const N = LAMPS.length, SET = LAMPS.map(placed);
-// (four numbers a lamp each: where it is and how strong, 0 for one that is gone; which way it looks; the floor it may light)
-export const LIGHT = { at: { value: new Float32Array(N * 4) }, way: { value: new Float32Array(N * 4) }, box: { value: new Float32Array(N * 4) } };
+// (four numbers a lamp each: where it is and how strong, 0 for one that is gone; which way it looks; the floor it may light. lit: 0,
+// their glass glows but lights nothing round it: the cheapest step of its dial)
+export const LIGHT = { at: { value: new Float32Array(N * 4) }, way: { value: new Float32Array(N * 4) }, box: { value: new Float32Array(N * 4) }, lit: { value: 1 } };
 SET.forEach((q, i) => { LIGHT.way.value.set(q.way, i * 4); LIGHT.box.value.set(q.lights, i * 4); });
 // the ball S has been through (null: it has not): only a lamp wholly inside it still works
 export function cutLamps(S) { SET.forEach((q, i) => LIGHT.at.value.set([...q.at, !S || sideOf(S, ...q.box) === 1 ? LAMPS[i].glow : 0], i * 4)); }
@@ -91,11 +92,11 @@ export const SPILL = { back: [-0.17, -0.12], far: [0.5, 1.5], k: 0.6, graze: 0.4
 const step3 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // (the same sum as the shader's below, for the tests: how bright a point r from the glass is, `ahead` of it (-1 to 1), leaning n toward it)
 export function redAt(r, ahead, n, S = SPILL) { const own = S ? step3(...S.back, ahead * r) * (1 - step3(...S.far, r)) : 0; return Math.max(step3(-0.45, 0.6, ahead), S ? S.k * own : 0) / (r * r + 0.7) * (0.1 + 0.9 * Math.max(S ? S.graze * own : 0, n)); }
-export const LAMP_GLSL = `uniform float uOut; uniform vec4 uLampAt[ ${N} ]; uniform vec4 uLampWay[ ${N} ]; uniform vec4 uLampBox[ ${N} ];
+export const LAMP_GLSL = `uniform float uOut; uniform float uLampLit; uniform vec4 uLampAt[ ${N} ]; uniform vec4 uLampWay[ ${N} ]; uniform vec4 uLampBox[ ${N} ];
 const vec3 LAMPRED = vec3( 1.0, 0.075, 0.03 );
 // x: what falls on a surface at p that faces n; y: what shines back off it, as off satin, to an eye toward v
 vec2 lampsOn( vec3 p, vec3 n, vec3 v ) {
-  vec2 e = vec2( 0.0 ); if ( uOut < 0.5 ) return e;
+  vec2 e = vec2( 0.0 ); if ( uOut * uLampLit < 0.5 ) return e;
   for ( int i = 0; i < ${N}; i ++ ) {
     vec4 L = uLampAt[ i ], b = uLampBox[ i ]; if ( L.w <= 0.0 || p.x < b.x || p.x > b.y || p.z < b.z || p.z > b.w ) continue;
     vec3 to = L.xyz - p; float d2 = dot( to, to ); to /= sqrt( d2 ) + 1e-4;
@@ -108,12 +109,12 @@ vec2 lampsOn( vec3 p, vec3 n, vec3 v ) {
 }
 vec3 lampsAt( vec3 p, vec3 n ) { return lampsOn( p, n, n ).x * LAMPRED; }`;
 // out: { value: 1 with the power out, 0 with it on }
-export function lampUniforms(sh, out) { sh.uniforms.uOut = out; sh.uniforms.uLampAt = LIGHT.at; sh.uniforms.uLampWay = LIGHT.way; sh.uniforms.uLampBox = LIGHT.box; }
+export function lampUniforms(sh, out) { sh.uniforms.uOut = out; sh.uniforms.uLampAt = LIGHT.at; sh.uniforms.uLampWay = LIGHT.way; sh.uniforms.uLampBox = LIGHT.box; sh.uniforms.uLampLit = LIGHT.lit; }
 // their light, in one of the lab's lit indoor materials (after daylight.js has been at it: vDayW is where the pixel is)
 export function lamplight(sh, out) {
   lampUniforms(sh, out);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${LAMP_GLSL}`)
-    .replace('#include <opaque_fragment>', '{ vec2 lampE = lampsOn( vDayW, inverseTransformDirection( normal, viewMatrix ), normalize( cameraPosition - vDayW ) ) * vAO; outgoingLight += LAMPRED * ( lampE.x * BRDF_Lambert( material.diffuseColor ) + lampE.y * 0.6 * material.specularColor ); }\n#include <opaque_fragment>');
+    .replace('#include <opaque_fragment>', '{ vec2 lampE = lampsOn( vDayW, planDir( inverseTransformDirection( normal, viewMatrix ) ), normalize( cutEye - vDayW ) ) * vAO; outgoingLight += LAMPRED * ( lampE.x * BRDF_Lambert( material.diffuseColor ) + lampE.y * 0.6 * material.specularColor ); }\n#include <opaque_fragment>');
 }
 // their glass and the word EXIT, in the kit's glowing material: brighter where one looks straight into it; dark red glass when
 // the power is on, or its lamp is cut
@@ -123,7 +124,7 @@ export function batteryGlass(sh, out) {
 varying float vBattery; uniform float uOut; uniform vec4 uLampAt[ ${N} ];`).replace('#include <color_vertex>', `#include <color_vertex>
 vBattery = 0.0;
 if ( color.r < 0.0 ) {
-  vec3 lampW = ( modelMatrix * vec4( position, 1.0 ) ).xyz; float lampOn = 0.0; for ( int i = 0; i < ${N}; i ++ ) if ( uLampAt[ i ].w > 0.0 && distance( uLampAt[ i ].xyz, lampW ) < 0.5 ) lampOn = uOut;
+  vec3 lampW = position; float lampOn = 0.0; for ( int i = 0; i < ${N}; i ++ ) if ( uLampAt[ i ].w > 0.0 && distance( uLampAt[ i ].xyz, lampW ) < 0.5 ) lampOn = uOut;
   float lampFace = abs( normalize( normalMatrix * normal ).z ); vBattery = 1.0;
   vColor = vec3( - color.r, color.gb ) * ( lampOn > 0.5 ? 0.35 + 0.65 * lampFace * lampFace : ( 0.05 + 0.05 * lampFace ) * ( 1.0 - 0.8 * uOut ) );
 }`);

@@ -91,8 +91,9 @@ export function walkTimes() {
   const W = PLAN.walk, window = took(lens(W.inside).at(-1)), swap = window + W.look, turn = swap + W.dark, door = turn + TURN, back = door + offFor(lens(W.open).at(-1));
   return { window, swap, turn, door, back, end: back + TURN + W.stand };
 }
-// how white the flash is, 0 to 1
-export function flashAt(t) { const d = t - walkTimes().swap, F = FLASH; return d < -F.up || d > F.hold + F.down ? 0 : d < 0 ? 1 + d / F.up : d < F.hold ? 1 : (1 - (d - F.hold) / F.down) ** 2; }
+// how white the flash is, 0 to 1: `d` seconds after the moment itself (before it: less than 0); and at a time along the walk
+export function whiteAt(d) { const F = FLASH; return d < -F.up || d > F.hold + F.down ? 0 : d < 0 ? 1 + d / F.up : d < F.hold ? 1 : (1 - (d - F.hold) / F.down) ** 2; }
+export const flashAt = (t) => whiteAt(t - walkTimes().swap);
 const LOOK = { walk: -0.04, window: 0.09, back: 0.08 };    // how far up (+) or down the head is tipped
 export function walkAt(t) {
   const W = PLAN.walk, T = walkTimes(), after = t >= T.swap, L = lens(W.inside).at(-1), Lo = lens(W.open).at(-1);

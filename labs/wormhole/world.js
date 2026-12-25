@@ -3,17 +3,20 @@
 // flat and torn up in a narrow band all round the ball, with a thin lip of turned soil at its edge (LIP), and
 // inside it a bit of the yard has come along with the building. The ground is swapped with the ball, so there is no crater:
 // the lab's floor is level with the grass. For the ball lifted out on its own: the earth it brought with it, its cut side.
+// In a game's own world (lab.js, `hosted`) only what is seen before the experiment is used, and no light is made: the page's sun is
+// dressed as this one (YARD); after it, the ball's edge on the game's real ground is footing.js.
 import * as THREE from 'three';
 import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
 import { BALL } from './cut.js?v=8';
+import { STAND, STAND_GLSL } from './stand.js?v=1';
 import { FOOT } from './plan.js?v=4';
 
 export const SUN = new THREE.Vector3(0.5, 0.82, 0.58).normalize();
-const NOISE = `float h2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
+export const NOISE = `float h2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
 float n2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h2( i ), h2( i + vec2( 1, 0 ) ), f.x ), mix( h2( i + vec2( 0, 1 ) ), h2( i + vec2( 1, 1 ) ), f.x ), f.y ); }
 float f2( vec2 p ) { return n2( p ) * 0.5 + n2( p * 2.1 + 7.3 ) * 0.27 + n2( p * 4.3 + 1.7 ) * 0.15 + n2( p * 8.9 ) * 0.08; }`;
 const rects = FOOT.map((f) => `( p.x > ${f.x[0].toFixed(2)} && p.x < ${f.x[1].toFixed(2)} && p.y > ${f.z[0].toFixed(2)} && p.y < ${f.z[1].toFixed(2)} )`).join(' || ');
-const INFOOT = `bool inFoot( vec2 p ) { return ${rects}; }`;
+export const INFOOT = `bool inFoot( vec2 p ) { return ${rects}; }`;
 
 // WHERE THE BALL LANDED: how far out the ball's edge is on the ground, and how high the lip of soil stands against it (a few
 // centimetres: a person steps over it without seeing a step). All of it is worked out from the ball, so it follows the sliders
@@ -22,27 +25,31 @@ const EDGE = `float edgeR() { return sqrt( max( 0.0, uCutR * uCutR - uCutC.y * u
 // (how wide the torn soil is along the edge, 0.4 to 1: a: the way round, in metres)
 float torn( float a ) { return 0.4 + 0.6 * smoothstep( 0.25, 0.75, n2( vec2( a * 0.8, 3.0 ) ) * 0.65 + n2( vec2( a * 3.1, 9.0 ) ) * 0.35 ); }`;
 
-export function makeWorld() {
-  const group = new THREE.Group(), U = { uCutC: BALL.c, uCutR: BALL.r, uAfter: { value: 1 }, uLift: { value: 0 } };
+// (the yard's own light: the sun, the soft light of the sky and the ground)
+export const YARD = { sun: { colour: 0xfff0da, strength: 3.6 }, fill: { sky: 0xdde2e8, low: 0x5d6065, on: 0.75, out: 0.6 } };
+export function makeWorld({ hosted = false } = {}) {
+  const group = new THREE.Group(), U = { uCutC: BALL.c, uCutR: BALL.r, uAfter: { value: 1 }, uLift: { value: 0 }, ...STAND };
   const sky = makeCloudSky({ horizon: 0xb9d3e6, zenith: 0x4a86c8, radius: 900 });
   sky.uniforms.sunDirSky.value.copy(SUN); sky.uniforms.sunDisc.value.setRGB(1, 0.95, 0.85); sky.uniforms.cloudCover.value = 0.4;
   group.add(sky.mesh);
-  const sun = new THREE.DirectionalLight(0xfff0da, 3.6); sun.position.copy(SUN).multiplyScalar(60); sun.castShadow = true;
+  const sun = new THREE.DirectionalLight(YARD.sun.colour, YARD.sun.strength), fill = new THREE.HemisphereLight(YARD.fill.sky, YARD.fill.low, YARD.fill.on); sun.position.copy(SUN).multiplyScalar(60); sun.castShadow = true;
   const s = sun.shadow.camera; s.left = -27; s.right = 27; s.top = 24; s.bottom = -26; s.near = 20; s.far = 110; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
-  group.add(sun, sun.target);
+  sun.shadow.autoUpdate = false;                           // (drawn only when something moved: lab.js shadows)
+  if (!hosted) group.add(sun, sun.target, fill);
   // the ground: one square, its look worked out a pixel at a time
   const gm = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 });
   gm.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <project_vertex>', '#include <project_vertex>\nvG = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <project_vertex>', '#include <project_vertex>\nvG = transformed;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vG; uniform vec3 uCutC; uniform float uCutR; uniform float uAfter; uniform float uLift;
+${STAND_GLSL}
 ${NOISE}
 ${EDGE}
 ${INFOOT}`).replace('#include <color_fragment>', `
   vec2 p = vG.xz; bool ours = uAfter < 0.5 || distance( vG, uCutC ) < uCutR;
   if ( ours ? inFoot( p ) : uLift > 0.5 ) discard;       // (lifted out: only the bit of yard that came along)
-  float far = length( p - cameraPosition.xz ), near = 1.0 - smoothstep( 6.0, 34.0, far );
+  float far = length( p - cutEye.xz ), near = 1.0 - smoothstep( 6.0, 34.0, far );
   if ( ours ) {                                          // the yard: poured slabs 4 m square, joints between them
     vec2 j = abs( fract( ( p - 2.0 ) / 4.0 ) - 0.5 ) * 4.0; float e = 2.0 - max( j.x, j.y );
     float w = fwidth( p.x ) + fwidth( p.y );
@@ -68,6 +75,8 @@ ${INFOOT}`).replace('#include <color_fragment>', `
   }`);
   };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), gm); ground.receiveShadow = true; ground.name = 'ground'; group.add(ground);
+  // (in a game's world: the bit of yard that came along inside the ball, by itself)
+  const bit = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), gm); bit.receiveShadow = true; bit.name = 'yard'; bit.visible = false; if (hosted) group.add(bit);
   // the lip of soil: a low strip round the ball's edge, five corners across, crumbled by the noise. Drawn only after, on the ground
   const lm = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, flatShading: true });
   lm.onBeforeCompile = (sh) => {
@@ -99,5 +108,7 @@ ${INFOOT}`).replace('#include <color_fragment>', `
   diffuseColor.rgb = c * ( 1.0 + 0.5 * g + 0.3 * fine );`);
   };
   const soil = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), sm); soil.frustumCulled = false; soil.name = 'soil'; soil.visible = false; group.add(soil);
-  return { group, sky, sun, ground, soil, lip, uniforms: U, set(after, lifted) { U.uAfter.value = after ? 1 : 0; U.uLift.value = lifted ? 1 : 0; soil.visible = lifted; lip.visible = after && !lifted && edgeOf({ r: BALL.r.value, y: BALL.c.value.y }) > 1; } };
+  return { group, sky, sun, fill, ground, soil, lip, bit, uniforms: U, set(after, lifted) {
+    U.uAfter.value = after ? 1 : 0; U.uLift.value = lifted || (hosted && after) ? 1 : 0;
+    if (hosted) { sky.mesh.visible = ground.visible = !after; lip.visible = soil.visible = false; bit.visible = after; const r = BALL.r.value + 0.5, g = bit.geometry.attributes.position; if (after) { for (let i = 0; i < 4; i++) g.setXYZ(i, BALL.c.value.x + (i % 2 ? r : -r), 0, BALL.c.value.z + (i < 2 ? -r : r)); g.needsUpdate = true; bit.geometry.computeBoundingSphere(); } return; } soil.visible = lifted; lip.visible = after && !lifted && edgeOf({ r: BALL.r.value, y: BALL.c.value.y }) > 1; } };
 }
