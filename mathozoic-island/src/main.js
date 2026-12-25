@@ -40,8 +40,8 @@ import { makeSigns } from './signs.js?v=3';
 import { makeSounds, throughDoor } from './sounds.js?v=4';
 import { makeFeet, surfaceOf } from './feet.js?v=2';
 import { partOf, makeShade, ghost } from './light.js?v=2';
-import { makeCarry, nameOf } from './carry.js?v=4';
-import { RULES } from './rules.js?v=3';
+import { makeCarry, nameOf } from './carry.js?v=5';
+import { RULES } from './rules.js?v=4';
 import { openSave, makeSaver } from './save.js?v=2';
 import { makeGather } from './gather.js?v=5';
 
@@ -95,6 +95,9 @@ const listOf = (k) => (Q.get(k) || '').split(',').filter(Boolean).map((t) => t.s
 for (const [id, n] of listOf('give')) carry.give(id, n);
 // (walk up to a tree, a boulder, a bush, fresh water: gather.js)
 const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
+// THE MAP (map.js): the small round one in a corner from the moment you are out, the large one on M. It stands on carry's own screen of light, and is stepped and drawn there
+import { makeIslandMap } from './map.js?v=1';
+carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen, place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n) });
 
 // ── 3. where everyone is ──
 const v0 = new THREE.Vector3(), P3 = (p) => lab.at(p), planOf = (p) => { const q = lab.toPlan(p); return [q.x, q.z]; }, flat = (p) => [p.x, p.z];

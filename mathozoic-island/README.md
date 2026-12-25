@@ -149,6 +149,22 @@ the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` 
     node mathozoic-island/tools/tags.mjs origin/main    # the version numbers; says if a lab's number has moved on from the one asked for here
     node --test mathozoic-island/tests/*.test.mjs
 
+## The map
+
+M, or a click (a tap) on the small round map, opens the large one; M, Esc, its X or a click beside it shuts it; I or Tab changes it for what you
+carry. A drag turns it. You stand still while it is up, the island goes on. The small one is there from the moment you are out on the island, never
+in the opening, and folds away while what you carry, a question's card or the large one is up.
+
+- Both are the Hologram UI Lab's own (`labs/holo-ui/map.js`, its sums in `maplogic.js`), given this island: `src/map.js`. It stands on
+  `carry.js`'s screen of light as `carry.map`
+- **The land** is the island's own grid of heights, handed once to the graphics card (`mapland.js` `landSteps`, a little each frame behind the
+  wait); the drawing reads it there. How finely is the dial `relief` (potato, normal, gaming)
+- **What is marked** (`mapland.js` `marked`): trees dim, those you can fell now brighter, stumps dim, the lab as its ring, your partner a
+  diamond (kept a little beside your arrow, or the two would lie on each other). Sea, rivers and lakes are flat blue
+- **What nobody has decided** is `rules.js` `map`: how far the small one sees, how much the large one shows, animals on it or not, which corner
+
+`__game.carry.map` in the console: `show(true)`, `open`, `marks.list`, `land`, `M` (the lab's own handle: `M.drag(points)`).
+
 ## Not made yet
 
-A start menu, maps, crafting, building, animals that notice people.
+A start menu, crafting, building, animals that notice people.

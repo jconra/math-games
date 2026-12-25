@@ -1,57 +1,148 @@
 // THE MAP: the land itself as light, its shape drawn in height lines, with what stands on it. A small round one in a corner
 // that turns as you turn, tipped like a table; the same one over the whole screen on M.
+//   It asks for nothing of the page it is in, so a game can have it too: whoever calls says what there is to show (this lab's main.js; the game's own
+//   mathozoic-island/src/map.js).   const M = makeMap(A, G)
+//   A: hud (the scene drawn flat on the screen, beam.js fitHud), hudFar
+//   G.land     { heightAt(x, z), reach }: a small land, all of it in one mesh, `reach` metres each way (this lab's clearing); or
+//              { round }: a great one, read out of two grids of heights (maplogic.js), handed over with M.read(near, far) once there are any (the finer for the
+//              small map). The graphics card reads them: a net of points held to the land's own places is all that is drawn, and nothing slides as you go.
+//              round: { x, z, r } a level round place shown at its true size on the small map (or left out)
+//   G.small    { sees: metres each way, square, line (metres between its height lines), high (the height at which the land is brightest), sizes: the marks }
+//              lift: heights drawn so many times over; rise (a great land): how far it may stand up or down from where you are, metres; past that it flattens
+//              off; rim: over how many metres a mark fades at the edge; beside: your partner's mark is never nearer yours than this (points);
+//              north(yaw): where the N stands on the rim (left out: where north is)
+//   G.large    the same, but sees: [on a wide screen, on a narrow one]; round: a round table; mid: { x, z } its middle (read afresh each frame); base: the
+//              height that lies on the table (a great land's; left out: the land's own at its middle)
+//   G.you, G.partner   { x, z, yaw (you) }            G.marks, G.largeMarks   [{ x, z, kind, on (0 to 1) }] besides those two, read afresh each frame; the
+//              most there can ever be: G.most.  kinds: 0 a tree, 1 one that can be felled, 2 the crate, 3 the fire, 6 a round building,
+//              7 an animal, 8 a tree that can be felled where there is only room for a dot
+//   G.names    [{ t, at: { x, z }, hot }] on the large one    G.says { left, key, right }: the small words along its foot (key: what mark 1 is; '' for none)
+//   M.read(near, far), M.warm(on, camera), M.show(on), M.open, M.drag(points), M.layout(W, H, [x, y] the small one's middle), M.update(dt, camera, yaw, is the small one shown, dots a point)
 import * as THREE from 'three';
 import { Panel, HU, LIGHT } from './holo.js?v=3';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=2';
 import { on } from './dials.js?v=2';
-import { heightAt, REACH, SPOT } from './stage.js?v=4';
-import { PARTNER } from './people.js?v=6';
+import { WET, SHORE, landAt, turnOf, northOf, besideYou, apart } from './maplogic.js?v=1';
 
-const VIEW = 30;                           // metres each way on the large map
-const LV = `varying vec3 vP; varying vec3 vN; uniform float uLift; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4( position.x, position.y * uLift, position.z, 1.0 ); }`;
+// (a great land read out of its grid: maplogic.js landAt in the graphics card's words. rise: how high it stands over the table at you)
+const BELL = `uniform highp sampler2D uLand; uniform vec3 uGrid, uSoft; vec4 bell( float f ) { float g = 1.0 - f; return vec4( g * g * g, 3.0 * f * f * f - 6.0 * f * f + 4.0, 3.0 * g * g * g - 6.0 * g * g + 4.0, f * f * f ) / 6.0; }
+vec2 landAt( vec2 w ) { vec2 c = ( w + uGrid.z ) / uGrid.y - 0.5, i = floor( c ); vec4 a = bell( c.x - i.x ), b = bell( c.y - i.y ); vec2 s = vec2( 0.0 ); ivec2 k = ivec2( i ), most = ivec2( int( uGrid.x ) - 1 );
+  for ( int q = 0; q < 4; q ++ ) for ( int p = 0; p < 4; p ++ ) { float v = texelFetch( uLand, clamp( k + ivec2( p - 1, q - 1 ), ivec2( 0 ), most ), 0 ).r, t = v > ${WET / 2}.0 ? 1.0 : 0.0; s += a[ p ] * b[ q ] * vec2( v - t * ${WET}.0, t ); } return s; }
+float rise( float h ) { float d = ( h - uSoft.x ) * uSoft.z; return uSoft.y > 0.0 ? uSoft.y * tanh( d / uSoft.y ) : d; }
+`;
+const LV = `varying vec3 vP; varying vec3 vN; uniform float uLift;
+#ifdef GRID
+varying vec2 vL; uniform vec2 uMid, uNet; uniform float uStep; ${BELL}
+void main() { vec2 w = position.xz * uStep + uNet; vL = landAt( w ); vP = vec3( w.x, vL.x, w.y ); vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4( w.x - uMid.x, rise( vL.x ), w.y - uMid.y, 1.0 ); }
+#else
+void main() { vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4( position.x, position.y * uLift, position.z, 1.0 ); }
+#endif`;
 const LF = `varying vec3 vP; varying vec3 vN; uniform vec2 uMid; uniform float uR, uA, uTime, uRound; uniform vec2 uScan;
+#ifdef GRID
+varying vec2 vL; uniform float uFine; uniform vec4 uPlace; ${BELL}
+#endif
 void main() {
-  float r = uRound > 0.5 ? distance( vP.xz, uMid ) : max( abs( vP.x ), abs( vP.z ) ); if ( r > uR ) discard;
-  float h = vP.y / 0.75 + 0.5, f = fwidth( h ), l = 1.0 - smoothstep( 0.4, 1.5, abs( fract( h - 0.5 ) - 0.5 ) / max( f, 1e-4 ) ); l *= clamp( 0.5 / max( f, 1e-4 ), 0.0, 1.0 ); float b = h / 5.0, fb = fwidth( b ), big = 1.0 - smoothstep( 0.6, 1.8, abs( fract( b - 0.5 ) - 0.5 ) / max( fb, 1e-4 ) );
-  vec2 g = vP.xz / 10.0, fg = fwidth( g ), q = abs( fract( g - 0.5 ) - 0.5 ) / max( fg, vec2( 1e-4 ) ); float grid = 1.0 - smoothstep( 0.2, 1.1, min( q.x, q.y ) );
-  float sweep = fract( uTime * 0.22 ) * uR * 1.35, ring = exp( -pow( ( distance( vP.xz, uMid ) - sweep ) * 26.0 / uR, 2.0 ) ) * uScan.y * ( 1.0 - sweep / uR / 1.35 ), up = clamp( vP.y / 7.0, 0.0, 1.0 );
+  float r = uRound > 0.5 ? distance( vP.xz, uMid ) : max( abs( vP.x - uMid.x ), abs( vP.z - uMid.y ) ); if ( r > uR ) discard;
+#ifdef GRID
+  vec2 L = uFine > 0.5 ? landAt( vP.xz ) : vL; float y = L.x;
+#else
+  float y = vP.y;
+#endif
+  float h = y / LINE + 0.5, f = fwidth( h ), l = 1.0 - smoothstep( 0.4, 1.5, abs( fract( h - 0.5 ) - 0.5 ) / max( f, 1e-4 ) ); l *= clamp( 0.5 / max( f, 1e-4 ), 0.0, 1.0 ); float b = h / 5.0, fb = fwidth( b ), big = 1.0 - smoothstep( 0.6, 1.8, abs( fract( b - 0.5 ) - 0.5 ) / max( fb, 1e-4 ) );
+  vec2 g = vP.xz / SQUARE, fg = fwidth( g ), q = abs( fract( g - 0.5 ) - 0.5 ) / max( fg, vec2( 1e-4 ) ); float grid = 1.0 - smoothstep( 0.2, 1.1, min( q.x, q.y ) );
+  float sweep = fract( uTime * 0.22 ) * uR * 1.35, ring = exp( -pow( ( distance( vP.xz, uMid ) - sweep ) * 26.0 / uR, 2.0 ) ) * uScan.y * ( 1.0 - sweep / uR / 1.35 ), up = clamp( y / HIGH, 0.0, 1.0 );
+#ifdef GRID
+  // (water: flat blue with no height lines, a bright line where it meets the land. A level round place: its rim, and no lines in it. On a steep side, where the thin lines would lie on each other, the bold ones are left)
+  if ( uSoft.y > 0.0 ) up = clamp( 0.3 + ( y - uSoft.x ) / HIGH, 0.0, 1.0 ); float fw = max( fwidth( L.y ), 1e-4 ), wet = smoothstep( -0.7, 0.7, ( L.y - ${SHORE} ) / fw ), shore = 1.0 - smoothstep( 0.3, 1.6, abs( L.y - ${SHORE} ) / fw ), d = distance( vP.xz, uPlace.xy ), fd = max( fwidth( d ), 1e-4 ), in1 = uPlace.z > 0.0 ? 1.0 - smoothstep( -0.7, 0.7, ( d - uPlace.z ) / fd ) : 0.0, wall = uPlace.z > 0.0 ? 1.0 - smoothstep( 0.4, 1.7, abs( d - uPlace.z ) / fd ) : 0.0;
+  l *= ( 1.0 - wet ) * ( 1.0 - in1 ) * ( 1.0 - smoothstep( 0.16, 0.34, f ) ); big *= ( 1.0 - wet ) * ( 1.0 - in1 );
+#endif
   float k = 0.10 + 0.16 * up + l * 0.42 + big * 0.35 + grid * 0.13 + ring * 0.45, edge = 1.0 - smoothstep( uR * 0.9, uR, r );
   gl_FragColor = vec4( mix( vec3( 0.10, 0.42, 0.86 ), vec3( 0.62, 0.9, 1.0 ), clamp( l * 0.4 + big * 0.5 + up * 0.3, 0.0, 1.0 ) ) * k, 0.42 ) * uA * ( 0.35 + 0.65 * edge );
+#ifdef GRID
+  gl_FragColor.rgb += ( vec3( 0.03, 0.24, 0.62 ) * wet * 0.62 + vec3( 0.42, 0.82, 1.0 ) * shore * 0.4 + vec3( 0.75, 0.95, 1.0 ) * wall * 0.85 + vec3( 0.2, 0.5, 0.75 ) * in1 * 0.3 ) * uA * edge;
+#endif
 }`;
-// the marks: 0 a tree, 1 one that can be felled, 2 the crate, 3 the fire, 4 your partner, 5 you
-const MV = `attribute float aKind; varying float vK; varying float vIn; uniform float uPx, uR, uRound, uLift; uniform vec2 uMid; void main() { vK = aKind; vIn = uRound > 0.5 ? step( distance( position.xz, uMid ), uR * 0.97 ) : 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position.x, position.y * uLift, position.z, 1.0 ); gl_PointSize = uPx * ( aKind < 0.5 ? 7.0 : aKind < 1.5 ? 12.0 : 17.0 ); }`;
+// the marks: 0 a tree, 1 and 8 one that can be felled, 2 the crate, 3 the fire, 4 your partner, 5 you, 6 a round building, 7 an animal
+const MV = `attribute float aKind, aOn; varying float vK; varying float vIn; uniform float uPx, uR, uRound, uLift, uRim; uniform vec2 uMid; uniform vec3 uSize;
+#ifdef GRID
+${BELL}
+#endif
+void main() { vK = aKind; vIn = aOn * ( uRound > 0.5 ? clamp( ( uR * 0.97 - distance( position.xz, uMid ) ) / uRim, 0.0, 1.0 ) : 1.0 );
+#ifdef GRID
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( position.x - uMid.x, rise( landAt( position.xz ).x ) + position.y, position.z - uMid.y, 1.0 );
+#else
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( position.x, position.y * uLift, position.z, 1.0 );
+#endif
+  gl_PointSize = uPx * ( aKind < 0.5 ? uSize.x : aKind < 1.5 || aKind > 7.5 ? uSize.y : aKind > 6.5 ? uSize.z * 0.6 : aKind > 5.5 ? uSize.z * 1.5 : uSize.z ); }`;
 const MF = `varying float vK, vIn; uniform float uTurn, uA; float box( vec2 p, float r ) { vec2 d = abs( p ); return max( max( d.x, d.y ), ( d.x + d.y ) * 0.72 ) - r; }
 void main() {
-  if ( vIn < 0.5 ) discard; vec2 p = gl_PointCoord * 2.0 - 1.0; p.y = -p.y; float d; if ( vK > 4.5 ) { float c = cos( uTurn ), s = sin( uTurn ); p = vec2( c * p.x - s * p.y, s * p.x + c * p.y ); d = max( abs( p.x ) * 1.5 + p.y * 0.72 - 0.62, -( abs( p.x ) * 0.8 + p.y * 1.0 ) - 0.42 ); }
+  if ( vIn < 0.004 ) discard; vec2 p = gl_PointCoord * 2.0 - 1.0; p.y = -p.y; float d; if ( vK > 7.5 ) d = length( p ) - 0.62; else if ( vK > 6.5 ) d = length( p ) - 0.6; else if ( vK > 5.5 ) d = abs( length( p ) - 0.78 ) - 0.07; else if ( vK > 4.5 ) { float c = cos( uTurn ), s = sin( uTurn ); p = vec2( c * p.x - s * p.y, s * p.x + c * p.y ); d = max( abs( p.x ) * 1.5 + p.y * 0.72 - 0.62, -( abs( p.x ) * 0.8 + p.y * 1.0 ) - 0.42 ); }
   else if ( vK > 3.5 ) d = abs( abs( p.x ) + abs( p.y ) - 0.62 ) - 0.14; else if ( vK > 2.5 ) d = max( abs( p.x ) * 1.25 + p.y * 0.62 - 0.44, -p.y - 0.6 ); else if ( vK > 1.5 ) d = abs( box( p, 0.62 ) ) - 0.13; else if ( vK > 0.5 ) d = min( abs( length( p ) - 0.62 ) - 0.14, length( p ) - 0.2 ); else d = length( p ) - 0.45;
-  float w = fwidth( p.x ), a = 1.0 - smoothstep( 0.0, w * 1.6, d ); if ( a < 0.02 ) discard; vec3 c = vK < 0.5 ? vec3( 0.24, 0.62, 0.95 ) * 0.75 : vK < 1.5 ? vec3( 0.45, 0.82, 1.0 ) : vec3( 0.93, 0.99, 1.0 ); gl_FragColor = vec4( c * a, a * ( vK < 0.5 ? 0.4 : 0.9 ) ) * uA; }`;
+  float w = fwidth( p.x ), a = 1.0 - smoothstep( 0.0, w * 1.6, d ); if ( a < 0.02 ) discard; vec3 c = vK < 0.5 ? vec3( 0.24, 0.62, 0.95 ) * 0.75 : vK < 1.5 || vK > 7.5 ? vec3( 0.45, 0.82, 1.0 ) : vec3( 0.93, 0.99, 1.0 ); gl_FragColor = vec4( c * a, a * ( vK < 0.5 ? 0.4 : 0.9 ) ) * uA * vIn; }`;
 
-export function makeMap(A) {
-  let geo = null; const lands = [];
-  on('relief', (n) => { const g = new THREE.PlaneGeometry(2 * REACH, 2 * REACH, n, n).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i))); geo?.dispose(); geo = g; for (const l of lands) l.geometry = g; });
-  const mg = new THREE.BufferGeometry(), fixed = [...A.stage.big.map((t) => [t.x, t.z, 0]), ...A.stage.trees.map((t) => [t.x, t.z, 1]), [...SPOT.crate, 2], [...SPOT.fire, 3]], n = fixed.length + 2, pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3), kind = new THREE.BufferAttribute(new Float32Array([...fixed.map((f) => f[2]), 4, 5]), 1); fixed.forEach(([x, z], i) => pos.setXYZ(i, x, heightAt(x, z) + 0.4, z)); mg.setAttribute('position', pos); mg.setAttribute('aKind', kind);
-  const table = (round, order) => { const u = { uMid: { value: new THREE.Vector2() }, uR: { value: 13 }, uA: { value: 1 }, uRound: { value: round ? 1 : 0 }, uLift: { value: round ? 1 : 1.4 }, uPx: { value: 1 }, uTurn: { value: 0 }, uTime: HU.uTime, uScan: HU.uScan }, land = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, vertexShader: LV, fragmentShader: LF, ...LIGHT, side: THREE.DoubleSide, depthTest: false })), marks = new THREE.Points(mg, new THREE.ShaderMaterial({ uniforms: u, vertexShader: MV, fragmentShader: MF, ...LIGHT, depthTest: false })); land.renderOrder = order; marks.renderOrder = order + 1; land.frustumCulled = marks.frustumCulled = false; lands.push(land); const turn = new THREE.Group(), tip = new THREE.Group(), slide = new THREE.Group(); slide.add(land, marks); turn.add(slide); tip.add(turn); return { u, tip, turn, slide }; };
+// (rise, above, in plain numbers. S: { x the height that lies on the table, y the most it may stand up, z how many times over })
+const risen = (h, S) => { const d = (h - S.x) * S.z; return S.y > 0 ? S.y * Math.tanh(d / S.y) : d; };
+const num = (v) => (Number.isInteger(v) ? v + '.0' : String(v)), OFF = { x: 0, z: 0, r: 0 };
+export function makeMap(A, G) {
+  const great = !G.land.heightAt, { you, partner } = G, high = great ? null : G.land.heightAt;
+  // the mesh the land is drawn on: the small land itself; or the net the great one is hung on, its points whole steps
+  const flat = (n) => new THREE.PlaneGeometry(1, 1, n, n).rotateX(-Math.PI / 2).scale(n, 1, n); let geo = null, dense = 0, fine = 1; const lands = [];
+  on('relief', (n, step) => { dense = n; fine = step; for (const t of lands) if (t.net) t.net(n, step); if (great) return; const R = G.land.reach, g = new THREE.PlaneGeometry(2 * R, 2 * R, n, n).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, high(p.getX(i), p.getZ(i))); geo?.dispose(); geo = g; for (const t of lands) t.land.geometry = g; });
+  // the marks of one map: a list of them each frame, then your partner, then you, drawn in that order
+  const marksOf = (list) => { const most = Math.max(list().length, G.most || 0) + 2, g = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(most * 3), 3), kind = new THREE.BufferAttribute(new Float32Array(most), 1), lit = new THREE.BufferAttribute(new Float32Array(most), 1); g.setAttribute('position', pos); g.setAttribute('aKind', kind); g.setAttribute('aOn', lit);
+    const put = (i, q, k, up, a = 1, x = q.x, z = q.z) => { pos.setXYZ(i, x, great ? up : high(x, z) + up, z); kind.setX(i, k); lit.setX(i, a); };
+    return { g, fill(room = 0) { const L = list(), n = Math.min(L.length, most - 2); for (let i = 0; i < n; i++) put(i, L[i], L[i].kind, 0.4, L[i].on ?? 1); const [px, pz] = room ? besideYou(partner, you, room) : [partner.x, partner.z]; put(n, partner, 4, 0.6, 1, px, pz); put(n + 1, you, 5, 0.8); g.setDrawRange(0, n + 2); pos.needsUpdate = kind.needsUpdate = lit.needsUpdate = true; } }; };
+  const small = marksOf(() => G.marks), whole = G.largeMarks ? marksOf(() => G.largeMarks) : small;
+  const table = (S, round, marked, order) => {
+    const u = { uMid: { value: new THREE.Vector2() }, uR: { value: 13 }, uA: { value: 1 }, uRound: { value: round || S.round ? 1 : 0 }, uLift: { value: S.lift ?? 1 }, uPx: { value: 1 }, uTurn: { value: 0 }, uTime: HU.uTime, uScan: HU.uScan, uRim: { value: S.rim ?? 1e-4 }, uSize: { value: new THREE.Vector3(...(S.sizes || [7, 12, 17])) } };
+    const defines = { LINE: num(S.line), SQUARE: num(S.square), HIGH: num(S.high) }; let tex = null;
+    if (great) { defines.GRID = ''; tex = new THREE.DataTexture(new Float32Array(1), 1, 1, THREE.RedFormat, THREE.FloatType); tex.needsUpdate = true; const p = G.land.round || OFF; Object.assign(u, { uLand: { value: tex }, uGrid: { value: new THREE.Vector3(1, 1, 0.5) }, uSoft: { value: new THREE.Vector3(S.base || 0, S.rise || 0, S.lift ?? 1) }, uNet: { value: new THREE.Vector2() }, uStep: { value: 1 }, uFine: { value: 1 }, uPlace: { value: new THREE.Vector4(p.x, p.z, round ? p.r : 0, 0) } }); }
+    const land = new THREE.Mesh(geo || new THREE.BufferGeometry(), new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: LV, fragmentShader: LF, ...LIGHT, side: THREE.DoubleSide, depthTest: false })), marks = new THREE.Points(marked.g, new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: MV, fragmentShader: MF, ...LIGHT, depthTest: false })); land.renderOrder = order; marks.renderOrder = order + 1; land.frustumCulled = marks.frustumCulled = false;
+    const turn = new THREE.Group(), tip = new THREE.Group(), slide = new THREE.Group(); slide.add(land, marks); turn.add(slide); tip.add(turn); const T = { u, tip, turn, slide, land, has: !great };
+    if (great) {
+      let cells = 0; T.net = (n, step) => { cells = Math.round(n * (round ? 1 : 2) / 2) * 2; land.geometry.dispose(); land.geometry = flat(cells); u.uFine.value = step > 0 ? 1 : 0; T.at(u.uMid.value.x, u.uMid.value.y); };
+      // (its middle: the net goes with it in whole steps, so its points are always the same places of the land)
+      T.at = (x, z) => { const s = 2 * u.uR.value * 1.04 / Math.max(1, cells - 2); u.uStep.value = s; u.uMid.value.set(x, z); u.uNet.value.set(Math.round(x / s) * s, Math.round(z / s) * s); };
+      T.read = (g) => { T.has = true; T.grid = g; u.uLand.value.dispose(); const t = u.uLand.value = new THREE.DataTexture(g.data, g.n, g.n, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; u.uGrid.value.set(g.n, g.cell, g.n * g.cell / 2); return t; };
+      T.net(dense, fine);
+    }
+    lands.push(T); return T;
+  };
   // ── the small one ──
-  const R = 74, MIN = 13, mini = table(true, 61); let head = 0, tag = ''; const rim = new Panel({ w: 2 * R + 20, h: 2 * R - 16, depth: false, order: 60, draw: (g, P) => {
+  const R = 74, MIN = G.small.sees, mini = table(G.small, true, small, 61); mini.u.uR.value = MIN; let head = 0; const north = G.small.north || northOf, rim = new Panel({ w: 2 * R + 20, h: 2 * R - 16, depth: false, order: 60, draw: (g, P) => {
     P.hit('map', 0, 0, P.w, P.h, { map: true, tip: 'Open the map' }); const cx = R + 10, cy = R - 12, ry = 0.74, el = (r, a0 = 0, a1 = 6.2832) => { g.beginPath(); g.ellipse(cx, cy, r, r * ry, 0, a0, a1); }; el(R); g.fillStyle = 'rgba(5, 26, 52, 0.42)'; g.fill(); el(R); glow(g, 1.3, INK.line, 0.9); g.save(); g.globalAlpha = 0.5; el(R - 6); glow(g, 0.7, INK.dim, 0.3); g.restore(); for (const a of [0.5, 2.1, 3.64, 5.24]) { el(R + 5, a, a + 0.55); glow(g, 2.4, '#8ad6ff', 0.8); }
     g.save(); g.strokeStyle = INK.soft; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < 36; i++) { const a = i / 36 * 6.2832 + head, k = i % 9 ? 3 : 7; g.moveTo(cx + Math.cos(a) * (R - 1), cy + Math.sin(a) * (R - 1) * ry); g.lineTo(cx + Math.cos(a) * (R - 1 - k), cy + Math.sin(a) * (R - 1 - k) * ry); } g.stroke(); g.restore(); const a = head - Math.PI / 2; write(g, 'N', cx + Math.cos(a) * (R - 14), cy + Math.sin(a) * (R - 14) * ry + 4, 9, { align: 'center', colour: '#ffffff', weight: 1.2 }); } }); A.hud.add(rim.group); rim.group.add(mini.tip); mini.tip.position.set(0, 2, 0); mini.tip.rotation.x = Math.asin(0.74); mini.tip.scale.setScalar((R - 7) / MIN);
   // ── the large one ──
-  const full = table(false, 81); full.u.uR.value = VIEW; let spin = 0.0; const big = new Panel({ s: 1, w: 900, h: 560, depth: false, order: 80, draw: (g, P) => {
-    const w = P.w, h = P.h, t = w < 560; drawFrame(g, 0, 0, w, h, { cut: [26, 14, 26, 14], steps: { top: [[34, 210, 8]], left: [[h * 0.3, h * 0.6, 7]], right: [[h * 0.36, h * 0.66, 7]], bottom: [[w * 0.3, w * 0.7, 7]] }, lit: ['top0', 'left0', 'right0', 'bottom0'], film: 0.8 }); write(g, 'Map', 32, 38, 18, { colour: INK.hot }); const x = P.hit('shut', w - 62, 12, 48, 42, { act: 'shut' }); g.beginPath(); g.moveTo(w - 46, 24); g.lineTo(w - 30, 40); g.moveTo(w - 30, 24); g.lineTo(w - 46, 40); glow(g, 1.6, x ? '#ffffff' : INK.soft, 0.6); if (!t) write(g, 'M', w - 76, 38, 12, { colour: INK.dim, align: 'right' });
-    write(g, '10 m squares' + (t ? '' : ', a line every ¾ m up').replace('¾', '3/4'), 32, h - 20, t ? 9 : 10.5, { colour: INK.soft }); if (!t) write(g, 'Drag to turn', w - 32, h - 20, 10.5, { align: 'right', colour: INK.soft }); { const lx = t ? 34 : w / 2 - 88, ly = t ? h - 40 : h - 24; g.beginPath(); g.arc(lx, ly, 5, 0, 7); glow(g, 1.6, '#8ad6ff', 0.6); write(g, 'a tree you can fell', lx + 15, ly + 4, t ? 9 : 10.5, { colour: INK.soft }); }
+  const mid = G.large.mid || OFF, wideSees = G.large.sees, full = table(G.large, false, whole, 81), says = G.says; full.u.uR.value = wideSees[0]; full.at?.(mid.x, mid.z); let spin = 0.0; const big = new Panel({ s: 1, w: 900, h: 560, depth: false, order: 80, draw: (g, P) => {
+    const w = P.w, h = P.h, t = w < 560; drawFrame(g, 0, 0, w, h, { cut: [26, 14, 26, 14], steps: { top: [[34, 210, 8]], left: [[h * 0.3, h * 0.6, 7]], right: [[h * 0.36, h * 0.66, 7]], bottom: [[w * 0.3, w * 0.7, 7]] }, lit: ['top0', 'left0', 'right0', 'bottom0'], film: 0.8 }); write(g, 'Map', 32, 38, 18, { colour: INK.hot }); const x = P.hit('shut', w - 62, 12, 48, 42, { act: 'shut' }); g.beginPath(); g.moveTo(w - 46, 24); g.lineTo(w - 30, 40); g.moveTo(w - 30, 24); g.lineTo(w - 46, 40); glow(g, 1.6, x ? '#ffffff' : INK.soft, 0.6); if (!t) write(g, says.shuts ?? 'M', w - 76, 38, 12, { colour: INK.dim, align: 'right' });
+    write(g, says.left[t ? 1 : 0], 32, h - 20, t ? 9 : 10.5, { colour: INK.soft }); if (!t) write(g, says.right, w - 32, h - 20, 10.5, { align: 'right', colour: INK.soft }); if (says.key) { const lx = t ? 34 : w / 2 - 88, ly = t ? h - 40 : h - 24; g.beginPath(); g.arc(lx, ly, 5, 0, 7); glow(g, 1.6, '#8ad6ff', 0.6); write(g, says.key, lx + 15, ly + 4, t ? 9 : 10.5, { colour: INK.soft }); }
     // names, each on a line up from its place
-    for (const q of names) { if (!q.on) continue; const up = q.up; g.beginPath(); g.moveTo(q.x, q.y - 7); g.lineTo(q.x, q.y - up + 10); g.lineTo(q.x + 10, q.y - up); g.lineTo(q.x + 18, q.y - up); g.save(); g.globalAlpha = 0.8; glow(g, 0.9, INK.line, 0.5); g.restore(); write(g, q.t, q.x + 23, q.y - up + 4, t ? 9.5 : 11.5, { colour: q.hot ? '#ffffff' : INK.text, weight: q.hot ? 1.15 : 1 }); } } }); A.hud.add(big.group); big.group.add(full.tip); full.tip.rotation.x = 0.86; full.tip.visible = false; big.speed = 2.8;
-  const names = [{ t: 'You', hot: true, up: 52 }, { t: PARTNER, hot: true, up: 76 }, { t: 'Crate', x0: SPOT.crate, up: 34 }, { t: 'Fire pit', x0: SPOT.fire, up: 30 }], V = new THREE.Vector3(); let nameT = 0;
-  return { rim, big, get open() { return big.want > 0; }, show(on) { big.show(on); if (on) { big.dirty = true; nameT = 0; } }, drag(dx) { spin += dx * 0.006; nameT = 0; },
-    layout(W, H, spot) { big.size(Math.min(1000, W - 56), Math.min(640, H - (W < 700 ? 330 : 130))); big.group.position.set(0, W < 700 ? 10 : -14, 0); const k = W < 700 ? 0.82 : 1; rim.group.scale.setScalar(k); rim.group.position.set(spot[0], spot[1], 0); const see = W < 700 ? 23 : VIEW; full.u.uR.value = see; full.tip.scale.setScalar(Math.min(big.w * (W < 700 ? 0.8 : 0.74), big.h * 1.02) / (2 * see)); full.tip.position.set(0, -big.h * 0.02, 20); },
+    if (!great) for (const q of names) { if (!q.on) continue; const up = q.up; g.beginPath(); g.moveTo(q.x, q.y - 7); g.lineTo(q.x, q.y - up + 10); g.lineTo(q.x + 10, q.y - up); g.lineTo(q.x + 18, q.y - up); g.save(); g.globalAlpha = 0.8; glow(g, 0.9, INK.line, 0.5); g.restore(); write(g, q.t, q.x + 23, q.y - up + 4, t ? 9.5 : 11.5, { colour: q.hot ? '#ffffff' : INK.text, weight: q.hot ? 1.15 : 1 }); } } }); A.hud.add(big.group); big.group.add(full.tip); full.tip.rotation.x = 0.86; full.tip.visible = false; big.speed = 2.8;
+  const names = G.names.map((q) => ({ ...q, on: false, x: 0, y: 0, up: 28 })), V = new THREE.Vector3(); let nameT = 0;
+  // (over a great land, whose own lines are many and bright, each name is a small panel of its own that goes with its place, with a dark film behind its letters)
+  const TAG = { h: 196, foot: 188, x: 10 }, tags = !great ? [] : names.map((q) => { const w = widthOf(q.t, 12.5) + 48, P = new Panel({ s: 1, w, h: TAG.h, depth: false, order: 84, items: false, draw: (g) => { const m = q.left ? (v) => w - v : (v) => v, x = TAG.x, y = TAG.foot, up = q.at_; g.fillStyle = 'rgba(4, 20, 42, 0.72)'; g.beginPath(); g.moveTo(m(x + 13), y - up - 9); g.lineTo(m(w - 4), y - up - 9); g.lineTo(m(w), y - up - 5); g.lineTo(m(w), y - up + 9); g.lineTo(m(x + 17), y - up + 9); g.lineTo(m(x + 13), y - up + 5); g.fill(); g.beginPath(); g.moveTo(m(x), y - 8); g.lineTo(m(x), y - up + 10); g.lineTo(m(x + 10), y - up); g.lineTo(m(x + 17), y - up); glow(g, 1, INK.line, 0.6); write(g, q.t, q.left ? 4 : x + 22, y - up + 5, 12.5, { colour: q.hot ? '#ffffff' : INK.text, weight: q.hot ? 1.15 : 1 }); } }); q.at_ = 28; P.speed = 7; big.group.add(P.group); return P; });
+  // (a name that would run out over the panel's right edge is written to the left of its place: it goes out and comes back there. They come when the panel has risen past them, and are gone before it folds)
+  const hang = (dt) => tags.forEach((P, i) => { const q = names[i], over = q.x + P.w - TAG.x, side = q.left ? over > big.w - 30 : over > big.w - 4, turns = side !== !!q.left; if (turns && (P.open < 0.02 || big.open < 0.4)) { q.left = side; P.dirty = true; } const d = q.up - q.at_; if (d) { q.at_ = Math.abs(d) < 0.6 || !dt || big.open < 0.4 ? q.up : q.at_ + d * (1 - Math.exp(-dt * 12)); P.dirty = true; } P.group.position.set(q.x - big.w / 2 + (P.w / 2 - TAG.x) * (q.left ? -1 : 1), big.h / 2 - q.y + TAG.foot - TAG.h / 2, 24); P.show(big.want > 0 && big.open > 0.55 && side === !!q.left); P.update(dt); });
+  // (a place on the large table: how high the land stands there)
+  const over = (x, z) => (great ? (full.grid ? risen(landAt(full.grid, x, z)[0], full.u.uSoft.value) : 0) : (high(x, z) + 0.5) * full.u.uLift.value);
+  const M = { rim, big, mini, full, get open() { return big.want > 0; }, get shown() { return rim.group.visible || big.group.visible; }, show(on) { big.show(on); if (on) { big.dirty = true; nameT = 0; for (const q of names) q.on = false; } }, drag(dx) { spin += dx * 0.006; nameT = 0; },
+    // (a great land's two grids, once they are read: -> the two pictures, to be put on the graphics card ahead)
+    read: (near, far) => [mini.read(near), full.read(far)],
+    layout(W, H, spot, { k = W < 700 ? 0.82 : 1, size = [Math.min(1000, W - 56), Math.min(640, H - (W < 700 ? 330 : 130))], at = W < 700 ? 10 : -14, across = null } = {}) {
+      big.size(...size); big.group.position.set(0, at, 0); rim.group.scale.setScalar(k); rim.group.position.set(spot[0], spot[1], 0); const see = W < 700 ? wideSees[1] : wideSees[0]; full.u.uR.value = see; full.tip.scale.setScalar((across ? across(big.w, big.h) : Math.min(big.w * (W < 700 ? 0.8 : 0.74), big.h * 1.02)) / (2 * see)); full.tip.position.set(0, -big.h * 0.02, 20); full.at?.(mid.x, mid.z); nameT = 0; big.dirty = true; },
     update(dt, camera, yaw, showMini, ratio) {
-      const y = A.people.you, p = A.people.partner; pos.setXYZ(n - 2, p.x, heightAt(p.x, p.z) + 0.6, p.z); pos.setXYZ(n - 1, y.x, heightAt(y.x, y.z) + 0.8, y.z); A.stage.trees.forEach((t, i) => kind.setX(A.stage.big.length + i, t.state === 'up' ? 1 : -9)); pos.needsUpdate = kind.needsUpdate = true; mini.u.uPx.value = full.u.uPx.value = ratio;
-      rim.show(showMini && big.want === 0); const h = -yaw; if (Math.abs(Math.atan2(Math.sin(h - head), Math.cos(h - head))) > 0.02) { head = h; rim.dirty = true; } rim.update(dt); if (rim.group.visible) { mini.u.uMid.value.set(y.x, y.z); mini.slide.position.set(-y.x, -heightAt(y.x, y.z), -y.z); mini.turn.rotation.y = -yaw; mini.u.uA.value = Math.max(0, rim.open * 2 - 1); mini.u.uTurn.value = -(y.yaw - Math.PI - yaw); }
-      big.update(dt); full.tip.visible = big.group.visible && big.open > 0.35; full.u.uA.value = Math.max(0, big.open * 1.6 - 0.6); full.turn.rotation.y = spin; full.u.uTurn.value = -(y.yaw - Math.PI + spin); if (!big.group.visible) return;
-      if ((nameT -= dt) <= 0) { nameT = 0.12; big.group.updateMatrixWorld(true); for (const q of names) { const [x, z] = q.t === 'You' ? [y.x, y.z] : q.t === PARTNER ? [p.x, p.z] : q.x0; V.set(x, (heightAt(x, z) + 0.5) * 1.4, z); full.slide.localToWorld(V); big.group.worldToLocal(V); // (seen from the front: the table's depth moves a mark up or down on the drawing)
-        const k = A.hudFar / (A.hudFar - V.z); q.x = V.x * k + big.w / 2; q.y = big.h / 2 - V.y * k - (big.group.position.y * (k - 1)); q.on = true; }
-        // (each name on its own height, clear of the others and of the others' marks)
-        const size = big.w < 560 ? 9.5 : 11.5, put = []; for (const q of names.slice().sort((a, b) => a.y - b.y)) { const w = widthOf(q.t, size) + 34; q.up = 28; while (q.up < 160 && (put.some((p) => Math.abs(p.y - (q.y - q.up)) < 19 && q.x < p.x + p.w && p.x < q.x + w) || names.some((p) => p !== q && Math.abs(p.y - (q.y - q.up)) < 17 && q.x + 8 < p.x + 10 && p.x - 10 < q.x + w))) q.up += 6; put.push({ x: q.x, y: q.y - q.up, w }); } big.dirty = true; }
-    } };
+      const y = you; mini.u.uPx.value = full.u.uPx.value = ratio;
+      rim.show(showMini && big.want === 0); if (rim.group.visible || (whole === small && big.group.visible)) small.fill((G.small.beside || 0) / mini.tip.scale.x); const h = north(yaw) + Math.PI / 2; if (Math.abs(Math.atan2(Math.sin(h - head), Math.cos(h - head))) > (great ? 0.005 : 0.02)) { head = h; rim.dirty = true; } rim.update(dt);
+      if (rim.group.visible) { if (great) { mini.at(y.x, y.z); if (mini.grid) mini.u.uSoft.value.x = landAt(mini.grid, y.x, y.z)[0]; } else { mini.u.uMid.value.set(y.x, y.z); mini.slide.position.set(-y.x, -high(y.x, y.z), -y.z); } mini.turn.rotation.y = turnOf(yaw); mini.u.uA.value = Math.max(0, rim.open * 2 - 1); mini.u.uTurn.value = -(y.yaw - Math.PI - yaw); mini.tip.visible = mini.has; }
+      big.update(dt); full.tip.visible = big.group.visible && big.open > 0.35 && full.has; full.u.uA.value = Math.max(0, big.open * 1.6 - 0.6); full.turn.rotation.y = spin; full.u.uTurn.value = -(y.yaw - Math.PI + spin); if (!big.group.visible) return; if (whole !== small) whole.fill((G.large.beside || 0) / full.tip.scale.x); if (great) { full.at(mid.x, mid.z); if (G.large.base == null && full.grid) full.u.uSoft.value.x = landAt(full.grid, mid.x, mid.z)[0]; }
+      if ((nameT -= dt) <= 0) { nameT = great ? 0 : 0.12; big.group.updateMatrixWorld(true); let moved = false; const o = great ? mid : OFF; for (const q of names) { const { x, z } = q.at; V.set(x - o.x, over(x, z), z - o.z); full.slide.localToWorld(V); big.group.worldToLocal(V); // (seen from the front: the table's depth moves a mark up or down on the drawing)
+        const k = A.hudFar / (A.hudFar - V.z), nx = V.x * k + big.w / 2, ny = big.h / 2 - V.y * k - (big.group.position.y * (k - 1)); if (!q.on || Math.abs(nx - q.x) + Math.abs(ny - q.y) > 0.05) { moved = true; q.x = nx; q.y = ny; } q.on = true; }
+        // (each name on its own height, clear of the others and of the others' marks; drawn again only when one of them has moved)
+        const size = big.w < 560 ? 9.5 : 11.5; if (moved) { apart(names, (t) => widthOf(t, great ? 12.5 : size), !great); if (!great) big.dirty = true; } }
+      if (great) hang(dt);
+    },
+    // (everything drawn once where nobody sees it: warm(true), a picture, warm(false))
+    warm(on, camera) { for (const T of [mini, full]) { if (on) { T.had = T.has; T.has = true; } else T.has = T.had; } for (const P of [rim, big, ...tags]) { P.open = P.want = on ? 1 : 0; P.group.visible = on; } if (on) { rim.update(0); const w = big.want; big.want = 0; M.update(0, camera, 0, true, 1); big.want = w; } } };
+  return M;
 }
