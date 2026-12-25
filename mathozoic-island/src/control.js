@@ -1,0 +1,75 @@
+// IN THE CONTROL ROOM: when you have come in to watch, and where your partner stands while you are both in there. Plain numbers in the
+// lab's own plan (labs/wormhole/plan.js: the room is 4 m square, its door in the middle of its south wall), no page (tests/control.test.mjs).
+//   within(p)            in the room, its doorway counted
+//   clearOfDoor(p, was)  in it, and the door can shut behind you (was: you were already; a little more is let pass, so it never flickers)
+//   makeWatcher()        .step(dt, { p, speed, window }) -> true once you have come in to watch, wherever you stand to do it: at the window at
+//                        once; else as soon as you stop, or have been in a short while, walking about
+//   makeInside({ spots, path })   your partner's place in the room with you: .step(dt, { me, you, look }) -> { to, v, done }. The nearest of `spots` that
+//                        keeps an arm's length from you, is not before your eyes and can be walked to without pushing past you (path(from, to, you, metres clear of
+//                        you) -> [[x, z], ...] or null, or { step(ms) -> done, way }: worked out a little at a time); another as soon as you come and stand by that one. None to be had: they stay, and look again
+export const ROOM = { half: 2.15, back: 5.8, out: 10.05, shuts: [9.46, 9.72] };
+export const IN = { still: 0.4, slow: 0.25, most: 1.8, near: 1.35 };
+export const within = ([x, z]) => Math.abs(x) < ROOM.half && z > ROOM.back && z < ROOM.out;
+export const clearOfDoor = ([x, z], was = false) => Math.abs(x) < ROOM.half && z > ROOM.back && z < ROOM.shuts[was ? 1 : 0];
+// STOPPED IN THE DOORWAY: neither in nor out, where the door cannot shut and the test would wait for ever. Someone who stands there a moment with your
+// partner already in takes the last two steps in by themselves; any key or thumb is theirs again at once.
+//   makeStepIn() .step(dt, { p, moving, wanted }) -> null, or [x, z] to walk to
+export const DOORWAY = { from: 9.3, to: 10.8, wide: 0.95, after: 0.8, goal: 8.9, aside: 0.25 };
+export function makeStepIn() {
+  const S = { secs: 0, to: null };
+  S.step = (dt, { p, moving = false, wanted = true }) => {
+    const D = DOORWAY, there = Math.abs(p[0]) < D.wide && p[1] > (S.to ? D.goal + 0.08 : D.from) && p[1] < D.to; if (moving || !wanted || !there) { S.secs = 0; S.to = null; return null; }
+    S.secs += dt; if (!S.to && S.secs > D.after) S.to = [Math.max(-D.aside, Math.min(D.aside, p[0])), D.goal]; return S.to;
+  };
+  return S;
+}
+// THE TEST, WATCHED: how your partner stands through it, by the seconds still to the flash (null: held): what they look at ('you', 'clock' or
+// 'machine'), and how far their hand is out to the control they press (0 to 1): it is down on it as the charge begins
+export const TEST = { settle: 1.8, looks: [[5.75, 'you'], [5.05, 'hand'], [3.7, 'clock'], [2.5, 'machine'], [1.75, 'you'], [-9, 'machine']], out: [5.7, 5.05], back: [4.75, 4.15] };
+const ramp = (a, b, t) => { const k = Math.max(0, Math.min(1, (a - t) / (a - b))); return k * k * (3 - 2 * k); };
+export function through(toFlash) { if (toFlash == null) return { look: 'machine', press: 0 }; return { look: TEST.looks.find((q) => toFlash > q[0])[1], press: ramp(...TEST.out, toFlash) * (1 - ramp(...TEST.back, toFlash)) }; }
+export function makeWatcher() {
+  const W = { here: false, secs: 0, still: 0 };
+  W.step = (dt, { p, speed = 0, window }) => {
+    if (!clearOfDoor(p, W.here || W.secs > 0)) { W.here = false; W.secs = W.still = 0; return false; }
+    W.secs += dt; W.still = speed < IN.slow ? W.still + dt : 0;
+    if (!W.here) W.here = Math.hypot(p[0] - window[0], p[1] - window[1]) < IN.near || W.still > IN.still || W.secs > IN.most;
+    return W.here;
+  };
+  return W;
+}
+// apart: middles, metres (an arm's length); passes: how near you their way may go, and how near where there is no
+// other; eyes: within so many radians of the way you look they are in
+// front of your eyes, `far` metres off or nearer; crowd: seconds you stand too near before they move; again: seconds between tries
+export const INSIDE = { apart: 0.9, crowds: 0.75, passes: [0.6, 0.38], eyes: 0.45, far: 2.2, crowd: 0.5, again: 0.5, stuck: 1.1, speed: 1.3, ease: 0.9, ms: 3 };
+const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+export function makeInside({ spots, path }) {
+  const A = { done: false, spot: null, way: null, i: 0, best: Infinity, held: 0, near: 0, wait: 0, seek: null };
+  const worth = (s, me, you, look) => {                    // (how good a place is: less is better; null: not to be stood in)
+    const d = len(s, you); if (d < INSIDE.apart) return null; const a = Math.atan2(s[0] - you[0], s[1] - you[1]), off = Math.abs(Math.atan2(Math.sin(a - look), Math.cos(a - look)));
+    return len(s, me) + (off < INSIDE.eyes && d < INSIDE.far ? 4 * (1 - off / INSIDE.eyes) + 1 : 0);
+  };
+  // (a way taken: true; none to be had: false; still looking: null, a few thousandths of a second a picture, for a place that cannot be reached
+  // takes long to be sure of)
+  const choose = (me, you, look) => {
+    if (!A.seek) { const by = spots.map((s) => [worth(s, me, you, look), s]).filter((q) => q[0] != null).sort((a, b) => a[0] - b[0]); A.seek = { k: 0, plan: null, list: INSIDE.passes.flatMap((off) => by.map(([, s]) => [off, s])) }; }
+    const S = A.seek; for (; S.k < S.list.length; S.k++, S.plan = null) {
+      const [off, s] = S.list[S.k]; let w = [s]; if (len(s, me) >= 0.12) { S.plan ||= path(me, s, you, off); w = S.plan; if (w && w.step) { if (!w.step(INSIDE.ms)) return null; w = w.way; } }
+      if (w && w.length) { A.way = w; A.spot = s; A.i = 0; A.best = Infinity; A.held = A.near = 0; A.done = false; A.seek = null; return true; }
+    }
+    A.seek = null; return false;
+  };
+  A.forget = () => { A.spot = A.way = A.seek = null; A.done = false; A.wait = 0; };
+  A.step = (dt, { me, you, look = 0 }) => {
+    const stay = { to: me, v: 0, done: A.done };
+    if (A.done) { A.near = len(me, you) < INSIDE.crowds ? A.near + dt : 0; if (A.near < INSIDE.crowd) return stay; A.way = null; A.near = 0; }
+    // (you have come to stand where they were going, or they are held up: somewhere else)
+    if (A.way && (len(A.spot, you) < INSIDE.crowds || A.held > INSIDE.stuck)) A.way = null;
+    if (!A.way) { A.wait -= dt; if (A.wait > 0) return { ...stay, done: A.done }; const got = choose(me, you, look); if (!got) { if (got === false) A.wait = INSIDE.again; return { ...stay, done: A.done }; } A.wait = 0; }
+    const W = A.way; while (A.i < W.length - 1 && len(W[A.i], me) < 0.28) { A.i++; A.best = Infinity; }
+    const p = W[A.i], d = len(p, me); let left = d; for (let i = A.i + 1; i < W.length; i++) left += len(W[i - 1], W[i]);
+    if (A.i === W.length - 1 && d < 0.1) { A.done = true; A.held = 0; return { to: me, v: 0, done: true }; } if (d < A.best - 0.03) { A.best = d; A.held = 0; } else A.held += dt;
+    return { to: p, v: INSIDE.speed * Math.min(1, 0.25 + left / INSIDE.ease), done: false };
+  };
+  return A;
+}

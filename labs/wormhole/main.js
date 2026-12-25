@@ -19,10 +19,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { packBake } from '../../pi-nebula/kit/bakefile.js';
 import { makeLab, lid, EXPOSURE } from './lab.js?v=1';
 import { MODEL_MATS } from './models.js?v=2';
-import { PLAN, walkAt, walkTimes, flashAt, radiusAt, floorShare, whole } from './plan.js?v=5';
+import { PLAN, FLASH, walkAt, walkTimes, flashAt, radiusAt, floorShare, whole } from './plan.js?v=5';
 import { ROOMS } from './rooms/index.js?v=6';
 import { LIGHTS, lightOf } from './light.js?v=4';
 import { setTier } from './dials.js?v=1';
+import { CHARGE } from './charge.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
@@ -218,6 +219,8 @@ function step(dt) {
   if (walk && walk.on) walkOn(dt);
   if (walk) poseWalk(); else if (!afoot) CAM.update(dt);
   flashTo(walk && walk.on ? flashAt(walk.t) : 0);
+  // (the walk stands at the window while the machine charges, and is there for the flash: charge.js)
+  { const left = walk && walk.on && !S.after ? walkTimes().swap - FLASH.up - walk.t : null; lab.charge(left != null && left < CHARGE.secs + CHARGE.spin ? Math.max(0, left) : null); }
   lab.clock(dt, cam.pos); lab.moveDoors([cam.pos], dt, S.doors);
 }
 function frame(now) {

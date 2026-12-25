@@ -1,18 +1,24 @@
-// THE LIGHT ON THE PEOPLE. The rooms carry their own light painted on them; people take the page's lamps, which outdoors are the island's sun and
-// sky. So indoors, once the power has failed, each person is drawn darker and redder by how deep in the dark they are: a share of the battery
-// lamps' red, and what of the day comes in at the door. Plain numbers in partOf (tests/light.test.mjs); the rest colours the people by it.
-export const DARK = { red: [0.2, 0.075, 0.055], room: 0.55 };
-// what share of the light outdoors falls on someone: [r, g, b]. inside: in a room of the lab; door: how far open; d: metres from the door,
-// inward; day: how bright the day is (0 to 1); power: the lamps are on
-export function partOf({ inside, door = 0, d = 9, day = 1, power = false }) {
-  if (!inside || power) return [1, 1, 1];
-  const k = Math.min(1, door) * Math.max(0, 1 - Math.max(0, d) / 5) ** 1.5 * DARK.room; return DARK.red.map((r) => Math.min(1, r * (1 - k) + k * (0.25 + 0.75 * day)));
+// THE LIGHT ON THE PEOPLE. Outdoors they take the page's lamps, the island's sun and sky; in the lab's rooms the light is the lab's own, worked out in
+// its own materials, and the people are given the same (labs/wormhole/onpeople.js): the red battery lamps, the day at the open door, the machine
+// as it charges, each on the side it comes from. Here: how much of the page's light still reaches someone, by where they stand (partOf, plain
+// numbers, tests/rules.test.mjs), eased as they walk; and how they are dissolved when the view comes too close behind them.
+// from: a little outside the door; deep: so many metres in, where none does; through: what the doorway itself lets by; roof: the same under the
+// roof of a room the experiment cut open, by how far in from the cut (all of it at the edge, a fifth at 1.1 m, none at 5)
+export const DARK = { from: -0.9, deep: 2.4, through: 0.6, roof: [1.1, 5], under: 0.2 };
+const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// inside: in a room of the lab; cut: metres in from where it was cut; door: how far open; d: metres in from the door (less than 0: not in there); power: the lamps are on (lamps: what is left of them as the machine charges)
+// -> { share: of the page's light, dark: how much they are in the dark room's own light instead }
+export function partOf({ inside, cut = 9, door = 0, d = -9, power = false, lamps = 1 }) {
+  if (power) return { share: lamps, dark: 0 }; if (!inside) return { share: 1, dark: 0 };
+  const roof = ss(0, DARK.roof[0], cut), hall = (1 - (1 - DARK.under) * roof) * (1 - ss(...DARK.roof, cut));
+  const at = Math.min(hall, DARK.through * Math.min(1, door)); return { share: d <= 0 ? hall + (at - hall) * ss(DARK.from, 0, d) : at * (1 - ss(0, DARK.deep, d)), dark: Math.max(roof, ss(DARK.from, 0.3, d)) };
 }
-// each person's own materials, coloured by their share, eased (`secs`)
-export function makeShade(c) {
-  const mats = new Map(), now = [1, 1, 1]; c.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && m.color && !mats.has(m)) mats.set(m, { col: m.color.clone(), env: m.userData.baseShine ?? m.envMapIntensity ?? 1 }); });
-  let last = '';
-  return { now, mats, set(part, { env = 1, dt = 1, secs = 0.35 } = {}) { const k = secs > 0 ? 1 - Math.exp(-dt / secs) : 1; for (let i = 0; i < 3; i++) now[i] += (part[i] - now[i]) * k; const key = now.map((v) => v.toFixed(3)).join() + env.toFixed(2); if (key === last) return; last = key; for (const [m, B] of mats) { m.color.setRGB(B.col.r * now[0], B.col.g * now[1], B.col.b * now[2]); if ('envMapIntensity' in m) m.envMapIntensity = B.env * env; } } };
+// each person's own materials, given the lab's light (lit: the lab's own, lab.lit) and told their share of the page's, eased (`secs`)
+export function makeShade(c, lit = () => {}) {
+  const mats = new Map(), L = { share: { value: 1 }, dark: { value: 0 }, gone: { value: 0 } }; c.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && m.color && !mats.has(m)) { mats.set(m, m.userData.baseShine ?? m.envMapIntensity ?? 1); if (m.isMeshStandardMaterial) lit(m, L); } }); c.labLight = L;
+  let last = null;
+  return { L, mats, set(part, { env = 1, dt = 1, secs = 0.35 } = {}) { const k = secs > 0 ? 1 - Math.exp(-dt / secs) : 1; L.share.value += (part.share - L.share.value) * k; L.dark.value += (part.dark - L.dark.value) * k; if (env === last) return; last = env; for (const [m, B] of mats) if ('envMapIntensity' in m) m.envMapIntensity = B * env; } };
 }
-// seen through your own eyes: your body is not drawn, but its shadow is
-export function ghost(c, on) { if (c.isGhost === on) return; c.isGhost = on; c.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { m.colorWrite = !on; m.depthWrite = !on; } }); }
+// how much of someone is drawn, 0 to 1 (the view coming close behind you, or your own eyes): dissolved, never gone between two pictures. Not
+// drawn at all their shadow still is
+export function ghost(c, body) { const gone = 1 - body; if (c.labLight) c.labLight.gone.value = gone; const on = gone >= 1; if (c.isGhost === on) return; c.isGhost = on; c.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { m.colorWrite = !on; m.depthWrite = !on; } }); }

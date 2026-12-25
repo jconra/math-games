@@ -43,7 +43,7 @@ export function placesOf(from) {
   const P = from.map(point), n = P.length; return (u, v) => { const q = Math.min(n - 1e-6, Math.max(0, u) * n), i = Math.floor(q), f = Math.max(0, (q - i - 0.75) * 4); v.copy(P[i]); if (f && P[i + 1]) v.lerp(P[i + 1], f); return v; };
 }
 
-export async function makeCarry({ scene, camera, lib, recipe, me, view, input, canvas, heightAt, doorAt, facing, had = null, vital: numbers = null, day = 1, rules = RULES, changed = () => {} }) {
+export async function makeCarry({ scene, camera, lib, recipe, me, view, input, canvas, heightAt, doorAt, facing, had = null, vital: numbers = null, day = 1, rules = RULES, lit = undefined, changed = () => {} }) {
   const front = new THREE.Scene(), hud = new THREE.Scene(), hudCam = new THREE.PerspectiveCamera(30, 1, 50, 6000), S = { on: false, hand: null };
   const inv = store(rules.carry.pounds, rules.carry.slots, had || rules.start), vital = { ...rules.numbers, ...(numbers || {}) }, told = () => { own.dirty(); if (S.hand && !count(inv, S.hand)) hold(null); changed(); };
   // the person drawn as lines, and their hands as they are built, from another of the same person who is never seen: you have long been standing
@@ -52,8 +52,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   for (const [k, b] of Object.entries(me.c.bones)) { const from = bare.bones[k]; if (!b || !from) continue; kept.push([b, b.position.clone(), b.quaternion.clone()]); b.position.copy(from.position); b.quaternion.copy(from.quaternion); }
   const grip = new Grip(me.c, { ground: heightAt, tools }); for (const [b, p, q] of kept) { b.position.copy(p); b.quaternion.copy(q); } me.c.root.updateMatrixWorld(true);
   bare.play(STAND, { fade: 0 }); bare.update(0.4); const figure = figureOf(bare); bare.dispose();
-  // (the tool's own copy of the lab's one material: it is darkened indoors as you are, and not drawn while you look through your own eyes)
-  const sheet = solidMaterial(), metal = sheet.clone(); metal.onBeforeCompile = sheet.onBeforeCompile; const shade = makeShade({ root: { traverse: (f) => f({ isMesh: true, material: metal }) } });
+  // (the tool's own copy of the lab's one material: it takes the lab's light indoors as you do (lit: the lab's own), and not drawn while you look through your own eyes)
+  const sheet = solidMaterial(), metal = sheet.clone(); metal.onBeforeCompile = sheet.onBeforeCompile; const shade = makeShade({ root: { traverse: (f) => f({ isMesh: true, material: metal }) } }, lit);
   function hold(id) { if (id && !count(inv, id)) return; S.hand = id; grip.hold(id, (k) => toolMesh(k, metal)); own.dirty(); }
 
   const A = { scene, front, hud, camera, hudCam, W: 1, H: 1, t: 0, drift: 1, inv, vital, on: { bar: true }, film: 0.5, tabs: [['tab:inv', 'Carrying']], gives: rules.gives, share: null, row: () => toolsIn(inv), go() {}, changed: () => told(),
