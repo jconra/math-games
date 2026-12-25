@@ -104,8 +104,10 @@ export function makeMenus({ items, store = 'holouilab.windows.v1', onOpen = () =
     kept = s;
   }
   // (a window as wide as W0 where it fits, no taller than the screen under where its top is, or than `room`; its inside scrolls)
+  // (one too tall for the screen at that width goes twice as wide, its controls in two columns: they wrap rather than scroll)
   function size(W, y, room = innerHeight - y - GAP) {
-    W.el.style.width = Math.min(W0, innerWidth - 2 * GAP) + 'px';
+    const s = strip() ? rect(strip()) : { y: 0, h: 0 }, wide = Math.min(2 * W0, innerWidth - master.offsetWidth - 3 * GAP); W.el.classList.remove('wide'); W.el.style.maxHeight = 'none'; W.el.style.width = Math.min(innerWidth < 480 ? 480 : W0, innerWidth - 2 * GAP) + 'px';
+    if (W.el.offsetHeight > innerHeight - FOOT - s.y - s.h - GAP && wide > 1.5 * W0) { W.el.classList.add('wide'); W.el.style.width = wide + 'px'; }
     W.el.style.maxHeight = Math.max(160, room) + 'px';
   }
   let moved = false;                                       // (has the menu been dragged?)

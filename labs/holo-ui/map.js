@@ -1,12 +1,12 @@
 // THE MAP: the land itself as light, its shape drawn in height lines, with what stands on it. A small round one in a corner
 // that turns as you turn, tipped like a table; the same one over the whole screen on M.
 import * as THREE from 'three';
-import { Panel, HU, LIGHT } from './holo.js?v=1';
+import { Panel, HU, LIGHT } from './holo.js?v=3';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=1';
 import { on } from './dials.js?v=1';
-import { heightAt, REACH, SPOT } from './stage.js?v=1';
-import { PARTNER } from './people.js?v=1';
+import { heightAt, REACH, SPOT } from './stage.js?v=3';
+import { PARTNER } from './people.js?v=3';
 
 const VIEW = 30;                           // metres each way on the large map
 const LV = `varying vec3 vP; varying vec3 vN; uniform float uLift; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4( position.x, position.y * uLift, position.z, 1.0 ); }`;
@@ -51,7 +51,7 @@ export function makeMap(A) {
       big.update(dt); full.tip.visible = big.group.visible && big.open > 0.35; full.u.uA.value = Math.max(0, big.open * 1.6 - 0.6); full.turn.rotation.y = spin; full.u.uTurn.value = -(y.yaw - Math.PI + spin); if (!big.group.visible) return;
       if ((nameT -= dt) <= 0) { nameT = 0.12; big.group.updateMatrixWorld(true); for (const q of names) { const [x, z] = q.t === 'You' ? [y.x, y.z] : q.t === PARTNER ? [p.x, p.z] : q.x0; V.set(x, (heightAt(x, z) + 0.5) * 1.4, z); full.slide.localToWorld(V); big.group.worldToLocal(V); // (seen from the front: the table's depth moves a mark up or down on the drawing)
         const k = A.hudFar / (A.hudFar - V.z); q.x = V.x * k + big.w / 2; q.y = big.h / 2 - V.y * k - (big.group.position.y * (k - 1)); q.on = true; }
-        // (each name on its own height, clear of the others)
-        const size = big.w < 560 ? 9.5 : 11.5, put = []; for (const q of names.slice().sort((a, b) => a.y - b.y)) { const w = widthOf(q.t, size) + 34; q.up = 28; while (q.up < 160 && put.some((p) => Math.abs(p.y - (q.y - q.up)) < 19 && q.x < p.x + p.w && p.x < q.x + w)) q.up += 6; put.push({ x: q.x, y: q.y - q.up, w }); } big.dirty = true; }
+        // (each name on its own height, clear of the others and of the others' marks)
+        const size = big.w < 560 ? 9.5 : 11.5, put = []; for (const q of names.slice().sort((a, b) => a.y - b.y)) { const w = widthOf(q.t, size) + 34; q.up = 28; while (q.up < 160 && (put.some((p) => Math.abs(p.y - (q.y - q.up)) < 19 && q.x < p.x + p.w && p.x < q.x + w) || names.some((p) => p !== q && Math.abs(p.y - (q.y - q.up)) < 17 && q.x + 8 < p.x + 10 && p.x - 10 < q.x + w))) q.up += 6; put.push({ x: q.x, y: q.y - q.up, w }); } big.dirty = true; }
     } };
 }

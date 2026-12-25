@@ -6,13 +6,13 @@
 //                        B  each one lifts out as a wireframe of itself and flies up, drawing a thread of light after it
 //   const B = makeBeam(A); B.send({ id, n, from(k, v): where the beam rises from, 0 .. 1 through the take, spread, secs })
 import * as THREE from 'three';
-import { Panel, HU, LIGHT, HASH } from './holo.js?v=1';
+import { Panel, HU, LIGHT, HASH } from './holo.js?v=3';
 import { drawFrame, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=1';
-import { drawStore, segsOf } from './inventory.js?v=1';
-import { ITEMS, ORDER, count, add } from './logic.js?v=1';
+import { drawStore, segsOf } from './inventory.js?v=3';
+import { ITEMS, ORDER, count, add } from './logic.js?v=3';
 import { DIALS, on } from './dials.js?v=1';
-import { ItemView } from './items.js?v=1';
+import { ItemView } from './items.js?v=3';
 
 let LOOK = 'A'; export const setBeam = (k) => { LOOK = k; }; export const beamNow = () => LOOK;
 export const FLY = 0.85;                   // seconds from the thing to the bar

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ITEMS, ORDER, TEN, store, count, weight, room, add, take, move, segments, bestTool, chopsFor, woodFrom, question, help, pace, hungerWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
+import { ITEMS, ORDER, TEN, store, count, weight, room, add, take, move, segments, bestTool, chopsFor, swingsFor, woodFrom, question, help, pace, hungerWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
 import { outline } from '../frame.js';
 import { has } from '../type.js';
 import { DIALS, ORDER as FIRST, TIERS, setTier, on } from '../dials.js';
@@ -44,6 +44,9 @@ test('his question: 3 chops an inch of diameter, radius 2, is 12', () => {
 });
 test('Help never gives the answer away, and gets as far as the last sum', () => {
   const h = help(2); assert.ok(h.every((l) => !/\b12\b/.test(l))); assert.match(h[2], /3 × 4 = \?/);
+});
+test('the question reads word for word as its maker wrote it, and is never made easier by the swing', () => {
+  for (const r of [2, 3]) { assert.deepEqual(question(r).lines, ['It takes 3 chops for every inch of diameter. The tree\'s radius is ' + r + ' inches.', 'How many chops does it take?']); assert.equal(question(r).right, 3 * 2 * r); assert.equal(swingsFor(r), chopsFor(r) / 3); assert.equal(swingsFor(r), Math.round(swingsFor(r))); }
 });
 test('the same wood with math on and off: the yield asks only for the tree', () => {
   assert.equal(woodFrom({ radius: 2 }), 4); assert.equal(woodFrom.length, 1);

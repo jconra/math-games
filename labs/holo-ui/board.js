@@ -1,9 +1,9 @@
 // THE ICON BOARD: the same ten things in the three looks, side by side, to pick between (items.js setLook). Point at one and
 // all three of it answer at once, each its own way.
-import { Panel } from './holo.js?v=1';
+import { Panel } from './holo.js?v=3';
 import { drawFrame, drawSlot, INK } from './frame.js?v=1';
 import { write } from './type.js?v=1';
-import { TEN, ITEMS } from './logic.js?v=1';
+import { TEN, ITEMS } from './logic.js?v=3';
 
 export const LOOKS = { A: ['A', 'Wave of texture'], B: ['B', 'One spin round'], C: ['C', 'Spin with the wave'] };
 export function makeBoard({ depth = false, order = 60 } = {}) {

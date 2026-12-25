@@ -104,3 +104,6 @@ body.studio .sl-top, body.studio .sl-status, body.studio .sl-hint, body.studio .
 
 /* ── this lab's own ── */
 .cw-keys { display: flex; gap: 10px; font-size: 13px; } .cw-keys b { flex: 0 0 96px; color: var(--acc-hi); font-weight: 600; }
+.cw.wide .cw-body, .cw.wide .cw-sec { display: block; } .cw.wide .cw-body { columns: 2; column-gap: 18px; padding-bottom: 6px; } .cw.wide .cw-sec + .cw-sec { border-top: 0; padding-top: 0; }
+.cw.wide .cw-sec > * { break-inside: avoid; margin-bottom: 5px; } .cw.wide .kl-label { flex-basis: 84px; } .cw.wide .chip { padding-left: 9px; padding-right: 9px; }
+@media (pointer: coarse) { .cw-slider .chip { min-height: 36px; } .cw-slider .cw-row { row-gap: 2px; } }

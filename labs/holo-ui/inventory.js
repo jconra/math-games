@@ -3,11 +3,11 @@
 // The layout follows the picture he liked; the words, the things in it and the lines are the lab's own. Upright screens get
 // the same parts stacked in one panel.
 import * as THREE from 'three';
-import { Panel, makeCone } from './holo.js?v=1';
+import { Panel, makeCone } from './holo.js?v=3';
 import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?v=1';
 import { write, wrap, widthOf } from './type.js?v=1';
-import { ITEMS, weight, segments, move, take, count } from './logic.js?v=1';
-import { ItemView } from './items.js?v=1';
+import { ITEMS, weight, segments, move, take, count } from './logic.js?v=3';
+import { ItemView } from './items.js?v=3';
 
 // one blue family: each kind of thing its own shade along the storage bar
 export const SHADE = { wood: '#8adcff', stone: '#3f86de', ore: '#2b5bc2', hide: '#58bce8', rope: '#b4ecff', fibre: '#2d74c4', berries: '#77a9ff', skin: '#46cdea', spear: '#2c97d4', axe: '#93bdf6', ironaxe: '#5f8be6' };
@@ -102,13 +102,13 @@ export function makeInventory(A) {
   let tall = null, chosen = 0, figure = null, choice = 'wood'; const dirty = () => { body.dirty = mid.dirty = side.dirty = true; };
   const pickOne = () => { if (!A.inv.slots[chosen]) { chosen = A.inv.slots.findIndex(Boolean); if (chosen < 0) chosen = 0; } choice = A.inv.slots[chosen]?.id || null; };
   function layout(t) { if (t === tall) return; tall = t; if (t) mid.size(424, 640); else { body.size(250, 432); mid.size(372, 432); side.size(262, 432); } body.group.visible = side.group.visible = !t && root.visible; if (figure) (t ? mid : body).group.add(figure); placeFigure(); dirty(); }
-  function placeFigure() { if (!figure) return; const P = tall ? mid : body, H = tall ? 172 : 300; figure.scale.setScalar(H / 1.82); P.spot(tall ? 74 : 104, tall ? 236 : 352, 0, figure.position); }
+  function placeFigure() { if (!figure) return; const P = tall ? mid : body, H = tall ? 172 : 300; figure.scale.setScalar(H / 1.82); P.spot(tall ? 60 : 88, tall ? 236 : 352, 0, figure.position); }
   // the figure, what they wear and what is in their hand, called out by thin lines with 45 degree bends
   function person(g, P, x, y, w, h) {
-    const list = [], T = tall, fx = x + (T ? 74 : 104), by = y + (T ? 196 : 352); if (!T) { drawFrame(g, x, y, w, h, { cut: [22, 10, 10, 22], steps: { top: [[60, 150, 6]], left: [[90, 210, 6]], bottom: [[-110, -20, 6]] }, lit: ['left0', 'bottom0'] }); write(g, 'You', x + 20, y + 34, 13, { colour: INK.hot }); }
+    const list = [], T = tall, fx = x + (T ? 60 : 88), by = y + (T ? 196 : 352); if (!T) { drawFrame(g, x, y, w, h, { cut: [22, 10, 10, 22], steps: { top: [[60, 150, 6]], left: [[90, 210, 6]], bottom: [[-110, -20, 6]] }, lit: ['left0', 'bottom0'] }); write(g, 'You', x + 20, y + 34, 13, { colour: INK.hot }); }
     g.save(); for (const [r, a] of [[T ? 52 : 74, 0.9], [T ? 42 : 60, 0.5], [T ? 28 : 40, 0.3]]) { g.globalAlpha = a; g.beginPath(); g.ellipse(fx, by, r, r * 0.22, 0, 0, 7); glow(g, a > 0.8 ? 1.5 : 0.9, INK.line, 1); } g.restore();
     const call = (a, b, c, l1, l2) => { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.save(); g.globalAlpha *= 0.8; glow(g, 0.9, INK.line, 0.5); g.restore(); g.beginPath(); g.arc(a[0], a[1], 2, 0, 7); g.fillStyle = INK.hot; g.fill(); write(g, l1, c[0], c[1] - 7, T ? 8 : 9, { align: 'right', colour: INK.soft }); write(g, l2, c[0], c[1] + (T ? 13 : 15), T ? 9 : 10.5, { align: 'right', colour: INK.text }); };
-    const rx = x + w - (T ? 4 : 16); if (T) { call([fx + 12, y + 74], [fx + 26, y + 60], [rx, y + 60], 'Wearing', 'Field clothes'); } else { call([fx + 24, y + 128], [fx + 44, y + 108], [rx, y + 108], 'Wearing', 'Field clothes'); }
+    const rx = x + w - (T ? 8 : 18); if (T) { call([fx + 12, y + 74], [fx + 26, y + 60], [rx, y + 60], 'Wearing', 'Field clothes'); } else { call([fx + 24, y + 128], [fx + 44, y + 108], [rx, y + 108], 'Wearing', 'Field clothes'); }
     const S = T ? 50 : 66, sx = rx - S, sy = y + (T ? 104 : 208), id = A.people.inHand; drawSlot(g, sx, sy, S, id ? 'on' : 'empty'); write(g, 'In hand', rx, sy - 8, T ? 8 : 9, { align: 'right', colour: INK.soft }); if (id) { list.push({ key: 'hand', id, x: sx + S / 2, y: sy + S * 0.47, size: S * 0.86, hot: true }); write(g, ITEMS[id].name, rx, sy + S + (T ? 15 : 18), T ? 9 : 10.5, { align: 'right', colour: INK.text }); } else write(g, 'Nothing', rx, sy + S + 16, T ? 9 : 10.5, { align: 'right', colour: INK.soft });
     if (!T) vitalsDown(g, x + 20, y + h - 40, w - 40); return list;
   }
