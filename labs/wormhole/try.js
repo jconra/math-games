@@ -13,7 +13,7 @@ import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
 import { makeInput } from '../../shared/input.js';
 import { installAir, setAir } from '../dino/air.js?v=2';
 import { sunDirection, moonDirection, elevationOf, daylightAt, newDaylight } from '../dino/daylight.js?v=1';
-import { makeLab, EXPOSURE } from './lab.js?v=1';
+import { makeLab, EXPOSURE } from './lab.js?v=2';
 import { PLAN, radiusAt } from './plan.js?v=5';
 import { CHARGE } from './charge.js?v=1';
 

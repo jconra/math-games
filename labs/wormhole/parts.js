@@ -14,9 +14,9 @@ import { circle, line, bend, rrect, rectLoop, MeshData, fixWinding } from '../..
 import { SCREEN_RECT } from '../../pi-nebula/kit/tex.js';
 import { column, COPPER, CERAMIC } from './machines.js?v=2';
 import { sides } from './shapes.js?v=1';
-import { SIGNS } from './words.js?v=4';
-import { ROOMS } from './rooms/index.js?v=6';
-import { TANK, WELL } from './building.js?v=9';
+import { SIGNS } from './words.js?v=5';
+import { ROOMS } from './rooms/index.js?v=7';
+import { TANK, WELL } from './building.js?v=10';
 import { lowLamp, highLamp, VARIANT } from './ceilings.js?v=1';
 
 const PI = Math.PI;

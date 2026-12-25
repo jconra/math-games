@@ -6,7 +6,7 @@
 //   pixel while it rests; its dial is labCharge (dials.js). After the experiment there is no power and none of it.
 // Plain numbers and shader text above the line, so the tests read them; three.js is handed to makeCharge.
 import { PLAN } from './plan.js?v=5';
-import { SCREENS } from './words.js?v=4';
+import { SCREENS } from './words.js?v=5';
 
 // secs: how long it charges; spin: the clock runs down from what it was held at to the last of them in this long; ease: how quickly the light
 // follows (a charge broken off sinks away); dim: what is left of the rooms' own lamps at its end (never under a half: cut.js takes that for the power being out)
