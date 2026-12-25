@@ -55,7 +55,9 @@ Each costly effect hangs on one dial in `dials.js`: `{ name, steps, set(step) }`
 the effect listens with `on(name, fn)`; nothing else knows about it. At step 0 of every dial all of it still works and
 reads. The tiers are only a step for each dial (`setTier('potato' | 'normal' | 'gaming')`).
 
-Mathwood's governor (`mathwood-valley/world/governor.js`, `makeGovernor`) already works this way round. It has a table,
+The governor (`shared/governor.js`; how a game gets one of its own: `shared/GOVERNOR.md`) already works this way round, and
+its `dialsFrom` takes the table here as it stands, which does steps 1 to 3 below. Mathwood's tables
+(`mathwood-valley/world/governor.js`) are the big example. A game's governor has a table,
 `DIALS`, each dial with its `lane`, whether it turns `live`, and its `levels` (lowest first), and it calls whoever asked with
 `G.on(dial, fn)`, `fn(value, level, name)`. It climbs a ladder of single steps while the frame rate has room and comes back
 down it when it has not. It has two lanes: `people` turns while playing, but only out of sight; `scenery` turns at a moment
