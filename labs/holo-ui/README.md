@@ -33,7 +33,7 @@ hides the lab's own windows and `?board` shows the ten things alone (both for pi
 - `figure.js` a person drawn as lines, and a tool's mesh; `hungry.js` the hunger sign: both without anything of this page, so a game can ask for them
 - `ask.js` the question on its card at any thing, its Help, and the ring for math off; `askpics.js` its pictures; `questions.js`
   the lab's own Questions window. What is asked, the answers and the Help's steps: `mathwood-valley/src/math/gathering.js`
-- `marks.js` the partner's marker, and where the hunger sign hangs here; `map.js` both maps; `plan.js` the fence and the blue grid
+- `marks.js` the partner's marker, and where the hunger sign hangs here; `map.js` both maps (its sums: `maplogic.js`); `plan.js` the fence and the blue grid
 - `logic.js` the sums, with no drawing in them (tested); `dials.js` every costly effect
 - `swing.js` the axe's swing as sums (tested): where the axe, the hands along it and the body are at every moment, when each
   blow lands; `grip.js` lays a person on it: a tool in a closed hand, both hands on the axe, the feet planted
@@ -52,6 +52,17 @@ asks for nothing of this page's. `mathozoic-island/src/carry.js` is the example 
 - A page's own tabs, how much a berry gives and how much of the view it fills: `A.tabs`, `A.gives`, `A.share`, left out here
 - `beam.warm(true)`, a picture, `beam.warm(false)`: everything drawn once behind a loading notice
 - `fits(store, id, n, onWay)` (logic.js) with `beam.onWay`: what goes in, counting what is still in the air
+
+## For the game: the map
+
+`map.js` `makeMap(A, G)` serves this lab and Mathozoic Island alike. `G` says what there is to show: the land, the marks, the people, the names (all said at
+the head of the file); the lab's own is `onMap()` in `main.js`, the game's is `mathozoic-island/src/map.js`.
+
+- The land is either a small one, `{ heightAt, reach }`, made into one mesh (this lab), or a great one, two grids of heights given with
+  `M.read(near, far)` when they are ready (`{ n, cell, data }`, a place of water with `WET` added). The graphics card reads a grid by the same sum as
+  `maplogic.js` `landAt`; the net it is drawn on is held to the land's own places, so nothing slides as you walk
+- `M.warm(true, camera)`, a picture, `M.warm(false)`: everything drawn once behind a loading notice
+- The N on this lab's small map goes round the wrong way, as it always has (`north` in `onMap()`): left out, as in the game, it is where north is
 
 ## For the game: a question at a tree, a boulder, a bush
 

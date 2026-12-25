@@ -37,4 +37,7 @@ export const RULES = {
   pauses: false,
   // STAND-IN: "Drink" shows by fresh water only once you have room for this much of a drink (0 to 100)
   thirsty: 5,
+  // STAND-IN: the map (map.js). small: how far from you the small round one sees, metres; large: what the large one shows: the whole 'island', or the land so many metres
+  // round you; animals: are the animals near you marked on the small one; corner: where the small one is, with keys and by touch ('left' or 'right', low down)
+  map: { small: 45, large: 'island', animals: false, corner: { keys: 'left', touch: 'right' } },
 };

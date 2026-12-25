@@ -15,6 +15,7 @@
 //   carry.seen = true               the tool is drawn though you look through your own eyes (your own arms are too: arms.js)
 //   carry.numbers = false           the keys 1 to 5 are somebody else's for now (a question's answers)
 //   carry.word(text)                a word of light, small, in the corner
+//   carry.map                       the map (map.js), which stands on this screen of light too: told of each step here, and folded away as the inventory opens
 import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
@@ -75,8 +76,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // nothing more of it fits: the word at the end of the bar, at once or after what is still on its way in (beam.js says it 1.45 s after "+4 wood"), and its sound as it shows
   function full() { if (!beam.busy) play('full'); beam.flash('Full', { end: true }); }
   const C = {
-    inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, waterAt: null, numbers: true, hits: 0, seen: false,
-    fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open; }, get slow() { return pace(vital.food); },
+    inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, waterAt: null, map: null, numbers: true, hits: 0, seen: false,
+    fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open || !!C.map?.open; }, get slow() { return pace(vital.food); },
     fresh(reach = 1.6) { const w = C.waterAt?.(me.pos.x, me.pos.z, reach); return w && w.fresh ? w : null; },
     drink() { if (!C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
     word(text) { say = text; sayFor = 1.8; word.dirty = true; word.show(true); },
@@ -85,9 +86,10 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     show(on) { if (on && !S.on) return; own.show(on); },
     // what is in the pack for the save: what is on its way in is counted as in
     pack() { const p = inv.slots.map((q) => q && [q.id, q.n]); for (const w of beam.onWay) { const q = p.find((s) => s && s[0] === w.id); if (q) q[1] += w.n; else { const i = p.indexOf(null); if (i >= 0) p[i] = [w.id, w.n]; } } return p.filter(Boolean); },
-    size(W, H) { A.W = W; A.H = H; A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W); beam.layout(W, 6); word.group.position.set(-W / 2 + 150, -H / 2 + 34, 0); own.dirty(); },
+    size(W, H) { A.W = W; A.H = H; A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W); beam.layout(W, 6); C.map?.size(W, H); word.group.position.set(-W / 2 + 150 + (C.map?.beside || 0), -H / 2 + 34, 0); own.dirty(); },
     // the keys, before you are walked: on, once you may (after the experiment)
     before(dt, on) {
+      C.map?.before(dt);
       S.on = on; const flip = input.tap('KeyI') | input.tap('Tab'), esc = input.tap('Escape'); if (!on) { if (own.open) own.show(false); } else if (own.open && (flip || esc)) own.show(false); else if (flip) own.show(true);
       for (let i = 1; C.numbers && i <= 5; i++) if ((input.tap('Digit' + i) | input.tap('Numpad' + i)) && on) { const id = A.row()[i - 1]; if (id) A.pick(id); }
       C.hits = grip.before(dt);
@@ -98,23 +100,23 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
       A.t += dt; grip.after(dt, me.speed); if (hour != null) needs.at(hour);
       if (rules.hungry.over === 'partner' && mate) { over.set(mate.x, mate.y + 1.95, mate.z); lintel.set(mate.x, mate.y + 1.8, mate.z); }
       const far = Math.hypot(over.x - me.pos.x, over.z - me.pos.z); hungry.place(camera, A.H, { at: over, lift: 0.12, bob: 0.012 * Math.sin(A.t * 0.9) }); hungry.update(dt, { food: vital.food, on: sign && far < rules.hungry.from && !own.open, at: lintel });
-      if (own.open !== wasOpen) { wasOpen = own.open; play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); beam.update(dt, camera); const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; } if (fullIn > 0 && (fullIn -= dt) <= 0) play('full'); ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); mouse();
+      if (own.open !== wasOpen) { wasOpen = own.open; play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); beam.update(dt, camera); const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; } if (fullIn > 0 && (fullIn -= dt) <= 0) play('full'); ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); mouse(); C.map?.update(dt);
     },
     // the light on what you hold and on what lies about: part, env as light.js partOf gives them for you
     light(part, o) { shade.set(part, o); const off = !view.bodyShown && !C.seen; if (metal.colorWrite === off) { metal.colorWrite = !off; metal.depthWrite = !off; } },
     // over the world, after it is drawn, and only when there is something of it to see
     draw(renderer) {
-      const a = own.root.visible, b = beam.bar.group.visible || beam.say.group.visible || word.group.visible; if (!a && !b) return; const auto = renderer.autoClear; renderer.autoClear = false;
+      const a = own.root.visible, b = beam.bar.group.visible || beam.say.group.visible || word.group.visible || !!C.map?.shown; if (!a && !b) return; const auto = renderer.autoClear; renderer.autoClear = false;
       if (a) { renderer.clearDepth(); renderer.render(front, camera); } if (b) { renderer.clearDepth(); renderer.render(hud, hudCam); } renderer.autoClear = auto;
     },
     // a press at a point of the canvas: true if it was the inventory's (or folded it away)
-    pressed(x, y, touch) { if (!own.open) return false; const h = find(x, y, touch ? 6 : 0); if (h && h.r) { const f = vital.food, d = vital.drink; own.click(h.r); const at = me.c.bones.WristR.getWorldPosition(new THREE.Vector3()); if (vital.food > f) play('eat', at); else if (vital.drink > d) play('drink', at); } else if (!h) own.show(false); return true; },
+    pressed(x, y, touch) { if (C.map?.pressed(x, y, touch)) return true; if (!own.open) return false; const h = find(x, y, touch ? 6 : 0); if (h && h.r) { const f = vital.food, d = vital.drink; own.click(h.r); const at = me.c.bones.WristR.getWorldPosition(new THREE.Vector3()); if (vital.food > f) play('eat', at); else if (vital.drink > d) play('drink', at); } else if (!h) own.show(false); return true; },
     // everything drawn once where nobody sees it (behind the loading notice), so that nothing is made ready the first time you look: world(): the
     // page's own picture, drawn
     warm(renderer, world) {
-      const scrap = toolMesh('axe', metal), H = hungry.panel; scrap.position.copy(over); tools.add(scrap); own.show(true); for (const p of own.panels) p.open = p.want; own.update(0.016, camera); beam.warm(true); C.word('Saved'); word.open = 1; word.update(0);
+      const scrap = toolMesh('axe', metal), H = hungry.panel; scrap.position.copy(over); tools.add(scrap); own.show(true); for (const p of own.panels) p.open = p.want; own.update(0.016, camera); beam.warm(true); C.word('Saved'); word.open = 1; word.update(0); C.map?.warm(true);
       hungry.update(0, { food: 20, on: true, at: lintel }); H.open = 1; hungry.place(camera, A.H, { at: over }); hungry.update(0, { food: 20, on: true, at: lintel }); world(); C.draw(renderer);
-      tools.remove(scrap); beam.warm(false); own.show(false); for (const p of own.panels) { p.open = 0; p.group.visible = false; } own.update(0, camera); sayFor = 0; for (const p of [word, H]) { p.show(false); p.open = 0; p.group.visible = false; } hungry.update(0, { food: 100, on: false, at: lintel });
+      tools.remove(scrap); C.map?.warm(false); beam.warm(false); own.show(false); for (const p of own.panels) { p.open = 0; p.group.visible = false; } own.update(0, camera); sayFor = 0; for (const p of [word, H]) { p.show(false); p.open = 0; p.group.visible = false; } hungry.update(0, { food: 100, on: false, at: lintel });
     },
   };
   // where a point of the canvas meets the inventory: { P, r (a place that answers, or null) }, or null
