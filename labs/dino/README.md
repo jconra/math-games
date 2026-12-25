@@ -26,6 +26,7 @@ await isle.loaded;                                    // the plants and the anim
 | `hour` | the hour of the island's day to arrive at, 0 to 24. The day stands still there until the first `frame()`. Left out: sunrise, 6 |
 | `clearing` | `{ x, z, y, r }`, see below |
 | `saved` | what `isle.saved()` gave the last time: the same stumps, young trees at their ages, picked bushes and split boulders. Left out, or from another land: an island where nothing has been touched |
+| `firstSight` | `{ heading, out }`: a door `out` metres from the clearing's middle, facing `heading`. The run's own family of plant eaters begins in plain sight of it, see below. Left out: the run begins as it always has |
 | `gather` | `false`: no berry bushes and no boulders drawn (`near()` then hands out neither), and the plants stand as they did before slice 2. The Dino Lab's own page has it so, and shows them with `?gather=1` |
 | `person` | true: leaves can make way before the eye (see `frame`). Must be asked for here |
 | `settings` | the simulation's (`settingsWith({ seed })` from `labs/ecosystem-rt/settings.js`) |
@@ -54,6 +55,15 @@ renderer.render(scene, camera);
 ## The clearing
 
 `clearing: { x, z, y, r }`. No plant stands within r + 1.5 m. The ground is drawn at y at distance r (the drawn edge is within 0.1 mm of it), 0.35 m lower inside r - 0.5, and back at the land's own height at r + 4. No animal walks inside r + 1: the simulation itself has it as ground nobody enters. The land file is not changed, and with no clearing asked for everything is as it was. It is set for the whole of a run. `LANDING` holds three places found by rule (`clearing.js` `landingPlaces`), best first.
+
+## The first sight
+
+`firstSight: { heading, out }` (with a `clearing`). When the door opens, dinosaurs are there. `firstsight.js` goes over the ground before the door and picks spots a grown one can be seen on, past the ground, trunks, bushes and boulders as they stand at this quality: the first whole and nearly straight ahead, so a phone held upright has it too, the rest about it. The simulation then sets its own family of that kind down on them as the run starts (`labs/ecosystem-rt/firstherd.js`, `settings.world.first`): the very animals it would have had, no more and no fewer, no dice drawn. From then on nothing holds them: they feed, and wander off when they like, as a rule after about ten minutes or more.
+
+- **Which kind and how near** is one value, `FIRST` in `firstsight.js`: a stand-in until the game's maker has chosen. `SIGHT` beside it has the rest of the rule.
+- The run waits for the plants (it needs to know where they are), so it begins some seconds later in the loading than without. It is not what the loading waits for.
+- Animals are not in `isle.saved()`. The same `firstSight` on the next load begins the same run, and it is run on to the hour asked for, so on the first day the herd is where it would have wandered to by then.
+- `isle.herd`: `{ kind, spots: [[x, z, h], ...], seen }`, or null. Nothing found to stand on: no spots, and the run begins as it always has.
 
 ## What the page must do, because one page has one renderer, one sun and one camera
 
@@ -136,4 +146,4 @@ What stands in front of him is named on the screen: **E**, or a tap on the pictu
 
 ## The files
 
-`island.js` the piece; `clearing.js` the clearing and the landing places; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `gather.js` what can be gathered and how it comes back (the rules), `felled.js`, `fall.js`, `cut.js`, `growworker.js`, `bits.js` the felled tree, its stump and the young one, `berries.js` the berries growing back, `boulders.js`, `rock.js` the boulders; `sight.js` which trees stand between the camera and him; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.
+`island.js` the piece; `clearing.js` the clearing and the landing places; `firstsight.js` where a herd can be seen from a door; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `gather.js` what can be gathered and how it comes back (the rules), `felled.js`, `fall.js`, `cut.js`, `growworker.js`, `bits.js` the felled tree, its stump and the young one, `berries.js` the berries growing back, `boulders.js`, `rock.js` the boulders; `sight.js` which trees stand between the camera and him; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.
