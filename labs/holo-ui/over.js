@@ -14,7 +14,7 @@ import { pxAt } from './prompt.js?v=1';
 
 export const FAR = 13;                     // metres past which the marker is a tick alone
 export function makeOver(parent, name, { whole = false } = {}) {
-  let doing = '', far = '', tall = 46;
+  let doing = null, far = '', tall = 46;   // null: not sized yet (a name alone is a shorter label)
   const label = new Panel({ w: 170, h: 46, order: 30, depth: !whole, draw: (g, P) => { const w = P.w; drawFrame(g, 0, 0, w, P.h - 4, { cut: [12, 0, 12, 0], steps: { bottom: [[w / 2 - 22, w / 2 + 22, 5]] }, lit: ['bottom0'], inner: 0, grid: 0, film: 0.5, line: 1.1 }); write(g, name, 14, 18, 12.5, { colour: '#ffffff', weight: 1.1 }); if (doing) write(g, doing, 14, 34, 9.5, { colour: INK.text }); } }); label.speed = 5; parent.add(label.group);
   const away = new Panel({ w: 70, h: 20, order: 31, depth: false, draw: (g) => write(g, far, 35, 15, 11, { align: 'center', colour: INK.hot }) }); away.speed = 5; parent.add(away.group);
   // the tick: a small arrowhead of light over their head, drawn twice: bright where it is seen, faint through whatever hides it
