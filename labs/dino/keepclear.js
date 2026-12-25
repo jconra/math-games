@@ -33,6 +33,7 @@ export const BACK = 0.45;
 export const PACE = { lean: 0.2, perMetre: 0.008, up: 0.07, back: 0.22, near: 0.35 };
 // the most a joint bends, up and down, and the most a whole neck or tail does (radians)
 export const BEND = { neck: { up: 21 * DEG, down: 11 * DEG, most: 60 * DEG, least: 30 * DEG }, tail: { up: 9 * DEG, down: 6 * DEG, most: 55 * DEG, least: 35 * DEG } };
+export const SETTLE = 0.6;     // how fast a standing animal is set to the ground's new height when the ground is drawn anew under it (metres a second)
 export const HELP = 25 * DEG;   // the most the body turns to help a neck or a tail that cannot bend far enough
 export const AIR = 0.14;      // the air kept under a head or a tail held up, as a share of the hips' height (at least 5 cm, at most 45)
 
@@ -99,7 +100,7 @@ class Rig {
     this.mine = [...new Set([...this.neck.at, ...this.tail.at, this.hips.length ? this.pelvis : -1])].filter((i) => i >= 0).map((i) => nodes[i]).concat(this.hips); this.kept = new Float64Array(this.mine.length * 4);
     // (how long each is, stretched out)
     for (const X of [this.neck, this.tail]) { let l = 0; for (let i = 1; i < X.at.length; i++) l += nodes[X.at[i]].position.length(); X.long = l + X.pts.reduce((m, f) => (f.j === X.at.length - 1 && nodes[X.at[f.j]] === nodes[f.n] ? Math.max(m, Math.hypot(f.x, f.y, f.z)) : m), 0); }
-    this.lean = { pitch: 0, roll: 0, lift: 0, along: 0, side: 0, help: 0 }; this.ease = {}; for (const q in this.lean) this.ease[q] = { x: 0, v: 0 }; this.back = 0; this.help = 0; this.bow = 0; this.bowed = { x: 0, v: 0 }; this.fresh = true; this.first = true; this.wait = 0; this.now = null; this.bent = false; this.afloat = 0;
+    this.lean = { pitch: 0, roll: 0, lift: 0, along: 0, side: 0, help: 0 }; this.ease = {}; for (const q in this.lean) this.ease[q] = { x: 0, v: 0 }; this.back = 0; this.help = 0; this.bow = 0; this.bowed = { x: 0, v: 0 }; this.fresh = true; this.first = true; this.wait = 0; this.now = null; this.bent = false; this.afloat = 0; this.gap = 0;
     this.keep();
     // (from now on the clip's own values go back on before each new pose is worked out, and are kept again after it)
     const pose = B.pose; B.pose = (o) => { this.give(); pose.call(B, o); this.keep(); this.fresh = true; };
@@ -156,7 +157,9 @@ export function makeStance({ L, ground = L.heightAt, bed }) {
     // (positive x: nose down; three.js's own angles: heading, then along, then across)
     B.o.rotation.order = 'YXZ'; B.o.rotation.set(-M.pitch, yaw, M.roll);
     // (from the land's own height to the ground's as it is drawn; one afloat stays at the water's height, unless the ground drawn there is higher)
-    const under0 = ground(a.x, a.z), wet = R.afloat = smooth(0.05, 0.3, (a.y - L.heightAt(a.x, a.z)) / hip); B.o.position.set(a.x, a.y + M.lift + (under0 + wet * Math.max(0, a.y - under0) - a.y) * down, a.z);
+    // (and never in a hop: the ground far off is drawn coarser, and changes under a standing animal as the eye comes near)
+    const under0 = ground(a.x, a.z), wet = R.afloat = smooth(0.05, 0.3, (a.y - L.heightAt(a.x, a.z)) / hip), gap = (under0 + wet * Math.max(0, a.y - under0) - a.y) * down, hop = T === Infinity ? Infinity : (SETTLE + a.v + Math.abs(gap - R.gap)) * dt;
+    R.gap += clamp(gap - R.gap, -hop, hop); B.o.position.set(a.x, a.y + M.lift + R.gap, a.z);
   }
 
   // 2, 3. A NECK OR A TAIL: `line` how it is bent, on the pose the clip gives. ahead: +1 a neck, -1 a tail
