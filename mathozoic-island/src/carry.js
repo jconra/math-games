@@ -78,6 +78,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // the pack, and each time "Full" shows (a child had no way to find it, and with a full pack no way on: the critic of slice 2, fault 1).
   // Not by touch: there the bag's own button is on the screen
   const OPENS = 'Press I to open what you carry'; let shownKey = false;
+  // (the corner word stands a row above the page's own strip of help, `.mi-help` in game.css, which takes the middle of the bottom row)
+  const WORD_UP = 76;
   function hint() { shownKey = true; if (!input.touch && !own.open) C.word(OPENS, 4.5); }
   const C = {
     inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, waterAt: null, numbers: true, hits: 0, seen: false,
@@ -91,7 +93,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     show(on) { if (on && !S.on) return; own.show(on); },
     // what is in the pack for the save: what is on its way in is counted as in
     pack() { const p = inv.slots.map((q) => q && [q.id, q.n]); for (const w of beam.onWay) { const q = p.find((s) => s && s[0] === w.id); if (q) q[1] += w.n; else { const i = p.indexOf(null); if (i >= 0) p[i] = [w.id, w.n]; } } return p.filter(Boolean); },
-    size(W, H) { A.W = W; A.H = H; A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W); beam.layout(W, 6); word.group.position.set(-W / 2 + 20 + wordW / 2, -H / 2 + 34, 0); own.dirty(); },
+    size(W, H) { A.W = W; A.H = H; A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W); beam.layout(W, 6); word.group.position.set(-W / 2 + 20 + wordW / 2, -H / 2 + WORD_UP, 0); own.dirty(); },
     // the keys, before you are walked: on, once you may (after the experiment)
     before(dt, on) {
       S.on = on; const flip = input.tap('KeyI') | input.tap('Tab'), esc = input.tap('Escape'); if (!on) { if (own.open) own.show(false); } else if (own.open && (flip || esc)) own.show(false); else if (flip) own.show(true);
@@ -104,7 +106,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
       A.t += dt; grip.after(dt, me.speed); if (hour != null) needs.at(hour);
       if (rules.hungry.over === 'partner' && mate) { over.set(mate.x, mate.y + 1.95, mate.z); lintel.set(mate.x, mate.y + 1.8, mate.z); }
       const far = Math.hypot(over.x - me.pos.x, over.z - me.pos.z); hungry.place(camera, A.H, { at: over, lift: 0.12, bob: 0.012 * Math.sin(A.t * 0.9) }); hungry.update(dt, { food: vital.food, on: sign && rules.hungry.over !== 'none' && far < rules.hungry.from && !own.open, at: lintel });
-      if (own.open !== wasOpen) { wasOpen = own.open; if (wasOpen) shownKey = true; play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); beam.update(dt, camera); const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; else if (!shownKey) hint(); } if (fullIn > 0 && (fullIn -= dt) <= 0) { play('full'); hint(); } ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); mouse();
+      if (own.open !== wasOpen) { wasOpen = own.open; if (wasOpen) { shownKey = true; if (say === OPENS && sayFor > 0) { sayFor = 0; word.show(false); } } play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); beam.update(dt, camera); const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; else if (!shownKey) hint(); } if (fullIn > 0 && (fullIn -= dt) <= 0) { play('full'); hint(); } ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); mouse();
     },
     // the light on what you hold and on what lies about: part, env as light.js partOf gives them for you
     light(part, o) { shade.set(part, o); const off = !view.bodyShown && !C.seen; if (metal.colorWrite === off) { metal.colorWrite = !off; metal.depthWrite = !off; } },
