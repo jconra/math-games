@@ -85,10 +85,14 @@ export const CHOPS_A_SWING = 3, swingsFor = (chops) => (chops < 6 ? Math.max(2, 
 export const woodFrom = (tree) => 2 * tree.radius;
 // (the question on its card, its answers and its Help: mathwood-valley/src/math/gathering.js)
 
-// ── hunger ── (food 0 to 100: hungry under 40; under 25 the walk slows, down to half pace at nothing)
+// ── hunger and thirst ── (food and drink 0 to 100: hungry, or thirsty, under 40; under 25 the walk slows, down to half pace at nothing)
 export const HUNGRY = 40, VERY = 25;
 export const pace = (food) => (food >= VERY ? 1 : 0.5 + 0.5 * Math.max(0, food) / VERY);
 export const hungerWord = (food) => (food >= HUNGRY ? '' : food >= VERY ? 'Hungry' : 'Very hungry');
+// thirst the same way (the game's maker: "the same as hunger: a sign says so, and you walk slower until you drink"): the same two marks; pace(drink)
+export const thirstWord = (drink) => (drink >= HUNGRY ? '' : drink >= VERY ? 'Thirsty' : 'Very thirsty');
+// how much of your pace is left, hungry or thirsty: whichever is worse
+export const paceOf = (vital) => Math.min(pace(vital.food), pace(vital.drink ?? 100));
 
 // ── planning a fence ── (the sums of the fence in the first screens: a post every 2 m at most, three rails between
 // posts; a log makes 2 posts or 3 rails; a rope a post)

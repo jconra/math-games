@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, woodFrom, pace, hungerWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
+import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, woodFrom, pace, paceOf, hungerWord, thirstWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
 import { outline } from '../frame.js';
 import { has } from '../type.js';
 import { DIALS, ORDER as FIRST, TIERS, setTier, on } from '../dials.js';
@@ -60,6 +60,10 @@ test('the same wood with math on and off: the yield asks only for the tree', () 
 });
 test('hunger: full pace until very hungry, then slower the emptier', () => {
   assert.equal(pace(100), 1); assert.equal(pace(30), 1); assert.ok(pace(20) < 1 && pace(10) < pace(20)); near(pace(0), 0.5); assert.deepEqual([64, 39, 24].map(hungerWord), ['', 'Hungry', 'Very hungry']);
+});
+test('thirst slows a walk the same way as hunger, the worse of the two decides, and each has its own words', () => {
+  assert.equal(paceOf({ food: 100, drink: 100 }), 1); assert.equal(paceOf({ food: 100, drink: 30 }), 1); near(paceOf({ food: 100, drink: 0 }), 0.5); assert.equal(paceOf({ food: 10, drink: 20 }), pace(10)); assert.equal(paceOf({ food: 20, drink: 10 }), pace(10)); assert.equal(paceOf({ food: 12 }), pace(12));
+  assert.deepEqual([64, 39, 24].map(thirstWord), ['', 'Thirsty', 'Very thirsty']);
 });
 test('snapping: to the nearest metre, both ways, and never minus nothing', () => {
   assert.deepEqual(snap([1.4, -2.6]), [1, -3]); assert.deepEqual(snap([-0.2, 0.4]), [0, 0]); assert.ok(Object.is(snap([-0.2, 0])[0], 0));

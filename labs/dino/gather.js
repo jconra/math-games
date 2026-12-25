@@ -9,7 +9,9 @@
 //   grown   a tree felled is a tree again, as big as the old one and giving wood, this long after it went down
 //   berries a bush picked bare is full of ripe berries again this long after
 // (a boulder that is split is gone for good)
-export const DAYS = { stump: 0.5, grown: 8, berries: 1 };
+// grown, and the stump with it: the game's maker, of how long a felled tree takes to grow back (2026-12-25): "B: quicker: about 1 hour of play" (it was 8
+// days, about 4 hours, with the stump standing half a day: the same growth, four times as fast). berries is still a stand-in
+export const DAYS = { stump: 0.125, grown: 2, berries: 1 };
 
 // WHICH TREES GIVE WOOD: those with one trunk of real wood. A clump of bamboo, a banana, a tree fern and a horsetail are stems and leaves:
 // they stand in a walker's way and cannot be felled.

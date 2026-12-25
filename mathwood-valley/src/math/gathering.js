@@ -85,7 +85,7 @@ const TREE = (() => {
   const plain = across((per, d) => [`It takes ${per} chops for every inch. The tree is ${d} inches across.`, T1]);
   const allAcross = (r) => show('The diameter goes all the way across: the radius twice.', `${r} + ${r} = ${2 * r} inches`, trunk(r, { show: 'both' }));
   // (the game's maker's own question)
-  const radius = ({ per, r }) => ({ lines: [`It takes ${per} chops for every inch of diameter. The tree's radius is ${r}.`, T1], right: 2 * r * per, unit: 'chops', chops: 2 * r * per,
+  const radius = ({ per, r }) => ({ lines: [`It takes ${per} chops for every inch of diameter. The tree's radius is ${r} inches.`, T1], right: 2 * r * per, unit: 'chops', chops: 2 * r * per,
     slips: [[r * per, 'That is the radius: only halfway across.'], [2 * r + per, `That adds. It is ${per} chops for every inch.`], [2 * r * per - per, 'One inch was missed.'], [(r + 2) * per, 'The diameter is the radius twice.'], [2 * r * per + per, 'That is one inch too many.']],
     pic: trunk(r, { show: 'r' }), help: [show('The radius goes from the middle to the edge.', `radius: ${r} inches`, trunk(r, { show: 'r' })), allAcross(r), chops(per, 2 * r, { last: true })] });
   return [
@@ -100,7 +100,7 @@ const TREE = (() => {
     S('radius', 'From the radius', 40, 'geo', [['mul', 24]], first({ per: 3, r: 2 }, cross({ per: [3, 2, 4, 5], r: range(2, 6) })), radius),
     S('radius2', 'From the radius, bigger numbers', 46, 'geo', [['mul', 45]], first({ per: 7, r: 4 }, cross({ per: range(6, 9), r: range(3, 6) })), radius),
     S('more', 'Some of it is done', 52, 'words', [['geo', 46]], first({ per: 4, r: 5, done: 15 }, cross({ per: range(3, 6), r: range(3, 6), done: range(10, 40, 5) }, (n) => { const all = 2 * n.r * n.per; return n.done >= all * 0.25 && n.done <= all * 0.7; })), ({ per, r, done }) => {
-      const all = 2 * r * per; return { lines: [`It takes ${per} chops for every inch of diameter. The tree's radius is ${r}, and ${done} chops are done.`, 'How many more does it take?'], right: all - done, unit: 'chops', chops: all - done,
+      const all = 2 * r * per; return { lines: [`It takes ${per} chops for every inch of diameter. The tree's radius is ${r} inches, and ${done} chops are done.`, 'How many more does it take?'], right: all - done, unit: 'chops', chops: all - done,
         slips: [[all, `That is all of them. ${done} are done.`], [r * per > done ? r * per - done : NaN, 'That is the radius: only halfway across.'], [all + done, 'That adds the ones that are done.'], [all - done + per, 'That is one inch too many.'], [all - done - per, 'One inch was missed.']],
         pic: trunk(r, { show: 'r' }), help: [allAcross(r), chops(per, 2 * r), worked('sub', all, done, { say: `${done} are done already. Take them off.`, thing: 'chop', last: true })] }; }),
     S('feet', 'A radius in feet', 58, 'geo', [['long', 45]], first({ per: 3, ft: 1 }, cross({ per: [3, 2, 4, 5], ft: [1, 1.5, 2] })), ({ per, ft }) => {
@@ -110,7 +110,7 @@ const TREE = (() => {
     S('round', 'From the way round', 66, 'geo', [['mul', 40]], first({ per: 4, d: 12 }, cross({ per: [2, 3, 4, 5], d: [8, 10, 12, 14, 15, 16, 20] })), ({ per, d }) => ({ lines: [`The way round the tree is ${3 * d} inches, about 3 times its diameter. It takes ${per} chops for every inch of diameter.`, T1], right: d * per, unit: 'chops', chops: d * per,
       slips: [[3 * d * per, 'That uses the way round, not the diameter.'], [d % 2 ? NaN : (3 * d / 2) * per, 'The diameter is a third of it, not half.'], [d + per, `That adds. It is ${per} chops for every inch.`], [d * per - per, 'One inch was missed.'], [d, `That is the diameter. Each inch takes ${per}.`]],
       pic: { type: 'trunk', d, unit: 'in', show: 'round', label: 3 * d + ' in' }, help: [show('Lay the way round out straight: it is 3 diameters long.', `${3 * d} ${D} 3 = ${d} inches`, { type: 'bar', parts: 3, total: 3 * d, each: d, unit: 'in' }, 3), chops(per, d, { last: true })] })),
-    S('area', 'By the area of the cut', 72, 'geo', [['pow', 58]], first({ per: 2, r: 4 }, cross({ per: [2, 3], r: range(2, 6) })), ({ per, r }) => ({ lines: [`It takes ${per} chops for every square inch of the cut. The tree's radius is ${r}. Use 3 for pi.`, T1], right: 3 * r * r * per, unit: 'chops', chops: 3 * r * r * per,
+    S('area', 'By the area of the cut', 72, 'geo', [['pow', 58]], first({ per: 2, r: 4 }, cross({ per: [2, 3], r: range(2, 6) })), ({ per, r }) => ({ lines: [`It takes ${per} chops for every square inch of the cut. The tree's radius is ${r} inches. Use 3 for pi.`, 'About how many chops does it take?'], right: 3 * r * r * per, unit: 'chops', chops: 3 * r * r * per,
       slips: [[3 * 2 * r * per, `${r} squared is ${r} ${T} ${r}, not ${r} ${T} 2.`], [r * r * per, 'Pi was left out.'], [3 * r * r, `That is the area. Each square inch takes ${per}.`], [3 * 4 * r * r * per, 'That uses the diameter, not the radius.'], [3 * r * per, `The radius is squared: ${r} ${T} ${r}.`]],
       pic: trunk(r, { show: 'r' }), help: [show(`A circle's area is pi ${T} radius ${T} radius. Start with a square on the radius.`, `${r} ${T} ${r} = ${r * r} square inches`, { type: 'area', r, stage: 1 }), show('Use 3 for pi: 3 of those squares make the whole cut.', `3 ${T} ${r * r} = ${3 * r * r} square inches`, { type: 'area', r, stage: 2 }, 3), worked('mul', 3 * r * r, per, { say: `${per} chops for every square inch.`, thing: 'chop', last: true })] })),
     S('back', 'Back to the radius', 76, 'words', [['geo', 60], ['eq', 56]], first({ per: 3, r: 8, end: 6 }, cross({ per: range(3, 6), r: range(3, 9), end: range(4, 10, 2) })), ({ per, r, end }) => {
@@ -222,7 +222,7 @@ export const KINDS = Object.keys(LADDERS);
 export const TITLES = { tree: 'Chop the tree', stone: 'Split the stone', berries: 'Pick the berries', ore: 'Mine the ore' };
 // the game's maker's own questions (his tree question, and the ones in the design he approved): [kind, the step's id, the words]
 export const OWN = [
-  ['tree', 'radius', 'It takes 3 chops for every inch of diameter. The tree\'s radius is 2. How many chops does it take?'],
+  ['tree', 'radius', 'It takes 3 chops for every inch of diameter. The tree\'s radius is 2 inches. How many chops does it take?'],
   ['tree', 'across', '3 chops an inch, the tree is 4 inches across: how many chops?'],
   ['stone', 'squares', 'A slab 6 ft by 4 ft cut into 2 ft squares: how many blocks?'],
   ['stone', 'rows', '3 rows of 4 blocks: how many?'],

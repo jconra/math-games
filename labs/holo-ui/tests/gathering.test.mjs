@@ -19,7 +19,7 @@ const every = function* () { for (const [k, i] of steps) for (const n of all(k, 
 test('the game\'s maker\'s own questions, and the ones in the design he approved, come out word for word', () => {
   for (const [kind, id, words] of OWN) { const q = make(kind, id, { first: true, rand: seeded(3) }); assert.equal(q.text, words); assert.equal(PLACE_OF[kind].levels[q.step - 1].line, words, 'and are the example shown for their step'); }
   const right = { radius: 12, across: 12, squares: 6, rows: 12, eatsBig: 12, bushes: 10, parts: 15, half: 5 }; for (const [kind, id] of OWN) assert.equal(make(kind, id, { first: true }).right, right[id]);
-  assert.equal(OWN[0][2], 'It takes 3 chops for every inch of diameter. The tree\'s radius is 2. How many chops does it take?');
+  assert.equal(OWN[0][2], 'It takes 3 chops for every inch of diameter. The tree\'s radius is 2 inches. How many chops does it take?');
 });
 test('a thousand seeds a step: whole, sensible numbers, four different answers, the right one among them exactly once', () => {
   for (const [kind, i, l] of steps) { const rand = seeded(kind.length * 100 + i), places = new Set(); let last = null;

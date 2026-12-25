@@ -16,7 +16,7 @@
 //                                                    bark there; O.cut(depth, tall) the notch so deep, and so tall at the bark, metres; O.close() no notch any more
 //   G.fell(n, way) -> the fall's handle or null; G.clear(n); G.update(dt, camera, frustum); G.near(x, z, r, out); G.ready() (all the young ones wanted grown)
 import * as THREE from 'three';
-import { DAYS, WOOD, STEPS, treeId, givesWood, growthAt, stepOf, stepGrowth, stumpDown, stumpGrey } from './gather.js?v=1';
+import { DAYS, WOOD, STEPS, treeId, givesWood, growthAt, stepOf, stepGrowth, stumpDown, stumpGrey } from './gather.js?v=2';
 import { cutPlant } from './cut.js?v=2';
 import { makeNotch } from './notch.js?v=1';
 import { planFall } from './fall.js?v=1';

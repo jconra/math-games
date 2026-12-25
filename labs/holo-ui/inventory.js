@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { Panel, makeCone } from './holo.js?v=3';
 import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?v=1';
 import { write, wrap, widthOf } from './type.js?v=2';
-import { ITEMS, weight, segments, move, take, count } from './logic.js?v=5';
+import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=6';
 import { ItemView } from './items.js?v=3';
 
 // one blue family: each kind of thing its own shade along the storage bar
@@ -49,9 +49,11 @@ function heft(g, x, y, w, s, label) {
   const lb = weight(s), t = lbs(lb), a = write(g, t, x, y, 17, { colour: INK.hot, weight: 1.05 }); write(g, 'of ' + s.limit + ' lb', x + a + 9, y, 11, { colour: INK.soft }); if (label) write(g, label, x + w, y, 11, { align: 'right', colour: INK.dim });
   drawStore(g, x, y + 9, w, 9, s, { ticks: false });
 }
-// health, drink and food: the number large, its share as a thin run of ticks under it
+// health, drink and food: the number large, its share as a thin run of ticks under it; when food or drink is low the word says so in place of its name
+// (the game's maker, of where "Hungry" shows while there is no camp: "Let's just have it on the inventory screen for now")
+const named = (V) => [['Health', V.health], [thirstWord(V.drink) || 'Drink', V.drink], [hungerWord(V.food) || 'Food', V.food]];
 export function vitals(g, x, y, w, V, small) {
-  const names = [['Health', V.health], ['Drink', V.drink], ['Food', V.food]], W = w / 3;
+  const names = named(V), W = w / 3;
   names.forEach(([n, v], i) => {
     const px = x + i * W, low = v < 40, a = write(g, String(Math.round(v)), px, y + 17, small ? 15 : 17, { colour: low ? '#ffffff' : INK.hot, weight: low ? 1.5 : 1.05 }); write(g, n, px + a + 8, y + 17, small ? 10 : 11, { colour: low ? INK.hot : INK.soft });
     g.save(); const N = small ? 14 : 20, L = W - 18; for (let k = 0; k < N; k++) { const tx = px + 3 + k / N * L, on = (k + 0.5) / N * 100 < v; g.globalAlpha = on ? 1 : 0.28; g.strokeStyle = on ? (low ? '#ffffff' : '#6ec8ff') : INK.dim; g.lineWidth = on ? 2.2 : 1; g.beginPath(); g.moveTo(tx, y + 31); g.lineTo(tx + 5, y + 26); g.stroke(); } g.restore();
@@ -118,7 +120,13 @@ export function makeInventory(A) {
     const S = T ? 50 : 66, sx = rx - S, sy = y + (T ? 104 : 208), id = A.people.inHand; drawSlot(g, sx, sy, S, id ? 'on' : 'empty'); write(g, 'In hand', rx, sy - 8, T ? 8 : 9, { align: 'right', colour: INK.soft }); if (id) { list.push({ key: 'hand', id, x: sx + S / 2, y: sy + S * 0.47, size: S * 0.86, hot: true }); write(g, ITEMS[id].name, rx, sy + S + (T ? 15 : 18), T ? 9 : 10.5, { align: 'right', colour: INK.text }); } else write(g, 'Nothing', rx, sy + S + 16, T ? 9 : 10.5, { align: 'right', colour: INK.soft });
     if (!T) vitalsDown(g, x + 20, y + h - 40, w - 40); return list;
   }
-  const vitalsDown = (g, x, y, w) => { [['Health', A.vital.health], ['Drink', A.vital.drink], ['Food', A.vital.food]].forEach(([n, v], i) => { const px = x + i * w / 3; write(g, String(Math.round(v)), px, y + 8, 16, { colour: v < 40 ? '#ffffff' : INK.hot, weight: v < 40 ? 1.5 : 1 }); write(g, n, px, y + 25, 9, { colour: INK.soft }); }); };
+  // (each a third of the width, as ever, while every word fits its third. A low word, "Very thirsty", is wider than a third: then each
+  // takes the room its own word needs, and if all three still do not fit side by side the words are written a little smaller)
+  const vitalsDown = (g, x, y, w) => {
+    const L = named(A.vital), third = w / 3, gap = 10, wide = (s) => L.map(([n, v]) => Math.max(widthOf(n, s), widthOf(String(Math.round(v)), 16))); let s = 9, W = wide(s), at = [0, third, 2 * third];
+    if (W.some((q) => q > third - 6)) { let sum = W[0] + W[1] + W[2]; if (sum + 2 * gap > w) { s = Math.max(7, s * (w - 2 * gap) / sum); W = wide(s); sum = W[0] + W[1] + W[2]; } const free = Math.max(0, w - sum - 2 * gap) / 2; at = [0, W[0] + gap + free, W[0] + W[1] + 2 * (gap + free)]; }
+    L.forEach(([n, v], i) => { const px = x + at[i], low = v < 40; write(g, String(Math.round(v)), px, y + 8, 16, { colour: low ? '#ffffff' : INK.hot, weight: low ? 1.5 : 1 }); write(g, n, px, y + 25, s, { colour: low ? INK.hot : INK.soft }); });
+  };
   const TABS = A.tabs || [['tab:inv', 'Carrying'], ['tab:map', 'Map'], ['tab:plan', 'Plan']];
   const tabs = (g, P, x, y) => { let at = x; TABS.forEach(([id, t], i) => { const w = widthOf(t, 12) + 46, hot = TABS.length > 1 && P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, !i); write(g, t, at + 14, y - 7, 12, { colour: !i || hot ? INK.hot : INK.soft }); at += w - 14; }); };
   function grid(g, P, list, x, y, w, cols, S) { slots(g, P, list, 'inv', A.inv, x, y, cols, S, 5, { chosen }); }

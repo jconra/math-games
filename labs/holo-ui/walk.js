@@ -3,7 +3,7 @@
 // pointer is never locked: it is needed for the holograms).
 import * as THREE from 'three';
 import { heightAt, SPOT } from './stage.js?v=4';
-import { pace } from './logic.js?v=5';
+import { paceOf } from './logic.js?v=6';
 
 const WALK = 1.75, RUN = 4.0, EDGE = 24, clamp = THREE.MathUtils.clamp, turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 export function makeWalk(A) {
@@ -23,7 +23,7 @@ export function makeWalk(A) {
     zoom(k) { plan.want = clamp(plan.want * k, 8, 34); }, slide(dx, dy, H) { const m = 2 * plan.d * Math.tan(camera.fov * Math.PI / 360) / H; plan.x = clamp(plan.x - dx * m, -14, 14); plan.z = clamp(plan.z - dy * m * 1.05, -14, 14); },
     // the person, for dt seconds; free: the keys move them (else they stand, or go where they were sent)
     move(dt, free) {
-      const on = (k) => (keys.has(k) ? 1 : 0); let fx = 0, fz = 0; if (free) { fx = on('KeyD') + on('ArrowRight') - on('KeyA') - on('ArrowLeft') + stick.x; fz = on('KeyW') + on('ArrowUp') - on('KeyS') - on('ArrowDown') + stick.y; } let L = Math.hypot(fx, fz), run = (keys.has('ShiftLeft') || keys.has('ShiftRight')) || Math.hypot(stick.x, stick.y) > 0.97; const slow = pace(A.vital.food);
+      const on = (k) => (keys.has(k) ? 1 : 0); let fx = 0, fz = 0; if (free) { fx = on('KeyD') + on('ArrowRight') - on('KeyA') - on('ArrowLeft') + stick.x; fz = on('KeyW') + on('ArrowUp') - on('KeyS') - on('ArrowDown') + stick.y; } let L = Math.hypot(fx, fz), run = (keys.has('ShiftLeft') || keys.has('ShiftRight')) || Math.hypot(stick.x, stick.y) > 0.97; const slow = paceOf(A.vital);
       if (L <= 0.12) course = null;
       if (L > 0.12) { going = null; const k = Math.min(1, L), v = (run ? RUN : WALK) * slow * k; const to = course ?? yaw, s = Math.sin(to), c = Math.cos(to), dx = (fx * c - fz * s) / L, dz = (-fx * s - fz * c) / L; you.x += dx * v * dt; you.z += dz * v * dt; you.yaw = turnTo(you.yaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 11)); push(); you.play(v > 2.6 ? 'Run' : 'Walk', 0.2, v); return true; }
       if (going) {
