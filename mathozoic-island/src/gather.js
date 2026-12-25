@@ -23,8 +23,8 @@ import { shapes as stones } from '../../labs/dino/rock.js?v=1';
 import { inside, BODY } from '../../labs/dino/walk.js?v=2';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
 import { RULES } from './rules.js?v=1';
-import { GOES } from './carry.js?v=1';
-import { turnTo } from './people.js?v=1';
+import { GOES } from './carry.js?v=2';
+import { turnTo } from './people.js?v=2';
 import { heardTree, heardStone } from './sounds.js?v=2';
 import { inFront, woodOf, stonesOf, berriesOf, swingsBy, fallWay, watchFrom, offBoots, wrap } from './reach.js?v=1';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=1';
@@ -38,7 +38,7 @@ const WORD = { tree: 'Chop', stone: 'Split', berries: 'Pick', water: 'Drink' }, 
 const BARK = [0.34, 0.25, 0.16], WOOD = [0.8, 0.62, 0.4], GREY = [0.62, 0.6, 0.55];
 
 export function makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle, centre, player, math = true, floor, saved = () => {} }) {
-  const front = new THREE.Scene(), ask = makeAsk(front), bend = makeBend(me), arms = makeArms(me.c), grip = carry.grip, V = new THREE.Vector3(), E = new THREE.Vector3(), key = () => (input.touch ? 'Tap' : 'E');
+  const front = new THREE.Scene(), ask = makeAsk(front), bend = makeBend(me, floor), arms = makeArms(me.c), grip = carry.grip, V = new THREE.Vector3(), E = new THREE.Vector3(), key = () => (input.touch ? 'Tap' : 'E');
   const dealt = new Map(), paid = new Map(), felled = [], bites = []; let J = null, near = null, looked = 0, held = false, finger = null, ringOver = 0, sizes = { W: 1, H: 1 }, wayOut = null, seed = 1; try { fix(player); } catch (e) { console.warn('the math levels could not be read', e); }
   const at = (t, up = 1) => V.set(t.x, (t.y ?? floor(t.x, t.z)) + up, t.z).clone(), play = (name, where, size) => sounds.play(name, { at: where, values: size == null ? null : { size } });
   // (whether the island stands still while a question is up: rules.js pauses)
@@ -118,7 +118,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   function toBush(t) { const own = Math.atan2(me.pos.x - t.x, me.pos.z - t.z), far = t.r * 0.72 + 0.36, at = (b) => [t.x + Math.sin(b) * far, t.z + Math.cos(b) * far, b + Math.PI], ok = (b) => { const p = at(b); return canStand(p[0], p[1], t); }; if (!view.own) { const b = besideOf(view.yaw + Math.PI, own, ok); if (ok(b)) return at(b); } for (const k of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2, 3]) if (ok(own + k)) return at(own + k); return at(own); }
   function steer(dt) {
     const [x, z, yaw] = J.to, dx = x - me.pos.x, dz = z - me.pos.z, d = Math.hypot(dx, dz), t = J.t; J.time += dt; J.there = false;
-    if (d < 0.1 || (J.time > WAIT && d < 0.7)) { me.heading = turnTo(me.heading, yaw, 7 * dt); J.there = Math.abs(wrap(yaw - me.heading)) < 0.5 && me.speed < 0.4; return { move: { x: 0, y: 0, mag: 0 }, run: false, yaw }; }
+    if (d < 0.1 || (J.time > WAIT && d < 0.7)) { J.there = Math.abs(wrap(yaw - me.heading)) < 0.15 && !me.turning?.on && me.speed < 0.4; return { move: { x: 0, y: 0, mag: 0 }, run: false, yaw, face: yaw }; }
     if (J.time > WAIT + 1.5) { J.lost = true; return { move: { x: 0, y: 0, mag: 0 }, run: false, yaw }; }
     let ax = x, az = z; if (t.kind === 'tree' || t.kind === 'stone') { const R = t.r + (t.half || 0) + BODY + 0.12, k = clamp(((t.x - me.pos.x) * dx + (t.z - me.pos.z) * dz) / (d * d)), off = Math.hypot(me.pos.x + dx * k - t.x, me.pos.z + dz * k - t.z); if (off < R && k > 0.02 && k < 0.98) { const a = Math.atan2(me.pos.x - t.x, me.pos.z - t.z), b = Math.atan2(x - t.x, z - t.z), c = a + clamp(wrap(b - a), -0.6, 0.6), m = Math.max(R + 0.05, Math.min(Math.hypot(me.pos.x - t.x, me.pos.z - t.z), R + 0.4)); ax = t.x + Math.sin(c) * m; az = t.z + Math.cos(c) * m; } }
     const v = Math.min(1.7, 0.3 + d * 3); return { move: { x: 0, y: 1, mag: clamp(v / 1.6 / 1.25, 0.1, 1) }, run: false, yaw: Math.atan2(ax - me.pos.x, az - me.pos.z) };
@@ -129,7 +129,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   function before(dt, { move, run, yaw, on = true }) {
     aside(ask.isOpen);
     held = input.held('KeyE') || input.held('Enter') || finger != null; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; if (ask.helping !== wasHelp) { wasHelp = ask.helping; if (wasHelp && J) play('help opens'); }
-    if (!on || carry.open) letGo(); const push = move.mag > 0.08, out = { move, run, yaw, clip: null, clipSpeed: 1 };
+    if (!on || carry.open) letGo(); const push = move.mag > 0.08, out = { move, run, yaw, clip: null, clipSpeed: 1, face: null };
     if (bend.on) { const said = bend.update(dt); if (said) bent(said); if (bend.on) { if (push) { bend.stop(); if (J) letGo(); } me.heading = J?.to ? turnTo(me.heading, J.to[2], 5 * dt) : me.heading; return { ...out, move: NONE, run: false, clip: STAND }; } }
     // (an axe at work: the feet are planted, so nothing walks till it is back at the side; a push lets go of it)
     if (grip.busy) {
@@ -231,7 +231,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
 
   const G = {
     math, ask, bend, front, sign: null, signPanel: null, felled, bites, before, update, mate, pressed, get job() { return J; }, get near() { return near; }, get things() { return things.list; },
-    get busy() { return !!J || grip.busy || bend.on || !!wayOut; }, get working() { return grip.busy; }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut) return true; return near ? begin(near) : false; }, letGo,
+    get busy() { return !!J || grip.busy || bend.on || !!wayOut; }, get working() { return grip.busy; },
+    // (1: your legs are laid on sloping ground by slope.js; 0: the axe's swing or the crouch has the feet on it already)
+    get flat() { return 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut) return true; return near ? begin(near) : false; }, letGo,
     lying: () => felled.filter((f) => f.n > 0).map((f) => { const p = f.lies ? f.lies.from : f.places ? [f.places[0].x, 0, f.places[0].z] : [f.t.x + 0.9, 0, f.t.z]; return { id: f.id2, n: f.n, x: +p[0].toFixed(2), z: +p[2].toFixed(2), turn: 0 }; }),
     draw(renderer) { if (!ask.card.group.visible && !ask.ring.group.visible) return; const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, camera); renderer.autoClear = auto; },
     // everything drawn once behind the notice

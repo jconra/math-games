@@ -1,7 +1,7 @@
 // The lab's own words painted over the station kit's two sheets of screens and stencils (this page only: the kit draws its
 // sheets anew for every page). Import before anything is built: a sign finds its place on the sheet when its piece is made.
 import { kitTextures } from '../../pi-nebula/kit/materials.js';
-import { SCREENS, STENCILS, LETTERS, ROOM_SIGNS, LAB_NAME, TESTS, POSTERS, NOTICES } from './words.js?v=4';
+import { SCREENS, STENCILS, LETTERS, ROOM_SIGNS, LAB_NAME, TESTS, POSTERS, NOTICES } from './words.js?v=5';
 import { PLAN } from './plan.js?v=5';
 
 const F = (px, mono) => `${mono ? '' : 'bold '}${px}px ${mono ? '"DejaVu Sans Mono", monospace' : '"DejaVu Sans", Arial, sans-serif'}`, PALE = '#d8f1ff', BLUE = '#59c3ff', SOFT = '#9fd8ff';
@@ -12,13 +12,14 @@ function panel(g, x, y) {
 }
 const text = (g, s, x, y, px, col = PALE, mono = false, align = 'left') => { g.font = F(px, mono); g.fillStyle = col; g.textAlign = align; g.fillText(s, x, y); };
 const T = kitTextures();
-{
-  const g = T.screen.map.image.getContext('2d'); g.save(); g.textBaseline = 'middle';
-  // the countdown (the kit's sum), the field's bars, the list of checks, the field round the column's gap
-  panel(g, 0, 0); { const S = SCREENS.math; text(g, S.title, 28, 40, 30); text(g, S.foot, 484, 40, 24, SOFT, false, 'right'); text(g, S.clock, 256, 136, 96, '#ffffff', false, 'center'); for (let k = 0; k < 6; k++) { g.fillStyle = k < 4 ? BLUE : 'rgba(89,195,255,0.25)'; g.fillRect(28 + k * 76, 214, 60, 14); } }
-  panel(g, 512, 0); { const S = SCREENS.status; text(g, S.title, 540, 40, 28); S.bars.forEach(([n, v], k) => { const y = 82 + k * 42; text(g, n, 540, y + 12, 20, SOFT); g.fillStyle = 'rgba(89,195,255,0.25)'; g.fillRect(660, y, 270, 24); g.fillStyle = v < 0.6 ? '#ffb347' : BLUE; g.fillRect(660, y, 270 * v, 24); text(g, Math.round(v * 100) + '%', 940, y + 12, 22, '#ffffff'); }); }
-  panel(g, 0, 256); SCREENS.terminal.lines.forEach((s, k) => text(g, s, 26, 286 + k * 27, 20, k === 7 ? '#ffffff' : '#7fcfff', true));
-  panel(g, 512, 256); {
+// the four screens: the countdown (the kit's sum), the field's bars, the list of checks, the field round the column's gap. clock: what the
+// countdown says; held: it is not running; done: how much of the charge is done, 0 to 1 (charge.js)
+export function paintScreens({ clock = SCREENS.math.clock, held = true, done = 0 } = {}, all = true) {
+  const g = T.screen.map.image.getContext('2d'), up = (a, b) => a + (b - a) * done; g.save(); g.textBaseline = 'middle';
+  panel(g, 0, 0); { const S = SCREENS.math; text(g, S.title, 28, 40, 30); text(g, S.foot, 484, 40, 24, SOFT, false, 'right'); text(g, clock, 256, 136, 96, '#ffffff', false, 'center'); for (let k = 0; k < 6; k++) { g.fillStyle = k < (held ? 4 : 4 + done * 2) ? BLUE : 'rgba(89,195,255,0.25)'; g.fillRect(28 + k * 76, 214, 60, 14); } }
+  panel(g, 512, 0); { const S = SCREENS.status, full = { FIELD: 1, COILS: 1 }; text(g, S.title, 540, 40, 28); S.bars.forEach(([n, v0], k) => { const y = 82 + k * 42, v = up(v0, full[n] ?? v0); text(g, n, 540, y + 12, 20, SOFT); g.fillStyle = 'rgba(89,195,255,0.25)'; g.fillRect(660, y, 270, 24); g.fillStyle = v < 0.6 ? '#ffb347' : BLUE; g.fillRect(660, y, 270 * v, 24); text(g, Math.round(v * 100) + '%', 940, y + 12, 22, '#ffffff'); }); }
+  panel(g, 0, 256); SCREENS.terminal.lines.forEach((s, k) => { const run = !held && s.includes(SCREENS.terminal.waits); text(g, run ? s.replace(SCREENS.terminal.waits, clock) : !held && s.includes(SCREENS.terminal.field) ? s.replace(SCREENS.terminal.field, Math.round(up(11, 19)) + ' T') : s, 26, 286 + k * 27, 20, k === 7 || run ? '#ffffff' : '#7fcfff', true); });
+  if (all) { panel(g, 512, 256);
     const S = SCREENS.radar, cx = 730, cy = 392; text(g, S.title, 540, 290, 24); g.save(); g.beginPath(); g.rect(522, 266, 490, 236); g.clip(); g.lineWidth = 2;
     for (let k = 1; k < 7; k++) for (const s of [-1, 1]) { g.strokeStyle = `rgba(89,195,255,${0.95 - k * 0.12})`; g.beginPath(); g.ellipse(cx + s * k * 17, cy, k * 17, k * 15 + 8, 0, 0, 7); g.stroke(); }
     g.fillStyle = '#c98a56'; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) g.fillRect(cx - 18 - k * 5, cy + s * (30 + k * 16) - 5, 36 + k * 10, 10); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx, cy, 7, 0, 7); g.fill(); g.restore();
@@ -26,6 +27,7 @@ const T = kitTextures();
   }
   g.restore(); T.screen.map.needsUpdate = true;
 }
+paintScreens();
 {
   // the stencils: the kit's sheet drawn over on one twice as fine, each of this lab's words in its place there: whole letters
   // (the kit cuts a stencil's two thin bridges across its own; from a few metres those took half of every letter with them),

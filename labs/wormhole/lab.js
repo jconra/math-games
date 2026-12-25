@@ -11,23 +11,26 @@ import * as THREE from 'three';
 import { buildRoom, updateDoors, setDoors } from '../../pi-nebula/kit/layout.js';
 import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
 import './lean.js?v=1';
-import { smoothLetters } from './signs.js?v=5';
-import { contentsOf } from './parts.js?v=9';
+import { smoothLetters, paintScreens } from './signs.js?v=6';
+import { labLit } from './onpeople.js?v=1';
+import { makeCharge, LIT } from './charge.js?v=1';
+import { clockFace } from './rooms/control.js?v=4';
+import { contentsOf } from './parts.js?v=10';
 import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=2';
 import { PLAN, radiusAt, whole } from './plan.js?v=5';
-import { building, TANK, TANKS, waterLeft } from './building.js?v=9';
+import { building, TANK, TANKS, waterLeft } from './building.js?v=10';
 import { lightOf, loadLight } from './light.js?v=4';
-import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=9';
+import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=10';
 import { DAY } from './daylight.js?v=2';
 import { LIGHT } from './emergency.js?v=4';
 import { seen, lightsOn, roomAt } from './see.js?v=4';
-import { makeWorld, SUN, YARD } from './world.js?v=9';
+import { makeWorld, SUN, YARD } from './world.js?v=10';
 import { STAND, STAND_GLSL, EXPOSURE, standAt, standUniforms, held } from './stand.js?v=1';
-import { makeFooting } from './footing.js?v=1';
+import { makeFooting } from './footing.js?v=2';
 import { walkShapes } from './walk.js?v=1';
 import { makeExperiment } from './experiment.js?v=1';
-import { SEATS, WAY, WINDOW, DOOR, wayOut } from './places.js?v=1';
-import { on, setTier } from './dials.js?v=1';
+import { SEATS, WAY, WINDOW, DOOR, wayOut } from './places.js?v=2';
+import { on, setTier } from './dials.js?v=2';
 
 export { EXPOSURE };
 const OUTSIDE = new Set(['skin', 'front', 'roof', 'under', 'top']), KINDS = ['machine', 'rooms', 'out'], FAR = new THREE.Vector3(0, -9999, 0);
@@ -101,14 +104,16 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   // THE DAY outside, after the experiment: how bright (1: the lab's own page, noon), its colour, the way to the sun in the plan and how
   // much more of it comes in on the sun's side
   const sky = { level: 1, tint: new THREE.Color(1, 1, 1), way: new THREE.Vector3(0, 1, 0), lean: 0 }; let powered = true;
+  // the machine as it charges, and the countdown clock (charge.js)
+  const charge = makeCharge({ THREE, held, face: clockFace, screens: (clock, hold, done) => paintScreens({ clock, held: hold, done }, false) }); root.add(...charge.group); on('labCharge', (v) => { LIT.value.y = v; });
   // on, or failed (after the experiment the only light is the day coming in at the cut sides, and at an open door)
   function power(on) { powered = on; const all = [...Object.values(SETS), ...Object.values(CUTS)];
     for (const set of all) { glowing(set, on); for (const [k, m] of Object.entries(set)) if (k.startsWith('glow') || k.startsWith('screen')) m.color.setScalar(on ? 1 : k.startsWith('glow') ? 0.006 : 0.03); }
     lightIn();
   }
   function lightIn() {
-    const on = powered, day = S.after ? sky.level : 1, k = on ? 1 : day, F = YARD.fill, I = on ? F.on : F.out, room = on ? 1 : 0.16 * k, t = S.after ? sky.tint : WHITE;
-    KU.bakeGain.value = on ? 1 : 0.035 * k; world.fill.intensity = I; STAND.uFillSky.value.setHex(F.sky).multiplyScalar(I * k); STAND.uFillLow.value.setHex(F.low).multiplyScalar(I * k); if (!on) { STAND.uFillSky.value.multiply(t); STAND.uFillLow.value.multiply(t); }
+    const on = powered, day = S.after ? sky.level : 1, k = on ? charge.light : day, F = YARD.fill, I = on ? F.on : F.out, room = on ? k : 0.16 * k, t = S.after ? sky.tint : WHITE;
+    KU.bakeGain.value = on ? k : 0.035 * k; world.fill.intensity = I; STAND.uFillSky.value.setHex(F.sky).multiplyScalar(I * k); STAND.uFillLow.value.setHex(F.low).multiplyScalar(I * k); if (!on) { STAND.uFillSky.value.multiply(t); STAND.uFillLow.value.multiply(t); }
     DAY.light.value.set(0.96 * t.r, 0.98 * t.g, t.b).multiplyScalar(day); DAY.lean.value.set(sky.way.x, 0, sky.way.z, S.after ? sky.lean : 0);
     const env = (m, out) => { if (m.userData.gain != null) m.envMapIntensity = m.userData.gain * (out ? day : room); };
     for (const [K, sets] of [[SETS, KINDS], [CUTS, [...KINDS, 'leaf']]]) for (const s of sets) for (const m of Object.values(K[s])) env(m, s === 'out');
@@ -140,7 +145,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   // THE LAB'S OWN SUN (its own page): its shadow map knows the whole building, whichever rooms are drawn, and is drawn only when something moved
   const PM = new THREE.Matrix4(), blind = new THREE.PerspectiveCamera(1, 1, 0.1, 0.2), dot = new THREE.WebGLRenderTarget(1, 1); blind.position.set(0, -900, 0); blind.rotation.x = -Math.PI / 2; blind.updateMatrixWorld();
   const doorOf = new Map(built.doors.map((D) => [D.at.join(), D])), shutDoor = (P) => !!P.door && doorOf.get(P.door.join()).t < 0.01;
-  function drawAll() { for (const z of built.zones) z.group.visible = z.id !== 'under' || S.lift; cutter.group.visible = true; }
+  function drawAll() { for (const z of built.zones) z.group.visible = z.id !== 'under' || S.lift; cutter.group.visible = true; charge.glow.visible = charge.clock.visible = powered; }
   function shadows() { drawAll(); if (!hosted) { world.sun.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true; } renderer.setRenderTarget(dot); renderer.render(scene, blind); renderer.setRenderTarget(null); shadowsDue = false; }
   // THE PAGE'S SUN (hosted): it draws its shadow map when it likes, every frame if it likes. SHADE: the lab's real shapes (walk.js), whole and
   // cut, two meshes the shadow map sees and the picture does not (they draw no corner of themselves there)
@@ -158,6 +163,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     eyeP.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(STAND.uToPlan.value); PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
     drawn = seen({ eye: eyeP, pm: PM.elements, ball: S.after ? S.ball : null, roof: S.roof && !all, shut: shutDoor });
     const R = drawn.rooms; for (const z of built.zones) { const [kind, id] = z.id.split(':'); z.group.visible = kind === 'under' ? S.lift : kind === 'top' && !onRoof ? false : OUTSIDE.has(kind) ? drawn.out && (kind === 'front' || !drawn.yard) : kind === 'door' ? R.has(id) || R.has('hall') : R.has(id || kind); }
+    charge.show({ machine: R.has('machine') && !S.after, control: R.has('control'), power: powered });
     cutter.group.visible = drawn.out; for (const q of pools) q.m.visible = q.open && drawn.out;
     // (where no opening shows the outside, there is none: no sky, no ground, no sun, so not one dot of it gets in at a seam)
     if (hosted) { world.sky.mesh.visible = world.ground.visible = drawn.out && !S.after; footing.group.visible = world.bit.visible = drawn.out && S.after && !S.lift; }
@@ -169,14 +175,17 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   // ── the doors ──
   // before the experiment they open for whoever comes near, as the station's do; after it nothing opens by itself: only a door asked for
   // (openDoor). mode, the lab's own page: 'auto', 'open' or 'shut', whatever has happened
-  const asked = new Set(), ONE = [null];
+  // kept: a door kept shut for a while before it, whoever comes near (keepShut: the control room's while the test runs)
+  const asked = new Set(), kept = new Set(), ONE = [null];
   function moveDoors(people, dt, mode = null) {
     let moved = false;
-    for (const D of built.doors) { let best = FAR, bd = Infinity; for (const p of people) { const d = p.distanceToSquared(D.sense); if (d < bd) { bd = d; best = p; } } ONE[0] = D; if (updateDoors(ONE, best, dt, mode || (S.after ? (asked.has(D) ? 'open' : 'shut') : 'auto'))) moved = true; }
+    for (const D of built.doors) { let best = FAR, bd = Infinity; for (const p of people) { const d = p.distanceToSquared(D.sense); if (d < bd) { bd = d; best = p; } } ONE[0] = D; if (updateDoors(ONE, best, dt, mode || (S.after ? (asked.has(D) ? 'open' : 'shut') : kept.has(D) ? 'shut' : 'auto'))) moved = true; }
     // (before the experiment no sun gets in, so a door moving changes no shadow)
     if (moved && S.after) { daylightIn(); shadowsDue = true; } return moved;
   }
   function openDoor(id = 'control', open = true) { const d = (S.after ? shapes.after : shapes.before)?.doors.find((q) => q.id === id); if (!d) return false; asked[open ? 'add' : 'delete'](d.D); return true; }
+
+  function keepShut(id = 'control', on = true) { const d = shapes.before?.doors.find((q) => q.id === id); if (d) kept[on ? 'add' : 'delete'](d.D); return d ? d.D.t : null; }
 
   // ── where it stands ──
   const planToWorld = (p, out = new THREE.Vector3()) => (Array.isArray(p) ? out.set(...p) : out.copy(p)).applyMatrix4(root.matrixWorld), v1 = new THREE.Vector3();
@@ -198,7 +207,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
 
   // ── before and after, for a game ──
   function setAfter(after) {
-    if (S.after !== after) { S.after = after; asked.clear(); if (hosted) setDoors(built.doors, 0); }
+    if (S.after !== after) { S.after = after; asked.clear(); kept.clear(); charge.set(null); charge.step(9, 0); if (hosted) setDoors(built.doors, 0); }
     if (!after) S.lift = false; show(); if (joined) join(); around(after);
   }
   const experiment = makeExperiment({ swap: () => setAfter(true) });
@@ -212,12 +221,14 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
 
   const lab = {
     root, S, world, built, plan, cutter, footing, shapes, sets: SETS, cuts: CUTS, hosted, experiment,
-    show, look, shadows, probes, moveDoors, openDoor, openGround, setAfter, stand, join, groundAt, drawAll,
+    show, look, shadows, probes, moveDoors, openDoor, keepShut, lit: labLit, openGround, setAfter, stand, join, groundAt, drawAll,
     get drawn() { return drawn; }, get where() { return where; }, get powered() { return powered; }, shadowsDue(v = true) { shadowsDue = v; }, daylightIn,
     setDoors(t) { setDoors(built.doors, t); daylightIn(); shadowsDue = true; },
     // each frame of a game: the things that move by themselves, the experiment, the doors. eye: the camera's place, people: everybody's feet (the world's)
     update(dt, { eye, people = [] }) { lab.clock(dt, eye); experiment.step(dt); moveDoors(people.map((p, i) => (feet[i] ||= new THREE.Vector3()).copy(p).applyMatrix4(STAND.uToPlan.value)), dt); return experiment.white; },
-    clock(dt, eye) { KU.time.value += dt; if (hosted && S.after) return; eye0.position.copy(eye).applyMatrix4(STAND.uToPlan.value); world.sky.update(eye0, dt); },      // (the kit's screens, the clouds, the dome round the eye)
+    // the machine charges: seconds still to the flash (5 and less: it climbs; a little more: the clock is run down to them), or null: held. Told each frame
+    charge(toFlash = null) { charge.set(S.after ? null : toFlash); }, get charged() { return charge.done; }, get reading() { return charge.reading; }, get lamps() { return charge.light; },
+    clock(dt, eye) { KU.time.value += dt; if (charge.step(dt, KU.time.value)) lightIn(); if (hosted && S.after) return; eye0.position.copy(eye).applyMatrix4(STAND.uToPlan.value); world.sky.update(eye0, dt); },      // (the kit's screens, the clouds, the dome round the eye)
     // the page's exposure (every time it changes)
     exposure(e) { STAND.uGain.value = EXPOSURE / e; STAND.uPage.value = e / EXPOSURE; },
     // the page's hour: sun: the way to the sun (a unit vector, the world's); level: how bright the day is, 0 to 1 (left out: by the sun's height); colour: of its light

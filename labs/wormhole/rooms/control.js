@@ -1,12 +1,13 @@
 // THE CONTROL ROOM: the low console under the window, the countdown clock over it, a desk with the start control, a bench of
-// instruments. Nothing stands in front of the window. (A room's file: README.md.)
+// instruments. Nothing stands in front of the window, nor in the way from the door to it: the chair is drawn up to its desk, the stool in
+// the corner. (A room's file: README.md.)
 
 export function furnish({ P, on, N, W, S, E, TABLE, BENCH }) {
   return [
-    P('labConsole', 0, 6.42, N, 'window'), P('desk', -1.58, 8.52, W), P('chair', -0.62, 8.57, E, 'desk'), P('breaker', 2, 7, E, 'switches', { off: [0, 1.15, 0] }),
-    P('screen', 2, 9, E, 'status', { off: [0, 1.35, 0] }), P('extinguisher', 1.24, 10, S, 'red', { off: [0, 0.85, 0] }), P('chair', 0.66, 7.85, E, 'stool'),
+    P('labConsole', 0, 6.42, N, 'window'), P('desk', -1.58, 8.52, W), P('chair', -1.1, 8.58, E, 'desk'), P('breaker', 2, 7, E, 'switches', { off: [0, 1.15, 0] }),
+    P('screen', 2, 9, E, 'status', { off: [0, 1.35, 0] }), P('extinguisher', 1.24, 10, S, 'red', { off: [0, 0.85, 0] }), P('chair', -1.36, 9.46, S, 'stool'),
     P('labBench', 1.58, 8.3, E, 'drawers'), on(BENCH, 'labThing', 1.32, 8.78, E, 'scope 8'), on(BENCH, 'labThing', 1.22, 8.3, E, 'tablet -12'), on(BENCH, 'labThing', 1.24, 7.96, E, 'meter 8'), on(BENCH, 'labThing', 1.36, 7.55, E, 'cable'),
-    on(TABLE, 'labThing', -1.1, 8.84, W, 'mug 40'), on(TABLE, 'labThing', -1.36, 9.03, W, 'clipboard -8'),
+    on(TABLE, 'labThing', -1.1, 9.08, W, 'mug 40'), on(TABLE, 'labThing', -1.36, 9.03, W, 'clipboard -8'),
     on(TABLE, 'labStart', -1.4, 8.0, W, 'covered'), P('labClock', 0, 6, N, 'hold'),
   ];
 }
@@ -46,18 +47,21 @@ function start(p, v, { THREE, PI }) {
   for (const { geo } of p.parts.slice(from)) { geo.translate(0, 0, d + 0.012); geo.rotateX(-1.0); geo.translate(0, top + 0.012, -d - 0.012); }
   p.cyl('chrome', 0.008, 0.2, [bx, top + 0.011, -d - 0.012], [0, 0, PI / 2], 8);
 }
-// THE COUNTDOWN CLOCK, up on the slant over the window, tipped down to the room: the time the test is held at (the same as on the
-// conference room's screen: words.js) in lit strokes, and HOLD. Dark with the power
-const STROKES = { 0: 'abcdef', 1: 'bc', H: 'bcefg', O: 'abcdef', L: 'def', D: 'abcdef' };
+// THE COUNTDOWN CLOCK, up on the slant over the window, tipped down to the room: held at the time on the conference room's screen (words.js)
+// in lit strokes, and HOLD, until the test runs. Here its dark case is made; its strokes are lit by charge.js, which runs it. Dark with the power
+const STROKES = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgecd', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', H: 'bcefg', O: 'abcdef', L: 'def', D: 'abcdef' }, UP = [2.757, 0.457], R2 = Math.SQRT1_2;
+// every stroke of its face: { at: [x0, x1, y0, y1], place: which of the six figures, seg } or { at, word: true } (HOLD's own) or { at } (the dots between)
+export const clockFace = (() => {
+  const strokes = [], sign = (x, y, w, h, t, of, more) => { const a = w / 2, b = h / 2, e = t * 0.3, at = { a: [-a + e, a - e, b - t, b], g: [-a + e, a - e, -t / 2, t / 2], d: [-a + e, a - e, -b, -b + t], f: [-a, -a + t, e, b - e], b: [a - t, a, e, b - e], e: [-a, -a + t, -b + e, -e], c: [a - t, a, -b + e, -e] }; for (const k of of) { const [x0, x1, y0, y1] = at[k], side = 'fbec'.includes(k) ? 0 : t; strokes.push({ at: [x + x0 + side, x + x1 - side, y + y0, y + y1], seg: k, ...more }); } };
+  let x = -0.535; for (let i = 0; i < 6; i++) { sign(x + 0.05, 0, 0.082, 0.165, 0.018, 'abcdefg', { place: i }); x += 0.11; if (i % 2 && i < 5) { for (const s of [-1, 1]) strokes.push({ at: [x + 0.004, x + 0.026, s * 0.034 - 0.011, s * 0.034 + 0.011] }); x += 0.05; } }
+  'HOLD'.split('').forEach((c, i) => sign(0.335 + i * 0.062, 0, 0.044, 0.075, 0.011, STROKES[c], { word: true }));
+  return { strokes, lit: (c, seg) => STROKES[c].includes(seg), colours: { clock: [2.3, 0.46, 0.03], word: [1.7, 1.75, 1.85] }, put: (x, y, out = 0.0565) => [x, UP[0] + (y - out) * R2, 6 + UP[1] + (y + out) * R2] };
+})();
 function clock(p, v, { PI }) {
-  const o = { r: 0 }, AMBER = [2.3, 0.46, 0.03], from = p.parts.length;
+  const o = { r: 0 }, from = p.parts.length;
   p.slab('black', -0.6, 0.6, -0.135, 0.135, 0, 0.05, { r: 0.008 }); p.slab('rubber', -0.575, 0.575, -0.112, 0.112, 0.05, 0.053, o);
-  // (a sign of seven strokes, its middle at x, y)
-  const sign = (c, x, y, w, h, t, look) => { const a = w / 2, b = h / 2, e = t * 0.3, at = { a: [-a + e, a - e, b - t, b], g: [-a + e, a - e, -t / 2, t / 2], d: [-a + e, a - e, -b, -b + t], f: [-a, -a + t, e, b - e], b: [a - t, a, e, b - e], e: [-a, -a + t, -b + e, -e], c: [a - t, a, -b + e, -e] }; for (const k of STROKES[c]) { const [x0, x1, y0, y1] = at[k], side = 'fbec'.includes(k) ? 0 : t; p.glowSlab(look, x + x0 + side, x + x1 - side, y + y0, y + y1, 0.053, 0.056); } };
-  '00:10:00'.split('').reduce((x, c) => { if (c === ':') { for (const s of [-1, 1]) p.glowSlab(AMBER, x + 0.004, x + 0.026, s * 0.034 - 0.011, s * 0.034 + 0.011, 0.053, 0.056); return x + 0.05; } sign(c, x + 0.05, 0, 0.082, 0.165, 0.018, AMBER); return x + 0.11; }, -0.535);
-  'HOLD'.split('').forEach((c, i) => sign(c, 0.335 + i * 0.062, 0, 0.044, 0.075, 0.011, 'soft'));
   p.light([0, 0, 0.12], 0.35, [1, 0.5, 0.12], [0, 0, 1], 2.5); const l = p.lights.at(-1);
-  for (const { geo } of p.parts.slice(from)) { geo.rotateX(PI / 4); geo.translate(0, 2.757, 0.457); } l.at = [0, 2.757 - 0.085, 0.457 + 0.085]; l.dir = [0, -Math.SQRT1_2, Math.SQRT1_2];
+  for (const { geo } of p.parts.slice(from)) { geo.rotateX(PI / 4); geo.translate(0, ...UP); } l.at = [0, UP[0] - 0.085, UP[1] + 0.085]; l.dir = [0, -R2, R2];
 }
 export const parts = {
   labStart: { name: 'Start control', variants: ['covered'], foot: [0.4, 0.3, 0.3], sizes: { covered: [-0.17, 0.17, -0.16, 0.14, 0, 0.3] }, build: start },

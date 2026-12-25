@@ -15,7 +15,7 @@ const W = PLAN.walk, end = W.inside.at(-1), door = PLAN.doors.find((d) => d[3] =
 // the way from the conference room round the hallway to the window: the filmed walk's own (plan.js walk), corner by corner
 export const WAY = W.inside.map(([x, z]) => [x, 0, z]);
 // where to stand to watch, in front of the control room's window, facing the machine
-export const WINDOW = { at: [end[0], 0, end[1]], heading: Math.PI, look: [0, tidy((PLAN.window.y[0] + PLAN.window.y[1]) / 2), PLAN.window.z], beside: [[-0.75, 0, end[1] + 0.05], [0.72, 0, end[1] - 0.25]] };
+export const WINDOW = { at: [end[0], 0, end[1]], heading: Math.PI, look: [0, tidy((PLAN.window.y[0] + PLAN.window.y[1]) / 2), PLAN.window.z], beside: [[-0.86, 0, end[1] - 0.03], [0.62, 0, end[1] - 0.02]] };
 // the control room's door: its middle, and a step inside it
 export const DOOR = { id: 'control', at: [door[0], 0, door[1]], inside: [door[0], 0, door[1] - 1.1], heading: 0 };
 // the way out of it, to the ball's edge and a step past it onto the ground (S: the ball)

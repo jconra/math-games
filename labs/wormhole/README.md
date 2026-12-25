@@ -77,6 +77,11 @@ It takes about 3.5 s to load, 1.8 s of it working out where one can walk, whole 
 
 - `lab.experiment.start()` begins it (a flash rises, `around(true)` and the change on a wholly white frame, it fades). `.stage` is
   `before`, `flash`, `swap`, `fading`, `after`; `.white`, `.since`. A slow frame never shows the change.
+- **The charge before it** (`charge.js`): `lab.charge(t)` each frame, t the seconds still to the flash: from 5 down the light climbs the
+  coils to the gap, lamps come on up the posts, it lights the machine room and comes in at the control room's window, the rooms' own lamps
+  sink, the countdown clock and the screens count each second; for t a little over 5 (`CHARGE.spin`) the clock runs down to there. `null`:
+  held, as ever; broken off, it sinks away by itself. The page starts the experiment at nought. `chargeOn` in `CHARGE_GLSL` is its light, for
+  a page's own people (`chargeUniforms`). `lab.keepShut('control', on)` keeps that door shut meanwhile, whoever comes near.
 - `lab.setAfter(true)` with `lab.experiment.reset(true)`: straight to after it (a saved game). `(false)` for both: before it.
 - The lab is at its place from the start and its own yard is round it, so nobody is moved at the change.
 
@@ -106,7 +111,9 @@ floor inside it. The lab lays the lip of soil, the pressed grass (3 m out) and, 
   at the ball. `walls.reach` keeps a camera out of the walls, from outside too.
 - Doors open by themselves for `people` while the power is on. After it nothing does: `lab.openDoor('control')`,
   `lab.openDoor('control', false)`. Whole after the cut: `control`, `machine`, `closet`, `conf`. Gives false for a door that is gone.
-- `lab.indoors(p)` is that point in what is left of a room. The lab does not light people: they take the page's lights.
+- `lab.indoors(p)` is that point in what is left of a room. People take the page's lights, and stay grey in a room that is deep red; to give
+  them the room's own (the red lamps, the day at the door, the charging machine) call `lab.lit(material, { share, dark, gone })` once for each
+  of their materials before the first picture, and turn those three as they walk (`onpeople.js`; the game's `src/light.js` does).
 
 **Places:** `lab.places()` in the world, where the lab stands now: `seats` (eight: `at` on the seat, `heading`, `side`), `way` (the walk
 from the conference room to the window, corner by corner), `window` (`at`, `heading`, `look`, `beside`: two spots for others), `door`
@@ -115,7 +122,7 @@ the plan's metres, with no three.js: `places.js`. `lab.at([x, y, z])` plan to wo
 
 **The dials** (`dials.js`, the shape of `../holo-ui/dials.js`: `DIALS[name].set(step)`, `on(name, fn)`, `setTier`; `ORDER`, first to give up
 first): `labRoof`, `labInsides`, `labEdge`, `labMirror` (takes the rooms' pictures again: turn it at a hidden moment), `labYard` (this
-lab's own page only), `labLamps`, `labShade`. At step 0 of all of them the lab stands, is lit, goes dark and is walked the same.
+lab's own page only), `labCharge` (what the charging machine lights), `labLamps`, `labShade`. At step 0 of all of them the lab stands, is lit, goes dark and is walked the same.
 
 What is where: `stand.js` where it stands and the page's exposure; `clip.js`, `walk.js` the shapes the ball left; `footing.js` its edge on
 the land; `experiment.js`; `places.js`; `dials.js`. The rules are held by `tests/piece.test.mjs`.

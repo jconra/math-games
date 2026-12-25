@@ -11,13 +11,13 @@ import { planPose } from '../../pi-nebula/src/pets/petpose.js';
 
 const DOWN = 0.7, UP = 0.6, OFF = 0.22, TO = 0.45, THERE = 0.22, BACK = 0.5, AT = 0.4;          // (seconds: bending down, up, up at once; the hand going there, staying, coming back, and staying at the mouth or the side)
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-export function makeBend(me) {
+export function makeBend(me, floor = () => me.pos.y) {
   let R = null; const v = new THREE.Vector3(), w = new THREE.Vector3(), M4 = new THREE.Matrix4(), V = () => new THREE.Vector3();
   function measures() {
     const B = me.c.bones, M = me.moves; me.c.root.updateMatrixWorld(true); const inv = M4.copy(me.c.root.matrixWorld).invert(), hip = V().addVectors(B.UpperLegL.getWorldPosition(v), B.UpperLegR.getWorldPosition(w)).multiplyScalar(0.5).applyMatrix4(inv), s = B.UpperArmL.getWorldPosition(V()).applyMatrix4(inv), h = B.Head.getWorldPosition(V()).applyMatrix4(inv);
     return { hs: hip.y, sh: s.y - hip.y, sx: s.x - hip.x, head: h.y - s.y, a: M.body.a, b: M.body.b, u: M.body.u, f: M.body.f, ft: 0.04 * (me.c.size || 1) };
   }
-  const ankles = () => ['L', 'R'].map((s) => { const L = me.c.bones['LowerLeg' + s]; L.updateWorldMatrix(true, false); return L.getWorldPosition(V()).addScaledVector(v.setFromMatrixColumn(L.matrixWorld, 1).normalize(), me.moves.body.b); });
+  const ankles = () => ['L', 'R'].map((s) => { const L = me.c.bones['LowerLeg' + s]; L.updateWorldMatrix(true, false); const p = L.getWorldPosition(V()).addScaledVector(v.setFromMatrixColumn(L.matrixWorld, 1).normalize(), me.moves.body.b); p.y += me.drawnY - me.c.root.position.y; p.up = clamp(floor(p.x, p.z) - me.drawnY, -0.4, 0.4); return p; });      // (up: the ground there over the ground you stand on)
   const B = {
     get on() { return !!R; }, get k() { return R ? ease(R.k) : 0; }, get how() { return R && R.how; },
     start(how, at, { times = 2 } = {}) { R = { how, at: V().copy(at), times, k: 0, arm: 0, t: 0, n: 0, part: 'to', body: measures(), feet: ankles(), up: false, off: false, mouth: 0, wrist: null }; },
@@ -35,7 +35,7 @@ export function makeBend(me) {
       R.plan ||= planPose({ ...H }, T, 'cat'); const A = R.plan, ek = R.off ? R.e0 * (R.k / R.k0) ** 3 : ease(R.k), rise = drink ? 0.25 * m : 0.1 * m;
       const D = M.bed && M.bed.crouch ? M.bed : (M.bed = { crouch: true, hips: V(), feet: [V(), V()], pole: V(), ahead: V() }), lean = A.lean * (1 - rise);
       D.k = ek; D.footK = R.off ? 0 : 1; D.legs = Math.min(1, ek * 4); D.lean = lean * 0.8; D.curl = lean * 0.25 * ek; D.roll = -A.roll; const away = -(0.07 * size + A.away);
-      D.hips.set(P.x - fx * A.back + lx * away, y0 + H.hs - A.drop * (1 - rise * 0.6), P.z - fz * A.back + lz * away); D.feet[0].copy(R.feet[0]); D.feet[1].copy(R.feet[1]); D.pole.set(fx, 0, fz); D.ahead.set(fx, 0, fz); D.out = [0.1, 0.35];
+      D.hips.set(P.x - fx * A.back + lx * away, y0 + H.hs - A.drop * (1 - rise * 0.6), P.z - fz * A.back + lz * away); for (let i = 0; i < 2; i++) { D.feet[i].copy(R.feet[i]); D.feet[i].y += R.feet[i].up * ease(R.k); } D.pole.set(fx, 0, fz); D.ahead.set(fx, 0, fz); D.out = [0.1, 0.35];
       // (the mouth: ahead of where the bent back holds the head; the hand comes to it cupped, the palm up and toward the face)
       const top = H.sh + H.head * 0.9, hy = D.hips.y + top * Math.cos(lean), hz = -A.back + top * Math.sin(lean) + 0.12, mouth = V().set(P.x + fx * (hz + 0.04) + lx * 0.085, hy - 0.115, P.z + fz * (hz + 0.04) + lz * 0.085), side = V().set(P.x + fx * (T.z - 0.2) + lx * (H.sx + 0.04), low.y + 0.06, P.z + fz * (T.z - 0.2) + lz * (H.sx + 0.04));
       const wrist = low.clone().lerp(drink ? mouth : side, m); wrist.y += Math.sin(m * Math.PI) * 0.03; const ea = ease(R.arm), mix = (a, b) => V().copy(a).lerp(b, m).normalize().toArray();
