@@ -157,8 +157,9 @@ export function makeStance({ L, ground = L.heightAt, bed }) {
     // (positive x: nose down; three.js's own angles: heading, then along, then across)
     B.o.rotation.order = 'YXZ'; B.o.rotation.set(-M.pitch, yaw, M.roll);
     // (from the land's own height to the ground's as it is drawn; one afloat stays at the water's height, unless the ground drawn there is higher)
-    // (and never in a hop: the ground far off is drawn coarser, and changes under a standing animal as the eye comes near)
-    const under0 = ground(a.x, a.z), wet = R.afloat = smooth(0.05, 0.3, (a.y - L.heightAt(a.x, a.z)) / hip), gap = (under0 + wet * Math.max(0, a.y - under0) - a.y) * down, hop = T === Infinity ? Infinity : (SETTLE + a.v + Math.abs(gap - R.gap)) * dt;
+    // (and not in a hop: the ground far off is drawn coarser, and changes under a standing animal as the eye comes near. By more than its
+    // legs are long, the eye has jumped there: at once)
+    const under0 = ground(a.x, a.z), wet = R.afloat = smooth(0.05, 0.3, (a.y - L.heightAt(a.x, a.z)) / hip), gap = (under0 + wet * Math.max(0, a.y - under0) - a.y) * down, off = Math.abs(gap - R.gap), hop = T === Infinity || off > hip ? Infinity : (SETTLE + a.v + 4 * off) * dt;
     R.gap += clamp(gap - R.gap, -hop, hop); B.o.position.set(a.x, a.y + M.lift + R.gap, a.z);
   }
 
