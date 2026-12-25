@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=5';
 import { makeAsk } from '../../labs/holo-ui/ask.js?v=1';
-import { besideOf, standFor, BITE, CUT } from '../../labs/holo-ui/swing.js?v=1';
+import { besideOf, BITE, CUT } from '../../labs/holo-ui/swing.js?v=1';
 import { piecesOf } from '../../labs/dino/boulders.js?v=1';
 import { shapes as stones } from '../../labs/dino/rock.js?v=1';
 import { inside, BODY } from '../../labs/dino/walk.js?v=2';
@@ -25,6 +25,7 @@ import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
 import { RULES } from './rules.js?v=1';
 import { GOES } from './carry.js?v=1';
 import { turnTo } from './people.js?v=1';
+import { heardTree, heardStone } from './sounds.js?v=2';
 import { inFront, woodOf, stonesOf, berriesOf, swingsBy, fallWay, watchFrom, wrap } from './reach.js?v=1';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=1';
 import { makeBend } from './bend.js?v=1';
@@ -39,7 +40,9 @@ const BARK = [0.34, 0.25, 0.16], WOOD = [0.8, 0.62, 0.4], GREY = [0.62, 0.6, 0.5
 export function makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle, centre, player, math = true, floor, saved = () => {} }) {
   const front = new THREE.Scene(), ask = makeAsk(front), bend = makeBend(me), arms = makeArms(me.c), grip = carry.grip, V = new THREE.Vector3(), E = new THREE.Vector3(), key = () => (input.touch ? 'Tap' : 'E');
   const dealt = new Map(), paid = new Map(), felled = [], bites = []; let J = null, near = null, looked = 0, held = false, finger = null, ringOver = 0, sizes = { W: 1, H: 1 }, wayOut = null, seed = 1; try { fix(player); } catch (e) { console.warn('the math levels could not be read', e); }
-  const at = (t, up = 1) => V.set(t.x, (t.y ?? floor(t.x, t.z)) + up, t.z).clone(), play = (name, where, o = {}) => sounds.play(name, { at: where, k: rnd(0.9, 1.08), ...o, values: { tone: rnd(-0.6, 0.6), ...(o.values || {}) } });
+  const at = (t, up = 1) => V.set(t.x, (t.y ?? floor(t.x, t.z)) + up, t.z).clone(), play = (name, where, size) => sounds.play(name, { at: where, values: size == null ? null : { size } });
+  // (whether the island stands still while a question is up: rules.js pauses)
+  const still = (on) => { if (RULES.pauses) isle()?.pause(on || document.hidden); };
   const L = () => isle(), numberOf = (id) => +id.slice(1), boulder = (id) => L().boulders?.list.find((s) => s.n === numberOf(id));
 
   // ── what is here ── (every tenth of a second; which of it the sign is for, every look)
@@ -84,17 +87,17 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // ── the job ──
   function begin(t) {
     if (J || grip.busy || bend.on) return true; const id = what[t.kind];
-    if (t.kind === 'heap') { if (full(t.p.id)) carry.beam.flash('Full', { end: true }); else carry.ground.lift(t.p); return true; }
+    if (t.kind === 'heap') { if (full(t.p.id)) carry.full(); else carry.ground.lift(t.p); return true; }
     if (t.kind === 'left') { gain(t.f); return true; }
     if (t.kind === 'water') { J = { t, state: 'come', auto: true, time: 0 }; J.to = toWater(t); return true; }
-    if (full(id)) { carry.beam.flash('Full', { end: true }); return true; }
+    if (full(id)) { carry.full(); return true; }
     if (t.kind !== 'berries') { const axe = bestTool(carry.inv, RULES.splits); if (!axe) return true; if (carry.hand !== axe) { carry.hold(axe); play('to hand', at(me.pos, 1)); } }
     J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: DRAIN, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = standFor_(t); J.to = J.T.spot; }
     const p = paid.get(t.id), foot = at(t, 0); J.foot = foot;
     if (G.math && !p) {
-      const q = dealt.get(t.id) || deal(player, t.kind, { rand: Math.random }); dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.kind === 'tree' ? 0.05 : t.r; play('card opens', at(t));
-      ask.open({ at: foot, up: UP[t.kind], wide: J.wide, q, pick: (i, how) => { answer(player, q, i, { ms: how.ms, helped: how.helped, now: Date.now() }); saved(); play(how.right ? 'right' : 'wrong', at(t), { values: null }); }, left: () => { play('card shuts', at(t)); if (J && J.q === q) J = null; },
-        done: () => { play('card shuts', at(t)); if (!J || J.q !== q) return; dealt.delete(t.id); paid.set(t.id, { swings: q.chops ? swingsFor(q.chops) : null, chops: q.chops, done: 0 }); go(); } });
+      const q = dealt.get(t.id) || deal(player, t.kind, { rand: Math.random }); dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.kind === 'tree' ? 0.05 : t.r; still(true); play('card opens');
+      ask.open({ at: foot, up: UP[t.kind], wide: J.wide, q, pick: (i, how) => { answer(player, q, i, { ms: how.ms, helped: how.helped, now: Date.now() }); saved(); play(how.right ? 'right' : 'wrong'); }, left: () => { still(false); play('card shuts'); if (J && J.q === q) J = null; },
+        done: () => { still(false); play('card shuts'); if (!J || J.q !== q) return; dealt.delete(t.id); paid.set(t.id, { swings: q.chops ? swingsFor(q.chops) : null, chops: q.chops, done: 0 }); go(); } });
     } else go();
     return true;
   }
@@ -121,7 +124,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // ── before you are walked ──
   const CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'KeyH', 'Escape'], NONE = { x: 0, y: 0, mag: 0 }; let wasHelp = false;
   function before(dt, { move, run, yaw, on = true }) {
-    held = input.held('KeyE') || input.held('Enter') || finger != null; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; if (ask.helping !== wasHelp) { wasHelp = ask.helping; if (wasHelp && J) play('help opens', at(J.t), { values: null }); }
+    held = input.held('KeyE') || input.held('Enter') || finger != null; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; if (ask.helping !== wasHelp) { wasHelp = ask.helping; if (wasHelp && J) play('help opens'); }
     if (!on || carry.open) letGo(); const push = move.mag > 0.08, out = { move, run, yaw, clip: null, clipSpeed: 1 };
     if (bend.on) { const said = bend.update(dt); if (said) bent(said); if (bend.on) { if (push) { bend.stop(); if (J) letGo(); } me.heading = J?.to ? turnTo(me.heading, J.to[2], 5 * dt) : me.heading; return { ...out, move: NONE, run: false, clip: STAND }; } }
     // (an axe at work: the feet are planted, so nothing walks till it is back at the side; a push lets go of it)
@@ -145,10 +148,10 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // what the hand has done, down there
   function bent(said) {
     const t = J && J.t; if (!t) return; const hand = me.c.bones.WristL.getWorldPosition(V.set(0, 0, 0)).clone();
-    if (t.kind === 'water') { if (said === 'dip') play('drink', hand); if (said === 'sip' && !J.drunk) { J.drunk = true; carry.drink(); } if (said === 'done') J = null; return; }
-    if (said === 'dip' && G.math && !J.got) pick(); if (said === 'done') { if (!J.got) letGo(); else J = null; }
+    if (t.kind === 'water') { if (said === 'up') { J.drinking?.h?.stop?.(0.06); J.drinking = play('drink', hand); } if (said === 'sip' && !J.drunk) { J.drunk = true; carry.drink(); } if (said === 'done') J = null; return; }
+    if (said === 'dip') play('picked', hand); if (said === 'dip' && G.math && !J.got) pick(); if (said === 'done') { if (!J.got) letGo(); else J = null; }
   }
-  function pick() { const t = J.t, b = L().pick(t.id); J.got = true; paid.delete(t.id); if (!b) return; const n = berriesOf(b.height), f = [], y = b.height; for (let i = 0; i < 5; i++) { const a = J.to[2] + Math.PI + (i - 2) * 0.55; f.push([b.x + Math.sin(a) * t.r * 0.7, b.y + y * (0.5 + 0.09 * ((i * 3) % 5)), b.z + Math.cos(a) * t.r * 0.7]); } play('picked', at(t, 0.8)); gain({ id: t.id, id2: 'berries', n, places: f, bush: true }); saved(); }
+  function pick() { const t = J.t, b = L().pick(t.id); J.got = true; paid.delete(t.id); if (!b) return; const n = berriesOf(b.height), f = [], y = b.height; for (let i = 0; i < 5; i++) { const a = J.to[2] + Math.PI + (i - 2) * 0.55; f.push([b.x + Math.sin(a) * t.r * 0.7, b.y + y * (0.5 + 0.09 * ((i * 3) % 5)), b.z + Math.cos(a) * t.r * 0.7]); } gain({ id: t.id, id2: 'berries', n, places: f, bush: true }); saved(); }
 
   // ── each frame, once the axe is where it is ──
   function update(dt, { W = 1, H = 1, tall = W < 700 } = {}) {
@@ -163,35 +166,36 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   }
   function work(dt) {
     const t = J.t, T = J.T, go = (J.auto || held) && !J.quit; if (carry.hits) { J.done = Math.min(J.swings, J.done + carry.hits); J.into = 0; J.idle = DRAIN; blow(); }
+    if (go && !J.auto && grip.busy) fills(); else quiet();
     if (go) { if (!grip.busy && J.done < J.swings) swing(); J.into = Math.max(grip.into, J.into * Math.exp(-dt * 8)); }
     else { grip.stop(); J.into *= Math.exp(-dt * 8); if (!grip.busy && !G.math && (J.wait -= dt) <= 0) { J.wait = DRAIN; J.done--; J.bite?.to(Math.max(0, J.done / J.swings)); if (J.done < 0 || !J.done) { J.done = 0; letGo(); return; } } }
-    fill(); if (J.done >= J.swings) { ringOver = 0.45; paid.delete(t.id); const j = J; J = null; if (t.kind === 'tree') fell(j); else split(j); }
+    fill(); if (J.done >= J.swings) { quiet(); if (!J.auto) play('ring full'); ringOver = 0.45; paid.delete(t.id); const j = J; J = null; if (t.kind === 'tree') fell(j); else split(j); }
   }
   function blow() {
-    const t = J.t, I = L(), e = grip.edge(E); if (t.kind === 'tree') { J.bite?.to(J.done / J.swings); play('chop', e, { values: { size: clamp((t.r - 0.15) / 0.85) } }); I.felled?.bits.puff({ at: [e.x, e.y, e.z], r: 0.07, n: 0, chips: 11, chip: Math.random() < 0.7 ? WOOD : BARK, ground: floor(e.x, e.z), push: 0.45 }); }
-    else { play('strike', e, { values: { size: clamp(t.size / 8) } }); I.felled?.bits.puff({ at: [e.x, e.y, e.z], r: 0.12, n: 3, colour: GREY, chips: 12, chip: GREY, ground: floor(e.x, e.z), push: 0.4 }); }
+    const t = J.t, I = L(), e = grip.edge(E); if (t.kind === 'tree') { J.bite?.to(J.done / J.swings); play('chop', e); I.felled?.bits.puff({ at: [e.x, e.y, e.z], r: 0.07, n: 0, chips: 11, chip: Math.random() < 0.7 ? WOOD : BARK, ground: floor(e.x, e.z), push: 0.45 }); }
+    else { play('strike', e); I.felled?.bits.puff({ at: [e.x, e.y, e.z], r: 0.12, n: 3, colour: GREY, chips: 12, chip: GREY, ground: floor(e.x, e.z), push: 0.4 }); }
   }
   // (a hand in the leaves while the key is held; let go, it comes out)
-  let filling = null; const quiet = () => { if (filling) { filling.h?.stop?.(0.06); filling = null; } };
-  function leaves(dt) { if (J.state !== 'work' || J.got) return; if (held && bend.k > 0.6) { filling ||= sounds.play('ring fills', { at: at(J.t) }) || { h: null }; J.into = Math.min(1, J.into + dt / RULES.swings.berries); } else { quiet(); if (!held) { J.into = Math.max(0, J.into - dt * 0.9); if (J.into <= 0) { bend.stop(); letGo(); return; } } } fill(); if (J.into >= 1) { quiet(); play('ring full', at(J.t), { values: null }); ringOver = 0.35; pick(); bend.finish?.(); } }
+  let filling = null; const quiet = () => { if (filling) { filling.h?.stop?.(0.05); filling = null; } }, fills = () => { filling ||= play('ring fills') || { h: null }; };
+  function leaves(dt) { if (J.state !== 'work' || J.got) return; if (held && bend.k > 0.6) { fills(); J.into = Math.min(1, J.into + dt / RULES.swings.berries); } else { quiet(); if (!held) { J.into = Math.max(0, J.into - dt * 0.9); if (J.into <= 0) { bend.stop(); letGo(); return; } } } fill(); if (J.into >= 1) { quiet(); play('ring full'); ringOver = 0.35; pick(); bend.finish?.(); } }
 
   // ── down it goes ──
   function crownOf(t) { const I = L(), s = I.felled.spotOf(numberOf(t.id)), r = I.plants.flora.recipeOf(s.kind); return { r: Math.min(r.crown?.r?.[0] ?? 3, 9) * s.size, from: t.height * (/^palm/.test(s.kind) ? 0.78 : /^tall/.test(s.kind) ? 0.62 : 0.4) }; }
   function wayFor(t, people) { const I = L(), N = I.near(t.x, t.z, t.height + 4); return fallWay({ tree: t, crown: crownOf(t), you: J ? J.to : [me.pos.x, me.pos.z], look: view.own ? null : view.yaw, people, lab: { x: centre[0], z: centre[2], r: centre[3] }, animals: N.animals.filter((a) => a.air < 3).map((a) => ({ x: a.x, z: a.z, r: a.half + a.wide / 2 })), shapes: [...N.trunks, ...N.boulders], height: floor }); }
   function fell(j) {
-    const t = j.t, w = wayFor(t, [partner.pos]), h = L().fell(t.id, w.way); if (!h) return; const big = clamp((t.r - 0.15) / 0.85); play('cracks', at(t, 1.2), { values: { size: big } }); const f = { id: t.id, id2: 'wood', h, n: woodOf(t.r), big, t, bite: j.bite, at: at(t, 1.2) }; felled.push(f); wayOut = f; J = null; watch = f; watched = 0; saved();
+    const t = j.t, w = wayFor(t, [partner.pos]), h = L().fell(t.id, w.way); if (!h) return; const big = heardTree(t.height), f = { id: t.id, id2: 'wood', h, n: woodOf(t.r), big, t, bite: j.bite, at: at(t, 1.2) }; f.cracks = play('cracks', f.at, big); felled.push(f); wayOut = f; J = null; watch = f; watched = 0; saved();
   }
-  function split(j) { const t = j.t, h = L().split(t.id); if (!h) return; play('splits', at(t, 0.5), { values: { size: clamp(t.size / 8) } }); felled.push({ id: t.id, id2: 'stone', h, n: stonesOf(piecesOf(t.size)), t, at: at(t, 0.5) }); saved(); }
+  function split(j) { const t = j.t, h = L().split(t.id); if (!h) return; play('splits', at(t, 0.5), heardStone(t.size)); felled.push({ id: t.id, id2: 'stone', h, n: stonesOf(piecesOf(t.size)), t, at: at(t, 0.5) }); saved(); }
   function step(f, dt) {
     const h = f.h; if (f.bite && f.id2 === 'wood') { const F = L().felled.falls.get(numberOf(f.id)); if (F) f.bite.fall(F.F.matrix()); if (h.state === 'gone') f.bite.gone(0); }
-    if (f.id2 === 'wood' && !f.landed && h.state !== 'falling') { f.landed = true; const F = L().felled.falls.get(numberOf(f.id))?.F, m = F ? F.at([f.t.x, floor(f.t.x, f.t.z) + f.t.height * 0.5, f.t.z]) : f.at.toArray(); play('lands', V.set(...m).clone(), { values: { size: f.big } }); }
+    if (f.id2 === 'wood' && !f.landed && h.state !== 'falling') { f.landed = true; const F = L().felled.falls.get(numberOf(f.id))?.F, m = F ? F.at([f.t.x, floor(f.t.x, f.t.z) + f.t.height * 0.5, f.t.z]) : f.at.toArray(); f.cracks?.h?.stop?.(0.06); play('lands', V.set(...m).clone(), f.big); }
     if (!f.places && (h.state === 'down' || h.lies || h.pieces)) { if (f.id2 === 'wood') { f.lies = h.lies; f.places = { along: [h.lies.from, h.lies.to] }; } else f.places = h.pieces.map((p) => ({ x: p.x, y: p.y, z: p.z, r: p.r })); gain(f); }
     if (h.state === 'gone') { f.over = true; if (f.n) saved(); f.n = 0; }
   }
   // up the beam, as much as fits; the rest is still there, whole, to come back for
   function gain(f) {
-    const n = f.n, k = Math.min(n, carry.fits(f.id2, n)), secs = Math.min(4.5, GOES[f.id2].secs(k)); if (!k) { carry.beam.flash('Full', { end: true }); play('full', null, { values: null }); return; }
-    let begun = false; const { left } = carry.take(f.id2, n, f.places, { onRun: (u) => { if (!begun) { begun = true; if (!f.n && !f.bush) L().clearFallen(f.id, secs); } if (f.bite && !f.n) f.bite.gone(1 - clamp(u * 1.6)); }, onLift: () => play('lifts', f.lies ? V.set(...f.lies.from).clone() : f.at || at(me.pos), { values: null }), done: () => play('beam lands', null, { values: null }) }); f.n = f.bush ? 0 : left; if (left) play('full', null, { values: null }); saved();
+    const n = f.n, k = Math.min(n, carry.fits(f.id2, n)), secs = Math.min(4.5, GOES[f.id2].secs(k)); if (!k) { carry.full(); return; }
+    let begun = false; const { left } = carry.take(f.id2, n, f.places, { onRun: (u) => { if (!begun) { begun = true; if (!f.n && !f.bush) L().clearFallen(f.id, secs); } if (f.bite && !f.n) f.bite.gone(1 - clamp(u * 1.6)); }, }); f.n = f.bush ? 0 : left; saved();
   }
 
   // ── your partner ── out of its way and out of your view of it, to watch it go

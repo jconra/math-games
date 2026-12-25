@@ -3,7 +3,7 @@
 // bent at hip, knee and ankle over a foot that stays where it stood; M.hold: the arm bent at shoulder, elbow and wrist). The left hand does it: the tool stays in the right.
 //   const B = makeBend(me)
 //   B.start('drink' | 'pick', at, { times })   at: { x, y, z } the water's face, or the berries; times: how many times the hand goes there
-//   B.update(dt)     each frame before you are walked; gives what has just happened: 'dip' (the hand is there), 'sip' (at the mouth), 'done' (up again), or null
+//   B.update(dt)     each frame before you are walked; gives what has just happened: 'dip' (the hand is there), 'up' (it comes away), 'sip' (at the mouth), 'done' (up again), or null
 //   B.stop()         walking off: up at once from wherever it is      B.finish()  up now, in its own time      B.on, B.k (how far down, 0 to 1)
 import * as THREE from 'three';
 import { setHold } from '../../pi-nebula/src/moves.js';
@@ -27,7 +27,7 @@ export function makeBend(me) {
       if (!R) return null; const M = me.moves; let said = null; R.t += dt; R.k = clamp(R.k + (R.up ? -dt / (R.off ? OFF : UP) : dt / DOWN)); R.arm = clamp(R.arm + (R.up ? -dt / (R.off ? OFF : 0.45) : R.k > 0.45 ? dt / 0.4 : 0));
       if (R.up && R.k <= 0 && R.arm <= 0) { M.bed = null; M.hold = null; M.look = null; R = null; return 'done'; }
       // the hand: there, back (to the mouth, or drawn out of the leaves), and again
-      const drink = R.how === 'drink'; if (!R.up && R.arm >= 1) { R.p = (R.p || 0) + dt; const long = { to: R.n ? TO : 0.1, there: THERE, back: BACK, at: drink ? AT : 0.12 }[R.part]; if (R.p >= long) { R.p = 0; if (R.part === 'to') { R.part = 'there'; said = 'dip'; } else if (R.part === 'there') R.part = 'back'; else if (R.part === 'back') { R.part = 'at'; said = 'sip'; } else { R.n++; R.part = 'to'; if (R.n >= R.times) R.up = true; } } }
+      const drink = R.how === 'drink'; if (!R.up && R.arm >= 1) { R.p = (R.p || 0) + dt; const long = { to: R.n ? TO : 0.1, there: THERE, back: BACK, at: drink ? AT : 0.12 }[R.part]; if (R.p >= long) { R.p = 0; if (R.part === 'to') { R.part = 'there'; said = 'dip'; } else if (R.part === 'there') { R.part = 'back'; said = 'up'; } else if (R.part === 'back') { R.part = 'at'; said = 'sip'; } else { R.n++; R.part = 'to'; if (R.n >= R.times) R.up = true; } } }
       const u = clamp((R.p || 0) / { to: R.n ? TO : 0.1, there: THERE, back: BACK, at: 1 }[R.part]); R.mouth = R.up ? R.mouth : R.part === 'to' ? (R.n ? 1 - ease(u) : 0) : R.part === 'there' ? 0 : R.part === 'back' ? ease(u) : 1;
       const fx = Math.sin(me.heading), fz = Math.cos(me.heading), lx = fz, lz = -fx, H = R.body, size = me.c.size || 1, m = R.mouth, P = me.pos, y0 = me.drawnY;
       // where the wrist goes: behind and over the place, the fingers toward it
