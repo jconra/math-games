@@ -143,7 +143,8 @@ const bush = (P) => { const m = new Map(); P.from.berry.forEach((n, i) => m.set(
 test('the berry bushes: the same ones on every load and at every quality; never in a clearing; each id once', () => {
   assert.equal(BA.size, A.berry.length / 4, 'each number once'); const same = (a, b, what) => assert.ok(String([...a]) === String([...b]), what); same(A.from.berry, A.from.berryBare, 'the same numbers'); same(A.berry, A.berryBare, 'with and without its berries on the same spot');
   same(bush(plantJungle(L, { step: 1, more: 1 })), BA, 'again'); same(bush(plantJungle(L, { step: 2, more: 0 })), BA, 'Potato has them all');
-  for (const p of LANDING) { const C = { ...p, r: 12.5 }, B = bush(plantJungle(inClearing(L, C), { step: 1, more: 1 })); for (const [n, v] of B) { assert.deepEqual(v, BA.get(n)); assert.ok(Math.hypot(v[0] - C.x, v[1] - C.z) > C.r + 1.4, 'none in the clearing'); } assert.ok(BA.size - B.size < 6); }
+  // (the lab at one of the places after the first three brings that place's own berries, close by; every bush further off is the same)
+  LANDING.forEach((p, i) => { const C = { ...p, r: 12.5 }, B = bush(plantJungle(inClearing(L, C), { step: 1, more: 1 })); let own = 0; for (const [n, v] of B) { const by = Math.hypot(v[0] - C.x, v[1] - C.z) < 80; if (i > 2 && !BA.has(n)) { own++; assert.ok(by); } else if (i < 3 || !by) assert.deepEqual(v, BA.get(n)); assert.ok(Math.hypot(v[0] - C.x, v[1] - C.z) > C.r + 1.4, 'none in the clearing'); } assert.ok(BA.size - (B.size - own) < 6); assert.equal(own > 3, i > 2, 'its own berries'); });
 });
 test('gather: false: no berry bushes, and every plant of the island with them stands in the island without (it leaves out only what a bush or a stone stands on)', () => {
   const N = plantJungle(L, { step: 1, more: 1, gather: false }); assert.equal(N.berry.length + N.berryBare.length, 0); let all = 0, now = 0;
@@ -151,7 +152,7 @@ test('gather: false: no berry bushes, and every plant of the island with them st
   assert.ok(now < all && now > all * 0.98, now + ' of ' + all);
 });
 test('berries are within a minute\'s walk of each landing place, and all over the lowland woods', () => {
-  const all = [...BA.values()], minute = 60 * 1.6; for (const p of LANDING) { const n = all.filter(([x, z]) => Math.hypot(x - p.x, z - p.z) < minute * 0.85).length; assert.ok(n >= 5, p.x + ': ' + n); }
+  const all = [...BA.values()], minute = 60 * 1.6; for (const p of LANDING) { const n = [...(LANDING.indexOf(p) < 3 ? BA : bush(plantJungle(inClearing(L, { ...p, r: 12.5 })))).values()].filter(([x, z]) => Math.hypot(x - p.x, z - p.z) < minute * 0.85).length; assert.ok(n >= 5, p.x + ': ' + n); }
   // (of the lowland woods, sampled where the land's trees stand: how many places have a bush within 60 m)
   let near = 0, woods = 0; const T = L.trees; for (let t = 0; t < T.length; t += 6 * 17) { const k = L.cellAt(T[t], T[t + 1]); if (T[t + 4] < 0.08 || k < 0 || L.height[k] > 80 || L.slope[k] > 20) continue; woods++; if (all.some(([x, z]) => Math.hypot(x - T[t], z - T[t + 1]) < 60)) near++; } assert.ok(woods > 100); assert.ok(near / woods > 0.9, near + ' of ' + woods);
   // (a person can stand beside each: on soil, on ground he walks, dry, no trunk in it)

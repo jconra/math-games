@@ -54,7 +54,12 @@ renderer.render(scene, camera);
 
 ## The clearing
 
-`clearing: { x, z, y, r }`. No plant stands within r + 1.5 m. The ground is drawn at y at distance r (the drawn edge is within 0.1 mm of it), 0.35 m lower inside r - 0.5, and back at the land's own height at r + 4. No animal walks inside r + 1: the simulation itself has it as ground nobody enters. The land file is not changed, and with no clearing asked for everything is as it was. It is set for the whole of a run. `LANDING` holds three places found by rule (`clearing.js` `landingPlaces`), best first.
+`clearing: { x, z, y, r }`. No plant stands within r + 1.5 m. The ground is drawn at y at distance r (the drawn edge is within 0.1 mm of it), 0.35 m lower inside r - 0.5, and back at the land's own height at r + 4. No animal walks inside r + 1: the simulation itself has it as ground nobody enters. The land file is not changed, and with no clearing asked for everything is as it was. It is set for the whole of a run. `LANDING` holds every place on the island where the lab may land, each with the way its door looks.
+
+**Where the lab may land** is found by rule and kept in `LANDING` (`clearing.js`); no page searches. The rule is `PLACE` (level, wooded, water near, no cliff or sea close by), a little wider for all but the first three (`WIDER`), at least 250 m from one to the next. `landing.js`, which no page loads, then asks of each place whether it is a good one to begin in: a door that looks out on open ground and sky with a herd in sight, not on a hillside or a wall of leaves (`VIEW`), and thin trees, a boulder and berries within a short walk (`START`). `node labs/dino/tools/landings.mjs` prints the list with its measures, and a test finds it again.
+
+- **The list only grows at its end**: a saved game keeps its place's number, and the berries round each are laid by it
+- **`lacks: 'boulder'`** marks the places on the high plateau, where there is no boulder within a walk: they can be asked for, and no new game is sent there
 
 ## The first sight
 
@@ -132,7 +137,7 @@ localStorage.setItem('island', JSON.stringify(isle.saved()));
 - **The handles** also carry `id`, `state` and `gone` (a promise); a tree's `kind, height, x, z, way, lies`, a stone's `x, z, size, height, pieces`. `state`: `falling`, `landing`, `down`, `going`, `gone`; a stone's begins with `breaking`
 - **How long things take** is in one place, `gather.js` `DAYS`, in days of the island (30 minutes of play each): a stump stands an eighth of a day before a shoot shows; a tree is grown again 2 days after it was felled (about an hour of play: the game's maker's choice); berries are back after 1 (a stand-in). A split boulder is gone for good
 - **The clock** is the island's own, and stands still while it is paused; what is saved is how long ago each thing was done. A tree that is felled and never taken away goes when its shoot comes up
-- **Where the bushes are**: `jungle.js` `BERRY`: in the lowland woods one thicket to about 34 m, and five round each of the landing places 24 to 75 m off, on ground that can be walked. Never in a clearing
+- **Where the bushes are**: `jungle.js` `BERRY`: in the lowland woods one thicket to about 34 m, and five round each of the first three landing places, and round whichever other one the lab stands at, 24 to 75 m off, on ground that can be walked. Never in a clearing
 - **The boulders** are the land file's, where they were always (the animals have gone round them all along; after one is split they still go round where it stood). `?berries=2` or `3` in the address shows the two other bushes that were tried
 
 ## Fences
@@ -160,7 +165,7 @@ The sun sets about 18:00 and rises about 6:00. At midnight the moon lights the i
 
 ## The try page
 
-`try.html`: the island in a bare scene with a clearing at `LANDING[0]`, seen at eye height. Arrow keys or WASD walk, Shift runs, dragging looks about, V goes behind a plain figure. He stops at trunks, animals, deep water and steep ground. A turning box stands on the screen while the island loads. `?q=potato|normal|gaming`, `?hour=8`, `?place=0|1|2`, `?ring=1` the clearing's edge drawn, `?clearing=0` none, `?behind=1`, `?quick=1` loads all at once.
+`try.html`: the island in a bare scene with a clearing at `LANDING[0]`, seen at eye height. Arrow keys or WASD walk, Shift runs, dragging looks about, V goes behind a plain figure. He stops at trunks, animals, deep water and steep ground. A turning box stands on the screen while the island loads. `?q=potato|normal|gaming`, `?hour=8`, `?place=0`, `1`, `2` ... another of the landing places, standing before the lab's door with the herd in sight as a game has it, `?ring=1` the clearing's edge drawn, `?clearing=0` none, `?behind=1`, `?quick=1` loads all at once.
 
 What stands in front of him is named on the screen: **E**, or a tap on the picture, fells the tree, splits the boulder, picks the bush or tastes the water, and then takes away what lies there. **T**, or its button, makes the island's days go by 60 and 600 times as fast, to see things come back. **K** keeps the island in the browser and loads it again as it was; `?fresh=1` forgets it.
 
@@ -168,4 +173,4 @@ The small menu at the top right has **Walk**, **Orbit** and **Fly** (the camera)
 
 ## The files
 
-`island.js` the piece; `clearing.js` the clearing and the landing places; `firstsight.js` where a herd can be seen from a door; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `fence.js` a fence's pieces, where they can stand and what is saved (plain sums), `fencing.js` `isle.fence`, `fencework.js` what a fence looks like; `tryfence.js` the try page's windows; `gather.js` what can be gathered and how it comes back (the rules), `felled.js`, `fall.js`, `cut.js`, `notch.js`, `growworker.js`, `bits.js` the felled tree, its stump and the young one, `berries.js` the berries growing back, `boulders.js`, `rock.js` the boulders; `sight.js` which trees stand between the camera and him; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.
+`island.js` the piece; `clearing.js` the clearing and the landing places, `landing.js` how those were found (no page loads it); `firstsight.js` where a herd can be seen from a door; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `fence.js` a fence's pieces, where they can stand and what is saved (plain sums), `fencing.js` `isle.fence`, `fencework.js` what a fence looks like; `tryfence.js` the try page's windows; `gather.js` what can be gathered and how it comes back (the rules), `felled.js`, `fall.js`, `cut.js`, `notch.js`, `growworker.js`, `bits.js` the felled tree, its stump and the young one, `berries.js` the berries growing back, `boulders.js`, `rock.js` the boulders; `sight.js` which trees stand between the camera and him; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.
