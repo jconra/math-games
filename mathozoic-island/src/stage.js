@@ -11,4 +11,6 @@
 //   glide(dt, camera)   the camera's way from the seat to where the game has just put it: call each frame after that; false once it is there
 //   picture      { texture(), uniforms, machine }: what stands on the screen as the slides are left, for the lab's own projector to go on from, and the
 //                hologram of the machine, to be let go
+// (seconds one slide takes to melt into the next, by the clock and not by the picture: two slides' words over each other can't be read)
+export const MELT = 0.25;
 export const STAGE = { on: false, renderer: null, frame: (fn) => requestAnimationFrame(fn), who: null, fix() {}, math: () => null, mark() {}, ready() {}, glide: () => false, picture: null };

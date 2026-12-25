@@ -39,3 +39,10 @@ test('the first picture needs little: none of the island, of the rest of the lab
 test('index.html names every file the first picture needs, with its number (node mathozoic-island/tools/tags.mjs writes it there)', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'); assert.equal(fresh(html), html); assert.ok(html.indexOf('importmap') < html.indexOf('modulepreload'), 'a browser takes no import map once a script has been asked for');
 });
+
+test('the number on the last slide goes on between one step and the next, at this machine\'s own pace, and never says a step is done before it is', () => {
+  const D = deck(), all = [...new Set(Object.values(SHARE))].sort((a, b) => a - b); assert.equal(D.far(3), 0); let t = 1, was = 0;
+  for (const [k, v] of Object.entries(SHARE)) { D.mark(k, t); assert.ok(D.far(t) >= was); assert.equal(+D.far(t).toFixed(6), v); const next = all.find((x) => x > v) ?? 1; for (let i = 0; i < 400; i++) { const f = D.far(t + i / 10); assert.ok(f >= was && f < next, k); was = f; } t += 2; }
+  // (twice as slow a machine: half as fast)
+  const a = deck(), b = deck(); a.mark('land', 6); b.mark('land', 12); assert.ok(a.far(6.5) - 0.3 > 1.9 * (b.far(12.5) - 0.3)); D.done(); assert.equal(D.far(1), 1);
+});

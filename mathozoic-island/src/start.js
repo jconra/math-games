@@ -4,7 +4,7 @@
 // its projector, and the slides. Keep it so: tools/first.mjs counts what is asked for before the first picture, and a test holds it down.
 // A saved game, ?at=, ?quick and ?hold have no slides: main.js is asked for at once, and starts behind the turning rings as it always has.
 //   window.__start, for the rigs: { took, deck, next(), back(), pick(k), done, frames }
-import { STAGE } from './stage.js?v=1';
+import { STAGE, MELT } from './stage.js?v=1';
 import { RULES } from './rules.js?v=4';
 import { openSave } from './save.js?v=2';
 
@@ -29,11 +29,11 @@ async function slides() {
   // ── the slides on the screen ──
   const deck = makeDeck({ slides: SLIDES, had: { you: SAVE.you === 'woman' ? 'woman' : 'man', math: Q.get('math') !== '0' }, onPass }), painter = makePainter({ make: (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; } }), look = Q.get('look') || 'A';
   const sheets = [0, 1].map(() => { const c = document.createElement('canvas'); [c.width, c.height] = SHEET; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, t }; }); let up = 1, areas = [], drawnAs = '', touch = matchMedia('(pointer: coarse)').matches, lastPaint = 0;
-  const state = () => ({ chosen: deck.chosen, lit: deck.lit, fixed: deck.isFixed(), share: deck.share, ready: deck.ready, nr: deck.i + 1, of: SLIDES.length, touch, look });
+  const state = () => ({ chosen: deck.chosen, lit: deck.lit, fixed: deck.isFixed(), share: deck.far(performance.now() / 1000), ready: deck.ready, nr: deck.i + 1, of: SLIDES.length, touch, look });
   // (another slide comes over the old one; the same slide with something changed on it, at once and a little)
   function paint(first = false) {
     const s = state(), as = JSON.stringify([deck.i, s.lit, s.fixed, deck.slide.waits ? [Math.floor(s.share * 100), s.ready] : 0, touch]); if (as === drawnAs || (beam.mixing && !first)) return; const same = drawnAs && JSON.parse(drawnAs)[0] === deck.i; drawnAs = as; up = 1 - up;
-    areas = painter.paint(sheets[up].c, deck.slide, s); sheets[up].t.needsUpdate = true; beam.show(sheets[up].t, { secs: first ? 0 : same ? 0.12 : 0.4 }); lastPaint = performance.now();
+    areas = painter.paint(sheets[up].c, deck.slide, s); sheets[up].t.needsUpdate = true; beam.show(sheets[up].t, { secs: first ? 0 : same ? 0.12 : MELT }); lastPaint = performance.now();
   }
 
   // ── where it is seen from: your seat, looking at the screen; as near as shows all of the picture, whatever the window's shape ──
@@ -49,7 +49,7 @@ async function slides() {
   function loop(now) {
     if (over) return; requestAnimationFrame(loop); const gap = last ? now - last : 16; last = now; T.frames.push([Math.round(now), +gap.toFixed(1), deck.i, beam.mixing ? 1 : 0]); if (T.frames.length > 20000) T.frames.shift();
     for (const fn of queue.splice(0)) try { fn(now); } catch (e) { reportError(e); } if (over) return;
-    const dt = Math.min(0.05, gap / 1000), S = deck.slide; fit(); paint(); beam.step(dt); machine.show(!!S.machine); machine.charge(S.waits ? deck.share : null); machine.step(dt); draw(); if (deck.left) leave();
+    const dt = Math.min(0.05, gap / 1000), S = deck.slide; fit(); paint(); beam.step(dt, gap / 1000); machine.show(!!S.machine); machine.charge(S.waits ? deck.far(now / 1000) : null); machine.step(dt); draw(); if (deck.left) leave();
   }
 
   // ── gone through: keys, the mouse, a thumb ──
@@ -68,7 +68,7 @@ async function slides() {
   addEventListener('keydown', key); canvas.addEventListener('pointerdown', press); canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointermove', hover);
 
   // ── what the game is handed, and the moment it takes over ──
-  let begin = null; Object.assign(STAGE, { on: true, renderer, frame: (fn) => { if (over) requestAnimationFrame(fn); else queue.push(fn); }, fix: () => { deck.fix('you'); return deck.chosen.you; }, math: () => deck.chosen.math, mark: (k) => deck.mark(k), ready(fn) { begin = fn; took('all'); deck.done(); T.done = true; }, picture: { texture: () => sheets[up].t, uniforms: beam.uniforms, machine } });
+  let begin = null; Object.assign(STAGE, { on: true, renderer, frame: (fn) => { if (over) requestAnimationFrame(fn); else queue.push(fn); }, fix: () => { deck.fix('you'); return deck.chosen.you; }, math: () => deck.chosen.math, mark: (k) => deck.mark(k, performance.now() / 1000), ready(fn) { begin = fn; took('all'); deck.done(); T.done = true; }, picture: { texture: () => sheets[up].t, uniforms: beam.uniforms, machine } });
   function went() { took('left'); removeEventListener('keydown', key); canvas.removeEventListener('pointerdown', press); canvas.removeEventListener('pointerup', lift); canvas.removeEventListener('pointermove', hover); canvas.style.cursor = ''; }
   // (the camera goes from the seat to where the game has it, a little up on the way, so it passes over the table and the chairs and not through them)
   const glideFor = 1.9, was = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 50 }; let gone = 0;

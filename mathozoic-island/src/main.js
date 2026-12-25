@@ -44,7 +44,7 @@ import { makeCarry, nameOf } from './carry.js?v=5';
 import { RULES } from './rules.js?v=4';
 import { openSave, makeSaver } from './save.js?v=2';
 import { makeGather } from './gather.js?v=5';
-import { STAGE } from './stage.js?v=1';
+import { STAGE, MELT } from './stage.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
 const LANDED = landing(Q.has('place') ? +Q.get('place') : undefined), TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: Q.has('new') || Q.has('at'), you: Q.get('you') }), BACK = SAVE.island, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
@@ -351,7 +351,7 @@ function loop(now) {
 const WAITS = 20000; let coverTo = 0, told = false;                   // (on a slow machine no longer than so for the island, once the rooms are ready)
 // (the slides left, stage.js: the questions as they were chosen there; the lab's own projector goes on from the last slide to the countdown, and the
 // rooms' lamps, low till now, come up as you rise from your seat: draw)
-function fromTheSlides() { gather.math = STAGE.math(); lab.slide(STAGE.picture.texture(), 0); lab.projector.uniforms.uTime.value = STAGE.picture.uniforms.uTime.value; lab.slide(null, 0.5); lab.dim(0); const M = STAGE.picture.machine; lab.root.add(M.group); M.show(false); }
+function fromTheSlides() { gather.math = STAGE.math(); lab.slide(STAGE.picture.texture(), 0); lab.projector.uniforms.uTime.value = STAGE.picture.uniforms.uTime.value; lab.slide(null, MELT); lab.dim(0); const M = STAGE.picture.machine; lab.root.add(M.group); M.show(false); }
 const uncover = () => { covered = false; mark('shown'); input.enabled = true; if (STAGE.on) fromTheSlides(); $('wait').classList.add('gone'); setTimeout(() => { $('wait').hidden = true; $('wait').style.display = 'none'; }, 900); };
 // (each picture waited on to its end: the graphics card's work on the first ones, half a second of it, would else come due once the wait is gone)
 const GL = renderer.getContext(), dot1 = new Uint8Array(4);

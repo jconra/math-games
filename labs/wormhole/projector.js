@@ -70,7 +70,8 @@ void main() { float n = position.x * 57.0 + position.y * 23.0, s = position.z; v
       if (secs) { U.uMix.value = 0; fade = 1 / secs; } else { U.uA.value = texture; U.uRa.value.copy(R); U.uMix.value = 1; fade = 0; }
     },
     power(v) { on = v; seen(); }, light(k) { U.uLight.value = k; }, fine(v) { step = v; seen(); },
-    step(dt) { U.uTime.value += dt; if (fade) { U.uMix.value = Math.min(1, U.uMix.value + dt * fade); if (U.uMix.value >= 1) fade = 0; } },
+    // (real: the seconds that have really gone by, where the page holds dt down after a long frame: a melt keeps to the clock, the dust doesn't jump)
+    step(dt, real = dt) { U.uTime.value += dt; if (fade) { U.uMix.value = Math.min(1, U.uMix.value + real * fade); if (U.uMix.value >= 1) fade = 0; } },
     hit({ o, d }) { if (Math.abs(d[2]) < 1e-6) return null; const t = (z - o[2]) / d[2]; if (t <= 0) return null; const a = (o[0] + d[0] * t - x[0]) / (x[1] - x[0]), b = 1 - (o[1] + d[1] * t - y[0]) / (y[1] - y[0]); return a >= 0 && a <= 1 && b >= 0 && b <= 1 ? [a, b] : null; },
     dispose() { for (const m of [sheet, beam, motes]) m.geometry.dispose(); for (const m of [sheet.material, motes.material, ...kinds]) m.dispose(); },
   };
